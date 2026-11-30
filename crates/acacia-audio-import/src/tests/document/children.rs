@@ -70,10 +70,7 @@ fn imported_segment(dir: &Path, name: &str, text: &str) -> (AssetId, std::path::
 
 /// Import `SWITCH` beside segments taking or lacking `weight`. A segment with
 /// no object has not imported yet.
-fn import_switch(
-    grass: Option<bool>,
-    stone: Option<bool>,
-) -> Result<AudioEventDefinition, AssetRegistryError> {
+fn import_switch(grass: Option<bool>, stone: Option<bool>) -> Result<AudioEventDefinition, AssetRegistryError> {
     let dir = tempfile::tempdir().unwrap();
     let mut dependencies = Vec::new();
     let mut objects = HashMap::new();
@@ -81,11 +78,7 @@ fn import_switch(
         let reference = format!("project://assets/{name}.acaciadata");
         let (id, object) = match weighted {
             Some(weighted) => {
-                let (id, object) = imported_segment(
-                    dir.path(),
-                    &format!("{name}.acaciadata"),
-                    &segment(weighted),
-                );
+                let (id, object) = imported_segment(dir.path(), &format!("{name}.acaciadata"), &segment(weighted));
                 (id, Some(object))
             }
             None => (AssetId::new(), None),
@@ -114,39 +107,25 @@ fn import_switch(
         base.importer().clone(),
     )
     .unwrap();
-    let request = ImportExecuteRequest::new(
-        identity,
-        base.source_path(),
-        base.output_dir(),
-        base.asset_root(),
-    )
-    .unwrap()
-    .with_dependency_objects(objects)
-    .unwrap();
+    let request = ImportExecuteRequest::new(identity, base.source_path(), base.output_dir(), base.asset_root())
+        .unwrap()
+        .with_dependency_objects(objects)
+        .unwrap();
     let result = importer().execute(&request)?;
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
-    Ok(AudioEventLoader
-        .load(&bytes, &mut LoadContext::new(asset))
-        .unwrap())
+    Ok(AudioEventLoader.load(&bytes, &mut LoadContext::new(asset)).unwrap())
 }
 
 #[test]
 fn an_override_a_started_event_lacks_is_refused_on_its_field() {
     let error = import_switch(Some(true), Some(false)).unwrap_err();
-    assert_eq!(
-        error.import_field(),
-        Some("instrument.child.parameters"),
-        "{error}"
-    );
+    assert_eq!(error.import_field(), Some("instrument.child.parameters"), "{error}");
     let message = error.to_string();
     assert!(
         message.contains("project://assets/stone.acaciadata cannot take the override 'weight'"),
         "{message}"
     );
-    assert!(
-        message.contains("unknown event parameter override"),
-        "{message}"
-    );
+    assert!(message.contains("unknown event parameter override"), "{message}");
     assert!(!message.contains("grass"), "{message}");
 }
 

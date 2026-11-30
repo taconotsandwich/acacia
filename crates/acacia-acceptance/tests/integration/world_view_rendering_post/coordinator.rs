@@ -54,25 +54,15 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
     });
     for _ in 0..9 {
         assert!(
-            tick(&render, &mut session, &dock)
-                .surfaces
-                .renderer_advanced,
+            tick(&render, &mut session, &dock).surfaces.renderer_advanced,
             "pending temporal work outlives the fixed request budget"
         );
     }
     for _ in 0..64 {
         tick(&render, &mut session, &dock);
     }
-    assert!(
-        !tick(&render, &mut session, &dock)
-            .surfaces
-            .renderer_advanced
-    );
-    assert!(
-        !history
-            .borrow()
-            .expect("the rendering World View keeps a history")
-    );
+    assert!(!tick(&render, &mut session, &dock).surfaces.renderer_advanced);
+    assert!(!history.borrow().expect("the rendering World View keeps a history"));
     probe.with_viewport(&render, |view| {
         view.world()
             .expect("the rendering World View keeps a world")
@@ -81,24 +71,16 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
     });
     dock.select_panel(ASSET_PREVIEW);
     assert!(
-        !tick(&render, &mut session, &dock)
-            .surfaces
-            .renderer_advanced,
+        !tick(&render, &mut session, &dock).surfaces.renderer_advanced,
         "a hidden view cannot spin on temporal demand"
     );
     dock.select_panel(acacia_editor::panels::VIEWPORT);
-    assert!(
-        tick(&render, &mut session, &dock)
-            .surfaces
-            .renderer_advanced
-    );
+    assert!(tick(&render, &mut session, &dock).surfaces.renderer_advanced);
     probe.with_viewport(&render, |view| {
         view.apply_device_loss(true);
     });
     assert!(
-        !tick(&render, &mut session, &dock)
-            .surfaces
-            .renderer_advanced,
+        !tick(&render, &mut session, &dock).surfaces.renderer_advanced,
         "an unavailable view cannot spin on temporal demand"
     );
     render.shutdown();
@@ -114,11 +96,7 @@ fn metrics() -> EditorSurfaceMetrics {
 
 /// One tick against the snapshot the session publishes just before it, as
 /// the session thread's ticks are.
-fn tick(
-    render: &RenderCoordinator,
-    session: &mut EditorSession,
-    dock: &DockState,
-) -> EditorFrameUpdate {
+fn tick(render: &RenderCoordinator, session: &mut EditorSession, dock: &DockState) -> EditorFrameUpdate {
     let published = session.publish_snapshot();
     render.tick_visible(
         session,

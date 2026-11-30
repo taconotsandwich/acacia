@@ -55,11 +55,7 @@ fn round_trip_large_f32_vector_uses_four_bytes_per_sample() {
     let decoded: FloatSamples = decode(FLOAT_SAMPLES_TYPE, &bytes).expect("decode must succeed");
     assert_eq!(decoded, value);
 
-    let larger_bytes = encode(
-        FLOAT_SAMPLES_TYPE,
-        &float_samples(SAMPLE_COUNT + EXTRA_SAMPLES),
-    )
-    .unwrap();
+    let larger_bytes = encode(FLOAT_SAMPLES_TYPE, &float_samples(SAMPLE_COUNT + EXTRA_SAMPLES)).unwrap();
     assert_eq!(
         larger_bytes.len() - bytes.len(),
         EXTRA_SAMPLES * core::mem::size_of::<f32>()
@@ -87,10 +83,7 @@ fn decode_rejects_unsupported_version() {
     let err = decode::<TestAsset>(ASSET_TYPE, &bytes).expect_err("unsupported version must fail");
     assert_eq!(
         err.to_string(),
-        format!(
-            "typed payload: unsupported version {}; expected 1",
-            u16::MAX
-        )
+        format!("typed payload: unsupported version {}; expected 1", u16::MAX)
     );
 }
 
@@ -118,13 +111,12 @@ fn decode_rejects_trailing_bytes() {
 #[test]
 fn payload_forms_reject_each_others_magic() {
     let value_bytes = crate::binary_value::encode(&Value::Integer(42)).unwrap();
-    let err = decode::<TestAsset>(ASSET_TYPE, &value_bytes)
-        .expect_err("binary value bytes must fail typed decoding");
+    let err = decode::<TestAsset>(ASSET_TYPE, &value_bytes).expect_err("binary value bytes must fail typed decoding");
     assert_eq!(err.to_string(), "typed payload: bad magic");
 
     let typed_bytes = encode(ASSET_TYPE, &test_asset()).unwrap();
-    let err = crate::binary_value::decode(&typed_bytes)
-        .expect_err("typed payload bytes must fail binary value decoding");
+    let err =
+        crate::binary_value::decode(&typed_bytes).expect_err("typed payload bytes must fail binary value decoding");
     assert_eq!(err.to_string(), "binary value: bad magic");
 }
 

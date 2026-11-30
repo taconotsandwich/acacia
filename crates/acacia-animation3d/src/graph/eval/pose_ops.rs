@@ -2,8 +2,7 @@ use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 
 use crate::clip_source::ClipSampleError;
 use crate::graph::node::{
-    FootPlacementConfig, LOOK_AT_BONE_STATE_BYTES, LookAtConfig, MirrorAxis, MirrorMapping,
-    MotionMatchConfig,
+    FootPlacementConfig, LOOK_AT_BONE_STATE_BYTES, LookAtConfig, MirrorAxis, MirrorMapping, MotionMatchConfig,
 };
 use crate::graph::parameter::AnimationParameters;
 #[cfg(feature = "physics")]
@@ -66,11 +65,7 @@ pub(super) fn motion_query(
 
 /// The node's desired velocity and facing, from world space into the current
 /// entity frame; world space stands in for the entity frame without a transform.
-fn steering(
-    ctx: &EvalContext,
-    config: &MotionMatchConfig,
-    params: &AnimationParameters,
-) -> Option<Steering> {
+fn steering(ctx: &EvalContext, config: &MotionMatchConfig, params: &AnimationParameters) -> Option<Steering> {
     if config.desired_velocity_param.is_none() && config.desired_facing_param.is_none() {
         return None;
     }
@@ -181,8 +176,7 @@ pub(super) fn apply_mirror_mapping(
         };
         let center = center as usize;
         if center < len {
-            output.transforms[center] =
-                mirror_transform(input.transforms[center], mapping.mirror_axis);
+            output.transforms[center] = mirror_transform(input.transforms[center], mapping.mirror_axis);
         }
     }
 }
@@ -246,21 +240,14 @@ pub(super) fn apply_look_at(
             .slerp(desired_correction, response_alpha)
             .normalize();
         let correction = if response_alpha > 0.0
-            && rotation_distance_squared(interpolated, desired_correction)
-                <= LOOK_AT_SETTLE_ROTATION_DISTANCE_SQUARED
+            && rotation_distance_squared(interpolated, desired_correction) <= LOOK_AT_SETTLE_ROTATION_DISTANCE_SQUARED
         {
             desired_correction
         } else {
             interpolated
         };
         write_look_at_correction(state, correction_offset, correction);
-        set_bone_model_rotation(
-            skeleton,
-            pose,
-            bone_index,
-            &model_space,
-            model_rotation * correction,
-        );
+        set_bone_model_rotation(skeleton, pose, bone_index, &model_space, model_rotation * correction);
     }
 }
 
@@ -317,8 +304,7 @@ pub(super) fn apply_foot_placement(
     _state_offset: u32,
     ctx: &EvalContext<'_>,
 ) {
-    ctx.sampling
-        .report(ClipSampleError::FootPlacementWithoutWorld);
+    ctx.sampling.report(ClipSampleError::FootPlacementWithoutWorld);
 }
 
 /// Measures how far the terrain under each foot lies from the flat ground at the
@@ -337,16 +323,12 @@ pub(super) fn apply_foot_placement(
     ctx: &EvalContext<'_>,
 ) {
     let (Some(physics_world), Some(entity_global)) = (ctx.physics_world, ctx.entity_global) else {
-        ctx.sampling
-            .report(ClipSampleError::FootPlacementWithoutWorld);
+        ctx.sampling.report(ClipSampleError::FootPlacementWithoutWorld);
         return;
     };
     let skeleton = ctx.skeleton;
     let bone_count = pose.transforms.len().min(skeleton.bone_count as usize);
-    let bone = |bone: u16| {
-        ctx.bone_index(bone)
-            .filter(|&bone| (bone as usize) < bone_count)
-    };
+    let bone = |bone: u16| ctx.bone_index(bone).filter(|&bone| (bone as usize) < bone_count);
     let max_correction = config.max_correction.max(0.0);
     let local_from_world = entity_global.inverse();
     // The inverse transpose of `local_from_world`, which carries normals.
@@ -414,9 +396,7 @@ pub(super) fn apply_foot_placement(
         } else {
             model_space[parent as usize]
         };
-        pose.transforms[hip as usize].translation += parent_model
-            .inverse()
-            .transform_vector3(Vec3::Y * hip_offset);
+        pose.transforms[hip as usize].translation += parent_model.inverse().transform_vector3(Vec3::Y * hip_offset);
     }
 
     for leg in legs.iter().flatten() {

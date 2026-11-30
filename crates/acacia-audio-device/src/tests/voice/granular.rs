@@ -10,13 +10,7 @@ use acacia_audio_voice::{
 
 fn clip(rate: u32, data: Vec<f32>, channels: u16) -> AudioClip {
     let frames = (data.len() / usize::from(channels)) as u64;
-    AudioClip::buffered(
-        data.into(),
-        rate,
-        channels,
-        frames,
-        frames as f64 / f64::from(rate),
-    )
+    AudioClip::buffered(data.into(), rate, channels, frames, frames as f64 / f64::from(rate))
 }
 
 #[test]
@@ -65,8 +59,7 @@ fn scrub_seek_and_reverse_playhead_are_independent_of_pitch() {
         grain_pitch: 0.0,
         ..Default::default()
     };
-    let mut engine =
-        Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut engine = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     engine.seek(0.5, 0.0, 1000);
     for _ in 0..10 {
         engine.sample(1000, 4.0);
@@ -109,13 +102,9 @@ fn grain_pitch_changes_wave_frequency_without_changing_playhead() {
         grain_pitch: 2.0,
         ..Default::default()
     };
-    let mut engine =
-        Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut engine = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     let samples: Vec<_> = (0..2400).map(|_| engine.sample(48_000, 1.0)[0]).collect();
-    let crossings = samples
-        .windows(2)
-        .filter(|w| w[0] <= 0.0 && w[1] > 0.0)
-        .count();
+    let crossings = samples.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count();
     assert!((99..=101).contains(&crossings));
     engine.publish();
     assert_eq!(engine.monitor().read().playhead_seconds, 0.0);
@@ -135,10 +124,8 @@ fn pool_is_bounded_and_seeded_randomization_is_repeatable() {
         volume_spread: 0.5,
         ..Default::default()
     };
-    let mut a =
-        Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
-    let mut b =
-        Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut a = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut b = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     for _ in 0..40 {
         assert_eq!(a.sample(1000, 1.0), b.sample(1000, 1.0));
     }
@@ -177,22 +164,14 @@ fn probability_zero_and_non_looping_end_drain_cleanly() {
     }
 }
 
-fn controls() -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         buffer_size: 32,
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(32);
-    (
-        AudioState::new(tx, &config),
-        MixerEngine::new_from_config(&config),
-        rx,
-    )
+    (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>) {
     while let Ok(command) = rx.try_recv() {
@@ -263,10 +242,8 @@ fn live_edits_do_not_rewindow_existing_grains_and_invalid_edits_do_not_queue() {
         grain_seconds: 0.1,
         ..Default::default()
     };
-    let mut a =
-        Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
-    let mut b =
-        Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut a = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut b = Granulator::new(&source, options, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert_eq!(a.sample(1000, 1.0), b.sample(1000, 1.0));
     a.set_options(GranularOptions {
         envelope: GrainEnvelope::Trapezoid,
@@ -278,9 +255,7 @@ fn live_edits_do_not_rewindow_existing_grains_and_invalid_edits_do_not_queue() {
         assert_eq!(a.sample(1000, 1.0), b.sample(1000, 1.0));
     }
     let (mut audio, _, rx) = controls();
-    let voice = audio
-        .play_granular(&source, options, &PlayOptions::default())
-        .unwrap();
+    let voice = audio.play_granular(&source, options, &PlayOptions::default()).unwrap();
     drop(rx.recv().unwrap());
     for invalid in [
         GranularOptions {

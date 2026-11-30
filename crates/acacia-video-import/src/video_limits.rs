@@ -161,8 +161,7 @@ impl VideoLimits {
     /// act on the dimension, and the product is what is left when no single
     /// number is the problem.
     pub fn check(&self, inspection: &SourceInspection) -> Result<(), VideoLimitExceeded> {
-        let over =
-            |limit: VideoLimit, stated: f64, max: f64| VideoLimitExceeded { limit, stated, max };
+        let over = |limit: VideoLimit, stated: f64, max: f64| VideoLimitExceeded { limit, stated, max };
 
         if inspection.width > self.max_width {
             return Err(over(
@@ -180,11 +179,7 @@ impl VideoLimits {
         }
         let pixels = inspection.pixels();
         if pixels > self.max_pixels {
-            return Err(over(
-                VideoLimit::Pixels,
-                pixels as f64,
-                self.max_pixels as f64,
-            ));
+            return Err(over(VideoLimit::Pixels, pixels as f64, self.max_pixels as f64));
         }
         // Non-finite is refused rather than compared, here and for the
         // duration below. A NaN passes every `>` it is put through, so a
@@ -199,11 +194,7 @@ impl VideoLimits {
             ));
         }
         if !inspection.duration.is_finite() || inspection.duration > self.max_duration {
-            return Err(over(
-                VideoLimit::Duration,
-                inspection.duration,
-                self.max_duration,
-            ));
+            return Err(over(VideoLimit::Duration, inspection.duration, self.max_duration));
         }
         if inspection.streams > self.max_streams {
             return Err(over(

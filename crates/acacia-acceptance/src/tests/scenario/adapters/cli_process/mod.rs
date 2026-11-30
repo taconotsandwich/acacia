@@ -36,10 +36,7 @@ impl TestRoot {
         fs::create_dir_all(&workspace_root).unwrap();
         let executable = source_root.join(format!("acacia{}", std::env::consts::EXE_SUFFIX));
         fs::write(&executable, b"reviewed Acacia CLI executable").unwrap();
-        let import_worker = source_root.join(format!(
-            "acacia-import-worker{}",
-            std::env::consts::EXE_SUFFIX
-        ));
+        let import_worker = source_root.join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
         fs::write(&import_worker, b"reviewed Acacia import worker executable").unwrap();
         #[cfg(unix)]
         {
@@ -76,22 +73,15 @@ impl Drop for TestRoot {
 }
 
 fn capability_free_decision() -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("cli-process-adapter-test-001").unwrap(),
-    );
+    let execution_id = ScenarioExecutionId::ordinary(GherkinScenarioId::parse("cli-process-adapter-test-001").unwrap());
     CapabilityExecutionDecision::for_test(execution_id, Vec::new())
 }
 
-fn contained_decision(
-    observed: Rc<Cell<Option<ProcessContainmentGuarantee>>>,
-) -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("cli-process-contained-test-001").unwrap(),
-    );
+fn contained_decision(observed: Rc<Cell<Option<ProcessContainmentGuarantee>>>) -> CapabilityExecutionDecision {
+    let execution_id =
+        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("cli-process-contained-test-001").unwrap());
     let containment =
-        CapabilityProbeLease::complete_descendant_containment_for_test("containment", move || {
-            observed.get()
-        });
+        CapabilityProbeLease::complete_descendant_containment_for_test("containment", move || observed.get());
     CapabilityExecutionDecision::for_test(
         execution_id,
         vec![CapabilityPreflightOutcome::Available {
@@ -124,10 +114,7 @@ fn adapter_hosts_and_revalidates_the_exact_cli_inside_scenario_ownership() {
     assert_eq!(installation.clock(), InstalledClockControl::None);
     assert_eq!(installation.randomness(), InstalledRandomnessControl::None);
     let command = adapter.command().unwrap();
-    assert_eq!(
-        command.get_current_dir(),
-        Some(fixture.workspace_root.as_path())
-    );
+    assert_eq!(command.get_current_dir(), Some(fixture.workspace_root.as_path()));
     assert_eq!(
         command.get_program(),
         fixture
@@ -140,10 +127,7 @@ fn adapter_hosts_and_revalidates_the_exact_cli_inside_scenario_ownership() {
                 == Some(
                     fixture
                         .scenario_root
-                        .join(format!(
-                            "acacia-import-worker{}",
-                            std::env::consts::EXE_SUFFIX
-                        ))
+                        .join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX))
                         .as_os_str(),
                 )
     }));
@@ -155,12 +139,9 @@ fn adapter_hosts_and_revalidates_the_exact_cli_inside_scenario_ownership() {
     assert!(adapter.command().unwrap_err().contains("closed"));
 
     let contained_fixture = TestRoot::new();
-    let observed = Rc::new(Cell::new(Some(
-        ProcessContainmentGuarantee::CompleteDescendantTree,
-    )));
+    let observed = Rc::new(Cell::new(Some(ProcessContainmentGuarantee::CompleteDescendantTree)));
     let decision = contained_decision(Rc::clone(&observed));
-    let mut contained_resources =
-        ScenarioAdapterResources::with_executables(contained_fixture.executables());
+    let mut contained_resources = ScenarioAdapterResources::with_executables(contained_fixture.executables());
     let contained = CliProcessAdapter::install_with_outer_owner(
         ClockControl::None,
         RandomnessControl::None,

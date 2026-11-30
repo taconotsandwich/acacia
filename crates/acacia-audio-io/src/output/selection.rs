@@ -39,15 +39,13 @@ pub(super) fn build_selected<T>(
     ) {
         return Err(error.to_string());
     }
-    let fallback = default().map_err(|fallback| {
-        format!("{error}; reading the device's current format failed: {fallback}")
-    })?;
+    let fallback =
+        default().map_err(|fallback| format!("{error}; reading the device's current format failed: {fallback}"))?;
     if fallback == selected {
         return Err(error.to_string());
     }
-    let value = attempt(fallback).map_err(|fallback| {
-        format!("{error}; the device's current format also failed: {fallback}")
-    })?;
+    let value = attempt(fallback)
+        .map_err(|fallback| format!("{error}; the device's current format also failed: {fallback}"))?;
     eprintln!(
         "audio output could not open at {} Hz ({error}); using the device's current {} Hz format",
         selected.sample_rate(),

@@ -24,10 +24,7 @@ use crate::registry::records::{DataRecord, ScriptRecord};
 
 use super::data_registry::build_entry as build_data_entry;
 use super::manifest::build_entry;
-use super::{
-    DataTypeEntry, ForeignClaims, NativeDataRegistry, NativeScriptRegistry, RegistryError,
-    ScriptTypeEntry,
-};
+use super::{DataTypeEntry, ForeignClaims, NativeDataRegistry, NativeScriptRegistry, RegistryError, ScriptTypeEntry};
 
 // The linked-in record slices arrive with the producer machinery: a host that
 // only consumes records links this crate without the `plugin` feature and
@@ -166,10 +163,7 @@ impl NativeScriptRegistry {
     ///
     /// `foreign` is the cross-language collision seam and validation is
     /// all-or-nothing, both exactly as in the borrowed-records path.
-    pub fn register_linked(
-        &mut self,
-        foreign: Option<&dyn ForeignClaims>,
-    ) -> Result<(), RegistryError> {
+    pub fn register_linked(&mut self, foreign: Option<&dyn ForeignClaims>) -> Result<(), RegistryError> {
         let staged = self.stage_linked(foreign)?;
         self.by_id.extend(staged);
         Ok(())
@@ -206,9 +200,7 @@ impl NativeDataRegistry {
 
     /// Validate and own this binary's linked-in data records without mutating
     /// the registry.
-    pub(in crate::registry) fn stage_linked(
-        &self,
-    ) -> Result<HashMap<ScriptTypeId, DataTypeEntry>, RegistryError> {
+    pub(in crate::registry) fn stage_linked(&self) -> Result<HashMap<ScriptTypeId, DataTypeEntry>, RegistryError> {
         let built: Vec<DataRecord> = DATA_RECORD_BUILDERS.iter().map(|build| build()).collect();
         self.stage_records(&built)
     }

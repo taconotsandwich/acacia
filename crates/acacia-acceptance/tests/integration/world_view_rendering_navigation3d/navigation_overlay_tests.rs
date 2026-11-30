@@ -16,9 +16,7 @@ fn navigation_overlay_rasterizes_loaded_debug_mesh() {
     let mut renderer = ViewportRenderer::new_with_gpu(256, 256, gpu);
 
     let baseline = render_ready(&mut renderer);
-    renderer
-        .app
-        .add_resource(CapturedNavigationQueue::default());
+    renderer.app.add_resource(CapturedNavigationQueue::default());
     renderer.app.schedule.add_system_to_set(
         Phase::PreRender,
         "CaptureNavigationOverlayQueue",

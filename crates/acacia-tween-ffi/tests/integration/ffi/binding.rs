@@ -23,27 +23,12 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
         // SAFETY: bounded, readable paths and aligned writable output.
         unsafe {
             assert_eq!(
-                acacia_tween_binding_resolve(
-                    id.0 as u32,
-                    b"position".as_ptr(),
-                    8,
-                    2,
-                    Out::from(&mut offset)
-                ),
+                acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 2, Out::from(&mut offset)),
                 StatusCode::Ok
             );
+            assert_eq!(offset as usize, core::mem::offset_of!(LocalTransform3D, position));
             assert_eq!(
-                offset as usize,
-                core::mem::offset_of!(LocalTransform3D, position)
-            );
-            assert_eq!(
-                acacia_tween_binding_resolve(
-                    id.0 as u32,
-                    b"position".as_ptr(),
-                    8,
-                    4,
-                    Out::from(&mut offset)
-                ),
+                acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 4, Out::from(&mut offset)),
                 StatusCode::InvalidArgument
             );
             // Byte metadata cannot overwrite typed accessors.
@@ -58,19 +43,12 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
         let lease = Lease::play(&wire, 81).unwrap();
         assert_eq!(lease.control(5, 0.5), StatusCode::Ok);
         assert_eq!(
-            scope.with_mut(|world| world
-                .get_component::<LocalTransform3D>(e)
-                .unwrap()
-                .position
-                .x),
+            scope.with_mut(|world| world.get_component::<LocalTransform3D>(e).unwrap().position.x),
             5.
         );
         wire["nodes"][0]["value_kind"] = serde_json::json!(4);
         wire["nodes"][0]["to"] = serde_json::json!([0, 0, 0, 1]);
-        assert!(matches!(
-            Lease::play(&wire, 82),
-            Err(StatusCode::InvalidArgument)
-        ));
+        assert!(matches!(Lease::play(&wire, 82), Err(StatusCode::InvalidArgument)));
         assert_eq!(lease.control(2, 0.), StatusCode::Ok);
         assert_eq!(drain().iter().filter(|r| r.callback_id == 81).count(), 1);
     })
@@ -98,13 +76,7 @@ fn direct_field_registration_checks_boundaries_and_metadata() {
                 StatusCode::Ok
             );
             assert_eq!(
-                acacia_tween_binding_resolve(
-                    id.0 as u32,
-                    b"value".as_ptr(),
-                    5,
-                    0,
-                    Out::from(&mut output)
-                ),
+                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 5, 0, Out::from(&mut output)),
                 StatusCode::Ok
             );
             assert_eq!(output, 4);
@@ -119,23 +91,11 @@ fn direct_field_registration_checks_boundaries_and_metadata() {
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_binding_resolve(
-                    id.0 as u32,
-                    std::ptr::null(),
-                    5,
-                    0,
-                    Out::from(&mut output)
-                ),
+                acacia_tween_binding_resolve(id.0 as u32, std::ptr::null(), 5, 0, Out::from(&mut output)),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_binding_resolve(
-                    id.0 as u32,
-                    b"value".as_ptr(),
-                    4097,
-                    0,
-                    Out::from(&mut output)
-                ),
+                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 4097, 0, Out::from(&mut output)),
                 StatusCode::InvalidArgument
             );
             assert_eq!(

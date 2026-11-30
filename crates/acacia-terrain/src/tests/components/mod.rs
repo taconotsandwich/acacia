@@ -20,8 +20,7 @@ memory_budget_mb = 512
 max_concurrent_loads = 4
 mip_streaming = true
 "#;
-    let error = toml::from_str::<StreamingConfig>(text)
-        .expect_err("missing auto_save must not deserialize");
+    let error = toml::from_str::<StreamingConfig>(text).expect_err("missing auto_save must not deserialize");
     assert!(error.to_string().contains("auto_save"));
 }
 

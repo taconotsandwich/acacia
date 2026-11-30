@@ -14,10 +14,7 @@ fn every_message_kind_round_trips_exactly() {
     .unwrap();
     let messages = [
         EcsIrMessage::SchemaOffer(ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema)),
-        EcsIrMessage::SchemaAccept(ScriptSchemaAccept::new(
-            SchemaGeneration::INITIAL,
-            schema.digest(),
-        )),
+        EcsIrMessage::SchemaAccept(ScriptSchemaAccept::new(SchemaGeneration::INITIAL, schema.digest())),
         EcsIrMessage::Snapshot(
             EcsIrSnapshotBatch::new(
                 NonZeroU64::new(1).unwrap(),
@@ -81,21 +78,13 @@ fn structural_identities_are_sorted_unique_and_disjoint() {
 
 #[test]
 fn decoder_rejects_zero_sequence_and_trailing_data() {
-    let mut ack =
-        encode_ecs_ir_message(&EcsIrMessage::Ack(EcsIrAck::new(NonZeroU64::MIN))).unwrap();
+    let mut ack = encode_ecs_ir_message(&EcsIrMessage::Ack(EcsIrAck::new(NonZeroU64::MIN))).unwrap();
     ack[HEADER_BYTES..HEADER_BYTES + 8].fill(0);
-    assert_eq!(
-        decode_ecs_ir_message(&ack),
-        Err(EcsIrWireError::ZeroSequence)
-    );
+    assert_eq!(decode_ecs_ir_message(&ack), Err(EcsIrWireError::ZeroSequence));
 
-    let mut valid =
-        encode_ecs_ir_message(&EcsIrMessage::Ack(EcsIrAck::new(NonZeroU64::MIN))).unwrap();
+    let mut valid = encode_ecs_ir_message(&EcsIrMessage::Ack(EcsIrAck::new(NonZeroU64::MIN))).unwrap();
     valid.push(0);
-    assert_eq!(
-        decode_ecs_ir_message(&valid),
-        Err(EcsIrWireError::TrailingBytes)
-    );
+    assert_eq!(decode_ecs_ir_message(&valid), Err(EcsIrWireError::TrailingBytes));
 }
 
 #[test]
@@ -106,10 +95,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
     )
     .unwrap();
     let schema_offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
-    let digest_offset = HEADER_BYTES
-        + postcard::to_allocvec(&schema_offer.generation())
-            .unwrap()
-            .len();
+    let digest_offset = HEADER_BYTES + postcard::to_allocvec(&schema_offer.generation()).unwrap().len();
     let mut offer = encode_ecs_ir_message(&EcsIrMessage::SchemaOffer(schema_offer)).unwrap();
     offer[digest_offset] ^= 1;
     assert!(matches!(
@@ -119,12 +105,9 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
 
     let schema_offer = ScriptSchemaOffer::new(SchemaGeneration::INITIAL, &schema);
     let reference_digest_offset = HEADER_BYTES
-        + postcard::to_allocvec(&schema_offer.generation())
-            .unwrap()
-            .len()
+        + postcard::to_allocvec(&schema_offer.generation()).unwrap().len()
         + postcard::to_allocvec(&schema_offer.digest()).unwrap().len();
-    let mut reference_digest =
-        encode_ecs_ir_message(&EcsIrMessage::SchemaOffer(schema_offer)).unwrap();
+    let mut reference_digest = encode_ecs_ir_message(&EcsIrMessage::SchemaOffer(schema_offer)).unwrap();
     reference_digest[reference_digest_offset] ^= 1;
     assert!(matches!(
         decode_ecs_ir_message(&reference_digest),
@@ -135,10 +118,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
     snapshot.extend_from_slice(&1_u64.to_le_bytes());
     snapshot.extend_from_slice(&[0; 16]);
     snapshot.extend_from_slice(&u32::MAX.to_le_bytes());
-    assert_eq!(
-        decode_ecs_ir_message(&snapshot),
-        Err(EcsIrWireError::StructuralLimit)
-    );
+    assert_eq!(decode_ecs_ir_message(&snapshot), Err(EcsIrWireError::StructuralLimit));
 
     let mut script = Vec::from([b'A', b'C', b'I', b'R', ECS_IR_WIRE_VERSION, 3, 0, 0]);
     script.extend_from_slice(&1_u64.to_le_bytes());
@@ -148,10 +128,7 @@ fn decoder_rejects_tampered_schema_and_oversized_lengths() {
     script.extend_from_slice(&0_u32.to_le_bytes());
     script.extend_from_slice(&1_u32.to_le_bytes());
     script.extend_from_slice(&u32::MAX.to_le_bytes());
-    assert_eq!(
-        decode_ecs_ir_message(&script),
-        Err(EcsIrWireError::PayloadLimit)
-    );
+    assert_eq!(decode_ecs_ir_message(&script), Err(EcsIrWireError::PayloadLimit));
 }
 
 #[test]
@@ -179,10 +156,7 @@ fn ownership_round_trips_full_width_ids_and_rejects_invalid_structure() {
     unsupported_version[4] = u8::MAX;
     let error = decode_ecs_ir_message(&unsupported_version).unwrap_err();
     assert_eq!(error, EcsIrWireError::UnsupportedVersion(u8::MAX));
-    assert_eq!(
-        error.to_string(),
-        "ECS IR payload: unsupported version 255; expected 1"
-    );
+    assert_eq!(error.to_string(), "ECS IR payload: unsupported version 255; expected 1");
     assert!(batch.with_owners(vec![owner, owner]).is_err());
     assert!(EcsIrEntityOwner::new(id(1), Some(ConnectionId(0))).is_err());
     assert_eq!(
@@ -222,24 +196,10 @@ fn node_metadata_requires_a_spawn_and_valid_dimension() {
     }
     let dimension_offset = bytes.len() - 4 - node.encoded_len() + 8;
     bytes[dimension_offset] = 255;
-    assert_eq!(
-        decode_ecs_ir_message(&bytes),
-        Err(EcsIrWireError::InvalidNodeDimension)
-    );
+    assert_eq!(decode_ecs_ir_message(&bytes), Err(EcsIrWireError::InvalidNodeDimension));
     assert!(batch.with_nodes(vec![node, node]).is_err());
-    let empty = EcsIrSnapshotBatch::new(
-        NonZeroU64::MIN,
-        Default::default(),
-        vec![],
-        vec![],
-        vec![],
-        vec![],
-    )
-    .unwrap();
-    assert_eq!(
-        empty.with_nodes(vec![node]),
-        Err(EcsIrWireError::NodeWithoutSpawn)
-    );
+    let empty = EcsIrSnapshotBatch::new(NonZeroU64::MIN, Default::default(), vec![], vec![], vec![], vec![]).unwrap();
+    assert_eq!(empty.with_nodes(vec![node]), Err(EcsIrWireError::NodeWithoutSpawn));
 }
 
 #[test]
@@ -296,10 +256,7 @@ fn authored_hierarchy_and_initial_pose_round_trip_without_partial_instances() {
         Err(EcsIrWireError::InvalidNodeSource)
     );
     root.parent = Some(child.entity);
-    assert_eq!(
-        make(vec![root, child]),
-        Err(EcsIrWireError::InvalidNodeParent)
-    );
+    assert_eq!(make(vec![root, child]), Err(EcsIrWireError::InvalidNodeParent));
 }
 
 #[test]
@@ -334,8 +291,7 @@ fn snapshot_time_preserves_full_width_values_and_validates_local_clock() {
         tick: u64::MAX,
         elapsed_nanos: u64::MAX,
     };
-    let batch =
-        EcsIrSnapshotBatch::new(NonZeroU64::MIN, time, vec![], vec![], vec![], vec![]).unwrap();
+    let batch = EcsIrSnapshotBatch::new(NonZeroU64::MIN, time, vec![], vec![], vec![], vec![]).unwrap();
     let message = EcsIrMessage::Snapshot(batch);
     let bytes = encode_ecs_ir_message(&message).unwrap();
     assert_eq!(decode_ecs_ir_message(&bytes).unwrap(), message);
@@ -344,9 +300,6 @@ fn snapshot_time_preserves_full_width_values_and_validates_local_clock() {
             fixed_elapsed: elapsed,
             ..Default::default()
         };
-        assert_eq!(
-            EcsIrSnapshotTime::from_time(&local),
-            Err(EcsIrWireError::InvalidClock)
-        );
+        assert_eq!(EcsIrSnapshotTime::from_time(&local), Err(EcsIrWireError::InvalidClock));
     }
 }

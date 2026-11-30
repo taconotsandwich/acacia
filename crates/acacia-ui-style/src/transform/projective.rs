@@ -144,13 +144,8 @@ impl Transform {
     /// The bounds of `rect` projected, counting only the part of it in front
     /// of the eye, or an empty rectangle when none of it is.
     pub(super) fn projected_bounds(self, [x, y, width, height]: [f32; 4]) -> [f32; 4] {
-        let corners = [
-            [x, y],
-            [x + width, y],
-            [x + width, y + height],
-            [x, y + height],
-        ]
-        .map(|corner| self.homogeneous(corner));
+        let corners =
+            [[x, y], [x + width, y], [x + width, y + height], [x, y + height]].map(|corner| self.homogeneous(corner));
         let mut min = [f32::INFINITY; 2];
         let mut max = [f32::NEG_INFINITY; 2];
         let mut hold = |[x, y, w]: [f32; 3]| {
@@ -168,11 +163,7 @@ impl Transform {
             }
             if (from[2] >= NEAR) != (to[2] >= NEAR) {
                 let t = (NEAR - from[2]) / (to[2] - from[2]);
-                hold([
-                    from[0] + (to[0] - from[0]) * t,
-                    from[1] + (to[1] - from[1]) * t,
-                    NEAR,
-                ]);
+                hold([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, NEAR]);
             }
         }
         if min[0] > max[0] {
@@ -265,9 +256,7 @@ pub(super) fn inverse(m: &[f32; 16]) -> Option<[f32; 16]> {
             at(2, 0) * s3 - at(2, 1) * s1 + at(2, 2) * s0,
         ],
     ];
-    Some(std::array::from_fn(|index| {
-        rows[index % 4][index / 4] / determinant
-    }))
+    Some(std::array::from_fn(|index| rows[index % 4][index / 4] / determinant))
 }
 
 #[cfg(test)]

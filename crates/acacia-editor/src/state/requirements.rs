@@ -9,9 +9,7 @@ use acacia_api_desc::{ComponentDescriptor, DescriptorKey};
 use super::component_tables::{component_default_table, seed_script_table};
 use super::console::ConsoleEntry;
 use super::script_model::{ScriptBehaviorEntry, script_attaches_to};
-use super::{
-    EditorState, EditorStateError, Node, NodeDimension, component_attaches_to, dimension_label,
-};
+use super::{EditorState, EditorStateError, Node, NodeDimension, component_attaches_to, dimension_label};
 
 /// What one requirement names: a script, a native component, or a group that
 /// any of its member components satisfies.
@@ -73,16 +71,15 @@ impl EditorState {
         if remaining.scripts.remove(removed).is_none() {
             remaining.components.remove(removed);
         }
-        let dependent = self
-            .held_descriptors(&remaining)
-            .into_iter()
-            .find(|(_, descriptor)| {
-                descriptor.required.iter().any(|required| {
-                    self.node_holds(node, &required.key)
-                        && !self.node_holds(&remaining, &required.key)
+        let dependent =
+            self.held_descriptors(&remaining)
+                .into_iter()
+                .find(|(_, descriptor)| {
+                    descriptor.required.iter().any(|required| {
+                        self.node_holds(node, &required.key) && !self.node_holds(&remaining, &required.key)
+                    })
                 })
-            })
-            .map(|(name, _)| name);
+                .map(|(name, _)| name);
         let Some(dependent) = dependent else {
             return Ok(());
         };
@@ -100,9 +97,7 @@ impl EditorState {
     pub(super) fn node_holds(&self, node: &Node, key: &DescriptorKey) -> bool {
         self.held_descriptors(node)
             .into_iter()
-            .any(|(_, descriptor)| {
-                descriptor.key == *key || descriptor.groups.iter().any(|group| group.key == *key)
-            })
+            .any(|(_, descriptor)| descriptor.key == *key || descriptor.groups.iter().any(|group| group.key == *key))
     }
 
     /// Every script and component on `node` whose descriptor the editor knows,
@@ -146,11 +141,7 @@ impl EditorState {
 
     /// Insert the one requirement `key` names into `node`, returning the name
     /// it is stored under and its descriptor, or why it cannot be added.
-    fn add_requirement(
-        &self,
-        node: &mut Node,
-        key: &DescriptorKey,
-    ) -> Result<(String, ComponentDescriptor), String> {
+    fn add_requirement(&self, node: &mut Node, key: &DescriptorKey) -> Result<(String, ComponentDescriptor), String> {
         let node_dim = node.dimension();
         match self.resolve_requirement(key) {
             Some(Requirement::Script(behavior)) => {
@@ -174,10 +165,7 @@ impl EditorState {
                 Ok((descriptor.name.clone(), descriptor.clone()))
             }
             Some(Requirement::Group(members)) => {
-                let names = members
-                    .iter()
-                    .map(|member| member.name.as_str())
-                    .collect::<Vec<_>>();
+                let names = members.iter().map(|member| member.name.as_str()).collect::<Vec<_>>();
                 Err(format!("is a group; add one of {} first", names.join(", ")))
             }
             None => Err("is neither a compiled script nor a known component".to_string()),

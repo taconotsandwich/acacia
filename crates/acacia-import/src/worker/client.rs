@@ -3,9 +3,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::ImportPreparationControl;
-use acacia_asset::{
-    ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
-};
+use acacia_asset::{ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse};
 use acacia_import_core::worker_request_hooks::WorkerRequestHooks;
 use acacia_import_protocol::{ImportFailure, WorkerInitialization};
 
@@ -71,19 +69,12 @@ impl WorkerSupervisor {
     ) -> Result<ImporterResponse, ImportFailure> {
         let target = self.initialization.target();
         if let Some(message) = invocation_contract_error(importer_id, &request, target) {
-            return Err(failure::invalid_invocation(
-                target,
-                importer_id,
-                &request,
-                message,
-            ));
+            return Err(failure::invalid_invocation(target, importer_id, &request, message));
         }
         let mut process = self
             .checkout()
             .map_err(|error| checkout_failure(target, importer_id, &request, error))?;
-        let timeout = self
-            .hooks
-            .timeout(importer_id, &request, self.config.request_timeout());
+        let timeout = self.hooks.timeout(importer_id, &request, self.config.request_timeout());
         match process.invoke(importer_id, &request, target, timeout, progress) {
             Err(InvocationError::Process(error)) => {
                 process.terminate();
@@ -119,14 +110,9 @@ impl WorkerSupervisor {
                     .terminate_and_wait()
                     .and_then(|()| self.hooks.cleanup(importer_id, &request))
                 {
-                    let cleanup = acacia_process_supervisor::ProcessRunError::cleanup_failure(
-                        &error.to_string(),
-                        &detail,
-                    );
-                    return Err(
-                        failure::unavailable(target, importer_id, &request, &cleanup)
-                            .with_process(cleanup),
-                    );
+                    let cleanup =
+                        acacia_process_supervisor::ProcessRunError::cleanup_failure(&error.to_string(), &detail);
+                    return Err(failure::unavailable(target, importer_id, &request, &cleanup).with_process(cleanup));
                 }
                 if error.timed_out() {
                     Err(failure::timed_out(target, importer_id, &request, error))
@@ -153,9 +139,7 @@ impl WorkerSupervisor {
                 .lock()
                 .map_err(|error| CheckoutError::State(error.to_string()))?;
             if state.closed {
-                return Err(CheckoutError::State(
-                    "import worker pool has shut down".into(),
-                ));
+                return Err(CheckoutError::State("import worker pool has shut down".into()));
             }
             if let Some(process) = state.idle.pop() {
                 drop(state);
@@ -170,10 +154,7 @@ impl WorkerSupervisor {
                 drop(state);
                 return self.start_reserved_worker();
             }
-            let remaining = self
-                .config
-                .acquire_timeout()
-                .saturating_sub(started.elapsed());
+            let remaining = self.config.acquire_timeout().saturating_sub(started.elapsed());
             if remaining.is_zero() {
                 return Err(CheckoutError::TimedOut {
                     timeout: self.config.acquire_timeout(),
@@ -184,10 +165,7 @@ impl WorkerSupervisor {
                 .available
                 .wait_timeout(state, remaining.min(Duration::from_millis(10)))
                 .map_err(|error| CheckoutError::State(error.to_string()))?;
-            if timeout.timed_out()
-                && next.idle.is_empty()
-                && started.elapsed() >= self.config.acquire_timeout()
-            {
+            if timeout.timed_out() && next.idle.is_empty() && started.elapsed() >= self.config.acquire_timeout() {
                 return Err(CheckoutError::TimedOut {
                     timeout: self.config.acquire_timeout(),
                 });
@@ -267,10 +245,7 @@ impl PoolShared {
             let Some(pool) = pool.upgrade() else {
                 return;
             };
-            let mut state = pool
-                .state
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut state = pool.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             state.workers = state.workers.saturating_sub(1);
             pool.available.notify_all();
         });
@@ -310,17 +285,13 @@ fn checkout_failure(
     request: &ImporterRequest,
     error: CheckoutError,
 ) -> ImportFailure {
-    if let CheckoutError::Process(process)
-    | CheckoutError::Startup(WorkerStartupError::Process(process)) = error
-    {
+    if let CheckoutError::Process(process) | CheckoutError::Startup(WorkerStartupError::Process(process)) = error {
         return failure::unavailable(target, importer_id, request, &process).with_process(process);
     }
     let timed_out = match &error {
         CheckoutError::TimedOut { .. } => true,
         CheckoutError::Startup(startup) => startup.timed_out(),
-        CheckoutError::CatalogMismatch | CheckoutError::State(_) | CheckoutError::Process(_) => {
-            false
-        }
+        CheckoutError::CatalogMismatch | CheckoutError::State(_) | CheckoutError::Process(_) => false,
     };
     if timed_out {
         failure::timed_out(target, importer_id, request, error)
@@ -342,12 +313,10 @@ fn invocation_contract_error(
         ImporterRequest::Execute(request) if request.target() != worker_target => {
             Some("execution target does not match the active worker target".to_string())
         }
-        ImporterRequest::Execute(request) if request.importer().importer_id() != importer_id => {
-            Some(format!(
-                "execution importer `{}` does not match invoked importer `{importer_id}`",
-                request.importer().importer_id()
-            ))
-        }
+        ImporterRequest::Execute(request) if request.importer().importer_id() != importer_id => Some(format!(
+            "execution importer `{}` does not match invoked importer `{importer_id}`",
+            request.importer().importer_id()
+        )),
         ImporterRequest::Analyze(_) | ImporterRequest::Execute(_) => None,
     }
 }

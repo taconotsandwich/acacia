@@ -33,9 +33,7 @@ pub(super) fn call_standalone_destroy(handle: &mut u64) -> u32 {
 fn read_last_error(buffer: &mut [u8]) -> usize {
     let capacity = i32::try_from(buffer.len()).expect("last-error buffer exceeds i32 capacity");
     // SAFETY: `buffer` is writable for exactly `capacity` bytes and outlives the synchronous call.
-    let len = unsafe {
-        acacia_scripting_core::error_buffer::acacia_get_last_error(buffer.as_mut_ptr(), capacity)
-    };
+    let len = unsafe { acacia_scripting_core::error_buffer::acacia_get_last_error(buffer.as_mut_ptr(), capacity) };
     usize::try_from(len).expect("last-error length must be non-negative")
 }
 
@@ -51,11 +49,7 @@ struct BlockingValidatorState {
 ///
 /// `context` is the address of a live `BlockingValidatorState`.
 #[cfg(feature = "quic")]
-unsafe extern "C" fn blocking_validator(
-    context: usize,
-    _ticket_ptr: *const u8,
-    _ticket_len: i32,
-) -> u8 {
+unsafe extern "C" fn blocking_validator(context: usize, _ticket_ptr: *const u8, _ticket_len: i32) -> u8 {
     // SAFETY: the test derives `context` from its boxed state and retains the box until callback completion.
     let state = unsafe { &*(context as *const BlockingValidatorState) };
     state.entered.store(true, Ordering::Release);
@@ -71,17 +65,10 @@ extern "C" fn accept_validator(_context: usize, _ticket_ptr: *const u8, _ticket_
 }
 
 #[cfg(feature = "quic")]
-fn call_quic_listen_authenticated(
-    address: &[u8],
-    certificate: &[u8],
-    private_key: &[u8],
-    lease: &mut u64,
-) -> u32 {
+fn call_quic_listen_authenticated(address: &[u8], certificate: &[u8], private_key: &[u8], lease: &mut u64) -> u32 {
     let address_len = i32::try_from(address.len()).expect("address exceeds i32 capacity");
-    let certificate_len =
-        i32::try_from(certificate.len()).expect("certificate exceeds i32 capacity");
-    let private_key_len =
-        i32::try_from(private_key.len()).expect("private key exceeds i32 capacity");
+    let certificate_len = i32::try_from(certificate.len()).expect("certificate exceeds i32 capacity");
+    let private_key_len = i32::try_from(private_key.len()).expect("private key exceeds i32 capacity");
     let certificate_slice = FfiByteSlice {
         ptr: certificate.as_ptr(),
         len: certificate_len,
@@ -107,8 +94,7 @@ fn call_quic_listen_authenticated(
 fn structurally_valid_join_ticket() -> Vec<u8> {
     let audience = b"test";
     let claims = b"role=player";
-    let unsigned_len =
-        crate::core::join_ticket::JOIN_TICKET_PREFIX_BYTES + audience.len() + claims.len();
+    let unsigned_len = crate::core::join_ticket::JOIN_TICKET_PREFIX_BYTES + audience.len() + claims.len();
     let mut ticket = vec![0u8; unsigned_len + crate::core::join_ticket::JOIN_TICKET_TAG_BYTES];
     ticket[..4].copy_from_slice(&crate::core::join_ticket::JOIN_TICKET_MAGIC.to_be_bytes());
     ticket[4] = crate::core::join_ticket::JOIN_TICKET_V1;
@@ -201,10 +187,7 @@ fn session_stats_exports_every_counter_and_rejects_null_output() {
         .record_stats(|stats| *stats = expected_stats);
     let actual = enter_world(&mut app.world, |_| {
         let mut actual = FfiNetStats::default();
-        assert_eq!(
-            acacia_net_session_stats(Out::from(&mut actual)),
-            status_ok()
-        );
+        assert_eq!(acacia_net_session_stats(Out::from(&mut actual)), status_ok());
         actual
     })
     .expect("no world is bound");
@@ -259,16 +242,11 @@ fn validator_revocation_waits_for_callback_and_retained_authenticator_fails_clos
     let lease = Arc::new(ManagedValidatorLease::new(blocking_validator, context));
     let authenticator = lease.clone();
     let ticket = structurally_valid_join_ticket();
-    let authorize = std::thread::spawn(move || {
-        authenticator.authorize("127.0.0.1:1".parse().unwrap(), &ticket)
-    });
+    let authorize = std::thread::spawn(move || authenticator.authorize("127.0.0.1:1".parse().unwrap(), &ticket));
 
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
     while !state.entered.load(Ordering::Acquire) {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "validator did not enter"
-        );
+        assert!(std::time::Instant::now() < deadline, "validator did not enter");
         std::thread::yield_now();
     }
 
@@ -280,18 +258,14 @@ fn validator_revocation_waits_for_callback_and_retained_authenticator_fails_clos
         revoking_lease.revoke();
         revoked_tx.send(()).unwrap();
     });
-    attempting_rx
-        .recv_timeout(std::time::Duration::from_secs(1))
-        .unwrap();
+    attempting_rx.recv_timeout(std::time::Duration::from_secs(1)).unwrap();
     assert!(matches!(
         revoked_rx.recv_timeout(std::time::Duration::from_millis(25)),
         Err(std::sync::mpsc::RecvTimeoutError::Timeout)
     ));
 
     state.release.store(true, Ordering::Release);
-    revoked_rx
-        .recv_timeout(std::time::Duration::from_secs(1))
-        .unwrap();
+    revoked_rx.recv_timeout(std::time::Duration::from_secs(1)).unwrap();
     revoke.join().unwrap();
     match authorize.join().unwrap() {
         crate::AuthResult::Accept(data) => {
@@ -304,10 +278,7 @@ fn validator_revocation_waits_for_callback_and_retained_authenticator_fails_clos
 
     drop(state);
     assert!(matches!(
-        lease.authorize(
-            "127.0.0.1:1".parse().unwrap(),
-            &structurally_valid_join_ticket()
-        ),
+        lease.authorize("127.0.0.1:1".parse().unwrap(), &structurally_valid_join_ticket()),
         crate::AuthResult::Reject(_)
     ));
 }
@@ -326,15 +297,9 @@ fn validator_lease_revoke_fails_closed_for_unknown_and_repeated_ids() {
 
     let lease = Arc::new(ManagedValidatorLease::new(accept_validator, 1));
     let lease_id = register_managed_validator_lease(&lease);
-    assert_eq!(
-        acacia_net_managed_validator_revoke_v1(lease_id),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(acacia_net_managed_validator_revoke_v1(lease_id), StatusCode::Ok as u32);
     assert!(matches!(
-        lease.authorize(
-            "127.0.0.1:1".parse().unwrap(),
-            &structurally_valid_join_ticket()
-        ),
+        lease.authorize("127.0.0.1:1".parse().unwrap(), &structurally_valid_join_ticket()),
         crate::AuthResult::Reject(_)
     ));
     assert_eq!(
@@ -374,8 +339,7 @@ fn accepted_callback_cannot_bypass_structural_join_ticket_validation() {
 #[test]
 #[cfg(feature = "quic")]
 fn failed_authority_start_returns_only_after_validator_revocation() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
     let private_key = development.private_key_der();
     let address = b"127.0.0.1:0";
@@ -411,10 +375,7 @@ fn standalone_tick_restores_registry_after_schedule_panic() {
     let mut error = [0u8; 256];
     let len = read_last_error(&mut error);
     let message = std::str::from_utf8(&error[..len.saturating_sub(1)]).unwrap();
-    assert!(
-        message.contains("standalone schedule exploded"),
-        "{message}"
-    );
+    assert!(message.contains("standalone schedule exploded"), "{message}");
 
     assert_eq!(
         call_standalone_tick(handle),
@@ -484,10 +445,7 @@ fn standalone_destroy_consumes_session_after_fallible_and_panicking_hooks() {
     let mut error = [0u8; 512];
     let len = read_last_error(&mut error);
     let message = std::str::from_utf8(&error[..len.saturating_sub(1)]).unwrap();
-    assert!(
-        message.contains("`panicking` panicked: join exploded"),
-        "{message}"
-    );
+    assert!(message.contains("`panicking` panicked: join exploded"), "{message}");
     assert!(
         message.contains("`fallible` returned an error: flush failed"),
         "{message}"
@@ -524,10 +482,7 @@ fn destroy_all_consumes_session_after_shutdown_failure() {
     assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
     assert!(with_world(|_| ()).is_none());
-    assert_eq!(
-        call_standalone_destroy(&mut handle),
-        StatusCode::InvalidArgument as u32
-    );
+    assert_eq!(call_standalone_destroy(&mut handle), StatusCode::InvalidArgument as u32);
     assert_ne!(handle, 0);
     acacia_scripting_core::error_buffer::acacia_clear_error();
 }

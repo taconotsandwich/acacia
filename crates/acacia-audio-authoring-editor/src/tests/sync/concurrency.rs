@@ -1,8 +1,6 @@
 //! Concurrency settings, their conflicts, and their round trip.
 
-use acacia_audio::{
-    AudioConfig, AudioEventDefinition, ConcurrencySettings, EventCommand, Instrument, StealingMode,
-};
+use acacia_audio::{AudioConfig, AudioEventDefinition, ConcurrencySettings, EventCommand, Instrument, StealingMode};
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
 use super::concurrency::{ConcurrencyForm, concurrency_problems, known_groups};
@@ -37,17 +35,9 @@ fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
     }
 }
 
-fn messages(
-    event: &AudioEventDefinition,
-    others: &[(String, AudioEventDefinition)],
-    voices: u32,
-) -> Vec<String> {
+fn messages(event: &AudioEventDefinition, others: &[(String, AudioEventDefinition)], voices: u32) -> Vec<String> {
     // Every group the event joins is declared, and holds whatever it could ask.
-    let concurrency = event
-        .concurrency
-        .iter()
-        .map(|name| group(name, 4096))
-        .collect();
+    let concurrency = event.concurrency.iter().map(|name| group(name, 4096)).collect();
     let mixer = AudioConfig {
         virtual_voices: voices,
         concurrency,
@@ -59,10 +49,7 @@ fn messages(
         .collect()
 }
 
-fn other(
-    path: &str,
-    change: impl FnOnce(&mut AudioEventDefinition),
-) -> (String, AudioEventDefinition) {
+fn other(path: &str, change: impl FnOnce(&mut AudioEventDefinition)) -> (String, AudioEventDefinition) {
     let mut document = event();
     document.name = "other".to_string();
     change(&mut document);
@@ -94,17 +81,11 @@ fn what_the_runtime_refuses_is_refused() {
         assert!(error.contains(reason), "{error}");
     };
     refused(form("", "0", "128", "none"), "max_instances");
-    refused(
-        form("", "256", "128", "none"),
-        "'256' is not a whole number",
-    );
+    refused(form("", "256", "128", "none"), "'256' is not a whole number");
     refused(form("", "-1", "128", "none"), "'-1' is not a whole number");
     refused(form("", "four", "128", "none"), "Instance limit 'four'");
     refused(form("", "1", "256", "none"), "Priority '256'");
-    refused(
-        form("", "1", "128", "newest"),
-        "'newest' is not a stealing mode",
-    );
+    refused(form("", "1", "128", "newest"), "'newest' is not a stealing mode");
     refused(form("music\nmusic", "1", "128", "none"), "duplicate");
 
     let eight: Vec<String> = (0..8).map(|index| format!("g{index}")).collect();
@@ -126,11 +107,7 @@ fn what_the_runtime_refuses_is_refused() {
 #[test]
 fn names_that_only_look_alike_are_reported() {
     let mut event = event();
-    event.concurrency = vec![
-        "Music".to_string(),
-        "music".to_string(),
-        " voices".to_string(),
-    ];
+    event.concurrency = vec!["Music".to_string(), "music".to_string(), " voices".to_string()];
     let lines = messages(&event, &[], VOICES);
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("'Music' and 'music'"), "{lines:?}");
@@ -144,10 +121,7 @@ fn names_that_only_look_alike_are_reported() {
         joined.contains("assets/audio/other.acaciadata joins 'voices'"),
         "{joined}"
     );
-    assert!(
-        joined.contains("joins 'Music', which looks like 'music'"),
-        "{joined}"
-    );
+    assert!(joined.contains("joins 'Music', which looks like 'music'"), "{joined}");
 
     // The very same name is the same group, and is no conflict.
     event.concurrency = vec!["voices".to_string()];
@@ -160,10 +134,7 @@ fn another_event_of_the_same_name_with_other_limits_is_reported() {
     let same_settings = [other("assets/audio/twin.acaciadata", |document| {
         document.name = event.name.clone();
     })];
-    assert_eq!(
-        messages(&event, &same_settings, VOICES),
-        Vec::<String>::new()
-    );
+    assert_eq!(messages(&event, &same_settings, VOICES), Vec::<String>::new());
 
     let other_limit = [other("assets/audio/twin.acaciadata", |document| {
         document.name = event.name.clone();
@@ -224,14 +195,8 @@ fn the_known_groups_name_their_events() {
             document.concurrency = vec!["music".to_string()];
         }),
     ];
-    assert_eq!(
-        known_groups(&event, &others),
-        ["music: a, b, footstep", "voices: b"]
-    );
-    assert_eq!(
-        known_groups(&super::tests::event(), &[]),
-        Vec::<String>::new()
-    );
+    assert_eq!(known_groups(&event, &others), ["music: a, b, footstep", "voices: b"]);
+    assert_eq!(known_groups(&super::tests::event(), &[]), Vec::<String>::new());
 }
 
 #[test]
@@ -265,9 +230,6 @@ fn a_group_the_mixer_leaves_out_or_keeps_too_small_is_a_conflict() {
         .map(ToString::to_string)
         .collect();
     assert_eq!(shown.len(), 2, "{shown:?}");
-    assert!(
-        shown[0].contains("cannot be reached in 'Steps'"),
-        "{shown:?}"
-    );
+    assert!(shown[0].contains("cannot be reached in 'Steps'"), "{shown:?}");
     assert!(shown[1].contains("'Voices' has no settings"), "{shown:?}");
 }

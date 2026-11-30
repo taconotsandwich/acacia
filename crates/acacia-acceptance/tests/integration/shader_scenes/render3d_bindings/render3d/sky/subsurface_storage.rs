@@ -38,12 +38,9 @@ pub(crate) const SHADERS: &[ShaderVariantSet] = &[ShaderVariantSet {
 }];
 
 pub fn qualify(gpu: &GpuDevice) {
-    let registry =
-        crate::shader_scenes::shader_registry(vec![("subsurface-storage-test", SHADERS)]);
-    let library = acacia_shader_test_support::shared_library(
-        &registry,
-        acacia_shader_test_support::shader_backend(gpu),
-    );
+    let registry = crate::shader_scenes::shader_registry(vec![("subsurface-storage-test", SHADERS)]);
+    let library =
+        acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu));
     let payload = texture(gpu, TextureFormat::R16Float);
     let decoded = texture(gpu, TextureFormat::Rgba8Unorm);
     let view = payload.create_view(&Default::default());
@@ -176,26 +173,20 @@ pub fn qualify(gpu: &GpuDevice) {
     );
     let submission = gpu.submit(encoder.finish()).unwrap();
     let mut bits = Vec::new();
-    pollster::block_on(
-        gpu.map_buffer(&staging, 0..staging.size(), Some(submission), |bytes| {
-            bits.extend(
-                bytes
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|b| u16::from_le_bytes([b[0], b[1]])),
-            );
-        }),
-    )
+    pollster::block_on(gpu.map_buffer(&staging, 0..staging.size(), Some(submission), |bytes| {
+        bits.extend(
+            bytes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| u16::from_le_bytes([b[0], b[1]])),
+        );
+    }))
     .unwrap();
     assert_eq!(bits.len(), 32768);
     let controls = pollster::block_on(acacia_gpu::read_texture_rgba8(gpu, &decoded, WIDTH, HEIGHT));
     assert_eq!(controls.len(), 32768 * 4);
-    for (value, (bits, controls)) in bits
-        .into_iter()
-        .zip(controls.as_chunks::<4>().0.iter())
-        .enumerate()
-    {
+    for (value, (bits, controls)) in bits.into_iter().zip(controls.as_chunks::<4>().0.iter()).enumerate() {
         let expected = if value < 30720 {
             0x0400 + value
         } else {
@@ -227,9 +218,7 @@ fn texture(gpu: &GpuDevice, format: TextureFormat) -> Texture {
         sample_count: 1,
         dimension: TextureDimension::D2,
         format,
-        usage: TextureUsages::RENDER_ATTACHMENT
-            | TextureUsages::TEXTURE_BINDING
-            | TextureUsages::COPY_SRC,
+        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
         view_formats: &[],
     })
     .unwrap()

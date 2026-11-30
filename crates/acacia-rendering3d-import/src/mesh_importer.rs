@@ -1,9 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
-};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
 
 const MESH_IMPORTER_ALGORITHM: &str = "typed-payload";
 
@@ -35,9 +33,7 @@ impl Importer for MeshImporter {
         &self,
         _request: &acacia_asset::ImportAnalyzeRequest,
     ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
-        Ok(acacia_asset::ImportAnalysis::new(
-            self.metadata().algorithm_version,
-        )?)
+        Ok(acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
     fn execute(

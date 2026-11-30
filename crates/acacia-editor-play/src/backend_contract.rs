@@ -18,8 +18,8 @@ use std::rc::Rc;
 use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings};
 
 use crate::{
-    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayModeBackend, PlayStepResult,
-    PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff,
+    PlayWorldQuery,
 };
 
 pub use transcript::{Recording, Step, Steps, Transcript, difference};
@@ -91,10 +91,7 @@ pub fn run_all<B: PlayModeBackend>(project_root: &Path, mut make: impl FnMut() -
 /// second list of cases: a transcript is therefore exactly what a backend said
 /// while passing the suite, and two backends that pass it can be compared step
 /// for step with [`difference`] rather than clause by clause by hand.
-pub fn record_all<B: PlayModeBackend>(
-    project_root: &Path,
-    mut make: impl FnMut() -> B,
-) -> Transcript {
+pub fn record_all<B: PlayModeBackend>(project_root: &Path, mut make: impl FnMut() -> B) -> Transcript {
     let steps: Steps = Rc::new(RefCell::new(Vec::new()));
     run_all(project_root, || Recording::new(make(), Rc::clone(&steps)));
     // Taken in a statement of its own: the borrow must end before the page it
@@ -125,9 +122,9 @@ pub fn inactive_backend_is_stopped<B: PlayModeBackend>(backend: &mut B) {
     );
     assert_not_active(backend.step(0), "step(0) with no session");
     assert_not_active(backend.step(1), "step(1) with no session");
-    backend.exit().unwrap_or_else(|error| {
-        panic!("exit with no session must be a successful no-op, got {error}")
-    });
+    backend
+        .exit()
+        .unwrap_or_else(|error| panic!("exit with no session must be a successful no-op, got {error}"));
     assert!(
         !backend.is_active(),
         "exit with no session must leave the backend inactive, got {backend:?}"
@@ -162,10 +159,7 @@ pub fn enter_activates_the_session<B: PlayModeBackend>(project_root: &Path, back
         entered.frame, 0,
         "enter must report the session at frame 0 before any step"
     );
-    assert!(
-        backend.is_active(),
-        "enter must activate the session, got {backend:?}"
-    );
+    assert!(backend.is_active(), "enter must activate the session, got {backend:?}");
     assert!(
         !backend.scripts_loaded(),
         "a world with no authored scripts must not report loaded scripts, got {backend:?}"
@@ -176,10 +170,7 @@ pub fn enter_activates_the_session<B: PlayModeBackend>(project_root: &Path, back
 
 /// A second `enter` while a session runs is refused as
 /// [`PlayError::AlreadyActive`], and the running session survives the refusal.
-pub fn entering_twice_reports_already_active<B: PlayModeBackend>(
-    project_root: &Path,
-    backend: &mut B,
-) {
+pub fn entering_twice_reports_already_active<B: PlayModeBackend>(project_root: &Path, backend: &mut B) {
     let world = minimal_world();
     enter(backend, &world, project_root);
 
@@ -207,10 +198,7 @@ pub fn entering_twice_reports_already_active<B: PlayModeBackend>(
 
 /// The world read back right after `enter` is the world that was entered:
 /// same node-file identity, same format, same nodes.
-pub fn snapshot_after_enter_matches_the_entered_world<B: PlayModeBackend>(
-    project_root: &Path,
-    backend: &mut B,
-) {
+pub fn snapshot_after_enter_matches_the_entered_world<B: PlayModeBackend>(project_root: &Path, backend: &mut B) {
     let world = minimal_world();
     enter(backend, &world, project_root);
     let read_back = snapshot(backend);
@@ -238,10 +226,7 @@ pub fn snapshot_after_enter_matches_the_entered_world<B: PlayModeBackend>(
 
 /// The world read as a diff from revision 0 is the whole entered world, and a
 /// world that did not change answers an empty diff that keeps its revision.
-pub fn world_diffs_carry_only_what_changed<B: PlayModeBackend>(
-    project_root: &Path,
-    backend: &mut B,
-) {
+pub fn world_diffs_carry_only_what_changed<B: PlayModeBackend>(project_root: &Path, backend: &mut B) {
     let world = minimal_world();
     enter(backend, &world, project_root);
     let whole = snapshot_since(backend, 0);
@@ -250,10 +235,7 @@ pub fn world_diffs_carry_only_what_changed<B: PlayModeBackend>(
         whole.reset,
         "a diff from revision 0 must hold the whole world, got {whole:?}"
     );
-    assert_ne!(
-        whole.revision, 0,
-        "a diff that holds a world names its revision"
-    );
+    assert_ne!(whole.revision, 0, "a diff that holds a world names its revision");
     assert_eq!(
         diff_names(&whole),
         node_names(&world),
@@ -283,21 +265,9 @@ pub fn stepping_reports_monotonic_frames<B: PlayModeBackend>(project_root: &Path
         0,
         "a fresh session starts at frame 0"
     );
-    assert_eq!(
-        step(backend, 0).frame,
-        0,
-        "step(0) must not advance the frame counter"
-    );
-    assert_eq!(
-        step(backend, 1).frame,
-        1,
-        "step(1) must advance exactly one frame"
-    );
-    assert_eq!(
-        step(backend, 1).frame,
-        2,
-        "frames must accumulate across step calls"
-    );
+    assert_eq!(step(backend, 0).frame, 0, "step(0) must not advance the frame counter");
+    assert_eq!(step(backend, 1).frame, 1, "step(1) must advance exactly one frame");
+    assert_eq!(step(backend, 1).frame, 2, "frames must accumulate across step calls");
     assert_eq!(
         step(backend, 0).frame,
         2,
@@ -309,10 +279,7 @@ pub fn stepping_reports_monotonic_frames<B: PlayModeBackend>(project_root: &Path
 
 /// After `exit` the backend satisfies the very same clauses as one that never
 /// entered play, and a second `exit` remains a successful no-op.
-pub fn exit_returns_to_the_inactive_contract<B: PlayModeBackend>(
-    project_root: &Path,
-    backend: &mut B,
-) {
+pub fn exit_returns_to_the_inactive_contract<B: PlayModeBackend>(project_root: &Path, backend: &mut B) {
     let world = minimal_world();
     enter(backend, &world, project_root);
     step(backend, 1);
@@ -323,10 +290,7 @@ pub fn exit_returns_to_the_inactive_contract<B: PlayModeBackend>(
 
 /// A backend is reusable: entering again after an exit starts a fresh session
 /// whose frame counter restarts at zero.
-pub fn enter_after_exit_starts_a_fresh_session<B: PlayModeBackend>(
-    project_root: &Path,
-    backend: &mut B,
-) {
+pub fn enter_after_exit_starts_a_fresh_session<B: PlayModeBackend>(project_root: &Path, backend: &mut B) {
     let world = minimal_world();
     enter(backend, &world, project_root);
     assert_eq!(step(backend, 2).frame, 2, "the first session counts frames");
@@ -371,16 +335,11 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
     assert!(
         backend
             .ui_canvas_snapshots()
-            .unwrap_or_else(|error| panic!(
-                "the default UI snapshot capability must succeed, got {error}"
-            ))
+            .unwrap_or_else(|error| panic!("the default UI snapshot capability must succeed, got {error}"))
             .is_empty(),
         "the default UI snapshot capability must report no canvases"
     );
-    assert_backend_error(
-        backend.input_state(),
-        "this play backend does not expose input state",
-    );
+    assert_backend_error(backend.input_state(), "this play backend does not expose input state");
     assert_backend_error(
         backend.send_command("Game", "command", "move"),
         "this play backend does not support command injection",
@@ -419,40 +378,28 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
 
 /// The node names in `world`, sorted, as the comparable projection of a world.
 fn node_names(world: &NodeFile) -> Vec<String> {
-    let mut names = world
-        .nodes
-        .iter()
-        .map(|node| node.name.to_string())
-        .collect::<Vec<_>>();
+    let mut names = world.nodes.iter().map(|node| node.name.to_string()).collect::<Vec<_>>();
     names.sort();
     names
 }
 
 /// The node names in `diff`, sorted.
 fn diff_names(diff: &PlayWorldDiff) -> Vec<String> {
-    let mut names = diff
-        .nodes
-        .iter()
-        .map(|node| node.name.to_string())
-        .collect::<Vec<_>>();
+    let mut names = diff.nodes.iter().map(|node| node.name.to_string()).collect::<Vec<_>>();
     names.sort();
     names
 }
 
-fn enter<B: PlayModeBackend>(
-    backend: &mut B,
-    world: &NodeFile,
-    project_root: &Path,
-) -> PlayStepResult {
-    backend.enter(world, project_root).unwrap_or_else(|error| {
-        panic!("entering the minimal contract world must succeed, got {error}")
-    })
+fn enter<B: PlayModeBackend>(backend: &mut B, world: &NodeFile, project_root: &Path) -> PlayStepResult {
+    backend
+        .enter(world, project_root)
+        .unwrap_or_else(|error| panic!("entering the minimal contract world must succeed, got {error}"))
 }
 
 fn step<B: PlayModeBackend>(backend: &mut B, frames: u32) -> PlayStepResult {
-    backend.step(frames).unwrap_or_else(|error| {
-        panic!("step({frames}) on an active session must succeed, got {error}")
-    })
+    backend
+        .step(frames)
+        .unwrap_or_else(|error| panic!("step({frames}) on an active session must succeed, got {error}"))
 }
 
 fn snapshot<B: PlayModeBackend>(backend: &B) -> NodeFile {
@@ -467,9 +414,7 @@ fn snapshot_since<B: PlayModeBackend>(backend: &mut B, since: u64) -> PlayWorldD
             since,
             ..PlayWorldQuery::default()
         })
-        .unwrap_or_else(|error| {
-            panic!("a world diff of an active session must succeed, got {error}")
-        })
+        .unwrap_or_else(|error| panic!("a world diff of an active session must succeed, got {error}"))
 }
 
 fn exit<B: PlayModeBackend>(backend: &mut B) {

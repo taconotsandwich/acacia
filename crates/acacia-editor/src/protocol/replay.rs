@@ -99,9 +99,7 @@ impl SessionReplayLog {
                 response,
             } = record
             else {
-                return Err(
-                    "session replay log contains a non-entry record after header".to_string(),
-                );
+                return Err("session replay log contains a non-entry record after header".to_string());
             };
             entries.push(SessionReplayEntry {
                 step,

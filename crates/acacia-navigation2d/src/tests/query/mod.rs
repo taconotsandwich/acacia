@@ -44,10 +44,7 @@ fn paths_bend_around_the_corner_of_an_l() {
 
     let path = query.find_path(Vec2::new(0.5, 0.9), Vec2::new(1.1, 1.9));
 
-    assert_waypoints(
-        &path,
-        &[Vec2::new(0.5, 0.9), Vec2::ONE, Vec2::new(1.1, 1.9)],
-    );
+    assert_waypoints(&path, &[Vec2::new(0.5, 0.9), Vec2::ONE, Vec2::new(1.1, 1.9)]);
     assert!(path.is_complete());
     let length = Vec2::new(0.5, 0.9).distance(Vec2::ONE) + Vec2::ONE.distance(Vec2::new(1.1, 1.9));
     assert!((path.total_length() - length).abs() < 1e-5);
@@ -65,16 +62,8 @@ fn paths_start_and_end_on_the_navmesh() {
         &query.find_path(Vec2::new(0.5, 0.5), Vec2::new(0.5, 0.5)),
         &[Vec2::new(0.5, 0.5)],
     );
-    assert!(
-        query
-            .find_path(Vec2::new(-3.0, 0.5), Vec2::new(1.5, 0.5))
-            .is_empty()
-    );
-    assert!(
-        query
-            .find_path(Vec2::new(0.5, 0.5), Vec2::new(1.5, 5.0))
-            .is_empty()
-    );
+    assert!(query.find_path(Vec2::new(-3.0, 0.5), Vec2::new(1.5, 0.5)).is_empty());
+    assert!(query.find_path(Vec2::new(0.5, 0.5), Vec2::new(1.5, 5.0)).is_empty());
 }
 
 #[test]

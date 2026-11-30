@@ -1,14 +1,12 @@
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, BufferInitDescriptor,
-    ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, SamplerBindingType,
-    SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension,
-    VertexState,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, BufferBindingType, BufferInitDescriptor, ColorTargetState, FilterMode, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, SamplerBindingType,
+    SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState,
-    ShaderArtifactPackage, ShaderStages,
+    BufferUsages, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, ShaderArtifactPackage,
+    ShaderStages,
 };
 use acacia_render::RenderResources;
 
@@ -109,10 +107,7 @@ fn layout(gpu: &GpuDevice, kind: Pass) -> Result<BindGroupLayout, GpuError> {
     }
     if kind == Pass::Reconstruct {
         entries.push(texture(5, color));
-        entries.push(entry(
-            6,
-            BindingType::Sampler(SamplerBindingType::Filtering),
-        ));
+        entries.push(entry(6, BindingType::Sampler(SamplerBindingType::Filtering)));
     }
     gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some(kind.output()),
@@ -185,15 +180,7 @@ pub(super) fn bind_group(
         ]);
     }
     if kind != Pass::Tile {
-        let velocity = texture_view(
-            resources,
-            if kind == Pass::Neighbour {
-                TILES
-            } else {
-                NEIGHBOURS
-            },
-        )?
-        .0;
+        let velocity = texture_view(resources, if kind == Pass::Neighbour { TILES } else { NEIGHBOURS })?.0;
         entries.push(BindGroupEntry {
             binding: 4,
             resource: BindingResource::TextureView(velocity),

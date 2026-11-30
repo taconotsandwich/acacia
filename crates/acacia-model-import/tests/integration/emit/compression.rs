@@ -24,11 +24,7 @@ fn emitted_clip_keeps_quantized_storage_through_runtime_decode() {
     };
     let settings = no_lod_settings();
     let (packed, packed_size) = read_clip(&settings);
-    assert!(
-        packed.tracks.resident().unwrap().bones[0]
-            .translations
-            .is_compressed()
-    );
+    assert!(packed.tracks.resident().unwrap().bones[0].translations.is_compressed());
     let (lossless, lossless_size) = read_clip(&ModelImportSettings {
         animation_compression: ClipCompressionSettings::lossless(),
         ..settings
@@ -41,12 +37,8 @@ fn emitted_clip_keeps_quantized_storage_through_runtime_decode() {
     assert!(packed_size < lossless_size);
     for sample in 0..1024 {
         let time = sample as f32 / 1023.0;
-        let error = (packed.tracks.resident().unwrap().bones[0]
-            .translations
-            .sample(time)
-            - lossless.tracks.resident().unwrap().bones[0]
-                .translations
-                .sample(time))
+        let error = (packed.tracks.resident().unwrap().bones[0].translations.sample(time)
+            - lossless.tracks.resident().unwrap().bones[0].translations.sample(time))
         .length();
         assert!(error <= 0.001, "{time}: {error}");
     }
@@ -86,11 +78,7 @@ fn model_overrides_apply_to_sparse_clips_without_hiding_unknown_tracks() {
     let outputs = by_subasset(&emitted.result);
     let bytes = std::fs::read(&outputs["animation/1.acaciadata"].output_path).unwrap();
     let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
-    assert!(
-        !clip.tracks.resident().unwrap().morphs[0]
-            .weights
-            .is_compressed()
-    );
+    assert!(!clip.tracks.resident().unwrap().morphs[0].weights.is_compressed());
 
     let output = tempfile::tempdir().unwrap();
     let ctx = execute_request(AssetId::new(), output.path());
@@ -109,27 +97,15 @@ fn model_overrides_apply_to_sparse_clips_without_hiding_unknown_tracks() {
             .to_string()
     };
     for (error, expected) in [
-        (
-            rejected(Some("42"), None),
-            r#"bone_tracks["42"] names bone "42""#,
-        ),
+        (rejected(Some("42"), None), r#"bone_tracks["42"] names bone "42""#),
         (
             rejected(None, Some("Jaw/smile")),
             r#"morph_tracks["Jaw/smile"] names bone "Jaw""#,
         ),
-        (
-            rejected(None, Some("missing")),
-            r#"absent track morph "missing""#,
-        ),
-        (
-            rejected(None, Some("root/frown")),
-            r#"absent track morph "root/frown""#,
-        ),
+        (rejected(None, Some("missing")), r#"absent track morph "missing""#),
+        (rejected(None, Some("root/frown")), r#"absent track morph "root/frown""#),
     ] {
-        assert!(
-            error.contains("Hero.fbx") && error.contains(expected),
-            "{error}"
-        );
+        assert!(error.contains("Hero.fbx") && error.contains(expected), "{error}");
     }
 }
 
@@ -179,9 +155,7 @@ fn bone_override_follows_its_bone_when_reimport_inserts_a_bone() {
     );
     let compressed_translations = |doc: &ModelDocument| {
         let emitted = emit(doc, &settings);
-        let bytes =
-            std::fs::read(&by_subasset(&emitted.result)["animation/0.acaciadata"].output_path)
-                .unwrap();
+        let bytes = std::fs::read(&by_subasset(&emitted.result)["animation/0.acaciadata"].output_path).unwrap();
         let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
         let bone_names = &doc.skeleton.as_ref().unwrap().bone_names;
         clip.tracks
@@ -244,10 +218,7 @@ fn every_model_clip_emits_its_own_lazy_segment_outputs() {
             assert!(!output.dependencies.contains(&reference.id));
             assert!(segment.dependencies.is_empty());
             let _: acacia_animation3d::clip::streaming::ClipSegment =
-                acacia_animation3d::asset_codec::decode(
-                    &std::fs::read(&segment.output_path).unwrap(),
-                )
-                .unwrap();
+                acacia_animation3d::asset_codec::decode(&std::fs::read(&segment.output_path).unwrap()).unwrap();
         }
     }
 }

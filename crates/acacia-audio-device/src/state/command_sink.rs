@@ -14,9 +14,7 @@ impl AudioState {
         )
     }
 
-    pub(crate) fn render_resources(
-        &self,
-    ) -> Option<acacia_audio_mixer::mixer::control::RenderResources> {
+    pub(crate) fn render_resources(&self) -> Option<acacia_audio_mixer::mixer::control::RenderResources> {
         self.runtime_control
             .as_ref()
             .and_then(AudioRuntimeControl::render_resources)
@@ -54,12 +52,12 @@ pub(super) fn build_sink(
     CommandSink {
         sender: sender.clone(),
         diagnostics: diagnostics.clone(),
-        runtime: runtime.map(|control| {
-            acacia_audio_mixer::state::command_sink::RuntimeCommandControl {
+        runtime: runtime.map(
+            |control| acacia_audio_mixer::state::command_sink::RuntimeCommandControl {
                 generation: Arc::clone(&control.generation),
                 keepalive: control.0.clone(),
-            }
-        }),
+            },
+        ),
         generation,
         clock: Arc::clone(clock),
         memory,

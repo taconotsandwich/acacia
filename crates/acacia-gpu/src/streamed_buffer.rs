@@ -60,12 +60,7 @@ impl StreamedBuffer {
     /// when the copy does not already hold them. Recorded in the submission
     /// that reads the buffer, the write lands in place when that submission
     /// is made.
-    pub fn write(
-        &self,
-        gpu: &GpuDevice,
-        bytes: &[u8],
-        write: impl FnOnce(&Buffer, &[u8]),
-    ) -> Result<Buffer, GpuError> {
+    pub fn write(&self, gpu: &GpuDevice, bytes: &[u8], write: impl FnOnce(&Buffer, &[u8])) -> Result<Buffer, GpuError> {
         self.stream(
             gpu,
             bytes,
@@ -87,11 +82,7 @@ impl StreamedBuffer {
     /// Upload and identify the selected copy for caches holding several bind
     /// groups over it. The index is stable within this stream and device; the
     /// generation changes when that copy grows. There are at most three indices.
-    pub fn upload_indexed(
-        &self,
-        gpu: &GpuDevice,
-        bytes: &[u8],
-    ) -> Result<(Buffer, usize, u64), GpuError> {
+    pub fn upload_indexed(&self, gpu: &GpuDevice, bytes: &[u8]) -> Result<(Buffer, usize, u64), GpuError> {
         self.stream(gpu, bytes, write_now(gpu), |copy| {
             Ok((copy.buffer.clone(), copy.index, copy.generation))
         })
@@ -142,11 +133,7 @@ impl StreamedBuffer {
                 }
                 copies
             }
-            slot => {
-                &mut slot
-                    .insert((gpu.id(), FrameSlots::new(create(0)?, COPIES)))
-                    .1
-            }
+            slot => &mut slot.insert((gpu.id(), FrameSlots::new(create(0)?, COPIES))).1,
         };
         let copy = copies.current_mut();
         if copy.contents != bytes {
@@ -214,11 +201,7 @@ fn create_copy(
     old: u64,
 ) -> Result<Buffer, GpuError> {
     let needed = (needed as u64).max(4).next_multiple_of(4);
-    let size = if old == 0 {
-        needed
-    } else {
-        needed.max(old * 2)
-    };
+    let size = if old == 0 { needed } else { needed.max(old * 2) };
     gpu.create_buffer_with_memory(
         &BufferDescriptor {
             label: Some(label),

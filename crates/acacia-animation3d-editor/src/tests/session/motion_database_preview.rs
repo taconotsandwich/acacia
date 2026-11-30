@@ -63,10 +63,7 @@ fn search_settings_change_what_the_preview_finds_and_are_not_saved() {
 
     let weighted = project.at(0.5).query.unwrap();
     assert!(
-        weighted
-            .candidates
-            .iter()
-            .any(|one| one.group_costs[0] > 0.0),
+        weighted.candidates.iter().any(|one| one.group_costs[0] > 0.0),
         "{weighted:?}"
     );
 

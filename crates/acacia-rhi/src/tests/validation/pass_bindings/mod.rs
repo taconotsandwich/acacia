@@ -3,8 +3,8 @@ use crate::{BindGroupLayoutHandle, BufferUsages, ComputeCommand, GraphicsFeature
 use super::{
     BoundBufferSizes, DynamicBinding, ResolvedBindGroup, ShaderBindingRequirement,
     command_test_support::{
-        assert_invalid, capabilities, compute_pipeline, render_fixture, render_pipeline,
-        validate_compute, validate_render,
+        assert_invalid, capabilities, compute_pipeline, render_fixture, render_pipeline, validate_compute,
+        validate_render,
     },
     test_support::TestResolver,
 };
@@ -212,30 +212,14 @@ fn dynamic_offsets_require_exact_count_alignment_and_bounds() {
         dynamic_offsets: offsets,
     };
 
-    validate_render(
-        descriptor.clone(),
-        vec![set(vec![64])],
-        &capabilities,
-        &resolver,
-    )
-    .unwrap();
+    validate_render(descriptor.clone(), vec![set(vec![64])], &capabilities, &resolver).unwrap();
     assert_invalid(
-        validate_render(
-            descriptor.clone(),
-            vec![set(Vec::new())],
-            &capabilities,
-            &resolver,
-        ),
+        validate_render(descriptor.clone(), vec![set(Vec::new())], &capabilities, &resolver),
         "bind group dynamic offset count is invalid",
     );
     for offset in [8, 96] {
         assert_invalid(
-            validate_render(
-                descriptor.clone(),
-                vec![set(vec![offset])],
-                &capabilities,
-                &resolver,
-            ),
+            validate_render(descriptor.clone(), vec![set(vec![offset])], &capabilities, &resolver),
             "dynamic offset for binding 5 is unaligned or out of bounds",
         );
     }
@@ -299,12 +283,7 @@ fn immediate_data_requires_an_active_pipeline_and_both_bounds() {
     };
 
     assert_invalid(
-        validate_render(
-            descriptor.clone(),
-            vec![immediate(0, 4)],
-            &capabilities,
-            &resolver,
-        ),
+        validate_render(descriptor.clone(), vec![immediate(0, 4)], &capabilities, &resolver),
         "draw, dispatch, or immediate data command has no active pipeline",
     );
     validate_render(
@@ -402,11 +381,7 @@ fn both_compute_dispatch_forms_validate_bound_groups() {
         },
     ] {
         validate_compute(
-            vec![
-                ComputeCommand::SetPipeline(pipeline),
-                set_group.clone(),
-                dispatch,
-            ],
+            vec![ComputeCommand::SetPipeline(pipeline), set_group.clone(), dispatch],
             None,
             &capabilities,
             &resolver,

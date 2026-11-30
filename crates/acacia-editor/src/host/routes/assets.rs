@@ -27,9 +27,7 @@ pub(in crate::host) fn dispatch(
             }
         }
         AssetsRoute::AssetsEditorAssetsCreateMaterial => host.assets_create_material_route(request),
-        AssetsRoute::AssetsEditorAssetsCreateDataAsset => {
-            host.assets_create_data_asset_route(request)
-        }
+        AssetsRoute::AssetsEditorAssetsCreateDataAsset => host.assets_create_data_asset_route(request),
         AssetsRoute::AssetsEditorAssetsCreateAnimationClip => {
             match crate::package::new_asset("animation-clip").and_then(|kind| kind.create_route) {
                 Some(route) => route(host, request),
@@ -42,31 +40,15 @@ pub(in crate::host) fn dispatch(
                 None => unavailable("acacia-timeline"),
             }
         }
-        AssetsRoute::AssetsAssetImporterRegistryGetImporters => {
-            snapshot_queries::importer_registry(&host.snapshot())
-        }
+        AssetsRoute::AssetsAssetImporterRegistryGetImporters => snapshot_queries::importer_registry(&host.snapshot()),
         AssetsRoute::AssetsEditorAssetsRefresh => host.refresh_assets_route(request),
-        AssetsRoute::AssetsEditorAssetsGetFolders => {
-            snapshot_queries::asset_folders(&host.snapshot(), request)
-        }
-        AssetsRoute::AssetsEditorAssetsGetAssets => {
-            snapshot_queries::assets_in_folder(&host.snapshot(), request)
-        }
-        AssetsRoute::AssetsEditorAssetsGetAsset => {
-            snapshot_queries::asset_by_id_route(&host.snapshot(), request)
-        }
-        AssetsRoute::AssetsEditorAssetsGetAssetAtPath => {
-            snapshot_queries::asset_at_path(&host.snapshot(), request)
-        }
-        AssetsRoute::AssetsEditorAssetsGetPath => {
-            snapshot_queries::asset_path(&host.snapshot(), request)
-        }
-        AssetsRoute::AssetsEditorAssetsSearch => {
-            snapshot_queries::search_assets(&host.snapshot(), request)
-        }
-        AssetsRoute::AssetsEditorAssetsGetPreview => {
-            snapshot_queries::asset_preview(&host.snapshot(), request)
-        }
+        AssetsRoute::AssetsEditorAssetsGetFolders => snapshot_queries::asset_folders(&host.snapshot(), request),
+        AssetsRoute::AssetsEditorAssetsGetAssets => snapshot_queries::assets_in_folder(&host.snapshot(), request),
+        AssetsRoute::AssetsEditorAssetsGetAsset => snapshot_queries::asset_by_id_route(&host.snapshot(), request),
+        AssetsRoute::AssetsEditorAssetsGetAssetAtPath => snapshot_queries::asset_at_path(&host.snapshot(), request),
+        AssetsRoute::AssetsEditorAssetsGetPath => snapshot_queries::asset_path(&host.snapshot(), request),
+        AssetsRoute::AssetsEditorAssetsSearch => snapshot_queries::search_assets(&host.snapshot(), request),
+        AssetsRoute::AssetsEditorAssetsGetPreview => snapshot_queries::asset_preview(&host.snapshot(), request),
         AssetsRoute::AssetsEditorAssetsGetDependencies => {
             snapshot_queries::asset_dependencies(&host.snapshot(), request)
         }
@@ -76,29 +58,22 @@ pub(in crate::host) fn dispatch(
         AssetsRoute::AssetsEditorAssetsDelete => host.delete_asset_route(request),
         AssetsRoute::AssetsEditorAssetsCreateFolder => host.create_asset_folder_route(request),
         AssetsRoute::AssetsEditorAssetsDeleteFolder => host.delete_asset_folder_route(request),
-        AssetsRoute::AssetsEditorAssetsGetLabels => {
-            snapshot_queries::asset_labels(&host.snapshot(), request)
-        }
+        AssetsRoute::AssetsEditorAssetsGetLabels => snapshot_queries::asset_labels(&host.snapshot(), request),
         AssetsRoute::AssetsEditorAssetsSetLabels => host.set_asset_labels_route(request),
         AssetsRoute::AssetsEditorAssetsSetField => host.set_asset_field_route(request),
-        AssetsRoute::AssetsEditorAssetsReadBytes => {
-            snapshot_queries::asset_bytes(&host.snapshot(), request)
-        }
+        AssetsRoute::AssetsEditorAssetsReadBytes => snapshot_queries::asset_bytes(&host.snapshot(), request),
         AssetsRoute::AssetsEditorAssetsWriteBytes => host.write_asset_bytes_route(request),
         AssetsRoute::AssetsEditorAssetsGetSourceRevision => {
             snapshot_queries::asset_source_revision(&host.snapshot(), request)
         }
         AssetsRoute::AssetsEditorAssetsEditFields => host.edit_asset_fields_route(request),
         AssetsRoute::AssetsNodeAssetsSetNodeField => host.set_node_asset_node_field_route(request),
-        AssetsRoute::AssetsEditorAssetsStartAssetEditing
-        | AssetsRoute::AssetsEditorAssetsStopAssetEditing => command_response(
-            EditorCommandResult::no_op(
-                "Asset editing batch boundary recorded.",
-                "assets",
-                Vec::new(),
-            ),
-            None,
-        ),
+        AssetsRoute::AssetsEditorAssetsStartAssetEditing | AssetsRoute::AssetsEditorAssetsStopAssetEditing => {
+            command_response(
+                EditorCommandResult::no_op("Asset editing batch boundary recorded.", "assets", Vec::new()),
+                None,
+            )
+        }
     }
 }
 

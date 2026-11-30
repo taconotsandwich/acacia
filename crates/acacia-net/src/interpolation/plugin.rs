@@ -36,12 +36,10 @@ use crate::interpolation::buffer::{SamplingParams, SnapshotBuffer};
 use crate::interpolation::config::{InterpolationConfig, RenderClock};
 use crate::interpolation::interpolate::Interpolated;
 use crate::interpolation::registry::{
-    ApplySampleFn, ForgetEntityFn, IngestCurrentFn, IngestFullFn, InterpolatedTypeRecord,
-    InterpolationRegistry,
+    ApplySampleFn, ForgetEntityFn, IngestCurrentFn, IngestFullFn, InterpolatedTypeRecord, InterpolationRegistry,
 };
 use crate::interpolation::systems::{
-    NET_INTERP_SET, net_interp_apply, net_interp_handle_disconnect, net_interp_ingest,
-    register_net_interp_marker,
+    NET_INTERP_SET, net_interp_apply, net_interp_handle_disconnect, net_interp_ingest, register_net_interp_marker,
 };
 use crate::replication::plugin::Replicated;
 
@@ -83,10 +81,7 @@ impl InterpolationPlugin {
         T: Component + Replicated + Interpolated + Clone,
     {
         let rec = build_record::<T>();
-        self.types
-            .lock()
-            .expect("InterpolationPlugin types poisoned")
-            .push(rec);
+        self.types.lock().expect("InterpolationPlugin types poisoned").push(rec);
         self.buffer_installers
             .lock()
             .expect("InterpolationPlugin buffer poisoned")
@@ -149,11 +144,7 @@ impl Plugin for InterpolationPlugin {
 
         // EarlyUpdate: disconnect listener resets the render clock so
         // a reconnect starts from tick=0 again.
-        app.add_exclusive_system_to_set(
-            Phase::EarlyUpdate,
-            NET_INTERP_SET,
-            net_interp_handle_disconnect,
-        );
+        app.add_exclusive_system_to_set(Phase::EarlyUpdate, NET_INTERP_SET, net_interp_handle_disconnect);
 
         // Register the named system set marker.
         register_net_interp_marker(app);
@@ -180,46 +171,43 @@ where
 
     // ingest_full: decode `bytes` into a fresh `T`, push into the per-
     // type SnapshotBuffer<T>.
-    let ingest_full: IngestFullFn =
-        std::sync::Arc::new(|world: &mut acacia_ecs::World, entity, tick, bytes| {
-            let value: T = T::decode_full(bytes).map_err(|e| {
-                format!("interpolation ingest_full({}): {}", T::wire_type_name(), e)
-            })?;
-            let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() else {
-                return Err(format!(
-                    "interpolation ingest_full({}): SnapshotBuffer not installed",
-                    T::wire_type_name()
-                ));
-            };
-            buf.push(entity, tick, value);
-            Ok(())
-        });
+    let ingest_full: IngestFullFn = std::sync::Arc::new(|world: &mut acacia_ecs::World, entity, tick, bytes| {
+        let value: T =
+            T::decode_full(bytes).map_err(|e| format!("interpolation ingest_full({}): {}", T::wire_type_name(), e))?;
+        let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() else {
+            return Err(format!(
+                "interpolation ingest_full({}): SnapshotBuffer not installed",
+                T::wire_type_name()
+            ));
+        };
+        buf.push(entity, tick, value);
+        Ok(())
+    });
 
     // ingest_current: replication has already applied a delta to the live
     // component; copy that current value into the interpolation buffer.
-    let ingest_current: IngestCurrentFn =
-        std::sync::Arc::new(|world: &mut acacia_ecs::World, entity, tick| {
-            let Some(value) = world.get_component::<T>(entity).map(|value| value.clone()) else {
-                return Err(format!(
-                    "interpolation ingest_current({}): {:?} has no component",
-                    T::wire_type_name(),
-                    entity
-                ));
-            };
-            let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() else {
-                return Err(format!(
-                    "interpolation ingest_current({}): SnapshotBuffer not installed",
-                    T::wire_type_name()
-                ));
-            };
-            buf.push(entity, tick, value);
-            Ok(())
-        });
+    let ingest_current: IngestCurrentFn = std::sync::Arc::new(|world: &mut acacia_ecs::World, entity, tick| {
+        let Some(value) = world.get_component::<T>(entity).map(|value| value.clone()) else {
+            return Err(format!(
+                "interpolation ingest_current({}): {:?} has no component",
+                T::wire_type_name(),
+                entity
+            ));
+        };
+        let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() else {
+            return Err(format!(
+                "interpolation ingest_current({}): SnapshotBuffer not installed",
+                T::wire_type_name()
+            ));
+        };
+        buf.push(entity, tick, value);
+        Ok(())
+    });
 
     // apply_sample: iterate every entity in the buffer, sample the
     // smoothed value, write it onto the component slot.
-    let apply_sample: ApplySampleFn = std::sync::Arc::new(
-        |world: &mut acacia_ecs::World, render_tick, extrapolation_cap| {
+    let apply_sample: ApplySampleFn =
+        std::sync::Arc::new(|world: &mut acacia_ecs::World, render_tick, extrapolation_cap| {
             // Snapshot entity list + sampled values without holding a
             // borrow on the buffer (so we can mutate world afterward).
             let samples: Vec<(Entity, T)> = {
@@ -251,23 +239,20 @@ where
                 written += 1;
             }
             written
-        },
-    );
-
-    let forget_snapshot: ForgetEntityFn =
-        std::sync::Arc::new(|world: &mut acacia_ecs::World, entity| {
-            if let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() {
-                buf.remove(entity);
-            }
         });
 
-    let forget_entity: ForgetEntityFn =
-        std::sync::Arc::new(|world: &mut acacia_ecs::World, entity| {
-            if let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() {
-                buf.remove(entity);
-            }
-            world.remove_component::<T>(entity);
-        });
+    let forget_snapshot: ForgetEntityFn = std::sync::Arc::new(|world: &mut acacia_ecs::World, entity| {
+        if let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() {
+            buf.remove(entity);
+        }
+    });
+
+    let forget_entity: ForgetEntityFn = std::sync::Arc::new(|world: &mut acacia_ecs::World, entity| {
+        if let Some(buf) = world.get_resource_mut::<SnapshotBuffer<T>>() {
+            buf.remove(entity);
+        }
+        world.remove_component::<T>(entity);
+    });
 
     let _ = PhantomData::<T>;
     InterpolatedTypeRecord {

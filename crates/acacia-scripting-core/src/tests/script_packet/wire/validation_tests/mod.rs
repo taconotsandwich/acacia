@@ -16,9 +16,7 @@ fn attachment_entry_rejects_noncanonical_enabled_and_reserved_padding() {
     bytes[32] = 2;
     assert_eq!(
         DispatchAttachmentEntry::decode(&bytes),
-        Err(WireError::InvalidSemantics(
-            "DispatchAttachmentEntry.enabled"
-        ))
+        Err(WireError::InvalidSemantics("DispatchAttachmentEntry.enabled"))
     );
 
     bytes[32] = 1;
@@ -137,9 +135,7 @@ fn builder_produces_canonical_ranges_and_clears_stale_bytes() {
     };
     let mut packet = [0xaa; 128];
     let mut builder = PacketBuilder::new(&mut packet, Opcode::Fetch, 7).unwrap();
-    let records = builder
-        .append_records(&[dynamic], "dynamic records")
-        .unwrap();
+    let records = builder.append_records(&[dynamic], "dynamic records").unwrap();
     let payload = builder.append_bytes(b"abc", "payload").unwrap();
     builder.set_top_level_records(records, 1).unwrap();
     builder.set_byte_payload(payload);
@@ -149,8 +145,7 @@ fn builder_produces_canonical_ranges_and_clears_stale_bytes() {
 
     let view = PacketView::decode_request_with_records::<DynamicFieldRecord>(&packet).unwrap();
     assert_eq!(
-        view.records::<DynamicFieldRecord>(64, 1, "dynamic records")
-            .unwrap(),
+        view.records::<DynamicFieldRecord>(64, 1, "dynamic records").unwrap(),
         vec![dynamic]
     );
     assert_eq!(view.byte_range(88, 3, "payload").unwrap(), b"abc");
@@ -213,9 +208,7 @@ fn canonical_validation_rejects_overlap_gaps_padding_and_trailing_bytes() {
 #[test]
 fn malformed_headers_offsets_reserved_fields_and_utf8_are_rejected() {
     let mut valid = [0; PACKET_HEADER_BYTES];
-    PacketHeader::request(Opcode::Fetch, 1)
-        .encode(&mut valid)
-        .unwrap();
+    PacketHeader::request(Opcode::Fetch, 1).encode(&mut valid).unwrap();
     for length in 0..PACKET_HEADER_BYTES {
         assert!(matches!(
             PacketHeader::decode(&valid[..length]),
@@ -586,10 +579,7 @@ fn null_and_non_null_reference_contracts_are_strict() {
     non_null.gc_handle = 7;
     let mut non_null_bytes = [0; ResolvedReferenceRecord::SIZE];
     non_null.encode(&mut non_null_bytes).unwrap();
-    assert_eq!(
-        ResolvedReferenceRecord::decode(&non_null_bytes).unwrap(),
-        non_null
-    );
+    assert_eq!(ResolvedReferenceRecord::decode(&non_null_bytes).unwrap(), non_null);
 
     non_null.flags = 0;
     assert!(non_null.encode(&mut bytes).is_err());
@@ -606,11 +596,7 @@ fn little_endian_primitive_round_trips_cover_many_values_and_offsets() {
         let offset = index % 9;
         write_u64(&mut bytes, offset, state).unwrap();
         assert_eq!(read_u64(&bytes, offset).unwrap(), state);
-        assert_eq!(
-            &bytes[offset..offset + 8],
-            &state.to_le_bytes(),
-            "iteration {index}"
-        );
+        assert_eq!(&bytes[offset..offset + 8], &state.to_le_bytes(), "iteration {index}");
     }
 }
 

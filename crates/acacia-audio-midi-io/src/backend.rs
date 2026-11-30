@@ -1,19 +1,11 @@
 use super::{MidiAccessState, MidiAccessStatus, MidiPortInfo, input::Producer};
 use acacia_audio_core::{AudioError, AudioMemory};
 
-#[cfg(any(
-    target_os = "android",
-    target_arch = "wasm32",
-    any(test, feature = "test-support")
-))]
+#[cfg(any(target_os = "android", target_arch = "wasm32", any(test, feature = "test-support")))]
 #[cfg(feature = "test-support")]
 pub mod registry;
 
-#[cfg(any(
-    target_os = "android",
-    target_arch = "wasm32",
-    any(test, feature = "test-support")
-))]
+#[cfg(any(target_os = "android", target_arch = "wasm32", any(test, feature = "test-support")))]
 #[cfg(not(feature = "test-support"))]
 mod registry;
 
@@ -25,36 +17,17 @@ pub mod android;
 #[cfg(not(feature = "test-support"))]
 mod android;
 #[cfg(target_os = "android")]
-pub(super) use android::{
-    Input, access_status, inputs, open_input, open_output, outputs, request_access,
-};
+pub(super) use android::{Input, access_status, inputs, open_input, open_output, outputs, request_access};
 
-#[cfg(any(
-    target_os = "linux",
-    target_os = "windows",
-    target_os = "macos",
-    target_os = "ios"
-))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))]
 #[cfg(feature = "test-support")]
 pub mod native;
 
-#[cfg(any(
-    target_os = "linux",
-    target_os = "windows",
-    target_os = "macos",
-    target_os = "ios"
-))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))]
 #[cfg(not(feature = "test-support"))]
 mod native;
-#[cfg(any(
-    target_os = "linux",
-    target_os = "windows",
-    target_os = "macos",
-    target_os = "ios"
-))]
-pub(super) use native::{
-    Input, access_status, inputs, open_input, open_output, outputs, request_access,
-};
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))]
+pub(super) use native::{Input, access_status, inputs, open_input, open_output, outputs, request_access};
 
 #[cfg(target_arch = "wasm32")]
 #[cfg(feature = "test-support")]
@@ -64,9 +37,7 @@ pub mod web;
 #[cfg(not(feature = "test-support"))]
 mod web;
 #[cfg(target_arch = "wasm32")]
-pub(super) use web::{
-    Input, access_status, inputs, open_input, open_output, outputs, request_access,
-};
+pub(super) use web::{Input, access_status, inputs, open_input, open_output, outputs, request_access};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) type OutputSink = Box<dyn Output + Send>;
@@ -116,17 +87,10 @@ pub mod unavailable {
     pub(crate) fn outputs() -> Result<Vec<MidiPortInfo>, AudioError> {
         Err(error())
     }
-    pub(crate) fn open_input(
-        _: &AudioMemory,
-        _: &str,
-        _: Producer,
-    ) -> Result<(MidiPortInfo, Input), AudioError> {
+    pub(crate) fn open_input(_: &AudioMemory, _: &str, _: Producer) -> Result<(MidiPortInfo, Input), AudioError> {
         Err(error())
     }
-    pub(crate) fn open_output(
-        _: &AudioMemory,
-        _: &str,
-    ) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+    pub(crate) fn open_output(_: &AudioMemory, _: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
         Err(error())
     }
 }
@@ -168,17 +132,10 @@ mod unavailable {
     pub(crate) fn outputs() -> Result<Vec<MidiPortInfo>, AudioError> {
         Err(error())
     }
-    pub(crate) fn open_input(
-        _: &AudioMemory,
-        _: &str,
-        _: Producer,
-    ) -> Result<(MidiPortInfo, Input), AudioError> {
+    pub(crate) fn open_input(_: &AudioMemory, _: &str, _: Producer) -> Result<(MidiPortInfo, Input), AudioError> {
         Err(error())
     }
-    pub(crate) fn open_output(
-        _: &AudioMemory,
-        _: &str,
-    ) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+    pub(crate) fn open_output(_: &AudioMemory, _: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
         Err(error())
     }
 }
@@ -190,6 +147,4 @@ mod unavailable {
     target_os = "android",
     target_arch = "wasm32"
 )))]
-pub(super) use unavailable::{
-    Input, access_status, inputs, open_input, open_output, outputs, request_access,
-};
+pub(super) use unavailable::{Input, access_status, inputs, open_input, open_output, outputs, request_access};

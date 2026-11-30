@@ -74,12 +74,7 @@ pub trait WorldView3d {
     /// Positions and triangle indices of a mesh asset.
     fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Option<(Vec<Vec3>, Vec<u32>)>;
     fn clear_hydrated_materials(&self, world: &mut World);
-    fn hydrate_meshes(
-        &self,
-        world: &mut World,
-        store: &WorldViewImportStore,
-        error: &RefCell<Option<String>>,
-    );
+    fn hydrate_meshes(&self, world: &mut World, store: &WorldViewImportStore, error: &RefCell<Option<String>>);
     /// Hydrate the world's materials, reading none of `removed`.
     fn hydrate_materials(
         &self,

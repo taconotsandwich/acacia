@@ -40,15 +40,9 @@ impl OnsetShared {
     pub(super) fn snapshot(&self) -> State {
         State {
             sequence: self.sequence.load(Ordering::Relaxed),
-            levels: self
-                .levels
-                .each_ref()
-                .map(|slot| slot.load(Ordering::Relaxed)),
+            levels: self.levels.each_ref().map(|slot| slot.load(Ordering::Relaxed)),
             sample_rate: self.sample_rate.load(Ordering::Relaxed),
-            counters: self
-                .counters
-                .each_ref()
-                .map(|slot| slot.load(Ordering::Relaxed)),
+            counters: self.counters.each_ref().map(|slot| slot.load(Ordering::Relaxed)),
             reset: self.reset.load(Ordering::Acquire),
         }
     }
@@ -85,13 +79,12 @@ impl OnsetShared {
 
     pub(super) fn publish(&self, snapshot: OnsetSnapshot) {
         let sequence = self.sequence.load(Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        self.sequence.store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
-        for (slot, level) in
-            self.levels
-                .iter()
-                .zip([snapshot.flux, snapshot.threshold, snapshot.rms])
+        for (slot, level) in self
+            .levels
+            .iter()
+            .zip([snapshot.flux, snapshot.threshold, snapshot.rms])
         {
             slot.store(level.to_bits(), Ordering::Relaxed);
         }
@@ -103,10 +96,8 @@ impl OnsetShared {
         ]) {
             slot.store(count, Ordering::Relaxed);
         }
-        self.sample_rate
-            .store(snapshot.sample_rate, Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(2), Ordering::Release);
+        self.sample_rate.store(snapshot.sample_rate, Ordering::Relaxed);
+        self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
     pub fn read(&self) -> Option<OnsetSnapshot> {
@@ -123,10 +114,7 @@ impl OnsetShared {
                 .levels
                 .each_ref()
                 .map(|slot| f32::from_bits(slot.load(Ordering::Relaxed)));
-            let counters = self
-                .counters
-                .each_ref()
-                .map(|slot| slot.load(Ordering::Relaxed));
+            let counters = self.counters.each_ref().map(|slot| slot.load(Ordering::Relaxed));
             let sample_rate = self.sample_rate.load(Ordering::Relaxed);
             fence(Ordering::Acquire);
             if self.sequence.load(Ordering::Relaxed) == before {

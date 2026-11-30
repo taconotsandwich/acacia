@@ -110,8 +110,8 @@ impl AnimationView {
         } else {
             0.0
         };
-        let sample_rate_stamp = serde_json::to_string(&(&context, view.sample_rate))
-            .expect("animation sample rate is serializable");
+        let sample_rate_stamp =
+            serde_json::to_string(&(&context, view.sample_rate)).expect("animation sample rate is serializable");
         let duration_stamp = selected
             .as_ref()
             .map(|key| {
@@ -129,17 +129,14 @@ impl AnimationView {
             .unwrap_or_default();
         let keys_editable = view.editable
             && view.clip_kind == "acacia.animation3d.animationclip3d"
-            && selected
-                .as_ref()
-                .is_some_and(|key| key.source.contains(".keyframes["));
+            && selected.as_ref().is_some_and(|key| key.source.contains(".keyframes["));
         let interpolation = selected
             .as_ref()
             .and_then(|key| view.lanes.get(key.lane_index))
             .map_or_else(String::new, |lane| lane.interpolation.clone());
         let clip_stamp = serde_json::to_string(&(&context, &view.repeat_count, &view.direction))
             .expect("animation clip fields are serializable");
-        let sprite_clip_editable =
-            view.editable && view.clip_kind == "acacia.animation2d.spriteanimationclip";
+        let sprite_clip_editable = view.editable && view.clip_kind == "acacia.animation2d.spriteanimationclip";
         AnimationSelection {
             context,
             sample_rate_stamp,

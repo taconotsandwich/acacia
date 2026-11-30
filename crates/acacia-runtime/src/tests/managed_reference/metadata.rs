@@ -44,12 +44,7 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
             .join("ScriptPackageAssembly.runtimeconfig.json")
             .exists()
     );
-    assert!(
-        scripts_dir
-            .path()
-            .join("ScriptPackageAssembly.dll")
-            .is_file()
-    );
+    assert!(scripts_dir.path().join("ScriptPackageAssembly.dll").is_file());
     let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load aggregated entry and package metadata");
     let expected = field_map
@@ -62,8 +57,7 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
-            .expect("run the single entry managed bootstrap")
+        crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("run the single entry managed bootstrap")
     );
 
     {
@@ -71,9 +65,7 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
             .world
             .resource::<acacia_scripting_core::script_type_map::ScriptTypeMap>();
         let registration = script_types
-            .get(acacia_scripting_core::script_host::ScriptTypeId(
-                expected_type_id,
-            ))
+            .get(acacia_scripting_core::script_host::ScriptTypeId(expected_type_id))
             .expect("entry bootstrap must register the referenced package script");
         assert_eq!(registration.name, PACKAGE_SCRIPT);
         assert_eq!(registration.layout_fingerprint, expected_layout_fingerprint);

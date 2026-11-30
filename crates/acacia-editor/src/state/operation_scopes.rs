@@ -86,10 +86,7 @@ impl OperationScopes {
                 _ => OperationScopeError::NotOpen(id),
             });
         }
-        let scope = self
-            .open
-            .pop()
-            .expect("the innermost scope was checked above");
+        let scope = self.open.pop().expect("the innermost scope was checked above");
         if !self.open.is_empty() || self.recorded.is_empty() {
             return Ok(None);
         }

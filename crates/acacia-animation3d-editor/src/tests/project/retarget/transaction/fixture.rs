@@ -12,11 +12,7 @@ pub(crate) fn write_rig(directory: &Path, name: &str, rest_y: f32) -> PathBuf {
         views.push(json!({"buffer": 0, "byteOffset": bytes.len(), "byteLength": data.len()}));
         bytes.extend(data);
     };
-    let floats = |data: &[f32]| {
-        data.iter()
-            .flat_map(|value| value.to_le_bytes())
-            .collect::<Vec<_>>()
-    };
+    let floats = |data: &[f32]| data.iter().flat_map(|value| value.to_le_bytes()).collect::<Vec<_>>();
     append(floats(&[-0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 1.0, 0.0]));
     append(
         [1u16, 0, 0, 0]

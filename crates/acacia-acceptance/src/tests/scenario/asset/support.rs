@@ -6,9 +6,7 @@ use std::{
 
 use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
 use acacia_core::AssetId;
-use acacia_loader::{
-    AssetError, AssetLoader, AssetServer, HandleState, LoadContext, Text, TomlCatalog,
-};
+use acacia_loader::{AssetError, AssetLoader, AssetServer, HandleState, LoadContext, Text, TomlCatalog};
 
 pub(super) const PARENT_NAME: &str = "parent";
 pub(super) const LEFT_NAME: &str = "left";
@@ -63,19 +61,13 @@ impl DependencyGraphFixture {
         let right_bytes = format!("{RIGHT_NAME}|{leaf}").into_bytes();
         let leaf_bytes = LEAF_NAME.as_bytes().to_vec();
         let entries = [
-            (
-                parent,
-                PARENT_NAME,
-                parent_bytes.as_slice(),
-                vec![left, right],
-            ),
+            (parent, PARENT_NAME, parent_bytes.as_slice(), vec![left, right]),
             (left, LEFT_NAME, left_bytes.as_slice(), vec![leaf]),
             (right, RIGHT_NAME, right_bytes.as_slice(), vec![leaf]),
             (leaf, LEAF_NAME, leaf_bytes.as_slice(), Vec::new()),
         ];
-        let mut catalog = String::from(
-            "schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n",
-        );
+        let mut catalog =
+            String::from("schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n");
         let encoded = encode_asset_group_v1(
             AssetGroupCompressionV1::None,
             &entries
@@ -84,8 +76,7 @@ impl DependencyGraphFixture {
                 .collect::<Vec<_>>(),
         )
         .unwrap();
-        for ((id, name, bytes, dependencies), record) in entries.into_iter().zip(encoded.records())
-        {
+        for ((id, name, bytes, dependencies), record) in entries.into_iter().zip(encoded.records()) {
             let dependencies = dependencies
                 .iter()
                 .map(|dependency| format!("\"{dependency}\""))
@@ -127,17 +118,11 @@ pub(super) fn wait_for_graph(
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         server.process_dependencies();
-        let parent_terminal = !matches!(
-            parent.state(),
-            HandleState::NotLoaded | HandleState::Loading
-        );
+        let parent_terminal = !matches!(parent.state(), HandleState::NotLoaded | HandleState::Loading);
         let graph_terminal = nodes.iter().all(|(_, id)| {
-            server.get_handle::<Text>(*id).is_some_and(|handle| {
-                !matches!(
-                    handle.state(),
-                    HandleState::NotLoaded | HandleState::Loading
-                )
-            })
+            server
+                .get_handle::<Text>(*id)
+                .is_some_and(|handle| !matches!(handle.state(), HandleState::NotLoaded | HandleState::Loading))
         });
         if parent_terminal && graph_terminal {
             break;
@@ -169,14 +154,8 @@ pub(super) fn wait_for_graph(
     }
 }
 
-pub(super) fn observe_graph(
-    server: &AssetServer,
-    nodes: &[(&'static str, AssetId)],
-) -> AssetGraphObservation {
-    let names = nodes
-        .iter()
-        .map(|(name, id)| (*id, *name))
-        .collect::<HashMap<_, _>>();
+pub(super) fn observe_graph(server: &AssetServer, nodes: &[(&'static str, AssetId)]) -> AssetGraphObservation {
+    let names = nodes.iter().map(|(name, id)| (*id, *name)).collect::<HashMap<_, _>>();
     AssetGraphObservation {
         nodes: nodes
             .iter()
@@ -245,10 +224,7 @@ pub(super) fn exact_loaded_graph() -> AssetGraphObservation {
     }
 }
 
-fn loaded_node(
-    name: &'static str,
-    declared_dependencies: Vec<&'static str>,
-) -> AssetNodeObservation {
+fn loaded_node(name: &'static str, declared_dependencies: Vec<&'static str>) -> AssetNodeObservation {
     AssetNodeObservation {
         name,
         declared_dependencies,
@@ -268,17 +244,13 @@ impl AssetLoader for DependencyTextLoader {
     type Asset = Text;
 
     fn load(&self, bytes: &[u8], context: &mut LoadContext) -> Result<Text, AssetError> {
-        let decoded = std::str::from_utf8(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let decoded = std::str::from_utf8(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let (payload, dependencies) = decoded
             .split_once('|')
-            .map_or((decoded, ""), |(payload, dependencies)| {
-                (payload, dependencies)
-            });
+            .map_or((decoded, ""), |(payload, dependencies)| (payload, dependencies));
         for dependency in dependencies.split(',').filter(|value| !value.is_empty()) {
             context.add_dependency(
-                AssetId::from_str(dependency)
-                    .map_err(|error| AssetError::Deserialize(error.to_string()))?,
+                AssetId::from_str(dependency).map_err(|error| AssetError::Deserialize(error.to_string()))?,
             );
         }
         Ok(Text {

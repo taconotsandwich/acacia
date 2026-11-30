@@ -9,15 +9,11 @@ pub(super) struct SplitterDrag {
 
 impl DockState {
     pub fn begin_splitter_drag(&mut self, index: usize, cursor: f32) {
-        self.splitter_drag = self
-            .layout
-            .splitters
-            .get(index)
-            .map(|splitter| SplitterDrag {
-                path: splitter.split_path.clone(),
-                gutter: splitter.gutter,
-                topology: self.splitter_topology(),
-            });
+        self.splitter_drag = self.layout.splitters.get(index).map(|splitter| SplitterDrag {
+            path: splitter.split_path.clone(),
+            gutter: splitter.gutter,
+            topology: self.splitter_topology(),
+        });
         self.update_splitter_drag(cursor);
     }
 
@@ -29,9 +25,11 @@ impl DockState {
             self.splitter_drag = None;
             return;
         }
-        let index = self.layout.splitters.iter().position(|splitter| {
-            splitter.split_path == drag.path && splitter.gutter == drag.gutter
-        });
+        let index = self
+            .layout
+            .splitters
+            .iter()
+            .position(|splitter| splitter.split_path == drag.path && splitter.gutter == drag.gutter);
         if let Some(index) = index {
             self.drag_splitter(index, cursor);
         } else {
@@ -61,8 +59,7 @@ impl DockState {
                 return;
             }
             let fraction = ((cursor - sp.axis_origin) / sp.axis_available).clamp(0.0, 1.0);
-            let fallback_min =
-                (min_size::FALLBACK_MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49);
+            let fallback_min = (min_size::FALLBACK_MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49);
             let (min_before, min_after) = self
                 .splitter_min_fractions(sp.split_path.as_slice(), sp.gutter, sp.vertical)
                 .unwrap_or((fallback_min, fallback_min));
@@ -73,20 +70,10 @@ impl DockState {
         }
     }
 
-    fn splitter_min_fractions(
-        &self,
-        split_path: &[usize],
-        gutter: usize,
-        vertical: bool,
-    ) -> Option<(f32, f32)> {
-        min_size::splitter_min_fractions(
-            &self.tree,
-            &self.layout,
-            split_path,
-            gutter,
-            vertical,
-            |panel| self.descriptor_for(panel).map(|descriptor| descriptor.role),
-        )
+    fn splitter_min_fractions(&self, split_path: &[usize], gutter: usize, vertical: bool) -> Option<(f32, f32)> {
+        min_size::splitter_min_fractions(&self.tree, &self.layout, split_path, gutter, vertical, |panel| {
+            self.descriptor_for(panel).map(|descriptor| descriptor.role)
+        })
     }
 }
 

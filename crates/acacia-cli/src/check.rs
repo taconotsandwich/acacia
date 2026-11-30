@@ -50,9 +50,7 @@ pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
     #[cfg(feature = "build")]
     if let (Some(dlc), Some(base)) = (&args.dlc, &args.against) {
         match acacia_build::validate_dlc(dlc, base) {
-            Ok(errors) => report
-                .errors
-                .extend(errors.into_iter().map(|error| error.to_string())),
+            Ok(errors) => report.errors.extend(errors.into_iter().map(|error| error.to_string())),
             Err(error) => report.errors.push(error.to_string()),
         }
         report.checked = 1;
@@ -62,10 +60,7 @@ pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
     if path.is_dir() {
         check_project(path, &mut report);
     } else {
-        record(
-            &mut report,
-            cmd_validate_node(path, args.path_label.as_deref()),
-        );
+        record(&mut report, cmd_validate_node(path, args.path_label.as_deref()));
     }
     finish(report, args.json)
 }
@@ -90,10 +85,7 @@ fn watched_inputs(args: &CheckArgs) -> Result<Vec<Input>, CliError> {
 }
 
 fn check_project(root: &Path, report: &mut CheckReport) {
-    record(
-        report,
-        ProjectManifest::load(root).map(|_| ()).map_err(Into::into),
-    );
+    record(report, ProjectManifest::load(root).map(|_| ()).map_err(Into::into));
     let assets = root.join("assets");
     if assets.exists()
         && let Err(error) = check_nodes(&assets, report)

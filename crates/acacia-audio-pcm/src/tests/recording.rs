@@ -35,11 +35,7 @@ fn recording_is_bounded_whole_frame_pcm_and_survives_its_source() {
     let recorded = recording.finish();
     assert_eq!(samples(&recorded.clip), [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
     assert_eq!(
-        (
-            recorded.clip.frames,
-            recorded.clip.sample_rate,
-            recorded.clip.channels
-        ),
+        (recorded.clip.frames, recorded.clip.sample_rate, recorded.clip.channels),
         (3, 48_000, 2)
     );
     assert_eq!(recorded.clip.duration, 3.0 / 48_000.0);
@@ -85,10 +81,7 @@ fn recording_pause_omits_audio_and_source_gaps_are_counted_once() {
     let recorded = recording.finish();
     assert_eq!(samples(&recorded.clip), [0.1, 0.2, 0.5, 0.6, 0.7, 0.8]);
     assert_eq!(
-        (
-            recorded.status.dropped_frames,
-            recorded.status.discontinuities
-        ),
+        (recorded.status.dropped_frames, recorded.status.discontinuities),
         (3, 1)
     );
     assert!(recorded.status.finished && !recorded.status.paused && !recorded.status.limit_reached);
@@ -106,10 +99,7 @@ fn recording_callback_does_not_allocate_free_or_overwrite_a_finished_take() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     let recorded = recording.finish();
-    assert_eq!(
-        samples(&recorded.clip),
-        [1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5]
-    );
+    assert_eq!(samples(&recorded.clip), [1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5]);
     assert_eq!(recorded.status.discontinuities, 1);
 }
 
@@ -142,10 +132,7 @@ fn recording_refuses_invalid_formats_and_memory_budgets_before_allocating() {
     ] {
         assert!(
             start(
-                AudioPcmFormat {
-                    channels,
-                    sample_rate
-                },
+                AudioPcmFormat { channels, sample_rate },
                 AudioRecordingOptions { max_frames },
                 None,
                 None,
@@ -166,16 +153,8 @@ fn finishing_while_the_source_writes_returns_a_whole_committed_prefix() {
         });
         let recorded = recording.finish();
         thread.join().unwrap();
-        assert_eq!(
-            samples(&recorded.clip).len(),
-            recorded.status.frames as usize * 2
-        );
-        for (i, frame) in samples(&recorded.clip)
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .enumerate()
-        {
+        assert_eq!(samples(&recorded.clip).len(), recorded.status.frames as usize * 2);
+        for (i, frame) in samples(&recorded.clip).as_chunks::<2>().0.iter().enumerate() {
             assert_eq!(*frame, [i as f32; 2]);
         }
     }

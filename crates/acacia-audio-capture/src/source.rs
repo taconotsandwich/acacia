@@ -42,8 +42,8 @@ pub struct RecordedVoiceStart<
     pub preset_pending: bool,
     pub modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-    pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
-        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub sends:
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub listeners: acacia_audio_spatial::ListenerSelection,
     pub bus: acacia_audio_core::BusId,
     pub priority: u8,
@@ -79,9 +79,7 @@ impl<'a>
         let start_at = start.start_at.as_ref().map(RecordedScheduledTime::from);
         Some(Self {
             spatializer: match &start.spatializer {
-                Some(prepared) => Some(super::spatializers::BorrowedSpatializers::capture(
-                    prepared,
-                )?),
+                Some(prepared) => Some(super::spatializers::BorrowedSpatializers::capture(prepared)?),
                 None => None,
             },
             effects: super::effects::BorrowedEffectChain::capture(&start.effects)?,
@@ -132,8 +130,7 @@ impl RecordedVoiceStart {
         let ambisonic = self
             .ambisonic
             .map(|(options, rotation)| {
-                let mut prepared =
-                    acacia_audio_mixer::PreparedAmbisonic::new(options, layout, memory)?;
+                let mut prepared = acacia_audio_mixer::PreparedAmbisonic::new(options, layout, memory)?;
                 acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)?;
                 prepared.options = options;
                 prepared.source_rotation = rotation;
@@ -156,10 +153,7 @@ impl RecordedVoiceStart {
                 .default_mix_matrix
                 .map(|matrix| acacia_audio_core::PreparedMixMatrix::new(matrix, memory))
                 .transpose()?,
-            time_stretch: self
-                .time_stretch
-                .map(|prepared| prepared.prepare(memory))
-                .transpose()?,
+            time_stretch: self.time_stretch.map(|prepared| prepared.prepare(memory)).transpose()?,
             ducking: self.ducking,
             key_off: self.key_off,
             preset_pending: self.preset_pending,
@@ -179,10 +173,7 @@ impl RecordedVoiceStart {
             volume: self.volume,
             playback_rate: self.playback_rate,
             pan: self.pan,
-            spatial: self
-                .spatial
-                .map(|spatial| spatial.prepare(memory))
-                .transpose()?,
+            spatial: self.spatial.map(|spatial| spatial.prepare(memory)).transpose()?,
             ..Default::default()
         })
     }
@@ -198,9 +189,7 @@ impl<'a> BorrowedTimeStretch<'a> {
             sample_rate: prepared.sample_rate,
             snapshot: prepared
                 .needs_snapshot()
-                .then(|| {
-                    acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::time_stretch(prepared)
-                })
+                .then(|| acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::time_stretch(prepared))
                 .transpose()?,
         })
     }
@@ -234,9 +223,7 @@ impl RecordedTimeStretch {
                 .restore_snapshot(&snapshot)
                 .map_err(|_| super::replay::invalid("invalid time-stretch processor state"))?;
             if prepared.options != self.options {
-                return Err(super::replay::invalid(
-                    "time-stretch snapshot options disagree",
-                ));
+                return Err(super::replay::invalid("time-stretch snapshot options disagree"));
             }
         }
         Ok(prepared)
@@ -270,8 +257,7 @@ pub enum RecordedSource<
     },
     Graph {
         graph: Box<super::RecordedGraph<GraphDefinition>>,
-        replacement:
-            Option<super::RecordedGraphReplacementState<Box<RecordedGraph<GraphDefinition>>>>,
+        replacement: Option<super::RecordedGraphReplacementState<Box<RecordedGraph<GraphDefinition>>>>,
     },
     Buffer {
         source: acacia_audio_voice::voice::source::VoiceSource,
@@ -348,9 +334,7 @@ impl<'a> BorrowedPlayback<'a> {
                 *voice_id,
                 start,
                 BorrowedSource::Midi {
-                    sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(
-                        sampler,
-                    ),
+                    sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
                 },
             ),
             AudioCommand::PlayStream {
@@ -369,11 +353,7 @@ impl<'a> BorrowedPlayback<'a> {
                     },
                 },
             ),
-            AudioCommand::PlaySourceGraph {
-                voice_id,
-                graph,
-                start,
-            } => (
+            AudioCommand::PlaySourceGraph { voice_id, graph, start } => (
                 *voice_id,
                 start,
                 BorrowedSource::Graph {
@@ -402,13 +382,7 @@ impl<'a> BorrowedPlayback<'a> {
                 voice_id,
                 oscillator,
                 start,
-            } => (
-                *voice_id,
-                start,
-                BorrowedSource::Oscillator {
-                    options: *oscillator,
-                },
-            ),
+            } => (*voice_id, start, BorrowedSource::Oscillator { options: *oscillator }),
             AudioCommand::PlayGranular {
                 voice_id,
                 granular,
@@ -436,11 +410,7 @@ impl<'a> BorrowedPlayback<'a> {
     }
 }
 
-pub(super) fn validate_samples(
-    samples: &[f32],
-    rate: u32,
-    channels: u16,
-) -> Result<(), AudioError> {
+pub(super) fn validate_samples(samples: &[f32], rate: u32, channels: u16) -> Result<(), AudioError> {
     if samples.is_empty() {
         return Err(super::replay::invalid("invalid recorded sample data"));
     }

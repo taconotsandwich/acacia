@@ -42,10 +42,9 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
         set_last_error("invalid UI command message input");
         return StatusCode::InvalidArgument;
     }
-    let answer = with_world(|world| {
-        acacia_ui_script::execute_presentation_message(world, input).map_err(UiProxyError::Message)
-    })
-    .or_else(|| UiPresentationProxy::bound().map(|proxy| proxy.execute(input)));
+    let answer =
+        with_world(|world| acacia_ui_script::execute_presentation_message(world, input).map_err(UiProxyError::Message))
+            .or_else(|| UiPresentationProxy::bound().map(|proxy| proxy.execute(input)));
     match answer {
         Some(Ok(message)) => {
             let message = message.into_boxed_slice();
@@ -80,10 +79,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_result_release(message: *mut u8,
         // SAFETY: the caller hands back the pointer and length of one boxed
         // slice that `acacia_ui_presentation_execute` leaked, exactly once.
         unsafe {
-            drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(
-                message,
-                len as usize,
-            )));
+            drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(message, len as usize)));
         }
     }
 }

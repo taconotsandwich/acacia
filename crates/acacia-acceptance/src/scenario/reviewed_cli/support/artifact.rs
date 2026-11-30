@@ -15,12 +15,8 @@ pub(in crate::scenario) enum PlatformBuildCase {
 impl PlatformBuildCase {
     pub(in crate::scenario) const fn helper_name(self) -> &'static str {
         match self {
-            Self::AndroidRelease => {
-                "scenario::tests::build_package_platform::android::android_release_build_worker"
-            }
-            Self::WebRelease => {
-                "scenario::tests::build_package_platform::web::web_release_build_worker"
-            }
+            Self::AndroidRelease => "scenario::tests::build_package_platform::android::android_release_build_worker",
+            Self::WebRelease => "scenario::tests::build_package_platform::web::web_release_build_worker",
         }
     }
 
@@ -78,10 +74,7 @@ pub(in crate::scenario) struct PlatformFileArtifact {
 }
 
 impl PlatformBuildArtifact {
-    pub(in crate::scenario) fn validate_header(
-        &self,
-        expected_case: PlatformBuildCase,
-    ) -> Result<(), String> {
+    pub(in crate::scenario) fn validate_header(&self, expected_case: PlatformBuildCase) -> Result<(), String> {
         if self.schema != RESULT_SCHEMA {
             return Err(format!(
                 "platform build schema `{}` is not `{RESULT_SCHEMA}`",
@@ -101,23 +94,18 @@ impl PlatformBuildArtifact {
             ));
         }
         if self.profile != "release" {
-            return Err(format!(
-                "platform build profile `{}` is not `release`",
-                self.profile
-            ));
+            return Err(format!("platform build profile `{}` is not `release`", self.profile));
         }
-        let observations = self.observations.as_ref().ok_or_else(|| {
-            "platform build result does not contain structural observations".to_owned()
-        })?;
+        let observations = self
+            .observations
+            .as_ref()
+            .ok_or_else(|| "platform build result does not contain structural observations".to_owned())?;
         if !matches!(
             (expected_case, observations),
             (
                 PlatformBuildCase::AndroidRelease,
                 PlatformBuildObservations::Android { .. }
-            ) | (
-                PlatformBuildCase::WebRelease,
-                PlatformBuildObservations::Web { .. }
-            )
+            ) | (PlatformBuildCase::WebRelease, PlatformBuildObservations::Web { .. })
         ) {
             return Err(format!(
                 "platform build observation target differs from {expected_case:?}"

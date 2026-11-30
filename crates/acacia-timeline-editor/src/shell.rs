@@ -161,11 +161,7 @@ impl Timeline {
         Ok(())
     }
 
-    pub fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if !id.starts_with("timeline-") {
             return None;
@@ -202,22 +198,12 @@ impl Timeline {
                     let type_name = self.details.track_type().to_owned();
                     session.command(move |session| session.timeline_add_track_of_type(&type_name))
                 }
-                "timeline-remove-track" => {
-                    session.command(|session| session.timeline_remove_selected_track())
-                }
+                "timeline-remove-track" => session.command(|session| session.timeline_remove_selected_track()),
                 "timeline-add-clip" => session.command(|session| session.timeline_append_clip()),
-                "timeline-remove-clip" => {
-                    session.command(|session| session.timeline_remove_selected_clip())
-                }
-                "timeline-add-key" => {
-                    session.command(|session| session.timeline_add_key_at_playhead(""))
-                }
-                "timeline-add-marker" => {
-                    session.command(|session| session.timeline_add_marker_at_playhead())
-                }
-                "timeline-remove-marker" => {
-                    session.command(|session| session.timeline_remove_selected_marker())
-                }
+                "timeline-remove-clip" => session.command(|session| session.timeline_remove_selected_clip()),
+                "timeline-add-key" => session.command(|session| session.timeline_add_key_at_playhead("")),
+                "timeline-add-marker" => session.command(|session| session.timeline_add_marker_at_playhead()),
+                "timeline-remove-marker" => session.command(|session| session.timeline_remove_selected_marker()),
                 "timeline-preview-stop" => {
                     session.with_session(|session| session.stop_timeline_preview());
                     return Some(Ok(()));
@@ -226,10 +212,7 @@ impl Timeline {
                     let track = event.item_text_key()?.to_owned();
                     // A tween's track is a composition parent: choosing it always
                     // clears the clip, so the next clip goes inside that parent.
-                    let tween = snapshot
-                        .timeline_panel
-                        .as_ref()
-                        .is_some_and(|view| view.is_tween);
+                    let tween = snapshot.timeline_panel.as_ref().is_some_and(|view| view.is_tween);
                     session.with_session(move |session| {
                         if tween {
                             session.select_timeline_clip(&track, "")
@@ -246,9 +229,7 @@ impl Timeline {
         let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
         };
-        if event.what() == (UiEventId::Press, UiEventPhase::Start)
-            && pointer.button == UiPointerButton::Primary
-        {
+        if event.what() == (UiEventId::Press, UiEventPhase::Start) && pointer.button == UiPointerButton::Primary {
             let Some(view) = snapshot.timeline_panel.as_ref() else {
                 return Some(Ok(()));
             };
@@ -268,18 +249,14 @@ impl Timeline {
                         clip: selection.clip.clone(),
                         index: event.item_text_key()?.parse().ok()?,
                     };
-                    session.with_session(move |session| {
-                        session.begin_timeline_point_drag(point, anchor, scale)
-                    })?;
+                    session.with_session(move |session| session.begin_timeline_point_drag(point, anchor, scale))?;
                     CaptureKind::Point
                 }
                 "timeline-marker-mark" => {
                     let point = TimelinePoint::Marker {
                         id: event.item_text_key()?.to_owned(),
                     };
-                    session.with_session(move |session| {
-                        session.begin_timeline_point_drag(point, anchor, scale)
-                    })?;
+                    session.with_session(move |session| session.begin_timeline_point_drag(point, anchor, scale))?;
                     CaptureKind::Point
                 }
                 _ => {
@@ -298,9 +275,8 @@ impl Timeline {
                     // move still selects it; the session starts no drag for it.
                     let track = clip.track_id.clone();
                     let clip = clip.id.clone();
-                    session.with_session(move |session| {
-                        session.begin_timeline_drag(&track, &clip, mode, anchor, scale)
-                    })?;
+                    session
+                        .with_session(move |session| session.begin_timeline_drag(&track, &clip, mode, anchor, scale))?;
                     CaptureKind::Span
                 }
             };
@@ -337,8 +313,7 @@ impl Timeline {
                         session.with_session(move |session| session.update_timeline_drag(x))?;
                     }
                     CaptureKind::Point => {
-                        session
-                            .with_session(move |session| session.update_timeline_point_drag(x))?;
+                        session.with_session(move |session| session.update_timeline_point_drag(x))?;
                     }
                 }
                 Some(Ok(()))
@@ -349,12 +324,8 @@ impl Timeline {
                 let result = match capture.kind {
                     // The pose holds until the preview is stopped.
                     CaptureKind::Scrub => return Some(Ok(())),
-                    CaptureKind::Span => {
-                        session.command(|session| session.commit_timeline_drag())?
-                    }
-                    CaptureKind::Point => {
-                        session.command(|session| session.commit_timeline_point_drag())?
-                    }
+                    CaptureKind::Span => session.command(|session| session.commit_timeline_drag())?,
+                    CaptureKind::Point => session.command(|session| session.commit_timeline_point_drag())?,
                 };
                 Some(acacia_editor_ui::actions::result(result))
             }
@@ -370,22 +341,12 @@ impl Timeline {
         (self.bounds[2] - GUTTER - 10.0).max(1.0) / duration
     }
 
-    fn scrub(
-        &self,
-        session: &SessionHandle,
-        snapshot: &EditorPanelSnapshot,
-        x: f32,
-    ) -> Result<(), String> {
+    fn scrub(&self, session: &SessionHandle, snapshot: &EditorPanelSnapshot, x: f32) -> Result<(), String> {
         let time = (x - self.bounds[0] - GUTTER) / self.scale(snapshot);
-        let Some(selection) = session.with_session(move |session| session.scrub_timeline(time))
-        else {
+        let Some(selection) = session.with_session(move |session| session.scrub_timeline(time)) else {
             return Err("The editor services are unavailable.".into());
         };
-        if let Some(view) = snapshot
-            .timeline_panel
-            .as_ref()
-            .filter(|view| view.is_tween)
-        {
+        if let Some(view) = snapshot.timeline_panel.as_ref().filter(|view| view.is_tween) {
             return tween::sample(session, &view.revision, f64::from(selection.playhead));
         }
         Ok(())
@@ -447,11 +408,7 @@ impl ShellPanel for Timeline {
         Timeline::cancel(self, session).map(|()| false)
     }
 
-    fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         Timeline::handle(self, event, session)
     }
 
@@ -464,14 +421,6 @@ impl ShellPanel for Timeline {
         elements: &Elements,
         collections: &mut acacia_ui_script::UiCollectionRows,
     ) {
-        Timeline::publish(
-            self,
-            commands,
-            document,
-            generation,
-            snapshot,
-            elements,
-            collections,
-        );
+        Timeline::publish(self, commands, document, generation, snapshot, elements, collections);
     }
 }

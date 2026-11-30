@@ -5,8 +5,8 @@ use std::{
 };
 
 use acacia_test::{
-    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceFile,
-    EvidenceRequest, EvidenceResponse, FailureKind, TestFailure,
+    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceFile, EvidenceRequest,
+    EvidenceResponse, FailureKind, TestFailure,
 };
 
 use super::{Evidence, EvidenceStore, MemoryEvidenceStore};
@@ -21,12 +21,8 @@ pub struct RemoteEvidence {
 impl RemoteEvidence {
     pub fn new() -> Result<Self, TestFailure> {
         let store = Arc::new(MemoryEvidenceStore::new(BTreeMap::new()).map_err(failure)?);
-        store
-            .create_dir_all(Path::new("/project"))
-            .map_err(failure)?;
-        store
-            .create_dir_all(Path::new("/artifacts"))
-            .map_err(failure)?;
+        store.create_dir_all(Path::new("/project")).map_err(failure)?;
+        store.create_dir_all(Path::new("/artifacts")).map_err(failure)?;
         Ok(Self { store, uploaded: 0 })
     }
 
@@ -42,11 +38,7 @@ impl RemoteEvidence {
 
     pub fn request(&mut self, request: EvidenceRequest) -> Result<EvidenceResponse, TestFailure> {
         match request {
-            EvidenceRequest::Write {
-                path,
-                offset,
-                bytes,
-            } => {
+            EvidenceRequest::Write { path, offset, bytes } => {
                 let path = checked(&path)?;
                 if !path.starts_with("/project/tests/baselines") {
                     return Err(failure("only project snapshot baselines may be uploaded"));
@@ -61,9 +53,7 @@ impl RemoteEvidence {
                 } else {
                     Vec::new()
                 };
-                if offset != file.len() as u64
-                    || file.len().saturating_add(bytes.len()) > EVIDENCE_MAX_FILE_BYTES
-                {
+                if offset != file.len() as u64 || file.len().saturating_add(bytes.len()) > EVIDENCE_MAX_FILE_BYTES {
                     return Err(failure("evidence upload is out of order or exceeds 64 MiB"));
                 }
                 file.extend_from_slice(&bytes);

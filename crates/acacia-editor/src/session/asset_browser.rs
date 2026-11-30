@@ -40,11 +40,7 @@ impl EditorSession {
             AssetCreation::Material => ("materials", "Material"),
             AssetCreation::SelectedNode => {
                 if snapshot.selected_node_id.is_empty() {
-                    return EditorCommandResult::no_op(
-                        "Select a node to save as an asset.",
-                        "assets",
-                        Vec::new(),
-                    );
+                    return EditorCommandResult::no_op("Select a node to save as an asset.", "assets", Vec::new());
                 }
                 ("node-assets", node_name.as_str())
             }
@@ -104,8 +100,7 @@ impl EditorSession {
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }
             AssetCreation::Template { kind, template } => {
-                let provider =
-                    crate::package::new_asset_template(kind).expect("validated asset provider");
+                let provider = crate::package::new_asset_template(kind).expect("validated asset provider");
                 let (result, path) = (provider.create)(self, template, &name);
                 (result, path.and_then(|path| self.asset_id_for_path(&path)))
             }

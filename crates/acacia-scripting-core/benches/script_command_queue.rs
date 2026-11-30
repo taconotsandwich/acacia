@@ -337,11 +337,7 @@ fn run_checked_cycle(fixture: &mut StructuralFixture, case: StructuralCase) {
     fixture.assert_base_state();
 }
 
-fn warmed_fixture(
-    entity_count: usize,
-    case: StructuralCase,
-    sample_seed: u64,
-) -> StructuralFixture {
+fn warmed_fixture(entity_count: usize, case: StructuralCase, sample_seed: u64) -> StructuralFixture {
     let mut fixture = StructuralFixture::new(entity_count, sample_seed);
     run_checked_cycle(&mut fixture, case);
     for _ in 0..3 {
@@ -366,42 +362,18 @@ fn bench_structural_cases(c: &mut Criterion<Instructions>, sample_seed: u64) {
     criterion_parameterized_cases_with_setup!(
         group,
         [
-            (
-                "scripting-rs.marker.direct-scalar.32",
-                (MARKER_CASES[0], 32_usize)
-            ),
-            (
-                "scripting-rs.marker.world-insert-batch.32",
-                (MARKER_CASES[1], 32_usize)
-            ),
-            (
-                "scripting-rs.marker.commands-scalar.32",
-                (MARKER_CASES[2], 32_usize)
-            ),
-            (
-                "scripting-rs.marker.commands-batch.32",
-                (MARKER_CASES[3], 32_usize)
-            ),
-            (
-                "scripting-rs.marker.direct-scalar.256",
-                (MARKER_CASES[0], 256_usize)
-            ),
+            ("scripting-rs.marker.direct-scalar.32", (MARKER_CASES[0], 32_usize)),
+            ("scripting-rs.marker.world-insert-batch.32", (MARKER_CASES[1], 32_usize)),
+            ("scripting-rs.marker.commands-scalar.32", (MARKER_CASES[2], 32_usize)),
+            ("scripting-rs.marker.commands-batch.32", (MARKER_CASES[3], 32_usize)),
+            ("scripting-rs.marker.direct-scalar.256", (MARKER_CASES[0], 256_usize)),
             (
                 "scripting-rs.marker.world-insert-batch.256",
                 (MARKER_CASES[1], 256_usize)
             ),
-            (
-                "scripting-rs.marker.commands-scalar.256",
-                (MARKER_CASES[2], 256_usize)
-            ),
-            (
-                "scripting-rs.marker.commands-batch.256",
-                (MARKER_CASES[3], 256_usize)
-            ),
-            (
-                "scripting-rs.marker.direct-scalar.1024",
-                (MARKER_CASES[0], 1_024_usize)
-            ),
+            ("scripting-rs.marker.commands-scalar.256", (MARKER_CASES[2], 256_usize)),
+            ("scripting-rs.marker.commands-batch.256", (MARKER_CASES[3], 256_usize)),
+            ("scripting-rs.marker.direct-scalar.1024", (MARKER_CASES[0], 1_024_usize)),
             (
                 "scripting-rs.marker.world-insert-batch.1024",
                 (MARKER_CASES[1], 1_024_usize)
@@ -416,10 +388,7 @@ fn bench_structural_cases(c: &mut Criterion<Instructions>, sample_seed: u64) {
             ),
         ],
         |case_group: &mut BenchmarkGroup<'_, Instructions>, &(case, entity_count)| {
-            case_group.throughput(Throughput::Elements(expected_transitions(
-                case,
-                entity_count,
-            )));
+            case_group.throughput(Throughput::Elements(expected_transitions(case, entity_count)));
         },
         |b, &(case, entity_count)| {
             let mut fixture = warmed_fixture(entity_count, case, sample_seed);
@@ -448,11 +417,7 @@ fn run_checked_managed_cycle(fixture: &mut StructuralFixture, case: ManagedScrip
     fixture.assert_base_state();
 }
 
-fn warmed_managed_fixture(
-    entity_count: usize,
-    case: ManagedScriptCase,
-    sample_seed: u64,
-) -> StructuralFixture {
+fn warmed_managed_fixture(entity_count: usize, case: ManagedScriptCase, sample_seed: u64) -> StructuralFixture {
     let mut fixture = StructuralFixture::new(entity_count, sample_seed);
     run_checked_managed_cycle(&mut fixture, case);
     for _ in 0..3 {
@@ -470,56 +435,23 @@ fn bench_managed_script_cases(c: &mut Criterion<Instructions>, sample_seed: u64)
     criterion_parameterized_cases_with_setup!(
         group,
         [
-            (
-                "scripting-rs.managed.empty-fields.32",
-                (SCRIPT_CASES[0], 32_usize)
-            ),
-            (
-                "scripting-rs.managed.fixed-16.32",
-                (SCRIPT_CASES[1], 32_usize)
-            ),
-            (
-                "scripting-rs.managed.two-fixed-16.32",
-                (SCRIPT_CASES[2], 32_usize)
-            ),
-            (
-                "scripting-rs.managed.empty-fields.256",
-                (SCRIPT_CASES[0], 256_usize)
-            ),
-            (
-                "scripting-rs.managed.fixed-16.256",
-                (SCRIPT_CASES[1], 256_usize)
-            ),
-            (
-                "scripting-rs.managed.two-fixed-16.256",
-                (SCRIPT_CASES[2], 256_usize)
-            ),
-            (
-                "scripting-rs.managed.empty-fields.1024",
-                (SCRIPT_CASES[0], 1_024_usize)
-            ),
-            (
-                "scripting-rs.managed.fixed-16.1024",
-                (SCRIPT_CASES[1], 1_024_usize)
-            ),
-            (
-                "scripting-rs.managed.two-fixed-16.1024",
-                (SCRIPT_CASES[2], 1_024_usize)
-            ),
+            ("scripting-rs.managed.empty-fields.32", (SCRIPT_CASES[0], 32_usize)),
+            ("scripting-rs.managed.fixed-16.32", (SCRIPT_CASES[1], 32_usize)),
+            ("scripting-rs.managed.two-fixed-16.32", (SCRIPT_CASES[2], 32_usize)),
+            ("scripting-rs.managed.empty-fields.256", (SCRIPT_CASES[0], 256_usize)),
+            ("scripting-rs.managed.fixed-16.256", (SCRIPT_CASES[1], 256_usize)),
+            ("scripting-rs.managed.two-fixed-16.256", (SCRIPT_CASES[2], 256_usize)),
+            ("scripting-rs.managed.empty-fields.1024", (SCRIPT_CASES[0], 1_024_usize)),
+            ("scripting-rs.managed.fixed-16.1024", (SCRIPT_CASES[1], 1_024_usize)),
+            ("scripting-rs.managed.two-fixed-16.1024", (SCRIPT_CASES[2], 1_024_usize)),
             (
                 "scripting-rs.managed.empty-fields.10240",
                 (SCRIPT_CASES[0], 10_240_usize)
             ),
-            (
-                "scripting-rs.managed.fixed-16.10240",
-                (SCRIPT_CASES[1], 10_240_usize)
-            ),
+            ("scripting-rs.managed.fixed-16.10240", (SCRIPT_CASES[1], 10_240_usize)),
         ],
         |case_group: &mut BenchmarkGroup<'_, Instructions>, &(case, entity_count)| {
-            case_group.throughput(Throughput::Elements(expected_managed_operations(
-                case,
-                entity_count,
-            )));
+            case_group.throughput(Throughput::Elements(expected_managed_operations(case, entity_count)));
         },
         |b, &(case, entity_count)| {
             let mut fixture = warmed_managed_fixture(entity_count, case, sample_seed);
@@ -548,11 +480,7 @@ fn bench_transform_command_queue(c: &mut Criterion<Instructions>, sample_seed: u
             z: 0.0,
             w: 1.0,
         },
-        scale: FfiVec3 {
-            x: 1.0,
-            y: 1.0,
-            z: 1.0,
-        },
+        scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
     };
 
     criterion_case!(c, "scripting-rs.command-queue.transform-1024", |b| {

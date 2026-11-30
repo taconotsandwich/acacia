@@ -67,13 +67,7 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
                 autoplay: true,
             },
         )
-        .node(
-            2,
-            SourceGraphNodeKind::Gain {
-                channels,
-                gain: 0.5,
-            },
-        )
+        .node(2, SourceGraphNodeKind::Gain { channels, gain: 0.5 })
         .node(
             3,
             SourceGraphNodeKind::Delay {
@@ -81,13 +75,7 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
                 frames: 37,
             },
         )
-        .node(
-            4,
-            SourceGraphNodeKind::Mix {
-                channels,
-                inputs: 2,
-            },
-        )
+        .node(4, SourceGraphNodeKind::Mix { channels, inputs: 2 })
         .node(
             5,
             SourceGraphNodeKind::Effect {
@@ -159,8 +147,7 @@ pub(super) struct Workload {
 
 impl Workload {
     pub(super) fn callback(&mut self) -> &[f32] {
-        self.mixer
-            .render(&mut self.output, FRAMES, self.width, 48_000);
+        self.mixer.render(&mut self.output, FRAMES, self.width, 48_000);
         self.mixer.advance_clock(FRAMES as u64);
         &self.output
     }
@@ -177,11 +164,7 @@ pub(super) fn identity_matrix() -> IdentityMatrix {
     let matrix = ChannelMixMatrix::for_layouts(&layout, &layout);
     let input = vec![0.01; FRAMES * 64];
     let output = vec![0.0; input.len()];
-    IdentityMatrix {
-        matrix,
-        input,
-        output,
-    }
+    IdentityMatrix { matrix, input, output }
 }
 
 impl IdentityMatrix {

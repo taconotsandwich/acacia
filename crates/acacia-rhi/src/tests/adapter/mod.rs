@@ -1,9 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{
-    AddressSpace, BackendId, DeviceClass, Fact, FactQuality, GRAPHICS_FEATURE_NAMES,
-    GraphicsFeatures,
-};
+use super::{AddressSpace, BackendId, DeviceClass, Fact, FactQuality, GRAPHICS_FEATURE_NAMES, GraphicsFeatures};
 
 #[test]
 fn graphics_feature_names_cover_every_declared_bit_exactly_once() {

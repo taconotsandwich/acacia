@@ -53,15 +53,13 @@ impl PendingPackageRefreshRecovery {
             last_error: _,
         } = self;
         match action {
-            PendingRecoveryAction::Rollback { cause } => refresh
-                .rollback_with_import_lease(cause, *import_lease)
-                .map(|_| ()),
-            PendingRecoveryAction::RetireCommitted => {
-                match refresh.finish_with_import_lease(*import_lease) {
-                    Ok(_lease) => Ok(()),
-                    Err(pending) => Err(pending),
-                }
+            PendingRecoveryAction::Rollback { cause } => {
+                refresh.rollback_with_import_lease(cause, *import_lease).map(|_| ())
             }
+            PendingRecoveryAction::RetireCommitted => match refresh.finish_with_import_lease(*import_lease) {
+                Ok(_lease) => Ok(()),
+                Err(pending) => Err(pending),
+            },
         }
     }
 }

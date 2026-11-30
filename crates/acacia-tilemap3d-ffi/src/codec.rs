@@ -12,8 +12,7 @@ use acacia_tilemap::tilemap3d::TileData3D;
 use glam::IVec3;
 
 use crate::common::{
-    HitOutputs, bounds_out, bounds_status, checked_bounds, finite, unchecked_cell, write_cells,
-    write_tile,
+    HitOutputs, bounds_out, bounds_status, checked_bounds, finite, unchecked_cell, write_cells, write_tile,
 };
 use crate::tile_data_table::TileDataTable;
 
@@ -38,10 +37,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_new() -> u64 {
 /// only when `bytes_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(
-    bytes_ptr: *const u8,
-    bytes_len: i32,
-) -> u64 {
+pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(bytes_ptr: *const u8, bytes_len: i32) -> u64 {
     // SAFETY: C# passes `bytes_ptr` as `bytes_len` readable bytes, or null
     // with a zero length.
     let bytes = match unsafe { slice(bytes_ptr, bytes_len) } {
@@ -118,10 +114,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
 /// Read the cell bounds as the min cell and the size, six `i32`s.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(
-    data: u64,
-    out_bounds: Out<'_, [i32; 6]>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(data: u64, out_bounds: Out<'_, [i32; 6]>) -> StatusCode {
     if out_bounds.is_null() {
         return report("out_bounds", ArgError::Null { len: None });
     }
@@ -137,10 +130,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(
 /// Read how many cells hold a tile.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(
-    data: u64,
-    out_count: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(data: u64, out_count: Out<'_, i32>) -> StatusCode {
     if out_count.is_null() {
         return report("out_count", ArgError::Null { len: None });
     }
@@ -182,11 +172,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cells(
         Err(err) => return report("out_cells", err),
     };
     let written = TILE_DATA.with(data, |data| {
-        write_cells(
-            data.used_cells().map(|(cell, _)| cell),
-            out_cells,
-            out_count,
-        )
+        write_cells(data.used_cells().map(|(cell, _)| cell), out_cells, out_count)
     });
     written.unwrap_or_else(|status| status)
 }
@@ -237,9 +223,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_set_tile(
         Err(status) => return status,
     };
     TILE_DATA
-        .with(data, |data| {
-            bounds_status(data.set_tile(IVec3::new(x, y, z), tile))
-        })
+        .with(data, |data| bounds_status(data.set_tile(IVec3::new(x, y, z), tile)))
         .unwrap_or_else(|status| status)
 }
 
@@ -328,14 +312,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_raycast(
     out_orientation: Out<'_, u8>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    let outputs = match HitOutputs::new(
-        out_cell,
-        out_normal,
-        out_distance,
-        out_tile,
-        out_orientation,
-        out_found,
-    ) {
+    let outputs = match HitOutputs::new(out_cell, out_normal, out_distance, out_tile, out_orientation, out_found) {
         Ok(outputs) => outputs,
         Err(status) => return status,
     };
@@ -352,9 +329,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_raycast(
         Ok(ray) => ray,
         Err(status) => return status,
     };
-    match TILE_DATA.with(data, |data| {
-        data.raycast(origin, direction, cell_size, max_distance)
-    }) {
+    match TILE_DATA.with(data, |data| data.raycast(origin, direction, cell_size, max_distance)) {
         Ok(hit) => outputs.write(hit),
         Err(status) => status,
     }

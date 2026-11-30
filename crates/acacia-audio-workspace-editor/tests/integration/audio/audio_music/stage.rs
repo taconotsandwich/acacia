@@ -55,12 +55,7 @@ impl Stage {
     }
 
     pub(in crate::audio_authoring) fn set_bpm(&mut self, bpm: f64) {
-        self.engine
-            .app
-            .world
-            .resource_mut::<BeatClock>()
-            .set_bpm(bpm)
-            .unwrap();
+        self.engine.app.world.resource_mut::<BeatClock>().set_bpm(bpm).unwrap();
     }
 
     pub(in crate::audio_authoring) fn voices(&self) -> usize {
@@ -79,10 +74,7 @@ impl Stage {
             return;
         };
         for notice in notices.iter() {
-            if let AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } = notice
-            {
+            if let AudioNotice::Marker { marker, dsp_sample, .. } = notice {
                 self.markers.push((*marker, *dsp_sample));
             }
         }
@@ -106,13 +98,7 @@ impl Stage {
         let mut left = frames;
         while left > 0 {
             let block = left.min(BLOCK);
-            let rendered = self
-                .engine
-                .app
-                .world
-                .resource::<AudioState>()
-                .render(block)
-                .unwrap();
+            let rendered = self.engine.app.world.resource::<AudioState>().render(block).unwrap();
             output.extend_from_slice(&rendered);
             self.update();
             left -= block;

@@ -15,13 +15,7 @@ fn pixel_tolerance_counts_pixels_and_includes_alpha() {
 fn png_comparison_retains_review_evidence_and_updates_only_explicitly() {
     let project = tempfile::tempdir().unwrap();
     let make = |name: &str, update| {
-        crate::evidence::Evidence::new(
-            project.path().join(name),
-            project.path(),
-            "render-case",
-            update,
-        )
-        .unwrap()
+        crate::evidence::Evidence::new(project.path().join(name), project.path(), "render-case", update).unwrap()
     };
     let expected = RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255]));
     let tolerance = Some(ImageTolerance::default());
@@ -36,20 +30,11 @@ fn png_comparison_retains_review_evidence_and_updates_only_explicitly() {
         .unwrap();
     let actual = RgbaImage::from_pixel(2, 2, image::Rgba([0, 255, 0, 255]));
     let mut failed = make("failed", false);
-    let failure = failed
-        .capture_image("camera", &actual, tolerance)
-        .unwrap_err();
+    let failure = failed.capture_image("camera", &actual, tolerance).unwrap_err();
     assert_eq!(failure.kind, FailureKind::Assertion);
     for suffix in ["actual", "expected", "diff"] {
-        let path = failed
-            .root
-            .join("images")
-            .join(format!("camera.{suffix}.png"));
-        assert!(
-            failed
-                .artifacts
-                .contains(&path.to_string_lossy().into_owned())
-        );
+        let path = failed.root.join("images").join(format!("camera.{suffix}.png"));
+        assert!(failed.artifacts.contains(&path.to_string_lossy().into_owned()));
         assert_eq!(image::open(path).unwrap().into_rgba8().dimensions(), (2, 2));
     }
     make("unchanged", false)

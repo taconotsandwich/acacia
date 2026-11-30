@@ -14,10 +14,7 @@ pub(super) fn rumble_request<K: Copy + Eq + std::hash::Hash>(
     duration_secs: f32,
 ) -> Option<RumbleRequest<K>> {
     use gilrs::ff::{BaseEffectType, Replay, Ticks};
-    let pad = pads
-        .ids
-        .iter()
-        .find_map(|(pad, id)| (*id == device).then_some(*pad))?;
+    let pad = pads.ids.iter().find_map(|(pad, id)| (*id == device).then_some(*pad))?;
     if !low.is_finite() || !high.is_finite() || !duration_secs.is_finite() || duration_secs <= 0.0 {
         return None;
     }

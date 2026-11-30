@@ -72,11 +72,7 @@ printf '%s %s %s %s %s\n' "$ACACIA_CHECK_RATIO" "$CARGO_BUILD_JOBS" "$RUST_TEST_
 }
 
 fn assert_profile(output: Output, ratio: &str, jobs: usize) {
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
         format!("{ratio} {jobs} {jobs} {jobs} {}\n", (jobs / 2).max(1))
@@ -92,11 +88,7 @@ fn bare_metal_defaults_keep_the_mac_profiles() {
         ("MINGW64_NT", 20, 16, 8),
         ("Linux", 8, 4, 2),
     ] {
-        assert_profile(
-            profile.command(os, cpus, memory).output().unwrap(),
-            "1:2",
-            jobs,
-        );
+        assert_profile(profile.command(os, cpus, memory).output().unwrap(), "1:2", jobs);
     }
     assert_profile(
         profile
@@ -252,14 +244,7 @@ fn invalid_ratios_and_job_caps_fail_before_starting_a_run() {
 fn explicit_profiles_accept_empty_and_multi_digit_job_counts() {
     let profile = Profile::new();
     for os in ["Darwin", "Linux", "MINGW64_NT"] {
-        for (value, jobs) in [
-            ("", 4),
-            ("4", 4),
-            ("12", 12),
-            ("24", 24),
-            ("01", 1),
-            ("08", 8),
-        ] {
+        for (value, jobs) in [("", 4), ("4", 4), ("12", 12), ("24", 24), ("01", 1), ("08", 8)] {
             assert_profile(
                 profile
                     .command(os, 4, 8)
@@ -277,8 +262,11 @@ fn explicit_profiles_accept_empty_and_multi_digit_job_counts() {
 fn preset_test_threads_and_step_width_win_on_every_host() {
     let profile = Profile::new();
     fs::create_dir(profile.root.path().join("local")).unwrap();
-    fs::write(profile.root.path().join("local/check.env"),
-        "export RUST_TEST_THREADS=77\nexport NEXTEST_TEST_THREADS=77\nexport ACACIA_CHECK_JOBS=77\n").unwrap();
+    fs::write(
+        profile.root.path().join("local/check.env"),
+        "export RUST_TEST_THREADS=77\nexport NEXTEST_TEST_THREADS=77\nexport ACACIA_CHECK_JOBS=77\n",
+    )
+    .unwrap();
     for os in ["Darwin", "Linux", "MINGW64_NT"] {
         let output = profile
             .command(os, 8, 16)
@@ -288,11 +276,7 @@ fn preset_test_threads_and_step_width_win_on_every_host() {
             .env("ACACIA_CHECK_JOBS", "1")
             .output()
             .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         assert_eq!(String::from_utf8(output.stdout).unwrap(), "1:2 4 3 5 1\n");
         assert_profile(
             profile
@@ -343,8 +327,7 @@ printf '%s\0' "$@"
 "#,
     )
     .unwrap();
-    let helper =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/jobserver-windows.ps1");
+    let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/jobserver-windows.ps1");
     let outer = temporary.path().join("outer.ps1");
     fs::write(
         &outer,
@@ -382,18 +365,8 @@ exec powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$1")" 8 
         .env("JOBSERVER_LITERAL_ARGUMENT", "literal$argument")
         .env_remove("BASH_ENV").stdin(Stdio::null());
     for inherited in ["", "CARGO_MAKEFLAGS", "MAKEFLAGS"] {
-        let output = command
-            .env("JOBSERVER_INHERITED_FLAG", inherited)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        assert_eq!(
-            output.stdout,
-            b"with spaces\0literal\"quotes\"\0\0literal$argument\0"
-        );
+        let output = command.env("JOBSERVER_INHERITED_FLAG", inherited).output().unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert_eq!(output.stdout, b"with spaces\0literal\"quotes\"\0\0literal$argument\0");
     }
 }

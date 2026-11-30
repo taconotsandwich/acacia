@@ -1,9 +1,7 @@
 use super::*;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_video::{
-    BackendId, PlaybackError, VideoError, VideoErrorCategory, VideoSurfaceId, VideoSurfaceToken,
-};
+use acacia_video::{BackendId, PlaybackError, VideoError, VideoErrorCategory, VideoSurfaceId, VideoSurfaceToken};
 
 fn blank_event() -> FfiVideoEvent {
     FfiVideoEvent {
@@ -107,16 +105,10 @@ fn abi_mismatch_is_rejected_before_touching_the_event_buffer() {
     // `require_video_abi` before `out_events` is touched.
     let result = unsafe { acacia_video_events_read(u32::MAX, &mut out, 1) };
     assert_eq!(result, -1);
-    assert_eq!(
-        out, before,
-        "ABI rejection must not write the output record"
-    );
+    assert_eq!(out, before, "ABI rejection must not write the output record");
     assert_eq!(
         acacia_scripting_core::error_buffer::peek_last_error(),
-        format!(
-            "video managed ABI: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("video managed ABI: unsupported version {}; expected 1", u32::MAX)
     );
 }
 
@@ -163,14 +155,8 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
             out[0].error_category,
             FfiVideoErrorCategory(VideoErrorCategory::Decode.code())
         );
-        assert_eq!(
-            out[0].error_backend,
-            FfiVideoBackend(BackendId::Vulkan.code())
-        );
-        assert_eq!(
-            out[0].error_retryable, 0,
-            "a rejected bitstream fails again"
-        );
+        assert_eq!(out[0].error_backend, FfiVideoBackend(BackendId::Vulkan.code()));
+        assert_eq!(out[0].error_retryable, 0, "a rejected bitstream fails again");
         assert!(
             read_message(0).contains("frame 4 rejected"),
             "the text the decoder produced is no longer dropped"
@@ -181,9 +167,7 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
 
 #[test]
 fn a_load_failure_is_retryable_and_names_no_backend() {
-    let (mut world, _) = world_with_event(VideoEventKind::Error(PlaybackError::source(
-        "clip.webm not found",
-    )));
+    let (mut world, _) = world_with_event(VideoEventKind::Error(PlaybackError::source("clip.webm not found")));
     enter_world(&mut world, |_| {
         let mut out = [blank_event()];
         assert_eq!(
@@ -304,21 +288,12 @@ fn the_generated_event_types_match_the_engine_codes() {
             VideoEventKind::Error(PlaybackError::source("boom")),
             FfiVideoEventType::ERROR,
         ),
-        (
-            VideoEventKind::SourceLoading,
-            FfiVideoEventType::SOURCE_LOADING,
-        ),
-        (
-            VideoEventKind::SourceReplaced,
-            FfiVideoEventType::SOURCE_REPLACED,
-        ),
+        (VideoEventKind::SourceLoading, FfiVideoEventType::SOURCE_LOADING),
+        (VideoEventKind::SourceReplaced, FfiVideoEventType::SOURCE_REPLACED),
         (VideoEventKind::Ready, FfiVideoEventType::READY),
         (VideoEventKind::Paused, FfiVideoEventType::PAUSED),
         (VideoEventKind::Stopped, FfiVideoEventType::STOPPED),
-        (
-            VideoEventKind::SeekCompleted,
-            FfiVideoEventType::SEEK_COMPLETED,
-        ),
+        (VideoEventKind::SeekCompleted, FfiVideoEventType::SEEK_COMPLETED),
         (VideoEventKind::Stalled, FfiVideoEventType::STALLED),
     ] {
         assert_eq!(
@@ -335,10 +310,7 @@ fn the_generated_backends_match_the_engine_codes() {
         FfiVideoBackend(BackendId::Av1Software.code()),
         FfiVideoBackend::AV1_SOFTWARE
     );
-    assert_eq!(
-        FfiVideoBackend(BackendId::Vulkan.code()),
-        FfiVideoBackend::VULKAN
-    );
+    assert_eq!(FfiVideoBackend(BackendId::Vulkan.code()), FfiVideoBackend::VULKAN);
     assert_eq!(
         FfiVideoBackend(BackendId::VideoToolbox.code()),
         FfiVideoBackend::VIDEO_TOOLBOX
@@ -456,11 +428,7 @@ fn bad_buffers_name_the_parameter() {
     assert_eq!(negative, -1);
     assert_eq!(last_error(), "out_events: negative length -1");
     let mut words = [0u64; 5];
-    let misaligned = words
-        .as_mut_ptr()
-        .cast::<u8>()
-        .wrapping_add(1)
-        .cast::<FfiVideoEvent>();
+    let misaligned = words.as_mut_ptr().cast::<u8>().wrapping_add(1).cast::<FfiVideoEvent>();
     assert_eq!(
         // SAFETY: `misaligned` is one byte into the 40-byte `words` array, so the 32 bytes after it
         // are in bounds but not aligned for `FfiVideoEvent`, and the contract's "writable events"
@@ -468,10 +436,7 @@ fn bad_buffers_name_the_parameter() {
         unsafe { acacia_video_events_read(VIDEO_ABI_V1, misaligned, 1) },
         -1
     );
-    assert_eq!(
-        last_error(),
-        "out_events: misaligned pointer for alignment 8"
-    );
+    assert_eq!(last_error(), "out_events: misaligned pointer for alignment 8");
     assert_eq!(words, [0; 5], "a refused buffer is not written");
 
     let (mut world, _) = world_with_event(VideoEventKind::Error(PlaybackError::source("bad")));

@@ -202,20 +202,12 @@ pub fn in_out_quart(t: f32) -> f32 {
 
 #[inline]
 pub fn in_expo(t: f32) -> f32 {
-    if t == 0.0 {
-        0.0
-    } else {
-        (2.0_f32).powf(10.0 * t - 10.0)
-    }
+    if t == 0.0 { 0.0 } else { (2.0_f32).powf(10.0 * t - 10.0) }
 }
 
 #[inline]
 pub fn out_expo(t: f32) -> f32 {
-    if t == 1.0 {
-        1.0
-    } else {
-        1.0 - (2.0_f32).powf(-10.0 * t)
-    }
+    if t == 1.0 { 1.0 } else { 1.0 - (2.0_f32).powf(-10.0 * t) }
 }
 
 #[inline]

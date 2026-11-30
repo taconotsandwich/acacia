@@ -40,29 +40,18 @@ const HEIGHT: u32 = 36;
 
 /// The first pixel two frames of `WIDTH` pixels a row differ at.
 fn first_difference(shown: &[u8], expected: &[u8]) -> Option<(usize, usize)> {
-    let pixel = shown
-        .chunks(4)
-        .zip(expected.chunks(4))
-        .position(|(a, b)| a != b)?;
+    let pixel = shown.chunks(4).zip(expected.chunks(4)).position(|(a, b)| a != b)?;
     Some((pixel % WIDTH as usize, pixel / WIDTH as usize))
 }
 
 /// One tick with only the Game View shown, at its own measured size.
-fn tick_game_view(
-    render: &RenderCoordinator,
-    session: &mut EditorSession,
-    dock: &DockState,
-) -> EditorFrameUpdate {
+fn tick_game_view(render: &RenderCoordinator, session: &mut EditorSession, dock: &DockState) -> EditorFrameUpdate {
     tick_game_view_at(render, session, dock, (WIDTH, HEIGHT))
 }
 
 /// One tick with the scene view and the Game View both shown, each at its
 /// own measured size.
-fn tick_both_views(
-    render: &RenderCoordinator,
-    session: &mut EditorSession,
-    dock: &DockState,
-) -> EditorFrameUpdate {
+fn tick_both_views(render: &RenderCoordinator, session: &mut EditorSession, dock: &DockState) -> EditorFrameUpdate {
     assert!(dock.is_viewport_visible() && dock.is_game_view_visible());
     let published = session.publish_snapshot();
     render.tick_visible(
@@ -90,9 +79,7 @@ struct RendererWork {
 }
 
 fn work(renderer: &dyn WorldView, node: Uuid) -> RendererWork {
-    let world = renderer
-        .world()
-        .expect("the rendering World View keeps a world");
+    let world = renderer.world().expect("the rendering World View keeps a world");
     RendererWork {
         frames: world
             .get_resource::<acacia_app::Time>()
@@ -135,11 +122,7 @@ fn play_shows_the_sessions_frames_while_the_editors_game_view_stays_idle() {
         live: Some(world_2d(&[(node, [4.0, 5.0])])),
         ..PresentingBackend::default()
     })));
-    session
-        .borrow_mut()
-        .presentation_mut()
-        .game_view
-        .profile_index = 0;
+    session.borrow_mut().presentation_mut().game_view.profile_index = 0;
     let idle = game_view.borrow().clone();
     let dock = Rc::new(RefCell::new(DockState::new()));
     let play = PlayPresentation::new(&session, &render, &dock, &Rc::default());
@@ -155,9 +138,7 @@ fn play_shows_the_sessions_frames_while_the_editors_game_view_stays_idle() {
         shown = update.surfaces.game_view_frame.or(shown);
     }
     assert_eq!(
-        viewport
-            .borrow()
-            .expect("the scene view holds the running node"),
+        viewport.borrow().expect("the scene view holds the running node"),
         Vec2::new(4.0, 5.0),
         "the scene view shows the running world's transforms"
     );
@@ -199,10 +180,7 @@ fn a_game_view_capture_in_play_without_the_sessions_frames_fails() {
     let error = render
         .capture_session_game_view(&mut session, Some(WIDTH), Some(HEIGHT))
         .expect_err("the Game View has no frame of Play to capture");
-    assert!(
-        error.contains("frames"),
-        "the error names the missing frames: {error}"
-    );
+    assert!(error.contains("frames"), "the error names the missing frames: {error}");
     session.exit_play_mode().unwrap();
     render.shutdown();
 }
@@ -259,10 +237,7 @@ fn a_game_view_capture_waits_for_presentation_without_advancing_paused_play() {
 
     let error = capture.expect_err("the submitted frame was never presented");
     assert!(error.contains("presented no"), "{error}");
-    assert_eq!(
-        frame, 1,
-        "capture advanced the paused game while its frame was pending"
-    );
+    assert_eq!(frame, 1, "capture advanced the paused game while its frame was pending");
 }
 
 #[test]
@@ -355,9 +330,7 @@ fn paused_resize(render: &RenderCoordinator, session: &mut EditorSession) {
     let shown = update.surfaces.game_view_frame.expect("the resized frame");
     assert_eq!((shown.width, shown.height), (WIDTH, HEIGHT));
     assert_eq!(session.play_status().frame, frame);
-    let (pixels, width, height) = render
-        .capture_session_game_view(session, None, None)
-        .unwrap();
+    let (pixels, width, height) = render.capture_session_game_view(session, None, None).unwrap();
     assert_eq!((width, height), (WIDTH, HEIGHT));
     assert_eq!(pixels, drawn(WIDTH, HEIGHT, frame as u8));
     session.exit_play_mode().unwrap();

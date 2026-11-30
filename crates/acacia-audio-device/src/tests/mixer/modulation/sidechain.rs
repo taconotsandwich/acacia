@@ -37,9 +37,7 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
                     }
                     _ => {
                         h.mixer.set_bus_muted(BusId(1), true).unwrap();
-                        h.mixer
-                            .set_send(BusId(1), BusId(2), 0.5, SendTap::PreFader)
-                            .unwrap();
+                        h.mixer.set_send(BusId(1), BusId(2), 0.5, SendTap::PreFader).unwrap();
                         Modulator::send(BusId(2), SendTap::PreFader, key)
                     }
                 };

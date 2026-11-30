@@ -36,9 +36,7 @@ fn find_without_world_returns_error() {
     register_builtin_commands(&mut reg);
 
     let result = reg.execute("find test");
-    assert!(
-        matches!(result, CommandResult::Error(ref msg) if msg.contains("requires engine context"))
-    );
+    assert!(matches!(result, CommandResult::Error(ref msg) if msg.contains("requires engine context")));
 }
 
 #[test]

@@ -31,8 +31,7 @@ fn settings() -> AudioSourceSettings {
 }
 
 fn source_at(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let settings = settings();
     let entity = spawn(app, AudioSource3D { settings });
     app.world.add_component(
@@ -84,10 +83,8 @@ fn a_component_moves_the_voice_with_its_entity() {
     let turn = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     let at = Vec3::new(10.0, 0.0, 0.0);
     let entity = source_at(&mut app, at, turn);
-    app.world.add_component(
-        entity,
-        emitter(&[LEFT, RIGHT], MultiPositionMode::SingleSource),
-    );
+    app.world
+        .add_component(entity, emitter(&[LEFT, RIGHT], MultiPositionMode::SingleSource));
     app.run_once();
     let voice = voice_of(&app, entity, AudioSourceDomain::Source3D);
     // A quarter turn about Y sends +X to -Z, so the left position is at +Z,
@@ -108,8 +105,7 @@ fn a_two_dimensional_source_turns_its_positions_in_the_plane() {
     use acacia_audio_mixer::components::AudioSource2D;
 
     let mut app = offline_app();
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     set_listener(&app, Vec3::new(5.0, 2.0, 0.0));
     let settings = settings();
     let entity = spawn(&mut app, AudioSource2D { settings });
@@ -121,10 +117,8 @@ fn a_two_dimensional_source_turns_its_positions_in_the_plane() {
             ..Default::default()
         },
     );
-    app.world.add_component(
-        entity,
-        emitter(&[LEFT, RIGHT], MultiPositionMode::SingleSource),
-    );
+    app.world
+        .add_component(entity, emitter(&[LEFT, RIGHT], MultiPositionMode::SingleSource));
     app.run_once();
     let voice = voice_of(&app, entity, AudioSourceDomain::Source2D);
     // A quarter turn sends +X to +Y, so the right position faces the listener.
@@ -138,10 +132,9 @@ fn a_multi_source_component_sounds_like_a_source_at_every_position() {
     let mut emitted = offline_app();
     set_listener(&emitted, listener);
     let entity = source_at(&mut emitted, Vec3::ZERO, Quat::IDENTITY);
-    emitted.world.add_component(
-        entity,
-        emitter(&[LEFT, RIGHT], MultiPositionMode::MultiSource),
-    );
+    emitted
+        .world
+        .add_component(entity, emitter(&[LEFT, RIGHT], MultiPositionMode::MultiSource));
     let level_of_one = level(&mut emitted);
     let voice = voice_of(&emitted, entity, AudioSourceDomain::Source3D);
     assert_eq!(taps(&emitted, voice), 1);
@@ -158,25 +151,19 @@ fn a_voice_without_its_component_goes_back_to_its_own_place() {
     let mut app = offline_app();
     set_listener(&app, Vec3::new(1.0, 0.0, 0.0));
     let entity = source_at(&mut app, Vec3::ZERO, Quat::IDENTITY);
-    app.world.add_component(
-        entity,
-        emitter(&[LEFT, RIGHT], MultiPositionMode::MultiSource),
-    );
+    app.world
+        .add_component(entity, emitter(&[LEFT, RIGHT], MultiPositionMode::MultiSource));
     app.run_once();
     let voice = voice_of(&app, entity, AudioSourceDomain::Source3D);
     near(offset(&app, voice).unwrap(), RIGHT);
     assert_eq!(taps(&app, voice), 1);
 
-    assert!(
-        app.world
-            .set_component_enabled::<MultiPositionEmitter>(entity, false)
-    );
+    assert!(app.world.set_component_enabled::<MultiPositionEmitter>(entity, false));
     app.run_once();
     assert_eq!(offset(&app, voice), None);
     assert_eq!(taps(&app, voice), 0);
 
-    app.world
-        .set_component_enabled::<MultiPositionEmitter>(entity, true);
+    app.world.set_component_enabled::<MultiPositionEmitter>(entity, true);
     app.run_once();
     near(offset(&app, voice).unwrap(), RIGHT);
     assert_eq!(taps(&app, voice), 1);

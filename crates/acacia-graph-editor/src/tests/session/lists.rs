@@ -1,8 +1,8 @@
 use crate::session::GraphEditing;
 use acacia_core::AssetId;
 use acacia_graph::{
-    DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphListValue, GraphSchema, GraphValue,
-    NodeCapabilities, NodeKindDescriptor, PropertyDescriptor,
+    DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphListValue, GraphSchema, GraphValue, NodeCapabilities,
+    NodeKindDescriptor, PropertyDescriptor,
 };
 
 use super::*;
@@ -76,17 +76,14 @@ fn list_fixture(schemas: Vec<GraphSchema>) -> ListFixture {
     ] {
         node.properties.insert(descriptor(key).unwrap().key, value);
     }
-    let mut document =
-        GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+    let mut document = GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
     document.nodes.push(node);
     let canonical = GraphSourceDocument::from_graph(document).unwrap();
-    let source = String::from_utf8(canonical.source_bytes().to_vec())
-        .unwrap()
-        .replacen(
-            "type = \"Graph\"\n",
-            "type = \"Graph\"\n# editor session sentinel: preserve exactly\n",
-            1,
-        );
+    let source = String::from_utf8(canonical.source_bytes().to_vec()).unwrap().replacen(
+        "type = \"Graph\"\n",
+        "type = \"Graph\"\n# editor session sentinel: preserve exactly\n",
+        1,
+    );
     std::fs::write(&source_file, source.as_bytes()).unwrap();
     let original_bytes = std::fs::read(&source_file).unwrap();
 
@@ -125,10 +122,7 @@ impl ListFixture {
     }
 
     fn edit(&mut self, key: &str, op: ComponentArrayOp) -> EditorCommandResult {
-        self.service
-            .graphs_mut()
-            .edit_graph_node_list(&self.node, key, op)
-            .0
+        self.service.graphs_mut().edit_graph_node_list(&self.node, key, op).0
     }
 
     fn bytes(&self) -> Vec<u8> {
@@ -172,11 +166,7 @@ fn list_edits_out_of_range_or_off_a_list_change_nothing() {
         assert_eq!(fixture.bytes(), fixture.original_bytes, "{key} {op:?}");
     }
     let refused = fixture.edit(EMPTY, ComponentArrayOp::Insert);
-    assert!(
-        refused.message.contains("declares no element"),
-        "{}",
-        refused.message
-    );
+    assert!(refused.message.contains("declares no element"), "{}", refused.message);
 }
 
 /// A schema whose node declares one list property with this default.
@@ -245,31 +235,31 @@ fn a_list_the_node_does_not_hold_yet_edits_from_its_declared_default() {
 fn a_list_element_commits_from_its_control_text_and_undoes_as_one_step() {
     let mut fixture = list_fixture(Vec::new());
     let node = fixture.node.clone();
-    let (result, _) = fixture
-        .service
-        .graphs_mut()
-        .set_graph_node_list_element_by_text(&node, LIST, 1, &[], None, "9.5");
+    let (result, _) =
+        fixture
+            .service
+            .graphs_mut()
+            .set_graph_node_list_element_by_text(&node, LIST, 1, &[], None, "9.5");
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(fixture.value(LIST), numbers(&[1.0, 9.5, 3.0]));
     assert!(fixture.service.undo().is_success());
     assert_eq!(fixture.bytes(), fixture.original_bytes);
 
-    let (result, _) = fixture
-        .service
-        .graphs_mut()
-        .set_graph_node_list_element_by_text(&node, POINTS, 0, &[], Some(1), "6");
+    let (result, _) =
+        fixture
+            .service
+            .graphs_mut()
+            .set_graph_node_list_element_by_text(&node, POINTS, 0, &[], Some(1), "6");
     assert!(result.is_success(), "{}", result.message);
-    assert_eq!(
-        fixture.value(POINTS),
-        list(vec![GraphValue::Vec2([1.0, 6.0])])
-    );
+    assert_eq!(fixture.value(POINTS), list(vec![GraphValue::Vec2([1.0, 6.0])]));
     assert!(fixture.service.undo().is_success());
     assert_eq!(fixture.bytes(), fixture.original_bytes);
 
-    let (result, _) = fixture
-        .service
-        .graphs_mut()
-        .set_graph_node_list_element_by_text(&node, LIST, 3, &[], None, "9.5");
+    let (result, _) =
+        fixture
+            .service
+            .graphs_mut()
+            .set_graph_node_list_element_by_text(&node, LIST, 3, &[], None, "9.5");
     assert!(!result.is_success());
     assert_eq!(fixture.bytes(), fixture.original_bytes);
 }

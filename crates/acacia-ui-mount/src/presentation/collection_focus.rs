@@ -13,9 +13,7 @@ pub fn try_presentation_collection_focus(
     local_id: &str,
 ) -> Result<UiElementId, UiCommandError> {
     let node = super::element_of(state, element)?;
-    let view = state
-        .keyed_view(node)
-        .ok_or(UiCommandError::WrongValueKind)?;
+    let view = state.keyed_view(node).ok_or(UiCommandError::WrongValueKind)?;
     let template = state
         .item_template(state.collection_views[view].template)
         .ok_or(UiCommandError::UnknownElement)?;
@@ -26,23 +24,15 @@ pub fn try_presentation_collection_focus(
             .dom
             .nodes
             .iter()
-            .position(|node| {
-                node.id.as_deref() == Some(local_id) || node.local_id.as_deref() == Some(local_id)
-            })
+            .position(|node| node.id.as_deref() == Some(local_id) || node.local_id.as_deref() == Some(local_id))
             .map(|index| index as u32)
             .ok_or(UiCommandError::UnknownElement)?
     };
-    let previous = state
-        .focused_node
-        .map(|node| crate::UiActionSource::new(state, node));
+    let previous = state.focused_node.map(|node| crate::UiActionSource::new(state, node));
     let target = state.materialize_collection_target(view, key, local)?;
-    let target = crate::systems::focus::focus_target(state.view(), target)
-        .ok_or(UiCommandError::PropertyNotWritable)?;
-    crate::systems::focus::seat_focus(
-        state,
-        Some(target),
-        crate::systems::UiFocusModality::Programmatic,
-    );
+    let target =
+        crate::systems::focus::focus_target(state.view(), target).ok_or(UiCommandError::PropertyNotWritable)?;
+    crate::systems::focus::seat_focus(state, Some(target), crate::systems::UiFocusModality::Programmatic);
     let next = crate::UiActionSource::new(state, target);
     let element = next.element;
     if previous.as_ref().map(|source| source.element) != Some(element) {

@@ -23,11 +23,7 @@ impl ProjectImportStore {
         }
         let baseline = write.open_generation(before)?;
         let live = write.open_generation(current)?;
-        if baseline
-            .manifests
-            .keys()
-            .any(|key| !live.manifests.contains_key(key))
-        {
+        if baseline.manifests.keys().any(|key| !live.manifests.contains_key(key)) {
             return Ok(None);
         }
         let mut changes = Vec::new();
@@ -51,27 +47,23 @@ impl ProjectImportStore {
                 }
             }
         }
-        if changes
-            .iter()
-            .filter_map(|change| change.after.as_ref())
-            .any(|record| {
-                record
-                    .action
-                    .source_inputs()
-                    .iter()
-                    .any(|input| protected_sources.contains(input.source_key()))
-            })
-            || baseline
-                .registry
-                .all_entries()
+        if changes.iter().filter_map(|change| change.after.as_ref()).any(|record| {
+            record
+                .action
+                .source_inputs()
                 .iter()
-                .chain(live.registry.all_entries())
-                .any(|entry| {
-                    baseline.registry.lookup(entry.id()) != live.registry.lookup(entry.id())
-                        && protected_sources.iter().any(|source| {
-                            source.path_without_scheme() == entry.key().path_without_scheme()
-                        })
-                })
+                .any(|input| protected_sources.contains(input.source_key()))
+        }) || baseline
+            .registry
+            .all_entries()
+            .iter()
+            .chain(live.registry.all_entries())
+            .any(|entry| {
+                baseline.registry.lookup(entry.id()) != live.registry.lookup(entry.id())
+                    && protected_sources
+                        .iter()
+                        .any(|source| source.path_without_scheme() == entry.key().path_without_scheme())
+            })
         {
             return Ok(None);
         }
@@ -83,11 +75,7 @@ impl ProjectImportStore {
         let mut snapshots = Vec::new();
         for generation in generations {
             if generation == before {
-                snapshots.push((
-                    generation.clone(),
-                    live.registry.clone(),
-                    live.manifests.clone(),
-                ));
+                snapshots.push((generation.clone(), live.registry.clone(), live.manifests.clone()));
                 continue;
             }
             let snapshot = write.open_generation(generation)?;
@@ -98,20 +86,10 @@ impl ProjectImportStore {
                 return Ok(None);
             };
             if changed_ids.iter().any(|id| {
-                baseline
-                    .manifests
-                    .keys()
-                    .chain(snapshot.manifests.keys())
-                    .any(|key| {
-                        baseline
-                            .manifests
-                            .get(key)
-                            .and_then(|m| m.record_for_output(*id))
-                            != snapshot
-                                .manifests
-                                .get(key)
-                                .and_then(|m| m.record_for_output(*id))
-                    })
+                baseline.manifests.keys().chain(snapshot.manifests.keys()).any(|key| {
+                    baseline.manifests.get(key).and_then(|m| m.record_for_output(*id))
+                        != snapshot.manifests.get(key).and_then(|m| m.record_for_output(*id))
+                })
             }) {
                 return Ok(None);
             }
@@ -141,8 +119,7 @@ impl ProjectImportStore {
             let mut manifests = snapshot.manifests;
             for change in &changes {
                 let key = change.target.cache_key();
-                if manifests.get(&key).and_then(|m| m.get(&change.source)) != change.before.as_ref()
-                {
+                if manifests.get(&key).and_then(|m| m.get(&change.source)) != change.before.as_ref() {
                     return Ok(None);
                 }
                 if let Some(record) = &change.after {
@@ -162,10 +139,7 @@ impl ProjectImportStore {
                         .any(|id| {
                             !changed_ids.contains(&id)
                                 && manifests.get(&key).and_then(|m| m.record_for_output(id))
-                                    != live
-                                        .manifests
-                                        .get(&key)
-                                        .and_then(|m| m.record_for_output(id))
+                                    != live.manifests.get(&key).and_then(|m| m.record_for_output(id))
                         })
                     {
                         return Ok(None);

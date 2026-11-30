@@ -8,9 +8,7 @@ use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead};
 use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use crate::query::filter::QueryFilter;
-use crate::query::iter::{
-    QueryIter, QueryIterMut, TableGuard, acquire_matched, chunk_visible, row_visible,
-};
+use crate::query::iter::{QueryIter, QueryIterMut, TableGuard, acquire_matched, chunk_visible, row_visible};
 use crate::query::policy::{Active, ActivityPolicy, IncludeInactive, RowGate};
 use crate::query::state::QueryState;
 use crate::world::World;
@@ -88,12 +86,8 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
                         let active_mask = gate.active_mask(chunk);
                         if chunk_visible::<P, F>(active_mask, filter_ref, chunk, read) {
                             for candidate_row in row..chunk_end {
-                                let Some(active) = row_visible::<P, F>(
-                                    active_mask,
-                                    filter_ref,
-                                    candidate_row,
-                                    read,
-                                ) else {
+                                let Some(active) = row_visible::<P, F>(active_mask, filter_ref, candidate_row, read)
+                                else {
                                     continue;
                                 };
                                 let item = Q::fetch(&mut batch_fetch, candidate_row);
@@ -128,9 +122,7 @@ impl<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> Query<'w, Q, P, F>
             let active_mask = gate.active_mask(chunk);
             if chunk_visible::<P, F>(active_mask, filter, chunk, read) {
                 for candidate_row in row..chunk_end {
-                    if let Some(active) =
-                        row_visible::<P, F>(active_mask, filter, candidate_row, read)
-                    {
+                    if let Some(active) = row_visible::<P, F>(active_mask, filter, candidate_row, read) {
                         let item = Q::fetch(&mut fetch, candidate_row);
                         f(P::item(active, item));
                     }
@@ -218,9 +210,7 @@ const _: () = {
     }
 };
 
-impl<Q: WorldQuery + 'static, P: ActivityPolicy, F: QueryFilter<P> + 'static> SystemParam
-    for Query<'_, Q, P, F>
-{
+impl<Q: WorldQuery + 'static, P: ActivityPolicy, F: QueryFilter<P> + 'static> SystemParam for Query<'_, Q, P, F> {
     type State = QueryParamState<Q, P, F>;
     type Item<'w> = Query<'w, Q, P, F>;
 

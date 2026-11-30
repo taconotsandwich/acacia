@@ -5,16 +5,8 @@ fn effect_order_dispatches_both_owners_and_reports_stale_handles() {
     let config = AudioConfig::default();
     let (tx, rx) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(tx, &config);
-    let clip = acacia_audio::AudioClip::buffered(
-        std::sync::Arc::from([1.0; 4]),
-        48_000,
-        1,
-        4,
-        4.0 / 48_000.0,
-    );
-    let voice = audio
-        .play(&clip, &acacia_audio::PlayOptions::default())
-        .unwrap();
+    let clip = acacia_audio::AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
+    let voice = audio.play(&clip, &acacia_audio::PlayOptions::default()).unwrap();
     let mut world = World::new();
     world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     world.insert_resource(audio);
@@ -43,38 +35,25 @@ fn effect_order_dispatches_both_owners_and_reports_stale_handles() {
             assert_eq!(acacia_audio_effect_move(first, 1), StatusCode::Ok);
             assert_eq!(acacia_audio_effect_get_position(first), 1);
             assert_eq!(acacia_audio_effect_get_position(second), 0);
-            assert_eq!(
-                acacia_audio_effect_move(second, u32::MAX),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_audio_effect_move(second, u32::MAX), StatusCode::InvalidArgument);
             assert_eq!(acacia_audio_effect_get_position(second), 0);
             assert_eq!(acacia_audio_effect_remove(first), StatusCode::Ok);
             assert_eq!(acacia_audio_effect_get_position(first), -1);
-            assert_eq!(
-                acacia_audio_effect_move(first, 0),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_audio_effect_move(first, 0), StatusCode::InvalidArgument);
             assert_eq!(acacia_audio_effect_get_position(second), 0);
             let malformed = FfiAudioEffectHandle {
                 target_kind: 2,
                 ..second
             };
             assert_eq!(acacia_audio_effect_get_position(malformed), -1);
-            assert_eq!(
-                acacia_audio_effect_move(malformed, 0),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_audio_effect_move(malformed, 0), StatusCode::InvalidArgument);
         }
     })
     .expect("no world is bound");
     let moves: Vec<_> = rx
         .try_iter()
         .filter_map(|command| match command {
-            AudioCommand::MoveEffect {
-                target,
-                slot,
-                position,
-            } => Some((target, slot, position)),
+            AudioCommand::MoveEffect { target, slot, position } => Some((target, slot, position)),
             _ => None,
         })
         .collect();

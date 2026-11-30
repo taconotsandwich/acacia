@@ -2,9 +2,8 @@ use super::*;
 
 #[test]
 fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
-    let roots =
-        CargoInventory::workspace_source_cfg_roots(&acacia_dev_support::workspace_root().unwrap())
-            .expect("live source cfg roots");
+    let roots = CargoInventory::workspace_source_cfg_roots(&acacia_dev_support::workspace_root().unwrap())
+        .expect("live source cfg roots");
     let projected = roots
         .iter()
         .map(|(package, target, predicate)| {
@@ -53,9 +52,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
     assert_eq!(
         roots
             .iter()
-            .find(|(package, target, _)| {
-                package == "acacia-cli" && target == "backend_conformance"
-            })
+            .find(|(package, target, _)| { package == "acacia-cli" && target == "backend_conformance" })
             .map(|(_, _, predicate)| predicate.as_ref()),
         Some(None)
     );

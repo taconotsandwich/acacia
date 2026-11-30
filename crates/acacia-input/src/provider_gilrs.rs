@@ -89,9 +89,7 @@ impl InputProvider for GilrsProvider {
 
     fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32) {
         self.stop_haptics(device_id);
-        let Some(request) =
-            haptics::rumble_request(&self.pads, device_id, low, high, duration_secs)
-        else {
+        let Some(request) = haptics::rumble_request(&self.pads, device_id, low, high, duration_secs) else {
             return;
         };
         let gilrs = self.gilrs.get_mut().unwrap();
@@ -102,11 +100,7 @@ impl InputProvider for GilrsProvider {
         for motor in request.motors {
             builder.add_effect(motor);
         }
-        let Ok(effect) = builder
-            .gamepads(&[request.pad])
-            .repeat(request.repeat)
-            .finish(gilrs)
-        else {
+        let Ok(effect) = builder.gamepads(&[request.pad]).repeat(request.repeat).finish(gilrs) else {
             return;
         };
         if effect.play().is_ok() {
@@ -134,11 +128,7 @@ enum PadEvent {
     Axis(gilrs::Axis, f32),
 }
 
-fn pad_event(
-    gilrs: &gilrs::Gilrs,
-    id: gilrs::GamepadId,
-    event: gilrs::EventType,
-) -> Option<PadEvent> {
+fn pad_event(gilrs: &gilrs::Gilrs, id: gilrs::GamepadId, event: gilrs::EventType) -> Option<PadEvent> {
     match event {
         gilrs::EventType::Connected => Some(PadEvent::Connected {
             name: gilrs.gamepad(id).name().to_string(),
@@ -222,9 +212,7 @@ impl<K: Copy + Eq + Hash> Pads<K> {
                     self.disconnect(pad);
                     continue;
                 }
-                PadEvent::Button(button, pressed) => {
-                    (map_button(button), ActionValue::Bool(pressed))
-                }
+                PadEvent::Button(button, pressed) => (map_button(button), ActionValue::Bool(pressed)),
                 PadEvent::Axis(axis, value) => (map_axis(axis), ActionValue::Axis(value)),
             };
             let (Some(&device_id), Some(path)) = (self.ids.get(&pad), path) else {
@@ -242,30 +230,16 @@ impl<K: Copy + Eq + Hash> Pads<K> {
 fn model_from_names(name: &str, os_name: &str) -> GamepadModel {
     for name in [name, os_name] {
         let name = name.to_ascii_lowercase();
-        if ["xbox", "x-box", "xinput"]
-            .iter()
-            .any(|part| name.contains(part))
-        {
+        if ["xbox", "x-box", "xinput"].iter().any(|part| name.contains(part)) {
             return GamepadModel::Xbox;
         }
-        if [
-            "playstation",
-            "dualshock",
-            "dualsense",
-            "sony",
-            "ps3",
-            "ps4",
-            "ps5",
-        ]
-        .iter()
-        .any(|part| name.contains(part))
+        if ["playstation", "dualshock", "dualsense", "sony", "ps3", "ps4", "ps5"]
+            .iter()
+            .any(|part| name.contains(part))
         {
             return GamepadModel::PlayStation;
         }
-        if ["switch", "joy-con", "nintendo"]
-            .iter()
-            .any(|part| name.contains(part))
-        {
+        if ["switch", "joy-con", "nintendo"].iter().any(|part| name.contains(part)) {
             return GamepadModel::Switch;
         }
     }

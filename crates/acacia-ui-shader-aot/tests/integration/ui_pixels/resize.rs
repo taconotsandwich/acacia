@@ -1,8 +1,6 @@
 use acacia_gpu::TextureFormat;
 use acacia_render::ScreenSize;
-use acacia_ui_paint::{
-    ClipId, ClipShape, UiColorMatrix, UiDrawEntryId, UiEffect, UiLayerId, UiOverlayDrawList,
-};
+use acacia_ui_paint::{ClipId, ClipShape, UiColorMatrix, UiDrawEntryId, UiEffect, UiLayerId, UiOverlayDrawList};
 
 use super::{CanvasMode, SIZE, configured_world, render_prepared, scene};
 
@@ -66,9 +64,7 @@ fn resized_attachments_bound_overlay_and_camera_clips_when_window_metrics_lag() 
             let (mut world, feature) = configured_world(&gpu, list, FORMAT, mode, |_| {});
             let mut previous = TARGETS[0];
             for target in TARGETS {
-                eprintln!(
-                    "UI resize: {mode:?}, isolated={isolated}, metrics={previous:?}, attachment={target:?}"
-                );
+                eprintln!("UI resize: {mode:?}, isolated={isolated}, metrics={previous:?}, attachment={target:?}");
                 world.insert_resource(ScreenSize {
                     width: previous[0],
                     height: previous[1],
@@ -79,20 +75,10 @@ fn resized_attachments_bound_overlay_and_camera_clips_when_window_metrics_lag() 
                 // Both geometry and scissors must follow the new attachment,
                 // even while this world's window metrics describe the last one.
                 for logical in [[24.0, 28.0], [34.0, 28.0]] {
-                    expect_pixel(
-                        &pixels,
-                        target[0],
-                        point(mode, target, logical),
-                        [red, 0, 0, 255],
-                    );
+                    expect_pixel(&pixels, target[0], point(mode, target, logical), [red, 0, 0, 255]);
                 }
                 for logical in [[18.0, 28.0], [38.0, 28.0]] {
-                    expect_pixel(
-                        &pixels,
-                        target[0],
-                        point(mode, target, logical),
-                        [0, 0, 0, 255],
-                    );
+                    expect_pixel(&pixels, target[0], point(mode, target, logical), [0, 0, 0, 255]);
                 }
                 previous = target;
             }
@@ -144,14 +130,7 @@ fn resized_backdrop_capture_uses_its_source_attachment_extent() {
             height: previous[1],
         });
         acacia_ui_paint::ui_gpu_upload_system(&mut world);
-        let pixels = render_prepared(
-            &gpu,
-            &world,
-            feature.as_ref(),
-            FORMAT,
-            CanvasMode::Overlay,
-            target,
-        );
+        let pixels = render_prepared(&gpu, &world, feature.as_ref(), FORMAT, CanvasMode::Overlay, target);
         // The later empty canvas reads the red already drawn by the first
         // canvas. Its screen rectangle stays fixed while the target resizes.
         expect_pixel(&pixels, target[0], [29, 25], [128, 0, 0, 255]);

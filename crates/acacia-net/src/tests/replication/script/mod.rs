@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use acacia_script_fields::field_map::{
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U32, DynamicFieldDefault, DynamicFieldEntry,
-    DynamicFieldKind, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
-    canonical_network_schema_id, canonical_script_layout_fingerprint,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+    FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy, canonical_network_schema_id,
+    canonical_script_layout_fingerprint,
 };
 use {
     acacia_script_fields::{DynamicFieldValue, DynamicScriptFields},
@@ -130,17 +130,12 @@ fn fixture() -> (ScriptReplicationCatalog, Vec<u8>, DynamicScriptFields) {
 fn catalog_with_required_entry(required: FieldBlobEntry) -> ScriptReplicationCatalog {
     let root = script_entry(SCRIPT_TYPE_ID, true);
     let mut types = type_map(&[root.clone(), required.clone()]);
-    types.set_required_components(
-        ScriptTypeId(SCRIPT_TYPE_ID),
-        vec![ScriptTypeId(required.type_id)],
-    );
+    types.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID), vec![ScriptTypeId(required.type_id)]);
     let field_map = FieldMapResource::from_entries(vec![root, required]);
     discover_script_replication_catalog(&field_map, &types).unwrap()
 }
 
-fn local_required_with_dynamic_defaults(
-    dynamic_defaults: Vec<DynamicFieldDefault>,
-) -> FieldBlobEntry {
+fn local_required_with_dynamic_defaults(dynamic_defaults: Vec<DynamicFieldDefault>) -> FieldBlobEntry {
     let mut required = script_entry(SCRIPT_TYPE_ID + 1, false);
     required.dynamic_fields = vec![
         DynamicFieldEntry {

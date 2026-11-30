@@ -27,6 +27,5 @@ pub struct DevTools {
 }
 
 pub static PINS: LazyLock<DevTools> = LazyLock::new(|| {
-    toml::from_str(include_str!("../../../.config/dev-tools.toml"))
-        .expect("parse .config/dev-tools.toml")
+    toml::from_str(include_str!("../../../.config/dev-tools.toml")).expect("parse .config/dev-tools.toml")
 });

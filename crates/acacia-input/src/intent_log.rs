@@ -139,10 +139,7 @@ impl IntentLog {
     }
 
     pub fn push(&mut self, mut intent: ActionIntent) {
-        self.sequence = self
-            .sequence
-            .checked_add(1)
-            .expect("input intent sequence exhausted");
+        self.sequence = self.sequence.checked_add(1).expect("input intent sequence exhausted");
         intent.sequence = self.sequence;
         self.live_values.insert(
             intent.action_id,
@@ -163,8 +160,7 @@ impl IntentLog {
         let Some(ring) = self.rings.get(&action_id) else {
             return false;
         };
-        ring.iter()
-            .any(|e| e.frame == frame && e.phase == ActionPhase::Started)
+        ring.iter().any(|e| e.frame == frame && e.phase == ActionPhase::Started)
     }
 
     pub fn was_released_this_frame(&self, action_id: ActionId, frame: u64) -> bool {
@@ -184,9 +180,7 @@ impl IntentLog {
     }
 
     pub fn is_pressed(&self, action_id: ActionId) -> bool {
-        self.live_values
-            .get(&action_id)
-            .is_some_and(|state| state.actuated)
+        self.live_values.get(&action_id).is_some_and(|state| state.actuated)
     }
 
     pub fn current_value(&self, action_id: ActionId) -> ActionValue {
@@ -196,21 +190,10 @@ impl IntentLog {
             .unwrap_or_default()
     }
 
-    pub(crate) fn set_current_value(
-        &mut self,
-        action_id: ActionId,
-        value: ActionValue,
-        actuated: bool,
-    ) {
+    pub(crate) fn set_current_value(&mut self, action_id: ActionId, value: ActionValue, actuated: bool) {
         let phase = self.current_phase(action_id);
-        self.live_values.insert(
-            action_id,
-            LiveActionValue {
-                phase,
-                value,
-                actuated,
-            },
-        );
+        self.live_values
+            .insert(action_id, LiveActionValue { phase, value, actuated });
     }
 
     pub fn was_performed_within(&self, action_id: ActionId, timestamp: f64, window: f64) -> bool {
@@ -218,9 +201,8 @@ impl IntentLog {
             return false;
         };
         let start = timestamp - window;
-        ring.iter().any(|e| {
-            e.phase == ActionPhase::Performed && e.timestamp >= start && e.timestamp <= timestamp
-        })
+        ring.iter()
+            .any(|e| e.phase == ActionPhase::Performed && e.timestamp >= start && e.timestamp <= timestamp)
     }
 
     pub fn was_released_within(&self, action_id: ActionId, timestamp: f64, window: f64) -> bool {
@@ -228,9 +210,8 @@ impl IntentLog {
             return false;
         };
         let start = timestamp - window;
-        ring.iter().any(|e| {
-            e.phase == ActionPhase::Canceled && e.timestamp >= start && e.timestamp <= timestamp
-        })
+        ring.iter()
+            .any(|e| e.phase == ActionPhase::Canceled && e.timestamp >= start && e.timestamp <= timestamp)
     }
 
     pub fn press_count(&self, action_id: ActionId, timestamp: f64, window: f64) -> u32 {
@@ -239,9 +220,7 @@ impl IntentLog {
         };
         let start = timestamp - window;
         ring.iter()
-            .filter(|e| {
-                e.phase == ActionPhase::Started && e.timestamp >= start && e.timestamp <= timestamp
-            })
+            .filter(|e| e.phase == ActionPhase::Started && e.timestamp >= start && e.timestamp <= timestamp)
             .count() as u32
     }
 
@@ -282,12 +261,7 @@ impl IntentLog {
         self.sequence = previous.sequence;
     }
 
-    pub fn read_history(
-        &self,
-        action_id: ActionId,
-        timestamp: f64,
-        window: f64,
-    ) -> Vec<ActionIntent> {
+    pub fn read_history(&self, action_id: ActionId, timestamp: f64, window: f64) -> Vec<ActionIntent> {
         let Some(ring) = self.rings.get(&action_id) else {
             return Vec::new();
         };
@@ -357,18 +331,11 @@ impl IntentLog {
         self.passthrough_values.keys().copied()
     }
 
-    pub(crate) fn take_passthrough_values(
-        &mut self,
-        action: ActionId,
-    ) -> HashMap<BindingSourceKey, ActionValue> {
+    pub(crate) fn take_passthrough_values(&mut self, action: ActionId) -> HashMap<BindingSourceKey, ActionValue> {
         self.passthrough_values.remove(&action).unwrap_or_default()
     }
 
-    pub(crate) fn set_passthrough_values(
-        &mut self,
-        action: ActionId,
-        values: HashMap<BindingSourceKey, ActionValue>,
-    ) {
+    pub(crate) fn set_passthrough_values(&mut self, action: ActionId, values: HashMap<BindingSourceKey, ActionValue>) {
         self.passthrough_values.insert(action, values);
     }
 

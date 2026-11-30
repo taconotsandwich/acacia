@@ -2,16 +2,15 @@ use acacia_binary::binary_value;
 use acacia_binary::value::{Table, Value};
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
-    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDiagnostics,
-    GraphDocument, GraphTargetProfile, validate_core,
+    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphTargetProfile,
+    validate_core,
 };
 use base64::Engine;
 
 use super::encode::stamp_revision;
 use super::keys::{
-    BEHAVIOR_GRAPH_COMPILER_VERSION, BEHAVIOR_GRAPH_DOMAIN_KEY, BEHAVIOR_GRAPH_DOMAIN_VERSION,
-    behavior_graph_domain,
+    BEHAVIOR_GRAPH_COMPILER_VERSION, BEHAVIOR_GRAPH_DOMAIN_KEY, BEHAVIOR_GRAPH_DOMAIN_VERSION, behavior_graph_domain,
 };
 use super::lower::lower;
 use crate::BehaviorGraph;
@@ -99,10 +98,7 @@ impl GraphCompiler for BehaviorGraphCompiler {
         })?;
 
         let mut fields = Table::new();
-        fields.insert(
-            "type".to_string(),
-            Value::String(ASSET_TYPE_NAME.to_string()),
-        );
+        fields.insert("type".to_string(), Value::String(ASSET_TYPE_NAME.to_string()));
         fields.insert(
             RUNTIME_BYTES_FIELD.to_string(),
             Value::String(base64::engine::general_purpose::STANDARD.encode(bytes)),
@@ -154,8 +150,5 @@ fn failure(diagnostic: GraphDiagnostic) -> GraphCompileFailure {
     let mut diagnostics = GraphDiagnostics::new();
     let message = diagnostic.message.clone();
     diagnostics.push(diagnostic);
-    GraphCompileFailure {
-        message,
-        diagnostics,
-    }
+    GraphCompileFailure { message, diagnostics }
 }

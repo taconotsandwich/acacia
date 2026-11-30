@@ -14,12 +14,7 @@ impl Fixture {
     }
 
     fn finished(&self, id: EditorJobId) -> EditorJobSnapshot {
-        self.until(|| {
-            !matches!(
-                self.job(id).status,
-                EditorJobStatus::Queued | EditorJobStatus::Running
-            )
-        });
+        self.until(|| !matches!(self.job(id).status, EditorJobStatus::Queued | EditorJobStatus::Running));
         self.job(id)
     }
 }
@@ -39,10 +34,7 @@ fn a_requested_import_runs_on_the_worker_and_reports_through_its_job() {
     assert_eq!(job.message, "Imported hero.txt.");
     let session = fixture.session.borrow();
     let assets = session.assets();
-    let asset = assets
-        .iter()
-        .find(|asset| asset.path == "assets/hero.txt")
-        .unwrap();
+    let asset = assets.iter().find(|asset| asset.path == "assets/hero.txt").unwrap();
     assert_eq!(job.result.unwrap()["assetId"], asset.id);
     drop(session);
     fixture.background.shutdown();

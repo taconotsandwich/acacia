@@ -2,14 +2,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportProgressSink, ImportResult, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportResult,
+    Importer, ImporterMetadata,
 };
 
 use super::{
-    PACKAGE_CONFLICTING_TEXT, PACKAGE_EXTENSION_SWITCHING, PACKAGE_FAILING_AFTER_WRITE,
-    PACKAGE_MULTI_OUTPUT, PACKAGE_PATH_DEPENDENT, PACKAGE_SHRINKING_OUTPUT, PACKAGE_SIDECAR_AWARE,
-    PACKAGE_STUB_TEXTURE, source_metadata,
+    PACKAGE_CONFLICTING_TEXT, PACKAGE_EXTENSION_SWITCHING, PACKAGE_FAILING_AFTER_WRITE, PACKAGE_MULTI_OUTPUT,
+    PACKAGE_PATH_DEPENDENT, PACKAGE_SHRINKING_OUTPUT, PACKAGE_SIDECAR_AWARE, PACKAGE_STUB_TEXTURE, source_metadata,
 };
 
 macro_rules! empty_settings_schema {
@@ -18,10 +17,7 @@ macro_rules! empty_settings_schema {
             acacia_asset::ImporterSettingsSchema::empty()
         }
 
-        fn analyze(
-            &self,
-            _request: &ImportAnalyzeRequest,
-        ) -> Result<ImportAnalysis, AssetRegistryError> {
+        fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
             Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
         }
     };
@@ -80,11 +76,7 @@ pub(super) struct ShrinkingOutputImporter;
 
 impl Importer for ShrinkingOutputImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata(
-            "test-shrinking-output",
-            PACKAGE_SHRINKING_OUTPUT,
-            &["shrink"],
-        )
+        source_metadata("test-shrinking-output", PACKAGE_SHRINKING_OUTPUT, &["shrink"])
     }
 
     empty_settings_schema!();
@@ -153,11 +145,7 @@ pub(super) struct StubTextureImporter;
 
 impl Importer for StubTextureImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata(
-            "test-stub-texture",
-            PACKAGE_STUB_TEXTURE,
-            &["png", "sidecar"],
-        )
+        source_metadata("test-stub-texture", PACKAGE_STUB_TEXTURE, &["png", "sidecar"])
     }
 
     empty_settings_schema!();
@@ -210,10 +198,7 @@ impl Importer for PathDependentImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
             .with_resolved_asset_references(request, ["project://assets/textures/albedo.png"])?)
     }
@@ -225,9 +210,7 @@ impl Importer for PathDependentImporter {
     ) -> Result<ImportResult, AssetRegistryError> {
         let dependency = request
             .resolve_asset_reference("project://assets/textures/albedo.png")
-            .ok_or_else(|| {
-                AssetRegistryError::Import("expected texture path to resolve".to_string())
-            })?;
+            .ok_or_else(|| AssetRegistryError::Import("expected texture path to resolve".to_string()))?;
         let output_path = request.output_path(request.asset_id());
         if let Some(parent) = Path::new(&output_path).parent() {
             fs::create_dir_all(parent)?;
@@ -253,10 +236,7 @@ impl Importer for SidecarAwareImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let sidecar = Path::new(request.source_path()).with_extension("sidecared.sidecar");
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
             .with_source_inputs(vec![sidecar.clone()])?
@@ -287,11 +267,7 @@ pub(super) struct FailingAfterWriteImporter;
 
 impl Importer for FailingAfterWriteImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata(
-            "failing-after-write",
-            PACKAGE_FAILING_AFTER_WRITE,
-            &["fail"],
-        )
+        source_metadata("failing-after-write", PACKAGE_FAILING_AFTER_WRITE, &["fail"])
     }
 
     empty_settings_schema!();
@@ -310,11 +286,7 @@ pub(super) struct ExtensionSwitchingImporter;
 
 impl Importer for ExtensionSwitchingImporter {
     fn metadata(&self) -> ImporterMetadata {
-        source_metadata(
-            "test-extension-switching",
-            PACKAGE_EXTENSION_SWITCHING,
-            &["switch"],
-        )
+        source_metadata("test-extension-switching", PACKAGE_EXTENSION_SWITCHING, &["switch"])
     }
 
     empty_settings_schema!();
@@ -332,8 +304,7 @@ impl Importer for ExtensionSwitchingImporter {
             )));
         }
         let payload = format!("artifact:{extension}");
-        let output_path =
-            PathBuf::from(request.output_path(request.asset_id())).with_extension(extension);
+        let output_path = PathBuf::from(request.output_path(request.asset_id())).with_extension(extension);
         if let Some(parent) = output_path.parent() {
             fs::create_dir_all(parent)?;
         }

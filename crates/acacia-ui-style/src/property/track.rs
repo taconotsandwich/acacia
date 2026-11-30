@@ -66,10 +66,7 @@ pub enum TrackRepeat {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TrackComponent {
     Single(TrackSize),
-    Repeat {
-        count: TrackRepeat,
-        tracks: Vec<TrackSize>,
-    },
+    Repeat { count: TrackRepeat, tracks: Vec<TrackSize> },
 }
 
 /// Validate the shared template grammar without expanding fixed repetitions.

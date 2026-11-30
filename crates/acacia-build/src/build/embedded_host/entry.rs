@@ -3,19 +3,12 @@ use crate::platform::TargetPlatform;
 pub(super) fn is_library(target: TargetPlatform) -> bool {
     matches!(
         target,
-        TargetPlatform::Android
-            | TargetPlatform::Ios
-            | TargetPlatform::IosSimulator
-            | TargetPlatform::Web
+        TargetPlatform::Android | TargetPlatform::Ios | TargetPlatform::IosSimulator | TargetPlatform::Web
     )
 }
 
 pub(super) fn source_name(target: TargetPlatform) -> &'static str {
-    if is_library(target) {
-        "lib.rs"
-    } else {
-        "main.rs"
-    }
+    if is_library(target) { "lib.rs" } else { "main.rs" }
 }
 
 pub(super) fn cargo_target(target: TargetPlatform) -> &'static str {
@@ -34,9 +27,7 @@ pub(super) fn test_main(target: TargetPlatform) -> &'static str {
     match target {
         TargetPlatform::Android => ANDROID_TEST_ENTRY,
         TargetPlatform::Ios | TargetPlatform::IosSimulator => IOS_TEST_ENTRY,
-        TargetPlatform::Web => {
-            "pub use acacia_runtime::*;\npub use acacia_test_host::web::WebTestWorker;\n"
-        }
+        TargetPlatform::Web => "pub use acacia_runtime::*;\npub use acacia_test_host::web::WebTestWorker;\n",
         _ => DESKTOP_TEST_ENTRY,
     }
 }

@@ -4,10 +4,7 @@ use super::*;
 /// Returns `ComponentNotFound` if the collider is a different variant.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_cone_collider_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiConeCollider>,
-) -> StatusCode {
+pub extern "C" fn acacia_cone_collider_get(entity: FfiEntity, out: Out<'_, FfiConeCollider>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -29,10 +26,7 @@ pub extern "C" fn acacia_cone_collider_get(
             return StatusCode::ComponentNotFound;
         }
         match world.get_component::<Collider3D>(e).as_deref() {
-            Some(Collider3D::Cone {
-                half_height,
-                radius,
-            }) => {
+            Some(Collider3D::Cone { half_height, radius }) => {
                 out.write(FfiConeCollider {
                     half_height: *half_height,
                     radius: *radius,
@@ -60,10 +54,7 @@ pub extern "C" fn acacia_cone_collider_get(
 /// Replace the entity's `Collider3D` with `Collider3D::Cone`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_cone_collider_set(
-    entity: FfiEntity,
-    data: In<'_, FfiConeCollider>,
-) -> StatusCode {
+pub extern "C" fn acacia_cone_collider_set(entity: FfiEntity, data: In<'_, FfiConeCollider>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),

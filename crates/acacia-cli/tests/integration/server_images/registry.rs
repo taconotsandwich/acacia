@@ -9,23 +9,16 @@ struct TestRegistry<'a> {
 impl Drop for TestRegistry<'_> {
     fn drop(&mut self) {
         for reference in &self.references {
-            let _ = Command::new(self.engine)
-                .args(["image", "rm", reference])
-                .output();
+            let _ = Command::new(self.engine).args(["image", "rm", reference]).output();
         }
-        let _ = Command::new(self.engine)
-            .args(["rm", "-f", &self.name])
-            .output();
+        let _ = Command::new(self.engine).args(["rm", "-f", &self.name]).output();
     }
 }
 
 #[test]
 #[ignore = "publishes tested runtime bases through a temporary local OCI registry"]
 fn tested_images_publish_by_digest() {
-    assert_eq!(
-        (std::env::consts::OS, std::env::consts::ARCH),
-        ("linux", "x86_64")
-    );
+    assert_eq!((std::env::consts::OS, std::env::consts::ARCH), ("linux", "x86_64"));
     let workspace = workspace_root();
     let engine = ["podman", "docker"]
         .into_iter()
@@ -101,17 +94,13 @@ pub(super) fn publish_receipt(workspace: &Path, logs: &Path, engine: &str, sourc
         {
             break;
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "local registry did not start"
-        );
+        assert!(std::time::Instant::now() < deadline, "local registry did not start");
         std::thread::sleep(Duration::from_millis(100));
     }
     if engine == "podman" {
         environment.push(("ACACIA_REGISTRY_TLS_VERIFY", "false".into()));
     }
-    let source_receipt: serde_json::Value =
-        serde_json::from_slice(&fs::read(source).unwrap()).unwrap();
+    let source_receipt: serde_json::Value = serde_json::from_slice(&fs::read(source).unwrap()).unwrap();
     let destination = format!("localhost:{port}/acacia-server");
     let published = logs.join("receipt.json");
     run(
@@ -127,8 +116,7 @@ pub(super) fn publish_receipt(workspace: &Path, logs: &Path, engine: &str, sourc
         &environment,
         Some(Duration::from_secs(240)),
     );
-    let receipt: serde_json::Value =
-        serde_json::from_slice(&fs::read(&published).unwrap()).unwrap();
+    let receipt: serde_json::Value = serde_json::from_slice(&fs::read(&published).unwrap()).unwrap();
     assert_eq!(receipt["complete"], true);
     let images = receipt["images"].as_array().unwrap();
     let mut expected = source_receipt["images"].as_array().unwrap().clone();
@@ -136,17 +124,17 @@ pub(super) fn publish_receipt(workspace: &Path, logs: &Path, engine: &str, sourc
         expected.extend(bases.iter().cloned());
     }
     expected.sort_by_key(|image| image["variant"].as_str().unwrap().to_owned());
-    expected.dedup_by(|left, right| {
-        left["variant"] == right["variant"] && left["image_id"] == right["image_id"]
-    });
+    expected.dedup_by(|left, right| left["variant"] == right["variant"] && left["image_id"] == right["image_id"]);
     assert_eq!(images.len(), expected.len());
     for image in images {
         assert_eq!(image["passed"], true);
         let reference = image["reference"].as_str().unwrap();
         assert!(reference.starts_with(&format!("{destination}@sha256:")));
-        assert!(expected.iter().any(|source| {
-            source["variant"] == image["variant"] && source["image_id"] == image["image_id"]
-        }));
+        assert!(
+            expected
+                .iter()
+                .any(|source| { source["variant"] == image["variant"] && source["image_id"] == image["image_id"] })
+        );
         registry.references.push(reference.to_owned());
         let mut arguments = vec!["pull"];
         if engine == "podman" {

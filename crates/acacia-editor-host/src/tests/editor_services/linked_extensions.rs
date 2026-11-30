@@ -6,9 +6,7 @@ use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
 use acacia_editor::state::ToolIcon;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
-use acacia_script_rs::editor::{
-    menu_item, on_code_initializing, on_code_loaded, on_code_unloading,
-};
+use acacia_script_rs::editor::{menu_item, on_code_initializing, on_code_loaded, on_code_unloading};
 
 use acacia_editor_rs::LinkedEditors;
 
@@ -46,9 +44,7 @@ fn linked_loaded() {
 #[on_code_initializing]
 fn linked_initializing() {
     let editor = EditorContext::current().unwrap();
-    let selected = editor
-        .invoke("Acacia.Editor.World.Selection.Nodes", json!({}))
-        .unwrap();
+    let selected = editor.invoke("Acacia.Editor.World.Selection.Nodes", json!({})).unwrap();
     assert!(selected.is_array());
     editor
         .events
@@ -77,9 +73,7 @@ fn services(project: &std::path::Path) -> Rc<EditorServices> {
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("linked-editor", project.display().to_string(), "ready");
     state.new_world("assets/worlds/main.acacia");
-    crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::from_state(state),
-    )
+    crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state))
 }
 
 fn install(services: &Rc<EditorServices>, project: &std::path::Path, linked: &[&str]) {
@@ -141,16 +135,7 @@ fn a_linked_session_restarts_with_each_extension_reload() {
     let services = services(project.path());
     install(&services, project.path(), &[PLUGIN]);
     install(&services, project.path(), &[PLUGIN]);
-    assert_eq!(
-        calls(),
-        [
-            "loaded",
-            "initialized",
-            "unloading",
-            "loaded",
-            "initialized"
-        ]
-    );
+    assert_eq!(calls(), ["loaded", "initialized", "unloading", "loaded", "initialized"]);
     services.execute_extension_command(COMMAND).unwrap();
     services.shutdown_with_host();
     assert_eq!(calls().last().unwrap(), "unloading");
@@ -201,15 +186,7 @@ fn a_package_tool_shows_the_icon_its_package_editor_embeds() {
     assert!(bytes.starts_with(b"\x89PNG"));
 
     install(&services, project.path(), &[]);
-    assert!(
-        services
-            .session()
-            .borrow()
-            .snapshot()
-            .tools
-            .get(STAMP)
-            .is_none()
-    );
+    assert!(services.session().borrow().snapshot().tools.get(STAMP).is_none());
     services.shutdown_with_host();
 }
 
@@ -224,16 +201,12 @@ fn a_tool_icon_no_running_package_editor_embeds_shows_the_default_icon() {
     let mut session = services.session().borrow_mut();
     crate::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| None);
     let snapshot = session.snapshot();
-    assert_eq!(
-        snapshot.tools.get("game.stamp").unwrap().icon,
-        ToolIcon::Default
-    );
+    assert_eq!(snapshot.tools.get("game.stamp").unwrap().icon, ToolIcon::Default);
     assert!(
         snapshot
             .console_entries
             .iter()
-            .any(|entry| entry.message.contains(STAMP_ICON)
-                && entry.message.contains("package editor")),
+            .any(|entry| entry.message.contains(STAMP_ICON) && entry.message.contains("package editor")),
         "{:?}",
         snapshot.console_entries
     );

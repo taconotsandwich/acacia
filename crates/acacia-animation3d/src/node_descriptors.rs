@@ -171,16 +171,8 @@ impl DescriptorFieldGroup for MorphWeightsTable {
             desc::FieldType::Array {
                 element: Box::new(desc::FieldType::Table {
                     fields: vec![
-                        desc::field_descriptor!(
-                            "Name".to_string(),
-                            "Name".to_string(),
-                            desc::FieldType::String,
-                        ),
-                        desc::field_descriptor!(
-                            "Weight".to_string(),
-                            "Weight".to_string(),
-                            desc::FieldType::F32,
-                        ),
+                        desc::field_descriptor!("Name".to_string(), "Name".to_string(), desc::FieldType::String,),
+                        desc::field_descriptor!("Weight".to_string(), "Weight".to_string(), desc::FieldType::F32,),
                     ],
                 }),
             },

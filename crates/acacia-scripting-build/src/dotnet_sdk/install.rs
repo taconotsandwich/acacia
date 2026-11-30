@@ -51,12 +51,7 @@ pub(crate) fn ensure(
     remove_existing(&root)?;
     let downloaded = download::fetch(&manifest, &identity_dir, control)?;
     let mut temporary = TemporaryInstall::create(&identity_dir)?;
-    archive::extract(
-        downloaded.path(),
-        manifest.format,
-        temporary.path(),
-        control,
-    )?;
+    archive::extract(downloaded.path(), manifest.format, temporary.path(), control)?;
     resolved_sdk(temporary.path(), &cli_home, &manifest, control)?;
     control.check()?;
     write_completion_marker(temporary.path(), marker.as_bytes())?;
@@ -82,11 +77,7 @@ fn valid_install(root: &Path, manifest: &ResolvedManifest, marker: &[u8]) -> boo
     let marker_path = root.join(COMPLETION_MARKER);
     std::fs::read(marker_path).ok().as_deref() == Some(marker)
         && root.join(manifest.host.executable_name()).is_file()
-        && root
-            .join("sdk")
-            .join(&manifest.version)
-            .join("dotnet.dll")
-            .is_file()
+        && root.join("sdk").join(&manifest.version).join("dotnet.dll").is_file()
         && hostfxr_path(root, manifest.host.as_str()).is_ok()
 }
 
@@ -122,12 +113,11 @@ pub(super) fn hostfxr_path(root: &Path, host: &str) -> Result<PathBuf, DotnetSdk
         .map_err(|source| DotnetSdkError::io("read SDK hostfxr directory", &directory, source))?;
     let mut candidates = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|source| {
-            DotnetSdkError::io("read SDK hostfxr directory entry", &directory, source)
-        })?;
-        let file_type = entry.file_type().map_err(|source| {
-            DotnetSdkError::io("inspect SDK hostfxr directory entry", entry.path(), source)
-        })?;
+        let entry =
+            entry.map_err(|source| DotnetSdkError::io("read SDK hostfxr directory entry", &directory, source))?;
+        let file_type = entry
+            .file_type()
+            .map_err(|source| DotnetSdkError::io("inspect SDK hostfxr directory entry", entry.path(), source))?;
         if file_type.is_dir() {
             let candidate = entry.path().join(library_name);
             if candidate.is_file() {
@@ -185,10 +175,7 @@ fn resolved_sdk(
     Ok(sdk)
 }
 
-fn verify_reported_version(
-    sdk: &DotnetSdk,
-    control: &DotnetSdkControl,
-) -> Result<(), DotnetSdkError> {
+fn verify_reported_version(sdk: &DotnetSdk, control: &DotnetSdkControl) -> Result<(), DotnetSdkError> {
     let output = acacia_process_supervisor::run_captured(
         sdk.command_in(sdk.root()).arg("--version"),
         "verify private .NET SDK version",
@@ -217,8 +204,8 @@ fn ensure_owned_directory(path: &Path, operation: &'static str) -> Result<(), Do
     match std::fs::create_dir(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            let metadata = std::fs::symlink_metadata(path)
-                .map_err(|source| DotnetSdkError::io(operation, path, source))?;
+            let metadata =
+                std::fs::symlink_metadata(path).map_err(|source| DotnetSdkError::io(operation, path, source))?;
             if metadata.is_dir() && !metadata.file_type().is_symlink() {
                 Ok(())
             } else {
@@ -262,11 +249,9 @@ fn remove_existing(path: &Path) -> Result<(), DotnetSdkError> {
         return Ok(());
     };
     if metadata.is_dir() && !metadata.file_type().is_symlink() {
-        std::fs::remove_dir_all(path)
-            .map_err(|source| DotnetSdkError::io("remove invalid SDK directory", path, source))
+        std::fs::remove_dir_all(path).map_err(|source| DotnetSdkError::io("remove invalid SDK directory", path, source))
     } else {
-        std::fs::remove_file(path)
-            .map_err(|source| DotnetSdkError::io("remove invalid SDK path", path, source))
+        std::fs::remove_file(path).map_err(|source| DotnetSdkError::io("remove invalid SDK path", path, source))
     }
 }
 
@@ -286,11 +271,7 @@ impl TemporaryInstall {
                 Ok(()) => return Ok(Self { path: Some(path) }),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(source) => {
-                    return Err(DotnetSdkError::io(
-                        "create temporary SDK directory",
-                        path,
-                        source,
-                    ));
+                    return Err(DotnetSdkError::io("create temporary SDK directory", path, source));
                 }
             }
         }
@@ -300,41 +281,24 @@ impl TemporaryInstall {
     }
 
     fn path(&self) -> &Path {
-        self.path
-            .as_deref()
-            .expect("live temporary SDK install has a path")
+        self.path.as_deref().expect("live temporary SDK install has a path")
     }
 
     fn publish(&mut self, destination: &Path) -> Result<(), DotnetSdkError> {
-        let source = self
-            .path
-            .take()
-            .expect("live temporary SDK install has a path");
+        let source = self.path.take().expect("live temporary SDK install has a path");
         if let Err(error) = sync_directory(&source) {
             let error_path = source.clone();
             self.path = Some(source);
-            return Err(DotnetSdkError::io(
-                "sync staged .NET SDK directory",
-                error_path,
-                error,
-            ));
+            return Err(DotnetSdkError::io("sync staged .NET SDK directory", error_path, error));
         }
         if let Err(error) = std::fs::rename(&source, destination) {
             self.path = Some(source);
-            return Err(DotnetSdkError::io(
-                "publish .NET SDK atomically",
-                destination,
-                error,
-            ));
+            return Err(DotnetSdkError::io("publish .NET SDK atomically", destination, error));
         }
         let parent = destination.parent().ok_or_else(|| {
-            DotnetSdkError::InvalidInstall(format!(
-                "published SDK has no parent: {}",
-                destination.display()
-            ))
+            DotnetSdkError::InvalidInstall(format!("published SDK has no parent: {}", destination.display()))
         })?;
-        sync_directory(parent)
-            .map_err(|source| DotnetSdkError::io("sync published SDK directory", parent, source))
+        sync_directory(parent).map_err(|source| DotnetSdkError::io("sync published SDK directory", parent, source))
     }
 }
 

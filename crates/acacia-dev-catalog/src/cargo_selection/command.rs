@@ -82,9 +82,7 @@ pub fn command_selection<'a>(args: &[&'a str]) -> Result<CommandSelection<'a>, S
     command_selection_with_dialect(CargoSelectionCommand::Test, args, HarnessDialect::Libtest)
 }
 
-pub fn custom_harness_command_selection<'a>(
-    args: &[&'a str],
-) -> Result<CommandSelection<'a>, String> {
+pub fn custom_harness_command_selection<'a>(args: &[&'a str]) -> Result<CommandSelection<'a>, String> {
     command_selection_with_dialect(CargoSelectionCommand::Test, args, HarnessDialect::Custom)
 }
 
@@ -127,8 +125,7 @@ fn command_selection_with_dialect<'a>(
     let mut selection = CommandSelection::default();
     parse_cargo_args(
         command,
-        args.get(if nextest { 2 } else { 1 }..split)
-            .unwrap_or_default(),
+        args.get(if nextest { 2 } else { 1 }..split).unwrap_or_default(),
         &mut selection,
         nextest,
     )?;
@@ -177,9 +174,7 @@ fn parse_cargo_args<'a>(
             continue;
         }
         if is_harness_argument(argument) {
-            return Err(format!(
-                "libtest harness option `{argument}` must appear after `--`"
-            ));
+            return Err(format!("libtest harness option `{argument}` must appear after `--`"));
         }
         if argument.starts_with('-') {
             return Err(format!(
@@ -199,12 +194,7 @@ fn parse_cargo_args<'a>(
     Ok(())
 }
 
-fn required_value<'a>(
-    args: &[&'a str],
-    index: usize,
-    option: &str,
-    owner: &str,
-) -> Result<&'a str, String> {
+fn required_value<'a>(args: &[&'a str], index: usize, option: &str, owner: &str) -> Result<&'a str, String> {
     let Some(value) = args.get(index + 1).copied() else {
         return Err(format!("{owner} option `{option}` is missing a value"));
     };
@@ -258,18 +248,12 @@ fn attached_cargo_value(argument: &str) -> Option<(&str, &str)> {
         "--message-format",
         "--lockfile-path",
     ] {
-        if let Some(value) = argument
-            .strip_prefix(option)
-            .and_then(|tail| tail.strip_prefix('='))
-        {
+        if let Some(value) = argument.strip_prefix(option).and_then(|tail| tail.strip_prefix('=')) {
             return Some((option, value));
         }
     }
     for option in ["-p", "-F", "-j", "-Z"] {
-        if let Some(value) = argument
-            .strip_prefix(option)
-            .filter(|value| !value.is_empty())
-        {
+        if let Some(value) = argument.strip_prefix(option).filter(|value| !value.is_empty()) {
             return Some((option, value.strip_prefix('=').unwrap_or(value)));
         }
     }
@@ -299,11 +283,7 @@ fn record_cargo_value<'a>(
         "-p" | "--package" => push_unique(&mut selection.packages, value, option),
         "-F" | "--features" => push_unique(&mut selection.features, value, option),
         "--bin" => push_target(selection, CargoTargetSelector::Bin(value), option),
-        "--test" => push_target(
-            selection,
-            CargoTargetSelector::IntegrationTest(value),
-            option,
-        ),
+        "--test" => push_target(selection, CargoTargetSelector::IntegrationTest(value), option),
         "--example" => push_target(selection, CargoTargetSelector::Example(value), option),
         "--bench" => push_target(selection, CargoTargetSelector::Bench(value), option),
         "--exclude" => push_unique(&mut selection.excludes, value, option),
@@ -354,9 +334,7 @@ fn record_cargo_flag<'a>(
         "--no-run" | "--no-fail-fast" if command == CargoSelectionCommand::Test => {
             push_unique(&mut selection.execution_flags, argument, argument)?
         }
-        "--no-deps" | "--fix" | "--allow-dirty" | "--allow-staged"
-            if command == CargoSelectionCommand::Clippy =>
-        {
+        "--no-deps" | "--fix" | "--allow-dirty" | "--allow-staged" if command == CargoSelectionCommand::Clippy => {
             push_unique(&mut selection.execution_flags, argument, argument)?
         }
         "--locked"
@@ -412,10 +390,7 @@ fn attached_harness_value(argument: &str) -> Option<(&str, &str)> {
         "--shuffle-seed",
         "--tags",
     ] {
-        if let Some(value) = argument
-            .strip_prefix(option)
-            .and_then(|tail| tail.strip_prefix('='))
-        {
+        if let Some(value) = argument.strip_prefix(option).and_then(|tail| tail.strip_prefix('=')) {
             return Some((option, value));
         }
     }
@@ -430,11 +405,7 @@ fn ensure_harness_option_allowed(dialect: HarnessDialect, option: &str) -> Resul
     }
 }
 
-fn record_harness_value<'a>(
-    selection: &mut CommandSelection<'a>,
-    option: &str,
-    value: &'a str,
-) -> Result<(), String> {
+fn record_harness_value<'a>(selection: &mut CommandSelection<'a>, option: &str, value: &'a str) -> Result<(), String> {
     if value.is_empty() {
         return Err(format!("libtest option `{option}` has an empty value"));
     }
@@ -467,9 +438,7 @@ fn record_filter<'a>(
         return Err("libtest command contains an empty positional filter".to_owned());
     }
     if selection.filters.contains(&filter) {
-        return Err(format!(
-            "libtest command duplicates positional filter `{filter}`"
-        ));
+        return Err(format!("libtest command duplicates positional filter `{filter}`"));
     }
     if before_harness && selection.filter_before_harness {
         return Err(format!(
@@ -488,17 +457,10 @@ fn validate_conflicts(selection: &CommandSelection<'_>) -> Result<(), String> {
         return Err("Cargo command cannot combine `--workspace` and `--all`".to_owned());
     }
     if cargo.no_default_features && cargo.all_features {
-        return Err(
-            "Cargo command cannot combine `--no-default-features` and `--all-features`".to_owned(),
-        );
+        return Err("Cargo command cannot combine `--no-default-features` and `--all-features`".to_owned());
     }
-    if !cargo.packages.is_empty()
-        && (cargo.workspace || cargo.all_packages || !cargo.excludes.is_empty())
-    {
-        return Err(
-            "Cargo command cannot combine exact package selection with workspace or exclusions"
-                .to_owned(),
-        );
+    if !cargo.packages.is_empty() && (cargo.workspace || cargo.all_packages || !cargo.excludes.is_empty()) {
+        return Err("Cargo command cannot combine exact package selection with workspace or exclusions".to_owned());
     }
     if !cargo.excludes.is_empty() && !cargo.workspace && !cargo.all_packages {
         return Err("Cargo `--exclude` requires `--workspace` or `--all`".to_owned());
@@ -510,16 +472,12 @@ fn validate_conflicts(selection: &CommandSelection<'_>) -> Result<(), String> {
         return Err("Cargo command cannot combine quiet and verbose output".to_owned());
     }
     if selection.ignored_only && selection.include_ignored {
-        return Err(
-            "libtest command cannot combine `--ignored` and `--include-ignored`".to_owned(),
-        );
+        return Err("libtest command cannot combine `--ignored` and `--include-ignored`".to_owned());
     }
     if cargo.targets.contains(&CargoTargetSelector::Doc) && cargo.targets.len() != 1 {
         return Err("Cargo `--doc` cannot be combined with another target selector".to_owned());
     }
-    if cargo.targets.contains(&CargoTargetSelector::Doc)
-        && cargo.execution_flags.contains(&"--no-run")
-    {
+    if cargo.targets.contains(&CargoTargetSelector::Doc) && cargo.execution_flags.contains(&"--no-run") {
         return Err("Cargo `--doc` cannot be combined with `--no-run`".to_owned());
     }
     let fixing = cargo.execution_flags.contains(&"--fix");
@@ -540,9 +498,7 @@ fn push_target<'a>(
     option: &str,
 ) -> Result<(), String> {
     if selection.targets.contains(&target) {
-        Err(format!(
-            "Cargo command duplicates target selector `{option}`"
-        ))
+        Err(format!("Cargo command duplicates target selector `{option}`"))
     } else {
         selection.targets.push(target);
         Ok(())
@@ -551,9 +507,7 @@ fn push_target<'a>(
 
 fn push_unique<'a>(values: &mut Vec<&'a str>, value: &'a str, option: &str) -> Result<(), String> {
     if values.contains(&value) {
-        Err(format!(
-            "Cargo command duplicates `{option}` value `{value}`"
-        ))
+        Err(format!("Cargo command duplicates `{option}` value `{value}`"))
     } else {
         values.push(value);
         Ok(())

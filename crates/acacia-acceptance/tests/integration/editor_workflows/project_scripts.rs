@@ -25,11 +25,7 @@ fn project_script_attach_save_reopen_workflow() {
     let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
     let root = &reopened.snapshot().nodes[0];
 
-    assert!(
-        project_dir
-            .join("assets/scripts/csharp/PlayerController.cs")
-            .exists()
-    );
+    assert!(project_dir.join("assets/scripts/csharp/PlayerController.cs").exists());
     assert!(root.scripts.contains_key("Game.PlayerController"));
     assert!(
         reopened

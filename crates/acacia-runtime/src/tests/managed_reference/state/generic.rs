@@ -21,43 +21,28 @@ fn managed_reference_holds_a_generic_implementation_closed_from_the_field_type()
     let scripts_dir = build_managed_reference_scripts();
     let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load ScriptTestAssembly metadata with a generic reference implementation");
-    let script_layout = field_map
-        .get_by_name(SCRIPT)
-        .expect("script metadata")
-        .clone();
+    let script_layout = field_map.get_by_name(SCRIPT).expect("script metadata").clone();
     let burn_layout = field_map
         .reference_type_by_name(BURN)
         .expect("the closed generic implementation")
         .field_blob
         .clone();
-    assert_eq!(
-        burn_layout.type_id,
-        xxhash_rust::xxh64::xxh64(BURN.as_bytes(), 0)
-    );
+    assert_eq!(burn_layout.type_id, xxhash_rust::xxh64::xxh64(BURN.as_bytes(), 0));
 
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load = acacia_node::load::load_node_file(
-        &mut app.world,
-        &registry,
-        &script_node_file(SCRIPT, "GenericReference"),
-    )
-    .expect("load generic reference node");
+    let load =
+        acacia_node::load::load_node_file(&mut app.world, &registry, &script_node_file(SCRIPT, "GenericReference"))
+            .expect("load generic reference node");
     let source = load.root_entities[0];
-    assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
-            .expect("initialize managed play runtime")
-    );
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
     let state = |world: &acacia_ecs::World, entity| {
         let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();
         let entry = store
-            .get(
-                entity,
-                acacia_scripting_core::ScriptTypeId(script_layout.type_id),
-            )
+            .get(entity, acacia_scripting_core::ScriptTypeId(script_layout.type_id))
             .expect("GenericReferenceScript managed storage");
         let fixed = entry.fixed_fields();
         let read = |name: &str| i32_at(fixed, field_offset(&script_layout, name));

@@ -53,8 +53,7 @@ fn max_virtual_voices_cap_enforced() {
     assert_eq!(pool.virtual_count(), 4);
 
     // Allocating one more with higher priority should evict one
-    pool.allocate(make_voice_at(Vec3::new(100.0, 0.0, 0.0), 200))
-        .unwrap();
+    pool.allocate(make_voice_at(Vec3::new(100.0, 0.0, 0.0), 200)).unwrap();
     assert_eq!(pool.virtual_count(), 4); // Still at cap, not over
 }
 

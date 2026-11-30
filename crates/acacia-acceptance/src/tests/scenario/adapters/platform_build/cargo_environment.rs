@@ -23,10 +23,7 @@ fn child_configuration_uses_a_scenario_owned_cargo_home() {
             .and_then(Option::as_ref)
             .unwrap(),
     );
-    assert_eq!(
-        cargo_home,
-        fixture.root.join(".acacia-acceptance-platform-cargo-home")
-    );
+    assert_eq!(cargo_home, fixture.root.join(".acacia-acceptance-platform-cargo-home"));
     assert!(!cargo_home.starts_with(root));
 }
 
@@ -48,9 +45,7 @@ fn child_configuration_rejects_config_in_scenario_cargo_home() {
     )
     .unwrap();
 
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
     assert!(error.contains("scenario-owned Cargo home contains ambient Cargo configuration"));
 }
 
@@ -71,9 +66,7 @@ fn child_configuration_rejects_config_in_actual_worker_cwd_ancestry() {
     )
     .unwrap();
 
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
     assert!(error.contains("fixture ancestor contains ambient Cargo configuration"));
     assert!(error.contains(".cargo/config.toml"));
 }
@@ -86,11 +79,7 @@ fn child_configuration_rejects_a_dangling_cargo_config_symlink() {
     let fixture = TestRoot::new("dangling-cargo-config");
     let root = fixture.path();
     fs::create_dir(root.join(".cargo")).unwrap();
-    symlink(
-        root.join("missing-config-target"),
-        root.join(".cargo/config.toml"),
-    )
-    .unwrap();
+    symlink(root.join("missing-config-target"), root.join(".cargo/config.toml")).unwrap();
     let (decision, _) = decision(PlatformTarget::WebWasm32, root);
     let mut resources = ScenarioAdapterResources::default();
     let adapter = PlatformBuildAdapter::install(
@@ -102,8 +91,6 @@ fn child_configuration_rejects_a_dangling_cargo_config_symlink() {
     )
     .unwrap();
 
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
     assert!(error.contains("fixture ancestor contains ambient Cargo configuration"));
 }

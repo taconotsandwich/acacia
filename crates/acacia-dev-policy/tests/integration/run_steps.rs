@@ -28,10 +28,7 @@ struct Catalog {
 
 impl Catalog {
     fn new() -> Self {
-        let dir = tempfile::Builder::new()
-            .prefix("run steps ")
-            .tempdir()
-            .unwrap();
+        let dir = tempfile::Builder::new().prefix("run steps ").tempdir().unwrap();
         copy(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/run_steps"),
             dir.path(),
@@ -117,10 +114,7 @@ fn alive(pid: &str) -> bool {
 }
 
 fn terminate(pid: u32) {
-    let status = Command::new("kill")
-        .args(["-TERM", &pid.to_string()])
-        .status()
-        .unwrap();
+    let status = Command::new("kill").args(["-TERM", &pid.to_string()]).status().unwrap();
     assert!(status.success(), "kill -TERM {pid}: {status}");
 }
 
@@ -180,10 +174,7 @@ fn check_runs_each_step_with_a_token_and_fails_the_tier_on_a_failure() {
 
     let stdout = stdout(&output);
     let logs = catalog.root().join("target/acacia-dev/run-steps");
-    let header = format!(
-        "run-steps: tier basic, 2 steps, logs in {}/",
-        logs.display()
-    );
+    let header = format!("run-steps: tier basic, 2 steps, logs in {}/", logs.display());
     assert!(stdout.contains(&header), "{stdout}");
     assert!(
         stdout.ends_with(
@@ -281,11 +272,7 @@ fn a_skipped_tier_keeps_the_steps_it_shares() {
 
     let unknown = catalog.run(&["plan", "basic", "--skip-tier", "nope"]);
     assert_exit(&unknown, 2);
-    assert!(
-        stderr(&unknown).contains("unknown tier `nope`"),
-        "{}",
-        stderr(&unknown)
-    );
+    assert!(stderr(&unknown).contains("unknown tier `nope`"), "{}", stderr(&unknown));
 }
 
 #[test]
@@ -293,12 +280,7 @@ fn a_step_past_its_timeout_is_stopped_with_its_whole_process_group() {
     let catalog = Catalog::new();
     let output = catalog.run(&["check", "slow"]);
     assert_exit(&output, 1);
-    assert_step(
-        &output,
-        "slow.sleep",
-        "timed-out",
-        "outlived the 2s timeout)",
-    );
+    assert_step(&output, "slow.sleep", "timed-out", "outlived the 2s timeout)");
     for name in ["shell.pid", "child.pid"] {
         let pid = catalog
             .state(name)
@@ -312,12 +294,7 @@ fn timeout_replaces_each_step_timeout_for_the_run() {
     let catalog = Catalog::new();
     let output = catalog.run(&["check", "slow", "--timeout", "1"]);
     assert_exit(&output, 1);
-    assert_step(
-        &output,
-        "slow.sleep",
-        "timed-out",
-        "outlived the 1s timeout)",
-    );
+    assert_step(&output, "slow.sleep", "timed-out", "outlived the 1s timeout)");
     assert_exit(&catalog.run(&["check", "slow", "--timeout", "01"]), 2);
 }
 
@@ -340,11 +317,7 @@ fn a_test_runner_step_that_runs_no_test_or_skips_a_dotnet_test_fails() {
     let catalog = Catalog::new();
     let output = catalog.run(&["check", "empty", "--keep-going"]);
     assert_exit(&output, 1);
-    for id in [
-        "empty.libtest-none",
-        "empty.nextest-none",
-        "empty.dotnet-none",
-    ] {
+    for id in ["empty.libtest-none", "empty.nextest-none", "empty.dotnet-none"] {
         assert_step(&output, id, "failed", "ran 0 tests)");
     }
     for id in [
@@ -375,21 +348,11 @@ fn keep_going_runs_the_steps_after_a_failure() {
     assert_eq!(catalog.state("second"), None);
 
     let logs = catalog.root().join("logs");
-    let kept = catalog.run(&[
-        "check",
-        "keep",
-        "--keep-going",
-        "--log-dir",
-        logs.to_str().unwrap(),
-    ]);
+    let kept = catalog.run(&["check", "keep", "--keep-going", "--log-dir", logs.to_str().unwrap()]);
     assert_exit(&kept, 1);
     assert_step(&kept, "keep.first", "failed", "exit 1)");
     let log = format!(" {}/keep.first.log (", logs.display());
-    assert!(
-        finished(&kept, "keep.first").contains(&log),
-        "{}",
-        stdout(&kept)
-    );
+    assert!(finished(&kept, "keep.first").contains(&log), "{}", stdout(&kept));
     assert_step(&kept, "keep.second", "passed", "");
     assert_eq!(catalog.state("second").as_deref(), Some(""));
 }
@@ -401,12 +364,7 @@ fn producers_run_first_and_once() {
     assert_exit(&output, 0);
     assert_eq!(
         ran(&output),
-        [
-            "deps.producer",
-            "deps.consumer",
-            "deps.second",
-            "deps.other"
-        ]
+        ["deps.producer", "deps.consumer", "deps.second", "deps.other"]
     );
     let nested = catalog.root().join("nested");
     assert_eq!(
@@ -472,10 +430,7 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
         assert_step(&output, "gates.net", "passed", "");
     }
     let ran = ran(&output);
-    assert!(
-        !ran.iter().any(|id| id == elsewhere || id == "gates.both"),
-        "{ran:?}"
-    );
+    assert!(!ran.iter().any(|id| id == elsewhere || id == "gates.both"), "{ran:?}");
     let (passed, left_out, net_left_out) = if net_here {
         (6, 2, "")
     } else {
@@ -531,36 +486,21 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
 fn steps_sharing_a_probe_run_it_once_and_keep_its_result() {
     let catalog = Catalog::new();
     let logs = catalog.root().join("logs");
-    let output = catalog.run(&[
-        "check",
-        "probes",
-        "--keep-going",
-        "--log-dir",
-        logs.to_str().unwrap(),
-    ]);
+    let output = catalog.run(&["check", "probes", "--keep-going", "--log-dir", logs.to_str().unwrap()]);
     assert_exit(&output, 1);
     assert_step(&output, "probes.first", "passed", "");
     assert_step(&output, "probes.second", "passed", "");
     for id in ["probes.absent-first", "probes.absent-second"] {
-        assert_step(
-            &output,
-            id,
-            "unavailable",
-            "probe `absent`: no gadget attached)",
-        );
+        assert_step(&output, id, "unavailable", "probe `absent`: no gadget attached)");
     }
     assert_eq!(catalog.state("counted").as_deref(), Some("run\n"));
     assert_eq!(catalog.state("absent").as_deref(), Some("run\n"));
     let log = |id: &str| fs::read_to_string(logs.join(format!("{id}.log"))).unwrap();
     assert!(!log("probes.first").contains("kept from this run"));
+    assert!(log("probes.second").contains("run-steps: probe::counted, kept from this run: exit 0: widget found\n"));
     assert!(
-        log("probes.second")
-            .contains("run-steps: probe::counted, kept from this run: exit 0: widget found\n")
-    );
-    assert!(
-        log("probes.absent-second").contains(
-            "run-steps: probe::absent, kept from this run: exit 77: no gadget attached\n"
-        )
+        log("probes.absent-second")
+            .contains("run-steps: probe::absent, kept from this run: exit 77: no gadget attached\n")
     );
 }
 
@@ -575,10 +515,7 @@ fn rows_run_their_command_in_the_catalog_folder_with_their_environment() {
     assert_exit(&output, 0);
     assert_eq!(ran(&output), ["rows.env", "rows.after"]);
     let row = catalog.state("row").unwrap();
-    assert_eq!(
-        row,
-        format!("two words|unset|{}\n", catalog.root().display())
-    );
+    assert_eq!(row, format!("two words|unset|{}\n", catalog.root().display()));
     assert_eq!(catalog.state("after"), Some(row));
 }
 

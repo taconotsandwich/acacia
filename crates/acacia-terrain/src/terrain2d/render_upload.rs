@@ -108,10 +108,7 @@ struct Part<'a> {
 fn parts(cache: &ShapeMeshCache) -> Vec<Part<'_>> {
     let mut parts = Vec::new();
     if let Some(profile) = cache.profile.as_ref()
-        && let Some(color) = profile
-            .fill
-            .texture
-            .filter(|_| !cache.mesh.fill_indices.is_empty())
+        && let Some(color) = profile.fill.texture.filter(|_| !cache.mesh.fill_indices.is_empty())
     {
         parts.push(Part {
             vertices: &cache.mesh.fill_vertices,
@@ -283,15 +280,8 @@ fn atlas_texture(
     let Some(atlas) = atlas else {
         return (None, false);
     };
-    let handle = atlas.gpu_texture.or_else(|| {
-        image_handle_texture(
-            gpu,
-            textures,
-            resources,
-            server,
-            atlas.texture.as_ref()?,
-            false,
-        )
-    });
+    let handle = atlas
+        .gpu_texture
+        .or_else(|| image_handle_texture(gpu, textures, resources, server, atlas.texture.as_ref()?, false));
     (handle, atlas.alpha_mode == AlphaMode::Premultiplied)
 }

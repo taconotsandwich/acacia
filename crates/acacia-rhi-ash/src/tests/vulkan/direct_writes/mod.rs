@@ -4,9 +4,8 @@ use std::{
 };
 
 use acacia_rhi::{
-    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation,
-    GraphicsFeatures, MemoryIntent, OrderedSubmission, PollMode, RhiDevice, TransferCommand,
-    TransferPacket, TransferStatistics,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation, GraphicsFeatures,
+    MemoryIntent, OrderedSubmission, PollMode, RhiDevice, TransferCommand, TransferPacket, TransferStatistics,
 };
 
 use crate::vulkan::{
@@ -33,10 +32,7 @@ fn copy(source: BufferHandle, destination: BufferHandle, size: u64) -> TransferC
 }
 
 fn transfer(commands: Vec<TransferCommand>) -> FrameOperation {
-    FrameOperation::Transfer(TransferPacket {
-        label: None,
-        commands,
-    })
+    FrameOperation::Transfer(TransferPacket { label: None, commands })
 }
 
 fn packet(operations: Vec<FrameOperation>) -> CommandPacket {
@@ -125,11 +121,7 @@ fn live_idle_buffers_in_host_visible_memory_are_written_in_place() {
         MemoryIntent::CpuWriteOnce,
         MemoryIntent::CpuWriteOften,
     ] {
-        let written = buffer(
-            &device,
-            memory,
-            BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-        );
+        let written = buffer(&device, memory, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
         let counted = counted(&device, || {
             submit(&device, vec![write(written, 8, vec![5; 32])]);
         });
@@ -179,15 +171,9 @@ fn live_a_write_behind_an_earlier_reader_of_its_range_is_staged() {
     if host_visible(&device, written) {
         // Only the write behind the copy waits for it; the bytes the copy does
         // not read are written in place.
-        assert_eq!(
-            (counted.staged_buffer_writes, counted.direct_buffer_writes),
-            (1, 1)
-        );
+        assert_eq!((counted.staged_buffer_writes, counted.direct_buffer_writes), (1, 1));
     } else {
-        assert_eq!(
-            (counted.staged_buffer_writes, counted.direct_buffer_writes),
-            (2, 0)
-        );
+        assert_eq!((counted.staged_buffer_writes, counted.direct_buffer_writes), (2, 0));
     }
     assert_eq!(read(&device, earlier, 16), [1; 16]);
     let mut expected = vec![2; 16];
@@ -207,10 +193,7 @@ fn live_a_write_to_a_buffer_a_pending_submission_uses_is_staged() {
     let counted = counted(&device, || {
         id = Some(submit(&device, vec![write(written, 0, vec![4; 16])]));
     });
-    assert_eq!(
-        (counted.staged_buffer_writes, counted.direct_buffer_writes),
-        (1, 0)
-    );
+    assert_eq!((counted.staged_buffer_writes, counted.direct_buffer_writes), (1, 0));
     assert_eq!(
         lock(&device.buffers)
             .get(written)
@@ -243,22 +226,14 @@ fn live_a_later_write_never_changes_what_an_earlier_submission_reads() {
             })
             .unwrap()
     };
-    let (source, destination) = (
-        ballast(BufferUsages::COPY_SRC),
-        ballast(BufferUsages::COPY_DST),
-    );
-    let mut commands: Vec<_> = (0..32)
-        .map(|_| copy(source, destination, 8 << 20))
-        .collect();
+    let (source, destination) = (ballast(BufferUsages::COPY_SRC), ballast(BufferUsages::COPY_DST));
+    let mut commands: Vec<_> = (0..32).map(|_| copy(source, destination, 8 << 20)).collect();
     commands.push(copy(written, earlier, 16));
     submit(&device, commands);
     let counted = counted(&device, || {
         submit(&device, vec![write(written, 0, vec![2; 16])]);
     });
-    assert_eq!(
-        counted.staged_buffer_writes + counted.direct_buffer_writes,
-        1
-    );
+    assert_eq!(counted.staged_buffer_writes + counted.direct_buffer_writes, 1);
     assert_eq!(read(&device, earlier, 16), [1; 16]);
     assert_eq!(read(&device, written, 16), [2; 16]);
 }

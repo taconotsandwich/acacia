@@ -227,35 +227,24 @@ fn generated_ffi_retention_is_package_gated() {
 
     assert!(output.contains("fn acacia_entity_create();"));
     assert!(output.contains("#[cfg(feature = \"acacia-ui\")]\n        fn acacia_ui_canvas_add();"));
+    assert!(output.contains("#[cfg(feature = \"acacia-window\")]\n        fn acacia_window_width();"));
+    assert!(output.contains("#[cfg(feature = \"acacia-rendering\")]\n        fn acacia_texture_asset_width();"));
+    assert!(output.contains("#[cfg(feature = \"acacia-physics2d\")]\n        fn acacia_rigidbody2d_get();"));
+    assert!(output.contains("#[cfg(feature = \"acacia-particles3d\")]\n        fn acacia_particle_system3d_get();"));
+    assert!(output.contains("#[cfg(feature = \"acacia-animation2d\")]\n        fn acacia_animator2d_play();"));
     assert!(
-        output.contains("#[cfg(feature = \"acacia-window\")]\n        fn acacia_window_width();")
+        output.contains("#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);")
+    );
+    assert!(
+        output
+            .contains("#[cfg(feature = \"acacia-window\")]\n    black_box(acacia_window_width as *const () as usize);")
     );
     assert!(output.contains(
-        "#[cfg(feature = \"acacia-rendering\")]\n        fn acacia_texture_asset_width();"
-    ));
-    assert!(
-        output.contains(
-            "#[cfg(feature = \"acacia-physics2d\")]\n        fn acacia_rigidbody2d_get();"
-        )
-    );
-    assert!(output.contains(
-        "#[cfg(feature = \"acacia-particles3d\")]\n        fn acacia_particle_system3d_get();"
+        "#[cfg(feature = \"acacia-particles3d\")]\n    black_box(acacia_particle_system3d_get as *const () as usize);"
     ));
     assert!(output.contains(
-        "#[cfg(feature = \"acacia-animation2d\")]\n        fn acacia_animator2d_play();"
+        "#[cfg(feature = \"acacia-animation2d\")]\n    black_box(acacia_animator2d_play as *const () as usize);"
     ));
-    assert!(output.contains(
-            "#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);"
-        ));
-    assert!(output.contains(
-            "#[cfg(feature = \"acacia-window\")]\n    black_box(acacia_window_width as *const () as usize);"
-        ));
-    assert!(output.contains(
-            "#[cfg(feature = \"acacia-particles3d\")]\n    black_box(acacia_particle_system3d_get as *const () as usize);"
-        ));
-    assert!(output.contains(
-            "#[cfg(feature = \"acacia-animation2d\")]\n    black_box(acacia_animator2d_play as *const () as usize);"
-        ));
 }
 
 #[test]
@@ -278,15 +267,8 @@ fn behavior_exports_infer_behavior_package() {
     .unwrap();
     let output = emit_rust_ffi_retain(&model);
 
-    assert!(
-        output.contains(
-            "#[cfg(feature = \"acacia-behavior\")]\n        fn acacia_behavior_cancel();"
-        )
-    );
-    assert_eq!(
-        inferred_ffi_package("acacia_behavior_cancel"),
-        Some("acacia-behavior")
-    );
+    assert!(output.contains("#[cfg(feature = \"acacia-behavior\")]\n        fn acacia_behavior_cancel();"));
+    assert_eq!(inferred_ffi_package("acacia_behavior_cancel"), Some("acacia-behavior"));
 }
 
 #[test]
@@ -446,9 +428,7 @@ fn transform_2d_exports_require_the_core_2d_feature() {
 
     for name in names {
         assert!(is_transform_2d_export(name), "{name}");
-        assert!(output.contains(&format!(
-            "#[cfg(feature = \"dimension-2d\")]\n        fn {name}();"
-        )));
+        assert!(output.contains(&format!("#[cfg(feature = \"dimension-2d\")]\n        fn {name}();")));
         assert!(output.contains(&format!(
             "#[cfg(feature = \"dimension-2d\")]\n    black_box({name} as *const () as usize);"
         )));
@@ -457,10 +437,7 @@ fn transform_2d_exports_require_the_core_2d_feature() {
 
 #[test]
 fn transform_2d_gate_does_not_capture_other_2d_entity_exports() {
-    for name in [
-        "acacia_entity_get_position_2d_debug",
-        "acacia_entity_get_position_3d",
-    ] {
+    for name in ["acacia_entity_get_position_2d_debug", "acacia_entity_get_position_3d"] {
         assert!(!is_transform_2d_export(name), "{name}");
     }
 }
@@ -495,12 +472,12 @@ fn terrain_editor_exports_require_the_authoring_feature() {
             "#[cfg(feature = \"internal-terrain-authoring\")]\n    black_box({name} as *const () as usize);"
         )));
     }
-    assert!(output.contains(
-        "#[cfg(feature = \"acacia-terrain3d\")]\n        fn acacia_terrain_try_sample_height();"
-    ));
-    assert!(!output.contains(
-        "#[cfg(feature = \"internal-terrain-authoring\")]\n        fn acacia_terrain_try_sample_height();"
-    ));
+    assert!(output.contains("#[cfg(feature = \"acacia-terrain3d\")]\n        fn acacia_terrain_try_sample_height();"));
+    assert!(
+        !output.contains(
+            "#[cfg(feature = \"internal-terrain-authoring\")]\n        fn acacia_terrain_try_sample_height();"
+        )
+    );
 }
 
 #[test]
@@ -562,10 +539,7 @@ fn no_ffi_types_when_disabled() {
     )
     .unwrap();
     let output = emit_rust_ffi_types(&model);
-    assert_eq!(
-        output,
-        "// Auto-generated by acacia-bindgen. Do not edit.\n"
-    );
+    assert_eq!(output, "// Auto-generated by acacia-bindgen. Do not edit.\n");
 }
 
 #[test]

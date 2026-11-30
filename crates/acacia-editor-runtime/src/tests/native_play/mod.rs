@@ -29,10 +29,7 @@ fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
             dylib,
             crate_dir,
         } => {
-            assert_eq!(
-                refused, plugin.package_name,
-                "the refusal must name the plugin package"
-            );
+            assert_eq!(refused, plugin.package_name, "the refusal must name the plugin package");
             assert_eq!(
                 dylib,
                 dylib_path(&plugin),
@@ -51,9 +48,7 @@ fn an_unbuilt_plugin_is_refused_by_variant_naming_the_plugin_dylib_and_crate() {
 /// library for `c_plugin`.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn build_c_plugin(project: &std::path::Path) -> PathBuf {
-    let library = project
-        .join("plugins")
-        .join(acacia_dylib::dylib_filename("c_plugin"));
+    let library = project.join("plugins").join(acacia_dylib::dylib_filename("c_plugin"));
     std::fs::create_dir_all(library.parent().unwrap()).unwrap();
     let dylib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-dylib");
     let output = std::process::Command::new("cc")
@@ -64,11 +59,7 @@ fn build_c_plugin(project: &std::path::Path) -> PathBuf {
         .arg(&library)
         .output()
         .expect("prebuilt plugin tests require cc");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     library
 }
 
@@ -108,10 +99,7 @@ fn a_built_library_plays_under_its_key() {
         .exports("c_plugin")
         .unwrap()
         .to_vec();
-    assert!(
-        exports.iter().any(|export| export == "c_add"),
-        "{exports:?}"
-    );
+    assert!(exports.iter().any(|export| export == "c_add"), "{exports:?}");
     // Registered under its key, so a second plugin cannot take that name.
     assert!(matches!(
         app.load_dylib_plugin("c_plugin", &prebuilt[0].path),

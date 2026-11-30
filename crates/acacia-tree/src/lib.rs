@@ -32,25 +32,22 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 pub use acacia_binary::{Table, Value};
-pub use codec::{
-    TreeCodec, TreeKey, TreeObject, read_new_object, read_object, simple_name, type_id,
-    write_object,
-};
+pub use codec::{TreeCodec, TreeKey, TreeObject, read_new_object, read_object, simple_name, type_id, write_object};
 pub use collections::TreeSetElement;
 pub use enums::{TreeEnum, decode_enum_key, encode_enum_key, read_enum, write_enum};
 pub use error::TreeError;
 pub use math::{Color, Color32, RangeInt, Rect, RectInt};
 pub use reader::{
-    DATA_TYPE_KEY, LoadMode, TreeReader, array_of, duplicate, integer_key, lookup, narrow_key,
-    string_key, table_of, uint64_key,
+    DATA_TYPE_KEY, LoadMode, TreeReader, array_of, duplicate, integer_key, lookup, narrow_key, string_key, table_of,
+    uint64_key,
 };
 pub use references::{Implementation, TreeReference};
 #[cfg(feature = "std")]
 pub use shared::Shared;
 pub use upgrade::{SerializationCallbacks, StoredFields, Upgradable};
 pub use writer::{
-    ID_KEY, MAX_DEPTH, NULL_KEY, REF_KEY, TYPE_KEY, TreeWriter, VERSION_KEY, identify,
-    index_segment, is_null, key_of, key_segment, null, reference, sort_set, sort_set_by, version,
+    ID_KEY, MAX_DEPTH, NULL_KEY, REF_KEY, TYPE_KEY, TreeWriter, VERSION_KEY, identify, index_segment, is_null, key_of,
+    key_segment, null, reference, sort_set, sort_set_by, version,
 };
 
 #[doc(hidden)]
@@ -84,21 +81,13 @@ pub fn read<T: TreeObject>(bytes: &[u8], mode: LoadMode) -> Result<T, TreeError>
 }
 
 /// Reads `bytes` into `target`: a field the tree does not name keeps its value.
-pub fn read_into<T: TreeObject>(
-    bytes: &[u8],
-    target: &mut T,
-    mode: LoadMode,
-) -> Result<(), TreeError> {
+pub fn read_into<T: TreeObject>(bytes: &[u8], target: &mut T, mode: LoadMode) -> Result<(), TreeError> {
     let table = decode_table(bytes).map_err(|error| TreeError::new(error.to_string()))?;
     read_table_into(&table, target, mode)
 }
 
 /// Reads a decoded tree into `target`.
-pub fn read_table_into<T: TreeObject>(
-    table: &Table,
-    target: &mut T,
-    mode: LoadMode,
-) -> Result<(), TreeError> {
+pub fn read_table_into<T: TreeObject>(table: &Table, target: &mut T, mode: LoadMode) -> Result<(), TreeError> {
     let mut reader = TreeReader::new(mode, table, false);
     target.read_fields(&mut reader, table, 0)
 }
@@ -157,12 +146,8 @@ fn require_depth(value: &Value, depth: usize) -> Result<(), TreeError> {
         )));
     }
     match value {
-        Value::Table(table) => table
-            .values()
-            .try_for_each(|item| require_depth(item, depth + 1)),
-        Value::Array(items) => items
-            .iter()
-            .try_for_each(|item| require_depth(item, depth + 1)),
+        Value::Table(table) => table.values().try_for_each(|item| require_depth(item, depth + 1)),
+        Value::Array(items) => items.iter().try_for_each(|item| require_depth(item, depth + 1)),
         _ => Ok(()),
     }
 }

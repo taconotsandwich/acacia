@@ -60,10 +60,7 @@ pub extern "C" fn acacia_input_test_world_inject_button(
             set_last_error("no input resource");
             return StatusCode::InternalError;
         };
-        let Some(user) = u32::try_from(user_index)
-            .ok()
-            .and_then(|index| input.user_at(index))
-        else {
+        let Some(user) = u32::try_from(user_index).ok().and_then(|index| input.user_at(index)) else {
             set_last_error("input user is invalid or has been removed");
             return StatusCode::InvalidHandle;
         };
@@ -75,11 +72,7 @@ pub extern "C" fn acacia_input_test_world_inject_button(
         };
         // A press frame ends with the action actuated, as a polled frame
         // would: the Actuated record is what the state reads see as held.
-        let actuated = if pressed {
-            vec![state.clone()]
-        } else {
-            Vec::new()
-        };
+        let actuated = if pressed { vec![state.clone()] } else { Vec::new() };
         let injected = input.inject_frame_input(
             user,
             FrameInput {
@@ -120,10 +113,7 @@ pub extern "C" fn acacia_input_test_world_inject_button(
 /// refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(
-    name_ptr: *const u8,
-    name_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(name_ptr: *const u8, name_len: i32) -> StatusCode {
     // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
     let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
@@ -170,10 +160,7 @@ pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
 /// refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_test_world_load_actions(
-    json_ptr: *const u8,
-    json_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_input_test_world_load_actions(json_ptr: *const u8, json_len: i32) -> StatusCode {
     // SAFETY: C# passes `json_ptr` as `json_len` readable UTF-8 bytes.
     let json = match unsafe { utf8(json_ptr, json_len) } {
         Ok(json) => json,
@@ -186,16 +173,14 @@ pub unsafe extern "C" fn acacia_input_test_world_load_actions(
             return StatusCode::InvalidArgument;
         }
     };
-    write_resource::<InputResource, _>(|input| {
-        match input.prepare_asset_maps("test-world", &config) {
-            Ok(prepared) => {
-                input.apply_prepared_asset_maps(prepared);
-                StatusCode::Ok
-            }
-            Err(error) => {
-                set_last_error(&format!("input asset does not build: {error}"));
-                StatusCode::InvalidArgument
-            }
+    write_resource::<InputResource, _>(|input| match input.prepare_asset_maps("test-world", &config) {
+        Ok(prepared) => {
+            input.apply_prepared_asset_maps(prepared);
+            StatusCode::Ok
+        }
+        Err(error) => {
+            set_last_error(&format!("input asset does not build: {error}"));
+            StatusCode::InvalidArgument
         }
     })
     .unwrap_or_else(|status| {
@@ -215,10 +200,7 @@ pub unsafe extern "C" fn acacia_input_test_world_load_actions(
 /// refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_test_world_hold_keys(
-    names_ptr: *const u8,
-    names_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_input_test_world_hold_keys(names_ptr: *const u8, names_len: i32) -> StatusCode {
     // SAFETY: C# passes `names_ptr` as `names_len` readable UTF-8 bytes.
     let names = match unsafe { utf8(names_ptr, names_len) } {
         Ok(names) => names,

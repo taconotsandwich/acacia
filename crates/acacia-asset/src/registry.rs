@@ -18,10 +18,7 @@ pub struct ImporterBinding {
 }
 
 impl ImporterBinding {
-    pub(crate) fn new(
-        importer_id: impl Into<String>,
-        settings: ImporterSettings,
-    ) -> Result<Self, AssetRegistryError> {
+    pub(crate) fn new(importer_id: impl Into<String>, settings: ImporterSettings) -> Result<Self, AssetRegistryError> {
         let binding = Self {
             importer_id: importer_id.into(),
             settings,
@@ -224,10 +221,7 @@ impl AssetRegistry {
             .lookup(source_id)
             .ok_or_else(|| AssetRegistryError::NotFound(source_id.to_string()))?;
         let source_key = &source.key;
-        if source.importer.is_none()
-            || source_key.scheme() != "project"
-            || source_key.fragment().is_some()
-        {
+        if source.importer.is_none() || source_key.scheme() != "project" || source_key.fragment().is_some() {
             return Err(AssetRegistryError::Import(format!(
                 "asset '{}' is not an importer-owned project source",
                 source.path
@@ -329,11 +323,7 @@ impl AssetRegistry {
         Ok(id)
     }
 
-    pub fn set_output_type(
-        &mut self,
-        id: AssetId,
-        type_name: impl Into<String>,
-    ) -> Result<(), AssetRegistryError> {
+    pub fn set_output_type(&mut self, id: AssetId, type_name: impl Into<String>) -> Result<(), AssetRegistryError> {
         let type_name = validate_registration_type(type_name.into())?;
         let index = self
             .by_id
@@ -356,12 +346,10 @@ impl AssetRegistry {
             .copied()
             .ok_or_else(|| AssetRegistryError::NotFound(id.to_string()))?;
         let entry = &mut self.entries[index];
-        let binding = entry.importer.as_mut().ok_or_else(|| {
-            AssetRegistryError::Import(format!(
-                "asset '{}' is not owned by an importer",
-                entry.path
-            ))
-        })?;
+        let binding = entry
+            .importer
+            .as_mut()
+            .ok_or_else(|| AssetRegistryError::Import(format!("asset '{}' is not owned by an importer", entry.path)))?;
         if binding.importer_id != importer_id {
             return Err(AssetRegistryError::Import(format!(
                 "asset '{}' is owned by importer '{}', not '{}'",
@@ -385,10 +373,7 @@ impl AssetRegistry {
     }
 
     pub fn lookup_by_file_id(&self, file_id: u64) -> Option<AssetId> {
-        self.entries
-            .iter()
-            .find(|e| e.file_id == Some(file_id))
-            .map(|e| e.id)
+        self.entries.iter().find(|e| e.file_id == Some(file_id)).map(|e| e.id)
     }
 
     pub fn all_entries(&self) -> &[RegistryEntry] {
@@ -431,10 +416,7 @@ impl AssetRegistry {
                 ))
             })?;
             let source_key = &source.key;
-            if source_key.scheme() != "project"
-                || source_key.fragment().is_some()
-                || source.importer.is_none()
-            {
+            if source_key.scheme() != "project" || source_key.fragment().is_some() || source.importer.is_none() {
                 return Err(AssetRegistryError::Import(format!(
                     "generated subasset '{}' is not owned by an imported project source",
                     entry.path
@@ -508,18 +490,14 @@ fn update_existing_entry(
             entry.type_name = type_name;
             Ok(())
         }
-        (Some(existing), RegistrationKind::ImportedSource(requested)) => {
-            Err(AssetRegistryError::Import(format!(
-                "asset '{}' is owned by importer '{}', not '{}'",
-                entry.path, existing.importer_id, requested.importer_id
-            )))
-        }
-        (None, RegistrationKind::ImportedSource(requested)) => {
-            Err(AssetRegistryError::Import(format!(
-                "authored asset '{}' cannot be registered as importer-owned by '{}'",
-                entry.path, requested.importer_id
-            )))
-        }
+        (Some(existing), RegistrationKind::ImportedSource(requested)) => Err(AssetRegistryError::Import(format!(
+            "asset '{}' is owned by importer '{}', not '{}'",
+            entry.path, existing.importer_id, requested.importer_id
+        ))),
+        (None, RegistrationKind::ImportedSource(requested)) => Err(AssetRegistryError::Import(format!(
+            "authored asset '{}' cannot be registered as importer-owned by '{}'",
+            entry.path, requested.importer_id
+        ))),
         (Some(existing), _) => Err(AssetRegistryError::Import(format!(
             "importer-owned asset '{}' cannot be registered without importer '{}'",
             entry.path, existing.importer_id

@@ -29,11 +29,7 @@ fn the_2d_view_frames_the_world_at_its_measured_size() {
     if !gpu_ready_or_skip(viewport.gpu_ready()) {
         return;
     }
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut viewport,
-        project.path(),
-    )
-    .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut viewport, project.path()).unwrap();
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
             viewport: Box::new(viewport),
@@ -73,11 +69,7 @@ fn the_asset_preview_frames_a_2d_prefab_only_once_its_size_is_known() {
     let sprite_id = publish_green_sprite(project.path());
     let prefab = "assets/prefabs/marker.acacia";
     std::fs::create_dir_all(project.path().join("assets/prefabs")).unwrap();
-    acacia_node::write_node_file(
-        &project.path().join(prefab),
-        &camera_and_sprite_world(sprite_id),
-    )
-    .unwrap();
+    acacia_node::write_node_file(&project.path().join(prefab), &camera_and_sprite_world(sprite_id)).unwrap();
     let mut session = session_selecting(
         project.path(),
         AssetEntry::new("marker", "marker", "acacia.node.nodeasset", prefab),
@@ -98,8 +90,7 @@ fn the_asset_preview_frames_a_2d_prefab_only_once_its_size_is_known() {
 
     // A frame may be drawn before the sprite has loaded, so tick until one
     // with the sprite in it arrives.
-    let gpu = acacia_rendering_editor::viewport_world::shared_test_gpu()
-        .expect("the renderers run on a GPU");
+    let gpu = acacia_rendering_editor::viewport_world::shared_test_gpu().expect("the renderers run on a GPU");
     let measured = Some(RenderBufferMetrics::new(64, 64, 1.0));
     let deadline = Instant::now() + acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT;
     let mut pixels = Vec::new();
@@ -107,14 +98,8 @@ fn the_asset_preview_frames_a_2d_prefab_only_once_its_size_is_known() {
         let update = tick(&render, &mut session, &dock, None, measured);
         if let Some(frame) = update.surfaces.asset_preview_frame {
             assert_eq!((frame.width, frame.height), (64, 64));
-            let frames = published
-                .consumer()
-                .expect("the Asset Preview published its frames");
-            pixels =
-                acacia_rendering_editor::viewport::test_support::texture_presentation::read_back(
-                    &gpu, &frames,
-                )
-                .1;
+            let frames = published.consumer().expect("the Asset Preview published its frames");
+            pixels = acacia_rendering_editor::viewport::test_support::texture_presentation::read_back(&gpu, &frames).1;
             if green_pixels(&pixels, 64).0 > 0 {
                 break;
             }

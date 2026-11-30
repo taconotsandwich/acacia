@@ -50,21 +50,20 @@ pub extern "C" fn acacia_data_load_ref(asset_id_ptr: IdIn<'_>) -> StatusCode {
 /// Fetch a catalog `.acaciadata` payload and load it under the id's UUID text.
 pub(super) fn load_by_id(asset_id: AssetId) -> StatusCode {
     let id_string = asset_id.uuid().to_string();
-    let payload = match read_resource_optional::<acacia_loader::AssetServer, _>(|server| {
-        server.fetch_raw_bytes(asset_id)
-    }) {
-        Some(Some(Ok(bytes))) => bytes,
-        Some(Some(Err(err))) => {
-            set_last_error(&format!("data asset fetch failed for {id_string}: {err}"));
-            return StatusCode::InternalError;
-        }
-        _ => {
-            set_last_error(&format!(
-                "data asset is not present in the runtime catalog: {id_string}"
-            ));
-            return StatusCode::InternalError;
-        }
-    };
+    let payload =
+        match read_resource_optional::<acacia_loader::AssetServer, _>(|server| server.fetch_raw_bytes(asset_id)) {
+            Some(Some(Ok(bytes))) => bytes,
+            Some(Some(Err(err))) => {
+                set_last_error(&format!("data asset fetch failed for {id_string}: {err}"));
+                return StatusCode::InternalError;
+            }
+            _ => {
+                set_last_error(&format!(
+                    "data asset is not present in the runtime catalog: {id_string}"
+                ));
+                return StatusCode::InternalError;
+            }
+        };
     load_payload(&id_string, &payload)
 }
 
@@ -160,10 +159,7 @@ fn call_managed(operation: &str, call: impl FnOnce() -> i32) -> Result<(), Statu
 /// `message_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_data_report_load_error(
-    message_ptr: *const u8,
-    message_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_data_report_load_error(message_ptr: *const u8, message_len: i32) -> StatusCode {
     // SAFETY: C# passes `message_ptr` as `message_len` readable UTF-8 bytes.
     match unsafe { utf8(message_ptr, message_len) } {
         Ok(message) => {
@@ -182,10 +178,7 @@ pub unsafe extern "C" fn acacia_data_report_load_error(
 /// `asset_id_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_data_evict(
-    asset_id_ptr: *const u8,
-    asset_id_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_data_evict(asset_id_ptr: *const u8, asset_id_len: i32) -> StatusCode {
     // SAFETY: C# passes `asset_id_ptr` as `asset_id_len` readable UTF-8 bytes.
     let asset_id = match unsafe { utf8(asset_id_ptr, asset_id_len) } {
         Ok(asset_id) => asset_id,
@@ -263,10 +256,7 @@ pub unsafe extern "C" fn acacia_data_reload(
     };
 
     match with_world_mut(|world| {
-        let reload_fn = match world
-            .get_resource::<DataDispatcher>()
-            .and_then(|d| d.reload)
-        {
+        let reload_fn = match world.get_resource::<DataDispatcher>().and_then(|d| d.reload) {
             Some(f) => f,
             None => {
                 set_last_error("data dispatcher not initialized");

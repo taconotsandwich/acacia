@@ -121,10 +121,7 @@ impl ScriptTypeMap {
             return Err("network contract ID cannot be zero");
         }
         let staged = self.staged.is_some();
-        let types = self
-            .staged
-            .as_mut()
-            .map_or(&mut self.type_map, |set| &mut set.type_map);
+        let types = self.staged.as_mut().map_or(&mut self.type_map, |set| &mut set.type_map);
         if types
             .iter()
             .any(|(id, info)| *id != script_type && info.network_type_id == network_type)
@@ -145,23 +142,15 @@ impl ScriptTypeMap {
     }
 
     pub fn rpc_methods(&self) -> impl Iterator<Item = crate::script_rpc::ScriptRpcMethod> + '_ {
-        self.type_map
-            .values()
-            .flat_map(|info| info.rpc_methods.iter().copied())
+        self.type_map.values().flat_map(|info| info.rpc_methods.iter().copied())
     }
 
-    pub fn register_rpc(
-        &mut self,
-        method: crate::script_rpc::ScriptRpcMethod,
-    ) -> Result<(), &'static str> {
+    pub fn register_rpc(&mut self, method: crate::script_rpc::ScriptRpcMethod) -> Result<(), &'static str> {
         if !method.is_valid() {
             return Err("invalid script RPC metadata");
         }
         let staged = self.staged.is_some();
-        let types = self
-            .staged
-            .as_mut()
-            .map_or(&mut self.type_map, |set| &mut set.type_map);
+        let types = self.staged.as_mut().map_or(&mut self.type_map, |set| &mut set.type_map);
         if !types.contains_key(&ScriptTypeId(method.script_type)) {
             return Err("script type must be registered before its RPC methods");
         }
@@ -176,12 +165,7 @@ impl ScriptTypeMap {
                 Err("conflicting script RPC method")
             };
         }
-        if types
-            .values()
-            .map(|info| info.rpc_methods.len())
-            .sum::<usize>()
-            >= 4096
-        {
+        if types.values().map(|info| info.rpc_methods.len()).sum::<usize>() >= 4096 {
             return Err("script RPC method capacity exceeded");
         }
         let info = types.get_mut(&ScriptTypeId(method.script_type)).unwrap();
@@ -204,8 +188,7 @@ impl ScriptTypeMap {
         active.len() != candidate.len()
             || active.iter().any(|(script_type_id, info)| {
                 candidate.get(script_type_id).is_none_or(|candidate| {
-                    info.callback_mask != candidate.callback_mask
-                        || info.execution_order != candidate.execution_order
+                    info.callback_mask != candidate.callback_mask || info.execution_order != candidate.execution_order
                 })
             })
     }
@@ -262,9 +245,7 @@ impl ScriptTypeMap {
         if staged.type_map.remove(&script_type_id).is_none() {
             return;
         }
-        staged
-            .script_types
-            .retain(|staged_id| *staged_id != script_type_id);
+        staged.script_types.retain(|staged_id| *staged_id != script_type_id);
         staged.registration_indices.clear();
         for (index, staged_id) in staged.script_types.iter().enumerate() {
             staged.registration_indices.insert(*staged_id, index as u32);
@@ -273,10 +254,7 @@ impl ScriptTypeMap {
 
     /// Snapshot the complete canonical set to validate against paired metadata.
     pub fn registration_snapshot(&self) -> Vec<(ScriptTypeId, String, u64)> {
-        let source = self
-            .staged
-            .as_ref()
-            .map_or(&self.type_map, |staged| &staged.type_map);
+        let source = self.staged.as_ref().map_or(&self.type_map, |staged| &staged.type_map);
         source
             .iter()
             .map(|(type_id, info)| (*type_id, info.name.clone(), info.layout_fingerprint))
@@ -300,10 +278,8 @@ impl ScriptTypeMap {
                 return;
             }
 
-            let (field_blob_size, field_blob_alignment, user_field_size) = self
-                .type_map
-                .get(&script_type_id)
-                .map_or((0, 1, 0), |existing| {
+            let (field_blob_size, field_blob_alignment, user_field_size) =
+                self.type_map.get(&script_type_id).map_or((0, 1, 0), |existing| {
                     (
                         existing.field_blob_size,
                         existing.field_blob_alignment,
@@ -328,9 +304,7 @@ impl ScriptTypeMap {
                 },
             );
             staged.script_types.push(script_type_id);
-            staged
-                .registration_indices
-                .insert(script_type_id, registration_index);
+            staged.registration_indices.insert(script_type_id, registration_index);
         } else if let Some(existing) = self.type_map.get_mut(&script_type_id) {
             let dispatch_changed = existing.callback_mask != callback_mask;
             let active_changed = existing.layout_fingerprint != layout_fingerprint;
@@ -362,8 +336,7 @@ impl ScriptTypeMap {
                 },
             );
             self.script_types.push(script_type_id);
-            self.registration_indices
-                .insert(script_type_id, registration_index);
+            self.registration_indices.insert(script_type_id, registration_index);
             self.bump_dispatch_revision();
             self.advance_active_revision();
         }
@@ -392,9 +365,7 @@ impl ScriptTypeMap {
 
     /// Return the exact woven packet layout fingerprint for a script type.
     pub fn layout_fingerprint(&self, script_type_id: ScriptTypeId) -> Option<u64> {
-        self.type_map
-            .get(&script_type_id)
-            .map(|info| info.layout_fingerprint)
+        self.type_map.get(&script_type_id).map(|info| info.layout_fingerprint)
     }
 
     /// Return true if the given script type has been registered.
@@ -421,17 +392,11 @@ impl ScriptTypeMap {
 
     /// Get the execution order for a registered script type.
     pub fn execution_order(&self, script_type_id: ScriptTypeId) -> i32 {
-        self.type_map
-            .get(&script_type_id)
-            .map_or(0, |i| i.execution_order)
+        self.type_map.get(&script_type_id).map_or(0, |i| i.execution_order)
     }
 
     /// Set the required components for a registered script type.
-    pub fn set_required_components(
-        &mut self,
-        script_type_id: ScriptTypeId,
-        components: Vec<ScriptTypeId>,
-    ) {
+    pub fn set_required_components(&mut self, script_type_id: ScriptTypeId, components: Vec<ScriptTypeId>) {
         if let Some(staged) = self.staged.as_mut() {
             if let Some(info) = staged.type_map.get_mut(&script_type_id) {
                 info.required_components = components;
@@ -459,11 +424,7 @@ impl ScriptTypeMap {
 
     /// Set the native components, by descriptor key, a registered script type
     /// requires.
-    pub fn set_required_native_components(
-        &mut self,
-        script_type_id: ScriptTypeId,
-        components: Vec<String>,
-    ) {
+    pub fn set_required_native_components(&mut self, script_type_id: ScriptTypeId, components: Vec<String>) {
         if let Some(staged) = self.staged.as_mut() {
             if let Some(info) = staged.type_map.get_mut(&script_type_id) {
                 info.required_native_components = components;
@@ -537,10 +498,7 @@ impl ScriptTypeMap {
             return;
         }
         let changed = self.type_map.get_mut(&script_type_id).is_some_and(|info| {
-            if info.field_blob_size == 0
-                && info.field_blob_alignment == 1
-                && info.user_field_size == 0
-            {
+            if info.field_blob_size == 0 && info.field_blob_alignment == 1 && info.user_field_size == 0 {
                 return false;
             }
             info.field_blob_size = 0;

@@ -23,9 +23,8 @@ pub const SHADER_GROUPS: &[ShaderGroup] = &[
 ];
 
 pub fn register(registry: &mut ShaderRegistry) {
-    registry.registries.push((
-        "acacia-render",
-        acacia_render::shader_registry::VARIANT_SETS,
-    ));
+    registry
+        .registries
+        .push(("acacia-render", acacia_render::shader_registry::VARIANT_SETS));
     registry.groups.extend_from_slice(SHADER_GROUPS);
 }

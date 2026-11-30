@@ -5,14 +5,14 @@ use super::{FACE, face_view, shadow_occluder, sun, white};
 use acacia_app::FrameExecution;
 use acacia_ecs::{Active, Entity, With, World};
 use acacia_gpu::api::{
-    BufferDescriptor, CommandEncoderDescriptor, LoadOp, Operations,
-    RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp, TexelCopyBufferInfo,
-    TexelCopyTextureInfo, Texture, TextureViewDescriptor, TextureViewDimension,
+    BufferDescriptor, CommandEncoderDescriptor, LoadOp, Operations, RenderPassDepthStencilAttachment,
+    RenderPassDescriptor, StoreOp, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture, TextureViewDescriptor,
+    TextureViewDimension,
 };
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d,
-    GpuDevice, PipelineCache, SamplerCache, TexelCopyBufferLayout, TextureAspect, TextureDimension,
-    TextureFormat, TextureHandle, TexturePool, TextureStore, TextureUsages,
+    BindGroupStore, BufferPool, BufferStore, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice,
+    PipelineCache, SamplerCache, TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat, TextureHandle,
+    TexturePool, TextureStore, TextureUsages,
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_light3d::{ShadowConfig, ShadowState};
@@ -22,13 +22,7 @@ use acacia_render3d::Camera3D;
 use acacia_shader::ShaderVariantCache;
 use glam::Vec3;
 
-fn seeded_depth(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    size: u32,
-    layers: u32,
-    value: f32,
-) -> TextureHandle {
+fn seeded_depth(gpu: &GpuDevice, textures: &mut TextureStore, size: u32, layers: u32, value: f32) -> TextureHandle {
     let handle = textures.create(
         gpu,
         &acacia_gpu::TextureDescriptor {
@@ -107,11 +101,8 @@ fn depths(gpu: &GpuDevice, texture: &Texture, size: u32, layers: u32) -> Vec<f32
     );
     let submission = gpu.submit(encoder.finish()).unwrap();
     let mut values = Vec::new();
-    pollster::block_on(gpu.map_buffer(
-        &staging,
-        0..staging.size(),
-        Some(submission),
-        |bytes: &[u8]| {
+    pollster::block_on(
+        gpu.map_buffer(&staging, 0..staging.size(), Some(submission), |bytes: &[u8]| {
             for row_bytes in bytes.chunks_exact(row as usize) {
                 values.extend(
                     row_bytes[..(size * 4) as usize]
@@ -121,8 +112,8 @@ fn depths(gpu: &GpuDevice, texture: &Texture, size: u32, layers: u32) -> Vec<f32
                         .map(|v| f32::from_le_bytes(*v)),
                 );
             }
-        },
-    ))
+        }),
+    )
     .unwrap();
     values
 }
@@ -142,15 +133,9 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
         cascade_count: 2,
         ..Default::default()
     };
-    app.world
-        .get_component_mut::<Camera3D>(camera)
-        .unwrap()
-        .clear_mode = CameraClearMode::DontClear;
+    app.world.get_component_mut::<Camera3D>(camera).unwrap().clear_mode = CameraClearMode::DontClear;
     sun(&mut app);
-    let model_layout = app
-        .world
-        .resource::<ShadowDepthPipelineRes>()
-        .model_bg_layout;
+    let model_layout = app.world.resource::<ShadowDepthPipelineRes>().model_bg_layout;
     let shaders = app.world.resource::<ShaderVariantCache>().library().clone();
     let mut buffers = app.world.remove_resource::<BufferStore>().unwrap();
     let pipeline = ShadowDepthPipelineRes::new(
@@ -173,8 +158,7 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
     if !casters {
         app.world.insert_resource(ShadowCasters::default());
     }
-    app.world
-        .insert_resource(MultiviewSupport(if array { 2 } else { 0 }));
+    app.world.insert_resource(MultiviewSupport(if array { 2 } else { 0 }));
 
     let size = if array {
         acacia_material::shadow_feature::cascade_array_resolution(&config, 2)
@@ -182,11 +166,7 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
         config.atlas_size
     };
     let layers = if array { 2 } else { 1 };
-    let name = if array {
-        "shadow_cascades"
-    } else {
-        "shadow_atlas"
-    };
+    let name = if array { "shadow_cascades" } else { "shadow_atlas" };
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
     let mut buffers = app.world.remove_resource::<BufferStore>().unwrap();
     let seed = if casters { 1.0 } else { 0.5 };
@@ -204,13 +184,7 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
         assert!(array);
         graph.add_pass("terrain_layer_contribution", |builder| {
             builder.read_depth("shadow_cascades");
-            builder.write_depth_array_layer(
-                "shadow_cascades",
-                TextureFormat::Depth32Float,
-                size,
-                layers,
-                0,
-            );
+            builder.write_depth_array_layer("shadow_cascades", TextureFormat::Depth32Float, size, layers, 0);
             builder.set_execute(|_, _| {});
         });
     }
@@ -225,14 +199,8 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
     } else {
         graph.set_output(name);
     }
-    let pass_names: Vec<_> = (0..graph.pass_count())
-        .map(|n| graph.pass(n).unwrap().name())
-        .collect();
-    assert!(pass_names.contains(&if array {
-        "shadow_cascades"
-    } else {
-        "shadow_csm"
-    }));
+    let pass_names: Vec<_> = (0..graph.pass_count()).map(|n| graph.pass(n).unwrap().name()).collect();
+    assert!(pass_names.contains(&if array { "shadow_cascades" } else { "shadow_csm" }));
     graph
         .execute_with_world(
             gpu,
@@ -271,9 +239,7 @@ fn shadow_array_first_writer_clears_dont_clear_depth_without_casters() {
         return;
     };
     if !gpu.supports_multiview() || gpu.max_multiview_view_count() < 2 {
-        println!(
-            "directional-array clear requires two-view multiview; atlas remains independently selected"
-        );
+        println!("directional-array clear requires two-view multiview; atlas remains independently selected");
         return;
     }
     let values = shadow_output(&gpu, true, false, false);
@@ -393,15 +359,13 @@ fn packed_albedo_pixel(gpu: &GpuDevice, texture: &Texture, x: u32, y: u32) -> [u
     );
     let submission = gpu.submit(encoder.finish()).unwrap();
     let mut albedo = [0; 4];
-    pollster::block_on(
-        gpu.map_buffer(&staging, 0..8, Some(submission), |bytes: &[u8]| {
-            // gbuffer_pack_albedo stores RG and BA as two packed 16-bit words.
-            // The remaining two words carry GI metadata rather than color.
-            let rg = u16::from_le_bytes([bytes[0], bytes[1]]);
-            let ba = u16::from_le_bytes([bytes[2], bytes[3]]);
-            albedo = [rg as u8, (rg >> 8) as u8, ba as u8, (ba >> 8) as u8];
-        }),
-    )
+    pollster::block_on(gpu.map_buffer(&staging, 0..8, Some(submission), |bytes: &[u8]| {
+        // gbuffer_pack_albedo stores RG and BA as two packed 16-bit words.
+        // The remaining two words carry GI metadata rather than color.
+        let rg = u16::from_le_bytes([bytes[0], bytes[1]]);
+        let ba = u16::from_le_bytes([bytes[2], bytes[3]]);
+        albedo = [rg as u8, (rg >> 8) as u8, ba as u8, (ba >> 8) as u8];
+    }))
     .unwrap();
     albedo
 }
@@ -422,12 +386,8 @@ fn receiver_sample(
         frame.submitted_entities
     );
     let textures = app.world.resource::<TextureStore>();
-    let depth = depths(
-        gpu,
-        textures.texture(frame.depth).unwrap(),
-        super::super::SIZE,
-        1,
-    )[(32 * super::super::SIZE + 32) as usize];
+    let depth = depths(gpu, textures.texture(frame.depth).unwrap(), super::super::SIZE, 1)
+        [(32 * super::super::SIZE + 32) as usize];
     let albedo = packed_albedo_pixel(gpu, textures.texture(frame.albedo).unwrap(), 32, 32);
     println!(
         "receiver witness: submitted={}, clears_depth={}, depth={depth}, albedo={albedo:?}",
@@ -448,9 +408,7 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
 
     let mut receivers = Vec::new();
     app.world
-        .query_each::<Entity, Active, (With<acacia_render3d::MeshRenderer3D>,)>(|entity| {
-            receivers.push(entity)
-        });
+        .query_each::<Entity, Active, (With<acacia_render3d::MeshRenderer3D>,)>(|entity| receivers.push(entity));
     assert_eq!(receivers.len(), 1, "the existing receiver mesh");
     let receiver = receivers[0];
     let frames = Arc::new(Mutex::new(Vec::new()));
@@ -458,19 +416,13 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
         .resource_mut::<acacia_render::RenderPipeline>()
         .add_feature(Box::new(ReceiverObserver(frames.clone())));
     let lit = pixel(&render(&mut app, &target, &gpu), 32);
-    assert!(
-        lit[1] >= 128 && lit[3] == 255,
-        "positive lit receiver: {lit:?}"
-    );
+    assert!(lit[1] >= 128 && lit[3] == 255, "positive lit receiver: {lit:?}");
 
     let (lit_depth, lit_albedo, lit_clears_depth) = receiver_sample(&app, &gpu, &frames, receiver);
     assert!(lit_clears_depth);
     assert!(lit_depth.is_finite() && lit_depth > 0.0 && lit_depth < 1.0);
     assert!(lit_albedo[..3].iter().all(|channel| *channel >= 128));
-    app.world
-        .get_component_mut::<Camera3D>(camera)
-        .unwrap()
-        .clear_mode = CameraClearMode::DontClear;
+    app.world.get_component_mut::<Camera3D>(camera).unwrap().clear_mode = CameraClearMode::DontClear;
 
     let no_caster = pixel(&render(&mut app, &target, &gpu), 32);
     let (held_depth, held_albedo, clears_depth) = receiver_sample(&app, &gpu, &frames, receiver);
@@ -489,10 +441,7 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
     }
     let redrawn = pixel(&render(&mut app, &target, &gpu), 32);
     let (_, redrawn_albedo, clears_depth) = receiver_sample(&app, &gpu, &frames, receiver);
-    assert!(
-        !clears_depth,
-        "only the fixture's ordinary-depth pass clears"
-    );
+    assert!(!clears_depth, "only the fixture's ordinary-depth pass clears");
     assert_eq!(redrawn_albedo, lit_albedo);
     assert!(
         redrawn.iter().zip(lit).all(|(a, b)| a.abs_diff(b) <= 8),

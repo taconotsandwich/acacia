@@ -35,13 +35,9 @@ fn program_budget_refuses_before_validation_allocation_or_asset_resolution() {
         memory.set_limit(category, 0).unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
-                graph.prepare(
-                    &memory,
-                    None,
-                    48_000,
-                    SourceGraphOptions::default(),
-                    |_| panic!("asset lookup before admission")
-                ),
+                graph.prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| panic!(
+                    "asset lookup before admission"
+                )),
                 Err(AudioError::MemoryBudget { .. })
             ));
         });
@@ -106,10 +102,7 @@ fn program_budget_covers_sparse_dense_and_maximum_name_storage() {
             },
         );
         for input in 0..64 {
-            dense.connect(
-                GraphPin::new(input, "audio"),
-                GraphPin::new(id, format!("in_{input}")),
-            );
+            dense.connect(GraphPin::new(input, "audio"), GraphPin::new(id, format!("in_{input}")));
         }
     }
     dense.outputs[0].source = GraphPin::new(127, "audio");
@@ -137,10 +130,7 @@ fn program_budget_covers_sparse_dense_and_maximum_name_storage() {
         );
     }
     for id in 0..64 {
-        named.output(
-            format!("{id:04}{}", "z".repeat(124)),
-            GraphPin::new(id, "audio"),
-        );
+        named.output(format!("{id:04}{}", "z".repeat(124)), GraphPin::new(id, "audio"));
     }
     named.outputs[0].name = "audio".into();
     measure_program(&named, &clip);
@@ -162,13 +152,7 @@ fn program_budget_covers_effect_recipes_pins_and_impulse_references() {
             parameters: vec![(0, 0.5.into()); 64],
             bypass: false,
         };
-        graph.node(
-            id,
-            SourceGraphNodeKind::Effect {
-                effect,
-                channels: 1,
-            },
-        );
+        graph.node(id, SourceGraphNodeKind::Effect { effect, channels: 1 });
         graph.connect(GraphPin::new(id - 1, "audio"), GraphPin::new(id, "audio"));
     }
     graph.outputs[0].source = GraphPin::new(511, "audio");
@@ -194,14 +178,10 @@ fn program_owner_survives_renderers_captures_and_separate_runtime_budgets() {
     let owner = AudioMemory::default();
     let runtime = AudioMemory::default();
     let graph = definition
-        .prepare(&owner, None, 48_000, SourceGraphOptions::default(), |_| {
-            None
-        })
+        .prepare(&owner, None, 48_000, SourceGraphOptions::default(), |_| None)
         .unwrap();
     let bytes = owner.usage(None).reserved_bytes;
-    let renderer = graph
-        .instantiate(&runtime, |_, _, _, _| unreachable!())
-        .unwrap();
+    let renderer = graph.instantiate(&runtime, |_, _, _, _| unreachable!()).unwrap();
     let capture = Arc::clone(&renderer.recording_assets);
     drop(graph);
     assert_eq!(owner.usage(None).reserved_bytes, bytes);
@@ -218,39 +198,25 @@ fn failed_program_preparation_releases_headroom_and_keeps_existing_programs() {
     let mut definition = definition(12);
     let memory = AudioMemory::default();
     let graph = definition
-        .prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| {
-            None
-        })
+        .prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| None)
         .unwrap();
     let bytes = memory.usage(None).reserved_bytes;
     memory.set_limit(None, bytes).unwrap();
     assert!(matches!(
-        definition.prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| {
-            None
-        }),
+        definition.prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| { None }),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     memory.set_limit(None, u64::MAX).unwrap();
     definition.outputs[0].source.pin = "missing".into();
     assert!(matches!(
-        definition.prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| {
-            None
-        }),
+        definition.prepare(&memory, None, 48_000, SourceGraphOptions::default(), |_| { None }),
         Err(AudioError::InvalidGraph(_))
     ));
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     let other = AudioMemory::default();
-    let mut renderer = graph
-        .instantiate(&other, |_, _, _, _| unreachable!())
-        .unwrap();
-    assert!(
-        renderer
-            .sample(1, 1.0)
-            .0
-            .iter()
-            .all(|sample| sample.is_finite())
-    );
+    let mut renderer = graph.instantiate(&other, |_, _, _, _| unreachable!()).unwrap();
+    assert!(renderer.sample(1, 1.0).0.iter().all(|sample| sample.is_finite()));
     drop(renderer);
     drop(graph);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

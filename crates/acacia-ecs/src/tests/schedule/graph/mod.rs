@@ -63,8 +63,7 @@ fn self_extra_edge_fails_closed() {
 fn cyclic_extra_edges_fail_closed() {
     let first = Access::new();
     let second = Access::new();
-    let _ =
-        SystemGraph::build_with_extra_edges(&[&first, &second], &[false, false], &[(0, 1), (1, 0)]);
+    let _ = SystemGraph::build_with_extra_edges(&[&first, &second], &[false, false], &[(0, 1), (1, 0)]);
 }
 
 #[test]

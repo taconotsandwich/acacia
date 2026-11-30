@@ -5,16 +5,13 @@ use bytemuck::Zeroable;
 
 use crate::components::MaterialId;
 use crate::instance_buffer::InstanceData;
-use crate::static_instances::{
-    InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
-};
+use crate::static_instances::{InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner};
 
 fn instances(count: usize) -> Vec<InstanceData> {
     (0..count)
         .map(|index| {
             let mut instance = InstanceData::zeroed();
-            instance.model_matrix =
-                glam::Mat4::from_translation(glam::Vec3::X * index as f32).to_cols_array_2d();
+            instance.model_matrix = glam::Mat4::from_translation(glam::Vec3::X * index as f32).to_cols_array_2d();
             instance
         })
         .collect()
@@ -46,21 +43,14 @@ fn insert_queues_one_upload_and_replace_queues_another() {
 
     batches.insert(owner(0), instances(3), vec![batch(0, 3)]);
     assert_eq!(batches.pending_upload_count(), 1);
-    assert_eq!(
-        batches.draws().count(),
-        0,
-        "nothing draws before its upload"
-    );
+    assert_eq!(batches.draws().count(), 0, "nothing draws before its upload");
 
     let uploaded = batches.take_pending();
     assert_eq!(uploaded.len(), 1);
     assert_eq!(uploaded[0].0, owner(0));
     assert_eq!(uploaded[0].1.len(), 3);
     assert_eq!(batches.pending_upload_count(), 0);
-    assert!(
-        batches.take_pending().is_empty(),
-        "one insert is one upload"
-    );
+    assert!(batches.take_pending().is_empty(), "one insert is one upload");
 
     // Two replacements before the next upload send only the latest instances.
     batches.insert(owner(0), instances(1), vec![batch(0, 1)]);
@@ -89,10 +79,7 @@ fn remove_frees_the_owner_entry() {
     let uploaded = batches.take_pending();
     assert_eq!(uploaded.len(), 1);
     assert_eq!(uploaded[0].0, owner(1));
-    assert!(
-        !batches.remove(owner(0)),
-        "a removed owner has no entry left"
-    );
+    assert!(!batches.remove(owner(0)), "a removed owner has no entry left");
 }
 
 #[test]
@@ -115,10 +102,7 @@ fn baked_row_changes_and_evictions_replace_static_metadata_in_the_current_upload
     let mut records = instances(1);
     records[0].entity_index = 7;
     let mut geometry = acacia_mesh::cube_mesh();
-    geometry.uv_sets = vec![
-        geometry.uvs.clone(),
-        vec![[0.25, 0.75]; geometry.vertex_count()],
-    ];
+    geometry.uv_sets = vec![geometry.uvs.clone(), vec![[0.25, 0.75]; geometry.vertex_count()]];
     let draw = batch(0, 1);
     draw.mesh.set_loading();
     draw.mesh.set_loaded(geometry);

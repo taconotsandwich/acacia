@@ -1,12 +1,11 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    ActionBinding, ActionDisposition, CatalogCompleteness, CatalogProjection, EvidenceDefinitionId,
-    MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId,
-    OracleIndependence, OracleStrength, ProjectionBindingKind, ProjectionBuildError,
-    ProjectionCacheError, ProjectionInput, ProjectionInputKind, RequiredEvidence, Requirement,
-    RequirementCriticality, RequirementId, SourceAuthority, SourceDisposition, SourceProvenance,
-    SourceUse, ValidationCatalog, VerificationBoundary, VerifierCommand, VerifierStepBinding,
+    ActionBinding, ActionDisposition, CatalogCompleteness, CatalogProjection, EvidenceDefinitionId, MutationId,
+    NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength,
+    ProjectionBindingKind, ProjectionBuildError, ProjectionCacheError, ProjectionInput, ProjectionInputKind,
+    RequiredEvidence, Requirement, RequirementCriticality, RequirementId, SourceAuthority, SourceDisposition,
+    SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary, VerifierCommand, VerifierStepBinding,
 };
 
 const STEP_ID: &str = "fast.runtime-contract";
@@ -14,8 +13,7 @@ const STEP_ID: &str = "fast.runtime-contract";
 #[test]
 fn projection_derives_verifier_and_action_coverage_from_catalog_evidence() {
     let catalog = catalog();
-    let projection =
-        CatalogProjection::build(&catalog, vec![step_binding()], vec![action_binding()]).unwrap();
+    let projection = CatalogProjection::build(&catalog, vec![step_binding()], vec![action_binding()]).unwrap();
     let host_id = evidence_id("evidence.runtime.host");
     let host = &projection.evidence()[&host_id];
     assert_eq!(host.requirement_id, requirement_id());
@@ -33,22 +31,14 @@ fn projection_derives_verifier_and_action_coverage_from_catalog_evidence() {
         ]
     );
     assert_eq!(
-        step.inputs
-            .iter()
-            .map(|input| input.name.as_str())
-            .collect::<Vec<_>>(),
+        step.inputs.iter().map(|input| input.name.as_str()).collect::<Vec<_>>(),
         vec!["fixture", "source"]
     );
-    projection
-        .require_reusable_cache(&step.cache_record())
-        .unwrap();
+    projection.require_reusable_cache(&step.cache_record()).unwrap();
 
     let action = projection.action("runtime.enter-play").unwrap();
     assert_eq!(action.disposition, ActionDisposition::Covered);
-    assert_eq!(
-        action.evidence_ids,
-        vec![evidence_id("evidence.runtime.host")]
-    );
+    assert_eq!(action.evidence_ids, vec![evidence_id("evidence.runtime.host")]);
     assert_eq!(action.requirement_ids, vec![requirement_id()]);
 }
 
@@ -78,8 +68,7 @@ fn actions_cannot_reference_unknown_evidence() {
         evidence_ids: vec![unknown.clone()],
     };
 
-    let error =
-        CatalogProjection::build(&catalog(), vec![step_binding()], vec![action]).unwrap_err();
+    let error = CatalogProjection::build(&catalog(), vec![step_binding()], vec![action]).unwrap_err();
     assert_eq!(
         error,
         ProjectionBuildError::UnknownEvidence {
@@ -110,19 +99,10 @@ fn deferred_and_not_implemented_actions_remain_explicit_without_fake_evidence() 
         ActionDisposition::Deferred
     );
     assert_eq!(
-        projection
-            .action("runtime.not-implemented")
-            .unwrap()
-            .disposition,
+        projection.action("runtime.not-implemented").unwrap().disposition,
         ActionDisposition::NotImplemented
     );
-    assert!(
-        projection
-            .action("runtime.deferred")
-            .unwrap()
-            .evidence_ids
-            .is_empty()
-    );
+    assert!(projection.action("runtime.deferred").unwrap().evidence_ids.is_empty());
 }
 
 #[test]
@@ -132,8 +112,7 @@ fn not_implemented_action_cannot_claim_neighboring_evidence() {
         disposition: ActionDisposition::NotImplemented,
         evidence_ids: vec![evidence_id("evidence.runtime.host")],
     };
-    let error =
-        CatalogProjection::build(&catalog(), vec![step_binding()], vec![action]).unwrap_err();
+    let error = CatalogProjection::build(&catalog(), vec![step_binding()], vec![action]).unwrap_err();
     assert_eq!(
         error,
         ProjectionBuildError::ActionDispositionEvidenceMismatch {
@@ -271,15 +250,13 @@ fn oracle_policy_changes_reject_previously_recorded_cache_evidence() {
 #[test]
 fn negative_control_policy_is_bound_into_projected_evidence() {
     let mut initial_catalog = catalog();
-    initial_catalog.requirements[0]
-        .negative_controls
-        .push(NegativeControl {
-            id: NegativeControlId::parse("runtime.illegal-transition").unwrap(),
-            oracle_id: oracle_id("runtime-reference"),
-            mutation_id: MutationId::parse("runtime.inject-illegal-transition").unwrap(),
-            mutation: "Inject a transition forbidden by the reference model.".to_owned(),
-            expected_detection: "The reference model rejects the transition.".to_owned(),
-        });
+    initial_catalog.requirements[0].negative_controls.push(NegativeControl {
+        id: NegativeControlId::parse("runtime.illegal-transition").unwrap(),
+        oracle_id: oracle_id("runtime-reference"),
+        mutation_id: MutationId::parse("runtime.inject-illegal-transition").unwrap(),
+        mutation: "Inject a transition forbidden by the reference model.".to_owned(),
+        expected_detection: "The reference model rejects the transition.".to_owned(),
+    });
     let initial = CatalogProjection::build(&initial_catalog, vec![step_binding()], vec![]).unwrap();
     let initial_policy = initial.evidence()[&evidence_id("evidence.runtime.host")]
         .policy_digest
@@ -321,12 +298,9 @@ fn reference_order_does_not_create_a_false_cache_miss() {
     let mut reordered = step_binding();
     reordered.evidence_ids.reverse();
     reordered.inputs.reverse();
-    let reordered_projection =
-        CatalogProjection::build(&catalog(), vec![reordered], vec![]).unwrap();
+    let reordered_projection = CatalogProjection::build(&catalog(), vec![reordered], vec![]).unwrap();
 
-    reordered_projection
-        .require_reusable_cache(&record)
-        .unwrap();
+    reordered_projection.require_reusable_cache(&record).unwrap();
 }
 
 #[test]
@@ -352,8 +326,7 @@ fn catalog() -> ValidationCatalog {
         },
         requirements: vec![Requirement {
             id: requirement_id(),
-            statement: "Runtime transitions follow the independently modeled state machine."
-                .to_owned(),
+            statement: "Runtime transitions follow the independently modeled state machine.".to_owned(),
             criticality: RequirementCriticality::Required,
             sources: vec![SourceProvenance {
                 origin: "repository".to_owned(),

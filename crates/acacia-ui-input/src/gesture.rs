@@ -14,9 +14,7 @@
 //! one role: once it pans it can no longer tap, and a pinch forming out of two
 //! contacts cancels the pan one of them had already started.
 
-use acacia_ui_api::{
-    UiActionPayloadData, UiActionPinch, UiPointerButton, UiPointerId, UiPointerType,
-};
+use acacia_ui_api::{UiActionPayloadData, UiActionPinch, UiPointerButton, UiPointerId, UiPointerType};
 use acacia_ui_style::TouchActionPermissions;
 
 use super::frame::RoutedFrame;
@@ -84,9 +82,7 @@ fn open_contacts(state: &MountedUiInstance, frame: &RoutedFrame<'_>, gestures: &
         else {
             continue;
         };
-        gestures
-            .contacts
-            .retain(|contact| contact.pointer != pointer.pointer);
+        gestures.contacts.retain(|contact| contact.pointer != pointer.pointer);
         gestures.contacts.push(Contact {
             disclosure: frame
                 .position(pointer.pointer)
@@ -153,17 +149,8 @@ fn update_pinch(
         for pointer in pinch.pointers {
             gestures.commit(pointer, ContactRole::Pinching);
         }
-        if gestures
-            .pan
-            .is_some_and(|pan| pinch.pointers.contains(&pan.pointer))
-        {
-            finish_pan(
-                state,
-                stream.as_deref_mut(),
-                frame,
-                gestures,
-                UiEventPhase::Cancel,
-            );
+        if gestures.pan.is_some_and(|pan| pinch.pointers.contains(&pan.pointer)) {
+            finish_pan(state, stream.as_deref_mut(), frame, gestures, UiEventPhase::Cancel);
         }
         publish(
             stream,
@@ -267,9 +254,7 @@ fn update_pan(
         finish_pan(state, stream, frame, gestures, UiEventPhase::Cancel);
         return Panned::Nothing;
     }
-    let held = gestures
-        .contact(pan.pointer)
-        .filter(|_| frame.is_held(pan.pointer));
+    let held = gestures.contact(pan.pointer).filter(|_| frame.is_held(pan.pointer));
     let (Some(contact), Some(pointer)) = (held, frame.pointer(pan.pointer)) else {
         finish_pan(state, stream, frame, gestures, UiEventPhase::End);
         return Panned::Lifted;

@@ -6,9 +6,7 @@ fn nativeaot_project_paths_are_canonical_and_accepted_by_external_tools() {
     let path = directory.path().join("Game.csproj");
     std::fs::write(&path, "<Project />").unwrap();
     let canonical = path.canonicalize().unwrap();
-    let resolved = NativeAotBuilder::new(&canonical)
-        .resolved_project_path()
-        .unwrap();
+    let resolved = NativeAotBuilder::new(&canonical).resolved_project_path().unwrap();
     assert!(resolved.is_absolute());
     assert_eq!(std::fs::read(&resolved).unwrap(), b"<Project />");
     #[cfg(windows)]
@@ -66,10 +64,7 @@ fn native_lib_name_for_ios_is_static_archive() {
 fn builder_project_not_found() {
     let builder = NativeAotBuilder::new("/nonexistent/project.csproj");
     let result = builder.build();
-    assert!(matches!(
-        result.unwrap_err(),
-        NativeAotError::ProjectNotFound(_)
-    ));
+    assert!(matches!(result.unwrap_err(), NativeAotError::ProjectNotFound(_)));
 }
 
 #[test]
@@ -110,10 +105,7 @@ fn canceled_incremental_build_does_not_report_a_cached_success() {
     let Err(NativeAotError::DotnetSdk(DotnetSdkError::Process(error))) = result else {
         panic!("expired budget reported a cached success: {result:?}");
     };
-    assert_eq!(
-        error.kind,
-        acacia_process_supervisor::ProcessRunErrorKind::Deadline
-    );
+    assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Deadline);
 }
 
 #[cfg(unix)]
@@ -129,11 +121,7 @@ fn source_generator_build_obeys_cancellation_after_it_starts() {
     let directory = tempfile::tempdir().unwrap();
     let generator = directory.path().join("SourceGenerator");
     std::fs::create_dir(&generator).unwrap();
-    std::fs::write(
-        generator.join("Acacia.SourceGenerator.csproj"),
-        "<Project />",
-    )
-    .unwrap();
+    std::fs::write(generator.join("Acacia.SourceGenerator.csproj"), "<Project />").unwrap();
     let executable = directory.path().join("dotnet");
     crate::test_executable::write_executable(
         &executable,
@@ -161,19 +149,13 @@ fn source_generator_build_obeys_cancellation_after_it_starts() {
         std::fs::read_to_string(started)
     });
     let result = ensure_source_generator_dll(directory.path(), &sdk, &control);
-    let arguments = signal
-        .join()
-        .unwrap()
-        .expect("source generator command started");
+    let arguments = signal.join().unwrap().expect("source generator command started");
     assert!(arguments.starts_with("build\n"), "{arguments}");
     assert!(arguments.contains("Acacia.SourceGenerator.csproj\n"));
     let Err(NativeAotError::Process(error)) = result else {
         panic!("{result:?}")
     };
-    assert_eq!(
-        error.kind,
-        acacia_process_supervisor::ProcessRunErrorKind::Canceled
-    );
+    assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Canceled);
     assert!(error.cleanup_complete, "{error}");
 }
 
@@ -191,8 +173,5 @@ fn nativeaot_path_prepends_preserve_the_private_command_path() {
         .find(|(name, _)| *name == OsStr::new("PATH"))
         .and_then(|(_, value)| value)
         .expect("PATH remains explicitly configured");
-    assert_eq!(
-        std::env::split_paths(configured).collect::<Vec<_>>(),
-        [ndk, private]
-    );
+    assert_eq!(std::env::split_paths(configured).collect::<Vec<_>>(), [ndk, private]);
 }

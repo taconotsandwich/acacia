@@ -1,6 +1,5 @@
 use crate::{
-    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, TextureFormat, TextureFormatFeatures,
-    TextureUsages,
+    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, TextureFormat, TextureFormatFeatures, TextureUsages,
 };
 
 mod policy;

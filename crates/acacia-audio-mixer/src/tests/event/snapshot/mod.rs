@@ -38,23 +38,14 @@ fn cutoff(mix: &BlendedMix) -> &EffectParamMix {
 
 #[test]
 fn higher_priority_wins_regardless_of_activation_order() {
-    let snapshots = [
-        snapshot("Pause", 10, -12.0, 400.0),
-        snapshot("Combat", 5, -3.0, 4000.0),
-    ];
-    let mix = blend(
-        &[active("Pause", 1.0, 1), active("Combat", 1.0, 2)],
-        &snapshots,
-    );
+    let snapshots = [snapshot("Pause", 10, -12.0, 400.0), snapshot("Combat", 5, -3.0, 4000.0)];
+    let mix = blend(&[active("Pause", 1.0, 1), active("Combat", 1.0, 2)], &snapshots);
     assert_eq!(music_db(&mix), -12.0);
     assert_eq!(cutoff(&mix).value, 400.0);
     assert_eq!(cutoff(&mix).weight, 1.0);
 
     // Half of Pause leaves the other half to Combat, as the mixer lays them.
-    let mix = blend(
-        &[active("Pause", 0.5, 1), active("Combat", 1.0, 2)],
-        &snapshots,
-    );
+    let mix = blend(&[active("Pause", 0.5, 1), active("Combat", 1.0, 2)], &snapshots);
     assert_eq!(music_db(&mix), -7.5);
     assert_eq!(cutoff(&mix).value, 2200.0);
     assert_eq!(cutoff(&mix).weight, 1.0);
@@ -62,28 +53,16 @@ fn higher_priority_wins_regardless_of_activation_order() {
 
 #[test]
 fn equal_priority_blends_in_activation_order() {
-    let snapshots = [
-        snapshot("Cave", 5, -6.0, 800.0),
-        snapshot("Rain", 5, -2.0, 2000.0),
-    ];
-    let mix = blend(
-        &[active("Rain", 1.0, 2), active("Cave", 1.0, 1)],
-        &snapshots,
-    );
+    let snapshots = [snapshot("Cave", 5, -6.0, 800.0), snapshot("Rain", 5, -2.0, 2000.0)];
+    let mix = blend(&[active("Rain", 1.0, 2), active("Cave", 1.0, 1)], &snapshots);
     assert_eq!(music_db(&mix), -2.0);
     assert_eq!(cutoff(&mix).value, 2000.0);
 }
 
 #[test]
 fn a_partial_winner_leaves_the_rest_to_the_snapshots_below() {
-    let snapshots = [
-        snapshot("Cave", 5, -6.0, 800.0),
-        snapshot("Rain", 5, -2.0, 2000.0),
-    ];
-    let mix = blend(
-        &[active("Cave", 1.0, 1), active("Rain", 0.5, 2)],
-        &snapshots,
-    );
+    let snapshots = [snapshot("Cave", 5, -6.0, 800.0), snapshot("Rain", 5, -2.0, 2000.0)];
+    let mix = blend(&[active("Cave", 1.0, 1), active("Rain", 0.5, 2)], &snapshots);
     assert!((music_db(&mix) - -4.0).abs() < 1e-6);
     let cutoff = cutoff(&mix);
     assert_eq!(cutoff.weight, 1.0);
@@ -99,10 +78,7 @@ fn a_partial_winner_leaves_the_rest_to_the_snapshots_below() {
 
 #[test]
 fn deactivation_removes_the_contribution() {
-    let snapshots = [
-        snapshot("Pause", 10, -12.0, 400.0),
-        snapshot("Combat", 5, -3.0, 4000.0),
-    ];
+    let snapshots = [snapshot("Pause", 10, -12.0, 400.0), snapshot("Combat", 5, -3.0, 4000.0)];
     let both = [active("Combat", 1.0, 1), active("Pause", 1.0, 2)];
     assert_eq!(music_db(&blend(&both, &snapshots)), -12.0);
 

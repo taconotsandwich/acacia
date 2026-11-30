@@ -4,8 +4,8 @@ use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
 use super::{
-    TileAnimationFrame, TileDef, TiledTileset, TilesetImage, image_collection_error,
-    normalize_grid, validate_v1_version,
+    TileAnimationFrame, TileDef, TiledTileset, TilesetImage, image_collection_error, normalize_grid,
+    validate_v1_version,
 };
 use crate::tiled_map::TiledParseError;
 use crate::tiled_object::PropertyValue;
@@ -26,9 +26,7 @@ pub(super) fn parse_str(xml: &str) -> Result<TiledTileset, TiledParseError> {
                 return finish(&mut tileset, None, Vec::new(), BTreeMap::new());
             }
             Ok(Event::Eof) => {
-                return Err(TiledParseError::MissingField(
-                    "<tileset> element".to_string(),
-                ));
+                return Err(TiledParseError::MissingField("<tileset> element".to_string()));
             }
             Err(error) => return Err(TiledParseError::Xml(error.to_string())),
             _ => {}
@@ -82,10 +80,7 @@ fn parse_element_contents(
     finish(tileset, image, tiles, properties)
 }
 
-fn parse_attributes(
-    start: &BytesStart<'_>,
-    require_version: bool,
-) -> Result<TiledTileset, TiledParseError> {
+fn parse_attributes(start: &BytesStart<'_>, require_version: bool) -> Result<TiledTileset, TiledParseError> {
     let mut version = None;
     let mut name = String::new();
     let mut tile_width = 0;
@@ -114,8 +109,7 @@ fn parse_attributes(
     }
 
     if require_version {
-        let version =
-            version.ok_or_else(|| TiledParseError::MissingField("tileset.version".to_string()))?;
+        let version = version.ok_or_else(|| TiledParseError::MissingField("tileset.version".to_string()))?;
         validate_v1_version("tileset.version", &version)?;
     }
 
@@ -151,9 +145,7 @@ fn finish(
         }
     })?;
     if image.source.is_empty() {
-        return Err(TiledParseError::MissingField(
-            "tileset.image source".to_string(),
-        ));
+        return Err(TiledParseError::MissingField("tileset.image source".to_string()));
     }
 
     tileset.image = image;
@@ -181,11 +173,7 @@ fn parse_image_attributes(start: &BytesStart<'_>) -> Result<TilesetImage, TiledP
         }
     }
 
-    Ok(TilesetImage {
-        source,
-        width,
-        height,
-    })
+    Ok(TilesetImage { source, width, height })
 }
 
 fn parse_empty_tile(start: &BytesStart<'_>) -> Result<TileDef, TiledParseError> {
@@ -199,10 +187,7 @@ fn parse_empty_tile(start: &BytesStart<'_>) -> Result<TileDef, TiledParseError> 
     })
 }
 
-fn parse_tile(
-    reader: &mut Reader<&[u8]>,
-    start: &BytesStart<'_>,
-) -> Result<TileDef, TiledParseError> {
+fn parse_tile(reader: &mut Reader<&[u8]>, start: &BytesStart<'_>) -> Result<TileDef, TiledParseError> {
     let (id, class) = parse_tile_attributes(start)?;
     let mut collision = Vec::new();
     let mut properties = BTreeMap::new();
@@ -222,9 +207,7 @@ fn parse_tile(
             }
             Ok(Event::End(ref element)) if element.name().as_ref() == "tile" => break,
             Ok(Event::Eof) => {
-                return Err(TiledParseError::Xml(
-                    "unexpected end of file inside <tile>".to_string(),
-                ));
+                return Err(TiledParseError::Xml("unexpected end of file inside <tile>".to_string()));
             }
             Err(error) => return Err(TiledParseError::Xml(error.to_string())),
             _ => {}
@@ -285,12 +268,9 @@ fn parse_frame(start: &BytesStart<'_>) -> Result<TileAnimationFrame, TiledParseE
     }
 
     Ok(TileAnimationFrame {
-        tile_id: tile_id.ok_or_else(|| {
-            TiledParseError::MissingField("tile.animation.frame.tileid".to_string())
-        })?,
-        duration_ms: duration_ms.ok_or_else(|| {
-            TiledParseError::MissingField("tile.animation.frame.duration".to_string())
-        })?,
+        tile_id: tile_id.ok_or_else(|| TiledParseError::MissingField("tile.animation.frame.tileid".to_string()))?,
+        duration_ms: duration_ms
+            .ok_or_else(|| TiledParseError::MissingField("tile.animation.frame.duration".to_string()))?,
     })
 }
 

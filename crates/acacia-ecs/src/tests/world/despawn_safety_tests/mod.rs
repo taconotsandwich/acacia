@@ -113,14 +113,8 @@ fn despawn_drop_panic_completes_all_columns_and_swapped_metadata() {
     assert_eq!(swapped_a_drops.load(Ordering::SeqCst), 0);
     assert_eq!(swapped_b_drops.load(Ordering::SeqCst), 0);
     assert_active_matches_nonempty(&world);
-    assert_eq!(
-        world.get_component::<ColumnA>(swapped).expect("A").value,
-        21
-    );
-    assert_eq!(
-        world.get_component::<ColumnB>(swapped).expect("B").value,
-        22
-    );
+    assert_eq!(world.get_component::<ColumnA>(swapped).expect("A").value, 21);
+    assert_eq!(world.get_component::<ColumnB>(swapped).expect("B").value, 22);
     assert!(!world.despawn_in_progress.contains(&removed));
 
     let recycled = world.spawn();
@@ -159,12 +153,7 @@ fn despawn_extra_drop_panic_cleans_every_multi_instance_type() {
     assert_eq!(base_b_drops.load(Ordering::SeqCst), 1);
     assert_eq!(extra_b_drops.load(Ordering::SeqCst), 1);
     assert_active_matches_nonempty(&world);
-    assert!(
-        world
-            .multi_instance_map()
-            .entity_base_types(entity)
-            .is_empty()
-    );
+    assert!(world.multi_instance_map().entity_base_types(entity).is_empty());
     assert_eq!(
         world
             .multi_instance_map()

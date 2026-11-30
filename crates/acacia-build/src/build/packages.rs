@@ -76,9 +76,7 @@ fn install_project_packages(project_dir: &Path, control: &PackageControl) -> Res
     control.check().map_err(pkg_err)?;
     let manifest = ProjectManifest::load(project_dir)?;
     let overrides = LocalOverrides::load(project_dir).map_err(pkg_err)?;
-    let cache = GitCache::new()
-        .map_err(pkg_err)?
-        .with_control(control.clone());
+    let cache = GitCache::new().map_err(pkg_err)?.with_control(control.clone());
 
     let lockfile_path = project_dir.join("packages.lock");
     let lockfile = if lockfile_path.exists() {
@@ -98,9 +96,7 @@ fn install_project_packages(project_dir: &Path, control: &PackageControl) -> Res
         let mut staged = tempfile::NamedTempFile::new_in(project_dir)?;
         staged.write_all(toml_str.as_bytes())?;
         control.check().map_err(pkg_err)?;
-        staged
-            .persist(&lockfile_path)
-            .map_err(|error| error.error)?;
+        staged.persist(&lockfile_path).map_err(|error| error.error)?;
         eprintln!("created packages.lock");
         lockfile
     };
@@ -113,8 +109,7 @@ fn install_project_packages(project_dir: &Path, control: &PackageControl) -> Res
             eprintln!("  {} (local override, skipping)", entry.name);
             continue;
         }
-        if let Some(warning) = acacia_pkg::registry::check_trust_warning(&entry.name, &entry.source)
-        {
+        if let Some(warning) = acacia_pkg::registry::check_trust_warning(&entry.name, &entry.source) {
             eprintln!("  {warning}");
         }
 

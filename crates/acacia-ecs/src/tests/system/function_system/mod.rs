@@ -38,23 +38,9 @@ fn query_system_iterates() {
     }
     let mut world = World::new();
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
 
     let mut sys = count_positions.into_system();
     sys.initialize(&mut world);

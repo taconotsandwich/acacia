@@ -9,8 +9,7 @@ use acacia_script_rs::editor::AssetId;
 
 use super::super::fields::{holds_voices, refusal};
 use super::super::segment::{
-    BEAT_UNIT, BEATS_PER_BAR, BPM, ENTRY, EXIT, GRID_OFF, GRID_ON, OFFSET, apply_click, apply_text,
-    parse_cue,
+    BEAT_UNIT, BEATS_PER_BAR, BPM, ENTRY, EXIT, GRID_OFF, GRID_ON, OFFSET, apply_click, apply_text, parse_cue,
 };
 use super::super::timeline::{MARKERS, apply_text as timeline_text};
 use super::super::transitions::apply_rows;
@@ -51,10 +50,7 @@ fn a_cue_on_the_grid_is_the_line_the_runtime_computes() {
         },
     ];
     for grid in grids {
-        for (word, line) in [
-            ("beat", Quantization::NextBeat),
-            ("bar", Quantization::NextBar),
-        ] {
+        for (word, line) in [("beat", Quantization::NextBeat), ("bar", Quantization::NextBar)] {
             let length = grid.line_seconds(line, TICKS).unwrap();
             for number in 1..=16u32 {
                 let text = format!("{word} {number}");
@@ -146,14 +142,7 @@ fn what_the_panel_cannot_read_leaves_the_event_as_it_was() {
             .message
             .contains("local grid")
     );
-    for text in [
-        "bar 0",
-        "beat x",
-        "bar 2 beat",
-        "bar 2 bar 3",
-        "soon",
-        "inf",
-    ] {
+    for text in ["bar 0", "beat x", "bar 2 beat", "bar 2 bar 3", "soon", "inf"] {
         assert!(parse_cue("cue", text, Some(&grid)).is_err(), "{text}");
     }
     assert!(parse_cue("cue", "bar 2", Some(&tempo(0.0, 4, 0.0))).is_err());
@@ -180,19 +169,10 @@ fn what_the_runtime_refuses_the_note_says_and_the_save_refuses() {
         },
         "exit_seconds",
     );
-    refused(
-        |event| apply_text(event, ENTRY, "-1").unwrap(),
-        "entry_seconds",
-    );
+    refused(|event| apply_text(event, ENTRY, "-1").unwrap(), "entry_seconds");
     refused(|event| apply_text(event, BPM, "0").unwrap(), "bpm");
-    refused(
-        |event| apply_text(event, BEATS_PER_BAR, "0").unwrap(),
-        "beats_per_bar",
-    );
-    refused(
-        |event| apply_text(event, OFFSET, "-0.5").unwrap(),
-        "offset_seconds",
-    );
+    refused(|event| apply_text(event, BEATS_PER_BAR, "0").unwrap(), "beats_per_bar");
+    refused(|event| apply_text(event, OFFSET, "-0.5").unwrap(), "offset_seconds");
 }
 
 #[test]
@@ -206,16 +186,8 @@ fn an_instrument_without_voices_keeps_its_timeline_as_the_runtime_has_it() {
         let refused = timed.validate().is_err();
         assert_eq!(!holds_voices(&instrument), refused, "{instrument:?}");
         let before = event.clone();
-        assert_eq!(
-            apply_text(&mut event, ENTRY, "1").is_err(),
-            refused,
-            "{instrument:?}"
-        );
-        assert_eq!(
-            apply_click(&mut event, GRID_ON).is_err(),
-            refused,
-            "{instrument:?}"
-        );
+        assert_eq!(apply_text(&mut event, ENTRY, "1").is_err(), refused, "{instrument:?}");
+        assert_eq!(apply_click(&mut event, GRID_ON).is_err(), refused, "{instrument:?}");
         if refused {
             assert_eq!(event, before, "{instrument:?}");
         }
@@ -243,10 +215,7 @@ fn a_saved_grid_lands_a_jump_on_the_sample_its_cue_names() {
 
         let id = stage.play(&text);
         stage.render(LEAD);
-        stage
-            .events()
-            .trigger_transition(id, "to-out", None)
-            .unwrap();
+        stage.events().trigger_transition(id, "to-out", None).unwrap();
         stage.update();
         let status = stage.events().transition_status(id).unwrap().unwrap();
         assert_eq!(status.start_sample, Some(boundary as u64), "{cue}");
@@ -290,10 +259,7 @@ fn saved_exit_and_entry_cues_hand_over_on_the_samples_their_grids_name() {
 
     let id = stage.play(&source);
     stage.render(LEAD);
-    stage
-        .events()
-        .trigger_transition(id, "to-destination", None)
-        .unwrap();
+    stage.events().trigger_transition(id, "to-destination", None).unwrap();
     stage.update();
     let status = stage.events().transition_status(id).unwrap().unwrap();
     assert_eq!(status.start_sample, Some(24_000));

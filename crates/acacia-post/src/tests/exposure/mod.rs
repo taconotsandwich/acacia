@@ -19,13 +19,8 @@ fn bins_split_sixteen_stops_either_side_of_one_evenly() {
         pre_exposure: 1.0,
     };
     for luminance in [0.25f32, 1.0, 4.0, 1000.0] {
-        let middle = histogram
-            .bin_log2_luminance(luminance_bin(luminance))
-            .unwrap();
-        assert!(
-            (middle - luminance.log2()).abs() <= BIN_STOPS / 2.0,
-            "{luminance}"
-        );
+        let middle = histogram.bin_log2_luminance(luminance_bin(luminance)).unwrap();
+        assert!((middle - luminance.log2()).abs() <= BIN_STOPS / 2.0, "{luminance}");
     }
     assert_eq!(histogram.bin_log2_luminance(0), None);
     assert_eq!(histogram.bin_log2_luminance(LUMINANCE_HISTOGRAM_BINS), None);
@@ -80,10 +75,7 @@ fn the_meter_measures_nothing_without_its_pipeline() {
     });
     graph.set_output("swapchain");
     let compiled = graph.compile().unwrap();
-    assert_eq!(
-        compiled_pass_names(&graph, &compiled),
-        vec!["scene", "present"]
-    );
+    assert_eq!(compiled_pass_names(&graph, &compiled), vec!["scene", "present"]);
 }
 
 fn histogram(points: &[(f32, u32)], pre_exposure: f32) -> LuminanceHistogram {
@@ -112,10 +104,7 @@ fn the_average_leaves_the_darkest_and_brightest_points_out() {
     let mixed = histogram(&[(0.0, 10), (1.0, 80), (65_000.0, 10)], 1.0);
     assert!(near(mixed.average_log2_luminance(0.1, 0.9), 0.0));
     let with_black = mixed.average_log2_luminance(0.0, 0.9).unwrap();
-    assert!(
-        with_black < -1.0,
-        "black counts once no dark share is left out"
-    );
+    assert!(with_black < -1.0, "black counts once no dark share is left out");
 
     // The pre-exposure comes back out, and black counts at the darkest bin.
     let dim = histogram(&[(4.0, 100)], 0.25);
@@ -136,20 +125,11 @@ fn metering_weighs_the_points_by_their_distance_from_the_centre() {
     let centre = Vec2::splat(0.5);
     let corner = Vec2::new(0.01, 0.01);
     assert_eq!(metering_weight(ExposureMetering::Average, corner, size), 1);
-    assert_eq!(
-        metering_weight(ExposureMetering::CenterWeighted, centre, size),
-        16
-    );
-    assert_eq!(
-        metering_weight(ExposureMetering::CenterWeighted, corner, size),
-        1
-    );
+    assert_eq!(metering_weight(ExposureMetering::CenterWeighted, centre, size), 16);
+    assert_eq!(metering_weight(ExposureMetering::CenterWeighted, corner, size), 1);
     // Halfway to the shorter edge counts a quarter of the falloff.
     let halfway = Vec2::new(0.5, 0.75);
-    assert_eq!(
-        metering_weight(ExposureMetering::CenterWeighted, halfway, size),
-        4
-    );
+    assert_eq!(metering_weight(ExposureMetering::CenterWeighted, halfway, size), 4);
     // The spot is a circle in pixels, a fifth of half the shorter side.
     assert_eq!(metering_weight(ExposureMetering::Spot, centre, size), 1);
     let inside = Vec2::new(0.5 + 9.0 / 200.0, 0.5);

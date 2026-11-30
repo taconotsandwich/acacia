@@ -5,8 +5,7 @@ use serde_json::{Value, json};
 
 use crate::EditorContext;
 pub use acacia_editor_protocol::build::{
-    BuildConfiguration, BuildOptions, BuildProfile, BuildProfileId, BuildReport, BuildResultKind,
-    BuildTarget,
+    BuildConfiguration, BuildOptions, BuildProfile, BuildProfileId, BuildReport, BuildResultKind, BuildTarget,
 };
 use acacia_editor_protocol::routes::api;
 
@@ -22,8 +21,7 @@ pub trait BuildProcessor {
 pub struct BuildPipeline;
 
 fn invoke<T: DeserializeOwned>(route: &str, arguments: Value) -> Result<T, String> {
-    serde_json::from_value(EditorContext::current()?.invoke(route, arguments)?)
-        .map_err(|error| error.to_string())
+    serde_json::from_value(EditorContext::current()?.invoke(route, arguments)?).map_err(|error| error.to_string())
 }
 
 impl BuildPipeline {
@@ -34,24 +32,12 @@ impl BuildPipeline {
         invoke(api::BUILD_BUILD_PIPELINE_GET_ACTIVE_PROFILE, json!({}))
     }
     pub fn set_active_profile(id: &BuildProfileId) -> Result<(), String> {
-        invoke(
-            api::BUILD_BUILD_PIPELINE_SET_ACTIVE_PROFILE,
-            json!({"id": id}),
-        )
+        invoke(api::BUILD_BUILD_PIPELINE_SET_ACTIVE_PROFILE, json!({"id": id}))
     }
-    pub fn build(
-        id: &BuildProfileId,
-        options: Option<&BuildOptions>,
-    ) -> Result<BuildReport, String> {
-        invoke(
-            api::BUILD_BUILD_PIPELINE_BUILD,
-            json!({"id": id, "options": options}),
-        )
+    pub fn build(id: &BuildProfileId, options: Option<&BuildOptions>) -> Result<BuildReport, String> {
+        invoke(api::BUILD_BUILD_PIPELINE_BUILD, json!({"id": id, "options": options}))
     }
-    pub fn build_profile(
-        profile: &BuildProfile,
-        options: Option<&BuildOptions>,
-    ) -> Result<BuildReport, String> {
+    pub fn build_profile(profile: &BuildProfile, options: Option<&BuildOptions>) -> Result<BuildReport, String> {
         invoke(
             api::BUILD_BUILD_PIPELINE_BUILD,
             json!({"profile": profile, "options": options}),
@@ -81,8 +67,8 @@ struct NativeBuild {
 #[cfg(feature = "plugin")]
 impl NativeBuild {
     fn profile(self) -> Result<BuildProfile, String> {
-        let target = BuildTarget::from_token(&self.target)
-            .ok_or_else(|| format!("Unknown build target '{}'", self.target))?;
+        let target =
+            BuildTarget::from_token(&self.target).ok_or_else(|| format!("Unknown build target '{}'", self.target))?;
         let configuration = match self.profile.as_str() {
             "dev" => BuildConfiguration::Debug,
             "release" => BuildConfiguration::Release,

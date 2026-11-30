@@ -63,11 +63,7 @@ fn rustdoc_fences_are_labeled_rust_and_other_languages_keep_their_label() {
             "{info}"
         );
     }
-    for docs in [
-        "```text\nx\n```",
-        "```toml\nx\n```",
-        "```wgsl,ignore\nx\n```",
-    ] {
+    for docs in ["```text\nx\n```", "```toml\nx\n```", "```wgsl,ignore\nx\n```"] {
         assert_eq!(normalize_rust_fences(docs), docs);
     }
 }
@@ -75,9 +71,7 @@ fn rustdoc_fences_are_labeled_rust_and_other_languages_keep_their_label() {
 #[test]
 fn hidden_lines_leave_rust_fences_and_nothing_else() {
     assert_eq!(
-        normalize_rust_fences(
-            "# Heading\n\n```\n# use a::b;\n#\n#[derive(Debug)]\nlet a = 1;\n```"
-        ),
+        normalize_rust_fences("# Heading\n\n```\n# use a::b;\n#\n#[derive(Debug)]\nlet a = 1;\n```"),
         "# Heading\n\n```rust\n#[derive(Debug)]\nlet a = 1;\n```"
     );
     let shell = "```sh\n# a comment\nrun\n```";
@@ -86,9 +80,7 @@ fn hidden_lines_leave_rust_fences_and_nothing_else() {
 
 fn resolve(key: &str) -> Option<LinkTarget> {
     match key {
-        "`World`" | "World" | "`World::spawn`" | "crate::World" | "spawn()" => {
-            Some(LinkTarget::Url("URL".to_string()))
-        }
+        "`World`" | "World" | "`World::spawn`" | "crate::World" | "spawn()" => Some(LinkTarget::Url("URL".to_string())),
         "`Hidden`" | "Hidden" | "crate::Hidden" => Some(LinkTarget::Plain),
         _ => None,
     }
@@ -118,10 +110,7 @@ fn a_link_with_no_page_shows_as_text() {
         ("See [the thing][`Hidden`].", "See the thing."),
         ("See [the thing](crate::Hidden).", "See the thing."),
         ("a\n[the thing]: crate::Hidden\nb", "a\nb"),
-        (
-            "[the thing] x\n\n[the thing]: crate::Hidden",
-            "`the thing` x\n",
-        ),
+        ("[the thing] x\n\n[the thing]: crate::Hidden", "`the thing` x\n"),
     ] {
         assert_eq!(rewrite_links(docs, &resolve), expected, "{docs}");
     }
@@ -149,16 +138,10 @@ fn a_code_span_may_run_across_lines() {
         rewrite_links("(`<=\ncount`), see [`World`].\nmore", &resolve),
         "(`<=\ncount`), see [`World`](URL).\nmore"
     );
-    assert_eq!(
-        rewrite_links("`[World]\n[World]`", &resolve),
-        "`[World]\n[World]`"
-    );
+    assert_eq!(rewrite_links("`[World]\n[World]`", &resolve), "`[World]\n[World]`");
 }
 
 #[test]
 fn a_stray_backtick_ends_with_its_paragraph() {
-    assert_eq!(
-        rewrite_links("a ` b\n\n[`World`]", &resolve),
-        "a ` b\n\n[`World`](URL)"
-    );
+    assert_eq!(rewrite_links("a ` b\n\n[`World`]", &resolve), "a ` b\n\n[`World`](URL)");
 }

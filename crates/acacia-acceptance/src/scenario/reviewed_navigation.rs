@@ -2,13 +2,9 @@ pub(in crate::scenario) mod oracle;
 
 use std::collections::BTreeSet;
 
-use oracle::{
-    NavigationObservation, observe_public_query, qualify_reviewed_graph, reviewed_two_route_mesh,
-};
+use oracle::{NavigationObservation, observe_public_query, qualify_reviewed_graph, reviewed_two_route_mesh};
 
-use crate::{
-    AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
-};
+use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
 
 const ROUTE_EXPECTATION: &str = "equals the independently reconstructed Dijkstra route";
 const COST_EXPECTATION: &str =
@@ -53,18 +49,12 @@ impl AcceptanceWorld {
         if self.reviewed_navigation.observation.is_some() {
             return Err("reviewed navigation When executed more than once".to_owned());
         }
-        let observation = self
-            .scope
-            .navigation_query()?
-            .with_query(observe_public_query)??;
+        let observation = self.scope.navigation_query()?.with_query(observe_public_query)??;
         self.reviewed_navigation.observation = Some(observation);
         Ok(())
     }
 
-    pub fn record_reviewed_navigation(
-        &mut self,
-        assertion: ReviewedNavigationAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_navigation(&mut self, assertion: ReviewedNavigationAssertion) -> Result<(), String> {
         let observation = self
             .reviewed_navigation
             .observation

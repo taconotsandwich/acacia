@@ -23,22 +23,16 @@ fn conversion_preserves_the_structured_import_failure() {
 #[test]
 fn nativeaot_cancellation_preserves_the_supervisor_cleanup_result() {
     for sdk_error in [false, true] {
-        let failure =
-            acacia_process_supervisor::check_cancellation("fixture", None, &|| true).unwrap_err();
+        let failure = acacia_process_supervisor::check_cancellation("fixture", None, &|| true).unwrap_err();
         let error = if sdk_error {
-            acacia_scripting_build::NativeAotError::DotnetSdk(
-                acacia_scripting_build::DotnetSdkError::Process(failure),
-            )
+            acacia_scripting_build::NativeAotError::DotnetSdk(acacia_scripting_build::DotnetSdkError::Process(failure))
         } else {
             acacia_scripting_build::NativeAotError::Process(failure)
         };
         let BuildError::Process(error) = BuildError::from(error) else {
             panic!("NativeAOT cancellation lost its process error");
         };
-        assert_eq!(
-            error.kind,
-            acacia_process_supervisor::ProcessRunErrorKind::Canceled
-        );
+        assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Canceled);
         assert!(error.cleanup_complete);
     }
 }
@@ -47,8 +41,7 @@ fn nativeaot_cancellation_preserves_the_supervisor_cleanup_result() {
 fn importer_process_errors_preserve_the_build_deadline_and_cleanup_result() {
     use acacia_process_supervisor::ProcessRunErrorKind;
     for kind in [ProcessRunErrorKind::Canceled, ProcessRunErrorKind::Deadline] {
-        let mut process =
-            acacia_process_supervisor::check_cancellation("importer", None, &|| true).unwrap_err();
+        let mut process = acacia_process_supervisor::check_cancellation("importer", None, &|| true).unwrap_err();
         process.kind = kind;
         process.cleanup_complete = false;
         process.stderr = b"worker descendant cleanup failed".to_vec();
@@ -76,8 +69,6 @@ fn shader_process_failure_preserves_the_cleanup_outcome() {
         "Metal shader compiler",
         "compiler child retained a pipe",
     );
-    let actual = crate::error::BuildError::from(
-        acacia_shader_aot::ShaderLibraryBuildError::Process(expected.clone()),
-    );
+    let actual = crate::error::BuildError::from(acacia_shader_aot::ShaderLibraryBuildError::Process(expected.clone()));
     assert!(matches!(actual, crate::error::BuildError::Process(error) if error == expected));
 }

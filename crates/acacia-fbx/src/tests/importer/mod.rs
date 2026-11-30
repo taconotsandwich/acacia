@@ -74,9 +74,7 @@ fn direct_import_emits_loadable_canonical_mesh() {
         cache_dir.to_string_lossy().to_string(),
         FbxImporter::default().settings_schema().defaults(),
     );
-    let result = FbxImporter::default()
-        .execute(&ctx, &mut ())
-        .expect("import fbx");
+    let result = FbxImporter::default().execute(&ctx, &mut ()).expect("import fbx");
     let output = &result.outputs[0];
     assert!(Path::new(&output.output_path).exists());
     assert!(output.output_path.ends_with(".acaciadata"));
@@ -97,13 +95,7 @@ fn direct_import_emits_loadable_canonical_mesh() {
     server.register_loader(acacia_mesh::MeshLoader);
     let handle = server.load_from_bytes::<acacia_mesh::Mesh>(asset_id, &bytes);
     assert_eq!(handle.state(), HandleState::Loaded);
-    assert_eq!(
-        handle
-            .get()
-            .expect("runtime mesh should be loaded")
-            .vertex_count(),
-        3
-    );
+    assert_eq!(handle.get().expect("runtime mesh should be loaded").vertex_count(), 3);
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -112,8 +104,7 @@ fn direct_import_emits_loadable_canonical_mesh() {
 #[test]
 fn disabled_animation_package_suppresses_animation_outputs() {
     let cache_dir = make_temp_dir("static-cache");
-    let source =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-fbx/tests/fixtures/skinned.fbx");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-fbx/tests/fixtures/skinned.fbx");
     let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),

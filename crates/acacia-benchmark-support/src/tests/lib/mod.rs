@@ -14,12 +14,7 @@ impl FakeGroup {
         routine(&mut FakeBencher);
     }
 
-    fn bench_with_input<T>(
-        &mut self,
-        id: &'static str,
-        input: &T,
-        mut routine: impl FnMut(&mut FakeBencher, &T),
-    ) {
+    fn bench_with_input<T>(&mut self, id: &'static str, input: &T, mut routine: impl FnMut(&mut FakeBencher, &T)) {
         self.ids.push(id);
         routine(&mut FakeBencher, input);
     }
@@ -40,10 +35,7 @@ fn case_macros_register_every_literal_id() {
         |case_group: &mut FakeGroup, &value| case_group.setup_values.push(value),
         |_bencher, _value| {},
     );
-    assert_eq!(
-        group.ids,
-        ["core.single", "core.small", "core.large", "core.setup"]
-    );
+    assert_eq!(group.ids, ["core.single", "core.small", "core.large", "core.setup"]);
     assert_eq!(group.setup_values, [7]);
 }
 
@@ -58,10 +50,7 @@ fn rejects_relative_or_unknown_sample_paths() {
 fn requires_the_target_sample_set_exactly() {
     let values = BTreeMap::from([
         ("sample-core".to_string(), "/tmp/sample-core".to_string()),
-        (
-            "sample-3d-minimal".to_string(),
-            "/tmp/sample-3d-minimal".to_string(),
-        ),
+        ("sample-3d-minimal".to_string(), "/tmp/sample-3d-minimal".to_string()),
     ]);
     assert!(validate_keys(&values, &["sample-core", "sample-3d-minimal"]).is_ok());
     assert!(validate_keys(&values, &["sample-core"]).is_err());

@@ -197,16 +197,14 @@ impl TerrainData {
     /// resolution and format. Matches the per-tile sizes in spec
     /// section "Data Size Per Tile".
     pub fn heightmap_blob_len(&self) -> usize {
-        let texels =
-            (self.heightmap_resolution as usize).saturating_mul(self.heightmap_resolution as usize);
+        let texels = (self.heightmap_resolution as usize).saturating_mul(self.heightmap_resolution as usize);
         texels.saturating_mul(self.heightmap_format.bytes_per_texel())
     }
 
     /// Splatmap blob length in bytes for one splatmap on one tile
     /// (always RGBA8 per the spec).
     pub fn splatmap_blob_len(&self) -> usize {
-        let texels =
-            (self.splatmap_resolution as usize).saturating_mul(self.splatmap_resolution as usize);
+        let texels = (self.splatmap_resolution as usize).saturating_mul(self.splatmap_resolution as usize);
         texels.saturating_mul(4)
     }
 }
@@ -229,10 +227,7 @@ impl Asset for TerrainData {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(try_from = "crate::tile_loader::RawTileData")]
-#[cfg_attr(
-    any(feature = "authoring", test),
-    serde(into = "crate::tile_loader::RawTileData")
-)]
+#[cfg_attr(any(feature = "authoring", test), serde(into = "crate::tile_loader::RawTileData"))]
 pub struct TileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
     pub coord: UVec2,

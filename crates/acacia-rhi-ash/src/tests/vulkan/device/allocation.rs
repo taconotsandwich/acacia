@@ -4,9 +4,9 @@ mod driver;
 use std::sync::Arc;
 
 use acacia_rhi::{
-    BufferDescriptor, BufferUsages, CommandPacket, Extent3d, FrameOperation, GraphicsFeatures,
-    MemoryIntent, ObjectHandle, OrderedSubmission, RhiDevice, RhiError, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureUsages, TransferCommand, TransferPacket,
+    BufferDescriptor, BufferUsages, CommandPacket, Extent3d, FrameOperation, GraphicsFeatures, MemoryIntent,
+    ObjectHandle, OrderedSubmission, RhiDevice, RhiError, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureUsages, TransferCommand, TransferPacket,
 };
 use ash::vk;
 
@@ -61,9 +61,7 @@ fn live_native_allocation_limit_counts_blocks_instead_of_resources() {
         assert_eq!(s.allocation_calls, 1);
         assert_eq!(s.waits, 0);
     });
-    let error = device
-        .create_buffer(&descriptor(stats.block_bytes))
-        .unwrap_err();
+    let error = device.create_buffer(&descriptor(stats.block_bytes)).unwrap_err();
     assert!(matches!(error, RhiError::ResourceExhausted { .. }));
     assert_eq!(device.owner.memory_statistics().unwrap(), stats);
     state(|s| {
@@ -175,8 +173,7 @@ fn live_noncoherent_neighbors_and_failed_cache_operations_balance_mapping() {
         .memory_types_as_slice()
         .iter()
         .position(|ty| {
-            ty.property_flags
-                .contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
+            ty.property_flags.contains(vk::MemoryPropertyFlags::HOST_VISIBLE)
                 && !ty.property_flags.intersects(
                     vk::MemoryPropertyFlags::HOST_COHERENT
                         | vk::MemoryPropertyFlags::PROTECTED

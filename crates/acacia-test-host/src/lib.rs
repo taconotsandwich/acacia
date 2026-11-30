@@ -23,9 +23,8 @@ pub use managed::parse_discovery as parse_managed_discovery;
 mod session;
 pub use session::{TestSession, shutdown};
 
-pub type CaptureFuture<'a> = std::pin::Pin<
-    Box<dyn std::future::Future<Output = Result<image::RgbaImage, acacia_test::TestFailure>> + 'a>,
->;
+pub type CaptureFuture<'a> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<image::RgbaImage, acacia_test::TestFailure>> + 'a>>;
 
 pub trait Host {
     fn capture_frame(&mut self) -> CaptureFuture<'_>;
@@ -40,9 +39,6 @@ pub trait Host {
     fn shutdown(&mut self) -> Result<(), String>;
     fn is_active(&self) -> bool;
     fn capture_logs(&mut self);
-    fn queue_input(
-        &mut self,
-        command: &acacia_test::TestCommand,
-    ) -> Result<(), acacia_test::TestFailure>;
+    fn queue_input(&mut self, command: &acacia_test::TestCommand) -> Result<(), acacia_test::TestFailure>;
     fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String>;
 }

@@ -91,14 +91,8 @@ impl PoolLayout {
     /// slot: `bytes() - per_particle_bytes()` is then an upper bound on the
     /// fixed part at every capacity.
     pub(crate) fn per_particle_bytes(&self) -> u64 {
-        let one = Self {
-            capacity: 1,
-            ..*self
-        };
-        let two = Self {
-            capacity: 2,
-            ..*self
-        };
+        let one = Self { capacity: 1, ..*self };
+        let two = Self { capacity: 2, ..*self };
         let rounding = if self.sorted { SORT_KEY_SIZE } else { 0 };
         two.bytes() - one.bytes() + rounding
     }
@@ -140,54 +134,25 @@ pub(crate) struct ParticlePool {
 
 impl ParticlePool {
     /// Allocate (or recycle from `pool`) a pool shaped like `layout`.
-    pub(crate) fn acquire(
-        gpu: &GpuDevice,
-        pool: &mut BufferPool,
-        layout: PoolLayout,
-    ) -> Result<Self, GpuError> {
+    pub(crate) fn acquire(gpu: &GpuDevice, pool: &mut BufferPool, layout: PoolLayout) -> Result<Self, GpuError> {
         let usage = storage_usage();
         let keys = if layout.sorted {
-            Some(pool.acquire(
-                gpu,
-                layout.key_bytes(),
-                usage,
-                "acacia.particles.gpu.sort_keys",
-            )?)
+            Some(pool.acquire(gpu, layout.key_bytes(), usage, "acacia.particles.gpu.sort_keys")?)
         } else {
             None
         };
         Ok(Self {
             layout,
-            particles: pool.acquire(
-                gpu,
-                layout.particle_bytes(),
-                usage,
-                "acacia.particles.gpu.particles",
-            )?,
-            dead: pool.acquire(
-                gpu,
-                layout.dead_bytes(),
-                usage,
-                "acacia.particles.gpu.dead_indices",
-            )?,
-            alive: pool.acquire(
-                gpu,
-                layout.alive_bytes(),
-                usage,
-                "acacia.particles.gpu.alive_indices",
-            )?,
+            particles: pool.acquire(gpu, layout.particle_bytes(), usage, "acacia.particles.gpu.particles")?,
+            dead: pool.acquire(gpu, layout.dead_bytes(), usage, "acacia.particles.gpu.dead_indices")?,
+            alive: pool.acquire(gpu, layout.alive_bytes(), usage, "acacia.particles.gpu.alive_indices")?,
             indirect: pool.acquire(
                 gpu,
                 INDIRECT_ARGS_SIZE,
                 indirect_usage(),
                 "acacia.particles.gpu.indirect_args",
             )?,
-            trails: pool.acquire(
-                gpu,
-                layout.trail_bytes(),
-                usage,
-                "acacia.particles.gpu.trails",
-            )?,
+            trails: pool.acquire(gpu, layout.trail_bytes(), usage, "acacia.particles.gpu.trails")?,
             keys,
         })
     }
@@ -292,13 +257,11 @@ impl BufferPool {
             self.warm_bytes = self.warm_bytes.saturating_sub(size);
             return Ok(pooled.buffer);
         }
-        Ok(Arc::new(gpu.create_buffer(
-            &acacia_gpu::api::BufferDescriptor {
-                label: Some(label),
-                size,
-                usage,
-            },
-        )?))
+        Ok(Arc::new(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
+            label: Some(label),
+            size,
+            usage,
+        })?))
     }
 
     /// Return a buffer to the warm pool, keyed by `(size, usage)`.
@@ -309,10 +272,10 @@ impl BufferPool {
         buffer: Arc<acacia_gpu::api::Buffer>,
     ) {
         let key = PoolKey::new(size, usage);
-        self.warm.entry(key).or_default().push(PooledBuffer {
-            buffer,
-            idle_frames: 0,
-        });
+        self.warm
+            .entry(key)
+            .or_default()
+            .push(PooledBuffer { buffer, idle_frames: 0 });
         self.warm_bytes = self.warm_bytes.saturating_add(size);
     }
 

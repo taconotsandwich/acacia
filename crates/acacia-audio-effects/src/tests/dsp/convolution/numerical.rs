@@ -14,9 +14,7 @@ fn wide_convolution_matches_independent_channels_and_resets_without_allocation()
             let mut actual = input;
             actual.resize(expected.len(), 0.0);
             let mut silence = vec![0.0; actual.len()];
-            let mut effect =
-                ConvolutionReverb::new(17, channels, &acacia_audio_core::AudioMemory::default())
-                    .unwrap();
+            let mut effect = ConvolutionReverb::new(17, channels, &acacia_audio_core::AudioMemory::default()).unwrap();
             wet(&mut effect);
             effect.set_impulse_response(&ir, ir_channels).unwrap();
             let operations = measure_memory_operations(|| {
@@ -46,12 +44,7 @@ fn wide_convolution_matches_independent_channels_and_resets_without_allocation()
 fn partition_and_channel_matrix_matches_direct_convolution() {
     for max_frames in [0_usize, 1, 2, 3, 8, 31, 96, 256] {
         let partition_size = max_frames.max(1).next_power_of_two();
-        for ir_frames in [
-            1,
-            partition_size,
-            partition_size + 1,
-            3 * partition_size + 5,
-        ] {
+        for ir_frames in [1, partition_size, partition_size + 1, 3 * partition_size + 5] {
             for (channels, ir_channels) in [(1, 1), (2, 1), (2, 2)] {
                 let input = (0..(5 * partition_size + 13) * channels)
                     .map(|index| ((index * 29 % 89) as f32 - 44.0) / 80.0)
@@ -62,16 +55,10 @@ fn partition_and_channel_matrix_matches_direct_convolution() {
                 let expected = direct_convolution(&input, &impulse_response, channels, ir_channels);
                 let mut actual = input;
                 actual.resize(expected.len(), 0.0);
-                let mut effect = ConvolutionReverb::new(
-                    max_frames,
-                    channels,
-                    &acacia_audio_core::AudioMemory::default(),
-                )
-                .unwrap();
+                let mut effect =
+                    ConvolutionReverb::new(max_frames, channels, &acacia_audio_core::AudioMemory::default()).unwrap();
                 wet(&mut effect);
-                effect
-                    .set_impulse_response(&impulse_response, ir_channels)
-                    .unwrap();
+                effect.set_impulse_response(&impulse_response, ir_channels).unwrap();
 
                 process_in_chunks(
                     &mut effect,
@@ -88,13 +75,7 @@ fn partition_and_channel_matrix_matches_direct_convolution() {
 #[test]
 fn dc_nyquist_and_boundary_impulses_preserve_normalization_mix_and_gain() {
     let mut impulse_response = vec![0.0; 195];
-    for (index, value) in [
-        (0, 0.75),
-        (63, -0.25),
-        (64, 0.125),
-        (65, -0.0625),
-        (194, 0.5),
-    ] {
+    for (index, value) in [(0, 0.75), (63, -0.25), (64, 0.125), (65, -0.0625), (194, 0.5)] {
         impulse_response[index] = value;
     }
     for signal in 0..3 {
@@ -120,9 +101,7 @@ fn dc_nyquist_and_boundary_impulses_preserve_normalization_mix_and_gain() {
         let convolved = direct_convolution(&input, &impulse_response, 1, 1);
         for mix in [0.0, 0.35, 1.0] {
             for gain_db in [-6.0, 0.0, 6.0] {
-                let mut effect =
-                    ConvolutionReverb::new(64, 1, &acacia_audio_core::AudioMemory::default())
-                        .unwrap();
+                let mut effect = ConvolutionReverb::new(64, 1, &acacia_audio_core::AudioMemory::default()).unwrap();
                 assert!(effect.set_param(ConvolutionReverb::MIX, mix.into()));
                 assert!(effect.set_param(ConvolutionReverb::GAIN_DB, gain_db.into()));
                 effect.set_impulse_response(&impulse_response, 1).unwrap();
@@ -133,10 +112,7 @@ fn dc_nyquist_and_boundary_impulses_preserve_normalization_mix_and_gain() {
                     .iter()
                     .copied()
                     .enumerate()
-                    .map(|(index, dry)| {
-                        dry * (1.0 - mix)
-                            + convolved.get(index).copied().unwrap_or(0.0) * gain * mix
-                    })
+                    .map(|(index, dry)| dry * (1.0 - mix) + convolved.get(index).copied().unwrap_or(0.0) * gain * mix)
                     .collect::<Vec<_>>();
 
                 process_in_chunks(&mut effect, &mut actual, 1, &[1, 63, 65, 17, 129]);
@@ -148,8 +124,7 @@ fn dc_nyquist_and_boundary_impulses_preserve_normalization_mix_and_gain() {
 
 #[test]
 fn reset_and_ir_replacement_discard_partial_blocks_and_delayed_spectra() {
-    let mut effect =
-        ConvolutionReverb::new(16, 2, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut effect = ConvolutionReverb::new(16, 2, &acacia_audio_core::AudioMemory::default()).unwrap();
     wet(&mut effect);
     effect.set_impulse_response(&[0.25; 74], 2).unwrap();
     let mut prefix = [0.5; 46];
@@ -175,9 +150,7 @@ fn reset_and_ir_replacement_discard_partial_blocks_and_delayed_spectra() {
 fn non_finite_and_overflowing_samples_are_flushed_without_callback_allocations() {
     for max_frames in [1, 2, 64] {
         for bad_sample in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX] {
-            let mut effect =
-                ConvolutionReverb::new(max_frames, 2, &acacia_audio_core::AudioMemory::default())
-                    .unwrap();
+            let mut effect = ConvolutionReverb::new(max_frames, 2, &acacia_audio_core::AudioMemory::default()).unwrap();
             wet(&mut effect);
             effect.set_impulse_response(&[2.0, 0.5, -0.25], 1).unwrap();
             let mut samples = [bad_sample; 270];

@@ -39,8 +39,7 @@ fn a_disabled_child_collider_leaves_the_simulation() {
     let child = app.world.spawn();
     app.world.add_component(child, Collider3D::sphere(0.25));
     app.world.add_component(child, make_transform(Vec3::X));
-    app.world
-        .add_component(child, make_global_transform(Vec3::X));
+    app.world.add_component(child, make_global_transform(Vec3::X));
     app.world.set_parent(child, body);
     app.update();
     assert!(has_collider(&app, child));
@@ -105,8 +104,7 @@ fn a_disabled_character_controller_reports_no_motion_or_contact() {
     app.world
         .add_component(floor, make_global_transform(Vec3::new(0.0, -1.0, 0.0)));
     let character = app.world.spawn();
-    app.world
-        .add_component(character, CharacterController3D::default());
+    app.world.add_component(character, CharacterController3D::default());
     app.world
         .add_component(character, make_transform(Vec3::new(0.0, 0.8, 0.0)));
     app.world
@@ -118,10 +116,7 @@ fn a_disabled_character_controller_reports_no_motion_or_contact() {
         .add_motion(character, Vec3::new(0.5, 0.0, 0.0));
     app.update();
     {
-        let controller = app
-            .world
-            .get_component::<CharacterController3D>(character)
-            .unwrap();
+        let controller = app.world.get_component::<CharacterController3D>(character).unwrap();
         assert!(controller.is_grounded);
         assert!(controller.velocity.x > 0.4, "{:?}", controller.velocity);
     }
@@ -129,10 +124,7 @@ fn a_disabled_character_controller_reports_no_motion_or_contact() {
     app.world
         .set_component_enabled::<CharacterController3D>(character, false);
     app.update();
-    let controller = app
-        .world
-        .get_component::<CharacterController3D>(character)
-        .unwrap();
+    let controller = app.world.get_component::<CharacterController3D>(character).unwrap();
     assert_eq!(controller.velocity, Vec3::ZERO);
     assert!(!controller.is_grounded);
     assert_eq!(controller.ground_normal, Vec3::ZERO);

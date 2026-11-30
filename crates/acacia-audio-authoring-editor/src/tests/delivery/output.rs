@@ -1,7 +1,7 @@
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio::{
-    AmbisonicOrder, AudioBackend, AudioConfig, AudioMixer, AudioObjectConfig, AudioState,
-    EnvelopeMode, EnvelopeOptions, Spatializer,
+    AmbisonicOrder, AudioBackend, AudioConfig, AudioMixer, AudioObjectConfig, AudioState, EnvelopeMode,
+    EnvelopeOptions, Spatializer,
 };
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 
@@ -10,18 +10,13 @@ use acacia_audio_session_editor::document::FieldEdit;
 
 use super::engine::{check_rows, open_rows, stage};
 use super::plans::{
-    plan_clear_objects, plan_haptic, plan_objects, plan_order, plan_remove_haptic,
-    plan_remove_secondary, plan_secondary,
+    plan_clear_objects, plan_haptic, plan_objects, plan_order, plan_remove_haptic, plan_remove_secondary,
+    plan_secondary,
 };
 use super::rows_text;
 
 const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Stems\"\nid = 2\nparent = \"Music\"\n";
-const ROW_KEYS: [&str; 4] = [
-    "secondary_outputs",
-    "ambisonic_order",
-    "audio_objects",
-    "haptic_buses",
-];
+const ROW_KEYS: [&str; 4] = ["secondary_outputs", "ambisonic_order", "audio_objects", "haptic_buses"];
 
 fn secondary(name: &str, bus: &str) -> SecondaryOutputRow {
     SecondaryOutputRow {
@@ -155,10 +150,7 @@ fn the_engine_reads_back_what_the_rows_say() {
     assert_eq!(state.haptic_buses().collect::<Vec<_>>(), ["Music", "Stems"]);
     for row in &config.haptic_buses {
         let (device, _, low, high) = state.haptic_bus(&row.bus).unwrap();
-        assert_eq!(
-            (device, low, high),
-            (row.device, row.low_gain, row.high_gain)
-        );
+        assert_eq!((device, low, high), (row.device, row.low_gain, row.high_gain));
         assert_eq!(state.haptic_bus_envelope(&row.bus), Some(row.envelope));
     }
     drop(state);
@@ -177,10 +169,7 @@ fn the_engine_refuses_rows_it_cannot_open() {
         ),
         (
             AudioConfig {
-                secondary_outputs: vec![
-                    secondary("Monitor", "Music"),
-                    secondary("Monitor", "Stems"),
-                ],
+                secondary_outputs: vec![secondary("Monitor", "Music"), secondary("Monitor", "Stems")],
                 ..mixer()
             },
             "already open",
@@ -265,10 +254,7 @@ fn a_new_row_adds_a_place_and_an_existing_one_only_sets_its_fields() {
 
     let existing = plan_secondary(&config, secondary("Stream", "Music")).unwrap();
     assert_eq!(existing.edits.len(), 5);
-    assert_eq!(
-        set(&existing.edits[0]),
-        ("secondary_outputs[1].name", "Stream")
-    );
+    assert_eq!(set(&existing.edits[0]), ("secondary_outputs[1].name", "Stream"));
 
     let new = plan_haptic(&mixer(), haptic("Music", 1)).unwrap();
     assert!(matches!(&new.edits[0], FieldEdit::Add { path } if path == "haptic_buses"));
@@ -370,10 +356,7 @@ fn a_file_of_two_objects_rows_clears_from_the_last() {
     let clear = plan_clear_objects(&config).unwrap();
     assert!(matches!(
         &clear.edits[..],
-        [
-            FieldEdit::Remove { index: 1, .. },
-            FieldEdit::Remove { index: 0, .. }
-        ]
+        [FieldEdit::Remove { index: 1, .. }, FieldEdit::Remove { index: 0, .. }]
     ));
 }
 

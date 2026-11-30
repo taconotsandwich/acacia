@@ -57,11 +57,7 @@ fn open(app: &mut App, config: &SecondaryOutputConfig) -> Result<(), AudioError>
     open_as(app, config, SinkKind::Caller)
 }
 
-fn open_as(
-    app: &mut App,
-    config: &SecondaryOutputConfig,
-    kind: SinkKind,
-) -> Result<(), AudioError> {
+fn open_as(app: &mut App, config: &SecondaryOutputConfig, kind: SinkKind) -> Result<(), AudioError> {
     let resources = app.world.resources();
     let mut audio = resources.borrow_mut::<AudioState>().unwrap();
     let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
@@ -155,10 +151,7 @@ fn volume_scales_only_the_secondary_and_ramps_the_same_at_any_block_size() {
     let half = radio.len() / 2;
     let quiet = acacia_audio_mixer::config::db_to_linear(-6.0);
     for (index, sample) in radio[..half].iter().enumerate() {
-        assert!(
-            (sample - main[index] * quiet).abs() < 1e-5,
-            "sample {index}"
-        );
+        assert!((sample - main[index] * quiet).abs() < 1e-5, "sample {index}");
     }
     let ramp = (48_000 / 200) * 2;
     let quieter = acacia_audio_mixer::config::db_to_linear(-20.0);
@@ -216,12 +209,7 @@ fn device_loss_on_a_secondary_keeps_the_main_running() {
         let audio = app.world.resource::<AudioState>();
         assert_eq!(audio.output_error(), None);
         assert!(audio.secondary_output_status("radio").unwrap().finished);
-        assert!(
-            audio
-                .secondary_output_error("radio")
-                .unwrap()
-                .contains("device gone")
-        );
+        assert!(audio.secondary_output_error("radio").unwrap().contains("device gone"));
         assert!(matches!(
             audio.lanes.output.secondaries[0].sink,
             acacia_audio_device::state::output::secondary::Sink::Stopped
@@ -289,16 +277,9 @@ fn opening_refuses_a_bad_config_before_it_touches_the_bus() {
     assert!(open(&mut app, &config("", "Music", 0.0)).is_err());
     assert!(open(&mut app, &config("nan", "Music", f32::NAN)).is_err());
     let audio = app.world.resource_mut::<AudioState>();
-    assert!(
-        audio
-            .set_secondary_output_volume("radio", f32::NAN)
-            .is_err()
-    );
+    assert!(audio.set_secondary_output_volume("radio", f32::NAN).is_err());
     assert!(audio.set_secondary_output_volume("gone", 0.0).is_err());
-    assert_eq!(
-        audio.secondary_output_names().collect::<Vec<_>>(),
-        ["radio"]
-    );
+    assert_eq!(audio.secondary_output_names().collect::<Vec<_>>(), ["radio"]);
     assert_eq!(audio.secondary_output_status("gone"), None);
     assert!(audio.read_secondary_output("gone", &mut [0.0; 2]).is_err());
     assert!(audio.read_secondary_output("radio", &mut [0.0; 3]).is_err());
@@ -308,11 +289,7 @@ fn opening_refuses_a_bad_config_before_it_touches_the_bus() {
 fn device_renderer(app: &mut App, channels: u16) -> (SecondaryRenderer, Arc<SecondaryShared>) {
     let (format, layout, memory) = {
         let audio = app.world.resource::<AudioState>();
-        (
-            audio.mix_format().unwrap(),
-            audio.mix_layout().unwrap(),
-            audio.memory(),
-        )
+        (audio.mix_format().unwrap(), audio.mix_layout().unwrap(), audio.memory())
     };
     let mixer = app.world.resource_mut::<AudioMixer>();
     let subscription = mixer
@@ -348,10 +325,7 @@ fn a_device_stream_primes_converts_channels_and_counts_underruns_without_allocat
         assert_eq!(renderer.render(&mut mono), 0);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    let matrix = ChannelMixMatrix::for_layouts(
-        &SpeakerLayout::stereo(),
-        &SpeakerLayout::for_channels(1).unwrap(),
-    );
+    let matrix = ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), &SpeakerLayout::for_channels(1).unwrap());
     let mut expected = vec![0.0; FRAMES];
     matrix.process(&main[..FRAMES * 2], &mut expected).unwrap();
     assert_eq!(mono, expected);
@@ -399,10 +373,7 @@ fn rendering_and_reading_with_a_secondary_open_allocates_nothing() {
     audio.read_secondary_output("radio", &mut radio).unwrap();
     let operations = measure_memory_operations(|| {
         audio.render_into(&mut main).unwrap();
-        assert_eq!(
-            audio.read_secondary_output("radio", &mut radio).unwrap(),
-            FRAMES
-        );
+        assert_eq!(audio.read_secondary_output("radio", &mut radio).unwrap(), FRAMES);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 }
@@ -410,8 +381,7 @@ fn rendering_and_reading_with_a_secondary_open_allocates_nothing() {
 #[test]
 fn inspection_and_live_edits_reach_a_secondary_output() {
     fn apply(app: &mut App, edit: &str) -> Result<(), AudioError> {
-        let edit: AudioLiveEdit =
-            serde_json::from_str(&format!(r#"{{"operation":"output","edit":{edit}}}"#)).unwrap();
+        let edit: AudioLiveEdit = serde_json::from_str(&format!(r#"{{"operation":"output","edit":{edit}}}"#)).unwrap();
         let resources = app.world.resources();
         let mut audio = resources.borrow_mut::<AudioState>().unwrap();
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
@@ -450,29 +420,13 @@ fn inspection_and_live_edits_reach_a_secondary_output() {
     let output = inspection.output.unwrap();
     let radio = &output.secondaries[0];
     assert_eq!(radio.name, "radio");
-    assert_eq!(
-        radio.bus,
-        app.world
-            .resource::<AudioMixer>()
-            .find_bus("Music")
-            .unwrap()
-    );
+    assert_eq!(radio.bus, app.world.resource::<AudioMixer>().find_bus("Music").unwrap());
     assert_eq!(radio.volume_db, -9.0);
     assert!(!radio.finished);
     assert_eq!(radio.error, None);
-    apply(
-        &mut app,
-        r#"{"operation":"close_secondary","name":"radio"}"#,
-    )
-    .unwrap();
+    apply(&mut app, r#"{"operation":"close_secondary","name":"radio"}"#).unwrap();
     assert!(inspect(&app).output.is_none());
-    assert!(
-        apply(
-            &mut app,
-            r#"{"operation":"close_secondary","name":"radio"}"#
-        )
-        .is_err()
-    );
+    assert!(apply(&mut app, r#"{"operation":"close_secondary","name":"radio"}"#).is_err());
 }
 
 use acacia_audio_device::state::output::secondary::renderer::SecondaryRenderer;

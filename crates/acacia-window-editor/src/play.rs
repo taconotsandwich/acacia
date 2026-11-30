@@ -17,11 +17,7 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 }
 
 impl PlaySessionExtension for Window {
-    fn send_input(
-        &self,
-        session: &mut PlaySession,
-        input: &PlayInput,
-    ) -> Option<Result<(), PlayError>> {
+    fn send_input(&self, session: &mut PlaySession, input: &PlayInput) -> Option<Result<(), PlayError>> {
         match input {
             PlayInput::FreeCursor => {
                 cursor::free(session.world_mut());

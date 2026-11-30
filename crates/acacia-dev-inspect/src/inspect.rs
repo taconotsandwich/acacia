@@ -22,12 +22,10 @@ mod staging;
 use staging::stage_inspection_project;
 
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(15);
-const INSPECT_USAGE: &str = "just inspect [all|sample-core|sample-2d-minimal|sample-3d-minimal|sample-rust-minimal|sample-nostd-minimal]";
+const INSPECT_USAGE: &str =
+    "just inspect [all|sample-core|sample-2d-minimal|sample-3d-minimal|sample-rust-minimal|sample-nostd-minimal]";
 
-pub(super) fn inspect(
-    args: Vec<String>,
-    software_adapter_policy: GraphicsSoftwareAdapterPolicy,
-) -> Result<(), String> {
+pub(super) fn inspect(args: Vec<String>, software_adapter_policy: GraphicsSoftwareAdapterPolicy) -> Result<(), String> {
     let options = acacia_dev_support::SelectionOptions::parse("inspect", &args)?;
     if options.help {
         print_inspect_help();
@@ -258,8 +256,8 @@ impl InspectionSignalScope {
     fn activate(&self, process_id: u32) -> Result<(), String> {
         #[cfg(unix)]
         {
-            let process_group = i32::try_from(process_id)
-                .map_err(|_| format!("inspector process id {process_id} exceeds pid_t"))?;
+            let process_group =
+                i32::try_from(process_id).map_err(|_| format!("inspector process id {process_id} exceeds pid_t"))?;
             ACTIVE_INSPECTION_PROCESS_GROUP.store(process_group, Ordering::SeqCst);
         }
         #[cfg(not(unix))]

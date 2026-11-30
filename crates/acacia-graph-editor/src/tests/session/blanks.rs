@@ -4,8 +4,8 @@
 use crate::session::GraphEditing;
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphAssetValue, GraphCommand, GraphListValue, GraphSchema, GraphValue, GraphVariable,
-    PropertyDescriptor, VariableId, VariableScope,
+    GraphAssetValue, GraphCommand, GraphListValue, GraphSchema, GraphValue, GraphVariable, PropertyDescriptor,
+    VariableId, VariableScope,
 };
 
 use super::empty_domain::{created_from, key, missing, node, property, schema};
@@ -83,9 +83,7 @@ fn reopened(session: EditorSession, temp: &tempfile::TempDir) -> EditorSession {
     let selected = session.snapshot().selected_asset_id.clone();
     drop(session);
     let (mut session, _) = EditorSession::open_project(temp.path().join("sample-project")).unwrap();
-    session
-        .graphs_mut()
-        .replace_graph_schemas(vec![holder_schema()], None);
+    session.graphs_mut().replace_graph_schemas(vec![holder_schema()], None);
     assert!(session.select_asset(&selected).is_success());
     session
 }
@@ -212,10 +210,9 @@ fn an_empty_list_gets_its_first_element_from_its_schema_and_each_later_one_too()
     let before = source(&session, &temp);
     let target = id.to_string();
 
-    let (result, _) =
-        session
-            .graphs_mut()
-            .edit_graph_node_list(&target, STEPS, ComponentArrayOp::Insert);
+    let (result, _) = session
+        .graphs_mut()
+        .edit_graph_node_list(&target, STEPS, ComponentArrayOp::Insert);
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(held(&session, id, STEPS), Some(steps(&["step"])));
     assert!(!is_missing(&session, id, STEPS));
@@ -232,19 +229,13 @@ fn an_empty_list_gets_its_first_element_from_its_schema_and_each_later_one_too()
             .0
             .is_success()
     );
-    let (result, _) = session.graphs_mut().set_graph_node_list_element_by_text(
-        &target,
-        STEPS,
-        0,
-        &[],
-        None,
-        "walk",
-    );
+    let (result, _) = session
+        .graphs_mut()
+        .set_graph_node_list_element_by_text(&target, STEPS, 0, &[], None, "walk");
     assert!(result.is_success(), "{}", result.message);
-    let (result, _) =
-        session
-            .graphs_mut()
-            .edit_graph_node_list(&target, STEPS, ComponentArrayOp::Insert);
+    let (result, _) = session
+        .graphs_mut()
+        .edit_graph_node_list(&target, STEPS, ComponentArrayOp::Insert);
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(held(&session, id, STEPS), Some(steps(&["walk", "step"])));
 
@@ -302,10 +293,9 @@ fn a_required_reference_naming_nothing_is_diagnosed_until_it_names_something() {
     let nil = asset(AssetId::NIL, Some(CLIP_TYPE));
     let clip = AssetId::new();
 
-    let (result, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property(id, key(CLIP), Some(nil.clone()));
+    let (result, _) = session
+        .graphs_mut()
+        .set_graph_node_property(id, key(CLIP), Some(nil.clone()));
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(held(&session, id, CLIP).as_ref(), Some(&nil));
     assert!(is_missing(&session, id, CLIP));
@@ -313,16 +303,13 @@ fn a_required_reference_naming_nothing_is_diagnosed_until_it_names_something() {
     assert!(set(&mut session, id, CLIP, &clip.to_string()).is_success());
     assert!(!is_missing(&session, id, CLIP));
 
-    let (result, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property(id, key(CLIP), Some(nil.clone()));
+    let (result, _) = session
+        .graphs_mut()
+        .set_graph_node_property(id, key(CLIP), Some(nil.clone()));
     assert!(result.is_success(), "{}", result.message);
-    let (result, _) = session.graphs_mut().set_graph_node_property(
-        id,
-        key(MASK),
-        Some(asset(AssetId::NIL, None)),
-    );
+    let (result, _) = session
+        .graphs_mut()
+        .set_graph_node_property(id, key(MASK), Some(asset(AssetId::NIL, None)));
     assert!(result.is_success(), "{}", result.message);
     let session = reopened(session, &temp);
     assert_eq!(held(&session, id, CLIP), Some(nil));
@@ -343,10 +330,9 @@ fn a_required_variable_without_a_default_takes_one_the_graph_declares_and_clears
         extensions: Default::default(),
     };
     let speed = variable.id;
-    let (result, _) = session.graphs_mut().apply_graph_commands(
-        "Create variable",
-        vec![GraphCommand::CreateVariable { variable }],
-    );
+    let (result, _) = session
+        .graphs_mut()
+        .apply_graph_commands("Create variable", vec![GraphCommand::CreateVariable { variable }]);
     assert!(result.is_success(), "{}", result.message);
 
     assert!(!set(&mut session, id, SPEED, &VariableId::new().to_string()).is_success());

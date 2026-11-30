@@ -20,8 +20,7 @@ fn count(session: &EditorSession, name: &str) -> Option<i64> {
 }
 fn edit(session: &mut EditorSession, value: &str) -> acacia_editor::session::EditorCommandResult {
     let snapshot = session.snapshot();
-    let panel =
-        InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
+    let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
     let stamp = &panel
         .rows
         .iter()
@@ -39,20 +38,13 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
     std::fs::write(&fixture.source, source).unwrap();
     fixture.build();
     let mut state = acacia_editor::state::EditorState::default();
-    state.set_project(
-        "Turret",
-        fixture.project.path().display().to_string(),
-        "Loaded",
-    );
+    state.set_project("Turret", fixture.project.path().display().to_string(), "Loaded");
     {
-        let mut turret =
-            ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, ScriptDimension::General)
-                .unwrap();
+        let mut turret = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, ScriptDimension::General).unwrap();
         turret.descriptor.fields = [("Count", 1), ("Doubled", 2)]
             .into_iter()
             .map(|(name, value)| {
-                let mut field =
-                    acacia_api_desc::FieldDescriptor::new(name, acacia_api_desc::FieldType::I32);
+                let mut field = acacia_api_desc::FieldDescriptor::new(name, acacia_api_desc::FieldType::I32);
                 field.default_value = Some(acacia_api_desc::DescriptorValue(value.into()));
                 field
             })
@@ -61,16 +53,11 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
         state.set_nodes(vec![Node::new("a", "A")]);
         state.select_node("a");
     }
-    let services =
-        crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
     fixture.install(&services);
     {
         let mut session = services.session().borrow_mut();
-        assert!(
-            session
-                .attach_script_to_node("a", "Game.Turret")
-                .is_success()
-        );
+        assert!(session.attach_script_to_node("a", "Game.Turret").is_success());
         assert_eq!(count(&session, "Count"), Some(5));
         assert!(session.undo().is_success());
         assert_eq!(count(&session, "Count"), None);

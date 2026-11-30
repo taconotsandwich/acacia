@@ -96,10 +96,7 @@ fn an_unfinished_job_of_a_dead_session_is_interrupted_and_of_a_live_one_is_not()
     assert_eq!(observe(&other, &project, &id).unwrap()["status"], "running");
 
     drop(owner);
-    assert_eq!(
-        observe(&other, &project, &id).unwrap()["status"],
-        "interrupted"
-    );
+    assert_eq!(observe(&other, &project, &id).unwrap()["status"], "interrupted");
 }
 
 #[test]
@@ -121,10 +118,7 @@ fn forgetting_a_job_removes_its_record_and_old_sessions_are_pruned() {
     let id = finished.job_id.clone();
     board.post(finished, Some(project.path()));
     board.forget(&id);
-    assert_eq!(
-        observe(&board, &project, &id).unwrap_err().code,
-        "missing_job"
-    );
+    assert_eq!(observe(&board, &project, &id).unwrap_err().code, "missing_job");
 
     let sessions = || {
         std::fs::read_dir(project.path().join(".acacia/editor/jobs"))
@@ -133,22 +127,15 @@ fn forgetting_a_job_removes_its_record_and_old_sessions_are_pruned() {
     };
     for _ in 0..24 {
         let ended = Board::default();
-        ended.post(
-            job(&ended, 1, AgenticJobStatus::Succeeded),
-            Some(project.path()),
-        );
+        ended.post(job(&ended, 1, AgenticJobStatus::Succeeded), Some(project.path()));
     }
     // The 16 ended sessions kept, this live one, and the one that just ended
     // after the last pruning.
     assert!(sessions() <= 18, "{}", sessions());
     assert_eq!(
-        observe(
-            &board,
-            &project,
-            &job(&board, 1, AgenticJobStatus::Running).job_id
-        )
-        .unwrap_err()
-        .code,
+        observe(&board, &project, &job(&board, 1, AgenticJobStatus::Running).job_id)
+            .unwrap_err()
+            .code,
         "missing_job"
     );
 }

@@ -9,8 +9,8 @@ use super::super::EditorProjectError;
 use super::super::paths::display_relative;
 use super::field_descriptors::{DescriptorManifestStatus, load_script_descriptors};
 use super::{
-    BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR, MANAGED_BEHAVIOR_SCHEMA_V1,
-    NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_BEHAVIOR_SCHEMA_V1, load_optional_script_field_map,
+    BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR, MANAGED_BEHAVIOR_SCHEMA_V1, NATIVE_BEHAVIOR_MANIFEST_FILE,
+    NATIVE_BEHAVIOR_SCHEMA_V1, load_optional_script_field_map,
 };
 
 #[derive(Debug, Deserialize)]
@@ -42,9 +42,7 @@ struct BehaviorManifestEntry {
 pub(in crate::project) fn load_script_behavior_manifest(
     project_dir: &Path,
 ) -> Result<(Vec<ScriptBehaviorEntry>, DescriptorManifestStatus), EditorProjectError> {
-    let manifest_path = project_dir
-        .join(EDITOR_SCRIPT_OUTPUT_DIR)
-        .join(BEHAVIOR_MANIFEST_FILE);
+    let manifest_path = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR).join(BEHAVIOR_MANIFEST_FILE);
     if !manifest_path.exists() {
         return Err(EditorProjectError::BehaviorManifestUnavailable(format!(
             "{}; run Build Scripts to generate compiled script discovery",
@@ -60,10 +58,7 @@ pub(in crate::project) fn load_script_behavior_manifest(
 
     let text = std::fs::read_to_string(&manifest_path)?;
     let parsed: BehaviorManifestFile = serde_json::from_str(&text).map_err(|err| {
-        EditorProjectError::BehaviorManifestInvalid(format!(
-            "{}: {err}",
-            display_relative(&manifest_path, project_dir)
-        ))
+        EditorProjectError::BehaviorManifestInvalid(format!("{}: {err}", display_relative(&manifest_path, project_dir)))
     })?;
     // Accept only the v1 schema. New manifest shapes must define a new contract
     // in the editor and generator together.
@@ -119,11 +114,7 @@ pub(in crate::project) fn load_script_behavior_manifest(
         behavior.former_names = entry.former_names;
         behaviors.push(behavior);
     }
-    behaviors.sort_by(|a, b| {
-        a.full_name
-            .cmp(&b.full_name)
-            .then_with(|| a.type_id.cmp(&b.type_id))
-    });
+    behaviors.sort_by(|a, b| a.full_name.cmp(&b.full_name).then_with(|| a.type_id.cmp(&b.type_id)));
     behaviors.dedup_by(|a, b| a.full_name == b.full_name);
     Ok((behaviors, descriptor_status))
 }
@@ -174,9 +165,7 @@ struct NativeBehaviorManifestEntry {
 /// Unlike the C# loader this does no field-map validation - a Rust script's
 /// fields are self-describing in the manifest (the derive baked them in), so
 /// there is no separate compiled artifact to reconcile against.
-pub(crate) fn load_native_script_behaviors(
-    project_dir: &Path,
-) -> Result<Vec<ScriptBehaviorEntry>, EditorProjectError> {
+pub(crate) fn load_native_script_behaviors(project_dir: &Path) -> Result<Vec<ScriptBehaviorEntry>, EditorProjectError> {
     let manifest_path = project_dir
         .join(EDITOR_SCRIPT_OUTPUT_DIR)
         .join(NATIVE_BEHAVIOR_MANIFEST_FILE);
@@ -185,10 +174,7 @@ pub(crate) fn load_native_script_behaviors(
     }
     let text = std::fs::read_to_string(&manifest_path)?;
     parse_native_script_behaviors(&text).map_err(|err| {
-        EditorProjectError::BehaviorManifestInvalid(format!(
-            "{}: {err}",
-            display_relative(&manifest_path, project_dir)
-        ))
+        EditorProjectError::BehaviorManifestInvalid(format!("{}: {err}", display_relative(&manifest_path, project_dir)))
     })
 }
 
@@ -196,11 +182,8 @@ pub(crate) fn load_native_script_behaviors(
 /// Split from [`load_native_script_behaviors`] so it can be exercised without a
 /// filesystem fixture. Rejects an unsupported schema version or an invalid
 /// descriptor rather than silently accepting a shape the editor cannot render.
-pub(in crate::project) fn parse_native_script_behaviors(
-    text: &str,
-) -> Result<Vec<ScriptBehaviorEntry>, String> {
-    let parsed: NativeBehaviorManifestFile =
-        serde_json::from_str(text).map_err(|err| err.to_string())?;
+pub(in crate::project) fn parse_native_script_behaviors(text: &str) -> Result<Vec<ScriptBehaviorEntry>, String> {
+    let parsed: NativeBehaviorManifestFile = serde_json::from_str(text).map_err(|err| err.to_string())?;
     if parsed.schema_version != NATIVE_BEHAVIOR_SCHEMA_V1 {
         return Err(format!(
             "native behavior manifest: unsupported version {}; expected {NATIVE_BEHAVIOR_SCHEMA_V1}",
@@ -209,12 +192,10 @@ pub(in crate::project) fn parse_native_script_behaviors(
     }
     let mut behaviors = Vec::with_capacity(parsed.behaviors.len());
     for entry in parsed.behaviors {
-        entry.descriptor.validate().map_err(|error| {
-            format!(
-                "native behavior {} has an invalid descriptor: {error}",
-                entry.full_name
-            )
-        })?;
+        entry
+            .descriptor
+            .validate()
+            .map_err(|error| format!("native behavior {} has an invalid descriptor: {error}", entry.full_name))?;
         behaviors.push(ScriptBehaviorEntry {
             full_name: entry.full_name,
             simple_name: entry.name,
@@ -224,11 +205,7 @@ pub(in crate::project) fn parse_native_script_behaviors(
             former_names: entry.former_names,
         });
     }
-    behaviors.sort_by(|a, b| {
-        a.full_name
-            .cmp(&b.full_name)
-            .then_with(|| a.type_id.cmp(&b.type_id))
-    });
+    behaviors.sort_by(|a, b| a.full_name.cmp(&b.full_name).then_with(|| a.type_id.cmp(&b.type_id)));
     behaviors.dedup_by(|a, b| a.full_name == b.full_name);
     Ok(behaviors)
 }

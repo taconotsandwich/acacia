@@ -34,9 +34,7 @@ use crate::document::ModelSkeleton;
 use crate::document::{ModelDocument, TextureSource};
 use crate::material::write_material;
 #[cfg(all(feature = "mesh", feature = "animation"))]
-use crate::morph_schema::{
-    MORPH_BINDING_TYPE_NAME, build_morph_binding_schemas, render_morph_binding_descriptor,
-};
+use crate::morph_schema::{MORPH_BINDING_TYPE_NAME, build_morph_binding_schemas, render_morph_binding_descriptor};
 #[cfg(feature = "animation")]
 use crate::node_build::AnimationNodeBinding;
 use crate::node_build::{build_node_file, node_dependencies};
@@ -56,8 +54,7 @@ use crate::document::ModelMesh;
 use acacia_animation3d::{MorphTarget, MorphTargetData, Skin, SkinInfluence};
 #[cfg(feature = "mesh")]
 use acacia_mesh::{
-    BoundingBox, Mesh, VertexFormat, encode_mesh, encode_mesh_with_lod_refs, generate_lods,
-    generate_tangents,
+    BoundingBox, Mesh, VertexFormat, encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents,
 };
 /// Emit every asset for `doc`, writing outputs into the import context's cache
 /// and returning them. `texture_encoder` handles embedded texture bytes;
@@ -105,10 +102,7 @@ pub fn emit_model(
     let mut texture_outputs: Vec<ImportOutput> = Vec::new();
     for (index, texture) in doc.textures.iter().enumerate() {
         match &texture.source {
-            TextureSource::Embedded {
-                bytes,
-                suggested_name,
-            } => {
+            TextureSource::Embedded { bytes, suggested_name } => {
                 let encoded = texture_encoder.encode(TextureEncodeRequest {
                     bytes,
                     color_space: texture.color_space,
@@ -159,9 +153,7 @@ pub fn emit_model(
             let base = build_mesh(model_mesh);
             let levels = if lod_config.enabled {
                 generate_lods(&base, &lod_config)
-                    .map_err(|error| {
-                        AssetRegistryError::Import(format!("invalid model LOD settings: {error}"))
-                    })?
+                    .map_err(|error| AssetRegistryError::Import(format!("invalid model LOD settings: {error}")))?
                     .levels
             } else {
                 Vec::new()
@@ -181,8 +173,7 @@ pub fn emit_model(
                     lod_id,
                     Some(registry_fragment),
                     Mesh::TYPE_NAME,
-                    &encode_mesh(&level.mesh)
-                        .map_err(|err| AssetRegistryError::Import(err.to_string()))?,
+                    &encode_mesh(&level.mesh).map_err(|err| AssetRegistryError::Import(err.to_string()))?,
                     Vec::new(),
                 )?);
                 thresholds.push(level.screen_threshold);
@@ -252,10 +243,7 @@ pub fn emit_model(
             let fragment = format!("animation/{index}.acaciadata");
             let clip = build_clip(animation, skeleton_id);
             let clip = animation::compress_clip(clip, &compression).map_err(|error| {
-                AssetRegistryError::Import(format!(
-                    "animation {index} '{}': {error}",
-                    animation.name
-                ))
+                AssetRegistryError::Import(format!("animation {index} '{}': {error}", animation.name))
             })?;
             let clip = if settings.animation_streaming.enabled {
                 let baked = clip
@@ -265,10 +253,7 @@ pub fn emit_model(
                         settings.animation_streaming.segment_seconds,
                     )
                     .map_err(|error| {
-                        AssetRegistryError::Import(format!(
-                            "animation {index} '{}': {error}",
-                            animation.name
-                        ))
+                        AssetRegistryError::Import(format!("animation {index} '{}': {error}", animation.name))
                     })?;
                 for segment in baked.segments {
                     // Segment references are lazy. Outputs are independently packed;
@@ -336,11 +321,7 @@ pub fn emit_model(
             let skin_id = ctx.subasset_id(&fragment)?;
             let skin = Skin {
                 skeleton_id,
-                influences: model_skin
-                    .influences
-                    .iter()
-                    .map(truncate_influence)
-                    .collect(),
+                influences: model_skin.influences.iter().map(truncate_influence).collect(),
                 bind_correction: model_skin.bind_correction.clone(),
             };
             let bytes = acacia_animation3d::asset_codec::encode(&skin)
@@ -390,13 +371,7 @@ pub fn emit_model(
             vertex_count: model_mesh.positions.len() as u32,
             targets,
         };
-        morph_targets_by_mesh.push((
-            index,
-            data.targets
-                .iter()
-                .map(|target| target.name.clone())
-                .collect(),
-        ));
+        morph_targets_by_mesh.push((index, data.targets.iter().map(|target| target.name.clone()).collect()));
         let fragment = format!("morph/{index}.acaciadata");
         let morph_id = ctx.subasset_id(&fragment)?;
         let bytes = acacia_animation3d::asset_codec::encode(&data)
@@ -509,8 +484,7 @@ pub fn emit_model(
 
     if outputs.is_empty() {
         return Err(AssetRegistryError::Import(
-            "model document contained no importable mesh, skeleton, material, or animation data"
-                .into(),
+            "model document contained no importable mesh, skeleton, material, or animation data".into(),
         ));
     }
 

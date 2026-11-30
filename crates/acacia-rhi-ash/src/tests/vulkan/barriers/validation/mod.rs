@@ -1,7 +1,7 @@
 use acacia_rhi::{
-    AccessPlan, BindGroupHandle, BufferAccess, BufferHandle, BufferRange, BufferUse, CommandPacket,
-    CommandPosition, CommandSite, FrameOperation, OrderedSubmission, RenderCommand,
-    RenderPassDescriptor, RenderPassPacket, RenderPipelineHandle, RhiError,
+    AccessPlan, BindGroupHandle, BufferAccess, BufferHandle, BufferRange, BufferUse, CommandPacket, CommandPosition,
+    CommandSite, FrameOperation, OrderedSubmission, RenderCommand, RenderPassDescriptor, RenderPassPacket,
+    RenderPipelineHandle, RhiError,
 };
 
 use super::validate_render_pass_hazards;

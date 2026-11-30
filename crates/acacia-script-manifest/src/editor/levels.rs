@@ -56,10 +56,7 @@ pub(super) fn merged<T: LevelledDeclaration>(
 ) -> Result<Vec<T>, DeclarationError> {
     let mut merged = current.to_vec();
     for entry in other {
-        let Some(index) = merged
-            .iter()
-            .position(|kept| kept.target() == entry.target())
-        else {
+        let Some(index) = merged.iter().position(|kept| kept.target() == entry.target()) else {
             merged.push(entry);
             continue;
         };

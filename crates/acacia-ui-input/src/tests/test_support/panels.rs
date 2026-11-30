@@ -10,32 +10,22 @@ pub fn tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_
     assert_eq!(canvas(&world, entity).selection_at(tabs).index, Some(2));
     assert!(canvas(&world, entity).view().is_selected(b));
     assert_eq!(
-        canvas(&world, entity)
-            .style(node_index(&world, entity, "#pa"))
-            .display,
+        canvas(&world, entity).style(node_index(&world, entity, "#pa")).display,
         Display::None
     );
     tab_key(&mut world);
     assert_eq!(focused(&world, entity), Some(b));
     hold_keys(&mut world, &["ArrowRight"]);
     assert_eq!(focused(&world, entity), Some(a));
-    assert_eq!(
-        addressed_change(&world, UiPropertyId::VALUE),
-        vec![(entity, tabs)]
-    );
+    assert_eq!(addressed_change(&world, UiPropertyId::VALUE), vec![(entity, tabs)]);
     hold_keys(&mut world, &[]);
     settle_documents(&mut world);
     assert_eq!(
-        canvas(&world, entity)
-            .style(node_index(&world, entity, "#pb"))
-            .display,
+        canvas(&world, entity).style(node_index(&world, entity, "#pb")).display,
         Display::None
     );
     tab_key(&mut world);
-    assert_eq!(
-        focused(&world, entity),
-        Some(node_index(&world, entity, "#inside-a"))
-    );
+    assert_eq!(focused(&world, entity), Some(node_index(&world, entity, "#inside-a")));
 }
 
 pub fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() {
@@ -44,10 +34,7 @@ pub fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() 
     let header = node_index(&world, entity, "#heading");
     let content = node_index(&world, entity, "#content");
     click(&mut world, entity, "#heading");
-    assert!(!controls::panels::expanded(
-        canvas(&world, entity).view(),
-        fold
-    ));
+    assert!(!controls::panels::expanded(canvas(&world, entity).view(), fold));
     settle_documents(&mut world);
     assert_eq!(canvas(&world, entity).style(content).display, Display::None);
     // The press left focus where it was, as Slint's does; Tab brings it to
@@ -57,25 +44,13 @@ pub fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() 
     }
     assert_eq!(focused(&world, entity), Some(header));
     hold_keys(&mut world, &["Space"]);
-    assert!(controls::panels::expanded(
-        canvas(&world, entity).view(),
-        fold
-    ));
-    assert_eq!(
-        addressed_change(&world, UiPropertyId::VALUE),
-        vec![(entity, fold)]
-    );
+    assert!(controls::panels::expanded(canvas(&world, entity).view(), fold));
+    assert_eq!(addressed_change(&world, UiPropertyId::VALUE), vec![(entity, fold)]);
     hold_keys(&mut world, &[]);
     settle_documents(&mut world);
     tab_key(&mut world);
-    assert_eq!(
-        focused(&world, entity),
-        Some(node_index(&world, entity, "#inside"))
-    );
-    let state = world
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(entity)
-        .unwrap();
+    assert_eq!(focused(&world, entity), Some(node_index(&world, entity, "#inside")));
+    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
     set_presentation_binding(
         state,
         acacia_ui_api::UiBindingId::from_name("expanded"),
@@ -93,8 +68,7 @@ pub fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() 
 }
 
 pub fn tabs_use_only_the_authored_orientation_and_report_accessibility_selection() {
-    let (mut world, entity) =
-        navigation_world(&PAGE.replace("id=\"tabs\"", "id=\"tabs\" orientation=\"vertical\""));
+    let (mut world, entity) = navigation_world(&PAGE.replace("id=\"tabs\"", "id=\"tabs\" orientation=\"vertical\""));
     let a = node_index(&world, entity, "#a");
     let b = node_index(&world, entity, "#b");
     tab_key(&mut world);

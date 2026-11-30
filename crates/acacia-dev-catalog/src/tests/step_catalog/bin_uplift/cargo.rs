@@ -11,9 +11,9 @@ use super::sites::Site;
 use super::variables::changes_build;
 use crate::cargo_inventory::InventoryKind;
 use crate::cargo_selection::{
-    CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, ExecutingTarget,
-    cargo_command_selection, command_selection, custom_harness_command_selection,
-    default_executing_targets, enabled_features, explicitly_selected_targets,
+    CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, ExecutingTarget, cargo_command_selection,
+    command_selection, custom_harness_command_selection, default_executing_targets, enabled_features,
+    explicitly_selected_targets,
 };
 use crate::step_catalog::CatalogStep;
 use crate::step_catalog::cargo_test::cargo_test;
@@ -78,12 +78,7 @@ fn target_dir(chosen: Option<&str>, env: &Env) -> Option<String> {
 }
 
 /// Where Cargo leaves the bins of `profile`'s folder.
-pub(super) fn profile_folder(
-    chosen: Option<&str>,
-    triple: Option<&str>,
-    profile: &str,
-    env: &Env,
-) -> Option<String> {
+pub(super) fn profile_folder(chosen: Option<&str>, triple: Option<&str>, profile: &str, env: &Env) -> Option<String> {
     let target_dir = target_dir(chosen, env)?;
     let triple = triple
         .map(str::to_owned)
@@ -127,10 +122,7 @@ impl Reader<'_> {
             if let Some(toolchain) = first.strip_prefix('+') {
                 env.insert("RUSTUP_TOOLCHAIN".to_owned(), Some(toolchain.to_owned()));
             } else if first == "--config" || first == "-Z" {
-                configs.push(format!(
-                    "{first} {}",
-                    words.get(1).map_or("", String::as_str)
-                ));
+                configs.push(format!("{first} {}", words.get(1).map_or("", String::as_str)));
                 words = words.get(2..).unwrap_or_default();
                 continue;
             } else if first == "--color" {
@@ -161,24 +153,18 @@ impl Reader<'_> {
         let result = match full {
             "build" => self.build_bins(&line, &call, effects),
             "test" => self.test(&line, &call, effects),
-            "nextest" if rest.first().is_some_and(|word| word == "run") => {
-                self.test(&line, &call, effects)
-            }
+            "nextest" if rest.first().is_some_and(|word| word == "run") => self.test(&line, &call, effects),
             "run" => self.run(&line, &call, effects),
             "llvm-cov" => self.llvm_cov(rest, &call, effects),
             "hack" => match rest.iter().find(|word| !word.starts_with('-')) {
                 Some(inner) if CHECKING.contains(&inner.as_str()) => Ok(()),
-                _ => Err(
-                    "the guard reads only `cargo hack` subcommands that leave no bin".to_owned(),
-                ),
+                _ => Err("the guard reads only `cargo hack` subcommands that leave no bin".to_owned()),
             },
             other if CHECKING.contains(&other) => Ok(()),
             _ => Err("the guard cannot tell what this subcommand builds".to_owned()),
         };
         if let Err(error) = result {
-            effects
-                .errors
-                .push(format!("`cargo {}`: {error}", args.join(" ")));
+            effects.errors.push(format!("`cargo {}`: {error}", args.join(" ")));
         }
     }
 
@@ -218,13 +204,7 @@ impl Reader<'_> {
     /// How a command builds `packages`' bins: the features it enables in
     /// each, whether it unifies development dependencies' features as tests
     /// do, and what in its environment and configuration changes the build.
-    fn identity(
-        &self,
-        cargo: &CargoCommandSelection<'_>,
-        packages: &[String],
-        test: bool,
-        call: &Call<'_>,
-    ) -> Build {
+    fn identity(&self, cargo: &CargoCommandSelection<'_>, packages: &[String], test: bool, call: &Call<'_>) -> Build {
         let requested = cargo
             .features
             .iter()
@@ -269,28 +249,14 @@ impl Reader<'_> {
                 None => format!("-{name}"),
             })
             .chain(call.configs.iter().cloned())
-            .chain(
-                cargo
-                    .configs
-                    .iter()
-                    .map(|config| format!("--config {config}")),
-            )
+            .chain(cargo.configs.iter().map(|config| format!("--config {config}")))
             .collect();
-        Build::Cargo {
-            packages,
-            test,
-            env,
-        }
+        Build::Cargo { packages, test, env }
     }
 
     /// `cargo build`: every bin of each package it selects for the default,
     /// `--bins` and the test targets, which need them; one by `--bin`.
-    fn build_bins(
-        &self,
-        line: &[&str],
-        call: &Call<'_>,
-        effects: &mut Effects,
-    ) -> Result<(), String> {
+    fn build_bins(&self, line: &[&str], call: &Call<'_>, effects: &mut Effects) -> Result<(), String> {
         let selection = cargo_command_selection(CargoSelectionCommand::Build, line)?;
         let cargo = &selection.cargo;
         let mut every = cargo.targets.is_empty();
@@ -376,9 +342,7 @@ impl Reader<'_> {
         let needs_bins = test.targets.iter().any(|target| {
             matches!(
                 target,
-                ExecutingTarget::IntegrationTest(_)
-                    | ExecutingTarget::CustomHarness(_)
-                    | ExecutingTarget::Bench(_)
+                ExecutingTarget::IntegrationTest(_) | ExecutingTarget::CustomHarness(_) | ExecutingTarget::Bench(_)
             )
         });
         let build = self.identity(cargo, std::slice::from_ref(&test.package), true, call);
@@ -402,15 +366,33 @@ impl Reader<'_> {
             .skip(1)
             .map(|word| (*word).to_owned())
             .collect::<Vec<_>>();
-        let place = Place {
-            folder,
-            under: false,
-        };
+        let place = Place { folder, under: false };
         let analysis = self.analysis;
         for target in &test.targets {
             let sites = match target {
-                ExecutingTarget::Library => {
-                    analysis.krate(&test.package, Target::Library).map(|krate| {
+                ExecutingTarget::Library => analysis.krate(&test.package, Target::Library).map(|krate| {
+                    analysis.tests(
+                        krate,
+                        |name, ignored| filters::selects(&selection, name, ignored),
+                        compiler.features.as_ref(),
+                    )
+                }),
+                ExecutingTarget::Binary(name) => analysis.krate(&test.package, Target::Binary(name)).map(|krate| {
+                    analysis.tests(
+                        krate,
+                        |name, ignored| filters::selects(&selection, name, ignored),
+                        compiler.features.as_ref(),
+                    )
+                }),
+                ExecutingTarget::Example(name) => analysis.krate(&test.package, Target::Example(name)).map(|krate| {
+                    analysis.tests(
+                        krate,
+                        |name, ignored| filters::selects(&selection, name, ignored),
+                        compiler.features.as_ref(),
+                    )
+                }),
+                ExecutingTarget::IntegrationTest(name) | ExecutingTarget::Bench(name) => {
+                    analysis.krate(&test.package, Target::Test(name)).map(|krate| {
                         analysis.tests(
                             krate,
                             |name, ignored| filters::selects(&selection, name, ignored),
@@ -418,33 +400,6 @@ impl Reader<'_> {
                         )
                     })
                 }
-                ExecutingTarget::Binary(name) => analysis
-                    .krate(&test.package, Target::Binary(name))
-                    .map(|krate| {
-                        analysis.tests(
-                            krate,
-                            |name, ignored| filters::selects(&selection, name, ignored),
-                            compiler.features.as_ref(),
-                        )
-                    }),
-                ExecutingTarget::Example(name) => analysis
-                    .krate(&test.package, Target::Example(name))
-                    .map(|krate| {
-                        analysis.tests(
-                            krate,
-                            |name, ignored| filters::selects(&selection, name, ignored),
-                            compiler.features.as_ref(),
-                        )
-                    }),
-                ExecutingTarget::IntegrationTest(name) | ExecutingTarget::Bench(name) => analysis
-                    .krate(&test.package, Target::Test(name))
-                    .map(|krate| {
-                        analysis.tests(
-                            krate,
-                            |name, ignored| filters::selects(&selection, name, ignored),
-                            compiler.features.as_ref(),
-                        )
-                    }),
                 ExecutingTarget::CustomHarness(name) => analysis
                     .krate(&test.package, Target::Test(name))
                     .map(|krate| analysis.main(krate, &harness, compiler.features.as_ref())),
@@ -461,10 +416,7 @@ impl Reader<'_> {
     /// `cargo run`: the one bin it builds, which it starts as soon as Cargo
     /// leaves it, with the words after `--`.
     fn run(&self, line: &[&str], call: &Call<'_>, effects: &mut Effects) -> Result<(), String> {
-        let split = line
-            .iter()
-            .position(|word| *word == "--")
-            .unwrap_or(line.len());
+        let split = line.iter().position(|word| *word == "--").unwrap_or(line.len());
         let mut build = line[..split].to_vec();
         build[0] = "build";
         let selection = cargo_command_selection(CargoSelectionCommand::Build, &build)?;
@@ -505,25 +457,13 @@ impl Reader<'_> {
             .iter()
             .map(|word| (*word).to_owned())
             .collect::<Vec<_>>();
-        self.follow(
-            &slot,
-            &words,
-            compiler.features.as_ref(),
-            call.env,
-            effects,
-            call.depth,
-        );
+        self.follow(&slot, &words, compiler.features.as_ref(), call.env, effects, call.depth);
         Ok(())
     }
 
     /// Coverage uses the ordinary Cargo test admission, without doctests.
     /// Its instrumented binaries live apart from ordinary test builds.
-    fn llvm_cov(
-        &self,
-        rest: &[String],
-        call: &Call<'_>,
-        effects: &mut Effects,
-    ) -> Result<(), String> {
+    fn llvm_cov(&self, rest: &[String], call: &Call<'_>, effects: &mut Effects) -> Result<(), String> {
         let Some(root) = target_dir(None, call.env) else {
             return Ok(());
         };
@@ -542,10 +482,7 @@ impl Reader<'_> {
         } else {
             rest
         };
-        let split = rest
-            .iter()
-            .position(|word| word == "--")
-            .unwrap_or(rest.len());
+        let split = rest.iter().position(|word| word == "--").unwrap_or(rest.len());
         // Cargo rejects a known empty package before any build or execution.
         if rest[..split]
             .windows(2)
@@ -554,21 +491,19 @@ impl Reader<'_> {
             return Ok(());
         }
         let line = std::iter::once("test")
-            .chain(rest.iter().enumerate().filter_map(|(at, word)| {
-                (at >= split || word != "--no-report").then_some(word.as_str())
-            }))
+            .chain(
+                rest.iter()
+                    .enumerate()
+                    .filter_map(|(at, word)| (at >= split || word != "--no-report").then_some(word.as_str())),
+            )
             .collect::<Vec<_>>();
         let selection = command_selection(&line)?;
         let cargo = &selection.cargo;
         let packages = self.packages(cargo)?;
-        let Some(folder) = profile_folder(Some(&folder), cargo.target, profile(cargo), call.env)
-        else {
+        let Some(folder) = profile_folder(Some(&folder), cargo.target, profile(cargo), call.env) else {
             return Ok(());
         };
-        let place = Place {
-            folder,
-            under: false,
-        };
+        let place = Place { folder, under: false };
         for package in &packages {
             let inventory = &self.inventory.packages[package];
             let enabled = enabled_features(package, inventory, cargo)?;
@@ -582,20 +517,15 @@ impl Reader<'_> {
             let needs_bins = targets.iter().any(|target| {
                 matches!(
                     target,
-                    ExecutingTarget::IntegrationTest(_)
-                        | ExecutingTarget::CustomHarness(_)
-                        | ExecutingTarget::Bench(_)
+                    ExecutingTarget::IntegrationTest(_) | ExecutingTarget::CustomHarness(_) | ExecutingTarget::Bench(_)
                 )
             });
             if needs_bins {
                 for target in &inventory.targets {
-                    if target.kind == InventoryKind::Binary
-                        && target.feature_configuration_matches(&enabled)
-                    {
-                        effects.writes.insert((
-                            place.slot(&target.name),
-                            Build::Opaque("cargo llvm-cov".to_owned()),
-                        ));
+                    if target.kind == InventoryKind::Binary && target.feature_configuration_matches(&enabled) {
+                        effects
+                            .writes
+                            .insert((place.slot(&target.name), Build::Opaque("cargo llvm-cov".to_owned())));
                     }
                 }
             }

@@ -13,15 +13,12 @@ mod lockfile;
 mod snapshot;
 pub(crate) use snapshot::SourceSnapshot;
 
-fn require_version(
-    root: &Path,
-    run: impl FnOnce(&mut Command) -> io::Result<Output>,
-) -> Result<(), String> {
+fn require_version(root: &Path, run: impl FnOnce(&mut Command) -> io::Result<Output>) -> Result<(), String> {
     let version = &PINS.cargo_hack;
     let mut command = Command::new("cargo");
     command.args(["hack", "--version"]).current_dir(root);
-    let output = run(&mut command)
-        .map_err(|error| format!("cargo-hack {version} is required: {error}; {INSTALL_HINT}"))?;
+    let output =
+        run(&mut command).map_err(|error| format!("cargo-hack {version} is required: {error}; {INSTALL_HINT}"))?;
     if !output.status.success() {
         return Err(format!(
             "cargo-hack {version} is required; {INSTALL_HINT}: {}",
@@ -38,11 +35,8 @@ pub(crate) fn feature_check(args: Vec<String>) -> Result<(), String> {
     if args.len() < 3 || args[0] != "cargo" || args[1] != "hack" {
         return Err("usage: acacia-dev-check feature-check cargo hack <args>...".to_owned());
     }
-    let lanes = acacia_dev_support::positive_env_usize(
-        "ACACIA_CHECK_JOBS",
-        env::var_os("ACACIA_CHECK_JOBS").as_deref(),
-        1,
-    )?;
+    let lanes =
+        acacia_dev_support::positive_env_usize("ACACIA_CHECK_JOBS", env::var_os("ACACIA_CHECK_JOBS").as_deref(), 1)?;
     let root = acacia_dev_support::workspace_root()?;
     let run = |command: &mut Command| command.output();
     require_version(&root, run)?;
@@ -50,9 +44,7 @@ pub(crate) fn feature_check(args: Vec<String>) -> Result<(), String> {
     let mut command = Command::new("cargo");
     command.args(&args[1..]);
     snapshot.configure_check(&mut command);
-    let status = command
-        .status()
-        .map_err(|error| format!("run cargo hack: {error}"))?;
+    let status = command.status().map_err(|error| format!("run cargo hack: {error}"))?;
     snapshot.finish(status.success())?;
     if status.success() {
         Ok(())

@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError, RhiResult,
-    SubmissionCatalog, SubmissionId, SurfaceFrameHandle, collect_access_plan,
+    FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError, RhiResult, SubmissionCatalog, SubmissionId,
+    SurfaceFrameHandle, collect_access_plan,
 };
 use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
@@ -36,21 +36,15 @@ impl MetalDevice {
         validate_submission(&submission, || (&self.info.capabilities, self))?;
         let mut plan = collect_access_plan(&submission, self)?;
         let direct = self.take_direct_writes(&submission, &mut plan);
-        let command_buffer = self
-            .queue
-            .commandBuffer()
-            .ok_or_else(|| RhiError::DeviceLost {
-                reason: "Metal command queue stopped creating command buffers".to_string(),
-            })?;
+        let command_buffer = self.queue.commandBuffer().ok_or_else(|| RhiError::DeviceLost {
+            reason: "Metal command queue stopped creating command buffers".to_string(),
+        })?;
         if let Some(label) = submission.label.as_deref() {
             command_buffer.setLabel(Some(&NSString::from_str(label)));
         }
         let mut staging = Vec::<NativeBuffer>::new();
         let mut timestamp_ordering = TimestampOrdering::default();
-        let operations = submission
-            .packets
-            .iter()
-            .flat_map(|packet| &packet.operations);
+        let operations = submission.packets.iter().flat_map(|packet| &packet.operations);
         for (index, operation) in operations.enumerate() {
             match operation {
                 FrameOperation::Transfer(packet) => {
@@ -71,10 +65,8 @@ impl MetalDevice {
                 }
             }
         }
-        let id = SubmissionId::new(self.submissions.lock().next_id).ok_or_else(|| {
-            RhiError::ResourceExhausted {
-                reason: "Metal submission ID space is exhausted".to_string(),
-            }
+        let id = SubmissionId::new(self.submissions.lock().next_id).ok_or_else(|| RhiError::ResourceExhausted {
+            reason: "Metal submission ID space is exhausted".to_string(),
         })?;
         if !present_frames.is_empty() {
             let mut frames = self.surface_frames.lock();
@@ -96,9 +88,7 @@ impl MetalDevice {
             for token in present_frames {
                 let frame = frames.get_mut(*token)?;
                 let drawable =
-                    objc2::runtime::ProtocolObject::<dyn objc2_metal::MTLDrawable>::from_ref(
-                        &*frame.drawable.0,
-                    );
+                    objc2::runtime::ProtocolObject::<dyn objc2_metal::MTLDrawable>::from_ref(&*frame.drawable.0);
                 command_buffer.presentDrawable(drawable);
                 frame.presentation_scheduled = true;
             }

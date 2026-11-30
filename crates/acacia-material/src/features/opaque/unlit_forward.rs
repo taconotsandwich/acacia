@@ -103,8 +103,7 @@ impl OpaqueUnlitFeature {
 
                 if gpu_driven {
                     // Live routing keeps ineligible commands for the legacy loop.
-                    let coexist_state =
-                        world.get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>();
+                    let coexist_state = world.get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>();
                     let Ok(encoded) = super::gpu_driven::draw_gpu_driven_unlit(
                         ctx,
                         world,
@@ -117,9 +116,7 @@ impl OpaqueUnlitFeature {
                     };
                     gpu_encoded = encoded;
                     // Standalone GPU-driven lists must not be drawn a second time.
-                    if coexist_state.is_none()
-                        && !draw_lists.unlit.iter().any(|cmd| cmd.instances.is_some())
-                    {
+                    if coexist_state.is_none() && !draw_lists.unlit.iter().any(|cmd| cmd.instances.is_some()) {
                         Self::record_ssr_completion(
                             ssr_attempt.as_deref(),
                             all_draws_encoded && gpu_encoded && lit_gpu_encoded,
@@ -149,9 +146,7 @@ impl OpaqueUnlitFeature {
                         gpu_driven,
                     );
 
-                    if let (Some(lit_pipeline), Some(light_bg)) =
-                        (lit_pipeline, lit_light_bg.as_ref())
-                    {
+                    if let (Some(lit_pipeline), Some(light_bg)) = (lit_pipeline, lit_light_bg.as_ref()) {
                         // GPU-driven LIT branch (slice 5). When the lit producer
                         // published `LitGpuDrivenState` this frame, the eligible
                         // lit opaque/cutoff draws were batched and removed from
@@ -164,8 +159,7 @@ impl OpaqueUnlitFeature {
                         // bindless lit pipeline compiled + the cull
                         // buffers resolve. Absent the state, this whole block is
                         // skipped and the legacy lit loop draws every lit command.
-                        let lit_state =
-                            world.get_resource::<crate::gpu_driven_lit::LitGpuDrivenState>();
+                        let lit_state = world.get_resource::<crate::gpu_driven_lit::LitGpuDrivenState>();
                         if lit_state.is_some() {
                             let Ok(encoded) = super::gpu_driven::draw_gpu_driven_lit(
                                 pass,
@@ -191,9 +185,7 @@ impl OpaqueUnlitFeature {
                         );
                     }
 
-                    if let (Some(stylized_pipeline), Some(light_bg)) =
-                        (stylized_pipeline, lit_light_bg.as_ref())
-                    {
+                    if let (Some(stylized_pipeline), Some(light_bg)) = (stylized_pipeline, lit_light_bg.as_ref()) {
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);
                         all_draws_encoded &= super::forward_draws::draw_stylized_commands(

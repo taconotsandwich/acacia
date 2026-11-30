@@ -27,15 +27,9 @@ pub(crate) fn create_retarget_map(
     let (source, target) = read_retarget_skeletons(&project_dir, service.target(), &candidate)?;
     candidate.validate(&source, &target)?;
     let mut transaction = service.begin().map_err(EditorProjectError::from)?;
-    let before_generation_sha256 =
-        transaction
-            .base_generation_sha256()
-            .cloned()
-            .ok_or_else(|| {
-                RetargetAuthoringError::Source(
-                    "Import the source and target skeletons before creating a map.".into(),
-                )
-            })?;
+    let before_generation_sha256 = transaction.base_generation_sha256().cloned().ok_or_else(|| {
+        RetargetAuthoringError::Source("Import the source and target skeletons before creating a map.".into())
+    })?;
     if transaction.registry().lookup_by_path(&relative).is_some() || source_file.exists() {
         return Err(EditorProjectError::AssetPathExists(relative).into());
     }

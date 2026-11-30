@@ -262,8 +262,7 @@ fn point_in_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
     for i in 0..n {
         let (xi, yi) = (verts[i].x, verts[i].y);
         let (xj, yj) = (verts[j].x, verts[j].y);
-        let intersects =
-            ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-30) + xi);
+        let intersects = ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-30) + xi);
         if intersects {
             inside = !inside;
         }

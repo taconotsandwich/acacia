@@ -6,9 +6,7 @@ fn approx(a: f32, b: f32) -> bool {
 
 fn approx_row(actual: [f32; 3], expected: [f32; 3]) {
     assert!(
-        approx(actual[0], expected[0])
-            && approx(actual[1], expected[1])
-            && approx(actual[2], expected[2]),
+        approx(actual[0], expected[0]) && approx(actual[1], expected[1]) && approx(actual[2], expected[2]),
         "row {actual:?} does not match expected {expected:?}"
     );
 }
@@ -44,18 +42,8 @@ fn affine_matches_explicit_formula_across_rotations() {
     // an actual draw (independent reproduction of the same math).
     let cases = [
         (Vec2::ZERO, 0.0, Vec2::ONE, Vec2::ONE),
-        (
-            Vec2::new(1.5, -2.5),
-            std::f32::consts::FRAC_PI_4,
-            Vec2::ONE,
-            Vec2::ONE,
-        ),
-        (
-            Vec2::ZERO,
-            std::f32::consts::FRAC_PI_2,
-            Vec2::new(2.0, 0.5),
-            Vec2::ONE,
-        ),
+        (Vec2::new(1.5, -2.5), std::f32::consts::FRAC_PI_4, Vec2::ONE, Vec2::ONE),
+        (Vec2::ZERO, std::f32::consts::FRAC_PI_2, Vec2::new(2.0, 0.5), Vec2::ONE),
         (
             Vec2::new(-3.0, 4.0),
             -std::f32::consts::FRAC_PI_2,
@@ -102,12 +90,7 @@ fn affine_rotation_around_non_centered_pivot() {
     // entity rotates around its (renderer-side) pivot point regardless
     // of where in the quad's [0,1]² the pivot lives. Manually walk a
     // bottom-left-pivoted (0, 0) corner through a 90° CCW rotation.
-    let (r0, r1) = compose_affine(
-        Vec2::new(10.0, 20.0),
-        std::f32::consts::FRAC_PI_2,
-        Vec2::ONE,
-        Vec2::ONE,
-    );
+    let (r0, r1) = compose_affine(Vec2::new(10.0, 20.0), std::f32::consts::FRAC_PI_2, Vec2::ONE, Vec2::ONE);
     // Corner (0, 0) with pivot (0, 0) → pivoted (0, 0) → world = (tx, ty).
     let wx = r0[0] * 0.0 + r0[1] * 0.0 + r0[2];
     let wy = r1[0] * 0.0 + r1[1] * 0.0 + r1[2];
@@ -137,12 +120,7 @@ fn affine_90_deg_rotation_maps_corner_correctly() {
     // shader turns this into a vector `(0.5, -0.5)` after pivot
     // (0.5, 0.5); applying the matrix should map that vector to
     // `(0.5, 0.5)` in world space (since cos(π/2) = 0, sin(π/2) = 1).
-    let (r0, r1) = compose_affine(
-        Vec2::ZERO,
-        std::f32::consts::FRAC_PI_2,
-        Vec2::ONE,
-        Vec2::ONE,
-    );
+    let (r0, r1) = compose_affine(Vec2::ZERO, std::f32::consts::FRAC_PI_2, Vec2::ONE, Vec2::ONE);
     // Apply matrix manually to pivoted corner (0.5, -0.5):
     //   world.x = r0[0] * 0.5 + r0[1] * -0.5 = 0 * 0.5 + (-1) * -0.5 = 0.5
     //   world.y = r1[0] * 0.5 + r1[1] * -0.5 = 1 * 0.5 + 0 * -0.5 = 0.5
@@ -157,12 +135,7 @@ fn affine_180_deg_rotation_negates_axes() {
     // cos(π) = -1, sin(π) = 0. With scale = 1 the matrix becomes
     // [-1 0 tx; 0 -1 ty], which negates both axes around the pivot —
     // the same as a vertical+horizontal mirror.
-    let (r0, r1) = compose_affine(
-        Vec2::new(4.0, 8.0),
-        std::f32::consts::PI,
-        Vec2::ONE,
-        Vec2::ONE,
-    );
+    let (r0, r1) = compose_affine(Vec2::new(4.0, 8.0), std::f32::consts::PI, Vec2::ONE, Vec2::ONE);
     approx_row(r0, [-1.0, 0.0, 4.0]);
     approx_row(r1, [0.0, -1.0, 8.0]);
 }

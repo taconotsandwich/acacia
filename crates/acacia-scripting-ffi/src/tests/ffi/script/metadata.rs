@@ -231,32 +231,20 @@ fn set_required_native_components_stores_each_key() {
         let keys = "acacia.audio.AudioListener3D\nacacia.physics3d.Collider3D";
         // SAFETY: `keys` is a static `&str` literal, so `keys_ptr` points to `keys_len` readable
         // bytes for the call, and that short length fits in i32.
-        let status = unsafe {
-            acacia_script_set_required_native_components(TYPE_ID, keys.as_ptr(), keys.len() as i32)
-        };
+        let status = unsafe { acacia_script_set_required_native_components(TYPE_ID, keys.as_ptr(), keys.len() as i32) };
         assert_eq!(status, StatusCode::Ok);
         let padded = "acacia.audio.AudioListener3D\n";
         // SAFETY: `padded` is a static `&str` literal, so `keys_ptr` points to `keys_len` readable
         // bytes for the call; the padding is rejected as a value after the bytes are read.
-        let status = unsafe {
-            acacia_script_set_required_native_components(
-                TYPE_ID,
-                padded.as_ptr(),
-                padded.len() as i32,
-            )
-        };
+        let status =
+            unsafe { acacia_script_set_required_native_components(TYPE_ID, padded.as_ptr(), padded.len() as i32) };
         assert_eq!(status, StatusCode::InvalidArgument);
 
         let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .resource::<ScriptTypeMap>()
-                    .required_native_components(tid),
-                [
-                    "acacia.audio.AudioListener3D",
-                    "acacia.physics3d.Collider3D"
-                ]
+                world.resource::<ScriptTypeMap>().required_native_components(tid),
+                ["acacia.audio.AudioListener3D", "acacia.physics3d.Collider3D"]
             );
         });
     })
@@ -271,14 +259,9 @@ fn attach_succeeds_when_the_required_native_component_is_present() {
         assert_eq!(require_test_listener(TYPE_ID), StatusCode::Ok);
 
         let entity = acacia_entity_create();
-        scope.with_mut(|world| {
-            world.add_component(acacia_core::Entity::from(entity), TestListener::default())
-        });
+        scope.with_mut(|world| world.add_component(acacia_core::Entity::from(entity), TestListener::default()));
 
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
     })
     .expect("no world is bound");
 }

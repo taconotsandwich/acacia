@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    Tween, TweenClip, TweenClock, TweenEase, TweenError, TweenOutcome, TweenPlugin, TweenSettings,
-    TweenTarget, TweenUpdatePhase, ease::EaseKind, runtime,
+    Tween, TweenClip, TweenClock, TweenEase, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget,
+    TweenUpdatePhase, ease::EaseKind, runtime,
 };
 use glam::{Quat, Vec3};
 use std::sync::{Arc, Mutex};
@@ -71,13 +71,7 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
             played.get_snapshot(&world).unwrap().duration
         );
         for _ in 0..240 {
-            runtime::advance(
-                &mut world,
-                1. / 60.,
-                TweenClock::Scaled,
-                TweenUpdatePhase::Update,
-            )
-            .unwrap();
+            runtime::advance(&mut world, 1. / 60., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
             assert_eq!(pose(&world, shot), pose(&world, clip));
             assert_eq!(one_shot.is_active(&world), played.is_active(&world));
         }
@@ -125,10 +119,7 @@ fn a_one_shot_sequence_rejects_what_a_clip_rejects() {
         Some(TweenError::InvalidValue)
     );
     assert_eq!(
-        Tween::sequence(&mut world)
-            .unwrap()
-            .append_delay(f64::NAN)
-            .err(),
+        Tween::sequence(&mut world).unwrap().append_delay(f64::NAN).err(),
         Some(TweenError::InvalidTime)
     );
 }

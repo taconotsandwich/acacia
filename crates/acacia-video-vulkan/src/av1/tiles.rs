@@ -48,11 +48,7 @@ pub(super) fn parse_tile_info(
     frame_height: u32,
 ) -> ParseResult<TileInfo> {
     let uniform_spacing = bits.bit("uniform_tile_spacing_flag")?;
-    let sb_size = if sequence.use_128x128_superblock {
-        128
-    } else {
-        64
-    };
+    let sb_size = if sequence.use_128x128_superblock { 128 } else { 64 };
     let sb_cols = frame_width.div_ceil(sb_size);
     let sb_rows = frame_height.div_ceil(sb_size);
     let max_tile_width_sb = 4096 / sb_size;
@@ -142,16 +138,8 @@ pub(super) fn parse_tile_info(
     };
 
     let sb_size_in_mi = sb_size / 4;
-    let mi_col_starts = convert_starts(
-        &col_starts[..col_starts.len() - 1],
-        sb_size_in_mi,
-        "MiColStarts",
-    )?;
-    let mi_row_starts = convert_starts(
-        &row_starts[..row_starts.len() - 1],
-        sb_size_in_mi,
-        "MiRowStarts",
-    )?;
+    let mi_col_starts = convert_starts(&col_starts[..col_starts.len() - 1], sb_size_in_mi, "MiColStarts")?;
+    let mi_row_starts = convert_starts(&row_starts[..row_starts.len() - 1], sb_size_in_mi, "MiRowStarts")?;
     let width_in_sbs_minus_1 = differences_minus_one(&col_starts)?;
     let height_in_sbs_minus_1 = differences_minus_one(&row_starts)?;
     Ok(TileInfo {
@@ -177,17 +165,14 @@ pub(super) fn parse_tile_group(
     initial_byte: usize,
     info: &TileInfo,
 ) -> ParseResult<TileGroup> {
-    let group_payload = payload.get(initial_byte..).ok_or(ParseError::Truncated {
-        field: "tile group",
-    })?;
+    let group_payload = payload
+        .get(initial_byte..)
+        .ok_or(ParseError::Truncated { field: "tile group" })?;
     let mut bits = BitReader::new(group_payload);
     let tile_count = info.tile_count();
     let (start, end) = if tile_count > 1 && bits.bit("tile_start_and_end_present_flag")? {
         let width = info.log2_cols + info.log2_rows;
-        (
-            bits.bits(width, "tg_start")? as u16,
-            bits.bits(width, "tg_end")? as u16,
-        )
+        (bits.bits(width, "tg_start")? as u16, bits.bits(width, "tg_end")? as u16)
     } else {
         (0, (tile_count - 1) as u16)
     };
@@ -225,12 +210,10 @@ pub(super) fn parse_tile_group(
                 size_minus_one |= usize::from(*byte) << (shift * 8);
             }
             cursor = field_end;
-            size_minus_one
-                .checked_add(1)
-                .ok_or(ParseError::InvalidField {
-                    field: "tile_size_minus_1",
-                    detail: "tile size overflows usize".to_owned(),
-                })?
+            size_minus_one.checked_add(1).ok_or(ParseError::InvalidField {
+                field: "tile_size_minus_1",
+                detail: "tile size overflows usize".to_owned(),
+            })?
         };
         let end_offset = cursor
             .checked_add(size)

@@ -1,9 +1,7 @@
 use acacia_rhi::{AccessPlan, CommandPosition, CommandSite, TextureAspect, TextureUse};
 use ash::vk;
 
-use super::{
-    BarrierStateStore, SHARED_TEXTURE_INDEX, command, lower, texture, texture_access, texture_range,
-};
+use super::{BarrierStateStore, SHARED_TEXTURE_INDEX, command, lower, texture, texture_access, texture_range};
 
 fn drawn_then_copied() -> AccessPlan {
     let handle = texture(SHARED_TEXTURE_INDEX);
@@ -41,56 +39,27 @@ fn a_shared_image_is_acquired_at_its_first_use_and_released_after_its_last() {
     let acquire = &first.acquires[0];
     assert_eq!(acquire.src_queue_family_index, vk::QUEUE_FAMILY_EXTERNAL);
     assert_eq!(acquire.dst_queue_family_index, 3);
-    assert_eq!(
-        acquire.old_layout,
-        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
-    );
-    assert_eq!(
-        acquire.new_layout,
-        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
-    );
-    assert_eq!(
-        first.images[0].old_layout,
-        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
-    );
-    assert_eq!(
-        first.images[0].new_layout,
-        vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL
-    );
-    assert!(
-        schedule.batches[1..]
-            .iter()
-            .all(|batch| batch.acquires.is_empty())
-    );
+    assert_eq!(acquire.old_layout, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL);
+    assert_eq!(acquire.new_layout, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL);
+    assert_eq!(first.images[0].old_layout, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL);
+    assert_eq!(first.images[0].new_layout, vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL);
+    assert!(schedule.batches[1..].iter().all(|batch| batch.acquires.is_empty()));
 
     let shared = &schedule.shared;
     assert_eq!(shared.textures, vec![texture(SHARED_TEXTURE_INDEX)]);
     assert_eq!(shared.transitions.len(), 1);
-    assert_eq!(
-        shared.transitions[0].old_layout,
-        vk::ImageLayout::TRANSFER_SRC_OPTIMAL
-    );
+    assert_eq!(shared.transitions[0].old_layout, vk::ImageLayout::TRANSFER_SRC_OPTIMAL);
     assert_eq!(
         shared.transitions[0].new_layout,
         vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
     );
-    assert!(
-        shared
-            .transition_stages
-            .contains(vk::PipelineStageFlags::TRANSFER)
-    );
+    assert!(shared.transition_stages.contains(vk::PipelineStageFlags::TRANSFER));
     assert_eq!(shared.releases.len(), 1);
     let release = &shared.releases[0];
     assert_eq!(release.src_queue_family_index, 3);
     assert_eq!(release.dst_queue_family_index, vk::QUEUE_FAMILY_EXTERNAL);
-    assert_eq!(
-        release.old_layout,
-        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
-    );
-    assert_eq!(
-        release.new_layout,
-        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
-    );
+    assert_eq!(release.old_layout, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL);
+    assert_eq!(release.new_layout, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL);
 }
 
 #[test]
@@ -144,12 +113,7 @@ fn an_image_nobody_else_maps_is_never_handed_over() {
 
     let schedule = lower(&BarrierStateStore::default(), &plan);
 
-    assert!(
-        schedule
-            .batches
-            .iter()
-            .all(|batch| batch.acquires.is_empty())
-    );
+    assert!(schedule.batches.iter().all(|batch| batch.acquires.is_empty()));
     assert!(schedule.shared.textures.is_empty());
     assert!(schedule.shared.releases.is_empty());
 }

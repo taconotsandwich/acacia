@@ -4,24 +4,20 @@
 use super::*;
 use crate::PassBuilder;
 use acacia_gpu::api::{
-    BufferDescriptor, CommandEncoderDescriptor, LoadOp, Operations,
-    RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp, TexelCopyBufferInfo,
-    TexelCopyTextureInfo, Texture, TextureViewDescriptor, TextureViewDimension,
+    BufferDescriptor, CommandEncoderDescriptor, LoadOp, Operations, RenderPassDepthStencilAttachment,
+    RenderPassDescriptor, StoreOp, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture, TextureViewDescriptor,
+    TextureViewDimension,
 };
 use acacia_gpu::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice, TexelCopyBufferLayout,
-    TextureAspect, TextureDimension, TextureFormat, TextureHandle, TextureUsages,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice, TexelCopyBufferLayout, TextureAspect,
+    TextureDimension, TextureFormat, TextureHandle, TextureUsages,
 };
 
 const SIZE: u32 = 4;
 const LAYERS: u32 = 3;
 
 /// A `SIZE` x `SIZE` depth texture of `layer_count` layers, every texel at 0.5.
-fn half_depth_array(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    layer_count: u32,
-) -> TextureHandle {
+fn half_depth_array(gpu: &GpuDevice, textures: &mut TextureStore, layer_count: u32) -> TextureHandle {
     let handle = textures.create(
         gpu,
         &acacia_gpu::TextureDescriptor {
@@ -102,11 +98,8 @@ fn layer_depths(gpu: &GpuDevice, texture: &Texture, layer_count: u32) -> Vec<Vec
     );
     let submission = gpu.submit(encoder.finish()).unwrap();
     let mut layers = Vec::new();
-    pollster::block_on(gpu.map_buffer(
-        &staging,
-        0..staging.size(),
-        Some(submission),
-        |bytes: &[u8]| {
+    pollster::block_on(
+        gpu.map_buffer(&staging, 0..staging.size(), Some(submission), |bytes: &[u8]| {
             for layer in bytes.chunks_exact((row * SIZE) as usize) {
                 let texels = layer.chunks_exact(row as usize).flat_map(|texels| {
                     texels[..(SIZE * 4) as usize]
@@ -117,8 +110,8 @@ fn layer_depths(gpu: &GpuDevice, texture: &Texture, layer_count: u32) -> Vec<Vec
                 });
                 layers.push(texels.collect());
             }
-        },
-    ))
+        }),
+    )
     .unwrap();
     layers
 }
@@ -175,14 +168,7 @@ fn each_depth_array_window_a_pass_draws_starts_cleared() {
         return;
     }
     let depths = drawn_layers(&gpu, [0, 1], LAYERS, |b, layer| {
-        b.write_depth_array_window(
-            "depth_array",
-            TextureFormat::Depth32Float,
-            SIZE,
-            LAYERS,
-            layer,
-            1,
-        );
+        b.write_depth_array_window("depth_array", TextureFormat::Depth32Float, SIZE, LAYERS, layer, 1);
     });
     let texels = (SIZE * SIZE) as usize;
     assert_eq!(
@@ -198,13 +184,7 @@ fn a_pass_draws_into_one_layer_of_a_depth_array() {
         return;
     };
     let depths = drawn_layers(&gpu, [0, 2], LAYERS, |b, layer| {
-        b.write_depth_array_layer(
-            "depth_array",
-            TextureFormat::Depth32Float,
-            SIZE,
-            LAYERS,
-            layer,
-        );
+        b.write_depth_array_layer("depth_array", TextureFormat::Depth32Float, SIZE, LAYERS, layer);
     });
     let texels = (SIZE * SIZE) as usize;
     assert_eq!(

@@ -3,9 +3,9 @@ use super::*;
 use crate::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorKey, DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphListValue,
-    GraphSchema, GraphSourceDocument, GraphValue, NodeCapabilities, NodeKindDescriptor,
-    PropertyChoice, PropertyDescriptor, descriptor,
+    DescriptorKey, DynamicPortPolicy, GraphAssetValue, GraphCapabilities, GraphListValue, GraphSchema,
+    GraphSourceDocument, GraphValue, NodeCapabilities, NodeKindDescriptor, PropertyChoice, PropertyDescriptor,
+    descriptor,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -72,12 +72,7 @@ fn snapshot_projection_gives_the_fields_its_schema_declares_rows_and_room() {
         documentation: None,
         ports: Vec::new(),
         properties: vec![
-            property(
-                "acacia.test.a_gain",
-                "Gain",
-                Some(GraphValue::F64(0.5)),
-                Vec::new(),
-            ),
+            property("acacia.test.a_gain", "Gain", Some(GraphValue::F64(0.5)), Vec::new()),
             property(
                 "acacia.test.b_mode",
                 "Mode",
@@ -174,11 +169,7 @@ fn snapshot_projection_gives_a_declared_blank_an_empty_row_without_touching_the_
                 }),
             ),
             property("acacia.test.b_bone", "Bone", GraphValue::U64(0)),
-            property(
-                "acacia.test.c_slot",
-                "Slot",
-                GraphValue::String(String::new()),
-            ),
+            property("acacia.test.c_slot", "Slot", GraphValue::String(String::new())),
             property(
                 "acacia.test.d_steps",
                 "Steps",

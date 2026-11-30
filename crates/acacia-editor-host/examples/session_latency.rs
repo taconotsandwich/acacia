@@ -10,9 +10,7 @@ fn main() -> Result<(), String> {
         let root = PathBuf::from(arguments.next().ok_or("missing engine root")?);
         let destination = PathBuf::from(arguments.next().ok_or("missing fixture directory")?);
         if !root.is_dir() || !destination.is_absolute() || destination.exists() {
-            return Err(
-                "prepare requires an engine root and a fresh absolute fixture directory".into(),
-            );
+            return Err("prepare requires an engine root and a fresh absolute fixture directory".into());
         }
         if arguments.next().is_some() {
             return Err("unexpected preparation argument".into());
@@ -23,11 +21,7 @@ fn main() -> Result<(), String> {
     if command != "run" {
         return Err("usage: session_latency prepare ROOT DEST | run DEST".into());
     }
-    let directory = PathBuf::from(
-        arguments
-            .next()
-            .ok_or("missing prepared fixture directory")?,
-    );
+    let directory = PathBuf::from(arguments.next().ok_or("missing prepared fixture directory")?);
     if arguments.next().is_some() || !directory.is_dir() {
         return Err("run requires a prepared fixture directory".into());
     }

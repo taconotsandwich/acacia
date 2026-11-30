@@ -25,14 +25,8 @@ fn measured_angle(positions: &[Vec3; 4]) -> f32 {
 fn assert_gradients_match(name: &str, positions: [Vec3; 4]) {
     let measurement = measure_dihedral(positions[0], positions[1], positions[2], positions[3])
         .expect("the test hinge is non-degenerate");
-    let analytic = dihedral_angle_gradients(
-        positions[0],
-        positions[1],
-        positions[2],
-        positions[3],
-        &measurement,
-    )
-    .expect("the test hinge has gradients");
+    let analytic = dihedral_angle_gradients(positions[0], positions[1], positions[2], positions[3], &measurement)
+        .expect("the test hinge has gradients");
     let epsilon = 1e-3;
 
     for vertex in 0..4 {
@@ -41,10 +35,9 @@ fn assert_gradients_match(name: &str, positions: [Vec3; 4]) {
             let mut negative = positions;
             positive[vertex][axis] += epsilon;
             negative[vertex][axis] -= epsilon;
-            let finite_difference = shortest_signed_angle_difference(
-                measured_angle(&positive),
-                measured_angle(&negative),
-            ) / (2.0 * epsilon);
+            let finite_difference =
+                shortest_signed_angle_difference(measured_angle(&positive), measured_angle(&negative))
+                    / (2.0 * epsilon);
             let expected = analytic[vertex][axis];
             let tolerance = 1e-3 + 1e-2 * expected.abs().max(finite_difference.abs());
             assert!(
@@ -54,9 +47,7 @@ fn assert_gradients_match(name: &str, positions: [Vec3; 4]) {
         }
     }
 
-    let gradient_sum = analytic
-        .into_iter()
-        .fold(Vec3::ZERO, |sum, gradient| sum + gradient);
+    let gradient_sum = analytic.into_iter().fold(Vec3::ZERO, |sum, gradient| sum + gradient);
     assert!(
         gradient_sum.length() < 1e-5,
         "{name} gradients must be translation invariant, sum = {gradient_sum}"
@@ -112,14 +103,7 @@ fn grid_geometry() -> ClothGeometry {
             let top_right = top_left + 1;
             let bottom_left = top_left + 5;
             let bottom_right = bottom_left + 1;
-            indices.extend_from_slice(&[
-                top_left,
-                top_right,
-                bottom_left,
-                top_right,
-                bottom_right,
-                bottom_left,
-            ]);
+            indices.extend_from_slice(&[top_left, top_right, bottom_left, top_right, bottom_right, bottom_left]);
         }
     }
 

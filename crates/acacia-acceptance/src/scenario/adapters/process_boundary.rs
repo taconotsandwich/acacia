@@ -1,9 +1,6 @@
 use std::path::Path;
 
-use crate::{
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
-    ScenarioCapability,
-};
+use crate::{CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl, ScenarioCapability};
 
 pub(super) fn validate_sealed_process_installation(
     adapter_name: &str,
@@ -13,13 +10,7 @@ pub(super) fn validate_sealed_process_installation(
     scenario_root: &Path,
     decision: &CapabilityExecutionDecision,
 ) -> Result<(), String> {
-    validate_process_workspace_installation(
-        adapter_name,
-        clock,
-        randomness,
-        filesystem_root,
-        scenario_root,
-    )?;
+    validate_process_workspace_installation(adapter_name, clock, randomness, filesystem_root, scenario_root)?;
     require_available_decision(adapter_name, decision)?;
     if decision.outcomes().is_empty() {
         Ok(())
@@ -42,13 +33,7 @@ pub(super) fn validate_cli_process_installation(
     scenario_root: &Path,
     decision: &CapabilityExecutionDecision,
 ) -> Result<Vec<CapabilityProbeLease>, String> {
-    validate_process_workspace_installation(
-        adapter_name,
-        clock,
-        randomness,
-        filesystem_root,
-        scenario_root,
-    )?;
+    validate_process_workspace_installation(adapter_name, clock, randomness, filesystem_root, scenario_root)?;
     require_available_decision(adapter_name, decision)?;
     let mut retained = Vec::new();
     for lease in decision.available_leases() {
@@ -98,17 +83,12 @@ fn validate_process_workspace_installation(
         return Err(format!("{adapter_name} has no clock consumer or readback"));
     }
     if randomness != RandomnessControl::None {
-        return Err(format!(
-            "{adapter_name} has no random-seed consumer or readback"
-        ));
+        return Err(format!("{adapter_name} has no random-seed consumer or readback"));
     }
     Ok(())
 }
 
-fn require_available_decision(
-    adapter_name: &str,
-    decision: &CapabilityExecutionDecision,
-) -> Result<(), String> {
+fn require_available_decision(adapter_name: &str, decision: &CapabilityExecutionDecision) -> Result<(), String> {
     if !decision.qualifies_execution() {
         return Err(format!(
             "{adapter_name} requires an available capability decision, observed {:?}",

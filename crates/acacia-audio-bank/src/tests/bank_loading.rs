@@ -3,8 +3,7 @@ use acacia_audio_codec::stream::decoder::AudioDecoder;
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::AudioClipMetadataInternal;
 use acacia_audio_core::{
-    AudioError, AudioMemoryCategory, clip::AudioClip, clip::AudioClipData, clip::AudioClipLoadType,
-    clip::AudioCodec,
+    AudioError, AudioMemoryCategory, clip::AudioClip, clip::AudioClipData, clip::AudioClipLoadType, clip::AudioCodec,
 };
 use std::sync::Arc;
 
@@ -41,8 +40,7 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
     let banks = AudioBanks::default();
     let id = banks.create("decoded").unwrap();
     let bytes = wave();
-    let working =
-        acacia_audio_codec::stream::buffered::working_bytes(4, 1).unwrap() + bytes.len() as u64;
+    let working = acacia_audio_codec::stream::buffered::working_bytes(4, 1).unwrap() + bytes.len() as u64;
     let options = AudioBankLoadOptions {
         codec: AudioCodec::Wav,
         load_type: AudioClipLoadType::Buffer,
@@ -50,10 +48,7 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
     };
     banks
         .memory()
-        .set_limit(
-            Some(acacia_audio_core::AudioMemoryCategory::Samples),
-            working - 1,
-        )
+        .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Samples), working - 1)
         .unwrap();
     assert!(matches!(
         banks.load_clip(id, "tone", StreamSource::Bytes(bytes.clone()), options),
@@ -63,10 +58,7 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
     assert_eq!(banks.memory().samples().resident_bytes(), 0);
     banks
         .memory()
-        .set_limit(
-            Some(acacia_audio_core::AudioMemoryCategory::Samples),
-            working,
-        )
+        .set_limit(Some(acacia_audio_core::AudioMemoryCategory::Samples), working)
         .unwrap();
     banks
         .load_clip(id, "tone", StreamSource::Bytes(bytes.clone()), options)
@@ -77,10 +69,7 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
         panic!("buffered clip expected");
     };
     assert_eq!(&**samples, &[0.25, -0.25, 0.5, 0.0]);
-    assert_eq!(
-        (clip.metadata.cues[0].id, clip.metadata.cues[0].frame),
-        (9, 2)
-    );
+    assert_eq!((clip.metadata.cues[0].id, clip.metadata.cues[0].frame), (9, 2));
     let memory = banks.memory().samples();
     assert_eq!(memory.pcm_bytes, 16);
     assert_eq!(memory.encoded_bytes, 0);
@@ -159,8 +148,7 @@ fn bank_loading_streams_reuse_encoded_storage_and_disk_streams_need_no_sample_bu
     assert_eq!(banks.memory().samples().encoded_bytes, bytes.len() as u64);
     let clip = banks.asset::<AudioClip>(id, "a").unwrap().get().unwrap();
     let AudioClipData::Streaming {
-        encoded: Some(encoded),
-        ..
+        encoded: Some(encoded), ..
     } = &clip.data
     else {
         panic!("encoded stream expected");
@@ -211,12 +199,8 @@ impl AudioDecoder for UnreliableDecoder {
 #[test]
 fn bank_loading_never_trusts_advertised_length_to_allow_buffer_growth() {
     let mut decoder = UnreliableDecoder { remaining: 8 };
-    let error = acacia_audio_codec::stream::buffered::decode_buffered(
-        &mut decoder,
-        Some(2),
-        Default::default(),
-    )
-    .unwrap_err();
+    let error =
+        acacia_audio_codec::stream::buffered::decode_buffered(&mut decoder, Some(2), Default::default()).unwrap_err();
     assert!(error.to_string().contains("frame reservation"));
 }
 
@@ -238,31 +222,23 @@ fn bank_loading_supports_each_enabled_codec_for_buffered_and_streamed_residency(
     #[cfg(feature = "vorbis")]
     sources.push((
         AudioCodec::Vorbis,
-        Arc::from(
-            &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone.ogg")[..],
-        ),
+        Arc::from(&include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone.ogg")[..]),
     ));
     #[cfg(feature = "opus")]
     sources.push((
         AudioCodec::Opus,
-        Arc::from(
-            &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone.opus")[..],
-        ),
+        Arc::from(&include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone.opus")[..]),
     ));
     #[cfg(feature = "flac")]
     sources.push((
         AudioCodec::Flac,
-        Arc::from(
-            &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone.flac")[..],
-        ),
+        Arc::from(&include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone.flac")[..]),
     ));
     #[cfg(feature = "mp3")]
     for bytes in [
         &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone-cbr.mp3")[..],
         &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-id3.mp3")[..],
-        &include_bytes!(
-            "../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-no-xing.mp3"
-        )[..],
+        &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-no-xing.mp3")[..],
     ] {
         sources.push((AudioCodec::Mp3, Arc::from(bytes)));
     }
@@ -383,11 +359,8 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
 fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
     let banks = AudioBanks::default();
     let id = banks.create("unknown length").unwrap();
-    let bytes: Arc<[u8]> = Arc::from(
-        &include_bytes!(
-            "../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-no-xing.mp3"
-        )[..],
-    );
+    let bytes: Arc<[u8]> =
+        Arc::from(&include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-no-xing.mp3")[..]);
     assert_eq!(
         acacia_audio_codec::stream::decoder::storage::PreparedDecoder::new(
             AudioCodec::Mp3,
@@ -395,8 +368,7 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
             None,
             None,
         )
-        .and_then(|prepared| prepared
-            .open(acacia_audio_codec::stream::buffers::default_read_chunk_bytes()))
+        .and_then(|prepared| prepared.open(acacia_audio_codec::stream::buffers::default_read_chunk_bytes()))
         .unwrap()
         .total_frames(),
         None
@@ -433,14 +405,7 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
     let value = banks.memory().samples();
     assert_eq!(value.pcm_bytes, 0);
     assert_eq!(value.encoded_bytes, bytes.len() as u64);
-    let clip = banks
-        .asset::<AudioClip>(id, "bounded")
-        .unwrap()
-        .get()
-        .unwrap();
+    let clip = banks.asset::<AudioClip>(id, "bounded").unwrap().get().unwrap();
     assert!(clip.frames > 1);
-    assert_eq!(
-        clip.duration,
-        clip.frames as f64 / f64::from(clip.sample_rate)
-    );
+    assert_eq!(clip.duration, clip.frames as f64 / f64::from(clip.sample_rate));
 }

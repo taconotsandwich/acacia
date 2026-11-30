@@ -58,10 +58,7 @@ fn a_box_room_gives_a_voice_one_tap_per_wall() {
     let taps = audio.voice_reflections(voice);
     assert_eq!(taps.len(), 6);
     for (image, _) in mirrored(HALL, HALF, Quat::IDENTITY, SOURCE, 1) {
-        assert!(
-            taps.iter()
-                .any(|tap| (SOURCE + tap.path.offset).distance(image) < 1e-3)
-        );
+        assert!(taps.iter().any(|tap| (SOURCE + tap.path.offset).distance(image) < 1e-3));
     }
     assert_eq!(tap_gains(&app, voice), [1.0; 6]);
 }
@@ -71,8 +68,7 @@ fn a_moved_room_reflects_off_where_its_walls_are() {
     let mut app = reflecting_app();
     let entity = spawn(&mut app, walled(Vec3::ZERO));
     let moved = Vec3::new(1.0, -0.5, 0.5);
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     app.world.add_component(
         entity,
         GlobalTransform3D {
@@ -86,10 +82,7 @@ fn a_moved_room_reflects_off_where_its_walls_are() {
     let taps = audio.voice_reflections(voice);
     assert_eq!(taps.len(), 6);
     for (image, _) in mirrored(moved, HALF, Quat::IDENTITY, SOURCE, 1) {
-        assert!(
-            taps.iter()
-                .any(|tap| (SOURCE + tap.path.offset).distance(image) < 1e-3)
-        );
+        assert!(taps.iter().any(|tap| (SOURCE + tap.path.offset).distance(image) < 1e-3));
     }
 }
 
@@ -138,10 +131,7 @@ fn a_material_nothing_resolves_is_an_issue_and_its_walls_reflect_fully() {
     let audio = app.world.resource::<AudioState>();
     let issues = audio.room_issues();
     assert_eq!(issues.len(), 1, "{issues:?}");
-    assert!(
-        issues[0].starts_with("surface material 'missing':"),
-        "{issues:?}"
-    );
+    assert!(issues[0].starts_with("surface material 'missing':"), "{issues:?}");
 }
 
 #[test]

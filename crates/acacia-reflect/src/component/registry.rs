@@ -40,10 +40,7 @@ impl ComponentRegistry {
         let id = info.type_id;
 
         if self.by_type.contains_key(&id) {
-            panic!(
-                "component type '{}' (id={}) is already registered",
-                name, id.0
-            );
+            panic!("component type '{}' (id={}) is already registered", name, id.0);
         }
 
         let index = self.infos.len();
@@ -90,10 +87,7 @@ impl ComponentRegistry {
             );
         }
         if self.by_type.contains_key(&id) {
-            panic!(
-                "component type '{}' (id={}) is already registered",
-                name, id.0
-            );
+            panic!("component type '{}' (id={}) is already registered", name, id.0);
         }
 
         let index = self.infos.len();
@@ -117,10 +111,7 @@ impl ComponentRegistry {
         id: ComponentTypeId,
         name: &'static str,
     ) -> ComponentTypeId {
-        assert!(
-            id.is_dynamic(),
-            "typed dynamic registration requires a dynamic id"
-        );
+        assert!(id.is_dynamic(), "typed dynamic registration requires a dynamic id");
         assert!(
             !self.by_type.contains_key(&id),
             "component type '{name}' (id={}) is already registered",
@@ -141,9 +132,7 @@ impl ComponentRegistry {
             !id.is_dynamic(),
             "typed enablement cannot change a dynamic component's capability"
         );
-        self.get_mut(id)
-            .expect("typed component must be registered")
-            .enableable = true;
+        self.get_mut(id).expect("typed component must be registered").enableable = true;
     }
 
     /// Dynamic types have no Rust capability trait; their registration declares it.
@@ -210,10 +199,7 @@ impl ComponentRegistry {
 
     /// Register `T` if it has not been registered yet; otherwise return the
     /// existing id. Safe to call multiple times with the same type.
-    pub fn get_or_register<T: Send + Sync + 'static>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
+    pub fn get_or_register<T: Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
         let id = ComponentTypeId::of::<T>();
         if self.by_type.contains_key(&id) {
             return id;
@@ -259,18 +245,12 @@ impl ComponentRegistry {
     /// # Panics
     ///
     /// Panics if `T` has already been registered with this registry.
-    pub fn register_clone<T: Clone + Send + Sync + 'static>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
+    pub fn register_clone<T: Clone + Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
         let info = ComponentInfo::of_clone::<T>(name);
         let id = info.type_id;
 
         if self.by_type.contains_key(&id) {
-            panic!(
-                "component type '{}' (id={}) is already registered",
-                name, id.0
-            );
+            panic!("component type '{}' (id={}) is already registered", name, id.0);
         }
 
         let index = self.infos.len();
@@ -282,10 +262,7 @@ impl ComponentRegistry {
     /// Register a `Clone + Send + Sync + 'static` component type if not already
     /// registered; otherwise return the existing id. Safe to call multiple
     /// times.
-    pub fn get_or_register_clone<T: Clone + Send + Sync + 'static>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
+    pub fn get_or_register_clone<T: Clone + Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
         let id = ComponentTypeId::of::<T>();
         if self.by_type.contains_key(&id) {
             return id;
@@ -299,10 +276,7 @@ impl ComponentRegistry {
         self.required_by.clear();
         for info in &self.infos {
             for req in &info.required_components {
-                self.required_by
-                    .entry(req.type_id)
-                    .or_default()
-                    .push(info.type_id);
+                self.required_by.entry(req.type_id).or_default().push(info.type_id);
             }
         }
     }

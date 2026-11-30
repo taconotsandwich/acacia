@@ -59,10 +59,7 @@ fn registering_twice_keeps_one_descriptor() {
 #[test]
 fn an_authored_lake_loads_through_its_descriptor() {
     let mut table = surface_table();
-    table.insert(
-        "kind".to_string(),
-        acacia_binary::Value::String("lake".to_string()),
-    );
+    table.insert("kind".to_string(), acacia_binary::Value::String("lake".to_string()));
     table.insert("seed".to_string(), acacia_binary::Value::Integer(9));
 
     let surface = deserialize(table).expect("a valid lake loads");
@@ -150,10 +147,7 @@ fn an_authored_buoyancy_loads_through_its_descriptor() {
 #[test]
 fn an_authored_buoyancy_out_of_range_does_not_load() {
     let mut table = buoyancy_table();
-    table.insert(
-        "water_density".to_string(),
-        acacia_binary::Value::Float(-1.0),
-    );
+    table.insert("water_density".to_string(), acacia_binary::Value::Float(-1.0));
 
     let error = deserialize_buoyancy(table).expect_err("a negative density must not load");
     assert!(error.contains("water_density"), "{error}");

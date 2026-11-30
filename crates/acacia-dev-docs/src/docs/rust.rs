@@ -52,8 +52,7 @@ pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
     let mut parsed = Vec::new();
     for lib in crates.values() {
         let path = target.join("doc").join(format!("{lib}.json"));
-        let krate = parse_crate(&read_text(&path)?)
-            .map_err(|error| format!("read {}: {error}", path.display()))?;
+        let krate = parse_crate(&read_text(&path)?).map_err(|error| format!("read {}: {error}", path.display()))?;
         parsed.push(krate);
     }
     crate_entries(&parsed)
@@ -168,10 +167,7 @@ impl Walk {
         };
         match &item.inner {
             Inner::Module(_) => {
-                self.enter(
-                    id,
-                    joined(modules, item.name.as_deref().unwrap_or_default()),
-                );
+                self.enter(id, joined(modules, item.name.as_deref().unwrap_or_default()));
             }
             Inner::Use(target) => self.follow(krate, target, modules),
             inner => {
@@ -228,11 +224,7 @@ fn walked_entries(krate: &Crate) -> Result<Vec<(u32, Entry)>, String> {
             walk.visit(krate, id, &modules);
         }
     }
-    Ok(walk
-        .found
-        .iter()
-        .map(|(id, found)| (*id, entry(lib, found)))
-        .collect())
+    Ok(walk.found.iter().map(|(id, found)| (*id, entry(lib, found))).collect())
 }
 
 /// An item's entry and its planned members.
@@ -290,21 +282,13 @@ fn plan_pages(krate: &Crate) -> Result<Vec<Page>, String> {
             .get(&id)
             .map(|item| plan_sections(krate, item))
             .unwrap_or_default();
-        pages.push(Page {
-            id,
-            entry,
-            sections,
-        });
+        pages.push(Page { id, entry, sections });
     }
     Ok(pages)
 }
 
 fn entry(lib: &str, found: &Found) -> Entry {
-    let Found {
-        kind,
-        name,
-        modules,
-    } = found;
+    let Found { kind, name, modules } = found;
     let path = std::iter::once(lib)
         .chain(modules.iter().map(String::as_str))
         .chain([name.as_str()])

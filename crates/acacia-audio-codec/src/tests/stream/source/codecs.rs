@@ -44,11 +44,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     let reserved = budget.usage(None).reserved_bytes;
     assert!(reserved > 0);
     budget.set_limit(None, reserved).unwrap();
-    assert_eq!(
-        scope.finish().calls,
-        0,
-        "preparation must not read the file"
-    );
+    assert_eq!(scope.finish().calls, 0, "preparation must not read the file");
     let scope = IoMeasure::start();
     let mut decoder = prepared.open(512).unwrap();
     let opening = scope.finish();
@@ -81,14 +77,8 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
         let cost = scope.finish();
         assert!(cost.max_read_bytes <= u64::from(cap), "{codec:?}: {cost:?}");
         assert_eq!(count, 257.min(frames - position));
-        for (actual, expected) in chunk[..count * channels]
-            .iter()
-            .zip(&expected[position * channels..])
-        {
-            assert!(
-                (actual - expected).abs() < 1e-5,
-                "{codec:?}: seek {position}"
-            );
+        for (actual, expected) in chunk[..count * channels].iter().zip(&expected[position * channels..]) {
+            assert!((actual - expected).abs() < 1e-5, "{codec:?}: seek {position}");
         }
         assert_eq!(budget.usage(None).reserved_bytes, reserved);
     }
@@ -107,9 +97,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
         Some(&budget),
     )
     .unwrap();
-    budget
-        .set_limit(None, budget.usage(None).reserved_bytes)
-        .unwrap();
+    budget.set_limit(None, budget.usage(None).reserved_bytes).unwrap();
     assert!(matches!(
         wrong_format.open(512),
         Err(acacia_audio_core::AudioError::InvalidClipMetadata)

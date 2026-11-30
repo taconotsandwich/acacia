@@ -2,8 +2,8 @@ use acacia_ui_style::{BoxSizing, CssProperty, LengthPercentageAuto, parse_styles
 
 use super::{MARKUP, RICH, outline};
 use crate::ui_document::{
-    UiElementTemplateDescriptor, UiElementTemplateRegistry, check, embedded_style_blocks,
-    insert_ui_element_template, insert_ui_element_template_with_registry,
+    UiElementTemplateDescriptor, UiElementTemplateRegistry, check, embedded_style_blocks, insert_ui_element_template,
+    insert_ui_element_template_with_registry,
 };
 
 #[test]
@@ -25,8 +25,7 @@ fn template_insert_preserves_prolog_comment_and_existing_style() {
 
 #[test]
 fn inserts_button_template_with_explicit_id_and_css() {
-    let (edited, inserted_id) =
-        insert_ui_element_template(None, MARKUP, "panel", "button").unwrap();
+    let (edited, inserted_id) = insert_ui_element_template(None, MARKUP, "panel", "button").unwrap();
 
     assert_eq!(inserted_id, "button");
     assert!(edited.contains("data-acacia-id=\"button\""));
@@ -35,10 +34,7 @@ fn inserts_button_template_with_explicit_id_and_css() {
     assert!(edited.contains("    <style>\n      #panel { width: 240px; }\n"));
 
     let rows = outline(&edited);
-    let inserted = rows
-        .iter()
-        .find(|row| row.id == "button")
-        .expect("inserted button row");
+    let inserted = rows.iter().find(|row| row.id == "button").expect("inserted button row");
     assert_eq!(inserted.depth, 1);
     assert_eq!(inserted.text, "Button");
 }
@@ -54,10 +50,7 @@ fn inserts_image_template_with_background_image_css() {
     assert!(edited.contains("background-size: contain"));
 
     let rows = outline(&edited);
-    let inserted = rows
-        .iter()
-        .find(|row| row.id == "image")
-        .expect("inserted image row");
+    let inserted = rows.iter().find(|row| row.id == "image").expect("inserted image row");
     assert_eq!(inserted.tag, "div");
     assert_eq!(inserted.label, "div.acacia-ui-image");
 
@@ -149,15 +142,9 @@ fn refuses_a_template_no_package_declares() {
                 .with_class("shader-preview"),
         )
         .unwrap();
-    let error = insert_ui_element_template_with_registry(
-        None,
-        MARKUP,
-        "panel",
-        "shader-preview",
-        &registry,
-    )
-    .unwrap_err()
-    .to_string();
+    let error = insert_ui_element_template_with_registry(None, MARKUP, "panel", "shader-preview", &registry)
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("no selected package declares the element <figure>"),
         "unexpected diagnostic: {error}"
@@ -176,14 +163,8 @@ fn package_descriptor_registry_supplies_defaults_without_new_dom_types() {
                 .with_css(".shader-preview { width: 180px; height: 96px; }"),
         )
         .unwrap();
-    let (edited, inserted_id) = insert_ui_element_template_with_registry(
-        None,
-        MARKUP,
-        "panel",
-        "shader-preview",
-        &registry,
-    )
-    .unwrap();
+    let (edited, inserted_id) =
+        insert_ui_element_template_with_registry(None, MARKUP, "panel", "shader-preview", &registry).unwrap();
 
     assert_eq!(inserted_id, "shader-preview");
     assert!(edited.contains("<section data-acacia-id=\"shader-preview\""));
@@ -233,9 +214,10 @@ fn chrome_that_declares_padding_or_a_border_measures_the_border_box() {
                     )
                 )
             });
-            let border_box = rule.declarations.iter().any(|declaration| {
-                declaration.parsed() == Some(&CssProperty::BoxSizing(BoxSizing::BorderBox))
-            });
+            let border_box = rule
+                .declarations
+                .iter()
+                .any(|declaration| declaration.parsed() == Some(&CssProperty::BoxSizing(BoxSizing::BorderBox)));
             assert_eq!(
                 spaced,
                 border_box,

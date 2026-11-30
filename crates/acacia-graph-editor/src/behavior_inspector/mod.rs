@@ -4,9 +4,7 @@
 
 use std::time::Duration;
 
-use acacia_editor_rs::{
-    EditorContext, EditorGui, EditorWindow, EditorWindows, Value, WindowHandle, editor_window,
-};
+use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, EditorWindows, Value, WindowHandle, editor_window};
 
 pub mod model;
 
@@ -33,10 +31,7 @@ pub struct BehaviorInspector {
 impl BehaviorInspector {
     fn with_routes(
         &mut self,
-        act: impl FnOnce(
-            &mut BehaviorInspection,
-            &dyn Fn(&str, Value) -> Result<Value, String>,
-        ) -> Result<(), String>,
+        act: impl FnOnce(&mut BehaviorInspection, &dyn Fn(&str, Value) -> Result<Value, String>) -> Result<(), String>,
     ) -> Result<(), String> {
         let context = EditorContext::current()?;
         let routes = |route: &str, arguments: Value| context.invoke(route, arguments);
@@ -55,23 +50,14 @@ impl BehaviorInspector {
             ("status".to_owned(), inspection.status().to_owned()),
             ("notice".to_owned(), inspection.notice().to_owned()),
         ];
-        section(
-            &mut lines,
-            "condition",
-            CONDITION_LINES,
-            inspection.conditions(),
-        );
+        section(&mut lines, "condition", CONDITION_LINES, inspection.conditions());
         section(&mut lines, "row", ROW_LINES, inspection.rows());
         section(&mut lines, "history", HISTORY_LINES, inspection.history());
         lines
     }
 }
 
-#[editor_window(
-    id = "acacia.behavior.inspector",
-    title = "Behavior Inspector",
-    dock = "Right"
-)]
+#[editor_window(id = "acacia.behavior.inspector", title = "Behavior Inspector", dock = "Right")]
 impl EditorWindow for BehaviorInspector {
     fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
         window.properties_mut()?.set_update_interval(REFRESH)?;
@@ -87,15 +73,12 @@ impl EditorWindow for BehaviorInspector {
         }
         for index in 0..ROW_LINES {
             on_click(gui, format!("row-{index}"), move |window| {
-                window
-                    .with_routes(|inspection, routes| select(inspection, routes, Line::Row(index)))
+                window.with_routes(|inspection, routes| select(inspection, routes, Line::Row(index)))
             })?;
         }
         for index in 0..HISTORY_LINES {
             on_click(gui, format!("history-{index}"), move |window| {
-                window.with_routes(|inspection, routes| {
-                    select(inspection, routes, Line::History(index))
-                })
+                window.with_routes(|inspection, routes| select(inspection, routes, Line::History(index)))
             })?;
         }
         self.gui = Some(gui.clone());

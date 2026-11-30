@@ -19,9 +19,7 @@ fn command_capture_checkpoint_retains_pcm_after_voice_and_asset_release() {
     for granular in [false, true] {
         let mut run = Run::new();
         let memory = run.audio.memory();
-        let baseline = memory
-            .usage(Some(AudioMemoryCategory::Recording))
-            .reserved_bytes;
+        let baseline = memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes;
         let (clip, weak) = source();
         let voice = if granular {
             run.audio
@@ -55,9 +53,7 @@ fn command_capture_checkpoint_retains_pcm_after_voice_and_asset_release() {
         drop(clip);
         drop(run);
         assert!(weak.upgrade().is_some());
-        let retained = memory
-            .usage(Some(AudioMemoryCategory::Recording))
-            .reserved_bytes;
+        let retained = memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes;
         memory
             .set_limit(Some(AudioMemoryCategory::Recording), retained)
             .unwrap();
@@ -70,23 +66,17 @@ fn command_capture_checkpoint_retains_pcm_after_voice_and_asset_release() {
             let captured = &capture;
             let first = &first;
             for _ in 0..3 {
-                scope.spawn(move || {
-                    assert_eq!(*first, serde_json::to_vec(&captured.snapshot()).unwrap())
-                });
+                scope.spawn(move || assert_eq!(*first, serde_json::to_vec(&captured.snapshot()).unwrap()));
             }
         });
         assert_eq!(
-            memory
-                .usage(Some(AudioMemoryCategory::Recording))
-                .reserved_bytes,
+            memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes,
             retained,
             "repeated snapshots use the checkpoint's pre-admitted saved metadata"
         );
         drop(capture);
         assert_eq!(
-            memory
-                .usage(Some(AudioMemoryCategory::Recording))
-                .reserved_bytes,
+            memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes,
             baseline
         );
         assert!(weak.upgrade().is_none());

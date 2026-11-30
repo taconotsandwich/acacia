@@ -1,6 +1,5 @@
 use crate::{
-    BehaviorGraph, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind, RegionBody,
-    RegionId, StateId,
+    BehaviorGraph, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind, RegionBody, RegionId, StateId,
 };
 
 use super::arena::{RegionMachine, RuntimeId};
@@ -275,9 +274,7 @@ fn history_entry(record: &HistoryRecord) -> BehaviorHistoryEntry {
             Some(execution),
             source.map(|source| source.state(region, to)),
         ),
-        HistoryEvent::RootCompleted(status) => {
-            (BehaviorHistoryEvent::RootCompleted(status), None, None)
-        }
+        HistoryEvent::RootCompleted(status) => (BehaviorHistoryEvent::RootCompleted(status), None, None),
         HistoryEvent::Finished(status) => (BehaviorHistoryEvent::Finished(status), None, None),
         HistoryEvent::Stopped(cause) => (BehaviorHistoryEvent::Stopped(cause), None, None),
         HistoryEvent::Reset => (BehaviorHistoryEvent::Reset, None, None),

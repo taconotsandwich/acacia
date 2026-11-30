@@ -23,13 +23,7 @@ pub(super) fn require_contained_helper_passes(exact_test: &str, marker_name: &st
     let stderr = File::create(&stderr_path).expect("contained helper stderr log must be created");
     let mut command = Command::new(std::env::current_exe().expect("test executable must resolve"));
     command
-        .args([
-            "--exact",
-            exact_test,
-            "--ignored",
-            "--nocapture",
-            "--test-threads=1",
-        ])
+        .args(["--exact", exact_test, "--ignored", "--nocapture", "--test-threads=1"])
         .env(marker_name, "1")
         .env(VERIFY_PROCESS_TOKEN_ENV, verifier_process_token())
         .stdout(Stdio::from(stdout))

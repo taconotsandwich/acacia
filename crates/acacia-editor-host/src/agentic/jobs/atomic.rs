@@ -19,11 +19,7 @@ pub(super) fn revision_conflict(services: &EditorServices, run: &mut Run) -> Opt
 
 /// Run every step now, inside one undo step, so nothing else runs between them
 /// and one undo takes them all back when a step fails.
-pub(super) fn run_atomic(
-    services: &EditorServices,
-    metrics: EditorSurfaceMetrics,
-    run: &mut Run,
-) -> AgenticOutcome {
+pub(super) fn run_atomic(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut Run) -> AgenticOutcome {
     let calls = std::mem::take(&mut run.calls);
     let (head, depth, scope) = {
         let mut session = services.session().borrow_mut();
@@ -50,12 +46,7 @@ pub(super) fn run_atomic(
             AgenticOutcome::Failure { error } => {
                 failure = Some(AgenticError::new(
                     error.code,
-                    format!(
-                        "Step {} ({}) failed: {}",
-                        index + 1,
-                        call.call.operation,
-                        error.message
-                    ),
+                    format!("Step {} ({}) failed: {}", index + 1, call.call.operation, error.message),
                 ));
                 break;
             }
@@ -75,10 +66,7 @@ pub(super) fn run_atomic(
     };
     AgenticOutcome::Failure {
         error: match roll_back(services, metrics, head) {
-            Ok(()) => AgenticError::new(
-                failure.code,
-                format!("{} The batch was rolled back.", failure.message),
-            ),
+            Ok(()) => AgenticError::new(failure.code, format!("{} The batch was rolled back.", failure.message)),
             Err(reason) => AgenticError::new(
                 "rollback_failed",
                 format!(
@@ -90,18 +78,11 @@ pub(super) fn run_atomic(
     }
 }
 
-fn atomic_step(
-    services: &EditorServices,
-    metrics: EditorSurfaceMetrics,
-    run: &Run,
-    call: &Call,
-) -> AgenticOutcome {
+fn atomic_step(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &Run, call: &Call) -> AgenticOutcome {
     let Some(owner) = call.provider else {
-        return AgenticOutcome::from(services.agentic_board.timed(
-            Some(&run.id),
-            &call.call.operation,
-            || native_call(services, metrics, &call.call),
-        ));
+        return AgenticOutcome::from(services.agentic_board.timed(Some(&run.id), &call.call.operation, || {
+            native_call(services, metrics, &call.call)
+        }));
     };
     match poll_provider(services, run, call, true) {
         Ok(AgenticInvocation::Complete { outcome }) => outcome,
@@ -109,13 +90,9 @@ fn atomic_step(
         // Other work could run while this waited, and nothing it did later could
         // be taken back.
         Ok(AgenticInvocation::Pending) => {
-            let _ =
-                provider(services, owner).invoke(&AgenticRequest::Abandon { id: run.id.clone() });
+            let _ = provider(services, owner).invoke(&AgenticRequest::Abandon { id: run.id.clone() });
             AgenticOutcome::Failure {
-                error: AgenticError::new(
-                    "not_atomic",
-                    "The tool awaited, and an atomic batch runs in one tick",
-                ),
+                error: AgenticError::new("not_atomic", "The tool awaited, and an atomic batch runs in one tick"),
             }
         }
     }

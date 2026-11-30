@@ -10,8 +10,7 @@ use super::EditorSession;
 /// replacing a project drops it.
 pub trait SessionDomain: Any + Debug + Send {
     /// Project the current session state, including builds that reuse file facts.
-    fn project(&self, _session: &EditorSession, _snapshot: &mut crate::state::EditorPanelSnapshot) {
-    }
+    fn project(&self, _session: &EditorSession, _snapshot: &mut crate::state::EditorPanelSnapshot) {}
 
     /// Reset project state and retain session-scoped services when true.
     fn reset_project(&mut self) -> bool {
@@ -23,11 +22,7 @@ pub trait SessionDomain: Any + Debug + Send {
 pub(super) struct SessionDomains(BTreeMap<TypeId, Box<dyn SessionDomain>>);
 
 impl SessionDomains {
-    pub(super) fn project(
-        &self,
-        session: &EditorSession,
-        snapshot: &mut crate::state::EditorPanelSnapshot,
-    ) {
+    pub(super) fn project(&self, session: &EditorSession, snapshot: &mut crate::state::EditorPanelSnapshot) {
         for domain in self.0.values() {
             domain.project(session, snapshot);
         }
@@ -53,8 +48,6 @@ impl EditorSession {
             .entry(TypeId::of::<T>())
             .or_insert_with(|| Box::new(T::default()))
             .as_mut();
-        domain
-            .downcast_mut()
-            .expect("domains are keyed by their type")
+        domain.downcast_mut().expect("domains are keyed by their type")
     }
 }

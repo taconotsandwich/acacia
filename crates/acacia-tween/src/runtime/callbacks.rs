@@ -67,13 +67,7 @@ impl Playback {
         }
         let include_from = include_from && !self.callbacks_started;
         if self.has_warps {
-            return self.collect_warped_callbacks(
-                from.max(self.callback_position),
-                to,
-                include_from,
-                from,
-                output,
-            );
+            return self.collect_warped_callbacks(from.max(self.callback_position), to, include_from, from, output);
         }
         let span = to - from;
         let factor = if span > 0. { 1. / span } else { 1. };
@@ -155,11 +149,7 @@ impl Playback {
         let last = ((to.max(0.0) / node.duration).floor() as u64).min(max_leg);
         let mut leg = first;
         loop {
-            let start = if leg == 0 {
-                0.0
-            } else {
-                node.duration * leg as f64
-            };
+            let start = if leg == 0 { 0.0 } else { node.duration * leg as f64 };
             let end = start + node.duration;
             let segment_from = from.clamp(start, end);
             let segment_to = to.clamp(start, end);
@@ -174,18 +164,10 @@ impl Playback {
                 )
             };
             if segment_from != segment_to || include {
-                let reverse = leg % 2 == 1
-                    && matches!(
-                        node.settings.repeat.mode,
-                        TweenCycleMode::Yoyo | TweenCycleMode::Rewind
-                    );
+                let reverse =
+                    leg % 2 == 1 && matches!(node.settings.repeat.mode, TweenCycleMode::Yoyo | TweenCycleMode::Rewind);
                 let (local_from, local_to, child_factor, child_offset) = if reverse {
-                    (
-                        end - segment_from,
-                        end - segment_to,
-                        -factor,
-                        offset + end * factor,
-                    )
+                    (end - segment_from, end - segment_to, -factor, offset + end * factor)
                 } else {
                     (
                         segment_from - start,

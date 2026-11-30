@@ -24,16 +24,9 @@ impl GameViewSize {
 
     fn same_value(self, other: Self) -> bool {
         match (self, other) {
-            (
-                Self::Aspect {
-                    width: a,
-                    height: b,
-                },
-                Self::Aspect {
-                    width: c,
-                    height: d,
-                },
-            ) => u64::from(a) * u64::from(d) == u64::from(c) * u64::from(b),
+            (Self::Aspect { width: a, height: b }, Self::Aspect { width: c, height: d }) => {
+                u64::from(a) * u64::from(d) == u64::from(c) * u64::from(b)
+            }
             _ => self == other,
         }
     }
@@ -60,8 +53,7 @@ impl GameViewSettings {
     }
 
     pub fn custom_entry(&self, index: i32) -> Option<&GameViewCustomSize> {
-        self.custom
-            .get(usize::try_from(index.checked_sub(PRESETS)?).ok()?)
+        self.custom.get(usize::try_from(index.checked_sub(PRESETS)?).ok()?)
     }
 
     fn custom_index(&self, index: i32) -> Result<usize, String> {
@@ -70,21 +62,14 @@ impl GameViewSettings {
         Ok((index - PRESETS) as usize)
     }
 
-    pub fn upsert_custom(
-        &mut self,
-        index: Option<i32>,
-        label: &str,
-        size: GameViewSize,
-    ) -> Result<i32, String> {
+    pub fn upsert_custom(&mut self, index: Option<i32>, label: &str, size: GameViewSize) -> Result<i32, String> {
         let replace = index.map(|index| self.custom_index(index)).transpose()?;
         let label = label.trim();
         if label.is_empty() || label.chars().count() > 64 || label.chars().any(char::is_control) {
             return Err("Label must contain 1 to 64 characters without control characters".into());
         }
         size.validate_custom()?;
-        if Self::sizes((0, 0))
-            .into_iter()
-            .any(|preset| preset.same_value(size))
+        if Self::sizes((0, 0)).into_iter().any(|preset| preset.same_value(size))
             || self
                 .custom
                 .iter()

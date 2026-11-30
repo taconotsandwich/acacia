@@ -1,9 +1,6 @@
 use std::sync::atomic::Ordering;
 
-use acacia_rhi::{
-    AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult, SubmissionId,
-    take_direct_writes,
-};
+use acacia_rhi::{AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult, SubmissionId, take_direct_writes};
 
 use super::{
     device::{VulkanDevice, lock},
@@ -42,18 +39,15 @@ impl VulkanDevice {
                 .allocation
                 .as_ref()
                 .expect("buffer allocation is bound");
-            let offset =
-                usize::try_from(write.offset).map_err(|_| RhiError::ResourceExhausted {
-                    reason: "Vulkan buffer write offset exceeds the host address range".to_string(),
-                })?;
+            let offset = usize::try_from(write.offset).map_err(|_| RhiError::ResourceExhausted {
+                reason: "Vulkan buffer write offset exceeds the host address range".to_string(),
+            })?;
             // SAFETY: every submission that used the buffer has completed, no earlier command of
             // this submission touches the written range, and api_gate keeps any other submission
             // from using the buffer before this one is submitted. A readback copies the buffer
             // only under api_gate too, so it sees all of this write or none of it.
             unsafe { allocation.map()? }.write(offset, write.data)?;
-            self.owner
-                .transfers
-                .direct_buffer_write(write.data.len() as u64);
+            self.owner.transfers.direct_buffer_write(write.data.len() as u64);
         }
         Ok(())
     }

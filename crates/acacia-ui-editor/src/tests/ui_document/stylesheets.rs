@@ -2,9 +2,9 @@ use acacia_ui_style::parse_stylesheet;
 
 use super::MARKUP;
 use crate::ui_document::{
-    UiStyleSourceKind, UiStylesheetSource, css_selector_for_element, edit_stylesheet_field,
-    embedded_style_blocks, insert_embedded_style_block, resolve_element_style_properties,
-    set_inline_style_property, set_stylesheet_property, stylesheet_rules, ui_source,
+    UiStyleSourceKind, UiStylesheetSource, css_selector_for_element, edit_stylesheet_field, embedded_style_blocks,
+    insert_embedded_style_block, resolve_element_style_properties, set_inline_style_property, set_stylesheet_property,
+    stylesheet_rules, ui_source,
 };
 
 #[test]
@@ -54,16 +54,10 @@ fn parses_stylesheet_rules_for_inspector_rows() {
 fn edits_stylesheet_selector_and_declaration_value() {
     let css = ".panel {\n  color: white;\n  width: 120px;\n}\n";
     let edited = edit_stylesheet_field(css, "selector:0", ".hud-panel").unwrap();
-    assert_eq!(
-        edited,
-        ".hud-panel {\n  color: white;\n  width: 120px;\n}\n"
-    );
+    assert_eq!(edited, ".hud-panel {\n  color: white;\n  width: 120px;\n}\n");
 
     let edited = edit_stylesheet_field(&edited, "decl:0:1", "240px").unwrap();
-    assert_eq!(
-        edited,
-        ".hud-panel {\n  color: white;\n  width: 240px;\n}\n"
-    );
+    assert_eq!(edited, ".hud-panel {\n  color: white;\n  width: 240px;\n}\n");
 }
 
 #[test]
@@ -122,10 +116,7 @@ fn resolves_selected_element_style_properties_by_specificity_and_order() {
     assert_eq!(width.rule_index, Some(2));
     assert_eq!(width.declaration_index, Some(0));
     assert_eq!(color.value, "white");
-    assert_eq!(
-        css_selector_for_element(&source, "start").unwrap(),
-        "#start"
-    );
+    assert_eq!(css_selector_for_element(&source, "start").unwrap(), "#start");
 }
 
 #[test]
@@ -167,9 +158,7 @@ fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
     );
     assert_eq!(color.value, "red");
     assert!(
-        resolved
-            .iter()
-            .all(|property| property.property != "height"),
+        resolved.iter().all(|property| property.property != "height"),
         "inactive runtime pseudo-state must not be reported as a match"
     );
 }
@@ -178,8 +167,7 @@ fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
 /// and setting a property rewrites that attribute in place.
 #[test]
 fn sets_an_inline_style_property_in_place() {
-    let markup =
-        r#"<html><body><div data-acacia-id="hud" style="color: white;">x</div></body></html>"#;
+    let markup = r#"<html><body><div data-acacia-id="hud" style="color: white;">x</div></body></html>"#;
 
     let edited = set_inline_style_property(None, markup, "hud", "width", "12px").unwrap();
 

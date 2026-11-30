@@ -1,7 +1,6 @@
 use acacia_rhi::{
-    AddressMode, BufferUsages, CompareFunction, FilterMode, MipmapFilterMode, SamplerBorderColor,
-    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
-    TextureViewDimension,
+    AddressMode, BufferUsages, CompareFunction, FilterMode, MipmapFilterMode, SamplerBorderColor, TextureAspect,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDimension,
 };
 use ash::vk;
 
@@ -17,14 +16,8 @@ pub(super) fn buffer_usage(usage: BufferUsages) -> vk::BufferUsageFlags {
         (BufferUsages::VERTEX, vk::BufferUsageFlags::VERTEX_BUFFER),
         (BufferUsages::UNIFORM, vk::BufferUsageFlags::UNIFORM_BUFFER),
         (BufferUsages::STORAGE, vk::BufferUsageFlags::STORAGE_BUFFER),
-        (
-            BufferUsages::INDIRECT,
-            vk::BufferUsageFlags::INDIRECT_BUFFER,
-        ),
-        (
-            BufferUsages::QUERY_RESOLVE,
-            vk::BufferUsageFlags::TRANSFER_DST,
-        ),
+        (BufferUsages::INDIRECT, vk::BufferUsageFlags::INDIRECT_BUFFER),
+        (BufferUsages::QUERY_RESOLVE, vk::BufferUsageFlags::TRANSFER_DST),
     ] {
         if usage.contains(rhi) {
             native |= vulkan;
@@ -33,11 +26,7 @@ pub(super) fn buffer_usage(usage: BufferUsages) -> vk::BufferUsageFlags {
     native
 }
 
-pub(super) fn image_usage(
-    usage: TextureUsages,
-    format: TextureFormat,
-    transient: bool,
-) -> vk::ImageUsageFlags {
+pub(super) fn image_usage(usage: TextureUsages, format: TextureFormat, transient: bool) -> vk::ImageUsageFlags {
     let mut native = vk::ImageUsageFlags::empty();
     for (rhi, vulkan) in [
         (TextureUsages::COPY_SRC, vk::ImageUsageFlags::TRANSFER_SRC),
@@ -67,9 +56,8 @@ pub(super) fn image_view_usage(
     format_allowed: TextureUsages,
     format: TextureFormat,
 ) -> vk::ImageUsageFlags {
-    let view_capable = TextureUsages::TEXTURE_BINDING
-        | TextureUsages::STORAGE_BINDING
-        | TextureUsages::RENDER_ATTACHMENT;
+    let view_capable =
+        TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING | TextureUsages::RENDER_ATTACHMENT;
     image_usage(parent & format_allowed & view_capable, format, false)
 }
 
@@ -96,10 +84,7 @@ pub(super) const fn image_type(dimension: TextureDimension) -> vk::ImageType {
     }
 }
 
-pub(super) const fn image_extent(
-    dimension: TextureDimension,
-    size: acacia_rhi::Extent3d,
-) -> vk::Extent3D {
+pub(super) const fn image_extent(dimension: TextureDimension, size: acacia_rhi::Extent3d) -> vk::Extent3D {
     vk::Extent3D {
         width: size.width,
         height: match dimension {
@@ -113,10 +98,7 @@ pub(super) const fn image_extent(
     }
 }
 
-pub(super) const fn image_array_layers(
-    dimension: TextureDimension,
-    depth_or_array_layers: u32,
-) -> u32 {
+pub(super) const fn image_array_layers(dimension: TextureDimension, depth_or_array_layers: u32) -> u32 {
     match dimension {
         TextureDimension::D1 | TextureDimension::D2 => depth_or_array_layers,
         TextureDimension::D3 => 1,
@@ -196,9 +178,7 @@ pub(super) const fn compare_op(value: CompareFunction) -> vk::CompareOp {
 
 pub(super) const fn border_color(value: SamplerBorderColor) -> vk::BorderColor {
     match value {
-        SamplerBorderColor::TransparentBlack | SamplerBorderColor::Zero => {
-            vk::BorderColor::FLOAT_TRANSPARENT_BLACK
-        }
+        SamplerBorderColor::TransparentBlack | SamplerBorderColor::Zero => vk::BorderColor::FLOAT_TRANSPARENT_BLACK,
         SamplerBorderColor::OpaqueBlack => vk::BorderColor::FLOAT_OPAQUE_BLACK,
         SamplerBorderColor::OpaqueWhite => vk::BorderColor::FLOAT_OPAQUE_WHITE,
     }

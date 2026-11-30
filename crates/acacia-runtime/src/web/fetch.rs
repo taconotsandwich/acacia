@@ -29,11 +29,8 @@ async fn fetch_response(url: &str) -> Result<web_sys::Response, RuntimeError> {
     use wasm_bindgen::JsCast;
     use wasm_bindgen_futures::JsFuture;
 
-    let window = web_sys::window()
-        .ok_or_else(|| RuntimeError::Web("browser window is unavailable".to_string()))?;
-    let response_value = JsFuture::from(window.fetch_with_str(url))
-        .await
-        .map_err(js_error)?;
+    let window = web_sys::window().ok_or_else(|| RuntimeError::Web("browser window is unavailable".to_string()))?;
+    let response_value = JsFuture::from(window.fetch_with_str(url)).await.map_err(js_error)?;
     response_value
         .dyn_into()
         .map_err(|err| RuntimeError::Web(format!("fetch {url} returned {err:?}")))

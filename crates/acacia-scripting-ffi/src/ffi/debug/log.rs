@@ -60,10 +60,7 @@ pub unsafe extern "C" fn acacia_debug_log(
     let file = unsafe { utf8(file_ptr, file_len) };
 
     // Push to the log collector if one is registered.
-    let sender = LOG_COLLECTOR_SENDER
-        .lock()
-        .ok()
-        .and_then(|guard| guard.clone());
+    let sender = LOG_COLLECTOR_SENDER.lock().ok().and_then(|guard| guard.clone());
     if let Some(sender) = sender {
         let file = match file {
             Ok(file) => file,
@@ -130,8 +127,7 @@ pub unsafe extern "C" fn acacia_debug_log(
 }
 
 /// Global log collector sender, initialized when the scripting runtime starts.
-static LOG_COLLECTOR_SENDER: std::sync::Mutex<Option<acacia_console::LogCollectorSender>> =
-    std::sync::Mutex::new(None);
+static LOG_COLLECTOR_SENDER: std::sync::Mutex<Option<acacia_console::LogCollectorSender>> = std::sync::Mutex::new(None);
 
 /// Session start time for computing log timestamps.
 static SESSION_START: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
@@ -144,11 +140,7 @@ fn current_timestamp_ms() -> f64 {
     SESSION_START
         .lock()
         .ok()
-        .and_then(|guard| {
-            guard
-                .as_ref()
-                .map(|start| start.elapsed().as_secs_f64() * 1000.0)
-        })
+        .and_then(|guard| guard.as_ref().map(|start| start.elapsed().as_secs_f64() * 1000.0))
         .unwrap_or(0.0)
 }
 

@@ -108,14 +108,8 @@ fn releasing_an_owner_ends_what_it_played_and_a_later_play_works() {
     scene.evaluate();
 
     scene.animator.release_owner(owner);
-    assert_eq!(
-        scene.animator.playback_status(jump),
-        PlaybackStatus::UNKNOWN
-    );
-    assert_eq!(
-        scene.animator.playback_status(fall),
-        PlaybackStatus::UNKNOWN
-    );
+    assert_eq!(scene.animator.playback_status(jump), PlaybackStatus::UNKNOWN);
+    assert_eq!(scene.animator.playback_status(fall), PlaybackStatus::UNKNOWN);
 
     near(scene.evaluate().y, 1.0);
     assert_eq!(scene.channels(), 0);
@@ -138,10 +132,7 @@ fn releasing_an_owner_drops_its_queued_requests() {
         },
     );
     scene.animator.release_owner(owner);
-    assert_eq!(
-        scene.animator.playback_status(jump),
-        PlaybackStatus::UNKNOWN
-    );
+    assert_eq!(scene.animator.playback_status(jump), PlaybackStatus::UNKNOWN);
     near(scene.evaluate().y, 0.0);
     assert_eq!(scene.channels(), 0);
 }
@@ -265,14 +256,8 @@ fn entering_a_state_interrupts_what_played_on_its_nested_channel() {
         21,
     );
     let mut scene = Scene::with_graph(server, clips, graph);
-    let inner = StateTarget {
-        channel: 20,
-        state: 1,
-    };
-    let outer = StateTarget {
-        channel: 21,
-        state: 0,
-    };
+    let inner = StateTarget { channel: 20, state: 1 };
+    let outer = StateTarget { channel: 21, state: 0 };
     let nested = scene.play(inner, 0.0);
     near(scene.evaluate().y, 2.0);
     assert_eq!(scene.shown(nested), PlaybackContribution::Active);
@@ -335,9 +320,7 @@ fn seek_during_a_fade_moves_its_target() {
 #[test]
 fn a_non_finite_seek_is_ignored() {
     let mut scene = Scene::new();
-    scene
-        .animator
-        .seek_state(IDLE, f32::NAN, SeekEvents::Silent);
+    scene.animator.seek_state(IDLE, f32::NAN, SeekEvents::Silent);
     assert_eq!(scene.channels(), 0);
     near(scene.evaluate().x, DT);
 }

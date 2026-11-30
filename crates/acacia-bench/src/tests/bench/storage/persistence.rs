@@ -63,11 +63,7 @@ fn latest_results_replace_old_runs_and_baselines_retain_their_inputs_and_reason(
     let accepted: Baseline = read(&baseline_path).unwrap();
     let next_directory = home.join("artifacts/next-preparation");
     fs::create_dir_all(&next_directory).unwrap();
-    write(
-        &next_directory.join("objects.json"),
-        &BTreeMap::<String, String>::new(),
-    )
-    .unwrap();
+    write(&next_directory.join("objects.json"), &BTreeMap::<String, String>::new()).unwrap();
     let next = Run {
         id: identity(),
         artifact: Artifact {
@@ -102,10 +98,7 @@ fn latest_results_replace_old_runs_and_baselines_retain_their_inputs_and_reason(
     let replaced: Baseline = read(&baseline_path).unwrap();
     assert_eq!(replaced.run.id, next.id);
     assert_eq!(replaced.reason, "Reviewed the replacement run");
-    assert_eq!(
-        replaced.history,
-        vec![(accepted.recorded_at, accepted.reason)]
-    );
+    assert_eq!(replaced.history, vec![(accepted.recorded_at, accepted.reason)]);
     assert!(!accepted.run.artifact.directory.exists());
     assert!(!old_raw.exists());
     assert!(!home.join("history").exists());

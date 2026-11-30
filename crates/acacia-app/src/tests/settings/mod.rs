@@ -26,12 +26,10 @@ impl SettingsProvider for TestConfig {
         let value = match table.get("value") {
             None => 42,
             Some(value) => {
-                let raw = value
-                    .as_integer()
-                    .ok_or_else(|| SettingsError::InvalidValue {
-                        field: "value".to_string(),
-                        message: "expected an integer".to_string(),
-                    })?;
+                let raw = value.as_integer().ok_or_else(|| SettingsError::InvalidValue {
+                    field: "value".to_string(),
+                    message: "expected an integer".to_string(),
+                })?;
                 let converted = i32::try_from(raw).map_err(|_| SettingsError::InvalidValue {
                     field: "value".to_string(),
                     message: format!("{raw} is outside the i32 range"),
@@ -45,16 +43,16 @@ impl SettingsProvider for TestConfig {
                 converted
             }
         };
-        let name =
-            match table.get("name") {
-                None => "default".to_string(),
-                Some(value) => value.as_str().map(str::to_string).ok_or_else(|| {
-                    SettingsError::InvalidValue {
-                        field: "name".to_string(),
-                        message: "expected a string".to_string(),
-                    }
+        let name = match table.get("name") {
+            None => "default".to_string(),
+            Some(value) => value
+                .as_str()
+                .map(str::to_string)
+                .ok_or_else(|| SettingsError::InvalidValue {
+                    field: "name".to_string(),
+                    message: "expected a string".to_string(),
                 })?,
-            };
+        };
         Ok(Self { value, name })
     }
 }
@@ -262,11 +260,7 @@ fn scan_settings_dir_rejects_invalid_binary_without_partial_results() {
     let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
 
-    std::fs::write(
-        settings_dir.join("broken.acaciadata"),
-        "this is not { valid toml ===",
-    )
-    .unwrap();
+    std::fs::write(settings_dir.join("broken.acaciadata"), "this is not { valid toml ===").unwrap();
     std::fs::write(
         settings_dir.join("good.acaciadata"),
         bake_settings_fixture("type = \"Good\"\n"),
@@ -324,9 +318,7 @@ fn scan_settings_dir_rejects_non_utf8_setting_stems() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&settings_dir).unwrap();
-    let path = settings_dir.join(OsString::from_vec(
-        [vec![0xff], b".acaciadata".to_vec()].concat(),
-    ));
+    let path = settings_dir.join(OsString::from_vec([vec![0xff], b".acaciadata".to_vec()].concat()));
     std::fs::write(path, bake_settings_fixture("value = 1\n")).unwrap();
 
     let error = scan_settings_dir(dir.path()).unwrap_err();
@@ -358,11 +350,7 @@ fn load_all_settings_rejects_data_without_a_registry() {
     let report = load_settings_tables(&mut world, [("test".to_string(), table)]);
 
     assert!(!report.is_success());
-    assert!(
-        report
-            .summary()
-            .contains("no SettingsRegistry is installed")
-    );
+    assert!(report.summary().contains("no SettingsRegistry is installed"));
 }
 
 #[test]
@@ -384,11 +372,7 @@ fn load_all_settings_reports_provider_errors() {
     let report = load_all_settings(&mut world, dir.path());
 
     assert!(!report.is_success());
-    assert!(
-        report
-            .summary()
-            .contains("Failed to load settings 'rejecting'")
-    );
+    assert!(report.summary().contains("Failed to load settings 'rejecting'"));
 }
 
 #[test]
@@ -404,10 +388,7 @@ fn settings_batch_rejects_all_files_before_world_mutation() {
 
     let report = load_settings_tables(
         &mut world,
-        [
-            ("test".to_string(), valid),
-            ("rejecting".to_string(), Table::new()),
-        ],
+        [("test".to_string(), valid), ("rejecting".to_string(), Table::new())],
     );
 
     assert!(!report.is_success());
@@ -424,10 +405,7 @@ fn settings_batch_rejects_empty_keys_before_world_mutation() {
 
     let report = load_settings_tables(
         &mut world,
-        [
-            ("test".to_string(), Table::new()),
-            (" ".to_string(), Table::new()),
-        ],
+        [("test".to_string(), Table::new()), (" ".to_string(), Table::new())],
     );
 
     assert!(!report.is_success());
@@ -460,10 +438,7 @@ fn settings_batch_treats_a_non_ascii_space_key_as_unregistered() {
 #[cfg(feature = "std")]
 fn scan_settings_dir_excludes_user_scope() {
     let dir = tempfile::tempdir().unwrap();
-    let user_dir = dir
-        .path()
-        .join("settings")
-        .join(SettingsScope::User.directory_name());
+    let user_dir = dir.path().join("settings").join(SettingsScope::User.directory_name());
     let player_dir = SettingsScope::Player.directory(dir.path(), None).unwrap();
     std::fs::create_dir_all(&user_dir).unwrap();
     std::fs::create_dir_all(&player_dir).unwrap();
@@ -494,15 +469,8 @@ fn user_scope_never_resolves_inside_the_project() {
     let user = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(user.path());
 
-    let file = SettingsScope::User
-        .file(project.path(), Some(&paths), "grid")
-        .unwrap();
-    assert_eq!(
-        file,
-        paths
-            .project_settings_dir(project.path())
-            .join("grid.acaciadata")
-    );
+    let file = SettingsScope::User.file(project.path(), Some(&paths), "grid").unwrap();
+    assert_eq!(file, paths.project_settings_dir(project.path()).join("grid.acaciadata"));
     assert!(!file.starts_with(project.path()));
     assert_eq!(SettingsScope::User.directory(project.path(), None), None);
     assert_eq!(SettingsScope::User.file(project.path(), None, "grid"), None);
@@ -551,10 +519,7 @@ fn scoped_tables_reject_a_provider_in_the_wrong_scope() {
 
     let mut table = Table::new();
     table.insert("value".to_string(), Value::Integer(200));
-    let report = load_scoped_settings_tables(
-        &mut world,
-        [(SettingsScope::Player, "test".to_string(), table)],
-    );
+    let report = load_scoped_settings_tables(&mut world, [(SettingsScope::Player, "test".to_string(), table)]);
 
     assert!(!report.is_success());
     assert!(report.summary().contains("requires scope 'project'"));

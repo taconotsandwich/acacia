@@ -37,13 +37,7 @@ fn graph(memory: &AudioMemory, sample: f32) -> SourceGraph {
                 default: Some(GraphValue::Float(1.0)),
             },
         )
-        .node(
-            3,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .node(
             4,
             SourceGraphNodeKind::Input {
@@ -132,10 +126,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     ));
     assert_eq!(identity(&context, voice), original);
     renderer.apply_command(rx.recv().unwrap()).unwrap();
-    context
-        .audio
-        .replace_graph(voice, &new, 0, Fade::NONE)
-        .unwrap();
+    context.audio.replace_graph(voice, &new, 0, Fade::NONE).unwrap();
     let replacement = identity(&context, voice);
     assert_ne!(replacement, original);
     assert!(set_gain(&mut context, voice, original, 0.0).is_err());
@@ -156,10 +147,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     renderer.advance_clock(4);
     assert_eq!(output, [0.25; 4]);
     assert_eq!(identity(&context, voice), replacement);
-    context
-        .audio
-        .replace_graph(voice, &old, 0, Fade::NONE)
-        .unwrap();
+    context.audio.replace_graph(voice, &old, 0, Fade::NONE).unwrap();
     let refused = identity(&context, voice);
     assert_ne!(refused, replacement);
     let command = rx.recv().unwrap();
@@ -237,18 +225,12 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
         fade: Fade::NONE,
     };
     let retained = memory.usage(None).reserved_bytes;
-    assert!(matches!(
-        edit.apply(&mut context),
-        Err(AudioError::CommandQueueFull)
-    ));
+    assert!(matches!(edit.apply(&mut context), Err(AudioError::CommandQueueFull)));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     assert_eq!(identity(&context, voice), original);
     renderer.apply_command(rx.recv().unwrap()).unwrap();
     memory.set_limit(None, retained).unwrap();
-    assert!(matches!(
-        edit.apply(&mut context),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    assert!(matches!(edit.apply(&mut context), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();
     let mut missing = edit.clone();
@@ -257,10 +239,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
     {
         *clip = "missing".into();
     }
-    assert!(matches!(
-        missing.apply(&mut context),
-        Err(AudioError::InvalidGraph(_))
-    ));
+    assert!(matches!(missing.apply(&mut context), Err(AudioError::InvalidGraph(_))));
     assert_eq!(identity(&context, voice), original);
     assert!(rx.is_empty());
     let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
@@ -270,8 +249,7 @@ fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
         edit: edit.clone(),
     }))
     .unwrap();
-    let response: AudioLiveResponse =
-        serde_json::from_slice(&session.process(&bytes, &mut context).unwrap()).unwrap();
+    let response: AudioLiveResponse = serde_json::from_slice(&session.process(&bytes, &mut context).unwrap()).unwrap();
     assert!(matches!(response.outcome, AudioLiveOutcome::Applied { .. }));
     drop(session);
     banks.unload(bank).unwrap();

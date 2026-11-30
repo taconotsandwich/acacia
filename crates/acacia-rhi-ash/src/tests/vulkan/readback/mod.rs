@@ -4,9 +4,8 @@ use std::{
 };
 
 use acacia_rhi::{
-    BufferDescriptor, BufferReadback, BufferUsages, CommandPacket, FrameOperation,
-    GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, RhiDevice, RhiError,
-    SubmissionId, TransferCommand, TransferPacket,
+    BufferDescriptor, BufferReadback, BufferUsages, CommandPacket, FrameOperation, GraphicsFeatures, MemoryIntent,
+    ObjectHandle, OrderedSubmission, RhiDevice, RhiError, SubmissionId, TransferCommand, TransferPacket,
 };
 
 use super::{ReadbackSpan, readback_span, validate_submitted_after};
@@ -16,10 +15,7 @@ use crate::vulkan::live_device::live_adapter;
 fn readback_ranges_preserve_the_requested_offset_and_length() {
     assert_eq!(
         readback_span(&(4..13), 16).unwrap(),
-        ReadbackSpan {
-            offset: 4,
-            length: 9,
-        }
+        ReadbackSpan { offset: 4, length: 9 }
     );
     assert!(readback_span(&(4..4), 16).is_err());
     assert!(readback_span(&(8..17), 16).is_err());

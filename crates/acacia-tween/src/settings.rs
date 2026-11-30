@@ -72,9 +72,7 @@ impl TweenSettings {
         }
         if duration.is_finite() && self.repeat.legs != 0 {
             let total = self.delay + duration * self.repeat.legs as f64;
-            if !total.is_finite()
-                || self.time_scale != 0.0 && !(total / self.time_scale).is_finite()
-            {
+            if !total.is_finite() || self.time_scale != 0.0 && !(total / self.time_scale).is_finite() {
                 return Err(TweenError::InvalidTime);
             }
         }

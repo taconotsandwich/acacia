@@ -6,8 +6,8 @@ use acacia_gpu::TexturePool;
 use acacia_render::debug::pass_names;
 use acacia_render::feature::RenderFeature;
 use acacia_render::{
-    CameraSourceKind, CurrentViewHistory, FrameTargetKind, RenderGraph, ViewHistoryStore, ViewKey,
-    ViewShape, ViewTarget,
+    CameraSourceKind, CurrentViewHistory, FrameTargetKind, RenderGraph, ViewHistoryStore, ViewKey, ViewShape,
+    ViewTarget,
 };
 use glam::Vec3;
 
@@ -65,10 +65,7 @@ fn ssr_passes(world: &World) -> Vec<String> {
         b.write_color("metallic_roughness", TextureFormat::Rg8Unorm);
     });
     crate::SsrFeature::new().build(&mut graph, world);
-    pass_names(&graph)[3..]
-        .iter()
-        .map(|&name| name.to_owned())
-        .collect()
+    pass_names(&graph)[3..].iter().map(|&name| name.to_owned()).collect()
 }
 
 #[test]

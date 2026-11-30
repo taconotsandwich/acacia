@@ -3,11 +3,7 @@ use crate::conversions::FromFfi;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_effect_set_sidechain(
-    effect: FfiAudioEffectHandle,
-    enabled: u8,
-    bus: u32,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_effect_set_sidechain(effect: FfiAudioEffectHandle, enabled: u8, bus: u32) -> StatusCode {
     if enabled > 1 {
         return value::invalid("effect sidechain enabled must be 0 or 1");
     }
@@ -21,10 +17,7 @@ pub extern "C" fn acacia_audio_effect_set_sidechain(
 /// detector, or -1 on failure.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_effect_get_sidechain(
-    effect: FfiAudioEffectHandle,
-    out: Out<'_, u32>,
-) -> i32 {
+pub extern "C" fn acacia_audio_effect_get_sidechain(effect: FfiAudioEffectHandle, out: Out<'_, u32>) -> i32 {
     let result = with_effect!(effect, read, |owner| owner
         .effect(EffectHandle::from_ffi(effect)?)
         .map(|effect| effect.sidechain.map(|bus| bus.0))

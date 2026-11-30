@@ -72,10 +72,7 @@ fn medium_to_high_invalidates_even_though_their_extents_match() {
     assert!(current.reproject_from(&previous).is_some());
     current.compatibility.quality = CloudQuality::High;
     assert!(current.reproject_from(&previous).is_none());
-    assert_eq!(
-        current.frame_index, 2,
-        "only cloud history resets, not the camera view"
-    );
+    assert_eq!(current.frame_index, 2, "only cloud history resets, not the camera view");
 }
 
 #[test]
@@ -108,10 +105,7 @@ fn gaps_seeks_resize_and_invalid_projection_or_exposure_reject_history() {
     }
     let mut render_only = frame(2);
     render_only.time = previous.time;
-    assert_eq!(
-        render_only.reproject_from(&previous).unwrap().wind_delta,
-        Vec3::ZERO
-    );
+    assert_eq!(render_only.reproject_from(&previous).unwrap().wind_delta, Vec3::ZERO);
 }
 
 #[test]
@@ -143,10 +137,7 @@ fn all_four_actual_kept_fields_are_required_and_a_cut_releases_them() {
     let complete = store.begin(key, shape, Some(Mat4::IDENTITY), &mut pool);
     assert!(complete.is_valid());
     assert!(complete.state().get::<CloudHistory>().is_some());
-    assert_eq!(
-        retained_fields(&complete),
-        Some([TextureHandle::PLACEHOLDER; 4])
-    );
+    assert_eq!(retained_fields(&complete), Some([TextureHandle::PLACEHOLDER; 4]));
     store.keep(
         key,
         FIELDS[..3]
@@ -172,12 +163,11 @@ fn changed_sample_count_or_attachment_formats_reject_history_at_the_same_extent(
     let mut edits = [frame(2); 3];
     edits[0].target.sample_count = 4;
     edits[1].target.hdr_format = acacia_gpu::api::TextureFormat::Rgba32Float;
-    edits[2].target.depth_format =
-        if previous.target.depth_format == acacia_gpu::api::TextureFormat::Depth32Float {
-            acacia_gpu::api::TextureFormat::Depth24PlusStencil8
-        } else {
-            acacia_gpu::api::TextureFormat::Depth32Float
-        };
+    edits[2].target.depth_format = if previous.target.depth_format == acacia_gpu::api::TextureFormat::Depth32Float {
+        acacia_gpu::api::TextureFormat::Depth24PlusStencil8
+    } else {
+        acacia_gpu::api::TextureFormat::Depth32Float
+    };
     assert!(frame(2).reproject_from(&previous).is_some());
     for edited in edits {
         assert_eq!(edited.size, previous.size);
@@ -230,11 +220,7 @@ fn failed_cloud_attempts_never_admit_reused_kept_handles_or_late_records() {
         state.previous(&retained, &current).is_some(),
         "positive control needs actual four kept fields and all stages"
     );
-    for failed_stage in [
-        CloudStage::March,
-        CloudStage::Resolve,
-        CloudStage::Composite,
-    ] {
+    for failed_stage in [CloudStage::March, CloudStage::Resolve, CloudStage::Composite] {
         let attempt = Arc::new(CloudAttempt::default());
         state.begin(&attempt);
         assert!(
@@ -248,9 +234,7 @@ fn failed_cloud_attempts_never_admit_reused_kept_handles_or_late_records() {
                     | (CloudStage::Resolve, CloudStage::Resolve)
                     | (CloudStage::Composite, CloudStage::Composite)
             ) {
-                Err(GpuError::Command(
-                    "controlled local cloud encoding error".into(),
-                ))
+                Err(GpuError::Command("controlled local cloud encoding error".into()))
             } else {
                 Ok(())
             }
@@ -292,10 +276,7 @@ fn frozen_cloud_time_converges_despite_a_stale_positive_simulation_delta() {
     current.phase = 64;
     current.time = 5.0;
     current.delta = 5.0;
-    assert_eq!(
-        current.reproject_from(&previous).unwrap().wind_delta,
-        Vec3::ZERO
-    );
+    assert_eq!(current.reproject_from(&previous).unwrap().wind_delta, Vec3::ZERO);
     assert_eq!(current.remaining_frames(32), 0);
     assert!(!current.requests_animation_frame(Some(previous.time)));
     let convergence = acacia_render::RenderConvergence::default();
@@ -339,10 +320,7 @@ fn cloud_sampling_uses_the_actual_raw_extent_for_odd_outputs() {
         (f32::from_bits(1), 16_384, 1),
         (0.5, 65_535, 32_768),
     ] {
-        assert_eq!(
-            crate::cloud_render::temporal::depth_jitter(jitter, extent),
-            expected
-        );
+        assert_eq!(crate::cloud_render::temporal::depth_jitter(jitter, extent), expected);
     }
 }
 
@@ -368,15 +346,8 @@ fn high_cloud_schedule_covers_all_phases_without_stale_checker_owners() {
             for frame in start..start + period * 2 {
                 let (actual_period, jitter, owner) = sampling(raw, output, frame);
                 assert_eq!(actual_period, phases);
-                assert_eq!(
-                    jitter,
-                    acacia_render::jitter::jitter_pixels(frame - 1, phases)
-                );
-                run = if previous_owner == Some(owner) {
-                    run + 1
-                } else {
-                    1
-                };
+                assert_eq!(jitter, acacia_render::jitter::jitter_pixels(frame - 1, phases));
+                run = if previous_owner == Some(owner) { run + 1 } else { 1 };
                 assert!(
                     run <= 2,
                     "each checker owner must refresh within three frames: raw={raw:?}, output={output:?}, frame={frame}"
@@ -413,76 +384,37 @@ fn stationary_background_requires_actual_identical_rays_and_unchanged_field() {
     let mut current = frame(2);
     current.time = previous.time;
     current.rays = previous.rays;
-    assert!(
-        current
-            .reproject_from(&previous)
-            .unwrap()
-            .stationary_background
-    );
+    assert!(current.reproject_from(&previous).unwrap().stationary_background);
     current.pre_exposure = 8.0;
     camera.frame_index = 2;
     camera.pre_exposure = 8.0;
     current.rays = CloudRayKey::new(&camera);
-    assert!(
-        current
-            .reproject_from(&previous)
-            .unwrap()
-            .stationary_background
-    );
-    assert_eq!(
-        current.reproject_from(&previous).unwrap().exposure_ratio,
-        8.0
-    );
+    assert!(current.reproject_from(&previous).unwrap().stationary_background);
+    assert_eq!(current.reproject_from(&previous).unwrap().exposure_ratio, 8.0);
     camera.near = 2.0;
     camera.camera_position[1] = 1.0;
     current.rays = CloudRayKey::new(&camera);
     assert_eq!(current.view_projection, previous.view_projection);
-    assert!(
-        !current
-            .reproject_from(&previous)
-            .unwrap()
-            .stationary_background
-    );
+    assert!(!current.reproject_from(&previous).unwrap().stationary_background);
     current.rays = previous.rays;
     current.time += f64::from(current.delta);
-    assert!(
-        !current
-            .reproject_from(&previous)
-            .unwrap()
-            .stationary_background
-    );
+    assert!(!current.reproject_from(&previous).unwrap().stationary_background);
     previous.compatibility.wind = Vec2::ZERO;
     current.compatibility.wind = Vec2::ZERO;
-    assert!(
-        current
-            .reproject_from(&previous)
-            .unwrap()
-            .stationary_background
-    );
+    assert!(current.reproject_from(&previous).unwrap().stationary_background);
     previous.compatibility.wind = Vec2::ONE;
     current.compatibility.wind = Vec2::ONE;
     previous.time = 0.0;
     current.time = f64::MIN_POSITIVE;
     current.delta = 0.0;
-    assert_eq!(
-        current.reproject_from(&previous).unwrap().wind_delta,
-        Vec3::ZERO
-    );
+    assert_eq!(current.reproject_from(&previous).unwrap().wind_delta, Vec3::ZERO);
     assert!(
-        !current
-            .reproject_from(&previous)
-            .unwrap()
-            .stationary_background,
+        !current.reproject_from(&previous).unwrap().stationary_background,
         "underflowed displacement cannot establish an unchanged physical field"
     );
     current.time = previous.time;
     current.rays = None;
-    assert!(
-        !current
-            .reproject_from(&previous)
-            .unwrap()
-            .stationary_background
-    );
+    assert!(!current.reproject_from(&previous).unwrap().stationary_background);
     camera.proj[0][0] = f32::NAN;
     assert!(CloudRayKey::new(&camera).is_none());
 }
@@ -505,10 +437,7 @@ fn parallel_background_plane_certifies_the_entire_longitudinal_family() {
     let translated = CloudRayKey::new(&camera).unwrap();
     // Lateral f32 rays need not translate equally: only the whole family's
     // unchanged Y domain is certified; the existing footprint still applies.
-    assert_eq!(
-        translated.parallel_axis(&old, Vec2::new(1234.5, -73.125)),
-        Some(1)
-    );
+    assert_eq!(translated.parallel_axis(&old, Vec2::new(1234.5, -73.125)), Some(1));
     assert_eq!(
         old.inverse().to_cols_array_2d(),
         (projection * view).inverse().to_cols_array_2d()
@@ -559,11 +488,7 @@ fn parallel_background_plane_certifies_the_entire_longitudinal_family() {
     changed.view_proj = (perspective * view).to_cols_array_2d();
     changed.inv_view_proj = (perspective * view).inverse().to_cols_array_2d();
     let perspective = CloudRayKey::new(&changed).unwrap();
-    assert!(
-        perspective
-            .parallel_axis(&perspective, Vec2::ZERO)
-            .is_none()
-    );
+    assert!(perspective.parallel_axis(&perspective, Vec2::ZERO).is_none());
     let mut identity = acacia_material::CameraUniforms::zeroed();
     identity.view = Mat4::IDENTITY.to_cols_array_2d();
     identity.proj = identity.view;
@@ -589,10 +514,7 @@ fn parallel_background_plane_certifies_the_entire_longitudinal_family() {
     previous.time = 0.0;
     current.time = 0.125;
     current.delta = 0.125;
-    assert_eq!(
-        current.reproject_from(&previous).unwrap().parallel_axis,
-        Some(1)
-    );
+    assert_eq!(current.reproject_from(&previous).unwrap().parallel_axis, Some(1));
     assert_eq!(
         current.reproject_from(&previous).unwrap().previous_inverse,
         old.inverse()

@@ -12,8 +12,7 @@ pub(crate) const SOURCE: VfxMeshSource = VfxMeshSource {
 };
 
 fn resolve_samples(server: &AssetServer, mesh: AssetId) -> Option<Box<dyn SurfaceSamples>> {
-    crate::shape::resolve_mesh_sample_data(server, mesh)
-        .map(|samples| Box::new(samples) as Box<dyn SurfaceSamples>)
+    crate::shape::resolve_mesh_sample_data(server, mesh).map(|samples| Box::new(samples) as Box<dyn SurfaceSamples>)
 }
 
 /// Resolve `mesh` through the [`AssetServer`] and build its instanced geometry.
@@ -34,11 +33,10 @@ fn resolve_geometry(
     let Some(server) = world.get_resource::<AssetServer>() else {
         return false;
     };
-    let Some(handle) = server.get_handle::<Mesh>(mesh).or_else(|| {
-        server
-            .has_catalog_entry(mesh)
-            .then(|| server.load::<Mesh>(mesh))
-    }) else {
+    let Some(handle) = server
+        .get_handle::<Mesh>(mesh)
+        .or_else(|| server.has_catalog_entry(mesh).then(|| server.load::<Mesh>(mesh)))
+    else {
         return false;
     };
     let Some(asset) = handle.get() else {
@@ -63,11 +61,7 @@ fn resolve_geometry(
 /// count is truncated to a whole number of triangles.
 ///
 /// `vertices` / `indices` are cleared first.
-pub fn build_mesh_geometry(
-    mesh: &Mesh,
-    vertices: &mut Vec<VfxGeometryVertex>,
-    indices: &mut Vec<u32>,
-) {
+pub fn build_mesh_geometry(mesh: &Mesh, vertices: &mut Vec<VfxGeometryVertex>, indices: &mut Vec<u32>) {
     vertices.clear();
     indices.clear();
     vertices.reserve(mesh.positions.len());

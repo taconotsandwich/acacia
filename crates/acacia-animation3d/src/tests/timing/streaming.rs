@@ -9,11 +9,7 @@ use std::sync::Once;
 /// segments, driven by `graph` instead of a single clip sampler when given.
 /// The first segment is loaded. The second is loaded too, or with `pending`
 /// stays loading until the next dependency pass.
-fn streamed(
-    ids: SceneIds,
-    graph: Option<AnimationGraph>,
-    pending: bool,
-) -> (App, Entity, Handle<ClipSegment>) {
+fn streamed(ids: SceneIds, graph: Option<AnimationGraph>, pending: bool) -> (App, Entity, Handle<ClipSegment>) {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     if let Some(graph) = graph {
         app.world
@@ -46,16 +42,8 @@ pub(super) fn simulation(app: &App, entity: Entity) -> (Vec3, Quat, Vec<u8>) {
 
 pub(super) fn visible(app: &App, entity: Entity) -> (Vec<BoneTransform>, Vec<(String, f32)>) {
     (
-        app.world
-            .get::<PoseOutput>(entity)
-            .unwrap()
-            .local_transforms
-            .clone(),
-        app.world
-            .get::<MorphWeights>(entity)
-            .unwrap()
-            .weights
-            .clone(),
+        app.world.get::<PoseOutput>(entity).unwrap().local_transforms.clone(),
+        app.world.get::<MorphWeights>(entity).unwrap().weights.clone(),
     )
 }
 
@@ -135,11 +123,7 @@ fn pending_pose_segment_changes_only_the_visible_pose_and_morphs() {
         for frame in 0..9 {
             tick(&mut resident, 0.1, FrameExecution::UpdateOnly);
             tick(&mut waiting, 0.1, FrameExecution::UpdateOnly);
-            assert_eq!(
-                simulation(&waiting, b),
-                simulation(&resident, a),
-                "frame {frame}"
-            );
+            assert_eq!(simulation(&waiting, b), simulation(&resident, a), "frame {frame}");
             let tags = tag_events(&mut resident);
             assert_eq!(tag_events(&mut waiting), tags, "frame {frame}");
             let (shown, live) = (visible(&waiting, b), visible(&resident, a));
@@ -164,21 +148,13 @@ fn pending_pose_segment_changes_only_the_visible_pose_and_morphs() {
         .collect();
     assert_eq!(waits.len(), 1, "{logs:?}");
     assert_eq!(waits[0].0, tracing::Level::DEBUG);
+    assert!(waits[0].1.contains(&second.id().to_string()), "{}", waits[0].1);
     assert!(
-        waits[0].1.contains(&second.id().to_string()),
-        "{}",
-        waits[0].1
-    );
-    assert!(
-        logs.iter()
-            .all(|(level, _)| *level != tracing::Level::ERROR),
+        logs.iter().all(|(level, _)| *level != tracing::Level::ERROR),
         "{logs:?}"
     );
 
-    waiting
-        .world
-        .resource::<AssetServer>()
-        .process_dependencies();
+    waiting.world.resource::<AssetServer>().process_dependencies();
     assert_eq!(second.state(), HandleState::Loaded);
     tick(&mut resident, 0.1, FrameExecution::UpdateOnly);
     tick(&mut waiting, 0.1, FrameExecution::UpdateOnly);
@@ -244,11 +220,7 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
             follow_first_state(&mut resident, a, 3, 1, FollowOnOptions::default());
             follow_first_state(&mut waiting, b, 3, 1, FollowOnOptions::default());
         }
-        assert_eq!(
-            simulation(&waiting, b),
-            simulation(&resident, a),
-            "frame {frame}"
-        );
+        assert_eq!(simulation(&waiting, b), simulation(&resident, a), "frame {frame}");
         if current(&waiting, b) == 1 {
             ended.get_or_insert(frame);
         }
@@ -263,8 +235,7 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
 /// weighs them. Once per app: the first memory provider answers for every
 /// group.
 fn serve_sized(server: &mut AssetServer, segments: &[BakedClipSegment]) {
-    let mut catalog =
-        String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
+    let mut catalog = String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
     let mut provider = MemoryProvider::new();
     let mut offset = 0;
     for segment in segments {

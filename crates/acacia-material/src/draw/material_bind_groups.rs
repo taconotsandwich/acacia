@@ -40,11 +40,7 @@ impl DefaultMaterialBindGroups {
         }
     }
 
-    pub fn for_passes(
-        &self,
-        pipeline: MaterialPipelineKind,
-        passes: MaterialPassMask,
-    ) -> MaterialPassBindGroups {
+    pub fn for_passes(&self, pipeline: MaterialPipelineKind, passes: MaterialPassMask) -> MaterialPassBindGroups {
         MaterialPassBindGroups::for_passes(passes, self.for_pipeline(pipeline))
     }
 }
@@ -132,14 +128,8 @@ impl MaterialBindGroupStore {
         {
             return None;
         }
-        let texture_bindings = self.resolve_pipeline_textures(
-            material,
-            gpu,
-            textures,
-            runtime_textures,
-            samplers,
-            white_texture,
-        );
+        let texture_bindings =
+            self.resolve_pipeline_textures(material, gpu, textures, runtime_textures, samplers, white_texture);
         let signature = material.gpu_signature_for_textures(&texture_bindings, profiles);
 
         if let Some(bind_group) = self.cached_bind_group(material_id, &signature) {
@@ -218,8 +208,7 @@ impl MaterialBindGroupStore {
         }
 
         if material_store.is_some() || authored_store.is_some() {
-            let live_textures =
-                Self::collect_live_pipeline_textures(material_store, authored_store);
+            let live_textures = Self::collect_live_pipeline_textures(material_store, authored_store);
             let stale_textures: Vec<MaterialTextureKey> = self
                 .textures
                 .keys()

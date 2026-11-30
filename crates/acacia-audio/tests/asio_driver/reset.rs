@@ -24,44 +24,21 @@ fn driver_events_require_duplex_teardown_before_reopen() {
         let output_frames = Arc::new(AtomicUsize::new(0));
         let input_failed = Arc::new(AtomicBool::new(false));
         let output_failed = Arc::new(AtomicBool::new(false));
-        let input = build_direction(
-            &device,
-            true,
-            config,
-            input_frames.clone(),
-            input_failed.clone(),
-        )
-        .unwrap();
-        let output = build_direction(
-            &device,
-            false,
-            config,
-            output_frames.clone(),
-            output_failed.clone(),
-        )
-        .unwrap();
+        let input = build_direction(&device, true, config, input_frames.clone(), input_failed.clone()).unwrap();
+        let output = build_direction(&device, false, config, output_frames.clone(), output_failed.clone()).unwrap();
         input.play().unwrap();
         output.play().unwrap();
         wait_for_frames(&input_frames, &input_failed);
         wait_for_frames(&output_frames, &output_failed);
         injection.set(event);
 
-        crate::workloads::wait_until(
-            "injected ASIO event did not notify both directions",
-            None,
-            || {
-                ((input_failed.load(Ordering::Relaxed)) && (output_failed.load(Ordering::Relaxed)))
-                    .then_some(())
-            },
-        );
+        crate::workloads::wait_until("injected ASIO event did not notify both directions", None, || {
+            ((input_failed.load(Ordering::Relaxed)) && (output_failed.load(Ordering::Relaxed))).then_some(())
+        });
         for stream in [&input, &output] {
             assert_invalidated(stream.buffer_size());
-            assert!(
-                matches!(stream.pause(), Err(error) if error.kind() == cpal::ErrorKind::StreamInvalidated)
-            );
-            assert!(
-                matches!(stream.play(), Err(error) if error.kind() == cpal::ErrorKind::StreamInvalidated)
-            );
+            assert!(matches!(stream.pause(), Err(error) if error.kind() == cpal::ErrorKind::StreamInvalidated));
+            assert!(matches!(stream.play(), Err(error) if error.kind() == cpal::ErrorKind::StreamInvalidated));
         }
         injection.clear();
         let frames = (
@@ -78,13 +55,7 @@ fn driver_events_require_duplex_teardown_before_reopen() {
             "invalidated streams resumed callbacks"
         );
         drop(input);
-        let retry = build_direction(
-            &device,
-            true,
-            config,
-            input_frames.clone(),
-            input_failed.clone(),
-        );
+        let retry = build_direction(&device, true, config, input_frames.clone(), input_failed.clone());
         assert!(
             matches!(retry, Err(error) if error.kind() == cpal::ErrorKind::StreamInvalidated),
             "reused the invalidated driver while its output remained alive"
@@ -92,14 +63,7 @@ fn driver_events_require_duplex_teardown_before_reopen() {
         drop(output);
         input_frames.store(0, Ordering::Relaxed);
         input_failed.store(false, Ordering::Relaxed);
-        let reopened = build_direction(
-            &device,
-            true,
-            config,
-            input_frames.clone(),
-            input_failed.clone(),
-        )
-        .unwrap();
+        let reopened = build_direction(&device, true, config, input_frames.clone(), input_failed.clone()).unwrap();
         reopened.play().unwrap();
         wait_for_frames(&input_frames, &input_failed);
         assert_eq!(reopened.buffer_size().unwrap(), 256);

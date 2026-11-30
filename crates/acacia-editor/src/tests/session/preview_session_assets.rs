@@ -37,10 +37,7 @@ impl AssetProject {
 fn imported_asset(session: &mut EditorSession, project_dir: &Path, name: &str) -> AssetId {
     let path = format!("assets/custom/{name}");
     std::fs::write(project_dir.join(&path), name).unwrap();
-    assert_eq!(
-        session.import_asset(&path).status,
-        EditorCommandStatus::Succeeded
-    );
+    assert_eq!(session.import_asset(&path).status, EditorCommandStatus::Succeeded);
     asset_id_at(session, &path)
 }
 
@@ -83,11 +80,7 @@ fn reimporting_stale_assets_replaces_their_previews() {
     let mut project = AssetProject::new();
     let on_first = project.open(project.first, Default::default());
     let on_second = project.open(project.second, Default::default());
-    std::fs::write(
-        project.project_dir.join("assets/custom/first.txt"),
-        "edited",
-    )
-    .unwrap();
+    std::fs::write(project.project_dir.join("assets/custom/first.txt"), "edited").unwrap();
 
     let reimported = project.session.reimport_stale_assets();
 
@@ -114,9 +107,7 @@ fn a_background_import_replaces_the_previews_of_its_outcomes() {
         artifacts: Vec::new(),
     };
 
-    let applied = project
-        .session
-        .apply_background_import(&[outcome], &generation);
+    let applied = project.session.apply_background_import(&[outcome], &generation);
 
     assert_eq!(applied.status, EditorCommandStatus::Succeeded);
     assert_eq!(heard(&on_first), torn_down_by(PreviewEvent::AssetReplaced));
@@ -129,21 +120,11 @@ fn a_refresh_replaces_only_previews_whose_registry_row_changed() {
     let on_first = project.open(project.first, Default::default());
     let on_second = project.open(project.second, Default::default());
 
-    assert_eq!(
-        project.session.refresh_assets().status,
-        EditorCommandStatus::Succeeded
-    );
+    assert_eq!(project.session.refresh_assets().status, EditorCommandStatus::Succeeded);
     assert!(heard(&on_first).is_empty(), "nothing changed yet");
 
-    std::fs::write(
-        project.project_dir.join("assets/custom/first.txt"),
-        "edited",
-    )
-    .unwrap();
-    assert_eq!(
-        project.session.refresh_assets().status,
-        EditorCommandStatus::Succeeded
-    );
+    std::fs::write(project.project_dir.join("assets/custom/first.txt"), "edited").unwrap();
+    assert_eq!(project.session.refresh_assets().status, EditorCommandStatus::Succeeded);
 
     let assets = project.session.snapshot().assets;
     let first = project.first.to_string();
@@ -158,10 +139,7 @@ fn a_kept_preview_follows_its_asset_through_rename_move_and_undo() {
     let mut project = AssetProject::new();
     let replaced = Heard::Event(PreviewEvent::AssetReplaced);
     let first = project.first.to_string();
-    let on_first = project.open(
-        project.first,
-        FixturePreview::keeping(&[PreviewEvent::AssetReplaced]),
-    );
+    let on_first = project.open(project.first, FixturePreview::keeping(&[PreviewEvent::AssetReplaced]));
     let on_second = project.open(project.second, Default::default());
 
     let renamed = project.session.rename_asset(&first, "hero.txt");
@@ -180,10 +158,7 @@ fn a_kept_preview_follows_its_asset_through_rename_move_and_undo() {
 
     let redone = project.session.redo();
     assert_eq!(redone.status, EditorCommandStatus::Succeeded);
-    assert_eq!(
-        heard(&on_first),
-        vec![replaced, replaced, replaced, replaced]
-    );
+    assert_eq!(heard(&on_first), vec![replaced, replaced, replaced, replaced]);
 
     assert!(heard(&on_second).is_empty());
 }

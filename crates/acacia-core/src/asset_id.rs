@@ -246,9 +246,7 @@ impl AssetTypeId {
     #[cfg(feature = "std")]
     pub fn of<T: 'static>() -> AssetTypeId {
         let key = TypeId::of::<T>();
-        let mut map = asset_type_id_map()
-            .lock()
-            .expect("asset type id map poisoned");
+        let mut map = asset_type_id_map().lock().expect("asset type id map poisoned");
         *map.entry(key)
             .or_insert_with(|| AssetTypeId(NEXT_ASSET_TYPE_ID.fetch_add(1, Ordering::Relaxed)))
     }

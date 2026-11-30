@@ -48,9 +48,7 @@ impl GroupHandle {
 
     /// True when all assets are loaded (or group is empty).
     pub fn is_complete(&self) -> bool {
-        self.handles
-            .iter()
-            .all(|(_, h)| h.state() == HandleState::Loaded)
+        self.handles.iter().all(|(_, h)| h.state() == HandleState::Loaded)
     }
 
     /// True if any asset in the group has failed.

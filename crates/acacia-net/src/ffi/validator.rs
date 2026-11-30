@@ -23,19 +23,13 @@ impl ManagedValidatorLease {
     /// critical section. Once this returns, the managed context is no longer
     /// reachable from native code and may be freed.
     pub(super) fn revoke(&self) {
-        self.callback
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .take();
+        self.callback.lock().unwrap_or_else(|error| error.into_inner()).take();
     }
 
     /// Runs the managed validator on `token` while this lease holds it, or
     /// `None` once the lease is revoked.
     fn validate(&self, token: &[u8]) -> Option<u8> {
-        let held = self
-            .callback
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let held = self.callback.lock().unwrap_or_else(|error| error.into_inner());
         let (callback, context) = (*held)?;
         let len = i32::try_from(token.len()).unwrap_or(i32::MAX);
         // SAFETY: C# keeps the callback and its managed `context` alive until
@@ -50,18 +44,14 @@ impl ManagedValidatorLease {
 impl crate::AuthHandler for ManagedValidatorLease {
     fn authorize(&self, _addr: SocketAddr, token: &[u8]) -> crate::AuthResult {
         let Some(accepted) = self.validate(token) else {
-            return crate::AuthResult::Reject(crate::RejectReason::new(
-                "join-ticket validator is no longer active",
-            ));
+            return crate::AuthResult::Reject(crate::RejectReason::new("join-ticket validator is no longer active"));
         };
         if accepted == 1 {
             match crate::core::join_ticket::decode_validated_ticket_identity(token) {
                 Ok(identity) => crate::AuthResult::Accept(crate::ClientData {
                     join_ticket: Some(identity),
                 }),
-                Err(_) => {
-                    crate::AuthResult::Reject(crate::RejectReason::new("invalid join ticket"))
-                }
+                Err(_) => crate::AuthResult::Reject(crate::RejectReason::new("invalid join ticket")),
             }
         } else {
             crate::AuthResult::Reject(crate::RejectReason::new("invalid join ticket"))
@@ -72,8 +62,7 @@ impl crate::AuthHandler for ManagedValidatorLease {
 #[cfg(any(feature = "quic", feature = "websocket"))]
 static NEXT_MANAGED_VALIDATOR_LEASE: AtomicU64 = AtomicU64::new(1);
 #[cfg(any(feature = "quic", feature = "websocket"))]
-static MANAGED_VALIDATOR_LEASES: OnceLock<Mutex<HashMap<u64, Weak<ManagedValidatorLease>>>> =
-    OnceLock::new();
+static MANAGED_VALIDATOR_LEASES: OnceLock<Mutex<HashMap<u64, Weak<ManagedValidatorLease>>>> = OnceLock::new();
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 fn managed_validator_leases() -> &'static Mutex<HashMap<u64, Weak<ManagedValidatorLease>>> {

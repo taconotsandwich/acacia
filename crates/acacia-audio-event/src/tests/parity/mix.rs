@@ -39,12 +39,7 @@ fn on_sfx(h: &mut Harness, path: &str, volume: f32) -> Arc<AudioEventDefinition>
         volume,
         ..Default::default()
     };
-    let mut data = named(
-        path,
-        Instrument::Layered {
-            layers: vec![layer],
-        },
-    );
+    let mut data = named(path, Instrument::Layered { layers: vec![layer] });
     data.bus = "SFX".into();
     Arc::new(data)
 }

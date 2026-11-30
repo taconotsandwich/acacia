@@ -131,11 +131,8 @@ impl GraphVoice {
     }
 
     pub fn recording_renderers(&self) -> impl Iterator<Item = &GraphRenderer> {
-        std::iter::once(self.current.as_ref()).chain(
-            self.replacement
-                .iter()
-                .map(|replacement| replacement.renderer.as_ref()),
-        )
+        std::iter::once(self.current.as_ref())
+            .chain(self.replacement.iter().map(|replacement| replacement.renderer.as_ref()))
     }
 
     pub fn recording_renderers_mut(&mut self) -> impl Iterator<Item = &mut GraphRenderer> {
@@ -153,10 +150,7 @@ impl GraphVoice {
     pub fn has_control(&self) -> bool {
         self.control.is_some()
     }
-    pub fn replace(
-        &mut self,
-        replacement: Box<GraphReplacement>,
-    ) -> Result<(), Box<GraphReplacement>> {
+    pub fn replace(&mut self, replacement: Box<GraphReplacement>) -> Result<(), Box<GraphReplacement>> {
         if self.replacement.is_some()
             || replacement.renderer.sample_rate() != self.sample_rate()
             || replacement.renderer.channels() != self.channels()
@@ -205,8 +199,7 @@ impl GraphVoice {
         let (old, old_ended, old_missing) = replacement.renderer.sample(sample, playback_rate);
         let (new, new_ended, new_missing) = self.current.sample(sample, playback_rate);
         replacement.complete = !replacement.fade.active && old_ended;
-        let audio =
-            std::array::from_fn(|channel| old[channel] * (1.0 - weight) + new[channel] * weight);
+        let audio = std::array::from_fn(|channel| old[channel] * (1.0 - weight) + new[channel] * weight);
         (
             audio,
             replacement.complete && new_ended,
@@ -244,9 +237,7 @@ impl GraphVoiceInternal for GraphVoice {
     }
 
     fn new(mut renderer: Box<GraphRenderer>) -> Result<Box<Self>, AudioError> {
-        let storage = renderer
-            ._storage
-            .reserve_additional(size_of::<Self>() as u64)?;
+        let storage = renderer._storage.reserve_additional(size_of::<Self>() as u64)?;
         Ok(Box::new(Self {
             control: renderer.control.take(),
             current: renderer,
@@ -266,11 +257,8 @@ pub trait GraphReplacementInternal: Sized {
 
 impl GraphReplacementInternal for GraphReplacement {
     fn new(renderer: Box<GraphRenderer>, at: u64, fade: Fade) -> Result<Box<Self>, AudioError> {
-        let storage = renderer
-            ._storage
-            .reserve_additional(size_of::<Self>() as u64)?;
-        let status_storage =
-            storage.reserve_additional(arc_storage_bytes::<ReplacementStatus>() as u64)?;
+        let storage = renderer._storage.reserve_additional(size_of::<Self>() as u64)?;
+        let status_storage = storage.reserve_additional(arc_storage_bytes::<ReplacementStatus>() as u64)?;
         let duration = fade.duration_samples(renderer.sample_rate());
         Ok(Box::new(Self {
             renderer,

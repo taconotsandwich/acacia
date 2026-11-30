@@ -87,11 +87,7 @@ fn an_invalid_effect_fails_on_its_own() {
     let mut effect = ParticleEffect::default();
     effect.initial.speed = acacia_vfx::ParticleValue::binding("missing");
     let error = ParticleEffects::default()
-        .insert(
-            AssetId::new(),
-            "assets/effects/bad.acaciadata".to_string(),
-            effect,
-        )
+        .insert(AssetId::new(), "assets/effects/bad.acaciadata".to_string(), effect)
         .expect_err("a binding to an undeclared parameter is an error");
     let message = error.to_string();
     assert!(message.contains("bad.acaciadata"), "{message}");

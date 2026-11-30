@@ -37,13 +37,7 @@ impl BufferStore {
         self.slots.insert(buffer)
     }
 
-    pub fn create_init(
-        &mut self,
-        gpu: &GpuDevice,
-        label: &str,
-        data: &[u8],
-        usage: BufferUsages,
-    ) -> BufferHandle {
+    pub fn create_init(&mut self, gpu: &GpuDevice, label: &str, data: &[u8], usage: BufferUsages) -> BufferHandle {
         let buffer = gpu
             .create_buffer_init(&BufferInitDescriptor {
                 label: Some(label),
@@ -54,13 +48,7 @@ impl BufferStore {
         self.slots.insert(buffer)
     }
 
-    pub fn write(
-        &self,
-        gpu: &GpuDevice,
-        handle: BufferHandle,
-        offset: u64,
-        data: &[u8],
-    ) -> Result<(), GpuError> {
+    pub fn write(&self, gpu: &GpuDevice, handle: BufferHandle, offset: u64, data: &[u8]) -> Result<(), GpuError> {
         let buffer = self.slots.get(handle)?;
         gpu.write_buffer(buffer, offset, data)?;
         Ok(())

@@ -5,9 +5,6 @@
 fn main() {
     acacia_wgsl_minify::mirror_minified_shaders("src/shaders", "shaders");
     for module in ["common", "light", "pbr", "public"] {
-        acacia_wgsl_minify::mirror_minified_shaders(
-            format!("../../shaders/{module}"),
-            &format!("shaders/{module}"),
-        );
+        acacia_wgsl_minify::mirror_minified_shaders(format!("../../shaders/{module}"), &format!("shaders/{module}"));
     }
 }

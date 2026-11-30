@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BufferUsages, Extent3d, MemoryIntent, TextureAspect, TextureDimension, TextureFormat,
-    TextureUsages, TextureViewDimension,
+    BufferUsages, Extent3d, MemoryIntent, TextureAspect, TextureDimension, TextureFormat, TextureUsages,
+    TextureViewDimension,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

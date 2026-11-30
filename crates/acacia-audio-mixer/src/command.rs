@@ -45,8 +45,8 @@ pub struct VoiceStart {
     pub modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub effects: crate::dsp::chain::EffectChain,
-    pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
-        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub sends:
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     pub listeners: acacia_audio_spatial::ListenerSelection,
     pub monitor: Option<acacia_audio_voice::voice::monitor::VoiceMonitor>,
@@ -136,10 +136,7 @@ pub mod storage;
 mod storage;
 
 impl AudioCommand {
-    pub(crate) fn route_delivery(
-        &mut self,
-        queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
-    ) {
+    pub(crate) fn route_delivery(&mut self, queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue) {
         match self {
             Self::Mix(command) => return command.route_delivery(queue),
             Self::Spatial(command) => return command.route_delivery(queue),
@@ -155,13 +152,7 @@ impl AudioCommand {
                 command.route_delivery(queue.clone());
             }
         }
-        if let Self::PlayStream {
-            stream, release, ..
-        }
-        | Self::ReplaceStream {
-            stream, release, ..
-        } = self
-        {
+        if let Self::PlayStream { stream, release, .. } | Self::ReplaceStream { stream, release, .. } = self {
             stream.route_delivery(queue.clone());
             if let Some(release) = release {
                 release.route_delivery(queue.clone());
@@ -178,11 +169,7 @@ impl AudioCommand {
             monitor.route_delivery(queue);
         }
     }
-    pub fn report_retired(
-        &self,
-        state: acacia_audio_voice::voice::monitor::PlaybackState,
-        sample: u64,
-    ) {
+    pub fn report_retired(&self, state: acacia_audio_voice::voice::monitor::PlaybackState, sample: u64) {
         match self {
             Self::Mix(command) => return command.report_retired(state, sample),
             Self::Spatial(command) => return command.report_retired(state, sample),
@@ -224,9 +211,7 @@ impl AudioCommand {
 #[derive(Debug)]
 pub enum AudioCommand {
     #[doc(hidden)]
-    Captured(
-        Box<acacia_audio_capture_api::CapturedCommand<AudioCommand, crate::mixer::MixerEngine>>,
-    ),
+    Captured(Box<acacia_audio_capture_api::CapturedCommand<AudioCommand, crate::mixer::MixerEngine>>),
     SetAmbisonicRotation {
         voice_id: VoiceId,
         rotation: glam::Quat,
@@ -414,8 +399,7 @@ pub enum AudioCommand {
     },
     SetVoiceListenerOcclusions {
         voice_id: VoiceId,
-        occlusion:
-            [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
+        occlusion: [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
     },
     UpdateVoice {
         source_rotation: Option<glam::Quat>,
@@ -492,8 +476,7 @@ pub enum AudioCommand {
             acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
         modulators: [Option<acacia_audio_voice::voice::modulation::Modulator>;
             acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-        retired_sends:
-            acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_clock::AutomationCurve>,
+        retired_sends: acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_clock::AutomationCurve>,
     },
     SetBusEffect {
         bus: BusId,

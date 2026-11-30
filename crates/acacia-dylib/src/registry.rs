@@ -117,12 +117,13 @@ impl LoadedLibrary {
         engine_identity: impl Into<String>,
         expected_package: impl Into<String>,
     ) -> Result<Option<Vec<LoadedNativeImporter>>, DylibError> {
-        let library_sha256 = self.library_sha256.clone().ok_or_else(|| {
-            DylibError::UnverifiedNativeImporterLibrary {
-                library: self.meta.name.clone(),
-                path: self.path.clone(),
-            }
-        })?;
+        let library_sha256 =
+            self.library_sha256
+                .clone()
+                .ok_or_else(|| DylibError::UnverifiedNativeImporterLibrary {
+                    library: self.meta.name.clone(),
+                    path: self.path.clone(),
+                })?;
         native_importer::load_native_importers(
             Arc::clone(self),
             engine_identity.into(),
@@ -143,10 +144,7 @@ impl LoadedLibrary {
     /// `T` must match the actual symbol type. The value, and any pointer it
     /// holds, is valid only while this library stays loaded, that is while this
     /// handle or another clone of its `Arc` is alive.
-    pub(crate) unsafe fn symbol_value<T: Copy>(
-        &self,
-        symbol: &[u8],
-    ) -> Result<Option<T>, DylibError> {
+    pub(crate) unsafe fn symbol_value<T: Copy>(&self, symbol: &[u8]) -> Result<Option<T>, DylibError> {
         let Some(library) = self.library.as_ref() else {
             return Ok(None);
         };
@@ -164,9 +162,7 @@ impl LoadedLibrary {
             ) => Ok(None),
             Err(source) => Err(DylibError::SymbolLookupFailed {
                 library: self.path.display().to_string(),
-                symbol: String::from_utf8_lossy(symbol)
-                    .trim_end_matches('\0')
-                    .to_string(),
+                symbol: String::from_utf8_lossy(symbol).trim_end_matches('\0').to_string(),
                 source,
             }),
         }
@@ -235,10 +231,7 @@ impl FunctionRegistry {
     /// The contract of [`load`](Self::load): loading runs the initializers, the
     /// entry function, `load` and `unload` of the library at `path`, which must
     /// be a trusted acacia native plugin that is sound to run.
-    pub unsafe fn load_generation(
-        &mut self,
-        path: &Path,
-    ) -> Result<Arc<LoadedLibrary>, DylibError> {
+    pub unsafe fn load_generation(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
         let load_path = shadow_copy_for_reload(path)?;
         // SAFETY: `load_path` is a byte copy of `path`, so the caller's
         // contract for `path` covers it.
@@ -329,9 +322,7 @@ impl FunctionRegistry {
     /// Unload a previously loaded library.
     pub fn unload(&mut self, name: &str) -> Result<(), DylibError> {
         if self.libraries.remove(name).is_none() {
-            return Err(DylibError::NotLoaded {
-                name: name.to_owned(),
-            });
+            return Err(DylibError::NotLoaded { name: name.to_owned() });
         }
         Ok(())
     }
@@ -374,15 +365,9 @@ impl FunctionRegistry {
     ///
     /// The contract of [`load`](Self::load) for the library at `path`.
     #[cfg(feature = "hot-reload")]
-    pub unsafe fn reload(
-        &mut self,
-        name: &str,
-        path: &Path,
-    ) -> Result<Arc<LoadedLibrary>, DylibError> {
+    pub unsafe fn reload(&mut self, name: &str, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
         if !self.libraries.contains_key(name) {
-            return Err(DylibError::NotLoaded {
-                name: name.to_owned(),
-            });
+            return Err(DylibError::NotLoaded { name: name.to_owned() });
         }
 
         let load_path = shadow_copy_for_reload(path)?;
@@ -432,9 +417,7 @@ impl FunctionRegistry {
         self.libraries
             .get(name)
             .map(|l| l.exports.as_slice())
-            .ok_or_else(|| DylibError::NotLoaded {
-                name: name.to_owned(),
-            })
+            .ok_or_else(|| DylibError::NotLoaded { name: name.to_owned() })
     }
 
     /// Get the path a library was loaded from.
@@ -442,9 +425,7 @@ impl FunctionRegistry {
         self.libraries
             .get(name)
             .map(|l| l.path.as_path())
-            .ok_or_else(|| DylibError::NotLoaded {
-                name: name.to_owned(),
-            })
+            .ok_or_else(|| DylibError::NotLoaded { name: name.to_owned() })
     }
 
     /// A shared handle to a loaded library, which keeps it resident.
@@ -471,17 +452,11 @@ impl FunctionRegistry {
     /// symbol yields (or that `T` transitively references) stays valid only
     /// while this library remains loaded; unloading or reloading it invalidates
     /// every such pointer.
-    pub unsafe fn symbol_value<T: Copy>(
-        &self,
-        name: &str,
-        symbol: &[u8],
-    ) -> Result<Option<T>, DylibError> {
+    pub unsafe fn symbol_value<T: Copy>(&self, name: &str, symbol: &[u8]) -> Result<Option<T>, DylibError> {
         let loaded = self
             .libraries
             .get(name)
-            .ok_or_else(|| DylibError::NotLoaded {
-                name: name.to_owned(),
-            })?;
+            .ok_or_else(|| DylibError::NotLoaded { name: name.to_owned() })?;
         // SAFETY: This function's `# Safety` contract (matching `T`, values valid only while the
         // library stays loaded) is the one `LoadedLibrary::symbol_value` requires, forwarded
         // unchanged; `loaded` is borrowed from `self.libraries`, so it cannot be unloaded during
@@ -491,11 +466,7 @@ impl FunctionRegistry {
 }
 
 #[cfg(feature = "native-importer")]
-fn verify_library_digest(
-    snapshot_path: &Path,
-    source_path: &Path,
-    expected: &Sha256Digest,
-) -> Result<(), DylibError> {
+fn verify_library_digest(snapshot_path: &Path, source_path: &Path, expected: &Sha256Digest) -> Result<(), DylibError> {
     let actual = hash_file(snapshot_path).map_err(|source| DylibError::Io {
         path: source_path.to_path_buf(),
         source,
@@ -515,10 +486,7 @@ fn shadow_copy_for_reload(path: &Path) -> Result<PathBuf, DylibError> {
     let counter = RELOAD_COPY_COUNTER.fetch_add(1, Ordering::Relaxed);
     let pid = std::process::id();
     let directory = path.parent().unwrap_or_else(|| Path::new("."));
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("plugin");
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("plugin");
     let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("dylib");
     let shadow_name = format!("{stem}.acacia-reload-{pid}-{counter}.{extension}");
     let shadow_path = directory.join(shadow_name);

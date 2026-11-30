@@ -40,11 +40,7 @@ fn stretch_constraints_deduplicate_shared_edges() {
     // Verify no duplicate edges
     let mut edge_set = HashSet::new();
     for c in &constraints {
-        let key = if c.p1 < c.p2 {
-            (c.p1, c.p2)
-        } else {
-            (c.p2, c.p1)
-        };
+        let key = if c.p1 < c.p2 { (c.p1, c.p2) } else { (c.p2, c.p1) };
         assert!(edge_set.insert(key), "duplicate edge: {:?}", key);
     }
 }
@@ -65,11 +61,7 @@ fn bend_constraints_from_shared_edge() {
 
     let c = &constraints[0];
     // Shared edge should be (1, 2), opposites 0 and 3
-    let edge = if c.p1 < c.p2 {
-        (c.p1, c.p2)
-    } else {
-        (c.p2, c.p1)
-    };
+    let edge = if c.p1 < c.p2 { (c.p1, c.p2) } else { (c.p2, c.p1) };
     assert_eq!(edge, (1, 2));
     let mut opp = [c.p3, c.p4];
     opp.sort();

@@ -1,6 +1,4 @@
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use super::host_number;
 

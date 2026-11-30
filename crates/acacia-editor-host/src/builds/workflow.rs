@@ -91,22 +91,13 @@ impl BuildService {
     }
 
     /// Start a completed script build's follow-up after its callbacks ran.
-    pub fn continue_pending_builds(
-        &mut self,
-        session: &mut EditorSession,
-        update: &mut BuildUpdate,
-    ) {
+    pub fn continue_pending_builds(&mut self, session: &mut EditorSession, update: &mut BuildUpdate) {
         if let Some(follow_up) = update.ready_follow_up.take() {
             self.continue_build(session, follow_up, update);
         }
     }
 
-    fn continue_build(
-        &mut self,
-        session: &mut EditorSession,
-        follow_up: BuildFollowUp,
-        update: &mut BuildUpdate,
-    ) {
+    fn continue_build(&mut self, session: &mut EditorSession, follow_up: BuildFollowUp, update: &mut BuildUpdate) {
         match follow_up {
             BuildFollowUp::None => {}
             BuildFollowUp::Play => update.enter_play = true,
@@ -122,7 +113,10 @@ impl BuildService {
                     } else {
                         update.play_build_failed |= play;
                         session.push_console_entry(ConsoleEntry::error(
-                            format!("Plugins are built, but the follow-up script build did not start: {}", start.result.message),
+                            format!(
+                                "Plugins are built, but the follow-up script build did not start: {}",
+                                start.result.message
+                            ),
                             "build",
                         ));
                         update.extend_hints(&[EditorRefreshHint::Console]);
@@ -155,12 +149,8 @@ impl BuildUpdate {
         };
         let assembly = pending.outcome.script_assembly_path.clone();
         let warning = pending.outcome.descriptor_warning.clone();
-        let result = crate::script_build::apply_script_build(
-            session,
-            pending.outcome,
-            pending.native_changed,
-            stop_play,
-        );
+        let result =
+            crate::script_build::apply_script_build(session, pending.outcome, pending.native_changed, stop_play);
         self.extend_hints(&result.refresh_hints);
         let mut session = session.borrow_mut();
         if result.is_success() {
@@ -187,10 +177,7 @@ impl BuildUpdate {
         }
     }
 
-    pub fn complete_extensions(
-        &mut self,
-        services: &std::rc::Rc<crate::editor_services::EditorServices>,
-    ) {
+    pub fn complete_extensions(&mut self, services: &std::rc::Rc<crate::editor_services::EditorServices>) {
         let Some(reload) = self
             .extension_reload
             .take()
@@ -205,13 +192,10 @@ impl BuildUpdate {
             }
             Ok(None) => {}
             Err(error) => {
-                services
-                    .session()
-                    .borrow_mut()
-                    .push_console_entry(ConsoleEntry::warn(
-                        format!("Reloading editor plugins failed: {error}"),
-                        "editor extensions",
-                    ));
+                services.session().borrow_mut().push_console_entry(ConsoleEntry::warn(
+                    format!("Reloading editor plugins failed: {error}"),
+                    "editor extensions",
+                ));
                 self.extend_hints(&[EditorRefreshHint::Console]);
             }
         }

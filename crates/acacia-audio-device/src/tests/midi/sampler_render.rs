@@ -16,12 +16,7 @@ fn disabled_key_tracking_removes_key_pitch_but_still_subtracts_sample_unity_note
     });
     value.message(&[0x90, 36, 127, 0x90, 84, 127]);
     value.sample(0, 1.0);
-    for note in value
-        .engine
-        .slots
-        .iter()
-        .filter_map(|slot| slot.note.as_ref())
-    {
+    for note in value.engine.slots.iter().filter_map(|slot| slot.note.as_ref()) {
         assert!((note.position - 1.0 / 32.0).abs() < 1e-12);
     }
 }
@@ -87,8 +82,8 @@ fn file_chase_matches_continuous_envelopes_tuning_pedals_and_sample_positions() 
     };
     let file = timeline(
         &[
-            0, 0xb0, 7, 127, 0, 0x90, 60, 127, 5, 0xb0, 64, 127, 3, 0x80, 60, 0, 2, 0xe0, 127, 127,
-            5, 0xb0, 64, 0, 20, 0xff, 0x2f, 0,
+            0, 0xb0, 7, 127, 0, 0x90, 60, 127, 5, 0xb0, 64, 127, 3, 0x80, 60, 0, 2, 0xe0, 127, 127, 5, 0xb0, 64, 0, 20,
+            0xff, 0x2f, 0,
         ],
         100,
     );
@@ -129,15 +124,11 @@ fn file_chase_matches_continuous_envelopes_tuning_pedals_and_sample_positions() 
 
 #[test]
 fn loop_filter_matches_periodic_pcm_at_seams_and_retains_the_first_attack() {
-    let data: Vec<_> = (0..1024)
-        .map(|frame| (frame as f32 * 0.071).sin())
-        .collect();
+    let data: Vec<_> = (0..1024).map(|frame| (frame as f32 * 0.071).sin()).collect();
     let periodic: Vec<_> = (0..2048).map(|frame| data[256 + frame % 128]).collect();
     for ratio in [0.75, 1.25, 3.9, 7.9] {
-        let mut actual_scratch =
-            ResampleScratch::new(&acacia_audio_core::AudioMemory::default()).unwrap();
-        let mut expected_scratch =
-            ResampleScratch::new(&acacia_audio_core::AudioMemory::default()).unwrap();
+        let mut actual_scratch = ResampleScratch::new(&acacia_audio_core::AudioMemory::default()).unwrap();
+        let mut expected_scratch = ResampleScratch::new(&acacia_audio_core::AudioMemory::default()).unwrap();
         for frame in [0, 1, 63, 126, 127] {
             let phase = frame as f64 + 0.37;
             let actual = buffered_frame(
@@ -152,14 +143,7 @@ fn loop_filter_matches_periodic_pcm_at_seams_and_retains_the_first_attack() {
                 }),
                 &mut actual_scratch,
             );
-            let expected = buffered_frame(
-                &periodic,
-                1,
-                512.0 + phase,
-                ratio,
-                None,
-                &mut expected_scratch,
-            );
+            let expected = buffered_frame(&periodic, 1, 512.0 + phase, ratio, None, &mut expected_scratch);
             close(actual[0], expected[0]);
         }
         let actual = buffered_frame(

@@ -45,9 +45,9 @@ fn positive_zero_gravity_preserves_the_authored_transform_bits() {
         "scenario teardown must remove {}",
         scenario_root.display()
     );
-    source_identity.validate_current_source().expect(
-        "zero_gravity_body source path, bytes, digests, and permission modes must be unchanged",
-    );
+    source_identity
+        .validate_current_source()
+        .expect("zero_gravity_body source path, bytes, digests, and permission modes must be unchanged");
 }
 
 fn assert_reviewed_fixture(world: &acacia_node::NodeFile) {
@@ -72,20 +72,10 @@ fn assert_reviewed_fixture(world: &acacia_node::NodeFile) {
         [1.25_f32.to_bits(), 0.75_f32.to_bits(), 2.0_f32.to_bits(),]
     );
 
-    let node = world
-        .nodes
-        .iter()
-        .find(|node| node.name == BODY_NAME.into())
-        .unwrap();
-    assert!(
-        node.scripts.is_empty(),
-        "the fixture must have no script motion source"
-    );
+    let node = world.nodes.iter().find(|node| node.name == BODY_NAME.into()).unwrap();
+    assert!(node.scripts.is_empty(), "the fixture must have no script motion source");
     assert_eq!(
-        node.components
-            .keys()
-            .map(String::as_str)
-            .collect::<Vec<_>>(),
+        node.components.keys().map(String::as_str).collect::<Vec<_>>(),
         ["Collider3D", "Rigidbody3D"],
         "only the reviewed collider and rigid body components are allowed"
     );
@@ -121,10 +111,7 @@ fn assert_reviewed_fixture(world: &acacia_node::NodeFile) {
         "gravity_scale must be positive zero, not negative zero"
     );
     for field in ["freeze_position", "freeze_rotation"] {
-        let values = rigidbody
-            .get(field)
-            .and_then(|value| value.as_array())
-            .unwrap();
+        let values = rigidbody.get(field).and_then(|value| value.as_array()).unwrap();
         assert_eq!(values.len(), 3);
         assert!(values.iter().all(|value| value.as_bool() == Some(false)));
     }
@@ -134,10 +121,7 @@ fn assert_reviewed_fixture(world: &acacia_node::NodeFile) {
         .get("Collider3D")
         .and_then(|value| value.as_table())
         .unwrap();
-    assert_eq!(
-        collider.get("type").and_then(|value| value.as_str()),
-        Some("Sphere")
-    );
+    assert_eq!(collider.get("type").and_then(|value| value.as_str()), Some("Sphere"));
     assert_eq!(
         collider
             .get("radius")

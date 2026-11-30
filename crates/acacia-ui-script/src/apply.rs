@@ -23,10 +23,9 @@ mod text_selection;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBindingId, UiBindingReadback, UiBindingUpdate, UiCommandError, UiCommandResult,
-    UiCommandResultValue, UiCommandResultValueData, UiDocumentInstanceId, UiElementId,
-    UiFocusDirection, UiHitTestResult, UiPresentationCommand, UiPresentationCommandData,
-    UiPropertyId, UiSliceRef, UiValue,
+    UiBindingId, UiBindingReadback, UiBindingUpdate, UiCommandError, UiCommandResult, UiCommandResultValue,
+    UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiFocusDirection, UiHitTestResult,
+    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiSliceRef, UiValue,
 };
 
 use super::arena::{UiMessageArena, arena_slice};
@@ -125,9 +124,7 @@ fn apply_one(
             arena,
         )),
         Command::TryClear(args) => changed(property::clear(store, args.element, args.property)),
-        Command::TryFocusCollectionItem(args) => {
-            collection_focus::focus(store, stream, args, arena)
-        }
+        Command::TryFocusCollectionItem(args) => collection_focus::focus(store, stream, args, arena),
         Command::TryReplaceSelection(args) => text_selection::replace(store, stream, args, arena),
         Command::TryGetTreeExpanded(args) => boolean_value(read(store, args.element, |state| {
             super::tree::expanded(state, args, arena)
@@ -145,9 +142,7 @@ fn apply_one(
         | Command::ResolveState(_) => super::query::apply(store, arena, data),
         Command::FindAll(args) => super::query::find_all(store, arena, out, args),
         Command::TryGetState(args) => boolean_value(read(store, args.element, |state| {
-            state
-                .custom_state(args.element, args.state)
-                .map_err(refusal)
+            state.custom_state(args.element, args.state).map_err(refusal)
         })),
         Command::TrySetState(args) => changed(write(store, args.element, |state| {
             state
@@ -155,56 +150,26 @@ fn apply_one(
                 .map_err(refusal)
         })),
         Command::TrySetClass(args) => changed(write(store, args.element, |state| {
-            set_presentation_class(
-                state,
-                args.element,
-                arena_text(arena, args.class)?,
-                args.enabled.get(),
-            )
+            set_presentation_class(state, args.element, arena_text(arena, args.class)?, args.enabled.get())
         })),
         Command::TryFocus(args) => focus_element(store, stream, args.element),
         Command::ClearFocus(args) => clear_window_focus(store, stream, args.window),
         Command::MoveFocus(args) => move_window_focus(store, stream, args.window, args.direction),
-        Command::TrySetBinding(args) => set_binding(
-            store,
-            args.document_instance,
-            args.binding,
-            args.value,
-            arena,
-        ),
-        Command::TryGetBinding(args) => {
-            get_binding(store, args.document_instance, args.binding, out)
-        }
-        Command::ApplyBindings(args) => {
-            apply_binding_batch(store, args.document_instance, args.updates, arena)
-        }
-        Command::HitTestWindow(args) => hit_value(hit_test(
-            world,
-            store,
-            args.window,
-            [args.window_x, args.window_y],
-        )),
+        Command::TrySetBinding(args) => set_binding(store, args.document_instance, args.binding, args.value, arena),
+        Command::TryGetBinding(args) => get_binding(store, args.document_instance, args.binding, out),
+        Command::ApplyBindings(args) => apply_binding_batch(store, args.document_instance, args.updates, arena),
+        Command::HitTestWindow(args) => hit_value(hit_test(world, store, args.window, [args.window_x, args.window_y])),
         Command::TryOpenPopup(args) => open_popup(store, stream, args.popup, args.anchor.get()),
         Command::TryClosePopup(args) => close_popup(store, stream, args.element),
-        Command::ReplaceCollection(args) => replace_collection(
-            store,
-            args.document_instance,
-            args.collection,
-            args.records,
-            arena,
-        ),
-        Command::ApplyCollectionDiff(args) => apply_collection_diff(
-            store,
-            args.document_instance,
-            args.collection,
-            args.changes,
-            arena,
-        ),
+        Command::ReplaceCollection(args) => {
+            replace_collection(store, args.document_instance, args.collection, args.records, arena)
+        }
+        Command::ApplyCollectionDiff(args) => {
+            apply_collection_diff(store, args.document_instance, args.collection, args.changes, arena)
+        }
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
-            let state = store
-                .get_mut(canvas)
-                .ok_or(UiCommandError::UnknownElement)?;
+            let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
             changed(try_presentation_scroll_into_view(
                 state,
                 stream,
@@ -240,9 +205,7 @@ fn write<T>(
     write: impl FnOnce(&mut MountedUiInstance) -> Result<T, UiCommandError>,
 ) -> Result<T, UiCommandError> {
     let canvas = owner(store, element)?;
-    let state = store
-        .get_mut(canvas)
-        .ok_or(UiCommandError::UnknownElement)?;
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
     write(state)
 }
 
@@ -269,9 +232,7 @@ fn focus_element(
     element: UiElementId,
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let canvas = owner(store, element)?;
-    let state = store
-        .get_mut(canvas)
-        .ok_or(UiCommandError::UnknownElement)?;
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
     try_presentation_focus(state, stream, canvas, element).map(|_| UiCommandResultValue::none())
 }
 
@@ -283,11 +244,8 @@ fn open_popup(
     anchor: Option<UiElementId>,
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let canvas = owner(store, element)?;
-    let state = store
-        .get_mut(canvas)
-        .ok_or(UiCommandError::UnknownElement)?;
-    try_presentation_open_popup(state, stream, canvas, element, anchor)
-        .map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
+    try_presentation_open_popup(state, stream, canvas, element, anchor).map(|_| UiCommandResultValue::none())
 }
 
 /// Close a popup and everything it opened, publishing each close on the stream.
@@ -297,11 +255,8 @@ fn close_popup(
     element: UiElementId,
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let canvas = owner(store, element)?;
-    let state = store
-        .get_mut(canvas)
-        .ok_or(UiCommandError::UnknownElement)?;
-    try_presentation_close_popup(state, stream, canvas, element)
-        .map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
+    try_presentation_close_popup(state, stream, canvas, element).map(|_| UiCommandResultValue::none())
 }
 
 /// Clear focus on every canvas the window holds.
@@ -343,12 +298,8 @@ fn move_window_focus(
         let Some(state) = store.get_mut(canvas) else {
             continue;
         };
-        if let Some(element) =
-            move_presentation_focus(state, stream.as_deref_mut(), canvas, direction)
-        {
-            return Ok(UiCommandResultValue::new(
-                UiCommandResultValueData::Element(element),
-            ));
+        if let Some(element) = move_presentation_focus(state, stream.as_deref_mut(), canvas, direction) {
+            return Ok(UiCommandResultValue::new(UiCommandResultValueData::Element(element)));
         }
     }
     Ok(UiCommandResultValue::none())
@@ -388,9 +339,7 @@ fn binding_owner(
 ) -> Result<Entity, UiCommandError> {
     store
         .iter()
-        .find(|(_, state)| {
-            state.document_instance() == document_instance && state.binding_slot(binding).is_some()
-        })
+        .find(|(_, state)| state.document_instance() == document_instance && state.binding_slot(binding).is_some())
         .map(|(&canvas, _)| canvas)
         .ok_or(UiCommandError::UnknownElement)
 }
@@ -405,9 +354,7 @@ fn set_binding(
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let canvas = binding_owner(store, document_instance, binding)?;
     let value = binding_value(value, arena)?;
-    let state = store
-        .get_mut(canvas)
-        .ok_or(UiCommandError::UnknownElement)?;
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
     set_presentation_binding(state, binding, value).map(|_| UiCommandResultValue::none())
 }
 
@@ -422,9 +369,9 @@ fn get_binding(
     let state = store.get(canvas).ok_or(UiCommandError::UnknownElement)?;
     let held = presentation_binding(state, binding)?;
     let value = held.map_or_else(UiValue::none, |value| wire_value(&value, out));
-    Ok(UiCommandResultValue::new(
-        UiCommandResultValueData::Binding(UiBindingReadback { binding, value }),
-    ))
+    Ok(UiCommandResultValue::new(UiCommandResultValueData::Binding(
+        UiBindingReadback { binding, value },
+    )))
 }
 
 /// Write many binding slots as one transaction.
@@ -447,13 +394,10 @@ fn apply_binding_batch(
     for update in &updates {
         writes.push(UiBindingWrite {
             binding: update.binding,
-            value: binding_value(update.value, arena)
-                .map_err(|_| UiCommandError::TransactionRejected)?,
+            value: binding_value(update.value, arena).map_err(|_| UiCommandError::TransactionRejected)?,
         });
     }
-    let state = store
-        .get_mut(canvas)
-        .ok_or(UiCommandError::UnknownElement)?;
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
     apply_presentation_bindings(state, &writes).map(|_| UiCommandResultValue::none())
 }
 
@@ -463,14 +407,10 @@ fn changed(outcome: Result<bool, UiCommandError>) -> Result<UiCommandResultValue
     outcome.map(|_| UiCommandResultValue::none())
 }
 
-fn boolean_value(
-    outcome: Result<bool, UiCommandError>,
-) -> Result<UiCommandResultValue, UiCommandError> {
+fn boolean_value(outcome: Result<bool, UiCommandError>) -> Result<UiCommandResultValue, UiCommandError> {
     outcome.map(|value| UiCommandResultValue::new(UiCommandResultValueData::Boolean(value.into())))
 }
 
-fn hit_value(
-    outcome: Result<UiHitTestResult, UiCommandError>,
-) -> Result<UiCommandResultValue, UiCommandError> {
+fn hit_value(outcome: Result<UiHitTestResult, UiCommandError>) -> Result<UiCommandResultValue, UiCommandError> {
     outcome.map(|hit| UiCommandResultValue::new(UiCommandResultValueData::HitTest(hit)))
 }

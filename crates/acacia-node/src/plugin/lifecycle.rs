@@ -72,12 +72,9 @@ pub(super) fn loaded_node_system(world: &mut World) {
     process_queued_operations(world, &mut manager);
 
     // 3. Clean up completed/cancelled/failed operations.
-    manager.operations.retain(|op| {
-        matches!(
-            op.state(),
-            NodeLoadOpState::Loading | NodeLoadOpState::Ready
-        )
-    });
+    manager
+        .operations
+        .retain(|op| matches!(op.state(), NodeLoadOpState::Loading | NodeLoadOpState::Ready));
 
     world.insert_resource(manager);
 }
@@ -236,13 +233,12 @@ fn collect_references(
 
     for node in &node_file.nodes {
         for (component_key, value) in &node.components {
-            let payload =
-                try_decode_component_payload(component_key, value).map_err(|message| {
-                    NodeError::ComponentDeserialize {
-                        component: component_key.clone(),
-                        message,
-                    }
-                })?;
+            let payload = try_decode_component_payload(component_key, value).map_err(|message| {
+                NodeError::ComponentDeserialize {
+                    component: component_key.clone(),
+                    message,
+                }
+            })?;
             let descriptor = match registry.get_by_descriptor_id(payload.descriptor_id) {
                 Some(descriptor) => descriptor,
                 None if policy == WalkPolicy::SkipUnreadable => continue,
@@ -250,9 +246,7 @@ fn collect_references(
                     return Err(registry
                         .group_by_descriptor_id(payload.descriptor_id)
                         .and_then(|group| registry.group_error(group))
-                        .unwrap_or_else(|| {
-                            NodeError::UnknownComponent(payload.descriptor_id.to_string())
-                        }));
+                        .unwrap_or_else(|| NodeError::UnknownComponent(payload.descriptor_id.to_string())));
                 }
             };
             let component = descriptor.component_descriptor.name.clone();
@@ -269,14 +263,13 @@ fn collect_references(
                 }
                 continue;
             }
-            let stable_fields =
-                payload
-                    .fields
-                    .as_table()
-                    .ok_or_else(|| NodeError::ComponentDeserialize {
-                        component: descriptor.name.to_string(),
-                        message: format!("{COMPONENT_FIELDS_FIELD} must be a table"),
-                    })?;
+            let stable_fields = payload
+                .fields
+                .as_table()
+                .ok_or_else(|| NodeError::ComponentDeserialize {
+                    component: descriptor.name.to_string(),
+                    message: format!("{COMPONENT_FIELDS_FIELD} must be a table"),
+                })?;
             collect_asset_refs_from_fields(
                 &descriptor.component_descriptor.key,
                 &descriptor.component_descriptor.fields,
@@ -311,15 +304,7 @@ fn collect_asset_refs_from_fields(
         let mut path = prefix.clone();
         path.push(field.name.clone());
         if let desc::FieldType::Table { fields } = &field.ty {
-            collect_asset_refs_from_fields(
-                component_key,
-                fields,
-                path,
-                stable_fields,
-                site,
-                policy,
-                refs,
-            )?;
+            collect_asset_refs_from_fields(component_key, fields, path, stable_fields, site, policy, refs)?;
             continue;
         }
         let field_path = path.join(".");
@@ -379,13 +364,7 @@ fn collect_asset_refs_from_value(
                 return Err("asset reference array field must be an array".to_string());
             };
             for (index, item) in items.iter().enumerate() {
-                collect_asset_refs_from_value(
-                    element,
-                    item,
-                    site,
-                    &format!("{field_path}[{index}]"),
-                    refs,
-                )?;
+                collect_asset_refs_from_value(element, item, site, &format!("{field_path}[{index}]"), refs)?;
             }
             Ok(())
         }

@@ -115,10 +115,7 @@ impl Resource for BindlessTextures {}
 
 impl BindlessTextures {
     /// Create a registry with the default capacity.
-    pub fn new(
-        gpu: &GpuDevice,
-        layout: &acacia_gpu::api::BindGroupLayout,
-    ) -> Result<Self, acacia_gpu::GpuError> {
+    pub fn new(gpu: &GpuDevice, layout: &acacia_gpu::api::BindGroupLayout) -> Result<Self, acacia_gpu::GpuError> {
         Self::with_capacity(gpu, layout, DEFAULT_BINDLESS_CAPACITY)
     }
 
@@ -180,12 +177,7 @@ impl BindlessTextures {
     ///
     /// Returns `false` if `slot` is out of range or the texture handle is
     /// unknown.
-    pub fn register(
-        &mut self,
-        slot: u32,
-        texture: acacia_gpu::TextureHandle,
-        textures: &TextureStore,
-    ) -> bool {
+    pub fn register(&mut self, slot: u32, texture: acacia_gpu::TextureHandle, textures: &TextureStore) -> bool {
         if slot >= self.capacity {
             return false;
         }

@@ -39,11 +39,7 @@ fn create_preset_node_seeds_all_components_with_descriptor_defaults() {
     state.set_component_manifest(preset_test_manifest());
 
     let node_id = state
-        .create_node_with_preset(
-            "Mesh",
-            &["MeshFilter3D", "MeshRenderer3D"],
-            NodeDimension::D3,
-        )
+        .create_node_with_preset("Mesh", &["MeshFilter3D", "MeshRenderer3D"], NodeDimension::D3)
         .unwrap();
 
     let node_file = state.to_node_file().unwrap();
@@ -57,10 +53,7 @@ fn create_preset_node_seeds_all_components_with_descriptor_defaults() {
         .and_then(acacia_binary::Value::as_table)
         .expect("renderer component table");
     // The default_fn-harvested `Enabled = true` flows into the preset node.
-    assert_eq!(
-        renderer.get("Enabled"),
-        Some(&acacia_binary::Value::Boolean(true))
-    );
+    assert_eq!(renderer.get("Enabled"), Some(&acacia_binary::Value::Boolean(true)));
     // The new node is selected, exactly like bare creation.
     assert_eq!(state.snapshot().selected_node_id, node_id);
 }
@@ -99,12 +92,7 @@ fn create_preset_node_uniquifies_the_base_name() {
         .create_node_with_preset("Camera", &["Camera3D"], NodeDimension::D3)
         .unwrap();
 
-    let names: Vec<String> = state
-        .snapshot()
-        .nodes
-        .iter()
-        .map(|node| node.name.clone())
-        .collect();
+    let names: Vec<String> = state.snapshot().nodes.iter().map(|node| node.name.clone()).collect();
     assert!(names.iter().any(|i| i == "Camera"));
     assert!(names.iter().any(|i| i == "Camera 2"));
 }
@@ -115,8 +103,7 @@ fn create_preset_node_rejects_unknown_component_without_mutating() {
     attach_world_document(&mut state);
     state.set_component_manifest(preset_test_manifest());
 
-    let result =
-        state.create_node_with_preset("Broken", &["Camera3D", "NotAComponent"], NodeDimension::D3);
+    let result = state.create_node_with_preset("Broken", &["Camera3D", "NotAComponent"], NodeDimension::D3);
     assert!(matches!(
         result,
         Err(EditorStateError::UnknownComponent(name)) if name == "NotAComponent"
@@ -138,9 +125,7 @@ fn create_primitive_mesh_node_seeds_the_mesh_field_and_stays_a_single_undo_step(
     attach_world_document(&mut state);
     state.set_component_manifest(preset_test_manifest());
 
-    let node_id = state
-        .create_primitive_mesh_node("Cube", "asset-cube-id")
-        .unwrap();
+    let node_id = state.create_primitive_mesh_node("Cube", "asset-cube-id").unwrap();
 
     let node_file = state.to_node_file().unwrap();
     assert_eq!(node_file.nodes.len(), 1);
@@ -174,11 +159,7 @@ fn create_mesh_node_for_existing_asset_references_the_asset_and_is_a_single_undo
     state.set_component_manifest(preset_test_manifest());
 
     let node_id = state
-        .create_mesh_node_for_existing_asset(
-            "Hero",
-            "imported-hero-mesh",
-            NewNodeParent::SelectionOrTopLevel,
-        )
+        .create_mesh_node_for_existing_asset("Hero", "imported-hero-mesh", NewNodeParent::SelectionOrTopLevel)
         .unwrap();
 
     let node_file = state.to_node_file().unwrap();
@@ -192,9 +173,7 @@ fn create_mesh_node_for_existing_asset_references_the_asset_and_is_a_single_undo
         .expect("mesh filter component table");
     assert_eq!(
         filter.get("Mesh"),
-        Some(&acacia_binary::Value::String(
-            "imported-hero-mesh".to_string()
-        ))
+        Some(&acacia_binary::Value::String("imported-hero-mesh".to_string()))
     );
     assert!(node.components.contains_key("MeshRenderer3D"));
     assert_eq!(state.snapshot().selected_node_id, node_id);
@@ -228,9 +207,7 @@ fn create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
         .expect("mesh filter component table");
     assert_eq!(
         filter.get("Mesh"),
-        Some(&acacia_binary::Value::String(
-            "imported-hero-mesh".to_string()
-        ))
+        Some(&acacia_binary::Value::String("imported-hero-mesh".to_string()))
     );
 
     state.undo();
@@ -264,9 +241,8 @@ pub(super) fn assert_world_loads_into_node_world(state: &EditorState) {
 
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    load_node_file_into_world_with_sources(&mut app.world, &node_file).unwrap_or_else(|err| {
-        panic!("engine should accept the editor world, but rejected it: {err}")
-    });
+    load_node_file_into_world_with_sources(&mut app.world, &node_file)
+        .unwrap_or_else(|err| panic!("engine should accept the editor world, but rejected it: {err}"));
 }
 
 pub(super) fn dimension_preset_state() -> EditorState {

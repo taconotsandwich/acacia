@@ -7,10 +7,7 @@ type GpuEmitter = crate::test_support::components::TestGpuSystem;
 fn effects() -> (CompiledEffect, Vec<Option<Arc<CompiledEffect>>>) {
     let mut parent = parent_effect(1, vec![sub(SubEmitterEventDesc::Birth, child_ref(), 1)]);
     parent.culling.simulate_off_screen = false;
-    (
-        CompiledEffect::compile(&parent),
-        resolved(&[Some(&child_effect())]),
-    )
+    (CompiledEffect::compile(&parent), resolved(&[Some(&child_effect())]))
 }
 
 #[test]

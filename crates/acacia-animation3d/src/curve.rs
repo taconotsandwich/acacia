@@ -30,10 +30,7 @@ fn catmull_rom_f32(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
 fn catmull_rom_vec3(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, t: f32) -> Vec3 {
     let t2 = t * t;
     let t3 = t2 * t;
-    ((p1 * 2.0)
-        + (-p0 + p2) * t
-        + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2
-        + (-p0 + p1 * 3.0 - p2 * 3.0 + p3) * t3)
+    ((p1 * 2.0) + (-p0 + p2) * t + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2 + (-p0 + p1 * 3.0 - p2 * 3.0 + p3) * t3)
         * 0.5
 }
 
@@ -220,9 +217,7 @@ impl<'de, T: CurveValue + Deserialize<'de>> Deserialize<'de> for AnimationCurve<
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let payload = CurvePayload::<T>::deserialize(deserializer)?;
         if payload.magic != CURVE_MAGIC || payload.version != CURVE_FORMAT {
-            return Err(serde::de::Error::custom(
-                "unsupported animation curve header",
-            ));
+            return Err(serde::de::Error::custom("unsupported animation curve header"));
         }
         payload.keys.validate().map_err(serde::de::Error::custom)?;
         Ok(Self {

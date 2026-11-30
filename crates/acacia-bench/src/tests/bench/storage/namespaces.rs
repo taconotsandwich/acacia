@@ -8,14 +8,7 @@ fn baseline_names_are_local_to_a_selection_and_keep_reason_history() {
     compare_all(home, "core", "source-inputs", "main", Some("first reason")).unwrap();
     let run: Run = read(&home.join("runs/core.json")).unwrap();
     write(&home.join("runs/network.json"), &run).unwrap();
-    compare_all(
-        home,
-        "network",
-        "source-inputs",
-        "main",
-        Some("network reason"),
-    )
-    .unwrap();
+    compare_all(home, "network", "source-inputs", "main", Some("network reason")).unwrap();
     compare_all(home, "core", "source-inputs", "main", Some("second reason")).unwrap();
     let core: Baseline = read(&baseline_path(home, "core", "main")).unwrap();
     let network: Baseline = read(&baseline_path(home, "network", "main")).unwrap();
@@ -30,14 +23,7 @@ fn new_cases_have_an_explicit_no_baseline_outcome() {
     let directory = tempfile::tempdir().unwrap();
     let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![measurement()]);
-    compare_all(
-        home,
-        "core",
-        "source-inputs",
-        "main",
-        Some("initial inventory"),
-    )
-    .unwrap();
+    compare_all(home, "core", "source-inputs", "main", Some("initial inventory")).unwrap();
     let previous = read_baseline(home, "core", "main").unwrap();
     let run: Run = read(&home.join("runs/core.json")).unwrap();
     let current = Sample {
@@ -46,6 +32,8 @@ fn new_cases_have_an_explicit_no_baseline_outcome() {
     };
     assert_eq!(
         sample_verdict(&current, &run, &previous, "main").unwrap(),
-        Verdict::Inconclusive("no baseline yet for new.case (instructions); re-run without --baseline, then set the baseline".into())
+        Verdict::Inconclusive(
+            "no baseline yet for new.case (instructions); re-run without --baseline, then set the baseline".into()
+        )
     );
 }

@@ -99,13 +99,8 @@ pub enum BehaviorTaskFieldKind {
     Int,
     Float,
     String,
-    Enum {
-        enum_type: String,
-        members: Vec<String>,
-    },
-    AssetRef {
-        expected: DescriptorRef,
-    },
+    Enum { enum_type: String, members: Vec<String> },
+    AssetRef { expected: DescriptorRef },
     Identifier,
 }
 
@@ -246,8 +241,7 @@ struct ManifestLeaf {
 }
 
 fn parse(text: &str) -> Result<(Vec<BehaviorTaskType>, Vec<BehaviorLeafEntry>), String> {
-    let document: ManifestDocument =
-        serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let document: ManifestDocument = serde_json::from_str(text).map_err(|error| error.to_string())?;
     if document.schema_version != MANIFEST_SCHEMA_VERSION {
         return Err(format!(
             "schema version {} is not the supported {MANIFEST_SCHEMA_VERSION}",
@@ -312,9 +306,8 @@ fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
                 .enum_type
                 .ok_or_else(|| format!("enum field '{name}' names no enum type"))?;
             for member in &field.values {
-                descriptor(&enum_choice_key(&enum_type, member)).map_err(|error| {
-                    format!("field '{name}' member '{member}' cannot be a choice: {error}")
-                })?;
+                descriptor(&enum_choice_key(&enum_type, member))
+                    .map_err(|error| format!("field '{name}' member '{member}' cannot be a choice: {error}"))?;
             }
             BehaviorTaskFieldKind::Enum {
                 enum_type,
@@ -325,9 +318,8 @@ fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
             let asset_type = field
                 .asset_type
                 .ok_or_else(|| format!("asset field '{name}' names no asset type"))?;
-            let expected = descriptor(&asset_type).map_err(|error| {
-                format!("field '{name}' asset type '{asset_type}' is not usable: {error}")
-            })?;
+            let expected = descriptor(&asset_type)
+                .map_err(|error| format!("field '{name}' asset type '{asset_type}' is not usable: {error}"))?;
             BehaviorTaskFieldKind::AssetRef { expected }
         }
         other => return Err(format!("field '{name}' has the unknown kind '{other}'")),
@@ -336,10 +328,9 @@ fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
         return Err(format!("required field '{name}' declares a default"));
     }
     let default = match &field.default {
-        Some(value) => Some(
-            default_value(&kind, value)
-                .ok_or_else(|| format!("field '{name}' declares the default {value}"))?,
-        ),
+        Some(value) => {
+            Some(default_value(&kind, value).ok_or_else(|| format!("field '{name}' declares the default {value}"))?)
+        }
         None => None,
     };
     Ok(BehaviorTaskField {
@@ -354,12 +345,7 @@ fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
 
 /// What a field's choices or claim names among its task's other fields.
 fn check_field_references(fields: &[BehaviorTaskField]) -> Result<(), String> {
-    let kind = |name: &str| {
-        fields
-            .iter()
-            .find(|field| field.name == name)
-            .map(|f| &f.kind)
-    };
+    let kind = |name: &str| fields.iter().find(|field| field.name == name).map(|f| &f.kind);
     for field in fields {
         let name = &field.name;
         if let Some(choices) = &field.choices {
@@ -374,16 +360,12 @@ fn check_field_references(fields: &[BehaviorTaskField]) -> Result<(), String> {
                 }
             }
             if let Some(filter) = choices.filter_from.as_deref().filter(|f| kind(f).is_none()) {
-                return Err(format!(
-                    "field '{name}' filters by the unknown field '{filter}'"
-                ));
+                return Err(format!("field '{name}' filters by the unknown field '{filter}'"));
             }
         }
         if let Some(claim) = &field.claim {
             if let Some(with) = claim.with.iter().find(|with| kind(with).is_none()) {
-                return Err(format!(
-                    "field '{name}' claims with the unknown field '{with}'"
-                ));
+                return Err(format!("field '{name}' claims with the unknown field '{with}'"));
             }
             let held = match (&claim.held_while, &claim.held_value) {
                 (None, None) => true,
@@ -408,9 +390,7 @@ fn default_value(kind: &BehaviorTaskFieldKind, value: &serde_json::Value) -> Opt
         BehaviorTaskFieldKind::Bool => value.as_bool().map(GraphValue::Bool),
         BehaviorTaskFieldKind::Int => value.as_i64().map(GraphValue::I64),
         BehaviorTaskFieldKind::Float => value.as_f64().map(GraphValue::F64),
-        BehaviorTaskFieldKind::String => value
-            .as_str()
-            .map(|text| GraphValue::String(text.to_string())),
+        BehaviorTaskFieldKind::String => value.as_str().map(|text| GraphValue::String(text.to_string())),
         BehaviorTaskFieldKind::Identifier => value.as_u64().map(GraphValue::U64),
         BehaviorTaskFieldKind::Enum { enum_type, members } => {
             let member = value.as_str()?;

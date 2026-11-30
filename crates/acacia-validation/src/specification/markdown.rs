@@ -85,10 +85,8 @@ impl MarkdownParser<'_> {
     }
 
     fn set_heading(&mut self, level: usize, heading: &str) {
-        self.headings.truncate(
-            self.headings
-                .partition_point(|(current, _)| *current < level),
-        );
+        self.headings
+            .truncate(self.headings.partition_point(|(current, _)| *current < level));
         let normalized = normalize_heading(heading);
         self.headings.push((
             level,
@@ -101,11 +99,7 @@ impl MarkdownParser<'_> {
     }
 
     fn flush_body(&mut self) {
-        let Some(first) = self
-            .body
-            .iter()
-            .position(|(_, line)| !line.trim().is_empty())
-        else {
+        let Some(first) = self.body.iter().position(|(_, line)| !line.trim().is_empty()) else {
             self.body.clear();
             return;
         };
@@ -115,11 +109,7 @@ impl MarkdownParser<'_> {
             .rposition(|(_, line)| !line.trim().is_empty())
             .expect("a first non-empty body line has a last non-empty body line");
         let body = &self.body[first..=last];
-        let claim = body
-            .iter()
-            .map(|(_, line)| *line)
-            .collect::<Vec<_>>()
-            .join("\n");
+        let claim = body.iter().map(|(_, line)| *line).collect::<Vec<_>>().join("\n");
         let normalized_claim = normalize_claim(&claim);
         if normalized_claim.is_empty() {
             self.body.clear();
@@ -136,10 +126,7 @@ impl MarkdownParser<'_> {
         } else {
             heading_path.join("/")
         };
-        let occurrence = self
-            .anchor_occurrences
-            .entry(structural_path.clone())
-            .or_default();
+        let occurrence = self.anchor_occurrences.entry(structural_path.clone()).or_default();
         let anchor = format!("{}\0{}\0{}", self.document, structural_path, *occurrence);
         *occurrence += 1;
 
@@ -169,9 +156,9 @@ fn atx_heading(line: &str) -> Option<(usize, String)> {
         return None;
     }
     let heading = remainder.trim();
-    let heading = heading.strip_suffix('#').map_or(heading, |without_last| {
-        without_last.trim_end_matches('#').trim_end()
-    });
+    let heading = heading
+        .strip_suffix('#')
+        .map_or(heading, |without_last| without_last.trim_end_matches('#').trim_end());
     Some((level, heading.to_owned()))
 }
 
@@ -198,10 +185,7 @@ fn fence_marker(line: &str) -> Option<(char, usize)> {
     if !matches!(marker, '`' | '~') {
         return None;
     }
-    let count = trimmed
-        .chars()
-        .take_while(|current| *current == marker)
-        .count();
+    let count = trimmed.chars().take_while(|current| *current == marker).count();
     (count >= 3).then_some((marker, count))
 }
 

@@ -4,9 +4,7 @@ use acacia_app::App;
 use crate::RuntimeError;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn discover_data_dir(
-    data_dir_override: Option<&std::path::Path>,
-) -> Option<std::path::PathBuf> {
+pub(crate) fn discover_data_dir(data_dir_override: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
     if let Some(path) = data_dir_override
         && path.exists()
     {
@@ -33,9 +31,7 @@ pub(crate) fn data_dir_candidates(
     let mut candidates = Vec::new();
     if let Some(parent) = exe.and_then(std::path::Path::parent) {
         if parent.file_name() == Some(std::ffi::OsStr::new("bin"))
-            && let Some((prefix, name)) = parent
-                .parent()
-                .zip(exe.and_then(std::path::Path::file_name))
+            && let Some((prefix, name)) = parent.parent().zip(exe.and_then(std::path::Path::file_name))
         {
             // Installed tools can share bin/ while each keeps its authored
             // application payload in share/<executable>/.
@@ -57,10 +53,7 @@ pub(crate) fn data_dir_candidates(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn mount_asset_data(
-    app: &mut App,
-    data_dir: &std::path::Path,
-) -> Result<(), RuntimeError> {
+pub(crate) fn mount_asset_data(app: &mut App, data_dir: &std::path::Path) -> Result<(), RuntimeError> {
     let server = app.world.resource_mut::<acacia_loader::AssetServer>();
     let catalog_path = data_dir.join("catalog.bin");
     if catalog_path.exists() {

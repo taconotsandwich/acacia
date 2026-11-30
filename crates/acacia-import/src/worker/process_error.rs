@@ -11,10 +11,7 @@ pub enum WorkerStartupError {
     #[error("invalid import worker executable `{path}`: {message}")]
     InvalidExecutable { path: PathBuf, message: String },
     #[error("failed to hash import worker `{path}` before launch: {source}")]
-    HashExecutable {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    HashExecutable { path: PathBuf, source: std::io::Error },
     #[error("import worker `{path}` changed from pinned build {expected} to {actual}")]
     ExecutableChanged {
         path: PathBuf,
@@ -22,29 +19,17 @@ pub enum WorkerStartupError {
         actual: Sha256Digest,
     },
     #[error("failed to start import worker `{path}`: {source}")]
-    Spawn {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    Spawn { path: PathBuf, source: std::io::Error },
     #[error("failed to contain import worker `{path}` process tree: {source}")]
-    Containment {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    Containment { path: PathBuf, source: std::io::Error },
     #[error("import worker `{path}` did not provide a protocol stdin pipe")]
     MissingStdin { path: PathBuf },
     #[error("import worker `{path}` did not provide a protocol stdout pipe")]
     MissingStdout { path: PathBuf },
     #[error("failed to start import worker `{path}` protocol driver: {source}")]
-    DriverThread {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    DriverThread { path: PathBuf, source: std::io::Error },
     #[error("failed to start import worker `{path}` process reaper: {source}")]
-    ReaperThread {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    ReaperThread { path: PathBuf, source: std::io::Error },
     #[error("import worker `{path}` protocol driver stopped during startup")]
     DriverStopped { path: PathBuf },
     #[error("import worker `{path}` did not become ready within {timeout:?}")]

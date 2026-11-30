@@ -3,8 +3,7 @@
 
 use super::*;
 use acacia_animation3d_editor::retarget_authoring::{
-    RetargetEditorSnapshot, RetargetGoalSpace, RetargetMapDocument, RetargetTranslation,
-    UnmappedBonePolicy,
+    RetargetEditorSnapshot, RetargetGoalSpace, RetargetMapDocument, RetargetTranslation, UnmappedBonePolicy,
 };
 use acacia_ui_api::UiElementId;
 
@@ -28,11 +27,7 @@ impl SkeletalClipFixture {
 
     fn map(&self) -> RetargetEditorSnapshot {
         let snapshot = self.thread.handle().read().snapshot;
-        snapshot
-            .extensions
-            .get::<RetargetEditorSnapshot>()
-            .cloned()
-            .unwrap()
+        snapshot.extensions.get::<RetargetEditorSnapshot>().cloned().unwrap()
     }
 
     /// What Apply wrote.
@@ -144,10 +139,7 @@ impl SkeletalClipFixture {
             map.target_skeleton
         };
         let bones = pose.unwrap().bones;
-        let bone = bones
-            .iter()
-            .find(|bone| bone.path.last().unwrap() == name)
-            .unwrap();
+        let bone = bones.iter().find(|bone| bone.path.last().unwrap() == name).unwrap();
         bone.index.to_string()
     }
 
@@ -216,10 +208,7 @@ fn a_map_is_bound_through_its_skeleton_and_bone_pickers() {
     type_field(&mut fixture.app, fixture.entity, &filter, "joint");
     assert!(fixture.option(&root).is_none());
     fixture.choose(&joint);
-    assert_eq!(
-        fixture.map().descriptor.mappings[0].source.0,
-        ["root", "joint"]
-    );
+    assert_eq!(fixture.map().descriptor.mappings[0].source.0, ["root", "joint"]);
     assert_eq!(
         fixture.cell_text("retarget-mappings", 0, "retarget-bone-source"),
         format!("{joint}: root/joint")
@@ -244,10 +233,7 @@ fn a_map_is_bound_through_its_skeleton_and_bone_pickers() {
     let mapping = &map.descriptor.mappings[0];
     assert!(mapping.optional && mapping.relative_scale);
     assert_eq!(mapping.translation, RetargetTranslation::ScaledDelta);
-    assert_eq!(
-        map.descriptor.root_motion.unwrap().source.0,
-        mapping.source.0
-    );
+    assert_eq!(map.descriptor.root_motion.unwrap().source.0, mapping.source.0);
     fixture.press("retarget-undo");
     assert_eq!(fixture.map().descriptor.root_motion, None);
     fixture.press("retarget-redo");
@@ -315,10 +301,7 @@ fn a_chain_row_binds_its_ends_and_a_goal_for_its_tip() {
         ("retarget-chain-target-root", false, "root"),
         ("retarget-chain-target-tip", false, "joint"),
     ] {
-        assert_eq!(
-            fixture.cell_text("retarget-chains", 0, local),
-            "Choose bone"
-        );
+        assert_eq!(fixture.cell_text("retarget-chains", 0, local), "Choose bone");
         fixture.press_cell("retarget-chains", 0, local);
         let bone = fixture.bone(source, bone);
         fixture.choose(&bone);
@@ -433,19 +416,15 @@ fn a_required_row_stops_a_rig_reimport_until_it_gives_way_and_binds_the_new_bone
         .unwrap();
     let bound = fixture.cell_text("retarget-mappings", row, "retarget-bone-target");
     assert!(bound.ends_with(": root/joint"), "{bound}");
-    let name_joint = |name: &'static str| {
-        move |gltf: &mut serde_json::Value| gltf["nodes"][2]["name"] = serde_json::json!(name)
-    };
+    let name_joint =
+        |name: &'static str| move |gltf: &mut serde_json::Value| gltf["nodes"][2]["name"] = serde_json::json!(name);
 
     fixture.edit_rig("villain", name_joint("arm"));
     fixture.reimport_rig("villain");
 
     let failure = fixture.diagnostic("import").unwrap();
     assert!(failure.contains("target bone path"), "{failure}");
-    assert!(
-        failure.contains("make the row optional or remove it"),
-        "{failure}"
-    );
+    assert!(failure.contains("make the row optional or remove it"), "{failure}");
     assert_eq!(
         fixture.cell_text("retarget-mappings", row, "retarget-bone-target"),
         bound
@@ -479,26 +458,16 @@ fn a_required_row_stops_a_rig_reimport_until_it_gives_way_and_binds_the_new_bone
         "Missing: root/joint"
     );
     assert_eq!(
-        fixture
-            .diagnostic(&format!("Mapping {} target", row + 1))
-            .unwrap(),
-        format!(
-            "Mapping {} target: root/joint is missing; the row is skipped.",
-            row + 1
-        )
+        fixture.diagnostic(&format!("Mapping {} target", row + 1)).unwrap(),
+        format!("Mapping {} target: root/joint is missing; the row is skipped.", row + 1)
     );
 
     // Marked required again with nothing to bind, the row cannot apply.
     fixture.press_cell("retarget-mappings", row, "retarget-optional");
     assert!(fixture.map().validation.is_err());
     assert_eq!(
-        fixture
-            .diagnostic(&format!("Mapping {} target", row + 1))
-            .unwrap(),
-        format!(
-            "Mapping {} target: root/joint is missing. Choose a bone.",
-            row + 1
-        )
+        fixture.diagnostic(&format!("Mapping {} target", row + 1)).unwrap(),
+        format!("Mapping {} target: root/joint is missing. Choose a bone.", row + 1)
     );
 
     // Bound to the bone's new name, it applies and has nothing left to say.
@@ -509,10 +478,7 @@ fn a_required_row_stops_a_rig_reimport_until_it_gives_way_and_binds_the_new_bone
     fixture.press("retarget-apply");
     let map = fixture.map();
     assert!(!map.dirty, "{map:?}");
-    assert_eq!(
-        fixture.diagnostic(&format!("Mapping {} target", row + 1)),
-        None
-    );
+    assert_eq!(fixture.diagnostic(&format!("Mapping {} target", row + 1)), None);
 
     // A bone added elsewhere reimports with the map and is there to bind.
     fixture.edit_rig("villain", |gltf| {
@@ -540,11 +506,7 @@ fn a_map_renamed_in_the_inspector_applies_at_its_new_path() {
     fixture.create_map("Walk");
     let before = fixture.map().source_path;
 
-    let point = hierarchy::center(
-        &fixture.app,
-        fixture.entity,
-        fixture.named("inspector-name"),
-    );
+    let point = hierarchy::center(&fixture.app, fixture.entity, fixture.named("inspector-name"));
     click_at(&mut fixture.app, point);
     viewport::keys(&mut fixture.app, &[("Home", true), ("Home", false)]);
     hierarchy_rows::type_text(&mut fixture.app, "Long");

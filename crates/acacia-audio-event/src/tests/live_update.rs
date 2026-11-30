@@ -23,10 +23,7 @@ fn request(command: AudioLiveCommand) -> AudioLiveRequest {
 
 fn inspect(session: &mut AudioLiveSession, context: &mut AudioLiveContext<'_>) -> u64 {
     let response = session.handle(request(AudioLiveCommand::Inspect), context);
-    assert!(matches!(
-        response.outcome,
-        AudioLiveOutcome::Snapshot { .. }
-    ));
+    assert!(matches!(response.outcome, AudioLiveOutcome::Snapshot { .. }));
     assert!(response.runtime > 0);
     response.runtime
 }
@@ -85,10 +82,7 @@ fn live_update_authentication_runtime_identity_and_queue_errors_preserve_control
         runtime,
         edit: AudioLiveEdit::MasterVolume { volume: 0.5 },
     });
-    assert_eq!(
-        code(session.handle(busy, &mut context)),
-        AudioLiveErrorCode::QueueFull
-    );
+    assert_eq!(code(session.handle(busy, &mut context)), AudioLiveErrorCode::QueueFull);
     assert_eq!(context.audio.master_volume(), 0.25);
 
     let (tx, fresh_rx) = crossbeam_channel::bounded(1);
@@ -122,9 +116,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let handle = mixer
-        .add_custom_effect(BusId(0), |_, _, _| {
-            Box::new(crate::test_effect::TypedEffect::new())
-        })
+        .add_custom_effect(BusId(0), |_, _, _| Box::new(crate::test_effect::TypedEffect::new()))
         .unwrap();
     let mut context = AudioLiveContext {
         audio: &mut audio,
@@ -142,10 +134,7 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     }
     .apply(&mut context)
     .unwrap();
-    assert_eq!(
-        context.mixer.effect_param(handle, 1),
-        Some(DspValue::Integer(4))
-    );
+    assert_eq!(context.mixer.effect_param(handle, 1), Some(DspValue::Integer(4)));
     assert!(
         AudioLiveEdit::EffectParameter {
             effect: handle,
@@ -262,9 +251,7 @@ mod tcp {
         .unwrap();
         let address = server.status().address;
         let mut client = TcpStream::connect(address).unwrap();
-        client
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         let bytes = serde_json::to_vec(&request(AudioLiveCommand::Inspect)).unwrap();
         let header = (bytes.len() as u32).to_le_bytes();
         client.write_all(&header[..2]).unwrap();
@@ -283,18 +270,13 @@ mod tcp {
             edit: AudioLiveEdit::MasterVolume { volume: 0.4 },
         }))
         .unwrap();
-        client
-            .write_all(&(bytes.len() as u32).to_le_bytes())
-            .unwrap();
+        client.write_all(&(bytes.len() as u32).to_le_bytes()).unwrap();
         client.write_all(&bytes).unwrap();
         poll_until(&mut server, &mut context, |status| status.requests == 2);
         for _ in 0..4 {
             server.poll(&mut context).unwrap();
         }
-        assert!(matches!(
-            read(&mut client).outcome,
-            AudioLiveOutcome::Applied { .. }
-        ));
+        assert!(matches!(read(&mut client).outcome, AudioLiveOutcome::Applied { .. }));
         assert_eq!(context.audio.master_volume(), 0.4);
         assert_eq!(rx.len(), 1);
         drop(server);
@@ -325,9 +307,7 @@ mod tcp {
         client
             .write_all(&((MAX_AUDIO_LIVE_REQUEST_BYTES + 1) as u32).to_le_bytes())
             .unwrap();
-        poll_until(&mut server, &mut context, |status| {
-            status.rejected_frames == 1
-        });
+        poll_until(&mut server, &mut context, |status| status.rejected_frames == 1);
         assert_eq!(server.status().clients, 0);
         assert_eq!(server.status().requests, 0);
         assert!(rx.is_empty());
@@ -359,13 +339,9 @@ mod tcp {
         let mut clients = Vec::new();
         for _ in 0..2 {
             let mut client = TcpStream::connect(server.status().address).unwrap();
-            client
-                .set_read_timeout(Some(Duration::from_secs(5)))
-                .unwrap();
+            client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
             let bytes = serde_json::to_vec(&request(AudioLiveCommand::Inspect)).unwrap();
-            client
-                .write_all(&(bytes.len() as u32).to_le_bytes())
-                .unwrap();
+            client.write_all(&(bytes.len() as u32).to_le_bytes()).unwrap();
             client.write_all(&bytes).unwrap();
             clients.push(client);
         }
@@ -374,10 +350,7 @@ mod tcp {
             let before = server.status();
             let after = server.poll(&mut context).unwrap();
             assert!(after.requests - before.requests <= 1);
-            assert!(
-                after.bytes_read - before.bytes_read + after.bytes_written - before.bytes_written
-                    <= 1024
-            );
+            assert!(after.bytes_read - before.bytes_read + after.bytes_written - before.bytes_written <= 1024);
             assert!(Instant::now() < deadline);
         }
         for _ in 0..64 {
@@ -389,9 +362,7 @@ mod tcp {
         assert!(matches!(second.outcome, AudioLiveOutcome::Snapshot { .. }));
         assert_eq!(first.runtime, second.runtime);
         let excess = TcpStream::connect(server.status().address).unwrap();
-        poll_until(&mut server, &mut context, |status| {
-            status.rejected_frames == 1
-        });
+        poll_until(&mut server, &mut context, |status| status.rejected_frames == 1);
         assert_eq!(server.status().clients, 2);
         drop(excess);
         drop(clients);
@@ -483,8 +454,7 @@ fn live_update_capture_edits_are_refused_where_no_one_keeps_captures() {
             runtime,
             edit: capture_edit(operation),
         });
-        let AudioLiveOutcome::Error { code, message } = session.handle(edit, &mut context).outcome
-        else {
+        let AudioLiveOutcome::Error { code, message } = session.handle(edit, &mut context).outcome else {
             panic!("{operation} was not refused");
         };
         assert_eq!(code, AudioLiveErrorCode::InvalidRequest, "{operation}");

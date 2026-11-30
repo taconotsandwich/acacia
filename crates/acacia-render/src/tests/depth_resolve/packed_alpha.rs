@@ -75,11 +75,7 @@ fn model_and_depth_writes_rearm_the_existing_companion_and_order_readers() {
         .collect();
     let names: Vec<_> = resolves
         .iter()
-        .map(|r| {
-            graph.passes[compiled.pass_order[r.position].0 as usize]
-                .name
-                .as_str()
-        })
+        .map(|r| graph.passes[compiled.pass_order[r.position].0 as usize].name.as_str())
         .collect();
     assert_eq!(names, ["early", "after_model", "output"]);
     assert!(
@@ -94,24 +90,12 @@ fn model_and_depth_writes_rearm_the_existing_companion_and_order_readers() {
             .position(|id| graph.passes[id.0 as usize].name == name)
             .unwrap()
     };
-    assert!(
-        compiled.recording_schedule.dependents[position("early")]
-            .contains(&position("rewrite_model"))
-    );
-    assert!(
-        compiled.recording_schedule.dependents[position("after_model")]
-            .contains(&position("rewrite_depth"))
-    );
+    assert!(compiled.recording_schedule.dependents[position("early")].contains(&position("rewrite_model")));
+    assert!(compiled.recording_schedule.dependents[position("after_model")].contains(&position("rewrite_depth")));
     assert!(graph.color_samples_needed_after(PassId(0), color));
     assert!(graph.color_samples_needed_after(PassId(0), model));
-    assert_eq!(
-        compiled.resource_lifetimes[&model].last_use,
-        position("output")
-    );
-    assert_eq!(
-        compiled.resource_lifetimes[&depth].last_use,
-        position("output")
-    );
+    assert_eq!(compiled.resource_lifetimes[&model].last_use, position("output"));
+    assert_eq!(compiled.resource_lifetimes[&depth].last_use, position("output"));
 }
 
 #[test]
@@ -191,10 +175,7 @@ fn conflicting_inputs_are_rejected_before_replacing_the_producer_relation() {
     assert!(failure.is_err());
     let color = graph.resource_names["emissive"];
     assert_eq!(
-        graph.resources[color.0 as usize]
-            .packed_alpha
-            .unwrap()
-            .model,
+        graph.resources[color.0 as usize].packed_alpha.unwrap().model,
         graph.resource_names["model"]
     );
 }

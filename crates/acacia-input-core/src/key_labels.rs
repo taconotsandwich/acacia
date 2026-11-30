@@ -22,18 +22,12 @@ impl KeyLabels {
     /// The label of `key`: the installed one, else the US one. None for a
     /// name that is not a key.
     pub fn label(&self, key: &str) -> Option<&str> {
-        self.installed
-            .get(key)
-            .map(String::as_str)
-            .or_else(|| us_label(key))
+        self.installed.get(key).map(String::as_str).or_else(|| us_label(key))
     }
 }
 
 fn us_label(key: &str) -> Option<&'static str> {
-    US_LABELS
-        .iter()
-        .find(|(name, _)| *name == key)
-        .map(|(_, label)| *label)
+    US_LABELS.iter().find(|(name, _)| *name == key).map(|(_, label)| *label)
 }
 
 /// Each key of [`KEY_NAMES`], in its order, with the label a US layout

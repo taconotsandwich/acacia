@@ -22,9 +22,7 @@ impl EditorShell {
         let mut changed = false;
         for panel in self.panels.iter_mut() {
             let visible = shows(dock_frame, panel.dock_panel());
-            if let Some(result) =
-                panel.observe(snapshot, frames, &self.elements, visible, session, now)
-            {
+            if let Some(result) = panel.observe(snapshot, frames, &self.elements, visible, session, now) {
                 self.notifications.report(now, result);
                 changed = true;
             }

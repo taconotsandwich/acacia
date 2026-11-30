@@ -23,22 +23,15 @@ fn compressor_step_reaches_the_ratio_curve_and_releases() {
     compressor.process(&mut buffer, frames, 1, SAMPLE_RATE, None);
 
     let attacked_db = amplitude_to_db(buffer[QUIET_FRAMES + ATTACK_FRAMES - 1]);
-    assert!(
-        (attacked_db + 15.0).abs() < 0.2,
-        "measured {attacked_db} dBFS"
-    );
+    assert!((attacked_db + 15.0).abs() < 0.2, "measured {attacked_db} dBFS");
     let released_db = amplitude_to_db(buffer[frames - 1]);
-    assert!(
-        (released_db + 40.0).abs() < 0.2,
-        "measured {released_db} dBFS"
-    );
+    assert!((released_db + 40.0).abs() < 0.2, "measured {released_db} dBFS");
 }
 
 #[test]
 fn limiter_never_exceeds_its_ceiling_on_a_plus_six_db_square_wave() {
     const SAMPLE_RATE: u32 = 1000;
-    let mut limiter =
-        Limiter::new(2, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut limiter = Limiter::new(2, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert!(limiter.set_param(Limiter::CEILING_DB, (-1.0).into()));
     let mut buffer = [0.0; 200];
     for (index, sample) in buffer.iter_mut().enumerate() {
@@ -56,8 +49,7 @@ fn limiter_never_exceeds_its_ceiling_on_a_plus_six_db_square_wave() {
 fn limiter_delays_by_lookahead_and_attenuates_before_a_transient() {
     const SAMPLE_RATE: u32 = 1000;
     const LOOKAHEAD: usize = 3;
-    let mut limiter =
-        Limiter::new(1, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut limiter = Limiter::new(1, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert!(limiter.set_param(Limiter::CEILING_DB, (-6.0).into()));
     assert!(limiter.set_param(Limiter::LOOKAHEAD_MS, (LOOKAHEAD as f32).into()));
     let mut buffer = [0.25; 12];
@@ -100,11 +92,7 @@ fn gate_opens_holds_and_closes_on_schedule() {
     let frames = buffer.len();
     gate.process(&mut buffer, frames, 1, SAMPLE_RATE, None);
 
-    assert!(
-        buffer[..QUIET_FRAMES]
-            .iter()
-            .all(|sample| sample.abs() < 1e-4)
-    );
+    assert!(buffer[..QUIET_FRAMES].iter().all(|sample| sample.abs() < 1e-4));
     assert!(buffer[QUIET_FRAMES + ATTACK_FRAMES - 1] > 0.99);
     let closing = QUIET_FRAMES + ATTACK_FRAMES;
     assert!(

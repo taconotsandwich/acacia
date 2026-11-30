@@ -30,13 +30,8 @@ fn decodes_image_asset_into_a_clamped_thumbnail() {
     img.save(dir.join("red.png")).unwrap();
 
     let cache = ThumbnailCache::new(std::convert::identity);
-    let asset = AssetEntry::new(
-        "id1",
-        "red.png",
-        "acacia.image.texture",
-        "assets/textures/red.png",
-    )
-    .with_import_action_sha256("fp1");
+    let asset = AssetEntry::new("id1", "red.png", "acacia.image.texture", "assets/textures/red.png")
+        .with_import_action_sha256("fp1");
     let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
     // Aspect-preserving fit within 64x64: width clamps to 64, height to 32.
     assert!(thumb.width() > 0 && thumb.width() <= THUMB_SIZE);
@@ -53,12 +48,7 @@ fn decodes_image_asset_into_a_clamped_thumbnail() {
 fn missing_image_source_falls_back_to_placeholder() {
     crate::initialize_editor_registry();
     let cache = ThumbnailCache::new(std::convert::identity);
-    let asset = AssetEntry::new(
-        "id2",
-        "gone.png",
-        "acacia.image.texture",
-        "textures/gone.png",
-    );
+    let asset = AssetEntry::new("id2", "gone.png", "acacia.image.texture", "textures/gone.png");
     let thumb = cache.thumbnail_for(&asset, "/nonexistent/project");
     assert_eq!(thumb.width(), THUMB_SIZE);
     assert_eq!(thumb.height(), THUMB_SIZE);
@@ -68,12 +58,7 @@ fn missing_image_source_falls_back_to_placeholder() {
 fn placeholder_is_square_for_any_kind() {
     crate::initialize_editor_registry();
     let cache = ThumbnailCache::new(std::convert::identity);
-    for kind in [
-        "acacia.mesh.mesh",
-        "Audio",
-        "acacia.asset.script",
-        "Totally Unknown",
-    ] {
+    for kind in ["acacia.mesh.mesh", "Audio", "acacia.asset.script", "Totally Unknown"] {
         let asset = AssetEntry::new("id", "x", kind, "x.bin");
         let thumb = cache.thumbnail_for(&asset, "/unused");
         assert_eq!(thumb.width(), THUMB_SIZE);
@@ -83,16 +68,15 @@ fn placeholder_is_square_for_any_kind() {
 
 /// A package decoder standing in for one this crate does not link: it claims
 /// its own kind and decodes any file it finds into a wide stripe.
-const STRIPES: acacia_editor::package::ThumbnailDecoder =
-    acacia_editor::package::ThumbnailDecoder {
-        package: "acacia-thumbnail-test",
-        claims: |kind, _path| kind == "acacia.test.stripe",
-        decode: |source| {
-            source
-                .is_file()
-                .then(|| RgbaImage::from_pixel(128, 64, image::Rgba([90, 60, 30, 255])))
-        },
-    };
+const STRIPES: acacia_editor::package::ThumbnailDecoder = acacia_editor::package::ThumbnailDecoder {
+    package: "acacia-thumbnail-test",
+    claims: |kind, _path| kind == "acacia.test.stripe",
+    decode: |source| {
+        source
+            .is_file()
+            .then(|| RgbaImage::from_pixel(128, 64, image::Rgba([90, 60, 30, 255])))
+    },
+};
 
 #[test]
 fn a_package_decoder_previews_the_assets_it_claims() {
@@ -113,10 +97,7 @@ fn a_package_decoder_previews_the_assets_it_claims() {
     assert!(cache.has_thumbnail(&asset));
     let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
     // 128x64 fit within 64x64 -> 64x32: the decoder's image, not the swatch.
-    assert_eq!(
-        (thumb.width(), thumb.height()),
-        (THUMB_SIZE, THUMB_SIZE / 2)
-    );
+    assert_eq!((thumb.width(), thumb.height()), (THUMB_SIZE, THUMB_SIZE / 2));
     std::fs::remove_file(dir.join("wide.stripe")).unwrap();
     // The source is gone, so only the cached decode can return the same pixels.
     let again = cache.thumbnail_for(&asset, project.to_str().unwrap());
@@ -132,12 +113,7 @@ fn a_package_decoder_previews_the_assets_it_claims() {
 fn a_claimed_asset_without_its_source_falls_back_to_placeholder() {
     crate::initialize_editor_registry();
     let cache = ThumbnailCache::new(std::convert::identity);
-    let asset = AssetEntry::new(
-        "stripe2",
-        "gone.stripe",
-        "acacia.test.stripe",
-        "stripes/gone.stripe",
-    );
+    let asset = AssetEntry::new("stripe2", "gone.stripe", "acacia.test.stripe", "stripes/gone.stripe");
     let thumb = cache.thumbnail_for(&asset, "/nonexistent/project");
     assert_eq!(thumb.width(), THUMB_SIZE);
     assert_eq!(thumb.height(), THUMB_SIZE);
@@ -147,8 +123,8 @@ fn a_claimed_asset_without_its_source_falls_back_to_placeholder() {
 fn cached_render_wins_over_a_model_placeholder() {
     crate::initialize_editor_registry();
     let cache = ThumbnailCache::new(std::convert::identity);
-    let asset = AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx")
-        .with_import_action_sha256("fp1");
+    let asset =
+        AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx").with_import_action_sha256("fp1");
 
     // No render yet: a Model row falls back to the per-kind placeholder swatch.
     assert!(!cache.has_render(&asset.id, &asset.import_action_sha256));
@@ -173,8 +149,8 @@ fn a_reimport_action_sha256_change_misses_the_stale_render() {
 
     // The row now carries a new action digest (a reimport): the old render is a
     // miss, so the browser shows the placeholder until the new render lands.
-    let reimported = AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx")
-        .with_import_action_sha256("fp2");
+    let reimported =
+        AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx").with_import_action_sha256("fp2");
     assert!(!cache.has_render(&reimported.id, &reimported.import_action_sha256));
     let shown = cache.thumbnail_for(&reimported, "/unused");
     assert_eq!(shown.width(), THUMB_SIZE);

@@ -52,22 +52,16 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
     ) -> Result<SourceGraph, AudioError> {
         let storage = super::runtime::prepare::storage::Storage::admit(self, memory)?;
-        let effects = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            self.nodes.len(),
-            memory,
-            |index| match &self.nodes[index].kind {
-                SourceGraphNodeKind::Effect { effect, .. } => {
-                    effect.resolve_parameters(processors).map(Some)
-                }
+        let effects = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(self.nodes.len(), memory, |index| {
+            match &self.nodes[index].kind {
+                SourceGraphNodeKind::Effect { effect, .. } => effect.resolve_parameters(processors).map(Some),
                 _ => Ok(None),
-            },
-        )?;
+            }
+        })?;
         let mut index = 0;
         let layout = self
             .validate_layout(|node| {
-                let parameters = effects[index]
-                    .as_ref()
-                    .map_or(&[][..], |schema| schema.descriptors());
+                let parameters = effects[index].as_ref().map_or(&[][..], |schema| schema.descriptors());
                 index += 1;
                 Ok(node.kind.input_pins_with(parameters))
             })
@@ -83,17 +77,9 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 Some(clip)
             })
             .map_err(AudioError::InvalidGraph)?;
-        super::runtime::prepare::Program::new(
-            self,
-            layout,
-            sample_rate,
-            options,
-            clips,
-            effects,
-            storage.retained,
-        )
-        .map_err(AudioError::InvalidGraph)
-        .map(|program| SourceGraph(Arc::new(program)))
+        super::runtime::prepare::Program::new(self, layout, sample_rate, options, clips, effects, storage.retained)
+            .map_err(AudioError::InvalidGraph)
+            .map(|program| SourceGraph(Arc::new(program)))
     }
 }
 
@@ -116,8 +102,7 @@ impl SourceGraph {
             &AudioClip,
             bool,
             bool,
-        )
-            -> Result<Box<dyn super::runtime::clip::GraphClip>, AudioError>,
+        ) -> Result<Box<dyn super::runtime::clip::GraphClip>, AudioError>,
     ) -> Result<Box<super::runtime::GraphRenderer>, AudioError> {
         self.0.instantiate_clips(memory, &mut prepare_clip)
     }

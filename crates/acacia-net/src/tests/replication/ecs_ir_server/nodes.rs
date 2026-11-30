@@ -60,12 +60,7 @@ fn a_replicated_child_emits_its_unscripted_asset_root_and_initial_fields_togethe
             .parent,
         Some(root_id)
     );
-    assert_eq!(
-        decode_script_snapshot(&batch.scripts()[0])
-            .unwrap()
-            .entity(),
-        child_id
-    );
+    assert_eq!(decode_script_snapshot(&batch.scripts()[0]).unwrap().entity(), child_id);
 }
 
 #[cfg(feature = "interest")]
@@ -82,10 +77,7 @@ fn visibility_of_one_asset_member_enters_and_leaves_the_complete_instance() {
     tracker.tick(&World::new());
     fixture.world.insert_resource(tracker);
     let mut initial = Vec::new();
-    for (index, position) in [Vec3::ZERO, Vec3::splat(100.0), Vec3::ZERO]
-        .into_iter()
-        .enumerate()
-    {
+    for (index, position) in [Vec3::ZERO, Vec3::splat(100.0), Vec3::ZERO].into_iter().enumerate() {
         let mut tracker = fixture.world.remove_resource::<InterestTracker>().unwrap();
         tracker.update_position(fixture.entity, position);
         tracker.tick(&World::new());
@@ -173,12 +165,7 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
         .resource::<NetworkEntityRegistry>()
         .id_for(fixture.entity)
         .unwrap();
-    let node = batches[0]
-        .1
-        .nodes()
-        .iter()
-        .find(|node| node.entity == id)
-        .unwrap();
+    let node = batches[0].1.nodes().iter().find(|node| node.entity == id).unwrap();
     assert_eq!(node.parent, None);
     assert_eq!(
         node.local_pose,
@@ -192,8 +179,7 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
 
 #[test]
 fn initial_spawn_cannot_be_split_at_a_chunk_boundary() {
-    let owner =
-        crate::replication::EcsIrEntityOwner::new(NetworkEntityId::new(1).unwrap(), None).unwrap();
+    let owner = crate::replication::EcsIrEntityOwner::new(NetworkEntityId::new(1).unwrap(), None).unwrap();
     let group = InitialSpawn {
         input_acks: Vec::new(),
         nodes: vec![(owner, None)],

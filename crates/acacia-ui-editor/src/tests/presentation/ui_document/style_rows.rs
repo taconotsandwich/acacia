@@ -54,14 +54,13 @@ fn every_style_row_carries_its_registry_control() {
     state.select_asset("ui-asset");
 
     let snapshot = state.snapshot();
-    let rows = ui_document_inspector_rows(&snapshot, "", "", false)
-        .expect("a selected UI document asset has inspector rows");
+    let rows =
+        ui_document_inspector_rows(&snapshot, "", "", false).expect("a selected UI document asset has inspector rows");
     let style_rows = rows
         .rows
         .iter()
         .filter(|row| {
-            row.editor_kind.as_str().starts_with("ui-style-")
-                && row.editor_kind.as_str() != "ui-style-section"
+            row.editor_kind.as_str().starts_with("ui-style-") && row.editor_kind.as_str() != "ui-style-section"
         })
         .collect::<Vec<_>>();
     assert!(!style_rows.is_empty());
@@ -98,10 +97,7 @@ use crate::presentation::ui_document::css_swatch_color;
 use acacia_editor::theme::Rgba8;
 #[test]
 fn css_swatch_color_handles_hex_and_named_values() {
-    assert_eq!(
-        css_swatch_color("#3c2a1f"),
-        Rgba8::new(0x3c, 0x2a, 0x1f, 255)
-    );
+    assert_eq!(css_swatch_color("#3c2a1f"), Rgba8::new(0x3c, 0x2a, 0x1f, 255));
     assert_eq!(css_swatch_color("#fff"), Rgba8::new(255, 255, 255, 255));
     assert_eq!(css_swatch_color("white"), Rgba8::new(255, 255, 255, 255));
     assert_eq!(css_swatch_color("transparent"), Rgba8::new(0, 0, 0, 0));

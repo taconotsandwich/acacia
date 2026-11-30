@@ -150,11 +150,7 @@ pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegi
             "Character Controller",
             desc::EditorIcons::IDENTIFICATION,
             vec![
-                field(
-                    "shape",
-                    "Shape",
-                    custom_ref("acacia.physics3d.CharacterShape"),
-                ),
+                field("shape", "Shape", custom_ref("acacia.physics3d.CharacterShape")),
                 field("skin_width", "Skin Width", desc::FieldType::F32),
                 field("slope_limit", "Slope Limit", desc::FieldType::F32),
                 field("step_height", "Step Height", desc::FieldType::F32),
@@ -191,11 +187,7 @@ fn physics_descriptor(
     descriptor
 }
 
-fn field(
-    name: &'static str,
-    _display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
+fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
 }
 

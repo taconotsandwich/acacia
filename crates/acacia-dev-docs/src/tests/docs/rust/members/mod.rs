@@ -97,10 +97,7 @@ fn a_struct_lists_fields_then_what_its_impls_add_in_source_order() {
             ("Fields", vec!["field.x"]),
             ("Associated constants", vec!["assoc_const.LIMIT"]),
             ("Associated types", vec![]),
-            (
-                "Methods",
-                vec!["method.twice", "method.later", "method.twice-1"]
-            ),
+            ("Methods", vec!["method.twice", "method.later", "method.twice-1"]),
         ]
     );
 }
@@ -142,10 +139,7 @@ fn a_method_of_a_generic_impl_keeps_the_impl_it_came_from() {
     );
     let content = page(&krate, 1);
     let methods = content.sections.iter().find(|s| s.heading == "Methods");
-    assert_eq!(
-        methods.unwrap().members[0].signature,
-        "impl Foo<u8>\npub fn get()"
-    );
+    assert_eq!(methods.unwrap().members[0].signature, "impl Foo<u8>\npub fn get()");
 }
 
 #[test]
@@ -160,10 +154,7 @@ fn only_written_trait_impls_are_listed_once_each() {
         "demo",
         &[1],
         vec![
-            (
-                1,
-                item("Foo", &plain_struct(&[], &[10, 11, 12, 13, 14, 15])),
-            ),
+            (1, item("Foo", &plain_struct(&[], &[10, 11, 12, 13, 14, 15]))),
             (10, item("", &an_impl(&trait_of("Debug"), &[]))),
             (11, item("", &an_impl(&trait_of("Clone"), &[]))),
             (12, item("", &an_impl(&trait_of("Clone"), &[]))),
@@ -245,21 +236,13 @@ fn a_struct_variants_field_docs_follow_its_own() {
     );
     let content = page(&krate, 1);
     let variants = &content.sections[0].members;
-    assert_eq!(
-        variants[0].docs,
-        "It moved.\n\n- `x`: How far.\n  In metres."
-    );
+    assert_eq!(variants[0].docs, "It moved.\n\n- `x`: How far.\n  In metres.");
     assert_eq!(variants[1].docs, "");
 }
 
 #[test]
 fn a_function_has_no_members() {
-    let krate = named_crate(
-        "demo",
-        &[1],
-        vec![(1, item("run", &method(true)))],
-        &json!({}),
-    );
+    let krate = named_crate("demo", &[1], vec![(1, item("run", &method(true)))], &json!({}));
     let content = page(&krate, 1);
     assert_eq!(content.signature, "pub fn run()");
     assert!(content.sections.is_empty());

@@ -5,9 +5,7 @@ use acacia_animation3d::graph::descriptor::{
     AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
 };
 use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::inspection::{
-    ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection,
-};
+use acacia_animation3d::inspection::{ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection};
 use acacia_app::{App, MinimalPlugins};
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
@@ -26,15 +24,8 @@ fn session(provider: &dyn InspectionProvider) -> App {
     app
 }
 /// The record answered for `entity`, under the id the recorder gave it.
-fn record_of<'a>(
-    app: &App,
-    records: &'a [InspectionRecord],
-    entity: Entity,
-) -> &'a InspectionRecord {
-    let id = app
-        .world
-        .get_entity_id(entity)
-        .expect("the recorder named it");
+fn record_of<'a>(app: &App, records: &'a [InspectionRecord], entity: Entity) -> &'a InspectionRecord {
+    let id = app.world.get_entity_id(entity).expect("the recorder named it");
     records
         .iter()
         .find(|record| record.identity.entity == id)
@@ -54,9 +45,7 @@ fn loaded_graph() -> (Handle<AnimationGraph>, u64) {
         skeleton_id: AssetId::new(),
         parameters: Vec::new(),
         slots: Vec::new(),
-        nodes: vec![AnimationNodeDescriptor::RestPose {
-            id: AnimationNodeId(1),
-        }],
+        nodes: vec![AnimationNodeDescriptor::RestPose { id: AnimationNodeId(1) }],
         output: AnimationNodeId(1),
         source_nodes: Vec::new(),
     })
@@ -85,11 +74,9 @@ fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
     let pending = Handle::<AnimationGraph>::new(AssetId::new());
     let pending_id = pending.id();
     let running = app.world.spawn();
-    app.world
-        .add_component(running, Animator3D::from_graph_handle(graph));
+    app.world.add_component(running, Animator3D::from_graph_handle(graph));
     let waiting = app.world.spawn();
-    app.world
-        .add_component(waiting, Animator3D::from_graph_handle(pending));
+    app.world.add_component(waiting, Animator3D::from_graph_handle(pending));
     app.run_frame(FrameExecution::UpdateOnly);
 
     let records = animators.capture(&app.world, &[]).unwrap();
@@ -105,8 +92,7 @@ fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
     );
     assert_eq!(record.identity.execution, None);
     assert_eq!(record.identity.source_node, None);
-    let reading: AnimatorInspection =
-        typed_payload::decode(ANIMATOR_INSPECTION_PAYLOAD, &record.payload).unwrap();
+    let reading: AnimatorInspection = typed_payload::decode(ANIMATOR_INSPECTION_PAYLOAD, &record.payload).unwrap();
     assert_eq!(reading.graph, graph_id);
     assert_eq!(reading.graph_revision, Some(revision));
 
@@ -115,8 +101,7 @@ fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
         record.identity.graph_revision, None,
         "a graph that has not loaded has no revision to name"
     );
-    let reading: AnimatorInspection =
-        typed_payload::decode(ANIMATOR_INSPECTION_PAYLOAD, &record.payload).unwrap();
+    let reading: AnimatorInspection = typed_payload::decode(ANIMATOR_INSPECTION_PAYLOAD, &record.payload).unwrap();
     assert_eq!(reading.graph, pending_id);
     assert_eq!(reading.graph_revision, None);
 

@@ -1,8 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::{
-    HarnessContractCode, ScenarioExecutionId, ScenarioFailure, evidence::AutomatedRunFailure,
-};
+use crate::{HarnessContractCode, ScenarioExecutionId, ScenarioFailure, evidence::AutomatedRunFailure};
 
 pub(super) fn fixture_selection_failure(
     count: usize,
@@ -29,19 +27,12 @@ pub(super) fn fixture_selection_failure(
     Some(harness_failure(code, diagnostic).expect("fixed fixture-selection failure is valid"))
 }
 
-pub(super) fn harness_failure(
-    code: &str,
-    diagnostic: impl Into<String>,
-) -> Result<ScenarioFailure, String> {
+pub(super) fn harness_failure(code: &str, diagnostic: impl Into<String>) -> Result<ScenarioFailure, String> {
     let code = HarnessContractCode::parse(code).map_err(|error| error.to_string())?;
     ScenarioFailure::harness_contract(code, diagnostic).map_err(|error| error.to_string())
 }
 
-pub(super) fn record_run_failure(
-    failures: &mut Vec<AutomatedRunFailure>,
-    code: &str,
-    diagnostic: impl Into<String>,
-) {
+pub(super) fn record_run_failure(failures: &mut Vec<AutomatedRunFailure>, code: &str, diagnostic: impl Into<String>) {
     let diagnostic = diagnostic.into();
     let failure = AutomatedRunFailure::new(code, diagnostic.trim().to_owned())
         .expect("fixed automated run failure code and diagnostic are valid");
@@ -55,14 +46,8 @@ pub(super) fn inventory_mismatch(
     expected: &BTreeSet<ScenarioExecutionId>,
     actual: &BTreeSet<ScenarioExecutionId>,
 ) -> String {
-    let missing = expected
-        .difference(actual)
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
-    let unexpected = actual
-        .difference(expected)
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
+    let missing = expected.difference(actual).map(ToString::to_string).collect::<Vec<_>>();
+    let unexpected = actual.difference(expected).map(ToString::to_string).collect::<Vec<_>>();
     format!(
         "{label} does not match exact reviewed inventory; missing={missing:?}, \
          unexpected={unexpected:?}"

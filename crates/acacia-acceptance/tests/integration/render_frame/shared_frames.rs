@@ -10,9 +10,7 @@ use std::time::{Duration, Instant};
 
 use acacia_editor_play::frame_handles::FRAME_SLOT_USAGE;
 use acacia_editor_play::frame_ring::{FRAME_RING_SLOTS, FrameRing, FrameStorage};
-use acacia_editor_play::{
-    FrameDescriptor, PlayError, PlayModeBackend, PresentTarget, SharedFrameSlots,
-};
+use acacia_editor_play::{FrameDescriptor, PlayError, PlayModeBackend, PresentTarget, SharedFrameSlots};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_gpu::api::{Texture, TextureDescriptor};
 use acacia_gpu::{Extent3d, GpuDevice, TextureDimension, TextureFormat, read_texture_rgba8};
@@ -21,8 +19,7 @@ use acacia_paths::AcaciaPaths;
 
 use super::one_render_at_a_time;
 use super::player_parity::{
-    HEIGHT, WIDTH, assert_same_frame, parity_world, render_in_built_player, settle,
-    shows_the_fixture, stage_project,
+    HEIGHT, WIDTH, assert_same_frame, parity_world, render_in_built_player, settle, shows_the_fixture, stage_project,
 };
 
 /// How long the child's GPU may take to finish copying a frame into a slot.
@@ -65,8 +62,7 @@ fn a_ring_on_the_gpu_holds_the_frame_the_built_player_renders() {
         backend.step(1).expect("step");
         let (slot, sequence) = next_frame(&ring, shown);
         shown = sequence;
-        let pixels =
-            pollster::block_on(read_texture_rgba8(&editor, &textures[slot], WIDTH, HEIGHT));
+        let pixels = pollster::block_on(read_texture_rgba8(&editor, &textures[slot], WIDTH, HEIGHT));
         ring.release_slot(slot);
         pixels
     });
@@ -111,12 +107,7 @@ fn a_session_redraws_into_a_new_ring_on_the_gpu_before_it_answers() {
         backend.step(1).expect("step");
         let (slot, sequence) = next_frame(&first, shown);
         shown = sequence;
-        let pixels = pollster::block_on(read_texture_rgba8(
-            &editor,
-            &first_textures[slot],
-            WIDTH,
-            HEIGHT,
-        ));
+        let pixels = pollster::block_on(read_texture_rgba8(&editor, &first_textures[slot], WIDTH, HEIGHT));
         first.release_slot(slot);
         pixels
     });
@@ -126,18 +117,11 @@ fn a_session_redraws_into_a_new_ring_on_the_gpu_before_it_answers() {
     // session answers, as a ring in memory does.
     let (second, present) = new_ring(temp.path(), 2, FrameStorage::Gpu);
     let second_textures = share_slots(&mut backend, &editor, 2);
-    backend
-        .set_present(present)
-        .expect("present into the new ring");
+    backend.set_present(present).expect("present into the new ring");
     let (slot, _) = second
         .claim_read(0)
         .expect("the session answered before its redrawn frame was in the new ring");
-    let redrawn = pollster::block_on(read_texture_rgba8(
-        &editor,
-        &second_textures[slot],
-        WIDTH,
-        HEIGHT,
-    ));
+    let redrawn = pollster::block_on(read_texture_rgba8(&editor, &second_textures[slot], WIDTH, HEIGHT));
     second.release_slot(slot);
     let after = backend.step(0).expect("ask for the frame").frame;
     backend.exit().expect("exit play");
@@ -173,10 +157,7 @@ fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presen
         ),
         other => panic!("expected a ring without textures to be refused, got {other:?}"),
     }
-    assert!(
-        !backend.is_active(),
-        "a refused enter left a session behind"
-    );
+    assert!(!backend.is_active(), "a refused enter left a session behind");
 
     let (ring, present) = new_ring(temp.path(), 2, FrameStorage::Memory);
     backend.set_present(present).expect("set present");
@@ -202,17 +183,12 @@ fn a_ring_on_the_gpu_without_its_textures_is_refused_and_a_ring_in_memory_presen
 
 fn backend(temp: &Path) -> RuntimePlayBackend {
     crate::initialize_editor_registry();
-    RuntimePlayBackend::new(&["acacia-rendering2d"])
-        .with_user_paths(AcaciaPaths::from_root(temp.join("user")))
+    RuntimePlayBackend::new(&["acacia-rendering2d"]).with_user_paths(AcaciaPaths::from_root(temp.join("user")))
 }
 
 /// Make the slot textures of the ring of `generation` on `editor`, as the
 /// editor does, and share them with `backend`.
-fn share_slots(
-    backend: &mut RuntimePlayBackend,
-    editor: &GpuDevice,
-    generation: u64,
-) -> Vec<Texture> {
+fn share_slots(backend: &mut RuntimePlayBackend, editor: &GpuDevice, generation: u64) -> Vec<Texture> {
     let (textures, memories): (Vec<Texture>, Vec<_>) = (0..FRAME_RING_SLOTS)
         .map(|_| {
             editor

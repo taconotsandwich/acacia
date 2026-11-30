@@ -162,11 +162,7 @@ impl FrameRing {
     /// Creates a new ring file at `path` and maps it. An existing file is never
     /// replaced. A ring whose pixels live in GPU textures holds no slot
     /// bytes.
-    pub fn create(
-        path: &Path,
-        descriptor: FrameDescriptor,
-        storage: FrameStorage,
-    ) -> Result<Self, FrameRingError> {
+    pub fn create(path: &Path, descriptor: FrameDescriptor, storage: FrameStorage) -> Result<Self, FrameRingError> {
         let slot_len = layout(descriptor, storage)?;
         let len = STORAGE_OFFSET + slot_len * FRAME_RING_SLOTS;
         let mut options = OpenOptions::new();
@@ -220,9 +216,7 @@ impl FrameRing {
             return Err(FrameRingError::NotARing);
         }
         if header.version != VERSION {
-            return Err(FrameRingError::Version {
-                found: header.version,
-            });
+            return Err(FrameRingError::Version { found: header.version });
         }
         header.descriptor.validate()?;
         if header.slot_count as usize != FRAME_RING_SLOTS {
@@ -240,9 +234,8 @@ impl FrameRing {
                 found: header.descriptor,
             });
         }
-        let storage = FrameStorage::from_code(header.storage).ok_or(FrameRingError::Storage {
-            found: header.storage,
-        })?;
+        let storage =
+            FrameStorage::from_code(header.storage).ok_or(FrameRingError::Storage { found: header.storage })?;
         let slot_len = layout(descriptor, storage)?;
         let expected = (STORAGE_OFFSET + slot_len * FRAME_RING_SLOTS) as u64;
         if found < expected {
@@ -329,11 +322,7 @@ impl FrameRing {
     pub fn claim_write(&self) -> Option<usize> {
         let header = self.header();
         let newest = header.newest_ready.load(Ordering::Acquire);
-        if let Some(index) = header
-            .slots
-            .iter()
-            .position(|slot| claim(slot, FREE, WRITING))
-        {
+        if let Some(index) = header.slots.iter().position(|slot| claim(slot, FREE, WRITING)) {
             return Some(index);
         }
         for _ in 0..FRAME_RING_SLOTS {
@@ -366,9 +355,7 @@ impl FrameRing {
 
     /// Hands back a slot [`Self::claim_write`] returned without a frame.
     pub fn abandon_slot(&self, slot: usize) {
-        self.header().slots[slot]
-            .state
-            .store(FREE, Ordering::Release);
+        self.header().slots[slot].state.store(FREE, Ordering::Release);
     }
 
     /// Consumer side, for sampling that outlives a borrow of the ring: claims
@@ -402,9 +389,7 @@ impl FrameRing {
     /// Frees a slot [`Self::claim_read`] returned, once the consumer's work
     /// on it is done.
     pub fn release_slot(&self, slot: usize) {
-        self.header().slots[slot]
-            .state
-            .store(FREE, Ordering::Release);
+        self.header().slots[slot].state.store(FREE, Ordering::Release);
     }
 
     fn header(&self) -> &RingHeader {
@@ -415,11 +400,7 @@ impl FrameRing {
 
     fn slot_ptr(&self, slot: usize) -> *mut u8 {
         // SAFETY: both constructors checked the mapping holds every slot.
-        unsafe {
-            self.map
-                .as_mut_ptr()
-                .add(STORAGE_OFFSET + slot * self.slot_len)
-        }
+        unsafe { self.map.as_mut_ptr().add(STORAGE_OFFSET + slot * self.slot_len) }
     }
 }
 

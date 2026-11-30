@@ -1,9 +1,7 @@
 use acacia_app::{App, Plugin, Time};
 use acacia_ecs::{FixedTimestep, transform3d::LocalTransform3D};
 use acacia_script_time::time::TimeResource;
-use acacia_tween::{
-    TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase,
-};
+use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase};
 use glam::Vec3;
 use std::sync::{
     Arc,
@@ -13,8 +11,7 @@ use std::sync::{
 #[test]
 fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
     let mut app = App::new();
-    app.world
-        .register_component::<LocalTransform3D>("LocalTransform3D");
+    app.world.register_component::<LocalTransform3D>("LocalTransform3D");
     let mut time = Time::new();
     time.advance_seconds_before_schedule(0.25);
     app.add_resource(time);
@@ -40,8 +37,7 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
         (TweenClock::Unscaled, TweenUpdatePhase::EarlyUpdate),
     ] {
         let entity = app.world.spawn();
-        app.world
-            .add_component(entity, LocalTransform3D::identity());
+        app.world.add_component(entity, LocalTransform3D::identity());
         TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
             Vec3::X,
@@ -58,16 +54,9 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
         targets.push(entity);
     }
     app.update();
-    for (entity, expected) in targets
-        .into_iter()
-        .zip([0.125, 0.25, 0.125, 0.25, 0.0, 0.125, 0.25])
-    {
+    for (entity, expected) in targets.into_iter().zip([0.125, 0.25, 0.125, 0.25, 0.0, 0.125, 0.25]) {
         assert_eq!(
-            app.world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-                .x,
+            app.world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
             expected
         );
     }
@@ -188,10 +177,7 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
     TweenPlugin::drain_callbacks(&mut app.world);
     assert!(!handle.is_active(&app.world));
     assert_eq!(calls.load(Ordering::Relaxed), 16);
-    assert_eq!(
-        TweenPlugin::get_statistics(&app.world).reserved_callbacks,
-        0
-    );
+    assert_eq!(TweenPlugin::get_statistics(&app.world).reserved_callbacks, 0);
 }
 
 #[test]

@@ -30,9 +30,7 @@ fn profile(distance: f32) -> DiffusionProfile {
 /// A table with every slot taken, and the ids in slot order.
 fn full_table() -> (DiffusionProfileTable, Vec<AssetId>) {
     let mut table = DiffusionProfileTable::new();
-    let ids: Vec<AssetId> = (0..DIFFUSION_PROFILE_SLOTS - 1)
-        .map(|_| AssetId::new())
-        .collect();
+    let ids: Vec<AssetId> = (0..DIFFUSION_PROFILE_SLOTS - 1).map(|_| AssetId::new()).collect();
     for id in &ids {
         table.insert(*id, profile(0.001));
     }
@@ -99,11 +97,7 @@ fn a_profile_beyond_the_last_slot_scatters_no_light() {
         assert_eq!(table.insert(late, profile(0.001)), 0);
         assert_eq!(table.insert(late, profile(0.001)), 0);
     });
-    assert_eq!(
-        warnings.0.load(Ordering::SeqCst),
-        1,
-        "one warning per profile left out"
-    );
+    assert_eq!(warnings.0.load(Ordering::SeqCst), 1, "one warning per profile left out");
     assert_eq!(table.slot(late), 0);
     assert_eq!(table.len(), DIFFUSION_PROFILE_SLOTS - 1);
 
@@ -136,11 +130,7 @@ fn every_slot_packs_for_the_shading() {
     assert_eq!(gpu[2].scatter, [0.004, 0.002, 0.001, radius]);
     assert_eq!(gpu[2].transmission, [0.9, 0.3, 0.2, 1.33]);
     assert_eq!(gpu[2].thickness, [0.001, 0.01, 0.0, 0.0]);
-    assert!(
-        gpu[3..]
-            .iter()
-            .all(|slot| *slot == GpuDiffusionProfile::default())
-    );
+    assert!(gpu[3..].iter().all(|slot| *slot == GpuDiffusionProfile::default()));
 }
 
 #[test]

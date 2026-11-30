@@ -31,11 +31,7 @@ fn clock(sample_rate: u32) -> Arc<DspClock> {
     Arc::new(DspClock::new(sample_rate))
 }
 
-fn ring(
-    capacity_frames: usize,
-    channels: usize,
-    clock: &Arc<DspClock>,
-) -> (CaptureWriter, CaptureReader) {
+fn ring(capacity_frames: usize, channels: usize, clock: &Arc<DspClock>) -> (CaptureWriter, CaptureReader) {
     capture_ring(
         capacity_frames,
         channels,
@@ -46,12 +42,7 @@ fn ring(
     .unwrap()
 }
 
-fn format(
-    device_sample_rate: u32,
-    device_channels: u16,
-    sample_rate: u32,
-    channels: u16,
-) -> AudioInputFormat {
+fn format(device_sample_rate: u32, device_channels: u16, sample_rate: u32, channels: u16) -> AudioInputFormat {
     AudioInputFormat {
         buffering: Default::default(),
         device_id: "test:mic".to_string(),
@@ -91,8 +82,7 @@ fn watched_session(session: &AudioInputSession) -> App {
 
 fn idle_session() -> AudioInputSession {
     let (_writer, reader) = ring(16, 1, &clock(48_000));
-    let mut session =
-        AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     session.stop();
     session
 }

@@ -91,13 +91,7 @@ pub(super) fn allocation(metadata: &Value) -> Result<(u64, u64), String> {
     Ok((cpus, memory))
 }
 
-fn qualify(
-    before: &Value,
-    after: &Value,
-    measured: &Value,
-    metadata: &Value,
-    warmup: bool,
-) -> Result<(), String> {
+fn qualify(before: &Value, after: &Value, measured: &Value, metadata: &Value, warmup: bool) -> Result<(), String> {
     let (cpus, memory) = allocation(metadata)?;
     let before = host(before, cpus)?;
     let after = host(after, cpus)?;
@@ -134,9 +128,7 @@ fn qualify(
             .ok_or("CI CPU receipt has no run identity")?;
         let contract = worker["input_sha256"]
             .as_str()
-            .filter(|digest| {
-                digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
-            })
+            .filter(|digest| digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()))
             .ok_or("CI CPU receipt has no valid input contract")?;
         let result = &worker["result"];
         if !seen.insert(run)
@@ -182,8 +174,7 @@ fn qualify(
         owned_seconds += integer(cpu, "usage_usec")? as f64 / 1_000_000.0;
         quota_edge += quota as f64 / 1_000_000.0;
     }
-    if owned_seconds > host_seconds + rounding || owned_seconds > cpus as f64 * elapsed + quota_edge
-    {
+    if owned_seconds > host_seconds + rounding || owned_seconds > cpus as f64 * elapsed + quota_edge {
         return Err("CI worker CPU usage is outside its retained host interval or quota".into());
     }
     let measured_seconds = number(measured, "elapsed_nanoseconds")? / 1_000_000_000.0;

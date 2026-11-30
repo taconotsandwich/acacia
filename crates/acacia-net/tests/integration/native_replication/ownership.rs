@@ -4,9 +4,7 @@ use acacia_net::replication::{EcsIrEntityOwner, InboundEntityDomain};
 use std::num::NonZeroU64;
 
 fn owner(world: &World, entity: Entity) -> Option<ConnectionId> {
-    world
-        .get_component::<NetworkOwner>(entity)
-        .map(|owner| owner.0)
+    world.get_component::<NetworkOwner>(entity).map(|owner| owner.0)
 }
 
 #[test]
@@ -22,36 +20,20 @@ fn rust_script_context_queries_the_live_mapping_and_owner() {
         .resource_mut::<NetworkEntityMappings>()
         .insert(PEER, id, entity, InboundEntityDomain::EcsIr)
         .unwrap();
-    target
-        .world
-        .add_component(entity, NetworkOwner(ConnectionId(1 << 63)));
+    target.world.add_component(entity, NetworkOwner(ConnectionId(1 << 63)));
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<NetworkEntityRegistry>();
     resources.register::<NetworkEntityMappings>();
     let seams = ScriptSeams::new(Arc::new(resources), Arc::new(EventAccessRegistry::new()));
     {
-        let ctx = ScriptCtx::new(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&target.world),
-            &seams,
-        );
+        let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&target.world), &seams);
         let identity = ctx.network_identity(entity).unwrap();
         assert_eq!(ctx.network_entity(id), Some(entity));
         assert_eq!(identity.network_id, id);
         assert_eq!(identity.owner, Some(ConnectionId(1 << 63)));
     }
     target.world.remove_component::<NetworkOwner>(entity);
-    let ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&target.world),
-        &seams,
-    );
+    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&target.world), &seams);
     assert_eq!(ctx.network_identity(entity).unwrap().owner, None);
 }
 
@@ -64,9 +46,7 @@ fn native_and_mixed_worlds_replicate_owner_transfers_without_script_mutations() 
         let bridge = bridge();
         let mut server = EcsIrServerReplication::new();
         let mut client = EcsIrClientReplication::default();
-        source
-            .world
-            .add_component(entity, NetworkOwner(ConnectionId(u64::MAX)));
+        source.world.add_component(entity, NetworkOwner(ConnectionId(u64::MAX)));
         emit(&mut server, &mut source, &bridge);
         let initial = take_batch(&bridge);
         let id = initial.spawns()[0];
@@ -110,9 +90,7 @@ fn ownership_backpressure_retries_and_late_join_observes_current_owner() {
     for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
         bridge.enqueue_outbound(PEER, vec![0]).unwrap();
     }
-    source
-        .world
-        .add_component(entity, NetworkOwner(ConnectionId(u64::MAX)));
+    source.world.add_component(entity, NetworkOwner(ConnectionId(u64::MAX)));
     let report = server
         .emit(
             &mut source.world,
@@ -204,25 +182,16 @@ fn shared_entity_restores_local_owner_when_replication_releases_it() {
     let mut target = Fixture::new(false);
     let entity = target.world.spawn();
     let id = NetworkEntityId::new(u64::MAX).unwrap();
-    target
-        .world
-        .add_component(entity, NetworkOwner(ConnectionId(99)));
+    target.world.add_component(entity, NetworkOwner(ConnectionId(99)));
     target
         .world
         .resource_mut::<NetworkEntityMappings>()
         .insert(PEER, id, entity, InboundEntityDomain::Components)
         .unwrap();
-    let batch = EcsIrSnapshotBatch::new(
-        NonZeroU64::MIN,
-        Default::default(),
-        vec![id],
-        vec![],
-        vec![],
-        vec![],
-    )
-    .unwrap()
-    .with_owners(vec![EcsIrEntityOwner::new(id, Some(PEER)).unwrap()])
-    .unwrap();
+    let batch = EcsIrSnapshotBatch::new(NonZeroU64::MIN, Default::default(), vec![id], vec![], vec![], vec![])
+        .unwrap()
+        .with_owners(vec![EcsIrEntityOwner::new(id, Some(PEER)).unwrap()])
+        .unwrap();
     let mut client = EcsIrClientReplication::default();
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &batch)

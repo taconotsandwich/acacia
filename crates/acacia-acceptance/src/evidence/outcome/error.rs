@@ -3,9 +3,8 @@ use std::{fmt, num::NonZeroUsize};
 use acacia_validation::NegativeControlId;
 
 use crate::{
-    CapabilityDecisionEvidenceError, CapabilityPreflightStatus, ScenarioAdapter,
-    ScenarioCapability, ScenarioExecutionId, ScenarioFailureConstructionError,
-    ScenarioReviewStatus, ScenarioTeardownEvidenceError,
+    CapabilityDecisionEvidenceError, CapabilityPreflightStatus, ScenarioAdapter, ScenarioCapability,
+    ScenarioExecutionId, ScenarioFailureConstructionError, ScenarioReviewStatus, ScenarioTeardownEvidenceError,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -44,8 +43,9 @@ pub enum ScenarioOutcomeEvidenceError {
 impl fmt::Display for ScenarioOutcomeEvidenceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ManualScenario => formatter
-                .write_str("automated scenario evidence cannot represent a manual scenario"),
+            Self::ManualScenario => {
+                formatter.write_str("automated scenario evidence cannot represent a manual scenario")
+            }
             Self::ReviewStatusMismatch { expected, actual } => write!(
                 formatter,
                 "scenario terminal requires `{}` review status, not `{}`",
@@ -62,10 +62,9 @@ impl fmt::Display for ScenarioOutcomeEvidenceError {
                 "scenario evidence repeats capability `{}`",
                 capability.as_str()
             ),
-            Self::DuplicateNegativeControl(control_id) => write!(
-                formatter,
-                "scenario evidence repeats negative control `{control_id}`"
-            ),
+            Self::DuplicateNegativeControl(control_id) => {
+                write!(formatter, "scenario evidence repeats negative control `{control_id}`")
+            }
             Self::DuplicateSkip { source_line, text } => write!(
                 formatter,
                 "scenario evidence repeats skipped step `{text}` at line {source_line}"
@@ -74,13 +73,10 @@ impl fmt::Display for ScenarioOutcomeEvidenceError {
                 formatter,
                 "scenario negative control `{control_id}` does not match its catalog binding"
             ),
-            Self::MissingHarnessContract => formatter.write_str(
-                "not-started harness failure requires a structured harness-contract failure",
-            ),
-            Self::InvalidCapabilityInventory {
-                missing,
-                unexpected,
-            } => write!(
+            Self::MissingHarnessContract => {
+                formatter.write_str("not-started harness failure requires a structured harness-contract failure")
+            }
+            Self::InvalidCapabilityInventory { missing, unexpected } => write!(
                 formatter,
                 "scenario capability evidence does not exactly match reviewed metadata; \
                  missing={missing:?}, unexpected={unexpected:?}"

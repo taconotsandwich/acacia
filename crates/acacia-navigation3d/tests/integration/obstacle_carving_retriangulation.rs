@@ -179,16 +179,8 @@ fn retriangulation_with_no_overlap_preserves_original_polygons() {
         // Neighbors are rebuilt -- compare the sentinel pattern by
         // counting non-border edges (the count must be the same as the
         // base mesh because no polygons were dropped or split).
-        let count_a = a
-            .neighbors
-            .iter()
-            .filter(|&&n| n != NavMeshPolygon3D::SENTINEL)
-            .count();
-        let count_b = b
-            .neighbors
-            .iter()
-            .filter(|&&n| n != NavMeshPolygon3D::SENTINEL)
-            .count();
+        let count_a = a.neighbors.iter().filter(|&&n| n != NavMeshPolygon3D::SENTINEL).count();
+        let count_b = b.neighbors.iter().filter(|&&n| n != NavMeshPolygon3D::SENTINEL).count();
         assert_eq!(count_a, count_b, "no-overlap carve must preserve adjacency");
     }
 }

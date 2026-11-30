@@ -22,10 +22,7 @@ impl HostTime {
     }
 
     pub(crate) fn delay(&self, timestamp: &AudioTimeStamp) -> Duration {
-        if !timestamp
-            .mFlags
-            .contains(AudioTimeStampFlags::HostTimeValid)
-        {
+        if !timestamp.mFlags.contains(AudioTimeStampFlags::HostTimeValid) {
             return Duration::ZERO;
         }
         // PHASE timestamps the HAL render boundary, not mixer sample time.
@@ -36,8 +33,7 @@ impl HostTime {
     }
 
     fn between(&self, now: u64, output: u64) -> Duration {
-        let nanos = u128::from(output.saturating_sub(now)) * u128::from(self.numerator)
-            / u128::from(self.denominator);
+        let nanos = u128::from(output.saturating_sub(now)) * u128::from(self.numerator) / u128::from(self.denominator);
         Duration::from_nanos(nanos.min(u128::from(u64::MAX)) as u64)
     }
 }

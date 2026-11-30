@@ -23,10 +23,7 @@ impl<T> ZoneValue<T> {
 
     /// A parameter the zone sets to `value`.
     pub const fn set(value: T) -> Self {
-        Self {
-            overrides: true,
-            value,
-        }
+        Self { overrides: true, value }
     }
 }
 

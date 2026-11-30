@@ -2,8 +2,8 @@ use super::*;
 use acacia_core::Entity;
 use acacia_editor::state::{BuiltinTool, ToolId};
 use acacia_editor_host::managed_editor::{
-    CommandDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
-    ShortcutDeclaration, presentation::EditorDeclarationSnapshot,
+    CommandDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations, ShortcutDeclaration,
+    presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::authoring::EditorAuthoring;
 
@@ -53,12 +53,7 @@ fn a_declared_letter_claims_its_key_without_blocking_another_tool_key() {
     );
     viewport::keys(
         &mut app,
-        &[
-            ("KeyW", true),
-            ("KeyW", false),
-            ("KeyE", true),
-            ("KeyE", false),
-        ],
+        &[("KeyW", true), ("KeyW", false), ("KeyE", true), ("KeyE", false)],
     );
     assert_eq!(
         thread.handle().read().snapshot.active_tool,
@@ -72,14 +67,7 @@ fn a_declared_letter_claims_its_key_without_blocking_another_tool_key() {
     assert!(
         thread
             .handle()
-            .with_services(|services| {
-                services
-                    .viewport_input()
-                    .borrow()
-                    .fly_dir()
-                    .length_squared()
-                    == 0.0
-            })
+            .with_services(|services| { services.viewport_input().borrow().fly_dir().length_squared() == 0.0 })
             .unwrap()
     );
     viewport::keys(&mut app, &[("KeyW", false)]);

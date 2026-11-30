@@ -5,9 +5,7 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::{
-    UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
-};
+use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
 use acacia_editor_rs::{CollectionField, CollectionRecord};
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, UiAction};
 use acacia_editor_rs::{UiPresentation, WindowHandle};
@@ -135,12 +133,7 @@ impl DocumentDeck {
 
     /// Show the asset `id` from `path`, through the first panel of its data
     /// type. An unsaved edit in the open document stays, and refuses this.
-    pub fn open_asset<T: EditorWindow>(
-        &mut self,
-        gui: &EditorGui<T>,
-        id: &str,
-        path: &str,
-    ) -> Result<(), String> {
+    pub fn open_asset<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str, path: &str) -> Result<(), String> {
         if !self.can_replace_session() {
             return Ok(());
         }
@@ -158,10 +151,7 @@ impl DocumentDeck {
         if !self.can_replace_session() {
             return Ok(());
         }
-        self.open(
-            gui,
-            DocumentSession::open_settings(category, path, data_type)?,
-        )
+        self.open(gui, DocumentSession::open_settings(category, path, data_type)?)
     }
 
     /// Save the unsaved edit, for a window closing with one. It stays unsaved
@@ -188,14 +178,9 @@ impl DocumentDeck {
         false
     }
 
-    fn open<T: EditorWindow>(
-        &mut self,
-        gui: &EditorGui<T>,
-        session: DocumentSession,
-    ) -> Result<(), String> {
+    fn open<T: EditorWindow>(&mut self, gui: &EditorGui<T>, session: DocumentSession) -> Result<(), String> {
         let first = panels_for(session.data_type()).into_iter().next();
-        let registration = first
-            .ok_or_else(|| format!("No audio panel shows data type '{}'", session.data_type()))?;
+        let registration = first.ok_or_else(|| format!("No audio panel shows data type '{}'", session.data_type()))?;
         self.session = Some(session);
         self.mount(gui, registration)
     }
@@ -233,10 +218,7 @@ impl DocumentDeck {
     }
 
     fn poll_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>) {
-        let news = self
-            .mounted
-            .as_mut()
-            .and_then(|mounted| mounted.panel.poll());
+        let news = self.mounted.as_mut().and_then(|mounted| mounted.panel.poll());
         let Some((id, text)) = news else {
             return;
         };
@@ -311,11 +293,7 @@ impl DocumentDeck {
             .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join("\n");
-        for (id, text) in [
-            (TITLE, title.as_str()),
-            (STATUS, status),
-            (DIAGNOSTICS, &diagnostics),
-        ] {
+        for (id, text) in [(TITLE, title.as_str()), (STATUS, status), (DIAGNOSTICS, &diagnostics)] {
             if let Ok(Some(element)) = presentation.find_element(id) {
                 let _ = presentation.set_text(element, text);
             }
@@ -430,21 +408,12 @@ impl DocumentDeck {
 
 /// List the document's panels in the picker, each keyed by its place in
 /// `panels_for`, and mark the one mounted.
-fn list_panels(
-    presentation: &UiPresentation,
-    data_type: &str,
-    mounted: &Mounted,
-) -> Result<(), String> {
+fn list_panels(presentation: &UiPresentation, data_type: &str, mounted: &Mounted) -> Result<(), String> {
     let panels = panels_for(data_type);
     let records: Vec<_> = panels
         .iter()
         .enumerate()
-        .map(|(index, panel)| {
-            CollectionRecord::new(
-                index as i64,
-                vec![CollectionField::new("title", panel.title)],
-            )
-        })
+        .map(|(index, panel)| CollectionRecord::new(index as i64, vec![CollectionField::new("title", panel.title)]))
         .collect();
     presentation.replace_collection(PANELS, &records)?;
     let current = panels

@@ -102,9 +102,7 @@ impl ImportTarget {
 
     pub fn standard(platform: &str, role: ImportRole) -> Result<Self, AssetRegistryError> {
         let (architecture, texture_format, max_texture_size) = match platform {
-            "windows" | "linux" | "steamos" | "fedora" | "ubuntu" => {
-                ("x86_64", TextureFormatOverride::Bc, 4_096)
-            }
+            "windows" | "linux" | "steamos" | "fedora" | "ubuntu" => ("x86_64", TextureFormatOverride::Bc, 4_096),
             "macos" => ("aarch64", TextureFormatOverride::Bc, 4_096),
             "android" => ("aarch64", TextureFormatOverride::Astc, 2_048),
             "ios" | "ios-sim" => ("aarch64", TextureFormatOverride::Astc, 4_096),
@@ -115,13 +113,7 @@ impl ImportTarget {
                 )));
             }
         };
-        Self::new(
-            platform,
-            architecture,
-            role,
-            texture_format,
-            max_texture_size,
-        )
+        Self::new(platform, architecture, role, texture_format, max_texture_size)
     }
 
     pub fn for_role(platform: &str, role: ImportRole) -> Result<Self, AssetRegistryError> {
@@ -216,9 +208,7 @@ fn validate_target_token(name: &str, value: &str) -> Result<(), AssetRegistryErr
         .next()
         .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
     if !starts_canonically
-        || !bytes.all(|byte| {
-            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.')
-        })
+        || !bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.'))
     {
         return Err(AssetRegistryError::Import(format!(
             "import target {name} '{value}' is not canonical"

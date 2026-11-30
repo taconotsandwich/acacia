@@ -3,9 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::{AudioLiveContext, AudioLiveEditResult};
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::{
-    schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig,
-};
+use acacia_audio_mixer::{schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
@@ -38,10 +36,7 @@ pub enum OutputLiveEdit {
 }
 
 impl OutputLiveEdit {
-    pub(super) fn apply(
-        &self,
-        context: &mut AudioLiveContext<'_>,
-    ) -> Result<AudioLiveEditResult, AudioError> {
+    pub(super) fn apply(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         match self {
             Self::OpenSecondary { config } => {
                 context.audio.open_secondary_output(context.mixer, config)?;
@@ -55,9 +50,7 @@ impl OutputLiveEdit {
                 }
             }
             Self::SecondaryVolume { name, volume_db } => {
-                context
-                    .audio
-                    .set_secondary_output_volume(name, *volume_db)?;
+                context.audio.set_secondary_output_volume(name, *volume_db)?;
             }
             Self::SetObjects { config } => {
                 context.audio.set_audio_objects(context.mixer, config)?;
@@ -70,14 +63,9 @@ impl OutputLiveEdit {
                 high_gain,
                 envelope,
             } => {
-                context.audio.start_haptic_bus(
-                    context.mixer,
-                    bus,
-                    *device,
-                    *low_gain,
-                    *high_gain,
-                    envelope,
-                )?;
+                context
+                    .audio
+                    .start_haptic_bus(context.mixer, bus, *device, *low_gain, *high_gain, envelope)?;
             }
             Self::StopHaptic { bus } => {
                 if !context.audio.stop_haptic_bus(context.mixer, bus)? {

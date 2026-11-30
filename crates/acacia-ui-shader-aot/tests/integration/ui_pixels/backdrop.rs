@@ -1,13 +1,10 @@
 use super::{CanvasMode, assert_pixel, render, render_in, scene};
-use acacia_ui_paint::{
-    ClipId, ClipShape, UiColorMatrix, UiDrawList, UiEffect, UiLayerId, UiRectInstance,
-};
+use acacia_ui_paint::{ClipId, ClipShape, UiColorMatrix, UiDrawList, UiEffect, UiLayerId, UiRectInstance};
 
 fn backdrop(list: &mut UiDrawList, parent: UiLayerId, ops: Vec<UiEffect>) -> UiLayerId {
     let start = list.batches.len();
     let layer = list.layers.open(parent, start, 6.0);
-    list.layers
-        .set_chain(layer, [vec![UiEffect::Backdrop], ops].concat());
+    list.layers.set_chain(layer, [vec![UiEffect::Backdrop], ops].concat());
     let clip = list.clips.push_shape(
         ClipId::ROOT,
         ClipShape::Ellipse {
@@ -49,17 +46,9 @@ fn backdrop_reads_earlier_paint_and_preserves_own_content_and_later_siblings() {
             true,
         ),
     ] {
-        let surfaces = if isolated {
-            vec![Vec::new()]
-        } else {
-            Vec::new()
-        };
+        let surfaces = if isolated { vec![Vec::new()] } else { Vec::new() };
         let mut list = scene(&surfaces);
-        let parent = list
-            .layers
-            .resolve_order()
-            .next()
-            .unwrap_or(UiLayerId::ROOT);
+        let parent = list.layers.resolve_order().next().unwrap_or(UiLayerId::ROOT);
         backdrop(
             &mut list,
             parent,
@@ -84,14 +73,8 @@ fn consecutive_backdrops_read_the_prior_result_with_source_over() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut list = scene(&[
-        Vec::new(),
-        vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))],
-    ]);
-    let parent = list
-        .layers
-        .parent(list.layers.resolve_order().next().unwrap())
-        .unwrap();
+    let mut list = scene(&[Vec::new(), vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]]);
+    let parent = list.layers.parent(list.layers.resolve_order().next().unwrap()).unwrap();
     backdrop(
         &mut list,
         parent,
@@ -194,8 +177,7 @@ fn backdrop_blur_reads_neighboring_parent_pixels_before_its_own_clip() {
         return;
     };
     let mut list = scene(&[]);
-    list.rect_instances[0] =
-        UiRectInstance::solid([16.0, 16.0], [12.0, 24.0], [1.0, 0.0, 0.0, 1.0]);
+    list.rect_instances[0] = UiRectInstance::solid([16.0, 16.0], [12.0, 24.0], [1.0, 0.0, 0.0, 1.0]);
     backdrop(&mut list, UiLayerId::ROOT, vec![UiEffect::Blur(2.0)]);
     rect(&mut list, [24.0, 24.0], [0.0, 1.0, 0.0, 1.0]);
     let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);

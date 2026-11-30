@@ -126,11 +126,7 @@ fn vulkan11_omits_vulkan12_structure_for_selected_vulkan12_features() {
         | GraphicsFeatures::SHADER_F16
         | GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
 
-    let enabled = enabled_features(
-        selected,
-        vk::API_VERSION_1_1,
-        vk::PhysicalDeviceFeatures::default(),
-    );
+    let enabled = enabled_features(selected, vk::API_VERSION_1_1, vk::PhysicalDeviceFeatures::default());
 
     assert!(enabled.vulkan12.is_none());
     assert_eq!(enabled.storage16.storage_buffer16_bit_access, vk::TRUE);
@@ -145,47 +141,19 @@ fn binding_array_features_enable_the_complete_native_feature_set() {
         | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
         | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
 
-    let enabled = enabled_features(
-        selected,
-        vk::API_VERSION_1_2,
-        vk::PhysicalDeviceFeatures::default(),
-    );
+    let enabled = enabled_features(selected, vk::API_VERSION_1_2, vk::PhysicalDeviceFeatures::default());
     let vulkan12 = enabled
         .vulkan12
         .expect("Vulkan 1.2 uses the Vulkan 1.2 feature structure");
 
-    assert_eq!(
-        enabled.core.shader_sampled_image_array_dynamic_indexing,
-        vk::TRUE
-    );
-    assert_eq!(
-        enabled.core.shader_uniform_buffer_array_dynamic_indexing,
-        vk::TRUE
-    );
-    assert_eq!(
-        enabled.core.shader_storage_buffer_array_dynamic_indexing,
-        vk::TRUE
-    );
-    assert_eq!(
-        enabled.core.shader_storage_image_array_dynamic_indexing,
-        vk::TRUE
-    );
-    assert_eq!(
-        vulkan12.shader_sampled_image_array_non_uniform_indexing,
-        vk::TRUE
-    );
-    assert_eq!(
-        vulkan12.shader_storage_buffer_array_non_uniform_indexing,
-        vk::TRUE
-    );
-    assert_eq!(
-        vulkan12.shader_uniform_buffer_array_non_uniform_indexing,
-        vk::TRUE
-    );
-    assert_eq!(
-        vulkan12.shader_storage_image_array_non_uniform_indexing,
-        vk::TRUE
-    );
+    assert_eq!(enabled.core.shader_sampled_image_array_dynamic_indexing, vk::TRUE);
+    assert_eq!(enabled.core.shader_uniform_buffer_array_dynamic_indexing, vk::TRUE);
+    assert_eq!(enabled.core.shader_storage_buffer_array_dynamic_indexing, vk::TRUE);
+    assert_eq!(enabled.core.shader_storage_image_array_dynamic_indexing, vk::TRUE);
+    assert_eq!(vulkan12.shader_sampled_image_array_non_uniform_indexing, vk::TRUE);
+    assert_eq!(vulkan12.shader_storage_buffer_array_non_uniform_indexing, vk::TRUE);
+    assert_eq!(vulkan12.shader_uniform_buffer_array_non_uniform_indexing, vk::TRUE);
+    assert_eq!(vulkan12.shader_storage_image_array_non_uniform_indexing, vk::TRUE);
     assert_eq!(vulkan12.runtime_descriptor_array, vk::TRUE);
     assert_eq!(vulkan12.descriptor_binding_partially_bound, vk::TRUE);
 }
@@ -215,23 +183,13 @@ fn device_extensions_follow_availability_features_and_api_version() {
     ];
 
     assert_eq!(
-        device_extensions(
-            GraphicsFeatures::empty(),
-            vk::API_VERSION_1_1,
-            &available,
-            true,
-        ),
+        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &available, true,),
         vec![ash::khr::swapchain::NAME]
     );
-    let unavailable_swapchain =
-        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &[], true);
+    let unavailable_swapchain = device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &[], true);
     assert!(unavailable_swapchain.is_empty());
-    let swapchain_without_surface = device_extensions(
-        GraphicsFeatures::empty(),
-        vk::API_VERSION_1_1,
-        &available,
-        false,
-    );
+    let swapchain_without_surface =
+        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &available, false);
     assert!(swapchain_without_surface.is_empty());
     assert_eq!(
         device_extensions(
@@ -240,10 +198,7 @@ fn device_extensions_follow_availability_features_and_api_version() {
             &available,
             true,
         ),
-        vec![
-            ash::khr::swapchain::NAME,
-            ash::khr::draw_indirect_count::NAME,
-        ]
+        vec![ash::khr::swapchain::NAME, ash::khr::draw_indirect_count::NAME,]
     );
     assert_eq!(
         device_extensions(
@@ -270,17 +225,10 @@ fn device_extensions_follow_availability_features_and_api_version() {
 fn external_memory_fd_is_enabled_whenever_the_device_offers_it() {
     let available = [extension(ash::khr::external_memory_fd::NAME)];
     assert_eq!(
-        device_extensions(
-            GraphicsFeatures::empty(),
-            vk::API_VERSION_1_1,
-            &available,
-            false,
-        ),
+        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &available, false,),
         vec![ash::khr::external_memory_fd::NAME]
     );
-    assert!(
-        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &[], false).is_empty()
-    );
+    assert!(device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &[], false).is_empty());
 }
 
 #[test]
@@ -290,24 +238,11 @@ fn mutable_swapchain_formats_require_vulkan12_and_extension_availability() {
         extension(ash::khr::swapchain_mutable_format::NAME),
     ];
     assert_eq!(
-        device_extensions(
-            GraphicsFeatures::empty(),
-            vk::API_VERSION_1_2,
-            &available,
-            true,
-        ),
-        vec![
-            ash::khr::swapchain::NAME,
-            ash::khr::swapchain_mutable_format::NAME,
-        ]
+        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_2, &available, true,),
+        vec![ash::khr::swapchain::NAME, ash::khr::swapchain_mutable_format::NAME,]
     );
     assert_eq!(
-        device_extensions(
-            GraphicsFeatures::empty(),
-            vk::API_VERSION_1_1,
-            &available,
-            true,
-        ),
+        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &available, true,),
         vec![ash::khr::swapchain::NAME]
     );
 }
@@ -323,12 +258,7 @@ fn dynamic_rendering_extensions_follow_the_effective_api_version() {
     let vulkan12 = [extension(ash::khr::dynamic_rendering::NAME)];
 
     assert_eq!(
-        device_extensions(
-            GraphicsFeatures::empty(),
-            vk::API_VERSION_1_1,
-            &vulkan11,
-            false,
-        ),
+        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &vulkan11, false,),
         vec![
             ash::khr::create_renderpass2::NAME,
             ash::khr::depth_stencil_resolve::NAME,
@@ -337,17 +267,10 @@ fn dynamic_rendering_extensions_follow_the_effective_api_version() {
         ]
     );
     assert_eq!(
-        device_extensions(
-            GraphicsFeatures::empty(),
-            vk::API_VERSION_1_2,
-            &vulkan12,
-            false,
-        ),
+        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_2, &vulkan12, false,),
         vec![ash::khr::dynamic_rendering::NAME]
     );
-    assert!(
-        device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_3, &[], false,).is_empty()
-    );
+    assert!(device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_3, &[], false,).is_empty());
 }
 
 #[test]
@@ -361,8 +284,7 @@ fn enabled_features_round_trip_through_advertised_feature_translation() {
         | GraphicsFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
         | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO
         | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER;
-    let counted_multi_draw =
-        GraphicsFeatures::MULTI_DRAW_INDIRECT | GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
+    let counted_multi_draw = GraphicsFeatures::MULTI_DRAW_INDIRECT | GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
     let draw_count = enabled_features(
         counted_multi_draw,
         vk::API_VERSION_1_2,
@@ -378,17 +300,16 @@ fn enabled_features_round_trip_through_advertised_feature_translation() {
         if deliberately_absent.contains(selected) {
             continue;
         }
-        let (api_version, extension_properties) =
-            if selected == GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT {
-                (
-                    vk::API_VERSION_1_1,
-                    vec![extension(ash::khr::draw_indirect_count::NAME)],
-                )
-            } else if selected == GraphicsFeatures::DEPTH_CLIP_CONTROL {
-                (vk::API_VERSION_1_1, Vec::new())
-            } else {
-                (vk::API_VERSION_1_2, Vec::new())
-            };
+        let (api_version, extension_properties) = if selected == GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT {
+            (
+                vk::API_VERSION_1_1,
+                vec![extension(ash::khr::draw_indirect_count::NAME)],
+            )
+        } else if selected == GraphicsFeatures::DEPTH_CLIP_CONTROL {
+            (vk::API_VERSION_1_1, Vec::new())
+        } else {
+            (vk::API_VERSION_1_2, Vec::new())
+        };
         let native_selection = if selected == GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT {
             selected | GraphicsFeatures::MULTI_DRAW_INDIRECT
         } else {

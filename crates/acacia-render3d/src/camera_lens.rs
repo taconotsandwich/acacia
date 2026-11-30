@@ -90,51 +90,24 @@ impl DescriptorFieldGroup for CameraLens {
     }
 
     fn encode_group(value: &Self, field: &str, table: &mut Table) {
-        table.insert(
-            format!("{field}SensorHeight"),
-            value.sensor_height.encode_field(),
-        );
+        table.insert(format!("{field}SensorHeight"), value.sensor_height.encode_field());
         table.insert(format!("{field}Aperture"), value.aperture.encode_field());
-        table.insert(
-            format!("{field}FocusDistance"),
-            value.focus_distance.encode_field(),
-        );
-        table.insert(
-            format!("{field}BladeCount"),
-            value.blade_count.encode_field(),
-        );
-        table.insert(
-            format!("{field}BladeRotation"),
-            value.blade_rotation.encode_field(),
-        );
+        table.insert(format!("{field}FocusDistance"), value.focus_distance.encode_field());
+        table.insert(format!("{field}BladeCount"), value.blade_count.encode_field());
+        table.insert(format!("{field}BladeRotation"), value.blade_rotation.encode_field());
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
         Ok(Self {
-            sensor_height: group_key(
-                component,
-                &format!("{field}SensorHeight"),
-                table,
-                DEFAULT_SENSOR_HEIGHT,
-            )?,
-            aperture: group_key(
-                component,
-                &format!("{field}Aperture"),
-                table,
-                DEFAULT_APERTURE,
-            )?,
+            sensor_height: group_key(component, &format!("{field}SensorHeight"), table, DEFAULT_SENSOR_HEIGHT)?,
+            aperture: group_key(component, &format!("{field}Aperture"), table, DEFAULT_APERTURE)?,
             focus_distance: group_key(
                 component,
                 &format!("{field}FocusDistance"),
                 table,
                 DEFAULT_FOCUS_DISTANCE,
             )?,
-            blade_count: group_key(
-                component,
-                &format!("{field}BladeCount"),
-                table,
-                DEFAULT_BLADE_COUNT,
-            )?,
+            blade_count: group_key(component, &format!("{field}BladeCount"), table, DEFAULT_BLADE_COUNT)?,
             blade_rotation: group_key(component, &format!("{field}BladeRotation"), table, 0.0)?,
         })
     }

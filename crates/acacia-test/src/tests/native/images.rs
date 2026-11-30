@@ -22,12 +22,7 @@ fn capture_requests_preserve_order_and_validate_before_enqueuing() {
     );
     let commands = context.drain_commands();
     assert_eq!(commands.len(), 2);
-    let crate::TestCommand::CaptureFrame {
-        name,
-        compare,
-        source,
-    } = &commands[1]
-    else {
+    let crate::TestCommand::CaptureFrame { name, compare, source } = &commands[1] else {
         panic!("expected a frame capture request");
     };
     assert_eq!(name, "after");

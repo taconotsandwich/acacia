@@ -24,9 +24,7 @@ pub(super) fn commands(
 pub(super) fn read_only_dump(words: &[String]) -> bool {
     match recipe_words(words) {
         [action] => action == "--dump",
-        [action, format, value] => {
-            action == "--dump" && format == "--dump-format" && value == "json"
-        }
+        [action, format, value] => action == "--dump" && format == "--dump-format" && value == "json",
         _ => false,
     }
 }
@@ -49,10 +47,7 @@ fn run(
     depth: usize,
 ) -> Result<Vec<Command>, String> {
     if depth > DEPTH {
-        return Err(format!(
-            "`just {}` calls recipes {DEPTH} deep",
-            words.join(" ")
-        ));
+        return Err(format!("`just {}` calls recipes {DEPTH} deep", words.join(" ")));
     }
     let mut words = recipe_words(words);
     if read_only_dump(words) {

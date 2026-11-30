@@ -33,14 +33,7 @@ fn the_faces_come_in_cube_layer_order() {
 
     assert_eq!(
         sky.cubemap(),
-        Some([
-            face("px"),
-            face("nx"),
-            face("py"),
-            face("ny"),
-            face("pz"),
-            face("nz"),
-        ])
+        Some([face("px"), face("nx"), face("py"), face("ny"), face("pz"), face("nz"),])
     );
 }
 
@@ -49,14 +42,7 @@ fn a_sky_missing_any_face_has_no_cubemap() {
     for missing in 0..6 {
         let mut faces = complete_sky().faces();
         faces[missing] = AssetId::NIL;
-        let [
-            positive_x,
-            negative_x,
-            positive_y,
-            negative_y,
-            positive_z,
-            negative_z,
-        ] = faces;
+        let [positive_x, negative_x, positive_y, negative_y, positive_z, negative_z] = faces;
         let sky = SkyCubemap {
             positive_x,
             negative_x,
@@ -81,15 +67,9 @@ fn luminance_must_be_finite_and_non_negative() {
             ..complete_sky()
         };
 
-        let error = sky
-            .validate()
-            .expect_err("an unusable luminance is refused");
+        let error = sky.validate().expect_err("an unusable luminance is refused");
         assert_eq!(error.field, "luminance");
-        assert!(
-            error
-                .to_string()
-                .starts_with("SkyCubemap luminance must be")
-        );
+        assert!(error.to_string().starts_with("SkyCubemap luminance must be"));
     }
     let dark = SkyCubemap {
         luminance: 0.0,
@@ -116,8 +96,8 @@ fn serialized_skies_round_trip_and_fill_missing_fields_with_defaults() {
 
 #[test]
 fn deserialization_refuses_a_sky_with_negative_luminance() {
-    let error = serde_json::from_str::<SkyCubemap>(r#"{"luminance": -2.0}"#)
-        .expect_err("a negative luminance must not load");
+    let error =
+        serde_json::from_str::<SkyCubemap>(r#"{"luminance": -2.0}"#).expect_err("a negative luminance must not load");
     assert!(error.to_string().contains("SkyCubemap luminance must be"));
 }
 
@@ -144,8 +124,5 @@ fn rotation_accepts_finite_yaw_and_rejects_non_finite_values_at_scene_load() {
             "rotation"
         );
     }
-    assert_eq!(
-        serde_json::from_str::<SkyCubemap>("{}").unwrap().rotation,
-        0.0
-    );
+    assert_eq!(serde_json::from_str::<SkyCubemap>("{}").unwrap().rotation, 0.0);
 }

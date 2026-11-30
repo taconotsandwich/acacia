@@ -43,10 +43,8 @@ impl ContributionView {
             ..Default::default()
         };
         app.world.insert_resource(window.clone());
-        app.world
-            .insert_resource(acacia_window::Windows::from_primary(window));
-        app.world
-            .insert_resource(acacia_render::ScreenSize { width, height });
+        app.world.insert_resource(acacia_window::Windows::from_primary(window));
+        app.world.insert_resource(acacia_render::ScreenSize { width, height });
         Self {
             app,
             entity_to_node: HashMap::new(),
@@ -105,17 +103,9 @@ impl ContributionView {
         }
     }
 
-    pub fn apply_runtime_ui_snapshots(
-        &mut self,
-        snapshots: &[PlayUiCanvasSnapshot],
-    ) -> Result<(), String> {
+    pub fn apply_runtime_ui_snapshots(&mut self, snapshots: &[PlayUiCanvasSnapshot]) -> Result<(), String> {
         for extension in &mut self.extensions {
-            extension.restore_ui(
-                &mut self.app.world,
-                &self.entity_to_node,
-                &mut self.skipped,
-                snapshots,
-            )?;
+            extension.restore_ui(&mut self.app.world, &self.entity_to_node, &mut self.skipped, snapshots)?;
         }
         Ok(())
     }

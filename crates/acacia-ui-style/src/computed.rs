@@ -3,21 +3,17 @@ use std::sync::Arc;
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
-    AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
-    BackgroundRepeat, BackgroundSize, BlendMode, BorderImage, BoxShadow, BoxSizing, ClipPath,
-    Color, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FillRule,
-    FilterList, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow,
-    GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
-    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents,
-    Position, ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextShadow, TextSpacing,
-    TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize,
-    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundRepeat,
+    BackgroundSize, BlendMode, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType,
+    Corners, Cursor, Direction, Display, FillMode, FillRule, FilterList, FlexDirection, FlexWrap, FontSizeFit,
+    FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
+    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle,
+    ScrollbarVisibility, Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextShadow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent,
+    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
-use crate::transform::{
-    BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate,
-};
+use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
@@ -400,14 +396,8 @@ impl Default for ComputedStyle {
 
             grid_template_columns: Vec::new(),
             grid_template_rows: Vec::new(),
-            grid_column: GridLine {
-                start: None,
-                end: None,
-            },
-            grid_row: GridLine {
-                start: None,
-                end: None,
-            },
+            grid_column: GridLine { start: None, end: None },
+            grid_row: GridLine { start: None, end: None },
             grid_auto_columns: vec![TrackSize::single(TrackBreadth::Auto)],
             grid_auto_rows: vec![TrackSize::single(TrackBreadth::Auto)],
             grid_auto_flow: GridAutoFlow::Row,

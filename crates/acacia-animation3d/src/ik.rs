@@ -124,30 +124,26 @@ pub fn solve_two_bone_ik(
     // 5. Compute desired joint positions.
     let root_angle = cos_root.acos();
     let desired_mid = root_pos
-        + (Quat::from_axis_angle(chain_dir.cross(bend_normal).normalize_or_zero(), root_angle)
-            * chain_dir)
-            * upper_len;
+        + (Quat::from_axis_angle(chain_dir.cross(bend_normal).normalize_or_zero(), root_angle) * chain_dir) * upper_len;
 
     // 6. Compute rotations needed to place joints.
     // Root rotation: rotate original (root->mid) direction to desired (root->desired_mid).
     let orig_root_to_mid = (mid_pos - root_pos).normalize_or_zero();
     let new_root_to_mid = (desired_mid - root_pos).normalize_or_zero();
-    let root_rot_delta =
-        if orig_root_to_mid.length_squared() > 1e-6 && new_root_to_mid.length_squared() > 1e-6 {
-            Quat::from_rotation_arc(orig_root_to_mid, new_root_to_mid)
-        } else {
-            Quat::IDENTITY
-        };
+    let root_rot_delta = if orig_root_to_mid.length_squared() > 1e-6 && new_root_to_mid.length_squared() > 1e-6 {
+        Quat::from_rotation_arc(orig_root_to_mid, new_root_to_mid)
+    } else {
+        Quat::IDENTITY
+    };
 
     // Mid rotation: rotate original (mid->tip) direction to desired (mid->target).
     let orig_mid_to_tip = (tip_pos - mid_pos).normalize_or_zero();
     let new_mid_to_tip = (clamped_target - desired_mid).normalize_or_zero();
-    let mid_rot_delta =
-        if orig_mid_to_tip.length_squared() > 1e-6 && new_mid_to_tip.length_squared() > 1e-6 {
-            Quat::from_rotation_arc(orig_mid_to_tip, new_mid_to_tip)
-        } else {
-            Quat::IDENTITY
-        };
+    let mid_rot_delta = if orig_mid_to_tip.length_squared() > 1e-6 && new_mid_to_tip.length_squared() > 1e-6 {
+        Quat::from_rotation_arc(orig_mid_to_tip, new_mid_to_tip)
+    } else {
+        Quat::IDENTITY
+    };
 
     // 7. Apply rotations in model space, then convert back to local space.
     let root_parent = skeleton.parent_indices[root_bone as usize];
@@ -274,12 +270,8 @@ pub fn solve_ccd_ik(
         for (k, &bone_idx) in chain.iter().enumerate() {
             let i = bone_idx as usize;
             pose.transforms[i] = BoneTransform {
-                translation: original[k]
-                    .translation
-                    .lerp(pose.transforms[i].translation, weight),
-                rotation: original[k]
-                    .rotation
-                    .slerp(pose.transforms[i].rotation, weight),
+                translation: original[k].translation.lerp(pose.transforms[i].translation, weight),
+                rotation: original[k].rotation.slerp(pose.transforms[i].rotation, weight),
                 scale: original[k].scale.lerp(pose.transforms[i].scale, weight),
             };
         }
@@ -350,10 +342,7 @@ pub fn solve_fabrik(
 
     // Compute initial model-space positions and bone lengths.
     let model = compute_model_transforms(skeleton, pose);
-    let mut positions: Vec<Vec3> = chain
-        .iter()
-        .map(|&i| position_from_mat4(&model[i as usize]))
-        .collect();
+    let mut positions: Vec<Vec3> = chain.iter().map(|&i| position_from_mat4(&model[i as usize])).collect();
 
     let n = positions.len();
     let mut lengths = Vec::with_capacity(n - 1);
@@ -443,12 +432,8 @@ pub fn solve_fabrik(
         for (k, &bone_idx) in chain.iter().enumerate() {
             let i = bone_idx as usize;
             pose.transforms[i] = BoneTransform {
-                translation: original[k]
-                    .translation
-                    .lerp(pose.transforms[i].translation, weight),
-                rotation: original[k]
-                    .rotation
-                    .slerp(pose.transforms[i].rotation, weight),
+                translation: original[k].translation.lerp(pose.transforms[i].translation, weight),
+                rotation: original[k].rotation.slerp(pose.transforms[i].rotation, weight),
                 scale: original[k].scale.lerp(pose.transforms[i].scale, weight),
             };
         }
@@ -475,18 +460,13 @@ fn bend_chain_toward_pole(skeleton: &Skeleton, pose: &mut PoseBuffer, chain: &[u
         .sum::<Vec3>()
         .normalize_or_zero();
     let toward_pole = off_axis(pole).normalize_or_zero();
-    if axis.length_squared() < 1e-6
-        || bend.length_squared() < 1e-6
-        || toward_pole.length_squared() < 1e-6
-    {
+    if axis.length_squared() < 1e-6 || bend.length_squared() < 1e-6 || toward_pole.length_squared() < 1e-6 {
         return;
     }
 
     // Signed angle about the axis; a half turn keeps the axis, unlike
     // `Quat::from_rotation_arc`.
-    let angle = axis
-        .dot(bend.cross(toward_pole))
-        .atan2(bend.dot(toward_pole));
+    let angle = axis.dot(bend.cross(toward_pole)).atan2(bend.dot(toward_pole));
     let rotation = Quat::from_axis_angle(axis, angle) * rotation_from_model_mat4(&model[root]);
     let parent = skeleton.parent_indices[root];
     let parent_model = if parent < 0 {
@@ -494,10 +474,7 @@ fn bend_chain_toward_pole(skeleton: &Skeleton, pose: &mut PoseBuffer, chain: &[u
     } else {
         model[parent as usize]
     };
-    let local = model_to_local(
-        &Mat4::from_rotation_translation(rotation, root_pos),
-        &parent_model,
-    );
+    let local = model_to_local(&Mat4::from_rotation_translation(rotation, root_pos), &parent_model);
     pose.transforms[root].rotation = local.rotation;
 }
 

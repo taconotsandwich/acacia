@@ -13,10 +13,7 @@ impl HostPlatform {
         detect_host_platform(env::consts::OS, env::consts::ARCH)
     }
 
-    pub(super) fn target(
-        self,
-        requested: Option<TargetPlatform>,
-    ) -> Result<(TargetPlatform, bool), String> {
+    pub(super) fn target(self, requested: Option<TargetPlatform>) -> Result<(TargetPlatform, bool), String> {
         let from_host = requested.is_none();
         let target = match requested {
             Some(target) => target,
@@ -67,9 +64,7 @@ fn detect_host_platform(os: &str, arch: &str) -> Result<HostPlatform, String> {
     match os {
         "macos" => {
             if arch != "aarch64" {
-                return Err(format!(
-                    "macOS builds require Apple Silicon arm64, got {arch}"
-                ));
+                return Err(format!("macOS builds require Apple Silicon arm64, got {arch}"));
             }
             Ok(HostPlatform::MacOs)
         }
@@ -87,20 +82,14 @@ fn detect_linux_target(os_release: &str) -> Result<TargetPlatform, String> {
         .split_whitespace()
         .chain(id_like.split_whitespace())
         .collect::<Vec<_>>();
-    let target = if families
-        .iter()
-        .any(|value| matches!(*value, "steamos" | "holo"))
-    {
+    let target = if families.iter().any(|value| matches!(*value, "steamos" | "holo")) {
         TargetPlatform::SteamOs
     } else if families
         .iter()
         .any(|value| matches!(*value, "fedora" | "rhel" | "centos"))
     {
         TargetPlatform::Fedora
-    } else if families
-        .iter()
-        .any(|value| matches!(*value, "ubuntu" | "debian"))
-    {
+    } else if families.iter().any(|value| matches!(*value, "ubuntu" | "debian")) {
         TargetPlatform::Ubuntu
     } else {
         return Err(format!(

@@ -14,9 +14,7 @@ use std::sync::Arc;
 fn finished_world(release: bool) -> (World, AudioEventId) {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.timeline.markers = vec![
         Marker {
             name: "開頭".into(),
@@ -86,8 +84,7 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
             all.extend_from_slice(&batch[..count as usize]);
         }
         // SAFETY: a null buffer is a size query and is never touched.
-        let length =
-            unsafe { acacia_audio_event_get_marker_name(id.0, 0, std::ptr::null_mut(), 0) };
+        let length = unsafe { acacia_audio_event_get_marker_name(id.0, 0, std::ptr::null_mut(), 0) };
         assert_eq!(length, 6);
         let mut short = [0x7f; 2];
         // SAFETY: `short` holds 2 writable bytes.
@@ -95,8 +92,7 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
         assert_eq!(copied, length);
         assert_eq!(short, [0x7f; 2]);
         // SAFETY: a negative capacity is rejected before the buffer is touched.
-        let rejected =
-            unsafe { acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), -1) };
+        let rejected = unsafe { acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), -1) };
         assert_eq!(rejected, -1);
         assert_eq!(peek_last_error(), "out: negative length -1");
         let mut name = [0; 6];
@@ -107,15 +103,11 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
         all
     })
     .expect("no world is bound");
-    let rust: Vec<_> = world
-        .resource_mut::<AudioEvents>()
-        .drain_notices()
-        .collect();
+    let rust: Vec<_> = world.resource_mut::<AudioEvents>().drain_notices().collect();
     assert_eq!(all.len(), rust.len());
     assert!(
-        all.iter().any(|notice| notice.kind == 0
-            && notice.position == 0.5
-            && notice.dsp_sample == 24_000)
+        all.iter()
+            .any(|notice| notice.kind == 0 && notice.position == 0.5 && notice.dsp_sample == 24_000)
     );
     assert!(all.iter().any(|notice| notice.kind == 1));
     assert!(all.iter().any(|notice| notice.kind == 2));
@@ -128,12 +120,7 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
                 dsp_sample,
             } => {
                 assert_eq!(
-                    (
-                        native.kind,
-                        native.instance,
-                        native.index,
-                        native.dsp_sample
-                    ),
+                    (native.kind, native.instance, native.index, native.dsp_sample),
                     (0, event.0, marker, dsp_sample)
                 );
             }
@@ -144,36 +131,23 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
                 dsp_sample,
             } => {
                 assert_eq!(
-                    (
-                        native.kind,
-                        native.beat,
-                        native.bar,
-                        native.index,
-                        native.dsp_sample
-                    ),
+                    (native.kind, native.beat, native.bar, native.index, native.dsp_sample),
                     (1, beat, bar, u32::from(beat_in_bar), dsp_sample)
                 );
             }
-            AudioNotice::Bar { bar, dsp_sample } => assert_eq!(
-                (native.kind, native.bar, native.dsp_sample),
-                (2, bar, dsp_sample)
-            ),
-            AudioNotice::EventStopped { event } => assert_eq!(
-                (native.kind, native.instance, native.index),
-                (4, event.0, 0)
-            ),
+            AudioNotice::Bar { bar, dsp_sample } => {
+                assert_eq!((native.kind, native.bar, native.dsp_sample), (2, bar, dsp_sample))
+            }
+            AudioNotice::EventStopped { event } => {
+                assert_eq!((native.kind, native.instance, native.index), (4, event.0, 0))
+            }
             AudioNotice::ProgrammerRequest { .. } => {
                 panic!("single clip emitted a programmer request")
             }
             other => panic!("no clock subdivision or device change in this world: {other:?}"),
         }
     }
-    assert!(
-        world
-            .resource_mut::<AudioEvents>()
-            .poll_managed_notice()
-            .is_none()
-    );
+    assert!(world.resource_mut::<AudioEvents>().poll_managed_notice().is_none());
 }
 
 #[test]
@@ -265,12 +239,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
             (0, 0, 0, 0)
         );
     }
-    assert!(
-        world
-            .resource_mut::<AudioEvents>()
-            .poll_managed_notice()
-            .is_none()
-    );
+    assert!(world.resource_mut::<AudioEvents>().poll_managed_notice().is_none());
 }
 
 #[test]
@@ -323,10 +292,7 @@ fn the_plugin_forwards_stream_only_notices_to_managed_scripts_once() {
     assert_eq!((batch[0].kind, batch[0].index), (8, 2));
     app.update();
     assert!(
-        app.world
-            .resource_mut::<AudioEvents>()
-            .poll_managed_notice()
-            .is_none(),
+        app.world.resource_mut::<AudioEvents>().poll_managed_notice().is_none(),
         "the front buffer is read once"
     );
 }

@@ -10,9 +10,8 @@ fn fragment(owner: &str, schema_version: u32, extension: Option<&str>) -> UiAuth
         schema_version,
     );
     if let Some(extension) = extension {
-        fragment = fragment.with_runtime_extension(
-            DescriptorKey::new(extension).expect("extension is a descriptor key"),
-        );
+        fragment =
+            fragment.with_runtime_extension(DescriptorKey::new(extension).expect("extension is a descriptor key"));
     }
     fragment
         .package_entry(UiAuthoringEntryKind::Element, "video", "video_ui")
@@ -25,24 +24,16 @@ fn required(owner: &str, schema_version: u32, extension: Option<&str>) -> Compil
 
 #[test]
 fn a_descriptor_is_the_fragment_a_package_publishes() {
-    let descriptor =
-        UiPackageDescriptor::from_fragment(&fragment("acacia-video", 1, Some("acacia-video.ui")));
+    let descriptor = UiPackageDescriptor::from_fragment(&fragment("acacia-video", 1, Some("acacia-video.ui")));
     assert_eq!(descriptor.owner, "acacia-video");
     assert_eq!(descriptor.schema_version, 1);
-    assert_eq!(
-        descriptor.runtime_extension.as_deref(),
-        Some("acacia-video.ui")
-    );
+    assert_eq!(descriptor.runtime_extension.as_deref(), Some("acacia-video.ui"));
 }
 
 #[test]
 fn registering_the_same_owner_twice_replaces_its_descriptor() {
     let mut registry = UiPackageRegistry::new();
-    registry.register(UiPackageDescriptor::from_fragment(&fragment(
-        "acacia-video",
-        1,
-        None,
-    )));
+    registry.register(UiPackageDescriptor::from_fragment(&fragment("acacia-video", 1, None)));
     registry.register(UiPackageDescriptor::from_fragment(&fragment(
         "acacia-video",
         2,
@@ -51,10 +42,7 @@ fn registering_the_same_owner_twice_replaces_its_descriptor() {
     assert_eq!(registry.packages().len(), 1);
     let registered = registry.get("acacia-video").expect("the package is known");
     assert_eq!(registered.schema_version, 2);
-    assert_eq!(
-        registered.runtime_extension.as_deref(),
-        Some("acacia-video.ui")
-    );
+    assert_eq!(registered.runtime_extension.as_deref(), Some("acacia-video.ui"));
 }
 
 #[test]
@@ -69,10 +57,7 @@ fn a_runtime_with_the_package_accepts_the_document() {
         registry.refusal(&required("acacia-video", 1, Some("acacia-video.ui"))),
         None
     );
-    assert_eq!(
-        registry.refusal(&crate::test_support::document("<body></body>")),
-        None
-    );
+    assert_eq!(registry.refusal(&crate::test_support::document("<body></body>")), None);
 }
 
 #[test]
@@ -87,11 +72,7 @@ fn a_runtime_without_the_package_refuses_the_document() {
             owner: "acacia-video".to_owned(),
         }
     );
-    assert!(
-        refusal
-            .to_string()
-            .contains("has no `acacia-video` package registered")
-    );
+    assert!(refusal.to_string().contains("has no `acacia-video` package registered"));
 }
 
 #[test]
@@ -120,11 +101,7 @@ fn a_different_schema_version_is_refused() {
 #[test]
 fn a_package_without_the_documents_extension_is_refused() {
     let mut registry = UiPackageRegistry::new();
-    registry.register(UiPackageDescriptor::from_fragment(&fragment(
-        "acacia-video",
-        1,
-        None,
-    )));
+    registry.register(UiPackageDescriptor::from_fragment(&fragment("acacia-video", 1, None)));
     let refusal = registry
         .refusal(&required("acacia-video", 1, Some("acacia-video.ui")))
         .expect("a package that provides no extension is refused");
@@ -142,9 +119,8 @@ fn a_package_without_the_documents_extension_is_refused() {
 /// mounts. What it needs is what the compiler wrote into it, not a list a test
 /// made up.
 fn required_by_compiled_document(manifest_fragment: &UiAuthoringFragment) -> CompiledUiDocument {
-    let manifest =
-        acacia_ui_compiler::assemble_authoring_manifest(std::slice::from_ref(manifest_fragment))
-            .expect("one package merges with the engine");
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(std::slice::from_ref(manifest_fragment))
+        .expect("one package merges with the engine");
     acacia_ui_compiler::compile_ui_document(
         "tests/document.html",
         "<html><body><video data-acacia-id=\"clip\"></video></body></html>",

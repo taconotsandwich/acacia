@@ -2,9 +2,7 @@ use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
-use acacia_http::{
-    ExecutionKind, HttpError, HttpResponse, HttpServer, HttpServerConfig, Method, StatusCode,
-};
+use acacia_http::{ExecutionKind, HttpError, HttpResponse, HttpServer, HttpServerConfig, Method, StatusCode};
 
 use crate::common;
 
@@ -26,10 +24,7 @@ async fn wait_for_request(server: &HttpServer) -> acacia_http::HttpRequest {
         if let Some(request) = server.try_next_request().unwrap() {
             return request;
         }
-        assert!(
-            Instant::now() < deadline,
-            "request did not reach the bridge"
-        );
+        assert!(Instant::now() < deadline, "request did not reach the bridge");
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
 }
@@ -60,11 +55,7 @@ fn test_config() -> HttpServerConfig {
 async fn ephemeral_round_trip_and_operations_endpoints() {
     let server = HttpServer::new();
     let route = server
-        .register_route(
-            Method::POST,
-            "/sessions/{session_id}".to_owned(),
-            ExecutionKind::World,
-        )
+        .register_route(Method::POST, "/sessions/{session_id}".to_owned(), ExecutionKind::World)
         .unwrap();
     let started = server.start(test_config()).unwrap();
     let live = raw_request(started.bound_addr, "GET", "/health/live", vec![], b"").await;
@@ -143,9 +134,8 @@ async fn claimed_timeout_emits_one_batched_abort_notification() {
     config.limits.request_timeout = Duration::from_millis(80);
     let started = server.start(config).unwrap();
 
-    let response_task = tokio::task::spawn_blocking(move || {
-        common::request(started.bound_addr, "GET", "/claimed-slow", &[], b"")
-    });
+    let response_task =
+        tokio::task::spawn_blocking(move || common::request(started.bound_addr, "GET", "/claimed-slow", &[], b""));
     let request = wait_for_request(&server).await;
     let response = response_task.await.unwrap();
     assert_eq!(response.status, StatusCode::GATEWAY_TIMEOUT.as_u16());
@@ -169,18 +159,16 @@ async fn undrained_aborts_backpressure_claims_without_dropping_records() {
     config.limits.request_timeout = Duration::from_millis(300);
     let started = server.start(config).unwrap();
 
-    let first_response = tokio::task::spawn_blocking(move || {
-        common::request(started.bound_addr, "GET", "/abort-capacity", &[], b"")
-    });
+    let first_response =
+        tokio::task::spawn_blocking(move || common::request(started.bound_addr, "GET", "/abort-capacity", &[], b""));
     let first = wait_for_request(&server).await;
     assert_eq!(
         first_response.await.unwrap().status,
         StatusCode::GATEWAY_TIMEOUT.as_u16()
     );
 
-    let second_response = tokio::task::spawn_blocking(move || {
-        common::request(started.bound_addr, "GET", "/abort-capacity", &[], b"")
-    });
+    let second_response =
+        tokio::task::spawn_blocking(move || common::request(started.bound_addr, "GET", "/abort-capacity", &[], b""));
     let probe_deadline = Instant::now() + Duration::from_secs(2);
     loop {
         if server.request_probe().unwrap().is_some() {
@@ -192,10 +180,7 @@ async fn undrained_aborts_backpressure_claims_without_dropping_records() {
         );
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
-    assert!(matches!(
-        server.try_next_request(),
-        Err(HttpError::Backpressure)
-    ));
+    assert!(matches!(server.try_next_request(), Err(HttpError::Backpressure)));
 
     let mut aborted = [acacia_http::RequestAborted::default(); 1];
     assert_eq!(server.drain_aborted_requests(&mut aborted).unwrap(), 1);
@@ -212,10 +197,7 @@ async fn undrained_aborts_backpressure_claims_without_dropping_records() {
             HttpResponse::new(StatusCode::OK, "completed"),
         )
         .unwrap();
-    assert_eq!(
-        second_response.await.unwrap().status,
-        StatusCode::OK.as_u16()
-    );
+    assert_eq!(second_response.await.unwrap().status, StatusCode::OK.as_u16());
     assert_eq!(server.drain_aborted_requests(&mut aborted).unwrap(), 0);
     server.stop().unwrap();
 }
@@ -242,8 +224,7 @@ async fn encoded_operational_routes_cannot_alias_user_routes() {
             .unwrap()
             .contains("acacia_http_received_requests_total")
     );
-    let encoded_separator =
-        raw_request(started.bound_addr, "GET", "/health%2Flive", vec![], b"").await;
+    let encoded_separator = raw_request(started.bound_addr, "GET", "/health%2Flive", vec![], b"").await;
     assert_eq!(encoded_separator.status, StatusCode::BAD_REQUEST.as_u16());
     assert!(server.try_next_request().unwrap().is_none());
     server.stop().unwrap();
@@ -262,28 +243,11 @@ async fn request_target_header_and_body_limits_reject_before_the_bridge() {
     config.limits.max_request_body_bytes = 4;
     let started = server.start(config).unwrap();
 
-    let target = raw_request(
-        started.bound_addr,
-        "POST",
-        "/bounded/target-is-too-long",
-        vec![],
-        b"",
-    )
-    .await;
+    let target = raw_request(started.bound_addr, "POST", "/bounded/target-is-too-long", vec![], b"").await;
     assert_eq!(target.status, StatusCode::URI_TOO_LONG.as_u16());
 
-    let headers = raw_request(
-        started.bound_addr,
-        "POST",
-        "/bounded",
-        vec![("x-extra", "value")],
-        b"",
-    )
-    .await;
-    assert_eq!(
-        headers.status,
-        StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE.as_u16()
-    );
+    let headers = raw_request(started.bound_addr, "POST", "/bounded", vec![("x-extra", "value")], b"").await;
+    assert_eq!(headers.status, StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE.as_u16());
 
     let body = raw_request(started.bound_addr, "POST", "/bounded", vec![], b"oversized").await;
     assert_eq!(body.status, StatusCode::PAYLOAD_TOO_LARGE.as_u16());
@@ -317,9 +281,8 @@ async fn streaming_bodies_reserve_pending_bytes_before_enqueue_and_release_on_di
     drop(streaming);
     wait_for_stats(&server, |stats| stats.active_requests == 0).await;
 
-    let recovered = tokio::task::spawn_blocking(move || {
-        common::request(started.bound_addr, "POST", "/ingress", &[], &[b'z'; 512])
-    });
+    let recovered =
+        tokio::task::spawn_blocking(move || common::request(started.bound_addr, "POST", "/ingress", &[], &[b'z'; 512]));
     let request = wait_for_request(&server).await;
     server
         .complete(
@@ -351,11 +314,7 @@ async fn restart_rejects_stale_completion() {
     let second = server.start(test_config()).unwrap();
     assert!(second.generation > first.generation);
     assert!(matches!(
-        server.complete(
-            first.generation,
-            1,
-            HttpResponse::new(StatusCode::OK, "stale")
-        ),
+        server.complete(first.generation, 1, HttpResponse::new(StatusCode::OK, "stale")),
         Err(HttpError::StaleCompletion)
     ));
     server.stop().unwrap();
@@ -374,16 +333,12 @@ async fn clearing_routes_replaces_the_next_run_route_snapshot() {
     assert_eq!(replacement.0, 1);
 
     let started = server.start(test_config()).unwrap();
-    assert!(matches!(
-        server.clear_routes(),
-        Err(HttpError::AlreadyRunning)
-    ));
+    assert!(matches!(server.clear_routes(), Err(HttpError::AlreadyRunning)));
     let old = raw_request(started.bound_addr, "GET", "/old", vec![], b"").await;
     assert_eq!(old.status, StatusCode::NOT_FOUND.as_u16());
 
     let address = started.bound_addr;
-    let response_task =
-        tokio::task::spawn_blocking(move || common::request(address, "GET", "/new", &[], b""));
+    let response_task = tokio::task::spawn_blocking(move || common::request(address, "GET", "/new", &[], b""));
     let request = wait_for_request(&server).await;
     assert_eq!(request.route_id, replacement);
     server
@@ -415,10 +370,7 @@ fn bind_failure_is_synchronous_and_the_server_can_retry() {
     let mut config = test_config();
     config.bind_addr = occupied_address;
 
-    assert!(matches!(
-        server.start(config.clone()),
-        Err(HttpError::Bind(_))
-    ));
+    assert!(matches!(server.start(config.clone()), Err(HttpError::Bind(_))));
     assert_eq!(server.status().state, acacia_http::HttpServerState::Stopped);
     assert!(server.status().bound_addr.is_none());
 
@@ -435,10 +387,7 @@ fn connection_limit_above_the_runtime_ceiling_is_rejected_before_start() {
         .checked_add(1)
         .expect("Tokio semaphore ceiling leaves room for an invalid value");
 
-    assert!(matches!(
-        server.start(config),
-        Err(HttpError::InvalidConfig(_))
-    ));
+    assert!(matches!(server.start(config), Err(HttpError::InvalidConfig(_))));
     assert_eq!(server.status().state, acacia_http::HttpServerState::Stopped);
 }
 
@@ -449,9 +398,8 @@ async fn concurrent_stop_callers_cannot_publish_stopped_before_join() {
         .register_route(Method::GET, "/hold", ExecutionKind::Service)
         .unwrap();
     let started = server.start(test_config()).unwrap();
-    let response_task = tokio::task::spawn_blocking(move || {
-        common::request(started.bound_addr, "GET", "/hold", &[], b"")
-    });
+    let response_task =
+        tokio::task::spawn_blocking(move || common::request(started.bound_addr, "GET", "/hold", &[], b""));
     let request = wait_for_request(&server).await;
 
     let first_server = server.clone();
@@ -464,10 +412,7 @@ async fn concurrent_stop_callers_cannot_publish_stopped_before_join() {
     let second_server = server.clone();
     let second_stop = std::thread::spawn(move || second_server.stop());
     tokio::time::sleep(Duration::from_millis(20)).await;
-    assert_eq!(
-        server.status().state,
-        acacia_http::HttpServerState::Stopping
-    );
+    assert_eq!(server.status().state, acacia_http::HttpServerState::Stopping);
 
     server
         .complete(
@@ -489,17 +434,13 @@ async fn stop_drains_a_managed_response_within_the_grace_period() {
         .register_route(Method::GET, "/drain", ExecutionKind::Service)
         .unwrap();
     let started = server.start(test_config()).unwrap();
-    let response_task = tokio::task::spawn_blocking(move || {
-        common::request(started.bound_addr, "GET", "/drain", &[], b"")
-    });
+    let response_task =
+        tokio::task::spawn_blocking(move || common::request(started.bound_addr, "GET", "/drain", &[], b""));
     let request = wait_for_request(&server).await;
 
     server.begin_stop().unwrap();
     server.begin_stop().unwrap();
-    assert_eq!(
-        server.status().state,
-        acacia_http::HttpServerState::Stopping
-    );
+    assert_eq!(server.status().state, acacia_http::HttpServerState::Stopping);
     assert!(!server.status().ready);
     assert!(matches!(server.set_ready(true), Err(HttpError::NotRunning)));
     assert!(!server.status().ready);
@@ -524,9 +465,8 @@ async fn forced_stop_clears_all_instantaneous_gauges() {
     config.limits.request_timeout = Duration::from_secs(5);
     config.shutdown_grace = Duration::from_millis(1);
     let started = server.start(config).unwrap();
-    let response_task = tokio::task::spawn_blocking(move || {
-        common::request(started.bound_addr, "GET", "/forced", &[], b"")
-    });
+    let response_task =
+        tokio::task::spawn_blocking(move || common::request(started.bound_addr, "GET", "/forced", &[], b""));
     let _request = wait_for_request(&server).await;
     let before = server.stats();
     assert_eq!(before.active_connections, 1);
@@ -556,9 +496,8 @@ async fn operational_endpoints_bypass_request_saturation() {
     config.limits.max_concurrent_requests = 1;
     let started = server.start(config).unwrap();
 
-    let occupied = tokio::task::spawn_blocking(move || {
-        common::request(started.bound_addr, "GET", "/occupied", &[], b"")
-    });
+    let occupied =
+        tokio::task::spawn_blocking(move || common::request(started.bound_addr, "GET", "/occupied", &[], b""));
     let request = wait_for_request(&server).await;
     assert_eq!(server.stats().active_requests, 1);
 

@@ -29,10 +29,7 @@ impl Inspector {
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
         if event.what() != (UiEventId::Press, UiEventPhase::Start)
-            || self
-                .draft
-                .as_ref()
-                .is_none_or(|(source, _)| *source == event.source())
+            || self.draft.as_ref().is_none_or(|(source, _)| *source == event.source())
         {
             return None;
         }
@@ -42,11 +39,7 @@ impl Inspector {
     /// Ends the unsaved edit with `event`: commits it when the field state
     /// says so, and restores the field when it should show the bound value
     /// again or the commit was rejected.
-    pub(super) fn finish(
-        &mut self,
-        event: FieldEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn finish(&mut self, event: FieldEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let (source, mut draft) = self.draft.take()?;
         let effect = draft.transition(event);
         if let Some(value) = effect.replacement {

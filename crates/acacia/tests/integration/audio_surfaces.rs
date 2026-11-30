@@ -3,9 +3,7 @@ use std::sync::Arc;
 use acacia::app::App;
 use acacia::audio::*;
 use acacia::core::{AssetId, Entity};
-use acacia::ecs::{
-    CollisionFilter, GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D,
-};
+use acacia::ecs::{CollisionFilter, GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
 use acacia::loader::{AssetError, AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
 use acacia::mathematics::Vec3;
 use acacia::node::{NodeDimension, NodePlugin, create_node};
@@ -131,9 +129,7 @@ impl Scene {
     fn new(dimension: GeometryDimension) -> Self {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        app.world
-            .resource_mut::<AssetServer>()
-            .register_loader(MaterialLoader);
+        app.world.resource_mut::<AssetServer>().register_loader(MaterialLoader);
         app.add_plugin(NodePlugin);
         app.add_plugin(PhysicsPlugin2D);
         app.add_plugin(PhysicsPlugin3D);
@@ -146,21 +142,15 @@ impl Scene {
         };
         match dimension {
             GeometryDimension::TwoD => {
-                app.world
-                    .add_component(listener, AudioListener2D::default());
+                app.world.add_component(listener, AudioListener2D::default());
                 app.world.add_component(source, AudioSource2D { settings });
             }
             GeometryDimension::ThreeD => {
-                app.world
-                    .add_component(listener, AudioListener3D::default());
+                app.world.add_component(listener, AudioListener3D::default());
                 app.world.add_component(source, AudioSource3D { settings });
             }
         }
-        Self {
-            app,
-            dimension,
-            source,
-        }
+        Self { app, dimension, source }
     }
 
     /// A collider partway along the ray from the listener to the source.
@@ -181,12 +171,7 @@ impl Scene {
 
     fn wall_named(&mut self, along: f32, reference: String) -> Entity {
         let wall = self.wall(along);
-        self.app.world.add_component(
-            wall,
-            AudioSurface {
-                material: reference,
-            },
-        );
+        self.app.world.add_component(wall, AudioSurface { material: reference });
         wall
     }
 
@@ -248,13 +233,7 @@ impl Playing {
     /// Run an update and measure the settled second half of a render.
     fn level(&mut self) -> f32 {
         self.scene.app.update();
-        let samples = self
-            .scene
-            .app
-            .world
-            .resource::<AudioState>()
-            .render(4_096)
-            .unwrap();
+        let samples = self.scene.app.world.resource::<AudioState>().render(4_096).unwrap();
         let tail = &samples[samples.len() / 2..];
         let energy: f32 = tail.iter().map(|sample| sample * sample).sum();
         (energy / tail.len() as f32).sqrt()
@@ -378,15 +357,8 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
         close(playing.loss(), blocked);
         close(playing.loss(), blocked);
         assert_eq!(
-            playing
-                .scene
-                .app
-                .world
-                .resource::<AudioState>()
-                .room_issues(),
-            [format!(
-                "surface material '{reference}': it could not be loaded"
-            )]
+            playing.scene.app.world.resource::<AudioState>().room_issues(),
+            [format!("surface material '{reference}': it could not be loaded")]
         );
 
         let mut scene = Scene::new(dimension);
@@ -399,23 +371,14 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
         });
         let version = Arc::downgrade(&material);
         banks
-            .insert(
-                bank,
-                "wall",
-                AudioBankAsset::SurfaceMaterial(reference, material),
-            )
+            .insert(bank, "wall", AudioBankAsset::SurfaceMaterial(reference, material))
             .unwrap();
         let wall = scene.wall_named(0.5, reference.to_string());
         let mut playing = scene.play(dc(), true);
         close(playing.loss(), params(THIN));
         close(playing.loss(), params(THIN));
         assert_eq!(
-            playing
-                .scene
-                .app
-                .world
-                .resource::<AudioState>()
-                .room_issues(),
+            playing.scene.app.world.resource::<AudioState>().room_issues(),
             [] as [String; 0]
         );
 
@@ -425,21 +388,12 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
         close(playing.loss(), params(THIN));
         assert!(banks.info(bank).unwrap().unloading);
         assert_eq!(
-            playing
-                .scene
-                .app
-                .world
-                .resource::<AudioState>()
-                .room_issues(),
+            playing.scene.app.world.resource::<AudioState>().room_issues(),
             [] as [String; 0]
         );
 
         // Once the wall names nothing, the unload finishes.
-        playing
-            .scene
-            .app
-            .world
-            .remove_component::<AudioSurface>(wall);
+        playing.scene.app.world.remove_component::<AudioSurface>(wall);
         close(playing.loss(), blocked);
         assert!(banks.info(bank).is_err(), "the bank unloaded");
         assert!(version.upgrade().is_none(), "nothing retains the material");
@@ -454,15 +408,8 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
         close(playing.loss(), blocked);
         close(playing.loss(), blocked);
         assert_eq!(
-            playing
-                .scene
-                .app
-                .world
-                .resource::<AudioState>()
-                .room_issues(),
-            [format!(
-                "surface material '{reference}': it could not be loaded"
-            )]
+            playing.scene.app.world.resource::<AudioState>().room_issues(),
+            [format!("surface material '{reference}': it could not be loaded")]
         );
     }
 }

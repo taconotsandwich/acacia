@@ -128,9 +128,7 @@ fn canonical_2d_feature_rank(id: &str) -> Option<u32> {
 fn canonical_feature_rank_in_context(id: &str, context: RendererContext) -> Option<u32> {
     match context {
         RendererContext::Renderer3D => canonical_feature_rank(id),
-        RendererContext::Renderer2D => {
-            canonical_2d_feature_rank(id).or_else(|| canonical_feature_rank(id))
-        }
+        RendererContext::Renderer2D => canonical_2d_feature_rank(id).or_else(|| canonical_feature_rank(id)),
     }
 }
 
@@ -149,11 +147,7 @@ pub(crate) fn canonical_insert_index(existing_ids: &[&str], new_rank: u32) -> us
     canonical_insert_index_in_context(existing_ids, new_rank, RendererContext::Renderer3D)
 }
 
-fn canonical_insert_index_in_context(
-    existing_ids: &[&str],
-    new_rank: u32,
-    context: RendererContext,
-) -> usize {
+fn canonical_insert_index_in_context(existing_ids: &[&str], new_rank: u32, context: RendererContext) -> usize {
     for (index, id) in existing_ids.iter().enumerate() {
         if let Some(rank) = canonical_feature_rank_in_context(id, context)
             && rank > new_rank
@@ -166,10 +160,7 @@ fn canonical_insert_index_in_context(
 
 /// Insert a plugin's `feature` into a 3D `pipeline` at its canonical position
 /// among the features already there, or at the end when it has none.
-pub fn insert_feature_in_canonical_order(
-    pipeline: &mut RenderPipeline,
-    feature: Box<dyn RenderFeature>,
-) {
+pub fn insert_feature_in_canonical_order(pipeline: &mut RenderPipeline, feature: Box<dyn RenderFeature>) {
     let index = match canonical_feature_rank(feature.id()) {
         Some(rank) => {
             let info = pipeline.feature_info();
@@ -296,11 +287,7 @@ where
     validate_renderer_asset_type(config)?;
     validate_sprites_host(config, pipeline)?;
 
-    let present_ids: Vec<String> = pipeline
-        .feature_info()
-        .iter()
-        .map(|f| f.id.to_string())
-        .collect();
+    let present_ids: Vec<String> = pipeline.feature_info().iter().map(|f| f.id.to_string()).collect();
 
     let mut ops = Vec::with_capacity(config.features.len());
     // Derive the construction context from the LIVE pipeline's shape, not the
@@ -337,9 +324,8 @@ where
             continue;
         }
 
-        let feature = build_feature(id, &feature_config.settings, context).map_err(|err| {
-            format!("authored renderer references {err}; it cannot be merged into the pipeline")
-        })?;
+        let feature = build_feature(id, &feature_config.settings, context)
+            .map_err(|err| format!("authored renderer references {err}; it cannot be merged into the pipeline"))?;
 
         if present {
             ops.push(MergeOp::Replace {
@@ -388,13 +374,9 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
                 // measured against the pipeline without it.
                 if let Some(rank) = rank {
                     let info = pipeline.feature_info();
-                    let existing_ids: Vec<&str> = info
-                        .iter()
-                        .map(|f| f.id)
-                        .filter(|existing| *existing != id)
-                        .collect();
-                    let target =
-                        canonical_replacement_index_in_context(&existing_ids, index, rank, context);
+                    let existing_ids: Vec<&str> =
+                        info.iter().map(|f| f.id).filter(|existing| *existing != id).collect();
+                    let target = canonical_replacement_index_in_context(&existing_ids, index, rank, context);
                     pipeline.move_feature(index, target);
                 }
                 pipeline.set_feature_enabled(&id, enabled);
@@ -413,8 +395,7 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
                     .expect("planned Replace target must still be present");
                 pipeline.remove_feature(&id);
                 let index = if let Some(rank) = rank {
-                    let existing_ids: Vec<&str> =
-                        pipeline.feature_info().iter().map(|f| f.id).collect();
+                    let existing_ids: Vec<&str> = pipeline.feature_info().iter().map(|f| f.id).collect();
                     canonical_replacement_index_in_context(&existing_ids, index, rank, context)
                 } else {
                     index.min(pipeline.feature_count())
@@ -429,8 +410,7 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
                 rank,
                 context,
             } => {
-                let existing_ids: Vec<&str> =
-                    pipeline.feature_info().iter().map(|f| f.id).collect();
+                let existing_ids: Vec<&str> = pipeline.feature_info().iter().map(|f| f.id).collect();
                 let index = canonical_insert_index_in_context(&existing_ids, rank, context);
                 pipeline.insert_feature(index, feature);
                 pipeline.set_feature_enabled(&id, enabled);

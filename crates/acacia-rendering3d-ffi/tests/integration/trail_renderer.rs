@@ -9,8 +9,7 @@ use acacia_rendering3d_ffi::trail_renderer::{
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{WorldScope, enter_world};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_core_commands,
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
@@ -74,14 +73,8 @@ fn set_min_vertex_distance() {
 #[test]
 fn set_widths_and_colors() {
     with_trail_entity(|_, entity| {
-        assert_eq!(
-            acacia_trail_renderer3d_set_start_width(entity, 2.0),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_trail_renderer3d_set_end_width(entity, 0.5),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_trail_renderer3d_set_start_width(entity, 2.0), StatusCode::Ok);
+        assert_eq!(acacia_trail_renderer3d_set_end_width(entity, 0.5), StatusCode::Ok);
         assert_eq!(
             acacia_trail_renderer3d_set_start_color(entity, 1.0, 0.0, 0.0, 1.0),
             StatusCode::Ok
@@ -131,12 +124,7 @@ fn set_emitting() {
             StatusCode::InvalidArgument
         );
         let e = acacia_core::Entity::from(entity);
-        let emitting = scope.with_mut(|world| {
-            world
-                .get_component::<TrailRendererData>(e)
-                .unwrap()
-                .emitting
-        });
+        let emitting = scope.with_mut(|world| world.get_component::<TrailRendererData>(e).unwrap().emitting);
         assert!(!emitting);
     });
 }
@@ -152,16 +140,8 @@ fn deferred_emitting_flushes_without_immediate_world_write() {
         enter_deferred();
         begin_script_overlay();
 
-        assert_eq!(
-            acacia_trail_renderer3d_set_emitting(entity, 0),
-            StatusCode::Ok
-        );
-        let emitting = scope.with_mut(|world| {
-            world
-                .get_component::<TrailRendererData>(e)
-                .unwrap()
-                .emitting
-        });
+        assert_eq!(acacia_trail_renderer3d_set_emitting(entity, 0), StatusCode::Ok);
+        let emitting = scope.with_mut(|world| world.get_component::<TrailRendererData>(e).unwrap().emitting);
         assert!(emitting);
 
         end_script_overlay();
@@ -173,12 +153,7 @@ fn deferred_emitting_flushes_without_immediate_world_write() {
 
     let e = acacia_core::Entity::from(entity);
 
-    assert!(
-        !world
-            .get_component::<TrailRendererData>(e)
-            .unwrap()
-            .emitting
-    );
+    assert!(!world.get_component::<TrailRendererData>(e).unwrap().emitting);
 
     reset_dispatch_state();
 }

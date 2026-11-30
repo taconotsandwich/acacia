@@ -4,8 +4,8 @@
 //! where it is instead of pulling noise up.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, defaults, flush_non_finite,
-    input_samples, smoothing_coefficient, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, defaults, flush_non_finite, input_samples,
+    smoothing_coefficient, snapshot,
 };
 
 pub struct Normalize {
@@ -87,9 +87,7 @@ impl DspEffect for Normalize {
             snapshot::read(self.kind(), input)?;
         if !snapshot::parameters(&values, Self::PARAMS)
             || !(0.0..=1.0).contains(&coefficient)
-            || ![envelope, gain]
-                .iter()
-                .all(|value| value.is_finite() && *value >= 0.0)
+            || ![envelope, gain].iter().all(|value| value.is_finite() && *value >= 0.0)
         {
             return Err(DspSnapshotError::InvalidState);
         }
@@ -117,9 +115,7 @@ impl DspEffect for Normalize {
             self.recompute();
         }
         for frame in samples.chunks_exact_mut(channels) {
-            let level = frame
-                .iter()
-                .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+            let level = frame.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
             let gain = self.gain_for(level);
             for sample in frame {
                 *sample *= gain;

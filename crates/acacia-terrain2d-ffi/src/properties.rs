@@ -12,10 +12,7 @@ use crate::types::invalid;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_is_open_ended(
-    entity: FfiEntity,
-    out_value: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_is_open_ended(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
     get_property(entity, out_value, |terrain| u8::from(terrain.is_open_ended))
 }
 
@@ -33,10 +30,7 @@ pub extern "C" fn acacia_terrain2d_set_is_open_ended(entity: FfiEntity, value: u
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_spline_detail(
-    entity: FfiEntity,
-    out_value: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_spline_detail(entity: FfiEntity, out_value: Out<'_, i32>) -> StatusCode {
     get_property(entity, out_value, |terrain| terrain.spline_detail as i32)
 }
 
@@ -60,10 +54,7 @@ pub extern "C" fn acacia_terrain2d_get_corner_angle_threshold(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_set_corner_angle_threshold(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_set_corner_angle_threshold(entity: FfiEntity, value: f32) -> StatusCode {
     mutate(entity, move |terrain| {
         terrain.corner_angle_threshold = value;
         Ok(())
@@ -72,19 +63,13 @@ pub extern "C" fn acacia_terrain2d_set_corner_angle_threshold(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_fill_pixels_per_unit(
-    entity: FfiEntity,
-    out_value: Out<'_, f32>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_fill_pixels_per_unit(entity: FfiEntity, out_value: Out<'_, f32>) -> StatusCode {
     get_property(entity, out_value, |terrain| terrain.fill_pixels_per_unit)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_set_fill_pixels_per_unit(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_set_fill_pixels_per_unit(entity: FfiEntity, value: f32) -> StatusCode {
     mutate(entity, move |terrain| {
         terrain.fill_pixels_per_unit = value;
         Ok(())
@@ -93,13 +78,8 @@ pub extern "C" fn acacia_terrain2d_set_fill_pixels_per_unit(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_world_space_uv(
-    entity: FfiEntity,
-    out_value: Out<'_, u8>,
-) -> StatusCode {
-    get_property(entity, out_value, |terrain| {
-        u8::from(terrain.world_space_uv)
-    })
+pub extern "C" fn acacia_terrain2d_get_world_space_uv(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
+    get_property(entity, out_value, |terrain| u8::from(terrain.world_space_uv))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -116,10 +96,7 @@ pub extern "C" fn acacia_terrain2d_set_world_space_uv(entity: FfiEntity, value: 
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_stretch_uv(
-    entity: FfiEntity,
-    out_value: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_stretch_uv(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
     get_property(entity, out_value, |terrain| u8::from(terrain.stretch_uv))
 }
 
@@ -137,10 +114,7 @@ pub extern "C" fn acacia_terrain2d_set_stretch_uv(entity: FfiEntity, value: u8) 
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_sort_layer(
-    entity: FfiEntity,
-    out_value: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_sort_layer(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
     get_property(entity, out_value, |terrain| terrain.sort_layer)
 }
 
@@ -155,10 +129,7 @@ pub extern "C" fn acacia_terrain2d_set_sort_layer(entity: FfiEntity, value: u8) 
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_sort_order(
-    entity: FfiEntity,
-    out_value: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_sort_order(entity: FfiEntity, out_value: Out<'_, i32>) -> StatusCode {
     get_property(entity, out_value, |terrain| i32::from(terrain.sort_order))
 }
 
@@ -176,13 +147,8 @@ pub extern "C" fn acacia_terrain2d_set_sort_order(entity: FfiEntity, value: i32)
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_update_collider(
-    entity: FfiEntity,
-    out_value: Out<'_, u8>,
-) -> StatusCode {
-    get_property(entity, out_value, |terrain| {
-        u8::from(terrain.update_collider)
-    })
+pub extern "C" fn acacia_terrain2d_get_update_collider(entity: FfiEntity, out_value: Out<'_, u8>) -> StatusCode {
+    get_property(entity, out_value, |terrain| u8::from(terrain.update_collider))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -199,19 +165,13 @@ pub extern "C" fn acacia_terrain2d_set_update_collider(entity: FfiEntity, value:
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_collider_detail(
-    entity: FfiEntity,
-    out_value: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_collider_detail(entity: FfiEntity, out_value: Out<'_, i32>) -> StatusCode {
     get_property(entity, out_value, |terrain| terrain.collider_detail as i32)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_set_collider_detail(
-    entity: FfiEntity,
-    value: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_set_collider_detail(entity: FfiEntity, value: i32) -> StatusCode {
     mutate(entity, move |terrain| {
         terrain.collider_detail = u32::try_from(value).map_err(|_| TerrainError::Detail)?;
         Ok(())
@@ -220,19 +180,13 @@ pub extern "C" fn acacia_terrain2d_set_collider_detail(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_collider_offset(
-    entity: FfiEntity,
-    out_value: Out<'_, f32>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_collider_offset(entity: FfiEntity, out_value: Out<'_, f32>) -> StatusCode {
     get_property(entity, out_value, |terrain| terrain.collider_offset)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_set_collider_offset(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_set_collider_offset(entity: FfiEntity, value: f32) -> StatusCode {
     mutate(entity, move |terrain| {
         terrain.collider_offset = value;
         Ok(())
@@ -241,13 +195,8 @@ pub extern "C" fn acacia_terrain2d_set_collider_offset(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_profile(
-    entity: FfiEntity,
-    out_value: IdOut<'_>,
-) -> StatusCode {
-    get_property(entity, out_value, |terrain| {
-        *terrain.profile.id().uuid().as_bytes()
-    })
+pub extern "C" fn acacia_terrain2d_get_profile(entity: FfiEntity, out_value: IdOut<'_>) -> StatusCode {
+    get_property(entity, out_value, |terrain| *terrain.profile.id().uuid().as_bytes())
 }
 
 /// A nil UUID removes the profile.
@@ -267,10 +216,7 @@ pub extern "C" fn acacia_terrain2d_set_profile(entity: FfiEntity, value: IdIn<'_
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_get_color(
-    entity: FfiEntity,
-    out_value: Out<'_, FfiColor>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_get_color(entity: FfiEntity, out_value: Out<'_, FfiColor>) -> StatusCode {
     get_property(entity, out_value, |terrain| {
         let [r, g, b, a] = terrain.color;
         FfiColor { r, g, b, a }
@@ -279,10 +225,7 @@ pub extern "C" fn acacia_terrain2d_get_color(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain2d_set_color(
-    entity: FfiEntity,
-    value: In<'_, FfiColor>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain2d_set_color(entity: FfiEntity, value: In<'_, FfiColor>) -> StatusCode {
     let value = match required(value) {
         Ok(value) => *value,
         Err(err) => return report("value", err),

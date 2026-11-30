@@ -1,15 +1,12 @@
 //! Reads one animator into the form an inspector shows.
 
 use acacia_core::AssetId;
-use acacia_core::playback::{
-    PlaybackContribution, PlaybackEntry, PlaybackHandle, PlaybackPhase, PlaybackRow,
-};
+use acacia_core::playback::{PlaybackContribution, PlaybackEntry, PlaybackHandle, PlaybackPhase, PlaybackRow};
 use acacia_loader::AssetServer;
 
 use super::{
-    ActiveNode, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph, ChannelInspection,
-    ClipContribution, MontageContribution, OutgoingContribution, ParameterInspection,
-    ParameterValue, TransitionInspection,
+    ActiveNode, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph, ChannelInspection, ClipContribution,
+    MontageContribution, OutgoingContribution, ParameterInspection, ParameterValue, TransitionInspection,
 };
 use crate::components::Animator3D;
 use crate::debug::{AnimatorDebugSnapshot, PlaybackChannelDebug, TransitionDebug};
@@ -36,11 +33,7 @@ impl AnimatorInspection {
             server,
             previous,
         };
-        let mut playbacks: Vec<PlaybackRow> = animator
-            .playbacks()
-            .entries()
-            .map(|entry| reader.row(entry))
-            .collect();
+        let mut playbacks: Vec<PlaybackRow> = animator.playbacks().entries().map(|entry| reader.row(entry)).collect();
         if let Some(previous) = previous {
             playbacks.extend(animator.playbacks().reclaimed_since(&previous.playbacks));
         }
@@ -145,13 +138,8 @@ impl<'a> PlaybackReader<'a> {
 
     /// How far through its current section a montage is.
     fn section_progress(&self, instance: &MontageInstance) -> Option<f32> {
-        let montage = self
-            .server?
-            .get_handle::<Montage>(instance.montage_id)?
-            .get()?;
-        let section = montage
-            .sections
-            .get(usize::from(instance.current_section))?;
+        let montage = self.server?.get_handle::<Montage>(instance.montage_id)?.get()?;
+        let section = montage.sections.get(usize::from(instance.current_section))?;
         let length = section.clip_end - section.clip_start;
         (length > 0.0).then(|| ((instance.cursor - section.clip_start) / length).clamp(0.0, 1.0))
     }
@@ -170,14 +158,10 @@ impl<'a> PlaybackReader<'a> {
                 .iter()
                 .find_map(|command| match command {
                     ChannelCommand::PlayNow {
-                        handle: queued,
-                        state,
-                        ..
+                        handle: queued, state, ..
                     }
                     | ChannelCommand::Then {
-                        handle: queued,
-                        state,
-                        ..
+                        handle: queued, state, ..
                     } if *queued == handle => Some(*state),
                     _ => None,
                 })
@@ -249,9 +233,7 @@ impl<'a> PlaybackReader<'a> {
             .iter()
             .enumerate()
             .find_map(|(index, node)| match node {
-                GraphNode::PlaybackChannel { id, states, .. } if *id == channel => {
-                    Some((index, states.as_slice()))
-                }
+                GraphNode::PlaybackChannel { id, states, .. } if *id == channel => Some((index, states.as_slice())),
                 _ => None,
             })
     }
@@ -313,9 +295,7 @@ impl<'a> PlaybackReader<'a> {
                 .map(|row| OutgoingContribution {
                     handle: row.handle,
                     asset: row.asset,
-                    weight: self
-                        .montage_instance(row.handle)
-                        .map(|instance| instance.blend_weight),
+                    weight: self.montage_instance(row.handle).map(|instance| instance.blend_weight),
                 })
                 .collect(),
             transitions: self.transitions(),
@@ -464,12 +444,9 @@ fn pass_progress(normalized: f32) -> f32 {
 /// Whether the state's nodes ran: a frozen pose stands in for the state a
 /// transition leaves, which has stopped.
 fn channel_runs(debug: &PlaybackChannelDebug, state: usize) -> bool {
-    let (target, frozen) = debug
-        .transition
-        .as_ref()
-        .map_or((None, false), |transition| {
-            (Some(usize::from(transition.target)), transition.frozen)
-        });
+    let (target, frozen) = debug.transition.as_ref().map_or((None, false), |transition| {
+        (Some(usize::from(transition.target)), transition.frozen)
+    });
     target == Some(state) || (usize::from(debug.state) == state && !frozen)
 }
 
@@ -479,10 +456,7 @@ fn state_name(states: &[State], state: u16) -> String {
         .map_or_else(String::new, |state| state.name.clone())
 }
 
-fn parameter_values(
-    layout: &ParameterLayout,
-    values: &AnimationParameters,
-) -> Vec<ParameterInspection> {
+fn parameter_values(layout: &ParameterLayout, values: &AnimationParameters) -> Vec<ParameterInspection> {
     fn read<T: Copy>(
         out: &mut Vec<ParameterInspection>,
         names: &std::collections::HashMap<String, u16>,
@@ -499,24 +473,9 @@ fn parameter_values(
         }
     }
     let mut out = Vec::new();
-    read(
-        &mut out,
-        &layout.float_names,
-        &values.floats,
-        ParameterValue::Float,
-    );
-    read(
-        &mut out,
-        &layout.bool_names,
-        &values.bools,
-        ParameterValue::Bool,
-    );
-    read(
-        &mut out,
-        &layout.int_names,
-        &values.ints,
-        ParameterValue::Int,
-    );
+    read(&mut out, &layout.float_names, &values.floats, ParameterValue::Float);
+    read(&mut out, &layout.bool_names, &values.bools, ParameterValue::Bool);
+    read(&mut out, &layout.int_names, &values.ints, ParameterValue::Int);
     read(
         &mut out,
         &layout.trigger_names,

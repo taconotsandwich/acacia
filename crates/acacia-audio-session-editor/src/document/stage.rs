@@ -16,9 +16,7 @@ pub fn document_table<D: Serialize + ?Sized>(document: &D) -> Result<Table, Stri
 
 /// `source` with the difference between `before` and `after` applied.
 pub fn merge_document(source: &str, before: &Table, after: &Table) -> Result<String, String> {
-    let mut document = source
-        .parse::<DocumentMut>()
-        .map_err(|error| error.to_string())?;
+    let mut document = source.parse::<DocumentMut>().map_err(|error| error.to_string())?;
     merge_table(document.as_table_mut(), before, after);
     Ok(document.to_string())
 }
@@ -36,11 +34,9 @@ fn merge_table(target: &mut toml_edit::Table, before: &Table, after: &Table) {
             (Some(Value::Table(previous)), Value::Table(next), Some(Item::Table(table))) => {
                 merge_table(table, previous, next);
             }
-            (
-                Some(Value::Array(previous)),
-                Value::Array(next),
-                Some(Item::ArrayOfTables(tables)),
-            ) if !next.is_empty() && next.iter().all(Value::is_table) => {
+            (Some(Value::Array(previous)), Value::Array(next), Some(Item::ArrayOfTables(tables)))
+                if !next.is_empty() && next.iter().all(Value::is_table) =>
+            {
                 merge_tables(tables, previous, next);
             }
             (_, value, Some(Item::Value(existing))) => {
@@ -91,13 +87,8 @@ fn edit_value(value: &Value) -> toml_edit::Value {
         Value::Integer(number) => (*number).into(),
         Value::Float(number) => (*number).into(),
         Value::Boolean(flag) => (*flag).into(),
-        Value::Datetime(when) => when
-            .to_string()
-            .parse()
-            .unwrap_or_else(|_| when.to_string().into()),
-        Value::Array(items) => {
-            toml_edit::Value::Array(items.iter().map(edit_value).collect::<toml_edit::Array>())
-        }
+        Value::Datetime(when) => when.to_string().parse().unwrap_or_else(|_| when.to_string().into()),
+        Value::Array(items) => toml_edit::Value::Array(items.iter().map(edit_value).collect::<toml_edit::Array>()),
         Value::Table(fields) => toml_edit::Value::InlineTable(
             fields
                 .iter()

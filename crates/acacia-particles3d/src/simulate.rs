@@ -7,8 +7,8 @@ use acacia_physics3d::PhysicsWorld3D;
 use acacia_render3d::Camera3D;
 use acacia_vfx::VfxBudget;
 use acacia_vfx::unstable::component_kit::{
-    CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent,
-    SimulationInputs, SimulationResources, simulate_particle_system,
+    CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs,
+    SimulationResources, simulate_particle_system,
 };
 use glam::Vec3;
 
@@ -50,14 +50,8 @@ type Camera3dInputs<'w> = (
 /// Reads the active [`Camera3D`] for each emitter's LOD distance and frustum
 /// visibility; with no camera in the world every emitter simulates at full LOD
 /// and is never culled.
-pub(crate) fn particle_simulate_3d<
-    C: ParticleSystemComponent<Vec = Vec3, Events = ParticleEvents3D>,
->(
-    mut emitters: Query<
-        '_,
-        (Entity, &'static mut C, Option<&'static GlobalTransform3D>),
-        IncludeInactive,
-    >,
+pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3, Events = ParticleEvents3D>>(
+    mut emitters: Query<'_, (Entity, &'static mut C, Option<&'static GlobalTransform3D>), IncludeInactive>,
     (cameras, exclusive): Camera3dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
@@ -71,9 +65,7 @@ pub(crate) fn particle_simulate_3d<
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     #[cfg(feature = "physics-3d")]
-    let collision_provider = physics
-        .as_ref()
-        .map(|world| PhysicsCollisionProvider3D { world });
+    let collision_provider = physics.as_ref().map(|world| PhysicsCollisionProvider3D { world });
     #[cfg(feature = "physics-3d")]
     let collision_provider = collision_provider
         .as_ref()
@@ -95,9 +87,7 @@ pub(crate) fn particle_simulate_3d<
         CameraView3D::resolve(
             cameras
                 .iter()
-                .filter(|(entity, _, _)| {
-                    acacia_render3d::ExclusiveCamera3D::admits(exclusive.as_deref(), *entity)
-                })
+                .filter(|(entity, _, _)| acacia_render3d::ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
                 .map(|(_, camera, transform)| (camera, transform)),
         )
     });

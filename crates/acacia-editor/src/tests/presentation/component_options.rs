@@ -7,24 +7,20 @@ fn component_picker_keeps_all_attachable_components_in_a_category() {
     state.select_node("node-1");
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     for name in ["Health", "Inventory", "Movement"] {
-        manifest
-            .components
-            .push(acacia_api_desc::component_descriptor!(
-                acacia_api_desc::DescriptorKey::new(format!("game.{name}")).unwrap(),
-                name,
-                name,
-                ComponentCategory::Core,
-                acacia_api_desc::ComponentClassification::authoring(),
-                acacia_api_desc::ComponentDimension::Any,
-            ));
+        manifest.components.push(acacia_api_desc::component_descriptor!(
+            acacia_api_desc::DescriptorKey::new(format!("game.{name}")).unwrap(),
+            name,
+            name,
+            ComponentCategory::Core,
+            acacia_api_desc::ComponentClassification::authoring(),
+            acacia_api_desc::ComponentDimension::Any,
+        ));
     }
     state.set_component_manifest(manifest);
     let snapshot = state.snapshot();
     let rows = component_options(&snapshot, "core");
     assert_eq!(
-        rows.iter()
-            .map(|row| row.value.as_str())
-            .collect::<Vec<_>>(),
+        rows.iter().map(|row| row.value.as_str()).collect::<Vec<_>>(),
         ["Health", "Inventory", "Movement"]
     );
 }
@@ -86,10 +82,7 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
     // descriptor category, as a native component's is.
     assert_eq!(rows[1].path.as_str(), "Script");
     assert_eq!(rows[1].value.as_str(), "Game.RealBehavior");
-    assert_eq!(
-        component_picker_message(&snapshot),
-        "No attachable components"
-    );
+    assert_eq!(component_picker_message(&snapshot), "No attachable components");
 }
 
 #[test]
@@ -140,10 +133,7 @@ fn component_picker_message_surfaces_manifest_errors_when_no_components_exist() 
     let mut state = crate::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
-    state.set_script_behavior_manifest(
-        Vec::new(),
-        Some("compiled script manifest was not found".to_string()),
-    );
+    state.set_script_behavior_manifest(Vec::new(), Some("compiled script manifest was not found".to_string()));
     let snapshot = state.snapshot();
 
     assert!(component_options(&snapshot, "").is_empty());
@@ -223,10 +213,7 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
     let snapshot = state.snapshot();
 
     assert!(!component_picker_needs_build(&snapshot));
-    assert_eq!(
-        component_picker_message(&snapshot),
-        "No attachable components"
-    );
+    assert_eq!(component_picker_message(&snapshot), "No attachable components");
 }
 
 /// The Add Component picker for a general node offers only `Any` components
@@ -235,17 +222,11 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
 #[test]
 fn component_options_for_general_node_offer_only_any_and_general() {
     use crate::state::{NodeDimension, ScriptDimension};
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey};
     use acacia_api_manifest::DescriptorManifest;
 
     let mut state = crate::state::EditorState::default();
-    state.set_nodes(vec![Node::new_with_dimension(
-        "logic",
-        "Logic",
-        NodeDimension::General,
-    )]);
+    state.set_nodes(vec![Node::new_with_dimension("logic", "Logic", NodeDimension::General)]);
     state.select_node("logic");
 
     let mk = |key: &str, name: &str, dim: ComponentDimension| {
@@ -262,11 +243,9 @@ fn component_options_for_general_node_offer_only_any_and_general() {
     manifest
         .components
         .push(mk("game.AnyThing", "AnyThing", ComponentDimension::Any));
-    manifest.components.push(mk(
-        "game.ThreeDThing",
-        "ThreeDThing",
-        ComponentDimension::Requires3D,
-    ));
+    manifest
+        .components
+        .push(mk("game.ThreeDThing", "ThreeDThing", ComponentDimension::Requires3D));
     state.set_component_manifest(manifest);
 
     let general_script = ScriptBehaviorEntry::managed(
@@ -291,14 +270,8 @@ fn component_options_for_general_node_offer_only_any_and_general() {
     let rows = component_options(&snapshot, "");
     let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
 
-    assert!(
-        names.contains(&"AnyThing"),
-        "Any component is offered: {names:?}"
-    );
-    assert!(
-        names.contains(&"Manager"),
-        "general script is offered: {names:?}"
-    );
+    assert!(names.contains(&"AnyThing"), "Any component is offered: {names:?}");
+    assert!(names.contains(&"Manager"), "general script is offered: {names:?}");
     assert!(
         !names.contains(&"ThreeDThing"),
         "a Requires3D component must not be offered on a general node: {names:?}"
@@ -338,10 +311,7 @@ fn component_options_never_offer_transforms_or_disabled() {
             .into_iter()
             .map(|row| row.value)
             .collect();
-        assert!(
-            !offered.is_empty(),
-            "{dimension:?} node is offered some component"
-        );
+        assert!(!offered.is_empty(), "{dimension:?} node is offered some component");
         for name in internal {
             assert!(
                 !offered.iter().any(|value| value == name),
@@ -382,11 +352,7 @@ fn component_options_show_the_script_descriptor_display_name() {
     let temp = tempfile::tempdir().unwrap();
     let scripts = temp.path().join("builds/editor/debug/scripts-native");
     std::fs::create_dir_all(&scripts).unwrap();
-    std::fs::write(
-        scripts.join("native_behavior_manifest.json"),
-        manifest.to_string(),
-    )
-    .unwrap();
+    std::fs::write(scripts.join("native_behavior_manifest.json"), manifest.to_string()).unwrap();
     let behaviors = crate::project::load_native_script_behaviors(temp.path()).unwrap();
 
     let mut state = crate::state::EditorState::default();
@@ -427,12 +393,7 @@ fn placed(
 }
 
 /// A managed script whose descriptor sits at `display` in `category`.
-fn placed_script(
-    full_name: &str,
-    display: &str,
-    category: ComponentCategory,
-    order: i32,
-) -> ScriptBehaviorEntry {
+fn placed_script(full_name: &str, display: &str, category: ComponentCategory, order: i32) -> ScriptBehaviorEntry {
     let simple = full_name.rsplit('.').next().unwrap();
     let mut entry = ScriptBehaviorEntry::managed(
         full_name.to_string(),
@@ -476,12 +437,7 @@ fn grouped_picker_state() -> crate::state::EditorState {
                 ComponentCategory::Custom("Gameplay".into()),
                 10,
             ),
-            placed_script(
-                "Game.Armor",
-                "Armor",
-                ComponentCategory::Custom("Gameplay".into()),
-                10,
-            ),
+            placed_script("Game.Armor", "Armor", ComponentCategory::Custom("Gameplay".into()), 10),
             placed_script(
                 "Game.Respawn",
                 "Respawn",
@@ -580,9 +536,7 @@ fn hidden_script_is_absent_from_picker_but_inspectable() {
         );
     }
 
-    state
-        .attach_script_to_node("node-1", "Game.Internal")
-        .unwrap();
+    state.attach_script_to_node("node-1", "Game.Internal").unwrap();
     let snapshot = state.snapshot();
     let section = snapshot
         .inspector_sections

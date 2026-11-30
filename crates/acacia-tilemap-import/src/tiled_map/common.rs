@@ -83,9 +83,7 @@ pub(super) fn decode_base64_tile_data(
     let raw = if encoding == "base64" {
         base64::engine::general_purpose::STANDARD.decode(data)?
     } else {
-        return Err(TiledParseError::Unsupported(format!(
-            "encoding: {encoding}"
-        )));
+        return Err(TiledParseError::Unsupported(format!("encoding: {encoding}")));
     };
 
     let bytes = match compression {
@@ -108,14 +106,11 @@ pub(super) fn decode_base64_tile_data(
         }
         "zstd" => {
             let mut out = Vec::new();
-            zstd::stream::copy_decode(raw.as_slice(), &mut out)
-                .map_err(|e| TiledParseError::Zstd(e.to_string()))?;
+            zstd::stream::copy_decode(raw.as_slice(), &mut out).map_err(|e| TiledParseError::Zstd(e.to_string()))?;
             out
         }
         other => {
-            return Err(TiledParseError::Unsupported(format!(
-                "compression: {other}"
-            )));
+            return Err(TiledParseError::Unsupported(format!("compression: {other}")));
         }
     };
 

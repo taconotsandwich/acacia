@@ -14,10 +14,7 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
     let replay_seed = tempfile::tempdir().unwrap();
     copy_dir_all(&threaded_project, replay_seed.path());
     let manifest = component_manifest_for_project(None).unwrap();
-    let session = isolated_session(
-        manifest.clone(),
-        threaded_temp.path().join("recent-projects.toml"),
-    );
+    let session = isolated_session(manifest.clone(), threaded_temp.path().join("recent-projects.toml"));
     let thread = SessionThread::spawn(move || session).unwrap();
     let driver = SessionDriver {
         handle: thread.handle(),
@@ -52,13 +49,11 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
 
     let node_id = driver.handle.read().snapshot.nodes[0].id.clone();
     let requests = [
-        EditorHostRequest::new(api::WORLD_SELECTION_SET)
-            .with_argument("node", node_id.clone().into()),
+        EditorHostRequest::new(api::WORLD_SELECTION_SET).with_argument("node", node_id.clone().into()),
         EditorHostRequest::new(api::WORLD_WORLD_NODES_RENAME)
             .with_argument("node", node_id.clone().into())
             .with_argument("name", "ThreadedRoot".into()),
-        EditorHostRequest::new(api::WORLD_WORLD_NODES_GET_NODE)
-            .with_argument("node", node_id.into()),
+        EditorHostRequest::new(api::WORLD_WORLD_NODES_GET_NODE).with_argument("node", node_id.into()),
         EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO),
         EditorHostRequest::new(api::WORLD_WORLD_NODES_GET_ROOT_NODES),
         EditorHostRequest::new(api::UNDO_EDITOR_UNDO_REDO),
@@ -67,8 +62,7 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
         EditorHostRequest::new(api::EDITOR_APPLICATION_ENTER_PLAY_MODE),
         EditorHostRequest::new(api::EDITOR_APPLICATION_PAUSE_PLAY_MODE),
         EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_MODE_STATE),
-        EditorHostRequest::new(api::EDITOR_APPLICATION_STEP_FRAME)
-            .with_argument("frames", 1_u64.into()),
+        EditorHostRequest::new(api::EDITOR_APPLICATION_STEP_FRAME).with_argument("frames", 1_u64.into()),
         EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_STATE_SNAPSHOT),
         EditorHostRequest::new(api::EDITOR_APPLICATION_EXIT_PLAY_MODE),
         EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_MODE_STATE),
@@ -82,10 +76,7 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
         };
         compare(request.clone(), request);
         if let Some(expected) = expected_play_state {
-            let status = driver
-                .handle
-                .with_session(|session| session.play_status())
-                .unwrap();
+            let status = driver.handle.with_session(|session| session.play_status()).unwrap();
             assert_eq!(status.state, expected);
             assert_eq!(status.backend_active, expected != PlaySessionState::Stopped);
             assert_eq!(driver.handle.read().snapshot.play_session_state, expected);

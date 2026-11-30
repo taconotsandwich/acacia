@@ -31,10 +31,7 @@ fn a_calculation_parses_to_a_tree_that_says_what_binds_to_what() {
         tree("calc(1px + 2px * 3)"),
         Expression::Sum(
             leaf(Value::Px(1.0)),
-            Box::new(Expression::Product(
-                leaf(Value::Px(2.0)),
-                leaf(Value::Number(3.0))
-            ))
+            Box::new(Expression::Product(leaf(Value::Px(2.0)), leaf(Value::Number(3.0))))
         ),
         "`*` binds tighter than `+`, so the product is the right hand term"
     );
@@ -120,10 +117,7 @@ fn a_result_that_is_not_finite_has_no_value() {
         Err(MathError::NotFinite),
         "an overflow is caught at the node that overflows"
     );
-    assert_eq!(
-        value("calc(3e38px * 10 - 3e38px * 10)"),
-        Err(MathError::NotFinite)
-    );
+    assert_eq!(value("calc(3e38px * 10 - 3e38px * 10)"), Err(MathError::NotFinite));
 }
 
 #[test]
@@ -160,10 +154,7 @@ fn the_arguments_of_one_function_share_a_dimension() {
 
 #[test]
 fn math_functions_nest_as_terms() {
-    assert_eq!(
-        value("calc(min(4px, 2px) + max(1px, 3px) * 2)"),
-        Ok(Value::Px(8.0))
-    );
+    assert_eq!(value("calc(min(4px, 2px) + max(1px, 3px) * 2)"), Ok(Value::Px(8.0)));
     assert_eq!(value("calc(calc(1px + 1px) * 3)"), Ok(Value::Px(6.0)));
     assert_eq!(value("min(calc(2px * 3), 4px)"), Ok(Value::Px(4.0)));
 }
@@ -177,10 +168,7 @@ fn whitespace_is_part_of_the_plus_and_minus_operators() {
     );
     assert!(!parses("calc(10px- 5px)"));
     assert!(!parses("calc(10px+5px)"));
-    assert!(
-        parses("calc(10px*2)"),
-        "`*` and `/` need no whitespace around them"
-    );
+    assert!(parses("calc(10px*2)"), "`*` and `/` need no whitespace around them");
     assert_eq!(
         value("calc(10px - -5px)"),
         Ok(Value::Px(15.0)),
@@ -217,10 +205,7 @@ fn only_the_four_math_functions_are_math() {
     assert!(!parses("mod(10px, 3px)"));
     assert!(!parses("var(--x)"));
     assert!(!parses("10px"));
-    assert!(
-        parses("CALC(1px + 1px)"),
-        "function names are ASCII case insensitive"
-    );
+    assert!(parses("CALC(1px + 1px)"), "function names are ASCII case insensitive");
 }
 
 #[test]

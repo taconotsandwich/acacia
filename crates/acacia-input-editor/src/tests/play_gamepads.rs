@@ -41,11 +41,7 @@ impl Pad {
     }
 
     fn disconnect(&self, pad: u32) {
-        self.state
-            .lock()
-            .unwrap()
-            .devices
-            .retain(|device| device.id.0 != pad);
+        self.state.lock().unwrap().devices.retain(|device| device.id.0 != pad);
     }
 
     fn button(&self, pad: u32, button: &str, pressed: bool) {
@@ -57,15 +53,11 @@ impl Pad {
     }
 
     fn push(&self, pad: u32, control: &str, value: ActionValue) {
-        self.state
-            .lock()
-            .unwrap()
-            .events
-            .push(acacia_input::QueuedInputEvent {
-                device_id: acacia_input::DeviceId(pad),
-                control_path: format!("Gamepad/{control}").into(),
-                value,
-            });
+        self.state.lock().unwrap().events.push(acacia_input::QueuedInputEvent {
+            device_id: acacia_input::DeviceId(pad),
+            control_path: format!("Gamepad/{control}").into(),
+            value,
+        });
     }
 }
 
@@ -97,11 +89,7 @@ fn gamepad_inputs(inputs: &Mutex<Vec<PlayInput>>) -> Vec<(u32, String, PlayGamep
         .unwrap()
         .iter()
         .filter_map(|input| match input {
-            PlayInput::Gamepad {
-                pad,
-                control,
-                value,
-            } => Some((*pad, control.clone(), *value)),
+            PlayInput::Gamepad { pad, control, value } => Some((*pad, control.clone(), *value)),
             _ => None,
         })
         .collect()
@@ -148,11 +136,7 @@ fn playing_with_a_pad() -> (Rc<EditorServices>, Pad, Arc<Mutex<Vec<PlayInput>>>)
     let services = services_for_session(session(Backend::default()));
     let backend = Backend::default();
     let inputs = backend.inputs();
-    services
-        .session()
-        .borrow_mut()
-        .install_play_backend(backend)
-        .unwrap();
+    services.session().borrow_mut().install_play_backend(backend).unwrap();
     let pad = Pad::default();
     pad.connect(100);
     services.read_play_input(Box::new(PlayGamepads::new(Box::new(pad.clone()))));

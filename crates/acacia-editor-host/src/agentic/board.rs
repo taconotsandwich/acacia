@@ -58,10 +58,8 @@ fn active_jobs(snapshot: &EditorPanelSnapshot) -> usize {
         .jobs
         .iter()
         .filter(|job| {
-            matches!(
-                job.status,
-                EditorJobStatus::Queued | EditorJobStatus::Running
-            ) && job.kind != EditorJobKind::Custom("Agentic".into())
+            matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running)
+                && job.kind != EditorJobKind::Custom("Agentic".into())
         })
         .count()
 }
@@ -81,12 +79,7 @@ impl Board {
 
     /// Run `operation` on the session thread, reporting it when it holds the
     /// thread too long, so an agent can tell which call stalled the session.
-    pub(crate) fn timed<T>(
-        &self,
-        job: Option<&str>,
-        operation: &str,
-        run: impl FnOnce() -> T,
-    ) -> T {
+    pub(crate) fn timed<T>(&self, job: Option<&str>, operation: &str, run: impl FnOnce() -> T) -> T {
         let started = now();
         let value = run();
         let elapsed = now().duration_since(started);
@@ -159,13 +152,7 @@ impl Board {
     }
 
     /// Keep the whole of a result too large to hand back, when the project can.
-    pub(super) fn spill(
-        &self,
-        job: &str,
-        part: u64,
-        text: &str,
-        project: Option<&Path>,
-    ) -> Option<String> {
+    pub(super) fn spill(&self, job: &str, part: u64, text: &str, project: Option<&Path>) -> Option<String> {
         self.with_store(project?, |store| store.write_artifact(job, part, text))
             .inspect_err(|error| {
                 tracing::warn!(%error, job, "Cannot keep the whole of an editor job's result");
@@ -175,20 +162,13 @@ impl Board {
 
     pub(super) fn forget(&self, id: &str) {
         self.jobs().remove(id);
-        if let Some(store) = self
-            .store
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-        {
+        if let Some(store) = self.store.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
             store.remove(id);
         }
     }
 
     pub(super) fn cancel_requested(&self, id: &str) -> bool {
-        self.jobs()
-            .get(id)
-            .is_some_and(|job| job.cancellation_requested)
+        self.jobs().get(id).is_some_and(|job| job.cancellation_requested)
     }
 
     /// Ask for a job to stop. Answers with the job's state: it stops at its next
@@ -213,17 +193,11 @@ impl Board {
             None => project
                 .and_then(|project| job_store::read(project, id))
                 .map(|job| json!(job))
-                .ok_or_else(|| {
-                    AgenticError::new("missing_job", "This session no longer retains that job")
-                }),
+                .ok_or_else(|| AgenticError::new("missing_job", "This session no longer retains that job")),
         }
     }
 
-    pub(super) fn observe(
-        &self,
-        args: ObserveArguments,
-        project: Option<&Path>,
-    ) -> Result<Value, AgenticError> {
+    pub(super) fn observe(&self, args: ObserveArguments, project: Option<&Path>) -> Result<Value, AgenticError> {
         let job = args
             .job_id
             .as_deref()
@@ -287,32 +261,21 @@ impl Board {
 
     /// A client asked for something, so the session is in use.
     pub(crate) fn touch(&self) {
-        *self
-            .last_request
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+        *self.last_request.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
     }
 
     /// How long the session has gone with no request and no work under way,
     /// counted from when it was first asked if it has never had either.
     pub(crate) fn idle_for(&self, snapshot: &EditorPanelSnapshot) -> Duration {
-        let busy =
-            active_jobs(snapshot) > 0 || self.jobs().values().any(|job| !job.status.is_terminal());
-        let mut last = self
-            .last_request
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let busy = active_jobs(snapshot) > 0 || self.jobs().values().any(|job| !job.status.is_terminal());
+        let mut last = self.last_request.lock().unwrap_or_else(PoisonError::into_inner);
         if busy {
             *last = Some(Instant::now());
         }
         last.get_or_insert_with(Instant::now).elapsed()
     }
 
-    pub(super) fn validate_target(
-        &self,
-        project: Option<&Path>,
-        target: &SessionTarget,
-    ) -> Result<(), String> {
+    pub(super) fn validate_target(&self, project: Option<&Path>, target: &SessionTarget) -> Result<(), String> {
         if target.session != self.events().id() || target.mode != self.mode() {
             return Err("The selected editor session changed; reconnect explicitly".into());
         }

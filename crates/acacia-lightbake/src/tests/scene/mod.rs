@@ -22,10 +22,7 @@ fn rejects_materials_that_would_create_or_hide_energy() {
             ..grey()
         },
     ] {
-        assert_eq!(
-            scene.add_material(material),
-            Err(BakeSceneError::InvalidMaterial)
-        );
+        assert_eq!(scene.add_material(material), Err(BakeSceneError::InvalidMaterial));
     }
     assert!(scene.add_material(BakeMaterial::diffuse(Vec3::ONE)).is_ok());
 }

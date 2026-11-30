@@ -11,8 +11,8 @@ use acacia_loader::Handle;
 use acacia_physics3d::{BodyType3D, Collider3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_tilemap::tilemap3d::{
-    CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource,
-    TilePart3D, Tilemap3D, TilemapPlugin3D, Tileset3D,
+    CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
+    TilemapPlugin3D, Tileset3D,
 };
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
@@ -90,10 +90,7 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
     for x in -1..=1 {
         for z in -1..=1 {
             tilemap
-                .set_tile(
-                    IVec3::new(x, 0, z),
-                    TileCell3D::new(0, CellOrientation::IDENTITY),
-                )
+                .set_tile(IVec3::new(x, 0, z), TileCell3D::new(0, CellOrientation::IDENTITY))
                 .unwrap();
         }
     }
@@ -137,8 +134,5 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
         app.update();
     }
     let fallen = height(&app, ball);
-    assert!(
-        fallen < 0.0,
-        "the ball falls through the erased cell, y = {fallen}"
-    );
+    assert!(fallen < 0.0, "the ball falls through the erased cell, y = {fallen}");
 }

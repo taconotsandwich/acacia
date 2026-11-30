@@ -13,10 +13,7 @@ impl PersistenceBackend for MemoryBackend {
     }
 
     fn write(&self, key: &str, data: &[u8]) -> Result<(), PersistenceError> {
-        self.data
-            .lock()
-            .unwrap()
-            .insert(key.to_string(), data.to_vec());
+        self.data.lock().unwrap().insert(key.to_string(), data.to_vec());
         Ok(())
     }
 
@@ -50,30 +47,17 @@ fn protected_backend_round_trips_encrypted_payload() {
     backend.write("options.bin", b"plain").unwrap();
     let stored = backend.inner().data.lock().unwrap()["options.bin"].clone();
     assert_ne!(stored, b"plain");
-    assert_eq!(
-        backend.read("options.bin").unwrap(),
-        Some(b"plain".to_vec())
-    );
+    assert_eq!(backend.read("options.bin").unwrap(), Some(b"plain".to_vec()));
 }
 
 #[test]
 fn protected_backend_rejects_tampered_payload() {
-    let protection = PersistenceProtection::new(
-        PersistenceEncryption::None,
-        PersistenceIntegrity::HmacSha256,
-        b"secret",
-    )
-    .unwrap();
+    let protection =
+        PersistenceProtection::new(PersistenceEncryption::None, PersistenceIntegrity::HmacSha256, b"secret").unwrap();
     let backend = ProtectedBackend::new(MemoryBackend::default(), protection);
 
     backend.write("options.bin", b"plain").unwrap();
-    backend
-        .inner()
-        .data
-        .lock()
-        .unwrap()
-        .get_mut("options.bin")
-        .unwrap()[10] ^= 0xFF;
+    backend.inner().data.lock().unwrap().get_mut("options.bin").unwrap()[10] ^= 0xFF;
 
     let err = backend.read("options.bin").unwrap_err();
     assert!(matches!(err, PersistenceError::InvalidData(_)));

@@ -4,8 +4,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
-    UiPropertyId,
+    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
 };
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
 use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
@@ -92,10 +91,7 @@ pub fn publish(
     collections: &mut UiCollectionRows,
 ) {
     let (panel, shown) = rows(snapshot);
-    let rename = acacia_editor::presentation::rename::RenameSession::asset_element(
-        snapshot,
-        &panel.asset_id,
-    );
+    let rename = acacia_editor::presentation::rename::RenameSession::asset_element(snapshot, &panel.asset_id);
     let (held, target) = press.unwrap_or_default();
     let records = shown
         .iter()
@@ -107,9 +103,7 @@ pub fn publish(
             // takes them here.
             let named = !row.id.is_empty();
             let renaming = named && rename.is_some_and(|edit| edit.target == row.id);
-            let zone = target
-                .filter(|target| target.index == index)
-                .map(|target| target.zone);
+            let zone = target.filter(|target| target.index == index).map(|target| target.zone);
             let fill = if zone == Some(TreeDropZone::Inside) {
                 "drop-inside"
             } else if named && row.selected {
@@ -127,23 +121,11 @@ pub fn publish(
                 .text("indent", format!("depth-{}", row.depth.clamp(0, DEPTHS)))
                 .text("tone", if row.active { "" } else { "inactive" })
                 .text("tooltip", crate::browser::row_tooltip(row))
-                .text(
-                    "chevron-tooltip",
-                    if row.expanded { "Collapse" } else { "Expand" },
-                )
-                .text(
-                    "chevron",
-                    if row.expanded {
-                        "expanded"
-                    } else {
-                        "collapsed"
-                    },
-                )
+                .text("chevron-tooltip", if row.expanded { "Collapse" } else { "Expand" })
+                .text("chevron", if row.expanded { "expanded" } else { "collapsed" })
                 .text(
                     "rename-text",
-                    rename
-                        .filter(|_| renaming)
-                        .map_or("", |edit| edit.text.as_str()),
+                    rename.filter(|_| renaming).map_or("", |edit| edit.text.as_str()),
                 )
                 .flag("has-children", row.has_children)
                 .flag("label-visible", !renaming)
@@ -175,23 +157,16 @@ pub fn publish(
 
 pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
     match (event.authored_id(), event.payload()?) {
-        ("structure-filter", UiActionPayloadData::Value(_))
-            if event.changed() == Some(UiPropertyId::TEXT) =>
-        {
+        ("structure-filter", UiActionPayloadData::Value(_)) if event.changed() == Some(UiPropertyId::TEXT) => {
             let text = event.text()?.to_owned();
-            session.with_session(move |session| {
-                session.presentation_mut().asset_structure.filter = text
-            })?;
+            session.with_session(move |session| session.presentation_mut().asset_structure.filter = text)?;
         }
         // The chevron folds its row, as Slint's DisclosureChevron does.
         ("structure-disclosure", UiActionPayloadData::Pointer(pointer))
-            if event.what() == (UiEventId::Click, UiEventPhase::End)
-                && pointer.button == UiPointerButton::Primary =>
+            if event.what() == (UiEventId::Click, UiEventPhase::End) && pointer.button == UiPointerButton::Primary =>
         {
             let key = event.item_text_key()?.to_owned();
-            session.with_session(move |session| {
-                session.presentation_mut().asset_structure.toggle(&key)
-            })?;
+            session.with_session(move |session| session.presentation_mut().asset_structure.toggle(&key))?;
         }
         _ => return None,
     }
@@ -202,8 +177,7 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
 /// Slint's `FlatField` does: it puts back its bound text, which its own
 /// edits set.
 pub fn cancel(event: &UiActionEvent, commands: &mut UiPresentationCommands) -> bool {
-    let cancel = event.what() == (UiEventId::Submit, UiEventPhase::Cancel)
-        && event.authored_id() == "structure-filter";
+    let cancel = event.what() == (UiEventId::Submit, UiEventPhase::Cancel) && event.authored_id() == "structure-filter";
     if cancel {
         commands.clear_focus(event.window());
     }
@@ -212,11 +186,7 @@ pub fn cancel(event: &UiActionEvent, commands: &mut UiPresentationCommands) -> b
 
 /// The element a row key names: none for an element without an id.
 pub(crate) fn element(key: &str) -> &str {
-    if key.starts_with("unidentified:") {
-        ""
-    } else {
-        key
-    }
+    if key.starts_with("unidentified:") { "" } else { key }
 }
 
 fn row_key(index: usize, id: &str) -> String {

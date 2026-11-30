@@ -43,10 +43,7 @@ fn a_cancelled_video_import_leaves_no_destination_or_temporary_sibling() {
         .expect_err("cancellation interrupts the transcode");
 
     assert!(!output.exists(), "no destination artifact was published");
-    assert!(
-        !temporary.exists(),
-        "the pending output removed its temporary sibling"
-    );
+    assert!(!temporary.exists(), "the pending output removed its temporary sibling");
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

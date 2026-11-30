@@ -111,19 +111,13 @@ fn initialize_rebuilds_the_graph_only_after_a_change() {
     let mut world = World::new();
     let mut executor = PhaseExecutor::new();
     executor.add_system_to_set("first", Box::new(LoggingSystem::new("first", log.clone())));
-    executor.add_system_to_set(
-        "second",
-        Box::new(LoggingSystem::new("second", log.clone())),
-    );
+    executor.add_system_to_set("second", Box::new(LoggingSystem::new("second", log.clone())));
     executor.configure_set_order("first", "second");
     executor.initialize(&mut world);
     // The first node's dependents list is a fresh allocation in every build,
     // made while the previous graph is still alive.
     let graph_build = |executor: &PhaseExecutor| {
-        let graph = executor
-            .graph
-            .as_ref()
-            .expect("initialized executor has a graph");
+        let graph = executor.graph.as_ref().expect("initialized executor has a graph");
         graph.dependents(0).as_ptr()
     };
     let built = graph_build(&executor);

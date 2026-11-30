@@ -2,19 +2,13 @@
 //! rigidbody entry points read and write through.
 
 use acacia_physics3d::{BodyType3D, Rigidbody3D};
-use acacia_physics3d_ffi::conversions::{
-    body_type_from_ffi, body_type_to_ffi, rigidbody_from_ffi, rigidbody_to_ffi,
-};
+use acacia_physics3d_ffi::conversions::{body_type_from_ffi, body_type_to_ffi, rigidbody_from_ffi, rigidbody_to_ffi};
 use acacia_physics3d_ffi::ffi_types::FfiBodyType3D;
 use acacia_scripting_core::StatusCode;
 
 #[test]
 fn body_type_round_trip() {
-    for bt in [
-        BodyType3D::Dynamic,
-        BodyType3D::Kinematic,
-        BodyType3D::Static,
-    ] {
+    for bt in [BodyType3D::Dynamic, BodyType3D::Kinematic, BodyType3D::Static] {
         let ffi = body_type_to_ffi(bt);
         let back = body_type_from_ffi(ffi).unwrap();
         assert_eq!(bt, back);
@@ -62,23 +56,14 @@ fn rigidbody_no_mass_override_round_trip() {
 fn rigidbody_rejects_invalid_ffi_values() {
     let mut ffi = rigidbody_to_ffi(Rigidbody3D::default());
     ffi.gravity_scale = f32::NAN;
-    assert_eq!(
-        rigidbody_from_ffi(ffi).unwrap_err(),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(rigidbody_from_ffi(ffi).unwrap_err(), StatusCode::InvalidArgument);
 
     ffi = rigidbody_to_ffi(Rigidbody3D::default());
     ffi.has_mass_override = 1;
     ffi.mass_override = 0.0;
-    assert_eq!(
-        rigidbody_from_ffi(ffi).unwrap_err(),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(rigidbody_from_ffi(ffi).unwrap_err(), StatusCode::InvalidArgument);
 
     ffi = rigidbody_to_ffi(Rigidbody3D::default());
     ffi.body_type = FfiBodyType3D(255);
-    assert_eq!(
-        rigidbody_from_ffi(ffi).unwrap_err(),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(rigidbody_from_ffi(ffi).unwrap_err(), StatusCode::InvalidArgument);
 }

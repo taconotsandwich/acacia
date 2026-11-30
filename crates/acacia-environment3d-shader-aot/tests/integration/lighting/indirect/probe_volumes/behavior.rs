@@ -20,9 +20,7 @@ fn constant_data(color: Vec3, validity: f32, sky_visibility: f32) -> ProbeVolume
 fn behavior_key(index: usize) -> String {
     ProbeVolumeData::baked_path(
         std::path::Path::new(BEHAVIOR_SCENE),
-        format!("6d20fd8e-42db-4da9-8f55-{index:012x}")
-            .parse()
-            .unwrap(),
+        format!("6d20fd8e-42db-4da9-8f55-{index:012x}").parse().unwrap(),
     )
     .to_string_lossy()
     .into_owned()
@@ -31,23 +29,15 @@ fn behavior_key(index: usize) -> String {
 fn load_behavior_data(
     scene: &mut LitScene,
     data: &[ProbeVolumeData],
-) -> (
-    acacia_core::AssetId,
-    Vec<acacia_loader::Handle<ProbeVolumeData>>,
-) {
+) -> (acacia_core::AssetId, Vec<acacia_loader::Handle<ProbeVolumeData>>) {
     let keys: Vec<_> = (0..data.len()).map(behavior_key).collect();
     let payloads: Vec<_> = data
         .iter()
         .map(ProbeVolumeData::encode)
         .collect::<Result<_, _>>()
         .unwrap();
-    let (id, handles) = reflection_assets::packed_assets::<ProbeVolumeData>(
-        scene,
-        BEHAVIOR_SCENE,
-        &keys,
-        &payloads,
-        19,
-    );
+    let (id, handles) =
+        reflection_assets::packed_assets::<ProbeVolumeData>(scene, BEHAVIOR_SCENE, &keys, &payloads, 19);
     for (handle, expected) in handles.iter().zip(data) {
         assert_eq!(handle.get().as_deref(), Some(expected));
     }
@@ -70,9 +60,7 @@ fn attach_source(
             } else {
                 BEHAVIOR_SCENE.into()
             },
-            source_node: format!("6d20fd8e-42db-4da9-8f55-{index:012x}")
-                .parse()
-                .unwrap(),
+            source_node: format!("6d20fd8e-42db-4da9-8f55-{index:012x}").parse().unwrap(),
             instance_root: entity,
         },
     );
@@ -83,9 +71,7 @@ fn change_data(scene: &mut LitScene, entity: acacia_ecs::Entity, index: usize) {
         .world_mut()
         .get_component_mut::<NodeInstanceSource>(entity)
         .unwrap()
-        .source_node = format!("6d20fd8e-42db-4da9-8f55-{index:012x}")
-        .parse()
-        .unwrap();
+        .source_node = format!("6d20fd8e-42db-4da9-8f55-{index:012x}").parse().unwrap();
 }
 
 fn volume(priority: i32) -> ProbeVolume {
@@ -105,8 +91,7 @@ fn set_sky(scene: &mut LitScene, gpu: &GpuDevice, color: Vec3) {
         .unwrap_or_else(|| crate::lighting::fixture::reflection_sky(gpu, Vec3::ZERO));
     let mut sh = [[0.0f32; 4]; 9];
     sh[0] = color.extend(0.0).to_array();
-    gpu.write_buffer(&environment.sh, 0, bytemuck::cast_slice(&sh))
-        .unwrap();
+    gpu.write_buffer(&environment.sh, 0, bytemuck::cast_slice(&sh)).unwrap();
     environment.version = environment.version.wrapping_add(1);
     scene.world_mut().insert_resource(environment);
 }
@@ -160,18 +145,10 @@ fn check_blending(gpu: &GpuDevice, role: &str) {
         );
         change_data(&mut scene, a, 2);
         expect_diffuse(&mut scene, sky, "zero validity keeps ordinary sky");
-        let environment = scene
-            .world_mut()
-            .remove_resource::<EnvironmentLighting>()
-            .unwrap();
+        let environment = scene.world_mut().remove_resource::<EnvironmentLighting>().unwrap();
         expect_diffuse(&mut scene, Vec3::ZERO, "zero validity without sky is black");
         change_data(&mut scene, a, 0);
-        assert!(
-            scene
-                .world_mut()
-                .get_resource::<EnvironmentLighting>()
-                .is_none()
-        );
+        assert!(scene.world_mut().get_resource::<EnvironmentLighting>().is_none());
         expect_diffuse(&mut scene, red, "standalone volume without an environment");
         scene.world_mut().insert_resource(environment);
         change_data(&mut scene, a, 7);
@@ -214,16 +191,8 @@ fn check_blending(gpu: &GpuDevice, role: &str) {
             red * 0.25 + green * 0.75,
             "lower-priority remaining coverage",
         );
-        scene
-            .world_mut()
-            .get_component_mut::<ProbeVolume>(a)
-            .unwrap()
-            .priority = -1;
-        expect_diffuse(
-            &mut scene,
-            green,
-            "signed priorities reorder actual volume rows",
-        );
+        scene.world_mut().get_component_mut::<ProbeVolume>(a).unwrap().priority = -1;
+        expect_diffuse(&mut scene, green, "signed priorities reorder actual volume rows");
         scene.despawn(c);
         change_data(&mut scene, a, 1);
         expect_diffuse(
@@ -239,11 +208,7 @@ fn check_blending(gpu: &GpuDevice, role: &str) {
             "sky change updates visibility while baked static light stays fixed",
         );
         scene.despawn(a);
-        expect_diffuse(
-            &mut scene,
-            changed_sky,
-            "final removal restores ordinary sky",
-        );
+        expect_diffuse(&mut scene, changed_sky, "final removal restores ordinary sky");
     }
 }
 
@@ -298,11 +263,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             .collect();
         let normal = ProbeVolumeSample {
             l0: Vec3::new(0.4, 0.8, 1.2),
-            l1: [
-                Vec3::new(0.2, -0.1, 0.3),
-                Vec3::ZERO,
-                Vec3::new(0.5, 0.2, -0.2),
-            ],
+            l1: [Vec3::new(0.2, -0.1, 0.3), Vec3::ZERO, Vec3::new(0.5, 0.2, -0.2)],
             validity: 1.0,
             ..Default::default()
         };
@@ -334,8 +295,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             let frame = scene.render();
             for y in [12, 32, 52] {
                 for x in [16, 32, 48] {
-                    let point =
-                        crate::lighting::direct::scene::wall_point(x, y, frame.width, frame.height);
+                    let point = crate::lighting::direct::scene::wall_point(x, y, frame.width, frame.height);
                     let fraction = (point - Vec3::new(0.0, 0.0, z_shift) + Vec3::splat(2.0)) / 4.0;
                     assert!(fraction.min_element() > 0.0 && fraction.max_element() < 1.0);
                     let [fx, fy, fz] = fraction.to_array();
@@ -345,11 +305,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
                         Vec3::new(
                             1.0 + 2.0 * fx + 0.5 * fy + fz + 0.75 * fx * fy,
                             0.5 + 0.25 * fx + 1.5 * fy + 0.5 * fz + 0.5 * fy * fz,
-                            0.25 + 0.5 * fx
-                                + 0.75 * fy
-                                + 2.0 * fz
-                                + 0.25 * fx * fz
-                                + 0.5 * fx * fy * fz,
+                            0.25 + 0.5 * fx + 0.75 * fy + 2.0 * fz + 0.25 * fx * fz + 0.5 * fx * fy * fz,
                         ) + Vec3::new(0.3, 0.1, 0.2)
                     };
                     let got = frame.pixel(x, y);
@@ -362,10 +318,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
             }
         }
         {
-            let volume = scene
-                .world_mut()
-                .get_component_mut::<ProbeVolume>(entity)
-                .unwrap();
+            let volume = scene.world_mut().get_component_mut::<ProbeVolume>(entity).unwrap();
             volume.size = Vec3::new(2.0, 8.0, 8.0);
             volume.spacing = 8.0;
             volume.blend_distance = 1.0;
@@ -373,12 +326,7 @@ fn check_spatial(gpu: &GpuDevice, role: &str) {
         change_data(&mut scene, entity, 2);
         let frame = scene.render();
         for x in [16, 32, 63] {
-            let point = crate::lighting::direct::scene::wall_point(
-                x,
-                frame.height / 2,
-                frame.width,
-                frame.height,
-            );
+            let point = crate::lighting::direct::scene::wall_point(x, frame.height / 2, frame.width, frame.height);
             let coverage = (1.0 - point.x.abs()).clamp(0.0, 1.0);
             let physical = Vec3::new(0.0, 0.0, 2.0) * coverage + sky * (1.0 - coverage);
             assert!(

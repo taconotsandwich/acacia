@@ -34,16 +34,8 @@ fn observe_input(input: Res<InputResource>, mut observed: ResMut<ObservedInput>)
         .unwrap();
     observed.0.push(Sample {
         frame: input.frame,
-        down: [
-            keyboard.is_down(key),
-            pointer.is_down(mouse),
-            pad.is_down(south),
-        ],
-        held: [
-            keyboard.is_held(key),
-            pointer.is_held(mouse),
-            pad.is_held(south),
-        ],
+        down: [keyboard.is_down(key), pointer.is_down(mouse), pad.is_down(south)],
+        held: [keyboard.is_held(key), pointer.is_held(mouse), pad.is_held(south)],
         up: [keyboard.is_up(key), pointer.is_up(mouse), pad.is_up(south)],
         text: keyboard.text_this_frame().to_owned(),
         delta: pointer.delta,
@@ -59,13 +51,9 @@ fn play_input_edges_reach_game_systems_for_exactly_one_frame() {
         app.add_resource(ObservedInput::default());
         app.add_system(Phase::Update, observe_input);
         // Typed text reaches the game while a text session holds text input.
-        app.world
-            .resource_mut::<InputResource>()
-            .set_text_input_claimed(true);
+        app.world.resource_mut::<InputResource>().set_text_input_claimed(true);
     }
-    backend
-        .send_input(PlayInput::Keys(vec!["KeyA".into()]))
-        .unwrap();
+    backend.send_input(PlayInput::Keys(vec!["KeyA".into()])).unwrap();
     backend
         .send_input(PlayInput::Pointer {
             x: 10.0,
@@ -77,9 +65,7 @@ fn play_input_edges_reach_game_systems_for_exactly_one_frame() {
         .send_input(gamepad(7, "South", PlayGamepadValue::Button(true)))
         .unwrap();
     backend.send_input(PlayInput::Text("a".into())).unwrap();
-    backend
-        .send_input(PlayInput::Scroll { x: 0.0, y: 1.0 })
-        .unwrap();
+    backend.send_input(PlayInput::Scroll { x: 0.0, y: 1.0 }).unwrap();
     backend.step(1).unwrap();
     backend.step(2).unwrap();
     backend.send_input(PlayInput::Keys(Vec::new())).unwrap();
@@ -96,11 +82,7 @@ fn play_input_edges_reach_game_systems_for_exactly_one_frame() {
     backend.step(1).unwrap();
     backend.step(1).unwrap();
 
-    let observed = backend
-        .play_session()
-        .unwrap()
-        .world()
-        .resource::<ObservedInput>();
+    let observed = backend.play_session().unwrap().world().resource::<ObservedInput>();
     assert_eq!(
         observed.0,
         [

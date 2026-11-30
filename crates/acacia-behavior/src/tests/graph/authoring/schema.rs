@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, DiagnosticSeverity, GraphAssetValue, GraphDiagnostics,
-    GraphDocument, GraphElementId, GraphSchemaProvider, GraphValue, NodeId, PortId,
+    ConnectionDecision, ConnectionEnd, DiagnosticSeverity, GraphAssetValue, GraphDiagnostics, GraphDocument,
+    GraphElementId, GraphSchemaProvider, GraphValue, NodeId, PortId,
 };
 
 use super::super::keys::key_ref;
@@ -83,10 +83,7 @@ fn a_typed_task_kind_and_its_rows_come_from_the_manifest() {
     };
     assert_eq!(blank.asset, AssetId::NIL);
     assert_eq!(
-        blank
-            .expected
-            .as_ref()
-            .map(|expected| expected.key.as_str()),
+        blank.expected.as_ref().map(|expected| expected.key.as_str()),
         Some("BehaviorGraphAsset")
     );
 }
@@ -96,11 +93,7 @@ fn a_project_without_a_manifest_offers_no_typed_kinds() {
     let schema = BehaviorGraphSchema::new(BehaviorTaskCatalog::absent()).schema();
 
     assert!(schema.node_kind(&key_ref(STRIKE).key).is_none());
-    assert!(
-        schema
-            .node_kind(&key_ref(Keys::NODE_SEQUENCE).key)
-            .is_some()
-    );
+    assert!(schema.node_kind(&key_ref(Keys::NODE_SEQUENCE).key).is_some());
 }
 
 #[test]
@@ -128,9 +121,7 @@ fn tree_nodes_only_stand_in_trees_and_states_only_in_state_machines() {
 #[test]
 fn method_leaves_become_presets_of_plain_nodes_and_actions_do_not() {
     let schema = BehaviorGraphSchema::new(load_manifest(MANIFEST)).schema();
-    let preset = |name: &str| {
-        schema.node_kind(&key_ref(&format!("{}Game.Brain.{name}", Keys::LEAF_PRESET_PREFIX)).key)
-    };
+    let preset = |name: &str| schema.node_kind(&key_ref(&format!("{}Game.Brain.{name}", Keys::LEAF_PRESET_PREFIX)).key);
 
     let grounded = preset("IsGrounded").expect("a condition preset");
     let tree = schema
@@ -166,11 +157,7 @@ fn a_duplicate_or_unspellable_leaf_does_not_cost_the_whole_schema() {
     let schema = BehaviorGraphSchema::new(catalog).schema();
 
     schema.validate().expect("the schema is valid");
-    let presets = schema
-        .nodes
-        .iter()
-        .filter(|kind| kind.instance_kind.is_some())
-        .count();
+    let presets = schema.nodes.iter().filter(|kind| kind.instance_kind.is_some()).count();
     assert_eq!(presets, 1);
 }
 
@@ -212,8 +199,7 @@ fn a_transition_may_return_to_its_state_but_not_cross_state_machines() {
     let second = author.named(Keys::NODE_FSM, other_run, "Second");
     let c = author.initial_state(second, "C");
     let out = |author: &Author, node: NodeId| author.document.node(node).expect("node").ports[1].id;
-    let input =
-        |author: &Author, node: NodeId| author.document.node(node).expect("node").ports[0].id;
+    let input = |author: &Author, node: NodeId| author.document.node(node).expect("node").ports[0].id;
 
     assert!(matches!(
         decide(&author, a, out(&author, a), b, input(&author, b)),
@@ -239,11 +225,7 @@ fn a_graph_naming_an_absent_task_keeps_the_node_and_says_why() {
     let diagnostics = validate(without, &author.document);
 
     assert!(author.document.node(task).is_some());
-    assert!(
-        codes(&diagnostics, task)
-            .iter()
-            .any(|i| i == "behavior.task_absent")
-    );
+    assert!(codes(&diagnostics, task).iter().any(|i| i == "behavior.task_absent"));
     let message = &diagnostics
         .iter()
         .find(|diagnostic| diagnostic.code == "behavior.task_absent")
@@ -257,29 +239,17 @@ fn absent_and_broken_manifests_name_their_reason_on_the_node() {
     let (author, task) = typed_graph();
 
     let absent = validate(BehaviorTaskCatalog::absent(), &author.document);
-    assert!(
-        codes(&absent, task)
-            .iter()
-            .any(|i| i == "behavior.task_absent")
-    );
+    assert!(codes(&absent, task).iter().any(|i| i == "behavior.task_absent"));
     assert!(absent.iter().any(|d| d.message.contains("are built")));
 
     let broken = validate(load_manifest("{ not json"), &author.document);
-    assert!(
-        codes(&broken, task)
-            .iter()
-            .any(|i| i == "behavior.task_absent")
-    );
+    assert!(codes(&broken, task).iter().any(|i| i == "behavior.task_absent"));
     let document_level = broken
         .iter()
         .find(|diagnostic| diagnostic.code == "behavior.task_manifest_broken")
         .expect("the manifest is reported");
     assert_eq!(document_level.severity, DiagnosticSeverity::Error);
-    assert!(
-        document_level
-            .message
-            .contains("behavior_task_manifest.json")
-    );
+    assert!(document_level.message.contains("behavior_task_manifest.json"));
 }
 
 #[test]
@@ -299,10 +269,7 @@ fn a_known_task_passes_and_stale_values_are_reported_on_their_property() {
             .and_then(|diagnostic| diagnostic.property.as_ref())
             .map(|property| property.key.as_str().to_string())
     };
-    assert_eq!(
-        property("behavior.task_field_unknown"),
-        Some(field("Retired"))
-    );
+    assert_eq!(property("behavior.task_field_unknown"), Some(field("Retired")));
     assert_eq!(property("behavior.task_field_kind"), Some(field("Speed")));
 }
 
@@ -315,11 +282,7 @@ fn validation_reports_what_the_compiler_would() {
 
     let diagnostics = validate(load_manifest(MANIFEST), &author.document);
 
-    assert!(
-        codes(&diagnostics, fsm)
-            .iter()
-            .any(|i| i == "behavior.initial_state")
-    );
+    assert!(codes(&diagnostics, fsm).iter().any(|i| i == "behavior.initial_state"));
 }
 
 #[test]
@@ -356,10 +319,7 @@ fn a_sourced_field_declares_its_source_on_its_row() {
     );
     assert_eq!(source.filter.as_deref(), Some("float"));
     assert_eq!(
-        source
-            .filter_from
-            .as_ref()
-            .map(|key| key.as_str().to_string()),
+        source.filter_from.as_ref().map(|key| key.as_str().to_string()),
         Some(field("Channel"))
     );
     assert_eq!(row("Source").choice_source, None);

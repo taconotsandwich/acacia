@@ -3,15 +3,15 @@ use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::api::Color;
 use acacia_render::camera::Renderer2DId;
 use acacia_render::{
-    CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderCamera, CurrentRenderView,
-    InterleavedCameraJobs, RenderOutputDescriptor, RenderViewSpace,
+    CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs,
+    RenderOutputDescriptor, RenderViewSpace,
 };
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::*;
 use crate::camera_selection::{
-    ExclusiveCamera2D, Render2DView, RenderCamera2D, active_camera2d, active_render_camera2d,
-    camera2d_job, render2d_view,
+    ExclusiveCamera2D, Render2DView, RenderCamera2D, active_camera2d, active_render_camera2d, camera2d_job,
+    render2d_view,
 };
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::view_uniform::sprite_view_data;
@@ -22,10 +22,7 @@ fn world() -> World {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.insert_resource(ScreenSize {
-        width: 64,
-        height: 64,
-    });
+    world.insert_resource(ScreenSize { width: 64, height: 64 });
     world.insert_resource(PixelsPerUnit(1.0));
     world
 }
@@ -62,15 +59,7 @@ fn render_camera(entity: Entity, camera: Camera2D) -> RenderCamera2D {
 }
 
 fn output(camera: &RenderCamera2D, is_main: bool, first: bool) -> RenderOutputDescriptor {
-    let view = sprite_view_data(
-        camera,
-        &ScreenSize {
-            width: 64,
-            height: 64,
-        },
-        &PixelsPerUnit(1.0),
-    )
-    .0;
+    let view = sprite_view_data(camera, &ScreenSize { width: 64, height: 64 }, &PixelsPerUnit(1.0)).0;
     camera2d_render_output(camera, is_main, first, view)
 }
 
@@ -86,28 +75,16 @@ fn background() -> Color {
 #[test]
 fn camera2d_jobs_run_in_ascending_priority_with_the_active_camera_last() {
     let mut world = world();
-    let mut spawn = |priority| {
-        spawn_camera(
-            &mut world,
-            camera(priority, CameraClearMode::SolidColor),
-            Vec2::ZERO,
-        )
-    };
+    let mut spawn = |priority| spawn_camera(&mut world, camera(priority, CameraClearMode::SolidColor), Vec2::ZERO);
     let high = spawn(1);
     let low_first = spawn(0);
     let low_second = spawn(0);
     let high_second = spawn(1);
 
-    let jobs: Vec<Entity> = camera2d_render_jobs(&world)
-        .iter()
-        .map(|job| job.entity)
-        .collect();
+    let jobs: Vec<Entity> = camera2d_render_jobs(&world).iter().map(|job| job.entity).collect();
 
     assert_eq!(jobs, vec![low_second, low_first, high_second, high]);
-    assert_eq!(
-        active_render_camera2d(&world).map(|camera| camera.entity),
-        Some(high)
-    );
+    assert_eq!(active_render_camera2d(&world).map(|camera| camera.entity), Some(high));
 }
 
 #[test]
@@ -121,10 +98,7 @@ fn camera2d_jobs_skip_disabled_inactive_and_untransformed_cameras() {
     let untransformed = world.spawn();
     world.add_component(untransformed, Camera2D::default());
 
-    let jobs: Vec<Entity> = camera2d_render_jobs(&world)
-        .iter()
-        .map(|job| job.entity)
-        .collect();
+    let jobs: Vec<Entity> = camera2d_render_jobs(&world).iter().map(|job| job.entity).collect();
 
     assert_eq!(jobs, vec![drawn]);
 }
@@ -137,15 +111,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
     authored.renderer = Renderer2DId(renderer);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
-    let view = sprite_view_data(
-        &job,
-        &ScreenSize {
-            width: 64,
-            height: 64,
-        },
-        &PixelsPerUnit(1.0),
-    )
-    .0;
+    let view = sprite_view_data(&job, &ScreenSize { width: 64, height: 64 }, &PixelsPerUnit(1.0)).0;
 
     assert_eq!(
         camera2d_render_output(&job, true, true, view),
@@ -209,16 +175,8 @@ fn a_skybox_camera2d_clears_with_its_background() {
 #[test]
 fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
     let mut world = world();
-    let rendered = spawn_camera(
-        &mut world,
-        camera(0, CameraClearMode::SolidColor),
-        Vec2::new(10.0, 0.0),
-    );
-    let active = spawn_camera(
-        &mut world,
-        camera(1, CameraClearMode::SolidColor),
-        Vec2::ZERO,
-    );
+    let rendered = spawn_camera(&mut world, camera(0, CameraClearMode::SolidColor), Vec2::new(10.0, 0.0));
+    let active = spawn_camera(&mut world, camera(1, CameraClearMode::SolidColor), Vec2::ZERO);
     let view_projection = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
     world.insert_resource(CurrentRenderView::new(
         None,
@@ -235,9 +193,7 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
         culling_mask: 0b10,
     };
     let view = |world: &World| match render2d_view(world) {
-        Some(Render2DView::Camera2D(camera)) => {
-            Some(Ok((camera.entity, camera.transform.position)))
-        }
+        Some(Render2DView::Camera2D(camera)) => Some(Ok((camera.entity, camera.transform.position))),
         Some(Render2DView::World3D {
             culling_mask,
             view_projection,
@@ -271,47 +227,22 @@ fn the_2d_layer_draws_from_the_view_of_the_output_being_rendered() {
 #[test]
 fn only_an_exclusive_camera2d_renders_or_is_active() {
     let mut world = world();
-    let named = spawn_camera(
-        &mut world,
-        camera(0, CameraClearMode::SolidColor),
-        Vec2::new(10.0, 0.0),
-    );
-    let outranking = spawn_camera(
-        &mut world,
-        camera(1, CameraClearMode::SolidColor),
-        Vec2::ZERO,
-    );
+    let named = spawn_camera(&mut world, camera(0, CameraClearMode::SolidColor), Vec2::new(10.0, 0.0));
+    let outranking = spawn_camera(&mut world, camera(1, CameraClearMode::SolidColor), Vec2::ZERO);
     world.insert_resource(ExclusiveCamera2D(named));
 
-    let jobs: Vec<Entity> = camera2d_render_jobs(&world)
-        .iter()
-        .map(|job| job.entity)
-        .collect();
+    let jobs: Vec<Entity> = camera2d_render_jobs(&world).iter().map(|job| job.entity).collect();
     assert_eq!(jobs, vec![named]);
-    assert_eq!(
-        active_camera2d(&world).map(|(entity, _)| entity),
-        Some(named)
-    );
-    assert_eq!(
-        active_render_camera2d(&world).map(|camera| camera.entity),
-        Some(named)
-    );
+    assert_eq!(active_camera2d(&world).map(|(entity, _)| entity), Some(named));
+    assert_eq!(active_render_camera2d(&world).map(|camera| camera.entity), Some(named));
     assert_eq!(camera2d_job(&world, outranking), None);
 }
 
 #[test]
 fn a_3d_view_draws_its_world_sprites_when_the_exclusive_camera2d_cannot_render() {
     let mut world = world();
-    spawn_camera(
-        &mut world,
-        camera(1, CameraClearMode::SolidColor),
-        Vec2::ZERO,
-    );
-    let named = spawn_camera(
-        &mut world,
-        camera(0, CameraClearMode::SolidColor),
-        Vec2::ZERO,
-    );
+    spawn_camera(&mut world, camera(1, CameraClearMode::SolidColor), Vec2::ZERO);
+    let named = spawn_camera(&mut world, camera(0, CameraClearMode::SolidColor), Vec2::ZERO);
     world.set_component_enabled::<Camera2D>(named, false);
     world.insert_resource(ExclusiveCamera2D(named));
     let view_projection = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0));
@@ -374,10 +305,7 @@ fn each_camera2d_output_carries_its_zone_position_and_layers() {
     assert_eq!(jobs.len(), 1);
     assert_eq!(jobs[0].entity, entity);
     let output = output(&jobs[0], true, true);
-    assert_eq!(
-        output.zone_point,
-        Some(acacia_render::ZonePoint::Point2D(position))
-    );
+    assert_eq!(output.zone_point, Some(acacia_render::ZonePoint::Point2D(position)));
     assert_eq!(output.zone_layers, 0b1010);
 }
 

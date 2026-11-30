@@ -39,8 +39,7 @@ pub struct CaptureTimestamp {
 impl CaptureTimestamp {
     #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
     pub fn advance(self, frames: usize, sample_rate: u32) -> Self {
-        let nanos = (frames as u128 * 1_000_000_000 / u128::from(sample_rate))
-            .min(u128::from(u64::MAX)) as u64;
+        let nanos = (frames as u128 * 1_000_000_000 / u128::from(sample_rate)).min(u128::from(u64::MAX)) as u64;
         Self {
             host_time_nanos: self.host_time_nanos.saturating_add(nanos),
             callback_delay_nanos: self.callback_delay_nanos.saturating_sub(nanos),
@@ -68,9 +67,9 @@ impl AudioPcmReadInternal for AudioPcmRead {
             host_time_nanos: self
                 .host_time_nanos
                 .saturating_add((frames * 1_000_000_000.0 / f64::from(device_rate)) as u64),
-            dsp_sample: self.dsp_sample.saturating_add(
-                (frames * f64::from(self.dsp_sample_rate) / f64::from(device_rate)) as u64,
-            ),
+            dsp_sample: self
+                .dsp_sample
+                .saturating_add((frames * f64::from(self.dsp_sample_rate) / f64::from(device_rate)) as u64),
             dropped_frames: 0,
             discontinuous: false,
             ..*self

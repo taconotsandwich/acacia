@@ -101,16 +101,8 @@ impl ReflectionLine {
         }
     }
 
-    fn restore(
-        &mut self,
-        recorded: RecordedReflectionLine,
-        max_delay: u32,
-    ) -> Result<(), AudioError> {
-        let held = if recorded.written {
-            self.samples.len()
-        } else {
-            0
-        };
+    fn restore(&mut self, recorded: RecordedReflectionLine, max_delay: u32) -> Result<(), AudioError> {
+        let held = if recorded.written { self.samples.len() } else { 0 };
         if recorded.samples.len() != held
             || recorded.write >= self.samples.len()
             || recorded.taps.len() > self.taps.capacity()

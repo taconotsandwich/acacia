@@ -58,21 +58,12 @@ fn mixer_control_tables_and_owned_names_account_for_retained_allocations() {
     assert_eq!(mixer.vcas().len(), 1);
     assert_eq!(mixer.bus(singing).unwrap().vca, Some(performers));
     assert_eq!(mixer.vca(performers).unwrap().name, "Performers");
-    assert!(
-        mixer
-            .layout
-            .send_index(singing, room, SendTap::PostFader)
-            .is_some()
-    );
+    assert!(mixer.layout.send_index(singing, room, SendTap::PostFader).is_some());
     drop(config);
     assert_eq!(mixer.bus(singing).unwrap().path, "Singing");
-    mixer
-        .set_vca_volume(performers, 0.25, Fade::default())
-        .unwrap();
+    mixer.set_vca_volume(performers, 0.25, Fade::default()).unwrap();
     assert_eq!(mixer.vca_volume(performers), Some(0.25));
-    assert!(
-        matches!(receiver.try_recv().unwrap(), AudioCommand::SetVcaVolume { volume, .. } if volume == 0.25)
-    );
+    assert!(matches!(receiver.try_recv().unwrap(), AudioCommand::SetVcaVolume { volume, .. } if volume == 0.25));
     drop(mixer);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
 }
@@ -99,9 +90,7 @@ fn mixer_control_quota_failure_releases_partial_tables_and_names() {
         });
         assert_eq!(operations.allocations, 0);
         for allowance in [needed / 2, needed - 1] {
-            memory
-                .set_limit(category, category_baseline + allowance)
-                .unwrap();
+            memory.set_limit(category, category_baseline + allowance).unwrap();
             let operations = measure_memory_operations(|| {
                 assert!(matches!(
                     AudioMixer::new(fixture.parts(), &config),
@@ -113,9 +102,7 @@ fn mixer_control_quota_failure_releases_partial_tables_and_names() {
             assert_eq!(memory.usage(None).reserved_bytes, baseline);
             assert!(receiver.is_empty());
         }
-        memory
-            .set_limit(category, category_baseline + needed)
-            .unwrap();
+        memory.set_limit(category, category_baseline + needed).unwrap();
         let mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
         drop(mixer);
         assert_eq!(memory.usage(None).reserved_bytes, baseline);

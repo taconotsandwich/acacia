@@ -11,17 +11,9 @@ fn plugin_registers_dispatcher_resource() {
         dispatcher.is_some(),
         "ScriptDispatcher must be registered by ScriptingPlugin"
     );
-    assert!(
-        app.world
-            .get_resource::<ManagedDispatchTransactionCleanup>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<ManagedDispatchTransactionCleanup>().is_some());
     assert!(app.world.get_resource::<ManagedScriptStore>().is_some());
-    assert!(
-        app.world
-            .get_resource::<ManagedLifecycleRegistry>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<ManagedLifecycleRegistry>().is_some());
 }
 
 #[test]
@@ -42,11 +34,7 @@ fn plugin_registers_the_script_mutation_journal() {
 fn plugin_registers_the_script_storage_mutation_observer() {
     let mut app = App::new();
     app.add_plugin(ScriptingPlugin);
-    assert!(
-        app.world
-            .get_resource::<ScriptStorageMutationObserver>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<ScriptStorageMutationObserver>().is_some());
 }
 
 #[test]
@@ -94,10 +82,7 @@ fn plugin_registers_clone_safe_pending_script_storage() {
 #[test]
 fn plugin_schedule_wiring_is_split_from_resource_registration() {
     let plugin_src = include_str!("../../plugin.rs");
-    let plugin_prefix = plugin_src
-        .split("#[cfg(test)]")
-        .next()
-        .expect("plugin source prefix");
+    let plugin_prefix = plugin_src.split("#[cfg(test)]").next().expect("plugin source prefix");
     let schedule_src = include_str!("../../plugin/schedule.rs");
 
     assert!(

@@ -46,11 +46,9 @@ impl Value {
     /// The magnitude, without its dimension.
     fn scalar(self) -> f32 {
         match self {
-            Self::Number(value)
-            | Self::Px(value)
-            | Self::Percent(value)
-            | Self::Deg(value)
-            | Self::Seconds(value) => value,
+            Self::Number(value) | Self::Px(value) | Self::Percent(value) | Self::Deg(value) | Self::Seconds(value) => {
+                value
+            }
         }
     }
 
@@ -73,10 +71,7 @@ impl Value {
 
     /// The value itself, unless its arithmetic left the finite numbers.
     fn finite(self) -> Result<Self, MathError> {
-        self.scalar()
-            .is_finite()
-            .then_some(self)
-            .ok_or(MathError::NotFinite)
+        self.scalar().is_finite().then_some(self).ok_or(MathError::NotFinite)
     }
 }
 
@@ -210,16 +205,14 @@ fn function<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
         return input.parse_nested_block(sum);
     }
     if name.eq_ignore_ascii_case("min") {
-        return folded(arguments(input)?, Expression::Minimum)
-            .ok_or_else(|| ParseError::custom(()));
+        return folded(arguments(input)?, Expression::Minimum).ok_or_else(|| ParseError::custom(()));
     }
     if name.eq_ignore_ascii_case("max") {
-        return folded(arguments(input)?, Expression::Maximum)
-            .ok_or_else(|| ParseError::custom(()));
+        return folded(arguments(input)?, Expression::Maximum).ok_or_else(|| ParseError::custom(()));
     }
     if name.eq_ignore_ascii_case("clamp") {
-        let [minimum, value, maximum] = <[Expression; 3]>::try_from(arguments(input)?)
-            .map_err(|_| ParseError::<()>::custom(()))?;
+        let [minimum, value, maximum] =
+            <[Expression; 3]>::try_from(arguments(input)?).map_err(|_| ParseError::<()>::custom(()))?;
         return Ok(Expression::Clamped {
             minimum: Box::new(minimum),
             value: Box::new(value),
@@ -240,10 +233,7 @@ fn comma_separated_sums<'i>(input: &mut Parser<'i>) -> Result<Vec<Expression>, P
 
 /// Fold arguments into left-nested binary nodes. `None` when there are none:
 /// `min()` picks nothing from nothing.
-fn folded(
-    arguments: Vec<Expression>,
-    node: fn(Box<Expression>, Box<Expression>) -> Expression,
-) -> Option<Expression> {
+fn folded(arguments: Vec<Expression>, node: fn(Box<Expression>, Box<Expression>) -> Expression) -> Option<Expression> {
     arguments
         .into_iter()
         .reduce(|left, right| node(Box::new(left), Box::new(right)))
@@ -333,12 +323,8 @@ fn value<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
     let token = input.next()?.clone();
     match token {
         Token::Number { value, .. } => Ok(Expression::Leaf(Value::Number(value))),
-        Token::Percentage { unit_value, .. } => {
-            Ok(Expression::Leaf(Value::Percent(unit_value * 100.0)))
-        }
-        Token::Dimension {
-            value, ref unit, ..
-        } => dimension_leaf(value, unit)
+        Token::Percentage { unit_value, .. } => Ok(Expression::Leaf(Value::Percent(unit_value * 100.0))),
+        Token::Dimension { value, ref unit, .. } => dimension_leaf(value, unit)
             .map(Expression::Leaf)
             .ok_or_else(|| ParseError::custom(())),
         Token::ParenthesisBlock => input.parse_nested_block(sum),

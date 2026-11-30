@@ -90,10 +90,7 @@ fn kill_all_covers_all_matching_properties_without_touching_other_entities() {
         scale["nodes"][0]["target"]["transform"] = 5.into();
         let second = Lease::play(&scale, 2).unwrap();
         let other = Lease::play(&position(b), 3).unwrap();
-        assert_eq!(
-            acacia_tween_kill_all_for_entity(ffi_entity(a)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tween_kill_all_for_entity(ffi_entity(a)), StatusCode::Ok);
         assert_eq!(first.snapshot().outcome, TweenOutcome::Killed as u8);
         assert_eq!(second.snapshot().outcome, TweenOutcome::Killed as u8);
         assert_eq!(other.snapshot().outcome, 255);

@@ -60,9 +60,7 @@ impl AudioLiveUpdate {
             || !(1024..=4 * 1024 * 1024).contains(&options.max_io_bytes_per_poll)
             || !(1..=120_000).contains(&options.idle_timeout_ms)
         {
-            return Err(invalid(
-                "invalid live-update connection, polling or timeout limit",
-            ));
+            return Err(invalid("invalid live-update connection, polling or timeout limit"));
         }
         let session = AudioLiveSession::new(options.token.clone())?;
         let listener = TcpListener::bind(options.address)?;
@@ -94,10 +92,7 @@ impl AudioLiveUpdate {
     /// Bounded socket work and at most max_requests_per_poll command dispatches.
     /// An accepted response means the existing control API accepted the edit;
     /// it does not mean the render thread has applied it yet.
-    pub fn poll(
-        &mut self,
-        context: &mut AudioLiveContext<'_>,
-    ) -> Result<AudioLiveUpdateStatus, AudioError> {
+    pub fn poll(&mut self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveUpdateStatus, AudioError> {
         for _ in 0..self.options.max_clients {
             match self.listener.accept() {
                 Ok((stream, _)) => {
@@ -121,8 +116,7 @@ impl AudioLiveUpdate {
         for offset in 0..count {
             let index = (start + offset) % count;
             let client = &mut self.clients[index];
-            if client.last_progress.elapsed() >= Duration::from_millis(self.options.idle_timeout_ms)
-            {
+            if client.last_progress.elapsed() >= Duration::from_millis(self.options.idle_timeout_ms) {
                 client.closed = true;
                 continue;
             }
@@ -130,10 +124,7 @@ impl AudioLiveUpdate {
             if client.write(&mut budget).is_err() {
                 client.closed = true;
             }
-            self.status.bytes_written = self
-                .status
-                .bytes_written
-                .saturating_add((before - budget) as u64);
+            self.status.bytes_written = self.status.bytes_written.saturating_add((before - budget) as u64);
             if client.closed
                 || client.response.is_some()
                 || requests >= self.options.max_requests_per_poll
@@ -143,10 +134,7 @@ impl AudioLiveUpdate {
             }
             let before = budget;
             let input = client.read(&mut budget);
-            self.status.bytes_read = self
-                .status
-                .bytes_read
-                .saturating_add((before - budget) as u64);
+            self.status.bytes_read = self.status.bytes_read.saturating_add((before - budget) as u64);
             match input {
                 Ok(Some(bytes)) => {
                     requests += 1;
@@ -155,8 +143,7 @@ impl AudioLiveUpdate {
                         Ok(response) => client.response = Some(Response::new(response)),
                         Err(_) => {
                             client.closed = true;
-                            self.status.rejected_frames =
-                                self.status.rejected_frames.saturating_add(1);
+                            self.status.rejected_frames = self.status.rejected_frames.saturating_add(1);
                         }
                     }
                 }

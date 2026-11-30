@@ -26,9 +26,7 @@ pub(super) fn validate_observation_set_error(
                 return Err(ScenarioFailureConstructionError::NonCanonicalObservationInventory);
             }
             let missing = missing.iter().collect::<BTreeSet<_>>();
-            if unexpected.iter().any(|id| missing.contains(id))
-                || duplicate.iter().any(|id| missing.contains(id))
-            {
+            if unexpected.iter().any(|id| missing.contains(id)) || duplicate.iter().any(|id| missing.contains(id)) {
                 return Err(ScenarioFailureConstructionError::NonCanonicalObservationInventory);
             }
         }
@@ -40,9 +38,7 @@ pub(super) fn validate_observation_set_error(
         ObservationSetError::InvalidObservation { id, source } => {
             let genuine = match source {
                 ObservationEvaluationError::UnitMismatch { expected, actual } => expected != actual,
-                ObservationEvaluationError::ValueKindMismatch { expected, actual } => {
-                    expected != actual
-                }
+                ObservationEvaluationError::ValueKindMismatch { expected, actual } => expected != actual,
                 ObservationEvaluationError::RelationalUnitMismatch {
                     reference_id,
                     observed,
@@ -59,9 +55,7 @@ pub(super) fn validate_observation_set_error(
             }
         }
         ObservationSetError::UnboundAuthority { source, .. } => {
-            if let AuthorityBindingError::ArtifactDigestMismatch {
-                expected, actual, ..
-            } = source
+            if let AuthorityBindingError::ArtifactDigestMismatch { expected, actual, .. } = source
                 && expected == actual
             {
                 return Err(ScenarioFailureConstructionError::ContradictoryObservationSetError);
@@ -127,9 +121,7 @@ pub(super) fn validate_process_name(
     }
 }
 
-pub(super) fn validate_diagnostic(
-    diagnostic: impl Into<String>,
-) -> Result<String, ScenarioFailureConstructionError> {
+pub(super) fn validate_diagnostic(diagnostic: impl Into<String>) -> Result<String, ScenarioFailureConstructionError> {
     let diagnostic = diagnostic.into();
     if diagnostic.trim().is_empty() {
         Err(ScenarioFailureConstructionError::EmptyDiagnostic)
@@ -138,9 +130,7 @@ pub(super) fn validate_diagnostic(
     }
 }
 
-pub(super) fn validate_step_text(
-    text: impl Into<String>,
-) -> Result<String, ScenarioFailureConstructionError> {
+pub(super) fn validate_step_text(text: impl Into<String>) -> Result<String, ScenarioFailureConstructionError> {
     let text = text.into();
     if text.trim().is_empty() {
         Err(ScenarioFailureConstructionError::EmptyStepText)

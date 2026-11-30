@@ -1,7 +1,6 @@
 use super::*;
 use crate::{
-    editor_services::EditorServiceInputs, session_thread::SessionThread,
-    test_support::world_view::TestWorldView,
+    editor_services::EditorServiceInputs, session_thread::SessionThread, test_support::world_view::TestWorldView,
 };
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 
@@ -10,14 +9,7 @@ fn invoke(api: &str) -> EditorHostResponse {
     // SAFETY: `request` is a live `Vec<u8>` whose exact length is passed, so `length` bytes are
     // readable for the call; the null `output` with capacity `0` is the documented size-only case,
     // so `dispatch` writes nothing.
-    let length = unsafe {
-        dispatch(
-            request.as_ptr(),
-            request.len() as i32,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
+    let length = unsafe { dispatch(request.as_ptr(), request.len() as i32, std::ptr::null_mut(), 0) };
     assert!(length > 0);
     let mut output = vec![0; length as usize];
     assert_eq!(
@@ -82,8 +74,7 @@ fn reports_from_the_editor_code_reach_the_editor_console() {
     use tracing_subscriber::layer::SubscriberExt;
 
     let (sender, logs) = acacia_console::LogCollector::channel();
-    let subscriber =
-        tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+    let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
     tracing::subscriber::with_default(subscriber, || {
         let warning = "The previous editor code is still loaded after a reload.";
         // SAFETY: `warning` is a `&'static str`, so `as_ptr()` points to `warning.len()`

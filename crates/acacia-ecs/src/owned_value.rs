@@ -14,12 +14,7 @@ pub(crate) enum OwnedValue {
 impl OwnedValue {
     pub(crate) fn from_bytes(info: &ComponentInfo, bytes: &[u8]) -> Self {
         assert!(info.byte_accessible, "component is not byte accessible");
-        let mut column = ByteColumn::new(
-            info.type_id,
-            info.layout,
-            info.drop_fn.clone(),
-            info.clone_fn.clone(),
-        );
+        let mut column = ByteColumn::new(info.type_id, info.layout, info.drop_fn.clone(), info.clone_fn.clone());
         column.push_bytes(bytes);
         Self::Bytes(column)
     }

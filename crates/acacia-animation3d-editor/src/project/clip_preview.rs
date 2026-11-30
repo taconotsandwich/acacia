@@ -6,9 +6,7 @@ use acacia_core::AssetId;
 
 use super::animation::push_event_lanes;
 use crate::clip_preview::ClipPreviewPlayer;
-use acacia_editor::state::{
-    AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, EditorState,
-};
+use acacia_editor::state::{AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, EditorState};
 
 /// Keys drawn across all lanes. An imported rig easily has tens of thousands,
 /// more than a read-only ruler can show or anyone could pick from.
@@ -20,8 +18,7 @@ pub(crate) fn read_clip_preview(
     clip_id: AssetId,
     skeleton_choice: Option<AssetId>,
 ) -> Result<ClipPreviewPlayer, String> {
-    let store =
-        ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
+    let store = ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
     ClipPreviewPlayer::load(clip_id, skeleton_choice, &mut |id, type_name| {
         let output = store
             .manifest(target)
@@ -51,10 +48,7 @@ const BONE_LANE: &str = "bone-";
 
 /// The Animation panel's read-only view of a clip that has no source table to
 /// read, such as one imported from a model.
-pub(crate) fn imported_clip_view(
-    asset: &AssetEntry,
-    player: &ClipPreviewPlayer,
-) -> AnimationPanelView {
+pub(crate) fn imported_clip_view(asset: &AssetEntry, player: &ClipPreviewPlayer) -> AnimationPanelView {
     let clip = player.clip();
     let mut bones: BTreeMap<u16, [CurveKeys; 3]> = BTreeMap::new();
     let mut morphs: BTreeMap<String, CurveKeys> = BTreeMap::new();
@@ -67,9 +61,7 @@ pub(crate) fn imported_clip_view(
             append_keys(&track.rotations, &mut curves[1], |value| {
                 format_values(&value.to_array())
             });
-            append_keys(&track.scales, &mut curves[2], |value| {
-                format_values(&value.to_array())
-            });
+            append_keys(&track.scales, &mut curves[2], |value| format_values(&value.to_array()));
         }
         for track in &tracks.morphs {
             let keys = morphs.entry(track.target_name.clone()).or_default();
@@ -115,10 +107,7 @@ pub(crate) fn imported_clip_view(
         let group = player
             .skeleton()
             .and_then(|skeleton| skeleton.bone_names.get(usize::from(bone)))
-            .map_or_else(
-                || format!("Bone {bone}"),
-                |name| format!("Bone {bone}: {name}"),
-            );
+            .map_or_else(|| format!("Bone {bone}"), |name| format!("Bone {bone}: {name}"));
         for (field, name, kind, keys) in [
             ("translations", "Translation", "Vec3Curve", translations),
             ("rotations", "Rotation", "QuatCurve", rotations),
@@ -148,22 +137,14 @@ pub(crate) fn imported_clip_view(
 
 /// What the panel draws of an imported clip. Selecting a bone puts its curves
 /// in the place of every other bone's, and drawing stops at [`DRAWN_KEYS`].
-pub(crate) fn focused_clip_view(
-    view: &AnimationPanelView,
-    bone: Option<usize>,
-) -> AnimationPanelView {
+pub(crate) fn focused_clip_view(view: &AnimationPanelView, bone: Option<usize>) -> AnimationPanelView {
     let total: usize = view.lanes.iter().map(|lane| lane.keys.len()).sum();
     let focus = bone.map(|bone| format!("{BONE_LANE}{bone}-"));
     let mut drawn = 0;
     let lanes = view
         .lanes
         .iter()
-        .filter(|lane| {
-            !lane.id.starts_with(BONE_LANE)
-                || focus
-                    .as_ref()
-                    .is_none_or(|focus| lane.id.starts_with(focus))
-        })
+        .filter(|lane| !lane.id.starts_with(BONE_LANE) || focus.as_ref().is_none_or(|focus| lane.id.starts_with(focus)))
         .map(|lane| {
             let count = lane.keys.len();
             let fits = drawn + count <= DRAWN_KEYS;
@@ -209,14 +190,7 @@ pub(crate) fn focused_clip_view(
     }
 }
 
-fn push_lane(
-    lanes: &mut Vec<AnimationLaneView>,
-    id: String,
-    group: &str,
-    name: &str,
-    kind: &str,
-    keys: CurveKeys,
-) {
+fn push_lane(lanes: &mut Vec<AnimationLaneView>, id: String, group: &str, name: &str, kind: &str, keys: CurveKeys) {
     if keys.is_empty() {
         return;
     }
@@ -243,9 +217,7 @@ fn key_views(id: &str, lane_index: usize, keys: &CurveKeys) -> Vec<AnimationKeyV
             value: value.clone(),
             source: format!("{id}[{index}]"),
             time: *time,
-            duration: keys
-                .get(index + 1)
-                .map_or(0.0, |(next, _)| (next - time).max(0.0)),
+            duration: keys.get(index + 1).map_or(0.0, |(next, _)| (next - time).max(0.0)),
             problem: String::new(),
             sprite_asset: String::new(),
         })
@@ -254,11 +226,7 @@ fn key_views(id: &str, lane_index: usize, keys: &CurveKeys) -> Vec<AnimationKeyV
 
 /// Add a curve's keys after those already read. Neighbouring segments share
 /// their boundary key.
-fn append_keys<T: CurveValue>(
-    curve: &AnimationCurve<T>,
-    keys: &mut CurveKeys,
-    format: impl Fn(T) -> String,
-) {
+fn append_keys<T: CurveValue>(curve: &AnimationCurve<T>, keys: &mut CurveKeys, format: impl Fn(T) -> String) {
     for key in curve.keyframes() {
         if keys.last().is_none_or(|(time, _)| *time < key.time) {
             keys.push((key.time, format(key.value)));

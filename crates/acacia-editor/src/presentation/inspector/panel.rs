@@ -1,6 +1,6 @@
 use super::{
-    InspectorOptions, InspectorRow, InspectorTarget, blank_inspector_row,
-    inspector_section_rows_for_mode, is_internal_node_section,
+    InspectorOptions, InspectorRow, InspectorTarget, blank_inspector_row, inspector_section_rows_for_mode,
+    is_internal_node_section,
 };
 use crate::presentation::asset_inspector::node_asset_inspector_rows;
 use crate::presentation::{AssetElementSelection, asset_structure::AssetStructurePanel};
@@ -81,8 +81,7 @@ impl InspectorPanel {
         let mut repeats = HashMap::new();
         for (index, row) in panel.rows.iter_mut().enumerate() {
             super::renderers::resolve_camera_renderer_row(snapshot, row);
-            row.editable &=
-                !(panel.target.target_type == "node" && snapshot.inspector_selection_count > 1);
+            row.editable &= !(panel.target.target_type == "node" && snapshot.inspector_selection_count > 1);
             if panel.target.target_type == "asset" {
                 row.diagnostic = asset_field_diagnostic(snapshot, &panel.target.id, &row.field_key);
             }
@@ -131,11 +130,7 @@ impl InspectorPanel {
 
 /// What a diagnostic of the asset `asset_id` says about its field
 /// `field_key`, or nothing.
-fn asset_field_diagnostic(
-    snapshot: &EditorPanelSnapshot,
-    asset_id: &str,
-    field_key: &str,
-) -> String {
+fn asset_field_diagnostic(snapshot: &EditorPanelSnapshot, asset_id: &str, field_key: &str) -> String {
     snapshot
         .diagnostics
         .iter()
@@ -163,14 +158,12 @@ const COMPONENT_GUI_ROW: &str = "component-gui";
 /// shows: those that loaded a document, while it shows the one node they
 /// were built for.
 /// Several nodes show the default rows, which refuse the edit.
-pub fn shown_component_editor_guis(
-    snapshot: &EditorPanelSnapshot,
-) -> impl Iterator<Item = &ComponentEditorGui> {
-    let one_node =
-        snapshot.inspector_target_type == "node" && snapshot.inspector_selection_count == 1;
-    snapshot.component_editor_guis.iter().filter(move |gui| {
-        one_node && gui.document.is_some() && gui.section.node_id == snapshot.inspector_target_id
-    })
+pub fn shown_component_editor_guis(snapshot: &EditorPanelSnapshot) -> impl Iterator<Item = &ComponentEditorGui> {
+    let one_node = snapshot.inspector_target_type == "node" && snapshot.inspector_selection_count == 1;
+    snapshot
+        .component_editor_guis
+        .iter()
+        .filter(move |gui| one_node && gui.document.is_some() && gui.section.node_id == snapshot.inspector_target_id)
 }
 
 /// The shown GUIs built for the script `section`: its component editor's,
@@ -185,15 +178,11 @@ fn section_guis<'a>(
         .iter()
         .find(|behavior| behavior.is_named(&section.component))
         .map(|behavior| behavior.descriptor.key.as_str());
-    shown_component_editor_guis(snapshot)
-        .filter(move |gui| script && Some(gui.section.component_type.as_str()) == key)
+    shown_component_editor_guis(snapshot).filter(move |gui| script && Some(gui.section.component_type.as_str()) == key)
 }
 
 /// The shown GUI a component editor built for the script `section`.
-fn section_gui<'a>(
-    snapshot: &'a EditorPanelSnapshot,
-    section: &'a InspectorSection,
-) -> Option<&'a ComponentEditorGui> {
+fn section_gui<'a>(snapshot: &'a EditorPanelSnapshot, section: &'a InspectorSection) -> Option<&'a ComponentEditorGui> {
     section_guis(snapshot, section).find(|gui| gui.section.field.is_none())
 }
 
@@ -247,11 +236,7 @@ fn shows_field(field_key: &str, path: &str) -> bool {
 
 /// `section`'s rows with `gui` in place of its default rows, which go
 /// where the GUI put them. A collapsed section is its header alone.
-fn rows_with_gui(
-    section: &InspectorSection,
-    gui: &ComponentEditorGui,
-    rows: Vec<InspectorRow>,
-) -> Vec<InspectorRow> {
+fn rows_with_gui(section: &InspectorSection, gui: &ComponentEditorGui, rows: Vec<InspectorRow>) -> Vec<InspectorRow> {
     if section.collapsed {
         return rows;
     }

@@ -21,13 +21,8 @@ pub struct CssLoader;
 impl AssetLoader for CssLoader {
     type Asset = CascadingStyleSheets;
 
-    fn load(
-        &self,
-        bytes: &[u8],
-        ctx: &mut LoadContext,
-    ) -> Result<CascadingStyleSheets, AssetError> {
-        let css = String::from_utf8(bytes.to_vec())
-            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<CascadingStyleSheets, AssetError> {
+        let css = String::from_utf8(bytes.to_vec()).map_err(|e| AssetError::Deserialize(e.to_string()))?;
         let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
         // The runtime drops CSS it cannot honor exactly as before; surface why
         // so authors are not left staring at a silently-ignored rule. The asset

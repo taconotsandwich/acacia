@@ -37,9 +37,7 @@ impl TypedValue<'_> {
                 radians: angle.radians(),
             }),
             Self::Duration(seconds) => Data::Duration(UiDuration { seconds: *seconds }),
-            Self::Tracks(components) => {
-                Data::TrackList(out.push_slice(&tracks::flatten(components)))
-            }
+            Self::Tracks(components) => Data::TrackList(out.push_slice(&tracks::flatten(components))),
             Self::Transforms(list) => {
                 let operations: Vec<_> = list.ops().iter().copied().map(transform).collect();
                 Data::TransformList(UiTransformList {
@@ -93,14 +91,12 @@ fn transform(op: TransformOp) -> UiTransformOp {
         TransformOp::Rotate(angle) => UiTransformOpData::Rotate(angle.radians()),
         TransformOp::TranslateZ(distance) => UiTransformOpData::TranslateZ(distance),
         TransformOp::Scale3d(x, y, z) => UiTransformOpData::Scale3d(UiTransformScale3d { x, y, z }),
-        TransformOp::Rotate3d([x, y, z], angle) => {
-            UiTransformOpData::Rotate3d(UiTransformRotation3d {
-                x,
-                y,
-                z,
-                radians: angle.radians(),
-            })
-        }
+        TransformOp::Rotate3d([x, y, z], angle) => UiTransformOpData::Rotate3d(UiTransformRotation3d {
+            x,
+            y,
+            z,
+            radians: angle.radians(),
+        }),
         TransformOp::Perspective(distance) => UiTransformOpData::Perspective(distance),
         TransformOp::Matrix3d(m) => UiTransformOpData::Matrix3d(UiTransformMatrix3d {
             column0: [m[0], m[1], m[2], m[3]],

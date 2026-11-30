@@ -7,15 +7,7 @@ fn cpu_surface(
     readiness: ViewportReadiness,
     overlay_plane: ViewportOverlayPlane,
 ) -> ViewportPresentationSurface {
-    ViewportPresentationSurface::cpu_readback(
-        kind,
-        TEXTURE_ID,
-        321,
-        180,
-        2.0,
-        readiness,
-        overlay_plane,
-    )
+    ViewportPresentationSurface::cpu_readback(kind, TEXTURE_ID, 321, 180, 2.0, readiness, overlay_plane)
 }
 
 #[test]
@@ -42,14 +34,8 @@ fn cpu_readback_surface_identifies_its_engine_texture_and_tight_rows() {
     assert_eq!(surface.scale_factor, 2.0);
     assert_eq!(surface.pixel_format, ViewportPixelFormat::Rgba8);
     assert_eq!(surface.tight_bytes_per_row(), 321 * 4);
-    assert_eq!(
-        surface.row_stride,
-        ViewportRowStride::PaddedReadbackDepaddedToTight
-    );
-    assert_eq!(
-        surface.payload_route,
-        ViewportPayloadRoute::CpuReadbackFrame
-    );
+    assert_eq!(surface.row_stride, ViewportRowStride::PaddedReadbackDepaddedToTight);
+    assert_eq!(surface.payload_route, ViewportPayloadRoute::CpuReadbackFrame);
 }
 
 #[test]
@@ -136,22 +122,10 @@ fn builtin_tool_ids_round_trip_and_declared_tools_are_listed() {
     ]);
 
     let snapshot = state.snapshot();
-    let listed: Vec<&str> = snapshot
-        .tools
-        .entries()
-        .iter()
-        .map(|entry| entry.id.as_str())
-        .collect();
+    let listed: Vec<&str> = snapshot.tools.entries().iter().map(|entry| entry.id.as_str()).collect();
     assert_eq!(
         listed,
-        [
-            "select",
-            "move",
-            "acme.paint",
-            "rotate",
-            "scale",
-            "acme.erase"
-        ],
+        ["select", "move", "acme.paint", "rotate", "scale", "acme.erase"],
         "declared tools join the built-ins by order; one reusing a built-in id is refused"
     );
     let paint = snapshot.tools.get("acme.paint").unwrap();

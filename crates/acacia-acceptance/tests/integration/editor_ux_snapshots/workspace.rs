@@ -52,8 +52,7 @@ fn populated_workspace_ux_contract_snapshot() {
     let project_dir = temp.path().canonicalize().unwrap().join("ux-product-game");
     let mut host = test_host(temp.path());
     create_project(&mut host, &project_dir);
-    host.session
-        .set_component_manifest(ux_component_manifest(&project_dir));
+    host.session.set_component_manifest(ux_component_manifest(&project_dir));
 
     let root_id = first_node_id(&mut host);
     let actor_id = dispatch_string(
@@ -77,8 +76,7 @@ fn populated_workspace_ux_contract_snapshot() {
     );
     dispatch_ok(
         &mut host,
-        EditorHostRequest::new("Acacia.Editor.World.Selection.Set")
-            .with_argument("node", actor_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.World.Selection.Set").with_argument("node", actor_id.clone().into()),
     );
     dispatch_ok(
         &mut host,
@@ -94,10 +92,7 @@ fn populated_workspace_ux_contract_snapshot() {
             .with_argument("path", "gain".into())
             .with_argument(
                 "value",
-                object_value([
-                    ("kind", "Double".into()),
-                    ("doubleValue", EditorHostValue::F64(0.42)),
-                ]),
+                object_value([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(0.42))]),
             ),
     );
     dispatch_ok(

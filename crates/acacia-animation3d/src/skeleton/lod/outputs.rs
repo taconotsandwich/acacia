@@ -42,11 +42,7 @@ impl SkeletonLod {
         model_space: &mut Vec<Mat4>,
         output: &mut Vec<Mat4>,
     ) {
-        assert_eq!(
-            compact.len(),
-            self.bones.len(),
-            "pose does not match bone LOD layout"
-        );
+        assert_eq!(compact.len(), self.bones.len(), "pose does not match bone LOD layout");
         crate::skinning::compute_model_space_into(&self.skeleton, compact, model_space);
         output.clear();
         output.extend(self.outputs.iter().map(|bone| {

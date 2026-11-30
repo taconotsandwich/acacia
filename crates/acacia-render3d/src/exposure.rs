@@ -85,11 +85,7 @@ impl ExposureMetering {
 
 impl DescriptorField for ExposureMetering {
     fn descriptor_field_type() -> desc::FieldType {
-        desc::enum_field_type!(
-            Self::ALL
-                .map(|metering| metering.name().to_string())
-                .to_vec()
-        )
+        desc::enum_field_type!(Self::ALL.map(|metering| metering.name().to_string()).to_vec())
     }
 
     fn descriptor_default() -> Self {
@@ -167,13 +163,7 @@ impl ExposureSettings {
     /// the share averaged up to, as fractions of the points, lowest first.
     pub fn metered_fractions(&self) -> (f32, f32) {
         let fraction = |percent: f32, default: f32| {
-            (if percent.is_finite() {
-                percent
-            } else {
-                default
-            })
-            .clamp(0.0, 100.0)
-                / 100.0
+            (if percent.is_finite() { percent } else { default }).clamp(0.0, 100.0) / 100.0
         };
         let low = fraction(self.low_percent, DEFAULT_LOW_PERCENT);
         let high = fraction(self.high_percent, DEFAULT_HIGH_PERCENT);
@@ -210,11 +200,7 @@ impl ExposureSettings {
         } else {
             0.0
         };
-        let speed = if speed.is_finite() {
-            speed.max(0.0)
-        } else {
-            0.0
-        };
+        let speed = if speed.is_finite() { speed.max(0.0) } else { 0.0 };
         current + (target - current) * (1.0 - (-dt * speed).exp())
     }
 }
@@ -240,11 +226,7 @@ fn encode_mode(mode: Option<ExposureMode>) -> Value {
     Value::String(mode.map_or(PROJECT_DEFAULT, ExposureMode::name).to_string())
 }
 
-fn decode_mode(
-    component: &str,
-    key: &str,
-    table: &Table,
-) -> Result<Option<ExposureMode>, NodeError> {
+fn decode_mode(component: &str, key: &str, table: &Table) -> Result<Option<ExposureMode>, NodeError> {
     let Some(value) = table.get(key) else {
         return Ok(None);
     };
@@ -315,19 +297,12 @@ impl DescriptorFieldGroup for ExposureSettings {
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
         let defaults = Self::default();
-        let number = |key: &str, default: f32| {
-            group_key(component, &format!("{field}{key}"), table, default)
-        };
+        let number = |key: &str, default: f32| group_key(component, &format!("{field}{key}"), table, default);
         Ok(Self {
             mode: decode_mode(component, &format!("{field}Mode"), table)?,
             ev100: number("Ev100", defaults.ev100)?,
             compensation: number("Compensation", defaults.compensation)?,
-            metering: group_key(
-                component,
-                &format!("{field}Metering"),
-                table,
-                defaults.metering,
-            )?,
+            metering: group_key(component, &format!("{field}Metering"), table, defaults.metering)?,
             min_ev100: number("MinEv100", defaults.min_ev100)?,
             max_ev100: number("MaxEv100", defaults.max_ev100)?,
             low_percent: number("LowPercent", defaults.low_percent)?,
@@ -375,17 +350,12 @@ pub struct CameraExposure {
 pub fn project_exposure_mode(world: &World) -> ExposureMode {
     world
         .get_resource::<RenderPipelineSettings>()
-        .map_or(ExposureMode::Fixed, |settings| {
-            settings.default_camera3d_exposure_mode
-        })
+        .map_or(ExposureMode::Fixed, |settings| settings.default_camera3d_exposure_mode)
 }
 
 /// The mode `camera` exposes in: its own, else the project's default.
 pub fn camera3d_exposure_mode(world: &World, camera: &Camera3D) -> ExposureMode {
-    camera
-        .exposure
-        .mode
-        .unwrap_or_else(|| project_exposure_mode(world))
+    camera.exposure.mode.unwrap_or_else(|| project_exposure_mode(world))
 }
 
 /// Adapt the EV100 of each active Automatic camera towards the log2 scene
@@ -394,10 +364,7 @@ pub fn camera3d_exposure_mode(world: &World, camera: &Camera3D) -> ExposureMode 
 /// clock measured. A world without a clock exposes for the measurement at
 /// once. A camera whose views have measured nothing yet keeps what it adapted
 /// to, and one that is not Automatic forgets it.
-pub fn adapt_automatic_exposure(
-    world: &mut World,
-    mut metered: impl FnMut(Entity, &ExposureSettings) -> Option<f32>,
-) {
+pub fn adapt_automatic_exposure(world: &mut World, mut metered: impl FnMut(Entity, &ExposureSettings) -> Option<f32>) {
     let dt = world.get_resource::<Time>().map(|time| time.delta_secs());
     let project = project_exposure_mode(world);
     let mut cameras = Vec::new();
@@ -411,9 +378,7 @@ pub fn adapt_automatic_exposure(
         let previous = world.get_resource::<AutomaticExposure>();
         for (entity, settings, layers) in cameras {
             let settings = zone::zoned(world, entity, settings, layers);
-            let current = previous
-                .as_ref()
-                .and_then(|previous| previous.ev100(entity));
+            let current = previous.as_ref().and_then(|previous| previous.ev100(entity));
             let ev100 = match (metered(entity, &settings), dt) {
                 (Some(log2_luminance), Some(dt)) => {
                     let target = settings.automatic_target_ev100(log2_luminance);
@@ -441,9 +406,9 @@ pub fn camera3d_exposure(world: &World, entity: Entity, camera: &Camera3D) -> Ca
     let settings = camera3d_exposure_settings(world, entity, camera);
     let ev100 = match mode {
         ExposureMode::Fixed => None,
-        ExposureMode::Physical => camera.physical_ev100(shutter_frame_interval(
-            world.get_resource::<Time>().as_deref(),
-        )),
+        ExposureMode::Physical => {
+            camera.physical_ev100(shutter_frame_interval(world.get_resource::<Time>().as_deref()))
+        }
         ExposureMode::Automatic => world
             .get_resource::<AutomaticExposure>()
             .and_then(|automatic| automatic.ev100(entity)),

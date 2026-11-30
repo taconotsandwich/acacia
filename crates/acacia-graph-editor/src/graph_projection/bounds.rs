@@ -8,14 +8,7 @@ pub fn graph_bounds(graph: &GraphDocument, schema: Option<&GraphSchema>) -> Grap
     let mut initialized = false;
     for node in &graph.nodes {
         let layout = node_layout(node, [0.0, 0.0], schema);
-        include_rect(
-            &mut min_x,
-            &mut min_y,
-            &mut max_x,
-            &mut max_y,
-            &mut initialized,
-            layout,
-        );
+        include_rect(&mut min_x, &mut min_y, &mut max_x, &mut max_y, &mut initialized, layout);
     }
     for group in &graph.groups {
         include_rect(
@@ -130,9 +123,5 @@ pub fn minimap_transform(region: GraphRect, box_size: [f32; 2]) -> MinimapTransf
         (box_size[0] - region.width * scale) / 2.0,
         (box_size[1] - region.height * scale) / 2.0,
     ];
-    MinimapTransform {
-        region,
-        scale,
-        offset,
-    }
+    MinimapTransform { region, scale, offset }
 }

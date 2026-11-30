@@ -50,11 +50,7 @@ fn unenforced(steps: &[CatalogStep]) -> Vec<String> {
                 "its step can pass without running a test"
             } else if !step.args().contains(&"--exact") {
                 "its step does not name one test exactly"
-            } else if !step
-                .tiers
-                .iter()
-                .any(|tier| GATHERED.contains(&tier.as_str()))
-            {
+            } else if !step.tiers.iter().any(|tier| GATHERED.contains(&tier.as_str())) {
                 "no gathered tier runs its step"
             } else {
                 return None;
@@ -89,21 +85,14 @@ fn a_promise_whose_step_is_gone_or_can_pass_without_its_test_is_named() {
         .filter(|step| step.id != promise)
         .cloned()
         .collect::<Vec<_>>();
-    assert_eq!(
-        unenforced(&without),
-        [format!("{promise}: no step keeps it")]
-    );
+    assert_eq!(unenforced(&without), [format!("{promise}: no step keeps it")]);
     assert_eq!(
         changed(|step| step.kind = None),
-        [format!(
-            "{promise}: its step can pass without running a test"
-        )]
+        [format!("{promise}: its step can pass without running a test")]
     );
     assert_eq!(
         changed(|step| step.command.retain(|word| word != "--exact")),
-        [format!(
-            "{promise}: its step does not name one test exactly"
-        )]
+        [format!("{promise}: its step does not name one test exactly")]
     );
     assert_eq!(
         changed(|step| step.tiers = vec!["behavior".to_owned()]),

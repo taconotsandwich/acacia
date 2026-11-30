@@ -22,12 +22,12 @@ pub mod field_scroll;
 pub mod field_variant;
 use field::text_input_shape;
 pub use field::{
-    caret_offset_x, display_caret, is_text_input, placeholder_color, placeholder_display_text,
-    text_input_caret_rect, text_input_hit, vertical_text_hit,
+    caret_offset_x, display_caret, is_text_input, placeholder_color, placeholder_display_text, text_input_caret_rect,
+    text_input_hit, vertical_text_hit,
 };
 pub(crate) use field::{
-    control_display_ranges, control_display_text, remove_control_display_shape, text_input_caret,
-    text_input_line, text_origin_x,
+    control_display_ranges, control_display_text, remove_control_display_shape, text_input_caret, text_input_line,
+    text_origin_x,
 };
 mod number;
 pub mod progress;
@@ -152,9 +152,7 @@ pub fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy
             TextInputFilter::Unrestricted
         },
         // As in HTML, a limit that is no count of characters sets none.
-        max_length: view
-            .value(idx, "maxlength")
-            .and_then(|value| value.trim().parse().ok()),
+        max_length: view.value(idx, "maxlength").and_then(|value| value.trim().parse().ok()),
     }
 }
 
@@ -186,10 +184,7 @@ pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
         if (control_kind(view, idx).is_some()
-            || matches!(
-                view.node(idx).tag.as_str(),
-                "radio-group" | "tabs" | "foldout"
-            ))
+            || matches!(view.node(idx).tag.as_str(), "radio-group" | "tabs" | "foldout"))
             && view.is_disabled(idx)
         {
             return true;
@@ -312,10 +307,7 @@ pub fn append_control_parts(
         return;
     }
     if let Some(ascending) = view.nodes[idx as usize].table_sort {
-        let color = paint_color(
-            [style.color.r, style.color.g, style.color.b, style.color.a],
-            opacity,
-        );
+        let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         for step in 0..4 {
             let width = 1.0 + step as f32 * 2.0;
             let y = layout.y
@@ -335,10 +327,7 @@ pub fn append_control_parts(
         }
     }
     if let Some(expanded) = view.nodes[idx as usize].item_expanded {
-        let color = paint_color(
-            [style.color.r, style.color.g, style.color.b, style.color.a],
-            opacity,
-        );
+        let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         geo.control_rects.push(fill_rect(
             layout.x + 4.0,
             layout.y + layout.height * 0.5 - 1.0,
@@ -357,10 +346,7 @@ pub fn append_control_parts(
         }
     }
     if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
-        let color = paint_color(
-            [style.color.r, style.color.g, style.color.b, style.color.a],
-            opacity,
-        );
+        let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         let size = clear.width * 0.4;
         for position in 0..7 {
             let offset = (position as f32 / 6.0 - 0.5) * size;
@@ -429,8 +415,7 @@ pub fn append_control_parts(
                     })
                     .map(|line| layout.y + line.y);
                 if let Some(baseline) = baseline {
-                    geo.control_rect_baselines
-                        .insert(geo.control_rects.len(), baseline);
+                    geo.control_rect_baselines.insert(geo.control_rects.len(), baseline);
                 }
                 geo.control_rects.push(rect);
             };
@@ -464,8 +449,7 @@ pub fn append_control_parts(
             // Slint draws no caret over selected text, and a caret between
             // blinks is not drawn either. A preedit keeps its caret, which
             // marks where the input method is composing.
-            let selecting =
-                text_input.composition_range.is_none() && !text_input.selection.is_empty();
+            let selecting = text_input.composition_range.is_none() && !text_input.selection.is_empty();
             // Uncommitted text is underlined for its whole length, which is how
             // a preedit reads as text the input method still holds.
             if let Some(range) = text_input.composition_range

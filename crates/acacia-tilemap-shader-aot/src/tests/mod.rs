@@ -41,16 +41,8 @@ fn unrelated_packages_select_no_shaders() {
 #[test]
 fn lit_tiles_need_2d_lighting() {
     let lit = |packages: &[&str]| set_names(&select(packages)).contains("tilemap_lit");
-    assert!(!lit(&[
-        "acacia-rendering",
-        "acacia-rendering2d",
-        "acacia-tilemap",
-    ]));
-    assert!(!lit(&[
-        "acacia-rendering",
-        "acacia-rendering2d",
-        "acacia-lighting2d",
-    ]));
+    assert!(!lit(&["acacia-rendering", "acacia-rendering2d", "acacia-tilemap",]));
+    assert!(!lit(&["acacia-rendering", "acacia-rendering2d", "acacia-lighting2d",]));
     assert!(lit(&[
         "acacia-rendering",
         "acacia-rendering2d",

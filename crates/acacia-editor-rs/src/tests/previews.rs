@@ -4,8 +4,7 @@ use acacia_script_rs::editor::document::editor_declarations_json;
 use serde_json::{Value, json};
 
 use crate::{
-    AssetPreviewAnswer, AssetPreviewProvider, AssetPreviewRequest, EditorPluginSession,
-    asset_preview_provider,
+    AssetPreviewAnswer, AssetPreviewProvider, AssetPreviewRequest, EditorPluginSession, asset_preview_provider,
 };
 
 thread_local! {
@@ -56,9 +55,7 @@ impl AssetPreviewProvider for Waves {
 
     fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, String> {
         match self.opened {
-            Some(opened) if opened == request => {
-                Ok(AssetPreviewAnswer::ready(request, "Kick", "48 kHz"))
-            }
+            Some(opened) if opened == request => Ok(AssetPreviewAnswer::ready(request, "Kick", "48 kHz")),
             _ => Err(format!("Nothing is open for {request}")),
         }
     }
@@ -102,10 +99,7 @@ fn a_provider_answers_each_operation_in_the_host_s_terms() {
         session.call("assetPreviewPoll", &request).unwrap(),
         json!({ "request": 7, "status": "ready", "detail": "Kick", "message": "48 kHz" })
     );
-    assert_eq!(
-        session.call("assetPreviewRelease", &request).unwrap(),
-        Value::Null
-    );
+    assert_eq!(session.call("assetPreviewRelease", &request).unwrap(), Value::Null);
     assert_eq!(
         session.call("assetPreviewPoll", &request).unwrap_err(),
         "Nothing is open for 7"
@@ -117,15 +111,11 @@ fn a_provider_answers_each_operation_in_the_host_s_terms() {
 fn a_failing_provider_answers_an_error_and_keeps_working() {
     let session = session();
     assert_eq!(
-        session
-            .call("assetPreviewOpen", &open("fails"))
-            .unwrap_err(),
+        session.call("assetPreviewOpen", &open("fails")).unwrap_err(),
         "no decoder"
     );
     assert_eq!(
-        session
-            .call("assetPreviewOpen", &open("panics"))
-            .unwrap_err(),
+        session.call("assetPreviewOpen", &open("panics")).unwrap_err(),
         "decoder panicked"
     );
     assert!(session.call("assetPreviewOpen", &open("kick")).is_ok());
@@ -144,17 +134,10 @@ fn a_call_a_provider_cannot_answer_is_an_error() {
             .unwrap_err()
             .contains("fixture.missing")
     );
+    assert!(session.call("assetPreviewOpen", &json!({ "request": 1 })).is_err());
     assert!(
         session
-            .call("assetPreviewOpen", &json!({ "request": 1 }))
-            .is_err()
-    );
-    assert!(
-        session
-            .call(
-                "assetPreviewOpen",
-                &json!({ "provider": "fixture.wave", "request": 1 })
-            )
+            .call("assetPreviewOpen", &json!({ "provider": "fixture.wave", "request": 1 }))
             .unwrap_err()
             .contains("Invalid asset preview request")
     );
@@ -181,10 +164,7 @@ fn the_session_makes_a_provider_once_and_drops_it_as_it_stops() {
     let (made, dropped) = (MADE.get(), DROPPED.get());
     session.call("assetPreviewOpen", &open("kick")).unwrap();
     session
-        .call(
-            "assetPreviewPoll",
-            &json!({ "provider": "fixture.wave", "request": 7 }),
-        )
+        .call("assetPreviewPoll", &json!({ "provider": "fixture.wave", "request": 7 }))
         .unwrap();
     assert_eq!((MADE.get(), DROPPED.get()), (made + 1, dropped));
     assert!(session.shutdown().is_empty());

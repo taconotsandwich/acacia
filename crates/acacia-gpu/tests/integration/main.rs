@@ -1,8 +1,7 @@
 //! The crate's one integration test binary.
 
 #[global_allocator]
-static ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
-    acacia_benchmark_support::ThreadCountingAllocator;
+static ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator = acacia_benchmark_support::ThreadCountingAllocator;
 
 mod gpu_phase_gate;
 mod gpu_stress;

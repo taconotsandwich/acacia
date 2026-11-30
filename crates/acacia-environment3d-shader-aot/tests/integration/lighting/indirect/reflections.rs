@@ -29,11 +29,7 @@ fn check_reflections(gpu: &GpuDevice) {
             ..Default::default()
         });
         assert!(center(&mut scene).max_element() < 0.0001);
-        let probes = packed_probes(
-            &mut scene,
-            vec![solid(Vec3::new(0.0, 0.0, 4.0))],
-            config.samples == 1,
-        );
+        let probes = packed_probes(&mut scene, vec![solid(Vec3::new(0.0, 0.0, 4.0))], config.samples == 1);
         let probe = probes[0].entity;
         let got = center(&mut scene);
         assert!(
@@ -60,23 +56,11 @@ fn check_reflections(gpu: &GpuDevice) {
             got,
             "moving the influence back restores its reflection",
         );
-        assert!(
-            scene
-                .world_mut()
-                .set_component_enabled::<ReflectionProbe>(probe, false)
-        );
+        assert!(scene.world_mut().set_component_enabled::<ReflectionProbe>(probe, false));
         near(center(&mut scene), Vec3::ZERO, "disabled probes are absent");
-        assert!(
-            scene
-                .world_mut()
-                .set_component_enabled::<ReflectionProbe>(probe, true)
-        );
+        assert!(scene.world_mut().set_component_enabled::<ReflectionProbe>(probe, true));
         near(center(&mut scene), got, "enabled probes return");
-        assert!(
-            probes[0]
-                .handle
-                .reload_with(solid(Vec3::new(4.0, 0.0, 0.0)))
-        );
+        assert!(probes[0].handle.reload_with(solid(Vec3::new(4.0, 0.0, 0.0))));
         let reloaded = center(&mut scene);
         near(
             reloaded,
@@ -105,16 +89,11 @@ fn check_blending(gpu: &GpuDevice) {
             roughness: 0.1,
             ..Default::default()
         });
-        scene
-            .world_mut()
-            .insert_resource(sky(gpu, Vec3::new(0.0, 4.0, 0.0)));
+        scene.world_mut().insert_resource(sky(gpu, Vec3::new(0.0, 4.0, 0.0)));
         let green = center(&mut scene);
         let probes = packed_probes(
             &mut scene,
-            vec![
-                solid(Vec3::new(0.0, 0.0, 4.0)),
-                solid(Vec3::new(4.0, 0.0, 0.0)),
-            ],
+            vec![solid(Vec3::new(0.0, 0.0, 4.0)), solid(Vec3::new(4.0, 0.0, 0.0))],
             true,
         );
         let blue_entity = probes[0].entity;
@@ -144,10 +123,7 @@ fn check_blending(gpu: &GpuDevice) {
             .get_component_mut::<GlobalTransform3D>(blue_entity)
             .unwrap()
             .position = point + Vec3::X * 1.5;
-        for influence in [
-            ReflectionProbeInfluence::Box,
-            ReflectionProbeInfluence::Sphere,
-        ] {
+        for influence in [ReflectionProbeInfluence::Box, ReflectionProbeInfluence::Sphere] {
             let probe = scene
                 .world_mut()
                 .get_component_mut::<ReflectionProbe>(blue_entity)
@@ -162,12 +138,7 @@ fn check_blending(gpu: &GpuDevice) {
                 "influence boundary blends into sky fallback",
             );
         }
-        let texture = scene
-            .world_mut()
-            .resource::<EnvironmentLighting>()
-            .cube
-            .texture
-            .clone();
+        let texture = scene.world_mut().resource::<EnvironmentLighting>().cube.texture.clone();
         fill_sky(gpu, &texture, Vec3::new(4.0, 0.0, 0.0));
         near(
             center(&mut scene),
@@ -206,10 +177,7 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
         let blue = Vec3::new(0.0, 0.0, 4.0);
         let probes = packed_probes(
             &mut scene,
-            vec![cube(
-                4,
-                &[[red, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO, blue, Vec3::ZERO]],
-            )],
+            vec![cube(4, &[[red, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO, blue, Vec3::ZERO]])],
             true,
         );
         let entity = probes[0].entity;
@@ -219,10 +187,7 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
             .unwrap()
             .position = Vec3::new(-3.0, 0.0, 0.0);
         {
-            let probe = scene
-                .world_mut()
-                .get_component_mut::<ReflectionProbe>(entity)
-                .unwrap();
+            let probe = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
             probe.box_projection = false;
             probe.blend_distance = 0.0;
         }
@@ -261,10 +226,11 @@ fn check_projection_and_mips(gpu: &GpuDevice) {
             .get_component_mut::<GlobalTransform3D>(entity)
             .unwrap()
             .position = Vec3::ZERO;
-        assert!(probes[0].handle.reload_with(cube(
-            4,
-            &[[blue; 6], [Vec3::new(0.0, 4.0, 0.0); 6], [red; 6]]
-        )));
+        assert!(
+            probes[0]
+                .handle
+                .reload_with(cube(4, &[[blue; 6], [Vec3::new(0.0, 4.0, 0.0); 6], [red; 6]]))
+        );
         let smooth = center(&mut scene);
         assert!(
             smooth.z > smooth.x * 3.0,

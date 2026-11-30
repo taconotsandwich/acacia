@@ -86,16 +86,10 @@ fn minimal_round_trip() {
 fn engine_identity_round_trips_clean_and_dirty_builds() {
     for dirty in [false, true] {
         let mut manifest = minimal_manifest();
-        manifest.engine_identity = EngineBuildIdentity::new(
-            "0.7.0".into(),
-            "1234567890abcdef1234567890abcdef12345678".into(),
-            dirty,
-        )
-        .unwrap();
+        manifest.engine_identity =
+            EngineBuildIdentity::new("0.7.0".into(), "1234567890abcdef1234567890abcdef12345678".into(), dirty).unwrap();
         assert_eq!(
-            from_bytes(&encode(&manifest).unwrap())
-                .unwrap()
-                .engine_identity,
+            from_bytes(&encode(&manifest).unwrap()).unwrap().engine_identity,
             manifest.engine_identity
         );
     }
@@ -158,14 +152,8 @@ fn require_and_efficiency_variants_round_trip() {
     manifest.graphics.software_adapter = SoftwareAdapterPolicy::Require;
     let bytes = encode(&manifest).unwrap();
     let decoded = from_bytes(&bytes).expect("from_bytes failed");
-    assert_eq!(
-        decoded.graphics.device_preference,
-        GraphicsPreference::Efficiency
-    );
-    assert_eq!(
-        decoded.graphics.software_adapter,
-        SoftwareAdapterPolicy::Require
-    );
+    assert_eq!(decoded.graphics.device_preference, GraphicsPreference::Efficiency);
+    assert_eq!(decoded.graphics.software_adapter, SoftwareAdapterPolicy::Require);
 }
 
 #[test]
@@ -186,10 +174,7 @@ fn default_renderer_that_is_not_baked_returns_error() {
     let mut manifest = minimal_manifest();
     manifest.renderers.default_camera2d = Some(renderer(7));
     let err = from_bytes(&encode(&manifest).unwrap()).expect_err("an unbaked default should fail");
-    assert!(
-        err.to_string().contains("default Camera2D renderer"),
-        "{err}"
-    );
+    assert!(err.to_string().contains("default Camera2D renderer"), "{err}");
 }
 
 #[test]

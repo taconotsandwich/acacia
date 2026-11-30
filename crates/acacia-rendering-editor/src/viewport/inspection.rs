@@ -13,23 +13,9 @@ type Observation = Box<dyn FnMut(&ViewportRenderer)>;
 struct ScreenGuideRectangles(Vec<[u32; 4]>);
 
 impl WorldViewGuidePainter for ScreenGuideRectangles {
-    fn rectangle_2d(
-        &mut self,
-        _: [f32; 4],
-        _: &acacia_ecs::GlobalTransform2D,
-        _: glam::Vec2,
-        _: [u8; 4],
-    ) {
-    }
+    fn rectangle_2d(&mut self, _: [f32; 4], _: &acacia_ecs::GlobalTransform2D, _: glam::Vec2, _: [u8; 4]) {}
 
-    fn rectangle_3d(
-        &mut self,
-        _: &acacia_ecs::GlobalTransform3D,
-        _: glam::Vec2,
-        _: glam::Mat4,
-        _: [u8; 4],
-    ) {
-    }
+    fn rectangle_3d(&mut self, _: &acacia_ecs::GlobalTransform3D, _: glam::Vec2, _: glam::Mat4, _: [u8; 4]) {}
 
     fn segment_3d(&mut self, _: glam::Vec3, _: glam::Vec3, _: glam::Mat4, _: [u8; 4]) {}
 
@@ -48,11 +34,7 @@ struct Hooks {
 pub struct WorldViewProbe(Rc<RefCell<Hooks>>);
 
 impl WorldViewProbe {
-    pub fn with_viewport(
-        &self,
-        render: &RenderCoordinator,
-        action: impl FnOnce(&mut ViewportRenderer) + 'static,
-    ) {
+    pub fn with_viewport(&self, render: &RenderCoordinator, action: impl FnOnce(&mut ViewportRenderer) + 'static) {
         let completed = Rc::new(Cell::new(false));
         let observed = Rc::clone(&completed);
         self.0.borrow_mut().actions.push(Box::new(move |view| {
@@ -60,10 +42,7 @@ impl WorldViewProbe {
             observed.set(true);
         }));
         render.set_viewport_selection(render.selected_viewport_node_id());
-        assert!(
-            completed.get(),
-            "the probe must control this coordinator's viewport"
-        );
+        assert!(completed.get(), "the probe must control this coordinator's viewport");
     }
 }
 
@@ -82,25 +61,16 @@ impl ViewportRenderer {
     }
 
     pub fn probe(&mut self) -> WorldViewProbe {
-        self.probe
-            .get_or_insert_with(WorldViewProbe::default)
-            .clone()
+        self.probe.get_or_insert_with(WorldViewProbe::default).clone()
     }
 
-    pub fn observe<T: 'static>(
-        &mut self,
-        mut read: impl FnMut(&Self) -> T + 'static,
-    ) -> Rc<RefCell<T>> {
+    pub fn observe<T: 'static>(&mut self, mut read: impl FnMut(&Self) -> T + 'static) -> Rc<RefCell<T>> {
         let probe = self.probe();
         let value = Rc::new(RefCell::new(read(self)));
         let observed = Rc::clone(&value);
-        probe
-            .0
-            .borrow_mut()
-            .observations
-            .push(Box::new(move |view| {
-                *observed.borrow_mut() = read(view);
-            }));
+        probe.0.borrow_mut().observations.push(Box::new(move |view| {
+            *observed.borrow_mut() = read(view);
+        }));
         value
     }
 

@@ -174,21 +174,12 @@ fn a_backend_that_declines_is_recorded_with_its_reason() {
         selection.declined,
         vec![Declined {
             backend: BackendId::Vulkan,
-            reason: DeclineReason::Probe(Unsupported::NoDeviceSupport(
-                "no AV1 decode queue".into()
-            )),
+            reason: DeclineReason::Probe(Unsupported::NoDeviceSupport("no AV1 decode queue".into())),
         }]
     );
-    assert_eq!(
-        hardware.opens(),
-        0,
-        "a probe decline must not open anything"
-    );
+    assert_eq!(hardware.opens(), 0, "a probe decline must not open anything");
     // The reason has to survive as text too: this is what a report shows.
-    assert!(
-        selection.to_string().contains("no AV1 decode queue"),
-        "{selection}"
-    );
+    assert!(selection.to_string().contains("no AV1 decode queue"), "{selection}");
 }
 
 #[test]
@@ -308,19 +299,15 @@ fn forcing_a_backend_this_build_does_not_carry_is_an_error() {
         .with_policy(BackendPolicy::default().force(BackendId::WebCodecs));
 
     assert_eq!(
-        registry
-            .open(&request(), source(), DecodeOptions::default())
-            .err(),
+        registry.open(&request(), source(), DecodeOptions::default()).err(),
         Some(SelectionError::UnknownForcedBackend(BackendId::WebCodecs))
     );
 }
 
 #[test]
 fn a_registry_without_a_terminal_backend_is_refused() {
-    let error = registry(vec![Arc::new(ScriptedBackend::accepting(
-        BackendId::Vulkan,
-    ))])
-    .expect_err("nothing to degrade to");
+    let error =
+        registry(vec![Arc::new(ScriptedBackend::accepting(BackendId::Vulkan))]).expect_err("nothing to degrade to");
     assert_eq!(error, RegistryError::NoTerminalBackend);
 }
 
@@ -333,10 +320,7 @@ fn a_terminal_backend_that_is_not_last_is_refused() {
         Arc::new(ScriptedBackend::accepting(BackendId::Vulkan)),
     ])
     .expect_err("preference order must end at the fallback");
-    assert_eq!(
-        error,
-        RegistryError::TerminalBackendNotLast(BackendId::Av1Software)
-    );
+    assert_eq!(error, RegistryError::TerminalBackendNotLast(BackendId::Av1Software));
 }
 
 #[test]
@@ -378,8 +362,7 @@ fn the_backend_override_is_parsed_without_touching_the_environment() {
         Ok(Some(BackendId::VideoToolbox))
     );
 
-    let error = parse_forced_backend(Some(OsStr::new("dav1d")))
-        .expect_err("an unknown name must not be ignored");
+    let error = parse_forced_backend(Some(OsStr::new("dav1d"))).expect_err("an unknown name must not be ignored");
     assert_eq!(error.value, "dav1d");
     // A typo has to name the alternatives, or the override is unusable.
     assert!(error.to_string().contains("av1-software"), "{error}");

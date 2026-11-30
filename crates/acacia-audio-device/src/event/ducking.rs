@@ -21,11 +21,7 @@ impl Concurrency {
                 if member.groups().contains(name) {
                     self.ducking_scratch.push_reserved(DuckCandidate {
                         id: *id,
-                        owner: if settings.limit_to_owner {
-                            member.owner
-                        } else {
-                            0
-                        },
+                        owner: if settings.limit_to_owner { member.owner } else { 0 },
                         order: member.order,
                         distance: member.distance,
                         priority: member.priority,
@@ -34,15 +30,9 @@ impl Concurrency {
             }
             self.ducking_scratch.sort_unstable_by(|a, b| {
                 let rank = match settings.ducking.mode {
-                    acacia_audio_mixer::event::ducking::DuckingMode::Age => {
-                        std::cmp::Ordering::Equal
-                    }
-                    acacia_audio_mixer::event::ducking::DuckingMode::Distance => {
-                        a.distance.total_cmp(&b.distance)
-                    }
-                    acacia_audio_mixer::event::ducking::DuckingMode::Priority => {
-                        b.priority.cmp(&a.priority)
-                    }
+                    acacia_audio_mixer::event::ducking::DuckingMode::Age => std::cmp::Ordering::Equal,
+                    acacia_audio_mixer::event::ducking::DuckingMode::Distance => a.distance.total_cmp(&b.distance),
+                    acacia_audio_mixer::event::ducking::DuckingMode::Priority => b.priority.cmp(&a.priority),
                 };
                 a.owner
                     .cmp(&b.owner)
@@ -61,17 +51,12 @@ impl Concurrency {
                 *gains
                     .iter_mut()
                     .find(|gain| gain.is_none())
-                    .expect("validated group count") = Some((
-                    group.id,
-                    settings.ducking.volume_scale.powi(rank),
-                    settings.ducking,
-                ));
+                    .expect("validated group count") =
+                    Some((group.id, settings.ducking.volume_scale.powi(rank), settings.ducking));
                 rank += 1;
             }
         }
         self.ducking_scratch.clear();
-        self.members
-            .iter()
-            .map(|(id, member)| (*id, member.ducking))
+        self.members.iter().map(|(id, member)| (*id, member.ducking))
     }
 }

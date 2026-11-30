@@ -9,12 +9,7 @@ pub(super) fn addr(port: u16) -> SocketAddr {
 }
 
 /// Tick both apps until a condition holds.
-pub(super) fn pump_until(
-    a: &mut App,
-    b: &mut App,
-    mut cond: impl FnMut(&App, &App) -> bool,
-    max_iters: usize,
-) -> bool {
+pub(super) fn pump_until(a: &mut App, b: &mut App, mut cond: impl FnMut(&App, &App) -> bool, max_iters: usize) -> bool {
     for _ in 0..max_iters {
         a.update();
         b.update();
@@ -25,15 +20,8 @@ pub(super) fn pump_until(
     false
 }
 
-pub(super) fn mapped_client_entity(
-    server: &App,
-    client: &App,
-    server_entity: Entity,
-) -> Option<Entity> {
-    let network_id = server
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(server_entity)?;
+pub(super) fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Option<Entity> {
+    let network_id = server.world.resource::<NetworkEntityRegistry>().id_for(server_entity)?;
     let peer = client
         .world
         .resource::<NetworkSession>()

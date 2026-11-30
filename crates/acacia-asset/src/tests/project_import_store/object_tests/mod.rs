@@ -4,28 +4,17 @@ use acacia_core::AssetId;
 
 use super::*;
 use crate::{
-    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest,
-    hash_bytes,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest, hash_bytes,
 };
 
 fn target(platform: &str) -> ImportTarget {
     ImportTarget::standard(platform, ImportRole::Client).expect("target")
 }
 
-fn action(
-    source_path: &str,
-    asset_id: AssetId,
-    target: &ImportTarget,
-    bytes: &[u8],
-) -> ImportActionIdentity {
+fn action(source_path: &str, asset_id: AssetId, target: &ImportTarget, bytes: &[u8]) -> ImportActionIdentity {
     ImportActionIdentity::new(
-        ImportPrimaryInput::new(
-            asset_id,
-            AssetKey::project(source_path).unwrap(),
-            hash_bytes(bytes),
-        )
-        .unwrap(),
+        ImportPrimaryInput::new(asset_id, AssetKey::project(source_path).unwrap(), hash_bytes(bytes)).unwrap(),
         Vec::new(),
         Vec::new(),
         ImporterSettings::empty(),
@@ -107,8 +96,7 @@ fn current_object_algorithm_layout_accepts_empty_creation_window() {
 #[test]
 fn unknown_object_algorithm_entry_is_rejected() {
     let project = tempfile::tempdir().expect("project");
-    std::fs::create_dir_all(project.path().join("caches/imports/objects/md5"))
-        .expect("unknown algorithm directory");
+    std::fs::create_dir_all(project.path().join("caches/imports/objects/md5")).expect("unknown algorithm directory");
     assert!(ProjectImportStore::open(project.path()).is_err());
 }
 
@@ -138,13 +126,7 @@ fn identical_bytes_across_assets_targets_and_reimports_share_one_object() {
         .register_authored_source("assets/second.bin", "TestAsset")
         .expect("second source");
     let first_digest = publish_record(&mut first, &linux, "assets/first.bin", first_id, b"shared");
-    let second_digest = publish_record(
-        &mut first,
-        &android,
-        "assets/second.bin",
-        second_id,
-        b"shared",
-    );
+    let second_digest = publish_record(&mut first, &android, "assets/second.bin", second_id, b"shared");
     assert_eq!(first_digest, second_digest);
     let first_store = first.commit().expect("first generation");
     let generation = first_store.generation_sha256().expect("generation").clone();
@@ -162,13 +144,7 @@ fn identical_bytes_across_assets_targets_and_reimports_share_one_object() {
         first_digest
     );
     assert_eq!(
-        publish_record(
-            &mut second,
-            &android,
-            "assets/second.bin",
-            second_id,
-            b"shared"
-        ),
+        publish_record(&mut second, &android, "assets/second.bin", second_id, b"shared"),
         first_digest
     );
     let second_store = second.commit().expect("second generation");
@@ -190,13 +166,7 @@ fn distinct_bytes_publish_two_objects() {
         .register_authored_source("assets/second.bin", "TestAsset")
         .expect("second source");
     let first = publish_record(&mut write, &active, "assets/first.bin", first_id, b"first");
-    let second = publish_record(
-        &mut write,
-        &active,
-        "assets/second.bin",
-        second_id,
-        b"second",
-    );
+    let second = publish_record(&mut write, &active, "assets/second.bin", second_id, b"second");
     assert_ne!(first, second);
     write.commit().expect("generation");
     assert_eq!(object_count(project.path()), 2);
@@ -214,30 +184,14 @@ fn concurrent_same_digest_savepoints_dedupe_without_sharing_coordinator_copies()
     let first_savepoint = write.begin_savepoint().expect("first savepoint");
     let first_path = first_savepoint.output_dir().join("first.bin");
     std::fs::write(&first_path, &bytes).expect("first staged output");
-    let first = first_savepoint
-        .prepare(&[first_path])
-        .expect("first prepare");
-    let digest = first
-        .outputs()
-        .next()
-        .expect("first output")
-        .object_sha256()
-        .clone();
+    let first = first_savepoint.prepare(&[first_path]).expect("first prepare");
+    let digest = first.outputs().next().expect("first output").object_sha256().clone();
 
     let second_savepoint = write.begin_savepoint().expect("second savepoint");
     let second_path = second_savepoint.output_dir().join("second.bin");
     std::fs::write(&second_path, &bytes).expect("second staged output");
-    let second = second_savepoint
-        .prepare(&[second_path])
-        .expect("second prepare");
-    assert_eq!(
-        second
-            .outputs()
-            .next()
-            .expect("second output")
-            .object_sha256(),
-        &digest
-    );
+    let second = second_savepoint.prepare(&[second_path]).expect("second prepare");
+    assert_eq!(second.outputs().next().expect("second output").object_sha256(), &digest);
 
     let start = Arc::new(Barrier::new(3));
     let (first_result, second_result) = std::thread::scope(|scope| {
@@ -262,10 +216,7 @@ fn concurrent_same_digest_savepoints_dedupe_without_sharing_coordinator_copies()
     first_result.expect("first publication");
     second_result.expect("second publication");
 
-    assert_eq!(
-        std::fs::read(write.object_path(&digest)).expect("object bytes"),
-        bytes
-    );
+    assert_eq!(std::fs::read(write.object_path(&digest)).expect("object bytes"), bytes);
     assert_eq!(object_count(project.path()), 1);
     let coordinator_copies = project
         .path()
@@ -347,24 +298,14 @@ fn corrupt_existing_object_is_atomically_replaced_by_verified_bytes() {
     let staged = savepoint.output_dir().join("output.bin");
     std::fs::write(&staged, b"expected").expect("staged output");
     let prepared = savepoint.prepare(&[staged]).expect("prepare");
-    let digest = prepared
-        .outputs()
-        .next()
-        .expect("output")
-        .object_sha256()
-        .clone();
+    let digest = prepared.outputs().next().expect("output").object_sha256().clone();
     let destination = write.object_path(&digest);
     std::fs::create_dir_all(destination.parent().expect("prefix")).expect("prefix");
     std::fs::write(&destination, b"collision").expect("collision");
     let mut old_reader = std::fs::File::open(&destination).expect("existing reader");
 
-    write
-        .publish_savepoint(prepared)
-        .expect("repair corrupt object");
-    assert_eq!(
-        std::fs::read(&destination).expect("repaired bytes"),
-        b"expected"
-    );
+    write.publish_savepoint(prepared).expect("repair corrupt object");
+    assert_eq!(std::fs::read(&destination).expect("repaired bytes"), b"expected");
     assert_eq!(crate::hash_file(&destination).unwrap(), digest);
     let mut previous = Vec::new();
     old_reader.read_to_end(&mut previous).unwrap();
@@ -381,15 +322,8 @@ fn staged_source_change_after_prepare_is_rejected() {
     let savepoint = write.begin_savepoint().expect("savepoint");
     let staged = savepoint.output_dir().join("output.bin");
     std::fs::write(&staged, b"before").expect("staged output");
-    let prepared = savepoint
-        .prepare(core::slice::from_ref(&staged))
-        .expect("prepare");
-    let digest = prepared
-        .outputs()
-        .next()
-        .expect("output")
-        .object_sha256()
-        .clone();
+    let prepared = savepoint.prepare(core::slice::from_ref(&staged)).expect("prepare");
+    let digest = prepared.outputs().next().expect("output").object_sha256().clone();
     std::fs::write(staged, b"after").expect("mutate source");
 
     assert!(write.publish_savepoint(prepared).is_err());
@@ -418,27 +352,15 @@ fn published_object_does_not_share_the_importer_staged_inode() {
     let staged_inode = retained.metadata().expect("staged metadata").ino();
     let staged_after_publish = staged.clone();
     let prepared = savepoint.prepare(&[staged]).expect("prepare");
-    let digest = prepared
-        .outputs()
-        .next()
-        .expect("output")
-        .object_sha256()
-        .clone();
+    let digest = prepared.outputs().next().expect("output").object_sha256().clone();
     write.publish_savepoint(prepared).expect("publish");
     assert!(!staged_after_publish.exists());
     let object = write.object_path(&digest);
-    assert_ne!(
-        staged_inode,
-        std::fs::metadata(&object).expect("object metadata").ino()
-    );
+    assert_ne!(staged_inode, std::fs::metadata(&object).expect("object metadata").ino());
 
     retained.set_len(0).expect("truncate retained inode");
-    retained
-        .seek(SeekFrom::Start(0))
-        .expect("seek retained inode");
-    retained
-        .write_all(b"mutated")
-        .expect("mutate retained inode");
+    retained.seek(SeekFrom::Start(0)).expect("seek retained inode");
+    retained.write_all(b"mutated").expect("mutate retained inode");
     retained.sync_all().expect("sync mutation");
     assert_eq!(std::fs::read(&object).expect("object bytes"), b"immutable");
     assert_eq!(crate::hash_file(&object).expect("object digest"), digest);
@@ -453,12 +375,7 @@ fn symlink_collision_fails_without_touching_its_target() {
     let staged = savepoint.output_dir().join("output.bin");
     std::fs::write(&staged, b"expected").expect("staged output");
     let prepared = savepoint.prepare(&[staged]).expect("prepare");
-    let digest = prepared
-        .outputs()
-        .next()
-        .expect("output")
-        .object_sha256()
-        .clone();
+    let digest = prepared.outputs().next().expect("output").object_sha256().clone();
     let destination = write.object_path(&digest);
     std::fs::create_dir_all(destination.parent().expect("prefix")).expect("prefix");
     let outside = tempfile::NamedTempFile::new().expect("outside");
@@ -466,10 +383,7 @@ fn symlink_collision_fails_without_touching_its_target() {
     std::os::unix::fs::symlink(outside.path(), &destination).expect("symlink");
 
     assert!(write.publish_savepoint(prepared).is_err());
-    assert_eq!(
-        std::fs::read(outside.path()).expect("outside remains"),
-        b"outside"
-    );
+    assert_eq!(std::fs::read(outside.path()).expect("outside remains"), b"outside");
     assert!(
         std::fs::symlink_metadata(destination)
             .expect("symlink remains")

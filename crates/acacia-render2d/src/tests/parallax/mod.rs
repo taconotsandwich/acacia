@@ -40,10 +40,7 @@ fn parallax_writes_offset_from_camera_and_scroll_factor() {
 
     parallax_offset_system(&mut world);
 
-    let offset = world
-        .get_component::<ParallaxOffset>(bg)
-        .map(|offset| *offset)
-        .unwrap();
+    let offset = world.get_component::<ParallaxOffset>(bg).map(|offset| *offset).unwrap();
     assert_eq!(offset.0, Vec2::new(5.0, 10.0));
 }
 
@@ -103,10 +100,7 @@ fn parallax_picks_highest_priority_camera() {
 
     parallax_offset_system(&mut world);
 
-    let offset = world
-        .get_component::<ParallaxOffset>(bg)
-        .map(|offset| *offset)
-        .unwrap();
+    let offset = world.get_component::<ParallaxOffset>(bg).map(|offset| *offset).unwrap();
     assert_eq!(offset.0, Vec2::new(50.0, 100.0));
 }
 
@@ -144,10 +138,7 @@ fn parallax_reuses_registered_target_scratch() {
     let scratch = world.get_resource::<ParallaxOffsetScratch>().unwrap();
     assert_eq!(scratch.targets.len(), 0);
     assert_eq!(scratch.targets.capacity(), original_capacity);
-    let offset = world
-        .get_component::<ParallaxOffset>(bg)
-        .map(|offset| *offset)
-        .unwrap();
+    let offset = world.get_component::<ParallaxOffset>(bg).map(|offset| *offset).unwrap();
     assert_eq!(offset.0, Vec2::new(5.0, 10.0));
 }
 
@@ -198,10 +189,7 @@ fn preparing_a_camera_job_recomputes_offsets_for_that_camera() {
         Vec2::new(-5.0, 10.0)
     );
     assert_eq!(
-        world
-            .get_component::<GlobalTransform2D>(sprite)
-            .unwrap()
-            .position,
+        world.get_component::<GlobalTransform2D>(sprite).unwrap().position,
         Vec2::ZERO
     );
 }

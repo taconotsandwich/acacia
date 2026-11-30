@@ -33,10 +33,7 @@ fn tick_game_view(
         &published,
         dock,
         &ViewportInput::default(),
-        EditorSurfaceMetrics {
-            game_view,
-            ..metrics()
-        },
+        EditorSurfaceMetrics { game_view, ..metrics() },
         Instant::now(),
     )
 }
@@ -44,8 +41,7 @@ fn tick_game_view(
 #[test]
 fn a_drawn_game_view_reaches_the_frontend_without_a_readback() {
     crate::initialize_editor_registry();
-    let (render, _, setup, observed) =
-        render_showing_game_view(|_, _, game| game.observe(|view| view.debug_stats()));
+    let (render, _, setup, observed) = render_showing_game_view(|_, _, game| game.observe(|view| view.debug_stats()));
     if !gpu_ready_or_skip(setup.game_view_ready) {
         return;
     }
@@ -79,8 +75,7 @@ fn a_frame_skipped_while_every_texture_is_in_use_is_drawn_on_the_next_tick() {
     if !gpu_ready_or_skip(setup.game_view_ready) {
         return;
     }
-    let gpu = acacia_rendering_editor::viewport_world::shared_test_gpu()
-        .expect("the renderers run on a GPU");
+    let gpu = acacia_rendering_editor::viewport_world::shared_test_gpu().expect("the renderers run on a GPU");
     let mut session = session(Backend::default());
     let mut dock = DockState::new();
     dock.select_panel(GAME_VIEW);
@@ -91,9 +86,7 @@ fn a_frame_skipped_while_every_texture_is_in_use_is_drawn_on_the_next_tick() {
     // The UI holds every frame it is handed and has not drawn one yet.
     let mut sampled = None;
     for _ in 0..acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS {
-        render.request_game_view(
-            acacia_editor_host::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST,
-        );
+        render.request_game_view(acacia_editor_host::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST);
         assert!(
             tick_game_view(&render, &mut session, &dock, size)
                 .surfaces
@@ -101,9 +94,7 @@ fn a_frame_skipped_while_every_texture_is_in_use_is_drawn_on_the_next_tick() {
                 .is_some(),
             "a requested frame is drawn while a texture is free"
         );
-        let frames = published
-            .consumer()
-            .expect("the Game View published its frames");
+        let frames = published.consumer().expect("the Game View published its frames");
         let shown = frames.latest().expect("the drawn frame is shown");
         sampled = Some((frames, shown));
     }

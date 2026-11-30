@@ -3,9 +3,7 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_spatial::spatial::ListenerState;
-use acacia_audio_spatial::{
-    spatial::listeners::AudioListener, spatial::occlusion::OcclusionParams,
-};
+use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::occlusion::OcclusionParams};
 
 use super::*;
 use acacia_audio_mixer::command::SpatialCommand;

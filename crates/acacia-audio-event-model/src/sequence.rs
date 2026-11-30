@@ -38,9 +38,6 @@ impl Default for SequenceSettings {
 
 impl SequenceSettings {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
-        acacia_audio_core::validation::nested_field(
-            "item_crossfade",
-            self.item_crossfade.validate(),
-        )
+        acacia_audio_core::validation::nested_field("item_crossfade", self.item_crossfade.validate())
     }
 }

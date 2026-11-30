@@ -30,9 +30,7 @@ fn window_state() -> SessionState {
 
 #[test]
 fn on_update_runs_only_when_overridden_at_its_interval() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("updates.txt");
     let source = r#"
@@ -58,15 +56,8 @@ public static class Runtime
     private sealed class Generic<T> : FastBase { }
 }
 "#
-    .replace(
-        "MARKER",
-        &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
-    );
-    let assembly = build_fixture_assembly(
-        &managed_editor_dir(),
-        fixture.path(),
-        &[("Updates.cs", &source)],
-    );
+    .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
+    let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &[("Updates.cs", &source)]);
     let mut state = window_state();
     let services = state.services().unwrap().clone();
     let declarations = CoreClrDeclarationProducer
@@ -93,15 +84,8 @@ public static class Runtime
     let wakes = Arc::new(Wakes::default());
     pump.run_frames(TICK, Waker::from(wakes.clone()));
     let mut step = |millis| {
-        let published = services
-            .session()
-            .borrow()
-            .snapshot_handle()
-            .read()
-            .snapshot;
-        let tick = state
-            .tick_at(&published, now + Duration::from_millis(millis))
-            .unwrap();
+        let published = services.session().borrow().snapshot_handle().read().snapshot;
+        let tick = state.tick_at(&published, now + Duration::from_millis(millis)).unwrap();
         pump.ticked(Some(tick), state.dock_view());
         let _ = feed.take();
         (wakes.count(), feed.revision())
@@ -123,17 +107,9 @@ public static class Runtime
     step(125);
     assert!(drain().is_empty());
     step(126);
-    assert_eq!(
-        drain(),
-        "fast\n",
-        "an inherited override uses the custom interval"
-    );
+    assert_eq!(drain(), "fast\n", "an inherited override uses the custom interval");
     step(226);
-    assert_eq!(
-        drain(),
-        "fast\n",
-        "a late tick runs once without catching up"
-    );
+    assert_eq!(drain(), "fast\n", "a late tick runs once without catching up");
     show("quiet");
     let quiet = step(1000);
     assert_eq!(
@@ -150,11 +126,7 @@ public static class Runtime
     step(2099);
     assert!(drain().is_empty());
     step(2100);
-    assert_eq!(
-        drain(),
-        "default\n",
-        "showing a window starts a fresh interval"
-    );
+    assert_eq!(drain(), "default\n", "showing a window starts a fresh interval");
     show("generic");
     step(2200);
     step(2225);

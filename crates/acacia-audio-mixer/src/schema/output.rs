@@ -47,10 +47,7 @@ impl Default for AmbisonicOrder {
 impl AmbisonicOrder {
     pub fn validate(&self) -> Result<(), AudioError> {
         if !(1..=5).contains(&self.0) {
-            return Err(invalid(format!(
-                "order: {} must be between 1 and 5",
-                self.0
-            )));
+            return Err(invalid(format!("order: {} must be between 1 and 5", self.0)));
         }
         Ok(())
     }

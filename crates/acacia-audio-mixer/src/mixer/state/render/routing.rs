@@ -12,10 +12,7 @@ pub(super) fn mix_voice_routes(
     mut compensation: Option<&mut LatencyCompensation>,
 ) {
     let samples = shape.sample_count;
-    let primary = buses
-        .iter()
-        .position(|bus| bus.id == voice.bus)
-        .unwrap_or(0);
+    let primary = buses.iter().position(|bus| bus.id == voice.bus).unwrap_or(0);
     for route in 0..=super::super::reverb_zones::MAX_ROUTE_SENDS {
         let (bus, source, gain) = if route == 0 {
             (primary, &scratch.processed, 1.0)
@@ -44,9 +41,7 @@ pub(super) fn mix_voice_routes(
             scratch.send_buffer.clear();
             for (frame, gains) in source.chunks_exact(shape.channels).zip(&scratch.send_gains) {
                 let gain = gains[route - 1];
-                scratch
-                    .send_buffer
-                    .extend(frame.iter().map(|sample| sample * gain));
+                scratch.send_buffer.extend(frame.iter().map(|sample| sample * gain));
             }
             (&scratch.send_buffer[..], 1.0)
         } else {
@@ -82,15 +77,11 @@ pub(super) fn prepare_send_modulation(
             m.target(),
             acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { .. }
         )
-    }) || voice
-        .send_automation
-        .iter()
-        .any(|curve| curve.bounds().is_some())
+    }) || voice.send_automation.iter().any(|curve| curve.bounds().is_some())
     {
-        scratch.send_gains.resize(
-            shape.frames,
-            [0.0; super::super::reverb_zones::MAX_ROUTE_SENDS],
-        );
+        scratch
+            .send_gains
+            .resize(shape.frames, [0.0; super::super::reverb_zones::MAX_ROUTE_SENDS]);
         for (route, send) in voice.sends.iter().enumerate() {
             let Some(send) = send else { continue };
             scratch.send_modulated[route] = true;
@@ -111,9 +102,7 @@ pub(super) fn prepare_send_modulation(
         .enumerate()
         .filter_map(|(slot, m)| m.as_mut().map(|m| (slot, m)))
     {
-        let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { bus, tap } =
-            modulator.target()
-        else {
+        let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { bus, tap } = modulator.target() else {
             continue;
         };
         let route = voice
@@ -121,15 +110,12 @@ pub(super) fn prepare_send_modulation(
             .iter()
             .position(|send| send.is_some_and(|send| send.bus == bus && send.tap == tap));
         for frame in 0..shape.frames {
-            let value = modulator.next(
-                shape.sample_rate,
-                scratch.sidechain_inputs.level(slot, frame),
-            );
+            let value = modulator.next(shape.sample_rate, scratch.sidechain_inputs.level(slot, frame));
             if let Some(route) = route {
-                scratch.send_gains[frame][route] = modulator.combination().apply(
-                    f64::from(scratch.send_gains[frame][route]),
-                    f64::from(value),
-                ) as f32;
+                scratch.send_gains[frame][route] = modulator
+                    .combination()
+                    .apply(f64::from(scratch.send_gains[frame][route]), f64::from(value))
+                    as f32;
             }
         }
     }

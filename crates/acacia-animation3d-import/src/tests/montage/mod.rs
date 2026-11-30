@@ -2,13 +2,13 @@ use super::*;
 use acacia_animation3d::AnimationClip3D;
 use acacia_animation3d::clip_source::ClipSource;
 use acacia_animation3d::montage::{
-    BlendCurve, BlendParams, Montage, MontageDescriptor, MontageEventDescriptor,
-    MontageInterruption, MontageSectionDescriptor, MontageSource, SlotReplacement,
+    BlendCurve, BlendParams, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption,
+    MontageSectionDescriptor, MontageSource, SlotReplacement,
 };
 use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportAssetDependency, ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
+    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
+    ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, hash_file,
 };
 use acacia_core::AssetId;
 use acacia_core::playback::PlaybackStop;
@@ -86,8 +86,7 @@ fn fixture(second_end: f32) -> Fixture {
     let clip_path = root.join("clip-object");
     fs::write(
         &clip_path,
-        acacia_animation3d::asset_codec::encode(&AnimationClip3D::new(AssetId::new(), 1.0, 30.0))
-            .unwrap(),
+        acacia_animation3d::asset_codec::encode(&AnimationClip3D::new(AssetId::new(), 1.0, 30.0)).unwrap(),
     )
     .unwrap();
     let key = AssetKey::project("assets/attack.acaciadata").unwrap();
@@ -100,29 +99,19 @@ fn fixture(second_end: f32) -> Fixture {
         ImportTarget::default(),
         BTreeMap::from([
             (key.clone(), montage_id),
-            (
-                AssetKey::project("assets/rig.gltf#clip.acaciadata").unwrap(),
-                clip_id,
-            ),
+            (AssetKey::project("assets/rig.gltf#clip.acaciadata").unwrap(), clip_id),
         ]),
     )
     .unwrap();
     let analysis = analyze_import(&analyze).unwrap();
     // Both sections cut the one clip, and it counts once.
-    assert_eq!(
-        analysis.asset_dependencies().iter().collect::<Vec<_>>(),
-        vec![&clip_id]
-    );
+    assert_eq!(analysis.asset_dependencies().iter().collect::<Vec<_>>(), vec![&clip_id]);
     let identity = ImportActionIdentity::new(
         ImportPrimaryInput::new(montage_id, key, hash_file(&path).unwrap()).unwrap(),
         Vec::new(),
         vec![
-            ImportAssetDependency::new(
-                clip_id,
-                Some(hash_file(&clip_path).unwrap()),
-                vec![clip_id.to_string()],
-            )
-            .unwrap(),
+            ImportAssetDependency::new(clip_id, Some(hash_file(&clip_path).unwrap()), vec![clip_id.to_string()])
+                .unwrap(),
         ],
         ImporterSettings::empty(),
         ImportTarget::default(),
@@ -158,8 +147,7 @@ fn an_authored_montage_imports_with_everything_it_authored() {
     let output = &result.outputs[0];
     assert_eq!(output.type_name, MONTAGE_TYPE_NAME);
     assert_eq!(output.dependencies.len(), 1);
-    let montage: Montage =
-        acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
+    let montage: Montage = acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
     assert_eq!(montage.slot, "upper");
     assert!(montage.root_motion);
     assert_eq!(montage.blend_in.duration, 0.25);
@@ -171,10 +159,7 @@ fn an_authored_montage_imports_with_everything_it_authored() {
     assert_eq!(montage.sections[0].next_section.as_deref(), Some("B"));
     assert_eq!(montage.sections[1].clip_start, 0.5);
     let hit = &montage.sections[0].tags[0];
-    assert_eq!(
-        (hit.name.as_str(), hit.start_time, hit.end_time),
-        ("Hit", 0.125, 0.25)
-    );
+    assert_eq!((hit.name.as_str(), hit.start_time, hit.end_time), ("Hit", 0.125, 0.25));
 }
 
 #[test]

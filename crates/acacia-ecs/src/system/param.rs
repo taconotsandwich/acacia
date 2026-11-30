@@ -59,9 +59,7 @@ impl<R: Resource> SystemParam for Res<'_, R> {
     type Item<'w> = Res<'w, R>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        ResState {
-            _marker: PhantomData,
-        }
+        ResState { _marker: PhantomData }
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
@@ -106,9 +104,7 @@ impl<R: Resource> SystemParam for ResMut<'_, R> {
     type Item<'w> = ResMut<'w, R>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        ResMutState {
-            _marker: PhantomData,
-        }
+        ResMutState { _marker: PhantomData }
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
@@ -132,9 +128,7 @@ impl<R: Resource> SystemParam for Option<Res<'_, R>> {
     type Item<'w> = Option<Res<'w, R>>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        ResState {
-            _marker: PhantomData,
-        }
+        ResState { _marker: PhantomData }
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
@@ -155,9 +149,7 @@ impl<R: Resource> SystemParam for Option<ResMut<'_, R>> {
     type Item<'w> = Option<ResMut<'w, R>>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        ResMutState {
-            _marker: PhantomData,
-        }
+        ResMutState { _marker: PhantomData }
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
@@ -231,9 +223,7 @@ impl<E: Event + 'static> SystemParam for EventWriter<'_, E> {
     type Item<'w> = EventWriter<'w, E>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        EventWriterState {
-            _marker: PhantomData,
-        }
+        EventWriterState { _marker: PhantomData }
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {
@@ -283,9 +273,7 @@ impl<E: Event + 'static> SystemParam for EventReader<'_, E> {
     type Item<'w> = EventReader<'w, E>;
 
     fn init_state(_world: &mut World) -> Self::State {
-        EventReaderState {
-            _marker: PhantomData,
-        }
+        EventReaderState { _marker: PhantomData }
     }
 
     fn update_access(_state: &Self::State, access: &mut Access) {

@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_rhi::{
-    BackendId, PipelineConstantType, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
-};
+use acacia_rhi::{BackendId, PipelineConstantType, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShaderEntryPoint {
@@ -39,14 +37,11 @@ impl ShaderArtifactPackage {
         }
         let interface_digest = artifacts[0].interface_digest;
         let package_digest = artifacts[0].package_digest;
-        if artifacts.iter().any(|artifact| {
-            artifact.interface_digest != interface_digest
-                || artifact.package_digest != package_digest
-        }) {
-            return Err(
-                "shader package artifacts do not share one package and interface identity"
-                    .to_string(),
-            );
+        if artifacts
+            .iter()
+            .any(|artifact| artifact.interface_digest != interface_digest || artifact.package_digest != package_digest)
+        {
+            return Err("shader package artifacts do not share one package and interface identity".to_string());
         }
         let mut backend_ids = Vec::new();
         for artifact in &artifacts {
@@ -57,21 +52,14 @@ impl ShaderArtifactPackage {
         }
         let mut entry_keys = BTreeMap::new();
         for entry in &entries {
-            if entry.name.is_empty()
-                || entry_keys
-                    .insert((entry.stage, entry.name.clone()), entry.id)
-                    .is_some()
-            {
+            if entry.name.is_empty() || entry_keys.insert((entry.stage, entry.name.clone()), entry.id).is_some() {
                 return Err("shader package contains an invalid or duplicate entry point".into());
             }
         }
         let mut override_names = Vec::new();
         let mut override_ids = Vec::new();
         for value in &overrides {
-            if value.name.is_empty()
-                || override_names.contains(&value.name)
-                || override_ids.contains(&value.id)
-            {
+            if value.name.is_empty() || override_names.contains(&value.name) || override_ids.contains(&value.id) {
                 return Err("shader package contains an invalid or duplicate override".into());
             }
             override_names.push(value.name.clone());

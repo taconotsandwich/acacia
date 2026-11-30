@@ -44,9 +44,7 @@ impl NetDriver {
                 } => {
                     self.client_authority_conn = None;
                     self.pending_client_connected = None;
-                    self.shared
-                        .authoritative_client_id
-                        .store(0, Ordering::Release);
+                    self.shared.authoritative_client_id.store(0, Ordering::Release);
                     if self.transport.is_some() {
                         self.fail_start(
                             generation,
@@ -75,12 +73,7 @@ impl NetDriver {
                     let mut transport = match self.factory.open(mode, addr) {
                         Ok(transport) => transport,
                         Err(error) => {
-                            self.fail_start(
-                                generation,
-                                client_conn,
-                                error.to_string(),
-                                acknowledgement,
-                            );
+                            self.fail_start(generation, client_conn, error.to_string(), acknowledgement);
                             continue;
                         }
                     };
@@ -96,11 +89,7 @@ impl NetDriver {
                                     self.eng_to_tport.insert(eng_id, tp);
                                     self.tport_to_eng.insert(tp, eng_id);
                                     self.transport = Some(transport);
-                                    self.set_session_state(
-                                        generation,
-                                        role,
-                                        SessionState::Connecting,
-                                    );
+                                    self.set_session_state(generation, role, SessionState::Connecting);
                                 }
                                 Err(error) => {
                                     self.pending_connects.remove(&eng_id);
@@ -197,20 +186,14 @@ impl NetDriver {
                         transport.disconnect(tp);
                     }
                 }
-                NetCommand::Send {
-                    conn,
-                    channel,
-                    bytes,
-                } => {
+                NetCommand::Send { conn, channel, bytes } => {
                     self.record_stats(|stats| stats.send_commands += 1);
                     if self.client_authority_conn == Some(conn)
                         && self.shared.authoritative_client_id.load(Ordering::Acquire) == 0
                     {
                         self.report_error(
                             Some(conn),
-                            TransportError::Other(
-                                "connection is awaiting authoritative identity assignment".into(),
-                            ),
+                            TransportError::Other("connection is awaiting authoritative identity assignment".into()),
                         );
                         continue;
                     }
@@ -227,10 +210,7 @@ impl NetDriver {
                             None => self.report_error(Some(conn), TransportError::Closed),
                         }
                     } else {
-                        self.report_error(
-                            Some(conn),
-                            TransportError::UnknownConnection(format!("{conn:?}")),
-                        );
+                        self.report_error(Some(conn), TransportError::UnknownConnection(format!("{conn:?}")));
                     }
                 }
                 NetCommand::Broadcast { channel, bytes } => {
@@ -326,20 +306,14 @@ impl NetDriver {
                                 .insert(eng, client_data);
                         }
                     }
-                    if status.role == SessionRole::Client && self.client_authority_conn == Some(eng)
-                    {
+                    if status.role == SessionRole::Client && self.client_authority_conn == Some(eng) {
                         self.pending_client_connected = Some((eng, addr));
                     } else {
                         self.push_event(NetEvent::Connected { conn: eng, addr });
                         self.record_stats(|stats| stats.connections_opened += 1);
                     }
-                    if status.role == SessionRole::Client && self.client_authority_conn != Some(eng)
-                    {
-                        self.set_session_state(
-                            status.generation,
-                            SessionRole::Client,
-                            SessionState::Running,
-                        );
+                    if status.role == SessionRole::Client && self.client_authority_conn != Some(eng) {
+                        self.set_session_state(status.generation, SessionRole::Client, SessionState::Running);
                     }
                 }
                 TransportEvent::Disconnected { conn: tp, reason } => {
@@ -354,9 +328,7 @@ impl NetDriver {
                         if self.client_authority_conn == Some(eng) {
                             self.client_authority_conn = None;
                             self.pending_client_connected = None;
-                            self.shared
-                                .authoritative_client_id
-                                .store(0, Ordering::Release);
+                            self.shared.authoritative_client_id.store(0, Ordering::Release);
                         }
                         self.push_event(NetEvent::Disconnected { conn: eng, reason });
                         self.record_stats(|stats| stats.connections_closed += 1);
@@ -378,10 +350,7 @@ impl NetDriver {
 
         let status = self.session_status();
         if status.role == SessionRole::Client
-            && matches!(
-                status.state,
-                SessionState::Connecting | SessionState::Running
-            )
+            && matches!(status.state, SessionState::Connecting | SessionState::Running)
             && self.eng_to_tport.is_empty()
             && self.pending_connects.is_empty()
         {
@@ -389,9 +358,7 @@ impl NetDriver {
             self.active_generation = None;
             self.client_authority_conn = None;
             self.pending_client_connected = None;
-            self.shared
-                .authoritative_client_id
-                .store(0, Ordering::Release);
+            self.shared.authoritative_client_id.store(0, Ordering::Release);
             self.shared
                 .authenticated_clients
                 .lock()

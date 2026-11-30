@@ -131,9 +131,7 @@ pub struct SelectorMatchError {
     selector: String,
 }
 
-pub fn parse_selector_list(
-    selector_text: &str,
-) -> Result<Vec<CanonicalSelector>, SelectorMatchError> {
+pub fn parse_selector_list(selector_text: &str) -> Result<Vec<CanonicalSelector>, SelectorMatchError> {
     let mut parser = Parser::new(selector_text);
     let selectors = parse_selectors(&mut parser).map_err(|_| SelectorMatchError {
         selector: selector_text.to_owned(),

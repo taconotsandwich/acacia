@@ -45,9 +45,7 @@ impl LinkState {
 
 impl Drop for LinkState {
     fn drop(&mut self) {
-        if let (Some(subscription), Ok(context)) =
-            (self.subscription.get(), EditorContext::current())
-        {
+        if let (Some(subscription), Ok(context)) = (self.subscription.get(), EditorContext::current()) {
             context.events.unsubscribe(subscription);
         }
     }
@@ -81,14 +79,13 @@ impl LiveLink {
         let play = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
         state.follow(play.as_str());
         let weak = Rc::downgrade(&state);
-        let subscription =
-            context
-                .events
-                .subscribe(EditorEventKind::PlayModeChanged, move |event| {
-                    if let Some(state) = weak.upgrade() {
-                        state.follow(event.data.get("state").and_then(|state| state.as_str()));
-                    }
-                })?;
+        let subscription = context
+            .events
+            .subscribe(EditorEventKind::PlayModeChanged, move |event| {
+                if let Some(state) = weak.upgrade() {
+                    state.follow(event.data.get("state").and_then(|state| state.as_str()));
+                }
+            })?;
         state.subscription.set(Some(subscription));
         SHARED.with(|shared| *shared.borrow_mut() = Rc::downgrade(&state));
         Ok(Self { state })

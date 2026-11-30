@@ -49,16 +49,15 @@ impl<'w> ManagedPlayTeardownGuard<'w> {
         world: &'w mut acacia_ecs::World,
         targets: &[(acacia_core::Entity, acacia_scripting_core::ScriptTypeId)],
     ) -> Result<Self, String> {
-        if let Some(active) = world
-            .get_resource::<acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial>(
-        ) {
+        if let Some(active) =
+            world.get_resource::<acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial>()
+        {
             return Err(format!(
                 "managed play teardown cannot reenter active dispatch {}",
                 active.get()
             ));
         }
-        acacia_script_cs::systems::begin_managed_play_teardown(world, targets)
-            .map_err(str::to_owned)?;
+        acacia_script_cs::systems::begin_managed_play_teardown(world, targets).map_err(str::to_owned)?;
         Ok(Self { world: Some(world) })
     }
 
@@ -105,9 +104,7 @@ impl ManagedDetachIntent {
     }
 }
 
-pub(super) fn collect_managed_detach_intents(
-    world: &acacia_ecs::World,
-) -> Option<Vec<ManagedDetachIntent>> {
+pub(super) fn collect_managed_detach_intents(world: &acacia_ecs::World) -> Option<Vec<ManagedDetachIntent>> {
     let store = world.get_resource::<acacia_scripting_core::ManagedScriptStore>()?;
     let script_types = world.get_resource::<acacia_scripting_core::ScriptTypeMap>();
     let mut intents = store
@@ -122,9 +119,10 @@ pub(super) fn collect_managed_detach_intents(
         })
         .collect::<Vec<_>>();
     intents.sort_by_key(|intent| {
-        match script_types.as_ref().and_then(|script_types| {
-            script_types.dispatch_registration_index(intent.script_type_id)
-        }) {
+        match script_types
+            .as_ref()
+            .and_then(|script_types| script_types.dispatch_registration_index(intent.script_type_id))
+        {
             Some(index) => (false, u64::from(index), 0),
             None => (true, 0, intent.script_type_id.0),
         }
@@ -186,14 +184,12 @@ pub(super) fn validate_managed_script_topology(
                 topology.entity_bits, topology.script_type_id.0
             )
         })?;
-    let entry = store
-        .get(topology.entity, topology.script_type_id)
-        .ok_or_else(|| {
-            format!(
-                "managed script disappeared before detach entity={:#x} type={:#x}",
-                topology.entity_bits, topology.script_type_id.0
-            )
-        })?;
+    let entry = store.get(topology.entity, topology.script_type_id).ok_or_else(|| {
+        format!(
+            "managed script disappeared before detach entity={:#x} type={:#x}",
+            topology.entity_bits, topology.script_type_id.0
+        )
+    })?;
     if entry.slot().entity_bits != topology.entity_bits {
         return Err(format!(
             "managed script slot entity mismatch before detach entity={:#x} type={:#x}",
@@ -249,9 +245,7 @@ fn ensure_no_live_managed_script_slots(world: &acacia_ecs::World) -> Result<(), 
     Ok(())
 }
 
-pub(super) fn drain_managed_reference_handles(
-    world: &mut acacia_ecs::World,
-) -> Result<usize, String> {
+pub(super) fn drain_managed_reference_handles(world: &mut acacia_ecs::World) -> Result<usize, String> {
     let mut result = None;
     super::super::run_registered_script_dispatch_scope(world, |world| {
         result = Some(
@@ -265,11 +259,7 @@ pub(super) fn drain_managed_reference_handles(
 
 pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Result<usize, String> {
     let scripts = collect_managed_detach_intents(world).unwrap_or_default();
-    preflight_live_managed_scripts(
-        world,
-        scripts.iter().map(ManagedDetachIntent::topology),
-        false,
-    )?;
+    preflight_live_managed_scripts(world, scripts.iter().map(ManagedDetachIntent::topology), false)?;
     let targets = scripts
         .iter()
         .map(|intent| (intent.entity, intent.script_type_id))
@@ -304,9 +294,7 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
         if result.is_ok() {
             result = acacia_scripting_core::script_teardown::drain_all_reference_handles(world)
                 .map(|_| ())
-                .map_err(|error| {
-                    format!("failed to drain post-detach managed references: {error}")
-                });
+                .map_err(|error| format!("failed to drain post-detach managed references: {error}"));
         }
         if result.is_ok() {
             result = ensure_no_live_managed_script_slots(world);
@@ -359,9 +347,7 @@ pub(super) fn detach_managed_script_topologies(
         if result.is_ok() {
             result = acacia_scripting_core::script_teardown::drain_all_reference_handles(world)
                 .map(|_| ())
-                .map_err(|error| {
-                    format!("failed to drain post-detach managed references: {error}")
-                });
+                .map_err(|error| format!("failed to drain post-detach managed references: {error}"));
         }
         if result.is_ok() {
             result = ensure_no_live_managed_script_slots(world);

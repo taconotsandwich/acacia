@@ -14,14 +14,8 @@ fn priority_share_high_importance_self_gets_permissive_plane() {
     // avoidance direction). With `share = priority_other / (sum)`, the
     // share is high when self priority is low (high importance).
     let s = priority_share(0, 99);
-    assert!(
-        s > 0.95,
-        "priority-0 self should have permissive plane; got {s}"
-    );
+    assert!(s > 0.95, "priority-0 self should have permissive plane; got {s}");
 
     let s = priority_share(99, 0);
-    assert!(
-        s < 0.05,
-        "priority-99 self should have restrictive plane; got {s}"
-    );
+    assert!(s < 0.05, "priority-99 self should have restrictive plane; got {s}");
 }

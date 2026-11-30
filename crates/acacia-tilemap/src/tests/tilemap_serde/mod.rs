@@ -22,9 +22,7 @@ fn descriptor_round_trips() {
     world.add_component(e, m);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-    let v = (d.serialize_fn.as_ref().unwrap())(&world, e)
-        .unwrap()
-        .unwrap();
+    let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
 
     let loaded = world.spawn();
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
@@ -65,9 +63,7 @@ fn projection_round_trips_orthogonal_and_isometric() {
         world.add_component(e, m);
 
         let d = registry.get_by_name(SCHEMA_NAME).unwrap();
-        let v = (d.serialize_fn.as_ref().unwrap())(&world, e)
-            .unwrap()
-            .unwrap();
+        let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
 
         // Confirm the TOML string carries the canonical variant name.
         let projection_str = v
@@ -129,10 +125,7 @@ fn projection_rejects_unknown_variant() {
         "TileData".into(),
         acacia_binary::Value::String(AssetId::new().to_string()),
     );
-    t.insert(
-        "Projection".into(),
-        acacia_binary::Value::String("Hexagonal".into()),
-    );
+    t.insert("Projection".into(), acacia_binary::Value::String("Hexagonal".into()));
     let v = acacia_binary::Value::Table(t);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -157,10 +150,7 @@ fn deserialize_with_missing_optional_fields_defaults_to_zero() {
         "TileData".into(),
         acacia_binary::Value::String(AssetId::new().to_string()),
     );
-    t.insert(
-        "Projection".into(),
-        acacia_binary::Value::String("Orthogonal".into()),
-    );
+    t.insert("Projection".into(), acacia_binary::Value::String("Orthogonal".into()));
     // SortLayer/SortOrder omitted — should default to 0.
     let v = acacia_binary::Value::Table(t);
 

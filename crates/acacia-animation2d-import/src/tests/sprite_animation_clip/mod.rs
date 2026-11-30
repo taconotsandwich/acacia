@@ -15,11 +15,7 @@ fn direction(value: &str) -> Result<PlaybackDirection, toml::de::Error> {
 #[test]
 fn playback_direction_keeps_its_declared_variant_table_and_errors() {
     for written in ["\"PingPong\"", "\"ping_pong\"", "1"] {
-        assert_eq!(
-            direction(written).unwrap(),
-            PlaybackDirection::PingPong,
-            "{written}"
-        );
+        assert_eq!(direction(written).unwrap(), PlaybackDirection::PingPong, "{written}");
     }
     assert_eq!(
         direction("\"PingPongReverse\"").unwrap(),
@@ -28,14 +24,8 @@ fn playback_direction_keeps_its_declared_variant_table_and_errors() {
     assert_eq!(direction("0").unwrap(), PlaybackDirection::Forward);
 
     for (written, message) in [
-        (
-            "\"pingpong\"",
-            "'pingpong' is not a PlaybackDirection variant",
-        ),
-        (
-            "\"PINGPONG\"",
-            "'PINGPONG' is not a PlaybackDirection variant",
-        ),
+        ("\"pingpong\"", "'pingpong' is not a PlaybackDirection variant"),
+        ("\"PINGPONG\"", "'PINGPONG' is not a PlaybackDirection variant"),
         ("\"1\"", "'1' is not a PlaybackDirection variant"),
         ("4", "4 is not a declared PlaybackDirection value"),
         ("-1", "-1 is not a declared PlaybackDirection value"),
@@ -127,9 +117,7 @@ fn importer_rejects_noncanonical_schema_identity() {
 
     assert_eq!(error.import_field(), Some("schema"), "{error}");
     assert!(
-        error
-            .to_string()
-            .contains("must be acacia.sprite_animation_clip"),
+        error.to_string().contains("must be acacia.sprite_animation_clip"),
         "{error}"
     );
 }
@@ -164,9 +152,7 @@ fn importer_names_the_frame_whose_sprite_is_no_asset() {
     let text = std::fs::read_to_string(&path).unwrap();
     let source = AcaciaDataSource::parse(request.source_path(), &text).unwrap();
 
-    let error = SpriteAnimationClipImporter
-        .analyze(&request, source)
-        .unwrap_err();
+    let error = SpriteAnimationClipImporter.analyze(&request, source).unwrap_err();
 
     assert_eq!(error.import_field(), Some("frames[0].sprite"), "{error}");
 }

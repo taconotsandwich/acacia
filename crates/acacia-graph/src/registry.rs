@@ -23,15 +23,9 @@ pub enum GraphRegistryError {
     #[error("graph schema provider conflict for domain '{0}'")]
     SchemaConflict(DescriptorKey),
     #[error("graph template '{template}' is invalid: {message}")]
-    Template {
-        template: DescriptorKey,
-        message: String,
-    },
+    Template { template: DescriptorKey, message: String },
     #[error("point surface of node kind '{node_kind}' is invalid: {message}")]
-    PointSurface {
-        node_kind: DescriptorKey,
-        message: String,
-    },
+    PointSurface { node_kind: DescriptorKey, message: String },
 }
 
 trait RegisteredDescriptor: Clone + PartialEq {
@@ -118,10 +112,7 @@ impl GraphTypeRegistry {
         Self::default()
     }
 
-    pub fn register(
-        &mut self,
-        descriptor: GraphTypeDescriptor,
-    ) -> Result<RegisterOutcome, GraphRegistryError> {
+    pub fn register(&mut self, descriptor: GraphTypeDescriptor) -> Result<RegisterOutcome, GraphRegistryError> {
         self.0.register(descriptor)
     }
 
@@ -146,10 +137,7 @@ impl EdgeKindRegistry {
         Self::default()
     }
 
-    pub fn register(
-        &mut self,
-        descriptor: EdgeKindDescriptor,
-    ) -> Result<RegisterOutcome, GraphRegistryError> {
+    pub fn register(&mut self, descriptor: EdgeKindDescriptor) -> Result<RegisterOutcome, GraphRegistryError> {
         self.0.register(descriptor)
     }
 
@@ -174,10 +162,7 @@ impl NodeKindRegistry {
         Self::default()
     }
 
-    pub fn register(
-        &mut self,
-        descriptor: NodeKindDescriptor,
-    ) -> Result<RegisterOutcome, GraphRegistryError> {
+    pub fn register(&mut self, descriptor: NodeKindDescriptor) -> Result<RegisterOutcome, GraphRegistryError> {
         self.0.register(descriptor)
     }
 
@@ -204,10 +189,7 @@ impl GraphSchemaRegistry {
         Self::default()
     }
 
-    pub fn register(
-        &mut self,
-        provider: Arc<dyn GraphSchemaProvider>,
-    ) -> Result<(), GraphRegistryError> {
+    pub fn register(&mut self, provider: Arc<dyn GraphSchemaProvider>) -> Result<(), GraphRegistryError> {
         let domain = provider.schema().domain;
         validate_descriptor_ref(&domain)?;
         if self.providers.contains_key(&domain.key) {

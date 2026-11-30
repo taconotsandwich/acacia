@@ -9,11 +9,7 @@ fn the_preview_plays_pauses_and_restarts_on_the_runtime_animator() {
 
     assert!(project.shown("animation-preview-play"));
     assert!(!project.shown("animation-preview-pause"));
-    assert!(
-        project
-            .text("animation-preview-frame")
-            .starts_with("Frame 0 · ")
-    );
+    assert!(project.text("animation-preview-frame").starts_with("Frame 0 · "));
     assert_eq!(project.text("animation-sprite-time"), "0.000s");
     assert_eq!(project.text("animation-preview-total"), "0.6s per cycle");
 
@@ -23,11 +19,7 @@ fn the_preview_plays_pauses_and_restarts_on_the_runtime_animator() {
     assert!(project.shown("animation-preview-pause"));
 
     // Frames last 0.1, 0.2 and 0.3 seconds, and the clip repeats forever.
-    for (step, frame, label) in [
-        (0.15, 1, "Frame 1 · "),
-        (0.2, 2, "Frame 2 · "),
-        (0.3, 0, "Frame 0 · "),
-    ] {
+    for (step, frame, label) in [(0.15, 1, "Frame 1 · "), (0.2, 2, "Frame 2 · "), (0.3, 0, "Frame 0 · ")] {
         project.elapse(step);
         assert_eq!(project.preview().frame, Some(frame));
         project.elapse(0.0);
@@ -57,10 +49,7 @@ fn the_preview_plays_pauses_and_restarts_on_the_runtime_animator() {
     project.elapse(0.1);
     assert_eq!(project.preview().frame, Some(2));
     let resumed = project.preview().time;
-    assert!(
-        resumed > paused && resumed < paused + 0.3,
-        "{paused} {resumed}"
-    );
+    assert!(resumed > paused && resumed < paused + 0.3, "{paused} {resumed}");
 
     project.press("animation-preview-restart");
     assert!(project.preview().playing);
@@ -80,9 +69,7 @@ fn play_ends_the_preview_and_the_panel_opens_another_when_it_stops() {
     project.press("animation-preview-play");
     assert!(project.preview().playing);
     let handle = project.thread.handle();
-    let owners = handle
-        .with_session(|session| session.preview_owners())
-        .unwrap();
+    let owners = handle.with_session(|session| session.preview_owners()).unwrap();
     assert_eq!(owners.len(), 1);
 
     handle
@@ -108,9 +95,7 @@ fn play_ends_the_preview_and_the_panel_opens_another_when_it_stops() {
         .unwrap();
     run_until_idle(&mut project.app);
     assert!(!project.preview().playing);
-    let reopened = handle
-        .with_session(|session| session.preview_owners())
-        .unwrap();
+    let reopened = handle.with_session(|session| session.preview_owners()).unwrap();
     assert_eq!(reopened.len(), 1);
     assert_ne!(reopened, owners, "another preview, under another owner");
 
@@ -131,11 +116,7 @@ fn scrubbing_and_selecting_a_frame_stop_the_preview_on_what_they_point_at() {
     click_at(&mut project.app, point);
     assert_eq!(project.preview().frame, Some(2));
     assert!(!project.preview().playing);
-    assert!(
-        project
-            .text("animation-preview-frame")
-            .starts_with("Frame 2 · ")
-    );
+    assert!(project.text("animation-preview-frame").starts_with("Frame 2 · "));
 
     // Dragging while playing stops it and follows the pointer.
     project.press("animation-preview-play");
@@ -153,11 +134,7 @@ fn scrubbing_and_selecting_a_frame_stop_the_preview_on_what_they_point_at() {
 
     project.select_frame(2);
     assert_eq!(project.preview().frame, Some(2));
-    assert!(
-        project
-            .text("animation-preview-frame")
-            .starts_with("Frame 2 · ")
-    );
+    assert!(project.text("animation-preview-frame").starts_with("Frame 2 · "));
     project.select_frame(0);
     assert_eq!(project.preview().frame, Some(0));
 

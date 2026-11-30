@@ -32,30 +32,19 @@ impl Prepared {
         let channels = usize::from(format.channels);
         let layout = acacia_audio_core::SpeakerLayout::for_channels(format.channels)?;
         wave::byte_rate(&layout, format.sample_rate, options.format)?;
-        let bytes = channels * (CHUNK_FRAMES * size_of::<f32>() + size_of::<usize>())
-            + wave::BUFFER_BYTES
-            + JOURNAL_BUFFER;
+        let bytes =
+            channels * (CHUNK_FRAMES * size_of::<f32>() + size_of::<usize>()) + wave::BUFFER_BYTES + JOURNAL_BUFFER;
         let mut reservation = memory
-            .map(|memory| {
-                memory.reserve(
-                    acacia_audio_core::AudioMemoryCategory::Recording,
-                    bytes as u64,
-                )
-            })
+            .map(|memory| memory.reserve(acacia_audio_core::AudioMemoryCategory::Recording, bytes as u64))
             .transpose()?;
         let timing_path = super::AudioFileRecording::timing_path(path);
-        let journal = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&timing_path)?;
+        let journal = OpenOptions::new().write(true).create_new(true).open(&timing_path)?;
         let created = wave::create_new(
             path,
             &layout,
             format.sample_rate,
             options.format,
-            reservation
-                .as_mut()
-                .map(|r| r.split(wave::BUFFER_BYTES as u64)),
+            reservation.as_mut().map(|r| r.split(wave::BUFFER_BYTES as u64)),
         );
         let (writer, order) = match created {
             Ok(value) => value,
@@ -99,11 +88,7 @@ impl Prepared {
         options: AudioFileRecordingOptions,
         shared: &Shared,
     ) {
-        let mut status = shared
-            .status
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let mut status = shared.status.lock().unwrap_or_else(PoisonError::into_inner).clone();
         let mut next_frame = None;
         let mut cutoff = None;
         let mut checkpoint = Instant::now();
@@ -136,9 +121,7 @@ impl Prepared {
                     continue;
                 }
                 if let Some(next) = next_frame {
-                    read.dropped_frames = read
-                        .dropped_frames
-                        .max(read.source_frame.saturating_sub(next));
+                    read.dropped_frames = read.dropped_frames.max(read.source_frame.saturating_sub(next));
                     read.discontinuous |= read.source_frame != next;
                 }
                 write_samples(
@@ -175,12 +158,7 @@ impl Prepared {
         status.error = result.and(closed).err().map(|error| error.to_string());
         status.finished = true;
         let final_record = (|| -> std::io::Result<()> {
-            serde_json::to_writer(
-                &mut self.journal,
-                &Event::Finished {
-                    status: status.clone(),
-                },
-            )?;
+            serde_json::to_writer(&mut self.journal, &Event::Finished { status: status.clone() })?;
             self.journal.write_all(b"\n")?;
             self.journal.flush()?;
             self.journal.get_ref().sync_data()

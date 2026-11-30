@@ -25,10 +25,7 @@ fn a_settled_file_that_stays_put_is_read_once() {
     std::fs::write(&path, "a").unwrap();
     backdate(&path, Duration::from_secs(60));
     let mut stamp = None;
-    assert_eq!(
-        read_if_changed(&path, &mut stamp, read).as_deref(),
-        Some("a")
-    );
+    assert_eq!(read_if_changed(&path, &mut stamp, read).as_deref(), Some("a"));
     assert_eq!(read_if_changed(&path, &mut stamp, read), None);
 }
 
@@ -42,10 +39,7 @@ fn a_rewritten_file_is_read_again() {
     read_if_changed(&path, &mut stamp, read);
     std::fs::write(&path, "b").unwrap();
     backdate(&path, Duration::from_secs(30));
-    assert_eq!(
-        read_if_changed(&path, &mut stamp, read).as_deref(),
-        Some("b")
-    );
+    assert_eq!(read_if_changed(&path, &mut stamp, read).as_deref(), Some("b"));
 }
 
 #[test]
@@ -61,10 +55,7 @@ fn a_file_written_within_the_clock_resolution_is_read_every_time() {
     // tells that a second write may hide behind the first.
     std::fs::write(&path, "b").unwrap();
     set_modified(&path, written);
-    assert_eq!(
-        read_if_changed(&path, &mut stamp, read).as_deref(),
-        Some("b")
-    );
+    assert_eq!(read_if_changed(&path, &mut stamp, read).as_deref(), Some("b"));
 }
 
 #[test]
@@ -72,14 +63,8 @@ fn a_missing_file_is_read_once_until_it_appears() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("recents.toml");
     let mut stamp = None;
-    assert_eq!(
-        read_if_changed(&path, &mut stamp, read).as_deref(),
-        Some("")
-    );
+    assert_eq!(read_if_changed(&path, &mut stamp, read).as_deref(), Some(""));
     assert_eq!(read_if_changed(&path, &mut stamp, read), None);
     std::fs::write(&path, "a").unwrap();
-    assert_eq!(
-        read_if_changed(&path, &mut stamp, read).as_deref(),
-        Some("a")
-    );
+    assert_eq!(read_if_changed(&path, &mut stamp, read).as_deref(), Some("a"));
 }

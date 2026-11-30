@@ -12,10 +12,9 @@ fn mock_disable_reenters_terminal_apis(gc: u64, entity_bits: u64) {
     mock_disable(gc, entity_bits);
     CALLBACK_ORDER.with(|order| order.borrow_mut().push("disable"));
     let entity = FfiEntity(entity_bits);
-    let attachment_identity = acacia_scripting_core::ffi::access::read_world(|world| {
-        script_attachment_identity(world, entity, TYPE_ID)
-    })
-    .expect("disable callback must retain world access");
+    let attachment_identity =
+        acacia_scripting_core::ffi::access::read_world(|world| script_attachment_identity(world, entity, TYPE_ID))
+            .expect("disable callback must retain world access");
     let results = [
         acacia_script_detach(entity, TYPE_ID),
         acacia_script_detach(entity, TYPE_ID),
@@ -28,10 +27,9 @@ fn mock_destroy_reenters_terminal_apis(gc: u64, entity_bits: u64) {
     mock_destroy(gc, entity_bits);
     CALLBACK_ORDER.with(|order| order.borrow_mut().push("destroy"));
     let entity = FfiEntity(entity_bits);
-    let attachment_identity = acacia_scripting_core::ffi::access::read_world(|world| {
-        script_attachment_identity(world, entity, TYPE_ID)
-    })
-    .expect("destroy callback must retain world access");
+    let attachment_identity =
+        acacia_scripting_core::ffi::access::read_world(|world| script_attachment_identity(world, entity, TYPE_ID))
+            .expect("destroy callback must retain world access");
     let results = [
         acacia_script_detach(entity, TYPE_ID),
         acacia_script_set_enabled(entity, TYPE_ID, attachment_identity, FfiBool::TRUE),
@@ -47,10 +45,7 @@ fn disable_self_detach_drains_one_destroy_and_rejects_duplicate_terminal_mutatio
     enter_world(&mut world, |scope| {
         register_type(TYPE_ID);
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         reset_lifecycle_counts();
         reset_terminal_reentry();
         DISABLE_HOOK.with(|hook| hook.set(Some(mock_disable_reenters_terminal_apis)));
@@ -92,10 +87,7 @@ fn detach_terminal_callbacks_reject_reentry_and_release_handle_once() {
     enter_world(&mut world, |scope| {
         register_type(TYPE_ID);
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         reset_lifecycle_counts();
         reset_terminal_reentry();
         DISABLE_HOOK.with(|hook| hook.set(Some(mock_disable_reenters_terminal_apis)));

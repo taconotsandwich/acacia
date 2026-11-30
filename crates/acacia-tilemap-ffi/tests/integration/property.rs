@@ -10,16 +10,8 @@ pub(crate) type ScalarExport<T> =
     unsafe extern "C" fn(FfiEntity, i32, *const u8, i32, Out<'_, T>, Out<'_, u8>) -> StatusCode;
 
 /// The string lookup: entity, tile id, key, buffer, then length and found.
-pub(crate) type StringExport = unsafe extern "C" fn(
-    FfiEntity,
-    i32,
-    *const u8,
-    i32,
-    *mut u8,
-    i32,
-    Out<'_, i32>,
-    Out<'_, u8>,
-) -> StatusCode;
+pub(crate) type StringExport =
+    unsafe extern "C" fn(FfiEntity, i32, *const u8, i32, *mut u8, i32, Out<'_, i32>, Out<'_, u8>) -> StatusCode;
 
 fn key_len(key: &str) -> i32 {
     i32::try_from(key.len()).expect("test keys fit an i32 length")

@@ -98,9 +98,8 @@ impl Drop for TestRoot {
 }
 
 pub(super) fn capability_free_decision() -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("cargo-process-adapter-test-001").unwrap(),
-    );
+    let execution_id =
+        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("cargo-process-adapter-test-001").unwrap());
     CapabilityExecutionDecision::for_test(execution_id, Vec::new())
 }
 

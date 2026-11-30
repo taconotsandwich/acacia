@@ -137,10 +137,7 @@ fn opt_str_round_trip() {
     write_opt_str(&mut buf, None).unwrap();
 
     let mut pos = 0;
-    assert_eq!(
-        read_opt_str(&buf, &mut pos).unwrap(),
-        Some("hello".to_string())
-    );
+    assert_eq!(read_opt_str(&buf, &mut pos).unwrap(), Some("hello".to_string()));
     assert_eq!(read_opt_str(&buf, &mut pos).unwrap(), None);
     assert_eq!(pos, buf.len());
 }

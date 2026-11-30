@@ -44,10 +44,9 @@ fn rejects_three_channel_opus_head_with_video_decoder_text() {
         Err(error) => error,
     };
     match error {
-        AudioError::UnsupportedFormat(message) => assert_eq!(
-            message,
-            "Opus with 3 channels needs the multistream decoder"
-        ),
+        AudioError::UnsupportedFormat(message) => {
+            assert_eq!(message, "Opus with 3 channels needs the multistream decoder")
+        }
         other => panic!("unexpected error: {other}"),
     }
 }

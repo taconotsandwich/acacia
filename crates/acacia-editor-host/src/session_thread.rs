@@ -66,9 +66,7 @@ pub use frame::{AssetPreviewPicture, SessionFrame};
 #[cfg(unix)]
 mod control;
 mod presentation;
-pub use presentation::{
-    EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap,
-};
+pub use presentation::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap};
 mod key_labels;
 mod services;
 mod submit;
@@ -219,9 +217,7 @@ impl SessionHandle {
     /// Apply an authoring command and its renderer refresh before publishing it.
     pub fn command<F>(&self, job: F) -> Option<acacia_editor::session::EditorCommandResult>
     where
-        F: FnOnce(&mut EditorSession) -> acacia_editor::session::EditorCommandResult
-            + Send
-            + 'static,
+        F: FnOnce(&mut EditorSession) -> acacia_editor::session::EditorCommandResult + Send + 'static,
     {
         let (produced, values) = mpsc::channel();
         self.run_state(move |state| {
@@ -247,10 +243,7 @@ impl SessionHandle {
 
     /// Report the surface sizes the frontend measured; ticks render at them
     /// from now on.
-    pub fn set_surface_metrics(
-        &self,
-        metrics: crate::render_coordinator::tick::EditorSurfaceMetrics,
-    ) {
+    pub fn set_surface_metrics(&self, metrics: crate::render_coordinator::tick::EditorSurfaceMetrics) {
         let _ = self.queue_state(move |state| {
             state.set_metrics(metrics);
             EditorHostResponse::success(None)

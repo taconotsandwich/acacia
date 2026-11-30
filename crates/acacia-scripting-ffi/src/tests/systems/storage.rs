@@ -6,11 +6,7 @@ use super::*;
 // Authoritative fixed-blob storage remains native during dispatch.
 // ---------------------------------------------------------------------------
 
-fn register_field_blob(
-    world: &mut World,
-    script_type_id: ScriptTypeId,
-    user_field_size: usize,
-) -> usize {
+fn register_field_blob(world: &mut World, script_type_id: ScriptTypeId, user_field_size: usize) -> usize {
     fn align_up(value: usize, align: usize) -> usize {
         debug_assert!(align.is_power_of_two());
         (value + align - 1) & !(align - 1)
@@ -24,12 +20,9 @@ fn register_field_blob(
         1
     };
     let blob_size = align_up(user_field_size, align);
-    world.resource_mut::<ScriptTypeMap>().register_field_blob(
-        script_type_id,
-        blob_size,
-        align,
-        user_field_size,
-    );
+    world
+        .resource_mut::<ScriptTypeMap>()
+        .register_field_blob(script_type_id, blob_size, align, user_field_size);
     blob_size
 }
 

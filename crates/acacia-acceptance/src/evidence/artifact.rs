@@ -88,23 +88,18 @@ impl fmt::Display for ArtifactLogicalPathError {
         match self {
             Self::Empty => formatter.write_str("artifact logical path is empty"),
             Self::Absolute => formatter.write_str("artifact logical path must be relative"),
-            Self::PlatformPrefix => {
-                formatter.write_str("artifact logical path must not contain a platform prefix")
+            Self::PlatformPrefix => formatter.write_str("artifact logical path must not contain a platform prefix"),
+            Self::PlatformSeparator => {
+                formatter.write_str("artifact logical path must use canonical forward-slash separators")
             }
-            Self::PlatformSeparator => formatter
-                .write_str("artifact logical path must use canonical forward-slash separators"),
-            Self::EmptySegment => {
-                formatter.write_str("artifact logical path contains an empty segment")
-            }
+            Self::EmptySegment => formatter.write_str("artifact logical path contains an empty segment"),
             Self::CurrentDirectorySegment => {
                 formatter.write_str("artifact logical path contains a current-directory segment")
             }
             Self::ParentDirectorySegment => {
                 formatter.write_str("artifact logical path contains a parent-directory segment")
             }
-            Self::ControlCharacter => {
-                formatter.write_str("artifact logical path contains a control character")
-            }
+            Self::ControlCharacter => formatter.write_str("artifact logical path contains a control character"),
         }
     }
 }
@@ -120,10 +115,7 @@ impl ArtifactMediaType {
         let Some((top_level, subtype)) = value.split_once('/') else {
             return Err(ArtifactMediaTypeError { value });
         };
-        if subtype.contains('/')
-            || !valid_media_type_token(top_level)
-            || !valid_media_type_token(subtype)
-        {
+        if subtype.contains('/') || !valid_media_type_token(top_level) || !valid_media_type_token(subtype) {
             return Err(ArtifactMediaTypeError { value });
         }
         Ok(Self(value))
@@ -260,10 +252,7 @@ impl fmt::Display for ScenarioArtifactSetError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateId(id) => {
-                write!(
-                    formatter,
-                    "scenario artifact ID `{id}` was recorded more than once"
-                )
+                write!(formatter, "scenario artifact ID `{id}` was recorded more than once")
             }
             Self::DuplicateLogicalPath(path) => write!(
                 formatter,
@@ -310,9 +299,6 @@ fn valid_media_type_token(value: &str) -> bool {
         && value.bytes().all(|byte| {
             byte.is_ascii_lowercase()
                 || byte.is_ascii_digit()
-                || matches!(
-                    byte,
-                    b'!' | b'#' | b'$' | b'&' | b'^' | b'_' | b'.' | b'+' | b'-'
-                )
+                || matches!(byte, b'!' | b'#' | b'$' | b'&' | b'^' | b'_' | b'.' | b'+' | b'-')
         })
 }

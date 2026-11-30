@@ -113,8 +113,7 @@ impl Wind {
             gust_coefficient,
             // A one-pole leaves a/(2-a) of its input's variance. Half a unit of
             // deviation keeps nearly every gust inside the clamp below.
-            gust_scale: 0.5
-                * ((2.0 - gust_coefficient) / (gust_coefficient * NOISE_VARIANCE)).sqrt(),
+            gust_scale: 0.5 * ((2.0 - gust_coefficient) / (gust_coefficient * NOISE_VARIANCE)).sqrt(),
             state: WindState {
                 noise: options.seed.max(1),
                 gust: 0.0,
@@ -128,13 +127,7 @@ impl Wind {
 
     /// One sample. A drained source fades on the intensity smoother, without a
     /// click and without waiting for the tail to end.
-    pub fn sample(
-        &mut self,
-        speed: f32,
-        intensity: f32,
-        playback_rate: f32,
-        draining: bool,
-    ) -> f32 {
+    pub fn sample(&mut self, speed: f32, intensity: f32, playback_rate: f32, draining: bool) -> f32 {
         let state = &mut self.state;
         state.speed += self.smoothing * (unit(speed, state.speed) - state.speed);
         let intensity = if draining {
@@ -173,8 +166,7 @@ impl Wind {
         // white noise power gain exactly `g * k * a1`, so the level below is the
         // output's RMS wherever the band sits.
         let rms = (NOISE_VARIANCE * g * k * a1).sqrt();
-        let level =
-            state.intensity * FULL_LEVEL * (STILL_LEVEL + (1.0 - STILL_LEVEL) * state.speed);
+        let level = state.intensity * FULL_LEVEL * (STILL_LEVEL + (1.0 - STILL_LEVEL) * state.speed);
         (k * v1 / rms * level) as f32
     }
 
@@ -185,13 +177,7 @@ impl Wind {
         self.state
     }
     pub fn restore(&mut self, state: WindState) -> Result<(), DspSnapshotError> {
-        let values = [
-            state.gust,
-            state.speed,
-            state.intensity,
-            state.band,
-            state.low,
-        ];
+        let values = [state.gust, state.speed, state.intensity, state.band, state.low];
         if state.noise == 0
             || values.iter().any(|value| !value.is_finite())
             || !(0.0..=1.0).contains(&state.speed)

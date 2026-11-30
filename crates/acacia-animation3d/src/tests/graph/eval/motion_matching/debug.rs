@@ -4,8 +4,8 @@
 use super::*;
 use crate::debug::{AnimatorDebug3D, MotionMatchDebug, MotionQueryDebug};
 use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor,
-    AnimationNodeId, AnimationStateDescriptor, compile_descriptor,
+    AnimationGraphDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId,
+    AnimationStateDescriptor, compile_descriptor,
 };
 use crate::graph::eval::{ChannelCommand, PlayStateOptions};
 use acacia_core::playback::PlaybackHandle;
@@ -19,8 +19,7 @@ fn record(
     debug: &mut AnimatorDebug3D,
 ) {
     let mut arena = PoseArena::new(8, context.skeleton.bone_count);
-    let result =
-        evaluate_recorded_with_instance(nodes, instance, params, &mut arena, context, Some(debug));
+    let result = evaluate_recorded_with_instance(nodes, instance, params, &mut arena, context, Some(debug));
     assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
 }
 
@@ -44,37 +43,20 @@ fn no_parameters() -> AnimationParameters {
 /// on the recorded features, lowest first, the first the frame
 /// `query_database` picks, each cost the frame's and the sum of its group
 /// costs.
-fn check_candidates(
-    db: &MotionDatabase,
-    query: &MotionQueryDebug,
-    config: &MotionMatchConfig,
-    count: usize,
-) {
+fn check_candidates(db: &MotionDatabase, query: &MotionQueryDebug, config: &MotionMatchConfig, count: usize) {
     let candidates = &query.candidates;
     assert_eq!(candidates.len(), count);
-    assert!(
-        candidates
-            .windows(2)
-            .all(|pair| pair[0].cost <= pair[1].cost)
-    );
+    assert!(candidates.windows(2).all(|pair| pair[0].cost <= pair[1].cost));
     let best = query_database(db, &query.features, 0, config).unwrap();
     let first = &candidates[0];
     assert_eq!(
-        (
-            first.frame,
-            first.clip_index,
-            first.time,
-            first.cost.to_bits()
-        ),
+        (first.frame, first.clip_index, first.time, first.cost.to_bits()),
         (best.frame, best.clip_index, best.time, best.cost.to_bits())
     );
     for candidate in candidates {
         assert_eq!(
             (candidate.clip_index, candidate.time),
-            (
-                db.clip_indices[candidate.frame],
-                db.clip_times[candidate.frame]
-            )
+            (db.clip_indices[candidate.frame], db.clip_times[candidate.frame])
         );
         let cost = frame_cost(db, candidate.frame, &query.features, config);
         assert_eq!(cost.map(f32::to_bits), Some(candidate.cost.to_bits()));
@@ -122,13 +104,7 @@ fn a_synchronous_query_is_recorded_at_its_boundary_and_ages_until_the_next() {
     let mut debug = AnimatorDebug3D::default();
     debug.candidate_count = 3;
 
-    record(
-        &graph,
-        &mut instance,
-        &params,
-        &context(1.0 / SAMPLE_RATE),
-        &mut debug,
-    );
+    record(&graph, &mut instance, &params, &context(1.0 / SAMPLE_RATE), &mut debug);
     let entry = entries(&debug)[0].clone();
     assert_eq!((entry.node, entry.database), (0, fixture.database_id));
     assert_eq!((entry.clip_index, entry.cursor), stored(&instance, 0));
@@ -141,13 +117,7 @@ fn a_synchronous_query_is_recorded_at_its_boundary_and_ages_until_the_next() {
     // The two evaluations before the next boundary carry the record on.
     let mut seconds = 0.0;
     for delta_time in [0.03, 0.07] {
-        record(
-            &graph,
-            &mut instance,
-            &params,
-            &context(delta_time),
-            &mut debug,
-        );
+        record(&graph, &mut instance, &params, &context(delta_time), &mut debug);
         seconds += delta_time;
         let entry = &entries(&debug)[0];
         assert_eq!((entry.clip_index, entry.cursor), stored(&instance, 0));
@@ -158,13 +128,7 @@ fn a_synchronous_query_is_recorded_at_its_boundary_and_ages_until_the_next() {
             (&queried.features, &queried.candidates)
         );
     }
-    record(
-        &graph,
-        &mut instance,
-        &params,
-        &context(1.0 / SAMPLE_RATE),
-        &mut debug,
-    );
+    record(&graph, &mut instance, &params, &context(1.0 / SAMPLE_RATE), &mut debug);
     let query = entries(&debug)[0].query.as_ref().unwrap();
     assert_eq!(query.seconds_since_query, 0.0);
     assert_ne!(query.features, queried.features);
@@ -198,10 +162,7 @@ fn an_asynchronous_query_records_the_query_its_request_carried() {
     record(&graph, &mut instance, &params, &context, &mut debug);
     let query = entries(&debug)[0].query.as_ref().unwrap();
     assert_eq!(query.features, requested);
-    assert_ne!(
-        query.features,
-        instance.runtime.pending_motion_queries[&0].query
-    );
+    assert_ne!(query.features, instance.runtime.pending_motion_queries[&0].query);
     assert_eq!(query.seconds_since_query, 0.0);
     check_candidates(db, query, &config(true), 8);
 }
@@ -239,13 +200,7 @@ fn record_at_boundary(
     };
     let graph = motion_match(fixture.database_id, &config);
     let mut debug = AnimatorDebug3D::default();
-    record(
-        &graph,
-        &mut instance,
-        &no_parameters(),
-        &context,
-        &mut debug,
-    );
+    record(&graph, &mut instance, &no_parameters(), &context, &mut debug);
     (entries(&debug)[0].clone(), stored(&instance, 0))
 }
 
@@ -269,25 +224,12 @@ fn consumed_results_record_whether_the_node_accepted_them() {
         .collect();
     let cases = [
         // STRAFE answers the previous query, but WALK matches the current one.
-        (
-            (WALK, time),
-            db.frame(strafe).unwrap().to_vec(),
-            0.0,
-            STRAFE,
-            false,
-        ),
+        ((WALK, time), db.frame(strafe).unwrap().to_vec(), 0.0, STRAFE, false),
         // WALK answers it and beats the STRAFE frame played by the threshold.
-        (
-            (STRAFE, time),
-            mirrored,
-            (cost(strafe) - cost(walk)) / 2.0,
-            WALK,
-            true,
-        ),
+        ((STRAFE, time), mirrored, (cost(strafe) - cost(walk)) / 2.0, WALK, true),
     ];
     for (playing, pending, threshold, result, accepted) in cases {
-        let (entry, kept) =
-            record_at_boundary(&fixture, &history, playing, pending.clone(), threshold);
+        let (entry, kept) = record_at_boundary(&fixture, &history, playing, pending.clone(), threshold);
         assert_eq!((entry.clip_index, entry.cursor), kept);
         let shown = if accepted { result } else { playing.0 };
         assert_eq!(kept, (shown, time + 1.0 / SAMPLE_RATE));
@@ -379,10 +321,7 @@ fn a_record_drops_when_its_state_stops_running() {
         let recorded = entries(&debug);
         for entry in recorded {
             assert_eq!((entry.node, entry.database), (node, fixture.database_id));
-            assert_eq!(
-                (entry.clip_index, entry.cursor),
-                stored(instance, state_offset)
-            );
+            assert_eq!((entry.clip_index, entry.cursor), stored(instance, state_offset));
         }
         let queried = recorded.iter().map(|entry| entry.query.is_some());
         queried.collect::<Vec<_>>()

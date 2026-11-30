@@ -23,11 +23,7 @@ pub trait PlaySessionExtension: Sync {
 
     /// Take `input` for the session's game, or `None` when the package takes
     /// no input of its kind.
-    fn send_input(
-        &self,
-        _session: &mut PlaySession,
-        _input: &PlayInput,
-    ) -> Option<Result<(), PlayError>> {
+    fn send_input(&self, _session: &mut PlaySession, _input: &PlayInput) -> Option<Result<(), PlayError>> {
         None
     }
 
@@ -127,10 +123,7 @@ pub(super) fn before_script_reload(session: &mut PlaySession) {
 }
 
 #[cfg(feature = "project-tests")]
-pub(super) fn queue_test_input(
-    session: &mut PlaySession,
-    command: &acacia_test::TestCommand,
-) -> Result<(), PlayError> {
+pub(super) fn queue_test_input(session: &mut PlaySession, command: &acacia_test::TestCommand) -> Result<(), PlayError> {
     linked()
         .iter()
         .find_map(|extension| extension.queue_test_input(session, command))

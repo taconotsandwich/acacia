@@ -8,9 +8,7 @@ mod probe {
 
     use acacia_app::{App, PlayerConfig, SettingsProvider};
     use acacia_ecs::{Phase, Resource, World};
-    use acacia_gpu::api::{
-        CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
-    };
+    use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor};
     use acacia_gpu::{Color, GpuDevice, GpuPlugin, LoadOp, Operations, StoreOp, TextureStore};
     use acacia_render::FrameTarget;
     use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowMouseButton, WindowState};
@@ -48,10 +46,7 @@ mod probe {
             let window = world.resource::<WindowState>();
             for pointer in frame.pointers() {
                 if frame.focus_lost() {
-                    assert!(
-                        pointer.buttons().is_empty(),
-                        "held input survived suspension"
-                    );
+                    assert!(pointer.buttons().is_empty(), "held input survived suspension");
                 } else if frame.focused() {
                     for edge in pointer.transitions() {
                         if edge.button == WindowMouseButton::Left && !edge.pressed {
@@ -94,22 +89,14 @@ mod probe {
             let color = if probe.resumptions > 0 {
                 Color {
                     r: 0.8,
-                    g: if probe.taps.is_multiple_of(2) {
-                        0.3
-                    } else {
-                        0.6
-                    },
+                    g: if probe.taps.is_multiple_of(2) { 0.3 } else { 0.6 },
                     b: 0.1,
                     a: 1.0,
                 }
             } else {
                 Color {
                     r: 0.1,
-                    g: if probe.taps.is_multiple_of(2) {
-                        0.6
-                    } else {
-                        0.3
-                    },
+                    g: if probe.taps.is_multiple_of(2) { 0.6 } else { 0.3 },
                     b: 0.8,
                     a: 1.0,
                 }
@@ -149,14 +136,8 @@ mod probe {
     pub fn run() -> i32 {
         std::panic::set_hook(Box::new(|panic| record(format_args!("{panic}"))));
         static STARTUPS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        assert_eq!(
-            STARTUPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            0
-        );
-        record(format_args!(
-            "IOS_SCENE_PROBE startup pid={}",
-            std::process::id()
-        ));
+        assert_eq!(STARTUPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed), 0);
+        record(format_args!("IOS_SCENE_PROBE startup pid={}", std::process::id()));
         if std::env::args().any(|arg| arg == "--ios-headless-probe") {
             record(format_args!("IOS_SCENE_PROBE headless-result=0"));
             return 0;

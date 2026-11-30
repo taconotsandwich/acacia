@@ -23,9 +23,9 @@ use std::time::Instant;
 use ffmpeg_next as ff;
 
 use acacia_video::{
-    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, DisplayGeometry, FrameColor,
-    FramePayload, FrameTimeline, MemorySource, TransferFunction, VideoAudioMetadata, VideoCodec,
-    VideoContainer, VideoDecoder, VideoError, VideoFrame, Yuv420Planes,
+    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, DisplayGeometry, FrameColor, FramePayload, FrameTimeline,
+    MemorySource, TransferFunction, VideoAudioMetadata, VideoCodec, VideoContainer, VideoDecoder, VideoError,
+    VideoFrame, Yuv420Planes,
 };
 use audio::probe_audio_metadata;
 
@@ -169,20 +169,10 @@ impl FfmpegDecoder {
         // validation at one thread would cost the editor real time without
         // enforcing a runtime surface budget.
         let video_context = ff::codec::context::Context::from_parameters(vparams).map_err(|e| {
-            crate::stream_error(
-                "video",
-                video_index,
-                VideoError::Decode(format!("codec context: {e}")),
-            )
+            crate::stream_error("video", video_index, VideoError::Decode(format!("codec context: {e}")))
         })?;
         let video_decoder = video_context.decoder().video().map_err(|error| {
-            crate::input_decoder_open_error(
-                "video",
-                video_index,
-                video_codec,
-                "open decoder",
-                error,
-            )
+            crate::input_decoder_open_error("video", video_index, video_codec, "open decoder", error)
         })?;
         let width = video_decoder.width();
         let height = video_decoder.height();
@@ -326,20 +316,12 @@ impl FfmpegDecoder {
         let height = decoded.height();
         let format = decoded.format();
         if width == 0 || height == 0 {
-            return Err(VideoError::Decode(
-                "decoded video frame has zero dimensions".into(),
-            ));
+            return Err(VideoError::Decode("decoded video frame has zero dimensions".into()));
         }
         if format.descriptor().is_none() {
-            return Err(VideoError::Decode(
-                "decoded video frame has no pixel format".into(),
-            ));
+            return Err(VideoError::Decode("decoded video frame has no pixel format".into()));
         }
-        if self.scaler.is_some()
-            && width == self.width
-            && height == self.height
-            && format == self.source_format
-        {
+        if self.scaler.is_some() && width == self.width && height == self.height && format == self.source_format {
             return Ok(());
         }
 
@@ -432,11 +414,7 @@ impl VideoDecoder for FfmpegDecoder {
                 Ok(()) => {}
                 Err(ff::Error::Eof) => {
                     self.video_decoder.send_eof().map_err(|e| {
-                        crate::stream_error(
-                            "video",
-                            self.video_index,
-                            VideoError::Decode(format!("send_eof: {e}")),
-                        )
+                        crate::stream_error("video", self.video_index, VideoError::Decode(format!("send_eof: {e}")))
                     })?;
                     self.drain_into_staging()
                         .map_err(|error| crate::stream_error("video", self.video_index, error))?;
@@ -546,9 +524,7 @@ fn frame_primaries(primaries: ff::util::color::Primaries) -> ColorPrimaries {
 /// approximating it produces a flat grey picture rather than a slightly wrong
 /// one. The editor refuses it at the same boundary, so an HDR source is named
 /// at import rather than discovered on a player.
-fn frame_transfer(
-    curve: ff::util::color::TransferCharacteristic,
-) -> Result<TransferFunction, VideoError> {
+fn frame_transfer(curve: ff::util::color::TransferCharacteristic) -> Result<TransferFunction, VideoError> {
     use ff::util::color::TransferCharacteristic as Curve;
 
     match curve {

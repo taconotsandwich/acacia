@@ -149,9 +149,9 @@ impl WheelBox {
         if span <= 0.0 {
             return [0.0, 0.0];
         }
-        let covered = self.recent[1..].iter().fold([0.0, 0.0], |sum, (_, moved)| {
-            [sum[0] + moved[0], sum[1] + moved[1]]
-        });
+        let covered = self.recent[1..]
+            .iter()
+            .fold([0.0, 0.0], |sum, (_, moved)| [sum[0] + moved[0], sum[1] + moved[1]]);
         covered.map(|distance| distance / span)
     }
 }
@@ -333,11 +333,7 @@ pub fn turn(
         return moved;
     };
     let opens = turn.phase == WindowWheelPhase::Started && swapped != [0.0, 0.0];
-    let phase = if opens {
-        WindowWheelPhase::Cancelled
-    } else {
-        turn.phase
-    };
+    let phase = if opens { WindowWheelPhase::Cancelled } else { turn.phase };
     let report = move |at: Reach, travel: [f32; 2]| Report {
         phase,
         travel,
@@ -350,10 +346,7 @@ pub fn turn(
         .iter()
         .flat_map(|at| {
             let nodes = store.get(at.canvas).map(|state| boxes(state, at.node));
-            nodes
-                .into_iter()
-                .flatten()
-                .map(move |node| Reach { node, ..*at })
+            nodes.into_iter().flatten().map(move |node| Reach { node, ..*at })
         })
         .collect();
     // Boxes are asked outermost first whether they keep the report from the
@@ -372,10 +365,7 @@ pub fn turn(
         if let Some(state) = store.get_mut(landed.canvas) {
             let mut here = Vec::new();
             jump(state, landed.node, axis, turn.travel[axis], &mut here);
-            moved.extend(
-                here.into_iter()
-                    .map(|(node, took)| (landed.canvas, node, took)),
-            );
+            moved.extend(here.into_iter().map(|(node, took)| (landed.canvas, node, took)));
         }
         return moved;
     }
@@ -569,18 +559,11 @@ fn fling(held: &mut WheelBox, from: [f32; 2], now: f64) {
 /// Whether the box has any room at all along an axis `delta` moves on.
 fn allowed(area: &ScrollArea, delta: [f32; 2]) -> bool {
     let limit = area.limit();
-    AXES.iter()
-        .any(|&axis| delta[axis] != 0.0 && limit[axis] > 0.0)
+    AXES.iter().any(|&axis| delta[axis] != 0.0 && limit[axis] > 0.0)
 }
 
 /// Move `node` along `axis` by what a wheel over its bar reported, at once.
-fn jump(
-    state: &mut MountedUiInstance,
-    node: u32,
-    axis: usize,
-    travel: f32,
-    moved: &mut Vec<(u32, [f32; 2])>,
-) {
+fn jump(state: &mut MountedUiInstance, node: u32, axis: usize, travel: f32, moved: &mut Vec<(u32, [f32; 2])>) {
     let Some(area) = area(state.scroll_view(), node) else {
         return;
     };
@@ -592,12 +575,7 @@ fn jump(
     put(state, node, wanted, moved);
 }
 
-fn put(
-    state: &mut MountedUiInstance,
-    node: u32,
-    wanted: [f32; 2],
-    moved: &mut Vec<(u32, [f32; 2])>,
-) {
+fn put(state: &mut MountedUiInstance, node: u32, wanted: [f32; 2], moved: &mut Vec<(u32, [f32; 2])>) {
     if let Some(took) = scroll_to(state, node, wanted) {
         moved.push((node, took));
     }

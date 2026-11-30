@@ -63,18 +63,8 @@ fn entering_inherits_kinematic_linear_and_angular_velocity_in_either_plugin_orde
             .unwrap();
         tick(&mut app);
         let physics = app.world.resource::<PhysicsWorld3D>();
-        assert!(
-            physics
-                .get_velocity(body)
-                .unwrap()
-                .abs_diff_eq(velocity, 1e-4)
-        );
-        assert!(
-            physics
-                .get_angular_velocity(body)
-                .unwrap()
-                .abs_diff_eq(angular, 1e-4)
-        );
+        assert!(physics.get_velocity(body).unwrap().abs_diff_eq(velocity, 1e-4));
+        assert!(physics.get_angular_velocity(body).unwrap().abs_diff_eq(angular, 1e-4));
         assert!(
             physics
                 .body_pose(body)
@@ -132,16 +122,7 @@ fn recovery_retains_displaced_root_and_then_returns_bodies_to_animation() {
         app.world.get::<Rigidbody3D>(body).unwrap().body_type,
         BodyType3D::Kinematic
     );
-    assert!(
-        (app.world
-            .get::<GlobalTransform3D>(controller)
-            .unwrap()
-            .position
-            .x
-            - 4.0)
-            .abs()
-            < 1e-4
-    );
+    assert!((app.world.get::<GlobalTransform3D>(controller).unwrap().position.x - 4.0).abs() < 1e-4);
 }
 
 #[test]
@@ -154,13 +135,7 @@ fn transition_reversal_preserves_body_state_and_redraw_does_not_advance_weight()
         .enter(0.4)
         .unwrap();
     tick(&mut app);
-    assert_eq!(
-        app.world
-            .get::<RagdollControl>(controller)
-            .unwrap()
-            .weight(),
-        0.25
-    );
+    assert_eq!(app.world.get::<RagdollControl>(controller).unwrap().weight(), 0.25);
     app.world
         .get_component_mut::<RagdollControl>(controller)
         .unwrap()
@@ -168,21 +143,13 @@ fn transition_reversal_preserves_body_state_and_redraw_does_not_advance_weight()
         .unwrap();
     tick(&mut app);
     let state = app.world.get::<RagdollControl>(controller).unwrap().clone();
-    let body_before = app
-        .world
-        .resource::<PhysicsWorld3D>()
-        .body_pose(body)
-        .unwrap();
+    let body_before = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     for _ in 0..5 {
-        app.schedule
-            .run_frame(&mut app.world, FrameExecution::RenderOnly);
+        app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
     }
     assert_eq!(*app.world.get::<RagdollControl>(controller).unwrap(), state);
     assert_eq!(
-        app.world
-            .resource::<PhysicsWorld3D>()
-            .body_pose(body)
-            .unwrap(),
+        app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap(),
         body_before
     );
     app.world
@@ -218,9 +185,7 @@ fn root_motion_is_suppressed_only_while_physics_owns_the_controller() {
         ScheduleNodeKey::new(99, 1),
         "TestRootMotion",
         move |world| {
-            *world
-                .get_component_mut::<RootMotionDelta>(controller)
-                .unwrap() = RootMotionDelta {
+            *world.get_component_mut::<RootMotionDelta>(controller).unwrap() = RootMotionDelta {
                 translation: Vec3::X,
                 rotation: Quat::IDENTITY,
             };
@@ -236,21 +201,9 @@ fn root_motion_is_suppressed_only_while_physics_owns_the_controller() {
         .enter(0.0)
         .unwrap();
     tick(&mut app);
-    assert!(
-        (app.world
-            .get::<LocalTransform3D>(controller)
-            .unwrap()
-            .position
-            .x
-            - 3.0)
-            .abs()
-            < 1e-4
-    );
+    assert!((app.world.get::<LocalTransform3D>(controller).unwrap().position.x - 3.0).abs() < 1e-4);
     assert_eq!(
-        app.world
-            .get::<RootMotionDelta>(controller)
-            .unwrap()
-            .translation,
+        app.world.get::<RootMotionDelta>(controller).unwrap().translation,
         Vec3::ZERO
     );
     app.world
@@ -259,16 +212,7 @@ fn root_motion_is_suppressed_only_while_physics_owns_the_controller() {
         .recover(0.0)
         .unwrap();
     tick(&mut app);
-    assert!(
-        (app.world
-            .get::<LocalTransform3D>(controller)
-            .unwrap()
-            .position
-            .x
-            - 4.0)
-            .abs()
-            < 1e-4
-    );
+    assert!((app.world.get::<LocalTransform3D>(controller).unwrap().position.x - 4.0).abs() < 1e-4);
 }
 
 #[test]
@@ -283,12 +227,7 @@ fn invalid_controller_does_not_change_body_types_or_swallow_root_motion() {
         app.world.get::<Rigidbody3D>(body).unwrap().body_type,
         BodyType3D::Kinematic
     );
-    assert!(
-        !app.world
-            .get::<RagdollControl>(controller)
-            .unwrap()
-            .owns_root_motion()
-    );
+    assert!(!app.world.get::<RagdollControl>(controller).unwrap().owns_root_motion());
 }
 
 #[test]
@@ -334,11 +273,7 @@ fn recovery_preserves_world_pose_under_a_scaled_parent_and_child_body() {
         .resource_mut::<PhysicsWorld3D>()
         .set_velocity(body, Vec3::ZERO);
     let before = bone_world(&app, controller);
-    let before_body = app
-        .world
-        .resource::<PhysicsWorld3D>()
-        .body_pose(body)
-        .unwrap();
+    let before_body = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     app.world
         .get_component_mut::<RagdollControl>(controller)
         .unwrap()
@@ -368,17 +303,8 @@ fn losing_the_physics_backend_releases_root_motion_without_advancing_control() {
         .enter(0.4)
         .unwrap();
     tick(&mut app);
-    let weight = app
-        .world
-        .get::<RagdollControl>(controller)
-        .unwrap()
-        .weight();
-    assert!(
-        app.world
-            .get::<RagdollControl>(controller)
-            .unwrap()
-            .owns_root_motion()
-    );
+    let weight = app.world.get::<RagdollControl>(controller).unwrap().weight();
+    assert!(app.world.get::<RagdollControl>(controller).unwrap().owns_root_motion());
     app.world.remove_resource::<PhysicsWorld3D>();
     acacia_animation3d::systems::animation_prepare_ragdolls(&mut app.world);
     let control = app.world.get::<RagdollControl>(controller).unwrap();
@@ -391,10 +317,7 @@ fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
     use acacia_animation3d::systems::AnimationSnapshot;
     let mut app = app(true);
     let (controller, body) = scene(&mut app, BodyType3D::Kinematic, 1.0);
-    app.world
-        .get_component_mut::<RagdollMapping>(controller)
-        .unwrap()
-        .bones[0]
+    app.world.get_component_mut::<RagdollMapping>(controller).unwrap().bones[0]
         .body_from_bone
         .rotation = Quat::IDENTITY;
     app.world.insert(controller, RagdollControl::new(1));
@@ -408,11 +331,7 @@ fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
     tick(&mut app);
     let saved = AnimationSnapshot::capture(&app.world, controller).unwrap();
     let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
-    let body_at_capture = app
-        .world
-        .resource::<PhysicsWorld3D>()
-        .body_pose(body)
-        .unwrap();
+    let body_at_capture = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     tick(&mut app);
     let expected = AnimationSnapshot::capture(&app.world, controller)
         .unwrap()
@@ -422,10 +341,7 @@ fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
     // This fixture has stationary dynamic bodies, zero gravity and no contacts;
     // the external physics state is identical at both simulation boundaries.
     assert_eq!(
-        app.world
-            .resource::<PhysicsWorld3D>()
-            .body_pose(body)
-            .unwrap(),
+        app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap(),
         body_at_capture
     );
     saved.restore(&mut app.world).unwrap();

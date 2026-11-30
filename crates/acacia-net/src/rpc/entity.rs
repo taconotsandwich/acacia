@@ -205,11 +205,7 @@ impl ScriptRpcInbox {
         self.peers.retain(|peer, _| peers.contains(peer));
         self.pending
             .retain(|invocation| self.peers.contains_key(&invocation.context.sender));
-        self.pending_bytes = self
-            .pending
-            .iter()
-            .map(|invocation| invocation.payload.len())
-            .sum();
+        self.pending_bytes = self.pending.iter().map(|invocation| invocation.payload.len()).sum();
         for &peer in peers {
             self.peers.entry(peer).or_default();
         }
@@ -238,13 +234,9 @@ impl ScriptRpcInbox {
         owner: Option<ConnectionId>,
         call: ScriptRpcCall,
     ) -> Result<(), ScriptRpcError> {
-        let method = self
-            .method(call.method())
-            .ok_or(ScriptRpcError::UnknownMethod)?;
+        let method = self.method(call.method()).ok_or(ScriptRpcError::UnknownMethod)?;
         let expected = match role {
-            ReplicationBridgeRole::Server | ReplicationBridgeRole::Host => {
-                ScriptRpcDirection::Server
-            }
+            ReplicationBridgeRole::Server | ReplicationBridgeRole::Host => ScriptRpcDirection::Server,
             ReplicationBridgeRole::Client => ScriptRpcDirection::Client,
             ReplicationBridgeRole::Offline => return Err(ScriptRpcError::WrongDirection),
         };

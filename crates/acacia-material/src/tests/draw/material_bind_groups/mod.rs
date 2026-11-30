@@ -14,10 +14,7 @@ fn resolved_binding(texture: TextureHandle, sampler: SamplerHandle) -> ResolvedT
     }
 }
 
-fn pbr_bindings(
-    textures: [TextureHandle; 10],
-    samplers: [SamplerHandle; 10],
-) -> MaterialTextureBindings {
+fn pbr_bindings(textures: [TextureHandle; 10], samplers: [SamplerHandle; 10]) -> MaterialTextureBindings {
     let binding = |slot| resolved_binding(textures[slot], samplers[slot]);
     MaterialTextureBindings::Pbr(PbrTextureBindings {
         base: binding(0),
@@ -102,8 +99,7 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
 
     let mut unused_shared_slot_change = initial_samplers;
     unused_shared_slot_change[8] = second_sampler;
-    let normalized_signature =
-        pbr_signature(&pbr_bindings(initial_textures, unused_shared_slot_change));
+    let normalized_signature = pbr_signature(&pbr_bindings(initial_textures, unused_shared_slot_change));
     assert_eq!(
         initial_signature, normalized_signature,
         "shared map slots must use their effective sampler identity"
@@ -111,8 +107,7 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
 
     let mut changed_textures = initial_textures;
     changed_textures[6] = second_texture;
-    let changed_texture_signature =
-        pbr_signature(&pbr_bindings(changed_textures, initial_samplers));
+    let changed_texture_signature = pbr_signature(&pbr_bindings(changed_textures, initial_samplers));
     assert_eq!(
         store.cached_bind_group(material_id, &changed_texture_signature),
         None,
@@ -275,9 +270,7 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
     let pbr = texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Pbr);
     assert_eq!(
         pbr,
-        &[
-            srgb, linear, linear, srgb, linear, linear, srgb, srgb, linear, linear,
-        ]
+        &[srgb, linear, linear, srgb, linear, linear, srgb, srgb, linear, linear,]
     );
     assert_eq!(
         image_wgpu_format(ImageFormat::Rgba8, pbr[0]),
@@ -288,12 +281,8 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
         acacia_gpu::api::TextureFormat::Rgba8Unorm
     );
 
-    let stylized =
-        texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Stylized);
-    assert_eq!(
-        stylized,
-        &[srgb, linear, srgb, linear, srgb, linear, linear, linear]
-    );
+    let stylized = texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Stylized);
+    assert_eq!(stylized, &[srgb, linear, srgb, linear, srgb, linear, linear, linear]);
     assert_eq!(
         texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Unlit),
         &[srgb]
@@ -336,10 +325,7 @@ fn texture_cache_distinguishes_color_spaces_for_same_asset() {
 
     assert_eq!(store.textures.len(), 2);
     assert_eq!(store.textures.get(&srgb_key).unwrap().texture, srgb_texture);
-    assert_eq!(
-        store.textures.get(&linear_key).unwrap().texture,
-        linear_texture
-    );
+    assert_eq!(store.textures.get(&linear_key).unwrap().texture, linear_texture);
     assert_ne!(
         image_wgpu_format(ImageFormat::Rgba8, srgb_key.color_space),
         image_wgpu_format(ImageFormat::Rgba8, linear_key.color_space)

@@ -144,9 +144,7 @@ fn window_commands_queue() {
     ));
     assert!(matches!(
         cmds.queue[6],
-        WindowCommand::RequestClose {
-            id: PRIMARY_WINDOW_ID
-        }
+        WindowCommand::RequestClose { id: PRIMARY_WINDOW_ID }
     ));
 }
 
@@ -218,10 +216,7 @@ fn window_events_queue_preserves_window_ids() {
 /// has to state a shape before one is asked for.
 #[test]
 fn a_window_starts_with_the_platform_cursor() {
-    assert_eq!(
-        WindowState::default().cursor_icon,
-        WindowCursorIcon::Default
-    );
+    assert_eq!(WindowState::default().cursor_icon, WindowCursorIcon::Default);
     assert_eq!(
         WindowState::from_descriptor(&WindowDescriptor::default()).cursor_icon,
         WindowCursorIcon::Default

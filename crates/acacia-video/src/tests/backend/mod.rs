@@ -125,11 +125,7 @@ fn any_decoder_answering_the_trait_satisfies_the_decode_contract() {
     while let Some(frame) = decoder.next_frame().expect("decode") {
         seen.push(frame.pts);
     }
-    assert_eq!(
-        seen.len(),
-        3,
-        "frames arrive in presentation order then stop"
-    );
+    assert_eq!(seen.len(), 3, "frames arrive in presentation order then stop");
     assert!(seen.windows(2).all(|pair| pair[0] < pair[1]));
     assert!(
         decoder.next_frame().expect("decode").is_none(),
@@ -143,10 +139,7 @@ fn seeking_repositions_the_next_frame() {
     decoder.seek(0.5).expect("seek");
     let frame = decoder.next_frame().expect("decode").expect("a frame");
     assert!((frame.pts - 0.5).abs() < 1e-9);
-    assert!(
-        decoder.seek(f64::NAN).is_err(),
-        "a non-finite seek is refused"
-    );
+    assert!(decoder.seek(f64::NAN).is_err(), "a non-finite seek is refused");
 }
 
 #[test]
@@ -154,9 +147,7 @@ fn an_interrupt_handle_aborts_a_decoder_from_another_thread() {
     // The point of the handle: teardown holds it while a worker owns the
     // decoder, so it has to be usable without touching the decoder itself.
     let decoder = CountingDecoder::new(1_000_000);
-    let handle = decoder
-        .interrupt_handle()
-        .expect("this backend can interrupt");
+    let handle = decoder.interrupt_handle().expect("this backend can interrupt");
     let mut decoder: Box<dyn VideoDecoder> = Box::new(decoder);
 
     let worker = std::thread::spawn(move || {
@@ -170,10 +161,7 @@ fn an_interrupt_handle_aborts_a_decoder_from_another_thread() {
     });
     handle.interrupt();
     let outcome = worker.join().expect("worker did not panic");
-    assert!(
-        outcome.is_err(),
-        "the decode loop stopped because it was told to"
-    );
+    assert!(outcome.is_err(), "the decode loop stopped because it was told to");
 }
 
 #[test]

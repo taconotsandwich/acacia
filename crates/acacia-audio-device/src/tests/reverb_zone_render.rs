@@ -8,9 +8,7 @@ use acacia_audio_spatial::{
 };
 
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
 use glam::Vec3;
 
 struct Harness {
@@ -93,14 +91,13 @@ impl Harness {
 
     fn render<const N: usize>(&mut self) -> [f32; N] {
         let mut output = [0.0; N];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                for command in self.rx.try_iter() {
-                    self.engine.apply_command(command).unwrap();
-                }
-                self.engine.render(&mut output, N, 1, 1_000);
-                self.engine.advance_clock(N as u64);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            for command in self.rx.try_iter() {
+                self.engine.apply_command(command).unwrap();
+            }
+            self.engine.render(&mut output, N, 1, 1_000);
+            self.engine.advance_clock(N as u64);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         output
     }
@@ -113,9 +110,7 @@ fn close(actual: f32, expected: f32) {
 #[test]
 fn reverb_zone_routes_preserve_manual_sends_and_fade_on_the_dsp_clock() {
     let mut h = Harness::new(16);
-    h.audio
-        .set_send(h.voice, BusId(9), 0.25, SendTap::PostFader)
-        .unwrap();
+    h.audio.set_send(h.voice, BusId(9), 0.25, SendTap::PostFader).unwrap();
     let zone = h.zone(9, 0.5, 0.004);
     for (actual, expected) in h
         .render::<8>()
@@ -132,12 +127,7 @@ fn reverb_zone_routes_preserve_manual_sends_and_fade_on_the_dsp_clock() {
     {
         close(actual, expected);
     }
-    assert_eq!(
-        h.audio
-            .send_level(h.voice, BusId(9), SendTap::PostFader)
-            .unwrap(),
-        0.25
-    );
+    assert_eq!(h.audio.send_level(h.voice, BusId(9), SendTap::PostFader).unwrap(), 0.25);
     h.audio.remove_reverb_zone(zone).unwrap();
     assert!(h.audio.reverb_zone(zone).is_err());
     assert_eq!(h.render::<8>(), [0.25; 8]);
@@ -219,13 +209,7 @@ fn reverb_zone_edits_roll_back_on_queue_failure_and_handles_do_not_alias() {
     assert_eq!(h.audio.reverb_zones().len(), 1);
     let previous = h.audio.reverb_zone(zone).unwrap();
     assert!(matches!(
-        h.audio.set_reverb_zone(
-            zone,
-            ReverbZone {
-                level: 0.8,
-                ..previous
-            }
-        ),
+        h.audio.set_reverb_zone(zone, ReverbZone { level: 0.8, ..previous }),
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(h.audio.reverb_zone(zone).unwrap(), previous);

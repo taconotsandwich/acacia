@@ -93,13 +93,12 @@ const RENDER_3D: &[&str] = &["acacia-rendering", "acacia-rendering3d"];
 /// A project manifest enabling `packages`, on the adapter the GPU tests run
 /// on.
 fn project_manifest(name: &str, packages: &[&str]) -> String {
-    let software_adapter = if acacia_gpu::test_helpers::gpu_test_adapter_policy()
-        == acacia_gpu::SoftwareAdapterPolicy::Require
-    {
-        "require"
-    } else {
-        "forbid"
-    };
+    let software_adapter =
+        if acacia_gpu::test_helpers::gpu_test_adapter_policy() == acacia_gpu::SoftwareAdapterPolicy::Require {
+            "require"
+        } else {
+            "forbid"
+        };
     let packages = packages
         .iter()
         .map(|package| format!("{package:?}"))

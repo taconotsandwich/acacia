@@ -2,9 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::{ComponentTypeId, Entity};
 
-use crate::replication::wire::{
-    ComponentRemoval, MAX_COMPONENT_REMOVALS_PER_MESSAGE, ReplicatedTypeId, varint_len,
-};
+use crate::replication::wire::{ComponentRemoval, MAX_COMPONENT_REMOVALS_PER_MESSAGE, ReplicatedTypeId, varint_len};
 
 use super::server_identity::{ConnectionIdentityPlan, IdentitySnapshot};
 
@@ -49,9 +47,7 @@ pub(super) fn plan(
         let next_count = retained + 1;
         let candidate_bytes = encoded_bytes
             .saturating_add(removal.encoded_len())
-            .saturating_add(
-                varint_len(next_count as u64).saturating_sub(varint_len(retained as u64)),
-            );
+            .saturating_add(varint_len(next_count as u64).saturating_sub(varint_len(retained as u64)));
         if candidate_bytes > remaining_frame_bytes {
             break;
         }
@@ -59,8 +55,7 @@ pub(super) fn plan(
         retained = next_count;
     }
     pairs.truncate(retained);
-    let (keys, wire): (Vec<(Entity, ComponentTypeId)>, Vec<ComponentRemoval>) =
-        pairs.into_iter().unzip();
+    let (keys, wire): (Vec<(Entity, ComponentTypeId)>, Vec<ComponentRemoval>) = pairs.into_iter().unzip();
     RemovalPlan {
         keys,
         wire,

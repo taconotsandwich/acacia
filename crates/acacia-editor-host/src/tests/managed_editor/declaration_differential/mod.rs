@@ -46,15 +46,12 @@ fn declaration_differential_rejects_an_omitted_field_drawer() {
 /// serializer and any difference is a difference in the declarations.
 #[test]
 fn declaration_differential_the_two_producers_emit_equivalent_declarations() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet_dir = managed_editor_dir();
     let fixture_dir = tempfile::tempdir().expect("create the C# fixture project directory");
     let assembly = build_fixture_assembly(&dotnet_dir, fixture_dir.path(), FIXTURE_PLUGIN_SOURCE);
 
-    let builtin = load_startup_declarations(None)
-        .expect("load the managed editor's declarations without any plugin");
+    let builtin = load_startup_declarations(None).expect("load the managed editor's declarations without any plugin");
     let with_fixture = load_startup_declarations(Some(&assembly))
         .expect("load the managed editor's declarations with the C# fixture plugin");
     let added = added_declarations(&with_fixture, &builtin);
@@ -123,83 +120,53 @@ fn added_declarations(
 ) -> ManagedEditorDeclarations {
     ManagedEditorDeclarations {
         agentic_tools: Vec::new(),
-        windows: added(&with_fixture.windows, &builtin.windows, |entry| {
-            entry.id.clone()
-        }),
-        commands: added(&with_fixture.commands, &builtin.commands, |entry| {
-            entry.id.clone()
-        }),
+        windows: added(&with_fixture.windows, &builtin.windows, |entry| entry.id.clone()),
+        commands: added(&with_fixture.commands, &builtin.commands, |entry| entry.id.clone()),
         menu_items: added(&with_fixture.menu_items, &builtin.menu_items, |entry| {
             (entry.path.clone(), entry.command_id.clone())
         }),
         shortcuts: added(&with_fixture.shortcuts, &builtin.shortcuts, |entry| {
             (entry.command_id.clone(), entry.shortcut.clone())
         }),
-        node_creations: added(
-            &with_fixture.node_creations,
-            &builtin.node_creations,
-            |entry| entry.id.clone(),
-        ),
-        tools: added(&with_fixture.tools, &builtin.tools, |entry| {
+        node_creations: added(&with_fixture.node_creations, &builtin.node_creations, |entry| {
             entry.id.clone()
         }),
-        asset_actions: added(
-            &with_fixture.asset_actions,
-            &builtin.asset_actions,
-            |entry| entry.id.clone(),
-        ),
+        tools: added(&with_fixture.tools, &builtin.tools, |entry| entry.id.clone()),
+        asset_actions: added(&with_fixture.asset_actions, &builtin.asset_actions, |entry| {
+            entry.id.clone()
+        }),
         asset_preview_providers: added(
             &with_fixture.asset_preview_providers,
             &builtin.asset_preview_providers,
             |entry| entry.id.clone(),
         ),
-        overlays: added(&with_fixture.overlays, &builtin.overlays, |entry| {
-            entry.id.clone()
+        overlays: added(&with_fixture.overlays, &builtin.overlays, |entry| entry.id.clone()),
+        component_editors: added(&with_fixture.component_editors, &builtin.component_editors, |entry| {
+            entry.component_type.clone()
         }),
-        component_editors: added(
-            &with_fixture.component_editors,
-            &builtin.component_editors,
-            |entry| entry.component_type.clone(),
-        ),
-        field_drawers: added(
-            &with_fixture.field_drawers,
-            &builtin.field_drawers,
-            |entry| entry.attribute.clone(),
-        ),
-        build_processors: added(
-            &with_fixture.build_processors,
-            &builtin.build_processors,
-            |entry| entry.type_name.clone(),
-        ),
+        field_drawers: added(&with_fixture.field_drawers, &builtin.field_drawers, |entry| {
+            entry.attribute.clone()
+        }),
+        build_processors: added(&with_fixture.build_processors, &builtin.build_processors, |entry| {
+            entry.type_name.clone()
+        }),
         asset_postprocessors: added(
             &with_fixture.asset_postprocessors,
             &builtin.asset_postprocessors,
             |entry| entry.type_name.clone(),
         ),
         hooks: added(&with_fixture.hooks, &builtin.hooks, |entry| {
-            (
-                entry.kind.clone(),
-                entry.type_name.clone(),
-                entry.method.clone(),
-            )
+            (entry.kind.clone(), entry.type_name.clone(), entry.method.clone())
         }),
         gizmos: added(&with_fixture.gizmos, &builtin.gizmos, |entry| {
-            (
-                entry.component.clone(),
-                entry.type_name.clone(),
-                entry.method.clone(),
-            )
+            (entry.component.clone(), entry.type_name.clone(), entry.method.clone())
         }),
-        settings_pages: added(
-            &with_fixture.settings_pages,
-            &builtin.settings_pages,
-            |entry| entry.path.clone(),
-        ),
-        graph_schemas: added(
-            &with_fixture.graph_schemas,
-            &builtin.graph_schemas,
-            |entry| entry.domain.clone(),
-        ),
+        settings_pages: added(&with_fixture.settings_pages, &builtin.settings_pages, |entry| {
+            entry.path.clone()
+        }),
+        graph_schemas: added(&with_fixture.graph_schemas, &builtin.graph_schemas, |entry| {
+            entry.domain.clone()
+        }),
         loaded_plugin_assemblies: added(
             &with_fixture.loaded_plugin_assemblies,
             &builtin.loaded_plugin_assemblies,
@@ -208,11 +175,7 @@ fn added_declarations(
     }
 }
 
-fn added<T: Clone, K: Eq + Hash>(
-    with_fixture: &[T],
-    builtin: &[T],
-    identity: impl Fn(&T) -> K,
-) -> Vec<T> {
+fn added<T: Clone, K: Eq + Hash>(with_fixture: &[T], builtin: &[T], identity: impl Fn(&T) -> K) -> Vec<T> {
     let known: HashSet<K> = builtin.iter().map(&identity).collect();
     with_fixture
         .iter()
@@ -234,10 +197,7 @@ fn line_diff(managed: &str, rust: &str) -> String {
         let left = managed_lines.get(index).copied().unwrap_or("<missing>");
         let right = rust_lines.get(index).copied().unwrap_or("<missing>");
         if left != right {
-            report.push_str(&format!(
-                "line {}:\n  csharp: {left}\n  rust:   {right}\n",
-                index + 1
-            ));
+            report.push_str(&format!("line {}:\n  csharp: {left}\n  rust:   {right}\n", index + 1));
         }
     }
     report

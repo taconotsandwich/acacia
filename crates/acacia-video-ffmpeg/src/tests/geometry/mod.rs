@@ -35,11 +35,7 @@ fn the_quarter_turns_a_container_writes_are_read_back_as_themselves() {
         (-1.0, 0.0, 0.0, -1.0, Rotation::Cw180),
         (0.0, -1.0, 1.0, 0.0, Rotation::Cw270),
     ] {
-        assert_eq!(
-            read(&matrix(a, b, c, d)),
-            Some((rotation, false)),
-            "{a} {b} {c} {d}"
-        );
+        assert_eq!(read(&matrix(a, b, c, d)), Some((rotation, false)), "{a} {b} {c} {d}");
     }
 }
 
@@ -48,35 +44,20 @@ fn the_quarter_turns_a_container_writes_are_read_back_as_themselves() {
 /// remaining angle a rotation at all.
 #[test]
 fn a_reflection_is_read_as_a_mirror_and_a_turn() {
-    assert_eq!(
-        read(&matrix(-1.0, 0.0, 0.0, 1.0)),
-        Some((Rotation::None, true))
-    );
-    assert_eq!(
-        read(&matrix(1.0, 0.0, 0.0, -1.0)),
-        Some((Rotation::Cw180, true))
-    );
+    assert_eq!(read(&matrix(-1.0, 0.0, 0.0, 1.0)), Some((Rotation::None, true)));
+    assert_eq!(read(&matrix(1.0, 0.0, 0.0, -1.0)), Some((Rotation::Cw180, true)));
     // Both axes land on each other, which is a mirror and three quarter turns
     // rather than a mirror and one: taking the mirror out first leaves the
     // coded x axis pointing up, not down.
-    assert_eq!(
-        read(&matrix(0.0, 1.0, 1.0, 0.0)),
-        Some((Rotation::Cw270, true))
-    );
+    assert_eq!(read(&matrix(0.0, 1.0, 1.0, 0.0)), Some((Rotation::Cw270, true)));
 }
 
 /// The scale a matrix carries is a display size, which the pixel aspect ratio
 /// answers for. A uniformly scaled turn is still that turn.
 #[test]
 fn a_scaled_matrix_names_the_same_turn() {
-    assert_eq!(
-        read(&matrix(0.0, 2.0, -2.0, 0.0)),
-        Some((Rotation::Cw90, false))
-    );
-    assert_eq!(
-        read(&matrix(0.5, 0.0, 0.0, 0.5)),
-        Some((Rotation::None, false))
-    );
+    assert_eq!(read(&matrix(0.0, 2.0, -2.0, 0.0)), Some((Rotation::Cw90, false)));
+    assert_eq!(read(&matrix(0.5, 0.0, 0.0, 0.5)), Some((Rotation::None, false)));
 }
 
 /// Anything the engine cannot express is refused rather than approximated: a
@@ -86,12 +67,7 @@ fn a_scaled_matrix_names_the_same_turn() {
 fn an_angle_that_is_not_a_quarter_turn_is_refused() {
     let radians = 30f32.to_radians();
     assert_eq!(
-        read(&matrix(
-            radians.cos(),
-            radians.sin(),
-            -radians.sin(),
-            radians.cos()
-        )),
+        read(&matrix(radians.cos(), radians.sin(), -radians.sin(), radians.cos())),
         None
     );
     // A degenerate matrix names no orientation at all.

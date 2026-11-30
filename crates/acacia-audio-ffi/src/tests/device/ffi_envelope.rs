@@ -20,10 +20,7 @@ fn envelope_controls_and_readings_cross_the_abi() {
     };
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_mixer_get_envelope(0, Out::from(&mut out)), 0);
-        assert_eq!(
-            acacia_audio_mixer_start_envelope(0, 0.0, 0.0, 4, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_mixer_start_envelope(0, 0.0, 0.0, 4, 0), StatusCode::Ok);
         assert_eq!(acacia_audio_mixer_is_envelope_running(0), 1);
         assert_eq!(
             acacia_audio_mixer_start_envelope(0, 0.0, 0.0, 4, 2),
@@ -73,18 +70,12 @@ fn envelope_controls_and_readings_cross_the_abi() {
         assert!(receiver.is_empty());
         assert_eq!(acacia_audio_mixer_is_envelope_running(0), 0);
         assert_eq!(acacia_audio_mixer_get_envelope(0, Out::from(&mut out)), 0);
-        assert_eq!(
-            acacia_audio_mixer_reset_envelope(99),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_mixer_reset_envelope(99), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_mixer_get_envelope(0, Out::null()), -1);
         assert_eq!(peek_last_error(), "out: null pointer");
     })
     .expect("no world is bound");
     assert_eq!(acacia_audio_mixer_is_envelope_running(0), FFI_ERROR_BOOL);
-    assert_eq!(
-        acacia_audio_mixer_stop_envelope(0),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_audio_mixer_stop_envelope(0), StatusCode::InternalError);
     assert_eq!(acacia_audio_mixer_get_envelope(0, Out::from(&mut out)), -1);
 }

@@ -81,10 +81,7 @@ impl Clone for FixedFieldBlob {
 
 impl fmt::Debug for FixedFieldBlob {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_tuple("FixedFieldBlob")
-            .field(&self.as_slice())
-            .finish()
+        formatter.debug_tuple("FixedFieldBlob").field(&self.as_slice()).finish()
     }
 }
 

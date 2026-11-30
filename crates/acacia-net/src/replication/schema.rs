@@ -120,19 +120,13 @@ impl<'de> Visitor<'de> for ScriptSchemaRowsVisitor {
     where
         A: SeqAccess<'de>,
     {
-        if sequence
-            .size_hint()
-            .is_some_and(|size| size > MAX_SCRIPT_SCHEMA_ROWS)
-        {
+        if sequence.size_hint().is_some_and(|size| size > MAX_SCRIPT_SCHEMA_ROWS) {
             return Err(A::Error::custom(format_args!(
                 "script schema row count exceeds {MAX_SCRIPT_SCHEMA_ROWS}"
             )));
         }
 
-        let capacity = sequence
-            .size_hint()
-            .unwrap_or(0)
-            .min(MAX_SCRIPT_SCHEMA_ROWS);
+        let capacity = sequence.size_hint().unwrap_or(0).min(MAX_SCRIPT_SCHEMA_ROWS);
         let mut rows = Vec::with_capacity(capacity);
         while let Some(row) = sequence.next_element()? {
             if rows.len() == MAX_SCRIPT_SCHEMA_ROWS {
@@ -349,10 +343,7 @@ where
         &self.schema
     }
 
-    pub fn offer_for_peer(
-        &mut self,
-        peer: Peer,
-    ) -> Result<ScriptSchemaOffer, SchemaHandshakeError> {
+    pub fn offer_for_peer(&mut self, peer: Peer) -> Result<ScriptSchemaOffer, SchemaHandshakeError> {
         self.ensure_peer_capacity(peer)?;
         let state = self.peers.entry(peer).or_insert(PeerSchemaState {
             generation: self.generation,
@@ -423,10 +414,7 @@ where
             });
         }
 
-        let state = self
-            .peers
-            .get_mut(&peer)
-            .ok_or(SchemaHandshakeError::OfferRequired)?;
+        let state = self.peers.get_mut(&peer).ok_or(SchemaHandshakeError::OfferRequired)?;
         if state.generation != acceptance.generation || state.digest != acceptance.digest {
             return Err(SchemaHandshakeError::PeerStateMismatch);
         }
@@ -446,10 +434,7 @@ where
         self.peers.remove(&peer).is_some()
     }
 
-    pub fn reset(
-        &mut self,
-        schema: ScriptReplicationSchema,
-    ) -> Result<SchemaGeneration, SchemaHandshakeError> {
+    pub fn reset(&mut self, schema: ScriptReplicationSchema) -> Result<SchemaGeneration, SchemaHandshakeError> {
         let generation = self.generation.next()?;
         self.schema = schema;
         self.generation = generation;

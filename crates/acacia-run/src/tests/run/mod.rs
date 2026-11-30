@@ -3,10 +3,7 @@ use super::*;
 #[test]
 fn smoke_duration_rejects_zero_seconds() {
     assert_eq!(smoke_duration(None).unwrap(), None);
-    assert_eq!(
-        smoke_duration(Some(3)).unwrap(),
-        Some(Duration::from_secs(3))
-    );
+    assert_eq!(smoke_duration(Some(3)).unwrap(), Some(Duration::from_secs(3)));
     assert!(smoke_duration(Some(0)).is_err());
 }
 

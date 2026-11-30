@@ -36,10 +36,7 @@ pub fn stage_native_libraries(
         if !metadata.is_file() {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
-                format!(
-                    "bundle native library source '{}' is not a file",
-                    library.source
-                ),
+                format!("bundle native library source '{}' is not a file", library.source),
             ));
         }
         let file_name = portable_bundle_path(&library.source)
@@ -48,10 +45,7 @@ pub fn stage_native_libraries(
             .ok_or_else(|| {
                 Error::new(
                     ErrorKind::InvalidInput,
-                    format!(
-                        "bundle native library source '{}' has no file name",
-                        library.source
-                    ),
+                    format!("bundle native library source '{}' has no file name", library.source),
                 )
             })?;
         destinations.validate_relative_destination(Path::new(&file_name))?;
@@ -96,10 +90,7 @@ pub fn stage_resources(
                 .ok_or_else(|| {
                     Error::new(
                         ErrorKind::InvalidInput,
-                        format!(
-                            "bundle resource source '{}' has no file name",
-                            resource.source
-                        ),
+                        format!("bundle resource source '{}' has no file name", resource.source),
                     )
                 })?,
         };
@@ -166,21 +157,8 @@ pub fn stage_editor_play_native_payload(
         Err(error) => return Err(error),
     }
     let mut destinations = StagedDestinations::new(platform);
-    stage_native_libraries(
-        project_dir,
-        bundle,
-        platform,
-        payload_dir,
-        &mut destinations,
-    )?;
-    stage_resources(
-        project_dir,
-        bundle,
-        platform,
-        payload_dir,
-        &mut destinations,
-    )
-    .map(|_| ())
+    stage_native_libraries(project_dir, bundle, platform, payload_dir, &mut destinations)?;
+    stage_resources(project_dir, bundle, platform, payload_dir, &mut destinations).map(|_| ())
 }
 
 /// The platform token a declaration must name to apply to the host this build
@@ -209,9 +187,9 @@ pub fn resource_applies(resource: &BundleResource, platform: &str) -> bool {
 
 fn platform_list_applies(platforms: &[String], platform: &str) -> bool {
     platforms.is_empty()
-        || platforms.iter().any(|declared| {
-            declared == platform || (is_linux_platform(platform) && declared == "linux")
-        })
+        || platforms
+            .iter()
+            .any(|declared| declared == platform || (is_linux_platform(platform) && declared == "linux"))
 }
 
 /// Whether `platform` is one of the Linux distribution tokens, all of which a
@@ -222,11 +200,7 @@ pub fn is_linux_platform(platform: &str) -> bool {
 
 /// Resolve a declared source against `project_dir`, rejecting anything that is
 /// absolute or escapes the project root.
-pub fn declared_source_path(
-    project_dir: &Path,
-    declaration: &str,
-    source: &str,
-) -> Result<PathBuf, Error> {
+pub fn declared_source_path(project_dir: &Path, declaration: &str, source: &str) -> Result<PathBuf, Error> {
     let portable = source.replace('\\', "/");
     let path = Path::new(&portable);
     let has_windows_prefix = portable
@@ -266,11 +240,7 @@ pub fn declared_source_path(
 
 /// Inspect a declared source, reporting a missing file by the name the project
 /// declared rather than by its resolved path.
-pub fn declared_source_metadata(
-    declaration: &str,
-    source: &str,
-    path: &Path,
-) -> Result<std::fs::Metadata, Error> {
+pub fn declared_source_metadata(declaration: &str, source: &str, path: &Path) -> Result<std::fs::Metadata, Error> {
     std::fs::metadata(path).map_err(|error| {
         if error.kind() == ErrorKind::NotFound {
             Error::new(
@@ -299,15 +269,11 @@ pub(crate) fn validate_resource_destination(value: &str) -> Result<PathBuf, Erro
         || path
             .components()
             .any(|part| !matches!(part, Component::Normal(_) | Component::CurDir))
-        || !path
-            .components()
-            .any(|part| matches!(part, Component::Normal(_)))
+        || !path.components().any(|part| matches!(part, Component::Normal(_)))
     {
         return Err(Error::new(
             ErrorKind::InvalidInput,
-            format!(
-                "bundle resource destination must be relative without parent components: '{value}'"
-            ),
+            format!("bundle resource destination must be relative without parent components: '{value}'"),
         ));
     }
     Ok(path)

@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorKey, DescriptorRef, GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphElementId,
-    GraphNode, GraphValue, VariableId,
+    DescriptorKey, DescriptorRef, GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphElementId, GraphNode, GraphValue,
+    VariableId,
 };
 
 use crate::graph::descriptor::AnimationParameterId;
@@ -131,10 +131,7 @@ pub(super) fn bone_mask(node: &GraphNode, key: &str) -> ValueResult<Option<BoneM
     Ok((!weights.is_empty()).then_some(BoneMask { weights }))
 }
 
-pub(super) fn optional_list<'a>(
-    node: &'a GraphNode,
-    key: &str,
-) -> ValueResult<Option<&'a [GraphValue]>> {
+pub(super) fn optional_list<'a>(node: &'a GraphNode, key: &str) -> ValueResult<Option<&'a [GraphValue]>> {
     property(node, key)
         .map(|value| value_list(value, node, key))
         .transpose()
@@ -226,30 +223,17 @@ pub(super) fn map_parameter(
     path: &str,
     parameters: &HashMap<VariableId, AnimationParameterId>,
 ) -> ValueResult<AnimationParameterId> {
-    value_parameter(
-        map_required(map, field, node, path)?,
-        node,
-        path,
-        parameters,
-    )
+    value_parameter(map_required(map, field, node, path)?, node, path, parameters)
 }
 
-pub(super) fn value_list<'a>(
-    value: &'a GraphValue,
-    node: &GraphNode,
-    path: &str,
-) -> ValueResult<&'a [GraphValue]> {
+pub(super) fn value_list<'a>(value: &'a GraphValue, node: &GraphNode, path: &str) -> ValueResult<&'a [GraphValue]> {
     match value {
         GraphValue::List(list) => Ok(&list.values),
         _ => Err(property_error(node, path, "expected a list")),
     }
 }
 
-pub(super) fn value_string(
-    value: &GraphValue,
-    node: &GraphNode,
-    path: &str,
-) -> ValueResult<String> {
+pub(super) fn value_string(value: &GraphValue, node: &GraphNode, path: &str) -> ValueResult<String> {
     match value {
         GraphValue::String(value) => Ok(value.clone()),
         _ => Err(property_error(node, path, "expected a string")),
@@ -271,8 +255,9 @@ pub(super) fn value_f32(value: &GraphValue, node: &GraphNode, path: &str) -> Val
 pub(super) fn value_i64(value: &GraphValue, node: &GraphNode, path: &str) -> ValueResult<i64> {
     match value {
         GraphValue::I64(value) => Ok(*value),
-        GraphValue::U64(value) => i64::try_from(*value)
-            .map_err(|_| property_error(node, path, "integer is outside i64 range")),
+        GraphValue::U64(value) => {
+            i64::try_from(*value).map_err(|_| property_error(node, path, "integer is outside i64 range"))
+        }
         _ => Err(property_error(node, path, "expected an integer")),
     }
 }
@@ -294,11 +279,7 @@ pub(super) fn value_bool(value: &GraphValue, node: &GraphNode, path: &str) -> Va
     }
 }
 
-pub(super) fn value_vec3(
-    value: &GraphValue,
-    node: &GraphNode,
-    path: &str,
-) -> ValueResult<glam::Vec3> {
+pub(super) fn value_vec3(value: &GraphValue, node: &GraphNode, path: &str) -> ValueResult<glam::Vec3> {
     let GraphValue::Vec3(value) = value else {
         return Err(property_error(node, path, "expected a vec3"));
     };
@@ -310,11 +291,7 @@ pub(super) fn value_vec3(
     }
 }
 
-pub(super) fn value_asset(
-    value: &GraphValue,
-    node: &GraphNode,
-    path: &str,
-) -> ValueResult<AssetId> {
+pub(super) fn value_asset(value: &GraphValue, node: &GraphNode, path: &str) -> ValueResult<AssetId> {
     match value {
         GraphValue::Asset(value) if value.asset != AssetId::NIL => Ok(value.asset),
         GraphValue::Asset(_) => Err(property_error(node, path, "asset id must not be nil")),
@@ -341,11 +318,7 @@ pub(super) fn value_parameter(
     })
 }
 
-pub(super) fn property_error(
-    node: &GraphNode,
-    path: &str,
-    reason: impl Into<String>,
-) -> Box<GraphDiagnostic> {
+pub(super) fn property_error(node: &GraphNode, path: &str, reason: impl Into<String>) -> Box<GraphDiagnostic> {
     node_diagnostic(
         node,
         path,
@@ -356,14 +329,8 @@ pub(super) fn property_error(
 
 /// An error on `node` that names the property at the root of `path`, so
 /// `entries[2].clip` reports the `entries` property.
-fn node_diagnostic(
-    node: &GraphNode,
-    path: &str,
-    code: &str,
-    message: String,
-) -> Box<GraphDiagnostic> {
-    let diagnostic =
-        GraphDiagnostic::error(code, message).with_element(GraphElementId::Node(node.id));
+fn node_diagnostic(node: &GraphNode, path: &str, code: &str, message: String) -> Box<GraphDiagnostic> {
+    let diagnostic = GraphDiagnostic::error(code, message).with_element(GraphElementId::Node(node.id));
     let key = path.split_once('[').map_or(path, |(key, _)| key);
     Box::new(match DescriptorKey::new(key) {
         Ok(key) => diagnostic.with_property(DescriptorRef::new(key)),

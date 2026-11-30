@@ -12,18 +12,8 @@ fn chain(bones: u16) -> Skeleton {
     )
 }
 
-fn schema(
-    skeleton: &Skeleton,
-    bones: Vec<u16>,
-    times: Vec<f32>,
-) -> Result<MotionFeatureSchema, &'static str> {
-    MotionFeatureSchema::new(
-        AssetId::new(),
-        skeleton,
-        bones,
-        times,
-        FeatureWeights::default(),
-    )
+fn schema(skeleton: &Skeleton, bones: Vec<u16>, times: Vec<f32>) -> Result<MotionFeatureSchema, &'static str> {
+    MotionFeatureSchema::new(AssetId::new(), skeleton, bones, times, FeatureWeights::default())
 }
 
 fn config(pose_weight: f32, trajectory_weight: f32) -> MotionMatchConfig {
@@ -75,16 +65,8 @@ fn schema_rejects_invalid_bones_times_weights_and_normalization() {
         MotionFeatureSchema::new(AssetId::NIL, &skeleton, vec![0], vec![0.5], weights).unwrap_err(),
         "feature weights must be finite and non-negative"
     );
-    assert_eq!(
-        schema(&skeleton, vec![2], Vec::new()).unwrap().dimension(),
-        6
-    );
-    assert_eq!(
-        schema(&skeleton, Vec::new(), vec![0.5, 1.0])
-            .unwrap()
-            .dimension(),
-        8
-    );
+    assert_eq!(schema(&skeleton, vec![2], Vec::new()).unwrap().dimension(), 6);
+    assert_eq!(schema(&skeleton, Vec::new(), vec![0.5, 1.0]).unwrap().dimension(), 8);
 
     let valid = schema(&skeleton, vec![2], vec![0.5]).unwrap();
     let mut short_mean = valid.clone();
@@ -121,8 +103,7 @@ fn cost_weights_each_group_and_rejects_foreign_lengths() {
         trajectory_positions: 3.0,
         trajectory_facings: 4.0,
     };
-    let schema =
-        MotionFeatureSchema::new(AssetId::NIL, &chain(1), vec![0], vec![0.5], weights).unwrap();
+    let schema = MotionFeatureSchema::new(AssetId::NIL, &chain(1), vec![0], vec![0.5], weights).unwrap();
     let query = vec![0.0; 10];
     let mut frame = vec![0.0; 10];
     // One unit of distance in the first dimension of each group.
@@ -171,10 +152,7 @@ fn encode_reads_schema_bones_in_character_space_and_normalizes() {
         schema.encode(&skeleton, &pose, Some(&previous), 0.5, &trajectory),
         [3.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0]
     );
-    assert_eq!(
-        schema.encode(&skeleton, &pose, None, 0.5, &trajectory)[3..6],
-        [0.0; 3]
-    );
+    assert_eq!(schema.encode(&skeleton, &pose, None, 0.5, &trajectory)[3..6], [0.0; 3]);
     assert_eq!(
         schema.encode(&skeleton, &pose, Some(&previous), 0.0, &trajectory)[3..6],
         [0.0; 3]
@@ -216,8 +194,7 @@ fn group_costs_split_the_cost_by_feature_group() {
         trajectory_positions: 3.0,
         trajectory_facings: 4.0,
     };
-    let schema =
-        MotionFeatureSchema::new(AssetId::NIL, &chain(1), vec![0], vec![0.5], weights).unwrap();
+    let schema = MotionFeatureSchema::new(AssetId::NIL, &chain(1), vec![0], vec![0.5], weights).unwrap();
     let weighted = config(10.0, 100.0);
     let mut frame = vec![0.0; 10];
     for index in [0, 3, 6, 8] {
@@ -229,9 +206,7 @@ fn group_costs_split_the_cost_by_feature_group() {
     );
 
     let query: Vec<f32> = (0..10).map(|index| (index as f32 * 1.3).sin()).collect();
-    let frame: Vec<f32> = (0..10)
-        .map(|index| (index as f32 * 0.7).cos() * 2.0)
-        .collect();
+    let frame: Vec<f32> = (0..10).map(|index| (index as f32 * 0.7).cos() * 2.0).collect();
     let costs = schema.group_costs(&query, &frame, &weighted).unwrap();
     // Group weight times node weight: 1 * 10, 2 * 10, 3 * 100 and 4 * 100.
     let scales = [10.0, 20.0, 300.0, 400.0];

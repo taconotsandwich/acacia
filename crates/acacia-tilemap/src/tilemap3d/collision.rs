@@ -22,6 +22,5 @@ mod system;
 
 #[cfg(feature = "physics-3d")]
 pub use system::{
-    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET,
-    generate_tilemap3d_colliders_system,
+    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET, generate_tilemap3d_colliders_system,
 };

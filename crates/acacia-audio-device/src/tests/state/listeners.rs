@@ -15,8 +15,7 @@ use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings,
-    state::options::Placement,
+    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings, state::options::Placement,
 };
 
 fn listener(x: f32) -> AudioListener {
@@ -45,10 +44,7 @@ fn listener_changes_validate_and_commit_only_after_queue_acceptance() {
     assert!(rx.is_empty());
     state.set_listener(7, Some(listener(12.0))).unwrap();
     assert_eq!(state.listener(7).unwrap(), Some(listener(12.0)));
-    assert!(matches!(
-        state.set_listener(7, None),
-        Err(AudioError::CommandQueueFull)
-    ));
+    assert!(matches!(state.set_listener(7, None), Err(AudioError::CommandQueueFull)));
     assert_eq!(state.listener(7).unwrap(), Some(listener(12.0)));
     rx.recv().unwrap();
     state.set_listener(7, None).unwrap();
@@ -61,9 +57,7 @@ fn raw_invalid_listener_commands_do_not_change_controller_or_renderer() {
     let state = AudioState::new(tx, &AudioConfig::default());
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
     for (index, listener) in [(8, None), (0, Some(listener(f32::NAN)))] {
-        state
-            .try_send(AudioCommand::SetListener { index, listener })
-            .unwrap();
+        state.try_send(AudioCommand::SetListener { index, listener }).unwrap();
         engine.apply_command(rx.recv().unwrap()).unwrap();
     }
     assert_eq!(state.listeners(), ListenerSet::default());
@@ -113,10 +107,7 @@ fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
     engine.apply_command(rx.recv().unwrap()).unwrap();
     engine.advance_clock(100);
     engine.render(&mut [0.0; 2], 1, 2, 48_000);
-    assert_eq!(
-        engine.active_voices.get(&voice).unwrap().listeners,
-        selection
-    );
+    assert_eq!(engine.active_voices.get(&voice).unwrap().listeners, selection);
     state.stop(voice, Fade::NONE).unwrap();
     engine.apply_command(rx.recv().unwrap()).unwrap();
     assert!(state.voice_listeners(voice).is_err());

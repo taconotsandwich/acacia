@@ -28,10 +28,7 @@ fn quoted_string() {
 
 #[test]
 fn extra_whitespace() {
-    assert_eq!(
-        parse_command("  set   key   value  "),
-        vec!["set", "key", "value"]
-    );
+    assert_eq!(parse_command("  set   key   value  "), vec!["set", "key", "value"]);
 }
 
 #[test]

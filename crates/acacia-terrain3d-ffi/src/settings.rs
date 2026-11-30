@@ -13,8 +13,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_terrain::{
-    MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION, MIN_BASE_RESOLUTION, StreamingConfig,
-    Terrain3D,
+    MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION, MIN_BASE_RESOLUTION, StreamingConfig, Terrain3D,
 };
 
 const SETTINGS_KEY: &str = "acacia.terrain3d.settings";
@@ -52,9 +51,7 @@ fn apply(terrain: &mut Terrain3D, settings: FfiTerrainSettings) {
 
 fn validate(terrain: &Terrain3D, settings: &FfiTerrainSettings) -> Result<(), String> {
     if !(1..=MAX_CLIPMAP_LEVELS).contains(&settings.clipmap_levels) {
-        return Err(format!(
-            "clipmap_levels must be in [1, {MAX_CLIPMAP_LEVELS}]"
-        ));
+        return Err(format!("clipmap_levels must be in [1, {MAX_CLIPMAP_LEVELS}]"));
     }
     if !(MIN_BASE_RESOLUTION..=MAX_BASE_RESOLUTION).contains(&settings.clipmap_base_resolution) {
         return Err(format!(
@@ -94,10 +91,7 @@ fn validate(terrain: &Terrain3D, settings: &FfiTerrainSettings) -> Result<(), St
 /// Reads the entity's `Terrain3D` settings into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_get_settings(
-    entity: FfiEntity,
-    out: Out<'_, FfiTerrainSettings>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain_get_settings(entity: FfiEntity, out: Out<'_, FfiTerrainSettings>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -130,10 +124,7 @@ pub extern "C" fn acacia_terrain_get_settings(
 /// return [`StatusCode::InvalidArgument`] and change nothing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_set_settings(
-    entity: FfiEntity,
-    settings: In<'_, FfiTerrainSettings>,
-) -> StatusCode {
+pub extern "C" fn acacia_terrain_set_settings(entity: FfiEntity, settings: In<'_, FfiTerrainSettings>) -> StatusCode {
     let settings = match required(settings) {
         Ok(settings) => *settings,
         Err(err) => return report("settings", err),

@@ -16,9 +16,8 @@ use sha2::{Digest, Sha256};
 use markdown::parse_candidates;
 
 pub use triage::{
-    CandidatePresence, CandidateVersion, DecisionRecord, SpecificationCandidateRecord,
-    SpecificationReconciliation, SpecificationTriageDecision, SpecificationTriageError,
-    SpecificationTriageLedger, SpecificationTriageState,
+    CandidatePresence, CandidateVersion, DecisionRecord, SpecificationCandidateRecord, SpecificationReconciliation,
+    SpecificationTriageDecision, SpecificationTriageError, SpecificationTriageLedger, SpecificationTriageState,
 };
 
 const CANDIDATE_ID_PREFIX: &str = "spec-candidate:";
@@ -110,8 +109,8 @@ impl SpecificationScanner {
                 "read specification revision document",
                 &["cat-file", "blob", &object],
             )?;
-            let source = String::from_utf8(bytes)
-                .map_err(|_| SpecificationScanError::NonUtf8Document(document.clone()))?;
+            let source =
+                String::from_utf8(bytes).map_err(|_| SpecificationScanError::NonUtf8Document(document.clone()))?;
             candidates.extend(candidates_from_document(&document, &source));
         }
         let source = SpecificationSnapshotSource::GitRevision {
@@ -122,16 +121,14 @@ impl SpecificationScanner {
         Ok(snapshot(source, candidates))
     }
 
-    pub fn scan_worktree(
-        selected_path: impl AsRef<Path>,
-    ) -> Result<SpecificationSnapshot, SpecificationScanError> {
+    pub fn scan_worktree(selected_path: impl AsRef<Path>) -> Result<SpecificationSnapshot, SpecificationScanError> {
         let selected_path = canonical_path(selected_path.as_ref())?;
         let repository_probe = if selected_path.is_dir() {
             selected_path.as_path()
         } else {
-            selected_path.parent().ok_or_else(|| {
-                SpecificationScanError::PathOutsideRepository(selected_path.clone())
-            })?
+            selected_path
+                .parent()
+                .ok_or_else(|| SpecificationScanError::PathOutsideRepository(selected_path.clone()))?
         };
         let repository = repository_root(repository_probe)?;
         let relative_selection = selected_path
@@ -173,14 +170,8 @@ pub enum SpecificationScanError {
     PathOutsideRepository(PathBuf),
     NonUtf8GitOutput(&'static str),
     NonUtf8Document(PathBuf),
-    Io {
-        path: PathBuf,
-        message: String,
-    },
-    Git {
-        operation: &'static str,
-        message: String,
-    },
+    Io { path: PathBuf, message: String },
+    Git { operation: &'static str, message: String },
     MalformedGitStatus,
 }
 
@@ -201,17 +192,10 @@ impl std::fmt::Display for SpecificationScanError {
                 path.display()
             ),
             Self::NonUtf8GitOutput(operation) => {
-                write!(
-                    formatter,
-                    "Git returned non-UTF-8 output while trying to {operation}"
-                )
+                write!(formatter, "Git returned non-UTF-8 output while trying to {operation}")
             }
             Self::NonUtf8Document(path) => {
-                write!(
-                    formatter,
-                    "specification document is not UTF-8: {}",
-                    path.display()
-                )
+                write!(formatter, "specification document is not UTF-8: {}", path.display())
             }
             Self::Io { path, message } => {
                 write!(formatter, "could not read {}: {message}", path.display())
@@ -219,9 +203,7 @@ impl std::fmt::Display for SpecificationScanError {
             Self::Git { operation, message } => {
                 write!(formatter, "could not {operation}: {message}")
             }
-            Self::MalformedGitStatus => {
-                formatter.write_str("Git returned malformed porcelain status output")
-            }
+            Self::MalformedGitStatus => formatter.write_str("Git returned malformed porcelain status output"),
         }
     }
 }
@@ -234,10 +216,7 @@ fn candidates_from_document(document: &Path, source: &str) -> Vec<SpecificationC
         .map(|candidate| {
             let id = SpecificationCandidateId(format!(
                 "{CANDIDATE_ID_PREFIX}{}",
-                digest_hex(
-                    "design-candidate-anchor-v1",
-                    [candidate.anchor.as_bytes()]
-                )
+                digest_hex("design-candidate-anchor-v1", [candidate.anchor.as_bytes()])
             ));
             let content_digest = format!(
                 "{DIGEST_PREFIX}{}",
@@ -262,10 +241,7 @@ fn candidates_from_document(document: &Path, source: &str) -> Vec<SpecificationC
         .collect()
 }
 
-fn snapshot(
-    source: SpecificationSnapshotSource,
-    candidates: Vec<SpecificationCandidate>,
-) -> SpecificationSnapshot {
+fn snapshot(source: SpecificationSnapshotSource, candidates: Vec<SpecificationCandidate>) -> SpecificationSnapshot {
     let mut fields = Vec::<Vec<u8>>::new();
     match &source {
         SpecificationSnapshotSource::GitRevision { commit, .. } => {
@@ -299,10 +275,7 @@ fn snapshot(
     }
     let digest = format!(
         "{DIGEST_PREFIX}{}",
-        digest_hex(
-            "design-specification-snapshot-v1",
-            fields.iter().map(Vec::as_slice)
-        )
+        digest_hex("design-specification-snapshot-v1", fields.iter().map(Vec::as_slice))
     );
     SpecificationSnapshot {
         source,
@@ -324,8 +297,7 @@ fn repository_root(path: &Path) -> Result<PathBuf, SpecificationScanError> {
         "discover specification repository",
         &["rev-parse", "--show-toplevel"],
     )?;
-    let text = String::from_utf8(bytes)
-        .map_err(|_| SpecificationScanError::NonUtf8GitOutput("discover repository"))?;
+    let text = String::from_utf8(bytes).map_err(|_| SpecificationScanError::NonUtf8GitOutput("discover repository"))?;
     canonical_path(Path::new(text.trim()))
 }
 
@@ -341,20 +313,14 @@ fn resolve_commit(repository: &Path, revision: &str) -> Result<String, Specifica
         .map_err(|_| SpecificationScanError::NonUtf8GitOutput("resolve revision"))
 }
 
-fn revision_markdown_paths(
-    repository: &Path,
-    commit: &str,
-) -> Result<Vec<PathBuf>, SpecificationScanError> {
+fn revision_markdown_paths(repository: &Path, commit: &str) -> Result<Vec<PathBuf>, SpecificationScanError> {
     let bytes = git(
         repository,
         "list specification revision documents",
         &["ls-tree", "-r", "-z", "--name-only", commit],
     )?;
     let mut paths = Vec::new();
-    for encoded in bytes
-        .split(|byte| *byte == 0)
-        .filter(|path| !path.is_empty())
-    {
+    for encoded in bytes.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
         let text = std::str::from_utf8(encoded)
             .map_err(|_| SpecificationScanError::NonUtf8GitOutput("list revision documents"))?;
         let path = PathBuf::from(text);
@@ -366,18 +332,13 @@ fn revision_markdown_paths(
     Ok(paths)
 }
 
-fn worktree_dirty_paths(
-    repository: &Path,
-    relative_selection: &Path,
-) -> Result<Vec<PathBuf>, SpecificationScanError> {
+fn worktree_dirty_paths(repository: &Path, relative_selection: &Path) -> Result<Vec<PathBuf>, SpecificationScanError> {
     let pathspec = if relative_selection.as_os_str().is_empty() {
         "."
     } else {
         relative_selection
             .to_str()
-            .ok_or(SpecificationScanError::NonUtf8GitOutput(
-                "select worktree path",
-            ))?
+            .ok_or(SpecificationScanError::NonUtf8GitOutput("select worktree path"))?
     };
     let bytes = git(
         repository,
@@ -407,17 +368,11 @@ fn parse_dirty_paths(bytes: &[u8]) -> Result<Vec<PathBuf>, SpecificationScanErro
             return Err(SpecificationScanError::MalformedGitStatus);
         }
         let status = &record[..2];
-        paths.push(PathBuf::from(
-            String::from_utf8_lossy(&record[3..]).into_owned(),
-        ));
+        paths.push(PathBuf::from(String::from_utf8_lossy(&record[3..]).into_owned()));
         index += 1;
         if status.iter().any(|byte| matches!(byte, b'R' | b'C')) {
-            let original = records
-                .get(index)
-                .ok_or(SpecificationScanError::MalformedGitStatus)?;
-            paths.push(PathBuf::from(
-                String::from_utf8_lossy(original).into_owned(),
-            ));
+            let original = records.get(index).ok_or(SpecificationScanError::MalformedGitStatus)?;
+            paths.push(PathBuf::from(String::from_utf8_lossy(original).into_owned()));
             index += 1;
         }
     }
@@ -426,15 +381,11 @@ fn parse_dirty_paths(bytes: &[u8]) -> Result<Vec<PathBuf>, SpecificationScanErro
     Ok(paths)
 }
 
-fn collect_worktree_markdown(
-    selected_path: &Path,
-    files: &mut Vec<PathBuf>,
-) -> Result<(), SpecificationScanError> {
-    let metadata =
-        fs::symlink_metadata(selected_path).map_err(|error| SpecificationScanError::Io {
-            path: selected_path.to_path_buf(),
-            message: error.to_string(),
-        })?;
+fn collect_worktree_markdown(selected_path: &Path, files: &mut Vec<PathBuf>) -> Result<(), SpecificationScanError> {
+    let metadata = fs::symlink_metadata(selected_path).map_err(|error| SpecificationScanError::Io {
+        path: selected_path.to_path_buf(),
+        message: error.to_string(),
+    })?;
     if metadata.file_type().is_symlink() {
         return Ok(());
     }
@@ -483,11 +434,7 @@ fn path_text(path: &Path) -> String {
         .join("/")
 }
 
-fn git(
-    repository: &Path,
-    operation: &'static str,
-    args: &[&str],
-) -> Result<Vec<u8>, SpecificationScanError> {
+fn git(repository: &Path, operation: &'static str, args: &[&str]) -> Result<Vec<u8>, SpecificationScanError> {
     // A scan only reads: `git status` would otherwise rewrite the index, and in
     // the engine checkout that reruns the engine-identity build script.
     let output = Command::new("git")

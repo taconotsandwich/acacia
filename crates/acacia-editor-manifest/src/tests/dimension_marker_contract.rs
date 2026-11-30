@@ -45,9 +45,8 @@ fn builtin_component_names_obey_the_dimension_marker_contract() {
             names.contains(name),
             "deferred dimension-twin debt `{name}` is not a registered component; remove the stale debt"
         );
-        let twin = dimension_twin(name).unwrap_or_else(|| {
-            panic!("deferred dimension-twin debt `{name}` has no terminal `2D` or `3D` marker")
-        });
+        let twin = dimension_twin(name)
+            .unwrap_or_else(|| panic!("deferred dimension-twin debt `{name}` has no terminal `2D` or `3D` marker"));
         assert!(
             !names.contains(twin.as_str()),
             "deferred dimension-twin debt `{name}` now has registered twin `{twin}`; remove the paid debt"

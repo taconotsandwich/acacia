@@ -9,8 +9,8 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{GpuDevice, TextureHandle, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
 use acacia_render::{
-    CameraSourceKind, CurrentRenderZones, EnvironmentEffects, RenderGraph, RenderTargetSettings,
-    ViewHistoryStore, ViewKey, ViewShape, ViewTarget, ZonePoint,
+    CameraSourceKind, CurrentRenderZones, EnvironmentEffects, RenderGraph, RenderTargetSettings, ViewHistoryStore,
+    ViewKey, ViewShape, ViewTarget, ZonePoint,
     camera::{CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace},
 };
 use acacia_render3d::{CloudQuality, SceneCameraBuffer};
@@ -24,12 +24,7 @@ use glam::{
 
 use crate::{VolumetricClouds, cloud_noise_upload::CloudNoiseState, cloud_render};
 
-const RAW: [&str; 4] = [
-    "cloud_transport",
-    "cloud_background",
-    "cloud_depth",
-    "cloud_metadata",
-];
+const RAW: [&str; 4] = ["cloud_transport", "cloud_background", "cloud_depth", "cloud_metadata"];
 const HISTORY: [&str; 4] = [
     "cloud_history_surface",
     "cloud_history_background",
@@ -97,9 +92,9 @@ impl Snapshot {
         &self.resolved.as_ref().or(self.raw.as_ref()).unwrap()[0]
     }
     fn skipped(&self) -> usize {
-        self.raw.as_ref().map_or(0, |raw| {
-            raw[3].iter().filter(|sample| sample.w == -1.0).count()
-        })
+        self.raw
+            .as_ref()
+            .map_or(0, |raw| raw[3].iter().filter(|sample| sample.w == -1.0).count())
     }
     fn complete(&self) {
         if let Some(fields) = &self.resolved {
@@ -145,10 +140,7 @@ impl Fixture {
             app.world.resource::<CloudNoiseState>().textures.is_none(),
             "fixture must begin without any positive field/noise upload"
         );
-        app.world
-            .get_component_mut::<VolumetricClouds>(cloud)
-            .unwrap()
-            .coverage = coverage;
+        app.world.get_component_mut::<VolumetricClouds>(cloud).unwrap().coverage = coverage;
         if injected_noise {
             super::clouds::noise(&mut app, gpu, [255; 2]);
         }
@@ -182,10 +174,7 @@ impl Fixture {
             .unwrap()
     }
 
-    fn weather(
-        &mut self,
-        image: acacia_image::Texture,
-    ) -> acacia_loader::Handle<acacia_image::Texture> {
+    fn weather(&mut self, image: acacia_image::Texture) -> acacia_loader::Handle<acacia_image::Texture> {
         let mut server = self
             .scene
             .app
@@ -216,20 +205,11 @@ impl Fixture {
             ((options.size.0 as f32 * options.scale).round() as u32).max(1),
             ((options.size.1 as f32 * options.scale).round() as u32).max(1),
         );
-        let up = if view.direction.y.abs() > 0.9 {
-            Vec3::Z
-        } else {
-            Vec3::Y
-        };
+        let up = if view.direction.y.abs() > 0.9 { Vec3::Z } else { Vec3::Y };
         let matrix = look_to_mat4(view.position, view.direction, up);
         let (near, far) = (view.near, view.far);
         let projection = if view.perspective {
-            perspective(
-                1.0,
-                options.size.0 as f32 / options.size.1 as f32,
-                near,
-                far,
-            )
+            perspective(1.0, options.size.0 as f32 / options.size.1 as f32, near, far)
         } else {
             orthographic(
                 -view.span * 0.5,
@@ -271,8 +251,7 @@ impl Fixture {
             let output = app.world.resource_mut::<CurrentRenderCameraOutput>();
             output.capture = options.capture;
             if !options.clouds {
-                output.environment_effects =
-                    output.environment_effects & !EnvironmentEffects::CLOUDS;
+                output.environment_effects = output.environment_effects & !EnvironmentEffects::CLOUDS;
             }
         }
         app.world.insert_resource(CurrentRenderZones {
@@ -339,16 +318,9 @@ impl Fixture {
         });
         cloud_render::build_march(&mut graph, &app.world, options.quality);
         cloud_render::build_composite(&mut graph, &app.world);
-        assert_eq!(
-            app.world.resource::<CurrentRenderView>().jitter,
-            glam::Vec2::ZERO
-        );
+        assert_eq!(app.world.resource::<CurrentRenderView>().jitter, glam::Vec2::ZERO);
         assert!(!app.world.resource::<CurrentRenderCameraOutput>().jitters);
-        assert!(
-            !app.world
-                .resource::<CurrentRenderCameraOutput>()
-                .motion_vectors
-        );
+        assert!(!app.world.resource::<CurrentRenderCameraOutput>().motion_vectors);
         let has_clouds = graph.has_resource(RAW[0]);
         if has_clouds {
             for name in RAW {
@@ -359,14 +331,9 @@ impl Fixture {
         graph.keep_texture("hdr");
         super::execute(app, gpu, &mut graph, &mut self.pool);
         let kept = graph.take_kept_textures();
-        let find = |name: &str| {
-            kept.iter()
-                .find(|(key, _)| key == name)
-                .map(|(_, handle)| *handle)
-        };
+        let find = |name: &str| kept.iter().find(|(key, _)| key == name).map(|(_, handle)| *handle);
         let raw = has_clouds.then(|| RAW.map(|name| read(app, gpu, find(name).unwrap())));
-        let resolved =
-            find(HISTORY[0]).map(|_| HISTORY.map(|name| read(app, gpu, find(name).unwrap())));
+        let resolved = find(HISTORY[0]).map(|_| HISTORY.map(|name| read(app, gpu, find(name).unwrap())));
         let size = |name| {
             find(name).map(|handle| {
                 let textures = app.world.resource::<TextureStore>();

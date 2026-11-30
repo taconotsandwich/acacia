@@ -52,18 +52,11 @@ fn small_tile(coord: UVec2, fill: u16) -> TileData {
         detail_density: vec![0u8; (resolution * resolution) as usize],
         normal_map: Vec::new(),
     };
-    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 10.0), 64.0)
-        .expect("derive fixture data");
+    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 10.0), 64.0).expect("derive fixture data");
     tile
 }
 
-fn spawn_active_tile(
-    world: &mut World,
-    parent: Entity,
-    coord: UVec2,
-    tile_data: TileData,
-    latched: bool,
-) -> Entity {
+fn spawn_active_tile(world: &mut World, parent: Entity, coord: UVec2, tile_data: TileData, latched: bool) -> Entity {
     let child = world.spawn();
     let handle = Handle::<TileData>::new(AssetId::new());
     handle.set_loading();
@@ -176,10 +169,7 @@ fn auto_save_off_skips_persist_even_with_dirty_tile() {
     // Even after a brief wait there should be no file — the
     // system bailed before spawning the write.
     let path = PathBuf::from(format!("{prefix}-x0-y0.terrain-tile"));
-    assert!(
-        !wait_for_path(&path, 100),
-        "auto_save = false should not touch disk",
-    );
+    assert!(!wait_for_path(&path, 100), "auto_save = false should not touch disk",);
 }
 
 #[test]
@@ -328,10 +318,7 @@ fn multiple_latched_tiles_all_written() {
 
     for (coord, expected) in [(UVec2::new(0, 0), &tile_a), (UVec2::new(1, 0), &tile_b)] {
         let path = PathBuf::from(format!("{prefix}-x{}-y{}.terrain-tile", coord.x, coord.y));
-        assert!(
-            wait_for_path(&path, 2_000),
-            "expected {path:?} for tile {coord:?}",
-        );
+        assert!(wait_for_path(&path, 2_000), "expected {path:?} for tile {coord:?}",);
         let bytes = std::fs::read(&path).expect("read");
         let decoded = decode_tile(&bytes).expect("decode");
         assert_eq!(&decoded, expected);
@@ -526,10 +513,7 @@ fn plugin_saves_a_latched_tile_while_the_collider_sync_runs() {
     join_all_writes(&mut app.world);
 
     let path = PathBuf::from(format!("{prefix}-x0-y0.terrain-tile"));
-    assert!(
-        path.exists(),
-        "the stroke-end latch must reach the persistence system",
-    );
+    assert!(path.exists(), "the stroke-end latch must reach the persistence system",);
     let decoded = decode_tile(&std::fs::read(&path).expect("read back")).expect("decode");
     assert_eq!(decoded, original);
 }

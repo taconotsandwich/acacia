@@ -11,14 +11,7 @@ fn compare_all(
     name: &str,
     reason: Option<&str>,
 ) -> Result<bool, String> {
-    super::compare_run(
-        home,
-        selection,
-        provenance,
-        name,
-        reason,
-        ComparisonGate::All,
-    )
+    super::compare_run(home, selection, provenance, name, reason, ComparisonGate::All)
 }
 
 fn measurement() -> Sample {
@@ -36,11 +29,7 @@ fn measurement() -> Sample {
 fn store_run(home: &Path, samples: Vec<Sample>) {
     let directory = home.join("artifacts/prepared-core");
     fs::create_dir_all(&directory).unwrap();
-    write(
-        &directory.join("objects.json"),
-        &BTreeMap::<String, String>::new(),
-    )
-    .unwrap();
+    write(&directory.join("objects.json"), &BTreeMap::<String, String>::new()).unwrap();
     let sample_targets = samples
         .iter()
         .map(|sample| (sample.id.clone(), "core".into()))
@@ -94,10 +83,7 @@ fn a_reasoned_baseline_persists_its_measurements_and_records_why_it_was_set() {
     assert!(compare_all(&home, "core", "source-inputs", "reviewed", None).is_err());
     let retained: Baseline = read(&path).unwrap();
     assert_eq!(retained.reason, baseline.reason);
-    assert_eq!(
-        retained.run.samples[0].values,
-        baseline.run.samples[0].values
-    );
+    assert_eq!(retained.run.samples[0].values, baseline.run.samples[0].values);
 }
 
 #[test]
@@ -112,16 +98,7 @@ fn empty_or_invalid_runs_cannot_create_a_baseline() {
     };
     for samples in [Vec::new(), vec![empty], vec![invalid]] {
         store_run(&home, samples);
-        assert!(
-            compare_all(
-                &home,
-                "core",
-                "source-inputs",
-                "unusable",
-                Some("Initial reference")
-            )
-            .is_err()
-        );
+        assert!(compare_all(&home, "core", "source-inputs", "unusable", Some("Initial reference")).is_err());
         assert!(!baseline_path(&home, "core", "unusable").exists());
     }
 }
@@ -164,16 +141,7 @@ fn an_absolute_limit_violation_cannot_become_the_reference() {
     sample.absolute_limit = Some(999.0);
     let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![sample]);
-    assert!(
-        compare_all(
-            home,
-            "core",
-            "source-inputs",
-            "invalid",
-            Some("Initial reference")
-        )
-        .is_err()
-    );
+    assert!(compare_all(home, "core", "source-inputs", "invalid", Some("Initial reference")).is_err());
     let baseline = read_baseline(home, "core", "invalid").unwrap();
     assert!(baseline.run.samples.is_empty());
     assert!(baseline.run.absent["cpu.fixed-work:instructions"].contains("limit breached"));
@@ -184,11 +152,7 @@ fn storage_requires_an_absolute_path_outside_target_before_creating_directories(
     let directory = tempfile::tempdir().unwrap();
     assert!(validate_home(Path::new("local/state")).is_err());
     let forbidden = directory.path().join("project/target/bench");
-    assert!(
-        validate_home(&forbidden)
-            .unwrap_err()
-            .contains("outside target")
-    );
+    assert!(validate_home(&forbidden).unwrap_err().contains("outside target"));
     assert!(!forbidden.exists());
     let allowed = directory.path().join("state/not-created");
     let resolved = validate_home(&allowed).unwrap();
@@ -207,11 +171,7 @@ fn symlinked_ancestors_cannot_hide_a_target_directory() {
     symlink(&target, &alias).unwrap();
 
     let forbidden = alias.join("not-created/nested");
-    assert!(
-        validate_home(&forbidden)
-            .unwrap_err()
-            .contains("outside target")
-    );
+    assert!(validate_home(&forbidden).unwrap_err().contains("outside target"));
     assert!(!target.join("not-created").exists());
 }
 
@@ -226,10 +186,7 @@ fn a_safe_symlinked_ancestor_resolves_without_creating_the_missing_suffix() {
     symlink(&state, &alias).unwrap();
 
     let resolved = validate_home(&alias.join("new/nested")).unwrap();
-    assert_eq!(
-        resolved,
-        fs::canonicalize(&state).unwrap().join("new/nested")
-    );
+    assert_eq!(resolved, fs::canonicalize(&state).unwrap().join("new/nested"));
     assert!(!resolved.exists());
 }
 
@@ -327,12 +284,7 @@ fn timing_without_a_reference_for_the_requested_baseline_is_inconclusive() {
     .unwrap();
     assert!(compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
 
-    store_paired_run(
-        home,
-        vec![sample.clone()],
-        vec![sample.clone()],
-        "another-baseline",
-    );
+    store_paired_run(home, vec![sample.clone()], vec![sample.clone()], "another-baseline");
     assert!(compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
     store_paired_run(home, vec![sample.clone()], Vec::new(), "reviewed");
     assert!(compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
@@ -360,24 +312,12 @@ fn instruction_and_counter_comparisons_keep_the_stored_reference() {
             ..measurement()
         };
         store_run(home, vec![sample.clone()]);
-        compare_all(
-            home,
-            "core",
-            "source-inputs",
-            "reviewed",
-            Some("Reviewed fixed work"),
-        )
-        .unwrap();
+        compare_all(home, "core", "source-inputs", "reviewed", Some("Reviewed fixed work")).unwrap();
         let irrelevant = Sample {
             values: vec![100_000.0; 5],
             ..sample.clone()
         };
-        store_paired_run(
-            home,
-            vec![sample.clone()],
-            vec![irrelevant.clone()],
-            "another-baseline",
-        );
+        store_paired_run(home, vec![sample.clone()], vec![irrelevant.clone()], "another-baseline");
         assert!(!compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
         let regressed = Sample {
             values: vec![106.0; 5],
@@ -486,14 +426,7 @@ fn a_missing_counter_cannot_silently_pass_comparison() {
         ..measurement()
     };
     store_run(&home, vec![measurement(), extra]);
-    compare_all(
-        &home,
-        "core",
-        "source-inputs",
-        "complete",
-        Some("Review all counters"),
-    )
-    .unwrap();
+    compare_all(&home, "core", "source-inputs", "complete", Some("Review all counters")).unwrap();
     store_run(&home, vec![measurement()]);
     assert!(
         compare_all(&home, "core", "source-inputs", "complete", None)

@@ -3,8 +3,8 @@
 use std::{hint::black_box, sync::Arc, time::Instant};
 
 use acacia_audio::{
-    AudioLiveEdit, AudioLiveEditResult, BusAnalysisInspection, BusId, LoudnessInspection,
-    MAX_SPECTRUM_BANDS, MixInspection, SpectrumInspection,
+    AudioLiveEdit, AudioLiveEditResult, BusAnalysisInspection, BusId, LoudnessInspection, MAX_SPECTRUM_BANDS,
+    MixInspection, SpectrumInspection,
 };
 
 use crate::live::views::{

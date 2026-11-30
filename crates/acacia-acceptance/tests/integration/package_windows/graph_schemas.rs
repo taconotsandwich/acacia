@@ -27,11 +27,8 @@ pub(super) fn project_session(project: &Path, packages: &[&str]) -> EditorSessio
     crate::initialize_editor_registry();
     drop(EditorSession::create_project(project, None).unwrap());
     let manifest_path = project.join("acacia.toml");
-    let mut manifest: toml::Table =
-        toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
-    let enabled = manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap();
+    let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
+    let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     for package in packages {
         let package = toml::Value::from(*package);
         if !enabled.contains(&package) {
@@ -83,10 +80,7 @@ fn the_linked_graph_editor_authors_shader_graphs() {
     {
         let mut session = services.session().borrow_mut();
         let templates = session.graphs().graph_templates();
-        let shader = templates
-            .iter()
-            .find(|template| template.key == TEMPLATE)
-            .unwrap();
+        let shader = templates.iter().find(|template| template.key == TEMPLATE).unwrap();
         assert_eq!(shader.label, "Shader Graph");
         let created = session.create_and_select_asset(AssetCreation::Template {
             kind: "graph",
@@ -129,50 +123,30 @@ fn the_linked_graph_editor_authors_shader_graphs() {
             port(&unlit, "acacia.shader.port.unlit.alpha"),
         ];
         assert_eq!(
-            session
-                .graphs()
-                .graph_connectable_ports(&vec3_value, &candidates),
+            session.graphs().graph_connectable_ports(&vec3_value, &candidates),
             candidates[..2]
         );
-        let (connected, _) = session
-            .graphs_mut()
-            .connect_graph_ports(&vec3_value, &candidates[0]);
+        let (connected, _) = session.graphs_mut().connect_graph_ports(&vec3_value, &candidates[0]);
         assert!(connected.is_success(), "{}", connected.message);
         let uv_value = port(&uv, "acacia.shader.port.vertex_uv.value");
-        let (refused, _) = session
-            .graphs_mut()
-            .connect_graph_ports(&uv_value, &candidates[3]);
+        let (refused, _) = session.graphs_mut().connect_graph_ports(&uv_value, &candidates[3]);
         assert!(!refused.is_success());
 
         create(&mut session, "acacia.shader.node.output.unlit");
         let snapshot = session.graphs().graph_snapshot().unwrap();
         assert!(matches!(snapshot.import_state, GraphImportState::Failed(_)));
         assert!(snapshot.diagnostics.iter().any(|diagnostic| {
-            diagnostic.severity == DiagnosticSeverity::Error
-                && diagnostic.code.starts_with("shader.")
+            diagnostic.severity == DiagnosticSeverity::Error && diagnostic.code.starts_with("shader.")
         }));
     }
 
     install_linked_editors(&services, &project, &[]);
-    assert!(
-        services
-            .session()
-            .borrow()
-            .graphs()
-            .graph_templates()
-            .is_empty()
-    );
+    assert!(services.session().borrow().graphs().graph_templates().is_empty());
     services.shutdown_with_host();
 }
 
 fn node_count(session: &EditorSession) -> usize {
-    session
-        .graphs()
-        .graph_snapshot()
-        .unwrap()
-        .document
-        .nodes
-        .len()
+    session.graphs().graph_snapshot().unwrap().document.nodes.len()
 }
 
 /// A folder arriving under assets makes the watcher rescan the project, and

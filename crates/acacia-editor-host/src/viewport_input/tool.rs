@@ -48,22 +48,16 @@ impl EditorServices {
     /// first, then, when it ignores the event, to selection, the gizmo and
     /// the camera. A tool that captured the pointer gets every event until
     /// the captured button is released.
-    pub fn world_pointer(
-        self: &Rc<Self>,
-        pointer: WorldPointer<'_>,
-    ) -> Option<EditorCommandResult> {
+    pub fn world_pointer(self: &Rc<Self>, pointer: WorldPointer<'_>) -> Option<EditorCommandResult> {
         if self.offer_tool_pointer(&pointer) {
             return None;
         }
         let mut session = self.session().borrow_mut();
         let mut input = self.viewport_input().borrow_mut();
         match pointer.phase {
-            WorldPointerPhase::Move => input.move_pointer(
-                &mut session,
-                self.render(),
-                pointer.position,
-                pointer.buffer_position,
-            ),
+            WorldPointerPhase::Move => {
+                input.move_pointer(&mut session, self.render(), pointer.position, pointer.buffer_position)
+            }
             phase => input.pointer_event(
                 &mut session,
                 self.render(),
@@ -97,9 +91,7 @@ impl EditorServices {
         let offered = pressed_button != ToolPointerButton::None && !pointer.modifiers.alt;
         let phase = match pointer.phase {
             WorldPointerPhase::Move if captured => ToolPointerPhase::Drag,
-            WorldPointerPhase::Up if captured_button == Some(pressed_button) => {
-                ToolPointerPhase::Up
-            }
+            WorldPointerPhase::Up if captured_button == Some(pressed_button) => ToolPointerPhase::Up,
             _ if captured => return true,
             _ if self.viewport_input().borrow().drag_mode().is_some() => return false,
             WorldPointerPhase::Down if offered => ToolPointerPhase::Down,
@@ -124,9 +116,7 @@ impl EditorServices {
         let response = {
             let mut scope = self.extension_scope();
             let response = self.invoke_tool_pointer(&id, &event);
-            if phase != ToolPointerPhase::Up
-                && (captured || matches!(response, Ok(ToolResponse::Captured)))
-            {
+            if phase != ToolPointerPhase::Up && (captured || matches!(response, Ok(ToolResponse::Captured))) {
                 scope.retain_operation_scopes();
             }
             response
@@ -152,19 +142,13 @@ impl EditorServices {
         if response == ToolResponse::Ignored {
             return captured;
         }
-        self.render()
-            .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+        self.render().request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         true
     }
 
     /// Offer a world-viewport key to the active declared tool, by its control
     /// name (`"KeyW"`, `"ShiftLeft"`). Returns whether the tool took it.
-    pub fn extension_tool_key(
-        self: &Rc<Self>,
-        key: &str,
-        pressed: bool,
-        modifiers: ToolModifiers,
-    ) -> bool {
+    pub fn extension_tool_key(self: &Rc<Self>, key: &str, pressed: bool, modifiers: ToolModifiers) -> bool {
         self.sync_active_tool();
         let Some(id) = self.active_extension_tool().0 else {
             return false;
@@ -176,8 +160,7 @@ impl EditorServices {
         match response {
             Ok(ToolResponse::Ignored) => false,
             Ok(_) => {
-                self.render()
-                    .request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                self.render().request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
                 true
             }
             Err(error) => {

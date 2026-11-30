@@ -71,10 +71,7 @@ fn find_by_name_bad_arguments_return_zero_and_report() {
         // SAFETY: the negative length is rejected before the buffer is touched.
         let found = unsafe { acacia_find_entity_by_name(name.as_ptr(), -2) };
         assert_eq!(found, FfiEntity(0));
-        assert_eq!(
-            crate::error_buffer::peek_last_error(),
-            "name: negative length -2"
-        );
+        assert_eq!(crate::error_buffer::peek_last_error(), "name: negative length -2");
     })
     .expect("no world is bound");
 }

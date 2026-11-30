@@ -43,11 +43,7 @@ fn vec3_to_parry(v: Vec3) -> Vector {
 /// Walk parry's BVH for every leaf whose AABB intersects `query`. Refuses dead
 /// leaves defensively even though the rebuild path should have already
 /// excluded them.
-pub(super) fn collect_aabb<'a, T: Clone>(
-    tree: &'a BvhTree<T>,
-    query: Aabb3D,
-    out: &mut Vec<&'a T>,
-) {
+pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a BvhTree<T>, query: Aabb3D, out: &mut Vec<&'a T>) {
     if tree.is_empty() {
         return;
     }
@@ -61,10 +57,7 @@ pub(super) fn collect_aabb<'a, T: Clone>(
     }
 }
 
-pub(super) fn collect_aabb_smallvec<'a, T: Clone>(
-    tree: &'a BvhTree<T>,
-    query: Aabb3D,
-) -> SmallVec<[&'a T; 8]> {
+pub(super) fn collect_aabb_smallvec<'a, T: Clone>(tree: &'a BvhTree<T>, query: Aabb3D) -> SmallVec<[&'a T; 8]> {
     let mut out: SmallVec<[&'a T; 8]> = SmallVec::new();
     if tree.is_empty() {
         return out;
@@ -151,10 +144,7 @@ pub(super) fn collect_raycast<'a, T: Clone>(
         .filter_map(|(d, idx)| {
             tree.leaf_slot(idx)
                 .and_then(|s| s.value.as_ref())
-                .map(|v| RayHit {
-                    value: v,
-                    distance: d,
-                })
+                .map(|v| RayHit { value: v, distance: d })
         })
         .collect()
 }

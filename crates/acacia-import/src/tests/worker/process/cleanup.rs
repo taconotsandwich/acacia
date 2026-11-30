@@ -26,8 +26,7 @@ impl Drop for Fixture {
 fn worker_cleanup_wait_has_a_deadline_and_retains_the_outcome() {
     let fixture = Fixture::spawn();
     let started = Instant::now();
-    let error =
-        reap_shared_process_until(&fixture.0, started + Duration::from_millis(40)).unwrap_err();
+    let error = reap_shared_process_until(&fixture.0, started + Duration::from_millis(40)).unwrap_err();
     assert!(error.contains("survived the cleanup deadline"));
     assert!(started.elapsed() < Duration::from_secs(5));
     terminate_shared_process(&fixture.0);
@@ -121,9 +120,6 @@ fn failed_handshake_stops_driver_while_the_command_sender_remains_open() {
     drop(commands_tx);
     drop(startup_rx);
     driver.join().unwrap();
-    assert!(matches!(
-        startup,
-        Ok(Err(WorkerStartupError::ReadHello { .. }))
-    ));
+    assert!(matches!(startup, Ok(Err(WorkerStartupError::ReadHello { .. }))));
     assert!(stopped.is_ok(), "failed handshake kept accepting commands");
 }

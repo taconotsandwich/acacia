@@ -33,14 +33,9 @@ pub struct ServerListeners {
 }
 
 impl ServerListeners {
-    pub fn new(
-        listeners: Vec<ServerListener>,
-        authenticator: Arc<dyn AuthHandler>,
-    ) -> Result<Self, TransportError> {
+    pub fn new(listeners: Vec<ServerListener>, authenticator: Arc<dyn AuthHandler>) -> Result<Self, TransportError> {
         if listeners.is_empty() || listeners.len() > MAX_SERVER_LISTENERS {
-            return Err(TransportError::Other(
-                "a server requires 1 to 8 listeners".into(),
-            ));
+            return Err(TransportError::Other("a server requires 1 to 8 listeners".into()));
         }
         Ok(Self {
             listeners,
@@ -133,12 +128,7 @@ impl ListenerTransport {
         }
     }
 
-    pub(crate) fn send(
-        &mut self,
-        conn: u64,
-        channel: ChannelKind,
-        payload: Bytes,
-    ) -> Result<(), TransportError> {
+    pub(crate) fn send(&mut self, conn: u64, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError> {
         let transport = self
             .routes
             .get(&conn)

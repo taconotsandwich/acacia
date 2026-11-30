@@ -95,9 +95,8 @@ impl Serializer for ValueSerializer {
     }
 
     fn serialize_u64(self, value: u64) -> Result<Self::Ok, Self::Error> {
-        let value = i64::try_from(value).map_err(|_| {
-            ValueError::message(format!("integer {value} exceeds the Acacia value range"))
-        })?;
+        let value = i64::try_from(value)
+            .map_err(|_| ValueError::message(format!("integer {value} exceeds the Acacia value range")))?;
         self.serialize_i64(value)
     }
 
@@ -125,10 +124,7 @@ impl Serializer for ValueSerializer {
 
     fn serialize_bytes(self, value: &[u8]) -> Result<Self::Ok, Self::Error> {
         Ok(Some(Value::Array(
-            value
-                .iter()
-                .map(|byte| Value::Integer(i64::from(*byte)))
-                .collect(),
+            value.iter().map(|byte| Value::Integer(i64::from(*byte))).collect(),
         )))
     }
 
@@ -160,11 +156,7 @@ impl Serializer for ValueSerializer {
         self.serialize_str(variant)
     }
 
-    fn serialize_newtype_struct<T>(
-        self,
-        _name: &'static str,
-        value: &T,
-    ) -> Result<Self::Ok, Self::Error>
+    fn serialize_newtype_struct<T>(self, _name: &'static str, value: &T) -> Result<Self::Ok, Self::Error>
     where
         T: ?Sized + Serialize,
     {
@@ -221,11 +213,7 @@ impl Serializer for ValueSerializer {
         Ok(MapSerializer::new(len))
     }
 
-    fn serialize_struct(
-        self,
-        _name: &'static str,
-        len: usize,
-    ) -> Result<Self::SerializeStruct, Self::Error> {
+    fn serialize_struct(self, _name: &'static str, len: usize) -> Result<Self::SerializeStruct, Self::Error> {
         self.serialize_map(Some(len))
     }
 

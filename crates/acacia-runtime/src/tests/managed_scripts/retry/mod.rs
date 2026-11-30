@@ -9,8 +9,7 @@ use {
 use super::*;
 
 fn integer_fields(name: &str, value: i64) -> Vec<u8> {
-    let table =
-        acacia_binary::Table::from([(name.to_owned(), acacia_binary::Value::Integer(value))]);
+    let table = acacia_binary::Table::from([(name.to_owned(), acacia_binary::Value::Integer(value))]);
     acacia_binary::binary_value::encode_table(&table).unwrap()
 }
 
@@ -24,12 +23,7 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
     acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, false);
     let mut store = ManagedScriptStore::new();
     store
-        .insert(
-            entity,
-            script_type,
-            ManagedScriptEntry::new(slot, vec![1, 2, 3]),
-            3,
-        )
+        .insert(entity, script_type, ManagedScriptEntry::new(slot, vec![1, 2, 3]), 3)
         .unwrap();
     store.dynamic_fields_mut(entity).unwrap().set(
         script_type.0,
@@ -40,11 +34,7 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
 
     PendingScriptFields::register(&mut world);
     let mut pending = PendingScriptFields::default();
-    pending.insert_authored_fields_with_enabled(
-        "Game.Authored".to_string(),
-        integer_fields("Speed", 3),
-        true,
-    );
+    pending.insert_authored_fields_with_enabled("Game.Authored".to_string(), integer_fields("Speed", 3), true);
     pending.insert_materialized_with_enabled("Game.Materialized".to_string(), vec![4, 5], false);
     world.add_component(entity, pending);
 
@@ -147,11 +137,7 @@ fn restore_prunes_retry_state_for_dead_entities() {
     assert!(world.despawn(entity));
     snapshot.restore(&mut world);
 
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, script_type)
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, script_type));
 }
 
 #[test]
@@ -167,26 +153,19 @@ fn restore_reverts_enable_bits_and_removes_new_attachments() {
         .insert(
             entity,
             original,
-            ManagedScriptEntry::new(
-                ScriptSlot::new(GCHandle(1), bits, CallbackMask::NONE),
-                Vec::new(),
-            ),
+            ManagedScriptEntry::new(ScriptSlot::new(GCHandle(1), bits, CallbackMask::NONE), Vec::new()),
             0,
         )
         .unwrap();
     acacia_scripting_core::managed_component::attach(&mut world, entity, original, false);
     let snapshot = ManagedScriptRetrySnapshot::capture(&world);
-    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, original, true)
-        .unwrap();
+    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, original, true).unwrap();
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(
             entity,
             added,
-            ManagedScriptEntry::new(
-                ScriptSlot::new(GCHandle(2), bits, CallbackMask::NONE),
-                Vec::new(),
-            ),
+            ManagedScriptEntry::new(ScriptSlot::new(GCHandle(2), bits, CallbackMask::NONE), Vec::new()),
             0,
         )
         .unwrap();

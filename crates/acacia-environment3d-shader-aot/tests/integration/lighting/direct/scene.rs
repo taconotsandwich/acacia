@@ -13,12 +13,8 @@ use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms, DrawLists, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
-use acacia_render::{
-    FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, RenderingPath, ScreenSize,
-};
-use acacia_render3d::{
-    Camera3D, ExposureSettings, MaterialId, MeshFilter3D, MeshRenderer3D, Projection,
-};
+use acacia_render::{FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, RenderingPath, ScreenSize};
+use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use glam::{Mat4, Quat, Vec3};
@@ -73,35 +69,14 @@ pub(in crate::lighting) fn configs() -> impl Iterator<Item = Config> {
 /// The renderer's shaders and the probes'.
 pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     let registries = [
-        (
-            "acacia-material",
-            acacia_material::shader_registry::SHADER_VARIANT_SETS,
-        ),
-        (
-            "acacia-render3d",
-            acacia_render3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-post",
-            acacia_post::shader_registry::SHARED_VARIANT_SETS,
-        ),
-        (
-            "acacia-post/post3d",
-            acacia_post::shader_registry::POST3D_VARIANT_SETS,
-        ),
+        ("acacia-material", acacia_material::shader_registry::SHADER_VARIANT_SETS),
+        ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+        ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
+        ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
         ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
-        (
-            "acacia-light3d",
-            acacia_light3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-environment",
-            acacia_environment3d_shader_aot::VARIANT_SETS,
-        ),
+        ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
+        ("acacia-environment", acacia_environment3d_shader_aot::VARIANT_SETS),
         ("lighting-direct-test", PROBE_SHADERS),
     ];
     Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())
@@ -171,17 +146,8 @@ pub(in crate::lighting) struct LitScene {
 }
 
 impl LitScene {
-    pub(in crate::lighting) fn new(
-        gpu: &GpuDevice,
-        shaders: &Arc<ShaderLibrary>,
-        config: Config,
-    ) -> Self {
-        Self::with_hdr_format(
-            gpu,
-            shaders,
-            config,
-            RenderTargetSettings::default().hdr_format,
-        )
+    pub(in crate::lighting) fn new(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, config: Config) -> Self {
+        Self::with_hdr_format(gpu, shaders, config, RenderTargetSettings::default().hdr_format)
     }
 
     pub(in crate::lighting) fn with_hdr_format(
@@ -212,13 +178,10 @@ impl LitScene {
             width: SIZE,
             height: SIZE,
         });
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world
-            .register_component::<MeshRenderer3D>("MeshRenderer3D");
-        let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
-            .create(gpu, app.world.resource_mut::<TextureStore>());
+        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        let target = FrameTargetDescriptor::game_view(SIZE, SIZE).create(gpu, app.world.resource_mut::<TextureStore>());
         app.add_resource(target);
         let probe = Probe::new(gpu, shaders);
         app.add_resource(probe.clone());
@@ -281,10 +244,7 @@ impl LitScene {
         assert!(pipeline.remove_feature(observer));
         let tonemap = pipeline.feature_index("acacia::tonemap").unwrap();
         pipeline.insert_feature(tonemap, Box::new(PixelProbe));
-        assert!(
-            pipeline.feature_index("acacia::ssr").unwrap()
-                < pipeline.feature_index(observer).unwrap()
-        );
+        assert!(pipeline.feature_index("acacia::ssr").unwrap() < pipeline.feature_index(observer).unwrap());
     }
 
     pub(in crate::lighting) fn wall_entity(&self) -> Entity {
@@ -309,10 +269,7 @@ impl LitScene {
     /// Draw the wall in `material` from the next frame on.
     pub(in crate::lighting) fn paint(&mut self, material: PbrMaterial) {
         let id = MaterialId(AssetId::new());
-        self.app
-            .world
-            .resource_mut::<MaterialStore>()
-            .insert(id, material);
+        self.app.world.resource_mut::<MaterialStore>().insert(id, material);
         self.app
             .world
             .get_component_mut::<MeshRenderer3D>(self.wall)
@@ -390,17 +347,8 @@ impl LitScene {
     }
 
     pub(in crate::lighting) fn duplicate_camera(&mut self) -> Entity {
-        let camera = self
-            .app
-            .world
-            .get_component::<Camera3D>(self.camera)
-            .unwrap()
-            .clone();
-        let transform = *self
-            .app
-            .world
-            .get_component::<GlobalTransform3D>(self.camera)
-            .unwrap();
+        let camera = self.app.world.get_component::<Camera3D>(self.camera).unwrap().clone();
+        let transform = *self.app.world.get_component::<GlobalTransform3D>(self.camera).unwrap();
         let entity = self.app.world.spawn();
         self.app.world.add_component(entity, camera);
         self.app.world.add_component(entity, transform);
@@ -415,17 +363,8 @@ impl LitScene {
                 "retained default output requires actual prepared PBR geometry"
             );
         }
-        let authored = self
-            .app
-            .world
-            .get_component::<Camera3D>(self.camera)
-            .unwrap()
-            .clone();
-        let transform = *self
-            .app
-            .world
-            .get_component::<GlobalTransform3D>(self.camera)
-            .unwrap();
+        let authored = self.app.world.get_component::<Camera3D>(self.camera).unwrap().clone();
+        let transform = *self.app.world.get_component::<GlobalTransform3D>(self.camera).unwrap();
         let view = authored.view_matrix(&transform);
         let proj = authored.projection_matrix();
         let view_proj = proj * view;
@@ -452,21 +391,9 @@ impl LitScene {
             prev_jitter: [0.0; 2],
         };
         assert!(self.app.world.remove_component::<Camera3D>(self.camera));
-        let mut camera_buffer = self
-            .app
-            .world
-            .remove_resource::<CameraUniformBuffer>()
-            .unwrap();
-        let mut uploads = self
-            .app
-            .world
-            .remove_resource::<FrameUploadBatch>()
-            .unwrap();
-        camera_buffer.queue_upload(
-            &mut uploads,
-            &self.app.world.resource::<BufferStore>(),
-            &uploaded,
-        );
+        let mut camera_buffer = self.app.world.remove_resource::<CameraUniformBuffer>().unwrap();
+        let mut uploads = self.app.world.remove_resource::<FrameUploadBatch>().unwrap();
+        camera_buffer.queue_upload(&mut uploads, &self.app.world.resource::<BufferStore>(), &uploaded);
         self.app.world.insert_resource(camera_buffer);
         self.app.world.insert_resource(uploads);
         acacia_material::render3d_pipeline_system(&mut self.app.world);

@@ -35,9 +35,7 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::TemporalAaParamsGpu;
-use gpu::{
-    ResolvePipeline, ResolveViews, depth_view, params_buffer, resolve_bind_group, texture_view,
-};
+use gpu::{ResolvePipeline, ResolveViews, depth_view, params_buffer, resolve_bind_group, texture_view};
 
 /// The id of [`TemporalAaFeature`].
 pub const TEMPORAL_AA: &str = "acacia::temporal_aa";
@@ -159,11 +157,7 @@ impl TemporalAaState {
         match previous {
             Some(previous) if continues && previous > 0.0 => {
                 let ratio = pre_exposure / previous;
-                if ratio.is_finite() && ratio > 0.0 {
-                    ratio
-                } else {
-                    1.0
-                }
+                if ratio.is_finite() && ratio > 0.0 { ratio } else { 1.0 }
             }
             _ => 1.0,
         }
@@ -185,11 +179,7 @@ pub(crate) fn camera_position(view_projection: Mat4) -> Vec3 {
     }
     let point = view_projection.inverse() * Vec4::Z;
     let position = point.truncate() / point.w;
-    if position.is_finite() {
-        position
-    } else {
-        Vec3::ZERO
-    }
+    if position.is_finite() { position } else { Vec3::ZERO }
 }
 
 /// The resolve's parameters for the view being rendered, all but the texel
@@ -243,10 +233,7 @@ impl RenderFeature for TemporalAaFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth(DEPTH.into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth(DEPTH.into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
@@ -312,9 +299,7 @@ impl RenderFeature for TemporalAaFeature {
             graph.import_texture(HISTORY, previous);
         }
         if let Some(history) = history.as_ref() {
-            let convergence = history
-                .state()
-                .get_or_default::<acacia_render::RenderConvergence>();
+            let convergence = history.state().get_or_default::<acacia_render::RenderConvergence>();
             if previous.is_none() || (exposure_ratio - 1.0).abs() > 0.001 {
                 convergence.invalidate();
             }
@@ -329,14 +314,10 @@ impl RenderFeature for TemporalAaFeature {
             } else {
                 0.01_f64.ln() / (1.0 - f64::from(weight)).ln()
             };
-            let frames = (samples * f64::from(phases)
-                / f64::from(acacia_render::jitter::JITTER_PHASES))
-            .ceil()
-            .max(f64::from(phases)) as u32;
-            let completed = convergence
-                .stable_frames()
-                .saturating_add(1)
-                .min(u64::from(u32::MAX)) as u32;
+            let frames = (samples * f64::from(phases) / f64::from(acacia_render::jitter::JITTER_PHASES))
+                .ceil()
+                .max(f64::from(phases)) as u32;
+            let completed = convergence.stable_frames().saturating_add(1).min(u64::from(u32::MAX)) as u32;
             convergence.request_frames(frames.saturating_sub(completed));
         }
         let params = resolve_params(
@@ -349,14 +330,7 @@ impl RenderFeature for TemporalAaFeature {
         );
         let package = crate::shader_package::fixed(world, "temporal_aa").map(Arc::new);
         let hdr_format = hdr_format(world);
-        add_resolve_pass(
-            graph,
-            hdr_format,
-            params,
-            previous,
-            Arc::clone(&self.pipeline),
-            package,
-        );
+        add_resolve_pass(graph, hdr_format, params, previous, Arc::clone(&self.pipeline), package);
         graph.keep_texture(TEMPORAL_HDR);
     }
 }

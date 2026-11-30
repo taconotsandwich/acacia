@@ -26,10 +26,7 @@ impl AutomationDomain {
                 parameter_axis(event, &automation.parameter),
                 points.iter().map(|(x, _)| f64::from(*x)),
             ),
-            y: cover(
-                y_axis(&automation.target),
-                points.iter().map(|(_, y)| f64::from(*y)),
-            ),
+            y: cover(y_axis(&automation.target), points.iter().map(|(_, y)| f64::from(*y))),
         }
     }
 }
@@ -72,12 +69,7 @@ impl CurveDomain for AutomationDomain {
         1
     }
 
-    fn set_interpolation(
-        &self,
-        points: &mut [CurvePoint<CurveShape>],
-        _selected: usize,
-        interpolation: CurveShape,
-    ) {
+    fn set_interpolation(&self, points: &mut [CurvePoint<CurveShape>], _selected: usize, interpolation: CurveShape) {
         for point in points {
             point.interpolation = interpolation;
         }
@@ -89,9 +81,7 @@ impl CurveDomain for AutomationDomain {
 /// lies further.
 pub(super) fn y_axis(target: &AutomationTarget) -> CurveAxis {
     match target {
-        AutomationTarget::Volume | AutomationTarget::LayerVolume { .. } => {
-            smooth_axis(0.0, 2.0, "x")
-        }
+        AutomationTarget::Volume | AutomationTarget::LayerVolume { .. } => smooth_axis(0.0, 2.0, "x"),
         AutomationTarget::PlaybackRate | AutomationTarget::LayerPlaybackRate { .. } => {
             CurveAxis::new([1.0 / 16.0, 4.0], "x").with_snap(1.0 / 16.0)
         }
@@ -121,8 +111,5 @@ pub(super) fn automation_curve(
     event: &AudioEventDefinition,
     automation: &Automation,
 ) -> (AutomationDomain, Vec<CurvePoint<CurveShape>>) {
-    (
-        AutomationDomain::of(event, automation),
-        control_points(automation),
-    )
+    (AutomationDomain::of(event, automation), control_points(automation))
 }

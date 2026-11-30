@@ -40,9 +40,7 @@ impl MountedUiInstance {
             .ok_or(UiHandleRefusal::UnsupportedValue)?;
         Ok(UiStyleSnapshot {
             computed,
-            immediate: self.nodes[index as usize]
-                .immediate_styles
-                .contains(&property),
+            immediate: self.nodes[index as usize].immediate_styles.contains(&property),
             presentation: self.nodes[index as usize]
                 .presentation
                 .iter()
@@ -80,38 +78,21 @@ impl MountedUiInstance {
         let before = longhand.computed_declaration(self.style(index));
         longhand.apply(&mut self.nodes[index as usize].computed_style, &parsed);
         let changed = before != longhand.computed_declaration(self.style(index));
-        let stored = self.store_style_at(
-            index,
-            property,
-            Some(presentation_declaration(parsed)),
-            true,
-        )?;
+        let stored = self.store_style_at(index, property, Some(presentation_declaration(parsed)), true)?;
         if changed {
             self.mark_dirty(index, longhand.damage().into());
         }
         Ok(changed || stored)
     }
 
-    pub fn restore_style(
-        &mut self,
-        element: UiElementId,
-        snapshot: &UiStyleSnapshot,
-    ) -> Result<bool, UiHandleRefusal> {
+    pub fn restore_style(&mut self, element: UiElementId, snapshot: &UiStyleSnapshot) -> Result<bool, UiHandleRefusal> {
         let index = self.resolve(element)?;
         let property = snapshot.computed.id();
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
         let before = longhand.computed_declaration(self.style(index));
-        longhand.apply(
-            &mut self.nodes[index as usize].computed_style,
-            &snapshot.computed,
-        );
+        longhand.apply(&mut self.nodes[index as usize].computed_style, &snapshot.computed);
         let changed = before.as_ref() != Some(&snapshot.computed);
-        let stored = self.store_style_at(
-            index,
-            property,
-            snapshot.presentation.clone(),
-            snapshot.immediate,
-        )?;
+        let stored = self.store_style_at(index, property, snapshot.presentation.clone(), snapshot.immediate)?;
         if changed {
             self.mark_dirty(index, longhand.damage().into());
         }
@@ -136,12 +117,9 @@ impl MountedUiInstance {
             return Ok(UiStyleReservation(lease));
         }
         let lease = Arc::new(());
-        node.presentation_reservations
-            .push((property, Arc::downgrade(&lease)));
-        node.presentation
-            .reserve(node.presentation_reservations.len());
-        node.immediate_styles
-            .reserve(node.presentation_reservations.len());
+        node.presentation_reservations.push((property, Arc::downgrade(&lease)));
+        node.presentation.reserve(node.presentation_reservations.len());
+        node.immediate_styles.reserve(node.presentation_reservations.len());
         Ok(UiStyleReservation(lease))
     }
 
@@ -184,21 +162,12 @@ impl MountedUiInstance {
         let parsed = longhand
             .declaration_from_value(value, arena)
             .map_err(|_| UiHandleRefusal::UnsupportedValue)?;
-        self.store_style_at(
-            element,
-            longhand.id(),
-            Some(presentation_declaration(parsed)),
-            false,
-        )
+        self.store_style_at(element, longhand.id(), Some(presentation_declaration(parsed)), false)
     }
 
     /// Clear one canonical longhand's runtime override, handing it back to the
     /// cascade and reporting whether it changed.
-    pub fn clear_style_at(
-        &mut self,
-        element: u32,
-        property: UiPropertyId,
-    ) -> Result<bool, UiHandleRefusal> {
+    pub fn clear_style_at(&mut self, element: u32, property: UiPropertyId) -> Result<bool, UiHandleRefusal> {
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
         self.store_style_at(element, longhand.id(), None, false)
     }
@@ -211,10 +180,7 @@ impl MountedUiInstance {
         written: Option<Declaration>,
         immediate: bool,
     ) -> Result<bool, UiHandleRefusal> {
-        let node = self
-            .nodes
-            .get_mut(element as usize)
-            .ok_or(UiHandleRefusal::Stale)?;
+        let node = self.nodes.get_mut(element as usize).ok_or(UiHandleRefusal::Stale)?;
         let mode_changed = node.immediate_styles.contains(&id) != immediate;
         let stored = &mut node.presentation;
         if !mode_changed
@@ -248,8 +214,7 @@ impl MountedUiInstance {
             if mode_changed {
                 node.immediate_styles.push(id);
             }
-            if Some(id) == acacia_ui_style::longhand_id("opacity")
-                && self.compositor_opacity.remove(&element).is_some()
+            if Some(id) == acacia_ui_style::longhand_id("opacity") && self.compositor_opacity.remove(&element).is_some()
             {
                 self.nodes[element as usize].mark(DirtyFlags::PAINT_DIRTY);
             }

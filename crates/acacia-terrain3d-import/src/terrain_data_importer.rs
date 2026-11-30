@@ -4,13 +4,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
-    ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 
-use acacia_import_support::terrain_settings::{
-    TerrainImageFormat as TerrainHeightmapFormat, TerrainImageSettings,
-};
+use acacia_import_support::terrain_settings::{TerrainImageFormat as TerrainHeightmapFormat, TerrainImageSettings};
 
 pub const TERRAIN_TILE_IMPORTER_ALGORITHM: &str = "typed-payload";
 
@@ -57,9 +55,7 @@ impl Importer for TerrainTileImporter {
         &self,
         _request: &acacia_asset::ImportAnalyzeRequest,
     ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
-        Ok(acacia_asset::ImportAnalysis::new(
-            self.metadata().algorithm_version,
-        )?)
+        Ok(acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
     fn execute(
@@ -118,10 +114,7 @@ pub(crate) fn import_terrain_source_image(
     settings: &TerrainImageSettings,
 ) -> Result<ImportResult, AssetRegistryError> {
     let source = Path::new(ctx.source_path()).to_path_buf();
-    let base_dir = source
-        .parent()
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf();
+    let base_dir = source.parent().unwrap_or_else(|| Path::new(".")).to_path_buf();
     let heightmap = acacia_terrain_import::load_image(&source, "heightmap").map_err(import_err)?;
 
     let mut splatmaps = Vec::with_capacity(settings.splatmaps.len());
@@ -221,8 +214,7 @@ fn import_split_tiles(
     detail_density: Option<&image::DynamicImage>,
 ) -> Result<Vec<ImportOutput>, AssetRegistryError> {
     let resolution = settings.resolution;
-    let h_tiles = acacia_terrain_import::split_master_image(heightmap, split, resolution)
-        .map_err(import_err)?;
+    let h_tiles = acacia_terrain_import::split_master_image(heightmap, split, resolution).map_err(import_err)?;
     let splat_tile_sets: Vec<Vec<_>> = splatmaps
         .iter()
         .map(|s| acacia_terrain_import::split_master_image(s, split, resolution))
@@ -239,24 +231,21 @@ fn import_split_tiles(
 
     let mut outputs = Vec::with_capacity(h_tiles.len());
     for (tile_index, tile_height) in h_tiles.into_iter().enumerate() {
-        let i = u32::try_from(tile_index).map_err(|_| {
-            AssetRegistryError::Import("terrain split tile index exceeds u32".to_string())
-        })?;
+        let i = u32::try_from(tile_index)
+            .map_err(|_| AssetRegistryError::Import("terrain split tile index exceeds u32".to_string()))?;
         let x = i % split;
         let y = i / split;
-        let coord_x = settings.tile_coordinates[0].checked_add(x).ok_or_else(|| {
-            AssetRegistryError::Import("terrain split tile x coordinate overflows u32".to_string())
-        })?;
-        let coord_y = settings.tile_coordinates[1].checked_add(y).ok_or_else(|| {
-            AssetRegistryError::Import("terrain split tile y coordinate overflows u32".to_string())
-        })?;
+        let coord_x = settings.tile_coordinates[0]
+            .checked_add(x)
+            .ok_or_else(|| AssetRegistryError::Import("terrain split tile x coordinate overflows u32".to_string()))?;
+        let coord_y = settings.tile_coordinates[1]
+            .checked_add(y)
+            .ok_or_else(|| AssetRegistryError::Import("terrain split tile y coordinate overflows u32".to_string()))?;
         let tile_splatmaps: Vec<_> = splat_tile_sets
             .iter()
             .map(|set| {
                 set.get(tile_index).cloned().ok_or_else(|| {
-                    AssetRegistryError::Import(format!(
-                        "terrain split splatmap is missing tile {tile_index}"
-                    ))
+                    AssetRegistryError::Import(format!("terrain split splatmap is missing tile {tile_index}"))
                 })
             })
             .collect::<Result<_, _>>()?;
@@ -264,9 +253,7 @@ fn import_split_tiles(
             .as_ref()
             .map(|set| {
                 set.get(tile_index).cloned().ok_or_else(|| {
-                    AssetRegistryError::Import(format!(
-                        "terrain split hole mask is missing tile {tile_index}"
-                    ))
+                    AssetRegistryError::Import(format!("terrain split hole mask is missing tile {tile_index}"))
                 })
             })
             .transpose()?;
@@ -274,9 +261,7 @@ fn import_split_tiles(
             .as_ref()
             .map(|set| {
                 set.get(tile_index).cloned().ok_or_else(|| {
-                    AssetRegistryError::Import(format!(
-                        "terrain split detail density is missing tile {tile_index}"
-                    ))
+                    AssetRegistryError::Import(format!("terrain split detail density is missing tile {tile_index}"))
                 })
             })
             .transpose()?;

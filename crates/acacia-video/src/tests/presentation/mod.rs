@@ -160,23 +160,14 @@ fn an_authored_position_that_does_not_parse_is_refused_whole() {
     assert_eq!(parse_alignment("0.5 sideways"), None);
     assert_eq!(parse_alignment("0.1 0.2 0.3"), None);
     assert_eq!(parse_alignment("inf"), None);
-    assert_eq!(
-        parse_alignment("500%"),
-        Some([1.0, 1.0]),
-        "clamped, not refused"
-    );
+    assert_eq!(parse_alignment("500%"), Some([1.0, 1.0]), "clamped, not refused");
 }
 
 /// The ABI sends the code rather than the name, and a code from a newer build
 /// names a fit this one cannot honour.
 #[test]
 fn a_code_that_names_no_fit_is_refused_rather_than_rounded() {
-    for fit in [
-        VideoFit::Contain,
-        VideoFit::Cover,
-        VideoFit::Stretch,
-        VideoFit::Native,
-    ] {
+    for fit in [VideoFit::Contain, VideoFit::Cover, VideoFit::Stretch, VideoFit::Native] {
         assert_eq!(VideoFit::from_code(fit.code()), Some(fit));
     }
     assert_eq!(VideoFit::from_code(4), None);

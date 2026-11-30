@@ -58,10 +58,7 @@ fn stream(host: &cpal::Host, input: bool, captured: Arc<AtomicUsize>) -> cpal::S
 impl Query {
     fn run(self, host: &cpal::Host, stream: Option<&cpal::Stream>) -> Result<(), String> {
         match self {
-            Self::Devices => host
-                .devices()
-                .map(|_| ())
-                .map_err(|error| error.to_string()),
+            Self::Devices => host.devices().map(|_| ()).map_err(|error| error.to_string()),
             Self::DefaultInput => host
                 .default_input_device()
                 .map(|_| ())
@@ -85,9 +82,7 @@ impl Query {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn stalled_queries_and_stream_controls_have_deadlines() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let mut queries = vec![Query::Devices, Query::DefaultInput, Query::DefaultOutput];
     for input in [false, true] {
         for operation in [Operation::Play, Operation::Pause] {
@@ -157,10 +152,7 @@ fn stalled_queries_and_stream_controls_have_deadlines() {
     );
     for (query, result, elapsed) in results {
         assert!(result.is_err(), "stalled {query:?} succeeded");
-        assert!(
-            elapsed < Duration::from_secs(3),
-            "{query:?} took {elapsed:?}"
-        );
+        assert!(elapsed < Duration::from_secs(3), "{query:?} took {elapsed:?}");
     }
 }
 
@@ -182,9 +174,7 @@ impl Drop for SuspendedSink {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn input_start_completes_before_the_first_capture_packet() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let (ready, started) = mpsc::channel();
     let (command, commands) = mpsc::channel();
     let (send, received) = mpsc::channel();
@@ -201,10 +191,7 @@ fn input_start_completes_before_the_first_capture_packet() {
         commands.recv().unwrap();
         let deadline = Instant::now() + crate::workloads::PATIENCE;
         while captured.load(Ordering::Relaxed) < 256 {
-            assert!(
-                Instant::now() < deadline,
-                "resumed source did not deliver PCM"
-            );
+            assert!(Instant::now() < deadline, "resumed source did not deliver PCM");
             std::thread::park_timeout(deadline.saturating_duration_since(Instant::now()));
         }
         drop(stream);
@@ -216,15 +203,11 @@ fn input_start_completes_before_the_first_capture_packet() {
     let result = received.recv_timeout(Duration::from_secs(1));
     let completed_before_pcm = result.is_ok();
     drop(suspended);
-    let (result, frames, elapsed) =
-        result.unwrap_or_else(|_| received.recv_timeout(Duration::from_secs(5)).unwrap());
+    let (result, frames, elapsed) = result.unwrap_or_else(|_| received.recv_timeout(Duration::from_secs(5)).unwrap());
     command.send(()).unwrap();
     worker.join().unwrap();
     assert_released();
-    assert!(
-        completed_before_pcm,
-        "input start waited for captured PCM: {elapsed:?}"
-    );
+    assert!(completed_before_pcm, "input start waited for captured PCM: {elapsed:?}");
     result.unwrap();
     assert_eq!(frames, 0, "the suspended source unexpectedly delivered PCM");
 }

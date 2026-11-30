@@ -29,8 +29,7 @@ pub(super) fn empty() -> [TweenAdvanceDiagnostic; 8] {
 
 impl TweenAdvanceDiagnostic {
     pub(super) fn record(&mut self, error: Option<TweenError>, delta: f64) -> bool {
-        let report =
-            error.is_some() && (self.consecutive_rejections == 0 || self.last_error != error);
+        let report = error.is_some() && (self.consecutive_rejections == 0 || self.last_error != error);
         if let Some(error) = error {
             self.last_error = Some(error);
             self.consecutive_rejections = self.consecutive_rejections.saturating_add(1);

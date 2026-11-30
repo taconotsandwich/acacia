@@ -26,10 +26,7 @@ pub enum FrameError {
 /// The coordinator's first frame on the worker's stdin: the session token the
 /// worker echoes in its hello. It travels on the pipe only the coordinator
 /// holds, so it is never in the worker's environment or command line.
-pub fn write_session_token(
-    writer: &mut impl Write,
-    token: &SessionToken,
-) -> Result<(), FrameError> {
+pub fn write_session_token(writer: &mut impl Write, token: &SessionToken) -> Result<(), FrameError> {
     write_json_frame(writer, token)
 }
 
@@ -45,10 +42,7 @@ pub fn read_worker_hello(reader: &mut impl Read) -> Result<WorkerHello, FrameErr
     read_json_frame(reader)
 }
 
-pub fn write_coordinator_frame(
-    writer: &mut impl Write,
-    frame: &CoordinatorFrame,
-) -> Result<(), FrameError> {
+pub fn write_coordinator_frame(writer: &mut impl Write, frame: &CoordinatorFrame) -> Result<(), FrameError> {
     write_json_frame(writer, frame)
 }
 

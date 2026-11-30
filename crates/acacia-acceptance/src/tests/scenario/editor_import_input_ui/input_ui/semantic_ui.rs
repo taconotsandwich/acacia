@@ -2,8 +2,8 @@ use super::super::super::contained::{require_contained_helper_passes, require_he
 use crate::scenario::{
     HeadlessCanvas,
     reviewed_semantic_ui::{
-        CLIPPING_DOCUMENT, DISABLED_DOCUMENT, FOCUS_DOCUMENT, Z_ORDER_DOCUMENT,
-        activation_recipient, focus_recipient, node, physical_recipient, rect,
+        CLIPPING_DOCUMENT, DISABLED_DOCUMENT, FOCUS_DOCUMENT, Z_ORDER_DOCUMENT, activation_recipient, focus_recipient,
+        node, physical_recipient, rect,
     },
 };
 
@@ -15,14 +15,7 @@ const CLIPPING_HELPER_TEST: &str = "scenario::tests::editor_import_input_ui::inp
 fn z_order_routes_activation_to_the_independently_selected_topmost_node() {
     let nodes = [
         node("high", rect(0.0, 0.0, 80.0, 80.0), 10, true, false, None),
-        node(
-            "later-low",
-            rect(0.0, 0.0, 80.0, 80.0),
-            0,
-            true,
-            false,
-            None,
-        ),
+        node("later-low", rect(0.0, 0.0, 80.0, 80.0), 0, true, false, None),
     ];
     let point = [10.0, 10.0];
     let expected = activation_recipient(&nodes, point).expect("reviewed overlap must activate");
@@ -45,14 +38,7 @@ fn z_order_routes_activation_to_the_independently_selected_topmost_node() {
 fn disabled_state_blocks_activation_without_affecting_an_enabled_peer() {
     let nodes = [
         node("disabled", rect(0.0, 0.0, 80.0, 80.0), 0, false, true, None),
-        node(
-            "enabled",
-            rect(100.0, 0.0, 80.0, 80.0),
-            0,
-            true,
-            false,
-            None,
-        ),
+        node("enabled", rect(100.0, 0.0, 80.0, 80.0), 0, true, false, None),
     ];
     assert_eq!(activation_recipient(&nodes, [10.0, 10.0]), None);
     assert_eq!(activation_recipient(&nodes, [110.0, 10.0]), Some("enabled"));
@@ -120,14 +106,7 @@ fn ancestor_clipping_subprocess_helper() {
 fn expose_ignored_ancestor_overflow() {
     let clip = rect(0.0, 0.0, 40.0, 40.0);
     let nodes = [
-        node(
-            "background",
-            rect(0.0, 0.0, 200.0, 100.0),
-            0,
-            true,
-            false,
-            None,
-        ),
+        node("background", rect(0.0, 0.0, 200.0, 100.0), 0, true, false, None),
         node(
             "overflowing-child",
             rect(30.0, 0.0, 40.0, 40.0),
@@ -145,10 +124,7 @@ fn expose_ignored_ancestor_overflow() {
     let background = canvas.node("#background").unwrap();
     canvas.click(point).unwrap();
     assert_eq!(
-        (
-            canvas.hit(point).unwrap(),
-            canvas.click_recipients().unwrap()
-        ),
+        (canvas.hit(point).unwrap(), canvas.click_recipients().unwrap()),
         (Some(background), vec![background]),
         "overflow:hidden must exclude the child outside its ancestor and reveal the background"
     );

@@ -10,14 +10,10 @@ fn global_storage_refusal_is_atomic_and_reuses_retained_definitions() {
     let mut h = Harness::new(32);
     let warmup = h
         .events
-        .create(Arc::new(definition(Instrument::Programmer {
-            name: "warmup".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Programmer { name: "warmup".into() })))
         .unwrap();
     h.events.release(warmup).unwrap();
-    let mut data = definition(Instrument::Programmer {
-        name: "input".into(),
-    });
+    let mut data = definition(Instrument::Programmer { name: "input".into() });
     data.parameters = vec![
         ParameterDefinition {
             name: "gain".into(),
@@ -61,12 +57,9 @@ fn global_storage_refusal_is_atomic_and_reuses_retained_definitions() {
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained >= baseline + 8192);
     h.events.set_global_parameter("gain", 0.75).unwrap();
-    h.events
-        .set_parameter_label(first, "mode", &"b".repeat(4096))
-        .unwrap();
+    h.events.set_parameter_label(first, "mode", &"b".repeat(4096)).unwrap();
     h.events.release(first).unwrap();
-    let instance_bytes =
-        2 * size_of::<acacia_audio_event_model::parameter_value::ParameterValue>() as u64;
+    let instance_bytes = 2 * size_of::<acacia_audio_event_model::parameter_value::ParameterValue>() as u64;
     assert_eq!(memory.usage(None).reserved_bytes, retained - instance_bytes);
     memory
         .set_limit(

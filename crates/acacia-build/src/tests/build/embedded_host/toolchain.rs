@@ -20,11 +20,7 @@ fn runtime_commands_select_the_target_profile_and_scope_overrides() {
     for (profile, target, expected) in [
         (BuildProfile::Dev, TargetPlatform::Web, "dev"),
         (BuildProfile::Release, TargetPlatform::Web, "web-release"),
-        (
-            BuildProfile::Release,
-            TargetPlatform::detect_host(),
-            "release",
-        ),
+        (BuildProfile::Release, TargetPlatform::detect_host(), "release"),
     ] {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(

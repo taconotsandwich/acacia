@@ -113,11 +113,7 @@ fn survey<B: TraceBackend + ?Sized>(
             .collect();
         workers
             .into_iter()
-            .map(|worker| {
-                worker
-                    .join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-            })
+            .map(|worker| worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
             .collect::<Result<Vec<_>, _>>()
             .map(|parts| parts.into_iter().flatten().collect())
     })
@@ -184,10 +180,7 @@ fn survey_probe(scene: &BakeScene, directions: &[Vec3], hits: &[Option<Hit>]) ->
 pub(crate) fn dilate(counts: [u32; 3], samples: &mut [ProbeVolumeSample]) {
     let [nx, ny, nz] = counts.map(|count| count as usize);
     assert_eq!(samples.len(), nx * ny * nz, "one sample per probe");
-    let mut lit: Vec<bool> = samples
-        .iter()
-        .map(|sample| sample.validity >= MIN_VALIDITY)
-        .collect();
+    let mut lit: Vec<bool> = samples.iter().map(|sample| sample.validity >= MIN_VALIDITY).collect();
     for _ in 0..DILATION_PASSES {
         let mut fills = Vec::new();
         for index in (0..samples.len()).filter(|&index| !lit[index]) {
@@ -202,9 +195,7 @@ pub(crate) fn dilate(counts: [u32; 3], samples: &mut [ProbeVolumeSample]) {
                 let source = &samples[neighbour];
                 weight += share;
                 fill.l0 += source.l0 * share;
-                for (coefficient, source) in
-                    fill.sky_visibility.iter_mut().zip(source.sky_visibility)
-                {
+                for (coefficient, source) in fill.sky_visibility.iter_mut().zip(source.sky_visibility) {
                     *coefficient += source * share;
                 }
                 for (l1, source) in fill.l1.iter_mut().zip(source.l1) {

@@ -151,11 +151,7 @@ impl<'a> Lowering<'a, '_> {
                 "a composite needs at least one child",
             );
         } else if !composite && children.len() != 1 {
-            self.node_error(
-                node,
-                "behavior.decorator_child",
-                "a decorator has exactly one child",
-            );
+            self.node_error(node, "behavior.decorator_child", "a decorator has exactly one child");
         }
         let mut complete = true;
         for child in children {
@@ -190,25 +186,20 @@ impl<'a> Lowering<'a, '_> {
                     ))
                 }
                 GraphValue::Asset(_) if value.is_nil_reference() => continue,
-                GraphValue::Asset(asset) => {
-                    match self
-                        .context
-                        .resolve_asset(asset.asset, asset.expected.as_ref())
-                    {
-                        Ok(resolved) => Some(ConfigValue::AssetRef(resolved)),
-                        Err(error) => {
-                            self.out.push(
-                                GraphDiagnostic::error(
-                                    "behavior.task_asset",
-                                    format!("field '{name}' cannot resolve its asset: {error}"),
-                                )
-                                .with_element(GraphElementId::Node(node.id))
-                                .with_property(key_ref(key.as_str())),
-                            );
-                            continue;
-                        }
+                GraphValue::Asset(asset) => match self.context.resolve_asset(asset.asset, asset.expected.as_ref()) {
+                    Ok(resolved) => Some(ConfigValue::AssetRef(resolved)),
+                    Err(error) => {
+                        self.out.push(
+                            GraphDiagnostic::error(
+                                "behavior.task_asset",
+                                format!("field '{name}' cannot resolve its asset: {error}"),
+                            )
+                            .with_element(GraphElementId::Node(node.id))
+                            .with_property(key_ref(key.as_str())),
+                        );
+                        continue;
                     }
-                }
+                },
                 GraphValue::U64(value) => u32::try_from(*value).ok().map(ConfigValue::Identifier),
                 _ => None,
             };
@@ -256,9 +247,7 @@ impl<'a> Lowering<'a, '_> {
     fn repeat_count(&mut self, node: &GraphNode) -> i32 {
         match node.properties.get(&key_ref(Keys::PROPERTY_COUNT).key) {
             None => -1,
-            Some(GraphValue::I64(value))
-                if *value == -1 || (*value > 0 && i32::try_from(*value).is_ok()) =>
-            {
+            Some(GraphValue::I64(value)) if *value == -1 || (*value > 0 && i32::try_from(*value).is_ok()) => {
                 *value as i32
             }
             Some(_) => {

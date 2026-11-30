@@ -1,6 +1,5 @@
 use acacia_acceptance::{
-    AcceptanceWorld, ReviewedPersistenceAction, ReviewedPersistenceAssertion,
-    ReviewedPersistenceGiven,
+    AcceptanceWorld, ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,
 };
 
 #[cucumber::given("exact reviewed live values for level, score, health, and inventory")]
@@ -24,9 +23,7 @@ fn save_live_state(world: &mut AcceptanceWorld) {
     );
 }
 
-#[cucumber::then(
-    "an independent ACSV artifact inspector reports the exact typed fields and container metadata"
-)]
+#[cucumber::then("an independent ACSV artifact inspector reports the exact typed fields and container metadata")]
 fn inspect_saved_artifact(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
         world.record_reviewed_persistence_then(ReviewedPersistenceAssertion::SavedArtifact),
@@ -36,17 +33,14 @@ fn inspect_saved_artifact(world: &mut AcceptanceWorld) {
 #[cucumber::then("the live state remains exactly unchanged")]
 fn save_preserves_live_state(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
-        world
-            .record_reviewed_persistence_then(ReviewedPersistenceAssertion::SavePreservedLiveState),
+        world.record_reviewed_persistence_then(ReviewedPersistenceAssertion::SavePreservedLiveState),
     );
 }
 
 #[cucumber::given("an independently authored approved save with the reviewed typed projection")]
 fn independently_authored_save(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
-        world.prepare_reviewed_persistence_given(
-            ReviewedPersistenceGiven::IndependentlyAuthoredSave,
-        ),
+        world.prepare_reviewed_persistence_given(ReviewedPersistenceGiven::IndependentlyAuthoredSave),
     );
 }
 
@@ -101,44 +95,35 @@ fn invalid_data_error(world: &mut AcceptanceWorld) {
 
 #[cucumber::then("the live state exactly matches its recorded projection")]
 fn failed_load_preserves_live_state(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_persistence_then(
-        ReviewedPersistenceAssertion::FailedLoadPreservedLiveState,
-    ));
+    crate::steps::require_reviewed_step(
+        world.record_reviewed_persistence_then(ReviewedPersistenceAssertion::FailedLoadPreservedLiveState),
+    );
 }
 
 #[cucumber::then("the save slot digest remains D")]
 fn failed_load_preserves_slot(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
-        world.record_reviewed_persistence_then(
-            ReviewedPersistenceAssertion::FailedLoadPreservedSlot,
-        ),
+        world.record_reviewed_persistence_then(ReviewedPersistenceAssertion::FailedLoadPreservedSlot),
     );
 }
 
-#[cucumber::given(
-    "the save slot contains a structurally valid maximum-schema container with recorded digest D"
-)]
+#[cucumber::given("the save slot contains a structurally valid maximum-schema container with recorded digest D")]
 fn unsupported_schema_save_slot(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
-        world.prepare_reviewed_persistence_given(
-            ReviewedPersistenceGiven::UnsupportedSchemaSaveSlot,
-        ),
+        world.prepare_reviewed_persistence_given(ReviewedPersistenceGiven::UnsupportedSchemaSaveSlot),
     );
 }
 
 #[cucumber::when("I load the unsupported-schema save slot")]
 fn load_unsupported_schema_save(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
-        world.execute_reviewed_persistence_when(
-            ReviewedPersistenceAction::LoadUnsupportedSchemaSave,
-        ),
+        world.execute_reviewed_persistence_when(ReviewedPersistenceAction::LoadUnsupportedSchemaSave),
     );
 }
 
 #[cucumber::then("a typed unsupported-schema error identifies the maximum schema version")]
 fn unsupported_schema_error(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
-        world
-            .record_reviewed_persistence_then(ReviewedPersistenceAssertion::UnsupportedSchemaError),
+        world.record_reviewed_persistence_then(ReviewedPersistenceAssertion::UnsupportedSchemaError),
     );
 }

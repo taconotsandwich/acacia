@@ -4,9 +4,7 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_effects::dsp::gain_to_db;
 use acacia_audio_event_model::parameter_value::{invalid, normalize};
 use acacia_audio_mixer::event::parameter::ParameterFlags;
-use acacia_audio_mixer::{
-    event::bus_meters::AudioBusMeter, event::bus_meters::AudioBusMeterInspection,
-};
+use acacia_audio_mixer::{event::bus_meters::AudioBusMeter, event::bus_meters::AudioBusMeterInspection};
 
 #[derive(Clone, Default)]
 struct MeterRow {
@@ -53,12 +51,7 @@ impl MeterRows {
 
     /// Reads each bus and writes its parameter. This sends the audio thread
     /// nothing once the envelopes are running.
-    pub(super) fn update(
-        &mut self,
-        meters: &[AudioBusMeter],
-        globals: &mut GlobalTable,
-        mixer: &mut AudioMixer,
-    ) {
+    pub(super) fn update(&mut self, meters: &[AudioBusMeter], globals: &mut GlobalTable, mixer: &mut AudioMixer) {
         self.retired.retain(|path| match mixer.find_bus(path) {
             Some(bus) => mixer.stop_envelope(bus).is_err(),
             None => false,

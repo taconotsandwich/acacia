@@ -1,12 +1,8 @@
 use acacia_http::{
-    HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_V1, HeaderMap, HeaderName,
-    HeaderValue, HttpError,
+    HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_V1, HeaderMap, HeaderName, HeaderValue, HttpError,
 };
 
-pub(crate) fn decode_response_headers(
-    input: &[u8],
-    max_headers: usize,
-) -> Result<HeaderMap, HttpError> {
+pub(crate) fn decode_response_headers(input: &[u8], max_headers: usize) -> Result<HeaderMap, HttpError> {
     let mut reader = Reader::new(input);
     if reader.bytes(4)? != HTTP_RESPONSE_HEADER_FRAME_MAGIC {
         return Err(HttpError::InvalidResponse(
@@ -38,12 +34,10 @@ pub(crate) fn decode_response_headers(
     for _ in 0..count {
         let name_len = reader.u32()? as usize;
         let value_len = reader.u32()? as usize;
-        let name = HeaderName::from_bytes(reader.bytes(name_len)?).map_err(|error| {
-            HttpError::InvalidResponse(format!("invalid response header name: {error}"))
-        })?;
-        let value = HeaderValue::from_bytes(reader.bytes(value_len)?).map_err(|error| {
-            HttpError::InvalidResponse(format!("invalid response header value: {error}"))
-        })?;
+        let name = HeaderName::from_bytes(reader.bytes(name_len)?)
+            .map_err(|error| HttpError::InvalidResponse(format!("invalid response header name: {error}")))?;
+        let value = HeaderValue::from_bytes(reader.bytes(value_len)?)
+            .map_err(|error| HttpError::InvalidResponse(format!("invalid response header value: {error}")))?;
         headers.append(name, value);
     }
     if !reader.is_empty() {
@@ -81,12 +75,14 @@ impl<'a> Reader<'a> {
     }
 
     fn bytes(&mut self, len: usize) -> Result<&'a [u8], HttpError> {
-        let end = self.offset.checked_add(len).ok_or_else(|| {
-            HttpError::InvalidResponse("response header frame length overflow".to_owned())
-        })?;
-        let bytes = self.input.get(self.offset..end).ok_or_else(|| {
-            HttpError::InvalidResponse("truncated response header frame".to_owned())
-        })?;
+        let end = self
+            .offset
+            .checked_add(len)
+            .ok_or_else(|| HttpError::InvalidResponse("response header frame length overflow".to_owned()))?;
+        let bytes = self
+            .input
+            .get(self.offset..end)
+            .ok_or_else(|| HttpError::InvalidResponse("truncated response header frame".to_owned()))?;
         self.offset = end;
         Ok(bytes)
     }

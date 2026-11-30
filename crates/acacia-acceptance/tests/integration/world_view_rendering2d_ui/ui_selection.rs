@@ -19,10 +19,7 @@ fn preview_click_selects_authored_element_in_screen_camera_mode() {
         .app
         .world
         .add_component(camera, acacia_render2d::Camera2D::default());
-    renderer
-        .app
-        .world
-        .add_component(camera, GlobalTransform2D::identity());
+    renderer.app.world.add_component(camera, GlobalTransform2D::identity());
 
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
@@ -59,10 +56,7 @@ fn preview_selection_highlight_matches_layout_rect_in_screen_camera_mode() {
         .app
         .world
         .add_component(camera, acacia_render2d::Camera2D::default());
-    renderer
-        .app
-        .world
-        .add_component(camera, GlobalTransform2D::identity());
+    renderer.app.world.add_component(camera, GlobalTransform2D::identity());
 
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
@@ -71,8 +65,7 @@ fn preview_selection_highlight_matches_layout_rect_in_screen_camera_mode() {
     );
     drive_preview_ui_systems(&mut renderer.app.world);
 
-    let expected =
-        preview_element_rect(&preview_canvas_state(&renderer.app.world, entity), "alpha");
+    let expected = preview_element_rect(&preview_canvas_state(&renderer.app.world, entity), "alpha");
     renderer.set_ui_selection_highlight(Some("alpha".to_string()));
     let got = renderer
         .ui_document_selection_highlight_rect()

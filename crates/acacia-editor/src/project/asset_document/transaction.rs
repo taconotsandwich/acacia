@@ -1,9 +1,8 @@
 use super::AssetDocument;
 use crate::EditorTransactionId;
 use crate::project::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, asset_entries_from_store, committed_generation, import_project_file,
-    write_project_file_atomically,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    asset_entries_from_store, committed_generation, import_project_file, write_project_file_atomically,
 };
 use crate::state::EditorState;
 use acacia_asset::ProjectImportStore;
@@ -34,10 +33,9 @@ impl AssetDocument {
         let after_bytes = rewrite(&source_file, &current_bytes)?;
         write_project_file_atomically(&source_file, &after_bytes)?;
         drop(write);
-        let import_error =
-            import_project_file(service, &source_file, ProjectImportOptions::new(true))
-                .err()
-                .map(|error| error.to_string());
+        let import_error = import_project_file(service, &source_file, ProjectImportOptions::new(true))
+            .err()
+            .map(|error| error.to_string());
         let store = match ProjectImportStore::open(&project_dir) {
             Ok(store) => store,
             Err(error) => {
@@ -52,26 +50,20 @@ impl AssetDocument {
             }
         };
         let after_generation_sha256 = committed_generation(&store)?;
-        let assets =
-            match asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)
-            {
-                Ok(assets) => assets,
-                Err(error) => {
-                    rollback_source(
-                        service,
-                        &source_file,
-                        &current_bytes,
-                        &after_generation_sha256,
-                        &before_generation_sha256,
-                    )?;
-                    return Err(error.into());
-                }
-            };
-        state.record_asset_filesystem_edit_in_transaction(
-            edit.transaction_id,
-            edit.label.clone(),
-            assets,
-        );
+        let assets = match asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast) {
+            Ok(assets) => assets,
+            Err(error) => {
+                rollback_source(
+                    service,
+                    &source_file,
+                    &current_bytes,
+                    &after_generation_sha256,
+                    &before_generation_sha256,
+                )?;
+                return Err(error.into());
+            }
+        };
+        state.record_asset_filesystem_edit_in_transaction(edit.transaction_id, edit.label.clone(), assets);
         state.report_info(format!("{}.", edit.label), edit.source);
         Ok((
             AssetFilesystemOperation {
@@ -101,8 +93,7 @@ fn rollback_source(
     expected_generation_sha256: &acacia_asset::Sha256Digest,
     generation_sha256: &acacia_asset::Sha256Digest,
 ) -> Result<(), EditorProjectError> {
-    let activation =
-        service.prepare_generation_activation(expected_generation_sha256, generation_sha256)?;
+    let activation = service.prepare_generation_activation(expected_generation_sha256, generation_sha256)?;
     write_project_file_atomically(source_file, bytes)?;
     activation.commit()?;
     Ok(())

@@ -127,24 +127,12 @@ fn refused_routing_candidates_do_not_publish_or_change_the_control_mirror() {
         Err(AudioError::MemoryBudget { available: 0, .. })
     ));
     assert!(rx.is_empty());
-    assert_eq!(
-        mixer.send_level(BusId(1), BusId(2), SendTap::PostFader),
-        None
-    );
+    assert_eq!(mixer.send_level(BusId(1), BusId(2), SendTap::PostFader), None);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();
-    mixer
-        .set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader)
-        .unwrap();
-    assert!(
-        mixer
-            .set_send(BusId(1), BusId(2), 0.25, SendTap::PostFader)
-            .is_err()
-    );
-    assert_eq!(
-        mixer.send_level(BusId(1), BusId(2), SendTap::PostFader),
-        Some(0.5)
-    );
+    mixer.set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader).unwrap();
+    assert!(mixer.set_send(BusId(1), BusId(2), 0.25, SendTap::PostFader).is_err());
+    assert_eq!(mixer.send_level(BusId(1), BusId(2), SendTap::PostFader), Some(0.5));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     rx.try_recv().unwrap();
     assert!(rx.is_empty());

@@ -176,12 +176,7 @@ impl World {
             let row_removal = catch_unwind(AssertUnwindSafe(|| {
                 self.archetypes.swap_remove_row(archetype_id, row as usize);
             }));
-            let swapped = self
-                .archetypes
-                .get(archetype_id)
-                .entities()
-                .get(row as usize)
-                .copied();
+            let swapped = self.archetypes.get(archetype_id).entities().get(row as usize).copied();
             if let Some(moved_entity) = swapped {
                 // The entity that was in the last row got swapped into `row`.
                 self.entities[moved_entity.index() as usize].row = row;
@@ -344,10 +339,7 @@ impl World {
     /// and recursive entity clones can deep-clone its columns. Returns the
     /// `ComponentTypeId` (idempotent). A type declared enableable gets its
     /// enable track here.
-    pub fn register_clonable_component<T: Component + Clone>(
-        &mut self,
-        name: &'static str,
-    ) -> ComponentTypeId {
+    pub fn register_clonable_component<T: Component + Clone>(&mut self, name: &'static str) -> ComponentTypeId {
         let type_id = self.component_registry.get_or_register_clone::<T>(name);
         let registration = if self
             .component_registry
@@ -411,10 +403,7 @@ impl World {
         &mut self,
         operation: impl FnOnce(&mut World) -> Result<T, E>,
     ) -> Result<T, E> {
-        let checkpoint = self
-            .deferred_component_hooks
-            .as_ref()
-            .map_or(0, VecDeque::len);
+        let checkpoint = self.deferred_component_hooks.as_ref().map_or(0, VecDeque::len);
         self.defer_component_hooks(|world| {
             let result = operation(world);
             if result.is_err() {
@@ -445,10 +434,7 @@ impl World {
     /// other entities, but it must not synchronously re-despawn the *same*
     /// entity; deferring such structural mutations (and flushing them after the
     /// callback returns) is the caller's responsibility.
-    pub fn register_despawn_observer(
-        &mut self,
-        observer: impl Fn(&mut World, Entity) + Send + Sync + 'static,
-    ) {
+    pub fn register_despawn_observer(&mut self, observer: impl Fn(&mut World, Entity) + Send + Sync + 'static) {
         self.despawn_observers.push(Arc::new(observer));
     }
 
@@ -481,10 +467,7 @@ impl World {
     ///
     /// Observers receive `&mut World` and may mutate the clone (or other
     /// entities), but must not synchronously re-clone the same entity.
-    pub fn register_clone_observer(
-        &mut self,
-        observer: impl Fn(&mut World, Entity, Entity) + Send + Sync + 'static,
-    ) {
+    pub fn register_clone_observer(&mut self, observer: impl Fn(&mut World, Entity, Entity) + Send + Sync + 'static) {
         self.clone_observers.push(Arc::new(observer));
     }
 

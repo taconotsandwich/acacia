@@ -9,10 +9,7 @@ enum TargetSelectionStatus {
     Unsupported,
 }
 
-fn target_selection_status(
-    selector: &CargoTargetSelector<'_>,
-    target: &InventoryTarget,
-) -> TargetSelectionStatus {
+fn target_selection_status(selector: &CargoTargetSelector<'_>, target: &InventoryTarget) -> TargetSelectionStatus {
     match resolved_target(selector, target) {
         ResolvedTargetSelection::NotSelected => TargetSelectionStatus::NotSelected,
         ResolvedTargetSelection::Selected(_) => TargetSelectionStatus::Selected,
@@ -22,22 +19,12 @@ fn target_selection_status(
 
 #[test]
 fn cargo_selection_fails_closed_on_unparsed_options() {
-    let error = command_selection(&[
-        "test",
-        "-p",
-        "fixture",
-        "--future-target-selector",
-        "gated_test",
-    ])
-    .expect_err("unknown Cargo selector must fail closed");
+    let error = command_selection(&["test", "-p", "fixture", "--future-target-selector", "gated_test"])
+        .expect_err("unknown Cargo selector must fail closed");
     assert!(error.contains("unparsed Cargo option"));
 }
 
-fn selection_target(
-    kind: InventoryKind,
-    tested_by_default: bool,
-    benched_by_default: bool,
-) -> InventoryTarget {
+fn selection_target(kind: InventoryKind, tested_by_default: bool, benched_by_default: bool) -> InventoryTarget {
     let target_kind = match &kind {
         InventoryKind::Library => "lib",
         InventoryKind::Binary => "bin",
@@ -104,20 +91,11 @@ fn broad_benches_follow_the_manifest_bit_for_every_supported_target_kind() {
 #[test]
 fn named_bench_selection_ignores_the_broad_bench_default_bit() {
     let benchmark = selection_target(InventoryKind::Bench, false, false);
-    assert!(target_selected_by(
-        &CargoTargetSelector::Bench("selected"),
-        &benchmark
-    ));
-    assert!(!target_selected_by(
-        &CargoTargetSelector::Benches,
-        &benchmark
-    ));
+    assert!(target_selected_by(&CargoTargetSelector::Bench("selected"), &benchmark));
+    assert!(!target_selected_by(&CargoTargetSelector::Benches, &benchmark));
 
     let binary = selection_target(InventoryKind::Binary, false, true);
-    assert!(!target_selected_by(
-        &CargoTargetSelector::Bench("selected"),
-        &binary
-    ));
+    assert!(!target_selected_by(&CargoTargetSelector::Bench("selected"), &binary));
 }
 
 #[test]
@@ -167,11 +145,7 @@ fn default_doctests_depend_only_on_a_cargo_side_testname() {
 
 #[test]
 fn unsupported_broad_selection_is_reported_but_never_attributed_as_reachable() {
-    let unsupported = selection_target(
-        InventoryKind::Unsupported("future-target".to_owned()),
-        true,
-        true,
-    );
+    let unsupported = selection_target(InventoryKind::Unsupported("future-target".to_owned()), true, true);
     for selector in [
         CargoTargetSelector::Tests,
         CargoTargetSelector::Benches,
@@ -206,15 +180,9 @@ fn dependency_scoped_cli_features_require_an_exact_workspace_feature() {
         features: BTreeMap::from([
             ("default".to_owned(), Vec::new()),
             ("gated".to_owned(), Vec::new()),
-            (
-                "optional-dep".to_owned(),
-                vec!["dep:optional-dep".to_owned()],
-            ),
+            ("optional-dep".to_owned(), vec!["dep:optional-dep".to_owned()]),
         ]),
-        dependency_features: BTreeMap::from([
-            ("external".to_owned(), true),
-            ("optional-dep".to_owned(), true),
-        ]),
+        dependency_features: BTreeMap::from([("external".to_owned(), true), ("optional-dep".to_owned(), true)]),
         dependency_available_features: BTreeMap::from([(
             "optional-dep".to_owned(),
             BTreeSet::from(["authoring".to_owned(), "serde".to_owned()]),
@@ -264,38 +232,18 @@ fn a_custom_harness_is_selected_by_its_exact_test_target() {
                 features: BTreeMap::new(),
                 dependency_features: BTreeMap::new(),
                 dependency_available_features: BTreeMap::new(),
-                targets: vec![
-                    custom,
-                    selection_target(InventoryKind::IntegrationTest, true, false),
-                ],
+                targets: vec![custom, selection_target(InventoryKind::IntegrationTest, true, false)],
             },
         )]),
     };
-    let custom_args = [
-        "test",
-        "-p",
-        "fixture",
-        "--test",
-        "acceptance",
-        "--",
-        "--only",
-        "x",
-    ];
+    let custom_args = ["test", "-p", "fixture", "--test", "acceptance", "--", "--only", "x"];
     assert!(selects_custom_harness(&inventory, &custom_args));
     for args in [
         &["test", "-p", "fixture", "--test", "selected"][..],
         &["test", "-p", "fixture"],
         &["test", "-p", "fixture", "--all-targets"],
         &["test", "-p", "other", "--test", "acceptance"],
-        &[
-            "test",
-            "-p",
-            "fixture",
-            "-p",
-            "other",
-            "--test",
-            "acceptance",
-        ],
+        &["test", "-p", "fixture", "-p", "other", "--test", "acceptance"],
     ] {
         assert!(!selects_custom_harness(&inventory, args), "{args:?}");
     }
@@ -345,10 +293,7 @@ fn a_gated_module_is_reached_only_through_a_test_the_step_runs() {
         (&["test", "--", "--exact", "gated::slow"], false),
         (&["test", "--", "--ignored"], true),
         (&["test", "--", "--ignored", "gated::plain"], false),
-        (
-            &["test", "--", "--include-ignored", "--exact", "gated::slow"],
-            true,
-        ),
+        (&["test", "--", "--include-ignored", "--exact", "gated::slow"], true),
         (&["test", "--", "obj_only"], false),
         (&["test", "--", "gated", "--skip", "plain"], false),
         (&["test", "--", "--exact", "--skip", "gated::"], true),
@@ -375,9 +320,7 @@ fn each_gate_of_a_targets_tests_is_a_group_of_its_own() {
         ],
     );
     let groups = test_groups(&target);
-    let key = |module: Option<&str>, gate: Option<&str>| {
-        (module.map(str::to_owned), gate.map(str::to_owned))
-    };
+    let key = |module: Option<&str>, gate: Option<&str>| (module.map(str::to_owned), gate.map(str::to_owned));
     let plain = key(Some("gated"), None);
     let obj = key(Some("gated"), Some("+obj"));
     let root_obj = key(None, Some("+obj"));

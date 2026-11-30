@@ -148,12 +148,8 @@ pub trait NetworkValidator: Component {
 /// Type-erased per-component runner. Closes over the concrete `T` so the
 /// pipeline can dispatch without knowing the validator types at compile
 /// time. Returns `true` if the value was modified (clamp / restore).
-pub(crate) type ValidatorRunFn = Arc<
-    dyn Fn(&mut World, Entity, &ValidatorContext<'_>) -> ValidationRunResult
-        + Send
-        + Sync
-        + 'static,
->;
+pub(crate) type ValidatorRunFn =
+    Arc<dyn Fn(&mut World, Entity, &ValidatorContext<'_>) -> ValidationRunResult + Send + Sync + 'static>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ValidationRunResult {
@@ -203,10 +199,9 @@ impl ValidatorRegistry {
         let comp_id = ComponentTypeId::of::<T>();
         self.rust_to_component.insert(TypeId::of::<T>(), comp_id);
         let runner: ValidatorRunFn = Arc::new(
-            move |world: &mut World,
-                  entity: Entity,
-                  ctx: &ValidatorContext<'_>|
-                  -> ValidationRunResult { run_one::<T>(world, entity, ctx) },
+            move |world: &mut World, entity: Entity, ctx: &ValidatorContext<'_>| -> ValidationRunResult {
+                run_one::<T>(world, entity, ctx)
+            },
         );
         self.runners.insert(comp_id, runner);
     }

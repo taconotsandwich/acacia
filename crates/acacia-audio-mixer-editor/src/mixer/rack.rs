@@ -29,10 +29,7 @@ pub fn effect_kind(name: &str) -> Result<DspEffectKind, String> {
 
 /// The names [`effect_kind`] takes.
 pub fn kinds_text() -> String {
-    effect_kinds()
-        .map(DspEffectKind::name)
-        .collect::<Vec<_>>()
-        .join(", ")
+    effect_kinds().map(DspEffectKind::name).collect::<Vec<_>>().join(", ")
 }
 
 /// Where the value of a descriptor sits in an effect's table.
@@ -71,29 +68,21 @@ pub fn param_place(kind: DspEffectKind, name: &str) -> ParamPlace {
 
 /// The descriptor `name` of `kind`.
 pub(super) fn descriptor(kind: DspEffectKind, name: &str) -> Result<&'static DspParam, String> {
-    kind.params()
-        .iter()
-        .find(|param| param.name == name)
-        .ok_or_else(|| {
-            let names = kind
-                .params()
-                .iter()
-                .map(|param| param.name.as_ref())
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!(
-                "{} has no parameter '{name}'. It has: {names}.",
-                kind.name()
-            )
-        })
+    kind.params().iter().find(|param| param.name == name).ok_or_else(|| {
+        let names = kind
+            .params()
+            .iter()
+            .map(|param| param.name.as_ref())
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("{} has no parameter '{name}'. It has: {names}.", kind.name())
+    })
 }
 
 /// `value` as the parameter `param` takes it, when its range allows it.
 pub(super) fn parameter_value(param: &DspParam, value: f64) -> Result<DspValue<'static>, String> {
     let name = &param.name;
-    let outside = |min: String, max: String| {
-        format!("{name} runs from {min} to {max}, and {value} is outside it.")
-    };
+    let outside = |min: String, max: String| format!("{name} runs from {min} to {max}, and {value} is outside it.");
     match &param.kind {
         DspParamKind::Float { min, max, .. } => {
             let number = value as f32;
@@ -237,24 +226,14 @@ impl BusChain {
 pub fn bus_chain(text: &str, bus: &str) -> Result<BusChain, String> {
     let file: toml::Table = toml::from_str(text).map_err(|error| error.to_string())?;
     let (path, owner) = if bus == MASTER_BUS {
-        let master = file
-            .get("master")
-            .and_then(toml::Value::as_table)
-            .ok_or_else(|| {
-                format!(
-                    "{MIXER_SETTINGS_PATH} declares no [master] table. Declare one there to edit its effects."
-                )
-            })?;
+        let master = file.get("master").and_then(toml::Value::as_table).ok_or_else(|| {
+            format!("{MIXER_SETTINGS_PATH} declares no [master] table. Declare one there to edit its effects.")
+        })?;
         ("master.effects".to_string(), master)
     } else {
-        let buses = file
-            .get("buses")
-            .and_then(toml::Value::as_array)
-            .ok_or_else(|| {
-                format!(
-                    "{MIXER_SETTINGS_PATH} declares no [[buses]]. Declare one there to edit the mixer."
-                )
-            })?;
+        let buses = file.get("buses").and_then(toml::Value::as_array).ok_or_else(|| {
+            format!("{MIXER_SETTINGS_PATH} declares no [[buses]]. Declare one there to edit the mixer.")
+        })?;
         let index = buses
             .iter()
             .position(|declared| declared.get("name").and_then(toml::Value::as_str) == Some(bus))
@@ -279,11 +258,7 @@ pub fn bus_chain(text: &str, bus: &str) -> Result<BusChain, String> {
 
 /// Check the mixer with `change` made to the chain of `bus`. A file the runtime
 /// cannot read yet has nothing to check against, and keeps what it holds.
-fn check_chain(
-    text: &str,
-    bus: &str,
-    change: impl FnOnce(&mut Vec<DspEffectConfig>),
-) -> Result<(), String> {
+fn check_chain(text: &str, bus: &str, change: impl FnOnce(&mut Vec<DspEffectConfig>)) -> Result<(), String> {
     let Ok(mut config) = load_mixer(text) else {
         return Ok(());
     };
@@ -299,12 +274,7 @@ fn check_chain(
 
 /// Append a `kind` effect to the chain of `bus`. `impulse` names the response a
 /// convolution reverb needs, which is the one effect with no default for it.
-pub fn plan_add_effect(
-    text: &str,
-    bus: &str,
-    kind: &str,
-    impulse: &str,
-) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Result<Vec<FieldEdit>, String> {
     let kind = effect_kind(kind)?;
     let chain = bus_chain(text, bus)?;
     let mut effect = toml::Table::new();
@@ -345,12 +315,7 @@ pub fn plan_remove_effect(text: &str, bus: &str, index: usize) -> Result<Vec<Fie
 }
 
 /// Move effect `index` of the chain of `bus` to position `to`.
-pub fn plan_move_effect(
-    text: &str,
-    bus: &str,
-    index: usize,
-    to: usize,
-) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_move_effect(text: &str, bus: &str, index: usize, to: usize) -> Result<Vec<FieldEdit>, String> {
     let chain = bus_chain(text, bus)?;
     chain.effect(index)?;
     chain.effect(to)?;
@@ -368,10 +333,7 @@ pub fn plan_move_effect(
 
 /// The kind of an authored effect, or why its values stay as they are.
 pub(super) fn editable_kind(effect: &toml::Table, index: usize) -> Result<DspEffectKind, String> {
-    let name = effect
-        .get("type")
-        .and_then(toml::Value::as_str)
-        .unwrap_or_default();
+    let name = effect.get("type").and_then(toml::Value::as_str).unwrap_or_default();
     effect_kind(name).map_err(|_| {
         format!("Effect {index} is '{name}', which this editor does not know. Its values stay as written.")
     })
@@ -401,9 +363,7 @@ pub fn plan_set_parameter(
             let bands = format!("{prefix}.bands");
             if !effect.contains_key("bands") {
                 edits.push(FieldEdit::set(&bands, "[]"));
-                edits.extend((0..3).map(|_| FieldEdit::Add {
-                    path: bands.clone(),
-                }));
+                edits.extend((0..3).map(|_| FieldEdit::Add { path: bands.clone() }));
             }
             format!("{bands}[{band}].{key}")
         }

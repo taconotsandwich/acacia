@@ -23,9 +23,7 @@ fn published_folders_include_their_producers_and_every_consumer() {
     let mut late = with_env(
         step("late", &["true"]),
         "WORKER",
-        EnvValue::Literal(format!(
-            "{ROOT}/target/acacia-dev/import-fixture-worker/debug/worker"
-        )),
+        EnvValue::Literal(format!("{ROOT}/target/acacia-dev/import-fixture-worker/debug/worker")),
     );
     late.tiers = owned(&["second"]);
     late.env.insert(
@@ -96,34 +94,16 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
             "fast.managed-package-contract",
             "target/acacia-dev/managed-contract/tool",
         ),
-        (
-            "fast.managed-native-ffi",
-            "target/acacia-dev/managed-native-ffi",
-        ),
-        (
-            "net.managed-native-ffi",
-            "target/acacia-dev/managed-network-ffi",
-        ),
+        ("fast.managed-native-ffi", "target/acacia-dev/managed-native-ffi"),
+        ("net.managed-native-ffi", "target/acacia-dev/managed-network-ffi"),
         (
             "dogfood.backend-conformance",
             "target/acacia-dev/backend-conformance-cli",
         ),
-        (
-            "net.impairment",
-            "target/acacia-dev/backend-conformance-cli",
-        ),
-        (
-            "video.packed-lifecycle",
-            "target/acacia-video/packed-lifecycle-cli",
-        ),
-        (
-            "web.audio-input-state",
-            "target/acacia-dev/audio-web-input-check",
-        ),
-        (
-            "web.audio-output-state",
-            "target/acacia-dev/audio-web-output-check",
-        ),
+        ("net.impairment", "target/acacia-dev/backend-conformance-cli"),
+        ("video.packed-lifecycle", "target/acacia-video/packed-lifecycle-cli"),
+        ("web.audio-input-state", "target/acacia-dev/audio-web-input-check"),
+        ("web.audio-output-state", "target/acacia-dev/audio-web-output-check"),
     ] {
         assert!(has(id, folder), "{id}: {folder}");
     }

@@ -30,22 +30,12 @@ fn every_query_matches_membership_independently_of_contact_mask() {
                 let expected = membership & layer_mask != 0;
                 let shape = QueryShape3D::Sphere { radius: 0.5 };
                 let found = [
-                    backend
-                        .raycast_query(Vec3::ZERO, Vec3::X, 10.0, query)
-                        .is_some(),
-                    !backend
-                        .raycast_all_query(Vec3::ZERO, Vec3::X, 10.0, query)
-                        .is_empty(),
+                    backend.raycast_query(Vec3::ZERO, Vec3::X, 10.0, query).is_some(),
+                    !backend.raycast_all_query(Vec3::ZERO, Vec3::X, 10.0, query).is_empty(),
                     backend
                         .shapecast_query(&shape, Vec3::ZERO, Quat::IDENTITY, Vec3::X, 10.0, query)
                         .is_some(),
-                    backend.depenetration(
-                        &shape,
-                        center + Vec3::X,
-                        Quat::IDENTITY,
-                        0.01,
-                        layer_mask,
-                    ) != Vec3::ZERO,
+                    backend.depenetration(&shape, center + Vec3::X, Quat::IDENTITY, 0.01, layer_mask) != Vec3::ZERO,
                     !backend.overlap_sphere_query(center, 0.5, query).is_empty(),
                     !backend
                         .overlap_box_query(center, Vec3::splat(0.5), Quat::IDENTITY, query)

@@ -6,9 +6,7 @@ use std::{
 use crate::acceptance_artifacts::ACCEPTANCE_TEST_WORKER;
 use crate::import_artifacts::{IMPORT_FIXTURE_WORKER, IMPORT_FIXTURE_WORKER_BUILD_ARGS};
 use crate::target_device_artifacts::ACCEPTANCE_TARGET_DEVICE_RUNNER;
-use crate::test_artifacts::{
-    CargoArtifactSelector, capture_cargo_artifacts, contained, publish_executable,
-};
+use crate::test_artifacts::{CargoArtifactSelector, capture_cargo_artifacts, contained, publish_executable};
 use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 
 /// The one build folder of every fixture executable. The rows build other
@@ -100,13 +98,7 @@ pub const ACACIA_CLI: Fixture = Fixture {
 };
 pub const EDITOR_UI_DRIVER: Fixture = Fixture {
     name: "editor-ui-driver",
-    args: &[
-        "build",
-        "-p",
-        "acacia-editor-ui",
-        "--example",
-        "hierarchy-driver",
-    ],
+    args: &["build", "-p", "acacia-editor-ui", "--example", "hierarchy-driver"],
     executable: CargoArtifactSelector {
         label: "acceptance editor UI driver",
         target_names: &["hierarchy-driver"],
@@ -149,10 +141,7 @@ pub const FIXTURES: [&Fixture; 7] = [
     &TARGET_DEVICE_RUNNER,
 ];
 
-const fn binary(
-    label: &'static str,
-    target_names: &'static [&'static str],
-) -> CargoArtifactSelector<'static> {
+const fn binary(label: &'static str, target_names: &'static [&'static str]) -> CargoArtifactSelector<'static> {
     CargoArtifactSelector {
         label,
         target_names,
@@ -193,9 +182,7 @@ impl Fixture {
             .arg("--message-format=json-render-diagnostics");
         let artifacts = capture_cargo_artifacts(label, &self.executable, &mut command)?;
         let [artifact] = <[PathBuf; 1]>::try_from(artifacts.into_iter().collect::<Vec<_>>())
-            .map_err(|artifacts| {
-                format!("{label} build reported {} executables", artifacts.len())
-            })?;
+            .map_err(|artifacts| format!("{label} build reported {} executables", artifacts.len()))?;
         contained(&artifact, &root.join(FIXTURE_TARGET), label)
     }
 }
@@ -213,11 +200,7 @@ pub fn stage_fixture(args: Vec<String>) -> Result<(), String> {
     })?;
     let root = acacia_dev_support::workspace_root()?;
     let executable = fixture.build(&root)?;
-    publish_executable(
-        fixture.executable.label,
-        &executable,
-        &root.join(fixture.published),
-    )?;
+    publish_executable(fixture.executable.label, &executable, &root.join(fixture.published))?;
     require_produced(&root, fixture.published, ArtifactKind::Executable)
 }
 

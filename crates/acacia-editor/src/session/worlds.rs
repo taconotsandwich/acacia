@@ -1,6 +1,6 @@
 use super::{
-    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    EditorSession, PreviewSubject, project,
+    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession, PreviewSubject,
+    project,
 };
 
 impl EditorSession {
@@ -37,15 +37,10 @@ impl EditorSession {
             .filter(|path| !path.trim().is_empty())
             .unwrap_or_else(|| "assets/worlds/untitled.acacia".to_string());
         self.previews_document_closed(PreviewSubject::World);
-        self.workspace
-            .state
-            .new_world_with_root(path, root_dimension);
+        self.workspace.state.new_world_with_root(path, root_dimension);
         self.presentation.reparent_marked_node.clear();
         EditorCommandResult::succeeded(
-            format!(
-                "Created a new {} world.",
-                crate::state::dimension_label(root_dimension)
-            ),
+            format!("Created a new {} world.", crate::state::dimension_label(root_dimension)),
             "project",
             vec![
                 EditorRefreshHint::World,
@@ -65,10 +60,8 @@ impl EditorSession {
                 project::EditorProjectError::NoOpenProject,
             );
         }
-        match project::load_project_world_file(
-            std::path::Path::new(self.workspace.state.project_path()),
-            relative_path,
-        ) {
+        match project::load_project_world_file(std::path::Path::new(self.workspace.state.project_path()), relative_path)
+        {
             Ok((path, node_file)) => {
                 if let Err(error) = self.workspace.state.load_world_document(path, node_file) {
                     return self.report_project_error("Open world failed", "project", error.into());
@@ -102,11 +95,7 @@ impl EditorSession {
 
     /// Repoint the active world document at `relative_path` and save it there.
     pub fn save_world_as(&mut self, relative_path: &str) -> EditorCommandResult {
-        let previous_path = self
-            .workspace
-            .state
-            .world_document_path()
-            .map(str::to_string);
+        let previous_path = self.workspace.state.world_document_path().map(str::to_string);
         if let Err(err) = self.workspace.state.set_world_document_path(relative_path) {
             let message = format!("Save As failed: {err}");
             self.workspace.state.report_error(&message, "project");
@@ -158,23 +147,10 @@ impl EditorSession {
     /// The newest command the next undo would revert and the first the next
     /// redo would replay. Recording, undoing or redoing a change, or clearing
     /// the history, changes them.
-    pub fn undo_history_head(
-        &self,
-    ) -> (
-        Option<crate::EditorTransactionId>,
-        Option<crate::EditorTransactionId>,
-    ) {
+    pub fn undo_history_head(&self) -> (Option<crate::EditorTransactionId>, Option<crate::EditorTransactionId>) {
         (
-            self.workspace
-                .state
-                .next_undo_transaction_ids()
-                .first()
-                .copied(),
-            self.workspace
-                .state
-                .next_redo_transaction_ids()
-                .first()
-                .copied(),
+            self.workspace.state.next_undo_transaction_ids().first().copied(),
+            self.workspace.state.next_redo_transaction_ids().first().copied(),
         )
     }
 
@@ -194,15 +170,9 @@ impl EditorSession {
             replay
         });
         if history_replay.is_none() {
-            return EditorCommandResult::no_op(
-                "Nothing to undo.",
-                "history",
-                vec![EditorRefreshHint::Console],
-            );
+            return EditorCommandResult::no_op("Nothing to undo.", "history", vec![EditorRefreshHint::Console]);
         }
-        self.notify_session_lifecycle(crate::package::SessionEvent::HistoryReplayed(
-            history_replay.as_ref(),
-        ));
+        self.notify_session_lifecycle(crate::package::SessionEvent::HistoryReplayed(history_replay.as_ref()));
         self.previews_history_replayed(history_replay.as_ref());
         self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(
@@ -234,15 +204,9 @@ impl EditorSession {
             replay
         });
         if history_replay.is_none() {
-            return EditorCommandResult::no_op(
-                "Nothing to redo.",
-                "history",
-                vec![EditorRefreshHint::Console],
-            );
+            return EditorCommandResult::no_op("Nothing to redo.", "history", vec![EditorRefreshHint::Console]);
         }
-        self.notify_session_lifecycle(crate::package::SessionEvent::HistoryReplayed(
-            history_replay.as_ref(),
-        ));
+        self.notify_session_lifecycle(crate::package::SessionEvent::HistoryReplayed(history_replay.as_ref()));
         self.previews_history_replayed(history_replay.as_ref());
         self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(

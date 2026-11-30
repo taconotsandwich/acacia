@@ -93,9 +93,7 @@ pub mod visible_range;
 
 pub use bounds_int::BoundsInt;
 #[cfg(feature = "physics-2d")]
-pub use collision::{
-    TilemapColliderChild, TilemapColliderState, generate_tilemap_colliders_system,
-};
+pub use collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_colliders_system};
 #[cfg(feature = "render")]
 pub use frame_prep::{
     CollectedTilemap, TilemapInfo, TilemapPreparedFrame, TilemapUploadKeys, prepare_tilemap,
@@ -111,8 +109,7 @@ pub use loader::TilesetLoader;
 pub use navigation::tilemap_navigation_sources_system;
 #[cfg(feature = "render")]
 pub use pipeline::{
-    TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline,
-    info_tiles_bind_group_layout,
+    TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
 };
 #[cfg(feature = "tilemap2d")]
 pub use plugin::TilemapPlugin;
@@ -125,31 +122,25 @@ pub use render_plugin::TilemapRenderPlugin;
 pub use render_resources::{TilemapRenderResources, prepare_tilemap_render_resources_system};
 #[cfg(feature = "render")]
 pub use sort::encode_tilemap_sort_key;
-pub use tile_data::{
-    TileCell, TileData, TileDataDecodeError, TileDataLenMismatch, TileDataLoader,
-    TilemapBoundsError,
-};
+pub use tile_data::{TileCell, TileData, TileDataDecodeError, TileDataLenMismatch, TileDataLoader, TilemapBoundsError};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap::{Projection, Tilemap2D, iso_grid_to_local, iso_local_to_grid};
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation::{
-    AnimationClip, AnimationClipError, TilemapAnimationFrame, TilemapAnimator,
-    tilemap_animator_tick_system,
+    AnimationClip, AnimationClipError, TilemapAnimationFrame, TilemapAnimator, tilemap_animator_tick_system,
 };
 #[cfg(feature = "tilemap2d")]
-pub use tilemap_animation_loader::{
-    AnimationClipLoader, StoredAnimationClip, StoredTilemapAnimationFrame,
-};
+pub use tilemap_animation_loader::{AnimationClipLoader, StoredAnimationClip, StoredTilemapAnimationFrame};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_serde::register_tilemap_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tileset::{
-    StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame,
-    TileCollision, TileDef, TileNavigation, TileNavigationShape, Tileset, canonical_tileset_handle,
+    StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision,
+    TileDef, TileNavigation, TileNavigationShape, Tileset, canonical_tileset_handle,
 };
 #[cfg(feature = "tilemap2d")]
 pub use visible_range::{TileRange, visible_tile_range};
@@ -158,8 +149,7 @@ pub use visible_range::{TileRange, visible_tile_range};
 /// the pipeline can be built without filesystem access (matches the
 /// `SPRITE_SHADER_SRC` convention).
 #[cfg(feature = "shader-authoring")]
-pub const TILEMAP_SHADER_SRC: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/tilemap.wgsl"));
+pub const TILEMAP_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/tilemap.wgsl"));
 
 /// Every WGSL module this crate feeds to wgpu, as statically enumerable
 /// shader variant sets: the single static tilemap shader, with no includes.
@@ -171,8 +161,7 @@ pub const TILEMAP_SHADER_SRC: &str =
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates it to
 /// learn the crate's full shader surface without scanning source.
 #[cfg(feature = "shader-authoring")]
-pub const TILEMAP_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] =
-    &[TILEMAP_VARIANT, TILEMAP_LIT_VARIANT];
+pub const TILEMAP_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[TILEMAP_VARIANT, TILEMAP_LIT_VARIANT];
 
 /// The tilemap shader's variants for a target of display colours.
 #[cfg(feature = "shader-authoring")]

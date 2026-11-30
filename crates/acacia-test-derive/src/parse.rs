@@ -31,10 +31,7 @@ impl Parse for Options {
                 return Err(syn::Error::new_spanned(name, "unknown Acacia test option"));
             }
             if options.iter().any(|(existing, _)| *existing == name) {
-                return Err(syn::Error::new_spanned(
-                    name,
-                    "duplicate Acacia test option",
-                ));
+                return Err(syn::Error::new_spanned(name, "duplicate Acacia test option"));
             }
             options.push((name, value));
             if !input.is_empty() {
@@ -47,23 +44,20 @@ impl Parse for Options {
 
 impl Options {
     pub fn emit(&self) -> TokenStream {
-        let updates = self
-            .0
-            .iter()
-            .map(|(name, value)| match name.to_string().as_str() {
-                "fixture" => quote! {
-                    options.#name = { let value: &str = const { #value }; value.to_owned() };
-                },
-                "tags" | "requires" => {
-                    quote! {
-                        options.#name = {
-                            let values: &[&str] = const { &#value };
-                            values.iter().map(|value| (*value).to_owned()).collect()
-                        };
-                    }
+        let updates = self.0.iter().map(|(name, value)| match name.to_string().as_str() {
+            "fixture" => quote! {
+                options.#name = { let value: &str = const { #value }; value.to_owned() };
+            },
+            "tags" | "requires" => {
+                quote! {
+                    options.#name = {
+                        let values: &[&str] = const { &#value };
+                        values.iter().map(|value| (*value).to_owned()).collect()
+                    };
                 }
-                _ => quote! { options.#name = const { #value }; },
-            });
+            }
+            _ => quote! { options.#name = const { #value }; },
+        });
         quote! { #(#updates)* }
     }
 }
@@ -89,9 +83,7 @@ fn validate_constant(value: &Expr) -> syn::Result<()> {
     match value {
         Expr::Lit(_) | Expr::Path(_) => Ok(()),
         Expr::Paren(value) => validate_constant(&value.expr),
-        Expr::Unary(value) if matches!(value.op, syn::UnOp::Neg(_)) => {
-            validate_constant(&value.expr)
-        }
+        Expr::Unary(value) if matches!(value.op, syn::UnOp::Neg(_)) => validate_constant(&value.expr),
         Expr::Array(value) => value.elems.iter().try_for_each(validate_constant),
         Expr::Reference(value) if value.mutability.is_none() => validate_constant(&value.expr),
         Expr::Call(call)

@@ -67,18 +67,8 @@ impl Viewport {
         self.hovered = None;
     }
 
-    fn focus(
-        &mut self,
-        view: View,
-        event: &UiActionEvent,
-        owner: DockWindow,
-        session: &SessionHandle,
-    ) {
-        if self
-            .focus
-            .as_ref()
-            .is_some_and(|focus| focus.element == event.source())
-        {
+    fn focus(&mut self, view: View, event: &UiActionEvent, owner: DockWindow, session: &SessionHandle) {
+        if self.focus.as_ref().is_some_and(|focus| focus.element == event.source()) {
             return;
         }
         self.release(session);
@@ -116,10 +106,7 @@ impl Viewport {
         // something that takes no focus, such as the tool pill or a
         // hierarchy row, leaves the World View its keys, as in Slint.
         if matches!(event.what(), (UiEventId::Focus, UiEventPhase::Start))
-            && self
-                .focus
-                .as_ref()
-                .is_some_and(|focus| focus.element != event.source())
+            && self.focus.as_ref().is_some_and(|focus| focus.element != event.source())
         {
             self.release(session);
         }
@@ -128,10 +115,7 @@ impl Viewport {
             (UiEventId::Focus, UiEventPhase::End)
                 | (UiEventId::Mount, UiEventPhase::End)
                 | (UiEventId::Press, UiEventPhase::Cancel)
-        ) && self
-            .focus
-            .as_ref()
-            .is_some_and(|focus| focus.element == event.source())
+        ) && self.focus.as_ref().is_some_and(|focus| focus.element == event.source())
         {
             self.release(session);
             return Some(Ok(()));
@@ -144,9 +128,7 @@ impl Viewport {
             return Some(Ok(()));
         }
         match event.what() {
-            (UiEventId::Hover, UiEventPhase::Start) => {
-                self.hovered = Some((view, event.window(), event.source()))
-            }
+            (UiEventId::Hover, UiEventPhase::Start) => self.hovered = Some((view, event.window(), event.source())),
             (UiEventId::Hover, UiEventPhase::End) => self.hovered = None,
             (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start) => {
                 self.focus(view, event, owner?.clone(), session);

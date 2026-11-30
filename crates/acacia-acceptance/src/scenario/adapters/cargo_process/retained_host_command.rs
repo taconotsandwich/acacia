@@ -19,8 +19,8 @@ pub(super) struct RetainedHostCommand {
 impl RetainedHostCommand {
     /// The first `name` executable on `path`, or `None` when no entry holds one.
     pub(super) fn find(name: &'static str, path: &OsStr) -> Result<Option<PathBuf>, String> {
-        let current_directory = std::env::current_dir()
-            .map_err(|error| format!("resolve host PATH for retained {name}: {error}"))?;
+        let current_directory =
+            std::env::current_dir().map_err(|error| format!("resolve host PATH for retained {name}: {error}"))?;
         for directory in std::env::split_paths(path) {
             let directory = if directory.is_absolute() {
                 directory

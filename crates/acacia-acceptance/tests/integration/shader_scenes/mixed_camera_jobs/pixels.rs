@@ -32,10 +32,7 @@ impl Pixel {
                     && (192..=250).contains(&got[0])
                     && got[..3].iter().all(|channel| channel.abs_diff(got[0]) <= 1)
             }
-            Pixel::Is(want) => got
-                .iter()
-                .zip(want)
-                .all(|(got, want)| got.abs_diff(want) <= 1),
+            Pixel::Is(want) => got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
         }
     }
 }

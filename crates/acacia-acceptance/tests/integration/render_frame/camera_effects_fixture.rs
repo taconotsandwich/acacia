@@ -34,12 +34,33 @@ pub(super) fn stage(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
         },
     ];
     let sources = [
-        (RENDERER, "AcaciaRendererAsset3D", format!(
-            "type = \"AcaciaRendererAsset3D\"\nfeature_assets = [\"{DOF}\", \"{BLUR}\", \"{BLOOM}\", \"{AA}\"]\n")),
-        (DOF, "AcaciaDepthOfFieldFeature", "type = \"AcaciaDepthOfFieldFeature\"\nmax_blur_radius = 0.1\n".into()),
-        (BLUR, "AcaciaMotionBlurFeature", "type = \"AcaciaMotionBlurFeature\"\namount = 1.0\nmax_blur_radius = 0.1\nsample_count = 16\n".into()),
-        (BLOOM, "AcaciaBloomFeature", "type = \"AcaciaBloomFeature\"\nenabled = false\n".into()),
-        (AA, "AcaciaAntiAliasingFeature", "type = \"AcaciaAntiAliasingFeature\"\nmode = 0\n".into()),
+        (
+            RENDERER,
+            "AcaciaRendererAsset3D",
+            format!(
+                "type = \"AcaciaRendererAsset3D\"\nfeature_assets = [\"{DOF}\", \"{BLUR}\", \"{BLOOM}\", \"{AA}\"]\n"
+            ),
+        ),
+        (
+            DOF,
+            "AcaciaDepthOfFieldFeature",
+            "type = \"AcaciaDepthOfFieldFeature\"\nmax_blur_radius = 0.1\n".into(),
+        ),
+        (
+            BLUR,
+            "AcaciaMotionBlurFeature",
+            "type = \"AcaciaMotionBlurFeature\"\namount = 1.0\nmax_blur_radius = 0.1\nsample_count = 16\n".into(),
+        ),
+        (
+            BLOOM,
+            "AcaciaBloomFeature",
+            "type = \"AcaciaBloomFeature\"\nenabled = false\n".into(),
+        ),
+        (
+            AA,
+            "AcaciaAntiAliasingFeature",
+            "type = \"AcaciaAntiAliasingFeature\"\nmode = 0\n".into(),
+        ),
     ];
     for (id, type_name, source) in &sources {
         let table: Table = toml::from_str(source).expect("authored renderer asset");
@@ -51,20 +72,12 @@ pub(super) fn stage(root: &Path) -> (PathBuf, Vec<ImportedAsset>) {
     }
     let (project, assets) = stage_project_with(
         root,
-        &[
-            "acacia-rendering",
-            "acacia-rendering3d",
-            "acacia-post",
-            "acacia-window",
-        ],
+        &["acacia-rendering", "acacia-rendering3d", "acacia-post", "acacia-window"],
         assets,
     );
     std::fs::create_dir_all(project.join("assets")).expect("asset sources");
     for (id, _, source) in sources {
-        let asset = assets
-            .iter()
-            .find(|asset| asset.id == id.parse().unwrap())
-            .unwrap();
+        let asset = assets.iter().find(|asset| asset.id == id.parse().unwrap()).unwrap();
         std::fs::write(project.join(source_path(asset)), source).expect("write renderer source");
     }
     (project, assets)
@@ -123,10 +136,6 @@ Material = "{MATERIAL}"
 
 pub(super) fn shows(frame: &[u8]) -> bool {
     let pixels = frame.as_chunks::<4>().0;
-    pixels
-        .iter()
-        .any(|[r, g, b, _]| *r > 100 && *g < 50 && *b < 50)
-        && pixels
-            .iter()
-            .any(|[r, g, b, _]| *b > 100 && *g < 50 && *r < 50)
+    pixels.iter().any(|[r, g, b, _]| *r > 100 && *g < 50 && *b < 50)
+        && pixels.iter().any(|[r, g, b, _]| *b > 100 && *g < 50 && *r < 50)
 }

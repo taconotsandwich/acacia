@@ -46,12 +46,7 @@ fn a_structural_change_evaluates_at_once_off_the_interval() {
                     .set_graph_handle(loaded(graph));
             }
             Change::SkeletonReload => {
-                let skeleton = app
-                    .world
-                    .get::<SkeletonRef>(entity)
-                    .unwrap()
-                    .skeleton
-                    .clone();
+                let skeleton = app.world.get::<SkeletonRef>(entity).unwrap().skeleton.clone();
                 assert!(skeleton.reload_with(skeleton.get().unwrap().as_ref().clone()));
             }
             Change::Restore => saved.restore(&mut app.world).unwrap(),
@@ -66,9 +61,7 @@ fn a_new_animator_evaluates_at_once_then_keeps_its_phase() {
     let (mut app, entity) = cadenced(SceneIds::new(), 2);
     align(&mut app, entity, 4);
     // One frame past the phase.
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(0.0);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.0);
     let expected = [0.1, 0.1, 0.1, 0.28];
     for (dt, expected) in [0.1, 0.05, 0.07, 0.06].into_iter().zip(expected) {
         tick(&mut app, dt, FrameExecution::UpdateOnly);
@@ -109,11 +102,7 @@ fn montage(ids: SceneIds) -> Montage {
 }
 
 fn montage_cursor(app: &App, entity: Entity) -> f32 {
-    app.world
-        .get::<Animator3D>(entity)
-        .unwrap()
-        .montage_instances()["upper"]
-        .cursor
+    app.world.get::<Animator3D>(entity).unwrap().montage_instances()["upper"].cursor
 }
 
 #[test]
@@ -126,13 +115,7 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
         match input {
             Input::Parameter => {
                 let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-                let mut graph = animator
-                    .graph_instance
-                    .graph
-                    .get()
-                    .unwrap()
-                    .as_ref()
-                    .clone();
+                let mut graph = animator.graph_instance.graph.get().unwrap().as_ref().clone();
                 graph.parameter_layout.float_names.insert("rate".into(), 0);
                 graph.parameter_layout.float_defaults.push(1.0);
                 graph.nodes[0] = GraphNode::SampleClip {
@@ -163,9 +146,7 @@ fn a_skipped_input_waits_for_the_next_evaluation_and_covers_its_window() {
                 animator.play_montage(
                     &montage,
                     montage_id,
-                    crate::montage::MontagePlayOptions::new(
-                        crate::montage::SlotReplacement::BlendOut,
-                    ),
+                    crate::montage::MontagePlayOptions::new(crate::montage::SlotReplacement::BlendOut),
                 );
             }
         }
@@ -213,12 +194,7 @@ fn on_demand_frames_continue_until_the_drawn_pose_arrives() {
         renders.push(app.world.resource::<FrameDemand>().take_work().render);
         drawn_x.push(drawn(&app, entity)[0].translation.x);
     }
-    assert_eq!(
-        renders,
-        [
-            true, true, true, true, true, true, true, false, false, false
-        ]
-    );
+    assert_eq!(renders, [true, true, true, true, true, true, true, false, false, false]);
     for (frame, expected) in (2..=6).zip([0.075, 0.05, 0.0375, 0.025, 0.0125]) {
         close(drawn_x[frame], expected);
     }
@@ -240,15 +216,11 @@ fn the_drawn_pose_continues_from_where_it_was_when_an_evaluation_lands() {
         }
         // Between the evaluations at 0.1 and 0.5, the second frame after the
         // later one draws halfway.
-        let [from, to, between] =
-            [&poses[0], &poses[4], &draws[5]].map(|pose| pose[0].translation.x);
+        let [from, to, between] = [&poses[0], &poses[4], &draws[5]].map(|pose| pose[0].translation.x);
         assert!(from < between && between < to, "{from} {between} {to}");
         // Evaluated off the interval, or at the new level's shorter interval.
         let alpha = if level_change {
-            app.world
-                .get_component_mut::<Animator3D>(entity)
-                .unwrap()
-                .lod_level = 1;
+            app.world.get_component_mut::<Animator3D>(entity).unwrap().lod_level = 1;
             0.5
         } else {
             app.world

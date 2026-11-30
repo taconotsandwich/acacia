@@ -22,8 +22,7 @@ use super::{PipelineConfig, RendererContext, merge_pipeline_config_into};
 /// Constructs a concrete [`RenderFeature`] from a feature's authored settings and
 /// the renderer context it is being applied in. The feature id is the registry
 /// key, so it is not an argument here.
-type FeatureConstructor =
-    Box<dyn Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String> + Send + Sync>;
+type FeatureConstructor = Box<dyn Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String> + Send + Sync>;
 
 /// World resource mapping authored feature ids to the constructors that build
 /// their concrete [`RenderFeature`]. Render packages fill it during their plugin
@@ -61,10 +60,7 @@ impl RenderFeatureConstructorRegistry {
     pub fn register(
         &mut self,
         id: &'static str,
-        constructor: impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>
-        + Send
-        + Sync
-        + 'static,
+        constructor: impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String> + Send + Sync + 'static,
     ) {
         self.constructors.insert(id, Box::new(constructor));
     }
@@ -102,10 +98,7 @@ impl RenderFeatureConstructorRegistry {
 /// it was. Errors if the world has no [`RenderPipeline`] or no registry resource.
 /// Returns what [`merge_pipeline_config_into`] reports of the features the
 /// renderer's rendering path draws without, for the caller to show once.
-pub fn apply_authored_pipeline(
-    world: &mut World,
-    config: &PipelineConfig,
-) -> Result<Vec<String>, String> {
+pub fn apply_authored_pipeline(world: &mut World, config: &PipelineConfig) -> Result<Vec<String>, String> {
     let Some(mut pipeline) = world.remove_resource::<RenderPipeline>() else {
         return Err(MISSING_PIPELINE.to_string());
     };
@@ -144,9 +137,7 @@ pub fn compose_camera_renderer(
     if world.get_resource::<CameraRenderers>().is_none() {
         world.insert_resource(CameraRenderers::default());
     }
-    world
-        .resource_mut::<CameraRenderers>()
-        .insert(renderer, pipeline);
+    world.resource_mut::<CameraRenderers>().insert(renderer, pipeline);
     Ok(dropped)
 }
 

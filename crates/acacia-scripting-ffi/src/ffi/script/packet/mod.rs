@@ -20,14 +20,12 @@ use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessV
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::limits::MAX_PACKET_BYTES;
 use acacia_scripting_core::script_packet::wire::{
-    Opcode, OwnerKind, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, read_u16,
-    read_u64,
+    Opcode, OwnerKind, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, read_u16, read_u64,
 };
 use acacia_scripting_core::script_packet::{Revision, RevisionExhausted};
 use acacia_scripting_core::{
     ScriptMutationJournal, ScriptStorageMutation, ScriptStorageMutationObserver,
-    advance_or_join_script_storage_mutation_publication,
-    advance_script_storage_mutation_publication,
+    advance_or_join_script_storage_mutation_publication, advance_script_storage_mutation_publication,
 };
 
 use self::decode::{PacketFailure, PacketResult, decode_request, error_response};
@@ -76,12 +74,7 @@ pub unsafe extern "C" fn acacia_script_exchange(packet_ptr: *mut u8, packet_len:
     };
 
     let response = if response.len() > capacity {
-        error_response(
-            request,
-            PacketStatus::BufferTooSmall,
-            Some(response.len()),
-            "",
-        )
+        error_response(request, PacketStatus::BufferTooSmall, Some(response.len()), "")
     } else {
         response
     };
@@ -111,16 +104,10 @@ fn exchange(packet: &[u8]) -> Result<(PacketHeader, Vec<u8>), (PacketHeader, Pac
         if world.get_resource::<ScriptPacketRevisionStore>().is_none() {
             world.insert_resource(ScriptPacketRevisionStore::default());
         }
-        if world
-            .get_resource::<ScriptStorageMutationObserver>()
-            .is_none()
-        {
+        if world.get_resource::<ScriptStorageMutationObserver>().is_none() {
             install_script_storage_mutation_observer(world);
         }
-        if world
-            .get_resource::<PreparedTransactionRegistry>()
-            .is_none()
-        {
+        if world.get_resource::<PreparedTransactionRegistry>().is_none() {
             world.insert_resource(PreparedTransactionRegistry::default());
         }
         dispatch(&view, world, packet.len())
@@ -135,11 +122,7 @@ fn exchange(packet: &[u8]) -> Result<(PacketHeader, Vec<u8>), (PacketHeader, Pac
     Ok((request, response))
 }
 
-fn dispatch(
-    view: &PacketView<'_>,
-    world: &mut acacia_ecs::World,
-    capacity: usize,
-) -> PacketResult<Vec<u8>> {
+fn dispatch(view: &PacketView<'_>, world: &mut acacia_ecs::World, capacity: usize) -> PacketResult<Vec<u8>> {
     match view.header().opcode {
         Opcode::Fetch => fetch::handle(view, world),
         Opcode::PatchNonReference => patch::handle(view, world),
@@ -170,10 +153,7 @@ pub(super) fn install_script_storage_mutation_observer(world: &mut acacia_ecs::W
     ));
 }
 
-fn evict_removed_script_storage_mutations(
-    world: &mut acacia_ecs::World,
-    mutations: &[ScriptStorageMutation],
-) {
+fn evict_removed_script_storage_mutations(world: &mut acacia_ecs::World, mutations: &[ScriptStorageMutation]) {
     let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() else {
         return;
     };
@@ -190,10 +170,7 @@ fn fallback_request(packet: &[u8]) -> PacketHeader {
         .ok()
         .and_then(|raw| Opcode::try_from(raw).ok())
         .unwrap_or(Opcode::Fetch);
-    let request_id = read_u64(packet, 40)
-        .ok()
-        .filter(|value| *value != 0)
-        .unwrap_or(1);
+    let request_id = read_u64(packet, 40).ok().filter(|value| *value != 0).unwrap_or(1);
     let mut request = PacketHeader::request(opcode, request_id);
     request.transaction_id = read_u64(packet, 48).unwrap_or(0);
     request
@@ -259,11 +236,7 @@ pub(super) fn script_owner_removed(
 }
 
 #[cfg(test)]
-pub(crate) fn seed_script_owner_revision_for_test(
-    world: &mut acacia_ecs::World,
-    entity_bits: u64,
-    type_id: u64,
-) {
+pub(crate) fn seed_script_owner_revision_for_test(world: &mut acacia_ecs::World, entity_bits: u64, type_id: u64) {
     if world.get_resource::<ScriptPacketRevisionStore>().is_none() {
         world.insert_resource(ScriptPacketRevisionStore::default());
     }
@@ -282,11 +255,7 @@ pub(crate) fn seed_script_owner_revision_for_test(
 }
 
 #[cfg(test)]
-pub(crate) fn script_owner_revision_exists_for_test(
-    world: &acacia_ecs::World,
-    entity_bits: u64,
-    type_id: u64,
-) -> bool {
+pub(crate) fn script_owner_revision_exists_for_test(world: &acacia_ecs::World, entity_bits: u64, type_id: u64) -> bool {
     world
         .get_resource::<ScriptPacketRevisionStore>()
         .is_some_and(|revisions| revisions.contains_script_type(entity_bits, type_id))
@@ -304,9 +273,7 @@ pub(super) fn script_entity_removed(
     Ok(revision)
 }
 
-pub(super) fn script_storage_reset(
-    world: &mut acacia_ecs::World,
-) -> Result<Revision, RevisionExhausted> {
+pub(super) fn script_storage_reset(world: &mut acacia_ecs::World) -> Result<Revision, RevisionExhausted> {
     if let Some(revisions) = world.get_resource_mut::<ScriptPacketRevisionStore>() {
         revisions.clear();
     }
@@ -344,8 +311,6 @@ fn advance_storage_epoch(world: &mut acacia_ecs::World) -> Result<Revision, Revi
     advance_or_join_script_storage_mutation_publication(world)
 }
 
-fn advance_packet_mutation_epoch(
-    world: &mut acacia_ecs::World,
-) -> Result<Revision, RevisionExhausted> {
+fn advance_packet_mutation_epoch(world: &mut acacia_ecs::World) -> Result<Revision, RevisionExhausted> {
     advance_script_storage_mutation_publication(world)
 }

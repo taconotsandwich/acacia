@@ -8,9 +8,7 @@ use acacia_audio::{
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveDomain, CurveEditor};
 
-use super::automation::{
-    label_note, new_curve, parse_points, parse_target, points_text, target_text,
-};
+use super::automation::{label_note, new_curve, parse_points, parse_target, points_text, target_text};
 use super::curve::{AutomationDomain, control_points, y_axis};
 use super::parameters::{ParameterForm, parameter_line};
 use crate::curve::{curve_surface, parameter_axis};
@@ -64,10 +62,7 @@ fn form(kind: &str, min: &str, max: &str, default: &str) -> ParameterForm {
 #[test]
 fn the_panels_follow_the_event_panels_and_precede_the_source() {
     crate::initialize_editor_registry();
-    let titles: Vec<&str> = panels_for(EVENT_DATA_TYPE)
-        .iter()
-        .map(|panel| panel.title)
-        .collect();
+    let titles: Vec<&str> = panels_for(EVENT_DATA_TYPE).iter().map(|panel| panel.title).collect();
     let at = |title: &str| titles.iter().position(|known| *known == title).unwrap();
     assert!(at("General") < at("Parameters"));
     assert!(at("Parameters") < at("Automation"));
@@ -80,27 +75,19 @@ fn the_panels_follow_the_event_panels_and_precede_the_source() {
 fn a_continuous_range_holds_at_its_boundaries() {
     assert!(form("continuous", "0", "1", "0").definition().is_ok());
     assert!(form("continuous", "0", "1", "1").definition().is_ok());
-    assert!(
-        form("continuous", "-1.5", "-1.5", "-1.5")
-            .definition()
-            .is_ok()
-    );
+    assert!(form("continuous", "-1.5", "-1.5", "-1.5").definition().is_ok());
     assert!(form("continuous", "0", "1", "1.5").definition().is_err());
     assert!(form("continuous", "0", "1", "-0.5").definition().is_err());
     assert!(form("continuous", "1", "0", "0.5").definition().is_err());
     assert!(form("continuous", "0", "inf", "0").definition().is_err());
     assert!(form("continuous", "NaN", "1", "0").definition().is_err());
-    let refused = form("continuous", "low", "1", "0")
-        .definition()
-        .unwrap_err();
+    let refused = form("continuous", "low", "1", "0").definition().unwrap_err();
     assert!(refused.contains("Minimum 'low'"), "{refused}");
 }
 
 #[test]
 fn a_discrete_range_holds_to_the_ends_of_its_integers() {
-    let widest = form("discrete", "-2147483648", "2147483647", "0")
-        .definition()
-        .unwrap();
+    let widest = form("discrete", "-2147483648", "2147483647", "0").definition().unwrap();
     assert_eq!(
         widest.kind,
         ParameterKind::Discrete {
@@ -109,11 +96,7 @@ fn a_discrete_range_holds_to_the_ends_of_its_integers() {
             default: 0
         }
     );
-    assert!(
-        form("discrete", "0", "2147483648", "0")
-            .definition()
-            .is_err()
-    );
+    assert!(form("discrete", "0", "2147483648", "0").definition().is_err());
     assert!(form("discrete", "0", "4", "2.5").definition().is_err());
     assert!(form("discrete", "0", "4", "5").definition().is_err());
     assert!(form("discrete", "3", "3", "3").definition().is_ok());
@@ -172,21 +155,9 @@ fn labels_that_cannot_be_told_apart_are_refused() {
         form.labels = labels.to_string();
         form.definition()
     };
-    assert!(
-        with_labels("Grass\nGrass", "Grass")
-            .unwrap_err()
-            .contains("twice")
-    );
-    assert!(
-        with_labels("Grass\n\nStone", "Grass")
-            .unwrap_err()
-            .contains("line 2")
-    );
-    assert!(
-        with_labels("Grass\nStone", "Sand")
-            .unwrap_err()
-            .contains("'Sand'")
-    );
+    assert!(with_labels("Grass\nGrass", "Grass").unwrap_err().contains("twice"));
+    assert!(with_labels("Grass\n\nStone", "Grass").unwrap_err().contains("line 2"));
+    assert!(with_labels("Grass\nStone", "Sand").unwrap_err().contains("'Sand'"));
     assert!(with_labels("", "").is_err());
 }
 
@@ -203,16 +174,11 @@ fn scope_and_flags_round_trip() {
         let definition = scoped.definition().unwrap();
         assert_eq!(
             definition.flags,
-            flag | ParameterFlags::READ_ONLY
-                | ParameterFlags::VELOCITY
-                | ParameterFlags::HOLD_ON_STOP
+            flag | ParameterFlags::READ_ONLY | ParameterFlags::VELOCITY | ParameterFlags::HOLD_ON_STOP
         );
         assert_eq!(ParameterForm::of(&definition), scoped);
         let line = parameter_line(&definition);
-        assert!(
-            line.contains(scope) && line.contains("hold_on_stop"),
-            "{line}"
-        );
+        assert!(line.contains(scope) && line.contains("hold_on_stop"), "{line}");
     }
 }
 
@@ -235,20 +201,10 @@ fn every_target_of_an_event_round_trips_through_its_text() {
 
 #[test]
 fn a_target_that_is_not_an_events_is_refused() {
-    for text in [
-        "",
-        "pitch",
-        "volume 1",
-        "effect_param 1",
-        "effect_param a 1",
-    ] {
+    for text in ["", "pitch", "volume 1", "effect_param 1", "effect_param a 1"] {
         assert!(parse_target(text).is_err(), "{text}");
     }
-    assert!(
-        parse_target("effect_param 256 0")
-            .unwrap_err()
-            .contains("Slot")
-    );
+    assert!(parse_target("effect_param 256 0").unwrap_err().contains("Slot"));
     assert!(parse_target("send_level").is_err());
     for text in [
         "bus_volume Music",
@@ -285,11 +241,7 @@ fn the_importer_refuses_what_an_event_cannot_drive() {
     assert!(refused(&unknown).contains("unknown parameter 'surface'"));
 
     let mut layer = event();
-    automate(
-        &mut layer,
-        "Distance",
-        AutomationTarget::LayerVolume { layer: 9 },
-    );
+    automate(&mut layer, "Distance", AutomationTarget::LayerVolume { layer: 9 });
     assert!(refused(&layer).contains("no such layer"));
 
     let mut silent = event();
@@ -352,10 +304,7 @@ fn a_target_the_runtime_would_refuse_while_playing_is_refused_on_import() {
 fn points_round_trip_through_their_text() {
     let points = vec![(0.0, 1.0), (0.1, -0.333), (1000.5, 2.0)];
     assert_eq!(parse_points(&points_text(&points)).unwrap(), points);
-    assert_eq!(
-        parse_points(" 0 : 1 ,1:2 ").unwrap(),
-        vec![(0.0, 1.0), (1.0, 2.0)]
-    );
+    assert_eq!(parse_points(" 0 : 1 ,1:2 ").unwrap(), vec![(0.0, 1.0), (1.0, 2.0)]);
     assert!(parse_points("").is_err());
     assert!(parse_points("0:1, 1").unwrap_err().contains("'1'"));
     assert!(parse_points("a:1").unwrap_err().contains("'a'"));
@@ -416,10 +365,7 @@ fn the_x_axis_of_a_builtin_is_finite_and_a_parameter_may_shadow_it() {
 fn the_y_axis_follows_the_target_and_widens_for_a_point_beyond_it() {
     assert_eq!(y_axis(&AutomationTarget::Volume).range, [0.0, 2.0]);
     assert_eq!(y_axis(&AutomationTarget::PlaybackRate).range, [0.0625, 4.0]);
-    assert_eq!(
-        y_axis(&AutomationTarget::Transposition).range,
-        [-24.0, 24.0]
-    );
+    assert_eq!(y_axis(&AutomationTarget::Transposition).range, [-24.0, 24.0]);
     assert_eq!(y_axis(&AutomationTarget::Transposition).snap, Some(0.5));
 
     let wide = Automation::new(
@@ -494,22 +440,13 @@ fn one_shape_stands_for_the_whole_curve() {
     let domain = AutomationDomain::of(&event(), &automation);
     let mut points = control_points(&automation);
     domain.set_interpolation(&mut points, 1, CurveShape::SCurve);
-    assert!(
-        points
-            .iter()
-            .all(|point| point.interpolation == CurveShape::SCurve)
-    );
+    assert!(points.iter().all(|point| point.interpolation == CurveShape::SCurve));
 }
 
 #[test]
 fn a_gesture_stays_on_the_axes_and_writes_a_curve_the_importer_takes() {
     let mut event = with_parameter(labeled(&["Grass", "Stone", "Sand"]));
-    let automation = Automation::new(
-        "surface",
-        AutomationTarget::Volume,
-        vec![(0.0, 1.0), (2.0, 1.0)],
-    )
-    .unwrap();
+    let automation = Automation::new("surface", AutomationTarget::Volume, vec![(0.0, 1.0), (2.0, 1.0)]).unwrap();
     let domain = AutomationDomain::of(&event, &automation);
     let mut editor = CurveEditor::new(
         curve_surface::<AutomationDomain>().unwrap(),
@@ -566,8 +503,7 @@ fn a_labeled_axis_says_what_its_numbers_stand_for() {
     let event = with_parameter(labeled(&["Grass", "Stone"]));
     let on_labels = Automation::new("surface", AutomationTarget::Volume, vec![(0.0, 1.0)]).unwrap();
     assert_eq!(label_note(&event, &on_labels), "0 = Grass, 1 = Stone");
-    let on_distance =
-        Automation::new("Distance", AutomationTarget::Volume, vec![(0.0, 1.0)]).unwrap();
+    let on_distance = Automation::new("Distance", AutomationTarget::Volume, vec![(0.0, 1.0)]).unwrap();
     assert_eq!(label_note(&event, &on_distance), "");
 }
 
@@ -600,14 +536,8 @@ fn parameters_and_curves_round_trip_through_the_document() {
         event.parameters.push(definition.clone());
         event.automation.push(shaped.clone());
     });
-    assert!(
-        written.starts_with("# Footsteps on every surface."),
-        "{written}"
-    );
-    assert!(
-        written.contains("clip = \"project://assets/step.wav\""),
-        "{written}"
-    );
+    assert!(written.starts_with("# Footsteps on every surface."), "{written}");
+    assert!(written.contains("clip = \"project://assets/step.wav\""), "{written}");
 
     let read: AudioEventDefinition = toml::from_str(&written).unwrap();
     read.validate().unwrap();

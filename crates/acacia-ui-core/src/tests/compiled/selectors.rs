@@ -7,10 +7,7 @@ fn decoded(source: &str) -> CanonicalSelector {
     let bytes = typed_payload::encode("selector", &selector).unwrap();
     let restored = typed_payload::decode::<CanonicalSelector>("selector", &bytes).unwrap();
     assert_eq!(selector, restored);
-    assert_eq!(
-        parse_selector_list(&restored.to_string()).unwrap()[0],
-        restored
-    );
+    assert_eq!(parse_selector_list(&restored.to_string()).unwrap()[0], restored);
     restored
 }
 
@@ -50,10 +47,7 @@ fn serialized_selectors_match_structure_attributes_and_negation() {
     assert!(decoded("li > label:only-child").matches(&tree, label));
     assert!(!decoded("[data-name$='world' s]").matches(&tree, second));
     assert!(!decoded("[data-name*='']").matches(&tree, second));
-    assert_eq!(
-        tree.query_selector("ul > li:nth-child(2) > label"),
-        Some(label)
-    );
+    assert_eq!(tree.query_selector("ul > li:nth-child(2) > label"), Some(label));
     assert_eq!(tree.child_count(list), 3);
     assert!(decoded(":scope > li:not(:scope)").matches_in(&tree, second, list));
     assert!(!decoded(":scope > li").matches_in(&tree, second, second));

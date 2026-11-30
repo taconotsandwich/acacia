@@ -40,10 +40,7 @@ fn a_build_group_runs_side_by_side_after_its_producers() {
     assert_eq!(plan["steps"][0]["group"], "F");
     assert_eq!(plan["steps"][0]["list"], json!(["sh", "list.sh", "first"]));
     let folder = catalog.dir.path().join("state/target/folder");
-    assert_eq!(
-        plan["steps"][0]["folders"],
-        json!([folder.to_str().unwrap()])
-    );
+    assert_eq!(plan["steps"][0]["folders"], json!([folder.to_str().unwrap()]));
     let alone = catalog.run(&["plan", "groups", "--only", "alone", "--json"]);
     let plan: Value = serde_json::from_slice(&alone.stdout).unwrap();
     assert_eq!(plan["steps"][0]["folders"], json!([]));
@@ -60,13 +57,7 @@ fn a_build_group_runs_side_by_side_after_its_producers() {
 fn a_check_removes_the_test_executables_each_group_listed() {
     let catalog = Catalog::new();
     let logs = catalog.root().join("logs");
-    let output = catalog.run(&[
-        "check",
-        "free",
-        "--keep-going",
-        "--log-dir",
-        logs.to_str().unwrap(),
-    ]);
+    let output = catalog.run(&["check", "free", "--keep-going", "--log-dir", logs.to_str().unwrap()]);
     assert_exit(&output, 1);
     assert_step(&output, "free.first", "passed", "");
     assert_step(&output, "free.second", "failed", "exit 1)");
@@ -86,10 +77,7 @@ fn a_check_removes_the_test_executables_each_group_listed() {
         assert!(stdout.contains(&line), "{stdout}");
     }
     assert!(!state.join("target/folder").exists());
-    assert!(
-        stdout.ends_with(", 0 left out for other hosts\n"),
-        "{stdout}"
-    );
+    assert!(stdout.ends_with(", 0 left out for other hosts\n"), "{stdout}");
 
     let debug = catalog.root().join("state/target/debug");
     for gone in ["deps/first-0123", "deps/second-0123", "deps/stale-0123"] {
@@ -135,10 +123,7 @@ fn a_check_removes_the_test_executables_each_group_listed() {
     let stale = log("1.log");
     assert!(
         stale.contains("stopped: cargo started compiling\n")
-            && stale.ends_with(&format!(
-                "removed {}/target/debug/deps/stale-0123\n",
-                state.display()
-            )),
+            && stale.ends_with(&format!("removed {}/target/debug/deps/stale-0123\n", state.display())),
         "{stale}"
     );
 }
@@ -234,10 +219,7 @@ late: made
     for folder in ["a", "b"] {
         let path = catalog.root().join("state/target").join(folder);
         let freed = text
-            .find(&format!(
-                "run-steps: freed build folder {},",
-                path.display()
-            ))
+            .find(&format!("run-steps: freed build folder {},", path.display()))
             .unwrap_or_else(|| panic!("{text}"));
         assert!(late < freed, "{text}");
         assert!(!path.exists(), "{} is left", path.display());
@@ -279,12 +261,7 @@ gone: reader
     assert_eq!(ran(&output), ["built", "reader", "gone"]);
     let order = catalog.state("order").unwrap();
     assert_eq!(order.lines().collect::<Vec<_>>(), ["read", "list first"]);
-    assert!(
-        !catalog
-            .root()
-            .join("state/target/debug/deps/first-0123")
-            .exists()
-    );
+    assert!(!catalog.root().join("state/target/debug/deps/first-0123").exists());
 }
 
 #[test]

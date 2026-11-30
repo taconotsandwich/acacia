@@ -27,16 +27,8 @@ fn layout_labels_print_letters_as_capitals_and_skip_unprintable_keys() {
 
     assert_eq!(labels.label("KeyW"), Some("Z"));
     assert_eq!(labels.label("Digit1"), Some("&"));
-    assert_eq!(
-        labels.label("Minus"),
-        Some("ß"),
-        "SS is not what the key prints"
-    );
-    assert_eq!(
-        labels.label("KeyA"),
-        Some("A"),
-        "a control character is no label"
-    );
+    assert_eq!(labels.label("Minus"), Some("ß"), "SS is not what the key prints");
+    assert_eq!(labels.label("KeyA"), Some("A"), "a control character is no label");
     assert_eq!(labels.label("KeyS"), Some("S"), "nor is nothing");
     assert_eq!(asked.len(), WRITING_SYSTEM_KEYS);
     assert!(!asked.contains(&KeyCode::Space));

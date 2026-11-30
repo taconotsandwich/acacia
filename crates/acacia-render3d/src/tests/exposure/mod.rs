@@ -35,10 +35,7 @@ fn automatic_exposure_adapts_at_the_speed_of_its_direction() {
     let settings = ExposureSettings::default();
     // Brightening at 3 per second for 25 ms closes 1 - e^-0.075 of the gap.
     let brighter = settings.adapted_ev100(Some(0.0), 10.0, 0.025);
-    assert!(
-        close(brighter, 10.0 * (1.0 - (-0.075f32).exp())),
-        "{brighter}"
-    );
+    assert!(close(brighter, 10.0 * (1.0 - (-0.075f32).exp())), "{brighter}");
     // Darkening at 1 per second closes 1 - e^-0.025 of it.
     let darker = settings.adapted_ev100(Some(10.0), 0.0, 0.025);
     assert!(close(darker, 10.0 * (-0.025f32).exp()), "{darker}");
@@ -157,10 +154,7 @@ fn camera_exposure_resolves_its_mode_and_ev100() {
     project_default(&mut world, ExposureMode::Automatic);
     let unmeasured = camera3d_exposure(&world, entity, &camera(None));
     assert_eq!(unmeasured.mode, ExposureMode::Automatic);
-    assert_eq!(
-        unmeasured.ev100, 12.0,
-        "the authored EV100 until it measures"
-    );
+    assert_eq!(unmeasured.ev100, 12.0, "the authored EV100 until it measures");
 
     let mut automatic = AutomaticExposure::default();
     automatic.set(entity, 5.0);
@@ -185,19 +179,13 @@ fn physical_exposure_cuts_the_shutter_to_the_world_frame() {
     physical.shutter_time = 1.0 / 50.0;
     physical.iso = 100.0;
     let at_50 = (2.8f32 * 2.8 * 50.0).log2();
-    assert!(close(
-        camera3d_exposure(&world, entity, &physical).ev100,
-        at_50
-    ));
+    assert!(close(camera3d_exposure(&world, entity, &physical).ev100, at_50));
 
     let mut time = Time::new();
     time.advance_seconds_before_schedule(1.0 / 60.0);
     world.insert_resource(time);
     let at_60 = (2.8f32 * 2.8 * 60.0).log2();
-    assert!(close(
-        camera3d_exposure(&world, entity, &physical).ev100,
-        at_60
-    ));
+    assert!(close(camera3d_exposure(&world, entity, &physical).ev100, at_60));
 
     physical.lens.aperture = 0.0;
     assert_eq!(camera3d_exposure(&world, entity, &physical).ev100, 12.0);
@@ -225,9 +213,7 @@ fn automatic_cameras_adapt_to_what_their_views_metered() {
     world.set_active(inactive, false);
 
     // Without a clock a camera exposes for what it metered at once.
-    adapt_automatic_exposure(&mut world, |camera, _| {
-        (camera != unmeasured).then_some(7.0)
-    });
+    adapt_automatic_exposure(&mut world, |camera, _| (camera != unmeasured).then_some(7.0));
     assert_eq!(adapted(&world, follows), Some(10.0));
     for camera in [unmeasured, fixed, inactive] {
         assert_eq!(adapted(&world, camera), None, "{camera:?}");
@@ -246,11 +232,7 @@ fn automatic_cameras_adapt_to_what_their_views_metered() {
     assert!(close(adapted(&world, follows).unwrap(), darker));
 
     // A camera that stops being Automatic forgets it.
-    world
-        .get_component_mut::<Camera3D>(follows)
-        .unwrap()
-        .exposure
-        .mode = Some(ExposureMode::Physical);
+    world.get_component_mut::<Camera3D>(follows).unwrap().exposure.mode = Some(ExposureMode::Physical);
     adapt_automatic_exposure(&mut world, |_, _| Some(7.0));
     assert_eq!(adapted(&world, follows), None);
 }

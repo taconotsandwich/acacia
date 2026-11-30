@@ -102,14 +102,8 @@ impl RuntimeWorldRootsProjection {
     }
 }
 
-pub fn project_named_3d_node(
-    world: &NodeFile,
-    expected_name: &str,
-) -> Result<RuntimeNode3dProjection, String> {
-    let mut matching = world
-        .nodes
-        .iter()
-        .filter(|node| &*node.name == expected_name);
+pub fn project_named_3d_node(world: &NodeFile, expected_name: &str) -> Result<RuntimeNode3dProjection, String> {
+    let mut matching = world.nodes.iter().filter(|node| &*node.name == expected_name);
     let node = matching
         .next()
         .ok_or_else(|| format!("runtime snapshot has no node named `{expected_name}`"))?;
@@ -145,9 +139,7 @@ pub fn project_named_3d_node(
 pub fn project_complete_node_file(world: &NodeFile) -> Result<RuntimeNodeFileProjection, String> {
     let canonical_public_bytes = serde_json::to_vec(world)
         .map_err(|error| format!("serialize complete runtime NodeFile projection: {error}"))?;
-    Ok(RuntimeNodeFileProjection {
-        canonical_public_bytes,
-    })
+    Ok(RuntimeNodeFileProjection { canonical_public_bytes })
 }
 
 #[must_use]

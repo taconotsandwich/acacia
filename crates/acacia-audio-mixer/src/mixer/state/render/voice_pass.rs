@@ -33,24 +33,14 @@ struct VoiceRenderContext<'a> {
 impl MixerEngine {
     /// Render every active voice in slot order, summing each into its buses
     /// before the next one starts.
-    pub(super) fn render_voice_pass(
-        &mut self,
-        frames: usize,
-        channels: usize,
-        sample_rate: u32,
-        dispatch_sample: u64,
-    ) {
+    pub(super) fn render_voice_pass(&mut self, frames: usize, channels: usize, sample_rate: u32, dispatch_sample: u64) {
         let solo = self.graph.solo;
         let sample_count = frames * channels;
         let listener = self.listeners;
         let speed_of_sound = self.speed_of_sound;
         let max_playback_rate = self.render_limits.max_playback_rate;
-        let paused: [bool; 64] = std::array::from_fn(|i| {
-            self.graph
-                .buses
-                .get(i)
-                .is_some_and(|bus| self.graph.paused(bus.id))
-        });
+        let paused: [bool; 64] =
+            std::array::from_fn(|i| self.graph.buses.get(i).is_some_and(|bus| self.graph.paused(bus.id)));
         let buses = &mut self.graph.buses;
         let profile = &mut self.graph.profile;
         let layout = &self.graph.layout;
@@ -63,9 +53,7 @@ impl MixerEngine {
             render_samples: true,
             frames,
             channels,
-            stereo_pair: (channels == 2)
-                .then(|| self.mix_layout.stereo_pair())
-                .flatten(),
+            stereo_pair: (channels == 2).then(|| self.mix_layout.stereo_pair()).flatten(),
             sample_rate,
             sample_count,
             max_playback_rate,
@@ -79,12 +67,7 @@ impl MixerEngine {
             let Some(voice) = slot.as_mut() else {
                 continue;
             };
-            if voice.preset_pending
-                || voice
-                    .group_start
-                    .as_ref()
-                    .is_some_and(|group| group.sample().is_none())
-            {
+            if voice.preset_pending || voice.group_start.as_ref().is_some_and(|group| group.sample().is_none()) {
                 voice.report(
                     if voice.state == VoiceState::Paused {
                         acacia_audio_voice::voice::monitor::PlaybackState::Paused
@@ -97,10 +80,7 @@ impl MixerEngine {
             }
             let voice_stopwatch = Stopwatch::start();
             let result = {
-                let bus_index = buses
-                    .iter()
-                    .position(|bus| bus.id == voice.bus)
-                    .unwrap_or(0);
+                let bus_index = buses.iter().position(|bus| bus.id == voice.bus).unwrap_or(0);
                 if paused[bus_index] {
                     voice.report(
                         acacia_audio_voice::voice::monitor::PlaybackState::Paused,
@@ -111,18 +91,14 @@ impl MixerEngine {
                 }
                 let state = match voice.state {
                     VoiceState::Paused => acacia_audio_voice::voice::monitor::PlaybackState::Paused,
-                    VoiceState::Stopping => {
-                        acacia_audio_voice::voice::monitor::PlaybackState::Stopping
-                    }
+                    VoiceState::Stopping => acacia_audio_voice::voice::monitor::PlaybackState::Stopping,
                     _ if voice.physical_slot.is_none() => {
                         acacia_audio_voice::voice::monitor::PlaybackState::Virtualized
                     }
                     _ => acacia_audio_voice::voice::monitor::PlaybackState::Playing,
                 };
                 voice.report(state, dispatch_sample);
-                let spatial_state = voice
-                    .physical_slot
-                    .map(|slot| &mut self.spatial_voices[slot]);
+                let spatial_state = voice.physical_slot.map(|slot| &mut self.spatial_voices[slot]);
                 let compensation_tail = self
                     .compensation
                     .as_ref()
@@ -249,10 +225,7 @@ fn mix_rendered_voice(
     }
     if let Some(physical_slot) = voice.physical_slot {
         if windows.engaged() {
-            let bus = buses
-                .iter()
-                .position(|bus| bus.id == voice.bus)
-                .unwrap_or(0);
+            let bus = buses.iter().position(|bus| bus.id == voice.bus).unwrap_or(0);
             let samples = shape.sample_count;
             windows.apply(bus, &mut scratch.processed[..samples], shape.channels);
             let pre_fader = samples.min(scratch.pre_fader.len());
@@ -266,15 +239,7 @@ fn mix_rendered_voice(
                 shape.sample_rate,
             );
         }
-        routing::mix_voice_routes(
-            buses,
-            solo,
-            scratch,
-            voice,
-            physical_slot,
-            shape,
-            compensation,
-        );
+        routing::mix_voice_routes(buses, solo, scratch, voice, physical_slot, shape, compensation);
     } else {
         clear_contribution(voice);
     }
@@ -302,10 +267,7 @@ fn render_voice_to_scratch(
         if ambisonic.output_channels() != shape.channels {
             return VoiceRenderResult::Skipped;
         }
-        ambisonic.configure_occlusion(
-            &voice.paths.occlusion(&voice.listener_occlusion),
-            shape.sample_rate,
-        );
+        ambisonic.configure_occlusion(&voice.paths.occlusion(&voice.listener_occlusion), shape.sample_rate);
         let routed = voice.paths.listeners(listener);
         ambisonic.configure(
             routed.as_ref().unwrap_or(listener),
@@ -352,16 +314,13 @@ fn render_voice_to_scratch(
     };
     let result = if voice.tape.active
         || voice.tape.current != 1.0
-        || voice.modulators.iter().flatten().any(|m| {
-            m.target() == acacia_audio_voice::voice::modulation::ModulationTarget::PlaybackRate
-        }) {
-        playback_rate::render_playback_rate_source(
-            voice,
-            source_shape,
-            listener,
-            speed_of_sound,
-            scratch,
-        )
+        || voice
+            .modulators
+            .iter()
+            .flatten()
+            .any(|m| m.target() == acacia_audio_voice::voice::modulation::ModulationTarget::PlaybackRate)
+    {
+        playback_rate::render_playback_rate_source(voice, source_shape, listener, speed_of_sound, scratch)
     } else {
         source::render_source(voice, source_shape, listener, speed_of_sound, scratch, None)
     };
@@ -384,20 +343,9 @@ fn render_voice_to_scratch(
             .as_mut()
             .expect("prepared soundfield")
             .decode_paths(&scratch.channel_matched, &mut scratch.soundfield_decoded);
-        std::mem::swap(
-            &mut scratch.channel_matched,
-            &mut scratch.soundfield_decoded,
-        );
+        std::mem::swap(&mut scratch.channel_matched, &mut scratch.soundfield_decoded);
     }
-    process_voice(
-        voice,
-        shape,
-        context,
-        scratch,
-        spatial_state,
-        finished,
-        underruns,
-    )
+    process_voice(voice, shape, context, scratch, spatial_state, finished, underruns)
 }
 
 fn process_voice(
@@ -493,9 +441,7 @@ fn process_voice(
         .filter(|frame| *frame <= shape.frames);
     let fade_end = stop_end.into_iter().chain(transition_end).min();
     if let Some(spatial_state) = spatial_state {
-        let reflections = context
-            .reflections
-            .map(|pass| pass.prepare(voice, shape, scratch));
+        let reflections = context.reflections.map(|pass| pass.prepare(voice, shape, scratch));
         apply_voice_gains(voice, shape, listener, scratch, spatial_state);
         if let Some(pass) = reflections {
             pass.mix(voice, shape, listener, scratch);

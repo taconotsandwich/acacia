@@ -7,10 +7,7 @@ use std::{
 
 use acacia_loader::{AssetServer, LocalProvider};
 
-use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
-};
+use super::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources};
 use crate::{ScenarioAdapter, scenario::ScenarioScope};
 
 const RESOURCE_NAME: &str = "asset-server";
@@ -43,10 +40,7 @@ pub struct AssetServerAdapter {
 
 impl fmt::Debug for AssetServerAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let open = self
-            .state
-            .try_borrow()
-            .is_ok_and(|state| state.server.is_some());
+        let open = self.state.try_borrow().is_ok_and(|state| state.server.is_some());
         formatter
             .debug_struct("AssetServerAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -79,9 +73,7 @@ impl AssetServerAdapter {
 
         let mut server = AssetServer::new();
         server.add_provider(provider);
-        let state = Rc::new(RefCell::new(AssetServerState {
-            server: Some(server),
-        }));
+        let state = Rc::new(RefCell::new(AssetServerState { server: Some(server) }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
             let mut state = close_state
@@ -150,9 +142,9 @@ impl ScenarioScope {
             .adapters
             .clone();
         if !declared.contains(&ScenarioAdapter::AssetServer) {
-            return Err(self.installed_adapters.reject(
-                "adapter `asset-server` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `asset-server` was installed but is not declared by the reviewed scenario"));
         }
         if self.asset_server.is_some() {
             return Err(self
@@ -165,15 +157,14 @@ impl ScenarioScope {
                 .reject("asset-server installation requires an installed scenario workspace"));
         };
         let filesystem_root = filesystem_root.to_owned();
-        let adapter =
-            match AssetServerAdapter::install(&filesystem_root, &mut self.cleanup_resources) {
-                Ok(adapter) => adapter,
-                Err(error) => {
-                    let error = format!("install adapter `asset-server`: {error}");
-                    self.installed_adapters.reject(error.clone());
-                    return Err(error);
-                }
-            };
+        let adapter = match AssetServerAdapter::install(&filesystem_root, &mut self.cleanup_resources) {
+            Ok(adapter) => adapter,
+            Err(error) => {
+                let error = format!("install adapter `asset-server`: {error}");
+                self.installed_adapters.reject(error.clone());
+                return Err(error);
+            }
+        };
         self.installed_adapters
             .record(&declared, ScenarioAdapter::AssetServer)?;
         self.asset_server = Some(adapter);

@@ -30,11 +30,7 @@ impl VoiceGraphView {
     /// the last one's values would pass for its successor's.
     pub fn update(&mut self, source: &impl LiveSource) {
         self.status = source.status();
-        self.seen = self
-            .status
-            .is_some()
-            .then(|| source.observation())
-            .flatten();
+        self.seen = self.status.is_some().then(|| source.observation()).flatten();
     }
 
     /// What to show now.

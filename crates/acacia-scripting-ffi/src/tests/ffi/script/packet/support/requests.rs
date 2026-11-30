@@ -114,10 +114,7 @@ pub(crate) fn exchange(world: &mut World, packet: Vec<u8>) -> PacketView<'static
     exchange_with_return(world, packet).1
 }
 
-pub(crate) fn exchange_with_return(
-    world: &mut World,
-    packet: Vec<u8>,
-) -> (u32, PacketView<'static>) {
+pub(crate) fn exchange_with_return(world: &mut World, packet: Vec<u8>) -> (u32, PacketView<'static>) {
     enter_world(world, |_| send_packet(packet)).expect("no world is bound")
 }
 
@@ -130,9 +127,7 @@ pub(crate) fn managed_exchange(packet: Vec<u8>) -> PacketView<'static> {
 fn send_packet(mut packet: Vec<u8>) -> (u32, PacketView<'static>) {
     // SAFETY: `packet` is a live, writable buffer of the passed length for
     // the whole call.
-    let returned = unsafe {
-        acacia_script_exchange(packet.as_mut_ptr(), u32::try_from(packet.len()).unwrap())
-    };
+    let returned = unsafe { acacia_script_exchange(packet.as_mut_ptr(), u32::try_from(packet.len()).unwrap()) };
     let packet = Box::leak(packet.into_boxed_slice());
     let view = PacketView::decode_response(packet).unwrap();
     assert_eq!(returned, u32::from(view.header().status));
@@ -147,11 +142,7 @@ pub(crate) fn owner_bytes(owner: OwnerKey) -> [u8; 48] {
 
 pub(crate) fn response_detail(view: &PacketView<'_>) -> String {
     let header = view.header();
-    view.utf8(
-        header.payload_offset,
-        header.payload_length,
-        "test response detail",
-    )
-    .unwrap_or("")
-    .to_owned()
+    view.utf8(header.payload_offset, header.payload_length, "test response detail")
+        .unwrap_or("")
+        .to_owned()
 }

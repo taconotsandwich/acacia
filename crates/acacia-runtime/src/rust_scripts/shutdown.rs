@@ -3,9 +3,8 @@ use std::sync::Arc;
 use acacia_app::{App, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor};
 use acacia_ecs::{Resource, World};
 use acacia_script_rs::{
-    Callback, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE, NativeScriptRegistry,
-    native_script_application_signal_key, run_native_application_signal,
-    run_native_despawn_teardown,
+    Callback, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE, NativeScriptRegistry, native_script_application_signal_key,
+    run_native_application_signal, run_native_despawn_teardown,
 };
 use acacia_script_time::schedule_sets::NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET;
 
@@ -15,8 +14,7 @@ struct NativeApplicationCursor(ApplicationSignalCursor);
 impl Resource for NativeApplicationCursor {}
 
 pub(super) fn install_application_lifecycle(app: &mut App, registry: Arc<NativeScriptRegistry>) {
-    app.world
-        .insert_resource(NativeApplicationCursor::default());
+    app.world.insert_resource(NativeApplicationCursor::default());
     let signals = Arc::clone(&registry);
     app.schedule.upsert_exclusive_system(
         NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
@@ -53,17 +51,10 @@ fn dispatch_signals(world: &mut World, registry: &NativeScriptRegistry, shutting
 }
 
 fn detach_native_scripts(world: &mut World, registry: &NativeScriptRegistry) -> Result<(), String> {
-    let columns: Vec<_> = registry
-        .iter()
-        .filter_map(|entry| entry.component_type_id())
-        .collect();
+    let columns: Vec<_> = registry.iter().filter_map(|entry| entry.component_type_id()).collect();
     let entities: Vec<_> = world
         .entities()
-        .filter(|&entity| {
-            columns
-                .iter()
-                .any(|&column| world.has_component_by_id(entity, column))
-        })
+        .filter(|&entity| columns.iter().any(|&column| world.has_component_by_id(entity, column)))
         .collect();
     let mut failures = Vec::new();
     for entity in entities {

@@ -1,7 +1,5 @@
 use acacia_editor::{
-    project_capabilities::{
-        navigation_overlay_capability_for_project, render_authoring_capabilities_for_project,
-    },
+    project_capabilities::{navigation_overlay_capability_for_project, render_authoring_capabilities_for_project},
     state::{BuiltinTool, EditorPanelSnapshot},
 };
 use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionHandle};
@@ -106,16 +104,9 @@ pub fn publish(
         "viewport-camera-effects-available",
         view_modes && capabilities.2 && view.0 == 0,
     );
-    let navigation = view_modes
-        && view.0 == 0
-        && navigation_overlay_capability_for_project(root).unwrap_or(false);
+    let navigation = view_modes && view.0 == 0 && navigation_overlay_capability_for_project(root).unwrap_or(false);
     flag(commands, document, "viewport-view-modes", view_modes);
-    flag(
-        commands,
-        document,
-        "viewport-navigation-available",
-        navigation,
-    );
+    flag(commands, document, "viewport-navigation-available", navigation);
     flag(
         commands,
         document,

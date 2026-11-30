@@ -53,17 +53,12 @@ impl Browser {
         let (port, path) = chrome
             .endpoint(profile.path(), LAUNCH_TIMEOUT)
             .expect("browser endpoint");
-        let mut connection =
-            Connection::open(port, &path, LAUNCH_TIMEOUT).expect("connect to browser");
+        let mut connection = Connection::open(port, &path, LAUNCH_TIMEOUT).expect("connect to browser");
         let version = connection
             .command("Browser.getVersion", json!({}), REQUEST_TIMEOUT)
             .expect("browser version");
         let target = connection
-            .command(
-                "Target.createTarget",
-                json!({"url":"about:blank"}),
-                REQUEST_TIMEOUT,
-            )
+            .command("Target.createTarget", json!({"url":"about:blank"}), REQUEST_TIMEOUT)
             .expect("create browser page");
         let attached = connection
             .command(
@@ -72,12 +67,7 @@ impl Browser {
                 REQUEST_TIMEOUT,
             )
             .expect("attach browser page");
-        connection.session = Some(
-            attached["sessionId"]
-                .as_str()
-                .expect("CDP session id")
-                .to_owned(),
-        );
+        connection.session = Some(attached["sessionId"].as_str().expect("CDP session id").to_owned());
         for method in ["Page.enable", "Runtime.enable"] {
             connection
                 .command(method, json!({}), REQUEST_TIMEOUT)
@@ -109,10 +99,7 @@ impl Browser {
         Self {
             connection: RefCell::new(connection),
             chrome,
-            product: version["product"]
-                .as_str()
-                .expect("browser product")
-                .to_owned(),
+            product: version["product"].as_str().expect("browser product").to_owned(),
             evidence: launch.evidence.map(Path::to_path_buf),
             _profile: profile,
         }
@@ -206,27 +193,27 @@ impl Browser {
             .unwrap_or_else(|error| panic!("{method}: {error}"))
     }
     fn try_evaluate(&self, expression: &str) -> Result<Value, String> {
-        let evaluated = self.connection.borrow_mut().command("Runtime.evaluate", json!({"expression":expression,"awaitPromise":true,"returnByValue":true,"userGesture":false}), REQUEST_TIMEOUT)?;
+        let evaluated = self.connection.borrow_mut().command(
+            "Runtime.evaluate",
+            json!({"expression":expression,"awaitPromise":true,"returnByValue":true,"userGesture":false}),
+            REQUEST_TIMEOUT,
+        )?;
         match evaluated.get("exceptionDetails") {
             Some(details) => Err(exception_text(details)),
-            None => Ok(evaluated["result"]
-                .get("value")
-                .cloned()
-                .unwrap_or(Value::Null)),
+            None => Ok(evaluated["result"].get("value").cloned().unwrap_or(Value::Null)),
         }
     }
     fn settle(&self) {
-        let _ =
-            self.connection
-                .borrow_mut()
-                .command("Browser.getVersion", json!({}), SHUTDOWN_TIMEOUT);
+        let _ = self
+            .connection
+            .borrow_mut()
+            .command("Browser.getVersion", json!({}), SHUTDOWN_TIMEOUT);
     }
     fn capture(&self, timeout: Duration) -> Result<Vec<u8>, String> {
-        let result = self.connection.borrow_mut().command(
-            "Page.captureScreenshot",
-            json!({"format":"png"}),
-            timeout,
-        )?;
+        let result =
+            self.connection
+                .borrow_mut()
+                .command("Page.captureScreenshot", json!({"format":"png"}), timeout)?;
         base64::engine::general_purpose::STANDARD
             .decode(result["data"].as_str().ok_or("screenshot has no data")?)
             .map_err(|error| error.to_string())

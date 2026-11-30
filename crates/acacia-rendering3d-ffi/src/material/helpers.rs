@@ -3,8 +3,7 @@ use acacia_gpu::{Handle as GpuHandle, RuntimeTexture};
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_material::{
-    AlphaMode, LitMaterial, MaterialPipelineKind, MaterialStore, PbrMaterial, StylizedMaterial,
-    UnlitMaterial,
+    AlphaMode, LitMaterial, MaterialPipelineKind, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial,
 };
 use acacia_render3d::MaterialId;
 
@@ -43,10 +42,7 @@ pub(super) fn material_base_color(store: &MaterialStore, mat_id: MaterialId) -> 
     None
 }
 
-pub(super) fn material_base_texture(
-    store: &MaterialStore,
-    mat_id: MaterialId,
-) -> Option<Option<AssetId>> {
+pub(super) fn material_base_texture(store: &MaterialStore, mat_id: MaterialId) -> Option<Option<AssetId>> {
     if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
         return Some(mat.albedo_texture.as_ref().map(Handle::id));
     }
@@ -62,10 +58,7 @@ pub(super) fn material_base_texture(
     None
 }
 
-pub(super) fn material_base_runtime_texture(
-    store: &MaterialStore,
-    mat_id: MaterialId,
-) -> Option<Option<u64>> {
+pub(super) fn material_base_runtime_texture(store: &MaterialStore, mat_id: MaterialId) -> Option<Option<u64>> {
     if let Some(mat) = store.get::<UnlitMaterial>(mat_id) {
         return Some(mat.albedo_runtime_texture.map(|texture| texture.to_bits()));
     }
@@ -271,11 +264,7 @@ pub(super) fn stylized_scalar_slot_from_u8(value: u8) -> Option<StylizedScalarSl
     }
 }
 
-pub(super) fn stylized_scalar_slot(
-    store: &MaterialStore,
-    mat_id: MaterialId,
-    slot: StylizedScalarSlot,
-) -> Option<f32> {
+pub(super) fn stylized_scalar_slot(store: &MaterialStore, mat_id: MaterialId, slot: StylizedScalarSlot) -> Option<f32> {
     let mat = store.get::<StylizedMaterial>(mat_id)?;
     Some(match slot {
         StylizedScalarSlot::ShadowStrength => mat.shadow_strength,
@@ -309,11 +298,7 @@ pub(super) fn set_stylized_scalar_slot(
     true
 }
 
-pub(super) fn set_material_base_color(
-    store: &mut MaterialStore,
-    mat_id: MaterialId,
-    color: [f32; 4],
-) -> bool {
+pub(super) fn set_material_base_color(store: &mut MaterialStore, mat_id: MaterialId, color: [f32; 4]) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
         mat.base_color = color;
         return true;
@@ -333,11 +318,7 @@ pub(super) fn set_material_base_color(
     false
 }
 
-pub(super) fn set_material_alpha_mode(
-    store: &mut MaterialStore,
-    mat_id: MaterialId,
-    alpha_mode: AlphaMode,
-) -> bool {
+pub(super) fn set_material_alpha_mode(store: &mut MaterialStore, mat_id: MaterialId, alpha_mode: AlphaMode) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
         mat.alpha_mode = alpha_mode;
         return true;
@@ -373,11 +354,7 @@ pub(super) fn material_tiling(store: &MaterialStore, mat_id: MaterialId) -> Opti
     None
 }
 
-pub(super) fn set_material_tiling(
-    store: &mut MaterialStore,
-    mat_id: MaterialId,
-    tiling: [f32; 2],
-) -> bool {
+pub(super) fn set_material_tiling(store: &mut MaterialStore, mat_id: MaterialId, tiling: [f32; 2]) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
         mat.tiling = tiling;
         return true;
@@ -413,11 +390,7 @@ pub(super) fn material_offset(store: &MaterialStore, mat_id: MaterialId) -> Opti
     None
 }
 
-pub(super) fn set_material_offset(
-    store: &mut MaterialStore,
-    mat_id: MaterialId,
-    offset: [f32; 2],
-) -> bool {
+pub(super) fn set_material_offset(store: &mut MaterialStore, mat_id: MaterialId, offset: [f32; 2]) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
         mat.offset = offset;
         return true;

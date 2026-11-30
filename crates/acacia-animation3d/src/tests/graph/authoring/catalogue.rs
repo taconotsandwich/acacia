@@ -2,8 +2,8 @@
 //! tests see exactly the nodes, ports and defaults an author starts from.
 
 use acacia_graph::{
-    GraphAssetValue, GraphListValue, GraphSchemaProvider, GraphValue, NodeId, NodeKindDescriptor,
-    PortDirection, PropertyDescriptor, VariableId,
+    GraphAssetValue, GraphListValue, GraphSchemaProvider, GraphValue, NodeId, NodeKindDescriptor, PortDirection,
+    PropertyDescriptor, VariableId,
 };
 
 use crate::graph::authoring::{AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema};
@@ -37,18 +37,10 @@ impl KindGraph {
         let mut builder = GraphBuilder::new(asset("catalogue-skeleton"));
         let float = builder.variable("float", Keys::TYPE_FLOAT, Some(GraphValue::F64(0.5)));
         let int = builder.variable("int", Keys::TYPE_INT, Some(GraphValue::I64(0)));
-        let vec3 = builder.variable(
-            "vec3",
-            Keys::TYPE_VEC3,
-            Some(GraphValue::Vec3([0.0, 1.0, 0.0])),
-        );
+        let vec3 = builder.variable("vec3", Keys::TYPE_VEC3, Some(GraphValue::Vec3([0.0, 1.0, 0.0])));
         let node = builder.instantiate(kind);
         let rest_pose = self::kind(Keys::NODE_REST_POSE);
-        for input in kind
-            .ports
-            .iter()
-            .filter(|port| port.direction == PortDirection::Input)
-        {
+        for input in kind.ports.iter().filter(|port| port.direction == PortDirection::Input) {
             let source = builder.instantiate(&rest_pose);
             builder.connect(&source, &node, input.reference.key.as_str(), None);
         }
@@ -107,10 +99,9 @@ impl KindGraph {
             Keys::TYPE_FLOAT_PARAMETER => GraphValue::Variable(self.float),
             Keys::TYPE_INT_PARAMETER => GraphValue::Variable(self.int),
             Keys::TYPE_VEC3_PARAMETER => GraphValue::Variable(self.vec3),
-            Keys::TYPE_CLIP
-            | Keys::TYPE_RETARGET_MAP
-            | Keys::TYPE_MIRROR_MAP
-            | Keys::TYPE_MOTION_DATABASE => typed_asset(value_type),
+            Keys::TYPE_CLIP | Keys::TYPE_RETARGET_MAP | Keys::TYPE_MIRROR_MAP | Keys::TYPE_MOTION_DATABASE => {
+                typed_asset(value_type)
+            }
             Keys::TYPE_FLOAT_LIST => typed_list(Keys::TYPE_FLOAT, vec![GraphValue::F64(0.5)]),
             Keys::TYPE_BONE_LIST => typed_list(Keys::TYPE_BONE, bones(&[1])),
             Keys::TYPE_BLEND_ENTRY_1D_LIST => typed_list(

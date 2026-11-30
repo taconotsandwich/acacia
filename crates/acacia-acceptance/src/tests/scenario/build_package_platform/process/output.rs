@@ -16,7 +16,8 @@ mod tests {
     use crate::ScenarioProcessRegistry;
 
     const HELPER_MODE: &str = "ACACIA_C11_PLATFORM_OUTPUT_HELPER_MODE";
-    const HELPER_FILTER: &str = "scenario::tests::build_package_platform::process::output::tests::platform_worker_descendant_helper";
+    const HELPER_FILTER: &str =
+        "scenario::tests::build_package_platform::process::output::tests::platform_worker_descendant_helper";
 
     #[test]
     fn worker_descendant_leak_fails_after_any_root_exit_while_cleanup_still_drains_it() {
@@ -27,13 +28,7 @@ mod tests {
     fn assert_worker_descendant_leak(root_mode: &str, expected_success: bool) {
         let mut command = Command::new(env::current_exe().unwrap());
         command
-            .args([
-                "--exact",
-                HELPER_FILTER,
-                "--ignored",
-                "--nocapture",
-                "--test-threads=1",
-            ])
+            .args(["--exact", HELPER_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
             .env(HELPER_MODE, root_mode);
         BoundedPipeCapture::configure(&mut command);
         let mut processes = ScenarioProcessRegistry::default();
@@ -42,8 +37,7 @@ mod tests {
             .unwrap();
         let stdout = processes.take_stdout(process).unwrap().unwrap();
         let stderr = processes.take_stderr(process).unwrap().unwrap();
-        let mut capture =
-            BoundedPipeCapture::from_pipes(stdout, stderr, "platform output control").unwrap();
+        let mut capture = BoundedPipeCapture::from_pipes(stdout, stderr, "platform output control").unwrap();
 
         let error = wait_for_worker_exit(
             &mut processes,
@@ -54,19 +48,11 @@ mod tests {
         )
         .expect_err("a worker root must not leave a live descendant");
         assert!(
-            error.contains(&format!(
-                "worker root exited (success={expected_success}, status="
-            )),
+            error.contains(&format!("worker root exited (success={expected_success}, status=")),
             "{error}"
         );
-        assert!(
-            error.contains("while descendant processes remained"),
-            "{error}"
-        );
-        assert!(
-            error.contains("forced containment termination is required"),
-            "{error}"
-        );
+        assert!(error.contains("while descendant processes remained"), "{error}");
+        assert!(error.contains("forced containment termination is required"), "{error}");
         let started = Instant::now();
         drain_worker_processes(&mut processes).unwrap();
         let output = capture.finish("platform output control");
@@ -86,13 +72,7 @@ mod tests {
             Ok(root_mode @ ("root-success" | "root-failure")) => {
                 let fail_root = root_mode == "root-failure";
                 Command::new(env::current_exe().unwrap())
-                    .args([
-                        "--exact",
-                        HELPER_FILTER,
-                        "--ignored",
-                        "--nocapture",
-                        "--test-threads=1",
-                    ])
+                    .args(["--exact", HELPER_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
                     .env(HELPER_MODE, "descendant")
                     .stdin(Stdio::null())
                     .stdout(Stdio::inherit())

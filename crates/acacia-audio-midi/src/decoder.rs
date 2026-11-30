@@ -99,12 +99,7 @@ impl MidiDecoder {
                     continue;
                 }
             }
-            if self
-                .bytes
-                .first()
-                .and_then(|status| super::message::length(*status))
-                == Some(self.bytes.len())
-            {
+            if self.bytes.first().and_then(|status| super::message::length(*status)) == Some(self.bytes.len()) {
                 self.emit(&mut emit);
             }
         }

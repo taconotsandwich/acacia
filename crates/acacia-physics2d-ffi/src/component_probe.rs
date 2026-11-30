@@ -24,9 +24,7 @@ pub(crate) fn exists(
         35 => component_exists!(
             35,
             acacia_physics2d::Rigidbody2D,
-            world
-                .get_component::<acacia_physics2d::Rigidbody2D>(entity)
-                .is_some()
+            world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_some()
         ),
         42 => component_exists!(
             42,
@@ -39,9 +37,7 @@ pub(crate) fn exists(
             43,
             acacia_physics2d::Collider2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Collider2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Collider2D>(entity).as_deref(),
                 Some(acacia_physics2d::Collider2D::Circle { .. })
             )
         ),
@@ -49,9 +45,7 @@ pub(crate) fn exists(
             44,
             acacia_physics2d::Collider2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Collider2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Collider2D>(entity).as_deref(),
                 Some(acacia_physics2d::Collider2D::Box { .. })
             )
         ),
@@ -59,9 +53,7 @@ pub(crate) fn exists(
             45,
             acacia_physics2d::Collider2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Collider2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Collider2D>(entity).as_deref(),
                 Some(acacia_physics2d::Collider2D::Capsule { .. })
             )
         ),
@@ -69,9 +61,7 @@ pub(crate) fn exists(
             46,
             acacia_physics2d::Collider2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Collider2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Collider2D>(entity).as_deref(),
                 Some(acacia_physics2d::Collider2D::Polygon { .. })
             )
         ),
@@ -79,9 +69,7 @@ pub(crate) fn exists(
             47,
             acacia_physics2d::Collider2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Collider2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Collider2D>(entity).as_deref(),
                 Some(acacia_physics2d::Collider2D::Edge { .. })
             )
         ),
@@ -89,9 +77,7 @@ pub(crate) fn exists(
             48,
             acacia_physics2d::Joint2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Joint2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Joint2D>(entity).as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Fixed,
                     ..
@@ -102,9 +88,7 @@ pub(crate) fn exists(
             49,
             acacia_physics2d::Joint2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Joint2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Joint2D>(entity).as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Revolute { .. },
                     ..
@@ -115,9 +99,7 @@ pub(crate) fn exists(
             50,
             acacia_physics2d::Joint2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Joint2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Joint2D>(entity).as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Prismatic { .. },
                     ..
@@ -128,9 +110,7 @@ pub(crate) fn exists(
             51,
             acacia_physics2d::Joint2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Joint2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Joint2D>(entity).as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Distance { .. },
                     ..
@@ -141,9 +121,7 @@ pub(crate) fn exists(
             52,
             acacia_physics2d::Joint2D,
             matches!(
-                world
-                    .get_component::<acacia_physics2d::Joint2D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics2d::Joint2D>(entity).as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Spring { .. },
                     ..

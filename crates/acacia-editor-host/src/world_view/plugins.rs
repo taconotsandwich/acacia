@@ -20,9 +20,7 @@ pub struct ViewportWorldPlugins {
 
 /// Add every linked package's plugins, in their order.
 pub fn add_linked(app: &mut App) {
-    for plugins in
-        in_order(acacia_editor_protocol::editor_registry().entries::<ViewportWorldPlugins>())
-    {
+    for plugins in in_order(acacia_editor_protocol::editor_registry().entries::<ViewportWorldPlugins>()) {
         (plugins.add)(app);
     }
 }

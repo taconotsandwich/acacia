@@ -28,10 +28,7 @@ fn a_duplicate_export_at_link_time_names_the_linked_plugins() {
         "{note}"
     );
 
-    assert_eq!(
-        duplicate_export_note("error: mismatched types", &plugins),
-        ""
-    );
+    assert_eq!(duplicate_export_note("error: mismatched types", &plugins), "");
     assert_eq!(
         duplicate_export_note(linker_error, &plugins[..1]),
         "",
@@ -43,11 +40,7 @@ fn a_duplicate_export_at_link_time_names_the_linked_plugins() {
 fn portable_test_hosts_generate_the_platform_library_and_runtime_services() {
     for (target, kind, file) in [
         (TargetPlatform::Android, "cdylib", "libacacia_runtime.so"),
-        (
-            TargetPlatform::IosSimulator,
-            "staticlib",
-            "libacacia_runtime.a",
-        ),
+        (TargetPlatform::IosSimulator, "staticlib", "libacacia_runtime.a"),
         (TargetPlatform::Web, "cdylib", "acacia_runtime.wasm"),
     ] {
         let text = render_host_cargo_toml(
@@ -70,18 +63,12 @@ fn portable_test_hosts_generate_the_platform_library_and_runtime_services() {
             assert_eq!(profile["lto"].as_str(), Some("fat"));
             assert_eq!(profile["codegen-units"].as_integer(), Some(1));
         }
-        assert_eq!(
-            manifest["profile"]["web-release"]["inherits"].as_str(),
-            Some("release")
-        );
+        assert_eq!(manifest["profile"]["web-release"]["inherits"].as_str(), Some("release"));
         let deps = &manifest["dependencies"];
         let host = deps["acacia-test-host"]["features"].as_array().unwrap();
         assert_eq!(host.contains(&"web".into()), target == TargetPlatform::Web);
         assert_eq!(
-            deps["acacia-test"]["features"]
-                .as_array()
-                .unwrap()
-                .is_empty(),
+            deps["acacia-test"]["features"].as_array().unwrap().is_empty(),
             target == TargetPlatform::Web
         );
         assert!(deps.get("acacia-winit").is_none());
@@ -132,11 +119,7 @@ fn embedded_host_preserves_selected_plugin_features() {
 #[test]
 fn player_test_graph_selects_only_available_services_and_declared_cases() {
     for managed in [false, true] {
-        let mut features = vec![
-            "project-tests".into(),
-            "scripting-rs".into(),
-            "acacia-input".into(),
-        ];
+        let mut features = vec!["project-tests".into(), "scripting-rs".into(), "acacia-input".into()];
         if managed {
             features.push("scripting".into());
         }
@@ -157,14 +140,8 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
         assert!(!host.contains(&"rendering".into()));
         assert!(!host.contains(&"ui".into()));
         assert_eq!(deps["acacia-test"]["features"][0].as_str(), Some("native"));
-        assert_eq!(
-            deps["project_plugin_0"]["features"][0].as_str(),
-            Some("acacia-tests")
-        );
-        assert_eq!(
-            deps["acacia-test-host"]["default-features"].as_bool(),
-            Some(false)
-        );
+        assert_eq!(deps["project_plugin_0"]["features"][0].as_str(), Some("acacia-tests"));
+        assert_eq!(deps["acacia-test-host"]["default-features"].as_bool(), Some(false));
     }
     let shipping = render_host_cargo_toml(
         Path::new("/engine/crates/acacia-runtime"),
@@ -177,11 +154,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
     let shipping: toml::Value = toml::from_str(&shipping).unwrap();
     assert!(shipping["dependencies"].get("acacia-test-host").is_none());
     assert!(shipping["dependencies"].get("acacia-test").is_none());
-    assert!(
-        shipping["dependencies"]["project_plugin_0"]
-            .get("features")
-            .is_none()
-    );
+    assert!(shipping["dependencies"]["project_plugin_0"].get("features").is_none());
     let error = explain_host_error(&[], CliError::Other("managed-only build failed".into()));
     assert!(error.to_string().contains("managed-only build failed"));
 }
@@ -191,14 +164,8 @@ fn embedded_host_layout_tracks_the_build_std_target_requirement() {
     let host_target_dir = Path::new("/project/builds/runtime-host/target");
     let target_triple = "aarch64-apple-darwin";
     let release = BuildReleaseSection::default();
-    let uses_host_default_layout =
-        cargo_uses_host_default_layout(true, BuildProfile::Release, &release);
-    let layout = embedded_host_cargo_layout(
-        host_target_dir,
-        target_triple,
-        "release",
-        uses_host_default_layout,
-    );
+    let uses_host_default_layout = cargo_uses_host_default_layout(true, BuildProfile::Release, &release);
+    let layout = embedded_host_cargo_layout(host_target_dir, target_triple, "release", uses_host_default_layout);
 
     assert!(uses_host_default_layout);
     assert_eq!(layout.cargo_artifact_dir, host_target_dir.join("release"));
@@ -208,14 +175,8 @@ fn embedded_host_layout_tracks_the_build_std_target_requirement() {
         build_std: true,
         ..BuildReleaseSection::default()
     };
-    let uses_host_default_layout =
-        cargo_uses_host_default_layout(true, BuildProfile::Release, &release);
-    let layout = embedded_host_cargo_layout(
-        host_target_dir,
-        target_triple,
-        "release",
-        uses_host_default_layout,
-    );
+    let uses_host_default_layout = cargo_uses_host_default_layout(true, BuildProfile::Release, &release);
+    let layout = embedded_host_cargo_layout(host_target_dir, target_triple, "release", uses_host_default_layout);
 
     assert!(!uses_host_default_layout);
     assert_eq!(
@@ -242,24 +203,14 @@ fn windowed_main_calls_run_native() {
 
 #[test]
 fn headless_main_calls_run_headless_once() {
-    let rs = render_host_main_rs(
-        &[plugin()],
-        &["acacia-core".to_string()],
-        false,
-        TargetPlatform::MacOS,
-    );
+    let rs = render_host_main_rs(&[plugin()], &["acacia-core".to_string()], false, TargetPlatform::MacOS);
     assert!(rs.contains("run_headless_once(boot)"));
     assert!(!rs.contains("run_native("));
 }
 
 #[test]
 fn server_main_runs_the_dedicated_server_loop() {
-    let rs = render_host_main_rs(
-        &[plugin()],
-        &["server".to_string()],
-        true,
-        TargetPlatform::MacOS,
-    );
+    let rs = render_host_main_rs(&[plugin()], &["server".to_string()], true, TargetPlatform::MacOS);
     assert!(rs.contains("run_server(boot)"));
     assert!(!rs.contains("run_headless_once("));
     assert!(!rs.contains("run_native("));
@@ -288,8 +239,7 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
 
 #[test]
 fn host_profiles_preserve_project_customizations() {
-    let profiles =
-        "[profile.dev]\nopt-level = 2\n[profile.release]\nlto = \"thin\"\ncodegen-units = 7\n";
+    let profiles = "[profile.dev]\nopt-level = 2\n[profile.release]\nlto = \"thin\"\ncodegen-units = 7\n";
     let host = render_host_cargo_toml(
         Path::new("/engine/crates/acacia-runtime"),
         &[plugin()],
@@ -377,11 +327,7 @@ fn windows_host_exports_only_for_managed_scripting() {
             .path()
             .join(format!("build-script{}", std::env::consts::EXE_SUFFIX));
         let compiled = std::process::Command::new(&compiler)
-            .args([
-                "--edition=2021",
-                "--crate-name",
-                "embedded_host_build_script",
-            ])
+            .args(["--edition=2021", "--crate-name", "embedded_host_build_script"])
             .arg(directory.path().join("build.rs"))
             .arg("-o")
             .arg(&binary)

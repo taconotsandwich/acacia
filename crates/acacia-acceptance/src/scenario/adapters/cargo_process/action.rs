@@ -15,11 +15,7 @@ pub(in crate::scenario) enum CargoProcessAction {
 }
 
 impl CargoProcessAction {
-    pub(super) fn configure(
-        self,
-        command: &mut Command,
-        filesystem_root: &Path,
-    ) -> Result<(), String> {
+    pub(super) fn configure(self, command: &mut Command, filesystem_root: &Path) -> Result<(), String> {
         let manifest = validated_manifest(filesystem_root)?;
         command
             .args(self.arguments())
@@ -41,24 +37,17 @@ impl CargoProcessAction {
 
 fn validated_manifest(filesystem_root: &Path) -> Result<PathBuf, String> {
     let manifest = filesystem_root.join(MANIFEST_NAME);
-    let metadata = fs::symlink_metadata(&manifest).map_err(|error| {
-        format!(
-            "inspect reviewed Cargo manifest `{}`: {error}",
-            manifest.display()
-        )
-    })?;
+    let metadata = fs::symlink_metadata(&manifest)
+        .map_err(|error| format!("inspect reviewed Cargo manifest `{}`: {error}", manifest.display()))?;
     if !metadata.file_type().is_file() {
         return Err(format!(
             "reviewed Cargo manifest `{}` is not a real file",
             manifest.display()
         ));
     }
-    let canonical = manifest.canonicalize().map_err(|error| {
-        format!(
-            "canonicalize reviewed Cargo manifest `{}`: {error}",
-            manifest.display()
-        )
-    })?;
+    let canonical = manifest
+        .canonicalize()
+        .map_err(|error| format!("canonicalize reviewed Cargo manifest `{}`: {error}", manifest.display()))?;
     if canonical != manifest {
         return Err(format!(
             "reviewed Cargo manifest `{}` is not canonical `{}`",

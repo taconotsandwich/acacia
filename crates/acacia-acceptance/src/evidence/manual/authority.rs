@@ -5,8 +5,8 @@ use acacia_validation::{EvidenceDigest, RunProvenance};
 use crate::{AutomationMode, ExecutionTarget, FixtureIdentity, ReviewedFeatureCorpus};
 
 use super::{
-    ManualScenarioJudgment, reject_disputed_target, require_exact_fixture_inventory,
-    require_nonblank, target_execution_ids,
+    ManualScenarioJudgment, reject_disputed_target, require_exact_fixture_inventory, require_nonblank,
+    target_execution_ids,
 };
 
 #[allow(clippy::too_many_arguments)]
@@ -51,14 +51,8 @@ pub(super) fn validate_payload_inputs(
         .map(|judgment| judgment.execution_id.clone())
         .collect::<Vec<_>>();
     if actual != expected {
-        let expected = expected
-            .iter()
-            .map(ToString::to_string)
-            .collect::<BTreeSet<_>>();
-        let actual = actual
-            .iter()
-            .map(ToString::to_string)
-            .collect::<BTreeSet<_>>();
+        let expected = expected.iter().map(ToString::to_string).collect::<BTreeSet<_>>();
+        let actual = actual.iter().map(ToString::to_string).collect::<BTreeSet<_>>();
         return Err(format!(
             "manual judgments differ from the exact reviewed target inventory; missing={:?}, \
              unexpected={:?}",
@@ -78,19 +72,12 @@ pub(super) fn validate_provenance_authority(
     provenance: &RunProvenance,
 ) -> Result<(), String> {
     if provenance.repository().commit().as_str() != repository_revision {
-        return Err(
-            "manual run provenance repository commit differs from the submission revision"
-                .to_owned(),
-        );
+        return Err("manual run provenance repository commit differs from the submission revision".to_owned());
     }
-    let formal_catalog =
-        crate::qualification::acceptance_catalog_digest(reviewed, repository_revision, target)
-            .map_err(|error| format!("derive manual formal catalog authority: {error}"))?;
+    let formal_catalog = crate::qualification::acceptance_catalog_digest(reviewed, repository_revision, target)
+        .map_err(|error| format!("derive manual formal catalog authority: {error}"))?;
     if provenance.catalog_digest() != &formal_catalog {
-        return Err(
-            "manual run provenance catalog digest differs from the formal target catalog"
-                .to_owned(),
-        );
+        return Err("manual run provenance catalog digest differs from the formal target catalog".to_owned());
     }
     let fixture_digest = crate::fixture_inventory_digest(fixtures)
         .map_err(|error| format!("derive manual fixture authority: {error}"))?;

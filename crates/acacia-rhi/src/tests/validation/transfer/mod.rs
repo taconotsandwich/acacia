@@ -1,8 +1,7 @@
 use crate::{
-    AstcBlock, AstcChannel, BufferDataLayout, BufferTextureCopyView, BufferUsages, CommandPacket,
-    Extent3d, FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, Origin3d,
-    QueryType, RhiError, TextureAspect, TextureCopyView, TextureDescriptor, TextureFormat,
-    TransferCommand, TransferPacket,
+    AstcBlock, AstcChannel, BufferDataLayout, BufferTextureCopyView, BufferUsages, CommandPacket, Extent3d,
+    FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, Origin3d, QueryType, RhiError,
+    TextureAspect, TextureCopyView, TextureDescriptor, TextureFormat, TransferCommand, TransferPacket,
 };
 
 use super::test_support::{TestResolver, copyable_texture};
@@ -19,10 +18,7 @@ fn capabilities() -> GraphicsCapabilities {
 fn transfer(commands: Vec<TransferCommand>) -> CommandPacket {
     CommandPacket {
         label: None,
-        operations: vec![FrameOperation::Transfer(TransferPacket {
-            label: None,
-            commands,
-        })],
+        operations: vec![FrameOperation::Transfer(TransferPacket { label: None, commands })],
     }
 }
 
@@ -191,8 +187,7 @@ fn timestamp_writes_require_timestamp_query_feature() {
     assert!(!reason.contains("TIMESTAMP_QUERY_INSIDE_ENCODERS"));
 
     let mut supported = capabilities();
-    supported.features =
-        GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+    supported.features = GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
     assert!(
         transfer(vec![TransferCommand::WriteTimestamp {
             query_set,
@@ -264,11 +259,7 @@ fn buffer_texture_copies_require_256_byte_rows() {
     let error = reject(&resolver, vec![copy(32)]);
     assert!(error.contains("256-byte row alignment"));
 
-    assert!(
-        transfer(vec![copy(256)])
-            .validate(&capabilities(), &resolver)
-            .is_ok()
-    );
+    assert!(transfer(vec![copy(256)]).validate(&capabilities(), &resolver).is_ok());
 }
 
 #[test]

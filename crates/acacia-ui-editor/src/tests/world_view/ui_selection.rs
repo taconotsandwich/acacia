@@ -4,10 +4,10 @@ use super::*;
 fn preview_click_selects_authored_element_in_overlay_mode() {
     let mut renderer = ContributionView::new(320, 240);
     let entity = renderer.app.world.spawn();
-    renderer.app.world.add_component(
-        entity,
-        screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)),
-    );
+    renderer
+        .app
+        .world
+        .add_component(entity, screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)));
     drive_preview_ui_systems(&mut renderer.app.world);
 
     let (alpha, beta) = {
@@ -28,20 +28,17 @@ fn preview_click_selects_authored_element_in_overlay_mode() {
     );
     // A click on the synthetic root wrapper (no data-acacia-id) selects nothing,
     // matching the outline's empty-space left-click.
-    assert_eq!(
-        renderer.ui_document_element_at_normalized([0.98, 0.98]),
-        None
-    );
+    assert_eq!(renderer.ui_document_element_at_normalized([0.98, 0.98]), None);
 }
 
 #[test]
 fn preview_selection_highlight_matches_layout_rect_in_overlay_mode() {
     let mut renderer = ContributionView::new(320, 240);
     let entity = renderer.app.world.spawn();
-    renderer.app.world.add_component(
-        entity,
-        screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)),
-    );
+    renderer
+        .app
+        .world
+        .add_component(entity, screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)));
     drive_preview_ui_systems(&mut renderer.app.world);
 
     let expected = preview_element_rect(&preview_canvas_state(&renderer.app.world, entity), "beta");
@@ -59,10 +56,10 @@ fn preview_selection_highlight_matches_layout_rect_in_overlay_mode() {
 fn preview_selection_highlight_clears_and_ignores_missing_ids() {
     let mut renderer = ContributionView::new(320, 240);
     let entity = renderer.app.world.spawn();
-    renderer.app.world.add_component(
-        entity,
-        screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)),
-    );
+    renderer
+        .app
+        .world
+        .add_component(entity, screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)));
     drive_preview_ui_systems(&mut renderer.app.world);
 
     // Nothing selected -> no highlight.
@@ -86,10 +83,10 @@ fn preview_selection_highlight_clears_and_ignores_missing_ids() {
 fn preview_selection_highlight_paints_accent_outline_into_draw_list() {
     let mut renderer = ContributionView::new(320, 240);
     let entity = renderer.app.world.spawn();
-    renderer.app.world.add_component(
-        entity,
-        screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)),
-    );
+    renderer
+        .app
+        .world
+        .add_component(entity, screen_space_canvas(loaded_ui_document(PREVIEW_PICK_FIXTURE)));
     renderer.set_ui_selection_highlight(Some("beta".to_string()));
     drive_preview_ui_systems(&mut renderer.app.world);
 

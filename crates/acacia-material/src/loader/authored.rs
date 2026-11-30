@@ -20,10 +20,7 @@ impl AssetLoader for MaterialShaderLoader {
                 "material shader contains a nil WGSL asset reference".to_string(),
             ));
         }
-        if shader.abi_digest == [0; 32]
-            || shader.interface_digest == [0; 32]
-            || shader.descriptor_digest == [0; 32]
-        {
+        if shader.abi_digest == [0; 32] || shader.interface_digest == [0; 32] || shader.descriptor_digest == [0; 32] {
             return Err(AssetError::Deserialize(
                 "material shader contains an empty build digest".to_string(),
             ));

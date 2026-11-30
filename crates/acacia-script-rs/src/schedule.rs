@@ -45,26 +45,17 @@ pub const NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE: Phase = Phase::PostRender;
 
 /// The schedule node key for the native update runner.
 pub const fn native_script_update_key() -> ScheduleNodeKey {
-    ScheduleNodeKey::new(
-        NATIVE_SCRIPT_NODE_NAMESPACE,
-        NATIVE_SCRIPT_UPDATE_NODE_VALUE,
-    )
+    ScheduleNodeKey::new(NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_UPDATE_NODE_VALUE)
 }
 
 /// The schedule node key for the native fixed-update runner.
 pub const fn native_script_fixed_update_key() -> ScheduleNodeKey {
-    ScheduleNodeKey::new(
-        NATIVE_SCRIPT_NODE_NAMESPACE,
-        NATIVE_SCRIPT_FIXED_UPDATE_NODE_VALUE,
-    )
+    ScheduleNodeKey::new(NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_FIXED_UPDATE_NODE_VALUE)
 }
 
 /// The schedule node key for the native late-update runner.
 pub const fn native_script_late_update_key() -> ScheduleNodeKey {
-    ScheduleNodeKey::new(
-        NATIVE_SCRIPT_NODE_NAMESPACE,
-        NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE,
-    )
+    ScheduleNodeKey::new(NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE)
 }
 
 /// The schedule node key for the native application-signal runner.

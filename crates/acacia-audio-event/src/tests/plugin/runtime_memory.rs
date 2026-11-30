@@ -50,12 +50,7 @@ fn refused_control_storage_preserves_the_runtime_and_can_be_retried() {
     ));
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert_eq!(
-        process
-            .as_ref()
-            .unwrap()
-            .handles
-            .runtime_control
-            .current_generation(),
+        process.as_ref().unwrap().handles.runtime_control.current_generation(),
         generation
     );
     memory.set_limit(None, u64::MAX).unwrap();
@@ -95,18 +90,12 @@ fn runtime_and_bank_work_share_the_state_memory_limit() {
         .unwrap();
     assert_eq!(state.memory().usage(category).reserved_bytes, baseline + 64);
     assert!(matches!(
-        handles
-            .runtime_control
-            .memory
-            .reserve(AudioMemoryCategory::Streams, 1),
+        handles.runtime_control.memory.reserve(AudioMemoryCategory::Streams, 1),
         Err(acacia_audio_core::AudioError::MemoryBudget { available: 0, .. })
     ));
     let clip = acacia_audio_core::AudioClip::buffered(Arc::from([0.25; 32]), 48_000, 1, 32, 0.0);
     state.banks().admit([&clip]).unwrap();
-    assert_eq!(
-        handles.runtime_control.memory.samples().resident_bytes(),
-        128
-    );
+    assert_eq!(handles.runtime_control.memory.samples().resident_bytes(), 128);
     drop(state);
     drop(clip);
     assert_eq!(memory.samples().resident_bytes(), 0);
@@ -121,9 +110,7 @@ fn restarting_the_process_generation_keeps_its_memory_owner_and_limits() {
     let memory = AudioMemory::default();
     let mut process = None;
     let first = prepare_process_runtime(&config, Some(memory.clone()), &mut process);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), 1234)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Samples), 1234).unwrap();
     let next = prepare_process_runtime(&config, None, &mut process);
     assert!(next.runtime_control.is_same_runtime(&first.runtime_control));
     assert!(next.runtime_control.memory.is_same(&memory));
@@ -172,11 +159,7 @@ fn refused_process_graph_reset_preserves_generation_output_and_live_commands() {
     let failed = prepare_process_runtime(&config, None, &mut process);
     assert!(failed.output_error.is_some());
     assert!(failed.runtime_control.output_access().is_none());
-    assert!(
-        !failed
-            .runtime_control
-            .is_same_runtime(&first.runtime_control)
-    );
+    assert!(!failed.runtime_control.is_same_runtime(&first.runtime_control));
     assert!(failed.runtime_control.memory.is_same(&memory));
     assert!(
         failed
@@ -194,10 +177,7 @@ fn refused_process_graph_reset_preserves_generation_output_and_live_commands() {
     ));
     assert_eq!(first.runtime_control.current_generation(), first.generation);
     assert_eq!(first.clock.current_samples(), 8);
-    assert!(Arc::ptr_eq(
-        &first.runtime_control.output_access().unwrap(),
-        &access
-    ));
+    assert!(Arc::ptr_eq(&first.runtime_control.output_access().unwrap(), &access));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     drop(failed);
     let mut after = [0.0; 16];
@@ -236,9 +216,7 @@ fn promoting_another_owner_retires_the_previous_process_and_preserves_its_bank_b
     let mut state = AudioState::new(sender, &config);
     let bank = state.banks().create("retained").unwrap();
     let retained = state.memory();
-    retained
-        .set_limit(Some(AudioMemoryCategory::Samples), 1234)
-        .unwrap();
+    retained.set_limit(Some(AudioMemoryCategory::Samples), 1234).unwrap();
     let next = prepare_process_runtime(&config, Some(retained.clone()), &mut process);
     assert!(!next.runtime_control.is_same_runtime(&first.runtime_control));
     assert_ne!(first.runtime_control.current_generation(), first.generation);
@@ -257,10 +235,7 @@ fn promoting_another_owner_retires_the_previous_process_and_preserves_its_bank_b
     assert!(state.memory().is_same(&retained));
     assert!(next.runtime_control.memory.is_same(&retained));
     assert_eq!(
-        state
-            .memory()
-            .usage(Some(AudioMemoryCategory::Samples))
-            .limit_bytes,
+        state.memory().usage(Some(AudioMemoryCategory::Samples)).limit_bytes,
         1234
     );
     close(&mut process);
@@ -298,11 +273,7 @@ fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
     app.add_resource(state);
     app.add_plugin(AudioPlugin::without_output());
 
-    let held = app
-        .world
-        .resource::<AudioState>()
-        .runtime_config()
-        .ambisonic_order;
+    let held = app.world.resource::<AudioState>().runtime_config().ambisonic_order;
     assert_eq!(held, acacia_audio_mixer::schema::output::AmbisonicOrder(3));
     drop(app);
     close(&mut process);

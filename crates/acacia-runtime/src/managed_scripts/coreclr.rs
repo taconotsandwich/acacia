@@ -22,10 +22,7 @@ impl ManagedCoreClrRuntimeResource {
 
 impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
 
-pub(super) fn load_coreclr_scripts(
-    app: &mut App,
-    scripts_dir: &std::path::Path,
-) -> Result<(), String> {
+pub(super) fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) -> Result<(), String> {
     let Some(runtime_config) = coreclr_runtime_config(scripts_dir)? else {
         return Ok(());
     };
@@ -41,13 +38,9 @@ pub(super) fn load_coreclr_scripts(
     let play_lease = claim_coreclr_play_session()
         .map_err(|error| format!("failed to claim CoreCLR managed play ownership: {error}"))?;
     let owner = super::play::begin_managed_play_session()?;
-    app.world
-        .insert_resource(super::play::ManagedPlaySessionOwner(owner));
+    app.world.insert_resource(super::play::ManagedPlaySessionOwner(owner));
     super::play::register_packaged_managed_play_shutdown(app);
-    let host = match shared_coreclr_host(
-        &runtime_config,
-        acacia_script_cs::hosting::abi::ManagedHostKind::Player,
-    ) {
+    let host = match shared_coreclr_host(&runtime_config, acacia_script_cs::hosting::abi::ManagedHostKind::Player) {
         Ok(host) => host,
         Err(error) => {
             super::play::cancel_managed_play_session_start(&mut app.world, owner);
@@ -58,20 +51,15 @@ pub(super) fn load_coreclr_scripts(
         Ok(dispatcher) => dispatcher,
         Err(error) => {
             super::play::cancel_managed_play_session_start(&mut app.world, owner);
-            return Err(format!(
-                "failed to resolve CoreCLR play administration: {error}"
-            ));
+            return Err(format!("failed to resolve CoreCLR play administration: {error}"));
         }
     };
     // The CLR gives the game assembly a load context of its own, with its own
     // copy of the engine, so the plugin hooks come through the game assembly.
     #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
-    if let Err(error) = super::native_plugins::connect_coreclr_plugin_imports(app, host, &assembly)
-    {
+    if let Err(error) = super::native_plugins::connect_coreclr_plugin_imports(app, host, &assembly) {
         super::play::cancel_managed_play_session_start(&mut app.world, owner);
-        return Err(format!(
-            "failed to connect native plugins to CoreCLR scripts: {error}"
-        ));
+        return Err(format!("failed to connect native plugins to CoreCLR scripts: {error}"));
     }
     app.world.insert_resource(play_dispatcher);
     app.world.insert_resource(ManagedCoreClrRuntimeResource {
@@ -84,16 +72,14 @@ pub(super) fn load_coreclr_scripts(
     });
 
     let loaded = acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
-        super::play::activate_managed_play_generation(scope).map_err(|error| {
-            format!("failed to activate CoreCLR managed play generation: {error}")
+        super::play::activate_managed_play_generation(scope)
+            .map_err(|error| format!("failed to activate CoreCLR managed play generation: {error}"))?;
+        host.initialize_project_assembly(&assembly).map_err(|error| {
+            format!(
+                "failed to initialize CoreCLR scripts: {}",
+                managed_bootstrap_detail(error)
+            )
         })?;
-        host.initialize_project_assembly(&assembly)
-            .map_err(|error| {
-                format!(
-                    "failed to initialize CoreCLR scripts: {}",
-                    managed_bootstrap_detail(error)
-                )
-            })?;
         Ok(host.resolve_project_dispatchers(&assembly, &assembly_stem))
     });
     let dispatchers = match loaded {
@@ -124,9 +110,7 @@ pub(super) fn load_coreclr_scripts(
     Ok(())
 }
 
-fn managed_bootstrap_detail(
-    fallback: acacia_script_cs::hosting::runtime::ScriptingError,
-) -> String {
+fn managed_bootstrap_detail(fallback: acacia_script_cs::hosting::runtime::ScriptingError) -> String {
     acacia_script_cs::bootstrap_error::take().unwrap_or_else(|| fallback.to_string())
 }
 
@@ -143,9 +127,7 @@ fn rollback_coreclr_load(world: &mut acacia_ecs::World, error: String) -> String
     }
 }
 
-pub(super) fn coreclr_runtime_config(
-    scripts_dir: &std::path::Path,
-) -> Result<Option<std::path::PathBuf>, String> {
+pub(super) fn coreclr_runtime_config(scripts_dir: &std::path::Path) -> Result<Option<std::path::PathBuf>, String> {
     let files = match std::fs::read_dir(scripts_dir) {
         Ok(files) => files,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),

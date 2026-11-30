@@ -65,16 +65,8 @@ impl PrepareSourceRecord {
             self.expected_graph_revision,
             "PrepareSourceRecord.expected_graph_revision",
         )?;
-        validate_offset_pair(
-            self.patches_offset,
-            self.patch_count,
-            "PrepareSourceRecord.patches",
-        )?;
-        validate_offset_pair(
-            self.nodes_offset,
-            self.node_count,
-            "PrepareSourceRecord.nodes",
-        )?;
+        validate_offset_pair(self.patches_offset, self.patch_count, "PrepareSourceRecord.patches")?;
+        validate_offset_pair(self.nodes_offset, self.node_count, "PrepareSourceRecord.nodes")?;
         validate_offset_pair(
             self.node_fields_offset,
             self.node_field_count,
@@ -128,24 +120,14 @@ impl WireRecord for MutationPatch {
 impl MutationPatch {
     fn validate(&self) -> WireResult<()> {
         validate_nonzero(u64::from(self.field_id), "MutationPatch.field_id")?;
-        validate_known_flags(
-            u64::from(self.flags),
-            u64::from(PATCH_KNOWN_FLAGS),
-            "mutation patch",
-        )?;
-        validate_nonzero(
-            self.expected_field_revision,
-            "MutationPatch.expected_field_revision",
-        )?;
+        validate_known_flags(u64::from(self.flags), u64::from(PATCH_KNOWN_FLAGS), "mutation patch")?;
+        validate_nonzero(self.expected_field_revision, "MutationPatch.expected_field_revision")?;
         validate_offset_pair(
             self.replacement_offset,
             self.replacement_length,
             "MutationPatch.replacement",
         )?;
-        ensure_limit(
-            LimitKind::DynamicFieldBytes,
-            self.replacement_length as usize,
-        )?;
+        ensure_limit(LimitKind::DynamicFieldBytes, self.replacement_length as usize)?;
         Ok(())
     }
 }
@@ -195,10 +177,7 @@ impl WireRecord for AdoptionNode {
 
 impl AdoptionNode {
     fn validate(&self) -> WireResult<()> {
-        validate_nonzero(
-            u64::from(self.local_reference_id),
-            "AdoptionNode.local_reference_id",
-        )?;
+        validate_nonzero(u64::from(self.local_reference_id), "AdoptionNode.local_reference_id")?;
         validate_nonzero(self.concrete_type_id, "AdoptionNode.concrete_type_id")?;
         validate_nonzero(self.expected_layout_id, "AdoptionNode.expected_layout_id")?;
         validate_offset_pair(self.fixed_offset, self.fixed_length, "AdoptionNode.fixed")?;
@@ -247,10 +226,7 @@ impl WireRecord for AdoptionField {
 
 impl AdoptionField {
     fn validate(&self) -> WireResult<()> {
-        validate_nonzero(
-            u64::from(self.local_reference_id),
-            "AdoptionField.local_reference_id",
-        )?;
+        validate_nonzero(u64::from(self.local_reference_id), "AdoptionField.local_reference_id")?;
         validate_nonzero(u64::from(self.field_id), "AdoptionField.field_id")?;
         if self.flags != 0 {
             return Err(WireError::UnknownFlags {
@@ -317,36 +293,24 @@ impl PrepareReceipt {
         }
         ensure_packet_bytes(self.fetch_prepared_required_bytes as usize)?;
         ensure_limit(LimitKind::AdoptedNodes, self.adoption_count as usize)?;
-        ensure_limit(
-            LimitKind::ResolvedReferenceOccurrences,
-            self.retirement_count as usize,
-        )?;
+        ensure_limit(LimitKind::ResolvedReferenceOccurrences, self.retirement_count as usize)?;
         validate_known_flags(
             u64::from(self.flags),
             u64::from(PREPARE_RECEIPT_KNOWN_FLAGS),
             "prepare receipt",
         )?;
-        if self.flags & PREPARE_RECEIPT_FLAG_CREATED_TABLE != 0
-            && self.flags & PREPARE_RECEIPT_FLAG_NO_TABLE != 0
-        {
+        if self.flags & PREPARE_RECEIPT_FLAG_CREATED_TABLE != 0 && self.flags & PREPARE_RECEIPT_FLAG_NO_TABLE != 0 {
             return Err(WireError::InvalidSemantics(
                 "prepare receipt cannot both create and omit a table",
             ));
         }
-        if (self.flags & PREPARE_RECEIPT_FLAG_HAS_RETIREMENTS != 0) != (self.retirement_count != 0)
-        {
+        if (self.flags & PREPARE_RECEIPT_FLAG_HAS_RETIREMENTS != 0) != (self.retirement_count != 0) {
             return Err(WireError::InvalidSemantics(
                 "prepare receipt retirement flag does not match its count",
             ));
         }
-        validate_nonzero(
-            self.expiry_dispatch_serial,
-            "PrepareReceipt.expiry_dispatch_serial",
-        )?;
-        validate_nonzero(
-            self.predicted_owner_revision,
-            "PrepareReceipt.predicted_owner_revision",
-        )?;
+        validate_nonzero(self.expiry_dispatch_serial, "PrepareReceipt.expiry_dispatch_serial")?;
+        validate_nonzero(self.predicted_owner_revision, "PrepareReceipt.predicted_owner_revision")?;
         Ok(())
     }
 }
@@ -406,10 +370,7 @@ impl PreparedPlanHeader {
             "PreparedPlanHeader.retirements",
         )?;
         ensure_limit(LimitKind::AdoptedNodes, self.adoption_count as usize)?;
-        ensure_limit(
-            LimitKind::ResolvedReferenceOccurrences,
-            self.retirement_count as usize,
-        )?;
+        ensure_limit(LimitKind::ResolvedReferenceOccurrences, self.retirement_count as usize)?;
         Ok(())
     }
 }

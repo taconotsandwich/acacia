@@ -82,18 +82,11 @@ pub(in crate::bench) fn verify_artifact(home: &Path, artifact: &Artifact) -> Res
 
 fn verified_files(home: &Path, artifact: &Artifact) -> Result<BTreeMap<String, String>, String> {
     if !valid_identity(&artifact.id) {
-        return Err(format!(
-            "invalid retained artifact identity {:?}",
-            artifact.id
-        ));
+        return Err(format!("invalid retained artifact identity {:?}", artifact.id));
     }
     let directory = artifact.directory.clone();
-    let metadata = fs::symlink_metadata(&directory).map_err(|error| {
-        format!(
-            "retained artifact {} is missing: {error}",
-            directory.display()
-        )
-    })?;
+    let metadata = fs::symlink_metadata(&directory)
+        .map_err(|error| format!("retained artifact {} is missing: {error}", directory.display()))?;
     if !metadata.is_dir() || metadata.file_type().is_symlink() {
         return Err(format!(
             "retained artifact is not a real directory: {}",
@@ -104,10 +97,7 @@ fn verified_files(home: &Path, artifact: &Artifact) -> Result<BTreeMap<String, S
     let links = read_inventory(&directory, "links.json")?;
     let mut expected = objects.clone();
     for (relative, target) in &links {
-        if expected
-            .insert(relative.clone(), format!("symlink:{target}"))
-            .is_some()
-        {
+        if expected.insert(relative.clone(), format!("symlink:{target}")).is_some() {
             return Err(format!(
                 "retained artifact {} input {relative:?} has conflicting kinds",
                 artifact.id
@@ -148,17 +138,12 @@ fn verified_files(home: &Path, artifact: &Artifact) -> Result<BTreeMap<String, S
             ));
         }
         if object_id(&object)? != *id {
-            return Err(format!(
-                "retained artifact {} content object {id} changed",
-                artifact.id
-            ));
+            return Err(format!("retained artifact {} content object {id} changed", artifact.id));
         }
     }
     for program in &artifact.programs {
         if !program.environment.contains_key("ACACIA_BENCH_UNAVAILABLE")
-            && !program
-                .environment
-                .contains_key("ACACIA_BENCH_PREPARATION_FAILED")
+            && !program.environment.contains_key("ACACIA_BENCH_PREPARATION_FAILED")
             && (!program.executable.is_file() || !program.working_directory.is_dir())
         {
             return Err(format!(
@@ -174,12 +159,8 @@ fn verified_files(home: &Path, artifact: &Artifact) -> Result<BTreeMap<String, S
 
 fn read_inventory(directory: &Path, name: &str) -> Result<BTreeMap<String, String>, String> {
     let manifest = directory.join(name);
-    let metadata = fs::symlink_metadata(&manifest).map_err(|error| {
-        format!(
-            "retained artifact inventory {} is missing: {error}",
-            manifest.display()
-        )
-    })?;
+    let metadata = fs::symlink_metadata(&manifest)
+        .map_err(|error| format!("retained artifact inventory {} is missing: {error}", manifest.display()))?;
     if !metadata.is_file() || metadata.file_type().is_symlink() {
         return Err(format!(
             "retained artifact inventory is not a real file: {}",
@@ -189,29 +170,19 @@ fn read_inventory(directory: &Path, name: &str) -> Result<BTreeMap<String, Strin
     storage::read(&manifest)
 }
 
-pub(super) fn store(
-    home: &Path,
-    path: &Path,
-    key: String,
-    artifact: &Artifact,
-) -> Result<(), String> {
-    store_inner(home, path, key, artifact)
-        .map_err(|error| format!("{}: {error}", artifact_context(artifact)))
+pub(super) fn store(home: &Path, path: &Path, key: String, artifact: &Artifact) -> Result<(), String> {
+    store_inner(home, path, key, artifact).map_err(|error| format!("{}: {error}", artifact_context(artifact)))
 }
 
 fn store_inner(home: &Path, path: &Path, key: String, artifact: &Artifact) -> Result<(), String> {
     if !valid_identity(&artifact.id) {
-        return Err(format!(
-            "invalid prepared artifact identity {:?}",
-            artifact.id
-        ));
+        return Err(format!("invalid prepared artifact identity {:?}", artifact.id));
     }
     let directory = artifact.directory.clone();
     let files = inventory(&directory)?;
     let _shared = storage::namespace::reserve_shared(&storage::namespace::global(home))?;
     let objects = storage::namespace::global(home).join("objects");
-    fs::create_dir_all(&objects)
-        .map_err(|error| format!("create object directory {}: {error}", objects.display()))?;
+    fs::create_dir_all(&objects).map_err(|error| format!("create object directory {}: {error}", objects.display()))?;
     let mut regular = BTreeMap::new();
     let mut links = BTreeMap::new();
     for (relative, id) in &files {
@@ -231,10 +202,7 @@ fn store_inner(home: &Path, path: &Path, key: String, artifact: &Artifact) -> Re
                 ));
             }
             Ok(_) => {
-                return Err(format!(
-                    "content object is not a file: {}",
-                    object.display()
-                ));
+                return Err(format!("content object is not a file: {}", object.display()));
             }
             Err(error) if error.kind() == ErrorKind::NotFound => false,
             Err(error) => return Err(format!("inspect {}: {error}", object.display())),
@@ -250,10 +218,7 @@ fn store_inner(home: &Path, path: &Path, key: String, artifact: &Artifact) -> Re
             })?;
             if object_id(&temporary)? != *id {
                 let _ = fs::remove_file(&temporary);
-                return Err(format!(
-                    "prepared input changed while retaining {}",
-                    input.display()
-                ));
+                return Err(format!("prepared input changed while retaining {}", input.display()));
             }
             replace(&temporary, &object)?;
         }
@@ -308,17 +273,13 @@ fn pin_snapshot(source: &Path, destination: &Path) -> Result<(), String> {
         }
         Err(error) if error.kind() == ErrorKind::NotFound => {}
         Err(error) => {
-            return Err(format!(
-                "inspect pinned snapshot {}: {error}",
-                destination.display()
-            ));
+            return Err(format!("inspect pinned snapshot {}: {error}", destination.display()));
         }
     }
     let parent = destination
         .parent()
         .ok_or_else(|| format!("pinned snapshot has no parent: {}", destination.display()))?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("create snapshot directory {}: {error}", parent.display()))?;
+    fs::create_dir_all(parent).map_err(|error| format!("create snapshot directory {}: {error}", parent.display()))?;
     let temporary = parent.join(format!("snapshot-{}.tmp", storage::identity()));
     let result = link_tree(source, &temporary)
         .and_then(|()| matching_snapshot(source, &temporary))
@@ -377,21 +338,14 @@ fn optional_file(path: &Path) -> Result<Option<Vec<u8>>, String> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(format!(
-            "read snapshot inventory {}: {error}",
-            path.display()
-        )),
+        Err(error) => Err(format!("read snapshot inventory {}: {error}", path.display())),
     }
 }
 
 fn link_tree(source: &Path, destination: &Path) -> Result<(), String> {
-    fs::create_dir_all(destination)
-        .map_err(|error| format!("pin {}: {error}", destination.display()))?;
-    for entry in fs::read_dir(source)
-        .map_err(|error| format!("read pinned inputs {}: {error}", source.display()))?
-    {
-        let entry =
-            entry.map_err(|error| format!("read pinned input {}: {error}", source.display()))?;
+    fs::create_dir_all(destination).map_err(|error| format!("pin {}: {error}", destination.display()))?;
+    for entry in fs::read_dir(source).map_err(|error| format!("read pinned inputs {}: {error}", source.display()))? {
+        let entry = entry.map_err(|error| format!("read pinned input {}: {error}", source.display()))?;
         let path = entry.path();
         let output = destination.join(entry.file_name());
         let kind = entry
@@ -400,12 +354,10 @@ fn link_tree(source: &Path, destination: &Path) -> Result<(), String> {
         if kind.is_dir() {
             link_tree(&path, &output)?;
         } else if kind.is_file() {
-            fs::hard_link(&path, &output).map_err(|error| {
-                format!("pin {} as {}: {error}", path.display(), output.display())
-            })?;
+            fs::hard_link(&path, &output)
+                .map_err(|error| format!("pin {} as {}: {error}", path.display(), output.display()))?;
         } else if kind.is_symlink() {
-            let link = fs::read_link(&path)
-                .map_err(|error| format!("read link {}: {error}", path.display()))?;
+            let link = fs::read_link(&path).map_err(|error| format!("read link {}: {error}", path.display()))?;
             #[cfg(unix)]
             std::os::unix::fs::symlink(link, &output)
                 .map_err(|error| format!("pin link {}: {error}", output.display()))?;
@@ -426,8 +378,7 @@ fn link_tree(source: &Path, destination: &Path) -> Result<(), String> {
 fn replace(source: &Path, destination: &Path) -> Result<(), String> {
     #[cfg(windows)]
     if destination.is_file() {
-        fs::remove_file(destination)
-            .map_err(|error| format!("replace {}: {error}", destination.display()))?;
+        fs::remove_file(destination).map_err(|error| format!("replace {}: {error}", destination.display()))?;
     }
     fs::rename(source, destination).map_err(|error| {
         format!(
@@ -453,16 +404,9 @@ fn inventory(directory: &Path) -> Result<BTreeMap<String, String>, String> {
     Ok(files)
 }
 
-fn visit(
-    root: &Path,
-    directory: &Path,
-    files: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    for entry in fs::read_dir(directory)
-        .map_err(|error| format!("inventory {}: {error}", directory.display()))?
-    {
-        let entry = entry
-            .map_err(|error| format!("read inventory entry in {}: {error}", directory.display()))?;
+fn visit(root: &Path, directory: &Path, files: &mut BTreeMap<String, String>) -> Result<(), String> {
+    for entry in fs::read_dir(directory).map_err(|error| format!("inventory {}: {error}", directory.display()))? {
+        let entry = entry.map_err(|error| format!("read inventory entry in {}: {error}", directory.display()))?;
         let path = entry.path();
         let kind = entry
             .file_type()
@@ -492,8 +436,8 @@ fn visit(
             return Err(format!("invalid prepared input path {relative:?}"));
         }
         let value = if kind.is_symlink() {
-            let target = fs::read_link(&path)
-                .map_err(|error| format!("read prepared symlink {}: {error}", path.display()))?;
+            let target =
+                fs::read_link(&path).map_err(|error| format!("read prepared symlink {}: {error}", path.display()))?;
             if target.is_absolute()
                 || target
                     .components()
@@ -507,14 +451,11 @@ fn visit(
             let resolved = path
                 .canonicalize()
                 .map_err(|error| format!("resolve prepared symlink {}: {error}", path.display()))?;
-            let canonical_root = root.canonicalize().map_err(|error| {
-                format!("resolve prepared input root {}: {error}", root.display())
-            })?;
+            let canonical_root = root
+                .canonicalize()
+                .map_err(|error| format!("resolve prepared input root {}: {error}", root.display()))?;
             if !resolved.starts_with(canonical_root) {
-                return Err(format!(
-                    "prepared symlink {} escapes its artifact",
-                    path.display()
-                ));
+                return Err(format!("prepared symlink {} escapes its artifact", path.display()));
             }
             format!(
                 "symlink:{}",
@@ -527,10 +468,7 @@ fn visit(
         } else if kind.is_file() {
             object_id(&path)?
         } else {
-            return Err(format!(
-                "unsupported prepared input kind: {}",
-                path.display()
-            ));
+            return Err(format!("unsupported prepared input kind: {}", path.display()));
         };
         files.insert(relative.into(), value);
     }
@@ -555,12 +493,7 @@ fn object_id(path: &Path) -> Result<String, String> {
         use std::os::unix::fs::PermissionsExt;
         bytes.extend(
             fs::metadata(path)
-                .map_err(|error| {
-                    format!(
-                        "read prepared content permissions {}: {error}",
-                        path.display()
-                    )
-                })?
+                .map_err(|error| format!("read prepared content permissions {}: {error}", path.display()))?
                 .permissions()
                 .mode()
                 .to_le_bytes(),
@@ -570,10 +503,7 @@ fn object_id(path: &Path) -> Result<String, String> {
 }
 
 fn hash(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn artifact_context(artifact: &Artifact) -> String {

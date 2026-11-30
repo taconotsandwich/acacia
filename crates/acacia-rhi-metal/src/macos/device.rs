@@ -1,15 +1,13 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use acacia_rhi::{
-    AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
-    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
-    OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
-    RenderPipelineHandle, RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle,
-    ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities,
-    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor,
-    TextureHandle, TextureViewDescriptor, TextureViewHandle, TimestampReadback, TimestampResults,
-    TransferCounters, VideoDecodeProfile, table::Table,
+    AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutHandle,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferVisit, ComputePipelineDescriptor, ComputePipelineHandle,
+    Fact, ObjectHandle, ObjectKind, OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle,
+    RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle,
+    ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
+    SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor,
+    TextureViewHandle, TimestampReadback, TimestampResults, TransferCounters, VideoDecodeProfile, table::Table,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandQueue, MTLDevice};
@@ -17,8 +15,8 @@ use parking_lot::Mutex;
 
 use super::resources::{
     CommittedCommandBuffer, DeferredObject, NativeBindGroup, NativeBindGroupLayout, NativeBuffer,
-    NativeComputePipeline, NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader,
-    NativeSurface, NativeSurfaceFrame, NativeTexture, NativeTextureView,
+    NativeComputePipeline, NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader, NativeSurface,
+    NativeSurfaceFrame, NativeTexture, NativeTextureView,
 };
 use super::timestamps::{TIMESTAMP_FEATURES, TimestampSupport};
 
@@ -180,10 +178,7 @@ impl RhiDevice for MetalDevice {
         self.serialized(|| self.create_shader_impl(descriptor))
     }
 
-    fn create_bind_group_layout(
-        &self,
-        descriptor: &BindGroupLayoutDescriptor,
-    ) -> RhiResult<BindGroupLayoutHandle> {
+    fn create_bind_group_layout(&self, descriptor: &BindGroupLayoutDescriptor) -> RhiResult<BindGroupLayoutHandle> {
         self.serialized(|| self.create_bind_group_layout_impl(descriptor))
     }
 
@@ -191,17 +186,11 @@ impl RhiDevice for MetalDevice {
         self.serialized(|| self.create_bind_group_impl(descriptor))
     }
 
-    fn create_render_pipeline(
-        &self,
-        descriptor: &RenderPipelineDescriptor,
-    ) -> RhiResult<RenderPipelineHandle> {
+    fn create_render_pipeline(&self, descriptor: &RenderPipelineDescriptor) -> RhiResult<RenderPipelineHandle> {
         self.serialized(|| self.create_render_pipeline_impl(descriptor))
     }
 
-    fn create_compute_pipeline(
-        &self,
-        descriptor: &ComputePipelineDescriptor,
-    ) -> RhiResult<ComputePipelineHandle> {
+    fn create_compute_pipeline(&self, descriptor: &ComputePipelineDescriptor) -> RhiResult<ComputePipelineHandle> {
         self.serialized(|| self.create_compute_pipeline_impl(descriptor))
     }
 
@@ -237,11 +226,7 @@ impl RhiDevice for MetalDevice {
         }
     }
 
-    fn map_buffer<'a>(
-        &'a self,
-        request: BufferReadback,
-        visit: BufferVisit<'a>,
-    ) -> RhiFuture<'a, RhiResult<()>> {
+    fn map_buffer<'a>(&'a self, request: BufferReadback, visit: BufferVisit<'a>) -> RhiFuture<'a, RhiResult<()>> {
         self.map_buffer_impl(request, visit)
     }
 
@@ -265,11 +250,7 @@ impl RhiDevice for MetalDevice {
         self.serialized(|| self.surface_capabilities_impl(surface))
     }
 
-    fn configure_surface(
-        &self,
-        surface: SurfaceHandle,
-        configuration: &SurfaceConfiguration,
-    ) -> RhiResult<()> {
+    fn configure_surface(&self, surface: SurfaceHandle, configuration: &SurfaceConfiguration) -> RhiResult<()> {
         self.serialized(|| self.configure_surface_impl(surface, configuration))
     }
 

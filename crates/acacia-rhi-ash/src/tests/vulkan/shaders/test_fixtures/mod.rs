@@ -1,11 +1,11 @@
 use acacia_rhi::{
-    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
-    ShaderEntryPointId, ShaderStage,
+    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId,
+    ShaderStage,
 };
 
 use crate::{
-    AshBackendAbi, VulkanBindingMap, VulkanBufferBindingRequirement, VulkanEntryPointExtension,
-    VulkanTarget, encode_ash_backend_abi,
+    AshBackendAbi, VulkanBindingMap, VulkanBufferBindingRequirement, VulkanEntryPointExtension, VulkanTarget,
+    encode_ash_backend_abi,
 };
 
 use super::SPIRV_MAGIC;
@@ -346,11 +346,7 @@ fn descriptor(
     interface_digest: [u8; 32],
     words: &[u32],
 ) -> ShaderDescriptor {
-    let payload = words
-        .iter()
-        .copied()
-        .flat_map(u32::to_le_bytes)
-        .collect::<Vec<_>>();
+    let payload = words.iter().copied().flat_map(u32::to_le_bytes).collect::<Vec<_>>();
     let mut abi = abi.clone();
     let reflection_module = naga::front::spv::parse_u8_slice(
         &payload,

@@ -23,10 +23,7 @@ impl FakeControl {
 }
 
 impl ContainmentControl for FakeControl {
-    fn validate_owner(
-        &mut self,
-        _facts: &CompleteDescendantContainmentFacts,
-    ) -> Result<(), String> {
+    fn validate_owner(&mut self, _facts: &CompleteDescendantContainmentFacts) -> Result<(), String> {
         self.owner_validations += 1;
         let stage = if self.owner_validations == 1 {
             "owner-validation"
@@ -53,10 +50,7 @@ impl ContainmentControl for FakeControl {
     }
 }
 
-fn fake_control(
-    fail_on: Option<&'static str>,
-    calls: Rc<RefCell<Vec<&'static str>>>,
-) -> FakeControl {
+fn fake_control(fail_on: Option<&'static str>, calls: Rc<RefCell<Vec<&'static str>>>) -> FakeControl {
     FakeControl {
         fail_on,
         calls,
@@ -76,19 +70,10 @@ fn unix_process_group_runs_the_control_cycle_and_is_available() {
     let ContainmentProbeResult::Available { facts } = result else {
         panic!("Unix process-group containment must be available");
     };
-    assert_eq!(
-        facts.expected(),
-        ProcessContainmentGuarantee::ProcessGroupOnly
-    );
-    assert_eq!(
-        facts.observed(),
-        Some(ProcessContainmentGuarantee::ProcessGroupOnly)
-    );
+    assert_eq!(facts.expected(), ProcessContainmentGuarantee::ProcessGroupOnly);
+    assert_eq!(facts.observed(), Some(ProcessContainmentGuarantee::ProcessGroupOnly));
     assert_eq!(facts.backend(), ProcessContainmentBackend::UnixProcessGroup);
-    assert_eq!(
-        facts.owner_identity(),
-        COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID
-    );
+    assert_eq!(facts.owner_identity(), COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID);
     assert_eq!(
         calls.borrow().as_slice(),
         [
@@ -105,19 +90,15 @@ fn unix_process_group_runs_the_control_cycle_and_is_available() {
 #[test]
 fn unsupported_host_is_typed_unavailable_without_starting_the_control_child() {
     let constructed = Cell::new(false);
-    let result =
-        complete_descendant_containment_probe(None, ProcessContainmentBackend::Unsupported, || {
-            constructed.set(true);
-            fake_control(None, Rc::new(RefCell::new(Vec::new())))
-        });
+    let result = complete_descendant_containment_probe(None, ProcessContainmentBackend::Unsupported, || {
+        constructed.set(true);
+        fake_control(None, Rc::new(RefCell::new(Vec::new())))
+    });
 
     let ContainmentProbeResult::InsufficientGuarantee { facts } = result else {
         panic!("unsupported containment must be insufficient");
     };
-    assert_eq!(
-        facts.expected(),
-        ProcessContainmentGuarantee::CompleteDescendantTree
-    );
+    assert_eq!(facts.expected(), ProcessContainmentGuarantee::CompleteDescendantTree);
     assert_eq!(facts.observed(), None);
     assert_eq!(facts.backend(), ProcessContainmentBackend::Unsupported);
     assert!(!constructed.get());

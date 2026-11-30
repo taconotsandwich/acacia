@@ -54,8 +54,7 @@ fn css_declaration_spans(css: &str, body_range: Range<usize>) -> Vec<CssDeclarat
     let mut declaration_start = body_range.start;
     let mut position = body_range.start;
     while position < body_range.end {
-        let Some((separator, next_position)) =
-            find_next_css_declaration_separator(css, position, body_range.end)
+        let Some((separator, next_position)) = find_next_css_declaration_separator(css, position, body_range.end)
         else {
             break;
         };
@@ -146,11 +145,7 @@ pub(super) fn find_matching_css_close_brace(css: &str, mut position: usize) -> O
     None
 }
 
-fn find_next_css_declaration_separator(
-    css: &str,
-    mut position: usize,
-    end: usize,
-) -> Option<(usize, usize)> {
+fn find_next_css_declaration_separator(css: &str, mut position: usize, end: usize) -> Option<(usize, usize)> {
     let bytes = css.as_bytes();
     let mut quote = None;
     let mut paren_depth = 0usize;

@@ -31,11 +31,7 @@ pub(super) fn validate_audio(
         match packet.read(&mut ictx) {
             Ok(()) if packet.stream() == audio.index => {
                 audio.decoder.send_packet(&packet).map_err(|e| {
-                    crate::stream_error(
-                        "audio",
-                        input_index,
-                        VideoError::Decode(format!("send_packet: {e}")),
-                    )
+                    crate::stream_error("audio", input_index, VideoError::Decode(format!("send_packet: {e}")))
                 })?;
                 drain_audio_frames(&mut audio, deadline)
                     .map_err(|error| crate::stream_error("audio", input_index, error))?;
@@ -53,26 +49,19 @@ pub(super) fn validate_audio(
     }
     crate::check_deadline(deadline, None)?;
 
-    audio.decoder.send_eof().map_err(|e| {
-        crate::stream_error(
-            "audio",
-            input_index,
-            VideoError::Decode(format!("send_eof: {e}")),
-        )
-    })?;
-    drain_audio_frames(&mut audio, deadline)
-        .map_err(|error| crate::stream_error("audio", input_index, error))?;
-    flush_audio_resampler(&mut audio, deadline)
-        .map_err(|error| crate::stream_error("audio", input_index, error))?;
+    audio
+        .decoder
+        .send_eof()
+        .map_err(|e| crate::stream_error("audio", input_index, VideoError::Decode(format!("send_eof: {e}"))))?;
+    drain_audio_frames(&mut audio, deadline).map_err(|error| crate::stream_error("audio", input_index, error))?;
+    flush_audio_resampler(&mut audio, deadline).map_err(|error| crate::stream_error("audio", input_index, error))?;
     Ok(())
 }
 
 /// Build the audio decode state from the best audio stream, if any. Everything
 /// returned owns its state, so the caller can then mutably borrow `ictx` for the
 /// packet loop.
-fn build_audio_validation_state(
-    ictx: &ff::format::context::Input,
-) -> Result<Option<AudioValidationState>, VideoError> {
+fn build_audio_validation_state(ictx: &ff::format::context::Input) -> Result<Option<AudioValidationState>, VideoError> {
     let Some(stream) = ictx.streams().best(ff::media::Type::Audio) else {
         return Ok(None);
     };
@@ -80,18 +69,10 @@ fn build_audio_validation_state(
     let params = stream.parameters();
     let codec = params.id();
     let decoder = ff::codec::context::Context::from_parameters(params)
-        .map_err(|e| {
-            crate::stream_error(
-                "audio",
-                index,
-                VideoError::Decode(format!("codec context: {e}")),
-            )
-        })?
+        .map_err(|e| crate::stream_error("audio", index, VideoError::Decode(format!("codec context: {e}"))))?
         .decoder()
         .audio()
-        .map_err(|error| {
-            crate::input_decoder_open_error("audio", index, codec, "open decoder", error)
-        })?;
+        .map_err(|error| crate::input_decoder_open_error("audio", index, codec, "open decoder", error))?;
 
     let sample_rate = decoder.rate();
     let channels = decoder.channels();
@@ -118,13 +99,7 @@ fn build_audio_validation_state(
         layout,
         sample_rate,
     )
-    .map_err(|e| {
-        crate::stream_error(
-            "audio",
-            index,
-            VideoError::Decode(format!("resampler: {e}")),
-        )
-    })?;
+    .map_err(|e| crate::stream_error("audio", index, VideoError::Decode(format!("resampler: {e}"))))?;
 
     Ok(Some(AudioValidationState {
         index,
@@ -136,10 +111,7 @@ fn build_audio_validation_state(
 
 /// Drain every currently-decodable audio frame, resampling each to interleaved
 /// f32 and discarding it after its layout has been validated.
-fn drain_audio_frames(
-    audio: &mut AudioValidationState,
-    deadline: Option<Instant>,
-) -> Result<(), VideoError> {
+fn drain_audio_frames(audio: &mut AudioValidationState, deadline: Option<Instant>) -> Result<(), VideoError> {
     let mut decoded = ff::frame::Audio::empty();
     loop {
         crate::check_deadline(deadline, None)?;
@@ -159,10 +131,7 @@ fn drain_audio_frames(
     Ok(())
 }
 
-fn flush_audio_resampler(
-    audio: &mut AudioValidationState,
-    deadline: Option<Instant>,
-) -> Result<(), VideoError> {
+fn flush_audio_resampler(audio: &mut AudioValidationState, deadline: Option<Instant>) -> Result<(), VideoError> {
     while let Some(delay) = audio.resampler.delay() {
         crate::check_deadline(deadline, None)?;
         let output = *audio.resampler.output();
@@ -181,10 +150,7 @@ fn flush_audio_resampler(
     Ok(())
 }
 
-fn validate_audio_output(
-    audio: &AudioValidationState,
-    out: &ff::frame::Audio,
-) -> Result<(), VideoError> {
+fn validate_audio_output(audio: &AudioValidationState, out: &ff::frame::Audio) -> Result<(), VideoError> {
     if out.samples() == 0 {
         return Ok(());
     }
@@ -223,13 +189,7 @@ pub(super) fn probe_audio_metadata(
         .decoder()
         .audio()
         .map_err(|error| {
-            crate::input_decoder_open_error(
-                "audio",
-                stream.index(),
-                codec_id,
-                "open metadata decoder",
-                error,
-            )
+            crate::input_decoder_open_error("audio", stream.index(), codec_id, "open metadata decoder", error)
         })?;
     let sample_rate = decoder.rate();
     let channels = decoder.channels();

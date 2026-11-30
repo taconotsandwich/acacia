@@ -1,7 +1,5 @@
 use super::*;
-use acacia_gpu::{
-    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureStore, TextureUsages,
-};
+use acacia_gpu::{TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureStore, TextureUsages};
 
 #[derive(Default)]
 pub(crate) struct LocalShadowMaps {
@@ -14,12 +12,7 @@ pub(crate) struct LocalShadowMaps {
 impl Resource for LocalShadowMaps {}
 
 impl LocalShadowMaps {
-    pub(super) fn ensure(
-        &mut self,
-        gpu: &GpuDevice,
-        textures: &mut TextureStore,
-        config: &ShadowConfig,
-    ) {
+    pub(super) fn ensure(&mut self, gpu: &GpuDevice, textures: &mut TextureStore, config: &ShadowConfig) {
         Self::resize(
             gpu,
             textures,

@@ -8,13 +8,10 @@ fn load_parent_two_ways(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.execute_reviewed_asset_when());
 }
 
-#[cucumber::then(
-    "each exact graph, payload, handle-state, and dependency projection matches the reviewed projection"
-)]
+#[cucumber::then("each exact graph, payload, handle-state, and dependency projection matches the reviewed projection")]
 fn exact_asset_projection(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(
-        world
-            .record_reviewed_asset_then(acacia_acceptance::ReviewedAssetAssertion::GraphProjection),
+        world.record_reviewed_asset_then(acacia_acceptance::ReviewedAssetAssertion::GraphProjection),
     );
 }
 
@@ -42,16 +39,16 @@ fn reload_catalogued_sound(world: &mut acacia_acceptance::AcceptanceWorld) {
 
 #[cucumber::then("its handle remains loaded with the exact payload b:new")]
 fn reloaded_sound_payload(world: &mut acacia_acceptance::AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_asset_then(
-        acacia_acceptance::ReviewedAssetAssertion::ReloadSelectionState,
-    ));
+    crate::steps::require_reviewed_step(
+        world.record_reviewed_asset_then(acacia_acceptance::ReviewedAssetAssertion::ReloadSelectionState),
+    );
 }
 
 #[cucumber::then("exactly 1 Reloaded event and 0 ReloadFailed events are observed")]
 fn successful_reload_events(world: &mut acacia_acceptance::AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_asset_then(
-        acacia_acceptance::ReviewedAssetAssertion::ReloadSelectionEvents,
-    ));
+    crate::steps::require_reviewed_step(
+        world.record_reviewed_asset_then(acacia_acceptance::ReviewedAssetAssertion::ReloadSelectionEvents),
+    );
 }
 
 #[cucumber::given("a loaded Text containing old")]
@@ -66,23 +63,21 @@ fn incompatible_reload(world: &mut acacia_acceptance::AcceptanceWorld) {
 
 #[cucumber::then("the typed mismatch names the asset, Text, and the incompatible replacement type")]
 fn typed_reload_mismatch(world: &mut acacia_acceptance::AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_asset_then(
-        acacia_acceptance::ReviewedAssetAssertion::ReloadFailureMismatch,
-    ));
+    crate::steps::require_reviewed_step(
+        world.record_reviewed_asset_then(acacia_acceptance::ReviewedAssetAssertion::ReloadFailureMismatch),
+    );
 }
 
 #[cucumber::then("the original handle remains loaded with old")]
 fn original_asset_preserved(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(
-        world.record_reviewed_asset_then(
-            acacia_acceptance::ReviewedAssetAssertion::ReloadFailureState,
-        ),
+        world.record_reviewed_asset_then(acacia_acceptance::ReviewedAssetAssertion::ReloadFailureState),
     );
 }
 
 #[cucumber::then("exactly 1 ReloadFailed event and 0 Reloaded events are observed")]
 fn failed_reload_events(world: &mut acacia_acceptance::AcceptanceWorld) {
-    crate::steps::require_reviewed_step(world.record_reviewed_asset_then(
-        acacia_acceptance::ReviewedAssetAssertion::ReloadFailureEvents,
-    ));
+    crate::steps::require_reviewed_step(
+        world.record_reviewed_asset_then(acacia_acceptance::ReviewedAssetAssertion::ReloadFailureEvents),
+    );
 }

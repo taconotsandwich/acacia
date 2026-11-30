@@ -38,10 +38,9 @@ use acacia_shader_groups::CrateRegistry;
 
 pub use acacia_shader::ComposedVariant;
 pub use emit::{
-    BindingArraySize, BindingType, EmissionError, EmissionFailure, EmissionReport, EmitTarget,
-    EmittedArtifact, EmittedEntryPoint, EntryPointStage, ReflectedBinding, ReflectedEntryPoint,
-    ReflectedGroup, StorageTextureAccess, TextureSampleType, TextureViewDimension,
-    VariantReflection, emit_registries, write_artifact_tree,
+    BindingArraySize, BindingType, EmissionError, EmissionFailure, EmissionReport, EmitTarget, EmittedArtifact,
+    EmittedEntryPoint, EntryPointStage, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup, StorageTextureAccess,
+    TextureSampleType, TextureViewDimension, VariantReflection, emit_registries, write_artifact_tree,
 };
 pub use package::{
     BuiltProjectShader, EntryMetadata, PreparedVariant, ShaderBackend, ShaderLibraryBuildError,

@@ -77,24 +77,12 @@ fn manual_render_continues_through_a_physical_output_interruption() {
     }
     assert_eq!(
         control.world.resource::<AudioState>().render(100).unwrap(),
-        interrupted
-            .world
-            .resource::<AudioState>()
-            .render(100)
-            .unwrap(),
+        interrupted.world.resource::<AudioState>().render(100).unwrap(),
     );
     let clock = interrupted.world.resource::<AudioClock>().0.clone();
-    acacia_audio_io::session::Session::for_clock(&clock)
-        .interrupted(acacia_audio_io::AudioSessionReason::Interruption);
-    let rendered = interrupted
-        .world
-        .resource::<AudioState>()
-        .render(200)
-        .unwrap();
-    assert_eq!(
-        rendered,
-        control.world.resource::<AudioState>().render(200).unwrap()
-    );
+    acacia_audio_io::session::Session::for_clock(&clock).interrupted(acacia_audio_io::AudioSessionReason::Interruption);
+    let rendered = interrupted.world.resource::<AudioState>().render(200).unwrap();
+    assert_eq!(rendered, control.world.resource::<AudioState>().render(200).unwrap());
     assert_eq!(clock.current_samples(), 300);
     assert!(
         acacia_audio_io::session::Session::for_clock(&clock)
@@ -104,11 +92,7 @@ fn manual_render_continues_through_a_physical_output_interruption() {
     resume(&acacia_audio_io::session::Session::for_clock(&clock));
     assert_eq!(
         control.world.resource::<AudioState>().render(100).unwrap(),
-        interrupted
-            .world
-            .resource::<AudioState>()
-            .render(100)
-            .unwrap(),
+        interrupted.world.resource::<AudioState>().render(100).unwrap(),
     );
     assert_eq!(clock.current_samples(), 400);
 }

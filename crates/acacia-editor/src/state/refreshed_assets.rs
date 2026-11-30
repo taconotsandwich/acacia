@@ -33,10 +33,7 @@ impl AssetRefresh {
 }
 
 fn rows(assets: &[AssetEntry]) -> HashMap<&str, &AssetEntry> {
-    assets
-        .iter()
-        .map(|asset| (asset.id.as_str(), asset))
-        .collect()
+    assets.iter().map(|asset| (asset.id.as_str(), asset)).collect()
 }
 
 fn imported_changes(before: &[AssetEntry], after: &[AssetEntry]) -> HashSet<String> {
@@ -68,13 +65,8 @@ impl EditorCommand {
                 .keys()
                 .chain(sources_after.keys())
                 .any(|path| refresh.changed_paths.contains(path)),
-            Self::Group { commands, .. } => commands
-                .iter()
-                .any(|command| command.restores_replaced(refresh)),
-            Self::Selection { .. }
-            | Self::Tool { .. }
-            | Self::World { .. }
-            | Self::Settings { .. } => false,
+            Self::Group { commands, .. } => commands.iter().any(|command| command.restores_replaced(refresh)),
+            Self::Selection { .. } | Self::Tool { .. } | Self::World { .. } | Self::Settings { .. } => false,
         }
     }
 }
@@ -100,8 +92,7 @@ impl EditorState {
     /// operations left, so none of them can replay.
     pub(crate) fn set_refreshed_assets(&mut self, assets: Vec<AssetEntry>, replays_stranded: bool) {
         let refresh = AssetRefresh::between(&self.assets, &assets, replays_stranded);
-        self.history
-            .forget_stale(|command| command.restores_replaced(&refresh));
+        self.history.forget_stale(|command| command.restores_replaced(&refresh));
         self.install_assets(assets);
     }
 
@@ -115,14 +106,11 @@ impl EditorState {
             paths: &HashSet<String>,
         ) -> bool {
             match command {
-                EditorCommand::Assets { before, after, .. } => {
-                    [before, after].iter().all(|snapshot| {
-                        changes.iter().all(|id| {
-                            snapshot.assets.iter().find(|row| row.id == *id)
-                                == current.iter().find(|row| row.id == *id)
-                        })
+                EditorCommand::Assets { before, after, .. } => [before, after].iter().all(|snapshot| {
+                    changes.iter().all(|id| {
+                        snapshot.assets.iter().find(|row| row.id == *id) == current.iter().find(|row| row.id == *id)
                     })
-                }
+                }),
                 EditorCommand::Group { commands, .. } => commands
                     .iter()
                     .all(|command| compatible(command, changes, current, paths)),
@@ -154,11 +142,11 @@ impl EditorState {
                     for snapshot in [before, after] {
                         snapshot.assets.retain(|row| !changes.contains(&row.id));
                         for added in current.iter().filter(|row| changes.contains(&row.id)) {
-                            let position =
-                                current.iter().position(|row| row.id == added.id).unwrap();
-                            let anchor = current[..position].iter().rev().find_map(|row| {
-                                snapshot.assets.iter().position(|old| old.id == row.id)
-                            });
+                            let position = current.iter().position(|row| row.id == added.id).unwrap();
+                            let anchor = current[..position]
+                                .iter()
+                                .rev()
+                                .find_map(|row| snapshot.assets.iter().position(|old| old.id == row.id));
                             snapshot
                                 .assets
                                 .insert(anchor.map_or(0, |index| index + 1), added.clone());

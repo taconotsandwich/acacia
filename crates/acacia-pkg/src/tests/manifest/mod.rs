@@ -25,10 +25,7 @@ scripts = ["dotnet/PixelFx/**/*.cs"]
     let manifest = PackageManifest::from_toml(toml_str).unwrap();
     assert_eq!(manifest.package.name, "pixel-fx");
     assert_eq!(manifest.package.version, "0.3.1");
-    assert_eq!(
-        manifest.package.description,
-        "Retro pixel art post-processing effects"
-    );
+    assert_eq!(manifest.package.description, "Retro pixel art post-processing effects");
     assert_eq!(manifest.package.authors, vec!["Studio Acacia"]);
     assert_eq!(manifest.package.license, "MIT");
     assert_eq!(manifest.engine.as_ref().unwrap().acacia, ">=0.2.0, <1.0.0");
@@ -73,10 +70,7 @@ name = "bad package"
 version = "0.1.0"
 "#;
     let result = PackageManifest::from_toml(toml_str);
-    assert!(matches!(
-        result.unwrap_err(),
-        PkgError::InvalidManifest { .. }
-    ));
+    assert!(matches!(result.unwrap_err(), PkgError::InvalidManifest { .. }));
 }
 
 #[test]
@@ -87,10 +81,7 @@ name = "test-pkg"
 version = "latest"
 "#;
     let result = PackageManifest::from_toml(toml_str);
-    assert!(matches!(
-        result.unwrap_err(),
-        PkgError::InvalidManifest { .. }
-    ));
+    assert!(matches!(result.unwrap_err(), PkgError::InvalidManifest { .. }));
 }
 
 #[test]
@@ -102,10 +93,7 @@ version = "0.1.0"
 renamed_to = "other"
 "#;
     let result = PackageManifest::from_toml(toml_str);
-    assert!(matches!(
-        result.unwrap_err(),
-        PkgError::ManifestParseError { .. }
-    ));
+    assert!(matches!(result.unwrap_err(), PkgError::ManifestParseError { .. }));
 }
 
 #[test]
@@ -119,10 +107,7 @@ version = "0.1.0"
 assets = ["../outside/**"]
 "#;
     let result = PackageManifest::from_toml(toml_str);
-    assert!(matches!(
-        result.unwrap_err(),
-        PkgError::InvalidManifest { .. }
-    ));
+    assert!(matches!(result.unwrap_err(), PkgError::InvalidManifest { .. }));
 }
 
 #[test]

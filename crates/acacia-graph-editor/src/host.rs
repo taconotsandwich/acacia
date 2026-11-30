@@ -17,9 +17,7 @@ fn query(
 ) -> Option<EditorHostResponse> {
     match GraphRoute::from_operation(route.operation)? {
         GraphRoute::Snapshot => Some(graph_snapshot(snapshot)),
-        GraphRoute::ShaderGraphCompile => {
-            Some(crate::shader_compile::shader_graph_compile(request))
-        }
+        GraphRoute::ShaderGraphCompile => Some(crate::shader_compile::shader_graph_compile(request)),
         _ => None,
     }
 }
@@ -37,15 +35,10 @@ use acacia_editor::{
     session::{EditorCommandResult, EditorCommandStatus, EditorSession},
 };
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    routes::PackageRoute,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::PackageRoute,
 };
 
-fn dispatch(
-    session: &mut EditorSession,
-    route: PackageRoute,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(route) = GraphRoute::from_operation(route.operation) else {
         return EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,
@@ -80,10 +73,7 @@ fn dispatch(
 }
 
 trait GraphRoutes {
-    fn graph_create_from_template_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse;
+    fn graph_create_from_template_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
 
     fn graph_open_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
 
@@ -115,10 +105,7 @@ trait GraphRoutes {
 }
 
 impl GraphRoutes for EditorSession {
-    fn graph_create_from_template_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn graph_create_from_template_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let template = match string_arg(request, "template") {
             Ok(template) => template,
             Err(response) => return response,
@@ -127,9 +114,7 @@ impl GraphRoutes for EditorSession {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let (result, asset_id) = self
-            .graphs_mut()
-            .create_graph_from_template(&template, &name);
+        let (result, asset_id) = self.graphs_mut().create_graph_from_template(&template, &name);
         if result.status == EditorCommandStatus::Failed {
             return command_response(result, None);
         }
@@ -146,9 +131,7 @@ impl GraphRoutes for EditorSession {
         let value = object([
             (
                 "assetId",
-                asset_id
-                    .map(EditorHostValue::String)
-                    .unwrap_or(EditorHostValue::Null),
+                asset_id.map(EditorHostValue::String).unwrap_or(EditorHostValue::Null),
             ),
             ("snapshot", snapshot),
         ]);
@@ -172,10 +155,7 @@ impl GraphRoutes for EditorSession {
         let found = match self.graphs().find_graph_document(&graph) {
             Ok(found) => found,
             Err(error) => {
-                return EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    error.to_string(),
-                );
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string());
             }
         };
         let Some((asset, document)) = found else {
@@ -228,11 +208,9 @@ impl GraphRoutes for EditorSession {
             Ok(additive) => additive,
             Err(response) => return response,
         };
-        let result = self.graphs_mut().select_graph_element_by_id(
-            &kind,
-            id.as_deref().unwrap_or_default(),
-            additive,
-        );
+        let result = self
+            .graphs_mut()
+            .select_graph_element_by_id(&kind, id.as_deref().unwrap_or_default(), additive);
         self.graph_view_command_response(result)
     }
 
@@ -344,9 +322,7 @@ impl GraphRoutes for EditorSession {
     fn current_graph_snapshot_value(&self) -> Result<Option<EditorHostValue>, EditorHostResponse> {
         self.graphs()
             .graph_snapshot()
-            .map(|snapshot| {
-                graph_snapshot_value(snapshot, self.graphs().graph_node_create_options())
-            })
+            .map(|snapshot| graph_snapshot_value(snapshot, self.graphs().graph_node_create_options()))
             .transpose()
     }
 }
@@ -373,27 +349,16 @@ fn graph_snapshot_value(
         })?;
     Ok(object([
         ("assetId", snapshot.asset_id.to_string().into()),
-        (
-            "sourcePath",
-            snapshot.source_path.display().to_string().into(),
-        ),
+        ("sourcePath", snapshot.source_path.display().to_string().into()),
         ("sourceHash", snapshot.source_hash.to_string().into()),
         ("revision", snapshot.revision.into()),
         ("document", document),
         ("view", graph_view_value(&snapshot.view)),
         ("diagnostics", diagnostics),
-        (
-            "importState",
-            graph_import_state_value(&snapshot.import_state),
-        ),
+        ("importState", graph_import_state_value(&snapshot.import_state)),
         (
             "nodeCreateOptions",
-            EditorHostValue::List(
-                create_options
-                    .into_iter()
-                    .map(graph_node_create_option_value)
-                    .collect(),
-            ),
+            EditorHostValue::List(create_options.into_iter().map(graph_node_create_option_value).collect()),
         ),
     ]))
 }
@@ -412,27 +377,16 @@ fn graph_view_value(view: &GraphViewState) -> EditorHostValue {
         ("zoom", EditorHostValue::F64(f64::from(view.zoom))),
         (
             "selection",
-            EditorHostValue::List(
-                view.selection
-                    .iter()
-                    .copied()
-                    .map(graph_element_value)
-                    .collect(),
-            ),
+            EditorHostValue::List(view.selection.iter().copied().map(graph_element_value).collect()),
         ),
         (
             "primary",
-            view.primary
-                .map(graph_element_value)
-                .unwrap_or(EditorHostValue::Null),
+            view.primary.map(graph_element_value).unwrap_or(EditorHostValue::Null),
         ),
     ])
 }
 
-fn graph_edit_response(
-    result: EditorCommandResult,
-    outcome: Option<GraphEditOutcome>,
-) -> EditorHostResponse {
+fn graph_edit_response(result: EditorCommandResult, outcome: Option<GraphEditOutcome>) -> EditorHostResponse {
     command_response(result, outcome.map(graph_edit_outcome_value))
 }
 
@@ -442,28 +396,13 @@ fn graph_edit_outcome_value(outcome: GraphEditOutcome) -> EditorHostValue {
         ("revision", outcome.revision.into()),
         (
             "created",
-            EditorHostValue::List(
-                outcome
-                    .created
-                    .into_iter()
-                    .map(graph_element_value)
-                    .collect(),
-            ),
+            EditorHostValue::List(outcome.created.into_iter().map(graph_element_value).collect()),
         ),
         (
             "affected",
-            EditorHostValue::List(
-                outcome
-                    .affected
-                    .into_iter()
-                    .map(graph_element_value)
-                    .collect(),
-            ),
+            EditorHostValue::List(outcome.affected.into_iter().map(graph_element_value).collect()),
         ),
-        (
-            "importState",
-            graph_import_state_value(&outcome.import_state),
-        ),
+        ("importState", graph_import_state_value(&outcome.import_state)),
     ])
 }
 
@@ -476,10 +415,7 @@ fn graph_element_value(element: GraphElementId) -> EditorHostValue {
         GraphElementId::Group(_) => "group",
         GraphElementId::Note(_) => "note",
     };
-    object([
-        ("kind", kind.into()),
-        ("id", element.uuid().to_string().into()),
-    ])
+    object([("kind", kind.into()), ("id", element.uuid().to_string().into())])
 }
 
 fn graph_import_state_value(state: &GraphImportState) -> EditorHostValue {
@@ -499,10 +435,7 @@ fn graph_node_create_option_value(option: GraphNodeCreateOption) -> EditorHostVa
     ])
 }
 
-fn nullable_string_arg(
-    request: &EditorHostRequest,
-    name: &str,
-) -> Result<Option<String>, EditorHostResponse> {
+fn nullable_string_arg(request: &EditorHostRequest, name: &str) -> Result<Option<String>, EditorHostResponse> {
     match request.arguments.get(name) {
         None | Some(EditorHostValue::Null) => Ok(None),
         Some(EditorHostValue::String(value)) => Ok(Some(value.clone())),
@@ -516,20 +449,13 @@ fn nullable_string_arg(
     }
 }
 
-fn optional_bool_arg(
-    request: &EditorHostRequest,
-    name: &str,
-    default: bool,
-) -> Result<bool, EditorHostResponse> {
+fn optional_bool_arg(request: &EditorHostRequest, name: &str, default: bool) -> Result<bool, EditorHostResponse> {
     match request.arguments.get(name) {
         None => Ok(default),
         Some(EditorHostValue::Bool(value)) => Ok(*value),
         Some(_) => Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires argument '{name}' to be a boolean.",
-                request.api
-            ),
+            format!("Route '{}' requires argument '{name}' to be a boolean.", request.api),
         )),
     }
 }
@@ -538,10 +464,7 @@ fn graph_snapshot(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
     let Some(graph) = snapshot.graph_panel().graph_editor.clone() else {
         return EditorHostResponse::success(Some(acacia_editor_protocol::EditorHostValue::Null));
     };
-    match graph_snapshot_value(
-        graph,
-        snapshot.graph_panel().graph_node_create_options.clone(),
-    ) {
+    match graph_snapshot_value(graph, snapshot.graph_panel().graph_node_create_options.clone()) {
         Ok(value) => EditorHostResponse::success(Some(value)),
         Err(response) => response,
     }

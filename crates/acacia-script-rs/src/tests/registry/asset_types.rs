@@ -71,14 +71,8 @@ fn asset_type_must_be_nonempty() {
 fn asset_type_must_match_descriptor_key_lexical_rules() {
     for (name, detail) in [
         ("acacia.image.téxture", "not ASCII"),
-        (
-            " acacia.image.texture",
-            "leading or trailing ASCII whitespace",
-        ),
-        (
-            "acacia.image.texture ",
-            "leading or trailing ASCII whitespace",
-        ),
+        (" acacia.image.texture", "leading or trailing ASCII whitespace"),
+        ("acacia.image.texture ", "leading or trailing ASCII whitespace"),
         ("acacia.image.\x7ftexture", "control character"),
     ] {
         let field = field_meta(FieldKind::AssetRef, Some(name));

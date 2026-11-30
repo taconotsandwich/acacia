@@ -1,7 +1,5 @@
 use acacia_gpu::{GpuDevice, api};
-use acacia_light3d::{
-    EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
-};
+use acacia_light3d::{EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 use glam::Vec3;
 
 pub(crate) fn reflection_sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLighting {
@@ -35,11 +33,7 @@ pub(crate) fn reflection_sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLightin
         })
         .unwrap();
     EnvironmentLighting {
-        cube: IblPrefilteredEnv {
-            texture,
-            view,
-            sampler,
-        },
+        cube: IblPrefilteredEnv { texture, view, sampler },
         sh: gpu
             .create_buffer_init(&api::BufferInitDescriptor {
                 label: Some("reflection fixture zero diffuse"),
@@ -54,8 +48,7 @@ pub(crate) fn reflection_sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLightin
 pub(crate) fn fill_sky(gpu: &GpuDevice, texture: &api::Texture, color: Vec3) {
     for mip in 0..PREFILTER_MIP_COUNT {
         let edge = PREFILTER_BASE_SIZE >> mip;
-        let pixel =
-            [color.x, color.y, color.z, 1.0].map(|value| half::f16::from_f32(value).to_bits());
+        let pixel = [color.x, color.y, color.z, 1.0].map(|value| half::f16::from_f32(value).to_bits());
         let data = pixel.repeat((edge * edge * 6) as usize);
         gpu.write_texture(
             api::TexelCopyTextureInfo {

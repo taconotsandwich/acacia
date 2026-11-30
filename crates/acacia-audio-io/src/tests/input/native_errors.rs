@@ -8,14 +8,8 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn interrupted_capture_keeps_its_ring_and_marks_resumed_pcm_once_without_allocation() {
     let clock = Arc::new(DspClock::new(48_000));
     let session = crate::session::Session::for_clock(&clock).clone();
-    let (mut writer, mut reader) = capture_ring(
-        32,
-        1,
-        48_000,
-        clock,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let (mut writer, mut reader) =
+        capture_ring(32, 1, 48_000, clock, &acacia_audio_core::AudioMemory::default()).unwrap();
     let mut epoch = session.capture_epoch();
     let timestamp = CaptureTimestamp {
         host_time_nanos: 1_000,
@@ -71,10 +65,7 @@ fn route_changes_and_overruns_keep_capture_open_and_mark_the_next_nonempty_block
         cpal::ErrorKind::DeviceChanged,
         cpal::ErrorKind::RealtimeDenied,
     ] {
-        handle_stream_notice(
-            &shared,
-            cpal::Error::with_message(kind, "host notification"),
-        );
+        handle_stream_notice(&shared, cpal::Error::with_message(kind, "host notification"));
         assert!(!shared.lost());
         assert!(shared.error().is_none());
     }
@@ -89,10 +80,7 @@ fn route_changes_and_overruns_keep_capture_open_and_mark_the_next_nonempty_block
     let resumed = reader.pop_frames(&mut samples);
     assert!(resumed.discontinuous);
     assert_eq!(resumed.source_frame, 2);
-    assert_eq!(
-        resumed.dropped_frames, 0,
-        "unknown host loss must not invent a count"
-    );
+    assert_eq!(resumed.dropped_frames, 0, "unknown host loss must not invent a count");
     assert!(!reader.pop_frames(&mut samples).discontinuous);
     let diagnostics = reader.diagnostics();
     assert_eq!(diagnostics.overflows, 1);

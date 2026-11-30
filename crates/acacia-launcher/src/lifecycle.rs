@@ -73,17 +73,13 @@ pub fn reveal_project(path: impl AsRef<Path>) -> Result<(), LauncherError> {
 fn remove_project_records(config: &mut LauncherConfig, path: &Path) {
     config.known_projects.retain(|record| record.path != path);
     config.recent_projects.retain(|record| record.path != path);
-    config
-        .active_sessions
-        .retain(|session| session.project_path != path);
+    config.active_sessions.retain(|session| session.project_path != path);
 }
 
 /// Drop the sessions whose editor has exited, and say whether there were any.
 pub(super) fn clean_inactive_sessions(config: &mut LauncherConfig) -> bool {
     let before = config.active_sessions.len();
-    config
-        .active_sessions
-        .retain(|session| process_is_running(session.pid));
+    config.active_sessions.retain(|session| process_is_running(session.pid));
     config.active_sessions.len() != before
 }
 

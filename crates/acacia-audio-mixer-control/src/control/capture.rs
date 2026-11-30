@@ -1,9 +1,7 @@
 use std::path::Path;
 
 use super::*;
-use acacia_audio_mixer::mixer::capture::{
-    self, AudioCaptureOptions, AudioCaptureStatus, CaptureHandle,
-};
+use acacia_audio_mixer::mixer::capture::{self, AudioCaptureOptions, AudioCaptureStatus, CaptureHandle};
 
 /// The analyzer slot a capture takes on every bus.
 const CAPTURE_SLOT: usize = 2;

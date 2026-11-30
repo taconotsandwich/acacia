@@ -1,11 +1,9 @@
 use super::*;
 use crate::ffi_types::{
-    FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo,
-    FfiMidiFileTrackInfo,
+    FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo, FfiMidiFileTrackInfo,
 };
 use acacia_audio_midi::{
-    file::MidiFile, file::MidiFileEvent, file::MidiFileEventKind, file::MidiFileOptions,
-    file::MidiFileTimeline,
+    file::MidiFile, file::MidiFileEvent, file::MidiFileEventKind, file::MidiFileOptions, file::MidiFileTimeline,
 };
 use types::{event_info, file_info, timed_info, timeline_info};
 
@@ -14,9 +12,8 @@ pub mod playback;
 pub mod types;
 pub use playback::{
     acacia_audio_midi_file_playback_create, acacia_audio_midi_file_playback_loop,
-    acacia_audio_midi_file_playback_pause, acacia_audio_midi_file_playback_peek,
-    acacia_audio_midi_file_playback_read, acacia_audio_midi_file_playback_seek,
-    acacia_audio_midi_file_playback_status, acacia_audio_midi_file_playback_stop,
+    acacia_audio_midi_file_playback_pause, acacia_audio_midi_file_playback_peek, acacia_audio_midi_file_playback_read,
+    acacia_audio_midi_file_playback_seek, acacia_audio_midi_file_playback_status, acacia_audio_midi_file_playback_stop,
     acacia_audio_midi_file_playback_timeline,
 };
 
@@ -44,9 +41,7 @@ pub(super) fn timeline<T>(
 fn payload(event: &MidiFileEvent) -> &[u8] {
     match &event.kind {
         MidiFileEventKind::Channel(message) => message.as_bytes(),
-        MidiFileEventKind::SystemExclusive { data, .. } | MidiFileEventKind::Meta { data, .. } => {
-            data
-        }
+        MidiFileEventKind::SystemExclusive { data, .. } | MidiFileEventKind::Meta { data, .. } => data,
     }
 }
 
@@ -56,10 +51,7 @@ fn payload(event: &MidiFileEvent) -> &[u8] {
 /// # Safety
 /// A non-null `out` must hold `capacity` writable bytes, disjoint from any
 /// other argument.
-unsafe fn destination<'a>(
-    out: *mut u8,
-    capacity: i32,
-) -> Result<&'a mut [std::mem::MaybeUninit<u8>], StatusCode> {
+unsafe fn destination<'a>(out: *mut u8, capacity: i32) -> Result<&'a mut [std::mem::MaybeUninit<u8>], StatusCode> {
     // SAFETY: the caller passes `out` as null with zero capacity or writable
     // for `capacity` bytes, as this function's contract states.
     unsafe { abi::out_slice(out, capacity) }.map_err(|err| report("out", err))
@@ -113,10 +105,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_parse(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_file_info(
-    id: u64,
-    out: Out<'_, FfiMidiFileInfo>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_file_info(id: u64, out: Out<'_, FfiMidiFileInfo>) -> StatusCode {
     value::write(out, file(id, |file| Ok(file_info(file))))
 }
 
@@ -191,20 +180,14 @@ pub extern "C" fn acacia_audio_midi_file_timeline_create(
         Err(status) => return status,
     };
     let result = file(id, |file| Ok(file.clone()))
-        .and_then(|file| {
-            file.timeline(sequence, sample_rate)
-                .map_err(status_from_audio_error)
-        })
+        .and_then(|file| file.timeline(sequence, sample_rate).map_err(status_from_audio_error))
         .and_then(|timeline| insert(Entry::Timeline(timeline)));
     value::write(out, result)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_file_timeline_info(
-    id: u64,
-    out: Out<'_, FfiMidiFileTimelineInfo>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_file_timeline_info(id: u64, out: Out<'_, FfiMidiFileTimelineInfo>) -> StatusCode {
     value::write(out, timeline(id, |timeline| Ok(timeline_info(timeline))))
 }
 

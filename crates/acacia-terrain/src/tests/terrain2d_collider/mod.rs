@@ -7,8 +7,7 @@ use crate::terrain2d::{ShapePoint, TerrainPlugin2D};
 fn setup(open: bool, collider: Collider2D) -> (App, Entity) {
     let mut app = App::new();
     app.add_plugin(TerrainPlugin2D);
-    app.world
-        .register_component::<ColliderProps2D>("ColliderProps2D");
+    app.world.register_component::<ColliderProps2D>("ColliderProps2D");
     let mut terrain = Terrain2D::default();
     terrain.is_open_ended = open;
     terrain
@@ -44,18 +43,10 @@ fn closed_shape_fills_its_polygon_collider() {
     };
     assert_eq!(
         vertices,
-        &[
-            Vec2::ZERO,
-            Vec2::new(4.0, 0.0),
-            Vec2::splat(4.0),
-            Vec2::new(0.0, 4.0)
-        ]
+        &[Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::splat(4.0), Vec2::new(0.0, 4.0)]
     );
     assert!(!outline::is_clockwise(vertices));
-    assert_eq!(
-        *app.world.get_component::<ColliderProps2D>(entity).unwrap(),
-        props
-    );
+    assert_eq!(*app.world.get_component::<ColliderProps2D>(entity).unwrap(), props);
 }
 
 #[test]
@@ -103,10 +94,7 @@ fn update_collider_off_leaves_the_collider_alone() {
         .unwrap()
         .update_collider = false;
     sync_terrain2d_collider_system(&mut app.world);
-    assert_eq!(
-        *app.world.get_component::<Collider2D>(entity).unwrap(),
-        original
-    );
+    assert_eq!(*app.world.get_component::<Collider2D>(entity).unwrap(), original);
 }
 
 #[test]
@@ -126,13 +114,6 @@ fn an_incompatible_collider_is_preserved() {
     let original = Collider2D::circle(3.0);
     let (mut app, entity) = setup(false, original.clone());
     sync_terrain2d_collider_system(&mut app.world);
-    assert_eq!(
-        *app.world.get_component::<Collider2D>(entity).unwrap(),
-        original
-    );
-    assert!(
-        app.world
-            .get_component::<ShapeColliderWarning>(entity)
-            .is_some()
-    );
+    assert_eq!(*app.world.get_component::<Collider2D>(entity).unwrap(), original);
+    assert!(app.world.get_component::<ShapeColliderWarning>(entity).is_some());
 }

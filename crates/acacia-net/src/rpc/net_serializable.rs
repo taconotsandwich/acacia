@@ -200,8 +200,7 @@ impl<'a> NetReader<'a> {
     /// A varint of at most `max_bytes` bytes, whose last byte holds no more
     /// than `max_last`, as C# `PostcardReader` and postcard both check.
     fn varint(&mut self, max_bytes: u32, max_last: u8, name: &str) -> Result<u64, NetCodecError> {
-        let too_long =
-            || NetCodecError::new(format!("{name} varint exceeds the {max_bytes}-byte limit"));
+        let too_long = || NetCodecError::new(format!("{name} varint exceeds the {max_bytes}-byte limit"));
         let mut value = 0;
         for index in 0..max_bytes {
             let byte = (self.pull)()?;
@@ -209,9 +208,7 @@ impl<'a> NetReader<'a> {
                 return Err(too_long());
             }
             if index + 1 == max_bytes && byte > max_last {
-                return Err(NetCodecError::new(format!(
-                    "{name} varint overflows its width"
-                )));
+                return Err(NetCodecError::new(format!("{name} varint overflows its width")));
             }
             value |= u64::from(byte & 0x7F) << (index * 7);
             if byte & 0x80 == 0 {
@@ -310,8 +307,7 @@ impl<'a> NetReader<'a> {
         let id = match self.option_tag()? {
             false => None,
             true => Some(
-                NetworkEntityId::new(self.u64()?)
-                    .ok_or_else(|| NetCodecError::new("network id 0 names no entity"))?,
+                NetworkEntityId::new(self.u64()?).ok_or_else(|| NetCodecError::new("network id 0 names no entity"))?,
             ),
         };
         EntityRef::receive(id).map_err(NetCodecError::new)
@@ -321,9 +317,7 @@ impl<'a> NetReader<'a> {
     pub fn asset_id(&mut self) -> Result<AssetId, NetCodecError> {
         let length = self.seq_len()?;
         if length != 16 {
-            return Err(NetCodecError::new(format!(
-                "a UUID is 16 bytes, not {length}"
-            )));
+            return Err(NetCodecError::new(format!("a UUID is 16 bytes, not {length}")));
         }
         Ok(AssetId::from_uuid(Uuid::from_bytes(self.array()?)))
     }
@@ -336,10 +330,7 @@ impl<'a> NetReader<'a> {
 
 /// Serializes `value` with its own codec, as the bytes it writes, inline.
 #[doc(hidden)]
-pub fn serialize<T: NetSerializable, S: Serializer>(
-    value: &T,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
+pub fn serialize<T: NetSerializable, S: Serializer>(value: &T, serializer: S) -> Result<S::Ok, S::Error> {
     let mut bytes = Vec::new();
     value
         .write(&mut NetWriter::new(&mut bytes))
@@ -353,9 +344,7 @@ pub fn serialize<T: NetSerializable, S: Serializer>(
 
 /// Deserializes a value with its own codec, from the bytes that follow.
 #[doc(hidden)]
-pub fn deserialize<'de, T: NetSerializable, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<T, D::Error> {
+pub fn deserialize<'de, T: NetSerializable, D: Deserializer<'de>>(deserializer: D) -> Result<T, D::Error> {
     deserializer.deserialize_tuple(usize::MAX, Inline(PhantomData))
 }
 

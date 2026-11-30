@@ -1,9 +1,6 @@
 use std::fmt;
 
-use super::{
-    ProcessFailureOutcomeView, ScenarioFailure, ScenarioFailureConstructionError,
-    ScenarioFailureView,
-};
+use super::{ProcessFailureOutcomeView, ScenarioFailure, ScenarioFailureConstructionError, ScenarioFailureView};
 
 impl fmt::Display for ScenarioFailureConstructionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -15,37 +12,21 @@ impl fmt::Display for ScenarioFailureConstructionError {
             Self::ContradictoryObservationSetError => {
                 "observation-set failure payload does not describe a genuine error"
             }
-            Self::InvalidRelationalCycle => {
-                "relational observation cycle must contain at least two unique IDs"
-            }
+            Self::InvalidRelationalCycle => "relational observation cycle must contain at least two unique IDs",
             Self::MatchingObservation => "a matching observation cannot become a mismatch failure",
-            Self::AvailableCapability => {
-                "an available capability cannot become a capability failure"
-            }
+            Self::AvailableCapability => "an available capability cannot become a capability failure",
             Self::EmptyProcessName => "process failure name must not be empty",
-            Self::SuccessfulProcessExit => {
-                "a successful process exit cannot become a process failure"
-            }
+            Self::SuccessfulProcessExit => "a successful process exit cannot become a process failure",
             Self::ZeroProcessTimeout => "process failure timeout must be positive",
             Self::EmptyDiagnostic => "failure diagnostic must not be empty",
             Self::EmptyStepText => "step failure text must not be empty",
             Self::EmptyFixtureName => "fixture binding names must not be empty",
-            Self::MatchingFixtureBinding => {
-                "matching fixture identities cannot become a fixture-binding failure"
-            }
+            Self::MatchingFixtureBinding => "matching fixture identities cannot become a fixture-binding failure",
             Self::EmptyTeardownFailure => "teardown failure resource and message must not be empty",
-            Self::EqualArtifactDigests => {
-                "equal artifact digests cannot become a digest-mismatch failure"
-            }
-            Self::EmptyEvidenceInventory => {
-                "scenario evidence inventory failure must name missing evidence"
-            }
-            Self::NonCanonicalEvidenceInventory => {
-                "scenario evidence inventory failure IDs must be sorted and unique"
-            }
-            Self::CaughtNegativeControl => {
-                "a caught negative control cannot become a negative-control failure"
-            }
+            Self::EqualArtifactDigests => "equal artifact digests cannot become a digest-mismatch failure",
+            Self::EmptyEvidenceInventory => "scenario evidence inventory failure must name missing evidence",
+            Self::NonCanonicalEvidenceInventory => "scenario evidence inventory failure IDs must be sorted and unique",
+            Self::CaughtNegativeControl => "a caught negative control cannot become a negative-control failure",
         })
     }
 }
@@ -59,10 +40,7 @@ impl fmt::Display for ScenarioFailure {
                 phase,
                 error_kind,
                 diagnostic,
-            } => write!(
-                formatter,
-                "{phase:?} hook failed with {error_kind:?}: {diagnostic}"
-            ),
+            } => write!(formatter, "{phase:?} hook failed with {error_kind:?}: {diagnostic}"),
             ScenarioFailureView::Step {
                 phase,
                 kind,
@@ -127,18 +105,14 @@ impl fmt::Display for ScenarioFailure {
                 decision.requirement().capability.as_str(),
                 decision.status()
             ),
-            ScenarioFailureView::Process {
-                process_name,
-                outcome,
-            } => match outcome {
+            ScenarioFailureView::Process { process_name, outcome } => match outcome {
                 ProcessFailureOutcomeView::Exited(status) => write!(
                     formatter,
                     "process `{process_name}` exited unsuccessfully with `{status}`"
                 ),
-                ProcessFailureOutcomeView::TimedOut(timeout) => write!(
-                    formatter,
-                    "process `{process_name}` exceeded timeout of {timeout:?}"
-                ),
+                ProcessFailureOutcomeView::TimedOut(timeout) => {
+                    write!(formatter, "process `{process_name}` exceeded timeout of {timeout:?}")
+                }
             },
             ScenarioFailureView::Artifact {
                 artifact_id,

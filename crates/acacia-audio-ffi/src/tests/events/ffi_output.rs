@@ -6,9 +6,7 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::ffi_types::{
-    FfiAudioNotice, FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout,
-};
+use crate::ffi_types::{FfiAudioNotice, FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout};
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_scripting_core::StatusCode;
@@ -17,9 +15,8 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use crate::device::output::{
     acacia_audio_get_mix_format, acacia_audio_get_mix_layout, acacia_audio_get_output_device_id,
-    acacia_audio_get_output_device_name, acacia_audio_get_output_error,
-    acacia_audio_get_output_format, acacia_audio_output_device_selection_supported,
-    acacia_audio_switch_output_device,
+    acacia_audio_get_output_device_name, acacia_audio_get_output_error, acacia_audio_get_output_format,
+    acacia_audio_output_device_selection_supported, acacia_audio_switch_output_device,
 };
 use crate::events::notices::acacia_audio_poll_notices;
 use acacia_audio_clock::DspClock;
@@ -82,9 +79,7 @@ fn bound<R>(world: &mut World, f: impl FnOnce() -> R) -> R {
 
 #[test]
 fn fallback_policy_crosses_the_c_abi_without_replacing_the_renderer() {
-    use crate::device::output::{
-        acacia_audio_get_output_fallback_backend, acacia_audio_set_output_fallback_backend,
-    };
+    use crate::device::output::{acacia_audio_get_output_fallback_backend, acacia_audio_set_output_fallback_backend};
     let mut app = offline_app();
     let clock = app.world.resource::<AudioState>().clock_handle();
     let mix = app.world.resource::<AudioState>().mix_format();
@@ -92,10 +87,7 @@ fn fallback_policy_crosses_the_c_abi_without_replacing_the_renderer() {
     assert_eq!(bound(&mut app.world, fallback), 255);
     for backend in acacia_audio_mixer::backend::AudioBackend::ALL {
         bound(&mut app.world, || {
-            assert_eq!(
-                acacia_audio_set_output_fallback_backend(backend as u8),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_audio_set_output_fallback_backend(backend as u8), StatusCode::Ok);
             assert_eq!(acacia_audio_get_output_fallback_backend(), backend as i32);
         });
         assert_eq!(
@@ -108,22 +100,13 @@ fn fallback_policy_crosses_the_c_abi_without_replacing_the_renderer() {
             acacia_audio_set_output_fallback_backend(254),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_set_output_fallback_backend(255),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_set_output_fallback_backend(255), StatusCode::Ok);
         assert_eq!(acacia_audio_get_output_fallback_backend(), 255);
     });
     assert_eq!(app.world.resource::<AudioState>().mix_format(), mix);
-    assert!(Arc::ptr_eq(
-        &clock,
-        &app.world.resource::<AudioState>().clock_handle()
-    ));
+    assert!(Arc::ptr_eq(&clock, &app.world.resource::<AudioState>().clock_handle()));
     assert_eq!(acacia_audio_get_output_fallback_backend(), -1);
-    assert_ne!(
-        acacia_audio_set_output_fallback_backend(255),
-        StatusCode::Ok
-    );
+    assert_ne!(acacia_audio_set_output_fallback_backend(255), StatusCode::Ok);
 }
 
 #[test]
@@ -147,10 +130,7 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
     bound(&mut app.world, || {
         assert_eq!(acacia_audio_get_output_mode(), 1);
         assert_eq!(acacia_audio_output_mode_pending(), 0);
-        assert_eq!(
-            acacia_audio_set_output_mode(255),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_set_output_mode(255), StatusCode::InvalidArgument);
         assert_eq!(
             // SAFETY: a null destination with a nonzero count is refused unread.
             unsafe { acacia_audio_render(null_mut(), 2) },
@@ -164,13 +144,7 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
         );
         assert_eq!(odd, [7.0; 3]);
     });
-    assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .clock_handle()
-            .current_samples(),
-        0
-    );
+    assert_eq!(app.world.resource::<AudioState>().clock_handle().current_samples(), 0);
     let mut output = [0.0; 34];
     bound(&mut app.world, || {
         assert_eq!(
@@ -180,17 +154,8 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
         );
     });
     assert!(output.iter().all(|sample| *sample > 0.0));
-    assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .clock_handle()
-            .current_samples(),
-        17
-    );
-    assert_eq!(
-        app.world.resource::<AudioState>().render(17).unwrap(),
-        output
-    );
+    assert_eq!(app.world.resource::<AudioState>().clock_handle().current_samples(), 17);
+    assert_eq!(app.world.resource::<AudioState>().render(17).unwrap(), output);
     let previous = output;
     bound(&mut app.world, || {
         assert_eq!(acacia_audio_set_output_mode(1), StatusCode::Ok);
@@ -206,10 +171,7 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
     bound(&mut app.world, || {
         assert_eq!(acacia_audio_output_mode_pending(), 0);
     });
-    app.world
-        .resource::<AudioState>()
-        .clock_handle()
-        .set_paused(true);
+    app.world.resource::<AudioState>().clock_handle().set_paused(true);
     bound(&mut app.world, || {
         assert_eq!(
             // SAFETY: `output` holds the 34 writable floats passed with it.
@@ -218,13 +180,7 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
         );
     });
     assert_eq!(output, [0.0; 34]);
-    assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .clock_handle()
-            .current_samples(),
-        34
-    );
+    assert_eq!(app.world.resource::<AudioState>().clock_handle().current_samples(), 34);
     bound(&mut app.world, || {
         assert_eq!(
             // SAFETY: a zero count reads and writes nothing.
@@ -288,11 +244,7 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
             StatusCode::Ok
         );
     });
-    let request = app
-        .world
-        .resource_mut::<AudioState>()
-        .take_output_request()
-        .unwrap();
+    let request = app.world.resource_mut::<AudioState>().take_output_request().unwrap();
     assert_eq!(request.backend, Some(backend));
     assert!(request.device.is_none());
     bound(&mut app.world, || {
@@ -306,30 +258,16 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
         let foreign = b"wasapi:device";
         assert_eq!(
             // SAFETY: the device id points at its own bytes.
-            unsafe {
-                acacia_audio_switch_output_device(
-                    foreign.as_ptr(),
-                    foreign.len() as i32,
-                    backend as u8,
-                )
-            },
+            unsafe { acacia_audio_switch_output_device(foreign.as_ptr(), foreign.len() as i32, backend as u8,) },
             StatusCode::InvalidArgument
         );
     });
-    assert!(
-        app.world
-            .resource_mut::<AudioState>()
-            .take_output_request()
-            .is_none()
-    );
+    assert!(app.world.resource_mut::<AudioState>().take_output_request().is_none());
 }
 
 #[test]
 fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
-    for layout in [
-        SpeakerLayout::surround_7_1_4(),
-        SpeakerLayout::discrete(64).unwrap(),
-    ] {
+    for layout in [SpeakerLayout::surround_7_1_4(), SpeakerLayout::discrete(64).unwrap()] {
         let mut app = App::new();
         app.add_resource(AudioConfig {
             mix_layout: Some(layout.clone()),
@@ -348,10 +286,7 @@ fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
         });
         assert_eq!(SpeakerLayout::from_ffi(value).unwrap(), layout);
         let state = app.world.resource_mut::<AudioState>();
-        assert_eq!(
-            state.mix_format().unwrap().channels as usize,
-            layout.channels()
-        );
+        assert_eq!(state.mix_format().unwrap().channels as usize, layout.channels());
         let source = AudioClip::buffered(vec![0.5; 128].into(), 48_000, 1, 128, 0.0);
         let mut gains = vec![0.0; layout.channels()];
         gains[layout.channels() - 1] = 0.75;
@@ -359,9 +294,7 @@ fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
             .play(
                 &source,
                 &PlayOptions {
-                    mix_matrix: Some(
-                        ChannelMixMatrix::new(1, layout.channels() as u16, gains).unwrap(),
-                    ),
+                    mix_matrix: Some(ChannelMixMatrix::new(1, layout.channels() as u16, gains).unwrap()),
                     ..Default::default()
                 },
             )
@@ -423,10 +356,7 @@ fn managed_kinds() -> Vec<u32> {
     // SAFETY: `batch` holds 8 writable notices.
     let count = unsafe { acacia_audio_poll_notices(batch.as_mut_ptr(), 8) };
     assert!(count >= 0);
-    batch[..count as usize]
-        .iter()
-        .map(|notice| notice.kind)
-        .collect()
+    batch[..count as usize].iter().map(|notice| notice.kind).collect()
 }
 
 #[test]

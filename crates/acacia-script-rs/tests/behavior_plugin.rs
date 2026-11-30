@@ -1,8 +1,8 @@
 use acacia_ecs::{Component, Schedule, World, WorldAccess};
 use acacia_script_rs::behavior::{BehaviorStatus, Behaviors, install_behavior_systems};
 use acacia_script_rs::{
-    Behavior, BehaviorInput, BehaviorStep, NativeScriptRegistry, ResourceAccessRegistry, ScriptCtx,
-    ScriptTypeId, TimeResource, script,
+    Behavior, BehaviorInput, BehaviorStep, NativeScriptRegistry, ResourceAccessRegistry, ScriptCtx, ScriptTypeId,
+    TimeResource, script,
 };
 use std::sync::Arc;
 
@@ -52,10 +52,7 @@ fn the_script_macro_registers_and_executes_typed_behavior_state() {
             .stage,
         1
     );
-    world
-        .get_resource_mut::<TimeResource>()
-        .unwrap()
-        .frame_count += 1;
+    world.get_resource_mut::<TimeResource>().unwrap().frame_count += 1;
     schedule.run_once(&mut world);
     assert_eq!(handle.status(), BehaviorStatus::Completed);
     assert_eq!(

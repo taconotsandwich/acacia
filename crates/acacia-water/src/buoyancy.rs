@@ -130,13 +130,7 @@ impl Buoyancy {
     /// A column's lift is the weight of the water it displaces; its drag
     /// takes the column's share of the body's mass towards rest in the
     /// water, never past it, however long the step.
-    pub fn pushes(
-        &self,
-        body: &FloatingBody,
-        water: &WaterSurfaces,
-        gravity: Vec3,
-        dt: f32,
-    ) -> Vec<WaterPush> {
+    pub fn pushes(&self, body: &FloatingBody, water: &WaterSurfaces, gravity: Vec3, dt: f32) -> Vec<WaterPush> {
         let side = self.resolution.clamp(1, MAX_BUOYANCY_RESOLUTION);
         let columns = (side * side) as f32;
         let column_volume = self.volume() / columns;
@@ -147,16 +141,14 @@ impl Buoyancy {
         let mut pushes = Vec::with_capacity((side * side) as usize);
         for i in 0..side {
             for j in 0..side {
-                let axis =
-                    self.center + Vec3::new(across(i, self.size.x), 0.0, across(j, self.size.z));
+                let axis = self.center + Vec3::new(across(i, self.size.x), 0.0, across(j, self.size.z));
                 let foot = body.position + body.rotation * (axis - half_height);
                 let head = body.position + body.rotation * (axis + half_height);
                 let Some((fraction, centre)) = submerged(foot, head, water) else {
                     continue;
                 };
                 let lift = -gravity * (self.water_density * column_volume * fraction * dt);
-                let velocity =
-                    body.velocity + body.angular_velocity.cross(centre - body.center_of_mass);
+                let velocity = body.velocity + body.angular_velocity.cross(centre - body.center_of_mass);
                 let slowing = 1.0 - (-self.drag * fraction * dt).exp();
                 let drag = -velocity * (column_mass * slowing);
                 pushes.push(WaterPush {

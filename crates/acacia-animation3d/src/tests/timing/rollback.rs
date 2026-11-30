@@ -32,30 +32,18 @@ fn world_snapshot_restores_animator_enablement_and_tick_behavior() {
         for enabled in [false, true] {
             let (mut app, entity) = scene(mode);
             tick(&mut app, 0.2, FrameExecution::UpdateOnly);
-            assert!(
-                app.world
-                    .set_component_enabled::<Animator3D>(entity, enabled)
-            );
+            assert!(app.world.set_component_enabled::<Animator3D>(entity, enabled));
             let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
             let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
             let saved_cursor = cursor(&app, entity);
-            assert!(
-                app.world
-                    .set_component_enabled::<Animator3D>(entity, !enabled)
-            );
+            assert!(app.world.set_component_enabled::<Animator3D>(entity, !enabled));
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
 
             saved.restore(&mut app.world).unwrap();
-            assert_eq!(
-                app.world.is_component_enabled::<Animator3D>(entity),
-                enabled
-            );
+            assert_eq!(app.world.is_component_enabled::<Animator3D>(entity), enabled);
             close(cursor(&app, entity), saved_cursor);
             tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-            close(
-                cursor(&app, entity),
-                saved_cursor + if enabled { 0.1 } else { 0.0 },
-            );
+            close(cursor(&app, entity), saved_cursor + if enabled { 0.1 } else { 0.0 });
         }
     }
 }
@@ -87,10 +75,7 @@ fn fixed_snapshot_preserves_presentation_endpoints_without_advancing_cursors() {
 
 /// The root bone translation the controller outputs draw, along x.
 fn drawn(app: &App, entity: Entity) -> f32 {
-    app.world
-        .resource::<AnimationControllerOutputCache>()
-        .controllers[&entity]
-        .pose[0]
+    app.world.resource::<AnimationControllerOutputCache>().controllers[&entity].pose[0]
         .translation
         .x
 }
@@ -99,10 +84,7 @@ fn drawn(app: &App, entity: Entity) -> f32 {
 fn switching_to_fixed_draws_the_live_pose_until_the_first_tick() {
     let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
     let mode = |app: &mut App, mode| {
-        app.world
-            .get_component_mut::<Animator3D>(entity)
-            .unwrap()
-            .update_mode = mode;
+        app.world.get_component_mut::<Animator3D>(entity).unwrap().update_mode = mode;
     };
     mode(&mut app, AnimationUpdateMode::Frame);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
@@ -122,12 +104,7 @@ fn changed_world_bindings_reject_restore_without_partial_changes() {
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     let mut saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
     tick(&mut app, 0.125, FrameExecution::UpdateOnly);
-    let before_pose = app
-        .world
-        .get::<PoseOutput>(entity)
-        .unwrap()
-        .local_transforms
-        .clone();
+    let before_pose = app.world.get::<PoseOutput>(entity).unwrap().local_transforms.clone();
     let before_animator = app
         .world
         .get::<Animator3D>(entity)
@@ -141,10 +118,7 @@ fn changed_world_bindings_reject_restore_without_partial_changes() {
     assert!(saved.restore(&mut app.world).is_err());
     assert!(!app.world.is_component_enabled::<Animator3D>(entity));
     assert_eq!(
-        app.world
-            .get::<PoseOutput>(entity)
-            .unwrap()
-            .local_transforms,
+        app.world.get::<PoseOutput>(entity).unwrap().local_transforms,
         before_pose
     );
     assert_eq!(

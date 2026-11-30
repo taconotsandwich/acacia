@@ -15,13 +15,8 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         let id = node
             .parse::<NodeId>()
             .map_err(|_| GraphAuthoringError::InvalidElementId(node.to_string()))?;
-        let key = DescriptorKey::new(property)
-            .map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))?;
-        let session = self
-            .graph()
-            .session
-            .as_ref()
-            .ok_or(GraphAuthoringError::NoOpenGraph)?;
+        let key = DescriptorKey::new(property).map_err(|error| GraphAuthoringError::InvalidEdit(error.to_string()))?;
+        let session = self.graph().session.as_ref().ok_or(GraphAuthoringError::NoOpenGraph)?;
         let graph = session.source().graph();
         let model = graph
             .node(id)
@@ -43,9 +38,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
         index: usize,
         fields: &[&str],
     ) -> Vec<GraphEnumOption> {
-        let (Ok(key), Some(session)) =
-            (DescriptorKey::new(property), self.graph().session.as_ref())
-        else {
+        let (Ok(key), Some(session)) = (DescriptorKey::new(property), self.graph().session.as_ref()) else {
             return Vec::new();
         };
         let graph = session.source().graph();
@@ -76,17 +69,10 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     }
 
     /// What a new element of the list on `node` starts as.
-    fn new_node_list_element(
-        &self,
-        node: NodeId,
-        key: &DescriptorKey,
-        list: &GraphListValue,
-    ) -> Option<GraphValue> {
+    fn new_node_list_element(&self, node: NodeId, key: &DescriptorKey, list: &GraphListValue) -> Option<GraphValue> {
         let declared = self.graph().session.as_ref().and_then(|session| {
             let graph = session.source().graph();
-            self.graph()
-                .schemas
-                .declared_property(graph, graph.node(node)?, key)
+            self.graph().schemas.declared_property(graph, graph.node(node)?, key)
         });
         new_list_element(declared, list)
     }
@@ -103,13 +89,11 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         property: &str,
         op: ComponentArrayOp,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let edited = self
-            .authored_list(node, property)
-            .and_then(|(node, key, list)| {
-                let element = self.new_node_list_element(node, &key, &list);
-                let (label, list) = apply_list_op(&key, list, op, element)?;
-                Ok((label, node, key, list))
-            });
+        let edited = self.authored_list(node, property).and_then(|(node, key, list)| {
+            let element = self.new_node_list_element(node, &key, &list);
+            let (label, list) = apply_list_op(&key, list, op, element)?;
+            Ok((label, node, key, list))
+        });
         match edited {
             Ok((label, node, property, list)) => self.apply_graph_commands(
                 label,
@@ -119,10 +103,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                     value: Some(GraphValue::List(list)),
                 }],
             ),
-            Err(error) => (
-                self.report_graph_error("Graph list edit failed", error),
-                None,
-            ),
+            Err(error) => (self.report_graph_error("Graph list edit failed", error), None),
         }
     }
 
@@ -136,16 +117,13 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         field: &str,
         text: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let edited = self
-            .authored_list(node, property)
-            .and_then(|(node, key, list)| {
-                let element = self.new_node_list_element(node, &key, &list);
-                let (label, mut list) =
-                    apply_list_op(&key, list, ComponentArrayOp::Insert, element)?;
-                let added = list.values.len() - 1;
-                set_list_element_text(&mut list, key.as_str(), added, &[field], None, text)?;
-                Ok((label, node, key, list))
-            });
+        let edited = self.authored_list(node, property).and_then(|(node, key, list)| {
+            let element = self.new_node_list_element(node, &key, &list);
+            let (label, mut list) = apply_list_op(&key, list, ComponentArrayOp::Insert, element)?;
+            let added = list.values.len() - 1;
+            set_list_element_text(&mut list, key.as_str(), added, &[field], None, text)?;
+            Ok((label, node, key, list))
+        });
         match edited {
             Ok((label, node, property, list)) => self.apply_graph_commands(
                 label,
@@ -155,10 +133,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
                     value: Some(GraphValue::List(list)),
                 }],
             ),
-            Err(error) => (
-                self.report_graph_error("Graph list edit failed", error),
-                None,
-            ),
+            Err(error) => (self.report_graph_error("Graph list edit failed", error), None),
         }
     }
 
@@ -175,20 +150,13 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         component: Option<usize>,
         text: &str,
     ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
-        let edited = self
-            .authored_list(node, property)
-            .and_then(|(node, key, mut list)| {
-                set_list_element_text(&mut list, key.as_str(), index, fields, component, text)?;
-                Ok((node, key, list))
-            });
+        let edited = self.authored_list(node, property).and_then(|(node, key, mut list)| {
+            set_list_element_text(&mut list, key.as_str(), index, fields, component, text)?;
+            Ok((node, key, list))
+        });
         match edited {
-            Ok((node, property, list)) => {
-                self.set_graph_node_property(node, property, Some(GraphValue::List(list)))
-            }
-            Err(error) => (
-                self.report_graph_error("Graph list edit failed", error),
-                None,
-            ),
+            Ok((node, property, list)) => self.set_graph_node_property(node, property, Some(GraphValue::List(list))),
+            Err(error) => (self.report_graph_error("Graph list edit failed", error), None),
         }
     }
 }
@@ -203,18 +171,17 @@ pub(super) fn set_list_element_text(
     component: Option<usize>,
     text: &str,
 ) -> Result<(), GraphAuthoringError> {
-    let mut target = list.values.get_mut(index).ok_or_else(|| {
-        GraphAuthoringError::InvalidEdit(format!("list '{key}' has no element {index}"))
-    })?;
+    let mut target = list
+        .values
+        .get_mut(index)
+        .ok_or_else(|| GraphAuthoringError::InvalidEdit(format!("list '{key}' has no element {index}")))?;
     for field in fields {
         target = match target {
             GraphValue::Map(map) => map.values.get_mut(*field),
             _ => None,
         }
         .ok_or_else(|| {
-            GraphAuthoringError::InvalidEdit(format!(
-                "element {index} of list '{key}' has no field '{field}'"
-            ))
+            GraphAuthoringError::InvalidEdit(format!("element {index} of list '{key}' has no field '{field}'"))
         })?;
     }
     *target = match (&*target, component) {
@@ -229,11 +196,7 @@ pub(super) fn set_list_element_text(
 /// edits as one comma-separated field. An empty list reads as one of strings;
 /// a list holding anything else has no text form.
 fn parse_text_list(list: &GraphListValue, text: &str) -> Result<GraphValue, GraphAuthoringError> {
-    if !list
-        .values
-        .iter()
-        .all(|value| matches!(value, GraphValue::String(_)))
-    {
+    if !list.values.iter().all(|value| matches!(value, GraphValue::String(_))) {
         return Err(GraphAuthoringError::InvalidEdit(
             "only a list of strings edits as text".to_string(),
         ));
@@ -251,10 +214,7 @@ fn parse_text_list(list: &GraphListValue, text: &str) -> Result<GraphValue, Grap
 
 /// What a new element of `list` starts as: the element `declared` names, else
 /// a copy of the last element, else the first element of its declared default.
-pub(super) fn new_list_element(
-    declared: Option<&PropertyDescriptor>,
-    list: &GraphListValue,
-) -> Option<GraphValue> {
+pub(super) fn new_list_element(declared: Option<&PropertyDescriptor>, list: &GraphListValue) -> Option<GraphValue> {
     declared
         .and_then(|declared| declared.element.clone())
         .or_else(|| list.values.last().cloned())

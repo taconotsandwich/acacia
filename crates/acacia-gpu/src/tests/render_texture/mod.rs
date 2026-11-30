@@ -31,9 +31,7 @@ fn stale_handle_after_reuse() {
     let mut reg = RenderTextureRegistry::new();
     let h1 = reg.create(64, 64, RenderTextureFormat::Default).unwrap();
     reg.destroy(h1);
-    let h2 = reg
-        .create(128, 128, RenderTextureFormat::RGBA16Float)
-        .unwrap();
+    let h2 = reg.create(128, 128, RenderTextureFormat::RGBA16Float).unwrap();
     assert!(reg.get(h1).is_none());
     let rt2 = reg.get(h2).unwrap();
     assert_eq!(rt2.width, 128);
@@ -91,27 +89,11 @@ fn multisampled_render_texture_omits_the_copy_usages() {
 #[test]
 fn render_texture_formats_map_to_color_attachment_formats() {
     for (code, format, color) in [
-        (
-            0,
-            RenderTextureFormat::Default,
-            TextureFormat::Rgba8UnormSrgb,
-        ),
-        (
-            1,
-            RenderTextureFormat::RGBA16Float,
-            TextureFormat::Rgba16Float,
-        ),
+        (0, RenderTextureFormat::Default, TextureFormat::Rgba8UnormSrgb),
+        (1, RenderTextureFormat::RGBA16Float, TextureFormat::Rgba16Float),
         (2, RenderTextureFormat::R32Float, TextureFormat::R32Float),
-        (
-            3,
-            RenderTextureFormat::RGBA32Float,
-            TextureFormat::Rgba32Float,
-        ),
-        (
-            4,
-            RenderTextureFormat::RG11B10Ufloat,
-            TextureFormat::Rg11b10Ufloat,
-        ),
+        (3, RenderTextureFormat::RGBA32Float, TextureFormat::Rgba32Float),
+        (4, RenderTextureFormat::RG11B10Ufloat, TextureFormat::Rg11b10Ufloat),
     ] {
         assert_eq!(RenderTextureFormat::from_u8(code), Some(format));
         assert_eq!(format.color_format(), color);

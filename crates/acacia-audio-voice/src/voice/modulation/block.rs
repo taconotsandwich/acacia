@@ -16,29 +16,16 @@ pub struct ModulationBlock {
 impl ModulationBlock {
     pub fn reserve(&mut self, frames: usize) {
         if self.values.capacity() < frames {
-            self.values
-                .reserve_exact(frames.saturating_sub(self.values.len()));
+            self.values.reserve_exact(frames.saturating_sub(self.values.len()));
         }
     }
 
-    pub fn prepare(
-        &mut self,
-        modulators: &mut Modulators,
-        frames: usize,
-        rate: u32,
-        inputs: &SidechainInputs,
-    ) {
+    pub fn prepare(&mut self, modulators: &mut Modulators, frames: usize, rate: u32, inputs: &SidechainInputs) {
         self.prepare_selected(modulators, frames, rate, inputs, false);
     }
 
     /// Voices evaluate transport and gain controls in their source pipeline.
-    pub fn prepare_effects(
-        &mut self,
-        modulators: &mut Modulators,
-        frames: usize,
-        rate: u32,
-        inputs: &SidechainInputs,
-    ) {
+    pub fn prepare_effects(&mut self, modulators: &mut Modulators, frames: usize, rate: u32, inputs: &SidechainInputs) {
         self.prepare_selected(modulators, frames, rate, inputs, true);
     }
 
@@ -72,25 +59,13 @@ impl ModulationBlock {
     }
 
     pub fn has(&self, target: ModulationTarget) -> bool {
-        self.targets
-            .iter()
-            .flatten()
-            .any(|(candidate, _)| *candidate == target)
+        self.targets.iter().flatten().any(|(candidate, _)| *candidate == target)
     }
     pub fn apply(&self, target: ModulationTarget, frame: usize, base: f32) -> f64 {
-        self.apply_matching(frame, base, |candidate| {
-            (candidate == target).then_some(1.0)
-        })
+        self.apply_matching(frame, base, |candidate| (candidate == target).then_some(1.0))
     }
 
-    pub fn apply_effect(
-        &self,
-        slot: usize,
-        kind: DspEffectKind,
-        index: usize,
-        frame: usize,
-        base: f32,
-    ) -> f64 {
+    pub fn apply_effect(&self, slot: usize, kind: DspEffectKind, index: usize, frame: usize, base: f32) -> f64 {
         let expected = Target { slot, kind, index };
         self.apply_matching(frame, base, |candidate| {
             target(candidate)
@@ -99,12 +74,7 @@ impl ModulationBlock {
         })
     }
 
-    fn apply_matching(
-        &self,
-        frame: usize,
-        base: f32,
-        amount: impl Fn(ModulationTarget) -> Option<f32>,
-    ) -> f64 {
+    fn apply_matching(&self, frame: usize, base: f32, amount: impl Fn(ModulationTarget) -> Option<f32>) -> f64 {
         self.targets
             .iter()
             .enumerate()

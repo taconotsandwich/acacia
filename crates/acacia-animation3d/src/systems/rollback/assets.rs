@@ -76,9 +76,7 @@ impl SnapshotAssets {
         let mut assets = Self::default();
         for node in &graph.nodes {
             match node {
-                GraphNode::SampleClip { clip, .. } => {
-                    assets.clip(server.as_deref(), *clip, segments)?
-                }
+                GraphNode::SampleClip { clip, .. } => assets.clip(server.as_deref(), *clip, segments)?,
                 GraphNode::BlendSpace1D { entries, .. } => {
                     for entry in entries {
                         assets.clip(server.as_deref(), entry.clip, segments)?;
@@ -90,21 +88,13 @@ impl SnapshotAssets {
                     }
                 }
                 GraphNode::MotionMatch { db_id, .. } => {
-                    let database = assets.asset::<MotionDatabase>(
-                        server.as_deref(),
-                        *db_id,
-                        Kind::MotionDatabase,
-                    )?;
+                    let database = assets.asset::<MotionDatabase>(server.as_deref(), *db_id, Kind::MotionDatabase)?;
                     for clip in &database.clips {
                         assets.clip(server.as_deref(), *clip, segments)?;
                     }
                 }
                 GraphNode::Mirror { mirror_map_id, .. } => {
-                    assets.asset::<MirrorMapping>(
-                        server.as_deref(),
-                        *mirror_map_id,
-                        Kind::Mirror,
-                    )?;
+                    assets.asset::<MirrorMapping>(server.as_deref(), *mirror_map_id, Kind::Mirror)?;
                 }
                 _ => {}
             }
@@ -115,8 +105,7 @@ impl SnapshotAssets {
             .values()
             .chain(outgoing.map(|outgoing| &outgoing.instance))
         {
-            let montage =
-                assets.asset::<Montage>(server.as_deref(), instance.montage_id, Kind::Montage)?;
+            let montage = assets.asset::<Montage>(server.as_deref(), instance.montage_id, Kind::Montage)?;
             for section in &montage.sections {
                 assets.clip(server.as_deref(), section.clip, segments)?;
             }
@@ -179,8 +168,7 @@ impl SnapshotAssets {
                     content: crate::state_codec::identity(&*value)?,
                 },
             );
-            self.pins
-                .push(SnapshotPin::new(UntypedHandle::from_typed(&handle)));
+            self.pins.push(SnapshotPin::new(UntypedHandle::from_typed(&handle)));
         }
         Ok(value)
     }

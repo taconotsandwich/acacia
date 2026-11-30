@@ -87,13 +87,7 @@ pub fn line_renderer_collect_draws(
         }
 
         let sort_position = transform.map_or_else(|| line_mesh_center(line), |t| t.position);
-        push_mesh_draw(
-            &mut draw_lists,
-            entity,
-            &line.mesh,
-            sort_position,
-            camera_position,
-        );
+        push_mesh_draw(&mut draw_lists, entity, &line.mesh, sort_position, camera_position);
     }
 
     for (entity, trail) in trails.iter() {

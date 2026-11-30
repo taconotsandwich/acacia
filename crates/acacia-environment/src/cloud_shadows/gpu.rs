@@ -72,11 +72,7 @@ impl ShadowGpu {
             compilation_options: Default::default(),
             cache: None,
         })?;
-        Ok(Self {
-            inputs,
-            grid,
-            pipeline,
-        })
+        Ok(Self { inputs, grid, pipeline })
     }
 
     pub fn snapshot(
@@ -87,13 +83,9 @@ impl ShadowGpu {
         sun: glam::Vec3,
         volume: &TextureView,
     ) -> Result<Dispatch, GpuError> {
-        let inputs = self.inputs.snapshot(
-            gpu,
-            &field.key.params,
-            field.noise.as_ref(),
-            &field.weather,
-            None,
-        )?;
+        let inputs = self
+            .inputs
+            .snapshot(gpu, &field.key.params, field.noise.as_ref(), &field.weather, None)?;
         let parameters = GridParameters {
             view: metadata,
             sun: sun.extend(0.0).to_array(),

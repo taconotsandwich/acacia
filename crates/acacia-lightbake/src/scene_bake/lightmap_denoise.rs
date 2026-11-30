@@ -3,11 +3,7 @@ use glam::Vec3;
 
 use super::lightmap_raster::SurfaceTexel;
 
-pub(super) fn denoise(
-    size: [u32; 2],
-    surface: &[Option<SurfaceTexel>],
-    samples: &mut [ProbeVolumeSample],
-) {
+pub(super) fn denoise(size: [u32; 2], surface: &[Option<SurfaceTexel>], samples: &mut [ProbeVolumeSample]) {
     let [width, height] = size.map(|n| n as usize);
     assert_eq!(surface.len(), width * height);
     assert_eq!(samples.len(), surface.len());
@@ -35,13 +31,11 @@ pub(super) fn denoise(
                         let du = nx as f32 - x as f32;
                         let dv = ny as f32 - y as f32;
                         // Use the raster footprint, never a possibly unrelated chart neighbor.
-                        let footprint = (center.world_step[0] * du + center.world_step[1] * dv)
-                            .length_squared();
+                        let footprint = (center.world_step[0] * du + center.world_step[1] * dv).length_squared();
                         let distance = if at == index {
                             0.0
                         } else if footprint > 0.0 && footprint.is_finite() {
-                            center.position.distance_squared(other.position) / footprint
-                                * (du * du + dv * dv)
+                            center.position.distance_squared(other.position) / footprint * (du * du + dv * dv)
                         } else {
                             continue;
                         };

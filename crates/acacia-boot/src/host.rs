@@ -6,8 +6,8 @@ use acacia_node::NodePlugin;
 
 use crate::scripts::AttachFailures;
 use crate::{
-    BootError, RunError, ShutdownError, TickError, decode_boot_content,
-    install_pending_script_attach_pass, load_startup_node, route_pending_scripts, wire_scripts,
+    BootError, RunError, ShutdownError, TickError, decode_boot_content, install_pending_script_attach_pass,
+    load_startup_node, route_pending_scripts, wire_scripts,
 };
 
 static BOOT_LOCK: spin::Mutex<()> = spin::Mutex::new(());
@@ -45,10 +45,7 @@ impl Host {
         route_pending_scripts(&mut app.world);
         install_pending_script_attach_pass(&mut app);
 
-        Ok(Self {
-            app,
-            exit_code: None,
-        })
+        Ok(Self { app, exit_code: None })
     }
 
     pub fn app(&self) -> &App {
@@ -67,10 +64,7 @@ impl Host {
         if let Some(code) = self.exit_code {
             return Err(TickError::Exited(code));
         }
-        self.app
-            .world
-            .resource_mut::<Time>()
-            .advance_before_schedule(delta);
+        self.app.world.resource_mut::<Time>().advance_before_schedule(delta);
         self.app.run_once();
 
         let failures = self
@@ -93,9 +87,7 @@ impl Host {
     }
 
     pub fn shutdown(mut self) -> Result<(), ShutdownError> {
-        self.app
-            .shutdown()
-            .map_err(|error| ShutdownError(error.to_string()))
+        self.app.shutdown().map_err(|error| ShutdownError(error.to_string()))
     }
 }
 
@@ -107,12 +99,7 @@ pub fn run_headless_once(image: &[u8], seed: [u8; 16]) -> Result<i32, RunError> 
     })
 }
 
-pub fn run_ticks(
-    image: &[u8],
-    seed: [u8; 16],
-    ticks: usize,
-    delta: Duration,
-) -> Result<TickStatus, RunError> {
+pub fn run_ticks(image: &[u8], seed: [u8; 16], ticks: usize, delta: Duration) -> Result<TickStatus, RunError> {
     let mut host = Host::boot(image, seed)?;
     let mut status = TickStatus::Running;
     let mut tick_error = None;

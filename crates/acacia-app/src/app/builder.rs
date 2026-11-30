@@ -26,11 +26,7 @@ impl App {
         self
     }
 
-    pub fn add_system<Params>(
-        &mut self,
-        phase: Phase,
-        system: impl IntoSystem<Params, System: 'static>,
-    ) -> &mut Self {
+    pub fn add_system<Params>(&mut self, phase: Phase, system: impl IntoSystem<Params, System: 'static>) -> &mut Self {
         self.schedule.add_system(phase, system);
         self
     }
@@ -50,16 +46,11 @@ impl App {
         set: &str,
         system: impl IntoSystem<Params, System: 'static>,
     ) -> &mut Self {
-        self.schedule
-            .add_schedule_thread_system_to_set(phase, set, system);
+        self.schedule.add_schedule_thread_system_to_set(phase, set, system);
         self
     }
 
-    pub fn add_exclusive_system(
-        &mut self,
-        phase: Phase,
-        system: impl FnMut(&mut World) + Send + 'static,
-    ) -> &mut Self {
+    pub fn add_exclusive_system(&mut self, phase: Phase, system: impl FnMut(&mut World) + Send + 'static) -> &mut Self {
         self.schedule.add_exclusive_system(phase, system);
         self
     }
@@ -70,8 +61,7 @@ impl App {
         set: &str,
         system: impl FnMut(&mut World) + Send + 'static,
     ) -> &mut Self {
-        self.schedule
-            .add_exclusive_system_to_set(phase, set, system);
+        self.schedule.add_exclusive_system_to_set(phase, set, system);
         self
     }
 
@@ -94,9 +84,9 @@ impl App {
         }
         if self.world.get_resource::<T>().is_none() {
             let config = T::default();
-            let apply = config.prepare_apply(&self.world).unwrap_or_else(|error| {
-                panic!("default settings '{}' are invalid: {error}", T::KEY)
-            });
+            let apply = config
+                .prepare_apply(&self.world)
+                .unwrap_or_else(|error| panic!("default settings '{}' are invalid: {error}", T::KEY));
             apply(&mut self.world);
         }
         let registry = self.world.resource_mut::<SettingsRegistry>();

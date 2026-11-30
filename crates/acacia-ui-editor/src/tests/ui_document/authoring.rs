@@ -1,7 +1,5 @@
 use super::{MARKUP, RICH, outline};
-use crate::ui_document::{
-    UiDocumentError, add_missing_authoring_ids, check, edit_ui_element_field, ui_source,
-};
+use crate::ui_document::{UiDocumentError, add_missing_authoring_ids, check, edit_ui_element_field, ui_source};
 
 #[test]
 fn reads_the_authored_outline() {
@@ -63,9 +61,7 @@ fn prepares_imported_html_with_explicit_authoring_ids() {
     assert!(prepared.starts_with("<!doctype html>"));
     assert!(prepared.contains("url(\"project://assets/ui/chrome/title-background.png\")"));
     assert!(prepared.contains("id=\"title-screen\" data-acacia-id=\"title-screen\""));
-    assert!(
-        prepared.contains("id=\"play-button\" class=\"button\" data-acacia-id=\"play-button\"")
-    );
+    assert!(prepared.contains("id=\"play-button\" class=\"button\" data-acacia-id=\"play-button\""));
     assert!(prepared.contains("<span data-acacia-id=\"span\">Ready</span>"));
     assert!(prepared.contains("id=\"play-button\" data-acacia-id=\"play-button-2\""));
 
@@ -102,12 +98,9 @@ fn prepare_keeps_valid_documents_unchanged() {
 /// import time.
 #[test]
 fn refuses_an_element_no_package_declares() {
-    let error = check(
-        None,
-        r#"<html><body><ui data-acacia-id="root"></ui></body></html>"#,
-    )
-    .unwrap_err()
-    .to_string();
+    let error = check(None, r#"<html><body><ui data-acacia-id="root"></ui></body></html>"#)
+        .unwrap_err()
+        .to_string();
 
     assert!(
         error.contains("no selected package declares the element <ui>"),
@@ -145,8 +138,7 @@ fn edits_classes_and_keeps_the_outline() {
 
 #[test]
 fn edits_explicit_attributes_without_id_aliases() {
-    let edited =
-        edit_ui_element_field(None, MARKUP, "start", "attr:accessibility-label", "Begin").unwrap();
+    let edited = edit_ui_element_field(None, MARKUP, "start", "attr:accessibility-label", "Begin").unwrap();
     assert!(edited.contains("accessibility-label=\"Begin\""));
 
     let readonly_id = edit_ui_element_field(None, MARKUP, "start", "attr:data-acacia-id", "other")

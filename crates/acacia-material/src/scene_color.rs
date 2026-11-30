@@ -49,8 +49,7 @@ pub const SCENE_COLOR_MAX_MIPS: u32 = 6;
 /// `rgba16float`, which is a compile-time format. `cs_copy` reads the graph's
 /// hdr texture through a float sampled binding, so any float hdr format still
 /// seeds the pyramid correctly.
-const SCENE_COLOR_FORMAT: acacia_gpu::api::TextureFormat =
-    acacia_gpu::api::TextureFormat::Rgba16Float;
+const SCENE_COLOR_FORMAT: acacia_gpu::api::TextureFormat = acacia_gpu::api::TextureFormat::Rgba16Float;
 
 /// Number of pyramid levels for a given snapshot size: the natural full chain,
 /// capped at [`SCENE_COLOR_MAX_MIPS`].
@@ -115,12 +114,7 @@ impl Resource for SceneColorTarget {}
 
 impl SceneColorTarget {
     /// Create the pyramid texture, build pipelines, and downsample bind groups.
-    pub fn new(
-        gpu: &GpuDevice,
-        shaders: &ShaderLibrary,
-        width: u32,
-        height: u32,
-    ) -> Result<Self, ShaderError> {
+    pub fn new(gpu: &GpuDevice, shaders: &ShaderLibrary, width: u32, height: u32) -> Result<Self, ShaderError> {
         let device = gpu;
         let width = width.max(1);
         let height = height.max(1);
@@ -185,15 +179,11 @@ impl SceneColorTarget {
                     entries: &[
                         acacia_gpu::api::BindGroupEntry {
                             binding: 0,
-                            resource: acacia_gpu::api::BindingResource::TextureView(
-                                &mip_views[mip - 1],
-                            ),
+                            resource: acacia_gpu::api::BindingResource::TextureView(&mip_views[mip - 1]),
                         },
                         acacia_gpu::api::BindGroupEntry {
                             binding: 1,
-                            resource: acacia_gpu::api::BindingResource::TextureView(
-                                &mip_views[mip],
-                            ),
+                            resource: acacia_gpu::api::BindingResource::TextureView(&mip_views[mip]),
                         },
                     ],
                 })

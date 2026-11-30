@@ -1,7 +1,7 @@
 use acacia_process_supervisor::{BoundedPipeCapture, display_output};
 use acacia_validation::target_runtime::{
-    CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION, REQUEST_LIMIT, REQUEST_SCHEMA, RESULT_LIMIT,
-    TargetRuntimeRequest, TargetRuntimeResult,
+    CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION, REQUEST_LIMIT, REQUEST_SCHEMA, RESULT_LIMIT, TargetRuntimeRequest,
+    TargetRuntimeResult,
 };
 use std::{
     fs::OpenOptions,
@@ -17,8 +17,7 @@ use crate::{
     scenario::{
         ScenarioScope,
         process_observation::{
-            drain_worker_processes, path_entry_exists, read_bounded_regular_file,
-            wait_for_worker_exit,
+            drain_worker_processes, path_entry_exists, read_bounded_regular_file, wait_for_worker_exit,
         },
     },
 };
@@ -141,8 +140,8 @@ pub(super) fn execute(
 }
 
 fn write_request(path: &Path, request: &TargetRuntimeRequest) -> Result<Vec<u8>, String> {
-    let bytes = serde_json::to_vec(request)
-        .map_err(|error| format!("serialize canonical target-runtime request: {error}"))?;
+    let bytes =
+        serde_json::to_vec(request).map_err(|error| format!("serialize canonical target-runtime request: {error}"))?;
     if bytes.is_empty() || bytes.len() as u64 > REQUEST_LIMIT {
         return Err(format!(
             "target-runtime request length {} is outside 1..={REQUEST_LIMIT}",
@@ -189,8 +188,8 @@ fn read_result(path: &Path) -> Result<(Vec<u8>, TargetRuntimeResult), String> {
     let result = serde_json::from_slice::<TargetRuntimeResult>(&bytes)
         .map_err(|error| format!("parse target-runtime result: {error}"))?;
     result.validate_protocol()?;
-    let canonical = serde_json::to_vec(&result)
-        .map_err(|error| format!("canonicalize target-runtime result: {error}"))?;
+    let canonical =
+        serde_json::to_vec(&result).map_err(|error| format!("canonicalize target-runtime result: {error}"))?;
     if canonical != bytes {
         return Err("target-runtime result is not exact canonical JSON".to_owned());
     }

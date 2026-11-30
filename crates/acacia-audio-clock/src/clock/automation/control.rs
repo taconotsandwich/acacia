@@ -17,11 +17,7 @@ pub enum ClockAutomationTarget {
     /// Multiplies bus gain, fades, snapshots and VCA gain.
     BusGain(BusId),
     /// Multiplies an existing voice send's base level before modulation.
-    VoiceSend {
-        voice: VoiceId,
-        bus: BusId,
-        tap: SendTap,
-    },
+    VoiceSend { voice: VoiceId, bus: BusId, tap: SendTap },
     /// Multiplies an existing bus send's base level at the source bus's DSP
     /// sample. Downstream latency delays the gain change together with audio.
     BusSend {
@@ -37,10 +33,9 @@ pub enum ClockAutomationTarget {
 impl ClockAutomationTarget {
     fn range(self) -> Option<(f32, f32)> {
         match self {
-            Self::VoiceGain(_)
-            | Self::BusGain(_)
-            | Self::VoiceSend { .. }
-            | Self::BusSend { .. } => Some((0.0, f32::MAX)),
+            Self::VoiceGain(_) | Self::BusGain(_) | Self::VoiceSend { .. } | Self::BusSend { .. } => {
+                Some((0.0, f32::MAX))
+            }
             Self::VoicePan(_) => Some((-1.0, 1.0)),
             Self::VoiceTransposition(_) => Some((-24.0, 24.0)),
             Self::EffectParameter { .. } => None,
@@ -114,10 +109,7 @@ impl AutomationHandleInternal for AutomationHandle {
 pub trait ClockAutomationTargetInternal: Sized + Copy {
     fn voice(self) -> Result<VoiceId, AudioError>;
 
-    fn voice_slot(
-        self,
-        send_slot: impl FnOnce(BusId, SendTap) -> Option<usize>,
-    ) -> Result<usize, AudioError>;
+    fn voice_slot(self, send_slot: impl FnOnce(BusId, SendTap) -> Option<usize>) -> Result<usize, AudioError>;
 
     #[cfg(any(feature = "script-bridge", test, feature = "test-support"))]
     fn is_bus(self) -> bool;
@@ -142,10 +134,7 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
         }
     }
 
-    fn voice_slot(
-        self,
-        send_slot: impl FnOnce(BusId, SendTap) -> Option<usize>,
-    ) -> Result<usize, AudioError> {
+    fn voice_slot(self, send_slot: impl FnOnce(BusId, SendTap) -> Option<usize>) -> Result<usize, AudioError> {
         match self {
             Self::VoiceGain(_) => Ok(0),
             Self::VoicePan(_) => Ok(1),
@@ -179,7 +168,6 @@ pub trait ClockAutomationValidationInternal: Sized {
 
 impl ClockAutomationValidationInternal for ClockAutomationTarget {
     fn validate(self, curve: &AutomationCurve) -> Result<(), AudioError> {
-        self.range()
-            .map_or(Ok(()), |(min, max)| curve.validate_range(min, max))
+        self.range().map_or(Ok(()), |(min, max)| curve.validate_range(min, max))
     }
 }

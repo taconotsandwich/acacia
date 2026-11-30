@@ -113,14 +113,12 @@ fn library_import_lib_name() {
     assert!(content.contains("acacia_ffi"));
     assert!(content.contains("acacia_web_bridge"));
     assert!(content.contains("ACACIA_BROWSER"));
-    assert!(
-        content.contains("[LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_create\")]")
-    );
+    assert!(content.contains("[LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_create\")]"));
     assert!(content.contains("private static partial Entity acacia_entity_create_native()"));
     assert!(content.contains("internal static Entity acacia_entity_create()"));
-    assert!(content.contains(
-        "FfiCallProfiler.Record(\"Node\", FfiCallMode.Direct, \"acacia_entity_create\", __ffiStart)"
-    ));
+    assert!(
+        content.contains("FfiCallProfiler.Record(\"Node\", FfiCallMode.Direct, \"acacia_entity_create\", __ffiStart)")
+    );
     assert!(content.contains("typeof(CallConvCdecl)"));
     assert!(!content.contains("[DllImport("));
 }

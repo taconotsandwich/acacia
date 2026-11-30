@@ -126,11 +126,7 @@ pub struct RecursionTooDeep(&'static str);
 
 impl fmt::Display for RecursionTooDeep {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "'{}' nests deeper than {MAX_RECURSION_DEPTH} levels",
-            self.0
-        )
+        write!(formatter, "'{}' nests deeper than {MAX_RECURSION_DEPTH} levels", self.0)
     }
 }
 

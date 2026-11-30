@@ -40,22 +40,12 @@ fn pending_futures_release_the_registry_during_poll_and_drop() {
                 Poll::Pending
             }
         });
-        invocations
-            .0
-            .borrow_mut()
-            .insert("job".into(), Box::pin(future));
-        assert_eq!(
-            call(&invocations, "agenticPoll", "job")["status"],
-            "pending"
-        );
+        invocations.0.borrow_mut().insert("job".into(), Box::pin(future));
+        assert_eq!(call(&invocations, "agenticPoll", "job")["status"], "pending");
         assert_eq!(dropped.get(), 0);
         let result = call(
             &invocations,
-            if cancel {
-                "agenticCancel"
-            } else {
-                "agenticPoll"
-            },
+            if cancel { "agenticCancel" } else { "agenticPoll" },
             "job",
         );
         assert_eq!(result["status"], "complete");
@@ -86,10 +76,7 @@ fn a_panicking_poll_finishes_once_and_drops_its_future() {
         let _keep_until_future_drops = &guard;
         panic!("poll failed");
     });
-    invocations
-        .0
-        .borrow_mut()
-        .insert("job".into(), Box::pin(future));
+    invocations.0.borrow_mut().insert("job".into(), Box::pin(future));
     let result = call(&invocations, "agenticPoll", "job");
     assert_eq!(result["status"], "complete");
     assert_eq!(result["outcome"]["error"]["code"], "tool_panicked");
@@ -116,10 +103,7 @@ fn retirement_drops_every_future_even_if_one_destructor_panics() {
             let _keep_until_future_drops = &guard;
             Poll::Pending
         });
-        invocations
-            .0
-            .borrow_mut()
-            .insert(index.to_string(), Box::pin(future));
+        invocations.0.borrow_mut().insert(index.to_string(), Box::pin(future));
     }
     assert_eq!(invocations.clear(), ["drop failed"]);
     assert_eq!(dropped.get(), 3);

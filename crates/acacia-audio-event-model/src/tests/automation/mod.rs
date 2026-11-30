@@ -26,12 +26,7 @@ fn unsorted_points_are_rejected_naming_the_point() {
 
 #[test]
 fn repeated_x_is_rejected() {
-    let error = Automation::new(
-        "Speed",
-        AutomationTarget::Volume,
-        vec![(0.0, 0.0), (0.0, 1.0)],
-    )
-    .unwrap_err();
+    let error = Automation::new("Speed", AutomationTarget::Volume, vec![(0.0, 0.0), (0.0, 1.0)]).unwrap_err();
     assert!(invalid_event_text(error).contains("points[1].x"));
 }
 
@@ -40,8 +35,7 @@ fn empty_and_non_finite_points_are_rejected() {
     let error = Automation::new("Speed", AutomationTarget::Volume, vec![]).unwrap_err();
     assert!(invalid_event_text(error).contains("points"));
 
-    let error =
-        Automation::new("Speed", AutomationTarget::Volume, vec![(0.0, f32::NAN)]).unwrap_err();
+    let error = Automation::new("Speed", AutomationTarget::Volume, vec![(0.0, f32::NAN)]).unwrap_err();
     assert!(invalid_event_text(error).contains("points[0]"));
 }
 
@@ -99,8 +93,7 @@ fn finite_wide_parameter_and_output_ranges_interpolate_without_overflow() {
 fn curve_strategy() -> impl Strategy<Value = Vec<(f32, f32)>> {
     prop::collection::btree_set(-1000i32..1000, 1..8).prop_flat_map(|xs| {
         let xs: Vec<f32> = xs.into_iter().map(|x| x as f32 / 8.0).collect();
-        prop::collection::vec(-100.0f32..100.0, xs.len())
-            .prop_map(move |ys| xs.iter().copied().zip(ys).collect())
+        prop::collection::vec(-100.0f32..100.0, xs.len()).prop_map(move |ys| xs.iter().copied().zip(ys).collect())
     })
 }
 

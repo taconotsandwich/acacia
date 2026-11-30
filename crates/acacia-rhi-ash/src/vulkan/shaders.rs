@@ -1,9 +1,6 @@
 use std::{io::Cursor, sync::Arc};
 
-use acacia_rhi::{
-    ArtifactFormatId, BackendId, GraphicsFeatures, RhiError, RhiResult, ShaderDescriptor,
-    ShaderHandle,
-};
+use acacia_rhi::{ArtifactFormatId, BackendId, GraphicsFeatures, RhiError, RhiResult, ShaderDescriptor, ShaderHandle};
 use ash::vk;
 
 use crate::{AshBackendAbi, decode_ash_backend_abi};
@@ -129,15 +126,8 @@ impl Drop for NativeShader {
 }
 
 impl VulkanDevice {
-    pub(super) fn create_shader_impl(
-        &self,
-        descriptor: &ShaderDescriptor,
-    ) -> RhiResult<ShaderHandle> {
-        let (entry_points, words) = prepare_shader(
-            descriptor,
-            self.owner.api_version(),
-            &self.shader_environment,
-        )?;
+    pub(super) fn create_shader_impl(&self, descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
+        let (entry_points, words) = prepare_shader(descriptor, self.owner.api_version(), &self.shader_environment)?;
         let create_info = vk::ShaderModuleCreateInfo::default().code(&words);
         // SAFETY: read_spv produced aligned words from a complete little-endian payload, and the
         // retained owner keeps the logical device alive for the module's full lifetime.
@@ -183,16 +173,12 @@ fn prepare_shader(
     let abi = decode_ash_backend_abi(&descriptor.artifact.backend_abi)
         .map_err(|error| rejected(format!("invalid Vulkan backend ABI: {error}")))?;
     if descriptor.interface_digest != abi.shader.interface_digest {
-        return Err(rejected(
-            "Vulkan ABI was built for a different shader interface digest",
-        ));
+        return Err(rejected("Vulkan ABI was built for a different shader interface digest"));
     }
     validate_target(&abi, device_api_version)?;
     let payload = descriptor.artifact.payload.as_ref();
     if payload.len() < SPIRV_HEADER_WORDS * 4 || !payload.len().is_multiple_of(4) {
-        return Err(rejected(
-            "SPIR-V payload is not a complete word-aligned module",
-        ));
+        return Err(rejected("SPIR-V payload is not a complete word-aligned module"));
     }
     if u32::from_le_bytes(payload[0..4].try_into().expect("four-byte slice")) != SPIRV_MAGIC {
         return Err(rejected("SPIR-V payload is not a little-endian module"));
@@ -205,10 +191,7 @@ fn prepare_shader(
     if payload_version != abi.target.spirv_version {
         return Err(rejected(format!(
             "SPIR-V payload version {}.{} differs from ABI target {}.{}",
-            payload_version[0],
-            payload_version[1],
-            abi.target.spirv_version[0],
-            abi.target.spirv_version[1]
+            payload_version[0], payload_version[1], abi.target.spirv_version[0], abi.target.spirv_version[1]
         )));
     }
     let words = ash::util::read_spv(&mut Cursor::new(payload))
@@ -216,13 +199,9 @@ fn prepare_shader(
     validate_spirv_declarations(&words, environment)?;
     use sha2::{Digest, Sha256};
     if <[u8; 32]>::from(Sha256::digest(payload)) != abi.reflection.payload_digest {
-        return Err(rejected(
-            "SPIR-V payload differs from its baked reflection digest",
-        ));
+        return Err(rejected("SPIR-V payload differs from its baked reflection digest"));
     }
-    if !environment
-        .features
-        .contains(abi.reflection.required_features)
+    if !environment.features.contains(abi.reflection.required_features)
         || (abi.reflection.requires_sample_rate_shading && !environment.sample_rate_shading)
     {
         return Err(rejected(
@@ -295,9 +274,7 @@ fn validate_target(abi: &AshBackendAbi, device_api_version: u32) -> RhiResult<()
 }
 
 fn rejected(reason: impl Into<String>) -> RhiError {
-    RhiError::ShaderRejected {
-        reason: reason.into(),
-    }
+    RhiError::ShaderRejected { reason: reason.into() }
 }
 
 #[cfg(test)]
@@ -306,8 +283,7 @@ mod test_fixtures;
 
 #[cfg(test)]
 pub(super) use test_fixtures::{
-    test_compute_shader_descriptor, test_render_shader_descriptor,
-    test_storage_compute_shader_descriptor,
+    test_compute_shader_descriptor, test_render_shader_descriptor, test_storage_compute_shader_descriptor,
 };
 
 #[cfg(test)]

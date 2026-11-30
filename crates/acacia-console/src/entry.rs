@@ -18,15 +18,8 @@ pub enum LogLevel {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum LogSource {
-    Rust {
-        module: String,
-        file: String,
-        line: u32,
-    },
-    CSharp {
-        file: String,
-        line: u32,
-    },
+    Rust { module: String, file: String, line: u32 },
+    CSharp { file: String, line: u32 },
     Engine,
 }
 

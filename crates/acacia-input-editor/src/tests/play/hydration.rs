@@ -55,17 +55,7 @@ path = "Mouse/LeftButton"
             .map(|scheme| scheme.name.as_str()),
         Some("KeyboardMouse")
     );
-    let player = input
-        .action_maps
-        .maps
-        .get("Player")
-        .expect("Player action map loaded");
-    assert!(
-        player.actions.contains_key("Move"),
-        "Player/Move action loaded"
-    );
-    assert!(
-        player.actions.contains_key("Click"),
-        "Player/Click action loaded"
-    );
+    let player = input.action_maps.maps.get("Player").expect("Player action map loaded");
+    assert!(player.actions.contains_key("Move"), "Player/Move action loaded");
+    assert!(player.actions.contains_key("Click"), "Player/Click action loaded");
 }

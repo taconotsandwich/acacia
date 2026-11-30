@@ -21,21 +21,13 @@ fn a_save_goes_through_the_world_store_and_back() {
     let store = Store::new(4);
     let seam = PersistenceSeam::local();
     let pairs = metadata(&[("chapter", "2"), ("playtime_seconds", "12.5")]);
-    seam.write_save(&store.world, 1, b"tree", &pairs)
-        .expect("writes");
+    seam.write_save(&store.world, 1, b"tree", &pairs).expect("writes");
 
     assert_eq!(seam.save_exists(&store.world, 1), Ok(true));
     let mut read = StoredSave::default();
     assert_eq!(seam.read_save(&store.world, 1, &mut read), Ok(true));
-    assert_eq!(
-        (read.data.as_slice(), &read.metadata),
-        (&b"tree"[..], &pairs)
-    );
-    let document = store
-        .manager()
-        .read_save(1)
-        .expect("reads")
-        .expect("a save");
+    assert_eq!((read.data.as_slice(), &read.metadata), (&b"tree"[..], &pairs));
+    let document = store.manager().read_save(1).expect("reads").expect("a save");
     assert_eq!(document.timestamp_unix_seconds, read.timestamp_unix_seconds);
 
     let mut slots = Vec::new();
@@ -69,10 +61,7 @@ fn options_are_kept_per_type_id() {
     seam.reset_options(&store.world, 1).expect("resets");
     assert_eq!(seam.read_options(&store.world, 1, &mut read), Ok(false));
     assert_eq!(read, b"one", "a missing document leaves the buffer alone");
-    assert_eq!(
-        store.manager().read_options(2).expect("reads"),
-        Some(b"two".to_vec())
-    );
+    assert_eq!(store.manager().read_options(2).expect("reads"), Some(b"two".to_vec()));
 }
 
 #[test]
@@ -81,15 +70,9 @@ fn the_csharp_written_slot_file_reads_with_its_metadata_and_tree() {
     store.place("saves/slot_0.bin", &fixture("storage/save.acsv"));
 
     let mut read = StoredSave::default();
-    assert_eq!(
-        PersistenceSeam::local().read_save(&store.world, 0, &mut read),
-        Ok(true)
-    );
+    assert_eq!(PersistenceSeam::local().read_save(&store.world, 0, &mut read), Ok(true));
     assert_eq!(read.timestamp_unix_seconds, 1_700_000_000);
-    assert_eq!(
-        read.metadata,
-        metadata(&[("chapter", "2"), ("character", "Aría")])
-    );
+    assert_eq!(read.metadata, metadata(&[("chapter", "2"), ("character", "Aría")]));
     assert_eq!(read.data, fixture("persistence/save.aval"));
 }
 
@@ -98,10 +81,7 @@ fn a_slot_outside_the_store_range_is_an_invalid_slot() {
     let store = Store::new(4);
     assert_eq!(
         PersistenceSeam::local().write_save(&store.world, 4, b"tree", &BTreeMap::new()),
-        Err(PersistenceError::InvalidSlot {
-            slot: 4,
-            max_slots: 4
-        })
+        Err(PersistenceError::InvalidSlot { slot: 4, max_slots: 4 })
     );
 }
 
@@ -121,10 +101,7 @@ fn a_store_failure_carries_the_store_message() {
 fn a_world_without_a_store_is_not_configured() {
     let world = World::new();
     let seam = PersistenceSeam::local();
-    assert_eq!(
-        seam.save_exists(&world, 0),
-        Err(PersistenceError::NotConfigured)
-    );
+    assert_eq!(seam.save_exists(&world, 0), Err(PersistenceError::NotConfigured));
     assert_eq!(
         seam.read_options(&world, 1, &mut Vec::new()),
         Err(PersistenceError::NotConfigured)

@@ -1,7 +1,5 @@
 use super::*;
-use crate::{
-    JoinTicketAuthenticator, JoinTicketIssuer, JoinTicketSigningKey, JoinTicketValidationOptions,
-};
+use crate::{JoinTicketAuthenticator, JoinTicketIssuer, JoinTicketSigningKey, JoinTicketValidationOptions};
 use std::time::Duration;
 
 #[test]
@@ -12,11 +10,7 @@ fn incomplete_listener_start_does_not_consume_join_tickets() {
     let admission = ListenerAdmission {
         active: AtomicBool::new(false),
         authenticator: Arc::new(
-            JoinTicketAuthenticator::new(
-                key,
-                JoinTicketValidationOptions::new(b"listener-test".to_vec()),
-            )
-            .unwrap(),
+            JoinTicketAuthenticator::new(key, JoinTicketValidationOptions::new(b"listener-test".to_vec())).unwrap(),
         ),
     };
     let address = "127.0.0.1:12345".parse().unwrap();

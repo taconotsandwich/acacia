@@ -25,11 +25,7 @@ pub struct PreviewCounters {
 impl PreviewCounters {
     /// Nothing is playing, loaded or open.
     pub fn is_idle(&self) -> bool {
-        self.engines == 0
-            && self.voices == 0
-            && self.devices == 0
-            && self.loaded_clips == 0
-            && self.resident_bytes == 0
+        self.engines == 0 && self.voices == 0 && self.devices == 0 && self.loaded_clips == 0 && self.resident_bytes == 0
     }
 }
 
@@ -57,11 +53,7 @@ impl SharedCounters {
     }
 
     #[cfg(test)]
-    pub(super) fn wait_until(
-        &self,
-        deadline: std::time::Instant,
-        mut ready: impl FnMut() -> bool,
-    ) -> bool {
+    pub(super) fn wait_until(&self, deadline: std::time::Instant, mut ready: impl FnMut() -> bool) -> bool {
         let mut revision = self.revision.lock().unwrap();
         while !ready() {
             let observed = *revision;
@@ -92,22 +84,16 @@ impl SharedCounters {
 
     /// The clip the preview has open and what it is doing with it.
     pub fn status(&self) -> AuditionStatus {
-        self.status
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.status.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     pub(super) fn publish(&self, engine: Option<&Engine>, status: AuditionStatus) {
         let held = engine.map(Engine::holds).unwrap_or_default();
-        self.engines
-            .store(usize::from(engine.is_some()), Ordering::Release);
+        self.engines.store(usize::from(engine.is_some()), Ordering::Release);
         self.voices.store(held.voices, Ordering::Release);
         self.devices.store(held.devices, Ordering::Release);
-        self.loaded_clips
-            .store(held.loaded_clips, Ordering::Release);
-        self.resident_bytes
-            .store(held.resident_bytes, Ordering::Release);
+        self.loaded_clips.store(held.loaded_clips, Ordering::Release);
+        self.resident_bytes.store(held.resident_bytes, Ordering::Release);
         *self.status.lock().unwrap_or_else(PoisonError::into_inner) = status;
         #[cfg(test)]
         self.notify_changed();

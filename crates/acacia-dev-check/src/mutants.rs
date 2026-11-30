@@ -4,8 +4,7 @@ use serde::Deserialize;
 
 use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
 use acacia_dev_support::{
-    cargo_subcommand_command, process_helpers::exit_status_label, require_tool_in_path,
-    workspace_root,
+    cargo_subcommand_command, process_helpers::exit_status_label, require_tool_in_path, workspace_root,
 };
 
 // Committed whole-percent floor for the pinned mutation-testing scope. This is a
@@ -69,12 +68,8 @@ struct MutationOptions {
 }
 
 fn require_mutants() -> Result<(), String> {
-    require_tool_in_path("cargo-mutants").map_err(|_| {
-        format!(
-            "cargo-mutants {} is not installed; {INSTALL_HINT}",
-            PINS.cargo_mutants
-        )
-    })
+    require_tool_in_path("cargo-mutants")
+        .map_err(|_| format!("cargo-mutants {} is not installed; {INSTALL_HINT}", PINS.cargo_mutants))
 }
 
 fn run_diff(root: &Path, base: &str) -> Result<(), String> {
@@ -89,13 +84,9 @@ fn run_diff(root: &Path, base: &str) -> Result<(), String> {
             String::from_utf8_lossy(&merge_base.stderr).trim()
         ));
     }
-    let revision =
-        String::from_utf8(merge_base.stdout).map_err(|err| format!("read merge base: {err}"))?;
-    let diff =
-        tempfile::NamedTempFile::new().map_err(|err| format!("create mutation diff: {err}"))?;
-    let output = diff
-        .reopen()
-        .map_err(|err| format!("open mutation diff: {err}"))?;
+    let revision = String::from_utf8(merge_base.stdout).map_err(|err| format!("read merge base: {err}"))?;
+    let diff = tempfile::NamedTempFile::new().map_err(|err| format!("create mutation diff: {err}"))?;
+    let output = diff.reopen().map_err(|err| format!("open mutation diff: {err}"))?;
     let status = Command::new("git")
         .current_dir(root)
         .args(["diff", revision.trim(), "--"])
@@ -103,10 +94,7 @@ fn run_diff(root: &Path, base: &str) -> Result<(), String> {
         .status()
         .map_err(|err| format!("run git diff: {err}"))?;
     if !status.success() {
-        return Err(format!(
-            "git diff failed with {}",
-            exit_status_label(status)
-        ));
+        return Err(format!("git diff failed with {}", exit_status_label(status)));
     }
     if diff
         .as_file()
@@ -133,10 +121,7 @@ fn run_scope(root: &Path, scope: &[&std::ffi::OsStr]) -> Result<(), String> {
     if status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "cargo mutants failed with {}",
-            exit_status_label(status)
-        ))
+        Err(format!("cargo mutants failed with {}", exit_status_label(status)))
     }
 }
 
@@ -168,12 +153,8 @@ fn run_mutants(root: &Path) -> Result<(), String> {
 
 // Use the same isolated, prepared source tree as feature checks. A gitignore
 // copy drops vendored dependencies; an unfiltered copy takes build outputs.
-fn configure_mutants(
-    command: &mut Command,
-    root: &Path,
-) -> Result<crate::cargo_hack::SourceSnapshot, String> {
-    let snapshot =
-        crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)?.discard_on_drop();
+fn configure_mutants(command: &mut Command, root: &Path) -> Result<crate::cargo_hack::SourceSnapshot, String> {
+    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)?.discard_on_drop();
     snapshot.configure(command);
     // Mutants leave binaries built from modified source behind. They must not
     // enter the feature cache, whose next snapshot restores original mtimes.
@@ -193,20 +174,18 @@ fn configure_mutants(
 fn enforce_mutation_score(root: &Path) -> Result<(), String> {
     let report_dir = root.join("target/mutants/mutants.out");
     let outcomes_path = report_dir.join("outcomes.json");
-    let outcomes_text = fs::read_to_string(&outcomes_path)
-        .map_err(|err| format!("read {}: {err}", outcomes_path.display()))?;
-    let outcomes: MutationOutcomes = serde_json::from_str(&outcomes_text)
-        .map_err(|err| format!("parse {}: {err}", outcomes_path.display()))?;
+    let outcomes_text =
+        fs::read_to_string(&outcomes_path).map_err(|err| format!("read {}: {err}", outcomes_path.display()))?;
+    let outcomes: MutationOutcomes =
+        serde_json::from_str(&outcomes_text).map_err(|err| format!("parse {}: {err}", outcomes_path.display()))?;
 
     if outcomes.total_mutants == 0 {
         return Err(
-            "mutation report says zero mutants were tested; an empty scope means the gate is inert"
-                .to_string(),
+            "mutation report says zero mutants were tested; an empty scope means the gate is inert".to_string(),
         );
     }
 
-    let denominator =
-        u128::from(outcomes.caught) + u128::from(outcomes.missed) + u128::from(outcomes.timeout);
+    let denominator = u128::from(outcomes.caught) + u128::from(outcomes.missed) + u128::from(outcomes.timeout);
     if denominator == 0 {
         return Err(
             "mutation report has no caught, missed, or timed-out mutants; an empty score denominator means the gate is inert"
@@ -215,12 +194,11 @@ fn enforce_mutation_score(root: &Path) -> Result<(), String> {
     }
 
     let score_pct = outcomes.caught as f64 * 100.0 / denominator as f64;
-    let below_floor =
-        u128::from(outcomes.caught) * 100 < u128::from(MUTATION_SCORE_FLOOR_PCT) * denominator;
+    let below_floor = u128::from(outcomes.caught) * 100 < u128::from(MUTATION_SCORE_FLOOR_PCT) * denominator;
     if below_floor {
         let missed_path = report_dir.join("missed.txt");
-        let missed = fs::read_to_string(&missed_path)
-            .map_err(|err| format!("read {}: {err}", missed_path.display()))?;
+        let missed =
+            fs::read_to_string(&missed_path).map_err(|err| format!("read {}: {err}", missed_path.display()))?;
         return Err(format!(
             "mutation score {score_pct:.2}% is below the committed floor of \
              {MUTATION_SCORE_FLOOR_PCT}%; fix the mutation-testing regression instead of lowering \

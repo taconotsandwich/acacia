@@ -119,11 +119,7 @@ fn a_higher_order_clip_renders_on_the_speaker_of_its_direction_at_any_block_size
         assert_eq!(output, render(37), "order {value}");
 
         let gains = decoded_gains(AmbisonicOrder(value), &layout, direction);
-        for (frame, (samples, tone)) in output
-            .chunks_exact(layout.channels())
-            .zip(&tone)
-            .enumerate()
-        {
+        for (frame, (samples, tone)) in output.chunks_exact(layout.channels()).zip(&tone).enumerate() {
             for (channel, sample) in samples.iter().enumerate() {
                 let expected = tone * gains[channel];
                 assert!(
@@ -153,9 +149,7 @@ fn decoded_gains(value: AmbisonicOrder, layout: &SpeakerLayout, direction: Vec3)
     (0..decoder.output_channels())
         .map(|row| {
             (0..decoder.input_channels())
-                .map(|column| {
-                    (decoder).gain(row, column).unwrap() * (encoded).gain(column, 0).unwrap()
-                })
+                .map(|column| (decoder).gain(row, column).unwrap() * (encoded).gain(column, 0).unwrap())
                 .sum()
         })
         .collect()
@@ -187,10 +181,7 @@ fn a_first_order_soundfield_renders_like_native_ambisonic_playback() {
         let field = field.render(1_024, 64);
         assert!(native.iter().any(|sample| sample.abs() > 0.01));
         for (index, (native, field)) in native.iter().zip(&field).enumerate() {
-            assert!(
-                (native - field).abs() < 1e-5,
-                "sample {index}: {native} != {field}"
-            );
+            assert!((native - field).abs() < 1e-5, "sample {index}: {native} != {field}");
         }
     }
 }
@@ -249,9 +240,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .play_soundfield(&clip, AmbisonicOrder(6), &looping())
             .is_err()
     );
-    let matrix = AmbisonicOrder(3)
-        .decoding_matrix(&SpeakerLayout::stereo())
-        .unwrap();
+    let matrix = AmbisonicOrder(3).decoding_matrix(&SpeakerLayout::stereo()).unwrap();
     assert!(
         harness
             .audio

@@ -36,11 +36,7 @@ impl Frame {
         };
         assert_eq!(frame.value(0, 0, 32), f64::from(size));
         assert_eq!(frame.value(0, 0, 33), f64::from(size));
-        assert_eq!(
-            frame.value(0, 0, 27),
-            0.0,
-            "frontoparallel orthographic setup"
-        );
+        assert_eq!(frame.value(0, 0, 27), 0.0, "frontoparallel orthographic setup");
         assert_eq!(frame.value(0, 0, 28), 1.0);
         assert_eq!(frame.value(0, 0, 29), 0.0, "non-TAA fixture has no jitter");
         assert_eq!(frame.value(0, 0, 30), 0.0);
@@ -126,16 +122,9 @@ impl Frame {
         (self.value(x, y, 16 + c) - self.value(x, y, c)) / self.value(x, y, 8 + c)
     }
     fn covered(&self, x: usize, y: usize) {
-        assert!(
-            self.value(x, y, 20) < 1.0,
-            "visible physical control geometry"
-        );
+        assert!(self.value(x, y, 20) < 1.0, "visible physical control geometry");
         assert!(self.header(x, y) >> 4 != 0, "actual linked profile header");
-        assert_eq!(
-            self.header(x, y) & 15,
-            0,
-            "ordinary Standard linked material"
-        );
+        assert_eq!(self.header(x, y) & 15, 0, "ordinary Standard linked material");
         for c in 0..3 {
             assert!(self.value(x, y, 8 + c) > 0.0);
             assert!(
@@ -174,25 +163,12 @@ fn floating_storage_brackets_endpoints() {
     for zero in [0.0_f64, -0.0_f64] {
         let neighbors = half_neighbors(zero);
         assert_eq!(neighbors, [0.0, 2.0_f64.powi(-24)]);
-        assert!(
-            neighbors
-                .into_iter()
-                .all(|value| value.is_finite() && value >= 0.0)
-        );
+        assert!(neighbors.into_iter().all(|value| value.is_finite() && value >= 0.0));
     }
     assert_eq!(storage_interval(1.0, 0.0), [1.0, 1.0]);
-    assert_eq!(
-        storage_interval(1.0 - 2.0_f64.powi(-13), 0.0),
-        [0.99951171875, 1.0]
-    );
-    assert_eq!(
-        storage_interval(1.0 + 2.0_f64.powi(-12), 0.0),
-        [1.0, 1.0009765625]
-    );
-    assert_eq!(
-        storage_interval(1.0, 2.0_f64.powi(-24)),
-        [0.99951171875, 1.0009765625]
-    );
+    assert_eq!(storage_interval(1.0 - 2.0_f64.powi(-13), 0.0), [0.99951171875, 1.0]);
+    assert_eq!(storage_interval(1.0 + 2.0_f64.powi(-12), 0.0), [1.0, 1.0009765625]);
+    assert_eq!(storage_interval(1.0, 2.0_f64.powi(-24)), [0.99951171875, 1.0009765625]);
     let expected = 0.01318359375 + 1.2412109375 * 0.501960813999176;
     let arithmetic = 8.0 * f64::from(f32::EPSILON) * expected;
     let [low, high] = storage_interval(expected, arithmetic);
@@ -217,10 +193,7 @@ fn floating_storage_brackets_endpoints() {
     }
     let arithmetic = frame.arithmetic(0, 0, 0);
     assert_eq!(frame.bound(0, 0, 0), 0.00048828125 + arithmetic);
-    assert_eq!(
-        half_neighbors(frame.value(0, 0, 16)),
-        [0.599609375, 0.6005859375]
-    );
+    assert_eq!(half_neighbors(frame.value(0, 0, 16)), [0.599609375, 0.6005859375]);
     let [low, high] = frame.identity_interval(0, 0, 0);
     let expected = frame.expected(0, 0, 0);
     assert_eq!((expected - low).max(high - expected), 0.000244140625);
@@ -276,12 +249,13 @@ fn subpixel(frame: &Frame) {
     for y in 4..28 {
         for x in 2..30 {
             for c in 0..3 {
-                let rgba = |start| -> [f64; 4] {
-                    std::array::from_fn(|lane| frame.value(x, y, start + lane))
-                };
+                let rgba = |start| -> [f64; 4] { std::array::from_fn(|lane| frame.value(x, y, start + lane)) };
                 assert!(
-                    (frame.identity_interval(x, y, c)[0]..=frame.identity_interval(x, y, c)[1])
-                        .contains(&frame.value(x, y, 16 + c)),
+                    (frame.identity_interval(x, y, c)[0]..=frame.identity_interval(x, y, c)[1]).contains(&frame.value(
+                        x,
+                        y,
+                        16 + c
+                    )),
                     "subpixel centre x={x} y={y} channel={c}: sharp={:?}, irradiance={:?}, albedo={:?}, published={:?}, expected={}, residual={}, bound={}, depth={}, model={:?}",
                     rgba(0),
                     rgba(4),
@@ -406,8 +380,7 @@ fn albedo(reference: &Frame, checker: &Frame) {
                 let a = checker.value(x, y, 8 + c);
                 min = min.min(a);
                 max = max.max(a);
-                let error = reference.bound(x, y, c) / reference.value(x, y, 8 + c)
-                    + checker.bound(x, y, c) / a;
+                let error = reference.bound(x, y, c) / reference.value(x, y, 8 + c) + checker.bound(x, y, c) / a;
                 assert!(
                     (reference.diffuse(x, y, c) - checker.diffuse(x, y, c)).abs() <= error,
                     "gather incident irradiance before applying destination checker albedo"
@@ -437,9 +410,7 @@ fn spread(frame: &Frame, distance: f32, channel: usize) -> (f64, f64, bool) {
             && contrast > 64.0 * half_bound(frame.value(boundary, 16, 4 + channel)),
         "lit channel-specific normal-induced irradiance contrast"
     );
-    let direction = (frame.value(boundary + 1, 16, 4 + channel)
-        - frame.value(boundary, 16, 4 + channel))
-    .signum();
+    let direction = (frame.value(boundary + 1, 16, 4 + channel) - frame.value(boundary, 16, 4 + channel)).signum();
     let origin = (frame.value(boundary, 16, 22) + frame.value(boundary + 1, 16, 22)) * 0.5;
     let h = (frame.value(boundary + 1, 16, 22) - frame.value(boundary, 16, 22)).abs();
     assert!(
@@ -470,10 +441,7 @@ fn spread(frame: &Frame, distance: f32, channel: usize) -> (f64, f64, bool) {
             }
         }
     }
-    assert!(
-        far >= 64 && near >= 32,
-        "measured channel-specific near/far domains"
-    );
+    assert!(far >= 64 && near >= 32, "measured channel-specific near/far domains");
     let positive = signed[0] > bound[0] && signed[1] > bound[1];
     eprintln!(
         "SSS channel{channel} distance={distance}m radius={radius}m h={h}m contrast={contrast} signed={signed:?}, storage/arithmetic={bound:?}, near={near}, far={far}, positive={positive}"
@@ -521,12 +489,12 @@ pub fn qualify(gpu: &GpuDevice) {
             let (small, small_error, small_positive) = spread(&medium, 0.025, channel);
             let (large, large_error, large_positive) = spread(&wide, 0.05, channel);
             if !small_positive || !large_positive {
-                failures.push(format!(
-                    "channel{channel} lacks signed medium/wide transfer"
-                ));
+                failures.push(format!("channel{channel} lacks signed medium/wide transfer"));
             }
             if large <= small + small_error + large_error {
-                failures.push(format!("channel{channel} physical distance does not increase spatial transfer beyond storage error"));
+                failures.push(format!(
+                    "channel{channel} physical distance does not increase spatial transfer beyond storage error"
+                ));
             }
         }
         eprintln!("SSS physical{samples}x RGB results: {failures:?}");

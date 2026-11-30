@@ -15,14 +15,12 @@ pub(super) struct CargoLockSnapshot {
 impl CargoLockSnapshot {
     pub(super) fn capture(workspace: &Path) -> Self {
         let path = workspace.join("Cargo.lock");
-        let bytes =
-            fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+        let bytes = fs::read(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
         Self { path, bytes }
     }
 
     pub(super) fn assert_unchanged(&self) {
-        let current = fs::read(&self.path)
-            .unwrap_or_else(|error| panic!("read {}: {error}", self.path.display()));
+        let current = fs::read(&self.path).unwrap_or_else(|error| panic!("read {}: {error}", self.path.display()));
         assert!(
             current == self.bytes,
             "backend conformance changed {}",
@@ -68,13 +66,7 @@ pub(super) fn build_cli(workspace: &Path, cargo_lock: &CargoLockSnapshot) {
 // a directory this file dictates: an inherited CARGO_BUILD_TARGET would both pin
 // the compile to a triple the test never chose and add a triple component to
 // the artifact path.
-fn stage_host_binary(
-    workspace: &Path,
-    cargo_lock: &CargoLockSnapshot,
-    label: &str,
-    selection: &[&str],
-    binary: &str,
-) {
+fn stage_host_binary(workspace: &Path, cargo_lock: &CargoLockSnapshot, label: &str, selection: &[&str], binary: &str) {
     let status = Command::new("cargo")
         .current_dir(workspace)
         .env_remove("CARGO_BUILD_TARGET")
@@ -98,12 +90,7 @@ fn staged_binary(workspace: &Path, binary: &str) -> PathBuf {
     workspace.join(CLI_TARGET_DIR).join("debug").join(binary)
 }
 
-pub(super) fn build_product(
-    workspace: &Path,
-    project: &Path,
-    server: bool,
-    cargo_lock: &CargoLockSnapshot,
-) {
+pub(super) fn build_product(workspace: &Path, project: &Path, server: bool, cargo_lock: &CargoLockSnapshot) {
     let cli = staged_binary(workspace, "acacia");
     let temporary = tempfile::tempdir_in(project).expect("compiler temporary directory");
     let mut command = Command::new(&cli);
@@ -158,10 +145,7 @@ pub(super) fn assert_dependency_slices(
     const PRESENTATION: [&str; 4] = ["winit", "acacia-gpu", "acacia-render", "acacia-window"];
 
     let client = cargo_tree(workspace, &client_input, cargo_lock);
-    assert!(
-        !tree_has_package(&client, "hyper"),
-        "client tree contains Hyper"
-    );
+    assert!(!tree_has_package(&client, "hyper"), "client tree contains Hyper");
     for package in PRESENTATION {
         assert!(
             tree_has_package(&client, package),
@@ -170,10 +154,7 @@ pub(super) fn assert_dependency_slices(
     }
 
     let server = cargo_tree(workspace, &server_input, cargo_lock);
-    assert!(
-        tree_has_package(&server, "hyper"),
-        "server tree lacks Hyper"
-    );
+    assert!(tree_has_package(&server, "hyper"), "server tree lacks Hyper");
     for package in PRESENTATION {
         assert!(
             !tree_has_package(&server, package),
@@ -184,10 +165,9 @@ pub(super) fn assert_dependency_slices(
 
 fn runtime_build_input(build_dir: &Path) -> RuntimeBuildInput {
     let path = build_dir.join(RUNTIME_BUILD_RECEIPT);
-    let encoded = fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-    let receipt = toml::from_str::<toml::Value>(&encoded)
-        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
+    let encoded = fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    let receipt =
+        toml::from_str::<toml::Value>(&encoded).unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
     let table = receipt
         .as_table()
         .unwrap_or_else(|| panic!("{} must contain a TOML table", path.display()));
@@ -243,11 +223,7 @@ fn runtime_feature_enabled(input: &RuntimeBuildInput, expected: &str) -> bool {
         .is_some_and(|features| features.split(',').any(|feature| feature == expected))
 }
 
-fn cargo_tree(
-    workspace: &Path,
-    input: &RuntimeBuildInput,
-    cargo_lock: &CargoLockSnapshot,
-) -> String {
+fn cargo_tree(workspace: &Path, input: &RuntimeBuildInput, cargo_lock: &CargoLockSnapshot) -> String {
     let mut command = Command::new("cargo");
     command.current_dir(workspace).args([
         "tree",

@@ -50,12 +50,7 @@ fn report_counts_all_handlers_and_retains_failure_identity_after_full_batch_clea
     assert_eq!(report.invoked, 192);
     assert_eq!(report.released, 192);
     assert_eq!(report.failures.len(), 2);
-    assert!(
-        report
-            .failures
-            .iter()
-            .all(|failure| failure.playback == ids[0])
-    );
+    assert!(report.failures.iter().all(|failure| failure.playback == ids[0]));
     assert_eq!(report.failures[0].message, "first marker");
     assert_eq!(report.failures[1].message, "first completion");
     assert_eq!(TweenPlugin::drain_callbacks(&mut world), Default::default());

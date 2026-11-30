@@ -22,12 +22,10 @@ mod plan;
 mod surface;
 
 pub use effect::{
-    COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId,
-    UiEffectPass, UiLayerComposite,
+    COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite,
 };
 pub use plan::{
-    UiLayerPlan, padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans,
-    ui_layer_steps, ui_layer_view_end,
+    UiLayerPlan, padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
 };
 
 /// Names one node of a frame's layer graph.
@@ -248,9 +246,7 @@ impl UiLayerTree {
     /// The effects `layer` is put through, in order. A layer with none is
     /// drawn back as it is.
     pub fn chain(&self, layer: UiLayerId) -> &[UiEffect] {
-        self.nodes
-            .get(layer.index())
-            .map_or(&[], |node| &node.chain)
+        self.nodes.get(layer.index()).map_or(&[], |node| &node.chain)
     }
 
     /// Every layer that carries an effect, with its chain, in opening order.
@@ -338,9 +334,7 @@ impl UiLayerTree {
     /// every child before the layer that composites it. The root is not here:
     /// it has no surface.
     pub fn resolve_order(&self) -> impl Iterator<Item = UiLayerId> + '_ {
-        (1..self.nodes.len())
-            .rev()
-            .map(|index| UiLayerId(index as u32))
+        (1..self.nodes.len()).rev().map(|index| UiLayerId(index as u32))
     }
 
     /// How to draw what `layer` holds: its own batches in order, with each

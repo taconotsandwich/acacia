@@ -62,10 +62,7 @@ fn render_descriptor(
 }
 
 #[cfg(feature = "authoring")]
-fn dimensioned_component_display_name(
-    name: &'static str,
-    display_name: &'static str,
-) -> &'static str {
+fn dimensioned_component_display_name(name: &'static str, display_name: &'static str) -> &'static str {
     if name.ends_with("2D") || name.ends_with("3D") {
         name
     } else {
@@ -73,20 +70,12 @@ fn dimensioned_component_display_name(
     }
 }
 
-fn field(
-    name: &'static str,
-    _display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
+fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
 }
 
 fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
-    field(
-        name,
-        display_name,
-        desc::FieldType::AssetRef { asset_type: None },
-    )
+    field(name, display_name, desc::FieldType::AssetRef { asset_type: None })
 }
 
 #[cfg(test)]

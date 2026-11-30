@@ -20,31 +20,23 @@ fn bank_definition_storage_covers_capacity_and_follows_shared_owners() {
     let (samples, instruments) = inputs.unwrap();
     let mut bank = None;
     let construction = measure_memory_operations(|| {
-        bank =
-            Some(MidiSampleBank::new(&memory, samples, instruments, Default::default()).unwrap());
+        bank = Some(MidiSampleBank::new(&memory, samples, instruments, Default::default()).unwrap());
     });
     let retained = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
     assert!(
         retained - sample_records
-            >= definitions.allocated_bytes - definitions.deallocated_bytes
-                + construction.allocated_bytes
+            >= definitions.allocated_bytes - definitions.deallocated_bytes + construction.allocated_bytes
                 - construction.deallocated_bytes
     );
     assert_eq!(memory.samples().pcm_bytes, 256);
     let bank = bank.unwrap();
     assert_eq!(bank.0.sample_sources, [0, 0]);
     let shared = bank.clone();
-    assert_eq!(
-        memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-        retained
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes, retained);
     let exported = shared.samples()[1].clone();
     drop(sample);
     drop(bank);
-    assert_eq!(
-        memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-        retained
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes, retained);
     drop(shared);
     assert_eq!(
         memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
@@ -58,13 +50,7 @@ fn bank_definition_storage_covers_capacity_and_follows_shared_owners() {
 #[test]
 fn bank_retains_the_catalog_after_caller_drops_memory_and_rejects_without_allocating() {
     let memory = AudioMemory::default();
-    let bank = MidiSampleBank::new(
-        &memory,
-        vec![clip()],
-        vec![instrument()],
-        Default::default(),
-    )
-    .unwrap();
+    let bank = MidiSampleBank::new(&memory, vec![clip()], vec![instrument()], Default::default()).unwrap();
     drop(memory);
     let memory = &bank.0._owner;
     assert_eq!(memory.samples().pcm_bytes, 256);
@@ -109,13 +95,9 @@ fn bank_replay_reserves_before_reconstruction_and_retains_shared_pcm_once() {
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     for limit in [511, 512] {
-        memory
-            .set_limit(Some(AudioMemoryCategory::Samples), limit)
-            .unwrap();
+        memory.set_limit(Some(AudioMemoryCategory::Samples), limit).unwrap();
         let recorded: recording::RecordedBank = serde_json::from_slice(&saved).unwrap();
         let result = recorded.prepare(&memory);
         if limit == 511 {
@@ -145,17 +127,10 @@ fn dls_preparation_budget_rejects_before_allocation_and_cleans_partial_decode() 
         memory.set_limit(None, limit).unwrap();
         let mut result = None;
         let operations = measure_memory_operations(|| {
-            result = Some(MidiSampleBank::from_dls(
-                &memory,
-                &bytes,
-                Default::default(),
-            ));
+            result = Some(MidiSampleBank::from_dls(&memory, &bytes, Default::default()));
         });
         if limit < peak {
-            assert!(matches!(
-                result.unwrap(),
-                Err(AudioError::MemoryBudget { .. })
-            ));
+            assert!(matches!(result.unwrap(), Err(AudioError::MemoryBudget { .. })));
             if limit == 0 {
                 assert_eq!(operations.allocations, 0);
             }

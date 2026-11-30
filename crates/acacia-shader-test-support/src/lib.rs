@@ -25,25 +25,14 @@ type SharedLibrarySlot = Arc<OnceLock<Arc<ShaderLibrary>>>;
 pub const SIZE: u32 = 64;
 
 pub fn shared_library(registry: &ShaderRegistry, backend: ShaderBackend) -> Arc<ShaderLibrary> {
-    static LIBRARIES: Mutex<BTreeMap<SharedLibraryKey, SharedLibrarySlot>> =
-        Mutex::new(BTreeMap::new());
+    static LIBRARIES: Mutex<BTreeMap<SharedLibraryKey, SharedLibrarySlot>> = Mutex::new(BTreeMap::new());
     let names = registry
         .registries
         .iter()
         .map(|(name, sets)| (*name, sets.as_ptr() as usize, sets.len()))
         .collect();
-    let slot = Arc::clone(
-        LIBRARIES
-            .lock()
-            .unwrap()
-            .entry((backend, names))
-            .or_default(),
-    );
-    Arc::clone(
-        slot.get_or_init(|| {
-            Arc::new(build_shader_library(&registry.registries, &[backend]).unwrap())
-        }),
-    )
+    let slot = Arc::clone(LIBRARIES.lock().unwrap().entry((backend, names)).or_default());
+    Arc::clone(slot.get_or_init(|| Arc::new(build_shader_library(&registry.registries, &[backend]).unwrap())))
 }
 
 pub fn loaded<T: Asset>(value: T) -> Handle<T> {
@@ -62,11 +51,7 @@ pub fn shader_backend(gpu: &GpuDevice) -> ShaderBackend {
     }
 }
 
-pub fn texture(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    format: TextureFormat,
-) -> TextureHandle {
+pub fn texture(gpu: &GpuDevice, textures: &mut TextureStore, format: TextureFormat) -> TextureHandle {
     textures.create(
         gpu,
         &TextureDescriptor {
@@ -89,8 +74,7 @@ pub fn texture(
 }
 
 pub fn portable_gpu() -> Option<GpuDevice> {
-    static GPU: acacia_gpu_test_support::GpuTestHarness =
-        acacia_gpu_test_support::GpuTestHarness::new();
+    static GPU: acacia_gpu_test_support::GpuTestHarness = acacia_gpu_test_support::GpuTestHarness::new();
     GPU.get_or_probe(|| {
         GpuDevice::new_with_backend_factory(
             None,

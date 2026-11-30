@@ -4,8 +4,7 @@ use acacia_audio::{AudioEventDefinition, Instrument};
 use acacia_editor_rs::UiAction;
 
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics,
-    bus_reference_diagnostics, parse_valid,
+    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, bus_reference_diagnostics, parse_valid,
 };
 use acacia_audio_session_editor::{audio_panel, document_check};
 
@@ -74,9 +73,7 @@ impl AudioPanel for EventPanel {
             NAME => host
                 .document
                 .stage(|event: &mut AudioEventDefinition| event.name = text),
-            BUS => host
-                .document
-                .stage(|event: &mut AudioEventDefinition| event.bus = text),
+            BUS => host.document.stage(|event: &mut AudioEventDefinition| event.bus = text),
             CLIP => set_clip(host, text),
             PRIORITY => match text.parse::<u8>() {
                 Ok(priority) => host
@@ -100,11 +97,9 @@ impl AudioPanel for EventPanel {
 fn set_clip(host: &mut PanelHost<'_>, clip: String) -> Result<(), String> {
     let event: AudioEventDefinition = host.document.read()?;
     match event.instrument {
-        Instrument::Single { .. } | Instrument::Programmer { .. } => {
-            host.document.stage(|event: &mut AudioEventDefinition| {
-                event.instrument = Instrument::Single { clip }
-            })
-        }
+        Instrument::Single { .. } | Instrument::Programmer { .. } => host
+            .document
+            .stage(|event: &mut AudioEventDefinition| event.instrument = Instrument::Single { clip }),
         _ => {
             host.document.report(Diagnostic::error(
                 Some("instrument"),

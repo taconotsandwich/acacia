@@ -80,13 +80,7 @@ fn emit_types(model: &ApiModel, owner: &str, module: &str) -> String {
 
         if ty.rust_owner != owner {
             if owner.is_empty() {
-                writeln!(
-                    out,
-                    "pub use {}::{};\n",
-                    ty.rust_owner,
-                    rust_ffi_name(&ty.name)
-                )
-                .unwrap();
+                writeln!(out, "pub use {}::{};\n", ty.rust_owner, rust_ffi_name(&ty.name)).unwrap();
             }
             continue;
         }
@@ -110,13 +104,7 @@ fn emit_types(model: &ApiModel, owner: &str, module: &str) -> String {
             TypeKind::Enum => {
                 writeln!(out, "#[repr(C)]").unwrap();
                 writeln!(out, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]").unwrap();
-                writeln!(
-                    out,
-                    "pub struct {}(pub {});",
-                    rust_ffi_name(&ty.name),
-                    ty.repr
-                )
-                .unwrap();
+                writeln!(out, "pub struct {}(pub {});", rust_ffi_name(&ty.name), ty.repr).unwrap();
                 out.push('\n');
                 writeln!(out, "impl {} {{", rust_ffi_name(&ty.name)).unwrap();
                 for (i, variant) in ty.variants.iter().enumerate() {

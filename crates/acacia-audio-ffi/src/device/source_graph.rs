@@ -21,12 +21,9 @@ const MAX_GRAPH_CLIP_KEY: u32 = 4096;
 
 pub(super) fn decode(bytes: &[u8]) -> Result<SourceGraphDefinition, StatusCode> {
     if bytes.is_empty() || bytes.len() > MAX_GRAPH_BYTES {
-        return Err(value::invalid(
-            "graph binary data must contain 1..=4194304 bytes",
-        ));
+        return Err(value::invalid("graph binary data must contain 1..=4194304 bytes"));
     }
-    SourceGraphDefinition::from_runtime_bytes(bytes)
-        .map_err(|error| value::invalid(&error.to_string()))
+    SourceGraphDefinition::from_runtime_bytes(bytes).map_err(|error| value::invalid(&error.to_string()))
 }
 
 /// Copies `bytes` into `out` when they all fit and returns their count; a
@@ -65,15 +62,8 @@ pub(super) unsafe fn clip_bindings<'a>(
         }
         // SAFETY: the caller guarantees each key is readable for its
         // `key_length` bytes and unchanged while the result lives.
-        let key = value::name("clips", unsafe {
-            abi::utf8(binding.key, binding.key_length)
-        })?;
-        if key.contains('\0')
-            || assets[..index]
-                .iter()
-                .flatten()
-                .any(|existing| existing.key == key)
-        {
+        let key = value::name("clips", unsafe { abi::utf8(binding.key, binding.key_length) })?;
+        if key.contains('\0') || assets[..index].iter().flatten().any(|existing| existing.key == key) {
             return Err(value::invalid(
                 "graph clip binding keys must be unique and contain no NUL",
             ));
@@ -119,9 +109,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
         let bindings = clips.map_err(|err| report("clips", err))?;
         let out = out.map_err(|err| report("out", err))?;
         if sample_rate == 0 && !bindings.is_empty() {
-            return Err(value::invalid(
-                "topology validation does not accept clip bindings",
-            ));
+            return Err(value::invalid("topology validation does not accept clip bindings"));
         }
         let banks = banks();
         let memory = banks.as_ref().map(AudioBanks::memory).unwrap_or_default();
@@ -135,15 +123,11 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
         let layout = if sample_rate == 0 {
             definition.validate(lookup)
         } else {
-            definition.validate_assets(lookup, sample_rate, |key| {
-                resolve(&assets, banks.as_ref(), key)
-            })
+            definition.validate_assets(lookup, sample_rate, |key| resolve(&assets, banks.as_ref(), key))
         }
         .map_err(|error| value::invalid(&error.to_string()))?;
-        let layout =
-            acacia_binary::to_value(&layout).map_err(|error| value::invalid(&error.to_string()))?;
-        let bytes = acacia_binary::binary_value::encode(&layout)
-            .map_err(|error| value::invalid(&error.to_string()))?;
+        let layout = acacia_binary::to_value(&layout).map_err(|error| value::invalid(&error.to_string()))?;
+        let bytes = acacia_binary::binary_value::encode(&layout).map_err(|error| value::invalid(&error.to_string()))?;
         copy_bytes(&bytes, out)
     })();
     result.unwrap_or(-1)
@@ -195,11 +179,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_create(
 /// `out` must be null or writable for `capacity` bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_source_graph_read(
-    handle: u64,
-    out: *mut u8,
-    capacity: u32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_source_graph_read(handle: u64, out: *mut u8, capacity: u32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = match unsafe { abi::query_out_slice(out, capacity) } {
@@ -223,11 +203,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_read(
 pub(super) fn banks() -> Option<AudioBanks> {
     read_resource::<AudioState, _>(|audio| audio.banks().clone()).ok()
 }
-pub(crate) fn resolve(
-    bindings: &Bindings<'_>,
-    banks: Option<&AudioBanks>,
-    reference: &str,
-) -> Option<Arc<AudioClip>> {
+pub(crate) fn resolve(bindings: &Bindings<'_>, banks: Option<&AudioBanks>, reference: &str) -> Option<Arc<AudioClip>> {
     bindings
         .0
         .iter()
@@ -238,8 +214,7 @@ pub(crate) fn resolve(
 }
 
 pub(super) fn processors() -> Option<acacia_audio_device::processor::AudioProcessors> {
-    read_resource_optional::<acacia_audio_device::processor::AudioProcessors, _>(Clone::clone)
-        .flatten()
+    read_resource_optional::<acacia_audio_device::processor::AudioProcessors, _>(Clone::clone).flatten()
 }
 
 #[cfg(test)]

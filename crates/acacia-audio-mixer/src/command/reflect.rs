@@ -11,23 +11,11 @@ pub enum ReflectCommand {
     /// sound of its own.
     Prepare { storage: Box<ReflectionStorage> },
     /// Replace one voice's taps. No taps forgets the voice.
-    SetVoiceTaps {
-        voice_id: VoiceId,
-        taps: Box<[VoiceTap]>,
-    },
+    SetVoiceTaps { voice_id: VoiceId, taps: Box<[VoiceTap]> },
 }
 
 impl ReflectCommand {
-    pub(super) fn route_delivery(
-        &mut self,
-        _queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
-    ) {
-    }
+    pub(super) fn route_delivery(&mut self, _queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue) {}
 
-    pub(super) fn report_retired(
-        &self,
-        _state: acacia_audio_voice::voice::monitor::PlaybackState,
-        _sample: u64,
-    ) {
-    }
+    pub(super) fn report_retired(&self, _state: acacia_audio_voice::voice::monitor::PlaybackState, _sample: u64) {}
 }

@@ -43,16 +43,11 @@ fn an_unchanged_node_needs_no_edit() {
 
 #[test]
 fn each_changed_part_is_one_edit() {
-    assert_eq!(
-        edits_after(|node| node.name = "Lantern".into()),
-        [LiveNodeEdit::Name]
-    );
+    assert_eq!(edits_after(|node| node.name = "Lantern".into()), [LiveNodeEdit::Name]);
     assert_eq!(
         edits_after(|node| {
-            node.components.insert(
-                DISABLED_COMPONENT_KEY.to_string(),
-                Value::Table(Table::new()),
-            );
+            node.components
+                .insert(DISABLED_COMPONENT_KEY.to_string(), Value::Table(Table::new()));
         }),
         [LiveNodeEdit::Active]
     );
@@ -62,8 +57,7 @@ fn each_changed_part_is_one_edit() {
     );
     assert_eq!(
         edits_after(|node| {
-            node.scripts
-                .insert("Spin".to_string(), Value::Table(Table::new()));
+            node.scripts.insert("Spin".to_string(), Value::Table(Table::new()));
         }),
         [LiveNodeEdit::Scripts]
     );
@@ -90,8 +84,7 @@ fn a_component_edit_names_its_fields_or_its_enable_bit() {
 fn an_added_or_removed_component_is_an_edit() {
     assert_eq!(
         edits_after(|node| {
-            node.components
-                .insert("Fan".to_string(), Value::Table(Table::new()));
+            node.components.insert("Fan".to_string(), Value::Table(Table::new()));
         }),
         [LiveNodeEdit::ComponentFields("Fan".to_string())]
     );

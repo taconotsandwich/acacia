@@ -27,11 +27,7 @@ impl DotnetSdkControl {
     }
 
     pub(crate) fn check(&self) -> Result<(), DotnetSdkError> {
-        acacia_process_supervisor::check_cancellation(
-            ".NET SDK preparation",
-            self.deadline,
-            &|| self.canceled(),
-        )?;
+        acacia_process_supervisor::check_cancellation(".NET SDK preparation", self.deadline, &|| self.canceled())?;
         Ok(())
     }
 

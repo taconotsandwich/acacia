@@ -1,15 +1,14 @@
 use acacia_validation::EvidenceDigest;
 
 use crate::{
-    ExpectedValueAuthorityKind, ObservationExpectation, ObservationId, ObservationRequirement,
-    ObservationUnit, ObservationValue, ObservationValueKind, ObservationVerdict,
-    ScenarioArtifactId,
+    ExpectedValueAuthorityKind, ObservationExpectation, ObservationId, ObservationRequirement, ObservationUnit,
+    ObservationValue, ObservationValueKind, ObservationVerdict, ScenarioArtifactId,
 };
 
 use super::super::observation::{
-    WireExpectedValueAuthority, WireObservationContract, WireObservationExpectation,
-    WireObservationRequirement, WireObservationUnit, WireObservationValue,
-    WireObservationValueKind, WireObservationVerdict, WireRawObservation, WireValidatedObservation,
+    WireExpectedValueAuthority, WireObservationContract, WireObservationExpectation, WireObservationRequirement,
+    WireObservationUnit, WireObservationValue, WireObservationValueKind, WireObservationVerdict, WireRawObservation,
+    WireValidatedObservation,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -51,9 +50,7 @@ pub(super) fn raw(value: &WireRawObservation) -> Result<QualificationRawObservat
     })
 }
 
-pub(super) fn validated(
-    value: &WireValidatedObservation,
-) -> Result<QualificationValidatedObservation, String> {
+pub(super) fn validated(value: &WireValidatedObservation) -> Result<QualificationValidatedObservation, String> {
     Ok(QualificationValidatedObservation {
         contract: contract(&value.contract)?,
         actual: observation_value(&value.actual),
@@ -72,43 +69,27 @@ fn contract(value: &WireObservationContract) -> Result<QualificationObservationC
     })
 }
 
-fn authority(
-    value: &WireExpectedValueAuthority,
-) -> Result<QualificationExpectedValueAuthority, String> {
+fn authority(value: &WireExpectedValueAuthority) -> Result<QualificationExpectedValueAuthority, String> {
     let (kind, artifact_id, digest) = match value {
-        WireExpectedValueAuthority::ReviewedLiteral { source_digest } => (
-            ExpectedValueAuthorityKind::ReviewedLiteral,
-            None,
-            source_digest.clone(),
-        ),
-        WireExpectedValueAuthority::FixtureArtifact {
-            artifact_id,
-            digest,
-        } => (
+        WireExpectedValueAuthority::ReviewedLiteral { source_digest } => {
+            (ExpectedValueAuthorityKind::ReviewedLiteral, None, source_digest.clone())
+        }
+        WireExpectedValueAuthority::FixtureArtifact { artifact_id, digest } => (
             ExpectedValueAuthorityKind::FixtureArtifact,
             Some(parse_artifact_id(artifact_id)?),
             digest.clone(),
         ),
-        WireExpectedValueAuthority::IndependentArtifact {
-            artifact_id,
-            digest,
-        } => (
+        WireExpectedValueAuthority::IndependentArtifact { artifact_id, digest } => (
             ExpectedValueAuthorityKind::IndependentArtifact,
             Some(parse_artifact_id(artifact_id)?),
             digest.clone(),
         ),
-        WireExpectedValueAuthority::ExternalArtifact {
-            artifact_id,
-            digest,
-        } => (
+        WireExpectedValueAuthority::ExternalArtifact { artifact_id, digest } => (
             ExpectedValueAuthorityKind::ExternalArtifact,
             Some(parse_artifact_id(artifact_id)?),
             digest.clone(),
         ),
-        WireExpectedValueAuthority::HumanJudgmentArtifact {
-            artifact_id,
-            digest,
-        } => (
+        WireExpectedValueAuthority::HumanJudgmentArtifact { artifact_id, digest } => (
             ExpectedValueAuthorityKind::HumanJudgmentArtifact,
             Some(parse_artifact_id(artifact_id)?),
             digest.clone(),
@@ -123,28 +104,17 @@ fn authority(
 
 fn expectation(value: &WireObservationExpectation) -> Result<ObservationExpectation, String> {
     Ok(match value {
-        WireObservationExpectation::Exact { expected } => {
-            ObservationExpectation::Exact(observation_value(expected))
-        }
-        WireObservationExpectation::WithinAbsolute {
-            expected,
-            tolerance,
-        } => ObservationExpectation::WithinAbsolute {
+        WireObservationExpectation::Exact { expected } => ObservationExpectation::Exact(observation_value(expected)),
+        WireObservationExpectation::WithinAbsolute { expected, tolerance } => ObservationExpectation::WithinAbsolute {
             expected: observation_value(expected),
             tolerance: observation_value(tolerance),
         },
-        WireObservationExpectation::AtLeast { minimum } => {
-            ObservationExpectation::AtLeast(observation_value(minimum))
-        }
-        WireObservationExpectation::AtMost { maximum } => {
-            ObservationExpectation::AtMost(observation_value(maximum))
-        }
-        WireObservationExpectation::BetweenInclusive { minimum, maximum } => {
-            ObservationExpectation::BetweenInclusive {
-                minimum: observation_value(minimum),
-                maximum: observation_value(maximum),
-            }
-        }
+        WireObservationExpectation::AtLeast { minimum } => ObservationExpectation::AtLeast(observation_value(minimum)),
+        WireObservationExpectation::AtMost { maximum } => ObservationExpectation::AtMost(observation_value(maximum)),
+        WireObservationExpectation::BetweenInclusive { minimum, maximum } => ObservationExpectation::BetweenInclusive {
+            minimum: observation_value(minimum),
+            maximum: observation_value(maximum),
+        },
         WireObservationExpectation::MatchesObservation {
             reference_observation_id,
         } => ObservationExpectation::MatchesObservation(observation_id(reference_observation_id)?),
@@ -159,9 +129,7 @@ fn observation_value(value: &WireObservationValue) -> ObservationValue {
         WireObservationValue::F32Bits(value) => ObservationValue::F32Bits(*value),
         WireObservationValue::F64Bits(value) => ObservationValue::F64Bits(*value),
         WireObservationValue::Text(value) => ObservationValue::Text(value.clone()),
-        WireObservationValue::EvidenceDigest(value) => {
-            ObservationValue::EvidenceDigest(value.clone())
-        }
+        WireObservationValue::EvidenceDigest(value) => ObservationValue::EvidenceDigest(value.clone()),
     }
 }
 
@@ -177,9 +145,7 @@ pub(super) const fn unit(value: WireObservationUnit) -> ObservationUnit {
         WireObservationUnit::Radians => ObservationUnit::Radians,
         WireObservationUnit::WorldUnits => ObservationUnit::WorldUnits,
         WireObservationUnit::WorldUnitsPerSecond => ObservationUnit::WorldUnitsPerSecond,
-        WireObservationUnit::WorldUnitsPerSecondSquared => {
-            ObservationUnit::WorldUnitsPerSecondSquared
-        }
+        WireObservationUnit::WorldUnitsPerSecondSquared => ObservationUnit::WorldUnitsPerSecondSquared,
     }
 }
 
@@ -210,11 +176,9 @@ const fn verdict(value: WireObservationVerdict) -> ObservationVerdict {
 }
 
 pub(super) fn observation_id(value: &str) -> Result<ObservationId, String> {
-    ObservationId::parse(value)
-        .map_err(|error| format!("invalid projected observation ID: {error}"))
+    ObservationId::parse(value).map_err(|error| format!("invalid projected observation ID: {error}"))
 }
 
 fn parse_artifact_id(value: &str) -> Result<ScenarioArtifactId, String> {
-    ScenarioArtifactId::parse(value)
-        .map_err(|error| format!("invalid projected artifact ID: {error}"))
+    ScenarioArtifactId::parse(value).map_err(|error| format!("invalid projected artifact ID: {error}"))
 }

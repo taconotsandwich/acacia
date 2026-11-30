@@ -3,10 +3,7 @@ use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 impl EditorSession {
-    pub(super) fn node_asset_instantiate_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn node_asset_instantiate_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let node_asset_path = match string_arg(request, "nodeAssetPath") {
             Ok(path) => path,
             Err(response) => return response,
@@ -18,10 +15,7 @@ impl EditorSession {
         }
     }
 
-    pub(super) fn node_asset_create_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn node_asset_create_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let node_id = match string_arg(request, "node") {
             Ok(node_id) => node_id,
             Err(response) => return response,

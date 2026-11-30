@@ -50,23 +50,12 @@ fn each_output_receives_its_altitude_and_current_sunlight() {
     let (mut world, camera, light) = scene();
     let ground = primary(&mut world);
     assert!(ground.x > ground.y && ground.y > ground.z);
-    world
-        .get_component_mut::<GlobalTransform3D>(camera)
-        .unwrap()
-        .position
-        .y = 20_000.0;
+    world.get_component_mut::<GlobalTransform3D>(camera).unwrap().position.y = 20_000.0;
     let high = primary(&mut world);
     assert!(high.cmpgt(ground).all());
-    world
-        .get_component_mut::<GlobalTransform3D>(camera)
-        .unwrap()
-        .position
-        .y = 0.0;
+    world.get_component_mut::<GlobalTransform3D>(camera).unwrap().position.y = 0.0;
     assert_eq!(primary(&mut world), ground);
-    world
-        .get_component_mut::<GlobalTransform3D>(light)
-        .unwrap()
-        .rotation = Quat::from_rotation_arc(Vec3::Z, Vec3::Y);
+    world.get_component_mut::<GlobalTransform3D>(light).unwrap().rotation = Quat::from_rotation_arc(Vec3::Z, Vec3::Y);
     assert_eq!(primary(&mut world), Vec3::ZERO);
 }
 
@@ -95,12 +84,10 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
     let clear = primary(&mut world);
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(
-        profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
-            haze: ZoneValue::set(7.0),
-            ..Default::default()
-        }))
-    );
+    assert!(profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
+        haze: ZoneValue::set(7.0),
+        ..Default::default()
+    })));
     let zone = world.spawn();
     world.insert(
         zone,
@@ -132,15 +119,7 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
         "zoned transmission {actual:?}, expected {expected:?}"
     );
     assert!(actual.cmplt(clear).all());
-    assert_eq!(
-        world
-            .resource::<AtmosphereLuts>()
-            .scene
-            .as_ref()
-            .unwrap()
-            .haze,
-        1.0
-    );
+    assert_eq!(world.resource::<AtmosphereLuts>().scene.as_ref().unwrap().haze, 1.0);
     world.resource_mut::<CurrentRenderZones>().layers = 2;
     assert_eq!(primary(&mut world), clear);
     world.resource_mut::<CurrentRenderZones>().layers = 1;

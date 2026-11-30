@@ -43,10 +43,7 @@ impl SnapshotHandle {
     /// readers will observe.
     pub fn publish(&self, snapshot: EditorPanelSnapshot) -> Arc<EditorPanelSnapshot> {
         let shared = Arc::new(snapshot);
-        let mut published = self
-            .published
-            .write()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut published = self.published.write().unwrap_or_else(PoisonError::into_inner);
         published.version += 1;
         published.snapshot = Arc::clone(&shared);
         shared
@@ -54,18 +51,12 @@ impl SnapshotHandle {
 
     /// The current snapshot with its version.
     pub fn read(&self) -> PublishedSnapshot {
-        self.published
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.published.read().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     /// The current version. Cheaper than [`Self::read`] for a reader that only
     /// needs to know whether the session published since it last looked.
     pub fn version(&self) -> u64 {
-        self.published
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .version
+        self.published.read().unwrap_or_else(PoisonError::into_inner).version
     }
 }

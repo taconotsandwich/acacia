@@ -1,13 +1,10 @@
 use super::*;
 
 use acacia_light3d::shadow::{
-    LocalShadowKind, MAX_CASCADES, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS,
-    POINT_SHADOW_FACE_COUNT,
+    LocalShadowKind, MAX_CASCADES, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
 };
 use acacia_light3d::{ShadowConfig, ShadowState};
-use acacia_material::shadow_feature::{
-    cascade_array_resolution, point_cube_resolution, spot_array_resolution,
-};
+use acacia_material::shadow_feature::{cascade_array_resolution, point_cube_resolution, spot_array_resolution};
 
 /// Terrain contribution to the existing directional and local shadow maps.
 #[derive(Debug, Default)]
@@ -129,13 +126,7 @@ impl RenderFeature for TerrainShadowFeature {
             }
             graph.add_pass(&name, move |builder| {
                 builder.read_depth(resource);
-                builder.write_depth_array_layer(
-                    resource,
-                    TextureFormat::Depth32Float,
-                    resolution,
-                    layers,
-                    layer,
-                );
+                builder.write_depth_array_layer(resource, TextureFormat::Depth32Float, resolution, layers, layer);
                 builder.set_execute_with_world(move |context, world, res| {
                     let Some(resources) = world.get_resource::<TerrainRenderResources>() else {
                         return;
@@ -146,12 +137,7 @@ impl RenderFeature for TerrainShadowFeature {
                         world,
                         &resources,
                         res.gpu,
-                        (
-                            MAX_CASCADES + index,
-                            shadow.view_proj,
-                            center,
-                            shadow.viewport,
-                        ),
+                        (MAX_CASCADES + index, shadow.view_proj, center, shadow.viewport),
                         TerrainUniformUse::FrameShadow(index),
                     );
                 });
@@ -176,8 +162,7 @@ fn draw_terrain_shadow_view(
         .pass()
         .set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
     context.pass().set_scissor_rect(x, y, width, height);
-    let group = match build_cascade_view_bind_group(context, gpu, resources, index, view_projection)
-    {
+    let group = match build_cascade_view_bind_group(context, gpu, resources, index, view_projection) {
         Ok(group) => group,
         Err(error) => {
             tracing::warn!(%error, "failed to create terrain shadow view bind group");
@@ -189,10 +174,7 @@ fn draw_terrain_shadow_view(
         world,
         resources,
         gpu,
-        TerrainPassKind::Shadow {
-            center,
-            uniform_use,
-        },
+        TerrainPassKind::Shadow { center, uniform_use },
         Some(&group),
         Some(view_projection),
     );
@@ -249,10 +231,7 @@ impl RenderFeature for TerrainDebugLodFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let Some(settings) = world
-            .get_resource::<TerrainDebugSettings>()
-            .map(|settings| *settings)
-        else {
+        let Some(settings) = world.get_resource::<TerrainDebugSettings>().map(|settings| *settings) else {
             return;
         };
         if !settings.lod_overlay || !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {

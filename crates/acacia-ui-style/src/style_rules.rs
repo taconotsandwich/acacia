@@ -47,11 +47,7 @@ impl StyleRules {
         self.candidates.get(dom, node)
     }
 
-    pub(crate) fn structural_candidates(
-        &self,
-        dom: &dyn DomAccess,
-        node: u32,
-    ) -> Vec<SelectorIndex> {
+    pub(crate) fn structural_candidates(&self, dom: &dyn DomAccess, node: u32) -> Vec<SelectorIndex> {
         self.structural.get(dom, node)
     }
 }
@@ -77,11 +73,7 @@ impl CandidateIndex {
             .and_then(|id| self.ids.get(id))
             .into_iter()
             .chain(self.tags.get(dom.tag(node)))
-            .chain(
-                dom.classes(node)
-                    .iter()
-                    .filter_map(|class| self.classes.get(class)),
-            );
+            .chain(dom.classes(node).iter().filter_map(|class| self.classes.get(class)));
         for bucket in buckets {
             candidates.extend_from_slice(bucket);
         }

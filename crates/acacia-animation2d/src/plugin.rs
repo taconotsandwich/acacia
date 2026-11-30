@@ -12,9 +12,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::{Active, Phase};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeComponentRegistry;
-use acacia_render2d::effective_sprite::{
-    EffectiveSpriteContributor, EffectiveSpriteRegistry, ResolveEffectiveSprite,
-};
+use acacia_render2d::effective_sprite::{EffectiveSpriteContributor, EffectiveSpriteRegistry, ResolveEffectiveSprite};
 use acacia_render2d::sprite_asset::Sprite;
 
 use crate::animator::{Animator2D, animator2d_tick_system};
@@ -39,11 +37,7 @@ pub fn animator2d_effective_sprite(world: &World, entity: Entity) -> Option<Hand
 /// [`EffectiveSpriteRegistry`], creating the resource when absent so plugin
 /// install order does not matter.
 pub fn register_animator2d_effective_sprite(app: &mut App) {
-    if app
-        .world
-        .get_resource::<EffectiveSpriteRegistry>()
-        .is_none()
-    {
+    if app.world.get_resource::<EffectiveSpriteRegistry>().is_none() {
         app.add_resource(EffectiveSpriteRegistry::new());
     }
     let resolve: ResolveEffectiveSprite = animator2d_effective_sprite;

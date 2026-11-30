@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_core::AudioInputPermission;
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingStatus, input::types::AudioInputDiagnostics,
-    input::types::AudioInputFormat, input::types::AudioInputPosition,
+    input::processing::AudioInputProcessingStatus, input::types::AudioInputDiagnostics, input::types::AudioInputFormat,
+    input::types::AudioInputPosition,
 };
 use acacia_audio_voice::drift::AudioInputDriftStatus;
 use serde::{Deserialize, Serialize};

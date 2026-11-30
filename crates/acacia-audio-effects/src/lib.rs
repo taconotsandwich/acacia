@@ -13,8 +13,8 @@ pub use dsp::config::parameters::DspEffectConfigInternal;
 pub use dsp::parameter::prepared::PreparedDspValueInternal;
 pub use dsp::sidechain::DspSidechainInternal;
 pub use dsp::{
-    DspEffect, DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspSidechain,
-    DspSnapshotError, DspValue, PreparedDspValue,
+    DspEffect, DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspSidechain, DspSnapshotError, DspValue,
+    PreparedDspValue,
 };
 
 pub const MAX_EFFECTS: usize = 8;

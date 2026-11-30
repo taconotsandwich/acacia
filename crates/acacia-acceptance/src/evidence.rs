@@ -18,47 +18,37 @@ mod skip;
 use accumulator::EvidenceAccumulator;
 
 pub use artifact::{
-    ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError,
-    ScenarioArtifact, ScenarioArtifactId, ScenarioArtifactIdError, ScenarioArtifactSet,
-    ScenarioArtifactSetError,
+    ArtifactLogicalPath, ArtifactLogicalPathError, ArtifactMediaType, ArtifactMediaTypeError, ScenarioArtifact,
+    ScenarioArtifactId, ScenarioArtifactIdError, ScenarioArtifactSet, ScenarioArtifactSetError,
 };
 pub use collector::{EvidenceAggregationError, ScenarioEvidenceCollector};
-pub use envelope::{
-    AutomatedEvidenceEnvelope, AutomatedEvidenceRunView, AutomatedRunAuthority, AutomatedRunSubject,
-};
+pub use envelope::{AutomatedEvidenceEnvelope, AutomatedEvidenceRunView, AutomatedRunAuthority, AutomatedRunSubject};
 pub(crate) use envelope::{
     AutomatedQualificationProjection, QualificationMutationSource, QualificationNegativeControl,
     QualificationObservationContract, QualificationScenario,
 };
 pub use failure::{
     HarnessContractCode, HarnessContractCodeError, ProcessExitTerminal, ProcessFailureOutcomeView,
-    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioEvidenceInventoryFailure,
-    ScenarioFailure, ScenarioFailureCategory, ScenarioFailureConstructionError,
-    ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase, ScenarioNegativeControlFailure,
-    ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
+    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioEvidenceInventoryFailure, ScenarioFailure,
+    ScenarioFailureCategory, ScenarioFailureConstructionError, ScenarioFailureView, ScenarioHookErrorKind,
+    ScenarioHookPhase, ScenarioNegativeControlFailure, ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
 };
 pub use format::FINAL_MARKER;
 pub use manual::{
     MANUAL_EVIDENCE_MEDIA_TYPE, ManualEvidenceSubmission, ManualJudgment, ManualJudgmentArtifact,
     ManualJudgmentSummary, ManualReviewerIdentityBasis, ManualScenarioJudgment,
 };
-pub(crate) use manual::{
-    ManualQualificationProjection, ManualQualificationScenario, manual_subject_digest,
-};
+pub(crate) use manual::{ManualQualificationProjection, ManualQualificationScenario, manual_subject_digest};
 pub use model::{
-    CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError,
-    ScenarioTeardownEvidence, ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted,
-    ScenarioTeardownNotStartedKind,
+    CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError, ScenarioTeardownEvidence,
+    ScenarioTeardownEvidenceError, ScenarioTeardownNotStarted, ScenarioTeardownNotStartedKind,
 };
-pub use negative_control::{
-    NegativeControlAttemptEvidence, NegativeControlEvidence, NegativeControlEvidenceError,
-};
+pub use negative_control::{NegativeControlAttemptEvidence, NegativeControlEvidence, NegativeControlEvidenceError};
 pub use observation::{
     AuthorityBindingError, ExpectedValueAuthority, ExpectedValueAuthorityKind, ObservationContract,
-    ObservationContractError, ObservationEvaluationError, ObservationExpectation, ObservationId,
-    ObservationIdError, ObservationRequirement, ObservationSetContract, ObservationSetError,
-    ObservationUnit, ObservationValue, ObservationValueKind, ObservationVerdict,
-    ObservedObservation, TypedObservation, TypedObservationSet,
+    ObservationContractError, ObservationEvaluationError, ObservationExpectation, ObservationId, ObservationIdError,
+    ObservationRequirement, ObservationSetContract, ObservationSetError, ObservationUnit, ObservationValue,
+    ObservationValueKind, ObservationVerdict, ObservedObservation, TypedObservation, TypedObservationSet,
 };
 pub use outcome::{ScenarioOutcome, ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError};
 pub use output::{EVIDENCE_ENV, EvidenceOutput};
@@ -74,15 +64,12 @@ pub(crate) fn test_run_provenance(
 ) -> acacia_validation::RunProvenance {
     acacia_validation::RunProvenance::new(acacia_validation::RunProvenanceInput {
         repository: acacia_validation::RepositoryState::new(
-            acacia_validation::GitCommit::parse("1111111111111111111111111111111111111111")
-                .unwrap(),
+            acacia_validation::GitCommit::parse("1111111111111111111111111111111111111111").unwrap(),
             false,
         ),
         catalog_digest,
         host_triple: "test-host".to_owned(),
-        tool_versions: vec![
-            acacia_validation::ToolVersion::new("acacia-acceptance", "test").unwrap(),
-        ],
+        tool_versions: vec![acacia_validation::ToolVersion::new("acacia-acceptance", "test").unwrap()],
         features: Vec::new(),
         seed: None,
         fixture_digests: vec![

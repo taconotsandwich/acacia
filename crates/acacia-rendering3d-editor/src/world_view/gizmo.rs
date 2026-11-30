@@ -62,8 +62,7 @@ fn spawn_gizmo_entity(app: &mut App, mesh: Handle<Mesh>, base_color: [f32; 4]) -
             scale: Vec3::ONE,
         },
     );
-    app.world
-        .set_component_enabled::<MeshRenderer3D>(entity, false);
+    app.world.set_component_enabled::<MeshRenderer3D>(entity, false);
     entity
 }
 
@@ -71,12 +70,7 @@ fn spawn_gizmo_entity(app: &mut App, mesh: Handle<Mesh>, base_color: [f32; 4]) -
 /// them. The view places them each frame before the engine tick (mirrors how
 /// the camera transform is pushed) so transform propagation never clobbers
 /// them.
-pub(super) fn place(
-    world: &mut World,
-    axes: [Entity; 3],
-    tips: [Entity; 3],
-    placement: Option<(Vec3, f32)>,
-) {
+pub(super) fn place(world: &mut World, axes: [Entity; 3], tips: [Entity; 3], placement: Option<(Vec3, f32)>) {
     for (i, &entity) in axes.iter().enumerate() {
         match placement {
             Some((origin, scale)) => {

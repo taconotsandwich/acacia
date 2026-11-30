@@ -27,10 +27,7 @@ fn packed_layout_sizes_and_unique_payload_arithmetic() {
     assert_eq!(ENTRY_SIZE, 4);
     assert_eq!(node_record_stride(0), 24);
     assert_eq!(node_record_stride(FIELD_MASK_KNOWN), 57);
-    assert_eq!(
-        node_record_stride(FIELD_PARENT | FIELD_TRANSFORM | FIELD_ORDER),
-        36
-    );
+    assert_eq!(node_record_stride(FIELD_PARENT | FIELD_TRANSFORM | FIELD_ORDER), 36);
     assert_eq!(16 + 6 - (COMPONENT_BLOB_SIZE + 2 * ENTRY_SIZE), 6);
 }
 
@@ -45,10 +42,7 @@ fn nodes_sharing_a_string_share_one_allocation() {
     // Both nodes point at one entry, so the reader must hand them one
     // string. Value equality would pass on two separate copies; pointer
     // equality is what says the file's interning survived the load.
-    assert!(Arc::ptr_eq(
-        &restored.nodes[0].name,
-        &restored.nodes[1].name
-    ));
+    assert!(Arc::ptr_eq(&restored.nodes[0].name, &restored.nodes[1].name));
     assert!(Arc::ptr_eq(
         restored.nodes[0].instance.as_ref().unwrap(),
         restored.nodes[1].instance.as_ref().unwrap()
@@ -65,10 +59,7 @@ fn nodes_sharing_a_string_share_one_allocation() {
 
     tree.nodes[1].name = "Child".into();
     let distinct = read_binary(&write_binary(&tree).unwrap()).unwrap();
-    assert!(!Arc::ptr_eq(
-        &distinct.nodes[0].name,
-        &distinct.nodes[1].name
-    ));
+    assert!(!Arc::ptr_eq(&distinct.nodes[0].name, &distinct.nodes[1].name));
 }
 
 #[test]
@@ -170,10 +161,7 @@ fn whole_blob_entries_do_not_feed_back_into_logical_interning() {
 fn datetime_values_and_table_keys_share_the_text_codec() {
     let text = "2026-08-26T12:34:56Z".to_string();
     let mut first = acacia_binary::Table::new();
-    first.insert(
-        "repeated-key".to_string(),
-        acacia_binary::Value::Datetime(text.clone()),
-    );
+    first.insert("repeated-key".to_string(), acacia_binary::Value::Datetime(text.clone()));
     let value = acacia_binary::Value::Array(vec![
         acacia_binary::Value::Table(first.clone()),
         acacia_binary::Value::Table(first),
@@ -210,9 +198,7 @@ fn value_decoder_rejects_bad_indices_order_and_trailing_bytes_with_positions() {
     let entries = Entries::parse(&[0, 0, 0, 0], &[], 0).unwrap();
     let mut bad_index = vec![VALUE_TAG_STRING];
     bad_index.extend_from_slice(&(VALUE_REFERENCE_BIT | 7).to_le_bytes());
-    let error = decode_packed_value(&bad_index, &entries)
-        .unwrap_err()
-        .to_string();
+    let error = decode_packed_value(&bad_index, &entries).unwrap_err().to_string();
     assert!(error.contains("byte 1: entry index 7 exceeds entry_count 0"));
 
     let mut unsorted = vec![VALUE_TAG_TABLE];
@@ -223,15 +209,11 @@ fn value_decoder_rejects_bad_indices_order_and_trailing_bytes_with_positions() {
         unsorted.push(VALUE_TAG_BOOLEAN);
         unsorted.push(0);
     }
-    let error = decode_packed_value(&unsorted, &entries)
-        .unwrap_err()
-        .to_string();
+    let error = decode_packed_value(&unsorted, &entries).unwrap_err().to_string();
     assert!(error.contains("table keys are duplicate or not strictly sorted"));
     let mut duplicate = unsorted;
     duplicate[9] = b'a';
-    let error = decode_packed_value(&duplicate, &entries)
-        .unwrap_err()
-        .to_string();
+    let error = decode_packed_value(&duplicate, &entries).unwrap_err().to_string();
     assert!(error.contains("table keys are duplicate or not strictly sorted"));
 
     let mut builder = EntryBuilder::new();
@@ -252,9 +234,7 @@ fn value_decoder_rejects_bad_indices_order_and_trailing_bytes_with_positions() {
     indexed_entries.finish().unwrap();
 
     let mut trailing = vec![VALUE_TAG_BOOLEAN, 0, 0];
-    let error = decode_packed_value(&trailing, &entries)
-        .unwrap_err()
-        .to_string();
+    let error = decode_packed_value(&trailing, &entries).unwrap_err().to_string();
     assert!(error.contains("byte 2: 1 trailing byte"));
     trailing.pop();
     assert_eq!(
@@ -328,14 +308,12 @@ fn full_file_rejects_bad_entry_offsets_and_dead_entries() {
     let mut decreasing = data.clone();
     let final_offset_position = table_offset + entry_count * ENTRY_SIZE;
     let final_offset = read_u32_at(&data, final_offset_position);
-    decreasing[table_offset + ENTRY_SIZE..table_offset + 2 * ENTRY_SIZE]
-        .copy_from_slice(&final_offset.to_le_bytes());
+    decreasing[table_offset + ENTRY_SIZE..table_offset + 2 * ENTRY_SIZE].copy_from_slice(&final_offset.to_le_bytes());
     let error = read_binary(&decreasing).unwrap_err().to_string();
     assert!(error.contains("entry offsets 1 and 2 decrease"), "{error}");
 
     let mut bad_final = data.clone();
-    bad_final[final_offset_position..final_offset_position + 4]
-        .copy_from_slice(&(final_offset - 1).to_le_bytes());
+    bad_final[final_offset_position..final_offset_position + 4].copy_from_slice(&(final_offset - 1).to_le_bytes());
     assert!(read_binary(&bad_final).is_err());
 
     let mut dead_entry = data;
@@ -351,19 +329,15 @@ fn full_file_rejects_bad_entry_offsets_and_dead_entries() {
 #[test]
 fn full_file_rejects_bad_sections_and_reports_value_index_site() {
     let mut tree = super::tests::make_test_tree();
-    tree.nodes[0].components.insert(
-        "Speed".to_string(),
-        acacia_binary::Value::String("Root".to_string()),
-    );
+    tree.nodes[0]
+        .components
+        .insert("Speed".to_string(), acacia_binary::Value::String("Root".to_string()));
     let data = write_binary(&tree).unwrap();
 
     let mut unknown_mask = data.clone();
     unknown_mask[20..24].copy_from_slice(&(field_mask(&data) | 1 << 31).to_le_bytes());
     let error = read_binary(&unknown_mask).unwrap_err().to_string();
-    assert!(
-        error.contains("sets bits this reader does not know"),
-        "{error}"
-    );
+    assert!(error.contains("sets bits this reader does not know"), "{error}");
 
     let mut bad_parent = data.clone();
     let parent_position = HEADER_SIZE + record_stride(&data) + 16;

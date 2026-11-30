@@ -3,10 +3,7 @@
 // release games, where nothing sets `RUST_LOG` and the matcher stack would
 // link regex-automata + regex-syntax for nothing) it applies the same `info`
 // ceiling as a plain level filter.
-#[cfg(all(
-    feature = "env-filter",
-    not(all(feature = "tracing-max-off", not(debug_assertions)))
-))]
+#[cfg(all(feature = "env-filter", not(all(feature = "tracing-max-off", not(debug_assertions)))))]
 macro_rules! with_boot_filter {
     ($builder:expr) => {
         $builder.with_env_filter(
@@ -50,24 +47,18 @@ pub fn init_logging() {
 
 #[cfg(feature = "application")]
 fn application_logs() -> &'static acacia_console::ConsoleLogSubscriptions {
-    static SUBSCRIPTIONS: std::sync::OnceLock<acacia_console::ConsoleLogSubscriptions> =
-        std::sync::OnceLock::new();
+    static SUBSCRIPTIONS: std::sync::OnceLock<acacia_console::ConsoleLogSubscriptions> = std::sync::OnceLock::new();
     SUBSCRIPTIONS.get_or_init(Default::default)
 }
 
 #[cfg(feature = "application")]
-pub(crate) fn subscribe_logs(
-    sender: acacia_console::LogCollectorSender,
-) -> acacia_console::ConsoleLogSubscription {
+pub(crate) fn subscribe_logs(sender: acacia_console::LogCollectorSender) -> acacia_console::ConsoleLogSubscription {
     application_logs().subscribe(sender)
 }
 
 // On Android stdout/stderr are discarded, so route `tracing` through the
 // system log (`liblog`) where it surfaces in `adb logcat`.
-#[cfg(all(
-    target_os = "android",
-    not(all(feature = "tracing-max-off", not(debug_assertions)))
-))]
+#[cfg(all(target_os = "android", not(all(feature = "tracing-max-off", not(debug_assertions)))))]
 pub fn init_logging() {
     let _ = with_boot_filter!(tracing_subscriber::fmt())
         .with_ansi(false)
@@ -75,10 +66,7 @@ pub fn init_logging() {
         .try_init();
 }
 
-#[cfg(all(
-    target_arch = "wasm32",
-    not(all(feature = "tracing-max-off", not(debug_assertions)))
-))]
+#[cfg(all(target_arch = "wasm32", not(all(feature = "tracing-max-off", not(debug_assertions)))))]
 pub fn init_logging() {
     let _ = with_boot_filter!(tracing_subscriber::fmt())
         .with_ansi(false)
@@ -192,11 +180,7 @@ mod logcat {
                 // SAFETY: `TAG` is NUL-terminated and `message` is a valid
                 // NUL-terminated C string; liblog copies both.
                 unsafe {
-                    __android_log_write(
-                        ANDROID_LOG_INFO,
-                        TAG.as_ptr() as *const c_char,
-                        message.as_ptr(),
-                    );
+                    __android_log_write(ANDROID_LOG_INFO, TAG.as_ptr() as *const c_char, message.as_ptr());
                 }
             }
         }

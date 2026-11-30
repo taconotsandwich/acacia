@@ -14,12 +14,7 @@ use crate::path::NavPath3D;
 
 /// Smooth an A* polygon corridor into a waypoint path using SSFA. Returns
 /// [`NavPath3D::empty`] when the corridor is empty.
-pub(crate) fn smooth_corridor(
-    navmesh: &NavMesh3D,
-    corridor: &Corridor,
-    start: Vec3,
-    goal: Vec3,
-) -> NavPath3D {
+pub(crate) fn smooth_corridor(navmesh: &NavMesh3D, corridor: &Corridor, start: Vec3, goal: Vec3) -> NavPath3D {
     if corridor.polygons.is_empty() {
         return NavPath3D::empty();
     }
@@ -91,11 +86,7 @@ fn build_portals(navmesh: &NavMesh3D, corridor: &Corridor, start: Vec3) -> Optio
         // we assign p0 to `right` when cross > 0 and to `left` otherwise.
         let mid = (p0 + p1) * 0.5;
         let dir = mid - last_apex;
-        let cross = signed_area_2d(
-            vec2_xz(last_apex),
-            vec2_xz(last_apex) + vec2_xz(dir),
-            vec2_xz(p0),
-        );
+        let cross = signed_area_2d(vec2_xz(last_apex), vec2_xz(last_apex) + vec2_xz(dir), vec2_xz(p0));
         let (left, right) = if cross > 0.0 { (p1, p0) } else { (p0, p1) };
         portals.push(Portal { left, right });
 
@@ -177,10 +168,7 @@ fn funnel_walk(portals: &[Portal], start: Vec3, goal: Vec3) -> NavPath3D {
 
     // The planar walk drops a goal straight above or below the last corner;
     // the path still has to reach it.
-    if path
-        .last()
-        .is_none_or(|last| last.distance_squared(goal) > 1e-10)
-    {
+    if path.last().is_none_or(|last| last.distance_squared(goal) > 1e-10) {
         path.push(goal);
     }
 

@@ -1,7 +1,5 @@
 use super::*;
-use acacia_rhi::{
-    ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
-};
+use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
 mod fixtures;
 mod sources;
 

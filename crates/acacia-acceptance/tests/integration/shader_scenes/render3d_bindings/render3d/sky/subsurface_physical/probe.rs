@@ -83,12 +83,9 @@ pub(super) struct Probe {
 }
 impl Probe {
     pub(super) fn new(gpu: &GpuDevice) -> Arc<Self> {
-        let registry =
-            crate::shader_scenes::shader_registry(vec![("subsurface-physical-probe", SHADERS)]);
-        let shaders = acacia_shader_test_support::shared_library(
-            &registry,
-            acacia_shader_test_support::shader_backend(gpu),
-        );
+        let registry = crate::shader_scenes::shader_registry(vec![("subsurface-physical-probe", SHADERS)]);
+        let shaders =
+            acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu));
         let mut entries: Vec<_> = [0, 1, 2, 3, 4, 5, 6, 8]
             .into_iter()
             .map(|binding| BindGroupLayoutEntry {
@@ -133,10 +130,7 @@ impl Probe {
             .create_shader_module(&ShaderModuleDescriptor {
                 label: Some("subsurface_physical_probe"),
                 package: shaders
-                    .package(&VariantKey::new(
-                        "subsurface_physical_probe",
-                        BTreeSet::new(),
-                    ))
+                    .package(&VariantKey::new("subsurface_physical_probe", BTreeSet::new()))
                     .unwrap(),
             })
             .unwrap();
@@ -197,11 +191,7 @@ impl Probe {
         let pipeline = app.world.resource_mut::<FeaturePipeline>();
         let at = pipeline.feature_index("acacia::opaque_unlit").unwrap();
         pipeline.insert_feature(at, Box::new(feature));
-        Capture {
-            target,
-            size,
-            source,
-        }
+        Capture { target, size, source }
     }
 }
 
@@ -286,16 +276,18 @@ impl RenderFeature for Diagnostic {
                     .map(|(binding, name)| {
                         let id = resources.resource_names[*name];
                         let handle = resources.allocations.texture_handle(id).unwrap();
-                        resources.textures.texture(handle).unwrap().create_view(
-                            &TextureViewDescriptor {
+                        resources
+                            .textures
+                            .texture(handle)
+                            .unwrap()
+                            .create_view(&TextureViewDescriptor {
                                 aspect: if binding == 5 {
                                     TextureAspect::DepthOnly
                                 } else {
                                     TextureAspect::All
                                 },
                                 ..Default::default()
-                            },
-                        )
+                            })
                     })
                     .collect();
                 let mut entries: Vec<_> = views
@@ -331,26 +323,15 @@ impl RenderFeature for Diagnostic {
     }
 }
 
-pub(crate) fn read_normals(
-    gpu: &GpuDevice,
-    normal: &Texture,
-    width: u32,
-    height: u32,
-) -> Vec<[u16; 4]> {
-    let registry =
-        crate::shader_scenes::shader_registry(vec![("subsurface-physical-probe", SHADERS)]);
-    let shaders = acacia_shader_test_support::shared_library(
-        &registry,
-        acacia_shader_test_support::shader_backend(gpu),
-    );
+pub(crate) fn read_normals(gpu: &GpuDevice, normal: &Texture, width: u32, height: u32) -> Vec<[u16; 4]> {
+    let registry = crate::shader_scenes::shader_registry(vec![("subsurface-physical-probe", SHADERS)]);
+    let shaders =
+        acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu));
     let module = gpu
         .create_shader_module(&ShaderModuleDescriptor {
             label: Some("subsurface_normal_readback"),
             package: shaders
-                .package(&VariantKey::new(
-                    "subsurface_physical_probe",
-                    BTreeSet::new(),
-                ))
+                .package(&VariantKey::new("subsurface_physical_probe", BTreeSet::new()))
                 .unwrap(),
         })
         .unwrap();

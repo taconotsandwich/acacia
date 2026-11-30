@@ -31,20 +31,17 @@ pub(super) enum AuthorVideoInspection {
 
 /// Inspect and decode a complete small author fixture.
 pub(super) fn inspect(path: &Path) -> Result<AuthorInspection, String> {
-    let mut input = ff::format::input(path)
-        .map_err(|error| format!("open {} for author inspection: {error}", path.display()))?;
+    let mut input =
+        ff::format::input(path).map_err(|error| format!("open {} for author inspection: {error}", path.display()))?;
     let container = container_name(input.format().name())?;
     let audio_codec = input
         .streams()
         .best(ff::media::Type::Audio)
         .map(|stream| stream.parameters().id());
-    let video = input.streams().best(ff::media::Type::Video).map(|stream| {
-        (
-            stream.index(),
-            stream.parameters().id(),
-            stream.parameters(),
-        )
-    });
+    let video = input
+        .streams()
+        .best(ff::media::Type::Video)
+        .map(|stream| (stream.index(), stream.parameters().id(), stream.parameters()));
     let Some((video_index, video_codec, parameters)) = video else {
         return Ok(AuthorInspection {
             container,
@@ -54,13 +51,12 @@ pub(super) fn inspect(path: &Path) -> Result<AuthorInspection, String> {
         });
     };
 
-    let mut decoder = match ff::codec::context::Context::from_parameters(parameters)
-        .and_then(|context| context.decoder().video())
-    {
-        Ok(decoder) => Some(decoder),
-        Err(ff::Error::DecoderNotFound) => None,
-        Err(error) => return Err(format!("open {} video decoder: {error}", path.display())),
-    };
+    let mut decoder =
+        match ff::codec::context::Context::from_parameters(parameters).and_then(|context| context.decoder().video()) {
+            Ok(decoder) => Some(decoder),
+            Err(ff::Error::DecoderNotFound) => None,
+            Err(error) => return Err(format!("open {} video decoder: {error}", path.display())),
+        };
     let mut pixel_format = decoder
         .as_ref()
         .filter(|decoder| decoder.format() != ff::format::Pixel::None)
@@ -125,10 +121,7 @@ fn receive_frames(
             Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => return Ok(()),
             Err(ff::Error::Eof) => return Ok(()),
             Err(error) => {
-                return Err(format!(
-                    "receive decoded video frame from {}: {error}",
-                    path.display()
-                ));
+                return Err(format!("receive decoded video frame from {}: {error}", path.display()));
             }
         }
     }
@@ -145,7 +138,5 @@ fn container_name(names: &str) -> Result<&'static str, String> {
     if names.trim() == "gif" {
         return Ok("GIF");
     }
-    Err(format!(
-        "unexpected author fixture container family {names}"
-    ))
+    Err(format!("unexpected author fixture container family {names}"))
 }

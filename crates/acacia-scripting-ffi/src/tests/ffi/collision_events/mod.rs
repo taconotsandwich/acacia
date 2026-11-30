@@ -20,12 +20,7 @@ fn insert_stored_script(
     let slot = ScriptSlot::new(GCHandle(gc_handle), entity_bits, CallbackMask::ALL);
     world
         .resource_mut::<ManagedScriptStore>()
-        .insert(
-            entity,
-            script_type_id,
-            ManagedScriptEntry::new(slot, Vec::new()),
-            0,
-        )
+        .insert(entity, script_type_id, ManagedScriptEntry::new(slot, Vec::new()), 0)
         .expect("test script insertion");
     acacia_scripting_core::managed_component::attach(world, entity, script_type_id, enabled);
 }
@@ -50,12 +45,7 @@ fn collision_fallback_matches_execution_and_registration_order() {
         (disabled, "Disabled", -10),
         (neutralized, "Neutralized", -20),
     ] {
-        type_map.register(
-            script_type_id,
-            name.to_owned(),
-            FINGERPRINT,
-            CallbackMask::ALL,
-        );
+        type_map.register(script_type_id, name.to_owned(), FINGERPRINT, CallbackMask::ALL);
         type_map.set_execution_order(script_type_id, execution_order);
     }
     world.insert_resource(type_map);

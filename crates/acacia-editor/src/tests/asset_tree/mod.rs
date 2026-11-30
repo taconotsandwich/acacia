@@ -1,12 +1,7 @@
 use super::*;
 
 fn asset(path: &str) -> AssetEntry {
-    AssetEntry::new(
-        format!("id:{path}"),
-        super_name(path),
-        "acacia.image.texture",
-        path,
-    )
+    AssetEntry::new(format!("id:{path}"), super_name(path), "acacia.image.texture", path)
 }
 
 fn super_name(path: &str) -> String {
@@ -31,10 +26,7 @@ fn parent_and_immediate_child() {
     // parent agrees with `normalize_folder_arg` ("assets/meshes" -> "meshes").
     assert_eq!(asset_parent_folder("assets/meshes/cube.mesh"), "meshes");
     assert_eq!(asset_parent_folder("assets/hero.png"), "");
-    assert_eq!(
-        immediate_child_folder("", "textures/ui"),
-        Some("textures".to_string())
-    );
+    assert_eq!(immediate_child_folder("", "textures/ui"), Some("textures".to_string()));
     assert_eq!(
         immediate_child_folder("textures", "textures/ui"),
         Some("textures/ui".to_string())
@@ -64,14 +56,7 @@ fn folder_tree_is_preorder_depth_annotated_and_counted() {
     let tree = folder_tree(&assets);
     let observed: Vec<(&str, i32, u64, bool)> = tree
         .iter()
-        .map(|node| {
-            (
-                node.path.as_str(),
-                node.depth,
-                node.asset_count,
-                node.has_children,
-            )
-        })
+        .map(|node| (node.path.as_str(), node.depth, node.asset_count, node.has_children))
         .collect();
     assert_eq!(
         observed,
@@ -119,10 +104,7 @@ fn assets_in_folder_non_recursive_vs_recursive() {
     assert_eq!(assets_in_folder(&assets, "", true).len(), 3);
 
     // The `assets/` prefix and surrounding slashes normalize.
-    assert_eq!(
-        assets_in_folder(&assets, "/assets/textures/", false).len(),
-        1
-    );
+    assert_eq!(assets_in_folder(&assets, "/assets/textures/", false).len(), 1);
 }
 
 #[test]

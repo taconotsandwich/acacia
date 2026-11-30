@@ -105,10 +105,7 @@ impl Fixture {
                     .package(&VariantKey::new("depth_resolve", BTreeSet::new()))
                     .unwrap(),
                 library
-                    .package(&VariantKey::new(
-                        "depth_resolve",
-                        BTreeSet::from(["MOTION".into()]),
-                    ))
+                    .package(&VariantKey::new("depth_resolve", BTreeSet::from(["MOTION".into()])))
                     .unwrap(),
                 library
                     .package(&VariantKey::new(
@@ -217,8 +214,7 @@ impl Fixture {
         params: SceneDepth,
         scene: &RenderPipeline,
     ) -> (Vec<Vec4>, (u32, u32)) {
-        gpu.write_buffer(&self.params, 0, bytemuck::bytes_of(&params))
-            .unwrap();
+        gpu.write_buffer(&self.params, 0, bytemuck::bytes_of(&params)).unwrap();
         let settings = RenderTargetSettings {
             sample_count: samples,
             ..Default::default()
@@ -251,11 +247,7 @@ impl Fixture {
         super::execute(&mut self.app, gpu, &mut graph, &mut TexturePool::new());
         let kept = graph.take_kept_textures();
         let hdr = kept.iter().find(|(name, _)| name == "hdr").unwrap().1;
-        let clouds = kept
-            .iter()
-            .find(|(name, _)| name == "cloud_transport")
-            .unwrap()
-            .1;
+        let clouds = kept.iter().find(|(name, _)| name == "cloud_transport").unwrap().1;
         let textures = self.app.world.resource::<TextureStore>();
         let size = textures.texture(clouds).unwrap().size();
         let pixels = super::read_texture_rgba(
@@ -301,10 +293,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 },
                 &scene,
             );
-            assert_eq!(
-                size, expected_size,
-                "quality must reduce the actual marched texture"
-            );
+            assert_eq!(size, expected_size, "quality must reduce the actual marched texture");
             let color = Vec3::new(8.0, 12.0, 16.0);
             let foreground = color * (-0.2_f32).exp();
             let background = color * (-1.0_f32).exp();
@@ -320,10 +309,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 worst = worst.max((*actual - expected.extend(0.375)).abs().max_element());
             }
             eprintln!("cloud depth samples={samples} quality={quality:?}: error={worst}");
-            assert!(
-                worst < 0.04,
-                "cloud transport must stop at each surface: {worst}"
-            );
+            assert!(worst < 0.04, "cloud transport must stop at each surface: {worst}");
         }
     }
 }
@@ -364,10 +350,7 @@ pub(super) fn qualify_silhouette(gpu: &GpuDevice) {
                 },
                 &scene,
             );
-            assert_eq!(
-                size, expected_size,
-                "quality must reduce the actual marched texture"
-            );
+            assert_eq!(size, expected_size, "quality must reduce the actual marched texture");
             let source = Vec4::new(8.0, 12.0, 16.0, 0.375);
             let mut near_error = 0.0_f32;
             let mut far_change = 0.0_f32;
@@ -375,8 +358,7 @@ pub(super) fn qualify_silhouette(gpu: &GpuDevice) {
                 if index as u32 % WIDTH < 8 {
                     near_error = near_error.max((*actual - source).abs().max_element());
                 } else {
-                    far_change =
-                        far_change.max((actual.truncate() - source.truncate()).abs().max_element());
+                    far_change = far_change.max((actual.truncate() - source.truncate()).abs().max_element());
                 }
             }
             eprintln!(

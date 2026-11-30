@@ -42,32 +42,17 @@ fn write(path: &Path, bytes: Option<&[u8]>) -> Result<(), String> {
 // Validate every input before writing; roll back completed writes on an I/O error.
 pub fn apply_changes(changes: &[FileChange], reverse: bool) -> Result<(), String> {
     for change in changes {
-        let expected = if reverse {
-            &change.after
-        } else {
-            &change.before
-        };
+        let expected = if reverse { &change.after } else { &change.before };
         if &read(&change.path)? != expected {
-            return Err(format!(
-                "{} changed since the edit was prepared",
-                change.path.display()
-            ));
+            return Err(format!("{} changed since the edit was prepared", change.path.display()));
         }
     }
     for (index, change) in changes.iter().enumerate() {
-        let after = if reverse {
-            &change.before
-        } else {
-            &change.after
-        };
+        let after = if reverse { &change.before } else { &change.after };
         if let Err(error) = write(&change.path, after.as_deref()) {
             let mut rollback_errors = Vec::new();
             for previous in changes[..index].iter().rev() {
-                let before = if reverse {
-                    &previous.after
-                } else {
-                    &previous.before
-                };
+                let before = if reverse { &previous.after } else { &previous.before };
                 if let Err(error) = write(&previous.path, before.as_deref()) {
                     rollback_errors.push(error);
                 }
@@ -87,10 +72,7 @@ pub fn authored_files(project: &Path) -> Result<Vec<PathBuf>, String> {
             let entry = entry.map_err(|error| error.to_string())?;
             let kind = entry.file_type().map_err(|error| error.to_string())?;
             if kind.is_symlink() {
-                return Err(format!(
-                    "refusing to rewrite symlink {}",
-                    entry.path().display()
-                ));
+                return Err(format!("refusing to rewrite symlink {}", entry.path().display()));
             }
             if kind.is_dir() {
                 walk(&entry.path(), files)?;
@@ -109,10 +91,7 @@ pub fn authored_files(project: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(files)
 }
 
-fn visit(
-    item: &mut Item,
-    action: &mut impl FnMut(&mut dyn TableLike) -> Result<(), String>,
-) -> Result<(), String> {
+fn visit(item: &mut Item, action: &mut impl FnMut(&mut dyn TableLike) -> Result<(), String>) -> Result<(), String> {
     if let Some(table) = item.as_table_like_mut() {
         action(table)?;
         for (_, child) in table.iter_mut() {
@@ -152,8 +131,7 @@ pub fn renamed_tag(name: &str, old: &str, new: &str) -> Option<String> {
     let suffix = if name == old {
         ""
     } else {
-        name.strip_prefix(old)
-            .filter(|suffix| suffix.starts_with('.'))?
+        name.strip_prefix(old).filter(|suffix| suffix.starts_with('.'))?
     };
     let mut renamed = new.to_string();
     renamed.push_str(suffix);
@@ -179,11 +157,7 @@ pub fn renamed_membership(
     Ok(name)
 }
 
-pub fn tag_reference_changes(
-    project: &Path,
-    old: &str,
-    new: Option<&str>,
-) -> Result<Vec<FileChange>, String> {
+pub fn tag_reference_changes(project: &Path, old: &str, new: Option<&str>) -> Result<Vec<FileChange>, String> {
     let mut changes = Vec::new();
     for path in authored_files(project)? {
         let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
@@ -191,15 +165,13 @@ pub fn tag_reference_changes(
         visit(doc.as_item_mut(), &mut |table| {
             let descriptor = acacia_api_desc::DescriptorKey::new("acacia.core.Tags").unwrap();
             let id = descriptor.descriptor_id().to_string();
-            let field_id =
-                acacia_api_desc::FieldId::from_component_field(&descriptor, "names").to_string();
+            let field_id = acacia_api_desc::FieldId::from_component_field(&descriptor, "names").to_string();
             for key in ["Tags", "acacia.core.Tags", id.as_str()] {
                 let Some(tags) = table.get_mut(key).and_then(Item::as_table_like_mut) else {
                     continue;
                 };
                 let (tags, field) = if key == id {
-                    let Some(fields) = tags.get_mut("fields").and_then(Item::as_table_like_mut)
-                    else {
+                    let Some(fields) = tags.get_mut("fields").and_then(Item::as_table_like_mut) else {
                         continue;
                     };
                     (fields, field_id.as_str())
@@ -219,10 +191,7 @@ pub fn tag_reference_changes(
                     let changed = replacement.is_some();
                     let name = replacement.unwrap_or_else(|| name.to_string());
                     if !used.insert(name.clone()) {
-                        return Err(format!(
-                            "rename would duplicate tag '{name}' in {}",
-                            path.display()
-                        ));
+                        return Err(format!("rename would duplicate tag '{name}' in {}", path.display()));
                     }
                     if changed {
                         *value = Value::from(name);

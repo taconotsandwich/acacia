@@ -30,10 +30,7 @@ use super::bridge::{load_by_id, load_payload};
 /// One file that fails to load does not stop the game: it is reported as an
 /// error, skipped, and named in the returned [`DataPreCache`], and the rest are
 /// still cached. Only a pass that cannot run at all returns an error.
-pub fn pre_cache_acaciadata(
-    world: &mut acacia_ecs::World,
-    label: Option<&str>,
-) -> Result<DataPreCache, String> {
+pub fn pre_cache_acaciadata(world: &mut acacia_ecs::World, label: Option<&str>) -> Result<DataPreCache, String> {
     // The store is created lazily by the first `RegisterDataType` call, so its
     // absence means the project registered zero managed data-asset types -- not
     // that registration has yet to run: every caller runs managed initialization
@@ -43,8 +40,7 @@ pub fn pre_cache_acaciadata(
         let server = world
             .get_resource::<acacia_loader::AssetServer>()
             .ok_or_else(|| "pre_cache_acaciadata requires AssetServer".to_string())?;
-        let managed_types =
-            world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
+        let managed_types = world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
         server
             .entry_ids_matching(|entry| {
                 is_acaciadata_entry(entry)
@@ -80,9 +76,7 @@ pub fn pre_cache_acaciadata(
         }
         report
     })
-    .ok_or_else(|| {
-        "pre_cache_acaciadata must run outside every script dispatch window".to_string()
-    })?;
+    .ok_or_else(|| "pre_cache_acaciadata must run outside every script dispatch window".to_string())?;
 
     tracing::info!(
         "pre_cache_acaciadata: cached {}/{total} .acaciadata asset(s){}",
@@ -128,12 +122,9 @@ fn is_acaciadata_entry(entry: &acacia_loader::CatalogEntry) -> bool {
 /// settings stop boot. Must run after the
 /// managed runtime is initialized (so the `DataDispatcher` is wired) and before
 /// any consumer reads project settings (the renderer merge, script attach).
-pub fn pre_cache_project_settings(
-    world: &mut acacia_ecs::World,
-    data_dir: &std::path::Path,
-) -> Result<usize, String> {
-    let files = acacia_app::scan_settings_dir(data_dir)
-        .map_err(|error| format!("failed to scan project settings: {error}"))?;
+pub fn pre_cache_project_settings(world: &mut acacia_ecs::World, data_dir: &std::path::Path) -> Result<usize, String> {
+    let files =
+        acacia_app::scan_settings_dir(data_dir).map_err(|error| format!("failed to scan project settings: {error}"))?;
     pre_cache_settings_tables(world, &files)
 }
 
@@ -163,16 +154,12 @@ pub fn pre_cache_settings_tables(
         let settings_registry = world
             .get_resource::<acacia_app::SettingsRegistry>()
             .ok_or_else(|| "pre_cache_project_settings requires SettingsRegistry".to_string())?;
-        let managed_types =
-            world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
+        let managed_types = world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
         let mut managed_files = Vec::new();
         for file in files {
-            let descriptor = settings_registry.get(&file.key).ok_or_else(|| {
-                format!(
-                    "project settings '{}' has no registered native provider",
-                    file.key
-                )
-            })?;
+            let descriptor = settings_registry
+                .get(&file.key)
+                .ok_or_else(|| format!("project settings '{}' has no registered native provider", file.key))?;
             if descriptor.scope != file.scope {
                 return Err(format!(
                     "project settings '{}' is in {} scope but its provider requires {} scope",
@@ -203,27 +190,18 @@ pub fn pre_cache_settings_tables(
     let count = world_ptr::enter_world(world, |_| {
         let mut count = 0;
         for (key, payload) in managed_files {
-            let asset_id =
-                acacia_core::AssetId::from_stable_name(&format!("settings://{key}")).to_string();
+            let asset_id = acacia_core::AssetId::from_stable_name(&format!("settings://{key}")).to_string();
             let status = load_payload(&asset_id, &payload);
             if status != StatusCode::Ok {
-                return Err(data_load_failure(
-                    "pre_cache_project_settings",
-                    &key,
-                    status,
-                ));
+                return Err(data_load_failure("pre_cache_project_settings", &key, status));
             }
             count += 1;
         }
         Ok(count)
     })
-    .ok_or_else(|| {
-        "pre_cache_project_settings must run outside every script dispatch window".to_string()
-    })??;
+    .ok_or_else(|| "pre_cache_project_settings must run outside every script dispatch window".to_string())??;
 
-    tracing::info!(
-        "pre_cache_project_settings: cached {count} project settings asset(s) into DataBridge"
-    );
+    tracing::info!("pre_cache_project_settings: cached {count} project settings asset(s) into DataBridge");
     Ok(count)
 }
 

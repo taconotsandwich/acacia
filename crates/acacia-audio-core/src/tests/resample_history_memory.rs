@@ -18,10 +18,7 @@ fn wide_resample_history_refuses_before_allocation_and_follows_the_voice_history
         assert_eq!(memory.usage(None).reserved_bytes, 0);
         memory.set_limit(None, bytes).unwrap();
         let prepared = PreparedResampleHistory::new(channels, &memory).unwrap();
-        assert_eq!(
-            memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-            bytes
-        );
+        assert_eq!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes, bytes);
         let mut history = ResampleHistory::new(prepared);
         let input = vec![0.25; usize::from(channels) * 13];
         let operations = measure_memory_operations(|| {
@@ -62,21 +59,11 @@ fn inline_resample_history_needs_no_heap_budget_and_invalid_width_is_not_admitte
 fn input_resample_history_keeps_its_split_stream_reservation_after_outer_storage_drops() {
     let memory = AudioMemory::default();
     let bytes = PreparedResampleHistory::storage_bytes(12) as u64;
-    let mut outer = memory
-        .reserve(AudioMemoryCategory::Streams, bytes + 16)
-        .unwrap();
+    let mut outer = memory.reserve(AudioMemoryCategory::Streams, bytes + 16).unwrap();
     let prepared = PreparedResampleHistory::from_admitted(12, Some(outer.split(bytes))).unwrap();
     drop(outer);
-    assert_eq!(
-        memory
-            .usage(Some(AudioMemoryCategory::Streams))
-            .reserved_bytes,
-        bytes
-    );
-    assert_eq!(
-        memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-        0
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Streams)).reserved_bytes, bytes);
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes, 0);
     drop(prepared);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

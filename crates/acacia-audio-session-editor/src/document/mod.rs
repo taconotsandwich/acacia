@@ -16,8 +16,8 @@ mod source_panel;
 mod stage;
 
 pub use check::{
-    Diagnostic, DocumentCheck, MIXER_SETTINGS_PATH, Severity, asset_reference_diagnostics,
-    bus_reference_diagnostics, parse_document, parse_valid, project_bus_names,
+    Diagnostic, DocumentCheck, MIXER_SETTINGS_PATH, Severity, asset_reference_diagnostics, bus_reference_diagnostics,
+    parse_document, parse_valid, project_bus_names,
 };
 pub use check::{checked_path, project_buses};
 pub use deck::{CHROME_ACTIONS, DocumentDeck};

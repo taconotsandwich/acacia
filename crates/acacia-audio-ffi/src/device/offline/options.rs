@@ -4,9 +4,7 @@ use acacia_scripting_core::StatusCode;
 use crate::value;
 use acacia_audio_analysis::{AudioClipAnalysisOptions, EnvelopeMode, EnvelopeOptions};
 
-pub(super) fn decode(
-    raw: &FfiAudioClipAnalysisOptions,
-) -> Result<AudioClipAnalysisOptions, StatusCode> {
+pub(super) fn decode(raw: &FfiAudioClipAnalysisOptions) -> Result<AudioClipAnalysisOptions, StatusCode> {
     if raw.flags & !63 != 0 {
         return Err(value::invalid("unknown clip analysis flags"));
     }

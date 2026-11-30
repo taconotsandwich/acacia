@@ -14,10 +14,7 @@ impl ClipTracks {
     pub(crate) fn validate(&self) -> Result<(), super::ClipStreamError> {
         let mut bones = std::collections::HashSet::new();
         let mut morphs = std::collections::HashSet::new();
-        if self
-            .bones
-            .iter()
-            .any(|track| !bones.insert(track.bone_index))
+        if self.bones.iter().any(|track| !bones.insert(track.bone_index))
             || self
                 .morphs
                 .iter()

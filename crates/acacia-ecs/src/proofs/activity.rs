@@ -99,19 +99,10 @@ fn activation_stamps() {
     track.push(false, before);
     track.stamp(0, active, cursor);
     let after = track.activation(0);
-    assert_eq!(
-        after.activated,
-        if active { cursor } else { before.activated }
-    );
-    assert_eq!(
-        after.deactivated,
-        if active { before.deactivated } else { cursor }
-    );
+    assert_eq!(after.activated, if active { cursor } else { before.activated });
+    assert_eq!(after.deactivated, if active { before.deactivated } else { cursor });
     let read = ChangeRead::new(kani::any(), cursor);
-    assert_eq!(
-        track.activated_chunk_may_match(0, read),
-        after.activated > read.after()
-    );
+    assert_eq!(track.activated_chunk_may_match(0, read), after.activated > read.after());
     assert_eq!(
         track.deactivated_chunk_may_match(0, read),
         after.deactivated > read.after()
@@ -138,14 +129,7 @@ fn component_enable_transition() {
         track.set_enabled(0, enabled, row_active, cursor, enableable),
         enableable
     );
-    assert_eq!(
-        track.inactive(0),
-        if enableable {
-            !enabled
-        } else {
-            inactive_before
-        }
-    );
+    assert_eq!(track.inactive(0), if enableable { !enabled } else { inactive_before });
     let after = track.activation(0);
     assert_eq!(
         after.activated,
@@ -168,13 +152,6 @@ fn component_enable_transition() {
         enableable
     );
     assert_eq!(track.activation(0), after);
-    assert_eq!(
-        track.inactive(0),
-        if enableable {
-            !enabled
-        } else {
-            inactive_before
-        }
-    );
+    assert_eq!(track.inactive(0), if enableable { !enabled } else { inactive_before });
     kani::cover!(true, "proof input is reachable");
 }

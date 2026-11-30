@@ -10,8 +10,8 @@ pub(super) async fn authenticate_quic_client(
             .await
             .map_err(|error| format!("open authentication stream: {error}"))?;
         let ticket = credentials.as_join_ticket();
-        let ticket_len = u16::try_from(ticket.len())
-            .map_err(|_| "join ticket exceeds authentication frame length".to_string())?;
+        let ticket_len =
+            u16::try_from(ticket.len()).map_err(|_| "join ticket exceeds authentication frame length".to_string())?;
         let mut header = [0u8; AUTH_REQUEST_HEADER_BYTES];
         header[..4].copy_from_slice(&AUTH_PROTOCOL_MAGIC.to_be_bytes());
         header[4] = AUTH_PROTOCOL_V1;
@@ -66,8 +66,7 @@ pub(super) async fn authenticate_quic_server(
             .read_exact(&mut header)
             .await
             .map_err(|error| format!("read authentication header: {error}"))?;
-        if u32::from_be_bytes(header[..4].try_into().expect("fixed auth header"))
-            != AUTH_PROTOCOL_MAGIC
+        if u32::from_be_bytes(header[..4].try_into().expect("fixed auth header")) != AUTH_PROTOCOL_MAGIC
             || header[4] != AUTH_PROTOCOL_V1
             || header[5] != JOIN_TICKET_CREDENTIAL_KIND
         {
@@ -75,8 +74,7 @@ pub(super) async fn authenticate_quic_server(
             return Err("invalid authentication request".into());
         }
         let ticket_len = u16::from_be_bytes([header[6], header[7]]) as usize;
-        if !(crate::core::join_ticket::MIN_JOIN_TICKET_BYTES
-            ..=crate::core::join_ticket::MAX_JOIN_TICKET_BYTES)
+        if !(crate::core::join_ticket::MIN_JOIN_TICKET_BYTES..=crate::core::join_ticket::MAX_JOIN_TICKET_BYTES)
             .contains(&ticket_len)
         {
             let _ = write_auth_ack(&mut send, AUTH_ACK_REJECTED).await;
@@ -128,14 +126,9 @@ async fn write_auth_ack(send: &mut quinn::SendStream, status: u8) -> Result<(), 
         .map_err(|error| format!("finish authentication response: {error}"))
 }
 
-pub(super) async fn resolve_auth_rejection_reason(
-    connection: &quinn::Connection,
-    fallback: &str,
-) -> Option<String> {
+pub(super) async fn resolve_auth_rejection_reason(connection: &quinn::Connection, fallback: &str) -> Option<String> {
     match tokio::time::timeout(Duration::from_secs(1), connection.closed()).await {
-        Ok(quinn::ConnectionError::ApplicationClosed(close))
-            if u64::from(close.error_code) == 1 =>
-        {
+        Ok(quinn::ConnectionError::ApplicationClosed(close)) if u64::from(close.error_code) == 1 => {
             Some(truncate_reason(&close.reason))
         }
         _ if fallback == "authentication rejected" => Some(fallback.to_string()),

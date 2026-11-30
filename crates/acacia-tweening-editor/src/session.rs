@@ -29,25 +29,13 @@ pub trait TweenEditing {
     fn create_tween(&mut self, name: &str) -> (EditorCommandResult, Option<String>);
 
     /// Insert `clip` under node `parent` at `at` seconds.
-    fn tween_insert_clip(
-        &mut self,
-        asset_id: &str,
-        parent: usize,
-        at: f64,
-        clip: &TweenClip,
-    ) -> EditorCommandResult;
+    fn tween_insert_clip(&mut self, asset_id: &str, parent: usize, at: f64, clip: &TweenClip) -> EditorCommandResult;
 
     /// Remove node `node` and its children.
     fn tween_remove_clip(&mut self, asset_id: &str, node: usize) -> EditorCommandResult;
 
     /// Move node `node` under node `parent`, at `at` seconds.
-    fn tween_move_clip(
-        &mut self,
-        asset_id: &str,
-        node: usize,
-        parent: usize,
-        at: f64,
-    ) -> EditorCommandResult;
+    fn tween_move_clip(&mut self, asset_id: &str, node: usize, parent: usize, at: f64) -> EditorCommandResult;
 
     /// Set the field at path `field` of node `node`.
     fn tween_set_field(
@@ -69,9 +57,8 @@ impl TweenEditing for EditorSession {
         at: f64,
     ) -> EditorCommandResult {
         let mut cx = self.edit_context();
-        let outcome = cx.project(|service, state| {
-            project::tween_compose(service, state, asset_id, parent, kind, placement, at)
-        });
+        let outcome =
+            cx.project(|service, state| project::tween_compose(service, state, asset_id, parent, kind, placement, at));
         cx.commit(outcome, "tween", "Tween edit failed")
     }
 
@@ -90,38 +77,22 @@ impl TweenEditing for EditorSession {
         }
     }
 
-    fn tween_insert_clip(
-        &mut self,
-        asset_id: &str,
-        parent: usize,
-        at: f64,
-        clip: &TweenClip,
-    ) -> EditorCommandResult {
+    fn tween_insert_clip(&mut self, asset_id: &str, parent: usize, at: f64, clip: &TweenClip) -> EditorCommandResult {
         let mut cx = self.edit_context();
-        let outcome = cx.project(|service, state| {
-            project::tween_insert_clip(service, state, asset_id, parent, at, clip)
-        });
+        let outcome =
+            cx.project(|service, state| project::tween_insert_clip(service, state, asset_id, parent, at, clip));
         cx.commit(outcome, "tween", "Tween edit failed")
     }
 
     fn tween_remove_clip(&mut self, asset_id: &str, node: usize) -> EditorCommandResult {
         let mut cx = self.edit_context();
-        let outcome =
-            cx.project(|service, state| project::tween_remove_clip(service, state, asset_id, node));
+        let outcome = cx.project(|service, state| project::tween_remove_clip(service, state, asset_id, node));
         cx.commit(outcome, "tween", "Tween edit failed")
     }
 
-    fn tween_move_clip(
-        &mut self,
-        asset_id: &str,
-        node: usize,
-        parent: usize,
-        at: f64,
-    ) -> EditorCommandResult {
+    fn tween_move_clip(&mut self, asset_id: &str, node: usize, parent: usize, at: f64) -> EditorCommandResult {
         let mut cx = self.edit_context();
-        let outcome = cx.project(|service, state| {
-            project::tween_move_clip(service, state, asset_id, node, parent, at)
-        });
+        let outcome = cx.project(|service, state| project::tween_move_clip(service, state, asset_id, node, parent, at));
         cx.commit(outcome, "tween", "Tween edit failed")
     }
 
@@ -133,9 +104,8 @@ impl TweenEditing for EditorSession {
         value: serde_json::Value,
     ) -> EditorCommandResult {
         let mut cx = self.edit_context();
-        let outcome = cx.project(|service, state| {
-            project::tween_set_field(service, state, asset_id, node, field, value)
-        });
+        let outcome =
+            cx.project(|service, state| project::tween_set_field(service, state, asset_id, node, field, value));
         cx.commit(outcome, "tween", "Tween edit failed")
     }
 }

@@ -18,17 +18,14 @@ pub fn create(
     // The dock resolves the user's folders once; the session keeps its recent
     // projects there too.
     let dock = create_dock();
-    let prepared =
-        prepare_editor(project, false, dock.user_paths()).map_err(|error| error.to_string())?;
+    let prepared = prepare_editor(project, false, dock.user_paths()).map_err(|error| error.to_string())?;
     if let Some(failure) = &prepared.failure {
         startup.failed(failure.clone());
         tracing::error!(project = %project.display(), %failure, "startup project failed to load");
     }
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     let (session, world_views) = {
-        use acacia_editor_host::{
-            model_thumbnails::THUMBNAIL_RENDER_SIZE, startup::renderers::initialize_renderers,
-        };
+        use acacia_editor_host::{model_thumbnails::THUMBNAIL_RENDER_SIZE, startup::renderers::initialize_renderers};
         use acacia_rendering_editor::{startup::Renderers, viewport::ViewportRenderer};
         let renderer = |width, height| ViewportRenderer::new_with_gpu(width, height, gpu.clone());
         let mut renderers = Renderers {
@@ -38,9 +35,7 @@ pub fn create(
             thumbnails: renderer(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE),
         };
         renderers.viewport.publish_frames_to(sources.world);
-        renderers
-            .asset_preview
-            .publish_frames_to(sources.asset_preview);
+        renderers.asset_preview.publish_frames_to(sources.asset_preview);
         renderers.game_view.publish_frames_to(sources.game_view);
         let mut world_views = renderers.into_world_views();
         let mut session = prepared.session;

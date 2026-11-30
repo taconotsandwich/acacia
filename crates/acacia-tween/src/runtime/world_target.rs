@@ -5,16 +5,8 @@ use super::target::ResolvedTarget;
 use crate::{target::TransformProperty, value::TweenValue};
 
 impl ResolvedTarget {
-    fn ancestor_path(
-        &self,
-        world: &World,
-        entity: Entity,
-    ) -> Option<std::sync::MutexGuard<'_, Vec<Entity>>> {
-        let mut path = self
-            .ancestors
-            .as_ref()?
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+    fn ancestor_path(&self, world: &World, entity: Entity) -> Option<std::sync::MutexGuard<'_, Vec<Entity>>> {
+        let mut path = self.ancestors.as_ref()?.lock().unwrap_or_else(|p| p.into_inner());
         path.clear();
         let mut next = Some(entity);
         while let Some(current) = next {
@@ -31,11 +23,7 @@ impl ResolvedTarget {
     }
 
     #[cfg(feature = "dimension-3d")]
-    fn global_3d(
-        &self,
-        world: &World,
-        entity: Entity,
-    ) -> Option<acacia_ecs::transform3d::GlobalTransform3D> {
+    fn global_3d(&self, world: &World, entity: Entity) -> Option<acacia_ecs::transform3d::GlobalTransform3D> {
         use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
         let path = self.ancestor_path(world, entity)?;
         let mut global: Option<GlobalTransform3D> = None;
@@ -50,11 +38,7 @@ impl ResolvedTarget {
     }
 
     #[cfg(feature = "dimension-2d")]
-    fn global_2d(
-        &self,
-        world: &World,
-        entity: Entity,
-    ) -> Option<acacia_ecs::transform2d::GlobalTransform2D> {
+    fn global_2d(&self, world: &World, entity: Entity) -> Option<acacia_ecs::transform2d::GlobalTransform2D> {
         use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
         let path = self.ancestor_path(world, entity)?;
         let mut global: Option<GlobalTransform2D> = None;
@@ -68,12 +52,7 @@ impl ResolvedTarget {
         global
     }
 
-    pub(super) fn read_world(
-        &self,
-        world: &World,
-        entity: Entity,
-        property: TransformProperty,
-    ) -> Option<TweenValue> {
+    pub(super) fn read_world(&self, world: &World, entity: Entity, property: TransformProperty) -> Option<TweenValue> {
         use TransformProperty::*;
         match property {
             #[cfg(feature = "dimension-3d")]
@@ -120,12 +99,10 @@ impl ResolvedTarget {
                     return None;
                 }
                 let value = match (property, value) {
-                    (WorldPosition3D, TweenValue::Vec3(v)) => TweenValue::Vec3(
-                        (parent.rotation.inverse() * (v - parent.position)) / parent.scale,
-                    ),
-                    (WorldRotation3D, TweenValue::Quat(v)) => {
-                        TweenValue::Quat(parent.rotation.inverse() * v)
+                    (WorldPosition3D, TweenValue::Vec3(v)) => {
+                        TweenValue::Vec3((parent.rotation.inverse() * (v - parent.position)) / parent.scale)
                     }
+                    (WorldRotation3D, TweenValue::Quat(v)) => TweenValue::Quat(parent.rotation.inverse() * v),
                     (WorldScale3D, TweenValue::Vec3(v)) => TweenValue::Vec3(v / parent.scale),
                     _ => return None,
                 }
@@ -150,8 +127,7 @@ impl ResolvedTarget {
                 }
                 let value = match (property, value) {
                     (WorldPosition2D, TweenValue::Vec2(v)) => TweenValue::Vec2(
-                        glam::Mat2::from_angle(-parent.rotation) * (v - parent.position)
-                            / parent.scale,
+                        glam::Mat2::from_angle(-parent.rotation) * (v - parent.position) / parent.scale,
                     ),
                     (WorldRotation2D, TweenValue::F32(v)) => TweenValue::F32(v - parent.rotation),
                     (WorldScale2D, TweenValue::Vec2(v)) => TweenValue::Vec2(v / parent.scale),

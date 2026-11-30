@@ -3,12 +3,8 @@ use std::sync::Arc;
 
 use acacia_animation3d::components::{Animator3D, PoseOutput};
 use acacia_animation3d::debug::{AnimatorDebug3D, MotionQueryDebug};
-use acacia_animation3d::graph::node::{
-    AnimationGraph, GraphNode, MOTION_MATCH_STATE_BYTES, MotionMatchConfig,
-};
-use acacia_animation3d::systems::{
-    AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded,
-};
+use acacia_animation3d::graph::node::{AnimationGraph, GraphNode, MOTION_MATCH_STATE_BYTES, MotionMatchConfig};
+use acacia_animation3d::systems::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded};
 use acacia_animation3d::{ParameterLayout, Skeleton, SkinningData};
 use acacia_core::AssetId;
 use acacia_ecs::Entity;
@@ -154,16 +150,15 @@ impl MotionDatabasePlayer {
     ) -> Result<Self, MotionDatabaseAuthoringError> {
         let incompatible = MotionDatabaseAuthoringError::Incompatible;
         let database_id = AssetId::new();
-        let bytes = acacia_animation3d::asset_codec::encode(database)
-            .map_err(|error| incompatible(error.to_string()))?;
+        let bytes =
+            acacia_animation3d::asset_codec::encode(database).map_err(|error| incompatible(error.to_string()))?;
         server.load_from_bytes::<MotionDatabase>(database_id, &bytes);
         server.process_dependencies();
         for clip in &database.clips {
             clip.resolve(&server, skeleton_id)
                 .map_err(|error| incompatible(error.to_string()))?;
         }
-        let rest = pose_frame(&skeleton, &skeleton.rest_pose)
-            .map_err(|error| incompatible(error.to_string()))?;
+        let rest = pose_frame(&skeleton, &skeleton.rest_pose).map_err(|error| incompatible(error.to_string()))?;
         Ok(Self {
             server,
             database_id,
@@ -179,12 +174,7 @@ impl MotionDatabasePlayer {
 
     /// Replay from the start, whatever was last shown: scrubbing back, or
     /// reaching a time by another path, shows the same pose.
-    pub fn show(
-        &mut self,
-        time: f32,
-        settings: &MotionSearchSettings,
-        revision: u64,
-    ) -> MotionDatabasePreviewSnapshot {
+    pub fn show(&mut self, time: f32, settings: &MotionSearchSettings, revision: u64) -> MotionDatabasePreviewSnapshot {
         let time = if time.is_finite() {
             time.clamp(0.0, self.duration)
         } else {
@@ -194,9 +184,7 @@ impl MotionDatabasePlayer {
         let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
         let mut debug = AnimatorDebug3D::default();
         let mut pose_output = PoseOutput::new(self.skeleton.bone_count);
-        let mut skinning = SkinningData {
-            matrices: Vec::new(),
-        };
+        let mut skinning = SkinningData { matrices: Vec::new() };
         // This entry point keeps no cache between calls, which drops the record of
         // the last search, so a replay that does not search each frame keeps its own.
         let mut latest: Option<MotionQueryDebug> = None;
@@ -235,9 +223,7 @@ impl MotionDatabasePlayer {
                 break;
             }
         }
-        let node = debug
-            .snapshot()
-            .and_then(|snapshot| snapshot.motion_matches.first());
+        let node = debug.snapshot().and_then(|snapshot| snapshot.motion_matches.first());
         MotionDatabasePreviewSnapshot {
             time,
             duration: self.duration,
@@ -266,10 +252,7 @@ impl MotionDatabasePlayer {
                 ("desiredVelocity".to_owned(), VELOCITY),
                 ("desiredFacing".to_owned(), FACING),
             ]),
-            vec3_defaults: vec![
-                world(settings.desired_velocity),
-                world(settings.desired_facing),
-            ],
+            vec3_defaults: vec![world(settings.desired_velocity), world(settings.desired_facing)],
             ..ParameterLayout::default()
         };
         AnimationGraph {
@@ -302,10 +285,7 @@ impl MotionDatabasePlayer {
     }
 
     fn clip_id(&self, index: u16) -> AssetId {
-        self.clips
-            .get(usize::from(index))
-            .copied()
-            .unwrap_or(AssetId::NIL)
+        self.clips.get(usize::from(index)).copied().unwrap_or(AssetId::NIL)
     }
 
     fn query(&self, query: MotionQueryDebug) -> MotionDatabaseQuery {

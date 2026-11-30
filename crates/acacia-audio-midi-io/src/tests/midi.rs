@@ -1,7 +1,6 @@
 use crate::*;
 use acacia_audio_midi::{
-    decoder::MidiDecoder, decoder::MidiDecoderStatus, message::MAX_MIDI_MESSAGE_BYTES,
-    message::MidiMessage,
+    decoder::MidiDecoder, decoder::MidiDecoderStatus, message::MAX_MIDI_MESSAGE_BYTES, message::MidiMessage,
 };
 use proptest::prelude::*;
 
@@ -38,11 +37,7 @@ proptest! {
 #[test]
 fn complete_messages_validate_channel_system_lengths_and_seven_bit_data() {
     for status in 0x80..=0xef {
-        let len = if matches!(status & 0xf0, 0xc0 | 0xd0) {
-            2
-        } else {
-            3
-        };
+        let len = if matches!(status & 0xf0, 0xc0 | 0xd0) { 2 } else { 3 };
         let bytes = [status, 127, 0];
         let message = MidiMessage::new(&bytes[..len]).unwrap();
         assert_eq!(message.as_bytes(), &bytes[..len]);
@@ -97,8 +92,8 @@ fn complete_messages_validate_channel_system_lengths_and_seven_bit_data() {
 #[test]
 fn wire_decoding_preserves_running_status_sysex_and_realtime_across_all_chunk_sizes() {
     let bytes = [
-        0x91, 60, 0xf8, 100, 61, 0, 0xc3, 12, 13, 0xf0, 0x7d, 1, 0xfa, 2, 0xf7, 0xf2, 1, 0xfe, 2,
-        0xf6, 0xff, 0x82, 60, 64,
+        0x91, 60, 0xf8, 100, 61, 0, 0xc3, 12, 13, 0xf0, 0x7d, 1, 0xfa, 2, 0xf7, 0xf2, 1, 0xfe, 2, 0xf6, 0xff, 0x82, 60,
+        64,
     ];
     let expected: Vec<Vec<u8>> = vec![
         vec![0xf8],
@@ -143,8 +138,8 @@ fn malformed_and_oversized_streams_recover_without_allocating_or_emitting_fragme
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         decoder.push(
             &[
-                0, 0x90, 60, 0xf4, 1, 0xf0, 0x7d, 1, 2, 3, 0xf8, 4, 0xf7, 0x90, 61, 0xf9, 100,
-                0xf0, 0x7d, 0, 0xf7, 0xf0, 0x7d, 1, 2, 0xf7, 0x80, 61, 0, 0xfd,
+                0, 0x90, 60, 0xf4, 1, 0xf0, 0x7d, 1, 2, 3, 0xf8, 4, 0xf7, 0x90, 61, 0xf9, 100, 0xf0, 0x7d, 0, 0xf7,
+                0xf0, 0x7d, 1, 2, 0xf7, 0x80, 61, 0, 0xfd,
             ],
             |bytes| {
                 actual[count][..bytes.len()].copy_from_slice(bytes);
@@ -161,12 +156,7 @@ fn malformed_and_oversized_streams_recover_without_allocating_or_emitting_fragme
         .collect();
     assert_eq!(
         actual,
-        [
-            &[0xf8][..],
-            &[0x90, 61, 100],
-            &[0xf0, 0x7d, 0, 0xf7],
-            &[0x80, 61, 0]
-        ]
+        [&[0xf8][..], &[0x90, 61, 100], &[0xf0, 0x7d, 0, 0xf7], &[0x80, 61, 0]]
     );
     assert_eq!(decoder.status().oversized, 2);
     assert_eq!(decoder.status().malformed, 6);
@@ -188,15 +178,8 @@ fn decoder_status_reset_and_invalid_limits_do_not_lose_complete_messages() {
     decoder.push(&[0x90, 0, 0, 0xf1, 7, 60, 100, 0xf0, 1, 0xf7], |bytes| {
         messages.push(bytes.to_vec())
     });
-    assert_eq!(
-        messages,
-        [vec![0x90, 0, 0], vec![0xf1, 7], vec![0xf0, 1, 0xf7]]
-    );
-    assert_eq!(
-        decoder.status().malformed,
-        2,
-        "system common cancels running status"
-    );
+    assert_eq!(messages, [vec![0x90, 0, 0], vec![0xf1, 7], vec![0xf0, 1, 0xf7]]);
+    assert_eq!(decoder.status().malformed, 2, "system common cancels running status");
     decoder.reset();
     assert_eq!(decoder.status().messages, 3);
     assert_eq!(decoder.status().malformed, 2);

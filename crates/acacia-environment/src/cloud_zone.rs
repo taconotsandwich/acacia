@@ -44,8 +44,7 @@ pub(crate) fn at_point(
     point: glam::Vec3,
     layers: u32,
 ) -> VolumetricClouds {
-    acacia_zone::Zones::evaluate(world, point, layers, CloudCoverageOverride::inherit(base))
-        .apply(base)
+    acacia_zone::Zones::evaluate(world, point, layers, CloudCoverageOverride::inherit(base)).apply(base)
 }
 
 #[cfg(feature = "runtime-render")]
@@ -56,10 +55,6 @@ pub(crate) fn for_query(
 ) -> VolumetricClouds {
     zones.map_or_else(
         || base.clone(),
-        |zones| {
-            zones
-                .evaluate(world, CloudCoverageOverride::inherit(base))
-                .apply(base)
-        },
+        |zones| zones.evaluate(world, CloudCoverageOverride::inherit(base)).apply(base),
     )
 }

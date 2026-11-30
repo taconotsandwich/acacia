@@ -42,10 +42,7 @@ fn snapped_supported_cell_centres_cover_actual_receiver_bounds_even_at_minimum_r
             Vec3::new(12345.0, -7.25, 6789.0),
             Vec3::new(-50000.0, 4000.0, 30000.0),
         ] {
-            let raw = points(
-                centre - Vec3::new(31.0, 0.1, 5.0),
-                centre + Vec3::new(27.0, 50.0, 9.0),
-            );
+            let raw = points(centre - Vec3::new(31.0, 0.1, 5.0), centre + Vec3::new(27.0, 50.0, 9.0));
             let bounds = Bounds::new(&raw).unwrap();
             let meta = bounds.metadata(packing, 0).unwrap();
             let min = Vec3::from_array(meta.world_min[..3].try_into().unwrap());
@@ -53,8 +50,7 @@ fn snapped_supported_cell_centres_cover_actual_receiver_bounds_even_at_minimum_r
             for point in raw {
                 let cell = (point - min) * scale * packing.samples as f32 - 0.5;
                 assert!(
-                    cell.cmpge(Vec3::ZERO).all()
-                        && cell.cmple(Vec3::splat(packing.samples as f32 - 1.0)).all(),
+                    cell.cmpge(Vec3::ZERO).all() && cell.cmple(Vec3::splat(packing.samples as f32 - 1.0)).all(),
                     "unsupported receiver {cell:?} at {} samples",
                     packing.samples
                 );

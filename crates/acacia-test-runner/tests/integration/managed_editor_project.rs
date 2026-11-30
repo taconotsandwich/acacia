@@ -10,10 +10,8 @@ use acacia_test_runner::stage_fresh_import_worker;
 #[test]
 #[ignore = "builds a managed project and exercises typed Editor routes over its loaded assembly"]
 fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() {
-    let temporary = project_support::QualificationDirectory::new(
-        "ACACIA_MANAGED_EDITOR_TEST_PROJECT",
-        "managed-test-project",
-    );
+    let temporary =
+        project_support::QualificationDirectory::new("ACACIA_MANAGED_EDITOR_TEST_PROJECT", "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
     for name in [
@@ -56,11 +54,7 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
         .discover(project, Default::default())
         .expect("discover managed Editor case");
     assert_eq!(descriptors.len(), 3, "{descriptors:#?}");
-    assert!(
-        descriptors
-            .iter()
-            .all(|case| case.language == TestLanguage::Csharp)
-    );
+    assert!(descriptors.iter().all(|case| case.language == TestLanguage::Csharp));
     assert_eq!(
         descriptors
             .iter()
@@ -81,9 +75,7 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
             .clone(),
     );
     request.host = Some(TestHost::Editor);
-    let report = runner
-        .run(&request, |_| {})
-        .expect("run managed Editor case");
+    let report = runner.run(&request, |_| {}).expect("run managed Editor case");
     assert_eq!(report.results.len(), 1, "{report:#?}");
     let result = &report.results[0];
     assert!(result.passed(), "{result:#?}");
@@ -101,10 +93,7 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
         .and_then(|item| item.value.as_str())
         .expect("the typed Editor API must expose the isolated project path");
     assert_ne!(Path::new(copied), fixture);
-    assert!(
-        !Path::new(copied).exists(),
-        "authoring fixture copy survived teardown"
-    );
+    assert!(!Path::new(copied).exists(), "authoring fixture copy survived teardown");
     assert_eq!(fs::read_to_string(world).unwrap(), original);
     assert!(project.join("fixture-ran.txt").exists());
     assert!(!project.join("gameplay-ran.txt").exists());
@@ -127,17 +116,10 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
     ] {
         let mut request = TestRunRequest::new(project);
         request.host = Some(host);
-        request.ids.push(
-            descriptors
-                .iter()
-                .find(|case| case.name == name)
-                .unwrap()
-                .id
-                .clone(),
-        );
-        let report = runner
-            .run(&request, |_| {})
-            .expect("report rejected managed startup");
+        request
+            .ids
+            .push(descriptors.iter().find(|case| case.name == name).unwrap().id.clone());
+        let report = runner.run(&request, |_| {}).expect("report rejected managed startup");
         assert_eq!(report.results.len(), 1, "{report:#?}");
         let result = &report.results[0];
         assert_eq!(result.status, TestStatus::Failed, "{result:#?}");
@@ -145,14 +127,10 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
             result
                 .failures
                 .iter()
-                .any(|failure| failure.kind == expected_kind
-                    && failure.message.contains(expected_message)),
+                .any(|failure| failure.kind == expected_kind && failure.message.contains(expected_message)),
             "{result:#?}"
         );
-        assert_eq!(
-            fs::read_to_string(project.join(marker)).unwrap(),
-            "completed"
-        );
+        assert_eq!(fs::read_to_string(project.join(marker)).unwrap(), "completed");
     }
     let rejected_copy = fs::read_to_string(project.join("rejected-editor-copy.txt")).unwrap();
     assert!(

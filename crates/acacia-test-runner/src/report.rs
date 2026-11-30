@@ -24,10 +24,7 @@ impl TestRunReport {
             .as_ref()
             .is_some_and(|coverage| coverage.require_coverage().is_err());
         if !coverage_failed
-            && self
-                .results
-                .iter()
-                .any(|result| result.status == TestStatus::Canceled)
+            && self.results.iter().any(|result| result.status == TestStatus::Canceled)
             && self.results.iter().all(|result| {
                 result.passed()
                     || (result.status == TestStatus::Canceled
@@ -66,12 +63,7 @@ pub fn write_junit(report: &TestRunReport, path: &Path) -> Result<(), std::io::E
     let mut xml = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Acacia\" tests=\"{}\" failures=\"{}\">\n",
         report.results.len() + usize::from(report.contract_coverage.is_some()),
-        report
-            .results
-            .iter()
-            .filter(|result| !result.passed())
-            .count()
-            + usize::from(coverage_failure.is_some())
+        report.results.iter().filter(|result| !result.passed()).count() + usize::from(coverage_failure.is_some())
     );
     for result in &report.results {
         xml.push_str(&format!(
@@ -101,14 +93,9 @@ pub fn write_junit(report: &TestRunReport, path: &Path) -> Result<(), std::io::E
         xml.push_str("  </testcase>\n");
     }
     if report.contract_coverage.is_some() {
-        xml.push_str(
-            "  <testcase name=\"required-contract-coverage\" classname=\"acacia.contracts\">\n",
-        );
+        xml.push_str("  <testcase name=\"required-contract-coverage\" classname=\"acacia.contracts\">\n");
         if let Some(failure) = coverage_failure {
-            xml.push_str(&format!(
-                "    <failure message=\"{}\" />\n",
-                escape(&failure.message)
-            ));
+            xml.push_str(&format!("    <failure message=\"{}\" />\n", escape(&failure.message)));
         }
         xml.push_str("  </testcase>\n");
     }
@@ -119,12 +106,9 @@ pub fn write_junit(report: &TestRunReport, path: &Path) -> Result<(), std::io::E
 fn escape(text: &str) -> String {
     text.chars()
         .map(|character| match character {
-            '\t'
-            | '\r'
-            | '\n'
-            | '\u{20}'..='\u{d7ff}'
-            | '\u{e000}'..='\u{fffd}'
-            | '\u{10000}'..='\u{10ffff}' => character,
+            '\t' | '\r' | '\n' | '\u{20}'..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..='\u{10ffff}' => {
+                character
+            }
             _ => '\u{fffd}',
         })
         .collect::<String>()

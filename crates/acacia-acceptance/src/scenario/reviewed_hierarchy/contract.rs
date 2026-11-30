@@ -203,9 +203,7 @@ where
     T: fmt::Debug + PartialEq,
 {
     if actual != expected {
-        violations.push(format!(
-            "{label} differs: expected {expected:?}, observed {actual:?}"
-        ));
+        violations.push(format!("{label} differs: expected {expected:?}, observed {actual:?}"));
     }
 }
 
@@ -234,12 +232,7 @@ pub(super) fn qualify_callback_identity(
         &observation.target_id,
         &target_id.to_owned(),
     );
-    require_equal(
-        violations,
-        "callback drop zone",
-        &observation.drop_zone,
-        &drop_zone,
-    );
+    require_equal(violations, "callback drop zone", &observation.drop_zone, &drop_zone);
     require_equal(
         violations,
         "visible drag state after callback",

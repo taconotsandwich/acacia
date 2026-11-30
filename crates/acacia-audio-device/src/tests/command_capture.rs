@@ -9,13 +9,7 @@ use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::{config::AudioConfig, mixer::state::MixerEngine};
 use acacia_audio_source_graph::MixerHost;
 
-fn setup(
-    capacity: usize,
-) -> (
-    AudioState,
-    crossbeam_channel::Receiver<AudioCommand>,
-    MixerEngine,
-) {
+fn setup(capacity: usize) -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, MixerEngine) {
     let config = AudioConfig {
         physical_voices: 1,
         virtual_voices: 1,
@@ -36,16 +30,11 @@ fn command_capture_records_queue_admission_and_actual_dispatch_without_callback_
     begin(&rx, &mut mixer);
     assert!(audio.capture_commands(Default::default()).is_err());
     audio.clock_handle().advance(17);
-    old_sink
-        .send(AudioCommand::SetMasterVolume { volume: 0.25 })
-        .unwrap();
+    old_sink.send(AudioCommand::SetMasterVolume { volume: 0.25 }).unwrap();
     let returned = audio
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
         .unwrap_err();
-    assert!(matches!(
-        returned,
-        AudioCommand::SetMasterVolume { volume: 0.5 }
-    ));
+    assert!(matches!(returned, AudioCommand::SetMasterVolume { volume: 0.5 }));
     assert_eq!(capture.snapshot().status.accepted_commands, 1);
     assert_eq!(capture.snapshot().status.queued, 1);
     assert_eq!(audio.diagnostics().commands_dropped, 1);
@@ -76,9 +65,7 @@ fn command_capture_tracks_render_boundaries_through_pause_with_full_width_clock_
     let mut output = [0.0; 32];
     mixer.render(&mut output, 16, 2, 48000);
     begin(&rx, &mut mixer);
-    audio
-        .try_send(AudioCommand::SetDspClockPause { paused: true })
-        .unwrap();
+    audio.try_send(AudioCommand::SetDspClockPause { paused: true }).unwrap();
     mixer.apply_command(rx.recv().unwrap()).unwrap();
     mixer.render(&mut output, 16, 2, 48000);
     audio.clock_handle().advance(16);
@@ -107,26 +94,20 @@ fn command_capture_stops_without_detaching_new_capture_and_receipts_survive_stop
     let (audio, rx, mut mixer) = setup(8);
     let first = audio.capture_commands(Default::default()).unwrap();
     begin(&rx, &mut mixer);
-    audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
-        .unwrap();
+    audio.try_send(AudioCommand::SetMasterVolume { volume: 0.25 }).unwrap();
     first.stop();
     let second = audio.capture_commands(Default::default()).unwrap();
     first.stop();
     mixer.apply_command(rx.recv().unwrap()).unwrap();
     assert_eq!(first.snapshot().status.dispatched, 1);
     begin(&rx, &mut mixer);
-    audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
-        .unwrap();
+    audio.try_send(AudioCommand::SetMasterVolume { volume: 0.5 }).unwrap();
     assert_eq!(second.snapshot().status.queued, 1);
     drop(rx.recv().unwrap());
     assert_eq!(second.snapshot().status.discarded, 1);
     drop(first);
     drop(second);
-    audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.75 })
-        .unwrap();
+    audio.try_send(AudioCommand::SetMasterVolume { volume: 0.75 }).unwrap();
     assert!(matches!(
         rx.recv().unwrap(),
         AudioCommand::SetMasterVolume { volume: 0.75 }
@@ -153,10 +134,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
     };
     begin(&rx, &mut mixer);
     audio.try_send(oversized).unwrap();
-    assert!(matches!(
-        rx.recv().unwrap(),
-        AudioCommand::SetVoiceEffectParam { .. }
-    ));
+    assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoiceEffectParam { .. }));
     audio
         .try_send(AudioCommand::SetVoicePan {
             voice_id: VoiceId(0),
@@ -171,12 +149,8 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
             analyzer: None,
         })
         .unwrap();
-    audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
-        .unwrap();
-    audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
-        .unwrap();
+    audio.try_send(AudioCommand::SetMasterVolume { volume: 0.25 }).unwrap();
+    audio.try_send(AudioCommand::SetMasterVolume { volume: 0.5 }).unwrap();
     let snapshot = capture.snapshot();
     assert_eq!(snapshot.status.accepted_commands, 5);
     assert_eq!(snapshot.status.missed_commands, 3);
@@ -191,10 +165,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
     while let Ok(command) = rx.try_recv() {
         last = Some(command);
     }
-    assert!(matches!(
-        last,
-        Some(AudioCommand::SetMasterVolume { volume: 0.5 })
-    ));
+    assert!(matches!(last, Some(AudioCommand::SetMasterVolume { volume: 0.5 })));
 }
 
 #[test]
@@ -218,8 +189,7 @@ fn command_capture_cloned_producers_preserve_queue_order() {
     let pending = capture.snapshot();
     for (index, command) in rx.try_iter().enumerate() {
         mixer.apply_command(command).unwrap();
-        let RecordedAudioCommand::SetMasterVolume { volume } = pending.commands[index].command
-        else {
+        let RecordedAudioCommand::SetMasterVolume { volume } = pending.commands[index].command else {
             panic!("wrong payload")
         };
         assert_eq!(mixer.master_volume, volume);
@@ -239,9 +209,7 @@ fn command_capture_reclaim_backpressure_preserves_pending_command_for_retry() {
     let capture = audio.capture_commands(Default::default()).unwrap();
     begin(&rx, &mut mixer);
     for _ in 0..256 {
-        audio
-            .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
-            .unwrap();
+        audio.try_send(AudioCommand::SetMasterVolume { volume: 0.25 }).unwrap();
     }
     let mut dispatched = 0;
     let refused = loop {
@@ -262,10 +230,7 @@ fn command_capture_reclaim_backpressure_preserves_pending_command_for_retry() {
     assert_eq!(operations.deallocations, 0);
     assert_eq!(capture.snapshot().status.dispatched, dispatched + 1);
     assert_eq!(
-        capture.snapshot().commands[dispatched]
-            .application
-            .unwrap()
-            .order,
+        capture.snapshot().commands[dispatched].application.unwrap().order,
         dispatched as u64
     );
 }
@@ -274,9 +239,7 @@ fn command_capture_reclaim_backpressure_preserves_pending_command_for_retry() {
 fn command_capture_runtime_retirement_and_dropped_queues_are_explicit() {
     let (audio, rx, _) = setup(4);
     let capture = audio.capture_commands(Default::default()).unwrap();
-    audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
-        .unwrap();
+    audio.try_send(AudioCommand::SetMasterVolume { volume: 0.25 }).unwrap();
     drop(audio);
     let snapshot = capture.snapshot();
     assert!(!snapshot.status.recording);
@@ -295,9 +258,8 @@ mod capture_memory;
 fn begin(rx: &crossbeam_channel::Receiver<AudioCommand>, mixer: &mut MixerEngine) {
     let command = rx.recv().unwrap();
     assert!(matches!(&command, AudioCommand::Captured(value) if value.command.is_none()));
-    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        mixer.apply_command(command).unwrap()
-    });
+    let memory =
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| mixer.apply_command(command).unwrap());
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     mixer.drain_reclaims();
 }

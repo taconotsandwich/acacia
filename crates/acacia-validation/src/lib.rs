@@ -25,48 +25,41 @@ pub use assessment::{AssessmentError, CatalogAssessment, RequirementAssessment};
 pub use catalog::{CatalogIssue, CatalogValidationError, ValidationCatalog};
 pub use catalog_digest::CatalogParseError;
 pub use completeness::{
-    CompletenessExclusion, CompletenessFinding, CompletenessFindingKind, CompletenessInputError,
-    CompletenessInventory, CompletenessInventoryParseError, CompletenessRatchet,
-    CompletenessReport, CompletenessSubject, ConfigurationIdentity, ConfigurationReachability,
-    CoverageMapping, EvidenceRegistration, WorkspaceSubject,
+    CompletenessExclusion, CompletenessFinding, CompletenessFindingKind, CompletenessInputError, CompletenessInventory,
+    CompletenessInventoryParseError, CompletenessRatchet, CompletenessReport, CompletenessSubject,
+    ConfigurationIdentity, ConfigurationReachability, CoverageMapping, EvidenceRegistration, WorkspaceSubject,
 };
 pub use domain_shard::{
-    DomainShardId, DomainShardIdError, DomainShardIssue, DomainShardMergeError,
-    DomainShardMergeIssue, DomainShardParseError, DomainShardValidationError,
-    GherkinScenarioBinding, GherkinScenarioId, GherkinScenarioIdError, ValidationDomainShard,
-    merge_domain_shards,
+    DomainShardId, DomainShardIdError, DomainShardIssue, DomainShardMergeError, DomainShardMergeIssue,
+    DomainShardParseError, DomainShardValidationError, GherkinScenarioBinding, GherkinScenarioId,
+    GherkinScenarioIdError, ValidationDomainShard, merge_domain_shards,
 };
 pub use evidence::{
-    EvidenceArtifact, EvidenceMapping, EvidenceSubject, NegativeControlEvidence,
-    NegativeControlOutcome, RunIdentity,
+    EvidenceArtifact, EvidenceMapping, EvidenceSubject, NegativeControlEvidence, NegativeControlOutcome, RunIdentity,
 };
 pub use evidence_bundle::{
-    EvidenceBundle, EvidenceBundleParseError, EvidenceBundleSet, EvidenceBundleSetParseError,
-    EvidenceMergeError, EvidenceMergeMode,
+    EvidenceBundle, EvidenceBundleParseError, EvidenceBundleSet, EvidenceBundleSetParseError, EvidenceMergeError,
+    EvidenceMergeMode,
 };
 pub use evidence_digest::EvidenceDigest;
 pub use evidence_error::{EvidenceIssue, EvidenceValidationError, ObservationKind};
 pub use evidence_target::TargetCardinality;
 pub use id::{
-    EvidenceDefinitionId, EvidenceDefinitionIdError, MutationId, MutationIdError,
-    NegativeControlId, NegativeControlIdError, OracleId, OracleIdError, RequirementId,
-    RequirementIdError,
+    EvidenceDefinitionId, EvidenceDefinitionIdError, MutationId, MutationIdError, NegativeControlId,
+    NegativeControlIdError, OracleId, OracleIdError, RequirementId, RequirementIdError,
 };
 pub use model::{
-    CatalogCompleteness, NegativeControl, Oracle, OracleClass, OracleClassError,
-    OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality,
-    RequirementInventory, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
-    ValidationOutcome, VerificationBoundary,
+    CatalogCompleteness, NegativeControl, Oracle, OracleClass, OracleClassError, OracleIndependence, OracleStrength,
+    RequiredEvidence, Requirement, RequirementCriticality, RequirementInventory, SourceAuthority, SourceDisposition,
+    SourceProvenance, SourceUse, ValidationOutcome, VerificationBoundary,
 };
 pub use mutation::{
-    ControlStimulus, ExpiredMutationInput, MutationEvidence, MutationEvidenceError,
-    MutationOutcome, MutationSource,
+    ControlStimulus, ExpiredMutationInput, MutationEvidence, MutationEvidenceError, MutationOutcome, MutationSource,
 };
 pub use projection::{
-    ActionBinding, ActionDisposition, CatalogProjection, ProjectedAction,
-    ProjectedEvidenceDefinition, ProjectedVerifierStep, ProjectionBindingKind,
-    ProjectionBuildError, ProjectionCacheError, ProjectionCacheRecord, ProjectionInput,
-    ProjectionInputKind, VerifierCommand, VerifierStepBinding,
+    ActionBinding, ActionDisposition, CatalogProjection, ProjectedAction, ProjectedEvidenceDefinition,
+    ProjectedVerifierStep, ProjectionBindingKind, ProjectionBuildError, ProjectionCacheError, ProjectionCacheRecord,
+    ProjectionInput, ProjectionInputKind, VerifierCommand, VerifierStepBinding,
 };
 pub use provenance::{
     GitCommit, GitCommitError, NamedDigest, RepositoryState, RunProvenance, RunProvenanceInput,
@@ -74,10 +67,9 @@ pub use provenance::{
 };
 pub use seed::representative_catalog;
 pub use specification::{
-    CandidatePresence, CandidateVersion, DecisionRecord, SpecificationCandidate,
-    SpecificationCandidateId, SpecificationCandidateLocation, SpecificationCandidateRecord,
-    SpecificationReconciliation, SpecificationScanError, SpecificationScanner,
-    SpecificationSnapshot, SpecificationSnapshotSource, SpecificationTriageDecision,
+    CandidatePresence, CandidateVersion, DecisionRecord, SpecificationCandidate, SpecificationCandidateId,
+    SpecificationCandidateLocation, SpecificationCandidateRecord, SpecificationReconciliation, SpecificationScanError,
+    SpecificationScanner, SpecificationSnapshot, SpecificationSnapshotSource, SpecificationTriageDecision,
     SpecificationTriageError, SpecificationTriageLedger, SpecificationTriageState,
 };
 

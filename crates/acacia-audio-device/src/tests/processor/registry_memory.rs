@@ -2,9 +2,7 @@ use crate::AudioState;
 use crate::processor::AudioProcessorRegistry;
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_benchmark_support::audio_processor_fixture::{
-    Counters, descriptor, parameters, spatial_descriptor,
-};
+use acacia_benchmark_support::audio_processor_fixture::{Counters, descriptor, parameters, spatial_descriptor};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
 
@@ -27,8 +25,7 @@ fn processor_registry_storage_is_charged_and_exported_factory_keeps_its_own_leas
     assert_eq!(retained - baseline, operations.allocated_bytes);
     let id = id.unwrap();
     let factory = registry.get(id).unwrap().clone();
-    let operations =
-        measure_memory_operations(|| drop(registry.unregister(&mut audio, id).unwrap()));
+    let operations = measure_memory_operations(|| drop(registry.unregister(&mut audio, id).unwrap()));
     assert_eq!(
         retained - memory.usage(None).reserved_bytes,
         operations.deallocated_bytes
@@ -98,8 +95,7 @@ fn native_spatial_registration_prepares_both_tables_before_context_adoption() {
     let mut id = None;
     let operations = measure_memory_operations(|| {
         // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
-        let registered =
-            unsafe { registry.register_spatializer(&mut audio, "native", &descriptor) };
+        let registered = unsafe { registry.register_spatializer(&mut audio, "native", &descriptor) };
         id = Some(registered.unwrap());
     });
     let needed = memory.usage(None).reserved_bytes - baseline;
@@ -112,8 +108,7 @@ fn native_spatial_registration_prepares_both_tables_before_context_adoption() {
         memory.set_limit(None, baseline + allowance).unwrap();
         let operations = measure_memory_operations(|| {
             // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
-            let result =
-                unsafe { registry.register_spatializer(&mut audio, "native", &descriptor) };
+            let result = unsafe { registry.register_spatializer(&mut audio, "native", &descriptor) };
             assert!(matches!(
                 result,
                 Err(acacia_audio_core::AudioError::MemoryBudget { .. })

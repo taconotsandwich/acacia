@@ -36,11 +36,7 @@ fn write_shape(shape: &[Vec2], out: &mut [MaybeUninit<FfiVec2>]) -> usize {
 /// `buf` is null for a size query, or points to `cap` writable `FfiVec2` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_shadow_caster2d_get(
-    entity: FfiEntity,
-    buf: *mut FfiVec2,
-    cap: usize,
-) -> usize {
+pub unsafe extern "C" fn acacia_shadow_caster2d_get(entity: FfiEntity, buf: *mut FfiVec2, cap: usize) -> usize {
     // SAFETY: C# passes `buf` as `cap` writable vertices, or null to query the count.
     let out = match unsafe { query_out_slice(buf, cap) } {
         Ok(out) => out,

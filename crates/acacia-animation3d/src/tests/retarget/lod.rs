@@ -75,9 +75,7 @@ fn compact_retarget_preserves_ancestor_rotations_rest_offsets_and_scale() {
     for time in [0.0, 0.11, 0.7, 0.5, 0.99, -0.3, 4.2] {
         let mut full = PoseBuffer::from_rest_pose(&target);
         let mut compact = PoseBuffer::new(lod.skeleton().bone_count);
-        loaded
-            .sample(&target, time, &mut full, &mut full_scratch)
-            .unwrap();
+        loaded.sample(&target, time, &mut full, &mut full_scratch).unwrap();
         loaded
             .sample_lod(&lod, time, &mut compact, &mut compact_scratch)
             .unwrap();

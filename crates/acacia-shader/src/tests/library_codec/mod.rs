@@ -29,10 +29,7 @@ fn package(payload: Arc<[u8]>) -> ShaderArtifactPackage {
 fn round_trip_is_deterministic_and_shares_blobs() {
     let shared: Arc<[u8]> = Arc::from(*b"shader");
     let library = ShaderLibrary::from_packages([
-        (
-            VariantKey::new("b", BTreeSet::new()),
-            package(Arc::clone(&shared)),
-        ),
+        (VariantKey::new("b", BTreeSet::new()), package(Arc::clone(&shared))),
         (VariantKey::new("a", BTreeSet::new()), package(shared)),
     ])
     .unwrap();
@@ -41,12 +38,8 @@ fn round_trip_is_deterministic_and_shares_blobs() {
     assert_eq!(encoded, library.encode().unwrap());
     let decoded = ShaderLibrary::decode(&encoded).unwrap();
     assert_eq!(decoded.len(), 2);
-    let a = decoded
-        .package(&VariantKey::new("a", BTreeSet::new()))
-        .unwrap();
-    let b = decoded
-        .package(&VariantKey::new("b", BTreeSet::new()))
-        .unwrap();
+    let a = decoded.package(&VariantKey::new("a", BTreeSet::new())).unwrap();
+    let b = decoded.package(&VariantKey::new("b", BTreeSet::new())).unwrap();
     assert!(Arc::ptr_eq(
         &a.artifacts()[0].artifact.payload,
         &b.artifacts()[0].artifact.payload
@@ -90,11 +83,9 @@ fn compresses_a_repetitive_library_and_round_trips_it() {
 
 #[test]
 fn rejects_an_unknown_compression_tag() {
-    let library = ShaderLibrary::from_packages([(
-        VariantKey::new("one", BTreeSet::new()),
-        package(Arc::from(*b"shader")),
-    )])
-    .unwrap();
+    let library =
+        ShaderLibrary::from_packages([(VariantKey::new("one", BTreeSet::new()), package(Arc::from(*b"shader")))])
+            .unwrap();
     let mut encoded = library.encode().unwrap();
     encoded[8] = 9;
     let Err(error) = ShaderLibrary::decode(&encoded) else {
@@ -108,21 +99,16 @@ fn rejects_an_unknown_compression_tag() {
 
 #[test]
 fn rejects_a_body_length_that_disagrees_with_the_payload() {
-    let library = ShaderLibrary::from_packages([(
-        VariantKey::new("one", BTreeSet::new()),
-        package(Arc::from(*b"shader")),
-    )])
-    .unwrap();
+    let library =
+        ShaderLibrary::from_packages([(VariantKey::new("one", BTreeSet::new()), package(Arc::from(*b"shader")))])
+            .unwrap();
     let mut encoded = library.encode().unwrap();
     let body_length = u64::from_le_bytes(encoded[9..17].try_into().unwrap());
     encoded[9..17].copy_from_slice(&(body_length + 1).to_le_bytes());
     let Err(error) = ShaderLibrary::decode(&encoded) else {
         panic!("the decoder accepted a container it must reject");
     };
-    assert!(
-        error.to_string().contains("disagrees"),
-        "unexpected error: {error}"
-    );
+    assert!(error.to_string().contains("disagrees"), "unexpected error: {error}");
 
     encoded[9..17].copy_from_slice(&u64::MAX.to_le_bytes());
     assert!(ShaderLibrary::decode(&encoded).is_err());
@@ -130,11 +116,9 @@ fn rejects_a_body_length_that_disagrees_with_the_payload() {
 
 #[test]
 fn rejects_an_unsupported_version() {
-    let library = ShaderLibrary::from_packages([(
-        VariantKey::new("one", BTreeSet::new()),
-        package(Arc::from(*b"shader")),
-    )])
-    .unwrap();
+    let library =
+        ShaderLibrary::from_packages([(VariantKey::new("one", BTreeSet::new()), package(Arc::from(*b"shader")))])
+            .unwrap();
     let mut encoded = library.encode().unwrap();
     assert_eq!(&encoded[4..8], &VERSION.to_le_bytes());
     encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
@@ -152,11 +136,9 @@ fn rejects_an_unsupported_version() {
 
 #[test]
 fn rejects_truncation_and_trailing_bytes() {
-    let library = ShaderLibrary::from_packages([(
-        VariantKey::new("one", BTreeSet::new()),
-        package(Arc::from(*b"shader")),
-    )])
-    .unwrap();
+    let library =
+        ShaderLibrary::from_packages([(VariantKey::new("one", BTreeSet::new()), package(Arc::from(*b"shader")))])
+            .unwrap();
     let encoded = library.encode().unwrap();
     for length in 0..encoded.len() {
         assert!(ShaderLibrary::decode(&encoded[..length]).is_err());

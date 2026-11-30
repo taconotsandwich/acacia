@@ -10,9 +10,7 @@ use std::sync::Arc;
 
 use super::decoder::Av1Decoder;
 use crate::decode::limits;
-use crate::decode::registry::{
-    BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,
-};
+use crate::decode::registry::{BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported};
 use crate::decode::{VideoDecoder, VideoError};
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -50,13 +48,8 @@ impl DecodeBackend for Av1Backend {
         Ok(())
     }
 
-    fn open(
-        &self,
-        source: Arc<dyn VideoSource>,
-        options: DecodeOptions,
-    ) -> Result<Box<dyn VideoDecoder>, VideoError> {
-        Av1Decoder::open(source, options.threads)
-            .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
+    fn open(&self, source: Arc<dyn VideoSource>, options: DecodeOptions) -> Result<Box<dyn VideoDecoder>, VideoError> {
+        Av1Decoder::open(source, options.threads).map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
     }
 
     /// The one backend that is always compiled in and always allowed.

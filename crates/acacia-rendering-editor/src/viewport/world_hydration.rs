@@ -48,8 +48,7 @@ impl ViewportRenderer {
 
         let removed_lod_ids = self.mesh_lod_ids(&removed);
         if let (Some(store), Some(view)) = (self.import_store.clone(), self.view_3d.as_ref()) {
-            refreshed.meshes +=
-                view.rehydrate_meshes(&mut self.app.world, &store, &changed, &import_error);
+            refreshed.meshes += view.rehydrate_meshes(&mut self.app.world, &store, &changed, &import_error);
         }
         if let Some(view) = self.view_3d.as_ref() {
             refreshed.meshes += view.remove_meshes(&mut self.app.world, &removed);
@@ -58,13 +57,7 @@ impl ViewportRenderer {
 
         if let Some(store) = self.import_store.clone() {
             for extension in &self.extensions {
-                extension.refresh_assets(
-                    &mut self.app.world,
-                    &store,
-                    &changed,
-                    &removed,
-                    &import_error,
-                );
+                extension.refresh_assets(&mut self.app.world, &store, &changed, &removed, &import_error);
             }
         }
 
@@ -73,8 +66,7 @@ impl ViewportRenderer {
         }
 
         if let (Some(store), Some(view)) = (self.import_store.clone(), self.view_3d.as_ref()) {
-            refreshed.materials +=
-                view.hydrate_materials(&mut self.app.world, &store, &removed, &import_error);
+            refreshed.materials += view.hydrate_materials(&mut self.app.world, &store, &removed, &import_error);
         }
 
         for &id in &changed {
@@ -102,9 +94,9 @@ impl ViewportRenderer {
 
     /// The level-of-detail meshes of the drawn meshes in `meshes`.
     fn mesh_lod_ids(&self, meshes: &HashSet<AssetId>) -> HashSet<AssetId> {
-        self.view_3d.as_ref().map_or_else(HashSet::new, |view| {
-            view.mesh_lod_ids(&self.app.world, meshes)
-        })
+        self.view_3d
+            .as_ref()
+            .map_or_else(HashSet::new, |view| view.mesh_lod_ids(&self.app.world, meshes))
     }
 
     pub(super) fn refresh_import_store_snapshot(&mut self) -> Result<(), String> {
@@ -120,12 +112,8 @@ impl ViewportRenderer {
             .world
             .get_resource_mut::<AssetServer>()
             .ok_or("viewport asset server is not registered")?;
-        acacia_loader::development::mount_project_imports(
-            server,
-            store.clone(),
-            import_store.target.clone(),
-        )
-        .map_err(|error| format!("failed to mount project imports: {error}"))?;
+        acacia_loader::development::mount_project_imports(server, store.clone(), import_store.target.clone())
+            .map_err(|error| format!("failed to mount project imports: {error}"))?;
         import_store.store = store;
         Ok(())
     }

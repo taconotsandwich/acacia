@@ -4,9 +4,7 @@ use acacia_app::{PlayerConfig, SettingsProvider, WebCanvasResizePolicy};
 use acacia_fs::{WalkOptions, walk_files};
 use serde::Serialize;
 
-use super::{
-    BuildContext, CliError, runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files,
-};
+use super::{BuildContext, CliError, runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files};
 
 const WEB_ASSET_MANIFEST_FILE: &str = "asset-manifest.json";
 const WEB_WORKLET_HEADERS: &str =
@@ -58,12 +56,9 @@ pub(super) fn bundle_web(
 pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError> {
     let manifest_path = output_dir.join(WEB_ASSET_MANIFEST_FILE);
     let mut files = Vec::new();
-    for path in walk_files(output_dir, WalkOptions::default()).map_err(|err| {
-        CliError::Other(format!(
-            "failed to walk Web bundle {}: {err}",
-            output_dir.display()
-        ))
-    })? {
+    for path in walk_files(output_dir, WalkOptions::default())
+        .map_err(|err| CliError::Other(format!("failed to walk Web bundle {}: {err}", output_dir.display())))?
+    {
         if path == manifest_path {
             continue;
         }
@@ -98,12 +93,8 @@ pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError
                 ))
             })?
             .len();
-        let digest = acacia_asset::hash_file(&path).map_err(|err| {
-            CliError::Other(format!(
-                "failed to hash Web bundle file {}: {err}",
-                path.display()
-            ))
-        })?;
+        let digest = acacia_asset::hash_file(&path)
+            .map_err(|err| CliError::Other(format!("failed to hash Web bundle file {}: {err}", path.display())))?;
         files.push(WebAssetManifestEntry {
             path: relative_path,
             byte_length,
@@ -126,10 +117,7 @@ pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError
     })
 }
 
-pub(super) fn copy_web_public_assets(
-    ctx: &BuildContext,
-    output_dir: &Path,
-) -> Result<(), CliError> {
+pub(super) fn copy_web_public_assets(ctx: &BuildContext, output_dir: &Path) -> Result<(), CliError> {
     copy_payload_dir(&ctx.project_dir.join("web"), output_dir)
 }
 
@@ -373,18 +361,10 @@ fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, CliError> {
     }
 
     let text = std::fs::read_to_string(&path)?;
-    let table = toml::from_str::<acacia_binary::Table>(&text).map_err(|err| {
-        CliError::Other(format!(
-            "failed to parse player settings {}: {err}",
-            path.display()
-        ))
-    })?;
-    PlayerConfig::from_settings_table(&table).map_err(|err| {
-        CliError::Other(format!(
-            "failed to load player settings {}: {err}",
-            path.display()
-        ))
-    })
+    let table = toml::from_str::<acacia_binary::Table>(&text)
+        .map_err(|err| CliError::Other(format!("failed to parse player settings {}: {err}", path.display())))?;
+    PlayerConfig::from_settings_table(&table)
+        .map_err(|err| CliError::Other(format!("failed to load player settings {}: {err}", path.display())))
 }
 
 fn web_canvas_attributes(config: &PlayerConfig) -> String {
@@ -401,8 +381,7 @@ fn web_canvas_attributes(config: &PlayerConfig) -> String {
 fn web_canvas_css(config: &PlayerConfig) -> String {
     match config.web_canvas_resize_policy {
         WebCanvasResizePolicy::Browser => {
-            "      display: block;\n      width: 100%;\n      height: 100%;\n      outline: none;"
-                .to_string()
+            "      display: block;\n      width: 100%;\n      height: 100%;\n      outline: none;".to_string()
         }
         WebCanvasResizePolicy::Project => format!(
             "      display: block;\n      width: {}px;\n      height: {}px;\n      outline: none;",

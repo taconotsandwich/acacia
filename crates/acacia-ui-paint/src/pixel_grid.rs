@@ -48,8 +48,6 @@ impl UiPixelGrid {
 /// The `[a, b, c, d, tx, ty]` of a column-major 4x4 matrix that keeps the
 /// plane where it is, or `None` for one that gives a point depth or a `w`.
 fn planar(m: [f32; 16]) -> Option<[f32; 6]> {
-    let flat = [m[2], m[3], m[6], m[7], m[8], m[9], m[11], m[14]] == [0.0; 8]
-        && m[10] == 1.0
-        && m[15] == 1.0;
+    let flat = [m[2], m[3], m[6], m[7], m[8], m[9], m[11], m[14]] == [0.0; 8] && m[10] == 1.0 && m[15] == 1.0;
     flat.then_some([m[0], m[1], m[4], m[5], m[12], m[13]])
 }

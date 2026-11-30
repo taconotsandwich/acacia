@@ -14,16 +14,12 @@ impl PipelineCache {
         gpu: &GpuDevice,
         descriptor: &api::ShaderModuleDescriptor<'_>,
     ) -> Result<api::ShaderModule, GpuError> {
-        let mut artifact = descriptor
-            .package
-            .artifact(gpu.backend().id)
-            .cloned()
-            .ok_or_else(|| {
-                GpuError::ShaderCompilation(format!(
-                    "shader package has no artifact for linked backend '{}'",
-                    gpu.backend().name
-                ))
-            })?;
+        let mut artifact = descriptor.package.artifact(gpu.backend().id).cloned().ok_or_else(|| {
+            GpuError::ShaderCompilation(format!(
+                "shader package has no artifact for linked backend '{}'",
+                gpu.backend().name
+            ))
+        })?;
         if descriptor.label.is_some() {
             artifact.label = descriptor.label.map(str::to_string);
         }
@@ -32,12 +28,7 @@ impl PipelineCache {
             artifact.artifact_digest,
             artifact.interface_digest,
         );
-        let shaders = self
-            .bind(gpu)?
-            .lock()
-            .expect("pipeline cache poisoned")
-            .shaders
-            .clone();
+        let shaders = self.bind(gpu)?.lock().expect("pipeline cache poisoned").shaders.clone();
         let mut data = shaders.lock().expect("shader cache poisoned");
         data.entries.retain(|(_, module)| module.is_live());
         if let Some(module) = data
@@ -62,8 +53,7 @@ impl PipelineCache {
             .iter()
             .map(|value| (value.name.clone(), (value.id, value.ty)))
             .collect::<BTreeMap<_, _>>();
-        let module =
-            api::ShaderModule::new(raw, gpu.raw_device().clone(), entries, overrides, identity);
+        let module = api::ShaderModule::new(raw, gpu.raw_device().clone(), entries, overrides, identity);
         data.builds += 1;
         data.entries.push((identity, module.downgrade()));
         Ok(module)

@@ -40,12 +40,7 @@ fn unrelated_packages_select_no_shaders() {
 fn terrain3d_selects_only_its_surface_shadow_and_debug_passes() {
     assert_eq!(
         set_names(&select(&["acacia-terrain3d"])),
-        BTreeSet::from([
-            "terrain_forward",
-            "terrain_gbuffer",
-            "terrain_shadow",
-            "terrain_debug"
-        ])
+        BTreeSet::from(["terrain_forward", "terrain_gbuffer", "terrain_shadow", "terrain_debug"])
     );
 }
 

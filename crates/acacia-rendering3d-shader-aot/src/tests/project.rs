@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_shader_aot::{
-    CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, ProjectShaderSource, SURFACE_SHADER_IMPORT,
-    compose_project_shader,
+    CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, ProjectShaderSource, SURFACE_SHADER_IMPORT, compose_project_shader,
 };
 
 fn no_imports() -> BTreeMap<String, String> {
@@ -52,8 +51,7 @@ fn public_shader_struct_layouts_match_runtime_buffers() {
     );
     assert_eq!(
         reflected_size("AcaciaLightBuffer"),
-        16 + (acacia_material::MAX_LIGHTS_3D as u32)
-            * std::mem::size_of::<acacia_material::GpuLight3D>() as u32
+        16 + (acacia_material::MAX_LIGHTS_3D as u32) * std::mem::size_of::<acacia_material::GpuLight3D>() as u32
     );
 
     // Each camera member sits where the runtime buffer writes it.
@@ -61,9 +59,7 @@ fn public_shader_struct_layouts_match_runtime_buffers() {
         .types
         .iter()
         .find_map(|(_, ty)| match &ty.inner {
-            naga::TypeInner::Struct { members, .. }
-                if ty.name.as_deref() == Some("AcaciaCameraUniforms") =>
-            {
+            naga::TypeInner::Struct { members, .. } if ty.name.as_deref() == Some("AcaciaCameraUniforms") => {
                 Some(members.clone())
             }
             _ => None,
@@ -87,10 +83,7 @@ fn public_shader_struct_layouts_match_runtime_buffers() {
         ("frame_index", offset_of!(Uniforms, frame_index)),
         ("_padding", offset_of!(Uniforms, _padding)),
         ("pre_exposure", offset_of!(Uniforms, pre_exposure)),
-        (
-            "unjittered_view_proj",
-            offset_of!(Uniforms, unjittered_view_proj),
-        ),
+        ("unjittered_view_proj", offset_of!(Uniforms, unjittered_view_proj)),
         ("prev_view_proj", offset_of!(Uniforms, prev_view_proj)),
         ("jitter", offset_of!(Uniforms, jitter)),
         ("prev_jitter", offset_of!(Uniforms, prev_jitter)),

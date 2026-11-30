@@ -17,10 +17,7 @@ impl RenderCoordinator {
         let state = &mut *state;
         let views = state.views.as_mut().ok_or(super::NO_WORLD_VIEW)?;
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
-        request_frames(
-            &mut state.game_view_requests,
-            VIEWPORT_SETTLE_FRAME_REQUESTS,
-        );
+        request_frames(&mut state.game_view_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         if !state.frame_preview_active {
             let world = session.to_node_file().map_err(|error| error.to_string())?;
             views.viewport.reload_world(&world)?;
@@ -53,10 +50,7 @@ impl RenderCoordinator {
         }
         state.timeline_scrub.end();
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
-        request_frames(
-            &mut state.game_view_requests,
-            VIEWPORT_SETTLE_FRAME_REQUESTS,
-        );
+        request_frames(&mut state.game_view_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         true
     }
 }

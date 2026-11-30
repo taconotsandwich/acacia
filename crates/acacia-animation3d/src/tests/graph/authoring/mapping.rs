@@ -72,19 +72,12 @@ fn motion_match_steering_errors_point_at_their_property() {
             Keys::NODE_MOTION_MATCH,
             Some(Keys::PORT_MOTION_MATCH_POSE),
             &[],
-            props([
-                (Keys::PROPERTY_DATABASE, asset_value(asset("database"))),
-                (key, value),
-            ]),
+            props([(Keys::PROPERTY_DATABASE, asset_value(asset("database"))), (key, value)]),
         );
         builder.output(&node);
 
         let diagnostic = error(&builder, "animation3d.property_invalid");
-        assert_eq!(
-            diagnostic.element,
-            Some(GraphElementId::Node(node.id)),
-            "{key}"
-        );
+        assert_eq!(diagnostic.element, Some(GraphElementId::Node(node.id)), "{key}");
         assert_eq!(diagnostic.property, Some(reference(key)), "{key}");
     }
 }
@@ -99,10 +92,7 @@ fn blank_slot_name_points_at_the_first_montage_slot_using_it() {
 
     let diagnostic = error(&builder, "animation3d.duplicate_slot_name");
     assert_eq!(diagnostic.element, Some(GraphElementId::Node(first.id)));
-    assert_eq!(
-        diagnostic.property,
-        Some(reference(Keys::PROPERTY_SLOT_NAME))
-    );
+    assert_eq!(diagnostic.property, Some(reference(Keys::PROPERTY_SLOT_NAME)));
 }
 
 #[test]
@@ -114,10 +104,7 @@ fn runtime_errors_point_at_the_elements_they_name() {
     builder.output(&slot);
     let lowered = lower(&builder.graph).expect("lower graph");
     let locate = |error: DescriptorCompileError| {
-        let diagnostic = descriptor_failure(error, &lowered)
-            .diagnostics
-            .into_vec()
-            .remove(0);
+        let diagnostic = descriptor_failure(error, &lowered).diagnostics.into_vec().remove(0);
         (diagnostic.element, diagnostic.property)
     };
     let node = |id| (Some(GraphElementId::Node(id)), None);
@@ -141,22 +128,10 @@ fn runtime_errors_point_at_the_elements_they_name() {
         }),
         node(slot.id)
     );
-    assert_eq!(
-        locate(DescriptorCompileError::DuplicateNodeId(1)),
-        node(play.id)
-    );
-    assert_eq!(
-        locate(DescriptorCompileError::UnknownNodeId(2)),
-        node(slot.id)
-    );
-    assert_eq!(
-        locate(DescriptorCompileError::DuplicateParameterId(1)),
-        variable
-    );
-    assert_eq!(
-        locate(DescriptorCompileError::UnknownParameterId(1)),
-        variable
-    );
+    assert_eq!(locate(DescriptorCompileError::DuplicateNodeId(1)), node(play.id));
+    assert_eq!(locate(DescriptorCompileError::UnknownNodeId(2)), node(slot.id));
+    assert_eq!(locate(DescriptorCompileError::DuplicateParameterId(1)), variable);
+    assert_eq!(locate(DescriptorCompileError::UnknownParameterId(1)), variable);
     assert_eq!(
         locate(DescriptorCompileError::ParameterKindMismatch {
             id: 1,
@@ -165,19 +140,13 @@ fn runtime_errors_point_at_the_elements_they_name() {
         }),
         variable
     );
-    assert_eq!(
-        locate(DescriptorCompileError::DuplicateSlotId(1)),
-        slot_name
-    );
+    assert_eq!(locate(DescriptorCompileError::DuplicateSlotId(1)), slot_name);
     assert_eq!(locate(DescriptorCompileError::UnknownSlotId(1)), slot_name);
     assert_eq!(
         locate(DescriptorCompileError::DuplicateSlotName("  ".to_string())),
         (None, None)
     );
-    assert_eq!(
-        locate(DescriptorCompileError::UnknownParameterId(9)),
-        (None, None)
-    );
+    assert_eq!(locate(DescriptorCompileError::UnknownParameterId(9)), (None, None));
     assert_eq!(locate(DescriptorCompileError::CycleDetected), (None, None));
     assert_eq!(locate(DescriptorCompileError::EmptyOutput), (None, None));
 }
@@ -195,10 +164,7 @@ fn unknown_variable_reference_names_the_property() {
     let diagnostic = &failure.diagnostics.as_slice()[0];
     assert_eq!(diagnostic.code, "animation3d.parameter_missing");
     assert_eq!(diagnostic.element, Some(GraphElementId::Node(play.id)));
-    assert_eq!(
-        diagnostic.property,
-        Some(reference(Keys::PROPERTY_SPEED_PARAM))
-    );
+    assert_eq!(diagnostic.property, Some(reference(Keys::PROPERTY_SPEED_PARAM)));
 }
 
 #[test]
@@ -239,10 +205,7 @@ fn chain_ik_pole_of_the_wrong_kind_points_at_its_property() {
 
     let diagnostic = error(&graph.builder, "animation3d.property_invalid");
     assert_eq!(diagnostic.element, Some(GraphElementId::Node(node)));
-    assert_eq!(
-        diagnostic.property,
-        Some(reference(Keys::PROPERTY_POLE_PARAM))
-    );
+    assert_eq!(diagnostic.property, Some(reference(Keys::PROPERTY_POLE_PARAM)));
     assert!(
         diagnostic.message.contains("expected a Vec3 variable"),
         "{}",
@@ -263,10 +226,8 @@ fn edges_must_be_pose_edges_between_ports() {
 
     let mut graph = KindGraph::complete(&blend);
     let edge = &mut graph.builder.graph.edges[0];
-    edge.properties.insert(
-        key("acacia.animation3d.property.weight"),
-        GraphValue::F64(1.0),
-    );
+    edge.properties
+        .insert(key("acacia.animation3d.property.weight"), GraphValue::F64(1.0));
     let edge_id = edge.id;
     let diagnostic = error(&graph.builder, "animation3d.edge_property");
     assert_eq!(diagnostic.element, Some(GraphElementId::Edge(edge_id)));
@@ -293,11 +254,7 @@ fn nodes_must_match_their_catalogued_version_and_placement() {
     graph.builder.node_mut(node).kind_version = 2;
     let diagnostic = error(&graph.builder, "animation3d.node_version");
     assert_eq!(diagnostic.element, Some(GraphElementId::Node(node)));
-    assert!(
-        diagnostic
-            .message
-            .contains("unsupported version 2; expected 1")
-    );
+    assert!(diagnostic.message.contains("unsupported version 2; expected 1"));
 
     let mut graph = KindGraph::complete(&blend);
     let node = graph.node;
@@ -312,10 +269,7 @@ fn montage_slot(builder: &mut GraphBuilder, name: &str, source: &NodeHandle) -> 
         Keys::NODE_MONTAGE_SLOT,
         Some(Keys::PORT_MONTAGE_SLOT_POSE),
         &[(Keys::PORT_MONTAGE_SLOT_SOURCE, PortCapacity::Single)],
-        props([(
-            Keys::PROPERTY_SLOT_NAME,
-            GraphValue::String(name.to_string()),
-        )]),
+        props([(Keys::PROPERTY_SLOT_NAME, GraphValue::String(name.to_string()))]),
     );
     builder.connect(source, &slot, Keys::PORT_MONTAGE_SLOT_SOURCE, None);
     slot

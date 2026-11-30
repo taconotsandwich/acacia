@@ -2,11 +2,7 @@ use super::*;
 use acacia_asset::{ImportExecuteRequest, Importer};
 use acacia_core::AssetId;
 
-fn make_ctx(
-    cache_dir: &Path,
-    source: &Path,
-    settings: acacia_asset::ImporterSettings,
-) -> ImportExecuteRequest {
+fn make_ctx(cache_dir: &Path, source: &Path, settings: acacia_asset::ImporterSettings) -> ImportExecuteRequest {
     acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy(),
@@ -32,8 +28,7 @@ fn settings(format: TerrainHeightmapFormat, split: u32) -> TerrainImageSettings 
 }
 
 fn write_heightmap_png(path: &Path) {
-    let img: image::GrayImage =
-        image::ImageBuffer::from_fn(5, 5, |x, y| image::Luma([((x + y * 5) % 256) as u8]));
+    let img: image::GrayImage = image::ImageBuffer::from_fn(5, 5, |x, y| image::Luma([((x + y * 5) % 256) as u8]));
     image::DynamicImage::ImageLuma8(img)
         .save(path)
         .expect("write heightmap png");
@@ -80,11 +75,7 @@ fn terrain_tile_files_are_typed_for_runtime_loader() {
     let cache_dir = tempfile::tempdir().unwrap();
     let source = asset_dir.path().join("world-x0-y0.terrain-tile");
     fs::write(&source, b"payload").expect("write source");
-    let ctx = make_ctx(
-        cache_dir.path(),
-        &source,
-        acacia_asset::ImporterSettings::empty(),
-    );
+    let ctx = make_ctx(cache_dir.path(), &source, acacia_asset::ImporterSettings::empty());
     let result = TerrainTileImporter.execute(&ctx, &mut ()).expect("import");
     assert_eq!(result.outputs[0].type_name, "acacia.terrain.tiledata");
 }

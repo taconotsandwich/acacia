@@ -52,8 +52,7 @@ fn multiple_lanes_leave_rows_unassigned_in_the_step_json() {
         for row in &rows {
             assert!(row.env.is_empty(), "{}", row.id);
             assert!(row.resources().is_empty(), "{}", row.id);
-            let line: serde_json::Value =
-                serde_json::from_str(&json_line(Path::new("."), row).unwrap()).unwrap();
+            let line: serde_json::Value = serde_json::from_str(&json_line(Path::new("."), row).unwrap()).unwrap();
             assert_eq!(line["env"], serde_json::json!({}), "{}", row.id);
             assert_eq!(line["resource"], serde_json::json!([]), "{}", row.id);
         }
@@ -73,8 +72,7 @@ fn invalid_lane_counts_name_the_environment_variable() {
         "1.5",
         "999999999999999999999999999999999999",
     ] {
-        let error =
-            feature_coverage_rows(&CargoInventory::default(), Some(OsStr::new(value))).unwrap_err();
+        let error = feature_coverage_rows(&CargoInventory::default(), Some(OsStr::new(value))).unwrap_err();
         assert!(
             error.contains("ACACIA_CHECK_JOBS must be a positive integer"),
             "{value:?}: {error}"
@@ -91,16 +89,10 @@ fn transitive_workspace_dependencies_sort_before_direct_dependencies() {
             "acacia-core" | "acacia-fs" | "acacia-render" | "acacia-runtime"
         )
     });
-    inventory
-        .packages
-        .get_mut("acacia-core")
-        .unwrap()
-        .dependency_features = [("acacia-render".to_owned(), false)].into();
-    inventory
-        .packages
-        .get_mut("acacia-fs")
-        .unwrap()
-        .dependency_features = [("acacia-runtime".to_owned(), false)].into();
+    inventory.packages.get_mut("acacia-core").unwrap().dependency_features =
+        [("acacia-render".to_owned(), false)].into();
+    inventory.packages.get_mut("acacia-fs").unwrap().dependency_features =
+        [("acacia-runtime".to_owned(), false)].into();
     inventory
         .packages
         .get_mut("acacia-runtime")
@@ -160,13 +152,8 @@ fn large_feature_rows_split_their_commands_ids_and_costs() {
     ] {
         inventory.packages.insert(name.to_owned(), package(name));
     }
-    inventory
-        .packages
-        .get_mut("acacia-editor-host")
-        .unwrap()
-        .features = (0..13)
-        .map(|index| (format!("feature-{index}"), Vec::new()))
-        .collect();
+    inventory.packages.get_mut("acacia-editor-host").unwrap().features =
+        (0..13).map(|index| (format!("feature-{index}"), Vec::new())).collect();
     for (package, dependency) in [
         ("acacia-fs", "acacia-core"),
         ("acacia-core", "acacia-ecs"),
@@ -177,11 +164,7 @@ fn large_feature_rows_split_their_commands_ids_and_costs() {
         ("acacia-binary", "acacia-collections"),
         ("acacia-collections", "acacia-console"),
     ] {
-        inventory
-            .packages
-            .get_mut(package)
-            .unwrap()
-            .dependency_features = [(dependency.to_owned(), false)].into();
+        inventory.packages.get_mut(package).unwrap().dependency_features = [(dependency.to_owned(), false)].into();
     }
 
     let one_lane = feature_coverage_rows(&inventory, Some(OsStr::new("1"))).unwrap();
@@ -207,27 +190,17 @@ fn large_feature_rows_split_their_commands_ids_and_costs() {
         let number = part + 1;
         assert_eq!(
             row.name,
-            format!(
-                "acacia-editor-host aarch64-apple-darwin each feature coverage (part {number} of 2)"
-            )
+            format!("acacia-editor-host aarch64-apple-darwin each feature coverage (part {number} of 2)")
         );
         assert_eq!(row.args[row.args.len() - 2], "--partition", "{}", row.id);
-        assert_eq!(
-            row.args[row.args.len() - 1],
-            format!("{number}/2"),
-            "{}",
-            row.id
-        );
+        assert_eq!(row.args[row.args.len() - 1], format!("{number}/2"), "{}", row.id);
     }
 
     let fs = one_lane
         .iter()
         .position(|row| row.id == "feature-coverage.acacia-fs.aarch64-apple-darwin.each")
         .unwrap();
-    let host = one_lane
-        .iter()
-        .position(|row| row.id == parts[0].id)
-        .unwrap();
+    let host = one_lane.iter().position(|row| row.id == parts[0].id).unwrap();
     // The dependency chain gives acacia-fs cost 9. Each host part has 8 runs.
     assert!(fs < host);
 }
@@ -235,24 +208,17 @@ fn large_feature_rows_split_their_commands_ids_and_costs() {
 #[test]
 fn rows_with_twelve_or_fewer_feature_sets_keep_their_identity() {
     let mut inventory = CargoInventory::default();
-    inventory.packages.insert(
-        "acacia-editor-host".to_owned(),
-        package("acacia-editor-host"),
-    );
     inventory
         .packages
-        .get_mut("acacia-editor-host")
-        .unwrap()
-        .features = (0..10)
-        .map(|index| (format!("feature-{index}"), Vec::new()))
-        .collect();
+        .insert("acacia-editor-host".to_owned(), package("acacia-editor-host"));
+    inventory.packages.get_mut("acacia-editor-host").unwrap().features =
+        (0..10).map(|index| (format!("feature-{index}"), Vec::new())).collect();
     let package = inventory.packages.get_mut("acacia-editor-host").unwrap();
     // Cargo metadata represents this optional dependency as a feature even
     // though cargo-hack does not schedule it.
-    package.features.insert(
-        "implicit-optional".to_owned(),
-        vec!["dep:implicit-optional".to_owned()],
-    );
+    package
+        .features
+        .insert("implicit-optional".to_owned(), vec!["dep:implicit-optional".to_owned()]);
     package.dependency_features = [("implicit-optional".to_owned(), true)].into();
 
     let rows = feature_coverage_rows(&inventory, None).unwrap();

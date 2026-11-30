@@ -30,8 +30,7 @@ impl PipelineBarrier2 {
     /// Loads the command [`Self::command_name`] names; the probe checked it.
     pub(crate) fn load(interop: &VulkanInterop) -> Self {
         if interop.has_device_extension(ash::khr::synchronization2::NAME) {
-            let loader =
-                ash::khr::synchronization2::Device::new(interop.instance(), interop.device());
+            let loader = ash::khr::synchronization2::Device::new(interop.instance(), interop.device());
             Self(loader.fp().cmd_pipeline_barrier2_khr)
         } else {
             Self(interop.device().fp_v1_3().cmd_pipeline_barrier2)
@@ -44,11 +43,7 @@ impl PipelineBarrier2 {
     ///
     /// `command_buffer` must be in the recording state on the device this was
     /// loaded from, and `dependency` must be valid for it.
-    pub(crate) unsafe fn record(
-        self,
-        command_buffer: vk::CommandBuffer,
-        dependency: &vk::DependencyInfo<'_>,
-    ) {
+    pub(crate) unsafe fn record(self, command_buffer: vk::CommandBuffer, dependency: &vk::DependencyInfo<'_>) {
         // SAFETY: the caller upholds the command's validity requirements.
         unsafe { (self.0)(command_buffer, dependency) }
     }

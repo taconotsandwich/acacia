@@ -54,11 +54,7 @@ fn longhand(css_name: &str) -> UiPropertyId {
 /// What the instance stored for one longhand of an element's runtime style
 /// overrides, as the typed value the cascade will use. A runtime override is
 /// written as canonical data, so there is no CSS behind it to compare.
-fn written_style(
-    state: &MountedUiInstance,
-    element: u32,
-    css_name: &str,
-) -> Option<acacia_ui_style::CssProperty> {
+fn written_style(state: &MountedUiInstance, element: u32, css_name: &str) -> Option<acacia_ui_style::CssProperty> {
     let property = longhand(css_name);
     state
         .view()
@@ -91,14 +87,8 @@ fn presentation_updates_mounted_state_without_touching_the_document() {
     let label_handle = handle(&state, "label");
     let panel_handle = handle(&state, "panel");
 
-    assert_eq!(
-        set_presentation_text(&mut state, label_handle, "new"),
-        Ok(true)
-    );
-    assert_eq!(
-        set_presentation_text(&mut state, label_handle, "new"),
-        Ok(false)
-    );
+    assert_eq!(set_presentation_text(&mut state, label_handle, "new"), Ok(true));
+    assert_eq!(set_presentation_text(&mut state, label_handle, "new"), Ok(false));
     assert_eq!(
         set_presentation_style(
             &mut state,
@@ -113,26 +103,16 @@ fn presentation_updates_mounted_state_without_touching_the_document() {
         set_presentation_class(&mut state, panel_handle, "active", true),
         Ok(true)
     );
-    assert_eq!(
-        presentation_text(&state, label_handle),
-        Ok("new".to_owned())
-    );
+    assert_eq!(presentation_text(&state, label_handle), Ok("new".to_owned()));
 
     let label = node(&state, "label");
     let panel = node(&state, "panel");
     assert_eq!(state.direct_text_content(label).as_deref(), Some("new"));
     assert_eq!(
         written_style(&state, panel, "display"),
-        Some(acacia_ui_style::CssProperty::Display(
-            acacia_ui_style::Display::None
-        ))
+        Some(acacia_ui_style::CssProperty::Display(acacia_ui_style::Display::None))
     );
-    assert!(
-        state
-            .classes_at(panel)
-            .iter()
-            .any(|class| class == "active")
-    );
+    assert!(state.classes_at(panel).iter().any(|class| class == "active"));
 
     // The document a second canvas would mount says what the author wrote.
     assert_eq!(state.dom().nodes.len(), node_count);
@@ -162,15 +142,9 @@ fn runtime_style_writes_carry_every_payload_kind_a_longhand_takes() {
         (
             "border-top-width",
             px_value(2.0),
-            acacia_ui_style::CssProperty::BorderTopWidth(acacia_ui_style::LengthPercentage::Px(
-                2.0,
-            )),
+            acacia_ui_style::CssProperty::BorderTopWidth(acacia_ui_style::LengthPercentage::Px(2.0)),
         ),
-        (
-            "opacity",
-            number_value(0.5),
-            acacia_ui_style::CssProperty::Opacity(0.5),
-        ),
+        ("opacity", number_value(0.5), acacia_ui_style::CssProperty::Opacity(0.5)),
         (
             "z-index",
             integer_value(3),
@@ -272,20 +246,11 @@ fn a_longhand_takes_only_the_payload_kinds_and_keywords_its_row_declares() {
         );
         for spelling in row.keywords() {
             assert_eq!(
-                set_presentation_style(
-                    &mut state,
-                    panel_handle,
-                    row.id(),
-                    &keyword_value(spelling),
-                    &[]
-                ),
+                set_presentation_style(&mut state, panel_handle, row.id(), &keyword_value(spelling), &[]),
                 Ok(true),
                 "`{name}` must accept the keyword `{spelling}` its own row lists"
             );
-            assert_eq!(
-                clear_presentation_style(&mut state, panel_handle, row.id()),
-                Ok(true)
-            );
+            assert_eq!(clear_presentation_style(&mut state, panel_handle, row.id()), Ok(true));
         }
         assert_eq!(
             set_presentation_style(
@@ -349,19 +314,10 @@ fn a_handle_from_another_mount_is_refused_before_anything_is_written() {
     let mut state = state();
     let foreign = handle(&other, "panel");
     assert_eq!(
-        set_presentation_style(
-            &mut state,
-            foreign,
-            longhand("display"),
-            &keyword_value("none"),
-            &[]
-        ),
+        set_presentation_style(&mut state, foreign, longhand("display"), &keyword_value("none"), &[]),
         Err(UiCommandError::UnknownElement)
     );
-    assert_eq!(
-        presentation_text(&state, foreign),
-        Err(UiCommandError::UnknownElement)
-    );
+    assert_eq!(presentation_text(&state, foreign), Err(UiCommandError::UnknownElement));
     assert!(
         state.nodes.iter().all(|node| node.presentation.is_empty()),
         "a refused mutation must write nothing"
@@ -406,10 +362,7 @@ fn a_custom_state_is_written_by_name_and_read_back_by_the_same_name() {
     let panel_handle = handle(&state, "panel");
     let panel = node(&state, "panel");
 
-    assert_eq!(
-        presentation_state(&state, panel_handle, "expanded"),
-        Ok(false)
-    );
+    assert_eq!(presentation_state(&state, panel_handle, "expanded"), Ok(false));
     assert_eq!(
         set_presentation_state(&mut state, panel_handle, "expanded", true),
         Ok(true)
@@ -419,10 +372,7 @@ fn a_custom_state_is_written_by_name_and_read_back_by_the_same_name() {
         Ok(false),
         "setting a state that is already set is not a change"
     );
-    assert_eq!(
-        presentation_state(&state, panel_handle, "expanded"),
-        Ok(true)
-    );
+    assert_eq!(presentation_state(&state, panel_handle, "expanded"), Ok(true));
     assert_eq!(
         presentation_state(&state, panel_handle, "collapsed"),
         Ok(false),
@@ -438,10 +388,7 @@ fn a_custom_state_is_written_by_name_and_read_back_by_the_same_name() {
         set_presentation_state(&mut state, panel_handle, "expanded", false),
         Ok(true)
     );
-    assert_eq!(
-        presentation_state(&state, panel_handle, "expanded"),
-        Ok(false)
-    );
+    assert_eq!(presentation_state(&state, panel_handle, "expanded"), Ok(false));
     assert!(state.custom_states_at(panel).is_empty());
 }
 

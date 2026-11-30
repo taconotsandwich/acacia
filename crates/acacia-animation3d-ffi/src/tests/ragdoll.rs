@@ -42,11 +42,7 @@ fn scene() -> (World, Entity, Entity, FfiRagdollBone) {
     let binding = FfiRagdollBone {
         bone_index: 0,
         body: body.into(),
-        offset_position: Vec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        offset_position: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
         offset_rotation: FfiQuat {
             x: 0.0,
             y: 0.0,
@@ -97,10 +93,7 @@ fn configure_then_enter_in_one_deferred_buffer_copies_bindings_and_keeps_order()
     crate::register();
     let _guard = ContextGuard;
     let (mut world, entity, body, mut binding) = scene();
-    world
-        .get_component_mut::<Animator3D>(entity)
-        .unwrap()
-        .update_mode = AnimationUpdateMode::Frame;
+    world.get_component_mut::<Animator3D>(entity).unwrap().update_mode = AnimationUpdateMode::Frame;
     // SAFETY: `binding` is a live local.
     enter_world(&mut world, |_| unsafe {
         assert_eq!(
@@ -128,10 +121,7 @@ fn configure_then_enter_in_one_deferred_buffer_copies_bindings_and_keeps_order()
     assert_eq!(commands.len(), 3);
     exit_deferred();
     acacia_scripting_ffi::domain_commands::apply_domain_commands(&mut world, commands);
-    assert_eq!(
-        world.get::<RagdollMapping>(entity).unwrap().bones[0].body,
-        body
-    );
+    assert_eq!(world.get::<RagdollMapping>(entity).unwrap().bones[0].body, body);
     assert_eq!(
         world.get::<RagdollMapping>(entity).unwrap().bones[0].physics_weight,
         1.0
@@ -208,15 +198,9 @@ fn invalid_configuration_and_dead_deferred_bodies_publish_no_partial_mapping() {
             }],
         },
     );
-    assert_eq!(
-        configure(&mut world, &binding),
-        StatusCode::ReferenceOwnerMismatch
-    );
+    assert_eq!(configure(&mut world, &binding), StatusCode::ReferenceOwnerMismatch);
     world.set_active(other, false);
-    assert_eq!(
-        configure(&mut world, &binding),
-        StatusCode::ReferenceOwnerMismatch
-    );
+    assert_eq!(configure(&mut world, &binding), StatusCode::ReferenceOwnerMismatch);
     assert!(world.despawn(other));
     enter_deferred();
     assert_eq!(configure(&mut world, &binding), StatusCode::Ok);

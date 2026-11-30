@@ -8,10 +8,7 @@ fn open_scopes_forget_runtime_selections_without_losing_their_edits() {
     let mut state = EditorState::default();
     state.set_nodes(vec![Node::new(authored.clone(), "Authored")]);
     state.rename_node(&authored, "Before scope").unwrap();
-    assert!(state.select_running_nodes(
-        std::slice::from_ref(&runtime),
-        &[Node::new(runtime.clone(), "Runtime")],
-    ));
+    assert!(state.select_running_nodes(std::slice::from_ref(&runtime), &[Node::new(runtime.clone(), "Runtime")],));
     let outer = state.begin_operation_scope("Edit while running");
     state.rename_node(&authored, "Scoped").unwrap();
     let inner = state.begin_operation_scope("Select authored");

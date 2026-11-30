@@ -16,29 +16,20 @@ use crate::parse::{InspectorAttr, InspectorLit};
 /// struct, unchanged, and its `InspectorAttribute` name.
 pub fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     if !attr.is_empty() {
-        return syn::Error::new_spanned(attr, "#[inspector_attribute] takes no arguments")
-            .to_compile_error();
+        return syn::Error::new_spanned(attr, "#[inspector_attribute] takes no arguments").to_compile_error();
     }
     let input: syn::ItemStruct = match syn::parse2(item) {
         Ok(input) => input,
         Err(error) => {
-            return syn::Error::new(error.span(), "#[inspector_attribute] goes on a struct")
-                .to_compile_error();
+            return syn::Error::new(error.span(), "#[inspector_attribute] goes on a struct").to_compile_error();
         }
     };
     if !input.generics.params.is_empty() {
-        return syn::Error::new_spanned(
-            &input.generics,
-            "#[inspector_attribute] goes on a non-generic struct",
-        )
-        .to_compile_error();
+        return syn::Error::new_spanned(&input.generics, "#[inspector_attribute] goes on a non-generic struct")
+            .to_compile_error();
     }
     let fields: Vec<&syn::Ident> = match &input.fields {
-        syn::Fields::Named(fields) => fields
-            .named
-            .iter()
-            .filter_map(|field| field.ident.as_ref())
-            .collect(),
+        syn::Fields::Named(fields) => fields.named.iter().filter_map(|field| field.ident.as_ref()).collect(),
         syn::Fields::Unit => Vec::new(),
         syn::Fields::Unnamed(fields) => {
             return syn::Error::new_spanned(
@@ -78,11 +69,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// fields to be supplied.
 pub fn field_attribute(inspector: &InspectorAttr) -> TokenStream {
     let private = quote!(::acacia_script_rs::__private);
-    let InspectorAttr {
-        ty,
-        value,
-        arguments,
-    } = inspector;
+    let InspectorAttr { ty, value, arguments } = inspector;
     let assignments = match value {
         syn::Expr::Struct(value) => value
             .fields

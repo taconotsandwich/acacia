@@ -3,11 +3,7 @@ use glam::Vec3;
 
 use super::*;
 
-fn rebuild_line(
-    points: &[Vec3],
-    transform: Option<&GlobalTransform3D>,
-    camera: Vec3,
-) -> LineRendererData {
+fn rebuild_line(points: &[Vec3], transform: Option<&GlobalTransform3D>, camera: Vec3) -> LineRendererData {
     let mut line = LineRendererData::default();
     line.set_positions(points);
     line.rebuild_mesh(transform, camera);

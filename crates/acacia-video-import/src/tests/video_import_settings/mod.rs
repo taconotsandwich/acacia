@@ -34,18 +34,15 @@ fn settings_with_many(values_to_replace: &[(&str, ImporterSettingValue)]) -> Imp
 /// declarations of one fact, worth keeping only while they agree.
 #[test]
 fn the_schema_defaults_are_the_typed_defaults() {
-    let decoded = decode_video_settings(&video_import_settings_schema().defaults())
-        .expect("the schema's own defaults validate");
+    let decoded =
+        decode_video_settings(&video_import_settings_schema().defaults()).expect("the schema's own defaults validate");
     assert_eq!(decoded, VideoImportSettings::default());
 }
 
 #[test]
 fn reencoding_settings_round_trip_through_the_schema() {
     let settings = settings_with_many(&[
-        (
-            "mode",
-            ImporterSettingValue::String("transcode".to_string()),
-        ),
+        ("mode", ImporterSettingValue::String("transcode".to_string())),
         ("max_import_seconds", ImporterSettingValue::Float(300.0)),
         ("keep_audio", ImporterSettingValue::Boolean(false)),
         ("max_output_width", ImporterSettingValue::Integer(1280)),
@@ -86,10 +83,7 @@ fn output_ceilings_refuse_a_dimension_the_profile_cannot_write() {
         let error = decode_video_settings(&settings)
             .expect_err("4:2:0 output dimensions cannot be one pixel")
             .to_string();
-        assert!(
-            error.contains(key),
-            "the message names the ceiling: {error}"
-        );
+        assert!(error.contains(key), "the message names the ceiling: {error}");
     }
 }
 
@@ -97,10 +91,7 @@ fn output_ceilings_refuse_a_dimension_the_profile_cannot_write() {
 /// settings changed no import that does not author them.
 #[test]
 fn the_defaults_are_the_limits_the_importer_already_had() {
-    assert_eq!(
-        VideoImportSettings::default().limits(),
-        VideoLimits::default()
-    );
+    assert_eq!(VideoImportSettings::default().limits(), VideoLimits::default());
 }
 
 #[test]
@@ -157,17 +148,11 @@ fn raising_a_dimension_leaves_the_area_limit_standing() {
 
 #[test]
 fn a_value_outside_the_schema_is_refused_by_name() {
-    let settings = settings_with(
-        "validation",
-        ImporterSettingValue::String("some".to_string()),
-    );
+    let settings = settings_with("validation", ImporterSettingValue::String("some".to_string()));
     let error = decode_video_settings(&settings)
         .expect_err("there are two validation strictnesses")
         .to_string();
-    assert!(
-        error.contains("validation"),
-        "the message names the setting: {error}"
-    );
+    assert!(error.contains("validation"), "the message names the setting: {error}");
 }
 
 #[test]

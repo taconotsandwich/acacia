@@ -71,15 +71,7 @@ fn live_pool_reuses_the_smallest_buffer_that_fits() {
     assert_eq!(reused.size, 128 << 10);
     let larger = pool.acquire(&device.owner, 600 << 10).unwrap();
     assert_eq!(larger.size, 1 << 20);
-    assert_eq!(
-        device
-            .owner
-            .transfers
-            .snapshot()
-            .since(before)
-            .staging_allocations,
-        1
-    );
+    assert_eq!(device.owner.transfers.snapshot().since(before).staging_allocations, 1);
     assert!(pool.acquire(&device.owner, 0).is_err());
 }
 

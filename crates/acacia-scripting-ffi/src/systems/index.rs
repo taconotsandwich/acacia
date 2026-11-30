@@ -62,10 +62,7 @@ impl IndexedScript {
 /// The blob a dispatch entry carries for `entry`, or none when the script has
 /// no fixed fields; managed code then looks the blob up itself.
 fn captured_fixed_blob(entry: &ManagedScriptEntry) -> DispatchFixedBlob {
-    let Some(len) = u32::try_from(entry.fixed_fields().len())
-        .ok()
-        .filter(|len| *len != 0)
-    else {
+    let Some(len) = u32::try_from(entry.fixed_fields().len()).ok().filter(|len| *len != 0) else {
         return DispatchFixedBlob::default();
     };
     DispatchFixedBlob {
@@ -113,8 +110,8 @@ mod sync;
 
 pub(crate) use runtime::{ensure_dispatch_index, refresh_indexed_phase_activity};
 pub(crate) use runtime::{
-    index_attached_script, indexed_handles_for_entity, remove_indexed_entity,
-    remove_indexed_script, set_indexed_enabled,
+    index_attached_script, indexed_handles_for_entity, remove_indexed_entity, remove_indexed_script,
+    set_indexed_enabled,
 };
 
 #[cfg(test)]

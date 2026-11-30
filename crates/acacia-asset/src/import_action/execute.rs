@@ -4,10 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
-use super::{
-    ImportActionIdentity, ImportAssetDependency, ImportSourceInput, ImporterActionIdentity,
-    path_scope,
-};
+use super::{ImportActionIdentity, ImportAssetDependency, ImportSourceInput, ImporterActionIdentity, path_scope};
 use crate::{AssetKey, ImportTarget, ImporterSettings};
 
 mod dependencies;
@@ -48,10 +45,7 @@ impl ImportResult {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImportExecuteRequestFields",
-    into = "ImportExecuteRequestFields"
-)]
+#[serde(try_from = "ImportExecuteRequestFields", into = "ImportExecuteRequestFields")]
 pub struct ImportExecuteRequest {
     identity: ImportActionIdentity,
     source_path: String,
@@ -140,18 +134,13 @@ impl ImportExecuteRequest {
     }
 
     pub fn subasset_id(&self, fragment: &str) -> Result<AssetId, ImportExecuteRequestError> {
-        let key = self
-            .source_key()
-            .with_subasset(fragment)
-            .map_err(
-                |source| ImportExecuteRequestError::InvalidSubassetFragment {
-                    fragment: fragment.to_string(),
-                    source,
-                },
-            )?;
-        let canonical_fragment = key
-            .fragment()
-            .expect("with_subasset must produce a fragment");
+        let key = self.source_key().with_subasset(fragment).map_err(|source| {
+            ImportExecuteRequestError::InvalidSubassetFragment {
+                fragment: fragment.to_string(),
+                source,
+            }
+        })?;
+        let canonical_fragment = key.fragment().expect("with_subasset must produce a fragment");
         Ok(AssetId::subasset(self.asset_id(), canonical_fragment))
     }
 
@@ -201,13 +190,13 @@ impl ImportExecuteRequest {
             return Err(ImportExecuteRequestError::EmptyAssetRoot);
         }
         let asset_root = Path::new(&self.asset_root);
-        path_scope::validate_scoped_path(Path::new(&self.source_path), asset_root).map_err(
-            |reason| ImportExecuteRequestError::InvalidSourcePath {
+        path_scope::validate_scoped_path(Path::new(&self.source_path), asset_root).map_err(|reason| {
+            ImportExecuteRequestError::InvalidSourcePath {
                 source_path: PathBuf::from(&self.source_path),
                 asset_root: asset_root.to_path_buf(),
                 reason,
-            },
-        )?;
+            }
+        })?;
         Ok(())
     }
 }
@@ -241,19 +230,14 @@ impl From<ImportExecuteRequest> for ImportExecuteRequestFields {
 #[derive(Debug, thiserror::Error)]
 pub enum ImportExecuteRequestError {
     #[error("import dependency object {asset_id} is invalid: {reason}")]
-    InvalidDependencyObject {
-        asset_id: AssetId,
-        reason: &'static str,
-    },
+    InvalidDependencyObject { asset_id: AssetId, reason: &'static str },
     #[error("import execute source path must not be empty")]
     EmptySourcePath,
     #[error("import execute output directory must not be empty")]
     EmptyOutputDirectory,
     #[error("import execute asset root must not be empty")]
     EmptyAssetRoot,
-    #[error(
-        "import execute source path `{source_path}` is invalid for asset root `{asset_root}`: {reason}"
-    )]
+    #[error("import execute source path `{source_path}` is invalid for asset root `{asset_root}`: {reason}")]
     InvalidSourcePath {
         source_path: PathBuf,
         asset_root: PathBuf,

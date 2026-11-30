@@ -15,8 +15,7 @@ use super::{
     process::{drain_worker_processes, wait_for_worker_exit},
 };
 use crate::{
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
-    identify_fixture_source,
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry, identify_fixture_source,
     scenario::{prepare_command_environment, set_controlled_command_path},
 };
 
@@ -48,19 +47,10 @@ struct RejectedInput {
     error_message: String,
 }
 
-fn assert_rejected_build(
-    target: &str,
-    profile: &str,
-    expected_class: &str,
-    expected_message: &str,
-) {
-    let rejected = typed_rejection(target, profile)
-        .expect("invalid build error must retain the reviewed typed identity");
-    assert_eq!(
-        rejected.error_class, expected_class,
-        "{}",
-        rejected.error_message
-    );
+fn assert_rejected_build(target: &str, profile: &str, expected_class: &str, expected_message: &str) {
+    let rejected =
+        typed_rejection(target, profile).expect("invalid build error must retain the reviewed typed identity");
+    assert_eq!(rejected.error_class, expected_class, "{}", rejected.error_message);
     assert_eq!(rejected.error_message, expected_message);
 
     let mut scenario = InvalidBuildCliScenario::new();
@@ -86,9 +76,7 @@ fn typed_rejection(target: &str, profile: &str) -> Result<RejectedInput, String>
     rejection.and_then(|rejection| match rejection {
         PlatformError::UnknownPlatform(value) => {
             if value != target {
-                Err(format!(
-                    "unknown-platform error named `{value}` instead of `{target}`"
-                ))
+                Err(format!("unknown-platform error named `{value}` instead of `{target}`"))
             } else {
                 Ok(RejectedInput {
                     error_class: "unknown-platform",
@@ -98,9 +86,7 @@ fn typed_rejection(target: &str, profile: &str) -> Result<RejectedInput, String>
         }
         PlatformError::UnknownProfile(value) => {
             if value != profile {
-                Err(format!(
-                    "unknown-profile error named `{value}` instead of `{profile}`"
-                ))
+                Err(format!("unknown-profile error named `{value}` instead of `{profile}`"))
             } else {
                 Ok(RejectedInput {
                     error_class: "unknown-profile",
@@ -137,8 +123,7 @@ impl InvalidBuildCliScenario {
             &manifest_dir.join("../../samples"),
         )
         .expect("capture invalid-build fixture identity");
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).expect("copy invalid-build fixture");
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).expect("copy invalid-build fixture");
         let executable = ExecutableLocations::read(|name| std::env::var_os(name))
             .capture(ExecutableRole::AcaciaCli)
             .expect("bind exact acacia CLI before invalid-build observation");
@@ -186,13 +171,7 @@ impl InvalidBuildCliScenario {
             .ok_or_else(|| "invalid-build stderr pipe was not available".to_owned())?;
         let description = "invalid-build CLI";
         let mut capture = BoundedPipeCapture::from_pipes(stdout, stderr, description)?;
-        let wait = wait_for_worker_exit(
-            &mut self.processes,
-            process,
-            &mut capture,
-            description,
-            CLI_TIMEOUT,
-        );
+        let wait = wait_for_worker_exit(&mut self.processes, process, &mut capture, description, CLI_TIMEOUT);
         let drain = drain_worker_processes(&mut self.processes);
         let output = capture.finish(description);
         let mut failures = output.issues;
@@ -228,10 +207,8 @@ impl InvalidBuildCliScenario {
             .map_err(|error| format!("invalid-build fixture source changed: {error}"))?;
         Ok(CliRejection {
             exit_code: status.code(),
-            stdout: String::from_utf8(output.stdout)
-                .map_err(|_| "invalid-build stdout was not UTF-8".to_owned())?,
-            stderr: String::from_utf8(output.stderr)
-                .map_err(|_| "invalid-build stderr was not UTF-8".to_owned())?,
+            stdout: String::from_utf8(output.stdout).map_err(|_| "invalid-build stdout was not UTF-8".to_owned())?,
+            stderr: String::from_utf8(output.stderr).map_err(|_| "invalid-build stderr was not UTF-8".to_owned())?,
         })
     }
 
@@ -264,9 +241,7 @@ impl InvalidBuildCliScenario {
             .take()
             .expect("invalid-build workspace must remain installed");
         let scenario_root = workspace.scenario_root().to_owned();
-        workspace
-            .remove()
-            .expect("remove invalid-build fixture explicitly");
+        workspace.remove().expect("remove invalid-build fixture explicitly");
         assert!(!scenario_root.exists());
         self.identity
             .validate_current_source()
@@ -291,10 +266,7 @@ impl Drop for InvalidBuildCliScenario {
     }
 }
 
-fn parse_build_request(
-    target: &str,
-    profile: &str,
-) -> Result<(TargetPlatform, BuildProfile), PlatformError> {
+fn parse_build_request(target: &str, profile: &str) -> Result<(TargetPlatform, BuildProfile), PlatformError> {
     let profile = profile.parse::<BuildProfile>()?;
     let target = target.parse::<TargetPlatform>()?;
     Ok((target, profile))

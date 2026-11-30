@@ -15,10 +15,7 @@ pub struct RecordedPendingStop {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedVoiceTransport<
-    S = Vec<u8>,
-    M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
-> {
+pub struct RecordedVoiceTransport<S = Vec<u8>, M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>> {
     pub seek: Option<RecordedPendingSeek<S, M>>,
     pub stop: Option<RecordedPendingStop>,
     pub tail_remaining: Option<usize>,
@@ -41,14 +38,11 @@ impl<'a>
         };
         Some(Self {
             seek,
-            stop: voice
-                .pending_stop
-                .as_ref()
-                .map(|pending| RecordedPendingStop {
-                    at: (&pending.at).into(),
-                    fade: pending.fade,
-                    started: pending.started,
-                }),
+            stop: voice.pending_stop.as_ref().map(|pending| RecordedPendingStop {
+                at: (&pending.at).into(),
+                fade: pending.fade,
+                started: pending.started,
+            }),
             tail_remaining: voice.tail_remaining,
             effect_tail: voice.effect_tail,
             compensation_tail: voice.compensation_tail,
@@ -81,10 +75,8 @@ impl RecordedVoiceTransport {
             .seek
             .map(|seek| seek.prepare(voice.clip_sample_rate, context))
             .transpose()?;
-        if let (VoiceSampleSource::Midi(current), Some(pending)) =
-            (&voice.sample_source, &mut voice.pending_seek)
-            && let acacia_audio_mixer::mixer::state::playhead::SeekTarget::Midi(next) =
-                &mut pending.target
+        if let (VoiceSampleSource::Midi(current), Some(pending)) = (&voice.sample_source, &mut voice.pending_seek)
+            && let acacia_audio_mixer::mixer::state::playhead::SeekTarget::Midi(next) = &mut pending.target
         {
             next.bind_monitor(current.monitor());
         }
@@ -129,9 +121,11 @@ impl RecordedReverbSends {
     pub(super) fn validate(&self) -> Result<(), AudioError> {
         if !self.level.is_finite()
             || self.level < 0.0
-            || self.sends.iter().flatten().any(|send| {
-                !send.level.is_finite() || send.level < 0.0 || send.tap != SendTap::PostFader
-            })
+            || self
+                .sends
+                .iter()
+                .flatten()
+                .any(|send| !send.level.is_finite() || send.level < 0.0 || send.tap != SendTap::PostFader)
         {
             return Err(crate::replay::invalid("invalid recorded reverb sends"));
         }

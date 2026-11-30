@@ -11,8 +11,7 @@ use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData,
-    TileState,
+    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData, TileState,
 };
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainPhysics;
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
@@ -37,8 +36,7 @@ mod streaming_source;
 pub(super) fn retain_exports() {
     use acacia_terrain3d_ffi as terrain;
     type HeightFn = extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>) -> StatusCode;
-    type NormalFn =
-        extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
+    type NormalFn = extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
     type PairF32Fn = extern "C" fn(FfiEntity, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
     type PairU32Fn = extern "C" fn(FfiEntity, Out<'_, u32>, Out<'_, u32>) -> StatusCode;
     std::hint::black_box(terrain::acacia_terrain_try_sample_height as HeightFn);
@@ -46,33 +44,22 @@ pub(super) fn retain_exports() {
     std::hint::black_box(terrain::acacia_terrain_get_height_range as PairF32Fn);
     std::hint::black_box(terrain::acacia_terrain_get_grid_size as PairU32Fn);
     std::hint::black_box(terrain::acacia_terrain_get_resolutions as PairU32Fn);
+    std::hint::black_box(terrain::acacia_terrain_get_layer_count as extern "C" fn(FfiEntity) -> i32);
+    std::hint::black_box(terrain::acacia_terrain_get_tile_world_size as extern "C" fn(FfiEntity) -> f32);
     std::hint::black_box(
-        terrain::acacia_terrain_get_layer_count as extern "C" fn(FfiEntity) -> i32,
+        terrain::acacia_terrain_get_physics as extern "C" fn(FfiEntity, Out<'_, FfiTerrainPhysics>) -> StatusCode,
     );
     std::hint::black_box(
-        terrain::acacia_terrain_get_tile_world_size as extern "C" fn(FfiEntity) -> f32,
+        terrain::acacia_terrain_get_settings as extern "C" fn(FfiEntity, Out<'_, FfiTerrainSettings>) -> StatusCode,
     );
     std::hint::black_box(
-        terrain::acacia_terrain_get_physics
-            as extern "C" fn(FfiEntity, Out<'_, FfiTerrainPhysics>) -> StatusCode,
-    );
-    std::hint::black_box(
-        terrain::acacia_terrain_get_settings
-            as extern "C" fn(FfiEntity, Out<'_, FfiTerrainSettings>) -> StatusCode,
-    );
-    std::hint::black_box(
-        terrain::acacia_terrain_set_settings
-            as extern "C" fn(FfiEntity, In<'_, FfiTerrainSettings>) -> StatusCode,
+        terrain::acacia_terrain_set_settings as extern "C" fn(FfiEntity, In<'_, FfiTerrainSettings>) -> StatusCode,
     );
     // `TerrainStreamingSource.Enabled`, which the streaming-source probe
     // reads and writes.
     std::hint::black_box(
         acacia_script_cs::ffi::component_probe::acacia_component_get_enabled
-            as extern "C" fn(
-                FfiEntity,
-                u32,
-                acacia_scripting_core::abi::Out<'_, FfiBool>,
-            ) -> StatusCode,
+            as extern "C" fn(FfiEntity, u32, acacia_scripting_core::abi::Out<'_, FfiBool>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::component_probe::acacia_component_set_enabled
@@ -182,14 +169,7 @@ fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
         );
         let [nx, ny, nz] = &mut normal;
         assert_eq!(
-            acacia_terrain_sample_normal(
-                entity,
-                PROBE_X,
-                PROBE_Z,
-                Out::from(nx),
-                Out::from(ny),
-                Out::from(nz),
-            ),
+            acacia_terrain_sample_normal(entity, PROBE_X, PROBE_Z, Out::from(nx), Out::from(ny), Out::from(nz),),
             StatusCode::Ok
         );
         (height, normal)
@@ -277,15 +257,8 @@ fn script_samples_its_nodes_terrain_through_the_native_component() {
 
     let (height, normal) = native_samples(&mut world, terrain);
     assert!(height > 0.0 && normal[0] < 0.0, "the probe sits on a slope");
-    assert_eq!(
-        values[0], height,
-        "SampleHeight must return the Rust height"
-    );
-    assert_eq!(
-        &values[1..4],
-        &normal,
-        "SampleNormal must return the Rust normal"
-    );
+    assert_eq!(values[0], height, "SampleHeight must return the Rust height");
+    assert_eq!(&values[1..4], &normal, "SampleNormal must return the Rust normal");
     assert_eq!(
         &values[4..],
         &[1.0, 1.0, 4.0, 0.0, 100.0, RESOLUTION as f32, 0.0],

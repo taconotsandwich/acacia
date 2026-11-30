@@ -7,11 +7,9 @@ fn setup(capacity: u32, frames_in_flight: usize) -> (Fixture, GpuProfiler) {
     let fixture = Fixture::new();
     // Only this fixture's startup query is unavailable. No global Tracy setting
     // changes, hardware probe, or timeout is needed in an all-features test run.
-    fixture
-        .raw
-        .startup_responses(vec![Err(RhiError::Unsupported {
-            operation: "mock startup calibration",
-        })]);
+    fixture.raw.startup_responses(vec![Err(RhiError::Unsupported {
+        operation: "mock startup calibration",
+    })]);
     let profiler = GpuProfiler::with_limits(&fixture.gpu, capacity, frames_in_flight).unwrap();
     fixture.assert_no_blocking_calls();
     fixture.raw.state().reads.clear();
@@ -33,10 +31,7 @@ fn record(
         writes.iter().map(|(_, index)| *index).collect::<Vec<_>>(),
         (0..labels.len() as u32 * 2).collect::<Vec<_>>()
     );
-    profiler.submitted(
-        Some(submission),
-        labels.iter().map(|label| (*label).into()).collect(),
-    );
+    profiler.submitted(Some(submission), labels.iter().map(|label| (*label).into()).collect());
     (submission, query)
 }
 
@@ -74,19 +69,17 @@ fn full_ring_retains_pending_queries_and_skips_without_waiting_or_reallocation()
     assert_eq!(state.destroyed, destroyed);
     assert_eq!(state.reads.len(), 3);
     assert!(
-        state.reads.iter().all(|read| read.query_set == first_query
-            && read.after == first
-            && read.range == (0..4))
+        state
+            .reads
+            .iter()
+            .all(|read| read.query_set == first_query && read.after == first && read.range == (0..4))
     );
     drop(state);
 
     ready(&fixture, first, &[100, 160, 170, 230]);
     let completed = profiler.resolve(&fixture.gpu).unwrap();
     assert_eq!(
-        completed
-            .iter()
-            .map(|frame| frame.frame_number)
-            .collect::<Vec<_>>(),
+        completed.iter().map(|frame| frame.frame_number).collect::<Vec<_>>(),
         [40, 77]
     );
     assert_eq!(
@@ -131,18 +124,12 @@ fn consuming_one_frame_recycles_only_its_slot_while_later_frame_stays_pending() 
     ready(&fixture, third, &[60, 90]);
     let completed = profiler.resolve(&fixture.gpu).unwrap();
     assert_eq!(
-        completed
-            .iter()
-            .map(|frame| frame.frame_number)
-            .collect::<Vec<_>>(),
+        completed.iter().map(|frame| frame.frame_number).collect::<Vec<_>>(),
         [200, 300]
     );
     let reads = fixture.raw.state().reads.clone();
     assert_eq!(
-        reads
-            .iter()
-            .map(|r| (r.query_set, r.after))
-            .collect::<Vec<_>>(),
+        reads.iter().map(|r| (r.query_set, r.after)).collect::<Vec<_>>(),
         [
             (first_query, first),
             (second_query, second),
@@ -297,10 +284,7 @@ fn configured_setup_is_opt_in_and_preserves_pending_frames_across_toggles() {
         assert_eq!(fixture.raw.state().queries.len(), allocated);
     }
     ready(&fixture, submission, &[10, 20]);
-    let completed = world
-        .resource_mut::<GpuProfiler>()
-        .resolve(&fixture.gpu)
-        .unwrap();
+    let completed = world.resource_mut::<GpuProfiler>().resolve(&fixture.gpu).unwrap();
     assert_eq!(completed[0].frame_number, 42);
     fixture.assert_no_blocking_calls();
 }

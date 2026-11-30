@@ -8,9 +8,7 @@ mod orders;
 use acacia_app::App;
 use acacia_ecs::WorldAccess;
 use acacia_net::core::transport::loopback::LoopbackFabric;
-use acacia_net::replication::{
-    EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry,
-};
+use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry};
 use acacia_net::rpc::wire::EntityRef;
 use acacia_net::{NetPlugin, NetworkSession, TransportConfig};
 use acacia_script_rs::rpc::ScriptRpcMethods;
@@ -31,12 +29,7 @@ struct ActorMirror {
 #[acacia_net::network_methods]
 impl ActorMirror {
     #[server_rpc(name = "ApplyInput", predict)]
-    fn apply_input(
-        &mut self,
-        _ctx: &mut ScriptCtx<'_>,
-        context: acacia_net::rpc::ScriptRpcContext,
-        health: i32,
-    ) {
+    fn apply_input(&mut self, _ctx: &mut ScriptCtx<'_>, context: acacia_net::rpc::ScriptRpcContext, health: i32) {
         self.Health = if context.phase == acacia_net::rpc::ScriptRpcPhase::Authority {
             health.min(60)
         } else {
@@ -77,9 +70,9 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
     acacia_script_rs::register_script_components(&mut client.world, &mut registry).unwrap();
     let registry = Arc::new(registry);
     acacia_script_rs::install_native_script_teardown_observer(&mut client.world, registry.clone());
-    client.world.insert_resource(
-        acacia_net::replication::script::NativeScriptReplication::new(registry.clone()).unwrap(),
-    );
+    client
+        .world
+        .insert_resource(acacia_net::replication::script::NativeScriptReplication::new(registry.clone()).unwrap());
     client.add_plugin(EcsIrReplicationPlugin);
     (client, registry)
 }
@@ -113,9 +106,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     let (mut client, registry) = rust_client();
     let mut server = App::new();
     server.world = std::mem::take(source);
-    server.add_exclusive_system(acacia_ecs::Phase::Update, |world| {
-        script_update(world, 0.016)
-    });
+    server.add_exclusive_system(acacia_ecs::Phase::Update, |world| script_update(world, 0.016));
     server.add_plugin(EcsIrReplicationPlugin);
     server
         .world
@@ -134,17 +125,9 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         );
     }
     let address = ([127, 0, 0, 1], 7301).into();
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(address)
-        .unwrap();
+    server.world.resource::<NetworkSession>().start_server(address).unwrap();
     server.update();
-    client
-        .world
-        .resource::<NetworkSession>()
-        .start_client(address)
-        .unwrap();
+    client.world.resource::<NetworkSession>().start_client(address).unwrap();
     pump(&mut server, &mut client, &registry);
     let peer = server.world.resource::<NetworkSession>().connections()[0];
     let upstream = client.world.resource::<NetworkSession>().connections()[0];
@@ -154,11 +137,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     }
     acacia_net::replication::set_network_owner(&mut server.world, entity, Some(peer)).unwrap();
     pump(&mut server, &mut client, &registry);
-    let id = server
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(entity)
-        .unwrap();
+    let id = server.world.resource::<NetworkEntityRegistry>().id_for(entity).unwrap();
     let replica = client
         .world
         .resource::<NetworkEntityMappings>()
@@ -187,12 +166,10 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         at_fixed_step(&mut client, step);
         let mut bytes = Vec::new();
         acacia_net::core::codec::encode_bounded_into_str(&(55_i32,), &mut bytes).unwrap();
-        acacia_net::rpc::queue_script_rpc(&mut client.world, replica, method.id, None, &bytes)
-            .unwrap();
+        acacia_net::rpc::queue_script_rpc(&mut client.world, replica, method.id, None, &bytes).unwrap();
         pump(&mut server, &mut client, &registry);
-        let ack =
-            acacia_net::replication::network_input_ack(&client.world, replica, method.script_type)
-                .expect("compiled C# handler must acknowledge its input in the replicated state");
+        let ack = acacia_net::replication::network_input_ack(&client.world, replica, method.script_type)
+            .expect("compiled C# handler must acknowledge its input in the replicated state");
         assert_eq!(ack.sequence, acacia_net::prediction::InputSeq(input));
         assert_eq!(ack.server_tick, 300);
         assert!(ack.snapshot_sequence > previous_snapshot);
@@ -205,22 +182,8 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         .unwrap();
         assert_eq!(actor.Health, 55);
     }
-    entity_ref::managed_server(
-        &mut server,
-        &mut client,
-        &registry,
-        probe,
-        (entity, replica),
-        handle,
-    );
-    interpolation::managed_server(
-        &mut server,
-        &mut client,
-        &registry,
-        probe,
-        (entity, replica),
-        handle,
-    );
+    entity_ref::managed_server(&mut server, &mut client, &registry, probe, (entity, replica), handle);
+    interpolation::managed_server(&mut server, &mut client, &registry, probe, (entity, replica), handle);
     orders::managed_server(&mut server, &mut client, &registry, probe, replica, handle);
     for app in [&client, &server] {
         app.world
@@ -252,25 +215,15 @@ fn verify_compiled_client_prediction(
     registry: &NativeScriptRegistry,
     probe: &Probe,
 ) {
-    server
-        .world
-        .insert_resource(acacia_script_time::time::TimeResource {
-            fixed_tick_count: 400,
-            fixed_elapsed: 5.0,
-            ..Default::default()
-        });
+    server.world.insert_resource(acacia_script_time::time::TimeResource {
+        fixed_tick_count: 400,
+        fixed_elapsed: 5.0,
+        ..Default::default()
+    });
     let address = ([127, 0, 0, 1], 7302).into();
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(address)
-        .unwrap();
+    server.world.resource::<NetworkSession>().start_server(address).unwrap();
     server.update();
-    client
-        .world
-        .resource::<NetworkSession>()
-        .start_client(address)
-        .unwrap();
+    client.world.resource::<NetworkSession>().start_client(address).unwrap();
     for _ in 0..24 {
         server.update();
         client.update();
@@ -294,11 +247,7 @@ fn verify_compiled_client_prediction(
         server.update();
         client.update();
     }
-    let id = server
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(entity)
-        .unwrap();
+    let id = server.world.resource::<NetworkEntityRegistry>().id_for(entity).unwrap();
     let replica = client
         .world
         .resource::<NetworkEntityMappings>()
@@ -311,9 +260,7 @@ fn verify_compiled_client_prediction(
         let tick = step as u32;
         at_fixed_step(client, step);
         {
-            let mut scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(
-                &mut client.world,
-            );
+            let mut scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(&mut client.world);
             enter_world(scope.world(), |_| {
                 assert_eq!((probe.send_input)(handle, predicted), 0);
             })
@@ -333,12 +280,9 @@ fn verify_compiled_client_prediction(
             client.update();
         }
         let component = entry.component_type_id().unwrap();
-        let actor = acacia_script_rs::read_component::<ActorMirror>(
-            WorldAccess::from_shared(&server.world),
-            entity,
-            component,
-        )
-        .unwrap();
+        let actor =
+            acacia_script_rs::read_component::<ActorMirror>(WorldAccess::from_shared(&server.world), entity, component)
+                .unwrap();
         assert_eq!(actor.Health, authoritative);
         let ack = acacia_net::replication::network_input_ack(&client.world, replica, managed_type)
             .expect("C# client must receive the Rust authority input receipt");

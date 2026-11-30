@@ -6,8 +6,7 @@ use glam::Vec2;
 
 use super::corners::{PlacedCorner, contains, exit_parameter};
 use super::mesh::{
-    FlatOutline, FrameLookup, ShapeEdgeBatch, ShapeVertex, SpriteFrame, mitre, outer_normal,
-    travel_direction,
+    FlatOutline, FrameLookup, ShapeEdgeBatch, ShapeVertex, SpriteFrame, mitre, outer_normal, travel_direction,
 };
 use super::profile::ShapeProfile;
 
@@ -79,8 +78,8 @@ pub(super) fn build_edges(
         }
         let line = run_line(outline, corners, run);
         let variant_frame = |segment: usize| {
-            let variant = i64::from(outline.segments[segment].sprite_variant)
-                .rem_euclid(range.sprites.len() as i64) as usize;
+            let variant =
+                i64::from(outline.segments[segment].sprite_variant).rem_euclid(range.sprites.len() as i64) as usize;
             frame(&range.sprites[variant])
         };
         tile_run(
@@ -89,8 +88,7 @@ pub(super) fn build_edges(
             stretch,
             &variant_frame,
             |frame, vertices, indices| {
-                batch_for(&mut batches, range.order, frame.atlas, frame.normal_map)
-                    .append(vertices, indices);
+                batch_for(&mut batches, range.order, frame.atlas, frame.normal_map).append(vertices, indices);
             },
         );
     }
@@ -99,16 +97,13 @@ pub(super) fn build_edges(
     let corner_order = batches.last().map_or(0, |batch| batch.order);
     let edge_count = batches.len();
     for corner in corners.iter().flatten() {
-        let batch = match batches[edge_count..].iter().position(|batch| {
-            batch.atlas == corner.frame.atlas && batch.normal_map == corner.frame.normal_map
-        }) {
+        let batch = match batches[edge_count..]
+            .iter()
+            .position(|batch| batch.atlas == corner.frame.atlas && batch.normal_map == corner.frame.normal_map)
+        {
             Some(index) => &mut batches[edge_count + index],
             None => {
-                batches.push(empty_batch(
-                    corner_order,
-                    corner.frame.atlas,
-                    corner.frame.normal_map,
-                ));
+                batches.push(empty_batch(corner_order, corner.frame.atlas, corner.frame.normal_map));
                 batches.last_mut().expect("just pushed")
             }
         };
@@ -126,9 +121,7 @@ fn runs(outline: &FlatOutline, corners: &[Option<PlacedCorner>]) -> Vec<Run> {
     // Whether a run must start at the start of `segment`.
     let breaks = |segment: usize| match outline.previous(segment) {
         None => true,
-        Some(previous) => {
-            corners[segment].is_some() || segments[previous].range != segments[segment].range
-        }
+        Some(previous) => corners[segment].is_some() || segments[previous].range != segments[segment].range,
     };
     let Some(start) = (0..n).find(|&segment| breaks(segment)) else {
         // A closed outline in a single range with no corner: one cyclic run.
@@ -411,9 +404,10 @@ fn batch_for(
     atlas: AssetId,
     normal_map: Option<AssetId>,
 ) -> &mut ShapeEdgeBatch {
-    match batches.iter().position(|batch| {
-        batch.order == order && batch.atlas == atlas && batch.normal_map == normal_map
-    }) {
+    match batches
+        .iter()
+        .position(|batch| batch.order == order && batch.atlas == atlas && batch.normal_map == normal_map)
+    {
         Some(index) => &mut batches[index],
         None => {
             batches.push(empty_batch(order, atlas, normal_map));
@@ -427,7 +421,6 @@ impl ShapeEdgeBatch {
     fn append(&mut self, vertices: Vec<ShapeVertex>, indices: Vec<u32>) {
         let base = self.vertices.len() as u32;
         self.vertices.extend(vertices);
-        self.indices
-            .extend(indices.into_iter().map(|index| base + index));
+        self.indices.extend(indices.into_iter().map(|index| base + index));
     }
 }

@@ -199,10 +199,8 @@ impl ManagedScriptStore {
         self.insertion_order.retain(Option::is_some);
         self.insertion_positions.clear();
         for (position, key) in self.insertion_order.iter().copied().enumerate() {
-            self.insertion_positions.insert(
-                key.expect("compacted order contains only live scripts"),
-                position,
-            );
+            self.insertion_positions
+                .insert(key.expect("compacted order contains only live scripts"), position);
         }
         self.insertion_tombstones = 0;
     }
@@ -274,11 +272,7 @@ impl ManagedScriptStore {
         Ok(true)
     }
 
-    pub fn neutralize(
-        &mut self,
-        entity: Entity,
-        script_type_id: ScriptTypeId,
-    ) -> Option<ScriptSlot> {
+    pub fn neutralize(&mut self, entity: Entity, script_type_id: ScriptTypeId) -> Option<ScriptSlot> {
         let entry = self.get_mut(entity, script_type_id)?;
         let previous = entry.slot;
         entry.slot = previous.neutralized_clone();
@@ -298,43 +292,19 @@ impl ManagedScriptStore {
         self.entities.get(&entity)?.entries.get(&script_type_id)
     }
 
-    fn get_mut(
-        &mut self,
-        entity: Entity,
-        script_type_id: ScriptTypeId,
-    ) -> Option<&mut ManagedScriptEntry> {
-        self.entities
-            .get_mut(&entity)?
-            .entries
-            .get_mut(&script_type_id)
+    fn get_mut(&mut self, entity: Entity, script_type_id: ScriptTypeId) -> Option<&mut ManagedScriptEntry> {
+        self.entities.get_mut(&entity)?.entries.get_mut(&script_type_id)
     }
 
-    pub fn fixed_fields_mut(
-        &mut self,
-        entity: Entity,
-        script_type_id: ScriptTypeId,
-    ) -> Option<&mut [u8]> {
+    pub fn fixed_fields_mut(&mut self, entity: Entity, script_type_id: ScriptTypeId) -> Option<&mut [u8]> {
         Some(self.get_mut(entity, script_type_id)?.fixed_fields_mut())
     }
 
-    pub fn set_lifecycle_active(
-        &mut self,
-        entity: Entity,
-        script_type_id: ScriptTypeId,
-        active: bool,
-    ) -> Option<bool> {
-        Some(
-            self.get_mut(entity, script_type_id)?
-                .set_lifecycle_active(active),
-        )
+    pub fn set_lifecycle_active(&mut self, entity: Entity, script_type_id: ScriptTypeId, active: bool) -> Option<bool> {
+        Some(self.get_mut(entity, script_type_id)?.set_lifecycle_active(active))
     }
 
-    pub fn mark_started(
-        &mut self,
-        entity: Entity,
-        script_type_id: ScriptTypeId,
-        attachment_identity: u64,
-    ) -> bool {
+    pub fn mark_started(&mut self, entity: Entity, script_type_id: ScriptTypeId, attachment_identity: u64) -> bool {
         let changed = {
             let Some(entry) = self.get_mut(entity, script_type_id) else {
                 return false;
@@ -351,11 +321,7 @@ impl ManagedScriptStore {
         changed
     }
 
-    pub fn remove(
-        &mut self,
-        entity: Entity,
-        script_type_id: ScriptTypeId,
-    ) -> Option<ManagedScriptEntry> {
+    pub fn remove(&mut self, entity: Entity, script_type_id: ScriptTypeId) -> Option<ManagedScriptEntry> {
         let (entry, remove_entity) = {
             let scripts = self.entities.get_mut(&entity)?;
             let entry = scripts.entries.remove(&script_type_id)?;
@@ -404,11 +370,7 @@ impl ManagedScriptStore {
         removed
     }
 
-    pub fn clone_entity_storage(
-        &mut self,
-        source: Entity,
-        cloned: Entity,
-    ) -> Vec<ClonedManagedScript> {
+    pub fn clone_entity_storage(&mut self, source: Entity, cloned: Entity) -> Vec<ClonedManagedScript> {
         let Some(source_scripts) = self.entities.get(&source) else {
             return Vec::new();
         };
@@ -479,18 +441,13 @@ impl ManagedScriptStore {
             })
     }
 
-    pub fn scripts_for_entity(
-        &self,
-        entity: Entity,
-    ) -> impl Iterator<Item = (ScriptTypeId, &ManagedScriptEntry)> {
+    pub fn scripts_for_entity(&self, entity: Entity) -> impl Iterator<Item = (ScriptTypeId, &ManagedScriptEntry)> {
         self.entities.get(&entity).into_iter().flat_map(|scripts| {
             scripts
                 .insertion_order
                 .iter()
                 .filter_map(|type_id| *type_id)
-                .filter_map(move |type_id| {
-                    scripts.entries.get(&type_id).map(|entry| (type_id, entry))
-                })
+                .filter_map(move |type_id| scripts.entries.get(&type_id).map(|entry| (type_id, entry)))
         })
     }
 
@@ -512,12 +469,8 @@ impl ManagedScriptStore {
 
     pub fn reconcile_reload_snapshot(&mut self, snapshot: &Self) {
         let revisions = self.revisions;
-        let next_attachment_identity = self
-            .next_attachment_identity
-            .max(snapshot.next_attachment_identity);
-        let next_insertion_sequence = self
-            .next_insertion_sequence
-            .max(snapshot.next_insertion_sequence);
+        let next_attachment_identity = self.next_attachment_identity.max(snapshot.next_attachment_identity);
+        let next_insertion_sequence = self.next_insertion_sequence.max(snapshot.next_insertion_sequence);
         let mut reconciled = snapshot.clone();
         let keys = reconciled
             .iter()

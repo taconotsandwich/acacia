@@ -141,10 +141,7 @@ fn query_sphere_matches_containing_element() {
     let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
     let aabb = cube_at(Vec3::new(5.0, 0.0, 0.0), 1.0);
     let _h = map.insert(aabb, 11);
-    let hits: Vec<u32> = map
-        .query_sphere(Vec3::new(5.5, 0.5, 0.5), 0.1)
-        .copied()
-        .collect();
+    let hits: Vec<u32> = map.query_sphere(Vec3::new(5.5, 0.5, 0.5), 0.1).copied().collect();
     assert_eq!(hits, vec![11]);
     assert_eq!(map.query_sphere(Vec3::splat(100.0), 0.1).count(), 0);
 }
@@ -234,10 +231,7 @@ fn query_frustum_culls_and_recurses_on_subdivided_tree() {
         for y in -5..=5 {
             let id = x * 100 + y;
             let center = Vec3::new(x as f32 * 30.0, y as f32 * 30.0, 0.0);
-            map.insert(
-                Aabb3D::from_center_half_extents(center, Vec3::splat(0.5)),
-                id,
-            );
+            map.insert(Aabb3D::from_center_half_extents(center, Vec3::splat(0.5)), id);
         }
     }
     map.insert(
@@ -258,10 +252,7 @@ fn query_frustum_culls_and_recurses_on_subdivided_tree() {
 fn update_no_op_and_relocate_branches() {
     let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
     // Out-of-range handle: `slots.get` is None, silent no-op.
-    map.update(
-        SpatialHandle::from_raw_parts(9999, 0),
-        cube_at(Vec3::ZERO, 1.0),
-    );
+    map.update(SpatialHandle::from_raw_parts(9999, 0), cube_at(Vec3::ZERO, 1.0));
     // Removed handle: generation mismatch, silent no-op.
     let h = map.insert(cube_at(Vec3::ZERO, 1.0), 1);
     assert!(map.remove(h).is_some());
@@ -274,10 +265,7 @@ fn update_no_op_and_relocate_branches() {
         map.insert(cube_at(Vec3::splat(i as f32 * 8.0), 0.5), 100 + i);
     }
     map.update(h2, cube_at(Vec3::splat(180.0), 0.5));
-    let hits: Vec<u32> = map
-        .query_aabb(cube_at(Vec3::splat(180.0), 0.5))
-        .copied()
-        .collect();
+    let hits: Vec<u32> = map.query_aabb(cube_at(Vec3::splat(180.0), 0.5)).copied().collect();
     assert!(hits.contains(&2));
 }
 
@@ -306,10 +294,7 @@ fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> 
 fn aabb_query_matches_brute_force_on_500_entities() {
     let mut rng = StdRng::seed_from_u64(0xACAC1A_u64);
     let entities = random_aabbs(&mut rng, 500, 500.0, 8.0);
-    let map: SpatialMap<usize> = SpatialMap::from_iter(
-        SpatialMapConfig::default(),
-        entities.iter().copied().zip(0..),
-    );
+    let map: SpatialMap<usize> = SpatialMap::from_iter(SpatialMapConfig::default(), entities.iter().copied().zip(0..));
 
     let queries = random_aabbs(&mut rng, 100, 500.0, 50.0);
     for q in &queries {
@@ -330,10 +315,7 @@ fn aabb_query_matches_brute_force_on_500_entities() {
 fn sphere_query_matches_brute_force_on_2000_entities() {
     let mut rng = StdRng::seed_from_u64(0xBEEF_u64);
     let entities = random_aabbs(&mut rng, 2_000, 500.0, 4.0);
-    let map: SpatialMap<usize> = SpatialMap::from_iter(
-        SpatialMapConfig::default(),
-        entities.iter().copied().zip(0..),
-    );
+    let map: SpatialMap<usize> = SpatialMap::from_iter(SpatialMapConfig::default(), entities.iter().copied().zip(0..));
 
     for _ in 0..50 {
         let center = Vec3::new(

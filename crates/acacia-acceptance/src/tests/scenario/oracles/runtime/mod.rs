@@ -12,10 +12,7 @@ fn transform_projection_distinguishes_positive_and_negative_zero() {
 
     assert_ne!(positive, negative);
     assert_eq!(positive.transform().position_bits()[0], 0.0_f32.to_bits());
-    assert_eq!(
-        negative.transform().position_bits()[0],
-        (-0.0_f32).to_bits()
-    );
+    assert_eq!(negative.transform().position_bits()[0], (-0.0_f32).to_bits());
     assert_ne!(
         project_complete_node_file(&positive_world).unwrap(),
         project_complete_node_file(&negative_world).unwrap()
@@ -80,10 +77,7 @@ dimension = "3d"
     )
     .unwrap();
     let duplicate = project_named_3d_node(&duplicate, "Root").unwrap_err();
-    assert!(
-        duplicate.contains("more than one node named `Root`"),
-        "{duplicate}"
-    );
+    assert!(duplicate.contains("more than one node named `Root`"), "{duplicate}");
 
     let non_3d = parse_node_file(
         r#"

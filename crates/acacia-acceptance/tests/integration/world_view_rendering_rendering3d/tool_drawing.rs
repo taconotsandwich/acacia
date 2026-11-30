@@ -16,10 +16,7 @@ fn a_tool_mesh_draws_in_the_world_view() {
         return;
     };
     let project = tempfile::tempdir().unwrap();
-    let (mut renderer, mesh) = renderer_with_cube(
-        ViewportRenderer::new_with_gpu(128, 128, gpu),
-        project.path(),
-    );
+    let (mut renderer, mesh) = renderer_with_cube(ViewportRenderer::new_with_gpu(128, 128, gpu), project.path());
     let baseline = render_ready(&mut renderer);
     let (origin, direction) = renderer.ray_at(64.0, 64.0);
     let at = Vec3::from(origin) + Vec3::from(direction) * 4.0;
@@ -50,13 +47,8 @@ struct CapturedToolTriangles(Vec<Vec<ImmediateVertex>>);
 
 impl Resource for CapturedToolTriangles {}
 
-fn capture_tool_triangles(
-    queue: Res<ImmediateDrawQueue>,
-    mut captured: ResMut<CapturedToolTriangles>,
-) {
-    let triangles = queue
-        .batch(ImmediateDrawLayer::DepthTested)
-        .triangle_vertices();
+fn capture_tool_triangles(queue: Res<ImmediateDrawQueue>, mut captured: ResMut<CapturedToolTriangles>) {
+    let triangles = queue.batch(ImmediateDrawLayer::DepthTested).triangle_vertices();
     captured.0.push(triangles.to_vec());
 }
 
@@ -64,19 +56,14 @@ fn capture_tool_triangles(
 fn tool_draw_mesh_pushes_its_transformed_triangles_once_per_frame() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
-    let (mut renderer, mesh) =
-        renderer_with_cube(ViewportRenderer::new_without_gpu(64, 64), project.path());
+    let (mut renderer, mesh) = renderer_with_cube(ViewportRenderer::new_without_gpu(64, 64), project.path());
     renderer.app.add_resource(CapturedToolTriangles::default());
-    renderer.app.schedule.add_system_to_set(
-        Phase::PreRender,
-        "CaptureToolTriangles",
-        capture_tool_triangles,
-    );
-    let world = Mat4::from_scale_rotation_translation(
-        Vec3::splat(2.0),
-        Quat::from_rotation_y(0.5),
-        Vec3::new(1.0, 2.0, 3.0),
-    );
+    renderer
+        .app
+        .schedule
+        .add_system_to_set(Phase::PreRender, "CaptureToolTriangles", capture_tool_triangles);
+    let world =
+        Mat4::from_scale_rotation_translation(Vec3::splat(2.0), Quat::from_rotation_y(0.5), Vec3::new(1.0, 2.0, 3.0));
     let tint = [0.25, 0.5, 1.0, 0.75];
     renderer.set_tool_shapes(vec![ToolShape::Mesh {
         mesh,
@@ -101,10 +88,7 @@ fn tool_draw_mesh_pushes_its_transformed_triangles_once_per_frame() {
     let frames = &renderer.app.world.resource::<CapturedToolTriangles>().0;
     assert_eq!(frames.len(), 3);
     for frame in frames {
-        assert_eq!(
-            frame, &expected,
-            "each frame should queue the mesh's triangles once"
-        );
+        assert_eq!(frame, &expected, "each frame should queue the mesh's triangles once");
     }
 }
 

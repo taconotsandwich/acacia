@@ -1,14 +1,11 @@
 use acacia_material::{AlphaMode, MaterialStore};
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{
-    read_resource, read_resource_optional, write_resource_optional,
-};
+use acacia_scripting_core::ffi::access::{read_resource, read_resource_optional, write_resource_optional};
 use acacia_scripting_core::{StatusCode, report};
 
 use super::helpers::{
-    material_base_color, material_id_from_halves, pipeline_kind_to_u8, set_material_alpha_mode,
-    set_material_base_color,
+    material_base_color, material_id_from_halves, pipeline_kind_to_u8, set_material_alpha_mode, set_material_base_color,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -59,14 +56,7 @@ pub extern "C" fn acacia_material_get_color(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_set_color(
-    id_lo: u64,
-    id_hi: u64,
-    r: f32,
-    g: f32,
-    b: f32,
-    a: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_material_set_color(id_lo: u64, id_hi: u64, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match write_resource_optional::<MaterialStore, _>(|store| {
         if !set_material_base_color(store, mat_id, [r, g, b, a]) {
@@ -130,12 +120,7 @@ pub extern "C" fn acacia_material_get_alpha_mode(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_set_alpha_mode(
-    id_lo: u64,
-    id_hi: u64,
-    mode: u8,
-    cutoff: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_material_set_alpha_mode(id_lo: u64, id_hi: u64, mode: u8, cutoff: f32) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
     let alpha_mode = match mode {
         0 => AlphaMode::Opaque,
@@ -169,17 +154,12 @@ pub extern "C" fn acacia_material_set_alpha_mode(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_exists(id_lo: u64, id_hi: u64) -> u8 {
     let mat_id = material_id_from_halves(id_lo, id_hi);
-    read_resource::<MaterialStore, _>(|store| if store.contains(mat_id) { 1u8 } else { 0u8 })
-        .unwrap_or_default()
+    read_resource::<MaterialStore, _>(|store| if store.contains(mat_id) { 1u8 } else { 0u8 }).unwrap_or_default()
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_get_pipeline_kind(
-    id_lo: u64,
-    id_hi: u64,
-    out_kind: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_material_get_pipeline_kind(id_lo: u64, id_hi: u64, out_kind: Out<'_, u8>) -> StatusCode {
     if out_kind.is_null() {
         return report("out_kind", ArgError::Null { len: None });
     }

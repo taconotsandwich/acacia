@@ -42,9 +42,7 @@ impl RenderCoordinator {
         if self.timeline_scrub_active() {
             // The preview holds the viewport until it ends. Whatever changed is
             // evaluated at the time it shows.
-            if let Some(time) =
-                scene_preview(TIMELINE_PACKAGE).and_then(|preview| (preview.time)(session))
-            {
+            if let Some(time) = scene_preview(TIMELINE_PACKAGE).and_then(|preview| (preview.time)(session)) {
                 self.preview_timeline_at(session, time);
             }
             return Ok(());
@@ -90,16 +88,10 @@ impl RenderCoordinator {
         }
     }
 
-    pub fn scrub_timeline(
-        &self,
-        session: &EditorSession,
-        action: TimelineScrubAction,
-    ) -> TimelineScrubUpdate {
+    pub fn scrub_timeline(&self, session: &EditorSession, action: TimelineScrubAction) -> TimelineScrubUpdate {
         let Some(preview) = scene_preview(TIMELINE_PACKAGE) else {
             return TimelineScrubUpdate {
-                response: live_error_response(
-                    "Timeline scrub preview is unavailable: acacia-timeline is not enabled.",
-                ),
+                response: live_error_response("Timeline scrub preview is unavailable: acacia-timeline is not enabled."),
                 playhead: None,
                 restore_errors: Vec::new(),
             };
@@ -120,9 +112,7 @@ impl RenderCoordinator {
             }
             TimelineScrubAction::Begin { time } => {
                 if session.play_session_state().is_active() {
-                    update.response = live_error_response(
-                        "TimelineScrub cannot begin while play mode is active.",
-                    );
+                    update.response = live_error_response("TimelineScrub cannot begin while play mode is active.");
                     return update;
                 }
                 if self.timeline_scrub_active() {
@@ -134,8 +124,7 @@ impl RenderCoordinator {
             }
             TimelineScrubAction::Update { time } => {
                 if !self.timeline_scrub_active() {
-                    update.response =
-                        live_error_response("TimelineScrub update requires an active begin.");
+                    update.response = live_error_response("TimelineScrub update requires an active begin.");
                     return update;
                 }
                 ("update", time)
@@ -143,13 +132,13 @@ impl RenderCoordinator {
         };
         update.playhead = Some(time);
         let capture = (|| {
-            let scene = (preview.scene_at)(session, time)
-                .map_err(|err| format!("TimelineScrub preview failed: {err}"))?;
+            let scene =
+                (preview.scene_at)(session, time).map_err(|err| format!("TimelineScrub preview failed: {err}"))?;
             let (bytes, width, height) = self
                 .render_preview_frame(&scene)
                 .map_err(|err| format!("TimelineScrub reload failed: {err}"))?;
-            let mut frame = encode_frame(&bytes, width, height)
-                .map_err(|err| format!("TimelineScrub encode failed: {err}"))?;
+            let mut frame =
+                encode_frame(&bytes, width, height).map_err(|err| format!("TimelineScrub encode failed: {err}"))?;
             frame["action"] = action.into();
             frame["time"] = time.into();
             Ok::<_, String>(frame)

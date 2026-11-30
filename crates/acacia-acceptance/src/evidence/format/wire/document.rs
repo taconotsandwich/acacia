@@ -6,9 +6,7 @@ use crate::{AutomatedRunSubject, ExecutionTarget, evidence::AutomatedEvidenceRep
 use super::{
     projection::AutomatedQualificationProjection,
     scalar::{WireAutomationMode, WireTarget, usize_u64},
-    scenario::{
-        WireExecutionIdentity, WireScenarioAuthority, WireScenarioBody, WireScenarioOutcome,
-    },
+    scenario::{WireExecutionIdentity, WireScenarioAuthority, WireScenarioBody, WireScenarioOutcome},
 };
 
 mod error;
@@ -36,10 +34,7 @@ pub(super) struct WireSubject {
 }
 
 impl WireSubject {
-    fn from_runtime(
-        report: &AutomatedEvidenceReport,
-        subject: &AutomatedRunSubject,
-    ) -> Result<Self, String> {
+    fn from_runtime(report: &AutomatedEvidenceReport, subject: &AutomatedRunSubject) -> Result<Self, String> {
         if report.target() != subject.target() {
             return Err("report target differs from the automated run subject".to_owned());
         }
@@ -63,9 +58,7 @@ impl WireSubject {
             || self.repository_revision.trim() != self.repository_revision
             || self.repository_revision.chars().any(char::is_control)
         {
-            return Err(
-                "repository revision must be trimmed canonical text without controls".to_owned(),
-            );
+            return Err("repository revision must be trimmed canonical text without controls".to_owned());
         }
         if self.expected_digest() != self.subject_digest {
             return Err("automated subject digest does not match its fields".to_owned());
@@ -74,10 +67,7 @@ impl WireSubject {
     }
 
     fn expected_digest(&self) -> EvidenceDigest {
-        let platform_target = self
-            .target
-            .platform_target
-            .map_or("-", |target| target.as_str());
+        let platform_target = self.target.platform_target.map_or("-", |target| target.as_str());
         let mut encoded = Vec::new();
         for value in [
             b"acacia-automated-run-subject".as_slice(),
@@ -111,25 +101,19 @@ impl WireOutcomeCounts {
     fn from_report(report: &AutomatedEvidenceReport) -> Result<Self, String> {
         let summary = report.summary();
         Ok(Self {
-            selected: usize_u64(summary.selected(), "selected scenario count")
-                .map_err(|error| error.to_string())?,
-            passed: usize_u64(summary.passed(), "passed scenario count")
-                .map_err(|error| error.to_string())?,
-            failed: usize_u64(summary.failed(), "failed scenario count")
-                .map_err(|error| error.to_string())?,
+            selected: usize_u64(summary.selected(), "selected scenario count").map_err(|error| error.to_string())?,
+            passed: usize_u64(summary.passed(), "passed scenario count").map_err(|error| error.to_string())?,
+            failed: usize_u64(summary.failed(), "failed scenario count").map_err(|error| error.to_string())?,
             unavailable: usize_u64(summary.unavailable(), "unavailable scenario count")
                 .map_err(|error| error.to_string())?,
-            skipped: usize_u64(summary.skipped(), "skipped scenario count")
-                .map_err(|error| error.to_string())?,
-            disputed: usize_u64(summary.disputed(), "disputed scenario count")
-                .map_err(|error| error.to_string())?,
+            skipped: usize_u64(summary.skipped(), "skipped scenario count").map_err(|error| error.to_string())?,
+            disputed: usize_u64(summary.disputed(), "disputed scenario count").map_err(|error| error.to_string())?,
         })
     }
 
     fn from_scenarios(scenarios: &[&WireScenarioBody]) -> Result<Self, String> {
         let mut counts = Self {
-            selected: u64::try_from(scenarios.len())
-                .map_err(|_| "scenario count exceeds u64".to_owned())?,
+            selected: u64::try_from(scenarios.len()).map_err(|_| "scenario count exceeds u64".to_owned())?,
             passed: 0,
             failed: 0,
             unavailable: 0,
@@ -172,8 +156,7 @@ pub(super) struct WireRunFailure {
 
 impl WireRunFailure {
     fn validate(&self) -> Result<(), String> {
-        crate::HarnessContractCode::parse(&self.code)
-            .map_err(|error| format!("invalid run failure code: {error}"))?;
+        crate::HarnessContractCode::parse(&self.code).map_err(|error| format!("invalid run failure code: {error}"))?;
         if self.diagnostic.trim().is_empty() || self.diagnostic.trim() != self.diagnostic {
             return Err("run failure diagnostic must be nonempty trimmed text".to_owned());
         }
@@ -190,10 +173,7 @@ pub(super) struct WireCompletion {
 }
 
 impl WireCompletion {
-    fn from_report(
-        report: &AutomatedEvidenceReport,
-        scenario_digests: Vec<EvidenceDigest>,
-    ) -> Result<Self, String> {
+    fn from_report(report: &AutomatedEvidenceReport, scenario_digests: Vec<EvidenceDigest>) -> Result<Self, String> {
         let mut run_failures = report
             .run_failures()
             .iter()
@@ -202,9 +182,7 @@ impl WireCompletion {
                 diagnostic: failure.diagnostic().to_owned(),
             })
             .collect::<Vec<_>>();
-        run_failures.sort_by(|left, right| {
-            (&left.code, &left.diagnostic).cmp(&(&right.code, &right.diagnostic))
-        });
+        run_failures.sort_by(|left, right| (&left.code, &left.diagnostic).cmp(&(&right.code, &right.diagnostic)));
         Ok(Self {
             scenario_digests,
             counts: WireOutcomeCounts::from_report(report)?,
@@ -256,8 +234,7 @@ impl WireRun {
             return Err("run identity does not bind the canonical payload digest".to_owned());
         }
         let provenance_json = self.provenance.encode_json();
-        RunProvenance::parse_json(&provenance_json)
-            .map_err(|error| format!("invalid run provenance: {error}"))?;
+        RunProvenance::parse_json(&provenance_json).map_err(|error| format!("invalid run provenance: {error}"))?;
         let identity = RunIdentity::new(
             self.invocation_id.clone(),
             self.payload_digest.clone(),
@@ -361,11 +338,7 @@ impl CanonicalWireDocument {
                 } => Some((scenario_digest, scenario)),
                 _ => None,
             })
-            .ok_or_else(|| {
-                WireDocumentError::Invalid(
-                    "qualification forgery requires a scenario record".to_owned(),
-                )
-            })?;
+            .ok_or_else(|| WireDocumentError::Invalid("qualification forgery requires a scenario record".to_owned()))?;
         let (declared_digest, scenario) = scenario_record;
         scenario.forge_requirement_for_qualification_test(requirement_id);
         *declared_digest = scenario_digest(scenario)?;
@@ -373,9 +346,7 @@ impl CanonicalWireDocument {
         let scenario_digests = records
             .iter()
             .filter_map(|record| match record {
-                WireRecord::Scenario {
-                    scenario_digest, ..
-                } => Some(scenario_digest.clone()),
+                WireRecord::Scenario { scenario_digest, .. } => Some(scenario_digest.clone()),
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -386,9 +357,7 @@ impl CanonicalWireDocument {
                 _ => None,
             })
             .ok_or_else(|| {
-                WireDocumentError::Invalid(
-                    "qualification forgery requires a completion record".to_owned(),
-                )
+                WireDocumentError::Invalid("qualification forgery requires a completion record".to_owned())
             })?;
         completion.scenario_digests = scenario_digests;
 
@@ -419,10 +388,7 @@ impl CanonicalWireDocument {
 
     fn validate(&self) -> Result<(), WireDocumentError> {
         let parts = self.parts()?;
-        parts
-            .subject
-            .validate()
-            .map_err(WireDocumentError::Invalid)?;
+        parts.subject.validate().map_err(WireDocumentError::Invalid)?;
         let mut previous = None;
         let mut scenario_digests = Vec::with_capacity(parts.scenarios.len());
         for (declared_digest, scenario) in &parts.scenarios {
@@ -444,9 +410,7 @@ impl CanonicalWireDocument {
             }
             if previous
                 .as_ref()
-                .is_some_and(|identity: &WireExecutionIdentity| {
-                    identity >= &scenario.metadata.execution
-                })
+                .is_some_and(|identity: &WireExecutionIdentity| identity >= &scenario.metadata.execution)
             {
                 return Err(WireDocumentError::Invalid(
                     "scenario records must be strictly ordered by execution identity".to_owned(),
@@ -455,22 +419,14 @@ impl CanonicalWireDocument {
             previous = Some(scenario.metadata.execution.clone());
             scenario_digests.push(actual_digest);
         }
-        parts
-            .completion
-            .validate()
-            .map_err(WireDocumentError::Invalid)?;
+        parts.completion.validate().map_err(WireDocumentError::Invalid)?;
         if parts.completion.scenario_digests != scenario_digests {
             return Err(WireDocumentError::Invalid(
                 "completion does not bind the exact ordered scenario digests".to_owned(),
             ));
         }
-        let scenario_bodies = parts
-            .scenarios
-            .iter()
-            .map(|(_, body)| *body)
-            .collect::<Vec<_>>();
-        let actual_counts = WireOutcomeCounts::from_scenarios(&scenario_bodies)
-            .map_err(WireDocumentError::Invalid)?;
+        let scenario_bodies = parts.scenarios.iter().map(|(_, body)| *body).collect::<Vec<_>>();
+        let actual_counts = WireOutcomeCounts::from_scenarios(&scenario_bodies).map_err(WireDocumentError::Invalid)?;
         if parts.completion.counts != actual_counts {
             return Err(WireDocumentError::Invalid(
                 "completion outcome counts differ from scenario records".to_owned(),
@@ -482,8 +438,7 @@ impl CanonicalWireDocument {
             .run
             .validate(&payload_digest)
             .map_err(WireDocumentError::Invalid)?;
-        let run_bytes =
-            super::super::codec::encode_document(&self.records[parts.run_index..=parts.run_index])?;
+        let run_bytes = super::super::codec::encode_document(&self.records[parts.run_index..=parts.run_index])?;
         if parts.binding.payload_digest != payload_digest
             || parts.binding.run_digest != parts.run.run_digest
             || parts.binding.binding_digest != binding_digest(&payload_bytes, &run_bytes)
@@ -592,12 +547,8 @@ fn build_payload(
     ];
     let mut scenario_digests = Vec::with_capacity(report.scenarios().len());
     for scenario in report.scenarios() {
-        let body = WireScenarioBody::from_record(
-            scenario,
-            report.catalog_digest(),
-            &subject.fixture_inventory_digest,
-        )
-        .map_err(WireDocumentError::Invalid)?;
+        let body = WireScenarioBody::from_record(scenario, report.catalog_digest(), &subject.fixture_inventory_digest)
+            .map_err(WireDocumentError::Invalid)?;
         let digest = scenario_digest(&body)?;
         scenario_digests.push(digest.clone());
         records.push(WireRecord::Scenario {
@@ -606,8 +557,7 @@ fn build_payload(
         });
     }
     records.push(WireRecord::Completion {
-        completion: WireCompletion::from_report(report, scenario_digests)
-            .map_err(WireDocumentError::Invalid)?,
+        completion: WireCompletion::from_report(report, scenario_digests).map_err(WireDocumentError::Invalid)?,
     });
     Ok(records)
 }
@@ -619,11 +569,7 @@ fn scenario_digest(body: &WireScenarioBody) -> Result<EvidenceDigest, WireDocume
 
 fn binding_digest(payload: &[u8], run: &[u8]) -> EvidenceDigest {
     let mut bytes = Vec::new();
-    for value in [
-        b"acacia-acceptance-evidence-binding".as_slice(),
-        payload,
-        run,
-    ] {
+    for value in [b"acacia-acceptance-evidence-binding".as_slice(), payload, run] {
         bytes.extend_from_slice(&(value.len() as u64).to_be_bytes());
         bytes.extend_from_slice(value);
     }
@@ -631,9 +577,5 @@ fn binding_digest(payload: &[u8], run: &[u8]) -> EvidenceDigest {
 }
 
 fn target(value: ExecutionTarget) -> WireTarget {
-    WireTarget::new(
-        value.automation(),
-        value.environment(),
-        value.platform_target(),
-    )
+    WireTarget::new(value.automation(), value.environment(), value.platform_target())
 }

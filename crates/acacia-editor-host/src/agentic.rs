@@ -1,14 +1,11 @@
 use crate::{
-    editor_services::EditorServices, managed_editor::ExtensionProvider,
-    render_coordinator::tick::EditorSurfaceMetrics,
+    editor_services::EditorServices, managed_editor::ExtensionProvider, render_coordinator::tick::EditorSurfaceMetrics,
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, agentic::*, routes,
 };
-use acacia_scripting_tools::{
-    AgenticError, AgenticProvider, AgenticRequest, AgenticToolDescriptor,
-};
+use acacia_scripting_tools::{AgenticError, AgenticProvider, AgenticRequest, AgenticToolDescriptor};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -37,24 +34,18 @@ pub(crate) fn answer_off_thread(
     let operation = (request.api == "agentic.run")
         .then(|| request.arguments.get("operation")?.as_str())
         .flatten();
-    let direct = matches!(
-        operation,
-        Some("jobs.cancel" | "jobs.artifact" | "session.status")
-    );
+    let direct = matches!(operation, Some("jobs.cancel" | "jobs.artifact" | "session.status"));
     if !direct && !matches!(request.api.as_str(), "agentic.observe" | "agentic.session") {
         return None;
     }
-    let project =
-        (!snapshot.project_path.is_empty()).then(|| PathBuf::from(&snapshot.project_path));
+    let project = (!snapshot.project_path.is_empty()).then(|| PathBuf::from(&snapshot.project_path));
     if let Some(target) = &request.target
         && let Err(error) = board.validate_target(project.as_deref(), target)
     {
         return Some(EditorHostResponse::error(EditorHostErrorKind::State, error));
     }
     Some(response(match request.api.as_str() {
-        "agentic.observe" => {
-            decode(request).and_then(|args| board.observe(args, project.as_deref()))
-        }
+        "agentic.observe" => decode(request).and_then(|args| board.observe(args, project.as_deref())),
         "agentic.session" => Ok(board.session(project)),
         _ => decode::<RunArguments>(request).and_then(|args| {
             let read_only = args.read_only;
@@ -62,13 +53,10 @@ pub(crate) fn answer_off_thread(
             match operation {
                 Some("jobs.cancel") if read_only => Err(jobs::read_only_refusal("jobs.cancel")),
                 Some("jobs.cancel") => jobs::cancel_call(board, call, project.as_deref()),
-                Some("session.status") => {
-                    Ok(already_over("session.status", board.status(snapshot)))
-                }
+                Some("session.status") => Ok(already_over("session.status", board.status(snapshot))),
                 _ => {
                     let artifact = call["artifact"].as_str().unwrap_or_default().to_owned();
-                    job_store::read_artifact(project.as_deref(), call)
-                        .map(|page| already_over(&artifact, page))
+                    job_store::read_artifact(project.as_deref(), call).map(|page| already_over(&artifact, page))
                 }
             }
         }),
@@ -91,8 +79,7 @@ pub(crate) fn dispatch(
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     let published = services.session().borrow().snapshot_handle().read();
-    if let Some(response) = answer_off_thread(&services.agentic_board, &published.snapshot, request)
-    {
+    if let Some(response) = answer_off_thread(&services.agentic_board, &published.snapshot, request) {
         return Some(response);
     }
     Some(response(match request.api.as_str() {
@@ -121,8 +108,7 @@ fn response(result: Result<Value, AgenticError>) -> EditorHostResponse {
             response
         }
         Err(error) => {
-            let mut response =
-                EditorHostResponse::error(EditorHostErrorKind::State, error.to_string());
+            let mut response = EditorHostResponse::error(EditorHostErrorKind::State, error.to_string());
             response.value = Some(EditorHostValue::from_json(json!({"error":error})));
             response
         }
@@ -134,11 +120,8 @@ struct ManagedTools;
 
 impl AgenticProvider for ManagedTools {
     fn call(&self, request: &AgenticRequest) -> Result<Value, AgenticError> {
-        crate::managed_editor::invoke_startup_json(
-            "InvokeStartupAgentic",
-            &json!(request).to_string(),
-        )
-        .map_err(|error| AgenticError::new("provider_failed", error.to_string()))
+        crate::managed_editor::invoke_startup_json("InvokeStartupAgentic", &json!(request).to_string())
+            .map_err(|error| AgenticError::new("provider_failed", error.to_string()))
     }
 }
 
@@ -177,10 +160,7 @@ fn descriptors(
                 || spec.binding.host().is_some()
                 || matches!(
                     spec.binding.live(),
-                    Some(
-                        routes::LiveRoute::ViewportRenderFrame
-                            | routes::LiveRoute::GameViewRenderFrame
-                    )
+                    Some(routes::LiveRoute::ViewportRenderFrame | routes::LiveRoute::GameViewRenderFrame)
                 )
         })
         .map(|spec| (route_descriptor(spec), None))
@@ -197,10 +177,7 @@ fn descriptors(
         tools.extend(declared.into_iter().map(|tool| (tool, Some(owner))));
     }
     tools.sort_by(|(a, _), (b, _)| a.name.cmp(&b.name));
-    if tools
-        .windows(2)
-        .any(|pair| pair[0].0.name == pair[1].0.name)
-    {
+    if tools.windows(2).any(|pair| pair[0].0.name == pair[1].0.name) {
         return Err(AgenticError::new(
             "duplicate_tool",
             "A loaded extension conflicts with another tool name",
@@ -212,22 +189,16 @@ fn descriptors(
 fn list(services: &EditorServices, args: ListArguments) -> Result<Value, AgenticError> {
     let limit = args.limit.unwrap_or(100);
     if !(1..=500).contains(&limit) {
-        return Err(AgenticError::new(
-            "invalid_arguments",
-            "limit must be 1–500",
-        ));
+        return Err(AgenticError::new("invalid_arguments", "limit must be 1–500"));
     }
     let tools = descriptors(services)?;
     let tools: Vec<_> = tools
         .into_iter()
         .filter(|(tool, _)| {
-            args.operation
-                .as_ref()
-                .is_none_or(|name| name == &tool.name)
+            args.operation.as_ref().is_none_or(|name| name == &tool.name)
                 && args.query.as_ref().is_none_or(|query| {
                     let query = query.to_lowercase();
-                    tool.name.to_lowercase().contains(&query)
-                        || tool.description.to_lowercase().contains(&query)
+                    tool.name.to_lowercase().contains(&query) || tool.description.to_lowercase().contains(&query)
                 })
         })
         .map(|(tool, _)| {
@@ -239,10 +210,7 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
         })
         .collect();
     if args.operation.is_some() && tools.is_empty() {
-        return Err(AgenticError::new(
-            "missing_tool",
-            "No matching operation is loaded",
-        ));
+        return Err(AgenticError::new("missing_tool", "No matching operation is loaded"));
     }
     let total = tools.len();
     let page: Vec<_> = tools.into_iter().skip(args.offset).take(limit).collect();
@@ -254,10 +222,7 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
 #[path = "tests/agentic/mod.rs"]
 mod tests;
 
-pub(crate) fn validate_target(
-    services: &EditorServices,
-    target: &SessionTarget,
-) -> Result<(), String> {
+pub(crate) fn validate_target(services: &EditorServices, target: &SessionTarget) -> Result<(), String> {
     services
         .agentic_board
         .validate_target(services.project_root().as_deref(), target)

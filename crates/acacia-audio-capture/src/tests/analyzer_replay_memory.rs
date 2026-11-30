@@ -51,8 +51,7 @@ fn analyzer_history_storage_follows_its_trace_without_callback_allocations() {
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     let mut registry = None;
     let operations = measure_memory_operations(|| {
-        registry =
-            Some(AnalyzerReplayRegistry::new(&commands, observations(), None, &memory).unwrap());
+        registry = Some(AnalyzerReplayRegistry::new(&commands, observations(), None, &memory).unwrap());
     });
     assert_eq!(
         memory.usage(None).reserved_bytes,
@@ -63,12 +62,10 @@ fn analyzer_history_storage_follows_its_trace_without_callback_allocations() {
     let failed = Arc::clone(&registry.failed);
     drop(registry);
     assert!(memory.usage(None).reserved_bytes > 0);
-    let mut recording = AnalyzerRecording::<RecordedAnalyzerDefinition>::new(
-        RecordedAnalyzerDefinition::Envelope {
-            options: Default::default(),
-            sample_rate: 48_000,
-        },
-    );
+    let mut recording = AnalyzerRecording::<RecordedAnalyzerDefinition>::new(RecordedAnalyzerDefinition::Envelope {
+        options: Default::default(),
+        sample_rate: 48_000,
+    });
     recording.replace_trace(Some(AnalyzerTrace::replay(7, Arc::clone(&trace))));
     let operations = measure_memory_operations(|| {
         assert!(!recording.observe(2, 2, 48_000, 0, false));
@@ -86,8 +83,7 @@ fn analyzer_history_storage_follows_its_trace_without_callback_allocations() {
 #[test]
 fn analyzer_preparation_budget_failure_preserves_the_recipe_for_retry() {
     let memory = AudioMemory::default();
-    let mut registry =
-        AnalyzerReplayRegistry::new(&commands(), observations(), None, &memory).unwrap();
+    let mut registry = AnalyzerReplayRegistry::new(&commands(), observations(), None, &memory).unwrap();
     let baseline = memory.usage(None).reserved_bytes;
     memory.set_limit(None, baseline).unwrap();
     assert!(matches!(
@@ -98,10 +94,7 @@ fn analyzer_preparation_budget_failure_preserves_the_recipe_for_retry() {
     assert!(registry.reader(7).is_none());
     memory.set_limit(None, u64::MAX).unwrap();
     let mut analyzer = registry.prepare(recorded()).unwrap();
-    assert!(matches!(
-        registry.reader(7),
-        Some(AnalyzerReader::Loudness(_))
-    ));
+    assert!(matches!(registry.reader(7), Some(AnalyzerReader::Loudness(_))));
     assert!(registry.prepare(recorded()).is_err());
     drop(registry);
     assert!(memory.usage(None).reserved_bytes > 0);

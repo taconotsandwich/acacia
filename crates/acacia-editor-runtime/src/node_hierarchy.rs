@@ -60,9 +60,7 @@ fn selected_roots(world: &World, ids: &[Uuid]) -> Result<Vec<Entity>, PlayError>
 }
 
 fn identify_subtree(world: &mut World, root: Entity) -> Uuid {
-    let id = world
-        .get_entity_id(root)
-        .unwrap_or_else(|| world.assign_id(root));
+    let id = world.get_entity_id(root).unwrap_or_else(|| world.assign_id(root));
     let mut pending = vec![root];
     while let Some(entity) = pending.pop() {
         if world.get_entity_id(entity).is_none() {

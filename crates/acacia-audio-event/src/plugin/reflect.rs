@@ -42,11 +42,7 @@ fn read_reflect_document(
     let (Some(mut audio), Some(assets)) = (audio, assets) else {
         return;
     };
-    let ReflectDocument {
-        key,
-        handle,
-        applied,
-    } = &mut *document;
+    let ReflectDocument { key, handle, applied } = &mut *document;
     if let Some(id) = assets.key_to_id(key)
         && handle.as_ref().map(Handle::id) != Some(id)
     {
@@ -81,10 +77,7 @@ fn read_reflect_document(
     let Some(value) = handle.get() else {
         return;
     };
-    if applied
-        .as_ref()
-        .is_some_and(|last| Arc::ptr_eq(last, &value))
-    {
+    if applied.as_ref().is_some_and(|last| Arc::ptr_eq(last, &value)) {
         return;
     }
     match audio.set_reflection_settings(*value) {

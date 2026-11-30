@@ -13,11 +13,7 @@ const READ: i32 = 1;
 fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
     let (assembly_dll, _) = build_and_get_paths();
     let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
-    let probe = ProbeExports::resolve(
-        shared_host().runtime(),
-        &assembly_dll,
-        "TerrainPhysicsProbe",
-    );
+    let probe = ProbeExports::resolve(shared_host().runtime(), &assembly_dll, "TerrainPhysicsProbe");
     // Values unlike the managed defaults (1, 0, all layers, all layers) and
     // exact as `f32`, so the probe can report the masks in its float buffer.
     let data = TerrainData {

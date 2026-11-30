@@ -40,11 +40,7 @@ pub fn asset(id: &str) -> Result<Option<AssetInfo>, String> {
 
 /// The asset imported from the project-relative `path`, if there is one.
 pub fn asset_at_path(path: &str) -> Result<Option<AssetInfo>, String> {
-    invoke(
-        api::ASSETS_EDITOR_ASSETS_GET_ASSET_AT_PATH,
-        json!({ "path": path }),
-    )
-    .map(asset_reply)
+    invoke(api::ASSETS_EDITOR_ASSETS_GET_ASSET_AT_PATH, json!({ "path": path })).map(asset_reply)
 }
 
 /// The assets anywhere under the project folder `folder`.
@@ -102,11 +98,7 @@ pub enum FieldEdit {
     /// Remove the element at `index` from the array at `path`.
     Remove { path: String, index: usize },
     /// Move an element of the array at `path` from `index` to `to`.
-    Move {
-        path: String,
-        index: usize,
-        to: usize,
-    },
+    Move { path: String, index: usize, to: usize },
 }
 
 impl FieldEdit {
@@ -133,12 +125,7 @@ impl FieldEdit {
 
 /// Apply `edits` to the settings of `category` as one undo step, refused
 /// unless the file still holds `revision`.
-pub fn edit_settings(
-    category: &str,
-    revision: &str,
-    label: &str,
-    edits: &[FieldEdit],
-) -> Result<(), String> {
+pub fn edit_settings(category: &str, revision: &str, label: &str, edits: &[FieldEdit]) -> Result<(), String> {
     let edits: Vec<Value> = edits.iter().map(FieldEdit::to_route).collect();
     invoke(
         api::SETTINGS_SETTINGS_PAGE_EDIT_FIELDS,
@@ -178,11 +165,7 @@ impl UndoGroup {
 
     fn finish(&mut self) -> Result<(), String> {
         match self.id.take() {
-            Some(id) => invoke(
-                api::UNDO_EDITOR_UNDO_END_OPERATION_SCOPE,
-                json!({ "id": id }),
-            )
-            .map(|_| ()),
+            Some(id) => invoke(api::UNDO_EDITOR_UNDO_END_OPERATION_SCOPE, json!({ "id": id })).map(|_| ()),
             None => Ok(()),
         }
     }

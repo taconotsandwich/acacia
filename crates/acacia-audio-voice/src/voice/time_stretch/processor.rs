@@ -87,19 +87,14 @@ impl PreparedTimeStretch {
         let Some(&start) = self.positions.get(index) else {
             return self.next_position;
         };
-        let end = self
-            .positions
-            .get(index + 1)
-            .copied()
-            .unwrap_or(self.next_position);
+        let end = self.positions.get(index + 1).copied().unwrap_or(self.next_position);
         start + (end - start) * frame.fract()
     }
 
     pub fn discard(&mut self, frames: usize) {
         let frames = frames.min(self.positions.len());
         self.samples.copy_within(frames * self.channels.., 0);
-        self.samples
-            .truncate(self.samples.len() - frames * self.channels);
+        self.samples.truncate(self.samples.len() - frames * self.channels);
         self.positions.copy_within(frames.., 0);
         self.positions.truncate(self.positions.len() - frames);
     }
@@ -120,20 +115,15 @@ impl PreparedTimeStretch {
         );
         while self.positions.len() < frames && !self.ended {
             if let Some(position) = self.core.pop(frame) {
-                if self
-                    .source_end
-                    .is_some_and(|end| position.frame >= end as f64)
-                {
+                if self.source_end.is_some_and(|end| position.frame >= end as f64) {
                     self.ended = true;
                     break;
                 }
                 self.samples.extend_from_slice(frame);
                 self.positions.push(position.frame);
-                self.next_position = self
-                    .source_end
-                    .map_or(position.frame + position.step, |end| {
-                        (position.frame + position.step).min(end as f64)
-                    });
+                self.next_position = self.source_end.map_or(position.frame + position.step, |end| {
+                    (position.frame + position.step).min(end as f64)
+                });
                 continue;
             }
 
@@ -184,16 +174,10 @@ impl PreparedTimeStretchInternal for PreparedTimeStretch {
         if !(1..=acacia_audio_core::MAX_AUDIO_CHANNELS).contains(&channels) || sample_rate == 0 {
             return Err(AudioError::InvalidClipMetadata);
         }
-        let bytes =
-            size_of::<Self>() + PCM_CAPACITY * (channels * size_of::<f32>() + size_of::<f64>());
+        let bytes = size_of::<Self>() + PCM_CAPACITY * (channels * size_of::<f32>() + size_of::<f64>());
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         let mapping = SourceMap::new(memory)?;
-        let core = TimePitchProcessor::new(
-            channels,
-            sample_rate,
-            options.quality.window_frames(),
-            memory,
-        )?;
+        let core = TimePitchProcessor::new(channels, sample_rate, options.quality.window_frames(), memory)?;
         Ok(Box::new(Self {
             options,
             channels,

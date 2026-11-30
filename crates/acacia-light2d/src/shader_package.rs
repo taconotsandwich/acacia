@@ -9,11 +9,7 @@ pub(crate) fn fixed(world: &World, name: &str) -> Option<ShaderArtifactPackage> 
 }
 
 /// The baked package of `name` compiled with `defines`.
-pub(crate) fn variant(
-    world: &World,
-    name: &str,
-    defines: BTreeSet<String>,
-) -> Option<ShaderArtifactPackage> {
+pub(crate) fn variant(world: &World, name: &str, defines: BTreeSet<String>) -> Option<ShaderArtifactPackage> {
     world
         .get_resource::<ShaderVariantCache>()?
         .library()

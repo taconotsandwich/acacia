@@ -57,10 +57,7 @@ fn outlines_bind_every_reviewed_case_to_an_exact_execution_identity() {
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>(),
-        [
-            "runtime-outline-001[first-case]",
-            "runtime-outline-001[second-case]"
-        ]
+        ["runtime-outline-001[first-case]", "runtime-outline-001[second-case]"]
     );
     let partition = ExecutionPartition::from_metadata(
         &metadata,
@@ -73,18 +70,14 @@ fn outlines_bind_every_reviewed_case_to_an_exact_execution_identity() {
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>(),
-        [
-            "runtime-outline-001[first-case]",
-            "runtime-outline-001[second-case]"
-        ]
+        ["runtime-outline-001[first-case]", "runtime-outline-001[second-case]"]
     );
 }
 
 #[test]
 fn execution_partition_rejects_duplicate_case_inventory_even_after_schema_review() {
     let mut metadata = validate_feature_schema(&[ordinary_feature()]).unwrap();
-    let repeated =
-        ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse("repeated-case").unwrap(), 1).unwrap();
+    let repeated = ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse("repeated-case").unwrap(), 1).unwrap();
     metadata[0].cases = vec![repeated.clone(), repeated];
     let error = ExecutionPartition::from_metadata(
         &metadata,
@@ -135,12 +128,7 @@ fn outline_case_ordinals_do_not_infer_missing_table_source_positions() {
     )
     .unwrap();
     feature.path = Some(PathBuf::from("missing-table-position.feature"));
-    feature.scenarios[0].examples[0]
-        .table
-        .as_mut()
-        .unwrap()
-        .position
-        .line = 0;
+    feature.scenarios[0].examples[0].table.as_mut().unwrap().position.line = 0;
 
     let metadata = validate_feature_schema(&[feature]).unwrap();
 
@@ -163,10 +151,7 @@ fn schema_review_rejects_unresolved_outline_placeholders_before_execution() {
     let error = validate_feature_schema(&[feature]).unwrap_err();
     let display = error.to_string();
 
-    assert!(
-        display.contains("scenario examples cannot be expanded"),
-        "{display}"
-    );
+    assert!(display.contains("scenario examples cannot be expanded"), "{display}");
     assert!(display.contains("missing"), "{display}");
     assert_eq!(
         error
@@ -180,8 +165,7 @@ fn schema_review_rejects_unresolved_outline_placeholders_before_execution() {
 
 #[test]
 fn schema_requires_canonical_scenario_keywords_and_examples_pairing() {
-    let with_examples =
-        "\n\n    Examples:\n      | case_id | action |\n      | first-case | an action |\n";
+    let with_examples = "\n\n    Examples:\n      | case_id | action |\n      | first-case | an action |\n";
     let scenario_with_examples = Feature::parse(
         format!(
             "Feature: Outline\n\n  {TAGS}\n  Scenario: Contract scenario\n    Given a setup\n    \
@@ -193,10 +177,7 @@ fn schema_requires_canonical_scenario_keywords_and_examples_pairing() {
     let error = validate_feature_schema(&[scenario_with_examples])
         .unwrap_err()
         .to_string();
-    assert!(
-        error.contains("`Scenario` must not declare Examples"),
-        "{error}"
-    );
+    assert!(error.contains("`Scenario` must not declare Examples"), "{error}");
 
     let outline_without_examples = Feature::parse(
         format!(
@@ -224,10 +205,7 @@ fn schema_requires_canonical_scenario_keywords_and_examples_pairing() {
         )
         .unwrap();
         let error = validate_feature_schema(&[feature]).unwrap_err().to_string();
-        assert!(
-            error.contains("noncanonical scenario keyword"),
-            "{keyword}: {error}"
-        );
+        assert!(error.contains("noncanonical scenario keyword"), "{keyword}: {error}");
         assert!(error.contains(keyword), "{keyword}: {error}");
     }
 }

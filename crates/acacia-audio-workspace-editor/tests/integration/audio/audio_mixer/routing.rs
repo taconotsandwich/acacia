@@ -57,11 +57,7 @@ fn rendered(text: &str) -> f32 {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_resource(config);
     app.add_plugin(AudioPlugin::without_output());
-    let bus = app
-        .world
-        .resource::<AudioMixer>()
-        .find_bus("Stems")
-        .unwrap();
+    let bus = app.world.resource::<AudioMixer>().find_bus("Stems").unwrap();
     let samples: Arc<[f32]> = vec![AMPLITUDE; FRAMES].into();
     let clip = AudioClip::buffered(samples, 1_000, 1, FRAMES as u64, FRAMES as f64 / 1_000.0);
     let state = app.world.resource_mut::<AudioState>();
@@ -107,9 +103,7 @@ fn invalid_routing_is_shown_and_refused_and_never_reaches_the_file() {
 
     editor.type_into("mixer-route-bus", "Return");
     editor.type_into("mixer-route-parent", "Music");
-    editor.settle("the check accepts it", |editor| {
-        editor.shown(CHECK).contains("valid")
-    });
+    editor.settle("the check accepts it", |editor| editor.shown(CHECK).contains("valid"));
     editor.click("mixer-route-set-parent");
     editor.settle("the tree moves the bus", |editor| {
         editor.shown(PAGE).contains("    Return")
@@ -147,28 +141,19 @@ fn a_send_saves_reopens_and_renders_with_its_tap_and_one_undo_takes_it_back() {
     });
     assert_eq!(editor.disk(MIXER_PATH), post_fader);
     editor.click(REDO);
-    editor.settle("redo gives it again", |editor| {
-        editor.shown(SENDS).contains("PreFader")
-    });
+    editor.settle("redo gives it again", |editor| editor.shown(SENDS).contains("PreFader"));
     assert_eq!(editor.disk(MIXER_PATH), pre_fader);
     editor.stop();
 
     let saved: &'static str = Box::leak(pre_fader.clone().into_boxed_str());
     let reopened = routing_page(saved);
-    assert!(
-        reopened
-            .shown(SENDS)
-            .contains("Stems -> Return at 0.5 PreFader")
-    );
+    assert!(reopened.shown(SENDS).contains("Stems -> Return at 0.5 PreFader"));
     reopened.stop();
 
     // Stems is at half gain. A post-fader send hears the fader, a pre-fader
     // send does not.
     let close = |actual: f32, expected: f32| {
-        assert!(
-            (actual - expected).abs() < 0.001,
-            "{actual} is not {expected}"
-        );
+        assert!((actual - expected).abs() < 0.001, "{actual} is not {expected}");
     };
     close(rendered(MIXER), 0.125);
     close(rendered(&post_fader), 0.125 + 0.0625);
@@ -204,9 +189,7 @@ fn sidechain_and_vca_edits_write_and_clear_their_keys() {
 
     editor.type_into("mixer-route-vca", "");
     editor.click("mixer-route-set-vca");
-    editor.settle("the bus leaves", |editor| {
-        !editor.shown(PAGE).contains("[VCA")
-    });
+    editor.settle("the bus leaves", |editor| !editor.shown(PAGE).contains("[VCA"));
     assert!(!editor.disk(MIXER_PATH).contains("vca = "));
 
     editor.type_into("mixer-route-bus", "Music");
@@ -249,10 +232,7 @@ fn removing_a_bus_shows_what_it_takes_before_it_goes() {
     });
     let shown = editor.shown(REMOVAL);
     assert!(shown.contains("the parent of 'Stems'"), "{shown}");
-    assert!(
-        shown.contains("underwater.acaciadata sets its volume"),
-        "{shown}"
-    );
+    assert!(shown.contains("underwater.acaciadata sets its volume"), "{shown}");
     assert_eq!(editor.disk(MIXER_PATH), MIXER, "showing changes nothing");
 
     editor.click("mixer-route-remove");
@@ -267,17 +247,11 @@ fn removing_a_bus_shows_what_it_takes_before_it_goes() {
         editor.shown(REMOVAL).contains("Its id 3 is retired")
     });
     editor.click("mixer-route-remove");
-    editor.settle("the bus goes", |editor| {
-        !editor.shown(PAGE).contains("Return")
-    });
+    editor.settle("the bus goes", |editor| !editor.shown(PAGE).contains("Return"));
     let removed = editor.disk(MIXER_PATH);
     assert!(removed.contains("[[retired_buses]]"), "{removed}");
     assert!(removed.contains("id = 3"), "{removed}");
-    assert!(
-        editor
-            .shown("mixer-routing-retired")
-            .contains("id 3 Return -> Master")
-    );
+    assert!(editor.shown("mixer-routing-retired").contains("id 3 Return -> Master"));
     load_mixer(&removed).unwrap();
     editor.stop();
 }

@@ -26,17 +26,7 @@ mod sealed {
 /// Sealed: the evaluator, the GPU encoding and the parameter bindings are
 /// written for exactly these.
 pub trait ValueType:
-    sealed::Sealed
-    + Copy
-    + Default
-    + fmt::Debug
-    + PartialEq
-    + Lerp
-    + Serialize
-    + DeserializeOwned
-    + Send
-    + Sync
-    + 'static
+    sealed::Sealed + Copy + Default + fmt::Debug + PartialEq + Lerp + Serialize + DeserializeOwned + Send + Sync + 'static
 {
     /// Number of `f32` components.
     const COMPONENTS: usize;
@@ -243,10 +233,7 @@ impl<T: ValueType> ParticleValue<T> {
 
     /// A curve with a multiplier of `1`.
     pub fn curve(curve: Curve<T>) -> Self {
-        Self::Curve {
-            curve,
-            multiplier: 1.0,
-        }
+        Self::Curve { curve, multiplier: 1.0 }
     }
 
     /// A uniform random blend between two curves, with a multiplier of `1`.
@@ -302,9 +289,9 @@ impl<T: ValueType> ParticleValue<T> {
             Self::Binding { .. } | Self::Expression { .. } => {}
         }
         match self {
-            Self::Curve { multiplier, .. }
-            | Self::RangeCurve { multiplier, .. }
-            | Self::Binding { multiplier, .. } => out.push(*multiplier),
+            Self::Curve { multiplier, .. } | Self::RangeCurve { multiplier, .. } | Self::Binding { multiplier, .. } => {
+                out.push(*multiplier)
+            }
             _ => {}
         }
         out
@@ -364,13 +351,7 @@ impl<T: ValueType> From<TaggedValue<T>> for ParticleValue<T> {
                 multiplier,
                 random,
             },
-            TaggedValue::Binding {
-                parameter,
-                multiplier,
-            } => Self::Binding {
-                parameter,
-                multiplier,
-            },
+            TaggedValue::Binding { parameter, multiplier } => Self::Binding { parameter, multiplier },
             TaggedValue::Expression { source } => Self::Expression { source },
         }
     }
@@ -426,13 +407,7 @@ impl<T: ValueType> Serialize for ParticleValue<T> {
                 multiplier,
                 random,
             },
-            Self::Binding {
-                parameter,
-                multiplier,
-            } => TaggedValueRef::Binding {
-                parameter,
-                multiplier,
-            },
+            Self::Binding { parameter, multiplier } => TaggedValueRef::Binding { parameter, multiplier },
             Self::Expression { source } => TaggedValueRef::Expression { source },
         };
         tagged.serialize(serializer)

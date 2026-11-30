@@ -43,14 +43,9 @@ pub extern "C" fn acacia_behavior_tick(
     delta_time: f32,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        |vm| vm.begin_tick(delta_time),
-    )
+    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+        vm.begin_tick(delta_time)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -63,14 +58,9 @@ pub extern "C" fn acacia_behavior_resume_condition(
     value: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        |vm| vm.submit(LeafResult::Condition(value != 0)),
-    )
+    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+        vm.submit(LeafResult::Condition(value != 0))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -92,14 +82,9 @@ pub extern "C" fn acacia_behavior_resume_task(
             return StatusCode::InvalidArgument;
         }
     };
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        |vm| vm.submit(LeafResult::Task(status)),
-    )
+    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+        vm.submit(LeafResult::Task(status))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -111,14 +96,9 @@ pub extern "C" fn acacia_behavior_resume_action(
     handle: u64,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        |vm| vm.submit(LeafResult::Action),
-    )
+    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+        vm.submit(LeafResult::Action)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -149,9 +129,7 @@ pub extern "C" fn acacia_behavior_cancel(
     handle: u64,
 ) -> StatusCode {
     let owner = owner(entity, script_type_id, attachment_identity);
-    match with_instance_mut(owner, handle, |vm| {
-        vm.cancel_operation().map_err(map_vm_error)
-    }) {
+    match with_instance_mut(owner, handle, |vm| vm.cancel_operation().map_err(map_vm_error)) {
         Ok(()) => StatusCode::Ok,
         Err(status) => status,
     }
@@ -194,14 +172,9 @@ pub extern "C" fn acacia_behavior_stop(
             return StatusCode::InvalidArgument;
         }
     };
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        |vm| vm.begin_stop(cause),
-    )
+    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+        vm.begin_stop(cause)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -249,14 +222,9 @@ pub unsafe extern "C" fn acacia_behavior_force_state(
         Ok(state) => state,
         Err(err) => return report("state_ptr", err),
     };
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        |vm| vm.begin_force_state(region, state),
-    )
+    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+        vm.begin_force_state(region, state)
+    })
 }
 
 /// # Safety
@@ -283,12 +251,7 @@ pub unsafe extern "C" fn acacia_behavior_swap(
         Ok(graph) => graph,
         Err(status) => return status,
     };
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        |vm| vm.begin_swap(graph, preserve_state != 0),
-    )
+    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+        vm.begin_swap(graph, preserve_state != 0)
+    })
 }

@@ -7,7 +7,11 @@ use std::{
 
 fn project() -> tempfile::TempDir {
     let directory = tempfile::tempdir().unwrap();
-    std::fs::write(directory.path().join("acacia.toml"), "[project]\nname = \"managed-tests\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n").unwrap();
+    std::fs::write(
+        directory.path().join("acacia.toml"),
+        "[project]\nname = \"managed-tests\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
     directory
 }
 
@@ -48,20 +52,13 @@ fn cancellation_preserves_the_previous_managed_payload_before_setup() {
         std::fs::create_dir_all(&output).unwrap();
         let previous = output.join("Game.dll");
         std::fs::write(&previous, "previous complete assembly").unwrap();
-        let failure = compile_managed_project_tests(
-            directory.path(),
-            &Arc::new(AtomicBool::new(canceled)),
-            deadline,
-        )
-        .unwrap_err();
+        let failure = compile_managed_project_tests(directory.path(), &Arc::new(AtomicBool::new(canceled)), deadline)
+            .unwrap_err();
         let CliError::Process(failure) = failure else {
             panic!("lost build cancellation kind");
         };
         assert_eq!(failure.kind, expected);
         assert!(failure.cleanup_complete);
-        assert_eq!(
-            std::fs::read_to_string(previous).unwrap(),
-            "previous complete assembly"
-        );
+        assert_eq!(std::fs::read_to_string(previous).unwrap(), "previous complete assembly");
     }
 }

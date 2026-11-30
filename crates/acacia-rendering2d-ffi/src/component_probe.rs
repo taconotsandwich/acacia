@@ -29,18 +29,12 @@ pub(crate) fn exists(
                 .then(|| overlay_get_sprite_renderer(entity))
                 .flatten()
                 .and_then(|pending| pending.present)
-                .unwrap_or_else(|| {
-                    world
-                        .get_component::<acacia_render2d::SpriteRenderer>(entity)
-                        .is_some()
-                })
+                .unwrap_or_else(|| world.get_component::<acacia_render2d::SpriteRenderer>(entity).is_some())
         }),
         34 => component_exists!(
             34,
             acacia_render2d::Camera2D,
-            world
-                .get_component::<acacia_render2d::Camera2D>(entity)
-                .is_some()
+            world.get_component::<acacia_render2d::Camera2D>(entity).is_some()
         ),
         _ => None,
     }

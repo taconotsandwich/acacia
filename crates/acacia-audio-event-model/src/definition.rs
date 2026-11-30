@@ -15,9 +15,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::error::AudioError;
 use acacia_audio_core::validation::nested_field;
 use acacia_audio_mixer::event::automation::Automation;
-use acacia_audio_mixer::{
-    event::parameter::BuiltinParameter, event::parameter::ParameterDefinition,
-};
+use acacia_audio_mixer::{event::parameter::BuiltinParameter, event::parameter::ParameterDefinition};
 
 /// Which playing instance yields when an event is at `max_instances`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,8 +177,8 @@ impl AudioEventDefinition {
 
     /// Decode the binary value form and validate it.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let definition: Self = acacia_binary::from_value(value)
-            .map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
+        let definition: Self =
+            acacia_binary::from_value(value).map_err(|error| AudioError::InvalidEvent(error.to_string()))?;
         definition.validate()?;
         Ok(definition)
     }
@@ -207,14 +205,10 @@ impl AudioEventDefinition {
             }
         }
         if self.name.is_empty() {
-            return Err(AudioError::InvalidEvent(
-                "name: must not be empty".to_string(),
-            ));
+            return Err(AudioError::InvalidEvent("name: must not be empty".to_string()));
         }
         if self.bus.is_empty() {
-            return Err(AudioError::InvalidEvent(
-                "bus: must not be empty".to_string(),
-            ));
+            return Err(AudioError::InvalidEvent("bus: must not be empty".to_string()));
         }
         if self.max_instances == 0 {
             return Err(AudioError::InvalidEvent(
@@ -238,8 +232,7 @@ impl AudioEventDefinition {
         self.validate_parameters()?;
         nested_field(
             "instrument",
-            self.instrument
-                .validate_parameter_references(&self.parameters),
+            self.instrument.validate_parameter_references(&self.parameters),
         )?;
         self.validate_automation()?;
         if self.modulators.len() > acacia_audio_voice::voice::modulation::MAX_MODULATORS {
@@ -254,9 +247,10 @@ impl AudioEventDefinition {
                 kind: acacia_audio_effects::dsp::DspEffectKind::Custom,
                 ..
             } = modulator.target
-                && self.effects.get(slot).is_none_or(|effect| {
-                    effect.effect.kind() != acacia_audio_effects::dsp::DspEffectKind::Custom
-                })
+                && self
+                    .effects
+                    .get(slot)
+                    .is_none_or(|effect| effect.effect.kind() != acacia_audio_effects::dsp::DspEffectKind::Custom)
             {
                 return Err(AudioError::InvalidEvent(format!(
                     "modulators[{index}]: custom modulation requires a registered effect in its target slot"
@@ -303,8 +297,7 @@ impl AudioEventDefinition {
     /// An event parameter may shadow a built-in name.
     fn validate_automation(&self) -> Result<(), AudioError> {
         for (index, automation) in self.automation.iter().enumerate() {
-            if automation.target
-                == acacia_audio_mixer::event::automation::AutomationTarget::Transposition
+            if automation.target == acacia_audio_mixer::event::automation::AutomationTarget::Transposition
                 && !self.instrument.has_audio()
             {
                 return Err(AudioError::InvalidEvent(format!(
@@ -312,15 +305,9 @@ impl AudioEventDefinition {
                 )));
             }
             let name = automation.parameter.as_str();
-            let defined = self
-                .parameters
-                .iter()
-                .find(|parameter| parameter.name == name);
+            let defined = self.parameters.iter().find(|parameter| parameter.name == name);
             if defined.is_none() && BuiltinParameter::from_name(name).is_err() {
-                let builtins: Vec<&str> = BuiltinParameter::ALL
-                    .into_iter()
-                    .map(BuiltinParameter::name)
-                    .collect();
+                let builtins: Vec<&str> = BuiltinParameter::ALL.into_iter().map(BuiltinParameter::name).collect();
                 return Err(AudioError::InvalidEvent(format!(
                     "automation[{index}].parameter: unknown parameter '{name}'; it is neither \
                      defined by the event nor one of the built-ins {builtins:?}"
@@ -338,9 +325,7 @@ impl AudioEventDefinition {
 }
 
 /// Wrap serde's own error so an unknown `type` tag names the field.
-fn deserialize_instrument<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Instrument, D::Error> {
+fn deserialize_instrument<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Instrument, D::Error> {
     Instrument::deserialize(deserializer).map_err(|error| {
         let error = error.to_string();
         let field = if error.contains("variant") || error.contains("`type`") {
@@ -357,14 +342,9 @@ pub struct AudioEventLoader;
 impl AssetLoader for AudioEventLoader {
     type Asset = AudioEventDefinition;
 
-    fn load(
-        &self,
-        bytes: &[u8],
-        _ctx: &mut LoadContext,
-    ) -> Result<AudioEventDefinition, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AudioEventDefinition, AssetError> {
         let value = binary_value::decode(bytes)?;
-        AudioEventDefinition::from_value(value)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))
+        AudioEventDefinition::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {
@@ -380,8 +360,7 @@ pub trait AudioEventDefinitionInternal: Sized {
     fn initial_sends(
         &self,
     ) -> Result<
-        [Option<acacia_audio_voice::voice::routing::VoiceSend>;
-            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
         AudioError,
     >;
 }
@@ -390,8 +369,7 @@ impl AudioEventDefinitionInternal for AudioEventDefinition {
     fn initial_sends(
         &self,
     ) -> Result<
-        [Option<acacia_audio_voice::voice::routing::VoiceSend>;
-            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
         AudioError,
     > {
         use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, update_send};

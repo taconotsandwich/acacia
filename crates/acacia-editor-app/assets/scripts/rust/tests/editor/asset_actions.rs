@@ -6,23 +6,13 @@ pub(super) fn context(app: &mut App, entity: acacia_core::Entity, asset: Option<
     let rect = asset_browser::rect(
         app,
         entity,
-        if asset.is_some() {
-            "asset-entry"
-        } else {
-            "asset-scroll"
-        },
+        if asset.is_some() { "asset-entry" } else { "asset-scroll" },
         key.as_deref(),
     );
     let point = if asset.is_some() {
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     } else {
-        [
-            rect.x + rect.width.get() - 20.0,
-            rect.y + rect.height.get() - 15.0,
-        ]
+        [rect.x + rect.width.get() - 20.0, rect.y + rect.height.get() - 15.0]
     };
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
@@ -93,11 +83,11 @@ fn native_asset_menu_forwards_file_requests_and_respects_modal_ownership() {
         .take_context_requests()
         .pop()
         .unwrap();
-    assert!(app.world.resource_mut::<WindowMenus>().finish_context(
-        request.window,
-        request.id,
-        Ok(None)
-    ));
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .finish_context(request.window, request.id, Ok(None))
+    );
     run_until_idle(&mut app);
     assert!(source.exists());
     assert!(app.world.resource::<EditorPlatform>().requests.is_empty());
@@ -131,50 +121,19 @@ fn background_context_reuses_creation_commands_and_density_state() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     let count = thread.handle().read().snapshot.assets.len();
     context(&mut app, entity, None);
-    command(
-        &mut app,
-        entity,
-        "asset-context",
-        "submenu:asset-context-create",
-    );
-    command(
-        &mut app,
-        entity,
-        "asset-context-create",
-        "asset:ui-document",
-    );
+    command(&mut app, entity, "asset-context", "submenu:asset-context-create");
+    command(&mut app, entity, "asset-context-create", "asset:ui-document");
     // Messages are served in order: once this answers, the creation ran.
     thread.handle().with_session(|_| ()).unwrap();
     assert!(thread.handle().read().snapshot.assets.len() > count);
     context(&mut app, entity, None);
-    command(
-        &mut app,
-        entity,
-        "asset-context",
-        "submenu:asset-context-view",
-    );
+    command(&mut app, entity, "asset-context", "submenu:asset-context-view");
     command(&mut app, entity, "asset-context-view", "asset-list");
-    assert!(
-        thread
-            .handle()
-            .read()
-            .snapshot
-            .presentation
-            .assets
-            .is_list()
-    );
+    assert!(thread.handle().read().snapshot.presentation.assets.is_list());
     context(&mut app, entity, None);
-    command(
-        &mut app,
-        entity,
-        "asset-context",
-        "submenu:asset-context-view",
-    );
+    command(&mut app, entity, "asset-context", "submenu:asset-context-view");
     command(&mut app, entity, "asset-context-view", "asset-grid");
-    assert_eq!(
-        thread.handle().read().snapshot.presentation.assets.zoom(),
-        1.0
-    );
+    assert_eq!(thread.handle().read().snapshot.presentation.assets.zoom(), 1.0);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -185,12 +144,7 @@ fn creating_an_asset_keeps_the_window_drawing_while_the_session_imports_it() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     let handle = thread.handle();
     context(&mut app, entity, None);
-    command(
-        &mut app,
-        entity,
-        "asset-context",
-        "submenu:asset-context-create",
-    );
+    command(&mut app, entity, "asset-context", "submenu:asset-context-create");
     let (release, held) = std::sync::mpsc::channel::<()>();
     let (entered, busy) = std::sync::mpsc::channel();
     let released = std::sync::Arc::new(AtomicBool::new(false));
@@ -206,10 +160,7 @@ fn creating_an_asset_keeps_the_window_drawing_while_the_session_imports_it() {
     let watchdog = {
         let released = released.clone();
         std::thread::spawn(move || {
-            if stopped
-                .recv_timeout(std::time::Duration::from_secs(20))
-                .is_err()
-            {
+            if stopped.recv_timeout(std::time::Duration::from_secs(20)).is_err() {
                 released.store(true, Ordering::SeqCst);
             }
             let _ = release.send(());
@@ -220,10 +171,7 @@ fn creating_an_asset_keeps_the_window_drawing_while_the_session_imports_it() {
     let waited = released.load(Ordering::SeqCst);
     let _ = stop.send(());
     watchdog.join().unwrap();
-    assert!(
-        !waited,
-        "the window drew its frames while the session was busy"
-    );
+    assert!(!waited, "the window drew its frames while the session was busy");
     handle.with_session(|_| ()).unwrap();
     run_until_idle(&mut app);
     let snapshot = handle.read().snapshot;
@@ -233,8 +181,7 @@ fn creating_an_asset_keeps_the_window_drawing_while_the_session_imports_it() {
         .find(|asset| asset.id == snapshot.selected_asset_id)
         .unwrap();
     assert!(
-        selected.path.starts_with("assets/materials/Material")
-            && selected.path.ends_with(".acaciadata"),
+        selected.path.starts_with("assets/materials/Material") && selected.path.ends_with(".acaciadata"),
         "{}",
         selected.path
     );
@@ -252,12 +199,7 @@ fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
     let handle = thread.handle();
     let before = handle.read().snapshot.selected_asset_id.clone();
     context(&mut app, entity, None);
-    command(
-        &mut app,
-        entity,
-        "asset-context",
-        "submenu:asset-context-create",
-    );
+    command(&mut app, entity, "asset-context", "submenu:asset-context-create");
     command(&mut app, entity, "asset-context-create", "asset:material");
     handle.with_session(|_| ()).unwrap();
     run_until_idle(&mut app);
@@ -269,22 +211,13 @@ fn undoing_a_created_assets_selection_clears_its_tile_and_offers_redo() {
         .unwrap()
         .clone();
     let key = format!("asset:{}", created.id);
-    assert_eq!(
-        snapshot.undo_label,
-        format!("Select asset {}", created.name)
-    );
-    assert_eq!(
-        menu_items::row_text(&app, entity, "assets", &key, "class"),
-        "selected"
-    );
+    assert_eq!(snapshot.undo_label, format!("Select asset {}", created.name));
+    assert_eq!(menu_items::row_text(&app, entity, "assets", &key, "class"), "selected");
     handle.command(|session| session.undo()).unwrap();
     run_until_idle(&mut app);
     let snapshot = handle.read().snapshot;
     assert_eq!(snapshot.selected_asset_id, before);
-    assert_eq!(
-        menu_items::row_text(&app, entity, "assets", &key, "class"),
-        ""
-    );
+    assert_eq!(menu_items::row_text(&app, entity, "assets", &key, "class"), "");
     assert!(snapshot.can_redo, "the undone selection is there to redo");
     handle.command(|session| session.redo()).unwrap();
     run_until_idle(&mut app);
@@ -306,18 +239,8 @@ fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another
     for (key, expected_reveal) in [("asset-open", false), ("asset-reveal", true)] {
         context(&mut app, entity, Some(&asset.id));
         command(&mut app, entity, "asset-context", key);
-        let request = app
-            .world
-            .resource_mut::<EditorPlatform>()
-            .requests
-            .pop()
-            .unwrap();
-        let PlatformRequest::AssetSource {
-            relative,
-            path,
-            reveal,
-        } = request
-        else {
+        let request = app.world.resource_mut::<EditorPlatform>().requests.pop().unwrap();
+        let PlatformRequest::AssetSource { relative, path, reveal } = request else {
             panic!("asset source request")
         };
         assert_eq!(relative, asset.path);
@@ -326,12 +249,7 @@ fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another
     }
     context(&mut app, entity, Some(&asset.id));
     command(&mut app, entity, "asset-context", "asset-move");
-    let request = app
-        .world
-        .resource_mut::<EditorPlatform>()
-        .requests
-        .pop()
-        .unwrap();
+    let request = app.world.resource_mut::<EditorPlatform>().requests.pop().unwrap();
     let PlatformRequest::MoveAsset(selection) = request else {
         panic!("move request")
     };
@@ -388,27 +306,13 @@ fn an_item_clicked_while_a_sibling_submenu_is_open_runs() {
     let handle = thread.handle();
     let count = handle.read().snapshot.assets.len();
     context(&mut app, entity, None);
-    command(
-        &mut app,
-        entity,
-        "asset-context",
-        "submenu:asset-context-create",
-    );
-    command(
-        &mut app,
-        entity,
-        "asset-context-create",
-        "submenu:asset-context-data",
-    );
+    command(&mut app, entity, "asset-context", "submenu:asset-context-create");
+    command(&mut app, entity, "asset-context-create", "submenu:asset-context-data");
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let data = document.element_handle("asset-context-data").unwrap();
-        assert!(
-            document
-                .view()
-                .is_open_popup(document.resolve(data).unwrap())
-        );
+        assert!(document.view().is_open_popup(document.resolve(data).unwrap()));
     }
     command(&mut app, entity, "asset-context-create", "asset:material");
     handle.with_session(|_| ()).unwrap();

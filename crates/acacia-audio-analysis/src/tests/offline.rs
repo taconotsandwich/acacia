@@ -3,13 +3,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn clip(samples: Vec<f32>, channels: u16) -> AudioClip {
     let frames = (samples.len() / usize::from(channels)) as u64;
-    AudioClip::buffered(
-        samples.into(),
-        48000,
-        channels,
-        frames,
-        frames as f64 / 48000.0,
-    )
+    AudioClip::buffered(samples.into(), 48000, channels, frames, frames as f64 / 48000.0)
 }
 
 #[test]
@@ -57,23 +51,9 @@ fn bounded_steps_keep_exact_statistics_and_flush_the_final_sample() {
 fn malformed_clips_and_nonfinite_pcm_fail_without_corrupting_progress() {
     let mut bad = clip(vec![0.0; 4], 1);
     bad.channels = 0;
-    assert!(
-        AudioClipAnalysis::new(
-            &bad,
-            &Default::default(),
-            &acacia_audio_core::AudioMemory::default()
-        )
-        .is_err()
-    );
+    assert!(AudioClipAnalysis::new(&bad, &Default::default(), &acacia_audio_core::AudioMemory::default()).is_err());
     bad.channels = 3;
-    assert!(
-        AudioClipAnalysis::new(
-            &bad,
-            &Default::default(),
-            &acacia_audio_core::AudioMemory::default()
-        )
-        .is_err()
-    );
+    assert!(AudioClipAnalysis::new(&bad, &Default::default(), &acacia_audio_core::AudioMemory::default()).is_err());
     let mut analysis = AudioClipAnalysis::new(
         &clip(vec![0.5, f32::NAN], 1),
         &Default::default(),
@@ -99,9 +79,7 @@ fn an_empty_clip_finishes_and_a_job_can_move_to_a_worker() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let progress = std::thread::spawn(move || analysis.step(32).unwrap())
-        .join()
-        .unwrap();
+    let progress = std::thread::spawn(move || analysis.step(32).unwrap()).join().unwrap();
     assert_eq!(progress.state, AudioClipAnalysisState::Finished);
     assert_eq!(progress.processed_frames, 0);
     assert_eq!(progress.rms, 0.0);
@@ -131,12 +109,7 @@ fn all_taps_flush_partial_hops_at_the_same_source_clock() {
         onset: Some(crate::OnsetOptions::default()),
         ..Default::default()
     };
-    let mut analysis = AudioClipAnalysis::new(
-        &source,
-        &options,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut analysis = AudioClipAnalysis::new(&source, &options, &acacia_audio_core::AudioMemory::default()).unwrap();
     analysis.step(65536).unwrap();
     let mut spectrum = crate::SpectrumSnapshot::default();
     let mut constant_q = crate::ConstantQSnapshot::default();
@@ -186,23 +159,12 @@ fn streaming_bytes_and_disk_match_buffered_analysis() {
             48000,
             1.0,
         ),
-        AudioClip::streaming(
-            path,
-            acacia_audio_core::AudioCodec::Wav,
-            48000,
-            1,
-            48000,
-            1.0,
-        ),
+        AudioClip::streaming(path, acacia_audio_core::AudioCodec::Wav, 48000, 1, 48000, 1.0),
     ];
     let mut results = Vec::new();
     for source in &sources {
-        let mut analysis = AudioClipAnalysis::new(
-            source,
-            &Default::default(),
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap();
+        let mut analysis =
+            AudioClipAnalysis::new(source, &Default::default(), &acacia_audio_core::AudioMemory::default()).unwrap();
         while analysis.step(777).unwrap().state != AudioClipAnalysisState::Finished {}
         results.push((analysis.progress(), analysis.loudness()));
     }

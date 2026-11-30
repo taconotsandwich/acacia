@@ -30,13 +30,7 @@ const ABSORPTION_HIGH: &str = "material-absorption-high";
 const ASSIGN: &str = "material-assign";
 const CHECK: &str = "material-check";
 const MISSING: &str = "material-missing";
-const NUMBERS: [&str; 5] = [
-    OCCLUSION,
-    OBSTRUCTION,
-    ABSORPTION_LOW,
-    ABSORPTION_MID,
-    ABSORPTION_HIGH,
-];
+const NUMBERS: [&str; 5] = [OCCLUSION, OBSTRUCTION, ABSORPTION_LOW, ABSORPTION_MID, ABSORPTION_HIGH];
 
 acacia_editor_rs::package_asset!("spatial/material.html");
 
@@ -132,9 +126,7 @@ impl AudioPanel for MaterialPanel {
 
 fn edit(host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), String> {
     if id == NAME {
-        return host
-            .document
-            .stage(|material: &mut Authored| material.name = text);
+        return host.document.stage(|material: &mut Authored| material.name = text);
     }
     let Ok(value) = text.parse::<f64>() else {
         host.document.report(Diagnostic::error(

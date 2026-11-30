@@ -7,9 +7,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_script_cs::dispatch::ScriptDispatcher;
-use acacia_script_cs::hosting::abi::{
-    MANAGED_ABI_EDITOR_CAPABILITY, MANAGED_ABI_V1, ManagedHostKind,
-};
+use acacia_script_cs::hosting::abi::{MANAGED_ABI_EDITOR_CAPABILITY, MANAGED_ABI_V1, ManagedHostKind};
 use acacia_script_cs::hosting::bridge::{CoreClrHost, managed_types};
 use acacia_script_cs::hosting::nativeaot::ManagedVersionFn;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;

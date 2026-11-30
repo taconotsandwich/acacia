@@ -4,9 +4,7 @@
 
 use acacia_app::App;
 use acacia_gpu::TextureHandle;
-use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature,
-};
+use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature};
 use acacia_post::{CompositeFeature, SsaoConfig, SsrConfig, TonemapFeature};
 use acacia_render::RenderPipeline;
 use acacia_render::graph::RenderGraph;
@@ -34,20 +32,16 @@ fn build_graph(app: &App) -> RenderGraph {
 fn plugin_with_all_features_compiles_advanced_graph() {
     let mut app = App::new();
     app.add_resource(base_pipeline());
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            ssao: Some(SsaoConfig::default()),
-            ssr: Some(SsrConfig::default()),
-            decals: true,
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        ssao: Some(SsaoConfig::default()),
+        ssr: Some(SsrConfig::default()),
+        decals: true,
+        ..Default::default()
+    }));
 
     let graph = build_graph(&app);
 
-    let compiled = graph
-        .compile()
-        .expect("advanced render graph should compile cleanly");
+    let compiled = graph.compile().expect("advanced render graph should compile cleanly");
 
     let names = acacia_render::debug::compiled_pass_names(&graph, &compiled);
 
@@ -82,24 +76,18 @@ fn plugin_with_all_features_compiles_advanced_graph() {
 fn plugin_registers_expected_feature_count() {
     let mut app = App::new();
     app.add_resource(base_pipeline());
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            ssao: Some(SsaoConfig::default()),
-            ssr: Some(SsrConfig::default()),
-            decals: true,
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        ssao: Some(SsaoConfig::default()),
+        ssr: Some(SsrConfig::default()),
+        decals: true,
+        ..Default::default()
+    }));
 
     // Four base features plus depth_copy, ssao, decals, and SSR.
     let advanced = app.world.resource::<RenderPipeline>();
     assert_eq!(advanced.feature_count(), 8);
 
-    let ids: Vec<&'static str> = advanced
-        .feature_info()
-        .into_iter()
-        .map(|info| info.id)
-        .collect();
+    let ids: Vec<&'static str> = advanced.feature_info().into_iter().map(|info| info.id).collect();
     assert!(ids.contains(&"acacia::depth_copy"));
     assert!(ids.contains(&"acacia::ssao"));
     assert!(ids.contains(&"acacia::decals"));
@@ -110,18 +98,14 @@ fn plugin_registers_expected_feature_count() {
 fn ssao_only_omits_unconfigured_advanced_passes() {
     let mut app = App::new();
     app.add_resource(base_pipeline());
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            ssao: Some(SsaoConfig::default()),
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        ssao: Some(SsaoConfig::default()),
+        ..Default::default()
+    }));
 
     let graph = build_graph(&app);
 
-    let compiled = graph
-        .compile()
-        .expect("graph without volumetrics should compile");
+    let compiled = graph.compile().expect("graph without volumetrics should compile");
     let names = acacia_render::debug::compiled_pass_names(&graph, &compiled);
 
     assert!(!names.contains(&"ssr"), "SSR should be absent");

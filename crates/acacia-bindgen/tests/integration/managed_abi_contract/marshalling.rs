@@ -5,13 +5,11 @@ use std::path::Path;
 use super::managed_imports::{ManagedImport, ManagedSlot, csharp_paths, split_function_pointer};
 
 const BLITTABLE_PRIMITIVES: &[&str] = &[
-    "void", "float", "double", "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong",
-    "nint", "nuint", "IntPtr", "UIntPtr",
+    "void", "float", "double", "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong", "nint", "nuint",
+    "IntPtr", "UIntPtr",
 ];
 
-const INTEGRAL_ENUM_BASES: &[&str] = &[
-    "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong",
-];
+const INTEGRAL_ENUM_BASES: &[&str] = &["byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong"];
 
 const UTF8_STRING_MARSHALLING: &[&str] = &[
     "StringMarshalling.Utf8",
@@ -40,10 +38,7 @@ pub(crate) fn collect_blittable_types(root: &Path) -> Result<BTreeSet<String>, S
         scan_blittable_types(&source, &mut types);
     }
     if types.is_empty() {
-        return Err(format!(
-            "{} declares no blittable interop types",
-            root.display()
-        ));
+        return Err(format!("{} declares no blittable interop types", root.display()));
     }
     Ok(types)
 }
@@ -55,11 +50,7 @@ fn scan_blittable_types(source: &str, types: &mut BTreeSet<String>) {
             sequential = true;
             continue;
         }
-        if line.is_empty()
-            || line.starts_with('[')
-            || line.starts_with("//")
-            || line.starts_with('#')
-        {
+        if line.is_empty() || line.starts_with('[') || line.starts_with("//") || line.starts_with('#') {
             continue;
         }
         let tokens = line.split_whitespace().collect::<Vec<_>>();
@@ -162,22 +153,14 @@ pub(crate) fn validate_import_marshalling(
             .string_marshalling
             .as_deref()
             .is_some_and(|value| UTF8_STRING_MARSHALLING.contains(&value));
-        let slots = std::iter::once((&import.returns, "return"))
-            .chain(import.params.iter().map(|param| (param, "parameter")));
+        let slots =
+            std::iter::once((&import.returns, "return")).chain(import.params.iter().map(|param| (param, "parameter")));
         let mut strings = 0_usize;
         for (slot, role) in slots {
             if slot.ty == "string" {
                 strings += 1;
             }
-            validate_slot(
-                &location,
-                import,
-                role,
-                slot,
-                utf8_import,
-                blittable,
-                &mut errors,
-            );
+            validate_slot(&location, import, role, slot, utf8_import, blittable, &mut errors);
         }
         match import.string_marshalling.as_deref() {
             Some(value) if !utf8_import => errors.push(format!(

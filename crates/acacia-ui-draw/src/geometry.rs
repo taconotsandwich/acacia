@@ -244,9 +244,7 @@ pub(super) fn append_shaped_text(
     selected: Option<&SelectedRun>,
 ) {
     let text_offset_x = |line: &acacia_ui_text::ShapedLine| match positioning {
-        TextPositioning::Flow => {
-            line_text_offset_x(style.text_align, layout.width, shaped_line_width(line))
-        }
+        TextPositioning::Flow => line_text_offset_x(style.text_align, layout.width, shaped_line_width(line)),
         TextPositioning::Positioned => 0.0,
     };
     // A blurred shadow is the drop shadow of the glyphs, drawn beneath them
@@ -273,16 +271,7 @@ pub(super) fn append_shaped_text(
         let baseline = layout.y + line.y;
         let rect_start = geo.rects.len();
         let over_start = geo.over_text_rects.len();
-        append_decorations(
-            geo,
-            style,
-            layout,
-            line,
-            &shaped.ranges,
-            text_offset_x,
-            opacity,
-            color,
-        );
+        append_decorations(geo, style, layout, line, &shaped.ranges, text_offset_x, opacity, color);
         geo.rect_baselines
             .extend((rect_start..geo.rects.len()).map(|index| (index, baseline)));
         geo.over_text_rect_baselines
@@ -335,8 +324,7 @@ fn append_decorations(
         if !own.lines.is_none() {
             own.push(geo, run, x, layout.y);
         }
-        if let Some(rules) = range_class(ranges, run.metadata)
-            .and_then(|class| Rules::of_range(class, color, opacity))
+        if let Some(rules) = range_class(ranges, run.metadata).and_then(|class| Rules::of_range(class, color, opacity))
         {
             rules.push(geo, run, x, layout.y);
         }
@@ -362,11 +350,7 @@ pub(crate) fn line_text_offset_x(text_align: TextAlign, layout_width: f32, line_
 /// Push the instances of a node's outline, which is drawn outside the box and
 /// so is replayed before the box's own overflow clip is pushed: what clipped
 /// the box clips its outline, and the box's own clip does not.
-pub(super) fn replay_outline_with_opacity(
-    geo: &NodeGeometry,
-    builder: &mut DrawListBuilder,
-    opacity: f32,
-) {
+pub(super) fn replay_outline_with_opacity(geo: &NodeGeometry, builder: &mut DrawListBuilder, opacity: f32) {
     let apply = (opacity - 1.0).abs() > f32::EPSILON;
     for r in &geo.outline_rects {
         let mut r = *r;
@@ -380,11 +364,7 @@ pub(super) fn replay_outline_with_opacity(
 /// Push all instances from a [`NodeGeometry`] into the draw-list builder,
 /// multiplying every instance's alpha channel by `opacity`. When `opacity`
 /// is 1.0 the multiplication is skipped, avoiding needless copies.
-pub(super) fn replay_geometry_with_opacity(
-    geo: &NodeGeometry,
-    builder: &mut DrawListBuilder,
-    opacity: f32,
-) {
+pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut DrawListBuilder, opacity: f32) {
     let apply = (opacity - 1.0).abs() > f32::EPSILON;
     for s in &geo.shadows {
         let mut s = *s;
@@ -439,10 +419,7 @@ pub(super) fn replay_geometry_with_opacity(
     }
     // The casting glyphs go in a layer of their own, grown to where they are
     // drawn: its reach is what the shadow adds around them.
-    let cast = geo
-        .text_effect
-        .as_ref()
-        .filter(|cast| !cast.glyphs.is_empty());
+    let cast = geo.text_effect.as_ref().filter(|cast| !cast.glyphs.is_empty());
     for (index, t) in geo.text.iter().enumerate() {
         if let Some(cast) = cast.filter(|cast| cast.glyphs.start == index) {
             builder.push_layer(cast.reach, vec![cast.effect.clone()]);
@@ -469,12 +446,7 @@ pub(super) fn replay_geometry_with_opacity(
 /// The rectangle `text` covers, in the space it was tessellated in.
 fn text_bounds(text: &[UiTextInstance]) -> [f32; 4] {
     let [x0, y0, x1, y1] = text.iter().fold(
-        [
-            f32::INFINITY,
-            f32::INFINITY,
-            f32::NEG_INFINITY,
-            f32::NEG_INFINITY,
-        ],
+        [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY],
         |[x0, y0, x1, y1], quad| {
             let [x, y] = quad.position;
             let [w, h] = quad.size;
@@ -514,8 +486,7 @@ pub(super) fn constrained_corner_radii(style: &ComputedStyle, w: f32, h: f32) ->
 /// contour grown outwards, so both follow the same rule instead of two
 /// spellings of it.
 pub(super) fn constrain_corner_radii(radii: [f32; 4], w: f32, h: f32) -> [f32; 4] {
-    acacia_ui_paint::clip::constrain_corner_radii(radii.map(|radius| [radius; 2]), w, h)
-        .map(|radius| radius[0])
+    acacia_ui_paint::clip::constrain_corner_radii(radii.map(|radius| [radius; 2]), w, h).map(|radius| radius[0])
 }
 
 /// Emit border geometry into `rects`.
@@ -612,11 +583,7 @@ pub(super) fn emit_borders_to_geo(
             rects.push(UiRectInstance::solid([x, y + top], [left, inner_h], cl));
         }
         if right > 0.0 && cr[3] > 0.0 {
-            rects.push(UiRectInstance::solid(
-                [x + w - right, y + top],
-                [right, inner_h],
-                cr,
-            ));
+            rects.push(UiRectInstance::solid([x + w - right, y + top], [right, inner_h], cr));
         }
     }
 }

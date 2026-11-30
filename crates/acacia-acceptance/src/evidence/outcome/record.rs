@@ -5,8 +5,8 @@ use acacia_validation::EvidenceDigest;
 use crate::{InstalledAdapterReport, ScenarioExecutionId};
 
 use super::{
-    NegativeControlEvidence, ScenarioArtifactSet, ScenarioFailure, ScenarioOutcome,
-    ScenarioOutcomeEvidence, ScenarioSkip, ScenarioTeardownEvidence, TypedObservation,
+    NegativeControlEvidence, ScenarioArtifactSet, ScenarioFailure, ScenarioOutcome, ScenarioOutcomeEvidence,
+    ScenarioSkip, ScenarioTeardownEvidence, TypedObservation,
 };
 use crate::evidence::{CapabilityDecisionEvidence, ObservedObservation};
 

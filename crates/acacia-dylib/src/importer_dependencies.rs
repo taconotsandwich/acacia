@@ -7,10 +7,7 @@ use object::{FileKind, Object, elf, macho};
 #[derive(Debug, thiserror::Error)]
 pub enum ImporterDependencyError {
     #[error("failed to inspect native plugin {path}: {source}")]
-    Io {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    Io { path: PathBuf, source: std::io::Error },
     #[error("invalid native plugin image {path}: {reason}")]
     InvalidImage { path: PathBuf, reason: String },
     #[error(
@@ -53,10 +50,7 @@ pub fn validate_editor_plugin_dependencies(path: &Path) -> Result<(), ImporterDe
     validate_dependencies(path, true)
 }
 
-fn validate_dependencies(
-    path: &Path,
-    system_frameworks: bool,
-) -> Result<(), ImporterDependencyError> {
+fn validate_dependencies(path: &Path, system_frameworks: bool) -> Result<(), ImporterDependencyError> {
     let bytes = std::fs::read(path).map_err(|source| ImporterDependencyError::Io {
         path: path.to_path_buf(),
         source,
@@ -65,24 +59,20 @@ fn validate_dependencies(
     match FileKind::parse(bytes.as_slice()).map_err(parse_error)? {
         FileKind::Elf32 => validate_elf(
             path,
-            &object::read::elf::ElfFile32::<object::Endianness>::parse(bytes.as_slice())
-                .map_err(parse_error)?,
+            &object::read::elf::ElfFile32::<object::Endianness>::parse(bytes.as_slice()).map_err(parse_error)?,
         ),
         FileKind::Elf64 => validate_elf(
             path,
-            &object::read::elf::ElfFile64::<object::Endianness>::parse(bytes.as_slice())
-                .map_err(parse_error)?,
+            &object::read::elf::ElfFile64::<object::Endianness>::parse(bytes.as_slice()).map_err(parse_error)?,
         ),
         FileKind::MachO32 => validate_macho(
             path,
-            &object::read::macho::MachOFile32::<object::Endianness>::parse(bytes.as_slice())
-                .map_err(parse_error)?,
+            &object::read::macho::MachOFile32::<object::Endianness>::parse(bytes.as_slice()).map_err(parse_error)?,
             system_frameworks,
         ),
         FileKind::MachO64 => validate_macho(
             path,
-            &object::read::macho::MachOFile64::<object::Endianness>::parse(bytes.as_slice())
-                .map_err(parse_error)?,
+            &object::read::macho::MachOFile64::<object::Endianness>::parse(bytes.as_slice()).map_err(parse_error)?,
             system_frameworks,
         ),
         FileKind::Pe32 => validate_imports(
@@ -110,8 +100,7 @@ fn invalid(path: &Path, reason: impl Into<String>) -> ImporterDependencyError {
 }
 
 fn dependency(path: &Path, platform: Platform, name: &[u8]) -> Result<(), ImporterDependencyError> {
-    let name =
-        core::str::from_utf8(name).map_err(|_| invalid(path, "dependency name is not UTF-8"))?;
+    let name = core::str::from_utf8(name).map_err(|_| invalid(path, "dependency name is not UTF-8"))?;
     if allowed_dependency(platform, name) {
         Ok(())
     } else {
@@ -139,10 +128,7 @@ fn validate_imports<'data>(
         // PE export forwarding can load another DLL on GetProcAddress even
         // when the image has no import descriptors. Entry points must reside
         // in the attested importer image rather than a forwarding target.
-        for export in file
-            .exports()
-            .map_err(|error| invalid(path, error.to_string()))?
-        {
+        for export in file.exports().map_err(|error| invalid(path, error.to_string()))? {
             let export = export.map_err(|error| invalid(path, error.to_string()))?;
             if let object::ExportTarget::Reexport { library, .. } = export.target() {
                 return Err(ImporterDependencyError::UnsupportedForwardedExport {
@@ -155,10 +141,7 @@ fn validate_imports<'data>(
     Ok(())
 }
 
-fn validate_elf<Elf: FileHeader>(
-    path: &Path,
-    file: &ElfFile<'_, Elf>,
-) -> Result<(), ImporterDependencyError> {
+fn validate_elf<Elf: FileHeader>(path: &Path, file: &ElfFile<'_, Elf>) -> Result<(), ImporterDependencyError> {
     // Inspect PT_DYNAMIC rather than SHT_DYNAMIC: section headers can be
     // stripped while the loader still resolves all program-header imports.
     let endian = file.endian();
@@ -170,10 +153,7 @@ fn validate_elf<Elf: FileHeader>(
             .map_err(|error| invalid(path, error.to_string()))?
             && dynamic.replace(entries).is_some()
         {
-            return Err(invalid(
-                path,
-                "multiple PT_DYNAMIC segments are unsupported",
-            ));
+            return Err(invalid(path, "multiple PT_DYNAMIC segments are unsupported"));
         }
     }
     let Some(dynamic) = dynamic else {
@@ -200,10 +180,8 @@ fn validate_elf<Elf: FileHeader>(
         reject_elf_loader_configuration(path, entries, endian)?;
         return Ok(());
     }
-    let address =
-        field(elf::DT_STRTAB).ok_or_else(|| invalid(path, "ELF dependencies lack DT_STRTAB"))?;
-    let size =
-        field(elf::DT_STRSZ).ok_or_else(|| invalid(path, "ELF dependencies lack DT_STRSZ"))?;
+    let address = field(elf::DT_STRTAB).ok_or_else(|| invalid(path, "ELF dependencies lack DT_STRTAB"))?;
+    let size = field(elf::DT_STRSZ).ok_or_else(|| invalid(path, "ELF dependencies lack DT_STRSZ"))?;
     let mut strings = None;
     for segment in segments {
         if segment.p_type(endian) == elf::PT_LOAD {
@@ -218,8 +196,8 @@ fn validate_elf<Elf: FileHeader>(
     }
     let strings = strings.ok_or_else(|| invalid(path, "ELF string table is not file-backed"))?;
     let name = |entry: &Elf::Dyn| -> Result<&[u8], ImporterDependencyError> {
-        let offset = usize::try_from(entry.d_val(endian).into())
-            .map_err(|_| invalid(path, "ELF string offset overflow"))?;
+        let offset =
+            usize::try_from(entry.d_val(endian).into()).map_err(|_| invalid(path, "ELF string offset overflow"))?;
         let rest = strings
             .get(offset..)
             .ok_or_else(|| invalid(path, "ELF string offset outside table"))?;
@@ -230,10 +208,7 @@ fn validate_elf<Elf: FileHeader>(
         Ok(&rest[..end])
     };
     for entry in entries {
-        if matches!(
-            entry.d_tag(endian),
-            elf::DT_NEEDED | elf::DT_AUXILIARY | elf::DT_FILTER
-        ) {
+        if matches!(entry.d_tag(endian), elf::DT_NEEDED | elf::DT_AUXILIARY | elf::DT_FILTER) {
             dependency(path, Platform::Elf, name(entry)?)?;
         }
     }
@@ -254,12 +229,10 @@ fn reject_elf_loader_configuration<Dynamic: Dyn>(
     entries: &[Dynamic],
     endian: Dynamic::Endian,
 ) -> Result<(), ImporterDependencyError> {
-    if entries.iter().any(|entry| {
-        matches!(
-            entry.d_tag(endian),
-            elf::DT_CONFIG | elf::DT_AUDIT | elf::DT_DEPAUDIT
-        )
-    }) {
+    if entries
+        .iter()
+        .any(|entry| matches!(entry.d_tag(endian), elf::DT_CONFIG | elf::DT_AUDIT | elf::DT_DEPAUDIT))
+    {
         return Err(invalid(
             path,
             "ELF loader configuration and audit modules are unsupported; statically link private dependencies",
@@ -277,14 +250,10 @@ fn validate_macho<Mach: MachHeader>(
     let mut commands = file
         .macho_load_commands()
         .map_err(|error| invalid(path, error.to_string()))?;
-    while let Some(command) = commands
-        .next()
-        .map_err(|error| invalid(path, error.to_string()))?
-    {
+    while let Some(command) = commands.next().map_err(|error| invalid(path, error.to_string()))? {
         if command.cmd() == macho::LC_RPATH {
-            let rpath: &macho::RpathCommand<Mach::Endian> = command
-                .data()
-                .map_err(|error| invalid(path, error.to_string()))?;
+            let rpath: &macho::RpathCommand<Mach::Endian> =
+                command.data().map_err(|error| invalid(path, error.to_string()))?;
             let search_path = command
                 .string(file.endian(), rpath.path)
                 .map_err(|error| invalid(path, error.to_string()))?;

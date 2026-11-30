@@ -11,16 +11,9 @@ fn a_field_chooses_a_variable_of_its_type_by_name() {
         .with_session(|session| {
             let float = session.graphs_mut().create_graph_variable(Keys::TYPE_FLOAT);
             assert!(float.0.is_success(), "{}", float.0.message);
-            let trigger = session
-                .graphs_mut()
-                .create_graph_variable(Keys::TYPE_TRIGGER);
+            let trigger = session.graphs_mut().create_graph_variable(Keys::TYPE_TRIGGER);
             assert!(trigger.0.is_success(), "{}", trigger.0.message);
-            let variables = session
-                .graphs()
-                .graph_snapshot()
-                .unwrap()
-                .document
-                .variables;
+            let variables = session.graphs().graph_snapshot().unwrap().document.variables;
             (variables[0].id, variables[1].id)
         })
         .unwrap();
@@ -47,13 +40,7 @@ fn a_field_chooses_a_variable_of_its_type_by_name() {
     assert_eq!(shown(&app), "None");
 
     open(&mut app);
-    assert!(has_item(
-        &app,
-        entity,
-        "graph-enum-popup",
-        "",
-        "graph-enum-option"
-    ));
+    assert!(has_item(&app, entity, "graph-enum-popup", "", "graph-enum-option"));
     assert!(has_item(
         &app,
         entity,
@@ -81,12 +68,7 @@ fn a_field_chooses_a_variable_of_its_type_by_name() {
     let renamed = alpha.to_string();
     thread
         .handle()
-        .with_session(move |session| {
-            session
-                .graphs_mut()
-                .rename_graph_variable(&renamed, "Alpha")
-                .0
-        })
+        .with_session(move |session| session.graphs_mut().rename_graph_variable(&renamed, "Alpha").0)
         .unwrap();
     run_until_idle(&mut app);
     assert_eq!(shown(&app), "Alpha", "the field follows the rename");
@@ -110,23 +92,13 @@ fn an_element_field_edits_inside_its_list() {
         .with_session(|session| {
             let created = session.graphs_mut().create_graph_variable(Keys::TYPE_VEC3);
             assert!(created.0.is_success(), "{}", created.0.message);
-            session
-                .graphs()
-                .graph_snapshot()
-                .unwrap()
-                .document
-                .variables[0]
-                .id
+            session.graphs().graph_snapshot().unwrap().document.variables[0].id
         })
         .unwrap();
     run_until_idle(&mut app);
     let node = created(&mut app, &thread, Keys::NODE_FULL_BODY_IK).id;
     let list = property_key(node, Keys::PROPERTY_EFFECTORS);
-    let add = center(
-        &app,
-        entity,
-        item(&app, entity, "graph-items", &list, "graph-list-add"),
-    );
+    let add = center(&app, entity, item(&app, entity, "graph-items", &list, "graph-list-add"));
     click_at(&mut app, add);
     let held = |thread: &SessionThread| match held_value(thread, node, Keys::PROPERTY_EFFECTORS) {
         Some(GraphValue::List(list)) => list.values,
@@ -169,10 +141,7 @@ fn an_element_field_edits_inside_its_list() {
     let GraphValue::Map(effector) = &held(&thread)[0] else {
         panic!("{:?}", held(&thread));
     };
-    assert_eq!(
-        effector.values["target_position_param"],
-        GraphValue::Variable(variable)
-    );
+    assert_eq!(effector.values["target_position_param"], GraphValue::Variable(variable));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -228,13 +197,7 @@ fn every_kind_shows_its_declared_fields_and_wires_into_the_output() {
             center(
                 app,
                 entity,
-                item(
-                    app,
-                    entity,
-                    "graph-items",
-                    &format!("port:{port}"),
-                    "graph-port-dot",
-                ),
+                item(app, entity, "graph-items", &format!("port:{port}"), "graph-port-dot"),
             )
         };
         let (start, end) = (dot(&app, pose), dot(&app, input));
@@ -251,9 +214,7 @@ fn every_kind_shows_its_declared_fields_and_wires_into_the_output() {
         thread
             .handle()
             .with_session(move |session| {
-                let result = session
-                    .graphs_mut()
-                    .select_graph_element_by_id("node", &removed, false);
+                let result = session.graphs_mut().select_graph_element_by_id("node", &removed, false);
                 assert!(result.is_success(), "{}", result.message);
                 let (result, _) = session.graphs_mut().delete_selected_graph_elements();
                 assert!(result.is_success(), "{}", result.message);
@@ -389,12 +350,7 @@ fn a_reference_field_offers_only_assets_of_its_kind() {
         "assets/data/retarget.acaciadata",
         Keys::TYPE_RETARGET_MAP,
     );
-    let mirror = register_typed(
-        &temp,
-        &thread,
-        "assets/data/mirror.acaciadata",
-        Keys::TYPE_MIRROR_MAP,
-    );
+    let mirror = register_typed(&temp, &thread, "assets/data/mirror.acaciadata", Keys::TYPE_MIRROR_MAP);
     let database = register_typed(
         &temp,
         &thread,
@@ -455,15 +411,7 @@ fn a_reference_field_offers_only_assets_of_its_kind() {
         // The next node takes this one's place on the canvas.
         thread
             .handle()
-            .with_session(|session| {
-                assert!(
-                    session
-                        .graphs_mut()
-                        .delete_selected_graph_elements()
-                        .0
-                        .is_success()
-                )
-            })
+            .with_session(|session| assert!(session.graphs_mut().delete_selected_graph_elements().0.is_success()))
             .unwrap();
         run_until_idle(&mut app);
     }

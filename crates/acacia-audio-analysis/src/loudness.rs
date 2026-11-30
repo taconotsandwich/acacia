@@ -137,16 +137,9 @@ impl Default for LoudnessShared {
 impl LoudnessShared {
     /// Store one reading and its histogram in one publication. Only the
     /// render thread calls this.
-    pub fn publish(
-        &self,
-        levels: &[f32; 9],
-        histogram: &[u64; BINS],
-        sample_rate: u32,
-        dsp_sample: u64,
-    ) {
+    pub fn publish(&self, levels: &[f32; 9], histogram: &[u64; BINS], sample_rate: u32, dsp_sample: u64) {
         let sequence = self.sequence.load(Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        self.sequence.store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
         for (slot, level) in self.levels.iter().zip(levels) {
             slot.store(level.to_bits(), Ordering::Relaxed);
@@ -156,8 +149,7 @@ impl LoudnessShared {
         }
         self.sample_rate.store(sample_rate, Ordering::Relaxed);
         self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(2), Ordering::Release);
+        self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
     /// The latest reading; `None` while nothing has been published or
@@ -246,9 +238,7 @@ fn channel_weights(layout: &acacia_audio_core::SpeakerLayout) -> [f64; MAX_CHANN
         }
         match layout.speakers().map(|speakers| speakers[index]) {
             Some(acacia_audio_core::Speaker::LowFrequency) => 0.0,
-            Some(acacia_audio_core::Speaker::SideLeft | acacia_audio_core::Speaker::SideRight) => {
-                1.41
-            }
+            Some(acacia_audio_core::Speaker::SideLeft | acacia_audio_core::Speaker::SideRight) => 1.41,
             _ => 1.0,
         }
     })
@@ -370,12 +360,8 @@ impl LoudnessAnalyzer {
         self.peak = 0.0;
         let mut levels = [f32::NEG_INFINITY; 9];
         levels[6] = 0.0;
-        self.shared.publish(
-            &levels,
-            self.integrator.histogram(),
-            self.sample_rate,
-            self.dsp_sample,
-        );
+        self.shared
+            .publish(&levels, self.integrator.histogram(), self.sample_rate, self.dsp_sample);
     }
 
     fn finish_block(&mut self, dsp_sample: u64) {
@@ -419,16 +405,10 @@ impl AudioAnalyzer for LoudnessAnalyzer {
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(
-        &mut self,
-        input: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
@@ -436,9 +416,9 @@ impl AudioAnalyzer for LoudnessAnalyzer {
             return;
         }
         let reset = sample_rate == self.sample_rate && self.shared.take_reset();
-        let reset =
-            self.recording
-                .observe(samples.len(), channels, sample_rate, start_sample, reset);
+        let reset = self
+            .recording
+            .observe(samples.len(), channels, sample_rate, start_sample, reset);
         if sample_rate != self.sample_rate {
             self.retune(sample_rate);
             self.start_over();
@@ -452,9 +432,7 @@ impl AudioAnalyzer for LoudnessAnalyzer {
                 self.peak = self.peak.max(peak);
                 let weight = self.channel_weights[index];
                 if weight > 0.0 {
-                    let weighted = self
-                        .weighting
-                        .process(&mut self.states[index], f64::from(sample));
+                    let weighted = self.weighting.process(&mut self.states[index], f64::from(sample));
                     power += weight * weighted * weighted;
                 }
             }
@@ -477,9 +455,7 @@ impl AudioAnalyzer for LoudnessAnalyzer {
     fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(
-        &mut self,
-    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
+    fn recording_mut(&mut self) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
 }

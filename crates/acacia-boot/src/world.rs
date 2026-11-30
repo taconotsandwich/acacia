@@ -5,8 +5,7 @@ use acacia_app::App;
 use crate::BootError;
 
 pub fn load_startup_node(app: &mut App, path: &str, bytes: &[u8]) -> Result<(), BootError> {
-    let node_file = acacia_node::binary::read_binary(bytes)
-        .map_err(|error| BootError::Node(error.to_string()))?;
+    let node_file = acacia_node::binary::read_binary(bytes).map_err(|error| BootError::Node(error.to_string()))?;
     let node_id = node_file.header.id;
     if app
         .world

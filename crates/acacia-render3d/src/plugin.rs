@@ -11,9 +11,7 @@ use acacia_render::plugin::RenderCorePlugin;
 use std::collections::HashSet;
 
 use crate::camera_serde::register_camera_descriptor;
-use crate::camera3d::{
-    Camera3D, CameraOverlayStack, Projection, camera3d_viewports_into, is_camera3d_target,
-};
+use crate::camera3d::{Camera3D, CameraOverlayStack, Projection, camera3d_viewports_into, is_camera3d_target};
 use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
@@ -22,8 +20,7 @@ use crate::lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_selec
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
-    register_billboard_renderer_descriptor, register_decal_descriptor,
-    register_skinned_mesh_renderer_descriptor,
+    register_billboard_renderer_descriptor, register_decal_descriptor, register_skinned_mesh_renderer_descriptor,
 };
 use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer3D};
 use crate::static_instances::{StaticInstanceBatches, upload_static_instance_batches_system};
@@ -67,22 +64,16 @@ impl Plugin for RenderPlugin3D {
         app.add_plugin(RenderCorePlugin);
         acacia_render::render_texture_asset::register_render_texture_assets::<crate::Camera3D>(app);
         install_render3d_domain(app);
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "SyncMeshAssets",
-            sync_referenced_mesh_assets,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "SyncMeshAssets", sync_referenced_mesh_assets);
         app.schedule
             .add_system_to_set(Phase::PreRender, "FrustumCull", frustum_cull_system);
         app.schedule
             .add_system_to_set(Phase::PreRender, "LodBridge", lod_bridge_system);
         app.schedule
             .add_system_to_set(Phase::PreRender, "LodSelect", lod_select_system);
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "UpdateCameraAspect",
-            update_camera_aspect_system,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "UpdateCameraAspect", update_camera_aspect_system);
         app.schedule
             .add_system_to_set(Phase::PreRender, "EvictMeshGpu", evict_unreferenced_meshes);
         app.schedule.add_system_to_set(
@@ -147,10 +138,8 @@ fn install_render3d_domain(app: &mut App) {
 
     app.world.register_component::<Camera3D>("Camera3D");
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
-    app.world
-        .register_component::<BillboardRenderer>("BillboardRenderer");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<BillboardRenderer>("BillboardRenderer");
     app.world
         .register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     app.world.register_component::<Decal>("Decal");
@@ -188,9 +177,7 @@ fn update_camera_aspect_system(
         if camera.target_texture != 0 {
             continue;
         }
-        let aspect_ratio = camera
-            .viewport
-            .aspect(frame_target.width, frame_target.height);
+        let aspect_ratio = camera.viewport.aspect(frame_target.width, frame_target.height);
         if let Projection::Perspective { aspect, .. } = &mut camera.projection
             && (*aspect - aspect_ratio).abs() > f32::EPSILON
         {

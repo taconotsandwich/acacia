@@ -55,10 +55,7 @@ fn away_and_back(saved: &str) -> (f32, f32) {
     let sound = stage.sound("ramp", &ramp());
     let id = stage.start(&saved.replace(STEP, &sound), 1);
     let heard = stage.rest(AHEAD);
-    assert!(
-        (frame_of(heard, 1.0) - AHEAD as f32).abs() < NEAR,
-        "{heard}"
-    );
+    assert!((frame_of(heard, 1.0) - AHEAD as f32).abs() < NEAR, "{heard}");
     state_of(&stage, PlaybackState::Playing);
 
     // Above the threshold the voice stays, at the volume it was told.

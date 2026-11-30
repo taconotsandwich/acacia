@@ -16,9 +16,7 @@ impl ManualRenderer {
     }
 
     pub(crate) fn render_into(&mut self, output: &mut [f32]) {
-        self.producer
-            .render_manual(&mut self.consumer, output)
-            .unwrap();
+        self.producer.render_manual(&mut self.consumer, output).unwrap();
     }
 }
 

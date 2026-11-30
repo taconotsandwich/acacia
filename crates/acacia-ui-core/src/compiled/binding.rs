@@ -2,9 +2,7 @@
 
 use std::sync::LazyLock;
 
-use acacia_ui_api::{
-    STATE_PROPERTIES, UiBindingId, UiPropertyAccess, UiPropertyId, UiSelectionMode,
-};
+use acacia_ui_api::{STATE_PROPERTIES, UiBindingId, UiPropertyAccess, UiPropertyId, UiSelectionMode};
 use serde::{Deserialize, Serialize};
 
 use crate::compiled::node::CompiledNodeId;
@@ -106,9 +104,7 @@ impl CompiledBindingSurface<'_> {
                 _ => None,
             },
             UiPropertyId::CHECKED => matches!(tag, "toggle" | "radio").then_some(Kind::Boolean),
-            UiPropertyId::EXPANDED => {
-                matches!(tag, "foldout" | "split-view").then_some(Kind::Boolean)
-            }
+            UiPropertyId::EXPANDED => matches!(tag, "foldout" | "split-view").then_some(Kind::Boolean),
             UiPropertyId::IMAGE => (tag == "img").then_some(Kind::Asset),
             UiPropertyId::SELECTED_INDEX => Some(Kind::Integer),
             UiPropertyId::SELECTED_KEY => Some(Kind::CollectionKey),

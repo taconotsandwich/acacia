@@ -10,8 +10,8 @@ mod binding {
     mod layout;
 
     pub use group::{
-        ensure_unique_bindings, validate_bind_group_shape, validate_buffer_binding,
-        validate_sampler_binding, validate_texture_binding,
+        ensure_unique_bindings, validate_bind_group_shape, validate_buffer_binding, validate_sampler_binding,
+        validate_texture_binding,
     };
     pub use layout::{validate_bind_group_layout, validate_layout_entry};
 }
@@ -28,9 +28,7 @@ mod pipeline {
     pub use shader::validate_stage_binding_limits;
 
     #[cfg(test)]
-    pub(crate) use render::{
-        add_attribute_count, add_color_attachment_bytes, validate_dual_source_blending,
-    };
+    pub(crate) use render::{add_attribute_count, add_color_attachment_bytes, validate_dual_source_blending};
 }
 
 mod render {
@@ -58,31 +56,27 @@ mod resource {
 }
 
 pub use binding::{
-    ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
-    validate_buffer_binding, validate_layout_entry, validate_sampler_binding,
-    validate_texture_binding,
+    ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape, validate_buffer_binding,
+    validate_layout_entry, validate_sampler_binding, validate_texture_binding,
 };
 pub use pipeline::{
-    validate_compute_workgroup, validate_multiview, validate_pipeline_layouts,
-    validate_render_pipeline, validate_stage_binding_limits,
+    validate_compute_workgroup, validate_multiview, validate_pipeline_layouts, validate_render_pipeline,
+    validate_stage_binding_limits,
 };
 pub use render::{ResolvedRenderPassAttachments, validate_render_pass_attachments};
 pub use resolver::{
     BoundBufferSizes, DynamicBinding, ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer,
-    ResolvedComputePipeline, ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler,
-    ResolvedTexture, ResolvedTextureView, ShaderBindingRequirement, TextureSubresourceRange,
-    ValidationResolver,
+    ResolvedComputePipeline, ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
+    ResolvedTextureView, ShaderBindingRequirement, TextureSubresourceRange, ValidationResolver,
 };
 pub use resource::{
-    ValidatedTextureView, validate_buffer_descriptor, validate_query_set_descriptor,
-    validate_sampler_descriptor, validate_texture_descriptor, validate_texture_view,
+    ValidatedTextureView, validate_buffer_descriptor, validate_query_set_descriptor, validate_sampler_descriptor,
+    validate_texture_descriptor, validate_texture_view,
 };
 pub use transfer::{buffer_copy_ranges_overlap, texture_copy_regions_overlap};
 
 #[cfg(test)]
-pub(crate) use pipeline::{
-    add_attribute_count, add_color_attachment_bytes, validate_dual_source_blending,
-};
+pub(crate) use pipeline::{add_attribute_count, add_color_attachment_bytes, validate_dual_source_blending};
 
 #[cfg(test)]
 #[path = "../tests/validation/binding/mod.rs"]

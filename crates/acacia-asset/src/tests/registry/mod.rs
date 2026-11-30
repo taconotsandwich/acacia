@@ -58,9 +58,7 @@ fn lookups_return_registered_identity() {
     let mut registry = AssetRegistry::new();
     let id = register(&mut registry, "assets/audio/ambient.ogg");
     let by_id = registry.lookup(id).expect("by id");
-    let by_path = registry
-        .lookup_by_path("assets/audio/ambient.ogg")
-        .expect("by path");
+    let by_path = registry.lookup_by_path("assets/audio/ambient.ogg").expect("by path");
     let key = AssetKey::project("assets/audio/ambient.ogg").unwrap();
     let by_key = registry.lookup_by_key(&key).expect("by key");
     assert_eq!(by_id.id, by_path.id);
@@ -82,14 +80,8 @@ fn remove_reindexes_remaining_id_path_and_key_lookups() {
         (first_id, "assets/textures/first.png"),
         (last_id, "assets/textures/last.png"),
     ] {
-        assert_eq!(
-            registry.lookup(id).map(|entry| entry.path.as_str()),
-            Some(path)
-        );
-        assert_eq!(
-            registry.lookup_by_path(path).map(|entry| entry.id),
-            Some(id)
-        );
+        assert_eq!(registry.lookup(id).map(|entry| entry.path.as_str()), Some(path));
+        assert_eq!(registry.lookup_by_path(path).map(|entry| entry.id), Some(id));
     }
 }
 
@@ -126,10 +118,7 @@ fn registry_from_another_schema_version_is_refused() {
     ));
     assert_eq!(
         error.to_string(),
-        format!(
-            "asset registry: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("asset registry: unsupported version {}; expected 1", u32::MAX)
     );
 }
 
@@ -234,13 +223,7 @@ fn replacing_complete_settings_validates_and_persists() {
     let catalog = crate::ImporterCatalog::new(vec![
         crate::ImporterCatalogEntry::new(
             crate::ImporterDeclaration::new(
-                crate::ImporterMetadata::new(
-                    "image",
-                    "test",
-                    "acacia-rendering",
-                    ["png"],
-                    crate::ImportStage::Source,
-                ),
+                crate::ImporterMetadata::new("image", "test", "acacia-rendering", ["png"], crate::ImportStage::Source),
                 schema,
             )
             .unwrap(),
@@ -257,13 +240,7 @@ fn replacing_complete_settings_validates_and_persists() {
     let persisted = AssetRegistry::from_toml(&registry.to_toml().unwrap()).unwrap();
 
     assert_eq!(
-        persisted
-            .lookup(id)
-            .unwrap()
-            .importer
-            .as_ref()
-            .unwrap()
-            .settings(),
+        persisted.lookup(id).unwrap().importer.as_ref().unwrap().settings(),
         &custom
     );
 }
@@ -272,11 +249,7 @@ fn replacing_complete_settings_validates_and_persists() {
 fn generated_subasset_uses_source_identity_without_importer_binding() {
     let mut registry = AssetRegistry::new();
     let source_id = registry
-        .register_imported_source(
-            "assets/models/hero.glb",
-            "acacia.asset.model",
-            binding("gltf"),
-        )
+        .register_imported_source("assets/models/hero.glb", "acacia.asset.model", binding("gltf"))
         .unwrap();
     let subasset_id = registry
         .register_generated_subasset(source_id, "mesh/Body", "acacia.mesh.mesh")
@@ -332,11 +305,7 @@ type_name = "acacia.mesh.mesh"
 fn registry_serialization_revalidates_generated_subasset_identity() {
     let mut registry = AssetRegistry::new();
     let source_id = registry
-        .register_imported_source(
-            "assets/models/hero.glb",
-            "acacia.asset.model",
-            binding("gltf"),
-        )
+        .register_imported_source("assets/models/hero.glb", "acacia.asset.model", binding("gltf"))
         .unwrap();
     let subasset_id = registry
         .register_generated_subasset(source_id, "mesh/Body", "acacia.mesh.mesh")
@@ -356,11 +325,7 @@ fn package_registration_preserves_deterministic_identity() {
     let key = AssetKey::package("pixel-fx", "effects/bloom.wgsl").unwrap();
     let id = key.deterministic_id();
     let registered = registry
-        .register_package_asset(
-            "pkg://pixel-fx/effects/bloom.wgsl",
-            key.clone(),
-            "acacia.shader.shader",
-        )
+        .register_package_asset("pkg://pixel-fx/effects/bloom.wgsl", key.clone(), "acacia.shader.shader")
         .unwrap();
     assert_eq!(registered, id);
     assert_eq!(registry.lookup_by_key(&key).unwrap().id, id);
@@ -371,9 +336,7 @@ fn package_registration_preserves_deterministic_identity() {
 fn catalog_entry_metadata_snapshot() {
     use uuid::Uuid;
 
-    let id = AssetId::from_uuid(
-        Uuid::parse_str("550e8400-e29b-41d4-a716-446655440000").expect("parse fixed uuid"),
-    );
+    let id = AssetId::from_uuid(Uuid::parse_str("550e8400-e29b-41d4-a716-446655440000").expect("parse fixed uuid"));
     let entry = RegistryEntry {
         id,
         path: "assets/textures/hero_diffuse.png".to_string(),
@@ -391,10 +354,7 @@ fn catalog_entry_metadata_snapshot() {
 fn canonical_path_is_required_for_semantic_registration() {
     let mut registry = AssetRegistry::new();
     let result = registry.register_authored_source("textures/rock.png", "acacia.image.texture");
-    assert!(matches!(
-        result,
-        Err(AssetRegistryError::InvalidAssetKey(_))
-    ));
+    assert!(matches!(result, Err(AssetRegistryError::InvalidAssetKey(_))));
 }
 
 #[test]

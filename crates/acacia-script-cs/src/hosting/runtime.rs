@@ -17,10 +17,7 @@ pub enum ScriptingError {
     #[error("assembly not found: {0}")]
     AssemblyNotFound(String),
     #[error("function not found: type={type_name}, method={method_name}")]
-    FunctionNotFound {
-        type_name: String,
-        method_name: String,
-    },
+    FunctionNotFound { type_name: String, method_name: String },
     #[error("load_assembly_and_get_function_pointer failed with code {0:#010x}")]
     LoadFailed(i32),
     #[error("managed gameplay assembly load failed: {0}")]
@@ -69,9 +66,7 @@ impl CoreClrRuntime {
         method_name: &str,
     ) -> Result<F, ScriptingError> {
         if !assembly_path.exists() {
-            return Err(ScriptingError::AssemblyNotFound(
-                assembly_path.display().to_string(),
-            ));
+            return Err(ScriptingError::AssemblyNotFound(assembly_path.display().to_string()));
         }
 
         let assembly_cstr = HostString::from_path(assembly_path);

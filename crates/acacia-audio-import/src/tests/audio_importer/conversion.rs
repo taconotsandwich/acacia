@@ -10,9 +10,7 @@ use acacia_audio_codec::stream::decoder::open_bytes;
 use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_core::{channels::ChannelMixMatrix, channels::SpeakerLayout};
-use acacia_audio_event_model::schema::{
-    AudioConversionProfile, AudioConversionSettings, AudioConversionTarget,
-};
+use acacia_audio_event_model::schema::{AudioConversionProfile, AudioConversionSettings, AudioConversionTarget};
 use acacia_core::Asset;
 use acacia_loader::{AssetLoader, LoadContext};
 
@@ -108,20 +106,12 @@ impl Project {
         fs::write(path, text).unwrap();
     }
 
-    fn import(
-        &self,
-        settings: ImporterSettings,
-        target: ImportTarget,
-    ) -> Result<PathBuf, AssetRegistryError> {
+    fn import(&self, settings: ImporterSettings, target: ImportTarget) -> Result<PathBuf, AssetRegistryError> {
         let ctx = acacia_import_test_support::requests::execute_request_for(
             self.asset_id,
             self.source.to_string_lossy().into_owned(),
             self.cache.to_string_lossy().into_owned(),
-            self.root
-                .canonicalize()
-                .unwrap()
-                .to_string_lossy()
-                .into_owned(),
+            self.root.canonicalize().unwrap().to_string_lossy().into_owned(),
             settings,
             target,
         );
@@ -130,10 +120,7 @@ impl Project {
     }
 
     fn import_with(&self, load_type: &str) -> Result<PathBuf, AssetRegistryError> {
-        self.import(
-            converted_settings(load_type, PROFILE_FILE),
-            ImportTarget::default(),
-        )
+        self.import(converted_settings(load_type, PROFILE_FILE), ImportTarget::default())
     }
 }
 
@@ -145,9 +132,7 @@ impl Drop for Project {
 }
 
 fn read_imported(path: &Path) -> ImportedAudioBytes {
-    parse_imported_audio(&fs::read(path).unwrap())
-        .unwrap()
-        .unwrap()
+    parse_imported_audio(&fs::read(path).unwrap()).unwrap().unwrap()
 }
 
 fn import_error(project: &Project) -> String {
@@ -233,43 +218,15 @@ fn cases() -> Vec<Case> {
     };
     vec![
         case(AudioCodec::Wav, None, None, 44_100, 2, (44_100, 2)),
-        case(
-            AudioCodec::Wav,
-            Some(1),
-            Some(22_050),
-            44_100,
-            2,
-            (22_050, 1),
-        ),
+        case(AudioCodec::Wav, Some(1), Some(22_050), 44_100, 2, (22_050, 1)),
         case(AudioCodec::Flac, None, None, 44_100, 2, (44_100, 2)),
-        case(
-            AudioCodec::Flac,
-            Some(1),
-            Some(16_000),
-            48_000,
-            2,
-            (16_000, 1),
-        ),
+        case(AudioCodec::Flac, Some(1), Some(16_000), 48_000, 2, (16_000, 1)),
         case(AudioCodec::Qoa, None, None, 44_100, 2, (44_100, 2)),
-        case(
-            AudioCodec::Qoa,
-            Some(1),
-            Some(22_050),
-            48_000,
-            2,
-            (22_050, 1),
-        ),
+        case(AudioCodec::Qoa, Some(1), Some(22_050), 48_000, 2, (22_050, 1)),
         case(AudioCodec::Opus, None, None, 48_000, 2, (48_000, 2)),
         // A source outside the Opus set encodes at the rate Opus decodes at.
         case(AudioCodec::Opus, None, None, 44_100, 1, (48_000, 1)),
-        case(
-            AudioCodec::Opus,
-            Some(1),
-            Some(24_000),
-            48_000,
-            2,
-            (48_000, 1),
-        ),
+        case(AudioCodec::Opus, Some(1), Some(24_000), 48_000, 2, (48_000, 1)),
     ]
 }
 
@@ -299,8 +256,7 @@ fn every_encodable_profile_decodes_through_the_runtime() {
         assert_eq!(imported.sample_rate, case.decoded_rate, "{label}");
         assert_eq!(imported.frames, frames, "{label}");
 
-        let mut decoder = open_bytes(case.codec, &imported.encoded)
-            .unwrap_or_else(|error| panic!("{label}: {error}"));
+        let mut decoder = open_bytes(case.codec, &imported.encoded).unwrap_or_else(|error| panic!("{label}: {error}"));
         assert_eq!(decoder.channels(), case.decoded_channels, "{label}");
         assert_eq!(decoder.sample_rate(), case.decoded_rate, "{label}");
         assert_eq!(decoder.total_frames(), Some(frames), "{label}");
@@ -318,10 +274,7 @@ fn every_encodable_profile_decodes_through_the_runtime() {
         );
         let (start, end) = (frames as usize / 8 * width, frames as usize * 7 / 8 * width);
         let tone_error = rms_distance(&linear[start..end], &expected[start..end]);
-        assert!(
-            tone_error < case.tone_error,
-            "{label}: tone error {tone_error}"
-        );
+        assert!(tone_error < case.tone_error, "{label}: tone error {tone_error}");
 
         let position = frames / 2 + 17;
         assert_eq!(decoder.seek(position).unwrap(), position, "{label}");
@@ -346,12 +299,7 @@ fn every_encodable_profile_decodes_through_the_runtime() {
 /// converted to anything still arrives at `WavLoader`.
 #[test]
 fn a_converted_clip_loads_through_the_loader_its_source_extension_picks() {
-    for codec in [
-        AudioCodec::Wav,
-        AudioCodec::Flac,
-        AudioCodec::Qoa,
-        AudioCodec::Opus,
-    ] {
+    for codec in [AudioCodec::Wav, AudioCodec::Flac, AudioCodec::Qoa, AudioCodec::Opus] {
         let project = Project::new(
             "clip.wav",
             &tone_wav(48_000, 2),
@@ -436,10 +384,7 @@ fn a_clip_without_a_profile_imports_byte_identically() {
 
 fn default_buffer_settings() -> ImporterSettings {
     let mut values = default_settings().values().clone();
-    values.insert(
-        "load_type".into(),
-        ImporterSettingValue::String("buffer".into()),
-    );
+    values.insert("load_type".into(), ImporterSettingValue::String("buffer".into()));
     ImporterSettings::new(values).unwrap()
 }
 
@@ -552,12 +497,7 @@ fn settings_a_codec_cannot_hold_fail_by_name() {
     };
     for (settings, source_rate, source_channels, expected) in [
         // Declared by the profile.
-        (
-            with(AudioCodec::Vorbis, None, None),
-            48_000,
-            2,
-            "vorbis has no encoder",
-        ),
+        (with(AudioCodec::Vorbis, None, None), 48_000, 2, "vorbis has no encoder"),
         (with(AudioCodec::Opus, Some(3), None), 48_000, 2, "opus"),
         (with(AudioCodec::Flac, Some(9), None), 48_000, 2, "Flac"),
         (with(AudioCodec::Qoa, Some(9), None), 48_000, 2, "Qoa"),
@@ -572,11 +512,7 @@ fn settings_a_codec_cannot_hold_fail_by_name() {
         (with(AudioCodec::Opus, None, None), 48_000, 3, "opus"),
     ] {
         let document = profile(settings);
-        let project = Project::new(
-            "clip.wav",
-            &tone_wav(source_rate, source_channels),
-            &document,
-        );
+        let project = Project::new("clip.wav", &tone_wav(source_rate, source_channels), &document);
         let error = import_error(&project);
         assert!(error.contains(expected), "{settings:?}: {error}");
     }

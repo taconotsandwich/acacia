@@ -130,11 +130,7 @@ impl Component for MarkF {
 /// `rows` position/velocity entities parented in groups of 64 (one change
 /// chunk each); the parents of all but `active_groups_per_16` of every 16
 /// groups are disabled, so whole chunks are inactive in hierarchy.
-pub(crate) fn world_with_hierarchy_activity(
-    rows: u32,
-    active_groups_per_16: u32,
-    sample_bias: u32,
-) -> World {
+pub(crate) fn world_with_hierarchy_activity(rows: u32, active_groups_per_16: u32, sample_bias: u32) -> World {
     const GROUP_ROWS: u32 = 64;
     let mut world = World::new();
     world.register_component::<Position>("Position");
@@ -153,14 +149,7 @@ pub(crate) fn world_with_hierarchy_activity(
                     z: 0.0,
                 },
             );
-            world.insert(
-                child,
-                Velocity {
-                    x: 1.0,
-                    y: 0.0,
-                    z: 0.0,
-                },
-            );
+            world.insert(child, Velocity { x: 1.0, y: 0.0, z: 0.0 });
             world.set_parent(child, parent);
         }
         if group % 16 >= active_groups_per_16 {
@@ -189,10 +178,7 @@ impl Component for MarkH {
 /// `tables` position/velocity tables of `rows` rows each, told apart by up to
 /// eight marker components.
 pub(crate) fn world_with_mark_tables(tables: u32, rows: u32, sample_bias: u32) -> World {
-    assert!(
-        tables <= 256,
-        "eight markers distinguish at most 256 tables"
-    );
+    assert!(tables <= 256, "eight markers distinguish at most 256 tables");
     let mut world = World::new();
     world.register_component::<Position>("Position");
     world.register_component::<Velocity>("Velocity");

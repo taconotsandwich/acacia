@@ -8,8 +8,7 @@ use acacia_editor_play::PlayError;
 use acacia_editor_runtime::play_setup::{PlaySetup, PlaySetupHook};
 use acacia_video::VideoState;
 
-const PROJECT_SOURCES: for<'a> fn(&mut App, &PlaySetup<'a>) -> Result<(), PlayError> =
-    allow_project_sources;
+const PROJECT_SOURCES: for<'a> fn(&mut App, &PlaySetup<'a>) -> Result<(), PlayError> = allow_project_sources;
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(PlaySetupHook(PROJECT_SOURCES));

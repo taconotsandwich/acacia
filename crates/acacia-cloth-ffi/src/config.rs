@@ -4,9 +4,7 @@ use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-use super::common::{
-    require_finite_vec3, require_non_negative, require_unit_interval, with_cloth_mut,
-};
+use super::common::{require_finite_vec3, require_non_negative, require_unit_interval, with_cloth_mut};
 
 /// Set the stretch stiffness of the cloth (0..1).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -50,12 +48,7 @@ pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> Sta
 /// Set the external acceleration vector applied to the cloth.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_cloth_set_external_acceleration(
-    entity: FfiEntity,
-    x: f32,
-    y: f32,
-    z: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_cloth_set_external_acceleration(entity: FfiEntity, x: f32, y: f32, z: f32) -> StatusCode {
     if !require_finite_vec3("external acceleration", x, y, z) {
         return StatusCode::InvalidArgument;
     }
@@ -91,10 +84,7 @@ pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> St
 /// Set the self-collision distance. 0 disables self-collision.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_cloth_set_self_collision_distance(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_cloth_set_self_collision_distance(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_non_negative("self collision distance", value) {
         return StatusCode::InvalidArgument;
     }
@@ -107,10 +97,7 @@ pub extern "C" fn acacia_cloth_set_self_collision_distance(
 /// Set the world collision skin thickness.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_cloth_set_world_collision_distance(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_cloth_set_world_collision_distance(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_non_negative("world collision distance", value) {
         return StatusCode::InvalidArgument;
     }
@@ -171,15 +158,15 @@ pub unsafe extern "C" fn acacia_cloth_set_coefficients(
 
     with_cloth_mut(entity, |cloth| {
         cloth.coefficients.clear();
-        cloth.coefficients.extend(
-            data.iter()
-                .map(
-                    |&[max_distance, collision_sphere_distance]| ClothSkinningCoefficient {
+        cloth
+            .coefficients
+            .extend(
+                data.iter()
+                    .map(|&[max_distance, collision_sphere_distance]| ClothSkinningCoefficient {
                         max_distance,
                         collision_sphere_distance,
-                    },
-                ),
-        );
+                    }),
+            );
         apply_pinning(cloth);
         StatusCode::Ok
     })

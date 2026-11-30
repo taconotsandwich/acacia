@@ -63,12 +63,7 @@ pub(crate) fn parse_component_field_value(
                 .parse::<u64>()
                 .map_err(|err| invalid_component_input(component, field, value, err.to_string()))?;
             let signed = i64::try_from(parsed).map_err(|_| {
-                invalid_component_input(
-                    component,
-                    field,
-                    value,
-                    "value exceeds supported integer range",
-                )
+                invalid_component_input(component, field, value, "value exceeds supported integer range")
             })?;
             Ok(acacia_binary::Value::Integer(signed))
         }
@@ -103,12 +98,7 @@ pub(crate) fn parse_component_field_value(
             let mut items = Vec::with_capacity(parts.len());
             for part in parts {
                 let parsed = part.trim().parse::<f64>().map_err(|_| {
-                    invalid_component_input(
-                        component,
-                        field,
-                        value,
-                        "expected 3 or 4 numeric color components",
-                    )
+                    invalid_component_input(component, field, value, "expected 3 or 4 numeric color components")
                 })?;
                 items.push(acacia_binary::Value::Float(parsed));
             }
@@ -135,15 +125,9 @@ pub(crate) fn parse_component_field_value(
             value,
             "reference fields require a RID/reference-table operation and cannot be edited inline",
         )),
-        FieldType::Table { .. }
-        | FieldType::Array { .. }
-        | FieldType::Bytes
-        | FieldType::Custom { .. } => Err(invalid_component_input(
-            component,
-            field,
-            value,
-            "this field type cannot be edited inline yet",
-        )),
+        FieldType::Table { .. } | FieldType::Array { .. } | FieldType::Bytes | FieldType::Custom { .. } => Err(
+            invalid_component_input(component, field, value, "this field type cannot be edited inline yet"),
+        ),
     }
 }
 
@@ -164,12 +148,7 @@ fn parse_float_array(value: &str, n: usize) -> Result<Vec<acacia_binary::Value>,
     Ok(items)
 }
 
-fn invalid_script_field_value(
-    script: &str,
-    field: &str,
-    value: &str,
-    message: impl Into<String>,
-) -> EditorStateError {
+fn invalid_script_field_value(script: &str, field: &str, value: &str, message: impl Into<String>) -> EditorStateError {
     EditorStateError::InvalidScriptFieldValue {
         script: script.to_string(),
         field: field.to_string(),
@@ -222,27 +201,15 @@ pub(super) fn parse_script_field_value(
                 parse_script_float_array(value, script, field)
             }
         }
-        acacia_binary::Value::Array(_)
-        | acacia_binary::Value::Table(_)
-        | acacia_binary::Value::Datetime(_) => Err(invalid_script_field_value(
-            script,
-            field,
-            value,
-            "this script field type cannot be edited inline",
-        )),
+        acacia_binary::Value::Array(_) | acacia_binary::Value::Table(_) | acacia_binary::Value::Datetime(_) => Err(
+            invalid_script_field_value(script, field, value, "this script field type cannot be edited inline"),
+        ),
     }
 }
 
-fn parse_script_int_array(
-    value: &str,
-    script: &str,
-    field: &str,
-) -> Result<acacia_binary::Value, EditorStateError> {
+fn parse_script_int_array(value: &str, script: &str, field: &str) -> Result<acacia_binary::Value, EditorStateError> {
     let mut items = Vec::new();
-    for part in value
-        .split([',', ' '])
-        .filter(|part| !part.trim().is_empty())
-    {
+    for part in value.split([',', ' ']).filter(|part| !part.trim().is_empty()) {
         let parsed = part
             .trim()
             .parse::<i64>()
@@ -252,16 +219,9 @@ fn parse_script_int_array(
     Ok(acacia_binary::Value::Array(items))
 }
 
-fn parse_script_float_array(
-    value: &str,
-    script: &str,
-    field: &str,
-) -> Result<acacia_binary::Value, EditorStateError> {
+fn parse_script_float_array(value: &str, script: &str, field: &str) -> Result<acacia_binary::Value, EditorStateError> {
     let mut items = Vec::new();
-    for part in value
-        .split([',', ' '])
-        .filter(|part| !part.trim().is_empty())
-    {
+    for part in value.split([',', ' ']).filter(|part| !part.trim().is_empty()) {
         let parsed = part
             .trim()
             .parse::<f64>()

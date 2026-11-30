@@ -14,10 +14,7 @@ fn allocator_is_monotonic_and_never_returns_zero() {
     assert!(allocator.can_allocate(1));
     assert_eq!(allocator.allocate().unwrap().get(), u64::MAX);
     assert!(!allocator.can_allocate(1));
-    assert_eq!(
-        allocator.allocate(),
-        Err(NetworkEntityError::IdentitySpaceExhausted)
-    );
+    assert_eq!(allocator.allocate(), Err(NetworkEntityError::IdentitySpaceExhausted));
 }
 
 #[test]
@@ -72,9 +69,7 @@ fn shared_local_registry_replacement_is_rejected_until_mappings_are_cleared() {
     let first = NetworkEntityRegistry::new();
     let replacement = NetworkEntityRegistry::new();
     let mut mappings = NetworkEntityMappings::new();
-    mappings
-        .bind_shared_local_registry(first.instance())
-        .unwrap();
+    mappings.bind_shared_local_registry(first.instance()).unwrap();
     mappings
         .insert_shared_local(first.instance(), peer, id, entity)
         .unwrap();
@@ -87,9 +82,7 @@ fn shared_local_registry_replacement_is_rejected_until_mappings_are_cleared() {
         })
     );
     assert_eq!(mappings.clear_shared_local_peer(peer), vec![entity]);
-    mappings
-        .bind_shared_local_registry(replacement.instance())
-        .unwrap();
+    mappings.bind_shared_local_registry(replacement.instance()).unwrap();
 }
 
 #[test]
@@ -118,10 +111,7 @@ fn registry_domain_reconciliation_keeps_union_identities_stable_and_monotonic() 
     let script_only = Entity::new(3, 1);
     let mut registry = NetworkEntityRegistry::new();
     registry
-        .reconcile_domain(
-            NetworkEntityRegistryDomain::Components,
-            [component_only, shared],
-        )
+        .reconcile_domain(NetworkEntityRegistryDomain::Components, [component_only, shared])
         .unwrap();
     let component_id = registry.id_for(component_only).unwrap();
     let shared_id = registry.id_for(shared).unwrap();
@@ -185,11 +175,7 @@ fn registry_domain_reconciliation_is_atomic_at_union_capacity() {
     assert_eq!(registry.len(), MAX_ACTIVE_NETWORK_ENTITIES);
     assert_eq!(registry.id_for(component_entities[0]), first_id);
     assert_eq!(registry.id_for(overflow), None);
-    assert!(
-        registry
-            .domain_entities(NetworkEntityRegistryDomain::EcsIr)
-            .is_empty()
-    );
+    assert!(registry.domain_entities(NetworkEntityRegistryDomain::EcsIr).is_empty());
 }
 
 #[test]
@@ -227,20 +213,10 @@ fn normal_insert_rejects_local_entity_owned_by_another_peer() {
     let entity = Entity::new(1, 1);
     let mut mappings = NetworkEntityMappings::new();
     mappings
-        .insert(
-            first_peer,
-            first_id,
-            entity,
-            InboundEntityDomain::Components,
-        )
+        .insert(first_peer, first_id, entity, InboundEntityDomain::Components)
         .unwrap();
     assert_eq!(
-        mappings.insert(
-            second_peer,
-            second_id,
-            entity,
-            InboundEntityDomain::Components,
-        ),
+        mappings.insert(second_peer, second_id, entity, InboundEntityDomain::Components,),
         Err(NetworkEntityError::DuplicateLocalEntity {
             peer: first_peer,
             entity,
@@ -258,12 +234,8 @@ fn shared_local_insert_maps_two_server_peers_and_peer_clear_is_isolated() {
     let second_id = NetworkEntityId::new(2).unwrap();
     let entity = Entity::new(1, 1);
     let mut mappings = NetworkEntityMappings::new();
-    mappings
-        .insert_shared_local(1, first_peer, first_id, entity)
-        .unwrap();
-    mappings
-        .insert_shared_local(1, second_peer, second_id, entity)
-        .unwrap();
+    mappings.insert_shared_local(1, first_peer, first_id, entity).unwrap();
+    mappings.insert_shared_local(1, second_peer, second_id, entity).unwrap();
     assert_eq!(mappings.len(), 2);
     assert_eq!(mappings.network_id(first_peer, entity), Some(first_id));
     assert_eq!(mappings.network_id(second_peer, entity), Some(second_id));
@@ -442,14 +414,9 @@ fn peer_clear_releases_only_the_selected_inbound_domain() {
         .reserve(peer, network_id, entity, InboundEntityDomain::EcsIr)
         .unwrap();
 
-    let releases = mappings
-        .clear_inbound_peer(peer, InboundEntityDomain::EcsIr)
-        .unwrap();
+    let releases = mappings.clear_inbound_peer(peer, InboundEntityDomain::EcsIr).unwrap();
     assert_eq!(releases.len(), 1);
-    assert_eq!(
-        releases[0].previous_state,
-        InboundEntityLeaseState::Reserved
-    );
+    assert_eq!(releases[0].previous_state, InboundEntityLeaseState::Reserved);
     assert!(!releases[0].physical_removed);
     assert_eq!(
         mappings.inbound_state(peer, network_id, InboundEntityDomain::Components),

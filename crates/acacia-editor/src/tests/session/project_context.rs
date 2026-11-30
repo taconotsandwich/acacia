@@ -51,11 +51,7 @@ impl PlayModeBackend for ReplacementBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         if self.fail_on_enter {
             return Err(PlayError::backend("replacement enter failed"));
         }
@@ -129,9 +125,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     let second_root = root.join("second");
     let (mut session, _) = EditorSession::create_project(&first_root, None).unwrap();
     EditorSession::create_project(&second_root, None).unwrap();
-    session = session.with_launcher(LauncherService::with_recents_path(
-        temp.path().join("recents.toml"),
-    ));
+    session = session.with_launcher(LauncherService::with_recents_path(temp.path().join("recents.toml")));
     session.register_existing_project(&first_root).unwrap();
     session.replace_component_editors(["test.replacement.Marker".to_string()], None);
 
@@ -162,17 +156,11 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     );
     assert_eq!(session.script_reload_state(), ScriptReloadState::Idle);
     assert!(!session.script_reload_locked());
-    assert_eq!(
-        session.script_change_policy(),
-        ScriptChangePolicy::ReloadAfterPlay
-    );
+    assert_eq!(session.script_change_policy(), ScriptChangePolicy::ReloadAfterPlay);
     assert!(session.console_collapse_enabled());
     assert!(session.console_clear_on_play());
     let replacement_import_service = session.project_import_service().unwrap();
-    assert_eq!(
-        first_import_service.project_root(),
-        first_root.canonicalize().unwrap()
-    );
+    assert_eq!(first_import_service.project_root(), first_root.canonicalize().unwrap());
     assert_eq!(
         replacement_import_service.project_root(),
         second_root.canonicalize().unwrap()
@@ -185,10 +173,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     assert_eq!(snapshot.inspector_sections.len(), 1);
     assert_eq!(snapshot.inspector_sections[0].title, "Player");
     assert_eq!(snapshot.component_descriptors.len(), 1);
-    assert_eq!(
-        snapshot.component_descriptors[0].display_name,
-        "Replacement Marker"
-    );
+    assert_eq!(snapshot.component_descriptors[0].display_name, "Replacement Marker");
 
     session.enter_play_mode().unwrap();
     assert_eq!(session.play_session_state(), PlaySessionState::Paused);
@@ -258,10 +243,7 @@ fn replacement_failure_leaves_the_current_project_untouched() {
 
     let error = session.replace_project(&candidate_root).unwrap_err();
 
-    assert!(matches!(
-        error,
-        ProjectReplacementError::ComponentManifest(_)
-    ));
+    assert!(matches!(error, ProjectReplacementError::ComponentManifest(_)));
     assert_eq!(session.snapshot(), before);
     assert_eq!(session.component_editors(), ["test.replacement.Marker"]);
 }
@@ -272,9 +254,7 @@ fn replacement_rejects_an_active_play_backend_before_loading_the_candidate() {
     let current_root = temp.path().join("current");
     let candidate_root = temp.path().join("missing-candidate");
     let (mut session, _) = EditorSession::create_project(&current_root, None).unwrap();
-    session
-        .install_play_backend(ReplacementBackend::inactive())
-        .unwrap();
+    session.install_play_backend(ReplacementBackend::inactive()).unwrap();
     session.enter_play_mode().unwrap();
     let before = session.snapshot();
 
@@ -344,11 +324,7 @@ fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
     // Recents another window wrote, naming one project. Names of one length
     // keep the file's length, so only its time tells the stamp it changed.
     let write = |name: &str, modified: SystemTime| {
-        std::fs::write(
-            &path,
-            format!("[[projects]]\nname = \"{name}\"\npath = \"/{name}\"\n"),
-        )
-        .unwrap();
+        std::fs::write(&path, format!("[[projects]]\nname = \"{name}\"\npath = \"/{name}\"\n")).unwrap();
         let file = std::fs::File::options().write(true).open(&path).unwrap();
         file.set_modified(modified).unwrap();
     };
@@ -362,8 +338,7 @@ fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
     };
     let read_at = SystemTime::now() - Duration::from_secs(60);
     write("First", read_at);
-    let mut session =
-        EditorSession::default().with_launcher(LauncherService::with_recents_path(&path));
+    let mut session = EditorSession::default().with_launcher(LauncherService::with_recents_path(&path));
     assert_eq!(published(&session), ["First"]);
 
     // The same length and time: the stamp vouches for the last read.
@@ -376,21 +351,11 @@ fn the_session_rereads_the_recents_only_once_their_stamp_moves() {
     assert_eq!(published(&session), ["First"]);
 
     write("Other", read_at + Duration::from_secs(30));
-    assert!(
-        session.reread_recent_projects(),
-        "a changed stamp reads the file"
-    );
-    assert_eq!(
-        published(&session),
-        ["Other"],
-        "another window's write shows"
-    );
+    assert!(session.reread_recent_projects(), "a changed stamp reads the file");
+    assert_eq!(published(&session), ["Other"], "another window's write shows");
 
     session.clear_recent_projects().unwrap();
-    assert!(
-        published(&session).is_empty(),
-        "the session's own write shows"
-    );
+    assert!(published(&session).is_empty(), "the session's own write shows");
 }
 
 /// A session nobody handed a recents file registers its project and keeps

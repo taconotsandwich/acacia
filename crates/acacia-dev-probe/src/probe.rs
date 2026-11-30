@@ -75,32 +75,23 @@ impl ProbePreflight for ProbeKind {
         let adapter = adapter.as_deref();
         let av1_requirement = std::env::var_os(REQUIRE_AV1_DECODE_ENV);
         match self {
-            Self::GpuAdapter => classify_gpu_adapter(
-                cached_gpu_device(adapter).map(|device| report_adapter(&device)),
-            ),
+            Self::GpuAdapter => classify_gpu_adapter(cached_gpu_device(adapter).map(|device| report_adapter(&device))),
             Self::GpuBindlessTextures => gpu::bindless_preflight(cached_gpu_device(adapter)),
-            Self::VulkanAv1Decoder => require_av1_decode(
-                av1_requirement.as_deref(),
-                vulkan_av1_decoder_preflight(adapter),
-            ),
+            Self::VulkanAv1Decoder => {
+                require_av1_decode(av1_requirement.as_deref(), vulkan_av1_decoder_preflight(adapter))
+            }
             Self::AppleHardwareAv1Decoder => require_av1_decode(
                 av1_requirement.as_deref(),
                 classify_apple_av1_hardware_decoder(probe_apple_av1_hardware_decoder()),
             ),
             Self::AudioOutputDevice => classify_audio_output_device(audio::probe()),
-            Self::LinuxNetworkIsolation => {
-                classify_network_isolation(cached_network_isolation_probe())
-            }
+            Self::LinuxNetworkIsolation => classify_network_isolation(cached_network_isolation_probe()),
             Self::PackedPlayerHost => packed_player_host_preflight(),
             Self::IosDevice => preflight_target_device(TargetDevice::Ios, &mut std::env::var_os),
-            Self::WindowsDevice => {
-                preflight_target_device(TargetDevice::Windows, &mut std::env::var_os)
-            }
+            Self::WindowsDevice => preflight_target_device(TargetDevice::Windows, &mut std::env::var_os),
             Self::LinuxKdeGui => ui_session_preflight(linux_kde_session_unavailable()),
             Self::MacOsGui => ui_session_preflight(macos_gui_session_unavailable()),
-            Self::ChromeForTesting => {
-                classify_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing())
-            }
+            Self::ChromeForTesting => classify_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing()),
             Self::Qemu => tool_preflight(self, QEMU),
             Self::OciEngine => classify_oci_engines(
                 OCI_ENGINES
@@ -121,20 +112,14 @@ pub(crate) fn probe(args: &[String]) -> ExitCode {
     ExitCode::from(status)
 }
 
-fn probe_with(
-    args: &[String],
-    preflight: impl FnOnce(ProbeKind) -> CapabilityPreflight,
-) -> (u8, Option<String>) {
+fn probe_with(args: &[String], preflight: impl FnOnce(ProbeKind) -> CapabilityPreflight) -> (u8, Option<String>) {
     let kind = match args {
         [name] => ProbeKind::ALL.into_iter().find(|kind| kind.name() == name),
         _ => None,
     };
     let Some(kind) = kind else {
         let kinds = ProbeKind::ALL.map(ProbeKind::name).join("|");
-        return (
-            USAGE_STATUS,
-            Some(format!("usage: acacia-dev-probe <{kinds}>")),
-        );
+        return (USAGE_STATUS, Some(format!("usage: acacia-dev-probe <{kinds}>")));
     };
     match preflight(kind) {
         CapabilityPreflight::Ready => (READY_STATUS, None),
@@ -146,10 +131,7 @@ fn probe_with(
 /// A host that sets `ACACIA_REQUIRE_AV1_DECODE=1` is meant to decode AV1 in
 /// hardware, so there an AV1 decoder probe that finds none fails instead of
 /// leaving its optional steps unavailable.
-fn require_av1_decode(
-    requirement: Option<&OsStr>,
-    preflight: CapabilityPreflight,
-) -> CapabilityPreflight {
+fn require_av1_decode(requirement: Option<&OsStr>, preflight: CapabilityPreflight) -> CapabilityPreflight {
     match (requirement, preflight) {
         (None, preflight) => preflight,
         (Some(value), preflight) if value == "0" => preflight,
@@ -179,10 +161,7 @@ fn preflight_target_device(
     environment: &mut impl FnMut(&'static str) -> Option<OsString>,
 ) -> CapabilityPreflight {
     let (variable, setup) = match device {
-        TargetDevice::Ios => (
-            IOS_DEVICE_ID_ENV,
-            "; boot an iOS simulator and export its UDID",
-        ),
+        TargetDevice::Ios => (IOS_DEVICE_ID_ENV, "; boot an iOS simulator and export its UDID"),
         TargetDevice::Windows => (WINDOWS_DEVICE_ID_ENV, ""),
     };
     match environment(variable) {
@@ -267,14 +246,9 @@ fn probe_network_isolation() -> Result<(), String> {
 }
 
 fn run_network_isolation_probe_part(part: &str, arguments: &[&str]) -> Result<(), String> {
-    let output = Command::new("unshare")
-        .args(arguments)
-        .output()
-        .map_err(|error| {
-            format!(
-                "{part} failed to launch unshare: {error}; child stderr: <unavailable because the child did not start>"
-            )
-        })?;
+    let output = Command::new("unshare").args(arguments).output().map_err(|error| {
+        format!("{part} failed to launch unshare: {error}; child stderr: <unavailable because the child did not start>")
+    })?;
     if output.status.success() {
         return Ok(());
     }
@@ -363,21 +337,17 @@ fn probe_apple_av1_hardware_decoder() -> Option<bool> {
 }
 
 fn gpu_adapter_line(backend: &str, name: &str, driver: Option<&str>, class: &str) -> String {
-    let driver = driver
-        .filter(|driver| !driver.is_empty())
-        .unwrap_or("unknown");
+    let driver = driver.filter(|driver| !driver.is_empty()).unwrap_or("unknown");
     format!("gpu adapter: '{name}' on {backend}, driver {driver}, class {class}")
 }
 
 fn classify_gpu_adapter(result: Result<(), GpuProbeFailure>) -> CapabilityPreflight {
     match result {
         Ok(()) => CapabilityPreflight::Ready,
-        Err(failure) if failure.class == "adapter-unavailable" => {
-            CapabilityPreflight::Unavailable(format!(
-                "required gpu-adapter capability is unavailable: {}",
-                gpu_failure_detail(&failure)
-            ))
-        }
+        Err(failure) if failure.class == "adapter-unavailable" => CapabilityPreflight::Unavailable(format!(
+            "required gpu-adapter capability is unavailable: {}",
+            gpu_failure_detail(&failure)
+        )),
         Err(failure) => CapabilityPreflight::Failed(format!(
             "gpu-adapter capability preflight failed: {}",
             gpu_failure_detail(&failure)
@@ -405,39 +375,25 @@ fn classify_audio_output_device(result: Result<(), String>) -> CapabilityPreflig
 
 /// An unset browser variable leaves the host without the capability; one that
 /// names anything but the pinned browser is a broken setup.
-fn classify_chrome_for_testing(
-    located: Result<PathBuf, acacia_chrome_for_testing::Missing>,
-) -> CapabilityPreflight {
+fn classify_chrome_for_testing(located: Result<PathBuf, acacia_chrome_for_testing::Missing>) -> CapabilityPreflight {
     match located {
         Ok(_) => CapabilityPreflight::Ready,
-        Err(missing @ acacia_chrome_for_testing::Missing::NotConfigured) => {
-            CapabilityPreflight::Unavailable(format!(
-                "required chrome-for-testing capability is unavailable: {missing}"
-            ))
-        }
+        Err(missing @ acacia_chrome_for_testing::Missing::NotConfigured) => CapabilityPreflight::Unavailable(format!(
+            "required chrome-for-testing capability is unavailable: {missing}"
+        )),
         Err(missing @ acacia_chrome_for_testing::Missing::Misconfigured(_)) => {
-            CapabilityPreflight::Failed(format!(
-                "chrome-for-testing capability preflight failed: {missing}"
-            ))
+            CapabilityPreflight::Failed(format!("chrome-for-testing capability preflight failed: {missing}"))
         }
     }
 }
 
 fn tool_preflight(kind: ProbeKind, tool: Tool) -> CapabilityPreflight {
-    classify_tool(
-        kind,
-        tool,
-        Command::new(tool.program).args(tool.version).output(),
-    )
+    classify_tool(kind, tool, Command::new(tool.program).args(tool.version).output())
 }
 
 /// A tool missing from PATH leaves the host without the capability; one that
 /// is there but does not run is a broken setup.
-fn classify_tool(
-    kind: ProbeKind,
-    tool: Tool,
-    version: std::io::Result<Output>,
-) -> CapabilityPreflight {
+fn classify_tool(kind: ProbeKind, tool: Tool, version: std::io::Result<Output>) -> CapabilityPreflight {
     let (kind, program) = (kind.name(), tool.program);
     match version {
         Ok(output) if output.status.success() => CapabilityPreflight::Ready,
@@ -446,9 +402,9 @@ fn classify_tool(
             tool.version.join(" "),
             output.status
         )),
-        Err(error) if error.kind() == ErrorKind::NotFound => CapabilityPreflight::Unavailable(
-            format!("required {kind} capability is unavailable: {program} is not on PATH"),
-        ),
+        Err(error) if error.kind() == ErrorKind::NotFound => CapabilityPreflight::Unavailable(format!(
+            "required {kind} capability is unavailable: {program} is not on PATH"
+        )),
         Err(error) => CapabilityPreflight::Failed(format!(
             "{kind} capability preflight failed: could not run {program}: {error}"
         )),
@@ -487,10 +443,7 @@ fn classify_oci_engines(
             absent.join("; ")
         ))
     } else {
-        CapabilityPreflight::Failed(format!(
-            "oci-engine capability preflight failed: {}",
-            broken.join("; ")
-        ))
+        CapabilityPreflight::Failed(format!("oci-engine capability preflight failed: {}", broken.join("; ")))
     }
 }
 

@@ -31,10 +31,7 @@ impl AudioState {
         self.runtime_config.output_fallback_backend
     }
 
-    pub fn set_output_fallback_backend(
-        &mut self,
-        backend: Option<AudioBackend>,
-    ) -> Result<(), AudioError> {
+    pub fn set_output_fallback_backend(&mut self, backend: Option<AudioBackend>) -> Result<(), AudioError> {
         self.output_access()?;
         self.runtime_config.output_fallback_backend = backend;
         Ok(())
@@ -48,10 +45,7 @@ impl AudioState {
 
     /// Request a mode change before the next frame. Browser worker handoff
     /// can take additional frames. The active mode changes only on completion.
-    pub fn set_output_mode(
-        &mut self,
-        mode: acacia_audio_mixer::AudioOutputMode,
-    ) -> Result<(), AudioError> {
+    pub fn set_output_mode(&mut self, mode: acacia_audio_mixer::AudioOutputMode) -> Result<(), AudioError> {
         self.output_access()?;
         self.pending_output_mode = Some(mode);
         self.pending_output_device = None;
@@ -68,9 +62,7 @@ impl AudioState {
     /// Realtime output and an in-flight mode switch reject manual rendering.
     pub fn render_into(&self, output: &mut [f32]) -> Result<(), AudioError> {
         if self.output_mode_pending() {
-            return Err(AudioError::Device(
-                "audio output mode change is pending".into(),
-            ));
+            return Err(AudioError::Device("audio output mode change is pending".into()));
         }
         self.output_access()?.render_into(output)
     }
@@ -80,12 +72,12 @@ impl AudioState {
         let format = self
             .mix_format()
             .ok_or_else(|| AudioError::Device("audio has no renderer".into()))?;
-        let count = frames.checked_mul(usize::from(format.channels)).ok_or(
-            AudioError::InvalidParameter {
+        let count = frames
+            .checked_mul(usize::from(format.channels))
+            .ok_or(AudioError::InvalidParameter {
                 name: "frames",
                 reason: "manual render size overflow",
-            },
-        )?;
+            })?;
         let mut output = Vec::new();
         output
             .try_reserve_exact(count)
@@ -169,10 +161,7 @@ impl AudioState {
     }
 }
 
-pub fn validate_device_request(
-    device: Option<&str>,
-    backend: Option<AudioBackend>,
-) -> Result<(), AudioError> {
+pub fn validate_device_request(device: Option<&str>, backend: Option<AudioBackend>) -> Result<(), AudioError> {
     if device.is_some_and(|id| id.trim().is_empty()) {
         return Err(AudioError::InvalidParameter {
             name: "device",
@@ -198,11 +187,7 @@ pub struct OutputState {
 }
 
 impl AudioState {
-    pub(crate) fn finish_output_mode(
-        &mut self,
-        mode: acacia_audio_mixer::AudioOutputMode,
-        succeeded: bool,
-    ) {
+    pub(crate) fn finish_output_mode(&mut self, mode: acacia_audio_mixer::AudioOutputMode, succeeded: bool) {
         if self.pending_output_mode == Some(mode) {
             self.pending_output_mode = None;
         }
@@ -211,9 +196,7 @@ impl AudioState {
         }
     }
 
-    pub(crate) fn output_access(
-        &self,
-    ) -> Result<std::sync::Arc<acacia_audio_io::output::OutputAccess>, AudioError> {
+    pub(crate) fn output_access(&self) -> Result<std::sync::Arc<acacia_audio_io::output::OutputAccess>, AudioError> {
         self.runtime_control
             .as_ref()
             .filter(|control| control.current_generation() == self.runtime_generation)

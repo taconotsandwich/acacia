@@ -25,10 +25,7 @@ fn shutdown_clears_live_playback_sessions() {
         "project://assets/videos/shutdown.webm".to_string(),
         budget,
     );
-    app.world
-        .resource_mut::<VideoState>()
-        .sessions
-        .insert(id, session);
+    app.world.resource_mut::<VideoState>().sessions.insert(id, session);
 
     app.shutdown().expect("video shutdown succeeds");
 
@@ -61,10 +58,7 @@ fn shutdown_retires_runtime_audio_when_the_queue_is_full() {
         budget,
     );
     session.audio.voice = Some(17);
-    app.world
-        .resource_mut::<VideoState>()
-        .sessions
-        .insert(id, session);
+    app.world.resource_mut::<VideoState>().sessions.insert(id, session);
 
     app.shutdown()
         .expect("video shutdown succeeds despite the saturated audio queue");
@@ -111,12 +105,7 @@ fn shutdown_retains_direct_audio_sessions_when_the_queue_is_full() {
         failure.failures()[0].message(),
         "audio command queue full while stopping video playback"
     );
-    assert!(
-        app.world
-            .resource::<VideoState>()
-            .sessions
-            .contains_key(&id)
-    );
+    assert!(app.world.resource::<VideoState>().sessions.contains_key(&id));
 }
 
 /// The provider has to be registered for an authored

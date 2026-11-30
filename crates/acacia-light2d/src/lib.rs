@@ -31,13 +31,12 @@ pub mod shadow;
 pub mod shadow_pass;
 
 pub use components::{
-    AmbientLight2D, DirectionalLight2D, LightActive2D, LightViewport2D, PointLight2D,
-    ShadowCaster2D,
+    AmbientLight2D, DirectionalLight2D, LightActive2D, LightViewport2D, PointLight2D, ShadowCaster2D,
 };
 pub use light_buffer::{GpuLight2D, LightBuffer2D, MAX_LIGHTS_2D};
 pub use node_descriptors::{
-    register_ambient_light2d_descriptor, register_directional_light2d_descriptor,
-    register_point_light2d_descriptor, register_shadow_caster2d_descriptor,
+    register_ambient_light2d_descriptor, register_directional_light2d_descriptor, register_point_light2d_descriptor,
+    register_shadow_caster2d_descriptor,
 };
 pub use render_feature::LightRenderFeature2D;
 pub use shadow::ShadowPreparedFrame;
@@ -62,12 +61,9 @@ impl Plugin for LightPlugin2D {
     fn build(&self, app: &mut App) {
         // Component registration.
         app.world.register_component::<PointLight2D>("PointLight2D");
-        app.world
-            .register_component::<DirectionalLight2D>("DirectionalLight2D");
-        app.world
-            .register_component::<AmbientLight2D>("AmbientLight2D");
-        app.world
-            .register_component::<ShadowCaster2D>("ShadowCaster2D");
+        app.world.register_component::<DirectionalLight2D>("DirectionalLight2D");
+        app.world.register_component::<AmbientLight2D>("AmbientLight2D");
+        app.world.register_component::<ShadowCaster2D>("ShadowCaster2D");
 
         // Node-file descriptor registration (no-op when NodeComponentRegistry absent).
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
@@ -142,10 +138,7 @@ fn light2d_output_target(pipeline: &RenderPipeline) -> &'static str {
 ///   per-light position+radius rows).
 fn try_init_gpu(app: &mut App) {
     let world = &mut app.world;
-    let Some(gpu) = world
-        .get_resource::<acacia_gpu::GpuDevice>()
-        .map(|gpu| gpu.clone())
-    else {
+    let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
 

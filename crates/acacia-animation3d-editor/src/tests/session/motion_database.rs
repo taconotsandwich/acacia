@@ -5,8 +5,7 @@ use acacia_core::{Asset, AssetId};
 
 use crate::motion_database_authoring::{
     MotionDatabase, MotionDatabaseClip, MotionDatabaseEdit, MotionDatabaseEditorSnapshot,
-    MotionDatabasePreviewSnapshot, MotionDatabaseRetarget, MotionDatabaseSubject,
-    MotionSearchSettings,
+    MotionDatabasePreviewSnapshot, MotionDatabaseRetarget, MotionDatabaseSubject, MotionSearchSettings,
 };
 use crate::retarget_authoring::{AnimationClip3D, Skeleton};
 use acacia_editor::presentation::options::reference_options;
@@ -53,9 +52,7 @@ impl Project {
     fn import(&self, name: &str, rest_y: f32) -> (AssetId, AssetId) {
         let service = self.session.project_import_service().unwrap();
         let assets = self.project_dir.join("assets");
-        let imported = service
-            .import_file(&rig::write_rig(&assets, name, rest_y))
-            .unwrap();
+        let imported = service.import_file(&rig::write_rig(&assets, name, rest_y)).unwrap();
         let artifact = |name: &str| {
             imported
                 .artifacts
@@ -64,10 +61,7 @@ impl Project {
                 .unwrap()
                 .asset_id
         };
-        (
-            artifact(Skeleton::TYPE_NAME),
-            artifact(AnimationClip3D::TYPE_NAME),
-        )
+        (artifact(Skeleton::TYPE_NAME), artifact(AnimationClip3D::TYPE_NAME))
     }
 
     fn create(&mut self) -> PreviewOwner {
@@ -121,20 +115,14 @@ impl Project {
     /// What the draft's problems say about one part of it.
     fn problems(&self, subject: MotionDatabaseSubject) -> Vec<String> {
         let diagnostics = self.panel().diagnostics;
-        let about = diagnostics
-            .iter()
-            .filter(|problem| problem.subject == subject);
+        let about = diagnostics.iter().filter(|problem| problem.subject == subject);
         about.map(|problem| problem.message.clone()).collect()
     }
 
     fn warned_about_its_source(&self) -> bool {
         let snapshot = self.session.snapshot();
         let mut entries = snapshot.console_entries.iter();
-        entries.any(|entry| {
-            entry
-                .message
-                .starts_with("The motion database source changed.")
-        })
+        entries.any(|entry| entry.message.starts_with("The motion database source changed."))
     }
 }
 
@@ -169,28 +157,13 @@ fn the_imported_database_is_offered_only_to_a_field_asking_for_databases() {
     let database = project.panel().asset_id.to_string();
 
     let snapshot = project.session.snapshot();
-    let rows = reference_options(
-        &snapshot,
-        "asset",
-        MotionDatabase::TYPE_NAME,
-        "",
-        &HashSet::new(),
-    );
+    let rows = reference_options(&snapshot, "asset", MotionDatabase::TYPE_NAME, "", &HashSet::new());
     let values: Vec<_> = rows.iter().map(|row| row.value.to_string()).collect();
 
     assert!(values.contains(&database), "{values:?}");
     assert!(!values.contains(&project.clip.to_string()), "{values:?}");
-    assert!(
-        !values.contains(&project.skeleton.to_string()),
-        "{values:?}"
-    );
-    let clips = reference_options(
-        &snapshot,
-        "asset",
-        AnimationClip3D::TYPE_NAME,
-        "",
-        &HashSet::new(),
-    );
+    assert!(!values.contains(&project.skeleton.to_string()), "{values:?}");
+    let clips = reference_options(&snapshot, "asset", AnimationClip3D::TYPE_NAME, "", &HashSet::new());
     assert!(!clips.iter().any(|row| *row.value == *database));
 }
 
@@ -234,10 +207,7 @@ fn applying_bakes_the_draft_and_undoing_restores_the_last_bake() {
     assert!(project.session.undo().is_success());
     assert_eq!(project.panel().source.config.sample_rate, 30.0);
     assert!(!project.panel().dirty);
-    assert_eq!(
-        project.imported(panel.asset_id).frame_count,
-        first.frame_count
-    );
+    assert_eq!(project.imported(panel.asset_id).frame_count, first.frame_count);
 
     assert!(project.session.redo().is_success());
     assert_eq!(project.panel().source.config.sample_rate, 10.0);
@@ -286,10 +256,7 @@ fn each_problem_is_told_on_the_part_of_the_draft_it_belongs_to() {
     assert_eq!(project.panel().diagnostics, Vec::new());
 
     project.edit(MotionDatabaseEdit::RemoveClip { index: 0 });
-    assert_eq!(
-        project.problems(Config),
-        ["Add a clip to bake the database."]
-    );
+    assert_eq!(project.problems(Config), ["Add a clip to bake the database."]);
 
     project.edit(MotionDatabaseEdit::AddClip(MotionDatabaseClip {
         clip_id: AssetId::new(),
@@ -344,10 +311,7 @@ fn a_clip_for_another_skeleton_needs_a_map_from_that_skeleton() {
         },
     });
     let problems = project.problems(Clip(1));
-    assert!(
-        problems[0].contains("converts from skeleton"),
-        "{problems:?}"
-    );
+    assert!(problems[0].contains("converts from skeleton"), "{problems:?}");
 
     let mapped = project.session.set_motion_database_clip_map(1, Some(map));
     assert!(mapped.is_success(), "{mapped:?}");
@@ -438,12 +402,7 @@ fn a_dirty_database_refuses_to_be_replaced() {
             .create_motion_database("Runs", project.clip)
             .is_success()
     );
-    assert!(
-        !project
-            .session
-            .open_motion_database(AssetId::new())
-            .is_success()
-    );
+    assert!(!project.session.open_motion_database(AssetId::new()).is_success());
     assert!(!project.session.close_motion_database(false).is_success());
     assert!(!project.session.reload_motion_database(false).is_success());
     assert_eq!(project.panel().asset_id, asset);

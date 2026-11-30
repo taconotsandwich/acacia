@@ -71,8 +71,5 @@ fn large_population_query_within_radius() {
     }
     // The expected count is 101 (positions 0..=100 are exactly within radius
     // 100; position 100 is exactly on the boundary, which we include).
-    assert!(
-        !results.is_empty(),
-        "expected results from 1000-entity grid"
-    );
+    assert!(!results.is_empty(), "expected results from 1000-entity grid");
 }

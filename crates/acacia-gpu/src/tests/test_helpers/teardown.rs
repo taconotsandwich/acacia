@@ -13,10 +13,7 @@ fn later_devices_release_before_backend_exit_handlers() {
     }
 
     let output = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([
-            "later_devices_release_before_backend_exit_handlers",
-            "--nocapture",
-        ])
+        .args(["later_devices_release_before_backend_exit_handlers", "--nocapture"])
         .env(CHILD, "1")
         .output()
         .unwrap();

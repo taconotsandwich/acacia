@@ -123,9 +123,7 @@ fn validate(abi: &WgpuBackendAbi) -> Result<(), WgpuAbiError> {
     for mapping in &abi.overrides {
         validate_name(&mapping.emitted_name, "override emitted name")?;
         if !emitted_names.insert(mapping.emitted_name.as_str()) {
-            return Err(WgpuAbiError::new(
-                "wgpu ABI contains a duplicate emitted name",
-            ));
+            return Err(WgpuAbiError::new("wgpu ABI contains a duplicate emitted name"));
         }
     }
     if !abi
@@ -192,9 +190,7 @@ fn decode_stage(value: u8) -> Result<ShaderStage, WgpuAbiError> {
         1 => Ok(ShaderStage::Vertex),
         2 => Ok(ShaderStage::Fragment),
         4 => Ok(ShaderStage::Compute),
-        _ => Err(WgpuAbiError::new(format!(
-            "unknown wgpu shader stage {value}"
-        ))),
+        _ => Err(WgpuAbiError::new(format!("unknown wgpu shader stage {value}"))),
     }
 }
 
@@ -223,15 +219,14 @@ impl Writer {
     }
 
     fn count(&mut self, value: usize, field: &str) -> Result<(), WgpuAbiError> {
-        let value = u32::try_from(value)
-            .map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} exceeds u32")))?;
+        let value = u32::try_from(value).map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} exceeds u32")))?;
         self.u32(value);
         Ok(())
     }
 
     fn string(&mut self, value: &str, field: &str) -> Result<(), WgpuAbiError> {
-        let length = u32::try_from(value.len())
-            .map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} exceeds u32")))?;
+        let length =
+            u32::try_from(value.len()).map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} exceeds u32")))?;
         self.u32(length);
         self.bytes(value.as_bytes());
         Ok(())
@@ -278,8 +273,7 @@ impl<'a> Reader<'a> {
         Ok(u64::from_le_bytes(self.array(field)?))
     }
     fn count(&mut self, field: &str) -> Result<usize, WgpuAbiError> {
-        usize::try_from(self.u32(field)?)
-            .map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} exceeds usize")))
+        usize::try_from(self.u32(field)?).map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} exceeds usize")))
     }
     fn zero(&mut self, count: usize, field: &str) -> Result<(), WgpuAbiError> {
         if self.take(count, field)?.iter().all(|byte| *byte == 0) {
@@ -296,9 +290,7 @@ impl<'a> Reader<'a> {
     }
     fn bounded_capacity(&self, count: usize, minimum_bytes: usize) -> Result<usize, WgpuAbiError> {
         if count > self.remaining.len() / minimum_bytes {
-            Err(WgpuAbiError::new(
-                "wgpu ABI collection count exceeds remaining bytes",
-            ))
+            Err(WgpuAbiError::new("wgpu ABI collection count exceeds remaining bytes"))
         } else {
             Ok(count)
         }

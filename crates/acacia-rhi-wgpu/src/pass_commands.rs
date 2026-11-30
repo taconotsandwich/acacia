@@ -3,9 +3,7 @@ use std::ops::Range;
 use acacia_rhi::{BufferSlice, ComputeCommand, RenderCommand, RhiResult};
 
 use crate::{
-    device::{
-        NativeBindGroup, NativeBuffer, NativeComputePipeline, NativeRenderPipeline, WgpuDevice,
-    },
+    device::{NativeBindGroup, NativeBuffer, NativeComputePipeline, NativeRenderPipeline, WgpuDevice},
     pipelines::index_format,
 };
 
@@ -127,10 +125,7 @@ pub(crate) fn resolve_compute_commands(
         .collect()
 }
 
-pub(crate) fn encode_render_commands<'a>(
-    pass: &mut wgpu::RenderPass<'a>,
-    commands: &'a [ResolvedRenderCommand],
-) {
+pub(crate) fn encode_render_commands<'a>(pass: &mut wgpu::RenderPass<'a>, commands: &'a [ResolvedRenderCommand]) {
     for command in commands {
         match command {
             ResolvedRenderCommand::SetPipeline(value) => pass.set_pipeline(&value.value),
@@ -153,12 +148,9 @@ pub(crate) fn encode_render_commands<'a>(
                 min_depth,
                 max_depth,
             } => pass.set_viewport(*x, *y, *width, *height, *min_depth, *max_depth),
-            ResolvedRenderCommand::SetScissorRect {
-                x,
-                y,
-                width,
-                height,
-            } => pass.set_scissor_rect(*x, *y, *width, *height),
+            ResolvedRenderCommand::SetScissorRect { x, y, width, height } => {
+                pass.set_scissor_rect(*x, *y, *width, *height)
+            }
             ResolvedRenderCommand::SetBlendConstant(value) => pass.set_blend_constant(*value),
             ResolvedRenderCommand::SetStencilReference(value) => {
                 pass.set_stencil_reference(*value);
@@ -170,10 +162,7 @@ pub(crate) fn encode_render_commands<'a>(
                 pass.begin_occlusion_query(*index);
             }
             ResolvedRenderCommand::EndOcclusionQuery => pass.end_occlusion_query(),
-            ResolvedRenderCommand::Draw {
-                vertices,
-                instances,
-            } => pass.draw(vertices.clone(), instances.clone()),
+            ResolvedRenderCommand::Draw { vertices, instances } => pass.draw(vertices.clone(), instances.clone()),
             ResolvedRenderCommand::DrawIndexed {
                 indices,
                 base_vertex,
@@ -185,16 +174,12 @@ pub(crate) fn encode_render_commands<'a>(
             ResolvedRenderCommand::DrawIndexedIndirect { buffer, offset } => {
                 pass.draw_indexed_indirect(&buffer.value, *offset);
             }
-            ResolvedRenderCommand::MultiDrawIndirect {
-                buffer,
-                offset,
-                count,
-            } => pass.multi_draw_indirect(&buffer.value, *offset, *count),
-            ResolvedRenderCommand::MultiDrawIndexedIndirect {
-                buffer,
-                offset,
-                count,
-            } => pass.multi_draw_indexed_indirect(&buffer.value, *offset, *count),
+            ResolvedRenderCommand::MultiDrawIndirect { buffer, offset, count } => {
+                pass.multi_draw_indirect(&buffer.value, *offset, *count)
+            }
+            ResolvedRenderCommand::MultiDrawIndexedIndirect { buffer, offset, count } => {
+                pass.multi_draw_indexed_indirect(&buffer.value, *offset, *count)
+            }
             ResolvedRenderCommand::MultiDrawIndirectCount {
                 buffer,
                 offset,
@@ -225,10 +210,7 @@ pub(crate) fn encode_render_commands<'a>(
     }
 }
 
-pub(crate) fn encode_compute_commands<'a>(
-    pass: &mut wgpu::ComputePass<'a>,
-    commands: &'a [ResolvedComputeCommand],
-) {
+pub(crate) fn encode_compute_commands<'a>(pass: &mut wgpu::ComputePass<'a>, commands: &'a [ResolvedComputeCommand]) {
     for command in commands {
         match command {
             ResolvedComputeCommand::SetPipeline(value) => pass.set_pipeline(&value.value),
@@ -255,10 +237,7 @@ pub(crate) struct PreparedSlice {
     range: Range<u64>,
 }
 
-fn resolve_render_command(
-    owner: &WgpuDevice,
-    command: RenderCommand,
-) -> RhiResult<ResolvedRenderCommand> {
+fn resolve_render_command(owner: &WgpuDevice, command: RenderCommand) -> RhiResult<ResolvedRenderCommand> {
     Ok(match command {
         RenderCommand::SetPipeline(handle) => {
             ResolvedRenderCommand::SetPipeline(owner.render_pipelines.lock().get_cloned(handle)?)
@@ -295,37 +274,15 @@ fn resolve_render_command(
             min_depth,
             max_depth,
         },
-        RenderCommand::SetScissorRect {
-            x,
-            y,
-            width,
-            height,
-        } => ResolvedRenderCommand::SetScissorRect {
-            x,
-            y,
-            width,
-            height,
-        },
-        RenderCommand::SetBlendConstant(color) => {
-            ResolvedRenderCommand::SetBlendConstant(color_value(color))
+        RenderCommand::SetScissorRect { x, y, width, height } => {
+            ResolvedRenderCommand::SetScissorRect { x, y, width, height }
         }
-        RenderCommand::SetStencilReference(value) => {
-            ResolvedRenderCommand::SetStencilReference(value)
-        }
-        RenderCommand::SetImmediateData { offset, data } => {
-            ResolvedRenderCommand::SetImmediates { offset, data }
-        }
-        RenderCommand::BeginOcclusionQuery(index) => {
-            ResolvedRenderCommand::BeginOcclusionQuery(index)
-        }
+        RenderCommand::SetBlendConstant(color) => ResolvedRenderCommand::SetBlendConstant(color_value(color)),
+        RenderCommand::SetStencilReference(value) => ResolvedRenderCommand::SetStencilReference(value),
+        RenderCommand::SetImmediateData { offset, data } => ResolvedRenderCommand::SetImmediates { offset, data },
+        RenderCommand::BeginOcclusionQuery(index) => ResolvedRenderCommand::BeginOcclusionQuery(index),
         RenderCommand::EndOcclusionQuery => ResolvedRenderCommand::EndOcclusionQuery,
-        RenderCommand::Draw {
-            vertices,
-            instances,
-        } => ResolvedRenderCommand::Draw {
-            vertices,
-            instances,
-        },
+        RenderCommand::Draw { vertices, instances } => ResolvedRenderCommand::Draw { vertices, instances },
         RenderCommand::DrawIndexed {
             indices,
             base_vertex,
@@ -339,30 +296,22 @@ fn resolve_render_command(
             buffer: indirect_buffer(owner, buffer)?,
             offset,
         },
-        RenderCommand::DrawIndexedIndirect { buffer, offset } => {
-            ResolvedRenderCommand::DrawIndexedIndirect {
+        RenderCommand::DrawIndexedIndirect { buffer, offset } => ResolvedRenderCommand::DrawIndexedIndirect {
+            buffer: indirect_buffer(owner, buffer)?,
+            offset,
+        },
+        RenderCommand::MultiDrawIndirect { buffer, offset, count } => ResolvedRenderCommand::MultiDrawIndirect {
+            buffer: indirect_buffer(owner, buffer)?,
+            offset,
+            count,
+        },
+        RenderCommand::MultiDrawIndexedIndirect { buffer, offset, count } => {
+            ResolvedRenderCommand::MultiDrawIndexedIndirect {
                 buffer: indirect_buffer(owner, buffer)?,
                 offset,
+                count,
             }
         }
-        RenderCommand::MultiDrawIndirect {
-            buffer,
-            offset,
-            count,
-        } => ResolvedRenderCommand::MultiDrawIndirect {
-            buffer: indirect_buffer(owner, buffer)?,
-            offset,
-            count,
-        },
-        RenderCommand::MultiDrawIndexedIndirect {
-            buffer,
-            offset,
-            count,
-        } => ResolvedRenderCommand::MultiDrawIndexedIndirect {
-            buffer: indirect_buffer(owner, buffer)?,
-            offset,
-            count,
-        },
         RenderCommand::MultiDrawIndirectCount {
             buffer,
             offset,
@@ -392,10 +341,7 @@ fn resolve_render_command(
     })
 }
 
-fn resolve_compute_command(
-    owner: &WgpuDevice,
-    command: ComputeCommand,
-) -> RhiResult<ResolvedComputeCommand> {
+fn resolve_compute_command(owner: &WgpuDevice, command: ComputeCommand) -> RhiResult<ResolvedComputeCommand> {
     Ok(match command {
         ComputeCommand::SetPipeline(handle) => {
             ResolvedComputeCommand::SetPipeline(owner.compute_pipelines.lock().get_cloned(handle)?)
@@ -409,16 +355,12 @@ fn resolve_compute_command(
             bind_group: resolve_bind_group(owner, bind_group)?,
             dynamic_offsets,
         },
-        ComputeCommand::SetImmediateData { offset, data } => {
-            ResolvedComputeCommand::SetImmediates { offset, data }
-        }
+        ComputeCommand::SetImmediateData { offset, data } => ResolvedComputeCommand::SetImmediates { offset, data },
         ComputeCommand::DispatchWorkgroups(size) => ResolvedComputeCommand::Dispatch(size),
-        ComputeCommand::DispatchWorkgroupsIndirect { buffer, offset } => {
-            ResolvedComputeCommand::DispatchIndirect {
-                buffer: indirect_buffer(owner, buffer)?,
-                offset,
-            }
-        }
+        ComputeCommand::DispatchWorkgroupsIndirect { buffer, offset } => ResolvedComputeCommand::DispatchIndirect {
+            buffer: indirect_buffer(owner, buffer)?,
+            offset,
+        },
     })
 }
 
@@ -437,17 +379,11 @@ fn resolve_slice(owner: &WgpuDevice, slice: BufferSlice) -> RhiResult<PreparedSl
     })
 }
 
-fn indirect_buffer(
-    owner: &WgpuDevice,
-    handle: acacia_rhi::BufferHandle,
-) -> RhiResult<NativeBuffer> {
+fn indirect_buffer(owner: &WgpuDevice, handle: acacia_rhi::BufferHandle) -> RhiResult<NativeBuffer> {
     owner.buffers.lock().get_cloned(handle)
 }
 
-fn resolve_bind_group(
-    owner: &WgpuDevice,
-    handle: acacia_rhi::BindGroupHandle,
-) -> RhiResult<NativeBindGroup> {
+fn resolve_bind_group(owner: &WgpuDevice, handle: acacia_rhi::BindGroupHandle) -> RhiResult<NativeBindGroup> {
     owner.bind_groups.lock().get_cloned(handle)
 }
 

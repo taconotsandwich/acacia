@@ -1,19 +1,17 @@
 use std::{collections::BTreeSet, path::PathBuf};
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleClass, OracleId,
-    OracleIndependence, RequirementCriticality, RequirementId, RunIdentity,
+    EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleClass, OracleId, OracleIndependence,
+    RequirementCriticality, RequirementId, RunIdentity,
 };
 
 use crate::evidence::ObservationId;
 use crate::{
-    AcceptanceEnvironment, ClockControl, ExecutionTarget, FixtureSourceKind, PlatformTarget,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioExecutionId,
+    AcceptanceEnvironment, ClockControl, ExecutionTarget, FixtureSourceKind, PlatformTarget, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability, ScenarioExecutionId,
 };
 
-use super::{
-    ManualJudgment, ManualJudgmentArtifact, ManualReviewerIdentityBasis, wire::ManualWireDocument,
-};
+use super::{ManualJudgment, ManualJudgmentArtifact, ManualReviewerIdentityBasis, wire::ManualWireDocument};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ManualQualificationSubject {

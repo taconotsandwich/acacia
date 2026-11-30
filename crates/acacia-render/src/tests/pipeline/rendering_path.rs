@@ -37,11 +37,7 @@ fn pipeline() -> RenderPipeline {
         ("deferred_core", deferred, deferred),
         ("clusters", forward_plus, forward_plus),
     ] {
-        pipeline.add_feature(Box::new(PathFeature {
-            id,
-            paths,
-            required_by,
-        }));
+        pipeline.add_feature(Box::new(PathFeature { id, paths, required_by }));
     }
     pipeline
 }
@@ -100,10 +96,7 @@ fn a_shape_follows_from_the_path_alone() {
     pipeline.shape_for(Some(RenderingPath::Forward));
     assert!(pipeline.shape_for(Some(RenderingPath::Deferred)).is_empty());
     assert_eq!(enabled(&pipeline), enabled(&deferred));
-    assert_eq!(
-        enabled(&pipeline),
-        ["everywhere", "deferred_extra", "deferred_core"]
-    );
+    assert_eq!(enabled(&pipeline), ["everywhere", "deferred_extra", "deferred_core"]);
     // No path draws the enabled features.
     pipeline.shape_for(None);
     assert_eq!(enabled(&pipeline), ["everywhere", "deferred_extra"]);

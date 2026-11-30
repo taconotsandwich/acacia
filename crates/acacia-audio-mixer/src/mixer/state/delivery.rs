@@ -6,13 +6,7 @@ impl MixerEngine {
             .slots()
             .iter()
             .flatten()
-            .chain(
-                self.scheduled_voices
-                    .slots()
-                    .iter()
-                    .flatten()
-                    .map(|entry| &entry.voice),
-            )
+            .chain(self.scheduled_voices.slots().iter().flatten().map(|entry| &entry.voice))
             .chain(
                 self.transitions
                     .iter()
@@ -31,10 +25,7 @@ impl MixerEngine {
         // Commands run at one render boundary. Statuses for the same monitor
         // and sample coalesce. Include only monitors actually owned by this
         // command; unmonitored playback needs no status storage.
-        let count = self
-            .delivery_voices()
-            .filter(|voice| voice.monitor.is_some())
-            .count();
+        let count = self.delivery_voices().filter(|voice| voice.monitor.is_some()).count();
         delivery.prepare(count + command_monitors(command), 0)
     }
 }
@@ -43,9 +34,7 @@ fn command_monitors(command: &crate::AudioCommand) -> usize {
     use crate::AudioCommand;
     match command {
         AudioCommand::Captured(captured) => captured.command.as_ref().map_or(0, command_monitors),
-        AudioCommand::PlayGroup(group) => {
-            group.commands.iter().flatten().map(command_monitors).sum()
-        }
+        AudioCommand::PlayGroup(group) => group.commands.iter().flatten().map(command_monitors).sum(),
         AudioCommand::TransitionGroup(group) => group
             .voices
             .iter()
@@ -91,8 +80,7 @@ impl MixerDeliveryInternal for MixerEngine {
             if voice.monitor.is_some() {
                 // Rendering may split at every output frame. Each split has one
                 // coalesced state, with a final completion at the block end.
-                publications =
-                    publications.saturating_add(frames.saturating_mul(spans + 1).saturating_add(1));
+                publications = publications.saturating_add(frames.saturating_mul(spans + 1).saturating_add(1));
             }
             if matches!(voice.sample_source, VoiceSampleSource::Stream(_))
                 || voice.time_stretch_routes.iter().any(Option::is_some)

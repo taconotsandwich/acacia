@@ -94,11 +94,7 @@ pub fn frame_size(channels: usize, samples: usize) -> usize {
     FRAME_HEADER_LEN + channels * (LMS_STATE_LEN + SLICE_BYTES * samples.div_ceil(SLICE_LEN))
 }
 
-fn read_frame_header(
-    reader: &mut StreamReader,
-    offset: usize,
-    length: u64,
-) -> Result<FrameHeader, AudioError> {
+fn read_frame_header(reader: &mut StreamReader, offset: usize, length: u64) -> Result<FrameHeader, AudioError> {
     let mut header = [0u8; FRAME_HEADER_LEN];
     reader
         .seek(SeekFrom::Start(offset as u64))
@@ -109,17 +105,13 @@ fn read_frame_header(
     let samples = usize::from(u16::from_be_bytes([header[4], header[5]]));
     let size = usize::from(u16::from_be_bytes([header[6], header[7]]));
     if channels == 0 || channels > 8 || sample_rate == 0 {
-        return Err(decode_error(
-            "QOA frame header has no channels or sample rate",
-        ));
+        return Err(decode_error("QOA frame header has no channels or sample rate"));
     }
     if samples == 0 || samples > FRAME_LEN {
         return Err(decode_error("QOA frame sample count is out of range"));
     }
     if size != frame_size(usize::from(channels), samples) {
-        return Err(decode_error(
-            "QOA frame size does not match its sample count",
-        ));
+        return Err(decode_error("QOA frame size does not match its sample count"));
     }
     if length < (offset + size) as u64 {
         return Err(decode_error("QOA frame is truncated"));
@@ -145,14 +137,10 @@ fn validate_frames(
     while remaining > 0 {
         let header = read_frame_header(reader, offset, length)?;
         if header.channels != first.channels || header.sample_rate != first.sample_rate {
-            return Err(decode_error(
-                "QOA frames change channel count or sample rate",
-            ));
+            return Err(decode_error("QOA frames change channel count or sample rate"));
         }
         if header.samples != remaining.min(FRAME_LEN) {
-            return Err(decode_error(
-                "QOA frame sample count does not match the header total",
-            ));
+            return Err(decode_error("QOA frame sample count does not match the header total"));
         }
         remaining -= header.samples;
         offset += frame_bytes;

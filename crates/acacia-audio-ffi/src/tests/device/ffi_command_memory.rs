@@ -38,54 +38,34 @@ fn imported_log_admission_precedes_copy_and_survives_handle_release() {
     ] {
         memory.set_limit(category, 0).unwrap();
         // SAFETY: `bytes` is readable for its length.
-        let status = unsafe {
-            acacia_audio_command_log_import(
-                handle,
-                bytes.as_ptr(),
-                bytes.len() as u64,
-                Out::from(&mut log),
-            )
-        };
+        let status =
+            unsafe { acacia_audio_command_log_import(handle, bytes.as_ptr(), bytes.len() as u64, Out::from(&mut log)) };
         assert_eq!(status, StatusCode::PoolFull);
         assert_eq!(log, 91);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
         memory.set_limit(category, u64::MAX).unwrap();
     }
     // SAFETY: the literal is readable for its 2 bytes.
-    let status =
-        unsafe { acacia_audio_command_log_import(handle, b"{}".as_ptr(), 2, Out::from(&mut log)) };
+    let status = unsafe { acacia_audio_command_log_import(handle, b"{}".as_ptr(), 2, Out::from(&mut log)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(log, 91);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     // SAFETY: `bytes` is readable for its length.
-    let status = unsafe {
-        acacia_audio_command_log_import(
-            handle,
-            bytes.as_ptr(),
-            bytes.len() as u64,
-            Out::from(&mut log),
-        )
-    };
+    let status =
+        unsafe { acacia_audio_command_log_import(handle, bytes.as_ptr(), bytes.len() as u64, Out::from(&mut log)) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
-        memory
-            .usage(Some(AudioMemoryCategory::Recording))
-            .reserved_bytes,
+        memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes,
         bytes.len() as u64
     );
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let owner = get(&logs::LOGS, log).unwrap();
-    assert_eq!(
-        crate::device::acacia_audio_memory_release(handle),
-        StatusCode::Ok
-    );
+    assert_eq!(crate::device::acacia_audio_memory_release(handle), StatusCode::Ok);
     assert_eq!(read_log(log), bytes);
     assert_eq!(acacia_audio_command_log_release(log), StatusCode::Ok);
     assert_eq!(owner.as_slice(), bytes);
     assert_eq!(
-        memory
-            .usage(Some(AudioMemoryCategory::Recording))
-            .reserved_bytes,
+        memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes,
         bytes.len() as u64
     );
     drop(owner);
@@ -118,9 +98,7 @@ fn capture_handle_refusal_submits_nothing_and_snapshot_refusal_keeps_capture_ali
     })
     .expect("no world is bound");
     let retained = memory.usage(None).reserved_bytes;
-    let recording = memory
-        .usage(Some(AudioMemoryCategory::Recording))
-        .reserved_bytes;
+    let recording = memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes;
     memory
         .set_limit(Some(AudioMemoryCategory::Recording), recording)
         .unwrap();
@@ -140,17 +118,12 @@ fn capture_handle_refusal_submits_nothing_and_snapshot_refusal_keeps_capture_ali
         StatusCode::Ok
     );
     let exported = read_log(log);
-    assert_eq!(
-        acacia_audio_command_capture_release(capture),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_audio_command_capture_release(capture), StatusCode::Ok);
     drop(world);
     drop(receiver);
     assert_eq!(read_log(log), exported);
     assert_eq!(
-        memory
-            .usage(Some(AudioMemoryCategory::Recording))
-            .reserved_bytes,
+        memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes,
         exported.len() as u64
     );
     assert_eq!(acacia_audio_command_log_release(log), StatusCode::Ok);

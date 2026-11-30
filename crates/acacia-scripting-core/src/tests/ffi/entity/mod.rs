@@ -90,10 +90,7 @@ fn destroy_entity_batch_reports_partial_statuses() {
             // SAFETY: each pointer is a live local buffer of the length passed with it.
             unsafe { acacia_entity_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), 3) };
         assert_eq!(status, StatusCode::EntityDead);
-        assert_eq!(
-            statuses,
-            [StatusCode::Ok, StatusCode::EntityDead, StatusCode::Ok]
-        );
+        assert_eq!(statuses, [StatusCode::Ok, StatusCode::EntityDead, StatusCode::Ok]);
         assert_eq!(acacia_entity_is_alive(first), FfiBool::FALSE);
         assert_eq!(acacia_entity_is_alive(second), FfiBool::FALSE);
     })
@@ -156,9 +153,7 @@ fn is_alive_batch_reads_mixed_entities() {
         let mut values = [FfiBool::TRUE; 3];
 
         // SAFETY: each pointer is a live local buffer of the length passed with it.
-        let status = unsafe {
-            acacia_entity_is_alive_batch(entities.as_ptr(), values.as_mut_ptr(), entities.len())
-        };
+        let status = unsafe { acacia_entity_is_alive_batch(entities.as_ptr(), values.as_mut_ptr(), entities.len()) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(values, [FfiBool::TRUE, FfiBool::FALSE, FfiBool::FALSE]);
     })
@@ -195,11 +190,7 @@ fn is_alive_batch_validates_pointer_and_world() {
 #[test]
 fn batch_arguments_report_uniform_errors() {
     let storage = [0u64; 3];
-    let misaligned = storage
-        .as_ptr()
-        .cast::<u8>()
-        .wrapping_add(1)
-        .cast::<FfiEntity>();
+    let misaligned = storage.as_ptr().cast::<u8>().wrapping_add(1).cast::<FfiEntity>();
     let mut values = [FfiBool::TRUE; 2];
     assert_eq!(
         // SAFETY: the misaligned pointer is rejected unread; the others are live local buffers.
@@ -208,10 +199,7 @@ fn batch_arguments_report_uniform_errors() {
     );
     assert_eq!(
         crate::error_buffer::peek_last_error(),
-        format!(
-            "entities: misaligned pointer for alignment {}",
-            align_of::<FfiEntity>()
-        )
+        format!("entities: misaligned pointer for alignment {}", align_of::<FfiEntity>())
     );
 
     assert_eq!(

@@ -56,12 +56,7 @@ fn production_rust_route_literals_live_only_in_the_protocol_registry() {
                     .iter()
                     .any(|identity| line.contains(identity));
                 if line.contains("Acacia.Editor.") && !is_managed_identity {
-                    violations.push(format!(
-                        "{}:{}: {}",
-                        relative.display(),
-                        line_index + 1,
-                        line.trim()
-                    ));
+                    violations.push(format!("{}:{}: {}", relative.display(), line_index + 1, line.trim()));
                 }
             }
         });
@@ -161,10 +156,7 @@ fn visit_rust_files(root: &Path, visit: &mut impl FnMut(&Path)) {
 }
 
 fn is_test_path(path: &Path) -> bool {
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("");
+    let file_name = path.file_name().and_then(|name| name.to_str()).unwrap_or("");
     path.components().any(|part| {
         part.as_os_str()
             .to_str()

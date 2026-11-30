@@ -6,8 +6,7 @@ use acacia_audio_mixer::AudioCommand;
 use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_source_graph::runtime::replacement::GraphReplacementInternal;
 use acacia_audio_source_graph::runtime::{
-    GraphRenderer, GraphRendererCaptureInternal, GraphRendererControlInternal,
-    replacement::GraphReplacement,
+    GraphRenderer, GraphRendererCaptureInternal, GraphRendererControlInternal, replacement::GraphReplacement,
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::Arc};
@@ -37,18 +36,15 @@ pub(super) fn prepare_capture(command: &mut AudioCommand) {
 }
 
 pub(super) fn prepare_voice_capture(voice: &mut acacia_audio_mixer::mixer::state::ActiveVoice) {
-    if let acacia_audio_mixer::mixer::state::VoiceSampleSource::Graph(graph) =
-        &mut voice.sample_source
-    {
+    if let acacia_audio_mixer::mixer::state::VoiceSampleSource::Graph(graph) = &mut voice.sample_source {
         for renderer in graph.recording_renderers_mut() {
             renderer.prepare_capture();
         }
     }
 }
 
-type MixerSourceGraphDefinition = acacia_audio_source_graph::definition::SourceGraphDefinition<
-    acacia_audio_source_graph::MixerHost,
->;
+type MixerSourceGraphDefinition =
+    acacia_audio_source_graph::definition::SourceGraphDefinition<acacia_audio_source_graph::MixerHost>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedGraph<
@@ -120,9 +116,7 @@ impl RecordedGraph {
     }
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
         if self.id == 0 || self.sample_rate != rate {
-            return Err(super::replay::invalid(
-                "invalid recorded graph identity or sample rate",
-            ));
+            return Err(super::replay::invalid("invalid recorded graph identity or sample rate"));
         }
         if self.definition.nodes.iter().any(|node| {
             matches!(
@@ -135,9 +129,7 @@ impl RecordedGraph {
                 "registered processors do not provide replay state",
             ));
         }
-        self.definition
-            .validate_structure()
-            .map_err(AudioError::InvalidGraph)?;
+        self.definition.validate_structure().map_err(AudioError::InvalidGraph)?;
         for clip in self.clips.values() {
             clip.validate()?;
         }
@@ -150,10 +142,8 @@ impl RecordedGraph {
         graphs: &mut super::graph_replay::GraphReplayRegistry,
         streams: &mut super::stream::StreamReplayRegistry,
     ) -> Result<Box<GraphRenderer>, AudioError> {
-        let validation = acacia_audio_source_graph::runtime::prepare::storage::Storage::admit(
-            &self.definition,
-            &graphs.memory,
-        )?;
+        let validation =
+            acacia_audio_source_graph::runtime::prepare::storage::Storage::admit(&self.definition, &graphs.memory)?;
         self.validate(rate)?;
         drop(validation);
         let _names = graphs.memory.reserve(
@@ -161,14 +151,10 @@ impl RecordedGraph {
             self.clips.keys().map(|name| name.capacity() as u64).sum(),
         )?;
         let mut recorded = self.clips.into_iter();
-        let clips = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            recorded.len(),
-            &graphs.memory,
-            |_| {
-                let (name, clip) = recorded.next().expect("counted recorded clips");
-                Ok((name, clip.prepare(&graphs.memory)?))
-            },
-        )?;
+        let clips = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(recorded.len(), &graphs.memory, |_| {
+            let (name, clip) = recorded.next().expect("counted recorded clips");
+            Ok((name, clip.prepare(&graphs.memory)?))
+        })?;
         let graph = self
             .definition
             .prepare(&graphs.memory, None, rate, self.options, |name| {
@@ -188,22 +174,14 @@ impl RecordedGraph {
                 || {
                     Ok(match &clip.data {
                         AudioClipData::Buffer(samples) => {
-                            acacia_audio_mixer::mixer::state::VoiceSampleSource::Buffer(Arc::clone(
-                                samples,
-                            ))
+                            acacia_audio_mixer::mixer::state::VoiceSampleSource::Buffer(Arc::clone(samples))
                         }
                         AudioClipData::Streaming { .. } => {
-                            let index =
-                                nodes
-                                    .iter()
-                                    .position(|(key, _)| *key == id)
-                                    .ok_or_else(|| {
-                                        super::replay::invalid("missing recorded graph node source")
-                                    })?;
-                            nodes
-                                .swap_remove(index)
-                                .1
-                                .prepare(streams, clip, &graphs.memory)?
+                            let index = nodes
+                                .iter()
+                                .position(|(key, _)| *key == id)
+                                .ok_or_else(|| super::replay::invalid("missing recorded graph node source"))?;
+                            nodes.swap_remove(index).1.prepare(streams, clip, &graphs.memory)?
                         }
                     })
                 },
@@ -237,11 +215,7 @@ pub(super) type BorrowedGraphReplacement<'a> = RecordedGraphReplacement<Borrowed
 
 impl<'a> BorrowedGraphReplacement<'a> {
     pub(super) fn capture(command: &'a AudioCommand) -> Option<Self> {
-        let AudioCommand::ReplaceSourceGraph {
-            voice_id,
-            replacement,
-        } = command
-        else {
+        let AudioCommand::ReplaceSourceGraph { voice_id, replacement } = command else {
             return None;
         };
         Some(Self {
@@ -256,9 +230,7 @@ impl<'a> BorrowedGraphReplacement<'a> {
 impl RecordedGraphReplacement {
     pub(super) fn validate(&self, rate: u32) -> Result<(), AudioError> {
         if !self.fade.seconds.is_finite() || self.fade.seconds < 0.0 {
-            return Err(super::replay::invalid(
-                "invalid recorded graph replacement fade",
-            ));
+            return Err(super::replay::invalid("invalid recorded graph replacement fade"));
         }
         self.graph.validate(rate)
     }
@@ -272,11 +244,7 @@ impl RecordedGraphReplacement {
         self.validate(rate)?;
         Ok(AudioCommand::ReplaceSourceGraph {
             voice_id: self.voice_id,
-            replacement: GraphReplacement::new(
-                self.graph.prepare(rate, graphs, streams)?,
-                self.at,
-                self.fade,
-            )?,
+            replacement: GraphReplacement::new(self.graph.prepare(rate, graphs, streams)?, self.at, self.fade)?,
         })
     }
 }

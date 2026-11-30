@@ -86,10 +86,7 @@ pub(super) fn new_variant(event: &AudioEventDefinition, kind: &str) -> Option<In
 }
 
 /// `name=value` rows, split by commas or lines.
-pub(crate) fn parse_overrides(
-    field: &str,
-    text: &str,
-) -> Result<BTreeMap<String, f32>, Diagnostic> {
+pub(crate) fn parse_overrides(field: &str, text: &str) -> Result<BTreeMap<String, f32>, Diagnostic> {
     text.split([',', '\n'])
         .map(str::trim)
         .filter(|part| !part.is_empty())
@@ -119,10 +116,9 @@ fn command_of_kind(current: &EventCommand, id: &str) -> EventCommand {
         EventCommand::SetGlobalParameter { .. } => String::new(),
     };
     let (parameter, value) = match current {
-        EventCommand::SetParameter {
-            parameter, value, ..
+        EventCommand::SetParameter { parameter, value, .. } | EventCommand::SetGlobalParameter { parameter, value } => {
+            (parameter.clone(), *value)
         }
-        | EventCommand::SetGlobalParameter { parameter, value } => (parameter.clone(), *value),
         _ => (String::new(), 0.0),
     };
     match id {
@@ -144,24 +140,17 @@ fn command_of_kind(current: &EventCommand, id: &str) -> EventCommand {
 }
 
 /// The press of a button of this module, when `id` is one.
-pub(super) fn apply_variant_click(
-    event: &mut AudioEventDefinition,
-    id: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_variant_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
     match (&mut event.instrument, id) {
-        (
-            Instrument::Nested {
-                inherit_parameters, ..
-            },
-            NESTED_INHERIT_PARAMETERS,
-        ) => *inherit_parameters = !*inherit_parameters,
+        (Instrument::Nested { inherit_parameters, .. }, NESTED_INHERIT_PARAMETERS) => {
+            *inherit_parameters = !*inherit_parameters
+        }
         (Instrument::Nested { inherit_bus, .. }, NESTED_INHERIT_BUS) => {
             *inherit_bus = !*inherit_bus;
         }
-        (
-            Instrument::Command { command },
-            COMMAND_START | COMMAND_STOP | COMMAND_SET | COMMAND_SET_GLOBAL,
-        ) => *command = command_of_kind(command, id),
+        (Instrument::Command { command }, COMMAND_START | COMMAND_STOP | COMMAND_SET | COMMAND_SET_GLOBAL) => {
+            *command = command_of_kind(command, id)
+        }
         _ => return Err(error("instrument", "This instrument has no such control.")),
     }
     Ok(())
@@ -176,15 +165,12 @@ fn set_command_field(command: &mut EventCommand, id: &str, text: &str) -> Result
             COMMAND_EVENT,
         ) => text.trim().clone_into(event),
         (
-            EventCommand::SetParameter { parameter, .. }
-            | EventCommand::SetGlobalParameter { parameter, .. },
+            EventCommand::SetParameter { parameter, .. } | EventCommand::SetGlobalParameter { parameter, .. },
             COMMAND_PARAMETER,
         ) => text.trim().clone_into(parameter),
-        (
-            EventCommand::SetParameter { value, .. }
-            | EventCommand::SetGlobalParameter { value, .. },
-            COMMAND_VALUE,
-        ) => *value = number("command.value", text)?,
+        (EventCommand::SetParameter { value, .. } | EventCommand::SetGlobalParameter { value, .. }, COMMAND_VALUE) => {
+            *value = number("command.value", text)?
+        }
         (EventCommand::StopEvent { fade, .. }, COMMAND_FADE) => {
             *fade = parse_fade("command.fade", text)?;
         }
@@ -197,11 +183,7 @@ fn set_command_field(command: &mut EventCommand, id: &str, text: &str) -> Result
 }
 
 /// The text of a field of this module, when `id` is one.
-pub(super) fn apply_variant_text(
-    instrument: &mut Instrument,
-    id: &str,
-    text: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_variant_text(instrument: &mut Instrument, id: &str, text: &str) -> Result<(), Diagnostic> {
     match (instrument, id) {
         (Instrument::Nested { event, .. }, NESTED_EVENT) => text.trim().clone_into(event),
         (Instrument::Nested { parameters, .. }, NESTED_PARAMETERS) => {
@@ -214,12 +196,7 @@ pub(super) fn apply_variant_text(
         (Instrument::Snapshot { snapshot, .. }, SNAPSHOT_REFERENCE) => {
             text.trim().clone_into(snapshot);
         }
-        (
-            Instrument::Snapshot {
-                duration_seconds, ..
-            },
-            SNAPSHOT_DURATION,
-        ) => {
+        (Instrument::Snapshot { duration_seconds, .. }, SNAPSHOT_DURATION) => {
             *duration_seconds = match text.trim() {
                 "" => None,
                 seconds => Some(number("duration_seconds", seconds)?),
@@ -242,37 +219,18 @@ pub(crate) fn inherits_text(inherit_parameters: bool, inherit_bus: bool) -> &'st
 
 fn show_command(host: &PanelHost<'_>, command: &EventCommand) -> Result<(), String> {
     let (kind, event, parameter, value, fade, parameters) = match command {
-        EventCommand::StartEvent { event, parameters } => (
-            "start event",
-            Some(event),
-            None,
-            None,
-            None,
-            Some(parameters),
-        ),
-        EventCommand::StopEvent { event, fade } => {
-            ("stop event", Some(event), None, None, Some(*fade), None)
+        EventCommand::StartEvent { event, parameters } => {
+            ("start event", Some(event), None, None, None, Some(parameters))
         }
+        EventCommand::StopEvent { event, fade } => ("stop event", Some(event), None, None, Some(*fade), None),
         EventCommand::SetParameter {
             event,
             parameter,
             value,
-        } => (
-            "set parameter",
-            Some(event),
-            Some(parameter),
-            Some(*value),
-            None,
-            None,
-        ),
-        EventCommand::SetGlobalParameter { parameter, value } => (
-            "set global parameter",
-            None,
-            Some(parameter),
-            Some(*value),
-            None,
-            None,
-        ),
+        } => ("set parameter", Some(event), Some(parameter), Some(*value), None, None),
+        EventCommand::SetGlobalParameter { parameter, value } => {
+            ("set global parameter", None, Some(parameter), Some(*value), None, None)
+        }
     };
     host.set_text(COMMAND_KIND, kind)?;
     show_part(host, COMMAND_EVENT_PART, event.is_some())?;
@@ -286,19 +244,12 @@ fn show_command(host: &PanelHost<'_>, command: &EventCommand) -> Result<(), Stri
     show_part(host, COMMAND_FADE_PART, fade.is_some())?;
     host.set_text(COMMAND_FADE, &fade.map_or_else(String::new, fade_text))?;
     show_part(host, COMMAND_PARAMETERS_PART, parameters.is_some())?;
-    host.set_text(
-        COMMAND_PARAMETERS,
-        &parameters.map_or_else(String::new, overrides_text),
-    )
+    host.set_text(COMMAND_PARAMETERS, &parameters.map_or_else(String::new, overrides_text))
 }
 
 /// Show the parts of the panel this module edits.
 pub(super) fn show_variant(host: &PanelHost<'_>, instrument: &Instrument) -> Result<(), String> {
-    show_part(
-        host,
-        NESTED_PART,
-        matches!(instrument, Instrument::Nested { .. }),
-    )?;
+    show_part(host, NESTED_PART, matches!(instrument, Instrument::Nested { .. }))?;
     if let Instrument::Nested {
         event,
         parameters,
@@ -308,24 +259,13 @@ pub(super) fn show_variant(host: &PanelHost<'_>, instrument: &Instrument) -> Res
     {
         host.set_text(NESTED_EVENT, event)?;
         host.set_text(NESTED_PARAMETERS, &overrides_text(parameters))?;
-        host.set_text(
-            NESTED_INHERITS,
-            inherits_text(*inherit_parameters, *inherit_bus),
-        )?;
+        host.set_text(NESTED_INHERITS, inherits_text(*inherit_parameters, *inherit_bus))?;
     }
-    show_part(
-        host,
-        COMMAND_PART,
-        matches!(instrument, Instrument::Command { .. }),
-    )?;
+    show_part(host, COMMAND_PART, matches!(instrument, Instrument::Command { .. }))?;
     if let Instrument::Command { command } = instrument {
         show_command(host, command)?;
     }
-    show_part(
-        host,
-        SNAPSHOT_PART,
-        matches!(instrument, Instrument::Snapshot { .. }),
-    )?;
+    show_part(host, SNAPSHOT_PART, matches!(instrument, Instrument::Snapshot { .. }))?;
     if let Instrument::Snapshot {
         snapshot,
         duration_seconds,

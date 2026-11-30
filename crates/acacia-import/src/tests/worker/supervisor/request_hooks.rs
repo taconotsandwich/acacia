@@ -19,11 +19,7 @@ fn hooked_supervisor() -> WorkerSupervisor {
     )
     .unwrap();
     let mut hooks = WorkerRequestHooks::default();
-    hooks.register(WorkerRequestHook::new(
-        IMPORTER_ID,
-        short_timeout,
-        cleanup_request,
-    ));
+    hooks.register(WorkerRequestHook::new(IMPORTER_ID, short_timeout, cleanup_request));
     WorkerSupervisor::start(
         &fixture_worker_path(),
         &initialization,
@@ -44,16 +40,9 @@ fn request_hook_timeout_retires_a_blocked_importer_and_cleans_partial_outputs() 
     let supervisor = hooked_supervisor();
 
     let failure = supervisor
-        .invoke(
-            IMPORTER_ID,
-            ImporterRequest::Execute(request.request.clone()),
-            &mut (),
-        )
+        .invoke(IMPORTER_ID, ImporterRequest::Execute(request.request.clone()), &mut ())
         .expect_err("hook timeout must stop the blocked importer");
 
     assert_execution_failure(&failure, ImportFailureKind::TimedOut, &request.request);
-    assert!(
-        !partial.exists(),
-        "request hook must remove partial outputs"
-    );
+    assert!(!partial.exists(), "request hook must remove partial outputs");
 }

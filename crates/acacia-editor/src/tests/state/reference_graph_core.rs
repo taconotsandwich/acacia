@@ -52,9 +52,7 @@ fn script_detach_sweeps_only_its_unreachable_cycle_and_undo_restores_it() {
         .unwrap();
     state.rebuild_expanded();
     let before = state.nodes[0].clone();
-    state
-        .detach_script_from_node(&node_id, "Game.OwnerScript")
-        .unwrap();
+    state.detach_script_from_node(&node_id, "Game.OwnerScript").unwrap();
     assert!(!state.nodes[0].scripts.contains_key("Game.OwnerScript"));
     assert!(state.nodes[0].refs.get(4).is_none() && state.nodes[0].refs.get(5).is_none());
     assert!(state.nodes[0].refs.get(1).is_some() && state.nodes[0].refs.get(3).is_some());
@@ -66,22 +64,12 @@ fn script_detach_sweeps_only_its_unreachable_cycle_and_undo_restores_it() {
 fn script_reference_collection_mutations_use_the_same_canonical_graph_command() {
     let (mut state, node_id, _, friendly_id) = graph_reference_script_state();
     state
-        .set_node_script_reference_type(
-            &node_id,
-            "Game.OwnerScript",
-            "targets[0]",
-            Some(friendly_id),
-        )
+        .set_node_script_reference_type(&node_id, "Game.OwnerScript", "targets[0]", Some(friendly_id))
         .unwrap();
     let refs_before = state.nodes[0].refs.clone();
     let history_before = state.history.undo_stack.len();
     state
-        .mutate_node_script_array(
-            &node_id,
-            "Game.OwnerScript",
-            "targets",
-            ComponentArrayOp::Insert,
-        )
+        .mutate_node_script_array(&node_id, "Game.OwnerScript", "targets", ComponentArrayOp::Insert)
         .unwrap();
     assert_eq!(state.history.undo_stack.len(), history_before + 1);
     assert_eq!(state.nodes[0].refs, refs_before);
@@ -176,19 +164,10 @@ fn graph_reference_picker_threads_fixed_nested_and_all_dynamic_role_paths() {
     assert_eq!(owner["holder"]["target"].as_integer(), Some(2));
     assert_eq!(owner["targets"][0].as_integer(), Some(4));
     assert_eq!(owner["list_targets"][0].as_integer(), Some(5));
-    assert_eq!(
-        owner["dictionary_targets"][0]["Value"].as_integer(),
-        Some(6)
-    );
+    assert_eq!(owner["dictionary_targets"][0]["Value"].as_integer(), Some(6));
     assert_eq!(owner["set_targets"][0].as_integer(), Some(7));
-    assert_eq!(
-        owner["aggregate_targets"][0]["Holder"]["Target"].as_integer(),
-        Some(8)
-    );
-    assert_eq!(
-        owner["aggregate_targets"][0]["Weight"].as_integer(),
-        Some(7)
-    );
+    assert_eq!(owner["aggregate_targets"][0]["Holder"]["Target"].as_integer(), Some(8));
+    assert_eq!(owner["aggregate_targets"][0]["Weight"].as_integer(), Some(7));
     assert_eq!(
         state.nodes[0].refs.get(1).unwrap().fixed(),
         direct_reference_defaults("Game.EnemyTarget", 10).fixed
@@ -335,10 +314,8 @@ fn project_save_boundary_sweeps_preexisting_orphan_cycle_before_writing() {
 
     crate::project::save_project_world_from_state(&mut state).unwrap();
     assert!(state.nodes[0].refs.get(8).is_none() && state.nodes[0].refs.get(9).is_none());
-    let saved: NodeFile = toml::from_str(
-        &acacia_node::read_node_file(&temp.path().join("assets/worlds/main.acacia")).unwrap(),
-    )
-    .unwrap();
+    let saved: NodeFile =
+        toml::from_str(&acacia_node::read_node_file(&temp.path().join("assets/worlds/main.acacia")).unwrap()).unwrap();
     assert!(saved.nodes[0].refs.get(8).is_none() && saved.nodes[0].refs.get(9).is_none());
 }
 
@@ -373,11 +350,7 @@ fn instance_graph_reference_edit_apply_revert_and_undo_are_atomic() {
         )
         .unwrap();
     assert_eq!(state.history.undo_stack.len(), history_before + 1);
-    let authored = state
-        .nodes
-        .iter()
-        .find(|node| node.id == instance_id)
-        .unwrap();
+    let authored = state.nodes.iter().find(|node| node.id == instance_id).unwrap();
     let overrides = authored.overrides.as_ref().expect("reference delta stored");
     assert!(overrides.contains_key("refs"));
     assert!(
@@ -402,12 +375,9 @@ fn instance_graph_reference_edit_apply_revert_and_undo_are_atomic() {
     assert_eq!(effective.refs.get(1).unwrap().type_id(), enemy_id);
     assert!(effective.refs.get(3).is_some());
 
-    let (_, applied) = state
-        .applied_node_asset_file_for_instance(&instance_id)
-        .unwrap();
+    let (_, applied) = state.applied_node_asset_file_for_instance(&instance_id).unwrap();
     assert_eq!(
-        applied.nodes[0].components["Owner"]["aggregate_targets"][0]["Holder"]["Target"]
-            .as_integer(),
+        applied.nodes[0].components["Owner"]["aggregate_targets"][0]["Holder"]["Target"].as_integer(),
         Some(2)
     );
     assert_eq!(applied.nodes[0].refs.get(2).unwrap().type_id(), friendly_id);
@@ -440,11 +410,7 @@ fn instance_graph_reference_edit_apply_revert_and_undo_are_atomic() {
     state
         .revert_instance_property(&instance_id, "Owner", "aggregate_targets[0].Holder.Target")
         .unwrap();
-    let authored = state
-        .nodes
-        .iter()
-        .find(|node| node.id == instance_id)
-        .unwrap();
+    let authored = state.nodes.iter().find(|node| node.id == instance_id).unwrap();
     assert!(
         authored.overrides.is_none(),
         "root-field and refs deltas prune when both equal the source baseline"
@@ -492,9 +458,7 @@ fn instance_graph_reference_edit_apply_revert_and_undo_are_atomic() {
             Some(friendly_id),
         )
         .unwrap();
-    let (resolved_path, applied) = state
-        .applied_node_asset_file_for_instance(&instance_id)
-        .unwrap();
+    let (resolved_path, applied) = state.applied_node_asset_file_for_instance(&instance_id).unwrap();
     state
         .finish_apply_node_asset_overrides(&instance_id, resolved_path, applied)
         .unwrap();

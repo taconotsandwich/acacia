@@ -28,8 +28,8 @@ impl AssetLoader for AnimationGraphLoader {
     type Asset = AnimationGraph;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationGraph, AssetError> {
-        let descriptor = decode_animation_graph_descriptor(bytes)
-            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        let descriptor =
+            decode_animation_graph_descriptor(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         // Import-side tools compile foot placement without `physics`; only a
         // runtime that would evaluate it needs the feature.
         if !cfg!(feature = "physics")
@@ -44,8 +44,7 @@ impl AssetLoader for AnimationGraphLoader {
                 node.id().0
             )));
         }
-        let graph = compile_descriptor(&descriptor)
-            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        let graph = compile_descriptor(&descriptor).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         for dependency in referenced_assets(&descriptor) {
             ctx.add_dependency(dependency);
         }

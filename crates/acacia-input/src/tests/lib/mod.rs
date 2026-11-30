@@ -51,25 +51,19 @@ fn prepared_apply_merges_top_level_provider_fields_into_input_config() {
     let settings = settings_from_source(PROJECT);
     let mut world = World::new();
     let mut input = plugin::InputResource::new();
-    input.set_provider(Box::new(
-        crate::provider::MockProvider::with_keyboard_and_mouse(),
-    ));
+    input.set_provider(Box::new(crate::provider::MockProvider::with_keyboard_and_mouse()));
     world.insert_resource(input);
     settings.prepare_apply(&world).unwrap()(&mut world);
     let input = world.resource::<plugin::InputResource>();
-    assert_eq!(
-        input.primary().active_scheme.as_deref(),
-        Some("KeyboardMouse")
-    );
+    assert_eq!(input.primary().active_scheme.as_deref(), Some("KeyboardMouse"));
     assert!(input.action_maps.maps.is_empty());
     assert_eq!(world.resource::<InputSettings>().log_capacity, 64);
 }
 
 #[test]
 fn input_value_types_reach_the_runtime_config() {
-    let settings = settings_from_source(
-        "type = \"InputSettings\"\n[input.valueTypes.Marker]\nactuation = \"presence\"\n",
-    );
+    let settings =
+        settings_from_source("type = \"InputSettings\"\n[input.valueTypes.Marker]\nactuation = \"presence\"\n");
     let mut world = World::new();
     world.insert_resource(plugin::InputResource::new());
     settings.prepare_apply(&world).unwrap()(&mut world);
@@ -130,15 +124,8 @@ fn from_value_matches_from_toml_text() {
     assert!(text.maps.is_empty());
     assert!(binary.maps.is_empty());
     assert_eq!(
-        text.schemes
-            .iter()
-            .map(|scheme| &scheme.name)
-            .collect::<Vec<_>>(),
-        binary
-            .schemes
-            .iter()
-            .map(|scheme| &scheme.name)
-            .collect::<Vec<_>>()
+        text.schemes.iter().map(|scheme| &scheme.name).collect::<Vec<_>>(),
+        binary.schemes.iter().map(|scheme| &scheme.name).collect::<Vec<_>>()
     );
 }
 
@@ -169,10 +156,7 @@ fn programmatic_maps_are_rejected_before_world_mutation() {
         .prepare_apply(&world)
         .err()
         .expect("project maps must be rejected");
-    assert!(
-        error.to_string().contains("unknown field `maps`"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("unknown field `maps`"), "{error}");
     assert_eq!(&*world.resource::<InputSettings>(), &original);
 }
 
@@ -182,10 +166,7 @@ fn project_metadata_requires_input_resource_before_world_mutation() {
     let original = InputSettings::default();
     let mut world = World::new();
     world.insert_resource(original.clone());
-    let error = settings
-        .prepare_apply(&world)
-        .err()
-        .expect("InputResource is required");
+    let error = settings.prepare_apply(&world).err().expect("InputResource is required");
     assert!(error.to_string().contains("InputResource is not installed"));
     assert_eq!(&*world.resource::<InputSettings>(), &original);
 }
@@ -205,10 +186,8 @@ fn programmatic_invalid_settings_are_rejected_before_world_mutation() {
 
 #[test]
 fn invalid_input_asset_does_not_mutate_input_resource() {
-    let asset = crate::config::InputConfig::from_asset_toml(
-        "[maps.gameplay.actions.Move]\ntype = \"Unknown\"",
-    )
-    .unwrap();
+    let asset =
+        crate::config::InputConfig::from_asset_toml("[maps.gameplay.actions.Move]\ntype = \"Unknown\"").unwrap();
     let input = plugin::InputResource::new();
     let error = input
         .prepare_asset_maps("invalid", &asset)

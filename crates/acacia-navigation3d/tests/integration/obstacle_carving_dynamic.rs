@@ -127,8 +127,7 @@ fn box_obstacle(half: f32, threshold: f32) -> NavMeshObstacle3D {
 #[test]
 fn obstacle_spawn_triggers_carving_on_first_tick() {
     let mut app = make_test_app();
-    let _obstacle_entity =
-        spawn_obstacle(&mut app, Vec3::new(5.0, 0.0, 5.0), box_obstacle(1.0, 0.1));
+    let _obstacle_entity = spawn_obstacle(&mut app, Vec3::new(5.0, 0.0, 5.0), box_obstacle(1.0, 0.1));
 
     {
         let nav = app.world.resource::<NavigationWorld3D>();

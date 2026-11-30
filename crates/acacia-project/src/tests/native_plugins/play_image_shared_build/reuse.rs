@@ -19,13 +19,8 @@ fn a_second_project_compiles_no_engine_units() {
         return check_in_isolated_home();
     };
     let home = PathBuf::from(home);
-    let cache = acacia_paths::AcaciaPaths::discover()
-        .unwrap()
-        .native_build_cache_dir();
-    assert!(
-        cache.starts_with(&home),
-        "the check must not use the real user cache"
-    );
+    let cache = acacia_paths::AcaciaPaths::discover().unwrap().native_build_cache_dir();
+    assert!(cache.starts_with(&home), "the check must not use the real user cache");
     let projects = match std::env::var_os(PROJECTS) {
         Some(list) => std::env::split_paths(&list).collect::<Vec<_>>(),
         None => vec![project(&home, "first", 1), project(&home, "second", 2)],

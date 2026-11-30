@@ -116,17 +116,11 @@ impl UiElementTemplateRegistry {
         registry
     }
 
-    pub fn register(
-        &mut self,
-        descriptor: UiElementTemplateDescriptor,
-    ) -> Result<(), UiDocumentError> {
+    pub fn register(&mut self, descriptor: UiElementTemplateDescriptor) -> Result<(), UiDocumentError> {
         if self.descriptors.contains_key(descriptor.key()) {
-            return Err(UiDocumentError::TemplateConflict(
-                descriptor.key().to_owned(),
-            ));
+            return Err(UiDocumentError::TemplateConflict(descriptor.key().to_owned()));
         }
-        self.descriptors
-            .insert(descriptor.key().to_owned(), descriptor);
+        self.descriptors.insert(descriptor.key().to_owned(), descriptor);
         Ok(())
     }
 
@@ -138,10 +132,7 @@ impl UiElementTemplateRegistry {
         self.descriptors.values()
     }
 
-    pub fn resolve_or_generic(
-        &self,
-        key: &str,
-    ) -> Result<UiElementTemplateDescriptor, UiDocumentError> {
+    pub fn resolve_or_generic(&self, key: &str) -> Result<UiElementTemplateDescriptor, UiDocumentError> {
         self.get(key)
             .cloned()
             .map(Ok)
@@ -232,8 +223,8 @@ fn validate_template_name(name: &str) -> Result<(), UiDocumentError> {
     let valid_start = characters
         .next()
         .is_some_and(|character| character.is_ascii_alphabetic());
-    let valid_rest = characters
-        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | ':'));
+    let valid_rest =
+        characters.all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | ':'));
     if !valid_start || !valid_rest {
         return Err(UiDocumentError::InvalidTemplateName(name.to_owned()));
     }
@@ -267,11 +258,8 @@ pub fn insert_ui_element_template_with_registry(
     let new_id = next_template_element_id(&source, template.id_base());
 
     let parent_element_id = parent_element_id.trim();
-    if !parent_element_id.is_empty() && element_with_local_id(&source, parent_element_id).is_none()
-    {
-        return Err(UiDocumentError::MissingElement(
-            parent_element_id.to_string(),
-        ));
+    if !parent_element_id.is_empty() && element_with_local_id(&source, parent_element_id).is_none() {
+        return Err(UiDocumentError::MissingElement(parent_element_id.to_string()));
     }
 
     // 1. Add the template's authoring CSS to the embedded `<style>` block by a
@@ -319,10 +307,7 @@ fn template_markup(template: &UiElementTemplateDescriptor, id: &str) -> String {
     let tag = template.tag();
     let mut markup = format!("<{tag} {LOCAL_ID_ATTRIBUTE}=\"{id}\" id=\"{id}\"");
     if !template.class_name().is_empty() {
-        markup.push_str(&format!(
-            " class=\"{}\"",
-            escape_text(template.class_name())
-        ));
+        markup.push_str(&format!(" class=\"{}\"", escape_text(template.class_name())));
     }
     markup.push('>');
     markup.push_str(&escape_text(template.text()));
@@ -342,10 +327,7 @@ fn escape_text(value: &str) -> String {
 /// block by a surgical splice. The rule is idempotent — if any embedded block
 /// already carries the template class, the markup is returned unchanged — and a
 /// document without a `<style>` block gets one created next to its `<head>`.
-fn ensure_template_styles(
-    markup: &str,
-    template: &UiElementTemplateDescriptor,
-) -> Result<String, UiDocumentError> {
+fn ensure_template_styles(markup: &str, template: &UiElementTemplateDescriptor) -> Result<String, UiDocumentError> {
     let rule = template.css().trim();
     if rule.is_empty() {
         return Ok(markup.to_string());
@@ -369,16 +351,9 @@ fn ensure_template_styles(
 /// `</style>` line one level deeper.
 fn append_rule_to_style_content(content: &str, rule: &str) -> String {
     match content.rfind('\n') {
-        Some(newline)
-            if content[newline + 1..]
-                .bytes()
-                .all(|b| b == b' ' || b == b'\t') =>
-        {
+        Some(newline) if content[newline + 1..].bytes().all(|b| b == b' ' || b == b'\t') => {
             let close_indent = &content[newline + 1..];
-            format!(
-                "{}{close_indent}  {rule}\n{close_indent}",
-                &content[..=newline]
-            )
+            format!("{}{close_indent}  {rule}\n{close_indent}", &content[..=newline])
         }
         _ => {
             let separator = if content.is_empty() || content.ends_with('\n') {

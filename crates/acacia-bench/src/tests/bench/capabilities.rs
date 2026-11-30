@@ -57,16 +57,7 @@ fn missing_target_or_capability_tools_make_only_their_targets_unavailable() {
         let directory = tempfile::tempdir().unwrap();
         let selection = registry.select("all").unwrap();
         let available = preflight(directory.path(), &selection).unwrap();
-        assert!(
-            available["work"]
-                .as_ref()
-                .unwrap()
-                .contains("acacia-no-such-tool")
-        );
-        assert!(
-            available_selection(&selection, &available)
-                .targets
-                .is_empty()
-        );
+        assert!(available["work"].as_ref().unwrap().contains("acacia-no-such-tool"));
+        assert!(available_selection(&selection, &available).targets.is_empty());
     }
 }

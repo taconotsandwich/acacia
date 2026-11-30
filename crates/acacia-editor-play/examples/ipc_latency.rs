@@ -5,9 +5,7 @@ fn main() -> Result<(), String> {
     use std::path::Path;
     let arguments = std::env::args().skip(1).collect::<Vec<_>>();
     match arguments.as_slice() {
-        [action, _root, destination] if action == "prepare" => {
-            workloads::prepare(Path::new(destination))
-        }
+        [action, _root, destination] if action == "prepare" => workloads::prepare(Path::new(destination)),
         [action, destination] if action == "run" => {
             for (case, workload) in [
                 ("editor.ipc.cancel-answer", Case::Cancellation),

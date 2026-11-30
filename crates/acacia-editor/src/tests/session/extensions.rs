@@ -1,9 +1,7 @@
 use super::*;
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::{InspectorPanel, component_gui_row_key};
-use crate::session::{
-    ComponentEditorGui, ComponentEditorSection, ComponentFrameBounds, DefaultFields,
-};
+use crate::session::{ComponentEditorGui, ComponentEditorSection, ComponentFrameBounds, DefaultFields};
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
@@ -93,9 +91,7 @@ fn turret_behavior() -> crate::state::ScriptBehaviorEntry {
     turret
 }
 
-fn turret_session(
-    attached: bool,
-) -> (EditorSession, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+fn turret_session(attached: bool) -> (EditorSession, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
     let mut state = EditorState::default();
     state.set_project("Turret", "/tmp/component-editor", "Loaded");
     state.set_script_behavior_manifest(vec![turret_behavior()], None);
@@ -106,10 +102,8 @@ fn turret_session(
             .map(|(name, value)| (name.to_string(), acacia_binary::Value::Integer(value)))
             .collect();
         for node in &mut nodes {
-            node.scripts.insert(
-                "Game.Turret".to_string(),
-                acacia_binary::Value::Table(table.clone()),
-            );
+            node.scripts
+                .insert("Game.Turret".to_string(), acacia_binary::Value::Table(table.clone()));
         }
     }
     state.set_nodes(nodes);
@@ -152,13 +146,11 @@ fn turret_row_stamp(session: &EditorSession, field: &str) -> String {
 fn on_added_runs_inside_the_attach_undo_step() {
     let (mut session, calls) = turret_session(false);
     let snapshot = session.snapshot();
-    let stamp =
-        InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
-            .target
-            .stamp;
+    let stamp = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
+        .target
+        .stamp;
 
-    let result =
-        session.act_on_inspector_node(&stamp, InspectorNodeAction::AttachScript("Game.Turret"));
+    let result = session.act_on_inspector_node(&stamp, InspectorNodeAction::AttachScript("Game.Turret"));
 
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(*calls.lock().unwrap(), ["added 1"]);
@@ -212,10 +204,7 @@ fn component_editor_set_on_an_instance_member_records_its_override_path() {
 fn validate_refuses_a_commit_and_on_changed_follows_an_accepted_one() {
     let (mut session, calls) = turret_session(true);
 
-    let refused = session.edit_inspector_field(
-        &turret_row_stamp(&session, "Count"),
-        InspectorFieldEdit::Value("-1"),
-    );
+    let refused = session.edit_inspector_field(&turret_row_stamp(&session, "Count"), InspectorFieldEdit::Value("-1"));
     assert!(!refused.is_success());
     assert_eq!(refused.error_kind, Some(EditorCommandErrorKind::Validation));
     assert_eq!(turret_field(&session, "Count"), Some(1));
@@ -232,17 +221,11 @@ fn validate_refuses_a_commit_and_on_changed_follows_an_accepted_one() {
     );
     assert_eq!(*calls.lock().unwrap(), ["validate Count -1"]);
 
-    let accepted = session.edit_inspector_field(
-        &turret_row_stamp(&session, "Count"),
-        InspectorFieldEdit::Value("3"),
-    );
+    let accepted = session.edit_inspector_field(&turret_row_stamp(&session, "Count"), InspectorFieldEdit::Value("3"));
     assert!(accepted.is_success(), "{}", accepted.message);
     assert_eq!(turret_field(&session, "Count"), Some(3));
     assert_eq!(turret_field(&session, "Doubled"), Some(6));
-    assert_eq!(
-        calls.lock().unwrap()[1..],
-        ["validate Count 3", "changed Count 3"]
-    );
+    assert_eq!(calls.lock().unwrap()[1..], ["validate Count 3", "changed Count 3"]);
     session.undo();
     assert_eq!(turret_field(&session, "Count"), Some(1));
     assert_eq!(turret_field(&session, "Doubled"), Some(2));
@@ -251,17 +234,11 @@ fn validate_refuses_a_commit_and_on_changed_follows_an_accepted_one() {
         "the commit and OnChanged are one undo step"
     );
 
-    let fixed = session.edit_inspector_field(
-        &turret_row_stamp(&session, "Count"),
-        InspectorFieldEdit::Value("50"),
-    );
+    let fixed = session.edit_inspector_field(&turret_row_stamp(&session, "Count"), InspectorFieldEdit::Value("50"));
     assert!(fixed.is_success(), "{}", fixed.message);
     assert_eq!(turret_field(&session, "Count"), Some(10));
     assert_eq!(turret_field(&session, "Doubled"), Some(20));
-    assert_eq!(
-        calls.lock().unwrap()[3..],
-        ["validate Count 50", "changed Count 10"]
-    );
+    assert_eq!(calls.lock().unwrap()[3..], ["validate Count 50", "changed Count 10"]);
 }
 
 /// The Turret section's rows, its header first, as (kind, field key, key,
@@ -274,11 +251,7 @@ fn turret_rows(session: &EditorSession) -> Vec<(String, String, String, bool)> {
         .skip_while(|row| !(row.editor_kind == "section-header" && row.component == "Game.Turret"))
         .enumerate()
         .take_while(|(index, row)| {
-            *index == 0
-                || !matches!(
-                    row.editor_kind.as_str(),
-                    "section-header" | "inspector-actions"
-                )
+            *index == 0 || !matches!(row.editor_kind.as_str(), "section-header" | "inspector-actions")
         })
         .map(|(_, row)| (row.editor_kind, row.field_key, row.key, row.editable))
         .collect()
@@ -292,10 +265,7 @@ fn component_editor_gui_replaces_default_fields_for_its_type() {
         component_type: TURRET.to_string(),
         field: None,
     };
-    assert_eq!(
-        session.component_editor_sections(),
-        std::slice::from_ref(&section)
-    );
+    assert_eq!(session.component_editor_sections(), std::slice::from_ref(&section));
     let defaults = turret_rows(&session);
     assert_eq!(
         defaults
@@ -325,23 +295,14 @@ fn component_editor_gui_replaces_default_fields_for_its_type() {
 
     let replaced = show(Some("assets/editor/Turret.html"), None);
     assert_eq!(replaced, [defaults[0].clone(), gui_row.clone()]);
-    let after = show(
-        Some("assets/editor/Turret.html"),
-        Some(DefaultFields::AfterDocument),
-    );
+    let after = show(Some("assets/editor/Turret.html"), Some(DefaultFields::AfterDocument));
     assert_eq!(after[..2], [defaults[0].clone(), gui_row.clone()]);
     assert_eq!(after[2..], defaults[1..]);
-    let before = show(
-        Some("assets/editor/Turret.html"),
-        Some(DefaultFields::BeforeDocument),
-    );
+    let before = show(Some("assets/editor/Turret.html"), Some(DefaultFields::BeforeDocument));
     assert_eq!(before[..defaults.len()], defaults[..]);
     assert_eq!(&before[defaults.len()..], std::slice::from_ref(&gui_row));
     let rows_alone = show(None, Some(DefaultFields::AfterDocument));
-    assert_eq!(
-        rows_alone, defaults,
-        "a GUI without a document shows the rows"
-    );
+    assert_eq!(rows_alone, defaults, "a GUI without a document shows the rows");
 
     show(Some("assets/editor/Turret.html"), None);
     session.select_nodes(&["a".to_string(), "b".to_string()]);
@@ -360,9 +321,7 @@ fn component_editor_gui_replaces_default_fields_for_its_type() {
     );
     session.select_node("b");
     assert!(
-        turret_rows(&session)
-            .iter()
-            .all(|(kind, ..)| kind != "component-gui"),
+        turret_rows(&session).iter().all(|(kind, ..)| kind != "component-gui"),
         "a GUI built for one node never shows for another"
     );
 }
@@ -402,10 +361,7 @@ fn component_editor_frame_bounds_come_from_the_nodes_editor() {
         })
     );
     assert!(only_the_selection_is_undoable(&session));
-    let zero = session.edit_inspector_field(
-        &turret_row_stamp(&session, "Count"),
-        InspectorFieldEdit::Value("0"),
-    );
+    let zero = session.edit_inspector_field(&turret_row_stamp(&session, "Count"), InspectorFieldEdit::Value("0"));
     assert!(zero.is_success(), "{}", zero.message);
     assert_eq!(session.component_editor_frame_bounds("a"), None);
     assert_eq!(
@@ -417,13 +373,7 @@ fn component_editor_frame_bounds_come_from_the_nodes_editor() {
     );
     assert_eq!(
         *calls.lock().unwrap(),
-        [
-            "frame 1",
-            "validate Count 0",
-            "changed Count 0",
-            "frame 0",
-            "frame 1"
-        ]
+        ["frame 1", "validate Count 0", "changed Count 0", "frame 0", "frame 1"]
     );
 
     let (mut bare, bare_calls) = turret_session(false);
@@ -448,25 +398,17 @@ fn rust_component_hooks_and_sections_use_the_declared_descriptor_key() {
     let calls = editor.calls.clone();
     session.replace_component_editors([KEY.to_owned()], Some(Box::new(editor)));
     let snapshot = session.snapshot();
-    let stamp =
-        InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
-            .target
-            .stamp;
-    let result =
-        session.act_on_inspector_node(&stamp, InspectorNodeAction::AttachScript("Game.Turret"));
+    let stamp = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
+        .target
+        .stamp;
+    let result = session.act_on_inspector_node(&stamp, InspectorNodeAction::AttachScript("Game.Turret"));
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(turret_field(&session, "Count"), Some(5));
     assert_eq!(session.component_editor_sections()[0].component_type, KEY);
-    let result = session.edit_inspector_field(
-        &turret_row_stamp(&session, "Count"),
-        InspectorFieldEdit::Value("3"),
-    );
+    let result = session.edit_inspector_field(&turret_row_stamp(&session, "Count"), InspectorFieldEdit::Value("3"));
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(turret_field(&session, "Doubled"), Some(6));
-    assert_eq!(
-        session.component_editor_frame_bounds("a").unwrap().center[1],
-        1.5
-    );
+    assert_eq!(session.component_editor_frame_bounds("a").unwrap().center[1], 1.5);
     assert_eq!(
         *calls.lock().unwrap(),
         ["added 1", "validate Count 3", "changed Count 3", "frame 3"]
@@ -522,11 +464,8 @@ impl ComponentEditorHooks for MemberEditor {
 }
 
 fn check_member_callbacks(script: &str, key: &'static str) {
-    let (mut state, root, member) =
-        crate::state::tests::instance_script_fields::instance_state_for_script(script, key);
-    state
-        .set_node_script_field(&root, script, "speed", "9")
-        .unwrap();
+    let (mut state, root, member) = crate::state::tests::instance_script_fields::instance_state_for_script(script, key);
+    state.set_node_script_field(&root, script, "speed", "9").unwrap();
     state.select_node(&member);
     let mut session = EditorSession::from_state(state);
     let before = session.to_node_file().unwrap();
@@ -541,10 +480,7 @@ fn check_member_callbacks(script: &str, key: &'static str) {
     );
     let edit = |session: &mut EditorSession, value: &str| {
         let snapshot = session.snapshot();
-        let panel = InspectorPanel::from_snapshot(
-            &snapshot,
-            &AssetStructurePanel::from_snapshot(&snapshot),
-        );
+        let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
         let row = panel
             .rows
             .iter()
@@ -554,11 +490,7 @@ fn check_member_callbacks(script: &str, key: &'static str) {
     };
     let values = |session: &EditorSession| {
         let snapshot = session.snapshot();
-        let node = snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == member)
-            .unwrap();
+        let node = snapshot.nodes.iter().find(|node| node.id == member).unwrap();
         (
             node.scripts[script]["settings"]["gain"].as_float(),
             node.scripts[script]["loops"].as_integer(),
@@ -571,8 +503,7 @@ fn check_member_callbacks(script: &str, key: &'static str) {
         assert!(saved.nodes[0].scripts.is_empty());
         let overrides = saved.nodes[0].overrides.as_ref().unwrap();
         assert_eq!(overrides["scripts"][script]["speed"].as_float(), Some(9.0));
-        let table =
-            &overrides["nodes"][Uuid::from_u128(0x702).to_string().as_str()]["scripts"][script];
+        let table = &overrides["nodes"][Uuid::from_u128(0x702).to_string().as_str()]["scripts"][script];
         assert_eq!(table["settings"]["gain"].as_float(), Some(gain));
         assert_eq!(table["loops"].as_integer(), Some(loops));
         assert_eq!(values(session), (Some(gain), Some(loops)));

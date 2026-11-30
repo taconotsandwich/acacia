@@ -29,17 +29,11 @@ fn mobile_test_bundles_use_separate_ids_and_keep_production_assets() {
             tests,
         )
         .unwrap();
-        let id = format!(
-            "com.acacia.testgame{}",
-            if tests { ".acaciatests" } else { "" }
-        );
-        let gradle =
-            std::fs::read_to_string(output.join("TestGame-android/app/build.gradle")).unwrap();
+        let id = format!("com.acacia.testgame{}", if tests { ".acaciatests" } else { "" });
+        let gradle = std::fs::read_to_string(output.join("TestGame-android/app/build.gradle")).unwrap();
         assert!(gradle.contains(&format!("applicationId = \"{id}\"")));
-        let android = std::fs::read_to_string(
-            output.join("TestGame-android/app/src/main/AndroidManifest.xml"),
-        )
-        .unwrap();
+        let android =
+            std::fs::read_to_string(output.join("TestGame-android/app/src/main/AndroidManifest.xml")).unwrap();
         assert_eq!(android.contains("android.permission.INTERNET"), tests);
         let ios = output.join("TestGame-ios");
         let plist = plist::Value::from_file(ios.join("App/Info.plist")).unwrap();
@@ -109,10 +103,7 @@ fn canceled_mobile_assembly_does_not_resolve_tools_or_create_a_project() {
     let crate::BuildError::Process(error) = error else {
         panic!("expected typed cancellation");
     };
-    assert_eq!(
-        error.kind,
-        acacia_process_supervisor::ProcessRunErrorKind::Canceled
-    );
+    assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Canceled);
     assert!(error.cleanup_complete);
     assert!(!project.exists());
 }
@@ -138,16 +129,12 @@ fn android_bundles_rewrite_the_vendored_gradle_wrapper() {
     )
     .unwrap();
 
-    let vendored =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bundle/android/gradle-wrapper");
+    let vendored = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bundle/android/gradle-wrapper");
     for (written, name) in [
         ("gradlew", "gradlew"),
         ("gradlew.bat", "gradlew.bat"),
         ("gradle/wrapper/gradle-wrapper.jar", "gradle-wrapper.jar"),
-        (
-            "gradle/wrapper/gradle-wrapper.properties",
-            "gradle-wrapper.properties",
-        ),
+        ("gradle/wrapper/gradle-wrapper.properties", "gradle-wrapper.properties"),
     ] {
         assert_eq!(
             std::fs::read(project.join(written)).unwrap(),
@@ -159,10 +146,7 @@ fn android_bundles_rewrite_the_vendored_gradle_wrapper() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(project.join("gradlew"))
-            .unwrap()
-            .permissions()
-            .mode();
+        let mode = std::fs::metadata(project.join("gradlew")).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o755);
     }
 }
@@ -180,18 +164,12 @@ fn adb_names_the_sdk_that_installed_it() {
     let bin = root.path().join("bin");
     std::fs::create_dir(&bin).unwrap();
     std::os::unix::fs::symlink(sdk.join("platform-tools/adb"), bin.join("adb")).unwrap();
-    assert_eq!(
-        adb_android_sdk(&bin.join("adb")),
-        Some(sdk.canonicalize().unwrap())
-    );
+    assert_eq!(adb_android_sdk(&bin.join("adb")), Some(sdk.canonicalize().unwrap()));
 
     let standalone = root.path().join("Caskroom/android-platform-tools/37.0.2");
     std::fs::create_dir_all(standalone.join("platform-tools")).unwrap();
     std::fs::write(standalone.join("platform-tools/adb"), "adb").unwrap();
-    assert_eq!(
-        adb_android_sdk(&standalone.join("platform-tools/adb")),
-        None
-    );
+    assert_eq!(adb_android_sdk(&standalone.join("platform-tools/adb")), None);
 
     let distribution = root.path().join("usr/bin");
     std::fs::create_dir_all(&distribution).unwrap();
@@ -219,10 +197,8 @@ fn android_bundles_declare_manifest_permissions_once() {
     for tests in [false, true] {
         let output = root.path().join(if tests { "tests" } else { "shipping" });
         bundle_android(&output, "TestGame", &linked, root.path(), &bundle, tests).unwrap();
-        let manifest = std::fs::read_to_string(
-            output.join("TestGame-android/app/src/main/AndroidManifest.xml"),
-        )
-        .unwrap();
+        let manifest =
+            std::fs::read_to_string(output.join("TestGame-android/app/src/main/AndroidManifest.xml")).unwrap();
         let record_audio = "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />";
         let internet = "<uses-permission android:name=\"android.permission.INTERNET\" />";
         assert_eq!(manifest.matches(record_audio).count(), 1);
@@ -238,13 +214,8 @@ fn android_project_activity_sources_are_staged_and_stale_sources_are_removed() {
     std::fs::create_dir_all(&linked).unwrap();
     std::fs::write(linked.join("libacacia_runtime.so"), "runtime").unwrap();
     std::fs::create_dir_all(root.path().join("platform/android")).unwrap();
-    let source =
-        "package com.example; public class SongActivity extends android.app.NativeActivity {}";
-    std::fs::write(
-        root.path().join("platform/android/SongActivity.java"),
-        source,
-    )
-    .unwrap();
+    let source = "package com.example; public class SongActivity extends android.app.NativeActivity {}";
+    std::fs::write(root.path().join("platform/android/SongActivity.java"), source).unwrap();
     let bundle = BundleSection {
         android: BundleAndroidSection {
             activity: Some("com.example.SongActivity".into()),
@@ -258,21 +229,12 @@ fn android_project_activity_sources_are_staged_and_stale_sources_are_removed() {
     let project = output.join("Songs-android");
     let staged = project.join("app/src/main/project-java/platform/android/SongActivity.java");
     assert_eq!(std::fs::read_to_string(&staged).unwrap(), source);
-    let manifest =
-        std::fs::read_to_string(project.join("app/src/main/AndroidManifest.xml")).unwrap();
+    let manifest = std::fs::read_to_string(project.join("app/src/main/AndroidManifest.xml")).unwrap();
     assert!(manifest.contains("android:name=\"com.example.SongActivity\""));
     assert!(manifest.contains("android:value=\"acacia_runtime\""));
     let gradle = std::fs::read_to_string(project.join("app/build.gradle")).unwrap();
     assert!(gradle.contains("sourceSets.main.java.srcDirs += \"src/main/project-java\""));
-    bundle_android(
-        &output,
-        "Songs",
-        &linked,
-        root.path(),
-        &BundleSection::default(),
-        false,
-    )
-    .unwrap();
+    bundle_android(&output, "Songs", &linked, root.path(), &BundleSection::default(), false).unwrap();
     assert!(!staged.exists());
     assert!(
         project
@@ -339,15 +301,7 @@ fn test_bundle_android() {
     std::fs::write(main.join("assets/scripts/stale.bin"), "stale").unwrap();
     std::fs::write(project.join("app/build/preserved.bin"), "gradle").unwrap();
 
-    bundle_android(
-        &out,
-        "Test Game",
-        &linked,
-        dir.path(),
-        &BundleSection::default(),
-        false,
-    )
-    .unwrap();
+    bundle_android(&out, "Test Game", &linked, dir.path(), &BundleSection::default(), false).unwrap();
 
     let jni = main.join("jniLibs/arm64-v8a");
     let assets = main.join("assets");
@@ -400,18 +354,9 @@ fn test_bundle_android() {
     assert!(android_manifest.contains("android.app.NativeActivity"));
     assert!(android_manifest.contains("android:hasCode=\"true\""));
     assert!(main.join("java/com/acacia/audio/AudioFocus.java").is_file());
-    assert!(
-        main.join("java/com/acacia/audio/AudioDevices.java")
-            .is_file()
-    );
-    assert!(
-        main.join("java/com/acacia/audio/MidiConnection.java")
-            .is_file()
-    );
-    assert!(
-        main.join("java/com/acacia/audio/MidiDeviceOwner.java")
-            .is_file()
-    );
+    assert!(main.join("java/com/acacia/audio/AudioDevices.java").is_file());
+    assert!(main.join("java/com/acacia/audio/MidiConnection.java").is_file());
+    assert!(main.join("java/com/acacia/audio/MidiDeviceOwner.java").is_file());
     assert!(android_manifest.contains("android:value=\"acacia_runtime\""));
 }
 
@@ -425,15 +370,7 @@ fn test_bundle_android_missing_runtime_preserves_previous_payload() {
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last-good").unwrap();
 
-    let error = bundle_android(
-        &out,
-        "TestGame",
-        &linked,
-        dir.path(),
-        &BundleSection::default(),
-        false,
-    )
-    .unwrap_err();
+    let error = bundle_android(&out, "TestGame", &linked, dir.path(), &BundleSection::default(), false).unwrap_err();
 
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
     assert_eq!(error.to_string(), "missing Android runtime .so");

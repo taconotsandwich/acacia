@@ -67,26 +67,18 @@ impl AnimationPreview {
         let entity = app.world.spawn();
         let id = app.world.assign_id(entity);
         app.world.insert(entity, SkeletonRef { skeleton });
-        app.world
-            .insert(entity, Animator3D::from_graph_handle(graph_handle));
+        app.world.insert(entity, Animator3D::from_graph_handle(graph_handle));
         app.world.insert(entity, PoseOutput::new(bones as u16));
-        app.world.insert(
-            entity,
-            SkinningData {
-                matrices: Vec::new(),
-            },
-        );
+        app.world.insert(entity, SkinningData { matrices: Vec::new() });
         Ok(Self {
             app,
             entity,
             id,
             graph,
-            revision: compiled
-                .revision()
-                .map_err(|error| AnimationPreviewError::Failed {
-                    asset: graph,
-                    detail: error.to_string(),
-                })?,
+            revision: compiled.revision().map_err(|error| AnimationPreviewError::Failed {
+                asset: graph,
+                detail: error.to_string(),
+            })?,
         })
     }
 
@@ -106,10 +98,7 @@ impl AnimationPreview {
 
     /// Run one frame, `delta` seconds after the last.
     pub fn step(&mut self, delta: f32) {
-        self.app
-            .world
-            .resource::<AssetServer>()
-            .process_dependencies();
+        self.app.world.resource::<AssetServer>().process_dependencies();
         self.app
             .world
             .resource_mut::<Time>()
@@ -150,10 +139,7 @@ impl AnimationPreview {
     }
 }
 
-fn load<T: Asset>(
-    server: &AssetServer,
-    asset: AssetId,
-) -> Result<Handle<T>, AnimationPreviewError> {
+fn load<T: Asset>(server: &AssetServer, asset: AssetId) -> Result<Handle<T>, AnimationPreviewError> {
     if !server.has_catalog_entry(asset) {
         return Err(AnimationPreviewError::NotImported(asset));
     }

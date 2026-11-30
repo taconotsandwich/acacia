@@ -209,12 +209,7 @@ fn silence_stops_the_device_once_and_a_new_sound_moves_it_again() {
     start(&mut app, "Music", 3, 1.0, 1.0, &instant());
     let voice = play(&mut app, "Music", 0.5, 1.0);
     step(&mut app, 4_096);
-    assert!(
-        provider
-            .take()
-            .iter()
-            .any(|call| matches!(call, Call::Set { .. }))
-    );
+    assert!(provider.take().iter().any(|call| matches!(call, Call::Set { .. })));
 
     app.world
         .resource_mut::<AudioState>()
@@ -309,8 +304,7 @@ fn a_bad_row_is_refused() {
 #[test]
 fn inspection_and_live_edits_reach_a_haptic_bus() {
     fn apply(app: &mut App, edit: &str) -> Result<(), AudioError> {
-        let edit: AudioLiveEdit =
-            serde_json::from_str(&format!(r#"{{"operation":"output","edit":{edit}}}"#)).unwrap();
+        let edit: AudioLiveEdit = serde_json::from_str(&format!(r#"{{"operation":"output","edit":{edit}}}"#)).unwrap();
         let resources = app.world.resources();
         let mut audio = resources.borrow_mut::<AudioState>().unwrap();
         let mut mixer = resources.borrow_mut::<AudioMixer>().unwrap();
@@ -370,10 +364,7 @@ fn inspection_and_live_edits_reach_a_haptic_bus() {
     let restored = inspect(&app).output.unwrap().haptics.remove(0);
     assert_eq!(restored.bus, row.bus);
     assert_eq!(restored.device, row.device);
-    assert_eq!(
-        (restored.low_gain, restored.high_gain),
-        (row.low_gain, row.high_gain)
-    );
+    assert_eq!((restored.low_gain, restored.high_gain), (row.low_gain, row.high_gain));
     assert_eq!(restored.envelope, row.envelope);
     app.run_once();
     assert_eq!(provider.take(), [Call::Stop(7)]);

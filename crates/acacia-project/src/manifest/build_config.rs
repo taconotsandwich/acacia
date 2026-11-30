@@ -92,18 +92,14 @@ impl<'de> Deserialize<'de> for BuildHostSection {
                 while let Some((name, value)) = map.next_entry::<String, toml::Value>()? {
                     if name == "default" {
                         if value.is_table() {
-                            return Err(de::Error::custom(
-                                "host profile name 'default' is reserved",
-                            ));
+                            return Err(de::Error::custom("host profile name 'default' is reserved"));
                         }
                         section.default = Some(value.try_into().map_err(de::Error::custom)?);
                         continue;
                     }
                     validate_host_profile_name::<A::Error>(&name)?;
                     if !value.is_table() {
-                        return Err(de::Error::custom(format!(
-                            "host profile '{name}' must be a table"
-                        )));
+                        return Err(de::Error::custom(format!("host profile '{name}' must be a table")));
                     }
                     let profile: BuildHostProfile = value.try_into().map_err(de::Error::custom)?;
                     if !profile.kind.is_no_std() && profile.heap_bytes.is_some() {
@@ -168,12 +164,7 @@ impl BuildHostSection {
             return Ok(HostSelection::Profile(declared_name, profile));
         }
 
-        let declared = self
-            .profiles
-            .keys()
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-            .join(", ");
+        let declared = self.profiles.keys().map(String::as_str).collect::<Vec<_>>().join(", ");
         Err(format!(
             "unknown host profile '{name}'; declared profiles: {declared} (or the builtin 'std')"
         ))

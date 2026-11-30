@@ -57,10 +57,7 @@ pub extern "C" fn acacia_audio_memory_from_runtime(out: Out<'_, u64>) -> StatusC
         Ok(out) => out,
         Err(status) => return status,
     };
-    value::write(
-        out,
-        read_resource::<AudioState, _>(AudioState::memory).map(insert),
-    )
+    value::write(out, read_resource::<AudioState, _>(AudioState::memory).map(insert))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -97,18 +94,14 @@ pub extern "C" fn acacia_audio_memory_usage(
     raw_category: i32,
     out: Out<'_, FfiAudioMemoryUsage>,
 ) -> StatusCode {
-    let result = category(raw_category)
-        .and_then(|category| resolve(handle).map(|memory| memory.usage(category).into_ffi()));
+    let result =
+        category(raw_category).and_then(|category| resolve(handle).map(|memory| memory.usage(category).into_ffi()));
     value::write(out, result)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_set_memory_limit(
-    handle: u64,
-    raw_category: i32,
-    bytes: u64,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_set_memory_limit(handle: u64, raw_category: i32, bytes: u64) -> StatusCode {
     category(raw_category)
         .and_then(|category| {
             resolve(handle)?
@@ -120,12 +113,6 @@ pub extern "C" fn acacia_audio_set_memory_limit(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_sample_memory(
-    handle: u64,
-    out: Out<'_, FfiAudioSampleMemory>,
-) -> StatusCode {
-    value::write(
-        out,
-        resolve(handle).map(|memory| memory.samples().into_ffi()),
-    )
+pub extern "C" fn acacia_audio_sample_memory(handle: u64, out: Out<'_, FfiAudioSampleMemory>) -> StatusCode {
+    value::write(out, resolve(handle).map(|memory| memory.samples().into_ffi()))
 }

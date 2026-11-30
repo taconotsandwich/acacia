@@ -16,27 +16,18 @@ pub struct BakedClipSegment {
 impl AnimationClip3D {
     /// Split an already compressed clip without re-quantizing keys. Timing,
     /// tags, sync markers, additive reference and root motion remain resident.
-    pub fn segmented(
-        &self,
-        owner_id: AssetId,
-        prefix: &str,
-        seconds: f32,
-    ) -> Result<SegmentedClip, ClipStreamError> {
+    pub fn segmented(&self, owner_id: AssetId, prefix: &str, seconds: f32) -> Result<SegmentedClip, ClipStreamError> {
         self.validate_tracks()?;
         let source = self.tracks.resident()?;
-        if owner_id == AssetId::NIL
-            || !seconds.is_finite()
-            || seconds <= 0.0
-            || self.duration <= 0.0
-        {
+        if owner_id == AssetId::NIL || !seconds.is_finite() || seconds <= 0.0 || self.duration <= 0.0 {
             return Err(ClipStreamError::Invalid(
                 "segmentation requires an asset id and positive finite durations".into(),
             ));
         }
         if !prefix.is_empty()
-            && prefix.split('/').any(|part| {
-                part.is_empty() || part == "." || part == ".." || part.contains(['#', '\\'])
-            })
+            && prefix
+                .split('/')
+                .any(|part| part.is_empty() || part == "." || part == ".." || part.contains(['#', '\\']))
         {
             return Err(ClipStreamError::Invalid(
                 "segment prefix must be a relative asset fragment".into(),
@@ -44,16 +35,13 @@ impl AnimationClip3D {
         }
         let count = (f64::from(self.duration) / f64::from(seconds)).ceil();
         if count > f64::from(u16::MAX) {
-            return Err(ClipStreamError::Invalid(
-                "clip requires too many segments".into(),
-            ));
+            return Err(ClipStreamError::Invalid("clip requires too many segments".into()));
         }
         let mut references = Vec::new();
         let mut segments = Vec::new();
         let mut start = 0.0;
         for index in 0..count as usize {
-            let end =
-                (f64::from(seconds) * (index + 1) as f64).min(f64::from(self.duration)) as f32;
+            let end = (f64::from(seconds) * (index + 1) as f64).min(f64::from(self.duration)) as f32;
             let segment = ClipSegment {
                 magic: 0x414e_5347,
                 version: 2,
@@ -64,8 +52,8 @@ impl AnimationClip3D {
                 byte_count: 0,
             };
             segment.validate()?;
-            let bytes = crate::asset_codec::encode(&segment)
-                .map_err(|error| ClipStreamError::Invalid(error.to_string()))?;
+            let bytes =
+                crate::asset_codec::encode(&segment).map_err(|error| ClipStreamError::Invalid(error.to_string()))?;
             let content_hash = xxhash_rust::xxh3::xxh3_128(&bytes);
             let fragment = if prefix.is_empty() {
                 format!("segment/{index}/{content_hash:032x}.acaciadata")
@@ -79,11 +67,7 @@ impl AnimationClip3D {
                 end,
                 content_hash,
             });
-            segments.push(BakedClipSegment {
-                id,
-                fragment,
-                bytes,
-            });
+            segments.push(BakedClipSegment { id, fragment, bytes });
             start = end;
         }
         let index = ClipSegmentIndex {

@@ -17,12 +17,7 @@ fn failed_revision_keeps_the_published_readonly_checkout() {
         .unwrap();
     assert!(
         checkout
-            .checkout(
-                &cache,
-                "test-pkg",
-                bare.to_str().unwrap(),
-                "missing-revision"
-            )
+            .checkout(&cache, "test-pkg", bare.to_str().unwrap(), "missing-revision")
             .is_err()
     );
     assert!(checkout.verify("test-pkg", &sha));
@@ -36,10 +31,7 @@ fn failed_revision_keeps_the_published_readonly_checkout() {
             .permissions()
             .readonly()
     );
-    assert_eq!(
-        std::fs::read_dir(checkout.packages_dir()).unwrap().count(),
-        2
-    );
+    assert_eq!(std::fs::read_dir(checkout.packages_dir()).unwrap().count(), 2);
 }
 
 #[test]
@@ -96,20 +88,14 @@ fn archives_larger_than_diagnostic_capture_limit_are_extracted_in_full() {
     std::fs::write(work.join("assets/large.bin"), &bytes).unwrap();
     run_git(&work, &["add", "."]);
     run_git(&work, &["commit", "-m", "large package asset"]);
-    run_git(
-        &bare,
-        &["fetch", work.to_str().unwrap(), "HEAD:refs/heads/large"],
-    );
+    run_git(&bare, &["fetch", work.to_str().unwrap(), "HEAD:refs/heads/large"]);
     let sha = run_git(&bare, &["rev-parse", "large"]);
     let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
     let checkout = Checkout::new(dir.path());
     let published = checkout
         .checkout(&cache, "test-pkg", bare.to_str().unwrap(), &sha)
         .unwrap();
-    assert_eq!(
-        std::fs::read(published.join("assets/large.bin")).unwrap(),
-        bytes
-    );
+    assert_eq!(std::fs::read(published.join("assets/large.bin")).unwrap(), bytes);
 }
 
 #[test]
@@ -125,14 +111,7 @@ fn replacement_publishes_new_revision_and_removes_staging_backup() {
     std::fs::write(work.join("assets/test.txt"), "replacement").unwrap();
     run_git(&work, &["add", "."]);
     run_git(&work, &["commit", "-m", "replace asset"]);
-    run_git(
-        &bare,
-        &[
-            "fetch",
-            work.to_str().unwrap(),
-            "HEAD:refs/heads/replacement",
-        ],
-    );
+    run_git(&bare, &["fetch", work.to_str().unwrap(), "HEAD:refs/heads/replacement"]);
     let second = run_git(&bare, &["rev-parse", "replacement"]);
     run_git(&bare, &["tag", "v2.0.0", &second]);
     let published = checkout
@@ -143,8 +122,5 @@ fn replacement_publishes_new_revision_and_removes_staging_backup() {
         std::fs::read_to_string(published.join("assets/test.txt")).unwrap(),
         "replacement"
     );
-    assert_eq!(
-        std::fs::read_dir(checkout.packages_dir()).unwrap().count(),
-        2
-    );
+    assert_eq!(std::fs::read_dir(checkout.packages_dir()).unwrap().count(), 2);
 }

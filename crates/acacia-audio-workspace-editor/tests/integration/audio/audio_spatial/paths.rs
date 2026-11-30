@@ -37,10 +37,7 @@ fn scene(session: &mut EditorSession) {
 
 /// The scene in a project that holds a wall material.
 fn in_project() -> Spatial {
-    Spatial::on_project(
-        |root| std::fs::write(root.join(WALL_PATH), WALL).unwrap(),
-        scene,
-    )
+    Spatial::on_project(|root| std::fs::write(root.join(WALL_PATH), WALL).unwrap(), scene)
 }
 
 /// The line from `from` to `to`, if one is drawn.
@@ -55,18 +52,15 @@ impl Spatial {
     fn set(&self, node: &str, component: &'static str, field: &'static str, value: &str) {
         let node = self.node(node);
         let value = value.to_owned();
-        let set = self.session(move |session| {
-            session.set_node_component_field(&node, component, field, &value)
-        });
+        let set = self.session(move |session| session.set_node_component_field(&node, component, field, &value));
         assert!(set.is_success(), "{field}: {set:?}");
     }
 
     /// Put a node at `at`, which also selects it.
     fn move_to(&self, node: &str, at: Vec3) {
         let node = self.node(node);
-        let done = self.session(move |session| {
-            session.set_node_transform_3d(&node, at, [0.0, 0.0, 0.0, 1.0], [1.0; 3])
-        });
+        let done =
+            self.session(move |session| session.set_node_transform_3d(&node, at, [0.0, 0.0, 0.0, 1.0], [1.0; 3]));
         assert!(done.is_success(), "{done:?}");
     }
 
@@ -155,9 +149,6 @@ fn a_closed_portal_leaves_the_walls_or_nothing() {
     );
 
     spatial.set("door", "AudioPortal", "Openness", "1");
-    assert_eq!(
-        line(&spatial.drawn(), HALL, CROSSING).unwrap().color,
-        around
-    );
+    assert_eq!(line(&spatial.drawn(), HALL, CROSSING).unwrap().color, around);
     spatial.stop();
 }

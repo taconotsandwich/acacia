@@ -38,11 +38,7 @@ impl ZoneOverride for ContactShadowOverride {
             |value| &value.max_distance,
             |value| &mut value.max_distance,
         );
-        parameters.lerp(
-            "thickness",
-            |value| &value.thickness,
-            |value| &mut value.thickness,
-        );
+        parameters.lerp("thickness", |value| &value.thickness, |value| &mut value.thickness);
     }
 }
 

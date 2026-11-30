@@ -49,11 +49,7 @@ const PRIMARY_MODIFIER: &str = if cfg!(target_os = "macos") {
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
-    frames.drive_pointer(
-        PRIMARY_WINDOW_ID,
-        position,
-        if pressed { &["LeftButton"] } else { &[] },
-    );
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
 }
 
@@ -73,20 +69,11 @@ fn window_focus(app: &mut App, focused: bool) {
         });
 }
 
-fn position_source(
-    app: &App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-) -> acacia_ui_mount::UiActionSource {
+fn position_source(app: &App, thread: &SessionThread, entity: acacia_core::Entity) -> acacia_ui_mount::UiActionSource {
     let snapshot = thread.handle().read();
     let structure =
-        acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(
-            &snapshot.snapshot,
-        );
-    let panel = acacia_editor::presentation::inspector::InspectorPanel::from_snapshot(
-        &snapshot.snapshot,
-        &structure,
-    );
+        acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(&snapshot.snapshot);
+    let panel = acacia_editor::presentation::inspector::InspectorPanel::from_snapshot(&snapshot.snapshot, &structure);
     let row = panel
         .rows
         .iter()
@@ -105,15 +92,9 @@ fn position_source(
     acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
 }
 
-fn type_field(
-    app: &mut App,
-    entity: acacia_core::Entity,
-    source: &acacia_ui_mount::UiActionSource,
-    value: &str,
-) {
+fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UiActionSource, value: &str) {
     let store = app.world.resource_mut::<UiDocumentStore>();
-    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
-        .unwrap();
+    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
     let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     let value = stream.push_text(value).unwrap();
@@ -123,18 +104,14 @@ fn type_field(
         0,
         acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::TEXT),
         acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
-            acacia_ui_api::UiValue::text(value)
-        ))
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+            value
+        )))
     ));
     run_until_idle(app);
 }
 
-fn submit_field(
-    app: &mut App,
-    entity: acacia_core::Entity,
-    source: acacia_ui_mount::UiActionSource,
-) {
+fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui_mount::UiActionSource) {
     finish_field(
         app,
         entity,

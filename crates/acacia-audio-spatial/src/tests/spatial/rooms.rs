@@ -7,10 +7,7 @@ const CELLAR: Vec3 = Vec3::new(40.0, 0.0, 0.0);
 const OUTSIDE: Vec3 = Vec3::new(0.0, 100.0, 0.0);
 
 fn sphere(center: Vec3) -> ReverbZoneBounds {
-    ReverbZoneBounds::Sphere {
-        center,
-        radius: 5.0,
-    }
+    ReverbZoneBounds::Sphere { center, radius: 5.0 }
 }
 
 fn room(name: &str, center: Vec3) -> AudioRoom {
@@ -38,19 +35,12 @@ fn portal(front: &str, back: Option<&str>, openness: f32) -> AudioPortal {
 
 fn graph(rooms: &[AudioRoom], portals: &[AudioPortal]) -> RoomGraph {
     let rooms: Vec<_> = rooms.iter().map(|room| (room, room.bounds)).collect();
-    let portals: Vec<_> = portals
-        .iter()
-        .map(|portal| (portal, portal.bounds))
-        .collect();
+    let portals: Vec<_> = portals.iter().map(|portal| (portal, portal.bounds)).collect();
     RoomGraph::new(&rooms, &portals)
 }
 
 fn house() -> Vec<AudioRoom> {
-    vec![
-        room("Hall", HALL),
-        room("Kitchen", KITCHEN),
-        room("Cellar", CELLAR),
-    ]
+    vec![room("Hall", HALL), room("Kitchen", KITCHEN), room("Cellar", CELLAR)]
 }
 
 fn path(graph: &RoomGraph, source: Vec3, listener: Vec3) -> Option<VoicePath> {
@@ -125,10 +115,7 @@ fn invalid_components_are_left_out_and_reported() {
     bad.reverb_level = -1.0;
     let graph = graph(
         &[room("Hall", HALL), bad],
-        &[
-            portal("Hall", Some("Nowhere"), 1.0),
-            portal("Hall", None, 2.0),
-        ],
+        &[portal("Hall", Some("Nowhere"), 1.0), portal("Hall", None, 2.0)],
     );
     assert_eq!(graph.room_at(OUTSIDE), None);
     assert_eq!(graph.room_at(HALL), Some("Hall"));
@@ -155,12 +142,7 @@ fn paths_cover_only_the_selected_listeners() {
         mask: 0b101,
         ..Default::default()
     };
-    let paths = graph.paths(
-        HALL,
-        &listeners,
-        selection,
-        &AudioDiffractionSettings::default(),
-    );
+    let paths = graph.paths(HALL, &listeners, selection, &AudioDiffractionSettings::default());
     assert_eq!(paths.0[0].map(|path| path.gain), Some(0.5));
     assert_eq!(paths.0[1], None, "listener one is masked out");
     assert_eq!(paths.0[2], None, "listener two shares the room");

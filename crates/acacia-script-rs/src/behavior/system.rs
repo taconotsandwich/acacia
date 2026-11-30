@@ -23,9 +23,7 @@ pub(super) fn declared_entries(registry: &NativeScriptRegistry) -> Vec<&ScriptTy
 }
 
 pub(super) fn node_access(entry: &ScriptTypeEntry) -> Access {
-    let mut access = crate::parallel::build_declared_node_access(
-        entry.resolved_access().expect("declared script"),
-    );
+    let mut access = crate::parallel::build_declared_node_access(entry.resolved_access().expect("declared script"));
     access.add_resource_read(TypeId::of::<BehaviorBatch>());
     access
 }

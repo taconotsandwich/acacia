@@ -25,23 +25,17 @@ fn managed_reference_with_woven_collections_round_trips_through_its_tree_codec()
     let scripts_dir = build_managed_reference_scripts();
     let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path())
         .expect("load ScriptTestAssembly metadata with a woven collection reference");
-    let script_layout = field_map
-        .get_by_name(SCRIPT)
-        .expect("script metadata")
-        .clone();
+    let script_layout = field_map.get_by_name(SCRIPT).expect("script metadata").clone();
     let woven_layout = &field_map
         .reference_type_by_name(WOVEN)
         .expect("the woven collection implementation")
         .field_blob;
     for name in [
-        "Levels", "Tags", "Scores", "History", "ByName", "Steps", "Names", "Stats", "Chain",
-        "Links", "Peers", "Named", "Others",
+        "Levels", "Tags", "Scores", "History", "ByName", "Steps", "Names", "Stats", "Chain", "Links", "Peers", "Named",
+        "Others",
     ] {
         assert!(
-            woven_layout
-                .dynamic_fields
-                .iter()
-                .any(|field| field.name == name),
+            woven_layout.dynamic_fields.iter().any(|field| field.name == name),
             "{name} must be a woven collection field"
         );
     }
@@ -51,24 +45,15 @@ fn managed_reference_with_woven_collections_round_trips_through_its_tree_codec()
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
-    let load = acacia_node::load::load_node_file(
-        &mut app.world,
-        &registry,
-        &script_node_file(SCRIPT, "WovenCollections"),
-    )
-    .expect("load woven collection reference node");
+    let load =
+        acacia_node::load::load_node_file(&mut app.world, &registry, &script_node_file(SCRIPT, "WovenCollections"))
+            .expect("load woven collection reference node");
     let source = load.root_entities[0];
-    assert!(
-        crate::setup_managed_play(&mut app, scripts_dir.path(), &[])
-            .expect("initialize managed play runtime")
-    );
+    assert!(crate::setup_managed_play(&mut app, scripts_dir.path(), &[]).expect("initialize managed play runtime"));
     let state = |world: &acacia_ecs::World, entity| {
         let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();
         let entry = store
-            .get(
-                entity,
-                acacia_scripting_core::ScriptTypeId(script_layout.type_id),
-            )
+            .get(entity, acacia_scripting_core::ScriptTypeId(script_layout.type_id))
             .expect("WovenCollectionReferenceScript managed storage");
         let fixed = entry.fixed_fields();
         let read = |name: &str| i32_at(fixed, field_offset(&script_layout, name));

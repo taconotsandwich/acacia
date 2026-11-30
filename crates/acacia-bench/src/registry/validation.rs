@@ -1,9 +1,6 @@
 use super::*;
 
-pub fn validate_target(
-    target: &BenchmarkTarget,
-    cases: &mut BTreeSet<String>,
-) -> Result<(), String> {
+pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -> Result<(), String> {
     let arguments = if target.runner == Runner::Command {
         target.command.as_deref().unwrap_or_default()
     } else {
@@ -18,10 +15,7 @@ pub fn validate_target(
     if target.runner != Runner::Command
         && (target.command.is_some() || target.build.is_some() || target.source.is_some())
     {
-        return Err(format!(
-            "{}: build/command fields require command runner",
-            target.id
-        ));
+        return Err(format!("{}: build/command fields require command runner", target.id));
     }
     for set in &target.sets {
         validate_id("set", set)?;
@@ -41,31 +35,16 @@ pub fn validate_target(
         return Err(format!("{}: args requires a Cargo workload", target.id));
     }
     match target.runner {
-        Runner::CargoCriterion
-        | Runner::CargoInstructions
-        | Runner::CargoCallgrind
-        | Runner::CargoCounter => {
-            if target.package.is_none()
-                || target.bench.is_none()
-                || target.example.is_some()
-                || target.filter.is_some()
+        Runner::CargoCriterion | Runner::CargoInstructions | Runner::CargoCallgrind | Runner::CargoCounter => {
+            if target.package.is_none() || target.bench.is_none() || target.example.is_some() || target.filter.is_some()
             {
-                return Err(format!(
-                    "cargo target '{}' has invalid runner fields",
-                    target.id
-                ));
+                return Err(format!("cargo target '{}' has invalid runner fields", target.id));
             }
         }
         Runner::CargoExample => {
-            if target.package.is_none()
-                || target.example.is_none()
-                || target.bench.is_some()
-                || target.filter.is_some()
+            if target.package.is_none() || target.example.is_none() || target.bench.is_some() || target.filter.is_some()
             {
-                return Err(format!(
-                    "example target '{}' has invalid runner fields",
-                    target.id
-                ));
+                return Err(format!("example target '{}' has invalid runner fields", target.id));
             }
         }
         Runner::DotnetCallgrind | Runner::DotnetExample => {
@@ -75,10 +54,7 @@ pub fn validate_target(
                 || target.bench.is_some()
                 || target.example.is_some()
             {
-                return Err(format!(
-                    "dotnet target '{}' has invalid runner fields",
-                    target.id
-                ));
+                return Err(format!("dotnet target '{}' has invalid runner fields", target.id));
             }
         }
         Runner::Command => {
@@ -87,14 +63,8 @@ pub fn validate_target(
                     .command
                     .as_ref()
                     .is_some_and(|args| args.iter().any(|arg| arg.contains("{root}")))
-                || target
-                    .command
-                    .as_ref()
-                    .is_none_or(|command| command.is_empty())
-                || target
-                    .build
-                    .as_ref()
-                    .is_some_and(|command| command.is_empty())
+                || target.command.as_ref().is_none_or(|command| command.is_empty())
+                || target.build.as_ref().is_some_and(|command| command.is_empty())
                 || target.package.is_some()
                 || target.project.is_some()
                 || target.bench.is_some()
@@ -118,10 +88,7 @@ pub fn validate_target(
                 | Runner::CargoCounter
         )
     {
-        return Err(format!(
-            "{}: prepare hooks require a Cargo workload",
-            target.id
-        ));
+        return Err(format!("{}: prepare hooks require a Cargo workload", target.id));
     }
     if target.cases.is_empty() {
         return Err(format!("benchmark target '{}' has no cases", target.id));
@@ -150,10 +117,7 @@ pub fn validate_target(
         ));
     }
     if target.runner == Runner::CargoCounter && target.cases.len() != 1 {
-        return Err(format!(
-            "{}: cargo-counter requires one case prefix",
-            target.id
-        ));
+        return Err(format!("{}: cargo-counter requires one case prefix", target.id));
     }
     let timed = std::iter::once(&target.metric)
         .chain(target.case_metrics.values())
@@ -192,27 +156,18 @@ pub fn validate_target(
             .any(|parent| output.case == *parent || output.case.starts_with(&format!("{parent}.")))
             || !outputs.insert((&output.case, &output.metric))
         {
-            return Err(format!(
-                "{}: invalid required output {}",
-                target.id, output.case
-            ));
+            return Err(format!("{}: invalid required output {}", target.id, output.case));
         }
     }
     let mut declared_bounds = BTreeSet::new();
     for bound in &target.bounds {
         if bound.minimum.is_none() && bound.maximum.is_none() {
-            return Err(format!(
-                "{}: use required_outputs for limit-less bounds",
-                target.id
-            ));
+            return Err(format!("{}: use required_outputs for limit-less bounds", target.id));
         }
         let minimum = bound.minimum;
         let maximum = bound.maximum;
         if !supports(target, &bound.metric, true) {
-            return Err(format!(
-                "{}: unsupported bound metric {:?}",
-                target.id, bound.metric
-            ));
+            return Err(format!("{}: unsupported bound metric {:?}", target.id, bound.metric));
         }
         validate_id("bound", &bound.case)?;
         if !target
@@ -227,20 +182,14 @@ pub fn validate_target(
                 .any(|value| !value.is_finite() || value < 0.0)
             || minimum.zip(maximum).is_some_and(|(min, max)| min > max)
         {
-            return Err(format!(
-                "{}: invalid metric bounds for {}",
-                target.id, bound.case
-            ));
+            return Err(format!("{}: invalid metric bounds for {}", target.id, bound.case));
         }
     }
     let mut local = BTreeSet::new();
     for case in &target.cases {
         validate_id("case", case)?;
         if !local.insert(case) {
-            return Err(format!(
-                "benchmark target '{}' repeats case '{case}'",
-                target.id
-            ));
+            return Err(format!("benchmark target '{}' repeats case '{case}'", target.id));
         }
         if !cases.insert(case.clone()) {
             return Err(format!("benchmark case '{case}' is owned more than once"));
@@ -260,9 +209,10 @@ fn supports(target: &BenchmarkTarget, metric: &Metric, auxiliary: bool) -> bool 
         }
         Runner::CargoCounter => {
             !metric.instructions()
-                && target.metrics.values().any(|mapping| {
-                    mapping.unit == definition.unit && !mapping.counter_fields.is_empty()
-                })
+                && target
+                    .metrics
+                    .values()
+                    .any(|mapping| mapping.unit == definition.unit && !mapping.counter_fields.is_empty())
         }
         Runner::DotnetExample => metric.time(),
         Runner::CargoCriterion | Runner::CargoExample => !metric.instructions(),
@@ -290,9 +240,9 @@ pub fn validate_id(kind: &str, value: &str) -> Result<(), String> {
         .as_bytes()
         .first()
         .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
-        && value.bytes().all(|byte| {
-            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.')
-        });
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_' | b'.'));
     if !valid {
         return Err(format!("invalid benchmark {kind} id '{value}'"));
     }

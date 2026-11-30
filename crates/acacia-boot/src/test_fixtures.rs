@@ -5,8 +5,7 @@ use alloc::vec::Vec;
 use acacia_binary::{Table, Value};
 use acacia_loader::ContentImageBuilder;
 use acacia_loader::binary_manifest::{
-    self, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
-    SoftwareAdapterPolicy,
+    self, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy,
 };
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable};
 
@@ -66,14 +65,9 @@ pub fn node_bytes(script: Option<(&str, Table)>) -> Vec<u8> {
     acacia_node::binary::write_binary(&file).expect("fixture node should encode")
 }
 
-pub fn content_image(
-    manifest: RuntimeManifest,
-    settings: &[(&str, Table)],
-    node: Option<(&str, Vec<u8>)>,
-) -> Vec<u8> {
-    let mut builder = ContentImageBuilder::new(
-        binary_manifest::encode(&manifest).expect("fixture manifest should encode"),
-    );
+pub fn content_image(manifest: RuntimeManifest, settings: &[(&str, Table)], node: Option<(&str, Vec<u8>)>) -> Vec<u8> {
+    let mut builder =
+        ContentImageBuilder::new(binary_manifest::encode(&manifest).expect("fixture manifest should encode"));
     for (path, table) in settings {
         builder
             .add_setting(
@@ -99,11 +93,7 @@ pub fn scripted_content_image(script_name: &str, fields: Table) -> Vec<u8> {
     )
 }
 
-pub fn scripted_content_image_with_u32_field(
-    script_name: &str,
-    field_name: &str,
-    value: u32,
-) -> Vec<u8> {
+pub fn scripted_content_image_with_u32_field(script_name: &str, field_name: &str, value: u32) -> Vec<u8> {
     let mut fields = Table::new();
     fields.insert(field_name.to_string(), Value::Integer(i64::from(value)));
     scripted_content_image(script_name, fields)

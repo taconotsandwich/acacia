@@ -7,8 +7,8 @@ use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use bytemuck::cast_slice;
 
 use crate::frame_prep::{
-    CollectedTilemap, TilemapCellCoordsKey, TilemapGeometryTableKey, TilemapInfoKey,
-    TilemapLookupTableKey, TilemapPreparedFrame, TilemapTilesKey,
+    CollectedTilemap, TilemapCellCoordsKey, TilemapGeometryTableKey, TilemapInfoKey, TilemapLookupTableKey,
+    TilemapPreparedFrame, TilemapTilesKey,
 };
 use crate::render_resources::TilemapRenderResources;
 
@@ -101,31 +101,24 @@ impl TilemapGpuPreparedFrame {
                 let slot = &mut self.slots[slot_index];
                 slot.upload(gpu, resources, collected)?
             };
-            let atlas_bind_group = if let Some(bind_group) =
-                self.atlas_bind_groups.get(&atlas_handle)
-            {
+            let atlas_bind_group = if let Some(bind_group) = self.atlas_bind_groups.get(&atlas_handle) {
                 bind_group.clone()
             } else {
-                let bind_group = Arc::new(gpu.create_bind_group(
-                    &acacia_gpu::api::BindGroupDescriptor {
-                        label: Some("acacia.render2d.atlas_bg"),
-                        layout: &resources.atlas_bgl,
-                        entries: &[
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 0,
-                                resource: acacia_gpu::api::BindingResource::TextureView(atlas_view),
-                            },
-                            acacia_gpu::api::BindGroupEntry {
-                                binding: 1,
-                                resource: acacia_gpu::api::BindingResource::Sampler(
-                                    &resources.sampler,
-                                ),
-                            },
-                        ],
-                    },
-                )?);
-                self.atlas_bind_groups
-                    .insert(atlas_handle, bind_group.clone());
+                let bind_group = Arc::new(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    label: Some("acacia.render2d.atlas_bg"),
+                    layout: &resources.atlas_bgl,
+                    entries: &[
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: acacia_gpu::api::BindingResource::TextureView(atlas_view),
+                        },
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 1,
+                            resource: acacia_gpu::api::BindingResource::Sampler(&resources.sampler),
+                        },
+                    ],
+                })?);
+                self.atlas_bind_groups.insert(atlas_handle, bind_group.clone());
                 bind_group
             };
 
@@ -137,8 +130,7 @@ impl TilemapGpuPreparedFrame {
             });
         }
 
-        self.atlas_bind_groups
-            .retain(|atlas, _| live_atlases.contains(atlas));
+        self.atlas_bind_groups.retain(|atlas, _| live_atlases.contains(atlas));
         Ok(())
     }
 }
@@ -347,9 +339,7 @@ fn next_buffer_capacity(required: u64) -> u64 {
 }
 
 pub fn upload_tilemap_gpu_frame_system(world: &mut World) {
-    let mut gpu_frame = world
-        .remove_resource::<TilemapGpuPreparedFrame>()
-        .unwrap_or_default();
+    let mut gpu_frame = world.remove_resource::<TilemapGpuPreparedFrame>().unwrap_or_default();
 
     let ready = {
         let gpu = world.get_resource::<GpuDevice>();

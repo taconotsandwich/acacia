@@ -12,8 +12,8 @@ pub(super) struct ProcessMetrics {
 
 #[cfg(target_os = "linux")]
 pub(super) fn capture() -> Result<ProcessMetrics, String> {
-    let status = std::fs::read_to_string("/proc/self/status")
-        .map_err(|error| format!("read /proc/self/status: {error}"))?;
+    let status =
+        std::fs::read_to_string("/proc/self/status").map_err(|error| format!("read /proc/self/status: {error}"))?;
     let mut threads = None;
     let mut anonymous_bytes = None;
     let mut swapped_bytes = None;
@@ -28,10 +28,8 @@ pub(super) fn capture() -> Result<ProcessMetrics, String> {
             swapped_bytes = status_bytes(value);
         }
     }
-    let anonymous_bytes =
-        anonymous_bytes.ok_or_else(|| "RssAnon missing from /proc/self/status".to_string())?;
-    let swapped_bytes =
-        swapped_bytes.ok_or_else(|| "VmSwap missing from /proc/self/status".to_string())?;
+    let anonymous_bytes = anonymous_bytes.ok_or_else(|| "RssAnon missing from /proc/self/status".to_string())?;
+    let swapped_bytes = swapped_bytes.ok_or_else(|| "VmSwap missing from /proc/self/status".to_string())?;
     Ok(ProcessMetrics {
         threads: threads.ok_or_else(|| "Threads missing from /proc/self/status".to_string())?,
         handles: directory_entries("/proc/self/fd")?,
@@ -67,27 +65,16 @@ pub(super) fn capture() -> Result<ProcessMetrics, String> {
         )
     };
     if written != size_i32 {
-        return Err(format!(
-            "proc_pidinfo wrote {written} of {size_i32} task-info bytes"
-        ));
+        return Err(format!("proc_pidinfo wrote {written} of {size_i32} task-info bytes"));
     }
     // SAFETY: the successful call above initialized the complete record.
     let task = unsafe { task.assume_init() };
     let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v0>::zeroed();
     // SAFETY: `usage` points to a writable record of the exact layout
     // requested by `RUSAGE_INFO_V0`, and `getpid` names this process.
-    let status = unsafe {
-        libc::proc_pid_rusage(
-            libc::getpid(),
-            libc::RUSAGE_INFO_V0,
-            usage.as_mut_ptr().cast(),
-        )
-    };
+    let status = unsafe { libc::proc_pid_rusage(libc::getpid(), libc::RUSAGE_INFO_V0, usage.as_mut_ptr().cast()) };
     if status != 0 {
-        return Err(format!(
-            "proc_pid_rusage failed: {}",
-            std::io::Error::last_os_error()
-        ));
+        return Err(format!("proc_pid_rusage failed: {}", std::io::Error::last_os_error()));
     }
     // SAFETY: the successful call above initialized the complete record.
     let usage = unsafe { usage.assume_init() };
@@ -109,7 +96,6 @@ pub(super) fn capture() -> Result<ProcessMetrics, String> {
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn directory_entries(path: &str) -> Result<usize, String> {
-    let entries =
-        std::fs::read_dir(path).map_err(|error| format!("read descriptor directory: {error}"))?;
+    let entries = std::fs::read_dir(path).map_err(|error| format!("read descriptor directory: {error}"))?;
     Ok(entries.filter(Result::is_ok).count())
 }

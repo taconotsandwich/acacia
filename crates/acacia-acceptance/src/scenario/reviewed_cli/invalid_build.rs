@@ -1,23 +1,16 @@
 use std::{fs, path::Path};
 
 use super::{CliOutput, artifact::PlatformFileArtifact, inventory::capture_tree, run_cli};
-use crate::{
-    ObservationUnit, ObservationValue, ScenarioScope,
-    scenario::process_observation::path_entry_exists,
-};
+use crate::{ObservationUnit, ObservationValue, ScenarioScope, scenario::process_observation::path_entry_exists};
 
 const REVIEWED_PROFILES: &[&str] = &["dev", "release"];
 const REVIEWED_TARGETS: &[&str] = &[
-    "windows", "linux", "macos", "steamos", "fedora", "ubuntu", "android", "ios", "ios-sim", "web",
-    "bare",
+    "windows", "linux", "macos", "steamos", "fedora", "ubuntu", "android", "ios", "ios-sim", "web", "bare",
 ];
 const REVIEWED_REJECTION: &str = "the exact typed rejection selected by the reviewed example row";
-const REVIEWED_HOST_REJECTION: &str =
-    "the exact typed host rejection selected by the reviewed example row";
-const REVIEWED_PROJECT_INVENTORY: &str =
-    "byte-for-byte identical to the captured pre-build inventory";
-const REVIEWED_OUTPUT_INVENTORY: &str =
-    "byte-for-byte identical to the captured empty output inventory";
+const REVIEWED_HOST_REJECTION: &str = "the exact typed host rejection selected by the reviewed example row";
+const REVIEWED_PROJECT_INVENTORY: &str = "byte-for-byte identical to the captured pre-build inventory";
+const REVIEWED_OUTPUT_INVENTORY: &str = "byte-for-byte identical to the captured empty output inventory";
 
 #[derive(Debug)]
 struct IndependentRejection {
@@ -60,17 +53,15 @@ pub(super) fn execute(
 }
 
 pub(super) fn prepare_host_profiles(scope: &ScenarioScope) -> Result<(), String> {
-    let (workspace_root, _) = scope.workspace_paths().ok_or_else(|| {
-        "host invalid-build preparation requires an installed workspace".to_owned()
-    })?;
+    let (workspace_root, _) = scope
+        .workspace_paths()
+        .ok_or_else(|| "host invalid-build preparation requires an installed workspace".to_owned())?;
     let path = workspace_root.join("acacia.toml");
     let manifest = fs::read_to_string(&path)
         .map_err(|error| format!("read reviewed host manifest {}: {error}", path.display()))?;
-    let manifest = format!(
-        "{manifest}\n[build.host]\n\n[build.host.a]\nkind = \"no-std\"\n\n[build.host.b]\nkind = \"no-std\"\n"
-    );
-    fs::write(&path, manifest)
-        .map_err(|error| format!("write reviewed host manifest {}: {error}", path.display()))?;
+    let manifest =
+        format!("{manifest}\n[build.host]\n\n[build.host.a]\nkind = \"no-std\"\n\n[build.host.b]\nkind = \"no-std\"\n");
+    fs::write(&path, manifest).map_err(|error| format!("write reviewed host manifest {}: {error}", path.display()))?;
     set_project_panic(workspace_root, "dev", "abort")?;
     set_project_panic(workspace_root, "release", "abort")
 }
@@ -102,11 +93,7 @@ fn execute_request(
     let before_output = capture_output(workspace_root, &output_root)?;
 
     let mut command = scope.cli_process()?.command()?;
-    command
-        .arg("build")
-        .arg("--project")
-        .arg(workspace_root)
-        .args(args);
+    command.arg("build").arg("--project").arg(workspace_root).args(args);
     let output = run_cli(scope, "invalid-build-cli", "invalid-build CLI", command)?;
 
     let after_project = capture_tree(workspace_root, workspace_root)?;
@@ -116,21 +103,13 @@ fn execute_request(
         .iter()
         .filter(|file| !is_manifest(&file.path) && !is_lockfile(&file.path))
         .count() as u64;
-    let published_manifests = after_output
-        .files
-        .iter()
-        .filter(|file| is_manifest(&file.path))
-        .count() as u64;
+    let published_manifests = after_output.files.iter().filter(|file| is_manifest(&file.path)).count() as u64;
     let published_lockfiles = after_project
         .iter()
         .filter(|file| is_lockfile(&file.path))
         .count()
-        .saturating_sub(
-            before_project
-                .iter()
-                .filter(|file| is_lockfile(&file.path))
-                .count(),
-        ) as u64;
+        .saturating_sub(before_project.iter().filter(|file| is_lockfile(&file.path)).count())
+        as u64;
     let partial_staging_trees = u64::from(after_output.existed);
 
     Ok(InvalidBuildObservation {
@@ -190,10 +169,7 @@ impl InvalidBuildObservation {
         }))
     }
 
-    pub(super) fn host_rejection_value(
-        &self,
-        declared_message: &str,
-    ) -> Result<ObservationValue, String> {
+    pub(super) fn host_rejection_value(&self, declared_message: &str) -> Result<ObservationValue, String> {
         if declared_message != self.independent.error_message {
             return Err(format!(
                 "reviewed host Outline declares rejection message `{declared_message}` but the independent parser derived `{}`",
@@ -203,9 +179,7 @@ impl InvalidBuildObservation {
         let ordinary = format!("error: {declared_message}\n");
         let wrapped_parse = self.parse_wrapper_allowed
             && self.output.stderr.text
-                == format!(
-                    "error: failed to parse acacia.toml: {declared_message}\nin `build.host`\n\n"
-                );
+                == format!("error: failed to parse acacia.toml: {declared_message}\nin `build.host`\n\n");
         let matches = self.output.exit_code == Some(1)
             && self.output.stdout.valid_utf8
             && self.output.stdout.text.is_empty()
@@ -226,9 +200,7 @@ impl InvalidBuildObservation {
         }))
     }
 
-    pub(super) fn inventory_observations(
-        &self,
-    ) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
+    pub(super) fn inventory_observations(&self) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
         let output_unchanged = !self.before_output.existed
             && !self.after_output.existed
             && self.before_output.files == self.after_output.files;
@@ -261,9 +233,7 @@ impl InvalidBuildObservation {
         ]
     }
 
-    pub(super) fn publication_observations(
-        &self,
-    ) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
+    pub(super) fn publication_observations(&self) -> Vec<(&'static str, ObservationUnit, ObservationValue)> {
         vec![
             count("published-artifact.count", self.published_artifacts),
             count("published-manifest.count", self.published_manifests),
@@ -318,9 +288,7 @@ fn host_rejection(flags: &str, manifest_tweak: &str) -> Result<IndependentReject
         ("--target macos --host x --profile release", "none") => {
             "unknown host profile 'x'; declared profiles: a, b (or the builtin 'std')"
         }
-        ("--target macos --host std --profile release", "reserved-std") => {
-            "host profile name 'std' is reserved"
-        }
+        ("--target macos --host std --profile release", "reserved-std") => "host profile name 'std' is reserved",
         ("--target macos --host a --profile release", "std-heap-bytes") => {
             "host profile 'a' is std and does not take heap_bytes; the field sizes the bare no_std arena"
         }
@@ -353,17 +321,13 @@ fn host_rejection(flags: &str, manifest_tweak: &str) -> Result<IndependentReject
 
 fn apply_host_manifest_tweak(path: &Path, manifest_tweak: &str) -> Result<(), String> {
     if manifest_tweak == "release-unwind" {
-        return set_project_panic(
-            path.parent().ok_or("manifest parent is missing")?,
-            "release",
-            "unwind",
-        );
+        return set_project_panic(path.parent().ok_or("manifest parent is missing")?, "release", "unwind");
     }
     if manifest_tweak == "none" {
         return Ok(());
     }
-    let manifest = fs::read_to_string(path)
-        .map_err(|error| format!("read reviewed host manifest {}: {error}", path.display()))?;
+    let manifest =
+        fs::read_to_string(path).map_err(|error| format!("read reviewed host manifest {}: {error}", path.display()))?;
     let manifest = match manifest_tweak {
         "reserved-std" => format!("{manifest}\n[build.host.std]\nkind = \"no-std\"\n"),
         "std-heap-bytes" => manifest.replacen(
@@ -378,8 +342,7 @@ fn apply_host_manifest_tweak(path: &Path, manifest_tweak: &str) -> Result<(), St
         ),
         other => return Err(format!("unknown reviewed host manifest tweak `{other}`")),
     };
-    fs::write(path, manifest)
-        .map_err(|error| format!("write reviewed host manifest {}: {error}", path.display()))
+    fs::write(path, manifest).map_err(|error| format!("write reviewed host manifest {}: {error}", path.display()))
 }
 
 fn set_project_panic(project: &Path, profile: &str, strategy: &str) -> Result<(), String> {
@@ -397,11 +360,7 @@ fn set_project_panic(project: &Path, profile: &str, strategy: &str) -> Result<()
         .as_table_mut()
         .ok_or("Cargo profile must be a table")?
         .insert("panic".into(), strategy.into());
-    fs::write(
-        path,
-        toml::to_string(&cargo).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())
+    fs::write(path, toml::to_string(&cargo).map_err(|error| error.to_string())?).map_err(|error| error.to_string())
 }
 
 fn is_manifest(path: &str) -> bool {

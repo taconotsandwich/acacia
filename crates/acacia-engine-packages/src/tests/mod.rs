@@ -5,8 +5,7 @@ use std::{
 
 use super::*;
 
-const ACACIA_EDITOR_MANIFEST_CARGO_TOML: &str =
-    include_str!("../../../acacia-editor-manifest/Cargo.toml");
+const ACACIA_EDITOR_MANIFEST_CARGO_TOML: &str = include_str!("../../../acacia-editor-manifest/Cargo.toml");
 const ACACIA_EDITOR_APP_CARGO_TOML: &str = include_str!("../../../acacia-editor-app/Cargo.toml");
 const ACACIA_EDITOR_CLI_CARGO_TOML: &str = include_str!("../../../acacia-editor-cli/Cargo.toml");
 const ACACIA_PLAY_CHILD_CARGO_TOML: &str = include_str!("../../../acacia-play-child/Cargo.toml");
@@ -14,8 +13,7 @@ const ACACIA_IMPORT_CARGO_TOML: &str = include_str!("../../../acacia-import/Carg
 const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../../acacia-runtime/Cargo.toml");
 const ACACIA_SCRIPTING_CARGO_TOML: &str = include_str!("../../../acacia-script-cs/Cargo.toml");
 const ACACIA_TILEMAP_FFI_CARGO_TOML: &str = include_str!("../../../acacia-tilemap-ffi/Cargo.toml");
-const ACACIA_TILEMAP3D_FFI_CARGO_TOML: &str =
-    include_str!("../../../acacia-tilemap3d-ffi/Cargo.toml");
+const ACACIA_TILEMAP3D_FFI_CARGO_TOML: &str = include_str!("../../../acacia-tilemap3d-ffi/Cargo.toml");
 
 fn cargo_feature_names(manifest: &str) -> BTreeSet<String> {
     let manifest = toml::from_str::<toml::Value>(manifest).unwrap();

@@ -70,14 +70,7 @@ fn additive_solo_keeps_subtrees_sends_and_return_inputs_without_leaking_shared_p
     render(&mut engine, 0.33);
     solo(&mut engine, 1, true);
     render(&mut engine, 0.04);
-    assert_eq!(
-        engine
-            .active_voices
-            .get(&VoiceId(3))
-            .unwrap()
-            .playback_position,
-        8
-    );
+    assert_eq!(engine.active_voices.get(&VoiceId(3)).unwrap().playback_position, 8);
     solo(&mut engine, 3, true);
     render(&mut engine, 0.09);
     solo(&mut engine, 1, false);
@@ -173,14 +166,7 @@ fn unsoloed_sidechain_keys_keep_processing_and_solo_does_not_pause_sources() {
     play(&mut engine, 2, 2, 1.0);
     solo(&mut engine, 1, true);
     render(&mut engine, 10.0_f32.powf(-0.5));
-    assert_eq!(
-        engine
-            .active_voices
-            .get(&VoiceId(2))
-            .unwrap()
-            .playback_position,
-        4
-    );
+    assert_eq!(engine.active_voices.get(&VoiceId(2)).unwrap().playback_position, 4);
 }
 
 #[test]
@@ -206,9 +192,7 @@ fn solo_uses_layout_indices_for_sparse_ids_and_the_last_supported_bus() {
 fn solo_discards_excluded_delay_history_and_callback_changes_do_not_allocate() {
     let config = config(vec![bus("A")]);
     let mut engine = MixerEngine::new_from_config(&config);
-    engine
-        .prepare_render(RenderLimits::new(4, 1), 1000)
-        .unwrap();
+    engine.prepare_render(RenderLimits::new(4, 1), 1000).unwrap();
     let compensation = acacia_audio_mixer::mixer::compensation::LatencyCompensation::new(
         8,
         &acacia_audio_core::SpeakerLayout::mono(),

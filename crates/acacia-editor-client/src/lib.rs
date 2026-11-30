@@ -71,15 +71,9 @@ impl EditorClient {
         &self.socket_path
     }
 
-    pub async fn invoke(
-        &mut self,
-        api: &str,
-        arguments: serde_json::Value,
-    ) -> Result<EditorHostResponse, String> {
+    pub async fn invoke(&mut self, api: &str, arguments: serde_json::Value) -> Result<EditorHostResponse, String> {
         if let Some(target) = self.target.clone() {
-            let response = self
-                .request(&EditorHostRequest::new("agentic.session"))
-                .await?;
+            let response = self.request(&EditorHostRequest::new("agentic.session")).await?;
             let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
             target.validate(&value)?;
             let session = value["session"]
@@ -88,7 +82,9 @@ impl EditorClient {
                 .to_owned();
             let expected = self.identity.get_or_init(|| session.clone());
             if expected != &session {
-                return Err("The selected editor session changed; reconnect explicitly before issuing more operations".into());
+                return Err(
+                    "The selected editor session changed; reconnect explicitly before issuing more operations".into(),
+                );
             }
             if api == "agentic.session" {
                 return Ok(response);
@@ -108,23 +104,19 @@ impl EditorClient {
                     serde_json::to_value(&args).map_err(|error| error.to_string())?,
                 )?;
                 let response = self.request(&request).await?;
-                let value =
-                    serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+                let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
                 if !response.is_success()
                     || acacia_editor_protocol::agentic::AgenticJobStatus::of_page(&value)
                         .is_some_and(|status| status.is_terminal())
                     || value["gap"] == true
-                    || value["events"]
-                        .as_array()
-                        .is_some_and(|events| !events.is_empty())
+                    || value["events"].as_array().is_some_and(|events| !events.is_empty())
                     || tokio::time::Instant::now() >= deadline
                 {
                     return Ok(response);
                 }
                 args.cursor = value["cursor"].as_str().map(str::to_owned);
                 tokio::time::sleep_until(
-                    deadline
-                        .min(tokio::time::Instant::now() + std::time::Duration::from_millis(100)),
+                    deadline.min(tokio::time::Instant::now() + std::time::Duration::from_millis(100)),
                 )
                 .await;
             }
@@ -171,10 +163,7 @@ impl EditorClient {
     /// Reconnect once for queries or failures before any request bytes were
     /// written. A lost mutation reply leaves execution uncertain and must not
     /// cause the edit to be applied twice.
-    pub async fn request(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> Result<EditorHostResponse, String> {
+    pub async fn request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, String> {
         let mut request = request.clone();
         if request.api != "agentic.session" {
             if let Some(target) = &self.target {
@@ -202,8 +191,7 @@ impl EditorClient {
         let is_query = matches!(
             request.api.as_str(),
             "agentic.list" | "agentic.observe" | "agentic.session"
-        ) || route_spec(&request.api)
-            .is_some_and(|spec| spec.kind == RouteKind::Query);
+        ) || route_spec(&request.api).is_some_and(|spec| spec.kind == RouteKind::Query);
         let mut last_err = String::new();
         for attempt in 0..2 {
             // Keep an in-flight connection out of the pool: cancellation drops
@@ -271,11 +259,7 @@ impl EditorClient {
     ) -> Result<EditorHostResponse, String> {
         let mut remaining = line.as_bytes();
         while !remaining.is_empty() {
-            let written = conn
-                .get_mut()
-                .write(remaining)
-                .await
-                .map_err(|err| err.to_string())?;
+            let written = conn.get_mut().write(remaining).await.map_err(|err| err.to_string())?;
             if written == 0 {
                 return Err("editor accepted no request bytes".to_string());
             }
@@ -291,13 +275,10 @@ impl EditorClient {
         if read == 0 {
             return Err("editor closed the control connection".to_string());
         }
-        if response.len() > acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES
-            || !response.ends_with('\n')
-        {
+        if response.len() > acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES || !response.ends_with('\n') {
             return Err("Editor response is oversized or incomplete".into());
         }
-        decode_response(response.trim())
-            .map_err(|err| format!("invalid response JSON from editor: {err}"))
+        decode_response(response.trim()).map_err(|err| format!("invalid response JSON from editor: {err}"))
     }
 }
 

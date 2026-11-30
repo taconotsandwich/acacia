@@ -26,10 +26,7 @@ tracing_level = "info"
     assert!(manifest.build.release.build_std);
     assert!(manifest.build.release.optimize_for_size);
     assert_eq!(manifest.build.release.toolchain.as_deref(), Some("nightly"));
-    assert_eq!(
-        manifest.build.release.pack_compression,
-        PackCompression::Lz4
-    );
+    assert_eq!(manifest.build.release.pack_compression, PackCompression::Lz4);
     assert!(!manifest.build.features.async_loading);
     assert!(manifest.build.features.runtime_codecs);
     assert!(!manifest.build.features.gamepad);

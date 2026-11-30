@@ -18,9 +18,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("linux") => {
-            println!(
-                "cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic-symbol=acacia_*"
-            );
+            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic-symbol=acacia_*");
             println!("cargo:rustc-link-arg=-Wl,--export-dynamic-symbol=acacia_*");
         }
         Ok("windows") if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") => {
@@ -58,10 +56,8 @@ fn configure_shader_library() {
         // writes looks changed to the next build, which would rerun the
         // script and rebuild every crate above this one.
         None => {
-            let path = std::path::PathBuf::from(
-                std::env::var_os("OUT_DIR").expect("Cargo always provides OUT_DIR"),
-            )
-            .join("empty-shaders.acsl");
+            let path = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo always provides OUT_DIR"))
+                .join("empty-shaders.acsl");
             if std::fs::read(&path).ok().as_deref() != Some(EMPTY_LIBRARY) {
                 std::fs::write(&path, EMPTY_LIBRARY).expect("write empty baked shader library");
             }

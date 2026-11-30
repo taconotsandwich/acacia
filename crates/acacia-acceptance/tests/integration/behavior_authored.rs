@@ -28,14 +28,13 @@ include!("../../../acacia-script-cs/tests/fixtures/managed_fields.rs");
 #[path = "../../../acacia-script-cs/tests/fixtures/behavior.rs"]
 pub mod fixture;
 use acacia_behavior::authoring::{
-    BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys,
-    BehaviorGraphSchema, BehaviorTaskCatalog, BehaviorTaskManifestStatus, behavior_graph_domain,
+    BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema,
+    BehaviorTaskCatalog, BehaviorTaskManifestStatus, behavior_graph_domain,
 };
 use acacia_graph::{
-    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
-    GraphCompiler, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphNode,
-    GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId, PropertyDescriptor,
-    descriptor,
+    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompiler,
+    GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphNode, GraphSchema, GraphSchemaProvider,
+    GraphTargetProfile, GraphValue, NodeId, PropertyDescriptor, descriptor,
 };
 use fixture::{Brain, execution_of, resolve, shapes};
 
@@ -87,11 +86,7 @@ impl Author {
         assert_eq!(catalog.status(), &BehaviorTaskManifestStatus::Loaded);
         Self {
             schema: BehaviorGraphSchema::new(catalog).schema(),
-            document: GraphDocument::new(
-                GraphId::new(),
-                behavior_graph_domain(),
-                BEHAVIOR_GRAPH_DOMAIN_VERSION,
-            ),
+            document: GraphDocument::new(GraphId::new(), behavior_graph_domain(), BEHAVIOR_GRAPH_DOMAIN_VERSION),
         }
     }
 
@@ -118,9 +113,7 @@ impl Author {
     }
 
     fn set(&mut self, node: NodeId, property: &str, value: GraphValue) {
-        self.node_mut(node)
-            .properties
-            .insert(key(property).key, value);
+        self.node_mut(node).properties.insert(key(property).key, value);
     }
 
     fn named(&mut self, kind: &str, parent: NodeId, name: &str) -> NodeId {
@@ -136,13 +129,7 @@ impl Author {
     }
 
     /// A state whose body is one tree, which a transition may leave on an exit action.
-    fn state(
-        &mut self,
-        fsm: NodeId,
-        name: &str,
-        tree: &str,
-        exit: Option<&str>,
-    ) -> (NodeId, NodeId) {
+    fn state(&mut self, fsm: NodeId, name: &str, tree: &str, exit: Option<&str>) -> (NodeId, NodeId) {
         let state = self.named(Keys::NODE_STATE, fsm, name);
         if let Some(exit) = exit {
             let list = GraphValue::List(GraphListValue {
@@ -160,13 +147,7 @@ impl Author {
         self.set(task, Keys::PROPERTY_LEAF, text(leaf));
     }
 
-    fn transition(
-        &mut self,
-        from: NodeId,
-        to: NodeId,
-        property: &str,
-        value: GraphValue,
-    ) -> EdgeId {
+    fn transition(&mut self, from: NodeId, to: NodeId, property: &str, value: GraphValue) -> EdgeId {
         let port = |document: &GraphDocument, node: NodeId, port: &str| {
             document
                 .node(node)
@@ -216,22 +197,12 @@ fn author_regions(author: &mut Author) -> NodeId {
     let (grounded, grounded_tree) = author.state(gameplay, "Grounded", "GroundedTree", None);
     author.set(grounded, Keys::PROPERTY_INITIAL, GraphValue::Bool(true));
     author.method_task(grounded_tree, "GroundedWork");
-    let (attacking, attacking_tree) = author.state(
-        gameplay,
-        "Attacking",
-        "AttackingTree",
-        Some("LeaveAttacking"),
-    );
+    let (attacking, attacking_tree) = author.state(gameplay, "Attacking", "AttackingTree", Some("LeaveAttacking"));
     let hold = author.add(&task_kind(HOLD), Some(attacking_tree));
     let field = |name: &str| format!("{}{name}", Keys::TASK_FIELD_PREFIX);
     author.set(hold, &field("Label"), text("regions"));
     author.set(hold, &field("Speed"), GraphValue::F64(3.0));
-    author.transition(
-        grounded,
-        attacking,
-        Keys::PROPERTY_CONDITION,
-        text("AttackPressed"),
-    );
+    author.transition(grounded, attacking, Keys::PROPERTY_CONDITION, text("AttackPressed"));
     let success = GraphValue::Enum(key(Keys::STATUS_SUCCESS).key);
     author.transition(attacking, grounded, Keys::PROPERTY_ON_STATUS, success);
 
@@ -269,8 +240,7 @@ fn agent_brain_runs_a_graph_authored_from_the_editor_schema() {
     let runtime = shared_host().runtime();
     // SAFETY: the probe is an `[UnmanagedCallersOnly]` method with exactly this signature, and
     // the shared runtime stays loaded.
-    let set_conditions: extern "C" fn(i32) =
-        unsafe { resolve(runtime, &assembly_dll, "SetBehaviorRegionConditions") };
+    let set_conditions: extern "C" fn(i32) = unsafe { resolve(runtime, &assembly_dll, "SetBehaviorRegionConditions") };
     let mut author = Author::new(&assembly_dll);
     author_regions(&mut author);
     load_for_the_next_brain(runtime, &assembly_dll, &compiled(&author.document));
@@ -284,25 +254,15 @@ fn agent_brain_runs_a_graph_authored_from_the_editor_schema() {
     set_conditions(0);
     assert_eq!(
         shapes(&attacked),
-        [
-            "grounded",
-            "task:GroundedWork:Preempted:Running",
-            "locomotion"
-        ]
+        ["grounded", "task:GroundedWork:Preempted:Running", "locomotion"]
     );
 
     // The authored config reaches the task, in place of its declared default.
     let attacking = brain.update();
-    assert_eq!(
-        shapes(&attacking),
-        ["enter:regions:3", "tick:1", "locomotion"]
-    );
+    assert_eq!(shapes(&attacking), ["enter:regions:3", "tick:1", "locomotion"]);
 
     // The authored status transition leaves, and the body stays put.
-    assert_eq!(
-        brain.post(execution_of(&attacking, "tick:1"), FINISH),
-        QUEUED
-    );
+    assert_eq!(brain.post(execution_of(&attacking, "tick:1"), FINISH), QUEUED);
     let finished = brain.update();
     assert_eq!(
         shapes(&finished),
@@ -330,8 +290,7 @@ fn agent_brain_refuses_an_authored_task_nothing_declares() {
     let runtime = shared_host().runtime();
     // SAFETY: the probe is an `[UnmanagedCallersOnly]` method with exactly this signature, and
     // the shared runtime stays loaded.
-    let assign: extern "C" fn(u64) -> i32 =
-        unsafe { resolve(runtime, &assembly_dll, "AssignAuthoredBehaviorGraph") };
+    let assign: extern "C" fn(u64) -> i32 = unsafe { resolve(runtime, &assembly_dll, "AssignAuthoredBehaviorGraph") };
     let mut author = Author::new(&assembly_dll);
     let hold = author_regions(&mut author);
     // A task the build no longer declares: the import has no manifest to check
@@ -341,10 +300,7 @@ fn agent_brain_refuses_an_authored_task_nothing_declares() {
 
     let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorUnboundTaskBrain");
     assert_eq!(brain.within_world(|brain| assign(brain.gc_handle)), 1);
-    assert!(
-        brain.update().is_empty(),
-        "a graph that does not bind must not run"
-    );
+    assert!(brain.update().is_empty(), "a graph that does not bind must not run");
     assert_eq!(brain.native_instances(), 0);
 }
 
@@ -380,10 +336,7 @@ fn engine_animation_tasks_declare_their_bindings_through_the_woven_manifest() {
     assert_eq!(source.domain, "acacia.animation3d");
     assert_eq!(source.source, "parameters");
     assert_eq!(source.filter.as_deref(), Some("float"));
-    assert_eq!(
-        source.from,
-        [key(&format!("{}Graph", Keys::TASK_FIELD_PREFIX)).key]
-    );
+    assert_eq!(source.from, [key(&format!("{}Graph", Keys::TASK_FIELD_PREFIX)).key]);
     assert_eq!(
         expected_asset(&property(SET_FLOAT, "Graph")),
         "acacia.animation3d.animationgraph"

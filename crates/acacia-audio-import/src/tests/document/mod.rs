@@ -5,8 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use acacia_asset::{
-    AssetKey, AssetRegistry, ImportActionIdentity, ImportAssetDependency, ImporterSettings,
-    asset_type_for_path,
+    AssetKey, AssetRegistry, ImportActionIdentity, ImportAssetDependency, ImporterSettings, asset_type_for_path,
 };
 use acacia_audio_clock::{BeatClock, Quantization};
 use acacia_audio_core::clip::AudioClip;
@@ -15,8 +14,8 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::definition::AudioEventLoader;
 use acacia_audio_event_model::schema::{
-    AudioConversionProfile, AudioConversionProfileLoader, AudioReflectSettingsLoader,
-    AudioStateGroup, AudioStateGroupLoader, AudioSurfaceMaterialLoader,
+    AudioConversionProfile, AudioConversionProfileLoader, AudioReflectSettingsLoader, AudioStateGroup,
+    AudioStateGroupLoader, AudioSurfaceMaterialLoader,
 };
 use acacia_audio_event_model::{AudioEventDefinition, Instrument};
 use acacia_audio_mixer::command::AudioCommand;
@@ -32,12 +31,10 @@ use acacia_loader::{AssetLoader, Handle, LoadContext};
 use super::*;
 
 // The acceptance project's own sources, so this imports what ships.
-const EVENT_FIXTURE: &str = include_str!(
-    "../../../../acacia-test-runner/tests/integration/audio_project/bank_event.acaciadata"
-);
-const SNAPSHOT_FIXTURE: &str = include_str!(
-    "../../../../acacia-test-runner/tests/integration/audio_project/managed_processor.acaciadata"
-);
+const EVENT_FIXTURE: &str =
+    include_str!("../../../../acacia-test-runner/tests/integration/audio_project/bank_event.acaciadata");
+const SNAPSHOT_FIXTURE: &str =
+    include_str!("../../../../acacia-test-runner/tests/integration/audio_project/managed_processor.acaciadata");
 
 const EVENT: &str = r#"
 type = "acacia.audio.audioevent"
@@ -107,12 +104,7 @@ fn importer() -> TypedDataImporters {
     crate::test_support::typed_data_importers()
 }
 
-fn import(
-    dir: &Path,
-    name: &str,
-    text: &str,
-    assets: &[(&str, AssetId)],
-) -> Result<Baked, AssetRegistryError> {
+fn import(dir: &Path, name: &str, text: &str, assets: &[(&str, AssetId)]) -> Result<Baked, AssetRegistryError> {
     import_as(AssetId::new(), dir, name, text, assets)
 }
 
@@ -155,9 +147,7 @@ fn import_as(
     let dependencies = assets
         .iter()
         .filter(|(_, id)| analysis.asset_dependencies().contains(id))
-        .map(|(path, id)| {
-            ImportAssetDependency::new(*id, None, vec![format!("project://{path}")]).unwrap()
-        })
+        .map(|(path, id)| ImportAssetDependency::new(*id, None, vec![format!("project://{path}")]).unwrap())
         .collect();
     let identity = ImportActionIdentity::new(
         base.identity().primary().clone(),
@@ -168,13 +158,8 @@ fn import_as(
         base.importer().clone(),
     )
     .unwrap();
-    let request = ImportExecuteRequest::new(
-        identity,
-        base.source_path(),
-        base.output_dir(),
-        base.asset_root(),
-    )
-    .unwrap();
+    let request =
+        ImportExecuteRequest::new(identity, base.source_path(), base.output_dir(), base.asset_root()).unwrap();
     let result = importer.execute(&request)?;
     let output = &result.outputs[0];
     Ok(Baked {
@@ -187,9 +172,7 @@ fn import_as(
 
 fn load<L: AssetLoader>(loader: L, baked: &Baked) -> L::Asset {
     assert_eq!(baked.type_name, <L::Asset as Asset>::TYPE_NAME);
-    loader
-        .load(&baked.bytes, &mut LoadContext::new(baked.asset))
-        .unwrap()
+    loader.load(&baked.bytes, &mut LoadContext::new(baked.asset)).unwrap()
 }
 
 /// The rejection of `text`, with the field it names and its message.
@@ -205,10 +188,7 @@ fn rejection(name: &str, text: &str) -> (String, String) {
 
 #[test]
 fn document_types_match_their_runtime_assets() {
-    let mut type_names: Vec<_> = importers()
-        .iter()
-        .map(|importer| importer.type_name())
-        .collect();
+    let mut type_names: Vec<_> = importers().iter().map(|importer| importer.type_name()).collect();
     type_names.sort_unstable();
     let mut expected = vec![
         AudioEventDefinition::TYPE_NAME,
@@ -238,22 +218,11 @@ fn every_document_bakes_for_its_runtime_loader() {
     let step = AssetId::new();
     let alert = AssetId::new();
 
-    let event = import(
-        dir.path(),
-        "event.acaciadata",
-        EVENT,
-        &[("assets/step.wav", step)],
-    )
-    .unwrap();
+    let event = import(dir.path(), "event.acaciadata", EVENT, &[("assets/step.wav", step)]).unwrap();
     assert_eq!(event.dependencies, vec![step]);
     let event = load(AudioEventLoader, &event);
     assert_eq!(event.name, "footstep");
-    assert_eq!(
-        event.instrument,
-        Instrument::Single {
-            clip: step.to_string()
-        }
-    );
+    assert_eq!(event.instrument, Instrument::Single { clip: step.to_string() });
 
     let snapshot = import(dir.path(), "snapshot.acaciadata", SNAPSHOT, &[]).unwrap();
     let snapshot = load(AudioSnapshotLoader, &snapshot);
@@ -299,22 +268,13 @@ fn a_source_moved_to_acaciadata_keeps_its_identity_and_references() {
     let id = registry
         .register_authored_source("assets/event.toml", AudioEventDefinition::TYPE_NAME)
         .unwrap();
-    registry
-        .retarget_project_source(id, "assets/event.acaciadata")
-        .unwrap();
+    registry.retarget_project_source(id, "assets/event.acaciadata").unwrap();
     let entry = registry.lookup_by_path("assets/event.acaciadata").unwrap();
     assert_eq!(entry.id(), id);
 
     let dir = tempfile::tempdir().unwrap();
     let step = AssetId::new();
-    let baked = import_as(
-        id,
-        dir.path(),
-        "event.acaciadata",
-        EVENT,
-        &[("assets/step.wav", step)],
-    )
-    .unwrap();
+    let baked = import_as(id, dir.path(), "event.acaciadata", EVENT, &[("assets/step.wav", step)]).unwrap();
     assert_eq!(baked.asset, id);
     assert_eq!(baked.type_name, entry.type_name());
     assert_eq!(baked.dependencies, vec![step]);
@@ -378,19 +338,10 @@ fn converted_event_fixture_plays_its_clip() {
 #[test]
 fn converted_snapshot_fixture_applies_to_the_mix() {
     let dir = tempfile::tempdir().unwrap();
-    let baked = import(
-        dir.path(),
-        "managed_processor.acaciadata",
-        SNAPSHOT_FIXTURE,
-        &[],
-    )
-    .unwrap();
+    let baked = import(dir.path(), "managed_processor.acaciadata", SNAPSHOT_FIXTURE, &[]).unwrap();
     let snapshot = load(AudioSnapshotLoader, &baked);
     assert_eq!(snapshot.name, "managed-processor-snapshot");
-    assert_eq!(
-        snapshot.effect_params,
-        vec![("Master".to_string(), 0, 0, 0.25)]
-    );
+    assert_eq!(snapshot.effect_params, vec![("Master".to_string(), 0, 0, 0.25)]);
 
     let config = AudioConfig {
         master: MasterConfig {
@@ -543,10 +494,7 @@ fn a_reference_to_no_asset_names_its_field() {
 
 #[test]
 fn source_that_is_not_toml_keeps_its_line_and_column() {
-    let (field, message) = rejection(
-        "broken.acaciadata",
-        "type = \"acacia.audio.audioevent\"\nname = \n",
-    );
+    let (field, message) = rejection("broken.acaciadata", "type = \"acacia.audio.audioevent\"\nname = \n");
     assert_eq!(field, "", "{message}");
     assert!(message.contains("line 2"), "{message}");
 }

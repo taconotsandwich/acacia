@@ -94,17 +94,9 @@ fn granular_properties() -> Vec<PropertyDescriptor> {
     ];
     properties.extend(
         [
-            (
-                "grains_per_second",
-                "Grains Per Second",
-                defaults.grains_per_second,
-            ),
+            ("grains_per_second", "Grains Per Second", defaults.grains_per_second),
             ("grain_seconds", "Grain Seconds", defaults.grain_seconds),
-            (
-                "duration_spread",
-                "Duration Spread",
-                defaults.duration_spread,
-            ),
+            ("duration_spread", "Duration Spread", defaults.duration_spread),
             (
                 "position_spread_seconds",
                 "Position Spread",
@@ -123,22 +115,10 @@ fn granular_properties() -> Vec<PropertyDescriptor> {
             ("probability", "Probability", defaults.probability),
             ("playback_rate", "Playback Rate", defaults.playback_rate),
         ]
-        .map(|(field, name, value)| {
-            optional(
-                &format!("options.{field}"),
-                name,
-                Keys::TYPE_FLOAT,
-                float(value),
-            )
-        }),
+        .map(|(field, name, value)| optional(&format!("options.{field}"), name, Keys::TYPE_FLOAT, float(value))),
     );
     properties.extend([
-        optional(
-            "options.looping",
-            "Looping",
-            Keys::TYPE_BOOLEAN,
-            flag(defaults.looping),
-        ),
+        optional("options.looping", "Looping", Keys::TYPE_BOOLEAN, flag(defaults.looping)),
         choice("options.envelope", "Envelope", &ENVELOPES, ENVELOPES[0].0),
         optional(
             "options.seed",
@@ -168,14 +148,7 @@ fn wind_properties() -> Vec<PropertyDescriptor> {
             ("q", "Q", defaults.q),
             ("turbulence", "Turbulence", defaults.turbulence),
         ]
-        .map(|(field, name, value)| {
-            optional(
-                &format!("options.{field}"),
-                name,
-                Keys::TYPE_FLOAT,
-                float(value),
-            )
-        }),
+        .map(|(field, name, value)| optional(&format!("options.{field}"), name, Keys::TYPE_FLOAT, float(value))),
     );
     properties
 }
@@ -329,12 +302,7 @@ pub(super) fn node_kinds() -> Vec<NodeKindDescriptor> {
                 .required("audio", "Audio", Keys::TYPE_AUDIO)
                 .output("audio", "Audio", Keys::TYPE_AUDIO),
             vec![
-                required(
-                    "effect",
-                    "Effect",
-                    Keys::TYPE_EFFECT,
-                    Some(default_effect()),
-                ),
+                required("effect", "Effect", Keys::TYPE_EFFECT, Some(default_effect())),
                 channels(),
             ],
         ),
@@ -346,10 +314,7 @@ pub(super) fn node_kinds() -> Vec<NodeKindDescriptor> {
                 .required("audio", "Audio", Keys::TYPE_AUDIO)
                 .optional("gain", "Gain", Keys::TYPE_FLOAT)
                 .output("audio", "Audio", Keys::TYPE_AUDIO),
-            vec![
-                channels(),
-                required("gain", "Gain", Keys::TYPE_FLOAT, float(1.0)),
-            ],
+            vec![channels(), required("gain", "Gain", Keys::TYPE_FLOAT, float(1.0))],
         ),
         node_kind(
             "mix",

@@ -8,10 +8,7 @@ use std::{
 
 use acacia_asset::Sha256Digest;
 
-use super::{
-    ScenarioAdapterResources, ScenarioScope, prepare_command_environment,
-    set_controlled_command_path,
-};
+use super::{ScenarioAdapterResources, ScenarioScope, prepare_command_environment, set_controlled_command_path};
 use crate::{
     CapabilityExecutionDecision, CapabilityProbeLease, ScenarioAdapter, ScenarioCapability,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
@@ -107,9 +104,9 @@ impl NativeWorkerFixture {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario native worker fixture is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario native worker fixture is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -160,13 +157,12 @@ impl ScenarioScope {
             return Err("native worker fixture was installed more than once".to_owned());
         }
         let (declares_runtime_play, declares_containment, decision) = {
-            let plan = self.plan.as_ref().ok_or_else(|| {
-                "native worker fixture installation requires a scenario plan".to_owned()
-            })?;
+            let plan = self
+                .plan
+                .as_ref()
+                .ok_or_else(|| "native worker fixture installation requires a scenario plan".to_owned())?;
             (
-                plan.metadata()
-                    .adapters
-                    .contains(&ScenarioAdapter::RuntimePlay),
+                plan.metadata().adapters.contains(&ScenarioAdapter::RuntimePlay),
                 plan.metadata()
                     .capabilities
                     .contains(&ScenarioCapability::CompleteDescendantContainment),
@@ -180,19 +176,13 @@ impl ScenarioScope {
             );
         }
         let Some((filesystem_root, scenario_root)) = self.workspace_paths() else {
-            return Err(
-                "native worker fixture requires an installed scenario workspace".to_owned(),
-            );
+            return Err("native worker fixture requires an installed scenario workspace".to_owned());
         };
         let filesystem_root = filesystem_root.to_owned();
         let scenario_root = scenario_root.to_owned();
-        let fixture = NativeWorkerFixture::install(
-            &filesystem_root,
-            &scenario_root,
-            &decision,
-            &mut self.cleanup_resources,
-        )
-        .map_err(|error| format!("install native worker fixture: {error}"))?;
+        let fixture =
+            NativeWorkerFixture::install(&filesystem_root, &scenario_root, &decision, &mut self.cleanup_resources)
+                .map_err(|error| format!("install native worker fixture: {error}"))?;
         self.native_worker_fixture = Some(fixture);
         Ok(())
     }
@@ -204,9 +194,7 @@ impl ScenarioScope {
     }
 }
 
-fn containment_lease(
-    decision: &CapabilityExecutionDecision,
-) -> Result<&CapabilityProbeLease, String> {
+fn containment_lease(decision: &CapabilityExecutionDecision) -> Result<&CapabilityProbeLease, String> {
     if !decision.qualifies_execution() {
         return Err(format!(
             "native worker fixture requires an available capability decision, observed {:?}",
@@ -217,13 +205,8 @@ fn containment_lease(
     let lease = leases
         .next()
         .ok_or_else(|| "native worker fixture requires a containment lease".to_owned())?;
-    if lease.capability() != ScenarioCapability::CompleteDescendantContainment
-        || leases.next().is_some()
-    {
-        return Err(
-            "native worker fixture requires exactly one complete-descendant-containment lease"
-                .to_owned(),
-        );
+    if lease.capability() != ScenarioCapability::CompleteDescendantContainment || leases.next().is_some() {
+        return Err("native worker fixture requires exactly one complete-descendant-containment lease".to_owned());
     }
     Ok(lease)
 }
@@ -247,12 +230,8 @@ fn validate_owned_workspace(filesystem_root: &Path, scenario_root: &Path) -> Res
 
 fn create_owned_directory(parent: &Path, name: &str) -> Result<PathBuf, String> {
     let path = parent.join(name);
-    fs::create_dir(&path).map_err(|error| {
-        format!(
-            "create native worker fixture directory {}: {error}",
-            path.display()
-        )
-    })?;
+    fs::create_dir(&path)
+        .map_err(|error| format!("create native worker fixture directory {}: {error}", path.display()))?;
     let canonical = path.canonicalize().map_err(|error| {
         format!(
             "canonicalize native worker fixture directory {}: {error}",

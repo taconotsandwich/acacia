@@ -75,15 +75,9 @@ pub(super) fn line_start_of(bytes: &[u8], pos: usize) -> usize {
 
 /// Remove the element together with its own line's indentation and trailing
 /// newline when it owns a line; otherwise remove only the element's own bytes.
-pub(super) fn line_removal_range(
-    bytes: &[u8],
-    open_span: &Range<usize>,
-    full_end: usize,
-) -> Range<usize> {
+pub(super) fn line_removal_range(bytes: &[u8], open_span: &Range<usize>, full_end: usize) -> Range<usize> {
     let line_start = line_start_of(bytes, open_span.start);
-    let owns_line = bytes[line_start..open_span.start]
-        .iter()
-        .all(u8::is_ascii_whitespace);
+    let owns_line = bytes[line_start..open_span.start].iter().all(u8::is_ascii_whitespace);
     if !owns_line {
         return open_span.start..full_end;
     }

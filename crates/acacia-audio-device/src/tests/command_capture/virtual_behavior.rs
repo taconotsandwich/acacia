@@ -6,9 +6,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::DuckingRamp;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer::{
-    event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings,
-};
+use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 use std::f32::consts::FRAC_1_SQRT_2;
 
 /// Frames every block size in the comparison divides, so commands land together.
@@ -99,10 +97,7 @@ fn render_cut(run: &mut Run, frames: usize, block: usize) {
 
 fn largest_difference(a: &[f32], b: &[f32]) -> f32 {
     assert_eq!(a.len(), b.len());
-    a.iter()
-        .zip(b)
-        .map(|(a, b)| (a - b).abs())
-        .fold(0.0, f32::max)
+    a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
 }
 
 #[test]
@@ -162,10 +157,7 @@ fn a_checkpoint_taken_while_away_returns_to_the_same_position() {
 
         let replayed = replay(log, &[64]);
         let last = replayed[(160 + 255) * 2];
-        assert!(
-            (last - at_frame(base + 255)).abs() < 1e-5,
-            "{behavior:?}: {last}"
-        );
+        assert!((last - at_frame(base + 255)).abs() < 1e-5, "{behavior:?}: {last}");
     }
 }
 
@@ -221,12 +213,7 @@ fn a_tampered_threshold_is_refused() {
     let mut log = capture.snapshot();
     let state = log.checkpoint.as_mut().unwrap();
     let voice = state.active.iter_mut().flatten().next().unwrap();
-    voice
-        .voice
-        .playback
-        .start
-        .virtualization
-        .volume_threshold_db = Some(f32::NAN);
+    voice.voice.playback.start.virtualization.volume_threshold_db = Some(f32::NAN);
     assert!(AudioCommandReplay::new(log, &acacia_audio_core::AudioMemory::default()).is_err());
 }
 
@@ -256,9 +243,7 @@ fn every_behavior_returns_to_the_same_position_at_any_block_size() {
         assert_eq!(reference.len(), COMMON_FRAMES * 3 * 2);
         let last = reference[reference.len() - 2];
         let expected = match behavior {
-            VirtualBehavior::Continue | VirtualBehavior::PlayFromElapsed => {
-                at_frame(COMMON_FRAMES * 3 - 1)
-            }
+            VirtualBehavior::Continue | VirtualBehavior::PlayFromElapsed => at_frame(COMMON_FRAMES * 3 - 1),
             VirtualBehavior::PlayFromBeginning => at_frame(COMMON_FRAMES - 1),
             VirtualBehavior::Kill => 0.0,
         };
@@ -315,9 +300,6 @@ fn a_threshold_crossed_during_a_fade_lands_within_one_block() {
     assert!(fine < 2_400, "the voice left before its fade ended: {fine}");
     for block in [100, 256] {
         let coarse = last_audible_frame(&threshold_fade(block));
-        assert!(
-            fine.abs_diff(coarse) <= block,
-            "{block}: {fine} against {coarse}"
-        );
+        assert!(fine.abs_diff(coarse) <= block, "{block}: {fine} against {coarse}");
     }
 }

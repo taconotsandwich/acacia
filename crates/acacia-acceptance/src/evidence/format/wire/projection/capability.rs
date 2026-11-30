@@ -1,12 +1,12 @@
 use crate::{
-    CapabilityPreflightStatus, PlatformTarget, ProcessContainmentBackend,
-    ProcessContainmentGuarantee, ScenarioCapability,
+    CapabilityPreflightStatus, PlatformTarget, ProcessContainmentBackend, ProcessContainmentGuarantee,
+    ScenarioCapability,
 };
 
 use super::super::{
     capability::{
-        WireCapabilityDecision, WireCapabilityFacts, WireCapabilityReason, WireCapabilityResult,
-        WireGpuDeviceClass, WireProcessContainmentBackend, WireProcessContainmentGuarantee,
+        WireCapabilityDecision, WireCapabilityFacts, WireCapabilityReason, WireCapabilityResult, WireGpuDeviceClass,
+        WireProcessContainmentBackend, WireProcessContainmentGuarantee,
     },
     scalar::{WireCapability, WirePlatformTarget},
 };
@@ -138,17 +138,13 @@ pub(super) fn decision(value: &WireCapabilityDecision) -> QualificationCapabilit
 
 fn result(value: &WireCapabilityResult) -> QualificationCapabilityResult {
     match value {
-        WireCapabilityResult::Available { probe_id, facts } => {
-            QualificationCapabilityResult::Available {
-                probe_id: probe_id.clone(),
-                facts: capability_facts(facts),
-            }
-        }
-        WireCapabilityResult::Unavailable { reason } => {
-            QualificationCapabilityResult::Unavailable {
-                reason: capability_reason(reason),
-            }
-        }
+        WireCapabilityResult::Available { probe_id, facts } => QualificationCapabilityResult::Available {
+            probe_id: probe_id.clone(),
+            facts: capability_facts(facts),
+        },
+        WireCapabilityResult::Unavailable { reason } => QualificationCapabilityResult::Unavailable {
+            reason: capability_reason(reason),
+        },
         WireCapabilityResult::Failed { reason } => QualificationCapabilityResult::Failed {
             reason: capability_reason(reason),
         },
@@ -230,12 +226,10 @@ fn capability_facts(value: &WireCapabilityFacts) -> QualificationCapabilityFacts
             rustc_path: rustc_path.clone(),
             target: target.clone(),
         },
-        WireCapabilityFacts::WebToolchain { rustc_path, target } => {
-            QualificationCapabilityFacts::WebToolchain {
-                rustc_path: rustc_path.clone(),
-                target: target.clone(),
-            }
-        }
+        WireCapabilityFacts::WebToolchain { rustc_path, target } => QualificationCapabilityFacts::WebToolchain {
+            rustc_path: rustc_path.clone(),
+            target: target.clone(),
+        },
         WireCapabilityFacts::BareToolchain {
             rustup_path,
             rustc_path,
@@ -284,9 +278,7 @@ fn capability_reason(value: &WireCapabilityReason) -> QualificationCapabilityRea
             environment_variable: environment_variable.clone(),
             required_value: required_value.clone(),
         },
-        WireCapabilityReason::ProbeResultMissing => {
-            QualificationCapabilityReason::ProbeResultMissing
-        }
+        WireCapabilityReason::ProbeResultMissing => QualificationCapabilityReason::ProbeResultMissing,
         WireCapabilityReason::ProbeUnavailable { probe_id, reason } => {
             QualificationCapabilityReason::ProbeUnavailable {
                 probe_id: probe_id.clone(),
@@ -306,12 +298,10 @@ fn capability_reason(value: &WireCapabilityReason) -> QualificationCapabilityRea
             backend: containment_backend(*backend),
             owner_identity: owner_identity.clone(),
         },
-        WireCapabilityReason::ProbeFailed { probe_id, reason } => {
-            QualificationCapabilityReason::ProbeFailed {
-                probe_id: probe_id.clone(),
-                reason: reason.clone(),
-            }
-        }
+        WireCapabilityReason::ProbeFailed { probe_id, reason } => QualificationCapabilityReason::ProbeFailed {
+            probe_id: probe_id.clone(),
+            reason: reason.clone(),
+        },
     }
 }
 
@@ -319,9 +309,7 @@ pub(super) const fn capability(value: WireCapability) -> ScenarioCapability {
     match value {
         WireCapability::Gpu => ScenarioCapability::Gpu,
         WireCapability::UnixEditorHost => ScenarioCapability::UnixEditorHost,
-        WireCapability::CompleteDescendantContainment => {
-            ScenarioCapability::CompleteDescendantContainment
-        }
+        WireCapability::CompleteDescendantContainment => ScenarioCapability::CompleteDescendantContainment,
         WireCapability::NativeFfi => ScenarioCapability::NativeFfi,
         WireCapability::Dotnet => ScenarioCapability::Dotnet,
         WireCapability::Nativeaot => ScenarioCapability::Nativeaot,
@@ -332,27 +320,17 @@ pub(super) const fn capability(value: WireCapability) -> ScenarioCapability {
     }
 }
 
-const fn containment_guarantee(
-    value: WireProcessContainmentGuarantee,
-) -> ProcessContainmentGuarantee {
+const fn containment_guarantee(value: WireProcessContainmentGuarantee) -> ProcessContainmentGuarantee {
     match value {
-        WireProcessContainmentGuarantee::CompleteDescendantTree => {
-            ProcessContainmentGuarantee::CompleteDescendantTree
-        }
-        WireProcessContainmentGuarantee::ProcessGroupOnly => {
-            ProcessContainmentGuarantee::ProcessGroupOnly
-        }
+        WireProcessContainmentGuarantee::CompleteDescendantTree => ProcessContainmentGuarantee::CompleteDescendantTree,
+        WireProcessContainmentGuarantee::ProcessGroupOnly => ProcessContainmentGuarantee::ProcessGroupOnly,
     }
 }
 
 const fn containment_backend(value: WireProcessContainmentBackend) -> ProcessContainmentBackend {
     match value {
-        WireProcessContainmentBackend::WindowsJobObject => {
-            ProcessContainmentBackend::WindowsJobObject
-        }
-        WireProcessContainmentBackend::UnixProcessGroup => {
-            ProcessContainmentBackend::UnixProcessGroup
-        }
+        WireProcessContainmentBackend::WindowsJobObject => ProcessContainmentBackend::WindowsJobObject,
+        WireProcessContainmentBackend::UnixProcessGroup => ProcessContainmentBackend::UnixProcessGroup,
         WireProcessContainmentBackend::Unsupported => ProcessContainmentBackend::Unsupported,
     }
 }

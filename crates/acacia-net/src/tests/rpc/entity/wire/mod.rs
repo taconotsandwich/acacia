@@ -23,21 +23,12 @@ fn reject_unbounded_truncated_and_noncanonical_calls() {
     for offset in [0, 8, 16] {
         let mut invalid = bytes.clone();
         invalid[offset..offset + 8].fill(0);
-        assert_eq!(
-            ScriptRpcCall::decode(&invalid),
-            Err(ScriptRpcWireError::ZeroIdentity)
-        );
+        assert_eq!(ScriptRpcCall::decode(&invalid), Err(ScriptRpcWireError::ZeroIdentity));
     }
     let mut invalid = bytes.clone();
     invalid.extend_from_slice(&[6]);
-    assert_eq!(
-        ScriptRpcCall::decode(&invalid),
-        Err(ScriptRpcWireError::Length)
-    );
+    assert_eq!(ScriptRpcCall::decode(&invalid), Err(ScriptRpcWireError::Length));
     invalid = bytes;
     invalid[28..32].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert_eq!(
-        ScriptRpcCall::decode(&invalid),
-        Err(ScriptRpcWireError::PayloadLimit)
-    );
+    assert_eq!(ScriptRpcCall::decode(&invalid), Err(ScriptRpcWireError::PayloadLimit));
 }

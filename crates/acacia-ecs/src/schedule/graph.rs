@@ -32,11 +32,7 @@ impl SystemGraph {
     /// `extra_edges` contains `(from, to)` system indices. Each edge means
     /// `to` must wait for `from`, even when the two systems do not conflict by
     /// ECS access.
-    pub fn build_with_extra_edges(
-        accesses: &[&Access],
-        exclusive: &[bool],
-        extra_edges: &[(usize, usize)],
-    ) -> Self {
+    pub fn build_with_extra_edges(accesses: &[&Access], exclusive: &[bool], extra_edges: &[(usize, usize)]) -> Self {
         assert_eq!(
             accesses.len(),
             exclusive.len(),
@@ -54,8 +50,7 @@ impl SystemGraph {
         }
         edges.extend_from_slice(extra_edges);
 
-        let graph = DependencyGraph::new(n, edges)
-            .expect("system dependency edges must reference registered systems");
+        let graph = DependencyGraph::new(n, edges).expect("system dependency edges must reference registered systems");
         graph
             .topological_order()
             .expect("system dependency graph must be acyclic before execution");

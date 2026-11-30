@@ -61,11 +61,10 @@ pub(super) fn check_default_value(
             }
             FieldKind::Enum => match table.value(key) {
                 None => Ok(()),
-                Some(Value::Array(items)) => {
-                    items.iter().enumerate().try_for_each(|(index, item)| {
-                        check_variant(item, field.variants, &format!("{key}[{index}]"))
-                    })
-                }
+                Some(Value::Array(items)) => items
+                    .iter()
+                    .enumerate()
+                    .try_for_each(|(index, item)| check_variant(item, field.variants, &format!("{key}[{index}]"))),
                 Some(_) => Err(AuthoredFieldError::TypeMismatch {
                     field: key.to_owned(),
                     expected: "enum member",
@@ -111,10 +110,7 @@ pub(super) fn check_default_value(
 }
 
 /// Run each member default of a struct field through its own check.
-fn check_members(
-    members: &AuthoredScriptFields,
-    field: &ScriptFieldInfo,
-) -> Result<(), AuthoredFieldError> {
+fn check_members(members: &AuthoredScriptFields, field: &ScriptFieldInfo) -> Result<(), AuthoredFieldError> {
     field
         .children
         .iter()
@@ -122,16 +118,8 @@ fn check_members(
 }
 
 /// Check that a dictionary row holds both its `Key` and its `Value`.
-fn check_row(
-    row: &AuthoredScriptFields,
-    field: &ScriptFieldInfo,
-    slot: &str,
-) -> Result<(), AuthoredFieldError> {
-    match field
-        .children
-        .iter()
-        .find(|role| row.value(&role.name).is_none())
-    {
+fn check_row(row: &AuthoredScriptFields, field: &ScriptFieldInfo, slot: &str) -> Result<(), AuthoredFieldError> {
+    match field.children.iter().find(|role| row.value(&role.name).is_none()) {
         None => Ok(()),
         Some(role) => Err(AuthoredFieldError::TypeMismatch {
             field: slot.to_owned(),

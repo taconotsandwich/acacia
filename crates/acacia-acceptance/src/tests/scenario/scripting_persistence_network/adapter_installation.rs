@@ -29,30 +29,15 @@ fn loopback_metadata() -> ScenarioMetadata {
 }
 
 fn input_frame_metadata(clock: ClockControl, randomness: RandomnessControl) -> ScenarioMetadata {
-    metadata_with(
-        BTreeSet::from([ScenarioAdapter::InputFrame]),
-        clock,
-        randomness,
-    )
+    metadata_with(BTreeSet::from([ScenarioAdapter::InputFrame]), clock, randomness)
 }
 
 fn semantic_ui_metadata(clock: ClockControl, randomness: RandomnessControl) -> ScenarioMetadata {
-    metadata_with(
-        BTreeSet::from([ScenarioAdapter::SemanticUi]),
-        clock,
-        randomness,
-    )
+    metadata_with(BTreeSet::from([ScenarioAdapter::SemanticUi]), clock, randomness)
 }
 
-fn navigation_query_metadata(
-    clock: ClockControl,
-    randomness: RandomnessControl,
-) -> ScenarioMetadata {
-    metadata_with(
-        BTreeSet::from([ScenarioAdapter::NavigationQuery]),
-        clock,
-        randomness,
-    )
+fn navigation_query_metadata(clock: ClockControl, randomness: RandomnessControl) -> ScenarioMetadata {
+    metadata_with(BTreeSet::from([ScenarioAdapter::NavigationQuery]), clock, randomness)
 }
 
 #[test]
@@ -69,11 +54,7 @@ fn navigation_query_owns_one_public_query_and_reports_no_controls() {
             .with_query(|mesh, _| mesh.polygons().len())
             .is_err()
     );
-    scope
-        .navigation_query()
-        .unwrap()
-        .mount_mesh(NavMesh3D::new(0))
-        .unwrap();
+    scope.navigation_query().unwrap().mount_mesh(NavMesh3D::new(0)).unwrap();
     assert_eq!(
         scope
             .navigation_query()
@@ -112,9 +93,11 @@ fn navigation_query_owns_one_public_query_and_reports_no_controls() {
         .iter()
         .find(|phase| phase.phase == ScenarioTeardownPhase::CloseAdapters)
         .unwrap();
-    assert!(close.observations.iter().any(|observation| {
-        observation.resource == "navigation-query" && observation.detail == "adapter closed"
-    }));
+    assert!(
+        close.observations.iter().any(|observation| {
+            observation.resource == "navigation-query" && observation.detail == "adapter closed"
+        })
+    );
 }
 
 #[test]
@@ -142,8 +125,7 @@ fn navigation_query_rejects_unconsumed_clock_and_randomness_controls() {
         assert!(error.contains(expected), "{error}");
         assert!(!report.is_success());
         assert!(report.failures().any(|failure| {
-            failure.phase == ScenarioTeardownPhase::CloseAdapters
-                && failure.message.contains(expected)
+            failure.phase == ScenarioTeardownPhase::CloseAdapters && failure.message.contains(expected)
         }));
         assert!(!scenario_root.exists());
     }
@@ -193,9 +175,12 @@ fn semantic_ui_owns_one_headless_canvas_and_reports_no_controls() {
         .iter()
         .find(|phase| phase.phase == ScenarioTeardownPhase::CloseAdapters)
         .unwrap();
-    assert!(close.observations.iter().any(|observation| {
-        observation.resource == "semantic-ui" && observation.detail == "adapter closed"
-    }));
+    assert!(
+        close
+            .observations
+            .iter()
+            .any(|observation| { observation.resource == "semantic-ui" && observation.detail == "adapter closed" })
+    );
 }
 
 #[test]
@@ -223,8 +208,7 @@ fn semantic_ui_rejects_unconsumed_clock_and_randomness_controls() {
         assert!(error.contains(expected), "{error}");
         assert!(!report.is_success());
         assert!(report.failures().any(|failure| {
-            failure.phase == ScenarioTeardownPhase::CloseAdapters
-                && failure.message.contains(expected)
+            failure.phase == ScenarioTeardownPhase::CloseAdapters && failure.message.contains(expected)
         }));
         assert!(!scenario_root.exists());
     }
@@ -241,11 +225,7 @@ fn input_frame_owns_configured_resource_and_fixed_clock_readback() {
     let working_root = scope.fixture().unwrap().working_root().to_owned();
 
     assert!(scope.input_frame().unwrap().resource().is_err());
-    scope
-        .input_frame()
-        .unwrap()
-        .configure_from_toml(INPUT_CONFIG)
-        .unwrap();
+    scope.input_frame().unwrap().configure_from_toml(INPUT_CONFIG).unwrap();
     let resource = scope.input_frame().unwrap().resource().unwrap();
     assert!(resource.action_maps.action_id("Gameplay/Jump").is_some());
     assert_eq!(
@@ -282,9 +262,12 @@ fn input_frame_owns_configured_resource_and_fixed_clock_readback() {
         .iter()
         .find(|phase| phase.phase == ScenarioTeardownPhase::CloseAdapters)
         .unwrap();
-    assert!(close.observations.iter().any(|observation| {
-        observation.resource == "input-frame" && observation.detail == "adapter closed"
-    }));
+    assert!(
+        close
+            .observations
+            .iter()
+            .any(|observation| { observation.resource == "input-frame" && observation.detail == "adapter closed" })
+    );
 }
 
 #[test]
@@ -312,8 +295,7 @@ fn input_frame_rejects_unconsumed_clock_and_randomness_controls() {
         assert!(error.contains(expected), "{error}");
         assert!(!report.is_success());
         assert!(report.failures().any(|failure| {
-            failure.phase == ScenarioTeardownPhase::CloseAdapters
-                && failure.message.contains(expected)
+            failure.phase == ScenarioTeardownPhase::CloseAdapters && failure.message.contains(expected)
         }));
         assert!(!scenario_root.exists());
     }
@@ -326,10 +308,7 @@ fn runtime_and_persistence_adapters_install_scenario_owned_user_paths() {
     let working_root = scope.fixture().unwrap().working_root().to_owned();
     let expected_user_root = scenario_root.join("user");
 
-    assert_eq!(
-        scope.runtime_play().unwrap().user_data_root(),
-        expected_user_root
-    );
+    assert_eq!(scope.runtime_play().unwrap().user_data_root(), expected_user_root);
     assert!(
         scope
             .runtime_play()
@@ -349,11 +328,7 @@ fn runtime_and_persistence_adapters_install_scenario_owned_user_paths() {
     );
     let (mut persistence_scope, _) = installed_scope_with_metadata("persistence_state", metadata);
     let persistence_root = install_planned_workspace(&mut persistence_scope);
-    let project_root = persistence_scope
-        .fixture()
-        .unwrap()
-        .working_root()
-        .to_owned();
+    let project_root = persistence_scope.fixture().unwrap().working_root().to_owned();
     let adapter = persistence_scope.persistence_store().unwrap();
     let reports = persistence_scope.installed_adapter_reports();
 
@@ -369,22 +344,18 @@ fn runtime_and_persistence_adapters_install_scenario_owned_user_paths() {
 
     let report = persistence_scope.teardown().unwrap();
     assert!(report.is_success(), "{report}");
-    assert!(
-        persistence_scope
-            .persistence_store()
-            .unwrap()
-            .manager()
-            .is_err()
-    );
+    assert!(persistence_scope.persistence_store().unwrap().manager().is_err());
     assert!(!persistence_root.exists());
     let close = report
         .phases()
         .iter()
         .find(|phase| phase.phase == ScenarioTeardownPhase::CloseAdapters)
         .unwrap();
-    assert!(close.observations.iter().any(|observation| {
-        observation.resource == "persistence-store" && observation.detail == "adapter closed"
-    }));
+    assert!(
+        close.observations.iter().any(|observation| {
+            observation.resource == "persistence-store" && observation.detail == "adapter closed"
+        })
+    );
 }
 
 #[test]
@@ -456,9 +427,12 @@ fn loopback_teardown_closes_the_scenario_owned_fabric() {
         .iter()
         .find(|phase| phase.phase == ScenarioTeardownPhase::CloseAdapters)
         .unwrap();
-    assert!(close.observations.iter().any(|observation| {
-        observation.resource == "loopback" && observation.detail == "adapter closed"
-    }));
+    assert!(
+        close
+            .observations
+            .iter()
+            .any(|observation| { observation.resource == "loopback" && observation.detail == "adapter closed" })
+    );
 }
 
 #[test]

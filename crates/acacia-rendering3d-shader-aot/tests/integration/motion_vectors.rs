@@ -8,16 +8,15 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, ColorTargetState, FragmentState, Origin3d,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline,
-    RenderPipelineDescriptor, ShaderModuleDescriptor, TexelCopyBufferLayout, TexelCopyTextureInfo,
-    TextureAspect, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, ColorTargetState, FragmentState, Origin3d, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect, VertexState,
 };
 use acacia_gpu::{
-    ColorWrites, Extent3d, GpuDevice, MultisampleState, PrimitiveState, ShaderStages,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureSampleType,
-    TextureStore, TextureUsages, TextureViewDimension,
+    ColorWrites, Extent3d, GpuDevice, MultisampleState, PrimitiveState, ShaderStages, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureHandle, TextureSampleType, TextureStore, TextureUsages,
+    TextureViewDimension,
 };
 use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -128,20 +127,14 @@ impl RenderFeature for MotionProbeFeature {
                         layout: &probe.layout,
                         entries: &[BindGroupEntry {
                             binding: 0,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(motion).unwrap(),
-                            ),
+                            resource: BindingResource::TextureView(resources.textures.view(motion).unwrap()),
                         }],
                     })
                     .unwrap();
                 let pass = context.pass();
                 pass.set_pipeline(&probe.pipeline);
                 let camera = world.resource::<acacia_material::CameraUniformBuffer>();
-                pass.set_bind_group(
-                    0,
-                    resources.bind_groups.get_group(camera.bind_group).unwrap(),
-                    &[],
-                );
+                pass.set_bind_group(0, resources.bind_groups.get_group(camera.bind_group).unwrap(), &[]);
                 pass.set_bind_group(1, &bind_group, &[]);
                 pass.draw(0..3, 0..1);
             });
@@ -175,31 +168,19 @@ fn a_multisampled_pixel_takes_the_motion_of_its_nearest_sample() {
 /// the moving cubes hold motion on the second frame, and none on the frames
 /// before and after.
 fn check_motion(gpu: &GpuDevice, sample_count: u32, moved: std::ops::RangeInclusive<u32>) {
-    let (mut app, target, camera3d) = composed_mixed_app(
-        gpu,
-        false,
-        &[("motion-vectors-test", TEST_SHADERS)],
-        true,
-        sample_count,
-    );
+    let (mut app, target, camera3d) =
+        composed_mixed_app(gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, sample_count);
     look_orthographically(&mut app, camera3d);
     install_probe(&mut app, gpu);
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     // 16 pixels square; the moving ones end up with their left edges at
     // x 8.75, just left of column 9's centre and right of column 8's.
     let unlit_min = Vec2::new(8.75, 8.25);
     let pbr_min = Vec2::new(8.75, 40.25);
     let moving = [
-        (
-            spawn_cube(&mut app, unlit_blue(), unlit_min - MOVE),
-            unlit_min,
-        ),
-        (
-            spawn_cube(&mut app, glowing_blue(), pbr_min - MOVE),
-            pbr_min,
-        ),
+        (spawn_cube(&mut app, unlit_blue(), unlit_min - MOVE), unlit_min),
+        (spawn_cube(&mut app, glowing_blue(), pbr_min - MOVE), pbr_min),
     ];
     spawn_cube(&mut app, unlit_blue(), Vec2::new(40.0, 8.0));
     spawn_cube(&mut app, glowing_blue(), Vec2::new(40.0, 40.0));
@@ -209,9 +190,7 @@ fn check_motion(gpu: &GpuDevice, sample_count: u32, moved: std::ops::RangeInclus
     check_rows(&motion, |_| None, "the first frame");
 
     for (cube, min) in moving {
-        *app.world
-            .get_component_mut::<GlobalTransform3D>(cube)
-            .unwrap() = covering(min);
+        *app.world.get_component_mut::<GlobalTransform3D>(cube).unwrap() = covering(min);
     }
     let (frame, motion) = render_probed(&mut app, &target, gpu);
     for row in ROWS {
@@ -245,9 +224,7 @@ fn install_probe(app: &mut App, gpu: &GpuDevice) {
                 depth_or_array_layers: 1,
             },
             format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::RENDER_ATTACHMENT
-                | TextureUsages::COPY_SRC
-                | TextureUsages::COPY_DST,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
             mip_level_count: 1,
             sample_count: 1,
             dimension: TextureDimension::D2,
@@ -397,9 +374,7 @@ fn check_rows(probed: &[u8], want: impl Fn(u32) -> Option<Vec2>, case: &str) {
 /// `min`.
 pub(super) fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> Entity {
     let id = MaterialId(AssetId::new());
-    app.world
-        .resource_mut::<MaterialStore>()
-        .insert(id, material);
+    app.world.resource_mut::<MaterialStore>().insert(id, material);
     let cube = app.world.spawn();
     app.world.add_component(
         cube,
@@ -462,13 +437,8 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
     let expected_live_batch = gpu.features().contains(required);
     for (samples, scale) in [(1, 1.0_f32), (4, 1.0), (1, 0.5), (4, 0.5)] {
-        let (mut app, target, camera) = composed_mixed_app(
-            &gpu,
-            false,
-            &[("motion-vectors-test", TEST_SHADERS)],
-            true,
-            samples,
-        );
+        let (mut app, target, camera) =
+            composed_mixed_app(&gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, samples);
         look_orthographically(&mut app, camera);
         app.world
             .resource_mut::<acacia_render::RenderTargetSettings>()
@@ -476,10 +446,7 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         let second = app.world.spawn();
         let mut second_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         second_camera.priority += 1;
-        let mut second_transform = *app
-            .world
-            .get_component::<GlobalTransform3D>(camera)
-            .unwrap();
+        let mut second_transform = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
         second_transform.position.x += 64.0;
         app.world.add_component(second, second_camera);
         app.world.add_component(second, second_transform);
@@ -505,8 +472,7 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
             .outputs
             .insert(second, second_probe);
         app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world
-            .register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
         let moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(4.75, 10.25));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(40.0, 40.0));
         let other_moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(76.75, 10.25));
@@ -532,17 +498,14 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         let (_, motion) = render_probed(&mut app, &target, &gpu);
         let instances = app.world.resource::<acacia_render3d::InstanceBuffer>();
         assert!(
-            instances.data().iter().any(|instance| {
-                instance.model_matrix[3][0] - instance.previous_model_matrix[3][0] == -4.0
-            }),
+            instances
+                .data()
+                .iter()
+                .any(|instance| { instance.model_matrix[3][0] - instance.previous_model_matrix[3][0] == -4.0 }),
             "the culled instance data must retain the previous rendered transform"
         );
         drop(instances);
-        let ordinary_draws_empty = app
-            .world
-            .resource::<acacia_material::DrawLists>()
-            .unlit
-            .is_empty();
+        let ordinary_draws_empty = app.world.resource::<acacia_material::DrawLists>().unlit.is_empty();
         if expected_live_batch {
             assert!(
                 ordinary_draws_empty,
@@ -557,10 +520,7 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         let coordinate = (16.0 * scale) as u32;
         let start = ((coordinate * SIZE + coordinate) * 4) as usize;
         let texel = &motion[start..start + 4];
-        assert_eq!(
-            texel[2], 255,
-            "moving GPU instance must write motion: {texel:?}"
-        );
+        assert_eq!(texel[2], 255, "moving GPU instance must write motion: {texel:?}");
         assert!(
             texel[0].abs_diff(((0.5 + 4.0 * scale / 16.0) * 255.0) as u8) <= 2,
             "shared motion convention: {texel:?}"
@@ -574,10 +534,7 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         ));
         drop(textures);
         let other = &second_motion[start..start + 4];
-        assert_eq!(
-            other[2], 255,
-            "the other camera sees its moving instance: {other:?}"
-        );
+        assert_eq!(other[2], 255, "the other camera sees its moving instance: {other:?}");
         let expected = ((0.5 - 4.0 * scale / 16.0) * 255.0) as u8;
         assert!(
             other[0].abs_diff(expected) <= 2,

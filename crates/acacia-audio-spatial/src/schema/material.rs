@@ -28,8 +28,7 @@ impl Asset for AudioSurfaceMaterial {
 impl AudioSurfaceMaterial {
     /// Decode the binary value form and validate it.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let material: Self =
-            acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
+        let material: Self = acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
         material.validate()?;
         Ok(material)
     }

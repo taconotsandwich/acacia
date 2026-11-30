@@ -28,19 +28,14 @@ fn dispatch_scope_brackets_the_entire_world_commit() {
     }
 
     let mut fixture = Fixture::new();
-    fixture
-        .world
-        .insert_resource(ScriptDispatchScope::new(scope));
+    fixture.world.insert_resource(ScriptDispatchScope::new(scope));
     let batch = fixture.snapshot_batch(1);
     fixture
         .client
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
         .unwrap();
     SCOPE_ENTERED.with(|entered| assert!(!entered.get()));
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
 }
 
 #[test]
@@ -62,10 +57,7 @@ fn client_state_is_published_before_dispatch_scope_flushes() {
     }));
 
     assert!(result.is_err());
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
     assert!(fixture.client.schema.is_some());
     assert!(fixture.client.known_peers.contains(&fixture.peer));
     assert_eq!(fixture.client.owned_script_count, 1);
@@ -106,10 +98,7 @@ fn dispatch_scope_cannot_downgrade_a_transaction_panic_to_recoverable_error() {
     }));
 
     assert!(result.is_err());
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
     assert!(
         fixture
             .world
@@ -144,9 +133,7 @@ fn active_managed_dispatch_rejects_client_mutations_before_state_changes() {
             .is_none()
     );
 
-    fixture
-        .world
-        .remove_resource::<ActiveManagedDispatchSerial>();
+    fixture.world.remove_resource::<ActiveManagedDispatchSerial>();
     fixture
         .client
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
@@ -169,10 +156,7 @@ fn active_managed_dispatch_rejects_client_mutations_before_state_changes() {
         Err(EcsIrClientApplyError::ManagedDispatchReentry { serial: 47 })
     ));
     assert!(fixture.world.is_alive(entity));
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
     assert!(fixture.client.known_peers.contains(&fixture.peer));
     assert_eq!(fixture.client.owned_script_count, 1);
 }
@@ -186,9 +170,7 @@ fn dispatch_scope_double_invoke_panics_after_one_commit() {
     }
 
     let mut fixture = Fixture::new();
-    fixture
-        .world
-        .insert_resource(ScriptDispatchScope::new(double_invoke));
+    fixture.world.insert_resource(ScriptDispatchScope::new(double_invoke));
     let batch = fixture.snapshot_batch(1);
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         fixture
@@ -197,16 +179,10 @@ fn dispatch_scope_double_invoke_panics_after_one_commit() {
     }));
     assert!(result.is_err());
     assert_eq!(
-        fixture
-            .world
-            .resource::<NetworkEntityMappings>()
-            .peer_len(fixture.peer),
+        fixture.world.resource::<NetworkEntityMappings>().peer_len(fixture.peer),
         1
     );
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
 }
 
 #[test]
@@ -229,16 +205,10 @@ fn dispatch_scope_invoke_then_reject_panics_after_one_commit() {
 
     assert!(result.is_err());
     assert_eq!(
-        fixture
-            .world
-            .resource::<NetworkEntityMappings>()
-            .peer_len(fixture.peer),
+        fixture.world.resource::<NetworkEntityMappings>().peer_len(fixture.peer),
         1
     );
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
 }
 
 #[test]
@@ -283,10 +253,7 @@ fn callback_free_dispatcher_without_scope_keeps_headless_apply_enabled() {
         .unwrap();
 
     assert_eq!(ack.sequence(), NonZeroU64::MIN);
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
     assert!(
         fixture
             .world
@@ -298,10 +265,7 @@ fn callback_free_dispatcher_without_scope_keeps_headless_apply_enabled() {
 
 #[test]
 fn commit_preflight_rejects_scope_mutation_before_applying_entity_state() {
-    fn change_mapping_during_scope(
-        world: &mut World,
-        callback: &mut dyn FnMut(&mut World),
-    ) -> bool {
+    fn change_mapping_during_scope(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
         let peer = ConnectionId(7);
         let network_id = NetworkEntityId::new(9).unwrap();
         let release = world
@@ -341,29 +305,19 @@ fn commit_preflight_rejects_scope_mutation_before_applying_entity_state() {
     ));
     let fixed = managed_fixed_fields(&fixture.world, entity, SCRIPT_TYPE_ID);
     assert_eq!(i32::from_le_bytes(fixed.try_into().unwrap()), 120);
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        NonZeroU64::new(1)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), NonZeroU64::new(1));
 }
 
 #[test]
 fn storage_publication_rejects_attachment_adoption_inside_dispatch_scope() {
-    fn adopt_attachment_during_scope(
-        world: &mut World,
-        callback: &mut dyn FnMut(&mut World),
-    ) -> bool {
+    fn adopt_attachment_during_scope(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
         let peer = ConnectionId(7);
         let network_id = NetworkEntityId::new(9).unwrap();
         let entity = world
             .resource::<NetworkEntityMappings>()
             .resolve(peer, network_id)
             .unwrap();
-        let slot = ScriptSlot::new(
-            GCHandle(0xface),
-            super::entity_bits(entity),
-            CallbackMask::NONE,
-        );
+        let slot = ScriptSlot::new(GCHandle(0xface), super::entity_bits(entity), CallbackMask::NONE);
         world
             .resource_mut::<ManagedScriptStore>()
             .adopt_neutralized(entity, ScriptTypeId(SCRIPT_TYPE_ID), slot, 4)
@@ -402,10 +356,7 @@ fn storage_publication_rejects_attachment_adoption_inside_dispatch_scope() {
         assert_eq!(entry.slot().gc_handle, 0xface);
         assert_eq!(entry.fixed_fields(), 120_i32.to_le_bytes());
     }
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        NonZeroU64::new(1)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), NonZeroU64::new(1));
 }
 
 #[test]
@@ -415,9 +366,7 @@ fn rejected_dispatch_scope_leaves_world_and_client_state_unchanged() {
     }
 
     let mut fixture = Fixture::new();
-    fixture
-        .world
-        .insert_resource(ScriptDispatchScope::new(reject));
+    fixture.world.insert_resource(ScriptDispatchScope::new(reject));
     let batch = fixture.snapshot_batch(1);
     assert!(matches!(
         fixture

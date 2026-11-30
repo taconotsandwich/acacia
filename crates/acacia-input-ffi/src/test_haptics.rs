@@ -57,8 +57,7 @@ pub unsafe extern "C" fn acacia_input_test_world_haptics(out_ptr: *mut u8, capac
         }
     };
     read_resource::<HapticLog, _>(|log| {
-        let text = serde_json::to_string(&*log.0.lock().expect("haptics log lock"))
-            .expect("finite test rumble values");
+        let text = serde_json::to_string(&*log.0.lock().expect("haptics log lock")).expect("finite test rumble values");
         copy_truncating(out, text.as_bytes()).required as i32
     })
     .unwrap_or(0)

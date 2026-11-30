@@ -3,10 +3,7 @@ use super::*;
 const FIRST: WindowClipboardRequestId = WindowClipboardRequestId(1);
 const SECOND: WindowClipboardRequestId = WindowClipboardRequestId(2);
 
-fn answer(
-    request: WindowClipboardRequestId,
-    outcome: WindowClipboardOutcome,
-) -> WindowClipboardResult {
+fn answer(request: WindowClipboardRequestId, outcome: WindowClipboardOutcome) -> WindowClipboardResult {
     WindowClipboardResult { request, outcome }
 }
 
@@ -78,10 +75,7 @@ fn results_are_frame_scoped_but_outstanding_requests_survive() {
 
     exchange.ingest(&answer(SECOND, text("late but expected")));
 
-    assert_eq!(
-        exchange.results(),
-        [answer(SECOND, text("late but expected"))]
-    );
+    assert_eq!(exchange.results(), [answer(SECOND, text("late but expected"))]);
 }
 
 #[test]
@@ -112,8 +106,5 @@ fn only_a_read_carries_text() {
     assert_eq!(answer(FIRST, text("copied")).text(), Some("copied"));
     assert_eq!(answer(FIRST, WindowClipboardOutcome::Empty).text(), None);
     assert_eq!(answer(FIRST, WindowClipboardOutcome::Written).text(), None);
-    assert_eq!(
-        answer(FIRST, WindowClipboardOutcome::Unavailable).text(),
-        None
-    );
+    assert_eq!(answer(FIRST, WindowClipboardOutcome::Unavailable).text(), None);
 }

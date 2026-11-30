@@ -10,10 +10,7 @@ use acacia_binary::binary_io::{read_opt_str, read_str, read_str_vec, read_u16, r
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::{
     BinaryError,
-    binary_io::{
-        checked_u16_len, checked_u32_len, write_opt_str, write_str, write_str_vec, write_u16,
-        write_u32,
-    },
+    binary_io::{checked_u16_len, checked_u32_len, write_opt_str, write_str, write_str_vec, write_u16, write_u32},
 };
 use acacia_core::AssetId;
 use acacia_engine_identity::EngineBuildIdentity;
@@ -202,16 +199,10 @@ pub fn encode(manifest: &RuntimeManifest) -> Result<Vec<u8>, BinaryError> {
 /// payload, then the optional Camera3D and Camera2D defaults.
 #[cfg(any(feature = "authoring", test))]
 fn encode_renderers(buf: &mut Vec<u8>, renderers: &RendererManifest) -> Result<(), BinaryError> {
-    write_u16(
-        buf,
-        checked_u16_len(renderers.renderers.len(), "renderer count")?,
-    );
+    write_u16(buf, checked_u16_len(renderers.renderers.len(), "renderer count")?);
     for renderer in &renderers.renderers {
         buf.extend_from_slice(renderer.id.uuid().as_bytes());
-        write_u32(
-            buf,
-            checked_u32_len(renderer.pipeline.len(), "renderer pipeline")?,
-        );
+        write_u32(buf, checked_u32_len(renderer.pipeline.len(), "renderer pipeline")?);
         buf.extend_from_slice(&renderer.pipeline);
     }
     write_opt_asset_id(buf, renderers.default_camera3d);
@@ -239,9 +230,7 @@ fn decode_renderers(bytes: &[u8], pos: &mut usize) -> Result<RendererManifest, A
         let id = read_asset_id(bytes, pos)?;
         let len = read_u32(bytes, pos)? as usize;
         let pipeline = take(bytes, pos, len).ok_or_else(|| {
-            AssetError::Deserialize(
-                "binary manifest: renderer pipeline payload length exceeds buffer".to_string(),
-            )
+            AssetError::Deserialize("binary manifest: renderer pipeline payload length exceeds buffer".to_string())
         })?;
         renderers.push(BakedRenderer {
             id,
@@ -278,9 +267,7 @@ fn read_opt_asset_id(bytes: &[u8], pos: &mut usize) -> Result<Option<AssetId>, A
 
 fn read_asset_id(bytes: &[u8], pos: &mut usize) -> Result<AssetId, AssetError> {
     let raw = take(bytes, pos, 16).ok_or_else(|| {
-        AssetError::Deserialize(
-            "binary manifest: unexpected end of buffer reading renderer id".to_string(),
-        )
+        AssetError::Deserialize("binary manifest: unexpected end of buffer reading renderer id".to_string())
     })?;
     let raw: [u8; 16] = raw.try_into().expect("take returns exactly 16 bytes");
     Ok(AssetId::from_uuid(uuid::Uuid::from_bytes(raw)))
@@ -309,9 +296,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     let mut pos = 0usize;
 
     if bytes.len() < 4 {
-        return Err(AssetError::Deserialize(
-            "binary manifest: file too short".to_string(),
-        ));
+        return Err(AssetError::Deserialize("binary manifest: file too short".to_string()));
     }
     let magic: [u8; 4] = bytes[0..4].try_into().unwrap();
     pos += 4;

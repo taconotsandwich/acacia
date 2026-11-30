@@ -66,14 +66,7 @@ fn sorted(ids: &[&String]) -> Vec<String> {
 }
 
 fn last_log(thread: &SessionThread) -> (ConsoleLevel, String, String) {
-    let entry = thread
-        .handle()
-        .read()
-        .snapshot
-        .console_entries
-        .last()
-        .cloned()
-        .unwrap();
+    let entry = thread.handle().read().snapshot.console_entries.last().cloned().unwrap();
     (entry.level, entry.message, entry.source)
 }
 
@@ -112,9 +105,7 @@ fn row(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 4] {
 fn fill(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let color = document
-        .style(document.resolve(element).unwrap())
-        .background_color;
+    let color = document.style(document.resolve(element).unwrap()).background_color;
     [color.r, color.g, color.b, color.a]
 }
 
@@ -178,9 +169,7 @@ pub(super) fn type_text(app: &mut App, text: &str) {
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
-        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-            text.into(),
-        )),
+        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(text.into())),
     });
     app.update();
     app.world
@@ -207,10 +196,7 @@ fn a_row_click_selects_on_release_with_the_modifiers_held_at_release() {
     assert_eq!(selected(&thread), vec![a.clone()]);
     let label = format!("Select node {}", name(&thread, a));
     assert_eq!(thread.handle().read().snapshot.undo_label, label);
-    assert_eq!(
-        last_log(&thread),
-        (ConsoleLevel::Info, label, "command".to_owned())
-    );
+    assert_eq!(last_log(&thread), (ConsoleLevel::Info, label, "command".to_owned()));
 
     let point = middle(row(&app, entity, c));
     click_with(&mut app, point, Some(PRIMARY_MODIFIER));
@@ -222,9 +208,7 @@ fn a_row_click_selects_on_release_with_the_modifiers_held_at_release() {
     for id in [a, b, c] {
         assert_fill(&app, entity, item(&app, entity, id, "hierarchy-row"), 0x2b);
     }
-    assert!(
-        text(&app, entity, named(&app, entity, "status-context")).ends_with("3 selected nodes")
-    );
+    assert!(text(&app, entity, named(&app, entity, "status-context")).ends_with("3 selected nodes"));
 
     let point = middle(row(&app, entity, b));
     click_with(&mut app, point, None);
@@ -245,10 +229,7 @@ fn escape_clears_the_selection_unless_a_field_has_focus() {
     let a = ids[0].clone();
     let select = |thread: &SessionThread| {
         let a = a.clone();
-        thread
-            .handle()
-            .command(move |session| session.select_node(&a))
-            .unwrap();
+        thread.handle().command(move |session| session.select_node(&a)).unwrap();
     };
     select(&thread);
     run_until_idle(&mut app);
@@ -256,11 +237,7 @@ fn escape_clears_the_selection_unless_a_field_has_focus() {
     assert!(selected(&thread).is_empty());
     assert_eq!(
         last_log(&thread),
-        (
-            ConsoleLevel::Info,
-            "Clear selection".to_owned(),
-            "command".to_owned()
-        )
+        (ConsoleLevel::Info, "Clear selection".to_owned(), "command".to_owned())
     );
 
     // Selected before the filter takes focus: a selection that changes the
@@ -314,9 +291,7 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
         })
         .unwrap();
     run_until_idle(&mut app);
-    let first = world_hierarchy_rows(&thread.handle().read().snapshot)[0]
-        .id
-        .clone();
+    let first = world_hierarchy_rows(&thread.handle().read().snapshot)[0].id.clone();
     let panel = named(&app, entity, "hierarchy-panel");
     let [panel_x, panel_y, _, _] = rect(&app, entity, panel);
     assert_fill(&app, entity, panel, 0x0a);
@@ -324,24 +299,15 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
     let child_label = item(&app, entity, &child, "hierarchy-label");
     let icon = item(&app, entity, &parent, "hierarchy-icon");
     let [icon_x, _, icon_width, icon_height] = rect(&app, entity, icon);
-    assert_eq!(
-        [icon_x - panel_x, icon_width, icon_height],
-        [26.0, 12.0, 12.0]
-    );
-    assert_eq!(
-        rect(&app, entity, parent_label)[0],
-        icon_x + icon_width + 4.0
-    );
+    assert_eq!([icon_x - panel_x, icon_width, icon_height], [26.0, 12.0, 12.0]);
+    assert_eq!(rect(&app, entity, parent_label)[0], icon_x + icon_width + 4.0);
     assert_eq!(
         rect(&app, entity, child_label)[0] - rect(&app, entity, parent_label)[0],
         12.0
     );
     assert_eq!(row(&app, entity, &parent)[3], 20.0);
     assert_eq!(row(&app, entity, &first)[1] - panel_y, 46.0);
-    assert_eq!(
-        rect(&app, entity, named(&app, entity, "hierarchy-filter"))[3],
-        22.0
-    );
+    assert_eq!(rect(&app, entity, named(&app, entity, "hierarchy-filter"))[3], 22.0);
     assert!(visible(
         &app,
         entity,
@@ -359,12 +325,7 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
         let style = document.style(node);
         (style.font_size, style.font_weight)
     };
-    assert_eq!(
-        document
-            .style(document.resolve(parent_label).unwrap())
-            .font_size,
-        12.0
-    );
+    assert_eq!(document.style(document.resolve(parent_label).unwrap()).font_size, 12.0);
     assert_eq!(style(".hierarchy-scope > label"), (12.0, 700));
     for (selector, weight) in [
         (".new-project-dialog > .panel-title", 700),
@@ -437,10 +398,7 @@ fn hierarchy_drag_marks_its_zone_and_keeps_tracking_outside_the_panel() {
     assert!(!visible(&app, entity, before) && visible(&app, entity, after));
 
     let inspector = rect(&app, entity, named(&app, entity, "inspector-panel"));
-    let outside = [
-        inspector[0] + inspector[2] / 2.0,
-        target[1] + target[3] / 2.0,
-    ];
+    let outside = [inspector[0] + inspector[2] / 2.0, target[1] + target[3] / 2.0];
     pointer_frame(&mut app, outside, true);
     run_until_idle(&mut app);
     assert_fill(&app, entity, target_row, 0xff);
@@ -555,10 +513,7 @@ fn a_filtered_hierarchy_selects_on_release_but_does_not_drag() {
         acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
     };
     type_field(&mut app, entity, &field, &filter);
-    assert_eq!(
-        world_hierarchy_rows(&thread.handle().read().snapshot).len(),
-        2
-    );
+    assert_eq!(world_hierarchy_rows(&thread.handle().read().snapshot).len(), 2);
     let source = middle(row(&app, entity, a));
     let end = middle(row(&app, entity, b));
     pointer_frame(&mut app, source, true);

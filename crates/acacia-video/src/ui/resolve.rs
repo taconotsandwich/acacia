@@ -44,11 +44,7 @@ impl WatchedSource {
         }
     }
 
-    pub(super) fn reload_if_changed(
-        &mut self,
-        handle: &Handle<VideoClip>,
-        src: &str,
-    ) -> Result<bool, String> {
+    pub(super) fn reload_if_changed(&mut self, handle: &Handle<VideoClip>, src: &str) -> Result<bool, String> {
         let fingerprint = source_fingerprint(&self.path);
         if fingerprint == self.fingerprint {
             self.failure = None;
@@ -67,10 +63,9 @@ impl WatchedSource {
             return Ok(false);
         }
         let reload = || {
-            let bytes = std::fs::read(&self.path)
-                .map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
-            let replacement = VideoClip::from_bytes(&bytes)
-                .map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
+            let bytes = std::fs::read(&self.path).map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
+            let replacement =
+                VideoClip::from_bytes(&bytes).map_err(|error| format!("hot reload '{src}' failed: {error}"))?;
             handle
                 .reload_with(replacement)
                 .then_some(())
@@ -87,11 +82,7 @@ impl WatchedSource {
                     fingerprint,
                     retry_at: Instant::now() + Duration::from_millis(250),
                 });
-                if repeated_failure {
-                    Ok(false)
-                } else {
-                    Err(error)
-                }
+                if repeated_failure { Ok(false) } else { Err(error) }
             }
         }
     }
@@ -176,13 +167,9 @@ pub(super) fn load_clip(
         return Err((filesystem.refusal(src), None));
     };
     let watched = WatchedSource::capture(path.clone());
-    let bytes =
-        std::fs::read(&path).map_err(|e| (format!("read '{src}': {e}"), Some(path.clone())))?;
+    let bytes = std::fs::read(&path).map_err(|e| (format!("read '{src}': {e}"), Some(path.clone())))?;
     let namespace = Uuid::new_v5(&Uuid::NAMESPACE_URL, b"acacia://runtime/video");
-    let id = AssetId::from_uuid(Uuid::new_v5(
-        &namespace,
-        path.as_os_str().as_encoded_bytes(),
-    ));
+    let id = AssetId::from_uuid(Uuid::new_v5(&namespace, path.as_os_str().as_encoded_bytes()));
     let handle = server.load_from_bytes::<VideoClip>(id, &bytes);
     if handle.state() == HandleState::Failed {
         let detail = handle

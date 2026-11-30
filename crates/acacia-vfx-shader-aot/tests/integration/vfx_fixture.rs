@@ -3,8 +3,7 @@ use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore, TextureUsages};
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_render::{
-    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings,
-    ScreenSize,
+    CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize,
 };
 use acacia_render3d::{Camera3D, RenderPlugin3D};
 use acacia_shader::ShaderVariantCache;
@@ -59,8 +58,7 @@ pub(super) fn bare_vfx_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
             .resource_mut::<RenderPipeline>()
             .remove_feature("acacia::temporal_aa")
     );
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .with_usage(TextureUsages::COPY_DST)
@@ -75,8 +73,7 @@ pub(super) fn bare_vfx_app(gpu: &GpuDevice) -> (App, FrameTarget, Entity) {
             ..Default::default()
         },
     );
-    app.world
-        .add_component(camera, GlobalTransform3D::default());
+    app.world.add_component(camera, GlobalTransform3D::default());
     (app, target, camera)
 }
 

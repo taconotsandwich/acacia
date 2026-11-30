@@ -57,15 +57,8 @@ fn rotation_keeps_target_limb_offsets_instead_of_rotating_about_source_pivots() 
             .rotation
             .abs_diff_eq(pose.transforms[1].rotation, 1e-5)
     );
-    assert_eq!(
-        output.transforms[2].translation,
-        target.rest_pose[2].translation
-    );
-    assert!(
-        output.transforms[2]
-            .rotation
-            .abs_diff_eq(Quat::IDENTITY, 1e-5)
-    );
+    assert_eq!(output.transforms[2].translation, target.rest_pose[2].translation);
+    assert!(output.transforms[2].rotation.abs_diff_eq(Quat::IDENTITY, 1e-5));
 }
 
 #[test]
@@ -170,11 +163,7 @@ fn root_motion_transfer_preserves_composition_including_rotating_displacement() 
         map.transfer_root_motion(a).unwrap(),
         map.transfer_root_motion(b).unwrap(),
     );
-    assert!(
-        together
-            .translation
-            .abs_diff_eq(separately.translation, 1e-4)
-    );
+    assert!(together.translation.abs_diff_eq(separately.translation, 1e-4));
     assert!(together.rotation.dot(separately.rotation).abs() > 1.0 - 1e-5);
     descriptor.root_motion = None;
     let discarded = descriptor

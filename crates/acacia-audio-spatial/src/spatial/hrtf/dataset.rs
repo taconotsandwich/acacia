@@ -66,10 +66,7 @@ impl HrtfDataset {
         let mut responses = Vec::with_capacity(measurements.len());
         for measurement in measurements {
             let mut samples = vec![[0.0; 2]; frames];
-            for (pair, (&left, &right)) in samples
-                .iter_mut()
-                .zip(measurement.left.iter().zip(&measurement.right))
-            {
+            for (pair, (&left, &right)) in samples.iter_mut().zip(measurement.left.iter().zip(&measurement.right)) {
                 *pair = [left, right];
             }
             responses.push(Response {
@@ -94,21 +91,15 @@ impl HrtfDataset {
     }
 
     /// Prepare filters for an output rate before constructing any renderers.
-    pub fn resampled(
-        &self,
-        sample_rate: u32,
-        memory: &AudioMemory,
-    ) -> Result<Arc<Self>, AudioError> {
+    pub fn resampled(&self, sample_rate: u32, memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
         validate_rate(sample_rate)?;
-        let frames = (self.frames as f64 * f64::from(sample_rate) / f64::from(self.sample_rate))
-            .ceil() as usize;
+        let frames = (self.frames as f64 * f64::from(sample_rate) / f64::from(self.sample_rate)).ceil() as usize;
         let storage = reserve_dataset(memory, self.responses.len(), frames)?;
         let input_samples = (self.frames + acacia_audio_core::resample::MAX_FILTER_LOOKAHEAD) * 2;
         let output_samples = frames * 2;
         let _scratch_storage = memory.reserve(
             AudioMemoryCategory::Dsp,
-            ((input_samples + output_samples) * size_of::<f32>() + ResampleScratch::storage_bytes())
-                as u64,
+            ((input_samples + output_samples) * size_of::<f32>() + ResampleScratch::storage_bytes()) as u64,
         )?;
         let mut scratch = ResampleScratch::new(memory)?;
         let mut input = Vec::with_capacity(input_samples);
@@ -166,9 +157,7 @@ impl HrtfDataset {
             } else {
                 source.resampled(sample_rate, memory)?
             };
-            Arc::get_mut(&mut dataset)
-                .expect("new dataset has one owner")
-                .kemar = true;
+            Arc::get_mut(&mut dataset).expect("new dataset has one owner").kemar = true;
             Ok(dataset)
         })
     }
@@ -202,11 +191,7 @@ impl HrtfDataset {
                     .map(|pair| {
                         let left = f32::from(i16::from_le_bytes([pair[0], pair[1]])) / 32768.0;
                         let right = f32::from(i16::from_le_bytes([pair[2], pair[3]])) / 32768.0;
-                        if mirrored {
-                            [right, left]
-                        } else {
-                            [left, right]
-                        }
+                        if mirrored { [right, left] } else { [left, right] }
                     })
                     .collect();
                 responses.push(Response {
@@ -225,11 +210,7 @@ impl HrtfDataset {
     }
 }
 
-fn reserve_dataset(
-    memory: &AudioMemory,
-    count: usize,
-    frames: usize,
-) -> Result<MemoryReservation, AudioError> {
+fn reserve_dataset(memory: &AudioMemory, count: usize, frames: usize) -> Result<MemoryReservation, AudioError> {
     let bytes = frames
         .checked_mul(size_of::<[f32; 2]>())
         .and_then(|bytes| bytes.checked_add(size_of::<Response>()))

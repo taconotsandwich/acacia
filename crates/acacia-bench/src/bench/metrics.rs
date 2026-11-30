@@ -23,11 +23,7 @@ pub(super) fn absolute(sample: &Sample) -> Result<Option<Verdict>, String> {
     if let Some(reason) = &sample.failed {
         return Ok(Some(Verdict::Failed(reason.clone())));
     }
-    if sample
-        .values
-        .iter()
-        .any(|value| !value.is_finite() || *value < 0.0)
-    {
+    if sample.values.iter().any(|value| !value.is_finite() || *value < 0.0) {
         return Err(format!("{}: negative or nonfinite samples", sample.id));
     }
     if sample
@@ -57,18 +53,13 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
             return Ok(Verdict::Inconclusive(reason.clone()));
         }
         if sample.values.is_empty() || sample.values.iter().any(|v| !v.is_finite() || *v < 0.0) {
-            return Err(format!(
-                "{}: empty, negative or nonfinite samples",
-                sample.id
-            ));
+            return Err(format!("{}: empty, negative or nonfinite samples", sample.id));
         }
     }
     let same_meaning = baseline.metric.definition().map(|metric| metric.meaning)
         == current.metric.definition().map(|metric| metric.meaning);
     if !same_meaning
-        || (baseline.metric.unit() != current.metric.unit()
-            && !current.metric.time()
-            && !current.metric.instructions())
+        || (baseline.metric.unit() != current.metric.unit() && !current.metric.time() && !current.metric.instructions())
     {
         return Ok(Verdict::Inconclusive(format!(
             "{}: metric units cannot be compared: baseline={:?}, current={:?}",
@@ -90,9 +81,7 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
     let threshold = definition.relative_threshold;
     let higher = definition.direction == acacia_bench::registry::Direction::Higher;
     if current.metric.paired() {
-        if baseline.values.len() < definition.minimum_repeats
-            || current.values.len() < definition.minimum_repeats
-        {
+        if baseline.values.len() < definition.minimum_repeats || current.values.len() < definition.minimum_repeats {
             return Ok(Verdict::Inconclusive(format!(
                 "need at least {} independent repeats",
                 definition.minimum_repeats
@@ -175,11 +164,7 @@ fn median(values: &[f64]) -> f64 {
 fn confidence(values: &[f64]) -> (f64, f64) {
     let count = values.len() as f64;
     let mean = values.iter().sum::<f64>() / count;
-    let variance = values
-        .iter()
-        .map(|value| (value - mean).powi(2))
-        .sum::<f64>()
-        / (count - 1.0);
+    let variance = values.iter().map(|value| (value - mean).powi(2)).sum::<f64>() / (count - 1.0);
     // Conservative Student-t bound for every supported repeat count (>=5).
     (mean, 2.776 * (variance / count).sqrt())
 }

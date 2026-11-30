@@ -6,7 +6,11 @@ mod reuse;
 
 fn generate(project: &Path, mode: ScriptImageMode) -> ProjectImageBuild {
     crate::cargo_workspace::write_default(project, &[]).unwrap();
-    std::fs::write(project.join("acacia.toml"), "[project]\nname = 'shared-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n").unwrap();
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'shared-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
     ProjectImageBuild::generate(
         project,
         &[],
@@ -50,9 +54,11 @@ fn project_images_share_engine_intermediates_and_keep_their_own_outputs() {
         assert_eq!(shared, build_directory(&second_command));
         for (build, command) in [(&first, &first_command), (&second, &second_command)] {
             let arguments = command.get_args().collect::<Vec<_>>();
-            assert!(arguments.windows(2).any(|pair| {
-                pair[0] == "--target-dir" && pair[1] == build.root.join("target").as_os_str()
-            }));
+            assert!(
+                arguments
+                    .windows(2)
+                    .any(|pair| { pair[0] == "--target-dir" && pair[1] == build.root.join("target").as_os_str() })
+            );
             assert!(!shared.starts_with(&build.project_root));
             assert!(build.binary.starts_with(build.root.join("target")));
         }

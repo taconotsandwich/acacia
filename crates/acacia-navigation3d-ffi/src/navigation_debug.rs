@@ -76,17 +76,12 @@ pub unsafe extern "C" fn acacia_nav3d_debug_loaded_agent_types(
 /// navmesh, `0` otherwise.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_debug_get_stats(
-    agent_type_id: u32,
-    out_stats: Out<'_, FfiNavMeshStats3D>,
-) -> u8 {
+pub extern "C" fn acacia_nav3d_debug_get_stats(agent_type_id: u32, out_stats: Out<'_, FfiNavMeshStats3D>) -> u8 {
     if out_stats.is_null() {
         report("out_stats", ArgError::Null { len: None });
         return 0;
     }
-    let stats = match read_resource_optional::<NavigationWorld3D, _>(|nav| {
-        nav.navmesh_stats(agent_type_id)
-    }) {
+    let stats = match read_resource_optional::<NavigationWorld3D, _>(|nav| nav.navmesh_stats(agent_type_id)) {
         Some(Some(Some(stats))) => stats,
         Some(Some(None)) | Some(None) => return 0,
         None => {

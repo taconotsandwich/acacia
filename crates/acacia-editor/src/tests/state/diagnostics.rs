@@ -25,13 +25,7 @@ fn inspector_sections_group_by_component_and_track_fold() {
     // Folding is sticky and survives a re-snapshot.
     state.toggle_section_fold(&fold_key);
     let folded = state.snapshot().inspector_sections;
-    assert!(
-        folded
-            .iter()
-            .find(|s| s.fold_key == fold_key)
-            .unwrap()
-            .collapsed
-    );
+    assert!(folded.iter().find(|s| s.fold_key == fold_key).unwrap().collapsed);
 
     // Transform / Node sections are never removable.
     assert!(
@@ -43,13 +37,7 @@ fn inspector_sections_group_by_component_and_track_fold() {
 
     // Expand-all clears the fold state.
     state.set_all_sections_folded(false);
-    assert!(
-        state
-            .snapshot()
-            .inspector_sections
-            .iter()
-            .all(|s| !s.collapsed)
-    );
+    assert!(state.snapshot().inspector_sections.iter().all(|s| !s.collapsed));
 }
 
 #[test]
@@ -61,10 +49,8 @@ fn raw_component_sections_keep_component_identity() {
     let mut sprite = acacia_binary::Table::new();
     sprite.insert("Visible".to_string(), acacia_binary::Value::Boolean(true));
     sprite.insert("SortLayer".to_string(), acacia_binary::Value::Integer(1));
-    node.components.insert(
-        "SpriteRenderer".to_string(),
-        acacia_binary::Value::Table(sprite),
-    );
+    node.components
+        .insert("SpriteRenderer".to_string(), acacia_binary::Value::Table(sprite));
     state.set_nodes(vec![node]);
     state.select_node(&id);
 
@@ -78,12 +64,7 @@ fn raw_component_sections_keep_component_identity() {
     assert_eq!(component.title, "SpriteRenderer");
     assert_eq!(component.component, "SpriteRenderer");
     assert!(component.is_removable);
-    assert!(
-        component
-            .fields
-            .iter()
-            .all(|field| field.component == "SpriteRenderer")
-    );
+    assert!(component.fields.iter().all(|field| field.component == "SpriteRenderer"));
 }
 
 #[test]
@@ -146,10 +127,7 @@ fn diagnostics_match_stable_component_identities_and_ignore_disabled_marker() {
     state.set_nodes(vec![node]);
     let diagnostics = state.snapshot().diagnostics;
     assert_eq!(diagnostics.len(), 1);
-    assert_eq!(
-        diagnostics[0].code,
-        EditorDiagnosticCode::MissingComponentDescriptor
-    );
+    assert_eq!(diagnostics[0].code, EditorDiagnosticCode::MissingComponentDescriptor);
     assert_eq!(diagnostics[0].subject, descriptor.display_name);
 }
 
@@ -171,10 +149,7 @@ fn diagnostics_match_scripts_by_full_name_only() {
 
     let diagnostics = state.snapshot().diagnostics;
     assert_eq!(diagnostics.len(), 1);
-    assert_eq!(
-        diagnostics[0].code,
-        EditorDiagnosticCode::MissingScriptBehavior
-    );
+    assert_eq!(diagnostics[0].code, EditorDiagnosticCode::MissingScriptBehavior);
     assert_eq!(diagnostics[0].node_id(), Some("simple"));
     assert_eq!(diagnostics[0].subject, "PlayerController");
 }

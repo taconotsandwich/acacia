@@ -194,18 +194,14 @@ impl DeclarationProducer for FixedJsonProducer {
 fn a_producer_yields_the_same_declarations_as_the_direct_parse() {
     let producer: &dyn DeclarationProducer = &FixedJsonProducer(PRODUCER_FIXTURE_JSON);
 
-    let produced = producer
-        .startup_declarations(None, None, &[], &|_| Ok(()))
-        .unwrap();
+    let produced = producer.startup_declarations(None, None, &[], &|_| Ok(())).unwrap();
     let parsed_directly = parse_declarations(PRODUCER_FIXTURE_JSON).unwrap();
 
     assert_eq!(produced, parsed_directly);
     assert_eq!(produced.windows.len(), 1);
     assert_eq!(produced.commands.len(), 1);
     assert_eq!(
-        acacia_editor::state::NodeDimension::from_serialized_key(
-            &produced.node_creations.first().unwrap().dimension
-        ),
+        acacia_editor::state::NodeDimension::from_serialized_key(&produced.node_creations.first().unwrap().dimension),
         Some(acacia_editor::state::NodeDimension::D2)
     );
     assert_eq!(produced.loaded_plugin_assemblies, vec!["Acacia.Editor"]);

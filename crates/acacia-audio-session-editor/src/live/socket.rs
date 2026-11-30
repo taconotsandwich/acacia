@@ -12,13 +12,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioLiveCommand, AudioLiveEdit, AudioLiveEditResult, AudioLiveErrorCode, AudioLiveOutcome,
-    AudioLiveRequest, AudioLiveResponse, MAX_AUDIO_INSPECTION_BYTES,
+    AudioLiveCommand, AudioLiveEdit, AudioLiveEditResult, AudioLiveErrorCode, AudioLiveOutcome, AudioLiveRequest,
+    AudioLiveResponse, MAX_AUDIO_INSPECTION_BYTES,
 };
 
 use super::client::{
-    LiveCommandId, LiveCommandState, LiveObservation, LiveOptions, LiveStatus, MIN_INSPECT_EVERY,
-    Mailbox,
+    LiveCommandId, LiveCommandState, LiveObservation, LiveOptions, LiveStatus, MIN_INSPECT_EVERY, Mailbox,
 };
 use super::endpoint::{LiveEndpoint, read_endpoint};
 
@@ -95,9 +94,7 @@ impl Worker {
                 Err(Ended::Stopped) => return,
                 Err(Ended::Refused) => {}
                 Ok(()) => self.status(LiveStatus::Waiting { reason: None }),
-                Err(Ended::Lost(reason)) => self.status(LiveStatus::Waiting {
-                    reason: Some(reason),
-                }),
+                Err(Ended::Lost(reason)) => self.status(LiveStatus::Waiting { reason: Some(reason) }),
             }
             self.pause();
         }
@@ -108,13 +105,11 @@ impl Worker {
     }
 
     fn status(&self, status: LiveStatus) {
-        self.mailbox
-            .with(|published| published.status = Some(status));
+        self.mailbox.with(|published| published.status = Some(status));
     }
 
     fn answer(&self, id: LiveCommandId, state: LiveCommandState) {
-        self.mailbox
-            .with(|published| published.commands.push((id, state)));
+        self.mailbox.with(|published| published.commands.push((id, state)));
     }
 
     /// Wait before looking again. No edit can be sent meanwhile, so each one
@@ -207,10 +202,7 @@ impl Connection<'_> {
 
     fn inspection_due_in(&self) -> Duration {
         self.last_inspection.map_or(Duration::ZERO, |at| {
-            self.worker
-                .options
-                .inspect_every
-                .saturating_sub(at.elapsed())
+            self.worker.options.inspect_every.saturating_sub(at.elapsed())
         })
     }
 
@@ -270,19 +262,14 @@ impl Connection<'_> {
                     Ended::Lost(reason) => reason.clone(),
                     _ => "The connection closed.".to_owned(),
                 };
-                self.worker
-                    .answer(queued.id, LiveCommandState::Lost { reason });
+                self.worker.answer(queued.id, LiveCommandState::Lost { reason });
                 return Err(ended);
             }
         };
         match response.outcome {
             AudioLiveOutcome::Applied { result } => {
-                self.worker.answer(
-                    queued.id,
-                    LiveCommandState::Accepted {
-                        result: result.clone(),
-                    },
-                );
+                self.worker
+                    .answer(queued.id, LiveCommandState::Accepted { result: result.clone() });
                 self.accepted.push_back((queued.id, result));
                 Ok(())
             }
@@ -301,12 +288,8 @@ impl Connection<'_> {
             }
             AudioLiveOutcome::Snapshot { .. } => {
                 let reason = "The service answered an edit with an inspection.".to_owned();
-                self.worker.answer(
-                    queued.id,
-                    LiveCommandState::Lost {
-                        reason: reason.clone(),
-                    },
-                );
+                self.worker
+                    .answer(queued.id, LiveCommandState::Lost { reason: reason.clone() });
                 Err(Ended::Lost(reason))
             }
         }
@@ -329,9 +312,7 @@ impl Connection<'_> {
         wire.read(&mut header)?;
         let length = u32::from_le_bytes(header) as usize;
         if length > MAX_RESPONSE_BYTES {
-            return Err(Ended::Lost(format!(
-                "The service sent a response of {length} bytes."
-            )));
+            return Err(Ended::Lost(format!("The service sent a response of {length} bytes.")));
         }
         let mut payload = vec![0; length];
         wire.read(&mut payload)?;
@@ -345,9 +326,7 @@ impl Connection<'_> {
             )));
         }
         if stalled {
-            self.worker.status(LiveStatus::Connected {
-                runtime: self.runtime,
-            });
+            self.worker.status(LiveStatus::Connected { runtime: self.runtime });
         }
         Ok(response)
     }

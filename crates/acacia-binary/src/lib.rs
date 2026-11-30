@@ -33,9 +33,5 @@ pub enum BinaryError {
     Serialize(String),
     /// A length or count is too large for the prefix that stores it.
     #[error("binary io: {what} length {len} exceeds {max}")]
-    Length {
-        what: &'static str,
-        len: usize,
-        max: u32,
-    },
+    Length { what: &'static str, len: usize, max: u32 },
 }

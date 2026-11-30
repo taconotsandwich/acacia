@@ -52,22 +52,13 @@ fn default_samples(
 }
 
 fn generic_matrices(records: &[InstanceData], config: Config, phase: &str) {
-    let wall = Mat4::from_scale_rotation_translation(
-        Vec3::new(40.0, 40.0, 1.0),
-        Quat::IDENTITY,
-        Vec3::new(0.0, 0.0, -0.5),
-    )
-    .to_cols_array_2d();
-    let generic = Mat4::from_scale_rotation_translation(
-        Vec3::new(0.5, 0.5, 0.125),
-        Quat::IDENTITY,
-        Vec3::new(0.75, 0.0, 0.5),
-    )
-    .to_cols_array_2d();
-    let actual = records
-        .iter()
-        .map(|record| record.model_matrix)
-        .collect::<Vec<_>>();
+    let wall =
+        Mat4::from_scale_rotation_translation(Vec3::new(40.0, 40.0, 1.0), Quat::IDENTITY, Vec3::new(0.0, 0.0, -0.5))
+            .to_cols_array_2d();
+    let generic =
+        Mat4::from_scale_rotation_translation(Vec3::new(0.5, 0.5, 0.125), Quat::IDENTITY, Vec3::new(0.75, 0.0, 0.5))
+            .to_cols_array_2d();
+    let actual = records.iter().map(|record| record.model_matrix).collect::<Vec<_>>();
     for expected in [wall, generic] {
         assert!(
             actual.contains(&expected),
@@ -146,13 +137,8 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         assert_eq!(cameras.len(), 1);
         let camera = cameras[0];
         camera_type(&mut scene, camera, CameraRenderType::Overlay);
-        let (baseline, generic_baseline, baseline_records) =
-            default_samples(&mut scene, gpu, &instances);
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        let (baseline, generic_baseline, baseline_records) = default_samples(&mut scene, gpu, &instances);
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         assert!(
             baseline.y > 0.5 && baseline.x < 0.01 && baseline.z < 0.01,
             "{config}: real GPU-driven retained-default positive: {baseline:?}"
@@ -177,13 +163,8 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         foreground_color(&mut scene, material, Vec3::X);
         generic_color(&mut scene, generic_material, Vec3::new(1.0, 0.0, 1.0));
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
-        let (captured_default, captured_generic, captured_records) =
-            default_samples(&mut scene, gpu, &instances);
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        let (captured_default, captured_generic, captured_records) = default_samples(&mut scene, gpu, &instances);
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         let routed_after_capture = routed_default(&mut scene, visible);
 
         // Save actual default pixels/storage before proving this capture published.
@@ -194,11 +175,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         );
         reflective_receiver(&mut scene, camera);
         let published = center(&mut scene);
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         assert!(
             published.z > 1.0 && published.x < 0.01 && published.y < 0.01,
             "{config}: actual capture publication behind the GPU-driven foreground: {published:?}"
@@ -220,11 +197,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         );
 
         camera_type(&mut scene, camera, CameraRenderType::Overlay);
-        assert!(
-            scene
-                .world_mut()
-                .set_component_enabled::<MeshRenderer3D>(visible, true)
-        );
+        assert!(scene.world_mut().set_component_enabled::<MeshRenderer3D>(visible, true));
         let (red, _, _) = default_samples(&mut scene, gpu, &instances);
         unchanged(
             red,
@@ -238,13 +211,8 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
             .resource_mut::<RenderPipeline>()
             .add_feature(Box::new(CaptureError));
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
-        let (failed_default, failed_generic, failed_records) =
-            default_samples(&mut scene, gpu, &instances);
-        let error = scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap_err();
+        let (failed_default, failed_generic, failed_records) = default_samples(&mut scene, gpu, &instances);
+        let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
         assert!(
             error.contains("li26_capture_orphan"),
             "{config}: reached recoverable capture error: {error}"
@@ -272,8 +240,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         );
         foreground_color(&mut scene, material, Vec3::new(0.0, 1.0, 1.0));
         generic_color(&mut scene, generic_material, Vec3::Y);
-        let (recovered, recovered_generic, recovered_records) =
-            default_samples(&mut scene, gpu, &instances);
+        let (recovered, recovered_generic, recovered_records) = default_samples(&mut scene, gpu, &instances);
         unchanged(
             recovered,
             Vec3::new(0.0, 1.0, 1.0) * baseline.y,
@@ -285,11 +252,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
             Vec3::Y * generic_baseline.z,
             "next ordinary frame freshly draws green generic receiver",
         );
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         assert!(routed_default(&mut scene, visible));
     }
 }

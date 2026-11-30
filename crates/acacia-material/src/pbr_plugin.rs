@@ -28,18 +28,12 @@ impl Plugin for PbrPlugin {
             .add_exclusive_system(Phase::PreRender, crate::reflections::prepare);
         app.schedule
             .add_exclusive_system(Phase::PreRender, crate::baked_indirect::prepare);
-        if let Some(pipeline) = app
-            .world
-            .get_resource_mut::<acacia_render::RenderPipeline>()
-        {
-            let index = pipeline
-                .feature_index("acacia::light_clusters")
-                .unwrap_or(0);
+        if let Some(pipeline) = app.world.get_resource_mut::<acacia_render::RenderPipeline>() {
+            let index = pipeline.feature_index("acacia::light_clusters").unwrap_or(0);
             pipeline.insert_feature(index, Box::new(crate::ReflectionProbesFeature));
         }
         app.add_resource(SkyboxLoadState::default());
-        app.schedule
-            .add_exclusive_system(Phase::PreRender, load_skybox_cubemap);
+        app.schedule.add_exclusive_system(Phase::PreRender, load_skybox_cubemap);
     }
 }
 

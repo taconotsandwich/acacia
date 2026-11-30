@@ -25,10 +25,7 @@ fn new_storage_has_no_backend_resources_or_slots() {
 #[test]
 fn slot_operations_before_allocation_are_safe() {
     let mut storage = TerrainGpuStorage::new();
-    assert_eq!(
-        storage.assign_slot(UVec2::ZERO).unwrap_err(),
-        SlotError::NotAllocated
-    );
+    assert_eq!(storage.assign_slot(UVec2::ZERO).unwrap_err(), SlotError::NotAllocated);
     assert_eq!(storage.release_slot(UVec2::ZERO), None);
 }
 

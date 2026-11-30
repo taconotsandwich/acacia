@@ -4,15 +4,15 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::{
-    AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ManifestOutput, Sha256Digest,
-    hash::hash_reader, hash_bytes,
+    AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ManifestOutput, Sha256Digest, hash::hash_reader,
+    hash_bytes,
 };
 
 use super::ProjectImportStore;
 use super::layout::{
-    GENERATION_FILE, GENERATIONS_DIR, HEAD_FILE, LOCK_FILE, MANIFESTS_DIR, OBJECTS_DIR,
-    REGISTRY_FILE, SHA256_DIR, STAGING_DIR, StoreLayout, WRITE_FENCE_MARKER_FILE,
-    is_ignorable_os_metadata, object_path, optional_metadata, require_directory, require_file,
+    GENERATION_FILE, GENERATIONS_DIR, HEAD_FILE, LOCK_FILE, MANIFESTS_DIR, OBJECTS_DIR, REGISTRY_FILE, SHA256_DIR,
+    STAGING_DIR, StoreLayout, WRITE_FENCE_MARKER_FILE, is_ignorable_os_metadata, object_path, optional_metadata,
+    require_directory, require_file,
 };
 use super::schema::{GenerationFile, HeadFile};
 use super::secure_fs::{FileAccess, open_confined_regular_file};
@@ -47,9 +47,7 @@ pub(super) fn load_exact(
 /// tree that turns out to be. Only an absent live HEAD hands over: a live store
 /// that exists and is malformed fails here rather than letting a stale baseline
 /// stand in for it.
-fn resolve_current(
-    layout: &StoreLayout,
-) -> Result<(StoreLayout, Option<HeadFile>), AssetRegistryError> {
+fn resolve_current(layout: &StoreLayout) -> Result<(StoreLayout, Option<HeadFile>), AssetRegistryError> {
     if let Some(head) = load_head(layout)? {
         return Ok((layout.clone(), Some(head)));
     }
@@ -65,8 +63,7 @@ pub(super) fn baseline_selects(
     layout: &StoreLayout,
     generation_sha256: &Sha256Digest,
 ) -> Result<bool, AssetRegistryError> {
-    Ok(load_head(&layout.baseline())?
-        .is_some_and(|head| &head.generation_sha256 == generation_sha256))
+    Ok(load_head(&layout.baseline())?.is_some_and(|head| &head.generation_sha256 == generation_sha256))
 }
 
 /// The HEAD a store root selects, or `None` when the root or its HEAD is absent.
@@ -145,10 +142,7 @@ pub(super) fn load_generation(
         .iter()
         .map(|entry| format!("{}.toml", entry.target_key))
         .collect::<Vec<_>>();
-    let expected_refs = expected_files
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>();
+    let expected_refs = expected_files.iter().map(String::as_str).collect::<Vec<_>>();
     require_exact_entries(&manifest_dir, &expected_refs, "project import manifests")?;
 
     let mut manifests = BTreeMap::new();
@@ -192,10 +186,7 @@ pub(super) fn load_generation(
     ))
 }
 
-pub(super) fn validated_output_path(
-    root: &Path,
-    output: &ManifestOutput,
-) -> Result<PathBuf, AssetRegistryError> {
+pub(super) fn validated_output_path(root: &Path, output: &ManifestOutput) -> Result<PathBuf, AssetRegistryError> {
     let path = validate_output_reference(root, output)?;
     let file = open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
     if hash_reader(file)? != output.object_sha256 {
@@ -207,10 +198,7 @@ pub(super) fn validated_output_path(
     Ok(path)
 }
 
-pub(super) fn output_is_valid(
-    root: &Path,
-    output: &ManifestOutput,
-) -> Result<bool, AssetRegistryError> {
+pub(super) fn output_is_valid(root: &Path, output: &ManifestOutput) -> Result<bool, AssetRegistryError> {
     let path = validate_output_reference(root, output)?;
     match std::fs::symlink_metadata(&path) {
         Ok(metadata) if metadata.file_type().is_file() => {}
@@ -227,10 +215,7 @@ pub(super) fn output_is_valid(
     Ok(hash_reader(file)? == output.object_sha256)
 }
 
-pub(super) fn record_outputs_are_valid(
-    root: &Path,
-    record: &ImportRecord,
-) -> Result<bool, AssetRegistryError> {
+pub(super) fn record_outputs_are_valid(root: &Path, record: &ImportRecord) -> Result<bool, AssetRegistryError> {
     if record.outputs.is_empty() {
         return Ok(false);
     }
@@ -243,22 +228,15 @@ pub(super) fn record_outputs_are_valid(
     Ok(valid)
 }
 
-pub(super) fn validate_output_reference(
-    root: &Path,
-    output: &ManifestOutput,
-) -> Result<PathBuf, AssetRegistryError> {
+pub(super) fn validate_output_reference(root: &Path, output: &ManifestOutput) -> Result<PathBuf, AssetRegistryError> {
     let path = object_path(root, &output.object_sha256);
     validate_existing_components(root, &path)?;
     Ok(path)
 }
 
-pub(super) fn read_output_bytes(
-    root: &Path,
-    output: &ManifestOutput,
-) -> Result<Vec<u8>, AssetRegistryError> {
+pub(super) fn read_output_bytes(root: &Path, output: &ManifestOutput) -> Result<Vec<u8>, AssetRegistryError> {
     let path = validate_output_reference(root, output)?;
-    let mut file =
-        open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
+    let mut file = open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     if hash_bytes(&bytes) != output.object_sha256 {
@@ -358,11 +336,7 @@ fn validate_objects_entries(layout: &StoreLayout) -> Result<(), AssetRegistryErr
     Ok(())
 }
 
-fn require_exact_entries(
-    directory: &Path,
-    expected: &[&str],
-    name: &str,
-) -> Result<(), AssetRegistryError> {
+fn require_exact_entries(directory: &Path, expected: &[&str], name: &str) -> Result<(), AssetRegistryError> {
     let expected = expected
         .iter()
         .map(|value| OsString::from(*value))

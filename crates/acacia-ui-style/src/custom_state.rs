@@ -50,8 +50,7 @@ impl CustomStates {
     }
 }
 
-static CUSTOM_STATES: LazyLock<RwLock<CustomStates>> =
-    LazyLock::new(|| RwLock::new(CustomStates::default()));
+static CUSTOM_STATES: LazyLock<RwLock<CustomStates>> = LazyLock::new(|| RwLock::new(CustomStates::default()));
 
 /// The identifier `name` is known by, assigning one the first time the name is
 /// seen.
@@ -77,10 +76,7 @@ pub fn intern_custom_state(name: &str) -> UiStateId {
 /// selector mentions and no surface has set answers `None` instead of growing
 /// the store.
 pub fn custom_state_id(name: &str) -> Option<UiStateId> {
-    CUSTOM_STATES
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .id(name)
+    CUSTOM_STATES.read().unwrap_or_else(PoisonError::into_inner).id(name)
 }
 
 /// The name `state` was interned under, or `None` when it names no state.

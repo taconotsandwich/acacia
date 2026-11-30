@@ -5,9 +5,8 @@ use acacia_net::core::codec::{encode_bounded_into_str, take_bounded_str};
 use acacia_net::replication::NetworkEntityId;
 use acacia_net::rpc::generated::method_id;
 use acacia_net::rpc::wire::{
-    Color, Color32, EntityRef, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, Rect, RectInt,
-    RecursionGuard, WireShape, decode_with_entities, encode_with_entities, rpc_signature_id,
-    rpc_signature_text,
+    Color, Color32, EntityRef, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, Rect, RectInt, RecursionGuard,
+    WireShape, decode_with_entities, encode_with_entities, rpc_signature_id, rpc_signature_text,
 };
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
@@ -94,10 +93,7 @@ fn derived_signatures_name_the_c_sharp_layout() {
         "Mood:enum<Calm=1,Sleepy=2,Angry=4>,Label:string,",
         "Path:seq<struct<Value:i32,Children:seq<back<0>>>>>",
     );
-    assert_eq!(
-        rpc(&[shape::<Order>()]),
-        (ORDER.to_owned(), method_id(ORDER))
-    );
+    assert_eq!(rpc(&[shape::<Order>()]), (ORDER.to_owned(), method_id(ORDER)));
 }
 
 #[test]
@@ -222,10 +218,7 @@ fn the_recursion_error_names_the_type() {
         .map(|_| RecursionGuard::enter("game::Node").unwrap())
         .collect();
     let error = RecursionGuard::enter("game::Node").err().unwrap();
-    assert_eq!(
-        error.to_string(),
-        "'game::Node' nests deeper than 64 levels"
-    );
+    assert_eq!(error.to_string(), "'game::Node' nests deeper than 64 levels");
     drop(guards);
     assert!(RecursionGuard::enter("game::Node").is_ok());
 }
@@ -233,10 +226,7 @@ fn the_recursion_error_names_the_type() {
 #[test]
 fn flags_name_and_encode_the_c_sharp_flags_enum() {
     const ACCESS: &str = "acacia.rpc:flags<None=0,Read=1,Write=2,All=3,Shared=128>";
-    assert_eq!(
-        rpc(&[shape::<Flags<Access>>()]),
-        (ACCESS.to_owned(), method_id(ACCESS))
-    );
+    assert_eq!(rpc(&[shape::<Flags<Access>>()]), (ACCESS.to_owned(), method_id(ACCESS)));
 
     let rights = Access::Read | Access::Shared;
     assert!(rights.contains(Access::Read) && rights.contains(Access::Shared));
@@ -311,10 +301,7 @@ fn structs_that_hold_each_other_encode_as_the_c_sharp_codec_does() {
     expected.extend(b"twig");
     expected.extend([1, 0, 0]);
     assert_eq!(bytes, expected);
-    assert_eq!(
-        take_bounded_str::<Branch>(&mut bytes.as_slice()).unwrap(),
-        trunk
-    );
+    assert_eq!(take_bounded_str::<Branch>(&mut bytes.as_slice()).unwrap(), trunk);
 }
 
 /// `count` branches, each but the last with one leaf that holds the next.
@@ -420,10 +407,7 @@ fn a_struct_that_holds_itself_twice_names_both_repeats() {
     let mut bytes = Vec::new();
     encode_bounded_into_str(&fork, &mut bytes).unwrap();
     assert_eq!(bytes, [1, 0, 0, 0]);
-    assert_eq!(
-        take_bounded_str::<Fork>(&mut bytes.as_slice()).unwrap(),
-        fork
-    );
+    assert_eq!(take_bounded_str::<Fork>(&mut bytes.as_slice()).unwrap(), fork);
 }
 
 /// A user type that shares glam's name.
@@ -467,10 +451,7 @@ fn a_user_type_named_like_an_engine_type_names_its_own_layout() {
         .iter()
         .find(|method| method.id == method_id("Game.Plotter::Plot"))
         .unwrap();
-    assert_eq!(
-        plot.signature,
-        method_id("acacia.rpc:struct<X:i32>,vector2")
-    );
+    assert_eq!(plot.signature, method_id("acacia.rpc:struct<X:i32>,vector2"));
     let mut bytes = Vec::new();
     encode_bounded_into_str(
         &user::Plot {

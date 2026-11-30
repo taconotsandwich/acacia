@@ -61,11 +61,7 @@ impl MemoryEvidenceStore {
     }
 
     pub fn snapshot(&self) -> BTreeMap<PathBuf, Vec<u8>> {
-        self.0
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .files
-            .clone()
+        self.0.lock().unwrap_or_else(|error| error.into_inner()).files.clone()
     }
 }
 
@@ -86,14 +82,8 @@ impl EvidenceStore for MemoryEvidenceStore {
         if state.directories.contains(&path) {
             return Err(invalid("evidence path is a directory"));
         }
-        if !path
-            .parent()
-            .is_some_and(|parent| state.directories.contains(parent))
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "evidence parent not found",
-            ));
+        if !path.parent().is_some_and(|parent| state.directories.contains(parent)) {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "evidence parent not found"));
         }
         state.files.insert(path, bytes.to_vec());
         Ok(())
@@ -110,15 +100,10 @@ impl EvidenceStore for MemoryEvidenceStore {
     fn create_dir_all(&self, path: &Path) -> io::Result<()> {
         let path = absolute(path)?;
         let mut state = self.0.lock().unwrap_or_else(|error| error.into_inner());
-        if path
-            .ancestors()
-            .any(|parent| state.files.contains_key(parent))
-        {
+        if path.ancestors().any(|parent| state.files.contains_key(parent)) {
             return Err(invalid("evidence parent is a file"));
         }
-        state
-            .directories
-            .extend(path.ancestors().map(Path::to_owned));
+        state.directories.extend(path.ancestors().map(Path::to_owned));
         Ok(())
     }
 
@@ -127,10 +112,7 @@ impl EvidenceStore for MemoryEvidenceStore {
         if self.exists(&path) {
             Ok(path)
         } else {
-            Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "evidence path not found",
-            ))
+            Err(io::Error::new(io::ErrorKind::NotFound, "evidence path not found"))
         }
     }
 

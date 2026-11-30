@@ -35,18 +35,12 @@ fn disabled_and_invalid_overrides_preserve_valid_medium_semantics() {
         at_point(&world(disabled.clone(), 0.49), &base, Vec3::ZERO, u32::MAX),
         Some(base.clone())
     );
-    assert_eq!(
-        at_point(&world(disabled, 0.5), &base, Vec3::ZERO, u32::MAX),
-        None
-    );
+    assert_eq!(at_point(&world(disabled, 0.5), &base, Vec3::ZERO, u32::MAX), None);
     let invalid = AtmosphereOverride {
         haze: ZoneValue::set(-1.0),
         ..Default::default()
     };
-    assert_eq!(
-        at_point(&world(invalid, 1.0), &base, Vec3::ZERO, u32::MAX),
-        Some(base)
-    );
+    assert_eq!(at_point(&world(invalid, 1.0), &base, Vec3::ZERO, u32::MAX), Some(base));
 }
 
 #[cfg(feature = "authoring")]
@@ -79,22 +73,13 @@ fn registered_profile_roundtrips_and_blends_authored_atmosphere_fields() {
     assert_eq!(loaded.to_value().unwrap(), document);
     let base = Atmosphere::default();
     let blended = at_point(&world(value.clone(), 0.5), &base, Vec3::ZERO, u32::MAX).unwrap();
-    assert_eq!(
-        blended.sea_level,
-        base.sea_level * 0.5 + value.sea_level.value * 0.5
-    );
+    assert_eq!(blended.sea_level, base.sea_level * 0.5 + value.sea_level.value * 0.5);
     assert_eq!(
         blended.planet_radius,
         base.planet_radius * 0.5 + value.planet_radius.value * 0.5
     );
-    assert_eq!(
-        blended.thickness,
-        base.thickness * 0.5 + value.thickness.value * 0.5
-    );
-    assert_eq!(
-        blended.rayleigh,
-        base.rayleigh * 0.5 + value.rayleigh.value * 0.5
-    );
+    assert_eq!(blended.thickness, base.thickness * 0.5 + value.thickness.value * 0.5);
+    assert_eq!(blended.rayleigh, base.rayleigh * 0.5 + value.rayleigh.value * 0.5);
     assert_eq!(blended.mie, base.mie * 0.5 + value.mie.value * 0.5);
     assert_eq!(blended.ozone, base.ozone * 0.5 + value.ozone.value * 0.5);
     assert_eq!(blended.haze, base.haze * 0.5 + value.haze.value * 0.5);

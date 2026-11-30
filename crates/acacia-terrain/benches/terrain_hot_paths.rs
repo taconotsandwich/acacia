@@ -1,8 +1,8 @@
 use acacia_benchmark_support::criterion_case;
 use acacia_terrain::tile_loader::{decode_tile, encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, TileData, TileSampleData, compute_clipmap_state,
-    sample_height_bilinear, try_sample_height_with_holes, try_sample_terrain_height_world_xz,
+    HeightmapFormat, HoleMask, TileData, TileSampleData, compute_clipmap_state, sample_height_bilinear,
+    try_sample_height_with_holes, try_sample_terrain_height_world_xz,
 };
 use criterion::{Criterion, criterion_main};
 use glam::{UVec2, Vec2};
@@ -12,9 +12,7 @@ use std::sync::OnceLock;
 static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
 
 fn sample_seed() -> u64 {
-    *SAMPLE_SEED
-        .get()
-        .expect("benchmark sample seed is initialized")
+    *SAMPLE_SEED.get().expect("benchmark sample seed is initialized")
 }
 
 fn build_heightmap(resolution: u32) -> Vec<u8> {
@@ -65,9 +63,7 @@ fn bench_try_sample_height_with_holes(c: &mut Criterion<acacia_benchmark_support
     });
 }
 
-fn bench_try_sample_terrain_height_world_xz(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-) {
+fn bench_try_sample_terrain_height_world_xz(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let resolution = 513;
     let heightmap = build_heightmap(resolution);
     let mask = HoleMask::new(resolution);
@@ -97,12 +93,7 @@ fn bench_compute_clipmap_state(c: &mut Criterion<acacia_benchmark_support::Instr
     let offset = (sample_seed() % 101) as f32;
     criterion_case!(c, "terrain.compute-clipmap.6-levels", |b| {
         b.iter(|| {
-            let state = compute_clipmap_state(
-                black_box(Vec2::new(1234.5 + offset, -678.9 - offset)),
-                6,
-                64,
-                1.0,
-            );
+            let state = compute_clipmap_state(black_box(Vec2::new(1234.5 + offset, -678.9 - offset)), 6, 64, 1.0);
             black_box(state)
         })
     });

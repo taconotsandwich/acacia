@@ -1,7 +1,4 @@
-use crate::{
-    BindGroupLayoutDescriptor, BindingType, BufferBindingType, GraphicsCapabilities, RhiResult,
-    ShaderStages,
-};
+use crate::{BindGroupLayoutDescriptor, BindingType, BufferBindingType, GraphicsCapabilities, RhiResult, ShaderStages};
 
 use super::super::common::limit;
 
@@ -112,13 +109,9 @@ pub fn validate_stage_binding_limits(
 }
 
 fn add_stages(destination: &mut [u64; 3], visibility: ShaderStages, count: u64) {
-    for (index, stage) in [
-        ShaderStages::VERTEX,
-        ShaderStages::FRAGMENT,
-        ShaderStages::COMPUTE,
-    ]
-    .into_iter()
-    .enumerate()
+    for (index, stage) in [ShaderStages::VERTEX, ShaderStages::FRAGMENT, ShaderStages::COMPUTE]
+        .into_iter()
+        .enumerate()
     {
         if visibility.contains(stage) {
             destination[index] = destination[index].saturating_add(count);

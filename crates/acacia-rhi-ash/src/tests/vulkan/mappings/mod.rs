@@ -14,10 +14,7 @@ fn buffer_usages_include_internal_readback_destination_capability() {
             | vk::BufferUsageFlags::STORAGE_BUFFER
             | vk::BufferUsageFlags::INDIRECT_BUFFER
     );
-    assert_eq!(
-        buffer_usage(BufferUsages::MAP_READ),
-        vk::BufferUsageFlags::TRANSFER_DST
-    );
+    assert_eq!(buffer_usage(BufferUsages::MAP_READ), vk::BufferUsageFlags::TRANSFER_DST);
 }
 
 #[test]
@@ -44,19 +41,14 @@ fn texture_usages_choose_the_attachment_class() {
             | vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT
     );
     assert!(
-        image_usage(
-            TextureUsages::RENDER_ATTACHMENT,
-            TextureFormat::Rgba8Unorm,
-            true
-        )
-        .contains(vk::ImageUsageFlags::TRANSIENT_ATTACHMENT)
+        image_usage(TextureUsages::RENDER_ATTACHMENT, TextureFormat::Rgba8Unorm, true)
+            .contains(vk::ImageUsageFlags::TRANSIENT_ATTACHMENT)
     );
 }
 
 #[test]
 fn view_usage_is_view_capable_and_intersects_parent_with_format_support() {
-    let parent =
-        TextureUsages::COPY_SRC | TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT;
+    let parent = TextureUsages::COPY_SRC | TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT;
     let allowed = TextureUsages::COPY_SRC | TextureUsages::TEXTURE_BINDING;
 
     assert_eq!(
@@ -120,30 +112,18 @@ fn dimensions_samples_views_and_aspects_map_exhaustively() {
             vk::SampleCountFlags::TYPE_16,
         ]
     );
-    assert_eq!(
-        image_view_type(TextureViewDimension::D1),
-        vk::ImageViewType::TYPE_1D
-    );
-    assert_eq!(
-        image_view_type(TextureViewDimension::D2),
-        vk::ImageViewType::TYPE_2D
-    );
+    assert_eq!(image_view_type(TextureViewDimension::D1), vk::ImageViewType::TYPE_1D);
+    assert_eq!(image_view_type(TextureViewDimension::D2), vk::ImageViewType::TYPE_2D);
     assert_eq!(
         image_view_type(TextureViewDimension::D2Array),
         vk::ImageViewType::TYPE_2D_ARRAY
     );
-    assert_eq!(
-        image_view_type(TextureViewDimension::Cube),
-        vk::ImageViewType::CUBE
-    );
+    assert_eq!(image_view_type(TextureViewDimension::Cube), vk::ImageViewType::CUBE);
     assert_eq!(
         image_view_type(TextureViewDimension::CubeArray),
         vk::ImageViewType::CUBE_ARRAY
     );
-    assert_eq!(
-        image_view_type(TextureViewDimension::D3),
-        vk::ImageViewType::TYPE_3D
-    );
+    assert_eq!(image_view_type(TextureViewDimension::D3), vk::ImageViewType::TYPE_3D);
     assert_eq!(
         image_aspects(TextureFormat::Rgba8Unorm, TextureAspect::All),
         vk::ImageAspectFlags::COLOR
@@ -165,10 +145,7 @@ fn dimensions_samples_views_and_aspects_map_exhaustively() {
         vk::ImageAspectFlags::DEPTH
     );
     assert_eq!(
-        image_aspects(
-            TextureFormat::Depth24PlusStencil8,
-            TextureAspect::StencilOnly
-        ),
+        image_aspects(TextureFormat::Depth24PlusStencil8, TextureAspect::StencilOnly),
         vk::ImageAspectFlags::STENCIL
     );
 }
@@ -202,10 +179,7 @@ fn sampler_enums_map_exhaustively() {
         address_mode(AddressMode::ClampToEdge),
         vk::SamplerAddressMode::CLAMP_TO_EDGE
     );
-    assert_eq!(
-        address_mode(AddressMode::Repeat),
-        vk::SamplerAddressMode::REPEAT
-    );
+    assert_eq!(address_mode(AddressMode::Repeat), vk::SamplerAddressMode::REPEAT);
     assert_eq!(
         address_mode(AddressMode::MirrorRepeat),
         vk::SamplerAddressMode::MIRRORED_REPEAT
@@ -216,14 +190,8 @@ fn sampler_enums_map_exhaustively() {
     );
     assert_eq!(filter(FilterMode::Nearest), vk::Filter::NEAREST);
     assert_eq!(filter(FilterMode::Linear), vk::Filter::LINEAR);
-    assert_eq!(
-        mipmap_mode(MipmapFilterMode::Nearest),
-        vk::SamplerMipmapMode::NEAREST
-    );
-    assert_eq!(
-        mipmap_mode(MipmapFilterMode::Linear),
-        vk::SamplerMipmapMode::LINEAR
-    );
+    assert_eq!(mipmap_mode(MipmapFilterMode::Nearest), vk::SamplerMipmapMode::NEAREST);
+    assert_eq!(mipmap_mode(MipmapFilterMode::Linear), vk::SamplerMipmapMode::LINEAR);
     let comparisons = [
         (CompareFunction::Never, vk::CompareOp::NEVER),
         (CompareFunction::Less, vk::CompareOp::LESS),
@@ -231,10 +199,7 @@ fn sampler_enums_map_exhaustively() {
         (CompareFunction::LessEqual, vk::CompareOp::LESS_OR_EQUAL),
         (CompareFunction::Greater, vk::CompareOp::GREATER),
         (CompareFunction::NotEqual, vk::CompareOp::NOT_EQUAL),
-        (
-            CompareFunction::GreaterEqual,
-            vk::CompareOp::GREATER_OR_EQUAL,
-        ),
+        (CompareFunction::GreaterEqual, vk::CompareOp::GREATER_OR_EQUAL),
         (CompareFunction::Always, vk::CompareOp::ALWAYS),
     ];
     for (rhi, vulkan) in comparisons {

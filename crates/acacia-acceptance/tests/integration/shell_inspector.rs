@@ -16,11 +16,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
-    frames.drive_pointer(
-        PRIMARY_WINDOW_ID,
-        position,
-        if pressed { &["LeftButton"] } else { &[] },
-    );
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
 }
 
@@ -52,11 +48,9 @@ fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementId {
 fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle(popup).unwrap())
-            .unwrap(),
-    )
+    document
+        .view()
+        .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
 }
 
 fn panel(thread: &SessionThread) -> InspectorPanel {
@@ -96,10 +90,7 @@ fn center(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32;
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 fn menu_point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
@@ -114,19 +105,11 @@ fn menu_point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<
         })
         .unwrap_or(element);
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 /// The inspector row of `kind`, scrolled into view.
-fn shown_row(
-    app: &mut App,
-    thread: &SessionThread,
-    entity: acacia_core::Entity,
-    kind: &str,
-) -> InspectorRow {
+fn shown_row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, kind: &str) -> InspectorRow {
     let rows = panel(thread).rows;
     let index = rows.iter().position(|row| row.editor_kind == kind).unwrap();
     scroll(app, entity, index as f32 * 26.0);
@@ -191,11 +174,8 @@ fn a_fieldless_component_shows_its_header_alone() {
         .handle()
         .with_session(|session| {
             assert!(session.new_world(None).is_success());
-            let (result, _) = session.create_node_with_preset(
-                "Sorted",
-                &["YSort"],
-                acacia_editor::state::NodeDimension::D2,
-            );
+            let (result, _) =
+                session.create_node_with_preset("Sorted", &["YSort"], acacia_editor::state::NodeDimension::D2);
             assert!(result.is_success());
         })
         .unwrap();
@@ -208,10 +188,7 @@ fn a_fieldless_component_shows_its_header_alone() {
             .map(|row| row.editor_kind.as_str())
             .collect();
         assert_eq!(kinds, ["section-header"], "the Y Sort section's rows");
-        let index = rows
-            .iter()
-            .position(|row| row.component == "YSort")
-            .unwrap();
+        let index = rows.iter().position(|row| row.component == "YSort").unwrap();
         (index, rows[index].clone())
     };
     let (index, row) = header(&thread);
@@ -232,12 +209,7 @@ fn a_fieldless_component_shows_its_header_alone() {
         Some("inspector-remove-component"),
     );
     click_at(&mut app, remove);
-    assert!(
-        !panel(&thread)
-            .rows
-            .iter()
-            .any(|row| row.component == "YSort")
-    );
+    assert!(!panel(&thread).rows.iter().any(|row| row.component == "YSort"));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

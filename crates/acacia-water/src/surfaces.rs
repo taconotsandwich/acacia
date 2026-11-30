@@ -45,16 +45,8 @@ impl WaterSurfaces {
         self.placed
             .iter()
             .filter(|surface| surface.authored.covers(surface.offset(position)))
-            .map(|surface| {
-                surface
-                    .waves
-                    .sample(surface.origin.y, surface.offset(position))
-            })
-            .min_by(|a, b| {
-                (a.height - position.y)
-                    .abs()
-                    .total_cmp(&(b.height - position.y).abs())
-            })
+            .map(|surface| surface.waves.sample(surface.origin.y, surface.offset(position)))
+            .min_by(|a, b| (a.height - position.y).abs().total_cmp(&(b.height - position.y).abs()))
     }
 
     /// The moment the waves stand at, s on the fixed clock.
@@ -77,25 +69,15 @@ impl WaterSurfaces {
     ///
     /// A surface that still raises the waves it raised before keeps them,
     /// so moving a surface or editing its optics does not draw its sea anew.
-    pub fn place<'a>(
-        &mut self,
-        surfaces: impl IntoIterator<Item = (Entity, &'a WaterSurface, Vec3)>,
-        time: f64,
-    ) {
+    pub fn place<'a>(&mut self, surfaces: impl IntoIterator<Item = (Entity, &'a WaterSurface, Vec3)>, time: f64) {
         let mut previous = std::mem::take(&mut self.placed);
         for (entity, authored, origin) in surfaces {
             let kept = previous
                 .iter()
-                .position(|placed| {
-                    placed.entity == entity && placed.authored.raises_the_same_waves_as(authored)
-                })
+                .position(|placed| placed.entity == entity && placed.authored.raises_the_same_waves_as(authored))
                 .map(|index| previous.swap_remove(index).waves);
             let mut waves = kept.unwrap_or_else(|| {
-                SurfaceWaves::new(
-                    &authored.spectrum(),
-                    authored.choppiness,
-                    u64::from(authored.seed),
-                )
+                SurfaceWaves::new(&authored.spectrum(), authored.choppiness, u64::from(authored.seed))
             });
             waves.advance_to(time);
             self.placed.push(PlacedSurface {

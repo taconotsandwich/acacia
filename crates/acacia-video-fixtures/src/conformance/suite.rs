@@ -5,14 +5,13 @@ use std::sync::Arc;
 
 use acacia_video::decode::registry::{DeclineReason, Unsupported, parse_forced_backend};
 use acacia_video::{
-    BackendId, BackendPolicy, BackendRegistry, DecodeOptions, DecodeRequest, DisplayGeometry,
-    SelectionError, VideoDecoder, VideoFrame, VideoSource,
+    BackendId, BackendPolicy, BackendRegistry, DecodeOptions, DecodeRequest, DisplayGeometry, SelectionError,
+    VideoDecoder, VideoFrame, VideoSource,
 };
 
 use super::reference::{self, ReferenceFrame};
 use super::{
-    BackendTolerance, ConformanceFixture, ConformanceVerdict, Expectation, RAV1D_BACKEND_NAME,
-    ReferenceRecordError,
+    BackendTolerance, ConformanceFixture, ConformanceVerdict, Expectation, RAV1D_BACKEND_NAME, ReferenceRecordError,
 };
 
 /// Frames a single fixture may produce before the suite calls it unbounded.
@@ -52,10 +51,7 @@ impl BackendRun {
 
     /// How many fixtures supplied positive evidence.
     pub fn passed(&self) -> usize {
-        self.verdicts
-            .iter()
-            .filter(|verdict| verdict.passed())
-            .count()
+        self.verdicts.iter().filter(|verdict| verdict.passed()).count()
     }
 
     /// Rows that failed, which is what a caller must report before anything else.
@@ -143,10 +139,7 @@ pub struct ConformanceSuite<'a> {
 impl<'a> ConformanceSuite<'a> {
     /// Use `registry` for forced selection and `tolerances` for pixel verdicts.
     pub fn new(registry: &'a BackendRegistry, tolerances: &'a [BackendTolerance]) -> Self {
-        Self {
-            registry,
-            tolerances,
-        }
+        Self { registry, tolerances }
     }
 
     /// Judge one backend against one fixture through forced registry selection.
@@ -185,9 +178,7 @@ impl<'a> ConformanceSuite<'a> {
         };
         match &fixture.expectation {
             Expectation::Refusal => self.judge_refusal(fixture, backend, &mut *decoder),
-            Expectation::Reference(bytes) => {
-                self.judge_reference(fixture, backend, &mut *decoder, bytes)
-            }
+            Expectation::Reference(bytes) => self.judge_reference(fixture, backend, &mut *decoder, bytes),
         }
     }
 
@@ -229,11 +220,7 @@ impl<'a> ConformanceSuite<'a> {
         let expected = match reference::decode(stored) {
             Ok(reference) => reference,
             Err(reason) => {
-                return failed(
-                    fixture,
-                    Some(backend),
-                    format!("stored reference is invalid: {reason}"),
-                );
+                return failed(fixture, Some(backend), format!("stored reference is invalid: {reason}"));
             }
         };
         let actual = match drain(decoder) {
@@ -320,11 +307,7 @@ fn open_forced(
     fixture: &ConformanceFixture,
 ) -> Result<Box<dyn VideoDecoder>, OpenFailure> {
     let forced = registry.with_policy(BackendPolicy::default().force(backend));
-    match forced.open(
-        &fixture.request,
-        Arc::clone(&fixture.source),
-        DecodeOptions::default(),
-    ) {
+    match forced.open(&fixture.request, Arc::clone(&fixture.source), DecodeOptions::default()) {
         Ok((decoder, selection)) if selection.chosen == backend => Ok(decoder),
         Ok((_, selection)) => Err(OpenFailure::Declined(format!(
             "forced selection chose {}",
@@ -373,10 +356,7 @@ fn tolerance_for(backend: BackendId, tolerances: &[BackendTolerance]) -> Result<
         ));
     }
     if backend == BackendId::Av1Software && tolerance.max_sample_delta != 0 {
-        return Err(
-            "rav1d records the references, so it must reproduce them with zero tolerance"
-                .to_owned(),
-        );
+        return Err("rav1d records the references, so it must reproduce them with zero tolerance".to_owned());
     }
     Ok(tolerance.max_sample_delta)
 }
@@ -467,12 +447,7 @@ fn presentation_order(frames: &[VideoFrame]) -> Result<(), String> {
 }
 
 /// Compare one frame, returning the largest per-sample difference it showed.
-fn compare_frame(
-    actual: &VideoFrame,
-    expected: &ReferenceFrame,
-    index: usize,
-    tolerance: u8,
-) -> Result<u8, String> {
+fn compare_frame(actual: &VideoFrame, expected: &ReferenceFrame, index: usize, tolerance: u8) -> Result<u8, String> {
     if actual.pts.to_bits() != expected.pts.to_bits() {
         return Err(format!(
             "frame {index} presentation timestamp differed: expected {}, decoded {}",
@@ -517,27 +492,20 @@ fn compare_frame(
     Ok(measured)
 }
 
-fn compare_geometry(
-    actual: &VideoFrame,
-    expected: &ReferenceFrame,
-    index: usize,
-) -> Result<(), String> {
+fn compare_geometry(actual: &VideoFrame, expected: &ReferenceFrame, index: usize) -> Result<(), String> {
     if actual.geometry.rotation != expected.geometry.rotation {
         return Err(format!(
             "frame {index} rotation differed: expected {:?}, decoded {:?}",
             expected.geometry.rotation, actual.geometry.rotation
         ));
     }
-    if actual.geometry.pixel_aspect_ratio.to_bits()
-        != expected.geometry.pixel_aspect_ratio.to_bits()
-    {
+    if actual.geometry.pixel_aspect_ratio.to_bits() != expected.geometry.pixel_aspect_ratio.to_bits() {
         return Err(format!(
             "frame {index} pixel aspect ratio differed: expected {}, decoded {}",
             expected.geometry.pixel_aspect_ratio, actual.geometry.pixel_aspect_ratio
         ));
     }
-    if geometry_without_rotation_and_aspect(actual.geometry)
-        != geometry_without_rotation_and_aspect(expected.geometry)
+    if geometry_without_rotation_and_aspect(actual.geometry) != geometry_without_rotation_and_aspect(expected.geometry)
     {
         return Err(format!(
             "frame {index} display geometry differed: expected {:?}, decoded {:?}",
@@ -567,11 +535,7 @@ fn geometry_without_rotation_and_aspect(geometry: DisplayGeometry) -> (bool, [u3
     )
 }
 
-fn failed(
-    fixture: &ConformanceFixture,
-    backend: Option<BackendId>,
-    reason: String,
-) -> ConformanceVerdict {
+fn failed(fixture: &ConformanceFixture, backend: Option<BackendId>, reason: String) -> ConformanceVerdict {
     ConformanceVerdict::Failed {
         fixture: fixture.name.clone(),
         backend,

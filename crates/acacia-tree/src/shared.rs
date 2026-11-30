@@ -108,25 +108,17 @@ impl<T: TreeReference> TreeCodec for Shared<T> {
         Ok(identify(fields, id, type_name))
     }
 
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError> {
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError> {
         *self = Self::read_new(reader, value)?;
         Ok(())
     }
 
     fn read_new<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Self, TreeError> {
-        read_shared(reader, value)?.ok_or_else(|| {
-            TreeError::new("Expected an object, found none: only an Option reference may be empty.")
-        })
+        read_shared(reader, value)?
+            .ok_or_else(|| TreeError::new("Expected an object, found none: only an Option reference may be empty."))
     }
 
-    fn read_nullable<'a>(
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<Option<Self>, TreeError> {
+    fn read_nullable<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Option<Self>, TreeError> {
         if is_null(value) {
             Ok(None)
         } else {

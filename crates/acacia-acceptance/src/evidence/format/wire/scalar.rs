@@ -8,8 +8,8 @@ use acacia_validation::EvidenceDigest;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioReviewStatus,
+    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability, ScenarioReviewStatus,
 };
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -132,9 +132,7 @@ impl WireTarget {
     pub(super) fn validate(&self) -> Result<(), String> {
         let is_platform = self.environment == WireEnvironment::Platform;
         if is_platform != self.platform_target.is_some() {
-            return Err(
-                "platform target must be present exactly for the platform environment".to_owned(),
-            );
+            return Err("platform target must be present exactly for the platform environment".to_owned());
         }
         Ok(())
     }
@@ -250,9 +248,7 @@ impl From<ScenarioCapability> for WireCapability {
         match value {
             ScenarioCapability::Gpu => Self::Gpu,
             ScenarioCapability::UnixEditorHost => Self::UnixEditorHost,
-            ScenarioCapability::CompleteDescendantContainment => {
-                Self::CompleteDescendantContainment
-            }
+            ScenarioCapability::CompleteDescendantContainment => Self::CompleteDescendantContainment,
             ScenarioCapability::NativeFfi => Self::NativeFfi,
             ScenarioCapability::Dotnet => Self::Dotnet,
             ScenarioCapability::Nativeaot => Self::Nativeaot,
@@ -269,9 +265,7 @@ impl WireCapability {
         match self {
             Self::Gpu => ScenarioCapability::Gpu,
             Self::UnixEditorHost => ScenarioCapability::UnixEditorHost,
-            Self::CompleteDescendantContainment => {
-                ScenarioCapability::CompleteDescendantContainment
-            }
+            Self::CompleteDescendantContainment => ScenarioCapability::CompleteDescendantContainment,
             Self::NativeFfi => ScenarioCapability::NativeFfi,
             Self::Dotnet => ScenarioCapability::Dotnet,
             Self::Nativeaot => ScenarioCapability::Nativeaot,
@@ -310,17 +304,10 @@ impl WireDeclaredClock {
     }
 
     pub(super) fn validate(&self) -> Result<(), String> {
-        let Self::Fixed {
-            numerator,
-            denominator,
-        } = self
-        else {
+        let Self::Fixed { numerator, denominator } = self else {
             return Ok(());
         };
-        if *numerator == 0
-            || *denominator == 0
-            || greatest_common_divisor(*numerator, *denominator) != 1
-        {
+        if *numerator == 0 || *denominator == 0 || greatest_common_divisor(*numerator, *denominator) != 1 {
             return Err("fixed clock must be a positive reduced rational".to_owned());
         }
         Ok(())
@@ -328,12 +315,7 @@ impl WireDeclaredClock {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(
-    tag = "kind",
-    content = "seed",
-    rename_all = "kebab-case",
-    deny_unknown_fields
-)]
+#[serde(tag = "kind", content = "seed", rename_all = "kebab-case", deny_unknown_fields)]
 pub(super) enum WireDeclaredRandomness {
     None,
     Seed(u64),
@@ -393,10 +375,8 @@ impl WireBytes {
     }
 
     pub(super) fn validate(&self) -> Result<(), String> {
-        let bytes =
-            super::super::codec::decode_base64(&self.base64).map_err(|error| error.to_string())?;
-        let actual_length =
-            u64::try_from(bytes.len()).map_err(|_| "decoded byte length exceeds u64".to_owned())?;
+        let bytes = super::super::codec::decode_base64(&self.base64).map_err(|error| error.to_string())?;
+        let actual_length = u64::try_from(bytes.len()).map_err(|_| "decoded byte length exceeds u64".to_owned())?;
         if actual_length != self.byte_length {
             return Err(format!(
                 "declared byte length {} does not match decoded length {actual_length}",
@@ -410,27 +390,25 @@ impl WireBytes {
     }
 }
 
-pub(super) fn canonical_relative_path(
-    path: &Path,
-    field: &'static str,
-) -> Result<String, WireScalarError> {
+pub(super) fn canonical_relative_path(path: &Path, field: &'static str) -> Result<String, WireScalarError> {
     let components = path
         .components()
         .map(|component| match component {
-            Component::Normal(value) => value
-                .to_str()
-                .ok_or(WireScalarError::NonUtf8Path { field })
-                .and_then(|value| {
-                    if value.contains('\\') || value.contains(':') {
-                        Err(WireScalarError::NonCanonicalPath { field })
-                    } else {
-                        Ok(value.to_owned())
-                    }
-                }),
-            Component::Prefix(_)
-            | Component::RootDir
-            | Component::CurDir
-            | Component::ParentDir => Err(WireScalarError::NonCanonicalPath { field }),
+            Component::Normal(value) => {
+                value
+                    .to_str()
+                    .ok_or(WireScalarError::NonUtf8Path { field })
+                    .and_then(|value| {
+                        if value.contains('\\') || value.contains(':') {
+                            Err(WireScalarError::NonCanonicalPath { field })
+                        } else {
+                            Ok(value.to_owned())
+                        }
+                    })
+            }
+            Component::Prefix(_) | Component::RootDir | Component::CurDir | Component::ParentDir => {
+                Err(WireScalarError::NonCanonicalPath { field })
+            }
         })
         .collect::<Result<Vec<_>, _>>()?;
     if components.is_empty() {
@@ -459,10 +437,7 @@ impl fmt::Display for WireScalarError {
                 write!(formatter, "{field} path is not valid UTF-8")
             }
             Self::NonCanonicalPath { field } => {
-                write!(
-                    formatter,
-                    "{field} must be a nonempty canonical relative path"
-                )
+                write!(formatter, "{field} must be a nonempty canonical relative path")
             }
             Self::IntegerOverflow { field } => write!(formatter, "{field} does not fit in u64"),
         }

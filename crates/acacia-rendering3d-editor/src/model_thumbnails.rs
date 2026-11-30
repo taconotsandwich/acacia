@@ -41,14 +41,11 @@ pub fn frame_thumbnail_camera(min: [f32; 3], max: [f32; 3]) -> ThumbnailCameraFr
         radius = 0.5;
     }
 
-    let rotation =
-        Quat::from_rotation_y(THUMBNAIL_CAMERA_YAW) * Quat::from_rotation_x(THUMBNAIL_CAMERA_PITCH);
+    let rotation = Quat::from_rotation_y(THUMBNAIL_CAMERA_YAW) * Quat::from_rotation_x(THUMBNAIL_CAMERA_PITCH);
     let half_fov = (THUMBNAIL_CAMERA_FOV_DEG.to_radians() * 0.5).max(1e-3);
     // Fit the bounding sphere within the vertical FOV with a small margin, and
     // never let the eye sit on top of the model.
-    let distance = ((radius / half_fov.sin()) * 1.2)
-        .max(radius * 2.0 + 0.1)
-        .max(0.05);
+    let distance = ((radius / half_fov.sin()) * 1.2).max(radius * 2.0 + 0.1).max(0.05);
     // Camera3D looks along its local +Z, so the eye sits opposite the view vector.
     let eye = center - rotation * (Vec3::Z * distance);
     let eye = sanitize_vec3(eye.to_array(), Vec3::new(0.0, 1.0, -3.0));
@@ -73,9 +70,7 @@ pub fn frame_thumbnail_camera(min: [f32; 3], max: [f32; 3]) -> ThumbnailCameraFr
 /// id/parent fields) to avoid naming the `uuid` crate, which the shell pulls in
 /// only as a dev-dependency.
 fn thumbnail_node_id(suffix: &str) -> AssetId {
-    AssetId::from_stable_name(&format!(
-        "acacia://editor/viewport/model-thumbnail/{suffix}"
-    ))
+    AssetId::from_stable_name(&format!("acacia://editor/viewport/model-thumbnail/{suffix}"))
 }
 
 /// The framed `Camera3D` node for a model thumbnail, parented to `parent`.
@@ -90,14 +85,8 @@ pub fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3]) -> N
         "Fov".to_string(),
         acacia_binary::Value::Float(THUMBNAIL_CAMERA_FOV_DEG as f64),
     );
-    camera.insert(
-        "Near".to_string(),
-        acacia_binary::Value::Float(framing.near as f64),
-    );
-    camera.insert(
-        "Far".to_string(),
-        acacia_binary::Value::Float(framing.far as f64),
-    );
+    camera.insert("Near".to_string(), acacia_binary::Value::Float(framing.near as f64));
+    camera.insert("Far".to_string(), acacia_binary::Value::Float(framing.far as f64));
     camera.insert("Priority".to_string(), acacia_binary::Value::Integer(100));
     camera.insert(
         "ClearMode".to_string(),
@@ -152,33 +141,14 @@ pub fn thumbnail_light_node(parent: AssetId) -> NodeData {
             acacia_binary::Value::Float(1.0),
         ]),
     );
-    light.insert(
-        "intensity".to_string(),
-        acacia_binary::Value::Float(140000.0),
-    );
-    light.insert(
-        "casts_shadows".to_string(),
-        acacia_binary::Value::Boolean(true),
-    );
-    light.insert(
-        "contact_shadows".to_string(),
-        acacia_binary::Value::Boolean(false),
-    );
-    light.insert(
-        "angular_diameter".to_string(),
-        acacia_binary::Value::Float(0.53),
-    );
-    light.insert(
-        "shadow_resolution".to_string(),
-        acacia_binary::Value::Integer(1024),
-    );
+    light.insert("intensity".to_string(), acacia_binary::Value::Float(140000.0));
+    light.insert("casts_shadows".to_string(), acacia_binary::Value::Boolean(true));
+    light.insert("contact_shadows".to_string(), acacia_binary::Value::Boolean(false));
+    light.insert("angular_diameter".to_string(), acacia_binary::Value::Float(0.53));
+    light.insert("shadow_resolution".to_string(), acacia_binary::Value::Integer(1024));
     let mut components = acacia_binary::Table::new();
-    components.insert(
-        "DirectionalLight3D".to_string(),
-        acacia_binary::Value::Table(light),
-    );
-    let rotation = Quat::from_rotation_y(THUMBNAIL_CAMERA_YAW)
-        * Quat::from_rotation_x(THUMBNAIL_CAMERA_PITCH + 0.3);
+    components.insert("DirectionalLight3D".to_string(), acacia_binary::Value::Table(light));
+    let rotation = Quat::from_rotation_y(THUMBNAIL_CAMERA_YAW) * Quat::from_rotation_x(THUMBNAIL_CAMERA_PITCH + 0.3);
     NodeData {
         id: thumbnail_node_id("light").uuid(),
         name: "ModelThumbnailLight".into(),
@@ -204,10 +174,7 @@ pub fn thumbnail_light_node(parent: AssetId) -> NodeData {
 /// when `bounds` are known, a framed `Camera3D`. Ids are deterministic, so each
 /// reload cleanly replaces the previous thumbnail world. The bounds-less form is
 /// the probe world used to measure the model before framing.
-pub fn thumbnail_preview_world(
-    instance_path: &str,
-    bounds: Option<([f32; 3], [f32; 3])>,
-) -> NodeFile {
+pub fn thumbnail_preview_world(instance_path: &str, bounds: Option<([f32; 3], [f32; 3])>) -> NodeFile {
     let root_id = thumbnail_node_id("root");
     let mut nodes = vec![
         NodeData {

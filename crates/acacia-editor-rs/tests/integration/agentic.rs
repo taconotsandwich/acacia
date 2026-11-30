@@ -37,9 +37,7 @@ fn generated_tools_describe_decode_invoke_and_retire() {
         assert_eq!(api, "fixture.read");
         Ok(args)
     });
-    let tools = session
-        .call("agenticList", &serde_json::Value::Null)
-        .unwrap();
+    let tools = session.call("agenticList", &serde_json::Value::Null).unwrap();
     let echo = tools
         .as_array()
         .unwrap()
@@ -55,27 +53,19 @@ fn generated_tools_describe_decode_invoke_and_retire() {
     );
     let args = json!({"operation":"fixture.echo","args":{"item":{"displayName":"x","count":3}}});
     assert_eq!(run(&session, args.clone())["value"], args["args"]["item"]);
-    let invalid =
-        json!({"operation":"fixture.echo","args":{"item":{"displayName":"x","count":-1}}});
+    let invalid = json!({"operation":"fixture.echo","args":{"item":{"displayName":"x","count":-1}}});
     assert_eq!(run(&session, invalid)["error"]["code"], "invalid_arguments");
     assert_eq!(
         run(&session, json!({"operation":"fixture.fail"}))["error"]["code"],
         "fixture_failure"
     );
     assert_eq!(
-        run(
-            &session,
-            json!({"operation":"fixture.host","args":{"name":"held"}})
-        )["value"],
+        run(&session, json!({"operation":"fixture.host","args":{"name":"held"}}))["value"],
         json!({"name":"held"})
     );
     session.shutdown();
     assert!(session.call("agenticList", &json!({})).is_err());
-    assert!(
-        session
-            .call("agenticStart", &json!({"id":"late","call":args}))
-            .is_err()
-    );
+    assert!(session.call("agenticStart", &json!({"id":"late","call":args})).is_err());
 }
 
 fn run(session: &EditorPluginSession, call: serde_json::Value) -> serde_json::Value {
@@ -158,25 +148,17 @@ fn async_handlers_resume_on_the_owner_and_cancel_before_unload() {
         .unwrap();
     assert_eq!(start["status"], "pending");
     assert!(!DROPPED.load(Ordering::SeqCst));
-    let cancel = session
-        .call("agenticCancel", &json!({"id":"cancel"}))
-        .unwrap();
+    let cancel = session.call("agenticCancel", &json!({"id":"cancel"})).unwrap();
     assert_eq!(cancel["outcome"]["error"]["code"], "cancelled");
     assert!(DROPPED.load(Ordering::SeqCst));
-    assert!(
-        session
-            .call("agenticPoll", &json!({"id":"cancel"}))
-            .is_err()
-    );
+    assert!(session.call("agenticPoll", &json!({"id":"cancel"})).is_err());
     session
         .call(
             "agenticStart",
             &json!({"id":"panic","call":{"operation":"fixture.dropPanic"}}),
         )
         .unwrap();
-    let panicked = session
-        .call("agenticCancel", &json!({"id":"panic"}))
-        .unwrap();
+    let panicked = session.call("agenticCancel", &json!({"id":"panic"})).unwrap();
     assert_eq!(panicked["outcome"]["error"]["code"], "tool_panicked");
     session
         .call(

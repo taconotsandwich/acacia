@@ -69,40 +69,21 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     assert!(measurement::take().failure_checks < 128 * 16);
     world.swap_events();
     assert_eq!(world.read_events::<TweenTerminated>().unwrap().len(), 130);
+    assert_eq!(reported_outcome(&mut world, &completed), TweenOutcome::Completed);
     assert_eq!(
-        reported_outcome(&mut world, &completed),
-        TweenOutcome::Completed
-    );
-    assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(healthy)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<LocalTransform3D>(healthy).unwrap().position.x,
         10.
     );
     for (handle, _) in &failed {
-        assert_eq!(
-            reported_outcome(&mut world, handle),
-            TweenOutcome::BindingInvalidated
-        );
+        assert_eq!(reported_outcome(&mut world, handle), TweenOutcome::BindingInvalidated);
     }
     TweenPlugin::drain_callbacks(&mut world);
-    world
-        .get_component_mut::<LocalTransform3D>(parent)
-        .unwrap()
-        .scale = Vec3::ONE;
-    let replayed: Vec<_> = failed
-        .iter()
-        .map(|(_, clip)| clip.play(&mut world).unwrap())
-        .collect();
+    world.get_component_mut::<LocalTransform3D>(parent).unwrap().scale = Vec3::ONE;
+    let replayed: Vec<_> = failed.iter().map(|(_, clip)| clip.play(&mut world).unwrap()).collect();
     advance(&mut world, 10.);
     for (next, (old, _)) in replayed.iter().zip(&failed) {
         assert_ne!(next.id(), old.id());
         assert_eq!(reported_outcome(&mut world, next), TweenOutcome::Completed);
-        assert_eq!(
-            reported_outcome(&mut world, old),
-            TweenOutcome::BindingInvalidated
-        );
+        assert_eq!(reported_outcome(&mut world, old), TweenOutcome::BindingInvalidated);
     }
 }

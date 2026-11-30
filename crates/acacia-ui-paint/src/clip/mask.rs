@@ -42,12 +42,8 @@ impl UiClipMaskUniform {
                 if points.len() < 3 {
                     return None;
                 }
-                let [mut left, mut top, mut right, mut bottom] = [
-                    f32::INFINITY,
-                    f32::INFINITY,
-                    f32::NEG_INFINITY,
-                    f32::NEG_INFINITY,
-                ];
+                let [mut left, mut top, mut right, mut bottom] =
+                    [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
                 for &[x, y] in points {
                     left = left.min(x);
                     top = top.min(y);

@@ -31,17 +31,9 @@ fn save_failure_cannot_continue_any_destructive_intent() {
         assert_eq!(update.request, DocumentRequest::None);
         assert_eq!(update.commands.len(), 1);
         assert_eq!(update.commands[0].status, EditorCommandStatus::Failed);
-        assert_eq!(
-            session.world_document_path(),
-            Some("assets/worlds/main.acacia")
-        );
+        assert_eq!(session.world_document_path(), Some("assets/worlds/main.acacia"));
         assert!(session.snapshot().is_world_dirty);
-        assert!(
-            workflow
-                .decide(&mut session, SaveDecision::Discard)
-                .commands
-                .is_empty()
-        );
+        assert!(workflow.decide(&mut session, SaveDecision::Discard).commands.is_empty());
     }
 }
 
@@ -62,12 +54,7 @@ fn cancelling_preserves_document_and_discard_executes_only_the_pending_action() 
     assert_eq!(closed.request, DocumentRequest::None);
     assert_eq!(closed.commands.len(), 1);
     assert!(session.world_document_path().is_none());
-    assert!(
-        workflow
-            .decide(&mut session, SaveDecision::Discard)
-            .commands
-            .is_empty()
-    );
+    assert!(workflow.decide(&mut session, SaveDecision::Discard).commands.is_empty());
 }
 
 #[test]
@@ -84,10 +71,7 @@ fn open_picker_cancellation_consumes_the_request_without_changing_document() {
         DocumentRequest::None
     );
     workflow.choose_world(&mut session, None);
-    assert_eq!(
-        session.world_document_path(),
-        Some("assets/worlds/main.acacia")
-    );
+    assert_eq!(session.world_document_path(), Some("assets/worlds/main.acacia"));
     assert_eq!(
         workflow.begin(&mut session, DocumentIntent::Quit).request,
         DocumentRequest::SaveChanges(DocumentIntent::Quit)
@@ -168,12 +152,7 @@ impl PreviewHooks for DraftPreview {
 
     fn apply(&mut self, _session: &mut EditorSession) -> EditorCommandResult {
         if self.apply_fails {
-            return EditorCommandResult::failed(
-                "Apply failed.",
-                "test",
-                EditorCommandErrorKind::State,
-                Vec::new(),
-            );
+            return EditorCommandResult::failed("Apply failed.", "test", EditorCommandErrorKind::State, Vec::new());
         }
         self.dirty = false;
         EditorCommandResult::succeeded("Applied.", "test", Vec::new())
@@ -241,10 +220,7 @@ fn applied_preview_stays_open_and_hands_over_to_the_worlds_own_prompt() {
 
     let update = workflow.decide(&mut session, SaveDecision::Save);
 
-    assert_eq!(
-        update.request,
-        DocumentRequest::SaveChanges(DocumentIntent::Close)
-    );
+    assert_eq!(update.request, DocumentRequest::SaveChanges(DocumentIntent::Close));
     assert_eq!(update.commands.len(), 1);
     assert_eq!(update.commands[0].status, EditorCommandStatus::Succeeded);
     assert_eq!(session.preview_owners().len(), 1);

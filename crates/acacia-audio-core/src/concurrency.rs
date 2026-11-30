@@ -23,9 +23,7 @@ impl ConcurrencyOptions {
                 ));
             }
             if self.groups[..index].contains(name) {
-                return Err(AudioError::InvalidEvent(
-                    "duplicate concurrency group".into(),
-                ));
+                return Err(AudioError::InvalidEvent("duplicate concurrency group".into()));
             }
         }
         Ok(())

@@ -24,8 +24,7 @@ pub(super) fn validate_immediate_size(
         if expected.is_some_and(|expected| expected != required) {
             return Err(RhiError::InvalidDescriptor {
                 object: "pipeline",
-                reason: "selected entry-point ABIs require incompatible immediate-data sizes"
-                    .to_string(),
+                reason: "selected entry-point ABIs require incompatible immediate-data sizes".to_string(),
             });
         }
         expected = Some(required);

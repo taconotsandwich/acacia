@@ -41,10 +41,7 @@ fn root_removal_withholds_held_groups_until_their_sources_return() {
         held.merge_if_intersects(vec!["assets/b.gltf".to_string()]),
         vec!["assets/a.gltf", "assets/b.gltf"]
     );
-    held.hold([
-        "assets/a.gltf".to_string(),
-        "assets/disabled.psd".to_string(),
-    ]);
+    held.hold(["assets/a.gltf".to_string(), "assets/disabled.psd".to_string()]);
     held.retain(|path| path.ends_with(".gltf"));
     assert_eq!(
         held.merge_if_intersects(vec!["assets/a.gltf".to_string()]),
@@ -72,19 +69,13 @@ fn directory_deletion_invalidates_prior_and_refreshed_owners_only_under_that_pre
     )]);
     assert_eq!(
         apply_dependency_index_refresh(&mut current, &mut deferred, Ok(refreshed)),
-        Ok(vec![
-            "assets/new.gltf".to_string(),
-            "assets/old.gltf".to_string()
-        ])
+        Ok(vec!["assets/new.gltf".to_string(), "assets/old.gltf".to_string()])
     );
 }
 
 #[test]
 fn prior_owners_handled_by_the_next_batch_are_not_reimported_after_refresh() {
-    let current = BTreeMap::from([(
-        "assets/input.bin".to_string(),
-        vec!["assets/hero.gltf".to_string()],
-    )]);
+    let current = BTreeMap::from([("assets/input.bin".to_string(), vec!["assets/hero.gltf".to_string()])]);
     let mut deferred = DeferredDependencyEvents::default();
     deferred.defer_paths(["assets/input.bin".to_string()], &BTreeSet::new(), &current);
     deferred.note_later_targets(&BTreeSet::from(["assets/hero.gltf".to_string()]));
@@ -129,9 +120,7 @@ fn reconciliation_waits_for_the_existing_worker_and_remains_pending_after_repeat
     assert!(!reconciliation.is_pending());
     reconciliation.request();
     assert_eq!(
-        reconciliation.attempt(second_retry, false, || Err::<(), _>(
-            "root missing".to_string()
-        )),
+        reconciliation.attempt(second_retry, false, || Err::<(), _>("root missing".to_string())),
         Err("root missing".to_string())
     );
 }
@@ -166,12 +155,7 @@ fn new_requests_cannot_bypass_or_extend_a_failed_reconciliation_deadline() {
 #[test]
 fn settled_burst_is_ready_immediately_as_one_sorted_batch() {
     let mut pending = PendingImports::default();
-    for name in [
-        "assets/c.gltf",
-        "assets/a.fbx",
-        "assets/b.png",
-        "assets/a.fbx",
-    ] {
+    for name in ["assets/c.gltf", "assets/a.fbx", "assets/b.png", "assets/a.fbx"] {
         pending.note(name.to_string());
     }
     assert_eq!(
@@ -189,15 +173,9 @@ fn settled_burst_is_ready_immediately_as_one_sorted_batch() {
 fn later_settled_event_can_queue_the_same_source_again() {
     let mut pending = PendingImports::default();
     pending.note("assets/a.fbx".to_string());
-    assert_eq!(
-        pending.next_batch(false),
-        Some(vec!["assets/a.fbx".to_string()])
-    );
+    assert_eq!(pending.next_batch(false), Some(vec!["assets/a.fbx".to_string()]));
     pending.note("assets/a.fbx".to_string());
-    assert_eq!(
-        pending.next_batch(false),
-        Some(vec!["assets/a.fbx".to_string()])
-    );
+    assert_eq!(pending.next_batch(false), Some(vec!["assets/a.fbx".to_string()]));
 }
 
 #[test]
@@ -227,10 +205,7 @@ fn deferred_dependency_events_replay_only_unhandled_owners() {
         &BTreeSet::from(["assets/a.gltf".to_string()]),
         &BTreeMap::new(),
     );
-    let refreshed = BTreeMap::from([(
-        path,
-        vec!["assets/a.gltf".to_string(), "assets/b.gltf".to_string()],
-    )]);
+    let refreshed = BTreeMap::from([(path, vec!["assets/a.gltf".to_string(), "assets/b.gltf".to_string()])]);
 
     assert_eq!(
         deferred.resolve_after_refresh(&refreshed),
@@ -281,10 +256,7 @@ fn held_retry_batch_merges_when_a_future_event_intersects() {
     retries.hold(["assets/a.gltf".to_string(), "assets/b.gltf".to_string()]);
 
     assert_eq!(
-        retries.merge_if_intersects(vec![
-            "assets/b.gltf".to_string(),
-            "assets/c.gltf".to_string(),
-        ]),
+        retries.merge_if_intersects(vec!["assets/b.gltf".to_string(), "assets/c.gltf".to_string(),]),
         vec![
             "assets/a.gltf".to_string(),
             "assets/b.gltf".to_string(),

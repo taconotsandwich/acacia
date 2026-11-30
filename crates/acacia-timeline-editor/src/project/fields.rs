@@ -1,8 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_editor::project::{
-    AssetFilesystemOperation, CurveKeyEdit, CurveRules, EditorProjectError, apply_key_edit,
-    key_value_text,
+    AssetFilesystemOperation, CurveKeyEdit, CurveRules, EditorProjectError, apply_key_edit, key_value_text,
 };
 use acacia_editor::state::{EditorState, TimelineFieldView, TimelineKeyView, TimelineMarkerView};
 use acacia_import::ProjectImportService;
@@ -10,13 +9,12 @@ use toml_edit::{Item, Table};
 
 use super::defaults::{timeline_ensure_slot, timeline_release_slot};
 use super::document::{
-    edit_timeline_document_journaled, timeline_array_of_tables, timeline_find_clip_mut,
-    timeline_find_track,
+    edit_timeline_document_journaled, timeline_array_of_tables, timeline_find_clip_mut, timeline_find_track,
 };
 use super::keys::clip_local_length;
 use super::schema::{
-    CLIP_START, CLIP_TIMING, CURVE_FIELDS, FieldKind, FieldRule, MARKER_FIELDS, TRACK_FIELDS,
-    TrackTarget, control_slot_kind, track_schema,
+    CLIP_START, CLIP_TIMING, CURVE_FIELDS, FieldKind, FieldRule, MARKER_FIELDS, TRACK_FIELDS, TrackTarget,
+    control_slot_kind, track_schema,
 };
 use super::timeline_number_f64;
 
@@ -126,19 +124,16 @@ fn locate<'a>(
     match target {
         TimelineFieldTarget::Track { track } => {
             let tracks = timeline_array_of_tables(document.as_table_mut(), "tracks")?;
-            let index = timeline_find_track(tracks, track).ok_or_else(|| {
-                EditorProjectError::TimelineTrackNotFound {
+            let index =
+                timeline_find_track(tracks, track).ok_or_else(|| EditorProjectError::TimelineTrackNotFound {
                     asset: asset.to_string(),
                     track: track.clone(),
-                }
-            })?;
+                })?;
             let table = tracks.get_mut(index).expect("track index in range");
             let track_type = string_field(table, "type").unwrap_or_default();
             Ok((track_type, table))
         }
-        TimelineFieldTarget::Clip { track, clip } => {
-            timeline_find_clip_mut(document, asset, track, clip)
-        }
+        TimelineFieldTarget::Clip { track, clip } => timeline_find_clip_mut(document, asset, track, clip),
         TimelineFieldTarget::Marker { id } => {
             let markers = timeline_array_of_tables(document.as_table_mut(), "markers")?;
             let table = markers
@@ -173,12 +168,8 @@ fn set_field(
             limit: clip_local_length(table),
             minimum: 0,
         };
-        apply_key_edit(
-            table,
-            &rules,
-            &CurveKeyEdit::Interpolation(text.to_string()),
-        )
-        .map_err(EditorProjectError::InvalidTimelineEdit)?;
+        apply_key_edit(table, &rules, &CurveKeyEdit::Interpolation(text.to_string()))
+            .map_err(EditorProjectError::InvalidTimelineEdit)?;
         return Ok(());
     }
     let slot_kind = match rule.kind {
@@ -226,9 +217,7 @@ fn retarget_control_slot(
         return Ok(());
     };
     let slot_kind = |id: &str| {
-        let slots = document
-            .get("bindings")
-            .and_then(Item::as_array_of_tables)?;
+        let slots = document.get("bindings").and_then(Item::as_array_of_tables)?;
         let slot = slots
             .iter()
             .find(|slot| slot.get("id").and_then(Item::as_str) == Some(id))?;
@@ -351,9 +340,7 @@ fn field_views(
             let value = field_text(table.get(rule.key), rule.absent);
             let nodes = choices.nodes.of(target);
             let list = match rule.kind {
-                FieldKind::Choice(list) | FieldKind::Suggest(list) => {
-                    list.iter().map(ToString::to_string).collect()
-                }
+                FieldKind::Choice(list) | FieldKind::Suggest(list) => list.iter().map(ToString::to_string).collect(),
                 FieldKind::Flag => vec!["false".to_string(), "true".to_string()],
                 FieldKind::Slot("Entity") => choices.slot_choices(Some("Entity"), nodes, false),
                 FieldKind::Slot(kind) => choices.slot_choices(Some(kind), &[], false),
@@ -412,9 +399,10 @@ pub(super) fn clip_key_views(clip: &acacia_binary::Table) -> (Vec<TimelineKeyVie
         .map(|key| (timeline_number_f64(key.get("time")), key.get("value")))
         .collect();
     keys.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let discrete = keys.first().and_then(|key| key.1).is_some_and(|value| {
-        value.as_bool().is_some() || value.as_integer().is_some() || value.as_str().is_some()
-    });
+    let discrete = keys
+        .first()
+        .and_then(|key| key.1)
+        .is_some_and(|value| value.as_bool().is_some() || value.as_integer().is_some() || value.as_str().is_some());
     let keys = keys
         .into_iter()
         .map(|(time, value)| TimelineKeyView {
@@ -425,10 +413,7 @@ pub(super) fn clip_key_views(clip: &acacia_binary::Table) -> (Vec<TimelineKeyVie
     (keys, discrete)
 }
 
-pub(super) fn marker_views(
-    table: &acacia_binary::Table,
-    choices: &TimelineChoices,
-) -> Vec<TimelineMarkerView> {
+pub(super) fn marker_views(table: &acacia_binary::Table, choices: &TimelineChoices) -> Vec<TimelineMarkerView> {
     table
         .get("markers")
         .and_then(acacia_binary::Value::as_array)
@@ -452,11 +437,6 @@ pub(super) fn slot_views(table: &acacia_binary::Table) -> Vec<(String, String)> 
         .into_iter()
         .flatten()
         .filter_map(acacia_binary::Value::as_table)
-        .map(|slot| {
-            (
-                field_text(slot.get("id"), ""),
-                field_text(slot.get("kind"), ""),
-            )
-        })
+        .map(|slot| (field_text(slot.get("id"), ""), field_text(slot.get("kind"), "")))
         .collect()
 }

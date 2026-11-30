@@ -67,12 +67,7 @@ impl crate::RenderFeature for ZoneFeature {
     }
 
     fn build(&self, _graph: &mut RenderGraph, world: &World) {
-        world
-            .resource::<Observed>()
-            .built
-            .lock()
-            .unwrap()
-            .push(amount(world));
+        world.resource::<Observed>().built.lock().unwrap().push(amount(world));
     }
 }
 
@@ -161,10 +156,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
         expected,
         "zone overrides are ready before each output preparer"
     );
-    assert_eq!(
-        *world.resource::<Observed>().built.lock().unwrap(),
-        expected
-    );
+    assert_eq!(*world.resource::<Observed>().built.lock().unwrap(), expected);
 
     let _next = RenderPipelineFrame::begin(&mut world, &mut graph, &target, &settings);
     assert_eq!(

@@ -25,14 +25,9 @@ fn a_video_import_reports_stages_and_monotonic_frame_progress() {
     );
     let mut progress = RecordedProgress::default();
 
-    VideoImporter
-        .execute(&ctx, &mut progress)
-        .expect("fixture imports");
+    VideoImporter.execute(&ctx, &mut progress).expect("fixture imports");
 
-    assert_eq!(
-        progress.0.first().map(|update| update.stage.as_str()),
-        Some("probing")
-    );
+    assert_eq!(progress.0.first().map(|update| update.stage.as_str()), Some("probing"));
     assert_eq!(
         progress.0.last().map(|update| update.stage.as_str()),
         Some("publishing")
@@ -50,11 +45,7 @@ fn a_video_import_reports_stages_and_monotonic_frame_progress() {
         frames.iter().any(|update| update.total.is_some()),
         "the fixture's demuxer-stated frame count reaches the importer"
     );
-    assert!(
-        frames
-            .windows(2)
-            .all(|pair| pair[0].completed <= pair[1].completed)
-    );
+    assert!(frames.windows(2).all(|pair| pair[0].completed <= pair[1].completed));
     assert!(
         frames
             .iter()

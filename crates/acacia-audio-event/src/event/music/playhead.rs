@@ -19,12 +19,7 @@ pub(in crate::event) struct SegmentPlayhead {
 
 impl SegmentPlayhead {
     /// None while the segment is paused and so has no arrival time yet.
-    pub fn of(
-        instance: &EventInstance,
-        clock: u64,
-        rate: u32,
-        block_frames: u64,
-    ) -> Option<SegmentPlayhead> {
+    pub fn of(instance: &EventInstance, clock: u64, rate: u32, block_frames: u64) -> Option<SegmentPlayhead> {
         if instance.paused() {
             return None;
         }
@@ -33,17 +28,11 @@ impl SegmentPlayhead {
             .start_at
             .as_ref()
             .map(acacia_audio_clock::ScheduledTime::dsp_sample);
-        let (reached, position, speed) = if instance.definition.instrument.timeline_follows_output()
-        {
+        let (reached, position, speed) = if instance.definition.instrument.timeline_follows_output() {
             let reached = match started {
-                Some(started) if instance.played_seconds > 0.0 => continuous(
-                    started,
-                    instance.played_seconds,
-                    1.0,
-                    rate,
-                    clock,
-                    block_frames,
-                ),
+                Some(started) if instance.played_seconds > 0.0 => {
+                    continuous(started, instance.played_seconds, 1.0, rate, clock, block_frames)
+                }
                 started => started.map_or(clock, |started| started.max(clock)),
             };
             (reached, instance.timeline, 1.0)
@@ -126,8 +115,7 @@ impl SegmentPlayhead {
     }
 
     fn after(&self, seconds: f64) -> u64 {
-        self.reached
-            .saturating_add(frames(seconds, self.speed, self.rate))
+        self.reached.saturating_add(frames(seconds, self.speed, self.rate))
     }
 }
 
@@ -141,14 +129,7 @@ fn frames(seconds: f64, speed: f64, rate: f64) -> u64 {
 /// at most the block being rendered. Any other gap means the voice did not run
 /// continuously at this speed, because it paused, stalled or changed rate, and
 /// the clock is then the only measure left.
-fn continuous(
-    started: u64,
-    played: f64,
-    speed: f64,
-    rate: f64,
-    clock: u64,
-    block_frames: u64,
-) -> u64 {
+fn continuous(started: u64, played: f64, speed: f64, rate: f64, clock: u64, block_frames: u64) -> u64 {
     let reached = started.saturating_add(frames(played, speed, rate));
     if (clock..=clock.saturating_add(block_frames)).contains(&reached) {
         reached

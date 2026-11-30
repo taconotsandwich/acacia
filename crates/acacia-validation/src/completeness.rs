@@ -86,10 +86,7 @@ impl fmt::Display for WorkspaceSubject {
                 target_kind,
                 target_class,
             } => {
-                write!(
-                    formatter,
-                    "target `{package}/{target}` ({target_kind}; {target_class})"
-                )
+                write!(formatter, "target `{package}/{target}` ({target_kind}; {target_class})")
             }
         }
     }
@@ -143,12 +140,7 @@ impl fmt::Display for ConfigurationIdentity {
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
-#[serde(
-    tag = "kind",
-    content = "value",
-    rename_all = "kebab-case",
-    deny_unknown_fields
-)]
+#[serde(tag = "kind", content = "value", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum CompletenessSubject {
     Workspace(WorkspaceSubject),
     Configuration(ConfigurationIdentity),
@@ -187,10 +179,7 @@ impl CoverageMapping {
     pub fn new(subject: WorkspaceSubject, mut evidence_ids: Vec<EvidenceDefinitionId>) -> Self {
         evidence_ids.sort();
         evidence_ids.dedup();
-        Self {
-            subject,
-            evidence_ids,
-        }
+        Self { subject, evidence_ids }
     }
 
     #[must_use]
@@ -214,10 +203,7 @@ pub struct ConfigurationReachability {
 impl ConfigurationReachability {
     #[must_use]
     pub fn new(identity: ConfigurationIdentity, reachable: bool) -> Self {
-        Self {
-            identity,
-            reachable,
-        }
+        Self { identity, reachable }
     }
 
     #[must_use]
@@ -361,11 +347,7 @@ pub enum CompletenessFindingKind {
 }
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
-#[serde(
-    tag = "kind",
-    rename_all = "kebab-case",
-    rename_all_fields = "camelCase"
-)]
+#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
 pub enum CompletenessFinding {
     InvalidCatalog,
     CatalogDigestMismatch {
@@ -407,33 +389,19 @@ impl CompletenessFinding {
         match self {
             Self::InvalidCatalog => CompletenessFindingKind::InvalidCatalog,
             Self::CatalogDigestMismatch { .. } => CompletenessFindingKind::CatalogDigestMismatch,
-            Self::CatalogDeclaresPartialCoverage => {
-                CompletenessFindingKind::CatalogDeclaresPartialCoverage
-            }
-            Self::UnmappedWorkspaceSubject { .. } => {
-                CompletenessFindingKind::UnmappedWorkspaceSubject
-            }
-            Self::UnreachableConfiguration { .. } => {
-                CompletenessFindingKind::UnreachableConfiguration
-            }
-            Self::EvidenceWithoutRequirement { .. } => {
-                CompletenessFindingKind::EvidenceWithoutRequirement
-            }
-            Self::CatalogEvidenceUnregistered { .. } => {
-                CompletenessFindingKind::CatalogEvidenceUnregistered
-            }
+            Self::CatalogDeclaresPartialCoverage => CompletenessFindingKind::CatalogDeclaresPartialCoverage,
+            Self::UnmappedWorkspaceSubject { .. } => CompletenessFindingKind::UnmappedWorkspaceSubject,
+            Self::UnreachableConfiguration { .. } => CompletenessFindingKind::UnreachableConfiguration,
+            Self::EvidenceWithoutRequirement { .. } => CompletenessFindingKind::EvidenceWithoutRequirement,
+            Self::CatalogEvidenceUnregistered { .. } => CompletenessFindingKind::CatalogEvidenceUnregistered,
             Self::AcceptedRequirementWithoutBoundary { .. } => {
                 CompletenessFindingKind::AcceptedRequirementWithoutBoundary
             }
             Self::CriticalClaimWithoutIndependentOracle { .. } => {
                 CompletenessFindingKind::CriticalClaimWithoutIndependentOracle
             }
-            Self::SnapshotOnlySemanticClaim { .. } => {
-                CompletenessFindingKind::SnapshotOnlySemanticClaim
-            }
-            Self::ExclusionWithoutRationale { .. } => {
-                CompletenessFindingKind::ExclusionWithoutRationale
-            }
+            Self::SnapshotOnlySemanticClaim { .. } => CompletenessFindingKind::SnapshotOnlySemanticClaim,
+            Self::ExclusionWithoutRationale { .. } => CompletenessFindingKind::ExclusionWithoutRationale,
         }
     }
 }
@@ -456,10 +424,7 @@ impl CompletenessReport {
 
     #[must_use]
     pub fn count(&self, kind: CompletenessFindingKind) -> usize {
-        self.findings
-            .iter()
-            .filter(|finding| finding.kind() == kind)
-            .count()
+        self.findings.iter().filter(|finding| finding.kind() == kind).count()
     }
 }
 

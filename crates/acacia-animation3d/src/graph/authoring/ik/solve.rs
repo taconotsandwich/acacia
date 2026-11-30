@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use acacia_core::Entity;
 use acacia_graph::{
-    EdgeId, GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode,
-    GraphValue, OpaqueTable, PortDirection, PropertyMap, VariableId, descriptor,
+    EdgeId, GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphValue, OpaqueTable,
+    PortDirection, PropertyMap, VariableId, descriptor,
 };
 
 use super::super::compiler::check;
@@ -63,9 +63,7 @@ pub fn ik_solve(
             .diagnostics
             .as_slice()
             .first()
-            .map_or(failure.message.clone(), |diagnostic| {
-                diagnostic.message.clone()
-            })
+            .map_or(failure.message.clone(), |diagnostic| diagnostic.message.clone())
     })?;
     let graph = compile_descriptor(&lowered.descriptor).map_err(|error| error.to_string())?;
     let context = EvalContext {
@@ -85,8 +83,8 @@ pub fn ik_solve(
     let params = AnimationParameters::new(&graph.parameter_layout);
     let mut arena = PoseArena::new(graph.max_concurrent_poses, skeleton.bone_count);
     let mut state = vec![0; graph.state_size as usize];
-    let output = evaluate(&graph.nodes, &mut state, &params, &mut arena, &context)
-        .ok_or("The node has no output pose.")?;
+    let output =
+        evaluate(&graph.nodes, &mut state, &params, &mut arena, &context).ok_or("The node has no output pose.")?;
     let (handles, bones) = marks(&reduced, node);
     Ok(IkSolve {
         pose: arena.slot(output).transforms.clone(),
@@ -98,11 +96,7 @@ pub fn ik_solve(
 /// The document's settings and variables with only the rest pose, `node` and
 /// the output, so nothing else in the graph has to compile.
 fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphDocument, String> {
-    let mut reduced = GraphDocument::new(
-        GraphId::new(),
-        animation_graph_domain(),
-        ANIMATION_GRAPH_DOMAIN_VERSION,
-    );
+    let mut reduced = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
     reduced.settings = document.settings.clone();
     reduced.variables = document.variables.clone();
     let rest = instantiate(Keys::NODE_REST_POSE)?;
@@ -127,9 +121,7 @@ fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphD
             extensions: OpaqueTable::new(),
         })
     };
-    let edges: Result<Vec<_>, String> = vec![edge(&rest, &solved), edge(&solved, &output)]
-        .into_iter()
-        .collect();
+    let edges: Result<Vec<_>, String> = vec![edge(&rest, &solved), edge(&solved, &output)].into_iter().collect();
     reduced.edges = edges?;
     reduced.nodes = vec![rest, solved, output];
     Ok(reduced)

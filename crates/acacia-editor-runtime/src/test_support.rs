@@ -15,13 +15,7 @@ pub fn two_root_world() -> NodeFile {
     app.world.assign_id(root_a);
     let root_b = create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.assign_id(root_b);
-    save_world_node(
-        &app.world,
-        Uuid::new_v4(),
-        "TwoRootWorld",
-        &[root_a, root_b],
-    )
-    .expect("world should serialize")
+    save_world_node(&app.world, Uuid::new_v4(), "TwoRootWorld", &[root_a, root_b]).expect("world should serialize")
 }
 
 /// Write the manifest of a project that enables `packages`, followed by
@@ -57,8 +51,7 @@ pub fn play_adapter(adapter: Option<acacia_test::TestGpuAdapter>) -> super::pres
 
 /// An observer of a scoped Editor capture's lifetime.
 #[cfg(feature = "project-tests")]
-pub type CaptureObserver =
-    std::rc::Weak<std::cell::RefCell<Box<dyn super::editor_capture::EditorCapture>>>;
+pub type CaptureObserver = std::rc::Weak<std::cell::RefCell<Box<dyn super::editor_capture::EditorCapture>>>;
 
 /// Observe when the scoped Editor capture is released after a project test.
 #[cfg(feature = "project-tests")]

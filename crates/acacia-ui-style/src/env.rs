@@ -109,9 +109,7 @@ fn scan_block(input: &mut Parser<'_>, found: &mut Vec<EnvValue>) -> Result<(), E
         match token {
             Token::Function(ref name) if name.eq_ignore_ascii_case("env") => {
                 let read = input
-                    .parse_nested_block(|arguments| -> Result<_, ParseError<()>> {
-                        Ok(read_env(arguments))
-                    })
+                    .parse_nested_block(|arguments| -> Result<_, ParseError<()>> { Ok(read_env(arguments)) })
                     .unwrap_or(Err(EnvError::Malformed))?;
                 found.push(EnvValue {
                     span: start..input.position().byte_index(),
@@ -120,14 +118,9 @@ fn scan_block(input: &mut Parser<'_>, found: &mut Vec<EnvValue>) -> Result<(), E
                     fallback: read.1,
                 });
             }
-            Token::Function(_)
-            | Token::ParenthesisBlock
-            | Token::SquareBracketBlock
-            | Token::CurlyBracketBlock => {
+            Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock | Token::CurlyBracketBlock => {
                 input
-                    .parse_nested_block(|nested| -> Result<_, ParseError<()>> {
-                        Ok(scan_block(nested, found))
-                    })
+                    .parse_nested_block(|nested| -> Result<_, ParseError<()>> { Ok(scan_block(nested, found)) })
                     .unwrap_or(Ok(()))?;
             }
             _ => {}
@@ -138,16 +131,10 @@ fn scan_block(input: &mut Parser<'_>, found: &mut Vec<EnvValue>) -> Result<(), E
 /// Read the arguments of one `env()`: the value it names, and the fallback it
 /// gives for when nothing is reported under that name.
 fn read_env(arguments: &mut Parser<'_>) -> Result<(String, Option<String>), EnvError> {
-    let Ok(name) = arguments
-        .expect_ident()
-        .map(|name| name.to_ascii_lowercase())
-    else {
+    let Ok(name) = arguments.expect_ident().map(|name| name.to_ascii_lowercase()) else {
         return Err(EnvError::Malformed);
     };
-    if arguments
-        .try_parse(|arguments| arguments.expect_comma())
-        .is_err()
-    {
+    if arguments.try_parse(|arguments| arguments.expect_comma()).is_err() {
         return if arguments.is_exhausted() {
             Ok((name, None))
         } else {

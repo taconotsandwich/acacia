@@ -28,9 +28,7 @@ fn push_calls(block: &naga::Block, calls: &mut Vec<naga::Handle<naga::Function>>
                     push_calls(&case.body, calls);
                 }
             }
-            naga::Statement::Loop {
-                body, continuing, ..
-            } => {
+            naga::Statement::Loop { body, continuing, .. } => {
                 push_calls(body, calls);
                 push_calls(continuing, calls);
             }

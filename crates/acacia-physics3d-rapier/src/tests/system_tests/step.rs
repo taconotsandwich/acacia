@@ -54,10 +54,7 @@ fn static_body_does_not_move() {
 
     let body = world.get_body(entity).unwrap();
     let y = body.position().translation.y;
-    assert!(
-        (y - 5.0).abs() < 1e-5,
-        "Static body should not move, y was {y}"
-    );
+    assert!((y - 5.0).abs() < 1e-5, "Static body should not move, y was {y}");
 }
 
 #[test]
@@ -137,10 +134,7 @@ fn impulse_application_moves_body() {
 
     let body = world.get_body(entity).unwrap();
     let x = body.position().translation.x;
-    assert!(
-        x > 0.0,
-        "Body should move in +X direction after impulse, x was {x}"
-    );
+    assert!(x > 0.0, "Body should move in +X direction after impulse, x was {x}");
 }
 
 #[test]

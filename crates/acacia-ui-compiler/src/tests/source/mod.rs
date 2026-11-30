@@ -6,8 +6,7 @@ use super::{UiSourceNodeKind, UiSourceRange, parse_ui_source};
 
 #[test]
 fn builds_the_authored_tree_with_parents_and_children() {
-    let source =
-        parse_ui_source("<html><body><div id=\"main\"><span>hi</span></div></body></html>");
+    let source = parse_ui_source("<html><body><div id=\"main\"><span>hi</span></div></body></html>");
     let body = source.body();
     let div = source.element_by_tag("div").expect("the div is parsed");
     let span = source.element_by_tag("span").expect("the span is parsed");
@@ -21,8 +20,7 @@ fn builds_the_authored_tree_with_parents_and_children() {
 
 #[test]
 fn records_the_line_each_node_was_authored_on() {
-    let markup =
-        "<html>\n  <body>\n    <div>\n      <span>hi</span>\n    </div>\n  </body>\n</html>\n";
+    let markup = "<html>\n  <body>\n    <div>\n      <span>hi</span>\n    </div>\n  </body>\n</html>\n";
     let source = parse_ui_source(markup);
 
     let div = source.element_by_tag("div").expect("the div is parsed");
@@ -59,9 +57,7 @@ fn an_element_covers_the_lines_from_its_opening_tag_to_its_closing_one() {
 #[test]
 fn the_tags_the_engine_calls_void_are_the_tags_its_parse_closes() {
     for tag in ["img", "input", "link", "br"] {
-        let source = parse_ui_source(&format!(
-            "<html><body><{tag}><span>after</span></body></html>"
-        ));
+        let source = parse_ui_source(&format!("<html><body><{tag}><span>after</span></body></html>"));
         let element = source.element_by_tag(tag).expect("the element is parsed");
         let span = source.element_by_tag("span").expect("the span is parsed");
 
@@ -81,16 +77,11 @@ fn the_tags_the_engine_calls_void_are_the_tags_its_parse_closes() {
     }
 
     for tag in ["panel", "label", "ui-slot"] {
-        let source = parse_ui_source(&format!(
-            "<html><body><{tag}><span>inside</span></{tag}></body></html>"
-        ));
+        let source = parse_ui_source(&format!("<html><body><{tag}><span>inside</span></{tag}></body></html>"));
         let element = source.element_by_tag(tag).expect("the element is parsed");
         let span = source.element_by_tag("span").expect("the span is parsed");
 
-        assert!(
-            !authored_element_is_void(tag),
-            "<{tag}> is written with a closing tag"
-        );
+        assert!(!authored_element_is_void(tag), "<{tag}> is written with a closing tag");
         assert_eq!(
             source.node(span).unwrap().parent,
             Some(element),
@@ -187,9 +178,7 @@ fn nested_unclosed_inline_elements_keep_their_nesting() {
     let source = parse_ui_source("<div><p><b>bold<i>italic");
     let paragraph = source.element_by_tag("p").expect("the paragraph is parsed");
     let bold = source.element_by_tag("b").expect("the bold run is parsed");
-    let italic = source
-        .element_by_tag("i")
-        .expect("the italic run is parsed");
+    let italic = source.element_by_tag("i").expect("the italic run is parsed");
 
     assert_eq!(source.node(bold).unwrap().parent, Some(paragraph));
     assert_eq!(source.node(italic).unwrap().parent, Some(bold));

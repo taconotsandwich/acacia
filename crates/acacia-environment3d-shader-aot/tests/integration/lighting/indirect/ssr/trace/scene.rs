@@ -54,13 +54,7 @@ pub(super) struct Samples {
 
 const EYE: DVec3 = DVec3::new(0.0, 0.0, 3.0);
 
-fn append_cube(
-    output: &mut Vec<Triangle>,
-    owner: Owner,
-    position: DVec3,
-    scale: DVec3,
-    rotation: DQuat,
-) {
+fn append_cube(output: &mut Vec<Triangle>, owner: Owner, position: DVec3, scale: DVec3, rotation: DQuat) {
     let mesh = cube_mesh();
     assert_eq!((mesh.positions.len(), mesh.indices.len()), (24, 36));
     let transform = DMat4::from_scale_rotation_translation(scale, rotation, position);
@@ -69,16 +63,10 @@ fn append_cube(
         .iter()
         .map(|p| transform.transform_point3(Vec3::from_array(*p).as_dvec3()))
         .collect();
-    output.extend(
-        mesh.indices
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|indices| Triangle {
-                vertices: std::array::from_fn(|i| vertices[indices[i] as usize]),
-                owner,
-            }),
-    );
+    output.extend(mesh.indices.as_chunks::<3>().0.iter().map(|indices| Triangle {
+        vertices: std::array::from_fn(|i| vertices[indices[i] as usize]),
+        owner,
+    }));
 }
 
 // Independent triangle intersections supply camera-visible depth and ownership.
@@ -134,11 +122,7 @@ fn radiance(owner: Owner) -> [f32; 4] {
 
 impl Samples {
     pub fn new(case: Case) -> Self {
-        let size = if matches!(case, Case::UnderResolved32) {
-            32
-        } else {
-            64
-        };
+        let size = if matches!(case, Case::UnderResolved32) { 32 } else { 64 };
         let rotation = DQuat::from_rotation_y(55_f64.to_radians());
         let mut triangles = Vec::new();
         append_cube(
@@ -193,11 +177,7 @@ impl Samples {
         let center = f64::from(size) * 0.5 + 0.5;
         let incident = camera_ray(center, center, size);
         let origin = nearest(&triangles, EYE, incident).unwrap();
-        assert_eq!(
-            origin.owner,
-            Owner::Receiver,
-            "{case:?}: receiver must own centre"
-        );
+        assert_eq!(origin.owner, Owner::Receiver, "{case:?}: receiver must own centre");
         let reflected = incident - 2.0 * origin.normal.dot(incident) * origin.normal;
         let first = nearest(&triangles, origin.point, reflected);
         let max_distance = match case {
@@ -217,10 +197,7 @@ impl Samples {
                     Owner::Blue
                 }
             );
-            assert_eq!(
-                hit.distance < f64::from(max_distance),
-                !matches!(case, Case::FrontOnly)
-            );
+            assert_eq!(hit.distance < f64::from(max_distance), !matches!(case, Case::FrontOnly));
             let uv = project(hit.point);
             assert!(uv.iter().all(|v| *v > 0.0 && *v < 1.0));
         }
@@ -275,8 +252,7 @@ impl Samples {
                 let entry = parameter_at_u(f64::from(left) / f64::from(size));
                 let exit = parameter_at_u(f64::from(right) / f64::from(size));
                 let uv = project(origin.point + reflected * entry);
-                let row =
-                    ((uv[1] * f64::from(size) + 0.5) / f64::from(width)).floor() as u32 * width;
+                let row = ((uv[1] * f64::from(size) + 0.5) / f64::from(width)).floor() as u32 * width;
                 let mut nearest_z = f64::NEG_INFINITY;
                 for y in row..row + width {
                     for x in left..right {
@@ -285,8 +261,7 @@ impl Samples {
                         nearest_z = nearest_z.max(hit.point.z);
                     }
                 }
-                let farthest_ray_z =
-                    (origin.point.z + reflected.z * entry).min(origin.point.z + reflected.z * exit);
+                let farthest_ray_z = (origin.point.z + reflected.z * entry).min(origin.point.z + reflected.z * exit);
                 assert!(
                     farthest_ray_z > nearest_z,
                     "each prefix interval must be wholly in front of its nearest surface"
@@ -297,10 +272,7 @@ impl Samples {
             assert!(tile_entry > 0.0 && tile_exit < f64::from(max_distance));
             for t in [tile_entry, tile_exit] {
                 let y = project(origin.point + reflected * t)[1] * f64::from(size);
-                assert!(
-                    (32.0..34.0).contains(&y),
-                    "ray must stay away from red pixel row47"
-                );
+                assert!((32.0..34.0).contains(&y), "ray must stay away from red pixel row47");
             }
             let near = hits[(47 * size + 48) as usize];
             assert!(
@@ -315,8 +287,7 @@ impl Samples {
         if matches!(case, Case::FrontOnly) {
             let end = origin.point + reflected * f64::from(max_distance);
             let uv = project(end);
-            let pixel = (uv[1] * f64::from(size)).floor() as u32 * size
-                + (uv[0] * f64::from(size)).floor() as u32;
+            let pixel = (uv[1] * f64::from(size)).floor() as u32 * size + (uv[0] * f64::from(size)).floor() as u32;
             let surface = hits[pixel as usize];
             assert_eq!(surface.owner, Owner::Blue);
             assert!(end.z - surface.point.z > 0.0 && end.z - surface.point.z < 0.1);

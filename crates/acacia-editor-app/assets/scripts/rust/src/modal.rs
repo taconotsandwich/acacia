@@ -14,10 +14,7 @@ impl EditorShell {
         // Slint's New Project fields let go of the keyboard on Escape
         // (`flat_field.slint` 115-125), and the dialog stays open.
         if event.what() == (UiEventId::Submit, UiEventPhase::Cancel)
-            && matches!(
-                event.authored_id(),
-                "new-project-name" | "new-project-location"
-            )
+            && matches!(event.authored_id(), "new-project-name" | "new-project-location")
             && cx
                 .resource::<EditorPlatform>()
                 .is_some_and(|platform| platform.new_project.open && !platform.dialog_open)
@@ -32,27 +29,20 @@ impl EditorShell {
             if platform.new_project.open {
                 projects::Projects::handle(event, &mut platform);
                 let action = match (event.what(), event.payload()) {
-                    (
-                        (UiEventId::Command, UiEventPhase::End),
-                        Some(UiActionPayloadData::Command(command)),
-                    ) => Some(command.action),
+                    ((UiEventId::Command, UiEventPhase::End), Some(UiActionPayloadData::Command(command))) => {
+                        Some(command.action)
+                    }
                     // Slint's name field creates on Enter (`new_project_dialog.slint`
                     // 70-73).
-                    ((UiEventId::Submit, UiEventPhase::End), _)
-                        if event.authored_id() == "new-project-name" =>
-                    {
+                    ((UiEventId::Submit, UiEventPhase::End), _) if event.authored_id() == "new-project-name" => {
                         Some(acacia_ui_api::UiActionId::from_name("new-project-confirm"))
                     }
                     _ => None,
                 };
                 if let Some(action) = action.filter(|action| {
-                    [
-                        "new-project-cancel",
-                        "new-project-confirm",
-                        "new-project-browse",
-                    ]
-                    .iter()
-                    .any(|name| acacia_ui_api::UiActionId::from_name(name) == *action)
+                    ["new-project-cancel", "new-project-confirm", "new-project-browse"]
+                        .iter()
+                        .any(|name| acacia_ui_api::UiActionId::from_name(name) == *action)
                 }) {
                     projects::Projects::command(action, event.window(), &mut platform, session);
                 }
@@ -69,10 +59,7 @@ impl EditorShell {
         }
         self.inspector.picker_open().then(|| {
             cx.resource_mut::<UiPresentationCommands>()
-                .and_then(|mut commands| {
-                    self.inspector
-                        .handle(event, session, &self.elements, &mut commands)
-                })
+                .and_then(|mut commands| self.inspector.handle(event, session, &self.elements, &mut commands))
                 .unwrap_or(Ok(()))
         })
     }

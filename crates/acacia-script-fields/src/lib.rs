@@ -51,19 +51,16 @@ pub use reference_table::GCHandle;
 #[cfg(feature = "managed-data")]
 pub use reference_table::{
     AdoptedReference, CollectedReference, DETACHED_REFERENCE_EXTERNAL_FLAG, DetachedReferenceNode,
-    DrainedReferenceHandle, MAX_REFERENCE_ID, ReferenceEdgeSlot, ReferenceEdgeStorage,
-    ReferenceEntry, ReferenceId, ReferenceImplementation, ReferenceLayoutId, ReferenceLink,
-    ReferenceMark, ReferenceMutation, ReferenceMutationPatch, ReferenceMutationRollback,
-    ReferenceMutationSource, ReferenceOwnerId, ReferenceOwnerRoleContract, ReferencePayload,
-    ReferencePayloadFingerprint, ReferencePayloadRole, ReferenceRoleContract,
-    ReferenceRoleReplacement, ReferenceRoot, ReferenceSchema, ReferenceSchemaDigest,
-    ReferenceTableError, ReferenceTableTransaction, ScriptReferenceTable,
-    encode_owner_payload_from_value,
+    DrainedReferenceHandle, MAX_REFERENCE_ID, ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceEntry, ReferenceId,
+    ReferenceImplementation, ReferenceLayoutId, ReferenceLink, ReferenceMark, ReferenceMutation,
+    ReferenceMutationPatch, ReferenceMutationRollback, ReferenceMutationSource, ReferenceOwnerId,
+    ReferenceOwnerRoleContract, ReferencePayload, ReferencePayloadFingerprint, ReferencePayloadRole,
+    ReferenceRoleContract, ReferenceRoleReplacement, ReferenceRoot, ReferenceSchema, ReferenceSchemaDigest,
+    ReferenceTableError, ReferenceTableTransaction, ScriptReferenceTable, encode_owner_payload_from_value,
 };
 pub use replication_policy::ReplicationPolicy;
 #[cfg(feature = "managed-data")]
 pub use script_field_snapshot::ScriptFieldSnapshot;
 pub use script_reference_fields::{
-    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,
-    ScriptReferenceValueShape,
+    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape, ScriptReferenceValueShape,
 };

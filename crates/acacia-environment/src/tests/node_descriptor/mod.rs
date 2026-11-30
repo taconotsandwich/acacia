@@ -73,10 +73,7 @@ fn an_authored_atmosphere_loads_through_its_descriptor() {
 #[test]
 fn an_authored_atmosphere_out_of_range_does_not_load() {
     let mut table = atmosphere_table();
-    table.insert(
-        "planet_radius".to_string(),
-        acacia_binary::Value::Float(-1.0),
-    );
+    table.insert("planet_radius".to_string(), acacia_binary::Value::Float(-1.0));
 
     let error = deserialize(table).expect_err("a negative radius must not load");
     assert!(error.contains("planet_radius"), "{error}");
@@ -131,10 +128,7 @@ fn every_serialized_sky_field_is_authored_and_the_faces_are_textures() {
         .iter()
         .map(|field| field.name.as_str())
         .collect();
-    let mut serialized: Vec<String> = sky_cubemap_table(&SkyCubemap::default())
-        .keys()
-        .cloned()
-        .collect();
+    let mut serialized: Vec<String> = sky_cubemap_table(&SkyCubemap::default()).keys().cloned().collect();
     authored.sort_unstable();
     serialized.sort_unstable();
     assert_eq!(authored, serialized);

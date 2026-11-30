@@ -5,15 +5,13 @@ use acacia_asset::{AssetRegistryError, ImportRecord};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::execution::ImportExecution;
-use super::failure::{
-    FailingSource, action_failure, inputs_changed_failure, project_failure, source_failure,
-};
+use super::failure::{FailingSource, action_failure, inputs_changed_failure, project_failure, source_failure};
 use super::planning::PlannedImport;
 use super::publication::artifact_change;
 use super::resolution::{PendingImportExecution, prune_stale_subassets};
 use super::{
-    ArtifactChangeKind, ImportBatchCancellation, ImportBatchProgress, ImportBatchProgressReporter,
-    ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline,
+    ArtifactChangeKind, ImportBatchCancellation, ImportBatchProgress, ImportBatchProgressReporter, ImportBatchRun,
+    ImportOptions, ImportOutcome, ImportPipeline,
 };
 
 pub(super) enum PlannedImportReadiness {
@@ -139,18 +137,13 @@ impl ImportPipeline {
         }
     }
 
-    fn canonical_selected_sources(
-        &self,
-        paths: &[PathBuf],
-    ) -> Result<BTreeSet<PathBuf>, ImportFailure> {
+    fn canonical_selected_sources(&self, paths: &[PathBuf]) -> Result<BTreeSet<PathBuf>, ImportFailure> {
         paths
             .iter()
             .map(|path| {
                 self.canonical_import_source(path).map_err(|error| {
                     let kind = match &error {
-                        AssetRegistryError::Io(error)
-                            if error.kind() == std::io::ErrorKind::NotFound =>
-                        {
+                        AssetRegistryError::Io(error) if error.kind() == std::io::ErrorKind::NotFound => {
                             ImportFailureKind::SourceNotFound
                         }
                         AssetRegistryError::Io(_) => ImportFailureKind::Io,
@@ -199,26 +192,24 @@ impl ImportPipeline {
                 error,
             )
         })?;
-        let requested_registry_path =
-            self.registry_asset_path(canonical_path).map_err(|error| {
-                source_failure(
-                    FailingSource::at(path),
-                    &self.target,
-                    ImportFailurePhase::Preparation,
-                    ImportFailureKind::InvalidInput,
-                    error,
-                )
-            })?;
-        let requested_source_key = acacia_asset::AssetKey::project(&requested_registry_path)
-            .map_err(|error| {
-                source_failure(
-                    FailingSource::at(path),
-                    &self.target,
-                    ImportFailurePhase::Preparation,
-                    ImportFailureKind::InvalidInput,
-                    AssetRegistryError::InvalidAssetKey(error.to_string()),
-                )
-            })?;
+        let requested_registry_path = self.registry_asset_path(canonical_path).map_err(|error| {
+            source_failure(
+                FailingSource::at(path),
+                &self.target,
+                ImportFailurePhase::Preparation,
+                ImportFailureKind::InvalidInput,
+                error,
+            )
+        })?;
+        let requested_source_key = acacia_asset::AssetKey::project(&requested_registry_path).map_err(|error| {
+            source_failure(
+                FailingSource::at(path),
+                &self.target,
+                ImportFailurePhase::Preparation,
+                ImportFailureKind::InvalidInput,
+                AssetRegistryError::InvalidAssetKey(error.to_string()),
+            )
+        })?;
         if !self
             .authoritative_selected_source_keys(&selected)?
             .contains(&requested_source_key)
@@ -281,17 +272,12 @@ impl ImportPipeline {
             planning_action,
             internal_dependencies,
         } = planned;
-        let mut analysis = self
-            .importer_registry
-            .analyze_action(&importer_id, &analyze_request)?;
+        let mut analysis = self.importer_registry.analyze_action(&importer_id, &analyze_request)?;
         if analysis != planned_analysis {
             return Err(inputs_changed_failure(
                 &path,
                 &planning_action,
-                format!(
-                    "import declarations changed after planning for {}",
-                    path.display()
-                ),
+                format!("import declarations changed after planning for {}", path.display()),
             ));
         }
         let mut action = self.importer_registry.materialize_analyzed_action(
@@ -300,35 +286,21 @@ impl ImportPipeline {
             &analysis,
             &self.manifest,
         )?;
-        validate_internal_dependency_outputs(
-            &path,
-            &action,
-            &internal_dependencies,
-            &self.manifest,
-        )?;
-        let evaluation = self.importer_registry.evaluate_materialized_action(
-            &path,
-            action.clone(),
-            &self.manifest,
-            |record| self.recorded_outputs_are_valid(record),
-        )?;
-        let previous_record = self
-            .manifest
-            .get(evaluation.action().primary().source_key())
-            .cloned();
+        validate_internal_dependency_outputs(&path, &action, &internal_dependencies, &self.manifest)?;
+        let evaluation =
+            self.importer_registry
+                .evaluate_materialized_action(&path, action.clone(), &self.manifest, |record| {
+                    self.recorded_outputs_are_valid(record)
+                })?;
+        let previous_record = self.manifest.get(evaluation.action().primary().source_key()).cloned();
         let mut local_current = false;
         if !options.force && evaluation.is_current() {
-            let revalidated_analysis = self
-                .importer_registry
-                .analyze_action(&importer_id, &analyze_request)?;
+            let revalidated_analysis = self.importer_registry.analyze_action(&importer_id, &analyze_request)?;
             if revalidated_analysis != analysis {
                 return Err(inputs_changed_failure(
                     &path,
                     &action,
-                    format!(
-                        "import declarations changed during evaluation for {}",
-                        path.display()
-                    ),
+                    format!("import declarations changed during evaluation for {}", path.display()),
                 ));
             }
             let revalidated_action = self.importer_registry.materialize_analyzed_action(
@@ -337,12 +309,7 @@ impl ImportPipeline {
                 &revalidated_analysis,
                 &self.manifest,
             )?;
-            validate_internal_dependency_outputs(
-                &path,
-                &revalidated_action,
-                &internal_dependencies,
-                &self.manifest,
-            )?;
+            validate_internal_dependency_outputs(&path, &revalidated_action, &internal_dependencies, &self.manifest)?;
             let revalidated = self.importer_registry.evaluate_materialized_action(
                 &path,
                 revalidated_action,
@@ -396,10 +363,7 @@ impl ImportPipeline {
         Ok(PlannedImportReadiness::Execute(Box::new(pending)))
     }
 
-    pub(super) fn recorded_outputs_are_valid(
-        &self,
-        record: &ImportRecord,
-    ) -> Result<bool, AssetRegistryError> {
+    pub(super) fn recorded_outputs_are_valid(&self, record: &ImportRecord) -> Result<bool, AssetRegistryError> {
         self.write
             .as_ref()
             .expect("import state is loaded before output validation")
@@ -421,9 +385,7 @@ fn validate_internal_dependency_outputs(
                 action,
                 ImportFailurePhase::Evaluation,
                 ImportFailureKind::InvalidAction,
-                AssetRegistryError::Import(format!(
-                    "planned dependency {dependency} has no published output"
-                )),
+                AssetRegistryError::Import(format!("planned dependency {dependency} has no published output")),
             ));
         }
     }

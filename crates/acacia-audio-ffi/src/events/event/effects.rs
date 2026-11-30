@@ -15,8 +15,7 @@ pub extern "C" fn acacia_audio_event_get_effect_count(event: u32) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_type(event: u32, slot: u32) -> i32 {
-    super::read(|events| events.effect_kind(AudioEventId(event), slot as usize))
-        .map_or(-1, |kind| kind as i32)
+    super::read(|events| events.effect_kind(AudioEventId(event), slot as usize)).map_or(-1, |kind| kind as i32)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -36,37 +35,23 @@ pub extern "C" fn acacia_audio_event_get_effect_param(event: u32, slot: u32, ind
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_effect_param(
-    event: u32,
-    slot: u32,
-    index: u32,
-    value: f32,
-) -> StatusCode {
-    super::mutate(|events| {
-        events.set_effect_param(AudioEventId(event), slot as usize, index as usize, value)
-    })
+pub extern "C" fn acacia_audio_event_set_effect_param(event: u32, slot: u32, index: u32, value: f32) -> StatusCode {
+    super::mutate(|events| events.set_effect_param(AudioEventId(event), slot as usize, index as usize, value))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_bypass(event: u32, slot: u32) -> u8 {
-    super::read(|events| events.effect_bypass(AudioEventId(event), slot as usize))
-        .map_or(255, u8::from)
+    super::read(|events| events.effect_bypass(AudioEventId(event), slot as usize)).map_or(255, u8::from)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_effect_bypass(
-    event: u32,
-    slot: u32,
-    bypass: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_event_set_effect_bypass(event: u32, slot: u32, bypass: u8) -> StatusCode {
     if bypass > 1 {
         return value::invalid("bypass must be 0 or 1");
     }
-    super::mutate(|events| {
-        events.set_effect_bypass(AudioEventId(event), slot as usize, bypass != 0)
-    })
+    super::mutate(|events| events.set_effect_bypass(AudioEventId(event), slot as usize, bypass != 0))
 }
 
 fn invalid_parameter() -> acacia_audio_core::AudioError {
@@ -79,8 +64,7 @@ fn invalid_parameter() -> acacia_audio_core::AudioError {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_param_count(event: u32, slot: u32) -> i32 {
-    super::read(|events| events.effect_param_count(AudioEventId(event), slot as usize))
-        .map_or(-1, |count| count as i32)
+    super::read(|events| events.effect_param_count(AudioEventId(event), slot as usize)).map_or(-1, |count| count as i32)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -111,8 +95,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_effect_param_name(
     capacity: i32,
 ) -> i32 {
     super::read(|events| {
-        let parameter =
-            events.effect_param_info(AudioEventId(event), slot as usize, index as usize)?;
+        let parameter = events.effect_param_info(AudioEventId(event), slot as usize, index as usize)?;
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -123,15 +106,8 @@ pub unsafe extern "C" fn acacia_audio_event_get_effect_param_name(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_effect_param_int(
-    event: u32,
-    slot: u32,
-    index: u32,
-    value: i32,
-) -> StatusCode {
-    super::mutate(|events| {
-        events.set_effect_param(AudioEventId(event), slot as usize, index as usize, value)
-    })
+pub extern "C" fn acacia_audio_event_set_effect_param_int(event: u32, slot: u32, index: u32, value: i32) -> StatusCode {
+    super::mutate(|events| events.set_effect_param(AudioEventId(event), slot as usize, index as usize, value))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -142,34 +118,23 @@ pub extern "C" fn acacia_audio_event_get_effect_param_int(
     index: u32,
     out: Out<'_, i32>,
 ) -> StatusCode {
-    let result = super::read(|events| {
-        match events.effect_param(AudioEventId(event), slot as usize, index as usize)? {
-            DspValue::Integer(value) => Ok(value),
-            _ => Err(invalid_parameter()),
-        }
-    });
+    let result =
+        super::read(
+            |events| match events.effect_param(AudioEventId(event), slot as usize, index as usize)? {
+                DspValue::Integer(value) => Ok(value),
+                _ => Err(invalid_parameter()),
+            },
+        );
     value::write(out, result)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_effect_param_bool(
-    event: u32,
-    slot: u32,
-    index: u32,
-    value: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_event_set_effect_param_bool(event: u32, slot: u32, index: u32, value: u8) -> StatusCode {
     if value > 1 {
         return value::invalid("parameter boolean must be 0 or 1");
     }
-    super::mutate(|events| {
-        events.set_effect_param(
-            AudioEventId(event),
-            slot as usize,
-            index as usize,
-            value != 0,
-        )
-    })
+    super::mutate(|events| events.set_effect_param(AudioEventId(event), slot as usize, index as usize, value != 0))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -180,12 +145,13 @@ pub extern "C" fn acacia_audio_event_get_effect_param_bool(
     index: u32,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    let result = super::read(|events| {
-        match events.effect_param(AudioEventId(event), slot as usize, index as usize)? {
-            DspValue::Boolean(value) => Ok(u8::from(value)),
-            _ => Err(invalid_parameter()),
-        }
-    });
+    let result =
+        super::read(
+            |events| match events.effect_param(AudioEventId(event), slot as usize, index as usize)? {
+                DspValue::Boolean(value) => Ok(u8::from(value)),
+                _ => Err(invalid_parameter()),
+            },
+        );
     value::write(out, result)
 }
 
@@ -209,9 +175,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_effect_param_data(
         Ok(data) => data,
         Err(err) => return report("data", err),
     };
-    super::mutate(|events| {
-        events.set_effect_param(AudioEventId(event), slot as usize, index as usize, data)
-    })
+    super::mutate(|events| events.set_effect_param(AudioEventId(event), slot as usize, index as usize, data))
 }
 
 /// Returns the required length. An undersized destination is left untouched.

@@ -325,9 +325,7 @@ impl<'a> Reader<'a> {
     }
 
     fn read_id(&mut self) -> Result<u128, GraphError> {
-        Ok(u128::from_be_bytes(
-            self.read_exact(16)?.try_into().unwrap(),
-        ))
+        Ok(u128::from_be_bytes(self.read_exact(16)?.try_into().unwrap()))
     }
 
     fn read_count(&mut self, label: &'static str) -> Result<usize, GraphError> {

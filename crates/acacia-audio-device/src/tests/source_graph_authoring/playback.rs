@@ -151,13 +151,7 @@ fn feedback_through_an_explicit_delay_recirculates_like_the_programmatic_graph()
                 options: Default::default(),
             },
         )
-        .node(
-            2,
-            Kind::Mix {
-                channels: 1,
-                inputs: 2,
-            },
-        )
+        .node(2, Kind::Mix { channels: 1, inputs: 2 })
         .node(
             3,
             Kind::Delay {
@@ -165,13 +159,7 @@ fn feedback_through_an_explicit_delay_recirculates_like_the_programmatic_graph()
                 frames: 48,
             },
         )
-        .node(
-            4,
-            Kind::Gain {
-                channels: 1,
-                gain: 0.5,
-            },
-        )
+        .node(4, Kind::Gain { channels: 1, gain: 0.5 })
         .connect(pin(1, "audio"), pin(2, "in_0"))
         .connect(pin(4, "audio"), pin(2, "in_1"))
         .connect(pin(2, "audio"), pin(3, "in"))

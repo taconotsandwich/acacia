@@ -27,8 +27,8 @@ fn an_rgba8_atex_texture_decodes_as_it_was_baked() {
 
 #[test]
 fn a_block_compressed_atex_texture_is_refused() {
-    let error = decode_image(&atex(ImageFormat::Bc7, 4, 4, 0))
-        .expect_err("a compressed texture has no pixels to hand out");
+    let error =
+        decode_image(&atex(ImageFormat::Bc7, 4, 4, 0)).expect_err("a compressed texture has no pixels to hand out");
     assert!(matches!(error, ImageDecodeError::Invalid(_)), "{error:?}");
     let message = error.to_string();
     assert!(message.contains("block-compressed"), "{message}");
@@ -73,18 +73,14 @@ mod codecs {
 
     fn encode(image: impl Into<image::DynamicImage>, format: image::ImageFormat) -> Vec<u8> {
         let mut bytes = std::io::Cursor::new(Vec::new());
-        image
-            .into()
-            .write_to(&mut bytes, format)
-            .expect("the image encodes");
+        image.into().write_to(&mut bytes, format).expect("the image encodes");
         bytes.into_inner()
     }
 
     #[test]
     fn a_png_decodes_to_its_exact_pixels() {
         let source = pixels();
-        let texture =
-            decode_image(&encode(source.clone(), image::ImageFormat::Png)).expect("a PNG decodes");
+        let texture = decode_image(&encode(source.clone(), image::ImageFormat::Png)).expect("a PNG decodes");
         assert_eq!((texture.width, texture.height), (4, 2));
         assert_eq!(texture.format, ImageFormat::Rgba8);
         assert_eq!(texture.data, source.into_raw());
@@ -94,8 +90,7 @@ mod codecs {
     #[test]
     fn a_grayscale_png_is_normalized_to_opaque_rgba8() {
         let gray = image::GrayImage::from_fn(3, 1, |x, _| image::Luma([x as u8 * 100]));
-        let texture =
-            decode_image(&encode(gray, image::ImageFormat::Png)).expect("a gray PNG decodes");
+        let texture = decode_image(&encode(gray, image::ImageFormat::Png)).expect("a gray PNG decodes");
         assert_eq!(texture.format, ImageFormat::Rgba8);
         assert_eq!(
             texture.data,
@@ -106,14 +101,11 @@ mod codecs {
     #[test]
     fn a_bmp_and_a_jpeg_are_recognised_by_their_signature() {
         let opaque = image::DynamicImage::ImageRgba8(pixels()).into_rgb8();
-        let bmp =
-            decode_image(&encode(opaque.clone(), image::ImageFormat::Bmp)).expect("a BMP decodes");
+        let bmp = decode_image(&encode(opaque.clone(), image::ImageFormat::Bmp)).expect("a BMP decodes");
         assert_eq!((bmp.width, bmp.height), (4, 2));
         assert_eq!(
             bmp.data,
-            image::DynamicImage::ImageRgb8(opaque.clone())
-                .into_rgba8()
-                .into_raw()
+            image::DynamicImage::ImageRgb8(opaque.clone()).into_rgba8().into_raw()
         );
 
         let jpeg = decode_image(&encode(opaque, image::ImageFormat::Jpeg)).expect("a JPEG decodes");

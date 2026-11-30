@@ -281,10 +281,7 @@ pub extern "C" fn acacia_node_load_get_node_id(handle: u64, out: IdOut<'_>) -> S
 /// Get the root entity for a loaded node.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_node_load_get_root(
-    node_id_ptr: IdIn<'_>,
-    out_root_entity: Out<'_, FfiEntity>,
-) -> StatusCode {
+pub extern "C" fn acacia_node_load_get_root(node_id_ptr: IdIn<'_>, out_root_entity: Out<'_, FfiEntity>) -> StatusCode {
     let node_id_ptr = match required(node_id_ptr) {
         Ok(bytes) => bytes,
         Err(err) => return report("node_id_ptr", err),
@@ -322,10 +319,7 @@ pub extern "C" fn acacia_node_load_get_root(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
-    node_load_ops()
-        .get(&handle)
-        .map(|op| op.progress())
-        .unwrap_or(0.0)
+    node_load_ops().get(&handle).map(|op| op.progress()).unwrap_or(0.0)
 }
 
 /// Check if a node load operation is ready for activation.

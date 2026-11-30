@@ -1,6 +1,4 @@
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_shader::{ShaderGraph, ShaderNode};
 
 /// Compile a shader graph from the headless authoring API into WGSL.
@@ -12,10 +10,7 @@ pub(crate) fn shader_graph_compile(request: &EditorHostRequest) -> EditorHostRes
         );
     };
     let node_ref = |fields: &std::collections::BTreeMap<String, EditorHostValue>, key: &str| {
-        fields
-            .get(key)
-            .and_then(EditorHostValue::as_f64)
-            .map(|n| n as u32)
+        fields.get(key).and_then(EditorHostValue::as_f64).map(|n| n as u32)
     };
     let mut graph = ShaderGraph::new();
     for value in node_values {
@@ -34,20 +29,14 @@ pub(crate) fn shader_graph_compile(request: &EditorHostRequest) -> EditorHostRes
                 "each shader-graph node needs a numeric 'id' and a 'kind'.",
             );
         };
-        let invalid = |message: &str| {
-            EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message.to_string())
-        };
+        let invalid =
+            |message: &str| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message.to_string());
         let node = match kind {
             "color" => ShaderNode::Color(match fields.get("value").and_then(host_vec4) {
                 Some(color) => color,
                 None => return invalid("a 'color' node needs a 'value' [r, g, b, a]."),
             }),
-            "scalar" => ShaderNode::Scalar(
-                fields
-                    .get("value")
-                    .and_then(EditorHostValue::as_f64)
-                    .unwrap_or(0.0) as f32,
-            ),
+            "scalar" => ShaderNode::Scalar(fields.get("value").and_then(EditorHostValue::as_f64).unwrap_or(0.0) as f32),
             "uv" => ShaderNode::Uv,
             "add" | "multiply" => {
                 let (Some(a), Some(b)) = (node_ref(fields, "a"), node_ref(fields, "b")) else {
@@ -60,11 +49,8 @@ pub(crate) fn shader_graph_compile(request: &EditorHostRequest) -> EditorHostRes
                 }
             }
             "mix" => {
-                let (Some(a), Some(b), Some(t)) = (
-                    node_ref(fields, "a"),
-                    node_ref(fields, "b"),
-                    node_ref(fields, "t"),
-                ) else {
+                let (Some(a), Some(b), Some(t)) = (node_ref(fields, "a"), node_ref(fields, "b"), node_ref(fields, "t"))
+                else {
                     return invalid("a 'mix' node needs node ids 'a', 'b' and 't'.");
                 };
                 ShaderNode::Mix { a, b, t }

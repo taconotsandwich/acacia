@@ -11,10 +11,7 @@ fn changes_keep_both_observations_and_distinguish_duplex_directions() {
     assert_eq!(initial.generation, 1);
     assert_eq!(initial.added().count(), 2);
     assert_eq!(
-        initial
-            .default_change(AudioDeviceKind::Input)
-            .unwrap()
-            .current,
+        initial.default_change(AudioDeviceKind::Input).unwrap().current,
         Some("duplex")
     );
 
@@ -22,9 +19,7 @@ fn changes_keep_both_observations_and_distinguish_duplex_directions() {
     renamed.name = "USB microphone (ü)".into();
     renamed.sample_rate = Some(44_100);
     let speaker = entry("speakers", AudioDeviceKind::Output, true);
-    devices
-        .cache()
-        .store(vec![renamed.clone(), speaker.clone()]);
+    devices.cache().store(vec![renamed.clone(), speaker.clone()]);
     let changed = devices.take_change().unwrap();
     assert_eq!(changed.added().collect::<Vec<_>>(), [&speaker]);
     assert_eq!(changed.removed().collect::<Vec<_>>(), [&output]);
@@ -33,24 +28,16 @@ fn changes_keep_both_observations_and_distinguish_duplex_directions() {
     assert_eq!(update.current, &renamed);
     assert!(changed.default_change(AudioDeviceKind::Input).is_none());
     assert_eq!(
-        changed
-            .default_change(AudioDeviceKind::Output)
-            .unwrap()
-            .current,
+        changed.default_change(AudioDeviceKind::Output).unwrap().current,
         Some("speakers")
     );
     devices.cache().store(Vec::new());
     let lost = devices.take_change().unwrap();
     assert_eq!(
-        lost.default_change(AudioDeviceKind::Input)
-            .unwrap()
-            .previous,
+        lost.default_change(AudioDeviceKind::Input).unwrap().previous,
         Some("duplex")
     );
-    assert_eq!(
-        lost.default_change(AudioDeviceKind::Input).unwrap().current,
-        None
-    );
+    assert_eq!(lost.default_change(AudioDeviceKind::Input).unwrap().current, None);
     assert_eq!(changed.current.as_ref(), &[renamed, speaker]);
     assert_eq!(initial.current.as_ref(), &[input, output]);
 }

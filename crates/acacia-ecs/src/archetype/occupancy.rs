@@ -23,9 +23,7 @@ impl Archetypes {
         change_data: &[(ComponentTypeId, RowChange)],
     ) -> usize {
         let was_empty = self.get(archetype).is_empty();
-        let row = self
-            .get_mut(archetype)
-            .push_row(entity, component_data, change_data);
+        let row = self.get_mut(archetype).push_row(entity, component_data, change_data);
         if was_empty {
             self.activate(archetype);
         }
@@ -39,9 +37,7 @@ impl Archetypes {
     }
 
     pub(crate) fn swap_remove_row(&mut self, archetype: ArchetypeId, row: usize) -> Option<Entity> {
-        let result = catch_unwind(AssertUnwindSafe(|| {
-            self.get_mut(archetype).swap_remove_row(row)
-        }));
+        let result = catch_unwind(AssertUnwindSafe(|| self.get_mut(archetype).swap_remove_row(row)));
         if self.get(archetype).is_empty() {
             self.deactivate(archetype);
         }
@@ -52,20 +48,14 @@ impl Archetypes {
     }
 
     pub(super) fn activate(&mut self, archetype: ArchetypeId) {
-        match self
-            .active_ids
-            .binary_search_by_key(&archetype.0, |active| active.0)
-        {
+        match self.active_ids.binary_search_by_key(&archetype.0, |active| active.0) {
             Ok(_) => {}
             Err(index) => self.active_ids.insert(index, archetype),
         }
     }
 
     pub(super) fn deactivate(&mut self, archetype: ArchetypeId) {
-        if let Ok(index) = self
-            .active_ids
-            .binary_search_by_key(&archetype.0, |active| active.0)
-        {
+        if let Ok(index) = self.active_ids.binary_search_by_key(&archetype.0, |active| active.0) {
             self.active_ids.remove(index);
         }
     }

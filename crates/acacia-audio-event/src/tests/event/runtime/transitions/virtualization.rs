@@ -109,20 +109,16 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                 .unwrap();
             h.render(1);
             h.tick();
-            assert!(
-                old.iter()
-                    .all(|voice| voice.read().state == PlaybackState::Virtualized)
-            );
+            assert!(old.iter().all(|voice| voice.read().state == PlaybackState::Virtualized));
             h.events.trigger_transition(id, "to-chorus", None).unwrap();
             h.tick();
             while let Ok(command) = h.receiver.try_recv() {
                 h.engine.apply_command(command).unwrap();
             }
             let mut output = [0.0; 512];
-            let operations =
-                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                    h.engine.render(&mut output, 256, 2, 48_000);
-                });
+            let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                h.engine.render(&mut output, 256, 2, 48_000);
+            });
             assert_eq!((operations.allocations, operations.deallocations), (0, 0));
             h.engine.advance_clock(256);
             h.engine.drain_reclaims();
@@ -131,10 +127,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
             let status = h.events.transition_status(id).unwrap().unwrap();
             assert_eq!(status.phase, TransitionPhase::Started);
             assert_eq!(status.start_sample, Some(start));
-            assert!(
-                old.iter()
-                    .all(|voice| voice.read().state == PlaybackState::Stopped)
-            );
+            assert!(old.iter().all(|voice| voice.read().state == PlaybackState::Stopped));
             let voices = &h.events.instance(id).unwrap().voices;
             assert_eq!(voices.len(), if layered { 2 } else { 1 });
             assert!(
@@ -148,9 +141,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                 .events
                 .drain_notices()
                 .filter_map(|notice| match notice {
-                    AudioNotice::Marker {
-                        marker, dsp_sample, ..
-                    } => Some((marker, dsp_sample)),
+                    AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
                     _ => None,
                 })
                 .collect();

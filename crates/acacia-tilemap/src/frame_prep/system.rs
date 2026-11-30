@@ -237,31 +237,25 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         .map(|ppu| *ppu)
         .unwrap_or_default()
         .0;
-    let clock_secs = world
-        .get_resource::<Time>()
-        .map_or(0.0, |time| time.total_secs());
+    let clock_secs = world.get_resource::<Time>().map_or(0.0, |time| time.total_secs());
 
     // Collect every (entity, world_origin) candidate first, so we can release
     // archetype borrows before we look up assets and mutate the prepared
     // frame.
-    let mut scratch = world
-        .remove_resource::<TilemapFramePrepScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<TilemapFramePrepScratch>().unwrap_or_default();
     scratch.candidates.clear();
     scratch.atlas_ids.clear();
     scratch.prepared.clear();
     scratch.live_prepared_keys.clear();
 
-    world.query_each::<(
-        acacia_core::Entity,
-        &GlobalTransform2D,
-        Option<&RenderLayers>,
-    ), Active, With<Tilemap2D>>(|(entity, transform, layers)| {
-        // A tilemap without `RenderLayers` sits on the default layer.
-        if layers.copied().unwrap_or_default().intersects(culling_mask) {
-            scratch.candidates.push((entity, transform.position));
-        }
-    });
+    world.query_each::<(acacia_core::Entity, &GlobalTransform2D, Option<&RenderLayers>), Active, With<Tilemap2D>>(
+        |(entity, transform, layers)| {
+            // A tilemap without `RenderLayers` sits on the default layer.
+            if layers.copied().unwrap_or_default().intersects(culling_mask) {
+                scratch.candidates.push((entity, transform.position));
+            }
+        },
+    );
     // Tileset asset references the atlas through `Handle<TextureAtlas>` fields
     // populated by `TilesetLoader` using `Handle::<TextureAtlas>::new(id)` —
     // these are *independent* HandleInner objects, not the server's tracked
@@ -300,9 +294,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
     scratch.atlas_ids.sort_by_key(|id| id.uuid());
     scratch.atlas_ids.dedup();
 
-    let mut prep_cache = world
-        .remove_resource::<TilemapFramePrepCache>()
-        .unwrap_or_default();
+    let mut prep_cache = world.remove_resource::<TilemapFramePrepCache>().unwrap_or_default();
     scratch.prepared.reserve(scratch.candidates.len());
     scratch.live_prepared_keys.reserve(scratch.candidates.len());
     let mut candidates = std::mem::take(&mut scratch.candidates);
@@ -348,13 +340,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         let tile_geom = prep_cache.tile_geom(tile_geom_key, &tileset, tile_world_size);
         let tile_uvs = prep_cache.tile_uvs(tile_uvs_key, &tileset, &atlas);
         let overhang = prep_cache.tile_overhang(tile_geom_key, tile_geom.as_ref(), tile_world_size);
-        let range = tilemap_visible_range_with_overhang(
-            &tilemap,
-            world_origin,
-            tile_world_size,
-            viewport,
-            overhang,
-        );
+        let range = tilemap_visible_range_with_overhang(&tilemap, world_origin, tile_world_size, viewport, overhang);
         if range.is_empty() {
             continue;
         }
@@ -407,9 +393,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
             collected
         };
         scratch.live_prepared_keys.insert(prepared_key);
-        prep_cache
-            .tile_animations
-            .apply(&tileset, clock_secs, &mut collected);
+        prep_cache.tile_animations.apply(&tileset, clock_secs, &mut collected);
         scratch.prepared.push(collected);
     }
     candidates.clear();

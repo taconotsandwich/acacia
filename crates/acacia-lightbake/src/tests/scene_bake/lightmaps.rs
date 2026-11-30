@@ -9,12 +9,7 @@ use glam::{Quat, Vec2};
 
 fn mesh() -> Mesh {
     let mut mesh = acacia_mesh::plane_mesh();
-    mesh.positions = vec![
-        [-0.5, -0.5, 0.0],
-        [0.5, -0.5, 0.0],
-        [0.5, 0.5, 0.0],
-        [-0.5, 0.5, 0.0],
-    ];
+    mesh.positions = vec![[-0.5, -0.5, 0.0], [0.5, -0.5, 0.0], [0.5, 0.5, 0.0], [-0.5, 0.5, 0.0]];
     mesh.normals = vec![[0.0, 0.0, 1.0]; 4];
     mesh.uv_sets = vec![
         vec![[0.0, 0.0]; 4],
@@ -55,14 +50,8 @@ fn lightmap_raster_uses_uv1_world_transforms_and_density() {
         Quat::from_rotation_y(0.5),
         Vec3::new(4.0, 2.0, 1.0),
     );
-    assert_eq!(
-        lightmap_raster::resolution(&mesh, Affine3A::IDENTITY, 4.0, 64),
-        Ok(4)
-    );
-    assert_eq!(
-        lightmap_raster::resolution(&mesh, Affine3A::IDENTITY, 8.0, 64),
-        Ok(8)
-    );
+    assert_eq!(lightmap_raster::resolution(&mesh, Affine3A::IDENTITY, 4.0, 64), Ok(4));
+    assert_eq!(lightmap_raster::resolution(&mesh, Affine3A::IDENTITY, 8.0, 64), Ok(8));
     assert_eq!(lightmap_raster::resolution(&mesh, transform, 4.0, 8), Ok(8));
     let report = lightmap_raster::lightmap_density(&mesh, transform, 4.0, 8).unwrap();
     assert_eq!(report.resolution, 8);
@@ -75,11 +64,7 @@ fn lightmap_raster_uses_uv1_world_transforms_and_density() {
     for y in 0..4 {
         for x in 0..4 {
             let texel = texels[y * 4 + x].unwrap();
-            let local = Vec3::new(
-                (x as f32 + 0.5) / 4.0 - 0.5,
-                (y as f32 + 0.5) / 4.0 - 0.5,
-                0.0,
-            );
+            let local = Vec3::new((x as f32 + 0.5) / 4.0 - 0.5, (y as f32 + 0.5) / 4.0 - 0.5, 0.0);
             assert!(texel.position.distance(transform.transform_point3(local)) < 1e-5);
             assert!(texel.normal.distance(Quat::from_rotation_y(0.5) * Vec3::Z) < 1e-5);
         }
@@ -163,8 +148,7 @@ fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
 fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped() {
     let mut app = bake_app();
     let entity = target(&mut app.world, mesh(), 1.0);
-    app.world
-        .add_component(entity, GlobalTransform3D::default());
+    app.world.add_component(entity, GlobalTransform3D::default());
     let nodes = HashMap::from([(entity, Uuid::from_u128(1))]);
     let mut scene = BakeScene::new();
     scene.lights.push(crate::BakeLight::Directional {
@@ -196,8 +180,7 @@ fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped()
             .iter()
             .all(|texel| texel[..3] == [0, 0, 0])
     );
-    app.world
-        .set_component_enabled::<MeshRenderer3D>(entity, false);
+    app.world.set_component_enabled::<MeshRenderer3D>(entity, false);
     assert!(
         bake(
             &app.world,

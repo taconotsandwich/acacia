@@ -45,10 +45,10 @@ pub mod view_history;
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
 pub use camera::{
-    CameraClearMode, CameraRenderType, CameraTargetTextureProvider, CameraTargetValidator,
-    CameraViewport, CameraViewportPixels, CameraViewportProvider, CameraViewportProviders,
-    CurrentRenderCamera, CurrentRenderView, RenderViewSpace, Renderer2DId, Renderer3DId,
-    collect_camera_target_textures, collect_camera_viewports, is_camera_target,
+    CameraClearMode, CameraRenderType, CameraTargetTextureProvider, CameraTargetValidator, CameraViewport,
+    CameraViewportPixels, CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
+    RenderViewSpace, Renderer2DId, Renderer3DId, collect_camera_target_textures, collect_camera_viewports,
+    is_camera_target,
 };
 pub use camera_rect::camera_pass_rect;
 pub use camera_source::CameraSourceKind;
@@ -59,16 +59,14 @@ pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};
 pub use depth_resolve::{DepthResolveGpu, prepare_depth_resolve_gpu};
 pub use driver::{
-    InterleavedCameraJobs, PlannedOutput, PrepareRenderOutput, RenderOutputDescriptor,
-    RenderOutputPreparers, RenderPipelineFrame, drive_render_pipeline, output_render_extent,
-    render_pipeline_system,
+    InterleavedCameraJobs, PlannedOutput, PrepareRenderOutput, RenderOutputDescriptor, RenderOutputPreparers,
+    RenderPipelineFrame, drive_render_pipeline, output_render_extent, render_pipeline_system,
 };
 pub use error::RenderGraphError;
 pub use feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 pub use frame_passes::frame_schedules_feature;
 pub use frame_target::{
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
-    graph_output_format,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, graph_output_format,
 };
 pub use frame_views::{FrameRenderViews, PlannedRenderView, frustum_corners_world};
 #[cfg(feature = "profiler-gpu")]
@@ -76,9 +74,8 @@ pub use gpu_profiler::GpuProfiler;
 pub use graph::RenderGraph;
 #[cfg(feature = "immediate")]
 pub use immediate::{
-    ImmediateDepthFeature, ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue,
-    ImmediateOverlayFeature, ImmediatePrimitiveBatch, ImmediateVertex, clear_immediate_draw_queue,
-    prepare_immediate_draw_gpu,
+    ImmediateDepthFeature, ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue, ImmediateOverlayFeature,
+    ImmediatePrimitiveBatch, ImmediateVertex, clear_immediate_draw_queue, prepare_immediate_draw_gpu,
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::{CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, RenderPipeline};
@@ -89,8 +86,7 @@ pub use settings::RenderPipelineSettings;
 pub use target_settings::RenderTargetSettings;
 pub use timestamp_frame::TimestampFrame;
 pub use view_history::{
-    CurrentViewHistory, ViewHistoryStore, ViewKey, ViewShape, ViewState, ViewTarget,
-    end_view_history_frame,
+    CurrentViewHistory, ViewHistoryStore, ViewKey, ViewShape, ViewState, ViewTarget, end_view_history_frame,
 };
 
 #[cfg(test)]

@@ -7,9 +7,8 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioConfig, AudioLiveContext, AudioLiveEdit, AudioLiveErrorCode, AudioLiveOutcome,
-    AudioLiveRequest, AudioLiveResponse, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer,
-    AudioState,
+    AudioConfig, AudioLiveContext, AudioLiveEdit, AudioLiveErrorCode, AudioLiveOutcome, AudioLiveRequest,
+    AudioLiveResponse, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioState,
 };
 
 use super::*;
@@ -80,12 +79,7 @@ fn service() -> AudioLiveUpdate {
 }
 
 /// Run a game's frames until the client shows what is asked for.
-fn run_until(
-    client: &mut LiveClient,
-    mut frame: impl FnMut(),
-    what: &str,
-    done: impl Fn(&LiveClient) -> bool,
-) {
+fn run_until(client: &mut LiveClient, mut frame: impl FnMut(), what: &str, done: impl Fn(&LiveClient) -> bool) {
     acacia_benchmark_support::wait_until(what, Some(PATIENCE), || {
         frame();
         client.update();
@@ -141,10 +135,7 @@ fn an_accepted_edit_is_not_an_observed_one() {
     assert_eq!(before.snapshot.master_volume, 1.0);
 
     let id = client.send(volume()).unwrap();
-    assert!(matches!(
-        client.command(id),
-        Some(LiveCommandState::Pending)
-    ));
+    assert!(matches!(client.command(id), Some(LiveCommandState::Pending)));
     run_until(
         &mut client,
         || {
@@ -187,8 +178,7 @@ fn an_edit_made_from_a_runtime_that_has_gone_is_refused() {
     let mut first = Audio::with_queue(16);
     let mut restarted = Audio::with_queue(16);
     let mut service = service();
-    let mut client =
-        LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
+    let mut client = LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
     run_until(
         &mut client,
         || {
@@ -251,8 +241,7 @@ fn an_edit_made_from_a_runtime_that_has_gone_is_refused() {
 fn a_full_queue_is_reported_and_not_retried() {
     let mut audio = Audio::with_queue(1);
     let mut service = service();
-    let mut client =
-        LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
+    let mut client = LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
     run_until(
         &mut client,
         || {
@@ -276,9 +265,7 @@ fn a_full_queue_is_reported_and_not_retried() {
         Some(LiveCommandState::Rejected { .. })
     ));
 
-    let refused = client
-        .send(AudioLiveEdit::MasterVolume { volume: 0.25 })
-        .unwrap();
+    let refused = client.send(AudioLiveEdit::MasterVolume { volume: 0.25 }).unwrap();
     run_until(
         &mut client,
         || {
@@ -317,8 +304,7 @@ fn a_full_queue_is_reported_and_not_retried() {
 fn a_refused_token_is_not_offered_again() {
     let mut audio = Audio::with_queue(16);
     let mut service = service();
-    let mut client =
-        LiveClient::connect(endpoint(service.status().address, OTHER_TOKEN), quick()).unwrap();
+    let mut client = LiveClient::connect(endpoint(service.status().address, OTHER_TOKEN), quick()).unwrap();
     run_until(
         &mut client,
         || {
@@ -360,19 +346,9 @@ fn the_endpoint_format_is_the_one_play_writes() {
         read_endpoint(project.path()).unwrap(),
         Some(endpoint("127.0.0.1:4000".parse().unwrap(), "secret"))
     );
-    assert!(
-        !format!(
-            "{:?}",
-            endpoint("127.0.0.1:4000".parse().unwrap(), "secret")
-        )
-        .contains("secret")
-    );
+    assert!(!format!("{:?}", endpoint("127.0.0.1:4000".parse().unwrap(), "secret")).contains("secret"));
     std::fs::write(&path, b"not json").unwrap();
-    assert!(
-        read_endpoint(project.path())
-            .unwrap_err()
-            .contains("audio_live.json")
-    );
+    assert!(read_endpoint(project.path()).unwrap_err().contains("audio_live.json"));
 }
 
 #[test]
@@ -453,8 +429,7 @@ fn a_followed_project_survives_play_restarting() {
 fn edits_and_inspections_both_progress_when_inspections_exceed_the_interval() {
     let mut audio = Audio::with_queue(16);
     let mut service = service();
-    let mut client =
-        LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
+    let mut client = LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
     let poll_delay = quick().inspect_every + Duration::from_millis(20);
     run_until(
         &mut client,

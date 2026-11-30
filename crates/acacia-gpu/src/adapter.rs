@@ -16,9 +16,7 @@ pub struct GpuAdapterPolicyParseError {
     value: String,
 }
 
-pub fn parse_gpu_adapter_policy(
-    value: Option<&OsStr>,
-) -> Result<SoftwareAdapterPolicy, GpuAdapterPolicyParseError> {
+pub fn parse_gpu_adapter_policy(value: Option<&OsStr>) -> Result<SoftwareAdapterPolicy, GpuAdapterPolicyParseError> {
     match value {
         None => Ok(SoftwareAdapterPolicy::Forbid),
         Some(value) if value == OsStr::new("hardware") => Ok(SoftwareAdapterPolicy::Forbid),
@@ -36,22 +34,17 @@ pub fn gpu_adapter_policy() -> Result<SoftwareAdapterPolicy, GpuAdapterPolicyPar
 
 pub fn graphics_config_from_adapter_env() -> Result<GraphicsConfig, GpuError> {
     let mut config = GraphicsConfig::default();
-    let policy =
-        gpu_adapter_policy().map_err(|error| GpuError::AdapterPolicy(error.to_string()))?;
+    let policy = gpu_adapter_policy().map_err(|error| GpuError::AdapterPolicy(error.to_string()))?;
     config.adapter.software = policy;
     Ok(config)
 }
 
 pub fn validate_gpu_adapter_with_env(device: GpuDevice) -> Result<GpuDevice, GpuError> {
-    let policy =
-        gpu_adapter_policy().map_err(|error| GpuError::AdapterPolicy(error.to_string()))?;
+    let policy = gpu_adapter_policy().map_err(|error| GpuError::AdapterPolicy(error.to_string()))?;
     validate_gpu_adapter(device, policy)
 }
 
-pub fn validate_gpu_adapter(
-    device: GpuDevice,
-    policy: SoftwareAdapterPolicy,
-) -> Result<GpuDevice, GpuError> {
+pub fn validate_gpu_adapter(device: GpuDevice, policy: SoftwareAdapterPolicy) -> Result<GpuDevice, GpuError> {
     let selected = device.adapter_info().device_class;
     if policy.admits(selected) {
         return Ok(device);

@@ -3,8 +3,8 @@
 
 use crate::session::GraphEditing;
 use acacia_graph::{
-    DescriptorKey, EdgeKindDescriptor, GraphCapabilities, GraphSchema, GraphTemplate, GraphValue,
-    PropertyChoice, PropertyDescriptor,
+    DescriptorKey, EdgeKindDescriptor, GraphCapabilities, GraphSchema, GraphTemplate, GraphValue, PropertyChoice,
+    PropertyDescriptor,
 };
 
 use super::schemas::{choice, created_node, kind, port, port_id};
@@ -73,12 +73,7 @@ pub(super) fn schema() -> GraphSchema {
                     PortDirection::Output,
                     "test.editor.authored.type.number",
                 )],
-                vec![property(
-                    GAIN,
-                    "Gain",
-                    Some(GraphValue::F64(0.5)),
-                    Vec::new(),
-                )],
+                vec![property(GAIN, "Gain", Some(GraphValue::F64(0.5)), Vec::new())],
             ),
             kind(
                 TEXT,
@@ -126,9 +121,7 @@ pub(super) fn created_from(schema: GraphSchema) -> (tempfile::TempDir, EditorSes
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    session
-        .graphs_mut()
-        .replace_graph_schemas(vec![schema], None);
+    session.graphs_mut().replace_graph_schemas(vec![schema], None);
     let created = session.create_and_select_asset(AssetCreation::Template {
         kind: "graph",
         template: TEMPLATE,
@@ -161,8 +154,7 @@ pub(super) fn missing(session: &EditorSession, node: NodeId) -> Vec<String> {
         .diagnostics
         .iter()
         .filter(|diagnostic| {
-            diagnostic.code == "graph.required_property"
-                && diagnostic.element == Some(GraphElementId::Node(node))
+            diagnostic.code == "graph.required_property" && diagnostic.element == Some(GraphElementId::Node(node))
         })
         .map(|diagnostic| diagnostic.property.as_ref().unwrap().key.to_string())
         .collect()
@@ -182,40 +174,27 @@ fn an_empty_graph_is_created_and_authored_from_its_schema_alone() {
     let text = created_node(&mut session, TEXT);
     let sink = created_node(&mut session, SINK);
     assert_eq!(source.properties[&key(GAIN)], GraphValue::F64(0.5));
-    assert_eq!(
-        sink.ports[0].data_type.key.as_str(),
-        "test.editor.authored.type.number"
-    );
+    assert_eq!(sink.ports[0].data_type.key.as_str(), "test.editor.authored.type.number");
 
-    let (edited, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property_by_text(&source.id.to_string(), GAIN, "2.5");
+    let (edited, _) = session
+        .graphs_mut()
+        .set_graph_node_property_by_text(&source.id.to_string(), GAIN, "2.5");
     assert!(edited.is_success(), "{}", edited.message);
-    let (invalid, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property_by_text(&source.id.to_string(), GAIN, "loud");
+    let (invalid, _) = session
+        .graphs_mut()
+        .set_graph_node_property_by_text(&source.id.to_string(), GAIN, "loud");
     assert!(!invalid.is_success());
-    assert_eq!(
-        node(&session, source.id).properties[&key(GAIN)],
-        GraphValue::F64(2.5)
-    );
-    let (chosen, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property_by_text(&sink.id.to_string(), MODE, MULTIPLY);
+    assert_eq!(node(&session, source.id).properties[&key(GAIN)], GraphValue::F64(2.5));
+    let (chosen, _) = session
+        .graphs_mut()
+        .set_graph_node_property_by_text(&sink.id.to_string(), MODE, MULTIPLY);
     assert!(chosen.is_success(), "{}", chosen.message);
 
     let (mismatched, _) = session
         .graphs_mut()
         .connect_graph_ports(&port_id(&text), &port_id(&sink));
     assert!(!mismatched.is_success());
-    assert!(
-        mismatched.message.contains("not compatible"),
-        "{}",
-        mismatched.message
-    );
+    assert!(mismatched.message.contains("not compatible"), "{}", mismatched.message);
     let (connected, _) = session
         .graphs_mut()
         .connect_graph_ports(&port_id(&source), &port_id(&sink));
@@ -231,20 +210,9 @@ fn an_empty_graph_is_created_and_authored_from_its_schema_alone() {
     assert_eq!(saved, authored.document);
 
     assert!(session.undo().is_success());
-    assert!(
-        session
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .document
-            .edges
-            .is_empty()
-    );
+    assert!(session.graphs().graph_snapshot().unwrap().document.edges.is_empty());
     assert!(session.redo().is_success());
-    assert_eq!(
-        session.graphs().graph_snapshot().unwrap().document,
-        authored.document
-    );
+    assert_eq!(session.graphs().graph_snapshot().unwrap().document, authored.document);
 }
 
 /// Undo takes a Graph made from a template out of the project and closes it,
@@ -260,10 +228,7 @@ fn creating_a_graph_from_a_template_is_one_undo_step() {
     assert!(session.undo().is_success());
     let label = session.snapshot().undo_label;
     assert!(label.starts_with("Create Graph "), "{label}");
-    assert!(
-        session.graphs().graph_snapshot().is_some(),
-        "the Graph is still open"
-    );
+    assert!(session.graphs().graph_snapshot().is_some(), "the Graph is still open");
     let warnings = |session: &EditorSession| {
         session
             .snapshot()
@@ -278,25 +243,13 @@ fn creating_a_graph_from_a_template_is_one_undo_step() {
     assert!(undone.is_success(), "{undone:?}");
     assert!(!created.source_path.exists());
     assert!(session.graphs().graph_snapshot().is_none());
-    assert!(
-        session
-            .snapshot()
-            .assets
-            .iter()
-            .all(|entry| entry.id != asset)
-    );
+    assert!(session.snapshot().assets.iter().all(|entry| entry.id != asset));
     assert_eq!(warnings(&session), warned);
 
     let redone = session.redo();
     assert!(redone.is_success(), "{redone:?}");
     assert!(created.source_path.exists());
-    assert!(
-        session
-            .snapshot()
-            .assets
-            .iter()
-            .any(|entry| entry.id == asset)
-    );
+    assert!(session.snapshot().assets.iter().any(|entry| entry.id == asset));
     assert_eq!(warnings(&session), warned);
 }
 
@@ -312,11 +265,7 @@ fn the_palette_offers_only_kinds_a_graph_can_hold_at_its_top_level() {
     assert_eq!(palette, [SOURCE, TEXT, SINK]);
     let (refused, _) = session.graphs_mut().create_graph_node(CHILD, 0.0, 0.0);
     assert!(!refused.is_success());
-    assert!(
-        refused.message.contains("semantic parents"),
-        "{}",
-        refused.message
-    );
+    assert!(refused.message.contains("semantic parents"), "{}", refused.message);
 }
 
 #[test]
@@ -325,10 +274,9 @@ fn a_required_property_is_diagnosed_until_it_has_a_value() {
     let sink = created_node(&mut session, SINK);
     assert!(sink.properties.is_empty());
     assert_eq!(missing(&session, sink.id), [MODE, NOTE]);
-    let (chosen, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property_by_text(&sink.id.to_string(), MODE, ADD);
+    let (chosen, _) = session
+        .graphs_mut()
+        .set_graph_node_property_by_text(&sink.id.to_string(), MODE, ADD);
     assert!(chosen.is_success(), "{}", chosen.message);
     assert_eq!(missing(&session, sink.id), [NOTE]);
 }
@@ -380,19 +328,18 @@ fn a_property_a_saved_node_lacks_is_edited_from_its_declared_default() {
     let (_temp, mut session) = created_from(schema);
     let source = session.graphs().graph_snapshot().unwrap().document.nodes[0].id;
 
-    let (refused, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property_by_text(&source.to_string(), GAIN, "loud");
-    assert!(!refused.is_success());
-    let (edited, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property_by_text(&source.to_string(), GAIN, "0.25");
-    assert!(edited.is_success(), "{}", edited.message);
-    let (component, _) = session
+    let (refused, _) = session
         .graphs_mut()
-        .set_graph_node_property_component_by_text(&source.to_string(), OFFSET, 1, "9");
+        .set_graph_node_property_by_text(&source.to_string(), GAIN, "loud");
+    assert!(!refused.is_success());
+    let (edited, _) = session
+        .graphs_mut()
+        .set_graph_node_property_by_text(&source.to_string(), GAIN, "0.25");
+    assert!(edited.is_success(), "{}", edited.message);
+    let (component, _) =
+        session
+            .graphs_mut()
+            .set_graph_node_property_component_by_text(&source.to_string(), OFFSET, 1, "9");
     assert!(component.is_success(), "{}", component.message);
     let properties = node(&session, source).properties;
     assert_eq!(properties[&key(GAIN)], GraphValue::F64(0.25));
@@ -403,10 +350,9 @@ fn a_property_a_saved_node_lacks_is_edited_from_its_declared_default() {
 fn a_property_with_no_default_or_choices_has_no_field_and_stays_diagnosed() {
     let (_temp, mut session) = created_from(schema());
     let sink = created_node(&mut session, SINK);
-    let (refused, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property_by_text(&sink.id.to_string(), NOTE, "hello");
+    let (refused, _) = session
+        .graphs_mut()
+        .set_graph_node_property_by_text(&sink.id.to_string(), NOTE, "hello");
     assert!(!refused.is_success());
     assert!(
         refused.message.contains("has no authored property"),

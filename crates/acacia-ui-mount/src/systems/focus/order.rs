@@ -72,9 +72,7 @@ pub fn is_sequential(step: UiFocusDirection) -> bool {
 pub fn focus_step(state: &MountedUiInstance, step: UiFocusDirection) -> Option<u32> {
     let view = state.view();
     let scope = active_trap(view).unwrap_or(view.root());
-    let from = state
-        .focused_node
-        .filter(|&node| contains(view, scope, node));
+    let from = state.focused_node.filter(|&node| contains(view, scope, node));
     if is_sequential(step) {
         return sequential(view, scope, from, step);
     }
@@ -104,23 +102,14 @@ fn in_scope(view: MountedDom<'_>, scope: u32, node: u32) -> Option<u32> {
 /// The next or previous element in the authored order, wrapping at the ends of
 /// `scope`. Where focus is outside the order entirely, `Next` starts at its
 /// beginning and `Previous` at its end.
-fn sequential(
-    view: MountedDom<'_>,
-    scope: u32,
-    from: Option<u32>,
-    step: UiFocusDirection,
-) -> Option<u32> {
+fn sequential(view: MountedDom<'_>, scope: u32, from: Option<u32>, step: UiFocusDirection) -> Option<u32> {
     step_through(&tab_order(view, scope), from, step)
 }
 
 /// The stop after or before `from` in `order`, wrapping at its ends. Where
 /// `from` is not in it, `Next` starts at its beginning and `Previous` at its
 /// end.
-fn step_through<T: Copy + PartialEq>(
-    order: &[T],
-    from: Option<T>,
-    step: UiFocusDirection,
-) -> Option<T> {
+fn step_through<T: Copy + PartialEq>(order: &[T], from: Option<T>, step: UiFocusDirection) -> Option<T> {
     let at = from.and_then(|from| order.iter().position(|&stop| stop == from));
     let next = match (step, at) {
         (UiFocusDirection::Next, Some(at)) => (at + 1) % order.len(),
@@ -139,11 +128,7 @@ fn tab_order(view: MountedDom<'_>, scope: u32) -> Vec<u32> {
 
 /// Where Tab moves the window's focus from `canvas`, the canvas answering for
 /// it: the canvas it lands on and the element there.
-pub fn window_step(
-    store: &UiDocumentStore,
-    canvas: Entity,
-    step: UiFocusDirection,
-) -> Option<(Entity, u32)> {
+pub fn window_step(store: &UiDocumentStore, canvas: Entity, step: UiFocusDirection) -> Option<(Entity, u32)> {
     let mounted = mounted_at(store);
     let order = canvas_order(store, &mounted, walk_root(store, canvas), &mut Vec::new());
     let from = store.get(canvas)?.focused_node.map(|node| (canvas, node));
@@ -244,12 +229,7 @@ fn authored_order<T>(
             continue;
         }
         stack.push((node, true));
-        stack.extend(
-            view.children(node)
-                .iter()
-                .rev()
-                .map(|&child| (child, false)),
-        );
+        stack.extend(view.children(node).iter().rev().map(|&child| (child, false)));
         let index = tab_index(view, node).unwrap_or(0);
         if index < 0
             || !is_focusable(view, node)
@@ -291,9 +271,7 @@ pub fn radio_step(view: MountedDom<'_>, radio: u32, step: UiFocusDirection) -> O
     let current = members.iter().position(|&node| node == radio)?;
     let next = match step {
         UiFocusDirection::Right | UiFocusDirection::Down => (current + 1) % members.len(),
-        UiFocusDirection::Left | UiFocusDirection::Up => {
-            (current + members.len() - 1) % members.len()
-        }
+        UiFocusDirection::Left | UiFocusDirection::Up => (current + members.len() - 1) % members.len(),
         _ => return None,
     };
     members.get(next).copied()
@@ -302,12 +280,7 @@ pub fn radio_step(view: MountedDom<'_>, radio: u32, step: UiFocusDirection) -> O
 /// The nearest element `step`'s way by geometry, preferring the one most in
 /// line with where focus is now. An element that was never laid out is nowhere,
 /// so it is nowhere to go.
-fn spatial(
-    state: &MountedUiInstance,
-    scope: u32,
-    from: u32,
-    step: UiFocusDirection,
-) -> Option<u32> {
+fn spatial(state: &MountedUiInstance, scope: u32, from: u32, step: UiFocusDirection) -> Option<u32> {
     let view = state.view();
     let here = state.layout_rect(from)?;
     let mut best: Option<(f32, u32)> = None;
@@ -349,10 +322,7 @@ fn score(step: UiFocusDirection, here: &LayoutResult, there: &LayoutResult) -> O
     (along >= 0.0).then_some(along + ACROSS_WEIGHT * across)
 }
 
-pub fn collection_focus_step(
-    state: &mut MountedUiInstance,
-    step: UiFocusDirection,
-) -> Option<Option<u32>> {
+pub fn collection_focus_step(state: &mut MountedUiInstance, step: UiFocusDirection) -> Option<Option<u32>> {
     if !matches!(step, UiFocusDirection::Up | UiFocusDirection::Down) {
         return None;
     }

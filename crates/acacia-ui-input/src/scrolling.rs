@@ -107,20 +107,13 @@ impl<'a> Scrolling<'a> {
 
     /// What every pointer, at its position in canvas space, is over on a bar
     /// it can reach.
-    fn bars(
-        &self,
-        state: &MountedUiInstance,
-        positions: &[Option<[f32; 2]>],
-    ) -> Vec<Option<scroll::bar::BarHit>> {
+    fn bars(&self, state: &MountedUiInstance, positions: &[Option<[f32; 2]>]) -> Vec<Option<scroll::bar::BarHit>> {
         positions
             .iter()
             .map(|position| {
                 let position = (*position)?;
-                bar_at(state, position).filter(|hit| {
-                    self.popups
-                        .reached(state.view(), self.canvas, Some(hit.node))
-                        .is_some()
-                })
+                bar_at(state, position)
+                    .filter(|hit| self.popups.reached(state.view(), self.canvas, Some(hit.node)).is_some())
             })
             .collect()
     }
@@ -129,16 +122,8 @@ impl<'a> Scrolling<'a> {
     /// document: it is on one, or it is still holding one after travelling off
     /// it. Such a pointer is over nothing, so it presses nothing, focuses
     /// nothing, clicks nothing and drags nothing.
-    pub(super) fn takes(
-        &self,
-        state: &MountedUiInstance,
-        index: usize,
-        pointer: UiPointerId,
-    ) -> bool {
-        self.bars[index].is_some()
-            || state
-                .scrollbar_grab
-                .is_some_and(|grab| grab.pointer == pointer)
+    pub(super) fn takes(&self, state: &MountedUiInstance, index: usize, pointer: UiPointerId) -> bool {
+        self.bars[index].is_some() || state.scrollbar_grab.is_some_and(|grab| grab.pointer == pointer)
     }
 
     /// Where the primary pointer's wheel reports go: the bar it is on, or
@@ -241,12 +226,8 @@ impl<'a> Scrolling<'a> {
             .scrollbar_grab
             .filter(|grab| grab.pointer == pointer.pointer && pointer.any_held);
         let moved = match (pointer.down, hit, held) {
-            (Some(button), Some(hit), _) => {
-                scroll::bar::press(state, pointer.pointer, button, hit, position)
-            }
-            (None, _, Some(grab)) => {
-                scroll::bar::drag(state, grab, position, pointer.delta != [0.0; 2])
-            }
+            (Some(button), Some(hit), _) => scroll::bar::press(state, pointer.pointer, button, hit, position),
+            (None, _, Some(grab)) => scroll::bar::drag(state, grab, position, pointer.delta != [0.0; 2]),
             _ => None,
         };
         self.moved.extend(moved);
@@ -255,13 +236,10 @@ impl<'a> Scrolling<'a> {
     /// Draw hovered the bar the pointer at `index` is holding, or else the one
     /// it is on, and every other bar at rest.
     pub(super) fn hover(&self, state: &mut MountedUiInstance, index: usize) {
-        let hovered = state
-            .scrollbar_grab
-            .map(|grab| (grab.node, grab.hover()))
-            .or_else(|| {
-                let hit = self.bars.get(index).copied().flatten()?;
-                Some((hit.node, hit.hover()))
-            });
+        let hovered = state.scrollbar_grab.map(|grab| (grab.node, grab.hover())).or_else(|| {
+            let hit = self.bars.get(index).copied().flatten()?;
+            Some((hit.node, hit.hover()))
+        });
         scroll::bar::hover(state, hovered);
     }
 
@@ -273,14 +251,7 @@ impl<'a> Scrolling<'a> {
         targets
             .iter()
             .enumerate()
-            .map(|(index, &target)| {
-                self.bars
-                    .get(index)
-                    .copied()
-                    .flatten()
-                    .map(|hit| hit.node)
-                    .or(target)
-            })
+            .map(|(index, &target)| self.bars.get(index).copied().flatten().map(|hit| hit.node).or(target))
             .collect()
     }
 
@@ -355,15 +326,7 @@ impl<'a> Scrolling<'a> {
                 .iter()
                 .any(|&(node, _)| state.nodes[node as usize].virtual_extent.is_some());
         for (node, delta) in self.moved {
-            push_scroll(
-                stream.as_deref_mut(),
-                canvas,
-                state,
-                node,
-                window,
-                modifiers,
-                delta,
-            );
+            push_scroll(stream.as_deref_mut(), canvas, state, node, window, modifiers, delta);
         }
         stale
     }
@@ -382,8 +345,7 @@ fn wheel_axes(wheel: [f32; 2], modifiers: UiActionModifiers, macos: bool) -> [f3
 
 /// The bar under `position`, accounting for popups drawn over its box.
 pub(super) fn bar_at(state: &MountedUiInstance, position: [f32; 2]) -> Option<scroll::bar::BarHit> {
-    scroll::bar::hit(state.scroll_view(), state.root(), position)
-        .filter(|hit| !covered(state, position, hit.node))
+    scroll::bar::hit(state.scroll_view(), state.root(), position).filter(|hit| !covered(state, position, hit.node))
 }
 
 /// Whether an open popup stands over `position` in front of the box `node`
@@ -393,8 +355,7 @@ fn covered(state: &MountedUiInstance, position: [f32; 2], node: u32) -> bool {
     let view = state.view();
     acacia_ui_mount::systems::hit_test::hit_test_canvas_at(state, position).is_some_and(|top| {
         state.popups.iter().any(|popup| {
-            super::focus::contains(view, popup.node, top)
-                && !super::focus::contains(view, popup.node, node)
+            super::focus::contains(view, popup.node, top) && !super::focus::contains(view, popup.node, node)
         })
     })
 }

@@ -28,14 +28,8 @@ fn inheriting(h: &mut Harness) -> AudioEventDefinition {
         let mut data = segment(name);
         data.parameters.push(continuous("weight", 0.0));
         data.parameters.push(continuous("fixed", 0.0));
-        data.automation.push(
-            Automation::new(
-                "weight",
-                AutomationTarget::Volume,
-                vec![(0.0, 0.0), (1.0, 1.0)],
-            )
-            .unwrap(),
-        );
+        data.automation
+            .push(Automation::new("weight", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap());
         define(h, name, data);
     }
     let mut switch = container(vec![rule(ANY, ANY, MusicSync::NextBeat)]);
@@ -106,12 +100,7 @@ fn a_segment_that_cannot_take_the_parameters_keeps_the_playing_one_and_reports()
     assert!(error.contains("inherited parameter 'weight'"), "{error}");
     let lead = h.beat.clock_sample();
     let output = render_to(&mut h, BEAT + 1_000, 480);
-    about(
-        &output,
-        BEAT + 500 - lead,
-        0.5 * 0.75,
-        "past the sync point",
-    );
+    about(&output, BEAT + 500 - lead, 0.5 * 0.75, "past the sync point");
     assert_eq!(h.events.child(root).unwrap(), Some(grass));
     assert_eq!(h.events.state(root), EventState::Playing);
 
@@ -144,9 +133,7 @@ fn without_the_option_a_segment_keeps_its_own_parameters() {
 #[test]
 fn a_segment_refuses_the_start_its_definition_says_it_would() {
     let mut h = harness();
-    let refusal = segment("grass")
-        .validate_override("ghost", 0.5)
-        .unwrap_err();
+    let refusal = segment("grass").validate_override("ghost", 0.5).unwrap_err();
     let mut switch = container(vec![rule(ANY, ANY, MusicSync::NextBeat)]);
     switch.child.parameters = [("ghost".to_string(), 0.5)].into_iter().collect();
     let root = begin(&mut h, switching(switch));

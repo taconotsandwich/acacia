@@ -139,9 +139,7 @@ fn record_ev<T: Default + Clone + Send + Sync + 'static>(
 /// Register `records` into a fresh registry (no cross-language seam).
 fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
     let mut registry = NativeScriptRegistry::new();
-    registry
-        .register_records(records, None)
-        .expect("records register");
+    registry.register_records(records, None).expect("records register");
     registry
 }
 
@@ -193,10 +191,7 @@ fn events() -> EventAccessRegistry {
 
 /// Installs both allowlists on the registry the way boot wiring does, then
 /// resolves declared access against them.
-fn resolve_access(
-    world: &World,
-    registry: &mut NativeScriptRegistry,
-) -> Result<(), AccessResolveError> {
+fn resolve_access(world: &World, registry: &mut NativeScriptRegistry) -> Result<(), AccessResolveError> {
     registry.set_resource_access(resources());
     registry.set_event_access(events());
     resolve_script_access(world, registry)
@@ -279,9 +274,7 @@ fn a_script_can_declare_access_to_another_script_type() {
     );
     // Alpha declares nothing, so it stays exclusive (run alone) and carries no
     // Access - not even the implicit self write is materialized for it.
-    let alpha_entry = registry
-        .get(ScriptTypeId::from_name("test_game::Alpha"))
-        .unwrap();
+    let alpha_entry = registry.get(ScriptTypeId::from_name("test_game::Alpha")).unwrap();
     assert!(alpha_entry.is_exclusive());
     assert!(alpha_entry.resolved_access().is_none());
 }
@@ -295,11 +288,7 @@ fn repeated_names_on_one_axis_dedupe_silently() {
     resolve_access(&world, &mut registry).expect("dedupes, no error");
 
     let access = resolved(&registry, "test_game::Alpha");
-    assert_eq!(
-        access.component_reads().len(),
-        2,
-        "duplicate read collapses"
-    );
+    assert_eq!(access.component_reads().len(), 2, "duplicate read collapses");
 }
 
 #[test]
@@ -381,10 +370,7 @@ fn overlapping_resource_writes_conflict() {
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     resolve_access(&world, &mut registry).expect("resolves");
-    assert!(
-        resolved(&registry, "test_game::Alpha")
-            .conflicts_with(resolved(&registry, "test_game::Beta"))
-    );
+    assert!(resolved(&registry, "test_game::Alpha").conflicts_with(resolved(&registry, "test_game::Beta")));
 }
 
 // ---- No-declaration (exclusive) scripts ------------------------------------
@@ -396,9 +382,7 @@ fn a_script_with_no_declarations_stays_exclusive_and_unresolved() {
     let world = world_with(&mut registry);
     resolve_access(&world, &mut registry).expect("no-op for exclusive");
 
-    let entry = registry
-        .get(ScriptTypeId::from_name("test_game::Alpha"))
-        .unwrap();
+    let entry = registry.get(ScriptTypeId::from_name("test_game::Alpha")).unwrap();
     assert!(entry.is_exclusive(), "no declarations => exclusive");
     assert!(
         entry.resolved_access().is_none(),
@@ -547,10 +531,7 @@ fn resource_registry_maps_names_to_real_type_ids() {
     r.register::<TimeRes>();
     r.register::<ScoreRes>();
     assert_eq!(r.len(), 2);
-    assert_eq!(
-        r.resolve("TimeRes").map(|a| a.type_id()),
-        Some(TypeId::of::<TimeRes>())
-    );
+    assert_eq!(r.resolve("TimeRes").map(|a| a.type_id()), Some(TypeId::of::<TimeRes>()));
     assert_eq!(
         r.resolve("ScoreRes").map(|a| a.type_id()),
         Some(TypeId::of::<ScoreRes>())

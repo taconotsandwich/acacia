@@ -23,9 +23,7 @@ pub(crate) struct ActionBindingRecord {
 /// catalog order: the evidence ID is `formal.<step id>` and the environment
 /// is the step's required environment. Derived from the live steps, so the
 /// catalog cannot drift from the verifier.
-pub(crate) fn catalog_evidence_records(
-    steps: &[CatalogStep],
-) -> Result<Vec<CatalogEvidenceRecord>, String> {
+pub(crate) fn catalog_evidence_records(steps: &[CatalogStep]) -> Result<Vec<CatalogEvidenceRecord>, String> {
     let mut live_ids = BTreeSet::new();
     let mut records = Vec::new();
     for step in steps {
@@ -70,9 +68,7 @@ pub(super) fn formal_evidence_domain(id: &str) -> Result<&str, String> {
     }
 }
 
-pub(crate) fn parse_action_bindings(
-    source: &'static str,
-) -> Result<Vec<ActionBindingRecord>, String> {
+pub(crate) fn parse_action_bindings(source: &'static str) -> Result<Vec<ActionBindingRecord>, String> {
     let mut action_ids = BTreeSet::new();
     let mut displays = BTreeSet::new();
     let mut records = Vec::new();
@@ -88,9 +84,7 @@ pub(crate) fn parse_action_bindings(
         validate_label("action display", action)?;
         validate_binding_id("action", action_id)?;
         if !displays.insert((*category, *action)) {
-            return Err(format!(
-                "duplicate formal action display binding `{category}/{action}`"
-            ));
+            return Err(format!("duplicate formal action display binding `{category}/{action}`"));
         }
         if !action_ids.insert(*action_id) {
             return Err(format!("duplicate formal action ID `{action_id}`"));
@@ -103,15 +97,11 @@ pub(crate) fn parse_action_bindings(
                 .split(';')
                 .map(EvidenceDefinitionId::parse)
                 .collect::<Result<Vec<_>, _>>()
-                .map_err(|error| {
-                    format!("invalid action evidence ID on row {}: {error}", index + 1)
-                })?
+                .map_err(|error| format!("invalid action evidence ID on row {}: {error}", index + 1))?
         };
         let unique = evidence_ids.iter().collect::<BTreeSet<_>>();
         if unique.len() != evidence_ids.len() {
-            return Err(format!(
-                "action `{action_id}` repeats an evidence definition"
-            ));
+            return Err(format!("action `{action_id}` repeats an evidence definition"));
         }
         if evidence_ids.windows(2).any(|pair| pair[0] > pair[1]) {
             return Err(format!(

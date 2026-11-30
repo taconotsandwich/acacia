@@ -13,10 +13,8 @@ fn capabilities(
         current_extent,
         min_image_extent: minimum_extent,
         max_image_extent: maximum_extent,
-        supported_composite_alpha: vk::CompositeAlphaFlagsKHR::OPAQUE
-            | vk::CompositeAlphaFlagsKHR::PRE_MULTIPLIED,
-        supported_usage_flags: vk::ImageUsageFlags::TRANSFER_SRC
-            | vk::ImageUsageFlags::COLOR_ATTACHMENT,
+        supported_composite_alpha: vk::CompositeAlphaFlagsKHR::OPAQUE | vk::CompositeAlphaFlagsKHR::PRE_MULTIPLIED,
+        supported_usage_flags: vk::ImageUsageFlags::TRANSFER_SRC | vk::ImageUsageFlags::COLOR_ATTACHMENT,
         ..Default::default()
     }
 }
@@ -41,17 +39,13 @@ fn format_present_and_alpha_modes_map_in_both_directions() {
     ] {
         assert_eq!(rhi_present_mode(native_present_mode(mode)), Some(mode));
     }
-    let supported =
-        vk::CompositeAlphaFlagsKHR::OPAQUE | vk::CompositeAlphaFlagsKHR::POST_MULTIPLIED;
+    let supported = vk::CompositeAlphaFlagsKHR::OPAQUE | vk::CompositeAlphaFlagsKHR::POST_MULTIPLIED;
     assert_eq!(
         native_alpha_mode(CompositeAlphaMode::Auto, supported),
         Some(vk::CompositeAlphaFlagsKHR::OPAQUE)
     );
     for (rhi, native) in [
-        (
-            CompositeAlphaMode::Opaque,
-            vk::CompositeAlphaFlagsKHR::OPAQUE,
-        ),
+        (CompositeAlphaMode::Opaque, vk::CompositeAlphaFlagsKHR::OPAQUE),
         (
             CompositeAlphaMode::Premultiplied,
             vk::CompositeAlphaFlagsKHR::PRE_MULTIPLIED,
@@ -60,10 +54,7 @@ fn format_present_and_alpha_modes_map_in_both_directions() {
             CompositeAlphaMode::PostMultiplied,
             vk::CompositeAlphaFlagsKHR::POST_MULTIPLIED,
         ),
-        (
-            CompositeAlphaMode::Inherit,
-            vk::CompositeAlphaFlagsKHR::INHERIT,
-        ),
+        (CompositeAlphaMode::Inherit, vk::CompositeAlphaFlagsKHR::INHERIT),
     ] {
         assert_eq!(native_alpha_mode(rhi, native), Some(native));
         assert_eq!(rhi_alpha_mode(native), Some(rhi));
@@ -77,10 +68,7 @@ fn capabilities_translate_image_limits_flags_and_named_values() {
             width: 1280,
             height: 720,
         },
-        vk::Extent2D {
-            width: 64,
-            height: 64,
-        },
+        vk::Extent2D { width: 64, height: 64 },
         vk::Extent2D {
             width: 4096,
             height: 4096,
@@ -103,10 +91,7 @@ fn capabilities_translate_image_limits_flags_and_named_values() {
     );
 
     assert_eq!(translated.formats, vec![TextureFormat::Bgra8UnormSrgb]);
-    assert_eq!(
-        translated.present_modes,
-        vec![PresentMode::Fifo, PresentMode::Mailbox]
-    );
+    assert_eq!(translated.present_modes, vec![PresentMode::Fifo, PresentMode::Mailbox]);
     assert_eq!(
         translated.alpha_modes,
         vec![
@@ -173,10 +158,7 @@ fn image_count_and_extent_are_clamped_to_surface_limits() {
             width: 800,
             height: 600,
         },
-        vk::Extent2D {
-            width: 1,
-            height: 1,
-        },
+        vk::Extent2D { width: 1, height: 1 },
         vk::Extent2D {
             width: 4096,
             height: 4096,

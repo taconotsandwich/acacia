@@ -57,9 +57,7 @@ impl WebSocketServerConfig {
                     || origin.contains(['\r', '\n'])
             })
         {
-            return Err(TransportError::Other(
-                "invalid WebSocket origin allowlist".into(),
-            ));
+            return Err(TransportError::Other("invalid WebSocket origin allowlist".into()));
         }
         self.origins = origins;
         Ok(self)
@@ -67,9 +65,7 @@ impl WebSocketServerConfig {
 
     fn new(path: String, security: WebSocketSecurity) -> Result<Self, TransportError> {
         if !path.starts_with('/') || path.len() > 2048 || path.contains(['?', '#', '\r', '\n']) {
-            return Err(TransportError::Other(
-                "invalid WebSocket listener path".into(),
-            ));
+            return Err(TransportError::Other("invalid WebSocket listener path".into()));
         }
         Ok(Self {
             path,

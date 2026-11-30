@@ -1,8 +1,7 @@
 use super::{Failure, HostGpu};
 use acacia_vulkan_host::{
-    AV1_DECODE_EXTENSIONS, has_av1_video_decode_queue, has_extension,
-    is_unsupported_video_profile_result, query_av1_video_capabilities,
-    video_queue_dependencies_available,
+    AV1_DECODE_EXTENSIONS, has_av1_video_decode_queue, has_extension, is_unsupported_video_profile_result,
+    query_av1_video_capabilities, video_queue_dependencies_available,
 };
 use ash::vk;
 
@@ -19,24 +18,19 @@ impl Drop for Instance {
 
 pub(super) fn probe(adapter: &str) -> Result<HostGpu, Failure> {
     // SAFETY: the Vulkan loader is retained until its instance is destroyed.
-    let entry =
-        unsafe { ash::Entry::load() }.map_err(|e| Failure::new("backend-unavailable", e))?;
+    let entry = unsafe { ash::Entry::load() }.map_err(|e| Failure::new("backend-unavailable", e))?;
     // SAFETY: querying the loader version requires no instance.
     let version = unsafe { entry.try_enumerate_instance_version() }
         .map_err(|e| Failure::new("backend-unavailable", e))?
         .unwrap_or(vk::API_VERSION_1_0)
         .min(vk::API_VERSION_1_3);
     if version < vk::API_VERSION_1_1 {
-        return Err(Failure::new(
-            "backend-unavailable",
-            "Vulkan 1.1 is required",
-        ));
+        return Err(Failure::new("backend-unavailable", "Vulkan 1.1 is required"));
     }
     let app = vk::ApplicationInfo::default().api_version(version);
     let info = vk::InstanceCreateInfo::default().application_info(&app);
     // SAFETY: the creation structures remain borrowed for the call.
-    let raw = unsafe { entry.create_instance(&info, None) }
-        .map_err(|e| Failure::new("backend-unavailable", e))?;
+    let raw = unsafe { entry.create_instance(&info, None) }.map_err(|e| Failure::new("backend-unavailable", e))?;
     let instance = Instance { entry, raw };
     // SAFETY: the instance is live and owns all returned physical devices.
     let devices = unsafe { instance.raw.enumerate_physical_devices() }
@@ -52,9 +46,7 @@ pub(super) fn probe(adapter: &str) -> Result<HostGpu, Failure> {
             vk::PhysicalDeviceType::VIRTUAL_GPU => "Virtual",
             _ => "Other",
         };
-        if (adapter == "hardware" && class == "Software")
-            || (adapter == "software" && class != "Software")
-        {
+        if (adapter == "hardware" && class == "Software") || (adapter == "software" && class != "Software") {
             continue;
         }
         candidates.push((physical, properties, class));
@@ -74,12 +66,7 @@ pub(super) fn probe(adapter: &str) -> Result<HostGpu, Failure> {
             Err(error) => failure = Some(error),
         }
     }
-    Err(failure.unwrap_or_else(|| {
-        Failure::new(
-            "adapter-unavailable",
-            format!("no {adapter} Vulkan graphics adapter"),
-        )
-    }))
+    Err(failure.unwrap_or_else(|| Failure::new("adapter-unavailable", format!("no {adapter} Vulkan graphics adapter"))))
 }
 
 fn inspect(
@@ -96,10 +83,9 @@ fn inspect(
     // SAFETY: every query uses the physical device of this live instance.
     let extensions = unsafe { instance.raw.enumerate_device_extension_properties(physical) }
         .map_err(|e| Failure::new("adapter-enumeration-failed", e))?;
-    let dynamic =
-        api >= vk::API_VERSION_1_3 || has_extension(&extensions, ash::khr::dynamic_rendering::NAME);
-    let separate = api >= vk::API_VERSION_1_2
-        || has_extension(&extensions, ash::khr::separate_depth_stencil_layouts::NAME);
+    let dynamic = api >= vk::API_VERSION_1_3 || has_extension(&extensions, ash::khr::dynamic_rendering::NAME);
+    let separate =
+        api >= vk::API_VERSION_1_2 || has_extension(&extensions, ash::khr::separate_depth_stencil_layouts::NAME);
     if !dynamic || !separate {
         return Ok(None);
     }
@@ -113,21 +99,13 @@ fn inspect(
         features = features.push_next(&mut indexing);
     }
     // SAFETY: feature nodes are available through the version or checked extensions.
-    unsafe {
-        instance
-            .raw
-            .get_physical_device_features2(physical, &mut features)
-    };
+    unsafe { instance.raw.get_physical_device_features2(physical, &mut features) };
     let core = features.features;
     if rendering.dynamic_rendering == 0 || layouts.separate_depth_stencil_layouts == 0 {
         return Ok(None);
     }
     // SAFETY: physical belongs to the live instance.
-    let queues = unsafe {
-        instance
-            .raw
-            .get_physical_device_queue_family_properties(physical)
-    };
+    let queues = unsafe { instance.raw.get_physical_device_queue_family_properties(physical) };
     let Some(queue) = queues
         .iter()
         .position(|q| q.queue_count > 0 && q.queue_flags.contains(vk::QueueFlags::GRAPHICS))
@@ -151,18 +129,12 @@ fn inspect(
         0
     };
     let mut sync = vk::PhysicalDeviceSynchronization2Features::default();
-    let sync_available = video_queue_dependencies_available(
-        api,
-        has_extension(&extensions, ash::khr::synchronization2::NAME),
-    );
+    let sync_available =
+        video_queue_dependencies_available(api, has_extension(&extensions, ash::khr::synchronization2::NAME));
     if sync_available {
         let mut query = vk::PhysicalDeviceFeatures2::default().push_next(&mut sync);
         // SAFETY: synchronization2 is available through the API or checked extension.
-        unsafe {
-            instance
-                .raw
-                .get_physical_device_features2(physical, &mut query)
-        };
+        unsafe { instance.raw.get_physical_device_features2(physical, &mut query) };
     }
     // SAFETY: physical belongs to this live Vulkan 1.1 instance.
     let av1 = if !sync_available
@@ -178,10 +150,7 @@ fn inspect(
         // SAFETY: loader, instance and physical device remain live throughout the query.
         match unsafe { query_av1_video_capabilities(&instance.entry, &instance.raw, physical) } {
             Ok(_) => Ok(true),
-            Err(e)
-                if e == vk::Result::ERROR_EXTENSION_NOT_PRESENT
-                    || is_unsupported_video_profile_result(e) =>
-            {
+            Err(e) if e == vk::Result::ERROR_EXTENSION_NOT_PRESENT || is_unsupported_video_profile_result(e) => {
                 Ok(false)
             }
             Err(e) => Err(Failure::new("initialization-failed", e)),
@@ -203,10 +172,7 @@ fn inspect(
     }))
 }
 
-fn bindless_support(
-    core: &vk::PhysicalDeviceFeatures,
-    indexing: &vk::PhysicalDeviceVulkan12Features<'_>,
-) -> bool {
+fn bindless_support(core: &vk::PhysicalDeviceFeatures, indexing: &vk::PhysicalDeviceVulkan12Features<'_>) -> bool {
     core.shader_sampled_image_array_dynamic_indexing != 0
         && core.shader_storage_buffer_array_dynamic_indexing != 0
         && indexing.runtime_descriptor_array != 0

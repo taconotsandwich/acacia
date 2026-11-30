@@ -37,12 +37,7 @@ fn color_is_unit(color: FfiColor) -> bool {
 /// for `duration` seconds (0 = single frame).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_debug_draw_line(
-    from: FfiVec3,
-    to: FfiVec3,
-    color: FfiColor,
-    duration: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_debug_draw_line(from: FfiVec3, to: FfiVec3, color: FfiColor, duration: f32) -> StatusCode {
     if !vec3_is_finite(from) {
         set_last_error("debug line start must contain only finite values");
         return StatusCode::InvalidArgument;
@@ -63,15 +58,12 @@ pub extern "C" fn acacia_debug_draw_line(
         if world.get_resource::<DebugDrawBuffer>().is_none() {
             world.insert_resource(DebugDrawBuffer::default());
         }
-        world
-            .resource_mut::<DebugDrawBuffer>()
-            .lines
-            .push(DebugLine {
-                from,
-                to,
-                color,
-                duration,
-            });
+        world.resource_mut::<DebugDrawBuffer>().lines.push(DebugLine {
+            from,
+            to,
+            color,
+            duration,
+        });
         StatusCode::Ok
     }) {
         Some(s) => s,

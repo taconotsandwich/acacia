@@ -30,10 +30,7 @@ fn content_image(tree: MountedDom<'_>, idx: u32) -> Option<&str> {
 /// Runs once a frame, before the upload, so a mask asked for this frame is
 /// built from the texture the upload decodes this frame and hit-tested
 /// against from the next.
-pub fn share_coverage<'a>(
-    canvases: impl Iterator<Item = &'a mut MountedUiInstance>,
-    coverage: &mut UiImageCoverage,
-) {
+pub fn share_coverage<'a>(canvases: impl Iterator<Item = &'a mut MountedUiInstance>, coverage: &mut UiImageCoverage) {
     coverage.begin_frame();
     for state in canvases {
         let tree = state.view();
@@ -79,9 +76,6 @@ pub(crate) fn is_opaque_at(
     }
     let quad = [(point[0] - x) / width, (point[1] - y) / height];
     let [a, b, c, d, tx, ty] = layout.sample_transform(mask.natural_size(), [width, height]);
-    let uv = [
-        a * quad[0] + c * quad[1] + tx,
-        b * quad[0] + d * quad[1] + ty,
-    ];
+    let uv = [a * quad[0] + c * quad[1] + tx, b * quad[0] + d * quad[1] + ty];
     mask.alpha_at(uv) >= threshold.min(1.0)
 }

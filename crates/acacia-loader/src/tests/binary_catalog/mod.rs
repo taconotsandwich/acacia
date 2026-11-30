@@ -48,9 +48,7 @@ fn write_read_round_trip() {
 
     assert_eq!(catalog.all_entries().len(), entries.len());
     for original in &entries {
-        let found = catalog
-            .resolve_id(original.asset_id)
-            .expect("entry not found by id");
+        let found = catalog.resolve_id(original.asset_id).expect("entry not found by id");
         assert_eq!(found.type_name, original.type_name);
         assert_eq!(found.offset, original.offset);
         assert_eq!(found.compressed_size, original.compressed_size);
@@ -59,9 +57,7 @@ fn write_read_round_trip() {
         assert_eq!(found.keys, original.keys);
         assert_eq!(found.labels, original.labels);
     }
-    let desc = catalog
-        .group_descriptor(GroupId(1))
-        .expect("group not found");
+    let desc = catalog.group_descriptor(GroupId(1)).expect("group not found");
     assert_eq!(desc.file, "group_0.bin");
     assert_eq!(desc.compression, Compression::Lz4);
 }
@@ -130,11 +126,7 @@ fn binary_and_toml_catalog_agree() {
                     e.uncompressed_size,
                 ));
             if !e.dependencies.is_empty() {
-                let deps: Vec<String> = e
-                    .dependencies
-                    .iter()
-                    .map(|d| format!("\"{}\"", d))
-                    .collect();
+                let deps: Vec<String> = e.dependencies.iter().map(|d| format!("\"{}\"", d)).collect();
                 s.push_str(&format!("dependencies = [{}]\n", deps.join(", ")));
             }
             if !e.keys.is_empty() {
@@ -153,21 +145,15 @@ fn binary_and_toml_catalog_agree() {
     let toml_catalog = TomlCatalog::from_toml(&toml_str).expect("toml parse failed");
 
     for entry in &entries {
-        let b = binary
-            .resolve_id(entry.asset_id)
-            .expect("binary: id not found");
-        let t = toml_catalog
-            .resolve_id(entry.asset_id)
-            .expect("toml: id not found");
+        let b = binary.resolve_id(entry.asset_id).expect("binary: id not found");
+        let t = toml_catalog.resolve_id(entry.asset_id).expect("toml: id not found");
         assert_eq!(b.type_name, t.type_name);
         assert_eq!(b.offset, t.offset);
         assert_eq!(b.compressed_size, t.compressed_size);
     }
 
     assert_eq!(
-        binary
-            .resolve_key("project://meshes/hero.mesh")
-            .map(|e| &e.type_name),
+        binary.resolve_key("project://meshes/hero.mesh").map(|e| &e.type_name),
         toml_catalog
             .resolve_key("project://meshes/hero.mesh")
             .map(|e| &e.type_name),

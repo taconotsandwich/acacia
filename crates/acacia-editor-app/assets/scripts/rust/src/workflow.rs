@@ -1,9 +1,8 @@
 use acacia_core::Resource;
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_host::{
-    editor_services::EditorServices, game_view_metrics::game_view_surface_metrics,
-    play_presentation::RebuildDecision, render_coordinator::tick::EditorSurfaceMetrics,
-    session_thread::SessionHandle,
+    editor_services::EditorServices, game_view_metrics::game_view_surface_metrics, play_presentation::RebuildDecision,
+    render_coordinator::tick::EditorSurfaceMetrics, session_thread::SessionHandle,
 };
 use acacia_ui_api::UiActionId;
 
@@ -47,20 +46,12 @@ impl EditorWorkflow {
         }))
     }
 
-    fn run(
-        name: &str,
-        services: &EditorServices,
-        metrics: EditorSurfaceMetrics,
-    ) -> Result<(), String> {
+    fn run(name: &str, services: &EditorServices, metrics: EditorSurfaceMetrics) -> Result<(), String> {
         let play = services.play_presentation();
-        let surface =
-            game_view_surface_metrics(metrics.game_view, metrics.world, play.game_view_size());
+        let surface = game_view_surface_metrics(metrics.game_view, metrics.world, play.game_view_size());
         match name {
             "play" => play.begin_build_check().map(|_| ()),
-            "pause" => play
-                .toggle_pause()
-                .map(|_| ())
-                .map_err(|error| error.to_string()),
+            "pause" => play.toggle_pause().map(|_| ()).map_err(|error| error.to_string()),
             "stop" => play.exit().map(|_| ()).map_err(|error| error.to_string()),
             "step" => play.step(surface, 1).and_then(crate::actions::result),
             "bake-reflections" | "bake-lighting" => {
@@ -68,12 +59,7 @@ impl EditorWorkflow {
                 let action = if name == "bake-reflections" {
                     LightingBakeAction::Reflections
                 } else {
-                    let profile = services
-                        .session()
-                        .borrow()
-                        .presentation()
-                        .lighting_profile
-                        .clone();
+                    let profile = services.session().borrow().presentation().lighting_profile.clone();
                     LightingBakeAction::Scene { profile }
                 };
                 services.start_lighting_bake(action).map(|_| ())
@@ -90,27 +76,19 @@ impl EditorWorkflow {
                 let path = snapshot
                     .assets
                     .iter()
-                    .find(|asset| {
-                        asset.id == snapshot.selected_asset_id
-                            && asset.kind == "LightingBakeProfile"
-                    })
+                    .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == "LightingBakeProfile")
                     .map(|asset| asset.path.clone())
                     .ok_or("Select a LightingBakeProfile data asset first.")?;
                 session.presentation_mut().lighting_profile = Some(path);
                 Ok(())
             }
             "default-lighting-profile" => {
-                services
-                    .session()
-                    .borrow_mut()
-                    .presentation_mut()
-                    .lighting_profile = None;
+                services.session().borrow_mut().presentation_mut().lighting_profile = None;
                 Ok(())
             }
             "create-lighting-profile" => {
                 let mut session = services.session().borrow_mut();
-                let (result, id) =
-                    session.create_data_asset("LightingBakeProfile", "LightingBakeProfile");
+                let (result, id) = session.create_data_asset("LightingBakeProfile", "LightingBakeProfile");
                 if result.is_success() {
                     if let Some(id) = id {
                         session.select_asset(&id);
@@ -144,8 +122,7 @@ pub fn decide_rebuild(
 ) -> Result<(), String> {
     report(session, "play", move |services| {
         let play = services.play_presentation();
-        let surface =
-            game_view_surface_metrics(metrics.game_view, metrics.world, play.game_view_size());
+        let surface = game_view_surface_metrics(metrics.game_view, metrics.world, play.game_view_size());
         play.decide_rebuild(decision, services.background(), surface)
             .map(|_| ())
             .map_err(|error| error.to_string())

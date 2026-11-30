@@ -53,9 +53,7 @@ impl EffectPresetInternal for EffectPreset {
         self.validate()?;
         self.validate_parameters(parameters.descriptors())?;
         let mut effect = match &self.effect {
-            EffectDefinition::BuiltIn(config) => {
-                PreparedEffect::from_config(config, limits, rate, memory)?
-            }
+            EffectDefinition::BuiltIn(config) => PreparedEffect::from_config(config, limits, rate, memory)?,
             EffectDefinition::Registered { .. } => {
                 let PresetParameters::Registered(factory) = parameters else {
                     return Err(invalid("registered preset requires a resolved factory"));

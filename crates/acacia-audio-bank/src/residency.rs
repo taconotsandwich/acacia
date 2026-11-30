@@ -22,10 +22,7 @@ impl<H: ControlHost> AudioBanks<H> {
     /// becomes pending until all leases have dropped. Each retain is independent.
     pub fn retain(&self, id: AudioBankId) -> Result<AudioBankLease<H>, AudioError> {
         let mut registry = self.lock();
-        let bank = registry
-            .banks
-            .get_mut(&id)
-            .ok_or_else(|| invalid("unknown bank"))?;
+        let bank = registry.banks.get_mut(&id).ok_or_else(|| invalid("unknown bank"))?;
         if bank.unloading {
             return Err(invalid("bank unload is pending"));
         }
@@ -44,10 +41,7 @@ impl<H: ControlHost> AudioBanks<H> {
 impl<H: ControlHost> Drop for AudioBankLease<H> {
     fn drop(&mut self) {
         let mut registry = self.banks.lock();
-        let bank = registry
-            .banks
-            .get_mut(&self.id)
-            .expect("a lease retains its bank");
+        let bank = registry.banks.get_mut(&self.id).expect("a lease retains its bank");
         bank.residency_leases -= 1;
         if bank.residency_leases == 0 && bank.unloading {
             registry.remove_bank(self.id);

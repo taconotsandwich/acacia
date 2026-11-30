@@ -148,12 +148,8 @@ pub const PARTICLE_EVENTS: ShaderVariantSet = single(
 );
 
 /// Draw-order sort kernels (`cs_keys`, `cs_step`, `cs_write`).
-pub const PARTICLE_SORT: ShaderVariantSet = single(
-    "vfx_particle_sort",
-    "vfx/particle_sort.wgsl",
-    PARTICLE_SORT_SRC,
-    COMMON,
-);
+pub const PARTICLE_SORT: ShaderVariantSet =
+    single("vfx_particle_sort", "vfx/particle_sort.wgsl", PARTICLE_SORT_SRC, COMMON);
 
 /// Depth-buffer collision kernel (`cs_main`).
 pub const PARTICLE_COLLISION: ShaderVariantSet = single(
@@ -164,12 +160,7 @@ pub const PARTICLE_COLLISION: ShaderVariantSet = single(
 );
 
 /// GPU particle draws (`vs_billboard`, `vs_mesh`, `vs_trail`, `fs_*`).
-pub const DRAW_GPU: ShaderVariantSet = single(
-    "vfx_draw_gpu",
-    "vfx/draw_gpu.wgsl",
-    DRAW_GPU_SRC,
-    COMMON_VALUES,
-);
+pub const DRAW_GPU: ShaderVariantSet = single("vfx_draw_gpu", "vfx/draw_gpu.wgsl", DRAW_GPU_SRC, COMMON_VALUES);
 
 /// CPU-instanced billboard and geometry shader; raw static WGSL, no imports.
 pub const BILLBOARD: ShaderVariantSet = single(

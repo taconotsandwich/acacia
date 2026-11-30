@@ -115,11 +115,10 @@ impl ViewportRenderer {
         if !self.editor_2d_view_active() {
             return None;
         }
-        let world = self.view_2d.as_ref()?.screen_to_world(
-            &self.app.world,
-            self.view_size(),
-            Vec2::new(x, y),
-        )?;
+        let world = self
+            .view_2d
+            .as_ref()?
+            .screen_to_world(&self.app.world, self.view_size(), Vec2::new(x, y))?;
         Some([world.x, world.y, 0.0])
     }
 

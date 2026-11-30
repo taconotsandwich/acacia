@@ -17,8 +17,7 @@
 //! says whether the property accepts it at all.
 
 use acacia_ui_api::{
-    UiKeywordId, UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue,
-    UiPropertyValueData,
+    UiKeywordId, UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData,
 };
 
 use super::*;
@@ -72,13 +71,8 @@ impl<'a> TypedValue<'a> {
             UiPropertyValueData::Keyword(keyword) => Some(Self::Keyword(keyword)),
             UiPropertyValueData::Integer(value) => Some(Self::Integer(value)),
             UiPropertyValueData::Number(value) => value.is_finite().then_some(Self::Number(value)),
-            UiPropertyValueData::LengthPercentage(value) => {
-                value.value.is_finite().then_some(Self::Length(value))
-            }
-            UiPropertyValueData::Color(value) => value
-                .iter()
-                .all(|c| c.is_finite())
-                .then_some(Self::Color(value)),
+            UiPropertyValueData::LengthPercentage(value) => value.value.is_finite().then_some(Self::Length(value)),
+            UiPropertyValueData::Color(value) => value.iter().all(|c| c.is_finite()).then_some(Self::Color(value)),
             UiPropertyValueData::Position2(value) => Some(Self::Position(value)),
             UiPropertyValueData::String(reference) => {
                 let start = reference.offset as usize;
@@ -529,10 +523,7 @@ impl FromStyleValue for Scale {
         // One number scales both axes, which is what the authored form does
         // with a single value.
         let factor = value.number()?;
-        Some(Self {
-            x: factor,
-            y: factor,
-        })
+        Some(Self { x: factor, y: factor })
     }
 }
 

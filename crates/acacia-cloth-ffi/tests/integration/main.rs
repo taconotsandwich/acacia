@@ -15,9 +15,8 @@ use acacia_cloth::ClothData;
 use acacia_cloth_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
     acacia_cloth_clear_colliders, acacia_cloth_remove_collider, acacia_cloth_set_bend_stiffness,
-    acacia_cloth_set_coefficients, acacia_cloth_set_damping,
-    acacia_cloth_set_external_acceleration, acacia_cloth_set_friction,
-    acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency,
+    acacia_cloth_set_coefficients, acacia_cloth_set_damping, acacia_cloth_set_external_acceleration,
+    acacia_cloth_set_friction, acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency,
     acacia_cloth_set_stretch_stiffness, acacia_cloth_set_world_collision_distance,
 };
 use acacia_core::Entity;
@@ -40,10 +39,7 @@ fn cloth_ffi_rejects_invalid_values_before_world_access() {
         acacia_cloth_set_bend_stiffness(entity, -0.01),
         StatusCode::InvalidArgument
     );
-    assert_eq!(
-        acacia_cloth_set_damping(entity, 1.01),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_cloth_set_damping(entity, 1.01), StatusCode::InvalidArgument);
     assert_eq!(
         acacia_cloth_set_external_acceleration(entity, 0.0, f32::INFINITY, 0.0),
         StatusCode::InvalidArgument
@@ -132,17 +128,7 @@ fn cloth_colliders_are_removed_by_the_entity_they_reference() {
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_cloth_add_capsule_collider(
-                cloth_ffi,
-                ffi_entity(second),
-                0.0,
-                -1.0,
-                0.0,
-                0.0,
-                1.0,
-                0.0,
-                0.5,
-            ),
+            acacia_cloth_add_capsule_collider(cloth_ffi, ffi_entity(second), 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.5,),
             StatusCode::Ok
         );
         assert_eq!(referenced_entities(cloth), vec![second, first]);

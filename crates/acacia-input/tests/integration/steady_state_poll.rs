@@ -184,12 +184,6 @@ fn steady_state_raw_poll_allocates_no_strings() {
         .iter()
         .find(|pad| pad.device_id == DeviceId(1))
         .expect("the pad is connected");
-    assert_eq!(
-        pad.axis(control("Gamepad/LeftStickY")),
-        (110.0f32 * 0.1).sin()
-    );
-    assert_eq!(
-        strings, 0,
-        "100 steady-state polls allocated {strings} strings"
-    );
+    assert_eq!(pad.axis(control("Gamepad/LeftStickY")), (110.0f32 * 0.1).sin());
+    assert_eq!(strings, 0, "100 steady-state polls allocated {strings} strings");
 }

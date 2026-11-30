@@ -74,10 +74,7 @@ fn tileset_reload_changes_asset_generation_identity() {
     assert!(handle.reload_with(Tileset {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
-        tiles: vec![TileDef::from_rect(Rect2::new(
-            Vec2::ZERO,
-            Vec2::splat(16.0),
-        ))],
+        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0),))],
     }));
     let reloaded = handle.get().unwrap();
 
@@ -99,8 +96,7 @@ fn moving_the_bounds_makes_the_state_stale() {
     );
 
     // Same size, one cell to the left.
-    map.resize_bounds(RectInt::new(IVec2::new(-1, 0), IVec2::ONE))
-        .unwrap();
+    map.resize_bounds(RectInt::new(IVec2::new(-1, 0), IVec2::ONE)).unwrap();
 
     assert!(!state.dependencies_match(&map, &loaded, 100.0));
 }

@@ -34,13 +34,7 @@ fn constant(value: f32, tail: u32, name: &str) -> SourceGraph {
                 default: Some(GraphValue::Float(1.0)),
             },
         )
-        .node(
-            3,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .connect(pin(1, "audio"), pin(3, "audio"))
         .connect(pin(2, "out"), pin(3, "gain"))
         .output("audio", pin(3, "audio"));
@@ -61,22 +55,14 @@ fn graph_replacement_crossfades_at_exact_samples_and_defers_old_tail_reclamation
     let new = constant(0.75, 0, "new");
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&old, &PlayOptions::default()).unwrap();
-    audio
-        .replace_graph(voice, &new, 3, Fade::linear(0.00009))
-        .unwrap();
+    audio.replace_graph(voice, &new, 3, Fade::linear(0.00009)).unwrap();
     assert_eq!(
         audio.graph_replacement_state(voice).unwrap(),
         GraphReplacementState::Pending
     );
     assert!(audio.replace_graph(voice, &old, 0, Fade::NONE).is_err());
-    assert!(
-        audio
-            .set_graph_value(voice, "old", GraphValue::Float(0.0), 0)
-            .is_err()
-    );
-    audio
-        .set_graph_value(voice, "new", GraphValue::Float(0.5), 8)
-        .unwrap();
+    assert!(audio.set_graph_value(voice, "old", GraphValue::Float(0.0), 0).is_err());
+    audio.set_graph_value(voice, "new", GraphValue::Float(0.5), 8).unwrap();
     let mut opening = [0.0; 8];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
@@ -90,9 +76,8 @@ fn graph_replacement_crossfades_at_exact_samples_and_defers_old_tail_reclamation
     );
     assert_eq!(mixer.drain_reclaims(), 0);
     let mut ending = [0.0; 2];
-    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        render(&mut mixer, &mut ending)
-    });
+    let operations =
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| render(&mut mixer, &mut ending));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(ending, [0.375; 2]);
     assert_eq!(
@@ -126,14 +111,8 @@ fn rejected_preparation_and_full_command_queue_preserve_the_current_graph() {
         audio.graph_replacement_state(voice).unwrap(),
         GraphReplacementState::Idle
     );
-    assert!(
-        audio
-            .replace_graph(voice, &new, 0, Fade::linear(f32::NAN))
-            .is_err()
-    );
-    audio
-        .set_graph_value(voice, "old", GraphValue::Float(0.5), 0)
-        .unwrap();
+    assert!(audio.replace_graph(voice, &new, 0, Fade::linear(f32::NAN)).is_err());
+    audio.set_graph_value(voice, "old", GraphValue::Float(0.5), 0).unwrap();
     apply(&mut mixer, &rx);
     let mut output = [0.0; 4];
     render(&mut mixer, &mut output);
@@ -172,9 +151,7 @@ fn paused_graph_holds_replacement_until_resume_and_rejection_restores_old_contro
         audio.graph_replacement_state(voice).unwrap(),
         GraphReplacementState::Rejected
     );
-    audio
-        .set_graph_value(voice, "new", GraphValue::Float(0.5), 0)
-        .unwrap();
+    audio.set_graph_value(voice, "new", GraphValue::Float(0.5), 0).unwrap();
     render(&mut mixer, &mut output);
     assert_eq!(output, [0.375; 4]);
 }
@@ -184,9 +161,7 @@ fn replacement_output_is_independent_of_callback_partition() {
     let mut expected = Vec::new();
     for size in [16, 1, 3, 7] {
         let (mut audio, mut mixer, rx) = engine();
-        let voice = audio
-            .play(&constant(0.25, 3, "old"), &PlayOptions::default())
-            .unwrap();
+        let voice = audio.play(&constant(0.25, 3, "old"), &PlayOptions::default()).unwrap();
         audio
             .replace_graph(voice, &constant(0.75, 0, "new"), 3, Fade::s_curve(0.00009))
             .unwrap();
@@ -210,9 +185,7 @@ fn replacement_output_is_independent_of_callback_partition() {
 #[test]
 fn replacement_rejects_different_channel_and_clock_formats_before_changing_controls() {
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio
-        .play(&constant(0.25, 0, "old"), &PlayOptions::default())
-        .unwrap();
+    let voice = audio.play(&constant(0.25, 0, "old"), &PlayOptions::default()).unwrap();
     for (rate, channels) in [(44_100, 1), (48_000, 2)] {
         let mut definition = SourceGraphDefinition::default();
         definition
@@ -241,9 +214,7 @@ fn replacement_rejects_different_channel_and_clock_formats_before_changing_contr
             GraphReplacementState::Idle
         );
     }
-    audio
-        .set_graph_value(voice, "old", GraphValue::Float(0.5), 0)
-        .unwrap();
+    audio.set_graph_value(voice, "old", GraphValue::Float(0.5), 0).unwrap();
     apply(&mut mixer, &rx);
     let mut output = [0.0; 4];
     render(&mut mixer, &mut output);
@@ -253,9 +224,7 @@ fn replacement_rejects_different_channel_and_clock_formats_before_changing_contr
 #[test]
 fn replacement_preserves_an_already_released_voice() {
     let (mut audio, mut mixer, rx) = engine();
-    let voice = audio
-        .play(&constant(0.25, 0, "old"), &PlayOptions::default())
-        .unwrap();
+    let voice = audio.play(&constant(0.25, 0, "old"), &PlayOptions::default()).unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     audio.key_off(voice).unwrap();
     audio
@@ -289,9 +258,7 @@ fn graph_budget_refusal_preserves_playback_and_releases_replacement_after_reclam
         GraphReplacementState::Idle
     );
     assert!(rx.is_empty());
-    audio
-        .set_graph_value(voice, "old", GraphValue::Float(0.5), 2)
-        .unwrap();
+    audio.set_graph_value(voice, "old", GraphValue::Float(0.5), 2).unwrap();
     let mut opening = [0.0; 4];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         render(&mut mixer, &mut opening);

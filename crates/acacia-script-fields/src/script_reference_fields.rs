@@ -78,9 +78,7 @@ impl ScriptReferenceFieldRegistry {
     ) -> Result<(), String> {
         let script_name = script_name.into();
         if self.scripts.contains_key(&script_name) {
-            return Err(format!(
-                "script reference metadata already owns script '{script_name}'"
-            ));
+            return Err(format!("script reference metadata already owns script '{script_name}'"));
         }
         self.scripts.insert(script_name, fields);
         Ok(())
@@ -88,11 +86,7 @@ impl ScriptReferenceFieldRegistry {
 
     /// Record `script_name`'s renamed fields: each field's key and the keys it
     /// was authored under before, in the order its loader tries them.
-    pub fn register_former_keys(
-        &mut self,
-        script_name: impl Into<String>,
-        renamed: Vec<(String, Vec<String>)>,
-    ) {
+    pub fn register_former_keys(&mut self, script_name: impl Into<String>, renamed: Vec<(String, Vec<String>)>) {
         if !renamed.is_empty() {
             self.former_keys.insert(script_name.into(), renamed);
         }
@@ -113,14 +107,9 @@ impl ScriptReferenceFieldRegistry {
 
     /// Record that scenes may store the script `script_name` under each of
     /// `former_names`.
-    pub fn register_former_script_names(
-        &mut self,
-        script_name: &str,
-        former_names: impl IntoIterator<Item = String>,
-    ) {
+    pub fn register_former_script_names(&mut self, script_name: &str, former_names: impl IntoIterator<Item = String>) {
         for former in former_names {
-            self.former_script_names
-                .insert(former, String::from(script_name));
+            self.former_script_names.insert(former, String::from(script_name));
         }
     }
 
@@ -132,8 +121,7 @@ impl ScriptReferenceFieldRegistry {
 
     pub fn remove_script(&mut self, script_name: &str) -> bool {
         self.former_keys.remove(script_name);
-        self.former_script_names
-            .retain(|_, current| current != script_name);
+        self.former_script_names.retain(|_, current| current != script_name);
         self.scripts.remove(script_name).is_some()
     }
 
@@ -151,9 +139,7 @@ impl ScriptReferenceFieldRegistry {
                 .map(|(script_name, renamed)| (script_name.clone(), renamed.clone())),
         );
         for (former, current) in &other.former_script_names {
-            let listed = merged
-                .former_script_names
-                .insert(former.clone(), current.clone());
+            let listed = merged.former_script_names.insert(former.clone(), current.clone());
             if listed.is_some_and(|listed| listed != *current) {
                 return Err(claimed_former_name(current, former));
             }
@@ -183,9 +169,10 @@ impl ScriptReferenceFieldRegistry {
         table: &mut acacia_binary::Table,
         mut remap: impl FnMut(&str) -> Option<String>,
     ) -> Result<(), String> {
-        let fields = self.scripts.get(script_name).ok_or_else(|| {
-            format!("no selected script host owns authored script '{script_name}'")
-        })?;
+        let fields = self
+            .scripts
+            .get(script_name)
+            .ok_or_else(|| format!("no selected script host owns authored script '{script_name}'"))?;
         for field in fields {
             let Some(value) = dotted_value_mut(table, &field.name) else {
                 continue;
@@ -228,13 +215,10 @@ pub(crate) fn remap_reference_field_value(
             acacia_binary::Value::Array(rows) => {
                 for row in rows {
                     if let Some(row) = row.as_table_mut() {
-                        if let (Some(role), Some(value)) = (key, row.get_mut(DICTIONARY_KEY_FIELD))
-                        {
+                        if let (Some(role), Some(value)) = (key, row.get_mut(DICTIONARY_KEY_FIELD)) {
                             remap_role(value, role, remap);
                         }
-                        if let (Some(role), Some(value)) =
-                            (role, row.get_mut(DICTIONARY_VALUE_FIELD))
-                        {
+                        if let (Some(role), Some(value)) = (role, row.get_mut(DICTIONARY_VALUE_FIELD)) {
                             remap_role(value, role, remap);
                         }
                         continue;
@@ -285,10 +269,7 @@ fn remap_string(value: &mut acacia_binary::Value, remap: &mut impl FnMut(&str) -
     }
 }
 
-fn dotted_value_mut<'a>(
-    table: &'a mut acacia_binary::Table,
-    path: &str,
-) -> Option<&'a mut acacia_binary::Value> {
+fn dotted_value_mut<'a>(table: &'a mut acacia_binary::Table, path: &str) -> Option<&'a mut acacia_binary::Value> {
     if table.contains_key(path) {
         return table.get_mut(path);
     }
@@ -296,10 +277,7 @@ fn dotted_value_mut<'a>(
     dotted_value_mut(table.get_mut(head)?.as_table_mut()?, tail)
 }
 
-fn dotted_value_mut_value<'a>(
-    value: &'a mut acacia_binary::Value,
-    path: &str,
-) -> Option<&'a mut acacia_binary::Value> {
+fn dotted_value_mut_value<'a>(value: &'a mut acacia_binary::Value, path: &str) -> Option<&'a mut acacia_binary::Value> {
     dotted_value_mut(value.as_table_mut()?, path)
 }
 

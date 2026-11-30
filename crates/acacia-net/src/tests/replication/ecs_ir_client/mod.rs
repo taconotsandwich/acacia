@@ -4,29 +4,26 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_ecs::world::ComponentHook;
 use acacia_script_fields::field_map::{
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind,
-    FIELD_TAG_REFERENCE_RID, FieldEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract,
-    ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
-    ReplicationPolicy, SerializedTypeOwnerKind, canonical_network_schema_id,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_REFERENCE_RID, FieldEntry,
+    FieldMapMetadata, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind, canonical_network_schema_id,
     canonical_script_layout_fingerprint, seal_field_map_metadata_layout_fingerprints,
 };
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus,
-    PacketView, ScriptDispatchControl, ScriptStorageEpoch,
+    DispatchControlRecord, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
+    ScriptDispatchControl, ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_teardown::ScriptTeardownObserverInstalled;
 use {
     acacia_script_fields::{GCHandle, ReferenceId, ReferenceSchema},
-    acacia_scripting_core::{
-        CallbackMask, FfiEntity, ScriptDispatcher, ScriptMutationJournal, ScriptSlot,
-    },
+    acacia_scripting_core::{CallbackMask, FfiEntity, ScriptDispatcher, ScriptMutationJournal, ScriptSlot},
 };
 
 use super::*;
 use crate::replication::script::{
-    ScriptFieldRecord, ScriptFieldStorage, ScriptSnapshot, discover_script_replication_catalog,
-    encode_script_snapshot, extract_script_snapshot,
+    ScriptFieldRecord, ScriptFieldStorage, ScriptSnapshot, discover_script_replication_catalog, encode_script_snapshot,
+    extract_script_snapshot,
 };
 use crate::replication::script_reference::{NetworkReferenceId, detach_script_reference_fields};
 
@@ -77,11 +74,7 @@ fn handle_teardown_dispatch(packet: &mut [u8]) -> u32 {
         let view = PacketView::decode_request(packet).expect("valid teardown request");
         let request = view.header();
         let controls = view
-            .records::<DispatchControlRecord>(
-                request.records_offset,
-                request.record_count,
-                "test dispatch controls",
-            )
+            .records::<DispatchControlRecord>(request.records_offset, request.record_count, "test dispatch controls")
             .expect("valid dispatch control records");
         for control in controls
             .iter()
@@ -182,12 +175,7 @@ fn insert_managed_script(
             fixed_size,
         )
         .unwrap();
-    acacia_scripting_core::managed_component::attach(
-        world,
-        entity,
-        ScriptTypeId(script_type_id),
-        true,
-    );
+    acacia_scripting_core::managed_component::attach(world, entity, ScriptTypeId(script_type_id), true);
 }
 
 fn managed_fixed_fields(world: &World, entity: Entity, script_type_id: u64) -> Vec<u8> {

@@ -173,8 +173,7 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError> 
     }
     let bvh = NavBvh { nodes: bvh_nodes };
 
-    let (cluster_ids, cluster_portal_offsets, cluster_portals, cluster_count) =
-        read_clusters(&mut cursor)?;
+    let (cluster_ids, cluster_portal_offsets, cluster_portals, cluster_count) = read_clusters(&mut cursor)?;
 
     cursor.finish()?;
 

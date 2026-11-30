@@ -35,8 +35,8 @@ use acacia_shader_groups::CrateRegistry;
 use backends::{emit_msl, emit_spirv, parse_and_validate, resolve_overrides};
 
 pub use reflect::{
-    BindingArraySize, BindingType, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup,
-    StorageTextureAccess, TextureSampleType, TextureViewDimension, VariantReflection,
+    BindingArraySize, BindingType, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup, StorageTextureAccess,
+    TextureSampleType, TextureViewDimension, VariantReflection,
 };
 
 /// One emission backend.
@@ -208,10 +208,7 @@ impl std::error::Error for EmissionError {}
 /// Compile every composed variant in an explicit registry list for each
 /// requested target. All failures are aggregated; success means every
 /// (variant, target) pair produced an artifact.
-pub fn emit_registries(
-    registries: &[CrateRegistry],
-    targets: &[EmitTarget],
-) -> Result<EmissionReport, EmissionError> {
+pub fn emit_registries(registries: &[CrateRegistry], targets: &[EmitTarget]) -> Result<EmissionReport, EmissionError> {
     let mut artifacts = Vec::new();
     let mut reflections = Vec::new();
     let mut failures = Vec::new();
@@ -289,8 +286,9 @@ pub fn emit_registries(
                 for &target in targets {
                     let emitted = match target {
                         EmitTarget::Msl => emit_msl(&module, &info),
-                        EmitTarget::SpirV => emit_spirv(&module, &info)
-                            .map(|emission| (emission.bytes, emission.entry_points)),
+                        EmitTarget::SpirV => {
+                            emit_spirv(&module, &info).map(|emission| (emission.bytes, emission.entry_points))
+                        }
                     };
                     match emitted {
                         Ok((bytes, entry_points)) => artifacts.push(EmittedArtifact {
@@ -360,8 +358,7 @@ pub fn write_artifact_tree(report: &EmissionReport, root: &Path) -> io::Result<V
                 format!("duplicate reflection path '{}'", path.display()),
             ));
         }
-        let json = serde_json::to_vec_pretty(reflection)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let json = serde_json::to_vec_pretty(reflection).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         fs::write(&path, json)?;
         written.push(path);
     }

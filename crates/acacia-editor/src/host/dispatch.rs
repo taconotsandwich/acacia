@@ -8,11 +8,7 @@ use super::{EditorHost, routes};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 impl EditorHost {
-    pub fn dispatch(
-        &self,
-        session: &mut EditorSession,
-        request: EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub fn dispatch(&self, session: &mut EditorSession, request: EditorHostRequest) -> EditorHostResponse {
         let Some(spec) = route_spec(&request.api) else {
             return Self::missing_route(&request.api);
         };
@@ -95,11 +91,7 @@ impl EditorHost {
         Ok(route)
     }
 
-    pub(crate) fn dispatch_json_response(
-        &self,
-        session: &mut EditorSession,
-        request_json: &str,
-    ) -> EditorHostResponse {
+    pub(crate) fn dispatch_json_response(&self, session: &mut EditorSession, request_json: &str) -> EditorHostResponse {
         match acacia_editor_protocol::decode_request(request_json) {
             Ok(request) => self.dispatch(session, request),
             Err(err) => EditorHostResponse::error(
@@ -110,18 +102,13 @@ impl EditorHost {
     }
 
     pub fn dispatch_json(&self, session: &mut EditorSession, request_json: &str) -> String {
-        acacia_editor_protocol::encode_response_or_fallback(
-            &self.dispatch_json_response(session, request_json),
-        )
+        acacia_editor_protocol::encode_response_or_fallback(&self.dispatch_json_response(session, request_json))
     }
 
     pub fn missing_route(api: &str) -> EditorHostResponse {
         EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,
-            format!(
-                "The editor host has no route for '{api}'.{}",
-                closest_routes_hint(api)
-            ),
+            format!("The editor host has no route for '{api}'.{}", closest_routes_hint(api)),
         )
     }
 }

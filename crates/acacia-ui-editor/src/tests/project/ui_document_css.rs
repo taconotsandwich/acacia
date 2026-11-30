@@ -37,10 +37,9 @@ fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
     let file = temp.path().join(&path);
     let css_file = file.parent().unwrap().join("theme.css");
     std::fs::write(&css_file, ".panel {\n  color: white;\n}\n").unwrap();
-    let markup = std::fs::read_to_string(&file).unwrap().replace(
-        "<head>",
-        "<head>\n    <link rel=\"stylesheet\" href=\"theme.css\" />",
-    );
+    let markup = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("<head>", "<head>\n    <link rel=\"stylesheet\" href=\"theme.css\" />");
     std::fs::write(&file, markup).unwrap();
     refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
@@ -52,15 +51,9 @@ fn edit_ui_document_stylesheet_field_journaled_rewrites_linked_css() {
         .id
         .clone();
 
-    let operation = edit_ui_document_stylesheet_field_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "theme.css",
-        "decl:0:0",
-        "#fff",
-    )
-    .unwrap();
+    let operation =
+        edit_ui_document_stylesheet_field_journaled(&service, &mut state, &asset_id, "theme.css", "decl:0:0", "#fff")
+            .unwrap();
 
     assert!(operation.has_effect());
     assert_eq!(
@@ -101,9 +94,7 @@ fn edit_css_stylesheet_field_journaled_rewrites_css_asset() {
         .id
         .clone();
 
-    let operation =
-        edit_css_stylesheet_field_journaled(&service, &mut state, &asset_id, "decl:0:0", "#fff")
-            .unwrap();
+    let operation = edit_css_stylesheet_field_journaled(&service, &mut state, &asset_id, "decl:0:0", "#fff").unwrap();
 
     assert!(operation.has_effect());
     assert_eq!(
@@ -144,15 +135,9 @@ fn set_ui_document_style_property_journaled_rewrites_embedded_css() {
         .id
         .clone();
 
-    let operation = set_ui_document_style_property_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "panel-root",
-        "padding",
-        "16px",
-    )
-    .unwrap();
+    let operation =
+        set_ui_document_style_property_journaled(&service, &mut state, &asset_id, "panel-root", "padding", "16px")
+            .unwrap();
 
     assert!(operation.has_effect());
     let markup = std::fs::read_to_string(&file).unwrap();
@@ -194,10 +179,8 @@ fn set_ui_document_style_property_journaled_adds_missing_property_to_linked_css(
         .id
         .clone();
 
-    let operation = set_ui_document_style_property_journaled(
-        &service, &mut state, &asset_id, "button", "width", "144px",
-    )
-    .unwrap();
+    let operation =
+        set_ui_document_style_property_journaled(&service, &mut state, &asset_id, "button", "width", "144px").unwrap();
 
     assert!(operation.has_effect());
     assert_eq!(
@@ -224,10 +207,9 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
     let file = temp.path().join(&path);
     let style_file = file.parent().unwrap().join("theme.style");
     std::fs::write(&style_file, ".panel {\n  color: white;\n}\n").unwrap();
-    let markup = std::fs::read_to_string(&file).unwrap().replace(
-        "<head>",
-        "<head>\n    <link rel=\"stylesheet\" href=\"theme.style\" />",
-    );
+    let markup = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("<head>", "<head>\n    <link rel=\"stylesheet\" href=\"theme.style\" />");
     std::fs::write(&file, markup).unwrap();
     refresh_project_assets(&service, &mut state).unwrap();
     let asset_id = state
@@ -239,18 +221,9 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
         .id
         .clone();
 
-    let error = edit_ui_document_stylesheet_field_journaled(
-        &service,
-        &mut state,
-        &asset_id,
-        "theme.style",
-        "decl:0:0",
-        "#fff",
-    )
-    .unwrap_err();
+    let error =
+        edit_ui_document_stylesheet_field_journaled(&service, &mut state, &asset_id, "theme.style", "decl:0:0", "#fff")
+            .unwrap_err();
 
-    assert!(matches!(
-        error,
-        UiAuthoringError::InvalidUiStylesheetHref { .. }
-    ));
+    assert!(matches!(error, UiAuthoringError::InvalidUiStylesheetHref { .. }));
 }

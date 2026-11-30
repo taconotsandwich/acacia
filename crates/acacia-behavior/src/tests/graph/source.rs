@@ -31,10 +31,7 @@ fn section(graph: &BehaviorGraph, surplus: usize) -> Vec<u8> {
         }
         body.extend_from_slice(&(members as u32).to_le_bytes());
         for member in 0..members {
-            write_id(
-                &mut body,
-                ((index as u128 + 1) << 32) | (member as u128 + 1),
-            );
+            write_id(&mut body, ((index as u128 + 1) << 32) | (member as u128 + 1));
         }
     }
     let mut bytes = (body.len() as u32).to_le_bytes().to_vec();
@@ -86,14 +83,9 @@ fn a_source_table_that_does_not_match_the_regions_is_refused() {
 fn a_source_section_cut_short_or_followed_by_more_bytes_is_refused() {
     let whole = section(&fixture_graph(), 0);
 
-    assert!(
-        BehaviorGraph::from_runtime_bytes(&with_section(whole[..whole.len() - 1].to_vec()))
-            .is_err()
-    );
+    assert!(BehaviorGraph::from_runtime_bytes(&with_section(whole[..whole.len() - 1].to_vec())).is_err());
     for length in 1..4 {
-        assert!(
-            BehaviorGraph::from_runtime_bytes(&with_section(whole[..length].to_vec())).is_err()
-        );
+        assert!(BehaviorGraph::from_runtime_bytes(&with_section(whole[..length].to_vec())).is_err());
     }
     let mut longer = whole;
     longer.push(0);

@@ -5,11 +5,8 @@ use crate::state::NewNodeParent;
 fn session_creates_typed_preset_node_with_create_hints() {
     let (mut session, before) = preset_session();
 
-    let (result, node_id) = session.create_node_with_preset(
-        "Mesh",
-        &["MeshFilter3D", "MeshRenderer3D"],
-        NodeDimension::D3,
-    );
+    let (result, node_id) =
+        session.create_node_with_preset("Mesh", &["MeshFilter3D", "MeshRenderer3D"], NodeDimension::D3);
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     // Same hint set as bare create.
@@ -35,8 +32,7 @@ fn session_creates_typed_preset_node_with_create_hints() {
 fn session_typed_preset_with_unknown_component_fails_without_mutating() {
     let (mut session, before) = preset_session();
 
-    let (result, node_id) =
-        session.create_node_with_preset("Broken", &["NotAComponent"], NodeDimension::D3);
+    let (result, node_id) = session.create_node_with_preset("Broken", &["NotAComponent"], NodeDimension::D3);
 
     assert_eq!(result.status, EditorCommandStatus::Failed);
     assert_eq!(result.error_kind, Some(EditorCommandErrorKind::State));
@@ -85,11 +81,8 @@ fn session_create_mesh_node_for_existing_asset_references_the_asset_without_auth
 fn session_create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
     let (_temp, mut session, before) = preset_session_with_temp_dir();
 
-    let (result, node_id) = session.create_mesh_node_for_existing_asset_at(
-        "Hero",
-        "already-imported-mesh",
-        [4.0, 5.0, 6.0],
-    );
+    let (result, node_id) =
+        session.create_mesh_node_for_existing_asset_at("Hero", "already-imported-mesh", [4.0, 5.0, 6.0]);
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     let node_id = node_id.expect("fallback create returns the new node id");
@@ -108,15 +101,12 @@ fn session_create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
 fn viewport_asset_drop_creates_selects_and_undoes_one_positioned_node() {
     let (_temp, mut session, _) = preset_session_with_temp_dir();
     assert!(session.create_node().is_success());
-    session
-        .workspace
-        .state
-        .set_assets(vec![crate::state::AssetEntry::new(
-            "mesh",
-            "Hero",
-            "acacia.mesh.mesh",
-            "assets/hero.mesh",
-        )]);
+    session.workspace.state.set_assets(vec![crate::state::AssetEntry::new(
+        "mesh",
+        "Hero",
+        "acacia.mesh.mesh",
+        "assets/hero.mesh",
+    )]);
     let before = session.snapshot();
     let result = session.drop_asset_into_world(
         "mesh",
@@ -146,21 +136,16 @@ fn mesh_asset_drop_uses_the_hovered_parent_and_rejects_a_missing_parent() {
     let parent = session.snapshot().nodes[0].id.clone();
     assert!(session.create_node().is_success());
     assert_ne!(session.snapshot().selected_node_id, parent);
-    session
-        .workspace
-        .state
-        .set_assets(vec![crate::state::AssetEntry::new(
-            "mesh",
-            "Hero",
-            "acacia.mesh.mesh",
-            "assets/hero.mesh",
-        )]);
+    session.workspace.state.set_assets(vec![crate::state::AssetEntry::new(
+        "mesh",
+        "Hero",
+        "acacia.mesh.mesh",
+        "assets/hero.mesh",
+    )]);
     let before = session.snapshot();
     let result = session.drop_asset_into_world(
         "mesh",
-        crate::session::WorldAssetTarget::Hierarchy {
-            parent: Some(&parent),
-        },
+        crate::session::WorldAssetTarget::Hierarchy { parent: Some(&parent) },
     );
     assert!(result.is_success(), "{result:?}");
     let snapshot = session.snapshot();

@@ -59,10 +59,8 @@ pub(crate) fn prepare<'a>(
                 .get(*index)
                 .cloned()
                 .ok_or_else(|| invalid("morph index"))?;
-            morph.position_deltas =
-                remap_attribute(&morph.position_deltas, count, remap, "morph positions")?;
-            morph.normal_deltas =
-                remap_attribute(&morph.normal_deltas, count, remap, "morph normals")?;
+            morph.position_deltas = remap_attribute(&morph.position_deltas, count, remap, "morph positions")?;
+            morph.normal_deltas = remap_attribute(&morph.normal_deltas, count, remap, "morph normals")?;
             *index = prepared.morphs.len();
             prepared.morphs.push(morph);
         }
@@ -82,10 +80,7 @@ fn remap_attribute<T: Clone>(
     if values.len() != count {
         return Err(invalid(label));
     }
-    Ok(sources
-        .iter()
-        .map(|&index| values[index as usize].clone())
-        .collect())
+    Ok(sources.iter().map(|&index| values[index as usize].clone()).collect())
 }
 
 fn invalid(label: &str) -> AssetRegistryError {

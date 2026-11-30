@@ -1,8 +1,8 @@
 use super::*;
 
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowId, WindowInputFrames,
-    WindowMouseButton, WindowPointerKind, WindowWheelPhase, WindowWheelUnit,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMouseButton, WindowPointerKind,
+    WindowWheelPhase, WindowWheelUnit,
 };
 
 const SECONDARY: WindowId = WindowId(1);
@@ -86,11 +86,7 @@ fn adapt_text(window: WindowId, events: &[WindowEvent]) -> Vec<TextInputEvent> {
 }
 
 /// [`adapt_text`] for a window whose text-input request is `text_input_enabled`.
-fn adapt_text_requested(
-    window: WindowId,
-    text_input_enabled: bool,
-    events: &[WindowEvent],
-) -> Vec<TextInputEvent> {
+fn adapt_text_requested(window: WindowId, text_input_enabled: bool, events: &[WindowEvent]) -> Vec<TextInputEvent> {
     let mut adapted = Vec::new();
     if let Some(frame) = frames_with(events).get(window) {
         adapt_gameplay_text(frame, text_input_enabled, |event| adapted.push(event));
@@ -124,10 +120,7 @@ fn primary_gameplay_input_reads_the_window_frame() {
     assert_eq!(
         adapted,
         vec![
-            (
-                "Mouse/Position".to_string(),
-                ActionValue::Vector2([40.0, 60.0])
-            ),
+            ("Mouse/Position".to_string(), ActionValue::Vector2([40.0, 60.0])),
             ("Mouse/LeftButton".to_string(), ActionValue::Bool(true)),
             ("Keyboard/Space".to_string(), ActionValue::Bool(true)),
         ]
@@ -170,28 +163,19 @@ fn a_held_key_reaches_gameplay_as_one_press() {
         ],
     );
 
-    assert_eq!(
-        adapted,
-        vec![("Keyboard/KeyA".to_string(), ActionValue::Bool(true))]
-    );
+    assert_eq!(adapted, vec![("Keyboard/KeyA".to_string(), ActionValue::Bool(true))]);
 }
 
 #[test]
 fn wheel_reaches_gameplay_as_one_accumulated_scroll_delta() {
     let adapted = adapt(
         PRIMARY_WINDOW_ID,
-        &[
-            wheel(PRIMARY_WINDOW_ID, 0.0, 1.5),
-            wheel(PRIMARY_WINDOW_ID, 0.0, 2.5),
-        ],
+        &[wheel(PRIMARY_WINDOW_ID, 0.0, 1.5), wheel(PRIMARY_WINDOW_ID, 0.0, 2.5)],
     );
 
     assert_eq!(
         adapted,
-        vec![(
-            "Mouse/ScrollDelta".to_string(),
-            ActionValue::Vector2([0.0, 4.0])
-        )]
+        vec![("Mouse/ScrollDelta".to_string(), ActionValue::Vector2([0.0, 4.0]))]
     );
 }
 
@@ -205,10 +189,9 @@ fn a_still_frame_adapts_to_nothing() {
     // Next frame: nothing new was reported, so the held state repeats no events.
     frames.begin_frame();
     let mut adapted = Vec::new();
-    adapt_gameplay_input(
-        frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
-        |event| adapted.push(event.control_path),
-    );
+    adapt_gameplay_input(frames.get(PRIMARY_WINDOW_ID).expect("primary frame"), |event| {
+        adapted.push(event.control_path)
+    });
     assert!(adapted.is_empty());
 }
 
@@ -240,10 +223,9 @@ fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
 
     let adapted = |frames: &WindowInputFrames| {
         let mut adapted = Vec::new();
-        adapt_gameplay_input(
-            frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
-            |event| adapted.push((event.control_path.into_owned(), event.value)),
-        );
+        adapt_gameplay_input(frames.get(PRIMARY_WINDOW_ID).expect("primary frame"), |event| {
+            adapted.push((event.control_path.into_owned(), event.value))
+        });
         adapted
     };
     assert_eq!(
@@ -284,10 +266,9 @@ fn adapted_events_carry_the_raw_input_device() {
     frames.ingest(&moved(PRIMARY_WINDOW_ID, 1.0, 2.0));
 
     let mut devices = Vec::new();
-    adapt_gameplay_input(
-        frames.get(PRIMARY_WINDOW_ID).expect("primary frame"),
-        |event| devices.push(event.device_id),
-    );
+    adapt_gameplay_input(frames.get(PRIMARY_WINDOW_ID).expect("primary frame"), |event| {
+        devices.push(event.device_id)
+    });
     assert_eq!(devices, vec![DeviceId(0)]);
 }
 
@@ -304,10 +285,7 @@ fn primary_text_reaches_gameplay_in_the_order_the_platform_reported_it() {
                     selection: Some((2, 2)),
                 },
             ),
-            text(
-                PRIMARY_WINDOW_ID,
-                WindowTextEvent::Committed("\u{65e5}".to_owned()),
-            ),
+            text(PRIMARY_WINDOW_ID, WindowTextEvent::Committed("\u{65e5}".to_owned())),
             text(PRIMARY_WINDOW_ID, WindowTextEvent::CompositionEnded),
         ],
     );
@@ -345,16 +323,11 @@ fn text_committed_before_the_window_asks_for_text_stays_in_its_frame_but_not_gam
     // frame; the keys typed in between are still the window's text.
     let events = [
         button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
-        text(
-            PRIMARY_WINDOW_ID,
-            WindowTextEvent::Committed("7".to_owned()),
-        ),
+        text(PRIMARY_WINDOW_ID, WindowTextEvent::Committed("7".to_owned())),
     ];
     let frames = frames_with(&events);
     assert_eq!(
-        frames
-            .get(PRIMARY_WINDOW_ID)
-            .map(|frame| frame.committed_text()),
+        frames.get(PRIMARY_WINDOW_ID).map(|frame| frame.committed_text()),
         Some("7"),
         "the UI reads the text after the press that focused its field"
     );
@@ -415,18 +388,12 @@ fn a_focused_text_window_opens_its_ime_at_the_candidate_rectangle() {
 
 #[test]
 fn an_unfocused_window_captures_no_text_and_shows_no_candidate_window() {
-    assert_eq!(
-        text_capture_for(false, true, Some(CARET)),
-        WindowTextCapture::default()
-    );
+    assert_eq!(text_capture_for(false, true, Some(CARET)), WindowTextCapture::default());
 }
 
 #[test]
 fn a_window_that_asked_for_no_text_input_captures_none() {
-    assert_eq!(
-        text_capture_for(true, false, Some(CARET)),
-        WindowTextCapture::default()
-    );
+    assert_eq!(text_capture_for(true, false, Some(CARET)), WindowTextCapture::default());
 }
 
 /// A backend whose update does what a press on a text field does to the
@@ -453,8 +420,7 @@ impl FrameSteps for PressOnField {
 
     fn update(&mut self) -> bool {
         self.steps.push("update");
-        self.commands
-            .set_text_input_enabled_for(PRIMARY_WINDOW_ID, true);
+        self.commands.set_text_input_enabled_for(PRIMARY_WINDOW_ID, true);
         self.commands
             .set_cursor_icon_for(PRIMARY_WINDOW_ID, acacia_window::WindowCursorIcon::Text);
         true
@@ -513,8 +479,7 @@ fn device_motion_produces_mouse_delta_while_locked() {
         ..Default::default()
     };
     let motion = winit::event::DeviceEvent::MouseMotion { delta: (3.5, -2.0) };
-    let event = adapt_device_motion(&motion, state.focused)
-        .expect("raw motion reaches gameplay while locked");
+    let event = adapt_device_motion(&motion, state.focused).expect("raw motion reaches gameplay while locked");
     assert_eq!(event.device_id, DeviceId(1));
     assert_eq!(event.control_path, "Mouse/Delta");
     assert_eq!(event.value, ActionValue::Vector2([3.5, -2.0]));

@@ -53,10 +53,7 @@ pub enum LauncherError {
     EditorNotFound(String),
 
     #[error("failed to read editor package manifest {path}: {source}")]
-    EditorPackageManifestRead {
-        path: String,
-        source: std::io::Error,
-    },
+    EditorPackageManifestRead { path: String, source: std::io::Error },
 
     #[error("failed to parse editor package manifest {path}: {source}")]
     EditorPackageManifestParse {
@@ -375,17 +372,15 @@ pub mod presentation;
 mod project;
 
 pub use launch::{
-    EDITOR_STARTUP_TIMEOUT, EditorLaunch, EditorStartup, current_editor_package_manifest,
-    launch_plan, launch_project, load_editor_package_manifest_for_executable,
-    resolve_editor_executable,
+    EDITOR_STARTUP_TIMEOUT, EditorLaunch, EditorStartup, current_editor_package_manifest, launch_plan, launch_project,
+    load_editor_package_manifest_for_executable, resolve_editor_executable,
 };
 pub use lifecycle::{active_session_pid, delete_project, reveal_project, unregister_project};
 pub use project::{
-    create_project, create_project_from_template, create_project_with_git, default_project_root,
-    default_template_id, expand_user_path, package_options_for_selection,
-    package_options_for_selection_with_editor_manifest, packages_for_template, register_project,
-    scan_projects, scan_projects_with_editor_manifest, set_project_root, slug_from_project_name,
-    template_presets,
+    create_project, create_project_from_template, create_project_with_git, default_project_root, default_template_id,
+    expand_user_path, package_options_for_selection, package_options_for_selection_with_editor_manifest,
+    packages_for_template, register_project, scan_projects, scan_projects_with_editor_manifest, set_project_root,
+    slug_from_project_name, template_presets,
 };
 
 #[cfg(test)]

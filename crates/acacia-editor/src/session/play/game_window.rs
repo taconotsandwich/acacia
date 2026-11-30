@@ -2,9 +2,7 @@
 //! text -- which the Game View asks of the editor's window for it while the
 //! game runs.
 
-use crate::play::{
-    PlayCursor, PlayInput, PlayModeBackend, PlayProgress, PlaySessionState, PlayTextInput,
-};
+use crate::play::{PlayCursor, PlayInput, PlayModeBackend, PlayProgress, PlaySessionState, PlayTextInput};
 
 use super::PlayDomain;
 

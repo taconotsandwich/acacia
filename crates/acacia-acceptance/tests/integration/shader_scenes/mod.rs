@@ -19,11 +19,7 @@ pub(super) fn shader_registry(registries: Vec<CrateRegistry>) -> ShaderRegistry 
 mod frame_streaming;
 #[cfg(all(feature = "acacia-tilemap", feature = "acacia-rendering3d"))]
 mod mixed_camera_jobs;
-#[cfg(all(
-    feature = "acacia-tilemap",
-    feature = "acacia-rendering3d",
-    feature = "acacia-ui"
-))]
+#[cfg(all(feature = "acacia-tilemap", feature = "acacia-rendering3d", feature = "acacia-ui"))]
 mod mixed_camera_ui;
 #[cfg(feature = "acacia-tilemap")]
 mod render2d_camera_jobs;

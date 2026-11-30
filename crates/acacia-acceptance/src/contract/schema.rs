@@ -7,8 +7,8 @@ use cucumber::gherkin::{Feature, Scenario};
 
 use super::{
     FeatureContractError, ScenarioCaseId, ScenarioCaseMetadata, ScenarioMetadata,
-    execution::validate_automation_oracle, execution_identity::valid_case_id,
-    expand_feature_examples, steps::validate_scenario_step_phases,
+    execution::validate_automation_oracle, execution_identity::valid_case_id, expand_feature_examples,
+    steps::validate_scenario_step_phases,
 };
 use metadata_values::*;
 
@@ -43,9 +43,7 @@ const METADATA_TAGS: [(&str, &str); 14] = [
     ("capability", CAPABILITY_TAG),
 ];
 
-pub(super) fn validate_feature_schema(
-    features: &[Feature],
-) -> Result<Vec<ScenarioMetadata>, FeatureContractError> {
+pub(super) fn validate_feature_schema(features: &[Feature]) -> Result<Vec<ScenarioMetadata>, FeatureContractError> {
     let mut violations = Vec::new();
     let mut metadata = Vec::new();
     let mut scenario_ids = HashMap::<GherkinScenarioId, String>::new();
@@ -58,25 +56,13 @@ pub(super) fn validate_feature_schema(
         validate_non_scenario_tags(feature, "feature", &feature.tags, &mut violations);
         for scenario in &feature.scenarios {
             scenario_count += 1;
-            validate_scenario(
-                feature,
-                scenario,
-                &mut scenario_ids,
-                &mut metadata,
-                &mut violations,
-            );
+            validate_scenario(feature, scenario, &mut scenario_ids, &mut metadata, &mut violations);
         }
         for rule in &feature.rules {
             validate_non_scenario_tags(feature, "rule", &rule.tags, &mut violations);
             for scenario in &rule.scenarios {
                 scenario_count += 1;
-                validate_scenario(
-                    feature,
-                    scenario,
-                    &mut scenario_ids,
-                    &mut metadata,
-                    &mut violations,
-                );
+                validate_scenario(feature, scenario, &mut scenario_ids, &mut metadata, &mut violations);
             }
         }
     }
@@ -116,24 +102,12 @@ fn validate_scenario(
     validate_scenario_step_phases(scenario, &location, violations);
 
     let scenario_id = parse_scenario_id(
-        metadata_value(
-            &scenario.tags,
-            "scenario ID",
-            SCENARIO_TAG,
-            &location,
-            violations,
-        ),
+        metadata_value(&scenario.tags, "scenario ID", SCENARIO_TAG, &location, violations),
         &location,
         violations,
     );
     let requirement_id = parse_requirement_id(
-        metadata_value(
-            &scenario.tags,
-            "requirement ID",
-            REQUIREMENT_TAG,
-            &location,
-            violations,
-        ),
+        metadata_value(&scenario.tags, "requirement ID", REQUIREMENT_TAG, &location, violations),
         &location,
         violations,
     );
@@ -149,13 +123,7 @@ fn validate_scenario(
         violations,
     );
     let oracle_class = parse_oracle(
-        metadata_value(
-            &scenario.tags,
-            "oracle class",
-            ORACLE_TAG,
-            &location,
-            violations,
-        ),
+        metadata_value(&scenario.tags, "oracle class", ORACLE_TAG, &location, violations),
         &location,
         violations,
     );
@@ -171,24 +139,12 @@ fn validate_scenario(
         violations,
     );
     let automation = parse_automation(
-        metadata_value(
-            &scenario.tags,
-            "automation",
-            AUTOMATION_TAG,
-            &location,
-            violations,
-        ),
+        metadata_value(&scenario.tags, "automation", AUTOMATION_TAG, &location, violations),
         &location,
         violations,
     );
     let environment = parse_environment(
-        metadata_value(
-            &scenario.tags,
-            "environment",
-            ENVIRONMENT_TAG,
-            &location,
-            violations,
-        ),
+        metadata_value(&scenario.tags, "environment", ENVIRONMENT_TAG, &location, violations),
         &location,
         violations,
     );
@@ -201,13 +157,7 @@ fn validate_scenario(
     if let (Some(automation), Some(oracle_class), Some(oracle_independence)) =
         (automation, oracle_class, oracle_independence)
     {
-        validate_automation_oracle(
-            automation,
-            oracle_class,
-            oracle_independence,
-            &location,
-            violations,
-        );
+        validate_automation_oracle(automation, oracle_class, oracle_independence, &location, violations);
     }
     if let (Some(environment), Some(adapters), Some(capabilities)) =
         (environment, adapters.as_ref(), capabilities.as_ref())
@@ -360,15 +310,11 @@ fn validate_outline(
             continue;
         };
         if rows.is_empty() {
-            violations.push(format!(
-                "{examples_location}: Examples requires at least one data row"
-            ));
+            violations.push(format!("{examples_location}: Examples requires at least one data row"));
         }
         for row in rows {
             let Some(next_ordinal) = row_ordinal.checked_add(1) else {
-                violations.push(format!(
-                    "{examples_location}: Scenario Outline row ordinal overflowed"
-                ));
+                violations.push(format!("{examples_location}: Scenario Outline row ordinal overflowed"));
                 continue;
             };
             row_ordinal = next_ordinal;
@@ -427,26 +373,20 @@ fn metadata_value<'tags>(
         }
         [value] => Some(*value),
         _ => {
-            violations.push(format!(
-                "{location}: duplicate {name} tags; exactly one is required"
-            ));
+            violations.push(format!("{location}: duplicate {name} tags; exactly one is required"));
             None
         }
     }
 }
 
 fn prefixed_values<'tags>(tags: &'tags [String], prefix: &str) -> Vec<&'tags str> {
-    tags.iter()
-        .filter_map(|tag| tag.strip_prefix(prefix))
-        .collect()
+    tags.iter().filter_map(|tag| tag.strip_prefix(prefix)).collect()
 }
 
 /// Whether `tag` carries one of the metadata prefixes the runner reads. No
 /// other tag is part of an acceptance contract.
 pub(crate) fn is_known_tag(tag: &str) -> bool {
-    METADATA_TAGS
-        .iter()
-        .any(|(_, prefix)| tag.starts_with(prefix))
+    METADATA_TAGS.iter().any(|(_, prefix)| tag.starts_with(prefix))
 }
 
 fn validate_known_tags(tags: &[String], location: &str, violations: &mut Vec<String>) {
@@ -455,12 +395,7 @@ fn validate_known_tags(tags: &[String], location: &str, violations: &mut Vec<Str
     }
 }
 
-fn validate_non_scenario_tags(
-    feature: &Feature,
-    scope: &str,
-    tags: &[String],
-    violations: &mut Vec<String>,
-) {
+fn validate_non_scenario_tags(feature: &Feature, scope: &str, tags: &[String], violations: &mut Vec<String>) {
     let location = super::feature_location(feature);
     validate_known_tags(tags, &format!("{location}: {scope}"), violations);
     for (name, prefix) in METADATA_TAGS {

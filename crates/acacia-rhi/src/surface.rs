@@ -1,8 +1,6 @@
 use std::{fmt, sync::Arc};
 
-use raw_window_handle::{
-    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle,
-};
+use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle};
 use serde::{Deserialize, Serialize};
 
 use crate::{SurfaceFrameHandle, SurfaceHandle, TextureFormat, TextureHandle, TextureUsages};
@@ -43,9 +41,7 @@ impl HasDisplayHandle for SharedSurfaceTarget {
 
 impl fmt::Debug for SharedSurfaceTarget {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("SharedSurfaceTarget")
-            .finish_non_exhaustive()
+        formatter.debug_struct("SharedSurfaceTarget").finish_non_exhaustive()
     }
 }
 

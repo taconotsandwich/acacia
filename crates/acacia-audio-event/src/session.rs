@@ -6,8 +6,7 @@ pub(crate) fn audio_session_watch(
     mut notices: acacia_ecs::EventWriter<'_, AudioNotice>,
 ) {
     if let Some(clock) = clock {
-        let dropped =
-            events.map(|mut events| move |dropped| events.record_dropped_notices(dropped));
+        let dropped = events.map(|mut events| move |dropped| events.record_dropped_notices(dropped));
         acacia_audio_io::session::poll_session_notices(&clock.0, dropped, |state| {
             notices.send(AudioNotice::SessionStateChanged(state));
         });

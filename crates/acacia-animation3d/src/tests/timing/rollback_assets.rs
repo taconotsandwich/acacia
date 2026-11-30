@@ -51,9 +51,7 @@ fn checkpoint_rejects_loading_segments_without_starting_loads_or_advancing_state
         .unwrap()
         .to_bytes()
         .unwrap();
-    let error = AnimationSnapshot::capture(&app.world, entity)
-        .unwrap_err()
-        .to_string();
+    let error = AnimationSnapshot::capture(&app.world, entity).unwrap_err().to_string();
     assert!(error.contains("must be loaded"), "{error}");
     assert!(
         app.world
@@ -181,10 +179,7 @@ fn uncoupled_checkpoint_needs_no_pose_segment_and_replays_across_a_pending_one()
                 .unwrap(),
         );
     }
-    assert!(
-        cursor(&app, entity) > 0.5,
-        "the run crosses into the second segment"
-    );
+    assert!(cursor(&app, entity) > 0.5, "the run crosses into the second segment");
     saved.restore(&mut app.world).unwrap();
     for expected in expected {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
@@ -204,9 +199,7 @@ fn motion_matching_checkpoint_still_requires_its_pose_segments() {
     let (mut app, entity, _) = motion_replay::motion_scene();
     segment_clip(&mut app, entity);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-    let error = AnimationSnapshot::capture(&app.world, entity)
-        .unwrap_err()
-        .to_string();
+    let error = AnimationSnapshot::capture(&app.world, entity).unwrap_err().to_string();
     assert!(error.contains("must be loaded"), "{error}");
 }
 

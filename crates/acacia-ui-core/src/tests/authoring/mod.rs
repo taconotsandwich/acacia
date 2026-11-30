@@ -1,11 +1,8 @@
-use acacia_ui_api::{
-    SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringObligation,
-    UiEventId,
-};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringObligation, UiEventId};
 
 use crate::authoring::{
-    CORE_AUTHORING_OWNER, EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event,
-    core_authoring_fragment, is_author_data_attribute,
+    CORE_AUTHORING_OWNER, EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, core_authoring_fragment,
+    is_author_data_attribute,
 };
 use crate::compiled::binding_attributes;
 
@@ -59,10 +56,7 @@ fn the_document_elements_the_compiler_reads_are_authorable() {
     let elements = names(UiAuthoringEntryKind::Element);
 
     for structural in ["html", "head", "body", "style", "link", "div", "span"] {
-        assert!(
-            elements.iter().any(|name| name == structural),
-            "{structural}"
-        );
+        assert!(elements.iter().any(|name| name == structural), "{structural}");
     }
 }
 
@@ -71,15 +65,10 @@ fn every_binding_attribute_the_compiler_understands_is_authorable() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
 
     for (_, attribute) in binding_attributes() {
-        assert!(
-            attributes.iter().any(|name| name == attribute),
-            "{attribute}"
-        );
+        assert!(attributes.iter().any(|name| name == attribute), "{attribute}");
     }
     assert!(
-        attributes
-            .iter()
-            .any(|name| name == SELECTION_MODE_ATTRIBUTE),
+        attributes.iter().any(|name| name == SELECTION_MODE_ATTRIBUTE),
         "a selection binding is only writable where the selection is declared"
     );
 }
@@ -167,11 +156,7 @@ fn every_published_event_is_named_in_kebab_case() {
 #[test]
 fn an_event_the_table_never_publishes_has_no_name() {
     assert_eq!(authored_event("key"), None, "reserved: no row publishes it");
-    assert_eq!(
-        authored_event("load"),
-        None,
-        "reserved: no row publishes it"
-    );
+    assert_eq!(authored_event("load"), None, "reserved: no row publishes it");
     assert_eq!(authored_event("dragover"), None);
     assert_eq!(authored_event("Click"), None);
     assert_eq!(authored_event(""), None);
@@ -179,12 +164,7 @@ fn an_event_the_table_never_publishes_has_no_name() {
 
 #[test]
 fn author_data_is_every_data_name_outside_the_engine_families() {
-    for author in [
-        "data-role",
-        "data-label",
-        "data-graph-surface",
-        "data-online",
-    ] {
+    for author in ["data-role", "data-label", "data-graph-surface", "data-online"] {
         assert!(is_author_data_attribute(author), "{author}");
     }
     for engine in [
@@ -222,9 +202,6 @@ fn core_entries_are_engine_owned() {
     assert_eq!(fragment.owner().as_str(), CORE_AUTHORING_OWNER);
     assert_eq!(fragment.runtime_extension(), None);
     for entry in fragment.entries() {
-        assert!(matches!(
-            entry.obligation(),
-            UiAuthoringObligation::Core { .. }
-        ));
+        assert!(matches!(entry.obligation(), UiAuthoringObligation::Core { .. }));
     }
 }

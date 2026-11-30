@@ -21,20 +21,10 @@ fn cubic_stroke_keeps_endpoints_color_width_and_round_caps() {
 
 #[test]
 fn relative_arcs_and_separate_subpaths_are_stroked() {
-    let vertices = stroke_path(
-        "M 20 20 a 10 10 0 0 1 20 0 m 40 0 l 10 0",
-        2.0,
-        [0.0; 2],
-        [1.0; 4],
-    )
-    .unwrap();
+    let vertices = stroke_path("M 20 20 a 10 10 0 0 1 20 0 m 40 0 l 10 0", 2.0, [0.0; 2], [1.0; 4]).unwrap();
     assert!(vertices.iter().any(|v| v.center[1] < 19.0));
     assert!(vertices.iter().any(|v| v.center[0] >= 80.0));
-    assert!(
-        vertices
-            .iter()
-            .all(|v| v.center[0] <= 40.1 || v.center[0] >= 79.9)
-    );
+    assert!(vertices.iter().all(|v| v.center[0] <= 40.1 || v.center[0] >= 79.9));
 }
 
 /// The shader covers a fragment by the length of its offset from the
@@ -62,9 +52,7 @@ fn interpolated_offsets_vanish_along_every_edge_of_a_sharp_shape() {
 /// The length of the offset from the interpolated center, and the
 /// interpolated radius, in every triangle that holds `[x, y]`.
 fn interpolated(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> Vec<(f32, f32)> {
-    let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| {
-        (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-    };
+    let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
     vertices
         .as_chunks::<3>()
         .0
@@ -90,11 +78,7 @@ fn interpolated(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> Vec<(f32, f32)> 
                     .map(|(v, w)| w * (v.position[axis] - v.center[axis]))
                     .sum::<f32>()
             });
-            let radius = triangle
-                .iter()
-                .zip(weights)
-                .map(|(v, w)| w * v.radius)
-                .sum();
+            let radius = triangle.iter().zip(weights).map(|(v, w)| w * v.radius).sum();
             Some((offset[0].hypot(offset[1]), radius))
         })
         .collect()
@@ -105,11 +89,7 @@ fn invalid_or_invisible_paths_cannot_reach_gpu() {
     assert!(stroke_path("M 0 0 L 1e99 0", 1.0, [0.0; 2], [1.0; 4]).is_err());
     assert!(stroke_path("M 0 0 C ?", 1.0, [0.0; 2], [1.0; 4]).is_err());
     assert!(stroke_path("M 0 0 L 1 1", f32::NAN, [0.0; 2], [1.0; 4]).is_err());
-    assert!(
-        stroke_path("M 0 0 L 1 1", 0.0, [0.0; 2], [1.0; 4])
-            .unwrap()
-            .is_empty()
-    );
+    assert!(stroke_path("M 0 0 L 1 1", 0.0, [0.0; 2], [1.0; 4]).unwrap().is_empty());
 }
 
 /// How much of the fill reaches `point`: the shader's coverage with the pixel
@@ -187,18 +167,8 @@ fn curves_and_open_subpaths_fill_and_nothing_fills_for_nothing() {
     assert_eq!(fill_coverage(&circle, [10.0, 10.0]), 1.0);
     assert_eq!(fill_coverage(&circle, [10.0, 0.5]), 1.0);
     assert_eq!(fill_coverage(&circle, [1.0, 1.0]), 0.0, "outside the arc");
-    let open = fill_path(
-        "M 0 0 L 20 0 L 20 20",
-        FillRule::NonZero,
-        [0.0; 2],
-        [1.0; 4],
-    )
-    .unwrap();
-    assert_eq!(
-        fill_coverage(&open, [15.0, 5.0]),
-        1.0,
-        "closed back to the start"
-    );
+    let open = fill_path("M 0 0 L 20 0 L 20 20", FillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    assert_eq!(fill_coverage(&open, [15.0, 5.0]), 1.0, "closed back to the start");
     let clear = fill_path("M 0 0 H 4 V 4 Z", FillRule::NonZero, [0.0; 2], [0.0; 4]);
     assert!(clear.unwrap().is_empty());
     assert!(
@@ -206,11 +176,6 @@ fn curves_and_open_subpaths_fill_and_nothing_fills_for_nothing() {
             .unwrap()
             .is_empty()
     );
-    let huge = fill_path(
-        "M 0 0 L 1e99 0 L 0 1 Z",
-        FillRule::NonZero,
-        [0.0; 2],
-        [1.0; 4],
-    );
+    let huge = fill_path("M 0 0 L 1e99 0 L 0 1 Z", FillRule::NonZero, [0.0; 2], [1.0; 4]);
     assert!(huge.is_err());
 }

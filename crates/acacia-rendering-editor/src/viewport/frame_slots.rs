@@ -12,9 +12,7 @@ use acacia_editor::play::frame_handles::{FRAME_SLOT_USAGE, SharedTextureMemory};
 use acacia_editor::play::frame_ring::{FRAME_RING_SLOTS, FrameRing};
 use acacia_editor::session::FrameSlotExporter;
 use acacia_gpu::api::{Texture, TextureDescriptor};
-use acacia_gpu::{
-    GpuDevice, GpuError, TextureConsumer, TextureDimension, TextureProducer, texture_exchange_over,
-};
+use acacia_gpu::{GpuDevice, GpuError, TextureConsumer, TextureDimension, TextureProducer, texture_exchange_over};
 
 use super::ViewportRenderer;
 
@@ -39,9 +37,7 @@ struct GameViewFrameSlots {
 
 impl fmt::Debug for GameViewFrameSlots {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("GameViewFrameSlots")
-            .finish_non_exhaustive()
+        formatter.debug_struct("GameViewFrameSlots").finish_non_exhaustive()
     }
 }
 
@@ -127,11 +123,7 @@ pub(super) struct SharedSlots {
 }
 
 impl SharedSlots {
-    pub(super) fn new(
-        gpu: &GpuDevice,
-        descriptor: FrameDescriptor,
-        textures: &SlotTextures,
-    ) -> Option<Self> {
+    pub(super) fn new(gpu: &GpuDevice, descriptor: FrameDescriptor, textures: &SlotTextures) -> Option<Self> {
         if textures.descriptor != descriptor {
             return None;
         }
@@ -158,11 +150,7 @@ impl SharedSlots {
     /// every slot the Game View no longer shows or samples. The frame shown
     /// before goes back as soon as it is spare, so the Game View holds one
     /// slot between frames and the session always has one to draw into.
-    pub(super) fn publish_newest(
-        &mut self,
-        ring: &FrameRing,
-        shown: u64,
-    ) -> Result<Option<u64>, GpuError> {
+    pub(super) fn publish_newest(&mut self, ring: &FrameRing, shown: u64) -> Result<Option<u64>, GpuError> {
         let published = self.claim_newest(ring, shown)?;
         self.hand_back_spare(ring)?;
         Ok(published)

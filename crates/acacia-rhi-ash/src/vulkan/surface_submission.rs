@@ -49,8 +49,7 @@ impl SurfaceSubmission {
             if matches!(frame.submission, FrameSubmissionState::Ready(_)) {
                 return Err(RhiError::InvalidDescriptor {
                     object: "surface submission",
-                    reason: "cannot submit more work after a frame's final presentation submission"
-                        .into(),
+                    reason: "cannot submit more work after a frame's final presentation submission".into(),
                 });
             }
             if matches!(frame.submission, FrameSubmissionState::Acquired) {
@@ -58,9 +57,7 @@ impl SurfaceSubmission {
             }
             let finalize = present.contains(&token);
             if finalize {
-                submission
-                    .signals
-                    .push(frame.synchronization.rendering_finished);
+                submission.signals.push(frame.synchronization.rendering_finished);
                 submission.presentations.push(frame.synchronization);
             }
             submission.frames.push((token, finalize));

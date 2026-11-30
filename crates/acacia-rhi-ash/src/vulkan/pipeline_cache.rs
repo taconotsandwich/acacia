@@ -20,10 +20,7 @@ pub(super) fn header(properties: &vk::PhysicalDeviceProperties) -> Vec<u8> {
 }
 
 impl PipelineCache {
-    pub fn new(
-        device: &ash::Device,
-        properties: &vk::PhysicalDeviceProperties,
-    ) -> Result<Self, VulkanError> {
+    pub fn new(device: &ash::Device, properties: &vk::PhysicalDeviceProperties) -> Result<Self, VulkanError> {
         let mut identity = header(properties);
         identity.extend_from_slice(&properties.driver_version.to_le_bytes());
         identity.extend_from_slice(&properties.api_version.to_le_bytes());
@@ -34,8 +31,7 @@ impl PipelineCache {
             .as_ref()
             .and_then(|disk| disk.load().ok().flatten())
             .filter(|data| data.starts_with(&header(properties)));
-        let info = vk::PipelineCacheCreateInfo::default()
-            .initial_data(initial.as_deref().unwrap_or_default());
+        let info = vk::PipelineCacheCreateInfo::default().initial_data(initial.as_deref().unwrap_or_default());
         // SAFETY: bytes were checksum-checked and match this app, driver, device,
         // and Vulkan header. They remain live for the synchronous call.
         let created = unsafe { device.create_pipeline_cache(&info, None) };
@@ -43,10 +39,8 @@ impl PipelineCache {
             Ok(cache) => cache,
             Err(_) if initial.is_some() => {
                 // SAFETY: an empty cache has no initial data or retained pointers.
-                unsafe {
-                    device.create_pipeline_cache(&vk::PipelineCacheCreateInfo::default(), None)
-                }
-                .map_err(|error| VulkanError::from_vk("create pipeline cache", error))?
+                unsafe { device.create_pipeline_cache(&vk::PipelineCacheCreateInfo::default(), None) }
+                    .map_err(|error| VulkanError::from_vk("create pipeline cache", error))?
             }
             Err(error) => return Err(VulkanError::from_vk("create pipeline cache", error)),
         };
@@ -83,12 +77,7 @@ impl PipelineCache {
         // SAFETY: caller holds the device's cache mutex, excluding every create,
         // query and destruction using this handle. Null data queries the size.
         let result = unsafe {
-            (device.fp_v1_0().get_pipeline_cache_data)(
-                device.handle(),
-                self.handle,
-                &mut size,
-                std::ptr::null_mut(),
-            )
+            (device.fp_v1_0().get_pipeline_cache_data)(device.handle(), self.handle, &mut size, std::ptr::null_mut())
         };
         if result != vk::Result::SUCCESS || size > MAX_PIPELINE_CACHE_BYTES {
             return;

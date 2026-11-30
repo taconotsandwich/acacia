@@ -14,10 +14,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_render2d::atlas_loader::decode_stored;
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::clip::{
-    SpriteAnimationClip, StoredSpriteAnimationClip, playback_cycle_duration,
-    playback_repeat_duration,
-};
+use crate::clip::{SpriteAnimationClip, StoredSpriteAnimationClip, playback_cycle_duration, playback_repeat_duration};
 
 fn parse_sprite_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Sprite> {
     ctx.add_dependency(id);
@@ -46,8 +43,7 @@ impl AssetLoader for SpriteAnimationClipLoader {
             .any(|duration| !duration.is_finite() || *duration <= 0.0)
         {
             return Err(AssetError::Deserialize(
-                "SpriteAnimationClip frame durations must be finite and greater than zero"
-                    .to_string(),
+                "SpriteAnimationClip frame durations must be finite and greater than zero".to_string(),
             ));
         }
 
@@ -65,13 +61,10 @@ impl AssetLoader for SpriteAnimationClipLoader {
         }
         if !stored.frames.is_empty() {
             playback_cycle_duration(&frame_offsets, stored.direction).ok_or_else(|| {
-                AssetError::Deserialize(
-                    "SpriteAnimationClip playback duration must be finite".to_string(),
-                )
+                AssetError::Deserialize("SpriteAnimationClip playback duration must be finite".to_string())
             })?;
             if stored.repeat_count != 0
-                && playback_repeat_duration(&frame_offsets, stored.repeat_count, stored.direction)
-                    .is_none()
+                && playback_repeat_duration(&frame_offsets, stored.repeat_count, stored.direction).is_none()
             {
                 return Err(AssetError::Deserialize(
                     "SpriteAnimationClip playback duration must be finite".to_string(),

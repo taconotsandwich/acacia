@@ -58,20 +58,14 @@ pub(super) fn live_adapters() -> Vec<LiveAdapter> {
         }
     }
     if adapters.is_empty() {
-        return skip_or_fail("the Vulkan instance advertises no physical device")
-            .unwrap_or_default();
+        return skip_or_fail("the Vulkan instance advertises no physical device").unwrap_or_default();
     }
     adapters
 }
 
 impl LiveAdapter {
     pub(super) fn open(self, selected_features: GraphicsFeatures) -> Option<VulkanDevice> {
-        match VulkanDevice::new(
-            self.instance,
-            self.physical_device,
-            self.adapter,
-            selected_features,
-        ) {
+        match VulkanDevice::new(self.instance, self.physical_device, self.adapter, selected_features) {
             Ok(device) => Some(device),
             Err(error) => skip_or_fail(&error.to_rhi_error().to_string()),
         }

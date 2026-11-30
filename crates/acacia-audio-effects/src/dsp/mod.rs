@@ -52,9 +52,7 @@ pub use tremolo::Tremolo;
 pub const MAX_CHANNELS: usize = acacia_audio_core::MAX_AUDIO_CHANNELS;
 
 pub mod parameter;
-pub use parameter::{
-    DspParam, DspParamKind, DspValue, MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS, PreparedDspValue,
-};
+pub use parameter::{DspParam, DspParamKind, DspValue, MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS, PreparedDspValue};
 
 /// Every effect the audio stack has or will have; the config tag and the
 /// managed `AudioEffectType` enum mirror it.
@@ -196,12 +194,13 @@ impl DspEffectKind {
 impl TryFrom<u8> for DspEffectKind {
     type Error = acacia_audio_core::AudioError;
     fn try_from(value: u8) -> Result<Self, Self::Error> {
-        Self::ALL.get(usize::from(value)).copied().ok_or(
-            acacia_audio_core::AudioError::InvalidParameter {
+        Self::ALL
+            .get(usize::from(value))
+            .copied()
+            .ok_or(acacia_audio_core::AudioError::InvalidParameter {
                 name: "effect kind",
                 reason: "unknown effect type",
-            },
-        )
+            })
     }
 }
 
@@ -298,10 +297,7 @@ pub fn smoothing_coefficient(time_ms: f32, sample_rate: u32) -> f32 {
 pub(crate) fn defaults<const N: usize>(params: &[DspParam]) -> [f32; N] {
     let mut values = [0.0; N];
     for (value, param) in values.iter_mut().zip(params) {
-        *value = param
-            .default_value()
-            .float()
-            .expect("built-in float parameter");
+        *value = param.default_value().float().expect("built-in float parameter");
     }
     values
 }
@@ -311,22 +307,14 @@ pub(crate) fn defaults<const N: usize>(params: &[DspParam]) -> [f32; N] {
 pub fn clamp_param(params: &[DspParam], index: usize, value: DspValue<'_>) -> Option<f32> {
     let (min, max, default) = params.get(index)?.float_bounds()?;
     let value = value.float()?;
-    Some(if value.is_nan() {
-        default
-    } else {
-        value.clamp(min, max)
-    })
+    Some(if value.is_nan() { default } else { value.clamp(min, max) })
 }
 
 /// The interleaved samples a `process` call owns: the first `frames` frames of
 /// `buffer`, clipped to what it holds, with non-finite input already flushed so
 /// no effect's state is ever poisoned by one. None when there is nothing to
 /// process.
-pub(crate) fn input_samples(
-    buffer: &mut [f32],
-    frames: usize,
-    channels: usize,
-) -> Option<&mut [f32]> {
+pub(crate) fn input_samples(buffer: &mut [f32], frames: usize, channels: usize) -> Option<&mut [f32]> {
     if channels == 0 {
         return None;
     }

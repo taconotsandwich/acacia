@@ -52,12 +52,7 @@ impl Default for PhysicsMaterial2D {
 
 impl PhysicsMaterial2D {
     /// Resolve the effective value between two materials for a given property.
-    pub fn resolve(
-        a_value: f32,
-        a_mode: CombineMode2D,
-        b_value: f32,
-        b_mode: CombineMode2D,
-    ) -> f32 {
+    pub fn resolve(a_value: f32, a_mode: CombineMode2D, b_value: f32, b_mode: CombineMode2D) -> f32 {
         let mode = if a_mode.priority() >= b_mode.priority() {
             a_mode
         } else {
@@ -73,12 +68,7 @@ impl PhysicsMaterial2D {
 
     /// Resolve effective friction between two materials.
     pub fn resolve_friction(a: &Self, b: &Self) -> f32 {
-        Self::resolve(
-            a.friction,
-            a.friction_combine,
-            b.friction,
-            b.friction_combine,
-        )
+        Self::resolve(a.friction, a.friction_combine, b.friction, b.friction_combine)
     }
 
     /// Resolve effective restitution between two materials.

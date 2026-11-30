@@ -34,10 +34,7 @@ fn handles_are_unique_nonzero_and_read_active_while_queued() {
     assert_ne!(first, second);
     assert_eq!(table.state(first).result, PlaybackResult::Active);
     assert_eq!(table.state(first).contribution, PlaybackContribution::None);
-    assert_eq!(
-        table.state(PlaybackHandle::INVALID),
-        PlaybackStatus::UNKNOWN
-    );
+    assert_eq!(table.state(PlaybackHandle::INVALID), PlaybackStatus::UNKNOWN);
     assert_eq!(
         table.state(PlaybackHandle::from_raw(second.id() + 1)),
         PlaybackStatus::UNKNOWN
@@ -209,10 +206,7 @@ fn releasing_an_owner_touches_only_that_owner() {
     let other = begun(&mut table, 8);
 
     let owner = PlaybackOwner::from_raw(7);
-    assert_eq!(
-        table.active_owned_by(owner).collect::<Vec<_>>(),
-        [owned_running]
-    );
+    assert_eq!(table.active_owned_by(owner).collect::<Vec<_>>(), [owned_running]);
     table.release_owner(owner);
     assert_eq!(table.state(owned_running), PlaybackStatus::UNKNOWN);
     assert_eq!(table.state(owned_done), PlaybackStatus::UNKNOWN);
@@ -279,11 +273,7 @@ fn row(handle: PlaybackHandle, result: PlaybackResult) -> PlaybackRow {
 }
 
 fn events(history: &PlaybackHistory) -> Vec<PlaybackHistoryEvent> {
-    history
-        .entries()
-        .into_iter()
-        .map(|entry| entry.event)
-        .collect()
+    history.entries().into_iter().map(|entry| entry.event).collect()
 }
 
 #[test]

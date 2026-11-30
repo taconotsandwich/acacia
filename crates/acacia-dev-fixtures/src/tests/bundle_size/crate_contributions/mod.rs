@@ -28,11 +28,11 @@ fn cargo_bloat_output_is_sorted_and_preserves_totals() {
 fn cargo_bloat_output_rejects_empty_and_duplicate_contributions() {
     assert!(parse_output(br#"{"file-size":0,"text-section-size":0,"crates":[]}"#).is_err());
     assert!(
-            parse_output(
-                br#"{"file-size":10,"text-section-size":8,"crates":[{"name":"same","size":4},{"name":"same","size":4}]}"#
-            )
-            .is_err()
-        );
+        parse_output(
+            br#"{"file-size":10,"text-section-size":8,"crates":[{"name":"same","size":4},{"name":"same","size":4}]}"#
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -42,10 +42,7 @@ fn cargo_bloat_rebuild_uses_the_exact_baked_shader_library() {
         "aarch64-apple-darwin",
         Path::new("/build/shaders.acsl"),
     );
-    assert_eq!(
-        command.get_current_dir(),
-        Some(Path::new("/generated/runtime-host"))
-    );
+    assert_eq!(command.get_current_dir(), Some(Path::new("/generated/runtime-host")));
     assert_eq!(
         command
             .get_envs()

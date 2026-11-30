@@ -9,13 +9,11 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::project_events;
-use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text,
-};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text};
 
 use super::concurrency::{
-    group_problems, group_settings, groups_text, parse_ducking_mode, parse_rule, parse_steal_shape,
-    plan_remove_group, plan_set_group,
+    group_problems, group_settings, groups_text, parse_ducking_mode, parse_rule, parse_steal_shape, plan_remove_group,
+    plan_set_group,
 };
 use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
 use acacia_audio_session_editor::catalog::load_mixer;
@@ -76,9 +74,7 @@ impl ConcurrencyPanel {
     fn overlay<T: std::str::FromStr>(&self, id: &str, value: &mut T) -> Result<(), String> {
         let text = self.typed(id);
         if !text.is_empty() {
-            *value = text
-                .parse()
-                .map_err(|_| format!("'{text}' is not a valid value."))?;
+            *value = text.parse().map_err(|_| format!("'{text}' is not a valid value."))?;
         }
         Ok(())
     }

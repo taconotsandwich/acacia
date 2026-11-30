@@ -19,11 +19,7 @@ pub enum PlayInput {
     Text(String),
     /// The cursor at `(x, y)` with exactly `buttons` held: bare names under
     /// `Mouse/` (e.g. `"LeftButton"`). Empty releases all buttons.
-    Pointer {
-        x: f32,
-        y: f32,
-        buttons: Vec<String>,
-    },
+    Pointer { x: f32, y: f32, buttons: Vec<String> },
     /// The wheel moved by `(x, y)` this frame, the deltas the platform
     /// reported, which a built game reads as `Mouse/ScrollDelta`.
     Scroll { x: f32, y: f32 },

@@ -60,14 +60,7 @@ fn two_cluster_mesh() -> NavMesh3D {
 fn finds_two_polygon_corridor_across_clusters() {
     let mesh = two_cluster_mesh();
     let costs = default_costs();
-    let corridor = find_corridor(
-        &mesh,
-        &costs,
-        0,
-        Vec3::new(0.1, 0.0, 0.1),
-        1,
-        Vec3::new(0.9, 0.0, 0.9),
-    );
+    let corridor = find_corridor(&mesh, &costs, 0, Vec3::new(0.1, 0.0, 0.1), 1, Vec3::new(0.9, 0.0, 0.9));
     assert_eq!(corridor.polygons, vec![0, 1]);
     assert!(corridor.cost > 0.0);
 }
@@ -76,14 +69,7 @@ fn finds_two_polygon_corridor_across_clusters() {
 fn same_polygon_returns_single_polygon_corridor() {
     let mesh = two_cluster_mesh();
     let costs = default_costs();
-    let corridor = find_corridor(
-        &mesh,
-        &costs,
-        0,
-        Vec3::new(0.1, 0.0, 0.1),
-        0,
-        Vec3::new(0.2, 0.0, 0.2),
-    );
+    let corridor = find_corridor(&mesh, &costs, 0, Vec3::new(0.1, 0.0, 0.1), 0, Vec3::new(0.2, 0.0, 0.2));
     assert_eq!(corridor.polygons, vec![0]);
 }
 

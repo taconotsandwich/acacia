@@ -4,8 +4,8 @@ use acacia_ecs::{Entity, World};
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{FixedUpdate, Update, script};
 use acacia_script_rs::{
-    NativeScriptRegistry, attach_pending_native_scripts, register_script_components,
-    run_native_fixed_update, run_native_update,
+    NativeScriptRegistry, attach_pending_native_scripts, register_script_components, run_native_fixed_update,
+    run_native_update,
 };
 use acacia_script_time::time::TimeResource;
 
@@ -29,11 +29,7 @@ impl FixedUpdate for GameplayFailure {
 struct OtherwisePassingCase;
 
 impl ScriptTest for OtherwisePassingCase {
-    fn resume(
-        &mut self,
-        _cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         test.expect_log("ordinary gameplay update failed", 1);
         Ok(TestStep::Complete)
     }
@@ -85,14 +81,8 @@ fn an_ordinary_gameplay_panic_fails_an_otherwise_successful_case() {
     assert_eq!(failure.actual.as_ref().unwrap()["frame"], 17);
     assert_eq!(failure.frame, Some(17));
     assert_eq!(failure.fixed_tick, Some(29));
-    assert_eq!(
-        failure.actual.as_ref().unwrap()["entity"]["index"],
-        offender.index()
-    );
-    assert!(matches!(
-        drain_commands().as_slice(),
-        [TestCommand::ExpectLog { .. }]
-    ));
+    assert_eq!(failure.actual.as_ref().unwrap()["entity"]["index"], offender.index());
+    assert!(matches!(drain_commands().as_slice(), [TestCommand::ExpectLog { .. }]));
     assert!(drain_gameplay_faults().is_empty());
     clear().unwrap();
 }
@@ -110,10 +100,7 @@ fn later_fixed_faults_remain_visible_to_the_host_after_the_case_body_finishes() 
     assert_eq!(run_native_fixed_update(&mut world, &registry).panicked, 1);
     let faults = drain_gameplay_faults();
     assert_eq!(faults.len(), 1);
-    assert_eq!(
-        faults[0].actual.as_ref().unwrap()["callback"],
-        "FixedUpdate"
-    );
+    assert_eq!(faults[0].actual.as_ref().unwrap()["callback"], "FixedUpdate");
     assert_eq!(faults[0].actual.as_ref().unwrap()["frame"], 18);
     clear().unwrap();
     run_native_fixed_update(&mut world, &registry);

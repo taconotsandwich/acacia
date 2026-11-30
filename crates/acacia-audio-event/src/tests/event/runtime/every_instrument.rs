@@ -10,8 +10,8 @@ use acacia_audio_event_model::SelectionMode;
 use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::schema::SwitchContainer;
 use acacia_audio_event_model::{
-    dialogue::DialogueEntry, dialogue::DialogueEvent, music_switch::MusicSwitchContainer,
-    playlist::MusicPlaylist, playlist::PlaylistItem,
+    dialogue::DialogueEntry, dialogue::DialogueEvent, music_switch::MusicSwitchContainer, playlist::MusicPlaylist,
+    playlist::PlaylistItem,
 };
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
@@ -100,9 +100,7 @@ fn instruments() -> Vec<Instrument> {
             spread: 0.0,
             count: 1,
         },
-        Instrument::Programmer {
-            name: "line".into(),
-        },
+        Instrument::Programmer { name: "line".into() },
         Instrument::Switch(SwitchContainer {
             parameter: "case".into(),
             cases: vec![case()],

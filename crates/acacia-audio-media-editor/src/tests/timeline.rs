@@ -7,9 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_timeline_editor::project::{
-    TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor,
-};
+use acacia_timeline_editor::project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor};
 
 use super::grain_workload::{played, prepare as silence_then_tone, wav};
 use super::scrub::{Grain, OpenSound, ScrubStatus, Worker, install, newest_of_each, scrub_status};
@@ -161,10 +159,7 @@ fn a_sound_that_cannot_open_says_so_and_holds_nothing() {
         output: PreviewOutput::Manual,
     }));
     let working = played(&status, 3);
-    assert_eq!(
-        working.message, None,
-        "A failure does not outlast the grain"
-    );
+    assert_eq!(working.message, None, "A failure does not outlast the grain");
     assert!(working.peak > 0.0);
 }
 
@@ -210,29 +205,21 @@ fn sampling_a_clip_hears_its_sound_once_per_place() {
         })
     };
 
-    assert_eq!(
-        AudioTrack.sample_clip(&clip("id"), 4.5).as_deref(),
-        Some("id@4.500")
-    );
+    assert_eq!(AudioTrack.sample_clip(&clip("id"), 4.5).as_deref(), Some("id@4.500"));
     let first = settled(1);
     assert!(first.peak > 0.0, "{first:?}");
 
     AudioTrack.sample_clip(&clip("id"), 4.5);
     let unchanged = scrub_status();
     assert_eq!(unchanged.grains, 1, "A resting playhead says nothing new");
-    assert!(
-        unchanged.is_idle(),
-        "A resting playhead queued another grain"
-    );
+    assert!(unchanged.is_idle(), "A resting playhead queued another grain");
 
     AudioTrack.sample_clip(&clip("id"), 1.0);
     let second = settled(2);
     assert_eq!(second.peak, 0.0, "{second:?}");
 
     assert_eq!(
-        AudioTrack
-            .sample_clip(&clip("not-in-the-project"), 1.0)
-            .as_deref(),
+        AudioTrack.sample_clip(&clip("not-in-the-project"), 1.0).as_deref(),
         Some("not-in-the-project@1.000")
     );
     let unchanged = scrub_status();
@@ -266,26 +253,19 @@ fn a_clip_without_a_sound_samples_nothing() {
 #[test]
 fn editing_takes_a_sound_and_a_fade_and_refuses_the_rest() {
     let mut payload = toml_edit::Table::new();
-    AudioTrack
-        .edit_clip(&mut payload, "sound", " some-id ")
-        .unwrap();
+    AudioTrack.edit_clip(&mut payload, "sound", " some-id ").unwrap();
     assert_eq!(payload["sound"].as_str(), Some("some-id"));
     AudioTrack.edit_clip(&mut payload, "sound", "").unwrap();
     assert_eq!(payload["sound"].as_str(), Some(""));
 
-    AudioTrack
-        .edit_clip(&mut payload, "fade_out", " 0.25 ")
-        .unwrap();
+    AudioTrack.edit_clip(&mut payload, "fade_out", " 0.25 ").unwrap();
     assert_eq!(payload["fade_out"].as_float(), Some(0.25));
     AudioTrack.edit_clip(&mut payload, "fade_out", "0").unwrap();
     assert_eq!(payload["fade_out"].as_float(), Some(0.0));
 
     let before = payload.to_string();
     for bad in ["-1", "soon", "", "NaN", "inf"] {
-        assert!(
-            AudioTrack.edit_clip(&mut payload, "fade_out", bad).is_err(),
-            "{bad:?}"
-        );
+        assert!(AudioTrack.edit_clip(&mut payload, "fade_out", bad).is_err(), "{bad:?}");
     }
     assert!(AudioTrack.edit_clip(&mut payload, "volume", "1").is_err());
     assert_eq!(payload.to_string(), before, "A refusal changes nothing");
@@ -303,10 +283,7 @@ fn the_rows_name_the_sound_and_offer_its_picker() {
 
     let (plays, sound, fade) = (&rows[0], &rows[1], &rows[2]);
     assert_eq!(rows.len(), 3);
-    assert_eq!(
-        (plays.name.as_str(), plays.value.as_str()),
-        ("Plays", "Cue")
-    );
+    assert_eq!((plays.name.as_str(), plays.value.as_str()), ("Plays", "Cue"));
     assert!(!plays.editable);
     assert_eq!(sound.field_key, "sound");
     assert_eq!(sound.value, "id");

@@ -18,10 +18,7 @@ fn only_stretched_billboards_turn_the_stretch_on() {
         },
         ..Default::default()
     };
-    assert_eq!(
-        VfxDrawUniform::for_render(&render).stretch,
-        [2.0, 0.25, 1.0, 0.0]
-    );
+    assert_eq!(VfxDrawUniform::for_render(&render).stretch, [2.0, 0.25, 1.0, 0.0]);
 }
 
 #[test]
@@ -34,10 +31,7 @@ fn invalid_stretch_scales_draw_unstretched_lengths() {
         },
         ..Default::default()
     };
-    assert_eq!(
-        VfxDrawUniform::for_render(&render).stretch,
-        [0.0, 0.0, 1.0, 0.0]
-    );
+    assert_eq!(VfxDrawUniform::for_render(&render).stretch, [0.0, 0.0, 1.0, 0.0]);
 }
 
 #[test]
@@ -73,19 +67,10 @@ fn blend_states_give_each_mode_its_equation() {
         factors(BlendMode::Alpha),
         (SrcAlpha, OneMinusSrcAlpha, One, OneMinusSrcAlpha, "fs_main")
     );
-    assert_eq!(
-        factors(BlendMode::Additive),
-        (SrcAlpha, One, Zero, One, "fs_main")
-    );
+    assert_eq!(factors(BlendMode::Additive), (SrcAlpha, One, Zero, One, "fs_main"));
     assert_eq!(
         factors(BlendMode::Premultiplied),
-        (
-            One,
-            OneMinusSrcAlpha,
-            One,
-            OneMinusSrcAlpha,
-            "fs_premultiplied"
-        )
+        (One, OneMinusSrcAlpha, One, OneMinusSrcAlpha, "fs_premultiplied")
     );
     assert_eq!(
         factors(BlendMode::Multiply),
@@ -97,17 +82,15 @@ fn blend_states_give_each_mode_its_equation() {
 fn every_fragment_entry_point_exists_in_the_shader() {
     let library = crate::test_support::shader_library();
     let package = library
-        .package(&acacia_shader::VariantKey::new(
-            "vfx_billboard",
-            Default::default(),
-        ))
+        .package(&acacia_shader::VariantKey::new("vfx_billboard", Default::default()))
         .expect("the billboard package is baked");
     for blend in BLEND_MODES {
         let (_, entry) = blend_pipeline_state(blend);
         assert!(
-            package.entries().iter().any(
-                |point| point.stage == acacia_gpu::ShaderStage::Fragment && point.name == entry
-            ),
+            package
+                .entries()
+                .iter()
+                .any(|point| point.stage == acacia_gpu::ShaderStage::Fragment && point.name == entry),
             "billboard.wgsl has no `{entry}`"
         );
     }

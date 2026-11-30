@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use acacia_video::{
-    BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported, VideoCodec,
-    VideoContainer, VideoDecoder, VideoError, VideoSource,
+    BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported, VideoCodec, VideoContainer, VideoDecoder,
+    VideoError, VideoSource,
 };
 
 pub(crate) struct VideoToolboxBackend;
@@ -44,11 +44,7 @@ impl DecodeBackend for VideoToolboxBackend {
         ))
     }
 
-    fn open(
-        &self,
-        source: Arc<dyn VideoSource>,
-        _options: DecodeOptions,
-    ) -> Result<Box<dyn VideoDecoder>, VideoError> {
+    fn open(&self, source: Arc<dyn VideoSource>, _options: DecodeOptions) -> Result<Box<dyn VideoDecoder>, VideoError> {
         #[cfg(all(
             target_vendor = "apple",
             target_arch = "aarch64",
@@ -57,12 +53,10 @@ impl DecodeBackend for VideoToolboxBackend {
         {
             if !crate::ffi::is_av1_hardware_decode_supported() {
                 return Err(VideoError::Unsupported(
-                    "AV1 hardware decoding through VideoToolbox is not supported on this device"
-                        .into(),
+                    "AV1 hardware decoding through VideoToolbox is not supported on this device".into(),
                 ));
             }
-            crate::decoder::VideoToolboxDecoder::open(source)
-                .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
+            crate::decoder::VideoToolboxDecoder::open(source).map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
         }
         #[cfg(not(all(
             target_vendor = "apple",

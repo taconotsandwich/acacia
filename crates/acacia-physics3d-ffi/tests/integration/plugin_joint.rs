@@ -58,13 +58,6 @@ fn a_script_adds_a_joint_to_a_world_the_plugin_built() {
     .expect("no world is bound");
 
     assert_eq!(status, StatusCode::Ok);
-    assert!(
-        app.world
-            .get_component::<Joint3D>(Entity::from(body))
-            .is_some()
-    );
-    assert!(
-        app.world
-            .component_is_enableable(ComponentTypeId::of::<Joint3D>())
-    );
+    assert!(app.world.get_component::<Joint3D>(Entity::from(body)).is_some());
+    assert!(app.world.component_is_enableable(ComponentTypeId::of::<Joint3D>()));
 }

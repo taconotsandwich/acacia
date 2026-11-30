@@ -14,17 +14,14 @@ use std::{
 use rustix::process::{Pid, Signal, kill_process, setsid};
 
 use super::{ProcessRunErrorKind, run_captured};
-use crate::capture::{
-    MAX_CAPTURE_BYTES_PER_STREAM, MAX_DISPLAY_BYTES_PER_STREAM, read_bounded_pipe,
-};
+use crate::capture::{MAX_CAPTURE_BYTES_PER_STREAM, MAX_DISPLAY_BYTES_PER_STREAM, read_bounded_pipe};
 
 const CHILD_MODE: &str = "ACACIA_C11_BOUNDED_CHILD_MODE";
 const CHILD_FILTER: &str = "command::tests::contained_subprocess_child";
 
 #[test]
 fn bounded_subprocess_captures_both_streams() {
-    let output =
-        run_child("success", Duration::from_secs(5)).expect("bounded child should complete");
+    let output = run_child("success", Duration::from_secs(5)).expect("bounded child should complete");
     assert!(output.status.success());
     assert!(String::from_utf8_lossy(&output.stdout).contains("bounded-child-stdout"));
     assert!(String::from_utf8_lossy(&output.stderr).contains("bounded-child-stderr"));
@@ -33,8 +30,7 @@ fn bounded_subprocess_captures_both_streams() {
 #[test]
 fn bounded_subprocess_force_kills_and_reaps_timeout() {
     let started = Instant::now();
-    let failure =
-        run_child("timeout", Duration::from_millis(200)).expect_err("child should time out");
+    let failure = run_child("timeout", Duration::from_millis(200)).expect_err("child should time out");
     assert!(started.elapsed() < Duration::from_secs(5));
     assert!(failure.contains("timed out at process deadline"));
     assert!(failure.contains("stdout:"));
@@ -98,8 +94,7 @@ fn cancellation_stops_a_child_forked_while_the_group_is_killed() {
 fn expired_deadline_or_prior_cancellation_does_not_spawn() {
     let mut command = Command::new("acacia-command-that-does-not-exist");
     let deadline = Instant::now();
-    let failure =
-        run_captured(&mut command, "expired build", Some(deadline), &|| false).unwrap_err();
+    let failure = run_captured(&mut command, "expired build", Some(deadline), &|| false).unwrap_err();
     assert_eq!(failure.kind, ProcessRunErrorKind::Deadline);
     assert!(failure.cleanup_complete);
     let failure = run_captured(&mut command, "canceled build", None, &|| true).unwrap_err();
@@ -137,12 +132,10 @@ fn escaped_descendant_holding_a_pipe_reports_incomplete_cleanup() {
 fn bounded_subprocess_rejects_floods_on_each_output_stream() {
     for (mode, stream) in [("oversize-stdout", "stdout"), ("oversize-stderr", "stderr")] {
         let started = Instant::now();
-        let failure = run_child(mode, Duration::from_secs(5))
-            .expect_err("oversized output must invalidate bounded completion");
+        let failure =
+            run_child(mode, Duration::from_secs(5)).expect_err("oversized output must invalidate bounded completion");
         assert!(started.elapsed() < Duration::from_secs(5));
-        assert!(failure.contains(&format!(
-            "child {stream} exceeded the 8388608-byte capture limit"
-        )));
+        assert!(failure.contains(&format!("child {stream} exceeded the 8388608-byte capture limit")));
         assert!(
             failure.len() < 2 * MAX_DISPLAY_BYTES_PER_STREAM + 4096,
             "overflow diagnostic must use bounded output previews"
@@ -161,10 +154,7 @@ fn pipe_reader_stores_the_limit_and_consumes_only_one_overflow_byte() {
     assert!(capture.overflowed);
     assert!(capture.failure.is_none());
     assert_eq!(capture.bytes.len(), MAX_CAPTURE_BYTES_PER_STREAM);
-    assert_eq!(
-        consumed.load(Ordering::SeqCst),
-        MAX_CAPTURE_BYTES_PER_STREAM + 1
-    );
+    assert_eq!(consumed.load(Ordering::SeqCst), MAX_CAPTURE_BYTES_PER_STREAM + 1);
 }
 
 #[test]
@@ -210,13 +200,7 @@ fn contained_subprocess_child() {
     }
     if mode == "spawn-descendant" || mode == "spawn-hung-descendant" {
         Command::new(env::current_exe().expect("current test executable"))
-            .args([
-                "--exact",
-                CHILD_FILTER,
-                "--ignored",
-                "--nocapture",
-                "--test-threads=1",
-            ])
+            .args(["--exact", CHILD_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
             .env(CHILD_MODE, "timeout")
             .stdin(Stdio::null())
             .stdout(Stdio::inherit())
@@ -224,11 +208,7 @@ fn contained_subprocess_child() {
             .spawn()
             .expect("spawn bounded descendant");
         if mode == "spawn-hung-descendant" {
-            std::fs::write(
-                env::var_os("ACACIA_CONTAINED_CHILD_READY").unwrap(),
-                b"ready",
-            )
-            .unwrap();
+            std::fs::write(env::var_os("ACACIA_CONTAINED_CHILD_READY").unwrap(), b"ready").unwrap();
             thread::sleep(Duration::from_secs(30));
         }
         return;
@@ -276,13 +256,7 @@ fn run_child(mode: &str, timeout: Duration) -> Result<std::process::Output, Stri
 fn child_command(mode: &str) -> Command {
     let mut command = Command::new(env::current_exe().expect("current test executable"));
     command
-        .args([
-            "--exact",
-            CHILD_FILTER,
-            "--ignored",
-            "--nocapture",
-            "--test-threads=1",
-        ])
+        .args(["--exact", CHILD_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
         .env(CHILD_MODE, mode);
     command
 }

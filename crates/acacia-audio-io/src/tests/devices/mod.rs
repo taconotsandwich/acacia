@@ -46,10 +46,7 @@ fn stale_enumeration_cannot_restore_a_removed_device_or_emit_a_change() {
     let latest = vec![entry("remaining", AudioDeviceKind::Input, true)];
     assert!(cache.store_current(Some(current), latest.clone()));
     let generation = cache.generation();
-    assert!(!cache.store_current(
-        Some(old),
-        vec![entry("removed", AudioDeviceKind::Input, true)]
-    ));
+    assert!(!cache.store_current(Some(old), vec![entry("removed", AudioDeviceKind::Input, true)]));
     assert_eq!(cache.snapshot(), latest);
     assert_eq!(cache.generation(), generation);
     let pending = cache.begin_refresh();
@@ -201,10 +198,7 @@ fn queries_filter_by_kind_and_id() {
     assert_eq!(devices.default_input().unwrap().id, "duplex");
     assert_eq!(devices.default_output().unwrap().id, "speakers");
     assert_eq!(
-        devices
-            .find(AudioDeviceKind::Output, "duplex")
-            .unwrap()
-            .kind,
+        devices.find(AudioDeviceKind::Output, "duplex").unwrap().kind,
         AudioDeviceKind::Output
     );
     assert_eq!(devices.find(AudioDeviceKind::Input, "speakers"), None);
@@ -218,10 +212,7 @@ fn watching_needs_an_interval() {
     let mut devices = AudioDevices::new();
     assert!(matches!(
         devices.watch(Duration::ZERO),
-        Err(acacia_audio_core::AudioError::InvalidParameter {
-            name: "interval",
-            ..
-        })
+        Err(acacia_audio_core::AudioError::InvalidParameter { name: "interval", .. })
     ));
     assert!(!devices.is_watching());
 }

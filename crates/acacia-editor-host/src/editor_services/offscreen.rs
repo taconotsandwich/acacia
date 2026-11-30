@@ -19,11 +19,7 @@ impl EditorServices {
     fn open_offscreen_renderers(&self) -> Result<(), String> {
         let mut renderers = create_offscreen_world_views()?;
         let mut session = self.session.borrow_mut();
-        initialize_renderers(
-            &mut session,
-            &mut renderers,
-            self.dock.borrow().user_paths(),
-        );
+        initialize_renderers(&mut session, &mut renderers, self.dock.borrow().user_paths());
         let (visible, _thumbnails) = renderers.split();
         self.render.replace_renderers(visible);
         self.render.reflect_authoring(&session)

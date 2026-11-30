@@ -120,10 +120,7 @@ fn test_transfer_state_matches_node_identity_not_offsets() {
 
     let new_instance = transfer_state(&old_instance, &old_graph, &new_graph);
 
-    assert_eq!(
-        f32::from_le_bytes(new_instance.state[64..68].try_into().unwrap()),
-        3.25
-    );
+    assert_eq!(f32::from_le_bytes(new_instance.state[64..68].try_into().unwrap()), 3.25);
     assert!(new_instance.state[0..64].iter().all(|byte| *byte == 7));
     assert!(new_instance.runtime.inertializers.contains_key(&0));
     assert!(!new_instance.runtime.inertializers.contains_key(&4));

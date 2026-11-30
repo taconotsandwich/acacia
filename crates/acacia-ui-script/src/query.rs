@@ -12,21 +12,14 @@ pub(super) fn apply(
     let value = match command {
         Command::TryGetDocumentInstance(args) => {
             let state = store
-                .get(acacia_core::Entity::new(
-                    args.canvas as u32,
-                    (args.canvas >> 32) as u32,
-                ))
+                .get(acacia_core::Entity::new(args.canvas as u32, (args.canvas >> 32) as u32))
                 .ok_or(UiCommandError::UnknownElement)?;
             ResultValue::DocumentInstance(state.document_instance())
         }
         Command::TryFindElement(args) => {
             let state = document(store, args.document_instance)?;
             let id = arena_text(arena, args.authored_id)?;
-            ResultValue::Element(
-                state
-                    .element_handle(id)
-                    .ok_or(UiCommandError::UnknownElement)?,
-            )
+            ResultValue::Element(state.element_handle(id).ok_or(UiCommandError::UnknownElement)?)
         }
         Command::TryFindCollectionItem(args) => {
             let state = store
@@ -66,15 +59,12 @@ pub(super) fn find_all(
         .find_all_selector(selector)
         .ok_or(UiCommandError::WrongValueKind)?;
     let elements: Vec<UiElementId> = nodes.into_iter().map(|node| state.identify(node)).collect();
-    Ok(UiCommandResultValue::new(
-        UiCommandResultValueData::Elements(out.push_slice(&elements)),
-    ))
+    Ok(UiCommandResultValue::new(UiCommandResultValueData::Elements(
+        out.push_slice(&elements),
+    )))
 }
 
-fn document(
-    store: &UiDocumentStore,
-    instance: UiDocumentInstanceId,
-) -> Result<&MountedUiInstance, UiCommandError> {
+fn document(store: &UiDocumentStore, instance: UiDocumentInstanceId) -> Result<&MountedUiInstance, UiCommandError> {
     store
         .iter()
         .find(|(_, state)| state.document_instance() == instance)
@@ -84,10 +74,7 @@ fn document(
 
 /// The custom state `args` names, interned. A state is a name, so resolving
 /// one reads no mount and any thread can answer it.
-pub(super) fn resolve_state(
-    arena: &[u8],
-    args: UiCommandStateName,
-) -> Result<UiCommandResultValue, UiCommandError> {
+pub(super) fn resolve_state(arena: &[u8], args: UiCommandStateName) -> Result<UiCommandResultValue, UiCommandError> {
     let name = arena_text(arena, args.name)?;
     if name.trim().is_empty() {
         return Err(UiCommandError::WrongValueKind);

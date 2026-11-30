@@ -62,10 +62,7 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
             },
             Component::AttributeOther(attribute) => Simple::Attribute {
                 name: attribute.local_name.as_str().to_owned(),
-                wildcard_namespace: matches!(
-                    attribute.namespace,
-                    Some(selectors::attr::NamespaceConstraint::Any)
-                ),
+                wildcard_namespace: matches!(attribute.namespace, Some(selectors::attr::NamespaceConstraint::Any)),
                 operation: match &attribute.operation {
                     ParsedAttrSelectorOperation::Exists => AttributeOperation::Exists,
                     ParsedAttrSelectorOperation::WithValue {
@@ -92,13 +89,9 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
                 b: nth.an_plus_b.1,
                 function: nth.is_function,
             },
-            Component::Negation(nested) => Simple::Not(
-                nested
-                    .slice()
-                    .iter()
-                    .map(compile_selector)
-                    .collect::<Result<_, _>>()?,
-            ),
+            Component::Negation(nested) => {
+                Simple::Not(nested.slice().iter().map(compile_selector).collect::<Result<_, _>>()?)
+            }
             _ => return Err(()),
         };
         simple.push(value);
@@ -106,20 +99,13 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
     if simple.is_empty() {
         simple.push(Simple::Universal);
     }
-    compounds.push(Compound {
-        simple,
-        relation: None,
-    });
+    compounds.push(Compound { simple, relation: None });
     let compiled = CanonicalSelector::new(compounds, pseudo).map_err(|_| ())?;
     debug_assert_eq!(compiled.specificity(), selector.specificity());
     Ok(compiled)
 }
 
-fn operation(
-    operator: AttrSelectorOperator,
-    value: &str,
-    case: ParsedCaseSensitivity,
-) -> AttributeOperation {
+fn operation(operator: AttrSelectorOperator, value: &str, case: ParsedCaseSensitivity) -> AttributeOperation {
     AttributeOperation::Value {
         operator: match operator {
             AttrSelectorOperator::Equal => AttributeOperator::Equal,

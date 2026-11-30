@@ -20,11 +20,7 @@ fn windows_bundle_stages_cpp_runtime_dependency_closure() {
         .arg(&executable)
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 
     stage_mingw_runtime(&bundle, None, &|| false).unwrap();
     assert!(bundle.join("libstdc++-6.dll").is_file());
@@ -34,17 +30,8 @@ fn windows_bundle_stages_cpp_runtime_dependency_closure() {
     let mut visited = HashSet::new();
     while let Some(binary) = pending.pop_front() {
         // Independently audit the staged closure with binutils.
-        let output = tool_output(
-            &objdump,
-            &["-p".as_ref(), binary.as_os_str()],
-            None,
-            &|| false,
-        )
-        .unwrap();
-        for name in output
-            .lines()
-            .filter_map(|line| line.trim().strip_prefix("DLL Name: "))
-        {
+        let output = tool_output(&objdump, &["-p".as_ref(), binary.as_os_str()], None, &|| false).unwrap();
+        for name in output.lines().filter_map(|line| line.trim().strip_prefix("DLL Name: ")) {
             if !["libstdc++-", "libgcc_s_", "libwinpthread-"]
                 .iter()
                 .any(|prefix| name.starts_with(prefix))
@@ -65,11 +52,7 @@ fn windows_imports_include_pe32_pe64_and_delay_loads() {
     let temp = tempfile::tempdir().unwrap();
     let binary = temp.path().join("game.dll");
     for is_64 in [false, true] {
-        std::fs::write(
-            &binary,
-            pe_fixture(is_64, "libstdc++-6.dll", "libwinpthread-1.dll"),
-        )
-        .unwrap();
+        std::fs::write(&binary, pe_fixture(is_64, "libstdc++-6.dll", "libwinpthread-1.dll")).unwrap();
         assert_eq!(
             imported_runtime_dlls(&binary).unwrap(),
             ["libstdc++-6.dll", "libwinpthread-1.dll"]
@@ -102,8 +85,7 @@ fn windows_bundle_failure_preserves_previous_bundle() {
     std::fs::write(&previous, "last-good").unwrap();
     let binary = temp.path().join("game.exe");
     std::fs::write(&binary, b"MZmalformed").unwrap();
-    let error =
-        super::super::bundle_windows(&output, "game", &binary, None, &|| false).unwrap_err();
+    let error = super::super::bundle_windows(&output, "game", &binary, None, &|| false).unwrap_err();
     assert!(matches!(error, BuildError::Io(_)));
 
     std::fs::write(&binary, pe_fixture(true, "KERNEL32.dll", "USER32.dll")).unwrap();
@@ -112,9 +94,7 @@ fn windows_bundle_failure_preserves_previous_bundle() {
         std::fs::read_dir(&output).unwrap().count() > 1
     })
     .unwrap_err();
-    assert!(
-        matches!(error, BuildError::Process(ref error) if error.kind == ProcessRunErrorKind::Canceled)
-    );
+    assert!(matches!(error, BuildError::Process(ref error) if error.kind == ProcessRunErrorKind::Canceled));
     assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
     assert_eq!(std::fs::read_dir(output).unwrap().count(), 1);
 }
@@ -123,14 +103,8 @@ fn windows_bundle_failure_preserves_previous_bundle() {
 fn windows_bundle_cancellation_precedes_input_access() {
     let temp = tempfile::tempdir().unwrap();
     let output = temp.path().join("output");
-    let error = super::super::bundle_windows(
-        &output,
-        "game",
-        &temp.path().join("missing.exe"),
-        None,
-        &|| true,
-    )
-    .unwrap_err();
+    let error =
+        super::super::bundle_windows(&output, "game", &temp.path().join("missing.exe"), None, &|| true).unwrap_err();
     assert!(
         matches!(error, BuildError::Process(ref error) if error.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled)
     );
@@ -161,10 +135,7 @@ fn windows_runtime_lookup_deadline_stops_child_processes() {
         // The first exec of a new script can stall past the deadline under
         // load. Hold a due deadline until the tool has printed and started its
         // background child, so the deadline always stops a running tree.
-        while Instant::now() >= deadline
-            && !running.exists()
-            && Instant::now() < deadline + Duration::from_secs(10)
-        {
+        while Instant::now() >= deadline && !running.exists() && Instant::now() < deadline + Duration::from_secs(10) {
             std::thread::sleep(Duration::from_millis(5));
         }
         *enforced.lock().unwrap() = Instant::now();
@@ -174,10 +145,7 @@ fn windows_runtime_lookup_deadline_stops_child_processes() {
     let BuildError::Process(error) = error else {
         panic!("expected process error");
     };
-    assert_eq!(
-        error.kind,
-        acacia_process_supervisor::ProcessRunErrorKind::Deadline
-    );
+    assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Deadline);
     assert!(error.cleanup_complete);
     assert!(String::from_utf8_lossy(&error.stdout).contains("tool entered"));
     // Promptness counts from enforcement, not from a startup the test held.
@@ -188,11 +156,7 @@ fn windows_runtime_lookup_deadline_stops_child_processes() {
 fn windows_runtime_imports_reject_paths() {
     let temp = tempfile::tempdir().unwrap();
     let binary = temp.path().join("game.exe");
-    std::fs::write(
-        &binary,
-        pe_fixture(true, "libstdc++-bad/escape.dll", "KERNEL32.dll"),
-    )
-    .unwrap();
+    std::fs::write(&binary, pe_fixture(true, "libstdc++-bad/escape.dll", "KERNEL32.dll")).unwrap();
     assert_eq!(
         imported_runtime_dlls(&binary).unwrap_err().kind(),
         io::ErrorKind::InvalidData

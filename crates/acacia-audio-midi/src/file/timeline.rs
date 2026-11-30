@@ -54,8 +54,7 @@ impl MidiFileTimeline {
     }
 
     pub(super) fn first_at(&self, frame: u64) -> usize {
-        self.positions
-            .partition_point(|position| position.sample < frame)
+        self.positions.partition_point(|position| position.sample < frame)
     }
 
     fn at(&self, position: Position) -> MidiFileTimedEvent<'_> {
@@ -67,11 +66,7 @@ impl MidiFileTimeline {
     }
 }
 
-pub(super) fn build(
-    file: &MidiFile,
-    sequence: u16,
-    sample_rate: u32,
-) -> Result<MidiFileTimeline, AudioError> {
+pub(super) fn build(file: &MidiFile, sequence: u16, sample_rate: u32) -> Result<MidiFileTimeline, AudioError> {
     if sample_rate == 0 || sequence >= file.sequence_count() {
         return Err(invalid("invalid timeline sequence or zero sample rate"));
     }
@@ -83,9 +78,10 @@ pub(super) fn build(
         .filter(|(track, _)| !independent || *track == usize::from(sequence))
         .map(|(_, track)| track.events.len())
         .sum::<usize>();
-    let reservation = file.tracks.reservation.reserve_additional(
-        arc_storage_bytes::<Storage<Position>>() as u64 + (count * size_of::<Position>()) as u64,
-    )?;
+    let reservation = file
+        .tracks
+        .reservation
+        .reserve_additional(arc_storage_bytes::<Storage<Position>>() as u64 + (count * size_of::<Position>()) as u64)?;
     let mut positions = Vec::with_capacity(count);
     for (track, data) in file.tracks.iter().enumerate() {
         if independent && track != usize::from(sequence) {
@@ -97,11 +93,8 @@ pub(super) fn build(
             event: index as u32,
         }));
     }
-    let event = |position: &Position| {
-        &file.tracks[usize::from(position.track)].events[position.event as usize]
-    };
-    positions
-        .sort_unstable_by_key(|position| (event(position).tick, position.track, position.event));
+    let event = |position: &Position| &file.tracks[usize::from(position.track)].events[position.event as usize];
+    positions.sort_unstable_by_key(|position| (event(position).tick, position.track, position.event));
     let (mut numerator_per_tick, denominator) = match file.division {
         MidiFileDivision::TicksPerQuarter(ticks) => (500_000u128, u128::from(ticks) * 1_000_000),
         MidiFileDivision::TimeCode {
@@ -123,8 +116,7 @@ pub(super) fn build(
         let event = event(position);
         numerator += u128::from(event.tick - last_tick) * numerator_per_tick;
         let frames = numerator * u128::from(sample_rate) / denominator;
-        position.sample =
-            u64::try_from(frames).map_err(|_| invalid("timeline exceeds the DSP sample range"))?;
+        position.sample = u64::try_from(frames).map_err(|_| invalid("timeline exceeds the DSP sample range"))?;
         last_tick = event.tick;
         if matches!(file.division, MidiFileDivision::TicksPerQuarter(_))
             && (independent || position.track == 0)

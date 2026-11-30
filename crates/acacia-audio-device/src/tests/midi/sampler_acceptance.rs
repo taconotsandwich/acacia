@@ -115,10 +115,7 @@ fn midi_sampler_external_bank_renders_every_instrument() {
     let mut peak = 0.0_f32;
     for instrument in bank.instruments() {
         let region = &instrument.regions[0];
-        let key = region
-            .sample_options
-            .root_key
-            .clamp(region.keys.low, region.keys.high);
+        let key = region.sample_options.root_key.clamp(region.keys.low, region.keys.high);
         let channel = if instrument.drums { 9 } else { 0 };
         let mut sampler = fresh(&bank, None, 32);
         sampler.message(&[0xb0 | channel, 0, (instrument.bank >> 7) as u8]);

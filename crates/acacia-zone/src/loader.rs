@@ -25,10 +25,9 @@ impl AssetLoader for ZoneProfileLoader {
     type Asset = ZoneProfile;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<ZoneProfile, AssetError> {
-        let value = acacia_binary::binary_value::decode(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        ZoneProfile::from_value(&value, &self.decoders)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))
+        let value =
+            acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        ZoneProfile::from_value(&value, &self.decoders).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

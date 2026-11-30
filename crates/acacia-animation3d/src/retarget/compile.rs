@@ -7,11 +7,7 @@ use super::validation::{SkeletonLookup, skeleton_signature, unit_rotation};
 use super::*;
 
 impl RetargetMapDescriptor {
-    pub fn compile(
-        &self,
-        source: &Skeleton,
-        target: &Skeleton,
-    ) -> Result<RetargetMap, RetargetError> {
+    pub fn compile(&self, source: &Skeleton, target: &Skeleton) -> Result<RetargetMap, RetargetError> {
         if self.source_skeleton == AssetId::NIL || self.target_skeleton == AssetId::NIL {
             return Err(RetargetError::InvalidSetting {
                 field: "skeletons",
@@ -40,12 +36,8 @@ impl RetargetMapDescriptor {
         let mut optional_targets = HashSet::new();
         let mut bones = Vec::with_capacity(self.mappings.len());
         for mapping in &self.mappings {
-            let target_bone = rest
-                .target
-                .resolve_optional(&mapping.target, mapping.optional)?;
-            let source_bone = rest
-                .source
-                .resolve_optional(&mapping.source, mapping.optional)?;
+            let target_bone = rest.target.resolve_optional(&mapping.target, mapping.optional)?;
+            let source_bone = rest.source.resolve_optional(&mapping.source, mapping.optional)?;
             let Some(target_bone) = target_bone else {
                 continue;
             };
@@ -54,20 +46,12 @@ impl RetargetMapDescriptor {
                 optional_targets.insert(target_bone);
                 continue;
             };
-            bones.push(rest.bone(
-                source_bone,
-                target_bone,
-                mapping.translation,
-                mapping.relative_scale,
-            ));
+            bones.push(rest.bone(source_bone, target_bone, mapping.translation, mapping.relative_scale));
         }
         let mut goals = Vec::new();
         for chain in &self.chains {
             // Checked before resolving, so a skipped chain does not hide it.
-            if chain
-                .goal
-                .is_some_and(|goal| !(0.0..=1.0).contains(&goal.weight))
-            {
+            if chain.goal.is_some_and(|goal| !(0.0..=1.0).contains(&goal.weight)) {
                 return Err(RetargetError::InvalidSetting {
                     field: "goal.weight",
                     reason: "must be finite and within [0, 1]",
@@ -88,12 +72,7 @@ impl RetargetMapDescriptor {
                     }
                     for sample in samples {
                         declare(&mut declared_targets, sample.target)?;
-                        let mut bone = rest.bone(
-                            sample.source,
-                            sample.target,
-                            chain.translation,
-                            chain.relative_scale,
-                        );
+                        let mut bone = rest.bone(sample.source, sample.target, chain.translation, chain.relative_scale);
                         bone.blend = sample.blend.map(|(source, weight)| RetargetBlend {
                             source,
                             weight,
@@ -122,9 +101,10 @@ impl RetargetMapDescriptor {
                 let source_bone = rest.source.resolve(&root.source)?;
                 let target_bone = rest.target.resolve(&root.target)?;
                 // A blended chain bone has no single source to carry motion.
-                if !bones.iter().any(|bone| {
-                    bone.source == source_bone && bone.target == target_bone && bone.blend.is_none()
-                }) {
+                if !bones
+                    .iter()
+                    .any(|bone| bone.source == source_bone && bone.target == target_bone && bone.blend.is_none())
+                {
                     return Err(RetargetError::InvalidSetting {
                         field: "root_motion",
                         reason: "source and target must be an explicitly mapped pair",
@@ -178,13 +158,7 @@ struct RestCorrections {
 }
 
 impl RestCorrections {
-    fn bone(
-        &self,
-        source: u16,
-        target: u16,
-        translation: RetargetTranslation,
-        relative_scale: bool,
-    ) -> RetargetBone {
+    fn bone(&self, source: u16, target: u16, translation: RetargetTranslation, relative_scale: bool) -> RetargetBone {
         RetargetBone {
             source,
             target,
@@ -229,9 +203,7 @@ impl RestCorrections {
             reason,
         };
         if chain.len() < 3 {
-            return Err(invalid(
-                "a goal needs a target chain of at least three bones",
-            ));
+            return Err(invalid("a goal needs a target chain of at least three bones"));
         }
         let length = rest_length(&self.target, &chain);
         let scale = match goal.space {
@@ -239,9 +211,7 @@ impl RestCorrections {
             RetargetGoalSpace::ChainRoot => {
                 let ratio = length / rest_length(&self.source, sources);
                 if !ratio.is_finite() {
-                    return Err(invalid(
-                        "a chain-root goal needs a source chain with a rest length",
-                    ));
+                    return Err(invalid("a chain-root goal needs a source chain with a rest length"));
                 }
                 ratio
             }

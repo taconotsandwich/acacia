@@ -114,10 +114,7 @@ fn a_failed_restore_names_the_path_and_leaves_the_window_as_it_was() {
             "nested: ",
         ),
         (
-            tree_of(&[
-                ("count", Value::Integer(9)),
-                ("mode", Value::String("Gone".into())),
-            ]),
+            tree_of(&[("count", Value::Integer(9)), ("mode", Value::String("Gone".into()))]),
             "mode: ",
         ),
     ];

@@ -14,11 +14,7 @@ impl StartupStatus {
             Self::Ready => format!("{PREFIX} ok"),
             Self::Failed(reason) => {
                 let reason = reason.split_whitespace().collect::<Vec<_>>().join(" ");
-                let reason = if reason.is_empty() {
-                    "unknown error"
-                } else {
-                    &reason
-                };
+                let reason = if reason.is_empty() { "unknown error" } else { &reason };
                 format!("{PREFIX} failed {reason}")
             }
         }
@@ -30,9 +26,7 @@ impl StartupStatus {
             return None;
         }
         let verdict = verdict.trim();
-        let (kind, reason) = verdict
-            .split_once(char::is_whitespace)
-            .unwrap_or((verdict, ""));
+        let (kind, reason) = verdict.split_once(char::is_whitespace).unwrap_or((verdict, ""));
         match kind {
             "ok" if reason.trim().is_empty() => Some(Self::Ready),
             "failed" => Some(Self::Failed(match reason.trim() {

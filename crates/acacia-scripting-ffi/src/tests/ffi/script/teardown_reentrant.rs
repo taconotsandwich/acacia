@@ -63,12 +63,7 @@ fn timer_teardown_nested_destroy_cannot_lookup_destroyed_source() {
         acacia_script_attach(a, TYPE_ID, GC_HANDLE);
         acacia_script_attach(b, TYPE_ID, FfiGCHandle(0xBEEF));
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .resource::<crate::systems::ScriptDispatchIndex>()
-                    .len(),
-                2
-            );
+            assert_eq!(world.resource::<crate::systems::ScriptDispatchIndex>().len(), 2);
         });
 
         // A's OnDestroy will despawn B.
@@ -82,10 +77,7 @@ fn timer_teardown_nested_destroy_cannot_lookup_destroyed_source() {
     .expect("no world is bound");
     world.tick_delayed_destroys(1.0);
 
-    assert!(
-        !world.is_alive(acacia_core::Entity::from(a)),
-        "A despawned on timer"
-    );
+    assert!(!world.is_alive(acacia_core::Entity::from(a)), "A despawned on timer");
     assert!(
         !world.is_alive(acacia_core::Entity::from(b)),
         "B despawned by A's OnDestroy (deferred, then flushed after teardown)"
@@ -101,11 +93,7 @@ fn timer_teardown_nested_destroy_cannot_lookup_destroyed_source() {
         "B's nested teardown must not observe A's retired managed handle"
     );
     assert_eq!(TEARDOWN_LOOKUP_STATUS.with(Cell::get), Some(StatusCode::Ok));
-    assert!(
-        world
-            .resource::<crate::systems::ScriptDispatchIndex>()
-            .is_empty()
-    );
+    assert!(world.resource::<crate::systems::ScriptDispatchIndex>().is_empty());
 }
 
 #[test]
@@ -128,17 +116,9 @@ fn later_destroy_callback_cannot_lookup_retiring_sibling_handle() {
             acacia_script_attach(entity, TYPE_A, FfiGCHandle(0xA11CE)),
             StatusCode::Ok
         );
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_B, FfiGCHandle(0xB0B)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_B, FfiGCHandle(0xB0B)), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .resource::<crate::systems::ScriptDispatchIndex>()
-                    .len(),
-                2
-            );
+            assert_eq!(world.resource::<crate::systems::ScriptDispatchIndex>().len(), 2);
         });
         TEARDOWN_LOOKUP_TARGET.with(|value| value.set(Some(entity)));
 
@@ -152,11 +132,7 @@ fn later_destroy_callback_cannot_lookup_retiring_sibling_handle() {
         TEARDOWN_LOOKUP_HANDLES.with(|value| value.borrow().clone()),
         Some(Vec::new())
     );
-    assert!(
-        world
-            .resource::<crate::systems::ScriptDispatchIndex>()
-            .is_empty()
-    );
+    assert!(world.resource::<crate::systems::ScriptDispatchIndex>().is_empty());
 }
 
 #[test]

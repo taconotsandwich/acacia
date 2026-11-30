@@ -33,11 +33,7 @@ fn fraction_of_value_out_of_range_clamps() {
 
 #[test]
 fn fraction_value_round_trips() {
-    for &(min, max, value) in &[
-        (0.0f32, 10.0f32, 5.0f32),
-        (-1.0, 1.0, 0.25),
-        (0.0, 1024.0, 256.0),
-    ] {
+    for &(min, max, value) in &[(0.0f32, 10.0f32, 5.0f32), (-1.0, 1.0, 0.25), (0.0, 1024.0, 256.0)] {
         let f = fraction_of_value(min, max, value);
         assert_eq!(value_at_fraction(min, max, f), value);
     }

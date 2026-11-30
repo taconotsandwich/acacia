@@ -56,9 +56,8 @@ pub fn read_str<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate::
             "binary io: string extends past end of buffer".to_string(),
         ));
     }
-    let s = core::str::from_utf8(&bytes[*pos..end]).map_err(|e| {
-        crate::BinaryError::Deserialize(format!("binary io: invalid utf-8 in string: {e}"))
-    })?;
+    let s = core::str::from_utf8(&bytes[*pos..end])
+        .map_err(|e| crate::BinaryError::Deserialize(format!("binary io: invalid utf-8 in string: {e}")))?;
     *pos = end;
     Ok(s)
 }
@@ -83,14 +82,9 @@ pub fn read_str32<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate
     let end = pos
         .checked_add(len)
         .filter(|end| *end <= bytes.len())
-        .ok_or_else(|| {
-            crate::BinaryError::Deserialize(
-                "binary io: str32 extends past end of buffer".to_string(),
-            )
-        })?;
-    let s = core::str::from_utf8(&bytes[*pos..end]).map_err(|e| {
-        crate::BinaryError::Deserialize(format!("binary io: invalid utf-8 in str32: {e}"))
-    })?;
+        .ok_or_else(|| crate::BinaryError::Deserialize("binary io: str32 extends past end of buffer".to_string()))?;
+    let s = core::str::from_utf8(&bytes[*pos..end])
+        .map_err(|e| crate::BinaryError::Deserialize(format!("binary io: invalid utf-8 in str32: {e}")))?;
     *pos = end;
     Ok(s)
 }
@@ -103,11 +97,9 @@ fn read_le<'a, T>(bytes: &'a [u8], pos: &mut usize, kind: &str) -> Result<T, cra
 where
     T: TryFromCtx<'a, scroll::Endian, Error = scroll::Error>,
 {
-    bytes.gread_with(pos, scroll::LE).map_err(|_| {
-        crate::BinaryError::Deserialize(format!(
-            "binary io: unexpected end of buffer reading {kind}"
-        ))
-    })
+    bytes
+        .gread_with(pos, scroll::LE)
+        .map_err(|_| crate::BinaryError::Deserialize(format!("binary io: unexpected end of buffer reading {kind}")))
 }
 
 pub fn write_u16(buf: &mut Vec<u8>, v: u16) {
@@ -153,18 +145,12 @@ pub fn read_i64(bytes: &[u8], pos: &mut usize) -> Result<i64, crate::BinaryError
 
 /// Read `len` bytes borrowed from `bytes`, leaving `pos` unchanged on a short
 /// buffer.
-pub fn read_bytes<'a>(
-    bytes: &'a [u8],
-    pos: &mut usize,
-    len: usize,
-) -> Result<&'a [u8], crate::BinaryError> {
+pub fn read_bytes<'a>(bytes: &'a [u8], pos: &mut usize, len: usize) -> Result<&'a [u8], crate::BinaryError> {
     let run = pos
         .checked_add(len)
         .and_then(|end| bytes.get(*pos..end))
         .ok_or_else(|| {
-            crate::BinaryError::Deserialize(format!(
-                "binary io: {len} byte(s) extend past end of buffer"
-            ))
+            crate::BinaryError::Deserialize(format!("binary io: {len} byte(s) extend past end of buffer"))
         })?;
     *pos += len;
     Ok(run)

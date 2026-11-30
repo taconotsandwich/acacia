@@ -32,8 +32,7 @@ pub(super) fn prepare_user_frame(
     state.scheme_used = used;
     apply_detected_scheme(scheme, handle, state, frame);
     let maps = state.scratch.effective_maps.as_ref().unwrap_or(maps);
-    state.scratch.active_maps =
-        context_maps(maps, &state.context_stack, state.active_scheme.as_deref());
+    state.scratch.active_maps = context_maps(maps, &state.context_stack, state.active_scheme.as_deref());
     state.scratch.active_maps_owned.clear();
     state
         .scratch
@@ -88,12 +87,7 @@ pub(super) fn resolve_user_sample(
     );
 }
 
-pub(super) fn complete_user_frame(
-    state: &mut UserState,
-    maps: &ActionMapSet,
-    time: f64,
-    frame: u64,
-) {
+pub(super) fn complete_user_frame(state: &mut UserState, maps: &ActionMapSet, time: f64, frame: u64) {
     let maps = state.scratch.effective_maps.as_ref().unwrap_or(maps);
     let snapshot = if let Some(mut injected) = state.injected_frame.take() {
         super::validation::normalize_frame_input(maps, &mut injected);

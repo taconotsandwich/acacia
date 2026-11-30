@@ -17,11 +17,7 @@ fn repository_discovery_rejects_unregistered_sources_projects_and_cases() {
     )
     .unwrap();
     let projects = BTreeSet::from([registered_project]);
-    let mut contracts = vec![contract(
-        "registered",
-        "RegisteredBenchmarks",
-        "core.registered",
-    )];
+    let mut contracts = vec![contract("registered", "RegisteredBenchmarks", "core.registered")];
     validate_managed_discovery(root.path(), &projects, &contracts).unwrap();
 
     for directory in ["caches/archive", "builds/export"] {
@@ -57,11 +53,7 @@ fn repository_discovery_rejects_unregistered_sources_projects_and_cases() {
     .unwrap();
     let error = validate_managed_discovery(root.path(), &projects, &contracts).unwrap_err();
     assert!(error.contains("UnregisteredBenchmarks"), "{error}");
-    contracts.push(contract(
-        "unregistered",
-        "UnregisteredBenchmarks",
-        "core.unregistered",
-    ));
+    contracts.push(contract("unregistered", "UnregisteredBenchmarks", "core.unregistered"));
     validate_managed_discovery(root.path(), &projects, &contracts).unwrap();
 
     contracts[0].cases = BTreeSet::from(["core.changed".to_string()]);
@@ -85,11 +77,7 @@ fn full_registry_check_rejects_unregistered_managed_classes_and_renamed_cases() 
     let root = directory.path();
     let sample = root.join("samples/sample-core");
     fs::create_dir_all(&sample).unwrap();
-    fs::write(
-        sample.join("acacia.toml"),
-        "[project]\nname = \"sample-core\"\n",
-    )
-    .unwrap();
+    fs::write(sample.join("acacia.toml"), "[project]\nname = \"sample-core\"\n").unwrap();
     let project = root.join("dotnet/Registered");
     fs::create_dir_all(&project).unwrap();
     fs::write(
@@ -98,11 +86,7 @@ fn full_registry_check_rejects_unregistered_managed_classes_and_renamed_cases() 
     )
     .unwrap();
     let program = project.join("Registered.cs");
-    fs::write(
-        &program,
-        benchmark_source("RegisteredBenchmarks", "core.registered"),
-    )
-    .unwrap();
+    fs::write(&program, benchmark_source("RegisteredBenchmarks", "core.registered")).unwrap();
     fs::write(
         root.join("benchmarks.toml"),
         crate::test_support::registry_text(
@@ -135,11 +119,7 @@ fn full_registry_check_rejects_unregistered_managed_classes_and_renamed_cases() 
     assert!(error.contains("UnregisteredBenchmarks"), "{error}");
 
     fs::remove_file(unregistered).unwrap();
-    fs::write(
-        &program,
-        benchmark_source("RegisteredBenchmarks", "core.renamed"),
-    )
-    .unwrap();
+    fs::write(&program, benchmark_source("RegisteredBenchmarks", "core.renamed")).unwrap();
     let error = super::super::load(root).unwrap_err();
     assert!(error.contains("core.renamed"), "{error}");
     assert!(error.contains("core.registered"), "{error}");
@@ -172,10 +152,7 @@ fn managed_sample_contract_requires_exact_retained_seed_inputs() {
         "WorkloadSeed(\"sample-3d-minimal\")",
         1,
     );
-    assert_ne!(
-        required_samples(&wrong).unwrap(),
-        workload_samples(&wrong).unwrap()
-    );
+    assert_ne!(required_samples(&wrong).unwrap(), workload_samples(&wrong).unwrap());
 
     let discarded = source.replacen(
         "BenchmarkFixture fixture = BenchmarkSamples.Require(\"sample-core\")",

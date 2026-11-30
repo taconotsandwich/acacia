@@ -11,9 +11,7 @@ fn delivery_queue_owner_is_admitted_and_shared_clones_keep_it_charged() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let delivery = DeliveryQueue::new(&memory).unwrap();
     let bytes = memory.usage(None).reserved_bytes;
     assert_eq!(
@@ -31,23 +29,17 @@ fn delivery_queue_owner_is_admitted_and_shared_clones_keep_it_charged() {
 fn monitor_prepares_delivery_capacity_before_admission_and_routing_reuses_it() {
     let memory = AudioMemory::default();
     let owner = acacia_audio_core::memory::arc_storage_bytes::<super::super::MonitorData>() as u64;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), owner)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), owner).unwrap();
     assert!(matches!(
         VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let mut monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &memory).unwrap();
     let delivery = DeliveryQueue::new(&memory).unwrap();
     let bytes = memory.usage(None).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), bytes)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), bytes).unwrap();
     monitor.route_delivery(delivery.clone());
     monitor.route_delivery(delivery.clone());
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
@@ -64,9 +56,7 @@ fn queued_playback_retains_delivery_capacity_after_route_and_queue_release() {
     let payload_bytes = memory.usage(None).reserved_bytes - queue_bytes;
     let mut monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory).unwrap();
     let bytes = memory.usage(None).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), bytes)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), bytes).unwrap();
     monitor.route_delivery(delivery.clone());
     monitor.record_progress(
         crate::voice::monitor::RenderProgress {
@@ -100,10 +90,7 @@ fn delivery_payload_admission_rolls_back_both_arrays_and_transfer_does_not_alloc
     let baseline = memory.usage(None).reserved_bytes;
     let publications = 4 * size_of::<super::Publication>() as u64;
     memory.set_limit(None, baseline + publications).unwrap();
-    assert!(matches!(
-        delivery.prepare(4, 4),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    assert!(matches!(delivery.prepare(4, 4), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert!(delivery.0.publications.lock().unwrap().is_empty());
     assert!(delivery.0.streams.lock().unwrap().is_empty());

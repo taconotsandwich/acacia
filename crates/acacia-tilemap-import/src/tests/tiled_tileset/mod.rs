@@ -50,10 +50,7 @@ fn tsj_preserves_tileset_metadata_properties_and_collision() {
     let tile = &tileset.tiles[0];
     assert_eq!(tile.class.as_deref(), Some("hazard"));
     assert_eq!(tile.properties.get("damage"), Some(&PropertyValue::Int(5)));
-    assert_eq!(
-        tile.properties.get("solid"),
-        Some(&PropertyValue::Bool(true))
-    );
+    assert_eq!(tile.properties.get("solid"), Some(&PropertyValue::Bool(true)));
     assert_eq!(tile.collision.len(), 2);
     assert_eq!(tile.collision[0].shape, ObjectShape::Rectangle);
     assert!(matches!(
@@ -96,10 +93,7 @@ fn tsx_preserves_tileset_metadata_properties_and_collision() {
 
     let tile = &tileset.tiles[0];
     assert_eq!(tile.class.as_deref(), Some("door"));
-    assert_eq!(
-        tile.properties.get("locked"),
-        Some(&PropertyValue::Bool(true))
-    );
+    assert_eq!(tile.properties.get("locked"), Some(&PropertyValue::Bool(true)));
     assert_eq!(tile.properties.get("key_id"), Some(&PropertyValue::Int(9)));
     assert_eq!(tile.collision.len(), 2);
     assert_eq!(tile.collision[0].shape, ObjectShape::Rectangle);
@@ -136,9 +130,8 @@ fn image_collection_tilesets_are_rejected_clearly() {
 
 #[test]
 fn malformed_tileset_metadata_reports_the_invalid_field() {
-    let tsj_error =
-        from_tsj_str(r#"{"version":"1.10","name":"Bad","tileheight":16,"image":"bad.png"}"#)
-            .expect_err("missing TSJ tilewidth should fail");
+    let tsj_error = from_tsj_str(r#"{"version":"1.10","name":"Bad","tileheight":16,"image":"bad.png"}"#)
+        .expect_err("missing TSJ tilewidth should fail");
     assert!(tsj_error.to_string().contains("tilewidth"));
 
     let tsx_error = from_tsx_str(
@@ -152,9 +145,7 @@ fn malformed_tileset_metadata_reports_the_invalid_field() {
 
 #[test]
 fn standalone_tilesets_require_supported_version() {
-    let missing =
-        from_tsj_str(r#"{"name":"Bad","tilewidth":16,"tileheight":16,"image":"bad.png"}"#)
-            .unwrap_err();
+    let missing = from_tsj_str(r#"{"name":"Bad","tilewidth":16,"tileheight":16,"image":"bad.png"}"#).unwrap_err();
     assert!(missing.to_string().contains("tileset.version"));
 
     let unsupported = from_tsx_str(

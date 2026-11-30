@@ -1,11 +1,9 @@
 use super::*;
 use acacia_ui_api::{
-    UiAngle, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData,
-    UiPropertyValueKind,
+    UiAngle, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind,
 };
 use acacia_ui_style::{
-    ComputedStyle, CssProperty, LengthPercentage as Length, LengthPercentageAuto as Auto,
-    descriptor,
+    ComputedStyle, CssProperty, LengthPercentage as Length, LengthPercentageAuto as Auto, descriptor,
 };
 use glam::{Vec2, Vec4};
 
@@ -29,22 +27,15 @@ impl Shape {
         }
     }
 
-    pub(super) fn resolve(
-        property: UiPropertyId,
-        kind: TweenValueKind,
-    ) -> Result<Self, TweenError> {
+    pub(super) fn resolve(property: UiPropertyId, kind: TweenValueKind) -> Result<Self, TweenError> {
         let row = descriptor(property).ok_or(TweenError::MissingBinding)?;
         let kinds = row.value_kinds();
         let has = |kind| kinds.contains(&kind);
         match kind {
-            TweenValueKind::Scalar if has(UiPropertyValueKind::LengthPercentage) => {
-                Ok(Self::Pixels)
-            }
+            TweenValueKind::Scalar if has(UiPropertyValueKind::LengthPercentage) => Ok(Self::Pixels),
             TweenValueKind::Scalar if has(UiPropertyValueKind::Number) => Ok(Self::Number),
             TweenValueKind::Scalar if has(UiPropertyValueKind::Angle) => Ok(Self::Radians),
-            TweenValueKind::Vector2 if property == CssProperty::Scale(Default::default()).id() => {
-                Ok(Self::Scale)
-            }
+            TweenValueKind::Vector2 if property == CssProperty::Scale(Default::default()).id() => Ok(Self::Scale),
             TweenValueKind::Vector2 if has(UiPropertyValueKind::Position2) => Ok(Self::Position),
             TweenValueKind::Vector4 if has(UiPropertyValueKind::Color) => Ok(Self::Color),
             _ => Err(TweenError::TypeMismatch),
@@ -52,11 +43,7 @@ impl Shape {
     }
     // Easing may overshoot a valid endpoint. CSS's bounded values saturate;
     // reaching a bound does not invalidate the element or retire playback.
-    pub(super) fn sampled_declaration(
-        self,
-        property: UiPropertyId,
-        value: TweenValue,
-    ) -> Option<CssProperty> {
+    pub(super) fn sampled_declaration(self, property: UiPropertyId, value: TweenValue) -> Option<CssProperty> {
         let value = match value.validated()? {
             TweenValue::Vec4(v) => TweenValue::Vec4(v.clamp(Vec4::ZERO, Vec4::ONE)),
             TweenValue::F32(v) => TweenValue::F32(match descriptor(property)?.name() {
@@ -97,26 +84,18 @@ impl Shape {
         self.declaration(property, value)
     }
 
-    pub(super) fn declaration(
-        self,
-        property: UiPropertyId,
-        value: TweenValue,
-    ) -> Option<CssProperty> {
+    pub(super) fn declaration(self, property: UiPropertyId, value: TweenValue) -> Option<CssProperty> {
         let value = value.validated()?;
         let data = match (self, value) {
             (Self::Number, TweenValue::F32(value)) => UiPropertyValueData::Number(f64::from(value)),
             (Self::Pixels, TweenValue::F32(value)) => {
                 UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))
             }
-            (Self::Radians, TweenValue::F32(value)) => {
-                UiPropertyValueData::Angle(UiAngle::radians(value))
-            }
-            (Self::Position, TweenValue::Vec2(value)) => {
-                UiPropertyValueData::Position2(UiPosition2 {
-                    x: UiLengthPercentage::px(value.x),
-                    y: UiLengthPercentage::px(value.y),
-                })
-            }
+            (Self::Radians, TweenValue::F32(value)) => UiPropertyValueData::Angle(UiAngle::radians(value)),
+            (Self::Position, TweenValue::Vec2(value)) => UiPropertyValueData::Position2(UiPosition2 {
+                x: UiLengthPercentage::px(value.x),
+                y: UiLengthPercentage::px(value.y),
+            }),
             (Self::Scale, TweenValue::Vec2(value)) => {
                 return Some(CssProperty::Scale(acacia_ui_style::transform::Scale {
                     x: value.x,
@@ -135,9 +114,7 @@ impl Shape {
         let valid = match &parsed {
             CssProperty::Opacity(v) => (0. ..=1.).contains(v),
             CssProperty::AspectRatio(Some(v)) => *v > 0.,
-            CssProperty::FlexGrow(v)
-            | CssProperty::FlexShrink(v)
-            | CssProperty::OutlineWidth(v) => *v >= 0.,
+            CssProperty::FlexGrow(v) | CssProperty::FlexShrink(v) | CssProperty::OutlineWidth(v) => *v >= 0.,
             CssProperty::Width(Auto::Px(v))
             | CssProperty::Height(Auto::Px(v))
             | CssProperty::MinWidth(Auto::Px(v))
@@ -161,9 +138,7 @@ impl Shape {
             | CssProperty::ColumnGap(Length::Px(v))
             | CssProperty::FontSize(Length::Px(v))
             | CssProperty::LineHeight(acacia_ui_style::LineHeight::Px(v))
-            | CssProperty::TextDecorationThickness(acacia_ui_style::TextDecorationThickness::Px(
-                v,
-            )) => *v >= 0.,
+            | CssProperty::TextDecorationThickness(acacia_ui_style::TextDecorationThickness::Px(v)) => *v >= 0.,
             _ => true,
         };
         valid.then_some(parsed)
@@ -179,13 +154,9 @@ impl Shape {
         let style = state.style(index);
         let parsed = descriptor(property)?.computed_declaration(style)?;
         match self {
-            Self::Number | Self::Pixels | Self::Radians => {
-                scalar(state, index, style, &parsed).map(TweenValue::F32)
-            }
+            Self::Number | Self::Pixels | Self::Radians => scalar(state, index, style, &parsed).map(TweenValue::F32),
             Self::Scale => Some(TweenValue::Vec2(Vec2::new(style.scale.x, style.scale.y))),
-            Self::Position => {
-                geometry::position(state, index, &parsed, metrics).map(TweenValue::Vec2)
-            }
+            Self::Position => geometry::position(state, index, &parsed, metrics).map(TweenValue::Vec2),
             Self::Color => {
                 let color = match parsed {
                     CssProperty::Color(v)
@@ -194,24 +165,17 @@ impl Shape {
                     | CssProperty::BorderRightColor(v)
                     | CssProperty::BorderBottomColor(v)
                     | CssProperty::BorderLeftColor(v) => v,
-                    CssProperty::OutlineColor(v) | CssProperty::TextDecorationColor(v) => {
-                        v.resolve(style.color)
-                    }
+                    CssProperty::OutlineColor(v) | CssProperty::TextDecorationColor(v) => v.resolve(style.color),
                     _ => return None,
                 };
-                Some(TweenValue::Vec4(Vec4::from(
-                    acacia_ui_paint::srgb_to_linear([color.r, color.g, color.b, color.a]),
-                )))
+                Some(TweenValue::Vec4(Vec4::from(acacia_ui_paint::srgb_to_linear([
+                    color.r, color.g, color.b, color.a,
+                ]))))
             }
         }
     }
 }
-fn scalar(
-    state: &MountedUiInstance,
-    index: u32,
-    style: &ComputedStyle,
-    parsed: &CssProperty,
-) -> Option<f32> {
+fn scalar(state: &MountedUiInstance, index: u32, style: &ComputedStyle, parsed: &CssProperty) -> Option<f32> {
     use CssProperty::*;
     Some(match *parsed {
         Opacity(v) | FlexGrow(v) | FlexShrink(v) | OutlineWidth(v) | OutlineOffset(v) => v,
@@ -226,9 +190,8 @@ fn scalar(
         TextDecorationThickness(acacia_ui_style::TextDecorationThickness::Px(v)) => v,
         Rotate(v) => v.radians(),
         Scale(v) => v.x,
-        Width(v) | Height(v) | MinWidth(v) | MinHeight(v) | MaxWidth(v) | MaxHeight(v)
-        | FlexBasis(v) | Top(v) | Right(v) | Bottom(v) | Left(v) | MarginTop(v)
-        | MarginRight(v) | MarginBottom(v) | MarginLeft(v) => {
+        Width(v) | Height(v) | MinWidth(v) | MinHeight(v) | MaxWidth(v) | MaxHeight(v) | FlexBasis(v) | Top(v)
+        | Right(v) | Bottom(v) | Left(v) | MarginTop(v) | MarginRight(v) | MarginBottom(v) | MarginLeft(v) => {
             geometry::auto_length(state, index, parsed, v)?
         }
         PaddingTop(v)

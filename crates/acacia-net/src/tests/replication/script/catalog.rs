@@ -74,26 +74,15 @@ fn catalog_schema_binds_the_transitive_required_script_composition() {
     let required = script_entry(SCRIPT_TYPE_ID + 1, false);
     let field_map = FieldMapResource::from_entries(vec![root.clone(), required.clone()]);
     let without_requirement = type_map(&[root.clone(), required.clone()]);
-    let without_requirement =
-        discover_script_replication_catalog(&field_map, &without_requirement).unwrap();
+    let without_requirement = discover_script_replication_catalog(&field_map, &without_requirement).unwrap();
 
     let mut with_requirement = type_map(&[root, required]);
-    with_requirement.set_required_components(
-        ScriptTypeId(SCRIPT_TYPE_ID),
-        vec![ScriptTypeId(SCRIPT_TYPE_ID + 1)],
-    );
-    let with_requirement =
-        discover_script_replication_catalog(&field_map, &with_requirement).unwrap();
+    with_requirement.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID), vec![ScriptTypeId(SCRIPT_TYPE_ID + 1)]);
+    let with_requirement = discover_script_replication_catalog(&field_map, &with_requirement).unwrap();
 
     assert_ne!(
-        without_requirement
-            .record(SCRIPT_TYPE_ID)
-            .unwrap()
-            .network_schema_id(),
-        with_requirement
-            .record(SCRIPT_TYPE_ID)
-            .unwrap()
-            .network_schema_id()
+        without_requirement.record(SCRIPT_TYPE_ID).unwrap().network_schema_id(),
+        with_requirement.record(SCRIPT_TYPE_ID).unwrap().network_schema_id()
     );
     assert_eq!(
         without_requirement.schema().digest(),
@@ -107,22 +96,13 @@ fn catalog_projects_replicated_dependencies_through_local_requirements() {
     let helper = script_entry(SCRIPT_TYPE_ID + 1, false);
     let leaf = script_entry(SCRIPT_TYPE_ID + 2, true);
     let mut types = type_map(&[root.clone(), helper.clone(), leaf.clone()]);
-    types.set_required_components(
-        ScriptTypeId(root.type_id),
-        vec![ScriptTypeId(helper.type_id)],
-    );
-    types.set_required_components(
-        ScriptTypeId(helper.type_id),
-        vec![ScriptTypeId(leaf.type_id)],
-    );
+    types.set_required_components(ScriptTypeId(root.type_id), vec![ScriptTypeId(helper.type_id)]);
+    types.set_required_components(ScriptTypeId(helper.type_id), vec![ScriptTypeId(leaf.type_id)]);
     let field_map = FieldMapResource::from_entries(vec![root.clone(), helper, leaf.clone()]);
 
     let catalog = discover_script_replication_catalog(&field_map, &types).unwrap();
 
-    assert_eq!(
-        catalog.replicated_requirements(root.type_id),
-        &[leaf.type_id]
-    );
+    assert_eq!(catalog.replicated_requirements(root.type_id), &[leaf.type_id]);
     assert!(catalog.replicated_requirements(leaf.type_id).is_empty());
 }
 
@@ -131,8 +111,7 @@ fn catalog_schema_binds_a_non_replicated_required_script_layout() {
     let baseline_required = script_entry(SCRIPT_TYPE_ID + 1, false);
     let mut changed_required = baseline_required.clone();
     changed_required.fields[0].type_tag = DYNAMIC_TAG_U32;
-    changed_required.layout_fingerprint =
-        canonical_script_layout_fingerprint(&changed_required).unwrap();
+    changed_required.layout_fingerprint = canonical_script_layout_fingerprint(&changed_required).unwrap();
     changed_required.network_schema_id = canonical_network_schema_id(&changed_required).unwrap();
     assert_ne!(
         baseline_required.layout_fingerprint,
@@ -160,10 +139,7 @@ fn catalog_schema_binds_a_non_replicated_required_script_fixed_default() {
         baseline_required.layout_fingerprint,
         changed_required.layout_fingerprint
     );
-    assert_eq!(
-        baseline_required.network_schema_id,
-        changed_required.network_schema_id
-    );
+    assert_eq!(baseline_required.network_schema_id, changed_required.network_schema_id);
 
     let baseline = catalog_with_required_entry(baseline_required);
     let changed = catalog_with_required_entry(changed_required);
@@ -195,21 +171,12 @@ fn catalog_schema_canonicalizes_and_binds_required_dynamic_defaults() {
     let changed = catalog_with_required_entry(changed);
 
     assert_eq!(
-        canonical
-            .record(SCRIPT_TYPE_ID)
-            .unwrap()
-            .network_schema_id(),
-        reordered
-            .record(SCRIPT_TYPE_ID)
-            .unwrap()
-            .network_schema_id()
+        canonical.record(SCRIPT_TYPE_ID).unwrap().network_schema_id(),
+        reordered.record(SCRIPT_TYPE_ID).unwrap().network_schema_id()
     );
     assert_eq!(canonical.schema().digest(), reordered.schema().digest());
     assert_ne!(
-        canonical
-            .record(SCRIPT_TYPE_ID)
-            .unwrap()
-            .network_schema_id(),
+        canonical.record(SCRIPT_TYPE_ID).unwrap().network_schema_id(),
         changed.record(SCRIPT_TYPE_ID).unwrap().network_schema_id()
     );
     assert_eq!(canonical.schema().digest(), changed.schema().digest());
@@ -223,9 +190,7 @@ fn required_composition_compiles_the_supported_deep_chain_iteratively() {
         } else if script_type_id == MAX_SCRIPT_SCHEMA_ROWS as u64 {
             Ok(composition_node(script_type_id, Vec::new()))
         } else {
-            Err(ScriptReplicationError::InvalidMetadata(
-                "unexpected type".to_owned(),
-            ))
+            Err(ScriptReplicationError::InvalidMetadata("unexpected type".to_owned()))
         }
     })
     .unwrap();
@@ -239,17 +204,13 @@ fn required_composition_is_deterministic_and_rejects_a_cycle() {
     let unordered = compile_required_compositions([1], |script_type_id| match script_type_id {
         1 => Ok(composition_node(1, vec![3, 2])),
         2 | 3 => Ok(composition_node(script_type_id, Vec::new())),
-        _ => Err(ScriptReplicationError::InvalidMetadata(
-            "unexpected type".to_owned(),
-        )),
+        _ => Err(ScriptReplicationError::InvalidMetadata("unexpected type".to_owned())),
     })
     .unwrap();
     let ordered = compile_required_compositions([1], |script_type_id| match script_type_id {
         1 => Ok(composition_node(1, vec![2, 3])),
         2 | 3 => Ok(composition_node(script_type_id, Vec::new())),
-        _ => Err(ScriptReplicationError::InvalidMetadata(
-            "unexpected type".to_owned(),
-        )),
+        _ => Err(ScriptReplicationError::InvalidMetadata("unexpected type".to_owned())),
     })
     .unwrap();
     assert_eq!(
@@ -281,17 +242,12 @@ fn required_composition_compiles_shared_branches_once() {
             2 => Ok(composition_node(2, vec![3])),
             3 | 4 => Ok(composition_node(script_type_id, vec![5])),
             5 => Ok(composition_node(5, Vec::new())),
-            _ => Err(ScriptReplicationError::InvalidMetadata(
-                "unexpected type".to_owned(),
-            )),
+            _ => Err(ScriptReplicationError::InvalidMetadata("unexpected type".to_owned())),
         }
     })
     .unwrap();
 
-    assert_eq!(
-        calls,
-        BTreeMap::from([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1)])
-    );
+    assert_eq!(calls, BTreeMap::from([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1)]));
     assert!(plan.effective_schema_id(1, 11).is_ok());
     assert!(plan.effective_schema_id(2, 13).is_ok());
 }
@@ -303,9 +259,7 @@ fn required_composition_binds_transitive_branch_changes_to_every_ancestor() {
         2 => Ok(composition_node(2, vec![3])),
         3 => Ok(composition_node(3, vec![5])),
         4..=6 => Ok(composition_node(script_type_id, Vec::new())),
-        _ => Err(ScriptReplicationError::InvalidMetadata(
-            "unexpected type".to_owned(),
-        )),
+        _ => Err(ScriptReplicationError::InvalidMetadata("unexpected type".to_owned())),
     })
     .unwrap();
     let after = compile_required_compositions([1, 2], |script_type_id| match script_type_id {
@@ -314,9 +268,7 @@ fn required_composition_binds_transitive_branch_changes_to_every_ancestor() {
         3 => Ok(composition_node(3, vec![5])),
         5 => Ok(composition_node(5, vec![6])),
         4 | 6 => Ok(composition_node(script_type_id, Vec::new())),
-        _ => Err(ScriptReplicationError::InvalidMetadata(
-            "unexpected type".to_owned(),
-        )),
+        _ => Err(ScriptReplicationError::InvalidMetadata("unexpected type".to_owned())),
     })
     .unwrap();
 
@@ -337,10 +289,7 @@ fn catalog_rejects_missing_and_cyclic_required_script_graphs() {
     let field_map = FieldMapResource::from_entries(vec![root.clone(), required.clone()]);
 
     let mut missing = type_map(&[root.clone(), required.clone()]);
-    missing.set_required_components(
-        ScriptTypeId(SCRIPT_TYPE_ID),
-        vec![ScriptTypeId(SCRIPT_TYPE_ID + 2)],
-    );
+    missing.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID), vec![ScriptTypeId(SCRIPT_TYPE_ID + 2)]);
     assert!(matches!(
         discover_script_replication_catalog(&field_map, &missing),
         Err(ScriptReplicationError::InvalidMetadata(message))
@@ -348,14 +297,8 @@ fn catalog_rejects_missing_and_cyclic_required_script_graphs() {
     ));
 
     let mut cyclic = type_map(&[root, required]);
-    cyclic.set_required_components(
-        ScriptTypeId(SCRIPT_TYPE_ID),
-        vec![ScriptTypeId(SCRIPT_TYPE_ID + 1)],
-    );
-    cyclic.set_required_components(
-        ScriptTypeId(SCRIPT_TYPE_ID + 1),
-        vec![ScriptTypeId(SCRIPT_TYPE_ID)],
-    );
+    cyclic.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID), vec![ScriptTypeId(SCRIPT_TYPE_ID + 1)]);
+    cyclic.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID + 1), vec![ScriptTypeId(SCRIPT_TYPE_ID)]);
     assert!(matches!(
         discover_script_replication_catalog(&field_map, &cyclic),
         Err(ScriptReplicationError::InvalidMetadata(message))

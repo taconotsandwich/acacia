@@ -19,10 +19,7 @@ pub(crate) fn write_temp_video(tag: &str) -> std::path::PathBuf {
         std::env::var_os("ACACIA_BENCH_RUN").is_none(),
         "run bench build before device audio sync"
     );
-    let path = std::env::temp_dir().join(format!(
-        "acacia-video-ui-{tag}-{}.webm",
-        acacia_core::AssetId::new()
-    ));
+    let path = std::env::temp_dir().join(format!("acacia-video-ui-{tag}-{}.webm", acacia_core::AssetId::new()));
     std::fs::write(&path, WEBM).expect("write video fixture");
     path
 }
@@ -51,8 +48,7 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
             .resource_mut::<VideoState>()
             .allow_filesystem_root(std::path::PathBuf::from(&directory));
         acacia_ui_compiler::CompiledUiDocument::from_bytes(
-            &std::fs::read(document_path(std::path::Path::new(&directory), markup))
-                .expect("prepared audio sync UI"),
+            &std::fs::read(document_path(std::path::Path::new(&directory), markup)).expect("prepared audio sync UI"),
         )
         .expect("decode prepared audio sync UI")
     } else {
@@ -78,9 +74,7 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
         },
     );
     let entity = app.world.spawn();
-    app.world
-        .resource_mut::<UiDocumentStore>()
-        .insert(entity, canvas);
+    app.world.resource_mut::<UiDocumentStore>().insert(entity, canvas);
     (app, entity)
 }
 
@@ -89,14 +83,10 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
 pub(crate) fn voice(world: &World) -> Option<(u32, f32, u32, u8)> {
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
-    session.audio.voice.map(|voice| {
-        (
-            voice,
-            session.audio.volume,
-            session.audio.bus,
-            session.audio.priority,
-        )
-    })
+    session
+        .audio
+        .voice
+        .map(|voice| (voice, session.audio.volume, session.audio.bus, session.audio.priority))
 }
 
 #[cfg(all(feature = "audio", feature = "ui"))]
@@ -117,10 +107,7 @@ pub(crate) fn wait_for_voice(app: &mut acacia_app::App) {
 
 #[cfg(all(feature = "audio", feature = "ui"))]
 /// Set on the surface these tests drive, which is the same call a game makes.
-pub(crate) fn settings(
-    app: &mut acacia_app::App,
-    entity: acacia_core::Entity,
-) -> crate::control::VideoSurface<'_> {
+pub(crate) fn settings(app: &mut acacia_app::App, entity: acacia_core::Entity) -> crate::control::VideoSurface<'_> {
     app.world
         .resource_mut::<VideoState>()
         .surface_by_element(entity, "clip")
@@ -133,11 +120,9 @@ fn compile_document(markup: &str) -> acacia_ui_compiler::CompiledUiDocument {
         std::env::var_os("ACACIA_BENCH_RUN").is_none(),
         "UI fixtures must be prepared before running"
     );
-    let manifest =
-        acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
-            .expect("video authoring manifest");
-    acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest)
-        .expect("video document compiles")
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
+        .expect("video authoring manifest");
+    acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest).expect("video document compiles")
 }
 #[cfg(all(feature = "audio", feature = "ui"))]
 fn document_path(directory: &std::path::Path, markup: &str) -> std::path::PathBuf {
@@ -157,19 +142,11 @@ pub(crate) fn prepare_audio_sync(directory: &std::path::Path) {
         "device-multi-minute-loop",
     ] {
         let path = directory.join(format!("{tag}.webm"));
-        std::fs::write(
-            &path,
-            include_bytes!("../decode/fixtures/stereo_audio.webm"),
-        )
-        .unwrap();
+        std::fs::write(&path, include_bytes!("../decode/fixtures/stereo_audio.webm")).unwrap();
         let markup = format!(
             "<Panel><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></Panel>",
             path.to_string_lossy()
         );
-        std::fs::write(
-            document_path(directory, &markup),
-            compile_document(&markup).to_bytes(),
-        )
-        .unwrap();
+        std::fs::write(document_path(directory, &markup), compile_document(&markup).to_bytes()).unwrap();
     }
 }

@@ -11,9 +11,7 @@
 use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
-use acacia_terrain::{
-    HeightmapFormat, HoleMask, MAX_RESOLUTION, RawHoleMask, TileData, TileDataLoader,
-};
+use acacia_terrain::{HeightmapFormat, HoleMask, MAX_RESOLUTION, RawHoleMask, TileData, TileDataLoader};
 use glam::UVec2;
 
 fn small_tile(resolution: u32, splatmap_count: usize) -> TileData {
@@ -34,8 +32,7 @@ fn small_tile(resolution: u32, splatmap_count: usize) -> TileData {
         detail_density: (0..pixels).map(|i| i as u8).collect(),
         normal_map: Vec::new(),
     };
-    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0)
-        .expect("derive fixture data");
+    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0).expect("derive fixture data");
     tile
 }
 

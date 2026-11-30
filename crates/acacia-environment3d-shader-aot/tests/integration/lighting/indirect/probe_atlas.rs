@@ -1,18 +1,13 @@
 use acacia_gpu::api::{Buffer, BufferDescriptor, CommandEncoderDescriptor};
 use acacia_gpu::{BufferUsages, GpuDevice};
 use acacia_light3d::{
-    ProbeVolume, ProbeVolumeAtlas, ProbeVolumeAtlasEntry, ProbeVolumeAtlasGpu, ProbeVolumeData,
-    ProbeVolumeSample,
+    ProbeVolume, ProbeVolumeAtlas, ProbeVolumeAtlasEntry, ProbeVolumeAtlasGpu, ProbeVolumeData, ProbeVolumeSample,
 };
 use glam::{Quat, Vec3};
 
 fn baked(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolumeData) {
     let volume = ProbeVolume {
-        size: Vec3::new(
-            (counts[0] - 1) as f32,
-            (counts[1] - 1) as f32,
-            (counts[2] - 1) as f32,
-        ),
+        size: Vec3::new((counts[0] - 1) as f32, (counts[1] - 1) as f32, (counts[2] - 1) as f32),
         spacing: 1.0,
         priority,
         ..Default::default()
@@ -28,10 +23,7 @@ fn baked(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolumeD
             }
         })
         .collect();
-    (
-        volume,
-        ProbeVolumeData::from_samples(counts, &samples).unwrap(),
-    )
+    (volume, ProbeVolumeData::from_samples(counts, &samples).unwrap())
 }
 
 fn pack(volumes: &[(ProbeVolume, ProbeVolumeData)]) -> ProbeVolumeAtlas {

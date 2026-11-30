@@ -54,29 +54,21 @@ struct CargoDependencyKind {
     kind: Option<String>,
 }
 
-pub(crate) fn managed_server_headlessness_contract_report(
-    root: &Path,
-) -> Result<EnginePackageContextReport, String> {
+pub(crate) fn managed_server_headlessness_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
     let owners = crate_ownership_map();
     let scripting_features = server_features_for_package("acacia-script-cs");
     let mut cache = BTreeMap::<Vec<String>, ResolvedFeatureInventory>::new();
-    let scripting_inventory =
-        resolved_runtime_inventory_cached(root, &scripting_features, &mut cache)?;
+    let scripting_inventory = resolved_runtime_inventory_cached(root, &scripting_features, &mut cache)?;
     let mut mismatches = BTreeSet::new();
 
-    for spec in catalog()
-        .iter()
-        .filter(|spec| !spec.server_runtime_features.is_empty())
-    {
+    for spec in catalog().iter().filter(|spec| !spec.server_runtime_features.is_empty()) {
         let package_features = server_features_for_package(spec.id);
-        let package_inventory =
-            resolved_runtime_inventory_cached(root, &package_features, &mut cache)?;
+        let package_inventory = resolved_runtime_inventory_cached(root, &package_features, &mut cache)?;
         let combined_features = package_features
             .union(&scripting_features)
             .cloned()
             .collect::<BTreeSet<_>>();
-        let combined_inventory =
-            resolved_runtime_inventory_cached(root, &combined_features, &mut cache)?;
+        let combined_inventory = resolved_runtime_inventory_cached(root, &combined_features, &mut cache)?;
 
         collect_managed_server_interaction_mismatches(
             spec.id,
@@ -129,10 +121,7 @@ fn resolved_runtime_inventory_cached(
     Ok(inventory)
 }
 
-fn resolved_runtime_inventory(
-    root: &Path,
-    features: &[String],
-) -> Result<ResolvedFeatureInventory, String> {
+fn resolved_runtime_inventory(root: &Path, features: &[String]) -> Result<ResolvedFeatureInventory, String> {
     let runtime_manifest = root.join("crates/acacia-runtime/Cargo.toml");
     let qualified_features = features
         .iter()
@@ -210,9 +199,9 @@ fn resolved_normal_inventory(
         let package_name = packages
             .get(&package_id)
             .ok_or_else(|| format!("managed server Cargo metadata omitted package {package_id}"))?;
-        let node = nodes.get(&package_id).ok_or_else(|| {
-            format!("managed server Cargo metadata omitted resolve node {package_id}")
-        })?;
+        let node = nodes
+            .get(&package_id)
+            .ok_or_else(|| format!("managed server Cargo metadata omitted resolve node {package_id}"))?;
         inventory.packages.insert(package_name.clone());
         inventory
             .features
@@ -242,17 +231,18 @@ fn collect_managed_server_interaction_mismatches(
     mismatches: &mut BTreeSet<String>,
 ) {
     for (&crate_name, owning_packages) in owners {
-        if owning_packages.iter().any(|owner| {
-            package_spec(owner).is_some_and(|spec| !spec.server_runtime_features.is_empty())
-        }) {
+        if owning_packages
+            .iter()
+            .any(|owner| package_spec(owner).is_some_and(|spec| !spec.server_runtime_features.is_empty()))
+        {
             continue;
         }
         if !combined_inventory.packages.contains(crate_name) {
             continue;
         }
 
-        let present_individually = package_inventory.packages.contains(crate_name)
-            || scripting_inventory.packages.contains(crate_name);
+        let present_individually =
+            package_inventory.packages.contains(crate_name) || scripting_inventory.packages.contains(crate_name);
         if !present_individually {
             mismatches.insert(format!(
                 "managed dedicated-server package {package_id} activates crate {crate_name} (owned by {}) only when combined with acacia-script-cs; its owners expose no server runtime feature",
@@ -263,14 +253,12 @@ fn collect_managed_server_interaction_mismatches(
 
         let empty = BTreeSet::new();
         let package_features = package_inventory.features.get(crate_name).unwrap_or(&empty);
-        let scripting_features = scripting_inventory
-            .features
-            .get(crate_name)
-            .unwrap_or(&empty);
+        let scripting_features = scripting_inventory.features.get(crate_name).unwrap_or(&empty);
         if let Some(combined_features) = combined_inventory.features.get(crate_name) {
-            for feature in combined_features.iter().filter(|feature| {
-                !package_features.contains(*feature) && !scripting_features.contains(*feature)
-            }) {
+            for feature in combined_features
+                .iter()
+                .filter(|feature| !package_features.contains(*feature) && !scripting_features.contains(*feature))
+            {
                 mismatches.insert(format!(
                     "managed dedicated-server package {package_id} enables {crate_name}/{feature} (owned by {}) only when combined with acacia-script-cs; its owners expose no server runtime feature",
                     owning_packages.join(", ")

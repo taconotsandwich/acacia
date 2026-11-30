@@ -1,8 +1,7 @@
 use std::num::NonZeroU64;
 
 use acacia_rhi::{
-    BindingType, BufferBindingType, GraphicsCapabilities, RhiError, RhiResult,
-    validation::DynamicBinding,
+    BindingType, BufferBindingType, GraphicsCapabilities, RhiError, RhiResult, validation::DynamicBinding,
 };
 
 use crate::device::{NativeBuffer, NativeSampler, NativeTextureView};
@@ -36,9 +35,7 @@ impl PreparedResource {
     pub(super) fn buffer_sizes(&self) -> Option<Vec<u64>> {
         match self {
             Self::Buffer(value) => Some(vec![value.effective_size]),
-            Self::BufferArray(values) => {
-                Some(values.iter().map(|value| value.effective_size).collect())
-            }
+            Self::BufferArray(values) => Some(values.iter().map(|value| value.effective_size).collect()),
             _ => None,
         }
     }
@@ -49,21 +46,14 @@ impl PreparedResource {
         capabilities: &GraphicsCapabilities,
     ) -> RhiResult<DynamicBinding> {
         let Self::Buffer(value) = self else {
-            return Err(invalid(
-                "bind group",
-                "dynamic buffer binding must be singular",
-            ));
+            return Err(invalid("bind group", "dynamic buffer binding must be singular"));
         };
         let BindingType::Buffer { ty, .. } = layout.ty else {
             return Err(invalid("bind group", "dynamic binding is not a buffer"));
         };
         let alignment = match ty {
-            BufferBindingType::Uniform => {
-                u64::from(capabilities.limits.min_uniform_buffer_offset_alignment)
-            }
-            BufferBindingType::Storage { .. } => {
-                u64::from(capabilities.limits.min_storage_buffer_offset_alignment)
-            }
+            BufferBindingType::Uniform => u64::from(capabilities.limits.min_uniform_buffer_offset_alignment),
+            BufferBindingType::Storage { .. } => u64::from(capabilities.limits.min_storage_buffer_offset_alignment),
         };
         Ok(DynamicBinding {
             binding: layout.binding,

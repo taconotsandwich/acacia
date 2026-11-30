@@ -32,11 +32,7 @@ const TEST_GRID_TILE_SPAN: usize = 8;
 /// supported range. `out_len` may be null (skipped).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
-    x: i32,
-    z: i32,
-    out_len: Out<'_, u32>,
-) -> *mut u8 {
+pub extern "C" fn acacia_tiled_nav_bake_test_grid_tile(x: i32, z: i32, out_len: Out<'_, u32>) -> *mut u8 {
     let (ptr, len) = bake_test_grid_tile(x, z);
     out_len.write(len);
     ptr
@@ -172,13 +168,9 @@ pub extern "C" fn acacia_test_world_register_component(size: u32, alignment: u32
     };
     acacia_scripting_core::ffi::access::write_world(|world| {
         let id = ComponentTypeId::next_dynamic();
-        world.component_registry_mut().register_by_id(
-            id,
-            layout,
-            None,
-            None,
-            "IntegrationTestData",
-        );
+        world
+            .component_registry_mut()
+            .register_by_id(id, layout, None, None, "IntegrationTestData");
         u32::try_from(id.0).unwrap_or(0)
     })
     .unwrap_or(0)

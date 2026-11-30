@@ -1,11 +1,10 @@
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, GraphCapabilities, GraphDiagnostics, GraphDocument,
-    GraphSchemaProvider, GraphValue, NodeId,
+    ConnectionDecision, ConnectionEnd, GraphCapabilities, GraphDiagnostics, GraphDocument, GraphSchemaProvider,
+    GraphValue, NodeId,
 };
 
 use crate::graph::authoring::{
-    ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema,
-    animation_graph_domain,
+    ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema, animation_graph_domain,
 };
 
 use super::builders::*;
@@ -40,11 +39,7 @@ fn a_playback_channel_declares_its_states_and_nothing_decides_for_it() {
         .iter()
         .find(|node| node.reference == reference(Keys::NODE_PLAYBACK_CHANNEL))
         .expect("the schema declares the playback channel");
-    let properties: Vec<_> = channel
-        .properties
-        .iter()
-        .map(|property| &property.reference)
-        .collect();
+    let properties: Vec<_> = channel.properties.iter().map(|property| &property.reference).collect();
     assert_eq!(properties, [&reference(Keys::PROPERTY_STATES)]);
     assert!(
         !schema
@@ -120,10 +115,7 @@ fn validation_reports_what_a_build_reports() {
     self_parented.builder.node_mut(node).parent = Some(node);
     let failure = compile(&self_parented.builder.graph).expect_err("core rejects the parent");
     assert_eq!(validate(&self_parented.builder.graph), failure.diagnostics);
-    assert_eq!(
-        failure.diagnostics.as_slice()[0].code,
-        "graph.invalid_parent"
-    );
+    assert_eq!(failure.diagnostics.as_slice()[0].code, "graph.invalid_parent");
 }
 
 #[test]
@@ -215,11 +207,7 @@ fn end<'a>(builder: &'a GraphBuilder, node: NodeId, port: &str) -> ConnectionEnd
     ConnectionEnd { node, port }
 }
 
-fn policy(
-    builder: &GraphBuilder,
-    output: ConnectionEnd<'_>,
-    input: ConnectionEnd<'_>,
-) -> ConnectionDecision {
+fn policy(builder: &GraphBuilder, output: ConnectionEnd<'_>, input: ConnectionEnd<'_>) -> ConnectionDecision {
     AnimationGraphSchema::new().connection_policy(&builder.graph, output, input)
 }
 

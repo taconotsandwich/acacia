@@ -25,10 +25,7 @@ fn snapshot_copy_uses_two_call_buffer_contract() {
     let required = i32::try_from(bytes.len()).unwrap();
     assert_eq!(copy_snapshot(bytes, &mut []), -required);
     let mut output = vec![MaybeUninit::new(0_u8); bytes.len()];
-    assert_eq!(
-        copy_snapshot(bytes, &mut output[..bytes.len() - 1]),
-        -required
-    );
+    assert_eq!(copy_snapshot(bytes, &mut output[..bytes.len() - 1]), -required);
     assert!(output.iter().all(|byte| {
         // SAFETY: every slot was initialized to 0 above.
         unsafe { byte.assume_init() == 0 }

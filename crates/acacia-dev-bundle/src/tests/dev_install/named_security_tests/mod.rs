@@ -46,15 +46,7 @@ fn active_removal_refuses_a_foreign_replacement_link() {
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
     let slot = layout.slot(&BundleId::parse("dev").unwrap());
     let source = stage(temp.path());
-    install_bundle_slot(
-        &source,
-        "core",
-        InstallPlatform::Ubuntu,
-        &layout,
-        &slot,
-        |_| Ok(()),
-    )
-    .unwrap();
+    install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_| Ok(())).unwrap();
     activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap();
     let command = layout.bin_dir.join("acacia");
     fs::remove_file(&command).unwrap();
@@ -63,10 +55,7 @@ fn active_removal_refuses_a_foreign_replacement_link() {
     let error = uninstall_bundle_slot(&layout, &slot.id).unwrap_err();
 
     assert!(error.contains("unowned command symlink"));
-    assert_eq!(
-        fs::read_link(command).unwrap(),
-        Path::new("/foreign/acacia")
-    );
+    assert_eq!(fs::read_link(command).unwrap(), Path::new("/foreign/acacia"));
     assert_eq!(read_active(&layout).unwrap(), Some(slot.id.clone()));
     assert!(slot.payload_dir.exists());
     assert!(slot.receipt_path.exists());

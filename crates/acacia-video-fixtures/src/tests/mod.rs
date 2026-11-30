@@ -18,8 +18,8 @@ fn regenerated_fixtures_have_the_properties_their_manifest_claims() {
     ff::init().expect("initialize FFmpeg for checked-in fixture regeneration");
     let directory = TempDirectory::new("checked-in").expect("create checked-in fixture directory");
     let requested = spec::checked_in_specs();
-    let mut generated = crate::generate::generate_all(directory.path(), requested.clone())
-        .expect("regenerate checked-in fixtures");
+    let mut generated =
+        crate::generate::generate_all(directory.path(), requested.clone()).expect("regenerate checked-in fixtures");
     crate::reference::generate_all(&mut generated).expect("generate checked-in rav1d references");
     manifest::write_manifest(
         directory.path(),
@@ -36,8 +36,8 @@ fn regenerated_fixtures_have_the_properties_their_manifest_claims() {
             assert_mutation_stays_inside_a_video_packet(fixture);
             continue;
         }
-        let inspection = inspect::inspect(&fixture.path)
-            .unwrap_or_else(|error| panic!("inspect {}: {error}", fixture.spec.file));
+        let inspection =
+            inspect::inspect(&fixture.path).unwrap_or_else(|error| panic!("inspect {}: {error}", fixture.spec.file));
         assert_video_properties(&fixture.spec, &inspection);
         assert_audio_properties(&fixture.spec, &inspection);
         if fixture.spec.file == "hardware_decode_256.webm" {
@@ -56,24 +56,16 @@ fn regenerated_fixtures_have_the_properties_their_manifest_claims() {
         .iter()
         .map(|fixture| format!("{} ({})", fixture.spec.file, fixture.reason))
         .collect::<Vec<_>>();
-    report_test_summary(&regeneration_summary(
-        "canonical fixture",
-        &regenerated,
-        &declined,
-    ));
+    report_test_summary(&regeneration_summary("canonical fixture", &regenerated, &declined));
 
-    let manifest = fs::read_to_string(directory.path().join(manifest::MANIFEST_FILE))
-        .expect("read regenerated manifest");
+    let manifest =
+        fs::read_to_string(directory.path().join(manifest::MANIFEST_FILE)).expect("read regenerated manifest");
     if !generated.fixtures.is_empty() {
         assert!(manifest.contains("\"preset\": 9"));
         assert!(manifest.contains("\"crf\": 35"));
         assert!(manifest.contains("\"svtav1_params\""));
     }
-    if generated
-        .fixtures
-        .iter()
-        .any(|fixture| fixture.spec.audio.is_some())
-    {
+    if generated.fixtures.iter().any(|fixture| fixture.spec.audio.is_some()) {
         assert!(manifest.contains("\"sample_rate_hz\": 48000"));
         assert!(manifest.contains("\"mapping_family\""));
         assert!(manifest.contains("\"frame_samples\": 960"));
@@ -103,8 +95,7 @@ fn large_fixture_generation_does_not_depend_on_the_callers_stack() {
             let result = crate::with_codec_stack(|| {
                 let directory = TempDirectory::new("small-caller-stack").unwrap();
                 let requested = spec::large_specs();
-                let mut generated =
-                    crate::generate::generate_all(directory.path(), requested.clone())?;
+                let mut generated = crate::generate::generate_all(directory.path(), requested.clone())?;
                 crate::reference::generate_all(&mut generated)?;
                 assert_requested_fixtures_are_accounted_for(&requested, &generated);
                 assert_eq!(generated.fixtures.len(), 2);
@@ -116,9 +107,7 @@ fn large_fixture_generation_does_not_depend_on_the_callers_stack() {
                 }));
                 Ok(())
             });
-            if let Err(crate::RunError::Failure(error) | crate::RunError::Unavailable(error)) =
-                result
-            {
+            if let Err(crate::RunError::Failure(error) | crate::RunError::Unavailable(error)) = result {
                 panic!("generate fixtures from a small caller stack: {error}");
             }
         })
@@ -146,8 +135,7 @@ fn large_resolution_fixtures_are_generated_on_demand_when_the_encoder_is_availab
             "ultra_hd.webm" => (3_840, 2_160),
             _ => panic!("unexpected large fixture {file}"),
         };
-        let inspection = inspect::inspect(&fixture.path)
-            .unwrap_or_else(|error| panic!("inspect {file}: {error}"));
+        let inspection = inspect::inspect(&fixture.path).unwrap_or_else(|error| panic!("inspect {file}: {error}"));
         assert_eq!(inspection.video_codec, ff::codec::Id::AV1, "{file}");
         assert_eq!(inspection.video_frames.len(), 1, "{file}");
         assert_eq!(inspection.video_frames[0].dimensions, dimensions, "{file}");
@@ -168,21 +156,11 @@ fn large_resolution_fixtures_are_generated_on_demand_when_the_encoder_is_availab
         .iter()
         .map(|fixture| format!("{} ({})", fixture.spec.file, fixture.reason))
         .collect::<Vec<_>>();
-    report_test_summary(&regeneration_summary(
-        "large fixture",
-        &regenerated,
-        &declined,
-    ));
+    report_test_summary(&regeneration_summary("large fixture", &regenerated, &declined));
 }
 
-fn assert_requested_fixtures_are_accounted_for(
-    requested: &[spec::FixtureSpec],
-    generated: &GeneratedFixtures,
-) {
-    assert_eq!(
-        requested.len(),
-        generated.fixtures.len() + generated.absent.len()
-    );
+fn assert_requested_fixtures_are_accounted_for(requested: &[spec::FixtureSpec], generated: &GeneratedFixtures) {
+    assert_eq!(requested.len(), generated.fixtures.len() + generated.absent.len());
     for omitted in &generated.absent {
         assert!(
             omitted.reason.contains("missing host FFmpeg")
@@ -200,11 +178,7 @@ fn assert_encoder_controls_are_recorded(fixture: &GeneratedFixture) {
     assert!(!fixture.video_controls.svtav1_params.is_empty());
     assert_eq!(
         fixture.video_controls.preset,
-        if fixture.spec.video.width >= 1_920 {
-            11
-        } else {
-            9
-        }
+        if fixture.spec.video.width >= 1_920 { 11 } else { 9 }
     );
     match (&fixture.audio_controls, fixture.spec.audio) {
         (Some(controls), Some(audio)) => {
@@ -249,26 +223,16 @@ fn assert_video_properties(spec: &spec::FixtureSpec, inspection: &MediaInspectio
     assert_special_video_properties(spec, inspection);
 }
 
-fn assert_encoded_video_properties(
-    spec: &spec::FixtureSpec,
-    packets: &[inspect::PacketInspection],
-) {
+fn assert_encoded_video_properties(spec: &spec::FixtureSpec, packets: &[inspect::PacketInspection]) {
     let file = spec.file;
-    assert_eq!(
-        packets.len(),
-        spec.video.frames.len(),
-        "{file} packet count"
-    );
+    assert_eq!(packets.len(), spec.video.frames.len(), "{file} packet count");
     let expected_pts = spec
         .video
         .frames
         .iter()
         .map(|frame| Some(frame.pts_ms))
         .collect::<Vec<_>>();
-    let packet_pts = packets
-        .iter()
-        .map(|packet| packet.pts_ms)
-        .collect::<Vec<_>>();
+    let packet_pts = packets.iter().map(|packet| packet.pts_ms).collect::<Vec<_>>();
     assert_eq!(packet_pts, expected_pts, "{file} packet PTS");
     let expected_durations = spec
         .video
@@ -276,10 +240,7 @@ fn assert_encoded_video_properties(
         .iter()
         .map(|frame| frame.duration_ms)
         .collect::<Vec<_>>();
-    let actual_durations = packets
-        .iter()
-        .map(|packet| packet.duration_ms)
-        .collect::<Vec<_>>();
+    let actual_durations = packets.iter().map(|packet| packet.duration_ms).collect::<Vec<_>>();
     assert_eq!(actual_durations, expected_durations, "{file} durations");
     if file == "reordered_presentation.webm" {
         assert!(
@@ -308,9 +269,7 @@ fn assert_hardware_profile(fixture: &spec::FixtureSpec, inspection: &MediaInspec
             .enumerate()
             .all(|(index, frame)| frame.pts_ms == index as i64 * 40 && frame.duration_ms == 40)
     );
-    let audio = fixture
-        .audio
-        .expect("hardware fixture carries an Opus track");
+    let audio = fixture.audio.expect("hardware fixture carries an Opus track");
     assert_eq!(audio.channels, 2);
     assert_eq!(audio.start_ms, 0);
     assert_eq!(audio.duration_ms, 240);
@@ -384,10 +343,7 @@ fn assert_special_video_properties(fixture: &spec::FixtureSpec, inspection: &Med
         "{file} bit depth"
     );
     if file == "oversized_metadata.webm" {
-        assert_eq!(
-            inspection.metadata_comment_bytes,
-            fixture.metadata_payload_bytes
-        );
+        assert_eq!(inspection.metadata_comment_bytes, fixture.metadata_payload_bytes);
         let media_bytes = inspection
             .video_packets
             .iter()
@@ -398,10 +354,7 @@ fn assert_special_video_properties(fixture: &spec::FixtureSpec, inspection: &Med
 }
 
 fn assert_audio_properties(fixture: &spec::FixtureSpec, inspection: &MediaInspection) {
-    let first_video_frame_ms = inspection
-        .video_frames
-        .first()
-        .and_then(|frame| frame.pts_ms);
+    let first_video_frame_ms = inspection.video_frames.first().and_then(|frame| frame.pts_ms);
     assert_decoded_audio_properties(fixture, &inspection.audio, first_video_frame_ms);
 }
 
@@ -420,8 +373,7 @@ fn assert_decoded_audio_properties(
             let first_audio_sample = audio
                 .first_sample_ms
                 .expect("Opus decoder must report the first sample PTS");
-            let first_video_frame =
-                first_video_frame_ms.expect("AV1 decoder must report the first frame PTS");
+            let first_video_frame = first_video_frame_ms.expect("AV1 decoder must report the first frame PTS");
             match file {
                 "audio_leading_video.webm" => assert!(first_audio_sample < first_video_frame),
                 "audio_trailing_video.webm" => assert!(first_audio_sample > first_video_frame),
@@ -449,8 +401,8 @@ fn assert_mutation_stays_inside_a_video_packet(fixture: &GeneratedFixture) {
         }
         Mutation::DamagePacketPayload => {
             assert_eq!(bytes.len(), mutation.original_file_bytes);
-            let packets = crate::ebml::video_packet_payloads(&bytes)
-                .expect("damaged fixture retains its Matroska structure");
+            let packets =
+                crate::ebml::video_packet_payloads(&bytes).expect("damaged fixture retains its Matroska structure");
             assert!(
                 packets
                     .iter()

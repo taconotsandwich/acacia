@@ -46,10 +46,7 @@ impl Read for SourceReader {
         if self.interrupt.is_set() {
             return Err(std::io::Error::other("video decode was interrupted"));
         }
-        let read = self
-            .source
-            .read_at(self.position, buf)
-            .map_err(std::io::Error::other)?;
+        let read = self.source.read_at(self.position, buf).map_err(std::io::Error::other)?;
         self.position += read as u64;
         Ok(read)
     }
@@ -105,11 +102,6 @@ pub(super) fn probe(
         MediaSourceStreamOptions::default(),
     );
     symphonia::default::get_probe()
-        .probe(
-            &hint,
-            stream,
-            FormatOptions::default(),
-            MetadataOptions::default(),
-        )
+        .probe(&hint, stream, FormatOptions::default(), MetadataOptions::default())
         .map_err(|error| VideoError::Unsupported(format!("open container: {error}")))
 }

@@ -89,11 +89,7 @@ fn a_child_step_names_its_trigger_event() {
         };
         let step = child_step(&child, 64, 6);
         assert_eq!(step.spawn, [64, 4, kind, 0]);
-        assert_eq!(
-            step.limits,
-            [3, 0, 0, 0],
-            "the child release carries its reservation"
-        );
+        assert_eq!(step.limits, [3, 0, 0, 0], "the child release carries its reservation");
         assert_eq!(step.time[..2], [0.25, 2.0]);
         assert_eq!(step.misc[0], 5);
     }
@@ -177,11 +173,7 @@ fn storage_cost_matches_the_pools_it_allocates() {
             "capacity {capacity}"
         );
     }
-    assert_eq!(
-        events_capacity(1000, &effect),
-        0,
-        "no sub-emitters, no events"
-    );
+    assert_eq!(events_capacity(1000, &effect), 0, "no sub-emitters, no events");
 }
 
 #[test]
@@ -216,31 +208,16 @@ fn sub_emitters_add_their_pools_and_event_space() {
 #[test]
 fn draw_shapes_follow_the_render_mode() {
     let mut effect = ParticleEffect::default();
-    assert_eq!(
-        GpuDrawShape::of(&compiled(&effect), true),
-        GpuDrawShape::Billboard
-    );
+    assert_eq!(GpuDrawShape::of(&compiled(&effect), true), GpuDrawShape::Billboard);
     effect.render.mode = RenderMode::Trail;
-    assert_eq!(
-        GpuDrawShape::of(&compiled(&effect), true),
-        GpuDrawShape::Trail
-    );
+    assert_eq!(GpuDrawShape::of(&compiled(&effect), true), GpuDrawShape::Trail);
     // A mesh mode without a mesh keeps drawing billboards, as on the CPU.
     effect.render.mode = RenderMode::Mesh;
-    assert_eq!(
-        GpuDrawShape::of(&compiled(&effect), true),
-        GpuDrawShape::Billboard
-    );
+    assert_eq!(GpuDrawShape::of(&compiled(&effect), true), GpuDrawShape::Billboard);
     let mesh = AssetId::new();
     effect.render.mesh = crate::MeshRef::new(mesh);
-    assert_eq!(
-        GpuDrawShape::of(&compiled(&effect), true),
-        GpuDrawShape::Mesh(mesh)
-    );
-    assert_eq!(
-        GpuDrawShape::of(&compiled(&effect), false),
-        GpuDrawShape::Billboard
-    );
+    assert_eq!(GpuDrawShape::of(&compiled(&effect), true), GpuDrawShape::Mesh(mesh));
+    assert_eq!(GpuDrawShape::of(&compiled(&effect), false), GpuDrawShape::Billboard);
 }
 
 #[test]
@@ -254,11 +231,7 @@ fn a_slot_keeps_grows_or_rebuilds_for_a_changed_cap() {
     let full = shape(100, 100);
     assert_eq!(full.fit(&effect, 100, false), SlotFit::Keep);
     assert_eq!(full.fit(&effect, 100, true), SlotFit::Keep);
-    assert_eq!(
-        full.fit(&effect, 40, false),
-        SlotFit::Keep,
-        "a lower cap drains"
-    );
+    assert_eq!(full.fit(&effect, 40, false), SlotFit::Keep, "a lower cap drains");
     assert_eq!(full.fit(&effect, 400, false), SlotFit::Grow);
     assert_eq!(
         full.fit(&effect, 40, true),

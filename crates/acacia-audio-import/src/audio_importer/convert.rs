@@ -25,10 +25,7 @@ fn conversion_error(message: impl std::fmt::Display) -> AssetRegistryError {
 
 /// The source file a clip's `conversion_profile` setting names, relative to the
 /// asset root. It is a source input of the clip, so editing it reimports.
-pub(super) fn profile_path(
-    asset_root: &Path,
-    reference: &str,
-) -> Result<PathBuf, AssetRegistryError> {
+pub(super) fn profile_path(asset_root: &Path, reference: &str) -> Result<PathBuf, AssetRegistryError> {
     let relative = Path::new(reference);
     if !relative
         .components()
@@ -48,17 +45,10 @@ fn read_profile(path: &Path) -> Result<AudioConversionProfile, AssetRegistryErro
         type_name: String,
     }
 
-    let text = fs::read_to_string(path).map_err(|error| {
-        conversion_error(format!(
-            "cannot read conversion profile '{}': {error}",
-            path.display()
-        ))
-    })?;
+    let text = fs::read_to_string(path)
+        .map_err(|error| conversion_error(format!("cannot read conversion profile '{}': {error}", path.display())))?;
     let parse_error = |error: toml::de::Error| {
-        conversion_error(format!(
-            "cannot parse conversion profile '{}': {error}",
-            path.display()
-        ))
+        conversion_error(format!("cannot parse conversion profile '{}': {error}", path.display()))
     };
     let document: DocumentType = toml::from_str(&text).map_err(parse_error)?;
     if document.type_name != AudioConversionProfile::TYPE_NAME {
@@ -69,12 +59,9 @@ fn read_profile(path: &Path) -> Result<AudioConversionProfile, AssetRegistryErro
         )));
     }
     let profile: AudioConversionProfile = toml::from_str(&text).map_err(parse_error)?;
-    profile.validate().map_err(|error| {
-        conversion_error(format!(
-            "invalid conversion profile '{}': {error}",
-            path.display()
-        ))
-    })?;
+    profile
+        .validate()
+        .map_err(|error| conversion_error(format!("invalid conversion profile '{}': {error}", path.display())))?;
     Ok(profile)
 }
 
@@ -159,10 +146,7 @@ fn remix(pcm: Vec<f32>, from: u16, to: u16) -> Result<Vec<f32>, AudioError> {
     if from == to {
         return Ok(pcm);
     }
-    let matrix = ChannelMixMatrix::for_layouts(
-        &SpeakerLayout::for_channels(from)?,
-        &SpeakerLayout::for_channels(to)?,
-    );
+    let matrix = ChannelMixMatrix::for_layouts(&SpeakerLayout::for_channels(from)?, &SpeakerLayout::for_channels(to)?);
     let frames = pcm.len() / usize::from(from);
     let mut output = vec![0.0; frames * usize::from(to)];
     matrix.process(&pcm, &mut output)?;

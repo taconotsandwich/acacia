@@ -114,16 +114,11 @@ pub(in crate::scenario) fn observe_rollback(
     let live_before = RecordedLiveProjection::capture(live);
     let load_outcome = match apply_slot(manager, live) {
         Ok(()) => RollbackLoadOutcome::Accepted,
-        Err(FixtureLoadError::Persistence(PersistenceError::UnsupportedSchema {
-            expected,
-            actual,
-        })) => RollbackLoadOutcome::UnsupportedSchema { expected, actual },
-        Err(FixtureLoadError::Persistence(PersistenceError::InvalidData(_))) => {
-            RollbackLoadOutcome::InvalidData
+        Err(FixtureLoadError::Persistence(PersistenceError::UnsupportedSchema { expected, actual })) => {
+            RollbackLoadOutcome::UnsupportedSchema { expected, actual }
         }
-        Err(FixtureLoadError::Persistence(_) | FixtureLoadError::Projection(_)) => {
-            RollbackLoadOutcome::OtherError
-        }
+        Err(FixtureLoadError::Persistence(PersistenceError::InvalidData(_))) => RollbackLoadOutcome::InvalidData,
+        Err(FixtureLoadError::Persistence(_) | FixtureLoadError::Projection(_)) => RollbackLoadOutcome::OtherError,
     };
     let live_after = RecordedLiveProjection::capture(live);
     let slot_after = RecordedSlotProjection::capture(
@@ -166,8 +161,7 @@ pub(in crate::scenario) fn qualify_rollback(
     if observation.load_outcome != expected_outcome {
         return Err(RollbackViolation::UnexpectedLoadOutcome);
     }
-    if !observation.live_before.is_self_consistent() || !observation.live_after.is_self_consistent()
-    {
+    if !observation.live_before.is_self_consistent() || !observation.live_after.is_self_consistent() {
         return Err(RollbackViolation::InvalidLiveProjection);
     }
     if observation.live_before != observation.live_after {

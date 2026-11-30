@@ -57,18 +57,8 @@ pub(super) fn preflight_aarch64_elf(bytes: &[u8], label: &str) -> Result<(), Str
             "{label} ELF header size {header_size} is not the reviewed {ELF_HEADER_BYTES} bytes"
         ));
     }
-    require_count(
-        program_count,
-        MAX_ELF_PROGRAM_HEADERS,
-        label,
-        "program-header",
-    )?;
-    require_count(
-        section_count,
-        MAX_ELF_SECTION_HEADERS,
-        label,
-        "section-header",
-    )?;
+    require_count(program_count, MAX_ELF_PROGRAM_HEADERS, label, "program-header")?;
+    require_count(section_count, MAX_ELF_SECTION_HEADERS, label, "section-header")?;
     require_exact_entry_size(
         program_count,
         program_entry_size,
@@ -126,9 +116,7 @@ fn require_target_header(bytes: &[u8], label: &str) -> Result<(), String> {
         || read_u16(bytes, 16, label, "object type")? != ET_DYN
         || read_u16(bytes, 18, label, "machine")? != EM_AARCH64
     {
-        return Err(format!(
-            "{label} is not a little-endian ELF64 AArch64 dynamic object"
-        ));
+        return Err(format!("{label} is not a little-endian ELF64 AArch64 dynamic object"));
     }
     Ok(())
 }
@@ -142,17 +130,9 @@ fn require_count(observed: u64, maximum: u64, label: &str, table: &str) -> Resul
     Ok(())
 }
 
-fn require_exact_entry_size(
-    count: u64,
-    observed: u64,
-    expected: u64,
-    label: &str,
-    table: &str,
-) -> Result<(), String> {
+fn require_exact_entry_size(count: u64, observed: u64, expected: u64, label: &str, table: &str) -> Result<(), String> {
     if count > 0 && observed != expected {
-        return Err(format!(
-            "{label} {table} entry size {observed} is not {expected} bytes"
-        ));
+        return Err(format!("{label} {table} entry size {observed} is not {expected} bytes"));
     }
     Ok(())
 }
@@ -184,17 +164,12 @@ fn checked_file_range(
     let end = offset
         .checked_add(byte_length)
         .ok_or_else(|| format!("{label} {table} file range overflows u64"))?;
-    let file_length = u64::try_from(file_length)
-        .map_err(|_| format!("{label} file length does not fit ELF64"))?;
+    let file_length = u64::try_from(file_length).map_err(|_| format!("{label} file length does not fit ELF64"))?;
     if end > file_length {
-        return Err(format!(
-            "{label} {table} file range extends past the object bytes"
-        ));
+        return Err(format!("{label} {table} file range extends past the object bytes"));
     }
-    let offset = usize::try_from(offset)
-        .map_err(|_| format!("{label} {table} offset does not fit this host"))?;
-    let end =
-        usize::try_from(end).map_err(|_| format!("{label} {table} end does not fit this host"))?;
+    let offset = usize::try_from(offset).map_err(|_| format!("{label} {table} offset does not fit this host"))?;
+    let end = usize::try_from(end).map_err(|_| format!("{label} {table} end does not fit this host"))?;
     Ok((offset, end))
 }
 
@@ -204,8 +179,8 @@ fn read_program_headers(
     count: u64,
     label: &str,
 ) -> Result<Vec<ProgramHeader>, String> {
-    let capacity = usize::try_from(count)
-        .map_err(|_| format!("{label} program-header count does not fit this host"))?;
+    let capacity =
+        usize::try_from(count).map_err(|_| format!("{label} program-header count does not fit this host"))?;
     let mut headers = Vec::with_capacity(capacity);
     for index in 0..count {
         let relative = index
@@ -254,12 +229,7 @@ fn read_program_headers(
     Ok(headers)
 }
 
-fn preflight_sections(
-    bytes: &[u8],
-    table_offset: usize,
-    count: u64,
-    label: &str,
-) -> Result<(), String> {
+fn preflight_sections(bytes: &[u8], table_offset: usize, count: u64, label: &str) -> Result<(), String> {
     let mut symbol_count = 0_u64;
     let mut relocation_count = 0_u64;
     for index in 0..count {
@@ -281,12 +251,7 @@ fn preflight_sections(
             checked_file_range(section_offset, section_size, bytes.len(), label, "section")?;
         }
         if section_kind == SHT_STRTAB {
-            require_table_bytes(
-                section_size,
-                MAX_ELF_STRING_TABLE_BYTES,
-                label,
-                "string table",
-            )?;
+            require_table_bytes(section_size, MAX_ELF_STRING_TABLE_BYTES, label, "string table")?;
         }
         if matches!(section_kind, SHT_SYMTAB | SHT_DYNSYM) {
             require_exact_entry_size(
@@ -321,23 +286,13 @@ fn preflight_sections(
             relocation_count = relocation_count
                 .checked_add(count)
                 .ok_or_else(|| format!("{label} aggregate relocation count overflows u64"))?;
-            require_count(
-                relocation_count,
-                MAX_ELF_RELOCATIONS,
-                label,
-                "aggregate relocation",
-            )?;
+            require_count(relocation_count, MAX_ELF_RELOCATIONS, label, "aggregate relocation")?;
         }
     }
     Ok(())
 }
 
-fn require_table_bytes(
-    observed: u64,
-    maximum: u64,
-    label: &str,
-    table: &str,
-) -> Result<(), String> {
+fn require_table_bytes(observed: u64, maximum: u64, label: &str, table: &str) -> Result<(), String> {
     if observed > maximum {
         return Err(format!(
             "{label} {table} is {observed} bytes, exceeding the {maximum}-byte parser limit"
@@ -422,29 +377,17 @@ mod tests {
                 .unwrap_err()
                 .contains("symbol count")
         );
-        require_table_bytes(
-            MAX_ELF_SECTION_BYTES,
-            MAX_ELF_SECTION_BYTES,
-            "control",
-            "section",
-        )
-        .unwrap();
+        require_table_bytes(MAX_ELF_SECTION_BYTES, MAX_ELF_SECTION_BYTES, "control", "section").unwrap();
         assert!(
-            require_table_bytes(
-                MAX_ELF_SECTION_BYTES + 1,
-                MAX_ELF_SECTION_BYTES,
-                "control",
-                "section",
-            )
-            .unwrap_err()
-            .contains("section is")
+            require_table_bytes(MAX_ELF_SECTION_BYTES + 1, MAX_ELF_SECTION_BYTES, "control", "section",)
+                .unwrap_err()
+                .contains("section is")
         );
     }
 
     #[test]
     fn elf_program_header_count_is_bounded_before_goblin() {
-        let table_bytes =
-            usize::try_from(MAX_ELF_PROGRAM_HEADERS * ELF64_PROGRAM_HEADER_BYTES).unwrap();
+        let table_bytes = usize::try_from(MAX_ELF_PROGRAM_HEADERS * ELF64_PROGRAM_HEADER_BYTES).unwrap();
         let mut at_limit = target_header(ELF_HEADER_BYTES + table_bytes);
         write_u64(&mut at_limit, 32, ELF_HEADER_BYTES as u64);
         write_u16(&mut at_limit, 54, ELF64_PROGRAM_HEADER_BYTES as u16);
@@ -452,11 +395,7 @@ mod tests {
         preflight_aarch64_elf(&at_limit, "control").unwrap();
 
         let mut over_limit = at_limit;
-        write_u16(
-            &mut over_limit,
-            56,
-            u16::try_from(MAX_ELF_PROGRAM_HEADERS + 1).unwrap(),
-        );
+        write_u16(&mut over_limit, 56, u16::try_from(MAX_ELF_PROGRAM_HEADERS + 1).unwrap());
         assert!(
             preflight_aarch64_elf(&over_limit, "control")
                 .unwrap_err()
@@ -466,8 +405,7 @@ mod tests {
 
     #[test]
     fn elf_section_header_count_is_bounded_before_goblin() {
-        let table_bytes =
-            usize::try_from(MAX_ELF_SECTION_HEADERS * ELF64_SECTION_HEADER_BYTES).unwrap();
+        let table_bytes = usize::try_from(MAX_ELF_SECTION_HEADERS * ELF64_SECTION_HEADER_BYTES).unwrap();
         let mut at_limit = target_header(ELF_HEADER_BYTES + table_bytes);
         write_u64(&mut at_limit, 40, ELF_HEADER_BYTES as u64);
         write_u16(&mut at_limit, 58, ELF64_SECTION_HEADER_BYTES as u16);
@@ -475,11 +413,7 @@ mod tests {
         preflight_aarch64_elf(&at_limit, "control").unwrap();
 
         let mut over_limit = at_limit;
-        write_u16(
-            &mut over_limit,
-            60,
-            u16::try_from(MAX_ELF_SECTION_HEADERS + 1).unwrap(),
-        );
+        write_u16(&mut over_limit, 60, u16::try_from(MAX_ELF_SECTION_HEADERS + 1).unwrap());
         assert!(
             preflight_aarch64_elf(&over_limit, "control")
                 .unwrap_err()

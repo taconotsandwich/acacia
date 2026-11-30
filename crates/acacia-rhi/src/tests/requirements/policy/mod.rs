@@ -1,6 +1,6 @@
 use crate::{
-    Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, TextureFormat,
-    TextureFormatCapabilities, TextureFormatFeatures, TextureUsages,
+    Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFeatures, TextureUsages,
 };
 
 use super::super::{GraphicsLimitRequirements, GraphicsRequirements, TextureFormatRequirement};
@@ -35,11 +35,7 @@ fn satisfied_requirements() -> GraphicsRequirements {
 
 #[test]
 fn validate_against_accepts_satisfied_requirements() {
-    assert!(
-        satisfied_requirements()
-            .validate_against(&capabilities())
-            .is_ok()
-    );
+    assert!(satisfied_requirements().validate_against(&capabilities()).is_ok());
 }
 
 #[test]
@@ -49,9 +45,7 @@ fn validate_against_reports_missing_feature() {
     let error = requirements.validate_against(&capabilities()).unwrap_err();
     assert!(matches!(
         error,
-        RhiError::RequiredFeatureMissing {
-            feature: "MULTIVIEW"
-        }
+        RhiError::RequiredFeatureMissing { feature: "MULTIVIEW" }
     ));
 }
 
@@ -64,9 +58,7 @@ fn validate_against_uses_canonical_error_precedence() {
     feature_before_coherence.limits.max_immediate_data_size = 1;
     assert!(matches!(
         feature_before_coherence.validate_against(&supported),
-        Err(RhiError::RequiredFeatureMissing {
-            feature: "MULTIVIEW"
-        })
+        Err(RhiError::RequiredFeatureMissing { feature: "MULTIVIEW" })
     ));
 
     let mut coherence_before_limit = satisfied_requirements();
@@ -115,9 +107,7 @@ fn validate_against_rejects_multiview_limit_without_feature() {
 
     assert!(matches!(
         requirements.validate_against(&supported),
-        Err(RhiError::RequiredFeatureMissing {
-            feature: "MULTIVIEW"
-        })
+        Err(RhiError::RequiredFeatureMissing { feature: "MULTIVIEW" })
     ));
 }
 
@@ -197,9 +187,7 @@ fn validate_against_reports_unsupported_format() {
 fn validate_against_reports_unadvertised_format_with_empty_support() {
     let mut supported = capabilities();
     supported.formats.clear();
-    let error = satisfied_requirements()
-        .validate_against(&supported)
-        .unwrap_err();
+    let error = satisfied_requirements().validate_against(&supported).unwrap_err();
     match error {
         RhiError::RequiredFormatUnsupported {
             supported_usages,
@@ -224,12 +212,7 @@ fn is_satisfied_by_agrees_with_validate_against() {
     unsupported_format.formats[0].required_features |= TextureFormatFeatures::BLENDABLE;
 
     let supported = capabilities();
-    for requirements in [
-        satisfied,
-        missing_feature,
-        exceeded_limit,
-        unsupported_format,
-    ] {
+    for requirements in [satisfied, missing_feature, exceeded_limit, unsupported_format] {
         assert_eq!(
             requirements.is_satisfied_by(&supported),
             requirements.validate_against(&supported).is_ok()
@@ -248,8 +231,7 @@ fn normalization_uses_four_groups_on_more_capable_adapters() {
         },
         ..GraphicsRequirements::default()
     };
-    let normalized =
-        requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
+    let normalized = requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
     assert_eq!(normalized.limits.max_bind_groups, 4);
 }
 
@@ -264,8 +246,7 @@ fn normalization_clamps_preference_not_hard_requirement() {
         },
         ..GraphicsRequirements::default()
     };
-    let normalized =
-        requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
+    let normalized = requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
     assert_eq!(normalized.limits.max_bind_groups, 2);
 }
 
@@ -275,8 +256,7 @@ fn normalization_preserves_an_explicit_larger_group_requirement() {
     supported.limits.max_bind_groups = 8;
     let mut requirements = GraphicsRequirements::default();
     requirements.limits.max_bind_groups = 6;
-    let normalized =
-        requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
+    let normalized = requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
     assert_eq!(normalized.limits.max_bind_groups, 6);
     normalized.validate_against(&supported).unwrap();
 }
@@ -301,8 +281,7 @@ fn normalization_selects_implied_features() {
             features: dependent,
             ..GraphicsRequirements::default()
         };
-        let normalized =
-            requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
+        let normalized = requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
 
         assert!(normalized.features.contains(dependent | implied));
     }
@@ -330,8 +309,7 @@ fn normalization_rejects_dependent_feature_without_advertised_base() {
             features: dependent,
             ..GraphicsRequirements::default()
         };
-        let normalized =
-            requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
+        let normalized = requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
 
         assert!(normalized.features.contains(implied));
         assert!(matches!(
@@ -354,8 +332,7 @@ fn impossible_hard_requirement_survives_normalization_and_is_rejected() {
     };
 
     // The hard requirement must survive preference clamping so validation can reject it.
-    let normalized =
-        requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
+    let normalized = requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
     assert_eq!(normalized.limits.max_bind_groups, 8);
     assert!(matches!(
         normalized.validate_against(&supported),
@@ -370,16 +347,14 @@ fn impossible_hard_requirement_survives_normalization_and_is_rejected() {
 #[test]
 fn binding_array_preference_remains_texture_feature_gated() {
     let mut supported = capabilities();
-    supported.features =
-        GraphicsFeatures::TEXTURE_BINDING_ARRAY | GraphicsFeatures::BUFFER_BINDING_ARRAY;
+    supported.features = GraphicsFeatures::TEXTURE_BINDING_ARRAY | GraphicsFeatures::BUFFER_BINDING_ARRAY;
     supported.limits.max_sampled_textures_per_shader_stage = 128;
     supported
         .limits
         .max_binding_array_sampled_image_elements_per_shader_stage = 128;
     let requirements = GraphicsRequirements::default();
 
-    let buffer_only = requirements
-        .normalized_for_device_request(GraphicsFeatures::BUFFER_BINDING_ARRAY, &supported);
+    let buffer_only = requirements.normalized_for_device_request(GraphicsFeatures::BUFFER_BINDING_ARRAY, &supported);
     assert_eq!(buffer_only.limits.max_sampled_textures_per_shader_stage, 0);
     assert_eq!(
         buffer_only
@@ -388,13 +363,10 @@ fn binding_array_preference_remains_texture_feature_gated() {
         0
     );
 
-    let texture = requirements
-        .normalized_for_device_request(GraphicsFeatures::TEXTURE_BINDING_ARRAY, &supported);
+    let texture = requirements.normalized_for_device_request(GraphicsFeatures::TEXTURE_BINDING_ARRAY, &supported);
     assert_eq!(texture.limits.max_sampled_textures_per_shader_stage, 64);
     assert_eq!(
-        texture
-            .limits
-            .max_binding_array_sampled_image_elements_per_shader_stage,
+        texture.limits.max_binding_array_sampled_image_elements_per_shader_stage,
         64
     );
 }

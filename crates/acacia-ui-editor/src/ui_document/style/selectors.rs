@@ -32,19 +32,8 @@ impl<'a> StyleMatchTree<'a> {
     pub(super) fn for_element(source: &'a UiSourceDocument, element_id: &str) -> Option<Self> {
         let mut nodes = Vec::new();
         let mut target = None;
-        push_element(
-            source,
-            source.root(),
-            None,
-            element_id,
-            &mut nodes,
-            &mut target,
-        );
-        target.map(|target| Self {
-            source,
-            nodes,
-            target,
-        })
+        push_element(source, source.root(), None, element_id, &mut nodes, &mut target);
+        target.map(|target| Self { source, nodes, target })
     }
 
     pub(super) fn target(&self) -> u32 {

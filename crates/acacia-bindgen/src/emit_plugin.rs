@@ -47,9 +47,7 @@ pub enum PluginBindingsError {
     MissingPluginName,
     #[error("`{0}` is not a C identifier")]
     InvalidIdentifier(String),
-    #[error(
-        "{context} uses `{ty}`, which is not a primitive, a pointer, or a type this file defines"
-    )]
+    #[error("{context} uses `{ty}`, which is not a primitive, a pointer, or a type this file defines")]
     UnsupportedType { context: String, ty: String },
     #[error("{0} is a bool in a struct, which has no fixed C# layout; use u8")]
     BoolStructField(String),
@@ -120,9 +118,9 @@ fn pascal_case(name: &str) -> String {
     name.split(['_', '-'])
         .map(|word| {
             let mut letters = word.chars();
-            letters.next().map_or_else(String::new, |first| {
-                first.to_uppercase().chain(letters).collect()
-            })
+            letters
+                .next()
+                .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
         })
         .collect()
 }
@@ -240,10 +238,7 @@ impl Plugin<'_> {
         Ok(())
     }
 
-    fn function_types<'f>(
-        &'f self,
-        function: &'f FunctionDesc,
-    ) -> (Ty<'f>, Vec<(&'f str, Ty<'f>)>) {
+    fn function_types<'f>(&'f self, function: &'f FunctionDesc) -> (Ty<'f>, Vec<(&'f str, Ty<'f>)>) {
         let returns = Ty::parse(&function.returns, self.types, "").expect("a validated type");
         let params = function
             .params
@@ -435,12 +430,7 @@ impl Plugin<'_> {
             }
         }
         writeln!(out, "public static unsafe partial class {class}\n{{").unwrap();
-        writeln!(
-            out,
-            "    private const string Library = \"{}\";",
-            self.import_key
-        )
-        .unwrap();
+        writeln!(out, "    private const string Library = \"{}\";", self.import_key).unwrap();
         // The engine refuses to bind these imports unless the plugin exports each
         // function with this file's signature for it.
         write!(
@@ -524,10 +514,7 @@ pub fn emit(source: &str, import_key: Option<&str>) -> Result<PluginBindings, Pl
     plugin.validate()?;
     Ok(PluginBindings {
         c_header: (format!("{name}_api.h"), plugin.emit_c_header()),
-        csharp: (
-            format!("{}Bindings.g.cs", pascal_case(&name)),
-            plugin.emit_csharp(),
-        ),
+        csharp: (format!("{}Bindings.g.cs", pascal_case(&name)), plugin.emit_csharp()),
         rust: (format!("{name}_bindings.rs"), plugin.emit_rust()),
         rust_exports: (format!("{name}_exports.rs"), plugin.emit_rust_exports()),
     })

@@ -44,8 +44,6 @@ pub(super) fn playlist_continues(instance: &EventInstance) -> bool {
     switch::moves_on(instance)
         || instance.music.playlist.as_ref().is_some_and(|run| {
             run.held.is_some()
-                || (instance.state != EventState::Stopping
-                    && instance.error.is_none()
-                    && !run.exhausted())
+                || (instance.state != EventState::Stopping && instance.error.is_none() && !run.exhausted())
         })
 }

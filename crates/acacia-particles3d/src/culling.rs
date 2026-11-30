@@ -22,9 +22,7 @@ impl CameraView3D {
     pub(crate) fn resolve<'a>(
         cameras: impl IntoIterator<Item = (&'a Camera3D, &'a GlobalTransform3D)>,
     ) -> Option<Self> {
-        let (camera, transform) = cameras
-            .into_iter()
-            .max_by_key(|(camera, _)| camera.priority)?;
+        let (camera, transform) = cameras.into_iter().max_by_key(|(camera, _)| camera.priority)?;
         Some(Self {
             position: transform.position,
             frustum: camera.frustum(transform),
@@ -35,11 +33,7 @@ impl CameraView3D {
 /// LOD distance and frustum visibility for one 3D emitter whose bounding sphere
 /// is `center` (its world position) with `radius` (see
 /// [`emitter_bounding_radius`]).
-pub(crate) fn emitter_lod_inputs_3d(
-    view: Option<&CameraView3D>,
-    center: Vec3,
-    radius: f32,
-) -> (Option<f32>, bool) {
+pub(crate) fn emitter_lod_inputs_3d(view: Option<&CameraView3D>, center: Vec3, radius: f32) -> (Option<f32>, bool) {
     let Some(view) = view else {
         return NO_CAMERA;
     };

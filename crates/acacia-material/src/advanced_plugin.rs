@@ -51,11 +51,7 @@ impl AdvancedRenderingConfig {
     }
 }
 
-fn insert_before_or_append(
-    pipeline: &mut RenderPipeline,
-    anchor: &str,
-    feature: Box<dyn RenderFeature>,
-) {
+fn insert_before_or_append(pipeline: &mut RenderPipeline, anchor: &str, feature: Box<dyn RenderFeature>) {
     if let Some(index) = pipeline.feature_index(anchor) {
         pipeline.insert_feature(index, feature);
     } else {
@@ -107,19 +103,11 @@ impl Plugin for AdvancedRenderingPlugin {
 
         // depth_copy is a prerequisite for anything that samples depth_linear.
         if cfg.needs_depth_copy() {
-            insert_before_or_append(
-                pipeline,
-                "acacia::deferred_lighting",
-                Box::new(DepthCopyFeature),
-            );
+            insert_before_or_append(pipeline, "acacia::deferred_lighting", Box::new(DepthCopyFeature));
         }
 
         if cfg.decals {
-            insert_before_or_append(
-                pipeline,
-                "acacia::deferred_lighting",
-                Box::new(DecalFeature::new()),
-            );
+            insert_before_or_append(pipeline, "acacia::deferred_lighting", Box::new(DecalFeature::new()));
         }
 
         if let Some(ssao_cfg) = cfg.ssao.clone() {

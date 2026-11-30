@@ -26,8 +26,7 @@ pub struct RecordedSpatialVoice<R = [Vec<u8>; MAX_LISTENERS], H = Vec<f32>> {
     pub listeners: [RecordedSpatialListener<H>; MAX_LISTENERS],
 }
 
-pub(crate) type BorrowedSpatialVoice<'a> =
-    RecordedSpatialVoice<[BorrowedSnapshot<'a>; MAX_LISTENERS], &'a [f32]>;
+pub(crate) type BorrowedSpatialVoice<'a> = RecordedSpatialVoice<[BorrowedSnapshot<'a>; MAX_LISTENERS], &'a [f32]>;
 
 impl<'a> BorrowedSpatialVoice<'a> {
     pub(crate) fn capture(voice: &'a SpatialVoiceState, sample_rate: u32) -> Option<Self> {
@@ -64,8 +63,7 @@ impl RecordedSpatialVoice {
         let mut listeners = std::array::from_fn::<_, MAX_LISTENERS, _>(|_| None);
         let mut destinations = listeners.iter_mut();
         for (saved, renderer) in self.listeners.into_iter().zip(renderers) {
-            if !saved.direction.is_finite() || (saved.direction.length_squared() - 1.0).abs() > 1e-5
-            {
+            if !saved.direction.is_finite() || (saved.direction.length_squared() - 1.0).abs() > 1e-5 {
                 return Err(invalid());
             }
             *destinations.next().expect("eight listener slots") = Some(SpatialListenerState {

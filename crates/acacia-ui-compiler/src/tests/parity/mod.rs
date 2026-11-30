@@ -11,12 +11,9 @@
 
 use acacia_api_desc::DescriptorKey;
 use acacia_core::Asset;
-use acacia_ui_api::{
-    UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId, UiPropertyId,
-};
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId, UiPropertyId};
 use acacia_ui_core::compiled::{
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledUiDocument,
-    CompiledUiDocumentError,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledUiDocument, CompiledUiDocumentError,
 };
 
 use crate::compile::{compile_ui_document, compile_ui_source};
@@ -82,8 +79,7 @@ fn compiled(manifest: &UiAuthoringManifest) -> CompiledUiDocument {
 
 /// The document a runtime mounts, read back from the bytes an import wrote.
 fn mount(document: &CompiledUiDocument) -> CompiledUiDocument {
-    CompiledUiDocument::from_bytes(&document.to_bytes())
-        .expect("the bytes an import wrote are a document")
+    CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes an import wrote are a document")
 }
 
 #[test]
@@ -131,10 +127,7 @@ fn the_preview_and_the_package_name_the_same_elements() {
         panic!("the one use site expands once");
     };
     assert_eq!(shipped.string(instance.component), row.name);
-    assert_eq!(
-        instance.parent, None,
-        "the use site stands at document scope"
-    );
+    assert_eq!(instance.parent, None, "the use site stands at document scope");
 
     // An identity written in a component body belongs to the expansion that
     // copied it, and content a use site projects into that expansion is scoped
@@ -181,10 +174,7 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     };
     assert_eq!(previewed.owner, PACKAGE_OWNER);
     assert_eq!(previewed.schema_version, PACKAGE_SCHEMA_VERSION);
-    assert_eq!(
-        previewed.runtime_extension.as_deref(),
-        Some(PACKAGE_EXTENSION)
-    );
+    assert_eq!(previewed.runtime_extension.as_deref(), Some(PACKAGE_EXTENSION));
 
     let [requirement] = shipped.packages() else {
         panic!("the compiled document requires one package");
@@ -229,10 +219,7 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
         .collect();
     assert_eq!(
         previewed_bindings,
-        [
-            ("status", UiPropertyId::TEXT),
-            ("health", UiPropertyId::VALUE),
-        ]
+        [("status", UiPropertyId::TEXT), ("health", UiPropertyId::VALUE),]
     );
 
     // A slot is one authored name, one identity, one kind. The preview reads
@@ -263,11 +250,7 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     assert_eq!(previewed_slots, shipped_slots);
     assert_eq!(mounted_slots, shipped_slots);
 
-    let driven: Vec<UiPropertyId> = mounted
-        .bindings()
-        .iter()
-        .map(|binding| binding.target)
-        .collect();
+    let driven: Vec<UiPropertyId> = mounted.bindings().iter().map(|binding| binding.target).collect();
     assert_eq!(
         driven,
         [UiPropertyId::TEXT, UiPropertyId::VALUE],
@@ -281,8 +264,8 @@ fn the_editor_and_the_import_write_the_same_bytes() {
     // The editor's path: parse once, describe that tree for the author, and
     // compile the same tree to accept the edit.
     let description = describe_ui_document(DOCUMENT_PATH, DOCUMENT, &manifest);
-    let previewed = compile_ui_source(DOCUMENT_PATH, description.source(), &manifest)
-        .expect("the described document compiles");
+    let previewed =
+        compile_ui_source(DOCUMENT_PATH, description.source(), &manifest).expect("the described document compiles");
     // The import's path: markup in, bytes out.
     let shipped = compiled(&manifest);
 
@@ -301,8 +284,7 @@ fn the_editor_and_the_import_write_the_same_bytes() {
     // has open, the import names the file it read. It is recorded for
     // diagnostics and provenance and interned last, so it is the only thing
     // two compiles of one document differ by.
-    let opened = compile_ui_document("ui document", DOCUMENT, &manifest)
-        .expect("the document compiles under any name");
+    let opened = compile_ui_document("ui document", DOCUMENT, &manifest).expect("the document compiles under any name");
     assert_ne!(opened.to_bytes(), shipped.to_bytes());
     assert_eq!(opened.string(opened.source().document), "ui document");
     assert_eq!(shipped.string(shipped.source().document), DOCUMENT_PATH);
@@ -316,8 +298,7 @@ fn the_editor_and_the_import_write_the_same_bytes() {
 #[test]
 fn the_preview_diagnostics_are_the_import_errors() {
     let manifest = manifest_with_package();
-    let errors = compile_ui_document(DOCUMENT_PATH, BROKEN, &manifest)
-        .expect_err("the document does not import");
+    let errors = compile_ui_document(DOCUMENT_PATH, BROKEN, &manifest).expect_err("the document does not import");
     let description = describe_ui_document(DOCUMENT_PATH, BROKEN, &manifest);
 
     assert!(!description.compiles());
@@ -386,9 +367,7 @@ fn stale_or_authored_bytes_are_refused_rather_than_reparsed() {
     // And there is no falling back to the source. This crate holds the only
     // HTML parse in the engine, so the file an author edits is not something a
     // runtime can read: it is refused as bytes, not compiled on the spot.
-    let Err(CompiledUiDocumentError::Decode(reason)) =
-        CompiledUiDocument::from_bytes(DOCUMENT.as_bytes())
-    else {
+    let Err(CompiledUiDocumentError::Decode(reason)) = CompiledUiDocument::from_bytes(DOCUMENT.as_bytes()) else {
         panic!("authored markup is not a compiled document");
     };
     assert!(!reason.is_empty(), "the refusal says why");

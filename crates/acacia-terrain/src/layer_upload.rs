@@ -101,10 +101,7 @@ fn build_plan(world: &mut World) -> LayerUploadPlan {
     }
 
     for entity in terrain_entities {
-        let Some(terrain) = world
-            .get_component::<Terrain3D>(entity)
-            .map(|terrain| terrain.clone())
-        else {
+        let Some(terrain) = world.get_component::<Terrain3D>(entity).map(|terrain| terrain.clone()) else {
             continue;
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {
@@ -126,9 +123,7 @@ fn build_plan(world: &mut World) -> LayerUploadPlan {
                 // the terrain configures. The allocation system
                 // should keep them in sync; if it doesn't, skip the
                 // extras with a one-time warning.
-                tracing::warn!(
-                    "terrain layer {slot} exceeds GPU storage layer_capacity {layer_capacity}; skipping",
-                );
+                tracing::warn!("terrain layer {slot} exceeds GPU storage layer_capacity {layer_capacity}; skipping",);
                 break;
             }
 

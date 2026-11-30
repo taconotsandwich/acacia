@@ -54,38 +54,24 @@ impl AudioState {
         let slot = tracked
             .pcm
             .iter()
-            .position(|entry| {
-                entry
-                    .as_ref()
-                    .is_none_or(|shared| shared.closed() || shared.finished())
-            })
+            .position(|entry| entry.as_ref().is_none_or(|shared| shared.closed() || shared.finished()))
             .ok_or(AudioError::InvalidParameter {
                 name: "subscription",
                 reason: "the voice already has eight PCM subscribers",
             })?;
         let (limits, sample_rate) = self.effect_format();
-        let channels =
-            u16::try_from(limits.out_channels).map_err(|_| AudioError::InvalidParameter {
-                name: "channels",
-                reason: "too many output channels",
-            })?;
-        let (tap, reader) = create(
-            AudioPcmFormat {
-                sample_rate,
-                channels,
-            },
-            self.clock.clone(),
-        )?;
+        let channels = u16::try_from(limits.out_channels).map_err(|_| AudioError::InvalidParameter {
+            name: "channels",
+            reason: "too many output channels",
+        })?;
+        let (tap, reader) = create(AudioPcmFormat { sample_rate, channels }, self.clock.clone())?;
         let shared = tap.shared();
         self.command_sink().send(AudioCommand::SetVoiceAnalyzer {
             voice_id: voice,
             slot,
             analyzer: Some(Box::new(tap)),
         })?;
-        self.tracked_voices
-            .get_mut(&voice)
-            .expect("validated voice")
-            .pcm[slot] = Some(shared);
+        self.tracked_voices.get_mut(&voice).expect("validated voice").pcm[slot] = Some(shared);
         Ok(reader)
     }
     pub(crate) fn reap_pcm(&mut self) {

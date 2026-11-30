@@ -42,14 +42,7 @@ fn boundary_values_and_a_non_scattering_channel_are_valid() {
         ..DiffusionProfile::default()
     };
     assert_eq!(profile.validate(), Ok(()));
-    assert_eq!(
-        DiffusionProfile {
-            ior: 2.0,
-            ..profile
-        }
-        .validate(),
-        Ok(())
-    );
+    assert_eq!(DiffusionProfile { ior: 2.0, ..profile }.validate(), Ok(()));
     let gpu = GpuDiffusionProfile::from(&profile);
     assert_eq!(gpu.scatter[0], 0.0);
     assert!(gpu.scatter.iter().all(|value| value.is_finite()));
@@ -103,13 +96,7 @@ fn every_field_out_of_range_is_refused() {
         ),
         ("ior", DiffusionProfile { ior: 0.9, ..base }),
         ("ior", DiffusionProfile { ior: 2.1, ..base }),
-        (
-            "ior",
-            DiffusionProfile {
-                ior: f32::NAN,
-                ..base
-            },
-        ),
+        ("ior", DiffusionProfile { ior: f32::NAN, ..base }),
         (
             "thickness_range",
             DiffusionProfile {
@@ -134,10 +121,7 @@ fn every_field_out_of_range_is_refused() {
     ] {
         let invalid = profile.validate().expect_err(field);
         assert_eq!(invalid.field, field);
-        assert!(
-            invalid.to_string().starts_with("diffusion profile "),
-            "{invalid}"
-        );
+        assert!(invalid.to_string().starts_with("diffusion profile "), "{invalid}");
     }
 }
 
@@ -170,27 +154,21 @@ fn an_authored_profile_out_of_range_does_not_load() {
     let error = load(&format!("{HEADER}ior = 2.5\n")).expect_err("ior 2.5 is refused");
     assert!(error.to_string().contains("ior"), "{error}");
 
-    let error = load(&format!("{HEADER}thickness_range = [0.01, 0.001]\n"))
-        .expect_err("a reversed thickness range is refused");
+    let error =
+        load(&format!("{HEADER}thickness_range = [0.01, 0.001]\n")).expect_err("a reversed thickness range is refused");
     assert!(error.to_string().contains("thickness_range"), "{error}");
 }
 
 #[test]
 fn a_misspelt_field_does_not_load() {
-    let error = load(&format!("{HEADER}scatter_colour = [1.0, 0.4, 0.25]\n"))
-        .expect_err("an unknown field is refused");
+    let error = load(&format!("{HEADER}scatter_colour = [1.0, 0.4, 0.25]\n")).expect_err("an unknown field is refused");
     assert!(error.to_string().contains("scatter_colour"), "{error}");
 }
 
 #[test]
 fn each_channel_scatters_its_share_of_the_distance() {
     let distances = skin().channel_distances();
-    assert!(
-        (distances - Vec3::new(0.004, 0.0016, 0.001))
-            .abs()
-            .max_element()
-            < 1.0e-7
-    );
+    assert!((distances - Vec3::new(0.004, 0.0016, 0.001)).abs().max_element() < 1.0e-7);
 }
 
 #[test]
@@ -200,10 +178,7 @@ fn the_burley_radius_keeps_the_fraction_asked_for() {
             let radius = burley_radius(fraction, d);
             assert!(radius > 0.0);
             let kept = burley_cdf(radius, d);
-            assert!(
-                (kept - fraction).abs() < 1.0e-4,
-                "d {d}: {kept} is not {fraction}"
-            );
+            assert!((kept - fraction).abs() < 1.0e-4, "d {d}: {kept} is not {fraction}");
         }
     }
 }

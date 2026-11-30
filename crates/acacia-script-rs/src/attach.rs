@@ -125,10 +125,7 @@ struct Staged {
 /// See the [module docs](self) for the full contract. This is a pure function of
 /// `(world, registry)` so it can be driven directly in tests; the scheduled
 /// wrapper supplies the registry from a world resource.
-pub fn attach_pending_native_scripts(
-    world: &mut World,
-    registry: &NativeScriptRegistry,
-) -> NativeAttachReport {
+pub fn attach_pending_native_scripts(world: &mut World, registry: &NativeScriptRegistry) -> NativeAttachReport {
     let mut report = NativeAttachReport::default();
 
     let Some(pending_id) = pending_fields_column(world) else {
@@ -245,15 +242,10 @@ fn pending_fields_column(world: &World) -> Option<ComponentTypeId> {
 
 /// Collect every pending script name that the native registry knows, cloning the
 /// blob and reading the authored-enabled flag, under a shared world borrow.
-fn collect_native(
-    world: &World,
-    pending_id: ComponentTypeId,
-    registry: &NativeScriptRegistry,
-) -> Vec<Staged> {
+fn collect_native(world: &World, pending_id: ComponentTypeId, registry: &NativeScriptRegistry) -> Vec<Staged> {
     let mut staged = Vec::new();
     for entity in world.entities() {
-        let Some(row) = WorldAccess::from_shared(world).component_row_by_id(entity, pending_id)
-        else {
+        let Some(row) = WorldAccess::from_shared(world).component_row_by_id(entity, pending_id) else {
             continue;
         };
         let pending = row.project(|slot| {
@@ -373,14 +365,7 @@ fn run_attach_callbacks(
             Callback::Awake,
         );
     }
-    transitions::settle(
-        world,
-        seams,
-        timing,
-        entity,
-        cid,
-        ColumnTransitions::of(entry),
-    );
+    transitions::settle(world, seams, timing, entity, cid, ColumnTransitions::of(entry));
 }
 
 #[cfg(test)]

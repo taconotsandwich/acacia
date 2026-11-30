@@ -62,10 +62,7 @@ fn midi_sampler_spatial_creation_and_attachment_reject_invalid_placement() {
         let bank = bank();
         let mut voice = 99;
         for dimension in [2, 3] {
-            assert_eq!(
-                play_at(bank.0, dimension, 1.0, Out::from(&mut voice)),
-                StatusCode::Ok
-            );
+            assert_eq!(play_at(bank.0, dimension, 1.0, Out::from(&mut voice)), StatusCode::Ok);
             assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayMidi { .. }));
         }
         for (dimension, x) in [(1, 0.0), (2, f32::NAN), (3, f32::INFINITY)] {
@@ -86,10 +83,7 @@ fn midi_sampler_spatial_creation_and_attachment_reject_invalid_placement() {
                 acacia_ecs::GlobalTransform3D::default(),
             );
         });
-        assert_eq!(
-            play_attached(bank.0, entity, Out::from(&mut voice)),
-            StatusCode::Ok
-        );
+        assert_eq!(play_attached(bank.0, entity, Out::from(&mut voice)), StatusCode::Ok);
         voice
     })
     .expect("no world is bound");

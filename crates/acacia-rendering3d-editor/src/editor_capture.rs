@@ -25,9 +25,7 @@ fn open(
     height: u32,
     adapter: Option<acacia_test::TestGpuAdapter>,
 ) -> Result<Box<dyn EditorCapture>, TestFailure> {
-    Ok(Box::new(EditorViewport::new(
-        session, width, height, adapter,
-    )?))
+    Ok(Box::new(EditorViewport::new(session, width, height, adapter)?))
 }
 
 struct EditorViewport {
@@ -69,8 +67,7 @@ impl EditorCapture for EditorViewport {
         let selected = session.snapshot().selected_node_id;
         drop(session);
         self.renderer.reload_world(&world).map_err(infrastructure)?;
-        self.renderer
-            .set_selection((!selected.is_empty()).then_some(selected));
+        self.renderer.set_selection((!selected.is_empty()).then_some(selected));
         self.renderer.cut_editor_camera();
         let bytes = self
             .renderer

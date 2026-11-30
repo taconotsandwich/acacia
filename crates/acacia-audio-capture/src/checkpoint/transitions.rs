@@ -9,27 +9,19 @@ pub(super) struct Transitions {
 }
 
 impl Transitions {
-    pub(super) fn new(
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Self, acacia_audio_core::AudioError> {
+    pub(super) fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Self, acacia_audio_core::AudioError> {
         Ok(Self {
-            captured: CapturedQueue::new(
-                acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES,
-                memory,
-            )?,
+            captured: CapturedQueue::new(acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES, memory)?,
         })
     }
 
     pub(super) fn bytes(mixer: &MixerEngine) -> usize {
-        mixer.checkpoint_transitions().iter().flatten().count()
-            * std::mem::size_of::<(usize, TransitionObserver)>()
+        mixer.checkpoint_transitions().iter().flatten().count() * std::mem::size_of::<(usize, TransitionObserver)>()
     }
     pub(super) fn capture(&self, mixer: &MixerEngine) -> bool {
         for (slot, group) in mixer.checkpoint_transitions().iter().enumerate() {
             if let Some(group) = group
-                && !self
-                    .captured
-                    .push((slot, TransitionObserver::capture(group)))
+                && !self.captured.push((slot, TransitionObserver::capture(group)))
             {
                 return false;
             }

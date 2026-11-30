@@ -60,13 +60,7 @@ fn gpu_cull_reflection_tracks_conditional_hiz_binding() {
 
     let indirect = binding_at!(hiz, 0, 2);
     assert!(
-        matches!(
-            indirect.ty,
-            BindingType::StorageBuffer {
-                read_only: false,
-                ..
-            }
-        ),
+        matches!(indirect.ty, BindingType::StorageBuffer { read_only: false, .. }),
         "indirect_args must be read-write, got {:?}",
         indirect.ty
     );
@@ -74,13 +68,7 @@ fn gpu_cull_reflection_tracks_conditional_hiz_binding() {
     let pyramid = binding_at!(hiz, 0, 4);
     assert_eq!(pyramid.visibility, vec![EntryPointStage::Compute]);
     assert!(
-        matches!(
-            pyramid.ty,
-            BindingType::StorageBuffer {
-                read_only: true,
-                ..
-            }
-        ),
+        matches!(pyramid.ty, BindingType::StorageBuffer { read_only: true, .. }),
         "hiz_pyramid must be a read-only storage buffer, got {:?}",
         pyramid.ty
     );
@@ -90,11 +78,7 @@ fn gpu_cull_reflection_tracks_conditional_hiz_binding() {
     assert_eq!(hiz.entry_points[0].workgroup_size, Some([64, 1, 1]));
 
     let plain = find_reflection!(&report, "gpu_cull", &[]);
-    let group0 = plain
-        .groups
-        .iter()
-        .find(|g| g.group == 0)
-        .expect("gpu_cull group 0");
+    let group0 = plain.groups.iter().find(|g| g.group == 0).expect("gpu_cull group 0");
     assert!(
         group0.entries.iter().all(|e| e.binding != 4),
         "plain gpu_cull must not declare the hi-z binding"
@@ -136,11 +120,7 @@ fn lit_forward_reflection_shapes_material_group() {
     let sampler = binding_at!(lit, 3, 2);
     assert_eq!(sampler.ty, BindingType::Sampler { comparison: false });
 
-    let bindless = find_reflection!(
-        &report,
-        "lit_forward",
-        &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
-    );
+    let bindless = find_reflection!(&report, "lit_forward", &["BINDLESS", "GPU_DRIVEN_INSTANCING"],);
     let textures = binding_at!(bindless, 3, 0);
     assert_eq!(
         textures.count,
@@ -157,13 +137,7 @@ fn lit_forward_reflection_shapes_material_group() {
     );
     let material_params = binding_at!(bindless, 3, 2);
     assert!(
-        matches!(
-            material_params.ty,
-            BindingType::StorageBuffer {
-                read_only: true,
-                ..
-            }
-        ),
+        matches!(material_params.ty, BindingType::StorageBuffer { read_only: true, .. }),
         "bindless material params must be a read-only storage buffer, got {:?}",
         material_params.ty
     );

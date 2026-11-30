@@ -1,7 +1,5 @@
 use super::*;
-use acacia_audio_capture_api::{
-    AudioCommandCaptureOptions, AudioCommandDisposition, AudioRecordedRenderBlock,
-};
+use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDisposition, AudioRecordedRenderBlock};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip, clip::Waveform};
@@ -19,8 +17,8 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_voice::{
-    voice::granular::GranularOptions, voice::oscillator::OscillatorOptions,
-    voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
+    voice::granular::GranularOptions, voice::oscillator::OscillatorOptions, voice::time_stretch::TimeStretchOptions,
+    voice::time_stretch::TimeStretchQuality,
 };
 
 #[cfg(feature = "analysis")]
@@ -163,18 +161,16 @@ impl Run {
 
     fn render(&mut self, frames: usize) {
         for command in self.rx.try_iter() {
-            let operations =
-                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                    self.mixer.apply_command(command).unwrap();
-                });
+            let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                self.mixer.apply_command(command).unwrap();
+            });
             assert_eq!(operations.allocations, 0);
             assert_eq!(operations.deallocations, 0);
         }
         let mut samples = vec![0.0; frames * 2];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                self.mixer.render(&mut samples, frames, 2, 48000);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            self.mixer.render(&mut samples, frames, 2, 48000);
+        });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         self.mixer.clock.advance(frames as u64);
@@ -186,8 +182,7 @@ impl Run {
 fn replay(log: AudioCommandCaptureLog, chunks: &[usize]) -> Vec<f32> {
     let serialized = serde_json::to_vec(&log).unwrap();
     let restored = serde_json::from_slice(&serialized).unwrap();
-    let mut replay =
-        AudioCommandReplay::new(restored, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut replay = AudioCommandReplay::new(restored, &acacia_audio_core::AudioMemory::default()).unwrap();
     let mut samples = Vec::new();
     let mut index = 0;
     while !replay.is_finished() {
@@ -205,9 +200,7 @@ fn replay(log: AudioCommandCaptureLog, chunks: &[usize]) -> Vec<f32> {
 }
 
 fn clip() -> AudioClip {
-    let samples: Vec<_> = (0..256)
-        .map(|index| (index as f32 * 0.37).sin() * 0.4)
-        .collect();
+    let samples: Vec<_> = (0..256).map(|index| (index as f32 * 0.37).sin() * 0.4).collect();
     AudioClip::buffered(samples.into(), 24000, 1, 256, 256.0 / 24000.0)
 }
 
@@ -269,17 +262,11 @@ fn command_capture_replay_preserves_buffered_samples_controls_and_callback_bound
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
     assert_eq!(
-        log.render_blocks
-            .iter()
-            .map(|block| block.frames)
-            .collect::<Vec<_>>(),
+        log.render_blocks.iter().map(|block| block.frames).collect::<Vec<_>>(),
         [13, 129, 7, 64, 255, 71]
     );
     assert!(log.render_blocks[2].paused);
-    assert_eq!(
-        log.render_blocks[3].dsp_sample,
-        log.render_blocks[2].dsp_sample
-    );
+    assert_eq!(log.render_blocks[3].dsp_sample, log.render_blocks[2].dsp_sample);
     let expected = std::mem::take(&mut run.samples);
     assert!(expected.iter().any(|sample| sample.abs() > 0.01));
     drop(source);
@@ -328,13 +315,7 @@ fn command_capture_replay_retains_oscillator_and_granular_random_seeds() {
         )
         .unwrap();
     run.audio
-        .set_granular(
-            grain,
-            GranularOptions {
-                seed: 4567,
-                ..granular
-            },
-        )
+        .set_granular(grain, GranularOptions { seed: 4567, ..granular })
         .unwrap();
     run.render(511);
     run.audio.seek_granular(grain, 0.004, 0.002).unwrap();
@@ -410,9 +391,7 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
 
 #[test]
 fn command_capture_timeline_stop_seals_admission_and_publishes_inflight_blocks() {
-    let timeline =
-        acacia_audio_capture_api::Timeline::new(1, &acacia_audio_core::AudioMemory::default())
-            .unwrap();
+    let timeline = acacia_audio_capture_api::Timeline::new(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let ticket = timeline.claim().unwrap();
     timeline.stop();
     assert!(timeline.claim().is_none());
@@ -428,9 +407,8 @@ fn command_capture_timeline_stop_seals_admission_and_publishes_inflight_blocks()
         sample_rate: 48000,
         paused: false,
     };
-    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        timeline.finish(ticket, block)
-    });
+    let operations =
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| timeline.finish(ticket, block));
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     let (blocks, pending, missed) = timeline.snapshot();
@@ -452,23 +430,11 @@ fn command_capture_replay_rejects_incomplete_timeline_and_restores_initial_contr
         .play_oscillator(Default::default(), &PlayOptions::default())
         .unwrap();
     run.render(32);
-    assert!(
-        AudioCommandReplay::new(
-            capture.snapshot(),
-            &acacia_audio_core::AudioMemory::default()
-        )
-        .is_err()
-    );
+    assert!(AudioCommandReplay::new(capture.snapshot(), &acacia_audio_core::AudioMemory::default()).is_err());
     run.render(32);
     capture.stop();
     assert_eq!(capture.snapshot().status.missed_render_blocks, 1);
-    assert!(
-        AudioCommandReplay::new(
-            capture.snapshot(),
-            &acacia_audio_core::AudioMemory::default()
-        )
-        .is_err()
-    );
+    assert!(AudioCommandReplay::new(capture.snapshot(), &acacia_audio_core::AudioMemory::default()).is_err());
     let mut run = Run::new();
     run.audio.set_master_volume(0.5).unwrap();
     run.mixer.apply_command(run.rx.recv().unwrap()).unwrap();
@@ -539,13 +505,8 @@ fn command_capture_replay_does_not_repair_a_start_rejected_by_the_original_mixer
     unavailable.commands[0].command = RecordedAudioCommand::Unavailable {
         command: "transition_group".into(),
     };
-    assert!(
-        AudioCommandReplay::new(unavailable, &acacia_audio_core::AudioMemory::default()).is_err()
-    );
-    assert_eq!(
-        log.commands[0].disposition,
-        AudioCommandDisposition::Rejected
-    );
+    assert!(AudioCommandReplay::new(unavailable, &acacia_audio_core::AudioMemory::default()).is_err());
+    assert_eq!(log.commands[0].disposition, AudioCommandDisposition::Rejected);
     assert!(run.samples.iter().all(|sample| *sample == 0.0));
     assert_eq!(replay(log, &[5, 11]), run.samples);
 }

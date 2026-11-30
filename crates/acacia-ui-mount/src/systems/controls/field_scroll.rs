@@ -21,12 +21,7 @@ fn caret_scroll(width: f32, shaped: Option<&ShapedText>, text: &str, caret: usiz
 }
 
 /// The scroll the field at `idx` paints its text with.
-pub fn paint_scroll(
-    view: MountedDom<'_>,
-    idx: u32,
-    content: &LayoutResult,
-    paint: &TextInputPaintState<'_>,
-) -> f32 {
+pub fn paint_scroll(view: MountedDom<'_>, idx: u32, content: &LayoutResult, paint: &TextInputPaintState<'_>) -> f32 {
     if !paint.focused || !is_text_input(view, idx) || field_variant::is_multiline(view, idx) {
         return 0.0;
     }
@@ -41,12 +36,7 @@ pub fn field_scroll(state: &MountedUiInstance, control: u32, content: &LayoutRes
     let Some((shaped, text)) = text_input_shape(state, control) else {
         return 0.0;
     };
-    caret_scroll(
-        content.width,
-        Some(shaped),
-        text,
-        display_caret(state, control),
-    )
+    caret_scroll(content.width, Some(shaped), text, display_caret(state, control))
 }
 
 /// `layout` moved left by `scroll`.

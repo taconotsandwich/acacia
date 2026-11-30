@@ -6,8 +6,7 @@ use super::ScriptRpcInbox;
 use super::{RpcTarget, ScriptRpcDirection, ScriptRpcError};
 use crate::core::net::ConnectionId;
 use crate::replication::{
-    EcsIrReplicationStatus, NetworkIdentity, ReplicationBridgeRole, ReplicationBridgeSession,
-    network_identity,
+    EcsIrReplicationStatus, NetworkIdentity, ReplicationBridgeRole, ReplicationBridgeSession, network_identity,
 };
 
 pub(crate) struct SendState<'a> {
@@ -19,11 +18,7 @@ pub(crate) struct SendState<'a> {
 }
 
 impl<'a> SendState<'a> {
-    pub(crate) fn from_world(
-        world: &'a World,
-        bridge: &'a ReplicationBridgeSession,
-        entity: Entity,
-    ) -> Self {
+    pub(crate) fn from_world(world: &'a World, bridge: &'a ReplicationBridgeSession, entity: Entity) -> Self {
         Self {
             bridge,
             status: world.get_resource::<EcsIrReplicationStatus>(),
@@ -53,26 +48,17 @@ impl<'a> SendState<'a> {
         }
     }
 
-    pub(crate) fn still_targeted(
-        &self,
-        peer: ConnectionId,
-        entity: Entity,
-        target: Option<RpcTarget>,
-    ) -> bool {
+    pub(crate) fn still_targeted(&self, peer: ConnectionId, entity: Entity, target: Option<RpcTarget>) -> bool {
         match target {
             None | Some(RpcTarget::All | RpcTarget::Single(_)) => true,
-            Some(RpcTarget::Owner) => self
-                .identity
-                .is_some_and(|identity| identity.owner == Some(peer)),
-            Some(RpcTarget::Others) => self
-                .identity
-                .is_some_and(|identity| identity.owner != Some(peer)),
+            Some(RpcTarget::Owner) => self.identity.is_some_and(|identity| identity.owner == Some(peer)),
+            Some(RpcTarget::Others) => self.identity.is_some_and(|identity| identity.owner != Some(peer)),
             Some(RpcTarget::Observers) => {
                 #[cfg(feature = "interest")]
                 {
-                    self.interest.as_ref().is_some_and(|tracker| {
-                        tracker.client_set(peer).any(|visible| visible == entity)
-                    })
+                    self.interest
+                        .as_ref()
+                        .is_some_and(|tracker| tracker.client_set(peer).any(|visible| visible == entity))
                 }
                 #[cfg(not(feature = "interest"))]
                 {
@@ -158,11 +144,7 @@ fn validate_direction(
 ) -> Result<(), ScriptRpcError> {
     match (role, direction, target) {
         (ReplicationBridgeRole::Client, ScriptRpcDirection::Server, None)
-        | (
-            ReplicationBridgeRole::Server | ReplicationBridgeRole::Host,
-            ScriptRpcDirection::Client,
-            Some(_),
-        ) => Ok(()),
+        | (ReplicationBridgeRole::Server | ReplicationBridgeRole::Host, ScriptRpcDirection::Client, Some(_)) => Ok(()),
         _ => Err(ScriptRpcError::WrongDirection),
     }
 }

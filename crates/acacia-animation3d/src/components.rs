@@ -253,8 +253,7 @@ impl Animator3D {
         match self.graph_instance.graph.state() {
             HandleState::Missing | HandleState::Failed => false,
             HandleState::NotLoaded => {
-                server.has_catalog_entry(graph_id)
-                    || server.get_handle::<AnimationGraph>(graph_id).is_some()
+                server.has_catalog_entry(graph_id) || server.get_handle::<AnimationGraph>(graph_id).is_some()
             }
             _ => true,
         }
@@ -281,11 +280,7 @@ impl Animator3D {
         self.last_synced_graph = Some(Arc::clone(graph));
         self.graph_instance.ensure_state_size(graph.state_size);
         if self.parameter_layout != graph.parameter_layout {
-            self.parameters = remap_parameters(
-                &self.parameter_layout,
-                &self.parameters,
-                &graph.parameter_layout,
-            );
+            self.parameters = remap_parameters(&self.parameter_layout, &self.parameters, &graph.parameter_layout);
             self.parameter_layout = graph.parameter_layout.clone();
         }
     }

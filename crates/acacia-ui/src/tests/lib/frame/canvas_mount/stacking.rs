@@ -45,13 +45,7 @@ fn a_popup_of_a_canvas_drawn_under_another_is_over_that_one() {
     let panel = element(&world, host, "panel");
     let under = world.spawn();
     world.add_component(under, overlay(loaded(LIST_DOC), OTHER_WINDOW));
-    world.add_component(
-        under,
-        UICanvasMount {
-            host,
-            element: panel,
-        },
-    );
+    world.add_component(under, UICanvasMount { host, element: panel });
     settle(&mut world);
     mount_controls(&mut world, host, panel);
     let list = node_index(&world, under, "#list");

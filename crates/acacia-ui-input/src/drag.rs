@@ -19,8 +19,7 @@
 //! wherever it is.
 
 use acacia_ui_api::{
-    UiActionDrag, UiActionPayloadData, UiOptionElementId, UiPointerButton, UiPointerFacts,
-    UiPointerId, UiValue,
+    UiActionDrag, UiActionPayloadData, UiOptionElementId, UiPointerButton, UiPointerFacts, UiPointerId, UiValue,
 };
 
 use super::frame::{PointerFrame, RoutedFrame};
@@ -66,33 +65,18 @@ pub(super) fn recognize(
         press(state, frame);
     }
     let started = start(state, stream.as_deref_mut(), frame);
-    let DragState::Dragging {
-        source,
-        target,
-        facts,
-    } = state.drag
-    else {
+    let DragState::Dragging { source, target, facts } = state.drag else {
         return None;
     };
     // A drag whose source is no longer there to hear about it, or whose
     // pointer the window stopped reporting, is over: it leaves what it was
     // over and cancels where it was last seen.
-    let (Some(pointer), true) = (
-        frame.pointer(facts.pointer),
-        node_accepts_input(state, source),
-    ) else {
+    let (Some(pointer), true) = (frame.pointer(facts.pointer), node_accepts_input(state, source)) else {
         cancel(state, stream, frame, source, target, facts);
         return None;
     };
     let resting = pointer_facts(&pointer, UiPointerButton::None, [0.0, 0.0]);
-    let target = retarget(
-        state,
-        stream.as_deref_mut(),
-        frame,
-        &pointer,
-        source,
-        target,
-    );
+    let target = retarget(state, stream.as_deref_mut(), frame, &pointer, source, target);
     state.drag = DragState::Dragging {
         source,
         target,
@@ -147,11 +131,7 @@ fn press(state: &mut MountedUiInstance, frame: &RoutedFrame<'_>) {
 /// Recognize the drag once the press has travelled past the slop, reporting
 /// whether it opened this frame. A press that lifts first, or whose source
 /// stops accepting input, was never a drag and is forgotten silently.
-fn start(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
-    frame: &RoutedFrame<'_>,
-) -> bool {
+fn start(state: &mut MountedUiInstance, stream: Option<&mut UiActionStream>, frame: &RoutedFrame<'_>) -> bool {
     let DragState::Pressed {
         pointer,
         source,
@@ -165,10 +145,7 @@ fn start(
         state.drag = DragState::Resting;
         return false;
     };
-    let travel = [
-        pointer.position[0] - origin[0],
-        pointer.position[1] - origin[1],
-    ];
+    let travel = [pointer.position[0] - origin[0], pointer.position[1] - origin[1]];
     if travel[0].hypot(travel[1]) <= DRAG_SLOP {
         return false;
     }
@@ -248,11 +225,7 @@ fn finish(
     source: u32,
     target: Option<u32>,
 ) {
-    let facts = pointer_facts(
-        pointer,
-        pointer.up.unwrap_or(UiPointerButton::None),
-        [0.0, 0.0],
-    );
+    let facts = pointer_facts(pointer, pointer.up.unwrap_or(UiPointerButton::None), [0.0, 0.0]);
     if let Some(target) = target {
         publish(
             stream.as_deref_mut(),
@@ -304,11 +277,7 @@ fn cancel(
 ) {
     for (addressee, key, named) in [
         (target, UiEventId::DragOver.at(UiEventPhase::Cancel), target),
-        (
-            Some(source),
-            UiEventId::Drag.at(UiEventPhase::Cancel),
-            target,
-        ),
+        (Some(source), UiEventId::Drag.at(UiEventPhase::Cancel), target),
     ] {
         let Some(addressee) = addressee.filter(|&node| is_addressable(state, node)) else {
             continue;
@@ -330,12 +299,7 @@ fn cancel(
 }
 
 /// Publish one drag action, carrying the value its source holds.
-fn publish(
-    stream: Option<&mut UiActionStream>,
-    frame: &RoutedFrame<'_>,
-    state: &MountedUiInstance,
-    report: Report,
-) {
+fn publish(stream: Option<&mut UiActionStream>, frame: &RoutedFrame<'_>, state: &MountedUiInstance, report: Report) {
     let Some(stream) = stream else {
         return;
     };

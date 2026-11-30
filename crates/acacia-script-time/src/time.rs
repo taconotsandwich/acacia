@@ -52,9 +52,7 @@ mod driver {
     use acacia_ecs::{FixedTimestep, Phase, ScheduleNodeKey, World};
 
     use super::{SCRIPT_FIXED_TIME_SET, SCRIPT_TIME_SET, TimeResource};
-    use crate::schedule_sets::{
-        NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
-    };
+    use crate::schedule_sets::{NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET};
 
     /// The [`ScheduleNodeKey`] namespace for the script clock. Disjoint from the
     /// managed lifecycle namespaces and the native Rust-script ones.
@@ -98,10 +96,7 @@ mod driver {
             SCRIPT_FIXED_TIME_SET,
             advance_fixed_time,
         );
-        for set in [
-            NATIVE_SCRIPTS_FIXED_UPDATE_SET,
-            NATIVE_SCRIPTS_DECLARED_FIXED_SET,
-        ] {
+        for set in [NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_DECLARED_FIXED_SET] {
             app.schedule
                 .configure_set_order(Phase::FixedUpdate, SCRIPT_FIXED_TIME_SET, set);
         }

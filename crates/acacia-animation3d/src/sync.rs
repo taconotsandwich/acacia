@@ -62,12 +62,8 @@ pub fn compute_sync_time(
     };
 
     // Find the matching follower markers by name.
-    let follower_lower = follower_markers
-        .iter()
-        .find(|m| m.name == leader_lower.name);
-    let follower_upper = follower_markers
-        .iter()
-        .find(|m| m.name == leader_upper.name);
+    let follower_lower = follower_markers.iter().find(|m| m.name == leader_lower.name);
+    let follower_upper = follower_markers.iter().find(|m| m.name == leader_upper.name);
 
     match (follower_lower, follower_upper) {
         (Some(fl), Some(fu)) => fl.time + alpha * (fu.time - fl.time),

@@ -10,16 +10,16 @@ use acacia_node::parse_node_file;
 use super::{
     artifact::{
         NativeCodeArtifact, NativeLifecycleArtifact, NativeRuntimeArtifact, NativeTeardownArtifact,
-        NativeWorkerArtifact, NativeWorkerCase, RESULT_FILE, RESULT_SCHEMA, RESULT_VERSION,
-        WORKER_RESULT_ENV, WORKER_ROOT_ENV,
+        NativeWorkerArtifact, NativeWorkerCase, RESULT_FILE, RESULT_SCHEMA, RESULT_VERSION, WORKER_RESULT_ENV,
+        WORKER_ROOT_ENV,
     },
     fixture,
     lifecycle::{LIFECYCLE_WORLD, SCRIPTED_CHILD_ID},
 };
 use crate::{
     ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
-    bounded_file::read_bounded_nofollow_regular_file,
-    executable_artifact::capture::MAX_EXECUTABLE_BYTES, scenario::fixed_timestep_seconds,
+    bounded_file::read_bounded_nofollow_regular_file, executable_artifact::capture::MAX_EXECUTABLE_BYTES,
+    scenario::fixed_timestep_seconds,
 };
 
 pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
@@ -40,8 +40,7 @@ pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
         ));
     }
     let worker = capture_code_artifact(
-        std::env::current_exe()
-            .map_err(|error| format!("resolve native worker executable: {error}"))?,
+        std::env::current_exe().map_err(|error| format!("resolve native worker executable: {error}"))?,
         "native worker executable",
     )?;
     fixture::reset();
@@ -54,8 +53,8 @@ pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
         &project_root,
         &scenario_root,
     )?;
-    let authored = parse_node_file(LIFECYCLE_WORLD)
-        .map_err(|error| format!("parse reviewed native lifecycle world: {error}"))?;
+    let authored =
+        parse_node_file(LIFECYCLE_WORLD).map_err(|error| format!("parse reviewed native lifecycle world: {error}"))?;
     let entered = runtime
         .enter(&authored)
         .map_err(|error| format!("enter reviewed native lifecycle: {error}"))?;
@@ -106,8 +105,7 @@ pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
 }
 
 fn required_path(variable: &str, label: &str) -> Result<PathBuf, String> {
-    let value = std::env::var_os(variable)
-        .ok_or_else(|| format!("{label} environment `{variable}` is absent"))?;
+    let value = std::env::var_os(variable).ok_or_else(|| format!("{label} environment `{variable}` is absent"))?;
     if value.is_empty() {
         return Err(format!("{label} environment `{variable}` is empty"));
     }
@@ -126,10 +124,7 @@ fn canonical_directory(path: PathBuf, label: &str) -> Result<PathBuf, String> {
         .canonicalize()
         .map_err(|error| format!("canonicalize {label} {}: {error}", path.display()))?;
     if !canonical.is_dir() {
-        return Err(format!(
-            "{label} {} is not a directory",
-            canonical.display()
-        ));
+        return Err(format!("{label} {} is not a directory", canonical.display()));
     }
     Ok(canonical)
 }
@@ -163,8 +158,8 @@ fn capture_code_artifact(path: PathBuf, label: &str) -> Result<NativeCodeArtifac
 
 fn publish_result(path: &Path, artifact: &NativeWorkerArtifact) -> Result<(), String> {
     require_absent(path)?;
-    let bytes = serde_json::to_vec(artifact)
-        .map_err(|error| format!("serialize canonical native worker result: {error}"))?;
+    let bytes =
+        serde_json::to_vec(artifact).map_err(|error| format!("serialize canonical native worker result: {error}"))?;
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -184,14 +179,8 @@ fn publish_result(path: &Path, artifact: &NativeWorkerArtifact) -> Result<(), St
 
 fn require_absent(path: &Path) -> Result<(), String> {
     match path.symlink_metadata() {
-        Ok(_) => Err(format!(
-            "native worker result already exists at {}",
-            path.display()
-        )),
+        Ok(_) => Err(format!("native worker result already exists at {}", path.display())),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!(
-            "inspect native worker result {}: {error}",
-            path.display()
-        )),
+        Err(error) => Err(format!("inspect native worker result {}: {error}", path.display())),
     }
 }

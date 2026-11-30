@@ -12,11 +12,7 @@ pub enum Control {
     TimeScale(f64),
 }
 
-pub fn control(
-    world: &mut World,
-    handle: &TweenHandle,
-    control: Control,
-) -> Result<(), TweenError> {
+pub fn control(world: &mut World, handle: &TweenHandle, control: Control) -> Result<(), TweenError> {
     let id = handle.id();
     if !id.is_valid() {
         return Err(TweenError::InvalidHandle);
@@ -42,10 +38,7 @@ pub fn control(
             let marker_budget = runtime.marker_budget(world);
             runtime.schedule_epoch += 1;
             runtime.play_headroom = 0;
-            let playback = runtime
-                .playbacks
-                .get_mut(slot)
-                .ok_or(TweenError::InvalidHandle)?;
+            let playback = runtime.playbacks.get_mut(slot).ok_or(TweenError::InvalidHandle)?;
             let through = match control {
                 Control::Seek(seconds) => Some(seconds),
                 Control::Complete => Some(playback.prepare_completion(marker_budget)?),
@@ -57,10 +50,7 @@ pub fn control(
                 runtime.flush_endings();
                 return Ok(());
             }
-            let playback = runtime
-                .playbacks
-                .get_mut(slot)
-                .ok_or(TweenError::InvalidHandle)?;
+            let playback = runtime.playbacks.get_mut(slot).ok_or(TweenError::InvalidHandle)?;
             let outcome = match control {
                 Control::Pause => {
                     playback.paused = true;
@@ -75,15 +65,13 @@ pub fn control(
                     None
                 }
                 Control::Terminate(outcome) => Some(outcome),
-                Control::Seek(seconds) => {
-                    match playback.evaluate(world, &mut runtime.outputs, seconds, true) {
-                        Ok(_) => {
-                            playback.skip_callbacks_through(playback.elapsed);
-                            None
-                        }
-                        Err(outcome) => Some(outcome),
+                Control::Seek(seconds) => match playback.evaluate(world, &mut runtime.outputs, seconds, true) {
+                    Ok(_) => {
+                        playback.skip_callbacks_through(playback.elapsed);
+                        None
                     }
-                }
+                    Err(outcome) => Some(outcome),
+                },
                 Control::Complete => {
                     let previous = playback.elapsed;
                     let first = !playback.started;
@@ -91,20 +79,15 @@ pub fn control(
                     match playback.evaluate(world, &mut runtime.outputs, duration, false) {
                         Ok(_) => {
                             runtime.scheduled.clear();
-                            playback.collect_callbacks(
-                                previous,
-                                duration,
-                                first,
-                                &mut runtime.scheduled,
-                            );
+                            playback.collect_callbacks(previous, duration, first, &mut runtime.scheduled);
                             runtime.scheduled.sort_unstable_by(|a, b| {
                                 a.at.total_cmp(&b.at)
                                     .then_with(|| a.root_order.cmp(&b.root_order))
                                     .then_with(|| a.order.cmp(&b.order))
                             });
-                            runtime.callbacks.extend(
-                                runtime.scheduled.drain(..).map(|event| event.notification),
-                            );
+                            runtime
+                                .callbacks
+                                .extend(runtime.scheduled.drain(..).map(|event| event.notification));
                             Some(TweenOutcome::Completed)
                         }
                         Err(outcome) => Some(outcome),

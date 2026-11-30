@@ -2,12 +2,8 @@ mod oracle;
 
 use std::collections::BTreeSet;
 
-use crate::{
-    AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
-};
-pub(in crate::scenario) use oracle::{
-    Rect, SemanticNode, activation_recipient, focus_recipient, physical_recipient,
-};
+use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
+pub(in crate::scenario) use oracle::{Rect, SemanticNode, activation_recipient, focus_recipient, physical_recipient};
 
 pub(in crate::scenario) const Z_ORDER_DOCUMENT: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relative; }
@@ -65,9 +61,7 @@ impl SemanticUiCase {
             "z-order" => Ok(Self::ZOrder),
             "disabled-state" => Ok(Self::DisabledState),
             "focus-routing" => Ok(Self::FocusRouting),
-            other => Err(format!(
-                "reviewed semantic UI binding does not own case `{other}`"
-            )),
+            other => Err(format!("reviewed semantic UI binding does not own case `{other}`")),
         }
     }
 
@@ -198,10 +192,7 @@ pub(crate) struct ReviewedSemanticUiDriver {
 }
 
 impl AcceptanceWorld {
-    pub fn prepare_reviewed_semantic_ui(
-        &mut self,
-        setup: ReviewedSemanticUiSetup,
-    ) -> Result<(), String> {
+    pub fn prepare_reviewed_semantic_ui(&mut self, setup: ReviewedSemanticUiSetup) -> Result<(), String> {
         if self.reviewed_semantic_ui.prepared {
             return Err("reviewed semantic UI Given executed more than once".to_owned());
         }
@@ -216,9 +207,7 @@ impl AcceptanceWorld {
         qualify_independent_setup(case)?;
         self.scope.install_constructed_workspace()?;
         let (document, width, height) = case.document();
-        self.scope
-            .semantic_ui()?
-            .mount_document(document, width, height)?;
+        self.scope.semantic_ui()?.mount_document(document, width, height)?;
         let canvas = self.scope.semantic_ui()?.canvas()?;
         validate_case_selectors(&canvas, case)?;
         drop(canvas);
@@ -227,10 +216,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn execute_reviewed_semantic_ui(
-        &mut self,
-        input: ReviewedSemanticUiInput,
-    ) -> Result<(), String> {
+    pub fn execute_reviewed_semantic_ui(&mut self, input: ReviewedSemanticUiInput) -> Result<(), String> {
         let case = self
             .reviewed_semantic_ui
             .case
@@ -313,10 +299,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_semantic_ui_dispatch(
-        &mut self,
-        dispatch: ReviewedSemanticUiDispatch,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_semantic_ui_dispatch(&mut self, dispatch: ReviewedSemanticUiDispatch) -> Result<(), String> {
         let case = self
             .reviewed_semantic_ui
             .case
@@ -369,11 +352,7 @@ impl AcceptanceWorld {
         self.record_semantic_ui_observation("ineligible.case-map", value)
     }
 
-    fn record_semantic_ui_observation(
-        &mut self,
-        id: &'static str,
-        value: String,
-    ) -> Result<(), String> {
+    fn record_semantic_ui_observation(&mut self, id: &'static str, value: String) -> Result<(), String> {
         if !self.reviewed_semantic_ui.recorded.insert(id.to_owned()) {
             return Err(format!(
                 "reviewed semantic UI observation `{id}` was recorded more than once"
@@ -387,10 +366,7 @@ impl AcceptanceWorld {
     }
 }
 
-fn validate_case_selectors(
-    canvas: &crate::HeadlessCanvas,
-    case: SemanticUiCase,
-) -> Result<(), String> {
+fn validate_case_selectors(canvas: &crate::HeadlessCanvas, case: SemanticUiCase) -> Result<(), String> {
     let selectors: &[&str] = match case {
         SemanticUiCase::AncestorClipping => &["#background", "#outside"],
         SemanticUiCase::ZOrder => &["#high", "#low"],
@@ -408,14 +384,7 @@ fn qualify_independent_setup(case: SemanticUiCase) -> Result<(), String> {
         SemanticUiCase::AncestorClipping => {
             let clip = rect(0.0, 0.0, 40.0, 40.0);
             let nodes = [
-                node(
-                    "background",
-                    rect(0.0, 0.0, 200.0, 100.0),
-                    0,
-                    true,
-                    false,
-                    None,
-                ),
+                node("background", rect(0.0, 0.0, 200.0, 100.0), 0, true, false, None),
                 node(
                     "overflowing-child",
                     rect(30.0, 0.0, 40.0, 40.0),
@@ -425,47 +394,24 @@ fn qualify_independent_setup(case: SemanticUiCase) -> Result<(), String> {
                     Some(clip),
                 ),
             ];
-            require_oracle(
-                physical_recipient(&nodes, [60.0, 10.0]),
-                Some("background"),
-                case,
-            )
+            require_oracle(physical_recipient(&nodes, [60.0, 10.0]), Some("background"), case)
         }
         SemanticUiCase::ZOrder => {
             let nodes = [
                 node("high", rect(0.0, 0.0, 80.0, 80.0), 10, true, false, None),
                 node("low", rect(0.0, 0.0, 80.0, 80.0), 0, true, false, None),
             ];
-            require_oracle(
-                activation_recipient(&nodes, [10.0, 10.0]),
-                Some("high"),
-                case,
-            )
+            require_oracle(activation_recipient(&nodes, [10.0, 10.0]), Some("high"), case)
         }
         SemanticUiCase::DisabledState => {
             let nodes = [
                 node("disabled", rect(0.0, 0.0, 80.0, 80.0), 0, false, true, None),
-                node(
-                    "enabled",
-                    rect(100.0, 0.0, 80.0, 80.0),
-                    0,
-                    true,
-                    false,
-                    None,
-                ),
+                node("enabled", rect(100.0, 0.0, 80.0, 80.0), 0, true, false, None),
             ];
-            if activation_recipient(&nodes, [10.0, 10.0]).is_some()
-                || focus_recipient(&nodes, [10.0, 10.0]).is_some()
-            {
-                return Err(
-                    "independent disabled-state oracle admitted disabled control".to_owned(),
-                );
+            if activation_recipient(&nodes, [10.0, 10.0]).is_some() || focus_recipient(&nodes, [10.0, 10.0]).is_some() {
+                return Err("independent disabled-state oracle admitted disabled control".to_owned());
             }
-            require_oracle(
-                activation_recipient(&nodes, [110.0, 10.0]),
-                Some("enabled"),
-                case,
-            )
+            require_oracle(activation_recipient(&nodes, [110.0, 10.0]), Some("enabled"), case)
         }
         SemanticUiCase::FocusRouting => {
             let nodes = [
@@ -478,11 +424,7 @@ fn qualify_independent_setup(case: SemanticUiCase) -> Result<(), String> {
     }
 }
 
-fn require_oracle(
-    actual: Option<&str>,
-    expected: Option<&str>,
-    case: SemanticUiCase,
-) -> Result<(), String> {
+fn require_oracle(actual: Option<&str>, expected: Option<&str>, case: SemanticUiCase) -> Result<(), String> {
     if actual == expected {
         Ok(())
     } else {
@@ -529,10 +471,7 @@ fn dispatch_matches(result: &SemanticUiResult) -> bool {
             ..
         } => *hit == Some(*background) && recipients.as_slice() == [*background],
         SemanticUiResult::ZOrder {
-            high,
-            hit,
-            recipients,
-            ..
+            high, hit, recipients, ..
         } => *hit == Some(*high) && recipients.as_slice() == [*high],
         SemanticUiResult::DisabledState {
             enabled,
@@ -564,10 +503,7 @@ fn exclusion_matches(result: &SemanticUiResult) -> bool {
             ..
         } => *hit != Some(*overflowing) && !recipients.contains(overflowing),
         SemanticUiResult::ZOrder {
-            low,
-            hit,
-            recipients,
-            ..
+            low, hit, recipients, ..
         } => *hit != Some(*low) && !recipients.contains(low),
         SemanticUiResult::DisabledState {
             disabled,

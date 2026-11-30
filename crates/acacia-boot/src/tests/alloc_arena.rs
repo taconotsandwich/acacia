@@ -112,29 +112,17 @@ fn zeroed_and_reallocated_memory_preserves_contents_and_ownership() {
         let original = first_arena.alloc_zeroed(initial);
         let other = second_arena.alloc(initial);
         assert!(!original.is_null() && !other.is_null());
-        assert_eq!(
-            core::slice::from_raw_parts(original, initial.size()),
-            &[0; 57]
-        );
+        assert_eq!(core::slice::from_raw_parts(original, initial.size()), &[0; 57]);
         original.write_bytes(0x35, initial.size());
         other.write_bytes(0xc7, initial.size());
         let grown = first_arena.realloc(original, initial, enlarged.size());
         assert!(!grown.is_null());
         assert_eq!(grown.addr() % enlarged.align(), 0);
-        assert_eq!(
-            core::slice::from_raw_parts(grown, initial.size()),
-            &[0x35; 57]
-        );
+        assert_eq!(core::slice::from_raw_parts(grown, initial.size()), &[0x35; 57]);
         let failed = first_arena.realloc(grown, enlarged, first_arena.capacity() * 2);
         assert!(failed.is_null());
-        assert_eq!(
-            core::slice::from_raw_parts(grown, initial.size()),
-            &[0x35; 57]
-        );
-        assert_eq!(
-            core::slice::from_raw_parts(other, initial.size()),
-            &[0xc7; 57]
-        );
+        assert_eq!(core::slice::from_raw_parts(grown, initial.size()), &[0x35; 57]);
+        assert_eq!(core::slice::from_raw_parts(other, initial.size()), &[0xc7; 57]);
         first_arena.dealloc(grown, enlarged);
         second_arena.dealloc(other, initial);
     }
@@ -156,10 +144,7 @@ fn fully_freed_arena_can_move_before_reuse() {
         let allocation = moved.alloc(layout);
         assert!(!allocation.is_null());
         allocation.write_bytes(0x6a, layout.size());
-        assert_eq!(
-            core::slice::from_raw_parts(allocation, layout.size()),
-            &[0x6a; 128]
-        );
+        assert_eq!(core::slice::from_raw_parts(allocation, layout.size()), &[0x6a; 128]);
         moved.dealloc(allocation, layout);
     }
 }
@@ -181,10 +166,7 @@ fn fully_freed_arena_can_be_reboxed_repeatedly() {
             let allocation = arena.alloc(layout);
             assert!(!allocation.is_null());
             allocation.write_bytes(0x6a, layout.size());
-            assert_eq!(
-                core::slice::from_raw_parts(allocation, layout.size()),
-                &[0x6a; 128]
-            );
+            assert_eq!(core::slice::from_raw_parts(allocation, layout.size()), &[0x6a; 128]);
             arena.dealloc(allocation, layout);
         }
         arena = Box::new(unbox(arena));
@@ -221,10 +203,7 @@ fn concurrent_allocations_preserve_disjoint_live_contents() {
                         barrier.wait();
                     }
                 }
-                assert!(
-                    valid,
-                    "allocation failed or a live allocation was overwritten"
-                );
+                assert!(valid, "allocation failed or a live allocation was overwritten");
             });
         }
     });

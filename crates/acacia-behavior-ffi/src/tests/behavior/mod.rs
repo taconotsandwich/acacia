@@ -5,9 +5,8 @@ mod lifecycle;
 use crate::ffi_types::FfiBehaviorState;
 use crate::ffi_types::FfiBehaviorYield;
 use acacia_behavior::{
-    ActiveDelayTimer, BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet,
-    BehaviorSnapshot, BehaviorVm, BtNodeKind, BtNodeStatus, ExecutionId, ExitCause, LayerStatus,
-    LeafKind, TaskExit, VmYield,
+    ActiveDelayTimer, BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet, BehaviorSnapshot, BehaviorVm,
+    BtNodeKind, BtNodeStatus, ExecutionId, ExitCause, LayerStatus, LeafKind, TaskExit, VmYield,
 };
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -15,8 +14,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use {
     acacia_script_fields::GCHandle,
     acacia_scripting_core::{
-        CallbackMask, FfiEntity, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
-        StatusCode,
+        CallbackMask, FfiEntity, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId, StatusCode,
     },
 };
 
@@ -24,10 +22,9 @@ use super::access::remove_owner_instances;
 use super::snapshot::encode_snapshot;
 use super::wire::encode_yield;
 use super::{
-    acacia_behavior_continue_event, acacia_behavior_create, acacia_behavior_destroy,
-    acacia_behavior_force_state, acacia_behavior_get_state, acacia_behavior_resume_condition,
-    acacia_behavior_resume_task, acacia_behavior_snapshot_copy, acacia_behavior_snapshot_len,
-    acacia_behavior_swap, acacia_behavior_tick,
+    acacia_behavior_continue_event, acacia_behavior_create, acacia_behavior_destroy, acacia_behavior_force_state,
+    acacia_behavior_get_state, acacia_behavior_resume_condition, acacia_behavior_resume_task,
+    acacia_behavior_snapshot_copy, acacia_behavior_snapshot_len, acacia_behavior_swap, acacia_behavior_tick,
 };
 use acacia_scripting_core::abi::{Out, out_value};
 
@@ -138,10 +135,7 @@ fn owner_cleanup_removes_exact_instances_and_empty_component() {
     assert_eq!(survivors.len(), 1);
     drop(survivors);
 
-    assert_eq!(
-        remove_owner_instances(&mut world, second_owner).instances,
-        1
-    );
+    assert_eq!(remove_owner_instances(&mut world, second_owner).instances, 1);
     assert!(world.get_component::<BehaviorRuntimeSet>(entity).is_none());
 }
 
@@ -291,15 +285,11 @@ fn bad_buffers_name_the_argument() {
     let entity = FfiEntity(1);
     let mut handle = 0_u64;
     // SAFETY: a null graph with a length is refused before it is read.
-    let status = unsafe {
-        acacia_behavior_create(entity, 1, 1, std::ptr::null(), 4, Out::from(&mut handle))
-    };
+    let status = unsafe { acacia_behavior_create(entity, 1, 1, std::ptr::null(), 4, Out::from(&mut handle)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "graph_ptr: null pointer with length 4");
     // SAFETY: a zero length never reads the graph.
-    let status = unsafe {
-        acacia_behavior_create(entity, 1, 1, std::ptr::null(), 0, Out::from(&mut handle))
-    };
+    let status = unsafe { acacia_behavior_create(entity, 1, 1, std::ptr::null(), 0, Out::from(&mut handle)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert!(
         peek_last_error().starts_with("invalid behavior graph: "),
@@ -307,9 +297,8 @@ fn bad_buffers_name_the_argument() {
     );
 
     // SAFETY: a negative length is refused before the buffer is touched.
-    let (status, _) = out_value(|out| unsafe {
-        acacia_behavior_snapshot_copy(entity, 1, 1, 1, std::ptr::null_mut(), -1, out)
-    });
+    let (status, _) =
+        out_value(|out| unsafe { acacia_behavior_snapshot_copy(entity, 1, 1, 1, std::ptr::null_mut(), -1, out) });
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "buffer: negative length -1");
 
@@ -420,12 +409,7 @@ fn attach_script(world: &mut World) -> (Entity, FfiEntity, ScriptTypeId, u64) {
     let slot = ScriptSlot::new(GCHandle(73), ffi_entity.0, CallbackMask::ALL);
     let mut store = ManagedScriptStore::new();
     store
-        .insert(
-            entity,
-            script_type_id,
-            ManagedScriptEntry::new(slot, Vec::new()),
-            0,
-        )
+        .insert(entity, script_type_id, ManagedScriptEntry::new(slot, Vec::new()), 0)
         .expect("insert live script attachment");
     let attachment_identity = store
         .get(entity, script_type_id)
@@ -436,26 +420,12 @@ fn attach_script(world: &mut World) -> (Entity, FfiEntity, ScriptTypeId, u64) {
 }
 
 /// Creates a behavior from [`condition_graph`] on the bound world's script.
-fn create_condition_behavior(
-    entity: FfiEntity,
-    script_type_id: ScriptTypeId,
-    attachment_identity: u64,
-) -> u64 {
-    create_behavior(
-        entity,
-        script_type_id,
-        attachment_identity,
-        &condition_graph(),
-    )
+fn create_condition_behavior(entity: FfiEntity, script_type_id: ScriptTypeId, attachment_identity: u64) -> u64 {
+    create_behavior(entity, script_type_id, attachment_identity, &condition_graph())
 }
 
 /// Creates a behavior from `graph` on the bound world's script.
-fn create_behavior(
-    entity: FfiEntity,
-    script_type_id: ScriptTypeId,
-    attachment_identity: u64,
-    graph: &[u8],
-) -> u64 {
+fn create_behavior(entity: FfiEntity, script_type_id: ScriptTypeId, attachment_identity: u64, graph: &[u8]) -> u64 {
     let mut handle = 0_u64;
     assert_eq!(
         // SAFETY: `graph` is readable for its whole length.
@@ -530,22 +500,14 @@ fn call(operation: impl FnOnce(Out<'_, FfiBehaviorYield>) -> StatusCode) -> FfiB
 fn read_state(identity: (FfiEntity, u64, u64), handle: u64) -> FfiBehaviorState {
     let mut state = blank_state();
     assert_eq!(
-        acacia_behavior_get_state(
-            identity.0,
-            identity.1,
-            identity.2,
-            handle,
-            Out::from(&mut state),
-        ),
+        acacia_behavior_get_state(identity.0, identity.1, identity.2, handle, Out::from(&mut state),),
         StatusCode::Ok
     );
     state
 }
 
 fn condition_vm() -> BehaviorVm {
-    BehaviorVm::new(
-        BehaviorGraph::from_runtime_bytes(&condition_graph()).expect("compile condition graph"),
-    )
+    BehaviorVm::new(BehaviorGraph::from_runtime_bytes(&condition_graph()).expect("compile condition graph"))
 }
 
 fn condition_graph() -> Vec<u8> {

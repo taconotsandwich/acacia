@@ -46,16 +46,13 @@ impl Asset for AudioStateGroup {
 impl AudioStateGroup {
     /// Decode the binary value form and validate it.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let group: Self =
-            acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
+        let group: Self = acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
         group.validate()?;
         Ok(group)
     }
 
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
-        self.states
-            .iter()
-            .filter_map(|state| state.snapshot.as_deref())
+        self.states.iter().filter_map(|state| state.snapshot.as_deref())
     }
 
     pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
@@ -72,19 +69,14 @@ impl AudioStateGroup {
         }
         for (index, state) in self.states.iter().enumerate() {
             non_empty(&format!("states[{index}].name"), &state.name)?;
-            if self.states[..index]
-                .iter()
-                .any(|other| other.name == state.name)
-            {
+            if self.states[..index].iter().any(|other| other.name == state.name) {
                 return Err(invalid(format!(
                     "states[{index}].name: duplicate state '{}'",
                     state.name
                 )));
             }
             if state.snapshot.as_ref().is_some_and(String::is_empty) {
-                return Err(invalid(format!(
-                    "states[{index}].snapshot: must not be empty"
-                )));
+                return Err(invalid(format!("states[{index}].snapshot: must not be empty")));
             }
         }
         if !self.has_state(&self.default_state) {
@@ -95,10 +87,7 @@ impl AudioStateGroup {
         }
         nested_field("default_transition", self.default_transition.validate())?;
         for (index, transition) in self.transitions.iter().enumerate() {
-            nested_field(
-                &format!("transitions[{index}]"),
-                self.validate_transition(transition),
-            )?;
+            nested_field(&format!("transitions[{index}]"), self.validate_transition(transition))?;
             if self.transitions[..index]
                 .iter()
                 .any(|other| other.from == transition.from && other.to == transition.to)
@@ -113,10 +102,7 @@ impl AudioStateGroup {
 
     fn validate_transition(&self, transition: &AudioStateTransition) -> Result<(), AudioError> {
         if !self.has_state(&transition.from) {
-            return Err(invalid(format!(
-                "from: unknown state '{}'",
-                transition.from
-            )));
+            return Err(invalid(format!("from: unknown state '{}'", transition.from)));
         }
         if !self.has_state(&transition.to) {
             return Err(invalid(format!("to: unknown state '{}'", transition.to)));

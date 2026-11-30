@@ -22,11 +22,7 @@ use glam::{Quat, Vec3};
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-fn transform_error(
-    node_id: Uuid,
-    component: &'static str,
-    message: impl Into<String>,
-) -> NodeError {
+fn transform_error(node_id: Uuid, component: &'static str, message: impl Into<String>) -> NodeError {
     NodeError::ComponentDeserialize {
         component: component.to_string(),
         message: format!("node {node_id}: {}", message.into()),
@@ -67,10 +63,7 @@ fn normalize_rotation(node_id: Uuid, rotation: [f32; 4]) -> Result<Quat, NodeErr
 }
 
 #[cfg(feature = "dimension-3d")]
-pub fn local_transform_from_data(
-    node_id: Uuid,
-    transform: &TransformData3D,
-) -> Result<LocalTransform3D, NodeError> {
+pub fn local_transform_from_data(node_id: Uuid, transform: &TransformData3D) -> Result<LocalTransform3D, NodeError> {
     validate_finite_array(node_id, "LocalTransform3D", "position", &transform.position)?;
     validate_finite_array(node_id, "LocalTransform3D", "scale", &transform.scale)?;
     Ok(LocalTransform3D {
@@ -81,10 +74,7 @@ pub fn local_transform_from_data(
 }
 
 #[cfg(feature = "dimension-2d")]
-pub fn local_transform_2d_from_data(
-    node_id: Uuid,
-    transform: &TransformData2D,
-) -> Result<LocalTransform2D, NodeError> {
+pub fn local_transform_2d_from_data(node_id: Uuid, transform: &TransformData2D) -> Result<LocalTransform2D, NodeError> {
     validate_finite_array(node_id, "LocalTransform2D", "position", &transform.position)?;
     validate_finite_array(node_id, "LocalTransform2D", "scale", &transform.scale)?;
     if !transform.rotation.is_finite() {
@@ -146,10 +136,7 @@ pub fn validate_root_transform_2d_override(
         return Err(transform_error(
             node_id,
             "LocalTransform2D",
-            format!(
-                "root_transform.rotation must be finite, got {}",
-                transform.rotation
-            ),
+            format!("root_transform.rotation must be finite, got {}", transform.rotation),
         ));
     }
     Ok(transform)

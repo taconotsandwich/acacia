@@ -49,8 +49,7 @@ impl AssetWatcher {
     }
 
     pub(crate) fn retry_rescan(&self) {
-        *self.rescan_at.lock().expect("rescan state poisoned") =
-            Some(Instant::now() + Duration::from_millis(400));
+        *self.rescan_at.lock().expect("rescan state poisoned") = Some(Instant::now() + Duration::from_millis(400));
     }
 
     pub(crate) fn rearm(&self) -> Result<(), watch_notify::Error> {

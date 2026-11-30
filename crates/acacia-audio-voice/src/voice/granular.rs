@@ -79,19 +79,9 @@ impl GranularOptions {
             ("grains_per_second", self.grains_per_second, 0.0, 1000.0),
             ("grain_seconds", self.grain_seconds, 0.001, 10.0),
             ("duration_spread", self.duration_spread, 0.0, 1.0),
-            (
-                "position_spread_seconds",
-                self.position_spread_seconds,
-                0.0,
-                600.0,
-            ),
+            ("position_spread_seconds", self.position_spread_seconds, 0.0, 600.0),
             ("grain_pitch", self.grain_pitch, -4.0, 4.0),
-            (
-                "pitch_spread_semitones",
-                self.pitch_spread_semitones,
-                0.0,
-                48.0,
-            ),
+            ("pitch_spread_semitones", self.pitch_spread_semitones, 0.0, 48.0),
             ("pan", self.pan, -1.0, 1.0),
             ("pan_spread", self.pan_spread, 0.0, 1.0),
             ("volume", self.volume, 0.0, 4.0),
@@ -100,10 +90,7 @@ impl GranularOptions {
             ("playback_rate", self.playback_rate, -16.0, 16.0),
         ] {
             if !value.is_finite() || !(min..=max).contains(&value) {
-                return Err(invalid(
-                    name,
-                    "is outside the finite granular parameter range",
-                ));
+                return Err(invalid(name, "is outside the finite granular parameter range"));
             }
         }
         Ok(())
@@ -111,23 +98,12 @@ impl GranularOptions {
 }
 
 pub fn validate_clip(clip: &AudioClip) -> Result<&Arc<[f32]>, AudioError> {
-    if !clip.load_type_matches_data() || clip.sample_rate == 0 || !(1..=2).contains(&clip.channels)
-    {
-        return Err(invalid(
-            "granular clip",
-            "must be a buffered mono or stereo clip",
-        ));
+    if !clip.load_type_matches_data() || clip.sample_rate == 0 || !(1..=2).contains(&clip.channels) {
+        return Err(invalid("granular clip", "must be a buffered mono or stereo clip"));
     }
     match &clip.data {
-        AudioClipData::Buffer(data)
-            if !data.is_empty() && data.len() % usize::from(clip.channels) == 0 =>
-        {
-            Ok(data)
-        }
-        _ => Err(invalid(
-            "granular clip",
-            "must contain nonempty buffered PCM",
-        )),
+        AudioClipData::Buffer(data) if !data.is_empty() && data.len() % usize::from(clip.channels) == 0 => Ok(data),
+        _ => Err(invalid("granular clip", "must contain nonempty buffered PCM")),
     }
 }
 

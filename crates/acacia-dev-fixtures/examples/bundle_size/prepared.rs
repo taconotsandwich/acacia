@@ -8,8 +8,8 @@ use acacia_benchmark_support::{record_measurement, set_case};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    ENGINE_ROOT_ENV, build_project, engine_root, fixture, measurement, prepare_workdir,
-    print_measurement, scaffold_project,
+    ENGINE_ROOT_ENV, build_project, engine_root, fixture, measurement, prepare_workdir, print_measurement,
+    scaffold_project,
 };
 
 #[derive(Deserialize, Serialize)]
@@ -41,32 +41,23 @@ pub(super) fn prepare(root: &Path, destination: &Path) -> Result<(), String> {
     };
     let bytes = serde_json::to_vec(&bundle)
         .map_err(|error| format!("serialize prepared bundle {}: {error}", path.display()))?;
-    fs::write(&path, bytes)
-        .map_err(|error| format!("write prepared bundle {}: {error}", path.display()))?;
+    fs::write(&path, bytes).map_err(|error| format!("write prepared bundle {}: {error}", path.display()))?;
     Ok(())
 }
 
 pub(super) fn collect(destination: &Path) -> Result<(), String> {
     let prepared = destination.join("prepared.json");
-    let bytes = fs::read(&prepared)
-        .map_err(|error| format!("read prepared bundle {}: {error}", prepared.display()))?;
+    let bytes = fs::read(&prepared).map_err(|error| format!("read prepared bundle {}: {error}", prepared.display()))?;
     let bundle: PreparedBundle = serde_json::from_slice(&bytes)
         .map_err(|error| format!("parse prepared bundle {}: {error}", prepared.display()))?;
     let project = destination.join(bundle.project);
     let app = destination.join(bundle.app);
     let summary_path = destination.join(bundle.summary);
     if !project.is_dir() || !app.is_dir() {
-        return Err(format!(
-            "prepared bundle no longer exists: {}",
-            app.display()
-        ));
+        return Err(format!("prepared bundle no longer exists: {}", app.display()));
     }
-    let summary = fs::read_to_string(&summary_path).map_err(|error| {
-        format!(
-            "read prepared bundle summary {}: {error}",
-            summary_path.display()
-        )
-    })?;
+    let summary = fs::read_to_string(&summary_path)
+        .map_err(|error| format!("read prepared bundle summary {}: {error}", summary_path.display()))?;
     let mut lines = summary.lines();
     if lines.next() != Some("metric\tvalue") {
         return Err("prepared bundle summary must start with metric and value columns".into());
@@ -89,29 +80,22 @@ pub(super) fn collect(destination: &Path) -> Result<(), String> {
         ("shader-library-bytes", "bytes"),
         ("shader-variants", "count"),
     ] {
-        let value = values.get(name).copied().ok_or_else(|| {
-            format!(
-                "prepared bundle summary {} is missing {name}",
-                summary_path.display()
-            )
-        })?;
-        set_case(&format!(
-            "build.bundle-size.{}.{name}",
-            fixture::PROJECT_NAME
-        ));
+        let value = values
+            .get(name)
+            .copied()
+            .ok_or_else(|| format!("prepared bundle summary {} is missing {name}", summary_path.display()))?;
+        set_case(&format!("build.bundle-size.{}.{name}", fixture::PROJECT_NAME));
         record_measurement(metric, value as f64);
     }
     Ok(())
 }
 
 fn relative(destination: &Path, path: &Path) -> Result<PathBuf, String> {
-    path.strip_prefix(destination)
-        .map(Path::to_path_buf)
-        .map_err(|error| {
-            format!(
-                "retain bundle path {} under {}: {error}",
-                path.display(),
-                destination.display()
-            )
-        })
+    path.strip_prefix(destination).map(Path::to_path_buf).map_err(|error| {
+        format!(
+            "retain bundle path {} under {}: {error}",
+            path.display(),
+            destination.display()
+        )
+    })
 }

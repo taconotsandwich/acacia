@@ -170,9 +170,7 @@ fn exposure_metering_to_ffi(metering: ExposureMetering) -> FfiExposureMetering {
     }
 }
 
-fn exposure_metering_from_ffi(
-    metering: FfiExposureMetering,
-) -> Result<ExposureMetering, StatusCode> {
+fn exposure_metering_from_ffi(metering: FfiExposureMetering) -> Result<ExposureMetering, StatusCode> {
     match metering {
         FfiExposureMetering::AVERAGE => Ok(ExposureMetering::Average),
         FfiExposureMetering::CENTER_WEIGHTED => Ok(ExposureMetering::CenterWeighted),
@@ -221,9 +219,7 @@ fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
-fn render_type_from_ffi(
-    render_type: FfiCameraRenderType,
-) -> Result<acacia_render::CameraRenderType, StatusCode> {
+fn render_type_from_ffi(render_type: FfiCameraRenderType) -> Result<acacia_render::CameraRenderType, StatusCode> {
     match render_type {
         FfiCameraRenderType::BASE => Ok(acacia_render::CameraRenderType::Base),
         FfiCameraRenderType::OVERLAY => Ok(acacia_render::CameraRenderType::Overlay),
@@ -240,9 +236,7 @@ fn clear_mode_to_ffi(mode: acacia_render::CameraClearMode) -> FfiCameraClearMode
     }
 }
 
-fn clear_mode_from_ffi(
-    mode: FfiCameraClearMode,
-) -> Result<acacia_render::CameraClearMode, StatusCode> {
+fn clear_mode_from_ffi(mode: FfiCameraClearMode) -> Result<acacia_render::CameraClearMode, StatusCode> {
     match mode {
         FfiCameraClearMode::SKY => Ok(acacia_render::CameraClearMode::Sky),
         FfiCameraClearMode::SOLID_COLOR => Ok(acacia_render::CameraClearMode::SolidColor),
@@ -252,9 +246,7 @@ fn clear_mode_from_ffi(
     }
 }
 
-fn projection_type_from_ffi(
-    projection_type: FfiProjectionType,
-) -> Result<FfiProjectionType, StatusCode> {
+fn projection_type_from_ffi(projection_type: FfiProjectionType) -> Result<FfiProjectionType, StatusCode> {
     match projection_type {
         FfiProjectionType::PERSPECTIVE => Ok(FfiProjectionType::PERSPECTIVE),
         FfiProjectionType::ORTHOGRAPHIC => Ok(FfiProjectionType::ORTHOGRAPHIC),
@@ -324,15 +316,7 @@ impl From<acacia_render3d::Camera3D> for FfiCamera3D {
                 aspect,
                 near,
                 far,
-            } => ffi_camera_from_parts(
-                &cam,
-                fov_y,
-                aspect,
-                20.0,
-                near,
-                far,
-                FfiProjectionType::PERSPECTIVE,
-            ),
+            } => ffi_camera_from_parts(&cam, fov_y, aspect, 20.0, near, far, FfiProjectionType::PERSPECTIVE),
             acacia_render3d::Projection::Orthographic {
                 left,
                 right,
@@ -391,11 +375,10 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
     let projection_type = projection_type_from_ffi(ffi.projection_type)?;
     let clear_mode = clear_mode_from_ffi(ffi.clear_mode)?;
     let render_type = render_type_from_ffi(ffi.render_type)?;
-    let environment_effects =
-        match acacia_render::EnvironmentEffects::from_bits(ffi.environment_effects) {
-            Some(effects) => effects,
-            None => return invalid_camera("invalid environment effects"),
-        };
+    let environment_effects = match acacia_render::EnvironmentEffects::from_bits(ffi.environment_effects) {
+        Some(effects) => effects,
+        None => return invalid_camera("invalid environment effects"),
+    };
     let exposure = exposure_from_ffi(&ffi)?;
     let lens = lens_from_ffi(&ffi)?;
     let Some(effects) = acacia_render3d::CameraEffects::from_bits(ffi.effects) else {
@@ -474,9 +457,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         culling_mask: ffi.culling_mask,
         zone_layers: ffi.zone_layers,
         target_texture: ffi.target_texture,
-        renderer: acacia_render::Renderer3DId(acacia_core::AssetId::from_uuid(
-            uuid::Uuid::from_bytes(ffi.renderer_id),
-        )),
+        renderer: acacia_render::Renderer3DId(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.renderer_id))),
     })
 }
 
@@ -500,8 +481,7 @@ pub use overlays::{
 
 mod screen;
 pub use screen::{
-    acacia_camera3d_screen_point_to_ray, acacia_camera3d_screen_to_world,
-    acacia_camera3d_world_to_screen,
+    acacia_camera3d_screen_point_to_ray, acacia_camera3d_screen_to_world, acacia_camera3d_world_to_screen,
 };
 
 #[cfg(test)]

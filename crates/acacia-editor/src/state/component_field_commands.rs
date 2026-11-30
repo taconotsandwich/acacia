@@ -8,8 +8,8 @@ use super::component_tables::ensure_component_table;
 use super::console::ConsoleEntry;
 use super::field_hints::clamp_to_range;
 use super::field_path::{
-    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path,
-    resolve_leaf_type, set_field_path_value,
+    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
+    set_field_path_value,
 };
 use super::field_values::{invalid_component_input, parse_component_field_value};
 use super::{EditorState, EditorStateError};
@@ -71,9 +71,8 @@ impl EditorState {
         build: impl FnOnce(&FieldType) -> Result<acacia_binary::Value, EditorStateError>,
     ) -> Result<(), EditorStateError> {
         let value = text.unwrap_or_default();
-        let segments = parse_field_path(field).ok_or_else(|| {
-            invalid_component_input(component, field, value, "malformed field path")
-        })?;
+        let segments = parse_field_path(field)
+            .ok_or_else(|| invalid_component_input(component, field, value, "malformed field path"))?;
         let nested = segments.len() > 1;
         let FieldPathSeg::Key(root_field) = segments[0].clone() else {
             return Err(invalid_component_input(
@@ -238,13 +237,7 @@ impl EditorState {
         };
 
         if element_ty.contains_reference() {
-            return self.mutate_node_component_reference_collection(
-                node_id,
-                component,
-                path,
-                &element_ty,
-                op,
-            );
+            return self.mutate_node_component_reference_collection(node_id, component, path, &element_ty, op);
         }
         if self.expansion.contains_key(node_id) {
             return Err(invalid_component_input(

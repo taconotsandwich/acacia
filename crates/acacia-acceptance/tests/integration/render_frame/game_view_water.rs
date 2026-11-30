@@ -8,9 +8,7 @@ use acacia_node::NodeFile;
 
 use super::game_view::Parity;
 use super::one_render_at_a_time;
-use super::player_parity::{
-    ImportedAsset, WIDTH, assert_same_frame, source_path, stage_project_with,
-};
+use super::player_parity::{ImportedAsset, WIDTH, assert_same_frame, source_path, stage_project_with};
 
 /// The packages a 3D world with water renders with, in a window as the Game
 /// View is.
@@ -100,32 +98,27 @@ fn the_game_view_in_play_shows_the_water_the_built_player_draws() {
     let assets = sources
         .iter()
         .map(|(id, type_name, source)| {
-            let table: acacia_binary::Table =
-                toml::from_str(source).expect("authored water renderer");
+            let table: acacia_binary::Table = toml::from_str(source).expect("authored water renderer");
             ImportedAsset {
                 id: id.parse().expect("water renderer asset id"),
                 type_name,
-                bytes: acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table))
-                    .unwrap(),
+                bytes: acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table)).unwrap(),
             }
         })
         .collect();
     let (project, assets) = stage_project_with(temp.path(), PACKAGES, assets);
     std::fs::create_dir_all(project.join("assets")).expect("water renderer sources");
     for (id, _, source) in sources {
-        let asset = assets
-            .iter()
-            .find(|asset| asset.id == id.parse().unwrap())
-            .unwrap();
-        std::fs::write(project.join(source_path(asset)), source)
-            .expect("write water renderer source");
+        let asset = assets.iter().find(|asset| asset.id == id.parse().unwrap()).unwrap();
+        std::fs::write(project.join(source_path(asset)), source).expect("write water renderer source");
     }
     let settings = project.join("settings/project");
     std::fs::create_dir_all(&settings).expect("water renderer settings");
     std::fs::write(
         settings.join("render_pipeline.acaciadata"),
         "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"00000000-0000-0000-0000-0000000000db\"\n",
-    ).expect("write default water renderer");
+    )
+    .expect("write default water renderer");
     let staged = (project, assets);
     let config = super::graphics_config();
     let Some(gpu) = gpu_or_skip(GpuDevice::new_with_config(&config)) else {
@@ -137,11 +130,7 @@ fn the_game_view_in_play_shows_the_water_the_built_player_draws() {
 
     let shown = parity.play_in_editor(|_, _, shown| shown);
 
-    assert_same_frame(
-        "the Game View's capture of the water",
-        &shown,
-        &parity.rendered,
-    );
+    assert_same_frame("the Game View's capture of the water", &shown, &parity.rendered);
 }
 
 /// Whether the top row is the camera's clear colour, above the horizon, and

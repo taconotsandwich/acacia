@@ -54,9 +54,7 @@ pub(super) fn group_page(text: &'static str) -> Documents {
         .unwrap();
     assert_eq!(opened, Ok(true));
     run_until_idle(&mut editor.app);
-    editor.settle("the group's states show", |editor| {
-        !editor.shown(STATES).is_empty()
-    });
+    editor.settle("the group's states show", |editor| !editor.shown(STATES).is_empty());
     editor
 }
 
@@ -64,18 +62,10 @@ pub(super) fn add_state(editor: &mut Documents, name: &str) {
     editor.type_into(STATE, name);
     editor.click(ADD);
     let shown = format!("{name}: ");
-    editor.settle(&format!("{name} shows"), |editor| {
-        editor.shown(STATES).contains(&shown)
-    });
+    editor.settle(&format!("{name} shows"), |editor| editor.shown(STATES).contains(&shown));
 }
 
-pub(super) fn set_transition(
-    editor: &mut Documents,
-    from: &str,
-    to: &str,
-    seconds: &str,
-    shape: &str,
-) {
+pub(super) fn set_transition(editor: &mut Documents, from: &str, to: &str, seconds: &str, shape: &str) {
     editor.type_into(FROM, from);
     editor.type_into(TO, to);
     editor.type_into(SECONDS, seconds);
@@ -122,11 +112,7 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
         editor.shown(STATES).contains("calm (default)")
     });
     assert!(editor.disk(GROUP_PATH).contains("default_state = \"calm\""));
-    assert!(
-        editor
-            .shown(TRANSITIONS)
-            .contains("calm to panic: 0.5 s ease_in")
-    );
+    assert!(editor.shown(TRANSITIONS).contains("calm to panic: 0.5 s ease_in"));
     editor.click(REDO);
     editor.settle("the default is back", |editor| {
         editor.shown(STATES).contains("alert (default)")
@@ -150,9 +136,7 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     editor.type_into(STATE, "panic");
     editor.click(CLEAR_MAP);
     editor.settle("the map clears", |editor| {
-        editor
-            .shown(STATES)
-            .contains("panic: leaves the mix as authored")
+        editor.shown(STATES).contains("panic: leaves the mix as authored")
     });
     editor.type_into(FROM, "calm");
     editor.type_into(TO, "panic");
@@ -163,8 +147,7 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     editor.click(UNDO);
     editor.click(UNDO);
     editor.settle("both are undone", |editor| {
-        editor.shown(STATES).contains("panic: holds")
-            && editor.shown(TRANSITIONS).contains("calm to panic: 0.5 s")
+        editor.shown(STATES).contains("panic: holds") && editor.shown(TRANSITIONS).contains("calm to panic: 0.5 s")
     });
     assert_eq!(editor.disk(GROUP_PATH), written);
     editor.stop();

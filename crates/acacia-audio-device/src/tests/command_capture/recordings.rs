@@ -43,11 +43,7 @@ fn start(run: &mut Run, frames: u32) -> AudioRecording {
         .unwrap()
 }
 
-fn replay_finished(
-    log: AudioCommandCaptureLog,
-    expected: &[f32],
-    chunk: usize,
-) -> (AudioCommandReplay, Vec<u64>) {
+fn replay_finished(log: AudioCommandCaptureLog, expected: &[f32], chunk: usize) -> (AudioCommandReplay, Vec<u64>) {
     assert_eq!(log.status.unavailable, 0);
     assert_eq!(log.status.missed_input_observations, 0);
     let ids = log
@@ -56,16 +52,10 @@ fn replay_finished(
         .unwrap()
         .analyzers()
         .map(|analyzer| analyzer.id)
-        .chain(
-            log.commands
-                .iter()
-                .filter_map(|record| match &record.command {
-                    RecordedAudioCommand::Analyzer { command } => {
-                        command.analyzer.as_ref().map(|analyzer| analyzer.id)
-                    }
-                    _ => None,
-                }),
-        )
+        .chain(log.commands.iter().filter_map(|record| match &record.command {
+            RecordedAudioCommand::Analyzer { command } => command.analyzer.as_ref().map(|analyzer| analyzer.id),
+            _ => None,
+        }))
         .collect::<Vec<_>>();
     let encoded = serde_json::to_vec(&log).unwrap();
     let mut replay = AudioCommandReplay::new(
@@ -201,13 +191,11 @@ fn command_capture_validates_recording_recipes_and_write_observations() {
     for fault in 0..5 {
         let mut malformed = log.clone();
         if fault < 2 {
-            let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[1].command
-            else {
+            let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[1].command else {
                 panic!()
             };
-            let RecordedAnalyzerDefinition::Recording {
-                options, layout, ..
-            } = &mut command.analyzer.as_mut().unwrap().definition
+            let RecordedAnalyzerDefinition::Recording { options, layout, .. } =
+                &mut command.analyzer.as_mut().unwrap().definition
             else {
                 panic!()
             };
@@ -217,9 +205,7 @@ fn command_capture_validates_recording_recipes_and_write_observations() {
                 *layout = SpeakerLayout::mono();
             }
         } else {
-            let RecordedAnalyzerEvent::ClipWrite(write) =
-                &mut malformed.analyzer_observations[write].event
-            else {
+            let RecordedAnalyzerEvent::ClipWrite(write) = &mut malformed.analyzer_observations[write].event else {
                 panic!()
             };
             match fault {
@@ -246,9 +232,7 @@ fn command_capture_validates_recording_recipes_and_write_observations() {
                     .push(malformed.analyzer_observations[write]);
             }
             2 | 3 => {
-                let RecordedAnalyzerEvent::ClipWrite(write) =
-                    &mut malformed.analyzer_observations[write].event
-                else {
+                let RecordedAnalyzerEvent::ClipWrite(write) = &mut malformed.analyzer_observations[write].event else {
                     panic!()
                 };
                 if fault == 2 {
@@ -259,8 +243,7 @@ fn command_capture_validates_recording_recipes_and_write_observations() {
             }
             _ => unreachable!(),
         }
-        let mut replay =
-            AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let mut replay = AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
         assert!(replay.render(&mut [0.0; 256]).is_err(), "fault {fault}");
         assert!(replay.render(&mut [0.0; 2]).is_err());
         assert!(replay.take_recording(1).is_err());
@@ -344,23 +327,11 @@ fn command_capture_checkpoint_preserves_recording_progress_and_exports_only_inte
         capture.stop();
         let log = capture.snapshot();
         assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
-        let id = log
-            .checkpoint
-            .as_ref()
-            .unwrap()
-            .analyzers()
-            .next()
-            .unwrap()
-            .id;
-        let initial =
-            AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default())
-                .unwrap();
+        let id = log.checkpoint.as_ref().unwrap().analyzers().next().unwrap().id;
+        let initial = AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
         assert_eq!(
             initial.recording_status(id),
-            Some(AudioRecordingStatus {
-                frames: 0,
-                ..before
-            })
+            Some(AudioRecordingStatus { frames: 0, ..before })
         );
         for chunk in [1, 257] {
             let (mut replay, ids) = replay_finished(log.clone(), &run.samples, chunk);
@@ -427,10 +398,7 @@ fn command_capture_checkpoint_restores_recording_discontinuities_and_pending_res
         let (mut replay, ids) = replay_finished(log, &run.samples, 17);
         assert_eq!(
             replay.recording_status(ids[0]),
-            Some(AudioRecordingStatus {
-                frames: 102,
-                ..after
-            })
+            Some(AudioRecordingStatus { frames: 102, ..after })
         );
         assert!(after.discontinuities >= before.discontinuities);
         assert_eq!(after.dropped_frames, 13);
@@ -457,7 +425,6 @@ fn command_capture_checkpoint_enforces_the_recordings_remaining_frame_budget() {
         .unwrap();
     assert!(write.accepted < write.frames);
     write.accepted += 1;
-    let mut replay =
-        AudioCommandReplay::new(log, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut replay = AudioCommandReplay::new(log, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert!(replay.render(&mut [0.0; 512]).is_err());
 }

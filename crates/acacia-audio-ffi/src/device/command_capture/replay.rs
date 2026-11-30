@@ -5,9 +5,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
 
-use super::{
-    Registry, entry_storage, get, insert, logs::LOGS, release, status_from_audio_error, value,
-};
+use super::{Registry, entry_storage, get, insert, logs::LOGS, release, status_from_audio_error, value};
 use acacia_audio_device::{AudioCommandCaptureLog, AudioCommandReplay};
 
 static REPLAYS: Registry<Mutex<AudioCommandReplay>> = OnceLock::new();
@@ -17,9 +15,7 @@ pub(super) fn with_replay<T>(
     operation: impl FnOnce(&mut AudioCommandReplay) -> Result<T, acacia_audio_core::AudioError>,
 ) -> Result<T, StatusCode> {
     let replay = get(&REPLAYS, handle)?;
-    let mut replay = replay
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut replay = replay.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     operation(&mut replay).map_err(status_from_audio_error)
 }
 
@@ -27,21 +23,16 @@ pub(super) fn with_replay<T>(
 /// playback assets and a world are not required. Incomplete logs are rejected.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_command_replay_create(
-    memory: u64,
-    log: u64,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_command_replay_create(memory: u64, log: u64, out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
     };
     let result = crate::device::memory::resolve(memory).and_then(|memory| {
         let bytes = get(&LOGS, log)?;
-        let storage =
-            entry_storage::<Mutex<AudioCommandReplay>>(&memory).map_err(status_from_audio_error)?;
-        let log: AudioCommandCaptureLog = serde_json::from_slice(bytes.as_slice())
-            .map_err(|error| value::invalid(&error.to_string()))?;
+        let storage = entry_storage::<Mutex<AudioCommandReplay>>(&memory).map_err(status_from_audio_error)?;
+        let log: AudioCommandCaptureLog =
+            serde_json::from_slice(bytes.as_slice()).map_err(|error| value::invalid(&error.to_string()))?;
         let replay = AudioCommandReplay::new(log, &memory).map_err(status_from_audio_error)?;
         Ok(insert(&REPLAYS, Mutex::new(replay), storage))
     });
@@ -91,9 +82,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_render(
     if frames.is_null() {
         return report("frames", ArgError::Null { len: None });
     }
-    let result = with_replay(handle, |replay| {
-        replay.render(output).map(|count| count as u32)
-    });
+    let result = with_replay(handle, |replay| replay.render(output).map(|count| count as u32));
     value::write(frames, result)
 }
 

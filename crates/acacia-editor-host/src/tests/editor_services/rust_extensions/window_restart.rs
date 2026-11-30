@@ -4,8 +4,7 @@ use acacia_paths::AcaciaPaths;
 
 fn services(fixture: &Fixture, paths: &AcaciaPaths) -> std::rc::Rc<EditorServices> {
     let services = fixture.services();
-    *services.dock().borrow_mut() =
-        acacia_editor::dock::controller::DockState::with_paths(paths.clone());
+    *services.dock().borrow_mut() = acacia_editor::dock::controller::DockState::with_paths(paths.clone());
     services
 }
 
@@ -23,21 +22,14 @@ fn restart(placement: bool) {
     let fixture = Fixture::new();
     windows::source(&fixture, "first");
     fixture.build();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
     let first = services(&fixture, &paths);
     first.initialize_extensions(true).unwrap();
-    first
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("fixture.window");
+    first.dock().borrow_mut().open_or_select_panel("fixture.window");
     first.sync_extension_windows();
-    first
-        .execute_extension_command("menu:Fixture/New Window")
-        .unwrap();
+    first.execute_extension_command("menu:Fixture/New Window").unwrap();
     let extra = first
         .extension_window_ids()
         .into_iter()
@@ -62,20 +54,13 @@ fn restart(placement: bool) {
     first.dock().borrow().save().unwrap();
     first.shutdown_with_host();
     drop(first);
-    let location = crate::managed_editor::EditorWindowStateLocation::for_project(
-        &paths,
-        fixture.project.path(),
-    )
-    .unwrap();
+    let location =
+        crate::managed_editor::EditorWindowStateLocation::for_project(&paths, fixture.project.path()).unwrap();
     assert!(
         std::path::Path::new(&location.file).is_file(),
         "Rust windows were not persisted"
     );
-    std::fs::write(
-        fixture.project.path().join("window-control"),
-        "startup-open",
-    )
-    .unwrap();
+    std::fs::write(fixture.project.path().join("window-control"), "startup-open").unwrap();
     let start = fixture.calls().len();
     let second = services(&fixture, &paths);
     second.initialize_extensions(true).unwrap();
@@ -86,10 +71,7 @@ fn restart(placement: bool) {
         assert!(second.dock().borrow().is_floating(&extra));
         assert!(second.extension_window_content(&extra).is_some());
     } else {
-        let initialized = restarted
-            .iter()
-            .position(|call| call == "first:initialized")
-            .unwrap();
+        let initialized = restarted.iter().position(|call| call == "first:initialized").unwrap();
         let enabled = restarted
             .iter()
             .position(|call| call == "first:window.enable:1")
@@ -108,18 +90,10 @@ fn corrupt_or_unsupported_rust_window_state_is_dropped_once_with_one_console_rep
     fixture.build();
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
-    let location = crate::managed_editor::EditorWindowStateLocation::for_project(
-        &paths,
-        fixture.project.path(),
-    )
-    .unwrap();
+    let location =
+        crate::managed_editor::EditorWindowStateLocation::for_project(&paths, fixture.project.path()).unwrap();
     let file = std::path::Path::new(&location.file);
-    crate::managed_editor::write_rust_window_state(
-        &location,
-        "Rust",
-        &serde_json::json!({"windows": []}),
-    )
-    .unwrap();
+    crate::managed_editor::write_rust_window_state(&location, "Rust", &serde_json::json!({"windows": []})).unwrap();
     let mut unsupported_version = std::fs::read(file).unwrap();
     unsupported_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
     // The last pass keeps the file the previous session saved over the
@@ -160,24 +134,18 @@ fn mixed_providers_report_a_bad_shared_state_file_only_once() {
     let fixture = Fixture::new();
     windows::source(&fixture, "first");
     fixture.build();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
-    let location = crate::managed_editor::EditorWindowStateLocation::for_project(
-        &paths,
-        fixture.project.path(),
-    )
-    .unwrap();
+    let location =
+        crate::managed_editor::EditorWindowStateLocation::for_project(&paths, fixture.project.path()).unwrap();
     let file = std::path::Path::new(&location.file);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(file, b"corrupt").unwrap();
     let session = services(&fixture, &paths);
     let (sender, receiver) = acacia_console::LogCollector::channel();
     let mut logs = crate::logs::LogService::new(receiver);
-    let subscriber =
-        tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+    let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
     let _subscriber = tracing::subscriber::set_default(subscriber);
     session.initialize_extensions(true).unwrap();
     logs.drain_into(&mut session.session().borrow_mut(), 1024);

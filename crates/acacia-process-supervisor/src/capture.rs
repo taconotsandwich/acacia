@@ -84,20 +84,18 @@ impl BoundedPipeCapture {
     }
 
     pub fn attach(child: &mut Child, description: &str) -> Result<Self, String> {
-        let stdout = child.stdout.take().ok_or_else(|| {
-            format!("{description}: child stdout pipe was not available after spawn")
-        })?;
-        let stderr = child.stderr.take().ok_or_else(|| {
-            format!("{description}: child stderr pipe was not available after spawn")
-        })?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| format!("{description}: child stdout pipe was not available after spawn"))?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| format!("{description}: child stderr pipe was not available after spawn"))?;
         Self::from_pipes(stdout, stderr, description)
     }
 
-    pub fn from_pipes(
-        stdout: ChildStdout,
-        stderr: ChildStderr,
-        description: &str,
-    ) -> Result<Self, String> {
+    pub fn from_pipes(stdout: ChildStdout, stderr: ChildStderr, description: &str) -> Result<Self, String> {
         let (sender, receiver) = mpsc::channel();
         let stdout_sender = sender.clone();
         let stdout_reader = thread::Builder::new()
@@ -122,9 +120,7 @@ impl BoundedPipeCapture {
             Ok(reader) => reader,
             Err(error) => {
                 drop(stdout_reader);
-                return Err(format!(
-                    "{description}: start stderr capture reader: {error}"
-                ));
+                return Err(format!("{description}: start stderr capture reader: {error}"));
             }
         };
         Ok(Self {
@@ -149,10 +145,7 @@ impl BoundedPipeCapture {
             if now >= deadline {
                 break;
             }
-            match self
-                .receiver
-                .recv_timeout(deadline.saturating_duration_since(now))
-            {
+            match self.receiver.recv_timeout(deadline.saturating_duration_since(now)) {
                 Ok(event) => self.record(event),
                 Err(RecvTimeoutError::Timeout) => break,
                 Err(RecvTimeoutError::Disconnected) => self.channel_disconnected = true,
@@ -163,9 +156,7 @@ impl BoundedPipeCapture {
         let mut reader_failures = Vec::new();
         for reader in std::mem::take(&mut self.readers) {
             if (capture_complete || reader.is_finished()) && reader.join().is_err() {
-                reader_failures.push(format!(
-                    "{description}: child output capture reader panicked"
-                ));
+                reader_failures.push(format!("{description}: child output capture reader panicked"));
             }
         }
 
@@ -193,14 +184,10 @@ impl BoundedPipeCapture {
             .take()
             .unwrap_or_else(|| StreamCapture::failed(Vec::new(), "capture did not complete"));
         if let Some(failure) = stdout.failure {
-            failures.push(format!(
-                "{description}: child stdout capture failed: {failure}"
-            ));
+            failures.push(format!("{description}: child stdout capture failed: {failure}"));
         }
         if let Some(failure) = stderr.failure {
-            failures.push(format!(
-                "{description}: child stderr capture failed: {failure}"
-            ));
+            failures.push(format!("{description}: child stderr capture failed: {failure}"));
         }
         if stdout.overflowed {
             failures.push(capture_limit_detail(description, CaptureStream::Stdout));

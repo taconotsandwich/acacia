@@ -186,8 +186,7 @@ pub(super) fn reflect_module(
             EntryPointStage::Compute,
         ] {
             let used = module.entry_points.iter().enumerate().any(|(index, ep)| {
-                entry_point_stage(ep.stage) == Ok(stage)
-                    && !info.get_entry_point(index)[handle].is_empty()
+                entry_point_stage(ep.stage) == Ok(stage) && !info.get_entry_point(index)[handle].is_empty()
             });
             if used {
                 visibility.push(stage);
@@ -200,10 +199,7 @@ pub(super) fn reflect_module(
                     naga::ArraySize::Constant(n) => BindingArraySize::Fixed(n.get()),
                     naga::ArraySize::Dynamic => BindingArraySize::Dynamic,
                     naga::ArraySize::Pending(_) => {
-                        return Err(binding_error(
-                            res,
-                            "binding_array size is an unresolved override",
-                        ));
+                        return Err(binding_error(res, "binding_array size is an unresolved override"));
                     }
                 };
                 (Some(count), &module.types[*base].inner)
@@ -211,8 +207,7 @@ pub(super) fn reflect_module(
             inner => (None, inner),
         };
 
-        let ty = classify_binding(module, var, ty_inner)
-            .map_err(|message| binding_error(res, &message))?;
+        let ty = classify_binding(module, var, ty_inner).map_err(|message| binding_error(res, &message))?;
 
         groups.entry(res.group).or_default().push(ReflectedBinding {
             binding: res.binding,
@@ -260,11 +255,7 @@ fn classify_binding(
     inner: &naga::TypeInner,
 ) -> Result<BindingType, String> {
     match *inner {
-        naga::TypeInner::Image {
-            dim,
-            arrayed,
-            class,
-        } => {
+        naga::TypeInner::Image { dim, arrayed, class } => {
             let view_dimension = view_dimension(dim, arrayed)?;
             match class {
                 naga::ImageClass::Sampled { kind, multi } => Ok(BindingType::SampledTexture {
@@ -282,10 +273,9 @@ fn classify_binding(
                     access: storage_access(access)?,
                     view_dimension,
                 }),
-                naga::ImageClass::External => Err(
-                    "unsupported external texture: the engine corpus never authors texture_external"
-                        .to_string(),
-                ),
+                naga::ImageClass::External => {
+                    Err("unsupported external texture: the engine corpus never authors texture_external".to_string())
+                }
             }
         }
         naga::TypeInner::Sampler { comparison } => Ok(BindingType::Sampler { comparison }),
@@ -297,9 +287,7 @@ fn classify_binding(
                 read_only: !access.contains(naga::StorageAccess::STORE),
                 min_binding_size: data.try_size(module.to_ctx()).map(u64::from),
             }),
-            ref space => Err(format!(
-                "unsupported binding: type {data:?} in address space {space:?}"
-            )),
+            ref space => Err(format!("unsupported binding: type {data:?} in address space {space:?}")),
         },
     }
 }
@@ -313,10 +301,7 @@ fn sample_type(kind: naga::ScalarKind) -> Result<TextureSampleType, String> {
     }
 }
 
-fn view_dimension(
-    dim: naga::ImageDimension,
-    arrayed: bool,
-) -> Result<TextureViewDimension, String> {
+fn view_dimension(dim: naga::ImageDimension, arrayed: bool) -> Result<TextureViewDimension, String> {
     match (dim, arrayed) {
         (naga::ImageDimension::D1, false) => Ok(TextureViewDimension::D1),
         (naga::ImageDimension::D2, false) => Ok(TextureViewDimension::D2),

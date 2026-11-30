@@ -11,10 +11,7 @@ fn the_baked_editor_library_holds_every_backend_the_editor_can_open() {
     let library = editor_shader_library();
 
     assert!(!library.is_empty(), "the editor bakes its shaders");
-    for (name, id) in [
-        (native.name.as_str(), native.id),
-        ("wgpu", acacia_gpu::BackendId::WGPU),
-    ] {
+    for (name, id) in [(native.name.as_str(), native.id), ("wgpu", acacia_gpu::BackendId::WGPU)] {
         let missing: Vec<_> = library
             .iter()
             .filter(|(_, package)| package.artifact(id).is_none())

@@ -197,11 +197,7 @@ fn a_layer_rate_target_moves_only_its_layer() {
     tone(&mut h, "a", 480_000, A);
     tone(&mut h, "b", 4_800, B);
     let mut event = blend(0.0, vec![plain("a"), plain("b")]);
-    event.automation = vec![curve(
-        AutomationTarget::LayerPlaybackRate { layer: 1 },
-        1.0,
-        2.0,
-    )];
+    event.automation = vec![curve(AutomationTarget::LayerPlaybackRate { layer: 1 }, 1.0, 2.0)];
     let id = begin(&mut h, event);
     h.tick();
     assert_eq!(rates(&h, id), [1.0, 1.0]);
@@ -221,11 +217,7 @@ fn a_layer_rate_target_applies_from_the_first_sample() {
     tone(&mut h, "a", 480_000, A);
     tone(&mut h, "b", 4_800, B);
     let mut event = blend(1.0, vec![plain("a"), plain("b")]);
-    event.automation = vec![curve(
-        AutomationTarget::LayerPlaybackRate { layer: 1 },
-        1.0,
-        2.0,
-    )];
+    event.automation = vec![curve(AutomationTarget::LayerPlaybackRate { layer: 1 }, 1.0, 2.0)];
     let id = begin(&mut h, event);
     h.tick();
     assert_eq!(rates(&h, id), [1.0, 2.0]);
@@ -279,11 +271,7 @@ fn an_event_layer_takes_its_gain_and_rate_through_its_controls() {
             ..Default::default()
         }],
     );
-    event.automation = vec![curve(
-        AutomationTarget::LayerPlaybackRate { layer: 0 },
-        1.0,
-        2.0,
-    )];
+    event.automation = vec![curve(AutomationTarget::LayerPlaybackRate { layer: 0 }, 1.0, 2.0)];
     let id = begin(&mut h, event);
     h.tick();
     level(&h.render(64), 0.25 * A);
@@ -403,8 +391,7 @@ fn a_moving_blend_ticks_as_cheaply_as_a_nested_parent() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut h = Harness::new(256);
     leaf(&mut h, "x", C);

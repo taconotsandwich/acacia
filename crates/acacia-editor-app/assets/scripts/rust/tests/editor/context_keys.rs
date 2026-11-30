@@ -39,11 +39,7 @@ fn a_context_menu_takes_the_keys_of_a_menu_bar_menu() {
     );
     key(&mut app, "ArrowDown");
     assert!(current(&app, entity, "hierarchy-menu", "hierarchy-create"));
-    for expected in [
-        "hierarchy-component",
-        "hierarchy-rename",
-        "hierarchy-duplicate",
-    ] {
+    for expected in ["hierarchy-component", "hierarchy-rename", "hierarchy-duplicate"] {
         key(&mut app, "ArrowDown");
         assert!(
             current(&app, entity, "hierarchy-menu", expected),
@@ -57,10 +53,7 @@ fn a_context_menu_takes_the_keys_of_a_menu_bar_menu() {
 
     hierarchy::context(&mut app, entity, &first);
     key(&mut app, "ArrowLeft");
-    assert!(
-        hierarchy::menu_open(&app, entity),
-        "Left leaves a top menu open"
-    );
+    assert!(hierarchy::menu_open(&app, entity), "Left leaves a top menu open");
     key(&mut app, "Escape");
     assert!(!hierarchy::menu_open(&app, entity));
     app.shutdown().unwrap();
@@ -74,12 +67,7 @@ fn right_and_left_open_and_close_a_context_submenu() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     asset_actions::context(&mut app, entity, None);
     key(&mut app, "ArrowUp");
-    assert!(current(
-        &app,
-        entity,
-        "asset-context",
-        "submenu:asset-context-view"
-    ));
+    assert!(current(&app, entity, "asset-context", "submenu:asset-context-view"));
     key(&mut app, "ArrowRight");
     assert!(is_open(&app, entity, "asset-context-view"));
     key(&mut app, "ArrowLeft");
@@ -91,15 +79,7 @@ fn right_and_left_open_and_close_a_context_submenu() {
     assert!(current(&app, entity, "asset-context-view", "asset-list"));
     key(&mut app, "Enter");
     assert!(!is_open(&app, entity, "asset-context"));
-    assert!(
-        thread
-            .handle()
-            .read()
-            .snapshot
-            .presentation
-            .assets
-            .is_list()
-    );
+    assert!(thread.handle().read().snapshot.presentation.assets.is_list());
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -175,12 +155,7 @@ fn a_pointer_move_after_a_key_highlights_the_item_under_the_pointer() {
     hover(&mut app, rename);
     assert!(current(&app, entity, "hierarchy-menu", "hierarchy-rename"));
     key(&mut app, "ArrowDown");
-    assert!(current(
-        &app,
-        entity,
-        "hierarchy-menu",
-        "hierarchy-duplicate"
-    ));
+    assert!(current(&app, entity, "hierarchy-menu", "hierarchy-duplicate"));
     hover(&mut app, [rename[0] + 3.0, rename[1]]);
     assert!(current(&app, entity, "hierarchy-menu", "hierarchy-rename"));
     key(&mut app, "Escape");

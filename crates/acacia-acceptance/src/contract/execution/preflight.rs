@@ -6,8 +6,7 @@ use super::RunnerCapability;
 use crate::contract::ScenarioCapability;
 
 pub(crate) use lease::{
-    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, TargetDeviceOwner,
-    WebToolchainOwner,
+    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, TargetDeviceOwner, WebToolchainOwner,
 };
 pub use lease::{
     COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CapabilityProbeFacts, CapabilityProbeLease,
@@ -38,10 +37,7 @@ pub struct CapabilityProbeRegistry {
 
 impl CapabilityProbeRegistry {
     pub fn register_available(&mut self, lease: CapabilityProbeLease) -> Result<(), String> {
-        self.insert(
-            lease.capability(),
-            RegisteredCapabilityProbe::Available(lease),
-        )
+        self.insert(lease.capability(), RegisteredCapabilityProbe::Available(lease))
     }
 
     pub fn register_unavailable(
@@ -51,10 +47,7 @@ impl CapabilityProbeRegistry {
         reason: impl Into<String>,
     ) -> Result<(), String> {
         let (probe_id, reason) = validated_probe_issue(probe_id, reason)?;
-        self.insert(
-            capability,
-            RegisteredCapabilityProbe::Unavailable { probe_id, reason },
-        )
+        self.insert(capability, RegisteredCapabilityProbe::Unavailable { probe_id, reason })
     }
 
     pub fn register_failed(
@@ -64,10 +57,7 @@ impl CapabilityProbeRegistry {
         reason: impl Into<String>,
     ) -> Result<(), String> {
         let (probe_id, reason) = validated_probe_issue(probe_id, reason)?;
-        self.insert(
-            capability,
-            RegisteredCapabilityProbe::Failed { probe_id, reason },
-        )
+        self.insert(capability, RegisteredCapabilityProbe::Failed { probe_id, reason })
     }
 
     pub fn register_insufficient_guarantee(
@@ -78,9 +68,7 @@ impl CapabilityProbeRegistry {
         let probe_id = validated_probe_id(probe_id)?;
         facts.validate()?;
         if facts.observed().is_some() {
-            return Err(
-                "insufficient-guarantee probe result reports a containment backend".to_owned(),
-            );
+            return Err("insufficient-guarantee probe result reports a containment backend".to_owned());
         }
         self.insert(
             ScenarioCapability::CompleteDescendantContainment,
@@ -88,11 +76,7 @@ impl CapabilityProbeRegistry {
         )
     }
 
-    fn insert(
-        &mut self,
-        capability: ScenarioCapability,
-        probe: RegisteredCapabilityProbe,
-    ) -> Result<(), String> {
+    fn insert(&mut self, capability: ScenarioCapability, probe: RegisteredCapabilityProbe) -> Result<(), String> {
         if self.probes.contains_key(&capability) {
             return Err(format!(
                 "capability `{}` has more than one probe result",
@@ -104,10 +88,7 @@ impl CapabilityProbeRegistry {
     }
 }
 
-fn validated_probe_issue(
-    probe_id: impl Into<String>,
-    reason: impl Into<String>,
-) -> Result<(String, String), String> {
+fn validated_probe_issue(probe_id: impl Into<String>, reason: impl Into<String>) -> Result<(String, String), String> {
     let probe_id = validated_probe_id(probe_id)?;
     let reason = reason.into();
     if reason.trim().is_empty() {
@@ -271,17 +252,13 @@ pub fn preflight_runner_capability_environment(
 pub fn validate_runner_capability_declaration_environment(
     requirement: RunnerCapability,
 ) -> Result<(), CapabilityPreflightReason> {
-    validate_runner_capability_declaration_value(
-        requirement,
-        std::env::var_os(requirement.environment_variable),
-    )
+    validate_runner_capability_declaration_value(requirement, std::env::var_os(requirement.environment_variable))
 }
 
 pub fn validate_runner_capability_environment(
     capabilities: &[RunnerCapability],
 ) -> Result<CapabilityPreflightSummary, CapabilityPreflightError> {
-    preflight_runner_capability_environment(capabilities, &CapabilityProbeRegistry::default())
-        .require_available()
+    preflight_runner_capability_environment(capabilities, &CapabilityProbeRegistry::default()).require_available()
 }
 
 pub(crate) fn preflight_runner_capability_values(
@@ -292,13 +269,7 @@ pub(crate) fn preflight_runner_capability_values(
     let outcomes = capabilities
         .iter()
         .copied()
-        .map(|requirement| {
-            preflight_runner_capability(
-                requirement,
-                probes,
-                value(requirement.environment_variable),
-            )
-        })
+        .map(|requirement| preflight_runner_capability(requirement, probes, value(requirement.environment_variable)))
         .collect();
     CapabilityPreflightSummary::new(outcomes)
 }
@@ -311,33 +282,23 @@ fn preflight_runner_capability(
     if let Err(reason) = validate_runner_capability_declaration_value(requirement, declaration) {
         return match reason {
             reason @ CapabilityPreflightReason::RunnerDeclarationMissing { .. } => {
-                CapabilityPreflightOutcome::Unavailable {
-                    requirement,
-                    reason,
-                }
+                CapabilityPreflightOutcome::Unavailable { requirement, reason }
             }
-            reason => CapabilityPreflightOutcome::Failed {
-                requirement,
-                reason,
-            },
+            reason => CapabilityPreflightOutcome::Failed { requirement, reason },
         };
     }
     match probes.probes.get(&requirement.capability) {
-        Some(RegisteredCapabilityProbe::Available(probe)) => {
-            CapabilityPreflightOutcome::Available {
-                requirement,
-                probe: probe.clone(),
-            }
-        }
-        Some(RegisteredCapabilityProbe::Unavailable { probe_id, reason }) => {
-            CapabilityPreflightOutcome::Unavailable {
-                requirement,
-                reason: CapabilityPreflightReason::ProbeUnavailable {
-                    probe_id: probe_id.clone(),
-                    reason: reason.clone(),
-                },
-            }
-        }
+        Some(RegisteredCapabilityProbe::Available(probe)) => CapabilityPreflightOutcome::Available {
+            requirement,
+            probe: probe.clone(),
+        },
+        Some(RegisteredCapabilityProbe::Unavailable { probe_id, reason }) => CapabilityPreflightOutcome::Unavailable {
+            requirement,
+            reason: CapabilityPreflightReason::ProbeUnavailable {
+                probe_id: probe_id.clone(),
+                reason: reason.clone(),
+            },
+        },
         Some(RegisteredCapabilityProbe::InsufficientGuarantee { probe_id, facts }) => {
             CapabilityPreflightOutcome::Unavailable {
                 requirement,
@@ -347,15 +308,13 @@ fn preflight_runner_capability(
                 },
             }
         }
-        Some(RegisteredCapabilityProbe::Failed { probe_id, reason }) => {
-            CapabilityPreflightOutcome::Failed {
-                requirement,
-                reason: CapabilityPreflightReason::ProbeFailed {
-                    probe_id: probe_id.clone(),
-                    reason: reason.clone(),
-                },
-            }
-        }
+        Some(RegisteredCapabilityProbe::Failed { probe_id, reason }) => CapabilityPreflightOutcome::Failed {
+            requirement,
+            reason: CapabilityPreflightReason::ProbeFailed {
+                probe_id: probe_id.clone(),
+                reason: reason.clone(),
+            },
+        },
         None => CapabilityPreflightOutcome::Failed {
             requirement,
             reason: CapabilityPreflightReason::ProbeResultMissing,

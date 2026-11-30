@@ -17,12 +17,8 @@ pub trait EditorCapture {
 
 /// Open a `width` by `height` World View over an authoring session, on the
 /// adapter the test asks for.
-pub type OpenEditorCapture = fn(
-    Rc<RefCell<EditorSession>>,
-    u32,
-    u32,
-    Option<TestGpuAdapter>,
-) -> Result<Box<dyn EditorCapture>, TestFailure>;
+pub type OpenEditorCapture =
+    fn(Rc<RefCell<EditorSession>>, u32, u32, Option<TestGpuAdapter>) -> Result<Box<dyn EditorCapture>, TestFailure>;
 
 /// One package's offscreen World View for Editor project tests.
 ///

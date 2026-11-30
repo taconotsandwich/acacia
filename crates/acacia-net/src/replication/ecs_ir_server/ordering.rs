@@ -19,11 +19,7 @@ pub(super) fn validate_current_script_dependencies(
     dependencies: &BTreeMap<u64, Vec<u64>>,
 ) -> Result<(), EcsIrServerError> {
     for key in scripts.keys() {
-        for required_type_id in dependencies
-            .get(&key.script_type_id())
-            .into_iter()
-            .flatten()
-        {
+        for required_type_id in dependencies.get(&key.script_type_id()).into_iter().flatten() {
             let required = EcsIrScriptKey::new(key.entity(), *required_type_id)?;
             if !scripts.contains_key(&required) {
                 return Err(EcsIrServerError::MissingRequiredScript {
@@ -51,11 +47,7 @@ pub(super) fn order_script_keys(
         .collect::<BTreeMap<_, _>>();
     let mut edges = Vec::new();
     for key in &keys {
-        for required_type_id in dependencies
-            .get(&key.script_type_id())
-            .into_iter()
-            .flatten()
-        {
+        for required_type_id in dependencies.get(&key.script_type_id()).into_iter().flatten() {
             let required = EcsIrScriptKey::new(key.entity(), *required_type_id)?;
             if !keys.contains(&required) {
                 continue;
@@ -86,10 +78,7 @@ pub(super) fn order_script_keys(
             unreachable!("topological ordering does not validate node bounds");
         }
     };
-    Ok(order
-        .into_iter()
-        .map(|index| keys_by_index[index])
-        .collect())
+    Ok(order.into_iter().map(|index| keys_by_index[index]).collect())
 }
 
 pub(super) fn order_peer_snapshot_candidates(
@@ -117,9 +106,5 @@ pub(super) fn order_peer_snapshot_candidates(
         let split = known.partition_point(|(rank, _)| *rank <= cursor_rank);
         known.rotate_left(split);
     }
-    unknown
-        .into_iter()
-        .chain(known)
-        .map(|(_, key)| key)
-        .collect()
+    unknown.into_iter().chain(known).map(|(_, key)| key).collect()
 }

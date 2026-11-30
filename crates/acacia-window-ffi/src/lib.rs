@@ -4,8 +4,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowId, WindowState,
-    Windows,
+    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowId, WindowState, Windows,
 };
 
 pub const FFI_ERROR_BOOL: u8 = 255;
@@ -92,9 +91,7 @@ pub fn update_state_and_queue_by_id(
         if id == primary {
             update(world.resource_mut::<WindowState>());
             let primary_state = world.resource::<WindowState>().clone();
-            world
-                .resource_mut::<Windows>()
-                .sync_primary_state(&primary_state);
+            world.resource_mut::<Windows>().sync_primary_state(&primary_state);
         }
 
         if world.get_resource::<WindowCommands>().is_none() {
@@ -157,24 +154,22 @@ pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
 #[path = "window/lifecycle.rs"]
 mod lifecycle;
 pub use lifecycle::{
-    FfiWindowDescriptor, acacia_window_create, acacia_window_exists, acacia_window_primary_id,
-    acacia_windows_count, acacia_windows_get_ids,
+    FfiWindowDescriptor, acacia_window_create, acacia_window_exists, acacia_window_primary_id, acacia_windows_count,
+    acacia_windows_get_ids,
 };
 
 #[path = "window/properties.rs"]
 mod properties;
 pub use properties::{
-    acacia_window_get_cursor_lock_mode_by_id, acacia_window_get_height_by_id,
-    acacia_window_get_mode_by_id, acacia_window_get_presentation_wait_seconds_by_id,
-    acacia_window_get_scale_factor_by_id, acacia_window_get_title_by_id,
-    acacia_window_get_width_by_id, acacia_window_is_close_requested_by_id,
-    acacia_window_is_cursor_visible_by_id, acacia_window_is_focused_by_id,
-    acacia_window_is_minimized_by_id, acacia_window_is_resizable_by_id,
-    acacia_window_is_resized_this_frame_by_id, acacia_window_is_text_input_enabled_by_id,
-    acacia_window_is_vsync_enabled_by_id, acacia_window_request_close_by_id,
-    acacia_window_set_cursor_lock_mode_by_id, acacia_window_set_cursor_visible_by_id,
-    acacia_window_set_mode_by_id, acacia_window_set_resizable_by_id, acacia_window_set_size_by_id,
-    acacia_window_set_title_by_id, acacia_window_set_vsync_by_id,
+    acacia_window_get_cursor_lock_mode_by_id, acacia_window_get_height_by_id, acacia_window_get_mode_by_id,
+    acacia_window_get_presentation_wait_seconds_by_id, acacia_window_get_scale_factor_by_id,
+    acacia_window_get_title_by_id, acacia_window_get_width_by_id, acacia_window_is_close_requested_by_id,
+    acacia_window_is_cursor_visible_by_id, acacia_window_is_focused_by_id, acacia_window_is_minimized_by_id,
+    acacia_window_is_resizable_by_id, acacia_window_is_resized_this_frame_by_id,
+    acacia_window_is_text_input_enabled_by_id, acacia_window_is_vsync_enabled_by_id, acacia_window_request_close_by_id,
+    acacia_window_set_cursor_lock_mode_by_id, acacia_window_set_cursor_visible_by_id, acacia_window_set_mode_by_id,
+    acacia_window_set_resizable_by_id, acacia_window_set_size_by_id, acacia_window_set_title_by_id,
+    acacia_window_set_vsync_by_id,
 };
 
 #[cfg(test)]

@@ -12,9 +12,7 @@ use acacia_animation3d::graph::eval::{FollowOnOptions, PlayStateOptions, StateTa
 use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
 use acacia_animation3d::runtime_plugin::register_animation_loaders;
 use acacia_animation3d::skinning::SkinningData;
-use acacia_animation3d::systems::{
-    AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded,
-};
+use acacia_animation3d::systems::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_recorded};
 use acacia_animation3d::{Animator3D, AnimatorDebug3D, AnimatorDebugSnapshot, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::playback::PlaybackHandle;
@@ -172,15 +170,10 @@ impl PoseGraphPreview {
     /// Ask `state` to follow what `channel` was last asked to play.
     pub(crate) fn then(&mut self, channel: u32, state: u16) -> Result<(), String> {
         let run = self.run_mut()?;
-        let predecessor = *run
-            .last
-            .get(&channel)
-            .ok_or("Play a state on this channel first.")?;
-        let handle = run.animator.then_state(
-            predecessor,
-            StateTarget { channel, state },
-            FollowOnOptions::default(),
-        );
+        let predecessor = *run.last.get(&channel).ok_or("Play a state on this channel first.")?;
+        let handle = run
+            .animator
+            .then_state(predecessor, StateTarget { channel, state }, FollowOnOptions::default());
         run.last.insert(channel, handle);
         self.status = format!("Queued state {state} on channel {channel}.");
         Ok(())
@@ -205,11 +198,7 @@ impl PoseGraphPreview {
             asset_id: self.asset_id,
             status: self.status.clone(),
             channels: self.run.as_ref().map(PoseRun::channels).unwrap_or_default(),
-            parameters: self
-                .run
-                .as_ref()
-                .map(PoseRun::parameters)
-                .unwrap_or_default(),
+            parameters: self.run.as_ref().map(PoseRun::parameters).unwrap_or_default(),
             frame: self.run.as_ref().and_then(|run| run.frame.clone()),
             revision: self.revision,
         }
@@ -245,14 +234,11 @@ impl PoseRun {
             .and_then(|manifest| manifest.output(asset_id))
             .is_none()
         {
-            return Err(
-                "This graph has no imported artifact yet. Fix what stops it building.".into(),
-            );
+            return Err("This graph has no imported artifact yet. Fix what stops it building.".into());
         }
         let mut server = AssetServer::new();
         register_animation_loaders(&mut server);
-        mount_project_imports(&mut server, Arc::new(store), target.clone())
-            .map_err(|error| error.to_string())?;
+        mount_project_imports(&mut server, Arc::new(store), target.clone()).map_err(|error| error.to_string())?;
         let handle = server.load::<AnimationGraph>(asset_id);
         settle(&server);
         let graph = handle.get().ok_or_else(|| match handle.error() {
@@ -271,9 +257,7 @@ impl PoseRun {
         animator.sync_to_graph(&graph);
         Ok(Self {
             pose: PoseOutput::new(skeleton.bone_count),
-            skinning: SkinningData {
-                matrices: Vec::new(),
-            },
+            skinning: SkinningData { matrices: Vec::new() },
             skeleton,
             server,
             handle,
@@ -299,23 +283,16 @@ impl PoseRun {
         let layout = &self.graph.parameter_layout;
         let held = &self.animator.parameters;
         let mut rows = Vec::new();
-        let mut add =
-            |names: &HashMap<String, u16>, kind: &'static str, value: &dyn Fn(u16) -> String| {
-                rows.extend(names.iter().map(|(name, index)| PoseParameterView {
-                    name: name.clone(),
-                    kind,
-                    value: value(*index),
-                }));
-            };
-        add(&layout.float_names, "float", &|index| {
-            held.float(index).to_string()
-        });
-        add(&layout.bool_names, "bool", &|index| {
-            held.bool_val(index).to_string()
-        });
-        add(&layout.int_names, "int", &|index| {
-            held.int(index).to_string()
-        });
+        let mut add = |names: &HashMap<String, u16>, kind: &'static str, value: &dyn Fn(u16) -> String| {
+            rows.extend(names.iter().map(|(name, index)| PoseParameterView {
+                name: name.clone(),
+                kind,
+                value: value(*index),
+            }));
+        };
+        add(&layout.float_names, "float", &|index| held.float(index).to_string());
+        add(&layout.bool_names, "bool", &|index| held.bool_val(index).to_string());
+        add(&layout.int_names, "int", &|index| held.int(index).to_string());
         add(&layout.trigger_names, "trigger", &|index| {
             held.trigger(index).to_string()
         });
@@ -354,9 +331,7 @@ impl PoseRun {
             let [x, y, z] = parts[..] else {
                 return Err(wrong("three numbers"));
             };
-            animator
-                .parameters
-                .set_vec3(layout, name, Vec3::new(x, y, z))
+            animator.parameters.set_vec3(layout, name, Vec3::new(x, y, z))
         } else {
             false
         };

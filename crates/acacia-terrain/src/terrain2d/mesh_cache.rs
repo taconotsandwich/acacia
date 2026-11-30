@@ -89,17 +89,13 @@ pub fn rebuild_terrain2d_mesh_system(world: &mut World) {
             }
             continue;
         }
-        let revision = previous
-            .as_deref()
-            .map_or(1, |cache| cache.revision.wrapping_add(1));
+        let revision = previous.as_deref().map_or(1, |cache| cache.revision.wrapping_add(1));
         drop(previous);
-        let mesh = profile
-            .as_deref()
-            .map_or_else(ShapeMesh::default, |profile| {
-                ShapeMesh::build(terrain.points(), &inputs.settings, profile, |id| {
-                    sprites.get(&id).map(Arc::as_ref)
-                })
-            });
+        let mesh = profile.as_deref().map_or_else(ShapeMesh::default, |profile| {
+            ShapeMesh::build(terrain.points(), &inputs.settings, profile, |id| {
+                sprites.get(&id).map(Arc::as_ref)
+            })
+        });
         terrain.bounds = mesh.bounds;
         world.add_component(entity, terrain);
         world.add_component(

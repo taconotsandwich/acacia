@@ -55,17 +55,15 @@ use glam::{Vec2, Vec3};
 use super::mesh::{build_adjacency, build_polygon_mesh};
 use super::progress::BakeStage;
 use super::voxelize::{compute_bounds, voxelize};
-use super::{
-    BakeError3D, BakeProgress, NavMeshBakeSettings3D, NavMeshBuilder3D, contour, detail, region,
-};
+use super::{BakeError3D, BakeProgress, NavMeshBakeSettings3D, NavMeshBuilder3D, contour, detail, region};
 use crate::bvh::NavBvh;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 
 mod stitch_helpers;
 
 use stitch_helpers::{
-    bounds_from_vertices, clone_area_from_poly, intern_with_snap, polygon_centroid_y, polygon_xz,
-    polygon_xz_aabb, saturate_u8,
+    bounds_from_vertices, clone_area_from_poly, intern_with_snap, polygon_centroid_y, polygon_xz, polygon_xz_aabb,
+    saturate_u8,
 };
 
 /// Axis-aligned bounding box used to describe the dirty region passed to
@@ -185,9 +183,7 @@ pub fn rebake_region(
         },
     };
     if !full_bmin.is_finite() || !full_bmax.is_finite() {
-        return Err(BakeError3D::DegenerateInput(
-            "bake bounds are non-finite".into(),
-        ));
+        return Err(BakeError3D::DegenerateInput("bake bounds are non-finite".into()));
     }
 
     // If the dirty AABB covers the entire input footprint in XZ, fall back to
@@ -229,9 +225,7 @@ pub fn rebake_region(
     );
 
     // If after clipping there is still no XZ extent, treat as no-op.
-    if partial_bmax.x - partial_bmin.x < MIN_DIRTY_EXTENT
-        || partial_bmax.z - partial_bmin.z < MIN_DIRTY_EXTENT
-    {
+    if partial_bmax.x - partial_bmin.x < MIN_DIRTY_EXTENT || partial_bmax.z - partial_bmin.z < MIN_DIRTY_EXTENT {
         return Ok(existing.clone());
     }
 
@@ -353,12 +347,8 @@ fn stitch(
             continue;
         }
         let (pmin, pmax) = polygon_xz_aabb(poly, existing_verts);
-        let fully_outside =
-            pmax.x < dx0 - eps || pmin.x > dx1 + eps || pmax.y < dz0 - eps || pmin.y > dz1 + eps;
-        let fully_inside = pmin.x >= dx0 - eps
-            && pmin.y >= dz0 - eps
-            && pmax.x <= dx1 + eps
-            && pmax.y <= dz1 + eps;
+        let fully_outside = pmax.x < dx0 - eps || pmin.x > dx1 + eps || pmax.y < dz0 - eps || pmin.y > dz1 + eps;
+        let fully_inside = pmin.x >= dx0 - eps && pmin.y >= dz0 - eps && pmax.x <= dx1 + eps && pmax.y <= dz1 + eps;
         kinds.push(if fully_outside {
             Kind::Outside
         } else if fully_inside {
@@ -391,8 +381,7 @@ fn stitch(
         }
     }
     let mut existing_remap: Vec<u32> = vec![NavMeshPolygon3D::SENTINEL; existing_verts.len()];
-    let mut new_vertices: Vec<Vec3> =
-        Vec::with_capacity(existing_verts.len() + partial_vertices.len());
+    let mut new_vertices: Vec<Vec3> = Vec::with_capacity(existing_verts.len() + partial_vertices.len());
     for (old_idx, &keep) in used.iter().enumerate() {
         if !keep {
             continue;
@@ -430,10 +419,7 @@ fn stitch(
             *slot = mapped;
         }
         clone.neighbors = [NavMeshPolygon3D::SENTINEL; 6];
-        let area = existing_area_ids
-            .get(pi)
-            .copied()
-            .unwrap_or(clone_area_from_poly(poly));
+        let area = existing_area_ids.get(pi).copied().unwrap_or(clone_area_from_poly(poly));
         new_polygons.push(clone);
         new_area_ids.push(area);
     }
@@ -459,10 +445,7 @@ fn stitch(
             // it but the geometric subtract found no remaining area).
             continue;
         }
-        let area = existing_area_ids
-            .get(pi)
-            .copied()
-            .unwrap_or(clone_area_from_poly(poly));
+        let area = existing_area_ids.get(pi).copied().unwrap_or(clone_area_from_poly(poly));
         for piece in pieces {
             if piece.len() < 3 {
                 continue;
@@ -511,12 +494,7 @@ fn stitch(
         }
         clone.neighbors = [NavMeshPolygon3D::SENTINEL; 6];
         new_polygons.push(clone);
-        new_area_ids.push(
-            partial_area_ids
-                .get(pi)
-                .copied()
-                .unwrap_or(clone_area_from_poly(poly)),
-        );
+        new_area_ids.push(partial_area_ids.get(pi).copied().unwrap_or(clone_area_from_poly(poly)));
     }
 
     // Repair T-junctions: a partial-mesh edge may bisect a kept polygon's

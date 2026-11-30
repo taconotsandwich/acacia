@@ -109,13 +109,8 @@ fn a_node_that_is_gone_is_named_as_gone() {
     );
     exchange.take_update(PRIMARY_WINDOW_ID);
 
-    exchange.publish(
-        PRIMARY_WINDOW_ID,
-        tree(vec![node(1, WindowAccessibilityRole::Window)]),
-    );
-    let update = exchange
-        .take_update(PRIMARY_WINDOW_ID)
-        .expect("a removal is a change");
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![node(1, WindowAccessibilityRole::Window)]));
+    let update = exchange.take_update(PRIMARY_WINDOW_ID).expect("a removal is a change");
     assert!(update.changed.is_empty());
     assert_eq!(update.removed, vec![WindowAccessibilityNodeId(2)]);
 }
@@ -142,10 +137,7 @@ fn moving_focus_alone_is_still_worth_telling() {
 #[test]
 fn a_change_nobody_read_is_kept_for_whoever_reads_next() {
     let mut exchange = WindowAccessibility::default();
-    exchange.publish(
-        PRIMARY_WINDOW_ID,
-        tree(vec![node(1, WindowAccessibilityRole::Window)]),
-    );
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![node(1, WindowAccessibilityRole::Window)]));
     exchange.publish(
         PRIMARY_WINDOW_ID,
         tree(vec![
@@ -209,10 +201,7 @@ fn unread_reparenting_and_removal_only_publish_the_final_tree() {
     group.children.clear();
     exchange.publish(PRIMARY_WINDOW_ID, tree(vec![root.clone(), group.clone()]));
     group.children.push(child.id);
-    exchange.publish(
-        PRIMARY_WINDOW_ID,
-        tree(vec![root, group.clone(), child.clone()]),
-    );
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![root, group.clone(), child.clone()]));
     let update = exchange.take_update(PRIMARY_WINDOW_ID).unwrap();
     assert_eq!(update.changed, vec![group, child]);
     assert!(update.removed.is_empty());
@@ -222,10 +211,7 @@ fn unread_reparenting_and_removal_only_publish_the_final_tree() {
 fn each_window_keeps_its_own_meaning() {
     let second = WindowId(1);
     let mut exchange = WindowAccessibility::default();
-    exchange.publish(
-        PRIMARY_WINDOW_ID,
-        tree(vec![node(1, WindowAccessibilityRole::Window)]),
-    );
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![node(1, WindowAccessibilityRole::Window)]));
     exchange.publish(second, tree(vec![node(2, WindowAccessibilityRole::Window)]));
 
     assert_eq!(
@@ -236,10 +222,7 @@ fn each_window_keeps_its_own_meaning() {
         vec![node(1, WindowAccessibilityRole::Window)]
     );
     assert_eq!(
-        exchange
-            .take_update(second)
-            .expect("the second published")
-            .changed,
+        exchange.take_update(second).expect("the second published").changed,
         vec![node(2, WindowAccessibilityRole::Window)]
     );
     assert_eq!(exchange.take_update(WindowId(9)), None);
@@ -264,10 +247,7 @@ fn what_the_platform_asked_is_read_once_in_order() {
 
     let asked = exchange.take_actions();
     assert_eq!(
-        asked
-            .iter()
-            .map(|action| action.request.clone())
-            .collect::<Vec<_>>(),
+        asked.iter().map(|action| action.request.clone()).collect::<Vec<_>>(),
         vec![
             WindowAccessibilityRequest::Focus,
             WindowAccessibilityRequest::SetText("hi".to_owned()),
@@ -279,10 +259,7 @@ fn what_the_platform_asked_is_read_once_in_order() {
 #[test]
 fn a_window_that_is_gone_takes_its_meaning_with_it() {
     let mut exchange = WindowAccessibility::default();
-    exchange.publish(
-        PRIMARY_WINDOW_ID,
-        tree(vec![node(1, WindowAccessibilityRole::Window)]),
-    );
+    exchange.publish(PRIMARY_WINDOW_ID, tree(vec![node(1, WindowAccessibilityRole::Window)]));
     exchange.request(
         PRIMARY_WINDOW_ID,
         WindowAccessibilityNodeId(1),

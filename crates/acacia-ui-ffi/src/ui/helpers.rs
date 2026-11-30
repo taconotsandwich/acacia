@@ -95,10 +95,7 @@ pub(crate) fn u8_to_screen_match_mode(v: u8) -> Option<acacia_ui_mount::CanvasSc
 }
 
 pub(crate) fn optional_entity_to_bits(entity: Option<acacia_core::Entity>) -> u64 {
-    entity
-        .map(FfiEntity::from)
-        .map(|entity| entity.0)
-        .unwrap_or(0)
+    entity.map(FfiEntity::from).map(|entity| entity.0).unwrap_or(0)
 }
 
 pub(crate) fn bits_to_optional_entity(bits: u64) -> Option<acacia_core::Entity> {
@@ -217,18 +214,12 @@ pub(crate) fn validate_target_window(
 }
 
 /// Whether `entity` is a live canvas, reporting why when it is not.
-pub(crate) fn require_canvas(
-    world: &acacia_ecs::World,
-    entity: acacia_core::Entity,
-) -> Result<(), StatusCode> {
+pub(crate) fn require_canvas(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Result<(), StatusCode> {
     if !world.is_alive(entity) {
         set_last_error("entity is not alive");
         return Err(StatusCode::EntityDead);
     }
-    if world
-        .get_component::<acacia_ui_mount::UICanvas>(entity)
-        .is_none()
-    {
+    if world.get_component::<acacia_ui_mount::UICanvas>(entity).is_none() {
         set_last_error("entity has no UICanvas");
         return Err(StatusCode::ComponentNotFound);
     }

@@ -19,10 +19,7 @@ impl MountedUiInstance {
         if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
             let mut current = dom.nodes[index as usize].parent;
             while let Some(parent_idx) = current {
-                if nodes[parent_idx as usize]
-                    .dirty
-                    .contains(DirtyFlags::LAYOUT_DIRTY)
-                {
+                if nodes[parent_idx as usize].dirty.contains(DirtyFlags::LAYOUT_DIRTY) {
                     break;
                 }
                 nodes[parent_idx as usize].mark(DirtyFlags::LAYOUT_DIRTY);

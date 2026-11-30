@@ -43,9 +43,7 @@ pub fn viewport_content_ready(stats: &ViewportDebugStats) -> bool {
     }
 
     let expects_2d_content = stats.asset_preload_sprites > 0 || stats.asset_preload_tilesets > 0;
-    !expects_2d_content
-        || stats.prepared_viewable_atlases > 0
-        || stats.prepared_tile_viewable_atlases > 0
+    !expects_2d_content || stats.prepared_viewable_atlases > 0 || stats.prepared_tile_viewable_atlases > 0
 }
 
 /// Encode a tightly packed RGBA8 buffer as PNG bytes in memory.

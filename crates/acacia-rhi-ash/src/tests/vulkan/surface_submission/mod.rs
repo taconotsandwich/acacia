@@ -30,10 +30,7 @@ fn rendering_waits_once_and_a_later_capture_submission_signals_presentation() {
     assert_eq!(render.waits, vec![synchronization.image_available]);
     assert!(render.signals.is_empty());
     assert!(render.presentations.is_empty());
-    assert_eq!(
-        frames.get(token).unwrap().submission,
-        FrameSubmissionState::Acquired
-    );
+    assert_eq!(frames.get(token).unwrap().submission, FrameSubmissionState::Acquired);
     render.commit(&frames, SubmissionId::new(1).unwrap());
 
     let capture = SurfaceSubmission::prepare(&frames, &[token], &[token, token]).unwrap();
@@ -61,14 +58,8 @@ fn one_submission_can_finalize_multiple_acquired_frames_without_render_commands(
     let id = SubmissionId::new(7).unwrap();
     submission.commit(&frames, id);
     for token in [first, second] {
-        assert_eq!(
-            frames.get(token).unwrap().submission,
-            FrameSubmissionState::Ready(id)
-        );
-        assert_eq!(
-            frames.get(token).unwrap().submission.last_submission(),
-            Some(id)
-        );
+        assert_eq!(frames.get(token).unwrap().submission, FrameSubmissionState::Ready(id));
+        assert_eq!(frames.get(token).unwrap().submission.last_submission(), Some(id));
     }
 }
 
@@ -79,10 +70,7 @@ fn invalid_preparation_does_not_consume_acquire_or_change_other_frames() {
     let stale = frame(&frames, 1);
     frames.remove(stale).unwrap();
     assert!(SurfaceSubmission::prepare(&frames, &[first], &[stale]).is_err());
-    assert_eq!(
-        frames.get(first).unwrap().submission,
-        FrameSubmissionState::Acquired
-    );
+    assert_eq!(frames.get(first).unwrap().submission, FrameSubmissionState::Acquired);
     let retry = SurfaceSubmission::prepare(&frames, &[first], &[first]).unwrap();
     assert_eq!(retry.waits.len(), 1);
     assert_eq!(retry.signals.len(), 1);

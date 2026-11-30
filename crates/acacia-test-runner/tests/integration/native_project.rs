@@ -12,10 +12,7 @@ use crate::support::project as project_support;
 #[test]
 #[ignore = "compiles a fresh project worker and runs native script conformance cases"]
 fn authored_native_project_discovers_and_executes_in_the_production_worker() {
-    let directory = project_support::QualificationDirectory::new(
-        "ACACIA_NATIVE_TEST_PROJECT",
-        "native-conformance",
-    );
+    let directory = project_support::QualificationDirectory::new("ACACIA_NATIVE_TEST_PROJECT", "native-conformance");
     let project = directory.project.as_path();
     write_project(project);
     let runner = project_support::runner();
@@ -28,10 +25,7 @@ fn authored_native_project_discovers_and_executes_in_the_production_worker() {
         !project.join("constructor-ran").exists(),
         "discovery constructed a test"
     );
-    assert!(
-        !project.join("gameplay-ran").exists(),
-        "discovery ran gameplay"
-    );
+    assert!(!project.join("gameplay-ran").exists(), "discovery ran gameplay");
     let worlds: Vec<_> = cases
         .iter()
         .filter(|case| case.name.starts_with("WorldCase["))
@@ -60,10 +54,7 @@ fn authored_native_project_discovers_and_executes_in_the_production_worker() {
         6
     );
 
-    for (name, ticks) in [
-        ("WorldCase[two fixed ticks]", 2),
-        ("WorldCase[three fixed ticks]", 3),
-    ] {
+    for (name, ticks) in [("WorldCase[two fixed ticks]", 2), ("WorldCase[three fixed ticks]", 3)] {
         let result = result(&report.results, name);
         assert!(result.passed(), "{result:#?}");
         assert!(result.frames >= 2 && result.fixed_ticks >= ticks);
@@ -72,9 +63,10 @@ fn authored_native_project_discovers_and_executes_in_the_production_worker() {
         assert_observation(result, "waited_fixed_ticks", ticks.into());
         assert_observation(result, "teardown", true.into());
         assert!(
-            result.artifacts.iter().any(|path| {
-                fs::read_to_string(path).is_ok_and(|text| text == "real project callback completed")
-            }),
+            result
+                .artifacts
+                .iter()
+                .any(|path| { fs::read_to_string(path).is_ok_and(|text| text == "real project callback completed") }),
             "missing text evidence: {result:#?}"
         );
     }
@@ -97,12 +89,13 @@ fn authored_native_project_discovers_and_executes_in_the_production_worker() {
     assert!(
         both.failures
             .iter()
-            .any(|failure| failure.kind == FailureKind::Assertion
-                && failure.message == "primary failure")
+            .any(|failure| failure.kind == FailureKind::Assertion && failure.message == "primary failure")
     );
-    assert!(both.failures.iter().any(
-        |failure| failure.kind == FailureKind::Teardown && failure.message == "cleanup failure"
-    ));
+    assert!(
+        both.failures
+            .iter()
+            .any(|failure| failure.kind == FailureKind::Teardown && failure.message == "cleanup failure")
+    );
     for (name, kind) in [
         ("FrameTimeout", FailureKind::Timeout),
         ("SetupFault", FailureKind::Setup),
@@ -116,8 +109,7 @@ fn authored_native_project_discovers_and_executes_in_the_production_worker() {
         assert_observation(result, "teardown", true.into());
     }
     let saved: serde_json::Value =
-        serde_json::from_slice(&fs::read(report.artifact_root.join("results.json")).unwrap())
-            .unwrap();
+        serde_json::from_slice(&fs::read(report.artifact_root.join("results.json")).unwrap()).unwrap();
     assert_eq!(saved["results"].as_array().unwrap().len(), 6);
 }
 
@@ -129,11 +121,7 @@ fn result<'a>(results: &'a [TestResult], name: &str) -> &'a TestResult {
 }
 
 fn assert_observation(result: &TestResult, name: &str, expected: serde_json::Value) {
-    let values: Vec<_> = result
-        .observations
-        .iter()
-        .filter(|item| item.name == name)
-        .collect();
+    let values: Vec<_> = result.observations.iter().filter(|item| item.name == name).collect();
     assert_eq!(values.len(), 1, "expected exactly one {name}: {result:#?}");
     assert_eq!(values[0].value, expected);
 }
@@ -166,12 +154,7 @@ game = { path = "scripts", importers = false }
     let mut manifest = String::from(
         "[package]\nname = \"native-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n",
     );
-    for name in [
-        "acacia-script-rs",
-        "acacia-ecs",
-        "acacia-input",
-        "acacia-test",
-    ] {
+    for name in ["acacia-script-rs", "acacia-ecs", "acacia-input", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
         let options = if name == "acacia-test" {
             ", optional = true, features = [\"native\"]"
@@ -193,11 +176,7 @@ game = { path = "scripts", importers = false }
     )
     .unwrap();
     fs::write(project.join("world.acacia"), fixture("Gameplay", true)).unwrap();
-    fs::write(
-        project.join("panic.acacia"),
-        fixture("GameplayPanic", false),
-    )
-    .unwrap();
+    fs::write(project.join("panic.acacia"), fixture("GameplayPanic", false)).unwrap();
 }
 
 fn fixture(script: &str, victim: bool) -> String {

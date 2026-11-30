@@ -50,26 +50,24 @@ impl DockState {
             .map(|descriptor| WindowMenuEntry {
                 id: String::from(descriptor.id),
                 title: String::from(descriptor.title),
-                open: self.tree.is_mounted(descriptor.id)
-                    || self.floating.iter().any(|panel| panel == descriptor.id),
+                open: self.tree.is_mounted(descriptor.id) || self.floating.iter().any(|panel| panel == descriptor.id),
                 closable: descriptor.closable,
             })
             .collect()
     }
 
     fn descriptors_for_menu(&self) -> Vec<PanelDescriptorView<'_>> {
-        let mut descriptors =
-            registry::descriptors_for_availability(&self.available_builtin_panels)
-                .iter()
-                .map(|descriptor| PanelDescriptorView {
-                    id: descriptor.id,
-                    title: descriptor.title,
-                    closable: descriptor.closable,
-                    role: descriptor.role,
-                    default_region: descriptor.region.into(),
-                    default_floating: false,
-                })
-                .collect::<Vec<_>>();
+        let mut descriptors = registry::descriptors_for_availability(&self.available_builtin_panels)
+            .iter()
+            .map(|descriptor| PanelDescriptorView {
+                id: descriptor.id,
+                title: descriptor.title,
+                closable: descriptor.closable,
+                role: descriptor.role,
+                default_region: descriptor.region.into(),
+                default_floating: false,
+            })
+            .collect::<Vec<_>>();
         let mut managed = self
             .managed_panels
             .iter()

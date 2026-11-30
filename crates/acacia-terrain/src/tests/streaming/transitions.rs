@@ -174,9 +174,7 @@ fn spawn_tiles_creates_one_child_per_grid_cell() {
         .map(|c| world.get_component::<TerrainTile>(*c).unwrap().coord)
         .collect();
     coords.sort_by_key(|c| (c.y, c.x));
-    let expected: Vec<UVec2> = (0..3)
-        .flat_map(|y| (0..2).map(move |x| UVec2::new(x, y)))
-        .collect();
+    let expected: Vec<UVec2> = (0..3).flat_map(|y| (0..2).map(move |x| UVec2::new(x, y))).collect();
     assert_eq!(coords, expected);
 }
 
@@ -210,9 +208,7 @@ fn streaming_system_transitions_tile_to_loading_inside_load_radius() {
 
     let children = world.get_component::<Children>(terrain_entity).unwrap();
     assert_eq!(children.0.len(), 1);
-    let tile = world
-        .get_component::<TerrainTile>(children.0[0])
-        .expect("tile");
+    let tile = world.get_component::<TerrainTile>(children.0[0]).expect("tile");
     assert_eq!(tile.state, TileState::Loading);
     assert!(tile.tile_data.is_some());
 }
@@ -227,10 +223,7 @@ fn multi_source_streaming_loads_disjoint_regions() {
         terrain_with(UVec2::new(3, 1), 100.0, config_at(25.0, 10.0)),
     );
 
-    terrain_streaming_system_with_sources(
-        &mut world,
-        &[Vec3::new(50.0, 0.0, 50.0), Vec3::new(250.0, 0.0, 50.0)],
-    );
+    terrain_streaming_system_with_sources(&mut world, &[Vec3::new(50.0, 0.0, 50.0), Vec3::new(250.0, 0.0, 50.0)]);
 
     let children = world.get_component::<Children>(terrain_entity).unwrap();
     let mut states = children
@@ -257,10 +250,7 @@ fn empty_source_set_unloads_streamed_tiles() {
     let mut world = World::new();
     register(&mut world);
     let terrain_entity = world.spawn();
-    world.add_component(
-        terrain_entity,
-        terrain_with(UVec2::ONE, 100.0, config_at(100.0, 20.0)),
-    );
+    world.add_component(terrain_entity, terrain_with(UVec2::ONE, 100.0, config_at(100.0, 20.0)));
     spawn_tiles_for_terrain(&mut world, terrain_entity);
     let tile_entity = world.get_component::<Children>(terrain_entity).unwrap().0[0];
     let mut tile = world
@@ -290,10 +280,7 @@ fn streaming_system_unloads_far_active_tile() {
     world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 100.0, cfg));
 
     spawn_tiles_for_terrain(&mut world, terrain_entity);
-    let tile_entity = world
-        .get_component::<Children>(terrain_entity)
-        .map(|c| c.0[0])
-        .unwrap();
+    let tile_entity = world.get_component::<Children>(terrain_entity).map(|c| c.0[0]).unwrap();
     let mut tile = world
         .get_component::<TerrainTile>(tile_entity)
         .map(|tile| tile.clone())
@@ -327,10 +314,7 @@ fn streaming_system_never_unloads_scripted_tile() {
     world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 100.0, cfg));
 
     spawn_tiles_for_terrain(&mut world, terrain_entity);
-    let tile_entity = world
-        .get_component::<Children>(terrain_entity)
-        .map(|c| c.0[0])
-        .unwrap();
+    let tile_entity = world.get_component::<Children>(terrain_entity).map(|c| c.0[0]).unwrap();
     let mut tile = world
         .get_component::<TerrainTile>(tile_entity)
         .map(|tile| tile.clone())

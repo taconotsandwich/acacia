@@ -16,9 +16,7 @@ fn no_arguments_ask_for_a_served_session() {
 fn the_emit_option_carries_the_document_path() {
     assert_eq!(
         Command::parse([EMIT_SCRIPT_MANIFESTS, "manifests/scripts.json"]),
-        Ok(Command::EmitScriptManifests(PathBuf::from(
-            "manifests/scripts.json"
-        )))
+        Ok(Command::EmitScriptManifests(PathBuf::from("manifests/scripts.json")))
     );
 }
 
@@ -30,26 +28,16 @@ fn editor_declaration_emission_requires_exactly_one_path() {
             "editor-declarations.json"
         )))
     );
+    assert_eq!(Command::parse([EMIT_EDITOR_DECLARATIONS]), Err(ArgError::MissingPath));
     assert_eq!(
-        Command::parse([EMIT_EDITOR_DECLARATIONS]),
-        Err(ArgError::MissingPath)
-    );
-    assert_eq!(
-        Command::parse([
-            EMIT_EDITOR_DECLARATIONS,
-            "editor-declarations.json",
-            "extra"
-        ]),
+        Command::parse([EMIT_EDITOR_DECLARATIONS, "editor-declarations.json", "extra"]),
         Err(ArgError::Unexpected(OsString::from("extra")))
     );
 }
 
 #[test]
 fn the_emit_option_without_a_path_is_rejected() {
-    assert_eq!(
-        Command::parse([EMIT_SCRIPT_MANIFESTS]),
-        Err(ArgError::MissingPath)
-    );
+    assert_eq!(Command::parse([EMIT_SCRIPT_MANIFESTS]), Err(ArgError::MissingPath));
     let message = ArgError::MissingPath.to_string();
     assert!(message.contains(EMIT_SCRIPT_MANIFESTS), "{message}");
 }
@@ -74,10 +62,7 @@ fn an_argument_after_the_path_is_rejected() {
 
 #[test]
 fn project_tests_are_a_distinct_service_without_extra_arguments() {
-    assert_eq!(
-        Command::parse([crate::PROJECT_TESTS]),
-        Ok(Command::ProjectTests)
-    );
+    assert_eq!(Command::parse([crate::PROJECT_TESTS]), Ok(Command::ProjectTests));
     assert_eq!(
         Command::parse([crate::PROJECT_TESTS, "unexpected"]),
         Err(ArgError::Unexpected(OsString::from("unexpected")))

@@ -5,21 +5,18 @@ use crate::session::{EditorCommandStatus, EditorSession};
 use crate::state::Node;
 use crate::state::{EditorState, SerializedReferenceEditorMetadata};
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue,
-    FieldType, ReferenceContract, ReferenceImplementer,
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue, FieldType,
+    ReferenceContract, ReferenceImplementer,
 };
 use acacia_api_manifest::DescriptorManifest;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_node::NodeFile;
 use acacia_script_fields::field_map::{
-    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_U8, DynamicFieldDefault, DynamicFieldEntry,
-    DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry,
-    FieldMapMetadata, FieldMapResource, ReferenceBinding,
-    ReferenceContract as FieldMapReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer as FieldMapReferenceImplementer, ReferenceTypeEntry,
-    SerializedTypeOwnerKind, dynamic_value_to_binary, seal_field_map_metadata_layout_fingerprints,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_U8, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+    DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource,
+    ReferenceBinding, ReferenceContract as FieldMapReferenceContract, ReferenceContractId, ReferenceFieldRole,
+    ReferenceImplementer as FieldMapReferenceImplementer, ReferenceTypeEntry, SerializedTypeOwnerKind,
+    dynamic_value_to_binary, seal_field_map_metadata_layout_fingerprints,
 };
 use std::path::Path;
 
@@ -130,18 +127,11 @@ impl LogPlayBackend {
 }
 
 impl PlayModeBackend for LogPlayBackend {
-    fn set_viewport(
-        &mut self,
-        _viewport: crate::play::PlayViewport,
-    ) -> Result<(), crate::play::PlayError> {
+    fn set_viewport(&mut self, _viewport: crate::play::PlayViewport) -> Result<(), crate::play::PlayError> {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        _world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, crate::play::PlayError> {
+    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, crate::play::PlayError> {
         self.active = true;
         Ok(PlayStepResult::default())
     }
@@ -235,11 +225,9 @@ fn audio_listener_host() -> (EditorFixture, String) {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "volume",
-        "Volume",
-        FieldType::F32
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("volume", "Volume", FieldType::F32));
     descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "targetEmitter",
         "Target Emitter",
@@ -272,18 +260,13 @@ fn audio_listener_host() -> (EditorFixture, String) {
         "targetEmitter".to_string(),
         acacia_binary::Value::String(node_id.clone()),
     );
-    node.components.insert(
-        "AudioListener".to_string(),
-        acacia_binary::Value::Table(listener),
-    );
+    node.components
+        .insert("AudioListener".to_string(), acacia_binary::Value::Table(listener));
 
     let mut state = EditorState::default();
     state.set_component_manifest(manifest);
     state.set_nodes(vec![node]);
-    (
-        EditorFixture::with_session(EditorSession::from_state(state)),
-        node_id,
-    )
+    (EditorFixture::with_session(EditorSession::from_state(state)), node_id)
 }
 
 fn string_field<'a>(value: &'a EditorHostValue, name: &str) -> &'a str {
@@ -366,10 +349,7 @@ fn create_top_level_node(host: &mut EditorFixture, dimension: &str) -> String {
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.CreateNode")
             .with_argument("options", object([("dimension", dimension.into())])),
     );
-    assert!(
-        response.is_success(),
-        "create {dimension} node: {response:?}"
-    );
+    assert!(response.is_success(), "create {dimension} node: {response:?}");
     response.value.unwrap().as_str().unwrap().to_string()
 }
 
@@ -383,11 +363,7 @@ fn transform_2d_argument(position: [f64; 2], rotation: f64, scale: [f64; 2]) -> 
 }
 
 /// A nested `transform` object argument for the SetTransform3D route.
-fn transform_3d_argument(
-    position: [f64; 3],
-    rotation: [f64; 4],
-    scale: [f64; 3],
-) -> EditorHostValue {
+fn transform_3d_argument(position: [f64; 3], rotation: [f64; 4], scale: [f64; 3]) -> EditorHostValue {
     object([
         ("position", f64_list(position)),
         ("rotation", f64_list(rotation)),
@@ -452,16 +428,8 @@ fn host_reference_dynamic_field(
     }
 }
 
-fn host_reference_metadata(
-    implementer_name: &str,
-    implementer_id: u64,
-) -> SerializedReferenceEditorMetadata {
-    let targets = host_reference_dynamic_field(
-        "targets",
-        DynamicFieldKind::Array,
-        FIELD_TAG_REFERENCE_RID,
-        Vec::new(),
-    );
+fn host_reference_metadata(implementer_name: &str, implementer_id: u64) -> SerializedReferenceEditorMetadata {
+    let targets = host_reference_dynamic_field("targets", DynamicFieldKind::Array, FIELD_TAG_REFERENCE_RID, Vec::new());
     let aggregate_targets = host_reference_dynamic_field(
         "aggregate_targets",
         DynamicFieldKind::Array,
@@ -482,12 +450,9 @@ fn host_reference_metadata(
     let empty = acacia_binary::Value::Array(Vec::new());
     let owner_name = "Game.Owner";
     let owner_type_id = xxhash_rust::xxh64::xxh64(owner_name.as_bytes(), 0);
-    let label =
-        host_reference_dynamic_field("Label", DynamicFieldKind::Array, DYNAMIC_TAG_U8, Vec::new());
-    let label_default = acacia_binary::Value::Array(vec![
-        acacia_binary::Value::Integer(7),
-        acacia_binary::Value::Integer(8),
-    ]);
+    let label = host_reference_dynamic_field("Label", DynamicFieldKind::Array, DYNAMIC_TAG_U8, Vec::new());
+    let label_default =
+        acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(7), acacia_binary::Value::Integer(8)]);
     let resource = FieldMapResource::from_metadata(
         seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
             script_types: vec![FieldBlobEntry {
@@ -595,11 +560,9 @@ fn audio_listener_manifest() -> DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "volume",
-        "Volume",
-        FieldType::F32
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("volume", "Volume", FieldType::F32));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
     manifest
@@ -629,8 +592,5 @@ fn script_attach_host() -> (EditorFixture, String) {
         ],
         None,
     );
-    (
-        EditorFixture::with_session(EditorSession::from_state(state)),
-        node_id,
-    )
+    (EditorFixture::with_session(EditorSession::from_state(state)), node_id)
 }

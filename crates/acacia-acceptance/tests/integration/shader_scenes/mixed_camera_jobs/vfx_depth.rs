@@ -17,9 +17,7 @@ fn assert_scaled_depth(on_gpu: bool) {
         for scale in [0.5, 1.5] {
             for in_front in [false, true] {
                 let (mut app, target, _, _) = world_space_app(&gpu, samples, glowing_blue(), VFX);
-                app.world
-                    .resource_mut::<RenderTargetSettings>()
-                    .render_scale = scale;
+                app.world.resource_mut::<RenderTargetSettings>().render_scale = scale;
                 let reference = pixel(&render(&mut app, &target, &gpu), 24);
                 assert!(
                     Pixel::Bluish.matches(reference),
@@ -36,9 +34,7 @@ fn assert_scaled_depth(on_gpu: bool) {
                 effect.initial.size = ParticleValue::constant(16.0);
                 effect.initial.color = ParticleColor::constant(glam::Vec4::new(1.0, 0.0, 0.0, 1.0));
                 let id = AssetId::new();
-                let bytes =
-                    acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap())
-                        .unwrap();
+                let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).unwrap()).unwrap();
                 let handle = app
                     .world
                     .resource_mut::<AssetServer>()
@@ -69,9 +65,7 @@ fn assert_scaled_depth(on_gpu: bool) {
                 let matches = if in_front {
                     Pixel::Is([255, 0, 0, 255]).matches(got)
                 } else {
-                    got.iter()
-                        .zip(reference)
-                        .all(|(got, want)| got.abs_diff(want) <= 2)
+                    got.iter().zip(reference).all(|(got, want)| got.abs_diff(want) <= 2)
                 };
                 assert!(
                     matches,

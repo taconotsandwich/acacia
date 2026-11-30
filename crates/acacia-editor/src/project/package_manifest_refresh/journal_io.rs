@@ -6,24 +6,17 @@ use super::*;
 
 pub(super) fn read_head(path: &Path) -> Result<Option<Sha256Digest>, String> {
     let bytes = read_file(path, "read package refresh HEAD")?;
-    let value = std::str::from_utf8(&bytes).map_err(|error| {
-        format!(
-            "package refresh HEAD {} is not UTF-8: {error}",
-            path.display()
-        )
-    })?;
+    let value = std::str::from_utf8(&bytes)
+        .map_err(|error| format!("package refresh HEAD {} is not UTF-8: {error}", path.display()))?;
     let value = value
         .strip_suffix('\n')
         .ok_or_else(|| format!("package refresh HEAD {} lacks a newline", path.display()))?;
     if value == "none" {
         Ok(None)
     } else {
-        Sha256Digest::parse(value).map(Some).map_err(|error| {
-            format!(
-                "package refresh HEAD {} is invalid: {error}",
-                path.display()
-            )
-        })
+        Sha256Digest::parse(value)
+            .map(Some)
+            .map_err(|error| format!("package refresh HEAD {} is invalid: {error}", path.display()))
     }
 }
 
@@ -38,11 +31,7 @@ pub(super) fn display_head(head: Option<&Sha256Digest>) -> &str {
     head.map_or("none", Sha256Digest::as_str)
 }
 
-pub(super) fn require_file_bytes(
-    path: &Path,
-    expected: &[u8],
-    message: &str,
-) -> Result<(), String> {
+pub(super) fn require_file_bytes(path: &Path, expected: &[u8], message: &str) -> Result<(), String> {
     let current = read_file(path, "read project manifest for comparison")?;
     if current == expected {
         Ok(())
@@ -106,25 +95,18 @@ pub(super) fn write_new_synced(path: &Path, contents: &[u8]) -> Result<(), Strin
 }
 
 pub(super) fn require_directory(path: &Path) -> Result<(), String> {
-    let metadata = std::fs::symlink_metadata(path)
-        .map_err(|error| format!("failed to inspect {}: {error}", path.display()))?;
+    let metadata =
+        std::fs::symlink_metadata(path).map_err(|error| format!("failed to inspect {}: {error}", path.display()))?;
     if metadata.file_type().is_dir() {
         Ok(())
     } else {
-        Err(format!(
-            "package refresh journal {} is not a directory",
-            path.display()
-        ))
+        Err(format!("package refresh journal {} is not a directory", path.display()))
     }
 }
 
 pub(super) fn canonical_project_root(project_root: &Path) -> Result<PathBuf, String> {
-    let canonical = std::fs::canonicalize(project_root).map_err(|error| {
-        format!(
-            "failed to resolve project root {}: {error}",
-            project_root.display()
-        )
-    })?;
+    let canonical = std::fs::canonicalize(project_root)
+        .map_err(|error| format!("failed to resolve project root {}: {error}", project_root.display()))?;
     require_directory(&canonical)?;
     Ok(canonical)
 }
@@ -186,12 +168,8 @@ pub(super) fn retire_directory(path: &Path) -> Result<(), String> {
         .ok_or_else(|| format!("{} has no parent directory", path.display()))?;
     require_directory(parent)?;
     let retired = parent.join(format!("{RETIRED_PREFIX}{}", acacia_core::AssetId::new()));
-    acacia_asset::durable_fs::rename(path, &retired).map_err(|error| {
-        format!(
-            "failed to retire package refresh journal {}: {error}",
-            path.display()
-        )
-    })?;
+    acacia_asset::durable_fs::rename(path, &retired)
+        .map_err(|error| format!("failed to retire package refresh journal {}: {error}", path.display()))?;
     if std::fs::remove_dir_all(&retired).is_ok() {
         let _ = sync_directory(parent);
     }
@@ -204,8 +182,7 @@ pub(super) fn remove_incomplete_directory(path: &Path, operation: &str) -> Resul
         .parent()
         .ok_or_else(|| format!("{} has no parent directory", path.display()))?;
     require_directory(parent)?;
-    std::fs::remove_dir_all(path)
-        .map_err(|error| format!("{operation} {}: {error}", path.display()))?;
+    std::fs::remove_dir_all(path).map_err(|error| format!("{operation} {}: {error}", path.display()))?;
     sync_directory(parent)
 }
 
@@ -214,8 +191,8 @@ pub(super) fn cleanup_retired_directories(project_root: &Path) -> Result<(), Str
     if !entry_exists(&cache_root)? {
         return Ok(());
     }
-    for entry in std::fs::read_dir(&cache_root)
-        .map_err(|error| format!("failed to read {}: {error}", cache_root.display()))?
+    for entry in
+        std::fs::read_dir(&cache_root).map_err(|error| format!("failed to read {}: {error}", cache_root.display()))?
     {
         let entry = entry.map_err(|error| {
             format!(
@@ -258,10 +235,7 @@ pub(super) fn clear_pre_wal_failure(
             return retain_recovery_marker(
                 write_fence,
                 &cause,
-                format!(
-                    "package refresh journal may be visible at {}",
-                    journal_root.display()
-                ),
+                format!("package refresh journal may be visible at {}", journal_root.display()),
             );
         }
         Ok(false) => {}
@@ -275,10 +249,8 @@ pub(super) fn clear_pre_wal_failure(
     }
     match entry_exists(staging_root) {
         Ok(true) => {
-            if let Err(error) = remove_incomplete_directory(
-                staging_root,
-                "remove unpublished package refresh journal",
-            ) {
+            if let Err(error) = remove_incomplete_directory(staging_root, "remove unpublished package refresh journal")
+            {
                 return retain_recovery_marker(
                     write_fence,
                     &cause,
@@ -301,16 +273,10 @@ pub(super) fn clear_pre_wal_failure(
     }
 }
 
-fn retain_recovery_marker(
-    write_fence: &mut ProjectImportWriteFence,
-    cause: &str,
-    detail: String,
-) -> String {
+fn retain_recovery_marker(write_fence: &mut ProjectImportWriteFence, cause: &str, detail: String) -> String {
     match write_fence.mark_pending() {
         Ok(()) => format!("{cause}; {detail}; recovery is required"),
-        Err(error) => format!(
-            "{cause}; {detail}; recovery is required, but its durable marker failed: {error}"
-        ),
+        Err(error) => format!("{cause}; {detail}; recovery is required, but its durable marker failed: {error}"),
     }
 }
 
@@ -339,13 +305,9 @@ fn validate_open_file_identity(path: &Path, file: &File, operation: &str) -> Res
     let opened = file
         .metadata()
         .map_err(|error| format!("{operation} {}: {error}", path.display()))?;
-    let named = std::fs::symlink_metadata(path)
-        .map_err(|error| format!("{operation} {}: {error}", path.display()))?;
+    let named = std::fs::symlink_metadata(path).map_err(|error| format!("{operation} {}: {error}", path.display()))?;
     if !opened.file_type().is_file() || !named.file_type().is_file() {
-        return Err(format!(
-            "{operation} {}: path is not a regular file",
-            path.display()
-        ));
+        return Err(format!("{operation} {}: path is not a regular file", path.display()));
     }
     if !acacia_asset::same_file_identity(file, &opened, path, &named) {
         return Err(format!(

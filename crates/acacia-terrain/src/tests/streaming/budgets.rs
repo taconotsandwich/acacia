@@ -90,26 +90,17 @@ fn memory_budget_keeps_tiles_closest_to_any_source_active() {
     let max_active = (budget / per_tile) as usize;
     if max_active < 16 {
         assert_eq!(
-            world
-                .get_component::<TerrainTile>(first_source_tile)
-                .unwrap()
-                .state,
+            world.get_component::<TerrainTile>(first_source_tile).unwrap().state,
             TileState::Active,
             "first source tile should remain Active under memory pressure"
         );
         assert_eq!(
-            world
-                .get_component::<TerrainTile>(second_source_tile)
-                .unwrap()
-                .state,
+            world.get_component::<TerrainTile>(second_source_tile).unwrap().state,
             TileState::Active,
             "second source tile should remain Active under memory pressure"
         );
         assert_eq!(
-            world
-                .get_component::<TerrainTile>(far_from_both)
-                .unwrap()
-                .state,
+            world.get_component::<TerrainTile>(far_from_both).unwrap().state,
             TileState::Loaded,
             "a tile far from both sources should be evicted first"
         );
@@ -137,11 +128,7 @@ fn memory_budget_of_zero_disables_eviction() {
         .unwrap_or_default();
     for child in &children {
         let tile = world.get_component::<TerrainTile>(*child).unwrap();
-        assert_eq!(
-            tile.state,
-            TileState::Active,
-            "no eviction should run with budget=0"
-        );
+        assert_eq!(tile.state, TileState::Active, "no eviction should run with budget=0");
     }
 }
 
@@ -185,10 +172,7 @@ fn loading_to_unloaded_drops_handle() {
 
     // Tick 1: camera at tile centre -> Loading.
     terrain_streaming_system(&mut world, Vec3::new(50.0, 0.0, 50.0));
-    let tile_entity = world
-        .get_component::<Children>(terrain_entity)
-        .map(|c| c.0[0])
-        .unwrap();
+    let tile_entity = world.get_component::<Children>(terrain_entity).map(|c| c.0[0]).unwrap();
     let tile = world.get_component::<TerrainTile>(tile_entity).unwrap();
     assert_eq!(tile.state, TileState::Loading);
     assert!(tile.tile_data.is_some(), "Loading tile must hold a handle");
@@ -254,10 +238,7 @@ fn max_concurrent_loads_caps_simultaneous_loads_to_two() {
         loading_count, 2,
         "throttle should clamp first-tick Loading count to max_concurrent_loads (2)",
     );
-    assert_eq!(
-        unloaded_count, 3,
-        "the three over-budget tiles must stay Unloaded",
-    );
+    assert_eq!(unloaded_count, 3, "the three over-budget tiles must stay Unloaded",);
 }
 
 /// The throttle prioritises the nearest tiles. With `max = 1`,
@@ -351,10 +332,7 @@ fn max_concurrent_loads_releases_slot_when_load_completes() {
     terrain_streaming_system(&mut world, Vec3::new(50.0, 0.0, 50.0));
     let still_loading_or_done = children.iter().filter(|e| {
         let s = world.get_component::<TerrainTile>(**e).unwrap().state;
-        matches!(
-            s,
-            TileState::Loading | TileState::Loaded | TileState::Active
-        )
+        matches!(s, TileState::Loading | TileState::Loaded | TileState::Active)
     });
     assert_eq!(
         still_loading_or_done.count(),
@@ -408,14 +386,8 @@ fn distant_tile_uses_coarser_mip() {
         .find(|e| world.get_component::<TerrainTile>(**e).unwrap().coord == UVec2::new(3, 0))
         .copied()
         .unwrap();
-    let close_mip = world
-        .get_component::<TerrainTile>(close_tile)
-        .unwrap()
-        .target_mip;
-    let far_mip = world
-        .get_component::<TerrainTile>(far_tile)
-        .unwrap()
-        .target_mip;
+    let close_mip = world.get_component::<TerrainTile>(close_tile).unwrap().target_mip;
+    let far_mip = world.get_component::<TerrainTile>(far_tile).unwrap().target_mip;
     // Close tile (centre at 50, 50, distance ~70) sits well inside
     // load_distance/2, so its target is 0.
     assert_eq!(close_mip, 0, "close tile must target mip 0");
@@ -431,14 +403,8 @@ fn distant_tile_uses_coarser_mip() {
     // past load_distance/2 — every tile must target mip >= 1.
     terrain_streaming_system(&mut world, Vec3::new(-2_000.0, 0.0, 0.0));
     for child in &children {
-        let mip = world
-            .get_component::<TerrainTile>(*child)
-            .unwrap()
-            .target_mip;
-        assert!(
-            mip >= 1,
-            "tile past load_distance/2 must target mip >= 1, got {mip}",
-        );
+        let mip = world.get_component::<TerrainTile>(*child).unwrap().target_mip;
+        assert!(mip >= 1, "tile past load_distance/2 must target mip >= 1, got {mip}",);
     }
 }
 
@@ -460,35 +426,23 @@ fn tile_upgrades_mip_as_camera_approaches() {
     world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 100.0, cfg));
 
     spawn_tiles_for_terrain(&mut world, terrain_entity);
-    let tile_entity = world
-        .get_component::<Children>(terrain_entity)
-        .map(|c| c.0[0])
-        .unwrap();
+    let tile_entity = world.get_component::<Children>(terrain_entity).map(|c| c.0[0]).unwrap();
 
     // Far: distance > load_distance -> target mip 2.
     terrain_streaming_system(&mut world, Vec3::new(-2_000.0, 0.0, 0.0));
-    let far_mip = world
-        .get_component::<TerrainTile>(tile_entity)
-        .unwrap()
-        .target_mip;
+    let far_mip = world.get_component::<TerrainTile>(tile_entity).unwrap().target_mip;
     assert_eq!(far_mip, 2, "tile past load_distance must target mip 2");
 
     // Mid: distance in (load_distance/2, load_distance] -> mip 1.
     // tile (0,0).centre = (50, 50). camera at (-600, 0, 0):
     // dist ~650 -> in band (500, 1000] -> mip 1.
     terrain_streaming_system(&mut world, Vec3::new(-600.0, 0.0, 0.0));
-    let mid_mip = world
-        .get_component::<TerrainTile>(tile_entity)
-        .unwrap()
-        .target_mip;
+    let mid_mip = world.get_component::<TerrainTile>(tile_entity).unwrap().target_mip;
     assert_eq!(mid_mip, 1, "mid-distance tile must target mip 1");
 
     // Close: distance <= load_distance/2 -> mip 0.
     terrain_streaming_system(&mut world, Vec3::new(50.0, 0.0, 50.0));
-    let close_mip = world
-        .get_component::<TerrainTile>(tile_entity)
-        .unwrap()
-        .target_mip;
+    let close_mip = world.get_component::<TerrainTile>(tile_entity).unwrap().target_mip;
     assert_eq!(close_mip, 0, "close tile must target mip 0 (full res)");
 }
 
@@ -516,10 +470,7 @@ fn mip_streaming_disabled_keeps_every_tile_at_mip_zero() {
         .map(|c| c.0.iter().copied().collect())
         .unwrap();
     for child in &children {
-        let mip = world
-            .get_component::<TerrainTile>(*child)
-            .unwrap()
-            .target_mip;
+        let mip = world.get_component::<TerrainTile>(*child).unwrap().target_mip;
         assert_eq!(
             mip, 0,
             "mip_streaming=false must keep every tile at mip 0 even when far away",
@@ -557,11 +508,7 @@ fn explicitly_installed_release_queue_records_evictions() {
     spawn_tiles_for_terrain(&mut world, terrain_a);
     let _ = world.remove_component::<Terrain3D>(terrain_a);
     despawn_orphaned_terrain_tiles_system(&mut world);
-    let after_first = world
-        .get_resource::<TerrainGpuReleaseQueue>()
-        .unwrap()
-        .0
-        .len();
+    let after_first = world.get_resource::<TerrainGpuReleaseQueue>().unwrap().0.len();
     assert_eq!(after_first, 2, "terrain_a's 2 tiles must be queued");
 
     // Terrain B: 3 tiles, orphaned before a render-side drain.
@@ -570,11 +517,7 @@ fn explicitly_installed_release_queue_records_evictions() {
     spawn_tiles_for_terrain(&mut world, terrain_b);
     let _ = world.remove_component::<Terrain3D>(terrain_b);
     despawn_orphaned_terrain_tiles_system(&mut world);
-    let after_second = world
-        .get_resource::<TerrainGpuReleaseQueue>()
-        .unwrap()
-        .0
-        .len();
+    let after_second = world.get_resource::<TerrainGpuReleaseQueue>().unwrap().0.len();
     assert_eq!(
         after_second, 5,
         "queue must retain both batches until the render-side drain",
@@ -583,9 +526,6 @@ fn explicitly_installed_release_queue_records_evictions() {
     // Draining is the only thing that ever shrinks the queue.
     // Confirm the accumulated entries are exactly what was queued
     // and that nothing panicked getting here.
-    let drained = world
-        .get_resource_mut::<TerrainGpuReleaseQueue>()
-        .unwrap()
-        .drain();
+    let drained = world.get_resource_mut::<TerrainGpuReleaseQueue>().unwrap().drain();
     assert_eq!(drained.len(), 5);
 }

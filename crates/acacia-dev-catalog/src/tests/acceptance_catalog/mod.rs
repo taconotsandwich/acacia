@@ -42,9 +42,7 @@ fn automated_acceptance_steps_write_the_host_catalog_inputs() {
             value => panic!("{} writes its evidence to {value:?}", step.id),
         })
         .collect::<Vec<_>>();
-    let read = host_catalog_paths(&steps)
-        .into_iter()
-        .collect::<BTreeSet<_>>();
+    let read = host_catalog_paths(&steps).into_iter().collect::<BTreeSet<_>>();
     assert_eq!(written.len(), 10);
     assert_eq!(read.len(), 7);
     let written = written.into_iter().collect::<BTreeSet<_>>();

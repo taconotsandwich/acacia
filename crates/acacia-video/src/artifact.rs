@@ -52,11 +52,7 @@ fn parse_inner(bytes: &[u8]) -> Result<&[u8], AssetError> {
         )));
     }
 
-    let payload_len = u64::from_le_bytes(
-        bytes[8..16]
-            .try_into()
-            .expect("eight canonical payload-length bytes"),
-    );
+    let payload_len = u64::from_le_bytes(bytes[8..16].try_into().expect("eight canonical payload-length bytes"));
     let payload_len = usize::try_from(payload_len)
         .map_err(|_| format_error("canonical video artifact payload length does not fit usize"))?;
     let end = HEADER_LEN

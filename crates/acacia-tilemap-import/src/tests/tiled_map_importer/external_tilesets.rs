@@ -125,9 +125,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
 
     let bytes = fs::read(&tileset_output.output_path).expect("read emitted tileset");
     let mut load_ctx = LoadContext::new(ctx.asset_id());
-    let tileset = TilesetLoader
-        .load(&bytes, &mut load_ctx)
-        .expect("load emitted tileset");
+    let tileset = TilesetLoader.load(&bytes, &mut load_ctx).expect("load emitted tileset");
     assert_eq!(tileset.tiles.len(), 4);
     assert_eq!(tileset.tiles[0].sprite_rect.min, Vec2::new(1.0, 1.0));
     assert_eq!(tileset.tiles[1].sprite_rect.min, Vec2::new(11.0, 1.0));
@@ -159,9 +157,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         .and_then(acacia_binary::Value::as_table)
         .expect("tilemap fields");
     assert_eq!(
-        fields
-            .get(&tileset_field)
-            .and_then(acacia_binary::Value::as_str),
+        fields.get(&tileset_field).and_then(acacia_binary::Value::as_str),
         Some(tileset_output.asset_id.to_string().as_str())
     );
 
@@ -222,11 +218,7 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
         .expect("tilemap key")
         .descriptor_id()
         .to_string();
-    assert!(
-        node.nodes
-            .iter()
-            .any(|node| node.components.contains_key(&tilemap_key))
-    );
+    assert!(node.nodes.iter().any(|node| node.components.contains_key(&tilemap_key)));
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -274,7 +266,6 @@ fn emitted_node(result: &ImportResult) -> NodeFile {
         .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("Node output");
     let node = read_packed_node(Path::new(&output.output_path));
-    acacia_node::load::resolve_typed_node_dimensions(&node)
-        .expect("Node output passes strict dimension validation");
+    acacia_node::load::resolve_typed_node_dimensions(&node).expect("Node output passes strict dimension validation");
     node
 }

@@ -9,8 +9,8 @@ use acacia_shader::{ComposedVariant, validate_variant_set};
 fn compose_all() -> Vec<ComposedVariant> {
     let mut variants = Vec::new();
     for set in VARIANT_SETS {
-        let composed = validate_variant_set(set)
-            .unwrap_or_else(|e| panic!("registry set '{}' failed validation:\n{e}", set.name));
+        let composed =
+            validate_variant_set(set).unwrap_or_else(|e| panic!("registry set '{}' failed validation:\n{e}", set.name));
         assert_eq!(
             composed.len(),
             set.define_sets.len(),

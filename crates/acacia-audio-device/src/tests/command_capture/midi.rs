@@ -84,21 +84,17 @@ fn bank() -> MidiSampleBank {
 
 fn file() -> MidiFileTimeline {
     let track = [
-        0, 0xb0, 7, 120, 0, 0xb0, 1, 93, 0, 0xe0, 1, 75, 0, 0x90, 60, 110, 30, 0xb0, 64, 127, 17,
-        0x80, 60, 0, 20, 0xf0, 4, 0x7f, 0x7f, 4, 1, 11, 0xf7, 3, 0, 48, 0xf7, 10, 0x90, 64, 75, 15,
-        0xb0, 64, 0, 25, 0x80, 64, 0, 127, 0xff, 0x2f, 0,
+        0, 0xb0, 7, 120, 0, 0xb0, 1, 93, 0, 0xe0, 1, 75, 0, 0x90, 60, 110, 30, 0xb0, 64, 127, 17, 0x80, 60, 0, 20,
+        0xf0, 4, 0x7f, 0x7f, 4, 1, 11, 0xf7, 3, 0, 48, 0xf7, 10, 0x90, 64, 75, 15, 0xb0, 64, 0, 25, 0x80, 64, 0, 127,
+        0xff, 0x2f, 0,
     ];
     let mut bytes = b"MThd\0\0\0\x06\0\0\0\x01\x5d\xc0MTrk".to_vec();
     bytes.extend_from_slice(&(track.len() as u32).to_be_bytes());
     bytes.extend_from_slice(&track);
-    MidiFile::parse(
-        &acacia_audio_core::AudioMemory::default(),
-        &bytes,
-        Default::default(),
-    )
-    .unwrap()
-    .timeline(0, 48000)
-    .unwrap()
+    MidiFile::parse(&acacia_audio_core::AudioMemory::default(), &bytes, Default::default())
+        .unwrap()
+        .timeline(0, 48000)
+        .unwrap()
 }
 
 fn play(run: &mut Run, at: Option<ScheduledTime>) -> VoiceId {
@@ -121,9 +117,7 @@ fn play(run: &mut Run, at: Option<ScheduledTime>) -> VoiceId {
 }
 
 fn send(run: &Run, id: VoiceId, bytes: &[u8], at: impl Into<ScheduledTime>) {
-    run.audio
-        .send_midi(id, MidiMessage::new(bytes).unwrap(), at)
-        .unwrap();
+    run.audio.send_midi(id, MidiMessage::new(bytes).unwrap(), at).unwrap();
 }
 
 fn finish(mut run: Run, capture: AudioCommandCapture) -> AudioCommandCaptureLog {
@@ -207,14 +201,7 @@ fn midi_checkpoint_keeps_both_samplers_during_seek_and_rebinds_the_monitor() {
             run.audio.pause(id).unwrap();
         }
         run.render(17);
-        assert!(
-            run.mixer
-                .active_voices
-                .get(&id)
-                .unwrap()
-                .pending_seek
-                .is_some()
-        );
+        assert!(run.mixer.active_voices.get(&id).unwrap().pending_seek.is_some());
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         run.samples.clear();
         run.render(23);
@@ -225,19 +212,14 @@ fn midi_checkpoint_keeps_both_samplers_during_seek_and_rebinds_the_monitor() {
         let log = finish(run, capture);
         let state = log.checkpoint.as_ref().unwrap();
         let voice = &state.active.iter().flatten().next().unwrap().voice;
-        assert!(matches!(
-            voice.transport.seek,
-            Some(RecordedPendingSeek::Midi { .. })
-        ));
+        assert!(matches!(voice.transport.seek, Some(RecordedPendingSeek::Midi { .. })));
         let mut context = super::voice_history::context(&Run::new());
         let prepared = voice
             .clone()
             .rehost::<MixerHost>()
             .prepare(&SpeakerLayout::stereo(), 48000, &mut context)
             .unwrap();
-        let acacia_audio_mixer::mixer::state::VoiceSampleSource::Midi(current) =
-            &prepared.sample_source
-        else {
+        let acacia_audio_mixer::mixer::state::VoiceSampleSource::Midi(current) = &prepared.sample_source else {
             panic!()
         };
         let acacia_audio_mixer::mixer::state::playhead::SeekTarget::Midi(next) =
@@ -270,10 +252,7 @@ fn midi_checkpoint_preserves_scheduled_and_virtualized_voices() {
     run.audio.stop(second, Fade::NONE).unwrap();
     run.render(317);
     let log = finish(run, capture);
-    assert_eq!(
-        log.checkpoint.unwrap().scheduled.iter().flatten().count(),
-        1
-    );
+    assert_eq!(log.checkpoint.unwrap().scheduled.iter().flatten().count(), 1);
 }
 
 #[test]
@@ -355,10 +334,7 @@ fn midi_checkpoint_rejects_invalid_assets_decoder_notes_cursors_and_queue_state(
             15 => {
                 let mut packet = value["queue"]["packets"][0].clone();
                 packet["slot"] = json!(1);
-                value["queue"]["packets"]
-                    .as_array_mut()
-                    .unwrap()
-                    .push(packet);
+                value["queue"]["packets"].as_array_mut().unwrap().push(packet);
             }
             16 => value["options"]["max_voices"] = json!(256),
             17 => value["master_gain"] = json!(1.1),
@@ -374,8 +350,7 @@ fn midi_checkpoint_rejects_invalid_assets_decoder_notes_cursors_and_queue_state(
         if let Ok(replacement) = serde_json::from_value(value) {
             *sampler = replacement;
             assert!(
-                AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default())
-                    .is_err(),
+                AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err(),
                 "fault {fault}"
             );
         }
@@ -384,9 +359,7 @@ fn midi_checkpoint_rejects_invalid_assets_decoder_notes_cursors_and_queue_state(
 
 #[test]
 fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
-    let data: std::sync::Arc<[f32]> = (0..48000 * 2)
-        .map(|index| (index as f32 * 0.013).sin() * 0.1)
-        .collect();
+    let data: std::sync::Arc<[f32]> = (0..48000 * 2).map(|index| (index as f32 * 0.013).sin() * 0.1).collect();
     let weak = std::sync::Arc::downgrade(&data);
     let sample = AudioClip::buffered(data, 48000, 2, 48000, 1.0);
     let source = MidiSampleBank::new(
@@ -467,11 +440,7 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
     );
     let restored = sampler
         .clone()
-        .prepare(
-            48000,
-            &mut schedule,
-            &acacia_audio_core::AudioMemory::default(),
-        )
+        .prepare(48000, &mut schedule, &acacia_audio_core::AudioMemory::default())
         .unwrap();
     assert_eq!(restored.capture_bank().decoded_bytes(), 48000 * 2 * 4);
     drop(capture);

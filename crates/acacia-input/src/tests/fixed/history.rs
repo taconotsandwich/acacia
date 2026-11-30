@@ -1,12 +1,6 @@
 use super::*;
 
-fn record(
-    action: u64,
-    value: ActionValue,
-    is_delta: bool,
-    presses: u32,
-    releases: u32,
-) -> FixedActionRecord {
+fn record(action: u64, value: ActionValue, is_delta: bool, presses: u32, releases: u32) -> FixedActionRecord {
     FixedActionRecord {
         action: ActionId(action),
         pressed: value.as_bool(),
@@ -24,10 +18,7 @@ fn frame(frame: u64, actions: Vec<FixedActionRecord>) -> FixedFrameRecord {
 
 #[test]
 fn subframe_press_and_release_are_seen_once_across_two_samples() {
-    let history = VecDeque::from([frame(
-        1,
-        vec![record(1, ActionValue::Bool(false), false, 1, 1)],
-    )]);
+    let history = VecDeque::from([frame(1, vec![record(1, ActionValue::Bool(false), false, 1, 1)])]);
     let mut cursor = FrameCursor::default();
     let first = sample(&history, &mut cursor, 9, &[ActionId(1)]);
     assert_eq!(first.tick, 9);
@@ -109,10 +100,7 @@ fn latest_absolute_value_and_held_state_survive_an_empty_span() {
 
 #[test]
 fn blocked_record_is_neutral_and_reports_the_release_once() {
-    let mut history = VecDeque::from([frame(
-        1,
-        vec![record(1, ActionValue::Bool(true), false, 1, 0)],
-    )]);
+    let mut history = VecDeque::from([frame(1, vec![record(1, ActionValue::Bool(true), false, 1, 0)])]);
     let mut cursor = FrameCursor::default();
     sample(&history, &mut cursor, 1, &[ActionId(1)]);
     let mut blocked_record = record(1, ActionValue::Bool(false), false, 0, 1);
@@ -149,12 +137,7 @@ fn a_block_discards_earlier_deltas_and_presses_but_keeps_the_release() {
         ),
         frame(2, vec![delta_block, button_block]),
     ]);
-    let blocked = sample(
-        &history,
-        &mut FrameCursor::default(),
-        1,
-        &[ActionId(1), ActionId(2)],
-    );
+    let blocked = sample(&history, &mut FrameCursor::default(), 1, &[ActionId(1), ActionId(2)]);
     assert_eq!(blocked.actions[0].value, ActionValue::Axis(0.0));
     assert_eq!(blocked.actions[1].value, ActionValue::Bool(false));
     for action in &blocked.actions {
@@ -174,12 +157,7 @@ fn a_block_discards_earlier_deltas_and_presses_but_keeps_the_release() {
             record(2, ActionValue::Bool(true), false, 1, 0),
         ],
     ));
-    let active = sample(
-        &history,
-        &mut FrameCursor::default(),
-        2,
-        &[ActionId(1), ActionId(2)],
-    );
+    let active = sample(&history, &mut FrameCursor::default(), 2, &[ActionId(1), ActionId(2)]);
     assert_eq!(active.actions[0].value, ActionValue::Axis(3.0));
     for action in &active.actions {
         assert!(action.button.is_pressed);
@@ -214,10 +192,7 @@ fn latest_source_kind_selects_absolute_or_delta_without_summing_absolute_values(
     ]);
     let delta = sample(&history, &mut FrameCursor::default(), 1, &[ActionId(1)]);
     assert_eq!(delta.actions[0].value, ActionValue::Axis(5.0));
-    history.push_back(frame(
-        4,
-        vec![record(1, ActionValue::Axis(0.75), false, 0, 0)],
-    ));
+    history.push_back(frame(4, vec![record(1, ActionValue::Axis(0.75), false, 0, 0)]));
     let absolute = sample(&history, &mut FrameCursor::default(), 1, &[ActionId(1)]);
     assert_eq!(absolute.actions[0].value, ActionValue::Axis(0.75));
 }
@@ -233,18 +208,9 @@ fn selection_keeps_the_supplied_action_order_and_omits_other_maps() {
         ],
     )]);
     let mut cursor = FrameCursor::default();
-    let selected = sample(
-        &history,
-        &mut cursor,
-        25,
-        &[ActionId(2), ActionId(1), ActionId(3)],
-    );
+    let selected = sample(&history, &mut cursor, 25, &[ActionId(2), ActionId(1), ActionId(3)]);
     assert_eq!(
-        selected
-            .actions
-            .iter()
-            .map(|sample| sample.action)
-            .collect::<Vec<_>>(),
+        selected.actions.iter().map(|sample| sample.action).collect::<Vec<_>>(),
         vec![ActionId(2), ActionId(1), ActionId(3)]
     );
     assert_eq!(selected.actions[2].value, ActionValue::None);
@@ -254,10 +220,7 @@ fn selection_keeps_the_supplied_action_order_and_omits_other_maps() {
 #[test]
 fn an_untyped_neutral_record_does_not_erase_unread_typed_delta() {
     let history = VecDeque::from([
-        frame(
-            1,
-            vec![record(1, ActionValue::Vector2([3.0, 2.0]), true, 1, 0)],
-        ),
+        frame(1, vec![record(1, ActionValue::Vector2([3.0, 2.0]), true, 1, 0)]),
         frame(2, vec![record(1, ActionValue::None, true, 0, 1)]),
     ]);
     let mut cursor = FrameCursor::default();

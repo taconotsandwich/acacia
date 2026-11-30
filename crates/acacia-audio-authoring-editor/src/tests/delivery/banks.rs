@@ -24,11 +24,7 @@ bells = ["event-bells", "gone"]
 "#;
 
 fn asset(id: &str, dependencies: &[&str]) -> CatalogAsset {
-    let extension = if id.starts_with("event") {
-        "acaciadata"
-    } else {
-        "wav"
-    };
+    let extension = if id.starts_with("event") { "acaciadata" } else { "wav" };
     CatalogAsset {
         id: id.to_owned(),
         name: id.to_owned(),
@@ -55,18 +51,11 @@ fn catalog() -> BTreeMap<String, CatalogAsset> {
 
 fn plan() -> DeliveryPlan {
     let catalog = catalog();
-    DeliveryPlan::resolve(content_groups(MANIFEST).unwrap(), |id| {
-        Ok(catalog.get(id).cloned())
-    })
-    .unwrap()
+    DeliveryPlan::resolve(content_groups(MANIFEST).unwrap(), |id| Ok(catalog.get(id).cloned())).unwrap()
 }
 
 fn ids(closure: &GroupClosure) -> Vec<&str> {
-    closure
-        .assets
-        .iter()
-        .map(|asset| asset.id.as_str())
-        .collect()
+    closure.assets.iter().map(|asset| asset.id.as_str()).collect()
 }
 
 fn wav(frames: u32) -> Vec<u8> {
@@ -122,20 +111,14 @@ fn a_group_closes_over_its_labels_and_their_dependencies_once_each() {
     assert_eq!(names, ["empty", "forest", "town"]);
     assert!(groups[1].always_loaded);
     assert_eq!(groups[1].roots, ["event-birds", "wind"]);
-    assert!(
-        groups[0].roots.is_empty(),
-        "an undefined label names nothing"
-    );
+    assert!(groups[0].roots.is_empty(), "an undefined label names nothing");
 
     let plan = plan();
     assert_eq!(
         ids(plan.group("forest").unwrap()),
         ["event-birds", "wind", "chirp", "shared", "event-loop"]
     );
-    assert_eq!(
-        ids(plan.group("town").unwrap()),
-        ["event-bells", "toll", "shared"]
-    );
+    assert_eq!(ids(plan.group("town").unwrap()), ["event-bells", "toll", "shared"]);
 }
 
 #[test]
@@ -225,10 +208,7 @@ fn an_unload_waits_for_every_active_reference() {
     );
     assert_eq!(residency.memory().pcm_bytes, CLIP_BYTES);
     assert!(
-        residency
-            .retain("forest")
-            .unwrap_err()
-            .contains("unload is pending"),
+        residency.retain("forest").unwrap_err().contains("unload is pending"),
         "a bank on its way out takes no new reference"
     );
 

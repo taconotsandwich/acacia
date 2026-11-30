@@ -69,10 +69,7 @@ fn frame_graph_compiles_with_skybox() {
 #[test]
 fn skybox_depth_test_keeps_geometry_in_front() {
     let state = skybox_depth_stencil(acacia_gpu::api::TextureFormat::Depth32Float);
-    assert_eq!(
-        state.depth_compare,
-        Some(acacia_gpu::api::CompareFunction::LessEqual)
-    );
+    assert_eq!(state.depth_compare, Some(acacia_gpu::api::CompareFunction::LessEqual));
     assert_eq!(state.depth_write_enabled, Some(false));
 }
 
@@ -94,10 +91,7 @@ fn skybox_pipeline_uses_supported_sample_count() {
 #[test]
 fn authored_sky_quality_has_matching_defaults_and_rejects_invalid_settings() {
     use acacia_binary::{Table, Value};
-    assert_eq!(
-        SkyFeature::from_settings(&Table::new()).unwrap(),
-        SkyFeature::default()
-    );
+    assert_eq!(SkyFeature::from_settings(&Table::new()).unwrap(), SkyFeature::default());
     let settings = Table::from([
         ("aerial_slices".into(), Value::Integer(64)),
         ("environment_update".into(), Value::Integer(1)),
@@ -226,10 +220,7 @@ fn sky_feature_builds_the_environment_frame_passes() {
 
     world.insert_resource(probe_passes(false));
     SkyFeature::default().build_frame(&mut graph, &world);
-    assert_eq!(
-        acacia_render::debug::pass_names(&graph),
-        vec!["environment_probe"]
-    );
+    assert_eq!(acacia_render::debug::pass_names(&graph), vec!["environment_probe"]);
 }
 
 /// The environment is told when the pipeline wants its lighting captured
@@ -240,10 +231,7 @@ fn sky_feature_hands_the_environment_its_update() {
     world.insert_resource(probe_passes(false));
     for (environment_update, expected) in [
         (SkyEnvironmentUpdate::OnChange, "environment_probe"),
-        (
-            SkyEnvironmentUpdate::EveryFrame,
-            "environment_probe_every_frame",
-        ),
+        (SkyEnvironmentUpdate::EveryFrame, "environment_probe_every_frame"),
     ] {
         let mut graph = RenderGraph::frame_scoped(32, 32);
         SkyFeature {

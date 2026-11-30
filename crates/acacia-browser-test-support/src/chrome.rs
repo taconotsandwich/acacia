@@ -22,10 +22,7 @@ impl Chrome {
         loop {
             if let Ok(contents) = fs::read_to_string(profile.join("DevToolsActivePort")) {
                 let mut lines = contents.lines();
-                if let (Some(port), Some(path)) = (
-                    lines.next().and_then(|line| line.parse().ok()),
-                    lines.next(),
-                ) {
+                if let (Some(port), Some(path)) = (lines.next().and_then(|line| line.parse().ok()), lines.next()) {
                     return Ok((port, path.to_owned()));
                 }
             }
@@ -91,13 +88,10 @@ fn flags(launch: &Launch<'_>) -> Vec<String> {
         let (name, value) = flag
             .split_once('=')
             .map_or((flag, None), |(name, value)| (name, Some(value)));
-        let index = flags
-            .iter()
-            .position(|(key, _)| key == name)
-            .unwrap_or_else(|| {
-                flags.push((name.to_owned(), Vec::new()));
-                flags.len() - 1
-            });
+        let index = flags.iter().position(|(key, _)| key == name).unwrap_or_else(|| {
+            flags.push((name.to_owned(), Vec::new()));
+            flags.len() - 1
+        });
         if let Some(value) = value {
             for value in value.split(',') {
                 if !flags[index].1.iter().any(|old| old == value) {

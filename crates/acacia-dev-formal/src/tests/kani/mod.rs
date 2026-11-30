@@ -20,16 +20,8 @@ fn committed_workspace() -> tempfile::TempDir {
     let root = temp.path();
     std::fs::create_dir_all(root.join("crates/alpha/src")).unwrap();
     std::fs::create_dir_all(root.join("external/ui")).unwrap();
-    std::fs::write(
-        root.join("crates/alpha/src/lib.rs"),
-        b"pub fn value() -> u8 { 1 }\n",
-    )
-    .unwrap();
-    std::fs::write(
-        root.join("external/ui/theme.slint"),
-        b"export component Theme {}\n",
-    )
-    .unwrap();
+    std::fs::write(root.join("crates/alpha/src/lib.rs"), b"pub fn value() -> u8 { 1 }\n").unwrap();
+    std::fs::write(root.join("external/ui/theme.slint"), b"export component Theme {}\n").unwrap();
     std::fs::write(root.join("external/ui/fixture.bin"), b"\0baseline").unwrap();
     for args in [
         &["init"][..],

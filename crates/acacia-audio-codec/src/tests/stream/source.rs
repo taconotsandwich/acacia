@@ -25,10 +25,7 @@ fn live_file_read_limits_preserve_cached_bytes_positions_and_reopened_readers() 
     let mut prefix = [0; 63];
     reader.read_exact(&mut prefix).unwrap();
     let cost = scope.finish();
-    assert_eq!(
-        (cost.calls, cost.bytes, cost.max_read_bytes),
-        (1, 1024, 1024)
-    );
+    assert_eq!((cost.calls, cost.bytes, cost.max_read_bytes), (1, 1024, 1024));
     assert_eq!(prefix, bytes[..63]);
 
     limit.set(256);
@@ -42,20 +39,14 @@ fn live_file_read_limits_preserve_cached_bytes_positions_and_reopened_readers() 
     let mut chunk = [0; 4096];
     reader.read_exact(&mut chunk).unwrap();
     let cost = scope.finish();
-    assert_eq!(
-        (cost.calls, cost.bytes, cost.max_read_bytes),
-        (16, 4096, 256)
-    );
+    assert_eq!((cost.calls, cost.bytes, cost.max_read_bytes), (16, 4096, 256));
     assert_eq!(chunk, bytes[1024..5120]);
 
     limit.set(2048);
     let scope = IoMeasure::start();
     reader.read_exact(&mut chunk).unwrap();
     let cost = scope.finish();
-    assert_eq!(
-        (cost.calls, cost.bytes, cost.max_read_bytes),
-        (2, 4096, 2048)
-    );
+    assert_eq!((cost.calls, cost.bytes, cost.max_read_bytes), (2, 4096, 2048));
     assert_eq!(chunk, bytes[5120..9216]);
     assert_eq!(reader.seek(SeekFrom::Start(101)).unwrap(), 101);
     reader.read_exact(&mut prefix).unwrap();

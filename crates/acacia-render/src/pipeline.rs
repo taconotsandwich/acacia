@@ -30,15 +30,9 @@ impl std::fmt::Display for PipelineValidationError {
                 write!(f, "Render pipeline contains a feature with an empty ID")
             }
             PipelineValidationError::DuplicateFeatureId { feature_id } => {
-                write!(
-                    f,
-                    "Render pipeline contains duplicate feature ID \"{feature_id}\""
-                )
+                write!(f, "Render pipeline contains duplicate feature ID \"{feature_id}\"")
             }
-            PipelineValidationError::UnsatisfiedRequirement {
-                feature_id,
-                missing,
-            } => {
+            PipelineValidationError::UnsatisfiedRequirement { feature_id, missing } => {
                 write!(
                     f,
                     "Feature \"{feature_id}\" requires {missing} but no earlier feature produces it"
@@ -178,34 +172,25 @@ impl RenderPipeline {
         let Some(path) = self.path else {
             return entry.enabled;
         };
-        entry.feature.rendering_paths().contains(path)
-            && (entry.enabled || entry.feature.required_by().contains(path))
+        entry.feature.rendering_paths().contains(path) && (entry.enabled || entry.feature.required_by().contains(path))
     }
 
     /// Whether the pipeline, as shaped, draws with each of its features, in
     /// order.
     fn drawn(&self) -> Vec<bool> {
-        let shaped: Vec<bool> = self
-            .features
-            .iter()
-            .map(|entry| self.shaped_draws(entry))
-            .collect();
+        let shaped: Vec<bool> = self.features.iter().map(|entry| self.shaped_draws(entry)).collect();
         // The features that ask for those drawn on demand, which ask
         // nothing of each other.
         let asks: Vec<bool> = self
             .features
             .iter()
             .zip(&shaped)
-            .map(|(entry, &shaped)| {
-                shaped && !entry.feature.drawn_on_demand() && entry.feature.is_active()
-            })
+            .map(|(entry, &shaped)| shaped && !entry.feature.drawn_on_demand() && entry.feature.is_active())
             .collect();
         self.features
             .iter()
             .enumerate()
-            .map(|(index, entry)| {
-                shaped[index] && (!entry.feature.drawn_on_demand() || self.asked(index, &asks))
-            })
+            .map(|(index, entry)| shaped[index] && (!entry.feature.drawn_on_demand() || self.asked(index, &asks)))
             .collect()
     }
 
@@ -282,11 +267,7 @@ impl RenderPipeline {
             available.extend(entry.feature.produces());
         }
 
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors)
-        }
+        if errors.is_empty() { Ok(()) } else { Err(errors) }
     }
 
     /// Iterate active features and call build() on each.
@@ -312,33 +293,21 @@ impl RenderPipeline {
         world: &World,
         once_per_frame: bool,
         capture: bool,
-        mut observe: impl FnMut(
-            &FeatureEntry,
-            Option<crate::resource::VirtualResourceId>,
-            std::ops::Range<usize>,
-        ),
+        mut observe: impl FnMut(&FeatureEntry, Option<crate::resource::VirtualResourceId>, std::ops::Range<usize>),
     ) {
         let mut available = vec![PipelineSlot::Buffer("light_buffer".into())];
         if let Some(id) = graph.output {
-            available.push(PipelineSlot::Color(
-                graph.resources[id.0 as usize].name.clone(),
-            ));
+            available.push(PipelineSlot::Color(graph.resources[id.0 as usize].name.clone()));
         }
         let mut scheduled = Vec::new();
         for entry in self.active_features() {
             if capture
                 && (!entry.feature.in_capture()
-                    || entry
-                        .feature
-                        .requires()
-                        .iter()
-                        .any(|slot| !available.contains(slot)))
+                    || entry.feature.requires().iter().any(|slot| !available.contains(slot)))
             {
                 continue;
             }
-            if entry.feature.draws_in_output(world)
-                && (once_per_frame || !entry.feature.draws_once_per_frame())
-            {
+            if entry.feature.draws_in_output(world) && (once_per_frame || !entry.feature.draws_once_per_frame()) {
                 scheduled.push(entry);
                 available.extend(entry.feature.produces());
             }
@@ -387,12 +356,7 @@ impl RenderPipeline {
 
     /// Add the frame passes of each active feature whose id is not in
     /// `built`, and add its id there.
-    pub(crate) fn build_frame_graph(
-        &self,
-        graph: &mut RenderGraph,
-        world: &World,
-        built: &mut Vec<&'static str>,
-    ) {
+    pub(crate) fn build_frame_graph(&self, graph: &mut RenderGraph, world: &World, built: &mut Vec<&'static str>) {
         for entry in self.active_features() {
             let id = entry.feature.id();
             if !built.contains(&id) {
@@ -439,9 +403,7 @@ impl RenderPipeline {
     }
 
     pub fn feature_index(&self, id: &str) -> Option<usize> {
-        self.features
-            .iter()
-            .position(|entry| entry.feature.id() == id)
+        self.features.iter().position(|entry| entry.feature.id() == id)
     }
 
     /// Number of features in the pipeline.
@@ -497,11 +459,7 @@ impl CameraRenderers {
         self.pipelines.get(&renderer)
     }
 
-    pub fn register_kind_initializer(
-        &mut self,
-        kind: CameraSourceKind,
-        initialize: fn(&mut RenderPipeline),
-    ) {
+    pub fn register_kind_initializer(&mut self, kind: CameraSourceKind, initialize: fn(&mut RenderPipeline)) {
         let initializers = self.initializers.entry(kind).or_default();
         if !initializers
             .iter()

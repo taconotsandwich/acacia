@@ -16,11 +16,7 @@ impl FromFfi<FfiAudioConcurrencySettings> for ConcurrencySettings {
             6 => ConcurrencyRule::StopLowestPriorityThenPreventNew,
             _ => return Err(AudioError::InvalidEvent("invalid concurrency rule".into())),
         };
-        if raw.limit_to_owner > 1
-            || raw.reserved != 0
-            || raw.duck_can_recover > 1
-            || raw.duck_reserved != 0
-        {
+        if raw.limit_to_owner > 1 || raw.reserved != 0 || raw.duck_can_recover > 1 || raw.duck_reserved != 0 {
             return Err(AudioError::InvalidEvent("invalid concurrency flags".into()));
         }
         let mode = match raw.duck_mode {

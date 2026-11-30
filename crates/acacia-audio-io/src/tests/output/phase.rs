@@ -48,10 +48,7 @@ fn planar_callbacks_account_for_the_whole_quantum_without_allocating() {
     .unwrap();
     let mut planar = PlanarBuffer::new(1, 256, &consumer.memory).unwrap();
     consumer.prepare_callback(&mut producer, 3079).unwrap();
-    consumer.activate(
-        201,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(201, crate::session::Session::for_clock(&clock).device_epoch());
     let mut samples = vec![0.0; 3079];
     let mut buffers = mono(&mut samples);
     for cycle in 0..4 {
@@ -82,19 +79,11 @@ fn planar_callbacks_account_for_the_whole_quantum_without_allocating() {
 #[test]
 fn retired_busy_and_malformed_planar_callbacks_do_not_advance_the_clock() {
     let (mut producer, consumer, _sender, _control, clock) = bridge();
-    let mut adapter = convert::FormatAdapter::new(
-        consumer.format,
-        consumer.format,
-        &consumer.mix_layout,
-        &consumer.memory,
-    )
-    .unwrap();
+    let mut adapter =
+        convert::FormatAdapter::new(consumer.format, consumer.format, &consumer.mix_layout, &consumer.memory).unwrap();
     let mut planar = PlanarBuffer::new(1, 3, &consumer.memory).unwrap();
     producer.pump();
-    consumer.activate(
-        202,
-        crate::session::Session::for_clock(&clock).device_epoch(),
-    );
+    consumer.activate(202, crate::session::Session::for_clock(&clock).device_epoch());
     let mut samples = [5.0; 8];
     let mut buffers = mono(&mut samples);
     // SAFETY: `buffers` is a complete mono list over live sample storage.
@@ -166,10 +155,7 @@ fn phase_selection_reports_system_routing_and_preserves_the_mixer_format() {
         sample_rate: 44_100,
     };
     let spec = DeviceSpec::select(&config, Some(mixer)).unwrap();
-    assert_eq!(
-        spec.format.backend,
-        acacia_audio_mixer::backend::AudioBackend::Phase
-    );
+    assert_eq!(spec.format.backend, acacia_audio_mixer::backend::AudioBackend::Phase);
     assert_eq!(spec.format.device_id, "phase:default");
     assert_eq!((spec.format.sample_rate, spec.format.channels), (44_100, 6));
     assert_eq!(spec.current_format().unwrap(), spec.selected);
@@ -181,10 +167,7 @@ fn phase_selection_reports_system_routing_and_preserves_the_mixer_format() {
 #[cfg(target_os = "macos")]
 #[ignore = "opens the Mac system output with silent PCM; run in the acceptance app bundle"]
 fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
-    assert!(
-        crate::output::phase::available(),
-        "PHASE pull stream is unavailable"
-    );
+    assert!(crate::output::phase::available(), "PHASE pull stream is unavailable");
     use cpal::traits::{DeviceTrait, HostTrait};
     let sample_rate = cpal::default_host()
         .default_output_device()
@@ -201,8 +184,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
     let diagnostics = AudioDiagnostics::default();
     let control = AudioRuntimeControl::new(Default::default());
     control.begin_generation();
-    let (mut stream, resources) =
-        AudioOutputStream::open(&config, diagnostics.clone(), control.clone(), None).unwrap();
+    let (mut stream, resources) = AudioOutputStream::open(&config, diagnostics.clone(), control.clone(), None).unwrap();
     assert_eq!(
         resources.format.as_ref().unwrap().backend,
         acacia_audio_mixer::backend::AudioBackend::Phase
@@ -227,9 +209,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         })
         .unwrap();
     let wait = |predicate: &mut dyn FnMut() -> bool| {
-        crate::workloads::wait::wait_until("PHASE acceptance timed out", None, || {
-            (predicate()).then_some(())
-        });
+        crate::workloads::wait::wait_until("PHASE acceptance timed out", None, || (predicate()).then_some(()));
     };
     wait(&mut || monitor.played_seconds() > 0.05);
     for backend in [

@@ -7,8 +7,8 @@ use std::time::Duration;
 use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_script_time::schedule_sets::{
-    NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
-    NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+    NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET,
+    NATIVE_SCRIPTS_UPDATE_SET,
 };
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_lifecycle::{
@@ -16,13 +16,11 @@ use acacia_scripting_core::managed_lifecycle::{
 };
 use acacia_scripting_core::script_packet::{
     DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
-    PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchPhase, ScriptStorageEpoch,
+    PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, PacketHeader, PacketStatus, PacketView, ScriptDispatchPhase,
+    ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
-use acacia_scripting_core::{
-    ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptTypeMap,
-};
+use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptTypeMap};
 use {
     acacia_script_fields::reference_table::GCHandle,
     acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
@@ -76,25 +74,17 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
                 Ok(records) if records.len() == 1 => records[0],
                 _ => return u32::from(PacketStatus::InvalidPacket),
             };
-            let entries = match request.records::<DispatchPhaseEntry>(
-                phase.entries_offset,
-                phase.entry_count,
-                "entries",
-            ) {
-                Ok(entries) => entries,
-                Err(_) => return u32::from(PacketStatus::InvalidPacket),
-            };
+            let entries =
+                match request.records::<DispatchPhaseEntry>(phase.entries_offset, phase.entry_count, "entries") {
+                    Ok(entries) => entries,
+                    Err(_) => return u32::from(PacketStatus::InvalidPacket),
+                };
             (phase.phase, entries)
         };
         let world_available = world_ptr::with_world(|_| ()).is_some();
         let active = ACTIVE.fetch_add(1, Ordering::AcqRel) + 1;
         MAX_ACTIVE.fetch_max(active, Ordering::AcqRel);
-        if !world_available
-            && holds(
-                &HOLD_TYPES,
-                entries.iter().map(|entry| entry.script_type_id),
-            )
-        {
+        if !world_available && holds(&HOLD_TYPES, entries.iter().map(|entry| entry.script_type_id)) {
             hold_until_overlap(&MAX_ACTIVE);
         }
         std::thread::sleep(Duration::from_millis(2));
@@ -130,14 +120,8 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
 
 fn reset_capture() {
     clock::reset();
-    CALLS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .clear();
-    ORDER
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .clear();
+    CALLS.lock().unwrap_or_else(|error| error.into_inner()).clear();
+    ORDER.lock().unwrap_or_else(|error| error.into_inner()).clear();
     ACTIVE.store(0, Ordering::Release);
     MAX_ACTIVE.store(0, Ordering::Release);
     HOLD_TYPES.store(0, Ordering::Release);
@@ -153,17 +137,11 @@ fn managed_label(phase: ScriptDispatchPhase) -> &'static str {
 }
 
 fn record_order(label: &'static str) {
-    ORDER
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .push(label);
+    ORDER.lock().unwrap_or_else(|error| error.into_inner()).push(label);
 }
 
 fn order_log() -> Vec<&'static str> {
-    ORDER
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
+    ORDER.lock().unwrap_or_else(|error| error.into_inner()).clone()
 }
 
 fn register_type(app: &mut App, type_id: ScriptTypeId, mask: CallbackMask, declared: bool) {
@@ -201,11 +179,7 @@ fn register_type(app: &mut App, type_id: ScriptTypeId, mask: CallbackMask, decla
 fn attach(app: &mut App, type_id: ScriptTypeId, handle: u64) {
     let entity = app.world.spawn();
     let bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-    let mask = app
-        .world
-        .resource::<ScriptTypeMap>()
-        .callback_mask(type_id)
-        .unwrap();
+    let mask = app.world.resource::<ScriptTypeMap>().callback_mask(type_id).unwrap();
     app.world
         .resource_mut::<ManagedScriptStore>()
         .insert(
@@ -232,13 +206,10 @@ fn install_native_probes(app: &mut App) {
         .add_system_to_set(Phase::Update, NATIVE_SCRIPTS_DECLARED_UPDATE_SET, || {
             record_order(NATIVE_DECLARED_UPDATE);
         });
-    app.schedule.add_exclusive_system_to_set(
-        Phase::LateUpdate,
-        NATIVE_SCRIPTS_LATE_UPDATE_SET,
-        |_| {
+    app.schedule
+        .add_exclusive_system_to_set(Phase::LateUpdate, NATIVE_SCRIPTS_LATE_UPDATE_SET, |_| {
             record_order(NATIVE_LATE);
-        },
-    );
+        });
     app.schedule
         .add_system_to_set(Phase::LateUpdate, NATIVE_SCRIPTS_DECLARED_LATE_SET, || {
             record_order(NATIVE_DECLARED_LATE);
@@ -293,10 +264,7 @@ fn start_wave_precedes_update_and_declared_nodes_overlap() {
         .unwrap()
         .install(|| app.update());
 
-    let calls = CALLS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone();
+    let calls = CALLS.lock().unwrap_or_else(|error| error.into_inner()).clone();
     let first_update = calls
         .iter()
         .position(|(_, flags, _)| flags & PHASE_ENTRY_FLAG_INVOKE != 0)
@@ -348,18 +316,11 @@ fn managed_scripts_run_before_native_scripts_in_either_installation_order() {
     install_native_probes(&mut app);
     reconcile_managed_lifecycle_graph(&mut app);
 
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(4)
-        .build()
-        .unwrap();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
     pool.install(|| app.update());
 
     let first = order_log();
-    assert_managed_precedes_native(
-        &first,
-        MANAGED_UPDATE,
-        [NATIVE_UPDATE, NATIVE_DECLARED_UPDATE],
-    );
+    assert_managed_precedes_native(&first, MANAGED_UPDATE, [NATIVE_UPDATE, NATIVE_DECLARED_UPDATE]);
     assert_managed_precedes_native(&first, MANAGED_LATE, [NATIVE_LATE, NATIVE_DECLARED_LATE]);
 
     // Reconciling again removes and re-upserts every managed node, so the managed
@@ -370,11 +331,7 @@ fn managed_scripts_run_before_native_scripts_in_either_installation_order() {
     pool.install(|| app.update());
 
     let second = order_log();
-    assert_managed_precedes_native(
-        &second,
-        MANAGED_UPDATE,
-        [NATIVE_UPDATE, NATIVE_DECLARED_UPDATE],
-    );
+    assert_managed_precedes_native(&second, MANAGED_UPDATE, [NATIVE_UPDATE, NATIVE_DECLARED_UPDATE]);
     assert_managed_precedes_native(&second, MANAGED_LATE, [NATIVE_LATE, NATIVE_DECLARED_LATE]);
 }
 
@@ -383,15 +340,10 @@ fn animation_runs_after_managed_callbacks_across_reconciliation() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let mut app = app_with_dispatcher();
     app.schedule
-        .add_system_to_set(Phase::FixedUpdate, "AnimEvaluate", || {
-            record_order("animation::fixed")
-        });
+        .add_system_to_set(Phase::FixedUpdate, "AnimEvaluate", || record_order("animation::fixed"));
     app.schedule
-        .add_system_to_set(Phase::LateUpdate, "AnimEvaluate", || {
-            record_order("animation::late")
-        });
-    let mask =
-        CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_FIXED | CallbackMask::CB_LATE);
+        .add_system_to_set(Phase::LateUpdate, "AnimEvaluate", || record_order("animation::late"));
+    let mask = CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_FIXED | CallbackMask::CB_LATE);
     register_type(&mut app, ScriptTypeId(1), mask, true);
     register_type(&mut app, ScriptTypeId(2), mask, false);
     attach(&mut app, ScriptTypeId(1), 11);
@@ -404,10 +356,7 @@ fn animation_runs_after_managed_callbacks_across_reconciliation() {
         reset_capture();
         app.update();
         let log = order_log();
-        for (managed, animation) in [
-            (MANAGED_FIXED, "animation::fixed"),
-            (MANAGED_LATE, "animation::late"),
-        ] {
+        for (managed, animation) in [(MANAGED_FIXED, "animation::fixed"), (MANAGED_LATE, "animation::late")] {
             let last_managed = log.iter().rposition(|entry| *entry == managed).unwrap();
             let animation = log.iter().position(|entry| *entry == animation).unwrap();
             assert!(last_managed < animation, "{log:?}");
@@ -430,10 +379,7 @@ fn declared_graph_sustains_many_type_batches_without_world_access() {
     }
     reconcile_managed_lifecycle_graph(&mut app);
     HOLD_TYPES.store(hold_bits([1, 2]), Ordering::Release);
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(4)
-        .build()
-        .unwrap();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
     pool.install(|| {
         for _ in 0..12 {
             app.update();

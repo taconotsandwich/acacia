@@ -20,10 +20,7 @@ pub(super) struct GameCursor {
 }
 
 /// The window holding a cursor the game holds from the user, and how.
-fn held(
-    shown: Option<(WindowId, PlayCursor)>,
-    over_frame: bool,
-) -> Option<(WindowId, bool, PlayCursorLock)> {
+fn held(shown: Option<(WindowId, PlayCursor)>, over_frame: bool) -> Option<(WindowId, bool, PlayCursorLock)> {
     shown
         .filter(|(_, cursor)| cursor.is_held())
         .map(|(window, cursor)| (window, cursor.visible || !over_frame, cursor.lock))
@@ -70,8 +67,7 @@ impl Viewport {
     pub fn hold_cursor(&mut self, session: &SessionHandle, commands: &mut WindowCommands) {
         let focus = self.focus.as_ref().filter(|focus| focus.view == View::Game);
         let window = focus.map(|focus| WindowId(focus.window));
-        let over_frame = focus
-            .is_some_and(|focus| self.hovered == Some((View::Game, focus.window, focus.element)));
+        let over_frame = focus.is_some_and(|focus| self.hovered == Some((View::Game, focus.window, focus.element)));
         let request = window.and_then(|_| session.read().snapshot.play_cursor);
         self.cursor.hold(window, request, over_frame, commands);
     }

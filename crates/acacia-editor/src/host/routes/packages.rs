@@ -1,14 +1,11 @@
 use crate::session::EditorSession;
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    routes::PackagesRoute,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::PackagesRoute,
 };
 
 use std::path::PathBuf;
 
-use acacia_engine_packages::{
-    EnginePackageDomain, EnginePackageKind, catalog, resolve_engine_packages,
-};
+use acacia_engine_packages::{EnginePackageDomain, EnginePackageKind, catalog, resolve_engine_packages};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::host::{engine_packages_manifest_bytes, list_string_arg, object};
@@ -39,10 +36,7 @@ impl EditorSession {
         }
     }
 
-    fn recover_package_refresh_route_state(
-        &mut self,
-        project_root: &std::path::Path,
-    ) -> Result<(), String> {
+    fn recover_package_refresh_route_state(&mut self, project_root: &std::path::Path) -> Result<(), String> {
         self.retry_pending_package_refresh_recovery()?;
         let reload_pending = self.package_refresh_recovery_pending();
         self.clear_package_refresh_recovery_error();
@@ -95,10 +89,7 @@ impl EditorSession {
         let resolved = match resolve_engine_packages(requested.iter().map(String::as_str)) {
             Ok(resolved) => resolved,
             Err(err) => {
-                return EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    err.to_string(),
-                );
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, err.to_string());
             }
         };
         let project_root = PathBuf::from(self.project_path());
@@ -121,16 +112,9 @@ impl EditorSession {
                 format!("Failed to load project manifest: {err}"),
             );
         }
-        let transaction = match crate::project::PackageManifestRefresh::begin(
-            &project_root,
-            |original_manifest| {
-                engine_packages_manifest_bytes(
-                    &project_root,
-                    original_manifest,
-                    resolved.requested(),
-                )
-            },
-        ) {
+        let transaction = match crate::project::PackageManifestRefresh::begin(&project_root, |original_manifest| {
+            engine_packages_manifest_bytes(&project_root, original_manifest, resolved.requested())
+        }) {
             Ok(transaction) => transaction,
             Err(err) => {
                 return EditorHostResponse::error(
@@ -300,9 +284,7 @@ impl EditorSession {
     }
 }
 
-fn engine_packages_value(
-    packages: &acacia_engine_packages::ResolvedEnginePackages,
-) -> EditorHostValue {
+fn engine_packages_value(packages: &acacia_engine_packages::ResolvedEnginePackages) -> EditorHostValue {
     let requested = packages
         .requested()
         .iter()
@@ -323,28 +305,15 @@ fn engine_packages_value(
                 ("id", package.id.to_string().into()),
                 ("displayName", package.display_name.to_string().into()),
                 ("description", package.description.to_string().into()),
-                (
-                    "required",
-                    (package.kind == EnginePackageKind::Required).into(),
-                ),
+                ("required", (package.kind == EnginePackageKind::Required).into()),
                 (
                     "requested",
-                    packages
-                        .requested()
-                        .iter()
-                        .any(|id| id == package.id)
-                        .into(),
+                    packages.requested().iter().any(|id| id == package.id).into(),
                 ),
                 ("enabled", packages.contains(package.id).into()),
                 (
                     "requires",
-                    EditorHostValue::List(
-                        package
-                            .requires
-                            .iter()
-                            .map(|id| (*id).to_string().into())
-                            .collect(),
-                    ),
+                    EditorHostValue::List(package.requires.iter().map(|id| (*id).to_string().into()).collect()),
                 ),
             ])
         })

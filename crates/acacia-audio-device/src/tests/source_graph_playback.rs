@@ -69,13 +69,7 @@ fn playback() -> SourceGraphDefinition {
                 default: Some(GraphValue::Float(1.0)),
             },
         )
-        .node(
-            4,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(4, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .node(
             5,
             SourceGraphNodeKind::Input {
@@ -91,32 +85,18 @@ fn playback() -> SourceGraphDefinition {
         .output("finished", pin(5, "out"));
     graph
 }
-fn engine() -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn engine() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     engine_channels(1)
 }
 
-fn engine_channels(
-    channels: u16,
-) -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn engine_channels(channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(channels).unwrap()),
         buffer_size: 64,
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(64);
-    (
-        AudioState::new(tx, &config),
-        MixerEngine::new_from_config(&config),
-        rx,
-    )
+    (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>) {
     while let Ok(command) = rx.try_recv() {
@@ -151,13 +131,9 @@ fn graph_controls_land_on_exact_samples_with_bounded_credits_and_no_callback_all
         .unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     // Deliberately submit out of timestamp order. Equal-time writes keep their order.
-    audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.0), 9)
-        .unwrap();
+    audio.set_graph_value(voice, "gain", GraphValue::Float(0.0), 9).unwrap();
     audio.trigger_graph(voice, "play", 5).unwrap();
-    audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.5), 7)
-        .unwrap();
+    audio.set_graph_value(voice, "gain", GraphValue::Float(0.5), 7).unwrap();
     audio
         .set_graph_value(voice, "gain", GraphValue::Float(0.25), 7)
         .unwrap();
@@ -180,10 +156,7 @@ fn graph_controls_land_on_exact_samples_with_bounded_credits_and_no_callback_all
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert_eq!(&output[..5], &[0.0; 5]);
-    assert!(
-        output[5..7].iter().all(|v| (*v - 0.25).abs() < 1e-6),
-        "{output:?}"
-    );
+    assert!(output[5..7].iter().all(|v| (*v - 0.25).abs() < 1e-6), "{output:?}");
     assert!(output[7..9].iter().all(|v| (*v - 0.0625).abs() < 1e-6));
     assert_eq!(&output[9..], &[0.0; 7]);
     assert!(monitor.read().state.is_terminal());
@@ -254,13 +227,7 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
                 },
             },
         )
-        .node(
-            3,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .connect(pin(1, "audio"), pin(3, "audio"))
         .connect(pin(2, "value"), pin(3, "gain"))
         .output("audio", pin(3, "audio"));
@@ -290,19 +257,16 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
     let a = render_chunks(&[64, 64, 64]);
     let b = render_chunks(&[1, 7, 23, 33, 64, 11, 53]);
     assert_eq!(a, b);
-    let mut oscillator =
-        acacia_audio_voice::voice::oscillator::Oscillator::new(OscillatorOptions {
-            frequency: 400.0,
-            ..Default::default()
-        });
+    let mut oscillator = acacia_audio_voice::voice::oscillator::Oscillator::new(OscillatorOptions {
+        frequency: 400.0,
+        ..Default::default()
+    });
     let mut modulator = acacia_audio_voice::voice::oscillator::Oscillator::new(OscillatorOptions {
         frequency: 1200.0,
         ..Default::default()
     });
     for sample in a {
-        assert!(
-            (sample - oscillator.sample(48_000, 1.0) * modulator.sample(48_000, 1.0)).abs() < 1e-6
-        );
+        assert!((sample - oscillator.sample(48_000, 1.0) * modulator.sample(48_000, 1.0)).abs() < 1e-6);
     }
 }
 
@@ -326,20 +290,8 @@ fn graph_delayed_feedback_renders_configured_tail_then_reclaims_without_allocati
                 frames: 2,
             },
         )
-        .node(
-            3,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 0.5,
-            },
-        )
-        .node(
-            4,
-            SourceGraphNodeKind::Mix {
-                channels: 1,
-                inputs: 2,
-            },
-        )
+        .node(3, SourceGraphNodeKind::Gain { channels: 1, gain: 0.5 })
+        .node(4, SourceGraphNodeKind::Mix { channels: 1, inputs: 2 })
         .connect(pin(1, "audio"), pin(4, "in_0"))
         .connect(pin(2, "out"), pin(3, "audio"))
         .connect(pin(3, "audio"), pin(4, "in_1"))
@@ -366,9 +318,7 @@ fn graph_delayed_feedback_renders_configured_tail_then_reclaims_without_allocati
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert_eq!(
         output,
-        [
-            0.5, 0.0, 0.25, 0.0, 0.125, 0.0, 0.0625, 0.0, 0.0, 0.0, 0.0, 0.0
-        ]
+        [0.5, 0.0, 0.25, 0.0, 0.125, 0.0, 0.0625, 0.0, 0.0, 0.0, 0.0, 0.0]
     );
     assert!(monitor.read().state.is_terminal());
 }
@@ -378,13 +328,9 @@ fn graph_preparation_and_play_reject_invalid_sources_without_changing_voice_pool
     let definition = playback();
     assert!(
         definition
-            .prepare(
-                &acacia_audio_core::AudioMemory::default(),
-                None,
-                0,
-                options(0),
-                |_| { Some(clip(&[0.1], 1)) }
-            )
+            .prepare(&acacia_audio_core::AudioMemory::default(), None, 0, options(0), |_| {
+                Some(clip(&[0.1], 1))
+            })
             .is_err()
     );
     assert!(

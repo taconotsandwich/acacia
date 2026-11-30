@@ -25,25 +25,23 @@ pub(crate) use tile_data_table::TileDataTable;
 
 mod codec;
 pub use codec::{
-    acacia_tilemap_tile_data_compress_bounds, acacia_tilemap_tile_data_decode,
-    acacia_tilemap_tile_data_dispose, acacia_tilemap_tile_data_encode,
-    acacia_tilemap_tile_data_get_cell_bounds, acacia_tilemap_tile_data_get_tile,
-    acacia_tilemap_tile_data_new, acacia_tilemap_tile_data_resize_bounds,
-    acacia_tilemap_tile_data_set_tile,
+    acacia_tilemap_tile_data_compress_bounds, acacia_tilemap_tile_data_decode, acacia_tilemap_tile_data_dispose,
+    acacia_tilemap_tile_data_encode, acacia_tilemap_tile_data_get_cell_bounds, acacia_tilemap_tile_data_get_tile,
+    acacia_tilemap_tile_data_new, acacia_tilemap_tile_data_resize_bounds, acacia_tilemap_tile_data_set_tile,
 };
 
 mod cells;
 pub use cells::{
-    acacia_tilemap_cell_has_collision, acacia_tilemap_cell_has_navigation,
-    acacia_tilemap_compress_bounds, acacia_tilemap_get_cell_bounds, acacia_tilemap_get_projection,
-    acacia_tilemap_get_tile, acacia_tilemap_resize_bounds, acacia_tilemap_set_tile,
-    acacia_tilemap_tile_has_collision, acacia_tilemap_tile_has_navigation,
+    acacia_tilemap_cell_has_collision, acacia_tilemap_cell_has_navigation, acacia_tilemap_compress_bounds,
+    acacia_tilemap_get_cell_bounds, acacia_tilemap_get_projection, acacia_tilemap_get_tile,
+    acacia_tilemap_resize_bounds, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
+    acacia_tilemap_tile_has_navigation,
 };
 
 mod properties;
 pub use properties::{
-    acacia_tilemap_tile_property_bool, acacia_tilemap_tile_property_f64,
-    acacia_tilemap_tile_property_i64, acacia_tilemap_tile_property_string,
+    acacia_tilemap_tile_property_bool, acacia_tilemap_tile_property_f64, acacia_tilemap_tile_property_i64,
+    acacia_tilemap_tile_property_string,
 };
 
 mod coordinates;
@@ -51,9 +49,7 @@ pub use coordinates::{acacia_tilemap_tile_to_world, acacia_tilemap_world_to_tile
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
 }
 
 acacia_scripting_core::domain_ffi_exports! {

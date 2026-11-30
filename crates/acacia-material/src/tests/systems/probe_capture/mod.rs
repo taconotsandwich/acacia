@@ -6,9 +6,7 @@ fn mirrored_face_camera_rays_match_the_shared_cube_convention() {
         let entity = World::new().spawn();
         let planned = plan_probe_face(entity, Vec3::ZERO, u32::MAX, face);
         let inverse = planned.receiver().inverse_view_projection;
-        let got = inverse
-            .project_point3(Vec3::new(-uv.x, -uv.y, 0.5))
-            .normalize();
+        let got = inverse.project_point3(Vec3::new(-uv.x, -uv.y, 0.5)).normalize();
         let expected = match face {
             0 => Vec3::new(1.0, -uv.y, -uv.x),
             1 => Vec3::new(-1.0, -uv.y, uv.x),
@@ -42,9 +40,6 @@ fn planned_probe_receiver_retains_actual_query_and_unjittered_camera() {
         })
     );
     assert_eq!(planned.job.camera.culling_mask, 3);
-    assert_eq!(
-        receiver.inverse_view_projection,
-        planned.view.view_projection.inverse()
-    );
+    assert_eq!(receiver.inverse_view_projection, planned.view.view_projection.inverse());
     assert!(receiver.corners().iter().all(|corner| corner.is_finite()));
 }

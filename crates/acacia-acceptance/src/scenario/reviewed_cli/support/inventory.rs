@@ -41,13 +41,8 @@ pub(in crate::scenario) fn read_bounded_artifact_file(
     path: &Path,
     expected_length: Option<u64>,
 ) -> Result<Vec<u8>, String> {
-    read_bounded_nofollow_regular_file(
-        path,
-        "platform artifact",
-        MAX_PLATFORM_ARTIFACT_BYTES,
-        expected_length,
-    )
-    .map_err(|error| error.to_string())
+    read_bounded_nofollow_regular_file(path, "platform artifact", MAX_PLATFORM_ARTIFACT_BYTES, expected_length)
+        .map_err(|error| error.to_string())
 }
 
 pub(in crate::scenario) fn capture_tree(
@@ -62,8 +57,8 @@ fn capture_tree_with_limits(
     tree_root: &Path,
     limits: InventoryLimits,
 ) -> Result<Vec<PlatformFileArtifact>, String> {
-    let named_tree_root = fs::symlink_metadata(tree_root)
-        .map_err(|error| format!("inspect platform artifact tree root: {error}"))?;
+    let named_tree_root =
+        fs::symlink_metadata(tree_root).map_err(|error| format!("inspect platform artifact tree root: {error}"))?;
     if named_tree_root.file_type().is_symlink() || !named_tree_root.is_dir() {
         return Err(format!(
             "platform artifact tree {} must be one real directory",
@@ -86,22 +81,12 @@ fn capture_tree_with_limits(
 
     let mut files = Vec::new();
     let mut budget = InventoryBudget::default();
-    collect_files(
-        &workspace_root,
-        &tree_root,
-        0,
-        limits,
-        &mut budget,
-        &mut files,
-    )?;
+    collect_files(&workspace_root, &tree_root, 0, limits, &mut budget, &mut files)?;
     files.sort();
     let mut seen = BTreeSet::new();
     for file in &files {
         if !seen.insert(file.path.as_str()) {
-            return Err(format!(
-                "platform artifact inventory repeats path `{}`",
-                file.path
-            ));
+            return Err(format!("platform artifact inventory repeats path `{}`", file.path));
         }
     }
     Ok(files)
@@ -122,10 +107,7 @@ pub(in crate::scenario) fn validate_tree(
     Ok(root)
 }
 
-pub(in crate::scenario) fn relative_to_workspace(
-    workspace_root: &Path,
-    path: &Path,
-) -> Result<String, String> {
+pub(in crate::scenario) fn relative_to_workspace(workspace_root: &Path, path: &Path) -> Result<String, String> {
     let relative = path.strip_prefix(workspace_root).map_err(|_| {
         format!(
             "platform artifact {} is not beneath workspace {}",
@@ -193,8 +175,8 @@ fn collect_files(
     files: &mut Vec<PlatformFileArtifact>,
 ) -> Result<(), String> {
     require_inventory_depth(depth_below_root, limits)?;
-    let metadata = fs::symlink_metadata(directory)
-        .map_err(|error| format!("inspect platform artifact tree: {error}"))?;
+    let metadata =
+        fs::symlink_metadata(directory).map_err(|error| format!("inspect platform artifact tree: {error}"))?;
     if metadata.file_type().is_symlink() || !metadata.is_dir() {
         return Err(format!(
             "platform artifact tree {} must be one real directory",
@@ -203,9 +185,7 @@ fn collect_files(
     }
 
     let mut entries = Vec::new();
-    for entry in
-        fs::read_dir(directory).map_err(|error| format!("read platform artifact tree: {error}"))?
-    {
+    for entry in fs::read_dir(directory).map_err(|error| format!("read platform artifact tree: {error}"))? {
         let entry = entry.map_err(|error| format!("read platform artifact entry: {error}"))?;
         budget.encounter_entry(limits)?;
         entries.push(entry);
@@ -213,13 +193,9 @@ fn collect_files(
     entries.sort_by_key(fs::DirEntry::file_name);
     for entry in entries {
         let path = entry.path();
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| format!("inspect platform artifact: {error}"))?;
+        let metadata = fs::symlink_metadata(&path).map_err(|error| format!("inspect platform artifact: {error}"))?;
         if metadata.file_type().is_symlink() {
-            return Err(format!(
-                "platform artifact tree contains symlink {}",
-                path.display()
-            ));
+            return Err(format!("platform artifact tree contains symlink {}", path.display()));
         }
         if metadata.is_dir() {
             let child_depth = next_inventory_depth(depth_below_root)?;
@@ -227,10 +203,7 @@ fn collect_files(
             continue;
         }
         if !metadata.is_file() {
-            return Err(format!(
-                "platform artifact tree contains non-file {}",
-                path.display()
-            ));
+            return Err(format!("platform artifact tree contains non-file {}", path.display()));
         }
         budget.include_regular_file(metadata.len(), limits)?;
         let bytes = read_bounded_artifact_file(&path, Some(metadata.len()))?;
@@ -250,13 +223,11 @@ pub(in crate::scenario) fn next_inventory_depth(depth_below_root: usize) -> Resu
 }
 
 impl InventoryBudget {
-    pub(in crate::scenario) fn encounter_entry(
-        &mut self,
-        limits: InventoryLimits,
-    ) -> Result<(), String> {
-        let next = self.encountered_entries.checked_add(1).ok_or_else(|| {
-            "platform artifact inventory entry count arithmetic overflowed".to_owned()
-        })?;
+    pub(in crate::scenario) fn encounter_entry(&mut self, limits: InventoryLimits) -> Result<(), String> {
+        let next = self
+            .encountered_entries
+            .checked_add(1)
+            .ok_or_else(|| "platform artifact inventory entry count arithmetic overflowed".to_owned())?;
         if next > limits.max_encountered_entries {
             return Err(format!(
                 "platform artifact inventory encountered {next} entries, exceeding reviewed limit {}",
@@ -275,9 +246,7 @@ impl InventoryBudget {
         let next = self
             .regular_file_bytes
             .checked_add(byte_length)
-            .ok_or_else(|| {
-                "platform artifact inventory aggregate byte arithmetic overflowed".to_owned()
-            })?;
+            .ok_or_else(|| "platform artifact inventory aggregate byte arithmetic overflowed".to_owned())?;
         if next > limits.max_regular_file_bytes {
             return Err(format!(
                 "platform artifact inventory regular-file bytes {next} exceed reviewed limit {}",
@@ -313,12 +282,7 @@ fn normalized_relative(path: &Path) -> Result<String, String> {
         };
         parts.push(
             part.to_str()
-                .ok_or_else(|| {
-                    format!(
-                        "platform artifact path {} is not valid UTF-8",
-                        path.display()
-                    )
-                })?
+                .ok_or_else(|| format!("platform artifact path {} is not valid UTF-8", path.display()))?
                 .to_owned(),
         );
     }

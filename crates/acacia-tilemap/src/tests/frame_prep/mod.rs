@@ -21,10 +21,7 @@ fn frame_prep_cache_reuses_tileset_lookup_tables() {
     let tileset = Tileset {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Rect2::new(
-            Vec2::ZERO,
-            Vec2::new(16.0, 16.0),
-        ))],
+        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::new(16.0, 16.0)))],
     };
     let mut cache = TilemapFramePrepCache::new();
     let tile_world_size = Vec2::new(1.0, 1.0);
@@ -58,20 +55,8 @@ fn prepared_cache_key_ignores_subtile_viewport_jitter() {
     let tile_geom = build_tile_geom_table(&tileset, tile_world_size);
     let first_viewport = Rect2::new(Vec2::new(0.05, 0.05), Vec2::new(7.05, 7.05));
     let second_viewport = Rect2::new(Vec2::new(0.25, 0.25), Vec2::new(7.25, 7.25));
-    let first_range = tilemap_visible_range(
-        &tilemap,
-        Vec2::ZERO,
-        tile_world_size,
-        first_viewport,
-        &tile_geom,
-    );
-    let second_range = tilemap_visible_range(
-        &tilemap,
-        Vec2::ZERO,
-        tile_world_size,
-        second_viewport,
-        &tile_geom,
-    );
+    let first_range = tilemap_visible_range(&tilemap, Vec2::ZERO, tile_world_size, first_viewport, &tile_geom);
+    let second_range = tilemap_visible_range(&tilemap, Vec2::ZERO, tile_world_size, second_viewport, &tile_geom);
 
     assert_eq!(first_range, second_range);
 
@@ -159,8 +144,7 @@ fn full_grid_visible_packs_all_cells_in_row_major_order() {
     let atlas = make_atlas(256, 256);
     // Big viewport covers everything.
     let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
-    let result =
-        prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
+    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
     assert_eq!(
         result.tile_buffer.as_ref(),
         &[gpu(0), gpu(1), gpu(2), gpu(3), gpu(4), gpu(5)]
@@ -181,12 +165,8 @@ fn empty_cells_encode_with_an_unset_occupied_flag() {
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
     let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
-    let result =
-        prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
-    assert_eq!(
-        result.tile_buffer.as_ref(),
-        &[gpu(0), [0, 0], [0, 0], gpu(1)]
-    );
+    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
+    assert_eq!(result.tile_buffer.as_ref(), &[gpu(0), [0, 0], [0, 0], gpu(1)]);
 }
 
 #[test]
@@ -202,9 +182,7 @@ fn visible_cell_buffer_preserves_every_transform_combination() {
         (true, true, true),
     ]
     .into_iter()
-    .map(|(horizontal, vertical, diagonal)| {
-        TileCell::transformed(5, horizontal, vertical, diagonal)
-    })
+    .map(|(horizontal, vertical, diagonal)| TileCell::transformed(5, horizontal, vertical, diagonal))
     .collect();
     let tilemap = make_tilemap(UVec2::new(8, 1), tiles, 0, 0);
     let result = prepare_tilemap(
@@ -248,14 +226,10 @@ fn partial_viewport_packs_subgrid_in_row_major_order() {
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
     let viewport = Rect2::new(Vec2::new(1.0, 1.0), Vec2::new(3.0, 3.0));
-    let result =
-        prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 16.0, viewport).unwrap();
+    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 16.0, viewport).unwrap();
     assert_eq!(result.info.range_origin, [1, 1]);
     assert_eq!(result.info.range_size, [2, 2]);
-    assert_eq!(
-        result.tile_buffer.as_ref(),
-        &[gpu(11), gpu(12), gpu(21), gpu(22)]
-    );
+    assert_eq!(result.tile_buffer.as_ref(), &[gpu(11), gpu(12), gpu(21), gpu(22)]);
 }
 
 #[test]
@@ -264,8 +238,7 @@ fn sort_key_carries_layer_order_atlas() {
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
     let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
-    let result =
-        prepare_tilemap(&tilemap, &tileset, &atlas, 9, Vec2::ZERO, 100.0, viewport).unwrap();
+    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 9, Vec2::ZERO, 100.0, viewport).unwrap();
     let expected = acacia_render2d::sort_key::encode(4, false, -2, 0.0, 9, 0);
     assert_eq!(result.sort_key, expected);
     assert_eq!(result.atlas_index, 9);
@@ -277,16 +250,7 @@ fn info_uniform_carries_atlas_and_tile_dimensions() {
     let tileset = make_tileset(UVec2::new(24, 32));
     let atlas = make_atlas(512, 256);
     let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
-    let result = prepare_tilemap(
-        &tilemap,
-        &tileset,
-        &atlas,
-        0,
-        Vec2::new(5.0, -3.0),
-        100.0,
-        viewport,
-    )
-    .unwrap();
+    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::new(5.0, -3.0), 100.0, viewport).unwrap();
     assert_eq!(result.info.origin, [5.0, -3.0]);
     assert!((result.info.tile_world_size[0] - 0.24).abs() < 1e-6);
     assert!((result.info.tile_world_size[1] - 0.32).abs() < 1e-6);
@@ -372,10 +336,7 @@ fn build_tile_geom_table_centres_cell_sized_tiles_by_default() {
     let tileset = Tileset {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Rect2::new(
-            Vec2::ZERO,
-            Vec2::splat(16.0),
-        ))],
+        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))],
     };
     let table = build_tile_geom_table(&tileset, Vec2::new(1.0, 0.5));
     assert_eq!(table, vec![[0.5, 0.25, 1.0, 0.5]]);
@@ -439,24 +400,10 @@ fn oversized_tile_survives_viewport_cull_above_its_cell() {
     let tileset_flat = Tileset {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Rect2::new(
-            Vec2::ZERO,
-            Vec2::splat(16.0),
-        ))],
+        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))],
     };
-    let result = prepare_tilemap(
-        &tilemap,
-        &tileset_flat,
-        &atlas,
-        0,
-        Vec2::ZERO,
-        16.0,
-        viewport,
-    );
-    assert!(
-        result.is_none(),
-        "no overhang → off-viewport cell must cull"
-    );
+    let result = prepare_tilemap(&tilemap, &tileset_flat, &atlas, 0, Vec2::ZERO, 16.0, viewport);
+    assert!(result.is_none(), "no overhang → off-viewport cell must cull");
 }
 
 #[test]
@@ -473,26 +420,14 @@ fn anchored_world_pos_formula_mirrors_shader() {
     // A default-anchored cell-sized tile (tw=1, th=0.5) reduces to the
     // classic centre ± half-extent quad.
     let geom = [0.5, 0.25, 1.0, 0.5];
-    assert_eq!(
-        place(centre, geom, Vec2::new(0.0, 0.0)),
-        Vec2::new(9.5, 4.75)
-    );
-    assert_eq!(
-        place(centre, geom, Vec2::new(1.0, 1.0)),
-        Vec2::new(10.5, 5.25)
-    );
+    assert_eq!(place(centre, geom, Vec2::new(0.0, 0.0)), Vec2::new(9.5, 4.75));
+    assert_eq!(place(centre, geom, Vec2::new(1.0, 1.0)), Vec2::new(10.5, 5.25));
     // A tall anchored tile: anchor 2.5 up a 3-unit quad pins the base
     // near the cell — the top rises 2.5 above the centre, the base sits
     // 0.5 below it.
     let geom = [0.5, 2.5, 1.0, 3.0];
-    assert_eq!(
-        place(centre, geom, Vec2::new(0.0, 0.0)),
-        Vec2::new(9.5, 4.5)
-    );
-    assert_eq!(
-        place(centre, geom, Vec2::new(1.0, 1.0)),
-        Vec2::new(10.5, 7.5)
-    );
+    assert_eq!(place(centre, geom, Vec2::new(0.0, 0.0)), Vec2::new(9.5, 4.5));
+    assert_eq!(place(centre, geom, Vec2::new(1.0, 1.0)), Vec2::new(10.5, 7.5));
 }
 
 fn make_iso_tilemap(size: UVec2, tiles: Vec<TileCell>) -> Tilemap2D {
@@ -510,8 +445,7 @@ fn iso_prepare_emits_back_to_front_cell_coords() {
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
     let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
-    let result =
-        prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
+    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
 
     assert_eq!(result.info.projection_kind, 1);
     assert_eq!(
@@ -538,8 +472,7 @@ fn iso_prepare_skips_empty_cells() {
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
     let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
-    let result =
-        prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
+    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
 
     assert_eq!(result.tile_buffer.len(), 2);
     assert_eq!(result.tile_buffer.as_ref(), &[gpu(7), gpu(9)]);
@@ -572,14 +505,8 @@ fn iso_world_pos_formula_for_a_few_tiles() {
     for ((gx, gy), (ex, ey)) in cases {
         let cx = (gx as f32 - gy as f32) * tw * 0.5;
         let cy = -(gx as f32 + gy as f32) * th * 0.5;
-        assert!(
-            (cx - ex).abs() < 1e-6,
-            "iso x for ({gx},{gy}) = {cx}, expected {ex}"
-        );
-        assert!(
-            (cy - ey).abs() < 1e-6,
-            "iso y for ({gx},{gy}) = {cy}, expected {ey}"
-        );
+        assert!((cx - ex).abs() < 1e-6, "iso x for ({gx},{gy}) = {cx}, expected {ex}");
+        assert!((cy - ey).abs() < 1e-6, "iso y for ({gx},{gy}) = {cy}, expected {ey}");
     }
 }
 
@@ -592,14 +519,9 @@ fn orthogonal_prepare_uses_padded_cell_coords_buffer() {
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
     let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
-    let result =
-        prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
+    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
 
     assert_eq!(result.info.projection_kind, 0);
     assert_eq!(result.tile_buffer.len(), 4);
-    assert_eq!(
-        result.cell_coords.as_ref(),
-        &[[0, 0]],
-        "ortho pad-one entry"
-    );
+    assert_eq!(result.cell_coords.as_ref(), &[[0, 0]], "ortho pad-one entry");
 }

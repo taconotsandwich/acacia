@@ -33,11 +33,17 @@ fn intrinsic_tab_selection_and_foldout_boolean_values_compile() {
 
 #[test]
 fn split_fraction_and_expansion_are_distinct_typed_bindings() {
-    let compiled = compile("<split-view data-bind-value='ratio' data-bind-expanded='expanded'><panel></panel><panel></panel></split-view>").unwrap();
+    let compiled = compile(
+        "<split-view data-bind-value='ratio' data-bind-expanded='expanded'><panel></panel><panel></panel></split-view>",
+    )
+    .unwrap();
     acacia_ui_core::CompiledUiDocument::from_bytes(&compiled.to_bytes()).unwrap();
-    assert!(
-        compile("<foldout data-bind-value='ratio'><header>Details</header></foldout>").is_err()
-    );
+    assert!(compile("<foldout data-bind-value='ratio'><header>Details</header></foldout>").is_err());
     assert!(compile("<div data-bind-expanded='expanded'></div>").is_err());
-    assert!(compile("<split-view data-bind-value='same' data-bind-expanded='same'><panel></panel><panel></panel></split-view>").is_err());
+    assert!(
+        compile(
+            "<split-view data-bind-value='same' data-bind-expanded='same'><panel></panel><panel></panel></split-view>"
+        )
+        .is_err()
+    );
 }

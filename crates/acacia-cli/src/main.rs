@@ -7,9 +7,7 @@ use acacia_asset::ImportRole;
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
-use acacia_build::{
-    BuildOptions, ManagedRuntimeRequest, SizeReportOptions, cmd_build_with_options,
-};
+use acacia_build::{BuildOptions, ManagedRuntimeRequest, SizeReportOptions, cmd_build_with_options};
 #[cfg(feature = "lighting")]
 use acacia_cli::bake_lighting::BuildAction;
 use acacia_cli::check::{CheckArgs, cmd_check};
@@ -387,9 +385,7 @@ fn main() {
     let cli = Cli::parse();
 
     let result = match cli.command {
-        Commands::Doctor { project, json } => {
-            acacia_cli::doctor::cmd_doctor(project.as_deref(), json)
-        }
+        Commands::Doctor { project, json } => acacia_cli::doctor::cmd_doctor(project.as_deref(), json),
         #[cfg(feature = "test")]
         Commands::Test { action } => acacia_cli::project_test::cmd_test(action),
         #[cfg(feature = "lighting")]
@@ -443,11 +439,7 @@ fn main() {
                 },
                 None => TargetPlatform::detect_host(),
             };
-            let role = if server {
-                ImportRole::Server
-            } else {
-                ImportRole::Client
-            };
+            let role = if server { ImportRole::Server } else { ImportRole::Client };
             let managed_mode = match managed_mode {
                 Some(value) => match value.parse::<ManagedRuntimeRequest>() {
                     Ok(mode) => Some(mode),
@@ -470,15 +462,12 @@ fn main() {
                 overrides: acacia_build::EnvOverrides::read(|name| std::env::var_os(name)),
                 ..Default::default()
             };
-            cmd_build_with_options(&project, profile, target, role, build_options)
-                .map_err(Into::into)
+            cmd_build_with_options(&project, profile, target, role, build_options).map_err(Into::into)
         }
 
         #[cfg(feature = "run")]
         Commands::Run {
-            watch: true,
-            project,
-            ..
+            watch: true, project, ..
         } => acacia_cli::watch::rerun_on_change(&acacia_cli::watch::project_inputs(&project)),
 
         #[cfg(feature = "run")]
@@ -525,8 +514,7 @@ fn main() {
                     cmd_run_server(&project, profile, target, overrides).map_err(Into::into)
                 }
             } else {
-                cmd_run(&project, profile, target, smoke_seconds, web_port, !no_open)
-                    .map_err(Into::into)
+                cmd_run(&project, profile, target, smoke_seconds, web_port, !no_open).map_err(Into::into)
             }
         }
 
@@ -540,20 +528,15 @@ fn main() {
         Commands::Internal { action } => match action {
             #[cfg(feature = "editor")]
             InternalAction::Editor { project, action } => {
-                acacia_editor_cli::cmd_internal_editor(project.as_deref(), action)
-                    .map_err(Into::into)
+                acacia_editor_cli::cmd_internal_editor(project.as_deref(), action).map_err(Into::into)
             }
             #[cfg(feature = "editor")]
             InternalAction::EditorHost {
                 project,
                 socket,
                 idle_timeout,
-            } => acacia_editor_cli::serve_headless(
-                &project,
-                &socket,
-                idle_timeout.map(std::time::Duration::from_secs),
-            )
-            .map_err(Into::into),
+            } => acacia_editor_cli::serve_headless(&project, &socket, idle_timeout.map(std::time::Duration::from_secs))
+                .map_err(Into::into),
             InternalAction::MergeDriver {
                 base,
                 ours,
@@ -579,16 +562,10 @@ fn main() {
                         eprintln!("imported model: {}", report.staged_path.display());
                         eprintln!("  asset id: {}", report.asset_id);
                         if !report.staged_dependencies.is_empty() {
-                            eprintln!(
-                                "  staged {} dependency file(s)",
-                                report.staged_dependencies.len()
-                            );
+                            eprintln!("  staged {} dependency file(s)", report.staged_dependencies.len());
                         }
                         if !report.imported_texture_ids.is_empty() {
-                            eprintln!(
-                                "  imported {} texture asset(s)",
-                                report.imported_texture_ids.len()
-                            );
+                            eprintln!("  imported {} texture asset(s)", report.imported_texture_ids.len());
                         }
                     })
             } else {
@@ -603,20 +580,12 @@ fn main() {
                 branch,
                 path,
                 project,
-            } => pkg::cmd_pkg_add(
-                &project,
-                &name_or_url,
-                tag.as_deref(),
-                branch.as_deref(),
-                path,
-            ),
+            } => pkg::cmd_pkg_add(&project, &name_or_url, tag.as_deref(), branch.as_deref(), path),
             PkgAction::Remove { name, project } => pkg::cmd_pkg_remove(&project, &name),
             PkgAction::Update { name, project } => pkg::cmd_pkg_update(&project, name.as_deref()),
             PkgAction::Install { project } => pkg::cmd_pkg_install(&project),
             PkgAction::List { project } => pkg::cmd_pkg_list(&project),
-            PkgAction::OverridePath { create, project } => {
-                pkg::cmd_pkg_override_path(&project, create)
-            }
+            PkgAction::OverridePath { create, project } => pkg::cmd_pkg_override_path(&project, create),
             PkgAction::New { name } => pkg::cmd_pkg_new(&name),
             PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
         },

@@ -14,11 +14,7 @@ mod managed_abi;
 #[test]
 #[ignore = "compiles C# and runs both audio APIs in the production script host"]
 fn managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup() {
-    qualify(
-        TestHost::App,
-        TestRuntime::Default,
-        "ACACIA_AUDIO_MANAGED_TEST_PROJECT",
-    );
+    qualify(TestHost::App, TestRuntime::Default, "ACACIA_AUDIO_MANAGED_TEST_PROJECT");
 }
 
 #[test]
@@ -44,10 +40,8 @@ fn packaged_nativeaot_audio_preserves_native_and_managed_behavior() {
 #[test]
 #[ignore = "compiles C# and renders the real timeline binder in the production script host"]
 fn managed_timeline_audio_renders_through_the_real_binder() {
-    let directory = super::project_support::QualificationDirectory::new(
-        "ACACIA_AUDIO_TIMELINE_TEST_PROJECT",
-        "audio-acceptance",
-    );
+    let directory =
+        super::project_support::QualificationDirectory::new("ACACIA_AUDIO_TIMELINE_TEST_PROJECT", "audio-acceptance");
     let project = &directory.project;
     super::write_project(project);
     add_to_project(project);
@@ -64,9 +58,7 @@ fn managed_timeline_audio_renders_through_the_real_binder() {
     request.host = Some(TestHost::App);
     request.runtime = TestRuntime::Default;
     request.tags = vec!["audio".into(), "timeline".into()];
-    let report = runner
-        .run(&request, |_| {})
-        .expect("run the timeline audio case");
+    let report = runner.run(&request, |_| {}).expect("run the timeline audio case");
     assert_eq!(report.results.len(), 1, "{report:#?}");
     let result = &report.results[0];
     assert_eq!(result.descriptor.language, TestLanguage::Csharp);
@@ -81,8 +73,7 @@ fn managed_timeline_audio_renders_through_the_real_binder() {
 }
 
 fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
-    let directory =
-        super::project_support::QualificationDirectory::new(environment, "audio-acceptance");
+    let directory = super::project_support::QualificationDirectory::new(environment, "audio-acceptance");
     let project = &directory.project;
     super::write_project(project);
     add_to_project(project);
@@ -106,9 +97,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
     super::check_report(&report, &[TestLanguage::Rust, TestLanguage::Csharp]);
     for result in &report.results {
         assert_eq!(result.descriptor.options.host, host);
-        if result.descriptor.language == TestLanguage::Csharp
-            && result.descriptor.name == "OfflineRecording"
-        {
+        if result.descriptor.language == TestLanguage::Csharp && result.descriptor.name == "OfflineRecording" {
             let live = &result
                 .observations
                 .iter()
@@ -263,10 +252,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
     }
     if host == TestHost::Player {
         let target = acacia_build::TargetPlatform::detect_host();
-        let built = project
-            .join("builds/tests")
-            .join(target.as_str())
-            .join("release");
+        let built = project.join("builds/tests").join(target.as_str()).join("release");
         assert!(built.join("data/runtime.bin").is_file());
         assert!(built.join("data/catalog.bin").is_file());
     }
@@ -292,10 +278,7 @@ fn add_timeline_to_project(project: &Path) {
     let source = fs::read_to_string(&manifest).unwrap();
     fs::write(
         &manifest,
-        source.replace(
-            "\"acacia-script-cs\"",
-            "\"acacia-script-cs\", \"acacia-timeline\"",
-        ),
+        source.replace("\"acacia-script-cs\"", "\"acacia-script-cs\", \"acacia-timeline\""),
     )
     .unwrap();
     // Four seconds at 48 kHz. ManagedTimelineAudio.cs reads the position back from the ramp.
@@ -360,57 +343,24 @@ pub(super) fn add_to_project(project: &Path) {
     source.push_str("\n[scripting]\nentry_assembly = \"AudioAcceptance\"\n");
     fs::write(manifest, source).unwrap();
     for (name, source) in [
-        (
-            "AudioAcceptance.csproj",
-            include_str!("AudioAcceptance.csproj"),
-        ),
-        (
-            "Tests/ManagedOfflineAudio.cs",
-            include_str!("ManagedOfflineAudio.cs"),
-        ),
+        ("AudioAcceptance.csproj", include_str!("AudioAcceptance.csproj")),
+        ("Tests/ManagedOfflineAudio.cs", include_str!("ManagedOfflineAudio.cs")),
         ("Tests/WaveSamples.cs", include_str!("WaveSamples.cs")),
-        (
-            "Tests/ManagedTimePitch.cs",
-            include_str!("ManagedTimePitch.cs"),
-        ),
+        ("Tests/ManagedTimePitch.cs", include_str!("ManagedTimePitch.cs")),
         ("Tests/ManagedPresets.cs", include_str!("ManagedPresets.cs")),
-        (
-            "Tests/ManagedMultiband.cs",
-            include_str!("ManagedMultiband.cs"),
-        ),
-        (
-            "Tests/ManagedLiveUpdates.cs",
-            include_str!("ManagedLiveUpdates.cs"),
-        ),
+        ("Tests/ManagedMultiband.cs", include_str!("ManagedMultiband.cs")),
+        ("Tests/ManagedLiveUpdates.cs", include_str!("ManagedLiveUpdates.cs")),
         ("Tests/StreamProfile.cs", include_str!("StreamProfile.cs")),
-        (
-            "Tests/ManagedPcmBuffer.cs",
-            include_str!("ManagedPcmBuffer.cs"),
-        ),
-        (
-            "Tests/ManagedBankAssets.cs",
-            include_str!("ManagedBankAssets.cs"),
-        ),
-        (
-            "Tests/ManagedAudioMemory.cs",
-            include_str!("ManagedAudioMemory.cs"),
-        ),
+        ("Tests/ManagedPcmBuffer.cs", include_str!("ManagedPcmBuffer.cs")),
+        ("Tests/ManagedBankAssets.cs", include_str!("ManagedBankAssets.cs")),
+        ("Tests/ManagedAudioMemory.cs", include_str!("ManagedAudioMemory.cs")),
         (
             "Tests/ManagedRecordingMemory.cs",
             include_str!("ManagedRecordingMemory.cs"),
         ),
-        (
-            "Tests/ManagedCaptureMemory.cs",
-            include_str!("ManagedCaptureMemory.cs"),
-        ),
-        (
-            "Tests/ManagedProcessors.cs",
-            include_str!("ManagedProcessors.cs"),
-        ),
-        (
-            "Tests/ProcessorCallbacks.cs",
-            include_str!("ProcessorCallbacks.cs"),
-        ),
+        ("Tests/ManagedCaptureMemory.cs", include_str!("ManagedCaptureMemory.cs")),
+        ("Tests/ManagedProcessors.cs", include_str!("ManagedProcessors.cs")),
+        ("Tests/ProcessorCallbacks.cs", include_str!("ProcessorCallbacks.cs")),
     ] {
         let path = project.join("assets/scripts/csharp").join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();

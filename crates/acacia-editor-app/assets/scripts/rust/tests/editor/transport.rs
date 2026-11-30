@@ -36,9 +36,7 @@ fn play_state(thread: &SessionThread) -> PlaySessionState {
 }
 
 /// A project with one world, playing on `backend`.
-pub(super) fn project(
-    backend: Backend,
-) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
+pub(super) fn project(backend: Backend) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -91,12 +89,8 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
-            acacia_ui_mount::presentation_element_rect(
-                &app.world,
-                document,
-                document.element_handle(id).unwrap(),
-            )
-            .unwrap()
+            acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
+                .unwrap()
         };
         let view = rect("world-input");
         let pill = rect("world-transport");
@@ -105,55 +99,28 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
         assert_eq!(pill.y, view.y + 8.0);
         assert!(document.element_handle("game-transport-play").is_some());
     }
-    assert_eq!(
-        state(&app, entity, "world-transport-play"),
-        (true, true, false)
-    );
+    assert_eq!(state(&app, entity, "world-transport-play"), (true, true, false));
     assert!(!state(&app, entity, "world-transport-stop").0);
-    assert_eq!(
-        state(&app, entity, "world-transport-pause"),
-        (true, false, false)
-    );
-    assert_eq!(
-        state(&app, entity, "world-transport-step"),
-        (true, false, false)
-    );
+    assert_eq!(state(&app, entity, "world-transport-pause"), (true, false, false));
+    assert_eq!(state(&app, entity, "world-transport-step"), (true, false, false));
 
     app.world.resource_mut::<EditorWorkflow>().is_building = true;
     run_until_idle(&mut app);
-    assert_eq!(
-        state(&app, entity, "world-transport-play"),
-        (true, false, false)
-    );
+    assert_eq!(state(&app, entity, "world-transport-play"), (true, false, false));
     app.world.resource_mut::<EditorWorkflow>().is_building = false;
     run_until_idle(&mut app);
 
     enter(&mut app, &thread, entity);
     run_until_idle(&mut app);
     assert!(!state(&app, entity, "world-transport-play").0);
-    assert_eq!(
-        state(&app, entity, "world-transport-stop"),
-        (true, true, true)
-    );
-    assert_eq!(
-        state(&app, entity, "world-transport-pause"),
-        (true, true, false)
-    );
-    assert_eq!(
-        state(&app, entity, "world-transport-step"),
-        (true, false, false)
-    );
+    assert_eq!(state(&app, entity, "world-transport-stop"), (true, true, true));
+    assert_eq!(state(&app, entity, "world-transport-pause"), (true, true, false));
+    assert_eq!(state(&app, entity, "world-transport-step"), (true, false, false));
 
     press(&mut app, entity, "world-transport-pause");
     assert_eq!(play_state(&thread), PlaySessionState::Paused);
-    assert_eq!(
-        state(&app, entity, "world-transport-pause"),
-        (true, true, true)
-    );
-    assert_eq!(
-        state(&app, entity, "world-transport-step"),
-        (true, true, false)
-    );
+    assert_eq!(state(&app, entity, "world-transport-pause"), (true, true, true));
+    assert_eq!(state(&app, entity, "world-transport-step"), (true, true, false));
 
     let before = steps.load(Ordering::SeqCst);
     press(&mut app, entity, "world-transport-step");
@@ -162,10 +129,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
 
     press(&mut app, entity, "world-transport-stop");
     assert_eq!(play_state(&thread), PlaySessionState::Stopped);
-    assert_eq!(
-        state(&app, entity, "world-transport-play"),
-        (true, true, false)
-    );
+    assert_eq!(state(&app, entity, "world-transport-play"), (true, true, false));
     assert!(!state(&app, entity, "world-transport-stop").0);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -180,11 +144,7 @@ fn play_focuses_the_game_view_and_stop_gives_the_keyboard_back() {
     let filter = press_focus::focus_the_filter(&mut app, entity);
     let frame = {
         let store = app.world.resource::<UiDocumentStore>();
-        store
-            .get(entity)
-            .unwrap()
-            .element_handle("game-input")
-            .unwrap()
+        store.get(entity).unwrap().element_handle("game-input").unwrap()
     };
     let game_focused = |thread: &SessionThread| {
         thread
@@ -273,12 +233,7 @@ fn a_failed_play_action_is_reported_in_the_console() {
 /// The cursor the window holds once the platform applied the commands the
 /// shell queued, as its grab and whether it shows.
 pub(super) fn held_cursor(app: &mut App) -> (acacia_app::CursorLockMode, bool) {
-    let queued = std::mem::take(
-        &mut app
-            .world
-            .resource_mut::<acacia_window::WindowCommands>()
-            .queue,
-    );
+    let queued = std::mem::take(&mut app.world.resource_mut::<acacia_window::WindowCommands>().queue);
     let windows = app.world.resource_mut::<Windows>();
     let state = windows.get_mut(PRIMARY_WINDOW_ID).unwrap();
     for command in &queued {
@@ -325,11 +280,7 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
 
     window_focus(&mut app, false);
     run_until_idle(&mut app);
-    assert_eq!(
-        held_cursor(&mut app),
-        free,
-        "a window without focus frees it"
-    );
+    assert_eq!(held_cursor(&mut app), free, "a window without focus frees it");
     window_focus(&mut app, true);
     click_at(&mut app, game);
     assert_eq!(

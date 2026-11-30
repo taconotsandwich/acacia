@@ -73,9 +73,7 @@ impl Drop for FileLock {
 impl fmt::Display for TryLockError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::WouldBlock(_) => {
-                formatter.write_str("try_lock failed because the operation would block")
-            }
+            Self::WouldBlock(_) => formatter.write_str("try_lock failed because the operation would block"),
             Self::Error(error) => error.fmt(formatter),
         }
     }

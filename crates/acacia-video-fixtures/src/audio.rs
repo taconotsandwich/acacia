@@ -42,8 +42,8 @@ impl AudioEncoder {
         spec: AudioSpec,
         global_header: bool,
     ) -> Result<Self, String> {
-        let codec = ff::encoder::find_by_name("libopus")
-            .ok_or_else(|| "the FFmpeg build has no libopus encoder".to_owned())?;
+        let codec =
+            ff::encoder::find_by_name("libopus").ok_or_else(|| "the FFmpeg build has no libopus encoder".to_owned())?;
         let layout = channel_layout(spec.channels)?;
         let sample_format = ff::format::Sample::F32(ff::format::sample::Type::Packed);
         let encoder_time_base = ff::Rational::new(1, SAMPLE_RATE as i32);
@@ -113,13 +113,9 @@ impl AudioEncoder {
     }
 
     /// Encode the complete synthetic soundtrack and drain delayed packets.
-    pub(super) fn encode(
-        &mut self,
-        output: &mut ff::format::context::Output,
-    ) -> Result<(), String> {
-        let total_samples =
-            usize::try_from(u64::from(self.spec.duration_ms) * u64::from(SAMPLE_RATE) / 1_000)
-                .map_err(|_| "audio sample count does not fit usize".to_owned())?;
+    pub(super) fn encode(&mut self, output: &mut ff::format::context::Output) -> Result<(), String> {
+        let total_samples = usize::try_from(u64::from(self.spec.duration_ms) * u64::from(SAMPLE_RATE) / 1_000)
+            .map_err(|_| "audio sample count does not fit usize".to_owned())?;
         let start_sample = self.spec.start_ms * i64::from(SAMPLE_RATE) / 1_000;
         let mut encoded_samples = 0usize;
         while encoded_samples < total_samples {

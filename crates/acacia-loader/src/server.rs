@@ -21,11 +21,7 @@ use crate::registry::{AssetMap, QueueReceiver, QueueSender};
 // ---------------------------------------------------------------------------
 
 trait ErasedLoader: Send + Sync {
-    fn load_erased(
-        &self,
-        bytes: &[u8],
-        ctx: &mut LoadContext,
-    ) -> Result<Box<dyn Any + Send + Sync>, AssetError>;
+    fn load_erased(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Box<dyn Any + Send + Sync>, AssetError>;
 }
 
 struct LoaderRegistration {
@@ -75,16 +71,10 @@ struct LoaderWrapper<L: AssetLoader> {
 }
 
 impl<L: AssetLoader> ErasedLoader for LoaderWrapper<L> {
-    fn load_erased(
-        &self,
-        bytes: &[u8],
-        ctx: &mut LoadContext,
-    ) -> Result<Box<dyn Any + Send + Sync>, AssetError> {
+    fn load_erased(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Box<dyn Any + Send + Sync>, AssetError> {
         let asset = self.loader.load(bytes, ctx)?;
         ctx.resident_footprint = match self.loader.resident_footprint(&asset) {
-            crate::ResidentFootprint::Unknown => {
-                crate::ResidentFootprint::SerializedEstimate(bytes.len() as u64)
-            }
+            crate::ResidentFootprint::Unknown => crate::ResidentFootprint::SerializedEstimate(bytes.len() as u64),
             footprint => footprint,
         };
         Ok(Box::new(asset))
@@ -137,10 +127,7 @@ struct AssetWorkSender<T> {
 
 impl<T> AssetWorkSender<T> {
     fn new(queue: QueueSender<T>, frame_demand: AssetFrameDemand) -> Self {
-        Self {
-            queue,
-            frame_demand,
-        }
+        Self { queue, frame_demand }
     }
 
     fn send(&self, value: T) {
@@ -221,9 +208,7 @@ include!("server/residency.rs");
 #[cfg(feature = "authoring")]
 include!("server/project_imports.rs");
 
-fn pending_dependency_cycle_ids<'a>(
-    pending: impl IntoIterator<Item = (AssetId, &'a [AssetId])>,
-) -> HashSet<AssetId> {
+fn pending_dependency_cycle_ids<'a>(pending: impl IntoIterator<Item = (AssetId, &'a [AssetId])>) -> HashSet<AssetId> {
     let pending_deps: HashMap<AssetId, &'a [AssetId]> = pending.into_iter().collect();
     let mut in_cycle = HashSet::new();
     let mut visited = HashSet::new();

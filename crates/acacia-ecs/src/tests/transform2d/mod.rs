@@ -245,10 +245,7 @@ fn combine_identity_is_noop() {
     };
 
     let result2 = combine_2d(&global_with_offset, &identity_local);
-    assert!(vec2_approx_eq(
-        result2.position,
-        global_with_offset.position
-    ));
+    assert!(vec2_approx_eq(result2.position, global_with_offset.position));
     assert!(vec2_approx_eq(result2.scale, global_with_offset.scale));
 }
 
@@ -277,9 +274,7 @@ fn serde_round_trip_global_transform_2d() {
 }
 
 fn transform_approx_eq(a: GlobalTransform2D, b: GlobalTransform2D) -> bool {
-    vec2_approx_eq(a.position, b.position)
-        && approx_eq(a.rotation, b.rotation)
-        && vec2_approx_eq(a.scale, b.scale)
+    vec2_approx_eq(a.position, b.position) && approx_eq(a.rotation, b.rotation) && vec2_approx_eq(a.scale, b.scale)
 }
 
 /// Propagate a child rotated 0.5 under a parent rotated 0.3 with
@@ -360,9 +355,7 @@ fn composing_keeps_each_flip_on_the_axis_that_carries_it() {
         };
         let global = combine_2d(&parent, &child);
         assert!(
-            global
-                .affine()
-                .abs_diff_eq(parent.affine() * child.affine(), 1e-5),
+            global.affine().abs_diff_eq(parent.affine() * child.affine(), 1e-5),
             "{global:?} does not draw {parent:?} composed with {child:?}"
         );
         let expected = GlobalTransform2D {
@@ -396,8 +389,7 @@ fn decomposing_a_flipped_transform_round_trips() {
             transform_approx_eq(round_trip, global),
             "expected {global:?}, got {round_trip:?}"
         );
-        let (scale, rotation, position) =
-            decompose_affine_2d(global.affine(), global.scale.y < 0.0);
+        let (scale, rotation, position) = decompose_affine_2d(global.affine(), global.scale.y < 0.0);
         let decomposed = GlobalTransform2D {
             position,
             rotation,

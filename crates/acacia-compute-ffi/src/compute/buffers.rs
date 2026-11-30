@@ -8,16 +8,10 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
 
-fn sync_compute_buffer_to_cpu_in_world(
-    world: &mut World,
-    handle: Handle<ComputeBufferEntry>,
-) -> Result<(), String> {
+fn sync_compute_buffer_to_cpu_in_world(world: &mut World, handle: Handle<ComputeBufferEntry>) -> Result<(), String> {
     let gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
     let world = &mut *gpu_resources.world;
-    if let (Some(gpu), Some(buffer_store)) = (
-        gpu_resources.gpu.as_ref(),
-        gpu_resources.buffer_store.as_ref(),
-    ) {
+    if let (Some(gpu), Some(buffer_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.buffer_store.as_ref()) {
         world
             .resource_mut::<ComputeBufferRegistry>()
             .sync_gpu_to_cpu(handle, gpu, buffer_store)
@@ -117,11 +111,7 @@ pub extern "C" fn acacia_compute_buffer_create(
 /// `data_ptr` points to `data_len` readable bytes, or `data_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_buffer_set_data(
-    handle: u64,
-    data_ptr: *const u8,
-    data_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_compute_buffer_set_data(handle: u64, data_ptr: *const u8, data_len: i32) -> StatusCode {
     // SAFETY: C# passes `data_ptr` as `data_len` readable bytes.
     let data = match unsafe { slice(data_ptr, data_len) } {
         Ok(data) => data,
@@ -153,11 +143,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_set_data(
 /// `out_ptr` points to `buf_len` writable bytes, or `buf_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_buffer_get_data(
-    handle: u64,
-    out_ptr: *mut u8,
-    buf_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_compute_buffer_get_data(handle: u64, out_ptr: *mut u8, buf_len: i32) -> StatusCode {
     // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
     let out = match unsafe { out_slice(out_ptr, buf_len) } {
         Ok(out) => out,
@@ -193,10 +179,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_data(
 /// Get the element count of a compute buffer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_compute_buffer_get_count(
-    handle: u64,
-    out_count: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_compute_buffer_get_count(handle: u64, out_count: Out<'_, i32>) -> StatusCode {
     if out_count.is_null() {
         return report("out_count", ArgError::Null { len: None });
     }
@@ -226,10 +209,7 @@ pub extern "C" fn acacia_compute_buffer_get_count(
 /// Get the stride of a compute buffer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_compute_buffer_get_stride(
-    handle: u64,
-    out_stride: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_compute_buffer_get_stride(handle: u64, out_stride: Out<'_, i32>) -> StatusCode {
     if out_stride.is_null() {
         return report("out_stride", ArgError::Null { len: None });
     }
@@ -294,30 +274,20 @@ pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
 /// Request a readback from a compute buffer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_readback_request_buffer(
-    buffer_handle: u64,
-    out_handle: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_readback_request_buffer(buffer_handle: u64, out_handle: Out<'_, u64>) -> StatusCode {
     if out_handle.is_null() {
         return report("out_handle", ArgError::Null { len: None });
     }
 
     match with_world_mut(|world| {
         let buf_h: Handle<ComputeBufferEntry> = Handle::from_bits(buffer_handle);
-        if world
-            .resource::<ComputeBufferRegistry>()
-            .get(buf_h)
-            .is_none()
-        {
+        if world.resource::<ComputeBufferRegistry>().get(buf_h).is_none() {
             set_last_error("invalid compute buffer handle");
             return StatusCode::InvalidArgument;
         }
         let mut gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
         let world = &mut *gpu_resources.world;
-        let (Some(gpu), Some(buffer_store)) = (
-            gpu_resources.gpu.as_ref(),
-            gpu_resources.buffer_store.as_mut(),
-        ) else {
+        let (Some(gpu), Some(buffer_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.buffer_store.as_mut()) else {
             set_last_error("GPU readback requires GpuDevice and BufferStore resources");
             return StatusCode::InternalError;
         };
@@ -394,11 +364,7 @@ pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> 
 /// `out_ptr` points to `buf_len` writable bytes, or `buf_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_readback_get_data(
-    handle: u64,
-    out_ptr: *mut u8,
-    buf_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_readback_get_data(handle: u64, out_ptr: *mut u8, buf_len: i32) -> StatusCode {
     // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
     let out = match unsafe { out_slice(out_ptr, buf_len) } {
         Ok(out) => out,

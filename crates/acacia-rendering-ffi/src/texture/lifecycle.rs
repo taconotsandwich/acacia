@@ -11,12 +11,7 @@ use acacia_scripting_core::report;
 /// Create a new runtime Texture2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_create(
-    width: u32,
-    height: u32,
-    format: u8,
-    out_handle: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_texture2d_create(width: u32, height: u32, format: u8, out_handle: Out<'_, u64>) -> StatusCode {
     if out_handle.is_null() {
         return report("out_handle", ArgError::Null { len: None });
     }
@@ -102,10 +97,7 @@ pub(super) fn apply(world: &mut World, handle: Handle<RuntimeTexture>) -> Status
     let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
     let world = &mut *gpu_resources.world;
     let reg = world.resource_mut::<Tex2DRegistry>();
-    if let (Some(gpu), Some(texture_store)) = (
-        gpu_resources.gpu.as_ref(),
-        gpu_resources.texture_store.as_mut(),
-    ) {
+    if let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.texture_store.as_mut()) {
         if reg.ensure_gpu_texture(handle, gpu, texture_store).is_some() {
             StatusCode::Ok
         } else {

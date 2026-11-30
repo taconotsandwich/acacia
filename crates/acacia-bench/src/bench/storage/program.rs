@@ -26,13 +26,7 @@ impl From<&str> for Value {
 }
 impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}",
-            self.render()
-                .map_err(|_| std::fmt::Error)?
-                .to_string_lossy()
-        )
+        write!(f, "{}", self.render().map_err(|_| std::fmt::Error)?.to_string_lossy())
     }
 }
 impl Value {

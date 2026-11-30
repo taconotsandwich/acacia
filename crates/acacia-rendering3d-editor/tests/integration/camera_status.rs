@@ -27,9 +27,7 @@ fn the_highest_priority_camera3d_is_described_with_its_projection() {
     world.add_component(perspective, Camera3D::default());
     assert_eq!(
         (camera3d().describe)(&world, 320, 240).as_deref(),
-        Some(
-            "Camera3D | priority 0 | Perspective fov 60.0 aspect 1.78 near 0.10 far 1000 | viewport 320x240"
-        )
+        Some("Camera3D | priority 0 | Perspective fov 60.0 aspect 1.78 near 0.10 far 1000 | viewport 320x240")
     );
 
     let orthographic = world.spawn();

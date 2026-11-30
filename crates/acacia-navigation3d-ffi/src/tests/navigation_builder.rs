@@ -47,11 +47,7 @@ fn add_surface_rejects_zero_counts() {
 
 #[test]
 fn add_surface_rejects_invalid_handle() {
-    let verts = [FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    }; 3];
+    let verts = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 3];
     let indices = [0u32, 1, 2];
     // SAFETY: `verts` and `indices` are readable for their lengths.
     unsafe {
@@ -72,72 +68,35 @@ fn add_surface_null_vertices_with_count_reports_the_argument() {
     let indices = [0u32, 1, 2];
     // SAFETY: the null vertex buffer is rejected before any read; `indices` is readable.
     let added = unsafe {
-        acacia_nav3d_builder_add_surface(
-            h,
-            std::ptr::null(),
-            3,
-            indices.as_ptr(),
-            indices.len() as u32,
-            u8::MAX,
-        )
+        acacia_nav3d_builder_add_surface(h, std::ptr::null(), 3, indices.as_ptr(), indices.len() as u32, u8::MAX)
     };
     assert!(!added);
-    assert_eq!(
-        peek_last_error(),
-        "vertices_ptr: null pointer with length 3"
-    );
+    assert_eq!(peek_last_error(), "vertices_ptr: null pointer with length 3");
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
 #[test]
 fn add_obstacle_box_rejects_invalid_handle() {
-    let center = FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    let half = FfiVec3 {
-        x: 1.0,
-        y: 1.0,
-        z: 1.0,
-    };
+    let center = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+    let half = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
     assert!(!acacia_nav3d_builder_add_obstacle_box(0, center, half, 0.0));
 }
 
 #[test]
 fn add_obstacle_cylinder_validates_dimensions() {
     let h = acacia_nav3d_builder_create();
-    let base = FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    assert!(!acacia_nav3d_builder_add_obstacle_cylinder(
-        h, base, 0.0, 1.0
-    ));
-    assert!(!acacia_nav3d_builder_add_obstacle_cylinder(
-        h, base, 1.0, 0.0
-    ));
-    assert!(!acacia_nav3d_builder_add_obstacle_cylinder(
-        h,
-        base,
-        f32::NAN,
-        1.0
-    ));
-    assert!(acacia_nav3d_builder_add_obstacle_cylinder(
-        h, base, 1.0, 0.5
-    ));
+    let base = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+    assert!(!acacia_nav3d_builder_add_obstacle_cylinder(h, base, 0.0, 1.0));
+    assert!(!acacia_nav3d_builder_add_obstacle_cylinder(h, base, 1.0, 0.0));
+    assert!(!acacia_nav3d_builder_add_obstacle_cylinder(h, base, f32::NAN, 1.0));
+    assert!(acacia_nav3d_builder_add_obstacle_cylinder(h, base, 1.0, 0.5));
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
 #[test]
 fn add_area_modifier_rejects_non_finite_bounds() {
     let h = acacia_nav3d_builder_create();
-    let mn = FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
+    let mn = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
     let mx = FfiVec3 {
         x: f32::NAN,
         y: 1.0,
@@ -150,19 +109,9 @@ fn add_area_modifier_rejects_non_finite_bounds() {
 #[test]
 fn add_off_mesh_link_rejects_invalid_radius() {
     let h = acacia_nav3d_builder_create();
-    let start = FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    let end = FfiVec3 {
-        x: 1.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    assert!(!acacia_nav3d_builder_add_off_mesh_link(
-        h, start, end, 0.0, false, 2
-    ));
+    let start = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+    let end = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
+    assert!(!acacia_nav3d_builder_add_off_mesh_link(h, start, end, 0.0, false, 2));
     assert!(!acacia_nav3d_builder_add_off_mesh_link(
         h,
         start,
@@ -171,18 +120,13 @@ fn add_off_mesh_link_rejects_invalid_radius() {
         false,
         2
     ));
-    assert!(acacia_nav3d_builder_add_off_mesh_link(
-        h, start, end, 0.5, true, 2
-    ));
+    assert!(acacia_nav3d_builder_add_off_mesh_link(h, start, end, 0.5, true, 2));
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
 #[test]
 fn bake_tiled_rejects_invalid_handle() {
-    assert_eq!(
-        acacia_nav3d_builder_bake_tiled(0, default_settings(), 32.0, 0),
-        0
-    );
+    assert_eq!(acacia_nav3d_builder_bake_tiled(0, default_settings(), 32.0, 0), 0);
     assert_eq!(
         acacia_nav3d_builder_bake_tiled(u64::MAX, default_settings(), 32.0, 0),
         0
@@ -192,18 +136,9 @@ fn bake_tiled_rejects_invalid_handle() {
 #[test]
 fn bake_tiled_rejects_bad_tile_size() {
     let h = acacia_nav3d_builder_create();
-    assert_eq!(
-        acacia_nav3d_builder_bake_tiled(h, default_settings(), 0.0, 0),
-        0
-    );
-    assert_eq!(
-        acacia_nav3d_builder_bake_tiled(h, default_settings(), -1.0, 0),
-        0
-    );
-    assert_eq!(
-        acacia_nav3d_builder_bake_tiled(h, default_settings(), f32::NAN, 0),
-        0
-    );
+    assert_eq!(acacia_nav3d_builder_bake_tiled(h, default_settings(), 0.0, 0), 0);
+    assert_eq!(acacia_nav3d_builder_bake_tiled(h, default_settings(), -1.0, 0), 0);
+    assert_eq!(acacia_nav3d_builder_bake_tiled(h, default_settings(), f32::NAN, 0), 0);
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
@@ -214,11 +149,7 @@ fn bake_tiled_round_trip() {
     use crate::bake_tiled::{acacia_nav_bake_tiled_count, acacia_nav_bake_tiled_destroy};
     let h = acacia_nav3d_builder_create();
     let verts = [
-        FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
         FfiVec3 {
             x: 32.0,
             y: 0.0,

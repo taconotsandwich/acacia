@@ -5,11 +5,7 @@ use crate::{App, PRIMARY_WINDOW_ID, SessionThread, UiDocumentStore, host_frame, 
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
-    frames.drive_pointer(
-        PRIMARY_WINDOW_ID,
-        position,
-        if pressed { &["LeftButton"] } else { &[] },
-    );
+    frames.drive_pointer(PRIMARY_WINDOW_ID, position, if pressed { &["LeftButton"] } else { &[] });
     host_frame(app);
 }
 
@@ -36,8 +32,7 @@ pub(crate) fn type_field(
     value: &str,
 ) {
     let store = app.world.resource_mut::<UiDocumentStore>();
-    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value)
-        .unwrap();
+    acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
     let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
     stream.begin_frame();
     let value = stream.push_text(value).unwrap();
@@ -47,9 +42,9 @@ pub(crate) fn type_field(
         0,
         acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::TEXT),
         acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
-            acacia_ui_api::UiValue::text(value)
-        ))
+        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+            value
+        )))
     ));
     run_until_idle(app);
 }
@@ -59,10 +54,7 @@ fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElem
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 pub(crate) mod asset_preview {
@@ -70,17 +62,8 @@ pub(crate) mod asset_preview {
     use acacia_editor_ui::dock::EditorDock;
 
     pub(crate) fn show(app: &mut App, old: &str, panel: &str) {
-        let frame = app
-            .world
-            .resource_mut::<EditorDock>()
-            .frames
-            .get_mut(&0)
-            .unwrap();
-        let leaf = frame
-            .leaves
-            .iter_mut()
-            .find(|leaf| leaf.selected_panel == old)
-            .unwrap();
+        let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+        let leaf = frame.leaves.iter_mut().find(|leaf| leaf.selected_panel == old).unwrap();
         leaf.selected_panel = panel.into();
         run_until_idle(app);
     }
@@ -150,9 +133,7 @@ pub(crate) mod field_focus {
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-                text.into(),
-            )),
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(text.into())),
         });
         app.update();
         app.world
@@ -199,32 +180,19 @@ pub(crate) mod menus {
     use super::*;
     use acacia_ui_mount::UiSelectionKey;
 
-    pub(crate) fn point(
-        app: &App,
-        entity: acacia_core::Entity,
-        popup: &str,
-        item: Option<&str>,
-    ) -> [f32; 2] {
+    pub(crate) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = document.element_handle(popup).unwrap();
         let element = item
             .map(|key| {
                 document
-                    .collection_item_handle(
-                        element,
-                        &UiSelectionKey::Text(key.into()),
-                        "menu-command",
-                    )
+                    .collection_item_handle(element, &UiSelectionKey::Text(key.into()), "menu-command")
                     .unwrap()
             })
             .unwrap_or(element);
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     pub(crate) fn open(app: &mut App, entity: acacia_core::Entity, name: &str) {
@@ -248,30 +216,25 @@ pub(crate) mod notifications {
                 .width
                 .get()
         };
-        acacia_ui_mount::presentation_collection(
-            document,
-            acacia_ui_api::UiCollectionId::from_name("notifications"),
-        )
-        .unwrap()
-        .iter()
-        .map(|row| {
-            let chip = document
-                .collection_item_handle(view, &row.key, "notification")
-                .unwrap();
-            let label = document
-                .collection_item_handle(view, &row.key, "notification-message")
-                .unwrap();
-            let error = document
-                .classes_at(document.resolve(chip).unwrap())
-                .iter()
-                .any(|class| class == "error");
-            (
-                acacia_ui_mount::presentation_text(document, label).unwrap(),
-                error,
-                width(chip) - width(label),
-            )
-        })
-        .collect()
+        acacia_ui_mount::presentation_collection(document, acacia_ui_api::UiCollectionId::from_name("notifications"))
+            .unwrap()
+            .iter()
+            .map(|row| {
+                let chip = document.collection_item_handle(view, &row.key, "notification").unwrap();
+                let label = document
+                    .collection_item_handle(view, &row.key, "notification-message")
+                    .unwrap();
+                let error = document
+                    .classes_at(document.resolve(chip).unwrap())
+                    .iter()
+                    .any(|class| class == "error");
+                (
+                    acacia_ui_mount::presentation_text(document, label).unwrap(),
+                    error,
+                    width(chip) - width(label),
+                )
+            })
+            .collect()
     }
 }
 
@@ -288,26 +251,18 @@ pub(crate) mod tooltips {
 
     /// The words a tooltip shows.
     fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
-        if view
-            .classes(node)
-            .iter()
-            .any(|class| class == "tooltip-text")
-        {
+        if view.classes(node).iter().any(|class| class == "tooltip-text") {
             return text(view, node);
         }
-        view.children(node)
-            .iter()
-            .map(|&child| words(view, child))
-            .collect()
+        view.children(node).iter().map(|&child| words(view, child)).collect()
     }
 
     /// The words of the tooltip open on `entity`, when one is.
     fn shown(app: &App, entity: acacia_core::Entity) -> Option<String> {
         let store = app.world.resource::<UiDocumentStore>();
         let view = store.get(entity).unwrap().view();
-        let mut open = (0..view.len() as u32).filter(|&node| {
-            view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip")
-        });
+        let mut open = (0..view.len() as u32)
+            .filter(|&node| view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip"));
         let tooltip = open.next()?;
         assert_eq!(open.next(), None, "one tooltip at a time");
         Some(words(view, tooltip))

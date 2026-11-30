@@ -10,20 +10,14 @@ fn at(x: f32) -> Mat4 {
 fn an_entity_first_drawn_has_no_motion() {
     let motion = ModelMotion::new(at(1.0), 1);
     assert!(!motion.is_moving());
-    assert_eq!(
-        motion.matrices(),
-        [at(1.0).to_cols_array(), at(1.0).to_cols_array()]
-    );
+    assert_eq!(motion.matrices(), [at(1.0).to_cols_array(), at(1.0).to_cols_array()]);
 }
 
 #[test]
 fn the_next_frame_moves_from_the_matrix_of_the_frame_before() {
     let moved = ModelMotion::new(at(1.0), 1).drawn(at(2.0), 2);
     assert!(moved.is_moving());
-    assert_eq!(
-        moved.matrices(),
-        [at(2.0).to_cols_array(), at(1.0).to_cols_array()]
-    );
+    assert_eq!(moved.matrices(), [at(2.0).to_cols_array(), at(1.0).to_cols_array()]);
     assert!(!moved.drawn(at(2.0), 3).is_moving());
 }
 

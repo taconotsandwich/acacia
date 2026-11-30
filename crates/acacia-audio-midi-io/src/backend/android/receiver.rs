@@ -50,15 +50,8 @@ pub(super) extern "system" fn native_receive<'local>(
     unowned
         .with_env(|env| -> jni::errors::Result<()> {
             let length = bytes.len(env)?;
-            if offset < 0
-                || count < 0
-                || offset
-                    .checked_add(count)
-                    .is_none_or(|end| end as usize > length)
-            {
-                return Err(jni::errors::Error::JniCall(
-                    jni::errors::JniError::InvalidArguments,
-                ));
+            if offset < 0 || count < 0 || offset.checked_add(count).is_none_or(|end| end as usize > length) {
+                return Err(jni::errors::Error::JniCall(jni::errors::JniError::InvalidArguments));
             }
             let mut receivers = receivers().lock().unwrap_or_else(PoisonError::into_inner);
             let Some(producer) = receivers.get_mut(id as u64) else {

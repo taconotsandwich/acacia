@@ -84,11 +84,7 @@ fn obj_texture_is_compressed_to_atex_through_wrapper() {
     assert_eq!(texture.type_name, "acacia.image.texture");
 
     let bytes = fs::read(&texture.output_path).expect("read texture sub-asset");
-    assert_eq!(
-        &bytes[..4],
-        b"ATEX",
-        "texture must be an ATEX container, not raw PNG"
-    );
+    assert_eq!(&bytes[..4], b"ATEX", "texture must be an ATEX container, not raw PNG");
 
     // It loads through the runtime image loader, compressed to the target's
     // codec (BC7).
@@ -118,9 +114,7 @@ fn obj_texture_is_compressed_to_atex_through_wrapper() {
     let bytes = fs::read(&material.output_path).expect("read material artifact");
     let envelope = acacia_binary::binary_value::decode(&bytes).expect("decode material artifact");
     assert_eq!(
-        envelope
-            .get("albedo_texture")
-            .and_then(acacia_binary::Value::as_str),
+        envelope.get("albedo_texture").and_then(acacia_binary::Value::as_str),
         Some(texture.asset_id.to_string().as_str()),
         "material must reference the ATEX texture id"
     );

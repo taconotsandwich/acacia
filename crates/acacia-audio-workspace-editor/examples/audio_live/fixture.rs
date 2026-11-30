@@ -23,9 +23,7 @@ pub(crate) fn linked_thread(session: acacia_editor::session::EditorSession) -> S
             logs,
         })
         .map(|services| {
-            services.with_linked_editors(std::rc::Rc::new(
-                acacia_editor_rs::LinkedEditorSession::default(),
-            ))
+            services.with_linked_editors(std::rc::Rc::new(acacia_editor_rs::LinkedEditorSession::default()))
         })
     })
     .unwrap()
@@ -38,12 +36,7 @@ pub(crate) fn carry_declarations(app: &mut App, thread: &SessionThread) {
         .unwrap();
 }
 
-pub(crate) fn show_window_over(
-    app: &mut App,
-    thread: &SessionThread,
-    over: &str,
-    window: &'static str,
-) {
+pub(crate) fn show_window_over(app: &mut App, thread: &SessionThread, over: &str, window: &'static str) {
     let declarations = thread
         .handle()
         .with_services(move |services| {

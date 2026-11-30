@@ -52,67 +52,40 @@ impl ExpectedValueAuthority {
     #[must_use]
     pub const fn fixture_artifact(artifact_id: ScenarioArtifactId, digest: EvidenceDigest) -> Self {
         Self {
-            binding: ExpectedValueAuthorityBinding::FixtureArtifact {
-                artifact_id,
-                digest,
-            },
+            binding: ExpectedValueAuthorityBinding::FixtureArtifact { artifact_id, digest },
         }
     }
 
     #[must_use]
-    pub const fn independent_artifact(
-        artifact_id: ScenarioArtifactId,
-        digest: EvidenceDigest,
-    ) -> Self {
+    pub const fn independent_artifact(artifact_id: ScenarioArtifactId, digest: EvidenceDigest) -> Self {
         Self {
-            binding: ExpectedValueAuthorityBinding::IndependentArtifact {
-                artifact_id,
-                digest,
-            },
+            binding: ExpectedValueAuthorityBinding::IndependentArtifact { artifact_id, digest },
         }
     }
 
     #[must_use]
-    pub const fn external_artifact(
-        artifact_id: ScenarioArtifactId,
-        digest: EvidenceDigest,
-    ) -> Self {
+    pub const fn external_artifact(artifact_id: ScenarioArtifactId, digest: EvidenceDigest) -> Self {
         Self {
-            binding: ExpectedValueAuthorityBinding::ExternalArtifact {
-                artifact_id,
-                digest,
-            },
+            binding: ExpectedValueAuthorityBinding::ExternalArtifact { artifact_id, digest },
         }
     }
 
     #[must_use]
-    pub const fn human_judgment_artifact(
-        artifact_id: ScenarioArtifactId,
-        digest: EvidenceDigest,
-    ) -> Self {
+    pub const fn human_judgment_artifact(artifact_id: ScenarioArtifactId, digest: EvidenceDigest) -> Self {
         Self {
-            binding: ExpectedValueAuthorityBinding::HumanJudgmentArtifact {
-                artifact_id,
-                digest,
-            },
+            binding: ExpectedValueAuthorityBinding::HumanJudgmentArtifact { artifact_id, digest },
         }
     }
 
     #[must_use]
     pub const fn kind(&self) -> ExpectedValueAuthorityKind {
         match &self.binding {
-            ExpectedValueAuthorityBinding::ReviewedLiteral { .. } => {
-                ExpectedValueAuthorityKind::ReviewedLiteral
-            }
-            ExpectedValueAuthorityBinding::FixtureArtifact { .. } => {
-                ExpectedValueAuthorityKind::FixtureArtifact
-            }
+            ExpectedValueAuthorityBinding::ReviewedLiteral { .. } => ExpectedValueAuthorityKind::ReviewedLiteral,
+            ExpectedValueAuthorityBinding::FixtureArtifact { .. } => ExpectedValueAuthorityKind::FixtureArtifact,
             ExpectedValueAuthorityBinding::IndependentArtifact { .. } => {
                 ExpectedValueAuthorityKind::IndependentArtifact
             }
-            ExpectedValueAuthorityBinding::ExternalArtifact { .. } => {
-                ExpectedValueAuthorityKind::ExternalArtifact
-            }
+            ExpectedValueAuthorityBinding::ExternalArtifact { .. } => ExpectedValueAuthorityKind::ExternalArtifact,
             ExpectedValueAuthorityBinding::HumanJudgmentArtifact { .. } => {
                 ExpectedValueAuthorityKind::HumanJudgmentArtifact
             }
@@ -136,40 +109,23 @@ impl ExpectedValueAuthority {
             ExpectedValueAuthorityBinding::FixtureArtifact { artifact_id, .. }
             | ExpectedValueAuthorityBinding::IndependentArtifact { artifact_id, .. }
             | ExpectedValueAuthorityBinding::ExternalArtifact { artifact_id, .. }
-            | ExpectedValueAuthorityBinding::HumanJudgmentArtifact { artifact_id, .. } => {
-                Some(artifact_id)
-            }
+            | ExpectedValueAuthorityBinding::HumanJudgmentArtifact { artifact_id, .. } => Some(artifact_id),
             ExpectedValueAuthorityBinding::ReviewedLiteral { .. } => None,
         }
     }
 
-    pub(super) fn validate_binding(
-        &self,
-        artifacts: &ScenarioArtifactSet,
-    ) -> Result<(), AuthorityBindingError> {
+    pub(super) fn validate_binding(&self, artifacts: &ScenarioArtifactSet) -> Result<(), AuthorityBindingError> {
         match &self.binding {
             ExpectedValueAuthorityBinding::ReviewedLiteral { .. } => Ok(()),
-            ExpectedValueAuthorityBinding::FixtureArtifact {
-                artifact_id,
-                digest,
-            }
-            | ExpectedValueAuthorityBinding::IndependentArtifact {
-                artifact_id,
-                digest,
-            }
-            | ExpectedValueAuthorityBinding::ExternalArtifact {
-                artifact_id,
-                digest,
-            }
-            | ExpectedValueAuthorityBinding::HumanJudgmentArtifact {
-                artifact_id,
-                digest,
-            } => {
-                let artifact = artifacts.get(artifact_id).ok_or_else(|| {
-                    AuthorityBindingError::ArtifactMissing {
+            ExpectedValueAuthorityBinding::FixtureArtifact { artifact_id, digest }
+            | ExpectedValueAuthorityBinding::IndependentArtifact { artifact_id, digest }
+            | ExpectedValueAuthorityBinding::ExternalArtifact { artifact_id, digest }
+            | ExpectedValueAuthorityBinding::HumanJudgmentArtifact { artifact_id, digest } => {
+                let artifact = artifacts
+                    .get(artifact_id)
+                    .ok_or_else(|| AuthorityBindingError::ArtifactMissing {
                         artifact_id: artifact_id.clone(),
-                    }
-                })?;
+                    })?;
                 if artifact.digest() != digest {
                     return Err(AuthorityBindingError::ArtifactDigestMismatch {
                         artifact_id: artifact_id.clone(),

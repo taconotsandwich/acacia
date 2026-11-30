@@ -20,10 +20,7 @@ fn main() {
     match args.as_slice() {
         [] => write(&expected),
         [flag] if flag == "--check" => check(&expected),
-        _ => fail(&format!(
-            "takes no argument or --check; received {}",
-            args.join(" ")
-        )),
+        _ => fail(&format!("takes no argument or --check; received {}", args.join(" "))),
     }
 }
 

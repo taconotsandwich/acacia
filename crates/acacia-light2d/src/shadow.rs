@@ -141,11 +141,7 @@ impl ShadowPreparedFrame {
 /// `GlobalTransform2D`. Skips empty / degenerate (< 2 vertices) shapes.
 ///
 /// Vertices form a closed polygon: edges are `[v0-v1, v1-v2, ..., v_{n-1}-v0]`.
-fn collect_world_edges(
-    transform: &GlobalTransform2D,
-    caster: &ShadowCaster2D,
-    out: &mut Vec<ShadowCasterEdge>,
-) {
+fn collect_world_edges(transform: &GlobalTransform2D, caster: &ShadowCaster2D, out: &mut Vec<ShadowCasterEdge>) {
     let n = caster.shape.len();
     if n < 2 {
         return;
@@ -178,10 +174,7 @@ fn edge_intersects_light_aabb(edge: &ShadowCasterEdge, light_pos: Vec2, radius: 
     let light_min_y = light_pos.y - radius;
     let light_max_y = light_pos.y + radius;
 
-    edge_max_x >= light_min_x
-        && edge_min_x <= light_max_x
-        && edge_max_y >= light_min_y
-        && edge_min_y <= light_max_y
+    edge_max_x >= light_min_x && edge_min_x <= light_max_x && edge_max_y >= light_min_y && edge_min_y <= light_max_y
 }
 
 /// `PreRender` system that populates [`ShadowPreparedFrame`].
@@ -261,9 +254,7 @@ pub fn prepare_shadow_frame(
             continue;
         }
 
-        prepared
-            .light_ranges
-            .push(ShadowLightRange::new(start, count));
+        prepared.light_ranges.push(ShadowLightRange::new(start, count));
         prepared.light_slots.push(ShadowLightSlot::new(pos, radius));
         prepared.light_entities.push(entity);
     }

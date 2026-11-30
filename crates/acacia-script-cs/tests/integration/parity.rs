@@ -49,11 +49,7 @@ fn scenarios_are_valid() {
     for s in SCENARIOS {
         assert!(s.frames > 0, "{}: frames must be > 0", s.name);
         assert!(s.delta_time > 0.0, "{}: delta_time must be > 0", s.name);
-        assert!(
-            s.scripts_per_entity > 0,
-            "{}: scripts_per_entity must be > 0",
-            s.name
-        );
+        assert!(s.scripts_per_entity > 0, "{}: scripts_per_entity must be > 0", s.name);
         assert_eq!(
             s.expected_update_calls,
             s.frames * s.scripts_per_entity,
@@ -75,8 +71,8 @@ fn mock_dispatcher_parity() {
 
     use acacia_scripting_core::script_packet::{
         DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
-        PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, PacketHeader, PacketStatus, PacketView,
-        ScriptDispatchPhase, ScriptStorageEpoch,
+        PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, PacketHeader, PacketStatus, PacketView, ScriptDispatchPhase,
+        ScriptStorageEpoch,
     };
 
     static START: AtomicU32 = AtomicU32::new(0);
@@ -94,19 +90,11 @@ fn mock_dispatcher_parity() {
             let request = view.header();
             assert_eq!(request.opcode, Opcode::DispatchPhase);
             let phase = view
-                .records::<DispatchPhaseRecord>(
-                    request.records_offset,
-                    request.record_count,
-                    "parity phase",
-                )
+                .records::<DispatchPhaseRecord>(request.records_offset, request.record_count, "parity phase")
                 .unwrap()[0];
             assert_eq!(phase.phase, ScriptDispatchPhase::Update);
             let entries = view
-                .records::<DispatchPhaseEntry>(
-                    phase.entries_offset,
-                    phase.entry_count,
-                    "parity phase entries",
-                )
+                .records::<DispatchPhaseEntry>(phase.entries_offset, phase.entry_count, "parity phase entries")
                 .unwrap();
             for entry in &entries {
                 if entry.flags & PHASE_ENTRY_FLAG_START != 0 {
@@ -160,14 +148,12 @@ fn mock_dispatcher_parity() {
             let gc_handle = acacia_script_fields::reference_table::GCHandle(200 + i as u64);
             let mask = acacia_scripting_core::script_host::CallbackMask::ALL;
 
-            world
-                .resource_mut::<acacia_scripting_core::ScriptTypeMap>()
-                .register(
-                    script_type_id,
-                    format!("Script{i}"),
-                    0xA11C_E000_0000_0000 | script_type_id.0,
-                    mask,
-                );
+            world.resource_mut::<acacia_scripting_core::ScriptTypeMap>().register(
+                script_type_id,
+                format!("Script{i}"),
+                0xA11C_E000_0000_0000 | script_type_id.0,
+                mask,
+            );
 
             let slot = acacia_scripting_core::ScriptSlot::new(gc_handle, entity_bits, mask);
             world
@@ -179,12 +165,7 @@ fn mock_dispatcher_parity() {
                     0,
                 )
                 .expect("parity script insertion");
-            acacia_scripting_core::managed_component::attach(
-                &mut world,
-                entity,
-                script_type_id,
-                true,
-            );
+            acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
         }
 
         for _ in 0..scenario.frames {
@@ -215,10 +196,7 @@ fn mock_dispatcher_parity() {
 #[test]
 fn xxh64_empty_matches_reference_vector() {
     let hash = xxhash_rust::xxh64::xxh64(b"", 0);
-    assert_eq!(
-        hash, 0xEF46DB3751D8E999u64,
-        "empty string xxh64 must match reference"
-    );
+    assert_eq!(hash, 0xEF46DB3751D8E999u64, "empty string xxh64 must match reference");
 }
 
 #[test]

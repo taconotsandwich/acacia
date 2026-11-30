@@ -217,10 +217,7 @@ fn accumulator_clear_drops_all_fractions() {
         0.005,
         &mut acc,
     );
-    assert!(
-        !acc.is_empty(),
-        "smooth falloff produces sub-byte fractions"
-    );
+    assert!(!acc.is_empty(), "smooth falloff produces sub-byte fractions");
     acc.clear();
     assert!(acc.is_empty());
     assert_eq!(acc.len(), 0);

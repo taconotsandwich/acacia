@@ -4,10 +4,7 @@ use super::support::*;
 fn absent_table_transactions_lock_the_entity_across_script_types() {
     let mut fixture = Fixture::new(true);
 
-    let first = exchange(
-        &mut fixture.world,
-        prepare_packet(fixture.owner_a, 1, 1, 512),
-    );
+    let first = exchange(&mut fixture.world, prepare_packet(fixture.owner_a, 1, 1, 512));
     assert_eq!(first.header().status, PacketStatus::Ok);
     assert_ne!(first.header().transaction_id, 0);
     assert!(
@@ -17,10 +14,7 @@ fn absent_table_transactions_lock_the_entity_across_script_types() {
             .is_none()
     );
 
-    let second = exchange(
-        &mut fixture.world,
-        prepare_packet(fixture.owner_b.unwrap(), 1, 2, 512),
-    );
+    let second = exchange(&mut fixture.world, prepare_packet(fixture.owner_b.unwrap(), 1, 2, 512));
     assert_eq!(second.header().status, PacketStatus::TransactionState);
     assert_eq!(second.header().transaction_id, 0);
 
@@ -29,10 +23,7 @@ fn absent_table_transactions_lock_the_entity_across_script_types() {
         transaction_header(Opcode::Abort, 3, first.header().transaction_id, 64),
     );
     assert_eq!(aborted.header().status, PacketStatus::Ok);
-    let retry = exchange(
-        &mut fixture.world,
-        prepare_packet(fixture.owner_b.unwrap(), 1, 4, 512),
-    );
+    let retry = exchange(&mut fixture.world, prepare_packet(fixture.owner_b.unwrap(), 1, 4, 512));
     assert_eq!(retry.header().status, PacketStatus::Ok);
 }
 
@@ -42,17 +33,12 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
     let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
     let initial_fixed = fixture.fixed_a();
 
-    let prepare = exchange(
-        &mut fixture.world,
-        prepare_packet(fixture.owner_a, 1, 10, 512),
-    );
+    let prepare = exchange(&mut fixture.world, prepare_packet(fixture.owner_a, 1, 10, 512));
     assert_eq!(prepare.header().status, PacketStatus::Ok);
     assert_eq!(prepare.header().used_bytes, 112);
     assert_eq!(prepare.header().payload_offset, 0);
     let transaction_id = prepare.header().transaction_id;
-    let receipt = prepare
-        .records::<PrepareReceipt>(64, 1, "prepare receipt")
-        .unwrap()[0];
+    let receipt = prepare.records::<PrepareReceipt>(64, 1, "prepare receipt").unwrap()[0];
     assert_eq!(receipt.adoption_count, 0);
     assert_eq!(receipt.retirement_count, 0);
     assert_eq!(receipt.fetch_prepared_required_bytes, 96);
@@ -96,9 +82,7 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
     assert_eq!(fetched.header().used_bytes, 96);
     assert_eq!(fetched.header().payload_offset, 0);
     assert_eq!(fetched.header().payload_length, 0);
-    let plan = fetched
-        .records::<PreparedPlanHeader>(64, 1, "prepared plan")
-        .unwrap()[0];
+    let plan = fetched.records::<PreparedPlanHeader>(64, 1, "prepared plan").unwrap()[0];
     assert_eq!(plan.plan_digest, receipt.plan_digest);
     assert_eq!(plan.adoption_count, 0);
     assert_eq!(plan.retirement_count, 0);
@@ -136,9 +120,7 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
     );
     assert_eq!(committed.header().status, PacketStatus::Ok);
     assert_eq!(committed.header().used_bytes, 112);
-    let commit = committed
-        .records::<CommitReceipt>(64, 1, "commit receipt")
-        .unwrap()[0];
+    let commit = committed.records::<CommitReceipt>(64, 1, "commit receipt").unwrap()[0];
     assert_eq!(commit.owner_revision, 1);
     assert_eq!(commit.fixed_revision, 1);
     assert_eq!(commit.graph_revision, 1);
@@ -191,19 +173,13 @@ fn active_reference_transaction_blocks_non_reference_patches_until_abort() {
     );
     assert_eq!(script_patch.header().status, PacketStatus::TransactionState);
     assert!(fixture.dynamic_a().is_none());
-    assert_eq!(
-        fixture.world.resource::<ScriptStorageEpoch>().get(),
-        storage_epoch
-    );
+    assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), storage_epoch);
 
     let reference_patch = exchange(
         &mut fixture.world,
         patch_packet(reference_owner, 1, 1, 1, &42i32.to_le_bytes(), 16),
     );
-    assert_eq!(
-        reference_patch.header().status,
-        PacketStatus::TransactionState
-    );
+    assert_eq!(reference_patch.header().status, PacketStatus::TransactionState);
     assert_eq!(
         fixture
             .world
@@ -214,10 +190,7 @@ fn active_reference_transaction_blocks_non_reference_patches_until_abort() {
             .fixed(),
         &[0; 16]
     );
-    assert_eq!(
-        fixture.world.resource::<ScriptStorageEpoch>().get(),
-        storage_epoch
-    );
+    assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), storage_epoch);
 
     let aborted = exchange(
         &mut fixture.world,

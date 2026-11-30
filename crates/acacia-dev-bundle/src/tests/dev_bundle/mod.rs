@@ -22,14 +22,9 @@ fn packaging_options_reject_ignored_signing_flags() {
     ])
     .unwrap();
     assert!(
-        validate_packaging_options(
-            &without_package,
-            HostPlatform::MacOs,
-            true,
-            &Default::default()
-        )
-        .unwrap_err()
-        .contains("require --package")
+        validate_packaging_options(&without_package, HostPlatform::MacOs, true, &Default::default())
+            .unwrap_err()
+            .contains("require --package")
     );
 
     let linux = BuildBundleOptions::parse(vec![
@@ -47,8 +42,7 @@ fn packaging_options_reject_ignored_signing_flags() {
 
 #[test]
 fn packaging_options_reject_unsupported_macos_headless_package() {
-    let options =
-        BuildBundleOptions::parse(vec!["full".to_string(), "--package".to_string()]).unwrap();
+    let options = BuildBundleOptions::parse(vec!["full".to_string(), "--package".to_string()]).unwrap();
 
     assert!(
         validate_packaging_options(&options, HostPlatform::MacOs, false, &Default::default())
@@ -75,8 +69,7 @@ fn packaging_options_require_real_identity_for_notarization() {
 
 #[test]
 fn packaging_options_accept_supported_targets() {
-    let options =
-        BuildBundleOptions::parse(vec!["full".to_string(), "--package".to_string()]).unwrap();
+    let options = BuildBundleOptions::parse(vec!["full".to_string(), "--package".to_string()]).unwrap();
 
     validate_packaging_options(&options, HostPlatform::MacOs, true, &Default::default()).unwrap();
     validate_packaging_options(&options, HostPlatform::Linux, false, &Default::default()).unwrap();
@@ -132,20 +125,13 @@ fn staged_and_intermediate_apps_sit_under_a_noindex_directory() {
     let mut paths = vec![macos_app_dir(root), package::dmg_source_dir(root)];
     for name in ["acacia-editor", "acacia-launcher"] {
         for profile in [BuildProfile::Dev, BuildProfile::Release] {
-            paths.push(project::application_bundle_dir(
-                root,
-                name,
-                BuildTarget::MacOS,
-                profile,
-            ));
+            paths.push(project::application_bundle_dir(root, name, BuildTarget::MacOS, profile));
         }
     }
     for path in paths {
-        let skipped = path.strip_prefix(root.join("target")).is_ok_and(|inner| {
-            inner
-                .ancestors()
-                .any(|dir| dir.extension() == Some("noindex".as_ref()))
-        });
+        let skipped = path
+            .strip_prefix(root.join("target"))
+            .is_ok_and(|inner| inner.ancestors().any(|dir| dir.extension() == Some("noindex".as_ref())));
         assert!(skipped, "{} would be indexed", path.display());
     }
 }
@@ -187,17 +173,9 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     assert!(plan.artifacts.contains(&BundleArtifact::ManagedEditor));
     assert!(plan.artifacts.contains(&BundleArtifact::EditorApp));
     assert!(plan.artifacts.contains(&BundleArtifact::Launcher));
-    assert!(
-        plan.cargo_features
-            .iter()
-            .any(|i| i == "editor-package-acacia-editor")
-    );
+    assert!(plan.cargo_features.iter().any(|i| i == "editor-package-acacia-editor"));
     // The editor shell draws through Acacia UI, never a content renderer.
-    assert!(
-        plan.cargo_features
-            .iter()
-            .any(|i| i == "editor-package-acacia-ui")
-    );
+    assert!(plan.cargo_features.iter().any(|i| i == "editor-package-acacia-ui"));
     assert!(
         !plan
             .cargo_features
@@ -222,9 +200,7 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     );
 
     let manifest_text = std::fs::read_to_string(&plan.manifest_path).unwrap();
-    let manifest =
-        serde_json::from_str::<acacia_engine_packages::EditorPackageBuildManifest>(&manifest_text)
-            .unwrap();
+    let manifest = serde_json::from_str::<acacia_engine_packages::EditorPackageBuildManifest>(&manifest_text).unwrap();
     assert_eq!(manifest.mode, "custom");
     assert!(manifest.requested.iter().any(|i| i == "acacia-editor"));
     assert!(manifest.enabled.iter().any(|i| i == "acacia-editor"));
@@ -345,10 +321,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
         .map(|entry| entry.unwrap().file_name())
         .collect();
     staged.sort();
-    assert_eq!(
-        staged,
-        ["acacia", "acacia-import-worker", "acacia-launcher-app"]
-    );
+    assert_eq!(staged, ["acacia", "acacia-import-worker", "acacia-launcher-app"]);
     assert!(
         !macos_dir.join("acacia-editor-app").exists(),
         "the editor shell must not remain a bare child of the launcher bundle"
@@ -357,10 +330,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
         std::fs::read(macos_editor_helper_executable_path(&app_dir)).unwrap(),
         b"EDITOR-SHELL"
     );
-    assert_eq!(
-        std::fs::read_link(macos_dir.join("acacia")).unwrap(),
-        cli_bin
-    );
+    assert_eq!(std::fs::read_link(macos_dir.join("acacia")).unwrap(), cli_bin);
     assert_eq!(
         std::fs::read_link(macos_dir.join("acacia-import-worker")).unwrap(),
         import_worker_bin
@@ -368,18 +338,12 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
 
     // The manifest and samples land under Contents/Resources, where the
     // launcher and editor resolve them relative to current_exe.
-    assert!(
-        app_dir
-            .join("Contents/Resources/editor-package-build.json")
-            .is_file()
-    );
+    assert!(app_dir.join("Contents/Resources/editor-package-build.json").is_file());
     assert!(app_dir.join("Contents/Resources/samples").is_dir());
 
     // CFBundleExecutable must name that entry.
     let plist = std::fs::read_to_string(app_dir.join("Contents/Info.plist")).unwrap();
-    assert!(
-        plist.contains("\t<key>CFBundleExecutable</key>\n\t<string>acacia-launcher-app</string>")
-    );
+    assert!(plist.contains("\t<key>CFBundleExecutable</key>\n\t<string>acacia-launcher-app</string>"));
 }
 
 /// The Linux `bin/` layout stages the real CLI (`acacia`), the launcher
@@ -430,10 +394,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
     .unwrap();
 
     let staged_bin = bundle_dir.join("bin");
-    assert_eq!(
-        std::fs::read_link(staged_bin.join("acacia")).unwrap(),
-        cli_bin
-    );
+    assert_eq!(std::fs::read_link(staged_bin.join("acacia")).unwrap(), cli_bin);
     assert_eq!(
         std::fs::read(staged_bin.join("acacia-launcher-app")).unwrap(),
         b"LAUNCHER"
@@ -500,10 +461,7 @@ fn only_headed_apps_need_the_ui_and_rust_scripting_features() {
         headed.unwrap();
     } else {
         let error = headed.unwrap_err();
-        assert!(
-            error.contains("--features acacia-ui,scripting-rs"),
-            "{error}"
-        );
+        assert!(error.contains("--features acacia-ui,scripting-rs"), "{error}");
         assert!(error.contains("just bundle"), "{error}");
     }
 }
@@ -554,10 +512,7 @@ fn full_profile_macos_bundle_always_stages_the_full_cli() {
 
     let cli_entry = app_dir.join("Contents/MacOS/acacia");
     assert!(
-        std::fs::symlink_metadata(&cli_entry)
-            .unwrap()
-            .file_type()
-            .is_symlink(),
+        std::fs::symlink_metadata(&cli_entry).unwrap().file_type().is_symlink(),
         "the full macOS bundle must stage the CLI"
     );
     assert_eq!(std::fs::read_link(&cli_entry).unwrap(), cli_bin);
@@ -609,10 +564,7 @@ fn full_profile_linux_bundle_always_stages_the_full_cli() {
 
     let cli_entry = bundle_dir.join("bin/acacia");
     assert!(
-        std::fs::symlink_metadata(&cli_entry)
-            .unwrap()
-            .file_type()
-            .is_symlink(),
+        std::fs::symlink_metadata(&cli_entry).unwrap().file_type().is_symlink(),
         "the full Linux bundle must stage the CLI"
     );
     assert_eq!(std::fs::read_link(&cli_entry).unwrap(), cli_bin);

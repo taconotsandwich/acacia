@@ -9,9 +9,7 @@ use super::super::{
 use super::{EvidenceAccumulator, lifecycle, state::ScenarioCompletion};
 
 impl EvidenceAccumulator {
-    pub(in crate::evidence) fn finish(
-        &mut self,
-    ) -> Result<AutomatedEvidenceReport, EvidenceAggregationError> {
+    pub(in crate::evidence) fn finish(&mut self) -> Result<AutomatedEvidenceReport, EvidenceAggregationError> {
         if self.sealed {
             return Err(EvidenceAggregationError::new(
                 "scenario evidence collector was finished more than once",
@@ -29,16 +27,10 @@ impl EvidenceAccumulator {
         if completed_ids != self.inventory_ids {
             self.record_internal_error(
                 "scenario.inventory.incomplete",
-                lifecycle::inventory_mismatch(
-                    "completed scenario evidence",
-                    &self.inventory_ids,
-                    &completed_ids,
-                ),
+                lifecycle::inventory_mismatch("completed scenario evidence", &self.inventory_ids, &completed_ids),
             );
         }
-        let records = std::mem::take(&mut self.completed)
-            .into_values()
-            .collect::<Vec<_>>();
+        let records = std::mem::take(&mut self.completed).into_values().collect::<Vec<_>>();
         AutomatedEvidenceReport::new(
             self.target,
             self.catalog_digest.clone(),
@@ -60,40 +52,27 @@ impl EvidenceAccumulator {
             let running = self.running.remove(&execution_id);
             let was_running = running.is_some();
             let (mut failures, skips, fixture_steps_started) = running
-                .map(|running| {
-                    (
-                        running.failures,
-                        running.skips,
-                        Some(running.fixture_steps_started),
-                    )
-                })
+                .map(|running| (running.failures, running.skips, Some(running.fixture_steps_started)))
                 .unwrap_or_default();
             let fixture_selection_step_expected = self
                 .runnable
                 .get(&execution_id)
                 .expect("an unfinished scenario must retain its reviewed seed")
                 .fixture_selection_step_expected;
-            if let Some(failure) = fixture_steps_started.and_then(|count| {
-                lifecycle::fixture_selection_failure(count, fixture_selection_step_expected)
-            }) {
+            if let Some(failure) = fixture_steps_started
+                .and_then(|count| lifecycle::fixture_selection_failure(count, fixture_selection_step_expected))
+            {
                 failures.push(failure);
             }
             let completion = self.completions.remove(&execution_id);
             let had_completion = completion.is_some();
             let diagnostic = match (was_running, had_completion) {
-                (true, true) => {
-                    "scenario handed off completion but never emitted a finished event".to_owned()
-                }
+                (true, true) => "scenario handed off completion but never emitted a finished event".to_owned(),
                 (true, false) => {
-                    "scenario started but never handed off completion or emitted a finished event"
-                        .to_owned()
+                    "scenario started but never handed off completion or emitted a finished event".to_owned()
                 }
-                (false, true) => {
-                    "scenario handed off completion without a matching event lifecycle".to_owned()
-                }
-                (false, false) => {
-                    "runnable reviewed scenario was never selected for execution".to_owned()
-                }
+                (false, true) => "scenario handed off completion without a matching event lifecycle".to_owned(),
+                (false, false) => "runnable reviewed scenario was never selected for execution".to_owned(),
             };
             let failure = lifecycle::harness_failure("scenario.execution.incomplete", diagnostic)
                 .expect("fixed harness failure is valid");
@@ -120,17 +99,11 @@ impl EvidenceAccumulator {
             .get(execution_id)
             .expect("a handed-off completion must retain its reviewed seed")
             .clone();
-        let completed = CompletedScenarioEvidence::from_completion(
-            completion.draft,
-            failures,
-            skips,
-            completion.teardown,
-        );
+        let completed =
+            CompletedScenarioEvidence::from_completion(completion.draft, failures, skips, completion.teardown);
         match ScenarioOutcomeEvidence::completed(&expected.authority, completed) {
             Ok(outcome) => {
-                if let Err(error) =
-                    self.insert_record(expected.authority, expected.fixture, outcome)
-                {
+                if let Err(error) = self.insert_record(expected.authority, expected.fixture, outcome) {
                     self.record_internal_error("scenario.record.invalid", error);
                 }
             }

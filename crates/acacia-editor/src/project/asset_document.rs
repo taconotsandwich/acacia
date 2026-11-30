@@ -16,13 +16,12 @@ use crate::state::EditorState;
 
 use super::asset_field_edit::read_data_type_header;
 use super::paths::{
-    open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
-    source_path_from_registry_path, write_project_file_atomically,
+    open_project_dir_from_state, parse_asset_id, resolve_asset_source_file, source_path_from_registry_path,
+    write_project_file_atomically,
 };
 use super::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
-    committed_generation, import_project_file,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    asset_entries_from_store, begin_journaled_asset_write, committed_generation, import_project_file,
 };
 
 /// The source of one asset, with the import write lease held until its edited
@@ -70,9 +69,7 @@ impl AssetDocument {
             .extension()
             .and_then(|extension| extension.to_str())
             .is_some_and(|extension| extension.eq_ignore_ascii_case("acaciadata"));
-        acaciadata
-            .then(|| read_data_type_header(&self.source_file))
-            .flatten()
+        acaciadata.then(|| read_data_type_header(&self.source_file)).flatten()
     }
 
     /// Run `mutate` on the parsed source and journal the rewrite under
@@ -105,8 +102,7 @@ impl AssetDocument {
             asset: source_file.display().to_string(),
             message,
         };
-        let text = std::str::from_utf8(&before_bytes)
-            .map_err(|_| invalid("it is not UTF-8 text".to_string()))?;
+        let text = std::str::from_utf8(&before_bytes).map_err(|_| invalid("it is not UTF-8 text".to_string()))?;
         let mut document = text
             .parse::<toml_edit::DocumentMut>()
             .map_err(|error| invalid(error.to_string()))?;
@@ -145,12 +141,7 @@ impl AssetDocument {
                 state.clear_asset_import_diagnostics([asset_id.as_str()]);
             }
             Err(failure) => {
-                if let Some(asset) = state
-                    .assets()
-                    .iter()
-                    .find(|asset| asset.id == asset_id)
-                    .cloned()
-                {
+                if let Some(asset) = state.assets().iter().find(|asset| asset.id == asset_id).cloned() {
                     state.set_asset_import_diagnostic(&asset, &failure);
                 }
             }
@@ -214,8 +205,7 @@ impl AssetDocument {
                 }
                 OnImportFailure::RevertAndReimport => {
                     write_project_file_atomically(&source_file, &before_bytes)?;
-                    let _ =
-                        import_project_file(service, &source_file, ProjectImportOptions::new(true));
+                    let _ = import_project_file(service, &source_file, ProjectImportOptions::new(true));
                     return Err(error.into());
                 }
             }
@@ -282,8 +272,7 @@ impl SourceRewrite {
         state: &mut EditorState,
     ) -> Result<AssetFilesystemOperation, EditorProjectError> {
         let store = ProjectImportStore::open_generation(&self.project_dir, &self.after_generation)?;
-        let assets =
-            asset_entries_from_store(service, &self.project_dir, &store, AssetLifecycleScan::Fast)?;
+        let assets = asset_entries_from_store(service, &self.project_dir, &store, AssetLifecycleScan::Fast)?;
         let transaction_id = state.record_asset_filesystem_edit(self.label.clone(), assets);
         state.clear_asset_import_diagnostics([self.asset_id.to_string().as_str()]);
         Ok(AssetFilesystemOperation {

@@ -24,18 +24,13 @@ fn input_budget_covers_storage_through_both_endpoint_lifetimes() {
                 );
             });
             let retained = memory.usage(None).reserved_bytes;
-            assert!(
-                retained - baseline >= allocations.allocated_bytes - allocations.deallocated_bytes
-            );
+            assert!(retained - baseline >= allocations.allocated_bytes - allocations.deallocated_bytes);
             let (mut producer, mut reader) = endpoints.unwrap();
             let allocations = measure_memory_operations(|| {
                 producer.push(7, &[0x90, 60, 100]);
                 assert_eq!(reader.next_message_bytes(), 3);
                 let mut bytes = [0; 3];
-                assert_eq!(
-                    reader.read(&mut bytes).unwrap().unwrap().timestamp_micros,
-                    7
-                );
+                assert_eq!(reader.read(&mut bytes).unwrap().unwrap().timestamp_micros, 7);
                 assert_eq!(bytes, [0x90, 60, 100]);
             });
             assert_eq!((allocations.allocations, allocations.deallocations), (0, 0));
@@ -49,10 +44,7 @@ fn input_budget_covers_storage_through_both_endpoint_lifetimes() {
                 assert_eq!(memory.usage(None).reserved_bytes, retained);
                 assert!(reader.status().closed);
                 let mut bytes = [0; 3];
-                assert_eq!(
-                    reader.read(&mut bytes).unwrap().unwrap().timestamp_micros,
-                    8
-                );
+                assert_eq!(reader.read(&mut bytes).unwrap().unwrap().timestamp_micros, 8);
                 drop(reader);
             }
             assert_eq!(memory.usage(None).reserved_bytes, baseline);
@@ -73,10 +65,7 @@ fn input_budget_rejection_allocates_nothing_and_preserves_existing_input() {
         let retained = memory.usage(category).reserved_bytes;
         memory.set_limit(category, retained).unwrap();
         let allocations = measure_memory_operations(|| {
-            assert!(matches!(
-                channel(&audio, options),
-                Err(AudioError::MemoryBudget { .. })
-            ));
+            assert!(matches!(channel(&audio, options), Err(AudioError::MemoryBudget { .. })));
         });
         assert_eq!((allocations.allocations, allocations.deallocations), (0, 0));
         assert_eq!(memory.usage(category).reserved_bytes, retained);
@@ -86,12 +75,7 @@ fn input_budget_rejection_allocates_nothing_and_preserves_existing_input() {
     }
 }
 
-#[cfg(any(
-    target_os = "linux",
-    target_os = "windows",
-    target_os = "macos",
-    target_os = "ios"
-))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))]
 #[test]
 fn native_midi_contexts_refuse_before_opening_ports() {
     let (audio, _deadlines) = TestHost::new();

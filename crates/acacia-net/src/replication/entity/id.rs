@@ -46,18 +46,13 @@ impl NetworkEntityAllocator {
     }
 
     pub fn allocate(&mut self) -> Result<NetworkEntityId, NetworkEntityError> {
-        let id =
-            NetworkEntityId::new(self.next).ok_or(NetworkEntityError::IdentitySpaceExhausted)?;
+        let id = NetworkEntityId::new(self.next).ok_or(NetworkEntityError::IdentitySpaceExhausted)?;
         self.next = self.next.checked_add(1).unwrap_or(0);
         Ok(id)
     }
 
     pub const fn next_raw(&self) -> Option<u64> {
-        if self.next == 0 {
-            None
-        } else {
-            Some(self.next)
-        }
+        if self.next == 0 { None } else { Some(self.next) }
     }
 
     pub(super) fn can_allocate(&self, count: usize) -> bool {

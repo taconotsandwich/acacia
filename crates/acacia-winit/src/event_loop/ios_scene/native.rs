@@ -4,8 +4,8 @@ use objc2::rc::Retained;
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, Message, define_class};
 use objc2_foundation::{NSObject, NSObjectProtocol};
 use objc2_ui_kit::{
-    UICoordinateSpace, UIScene, UISceneConnectionOptions, UISceneDelegate, UISceneSession, UIView,
-    UIWindow, UIWindowScene, UIWindowSceneDelegate, UIWindowSceneSessionRoleApplication,
+    UICoordinateSpace, UIScene, UISceneConnectionOptions, UISceneDelegate, UISceneSession, UIView, UIWindow,
+    UIWindowScene, UIWindowSceneDelegate, UIWindowSceneSessionRoleApplication,
 };
 use winit::event_loop::EventLoopProxy;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -44,10 +44,7 @@ fn set_active(scene: &UIScene, active: bool) {
         if matches_scene(host, scene) && host.active != active {
             host.active = active;
             if !active {
-                host.surface_epoch = host
-                    .surface_epoch
-                    .checked_add(1)
-                    .expect("surface epoch exhausted");
+                host.surface_epoch = host.surface_epoch.checked_add(1).expect("surface epoch exhausted");
             }
             notify(host);
         }
@@ -71,12 +68,7 @@ define_class!(
     // main-thread-only, the thread UIKit calls scene delegates on.
     unsafe impl UISceneDelegate for AcaciaSceneDelegate {
         #[unsafe(method(scene:willConnectToSession:options:))]
-        fn connect(
-            &self,
-            scene: &UIScene,
-            session: &UISceneSession,
-            _options: &UISceneConnectionOptions,
-        ) {
+        fn connect(&self, scene: &UIScene, session: &UISceneSession, _options: &UISceneConnectionOptions) {
             // Only the primary application role is configured by the bundler.
             // Do not acquire an external-display scene or choose an arbitrary
             // element of UIApplication.connectedScenes.
@@ -99,10 +91,7 @@ define_class!(
                 // UIKit owns this scene for the callback; retain it until its
                 // matching disconnect notification.
                 host.scene = Some(window_scene.retain());
-                host.generation = host
-                    .generation
-                    .checked_add(1)
-                    .expect("scene generation exhausted");
+                host.generation = host.generation.checked_add(1).expect("scene generation exhausted");
                 host.active = false;
                 notify(host);
             });
@@ -165,10 +154,7 @@ pub(in super::super) fn attach_window(window: &Window, make_key: bool) -> Result
     let native = native_window(window)?;
     // An ordinary activation retains its window association and key
     // status. Do not refocus every window while resuming its surface.
-    let attachment = super::WindowAttachment::for_scene(
-        native.windowScene().as_deref() == Some(&*scene),
-        make_key,
-    );
+    let attachment = super::WindowAttachment::for_scene(native.windowScene().as_deref() == Some(&*scene), make_key);
     if attachment == super::WindowAttachment::Unchanged {
         return Ok(());
     }
@@ -195,9 +181,7 @@ pub(in super::super) fn detach_window(window: &Window) -> Result<(), &'static st
 
 fn native_window(window: &Window) -> Result<Retained<UIWindow>, &'static str> {
     MainThreadMarker::new().ok_or("UIKit window access requires the main thread")?;
-    let handle = window
-        .window_handle()
-        .map_err(|_| "window has no native handle")?;
+    let handle = window.window_handle().map_err(|_| "window has no native handle")?;
     let RawWindowHandle::UiKit(handle) = handle.as_raw() else {
         return Err("window is not UIKit");
     };

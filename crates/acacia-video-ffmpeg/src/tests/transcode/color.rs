@@ -10,10 +10,7 @@ fn absent_pixel_descriptors_and_unspecified_yuv_keep_the_fallback_separate() {
         frame.set_color_space(Space::Unspecified);
         assert_eq!(Color::from_frame(&frame).unwrap().space, expected);
         frame.set_color_space(Space::RGB);
-        assert!(matches!(
-            Color::from_frame(&frame),
-            Err(VideoError::Unsupported(_))
-        ));
+        assert!(matches!(Color::from_frame(&frame), Err(VideoError::Unsupported(_))));
     }
 }
 
@@ -70,10 +67,7 @@ fn transcode_preserves_explicit_matrix_range_and_decoded_samples() {
         (Space::BT709, ColorMatrix::Bt709),
         (Space::SMPTE170M, ColorMatrix::Bt601),
     ] {
-        for (range, expected_range) in [
-            (Range::MPEG, ColorRange::Limited),
-            (Range::JPEG, ColorRange::Full),
-        ] {
+        for (range, expected_range) in [(Range::MPEG, ColorRange::Limited), (Range::JPEG, ColorRange::Full)] {
             let directory = tempfile::tempdir().unwrap();
             let input = directory.path().join("in.webm");
             let output = directory.path().join("out.webm");
@@ -86,8 +80,7 @@ fn transcode_preserves_explicit_matrix_range_and_decoded_samples() {
             let acacia_video::FramePayload::Yuv420Planar(planes) = &frame.payload else {
                 panic!("planar frame");
             };
-            for (actual, expected) in [(planes.y[0], 126i16), (planes.u[0], 80), (planes.v[0], 170)]
-            {
+            for (actual, expected) in [(planes.y[0], 126i16), (planes.u[0], 80), (planes.v[0], 170)] {
                 assert!(
                     (i16::from(actual) - expected).abs() <= 4,
                     "color samples changed: {actual} != {expected}"

@@ -9,9 +9,9 @@ use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use super::{
-    document::MIDI_SAMPLER_DATA_TYPE, document::channels_text, document::loop_text,
-    document::new_instrument, document::new_region, document::parse_channels, document::parse_loop,
-    document::parse_range, document::parse_samples, document::range_text,
+    document::MIDI_SAMPLER_DATA_TYPE, document::channels_text, document::loop_text, document::new_instrument,
+    document::new_region, document::parse_channels, document::parse_loop, document::parse_range,
+    document::parse_samples, document::range_text,
 };
 use crate::media::controls::not_a_number;
 use acacia_audio_session_editor::audio_panel;
@@ -92,19 +92,14 @@ fn number<T: FromStr>(text: &str) -> Result<T, String> {
 impl AudioPanel for MidiSamplerPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
         let document: MidiSamplerDocument = host.document.read()?;
-        self.instrument = self
-            .instrument
-            .min(document.instruments.len().saturating_sub(1));
+        self.instrument = self.instrument.min(document.instruments.len().saturating_sub(1));
         host.set_text(NAME, &document.name)?;
         host.set_text(BUS, &document.bus)?;
         host.set_text(SAMPLES, &document.samples.join(", "))?;
         host.set_text(FILE, document.midi_file.as_deref().unwrap_or_default())?;
         host.set_text(SEQUENCE, &document.sequence.to_string())?;
         host.set_text(VOICES, &document.sampler.max_voices.to_string())?;
-        host.set_text(
-            DRUM_CHANNELS,
-            &channels_text(document.sampler.drum_channels),
-        )?;
+        host.set_text(DRUM_CHANNELS, &channels_text(document.sampler.drum_channels))?;
         host.set_text(DEVICE_ID, &document.sampler.device_id.to_string())?;
         host.set_text(LOOPING_STATE, on_off(document.sampler.looping))?;
         host.set_text(
@@ -152,17 +147,10 @@ fn position(what: &str, at: usize, count: usize) -> String {
 }
 
 impl MidiSamplerPanel {
-    fn show_instrument(
-        &self,
-        host: &PanelHost<'_>,
-        instrument: Option<&MidiInstrument>,
-    ) -> Result<(), String> {
+    fn show_instrument(&self, host: &PanelHost<'_>, instrument: Option<&MidiInstrument>) -> Result<(), String> {
         let amplitude = instrument.map(|one| one.articulation.amplitude);
         let shown = |value: Option<f32>| value.map_or_else(String::new, |value| value.to_string());
-        host.set_text(
-            INSTRUMENT_NAME,
-            instrument.map_or("", |one| one.name.as_str()),
-        )?;
+        host.set_text(INSTRUMENT_NAME, instrument.map_or("", |one| one.name.as_str()))?;
         host.set_text(
             INSTRUMENT_BANK,
             &instrument.map_or_else(String::new, |one| one.bank.to_string()),
@@ -182,25 +170,13 @@ impl MidiSamplerPanel {
         let options = region.map(|one| one.sample_options);
         let shown = |value: Option<String>| value.unwrap_or_default();
         host.set_text(KEYS, &shown(region.map(|one| range_text(one.keys))))?;
-        host.set_text(
-            VELOCITIES,
-            &shown(region.map(|one| range_text(one.velocities))),
-        )?;
+        host.set_text(VELOCITIES, &shown(region.map(|one| range_text(one.velocities))))?;
         host.set_text(SAMPLE, &shown(region.map(|one| one.sample.to_string())))?;
         host.set_text(ROOT, &shown(options.map(|one| one.root_key.to_string())))?;
-        host.set_text(
-            TUNE,
-            &shown(options.map(|one| one.fine_tune_cents.to_string())),
-        )?;
+        host.set_text(TUNE, &shown(options.map(|one| one.fine_tune_cents.to_string())))?;
         host.set_text(GAIN, &shown(options.map(|one| one.gain_db.to_string())))?;
-        host.set_text(
-            SAMPLE_LOOP,
-            &shown(options.map(|one| loop_text(one.loop_region))),
-        )?;
-        host.set_text(
-            KEY_GROUP,
-            &shown(region.map(|one| one.key_group.to_string())),
-        )
+        host.set_text(SAMPLE_LOOP, &shown(options.map(|one| loop_text(one.loop_region))))?;
+        host.set_text(KEY_GROUP, &shown(region.map(|one| one.key_group.to_string())))
     }
 
     /// Whether the click changed what the fields show.
@@ -221,44 +197,38 @@ impl MidiSamplerPanel {
             }
             INSTRUMENT_ADD => {
                 let program = free_program(&document);
-                host.document
-                    .stage(move |document: &mut MidiSamplerDocument| {
-                        document.instruments.push(new_instrument(program));
-                    })?;
+                host.document.stage(move |document: &mut MidiSamplerDocument| {
+                    document.instruments.push(new_instrument(program));
+                })?;
                 self.instrument = document.instruments.len();
                 self.region = 0;
             }
             INSTRUMENT_REMOVE if at < document.instruments.len() => {
-                host.document
-                    .stage(move |document: &mut MidiSamplerDocument| {
-                        document.instruments.remove(at);
-                    })?;
+                host.document.stage(move |document: &mut MidiSamplerDocument| {
+                    document.instruments.remove(at);
+                })?;
                 self.region = 0;
             }
-            DRUMS => host
-                .document
-                .stage(move |document: &mut MidiSamplerDocument| {
-                    if let Some(instrument) = document.instruments.get_mut(at) {
-                        instrument.drums = !instrument.drums;
-                    }
-                })?,
+            DRUMS => host.document.stage(move |document: &mut MidiSamplerDocument| {
+                if let Some(instrument) = document.instruments.get_mut(at) {
+                    instrument.drums = !instrument.drums;
+                }
+            })?,
             REGION_NEXT => self.region = next_of(region, regions),
             REGION_ADD => {
-                host.document
-                    .stage(move |document: &mut MidiSamplerDocument| {
-                        if let Some(instrument) = document.instruments.get_mut(at) {
-                            instrument.regions.push(new_region());
-                        }
-                    })?;
+                host.document.stage(move |document: &mut MidiSamplerDocument| {
+                    if let Some(instrument) = document.instruments.get_mut(at) {
+                        instrument.regions.push(new_region());
+                    }
+                })?;
                 self.region = regions;
             }
             REGION_REMOVE if region < regions => {
-                host.document
-                    .stage(move |document: &mut MidiSamplerDocument| {
-                        if let Some(instrument) = document.instruments.get_mut(at) {
-                            instrument.regions.remove(region);
-                        }
-                    })?;
+                host.document.stage(move |document: &mut MidiSamplerDocument| {
+                    if let Some(instrument) = document.instruments.get_mut(at) {
+                        instrument.regions.remove(region);
+                    }
+                })?;
             }
             _ => return Ok(false),
         }
@@ -292,11 +262,7 @@ fn on_instrument(at: usize, edit: impl FnOnce(&mut MidiInstrument) + 'static) ->
     }))
 }
 
-fn on_region(
-    at: usize,
-    region: usize,
-    edit: impl FnOnce(&mut MidiRegion) + 'static,
-) -> Option<Edit> {
+fn on_region(at: usize, region: usize, edit: impl FnOnce(&mut MidiRegion) + 'static) -> Option<Edit> {
     on_instrument(at, move |instrument| {
         if let Some(region) = instrument.regions.get_mut(region) {
             edit(region);
@@ -305,12 +271,7 @@ fn on_region(
 }
 
 /// What typing `text` into the field `id` does to the document.
-pub(super) fn parse_edit(
-    id: &str,
-    text: &str,
-    at: usize,
-    region: usize,
-) -> Result<Option<Edit>, String> {
+pub(super) fn parse_edit(id: &str, text: &str, at: usize, region: usize) -> Result<Option<Edit>, String> {
     let owned = text.trim().to_owned();
     Ok(match id {
         NAME => Some(Box::new(move |document| document.name = owned)),
@@ -328,21 +289,15 @@ pub(super) fn parse_edit(
         }
         VOICES => {
             let voices = number(text)?;
-            Some(Box::new(move |document| {
-                document.sampler.max_voices = voices
-            }))
+            Some(Box::new(move |document| document.sampler.max_voices = voices))
         }
         DRUM_CHANNELS => {
             let channels = parse_channels(text)?;
-            Some(Box::new(move |document| {
-                document.sampler.drum_channels = channels
-            }))
+            Some(Box::new(move |document| document.sampler.drum_channels = channels))
         }
         DEVICE_ID => {
             let device = number(text)?;
-            Some(Box::new(move |document| {
-                document.sampler.device_id = device
-            }))
+            Some(Box::new(move |document| document.sampler.device_id = device))
         }
         INSTRUMENT_NAME => on_instrument(at, move |one| one.name = owned),
         INSTRUMENT_BANK => {

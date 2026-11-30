@@ -12,24 +12,19 @@ mod scripts;
 mod snapshot;
 
 pub(crate) use assets::{
-    asset_by_id, asset_by_path, asset_folder_path, asset_folder_path_allow_root,
-    asset_preview_dimensions, read_editor_import_manifest,
+    asset_by_id, asset_by_path, asset_folder_path, asset_folder_path_allow_root, asset_preview_dimensions,
+    read_editor_import_manifest,
 };
 pub use commands::command_response;
 pub use navigation::{NavBakeRequest, nav_bake_message, nav_bake_report_value, nav_bake_request};
 pub(crate) use runtime::render_frame_value;
 pub(crate) use scripts::{
-    parse_script_change_policy, script_change_policy_label, script_reload_result_value,
-    script_reload_state_label,
+    parse_script_change_policy, script_change_policy_label, script_reload_result_value, script_reload_state_label,
 };
-pub(crate) use snapshot::{
-    asset_value, console_entry_value, snapshot_value, world_node_value_with_children,
-};
+pub(crate) use snapshot::{asset_value, console_entry_value, snapshot_value, world_node_value_with_children};
 
 use crate::{
-    recent::{
-        LauncherProjectResult, LauncherServiceError, RecentProjectEntry, RecentProjectStatus,
-    },
+    recent::{LauncherProjectResult, LauncherServiceError, RecentProjectEntry, RecentProjectStatus},
     session::EditorJobSnapshot,
     state::EditorPanelSnapshot,
 };
@@ -43,17 +38,10 @@ pub(crate) fn node_file_to_host_value(node_file: &acacia_node::NodeFile) -> Edit
     }
 }
 
-pub(crate) fn launcher_error_response(
-    prefix: &str,
-    err: LauncherServiceError,
-) -> EditorHostResponse {
+pub(crate) fn launcher_error_response(prefix: &str, err: LauncherServiceError) -> EditorHostResponse {
     let kind = match err {
-        LauncherServiceError::EmptyPath | LauncherServiceError::InvalidPath(_) => {
-            EditorHostErrorKind::Validation
-        }
-        LauncherServiceError::Project(_) | LauncherServiceError::Manifest(_) => {
-            EditorHostErrorKind::Project
-        }
+        LauncherServiceError::EmptyPath | LauncherServiceError::InvalidPath(_) => EditorHostErrorKind::Validation,
+        LauncherServiceError::Project(_) | LauncherServiceError::Manifest(_) => EditorHostErrorKind::Project,
         LauncherServiceError::Io(_) => EditorHostErrorKind::Io,
     };
     EditorHostResponse::error(kind, format!("{prefix}: {err}"))
@@ -67,10 +55,7 @@ pub(crate) fn nullable_string_response(value: String) -> EditorHostResponse {
     }
 }
 
-pub(crate) fn session_value(
-    snapshot: &EditorPanelSnapshot,
-    play_mode_state: &str,
-) -> EditorHostValue {
+pub(crate) fn session_value(snapshot: &EditorPanelSnapshot, play_mode_state: &str) -> EditorHostValue {
     object([
         ("projectPath", snapshot.project_path.clone().into()),
         ("projectName", snapshot.project_name.clone().into()),
@@ -80,22 +65,11 @@ pub(crate) fn session_value(
     ])
 }
 
-pub(crate) fn asset_refresh_outcome_value(
-    outcome: crate::project::ProjectAssetRefreshOutcome,
-) -> EditorHostValue {
+pub(crate) fn asset_refresh_outcome_value(outcome: crate::project::ProjectAssetRefreshOutcome) -> EditorHostValue {
     object([
-        (
-            "assetCount",
-            EditorHostValue::I64(outcome.asset_count as i64),
-        ),
-        (
-            "staleCount",
-            EditorHostValue::I64(outcome.stale_count as i64),
-        ),
-        (
-            "importedCount",
-            EditorHostValue::I64(outcome.imported_count as i64),
-        ),
+        ("assetCount", EditorHostValue::I64(outcome.asset_count as i64)),
+        ("staleCount", EditorHostValue::I64(outcome.stale_count as i64)),
+        ("importedCount", EditorHostValue::I64(outcome.imported_count as i64)),
     ])
 }
 
@@ -113,10 +87,7 @@ pub(crate) fn console_command_value(
     ])
 }
 
-pub(crate) fn console_command_result_value(
-    success: bool,
-    message: impl Into<String>,
-) -> EditorHostValue {
+pub(crate) fn console_command_result_value(success: bool, message: impl Into<String>) -> EditorHostValue {
     let message = message.into();
     object([("success", success.into()), ("message", message.into())])
 }
@@ -130,9 +101,7 @@ pub(crate) fn console_level_rank(level: &str) -> Option<u8> {
     }
 }
 
-pub(crate) fn importer_descriptor_value(
-    descriptor: acacia_import::ImporterMetadata,
-) -> EditorHostValue {
+pub(crate) fn importer_descriptor_value(descriptor: acacia_import::ImporterMetadata) -> EditorHostValue {
     let stage = match descriptor.stage {
         acacia_asset::ImportStage::Source => "source",
         acacia_asset::ImportStage::Aggregate => "aggregate",
@@ -143,13 +112,7 @@ pub(crate) fn importer_descriptor_value(
         ("package", descriptor.package.into()),
         (
             "extensions",
-            EditorHostValue::List(
-                descriptor
-                    .extensions
-                    .into_iter()
-                    .map(EditorHostValue::String)
-                    .collect(),
-            ),
+            EditorHostValue::List(descriptor.extensions.into_iter().map(EditorHostValue::String).collect()),
         ),
         ("stage", stage.into()),
     ])
@@ -177,9 +140,7 @@ pub(crate) fn launcher_project_status_value(
 ) -> EditorHostValue {
     let (kind, message) = match status {
         RecentProjectStatus::Valid => ("Valid", "Project is valid."),
-        RecentProjectStatus::DirectoryMissing => {
-            ("DirectoryMissing", "Project directory is missing.")
-        }
+        RecentProjectStatus::DirectoryMissing => ("DirectoryMissing", "Project directory is missing."),
         RecentProjectStatus::ManifestMissing => ("ManifestMissing", "Project manifest is missing."),
         RecentProjectStatus::ManifestInvalid => ("ManifestInvalid", "Project manifest is invalid."),
     };
@@ -213,13 +174,7 @@ pub(crate) fn launcher_project_result_value(result: LauncherProjectResult) -> Ed
         ),
         (
             "recentProjects",
-            EditorHostValue::List(
-                result
-                    .recent_projects
-                    .into_iter()
-                    .map(recent_project_value)
-                    .collect(),
-            ),
+            EditorHostValue::List(result.recent_projects.into_iter().map(recent_project_value).collect()),
         ),
         ("message", result.message.into()),
     ])
@@ -241,9 +196,7 @@ pub(crate) fn job_value(job: EditorJobSnapshot) -> EditorHostValue {
     )
 }
 
-pub fn object(
-    entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>,
-) -> EditorHostValue {
+pub fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) -> EditorHostValue {
     EditorHostValue::Object(
         entries
             .into_iter()

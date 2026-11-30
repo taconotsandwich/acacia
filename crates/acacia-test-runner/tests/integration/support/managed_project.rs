@@ -23,13 +23,7 @@ pub fn discover(runner: &TestRunner, project: &Path) {
     );
 }
 
-pub fn run_cases(
-    runner: &TestRunner,
-    project: &Path,
-    host: TestHost,
-    runtime: TestRuntime,
-    target: TestTarget,
-) {
+pub fn run_cases(runner: &TestRunner, project: &Path, host: TestHost, runtime: TestRuntime, target: TestTarget) {
     let mut request = TestRunRequest::new(project);
     request.host = Some(host);
     request.runtime = runtime;
@@ -38,10 +32,7 @@ pub fn run_cases(
     let report = runner
         .run(&request, |event| {
             if let TestEvent::Finished { result } = event {
-                eprintln!(
-                    "{}: {:?} {:?}",
-                    result.descriptor.name, result.status, result.failures
-                );
+                eprintln!("{}: {:?} {:?}", result.descriptor.name, result.status, result.failures);
             }
         })
         .expect("execute authored managed cases");
@@ -52,16 +43,12 @@ pub fn run_cases(
         .find(|result| result.descriptor.name == "RunsAgainstGameplay")
         .unwrap();
     assert!(passing.passed(), "passing case: {passing:#?}");
-    assert!(
-        passing.frames >= 6,
-        "real async hooks and body should advance frames"
-    );
+    assert!(passing.frames >= 6, "real async hooks and body should advance frames");
     assert!(
         passing
             .observations
             .iter()
-            .any(|item| item.name == "gameplay_updates"
-                && item.value.as_u64().is_some_and(|value| value >= 3))
+            .any(|item| item.name == "gameplay_updates" && item.value.as_u64().is_some_and(|value| value >= 3))
     );
     assert!(
         passing
@@ -73,17 +60,14 @@ pub fn run_cases(
         passing
             .observations
             .iter()
-            .any(|item| item.name == "gameplay_events"
-                && item.value.as_u64().is_some_and(|count| count >= 2))
+            .any(|item| item.name == "gameplay_events" && item.value.as_u64().is_some_and(|count| count >= 2))
     );
     let recording_path = passing
         .artifacts
         .iter()
         .find(|path| path.ends_with("input.json"))
         .unwrap();
-    let recording =
-        acacia_test::InputRecording::from_json(&std::fs::read_to_string(recording_path).unwrap())
-            .unwrap();
+    let recording = acacia_test::InputRecording::from_json(&std::fs::read_to_string(recording_path).unwrap()).unwrap();
     assert_eq!(recording.duration_frames, 2);
     assert_eq!(recording.commands.len(), 2);
     assert_eq!(recording.frame_delta_secs, 1.0 / 60.0);
@@ -96,22 +80,15 @@ pub fn run_cases(
         .run(&compare, |_| {})
         .expect("compare authored selected-state snapshots");
     assert_eq!(compared.results.len(), 1);
-    assert!(
-        compared.results[0].passed(),
-        "snapshot comparison: {compared:#?}"
-    );
+    assert!(compared.results[0].passed(), "snapshot comparison: {compared:#?}");
     for name in ["node-map.actual.json", "node-typed.actual.json"] {
         let path = compared.results[0]
             .artifacts
             .iter()
             .find(|path| path.ends_with(name))
             .unwrap();
-        let state: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        assert_eq!(
-            state,
-            serde_json::json!({"Name": "Prepared", "Alive": true})
-        );
+        let state: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        assert_eq!(state, serde_json::json!({"Name": "Prepared", "Alive": true}));
     }
     let failing = report
         .results
@@ -123,11 +100,7 @@ pub fn run_cases(
     assert_eq!(failing.failures[0].kind, FailureKind::Assertion);
     assert!(failing.failures[0].frame.is_some_and(|frame| frame > 0));
     assert!(failing.failures[0].fixed_tick.is_some_and(|tick| tick > 0));
-    assert!(
-        failing.failures[0]
-            .message
-            .contains("after a real engine frame")
-    );
+    assert!(failing.failures[0].message.contains("after a real engine frame"));
     for result in &report.results {
         assert!(
             result
@@ -147,10 +120,7 @@ pub fn run_cases(
 pub fn create_project(project: &Path) {
     let files = [
         ("Cargo.toml", include_str!("../managed_project/Cargo.toml")),
-        (
-            "acacia.toml",
-            include_str!("../managed_project/acacia.toml"),
-        ),
+        ("acacia.toml", include_str!("../managed_project/acacia.toml")),
         (
             "assets/worlds/counter.acacia",
             include_str!("../managed_project/counter.acacia"),

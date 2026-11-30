@@ -12,14 +12,8 @@ fn every_node_kind_compiles_and_decodes_together() {
     let (builder, _) = every_kind_graph();
     let decoded = compile_decode(&builder.graph);
     assert_eq!(decoded.nodes.len(), 17);
-    assert!(matches!(
-        &decoded.nodes[0],
-        AnimationNodeDescriptor::Clip { .. }
-    ));
-    assert!(matches!(
-        &decoded.nodes[1],
-        AnimationNodeDescriptor::Blend { .. }
-    ));
+    assert!(matches!(&decoded.nodes[0], AnimationNodeDescriptor::Clip { .. }));
+    assert!(matches!(&decoded.nodes[1], AnimationNodeDescriptor::Blend { .. }));
     assert!(matches!(
         &decoded.nodes[2],
         AnimationNodeDescriptor::BlendSpace1D { .. }
@@ -32,46 +26,22 @@ fn every_node_kind_compiles_and_decodes_together() {
         &decoded.nodes[4],
         AnimationNodeDescriptor::AdditiveBlend { .. }
     ));
-    assert!(matches!(
-        &decoded.nodes[5],
-        AnimationNodeDescriptor::LayerBlend { .. }
-    ));
+    assert!(matches!(&decoded.nodes[5], AnimationNodeDescriptor::LayerBlend { .. }));
     assert!(matches!(
         &decoded.nodes[6],
         AnimationNodeDescriptor::PlaybackChannel { .. }
     ));
-    assert!(matches!(
-        &decoded.nodes[7],
-        AnimationNodeDescriptor::Select { .. }
-    ));
-    assert!(matches!(
-        &decoded.nodes[8],
-        AnimationNodeDescriptor::Mirror { .. }
-    ));
-    assert!(matches!(
-        &decoded.nodes[9],
-        AnimationNodeDescriptor::Inertialize { .. }
-    ));
-    assert!(matches!(
-        &decoded.nodes[10],
-        AnimationNodeDescriptor::IKTwoBone { .. }
-    ));
-    assert!(matches!(
-        &decoded.nodes[11],
-        AnimationNodeDescriptor::IKChain { .. }
-    ));
-    assert!(matches!(
-        &decoded.nodes[12],
-        AnimationNodeDescriptor::LookAt { .. }
-    ));
+    assert!(matches!(&decoded.nodes[7], AnimationNodeDescriptor::Select { .. }));
+    assert!(matches!(&decoded.nodes[8], AnimationNodeDescriptor::Mirror { .. }));
+    assert!(matches!(&decoded.nodes[9], AnimationNodeDescriptor::Inertialize { .. }));
+    assert!(matches!(&decoded.nodes[10], AnimationNodeDescriptor::IKTwoBone { .. }));
+    assert!(matches!(&decoded.nodes[11], AnimationNodeDescriptor::IKChain { .. }));
+    assert!(matches!(&decoded.nodes[12], AnimationNodeDescriptor::LookAt { .. }));
     assert!(matches!(
         &decoded.nodes[13],
         AnimationNodeDescriptor::FootPlacement { .. }
     ));
-    assert!(matches!(
-        &decoded.nodes[14],
-        AnimationNodeDescriptor::FullBodyIK { .. }
-    ));
+    assert!(matches!(&decoded.nodes[14], AnimationNodeDescriptor::FullBodyIK { .. }));
     assert!(matches!(
         &decoded.nodes[15],
         AnimationNodeDescriptor::MotionMatch { .. }
@@ -104,10 +74,7 @@ fn dependencies_include_skeleton_and_every_referenced_clip() {
     let (builder, assets) = every_kind_graph();
     let output = compile(&builder.graph).expect("compile graph");
     for asset in assets {
-        assert!(
-            output.dependencies.contains(&asset),
-            "missing dependency {asset}"
-        );
+        assert!(output.dependencies.contains(&asset), "missing dependency {asset}");
     }
 }
 
@@ -121,11 +88,7 @@ fn every_kind_graph() -> (GraphBuilder, Vec<AssetId>) {
     let mut builder = GraphBuilder::new(skeleton);
     let float = builder.variable("float", Keys::TYPE_FLOAT, Some(GraphValue::F64(0.5)));
     let int = builder.variable("int", Keys::TYPE_INT, Some(GraphValue::I64(0)));
-    let vec3 = builder.variable(
-        "vec3",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([0.0, 1.0, 0.0])),
-    );
+    let vec3 = builder.variable("vec3", Keys::TYPE_VEC3, Some(GraphValue::Vec3([0.0, 1.0, 0.0])));
     builder.variable("bool", Keys::TYPE_BOOL, Some(GraphValue::Bool(false)));
     builder.variable("trigger", Keys::TYPE_TRIGGER, None);
 
@@ -183,12 +146,7 @@ fn every_kind_graph() -> (GraphBuilder, Vec<AssetId>) {
         props([(Keys::PROPERTY_ALPHA_PARAM, variable_value(float))]),
     );
     builder.connect(&blend, &additive, Keys::PORT_ADDITIVE_BLEND_BASE, None);
-    builder.connect(
-        &blend_1d,
-        &additive,
-        Keys::PORT_ADDITIVE_BLEND_ADDITIVE,
-        None,
-    );
+    builder.connect(&blend_1d, &additive, Keys::PORT_ADDITIVE_BLEND_ADDITIVE, None);
     let layer = builder.node(
         Keys::NODE_LAYER_BLEND,
         Some(Keys::PORT_LAYER_BLEND_POSE),
@@ -212,12 +170,7 @@ fn every_kind_graph() -> (GraphBuilder, Vec<AssetId>) {
             ])]),
         )]),
     );
-    builder.connect(
-        &play,
-        &channel,
-        Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE,
-        Some(0),
-    );
+    builder.connect(&play, &channel, Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE, Some(0));
     let select = builder.node(
         Keys::NODE_SELECT,
         Some(Keys::PORT_SELECT_POSE),
@@ -286,19 +239,11 @@ fn every_kind_graph() -> (GraphBuilder, Vec<AssetId>) {
             (Keys::PROPERTY_RIGHT_FOOT_BONE, GraphValue::U64(7)),
             (
                 Keys::PROPERTY_LEFT_IK_CHAIN,
-                list(vec![
-                    GraphValue::U64(2),
-                    GraphValue::U64(3),
-                    GraphValue::U64(4),
-                ]),
+                list(vec![GraphValue::U64(2), GraphValue::U64(3), GraphValue::U64(4)]),
             ),
             (
                 Keys::PROPERTY_RIGHT_IK_CHAIN,
-                list(vec![
-                    GraphValue::U64(5),
-                    GraphValue::U64(6),
-                    GraphValue::U64(7),
-                ]),
+                list(vec![GraphValue::U64(5), GraphValue::U64(6), GraphValue::U64(7)]),
             ),
             (Keys::PROPERTY_HIP_BONE, GraphValue::U64(1)),
         ]),
@@ -322,23 +267,13 @@ fn every_kind_graph() -> (GraphBuilder, Vec<AssetId>) {
         Keys::NODE_MONTAGE_SLOT,
         Some(Keys::PORT_MONTAGE_SLOT_POSE),
         &[(Keys::PORT_MONTAGE_SLOT_SOURCE, PortCapacity::Single)],
-        props([(
-            Keys::PROPERTY_SLOT_NAME,
-            GraphValue::String("Default".to_string()),
-        )]),
+        props([(Keys::PROPERTY_SLOT_NAME, GraphValue::String("Default".to_string()))]),
     );
     builder.connect(&full_body, &montage, Keys::PORT_MONTAGE_SLOT_SOURCE, None);
     builder.output(&montage);
     (
         builder,
-        vec![
-            skeleton,
-            clip,
-            blend_1d_clip,
-            blend_2d_clip,
-            mirror_map,
-            database,
-        ],
+        vec![skeleton, clip, blend_1d_clip, blend_2d_clip, mirror_map, database],
     )
 }
 
@@ -350,12 +285,7 @@ fn single_input_node(
     properties: acacia_graph::PropertyMap,
     source: &NodeHandle,
 ) -> NodeHandle {
-    let node = builder.node(
-        kind,
-        Some(output),
-        &[(input, PortCapacity::Single)],
-        properties,
-    );
+    let node = builder.node(kind, Some(output), &[(input, PortCapacity::Single)], properties);
     builder.connect(source, &node, input, None);
     node
 }

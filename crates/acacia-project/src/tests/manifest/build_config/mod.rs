@@ -139,9 +139,7 @@ fn host_rejects_invalid_profile_names() {
 
 #[test]
 fn host_default_must_name_a_declared_profile() {
-    let error = parse_host("default = \"missing\"\n")
-        .unwrap_err()
-        .to_string();
+    let error = parse_host("default = \"missing\"\n").unwrap_err().to_string();
     assert!(
         error.contains("default host profile 'missing' is not declared"),
         "{error}"
@@ -204,10 +202,7 @@ fn cargo_profile_fields_are_rejected_in_acacia_manifest() {
         "panic = 'abort'",
         "codegen_units = 1",
     ] {
-        assert!(
-            parse_release(field).is_err(),
-            "{field} belongs in Cargo.toml"
-        );
+        assert!(parse_release(field).is_err(), "{field} belongs in Cargo.toml");
     }
 }
 

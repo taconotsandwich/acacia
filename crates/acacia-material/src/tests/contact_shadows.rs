@@ -30,14 +30,7 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
         .world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(AssetId::new(), &bytes);
-    assert_eq!(
-        profile
-            .get()
-            .unwrap()
-            .get::<ContactShadowOverride>()
-            .unwrap(),
-        &values
-    );
+    assert_eq!(profile.get().unwrap().get::<ContactShadowOverride>().unwrap(), &values);
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -50,8 +43,7 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
             ..Default::default()
         },
     );
-    app.world
-        .add_component(entity, GlobalTransform3D::identity());
+    app.world.add_component(entity, GlobalTransform3D::identity());
     let base = ContactShadowConfig {
         steps: 33,
         half_resolution: false,
@@ -124,8 +116,5 @@ fn inherited_contact_parameters_keep_the_renderer_value() {
 fn contact_backside_flag_reuses_the_existing_uniform_layout() {
     assert_eq!(std::mem::size_of::<super::ContactParams>(), 160);
     assert_eq!(std::mem::offset_of!(super::ContactParams, padding), 20);
-    assert_eq!(
-        std::mem::offset_of!(super::ContactParams, light_indices),
-        32
-    );
+    assert_eq!(std::mem::offset_of!(super::ContactParams, light_indices), 32);
 }

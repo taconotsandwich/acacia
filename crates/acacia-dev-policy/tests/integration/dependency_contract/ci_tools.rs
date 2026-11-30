@@ -63,9 +63,7 @@ fn ci_tools_do_not_link_engine_crates() {
         let offenders = tree
             .lines()
             .filter_map(|line| line.split_whitespace().next())
-            .filter(|name| {
-                members.contains(name) && !TOOLS.contains(name) && !UTILITIES.contains(name)
-            })
+            .filter(|name| members.contains(name) && !TOOLS.contains(name) && !UTILITIES.contains(name))
             .collect::<BTreeSet<_>>();
         assert!(
             offenders.is_empty(),
@@ -75,11 +73,7 @@ fn ci_tools_do_not_link_engine_crates() {
     // Utilities may depend only on this utility set. The existing process
     // supervisor uses file-lock; every other utility is a workspace leaf.
     for utility in UTILITIES {
-        let package = workspace
-            .packages
-            .iter()
-            .find(|p| p.name == utility)
-            .unwrap();
+        let package = workspace.packages.iter().find(|p| p.name == utility).unwrap();
         let offenders = package
             .dependencies
             .iter()

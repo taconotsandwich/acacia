@@ -2,15 +2,7 @@ use super::*;
 
 /// Four-second loops, one per state, each at its own height.
 fn loops<const N: usize>(server: &mut AssetServer) -> [AssetId; N] {
-    std::array::from_fn(|index| {
-        ramp(
-            server,
-            AssetId::NIL,
-            4.0,
-            LoopMode::Loop,
-            (index + 1) as f32,
-        )
-    })
+    std::array::from_fn(|index| ramp(server, AssetId::NIL, 4.0, LoopMode::Loop, (index + 1) as f32))
 }
 
 /// `a` blends into `b` over half a second after four steps.
@@ -19,11 +11,7 @@ fn blending() -> (Player, [AssetId; 2]) {
     let [a, b] = loops(&mut server);
     let graph = compile(
         Vec::new(),
-        vec![
-            clip(1, a),
-            clip(2, b),
-            channel(3, vec![state("a", 1), state("b", 2)]),
-        ],
+        vec![clip(1, a), clip(2, b), channel(3, vec![state("a", 1), state("b", 2)])],
         3,
     );
     let mut player = Player::new(server, graph);
@@ -122,11 +110,7 @@ fn a_second_interruption_starts_from_the_pose_shown() {
 fn again(duration: f32) -> (Player, AssetId) {
     let mut server = clip_server();
     let [a] = loops(&mut server);
-    let graph = compile(
-        Vec::new(),
-        vec![clip(1, a), channel(2, vec![state("a", 1)])],
-        2,
-    );
+    let graph = compile(Vec::new(), vec![clip(1, a), channel(2, vec![state("a", 1)])], 2);
     let mut player = Player::new(server, graph);
     player.steps(4);
     player.play(2, 0, duration);
@@ -152,10 +136,7 @@ fn a_blended_self_transition_restarts_from_the_pose_it_leaves() {
     for frame in 2..=4 {
         let shown = player.step();
         let alpha = frame as f32 * 0.25;
-        close(
-            shown.translation.x,
-            0.625 + (frame as f32 * DT - 0.625) * alpha,
-        );
+        close(shown.translation.x, 0.625 + (frame as f32 * DT - 0.625) * alpha);
     }
     assert!(player.frozen("a").is_none());
     close(player.step().translation.x, 5.0 * DT);

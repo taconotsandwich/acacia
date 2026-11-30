@@ -32,9 +32,8 @@ impl QueuedRequest {
         {
             return;
         }
-        let response =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler(&self.line)))
-                .unwrap_or_else(|_| protocol::session_error_json("live editor request panicked"));
+        let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler(&self.line)))
+            .unwrap_or_else(|_| protocol::session_error_json("live editor request panicked"));
         let _ = self.reply.send(response);
     }
 }
@@ -85,8 +84,7 @@ pub fn dispatch_request(
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             let started =
-                state.compare_exchange(PENDING, CANCELLED, Ordering::SeqCst, Ordering::SeqCst)
-                    == Err(RUNNING);
+                state.compare_exchange(PENDING, CANCELLED, Ordering::SeqCst, Ordering::SeqCst) == Err(RUNNING);
             return protocol::session_error_json(if started {
                 "editor request started but did not respond in time; its outcome is unknown"
             } else {

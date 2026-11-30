@@ -37,9 +37,7 @@ pub unsafe extern "C" fn acacia_audio_clip_buffered(
         || usize::from(channels) > acacia_audio_core::MAX_AUDIO_CHANNELS
         || !len.is_multiple_of(u32::from(channels))
     {
-        return value::invalid(
-            "buffered audio requires a positive sample rate, 1..=64 channels, and whole frames",
-        );
+        return value::invalid("buffered audio requires a positive sample rate, 1..=64 channels, and whole frames");
     }
     // SAFETY: the caller passes `samples` as `len` readable floats, or a zero
     // length.
@@ -80,9 +78,7 @@ pub extern "C" fn acacia_audio_clip_generated(
         Err(error) => return error,
     };
     if !hz.is_finite() || hz < 0.0 || !seconds.is_finite() || seconds < 0.0 {
-        return value::invalid(
-            "generated audio frequency and duration must be finite and nonnegative",
-        );
+        return value::invalid("generated audio frequency and duration must be finite and nonnegative");
     }
     if sample_rate == 0 || sample_rate > i32::MAX as u32 {
         return value::invalid("generated audio sample rate must fit a positive signed integer");
@@ -109,11 +105,7 @@ pub(super) fn resolve_waveform(waveform: u8) -> Result<Waveform, StatusCode> {
 
 /// Publishes `clip` as an owned asset into outputs the exported caller has
 /// already checked.
-pub(super) fn publish_audio_clip(
-    clip: AudioClip,
-    out_id: IdOut<'_>,
-    out_handle: Out<'_, u64>,
-) -> StatusCode {
+pub(super) fn publish_audio_clip(clip: AudioClip, out_id: IdOut<'_>, out_handle: Out<'_, u64>) -> StatusCode {
     let id = AssetId::new();
     let handle = Handle::new(id);
     handle.set_loading();

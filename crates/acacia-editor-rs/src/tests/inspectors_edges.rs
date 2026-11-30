@@ -1,12 +1,8 @@
 use crate::native::{HostRequest, PresentationOperation};
 use crate::ui::{
-    UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError,
-    UiSliceRef,
+    UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiSliceRef,
 };
-use crate::{
-    ComponentEditor, EditorPluginSession, InspectorGui, UiPresentation, Value, component_editor,
-    json,
-};
+use crate::{ComponentEditor, EditorPluginSession, InspectorGui, UiPresentation, Value, component_editor, json};
 use std::cell::{Cell, RefCell};
 
 thread_local! {
@@ -42,9 +38,7 @@ impl ComponentEditor for Retiring {
 #[acacia_script_rs::editor::menu_item("Tests/Inspector Presentation")]
 fn remember_presentation() {
     KEPT.with(|kept| {
-        PRESENTATION.with(|held| {
-            *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap())
-        })
+        PRESENTATION.with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap()))
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Inspector Remounted")]
@@ -95,9 +89,7 @@ fn retiring_an_inspector_drops_actions_after_disable_failure_and_rejects_old_can
     });
     let section = json!({"id":"section", "node":"node", "componentType":"tests.retiring"});
     session.call("inspectorShow", &json!([section])).unwrap();
-    session
-        .call("inspectorPresent", &json!({"section":1}))
-        .unwrap();
+    session.call("inspectorPresent", &json!({"section":1})).unwrap();
     assert_eq!(
         session
             .call(
@@ -110,17 +102,13 @@ fn retiring_an_inspector_drops_actions_after_disable_failure_and_rejects_old_can
     session
         .call("command", &json!("menu:Tests/Inspector Presentation"))
         .unwrap();
-    session
-        .call("inspectorPresent", &json!({"section":2}))
-        .unwrap();
+    session.call("inspectorPresent", &json!({"section":2})).unwrap();
     session
         .call("command", &json!("menu:Tests/Inspector Remounted"))
         .unwrap();
     session.call("inspectorShow", &json!([])).unwrap();
     assert_eq!(DROPS.with(Cell::get), 1);
-    session
-        .call("command", &json!("menu:Tests/Inspector Retired"))
-        .unwrap();
+    session.call("command", &json!("menu:Tests/Inspector Retired")).unwrap();
     assert_eq!(
         session.call("inspectorFailures", &Value::Null).unwrap(),
         json!(["fixture disable failed"])

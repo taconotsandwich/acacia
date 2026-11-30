@@ -8,9 +8,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
 use acacia_editor::package::PreviewMarkers;
 use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
-use acacia_editor_host::world_view::view_3d::{
-    EditorFrame3d, ViewPose, WorldView3d, WorldView3dProvider,
-};
+use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d, WorldView3dProvider};
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_post::CameraEffectAvailability;
 use acacia_render::CameraClearMode;
@@ -20,10 +18,7 @@ use glam::{Mat4, Vec3};
 
 use super::camera_effects::FollowedCameraEffects;
 use super::guides::GuideView;
-use super::{
-    EditorOverlays3D, camera, camera_effects, gizmo, grid, guides, picking, preview_markers,
-    runtime_camera,
-};
+use super::{EditorOverlays3D, camera, camera_effects, gizmo, grid, guides, picking, preview_markers, runtime_camera};
 
 struct Editor3dView {
     camera: Entity,
@@ -31,12 +26,7 @@ struct Editor3dView {
     followed: Option<FollowedCameraEffects>,
 }
 
-fn create(
-    app: &mut acacia_app::App,
-    camera: Entity,
-    pose: ViewPose,
-    clear_color: [f32; 4],
-) -> Box<dyn WorldView3d> {
+fn create(app: &mut acacia_app::App, camera: Entity, pose: ViewPose, clear_color: [f32; 4]) -> Box<dyn WorldView3d> {
     // RenderPlugin3D registers Camera3D; the registration is idempotent.
     app.world.register_component::<Camera3D>("Camera3D");
     app.world.add_component(
@@ -56,10 +46,8 @@ fn create(
         grid: grid::spawn_editor_grid(app),
     };
     app.world.insert_resource(overlays);
-    app.world.insert_resource(CameraEffectAvailability {
-        camera,
-        enabled: false,
-    });
+    app.world
+        .insert_resource(CameraEffectAvailability { camera, enabled: false });
     let view = Editor3dView {
         camera,
         overlays,
@@ -73,12 +61,7 @@ impl Editor3dView {
     /// Show the grid or hide it; the gizmo shows only once placed.
     fn show_overlays(&self, world: &mut World, grid: bool) {
         world.set_component_enabled::<MeshRenderer3D>(self.overlays.grid, grid);
-        for entity in self
-            .overlays
-            .gizmo_axes
-            .into_iter()
-            .chain(self.overlays.gizmo_tips)
-        {
+        for entity in self.overlays.gizmo_axes.into_iter().chain(self.overlays.gizmo_tips) {
             world.set_component_enabled::<MeshRenderer3D>(entity, false);
         }
     }
@@ -106,9 +89,7 @@ fn editor_exposure(frame: EditorFrame3d) -> ExposureSettings {
 /// The skybox loader builds the sky during the tick, so this follows the
 /// sky the last tick built.
 fn editor_clear_mode(world: &World, frame: EditorFrame3d) -> CameraClearMode {
-    let sky = world
-        .get_resource::<Skybox>()
-        .is_some_and(|skybox| skybox.enabled);
+    let sky = world.get_resource::<Skybox>().is_some_and(|skybox| skybox.enabled);
     if sky && !frame.view_2d_active {
         CameraClearMode::Sky
     } else {
@@ -160,12 +141,7 @@ impl WorldView3d for Editor3dView {
     }
 
     fn place_gizmo(&self, world: &mut World, placement: Option<(Vec3, f32)>) {
-        gizmo::place(
-            world,
-            self.overlays.gizmo_axes,
-            self.overlays.gizmo_tips,
-            placement,
-        );
+        gizmo::place(world, self.overlays.gizmo_axes, self.overlays.gizmo_tips, placement);
     }
 
     fn pick_ray(&self, world: &World, origin: Vec3, direction: Vec3) -> Option<(f32, Entity)> {
@@ -175,15 +151,11 @@ impl WorldView3d for Editor3dView {
     fn mesh_bounds(&self, world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
         let filter = world.get_component::<MeshFilter3D>(entity)?;
         let mesh = filter.mesh.get()?;
-        Some((
-            Vec3::from_array(mesh.bounds.min),
-            Vec3::from_array(mesh.bounds.max),
-        ))
+        Some((Vec3::from_array(mesh.bounds.min), Vec3::from_array(mesh.bounds.max)))
     }
 
     fn draws_entity(&self, world: &World, entity: Entity) -> bool {
-        world.get_component::<MeshFilter3D>(entity).is_some()
-            || world.get_component::<Camera3D>(entity).is_some()
+        world.get_component::<MeshFilter3D>(entity).is_some() || world.get_component::<Camera3D>(entity).is_some()
     }
 
     fn active_camera(&self, world: &World) -> Option<Entity> {
@@ -211,25 +183,15 @@ impl WorldView3d for Editor3dView {
     }
 
     fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Option<(Vec<Vec3>, Vec<u32>)> {
-        let mesh = acacia_mesh::MeshLoader
-            .load(bytes, &mut LoadContext::new(id))
-            .ok()?;
-        Some((
-            mesh.positions.into_iter().map(Vec3::from).collect(),
-            mesh.indices,
-        ))
+        let mesh = acacia_mesh::MeshLoader.load(bytes, &mut LoadContext::new(id)).ok()?;
+        Some((mesh.positions.into_iter().map(Vec3::from).collect(), mesh.indices))
     }
 
     fn clear_hydrated_materials(&self, world: &mut World) {
         acacia_world_hydrate::clear_direct_hydrated_material_assets(world);
     }
 
-    fn hydrate_meshes(
-        &self,
-        world: &mut World,
-        store: &WorldViewImportStore,
-        error: &RefCell<Option<String>>,
-    ) {
+    fn hydrate_meshes(&self, world: &mut World, store: &WorldViewImportStore, error: &RefCell<Option<String>>) {
         acacia_world_hydrate::hydrate_mesh_assets(world, |id| store.read_or_record(id, error));
     }
 
@@ -266,9 +228,7 @@ impl WorldView3d for Editor3dView {
         changed: &HashSet<AssetId>,
         error: &RefCell<Option<String>>,
     ) -> usize {
-        acacia_world_hydrate::rehydrate_mesh_assets(world, changed, |id| {
-            store.read_or_record(id, error)
-        })
+        acacia_world_hydrate::rehydrate_mesh_assets(world, changed, |id| store.read_or_record(id, error))
     }
 
     fn remove_meshes(&self, world: &mut World, removed: &HashSet<AssetId>) -> usize {

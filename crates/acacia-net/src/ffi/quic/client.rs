@@ -11,8 +11,8 @@ use super::super::support::{
     bad_arg, map_net_error, reject_managed_play_service_start, status_invalid, status_ok, with_net,
 };
 use super::{
-    bounded_bytes_from_ffi, certificate_chain_from_ffi, map_quic_config_error,
-    server_name_from_ffi, socket_addr_from_ffi,
+    bounded_bytes_from_ffi, certificate_chain_from_ffi, map_quic_config_error, server_name_from_ffi,
+    socket_addr_from_ffi,
 };
 
 /// Connect with Mozilla WebPKI roots and an explicit TLS DNS name or IP.
@@ -39,11 +39,10 @@ pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
     }
     // SAFETY: C# passes the address and server-name bytes readable during the
     // call.
-    let (addr, server_name) =
-        match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
-            Ok(target) => target,
-            Err(code) => return code,
-        };
+    let (addr, server_name) = match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
+        Ok(target) => target,
+        Err(code) => return code,
+    };
     let trust = match QuicClientTrust::webpki(server_name) {
         Ok(trust) => trust,
         Err(error) => return map_quic_config_error(error),
@@ -83,11 +82,10 @@ pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
     }
     // SAFETY: C# passes the address and server-name bytes readable during the
     // call.
-    let (addr, server_name) =
-        match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
-            Ok(target) => target,
-            Err(code) => return code,
-        };
+    let (addr, server_name) = match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
+        Ok(target) => target,
+        Err(code) => return code,
+    };
     // SAFETY: C# passes the root records and their certificate bytes readable
     // during the call.
     let roots = match unsafe { certificate_chain_from_ffi(roots, root_count) } {
@@ -134,11 +132,10 @@ pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticate
     }
     // SAFETY: C# passes the address and server-name bytes readable during the
     // call.
-    let (addr, server_name) =
-        match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
-            Ok(target) => target,
-            Err(code) => return code,
-        };
+    let (addr, server_name) = match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
+        Ok(target) => target,
+        Err(code) => return code,
+    };
     // SAFETY: C# passes the pinned certificate bytes readable during the call.
     let certificate = match unsafe {
         bounded_bytes_from_ffi(
@@ -211,11 +208,8 @@ fn connect_with_quic_trust(
         return code;
     }
     match with_net(|net| {
-        net.connect_with(
-            addr,
-            TransportConfig::quic_client_authenticated(trust, credentials),
-        )
-        .map_err(map_net_error)
+        net.connect_with(addr, TransportConfig::quic_client_authenticated(trust, credentials))
+            .map_err(map_net_error)
     }) {
         Ok(conn) => {
             out_conn.write(conn.0);

@@ -39,10 +39,7 @@ impl Granulator {
             .map_err(|_| DspSnapshotError::InvalidState)
     }
 
-    pub fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         acacia_audio_effects::dsp::snapshot::write_value((*b"GRAN", self.snapshot()), output)
     }
 

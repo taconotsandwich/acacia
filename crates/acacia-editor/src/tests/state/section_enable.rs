@@ -13,11 +13,9 @@ fn enablement_manifest(components: &[(&str, bool)]) -> DescriptorManifest {
             ComponentClassification::authoring(),
             ComponentDimension::Any,
         );
-        descriptor.fields.push(acacia_api_desc::field_descriptor!(
-            "weight",
-            "Weight",
-            FieldType::F32
-        ));
+        descriptor
+            .fields
+            .push(acacia_api_desc::field_descriptor!("weight", "Weight", FieldType::F32));
         descriptor.enableable = enableable;
         manifest.components.push(descriptor);
     }
@@ -37,9 +35,7 @@ fn component_section_enable_is_undoable_and_hidden_from_fields() {
     );
     state.set_nodes(vec![node]);
     state.select_node(&id);
-    state
-        .set_section_enabled_on_node(&id, "Marker", false)
-        .unwrap();
+    state.set_section_enabled_on_node(&id, "Marker", false).unwrap();
     let snapshot = state.snapshot();
     let section = snapshot
         .inspector_sections
@@ -47,12 +43,7 @@ fn component_section_enable_is_undoable_and_hidden_from_fields() {
         .find(|s| s.component == "Marker")
         .unwrap();
     assert!(!section.enabled);
-    assert!(
-        section
-            .fields
-            .iter()
-            .all(|f| f.name != COMPONENT_METADATA_TABLE)
-    );
+    assert!(section.fields.iter().all(|f| f.name != COMPONENT_METADATA_TABLE));
     let saved = state.to_node_file().unwrap();
     assert!(!component_table_enabled(
         saved.nodes[0].components["Marker"].as_table().unwrap()
@@ -142,23 +133,14 @@ fn only_components_that_declare_enablement_offer_and_take_it() {
     };
     assert!(enableable(&state, "Light"));
     assert!(!enableable(&state, "Filter"));
-    assert!(!enableable(
-        &state,
-        transform_section_title(NodeDimension::D3)
-    ));
+    assert!(!enableable(&state, transform_section_title(NodeDimension::D3)));
 
     let before = state.nodes.clone();
     for enabled in [false, true] {
-        assert!(
-            state
-                .set_section_enabled_on_node(&id, "Filter", enabled)
-                .is_err()
-        );
+        assert!(state.set_section_enabled_on_node(&id, "Filter", enabled).is_err());
         assert_eq!(state.nodes, before);
     }
-    state
-        .set_section_enabled_on_node(&id, "Light", false)
-        .unwrap();
+    state.set_section_enabled_on_node(&id, "Light", false).unwrap();
     assert!(!component_table_enabled(
         state.to_node_file().unwrap().nodes[0].components["Light"]
             .as_table()

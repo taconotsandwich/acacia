@@ -60,8 +60,7 @@ impl Sampler {
     #[cfg(feature = "test-support")]
     pub fn message(&mut self, bytes: &[u8]) {
         if !self.keyed_off {
-            self.decoder
-                .push(bytes, |message| self.engine.message(message));
+            self.decoder.push(bytes, |message| self.engine.message(message));
         }
     }
 
@@ -71,8 +70,7 @@ impl Sampler {
             // File events precede live input on the same sample, so a live
             // controller can override the file's value deterministically.
             if !self.file_ended {
-                self.queue
-                    .dispatch(dsp_sample, |message| self.engine.message(message));
+                self.queue.dispatch(dsp_sample, |message| self.engine.message(message));
             }
         }
         let sample = self.engine.sample(playback_rate);
@@ -93,16 +91,11 @@ impl Sampler {
                 let timed = cursor.timeline.event(due.index).expect("MIDI event");
                 match &timed.event.kind {
                     MidiFileEventKind::Channel(message) => self.engine.message(message.as_bytes()),
-                    MidiFileEventKind::SystemExclusive {
-                        starts_message,
-                        data,
-                    } => {
+                    MidiFileEventKind::SystemExclusive { starts_message, data } => {
                         if *starts_message {
-                            self.decoder
-                                .push(&[0xf0], |message| self.engine.message(message));
+                            self.decoder.push(&[0xf0], |message| self.engine.message(message));
                         }
-                        self.decoder
-                            .push(data, |message| self.engine.message(message));
+                        self.decoder.push(data, |message| self.engine.message(message));
                     }
                     MidiFileEventKind::Meta { .. } => {}
                 }
@@ -138,10 +131,7 @@ impl Sampler {
         Ok(())
     }
 
-    pub fn enqueue(
-        &mut self,
-        packet: queue::Packet,
-    ) -> Result<Option<queue::Packet>, queue::Packet> {
+    pub fn enqueue(&mut self, packet: queue::Packet) -> Result<Option<queue::Packet>, queue::Packet> {
         if self.keyed_off
             || self.file_ended
             || packet.message.as_bytes().len() > self.options.max_message_bytes as usize

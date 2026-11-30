@@ -72,9 +72,7 @@ impl UiPlanarPipelines {
             label: Some("ui_planar_image"),
             package,
         })?;
-        let make = |label, state| {
-            super::create_ui_pipeline(gpu, label, &pipeline_layout, &module, target, state)
-        };
+        let make = |label, state| super::create_ui_pipeline(gpu, label, &pipeline_layout, &module, target, state);
         Ok(Self {
             layout,
             plain: make("ui_planar_image", None)?,
@@ -86,19 +84,11 @@ impl UiPlanarPipelines {
                 "ui_planar_image_depth_always",
                 Some(super::depth_state(depth, api::CompareFunction::Always)),
             )?,
-            stencil: make(
-                "ui_planar_image_stencil",
-                Some(super::stencil::test_state()),
-            )?,
+            stencil: make("ui_planar_image_stencil", Some(super::stencil::test_state()))?,
         })
     }
 
-    pub fn select(
-        &self,
-        depth_test: bool,
-        depth_attachment: bool,
-        stencil: bool,
-    ) -> &api::RenderPipeline {
+    pub fn select(&self, depth_test: bool, depth_attachment: bool, stencil: bool) -> &api::RenderPipeline {
         if stencil {
             &self.stencil
         } else if depth_test {

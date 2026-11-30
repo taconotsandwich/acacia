@@ -18,22 +18,14 @@ fn overlay_records_transform_all_fields() {
     begin_script_overlay();
     let entity = Entity::new(4, 1);
     let t = FfiTransform3D {
-        position: crate::types::FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
+        position: crate::types::FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
         rotation: crate::types::FfiQuat {
             x: 0.0,
             y: 0.0,
             z: 0.0,
             w: 1.0,
         },
-        scale: crate::types::FfiVec3 {
-            x: 5.0,
-            y: 6.0,
-            z: 7.0,
-        },
+        scale: crate::types::FfiVec3 { x: 5.0, y: 6.0, z: 7.0 },
     };
     overlay_record_transform(entity, t);
 
@@ -78,10 +70,7 @@ fn overlay_isolates_entities() {
     let b = Entity::new(7, 1);
     overlay_record_position(a, Vec3::new(9.0, 0.0, 0.0));
 
-    assert_eq!(
-        overlay_get(a).unwrap().position,
-        Some(Vec3::new(9.0, 0.0, 0.0))
-    );
+    assert_eq!(overlay_get(a).unwrap().position, Some(Vec3::new(9.0, 0.0, 0.0)));
     assert!(
         overlay_get(b).is_none(),
         "writing entity A must not create a pending entry for B"

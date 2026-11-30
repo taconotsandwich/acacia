@@ -18,21 +18,13 @@ use acacia_import::ProjectImportService;
 use crate::import_support as support;
 
 fn make_temp_project(label: &str) -> PathBuf {
-    let project_root =
-        std::env::temp_dir().join(format!("acacia-model-dirty-{label}-{}", AssetId::new()));
+    let project_root = std::env::temp_dir().join(format!("acacia-model-dirty-{label}-{}", AssetId::new()));
     fs::create_dir_all(project_root.join("assets")).expect("create temp project");
     project_root.canonicalize().expect("canonical temp project")
 }
 
-fn service_with_packages(
-    project_root: &std::path::Path,
-    engine_packages: &[&str],
-) -> ProjectImportService {
-    support::import_service(
-        project_root,
-        acacia_asset::ImportTarget::default(),
-        engine_packages,
-    )
+fn service_with_packages(project_root: &std::path::Path, engine_packages: &[&str]) -> ProjectImportService {
+    support::import_service(project_root, acacia_asset::ImportTarget::default(), engine_packages)
 }
 
 // A minimal single-triangle OBJ that names its material library, plus a
@@ -81,10 +73,7 @@ fn obj_mtl_edits_trigger_reimport() {
     // its import must be considered stale even though the `.obj` is untouched.
     fs::write(&mtl, "newmtl Mat\nKd 0.1 0.2 0.9\n").expect("edit mtl");
     assert!(
-        service
-            .stale_assets()
-            .expect("stale after mtl edit")
-            .contains(&id),
+        service.stale_assets().expect("stale after mtl edit").contains(&id),
         "editing the .mtl must mark the model stale"
     );
     service.import_all().expect("reimport after mtl edit");
@@ -116,11 +105,7 @@ fn importer_modes_participate_in_import_identity() {
     let static_service = support::import_service(
         static_project.path(),
         acacia_asset::ImportTarget::default(),
-        &[
-            "acacia-import-fbx",
-            "acacia-import-gltf",
-            "acacia-import-obj",
-        ],
+        &["acacia-import-fbx", "acacia-import-gltf", "acacia-import-obj"],
     );
     assert_eq!(
         catalog_entry(&static_service, "fbx")
@@ -182,8 +167,7 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
     let asset_dir = project_root.join("assets");
     let source = asset_dir.join("skinned.gltf");
     fs::copy(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../acacia-gltf/tests/fixtures/SimpleSkinEmbedded.gltf"),
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-gltf/tests/fixtures/SimpleSkinEmbedded.gltf"),
         &source,
     )
     .expect("copy skinned glTF fixture");
@@ -207,8 +191,7 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
             .all(|entry| !animation_types.contains(&entry.type_name()))
     );
 
-    let animated_service =
-        service_with_packages(&project_root, &["acacia-animation3d", "acacia-import-gltf"]);
+    let animated_service = service_with_packages(&project_root, &["acacia-animation3d", "acacia-import-gltf"]);
     let animated = animated_service
         .import_file_with_options(&source, ImportOptions::default())
         .expect("animated import");
@@ -242,10 +225,7 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
     fs::remove_dir_all(&project_root).ok();
 }
 
-fn catalog_entry(
-    service: &ProjectImportService,
-    importer_id: &str,
-) -> Option<acacia_asset::ImporterCatalogEntry> {
+fn catalog_entry(service: &ProjectImportService, importer_id: &str) -> Option<acacia_asset::ImporterCatalogEntry> {
     service
         .catalog_snapshot()
         .expect("catalog snapshot")

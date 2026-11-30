@@ -43,13 +43,9 @@ pub struct KWeighting {
 
 impl KWeighting {
     pub(super) fn valid(&self) -> bool {
-        [self.shelf, self.high_pass].iter().all(|filter| {
-            filter
-                .b
-                .iter()
-                .chain(&filter.a)
-                .all(|value| value.is_finite())
-        })
+        [self.shelf, self.high_pass]
+            .iter()
+            .all(|filter| filter.b.iter().chain(&filter.a).all(|value| value.is_finite()))
     }
     /// The stages for `sample_rate`, from the analog prototypes behind the
     /// coefficients BS.1770-4 tabulates for 48 kHz.
@@ -99,10 +95,7 @@ pub(crate) struct KState {
 
 impl KState {
     pub(super) fn valid(&self) -> bool {
-        self.shelf
-            .iter()
-            .chain(&self.high_pass)
-            .all(|value| value.is_finite())
+        self.shelf.iter().chain(&self.high_pass).all(|value| value.is_finite())
     }
 }
 
@@ -164,11 +157,7 @@ impl TruePeak {
             for j in 0..TAPS {
                 let m = j as f64 - (TAPS - 1) as f64 / 2.0;
                 let x = m * PI / factor as f64;
-                let sinc = if x.abs() > f64::EPSILON {
-                    x.sin() / x
-                } else {
-                    1.0
-                };
+                let sinc = if x.abs() > f64::EPSILON { x.sin() / x } else { 1.0 };
                 let hann = 0.5 - 0.5 * (2.0 * PI * j as f64 / (TAPS - 1) as f64).cos();
                 taps[j % factor][j / factor] = (sinc * hann) as f32;
                 phase_taps[j % factor] = j / factor + 1;
@@ -203,9 +192,7 @@ impl TruePeak {
     }
 
     pub(crate) fn finish(&self, history: &mut PeakHistory) -> f32 {
-        (0..self.delay)
-            .map(|_| self.push(history, 0.0))
-            .fold(0.0, f32::max)
+        (0..self.delay).map(|_| self.push(history, 0.0)).fold(0.0, f32::max)
     }
 }
 /// One channel's recent samples.

@@ -33,11 +33,7 @@ fn preview_project_path_explains_invalid_project_names() {
     let state = test_state(temp.path().join("projects"));
 
     for name in ["!!!", "My Game", "my_game", "game--name"] {
-        assert!(
-            state
-                .preview_project_path(name)
-                .contains("lowercase letters")
-        );
+        assert!(state.preview_project_path(name).contains("lowercase letters"));
     }
 }
 
@@ -69,12 +65,7 @@ fn delete_rule_offers_both_for_an_existing_external_project() {
     assert!(movable_to_trash(false));
 }
 
-fn test_package(
-    supported: bool,
-    requested: bool,
-    enabled: bool,
-    editable: bool,
-) -> ProjectPackageInfo {
+fn test_package(supported: bool, requested: bool, enabled: bool, editable: bool) -> ProjectPackageInfo {
     ProjectPackageInfo {
         id: "acacia-test".to_string(),
         display_name: "Test".to_string(),

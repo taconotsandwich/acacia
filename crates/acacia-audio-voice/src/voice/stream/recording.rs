@@ -1,7 +1,5 @@
 use super::*;
-use acacia_audio_capture_api::{
-    RecordedStreamEvent as Event, RecordedStreamReadStatus as Status, StreamTrace,
-};
+use acacia_audio_capture_api::{RecordedStreamEvent as Event, RecordedStreamReadStatus as Status, StreamTrace};
 
 impl StreamingVoiceConsumer {
     pub fn capture_reads(&mut self, trace: StreamTrace) {
@@ -26,11 +24,7 @@ impl StreamingVoiceConsumer {
                 generation: source.generation,
                 consumed: source.ring.consumed_frames.load(Ordering::Acquire),
             });
-        } else if let Some(Event::Claim {
-            generation,
-            consumed,
-        }) = trace.next()
-        {
+        } else if let Some(Event::Claim { generation, consumed }) = trace.next() {
             source.recorded_cursor(*generation, *consumed);
         } else {
             trace.fail();
@@ -153,8 +147,7 @@ impl StreamingVoiceSource {
             trace.fail();
             return source_rate;
         }
-        let result =
-            self.drift_source_rate_inner(source_rate, frames, output_rate, dsp_sample, maximum);
+        let result = self.drift_source_rate_inner(source_rate, frames, output_rate, dsp_sample, maximum);
         if let Some(trace) = &self.trace {
             trace.record(Event::Rate {
                 source_rate,
@@ -186,9 +179,7 @@ impl StreamingVoiceSource {
             };
             if *expected != requested
                 || pcm_bits.len() > self.decoded.len()
-                || !pcm_bits
-                    .len()
-                    .is_multiple_of(usize::from(self.ring.channels))
+                || !pcm_bits.len().is_multiple_of(usize::from(self.ring.channels))
             {
                 trace.fail();
                 return StreamingRead::flushed(true);
@@ -199,9 +190,7 @@ impl StreamingVoiceSource {
             self.decoded_frames = pcm_bits.len() / usize::from(self.ring.channels);
             self.input_ended = *ended;
             self.generation = *generation;
-            self.ring
-                .consumed_frames
-                .store(*consumed, Ordering::Release);
+            self.ring.consumed_frames.store(*consumed, Ordering::Release);
             let status = match status {
                 Status::Running => StreamingReadStatus::Running,
                 Status::Flushed => StreamingReadStatus::Flushed,
@@ -240,10 +229,7 @@ impl StreamingVoiceSource {
     pub fn processing_cursor(&self) -> StreamingVoiceCursor {
         if let Some(trace) = self.trace.as_ref().filter(|trace| trace.replaying()) {
             return match trace.next() {
-                Some(Event::Cursor {
-                    generation,
-                    consumed,
-                }) => StreamingVoiceCursor {
+                Some(Event::Cursor { generation, consumed }) => StreamingVoiceCursor {
                     generation: *generation,
                     consumed_frames: *consumed,
                 },

@@ -82,8 +82,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     let p = point(&back, x, y, 22);
                     let normal = point(&back, x, y, 12).normalize();
                     let (coarse, _) = emitter.mean(p, -normal, f64::from(base.profile.ior), 512);
-                    let (mean, support) =
-                        emitter.mean(p, -normal, f64::from(base.profile.ior), 1024);
+                    let (mean, support) = emitter.mean(p, -normal, f64::from(base.profile.ior), 1024);
                     assert!(support > 100, "actual contributing finite back hemisphere");
                     assert!(
                         mean > 0.0 && (mean - coarse).abs() < 1e-4,
@@ -127,10 +126,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 "thin finite {light:?} offset{offset}:4frames,64 witnesses,min_support{min_support},reference_change{reference_change},RGB{observed:?},expected{expected:?},budget{budget:?}"
             );
             for c in 0..3 {
-                assert!(
-                    expected[c] > 20.0 * budget[c],
-                    "resolvable finite-source thin control"
-                );
+                assert!(expected[c] > 20.0 * budget[c], "resolvable finite-source thin control");
                 assert!(
                     observed[c] > 4.0 * budget[c],
                     "positive horizon/asymmetric-cap thin term"

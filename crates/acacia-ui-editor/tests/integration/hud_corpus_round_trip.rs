@@ -31,12 +31,10 @@
 use std::collections::HashSet;
 
 use acacia_ui_editor::ui_document::html_spans::{
-    HtmlSpanError, InsertPosition, delete_element, duplicate_element, insert_element, move_element,
-    remove_attribute, set_attribute, set_text,
+    HtmlSpanError, InsertPosition, delete_element, duplicate_element, insert_element, move_element, remove_attribute,
+    set_attribute, set_text,
 };
-use acacia_ui_editor::ui_document::{
-    UiDocumentOutlineRow, add_missing_authoring_ids, check, outline_rows, ui_source,
-};
+use acacia_ui_editor::ui_document::{UiDocumentOutlineRow, add_missing_authoring_ids, check, outline_rows, ui_source};
 
 /// A tiny deterministic PRNG (SplitMix64) so the op sequence is reproducible
 /// without a wall-clock seed or an external dependency — the same generator the
@@ -121,9 +119,7 @@ fn common_affix_lens(a: &str, b: &str) -> (usize, usize) {
     while suffix < max - prefix && ab[ab.len() - 1 - suffix] == bb[bb.len() - 1 - suffix] {
         suffix += 1;
     }
-    while suffix > 0
-        && (!a.is_char_boundary(a.len() - suffix) || !b.is_char_boundary(b.len() - suffix))
-    {
+    while suffix > 0 && (!a.is_char_boundary(a.len() - suffix) || !b.is_char_boundary(b.len() - suffix)) {
         suffix -= 1;
     }
     (prefix, suffix)
@@ -167,8 +163,7 @@ fn hud_corpus_round_trip() {
     // Stamp any missing authoring ids first, exactly as opening a document for
     // authoring does; a file that already carries them (browser-quest's does) is
     // returned unchanged.
-    let (corpus, stamped) =
-        add_missing_authoring_ids(None, &source).expect("corpus is a valid authoring document");
+    let (corpus, stamped) = add_missing_authoring_ids(None, &source).expect("corpus is a valid authoring document");
     check(None, &corpus).expect("stamped corpus compiles");
     {
         // Precondition: the corpus is non-trivial and its ids are already unique.
@@ -212,14 +207,8 @@ fn hud_corpus_round_trip() {
             0 => {
                 op_kind = "set_attribute";
                 let name = ATTR_NAMES[rng.below(ATTR_NAMES.len())];
-                set_attribute(
-                    None,
-                    &state,
-                    &target,
-                    name,
-                    &format!("v{}", rng.below(1000)),
-                )
-                .map(|next| (next, IdDelta::Unchanged))
+                set_attribute(None, &state, &target, name, &format!("v{}", rng.below(1000)))
+                    .map(|next| (next, IdDelta::Unchanged))
             }
             1 => {
                 op_kind = "remove_attribute";
@@ -244,9 +233,7 @@ fn hud_corpus_round_trip() {
                 generated += 1;
                 let (fragment, added) = if rng.below(2) == 0 {
                     (
-                        format!(
-                            "<label data-acacia-id=\"corpus-gen-{generated}\" class=\"gen\">G{generated}</label>"
-                        ),
+                        format!("<label data-acacia-id=\"corpus-gen-{generated}\" class=\"gen\">G{generated}</label>"),
                         HashSet::from([format!("corpus-gen-{generated}")]),
                     )
                 } else {
@@ -254,10 +241,7 @@ fn hud_corpus_round_trip() {
                         format!(
                             "<panel data-acacia-id=\"corpus-genp-{generated}\">\n  <label data-acacia-id=\"corpus-genl-{generated}\">L{generated}</label>\n</panel>"
                         ),
-                        HashSet::from([
-                            format!("corpus-genp-{generated}"),
-                            format!("corpus-genl-{generated}"),
-                        ]),
+                        HashSet::from([format!("corpus-genp-{generated}"), format!("corpus-genl-{generated}")]),
                     )
                 };
                 insert_element(None, &state, &target, pick_position(&mut rng), &fragment)
@@ -390,13 +374,7 @@ fn pick_position(rng: &mut Rng) -> InsertPosition {
     }
 }
 
-fn assert_id_delta(
-    op_kind: &str,
-    target: &str,
-    before: &HashSet<String>,
-    after: &HashSet<String>,
-    delta: &IdDelta,
-) {
+fn assert_id_delta(op_kind: &str, target: &str, before: &HashSet<String>, after: &HashSet<String>, delta: &IdDelta) {
     match delta {
         IdDelta::Unchanged => assert_eq!(
             before, after,
@@ -439,10 +417,7 @@ fn assert_id_delta(
                 &lost, removed,
                 "op {op_kind} on '{target}': delete removed unexpected ids"
             );
-            assert!(
-                after.is_subset(before),
-                "op {op_kind} on '{target}': delete added ids"
-            );
+            assert!(after.is_subset(before), "op {op_kind} on '{target}': delete added ids");
         }
         IdDelta::Duplicated { new_root, size } => {
             assert!(

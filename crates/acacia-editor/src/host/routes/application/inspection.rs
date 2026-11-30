@@ -2,12 +2,8 @@
 //! the snapshots a domain answers with, and the commands a domain takes. Queries,
 //! commands and payloads are the domain's own bytes and cross here as base64.
 
-use acacia_editor_play::{
-    InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId,
-};
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_play::{InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use base64::{Engine, engine::general_purpose::STANDARD};
 
 use crate::{
@@ -24,10 +20,7 @@ pub(super) fn running_session(session: &EditorSession) -> EditorHostResponse {
     EditorHostResponse::success(Some(object([("session", running)])))
 }
 
-pub(super) fn inspect(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(super) fn inspect(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let query = optional_string_arg(request, "query").unwrap_or_default();
     match inspection_request(request, &query) {
         Ok(asked) => reply_response(session.inspect_play(asked)),
@@ -35,10 +28,7 @@ pub(super) fn inspect(
     }
 }
 
-pub(super) fn command(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(super) fn command(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let command = match string_arg(request, "command") {
         Ok(command) => command,
         Err(response) => return response,
@@ -49,10 +39,7 @@ pub(super) fn command(
     }
 }
 
-fn inspection_request(
-    request: &EditorHostRequest,
-    encoded: &str,
-) -> Result<InspectionRequest, EditorHostResponse> {
+fn inspection_request(request: &EditorHostRequest, encoded: &str) -> Result<InspectionRequest, EditorHostResponse> {
     let session = string_arg(request, "session")?;
     let session = session.parse::<PlaySessionId>().map_err(|_| {
         invalid(format!(
@@ -60,12 +47,9 @@ fn inspection_request(
             request.api
         ))
     })?;
-    let query = STANDARD.decode(encoded).map_err(|error| {
-        invalid(format!(
-            "Route '{}' requires base64 bytes: {error}.",
-            request.api
-        ))
-    })?;
+    let query = STANDARD
+        .decode(encoded)
+        .map_err(|error| invalid(format!("Route '{}' requires base64 bytes: {error}.", request.api)))?;
     Ok(InspectionRequest {
         session,
         domain: string_arg(request, "domain")?,
@@ -77,10 +61,7 @@ fn reply_response(reply: InspectionReply) -> EditorHostResponse {
     let value = match reply {
         Ok(snapshot) => object([
             ("status", EditorHostValue::String("ok".to_owned())),
-            (
-                "session",
-                EditorHostValue::String(snapshot.session.to_string()),
-            ),
+            ("session", EditorHostValue::String(snapshot.session.to_string())),
             ("domain", EditorHostValue::String(snapshot.domain)),
             ("frame", EditorHostValue::U64(snapshot.frame)),
             (
@@ -90,10 +71,7 @@ fn reply_response(reply: InspectionReply) -> EditorHostResponse {
         ]),
         Err(unavailable) => object([
             ("status", EditorHostValue::String("unavailable".to_owned())),
-            (
-                "reason",
-                EditorHostValue::String(reason(&unavailable).to_owned()),
-            ),
+            ("reason", EditorHostValue::String(reason(&unavailable).to_owned())),
             ("detail", EditorHostValue::String(unavailable.to_string())),
         ]),
     };
@@ -104,10 +82,7 @@ fn record_value(record: &acacia_editor_play::InspectionRecord) -> EditorHostValu
     let identity = &record.identity;
     let optional = |value: Option<EditorHostValue>| value.unwrap_or(EditorHostValue::Null);
     object([
-        (
-            "entity",
-            EditorHostValue::String(identity.entity.to_string()),
-        ),
+        ("entity", EditorHostValue::String(identity.entity.to_string())),
         (
             "graph",
             optional(
@@ -124,10 +99,7 @@ fn record_value(record: &acacia_editor_play::InspectionRecord) -> EditorHostValu
                     .map(|revision| EditorHostValue::U64(revision.revision)),
             ),
         ),
-        (
-            "execution",
-            optional(identity.execution.map(EditorHostValue::U64)),
-        ),
+        ("execution", optional(identity.execution.map(EditorHostValue::U64))),
         (
             "sourceNode",
             optional(
@@ -136,10 +108,7 @@ fn record_value(record: &acacia_editor_play::InspectionRecord) -> EditorHostValu
                     .map(|node| EditorHostValue::String(node.to_string())),
             ),
         ),
-        (
-            "payload",
-            EditorHostValue::String(STANDARD.encode(&record.payload)),
-        ),
+        ("payload", EditorHostValue::String(STANDARD.encode(&record.payload))),
     ])
 }
 

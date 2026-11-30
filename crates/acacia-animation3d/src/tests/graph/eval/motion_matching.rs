@@ -82,10 +82,7 @@ fn skeleton() -> Skeleton {
 fn linear<T: Serialize>(from: T, to: T) -> AnimationCurve<T> {
     AnimationCurve::new(
         vec![
-            Keyframe {
-                time: 0.0,
-                value: from,
-            },
+            Keyframe { time: 0.0, value: from },
             Keyframe {
                 time: DURATION,
                 value: to,
@@ -218,8 +215,7 @@ impl Fixture {
             pose: self.pose(clip, time),
             previous: self.pose(clip, time - dt),
             global,
-            previous_global: global
-                * Mat4::from_rotation_translation(step.rotation, step.translation).inverse(),
+            previous_global: global * Mat4::from_rotation_translation(step.rotation, step.translation).inverse(),
         }
     }
 
@@ -287,11 +283,7 @@ fn nodes(database: AssetId, async_queries: bool) -> [GraphNode; 2] {
 }
 
 /// Evaluate `nodes` once; returns the output pose and the result.
-fn play(
-    nodes: &[GraphNode],
-    instance: &mut GraphInstance,
-    context: &EvalContext,
-) -> (Vec<BoneTransform>, EvalResult) {
+fn play(nodes: &[GraphNode], instance: &mut GraphInstance, context: &EvalContext) -> (Vec<BoneTransform>, EvalResult) {
     let mut arena = PoseArena::new(1, context.skeleton.bone_count);
     let result = evaluate_detailed_with_instance(
         nodes,
@@ -313,11 +305,7 @@ fn baked_frames_come_back_at_zero_cost() {
             let history = fixture.history(clip, time, Mat4::IDENTITY);
             let found = query_database(db, &fixture.query(&history), 0, &config(false)).unwrap();
             assert_eq!((found.clip_index, found.time), (clip, time));
-            assert!(
-                found.cost < SAME,
-                "clip {clip} at {time}: cost {}",
-                found.cost
-            );
+            assert!(found.cost < SAME, "clip {clip} at {time}: cost {}", found.cost);
             // The node builds the same query from its runtime history and plays that frame.
             assert_eq!(fixture.select(&history), (clip, time + 1.0 / SAMPLE_RATE));
         }
@@ -331,17 +319,7 @@ fn runtime_queries_read_the_schema_bones() {
     assert_eq!(db.schema.pose_bones, [RIGHT_FOOT, LEFT_FOOT]);
     let context = fixture.context(&fixture.skeleton, Mat4::IDENTITY);
     let params = AnimationParameters::new(&ParameterLayout::default());
-    let query = |pose: &PoseBuffer| {
-        motion_query(
-            &context,
-            &db.schema,
-            &config(false),
-            &params,
-            pose,
-            None,
-            None,
-        )
-    };
+    let query = |pose: &PoseBuffer| motion_query(&context, &db.schema, &config(false), &params, pose, None, None);
     let pose = fixture.pose(WALK, 0.5);
     let still = query(&pose);
     assert_eq!(still.len(), db.schema.dimension());
@@ -381,15 +359,11 @@ fn queries_are_expressed_in_the_entity_frame() {
     // Walking forward while facing +X moves along world +X, as STRAFE does
     // facing +Z: only a query in the entity frame tells the two apart.
     for yaw in [FRAC_PI_2, PI, -2.3] {
-        let global =
-            Mat4::from_rotation_translation(Quat::from_rotation_y(yaw), Vec3::new(4.0, 0.5, -2.0));
+        let global = Mat4::from_rotation_translation(Quat::from_rotation_y(yaw), Vec3::new(4.0, 0.5, -2.0));
         let history = fixture.history(WALK, time, global);
         let query = fixture.query(&history);
         assert!(
-            query
-                .iter()
-                .zip(&facing_z)
-                .all(|(a, b)| (a - b).abs() < 1e-4),
+            query.iter().zip(&facing_z).all(|(a, b)| (a - b).abs() < 1e-4),
             "yaw {yaw}: {query:?} != {facing_z:?}"
         );
         let found = query_database(db, &query, 0, &config(false)).unwrap();
@@ -473,10 +447,7 @@ fn pending_queries_of_another_length_are_dropped() {
             result.diagnostics
         );
         // A query in the database's layout replaces it and completes at the next boundary.
-        assert_eq!(
-            instance.runtime.pending_motion_queries[&0].query.len(),
-            dimension
-        );
+        assert_eq!(instance.runtime.pending_motion_queries[&0].query.len(), dimension);
         let (_, result) = play(&graph, &mut instance, &context());
         assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
     }

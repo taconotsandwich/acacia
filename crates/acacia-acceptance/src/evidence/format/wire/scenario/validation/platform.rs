@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    WireAdapter, WireAutomationMode, WireCapability, WireCapabilityDecision, WireScenarioOutcome,
-    WireTarget, validate_unique_by,
+    WireAdapter, WireAutomationMode, WireCapability, WireCapabilityDecision, WireScenarioOutcome, WireTarget,
+    validate_unique_by,
 };
 use crate::evidence::format::wire::capability::{WireCapabilityFacts, WireCapabilityResult};
 
@@ -11,10 +11,7 @@ pub(super) fn validate_declared_adapter_inventory(
     automation: WireAutomationMode,
     outcome: WireScenarioOutcome,
 ) -> Result<(), String> {
-    if automation == WireAutomationMode::Automated
-        && outcome != WireScenarioOutcome::Disputed
-        && adapters.is_empty()
-    {
+    if automation == WireAutomationMode::Automated && outcome != WireScenarioOutcome::Disputed && adapters.is_empty() {
         return Err("non-disputed automated scenario has no declared adapter".to_owned());
     }
     Ok(())
@@ -51,10 +48,7 @@ pub(super) fn validate_platform_binding(
     }
 }
 
-pub(super) fn validate_capabilities(
-    values: &[WireCapabilityDecision],
-    target: &WireTarget,
-) -> Result<(), String> {
+pub(super) fn validate_capabilities(values: &[WireCapabilityDecision], target: &WireTarget) -> Result<(), String> {
     for value in values {
         value.validate()?;
         if let WireCapabilityResult::Available {
@@ -63,9 +57,7 @@ pub(super) fn validate_capabilities(
         } = &value.result
             && Some(*actual) != target.platform_target
         {
-            return Err(
-                "target-device capability facts differ from the scenario subject target".to_owned(),
-            );
+            return Err("target-device capability facts differ from the scenario subject target".to_owned());
         }
     }
     validate_unique_by(

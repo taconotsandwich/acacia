@@ -80,13 +80,7 @@ extern "C" fn qemu_main() -> ! {
     // SAFETY: the harness loads content_len bytes of image at CONTENT_ADDRESS
     // before reset and nothing writes them while the host boots; a null seed
     // needs no bytes.
-    let init = unsafe {
-        acacia_host_init(
-            CONTENT_ADDRESS as *const u8,
-            content_len as usize,
-            core::ptr::null(),
-        )
-    };
+    let init = unsafe { acacia_host_init(CONTENT_ADDRESS as *const u8, content_len as usize, core::ptr::null()) };
     if init != ACACIA_HOST_OK {
         uart_write(INIT_FAILURE_LINE);
         semihost_exit(EXIT_INIT_FAILURE);

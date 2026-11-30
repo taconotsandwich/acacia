@@ -9,9 +9,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use acacia_animation3d::clip::AnimationClip3D;
-use acacia_animation3d::graph::authoring::{
-    AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph,
-};
+use acacia_animation3d::graph::authoring::{AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph};
 use acacia_animation3d::inspection::AnimationEntryTarget;
 use acacia_animation3d::skeleton::Skeleton;
 use acacia_core::{Asset, AssetId};
@@ -24,9 +22,7 @@ use serde_json::Value;
 
 use super::graph_schemas::{GRAPH_EDITOR, services};
 use crate::rig;
-use acacia_editor_host::editor_services::fixture::{
-    install_linked_editors, update_extension_windows,
-};
+use acacia_editor_host::editor_services::fixture::{install_linked_editors, update_extension_windows};
 
 #[path = "../../../../acacia-animation3d-editor/src/tests/session/animation_graph_fixture.rs"]
 mod graph_fixture;
@@ -38,8 +34,7 @@ use graph_fixture::{Authored, asset_value, authored_graph, key};
 pub(super) const WINDOW: &str = "acacia.animation.inspector";
 const DOCUMENT: &str = "package://acacia-graph/animation-inspector.html";
 pub(super) const MENU: &str = "menu:Window/Animation Inspector";
-pub(super) const NOTHING: &str =
-    "Nothing is running. Enter Play, preview the open graph, or show a sprite clip.";
+pub(super) const NOTHING: &str = "Nothing is running. Enter Play, preview the open graph, or show a sprite clip.";
 const PACKAGES: [&str; 4] = [
     "acacia-animation2d",
     "acacia-animation3d",
@@ -60,18 +55,13 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
 
     // The editor app decodes the window from the bytes its package embeds.
-    acacia_ui_core::CompiledUiDocument::from_bytes(&services.package_asset(DOCUMENT).unwrap())
-        .unwrap();
+    acacia_ui_core::CompiledUiDocument::from_bytes(&services.package_asset(DOCUMENT).unwrap()).unwrap();
 
     services.execute_extension_command(MENU).unwrap();
     services.sync_extension_windows();
 
     assert_eq!(
-        services
-            .extension_window_content(WINDOW)
-            .unwrap()
-            .document
-            .as_deref(),
+        services.extension_window_content(WINDOW).unwrap().document.as_deref(),
         Some(DOCUMENT)
     );
     assert_eq!(services.extension_window_error(WINDOW), None);
@@ -84,11 +74,7 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
 }
 
 /// Answer the inspector as the window's editor context does, by dispatching each route.
-pub(super) fn routed(
-    route: &str,
-    arguments: Value,
-    session: &mut EditorSession,
-) -> Result<Value, String> {
+pub(super) fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<Value, String> {
     let Value::Object(fields) = arguments else {
         panic!("route arguments are an object");
     };
@@ -101,8 +87,7 @@ pub(super) fn routed(
     if let Some(error) = response.error {
         return Err(error.message);
     }
-    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null))
-        .map_err(|error| error.to_string())
+    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null)).map_err(|error| error.to_string())
 }
 
 /// A project's rig and the authored graph that plays its clip, both through their real imports.
@@ -148,12 +133,7 @@ impl Imported {
     }
 }
 
-fn imported_file(
-    session: &mut EditorSession,
-    project: &Path,
-    path: &str,
-    source: impl AsRef<[u8]>,
-) -> AssetId {
+fn imported_file(session: &mut EditorSession, project: &Path, path: &str, source: impl AsRef<[u8]>) -> AssetId {
     let file = project.join(path);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(file, source).unwrap();
@@ -165,14 +145,12 @@ fn imported_file(
 }
 
 pub(super) fn row<'a>(rows: &'a [AnimationRow], holding: &str) -> &'a AnimationRow {
-    rows.iter()
-        .find(|row| row.text.contains(holding))
-        .unwrap_or_else(|| {
-            panic!(
-                "no row holding {holding:?} in {:#?}",
-                rows.iter().map(|row| &row.text).collect::<Vec<_>>()
-            )
-        })
+    rows.iter().find(|row| row.text.contains(holding)).unwrap_or_else(|| {
+        panic!(
+            "no row holding {holding:?} in {:#?}",
+            rows.iter().map(|row| &row.text).collect::<Vec<_>>()
+        )
+    })
 }
 
 #[test]
@@ -181,16 +159,9 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
     let project = temp.path().join("previewed-project");
     let services = services(&project, &PACKAGES);
     let imported = Imported::into(&mut services.session().borrow_mut(), &project);
-    let routes = |route: &str, arguments: Value| {
-        routed(route, arguments, &mut services.session().borrow_mut())
-    };
+    let routes = |route: &str, arguments: Value| routed(route, arguments, &mut services.session().borrow_mut());
     let selection = || {
-        let snapshot = services
-            .session()
-            .borrow()
-            .graphs()
-            .graph_snapshot()
-            .unwrap();
+        let snapshot = services.session().borrow().graphs().graph_snapshot().unwrap();
         snapshot.view.selection
     };
     let selected_asset = || services.session().borrow().snapshot().selected_asset_id;
@@ -239,17 +210,11 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
     );
     row(inspection.blending(), ": Idle to Jump 50%");
     row(inspection.pose_graph(), "speed 1.00, LOD 0");
-    row(
-        inspection.history(),
-        &format!("started handle 1, owner 0, {clip}"),
-    );
+    row(inspection.history(), &format!("started handle 1, owner 0, {clip}"));
     row(inspection.history(), ": Idle to Jump");
 
     // Selecting a row stands the graph view where it was authored.
-    assert_eq!(
-        inspection.select(&playback, &routes),
-        Ok(EntrySelection::Shown)
-    );
+    assert_eq!(inspection.select(&playback, &routes), Ok(EntrySelection::Shown));
     assert_eq!(
         selection(),
         BTreeSet::from([GraphElementId::Node(imported.authored.jump)])
@@ -260,17 +225,11 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
 
     // A row of nothing authored stays where it is.
     let speed = row(inspection.pose_graph(), "speed ").clone();
-    assert_eq!(
-        inspection.select(&speed, &routes),
-        Ok(EntrySelection::NoTarget)
-    );
+    assert_eq!(inspection.select(&speed, &routes), Ok(EntrySelection::NoTarget));
 
     // A clip it blends leads to the clip.
     let blended = row(inspection.blending(), &format!("clip {clip}")).clone();
-    assert_eq!(
-        inspection.select(&blended, &routes),
-        Ok(EntrySelection::Shown)
-    );
+    assert_eq!(inspection.select(&blended, &routes), Ok(EntrySelection::Shown));
     assert_eq!(selected_asset(), imported.clip.to_string());
 
     // Going back to a node opens its graph again.
@@ -278,24 +237,14 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
     assert_eq!(selection(), BTreeSet::from([imported.node_of(&node)]));
 
     // An edit ends the preview, so what it showed leads nowhere. The window says why.
-    let (edited, _) = services
-        .session()
-        .borrow_mut()
-        .graphs_mut()
-        .set_graph_node_property(
-            imported.authored.jump,
-            key(Keys::PROPERTY_CLIP),
-            Some(asset_value(imported.skeleton)),
-        );
+    let (edited, _) = services.session().borrow_mut().graphs_mut().set_graph_node_property(
+        imported.authored.jump,
+        key(Keys::PROPERTY_CLIP),
+        Some(asset_value(imported.skeleton)),
+    );
     assert!(edited.is_success(), "{edited:?}");
-    assert_eq!(
-        inspection.select(&playback, &routes),
-        Ok(EntrySelection::OldSession)
-    );
-    assert_eq!(
-        inspection.notice(),
-        "This entry is from a session that has ended."
-    );
+    assert_eq!(inspection.select(&playback, &routes), Ok(EntrySelection::OldSession));
+    assert_eq!(inspection.notice(), "This entry is from a session that has ended.");
     inspection.refresh(&routes).unwrap();
     assert_eq!(inspection.status(), NOTHING);
     assert!(inspection.playback().is_empty());
@@ -307,9 +256,7 @@ fn closing_the_preview_from_the_inspector_ends_it() {
     let project = temp.path().join("closed-project");
     let services = services(&project, &PACKAGES);
     let imported = Imported::into(&mut services.session().borrow_mut(), &project);
-    let routes = |route: &str, arguments: Value| {
-        routed(route, arguments, &mut services.session().borrow_mut())
-    };
+    let routes = |route: &str, arguments: Value| routed(route, arguments, &mut services.session().borrow_mut());
     let opened = services
         .session()
         .borrow_mut()
@@ -326,19 +273,13 @@ fn closing_the_preview_from_the_inspector_ends_it() {
     inspection.close_preview(&routes).unwrap();
 
     assert_eq!(inspection.status(), NOTHING);
-    assert_eq!(
-        inspection.select(&held, &routes),
-        Ok(EntrySelection::OldSession)
-    );
+    assert_eq!(inspection.select(&held, &routes), Ok(EntrySelection::OldSession));
     assert!(services.session().borrow().preview_owners().is_empty());
 
     // Another preview of the same graph is not the one the row was read from.
     inspection.open_preview(&routes).unwrap();
     assert!(inspection.status().starts_with("Previewing"));
-    assert_eq!(
-        inspection.select(&held, &routes),
-        Ok(EntrySelection::OldSession)
-    );
+    assert_eq!(inspection.select(&held, &routes), Ok(EntrySelection::OldSession));
 }
 
 #[cfg(any(feature = "inspection-test-support", feature = "acacia-behavior"))]
@@ -349,9 +290,6 @@ pub(super) fn play_child() -> std::path::PathBuf {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/acacia-dev/play-child-fixture/debug/acacia-play-child")
         });
-    assert!(
-        child.is_file(),
-        "stage the compiled play child at {child:?}"
-    );
+    assert!(child.is_file(), "stage the compiled play child at {child:?}");
     child
 }

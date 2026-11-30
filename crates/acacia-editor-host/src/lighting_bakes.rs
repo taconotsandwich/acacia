@@ -18,18 +18,10 @@ pub trait LightingBakeJobs {
     /// Cancel the bake running as job `id`; whether one was.
     fn cancel(&mut self, session: &mut EditorSession, id: EditorJobId) -> bool;
     /// Move the running bake on.
-    fn tick(
-        &mut self,
-        session: &mut EditorSession,
-        render: &RenderCoordinator,
-    ) -> Vec<EditorRefreshHint>;
+    fn tick(&mut self, session: &mut EditorSession, render: &RenderCoordinator) -> Vec<EditorRefreshHint>;
     /// Read the project's bake profile again, for the lighting guides the
     /// Viewport draws and the lighting status the inspector shows.
-    fn scan_profile(
-        &mut self,
-        session: &mut EditorSession,
-        render: &RenderCoordinator,
-    ) -> Vec<EditorRefreshHint>;
+    fn scan_profile(&mut self, session: &mut EditorSession, render: &RenderCoordinator) -> Vec<EditorRefreshHint>;
     /// Stop the running bake and wait for its workers.
     fn shutdown(&mut self);
 }

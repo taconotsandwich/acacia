@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
-use crate::bt::{
-    BtCompletion, BtRegionRuntime, BtRequest, BtResponse, BtRuntimeError, BtRuntimeNodeId,
-};
+use crate::bt::{BtCompletion, BtRegionRuntime, BtRequest, BtResponse, BtRuntimeError, BtRuntimeNodeId};
 use crate::fsm::{FsmCompletion, FsmError, FsmRequest, FsmResponse, FsmRuntime};
 use crate::{BehaviorGraph, RegionBody, RegionId, StateId};
 
@@ -52,8 +50,7 @@ impl RuntimeArena {
     /// Whether a task or state activation with this identity is still alive.
     pub(super) fn holds_execution(&self, execution: ExecutionId) -> bool {
         self.entries.iter().flatten().any(|entry| {
-            entry.state_execution == Some(execution)
-                || entry.bt_tasks.values().any(|held| *held == execution)
+            entry.state_execution == Some(execution) || entry.bt_tasks.values().any(|held| *held == execution)
         })
     }
 
@@ -72,15 +69,11 @@ impl RuntimeArena {
     }
 
     pub(super) fn entry(&self, id: RuntimeId) -> &RuntimeEntry {
-        self.entries[id.0]
-            .as_ref()
-            .expect("behavior runtime entry is missing")
+        self.entries[id.0].as_ref().expect("behavior runtime entry is missing")
     }
 
     pub(super) fn entry_mut(&mut self, id: RuntimeId) -> &mut RuntimeEntry {
-        self.entries[id.0]
-            .as_mut()
-            .expect("behavior runtime entry is missing")
+        self.entries[id.0].as_mut().expect("behavior runtime entry is missing")
     }
 
     pub(super) fn insert_region(&mut self, graph: &BehaviorGraph, region: RegionId) -> RuntimeId {
@@ -117,11 +110,7 @@ impl RuntimeArena {
         self.free.push(id.0);
     }
 
-    pub(super) fn begin_tick(
-        &mut self,
-        id: RuntimeId,
-        delta_time: f32,
-    ) -> Result<RegionRequest, VmError> {
+    pub(super) fn begin_tick(&mut self, id: RuntimeId, delta_time: f32) -> Result<RegionRequest, VmError> {
         match &mut self.entry_mut(id).machine {
             RegionMachine::Fsm(runtime) => runtime
                 .begin_tick(delta_time)
@@ -136,70 +125,44 @@ impl RuntimeArena {
 
     pub(super) fn begin_abort(&mut self, id: RuntimeId) -> Result<RegionRequest, VmError> {
         match &mut self.entry_mut(id).machine {
-            RegionMachine::Fsm(runtime) => runtime
-                .abort()
-                .map(RegionRequest::Fsm)
-                .map_err(map_fsm_error),
+            RegionMachine::Fsm(runtime) => runtime.abort().map(RegionRequest::Fsm).map_err(map_fsm_error),
             RegionMachine::Bt(runtime) => Ok(RegionRequest::Bt(runtime.begin_abort())),
         }
     }
 
     pub(super) fn begin_reset(&mut self, id: RuntimeId) -> Result<RegionRequest, VmError> {
         match &mut self.entry_mut(id).machine {
-            RegionMachine::Fsm(runtime) => runtime
-                .reset()
-                .map(RegionRequest::Fsm)
-                .map_err(map_fsm_error),
+            RegionMachine::Fsm(runtime) => runtime.reset().map(RegionRequest::Fsm).map_err(map_fsm_error),
             RegionMachine::Bt(runtime) => Ok(RegionRequest::Bt(runtime.begin_reset())),
         }
     }
 
-    pub(super) fn begin_force(
-        &mut self,
-        id: RuntimeId,
-        state: StateId,
-    ) -> Result<RegionRequest, VmError> {
+    pub(super) fn begin_force(&mut self, id: RuntimeId, state: StateId) -> Result<RegionRequest, VmError> {
         match &mut self.entry_mut(id).machine {
             RegionMachine::Fsm(runtime) => runtime
                 .force_state(state)
                 .map(RegionRequest::Fsm)
                 .map_err(map_fsm_error),
-            RegionMachine::Bt(_) => Err(VmError::RuntimeInvariant(
-                "force target is not an FSM runtime",
-            )),
+            RegionMachine::Bt(_) => Err(VmError::RuntimeInvariant("force target is not an FSM runtime")),
         }
     }
 
-    pub(super) fn resume_fsm(
-        &mut self,
-        id: RuntimeId,
-        response: FsmResponse,
-    ) -> Result<RegionRequest, VmError> {
+    pub(super) fn resume_fsm(&mut self, id: RuntimeId, response: FsmResponse) -> Result<RegionRequest, VmError> {
         let RegionMachine::Fsm(runtime) = &mut self.entry_mut(id).machine else {
             return Err(VmError::RuntimeInvariant(
                 "FSM response targeted a behavior-tree runtime",
             ));
         };
-        runtime
-            .resume(response)
-            .map(RegionRequest::Fsm)
-            .map_err(map_fsm_error)
+        runtime.resume(response).map(RegionRequest::Fsm).map_err(map_fsm_error)
     }
 
-    pub(super) fn resume_bt(
-        &mut self,
-        id: RuntimeId,
-        response: BtResponse,
-    ) -> Result<RegionRequest, VmError> {
+    pub(super) fn resume_bt(&mut self, id: RuntimeId, response: BtResponse) -> Result<RegionRequest, VmError> {
         let RegionMachine::Bt(runtime) = &mut self.entry_mut(id).machine else {
             return Err(VmError::RuntimeInvariant(
                 "behavior-tree response targeted an FSM runtime",
             ));
         };
-        runtime
-            .resume(response)
-            .map(RegionRequest::Bt)
-            .map_err(map_bt_error)
+        runtime.resume(response).map(RegionRequest::Bt).map_err(map_bt_error)
     }
 
     pub(super) fn cancel(&mut self, id: RuntimeId) -> Result<(), VmError> {
@@ -211,10 +174,7 @@ impl RuntimeArena {
 
     pub(super) fn attach_fsm_body(&mut self, parent: RuntimeId, child: RuntimeId) {
         let slot = &mut self.entry_mut(parent).fsm_body;
-        assert!(
-            slot.replace(child).is_none(),
-            "FSM body runtime already exists"
-        );
+        assert!(slot.replace(child).is_none(), "FSM body runtime already exists");
     }
 
     pub(super) fn fsm_body(&self, parent: RuntimeId) -> Option<RuntimeId> {
@@ -226,12 +186,7 @@ impl RuntimeArena {
         assert_eq!(removed, Some(child), "FSM body runtime does not match");
     }
 
-    pub(super) fn attach_bt_run(
-        &mut self,
-        parent: RuntimeId,
-        node: BtRuntimeNodeId,
-        child: RuntimeId,
-    ) {
+    pub(super) fn attach_bt_run(&mut self, parent: RuntimeId, node: BtRuntimeNodeId, child: RuntimeId) {
         let previous = self.entry_mut(parent).bt_runs.insert(node, child);
         assert!(previous.is_none(), "Run node runtime already exists");
     }
@@ -240,12 +195,7 @@ impl RuntimeArena {
         self.entry(parent).bt_runs.get(&node).copied()
     }
 
-    pub(super) fn detach_bt_run(
-        &mut self,
-        parent: RuntimeId,
-        node: BtRuntimeNodeId,
-        child: RuntimeId,
-    ) {
+    pub(super) fn detach_bt_run(&mut self, parent: RuntimeId, node: BtRuntimeNodeId, child: RuntimeId) {
         let removed = self.entry_mut(parent).bt_runs.remove(&node);
         assert_eq!(removed, Some(child), "Run node runtime does not match");
     }
@@ -254,21 +204,12 @@ impl RuntimeArena {
         self.entry(parent).bt_tasks.get(&node).copied()
     }
 
-    pub(super) fn begin_bt_task(
-        &mut self,
-        parent: RuntimeId,
-        node: BtRuntimeNodeId,
-        execution: ExecutionId,
-    ) {
+    pub(super) fn begin_bt_task(&mut self, parent: RuntimeId, node: BtRuntimeNodeId, execution: ExecutionId) {
         let previous = self.entry_mut(parent).bt_tasks.insert(node, execution);
         assert!(previous.is_none(), "task node already has an execution");
     }
 
-    pub(super) fn end_bt_task(
-        &mut self,
-        parent: RuntimeId,
-        node: BtRuntimeNodeId,
-    ) -> Option<ExecutionId> {
+    pub(super) fn end_bt_task(&mut self, parent: RuntimeId, node: BtRuntimeNodeId) -> Option<ExecutionId> {
         self.entry_mut(parent).bt_tasks.remove(&node)
     }
 

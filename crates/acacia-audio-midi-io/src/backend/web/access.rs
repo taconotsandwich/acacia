@@ -30,18 +30,14 @@ pub(crate) fn access_status() -> MidiAccessStatus {
         } else {
             MidiAccessState::Unsupported
         },
-        sysex_enabled: state
-            .access
-            .as_ref()
-            .is_some_and(web_sys::MidiAccess::sysex_enabled),
+        sysex_enabled: state.access.as_ref().is_some_and(web_sys::MidiAccess::sysex_enabled),
         last_error: state.last_error.clone(),
     })
 }
 
 pub(crate) fn request_access(sysex: bool) -> Result<(), AudioError> {
-    let navigator = navigator().ok_or_else(|| {
-        AudioError::Device("Web MIDI is unavailable in this browser context".into())
-    })?;
+    let navigator =
+        navigator().ok_or_else(|| AudioError::Device("Web MIDI is unavailable in this browser context".into()))?;
     let needed = ACCESS.with_borrow(|state| {
         if state.state == MidiAccessState::Pending && sysex && !state.requested_sysex {
             return Err(AudioError::Device(

@@ -34,12 +34,10 @@ pub(crate) use buffers::{BufferPool, ParticlePool, PoolLayout};
 // Only the alive-count readback, which the web lacks, records samples.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use frame::AliveSample;
-pub(crate) use frame::{
-    GpuChildStep, GpuFramePlan, GpuInstance, GpuRunner, GpuStepPlan, GpuTracking,
-};
+pub(crate) use frame::{GpuChildStep, GpuFramePlan, GpuInstance, GpuRunner, GpuStepPlan, GpuTracking};
 pub(crate) use program::{
-    GpuDrawEmitter, GpuProgram, GpuSortStep, GpuStep, ProgramOverflow, ProgramRole, SpawnRecord,
-    lut_texels, sort_mode, step_frame,
+    GpuDrawEmitter, GpuProgram, GpuSortStep, GpuStep, ProgramOverflow, ProgramRole, SpawnRecord, lut_texels, sort_mode,
+    step_frame,
 };
 
 #[cfg(test)]

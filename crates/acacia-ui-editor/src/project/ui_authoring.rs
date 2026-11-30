@@ -10,9 +10,7 @@ use acacia_import::ProjectImportService;
 
 #[path = "ui_authoring/styles.rs"]
 mod styles;
-pub use styles::{
-    edit_ui_document_stylesheet_field_journaled, set_ui_document_style_property_journaled,
-};
+pub use styles::{edit_ui_document_stylesheet_field_journaled, set_ui_document_style_property_journaled};
 
 const DEFAULT_UI_DOCUMENT: &str = "<html>\n  <head>\n    <style>\n      #panel-root { padding: 12px; }\n      #title { font-size: 18px; }\n    </style>\n  </head>\n  <body>\n    <panel data-acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label data-acacia-id=\"title\" id=\"title\">New Document</label>\n      <button data-acacia-id=\"button\" id=\"button\">Click</button>\n    </panel>\n  </body>\n</html>\n";
 
@@ -26,9 +24,7 @@ pub fn create_ui_document_asset(
     let relative_path = format!("assets/ui/{stem}.html");
     let document_path = project_dir.join(&relative_path);
     if document_path.exists() {
-        return Err(
-            EditorProjectError::AssetPathExists(document_path.display().to_string()).into(),
-        );
+        return Err(EditorProjectError::AssetPathExists(document_path.display().to_string()).into());
     }
     if let Some(parent) = document_path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -46,8 +42,12 @@ pub(super) fn rewrite_document<T>(
     describe: impl FnOnce(&T) -> AssetSourceDescription,
     edit: impl FnOnce(&std::path::Path, &str) -> Result<(String, T), UiAuthoringError>,
 ) -> Result<(AssetFilesystemOperation, T), UiAuthoringError> {
-    crate::project::open_source(state, asset_id, UiAuthoringError::NotEditableUiDocument)?
-        .rewrite_sources(service, state, "ui", describe, |_, file| {
+    crate::project::open_source(state, asset_id, UiAuthoringError::NotEditableUiDocument)?.rewrite_sources(
+        service,
+        state,
+        "ui",
+        describe,
+        |_, file| {
             if file.extension().and_then(|extension| extension.to_str()) != Some("html") {
                 return Err(UiAuthoringError::NotEditableUiDocument(asset_id.into()));
             }
@@ -63,7 +63,8 @@ pub(super) fn rewrite_document<T>(
                 }],
                 result,
             ))
-        })
+        },
+    )
 }
 
 pub fn edit_ui_document_element_field_journaled(
@@ -84,13 +85,7 @@ pub fn edit_ui_document_element_field_journaled(
         },
         |file, markup| {
             Ok((
-                crate::ui_document::edit_ui_element_field(
-                    Some(file),
-                    markup,
-                    element_id,
-                    field,
-                    value,
-                )?,
+                crate::ui_document::edit_ui_element_field(Some(file), markup, element_id, field, value)?,
                 (),
             ))
         },
@@ -140,13 +135,7 @@ pub fn move_ui_document_element_journaled(
         },
         |file, markup| {
             Ok((
-                crate::ui_document::move_ui_element(
-                    Some(file),
-                    markup,
-                    element_id,
-                    target_id,
-                    position,
-                )?,
+                crate::ui_document::move_ui_element(Some(file), markup, element_id, target_id, position)?,
                 (),
             ))
         },
@@ -216,12 +205,7 @@ pub fn rename_ui_document_element_id_journaled(
         },
         |file, markup| {
             Ok((
-                crate::ui_document::rename_ui_element_html_id(
-                    Some(file),
-                    markup,
-                    element_id,
-                    new_html_id,
-                )?,
+                crate::ui_document::rename_ui_element_html_id(Some(file), markup, element_id, new_html_id)?,
                 (),
             ))
         },
@@ -241,11 +225,6 @@ pub fn prepare_ui_document_authoring_ids_journaled(
             label: format!("Prepare UI document {asset_id} authoring ids"),
             report: format!("Added {count} UI authoring ids."),
         },
-        |file, markup| {
-            Ok(crate::ui_document::add_missing_authoring_ids(
-                Some(file),
-                markup,
-            )?)
-        },
+        |file, markup| Ok(crate::ui_document::add_missing_authoring_ids(Some(file), markup)?),
     )
 }

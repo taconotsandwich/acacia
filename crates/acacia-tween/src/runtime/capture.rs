@@ -31,9 +31,7 @@ pub(super) fn prepare_offsets(nodes: &mut [Node]) {
         }
         let mut parent = nodes[i].parent;
         while let Some(group) = parent {
-            if nodes[group].settings.repeat.mode == TweenCycleMode::Incremental
-                || nodes[group].warp.is_some()
-            {
+            if nodes[group].settings.repeat.mode == TweenCycleMode::Incremental || nodes[group].warp.is_some() {
                 nodes[i].offsets.push(GroupOffset {
                     group,
                     from: None,
@@ -137,8 +135,7 @@ impl Playback {
                 if let Some(warp) = &parent.warp
                     && parent.duration > 0.
                 {
-                    at = warp.first_crossing(&parent.settings.ease, at / parent.duration)
-                        * parent.duration;
+                    at = warp.first_crossing(&parent.settings.ease, at / parent.duration) * parent.duration;
                 }
             }
         }
@@ -161,9 +158,7 @@ impl Playback {
                     if staged_capture != Some(event.at) {
                         self.write_at(world, outputs, event.at)?;
                     }
-                    if let NodeContent::Leaf { target, from, .. } =
-                        &mut self.nodes[event.node].content
-                    {
+                    if let NodeContent::Leaf { target, from, .. } = &mut self.nodes[event.node].content {
                         *from = Some(target.read(world)?);
                     }
                 }
@@ -184,22 +179,13 @@ impl Playback {
         Ok(())
     }
 
-    fn capture_group(
-        &mut self,
-        world: &World,
-        group: usize,
-        end: bool,
-    ) -> Result<(), TweenOutcome> {
+    fn capture_group(&mut self, world: &World, group: usize, end: bool) -> Result<(), TweenOutcome> {
         let limit = self.nodes[group].subtree_end;
         for node in &mut self.nodes[group + 1..limit] {
             let Some(offset) = node.offsets.iter_mut().find(|offset| offset.group == group) else {
                 continue;
             };
-            let slot = if end {
-                &mut offset.to
-            } else {
-                &mut offset.from
-            };
+            let slot = if end { &mut offset.to } else { &mut offset.from };
             if slot.is_some() {
                 continue;
             }

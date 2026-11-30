@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    AccessPlan, BufferAccess, BufferHandle, BufferRange, BufferUse, CommandPosition, CommandSite,
-    RhiResult, TextureAccess, TextureAspect, TextureHandle, TextureSubresourceRange, TextureUse,
+    AccessPlan, BufferAccess, BufferHandle, BufferRange, BufferUse, CommandPosition, CommandSite, RhiResult,
+    TextureAccess, TextureAspect, TextureHandle, TextureSubresourceRange, TextureUse,
 };
 use ash::vk::{self, Handle as _};
 
@@ -102,22 +102,14 @@ fn texture_access(
 }
 
 fn lower(store: &BarrierStateStore, plan: &AccessPlan) -> BarrierSchedule {
-    let lowering = store
-        .lower(plan, &FakeResources)
-        .expect("the fake access plan lowers");
+    let lowering = store.lower(plan, &FakeResources).expect("the fake access plan lowers");
     store.commit(lowering)
 }
 
 #[test]
 fn storage_write_then_read_between_dispatches_emits_one_barrier() {
     let handle = buffer(1);
-    let write = buffer_access(
-        command(0, 0),
-        handle,
-        0,
-        Some(64),
-        BufferUse::StorageReadWrite,
-    );
+    let write = buffer_access(command(0, 0), handle, 0, Some(64), BufferUse::StorageReadWrite);
     let read = buffer_access(command(0, 1), handle, 0, Some(64), BufferUse::StorageRead);
     let plan = AccessPlan {
         buffers: vec![write, read, read],
@@ -130,25 +122,14 @@ fn storage_write_then_read_between_dispatches_emits_one_barrier() {
     let batch = &schedule.batches[0];
     assert_eq!(batch.position, command(0, 1));
     assert_eq!(batch.buffers.len(), 1);
-    assert!(
-        batch
-            .source_stages
-            .contains(vk::PipelineStageFlags::COMPUTE_SHADER)
-    );
+    assert!(batch.source_stages.contains(vk::PipelineStageFlags::COMPUTE_SHADER));
     assert!(
         batch
             .destination_stages
             .contains(vk::PipelineStageFlags::COMPUTE_SHADER)
     );
-    assert!(
-        batch.buffers[0]
-            .src_access_mask
-            .contains(vk::AccessFlags::SHADER_WRITE)
-    );
-    assert_eq!(
-        batch.buffers[0].dst_access_mask,
-        vk::AccessFlags::SHADER_READ
-    );
+    assert!(batch.buffers[0].src_access_mask.contains(vk::AccessFlags::SHADER_WRITE));
+    assert_eq!(batch.buffers[0].dst_access_mask, vk::AccessFlags::SHADER_READ);
 }
 
 #[test]
@@ -182,18 +163,9 @@ fn sampled_read_after_color_attachment_write_transitions_layout() {
 
     assert_eq!(schedule.batches.len(), 2);
     let barrier = &schedule.batches[1].images[0];
-    assert_eq!(
-        barrier.old_layout,
-        vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL
-    );
-    assert_eq!(
-        barrier.new_layout,
-        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
-    );
-    assert_eq!(
-        barrier.src_access_mask,
-        vk::AccessFlags::COLOR_ATTACHMENT_WRITE
-    );
+    assert_eq!(barrier.old_layout, vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL);
+    assert_eq!(barrier.new_layout, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL);
+    assert_eq!(barrier.src_access_mask, vk::AccessFlags::COLOR_ATTACHMENT_WRITE);
     assert_eq!(barrier.dst_access_mask, vk::AccessFlags::SHADER_READ);
 }
 
@@ -202,13 +174,7 @@ fn transfer_destination_then_vertex_read_emits_buffer_barrier() {
     let handle = buffer(3);
     let plan = AccessPlan {
         buffers: vec![
-            buffer_access(
-                command(0, 0),
-                handle,
-                32,
-                Some(96),
-                BufferUse::TransferDestination,
-            ),
+            buffer_access(command(0, 0), handle, 32, Some(96), BufferUse::TransferDestination),
             buffer_access(command(1, 0), handle, 32, Some(96), BufferUse::VertexRead),
         ],
         textures: Vec::new(),
@@ -220,20 +186,11 @@ fn transfer_destination_then_vertex_read_emits_buffer_barrier() {
     let batch = &schedule.batches[0];
     assert_eq!(batch.position, command(1, 0));
     assert_eq!(batch.source_stages, vk::PipelineStageFlags::TRANSFER);
-    assert_eq!(
-        batch.destination_stages,
-        vk::PipelineStageFlags::VERTEX_INPUT
-    );
+    assert_eq!(batch.destination_stages, vk::PipelineStageFlags::VERTEX_INPUT);
     assert_eq!(batch.buffers[0].offset, 32);
     assert_eq!(batch.buffers[0].size, 96);
-    assert_eq!(
-        batch.buffers[0].src_queue_family_index,
-        vk::QUEUE_FAMILY_IGNORED
-    );
-    assert_eq!(
-        batch.buffers[0].dst_queue_family_index,
-        vk::QUEUE_FAMILY_IGNORED
-    );
+    assert_eq!(batch.buffers[0].src_queue_family_index, vk::QUEUE_FAMILY_IGNORED);
+    assert_eq!(batch.buffers[0].dst_queue_family_index, vk::QUEUE_FAMILY_IGNORED);
 }
 
 #[test]
@@ -243,20 +200,8 @@ fn write_after_read_and_write_after_write_both_emit_barriers() {
         buffers: vec![
             buffer_access(command(0, 0), handle, 0, Some(32), BufferUse::VertexRead),
             buffer_access(command(0, 1), handle, 0, Some(32), BufferUse::IndexRead),
-            buffer_access(
-                command(0, 2),
-                handle,
-                0,
-                Some(32),
-                BufferUse::TransferDestination,
-            ),
-            buffer_access(
-                command(0, 3),
-                handle,
-                0,
-                Some(32),
-                BufferUse::StorageReadWrite,
-            ),
+            buffer_access(command(0, 2), handle, 0, Some(32), BufferUse::TransferDestination),
+            buffer_access(command(0, 3), handle, 0, Some(32), BufferUse::StorageReadWrite),
         ],
         textures: Vec::new(),
     };
@@ -310,10 +255,7 @@ fn read_after_read_transitions_when_layout_changes() {
     assert_eq!(schedule.batches.len(), 2);
     let barrier = &schedule.batches[1].images[0];
     assert_eq!(barrier.old_layout, vk::ImageLayout::GENERAL);
-    assert_eq!(
-        barrier.new_layout,
-        vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
-    );
+    assert_eq!(barrier.new_layout, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL);
     assert_eq!(barrier.src_access_mask, vk::AccessFlags::SHADER_READ);
     assert_eq!(barrier.dst_access_mask, vk::AccessFlags::SHADER_READ);
 }
@@ -471,10 +413,7 @@ fn destroying_resources_discards_their_tracked_state() {
     let schedule = lower(&store, &reads);
 
     assert!(schedule.batches[0].buffers.is_empty());
-    assert_eq!(
-        schedule.batches[0].images[0].old_layout,
-        vk::ImageLayout::UNDEFINED
-    );
+    assert_eq!(schedule.batches[0].images[0].old_layout, vk::ImageLayout::UNDEFINED);
 }
 
 #[test]
@@ -506,19 +445,10 @@ fn every_semantic_use_has_a_complete_vulkan_mapping() {
         (TextureUse::ColorAttachmentWrite, ImageAspect::Color),
         (TextureUse::ColorAttachmentReadWrite, ImageAspect::Color),
         (TextureUse::ResolveDestination, ImageAspect::Color),
-        (
-            TextureUse::DepthStencilAttachmentReadOnly,
-            ImageAspect::Depth,
-        ),
+        (TextureUse::DepthStencilAttachmentReadOnly, ImageAspect::Depth),
         (TextureUse::DepthStencilAttachmentWrite, ImageAspect::Depth),
-        (
-            TextureUse::DepthStencilAttachmentReadOnly,
-            ImageAspect::Stencil,
-        ),
-        (
-            TextureUse::DepthStencilAttachmentWrite,
-            ImageAspect::Stencil,
-        ),
+        (TextureUse::DepthStencilAttachmentReadOnly, ImageAspect::Stencil),
+        (TextureUse::DepthStencilAttachmentWrite, ImageAspect::Stencil),
     ];
     for (usage, aspect) in texture_uses {
         let mapping = texture_mapping(usage, aspect);
@@ -537,10 +467,8 @@ fn every_semantic_use_has_a_complete_vulkan_mapping() {
 fn distinct_reading_uses_never_share_a_layout(uses: &[(TextureUse, ImageAspect)]) {
     for (index, first) in uses.iter().enumerate() {
         for second in &uses[index + 1..] {
-            let (first_mapping, second_mapping) = (
-                texture_mapping(first.0, first.1),
-                texture_mapping(second.0, second.1),
-            );
+            let (first_mapping, second_mapping) =
+                (texture_mapping(first.0, first.1), texture_mapping(second.0, second.1));
             let both_read_only = !first_mapping.access.writes && !second_mapping.access.writes;
             assert!(
                 !(both_read_only && first_mapping.layout == second_mapping.layout),

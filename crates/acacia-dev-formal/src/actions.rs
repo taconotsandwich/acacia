@@ -44,8 +44,7 @@ pub(crate) struct ActionCatalog {
     groups: &'static [&'static [ActionSpec]],
 }
 
-type ActionIter =
-    std::iter::Flatten<std::iter::Copied<std::slice::Iter<'static, &'static [ActionSpec]>>>;
+type ActionIter = std::iter::Flatten<std::iter::Copied<std::slice::Iter<'static, &'static [ActionSpec]>>>;
 
 impl ActionCatalog {
     const fn new(groups: &'static [&'static [ActionSpec]]) -> Self {
@@ -76,16 +75,7 @@ pub(crate) const ACTIONS: ActionCatalog = ActionCatalog::new(catalog::GROUPS);
 const COVERED_MEANING: &str = "reviewed evidence binding; not scenario-level semantic proof";
 
 /// The tiers that gather other tiers' steps.
-const AGGREGATE_TIERS: &[&str] = &[
-    "any",
-    "dev-only-host",
-    "host",
-    "macos",
-    "linux",
-    "web",
-    "no-std",
-    "net",
-];
+const AGGREGATE_TIERS: &[&str] = &["any", "dev-only-host", "host", "macos", "linux", "web", "no-std", "net"];
 
 const fn action(
     id: &'static str,
@@ -115,12 +105,10 @@ impl CoverageContext {
     }
 
     fn coverage(&self, spec: &ActionSpec) -> Result<ActionCoverage, String> {
-        let projected = self.projection.action(spec.id).ok_or_else(|| {
-            format!(
-                "formal action `{}` is absent from catalog projection",
-                spec.id
-            )
-        })?;
+        let projected = self
+            .projection
+            .action(spec.id)
+            .ok_or_else(|| format!("formal action `{}` is absent from catalog projection", spec.id))?;
         let evidence = projected.evidence_ids.iter().collect::<BTreeSet<_>>();
         let step_ids = self
             .projection
@@ -139,11 +127,7 @@ impl CoverageContext {
         Ok(ActionCoverage {
             action_id: projected.action_id.clone(),
             status: projected.disposition,
-            evidence_ids: projected
-                .evidence_ids
-                .iter()
-                .map(|id| id.as_str().to_owned())
-                .collect(),
+            evidence_ids: projected.evidence_ids.iter().map(|id| id.as_str().to_owned()).collect(),
             requirement_ids: projected
                 .requirement_ids
                 .iter()

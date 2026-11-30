@@ -7,13 +7,10 @@ use std::{
 
 use acacia_editor::session::EditorSession;
 
-use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
-};
+use super::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources};
 use crate::{
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability,
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl, ScenarioAdapter,
+    ScenarioCapability,
     executable_artifact::{ExecutableRole, RequiredExecutableArtifact},
     scenario::ScenarioScope,
 };
@@ -67,16 +64,13 @@ pub struct EditorSessionAdapter {
 
 impl fmt::Debug for EditorSessionAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, session_open, import_worker) =
-            self.state
-                .try_borrow()
-                .map_or((false, false, None), |state| {
-                    (
-                        !state.closed,
-                        state.session.is_some(),
-                        Some(state.retained_import_worker.canonical_path().to_path_buf()),
-                    )
-                });
+        let (open, session_open, import_worker) = self.state.try_borrow().map_or((false, false, None), |state| {
+            (
+                !state.closed,
+                state.session.is_some(),
+                Some(state.retained_import_worker.canonical_path().to_path_buf()),
+            )
+        });
         formatter
             .debug_struct("EditorSessionAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -228,9 +222,7 @@ fn validate_workspace(filesystem_root: &Path, scenario_root: &Path) -> Result<()
     Ok(())
 }
 
-fn exact_unix_host_lease(
-    decision: &CapabilityExecutionDecision,
-) -> Result<&CapabilityProbeLease, String> {
+fn exact_unix_host_lease(decision: &CapabilityExecutionDecision) -> Result<&CapabilityProbeLease, String> {
     if !decision.qualifies_execution() {
         return Err(format!(
             "editor-session requires an available capability decision, observed {:?}",

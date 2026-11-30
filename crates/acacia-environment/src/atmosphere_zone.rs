@@ -44,21 +44,13 @@ impl ZoneOverride for AtmosphereOverride {
     const TYPE_NAME: &'static str = "acacia.environment.Atmosphere";
     fn parameters(parameters: &mut ZoneParameters<Self>) {
         parameters.step("enabled", |zone| &zone.enabled, |zone| &mut zone.enabled);
-        parameters.lerp(
-            "sea_level",
-            |zone| &zone.sea_level,
-            |zone| &mut zone.sea_level,
-        );
+        parameters.lerp("sea_level", |zone| &zone.sea_level, |zone| &mut zone.sea_level);
         parameters.lerp(
             "planet_radius",
             |zone| &zone.planet_radius,
             |zone| &mut zone.planet_radius,
         );
-        parameters.lerp(
-            "thickness",
-            |zone| &zone.thickness,
-            |zone| &mut zone.thickness,
-        );
+        parameters.lerp("thickness", |zone| &zone.thickness, |zone| &mut zone.thickness);
         parameters.lerp("rayleigh", |zone| &zone.rayleigh, |zone| &mut zone.rayleigh);
         parameters.lerp("mie", |zone| &zone.mie, |zone| &mut zone.mie);
         parameters.lerp("ozone", |zone| &zone.ozone, |zone| &mut zone.ozone);
@@ -96,14 +88,8 @@ impl AtmosphereOverride {
 }
 
 #[cfg(feature = "runtime-render")]
-pub(crate) fn at_point(
-    world: &acacia_ecs::World,
-    base: &Atmosphere,
-    point: Vec3,
-    layers: u32,
-) -> Option<Atmosphere> {
-    acacia_zone::Zones::evaluate(world, point, layers, AtmosphereOverride::inherit(base))
-        .apply(base)
+pub(crate) fn at_point(world: &acacia_ecs::World, base: &Atmosphere, point: Vec3, layers: u32) -> Option<Atmosphere> {
+    acacia_zone::Zones::evaluate(world, point, layers, AtmosphereOverride::inherit(base)).apply(base)
 }
 
 #[cfg(feature = "runtime-render")]
@@ -114,11 +100,7 @@ pub(crate) fn for_query(
 ) -> Option<Atmosphere> {
     zones.map_or_else(
         || Some(base.clone()),
-        |zones| {
-            zones
-                .evaluate(world, AtmosphereOverride::inherit(base))
-                .apply(base)
-        },
+        |zones| zones.evaluate(world, AtmosphereOverride::inherit(base)).apply(base),
     )
 }
 

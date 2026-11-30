@@ -101,10 +101,7 @@ fn session() -> PlaybackSession {
 }
 
 fn generation(state: &VideoState, id: &VideoSurfaceId) -> u32 {
-    state
-        .snapshot(id.token())
-        .expect("the surface is known")
-        .generation
+    state.snapshot(id.token()).expect("the surface is known").generation
 }
 
 /// A source change replaces the session, so a count kept inside one would
@@ -186,10 +183,7 @@ fn a_failure_survives_the_session_that_carried_it() {
     let snapshot = state.snapshot(id.token()).expect("the surface is known");
     assert_eq!(snapshot.last_error, Some(PlaybackError::source("boom")));
     assert_eq!(snapshot.readiness, crate::session::Readiness::Failed);
-    assert_eq!(
-        snapshot.generation, 1,
-        "the source that failed still counted"
-    );
+    assert_eq!(snapshot.generation, 1, "the source that failed still counted");
 }
 
 /// A `src` that will not load never produces a session at all, and that is the
@@ -202,10 +196,7 @@ fn a_source_that_never_loaded_still_answers() {
     state.fail(&id, PlaybackError::source("no such file"));
 
     let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(
-        snapshot.last_error,
-        Some(PlaybackError::source("no such file"))
-    );
+    assert_eq!(snapshot.last_error, Some(PlaybackError::source("no such file")));
     assert_eq!(snapshot.generation, 0, "no source ever opened");
     assert!(state.sessions.is_empty());
 }
@@ -289,10 +280,7 @@ fn a_frame_reaching_the_gpu_leaves_every_other_failure_alone() {
     state.record_presentation(&id, Ok(()));
 
     let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(
-        snapshot.last_error,
-        Some(PlaybackError::source("no such file"))
-    );
+    assert_eq!(snapshot.last_error, Some(PlaybackError::source("no such file")));
     assert_eq!(snapshot.readiness, crate::session::Readiness::Failed);
 }
 

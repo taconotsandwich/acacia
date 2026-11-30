@@ -52,29 +52,19 @@ pub fn runtime_cargo_features_for_package(id: &str) -> &'static [&'static str] {
 }
 
 pub fn server_runtime_cargo_features_for_package(id: &str) -> &'static [&'static str] {
-    package_spec(id)
-        .map(|spec| spec.server_runtime_features)
-        .unwrap_or(&[])
+    package_spec(id).map(|spec| spec.server_runtime_features).unwrap_or(&[])
 }
 
 pub fn editor_cargo_features_for_package(id: &str) -> &'static [&'static str] {
     cargo_features_for_package(CargoFeatureContext::EditorApp, id)
 }
 
-pub fn cargo_features_for_package(
-    context: CargoFeatureContext,
-    id: &str,
-) -> &'static [&'static str] {
-    package_spec(id)
-        .map(|spec| features_of(context, spec))
-        .unwrap_or(&[])
+pub fn cargo_features_for_package(context: CargoFeatureContext, id: &str) -> &'static [&'static str] {
+    package_spec(id).map(|spec| features_of(context, spec)).unwrap_or(&[])
 }
 
 /// A package's features in a context's crate.
-pub(crate) fn features_of(
-    context: CargoFeatureContext,
-    spec: &'static EnginePackageSpec,
-) -> &'static [&'static str] {
+pub(crate) fn features_of(context: CargoFeatureContext, spec: &'static EnginePackageSpec) -> &'static [&'static str] {
     match context {
         CargoFeatureContext::Runtime => spec.runtime_features,
         CargoFeatureContext::Import => spec.import_features,
@@ -94,19 +84,13 @@ pub(crate) fn features_of(
     }
 }
 
-pub fn cargo_feature_entries_for_package(
-    context: CargoFeatureContext,
-    id: &str,
-) -> &'static [&'static str] {
+pub fn cargo_feature_entries_for_package(context: CargoFeatureContext, id: &str) -> &'static [&'static str] {
     package_spec(id)
         .map(|spec| feature_entries_of(context, spec))
         .unwrap_or(&[])
 }
 
-fn feature_entries_of(
-    context: CargoFeatureContext,
-    spec: &EnginePackageSpec,
-) -> &'static [&'static str] {
+fn feature_entries_of(context: CargoFeatureContext, spec: &EnginePackageSpec) -> &'static [&'static str] {
     match context {
         CargoFeatureContext::Runtime => spec.runtime_feature_entries,
         CargoFeatureContext::Import => spec.import_feature_entries,
@@ -125,9 +109,7 @@ fn feature_entries_of(
     }
 }
 
-pub fn generated_cargo_features_for_context(
-    context: CargoFeatureContext,
-) -> Vec<GeneratedCargoFeature> {
+pub fn generated_cargo_features_for_context(context: CargoFeatureContext) -> Vec<GeneratedCargoFeature> {
     let mut features = Vec::new();
     for spec in catalog() {
         for feature in cargo_features_for_package(context, spec.id) {
@@ -140,9 +122,7 @@ pub fn generated_cargo_features_for_context(
     features
 }
 
-pub fn generated_default_cargo_features_for_context(
-    context: CargoFeatureContext,
-) -> Option<Vec<String>> {
+pub fn generated_default_cargo_features_for_context(context: CargoFeatureContext) -> Option<Vec<String>> {
     match context {
         CargoFeatureContext::Import
         | CargoFeatureContext::EditorManifest
@@ -166,16 +146,11 @@ pub fn generated_default_cargo_features_for_context(
                 )
                 .collect(),
         ),
-        CargoFeatureContext::Runtime
-        | CargoFeatureContext::Scripting
-        | CargoFeatureContext::Facade => None,
+        CargoFeatureContext::Runtime | CargoFeatureContext::Scripting | CargoFeatureContext::Facade => None,
     }
 }
 
-pub fn generated_cargo_feature_entries_for_package(
-    context: CargoFeatureContext,
-    id: &str,
-) -> Vec<String> {
+pub fn generated_cargo_feature_entries_for_package(context: CargoFeatureContext, id: &str) -> Vec<String> {
     package_spec(id)
         .map(|spec| generated_cargo_feature_entries_for_spec(context, spec))
         .unwrap_or_default()
@@ -363,9 +338,7 @@ pub(crate) fn generated_cargo_feature_entries_for_spec(
     );
     if matches!(
         context,
-        CargoFeatureContext::Build
-            | CargoFeatureContext::EditorShaders
-            | CargoFeatureContext::Acceptance
+        CargoFeatureContext::Build | CargoFeatureContext::EditorShaders | CargoFeatureContext::Acceptance
     ) {
         entries.extend(shader_provider_feature_entries(spec));
     }
@@ -393,17 +366,13 @@ fn shader_provider_feature_entries(spec: &EnginePackageSpec) -> Vec<String> {
         .iter()
         .copied()
         .filter(|krate| {
-            *krate == "acacia-shader-groups"
-                || *krate == "acacia-shader-aot"
-                || krate.ends_with("-shader-aot")
+            *krate == "acacia-shader-groups" || *krate == "acacia-shader-aot" || krate.ends_with("-shader-aot")
         })
         .map(|krate| format!("dep:{krate}"))
         .collect()
 }
 
-pub(crate) fn shader_provider_crates(
-    spec: &EnginePackageSpec,
-) -> impl Iterator<Item = &'static str> + '_ {
+pub(crate) fn shader_provider_crates(spec: &EnginePackageSpec) -> impl Iterator<Item = &'static str> + '_ {
     spec.crates
         .iter()
         .copied()
@@ -418,9 +387,7 @@ pub fn editor_plugin_name(editor_crate: &str) -> String {
 
 /// The editor plugins of `packages`' editor crates, for the editor to run
 /// for a project that enables them.
-pub fn editor_plugins_for_packages<'a>(
-    packages: impl IntoIterator<Item = &'a str>,
-) -> BTreeSet<String> {
+pub fn editor_plugins_for_packages<'a>(packages: impl IntoIterator<Item = &'a str>) -> BTreeSet<String> {
     packages
         .into_iter()
         .filter_map(package_spec)
@@ -464,10 +431,7 @@ pub fn bundle_artifacts_for_packages(packages: &ResolvedEnginePackages) -> Vec<B
     artifacts.into_iter().collect()
 }
 
-pub fn cargo_features_for_packages(
-    context: CargoFeatureContext,
-    packages: &ResolvedEnginePackages,
-) -> Vec<String> {
+pub fn cargo_features_for_packages(context: CargoFeatureContext, packages: &ResolvedEnginePackages) -> Vec<String> {
     let mut features = BTreeSet::new();
     for package in packages.enabled() {
         for feature in cargo_features_for_package(context, package) {

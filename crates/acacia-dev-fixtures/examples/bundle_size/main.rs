@@ -36,18 +36,12 @@ fn main() -> ExitCode {
 
 fn scaffold_project(engine_root: &Path, project_dir: &Path) -> Result<(), String> {
     let dir = utf8_path(project_dir)?;
-    run_cli(
-        engine_root,
-        &["new", dir, "--template", SCAFFOLD_TEMPLATE, "--no-git"],
-    )
+    run_cli(engine_root, &["new", dir, "--template", SCAFFOLD_TEMPLATE, "--no-git"])
 }
 
 fn build_project(engine_root: &Path, project_dir: &Path) -> Result<(), String> {
     let dir = utf8_path(project_dir)?;
-    run_cli(
-        engine_root,
-        &["build", "--project", dir, "--profile", "release"],
-    )
+    run_cli(engine_root, &["build", "--project", dir, "--profile", "release"])
 }
 
 fn run_cli(engine_root: &Path, args: &[&str]) -> Result<(), String> {
@@ -84,24 +78,11 @@ fn print_measurement(measurement: &BundleMeasurement) {
     );
     println!("bundle: {}", measurement.app.display());
     for file in &measurement.files {
-        println!(
-            "  bundle file {}: {} bytes",
-            file.relative_path.display(),
-            file.bytes
-        );
+        println!("  bundle file {}: {} bytes", file.relative_path.display(), file.bytes);
     }
-    println!(
-        "measurement summary: {}",
-        measurement.summary_path.display()
-    );
-    println!(
-        "bundle file inventory: {}",
-        measurement.bundle_files_path.display()
-    );
-    println!(
-        "baked shader library: {}",
-        measurement.shader.path.display()
-    );
+    println!("measurement summary: {}", measurement.summary_path.display());
+    println!("bundle file inventory: {}", measurement.bundle_files_path.display());
+    println!("baked shader library: {}", measurement.shader.path.display());
     println!(
         "runtime Cargo manifest: {}",
         measurement.runtime_graph.manifest_path.display()
@@ -135,12 +116,8 @@ fn utf8_path(path: &Path) -> Result<&str, String> {
 
 fn engine_root(default: &Path, configured: Option<OsString>) -> Result<PathBuf, String> {
     let requested = configured.map_or_else(|| default.to_path_buf(), PathBuf::from);
-    let root = fs::canonicalize(&requested).map_err(|error| {
-        format!(
-            "canonicalize bundle-size engine root {}: {error}",
-            requested.display()
-        )
-    })?;
+    let root = fs::canonicalize(&requested)
+        .map_err(|error| format!("canonicalize bundle-size engine root {}: {error}", requested.display()))?;
     if !root.join("Cargo.toml").is_file() || !root.join("crates/acacia-cli").is_dir() {
         return Err(format!(
             "bundle-size engine root is not an Acacia checkout: {}",
@@ -156,20 +133,14 @@ struct PreparedWorkdir {
 }
 
 fn prepare_workdir(root: &Path, configured: Option<OsString>) -> Result<PreparedWorkdir, String> {
-    let path = PathBuf::from(
-        configured.ok_or("bundle-size preparation requires an explicit persistent destination")?,
-    );
+    let path = PathBuf::from(configured.ok_or("bundle-size preparation requires an explicit persistent destination")?);
     if !path.is_absolute() {
         return Err(format!(
             "bundle-size destination must be an absolute path: {}",
             path.display()
         ));
     }
-    if path.starts_with(root.join("target"))
-        || path
-            .components()
-            .any(|component| component.as_os_str() == "target")
-    {
+    if path.starts_with(root.join("target")) || path.components().any(|component| component.as_os_str() == "target") {
         return Err("bundle-size destination must stay outside target directories".into());
     }
     if path.exists() {
@@ -178,8 +149,7 @@ fn prepare_workdir(root: &Path, configured: Option<OsString>) -> Result<Prepared
             path.display()
         ));
     }
-    fs::create_dir_all(&path)
-        .map_err(|error| format!("create bundle-size workdir {}: {error}", path.display()))?;
+    fs::create_dir_all(&path).map_err(|error| format!("create bundle-size workdir {}: {error}", path.display()))?;
     Ok(PreparedWorkdir { path })
 }
 

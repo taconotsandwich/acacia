@@ -7,8 +7,8 @@ mod parallel_completion;
 mod parallel_regions;
 
 use crate::{
-    AbortPolicy, BehaviorGraph, BehaviorVm, BtNodeKind, ExitCause, LayerStatus, LeafKind,
-    LeafResult, ParallelPolicy, VmYield,
+    AbortPolicy, BehaviorGraph, BehaviorVm, BtNodeKind, ExitCause, LayerStatus, LeafKind, LeafResult, ParallelPolicy,
+    VmYield,
 };
 
 #[test]
@@ -24,9 +24,7 @@ fn coordinator_runs_nested_regions_and_preserves_event_order() {
     assert_exit(exited, 1, LayerStatus::Success, ExitCause::Completed);
     let check = vm.continue_event().expect("deliver Work exit");
     assert_leaf(check, 2, LeafKind::Condition, false);
-    let finish = vm
-        .submit(LeafResult::Condition(true))
-        .expect("complete nested Run");
+    let finish = vm.submit(LeafResult::Condition(true)).expect("complete nested Run");
     assert_leaf(finish, 0, LeafKind::Condition, false);
     assert_eq!(
         vm.submit(LeafResult::Condition(false)).expect("stay Idle"),
@@ -51,13 +49,10 @@ fn coordinator_runs_nested_regions_and_preserves_event_order() {
 
     let work = vm.begin_tick(0.25).expect("third tick");
     assert_leaf(work, 1, LeafKind::Task, true);
-    let finish = vm
-        .submit(LeafResult::Task(LayerStatus::Running))
-        .expect("running Work");
+    let finish = vm.submit(LeafResult::Task(LayerStatus::Running)).expect("running Work");
     assert_leaf(finish, 0, LeafKind::Condition, false);
     assert_exit(
-        vm.submit(LeafResult::Condition(true))
-            .expect("request Work abort"),
+        vm.submit(LeafResult::Condition(true)).expect("request Work abort"),
         1,
         LayerStatus::Running,
         ExitCause::Preempted,

@@ -42,11 +42,7 @@ pub extern "C" fn acacia_input_device_id(index: i32) -> u32 {
 /// `out_ptr` is a size query.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_device_type(
-    device_id: u32,
-    out_ptr: *mut u8,
-    out_capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_input_device_type(device_id: u32, out_ptr: *mut u8, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,
@@ -77,11 +73,7 @@ pub unsafe extern "C" fn acacia_input_device_type(
 /// `out_ptr` is a size query.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_device_name(
-    device_id: u32,
-    out_ptr: *mut u8,
-    out_capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_input_device_name(device_id: u32, out_ptr: *mut u8, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,
@@ -190,10 +182,7 @@ pub extern "C" fn acacia_input_device_control_value_kind(device_id: u32, control
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_device_control_binding_kind(
-    device_id: u32,
-    control_index: i32,
-) -> u8 {
+pub extern "C" fn acacia_input_device_control_binding_kind(device_id: u32, control_index: i32) -> u8 {
     if control_index < 0 {
         return 0;
     }
@@ -218,10 +207,7 @@ pub extern "C" fn acacia_input_device_control_binding_kind(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_device_control_value_type_id(
-    device_id: u32,
-    control_index: i32,
-) -> u64 {
+pub extern "C" fn acacia_input_device_control_value_type_id(device_id: u32, control_index: i32) -> u64 {
     if control_index < 0 {
         return 0;
     }
@@ -246,10 +232,7 @@ pub extern "C" fn acacia_input_device_control_value_type_id(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_device_control_value_schema_hash(
-    device_id: u32,
-    control_index: i32,
-) -> u64 {
+pub extern "C" fn acacia_input_device_control_value_schema_hash(device_id: u32, control_index: i32) -> u64 {
     if control_index < 0 {
         return 0;
     }
@@ -266,11 +249,7 @@ pub extern "C" fn acacia_input_device_control_value_schema_hash(
         device
             .controls
             .get(control_index as usize)
-            .map(|control| {
-                input
-                    .action_maps
-                    .value_type_schema_hash(&control.value_type)
-            })
+            .map(|control| input.action_maps.value_type_schema_hash(&control.value_type))
             .unwrap_or(0)
     })
     .unwrap_or(0)

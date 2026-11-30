@@ -1,7 +1,5 @@
 use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
-use acacia_ui_paint::{
-    ResolvedUiImage, UiDrawList, UiImageResolveContext, UiImageResolvers, UiOverlayDrawList,
-};
+use acacia_ui_paint::{ResolvedUiImage, UiDrawList, UiImageResolveContext, UiImageResolvers, UiOverlayDrawList};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_prepared};
 
@@ -10,10 +8,7 @@ fn image_id() -> acacia_core::AssetId {
 }
 
 fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
-    let image = context
-        .asset_server
-        .load::<acacia_image::Texture>(image_id())
-        .get()?;
+    let image = context.asset_server.load::<acacia_image::Texture>(image_id()).get()?;
     assert!(
         context.upload_texture(&image),
         "{}x{} {:?} must be uploadable",
@@ -40,8 +35,7 @@ fn imported_small_images_render_at_their_authored_size_after_remounting() {
         let rgba: Vec<u8> = (0..size * size)
             .flat_map(|i| {
                 let (x, y) = (i % size, i / size);
-                let alpha = if x < border || y < border || x >= size - border || y >= size - border
-                {
+                let alpha = if x < border || y < border || x >= size - border || y >= size - border {
                     0
                 } else {
                     255
@@ -76,26 +70,17 @@ fn imported_small_images_render_at_their_authored_size_after_remounting() {
         let list = fixture.remove_resource::<UiDrawList>().unwrap();
         let entries = fixture.remove_resource::<UiOverlayDrawList>().unwrap();
         let format = acacia_gpu::TextureFormat::Rgba8Unorm;
-        let (mut world, feature) =
-            configured_world(&gpu, list, format, CanvasMode::Overlay, |world| {
-                world.insert_resource(entries);
-                world.insert_resource(server);
-                let mut resolvers = UiImageResolvers::new();
-                resolvers.register(resolve);
-                world.insert_resource(resolvers);
-            });
+        let (mut world, feature) = configured_world(&gpu, list, format, CanvasMode::Overlay, |world| {
+            world.insert_resource(entries);
+            world.insert_resource(server);
+            let mut resolvers = UiImageResolvers::new();
+            resolvers.register(resolve);
+            world.insert_resource(resolvers);
+        });
         for generation in 1..=3 {
-            world.resource_mut::<UiOverlayDrawList>().entries[0].entity =
-                acacia_core::Entity::new(0, generation);
+            world.resource_mut::<UiOverlayDrawList>().entries[0].entity = acacia_core::Entity::new(0, generation);
             acacia_ui_paint::ui_gpu_upload_system(&mut world);
-            let pixels = render_prepared(
-                &gpu,
-                &world,
-                feature.as_ref(),
-                format,
-                CanvasMode::Overlay,
-                [SIZE; 2],
-            );
+            let pixels = render_prepared(&gpu, &world, feature.as_ref(), format, CanvasMode::Overlay, [SIZE; 2]);
             assert_pixel(&pixels, [24, 32], [255, 0, 0, 255], 4);
             assert_pixel(&pixels, [40, 32], [0, 0, 255, 255], 4);
             assert_pixel(&pixels, [16, 32], [0, 0, 0, 255], 4);

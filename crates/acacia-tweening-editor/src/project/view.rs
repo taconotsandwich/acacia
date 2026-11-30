@@ -1,9 +1,5 @@
-use acacia_editor::project::{
-    open_project_dir_from_state, resolve_asset_source_file, source_path_from_registry_path,
-};
-use acacia_editor::state::{
-    AssetEntry, EditorState, TimelineClipView, TimelinePanelView, TimelineTrackView,
-};
+use acacia_editor::project::{open_project_dir_from_state, resolve_asset_source_file, source_path_from_registry_path};
+use acacia_editor::state::{AssetEntry, EditorState, TimelineClipView, TimelinePanelView, TimelineTrackView};
 
 use super::{EditorProjectError, TweenDocument, inspector::label, invalid};
 
@@ -12,19 +8,14 @@ pub(crate) fn selected_tween_view(state: &EditorState) -> Option<TimelinePanelVi
     Some(view(asset, &document))
 }
 
-pub(super) fn selected_document(
-    state: &EditorState,
-) -> Result<(&AssetEntry, TweenDocument), EditorProjectError> {
-    let asset = state
-        .selected_asset()
-        .ok_or_else(|| invalid("Select a tween asset"))?;
+pub(super) fn selected_document(state: &EditorState) -> Result<(&AssetEntry, TweenDocument), EditorProjectError> {
+    let asset = state.selected_asset().ok_or_else(|| invalid("Select a tween asset"))?;
     let path = source_path_from_registry_path(&asset.path);
     if !path.ends_with(".tween.json") {
         return Err(invalid("Select a tween asset"));
     }
     let project_dir = open_project_dir_from_state(state)?;
-    let file = resolve_asset_source_file(&project_dir, &path)?
-        .ok_or_else(|| invalid("Tween asset is missing"))?;
+    let file = resolve_asset_source_file(&project_dir, &path)?.ok_or_else(|| invalid("Tween asset is missing"))?;
     let bytes = std::fs::read(file)?;
     Ok((asset, TweenDocument::read(&bytes)?))
 }
@@ -114,9 +105,7 @@ fn view(asset: &AssetEntry, document: &TweenDocument) -> TimelinePanelView {
         is_tween: true,
         revision: revision(asset, document),
         context_label: "Tween asset".into(),
-        status_label:
-            "Each lane uses its sequence's local seconds; values and settings are in Inspector"
-                .into(),
+        status_label: "Each lane uses its sequence's local seconds; values and settings are in Inspector".into(),
         editable: true,
         playback_enabled: false,
         // New lanes come from the tween composition controls, not track types.
@@ -157,8 +146,7 @@ fn display_durations(document: &TweenDocument) -> Vec<f64> {
         };
         if index > 0 {
             let parent = node["parent"].as_u64().expect("parent") as usize;
-            lengths[parent] =
-                lengths[parent].max(node["at"].as_f64().expect("start") + lengths[index]);
+            lengths[parent] = lengths[parent].max(node["at"].as_f64().expect("start") + lengths[index]);
         }
     }
     lengths

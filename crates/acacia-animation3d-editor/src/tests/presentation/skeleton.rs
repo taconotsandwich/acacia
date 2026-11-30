@@ -4,9 +4,7 @@ use acacia_editor::state::{AssetEntry, EditorState, SkeletonBoneView, SkeletonIn
 #[test]
 fn a_skeleton_opens_a_provider_unless_the_world_view_draws_3d() {
     crate::initialize_editor_registry();
-    use acacia_editor::presentation::preview::provider::{
-        AssetPreviewProvider, asset_preview_provider_for,
-    };
+    use acacia_editor::presentation::preview::provider::{AssetPreviewProvider, asset_preview_provider_for};
 
     let skeleton = AssetEntry::new(
         "skeleton",
@@ -20,10 +18,8 @@ fn a_skeleton_opens_a_provider_unless_the_world_view_draws_3d() {
         extensions: vec![".acaciadata".into()],
         ..Default::default()
     }];
-    let selected = |renders_3d| {
-        asset_preview_provider_for(&providers, &skeleton, renders_3d)
-            .map(|provider| provider.id.clone())
-    };
+    let selected =
+        |renders_3d| asset_preview_provider_for(&providers, &skeleton, renders_3d).map(|provider| provider.id.clone());
     assert_eq!(selected(false).as_deref(), Some("data"));
     assert_eq!(selected(true), None);
 }
@@ -61,10 +57,7 @@ fn hierarchy_uses_preorder_and_retains_selected_identity_across_duplicate_names(
     let rows = skeleton_rows(&pose(), Some(4), &HashSet::new(), "");
     let ids: Vec<_> = rows.iter().map(|row| row.id.as_str()).collect();
     assert_eq!(ids, ["bone:0", "bone:1", "bone:3", "bone:2", "bone:4"]);
-    assert_eq!(
-        rows.iter().map(|row| row.depth).collect::<Vec<_>>(),
-        [0, 1, 2, 1, 2]
-    );
+    assert_eq!(rows.iter().map(|row| row.depth).collect::<Vec<_>>(), [0, 1, 2, 1, 2]);
     assert!(rows[4].selected);
     assert!(!rows[2].selected);
     assert_eq!(selected_bone("bone:5", &pose()), None);
@@ -103,18 +96,11 @@ fn matrices_are_read_only_and_respect_an_inspector_locked_to_another_asset() {
     let rows = skeleton_inspector_rows(&snapshot, "bone:4");
     assert!(!rows.is_empty());
     assert!(rows.iter().all(|row| !row.editable));
-    assert!(
-        rows.iter()
-            .any(|row| row.group == "Bind model" && row.name == "Row 3")
-    );
+    assert!(rows.iter().any(|row| row.group == "Bind model" && row.name == "Row 3"));
     // Selecting another asset does not replace the locked Inspector's skeleton.
     snapshot.selected_asset_id = "other".into();
     let locked = skeleton_inspector_rows(&snapshot, "");
-    assert!(
-        locked
-            .iter()
-            .any(|row| row.group == "Skeleton" && row.name == "Bones")
-    );
+    assert!(locked.iter().any(|row| row.group == "Skeleton" && row.name == "Bones"));
     snapshot.inspector_target_id = "other".into();
     assert!(skeleton_inspector_rows(&snapshot, "bone:4").is_empty());
 }

@@ -37,11 +37,7 @@ fn a_cue_typed_on_the_local_grid_reaches_the_file_in_seconds() {
     editor.settle_status("Saved");
     let saved = editor.disk(EVENT_PATH);
     assert!(saved.starts_with(HEADER), "{saved}");
-    for part in [
-        "clip = \"project://assets/step.wav\"",
-        "bpm = 240",
-        "exit_seconds = 1",
-    ] {
+    for part in ["clip = \"project://assets/step.wav\"", "bpm = 240", "exit_seconds = 1"] {
         assert!(saved.contains(part), "{part} in {saved}");
     }
 

@@ -81,8 +81,7 @@ fn watch_selection() {
 
 #[test]
 fn inactive_tool_and_session_owned_selection_events() {
-    let session =
-        EditorPluginSession::new(|_, _| Ok(json!({"active": false, "selectedPoints": []})));
+    let session = EditorPluginSession::new(|_, _| Ok(json!({"active": false, "selectedPoints": []})));
     session
         .call(
             "command",

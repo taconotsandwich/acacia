@@ -4,12 +4,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use acacia_scripting_core::managed_dispatch::{ActiveManagedDispatchSerial, ManagedDispatchState};
 use acacia_scripting_core::script_packet::{
     DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE,
-    PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
-    ScriptStorageEpoch,
+    PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
 use acacia_scripting_core::{
-    CallbackMask, FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, ScriptDispatcher,
-    ScriptTypeId, ScriptTypeMap, StatusCode,
+    CallbackMask, FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, ScriptDispatcher, ScriptTypeId,
+    ScriptTypeMap, StatusCode,
 };
 
 use crate::ffi::script::packet;
@@ -34,18 +33,12 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     assert_eq!(request.header().opcode, Opcode::DispatchControl);
     let header = request.header();
     let controls = request
-        .records::<DispatchControlRecord>(
-            header.records_offset,
-            header.record_count,
-            "attach batch test controls",
-        )
+        .records::<DispatchControlRecord>(header.records_offset, header.record_count, "attach batch test controls")
         .unwrap();
     let mut fail = false;
     for control in controls {
         CONTROLS.lock().unwrap().push(control.control);
-        if control.control == ScriptDispatchControl::Awake
-            && FAIL_AWAKE.swap(false, Ordering::AcqRel)
-        {
+        if control.control == ScriptDispatchControl::Awake && FAIL_AWAKE.swap(false, Ordering::AcqRel) {
             let entry = request
                 .records::<DispatchLifecycleEntry>(
                     control.entries_offset,
@@ -54,11 +47,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
                 )
                 .unwrap()[0];
             acacia_scripting_core::ffi::world_ptr::with_world_mut(|world| {
-                packet::seed_script_owner_revision_for_test(
-                    world,
-                    entry.entity_bits,
-                    entry.script_type_id,
-                );
+                packet::seed_script_owner_revision_for_test(world, entry.entity_bits, entry.script_type_id);
             })
             .expect("managed callback has world access");
             fail = true;
@@ -129,23 +118,13 @@ fn test_world(mask: CallbackMask) -> acacia_ecs::World {
     world
 }
 
-fn request(
-    entity: acacia_core::Entity,
-    type_id: u64,
-    handle: u64,
-) -> (FfiEntity, FfiScriptTypeId, FfiGCHandle) {
-    (
-        FfiEntity::from(entity),
-        FfiScriptTypeId(type_id),
-        FfiGCHandle(handle),
-    )
+fn request(entity: acacia_core::Entity, type_id: u64, handle: u64) -> (FfiEntity, FfiScriptTypeId, FfiGCHandle) {
+    (FfiEntity::from(entity), FfiScriptTypeId(type_id), FfiGCHandle(handle))
 }
 
 #[test]
 fn active_dispatch_rejects_nonempty_batch_before_staging() {
-    let _guard = TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut world = test_world(CallbackMask::NONE);
     let entity = world.spawn();
     world.insert_resource(ActiveManagedDispatchSerial::new(7).unwrap());
@@ -163,11 +142,7 @@ fn active_dispatch_rejects_nonempty_batch_before_staging() {
         "script attach cannot run during a managed callback dispatch"
     );
     assert!(world.get_resource::<ManagedScriptStore>().is_none());
-    assert!(
-        world
-            .resource::<crate::systems::ScriptDispatchIndex>()
-            .is_empty()
-    );
+    assert!(world.resource::<crate::systems::ScriptDispatchIndex>().is_empty());
     assert!(!packet::script_owner_revision_exists_for_test(
         &world,
         FfiEntity::from(entity).0,
@@ -178,9 +153,7 @@ fn active_dispatch_rejects_nonempty_batch_before_staging() {
 
 #[test]
 fn first_store_attachment_updates_an_existing_empty_dispatch_index() {
-    let _guard = TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut world = test_world(CallbackMask::NONE);
     let entity = world.spawn();
 
@@ -191,19 +164,12 @@ fn first_store_attachment_updates_an_existing_empty_dispatch_index() {
     )
     .unwrap();
 
-    assert_eq!(
-        world
-            .resource::<crate::systems::ScriptDispatchIndex>()
-            .len(),
-        1
-    );
+    assert_eq!(world.resource::<crate::systems::ScriptDispatchIndex>().len(), 1);
 }
 
 #[test]
 fn reversed_required_scripts_stage_in_dependency_order() {
-    let _guard = TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut world = test_world(CallbackMask::NONE);
     world
         .resource_mut::<ScriptTypeMap>()
@@ -218,22 +184,14 @@ fn reversed_required_scripts_stage_in_dependency_order() {
     .unwrap();
 
     let store = world.resource::<ManagedScriptStore>();
-    let a_sequence = store
-        .get(entity, ScriptTypeId(TYPE_A))
-        .unwrap()
-        .insertion_sequence();
-    let b_sequence = store
-        .get(entity, ScriptTypeId(TYPE_B))
-        .unwrap()
-        .insertion_sequence();
+    let a_sequence = store.get(entity, ScriptTypeId(TYPE_A)).unwrap().insertion_sequence();
+    let b_sequence = store.get(entity, ScriptTypeId(TYPE_B)).unwrap().insertion_sequence();
     assert!(a_sequence < b_sequence);
 }
 
 #[test]
 fn missing_and_cyclic_requirements_leave_no_partial_storage() {
-    let _guard = TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut missing_world = test_world(CallbackMask::NONE);
     missing_world
         .resource_mut::<ScriptTypeMap>()
@@ -265,10 +223,7 @@ fn missing_and_cyclic_requirements_leave_no_partial_storage() {
     assert_eq!(
         attach_script_requests(
             &mut cycle_world,
-            &[
-                request(cycle_entity, TYPE_A, 401),
-                request(cycle_entity, TYPE_B, 402),
-            ],
+            &[request(cycle_entity, TYPE_A, 401), request(cycle_entity, TYPE_B, 402),],
             AttachPanicCleanup::ManagedResponse,
         ),
         Err((0, StatusCode::MissingRequiredComponent))
@@ -283,9 +238,7 @@ fn missing_and_cyclic_requirements_leave_no_partial_storage() {
 
 #[test]
 fn one_off_fatal_cleans_native_ownership_without_a_second_managed_crossing() {
-    let _guard = TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut world = test_world(CallbackMask(CallbackMask::CB_AWAKE));
     let entity = world.spawn();
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
@@ -311,12 +264,7 @@ fn one_off_fatal_cleans_native_ownership_without_a_second_managed_crossing() {
             );
         });
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .resource::<crate::systems::ScriptDispatchIndex>()
-                    .len(),
-                0
-            );
+            assert_eq!(world.resource::<crate::systems::ScriptDispatchIndex>().len(), 0);
         });
         scope.with_mut(|world| {
             assert!(!packet::script_owner_revision_exists_for_test(
@@ -328,17 +276,14 @@ fn one_off_fatal_cleans_native_ownership_without_a_second_managed_crossing() {
         let controls = CONTROLS.lock().unwrap().clone();
         assert_eq!(
             controls,
-            vec![
-                ScriptDispatchControl::BindAttachment,
-                ScriptDispatchControl::Awake,
-            ]
+            vec![ScriptDispatchControl::BindAttachment, ScriptDispatchControl::Awake,]
         );
         scope.with_mut(|world| {
-            assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world))
+            assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+                world
+            ))
         });
-        scope.with_mut(|world| {
-            assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 2)
-        });
+        scope.with_mut(|world| assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 2));
     })
     .expect("no world is bound");
 }

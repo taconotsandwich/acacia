@@ -1,9 +1,8 @@
 use crate::{
-    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams,
-    NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputDiff, PlayInputQuery, PlayInputState,
-    PlayProgress, PlayRunMode, PlaySessionId, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot,
-    PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult,
-    SharedFrameSlots,
+    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor,
+    PlayError, PlayInput, PlayInputDiff, PlayInputQuery, PlayInputState, PlayProgress, PlayRunMode, PlaySessionId,
+    PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
+    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_node::{NodeData, NodeFile};
 use std::path::Path;
@@ -22,8 +21,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// Begin play on `world`, loading it into a fresh live world rooted at
     /// `project_root` (used to resolve assets/scripts/csharp) and running entry
     /// lifecycle. Returns initial logs. Errors if a session is already active.
-    fn enter(&mut self, world: &NodeFile, project_root: &Path)
-    -> Result<PlayStepResult, PlayError>;
+    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError>;
 
     /// Advance `frames` deterministic fixed-step frames. Errors if not active,
     /// and while the session's own loop is running (see
@@ -77,9 +75,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
-        Err(PlayError::backend(
-            "this play backend does not expose input state",
-        ))
+        Err(PlayError::backend("this play backend does not expose input state"))
     }
 
     /// Deliver `value` into a live script's public string `field` so the running
@@ -118,9 +114,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// so observe-only backends and test doubles need not implement it.
     fn send_input(&mut self, input: PlayInput) -> Result<(), PlayError> {
         let _ = input;
-        Err(PlayError::backend(
-            "this play backend does not support input injection",
-        ))
+        Err(PlayError::backend("this play backend does not support input injection"))
     }
 
     /// Render `world` to an image file at `output` (a headless "screenshot") so
@@ -160,9 +154,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
         let _ = (vertices, indices, params);
-        Err(PlayError::backend(
-            "this play backend does not support navmesh baking",
-        ))
+        Err(PlayError::backend("this play backend does not support navmesh baking"))
     }
 
     /// Apply the part of one authoring node that `edit` names into the active
@@ -171,17 +163,13 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// inspector write.
     fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
         let _ = (node, edit);
-        Err(PlayError::backend(
-            "this play backend does not support live node edits",
-        ))
+        Err(PlayError::backend("this play backend does not support live node edits"))
     }
 
     /// Delete nodes and their subtrees from the active world.
     fn delete_nodes(&mut self, ids: &[uuid::Uuid]) -> Result<(), PlayError> {
         let _ = ids;
-        Err(PlayError::backend(
-            "this play backend does not support node deletion",
-        ))
+        Err(PlayError::backend("this play backend does not support node deletion"))
     }
 
     /// Duplicate subtrees, returning their new root ids in request order.
@@ -198,9 +186,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// process-global runtime.
     fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         let _ = project_root;
-        Err(PlayError::backend(
-            "this play backend does not support script reload",
-        ))
+        Err(PlayError::backend("this play backend does not support script reload"))
     }
 
     /// Serve the active session the project's imports as the editor last
@@ -210,9 +196,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// import removed goes missing, the way the session's own asset server
     /// reports any reload. Errors if not active.
     fn refresh_imports(&mut self) -> Result<(), PlayError> {
-        Err(PlayError::backend(
-            "this play backend does not refresh imported assets",
-        ))
+        Err(PlayError::backend("this play backend does not refresh imported assets"))
     }
 
     /// Show the session's frames through `present`: from the next `enter`, or
@@ -221,9 +205,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// the ring it names goes away with the session.
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let _ = present;
-        Err(PlayError::backend(
-            "this play backend does not present frames",
-        ))
+        Err(PlayError::backend("this play backend does not present frames"))
     }
 
     /// Take the memory of the GPU textures behind the slots of the ring
@@ -244,9 +226,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// own, so a host that gets this refusal advances the game by stepping it.
     fn set_run_mode(&mut self, mode: PlayRunMode) -> Result<(), PlayError> {
         let _ = mode;
-        Err(PlayError::backend(
-            "this play backend has no loop of its own",
-        ))
+        Err(PlayError::backend("this play backend has no loop of its own"))
     }
 
     /// What the session's own loop did since the last poll: the frame it has
@@ -255,9 +235,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// the world rides on the poll rather than on a call of its own.
     fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
         let _ = world;
-        Err(PlayError::backend(
-            "this play backend has no loop of its own",
-        ))
+        Err(PlayError::backend("this play backend has no loop of its own"))
     }
 
     /// The frame rate the session's player settings ask for, when they name

@@ -49,8 +49,7 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
     let mut server = AssetServer::new();
     server.register_loader(acacia_vfx::unstable::component_kit::ParticleEffectLoader);
     let value = acacia_binary::to_value(effect).expect("test effect serializes");
-    let handle =
-        server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
+    let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     assert_eq!(
         handle.state(),
         HandleState::Loaded,
@@ -111,10 +110,7 @@ fn spawn_camera_2d(world: &mut World, position: Vec2) -> Entity {
 
 fn spawn_emitter_2d(world: &mut World, effect_id: AssetId, position: Vec2) -> Entity {
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        CpuParticleSystem2D::from_ref(AssetRef::new(effect_id)),
-    );
+    world.add_component(entity, CpuParticleSystem2D::from_ref(AssetRef::new(effect_id)));
     world.add_component(entity, transform_2d(position));
     entity
 }
@@ -244,16 +240,10 @@ fn simulate_2d_keeps_emitters_seen_by_each_camera_at_the_nearest_views_lod() {
     let mut world = world_2d(effect_id, &effect, Some(screen_800x600()));
     world.register_component::<acacia_ecs::RenderLayers>("RenderLayers");
     let first = spawn_camera_2d(&mut world, Vec2::ZERO);
-    world
-        .get_component_mut::<Camera2D>(first)
-        .unwrap()
-        .culling_mask = 1;
+    world.get_component_mut::<Camera2D>(first).unwrap().culling_mask = 1;
     let last = spawn_camera_2d(&mut world, Vec2::new(1000.0, 0.0));
     world.get_component_mut::<Camera2D>(last).unwrap().priority = 1;
-    world
-        .get_component_mut::<Camera2D>(last)
-        .unwrap()
-        .culling_mask = 2;
+    world.get_component_mut::<Camera2D>(last).unwrap().culling_mask = 2;
     let near_first = spawn_emitter_2d(&mut world, effect_id, Vec2::new(10.0, 0.0));
     let near_last = spawn_emitter_2d(&mut world, effect_id, Vec2::new(1005.0, 0.0));
     world.add_component(near_last, acacia_ecs::RenderLayers(2));

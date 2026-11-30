@@ -146,16 +146,8 @@ fn renderer_resolution_and_output_choose_the_same_project_default() {
     renderers.set_default(CameraSourceKind::Camera2D, project);
     world.insert_resource(renderers);
     for (assigned, resolution, feature) in [
-        (
-            Some(explicit),
-            AssetReferenceResolution::Assigned(explicit),
-            "explicit",
-        ),
-        (
-            None,
-            AssetReferenceResolution::ProjectDefault(project),
-            "project",
-        ),
+        (Some(explicit), AssetReferenceResolution::Assigned(explicit), "explicit"),
+        (None, AssetReferenceResolution::ProjectDefault(project), "project"),
         (
             Some(missing),
             AssetReferenceResolution::ProjectDefault(project),
@@ -352,11 +344,7 @@ fn once_per_frame_world() -> World {
     world
 }
 
-fn camera_output(
-    id: u32,
-    kind: CameraSourceKind,
-    viewport: CameraViewport,
-) -> RenderOutputDescriptor {
+fn camera_output(id: u32, kind: CameraSourceKind, viewport: CameraViewport) -> RenderOutputDescriptor {
     RenderOutputDescriptor {
         camera_entity: Some(Entity::new(id, 1)),
         viewport,
@@ -403,15 +391,9 @@ fn a_planned_frame_draws_its_once_per_frame_features_in_the_last_output_covering
         camera_output(3, CameraSourceKind::Camera3D, half(0.5)),
         camera_output(4, CameraSourceKind::Camera2D, CameraViewport::FULL),
     ];
-    assert_eq!(
-        draws_once(&mut world, &outputs, true),
-        [false, true, false, false]
-    );
+    assert_eq!(draws_once(&mut world, &outputs, true), [false, true, false, false]);
     assert_eq!(draws_once(&mut world, &outputs[2..], true), [true, false]);
-    assert_eq!(
-        draws_once(&mut world, &outputs, false),
-        [true, true, true, false]
-    );
+    assert_eq!(draws_once(&mut world, &outputs, false), [true, true, true, false]);
 }
 
 #[test]
@@ -428,10 +410,7 @@ fn a_split_frame_draws_its_once_per_frame_features_in_each_part() {
         renderer: Some(into_frame_target_renderer()),
         ..output
     });
-    assert_eq!(
-        draws_once(&mut world, &into_frame_target, true),
-        [false, true]
-    );
+    assert_eq!(draws_once(&mut world, &into_frame_target, true), [false, true]);
 }
 
 /// Draws the scene into a texture the graph allocates, then composites it
@@ -491,9 +470,7 @@ fn a_partial_viewport_keeps_the_target_but_clears_the_textures_its_graph_allocat
         );
         let graph = &frame.graph;
         let hdr = graph.resource_id("hdr").expect("the scene texture");
-        let output = graph
-            .resource_id(target.output_resource())
-            .expect("the frame target");
+        let output = graph.resource_id(target.output_resource()).expect("the frame target");
         assert_eq!(
             graph.color_load(PassId(0), hdr),
             LoadOp::Clear(clear),
@@ -551,16 +528,9 @@ fn dont_clear_loads_imported_output_but_initializes_its_scratch_attachments() {
         let hdr = graph.resource_id("hdr").unwrap();
         let depth = graph.resource_id("depth").unwrap();
         let output = graph.resource_id(target.output_resource()).unwrap();
-        assert_eq!(
-            graph.color_clear(),
-            None,
-            "DontClear has no authored background"
-        );
+        assert_eq!(graph.color_clear(), None, "DontClear has no authored background");
         assert!(graph.clears_color("hdr") && !graph.clears_color(target.output_resource()));
-        assert_eq!(
-            graph.color_load(PassId(0), hdr),
-            LoadOp::Clear(Color::BLACK)
-        );
+        assert_eq!(graph.color_load(PassId(0), hdr), LoadOp::Clear(Color::BLACK));
         assert_eq!(graph.depth_load(PassId(0), depth), LoadOp::Clear(1.0));
         assert_eq!(graph.color_load(PassId(1), output), LoadOp::Load);
         let policy = world.resource::<CurrentRenderCameraOutput>();

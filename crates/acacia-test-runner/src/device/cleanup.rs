@@ -3,29 +3,19 @@ use std::collections::BTreeSet;
 use super::*;
 
 impl DeviceLease {
-    pub(super) fn forwards(
-        &self,
-        canceled: &Arc<AtomicBool>,
-        deadline: Instant,
-    ) -> Result<BTreeSet<u16>, String> {
-        let output = run(
-            self.command().args(["forward", "--list"]),
-            canceled,
-            deadline,
-        )?;
+    pub(super) fn forwards(&self, canceled: &Arc<AtomicBool>, deadline: Instant) -> Result<BTreeSet<u16>, String> {
+        let output = run(self.command().args(["forward", "--list"]), canceled, deadline)?;
         output
             .lines()
             .filter_map(|line| {
                 let fields = line.split_whitespace().collect::<Vec<_>>();
-                (fields.len() == 3 && fields[0] == self.device && fields[2] == "tcp:40123").then(
-                    || {
-                        fields[1]
-                            .strip_prefix("tcp:")
-                            .ok_or("unexpected ADB forwarding endpoint")?
-                            .parse::<u16>()
-                            .map_err(error)
-                    },
-                )
+                (fields.len() == 3 && fields[0] == self.device && fields[2] == "tcp:40123").then(|| {
+                    fields[1]
+                        .strip_prefix("tcp:")
+                        .ok_or("unexpected ADB forwarding endpoint")?
+                        .parse::<u16>()
+                        .map_err(error)
+                })
             })
             .collect()
     }

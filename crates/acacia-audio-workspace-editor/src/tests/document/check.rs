@@ -18,12 +18,7 @@ fn refused_fixtures() -> Vec<(String, String, String)> {
     let mut fixtures = std::fs::read_dir(&dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())
-        .filter(|path| {
-            path.is_file()
-                && path
-                    .extension()
-                    .is_some_and(|extension| extension == "acaciadata")
-        })
+        .filter(|path| path.is_file() && path.extension().is_some_and(|extension| extension == "acaciadata"))
         .map(|path| {
             let text = std::fs::read_to_string(&path).unwrap();
             let header = toml::from_str::<toml::Table>(&text).unwrap();
@@ -49,9 +44,7 @@ fn the_save_checks_refuse_every_refused_fixture() {
             .iter()
             .filter(|check| check.data_type == data_type)
             .flat_map(|check| (check.check)(&text))
-            .filter(|diagnostic| {
-                diagnostic.is_error() && !diagnostic.message.contains("could not be checked")
-            })
+            .filter(|diagnostic| diagnostic.is_error() && !diagnostic.message.contains("could not be checked"))
             .collect::<Vec<_>>();
         assert!(!refusals.is_empty(), "the editor saves {name}");
     }

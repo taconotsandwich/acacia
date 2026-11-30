@@ -31,22 +31,14 @@ impl FeatureCorpusSnapshot {
         collect_feature_paths(path, &mut paths)?;
         paths.sort();
         if paths.is_empty() {
-            return Err(format!(
-                "no .feature files found beneath {}",
-                path.display()
-            ));
+            return Err(format!("no .feature files found beneath {}", path.display()));
         }
-        let canonical_input = fs::canonicalize(path)
-            .map_err(|error| format!("resolve feature input {}: {error}", path.display()))?;
+        let canonical_input =
+            fs::canonicalize(path).map_err(|error| format!("resolve feature input {}: {error}", path.display()))?;
         let identity_root = if canonical_input.is_file() {
             canonical_input
                 .parent()
-                .ok_or_else(|| {
-                    format!(
-                        "feature input {} has no identity parent",
-                        canonical_input.display()
-                    )
-                })?
+                .ok_or_else(|| format!("feature input {} has no identity parent", canonical_input.display()))?
                 .to_owned()
         } else {
             canonical_input
@@ -56,8 +48,8 @@ impl FeatureCorpusSnapshot {
         let mut sources = Vec::with_capacity(paths.len());
         let mut features = Vec::with_capacity(paths.len());
         for path in paths {
-            let source_path = fs::canonicalize(&path)
-                .map_err(|error| format!("resolve feature {}: {error}", path.display()))?;
+            let source_path =
+                fs::canonicalize(&path).map_err(|error| format!("resolve feature {}: {error}", path.display()))?;
             if !canonical_paths.insert(source_path.clone()) {
                 return Err(format!(
                     "feature source {} appears more than once",
@@ -79,12 +71,8 @@ impl FeatureCorpusSnapshot {
             let mut contents = Vec::new();
             file.read_to_end(&mut contents)
                 .map_err(|error| format!("read feature {}: {error}", source_path.display()))?;
-            let text = std::str::from_utf8(&contents).map_err(|error| {
-                format!(
-                    "feature source {} is not valid UTF-8: {error}",
-                    source_path.display()
-                )
-            })?;
+            let text = std::str::from_utf8(&contents)
+                .map_err(|error| format!("feature source {} is not valid UTF-8: {error}", source_path.display()))?;
             let mut feature = Feature::parse(text, GherkinEnv::default())
                 .map_err(|error| format!("parse {}: {error}", source_path.display()))?;
             feature.path = Some(source_path.clone());
@@ -129,9 +117,7 @@ impl FeatureCorpusSnapshot {
     }
 
     pub(crate) fn source(&self, path: &Path) -> Option<&FeatureSourceSnapshot> {
-        self.sources
-            .iter()
-            .find(|source| source.source_path == path)
+        self.sources.iter().find(|source| source.source_path == path)
     }
 
     pub(crate) fn into_features(self) -> Vec<Feature> {
@@ -140,20 +126,13 @@ impl FeatureCorpusSnapshot {
 }
 
 fn collect_feature_paths(path: &Path, paths: &mut Vec<PathBuf>) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(path)
-        .map_err(|error| format!("inspect {}: {error}", path.display()))?;
+    let metadata = fs::symlink_metadata(path).map_err(|error| format!("inspect {}: {error}", path.display()))?;
     if metadata.file_type().is_symlink() {
-        return Err(format!(
-            "feature input {} is a symbolic link",
-            path.display()
-        ));
+        return Err(format!("feature input {} is a symbolic link", path.display()));
     }
     if metadata.is_file() {
         if path.extension() != Some(OsStr::new("feature")) {
-            return Err(format!(
-                "feature input {} is not a .feature file",
-                path.display()
-            ));
+            return Err(format!("feature input {} is not a .feature file", path.display()));
         }
         paths.push(path.to_path_buf());
         return Ok(());
@@ -165,11 +144,9 @@ fn collect_feature_paths(path: &Path, paths: &mut Vec<PathBuf>) -> Result<(), St
         ));
     }
 
-    let entries = fs::read_dir(path)
-        .map_err(|error| format!("read feature directory {}: {error}", path.display()))?;
+    let entries = fs::read_dir(path).map_err(|error| format!("read feature directory {}: {error}", path.display()))?;
     for entry in entries {
-        let entry =
-            entry.map_err(|error| format!("read entry beneath {}: {error}", path.display()))?;
+        let entry = entry.map_err(|error| format!("read entry beneath {}: {error}", path.display()))?;
         let entry_path = entry.path();
         let file_type = entry
             .file_type()
@@ -214,16 +191,11 @@ fn canonical_identity_path(path: &Path) -> Result<String, String> {
     let components = path
         .components()
         .map(|component| match component {
-            Component::Normal(value) => value.to_str().map(str::to_owned).ok_or_else(|| {
-                format!(
-                    "feature identity path {} is not valid UTF-8",
-                    path.display()
-                )
-            }),
-            Component::Prefix(_)
-            | Component::RootDir
-            | Component::CurDir
-            | Component::ParentDir => Err(format!(
+            Component::Normal(value) => value
+                .to_str()
+                .map(str::to_owned)
+                .ok_or_else(|| format!("feature identity path {} is not valid UTF-8", path.display())),
+            Component::Prefix(_) | Component::RootDir | Component::CurDir | Component::ParentDir => Err(format!(
                 "feature identity path {} is not canonical and relative",
                 path.display()
             )),

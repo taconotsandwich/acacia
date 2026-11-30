@@ -75,9 +75,7 @@ impl ViewState {
 }
 
 fn find<T: Any + Send + Sync>(values: &[Arc<dyn Any + Send + Sync>]) -> Option<Arc<T>> {
-    values
-        .iter()
-        .find_map(|value| Arc::clone(value).downcast::<T>().ok())
+    values.iter().find_map(|value| Arc::clone(value).downcast::<T>().ok())
 }
 
 impl PartialEq for ViewState {
@@ -89,9 +87,7 @@ impl PartialEq for ViewState {
 impl fmt::Debug for ViewState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let values = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        f.debug_struct("ViewState")
-            .field("values", &values.len())
-            .finish()
+        f.debug_struct("ViewState").field("values", &values.len()).finish()
     }
 }
 
@@ -253,12 +249,7 @@ impl ViewHistoryStore {
 
     /// Hold `textures`, which the graph of the view `key` kept this frame,
     /// for the view's next frame, and return what it kept before to `pool`.
-    pub fn keep(
-        &mut self,
-        key: ViewKey,
-        mut textures: Vec<(String, TextureHandle)>,
-        pool: &mut TexturePool,
-    ) {
+    pub fn keep(&mut self, key: ViewKey, mut textures: Vec<(String, TextureHandle)>, pool: &mut TexturePool) {
         match self.views.get_mut(&key) {
             Some(entry) => {
                 release(&mut entry.textures, pool);
@@ -274,10 +265,7 @@ impl ViewHistoryStore {
         for (key, entry) in &mut self.views {
             if key.camera == Some(camera) {
                 entry.cut_pending = true;
-                entry
-                    .state
-                    .get_or_default::<crate::RenderConvergence>()
-                    .invalidate();
+                entry.state.get_or_default::<crate::RenderConvergence>().invalidate();
             }
         }
     }
@@ -325,9 +313,7 @@ impl ViewHistoryStore {
     /// Notify each view that scene content changed.
     pub fn invalidate_convergence(&self) {
         for (_, state) in self.states() {
-            state
-                .get_or_default::<crate::RenderConvergence>()
-                .invalidate();
+            state.get_or_default::<crate::RenderConvergence>().invalidate();
         }
     }
 
@@ -356,13 +342,7 @@ fn with_texture_pool<R>(world: &mut World, f: impl FnOnce(&mut TexturePool) -> R
 /// its [`CurrentViewHistory`], and resolve the world's current view against
 /// it: its previous frame, and the jitter of its projection when `jitters`.
 /// Without a [`ViewHistoryStore`] no view keeps a history.
-pub(crate) fn begin_view_history(
-    world: &mut World,
-    key: ViewKey,
-    shape: ViewShape,
-    jitters: bool,
-    capture: bool,
-) {
+pub(crate) fn begin_view_history(world: &mut World, key: ViewKey, shape: ViewShape, jitters: bool, capture: bool) {
     if capture {
         world.remove_resource::<CurrentViewHistory>();
         return;
@@ -376,11 +356,7 @@ pub(crate) fn begin_view_history(
     let history = with_texture_pool(world, |pool| store.begin(key, shape, view_projection, pool));
     let (jitter, previous_jitter) = store.jitter(&key, jitters);
     if let Some(view) = view {
-        world.insert_resource(view.resolved(
-            history.previous_view_projection(),
-            jitter,
-            previous_jitter,
-        ));
+        world.insert_resource(view.resolved(history.previous_view_projection(), jitter, previous_jitter));
     }
     world.insert_resource(store);
     world.insert_resource(history);

@@ -40,9 +40,7 @@ fn constructing_pbr_requests_does_not_build_native_pipelines() {
     assert_eq!(after.render_builds, before.render_builds);
     assert_eq!(after.compute_builds, before.compute_builds);
 
-    pipelines
-        .lookup(BASE_VARIANT)
-        .expect("resolve a PBR request");
+    pipelines.lookup(BASE_VARIANT).expect("resolve a PBR request");
     assert_eq!(
         gpu.pipeline_cache().statistics().render_builds,
         before.render_builds + 1,
@@ -70,11 +68,7 @@ fn pbr_requests_share_native_pipelines_across_resource_initializations() {
         let left = scope.spawn(|| first.init.pbr_pipeline.lookup(BASE_VARIANT).unwrap());
         let right = scope.spawn(|| second.init.pbr_pipeline.lookup(BASE_VARIANT).unwrap());
         let baseline = left.join().unwrap();
-        assert_eq!(
-            right.join().unwrap(),
-            baseline,
-            "concurrent requests coalesce"
-        );
+        assert_eq!(right.join().unwrap(), baseline, "concurrent requests coalesce");
         baseline
     });
     assert_eq!(
@@ -124,12 +118,7 @@ fn pbr_requests_share_native_pipelines_across_resource_initializations() {
     let retargeted = second
         .init
         .pbr_pipeline
-        .retargeted(
-            &gpu,
-            &second.shaders,
-            &second.groups,
-            &RenderTargetSettings::default(),
-        )
+        .retargeted(&gpu, &second.shaders, &second.groups, &RenderTargetSettings::default())
         .unwrap();
     assert_eq!(
         gpu.pipeline_cache().statistics().render_builds,
@@ -156,17 +145,16 @@ fn warming_a_pbr_scene_prepares_its_first_rendered_frames() {
     let Some(gpu) = gpu_or_skip(GpuDevice::new_with_config(&gpu_test_graphics_config())) else {
         return;
     };
-    let counts =
-        super::workload::exercise(&gpu, shader_library(&gpu), false, |event| match event {
-            super::workload::SceneEvent::Begin(phase) | super::workload::SceneEvent::End(phase) => {
-                std::hint::black_box(phase);
-            }
-            #[cfg(feature = "gpu-timings")]
-            super::workload::SceneEvent::GpuFrame { phase, nanoseconds } => {
-                std::hint::black_box((phase, nanoseconds));
-            }
-            super::workload::SceneEvent::FirstFrame => {}
-        });
+    let counts = super::workload::exercise(&gpu, shader_library(&gpu), false, |event| match event {
+        super::workload::SceneEvent::Begin(phase) | super::workload::SceneEvent::End(phase) => {
+            std::hint::black_box(phase);
+        }
+        #[cfg(feature = "gpu-timings")]
+        super::workload::SceneEvent::GpuFrame { phase, nanoseconds } => {
+            std::hint::black_box((phase, nanoseconds));
+        }
+        super::workload::SceneEvent::FirstFrame => {}
+    });
     std::hint::black_box((
         counts.warm_elapsed,
         counts.warm_pipelines,

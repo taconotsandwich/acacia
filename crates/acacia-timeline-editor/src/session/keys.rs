@@ -26,10 +26,7 @@ fn field_target(selection: &TimelineSelection, scope: &str) -> Option<TimelineFi
     }
 }
 
-fn target_fields<'a>(
-    view: &'a TimelinePanelView,
-    target: &TimelineFieldTarget,
-) -> Option<&'a [TimelineFieldView]> {
+fn target_fields<'a>(view: &'a TimelinePanelView, target: &TimelineFieldTarget) -> Option<&'a [TimelineFieldView]> {
     match target {
         TimelineFieldTarget::Track { track } => view
             .tracks
@@ -131,11 +128,7 @@ impl TimelineKeys for EditorSession {
         let Some(view) = self.snapshot().timeline_panel.filter(|view| view.editable) else {
             return timeline_edit_rejected("Select an editable timeline to add a track.");
         };
-        let result = self.timeline_add_track(
-            &view.asset_id,
-            &format!("Track {}", view.tracks.len() + 1),
-            type_name,
-        );
+        let result = self.timeline_add_track(&view.asset_id, &format!("Track {}", view.tracks.len() + 1), type_name);
         if result.is_success() && project::timeline_track_is_registered(type_name) {
             let added = self
                 .snapshot()
@@ -186,11 +179,7 @@ impl TimelineKeys for EditorSession {
         let Ok(time) = text.trim().parse::<f64>() else {
             return timeline_edit_rejected("A key time must be a number.");
         };
-        timeline_key_edit(
-            self,
-            CurveKeyEdit::Move { index, time },
-            "Move timeline key failed",
-        )
+        timeline_key_edit(self, CurveKeyEdit::Move { index, time }, "Move timeline key failed")
     }
 
     fn timeline_set_key_value(&mut self, index: usize, value: &str) -> EditorCommandResult {
@@ -205,11 +194,7 @@ impl TimelineKeys for EditorSession {
     }
 
     fn timeline_remove_key(&mut self, index: usize) -> EditorCommandResult {
-        timeline_key_edit(
-            self,
-            CurveKeyEdit::Remove { index },
-            "Remove timeline key failed",
-        )
+        timeline_key_edit(self, CurveKeyEdit::Remove { index }, "Remove timeline key failed")
     }
 
     fn timeline_edit_field(&mut self, row: &str, value: &str) -> EditorCommandResult {
@@ -221,20 +206,15 @@ impl TimelineKeys for EditorSession {
         let Some(target) = field_target(selection, scope) else {
             return timeline_edit_rejected("Select what that field belongs to.");
         };
-        let Some(view) = snapshot
-            .timeline_panel
-            .as_ref()
-            .filter(|view| view.editable)
-        else {
+        let Some(view) = snapshot.timeline_panel.as_ref().filter(|view| view.editable) else {
             return timeline_edit_rejected("Select an editable timeline to edit it.");
         };
         if scope != "marker" && row != "track.locked" && !editable_track(view, &selection.track) {
             return timeline_edit_rejected("Unlock the track to edit it.");
         }
         let mut cx = self.edit_context();
-        let outcome = cx.project(|service, state| {
-            project::timeline_set_field(service, state, &view.asset_id, &target, key, value)
-        });
+        let outcome = cx
+            .project(|service, state| project::timeline_set_field(service, state, &view.asset_id, &target, key, value));
         cx.commit(outcome, "timeline", "Edit timeline field failed")
     }
 
@@ -272,11 +252,7 @@ impl TimelineKeys for EditorSession {
     fn timeline_remove_selected_marker(&mut self) -> EditorCommandResult {
         let snapshot = self.snapshot();
         let selection = &snapshot.timeline_selection;
-        let Some(view) = snapshot
-            .timeline_panel
-            .as_ref()
-            .filter(|view| view.editable)
-        else {
+        let Some(view) = snapshot.timeline_panel.as_ref().filter(|view| view.editable) else {
             return timeline_edit_rejected("Select an editable timeline to remove a marker.");
         };
         if selection.marker.is_empty() {
@@ -291,9 +267,9 @@ impl TimelineKeys for EditorSession {
         anchor: f32,
         pixels_per_second: f32,
     ) -> TimelineSelection {
-        let selection =
-            self.timeline_view()
-                .begin_point(&self.snapshot(), point, anchor, pixels_per_second);
+        let selection = self
+            .timeline_view()
+            .begin_point(&self.snapshot(), point, anchor, pixels_per_second);
         self.publish_snapshot();
         selection
     }
@@ -312,33 +288,19 @@ impl TimelineKeys for EditorSession {
 
     fn commit_timeline_point_drag(&mut self) -> EditorCommandResult {
         let Some(edit) = self.timeline_view().finish_point(&self.snapshot()) else {
-            return EditorCommandResult::no_op(
-                String::new(),
-                "timeline",
-                vec![EditorRefreshHint::Inspector],
-            );
+            return EditorCommandResult::no_op(String::new(), "timeline", vec![EditorRefreshHint::Inspector]);
         };
         match edit.point {
             TimelinePoint::Key { index, .. } => timeline_key_edit(
                 self,
-                CurveKeyEdit::Move {
-                    index,
-                    time: edit.time,
-                },
+                CurveKeyEdit::Move { index, time: edit.time },
                 "Move timeline key failed",
             ),
             TimelinePoint::Marker { id } => {
                 let target = TimelineFieldTarget::Marker { id };
                 let mut cx = self.edit_context();
                 let outcome = cx.project(|service, state| {
-                    project::timeline_set_field(
-                        service,
-                        state,
-                        &edit.asset,
-                        &target,
-                        "time",
-                        &edit.time.to_string(),
-                    )
+                    project::timeline_set_field(service, state, &edit.asset, &target, "time", &edit.time.to_string())
                 });
                 cx.commit(outcome, "timeline", "Move timeline marker failed")
             }
@@ -348,11 +310,7 @@ impl TimelineKeys for EditorSession {
 
 /// Apply one key edit to the selected clip. The key the edit leaves selected
 /// follows it through a change of order.
-fn timeline_key_edit(
-    session: &mut EditorSession,
-    edit: CurveKeyEdit,
-    prefix: &str,
-) -> EditorCommandResult {
+fn timeline_key_edit(session: &mut EditorSession, edit: CurveKeyEdit, prefix: &str) -> EditorCommandResult {
     let snapshot = session.snapshot();
     let selection = &snapshot.timeline_selection;
     let view = snapshot.timeline_panel.as_ref();
@@ -365,14 +323,8 @@ fn timeline_key_edit(
     let mut selected = None;
     let mut cx = session.edit_context();
     let outcome = cx.project(|service, state| {
-        let (operation, index) = project::timeline_edit_key(
-            service,
-            state,
-            &view.asset_id,
-            &selection.track,
-            &selection.clip,
-            &edit,
-        )?;
+        let (operation, index) =
+            project::timeline_edit_key(service, state, &view.asset_id, &selection.track, &selection.clip, &edit)?;
         selected = Some(index);
         Ok(operation)
     });

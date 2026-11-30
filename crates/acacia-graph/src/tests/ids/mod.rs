@@ -9,12 +9,7 @@ fn typed_id_round_trip() {
 
     let id = NodeId::new();
     assert_eq!(id.to_string().parse::<NodeId>().unwrap(), id);
-    assert_eq!(
-        toml::from_str::<Wrapper>(&format!("id = \"{id}\""))
-            .unwrap()
-            .id,
-        id
-    );
+    assert_eq!(toml::from_str::<Wrapper>(&format!("id = \"{id}\"")).unwrap().id, id);
 }
 
 #[test]

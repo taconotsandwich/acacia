@@ -27,10 +27,7 @@ crate::abi_record! {
 
 impl UiStringRef {
     /// The canonical empty string.
-    pub const EMPTY: Self = Self {
-        offset: 0,
-        byte_len: 0,
-    };
+    pub const EMPTY: Self = Self { offset: 0, byte_len: 0 };
 
     /// Whether this reference names no bytes.
     pub const fn is_empty(self) -> bool {
@@ -84,13 +81,11 @@ impl<T: AbiType> UiSliceRef<T> {
 
     /// Total byte length of the referenced elements, rejecting overflow.
     pub fn byte_len(self) -> Result<u32, AbiError> {
-        self.count
-            .checked_mul(T::ABI_SIZE)
-            .ok_or(AbiError::LimitExceeded {
-                what: "UiSliceRef.count",
-                count: u64::from(self.count),
-                limit: u32::MAX / T::ABI_SIZE.max(1),
-            })
+        self.count.checked_mul(T::ABI_SIZE).ok_or(AbiError::LimitExceeded {
+            what: "UiSliceRef.count",
+            count: u64::from(self.count),
+            limit: u32::MAX / T::ABI_SIZE.max(1),
+        })
     }
 }
 

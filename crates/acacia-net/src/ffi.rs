@@ -45,9 +45,7 @@ use crate::core::error::DisconnectReason;
 use crate::core::message::MessageTypeId;
 #[cfg(test)]
 use crate::core::net::NetEvent;
-use crate::core::net::{
-    ConnectionId, FFI_EVENT_QUEUE_CAPACITY, NetStats, SessionRole, SessionState,
-};
+use crate::core::net::{ConnectionId, FFI_EVENT_QUEUE_CAPACITY, NetStats, SessionRole, SessionState};
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod authority;
@@ -73,8 +71,7 @@ mod session;
 pub use script_rpc::{FfiScriptRpcRequest, acacia_net_script_rpc_send};
 #[cfg(test)]
 pub(crate) use script_rpc::{
-    capture as capture_script_rpc, take_calls as take_script_rpc_calls,
-    test_send as send_script_rpc_test,
+    capture as capture_script_rpc, take_calls as take_script_rpc_calls, test_send as send_script_rpc_test,
 };
 mod standalone;
 mod support;
@@ -85,46 +82,39 @@ mod validator;
 pub use server::{FfiServerListener, acacia_net_server_start};
 
 pub use ecs_ir::{
-    acacia_net_ecs_ir_disconnect_complete, acacia_net_ecs_ir_disconnect_lease,
-    acacia_net_ecs_ir_message_type_id, acacia_net_ecs_ir_outbound_complete,
-    acacia_net_ecs_ir_outbound_lease, acacia_net_ecs_ir_outbound_next_len,
-    acacia_net_ecs_ir_peer_connected, acacia_net_ecs_ir_peer_disconnected,
-    acacia_net_ecs_ir_push_inbound, acacia_net_ecs_ir_set_session,
+    acacia_net_ecs_ir_disconnect_complete, acacia_net_ecs_ir_disconnect_lease, acacia_net_ecs_ir_message_type_id,
+    acacia_net_ecs_ir_outbound_complete, acacia_net_ecs_ir_outbound_lease, acacia_net_ecs_ir_outbound_next_len,
+    acacia_net_ecs_ir_peer_connected, acacia_net_ecs_ir_peer_disconnected, acacia_net_ecs_ir_push_inbound,
+    acacia_net_ecs_ir_set_session,
 };
 pub use events::acacia_net_drain_events;
 pub use identity::{
-    FfiNetworkIdentity, acacia_net_entity_find, acacia_net_entity_identity,
-    acacia_net_entity_set_owner, acacia_net_peer_disconnect, acacia_net_peer_ready,
+    FfiNetworkIdentity, acacia_net_entity_find, acacia_net_entity_identity, acacia_net_entity_set_owner,
+    acacia_net_peer_disconnect, acacia_net_peer_ready,
 };
 pub use interest::{
-    acacia_net_interest_subscribe, acacia_net_interest_track, acacia_net_interest_untrack,
-    acacia_net_interest_view,
+    acacia_net_interest_subscribe, acacia_net_interest_track, acacia_net_interest_untrack, acacia_net_interest_view,
 };
 pub use messaging::{
-    acacia_net_broadcast_bytes, acacia_net_inbox_drain, acacia_net_inbox_len,
-    acacia_net_inbox_next_payload_len, acacia_net_message_type_id_from_path,
-    acacia_net_register_recv, acacia_net_register_send, acacia_net_rpc_send, acacia_net_send_bytes,
+    acacia_net_broadcast_bytes, acacia_net_inbox_drain, acacia_net_inbox_len, acacia_net_inbox_next_payload_len,
+    acacia_net_message_type_id_from_path, acacia_net_register_recv, acacia_net_register_send, acacia_net_rpc_send,
+    acacia_net_send_bytes,
 };
 #[cfg(feature = "quic")]
 pub use quic::{
-    acacia_net_quic_connect_custom_roots_authenticated_v1,
-    acacia_net_quic_connect_pinned_certificate_authenticated_v1,
-    acacia_net_quic_connect_webpki_authenticated_v1,
-    acacia_net_quic_generate_local_development_identity, acacia_net_quic_host_authenticated_v1,
-    acacia_net_quic_listen_authenticated_v1,
+    acacia_net_quic_connect_custom_roots_authenticated_v1, acacia_net_quic_connect_pinned_certificate_authenticated_v1,
+    acacia_net_quic_connect_webpki_authenticated_v1, acacia_net_quic_generate_local_development_identity,
+    acacia_net_quic_host_authenticated_v1, acacia_net_quic_listen_authenticated_v1,
 };
 pub use session::{
     acacia_net_authenticated_abi_v1, acacia_net_authenticated_identity_v1, acacia_net_connections,
-    acacia_net_disconnect, acacia_net_local_client_id, acacia_net_session_stats,
-    acacia_net_session_status, acacia_net_stop,
+    acacia_net_disconnect, acacia_net_local_client_id, acacia_net_session_stats, acacia_net_session_status,
+    acacia_net_stop,
 };
 #[cfg(feature = "quic")]
+pub use standalone::{FfiStandaloneQuicServer, acacia_net_standalone_create_quic_server_authenticated_v1};
 pub use standalone::{
-    FfiStandaloneQuicServer, acacia_net_standalone_create_quic_server_authenticated_v1,
-};
-pub use standalone::{
-    acacia_net_standalone_create, acacia_net_standalone_destroy, acacia_net_standalone_tick,
-    register,
+    acacia_net_standalone_create, acacia_net_standalone_destroy, acacia_net_standalone_tick, register,
 };
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub use validator::acacia_net_managed_validator_revoke_v1;
@@ -133,9 +123,8 @@ pub use validator::acacia_net_managed_validator_revoke_v1;
 use events::encode_event;
 #[cfg(test)]
 use standalone::{
-    ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS,
-    StandaloneSession, begin_managed_play_session, finish_managed_play_session,
-    next_standalone_session_id, restore_standalone_session,
+    ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS, StandaloneSession,
+    begin_managed_play_session, finish_managed_play_session, next_standalone_session_id, restore_standalone_session,
     stop_and_destroy_all_standalone_sessions,
 };
 #[cfg(test)]
@@ -622,8 +611,7 @@ pub const AUTHENTICATED_ABI_V1: u32 = 0x4143_4E31;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 // SAFETY: The managed owner must keep the callback and context alive through
 // every native invocation.
-pub type FfiJoinTicketValidator =
-    unsafe extern "C" fn(context: usize, ticket_ptr: *const u8, ticket_len: i32) -> u8;
+pub type FfiJoinTicketValidator = unsafe extern "C" fn(context: usize, ticket_ptr: *const u8, ticket_len: i32) -> u8;
 
 #[cfg(test)]
 #[path = "tests/ffi/mod.rs"]

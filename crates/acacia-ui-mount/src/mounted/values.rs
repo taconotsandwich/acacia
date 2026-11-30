@@ -127,11 +127,7 @@ impl MountedUiInstance {
         self.set_image_source_at(idx, source.map(acacia_ui_paint::UiImageSource::Dynamic))
     }
 
-    pub(crate) fn set_image_source_at(
-        &mut self,
-        idx: u32,
-        source: Option<acacia_ui_paint::UiImageSource>,
-    ) -> bool {
+    pub(crate) fn set_image_source_at(&mut self, idx: u32, source: Option<acacia_ui_paint::UiImageSource>) -> bool {
         if self.nodes[idx as usize].image_source == source {
             return false;
         }
@@ -179,12 +175,9 @@ impl MountedUiInstance {
         self.structural_readers.input_changed(idx);
         crate::systems::controls::panels::value_changed(self, idx, name);
         crate::systems::controls::split::value_changed(self, idx, name);
-        self.nodes[idx as usize]
-            .dirty
-            .insert(DirtyFlags::SEMANTICS_DIRTY);
+        self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         if name == "indeterminate"
-            || (self.dom().nodes[idx as usize].tag == "vector-path"
-                && matches!(name, "d" | "stroke-width"))
+            || (self.dom().nodes[idx as usize].tag == "vector-path" && matches!(name, "d" | "stroke-width"))
         {
             self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         }
@@ -195,10 +188,7 @@ impl MountedUiInstance {
         // `:disabled`, `placeholder` decides whether a field is showing a hint,
         // and a child's `value` is the key its parent's selection names it by.
         // Every other value is control state no rule can match on.
-        if matches!(
-            name,
-            "checked" | "indeterminate" | "disabled" | "placeholder" | "value"
-        ) {
+        if matches!(name, "checked" | "indeterminate" | "disabled" | "placeholder" | "value") {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
         true
@@ -212,17 +202,11 @@ impl MountedUiInstance {
     /// run it could be. The slot's authored run is where the text goes when the
     /// document holds one; an element authored empty keeps it on itself.
     pub fn write_text_at(&mut self, element: u32, value: &str) -> Result<bool, UiHandleRefusal> {
-        let slot = self
-            .text_slot_of(element)
-            .ok_or(UiHandleRefusal::NotWritableText)?;
+        let slot = self.text_slot_of(element).ok_or(UiHandleRefusal::NotWritableText)?;
         if self.view().direct_text_content(element).as_deref() == Some(value) {
             return Ok(false);
         }
-        let was_empty = self
-            .view()
-            .direct_text_content(element)
-            .unwrap_or_default()
-            .is_empty();
+        let was_empty = self.view().direct_text_content(element).unwrap_or_default().is_empty();
         let target = slot.text.unwrap_or(element);
         self.nodes[target as usize].text = Some(value.to_owned());
         self.mark_dirty(target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
@@ -285,12 +269,7 @@ impl MountedUiInstance {
     }
 
     /// Write one value onto the element `handle` names.
-    pub fn set_value(
-        &mut self,
-        handle: UiElementId,
-        name: &str,
-        value: &str,
-    ) -> Result<bool, UiHandleRefusal> {
+    pub fn set_value(&mut self, handle: UiElementId, name: &str, value: &str) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.set_value_at(element, name, value))
     }
@@ -302,11 +281,7 @@ impl MountedUiInstance {
     }
 
     /// Replace the text of the writable text slot `handle` names.
-    pub fn write_text(
-        &mut self,
-        handle: UiElementId,
-        value: &str,
-    ) -> Result<bool, UiHandleRefusal> {
+    pub fn write_text(&mut self, handle: UiElementId, value: &str) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
         self.write_text_at(element, value)
     }
@@ -324,11 +299,7 @@ impl MountedUiInstance {
     }
 
     /// Clear one canonical longhand's override on the element `handle` names.
-    pub fn clear_style(
-        &mut self,
-        handle: UiElementId,
-        property: UiPropertyId,
-    ) -> Result<bool, UiHandleRefusal> {
+    pub fn clear_style(&mut self, handle: UiElementId, property: UiPropertyId) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
         self.clear_style_at(element, property)
     }
@@ -349,11 +320,7 @@ impl MountedUiInstance {
     /// This is what the presentation `TryGetState` command reads: the state is
     /// the identifier `acacia_ui_style::intern_custom_state` handed out for a
     /// name, so a caller asks about exactly what `:state()` matches.
-    pub fn custom_state(
-        &self,
-        handle: UiElementId,
-        state: UiStateId,
-    ) -> Result<bool, UiHandleRefusal> {
+    pub fn custom_state(&self, handle: UiElementId, state: UiStateId) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.custom_state_at(element, state))
     }

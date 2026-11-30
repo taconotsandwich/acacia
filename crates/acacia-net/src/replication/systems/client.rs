@@ -40,10 +40,7 @@ pub(crate) fn net_apply_client(world: &mut World) {
     if world.get_resource::<ReplicationRegistry>().is_none() {
         return;
     }
-    if world
-        .get_resource::<NetInbox<ReplicationMessage>>()
-        .is_none()
-    {
+    if world.get_resource::<NetInbox<ReplicationMessage>>().is_none() {
         return;
     }
 
@@ -109,9 +106,7 @@ pub(crate) fn net_apply_client(world: &mut World) {
         }
     }
 
-    if let Some(applied) =
-        world.get_resource_mut::<crate::replication::applied::ReplicationApplied>()
-    {
+    if let Some(applied) = world.get_resource_mut::<crate::replication::applied::ReplicationApplied>() {
         for message in accepted {
             applied.push(message);
         }
@@ -188,17 +183,16 @@ pub(crate) fn net_recv_acks(world: &mut World) {
 /// indefinitely with entries for dead clients — see the W4.5
 /// correctness/integration review (B2).
 pub fn net_recv_disconnect(world: &mut World) {
-    let to_remove: Vec<crate::core::net::ConnectionId> =
-        match world.read_events::<crate::core::net::NetEvent>() {
-            Some(events) => events
-                .iter()
-                .filter_map(|ev| match ev {
-                    crate::core::net::NetEvent::Disconnected { conn, .. } => Some(*conn),
-                    _ => None,
-                })
-                .collect(),
-            None => Vec::new(),
-        };
+    let to_remove: Vec<crate::core::net::ConnectionId> = match world.read_events::<crate::core::net::NetEvent>() {
+        Some(events) => events
+            .iter()
+            .filter_map(|ev| match ev {
+                crate::core::net::NetEvent::Disconnected { conn, .. } => Some(*conn),
+                _ => None,
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     if to_remove.is_empty() {
         return;
     }
@@ -215,17 +209,16 @@ pub fn net_recv_disconnect(world: &mut World) {
 }
 
 pub(crate) fn net_recv_disconnect_client(world: &mut World) {
-    let to_remove: Vec<crate::core::net::ConnectionId> =
-        match world.read_events::<crate::core::net::NetEvent>() {
-            Some(events) => events
-                .iter()
-                .filter_map(|event| match event {
-                    crate::core::net::NetEvent::Disconnected { conn, .. } => Some(*conn),
-                    _ => None,
-                })
-                .collect(),
-            None => Vec::new(),
-        };
+    let to_remove: Vec<crate::core::net::ConnectionId> = match world.read_events::<crate::core::net::NetEvent>() {
+        Some(events) => events
+            .iter()
+            .filter_map(|event| match event {
+                crate::core::net::NetEvent::Disconnected { conn, .. } => Some(*conn),
+                _ => None,
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     for conn in to_remove {
         let entities = world
             .get_resource::<NetworkEntityMappings>()
@@ -239,9 +232,11 @@ pub(crate) fn net_recv_disconnect_client(world: &mut World) {
                 );
                 continue;
             }
-            let release = world
-                .resource_mut::<NetworkEntityMappings>()
-                .release_inbound(conn, network_id, InboundEntityDomain::Components);
+            let release = world.resource_mut::<NetworkEntityMappings>().release_inbound(
+                conn,
+                network_id,
+                InboundEntityDomain::Components,
+            );
             match release {
                 Ok(release) if release.physical_removed => {
                     world.despawn(entity);

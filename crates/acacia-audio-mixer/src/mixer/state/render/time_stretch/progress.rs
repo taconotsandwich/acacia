@@ -70,14 +70,10 @@ impl Publication {
                 until = next_until;
                 last = next;
             }
-            let last_fraction = if until.fract() == 0.0 {
-                1.0
-            } else {
-                until.fract()
-            };
-            let stream_start = source.stream.map_or(0.0, |stream| {
-                stream.consumed as f64 + fraction * source.advanced
-            });
+            let last_fraction = if until.fract() == 0.0 { 1.0 } else { until.fract() };
+            let stream_start = source
+                .stream
+                .map_or(0.0, |stream| stream.consumed as f64 + fraction * source.advanced);
             let span = Span {
                 source,
                 start: source.at(fraction),

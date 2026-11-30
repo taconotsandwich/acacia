@@ -71,32 +71,23 @@ fn unit_library_coverage_cannot_satisfy_doctest_coverage() {
     let package = WorkspaceSubject::crate_package("fixture").unwrap();
 
     let library_subjects = subjects_for_target(ExecutingTarget::Library, &targets).unwrap();
-    assert_eq!(
-        library_subjects,
-        BTreeSet::from([package.clone(), library.clone()])
-    );
+    assert_eq!(library_subjects, BTreeSet::from([package.clone(), library.clone()]));
 
-    let doctest_subjects =
-        subjects_for_target(ExecutingTarget::DocTests("fixture".to_owned()), &targets).unwrap();
+    let doctest_subjects = subjects_for_target(ExecutingTarget::DocTests("fixture".to_owned()), &targets).unwrap();
     assert_eq!(doctest_subjects, BTreeSet::from([package, doctest]));
 }
 
 #[test]
 fn doctest_coverage_rejects_a_library_with_doctests_disabled() {
     let targets = fixture_inventory(target(InventoryKind::Library, false));
-    let error =
-        subjects_for_target(ExecutingTarget::DocTests("fixture".to_owned()), &targets).unwrap_err();
+    let error = subjects_for_target(ExecutingTarget::DocTests("fixture".to_owned()), &targets).unwrap_err();
     assert!(error.contains("doctest-enabled library"), "{error}");
 }
 
 #[test]
 fn libtest_coverage_cannot_relabel_a_custom_harness() {
     let targets = fixture_inventory(target(InventoryKind::CustomHarness, false));
-    let error = subjects_for_target(
-        ExecutingTarget::IntegrationTest("fixture".to_owned()),
-        &targets,
-    )
-    .unwrap_err();
+    let error = subjects_for_target(ExecutingTarget::IntegrationTest("fixture".to_owned()), &targets).unwrap_err();
     assert!(error.contains("0 Cargo targets"), "{error}");
 }
 
@@ -127,10 +118,7 @@ fn packaged_video_coverage_requires_the_shared_integration_module() {
     suite.name = "integration".to_owned();
     let mut example = target(InventoryKind::Example, false);
     example.name = "video-packaged".to_owned();
-    let mut package = fixture_inventory(suite.clone())
-        .packages
-        .remove("fixture")
-        .unwrap();
+    let mut package = fixture_inventory(suite.clone()).packages.remove("fixture").unwrap();
     package.targets.push(example.clone());
     let inventory = CargoInventory {
         packages: BTreeMap::from([("acacia-test-runner".to_owned(), package)]),
@@ -146,11 +134,8 @@ fn packaged_video_coverage_requires_the_shared_integration_module() {
             .unwrap_err()
             .contains("video_project")
     );
-    test.test_groups.insert((
-        "integration".to_owned(),
-        Some("video_project".to_owned()),
-        None,
-    ));
+    test.test_groups
+        .insert(("integration".to_owned(), Some("video_project".to_owned()), None));
     let subjects = test_subjects("video.packaged-contract", &test, &inventory).unwrap();
     assert!(subjects.contains(&target_subject("acacia-test-runner", &example).unwrap()));
     assert!(subjects.contains(&target_subject("acacia-test-runner", &suite).unwrap()));

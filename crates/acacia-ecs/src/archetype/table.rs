@@ -6,12 +6,10 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
 use super::activity::{ActivityBits, RowActivation};
 use crate::borrow::{Borrow, BorrowMut};
-use crate::change_detection::{
-    CHANGE_CHUNK_ROWS, ChangeClock, ChangeCursor, ComponentChangeTrackers, RowChange,
-};
+use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeClock, ChangeCursor, ComponentChangeTrackers, RowChange};
 use crate::column::{
-    ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
-    ComponentSlotMut, ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
+    ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot, ComponentSlotMut,
+    ComponentSource, OwnedColumn, SplitBorrow, TypedColumn,
 };
 use crate::disable::Disabled;
 use crate::query::ActivityPolicyKind;
@@ -53,9 +51,9 @@ impl ArchetypeTable {
         let columns = component_types
             .iter()
             .map(|type_id| {
-                let registration = registrations.get(type_id).unwrap_or_else(|| {
-                    panic!("component type {type_id:?} has no column registration")
-                });
+                let registration = registrations
+                    .get(type_id)
+                    .unwrap_or_else(|| panic!("component type {type_id:?} has no column registration"));
                 let column = registration.create(*type_id);
                 assert_eq!(
                     column.get().component_type_id(),
@@ -126,10 +124,7 @@ impl ArchetypeTable {
     /// The rows visited under `policy`: [`Active`](crate::Active) yields
     /// nothing from a table of entities that are disabled themselves and
     /// skips rows inactive through an ancestor.
-    fn visited_rows(
-        &self,
-        policy: ActivityPolicyKind,
-    ) -> impl Iterator<Item = (usize, Entity)> + '_ {
+    fn visited_rows(&self, policy: ActivityPolicyKind) -> impl Iterator<Item = (usize, Entity)> + '_ {
         let active_only = policy == ActivityPolicyKind::Active;
         let len = if active_only && self.is_self_disabled() {
             0
@@ -156,10 +151,7 @@ impl ArchetypeTable {
     ) -> impl Iterator<Item = (usize, Entity)> + '_ {
         let policy = policy.into();
         let active_only = policy == ActivityPolicyKind::Active;
-        let track = self
-            .changes
-            .get(&component)
-            .map(|trackers| trackers.activity());
+        let track = self.changes.get(&component).map(|trackers| trackers.activity());
         track.into_iter().flat_map(move |track| {
             self.visited_rows(policy)
                 .filter(move |&(row, _)| !active_only || !track.inactive(row))
@@ -252,28 +244,18 @@ impl ArchetypeTable {
             resume_unwind(payload);
         }
 
-        if row == last {
-            None
-        } else {
-            Some(self.entities[row])
-        }
+        if row == last { None } else { Some(self.entities[row]) }
     }
 
     /// Return a shared erased column for raw-id APIs.
     #[inline]
-    pub(crate) fn get_column<'a>(
-        &'a self,
-        type_id: ComponentTypeId,
-    ) -> Option<Borrow<'a, dyn ComponentColumn + 'a>> {
+    pub(crate) fn get_column<'a>(&'a self, type_id: ComponentTypeId) -> Option<Borrow<'a, dyn ComponentColumn + 'a>> {
         let column = self.columns.get(&type_id)?.borrow();
         Some(Borrow::map(column, |column| column.get()))
     }
 
     #[inline]
-    pub(crate) fn get_owned_column(
-        &self,
-        type_id: ComponentTypeId,
-    ) -> Option<Borrow<'_, OwnedColumn>> {
+    pub(crate) fn get_owned_column(&self, type_id: ComponentTypeId) -> Option<Borrow<'_, OwnedColumn>> {
         self.columns.get(&type_id).map(ColumnCell::borrow)
     }
 
@@ -282,10 +264,7 @@ impl ArchetypeTable {
     /// raises the cell's designed panic. `None` when the table lacks the
     /// column, decided before any guard is taken.
     #[inline]
-    pub(crate) fn get_owned_column_mut(
-        &self,
-        type_id: ComponentTypeId,
-    ) -> Option<BorrowMut<'_, OwnedColumn>> {
+    pub(crate) fn get_owned_column_mut(&self, type_id: ComponentTypeId) -> Option<BorrowMut<'_, OwnedColumn>> {
         self.columns.get(&type_id).map(ColumnCell::borrow_mut)
     }
 
@@ -317,14 +296,8 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn column_ptr_at_mut(
-        &mut self,
-        type_id: ComponentTypeId,
-        row: usize,
-    ) -> Option<*mut u8> {
-        self.columns
-            .get_mut(&type_id)
-            .map(|column| column.ptr_at_mut(row))
+    pub(crate) fn column_ptr_at_mut(&mut self, type_id: ComponentTypeId, row: usize) -> Option<*mut u8> {
+        self.columns.get_mut(&type_id).map(|column| column.ptr_at_mut(row))
     }
 
     /// Run `f` on row `row` of `type_id`'s column while holding that column's
@@ -373,11 +346,7 @@ impl ArchetypeTable {
         let read_guards: Vec<_> = set
             .reads()
             .iter()
-            .filter_map(|type_id| {
-                self.columns
-                    .get(type_id)
-                    .map(|cell| (*type_id, cell.borrow()))
-            })
+            .filter_map(|type_id| self.columns.get(type_id).map(|cell| (*type_id, cell.borrow())))
             .collect();
         let view = SplitBorrow::new(
             write_guards
@@ -411,10 +380,7 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn typed_slice_by_id<T: 'static>(
-        &self,
-        type_id: ComponentTypeId,
-    ) -> Option<Borrow<'_, [T]>> {
+    pub(crate) fn typed_slice_by_id<T: 'static>(&self, type_id: ComponentTypeId) -> Option<Borrow<'_, [T]>> {
         let column = self.columns.get(&type_id)?.borrow();
         Some(Borrow::map(column, |column| {
             column
@@ -427,11 +393,7 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn byte_slice_by_id(
-        &self,
-        type_id: ComponentTypeId,
-        row: usize,
-    ) -> Option<Borrow<'_, [u8]>> {
+    pub(crate) fn byte_slice_by_id(&self, type_id: ComponentTypeId, row: usize) -> Option<Borrow<'_, [u8]>> {
         let column = self.columns.get(&type_id)?.borrow();
         Borrow::try_map(column, |column| {
             column
@@ -444,10 +406,7 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn typed_slice_mut_by_id<T: 'static>(
-        &mut self,
-        type_id: ComponentTypeId,
-    ) -> Option<&mut [T]> {
+    pub(crate) fn typed_slice_mut_by_id<T: 'static>(&mut self, type_id: ComponentTypeId) -> Option<&mut [T]> {
         self.columns
             .get_mut(&type_id)?
             .get_mut()
@@ -498,18 +457,11 @@ impl ArchetypeTable {
 
     #[inline]
     pub(crate) fn row_change(&self, component: ComponentTypeId, row: usize) -> Option<RowChange> {
-        self.changes
-            .get(&component)
-            .map(|trackers| trackers.get(row))
+        self.changes.get(&component).map(|trackers| trackers.get(row))
     }
 
     #[inline]
-    pub(crate) fn mark_changed(
-        &self,
-        component: ComponentTypeId,
-        row: usize,
-        cursor: ChangeCursor,
-    ) {
+    pub(crate) fn mark_changed(&self, component: ComponentTypeId, row: usize, cursor: ChangeCursor) {
         self.changes
             .get(&component)
             .expect("component change tracker must exist")
@@ -533,18 +485,13 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn change_trackers(
-        &self,
-        component: ComponentTypeId,
-    ) -> Option<&ComponentChangeTrackers> {
+    pub(crate) fn change_trackers(&self, component: ComponentTypeId) -> Option<&ComponentChangeTrackers> {
         self.changes.get(&component)
     }
 
     #[cfg(test)]
     pub(crate) fn change_tracker_len(&self, component: ComponentTypeId) -> Option<usize> {
-        self.changes
-            .get(&component)
-            .map(ComponentChangeTrackers::len)
+        self.changes.get(&component).map(ComponentChangeTrackers::len)
     }
 
     /// Return the entity handle stored at `row`.

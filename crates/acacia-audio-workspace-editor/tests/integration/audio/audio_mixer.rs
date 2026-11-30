@@ -47,20 +47,14 @@ fn mixer_editor() -> Documents {
 
 /// Press `id` at `fraction` of its width and let go.
 pub(super) fn drag(editor: &mut Documents, id: &str, fraction: f32) {
-    editor.settle(&format!("{id} is shown"), |editor| {
-        editor.canvas(id).is_some()
-    });
+    editor.settle(&format!("{id} is shown"), |editor| editor.canvas(id).is_some());
     let canvas = editor.canvas(id).unwrap();
     let at = {
         let store = editor.app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
         let element = document.element_handle(id).unwrap();
-        let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element)
-            .unwrap();
-        [
-            rect.x + rect.width.get() * fraction,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element).unwrap();
+        [rect.x + rect.width.get() * fraction, rect.y + rect.height.get() / 2.0]
     };
     pointer_frame(&mut editor.app, at, true);
     pointer_frame(&mut editor.app, at, false);

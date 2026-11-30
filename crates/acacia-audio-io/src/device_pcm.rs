@@ -33,14 +33,8 @@ macro_rules! pcm_dispatch {
 }
 
 impl DevicePcm {
-    pub fn new(
-        channels: u16,
-        format: SampleFormat,
-        memory: Option<&AudioMemory>,
-    ) -> Result<Self, AudioError> {
-        if !(1..=64).contains(&channels)
-            || crate::device_config::sample_format_rank(format).is_none()
-        {
+    pub fn new(channels: u16, format: SampleFormat, memory: Option<&AudioMemory>) -> Result<Self, AudioError> {
+        if !(1..=64).contains(&channels) || crate::device_config::sample_format_rank(format).is_none() {
             return Err(AudioError::InvalidParameter {
                 name: "device sample format",
                 reason: "conversion requires PCM with 1..=64 channels",
@@ -53,12 +47,7 @@ impl DevicePcm {
         };
         let reservation = memory
             .filter(|_| samples != 0)
-            .map(|memory| {
-                memory.reserve(
-                    AudioMemoryCategory::Streams,
-                    (samples * size_of::<f32>()) as u64,
-                )
-            })
+            .map(|memory| memory.reserve(AudioMemoryCategory::Streams, (samples * size_of::<f32>()) as u64))
             .transpose()?;
         Ok(Self {
             scratch: vec![0.0; samples],
@@ -67,11 +56,7 @@ impl DevicePcm {
         })
     }
 
-    pub fn output(
-        &mut self,
-        data: &mut Data,
-        mut render: impl FnMut(&mut [f32]) -> usize,
-    ) -> usize {
+    pub fn output(&mut self, data: &mut Data, mut render: impl FnMut(&mut [f32]) -> usize) -> usize {
         if data.sample_format() == SampleFormat::F32 {
             return render(data.as_slice_mut::<f32>().unwrap());
         }

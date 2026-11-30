@@ -35,20 +35,11 @@ impl Fixture {
             .unwrap();
         }
         fs::create_dir(fixture.path("mirror")).unwrap();
-        fixture.archive(
-            "dotnet-sdk-1.0.0-linux-x64.tar.gz",
-            &["dotnet", "sdk/1.0.0/dotnet.dll"],
-        );
-        fixture.archive(
-            "dotnet-sdk-1.0.0-win-x64.zip",
-            &["dotnet.exe", "sdk/1.0.0/dotnet.dll"],
-        );
+        fixture.archive("dotnet-sdk-1.0.0-linux-x64.tar.gz", &["dotnet", "sdk/1.0.0/dotnet.dll"]);
+        fixture.archive("dotnet-sdk-1.0.0-win-x64.zip", &["dotnet.exe", "sdk/1.0.0/dotnet.dll"]);
         fixture.archive("chrome-linux64.zip", &["chrome-linux64/chrome"]);
         fixture.archive("chrome-win64.zip", &["chrome-win64/chrome.exe"]);
-        fixture.archive(
-            "node-v1.0.0-linux-x64.tar.gz",
-            &["node-v1.0.0-linux-x64/bin/node"],
-        );
+        fixture.archive("node-v1.0.0-linux-x64.tar.gz", &["node-v1.0.0-linux-x64/bin/node"]);
         fixture.archive("node-v1.0.0-win-x64.zip", &["node-v1.0.0-win-x64/node.exe"]);
         fixture.archive(
             "valgrind-1.0.0.tar.bz2",
@@ -87,10 +78,7 @@ impl Fixture {
         );
         pins += "cmake = \"1.0.0\"\n";
         for tool in ["ffmpeg", "opus", "libvpx", "svt-av1", "libaom"] {
-            pins += &format!(
-                "{tool} = \"1.0.0\"\n{tool}-source-sha256 = \"{}\"\n",
-                "0".repeat(64)
-            );
+            pins += &format!("{tool} = \"1.0.0\"\n{tool}-source-sha256 = \"{}\"\n", "0".repeat(64));
         }
         fs::write(fixture.path("workspace/.config/dev-tools.toml"), pins).unwrap();
         let mut sdk = "schema = 1\nsdk_version = \"1.0.0\"\n".to_owned();
@@ -217,12 +205,7 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                     format!("valgrind-1.0.0/{directory}/{name}")
                 );
             }
-            assert_eq!(
-                fs::read_dir(prefix.join("include/valgrind"))
-                    .unwrap()
-                    .count(),
-                2
-            );
+            assert_eq!(fs::read_dir(prefix.join("include/valgrind")).unwrap().count(), 2);
             assert_eq!(fs::read_dir(&prefix).unwrap().count(), 2);
             assert_eq!(
                 fs::read_to_string(prefix.join(".acacia-local")).unwrap(),
@@ -232,22 +215,13 @@ fn fetches_each_tool_into_its_version_folder_with_a_receipt() {
                 )
             );
         }
-        assert!(
-            fixture
-                .path("local/dotnet/1.0.0/sdk/1.0.0/dotnet.dll")
-                .is_file()
-        );
+        assert!(fixture.path("local/dotnet/1.0.0/sdk/1.0.0/dotnet.dll").is_file());
         assert!(
             fs::read_to_string(fixture.path("local/jq/1.0.0/.acacia-local"))
                 .unwrap()
                 .starts_with(receipt)
         );
-        assert_eq!(
-            fs::read_dir(fixture.path("local/.staging"))
-                .unwrap()
-                .count(),
-            0
-        );
+        assert_eq!(fs::read_dir(fixture.path("local/.staging")).unwrap().count(), 0);
         assert_success(&fixture.run(host, &["-DACACIA_LOCAL_CHECK_ONLY=ON"]));
     }
 }
@@ -271,14 +245,8 @@ fn check_only_names_the_missing_tool_and_creates_nothing() {
     let fixture = Fixture::new();
     let output = fixture.run("linux-x64", &["-DACACIA_LOCAL_CHECK_ONLY=ON"]);
     assert_eq!(output.status.code(), Some(1));
-    let stderr = stderr(&output)
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    assert!(
-        stderr.contains("dotnet 1.0.0: missing or stale in"),
-        "{stderr}"
-    );
+    let stderr = stderr(&output).split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(stderr.contains("dotnet 1.0.0: missing or stale in"), "{stderr}");
     assert!(stderr.contains("run `just vendor tools`"), "{stderr}");
     assert!(!fixture.path("local").exists());
 }
@@ -329,14 +297,9 @@ fn linux_arm64_has_no_chrome_build_to_fetch() {
 fn macos_source_tools_are_noops_on_linux_and_windows_in_both_modes() {
     let fixture = Fixture::new();
     for host in ["linux-x64", "win-x64"] {
-        for check in [
-            "-DACACIA_LOCAL_CHECK_ONLY=OFF",
-            "-DACACIA_LOCAL_CHECK_ONLY=ON",
-        ] {
+        for check in ["-DACACIA_LOCAL_CHECK_ONLY=OFF", "-DACACIA_LOCAL_CHECK_ONLY=ON"] {
             for tool in ["pkgconf", "ffmpeg"] {
-                assert_success(
-                    &fixture.run(host, &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), check]),
-                );
+                assert_success(&fixture.run(host, &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), check]));
                 assert!(!fixture.path("local").join(tool).exists());
             }
         }
@@ -353,10 +316,7 @@ fn source_tool_checks_report_missing_installs_without_writing() {
     ] {
         let output = fixture.run(
             host,
-            &[
-                &format!("-DACACIA_LOCAL_TOOLS={tool}"),
-                "-DACACIA_LOCAL_CHECK_ONLY=ON",
-            ],
+            &[&format!("-DACACIA_LOCAL_TOOLS={tool}"), "-DACACIA_LOCAL_CHECK_ONLY=ON"],
         );
         assert!(!output.status.success());
         assert!(stderr(&output).contains(&format!("{tool} 1.0.0: missing or stale")));
@@ -368,10 +328,7 @@ fn source_tool_checks_report_missing_installs_without_writing() {
 fn client_headers_are_linux_only_in_both_modes() {
     let fixture = Fixture::new();
     for host in ["osx-arm64", "win-x64"] {
-        for check in [
-            "-DACACIA_LOCAL_CHECK_ONLY=OFF",
-            "-DACACIA_LOCAL_CHECK_ONLY=ON",
-        ] {
+        for check in ["-DACACIA_LOCAL_CHECK_ONLY=OFF", "-DACACIA_LOCAL_CHECK_ONLY=ON"] {
             let output = fixture.run(host, &["-DACACIA_LOCAL_TOOLS=valgrind", check]);
             assert_success(&output);
             assert!(String::from_utf8_lossy(&output.stdout).contains("Skip valgrind: Linux only"));
@@ -386,10 +343,7 @@ fn client_headers_are_linux_only_in_both_modes() {
 fn a_matching_ffmpeg_receipt_still_requires_a_runnable_program() {
     use std::os::unix::fs::PermissionsExt;
     let fixture = Fixture::new();
-    let args = [
-        "-DACACIA_LOCAL_TOOLS=ffmpeg",
-        "-DACACIA_LOCAL_CHECK_ONLY=ON",
-    ];
+    let args = ["-DACACIA_LOCAL_TOOLS=ffmpeg", "-DACACIA_LOCAL_CHECK_ONLY=ON"];
     let trace = fixture.run(
         "osx-arm64",
         &[args[0], args[1], "--trace-expand", "--trace-format=json-v1"],

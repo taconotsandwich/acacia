@@ -25,10 +25,7 @@ fn move_element_before_inline_target_reparents_without_escaping_parent() {
         r#"<html><body><panel data-acacia-id="left"></panel><panel data-acacia-id="right"><label data-acacia-id="moving">Moving</label><label data-acacia-id="target">Target</label><label data-acacia-id="last">Last</label></panel></body></html>"#
     );
     assert!(child_ids(&edited, "left").is_empty());
-    assert_eq!(
-        child_ids(&edited, "right"),
-        vec!["moving", "target", "last"]
-    );
+    assert_eq!(child_ids(&edited, "right"), vec!["moving", "target", "last"]);
 }
 
 #[test]
@@ -67,8 +64,7 @@ fn duplicate_element_inserts_copy_after_original() {
     assert_eq!(new_id, "start-copy");
     // The copy is the immediate following sibling; removing exactly the inserted
     // block restores the original byte-for-byte.
-    let insertion =
-        "\n      <button data-acacia-id=\"start-copy\" class=\"primary\">Start</button>";
+    let insertion = "\n      <button data-acacia-id=\"start-copy\" class=\"primary\">Start</button>";
     assert_eq!(edited.replace(insertion, ""), SMALL);
     // doctype, comment, and inline style survive.
     assert!(edited.starts_with("<!doctype html>\n<!-- small hud fixture -->\n"));
@@ -94,14 +90,7 @@ fn duplicate_subtree_restamps_every_descendant_id() {
         assert!(seen.insert(id.clone()), "id {id} must be unique");
     }
     // Originals untouched; every descendant of the copy is freshly stamped.
-    for id in [
-        "group",
-        "name",
-        "icon",
-        "group-copy",
-        "name-copy",
-        "icon-copy",
-    ] {
+    for id in ["group", "name", "icon", "group-copy", "name-copy", "icon-copy"] {
         assert!(ids.iter().any(|i| i == id), "missing id {id}");
     }
 }

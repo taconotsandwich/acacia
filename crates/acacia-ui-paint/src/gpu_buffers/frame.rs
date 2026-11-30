@@ -278,10 +278,7 @@ impl UiFrameBuffers {
 
         if changed {
             self.path.group = None;
-            self.upload_cache
-                .lock()
-                .expect("ui upload cache poisoned")
-                .clear();
+            self.upload_cache.lock().expect("ui upload cache poisoned").clear();
             self.rebuild_rect_bind_group(gpu, pipeline_res)?;
             self.rebuild_text_bind_group(gpu, pipeline_res)?;
             self.rebuild_shadow_bind_group(gpu, pipeline_res)?;
@@ -303,52 +300,42 @@ impl UiFrameBuffers {
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
-        let (Some(view_buf), Some(mask_buf), Some(point_buf)) = (
-            &self.view_buffer,
-            &self.clip_mask_buffer,
-            &self.clip_point_buffer,
-        ) else {
+        let (Some(view_buf), Some(mask_buf), Some(point_buf)) =
+            (&self.view_buffer, &self.clip_mask_buffer, &self.clip_point_buffer)
+        else {
             return Ok(());
         };
 
-        self.clip_mask_bg = Some(
-            gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                label: Some("ui_clip_mask_bg"),
-                layout: &pipeline_res.clip_mask_bg_layout,
-                entries: &[
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 2,
-                        resource: acacia_gpu::api::BindingResource::Buffer(
-                            acacia_gpu::api::BufferBinding {
-                                buffer: point_buf,
-                                offset: 0,
-                                size: None,
-                            },
-                        ),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: acacia_gpu::api::BindingResource::Buffer(
-                            acacia_gpu::api::BufferBinding {
-                                buffer: view_buf,
-                                offset: 0,
-                                size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
-                            },
-                        ),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 1,
-                        resource: acacia_gpu::api::BindingResource::Buffer(
-                            acacia_gpu::api::BufferBinding {
-                                buffer: mask_buf,
-                                offset: 0,
-                                size: acacia_gpu::api::BufferSize::new(CLIP_MASK_UNIFORM_SIZE),
-                            },
-                        ),
-                    },
-                ],
-            })?,
-        );
+        self.clip_mask_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("ui_clip_mask_bg"),
+            layout: &pipeline_res.clip_mask_bg_layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 2,
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: point_buf,
+                        offset: 0,
+                        size: None,
+                    }),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: mask_buf,
+                        offset: 0,
+                        size: acacia_gpu::api::BufferSize::new(CLIP_MASK_UNIFORM_SIZE),
+                    }),
+                },
+            ],
+        })?);
         Ok(())
     }
 
@@ -361,28 +348,24 @@ impl UiFrameBuffers {
             return Ok(());
         };
 
-        self.rect_bg = Some(
-            gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                label: Some("ui_rect_bg"),
-                layout: &pipeline_res.view_bg_layout,
-                entries: &[
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: acacia_gpu::api::BindingResource::Buffer(
-                            acacia_gpu::api::BufferBinding {
-                                buffer: view_buf,
-                                offset: 0,
-                                size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
-                            },
-                        ),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 1,
-                        resource: rect_buf.as_entire_binding(),
-                    },
-                ],
-            })?,
-        );
+        self.rect_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("ui_rect_bg"),
+            layout: &pipeline_res.view_bg_layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: rect_buf.as_entire_binding(),
+                },
+            ],
+        })?);
         Ok(())
     }
 
@@ -395,28 +378,24 @@ impl UiFrameBuffers {
             return Ok(());
         };
 
-        self.text_bg = Some(
-            gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                label: Some("ui_text_bg"),
-                layout: &pipeline_res.view_bg_layout,
-                entries: &[
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: acacia_gpu::api::BindingResource::Buffer(
-                            acacia_gpu::api::BufferBinding {
-                                buffer: view_buf,
-                                offset: 0,
-                                size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
-                            },
-                        ),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 1,
-                        resource: text_buf.as_entire_binding(),
-                    },
-                ],
-            })?,
-        );
+        self.text_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("ui_text_bg"),
+            layout: &pipeline_res.view_bg_layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: text_buf.as_entire_binding(),
+                },
+            ],
+        })?);
         Ok(())
     }
 
@@ -429,28 +408,24 @@ impl UiFrameBuffers {
             return Ok(());
         };
 
-        self.shadow_bg = Some(
-            gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                label: Some("ui_shadow_bg"),
-                layout: &pipeline_res.view_bg_layout,
-                entries: &[
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: acacia_gpu::api::BindingResource::Buffer(
-                            acacia_gpu::api::BufferBinding {
-                                buffer: view_buf,
-                                offset: 0,
-                                size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
-                            },
-                        ),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 1,
-                        resource: shadow_buf.as_entire_binding(),
-                    },
-                ],
-            })?,
-        );
+        self.shadow_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("ui_shadow_bg"),
+            layout: &pipeline_res.view_bg_layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: shadow_buf.as_entire_binding(),
+                },
+            ],
+        })?);
         Ok(())
     }
 
@@ -459,33 +434,28 @@ impl UiFrameBuffers {
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
-        let (Some(view_buf), Some(gradient_buf)) = (&self.view_buffer, &self.gradient_buffer)
-        else {
+        let (Some(view_buf), Some(gradient_buf)) = (&self.view_buffer, &self.gradient_buffer) else {
             return Ok(());
         };
 
-        self.gradient_bg = Some(
-            gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                label: Some("ui_gradient_bg"),
-                layout: &pipeline_res.view_bg_layout,
-                entries: &[
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: acacia_gpu::api::BindingResource::Buffer(
-                            acacia_gpu::api::BufferBinding {
-                                buffer: view_buf,
-                                offset: 0,
-                                size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
-                            },
-                        ),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 1,
-                        resource: gradient_buf.as_entire_binding(),
-                    },
-                ],
-            })?,
-        );
+        self.gradient_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("ui_gradient_bg"),
+            layout: &pipeline_res.view_bg_layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: gradient_buf.as_entire_binding(),
+                },
+            ],
+        })?);
         Ok(())
     }
 
@@ -498,28 +468,24 @@ impl UiFrameBuffers {
             return Ok(());
         };
 
-        self.image_bg = Some(
-            gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                label: Some("ui_image_bg"),
-                layout: &pipeline_res.view_bg_layout,
-                entries: &[
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: acacia_gpu::api::BindingResource::Buffer(
-                            acacia_gpu::api::BufferBinding {
-                                buffer: view_buf,
-                                offset: 0,
-                                size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
-                            },
-                        ),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 1,
-                        resource: image_buf.as_entire_binding(),
-                    },
-                ],
-            })?,
-        );
+        self.image_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("ui_image_bg"),
+            layout: &pipeline_res.view_bg_layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: image_buf.as_entire_binding(),
+                },
+            ],
+        })?);
         Ok(())
     }
 }

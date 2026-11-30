@@ -13,12 +13,7 @@ pub struct TreeDropTarget {
 
 /// Resolve a captured pointer in a uniform-height tree into a visible row and
 /// insertion zone. Positions outside the list select its first/last boundary.
-pub fn tree_drop_target(
-    source_index: i32,
-    local_y: f32,
-    row_height: f32,
-    count: usize,
-) -> Option<TreeDropTarget> {
+pub fn tree_drop_target(source_index: i32, local_y: f32, row_height: f32, count: usize) -> Option<TreeDropTarget> {
     if count == 0 || !local_y.is_finite() || !row_height.is_finite() || row_height <= 0.0 {
         return None;
     }

@@ -1,8 +1,6 @@
 use super::*;
 
-pub(crate) fn editor_build_profile_contract_report(
-    root: &Path,
-) -> Result<EnginePackageContextReport, String> {
+pub(crate) fn editor_build_profile_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
     let profile_root = editor_build_profile_root(root);
     let mut mismatches = Vec::new();
     let profiles = list_editor_build_profiles(&profile_root).map_err(|err| err.to_string())?;
@@ -71,16 +69,10 @@ pub(crate) fn editor_build_profile_contract_report(
     })
 }
 
-pub(crate) fn managed_define_contract_report(
-    root: &Path,
-) -> Result<EnginePackageContextReport, String> {
+pub(crate) fn managed_define_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
     let mut mismatches = Vec::new();
     let full = resolve_editor_build_plan(&editor_build_profile_root(root), "full")?;
-    let defines = full
-        .manifest
-        .managed_defines
-        .split(';')
-        .collect::<BTreeSet<_>>();
+    let defines = full.manifest.managed_defines.split(';').collect::<BTreeSet<_>>();
     if !defines.contains("ACACIA_ENGINE_PACKAGE_FILTERED") {
         mismatches.push("managed defines must include ACACIA_ENGINE_PACKAGE_FILTERED".to_string());
     }
@@ -99,16 +91,13 @@ pub(crate) fn managed_define_contract_report(
         "dotnet/Acacia/Editor/Acacia.Editor.csproj",
     ] {
         let full_path = root.join(path);
-        let text = std::fs::read_to_string(&full_path)
-            .map_err(|err| format!("read {}: {err}", full_path.display()))?;
+        let text = std::fs::read_to_string(&full_path).map_err(|err| format!("read {}: {err}", full_path.display()))?;
         if !text.contains("AcaciaEnginePackageDefines")
             && !text.contains("managed_defines")
             && !text.contains("managedDefines")
             && !text.contains("EditorPackageBuildManifest")
         {
-            mismatches.push(format!(
-                "{path} is not wired to editor package managed defines"
-            ));
+            mismatches.push(format!("{path} is not wired to editor package managed defines"));
         }
     }
 

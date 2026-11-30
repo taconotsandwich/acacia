@@ -37,8 +37,7 @@ use crate::tiled::TileCoord;
 
 /// Boxed future returned by [`TileSource::load_tile_bytes`]. The pinned, sized
 /// shape is what makes the trait object-safe.
-pub type TileLoadFuture =
-    Pin<Box<dyn Future<Output = Result<Vec<u8>, TileSourceError>> + Send + 'static>>;
+pub type TileLoadFuture = Pin<Box<dyn Future<Output = Result<Vec<u8>, TileSourceError>> + Send + 'static>>;
 
 /// Read-only source of ATIL tile blob bytes. The engine, FFI, and the
 /// streaming policy all reference the source via `Arc<dyn TileSource>`, so
@@ -131,9 +130,7 @@ impl TileSource for FilesystemTileSource {
         Box::pin(async move {
             match tokio::fs::read(&path).await {
                 Ok(bytes) => Ok(bytes),
-                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                    Err(TileSourceError::NotFound)
-                }
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(TileSourceError::NotFound),
                 Err(err) => Err(TileSourceError::Io(err.to_string())),
             }
         })
@@ -250,12 +247,7 @@ pub struct StreamingTickResult {
 /// classify in-range tiles. The Y axis is ignored because tile footprints
 /// are flat in XZ.
 #[doc(hidden)]
-pub fn sphere_overlaps_tile_xz(
-    sphere_center_xz: (f32, f32),
-    radius: f32,
-    tile_min: Vec3,
-    tile_max: Vec3,
-) -> bool {
+pub fn sphere_overlaps_tile_xz(sphere_center_xz: (f32, f32), radius: f32, tile_min: Vec3, tile_max: Vec3) -> bool {
     if !(radius.is_finite() && radius >= 0.0) {
         return false;
     }

@@ -62,11 +62,7 @@ pub(crate) struct SceneAssets {
 }
 
 impl SceneAssets {
-    pub(crate) fn new(
-        world: &World,
-        registry: &NodeComponentRegistry,
-        file: &NodeFile,
-    ) -> Result<Self, NodeError> {
+    pub(crate) fn new(world: &World, registry: &NodeComponentRegistry, file: &NodeFile) -> Result<Self, NodeError> {
         let mut file = file.clone();
         crate::policy::apply_node_load_policy(world, &mut file);
         let requests = super::lifecycle::collect_node_asset_refs(registry, &file)?
@@ -114,9 +110,7 @@ impl SceneAssets {
                     let mut file = node.0.clone();
                     crate::policy::apply_node_load_policy(world, &mut file);
                     match super::lifecycle::collect_node_asset_refs(registry, &file) {
-                        Ok(ids) => self
-                            .requests
-                            .extend(ids.into_iter().map(|id| id.to_string())),
+                        Ok(ids) => self.requests.extend(ids.into_iter().map(|id| id.to_string())),
                         Err(error) => {
                             tracing::error!("node asset '{id}' references cannot be read: {error}")
                         }
@@ -132,11 +126,7 @@ impl SceneAssets {
         let inputs = DiscoveryInputs {
             files: self.files.len(),
             collectors: collectors.len(),
-            assets: self
-                .ids
-                .iter()
-                .map(|&id| (id, self.asset_state(id)))
-                .collect(),
+            assets: self.ids.iter().map(|&id| (id, self.asset_state(id))).collect(),
         };
         // Package metadata and decoded assets are unchanged while workers load.
         // Collect again when a file, collector or asset state becomes available.
@@ -146,8 +136,7 @@ impl SceneAssets {
         if inputs_changed || self.last_ready {
             for collector in collectors {
                 for file in &self.files {
-                    self.requests
-                        .extend(collector(world, file, registry, &self.ids));
+                    self.requests.extend(collector(world, file, registry, &self.ids));
                 }
             }
             self.collected_inputs = Some(inputs);
@@ -164,17 +153,11 @@ impl SceneAssets {
                 // Catalog edges are available immediately. Decode-time edges
                 // are also complete once the parent settles; the server loads
                 // them independently while that parent is still pending.
-                self.requests.extend(
-                    server
-                        .dependencies_of(id)
-                        .into_iter()
-                        .map(|id| id.to_string()),
-                );
+                self.requests
+                    .extend(server.dependencies_of(id).into_iter().map(|id| id.to_string()));
             }
             while let Some(reference) = self.requests.pop() {
-                if reference.is_empty()
-                    || reference == AssetId::NIL.to_string()
-                    || !self.seen.insert(reference.clone())
+                if reference.is_empty() || reference == AssetId::NIL.to_string() || !self.seen.insert(reference.clone())
                 {
                     continue;
                 }
@@ -246,9 +229,7 @@ impl SceneAssets {
     }
 
     fn asset_state(&self, id: AssetId) -> HandleState {
-        self.handles
-            .get(&id)
-            .map_or(HandleState::Missing, UntypedHandle::state)
+        self.handles.get(&id).map_or(HandleState::Missing, UntypedHandle::state)
     }
 
     pub(crate) fn wait(mut self, world: &mut World, registry: &NodeComponentRegistry) {

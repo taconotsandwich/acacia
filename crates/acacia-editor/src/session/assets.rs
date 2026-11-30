@@ -2,9 +2,7 @@ use std::path::PathBuf;
 
 use crate::asset_tree::{join_asset_folder, normalize_folder_arg};
 
-use super::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project,
-};
+use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
     pub fn delete_selected_asset(&mut self) -> EditorCommandResult {
@@ -19,12 +17,7 @@ impl EditorSession {
                 return self.report_project_error("Asset rename failed", "assets", error);
             }
         };
-        match project::rename_project_asset_journaled(
-            &service,
-            &mut self.workspace.state,
-            asset_id,
-            new_name,
-        ) {
+        match project::rename_project_asset_journaled(&service, &mut self.workspace.state, asset_id, new_name) {
             Ok(operation) => {
                 let refresh_hints = vec![
                     EditorRefreshHint::Assets,
@@ -35,11 +28,7 @@ impl EditorSession {
                 if operation.has_effect() {
                     self.record_asset_operation(operation);
                     self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
-                    EditorCommandResult::succeeded(
-                        format!("Renamed asset {asset_id}."),
-                        "assets",
-                        refresh_hints,
-                    )
+                    EditorCommandResult::succeeded(format!("Renamed asset {asset_id}."), "assets", refresh_hints)
                 } else {
                     EditorCommandResult::no_op(
                         format!("Asset {asset_id} already has that name."),
@@ -59,12 +48,7 @@ impl EditorSession {
                 return self.report_project_error("Asset move failed", "assets", error);
             }
         };
-        match project::move_project_asset_journaled(
-            &service,
-            &mut self.workspace.state,
-            asset_id,
-            target_path,
-        ) {
+        match project::move_project_asset_journaled(&service, &mut self.workspace.state, asset_id, target_path) {
             Ok(operation) => {
                 let refresh_hints = vec![
                     EditorRefreshHint::Assets,
@@ -75,11 +59,7 @@ impl EditorSession {
                 if operation.has_effect() {
                     self.record_asset_operation(operation);
                     self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
-                    EditorCommandResult::succeeded(
-                        format!("Moved asset {asset_id}."),
-                        "assets",
-                        refresh_hints,
-                    )
+                    EditorCommandResult::succeeded(format!("Moved asset {asset_id}."), "assets", refresh_hints)
                 } else {
                     EditorCommandResult::no_op(
                         format!("Asset {asset_id} already at {target_path}."),
@@ -100,8 +80,7 @@ impl EditorSession {
             }
         };
         let rows = self.previewed_asset_rows();
-        match project::delete_project_asset_journaled(&service, &mut self.workspace.state, asset_id)
-        {
+        match project::delete_project_asset_journaled(&service, &mut self.workspace.state, asset_id) {
             Ok(operation) => {
                 if operation.has_effect() {
                     self.record_asset_removal(operation, rows);
@@ -129,12 +108,7 @@ impl EditorSession {
                 return self.report_project_error("Asset label update failed", "assets", error);
             }
         };
-        match project::set_project_asset_labels(
-            &service,
-            &mut self.workspace.state,
-            asset_id,
-            labels,
-        ) {
+        match project::set_project_asset_labels(&service, &mut self.workspace.state, asset_id, labels) {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Updated labels for asset {asset_id}."),
                 "assets",
@@ -154,12 +128,7 @@ impl EditorSession {
     /// The edit is journaled for undo/redo and reimports the asset on
     /// apply/undo/redo so a running viewport updates. A field a package keeps
     /// in the session is set there instead, unjournaled.
-    pub fn set_asset_field(
-        &mut self,
-        asset_id: &str,
-        field_key: &str,
-        value: &str,
-    ) -> EditorCommandResult {
+    pub fn set_asset_field(&mut self, asset_id: &str, field_key: &str, value: &str) -> EditorCommandResult {
         if let Some(fields) = crate::package::session_field(field_key) {
             return (fields.set)(self, asset_id, field_key, value);
         }
@@ -169,13 +138,8 @@ impl EditorSession {
                 return self.report_project_error("Asset field edit failed", "assets", error);
             }
         };
-        let edit = project::set_project_asset_field_journaled(
-            &service,
-            &mut self.workspace.state,
-            asset_id,
-            field_key,
-            value,
-        );
+        let edit =
+            project::set_project_asset_field_journaled(&service, &mut self.workspace.state, asset_id, field_key, value);
         self.record_asset_edit(
             edit,
             format!("Edited {asset_id}.{field_key}."),
@@ -197,10 +161,7 @@ impl EditorSession {
             asset_id,
             None,
             &format!("Edit data {asset_id}.{field_path}"),
-            &[project::DataFieldEdit::Array {
-                path: field_path,
-                op,
-            }],
+            &[project::DataFieldEdit::Array { path: field_path, op }],
         )
     }
 
@@ -279,18 +240,10 @@ impl EditorSession {
                 vec![EditorRefreshHint::Console],
             );
         }
-        EditorCommandResult::no_op(
-            "No asset selected.",
-            "assets",
-            vec![EditorRefreshHint::Console],
-        )
+        EditorCommandResult::no_op("No asset selected.", "assets", vec![EditorRefreshHint::Console])
     }
 
-    pub fn create_primitive_mesh(
-        &mut self,
-        shape: &str,
-        name: &str,
-    ) -> (EditorCommandResult, Option<String>) {
+    pub fn create_primitive_mesh(&mut self, shape: &str, name: &str) -> (EditorCommandResult, Option<String>) {
         let Some(provider) = crate::package::new_asset_template("primitive-mesh") else {
             return (
                 self.report_project_error(
@@ -305,11 +258,7 @@ impl EditorSession {
         (result, path.and_then(|path| self.asset_id_for_path(&path)))
     }
 
-    pub fn create_material(
-        &mut self,
-        name: &str,
-        base_color: [f32; 4],
-    ) -> (EditorCommandResult, Option<String>) {
+    pub fn create_material(&mut self, name: &str, base_color: [f32; 4]) -> (EditorCommandResult, Option<String>) {
         let service = match self.project_import_service() {
             Ok(service) => service,
             Err(error) => {
@@ -319,8 +268,7 @@ impl EditorSession {
                 );
             }
         };
-        match project::create_material_asset(&service, &mut self.workspace.state, name, base_color)
-        {
+        match project::create_material_asset(&service, &mut self.workspace.state, name, base_color) {
             Ok((path, id)) => (
                 EditorCommandResult::succeeded(
                     format!("Created material asset {path}."),
@@ -329,10 +277,7 @@ impl EditorSession {
                 ),
                 Some(id.to_string()),
             ),
-            Err(err) => (
-                self.report_project_error("Material create failed", "assets", err),
-                None,
-            ),
+            Err(err) => (self.report_project_error("Material create failed", "assets", err), None),
         }
     }
 
@@ -340,11 +285,7 @@ impl EditorSession {
     /// and return the new asset's id. Mirrors [`Self::create_material`]: the project
     /// layer validates the type against the built schema and rolls the file back on
     /// import failure.
-    pub fn create_data_asset(
-        &mut self,
-        type_name: &str,
-        name: &str,
-    ) -> (EditorCommandResult, Option<String>) {
+    pub fn create_data_asset(&mut self, type_name: &str, name: &str) -> (EditorCommandResult, Option<String>) {
         let service = match self.project_import_service() {
             Ok(service) => service,
             Err(error) => {

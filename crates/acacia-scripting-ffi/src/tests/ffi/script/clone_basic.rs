@@ -51,11 +51,8 @@ fn clone_neutralizes_slot_and_stages_pending_fields() {
             acacia_script_attach(FfiEntity::from(clone), TYPE_ID, FfiGCHandle(0xCAFE)),
             StatusCode::Ok
         );
-        let attached_blob: [u8; 4] = scope.with_mut(|world| {
-            script_fixed_fields(world, clone, TYPE_ID)
-                .try_into()
-                .unwrap()
-        });
+        let attached_blob: [u8; 4] =
+            scope.with_mut(|world| script_fixed_fields(world, clone, TYPE_ID).try_into().unwrap());
         assert_eq!(
             f32::from_le_bytes(attached_blob),
             3.5,
@@ -127,19 +124,14 @@ fn clone_field_values_are_independent_of_later_source_mutation() {
         scope.with_mut(|world| {
             world
                 .resource_mut::<ManagedScriptStore>()
-                .fixed_fields_mut(
-                    acacia_core::Entity::from(source),
-                    ScriptTypeId::from(TYPE_ID),
-                )
+                .fixed_fields_mut(acacia_core::Entity::from(source), ScriptTypeId::from(TYPE_ID))
                 .expect("source managed script")
                 .copy_from_slice(&9.0f32.to_le_bytes());
         });
 
         // The clone's staged fields captured the value at clone time and are unaffected.
         scope.with_mut(|world| {
-            let pending = world
-                .get_component::<PendingScriptFields>(clone)
-                .expect("clone staged");
+            let pending = world.get_component::<PendingScriptFields>(clone).expect("clone staged");
             let blob = pending.scripts.get("TestScript").expect("pending entry");
             assert_eq!(
                 f32::from_le_bytes(blob[..].try_into().unwrap()),
@@ -337,11 +329,7 @@ fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
             source,
             script_type_id,
             ManagedScriptEntry::new(
-                ScriptSlot::new(
-                    GCHandle(0xbeef),
-                    FfiEntity::from(source).0,
-                    CallbackMask::NONE,
-                ),
+                ScriptSlot::new(GCHandle(0xbeef), FfiEntity::from(source).0, CallbackMask::NONE),
                 Vec::new(),
             ),
             0,

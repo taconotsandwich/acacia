@@ -1,6 +1,6 @@
 use crate::{
-    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, CapabilityProbeLease,
-    ExecutionTarget, ScenarioCapability, collect_host_capability_probes,
+    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, CapabilityProbeLease, ExecutionTarget,
+    ScenarioCapability, collect_host_capability_probes,
     contract::runner_capability,
     preflight_runner_capability_environment,
     scenario::reviewed_gpu::{
@@ -20,18 +20,15 @@ fn gpu_readback_worker() {
     let (result, teardown) = match case {
         GpuWorkerCase::QuadrantReadback => {
             let (observation, teardown) =
-                run_with_gpu_lease(&lease, |session: &mut GpuReadbackSession| {
-                    session.render_quadrants()
-                })
-                .expect("execute exact GPU quadrant readback");
+                run_with_gpu_lease(&lease, |session: &mut GpuReadbackSession| session.render_quadrants())
+                    .expect("execute exact GPU quadrant readback");
             (GpuWorkerResult::QuadrantReadback { observation }, teardown)
         }
         GpuWorkerCase::ResizeIntegrity => {
-            let (observation, teardown) =
-                run_with_gpu_lease(&lease, |session: &mut GpuReadbackSession| {
-                    session.render_resize_transition()
-                })
-                .expect("execute exact GPU resize readback");
+            let (observation, teardown) = run_with_gpu_lease(&lease, |session: &mut GpuReadbackSession| {
+                session.render_resize_transition()
+            })
+            .expect("execute exact GPU resize readback");
             (GpuWorkerResult::ResizeIntegrity { observation }, teardown)
         }
     };

@@ -18,10 +18,7 @@ pub struct AudioStreamBuffering {
 }
 
 #[cfg(not(any(target_arch = "wasm32", target_os = "ios")))]
-pub fn stream_buffering(
-    stream: &cpal::Stream,
-    requested_frames: Option<u32>,
-) -> AudioStreamBuffering {
+pub fn stream_buffering(stream: &cpal::Stream, requested_frames: Option<u32>) -> AudioStreamBuffering {
     use cpal::traits::StreamTrait;
     // cpal 0.18.2 keeps PulseAudio's negotiated buffer attributes private, so
     // PulseAudio reports what every host does: the frames per callback.

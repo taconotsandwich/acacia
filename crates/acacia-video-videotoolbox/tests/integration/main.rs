@@ -24,8 +24,7 @@ fn a_host_that_installs_this_backend_decodes_through_the_hardware_rather_than_th
         "requires the apple-hardware-av1-decoder capability: this target builds no VideoToolbox \
          backend to install",
     );
-    install_backends(vec![backend as Arc<dyn DecodeBackend>])
-        .expect("the first installation of this process");
+    install_backends(vec![backend as Arc<dyn DecodeBackend>]).expect("the first installation of this process");
 
     let registry = default_registry().expect("the registry builds around the installed backend");
     let fixture = committed_fixtures()
@@ -33,11 +32,7 @@ fn a_host_that_installs_this_backend_decodes_through_the_hardware_rather_than_th
         .find(|fixture| fixture.name() == FIXTURE)
         .unwrap_or_else(|| panic!("the catalog carries {FIXTURE}"));
 
-    let opened = registry.open(
-        fixture.request(),
-        fixture.source(),
-        DecodeOptions::default(),
-    );
+    let opened = registry.open(fixture.request(), fixture.source(), DecodeOptions::default());
     let Ok((mut decoder, selection)) = opened else {
         // A machine whose VideoToolbox declines AV1 is a real answer, and the
         // registry has nothing behind rav1d to fall to for a clip rav1d also

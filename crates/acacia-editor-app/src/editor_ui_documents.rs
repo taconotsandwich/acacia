@@ -13,10 +13,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_ui_core::CompiledUiDocument;
 
 /// The document `id` names and the stylesheets it links.
-fn read_editor_ui_document(
-    project_root: &Path,
-    id: AssetId,
-) -> Result<(CompiledUiDocument, Vec<AssetId>), String> {
+fn read_editor_ui_document(project_root: &Path, id: AssetId) -> Result<(CompiledUiDocument, Vec<AssetId>), String> {
     let store = ProjectImportStore::open(project_root)
         .map_err(|error| format!("cannot open the project's imports: {error}"))?;
     let entry = store
@@ -43,11 +40,7 @@ fn read_editor_ui_document(
 /// The assets of the stylesheets `document` links, each relative `href`
 /// resolved from the folder of the document at `document_path`, as the UI
 /// runtime resolves it.
-fn linked_stylesheets(
-    registry: &AssetRegistry,
-    document_path: &str,
-    document: &CompiledUiDocument,
-) -> Vec<AssetId> {
+fn linked_stylesheets(registry: &AssetRegistry, document_path: &str, document: &CompiledUiDocument) -> Vec<AssetId> {
     document
         .stylesheet_links()
         .filter_map(|href| linked_path(document_path, href))
@@ -139,15 +132,13 @@ impl EditorUiDocuments {
 }
 
 #[linkme::distributed_slice(acacia_editor_ui::managed_windows::WINDOW_FRONTENDS)]
-static WINDOWS: acacia_editor_ui::managed_windows::WindowFrontend =
-    acacia_editor_ui::managed_windows::WindowFrontend {
-        install: crate::presentation::install,
-        load: |services, path, previous| {
-            load_window_document(services, path, previous).map(|loaded| {
-                loaded.map(|(asset, loaded)| (asset, loaded.document, loaded.revision))
-            })
-        },
-    };
+static WINDOWS: acacia_editor_ui::managed_windows::WindowFrontend = acacia_editor_ui::managed_windows::WindowFrontend {
+    install: crate::presentation::install,
+    load: |services, path, previous| {
+        load_window_document(services, path, previous)
+            .map(|loaded| loaded.map(|(asset, loaded)| (asset, loaded.document, loaded.revision)))
+    },
+};
 
 const IMPORTS: acacia_editor_host::editor_services::ImportObserver =
     acacia_editor_host::editor_services::ImportObserver {
@@ -180,14 +171,10 @@ pub fn load_window_document(
         .id();
     let cache = services.domain::<std::cell::RefCell<EditorUiDocuments>>();
     let mut documents = cache.borrow_mut();
-    if previous
-        .is_some_and(|(old_id, revision)| old_id == id && documents.revision(id) == Some(revision))
-    {
+    if previous.is_some_and(|(old_id, revision)| old_id == id && documents.revision(id) == Some(revision)) {
         return Ok(None);
     }
-    documents
-        .load(&root, id)
-        .map(|document| Some((id, document)))
+    documents.load(&root, id).map(|document| Some((id, document)))
 }
 
 /// A `package://<package>/<path>` document one of the running package
@@ -205,13 +192,7 @@ fn load_package_document(
     }
     let document = acacia_ui_core::CompiledUiDocument::from_bytes(&bytes)
         .map_err(|error| format!("UI document '{path}' does not decode: {error}"))?;
-    Ok(Some((
-        id,
-        EditorUiDocument {
-            document,
-            revision: 0,
-        },
-    )))
+    Ok(Some((id, EditorUiDocument { document, revision: 0 })))
 }
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]

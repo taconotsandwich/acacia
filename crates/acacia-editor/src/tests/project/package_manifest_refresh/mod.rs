@@ -25,8 +25,7 @@ fn commit_generation(project: &Path, source: &str) -> Sha256Digest {
 }
 
 fn commit_generation_with_recovery_fence(project: &Path, source: &str) -> Sha256Digest {
-    let mut fence =
-        ProjectImportStore::acquire_write_fence(project).expect("acquire recovery fence");
+    let mut fence = ProjectImportStore::acquire_write_fence(project).expect("acquire recovery fence");
     fence
         .authorize_pending_recovery()
         .expect("authorize deliberate recovery-state write");
@@ -64,9 +63,7 @@ fn record_and_commit_generation(
     _project: &Path,
     source: &str,
 ) -> (Sha256Digest, acacia_asset::ProjectImportCommitLease) {
-    let mut write = refresh
-        .begin_import_write()
-        .expect("begin fenced import write");
+    let mut write = refresh.begin_import_write().expect("begin fenced import write");
     write
         .registry_mut()
         .register_authored_source(source, "TestAsset")
@@ -133,8 +130,7 @@ fn pending_refresh_recovery_restores_manifest_and_original_head() {
         original_manifest
     );
     refresh.publish_candidate().expect("publish candidate");
-    let (candidate_head, import_lease) =
-        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    let (candidate_head, import_lease) = record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
     assert_ne!(candidate_head, original_head);
     drop(import_lease);
     drop(refresh);
@@ -163,12 +159,9 @@ fn committed_refresh_recovery_keeps_candidate_manifest_and_head() {
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    let (candidate_head, import_lease) =
-        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    let (candidate_head, import_lease) = record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
     assert_eq!(
-        refresh
-            .mark_committed(Some(&candidate_head))
-            .expect("mark committed"),
+        refresh.mark_committed(Some(&candidate_head)).expect("mark committed"),
         None
     );
     assert_eq!(
@@ -203,14 +196,9 @@ fn commit_marker_failure_rolls_back_both_persistent_heads() {
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    let (candidate_head, import_lease) =
-        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    let (candidate_head, import_lease) = record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
 
-    assert!(
-        refresh
-            .mark_committed_with_fault(Some(&candidate_head))
-            .is_err()
-    );
+    assert!(refresh.mark_committed_with_fault(Some(&candidate_head)).is_err());
     let message = refresh
         .rollback_with_import_lease("commit marker failed", import_lease)
         .expect("rollback must complete");
@@ -237,21 +225,12 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    let (candidate_head, import_lease) =
-        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
-    assert!(
-        refresh
-            .mark_committed_with_fault(Some(&candidate_head))
-            .is_err()
-    );
+    let (candidate_head, import_lease) = record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    assert!(refresh.mark_committed_with_fault(Some(&candidate_head)).is_err());
     let pending = refresh
         .rollback_with_import_lease_after_head_fault("commit marker failed", import_lease)
         .expect_err("injected rollback fault must retain recovery");
-    assert!(
-        pending
-            .message()
-            .contains("project import writes remain blocked")
-    );
+    assert!(pending.message().contains("project import writes remain blocked"));
     let writer_probe = assert_writer_lease_is_held(project.path());
     assert_eq!(
         pending
@@ -295,23 +274,16 @@ fn failed_committed_retirement_blocks_writers_until_retry() {
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    let (candidate_head, import_lease) =
-        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    let (candidate_head, import_lease) = record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
     assert_eq!(
-        refresh
-            .mark_committed(Some(&candidate_head))
-            .expect("mark committed"),
+        refresh.mark_committed(Some(&candidate_head)).expect("mark committed"),
         None
     );
     let pending = match refresh.finish_with_import_lease_before_retirement_fault(import_lease) {
         Ok(_lease) => panic!("injected retirement fault must retain recovery"),
         Err(pending) => pending,
     };
-    assert!(
-        pending
-            .message()
-            .contains("journal retirement remains pending")
-    );
+    assert!(pending.message().contains("journal retirement remains pending"));
 
     let writer_probe = assert_writer_lease_is_held(project.path());
 
@@ -381,8 +353,7 @@ fn pending_recovery_refuses_to_overwrite_an_external_manifest_edit() {
     write_manifest(project.path(), external_manifest);
     drop(refresh);
 
-    let error = recover_interrupted_package_refresh(project.path())
-        .expect_err("external edit must fail closed");
+    let error = recover_interrupted_package_refresh(project.path()).expect_err("external edit must fail closed");
 
     assert!(error.contains("edited outside"));
     assert_eq!(
@@ -406,20 +377,15 @@ fn manifest_restore_fault_leaves_recovery_retriable_after_head_restore() {
     drop(import_lease);
     drop(refresh);
 
-    assert!(
-        recover_interrupted_with_fault(project.path(), RecoveryFault::RestoreManifest).is_err()
-    );
+    assert!(recover_interrupted_with_fault(project.path(), RecoveryFault::RestoreManifest).is_err());
     assert!(matches!(
         ProjectImportStore::open(project.path()),
         Err(acacia_asset::AssetRegistryError::ImportRecoveryPending { .. })
     ));
-    let recovery_fence = ProjectImportStore::acquire_write_fence(project.path())
-        .expect("inspect recovery-fenced store");
+    let recovery_fence =
+        ProjectImportStore::acquire_write_fence(project.path()).expect("inspect recovery-fenced store");
     assert_eq!(
-        recovery_fence
-            .open()
-            .expect("restored store")
-            .generation_sha256(),
+        recovery_fence.open().expect("restored store").generation_sha256(),
         Some(&original_head)
     );
     drop(recovery_fence);
@@ -450,14 +416,13 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     )
     .expect("hold writer lock directly");
 
-    let recovery_error = recover_interrupted_package_refresh(project.path())
-        .expect_err("live refresh must not be recovered");
+    let recovery_error =
+        recover_interrupted_package_refresh(project.path()).expect_err("live refresh must not be recovered");
     assert!(recovery_error.contains("active project fence"));
-    let second_error = PackageManifestRefresh::begin(project.path(), |_| {
-        Ok(b"[project]\nname = \"second\"\n".to_vec())
-    })
-    .err()
-    .expect("second refresh must not start");
+    let second_error =
+        PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"second\"\n".to_vec()))
+            .err()
+            .expect("second refresh must not start");
     assert!(second_error.contains("active project fence"));
     assert!(journal_directory(project.path()).is_dir());
 
@@ -484,13 +449,11 @@ fn transform_and_journal_use_the_same_manifest_snapshot() {
 
     assert_eq!(refresh.original_manifest, original_manifest);
     assert_eq!(
-        std::fs::read(refresh.journal_root.join(ORIGINAL_MANIFEST_FILE))
-            .expect("journaled original"),
+        std::fs::read(refresh.journal_root.join(ORIGINAL_MANIFEST_FILE)).expect("journaled original"),
         original_manifest
     );
     assert_eq!(
-        std::fs::read(refresh.journal_root.join(CANDIDATE_MANIFEST_FILE))
-            .expect("journaled candidate"),
+        std::fs::read(refresh.journal_root.join(CANDIDATE_MANIFEST_FILE)).expect("journaled candidate"),
         candidate_manifest
     );
 }
@@ -510,8 +473,7 @@ fn pending_recovery_refuses_to_rewind_a_later_import_head() {
     drop(refresh);
     let later_head = commit_generation_with_recovery_fence(project.path(), "assets/later.bin");
 
-    let error = recover_interrupted_package_refresh(project.path())
-        .expect_err("later import HEAD must fail closed");
+    let error = recover_interrupted_package_refresh(project.path()).expect_err("later import HEAD must fail closed");
 
     assert!(error.contains("changed outside the pending package refresh"));
     assert_pending_store_head(project.path(), &later_head);
@@ -531,20 +493,17 @@ fn committed_recovery_fails_closed_on_an_unproven_later_import_head() {
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    let (candidate_head, import_lease) =
-        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    let (candidate_head, import_lease) = record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
     assert_eq!(
-        refresh
-            .mark_committed(Some(&candidate_head))
-            .expect("mark committed"),
+        refresh.mark_committed(Some(&candidate_head)).expect("mark committed"),
         None
     );
     drop(import_lease);
     drop(refresh);
     let later_head = commit_generation_with_recovery_fence(project.path(), "assets/later.bin");
 
-    let error = recover_interrupted_package_refresh(project.path())
-        .expect_err("unproven later import HEAD must fail closed");
+    let error =
+        recover_interrupted_package_refresh(project.path()).expect_err("unproven later import HEAD must fail closed");
 
     assert!(error.contains("changed after a committed package refresh"));
     assert_pending_store_head(project.path(), &later_head);
@@ -563,12 +522,10 @@ fn malformed_commit_marker_fails_closed() {
     write_manifest(project.path(), original_manifest);
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    std::fs::write(refresh.journal_root.join(COMMITTED_FILE), b"partial")
-        .expect("write malformed marker");
+    std::fs::write(refresh.journal_root.join(COMMITTED_FILE), b"partial").expect("write malformed marker");
     drop(refresh);
 
-    let error = recover_interrupted_package_refresh(project.path())
-        .expect_err("malformed marker must not be accepted");
+    let error = recover_interrupted_package_refresh(project.path()).expect_err("malformed marker must not be accepted");
 
     assert!(error.contains("commit marker is malformed"));
     assert_eq!(
@@ -587,18 +544,13 @@ fn retired_tombstone_is_ignored_and_cleaned_after_a_crash() {
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
-    let (candidate_head, import_lease) =
-        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    let (candidate_head, import_lease) = record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
     assert_eq!(
-        refresh
-            .mark_committed(Some(&candidate_head))
-            .expect("mark committed"),
+        refresh.mark_committed(Some(&candidate_head)).expect("mark committed"),
         None
     );
-    let retired =
-        acacia_paths::project_cache_dir(project.path()).join("package-refresh.retired.test");
-    acacia_asset::durable_fs::rename(&refresh.journal_root, &retired)
-        .expect("atomically retire journal");
+    let retired = acacia_paths::project_cache_dir(project.path()).join("package-refresh.retired.test");
+    acacia_asset::durable_fs::rename(&refresh.journal_root, &retired).expect("atomically retire journal");
     drop(import_lease);
     drop(refresh);
 

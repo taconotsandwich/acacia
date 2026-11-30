@@ -24,14 +24,7 @@ fn instantiate_reserves_now_and_clones_at_flush() {
     let seams = ScriptSeams::default();
     let inst;
     {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         inst = ctx.instantiate(proto).expect("prototype must be clonable");
         assert!(ctx.is_alive(inst));
         assert!(ctx.get_on::<Health>(inst).is_none());
@@ -61,14 +54,7 @@ fn instantiate_rejects_unclonable_prototype_before_reserving_entity() {
 
     let seams = ScriptSeams::default();
     let result = {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.instantiate(proto)
     };
 
@@ -91,14 +77,7 @@ fn instantiate_rejects_dead_prototype_before_reserving_entity() {
 
     let seams = ScriptSeams::default();
     let result = {
-        let mut ctx = ScriptCtx::new(
-            self_entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.instantiate(proto)
     };
 

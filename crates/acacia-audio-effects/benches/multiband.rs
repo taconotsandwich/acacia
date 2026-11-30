@@ -23,8 +23,7 @@ fn fixture(lookahead: f32) -> (MultibandDynamics, Vec<f32>) {
     effect.set_param(MultibandDynamics::LOOKAHEAD_MS, lookahead.into());
     let input = (0..FRAMES)
         .flat_map(|frame| {
-            let sample =
-                (std::f64::consts::TAU * 1000.0 * frame as f64 / f64::from(RATE)).sin() as f32;
+            let sample = (std::f64::consts::TAU * 1000.0 * frame as f64 / f64::from(RATE)).sin() as f32;
             [sample; CHANNELS]
         })
         .collect();

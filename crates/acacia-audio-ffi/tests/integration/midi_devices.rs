@@ -1,6 +1,6 @@
 use acacia_audio_ffi::ffi_types::{
-    FfiMidiAccessStatus, FfiMidiDecoderStatus, FfiMidiInputInfo, FfiMidiInputStatus,
-    FfiMidiOutputStatus, FfiMidiQueueStatus,
+    FfiMidiAccessStatus, FfiMidiDecoderStatus, FfiMidiInputInfo, FfiMidiInputStatus, FfiMidiOutputStatus,
+    FfiMidiQueueStatus,
 };
 use acacia_audio_ffi::*;
 use acacia_scripting_core::{StatusCode, abi::Out};
@@ -75,10 +75,7 @@ fn midi_access_snapshot_is_owned_and_world_independent() {
     // SAFETY: a null destination with zero capacity is a size query.
     let released = unsafe { acacia_audio_midi_access_error(snapshot, std::ptr::null_mut(), 0) };
     assert_eq!(released, -1);
-    assert_eq!(
-        acacia_audio_midi_request_access(2),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_midi_request_access(2), StatusCode::InvalidArgument);
 }
 
 #[test]
@@ -91,46 +88,32 @@ fn midi_device_ffi_rejects_invalid_pointers_directions_and_worlds() {
     );
     assert_eq!((id, count), (99, 99));
     // SAFETY: the port ID is seven readable bytes.
-    let code =
-        unsafe { acacia_audio_midi_input_open(b"missing".as_ptr(), 7, 2, 16, Out::from(&mut id)) };
+    let code = unsafe { acacia_audio_midi_input_open(b"missing".as_ptr(), 7, 2, 16, Out::from(&mut id)) };
     assert_eq!(code, StatusCode::InvalidArgument);
     // SAFETY: the port ID is seven readable bytes.
-    let code =
-        unsafe { acacia_audio_midi_output_open(b"missing".as_ptr(), 7, 2, 16, Out::from(&mut id)) };
+    let code = unsafe { acacia_audio_midi_output_open(b"missing".as_ptr(), 7, 2, 16, Out::from(&mut id)) };
     assert_eq!(code, StatusCode::InvalidArgument);
     assert_eq!(id, 99);
     // SAFETY: a null port is refused before anything is read.
-    let code =
-        unsafe { acacia_audio_midi_input_open(std::ptr::null(), 7, 2, 16, Out::from(&mut id)) };
+    let code = unsafe { acacia_audio_midi_input_open(std::ptr::null(), 7, 2, 16, Out::from(&mut id)) };
     assert_eq!(code, StatusCode::InvalidArgument);
     // SAFETY: the port ID is one readable byte.
     let code = unsafe { acacia_audio_midi_output_open(b"x".as_ptr(), 1, 2, 16, Out::null()) };
     assert_eq!(code, StatusCode::InvalidArgument);
-    let (code, input) = kept(NO_INPUT_STATUS, |out| {
-        acacia_audio_midi_input_status(id, out)
-    });
+    let (code, input) = kept(NO_INPUT_STATUS, |out| acacia_audio_midi_input_status(id, out));
     assert_eq!(code, StatusCode::InvalidArgument);
-    let (code, output) = kept(NO_OUTPUT_STATUS, |out| {
-        acacia_audio_midi_output_status(id, out)
-    });
+    let (code, output) = kept(NO_OUTPUT_STATUS, |out| acacia_audio_midi_output_status(id, out));
     assert_eq!(code, StatusCode::InvalidArgument);
     assert_eq!((input.dropped, output.sent), (99, 99));
     assert_eq!(acacia_audio_midi_input_next_bytes(id), -1);
     assert_eq!(acacia_audio_midi_output_cancel(id, 0), 255);
     assert_eq!(acacia_audio_midi_output_clear(id), -1);
-    assert_eq!(
-        acacia_audio_midi_device_close(id),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        acacia_audio_midi_device_release(id),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_midi_device_close(id), StatusCode::InvalidArgument);
+    assert_eq!(acacia_audio_midi_device_release(id), StatusCode::InvalidArgument);
     let mut info = NO_INPUT_INFO;
     // SAFETY: a null destination with nonzero capacity is refused before
     // anything is written.
-    let read =
-        unsafe { acacia_audio_midi_input_read(id, std::ptr::null_mut(), 1, Out::from(&mut info)) };
+    let read = unsafe { acacia_audio_midi_input_read(id, std::ptr::null_mut(), 1, Out::from(&mut info)) };
     assert_eq!(read, -1);
     assert_eq!(info.byte_count, 99);
 }

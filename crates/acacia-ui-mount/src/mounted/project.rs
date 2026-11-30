@@ -79,15 +79,12 @@ impl MountedUiInstance {
     pub(crate) fn project_collection(&mut self, collection: UiCollectionId) -> bool {
         let views = Arc::clone(&self.collection_views);
         let templates = Arc::clone(&self.item_templates);
-        let records = views
-            .iter()
-            .any(|view| view.collection == collection)
-            .then(|| {
-                self.collections
-                    .get(collection)
-                    .map(|state| state.records.clone())
-                    .unwrap_or_default()
-            });
+        let records = views.iter().any(|view| view.collection == collection).then(|| {
+            self.collections
+                .get(collection)
+                .map(|state| state.records.clone())
+                .unwrap_or_default()
+        });
         let Some(records) = records else {
             return false;
         };
@@ -96,15 +93,13 @@ impl MountedUiInstance {
             .enumerate()
             .filter(|(_, view)| view.collection == collection)
             .any(|(index, _)| {
-                self.collections
-                    .projection(index)
-                    .is_some_and(|projection| {
-                        projection
-                            .mounted
-                            .iter()
-                            .map(|(key, _)| key)
-                            .ne(records.iter().map(|record| &record.key))
-                    })
+                self.collections.projection(index).is_some_and(|projection| {
+                    projection
+                        .mounted
+                        .iter()
+                        .map(|(key, _)| key)
+                        .ne(records.iter().map(|record| &record.key))
+                })
             });
         if topology_changes && self.pending_scroll_anchors.is_none() {
             self.pending_scroll_anchors = Some(crate::systems::scroll::anchor::capture(self));
@@ -118,8 +113,7 @@ impl MountedUiInstance {
             let Some(template) = templates.get(view.template as usize) else {
                 continue;
             };
-            let (attached, driven) =
-                self.project_view(index, view.element, template, &records, None);
+            let (attached, driven) = self.project_view(index, view.element, template, &records, None);
             moved |= attached;
             wrote |= driven;
         }
@@ -137,9 +131,7 @@ impl MountedUiInstance {
         geometry: Option<ProjectionGeometry>,
     ) -> (bool, bool) {
         self.remember_collection_focus();
-        let previous_focus = self
-            .focused_node
-            .map(|node| crate::UiActionSource::new(self, node));
+        let previous_focus = self.focused_node.map(|node| crate::UiActionSource::new(self, node));
         let Some(slot) = self.collections.projection_mut(index) else {
             return (false, false);
         };
@@ -152,23 +144,17 @@ impl MountedUiInstance {
             projection.selection_anchor = None;
         }
         let tree = self.view().node(element).tag == "tree-view";
-        let branches: Vec<_> = records
-            .iter()
-            .filter_map(|record| record.parent.clone())
-            .collect();
-        projection.expanded.retain(|key| {
-            records.iter().any(|record| &record.key == key) && branches.contains(key)
-        });
+        let branches: Vec<_> = records.iter().filter_map(|record| record.parent.clone()).collect();
+        projection
+            .expanded
+            .retain(|key| records.iter().any(|record| &record.key == key) && branches.contains(key));
         let logical = if tree {
             super::tree::order(records, &projection.expanded)
         } else {
             super::table::order(records, projection.sort)
         };
         let source = records;
-        let records: Vec<_> = logical
-            .iter()
-            .map(|&(index, _)| records[index].clone())
-            .collect();
+        let records: Vec<_> = logical.iter().map(|&(index, _)| records[index].clone()).collect();
         let previous_offsets = projection.rows.offsets.clone();
         let indices = if let Some(layout) = self.collection_views[index].layout {
             let node = &self.nodes[element as usize];
@@ -181,9 +167,7 @@ impl MountedUiInstance {
                 .unwrap_or([0.0, 0.0]);
             let gap = match node.computed_style.row_gap {
                 acacia_ui_style::LengthPercentage::Px(px) => px.max(0.0),
-                acacia_ui_style::LengthPercentage::Percent(value) => {
-                    (value * viewport[1] / 100.0).max(0.0)
-                }
+                acacia_ui_style::LengthPercentage::Percent(value) => (value * viewport[1] / 100.0).max(0.0),
             };
             let origin = self
                 .tables
@@ -192,15 +176,10 @@ impl MountedUiInstance {
                 .and_then(|table| self.nodes[table.header as usize].taffy_node)
                 .map(|header| self.layout_tree.layout(header).height + gap)
                 .unwrap_or(0.0);
-            let geometry = geometry.unwrap_or(ProjectionGeometry {
-                viewport,
-                gap,
-                origin,
-            });
-            let offset =
-                projection
-                    .rows
-                    .sync(&records, source, layout, node.scroll_offset[1], geometry);
+            let geometry = geometry.unwrap_or(ProjectionGeometry { viewport, gap, origin });
+            let offset = projection
+                .rows
+                .sync(&records, source, layout, node.scroll_offset[1], geometry);
             if self.nodes[element as usize].scroll_offset[1] != offset {
                 self.placements.invalidate(element);
             }
@@ -214,10 +193,7 @@ impl MountedUiInstance {
         } else {
             (0..records.len()).collect()
         };
-        let visible: Vec<_> = indices
-            .iter()
-            .map(|&index| records[index].clone())
-            .collect();
+        let visible: Vec<_> = indices.iter().map(|&index| records[index].clone()).collect();
         let geometry_changed = previous_offsets != projection.rows.offsets;
         if geometry_changed {
             self.nodes[element as usize].mark(DirtyFlags::LAYOUT_DIRTY);
@@ -258,16 +234,8 @@ impl MountedUiInstance {
     /// A record that already had one keeps it, whatever it moved past; a copy
     /// whose record is gone is freed before any is taken, so a record removed
     /// and one inserted in the same write reuse the one copy between them.
-    fn assign(
-        &mut self,
-        projection: &mut UiProjection,
-        template: &UiItemTemplate,
-        records: &[UiCollectionRecord],
-    ) {
-        let mut taken: Vec<Option<usize>> = records
-            .iter()
-            .map(|record| projection.item_of(&record.key))
-            .collect();
+    fn assign(&mut self, projection: &mut UiProjection, template: &UiItemTemplate, records: &[UiCollectionRecord]) {
+        let mut taken: Vec<Option<usize>> = records.iter().map(|record| projection.item_of(&record.key)).collect();
         let mut held = vec![false; projection.items.len()];
         for item in taken.iter().flatten() {
             held[*item] = true;
@@ -379,10 +347,7 @@ impl MountedUiInstance {
     ) -> bool {
         let mut wrote = false;
         for (position, record) in records.iter().enumerate() {
-            let projection = self
-                .collections
-                .projection(view)
-                .expect("compiled collection view");
+            let projection = self.collections.projection(view).expect("compiled collection view");
             let Some(item) = projection.mounted.get(position).map(|(_, item)| *item) else {
                 continue;
             };
@@ -401,13 +366,7 @@ impl MountedUiInstance {
                 if previous.as_ref() == Some(&value) {
                     continue;
                 }
-                wrote |= drive(
-                    self,
-                    root + binding.element,
-                    binding.target,
-                    &value,
-                    previous.as_ref(),
-                );
+                wrote |= drive(self, root + binding.element, binding.target, &value, previous.as_ref());
                 self.collections
                     .projection_mut(view)
                     .expect("compiled collection view")
@@ -473,11 +432,7 @@ impl MountedUiInstance {
 /// facts of the projection rather than of the record, and each is spelled the
 /// way the target it drives reads it -- the compiler already refused every
 /// other pairing.
-fn item_value(
-    binding: &UiItemBinding,
-    record: &UiCollectionRecord,
-    position: usize,
-) -> Option<UiBindingValue> {
+fn item_value(binding: &UiItemBinding, record: &UiCollectionRecord, position: usize) -> Option<UiBindingValue> {
     match binding.source {
         CompiledItemSource::Field(field) => record.field(field).cloned(),
         CompiledItemSource::Key => Some(match binding.target {

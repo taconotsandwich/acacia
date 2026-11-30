@@ -83,14 +83,7 @@ fn clicks_and_cancelled_drags_never_produce_an_authoring_commit() {
     view.begin_drag(&snapshot, "track", "clip", TimeSpanDrag::Move, 100.0, 100.0);
     assert!(view.update_drag(&snapshot, 102.0).drag.is_none());
     assert!(view.finish_drag(&snapshot).is_none());
-    view.begin_drag(
-        &snapshot,
-        "track",
-        "clip",
-        TimeSpanDrag::TrimStart,
-        100.0,
-        100.0,
-    );
+    view.begin_drag(&snapshot, "track", "clip", TimeSpanDrag::TrimStart, 100.0, 100.0);
     let trimmed = view.update_drag(&snapshot, 150.0).drag.unwrap();
     assert_eq!(
         trimmed.range,
@@ -108,14 +101,7 @@ fn document_changes_edits_and_track_locks_invalidate_pending_drags() {
     for changed in 0..3 {
         let mut snapshot = snapshot();
         let view = TimelineView::default();
-        view.begin_drag(
-            &snapshot,
-            "track",
-            "clip",
-            TimeSpanDrag::TrimEnd,
-            100.0,
-            100.0,
-        );
+        view.begin_drag(&snapshot, "track", "clip", TimeSpanDrag::TrimEnd, 100.0, 100.0);
         view.update_drag(&snapshot, 200.0);
         match changed {
             0 => snapshot.timeline_panel.as_mut().unwrap().asset_id = "another-timeline".into(),

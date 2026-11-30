@@ -12,15 +12,9 @@ use std::path::Path;
 #[derive(Debug, thiserror::Error)]
 pub enum TimelineLoadError {
     #[error("failed to read {path}: {source}")]
-    Io {
-        path: String,
-        source: std::io::Error,
-    },
+    Io { path: String, source: std::io::Error },
     #[error("failed to parse {path}: {source}")]
-    Parse {
-        path: String,
-        source: toml::de::Error,
-    },
+    Parse { path: String, source: toml::de::Error },
 }
 
 /// Top-level structure of `timeline.toml`.

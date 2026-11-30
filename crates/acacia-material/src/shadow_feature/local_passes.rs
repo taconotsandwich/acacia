@@ -43,14 +43,10 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
         .collect();
     for shadow in &state.local_shadows {
         match shadow.kind {
-            LocalShadowKind::PointFace if point_multiview => {
-                point_cube_indices.push(shadow.point_cube_index)
-            }
+            LocalShadowKind::PointFace if point_multiview => point_cube_indices.push(shadow.point_cube_index),
             LocalShadowKind::Spot | LocalShadowKind::Area
                 if spot_multiview
-                    && projected_kinds
-                        [(shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS) as usize]
-                        .is_some()
+                    && projected_kinds[(shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS) as usize].is_some()
                     && (shadow.kind == LocalShadowKind::Spot
                         || pipeline
                             .as_ref()
@@ -77,9 +73,7 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
         let views: Vec<_> = state
             .local_shadows
             .iter()
-            .filter(|shadow| {
-                shadow.kind == LocalShadowKind::PointFace && shadow.point_cube_index == cube_index
-            })
+            .filter(|shadow| shadow.kind == LocalShadowKind::PointFace && shadow.point_cube_index == cube_index)
             .map(|shadow| shadow.view_proj)
             .collect();
         let pass_name = format!("shadow_point_cube_{cube_index}");
@@ -115,25 +109,19 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 // multiple of the uniform-offset alignment (the stride is
                 // padded to it); the bound size is exactly the six matrices.
                 let stride = shadow_pipeline.point_cube_vp_stride;
-                let vp_bytes =
-                    (POINT_SHADOW_FACE_COUNT as u64) * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
-                let Ok(cube_vp_bg) =
-                    res.gpu
-                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                            label: Some("shadow_point_cube_vp"),
-                            layout: &shadow_pipeline.point_cube_vp_bg_layout,
-                            entries: &[acacia_gpu::api::BindGroupEntry {
-                                binding: 0,
-                                resource: acacia_gpu::api::BindingResource::Buffer(
-                                    acacia_gpu::api::BufferBinding {
-                                        buffer: cube_vp_buf,
-                                        offset: cube_index as u64 * stride,
-                                        size: acacia_gpu::api::BufferSize::new(vp_bytes),
-                                    },
-                                ),
-                            }],
-                        })
-                else {
+                let vp_bytes = (POINT_SHADOW_FACE_COUNT as u64) * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
+                let Ok(cube_vp_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    label: Some("shadow_point_cube_vp"),
+                    layout: &shadow_pipeline.point_cube_vp_bg_layout,
+                    entries: &[acacia_gpu::api::BindGroupEntry {
+                        binding: 0,
+                        resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                            buffer: cube_vp_buf,
+                            offset: cube_index as u64 * stride,
+                            size: acacia_gpu::api::BufferSize::new(vp_bytes),
+                        }),
+                    }],
+                }) else {
                     tracing::warn!("failed to create point shadow bind group");
                     return;
                 };
@@ -225,25 +213,19 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 // stride is padded to it); the bound size is exactly the window
                 // of matrices.
                 let stride = shadow_pipeline.spot_vp_stride;
-                let vp_bytes =
-                    (SPOT_MULTIVIEW_VIEWS as u64) * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
-                let Ok(spot_vp_bg) =
-                    res.gpu
-                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                            label: Some("shadow_spot_vp"),
-                            layout: &shadow_pipeline.spot_vp_bg_layout,
-                            entries: &[acacia_gpu::api::BindGroupEntry {
-                                binding: 0,
-                                resource: acacia_gpu::api::BindingResource::Buffer(
-                                    acacia_gpu::api::BufferBinding {
-                                        buffer: spot_vp_buf,
-                                        offset: window_index as u64 * stride,
-                                        size: acacia_gpu::api::BufferSize::new(vp_bytes),
-                                    },
-                                ),
-                            }],
-                        })
-                else {
+                let vp_bytes = (SPOT_MULTIVIEW_VIEWS as u64) * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
+                let Ok(spot_vp_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    label: Some("shadow_spot_vp"),
+                    layout: &shadow_pipeline.spot_vp_bg_layout,
+                    entries: &[acacia_gpu::api::BindGroupEntry {
+                        binding: 0,
+                        resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                            buffer: spot_vp_buf,
+                            offset: window_index as u64 * stride,
+                            size: acacia_gpu::api::BufferSize::new(vp_bytes),
+                        }),
+                    }],
+                }) else {
                     tracing::warn!("failed to create spot shadow bind group");
                     return;
                 };
@@ -274,22 +256,14 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
             POINT_CUBE_ARRAY_LAYERS,
             shadow.point_cube_index * POINT_SHADOW_FACE_COUNT + shadow.face_index,
         ),
-        LocalShadowKind::Spot | LocalShadowKind::Area => (
-            "shadow_spot_array",
-            MAX_SPOT_SHADOWS,
-            shadow.spot_array_index,
-        ),
+        LocalShadowKind::Spot | LocalShadowKind::Area => {
+            ("shadow_spot_array", MAX_SPOT_SHADOWS, shadow.spot_array_index)
+        }
     };
     let resolution = shadow.viewport[2];
     graph.add_pass(&format!("{name}_layer_{layer}"), move |builder| {
         acacia_render3d::depend_on_skinned_deformation(builder);
-        builder.write_depth_array_layer(
-            name,
-            acacia_gpu::TextureFormat::Depth32Float,
-            resolution,
-            layers,
-            layer,
-        );
+        builder.write_depth_array_layer(name, acacia_gpu::TextureFormat::Depth32Float, resolution, layers, layer);
         builder.set_execute_with_world(move |ctx, world, res| {
             let Some(pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                 return;
@@ -301,28 +275,22 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
                 return;
             }
             let matrix = shadow.view_proj.to_cols_array_2d();
-            let Ok(buffer) = res
-                .gpu
-                .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
-                    label: Some("local_shadow_layer_vp"),
-                    contents: bytemuck::bytes_of(&matrix),
-                    usage: acacia_gpu::BufferUsages::UNIFORM,
-                })
-            else {
+            let Ok(buffer) = res.gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+                label: Some("local_shadow_layer_vp"),
+                contents: bytemuck::bytes_of(&matrix),
+                usage: acacia_gpu::BufferUsages::UNIFORM,
+            }) else {
                 tracing::warn!("failed to create local shadow layer view-projection buffer");
                 return;
             };
-            let Ok(group) = res
-                .gpu
-                .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                    label: Some("local_shadow_layer_vp"),
-                    layout: &pipeline.light_vp_bg_layout,
-                    entries: &[acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: buffer.as_entire_binding(),
-                    }],
-                })
-            else {
+            let Ok(group) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                label: Some("local_shadow_layer_vp"),
+                layout: &pipeline.light_vp_bg_layout,
+                entries: &[acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                }],
+            }) else {
                 tracing::warn!("failed to create local shadow layer view-projection bind group");
                 return;
             };

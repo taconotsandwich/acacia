@@ -50,12 +50,7 @@ fn sample(frame: usize, channel: usize) -> f32 {
     (frame + 1) as f32 / 65_536.0 * if channel == 0 { 1.0 } else { -1.0 }
 }
 
-fn write_wav(
-    frames: usize,
-    rate: u32,
-    channels: u16,
-    value: impl Fn(usize, usize) -> f32,
-) -> Vec<u8> {
+fn write_wav(frames: usize, rate: u32, channels: u16, value: impl Fn(usize, usize) -> f32) -> Vec<u8> {
     let mut bytes = std::io::Cursor::new(Vec::new());
     let spec = hound::WavSpec {
         channels,
@@ -95,12 +90,7 @@ fn streaming(frames: usize, rate: u32, channels: u16) -> AudioClip {
 
 /// What a voice of `clip` asks the stream driver to open: its bytes, else its file.
 fn stream_open(clip: &AudioClip, memory: &AudioMemory) -> StreamOpen {
-    let AudioClipData::Streaming {
-        path,
-        encoded,
-        codec,
-    } = &clip.data
-    else {
+    let AudioClipData::Streaming { path, encoded, codec } = &clip.data else {
         unreachable!("streaming clip")
     };
     StreamOpen {
@@ -141,15 +131,9 @@ impl Throttled {
     /// `StreamDriver::request` without the worker it wakes.
     fn open(&mut self, open: StreamOpen) -> StreamingVoiceSource {
         let ring = open.buffers.capacity_frames(open.source_rate).unwrap();
-        let (mut producer, consumer) = streaming_voice_with_capacity(
-            open.source_rate,
-            open.channels,
-            ring,
-            ring,
-            None,
-            Some(&open.memory),
-        )
-        .unwrap();
+        let (mut producer, consumer) =
+            streaming_voice_with_capacity(open.source_rate, open.channels, ring, ring, None, Some(&open.memory))
+                .unwrap();
         let start_frame = fill(&open, &mut producer);
         self.set.open(
             StreamRequest {
@@ -174,12 +158,7 @@ impl Throttled {
 
 /// Read one mono callback, without allocating, and check it is `expected` frames
 /// of the clip from `position` and silence after.
-fn read(
-    stream: &mut StreamingVoiceSource,
-    position: usize,
-    requested: usize,
-    expected: usize,
-) -> StreamingReadStatus {
+fn read(stream: &mut StreamingVoiceSource, position: usize, requested: usize, expected: usize) -> StreamingReadStatus {
     let mut output = [f32::NAN; 64];
     let mut result = None;
     let operations = measure_memory_operations(|| {
@@ -380,10 +359,7 @@ fn a_prefetched_voice_starts_on_the_same_sample_as_a_buffered_one_without_alloca
 
     assert_ne!(expected[0], 0.0);
     assert_eq!(actual.len(), expected.len());
-    let first = actual
-        .iter()
-        .zip(&expected)
-        .position(|(a, b)| (a - b).abs() > 1e-6);
+    let first = actual.iter().zip(&expected).position(|(a, b)| (a - b).abs() > 1e-6);
     assert_eq!(first, None, "first differing sample");
     let diagnostics = render.engine.diagnostics();
     assert_eq!(diagnostics.stream_underrun_frames, 0, "{diagnostics:?}");
@@ -407,15 +383,8 @@ fn set_modified(path: &std::path::Path, time: std::time::SystemTime) {
 /// from, and its first sample, which is silence when no block filled it.
 fn served(open: StreamOpen) -> (u64, f32) {
     let ring = open.buffers.capacity_frames(open.source_rate).unwrap();
-    let (mut producer, consumer) = streaming_voice_with_capacity(
-        open.source_rate,
-        open.channels,
-        ring,
-        ring,
-        None,
-        Some(&open.memory),
-    )
-    .unwrap();
+    let (mut producer, consumer) =
+        streaming_voice_with_capacity(open.source_rate, open.channels, ring, ring, None, Some(&open.memory)).unwrap();
     let start = fill(&open, &mut producer);
     let mut stream = consumer.claim();
     let mut first = [0.0; 1];
@@ -438,10 +407,7 @@ fn a_block_is_not_served_for_a_file_rewritten_under_its_clip() {
         FRAMES as f64 / f64::from(RATE),
     );
     let before = AudioStreamPrefetch::new(&clip, buffers(), &memory).unwrap();
-    assert_eq!(
-        served(stream_open(&clip, &memory)),
-        (BLOCK as u64, sample(0, 0))
-    );
+    assert_eq!(served(stream_open(&clip, &memory)), (BLOCK as u64, sample(0, 0)));
 
     // The same length saved again a second later: the clip, its path and the old
     // block all live on, and the block holds what the file no longer does.
@@ -501,15 +467,9 @@ fn a_block_is_only_for_the_stream_it_was_decoded_from() {
     let _prefetch = AudioStreamPrefetch::new(&clip, buffers(), &memory).unwrap();
     let start = |open: StreamOpen| {
         let ring = open.buffers.capacity_frames(open.source_rate).unwrap();
-        let (mut producer, _consumer) = streaming_voice_with_capacity(
-            open.source_rate,
-            open.channels,
-            ring,
-            ring,
-            None,
-            Some(&open.memory),
-        )
-        .unwrap();
+        let (mut producer, _consumer) =
+            streaming_voice_with_capacity(open.source_rate, open.channels, ring, ring, None, Some(&open.memory))
+                .unwrap();
         (fill(&open, &mut producer), producer.buffered_frames())
     };
 
@@ -546,8 +506,7 @@ fn a_block_is_shared_counted_and_released_with_its_last_handle() {
 
     let ring = buffers().capacity_frames(RATE).unwrap();
     let open = stream_open(&clip, &memory);
-    let (mut producer, _consumer) =
-        streaming_voice_with_capacity(RATE, 1, ring, ring, None, Some(&memory)).unwrap();
+    let (mut producer, _consumer) = streaming_voice_with_capacity(RATE, 1, ring, ring, None, Some(&memory)).unwrap();
     assert_eq!(fill(&open, &mut producer), 0);
 }
 
@@ -556,9 +515,7 @@ fn a_block_over_the_memory_budget_fails_and_holds_nothing() {
     let memory = AudioMemory::default();
     let clip = streaming(1024, RATE, 1);
     let before = memory.usage(None).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), 16)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Samples), 16).unwrap();
     assert!(matches!(
         AudioStreamPrefetch::new(&clip, buffers(), &memory),
         Err(AudioError::MemoryBudget { .. })

@@ -7,8 +7,8 @@ use acacia_import::ImporterMetadata;
 use super::reference_field_commands::SerializedReferenceFieldValue;
 use super::tool::{ToolId, ToolSet};
 use super::{
-    AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField,
-    InspectorSection, Node, ScriptBehaviorEntry, TimelinePanelView,
+    AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField, InspectorSection, Node,
+    ScriptBehaviorEntry, TimelinePanelView,
 };
 use crate::play::{PlayCursor, PlaySessionState, PlayTextInput};
 use crate::recent::RecentProjectEntry;

@@ -35,16 +35,13 @@ fn refused_spatial_command_keeps_its_curve_until_the_caller_releases_it() {
 #[test]
 fn playback_controller_and_queued_voice_share_one_prepared_attenuation() {
     let (sender, receiver) = crossbeam_channel::bounded(8);
-    let mut audio =
-        crate::AudioState::new(sender, &acacia_audio_mixer::config::AudioConfig::default());
+    let mut audio = crate::AudioState::new(sender, &acacia_audio_mixer::config::AudioConfig::default());
     let clip = acacia_audio_core::AudioClip::buffered(Arc::from([0.25; 64]), 48_000, 1, 64, 0.0);
     let id = audio
         .play(
             &clip,
             &acacia_audio_mixer::state::options::PlayOptions {
-                placement: Some(acacia_audio_mixer::state::options::Placement::At3D(
-                    glam::Vec3::Z,
-                )),
+                placement: Some(acacia_audio_mixer::state::options::Placement::At3D(glam::Vec3::Z)),
                 attenuation: Some(acacia_audio_spatial::spatial::attenuation::Attenuation {
                     model: model(),
                     ..Default::default()
@@ -53,9 +50,7 @@ fn playback_controller_and_queued_voice_share_one_prepared_attenuation() {
             },
         )
         .unwrap();
-    let acacia_audio_mixer::command::AudioCommand::PlayVoice { start, .. } =
-        receiver.recv().unwrap()
-    else {
+    let acacia_audio_mixer::command::AudioCommand::PlayVoice { start, .. } = receiver.recv().unwrap() else {
         panic!("voice start")
     };
     let controller = audio

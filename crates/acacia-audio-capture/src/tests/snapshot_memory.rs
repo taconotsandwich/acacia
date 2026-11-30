@@ -44,10 +44,7 @@ fn replay_snapshot_layers_use_the_replay_budget_and_preserve_fades() {
     let reserved = memory.usage(None).reserved_bytes;
     assert_eq!(reserved, operations.allocated_bytes);
     for (sample, db) in [(0, 0.0), (50, -6.0), (100, -12.0)] {
-        assert_eq!(
-            restored.gain_at(sample),
-            acacia_audio_mixer::config::db_to_linear(db)
-        );
+        assert_eq!(restored.gain_at(sample), acacia_audio_mixer::config::db_to_linear(db));
     }
     let mut disabled = recorded_mix();
     disabled.enabled = false;

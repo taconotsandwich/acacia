@@ -35,10 +35,7 @@ impl CoreClrHost {
         }
     }
 
-    pub fn resolve_play_dispatcher(
-        &self,
-        engine_dll: &Path,
-    ) -> Result<ManagedPlayDispatcher, ScriptingError> {
+    pub fn resolve_play_dispatcher(&self, engine_dll: &Path) -> Result<ManagedPlayDispatcher, ScriptingError> {
         require_managed_abi(
             &self.runtime,
             self.host_kind,

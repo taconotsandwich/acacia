@@ -6,9 +6,7 @@ fn write_toml_catalog(dir: &Path, name: &str, entries: &[CatalogEntry]) -> std::
     let path = dir.join(name);
     let mut s = String::new();
 
-    s.push_str(
-        "schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n",
-    );
+    s.push_str("schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n");
 
     for e in entries {
         s.push_str(&format!(
@@ -270,9 +268,7 @@ fn mixed_formats_toml_and_binary() {
     assert_eq!(errors.len(), 1);
     match &errors[0] {
         ValidationError::TypeMismatch {
-            base_type,
-            dlc_type,
-            ..
+            base_type, dlc_type, ..
         } => {
             assert_eq!(base_type, "acacia.image.texture");
             assert_eq!(dlc_type, "acacia.mesh.mesh");
@@ -321,9 +317,7 @@ fn multiple_errors_reported() {
     let errors = validate_dlc(&dlc_path, &base_path).unwrap();
     assert_eq!(errors.len(), 2);
 
-    let has_type_mismatch = errors
-        .iter()
-        .any(|e| matches!(e, ValidationError::TypeMismatch { .. }));
+    let has_type_mismatch = errors.iter().any(|e| matches!(e, ValidationError::TypeMismatch { .. }));
     let has_unsatisfied = errors
         .iter()
         .any(|e| matches!(e, ValidationError::UnsatisfiedDependency { .. }));

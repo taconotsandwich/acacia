@@ -8,8 +8,7 @@ use acacia_script_fields::field_map::FieldMapResource;
 use {
     acacia_script_fields::{PendingScriptFields, ScriptReferenceTable},
     acacia_scripting_core::{
-        FfiBool, FfiEntity, FfiScriptTypeId, ManagedScriptStore, ScriptTypeId, ScriptTypeMap,
-        StatusCode,
+        FfiBool, FfiEntity, FfiScriptTypeId, ManagedScriptStore, ScriptTypeId, ScriptTypeMap, StatusCode,
     },
 };
 
@@ -52,9 +51,7 @@ pub(super) fn prepare_script_application(
     entity: Entity,
     node: &NodeData,
     registry: &NodeComponentRegistry,
-    #[cfg(feature = "native-play")] native_registry: Option<
-        &acacia_script_rs::NativeScriptRegistry,
-    >,
+    #[cfg(feature = "native-play")] native_registry: Option<&acacia_script_rs::NativeScriptRegistry>,
 ) -> Result<PreparedScriptApplication, PlayError> {
     #[cfg(feature = "native-play")]
     let (managed_node, native) = native::prepare(world, entity, node, native_registry)?;
@@ -69,17 +66,13 @@ pub(super) fn prepare_script_application(
                     type_id,
                     gc_handle: entry.slot().gc_handle,
                     attachment_identity: entry.attachment_identity(),
-                    enabled: acacia_scripting_core::managed_component::is_enabled(
-                        world, entity, type_id,
-                    ),
+                    enabled: acacia_scripting_core::managed_component::is_enabled(world, entity, type_id),
                     fixed_len: entry.fixed_fields().len(),
                 })
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    let had_reference_table = world
-        .get_component::<ScriptReferenceTable>(entity)
-        .is_some();
+    let had_reference_table = world.get_component::<ScriptReferenceTable>(entity).is_some();
     let had_pending_scripts = world.get_component::<PendingScriptFields>(entity).is_some();
     let needs_field_map = !node.scripts.is_empty()
         || !node.refs.is_empty()
@@ -138,13 +131,8 @@ pub(super) fn prepare_script_application(
         None => None,
     };
     if let Some(table) = world.get_component::<ScriptReferenceTable>(entity) {
-        let retirements = table
-            .iter()
-            .filter(|(_, entry)| entry.gc_handle().0 != 0)
-            .count();
-        if retirements != 0
-            && !acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
-        {
+        let retirements = table.iter().filter(|(_, entry)| entry.gc_handle().0 != 0).count();
+        if retirements != 0 && !acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world) {
             return Err(PlayError::backend(
                 "live script references cannot be replaced without a managed retirement dispatcher",
             ));
@@ -192,9 +180,7 @@ pub(super) fn apply_script_application(
             }
             Ok(())
         })
-        .ok_or_else(|| {
-            PlayError::backend("could not enter the managed world while detaching scripts")
-        })??;
+        .ok_or_else(|| PlayError::backend("could not enter the managed world while detaching scripts"))??;
     }
     for script in removals.iter().filter(|script| script.gc_handle == 0) {
         let status = acacia_scripting_ffi::ffi::script::acacia_script_remove_placeholder_from_world(
@@ -207,14 +193,12 @@ pub(super) fn apply_script_application(
 
     if application.had_reference_table {
         acacia_scripting_core::script_teardown::fire_entity_reference_teardown(world, entity)
-            .map_err(|error| {
-                PlayError::backend(format!("failed to retire live script references: {error}"))
-            })?;
+            .map_err(|error| PlayError::backend(format!("failed to retire live script references: {error}")))?;
     }
     if let Some(mut references) = application.references.take() {
-        references.bind_entity(entity).map_err(|error| {
-            PlayError::backend(format!("failed to bind live script references: {error}"))
-        })?;
+        references
+            .bind_entity(entity)
+            .map_err(|error| PlayError::backend(format!("failed to bind live script references: {error}")))?;
         ScriptReferenceTable::register(world);
         world.add_component(entity, references);
     }
@@ -249,21 +233,12 @@ pub(super) fn apply_script_application(
                 );
             }
             if existing.gc_handle == 0 {
-                acacia_scripting_core::managed_component::set_enabled(
-                    world,
-                    entity,
-                    desired.type_id,
-                    desired.enabled,
-                )
-                .expect("managed script placeholder remains present");
+                acacia_scripting_core::managed_component::set_enabled(world, entity, desired.type_id, desired.enabled)
+                    .expect("managed script placeholder remains present");
                 pending.insert_existing_native(desired.canonical_name.clone());
                 pending.set_enabled(&desired.canonical_name, desired.enabled);
             } else if existing.enabled != desired.enabled {
-                enable_updates.push((
-                    desired.type_id,
-                    existing.attachment_identity,
-                    desired.enabled,
-                ));
+                enable_updates.push((desired.type_id, existing.attachment_identity, desired.enabled));
             }
         } else {
             pending.insert_authored_fields_with_enabled(
@@ -289,9 +264,8 @@ pub(super) fn apply_script_application(
         || !application.current.is_empty()
         || !application.desired.is_empty();
     if touched {
-        acacia_scripting_ffi::ffi::script::reset_script_packet_storage(world).map_err(|error| {
-            PlayError::backend(format!("failed to invalidate live script storage: {error}"))
-        })?;
+        acacia_scripting_ffi::ffi::script::reset_script_packet_storage(world)
+            .map_err(|error| PlayError::backend(format!("failed to invalidate live script storage: {error}")))?;
     }
     if !enable_updates.is_empty() {
         acacia_scripting_core::ffi::world_ptr::enter_world(world, |_| {
@@ -306,9 +280,7 @@ pub(super) fn apply_script_application(
             }
             Ok(())
         })
-        .ok_or_else(|| {
-            PlayError::backend("could not enter the managed world while enabling scripts")
-        })??;
+        .ok_or_else(|| PlayError::backend("could not enter the managed world while enabling scripts"))??;
     }
     #[cfg(feature = "native-play")]
     native::apply(world, entity, application.native)?;
@@ -333,8 +305,7 @@ fn validate_script_application_state(
             })?;
         if entry.slot().gc_handle != expected.gc_handle
             || entry.attachment_identity() != expected.attachment_identity
-            || acacia_scripting_core::managed_component::is_enabled(world, entity, expected.type_id)
-                != expected.enabled
+            || acacia_scripting_core::managed_component::is_enabled(world, entity, expected.type_id) != expected.enabled
             || entry.fixed_fields().len() != expected.fixed_len
         {
             return Err(PlayError::backend(format!(
@@ -355,11 +326,7 @@ fn validate_script_application_state(
     Ok(())
 }
 
-fn require_script_status(
-    status: StatusCode,
-    operation: &str,
-    type_id: ScriptTypeId,
-) -> Result<(), PlayError> {
+fn require_script_status(status: StatusCode, operation: &str, type_id: ScriptTypeId) -> Result<(), PlayError> {
     if status == StatusCode::Ok {
         return Ok(());
     }

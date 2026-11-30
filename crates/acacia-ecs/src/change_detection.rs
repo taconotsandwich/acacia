@@ -64,10 +64,7 @@ impl ChangeReader {
     }
 
     pub fn advance_to(&mut self, cursor: ChangeCursor) {
-        assert!(
-            cursor >= self.cursor,
-            "change readers cannot move backwards"
-        );
+        assert!(cursor >= self.cursor, "change readers cannot move backwards");
         self.cursor = cursor;
     }
 

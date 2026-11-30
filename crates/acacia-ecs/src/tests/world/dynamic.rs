@@ -14,9 +14,7 @@ fn register_dynamic_u32(world: &mut World, name: &'static str) -> ComponentTypeI
 }
 
 fn read_dynamic_u32(world: &World, entity: Entity, id: ComponentTypeId) -> u32 {
-    let bytes = world
-        .get_component_bytes_by_id(entity, id)
-        .expect("dynamic component");
+    let bytes = world.get_component_bytes_by_id(entity, id).expect("dynamic component");
     u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row"))
 }
 
@@ -35,12 +33,8 @@ fn test_add_component_by_id_overwrite() {
     let mut world = World::new();
     let e = world.spawn();
     let type_id = register_dynamic_u32(&mut world, "Dynamic");
-    world
-        .add_component_by_id(e, type_id, &1u32.to_ne_bytes())
-        .unwrap();
-    world
-        .add_component_by_id(e, type_id, &9u32.to_ne_bytes())
-        .unwrap();
+    world.add_component_by_id(e, type_id, &1u32.to_ne_bytes()).unwrap();
+    world.add_component_by_id(e, type_id, &9u32.to_ne_bytes()).unwrap();
     assert_eq!(read_dynamic_u32(&world, e, type_id), 9);
 }
 
@@ -57,9 +51,7 @@ fn attachment_cursor_survives_updates_and_moves_but_changes_after_reattach() {
     world
         .add_component_by_id(entity, component, &2u32.to_ne_bytes())
         .unwrap();
-    world
-        .add_component_by_id(entity, sibling, &3u32.to_ne_bytes())
-        .unwrap();
+    world.add_component_by_id(entity, sibling, &3u32.to_ne_bytes()).unwrap();
     assert_eq!(world.component_added_at(entity, component), Some(attached));
     world.remove_component_by_id(entity, component).unwrap();
     assert_eq!(world.component_added_at(entity, component), None);
@@ -100,10 +92,7 @@ fn test_add_component_by_id_wrong_size() {
     let e = world.spawn();
     let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let buf = [0u8; 1];
-    assert_eq!(
-        world.add_component_by_id(e, type_id, &buf),
-        Err("data size mismatch")
-    );
+    assert_eq!(world.add_component_by_id(e, type_id, &buf), Err("data size mismatch"));
 }
 
 #[test]
@@ -145,10 +134,7 @@ fn add_components_by_id_validation_is_atomic() {
     let typed = ComponentTypeId::of::<Position>();
     let dynamic_bytes = 1u32.to_ne_bytes();
     let typed_bytes = [0; core::mem::size_of::<Position>()];
-    let components = [
-        (dynamic, dynamic_bytes.as_slice()),
-        (typed, typed_bytes.as_slice()),
-    ];
+    let components = [(dynamic, dynamic_bytes.as_slice()), (typed, typed_bytes.as_slice())];
     assert_eq!(
         world.add_components_by_id(entity, &components),
         Err("component is not byte accessible")
@@ -183,13 +169,9 @@ fn add_components_by_id_keeps_single_ownership_when_add_hook_unwinds() {
     let drop_fn = DropFn::new(Layout::new::<u32>(), move |_| {
         counter.fetch_add(1, Ordering::SeqCst);
     });
-    world.component_registry_mut().register_by_id(
-        type_id,
-        Layout::new::<u32>(),
-        Some(drop_fn),
-        None,
-        "DropTracked",
-    );
+    world
+        .component_registry_mut()
+        .register_by_id(type_id, Layout::new::<u32>(), Some(drop_fn), None, "DropTracked");
     world.on_add(
         type_id,
         ComponentHook {
@@ -200,9 +182,7 @@ fn add_components_by_id_keeps_single_ownership_when_add_hook_unwinds() {
     let entity = world.spawn();
     let bytes = 7u32.to_ne_bytes();
     let descriptor = [(type_id, bytes.as_slice())];
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        world.add_components_by_id(entity, &descriptor)
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| world.add_components_by_id(entity, &descriptor)));
 
     assert!(result.is_err());
     assert_eq!(drops.load(Ordering::SeqCst), 0);
@@ -241,11 +221,7 @@ fn test_remove_component_by_id_success() {
     let mut world = world_with_components();
     let e = world.spawn();
     let type_id = ComponentTypeId::of::<Position>();
-    let pos = Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    };
+    let pos = Position { x: 1.0, y: 2.0, z: 3.0 };
     world.add_component(e, pos);
     let result = world.remove_component_by_id(e, type_id);
     assert_eq!(result, Ok(true));
@@ -279,20 +255,9 @@ fn iter_component_by_id_finds_entities() {
     let e2 = world.spawn();
     let e3 = world.spawn();
 
-    world
-        .add_component_by_id(e1, type_id, &1u32.to_ne_bytes())
-        .unwrap();
-    world
-        .add_component_by_id(e2, type_id, &2u32.to_ne_bytes())
-        .unwrap();
-    world.add_component(
-        e3,
-        Velocity {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.add_component_by_id(e1, type_id, &1u32.to_ne_bytes()).unwrap();
+    world.add_component_by_id(e2, type_id, &2u32.to_ne_bytes()).unwrap();
+    world.add_component(e3, Velocity { x: 0.0, y: 0.0, z: 0.0 });
 
     let mut results = Vec::new();
     world.for_each_component_bytes(type_id, IncludeInactive, |entity, _| results.push(entity));
@@ -308,16 +273,11 @@ fn iter_component_by_id_reads_correct_data() {
     let mut world = World::new();
     let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let e = world.spawn();
-    world
-        .add_component_by_id(e, type_id, &3u32.to_ne_bytes())
-        .unwrap();
+    world.add_component_by_id(e, type_id, &3u32.to_ne_bytes()).unwrap();
 
     let mut results = Vec::new();
     world.for_each_component_bytes(type_id, IncludeInactive, |entity, bytes| {
-        results.push((
-            entity,
-            u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row")),
-        ));
+        results.push((entity, u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row"))));
     });
 
     assert_eq!(results.len(), 1);
@@ -328,14 +288,7 @@ fn iter_component_by_id_reads_correct_data() {
 fn iter_component_by_id_empty_for_missing_type() {
     let mut world = world_with_components();
     let e = world.spawn();
-    world.add_component(
-        e,
-        Position {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.add_component(e, Position { x: 0.0, y: 0.0, z: 0.0 });
 
     let type_id = ComponentTypeId::next_dynamic();
     let mut results = Vec::new();
@@ -348,9 +301,7 @@ fn iter_component_by_id_mut_modifies_data() {
     let mut world = World::new();
     let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let e = world.spawn();
-    world
-        .add_component_by_id(e, type_id, &100u32.to_ne_bytes())
-        .unwrap();
+    world.add_component_by_id(e, type_id, &100u32.to_ne_bytes()).unwrap();
 
     let mut visits = 0;
     world.for_each_component_bytes_mut(type_id, IncludeInactive, |entity, bytes| {
@@ -370,20 +321,9 @@ fn iter_component_by_id_across_archetypes() {
     let e1 = world.spawn();
     let e2 = world.spawn();
 
-    world
-        .add_component_by_id(e1, type_id, &1u32.to_ne_bytes())
-        .unwrap();
-    world
-        .add_component_by_id(e2, type_id, &2u32.to_ne_bytes())
-        .unwrap();
-    world.add_component(
-        e2,
-        Velocity {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.add_component_by_id(e1, type_id, &1u32.to_ne_bytes()).unwrap();
+    world.add_component_by_id(e2, type_id, &2u32.to_ne_bytes()).unwrap();
+    world.add_component(e2, Velocity { x: 0.0, y: 0.0, z: 0.0 });
 
     let mut results = Vec::new();
     world.for_each_component_bytes(type_id, IncludeInactive, |entity, _| results.push(entity));
@@ -416,12 +356,9 @@ fn iter_component_by_id_dynamic_registration() {
         comp_id,
         Layout::new::<TestBlob>(),
         None,
-        Some(CloneFn::new(
-            Layout::new::<TestBlob>(),
-            |source, destination| {
-                destination.copy_from_slice(source);
-            },
-        )),
+        Some(CloneFn::new(Layout::new::<TestBlob>(), |source, destination| {
+            destination.copy_from_slice(source);
+        })),
         "TestBlob",
     );
 
@@ -458,10 +395,7 @@ fn iter_component_by_id_dynamic_registration() {
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].0, e);
 
-    assert_eq!(
-        u64::from_ne_bytes(results[0].1[..8].try_into().unwrap()),
-        42
-    );
+    assert_eq!(u64::from_ne_bytes(results[0].1[..8].try_into().unwrap()), 42);
     assert_eq!(results[0].1[16], 1);
 
     let snapshot = world.snapshot();
@@ -470,10 +404,7 @@ fn iter_component_by_id_dynamic_registration() {
         snapshot_results.push((entity, bytes.to_vec()));
     });
     assert_eq!(snapshot_results.len(), 1);
-    assert_eq!(
-        u64::from_ne_bytes(snapshot_results[0].1[..8].try_into().unwrap()),
-        42
-    );
+    assert_eq!(u64::from_ne_bytes(snapshot_results[0].1[..8].try_into().unwrap()), 42);
     assert_eq!(snapshot_results[0].1[16], 1);
     assert_ne!(results[0].1.as_ptr(), snapshot_results[0].1.as_ptr());
 }

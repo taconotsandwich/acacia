@@ -27,12 +27,7 @@ pub(in crate::input) struct Permission {
 
 impl Permission {
     pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, String> {
-        if let Some(error) = self
-            .error
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-        {
+        if let Some(error) = self.error.lock().unwrap_or_else(PoisonError::into_inner).take() {
             return Err(error);
         }
         Ok(match self.state.load(Ordering::Acquire) {
@@ -51,9 +46,8 @@ impl Permission {
             }
             AudioInputPermission::Undetermined => {}
         }
-        let window = web_sys::window().ok_or_else(|| {
-            AudioError::Device("microphone permission needs the browser main thread".to_string())
-        })?;
+        let window = web_sys::window()
+            .ok_or_else(|| AudioError::Device("microphone permission needs the browser main thread".to_string()))?;
         let media = window
             .navigator()
             .media_devices()
@@ -92,10 +86,5 @@ impl Permission {
 fn refused(error: &JsValue) -> bool {
     error
         .dyn_ref::<web_sys::DomException>()
-        .is_some_and(|exception| {
-            matches!(
-                exception.name().as_str(),
-                "NotAllowedError" | "SecurityError"
-            )
-        })
+        .is_some_and(|exception| matches!(exception.name().as_str(), "NotAllowedError" | "SecurityError"))
 }

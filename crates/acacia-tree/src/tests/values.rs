@@ -1,6 +1,6 @@
 use super::{
-    byte_item, int32_item, integer_in_range, require_array_between, singles, to_asset_id, to_char,
-    to_double, to_finite_single, to_single, to_uuid,
+    byte_item, int32_item, integer_in_range, require_array_between, singles, to_asset_id, to_char, to_double,
+    to_finite_single, to_single, to_uuid,
 };
 use acacia_binary::Value;
 use alloc::string::{String, ToString};
@@ -30,15 +30,11 @@ fn integers_must_fit_the_managed_range() {
 fn floats_take_integers_and_stay_finite() {
     assert_eq!(to_double(&Value::Integer(3)), Ok(3.0));
     assert_eq!(
-        to_double(&Value::Boolean(true))
-            .expect_err("bool")
-            .to_string(),
+        to_double(&Value::Boolean(true)).expect_err("bool").to_string(),
         "Expected a number, found true."
     );
     assert_eq!(
-        to_single(&Value::Float(1e300))
-            .expect_err("wide")
-            .to_string(),
+        to_single(&Value::Float(1e300)).expect_err("wide").to_string(),
         "Expected a number in Single range, found the number 1E+300."
     );
     assert_eq!(
@@ -48,9 +44,7 @@ fn floats_take_integers_and_stay_finite() {
         "Array item x must be a finite number in Single range."
     );
     assert_eq!(
-        to_finite_single(&text("1"), "y")
-            .expect_err("text")
-            .to_string(),
+        to_finite_single(&text("1"), "y").expect_err("text").to_string(),
         "Array item y must be numeric."
     );
 }
@@ -70,9 +64,7 @@ fn a_char_is_one_utf16_unit() {
 fn guids_read_only_the_hyphenated_form() {
     let id = "00112233-4455-6677-8899-AABBCCDDEEFF";
     assert_eq!(
-        to_uuid(&text(&alloc::format!(" {id} ")))
-            .expect("trimmed")
-            .to_string(),
+        to_uuid(&text(&alloc::format!(" {id} "))).expect("trimmed").to_string(),
         id.to_lowercase()
     );
     assert_eq!(
@@ -90,10 +82,7 @@ fn asset_ids_take_every_guid_form_but_nil() {
     assert_eq!(to_asset_id(&text("")), Ok(None));
     assert_eq!(to_asset_id(&text(id)), Ok(expected));
     assert_eq!(to_asset_id(&text(&id.replace('-', ""))), Ok(expected));
-    assert_eq!(
-        to_asset_id(&text(&alloc::format!("{{{id}}}"))),
-        Ok(expected)
-    );
+    assert_eq!(to_asset_id(&text(&alloc::format!("{{{id}}}"))), Ok(expected));
     assert_eq!(to_asset_id(&text(&alloc::format!("({id})"))), Ok(expected));
     for bad in [
         " ",
@@ -111,13 +100,9 @@ fn asset_ids_take_every_guid_form_but_nil() {
 #[test]
 fn arrays_need_their_length_and_items_their_range() {
     assert_eq!(
-        singles(
-            &Value::Array(vec![Value::Integer(1)]),
-            "ToVector2",
-            ["x", "y"]
-        )
-        .expect_err("short")
-        .to_string(),
+        singles(&Value::Array(vec![Value::Integer(1)]), "ToVector2", ["x", "y"])
+            .expect_err("short")
+            .to_string(),
         "ToVector2 expected 2 elements, got 1."
     );
     assert_eq!(
@@ -139,9 +124,7 @@ fn arrays_need_their_length_and_items_their_range() {
         "Array item x must be an integer in Int32 range."
     );
     assert_eq!(
-        byte_item(&Value::Integer(256), "r")
-            .expect_err("wide")
-            .to_string(),
+        byte_item(&Value::Integer(256), "r").expect_err("wide").to_string(),
         "Array item r must be an integer from 0 to 255."
     );
 }

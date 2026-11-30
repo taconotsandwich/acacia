@@ -52,8 +52,7 @@ pub struct ViewportSourceStamp {
 }
 
 pub fn viewport_source_stamp(path: &Path) -> Result<ViewportSourceStamp, String> {
-    let metadata = std::fs::metadata(path)
-        .map_err(|err| format!("Failed to inspect {}: {err}", path.display()))?;
+    let metadata = std::fs::metadata(path).map_err(|err| format!("Failed to inspect {}: {err}", path.display()))?;
     let modified_nanos = metadata
         .modified()
         .ok()

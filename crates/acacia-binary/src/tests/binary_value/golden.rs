@@ -31,12 +31,8 @@ pub(super) fn assert_fixture(name: &str, actual: &[u8]) -> Vec<u8> {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, actual).unwrap();
     }
-    let expected = fs::read(&path).unwrap_or_else(|error| {
-        panic!(
-            "missing fixture {}: {error}; run with {UPDATE_ENV}=1",
-            path.display()
-        )
-    });
+    let expected = fs::read(&path)
+        .unwrap_or_else(|error| panic!("missing fixture {}: {error}; run with {UPDATE_ENV}=1", path.display()));
     assert_eq!(expected, actual, "{name} no longer matches its fixture");
     expected
 }
@@ -60,10 +56,7 @@ fn golden_value() -> Value {
     table(vec![
         ("type", text("SerializationPin")),
         ("text", text("plain")),
-        (
-            "unicode",
-            text("h\u{e9}llo w\u{f6}rld, \u{4e16}\u{754c}, \u{1d11e}"),
-        ),
+        ("unicode", text("h\u{e9}llo w\u{f6}rld, \u{4e16}\u{754c}, \u{1d11e}")),
         ("cl\u{e9}", text("non-ASCII key")),
         ("empty_string", text("")),
         ("int_zero", Value::Integer(0)),
@@ -124,10 +117,7 @@ fn shared_fixture_decodes_to_the_golden_value() {
 /// orders under UTF-16 code-unit order. The C# writer must match this fixture
 /// byte for byte.
 fn key_order_value() -> Value {
-    table(vec![
-        ("\u{ff21}", Value::Integer(1)),
-        ("\u{1d11e}", Value::Integer(2)),
-    ])
+    table(vec![("\u{ff21}", Value::Integer(1)), ("\u{1d11e}", Value::Integer(2))])
 }
 
 #[test]
@@ -145,10 +135,7 @@ fn datetime_value() -> Value {
     let datetime = |text: &str| Value::Datetime(text.to_owned());
     table(vec![
         ("offset", datetime("1979-05-27T07:32:00Z")),
-        (
-            "offset_fraction",
-            datetime("1979-05-27T00:32:00.999999-07:00"),
-        ),
+        ("offset_fraction", datetime("1979-05-27T00:32:00.999999-07:00")),
         ("local", datetime("1979-05-27T07:32:00")),
         ("date", datetime("1979-05-27")),
         ("time", datetime("07:32:00")),
@@ -208,10 +195,7 @@ fn depth_65_fixture_is_rejected() {
     let err = decode(&fixture).expect_err("nesting past the limit must fail");
     // Header (6), root table tag and count (5), key `v` (5), then 64 arrays of
     // tag and count (5 each): the 65th array's tag.
-    assert_eq!(
-        err.to_string(),
-        "byte 336: value nesting exceeds the 64 level limit"
-    );
+    assert_eq!(err.to_string(), "byte 336: value nesting exceeds the 64 level limit");
 }
 
 /// The C# writer pins these raw tables; the Rust reader must reject them at
@@ -242,17 +226,10 @@ fn csharp_tree_fixtures_decode_as_tables() {
     let mut names: Vec<_> = fs::read_dir(&directory)
         .unwrap()
         .map(|entry| entry.unwrap().path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "aval")
-        })
+        .filter(|path| path.extension().is_some_and(|extension| extension == "aval"))
         .collect();
     names.sort();
-    assert!(
-        !names.is_empty(),
-        "no tree fixtures in {}",
-        directory.display()
-    );
+    assert!(!names.is_empty(), "no tree fixtures in {}", directory.display());
     for path in names {
         let bytes = fs::read(&path).unwrap();
         if let Err(error) = decode_table(&bytes) {

@@ -10,9 +10,7 @@ impl Drop for MemoryHandle {
     }
 }
 
-pub fn written<T: Copy + Default>(
-    export: impl FnOnce(Out<'_, T>) -> StatusCode,
-) -> Result<T, StatusCode> {
+pub fn written<T: Copy + Default>(export: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
     match out_value(export) {
         (StatusCode::Ok, value) => Ok(value),
         (status, _) => Err(status),

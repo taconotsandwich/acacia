@@ -1,10 +1,9 @@
 use crate::{
-    BufferDataLayout, BufferTextureCopyView, BufferUsages, Extent3d, Origin3d, QueryType,
-    TextureAspect, TextureCopyView, TextureDimension, TextureFormat, TextureHandle,
-    TransferCommand,
+    BufferDataLayout, BufferTextureCopyView, BufferUsages, Extent3d, Origin3d, QueryType, TextureAspect,
+    TextureCopyView, TextureDimension, TextureFormat, TextureHandle, TransferCommand,
     access::{
-        BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, TextureAccess,
-        TextureSubresourceRange, TextureUse, collect_access_plan,
+        BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, TextureAccess, TextureSubresourceRange,
+        TextureUse, collect_access_plan,
     },
 };
 
@@ -61,11 +60,7 @@ fn copy_view(texture: TextureHandle, layer: u32) -> TextureCopyView {
     TextureCopyView {
         texture,
         mip_level: 0,
-        origin: Origin3d {
-            x: 0,
-            y: 0,
-            z: layer,
-        },
+        origin: Origin3d { x: 0, y: 0, z: layer },
         aspect: TextureAspect::All,
     }
 }
@@ -93,8 +88,7 @@ fn d2_texture(catalog: &mut FakeCatalog) -> TextureHandle {
 #[test]
 fn every_transfer_command_reports_its_resource_roles_in_recorded_order() {
     let mut catalog = FakeCatalog::new();
-    let buffer_usage =
-        BufferUsages::COPY_SRC | BufferUsages::COPY_DST | BufferUsages::QUERY_RESOLVE;
+    let buffer_usage = BufferUsages::COPY_SRC | BufferUsages::COPY_DST | BufferUsages::QUERY_RESOLVE;
     let written_buffer = catalog.add_buffer(1_024, buffer_usage);
     let copied_buffer_source = catalog.add_buffer(1_024, buffer_usage);
     let copied_buffer_destination = catalog.add_buffer(1_024, buffer_usage);
@@ -193,22 +187,8 @@ fn every_transfer_command_reports_its_resource_roles_in_recorded_order() {
     assert_eq!(
         plan.buffers,
         vec![
-            buffer_access(
-                1,
-                0,
-                written_buffer,
-                12,
-                Some(20),
-                BufferUse::TransferDestination,
-            ),
-            buffer_access(
-                1,
-                2,
-                copied_buffer_source,
-                24,
-                Some(64),
-                BufferUse::TransferSource,
-            ),
+            buffer_access(1, 0, written_buffer, 12, Some(20), BufferUse::TransferDestination,),
+            buffer_access(1, 2, copied_buffer_source, 24, Some(64), BufferUse::TransferSource,),
             buffer_access(
                 1,
                 2,
@@ -217,14 +197,7 @@ fn every_transfer_command_reports_its_resource_roles_in_recorded_order() {
                 Some(64),
                 BufferUse::TransferDestination,
             ),
-            buffer_access(
-                1,
-                3,
-                texture_upload_source,
-                32,
-                Some(208),
-                BufferUse::TransferSource,
-            ),
+            buffer_access(1, 3, texture_upload_source, 32, Some(208), BufferUse::TransferSource,),
             buffer_access(
                 1,
                 4,
@@ -233,14 +206,7 @@ fn every_transfer_command_reports_its_resource_roles_in_recorded_order() {
                 Some(120),
                 BufferUse::TransferDestination,
             ),
-            buffer_access(
-                1,
-                6,
-                cleared_buffer,
-                128,
-                None,
-                BufferUse::TransferDestination,
-            ),
+            buffer_access(1, 6, cleared_buffer, 128, None, BufferUse::TransferDestination,),
             buffer_access(
                 1,
                 7,
@@ -319,17 +285,15 @@ fn three_dimensional_copies_widen_depth_slices_to_the_whole_mip() {
     };
     let source = catalog.add_texture(descriptor());
     let destination = catalog.add_texture(descriptor());
-    let ordered = submission(vec![transfer(vec![
-        TransferCommand::CopyTextureToTexture {
-            source: copy_view(source, 2),
-            destination: copy_view(destination, 4),
-            size: Extent3d {
-                width: 4,
-                height: 4,
-                depth_or_array_layers: 3,
-            },
+    let ordered = submission(vec![transfer(vec![TransferCommand::CopyTextureToTexture {
+        source: copy_view(source, 2),
+        destination: copy_view(destination, 4),
+        size: Extent3d {
+            width: 4,
+            height: 4,
+            depth_or_array_layers: 3,
         },
-    ])]);
+    }])]);
 
     let plan = collect_access_plan(&ordered, &catalog).unwrap();
 
@@ -337,15 +301,7 @@ fn three_dimensional_copies_widen_depth_slices_to_the_whole_mip() {
     assert_eq!(
         plan.textures,
         vec![
-            texture_access(
-                0,
-                0,
-                source,
-                0,
-                1,
-                TextureAspect::All,
-                TextureUse::TransferSource,
-            ),
+            texture_access(0, 0, source, 0, 1, TextureAspect::All, TextureUse::TransferSource,),
             texture_access(
                 0,
                 0,

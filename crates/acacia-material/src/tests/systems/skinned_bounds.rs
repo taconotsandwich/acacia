@@ -44,9 +44,7 @@ fn per_camera_visibility_uses_current_skin_and_morph_bounds() {
     rebuild_visibility_for_camera(&mut world, &job);
     assert!(world.resource::<VisibilityBitset3D>().test(entity.index()));
     {
-        let renderer = world
-            .get_component_mut::<SkinnedMeshRenderer3D>(entity)
-            .unwrap();
+        let renderer = world.get_component_mut::<SkinnedMeshRenderer3D>(entity).unwrap();
         renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
         renderer.set_morph_deltas(vec![[-100.0, 0.0, 0.0]], Vec::new());
     }

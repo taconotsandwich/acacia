@@ -45,9 +45,8 @@ impl TargetDeviceOwner {
             }
             _ => {}
         }
-        let runner =
-            RequiredExecutableArtifact::capture(ExecutableRole::TargetDeviceRunner, runner_path)
-                .map_err(|error| format!("capture exact target-device runner: {error}"))?;
+        let runner = RequiredExecutableArtifact::capture(ExecutableRole::TargetDeviceRunner, runner_path)
+            .map_err(|error| format!("capture exact target-device runner: {error}"))?;
         runner.canonical_path().to_str().ok_or_else(|| {
             format!(
                 "target-device runner path is not UTF-8: {}",
@@ -80,9 +79,7 @@ impl TargetDeviceOwner {
     /// The Android SDK platform-tools directory holding the retained adb.
     #[must_use]
     pub(crate) fn adb_directory(&self) -> Option<&Path> {
-        self.adb
-            .as_ref()
-            .and_then(|adb| adb.canonical_path().parent())
+        self.adb.as_ref().and_then(|adb| adb.canonical_path().parent())
     }
 
     #[must_use]

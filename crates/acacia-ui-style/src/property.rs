@@ -305,8 +305,7 @@ pub enum Visibility {
 
 mod track;
 pub use track::{
-    MAX_GRID_TRACK_NODES, MAX_GRID_TRACKS, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
-    valid_track_template,
+    MAX_GRID_TRACK_NODES, MAX_GRID_TRACKS, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, valid_track_template,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -543,9 +542,7 @@ impl GeneratedContent {
     /// the attribute is writes the attribute selector that says so.
     pub fn resolve_attr(self, attribute: impl FnOnce(&str) -> Option<String>) -> Self {
         match self {
-            GeneratedContent::Attr(name) => {
-                GeneratedContent::Text(attribute(&name).unwrap_or_default())
-            }
+            GeneratedContent::Attr(name) => GeneratedContent::Text(attribute(&name).unwrap_or_default()),
             resolved => resolved,
         }
     }

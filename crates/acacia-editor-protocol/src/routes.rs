@@ -10,13 +10,11 @@ use crate::EditorHostValue;
 
 pub use route_type::{RouteField, RouteType};
 
-pub use live::{
-    LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments,
-};
+pub use live::{LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments};
 pub use registry::{
-    ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute,
-    HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, ROUTE_GROUPS, UndoRoute,
-    WorldDocumentRoute, WorldRoute, api,
+    ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, HostRoute,
+    InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, ROUTE_GROUPS, UndoRoute, WorldDocumentRoute, WorldRoute,
+    api,
 };
 pub use similar::{closest_routes_hint, similar_routes};
 
@@ -80,12 +78,7 @@ impl RouteRequirement {
             Self::EnginePackage(package) => package.into(),
             Self::AnyEnginePackage(packages) => object([(
                 "anyEnginePackage",
-                EditorHostValue::List(
-                    packages
-                        .iter()
-                        .map(|package| EditorHostValue::from(*package))
-                        .collect(),
-                ),
+                EditorHostValue::List(packages.iter().map(|package| EditorHostValue::from(*package)).collect()),
             )]),
         }
     }
@@ -246,10 +239,7 @@ impl RouteSpec {
         object([
             ("api", self.api.into()),
             ("kind", self.kind.as_str().into()),
-            (
-                "surfaces",
-                labels(self.binding.surfaces(), RouteSurface::as_str),
-            ),
+            ("surfaces", labels(self.binding.surfaces(), RouteSurface::as_str)),
             (
                 "requirements",
                 EditorHostValue::List(
@@ -310,8 +300,7 @@ pub fn registry_fingerprint() -> String {
     // toolchains, unlike the standard library's hasher.
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for spec in route_specs() {
-        let descriptor =
-            serde_json::to_vec(&spec.descriptor()).expect("route descriptors are plain JSON");
+        let descriptor = serde_json::to_vec(&spec.descriptor()).expect("route descriptors are plain JSON");
         for byte in descriptor.iter().chain(b"\n") {
             hash ^= u64::from(*byte);
             hash = hash.wrapping_mul(0x0100_0000_01b3);
@@ -324,10 +313,7 @@ pub fn registry_fingerprint() -> String {
 /// the work already finished, and what starting it said.
 pub fn job_start_value(job_id: Option<u64>, message: impl Into<String>) -> EditorHostValue {
     object([
-        (
-            "jobId",
-            job_id.map_or(EditorHostValue::Null, EditorHostValue::U64),
-        ),
+        ("jobId", job_id.map_or(EditorHostValue::Null, EditorHostValue::U64)),
         ("message", EditorHostValue::String(message.into())),
     ])
 }
@@ -342,28 +328,19 @@ pub fn job_finished_value(message: impl Into<String>, result: EditorHostValue) -
     ])
 }
 
-pub fn validate_argument_shape(
-    spec: &RouteSpec,
-    arguments: &BTreeMap<String, EditorHostValue>,
-) -> Result<(), String> {
+pub fn validate_argument_shape(spec: &RouteSpec, arguments: &BTreeMap<String, EditorHostValue>) -> Result<(), String> {
     if let Some(name) = arguments
         .keys()
         .find(|name| !spec.arguments.iter().any(|argument| argument.name == *name))
     {
-        return Err(format!(
-            "Route '{}' does not accept argument '{name}'.",
-            spec.api
-        ));
+        return Err(format!("Route '{}' does not accept argument '{name}'.", spec.api));
     }
     if let Some(argument) = spec
         .arguments
         .iter()
         .find(|argument| argument.required && !arguments.contains_key(argument.name))
     {
-        return Err(format!(
-            "Route '{}' requires argument '{}'.",
-            spec.api, argument.name
-        ));
+        return Err(format!("Route '{}' requires argument '{}'.", spec.api, argument.name));
     }
     Ok(())
 }
@@ -372,10 +349,7 @@ pub fn validate_argument_shape(
 /// A route's own checks still answer whoever calls it directly, with messages that
 /// know more about it than a type does; this lets an invocation refuse a whole
 /// batch before any step runs.
-pub fn validate_argument_types(
-    spec: &RouteSpec,
-    arguments: &BTreeMap<String, EditorHostValue>,
-) -> Result<(), String> {
+pub fn validate_argument_types(spec: &RouteSpec, arguments: &BTreeMap<String, EditorHostValue>) -> Result<(), String> {
     validate_argument_shape(spec, arguments)?;
     for argument in spec.arguments {
         let Some(value) = arguments.get(argument.name) else {
@@ -396,9 +370,7 @@ pub fn validate_argument_types(
 }
 
 /// The optional tool id of an ActiveTool request, after checking its viewport id.
-pub fn viewport_active_tool_value(
-    arguments: &BTreeMap<String, EditorHostValue>,
-) -> Result<Option<&str>, String> {
+pub fn viewport_active_tool_value(arguments: &BTreeMap<String, EditorHostValue>) -> Result<Option<&str>, String> {
     if !arguments
         .get("id")
         .and_then(EditorHostValue::as_str)

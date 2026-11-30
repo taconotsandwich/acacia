@@ -41,14 +41,8 @@ ui-toolkit = { path = "../ui-toolkit" }
 
     let overrides = LocalOverrides::load_from_paths(dir.path(), &paths).unwrap();
     assert_eq!(overrides.overrides.len(), 2);
-    assert_eq!(
-        overrides.get("pixel-fx").unwrap(),
-        dir.path().join("../pixel-fx")
-    );
-    assert_eq!(
-        overrides.get("ui-toolkit").unwrap(),
-        dir.path().join("../ui-toolkit")
-    );
+    assert_eq!(overrides.get("pixel-fx").unwrap(), dir.path().join("../pixel-fx"));
+    assert_eq!(overrides.get("ui-toolkit").unwrap(), dir.path().join("../ui-toolkit"));
 }
 
 #[test]

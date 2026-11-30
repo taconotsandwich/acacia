@@ -24,15 +24,11 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners()
                     if bus {
                         world
                             .resource_mut::<AudioMixer>()
-                            .add_custom_effect(BusId(0), |_, _, _| {
-                                Box::new(fixture::TypedEffect::new())
-                            })
+                            .add_custom_effect(BusId(0), |_, _, _| Box::new(fixture::TypedEffect::new()))
                     } else {
                         world
                             .resource_mut::<AudioState>()
-                            .add_custom_effect(voice, |_, _, _| {
-                                Box::new(fixture::TypedEffect::new())
-                            })
+                            .add_custom_effect(voice, |_, _, _| Box::new(fixture::TypedEffect::new()))
                     }
                 })
                 .unwrap();
@@ -83,10 +79,7 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners()
                 })
                 .unwrap();
             receiver.recv().unwrap();
-            assert_eq!(
-                super::definition(handle).map(|_| ()),
-                Err(StatusCode::InvalidArgument)
-            );
+            assert_eq!(super::definition(handle).map(|_| ()), Err(StatusCode::InvalidArgument));
             definition.target_parameter = 0;
             assert_eq!(set(&definition, handle).0, StatusCode::InvalidArgument);
             assert!(receiver.is_empty());

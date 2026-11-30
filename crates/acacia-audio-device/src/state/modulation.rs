@@ -4,12 +4,10 @@ use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
-use acacia_audio_voice::voice::modulation::control::{
-    ModulatorSlot, invalid_handle, validate_slot,
-};
+use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
 use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::modulation::ModulatorAction,
-    voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
+    voice::modulation::Modulator, voice::modulation::ModulatorAction, voice::modulation::ModulatorHandle,
+    voice::modulation::ModulatorOwner,
 };
 
 impl AudioState {
@@ -27,14 +25,9 @@ impl AudioState {
     }
 
     /// Find the accepted installation in a slot, or None when it is empty.
-    pub fn modulator_handle(
-        &self,
-        voice: VoiceId,
-        slot: usize,
-    ) -> Result<Option<ModulatorHandle>, AudioError> {
+    pub fn modulator_handle(&self, voice: VoiceId, slot: usize) -> Result<Option<ModulatorHandle>, AudioError> {
         validate_slot(slot)?;
-        Ok(self.modulator_voice(voice)?.modulators[slot]
-            .map(|value| value.handle(ModulatorOwner::Voice(voice), slot)))
+        Ok(self.modulator_voice(voice)?.modulators[slot].map(|value| value.handle(ModulatorOwner::Voice(voice), slot)))
     }
 
     /// Read the accepted definition, rejecting replaced or retired handles.
@@ -110,9 +103,7 @@ impl AudioState {
             modulator.validate_custom_target(|slot| {
                 self.tracked_voices[&voice].effects[slot]
                     .as_ref()
-                    .filter(|effect| {
-                        effect.kind == acacia_audio_effects::dsp::DspEffectKind::Custom
-                    })
+                    .filter(|effect| effect.kind == acacia_audio_effects::dsp::DspEffectKind::Custom)
                     .map(|effect| &effect.parameters[..])
             })?;
             if let Some(action) = initial_control {
@@ -132,10 +123,7 @@ impl AudioState {
             initial_control,
             prepared,
         })?;
-        let tracked = self
-            .tracked_voices
-            .get_mut(&voice)
-            .expect("validated voice");
+        let tracked = self.tracked_voices.get_mut(&voice).expect("validated voice");
         tracked.modulators[slot] = modulator.map(ModulatorSlot::new);
         tracked.time_stretch_prepared |= prepared_now;
         Ok(tracked.modulators[slot].map(|value| value.handle(ModulatorOwner::Voice(voice), slot)))

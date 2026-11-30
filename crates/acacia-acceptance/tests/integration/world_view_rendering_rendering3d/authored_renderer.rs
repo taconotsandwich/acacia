@@ -66,9 +66,7 @@ enabled = ["acacia-rendering3d"]
     write_file(
         project_dir,
         "settings/project/render_pipeline.acaciadata",
-        &format!(
-            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"{RENDERER_ASSET_ID}\"\n"
-        ),
+        &format!("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"{RENDERER_ASSET_ID}\"\n"),
     );
 }
 

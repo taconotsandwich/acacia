@@ -6,10 +6,7 @@ fn main() -> ExitCode {
     acacia_dev_support::drop_cargo_run_environment();
     let mut args = env::args().skip(1).collect::<Vec<_>>();
     acacia_dev_support::trim_separator(&mut args);
-    let action = if args
-        .first()
-        .is_none_or(|arg| arg == "--help" || arg == "-h")
-    {
+    let action = if args.first().is_none_or(|arg| arg == "--help" || arg == "-h") {
         "help".to_owned()
     } else {
         args.remove(0)

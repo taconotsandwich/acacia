@@ -2,8 +2,8 @@ use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::modulation::ModulatorOwner,
-    voice::modulation::ModulatorSource, voice::preset::AudioPreset,
+    voice::modulation::Modulator, voice::modulation::ModulatorOwner, voice::modulation::ModulatorSource,
+    voice::preset::AudioPreset,
 };
 use std::sync::Arc;
 
@@ -54,10 +54,7 @@ fn modulator_handles_reject_replacements_presets_and_retired_voices() {
             .modulator(first)
             .is_err()
     );
-    let second = audio
-        .set_modulator(voice, 0, Some(definition()))
-        .unwrap()
-        .unwrap();
+    let second = audio.set_modulator(voice, 0, Some(definition())).unwrap().unwrap();
     assert_ne!(first, second);
     assert!(audio.modulator(first).is_err());
     assert!(audio.remove_modulator(first).is_err());
@@ -69,10 +66,7 @@ fn modulator_handles_reject_replacements_presets_and_retired_voices() {
     audio.remove_modulator(third).unwrap();
     assert!(audio.modulator(third).is_err());
     assert_eq!(audio.modulator_handle(voice, 0).unwrap(), None);
-    let final_handle = audio
-        .set_modulator(voice, 0, Some(definition()))
-        .unwrap()
-        .unwrap();
+    let final_handle = audio.set_modulator(voice, 0, Some(definition())).unwrap().unwrap();
     let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     for command in receiver.try_iter() {
         mixer.apply_command(command).unwrap();
@@ -88,10 +82,7 @@ fn modulator_handle_survives_failed_queue_admission_and_invalid_edits() {
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let voice = audio.play(&clip(), &PlayOptions::default()).unwrap();
     receiver.recv().unwrap();
-    let handle = audio
-        .set_modulator(voice, 0, Some(definition()))
-        .unwrap()
-        .unwrap();
+    let handle = audio.set_modulator(voice, 0, Some(definition())).unwrap().unwrap();
     assert!(matches!(
         audio.set_modulator(voice, 0, Some(definition())),
         Err(AudioError::CommandQueueFull)
@@ -115,10 +106,7 @@ fn modulator_handle_survives_failed_queue_admission_and_invalid_edits() {
     assert_eq!(audio.modulator(handle).unwrap(), definition());
     assert!(matches!(
         receiver.recv().unwrap(),
-        AudioCommand::SetVoiceModulator {
-            modulator: Some(_),
-            ..
-        }
+        AudioCommand::SetVoiceModulator { modulator: Some(_), .. }
     ));
     audio.remove_modulator(handle).unwrap();
     assert!(audio.modulator(handle).is_err());
@@ -130,10 +118,7 @@ fn modulator_handles_do_not_alias_after_runtime_recreation() {
         let (sender, receiver) = crossbeam_channel::bounded(2);
         let mut audio = AudioState::new(sender, &AudioConfig::default());
         let voice = audio.play(&clip(), &PlayOptions::default()).unwrap();
-        let handle = audio
-            .set_modulator(voice, 0, Some(definition()))
-            .unwrap()
-            .unwrap();
+        let handle = audio.set_modulator(voice, 0, Some(definition())).unwrap().unwrap();
         (audio, receiver, handle)
     };
     let (_, _, stale) = make();

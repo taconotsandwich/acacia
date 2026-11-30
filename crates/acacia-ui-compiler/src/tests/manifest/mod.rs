@@ -25,29 +25,16 @@ fn the_engine_always_contributes_its_own_surface() {
         .collect();
 
     assert_eq!(owners, [CORE_AUTHORING_OWNER, STYLE_AUTHORING_OWNER]);
-    assert!(
-        manifest
-            .entry(UiAuthoringEntryKind::Element, "div")
-            .is_some()
-    );
-    assert!(
-        manifest
-            .entry(UiAuthoringEntryKind::Property, "color")
-            .is_some()
-    );
+    assert!(manifest.entry(UiAuthoringEntryKind::Element, "div").is_some());
+    assert!(manifest.entry(UiAuthoringEntryKind::Property, "color").is_some());
 }
 
 #[test]
 fn a_selected_package_adds_its_entries_and_changes_the_digest() {
     let engine = assemble_authoring_manifest(&[]).expect("the engine's fragments merge");
-    let with_video =
-        assemble_authoring_manifest(&[package("acacia-video", "video")]).expect("video merges");
+    let with_video = assemble_authoring_manifest(&[package("acacia-video", "video")]).expect("video merges");
 
-    assert!(
-        engine
-            .entry(UiAuthoringEntryKind::Element, "video")
-            .is_none()
-    );
+    assert!(engine.entry(UiAuthoringEntryKind::Element, "video").is_none());
     let entry = with_video
         .entry(UiAuthoringEntryKind::Element, "video")
         .expect("the package declares the element");
@@ -57,11 +44,8 @@ fn a_selected_package_adds_its_entries_and_changes_the_digest() {
 
 #[test]
 fn two_packages_cannot_claim_the_same_element() {
-    let error = assemble_authoring_manifest(&[
-        package("acacia-video", "video"),
-        package("acacia-other", "video"),
-    ])
-    .expect_err("one element has one owner");
+    let error = assemble_authoring_manifest(&[package("acacia-video", "video"), package("acacia-other", "video")])
+        .expect_err("one element has one owner");
 
     assert!(matches!(
         error,
@@ -75,8 +59,7 @@ fn two_packages_cannot_claim_the_same_element() {
 
 #[test]
 fn a_package_cannot_shadow_a_core_element() {
-    let error = assemble_authoring_manifest(&[package("acacia-video", "div")])
-        .expect_err("core owns <div>");
+    let error = assemble_authoring_manifest(&[package("acacia-video", "div")]).expect_err("core owns <div>");
 
     assert!(matches!(
         error,

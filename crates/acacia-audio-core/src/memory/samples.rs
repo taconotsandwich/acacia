@@ -49,12 +49,9 @@ enum Payload {
 impl Payload {
     fn from_clip(clip: &AudioClip) -> Option<Self> {
         match &clip.data {
-            AudioClipData::Buffer(samples) if !samples.is_empty() => {
-                Some(Self::Pcm(Arc::downgrade(samples)))
-            }
+            AudioClipData::Buffer(samples) if !samples.is_empty() => Some(Self::Pcm(Arc::downgrade(samples))),
             AudioClipData::Streaming {
-                encoded: Some(bytes),
-                ..
+                encoded: Some(bytes), ..
             } if !bytes.is_empty() => Some(Self::Encoded(Arc::downgrade(bytes))),
             _ => None,
         }
@@ -119,13 +116,9 @@ impl SampleMemory {
         self.admit_inner([clip], Some((working_bytes, reservation)))
     }
 
-    pub(crate) fn reserve_working(
-        &mut self,
-        bytes: u64,
-    ) -> Result<crate::memory::MemoryReservation, AudioError> {
+    pub(crate) fn reserve_working(&mut self, bytes: u64) -> Result<crate::memory::MemoryReservation, AudioError> {
         self.collect();
-        self.budget
-            .reserve(crate::AudioMemoryCategory::Samples, bytes)
+        self.budget.reserve(crate::AudioMemoryCategory::Samples, bytes)
     }
 
     pub(crate) fn collect(&mut self) -> AudioSampleMemory {
@@ -151,10 +144,7 @@ impl SampleMemory {
         result
     }
 
-    pub(crate) fn admit<'a>(
-        &mut self,
-        clips: impl IntoIterator<Item = &'a AudioClip>,
-    ) -> Result<(), AudioError> {
+    pub(crate) fn admit<'a>(&mut self, clips: impl IntoIterator<Item = &'a AudioClip>) -> Result<(), AudioError> {
         self.admit_inner(clips, None)
     }
 }
@@ -169,10 +159,9 @@ impl SampleMemory {
         let mut pending = Records::default();
         for clip in clips {
             let path = match &clip.data {
-                AudioClipData::Streaming { path, .. } => Some((
-                    Payload::Path(Arc::downgrade(path)),
-                    path::storage_bytes(path)?,
-                )),
+                AudioClipData::Streaming { path, .. } => {
+                    Some((Payload::Path(Arc::downgrade(path)), path::storage_bytes(path)?))
+                }
                 _ => None,
             };
             let records = Payload::from_clip(clip)
@@ -208,10 +197,7 @@ impl SampleMemory {
         let metadata_bytes = bytes(crate::AudioMemoryCategory::Dsp)?;
         let mut owned = initial
             .is_none()
-            .then(|| {
-                self.budget
-                    .reserve(crate::AudioMemoryCategory::Samples, sample_bytes)
-            })
+            .then(|| self.budget.reserve(crate::AudioMemoryCategory::Samples, sample_bytes))
             .transpose()?;
         let sample_storage = match initial {
             Some((working_bytes, reservation)) => {
@@ -222,9 +208,7 @@ impl SampleMemory {
             }
             None => owned.as_mut().expect("new sample reservation"),
         };
-        let mut metadata_storage = self
-            .budget
-            .reserve(crate::AudioMemoryCategory::Dsp, metadata_bytes)?;
+        let mut metadata_storage = self.budget.reserve(crate::AudioMemoryCategory::Dsp, metadata_bytes)?;
         for entry in pending.iter_mut() {
             entry._reservation = Some(match entry.payload.category() {
                 crate::AudioMemoryCategory::Samples => sample_storage.split(entry.bytes),

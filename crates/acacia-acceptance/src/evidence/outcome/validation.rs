@@ -1,22 +1,19 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
-    AutomationMode, ClockControl, InstalledAdapterReport, InstalledClockControl,
-    InstalledRandomnessControl, RandomnessControl, ScenarioMetadata, ScenarioReviewStatus,
+    AutomationMode, ClockControl, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    RandomnessControl, ScenarioMetadata, ScenarioReviewStatus,
     contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
     scenario::fixed_timestep_seconds,
 };
 
 use super::ScenarioOutcomeEvidenceError;
 use crate::evidence::{
-    CapabilityDecisionEvidence, HarnessContractCode, NegativeControlEvidence, ObservedObservation,
-    ScenarioArtifactSet, ScenarioFailure, ScenarioFailureConstructionError, ScenarioSkip,
-    TypedObservation,
+    CapabilityDecisionEvidence, HarnessContractCode, NegativeControlEvidence, ObservedObservation, ScenarioArtifactSet,
+    ScenarioFailure, ScenarioFailureConstructionError, ScenarioSkip, TypedObservation,
 };
 
-pub(super) fn require_automated(
-    metadata: &ScenarioMetadata,
-) -> Result<(), ScenarioOutcomeEvidenceError> {
+pub(super) fn require_automated(metadata: &ScenarioMetadata) -> Result<(), ScenarioOutcomeEvidenceError> {
     if metadata.automation == AutomationMode::Manual {
         return Err(ScenarioOutcomeEvidenceError::ManualScenario);
     }
@@ -38,9 +35,7 @@ pub(super) fn reject_duplicate_adapters(
 ) -> Result<(), ScenarioOutcomeEvidenceError> {
     for pair in reports.windows(2) {
         if pair[0].adapter() == pair[1].adapter() {
-            return Err(ScenarioOutcomeEvidenceError::DuplicateAdapter(
-                pair[0].adapter(),
-            ));
+            return Err(ScenarioOutcomeEvidenceError::DuplicateAdapter(pair[0].adapter()));
         }
     }
     Ok(())
@@ -71,9 +66,7 @@ pub(super) fn reject_duplicate_controls(
     Ok(())
 }
 
-pub(super) fn reject_duplicate_skips(
-    skips: &[ScenarioSkip],
-) -> Result<(), ScenarioOutcomeEvidenceError> {
+pub(super) fn reject_duplicate_skips(skips: &[ScenarioSkip]) -> Result<(), ScenarioOutcomeEvidenceError> {
     for (index, skip) in skips.iter().enumerate() {
         if skips[..index].iter().any(|candidate| {
             candidate.phase() == skip.phase()
@@ -119,39 +112,30 @@ pub(super) fn validate_control_bindings(
     let policy = authority.policy();
     for evidence in controls {
         let Some(binding) = policy.negative_control_binding(evidence.control_id()) else {
-            return Err(
-                ScenarioOutcomeEvidenceError::NegativeControlBindingMismatch(
-                    evidence.control_id().clone(),
-                ),
-            );
+            return Err(ScenarioOutcomeEvidenceError::NegativeControlBindingMismatch(
+                evidence.control_id().clone(),
+            ));
         };
         let control = binding.negative_control();
         let expected_source = policy
             .negative_control_source(evidence.control_id())
             .expect("the catalog binding was resolved above");
         let observation_matches = evidence.observation().is_none_or(|observation| {
-            policy
-                .observation_contract()
-                .contract(evidence.observation_id())
-                == Some(observation.contract())
+            policy.observation_contract().contract(evidence.observation_id()) == Some(observation.contract())
         });
         let matches = evidence.mutation_id() == &control.mutation_id
             && evidence.oracle_id() == &control.oracle_id
             && evidence.observation_id() == binding.oracle_observation_id()
             && observation_matches
-            && evidence
-                .attempt()
-                .matches_authority(authority, evidence.control_id())
+            && evidence.attempt().matches_authority(authority, evidence.control_id())
             && evidence
                 .mutation()
                 .validate_current_inputs(&expected_source, evidence.attempt().digest())
                 .is_ok();
         if !matches {
-            return Err(
-                ScenarioOutcomeEvidenceError::NegativeControlBindingMismatch(
-                    evidence.control_id().clone(),
-                ),
-            );
+            return Err(ScenarioOutcomeEvidenceError::NegativeControlBindingMismatch(
+                evidence.control_id().clone(),
+            ));
         }
     }
     Ok(())
@@ -182,22 +166,12 @@ pub(super) fn require_exact_capability_inventory(
         .iter()
         .map(|decision| decision.requirement().capability)
         .collect::<BTreeSet<_>>();
-    let missing = metadata
-        .capabilities
-        .difference(&observed)
-        .copied()
-        .collect::<Vec<_>>();
-    let unexpected = observed
-        .difference(&metadata.capabilities)
-        .copied()
-        .collect::<Vec<_>>();
+    let missing = metadata.capabilities.difference(&observed).copied().collect::<Vec<_>>();
+    let unexpected = observed.difference(&metadata.capabilities).copied().collect::<Vec<_>>();
     if missing.is_empty() && unexpected.is_empty() {
         return Ok(());
     }
-    Err(ScenarioOutcomeEvidenceError::InvalidCapabilityInventory {
-        missing,
-        unexpected,
-    })
+    Err(ScenarioOutcomeEvidenceError::InvalidCapabilityInventory { missing, unexpected })
 }
 
 pub(super) fn adapter_contract_failures(
@@ -230,9 +204,7 @@ pub(super) fn adapter_contract_failures(
                 let shared_workspace = report.workspace_ownership().is_shared_scenario_workspace();
                 let reported_scenario_root = report.filesystem_root() == root;
                 let diagnostic = match (shared_workspace, reported_scenario_root) {
-                    (true, false) => {
-                        Some("installed adapter reported a different scenario workspace root")
-                    }
+                    (true, false) => Some("installed adapter reported a different scenario workspace root"),
                     (false, true) => Some(
                         "installed adapter claims an independent workspace but reported the scenario workspace root",
                     ),
@@ -276,9 +248,10 @@ pub(super) fn adapter_contract_failures(
             let expected = InstalledClockControl::FixedSeconds {
                 seconds_bits: seconds.to_bits(),
             };
-            reports.iter().all(|report| {
-                matches!(report.clock(), InstalledClockControl::None) || report.clock() == expected
-            }) && reports.iter().any(|report| report.clock() == expected)
+            reports
+                .iter()
+                .all(|report| matches!(report.clock(), InstalledClockControl::None) || report.clock() == expected)
+                && reports.iter().any(|report| report.clock() == expected)
         }
         ClockControl::Wall => {
             reports.iter().all(|report| {
@@ -298,8 +271,7 @@ pub(super) fn adapter_contract_failures(
         RandomnessControl::Seed(seed) => {
             let expected = InstalledRandomnessControl::Seed(seed);
             reports.iter().all(|report| {
-                matches!(report.randomness(), InstalledRandomnessControl::None)
-                    || report.randomness() == expected
+                matches!(report.randomness(), InstalledRandomnessControl::None) || report.randomness() == expected
             }) && reports.iter().any(|report| report.randomness() == expected)
         }
     };

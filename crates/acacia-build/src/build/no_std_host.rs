@@ -12,13 +12,11 @@ use super::{
     BuildContext, CliError,
     cargo_jobs::apply_cargo_build_settings,
     embedded_host::{
-        EmbeddedHostCargoLayout, EmbeddedNativePlugin, HOST_CARGO_CONFIG,
-        copy_workspace_cargo_lock, embedded_host_cargo_layout,
+        EmbeddedHostCargoLayout, EmbeddedNativePlugin, HOST_CARGO_CONFIG, copy_workspace_cargo_lock,
+        embedded_host_cargo_layout,
     },
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
-    runtime::{
-        remove_runtime_build_receipt, snapshot_host_runtime_artifact, write_runtime_build_receipt,
-    },
+    runtime::{remove_runtime_build_receipt, snapshot_host_runtime_artifact, write_runtime_build_receipt},
     runtime_toolchain::configure_runtime_build_env,
     workspace_root,
 };
@@ -57,10 +55,7 @@ impl NoStdHostShape {
     }
 }
 
-pub(super) fn should_note_desktop_heap_bytes(
-    shape: NoStdHostShape,
-    heap_bytes: Option<u64>,
-) -> bool {
+pub(super) fn should_note_desktop_heap_bytes(shape: NoStdHostShape, heap_bytes: Option<u64>) -> bool {
     shape == NoStdHostShape::DesktopShell && heap_bytes.is_some()
 }
 
@@ -89,9 +84,7 @@ pub(super) fn no_std_host_cargo_features(
         let allowed_without_features = spec.kind == EnginePackageKind::Required
             || matches!(
                 spec.domain,
-                EnginePackageDomain::Core
-                    | EnginePackageDomain::BuildFoundation
-                    | EnginePackageDomain::Platform
+                EnginePackageDomain::Core | EnginePackageDomain::BuildFoundation | EnginePackageDomain::Platform
             )
             || package == "acacia-script-rs";
         if allowed_without_features {
@@ -110,11 +103,7 @@ pub(super) fn no_std_host_cargo_features(
             continue;
         }
 
-        let enabled_by = if packages
-            .requested()
-            .iter()
-            .any(|requested| requested == package)
-        {
+        let enabled_by = if packages.requested().iter().any(|requested| requested == package) {
             String::new()
         } else {
             let roots = packages
@@ -145,9 +134,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         .profile()
         .expect("a no_std build always selects a named host profile");
     if should_note_desktop_heap_bytes(shape, profile.heap_bytes) {
-        eprintln!(
-            "note: heap_bytes sizes the bare-metal arena; the desktop shell uses the system allocator"
-        );
+        eprintln!("note: heap_bytes sizes the bare-metal arena; the desktop shell uses the system allocator");
     }
     let features = no_std_host_cargo_features(&ctx.engine_packages, shape, profile_name)?;
     let pinned_triple = profile_pinned_triple(ctx.target, profile.target.as_deref());
@@ -157,8 +144,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         plugins: ctx.host_plugins.clone(),
         acacia_boot_dir: workspace_root().join("crates/acacia-boot"),
         triple: triple.clone(),
-        profiles: acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)
-            .map_err(CliError::Other)?,
+        profiles: acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir).map_err(CliError::Other)?,
         heap_bytes: profile.heap_bytes_or_default(),
         features,
     };
@@ -166,22 +152,20 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     eprintln!("  target: {triple} (no_std)");
     let host_dir = ctx.build_dir.join("runtime-host");
     generate_no_std_host_crate(&spec, &host_dir)?;
-    super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(
-        |error| match spec.plugins.first() {
-            Some(plugin) => {
-                super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error)
-            }
-            None => error,
-        },
-    )?;
+    super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(|error| match spec
+        .plugins
+        .first()
+    {
+        Some(plugin) => super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
+        None => error,
+    })?;
 
     let profile_dir = if ctx.profile.cargo_profile() == "dev" {
         "debug"
     } else {
         ctx.profile.cargo_profile()
     };
-    let host_target_dir =
-        super::runtime_cache::engine_source_cache(&host_dir.join("target"), &workspace_root())?;
+    let host_target_dir = super::runtime_cache::engine_source_cache(&host_dir.join("target"), &workspace_root())?;
     let EmbeddedHostCargoLayout {
         cargo_artifact_dir,
         target_args,
@@ -189,11 +173,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         &host_target_dir,
         &triple,
         profile_dir,
-        cargo_uses_host_default_layout(
-            pinned_triple.is_none(),
-            ctx.profile,
-            &ctx.manifest.build.release,
-        ),
+        cargo_uses_host_default_layout(pinned_triple.is_none(), ctx.profile, &ctx.manifest.build.release),
     );
 
     remove_runtime_build_receipt(&ctx.build_dir)?;
@@ -213,15 +193,13 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         target_args.map(|args| args[1]),
         &mut command,
     )?;
-    let status = command.status().map_err(|error| {
-        CliError::Other(format!("failed to run no_std host cargo build: {error}"))
-    })?;
+    let status = command
+        .status()
+        .map_err(|error| CliError::Other(format!("failed to run no_std host cargo build: {error}")))?;
     if !status.success() {
         let error = CliError::Other(format!("no_std host cargo build failed ({status})"));
         return Err(match spec.plugins.first() {
-            Some(plugin) => {
-                super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error)
-            }
+            Some(plugin) => super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
             None => error,
         });
     }
@@ -236,20 +214,13 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         }
     }
     let cargo_features = (!spec.features.is_empty()).then(|| spec.features.join(","));
-    write_runtime_build_receipt(
-        ctx,
-        "acacia-runtime-host",
-        "build",
-        cargo_features.as_deref(),
-    )?;
+    write_runtime_build_receipt(ctx, "acacia-runtime-host", "build", cargo_features.as_deref())?;
     eprintln!("  runtime compiled to {}", snapshot_dir.display());
     Ok(snapshot_dir)
 }
 
 fn profile_pinned_triple(target: TargetPlatform, profile_target: Option<&str>) -> Option<&str> {
-    (target == TargetPlatform::Bare)
-        .then_some(profile_target)
-        .flatten()
+    (target == TargetPlatform::Bare).then_some(profile_target).flatten()
 }
 
 fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(), CliError> {
@@ -270,10 +241,7 @@ fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(
             let bin_dir = src_dir.join("bin");
             std::fs::create_dir_all(&bin_dir)?;
             std::fs::write(src_dir.join("lib.rs"), render::lib_rs(spec))?;
-            std::fs::write(
-                bin_dir.join("acacia-runtime-linkcheck.rs"),
-                render::linkcheck_rs(),
-            )?;
+            std::fs::write(bin_dir.join("acacia-runtime-linkcheck.rs"), render::linkcheck_rs())?;
         }
     }
     std::fs::write(cargo_config_dir.join("config.toml"), HOST_CARGO_CONFIG)?;
@@ -281,10 +249,7 @@ fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(
     Ok(())
 }
 
-fn snapshot_bare_host_artifacts(
-    cargo_artifact_dir: &Path,
-    snapshot_dir: &Path,
-) -> Result<(), CliError> {
+fn snapshot_bare_host_artifacts(cargo_artifact_dir: &Path, snapshot_dir: &Path) -> Result<(), CliError> {
     let artifacts = ["libacacia_host.a", "acacia-runtime-linkcheck"];
     for artifact in artifacts {
         let source = cargo_artifact_dir.join(artifact);
@@ -297,10 +262,7 @@ fn snapshot_bare_host_artifacts(
     }
     std::fs::create_dir_all(snapshot_dir)?;
     for artifact in artifacts {
-        std::fs::copy(
-            cargo_artifact_dir.join(artifact),
-            snapshot_dir.join(artifact),
-        )?;
+        std::fs::copy(cargo_artifact_dir.join(artifact), snapshot_dir.join(artifact))?;
     }
     Ok(())
 }
@@ -320,8 +282,7 @@ fn host_command(
 ) -> Result<std::process::Command, CliError> {
     let triple = ctx.rust_target();
     let mut command = std::process::Command::new("cargo");
-    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
-        .map_err(CliError::Other)?;
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity).map_err(CliError::Other)?;
     command
         .arg("build")
         .arg("--locked")
@@ -353,8 +314,7 @@ fn host_command(
         super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
     }
 
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(CliError::Other)?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root).map_err(CliError::Other)?;
     Ok(command)
 }
 

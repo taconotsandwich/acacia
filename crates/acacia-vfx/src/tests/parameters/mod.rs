@@ -16,10 +16,7 @@ fn ids_are_fnv1a_of_the_name() {
     // FNV-1a 64 reference values.
     assert_eq!(ParameterId::from_name("").raw(), 0xcbf2_9ce4_8422_2325);
     assert_eq!(ParameterId::from_name("a").raw(), 0xaf63_dc4c_8601_ec8c);
-    assert_eq!(
-        ParameterId::from_name("foobar").raw(),
-        0x8594_4171_f739_67e8
-    );
+    assert_eq!(ParameterId::from_name("foobar").raw(), 0x8594_4171_f739_67e8);
     assert_eq!(
         ParameterId::from_name("intensity"),
         ParameterDecl::new("intensity", ParameterValue::Float(1.0)).id()
@@ -68,10 +65,7 @@ min = 0.0
 
 #[test]
 fn values_pack_into_four_floats() {
-    assert_eq!(
-        ParameterValue::Float(2.0).to_vec4(),
-        Vec4::new(2.0, 0.0, 0.0, 0.0)
-    );
+    assert_eq!(ParameterValue::Float(2.0).to_vec4(), Vec4::new(2.0, 0.0, 0.0, 0.0));
     assert_eq!(ParameterValue::Int(-3).to_vec4().x, -3.0);
     assert_eq!(ParameterValue::Bool(true).to_vec4().x, 1.0);
     assert_eq!(

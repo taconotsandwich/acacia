@@ -25,8 +25,9 @@ fn bind(
     entity: Entity,
 ) -> Option<Result<(), TweenError>> {
     let result = match target {
-        TweenPreviewTarget::CameraFieldOfView => TweenTarget::camera_field_of_view(entity)
-            .and_then(|target| bindings.bind_target(name, target).map(|_| ())),
+        TweenPreviewTarget::CameraFieldOfView => {
+            TweenTarget::camera_field_of_view(entity).and_then(|target| bindings.bind_target(name, target).map(|_| ()))
+        }
         TweenPreviewTarget::CameraOrthographicSize => TweenTarget::camera_orthographic_size(entity)
             .and_then(|target| bindings.bind_target(name, target).map(|_| ())),
         TweenPreviewTarget::Material { parameter, kind } => {
@@ -45,12 +46,8 @@ fn bind_material(
     kind: TweenValueKind,
     entity: Entity,
 ) -> Result<(), TweenError> {
-    let mesh = world
-        .get_component::<MeshRenderer3D>(entity)
-        .map(|r| r.material);
-    let billboard = world
-        .get_component::<BillboardRenderer>(entity)
-        .map(|r| r.material);
+    let mesh = world.get_component::<MeshRenderer3D>(entity).map(|r| r.material);
+    let billboard = world.get_component::<BillboardRenderer>(entity).map(|r| r.material);
     let material = match (mesh, billboard) {
         (Some(id), None) | (None, Some(id)) => id,
         (Some(a), Some(b)) if a == b => a,
@@ -61,16 +58,10 @@ fn bind_material(
             bindings.bind_target(name, TweenTarget::material_float(material, parameter)?)?;
         }
         TweenValueKind::Vector4 => {
-            bindings.bind_target(
-                name,
-                TweenTarget::<Vec4>::material_color(material, parameter)?,
-            )?;
+            bindings.bind_target(name, TweenTarget::<Vec4>::material_color(material, parameter)?)?;
         }
         TweenValueKind::Color => {
-            bindings.bind_target(
-                name,
-                TweenTarget::<TweenColor>::material_color(material, parameter)?,
-            )?;
+            bindings.bind_target(name, TweenTarget::<TweenColor>::material_color(material, parameter)?)?;
         }
         _ => return Err(TweenError::TypeMismatch),
     }

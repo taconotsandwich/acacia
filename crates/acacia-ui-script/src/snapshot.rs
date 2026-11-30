@@ -3,8 +3,8 @@
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ui_api::{
-    UiBindingReadback, UiCollectionKey, UiCommandId, UiCommandResult, UiCustomStateEntry,
-    UiDocumentInstanceId, UiElementId, UiElementSnapshot, UiOptionElementId, UiPresentationCommand,
+    UiBindingReadback, UiCollectionKey, UiCommandId, UiCommandResult, UiCustomStateEntry, UiDocumentInstanceId,
+    UiElementId, UiElementSnapshot, UiOptionElementId, UiPresentationCommand,
 };
 
 use super::arena::{UiMessageArena, arena_slice};
@@ -82,12 +82,9 @@ impl UiPresentationSnapshot {
 
     /// The record published for `element`, if it was declared and mounted.
     pub fn element(&self, element: UiElementId) -> Option<&UiElementSnapshot> {
-        self.documents.iter().find_map(|document| {
-            document
-                .elements
-                .iter()
-                .find(|record| record.element == element)
-        })
+        self.documents
+            .iter()
+            .find_map(|document| document.elements.iter().find(|record| record.element == element))
     }
 
     /// The result the frame published for `command`, if it retired it.

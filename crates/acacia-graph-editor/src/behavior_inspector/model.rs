@@ -160,11 +160,7 @@ impl BehaviorInspection {
 
     /// Show the authored node of a row, if the row still describes the document and session it
     /// came from. A row that does not is refused, and the graph view stays where it is.
-    pub fn select(
-        &mut self,
-        row: &InspectorRow,
-        routes: InspectorRoutes<'_>,
-    ) -> Result<RowSelection, String> {
+    pub fn select(&mut self, row: &InspectorRow, routes: InspectorRoutes<'_>) -> Result<RowSelection, String> {
         self.brain = Some(row.brain.clone());
         let selection = reveal(row, routes)?;
         self.notice = selection.notice().to_owned();
@@ -172,11 +168,7 @@ impl BehaviorInspection {
     }
 
     /// Move a condition on: live, then forced true, then forced false, then live again.
-    pub fn toggle_condition(
-        &mut self,
-        index: usize,
-        routes: InspectorRoutes<'_>,
-    ) -> Result<(), String> {
+    pub fn toggle_condition(&mut self, index: usize, routes: InspectorRoutes<'_>) -> Result<(), String> {
         let Some(condition) = self.conditions.get(index).cloned() else {
             return Ok(());
         };
@@ -222,14 +214,9 @@ impl BehaviorInspection {
         let mut brains = Vec::new();
         for record in answer["records"].as_array().into_iter().flatten() {
             let identity = Identity::of(session, record);
-            let payload = record["payload"]
-                .as_str()
-                .ok_or("A record has no payload")?;
-            let payload = STANDARD
-                .decode(payload)
-                .map_err(|error| error.to_string())?;
-            let payload: BehaviorRecord =
-                serde_json::from_slice(&payload).map_err(|error| error.to_string())?;
+            let payload = record["payload"].as_str().ok_or("A record has no payload")?;
+            let payload = STANDARD.decode(payload).map_err(|error| error.to_string())?;
+            let payload: BehaviorRecord = serde_json::from_slice(&payload).map_err(|error| error.to_string())?;
             let (instance, text) = line(&payload);
             let row = identity.row(instance, text);
             match payload {
@@ -323,10 +310,7 @@ fn line(record: &BehaviorRecord) -> (u64, String) {
             ..
         } => {
             let paused = if *paused { ", paused" } else { "" };
-            (
-                *instance,
-                format!("Brain {instance}: {status}, {phase}{paused}"),
-            )
+            (*instance, format!("Brain {instance}: {status}, {phase}{paused}"))
         }
         BehaviorRecord::State {
             instance,
@@ -345,10 +329,7 @@ fn line(record: &BehaviorRecord) -> (u64, String) {
             path,
             node_kind,
             status,
-        } => (
-            *instance,
-            format!("  {region} {path}: {node_kind} {status}"),
-        ),
+        } => (*instance, format!("  {region} {path}: {node_kind} {status}")),
         BehaviorRecord::History {
             instance,
             sequence,
@@ -375,11 +356,8 @@ fn unavailable(answer: &Value) -> String {
 }
 
 fn reveal(row: &InspectorRow, routes: InspectorRoutes<'_>) -> Result<RowSelection, String> {
-    let (Some(graph), Some(revision), Some(node)) = (
-        row.graph.as_deref(),
-        row.revision,
-        row.source_node.as_deref(),
-    ) else {
+    let (Some(graph), Some(revision), Some(node)) = (row.graph.as_deref(), row.revision, row.source_node.as_deref())
+    else {
         return Ok(RowSelection::NoSource);
     };
     let running = routes(PLAY_INSPECTION_SESSION, json!({}))?;

@@ -28,11 +28,7 @@ fn probe_counts_round_the_spacing_and_put_a_probe_on_each_face() {
         spacing: 1.0,
         ..Default::default()
     };
-    assert_eq!(
-        half.probe_counts(),
-        [4, 5, 2],
-        "halves round away from zero"
-    );
+    assert_eq!(half.probe_counts(), [4, 5, 2], "halves round away from zero");
 }
 
 #[test]
@@ -79,10 +75,7 @@ fn probe_volume_round_trips_through_the_scene_descriptor() {
         priority: -3,
     };
     app.world.add_component(source, volume.clone());
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let descriptor = registry.get_by_name("ProbeVolume").unwrap();
     let key = acacia_api_desc::DescriptorKey::new("acacia.render3d.ProbeVolume").unwrap();
     assert!(registry.get_by_descriptor_key(&key).is_some());
@@ -90,25 +83,13 @@ fn probe_volume_round_trips_through_the_scene_descriptor() {
         .unwrap()
         .unwrap();
     (descriptor.deserialize_fn)(&mut app.world, target, &data).unwrap();
-    assert_eq!(
-        app.world.get_component::<ProbeVolume>(target).as_deref(),
-        Some(&volume)
-    );
+    assert_eq!(app.world.get_component::<ProbeVolume>(target).as_deref(), Some(&volume));
 }
 
 #[test]
 fn lighting_bake_profile_defaults_and_validity() {
     let profile = crate::LightingBakeProfile::default();
-    assert_eq!(
-        (profile.samples, profile.bounces, profile.seed),
-        (256, 3, 0)
-    );
+    assert_eq!((profile.samples, profile.bounces, profile.seed), (256, 3, 0));
     assert!(profile.is_valid());
-    assert!(
-        !crate::LightingBakeProfile {
-            samples: 0,
-            ..profile
-        }
-        .is_valid()
-    );
+    assert!(!crate::LightingBakeProfile { samples: 0, ..profile }.is_valid());
 }

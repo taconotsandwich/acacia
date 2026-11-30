@@ -12,10 +12,8 @@ use {
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
-    acacia_ui_mount::systems::layout::ui_layout_system,
-    acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bool) -> Vec<u8> {
@@ -55,8 +53,7 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
                 text
             } else {
                 let entity = app.world.spawn();
-                app.world
-                    .add_component(entity, GlobalTransform2D::identity());
+                app.world.add_component(entity, GlobalTransform2D::identity());
                 entity
             };
             let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
@@ -71,9 +68,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effect} }}
 </style></head><body><div></div></body></html>"#
             );
-            let compiled =
-                acacia_ui_compiler::compile_ui_document("world-entry.html", &html, &manifest)
-                    .unwrap();
+            let compiled = acacia_ui_compiler::compile_ui_document("world-entry.html", &html, &manifest).unwrap();
             let state = build_canvas_state_from_doc(
                 &compiled,
                 None,
@@ -93,9 +88,7 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
                     face_camera: false,
                 },
             );
-            app.world
-                .resource_mut::<UiDocumentStore>()
-                .insert(canvas, state);
+            app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
             ui_frame_context_system(&mut app.world);
             ui_style_resolution_system(&mut app.world);
             ui_layout_system(&mut app.world);
@@ -104,15 +97,8 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
             let entries = app.world.resource::<UiWorldSpaceDrawList>();
             assert_eq!(entries.entries.len(), 2);
             if empty_canvas {
-                let canvas_entry = entries
-                    .entries
-                    .iter()
-                    .find(|entry| entry.sort_order == 0)
-                    .unwrap();
-                assert_eq!(
-                    canvas_entry.batch_count, 0,
-                    "the fixture must have an empty layer span"
-                );
+                let canvas_entry = entries.entries.iter().find(|entry| entry.sort_order == 0).unwrap();
+                assert_eq!(canvas_entry.batch_count, 0, "the fixture must have an empty layer span");
                 let list = app.world.resource::<UiDrawList>();
                 let canvases: Vec<_> = entries
                     .entries
@@ -139,20 +125,8 @@ fn text_and_filtered_world_canvas_on_one_entity_draw_once_each() {
     };
     let separate = draw(&gpu, false, false, false);
     let shared = draw(&gpu, true, false, false);
-    assert!(
-        separate
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .any(|pixel| pixel[0] > 50)
-    );
-    assert!(
-        separate
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .any(|pixel| pixel[1] > 100)
-    );
+    assert!(separate.as_chunks::<4>().0.iter().any(|pixel| pixel[0] > 50));
+    assert!(separate.as_chunks::<4>().0.iter().any(|pixel| pixel[1] > 100));
     assert!(
         separate
             .as_chunks::<4>()
@@ -160,10 +134,7 @@ fn text_and_filtered_world_canvas_on_one_entity_draw_once_each() {
             .iter()
             .all(|pixel| pixel[0] <= 65 && pixel[1] <= 129)
     );
-    assert_eq!(
-        shared, separate,
-        "sharing a node must preserve layer order and alpha"
-    );
+    assert_eq!(shared, separate, "sharing a node must preserve layer order and alpha");
 }
 
 #[test]
@@ -174,13 +145,7 @@ fn empty_world_canvas_layers_stay_with_their_entry_in_both_sort_orders() {
     for text_first in [false, true] {
         let separate = draw(&gpu, false, true, text_first);
         let shared = draw(&gpu, true, true, text_first);
-        assert!(
-            separate
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .any(|pixel| pixel[1] > 100)
-        );
+        assert!(separate.as_chunks::<4>().0.iter().any(|pixel| pixel[1] > 100));
         assert_eq!(
             shared, separate,
             "empty same-node layers changed pixels at text_first={text_first}"

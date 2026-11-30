@@ -33,14 +33,8 @@ impl PersistentBuffer {
     }
 
     pub(crate) fn allocate(&self, gpu: &GpuDevice) -> Result<Buffer, GpuError> {
-        let mut allocation = self
-            .allocation
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        if let Some((_, buffer)) = allocation
-            .as_ref()
-            .filter(|(device, _)| *device == gpu.id())
-        {
+        let mut allocation = self.allocation.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, buffer)) = allocation.as_ref().filter(|(device, _)| *device == gpu.id()) {
             return Ok(buffer.clone());
         }
         let buffer = gpu.create_buffer_init(&BufferInitDescriptor {

@@ -6,12 +6,7 @@ use std::time::Duration;
 
 use super::ReadyExecutor;
 
-fn execute_ready<J, O, F>(
-    jobs: Vec<J>,
-    initial_dependencies: &[u32],
-    dependents: &[Vec<usize>],
-    execute: F,
-) -> Vec<O>
+fn execute_ready<J, O, F>(jobs: Vec<J>, initial_dependencies: &[u32], dependents: &[Vec<usize>], execute: F) -> Vec<O>
 where
     J: Send,
     O: Send,
@@ -46,10 +41,7 @@ fn consecutive_runs_reuse_scheduler_allocations() {
 #[cfg(feature = "parallel")]
 #[test]
 fn independent_jobs_actually_overlap() {
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(2)
-        .build()
-        .unwrap();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap();
     let barrier = Arc::new(Barrier::new(2));
     let outputs = pool.install(|| {
         execute_ready(vec![0, 1], &[0, 0], &[vec![], vec![]], |job| {
@@ -116,28 +108,16 @@ fn every_job_runs_after_all_of_its_prerequisites() {
 #[cfg(feature = "parallel")]
 #[test]
 fn newly_ready_job_does_not_wait_for_an_unrelated_root() {
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(2)
-        .build()
-        .unwrap();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap();
     let (release, wait) = mpsc::channel();
     let wait = Mutex::new(wait);
     let outputs = pool.install(|| {
-        execute_ready(
-            vec![0, 1, 2],
-            &[0, 0, 1],
-            &[vec![], vec![2], vec![]],
-            |job| match job {
-                0 => wait
-                    .lock()
-                    .unwrap()
-                    .recv_timeout(Duration::from_secs(1))
-                    .is_ok(),
-                1 => true,
-                2 => release.send(()).is_ok(),
-                _ => unreachable!(),
-            },
-        )
+        execute_ready(vec![0, 1, 2], &[0, 0, 1], &[vec![], vec![2], vec![]], |job| match job {
+            0 => wait.lock().unwrap().recv_timeout(Duration::from_secs(1)).is_ok(),
+            1 => true,
+            2 => release.send(()).is_ok(),
+            _ => unreachable!(),
+        })
     });
 
     assert_eq!(outputs, vec![true, true, true]);
@@ -146,10 +126,7 @@ fn newly_ready_job_does_not_wait_for_an_unrelated_root() {
 #[cfg(feature = "parallel")]
 #[test]
 fn completion_order_does_not_change_result_order() {
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(2)
-        .build()
-        .unwrap();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap();
     let barrier = Arc::new(Barrier::new(2));
     let second_finished = AtomicBool::new(false);
     let completion = Mutex::new(Vec::new());

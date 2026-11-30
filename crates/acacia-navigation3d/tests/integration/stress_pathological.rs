@@ -31,8 +31,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let triangle_idx =
-        |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
+    let triangle_idx = |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
 
     let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
@@ -286,10 +285,7 @@ fn navmesh_with_single_polygon_pathfinds_start_to_goal_within_polygon() {
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let path = query.find_path(Vec3::new(1.0, 0.0, 1.0), Vec3::new(8.0, 0.0, 8.0));
     assert!(!path.is_empty());
-    assert!(
-        path.is_complete(),
-        "expected complete path within single quad"
-    );
+    assert!(path.is_complete(), "expected complete path within single quad");
 }
 
 #[test]
@@ -334,10 +330,7 @@ fn bake_then_immediately_recarve_with_no_obstacles_returns_original() {
     world.recarve(0, &[]);
     let restored_poly_count = world.get_query(0).unwrap().navmesh().polygons().len();
     assert_eq!(original_poly_count, restored_poly_count);
-    assert!(
-        !world.is_carved(0),
-        "empty recarve should drop the carved variant"
-    );
+    assert!(!world.is_carved(0), "empty recarve should drop the carved variant");
 }
 
 #[test]

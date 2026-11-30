@@ -26,10 +26,7 @@ fn authored_colors_stay_encoded_in_styles_and_decode_for_every_painted_primitive
     assert_eq!(authored.r, 128.0 / 255.0);
     assert_eq!(authored.a, 128.0 / 255.0);
     let list = world.resource::<UiDrawList>();
-    assert!(
-        list.rect_instances.len() >= 4,
-        "fill, border, outline and underline"
-    );
+    assert!(list.rect_instances.len() >= 4, "fill, border, outline and underline");
     assert!(!list.text_instances.is_empty(), "glyphs must paint");
     assert!(!list.shadow_instances.is_empty(), "shadow must paint");
     for color in list
@@ -40,14 +37,8 @@ fn authored_colors_stay_encoded_in_styles_and_decode_for_every_painted_primitive
         .chain(list.shadow_instances.iter().map(|v| v.color))
     {
         for channel in &color[..3] {
-            assert!(
-                (*channel - 0.2158605).abs() < 0.000001,
-                "linear gray: {color:?}"
-            );
+            assert!((*channel - 0.2158605).abs() < 0.000001, "linear gray: {color:?}");
         }
-        assert!(
-            (color[3] - 128.0 / 255.0).abs() < 0.000001,
-            "coverage: {color:?}"
-        );
+        assert!((color[3] - 128.0 / 255.0).abs() < 0.000001, "coverage: {color:?}");
     }
 }

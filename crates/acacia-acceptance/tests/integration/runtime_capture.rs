@@ -2,8 +2,8 @@ use acacia_editor_play::{PlayModeBackend, PlayViewport};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_script_rs::ScriptCtx;
 use acacia_test::{
-    ProjectTestWorker, TestFailure, TestOptions, TestPresentation, TestSessionRequest,
-    TestSessionResponse, acacia_test,
+    ProjectTestWorker, TestFailure, TestOptions, TestPresentation, TestSessionRequest, TestSessionResponse,
+    acacia_test,
     native::{self, ScriptTest, TestContext, TestStep},
 };
 
@@ -11,11 +11,7 @@ use acacia_test::{
 #[derive(Default)]
 struct LiveFrames;
 impl ScriptTest for LiveFrames {
-    fn resume(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let camera = cx
             .resolve_node(test.fixture.node("Camera")?)
             .ok_or_else(|| TestFailure::assertion("camera not loaded"))?;
@@ -49,12 +45,8 @@ fn capture_running_world() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let (adapter, authored_policy) = match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
-        acacia_gpu::SoftwareAdapterPolicy::Forbid => {
-            (Some(acacia_test::TestGpuAdapter::Hardware), "require")
-        }
-        acacia_gpu::SoftwareAdapterPolicy::Require => {
-            (Some(acacia_test::TestGpuAdapter::Software), "forbid")
-        }
+        acacia_gpu::SoftwareAdapterPolicy::Forbid => (Some(acacia_test::TestGpuAdapter::Hardware), "require"),
+        acacia_gpu::SoftwareAdapterPolicy::Require => (Some(acacia_test::TestGpuAdapter::Software), "forbid"),
         // No authored allow exists; a test build replaces forbid with the env policy.
         acacia_gpu::SoftwareAdapterPolicy::Allow => (None, "forbid"),
     };
@@ -68,17 +60,10 @@ fn capture_running_world() {
     app.add_plugin(acacia_render3d::RenderPlugin3D);
     let camera = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.assign_id(camera);
-    app.world
-        .add_component(camera, acacia_render3d::Camera3D::default());
-    let mut fixture =
-        acacia_node::save_world_node(&app.world, uuid::Uuid::new_v4(), "LiveFrames", &[camera])
-            .unwrap();
+    app.world.add_component(camera, acacia_render3d::Camera3D::default());
+    let mut fixture = acacia_node::save_world_node(&app.world, uuid::Uuid::new_v4(), "LiveFrames", &[camera]).unwrap();
     fixture.nodes[0].name = "Camera".into();
-    std::fs::write(
-        project.path().join("scene.node"),
-        toml::to_string(&fixture).unwrap(),
-    )
-    .unwrap();
+    std::fs::write(project.path().join("scene.node"), toml::to_string(&fixture).unwrap()).unwrap();
     let descriptor = native::discover()
         .unwrap()
         .into_iter()
@@ -107,10 +92,7 @@ fn capture_running_world() {
             update_baselines: false,
         })
         .unwrap();
-    assert!(
-        matches!(response, TestSessionResponse::Progress { .. }),
-        "{response:?}"
-    );
+    assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");
     let selected = backend
         .play_session()
         .unwrap()

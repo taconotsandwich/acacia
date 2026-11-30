@@ -10,9 +10,7 @@ fn tree_uses_engine_toolchain() {
         tree_command(
             root.parent().unwrap(),
             &plugin(root),
-            &cargo_metadata::PackageId {
-                repr: "game".into(),
-            },
+            &cargo_metadata::PackageId { repr: "game".into() },
             "x86_64-unknown-linux-gnu",
             false,
         )

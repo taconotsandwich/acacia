@@ -89,12 +89,7 @@ pub trait EditorWindow: Sized + 'static {
     /// The asset browser opened an asset this window declares in `opens`:
     /// its id and its project-relative path. A window opened for the asset
     /// has run `create_gui`, but its document is not mounted yet.
-    fn on_asset_opened(
-        &mut self,
-        _window: &WindowHandle,
-        _asset: &str,
-        _path: &str,
-    ) -> Result<(), String> {
+    fn on_asset_opened(&mut self, _window: &WindowHandle, _asset: &str, _path: &str) -> Result<(), String> {
         Ok(())
     }
     fn save_changes_message(&self) -> String {
@@ -237,18 +232,11 @@ impl<T: EditorWindow> WindowInstance for Instance<T> {
 }
 
 #[doc(hidden)]
-pub fn create_window<T: EditorWindow + Default>(
-    window: WindowHandle,
-    gui: Rc<GuiState>,
-) -> Box<dyn WindowInstance> {
+pub fn create_window<T: EditorWindow + Default>(window: WindowHandle, gui: Rc<GuiState>) -> Box<dyn WindowInstance> {
     instance(T::default(), window, gui)
 }
 
-fn instance<T: EditorWindow>(
-    value: T,
-    window: WindowHandle,
-    gui: Rc<GuiState>,
-) -> Box<dyn WindowInstance> {
+fn instance<T: EditorWindow>(value: T, window: WindowHandle, gui: Rc<GuiState>) -> Box<dyn WindowInstance> {
     Box::new(Instance {
         value,
         gui: EditorGui::new(window, gui),
@@ -317,10 +305,8 @@ impl EditorWindowRegistry {
 pub(crate) fn dispatch(route: &str, arguments: &Value) -> Option<Result<Value, String>> {
     use acacia_editor_protocol::routes::api;
     Some(match route {
-        api::WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => {
-            EditorWindowRegistry::get_registered_windows()
-                .and_then(|value| serde_json::to_value(value).map_err(|error| error.to_string()))
-        }
+        api::WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorWindowRegistry::get_registered_windows()
+            .and_then(|value| serde_json::to_value(value).map_err(|error| error.to_string())),
         api::WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => {
             EditorWindowRegistry::get_open_windows().map(|value| json!(value))
         }

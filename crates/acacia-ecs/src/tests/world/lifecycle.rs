@@ -21,14 +21,7 @@ fn despawn_fires_on_remove_hooks() {
     );
 
     let e = world.spawn();
-    world.add_component(
-        e,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
+    world.add_component(e, Position { x: 1.0, y: 2.0, z: 3.0 });
 
     world.despawn(e);
     assert_eq!(
@@ -72,34 +65,12 @@ fn despawn_fires_hooks_for_all_components() {
     );
 
     let e = world.spawn();
-    world.add_component(
-        e,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.add_component(
-        e,
-        Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-    );
+    world.add_component(e, Position { x: 1.0, y: 0.0, z: 0.0 });
+    world.add_component(e, Velocity { x: 0.0, y: 1.0, z: 0.0 });
 
     world.despawn(e);
-    assert_eq!(
-        pos_count.load(Ordering::SeqCst),
-        1,
-        "Position on_remove should fire"
-    );
-    assert_eq!(
-        vel_count.load(Ordering::SeqCst),
-        1,
-        "Velocity on_remove should fire"
-    );
+    assert_eq!(pos_count.load(Ordering::SeqCst), 1, "Position on_remove should fire");
+    assert_eq!(vel_count.load(Ordering::SeqCst), 1, "Velocity on_remove should fire");
 }
 
 #[test]

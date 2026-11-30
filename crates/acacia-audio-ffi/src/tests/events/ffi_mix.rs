@@ -49,11 +49,7 @@ impl Session {
             .unwrap();
         let mut world = World::new();
         world.insert_resource(audio);
-        Self {
-            world,
-            mixer,
-            receiver,
-        }
+        Self { world, mixer, receiver }
     }
 
     fn set_hdr(&mut self, bus: u32, enabled: u8, release_mode: u8) -> StatusCode {
@@ -98,11 +94,7 @@ fn a_window_set_through_the_abi_reads_back_as_rendered_gain() {
 
     assert_eq!(session.set_hdr(MASTER, 1, EXPONENTIAL), StatusCode::Ok);
     let windowed = session.render(512);
-    assert_gain(
-        &windowed[SETTLED_SAMPLES..],
-        &open[SETTLED_SAMPLES..1_024],
-        held_gain(),
-    );
+    assert_gain(&windowed[SETTLED_SAMPLES..], &open[SETTLED_SAMPLES..1_024], held_gain());
 
     // A refused window leaves the one in place.
     assert_ne!(session.set_hdr(MASTER, 1, 2), StatusCode::Ok);

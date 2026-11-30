@@ -2,14 +2,11 @@ mod io;
 
 use std::collections::BTreeSet;
 
-use acacia_rhi::{
-    PipelineConstant, PipelineConstantValue, ShaderAbi, ShaderAbiEntry, ShaderEntryPointId,
-    ShaderStage,
-};
+use acacia_rhi::{PipelineConstant, PipelineConstantValue, ShaderAbi, ShaderAbiEntry, ShaderEntryPointId, ShaderStage};
 
 use super::{
-    AshAbiError, AshBackendAbi, VulkanBindingMap, VulkanBufferBindingRequirement,
-    VulkanEntryPointExtension, VulkanSizedBinding, VulkanTarget,
+    AshAbiError, AshBackendAbi, VulkanBindingMap, VulkanBufferBindingRequirement, VulkanEntryPointExtension,
+    VulkanSizedBinding, VulkanTarget,
 };
 use io::Reader;
 #[cfg(any(feature = "authoring", test))]
@@ -69,15 +66,13 @@ pub fn decode_ash_backend_abi(bytes: &[u8]) -> Result<AshBackendAbi, AshAbiError
     reader.zero_u16("header reserved field")?;
     let interface_digest = reader.array::<32>("interface digest")?;
     let entry_count = reader.count("entry point count")?;
-    let mut entry_points =
-        Vec::with_capacity(reader.bounded_capacity(entry_count, ENTRY_MINIMUM_SIZE)?);
+    let mut entry_points = Vec::with_capacity(reader.bounded_capacity(entry_count, ENTRY_MINIMUM_SIZE)?);
     for _ in 0..entry_count {
         entry_points.push(decode_entry(&mut reader)?);
     }
     let reflection_length = reader.count("reflection length")?;
-    let (reflection, trailing) =
-        postcard::take_from_bytes(reader.take(reflection_length, "reflection")?)
-            .map_err(|error| AshAbiError::new(format!("invalid Vulkan reflection: {error}")))?;
+    let (reflection, trailing) = postcard::take_from_bytes(reader.take(reflection_length, "reflection")?)
+        .map_err(|error| AshAbiError::new(format!("invalid Vulkan reflection: {error}")))?;
     if !trailing.is_empty() {
         return Err(AshAbiError::new("trailing bytes inside Vulkan reflection"));
     }
@@ -100,10 +95,7 @@ pub fn decode_ash_backend_abi(bytes: &[u8]) -> Result<AshBackendAbi, AshAbiError
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn encode_entry(
-    writer: &mut Writer,
-    entry: &ShaderAbiEntry<VulkanEntryPointExtension>,
-) -> Result<(), AshAbiError> {
+fn encode_entry(writer: &mut Writer, entry: &ShaderAbiEntry<VulkanEntryPointExtension>) -> Result<(), AshAbiError> {
     let extension = &entry.extension;
     writer.u64(entry.id.namespace());
     writer.u64(entry.id.local());
@@ -144,9 +136,7 @@ fn encode_entry(
     Ok(())
 }
 
-fn decode_entry(
-    reader: &mut Reader<'_>,
-) -> Result<ShaderAbiEntry<VulkanEntryPointExtension>, AshAbiError> {
+fn decode_entry(reader: &mut Reader<'_>) -> Result<ShaderAbiEntry<VulkanEntryPointExtension>, AshAbiError> {
     let namespace = reader.u64("entry namespace")?;
     let local = reader.u64("entry local ID")?;
     let id = ShaderEntryPointId::new(namespace, local)
@@ -177,18 +167,15 @@ fn decode_entry(
             descriptor_binding: reader.u32("descriptor binding")?,
         });
     }
-    let mut sized_bindings =
-        Vec::with_capacity(reader.bounded_capacity(sized_binding_count, SIZED_BINDING_SIZE)?);
+    let mut sized_bindings = Vec::with_capacity(reader.bounded_capacity(sized_binding_count, SIZED_BINDING_SIZE)?);
     for _ in 0..sized_binding_count {
         sized_bindings.push(VulkanSizedBinding {
             group: reader.u32("sized binding group")?,
             binding: reader.u32("sized binding number")?,
         });
     }
-    let mut buffer_binding_requirements = Vec::with_capacity(reader.bounded_capacity(
-        buffer_binding_requirement_count,
-        BUFFER_BINDING_REQUIREMENT_SIZE,
-    )?);
+    let mut buffer_binding_requirements =
+        Vec::with_capacity(reader.bounded_capacity(buffer_binding_requirement_count, BUFFER_BINDING_REQUIREMENT_SIZE)?);
     for _ in 0..buffer_binding_requirement_count {
         buffer_binding_requirements.push(VulkanBufferBindingRequirement {
             group: reader.u32("buffer binding requirement group")?,
@@ -196,8 +183,7 @@ fn decode_entry(
             minimum_size: reader.u64("buffer binding requirement minimum size")?,
         });
     }
-    let mut baked_constants =
-        Vec::with_capacity(reader.bounded_capacity(baked_constant_count, BAKED_CONSTANT_SIZE)?);
+    let mut baked_constants = Vec::with_capacity(reader.bounded_capacity(baked_constant_count, BAKED_CONSTANT_SIZE)?);
     for _ in 0..baked_constant_count {
         baked_constants.push(decode_baked_constant(reader)?);
     }
@@ -244,14 +230,10 @@ fn decode_baked_constant(reader: &mut Reader<'_>) -> Result<PipelineConstant, As
         4 if bits <= u32::from(u16::MAX) => PipelineConstantValue::F16(bits as u16),
         5 => PipelineConstantValue::F32(f32::from_bits(bits)),
         1 | 4 => {
-            return Err(AshAbiError::new(
-                "Vulkan ABI baked constant has a noncanonical value",
-            ));
+            return Err(AshAbiError::new("Vulkan ABI baked constant has a noncanonical value"));
         }
         _ => {
-            return Err(AshAbiError::new(format!(
-                "unknown Vulkan baked constant type {tag}"
-            )));
+            return Err(AshAbiError::new(format!("unknown Vulkan baked constant type {tag}")));
         }
     };
     Ok(PipelineConstant { id, value })
@@ -261,9 +243,7 @@ fn validate(abi: &AshBackendAbi) -> Result<(), AshAbiError> {
     // Neither version has a zero major: Vulkan starts at 1.0 and SPIR-V at 1.0. A runtime with no
     // reflector has to trust this header, so a target it cannot act on must fail loudly here.
     if abi.target.api_version[0] == 0 || abi.target.spirv_version[0] == 0 {
-        return Err(AshAbiError::new(
-            "Vulkan ABI target names no API or SPIR-V version",
-        ));
+        return Err(AshAbiError::new("Vulkan ABI target names no API or SPIR-V version"));
     }
     abi.shader
         .validate_common()
@@ -280,13 +260,8 @@ fn validate_entry(entry: &ShaderAbiEntry<VulkanEntryPointExtension>) -> Result<(
     let extension = &entry.extension;
     match entry.stage {
         ShaderStage::Compute => {
-            if extension
-                .workgroup_size
-                .is_none_or(|size| size.contains(&0))
-            {
-                return Err(AshAbiError::new(
-                    "Vulkan compute entry has no valid workgroup size",
-                ));
+            if extension.workgroup_size.is_none_or(|size| size.contains(&0)) {
+                return Err(AshAbiError::new("Vulkan compute entry has no valid workgroup size"));
             }
         }
         ShaderStage::Vertex | ShaderStage::Fragment => {
@@ -301,28 +276,24 @@ fn validate_entry(entry: &ShaderAbiEntry<VulkanEntryPointExtension>) -> Result<(
         .push_constant_size
         .is_some_and(|size| size == 0 || !size.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT))
     {
-        return Err(AshAbiError::new(
-            "Vulkan push-constant size is zero or misaligned",
-        ));
+        return Err(AshAbiError::new("Vulkan push-constant size is zero or misaligned"));
     }
-    if !strictly_sorted_by(&extension.bindings, |mapping| {
-        (mapping.group, mapping.binding)
-    }) {
+    if !strictly_sorted_by(&extension.bindings, |mapping| (mapping.group, mapping.binding)) {
         return Err(AshAbiError::new(
             "Vulkan binding maps are not in canonical logical order",
         ));
     }
     let mut descriptor_bindings = BTreeSet::new();
-    if extension.bindings.iter().any(|mapping| {
-        !descriptor_bindings.insert((mapping.descriptor_set, mapping.descriptor_binding))
-    }) {
+    if extension
+        .bindings
+        .iter()
+        .any(|mapping| !descriptor_bindings.insert((mapping.descriptor_set, mapping.descriptor_binding)))
+    {
         return Err(AshAbiError::new(
             "Vulkan binding maps contain colliding descriptor bindings",
         ));
     }
-    if !strictly_sorted_by(&extension.sized_bindings, |binding| {
-        (binding.group, binding.binding)
-    }) {
+    if !strictly_sorted_by(&extension.sized_bindings, |binding| (binding.group, binding.binding)) {
         return Err(AshAbiError::new(
             "Vulkan sized bindings are not in canonical logical order",
         ));
@@ -334,9 +305,7 @@ fn validate_entry(entry: &ShaderAbiEntry<VulkanEntryPointExtension>) -> Result<(
         .iter()
         .any(|requirement| requirement.minimum_size == 0)
     {
-        return Err(AshAbiError::new(
-            "Vulkan buffer binding requirements are not canonical",
-        ));
+        return Err(AshAbiError::new("Vulkan buffer binding requirements are not canonical"));
     }
     if !strictly_sorted_by(&extension.baked_constants, |constant| constant.id)
         || extension
@@ -383,17 +352,13 @@ fn constant_is_finite(value: PipelineConstantValue) -> bool {
     match value {
         PipelineConstantValue::F16(bits) => bits & 0x7c00 != 0x7c00,
         PipelineConstantValue::F32(value) => value.is_finite(),
-        PipelineConstantValue::Bool(_)
-        | PipelineConstantValue::I32(_)
-        | PipelineConstantValue::U32(_) => true,
+        PipelineConstantValue::Bool(_) | PipelineConstantValue::I32(_) | PipelineConstantValue::U32(_) => true,
     }
 }
 
 fn validate_encoded_name_length(value: &str, field: &str) -> Result<(), AshAbiError> {
     if value.len() > u16::MAX as usize {
-        Err(AshAbiError::new(format!(
-            "Vulkan ABI {field} is too long to encode"
-        )))
+        Err(AshAbiError::new(format!("Vulkan ABI {field} is too long to encode")))
     } else {
         Ok(())
     }
@@ -417,9 +382,7 @@ fn decode_stage(value: u8) -> Result<ShaderStage, AshAbiError> {
         1 => Ok(ShaderStage::Vertex),
         2 => Ok(ShaderStage::Fragment),
         3 => Ok(ShaderStage::Compute),
-        _ => Err(AshAbiError::new(format!(
-            "unknown Vulkan shader stage {value}"
-        ))),
+        _ => Err(AshAbiError::new(format!("unknown Vulkan shader stage {value}"))),
     }
 }
 

@@ -41,9 +41,7 @@ fn replay_spatial_commands_admit_curves_and_release_their_last_owner() {
         };
         memory.set_limit(None, before).unwrap();
         assert!(matches!(
-            make()
-                .rehost::<MixerHost>()
-                .prepare(&layout, 48000, &mut context),
+            make().rehost::<MixerHost>().prepare(&layout, 48000, &mut context),
             Err(AudioError::MemoryBudget { .. })
         ));
         assert_eq!(memory.usage(None).reserved_bytes, before);
@@ -56,8 +54,7 @@ fn replay_spatial_commands_admit_curves_and_release_their_last_owner() {
         let prepared = match &command {
             AudioCommand::SetVoiceSpatial { spatial, .. }
             | AudioCommand::UpdateVoice {
-                spatial: Some(spatial),
-                ..
+                spatial: Some(spatial), ..
             } => spatial,
             _ => panic!("prepared spatial command"),
         };
@@ -102,8 +99,7 @@ fn command_capture_replays_custom_attenuation_updates_with_unchanged_values() {
         .filter_map(|entry| match &entry.command {
             RecordedAudioCommand::SetVoiceSpatial { spatial, .. }
             | RecordedAudioCommand::UpdateVoice {
-                spatial: Some(spatial),
-                ..
+                spatial: Some(spatial), ..
             } => Some(spatial.clone()),
             _ => None,
         })

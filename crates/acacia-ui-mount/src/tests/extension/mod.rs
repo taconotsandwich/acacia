@@ -15,8 +15,8 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId};
 
 use crate::extension::{
-    UiExtensionAttachments, UiExtensionElement, UiExtensionElements, UiExtensionFrame,
-    UiExtensionRefusal, UiMountedExtension, UiMountedExtensions, ui_extension_system,
+    UiExtensionAttachments, UiExtensionElement, UiExtensionElements, UiExtensionFrame, UiExtensionRefusal,
+    UiMountedExtension, UiMountedExtensions, ui_extension_system,
 };
 use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
 
@@ -114,11 +114,7 @@ impl UiMountedExtension for Fixture {
 
 impl Fixture {
     fn record(&self, call: Call) {
-        self.log
-            .lock()
-            .expect("the fixture log is writable")
-            .calls
-            .push(call);
+        self.log.lock().expect("the fixture log is writable").calls.push(call);
     }
 }
 
@@ -214,11 +210,7 @@ impl Harness {
     }
 
     fn refusals(&self) -> Vec<UiExtensionRefusal> {
-        self.log
-            .lock()
-            .expect("the fixture log is readable")
-            .refusals
-            .clone()
+        self.log.lock().expect("the fixture log is readable").refusals.clone()
     }
 
     fn set_action(&self, action: Action) {
@@ -341,11 +333,7 @@ fn a_remount_departs_the_old_elements_and_arrives_new_ones() {
     harness.run();
 
     let calls = harness.take_calls();
-    assert_eq!(
-        calls.len(),
-        3,
-        "one unmount, one mount, one update: {calls:?}"
-    );
+    assert_eq!(calls.len(), 3, "one unmount, one mount, one update: {calls:?}");
     assert_eq!(calls[0], Call::Unmount(before));
     let Call::Mount(after) = calls[1] else {
         panic!("expected the new element, got {:?}", calls[1])
@@ -413,13 +401,8 @@ fn attaching_a_source_registers_it_and_repaints_the_element() {
     harness.run();
 
     assert_eq!(harness.source_count(), 1);
-    let id = harness
-        .attached(canvas, 2)
-        .expect("the element presents one");
-    let store = harness
-        .world
-        .get_resource::<UiDocumentStore>()
-        .expect("installed");
+    let id = harness.attached(canvas, 2).expect("the element presents one");
+    let store = harness.world.get_resource::<UiDocumentStore>().expect("installed");
     let instance = store.get(canvas).expect("mounted");
     assert_eq!(id.element, instance.identify(2));
     assert_eq!(id.window, instance.target_window);
@@ -436,10 +419,7 @@ fn a_second_source_on_one_element_is_refused() {
 
     // The second frame attaches again over the same element.
     harness.run();
-    assert_eq!(
-        harness.refusals(),
-        vec![UiExtensionRefusal::AlreadyAttached]
-    );
+    assert_eq!(harness.refusals(), vec![UiExtensionRefusal::AlreadyAttached]);
     assert_eq!(harness.source_count(), 1);
 }
 
@@ -506,10 +486,9 @@ fn a_fresh_mount_with_the_same_generation_replaces_its_attachment_rows() {
     let _ = harness.take_calls();
     // A fresh mount, including a document that outgrows the old slot range,
     // can restart at generation one while owning different slots.
-    harness.store_mut().insert(
-        canvas,
-        MountedUiInstance::new(built(&["div", FIXTURE_TAG]), None),
-    );
+    harness
+        .store_mut()
+        .insert(canvas, MountedUiInstance::new(built(&["div", FIXTURE_TAG]), None));
     harness.run();
     let after = harness.attached(canvas, 3).unwrap();
     assert_eq!(before.element.generation, after.element.generation);

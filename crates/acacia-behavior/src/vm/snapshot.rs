@@ -57,11 +57,7 @@ fn capture_runtime(
             let RegionBody::Fsm(definition) = region.body() else {
                 unreachable!("FSM runtime has a behavior-tree definition");
             };
-            active_path.push(format!(
-                "{}:{}",
-                region.name(),
-                definition.state(current).name()
-            ));
+            active_path.push(format!("{}:{}", region.name(), definition.state(current).name()));
             for timer in runtime.timer_snapshots() {
                 let from_state = timer
                     .from
@@ -76,14 +72,7 @@ fn capture_runtime(
                 ));
             }
             if let Some(body) = entry.fsm_body {
-                capture_runtime(
-                    graph,
-                    arena,
-                    body,
-                    active_path,
-                    node_statuses,
-                    active_delays,
-                );
+                capture_runtime(graph, arena, body, active_path, node_statuses, active_delays);
             }
         }
         RegionMachine::Bt(runtime) => {
@@ -97,14 +86,7 @@ fn capture_runtime(
             // Node paths do not name their tree, so regions under `Run` report their states and
             // timers but not their nodes.
             for child in arena.bt_run_children(runtime_id) {
-                capture_runtime(
-                    graph,
-                    arena,
-                    child,
-                    active_path,
-                    &mut Vec::new(),
-                    active_delays,
-                );
+                capture_runtime(graph, arena, child, active_path, &mut Vec::new(), active_delays);
             }
         }
     }

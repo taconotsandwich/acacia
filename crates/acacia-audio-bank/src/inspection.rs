@@ -13,10 +13,7 @@ pub struct AudioBankAssetInspection {
 }
 
 impl<H: ControlHost> Registry<H> {
-    pub(super) fn assets_where(
-        &self,
-        keep: impl Fn(AudioBankAssetKind) -> bool,
-    ) -> Vec<AudioBankAssetInspection> {
+    pub(super) fn assets_where(&self, keep: impl Fn(AudioBankAssetKind) -> bool) -> Vec<AudioBankAssetInspection> {
         let mut assets = Vec::new();
         for (&id, bank) in self.banks.iter() {
             for (name, entry) in bank.entries.iter() {

@@ -15,10 +15,7 @@ fn every_2d_chain_id_has_its_own_2d_rank() {
 fn pipeline_of(ids: &[&'static str]) -> RenderPipeline {
     let mut pipeline = RenderPipeline::new();
     for &id in ids {
-        pipeline.add_feature(Box::new(TaggedFeature {
-            id,
-            tag: "baseline",
-        }));
+        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
     pipeline
 }
@@ -30,16 +27,8 @@ fn ids_of(pipeline: &RenderPipeline) -> Vec<&'static str> {
 #[test]
 fn a_plugin_feature_inserts_between_its_ranked_neighbours() {
     for (earlier, id, later) in [
-        (
-            "acacia::gbuffer",
-            "acacia::terrain_gbuffer",
-            "acacia::depth_copy",
-        ),
-        (
-            "acacia::ssao",
-            "acacia::contact_shadows",
-            "acacia::deferred_lighting",
-        ),
+        ("acacia::gbuffer", "acacia::terrain_gbuffer", "acacia::depth_copy"),
+        ("acacia::ssao", "acacia::contact_shadows", "acacia::deferred_lighting"),
         ("acacia::ssao", "acacia::contact_shadows", "acacia::ssr"),
         (
             "acacia::opaque_unlit",
@@ -47,27 +36,12 @@ fn a_plugin_feature_inserts_between_its_ranked_neighbours() {
             "acacia::object_motion",
         ),
         ("acacia::object_motion", "acacia::volumetric", "acacia::sky"),
-        (
-            "acacia::world_sprites",
-            "acacia::ssr_scene_history",
-            "acacia::exposure",
-        ),
-        (
-            "acacia::temporal_aa",
-            "acacia::motion_blur",
-            "acacia::bloom",
-        ),
-        (
-            "acacia::sprites",
-            "acacia::light2d",
-            "acacia::ui_world_space",
-        ),
+        ("acacia::world_sprites", "acacia::ssr_scene_history", "acacia::exposure"),
+        ("acacia::temporal_aa", "acacia::motion_blur", "acacia::bloom"),
+        ("acacia::sprites", "acacia::light2d", "acacia::ui_world_space"),
     ] {
         let mut pipeline = pipeline_of(&[earlier, later]);
-        insert_feature_in_canonical_order(
-            &mut pipeline,
-            Box::new(TaggedFeature { id, tag: "plugin" }),
-        );
+        insert_feature_in_canonical_order(&mut pipeline, Box::new(TaggedFeature { id, tag: "plugin" }));
         assert_eq!(ids_of(&pipeline), [earlier, id, later]);
     }
 }
@@ -144,10 +118,7 @@ fn the_construction_context_follows_the_live_pipeline_shape() {
         (&["acacia::gbuffer", "acacia::sprites"][..], Renderer3D),
     ] {
         let mut pipeline = pipeline_of(baseline);
-        let authored = config(
-            "AcaciaRendererAsset3D",
-            vec![("acacia::bloom", true, Table::new())],
-        );
+        let authored = config("AcaciaRendererAsset3D", vec![("acacia::bloom", true, Table::new())]);
         let mut constructed_for = None;
         merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, context| {
             constructed_for = Some(context);
@@ -165,10 +136,7 @@ fn the_construction_context_follows_the_live_pipeline_shape() {
 fn a_2d_renderer_is_refused_by_a_pipeline_without_sprites() {
     let baseline = ["acacia::tonemap", "acacia::composite"];
     let mut pipeline = pipeline_of(&baseline);
-    let authored = config(
-        "AcaciaRendererAsset2D",
-        vec![("acacia::bloom", true, Table::new())],
-    );
+    let authored = config("AcaciaRendererAsset2D", vec![("acacia::bloom", true, Table::new())]);
 
     let error = merge_pipeline_config_into(&authored, &mut pipeline, |_id, _settings, _context| {
         panic!("a refused renderer must not construct a feature");

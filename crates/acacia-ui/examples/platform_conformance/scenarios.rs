@@ -1,13 +1,12 @@
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
-    WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome,
-    WindowClipboardRequestId, WindowClipboardResult, WindowCommand, WindowEventKind,
-    WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowTextEvent,
+    WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome, WindowClipboardRequestId,
+    WindowClipboardResult, WindowCommand, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId,
+    WindowPointerKind, WindowTextEvent,
 };
 use {
     acacia_ui_api::{
-        UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerId,
-        UiPointerType, UiPropertyId,
+        UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerId, UiPointerType, UiPropertyId,
     },
     acacia_ui_mount::{UICanvas, UiDocumentStore},
 };
@@ -16,16 +15,10 @@ use super::fixture::{Fixture, SECONDARY};
 
 pub fn platform_geometry(fixture: &mut Fixture) {
     let field = fixture.handle("field");
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&fixture.app.world, &fixture.state(), field)
-            .unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&fixture.app.world, &fixture.state(), field).unwrap();
     assert_eq!(rect.width.get(), 200.0);
     let update = fixture.platform();
-    let node = update
-        .changed
-        .iter()
-        .find(|node| node.id.0 == field.slot)
-        .unwrap();
+    let node = update.changed.iter().find(|node| node.id.0 == field.slot).unwrap();
     assert_eq!(node.role, WindowAccessibilityRole::TextInput);
     assert_eq!(
         node.bounds,
@@ -36,15 +29,8 @@ pub fn platform_geometry(fixture: &mut Fixture) {
             32.0 * fixture.scale
         ]
     );
-    let root = update
-        .changed
-        .iter()
-        .find(|node| Some(node.id) == update.root)
-        .unwrap();
-    assert_eq!(
-        root.bounds,
-        [0.0, 0.0, 320.0 * fixture.scale, 240.0 * fixture.scale]
-    );
+    let root = update.changed.iter().find(|node| Some(node.id) == update.root).unwrap();
+    assert_eq!(root.bounds, [0.0, 0.0, 320.0 * fixture.scale, 240.0 * fixture.scale]);
     fixture.frame(&[]);
     assert!(
         fixture
@@ -66,10 +52,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
     assert!(fixture.commands().iter().any(|command| matches!(command,
         WindowCommand::SetTextInputEnabled { id, enabled: true } if *id == SECONDARY)));
     fixture.frame(&[
-        (
-            SECONDARY,
-            WindowEventKind::Text(WindowTextEvent::CompositionStarted),
-        ),
+        (SECONDARY, WindowEventKind::Text(WindowTextEvent::CompositionStarted)),
         (
             SECONDARY,
             WindowEventKind::Text(WindowTextEvent::CompositionUpdated {
@@ -97,10 +80,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
             SECONDARY,
             WindowEventKind::Text(WindowTextEvent::Committed("候選".into())),
         ),
-        (
-            SECONDARY,
-            WindowEventKind::Text(WindowTextEvent::CompositionEnded),
-        ),
+        (SECONDARY, WindowEventKind::Text(WindowTextEvent::CompositionEnded)),
     ]);
     assert_eq!(fixture.text(), "候選");
     assert!(fixture.state().composition().is_none());
@@ -231,8 +211,7 @@ pub fn pointers(fixture: &mut Fixture) {
             .actions()
             .iter()
             .find(|record| {
-                record.event.what() == (UiEventId::Press, UiEventPhase::Start)
-                    && record.event.source == handle
+                record.event.what() == (UiEventId::Press, UiEventPhase::Start) && record.event.source == handle
             })
             .copied()
             .expect("the contact reaches its control");
@@ -250,12 +229,16 @@ pub fn pointers(fixture: &mut Fixture) {
         );
         fixture.key("MetaLeft", false);
         fixture.frame(&[(SECONDARY, button(pointer, kind, false))]);
-        assert!(fixture.actions().iter().any(|record| record.event.what()
-            == (UiEventId::Press, UiEventPhase::End)
-            && record.event.source == handle));
-        assert!(fixture.actions().iter().any(|record| record.event.what()
-            == (UiEventId::Command, UiEventPhase::End)
-            && record.event.source == handle));
+        assert!(fixture.actions().iter().any(
+            |record| record.event.what() == (UiEventId::Press, UiEventPhase::End) && record.event.source == handle
+        ));
+        assert!(
+            fixture
+                .actions()
+                .iter()
+                .any(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End)
+                    && record.event.source == handle)
+        );
         fixture.assert_primary_untouched();
     }
 }
@@ -310,15 +293,16 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
             .value,
         WindowAccessibilityValue::Toggle(true)
     );
-    fixture.ask(
-        "field",
-        WindowAccessibilityRequest::SetText("accessible".into()),
-    );
+    fixture.ask("field", WindowAccessibilityRequest::SetText("accessible".into()));
     assert_eq!(fixture.text(), "accessible");
     fixture.ask("first", WindowAccessibilityRequest::Invoke);
-    assert!(fixture.actions().iter().any(|record| record.event.what()
-        == (UiEventId::Command, UiEventPhase::End)
-        && record.event.source == fixture.handle("first")));
+    assert!(
+        fixture
+            .actions()
+            .iter()
+            .any(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End)
+                && record.event.source == fixture.handle("first"))
+    );
     fixture.assert_primary_untouched();
 }
 
@@ -331,12 +315,7 @@ pub fn disposal(fixture: &mut Fixture) {
         .filter(|node| node.role != WindowAccessibilityRole::Window)
         .map(|node| node.id)
         .collect();
-    assert!(
-        fixture
-            .app
-            .world
-            .remove_component::<UICanvas>(fixture.secondary)
-    );
+    assert!(fixture.app.world.remove_component::<UICanvas>(fixture.secondary));
     fixture.frame(&[]);
     assert!(
         !fixture
@@ -352,13 +331,9 @@ pub fn disposal(fixture: &mut Fixture) {
             .resource::<UiDocumentStore>()
             .contains(fixture.primary)
     );
-    assert!(
-        fixture
-            .actions()
-            .iter()
-            .any(|record| record.canvas == fixture.secondary
-                && record.event.what() == (UiEventId::Mount, UiEventPhase::End))
-    );
+    assert!(fixture.actions().iter().any(
+        |record| record.canvas == fixture.secondary && record.event.what() == (UiEventId::Mount, UiEventPhase::End)
+    ));
     let update = fixture
         .app
         .world
@@ -366,10 +341,7 @@ pub fn disposal(fixture: &mut Fixture) {
         .take_update(SECONDARY)
         .unwrap();
     for id in old_ids {
-        assert!(
-            update.removed.contains(&id),
-            "disposed semantics must be retired"
-        );
+        assert!(update.removed.contains(&id), "disposed semantics must be retired");
     }
     fixture.remount();
     assert!(fixture.state().resolve(stale).is_err());
@@ -396,9 +368,7 @@ pub fn focus_loss(fixture: &mut Fixture) {
                 .world
                 .resource::<acacia_ui_input::UiPointerCapture>()
                 .bound_on(SECONDARY)
-                .any(|(id, canvas, _)| {
-                    id == UiPointerId::new(pointer.0 + 1) && canvas == fixture.secondary
-                })
+                .any(|(id, canvas, _)| { id == UiPointerId::new(pointer.0 + 1) && canvas == fixture.secondary })
         );
         fixture.frame(&[(SECONDARY, WindowEventKind::Focused(false))]);
         assert_no_activation(fixture);
@@ -422,10 +392,8 @@ pub fn focus_loss(fixture: &mut Fixture) {
             fixture
                 .actions()
                 .iter()
-                .filter(
-                    |record| record.event.what() == (UiEventId::Command, UiEventPhase::End)
-                        && record.event.source == handle
-                )
+                .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End)
+                    && record.event.source == handle)
                 .count(),
             1,
             "a new intentional press still activates after focus returns"

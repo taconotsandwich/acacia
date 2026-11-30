@@ -2,16 +2,13 @@
 mod scene;
 use acacia_core::AssetId;
 use acacia_material::{
-    AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind, AuthoredMaterialStore,
-    MaterialStore, PbrMaterial, material_property_key,
+    AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind, AuthoredMaterialStore, MaterialStore, PbrMaterial,
+    material_property_key,
 };
 use acacia_render3d::MaterialId;
 use acacia_scripting_core::ffi::access::write_world;
 
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_material_property_key(kind: u8) -> u64 {
     match kind {
@@ -23,10 +20,7 @@ pub extern "C" fn acacia_test_tween_material_property_key(kind: u8) -> u64 {
     }
 }
 
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_material_install() -> u64 {
     std::panic::catch_unwind(|| {
@@ -44,10 +38,7 @@ pub extern "C" fn acacia_test_tween_material_install() -> u64 {
     .unwrap_or(0)
 }
 
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_material_change(lo: u64, hi: u64, change: u8) -> u8 {
     std::panic::catch_unwind(|| {
@@ -89,10 +80,7 @@ pub extern "C" fn acacia_test_tween_material_change(lo: u64, hi: u64, change: u8
     .unwrap_or(0)
 }
 
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_material_override_present() -> u8 {
     std::panic::catch_unwind(|| {
@@ -103,11 +91,8 @@ pub extern "C" fn acacia_test_tween_material_override_present() -> u8 {
                     .get_resource::<AuthoredMaterialOverrideStore>()
                     .is_some_and(|store| {
                         store.get(id).is_some_and(|set| {
-                            set.uniform(
-                                material_property_key("roughness"),
-                                AuthoredMaterialPropertyKind::Float,
-                            )
-                            .is_some()
+                            set.uniform(material_property_key("roughness"), AuthoredMaterialPropertyKind::Float)
+                                .is_some()
                         })
                     }),
             )

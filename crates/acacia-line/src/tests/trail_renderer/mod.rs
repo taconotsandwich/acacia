@@ -164,9 +164,7 @@ fn trail_update_evicts_expired_points_and_stores_partial() {
         ..Default::default()
     };
     trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail
-        .ring_buffer
-        .record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
+    trail.ring_buffer.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
 
     let update = trail.update_points(Vec3::ZERO, 1.5);
 
@@ -185,9 +183,7 @@ fn trail_update_advances_partial_between_real_evictions() {
         ..Default::default()
     };
     trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail
-        .ring_buffer
-        .record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
+    trail.ring_buffer.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
 
     trail.update_points(Vec3::ZERO, 1.5);
     let update = trail.update_points(Vec3::ZERO, 1.75);
@@ -206,9 +202,7 @@ fn trail_update_clears_partial_when_boundary_reaches_oldest_point() {
         ..Default::default()
     };
     trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
-    trail
-        .ring_buffer
-        .record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
+    trail.ring_buffer.record(Vec3::new(10.0, 0.0, 0.0), 1.0, 0.0);
 
     trail.update_points(Vec3::ZERO, 1.5);
     trail.update_points(Vec3::ZERO, 2.0);
@@ -234,9 +228,7 @@ fn system_autodestructs_after_recorded_points_expire() {
         emitting: false,
         ..Default::default()
     };
-    trail
-        .ring_buffer
-        .record(Vec3::ZERO, initial_time - 0.0005, 0.0);
+    trail.ring_buffer.record(Vec3::ZERO, initial_time - 0.0005, 0.0);
     world.add_component(entity, trail);
     world.add_component(entity, GlobalTransform3D::default());
 
@@ -261,12 +253,7 @@ fn system_skips_disabled_trails() {
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.insert_resource(Time::default());
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        TrailRendererData {
-            ..Default::default()
-        },
-    );
+    world.add_component(entity, TrailRendererData { ..Default::default() });
     world.add_component(entity, GlobalTransform3D::default());
 
     world.set_component_enabled::<TrailRendererData>(entity, false);
@@ -358,10 +345,10 @@ fn rebuild_mesh_uses_oldest_to_newest_gradient() {
 
     assert_eq!(trail.mesh.vertices.len(), 6);
     assert_eq!(trail.mesh.indices.len(), 12);
-    let oldest_width = Vec3::from(trail.mesh.vertices[0].position)
-        .distance(Vec3::from(trail.mesh.vertices[1].position));
-    let newest_width = Vec3::from(trail.mesh.vertices[4].position)
-        .distance(Vec3::from(trail.mesh.vertices[5].position));
+    let oldest_width =
+        Vec3::from(trail.mesh.vertices[0].position).distance(Vec3::from(trail.mesh.vertices[1].position));
+    let newest_width =
+        Vec3::from(trail.mesh.vertices[4].position).distance(Vec3::from(trail.mesh.vertices[5].position));
     assert!((oldest_width - 0.5).abs() < 1e-5);
     assert!((newest_width - 2.0).abs() < 1e-5);
     assert_eq!(trail.mesh.vertices[0].color, trail.end_color);
@@ -467,9 +454,7 @@ fn mesh_uses_current_head_before_next_fixed_sample() {
 
     assert_eq!(trail.ring_buffer.len(), 1);
     assert_eq!(trail.mesh.vertices.len(), 4);
-    let head_center = (Vec3::from(trail.mesh.vertices[2].position)
-        + Vec3::from(trail.mesh.vertices[3].position))
-        * 0.5;
+    let head_center = (Vec3::from(trail.mesh.vertices[2].position) + Vec3::from(trail.mesh.vertices[3].position)) * 0.5;
     assert!((head_center.x - 0.5).abs() < 1e-5);
 }
 

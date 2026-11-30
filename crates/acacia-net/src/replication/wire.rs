@@ -105,9 +105,7 @@ pub struct ComponentRemoval {
 
 impl ComponentRemoval {
     pub fn encoded_len(&self) -> usize {
-        self.entity
-            .encoded_len()
-            .saturating_add(varint_len(self.type_id))
+        self.entity.encoded_len().saturating_add(varint_len(self.type_id))
     }
 }
 
@@ -143,12 +141,11 @@ impl ReplicationMessage {
             .spawns
             .iter()
             .chain(&self.despawns)
-            .fold(size, |size, entity| {
-                size.saturating_add(entity.encoded_len())
-            });
-        let size = self.removals.iter().fold(size, |size, removal| {
-            size.saturating_add(removal.encoded_len())
-        });
+            .fold(size, |size, entity| size.saturating_add(entity.encoded_len()));
+        let size = self
+            .removals
+            .iter()
+            .fold(size, |size, removal| size.saturating_add(removal.encoded_len()));
         self.entries
             .iter()
             .fold(size, |size, entry| size.saturating_add(entry.encoded_len()))
@@ -158,12 +155,7 @@ impl ReplicationMessage {
         crate::core::codec::FRAME_HEADER_BYTES.saturating_add(self.encoded_payload_len())
     }
 
-    pub fn single_entry_frame_len(
-        tick: u32,
-        entity: NetworkEntityId,
-        type_id: u64,
-        payload_len: usize,
-    ) -> usize {
+    pub fn single_entry_frame_len(tick: u32, entity: NetworkEntityId, type_id: u64, payload_len: usize) -> usize {
         crate::core::codec::FRAME_HEADER_BYTES
             .saturating_add(varint_len(u64::from(tick)))
             .saturating_add(varint_len(0).saturating_mul(3))

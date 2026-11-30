@@ -10,8 +10,7 @@ fn material_lit_passes_declare_the_uploaded_light_record() {
         std::mem::size_of::<acacia_material::GpuLight3D>() as u32,
         LIGHT_RECORD_SIZE
     );
-    let declaring_sets =
-        light_declaring_sets(&super::corpus::package_registries(&["acacia-material"]));
+    let declaring_sets = light_declaring_sets(&super::corpus::package_registries(&["acacia-material"]));
     for set in [
         "acacia-material/lit_forward",
         "acacia-material/pbr_gbuffer",
@@ -28,8 +27,7 @@ fn material_lit_passes_declare_the_uploaded_light_record() {
 
 #[test]
 fn contact_front_and_back_share_one_write_only_image_and_uniform() {
-    let variants =
-        validate_variant_set(&acacia_material::shader_registry::CONTACT_SHADOWS).unwrap();
+    let variants = validate_variant_set(&acacia_material::shader_registry::CONTACT_SHADOWS).unwrap();
     assert_eq!(variants.len(), 1);
     let module = naga::front::wgsl::parse_str(&variants[0].wgsl).unwrap();
     let mut layout = naga::proc::Layouter::default();
@@ -37,11 +35,7 @@ fn contact_front_and_back_share_one_write_only_image_and_uniform() {
     let output = module
         .global_variables
         .iter()
-        .find(|(_, g)| {
-            g.binding
-                .as_ref()
-                .is_some_and(|b| b.group == 2 && b.binding == 2)
-        })
+        .find(|(_, g)| g.binding.as_ref().is_some_and(|b| b.group == 2 && b.binding == 2))
         .unwrap()
         .1;
     let naga::TypeInner::Image {

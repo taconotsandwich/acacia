@@ -24,8 +24,8 @@ pub fn decode_boot_content(bytes: &[u8]) -> Result<BootContent<'_>, BootError> {
         let payload = image
             .setting(path)
             .ok_or_else(|| BootError::SettingMissing(path.clone()))?;
-        let table = decode_settings_table(payload)
-            .map_err(|error| BootError::Settings(alloc::format!("{path}: {error}")))?;
+        let table =
+            decode_settings_table(payload).map_err(|error| BootError::Settings(alloc::format!("{path}: {error}")))?;
         settings.push((scope, key, table));
     }
 
@@ -69,15 +69,12 @@ pub fn scoped_setting_identity(path: &str) -> Result<(SettingsScope, String), St
         Some("player") => SettingsScope::Player,
         _ => return Err(alloc::format!("invalid runtime settings scope in '{path}'")),
     };
-    let file_name =
-        file_name.ok_or_else(|| alloc::format!("invalid project settings path '{path}'"))?;
+    let file_name = file_name.ok_or_else(|| alloc::format!("invalid project settings path '{path}'"))?;
     let key = file_name
         .strip_suffix(".acaciadata")
         .ok_or_else(|| alloc::format!("project settings path '{path}' is not .acaciadata"))?;
     if key.is_empty() {
-        return Err(alloc::format!(
-            "project settings path '{path}' has an empty key"
-        ));
+        return Err(alloc::format!("project settings path '{path}' has an empty key"));
     }
     Ok((scope, key.to_string()))
 }

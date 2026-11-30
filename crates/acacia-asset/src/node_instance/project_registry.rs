@@ -23,11 +23,7 @@ impl ProjectNodeInstanceSourceResolver {
         })
     }
 
-    pub fn from_store(
-        project_root: impl Into<PathBuf>,
-        target: ImportTarget,
-        store: ProjectImportStore,
-    ) -> Self {
+    pub fn from_store(project_root: impl Into<PathBuf>, target: ImportTarget, store: ProjectImportStore) -> Self {
         Self {
             project_root: project_root.into(),
             target,

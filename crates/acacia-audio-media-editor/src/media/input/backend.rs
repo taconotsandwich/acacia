@@ -4,8 +4,8 @@
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClock, AudioDeviceInfo, AudioDevices, AudioError, AudioInput, AudioInputOptions,
-    AudioInputPermission, AudioInputProcessingCapabilities, AudioInputSession, AudioState,
+    AudioClock, AudioDeviceInfo, AudioDevices, AudioError, AudioInput, AudioInputOptions, AudioInputPermission,
+    AudioInputProcessingCapabilities, AudioInputSession, AudioState,
 };
 
 pub trait InputBackend {
@@ -13,11 +13,7 @@ pub trait InputBackend {
     fn request_permission(&mut self, app: &mut App) -> Result<(), AudioError>;
     fn capabilities(&self) -> Result<AudioInputProcessingCapabilities, AudioError>;
     fn inputs(&self) -> Result<Vec<AudioDeviceInfo>, AudioError>;
-    fn open(
-        &mut self,
-        app: &mut App,
-        options: &AudioInputOptions,
-    ) -> Result<AudioInputSession, AudioError>;
+    fn open(&mut self, app: &mut App, options: &AudioInputOptions) -> Result<AudioInputSession, AudioError>;
 }
 
 /// The real thing, through the engine's own `AudioInput`, whose frame notices a
@@ -43,15 +39,9 @@ impl InputBackend for LiveInput {
         Ok(devices)
     }
 
-    fn open(
-        &mut self,
-        app: &mut App,
-        options: &AudioInputOptions,
-    ) -> Result<AudioInputSession, AudioError> {
+    fn open(&mut self, app: &mut App, options: &AudioInputOptions) -> Result<AudioInputSession, AudioError> {
         let memory = app.world.resource::<AudioState>().memory();
         let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
-        app.world
-            .resource_mut::<AudioInput>()
-            .open(options, &clock, &memory)
+        app.world.resource_mut::<AudioInput>().open(options, &clock, &memory)
     }
 }

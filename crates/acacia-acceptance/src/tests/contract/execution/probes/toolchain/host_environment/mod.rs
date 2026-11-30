@@ -18,10 +18,7 @@ fn probe_environment_removes_loader_and_shell_injection() {
     for variable in ["LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "BASH_ENV", "ENV"] {
         assert!(!environment.contains_key(OsStr::new(variable)));
     }
-    let path = environment
-        .get(OsStr::new("PATH"))
-        .and_then(Option::as_deref)
-        .unwrap();
+    let path = environment.get(OsStr::new("PATH")).and_then(Option::as_deref).unwrap();
     assert_eq!(
         std::env::split_paths(path).collect::<Vec<_>>(),
         system_command_directories()

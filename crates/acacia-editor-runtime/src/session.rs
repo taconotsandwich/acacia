@@ -67,9 +67,9 @@ impl PlaySession {
                 self.domains.len() - 1
             }
         };
-        let domain = self.domains[index].downcast_mut().unwrap_or_else(|| {
-            unreachable!("the domain at {index} holds the type it was found by")
-        });
+        let domain = self.domains[index]
+            .downcast_mut()
+            .unwrap_or_else(|| unreachable!("the domain at {index} holds the type it was found by"));
         (&mut self.app.world, domain)
     }
 
@@ -84,10 +84,7 @@ impl PlaySession {
     #[cfg(any(test, feature = "test-support"))]
     pub fn set_managed_reload_for_tests(
         &mut self,
-        managed_reload: fn(
-            &mut App,
-        )
-            -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String>,
+        managed_reload: fn(&mut App) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String>,
     ) {
         self.app.set_managed_reload_for_tests(managed_reload);
     }
@@ -200,8 +197,7 @@ impl OwnedApp {
         let cleanup_required = runtime_cleanup_required;
         if cleanup_required {
             let managed_cleanup = self.managed_cleanup;
-            managed_cleanup(&mut self.app_mut().world)
-                .map_err(OwnedAppFinishError::ManagedCleanup)?;
+            managed_cleanup(&mut self.app_mut().world).map_err(OwnedAppFinishError::ManagedCleanup)?;
         }
         self.managed_runtime_owned = false;
         #[cfg(test)]
@@ -219,9 +215,7 @@ impl OwnedApp {
     }
 
     /// Reload the managed scripts of the live session in place.
-    pub(super) fn reload_managed(
-        &mut self,
-    ) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String> {
+    pub(super) fn reload_managed(&mut self) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String> {
         let managed_reload = self.managed_reload;
         managed_reload(self.app_mut())
     }
@@ -229,8 +223,7 @@ impl OwnedApp {
     #[cfg(test)]
     pub(super) fn managed_cleanup_pending(&self) -> bool {
         self.test_managed_cleanup_required
-            || ((self.managed_runtime_owned
-                || (self.managed_setup_in_progress && self.has_managed_dispatcher()))
+            || ((self.managed_runtime_owned || (self.managed_setup_in_progress && self.has_managed_dispatcher()))
                 && self.has_managed_runtime())
     }
 

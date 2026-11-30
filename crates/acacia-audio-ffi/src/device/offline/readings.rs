@@ -1,6 +1,6 @@
 use crate::ffi_types::{
-    FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot,
-    FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
+    FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot, FfiAudioOnsetEvent,
+    FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
 };
 use acacia_scripting_core::abi::{self, Out};
 
@@ -9,34 +9,19 @@ use super::{value, with_job};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_analysis_get_loudness(
-    id: u64,
-    out: Out<'_, FfiAudioLoudnessSnapshot>,
-) -> i32 {
-    value::write_optional(
-        out,
-        with_job(id, |job| Ok(job.loudness().map(ffi_loudness))),
-    )
+pub extern "C" fn acacia_audio_analysis_get_loudness(id: u64, out: Out<'_, FfiAudioLoudnessSnapshot>) -> i32 {
+    value::write_optional(out, with_job(id, |job| Ok(job.loudness().map(ffi_loudness))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_analysis_get_envelope(
-    id: u64,
-    out: Out<'_, FfiAudioEnvelopeSnapshot>,
-) -> i32 {
-    value::write_optional(
-        out,
-        with_job(id, |job| Ok(job.envelope().map(read::envelope))),
-    )
+pub extern "C" fn acacia_audio_analysis_get_envelope(id: u64, out: Out<'_, FfiAudioEnvelopeSnapshot>) -> i32 {
+    value::write_optional(out, with_job(id, |job| Ok(job.envelope().map(read::envelope))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_analysis_get_onset(
-    id: u64,
-    out: Out<'_, FfiAudioOnsetSnapshot>,
-) -> i32 {
+pub extern "C" fn acacia_audio_analysis_get_onset(id: u64, out: Out<'_, FfiAudioOnsetSnapshot>) -> i32 {
     let Ok(out) = value::output(out) else {
         return -1;
     };
@@ -54,19 +39,13 @@ pub extern "C" fn acacia_audio_analysis_get_onset(
 /// A null `out` is rejected without consuming.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_analysis_poll_onset(
-    id: u64,
-    out: Out<'_, FfiAudioOnsetEvent>,
-) -> i32 {
+pub extern "C" fn acacia_audio_analysis_poll_onset(id: u64, out: Out<'_, FfiAudioOnsetEvent>) -> i32 {
     let Ok(out) = value::output(out) else {
         return -1;
     };
     #[cfg(feature = "analysis")]
     {
-        value::write_optional(
-            out,
-            with_job(id, |job| Ok(job.poll_onset().map(read::onset_event))),
-        )
+        value::write_optional(out, with_job(id, |job| Ok(job.poll_onset().map(read::onset_event))))
     }
     #[cfg(not(feature = "analysis"))]
     {
@@ -123,9 +102,7 @@ pub unsafe extern "C" fn acacia_audio_analysis_read_spectrum(
     };
     #[cfg(feature = "analysis")]
     {
-        read::spectrum(outputs, |snapshot| {
-            with_job(id, |job| Ok(job.read_spectrum(snapshot)))
-        })
+        read::spectrum(outputs, |snapshot| with_job(id, |job| Ok(job.read_spectrum(snapshot))))
     }
     #[cfg(not(feature = "analysis"))]
     {

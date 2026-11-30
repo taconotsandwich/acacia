@@ -1,8 +1,7 @@
 use super::artifact::{ManagedTeardownArtifact, ManagedWorkerArtifact, ManagedWorkerResult};
 use crate::{ObservationUnit, ObservationValue};
 
-const REVIEWED_TEARDOWN_ORDER: &str =
-    "managed session teardown completes before fixture workspace removal";
+const REVIEWED_TEARDOWN_ORDER: &str = "managed session teardown completes before fixture workspace removal";
 
 pub(in crate::scenario) struct ManagedLifecycleObservation {
     trace: Vec<String>,
@@ -12,9 +11,7 @@ pub(in crate::scenario) struct ManagedLifecycleObservation {
     teardown: ManagedTeardownArtifact,
 }
 
-pub(in crate::scenario) fn observe(
-    artifact: &ManagedWorkerArtifact,
-) -> Result<ManagedLifecycleObservation, String> {
+pub(in crate::scenario) fn observe(artifact: &ManagedWorkerArtifact) -> Result<ManagedLifecycleObservation, String> {
     let ManagedWorkerResult::Lifecycle {
         trace,
         attachment_count_after_first_update,

@@ -17,9 +17,8 @@ const LIGHTING_DATA_TYPE_NAMES: [&str; 3] = [
 ];
 
 pub(crate) fn lighting_data() -> [Arc<dyn TypedDataImporter>; 3] {
-    LIGHTING_DATA_TYPE_NAMES.map(|type_name| -> Arc<dyn TypedDataImporter> {
-        Arc::new(LightingDataImporter { type_name })
-    })
+    LIGHTING_DATA_TYPE_NAMES
+        .map(|type_name| -> Arc<dyn TypedDataImporter> { Arc::new(LightingDataImporter { type_name }) })
 }
 
 struct LightingDataImporter {
@@ -40,20 +39,11 @@ impl TypedDataImporter for LightingDataImporter {
     }
 }
 
-fn import(
-    request: &ImportExecuteRequest,
-    type_name: &str,
-    source: &str,
-) -> Result<ImportResult, AssetRegistryError> {
-    let invalid =
-        |reason| AssetRegistryError::Import(format!("invalid lighting data source: {reason}"));
+fn import(request: &ImportExecuteRequest, type_name: &str, source: &str) -> Result<ImportResult, AssetRegistryError> {
+    let invalid = |reason| AssetRegistryError::Import(format!("invalid lighting data source: {reason}"));
     let bytes = match type_name {
-        ReflectionProbeData::TYPE_NAME => ReflectionProbeData::from_source(source)
-            .map_err(invalid)?
-            .encode(),
-        ProbeVolumeData::TYPE_NAME => ProbeVolumeData::from_source(source)
-            .map_err(invalid)?
-            .encode(),
+        ReflectionProbeData::TYPE_NAME => ReflectionProbeData::from_source(source).map_err(invalid)?.encode(),
+        ProbeVolumeData::TYPE_NAME => ProbeVolumeData::from_source(source).map_err(invalid)?.encode(),
         LightmapData::TYPE_NAME => LightmapData::from_source(source).map_err(invalid)?.encode(),
         _ => return Err(invalid("unsupported lighting data type".to_owned())),
     }

@@ -17,11 +17,7 @@ fn ask(fixture: &mut Fixture, path: &Path) -> DeleteRequest {
 }
 
 /// Answer the dialog `request` showed, and read the status line.
-fn answer(
-    fixture: &mut Fixture,
-    request: DeleteRequest,
-    removal: Option<ProjectRemoval>,
-) -> String {
+fn answer(fixture: &mut Fixture, request: DeleteRequest, removal: Option<ProjectRemoval>) -> String {
     fixture
         .app
         .world
@@ -146,19 +142,13 @@ fn collection_actions_and_the_delete_answer_use_project_identity() {
     let request = ask(&mut fixture, &asked);
     assert!(request.path == asked && request.remove);
     fixture.click(fixture.item("projects", selected.to_str().unwrap(), "project-card"));
-    assert_eq!(
-        fixture.state().controller.selection().unwrap().path,
-        selected
-    );
+    assert_eq!(fixture.state().controller.selection().unwrap().path, selected);
     assert_eq!(
         answer(&mut fixture, request, Some(ProjectRemoval::Unregister)),
         "Removed project from list"
     );
     assert!(!listed(&fixture, &asked));
-    assert_eq!(
-        fixture.state().controller.selection().unwrap().path,
-        selected
-    );
+    assert_eq!(fixture.state().controller.selection().unwrap().path, selected);
     assert!(asked.is_dir() && selected.is_dir());
 }
 

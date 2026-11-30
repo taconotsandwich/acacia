@@ -10,18 +10,10 @@ use acacia_audio_mixer::{event::parameter::ParameterFlags, event::parameter::Par
 /// The "Footstep" example from the event asset format section of 6a, with
 /// the per-surface clip lists flattened into one multi instrument.
 fn footstep_event() -> AudioEventDefinition {
-    let surfaces = [
-        ("concrete", 3),
-        ("wood", 2),
-        ("metal", 2),
-        ("grass", 3),
-        ("gravel", 2),
-    ];
+    let surfaces = [("concrete", 3), ("wood", 2), ("metal", 2), ("grass", 3), ("gravel", 2)];
     let clips = surfaces
         .iter()
-        .flat_map(|(surface, count)| {
-            (1..=*count).map(move |index| format!("audio://footstep_{surface}_{index:02}"))
-        })
+        .flat_map(|(surface, count)| (1..=*count).map(move |index| format!("audio://footstep_{surface}_{index:02}")))
         .collect();
     AudioEventDefinition {
         listeners: None,
@@ -102,8 +94,9 @@ fn invalid_event_text(error: AudioError) -> String {
 #[test]
 fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
     let mut event = footstep_event();
-    event.modulators.push(
-        acacia_audio_voice::voice::modulation::Modulator::effect_parameter(
+    event
+        .modulators
+        .push(acacia_audio_voice::voice::modulation::Modulator::effect_parameter(
             0,
             acacia_audio_effects::dsp::DspEffectKind::Custom,
             0,
@@ -114,8 +107,7 @@ fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
                 rate_hz: 0.0,
                 seed: 0,
             },
-        ),
-    );
+        ));
     let error = invalid_event_text(event.validate().unwrap_err());
     assert!(error.contains("modulators[0]"));
     assert!(error.contains("registered effect in its target slot"));
@@ -134,13 +126,7 @@ fn footstep_event_round_trips_through_the_binary_value_form() {
 fn optional_sections_default_when_absent() {
     let mut value = to_value(footstep_event()).expect("definition serializes");
     let table = value.as_table_mut().expect("definition is a table");
-    for key in [
-        "parameters",
-        "automation",
-        "timeline",
-        "fade_in",
-        "fade_out",
-    ] {
+    for key in ["parameters", "automation", "timeline", "fade_in", "fade_out"] {
         table.remove(key);
     }
     let definition = AudioEventDefinition::from_value(value).expect("defaults fill in");
@@ -154,8 +140,7 @@ fn optional_sections_default_when_absent() {
 #[test]
 fn event_loader_decodes_a_binary_value_blob() {
     let definition = footstep_event();
-    let bytes =
-        binary_value::encode(&to_value(&definition).expect("definition serializes")).unwrap();
+    let bytes = binary_value::encode(&to_value(&definition).expect("definition serializes")).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = AudioEventLoader
         .load(&bytes, &mut ctx)
@@ -184,8 +169,7 @@ fn unknown_instrument_type_names_the_field() {
 fn automation_of_an_unknown_parameter_names_the_field() {
     let mut definition = footstep_event();
     definition.automation.push(
-        Automation::new("Altitude", AutomationTarget::PlaybackRate, vec![(0.0, 1.0)])
-            .expect("one point is valid"),
+        Automation::new("Altitude", AutomationTarget::PlaybackRate, vec![(0.0, 1.0)]).expect("one point is valid"),
     );
     let text = invalid_event_text(definition.validate().unwrap_err());
     assert!(text.contains("automation[1].parameter"), "{text}");
@@ -196,12 +180,8 @@ fn automation_of_an_unknown_parameter_names_the_field() {
 fn automation_may_drive_a_built_in_parameter() {
     let mut definition = footstep_event();
     definition.automation.push(
-        Automation::new(
-            "Distance",
-            AutomationTarget::Volume,
-            vec![(0.0, 1.0), (30.0, 0.0)],
-        )
-        .expect("points are sorted"),
+        Automation::new("Distance", AutomationTarget::Volume, vec![(0.0, 1.0), (30.0, 0.0)])
+            .expect("points are sorted"),
     );
     definition.validate().expect("built-ins need no definition");
 }
@@ -317,12 +297,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
             },
             vec!["first", "second"],
         ),
-        (
-            Instrument::Single {
-                clip: "tone".into(),
-            },
-            vec!["tone"],
-        ),
+        (Instrument::Single { clip: "tone".into() }, vec!["tone"]),
         (
             Instrument::Multi {
                 clips: clips(),
@@ -341,12 +316,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
             },
             vec!["first", "second"],
         ),
-        (
-            Instrument::Programmer {
-                name: "speech".into(),
-            },
-            vec![],
-        ),
+        (Instrument::Programmer { name: "speech".into() }, vec![]),
     ];
     for (instrument, mut expected) in cases {
         let mut definition = footstep_event();
@@ -357,10 +327,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
                 command,
             })
             .to_vec();
-        definition.timeline.transitions = vec![
-            transition("sting", Some(layer("sting"))),
-            transition("plain", None),
-        ];
+        definition.timeline.transitions = vec![transition("sting", Some(layer("sting"))), transition("plain", None)];
         expected.extend(["action", "sting"]);
         #[cfg(feature = "convolution")]
         {
@@ -392,9 +359,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
 #[test]
 fn only_the_read_walk_reports_an_unset_impulse_response() {
     let mut definition = footstep_event();
-    definition.instrument = Instrument::Programmer {
-        name: "speech".into(),
-    };
+    definition.instrument = Instrument::Programmer { name: "speech".into() };
     definition.effects.push(
         acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb {
             ir: String::new(),

@@ -186,26 +186,22 @@ impl RenderFeature for DecalFeature {
                     tracing::warn!("decals: uniform layout creation failed");
                     return;
                 };
-                let Ok(shader_module) =
-                    device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                        label: Some("decal_projection_shader"),
-                        package: shader_package,
-                    })
-                else {
+                let Ok(shader_module) = device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
+                    label: Some("decal_projection_shader"),
+                    package: shader_package,
+                }) else {
                     tracing::warn!("decals: shader package creation failed");
                     return;
                 };
 
-                let Ok(depth_bg) =
-                    device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                        label: Some("decal_depth"),
-                        layout: &depth_layout,
-                        entries: &[acacia_gpu::api::BindGroupEntry {
-                            binding: 0,
-                            resource: acacia_gpu::api::BindingResource::TextureView(depth_view),
-                        }],
-                    })
-                else {
+                let Ok(depth_bg) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    label: Some("decal_depth"),
+                    layout: &depth_layout,
+                    entries: &[acacia_gpu::api::BindGroupEntry {
+                        binding: 0,
+                        resource: acacia_gpu::api::BindingResource::TextureView(depth_view),
+                    }],
+                }) else {
                     tracing::warn!("decals: depth bind group creation failed");
                     return;
                 };
@@ -242,16 +238,14 @@ impl RenderFeature for DecalFeature {
                         tracing::warn!("decals: uniform buffer creation failed");
                         return;
                     };
-                    let Ok(bind_group) =
-                        device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                            label: Some("decal_uniforms"),
-                            layout: &decal_layout,
-                            entries: &[acacia_gpu::api::BindGroupEntry {
-                                binding: 0,
-                                resource: uniform_buffer.as_entire_binding(),
-                            }],
-                        })
-                    else {
+                    let Ok(bind_group) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("decal_uniforms"),
+                        layout: &decal_layout,
+                        entries: &[acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: uniform_buffer.as_entire_binding(),
+                        }],
+                    }) else {
                         tracing::warn!("decals: uniform bind group creation failed");
                         return;
                     };
@@ -295,9 +289,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
                 return;
             }
             let entity_layers = layers.copied().unwrap_or_default();
-            if !entity_layers.intersects(decal.layer_mask)
-                || !entity_layers.intersects(camera_culling_mask)
-            {
+            if !entity_layers.intersects(decal.layer_mask) || !entity_layers.intersects(camera_culling_mask) {
                 return;
             }
             let channel_bits = decal.channels.bits();
@@ -321,11 +313,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
     items
 }
 
-fn decal_uniforms(
-    world: &World,
-    decal: &Decal,
-    transform: &GlobalTransform3D,
-) -> Option<DecalUniforms> {
+fn decal_uniforms(world: &World, decal: &Decal, transform: &GlobalTransform3D) -> Option<DecalUniforms> {
     if !transform.scale.x.is_finite()
         || !transform.scale.y.is_finite()
         || !transform.scale.z.is_finite()
@@ -336,17 +324,9 @@ fn decal_uniforms(
         return None;
     }
 
-    let decal_to_world = Mat4::from_scale_rotation_translation(
-        transform.scale,
-        transform.rotation,
-        transform.position,
-    );
+    let decal_to_world = Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
     let world_to_decal = decal_to_world.inverse();
-    if !world_to_decal
-        .to_cols_array()
-        .iter()
-        .all(|value| value.is_finite())
-    {
+    if !world_to_decal.to_cols_array().iter().all(|value| value.is_finite()) {
         return None;
     }
 

@@ -51,9 +51,8 @@ impl<'de> Deserialize<'de> for PackageDependency {
         }
 
         let raw = RawDependency::deserialize(deserializer)?;
-        let source_count = usize::from(raw.path.is_some())
-            + usize::from(raw.registry.is_some())
-            + usize::from(raw.git.is_some());
+        let source_count =
+            usize::from(raw.path.is_some()) + usize::from(raw.registry.is_some()) + usize::from(raw.git.is_some());
         if source_count != 1 {
             return Err(serde::de::Error::custom(
                 "dependency must specify exactly one of `git`, `path`, or `registry`",
@@ -73,20 +72,17 @@ impl<'de> Deserialize<'de> for PackageDependency {
 
         if let Some(registry) = raw.registry {
             if !registry {
-                return Err(serde::de::Error::custom(
-                    "`registry` must be true when present",
-                ));
+                return Err(serde::de::Error::custom("`registry` must be true when present"));
             }
             reject_present(&raw.tag, "`tag`", "registry dependency")?;
             reject_present(&raw.branch, "`branch`", "registry dependency")?;
             reject_present(&raw.rev, "`rev`", "registry dependency")?;
-            let version = raw.version.ok_or_else(|| {
-                serde::de::Error::custom("registry dependency requires `version` field")
-            })?;
+            let version = raw
+                .version
+                .ok_or_else(|| serde::de::Error::custom("registry dependency requires `version` field"))?;
             require_non_blank(&version, "`version`")?;
-            VersionReq::parse(&version).map_err(|e| {
-                serde::de::Error::custom(format!("invalid registry `version`: {e}"))
-            })?;
+            VersionReq::parse(&version)
+                .map_err(|e| serde::de::Error::custom(format!("invalid registry `version`: {e}")))?;
             return Ok(PackageDependency::Registry {
                 version: version.to_string(),
             });
@@ -95,9 +91,8 @@ impl<'de> Deserialize<'de> for PackageDependency {
         if let Some(git) = raw.git {
             reject_present(&raw.version, "`version`", "git dependency")?;
             require_non_blank(&git, "`git`")?;
-            let selector_count = usize::from(raw.tag.is_some())
-                + usize::from(raw.branch.is_some())
-                + usize::from(raw.rev.is_some());
+            let selector_count =
+                usize::from(raw.tag.is_some()) + usize::from(raw.branch.is_some()) + usize::from(raw.rev.is_some());
             if selector_count != 1 {
                 return Err(serde::de::Error::custom(
                     "git dependency requires exactly one of `tag`, `branch`, or `rev`",

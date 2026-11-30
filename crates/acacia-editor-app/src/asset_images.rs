@@ -6,8 +6,8 @@ use acacia_editor_host::session_thread::{SessionHandle, WantedThumbnails};
 use acacia_editor_ui::thumbnails::{EditorThumbnails, ThumbnailTarget};
 use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink,
-    UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId,
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources,
+    UiDynamicSourceFormat, UiDynamicSourceId,
 };
 
 #[cfg(test)]
@@ -30,9 +30,7 @@ impl Resource for ThumbnailFrames {}
 
 pub fn install(app: &mut App) {
     app.add_resource(ThumbnailFrames::default());
-    app.world
-        .resource_mut::<UiDynamicFramePumps>()
-        .register(pump);
+    app.world.resource_mut::<UiDynamicFramePumps>().register(pump);
     app.add_exclusive_system(Phase::LateUpdate, tick);
 }
 
@@ -53,8 +51,7 @@ fn tick(world: &mut World) {
             ))
         })
         .collect();
-    world.resource_mut::<EditorThumbnails>().targets =
-        targets.iter().map(|(target, _)| target.clone()).collect();
+    world.resource_mut::<EditorThumbnails>().targets = targets.iter().map(|(target, _)| target.clone()).collect();
     let mut wanted = WantedThumbnails::new();
     for (target, _) in &targets {
         wanted
@@ -68,10 +65,7 @@ fn tick(world: &mut World) {
     let mut frames = world.remove_resource::<ThumbnailFrames>().unwrap();
     let old = std::mem::take(&mut frames.active);
     for (target, source) in targets {
-        let Some(image) = images
-            .get(&(target.project.clone(), target.asset.clone()))
-            .cloned()
-        else {
+        let Some(image) = images.get(&(target.project.clone(), target.asset.clone())).cloned() else {
             continue;
         };
         let revision = old
@@ -96,17 +90,13 @@ fn tick(world: &mut World) {
             .iter()
             .any(|other| other.source == frame.source && other.revision == frame.revision)
     };
-    if frames.active.iter().any(|frame| !shown(frame, &old))
-        || old.iter().any(|frame| !shown(frame, &frames.active))
-    {
+    if frames.active.iter().any(|frame| !shown(frame, &old)) || old.iter().any(|frame| !shown(frame, &frames.active)) {
         world.resource::<FrameDemand>().request_frame();
     }
     for frame in &old {
         if !frames.active.iter().any(|live| live.source == frame.source) {
             attach(world.resource_mut::<UiDocumentStore>(), frame, false);
-            world
-                .resource_mut::<UiDynamicImageSources>()
-                .unregister(frame.source);
+            world.resource_mut::<UiDynamicImageSources>().unregister(frame.source);
         }
     }
     for frame in &frames.active {

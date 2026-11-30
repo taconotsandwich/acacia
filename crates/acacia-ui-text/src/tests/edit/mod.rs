@@ -124,10 +124,7 @@ fn a_click_in_right_to_left_text_reads_edges_in_visual_order() {
     let source = "אב";
     let first = "א".len();
     let shaped = shape(vec![line(
-        vec![
-            glyph(0, first, 1, 10.0, 10.0),
-            glyph(first, source.len(), 1, 0.0, 10.0),
-        ],
+        vec![glyph(0, first, 1, 10.0, 10.0), glyph(first, source.len(), 1, 0.0, 10.0)],
         0,
         0.0,
         true,
@@ -197,15 +194,8 @@ fn a_caret_outside_every_shaped_line_falls_back_to_the_nearest() {
         .caret_rect("ab", 9, TextAffinity::Downstream)
         .expect("a shape with lines always answers");
     assert_eq!(rect.top, 0.0);
-    assert!(
-        shaped
-            .caret_rect("ab", 0, TextAffinity::Downstream)
-            .is_some()
-    );
-    assert_eq!(
-        shape(Vec::new()).caret_rect("", 0, TextAffinity::Downstream),
-        None
-    );
+    assert!(shaped.caret_rect("ab", 0, TextAffinity::Downstream).is_some());
+    assert_eq!(shape(Vec::new()).caret_rect("", 0, TextAffinity::Downstream), None);
 }
 
 #[test]
@@ -238,14 +228,8 @@ fn a_wrapped_selection_paints_one_rectangle_per_line() {
     let shaped = wrapped_shape();
     let rects = shaped.selection_rects("ab cd", 1..5);
     assert_eq!(rects.len(), 2);
-    assert_eq!(
-        (rects[0].x, rects[0].width, rects[0].top),
-        (10.0, 20.0, 0.0)
-    );
-    assert_eq!(
-        (rects[1].x, rects[1].width, rects[1].top),
-        (0.0, 20.0, 20.0)
-    );
+    assert_eq!((rects[0].x, rects[0].width, rects[0].top), (10.0, 20.0, 0.0));
+    assert_eq!((rects[1].x, rects[1].width, rects[1].top), (0.0, 20.0, 20.0));
 }
 
 #[test]

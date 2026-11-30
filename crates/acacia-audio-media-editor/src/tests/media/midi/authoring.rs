@@ -6,10 +6,10 @@ use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 use super::super::Keyboard;
 use super::super::panel::parse_edit;
 use super::{
-    super::document::channels_text, super::document::definition_diagnostics,
-    super::document::loop_text, super::document::new_instrument, super::document::new_region,
-    super::document::parse_channels, super::document::parse_loop, super::document::parse_range,
-    super::document::parse_samples, super::document::range_text, super::document::sampler_template,
+    super::document::channels_text, super::document::definition_diagnostics, super::document::loop_text,
+    super::document::new_instrument, super::document::new_region, super::document::parse_channels,
+    super::document::parse_loop, super::document::parse_range, super::document::parse_samples,
+    super::document::range_text, super::document::sampler_template,
 };
 use super::{CONTROL, NOTE_OFF, NOTE_ON, PEDAL, PROGRAM};
 use acacia_audio_session_editor::document::parse_document;
@@ -18,10 +18,7 @@ use acacia_audio_session_editor::document::parse_document;
 fn the_check_holds_a_document_to_the_runtimes_rules() {
     let good: MidiSamplerDocument = parse_document(&sampler_template("Good")).unwrap();
     let findings = definition_diagnostics(&good);
-    assert!(
-        findings.iter().all(|finding| !finding.is_error()),
-        "{findings:?}"
-    );
+    assert!(findings.iter().all(|finding| !finding.is_error()), "{findings:?}");
     assert!(findings[0].to_string().contains("no samples"));
 
     let refused = |edit: fn(&mut MidiSamplerDocument), expected: &str| {
@@ -37,19 +34,13 @@ fn the_check_holds_a_document_to_the_runtimes_rules() {
         );
     };
     refused(|document| document.sampler.max_voices = 0, "voices");
-    refused(
-        |document| document.sampler.looping = true,
-        "only a MIDI file can loop",
-    );
+    refused(|document| document.sampler.looping = true, "only a MIDI file can loop");
     refused(|document| document.instruments.clear(), "instruments");
     refused(
         |document| document.instruments[0].regions[0].sample = 1,
         "unknown sample",
     );
-    refused(
-        |document| document.instruments[0].program = 128,
-        "instruments",
-    );
+    refused(|document| document.instruments[0].program = 128, "instruments");
     refused(
         |document| {
             let same = document.instruments[0].clone();
@@ -94,10 +85,7 @@ fn the_template_round_trips_as_the_runtimes_own_types() {
 #[test]
 fn the_forms_of_a_field_read_back_what_they_show() {
     assert_eq!(channels_text(1 << 9), "10");
-    assert_eq!(
-        channels_text(parse_channels("1, 10,16").unwrap()),
-        "1, 10, 16"
-    );
+    assert_eq!(channels_text(parse_channels("1, 10,16").unwrap()), "1, 10, 16");
     assert_eq!(parse_channels("").unwrap(), 0);
     assert!(parse_channels("17").unwrap_err().contains("'17'"));
     assert!(parse_channels("zero").is_err());
@@ -156,18 +144,8 @@ fn typing_in_a_field_edits_the_instrument_and_region_it_shows() {
     assert_eq!(loop_text(region.sample_options.loop_region), "0, 100");
     assert_eq!(region.key_group, 2);
 
-    assert!(
-        parse_edit("midi-keys", "wide", 0, 0)
-            .err()
-            .unwrap()
-            .contains("'wide'")
-    );
-    assert!(
-        parse_edit("midi-root", "many", 0, 0)
-            .err()
-            .unwrap()
-            .contains("'many'")
-    );
+    assert!(parse_edit("midi-keys", "wide", 0, 0).err().unwrap().contains("'wide'"));
+    assert!(parse_edit("midi-root", "many", 0, 0).err().unwrap().contains("'many'"));
     assert!(parse_edit("elsewhere", "1", 0, 0).unwrap().is_none());
     parse_edit("midi-file", "", 0, 0).unwrap().unwrap()(&mut document);
     assert_eq!(document.midi_file, None);

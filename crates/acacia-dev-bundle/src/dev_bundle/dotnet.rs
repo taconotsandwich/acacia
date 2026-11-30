@@ -28,11 +28,7 @@ fn copy_managed_editor_bundle(editor_dir: &Path, bundle_dir: &Path) -> Result<()
     Ok(())
 }
 
-pub(super) fn clean_dotnet(
-    root: &Path,
-    dotnet_config: &str,
-    artifacts: &[BundleArtifact],
-) -> Result<(), String> {
+pub(super) fn clean_dotnet(root: &Path, dotnet_config: &str, artifacts: &[BundleArtifact]) -> Result<(), String> {
     let mut projects = vec![
         "dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj",
         "dotnet/Acacia/Engine/Acacia.Engine.csproj",
@@ -64,8 +60,8 @@ pub(super) fn build_dotnet(
     managed_defines: &str,
     artifacts: &[BundleArtifact],
 ) -> Result<(), String> {
-    let build_engine = artifacts.contains(&BundleArtifact::ManagedEngine)
-        || artifacts.contains(&BundleArtifact::ManagedEditor);
+    let build_engine =
+        artifacts.contains(&BundleArtifact::ManagedEngine) || artifacts.contains(&BundleArtifact::ManagedEditor);
     let build_editor = artifacts.contains(&BundleArtifact::ManagedEditor);
     if !build_engine {
         return Ok(());
@@ -131,16 +127,15 @@ pub(super) fn copy_dotnet_bundle(
     dotnet_config: &str,
     artifacts: &[BundleArtifact],
 ) -> Result<(), String> {
-    let copy_engine = artifacts.contains(&BundleArtifact::ManagedEngine)
-        || artifacts.contains(&BundleArtifact::ManagedEditor);
+    let copy_engine =
+        artifacts.contains(&BundleArtifact::ManagedEngine) || artifacts.contains(&BundleArtifact::ManagedEditor);
     let copy_editor = artifacts.contains(&BundleArtifact::ManagedEditor);
     if !copy_engine {
         return Ok(());
     }
 
     remove_dir_if_exists(bundle_dir)?;
-    std::fs::create_dir_all(bundle_dir)
-        .map_err(|err| format!("create {}: {err}", bundle_dir.display()))?;
+    std::fs::create_dir_all(bundle_dir).map_err(|err| format!("create {}: {err}", bundle_dir.display()))?;
     let engine_dir = root
         .join("target/dotnet/bin/Acacia.Engine")
         .join(dotnet_config)

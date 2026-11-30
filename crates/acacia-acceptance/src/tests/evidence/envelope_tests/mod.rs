@@ -6,29 +6,25 @@ use std::{
 };
 
 use acacia_validation::{
-    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance,
-    RunProvenanceInput, ToolVersion,
+    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance, RunProvenanceInput,
+    ToolVersion,
 };
 
 use super::{
-    AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunSubject,
-    AutomatedScenarioEvidenceRecord, ScenarioArtifactSet,
+    AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunSubject, AutomatedScenarioEvidenceRecord,
+    ScenarioArtifactSet,
     outcome::{CompletedScenarioEvidence, ScenarioOutcomeEvidence},
     outcome_tests,
 };
 use crate::{
-    AcceptanceEnvironment, AutomationMode, ExecutionTarget, FixtureFileIdentity, FixtureIdentity,
-    FixtureSourceKind, GherkinScenarioId, InstalledAdapterReport, InstalledClockControl,
-    InstalledRandomnessControl, ScenarioAdapter, ScenarioReviewStatus,
-    fixture::fixture_content_digest, fixture_inventory_digest,
+    AcceptanceEnvironment, AutomationMode, ExecutionTarget, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind,
+    GherkinScenarioId, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapter,
+    ScenarioReviewStatus, fixture::fixture_content_digest, fixture_inventory_digest,
 };
 
 fn subject(target: ExecutionTarget) -> AutomatedRunSubject {
-    let fixture_digest = fixture_inventory_digest(&BTreeMap::from([(
-        "runtime-envelope-001".to_owned(),
-        fixture(),
-    )]))
-    .unwrap();
+    let fixture_digest =
+        fixture_inventory_digest(&BTreeMap::from([("runtime-envelope-001".to_owned(), fixture())])).unwrap();
     AutomatedRunSubject::new(
         target,
         EvidenceDigest::from_bytes(b"runner"),
@@ -87,14 +83,9 @@ fn report(target: ExecutionTarget, fixture_outcome: FixtureOutcome) -> Automated
     completed.capability_decision =
         crate::CapabilityExecutionDecision::for_test(authority.execution_id().clone(), Vec::new());
     completed.artifacts = ScenarioArtifactSet::default();
-    let outcome = ScenarioOutcomeEvidence::completed(
-        &authority,
-        CompletedScenarioEvidence::for_test(completed),
-    )
-    .unwrap();
-    let record =
-        AutomatedScenarioEvidenceRecord::from_runtime(&authority, Some(fixture()), outcome)
-            .unwrap();
+    let outcome =
+        ScenarioOutcomeEvidence::completed(&authority, CompletedScenarioEvidence::for_test(completed)).unwrap();
+    let record = AutomatedScenarioEvidenceRecord::from_runtime(&authority, Some(fixture()), outcome).unwrap();
     AutomatedEvidenceReport::new(
         target,
         EvidenceDigest::from_bytes(b"acceptance test catalog"),
@@ -122,21 +113,14 @@ fn envelope_for(
     let subject = subject(target);
     let payload = AutomatedEvidenceEnvelope::canonical_payload_digest(&report, &subject).unwrap();
     let provenance = RunProvenance::new(RunProvenanceInput {
-        repository: RepositoryState::new(
-            GitCommit::parse(subject.repository_revision()).unwrap(),
-            false,
-        ),
+        repository: RepositoryState::new(GitCommit::parse(subject.repository_revision()).unwrap(), false),
         catalog_digest: EvidenceDigest::from_bytes(b"acceptance test catalog"),
         host_triple: "test-host".to_owned(),
         tool_versions: vec![ToolVersion::new("acacia-acceptance", "test").unwrap()],
         features: Vec::new(),
         seed: None,
         fixture_digests: vec![
-            NamedDigest::new(
-                "fixture-inventory",
-                subject.fixture_inventory_digest().clone(),
-            )
-            .unwrap(),
+            NamedDigest::new("fixture-inventory", subject.fixture_inventory_digest().clone()).unwrap(),
         ],
         log_digests: vec![NamedDigest::new("acceptance-report", payload.clone()).unwrap()],
     })
@@ -191,10 +175,7 @@ fn canonical_dev_fixtures_are_exact_deterministic_codec_output() {
         assert_eq!(parsed, first);
         assert_eq!(parsed.encode(), fixture_bytes);
         assert_eq!(parsed.target(), target);
-        assert_eq!(
-            parsed.is_success(),
-            fixture_outcome == FixtureOutcome::Passed
-        );
+        assert_eq!(parsed.is_success(), fixture_outcome == FixtureOutcome::Passed);
         assert!(
             parsed
                 .marker()
@@ -228,11 +209,7 @@ fn final_marker_binds_the_exact_canonical_document() {
 
     assert_ne!(first.binding_digest(), second.binding_digest());
     assert_ne!(first.marker(), second.marker());
-    assert!(
-        first
-            .marker()
-            .ends_with(&format!("binding={}", first.binding_digest()))
-    );
+    assert!(first.marker().ends_with(&format!("binding={}", first.binding_digest())));
     assert!(
         second
             .marker()
@@ -254,13 +231,7 @@ fn qualification_view_borrows_the_exact_document_and_semantic_evidence() {
             .bytes,
         b"[project]\nname = \"envelope-tests\"\n"
     );
-    assert_eq!(
-        view.evidence.scenarios[0]
-            .execution
-            .validated_observations
-            .len(),
-        1
-    );
+    assert_eq!(view.evidence.scenarios[0].execution.validated_observations.len(), 1);
 }
 
 #[test]
@@ -269,14 +240,8 @@ fn automated_envelope_rejects_same_payload_transplanted_to_another_run() {
     let (second, _) = envelope("run-two");
     let first = String::from_utf8(first.encode()).unwrap();
     let second = String::from_utf8(second.encode()).unwrap();
-    let first_run = first
-        .lines()
-        .find(|line| line.contains("\"record\":\"run\""))
-        .unwrap();
-    let second_run = second
-        .lines()
-        .find(|line| line.contains("\"record\":\"run\""))
-        .unwrap();
+    let first_run = first.lines().find(|line| line.contains("\"record\":\"run\"")).unwrap();
+    let second_run = second.lines().find(|line| line.contains("\"record\":\"run\"")).unwrap();
     let replay = first.replacen(first_run, second_run, 1);
 
     let error = AutomatedEvidenceEnvelope::parse(replay.as_bytes())
@@ -300,11 +265,7 @@ fn automated_envelope_rejects_subject_scenario_and_numeric_tampering() {
             .contains("subject digest")
     );
 
-    let changed_scenario = encoded.replacen(
-        "Canonical automated envelope",
-        "Forged automated envelope",
-        1,
-    );
+    let changed_scenario = encoded.replacen("Canonical automated envelope", "Forged automated envelope", 1);
     assert!(
         AutomatedEvidenceEnvelope::parse(changed_scenario.as_bytes())
             .unwrap_err()
@@ -319,11 +280,7 @@ fn automated_envelope_rejects_subject_scenario_and_numeric_tampering() {
 fn automated_envelope_rejects_unknown_fields_and_noncanonical_line_endings() {
     let (envelope, _) = envelope("run-one");
     let encoded = String::from_utf8(envelope.encode()).unwrap();
-    let unknown = encoded.replacen(
-        "\"record\":\"schema\"",
-        "\"record\":\"schema\",\"extra\":true",
-        1,
-    );
+    let unknown = encoded.replacen("\"record\":\"schema\"", "\"record\":\"schema\",\"extra\":true", 1);
 
     assert!(AutomatedEvidenceEnvelope::parse(unknown.as_bytes()).is_err());
     assert!(AutomatedEvidenceEnvelope::parse(encoded.replace('\n', "\r\n").as_bytes()).is_err());

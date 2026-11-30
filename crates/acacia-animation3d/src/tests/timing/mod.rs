@@ -99,27 +99,18 @@ fn scene(mode: AnimationUpdateMode) -> (App, Entity) {
 /// Play `state` of the entity's playback channel `channel`, blending for `fade`
 /// seconds.
 fn play_channel_state(app: &mut App, entity: Entity, channel: u32, state: u16, fade: f32) {
-    app.world
-        .get_component_mut::<Animator3D>(entity)
-        .unwrap()
-        .play_state(
-            StateTarget { channel, state },
-            PlayStateOptions {
-                fade,
-                ..PlayStateOptions::default()
-            },
-        );
+    app.world.get_component_mut::<Animator3D>(entity).unwrap().play_state(
+        StateTarget { channel, state },
+        PlayStateOptions {
+            fade,
+            ..PlayStateOptions::default()
+        },
+    );
 }
 
 /// Keep the entity's playback channel `channel` on its first state, whose clock
 /// keeps running, and follow it with `state` as `options` say.
-fn follow_first_state(
-    app: &mut App,
-    entity: Entity,
-    channel: u32,
-    state: u16,
-    options: FollowOnOptions,
-) {
+fn follow_first_state(app: &mut App, entity: Entity, channel: u32, state: u16, options: FollowOnOptions) {
     let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
     let first = animator.play_state(
         StateTarget { channel, state: 0 },
@@ -192,26 +183,13 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
         translations,
         rotations,
     });
-    clip.tracks
-        .resident_mut()
-        .unwrap()
-        .morphs
-        .push(crate::MorphTrack {
-            target_name: "shape".into(),
-            weights: AnimationCurve::new(
-                vec![
-                    Keyframe {
-                        time: 0.0,
-                        value: 0.0,
-                    },
-                    Keyframe {
-                        time: 1.0,
-                        value: 1.0,
-                    },
-                ],
-                InterpolationMode::Linear,
-            ),
-        });
+    clip.tracks.resident_mut().unwrap().morphs.push(crate::MorphTrack {
+        target_name: "shape".into(),
+        weights: AnimationCurve::new(
+            vec![Keyframe { time: 0.0, value: 0.0 }, Keyframe { time: 1.0, value: 1.0 }],
+            InterpolationMode::Linear,
+        ),
+    });
     clip.tags.push(AnimationTag {
         name: "active".into(),
         start_time: 0.15,
@@ -248,20 +226,13 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
     app.world.insert(entity, animator);
     app.world.insert(entity, PoseOutput::new(1));
     app.world.insert(entity, MorphWeights::new());
-    app.world.insert(
-        entity,
-        SkinningData {
-            matrices: Vec::new(),
-        },
-    );
+    app.world.insert(entity, SkinningData { matrices: Vec::new() });
     app.world.insert(entity, LocalTransform3D::default());
     (app, entity)
 }
 
 fn tick(app: &mut App, dt: f32, execution: FrameExecution) {
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(dt);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(dt);
     app.schedule.run_frame(&mut app.world, execution);
 }
 
@@ -280,12 +251,7 @@ fn finish_loads(app: &App) {
 }
 
 fn cursor(app: &App, entity: Entity) -> f32 {
-    let state = &app
-        .world
-        .get::<Animator3D>(entity)
-        .unwrap()
-        .graph_instance
-        .state;
+    let state = &app.world.get::<Animator3D>(entity).unwrap().graph_instance.state;
     f32::from_le_bytes(state[..4].try_into().unwrap())
 }
 
@@ -299,33 +265,15 @@ fn headless_update_advances_pose_tags_and_root_motion() {
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     close(cursor(&app, entity), 0.25);
     close(
-        app.world
-            .get::<PoseOutput>(entity)
-            .unwrap()
-            .local_transforms[0]
+        app.world.get::<PoseOutput>(entity).unwrap().local_transforms[0]
             .translation
             .x,
         0.25,
     );
-    close(
-        app.world
-            .get::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
-        0.25,
-    );
-    assert!(
-        app.world
-            .get::<Animator3D>(entity)
-            .unwrap()
-            .is_tag_active("active")
-    );
+    close(app.world.get::<LocalTransform3D>(entity).unwrap().position.x, 0.25);
+    assert!(app.world.get::<Animator3D>(entity).unwrap().is_tag_active("active"));
     app.world.swap_events();
-    assert_eq!(
-        app.world.read_events::<AnimationTagEvent>().unwrap().len(),
-        1
-    );
+    assert_eq!(app.world.read_events::<AnimationTagEvent>().unwrap().len(), 1);
 }
 
 #[test]
@@ -341,32 +289,12 @@ fn repeated_redraws_do_not_advance_or_reapply_simulation() {
         .clone();
     app.world.swap_events();
     for _ in 0..5 {
-        app.schedule
-            .run_frame(&mut app.world, FrameExecution::RenderOnly);
+        app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
     }
-    assert_eq!(
-        app.world
-            .get::<Animator3D>(entity)
-            .unwrap()
-            .graph_instance
-            .state,
-        state
-    );
-    close(
-        app.world
-            .get::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
-        0.25,
-    );
+    assert_eq!(app.world.get::<Animator3D>(entity).unwrap().graph_instance.state, state);
+    close(app.world.get::<LocalTransform3D>(entity).unwrap().position.x, 0.25);
     app.world.swap_events();
-    assert!(
-        app.world
-            .read_events::<AnimationTagEvent>()
-            .unwrap()
-            .is_empty()
-    );
+    assert!(app.world.read_events::<AnimationTagEvent>().unwrap().is_empty());
 }
 
 #[test]
@@ -374,31 +302,18 @@ fn fixed_clock_runs_exact_ticks_and_interpolates_without_mutating_pose() {
     let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     close(cursor(&app, entity), 0.2);
-    close(
-        app.world
-            .get::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
-        0.2,
-    );
+    close(app.world.get::<LocalTransform3D>(entity).unwrap().position.x, 0.2);
     let mut collect = collect_animation_controller_outputs.into_system();
     collect.initialize(&mut app.world);
     collect.run(&mut app.world);
     close(
-        app.world
-            .resource::<AnimationControllerOutputCache>()
-            .controllers[&entity]
-            .pose[0]
+        app.world.resource::<AnimationControllerOutputCache>().controllers[&entity].pose[0]
             .translation
             .x,
         0.15,
     );
     close(
-        app.world
-            .get::<PoseOutput>(entity)
-            .unwrap()
-            .local_transforms[0]
+        app.world.get::<PoseOutput>(entity).unwrap().local_transforms[0]
             .translation
             .x,
         0.2,
@@ -408,10 +323,7 @@ fn fixed_clock_runs_exact_ticks_and_interpolates_without_mutating_pose() {
     close(cursor(&app, entity), 0.2);
     collect.run(&mut app.world);
     close(
-        app.world
-            .resource::<AnimationControllerOutputCache>()
-            .controllers[&entity]
-            .pose[0]
+        app.world.resource::<AnimationControllerOutputCache>().controllers[&entity].pose[0]
             .translation
             .x,
         0.175,
@@ -428,30 +340,18 @@ fn mixed_clock_cache_entries_survive_both_schedules() {
     app.world.insert(frame_entity, skeleton);
     app.world.insert(frame_entity, frame_animator);
     app.world.insert(frame_entity, PoseOutput::new(1));
-    app.world.insert(
-        frame_entity,
-        SkinningData {
-            matrices: Vec::new(),
-        },
-    );
+    app.world.insert(frame_entity, SkinningData { matrices: Vec::new() });
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     close(cursor(&app, fixed_entity), 0.2);
     close(cursor(&app, frame_entity), 0.25);
-    assert_eq!(
-        app.world
-            .resource::<AnimationEvaluationCache>()
-            .entries
-            .len(),
-        2
-    );
+    assert_eq!(app.world.resource::<AnimationEvaluationCache>().entries.len(), 2);
 }
 
 #[test]
 fn update_mode_round_trips_and_rejects_unknown_values() {
     for mode in [AnimationUpdateMode::Frame, AnimationUpdateMode::Fixed] {
         assert_eq!(
-            AnimationUpdateMode::decode_field("Animator3D", "UpdateMode", &mode.encode_field())
-                .unwrap(),
+            AnimationUpdateMode::decode_field("Animator3D", "UpdateMode", &mode.encode_field()).unwrap(),
             mode
         );
     }
@@ -467,10 +367,7 @@ fn update_mode_round_trips_and_rejects_unknown_values() {
 
 #[test]
 fn lod_mode_round_trips_and_rejects_unknown_values() {
-    for (mode, name) in [
-        (AnimationLodMode::View, "View"),
-        (AnimationLodMode::Manual, "Manual"),
-    ] {
+    for (mode, name) in [(AnimationLodMode::View, "View"), (AnimationLodMode::Manual, "Manual")] {
         let encoded = mode.encode_field();
         assert_eq!(encoded, acacia_binary::Value::String(name.into()));
         assert_eq!(
@@ -506,22 +403,14 @@ fn repeated_runtime_plugin_registration_does_not_duplicate_ticks() {
     app.add_plugin(AnimationRuntimePlugin);
     tick(&mut app, 0.25, FrameExecution::UpdateOnly);
     close(cursor(&app, entity), 0.25);
-    close(
-        app.world
-            .get::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
-        0.25,
-    );
+    close(app.world.get::<LocalTransform3D>(entity).unwrap().position.x, 0.25);
 }
 
 #[test]
 fn runtime_plugin_can_evaluate_a_tool_app_without_a_host_clock() {
     let mut app = App::new();
     app.add_plugin(AnimationRuntimePlugin);
-    app.schedule
-        .run_frame(&mut app.world, FrameExecution::UpdateOnly);
+    app.schedule.run_frame(&mut app.world, FrameExecution::UpdateOnly);
     close(app.world.resource::<Time>().delta_secs(), 0.0);
 }
 
@@ -558,10 +447,7 @@ fn fixed_animator_presents_rest_pose_before_the_first_tick() {
     skeleton.rest_pose[0].translation = Vec3::Y;
     let skeleton_handle = loaded(skeleton);
     let skeleton_id = skeleton_handle.id();
-    app.world
-        .get_component_mut::<SkeletonRef>(entity)
-        .unwrap()
-        .skeleton = skeleton_handle;
+    app.world.get_component_mut::<SkeletonRef>(entity).unwrap().skeleton = skeleton_handle;
     let mut graph = app
         .world
         .get::<Animator3D>(entity)
@@ -587,11 +473,7 @@ fn fixed_animator_presents_rest_pose_before_the_first_tick() {
             .is_empty()
     );
     assert_eq!(
-        app.world
-            .resource::<AnimationControllerOutputCache>()
-            .controllers[&entity]
-            .pose[0]
-            .translation,
+        app.world.resource::<AnimationControllerOutputCache>().controllers[&entity].pose[0].translation,
         Vec3::Y
     );
 }

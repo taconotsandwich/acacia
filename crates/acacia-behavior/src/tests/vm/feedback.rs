@@ -1,6 +1,6 @@
 use crate::{
-    BehaviorClock, BehaviorGraph, BehaviorOutcome, ExecutionId, ExitCause, FEEDBACK_CAPACITY,
-    FeedbackRejected, LayerStatus, LeafResult, PausePolicy, VmFeedback, VmYield,
+    BehaviorClock, BehaviorGraph, BehaviorOutcome, ExecutionId, ExitCause, FEEDBACK_CAPACITY, FeedbackRejected,
+    LayerStatus, LeafResult, PausePolicy, VmFeedback, VmYield,
 };
 
 use super::driver::{Driver, delayed_graph, sequence_graph};
@@ -21,21 +21,12 @@ fn running() -> (Driver, ExecutionId) {
 #[test]
 fn outcomes_arrive_in_order_before_the_next_evaluation() {
     let (mut driver, first) = running();
-    driver
-        .vm
-        .post_feedback(first, outcome(1))
-        .expect("first queued");
-    driver
-        .vm
-        .post_feedback(first, outcome(2))
-        .expect("second queued");
+    driver.vm.post_feedback(first, outcome(1)).expect("first queued");
+    driver.vm.post_feedback(first, outcome(2)).expect("second queued");
     assert!(driver.trace.is_empty(), "posting must not run the graph");
 
     driver.tick();
-    assert_eq!(
-        driver.take_trace(),
-        ["feedback:1", "feedback:2", "task:First"]
-    );
+    assert_eq!(driver.take_trace(), ["feedback:1", "feedback:2", "task:First"]);
 
     driver.tick();
     assert_eq!(driver.take_trace(), ["task:First"], "delivered only once");
@@ -95,29 +86,19 @@ fn outcomes_for_ended_or_unknown_activations_are_refused() {
     let (mut driver, first) = running();
     let stale = Err(FeedbackRejected::Stale);
     assert_eq!(
-        driver
-            .vm
-            .post_feedback(ExecutionId::from_bits(9999), outcome(1)),
+        driver.vm.post_feedback(ExecutionId::from_bits(9999), outcome(1)),
         stale,
         "never issued"
     );
 
     driver.succeeding_tasks = vec!["First"];
     driver.tick();
-    assert_eq!(
-        driver.vm.post_feedback(first, outcome(1)),
-        stale,
-        "completed"
-    );
+    assert_eq!(driver.vm.post_feedback(first, outcome(1)), stale, "completed");
     let second = driver.execution_of("Second");
     assert_eq!(driver.vm.post_feedback(second, outcome(1)), Ok(()));
 
     driver.reset();
-    assert_eq!(
-        driver.vm.post_feedback(second, outcome(1)),
-        stale,
-        "restarted"
-    );
+    assert_eq!(driver.vm.post_feedback(second, outcome(1)), stale, "restarted");
 
     driver.succeeding_tasks.clear();
     driver.tick();
@@ -126,20 +107,12 @@ fn outcomes_for_ended_or_unknown_activations_are_refused() {
     let replacement = BehaviorGraph::from_runtime_bytes(&sequence_graph()).expect("replacement");
     let swap = driver.vm.begin_swap(replacement, false).expect("swap");
     driver.pump(swap);
-    assert_eq!(
-        driver.vm.post_feedback(restarted, outcome(1)),
-        stale,
-        "replaced"
-    );
+    assert_eq!(driver.vm.post_feedback(restarted, outcome(1)), stale, "replaced");
 
     driver.tick();
     let replaced = driver.execution_of("First");
     driver.stop(ExitCause::Cancelled);
-    assert_eq!(
-        driver.vm.post_feedback(replaced, outcome(1)),
-        stale,
-        "stopped"
-    );
+    assert_eq!(driver.vm.post_feedback(replaced, outcome(1)), stale, "stopped");
 }
 
 #[test]
@@ -158,15 +131,9 @@ fn an_outcome_is_dropped_when_its_activation_ends_before_delivery() {
 fn the_queue_refuses_outcomes_past_its_capacity_until_it_drains() {
     let (mut driver, first) = running();
     for value in 0..FEEDBACK_CAPACITY as u64 {
-        driver
-            .vm
-            .post_feedback(first, outcome(value))
-            .expect("within capacity");
+        driver.vm.post_feedback(first, outcome(value)).expect("within capacity");
     }
-    assert_eq!(
-        driver.vm.post_feedback(first, outcome(99)),
-        Err(FeedbackRejected::Full)
-    );
+    assert_eq!(driver.vm.post_feedback(first, outcome(99)), Err(FeedbackRejected::Full));
 
     driver.tick();
     let trace = driver.take_trace();
@@ -243,10 +210,7 @@ fn releasing_the_owner_during_delivery_still_ends_every_activation_once() {
     assert_eq!(exits.len(), 1);
     assert_eq!(exits[0].execution, first);
     assert_eq!(exits[0].cause, ExitCause::OwnerLost);
-    assert_eq!(
-        driver.vm.post_feedback(first, outcome(3)),
-        Err(FeedbackRejected::Stale)
-    );
+    assert_eq!(driver.vm.post_feedback(first, outcome(3)), Err(FeedbackRejected::Stale));
 }
 
 #[test]
@@ -264,10 +228,7 @@ fn a_state_activation_accepts_outcomes_until_it_ends() {
     driver.tick();
     assert_eq!(driver.take_trace(), ["state:1"]);
 
-    assert_eq!(
-        driver.vm.post_feedback(wait, outcome(2)),
-        Err(FeedbackRejected::Stale)
-    );
+    assert_eq!(driver.vm.post_feedback(wait, outcome(2)), Err(FeedbackRejected::Stale));
     let next = *driver.states.last().expect("entered the next state");
     assert_ne!(next, wait);
     assert_eq!(driver.vm.post_feedback(next, outcome(2)), Ok(()));

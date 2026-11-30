@@ -31,10 +31,7 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
         Ok(self.input_pins_with(schema.as_ref().map_or(&[], |schema| schema.descriptors())))
     }
 
-    pub(super) fn input_pins_with(
-        &self,
-        parameters: &[acacia_audio_effects::DspParam],
-    ) -> Vec<GraphNodePin> {
+    pub(super) fn input_pins_with(&self, parameters: &[acacia_audio_effects::DspParam]) -> Vec<GraphNodePin> {
         use GraphSignal::{Audio, Boolean, Float, Trigger};
         match self {
             Self::Input { .. } | Self::Constant { .. } | Self::OnStart => Vec::new(),
@@ -54,44 +51,18 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
                 pin("density", Float, false),
             ],
             Self::Effect { channels, .. } => {
-                let mut pins = vec![pin(
-                    "audio",
-                    Audio {
-                        channels: *channels,
-                    },
-                    true,
-                )];
-                pins.extend(
-                    parameters
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(index, parameter)| {
-                            parameter_signal(&parameter.kind)
-                                .map(|signal| pin(format!("param_{index}"), signal, false))
-                        }),
-                );
+                let mut pins = vec![pin("audio", Audio { channels: *channels }, true)];
+                pins.extend(parameters.iter().enumerate().filter_map(|(index, parameter)| {
+                    parameter_signal(&parameter.kind).map(|signal| pin(format!("param_{index}"), signal, false))
+                }));
                 pins
             }
             Self::Gain { channels, .. } => vec![
-                pin(
-                    "audio",
-                    Audio {
-                        channels: *channels,
-                    },
-                    true,
-                ),
+                pin("audio", Audio { channels: *channels }, true),
                 pin("gain", Float, false),
             ],
             Self::Mix { channels, inputs } => (0..*inputs)
-                .map(|i| {
-                    pin(
-                        format!("in_{i}"),
-                        Audio {
-                            channels: *channels,
-                        },
-                        true,
-                    )
-                })
+                .map(|i| pin(format!("in_{i}"), Audio { channels: *channels }, true))
                 .collect(),
             Self::Math { .. } | Self::Greater => vec![pin("a", Float, true), pin("b", Float, true)],
             Self::Select { signal } => vec![
@@ -103,14 +74,9 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
             Self::Interval { .. } => {
                 vec![pin("enabled", Boolean, false), pin("reset", Trigger, false)]
             }
-            Self::TriggerMerge { inputs } => (0..*inputs)
-                .map(|i| pin(format!("in_{i}"), Trigger, true))
-                .collect(),
+            Self::TriggerMerge { inputs } => (0..*inputs).map(|i| pin(format!("in_{i}"), Trigger, true)).collect(),
             Self::TriggerGate => vec![pin("trigger", Trigger, true), pin("enabled", Boolean, true)],
-            Self::SampleHold { initial } => vec![
-                pin("value", initial.signal(), true),
-                pin("trigger", Trigger, true),
-            ],
+            Self::SampleHold { initial } => vec![pin("value", initial.signal(), true), pin("trigger", Trigger, true)],
             Self::Wind { .. } => {
                 vec![pin("speed", Float, false), pin("intensity", Float, false)]
             }
@@ -129,33 +95,18 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
             Self::Constant { value } | Self::SampleHold { initial: value } => {
                 vec![pin("out", value.signal(), false)]
             }
-            Self::Oscillator { .. } => vec![
-                pin("audio", Audio { channels: 1 }, false),
-                pin("value", Float, false),
-            ],
+            Self::Oscillator { .. } => vec![pin("audio", Audio { channels: 1 }, false), pin("value", Float, false)],
             Self::Clip { channels, .. } => vec![
-                pin(
-                    "audio",
-                    Audio {
-                        channels: *channels,
-                    },
-                    false,
-                ),
+                pin("audio", Audio { channels: *channels }, false),
                 pin("finished", Trigger, false),
             ],
             Self::Granular { .. } => vec![
                 pin("audio", Audio { channels: 2 }, false),
                 pin("finished", Trigger, false),
             ],
-            Self::Effect { channels, .. }
-            | Self::Gain { channels, .. }
-            | Self::Mix { channels, .. } => vec![pin(
-                "audio",
-                Audio {
-                    channels: *channels,
-                },
-                false,
-            )],
+            Self::Effect { channels, .. } | Self::Gain { channels, .. } | Self::Mix { channels, .. } => {
+                vec![pin("audio", Audio { channels: *channels }, false)]
+            }
             Self::Wind { .. } => vec![pin("audio", Audio { channels: 1 }, false)],
             Self::Modal { .. } => vec![
                 pin("audio", Audio { channels: 1 }, false),
@@ -163,10 +114,9 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
             ],
             Self::Math { .. } => vec![pin("out", Float, false)],
             Self::Greater => vec![pin("out", Boolean, false)],
-            Self::OnStart
-            | Self::Interval { .. }
-            | Self::TriggerMerge { .. }
-            | Self::TriggerGate => vec![pin("out", Trigger, false)],
+            Self::OnStart | Self::Interval { .. } | Self::TriggerMerge { .. } | Self::TriggerGate => {
+                vec![pin("out", Trigger, false)]
+            }
         }
     }
 }

@@ -28,10 +28,7 @@ impl ThreadOwner {
     ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), String> {
         Self::spawn_event_service(
             name,
-            move || {
-                initialize()
-                    .map(|(value, resources)| (value, resources, crossbeam_channel::never::<()>()))
-            },
+            move || initialize().map(|(value, resources)| (value, resources, crossbeam_channel::never::<()>())),
             handle,
             |_, _: Option<()>| None,
             std::convert::identity::<String>,

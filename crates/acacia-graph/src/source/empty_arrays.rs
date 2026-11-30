@@ -21,20 +21,12 @@ impl GraphSourceDocument {
                 remove_empty_array(self.syntax.as_table(), key, &mut edit);
             }
         }
-        if let Some(nodes) = self
-            .syntax
-            .get("nodes")
-            .and_then(|item| item.as_array_of_tables())
-        {
+        if let Some(nodes) = self.syntax.get("nodes").and_then(|item| item.as_array_of_tables()) {
             for node in nodes {
                 let Some(id) = node.get("id").and_then(|item| item.as_str()) else {
                     continue;
                 };
-                let Some(candidate) = candidate
-                    .nodes
-                    .iter()
-                    .find(|candidate| candidate.id.to_string() == id)
-                else {
+                let Some(candidate) = candidate.nodes.iter().find(|candidate| candidate.id.to_string() == id) else {
                     continue;
                 };
                 if !candidate.ports.is_empty() {
@@ -57,9 +49,7 @@ fn remove_empty_array(table: &Table, key: &str, edit: &mut GraphSourceEdit<'_>) 
     if !array.is_empty() {
         return;
     }
-    if let (Some(key_span), Some(value_span)) =
-        (table.key(key).and_then(|key| key.span()), array.span())
-    {
+    if let (Some(key_span), Some(value_span)) = (table.key(key).and_then(|key| key.span()), array.span()) {
         edit.splice(key_span.start..value_span.end, Vec::new());
     }
 }

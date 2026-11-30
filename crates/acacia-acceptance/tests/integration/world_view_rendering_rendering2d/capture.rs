@@ -44,10 +44,7 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
     let mut node = node_2d(Uuid::new_v4(), [0.0, 0.0]);
     let sprite_id = AssetId::new();
     let mut fields = acacia_binary::Table::new();
-    fields.insert(
-        "Sprite".into(),
-        acacia_binary::Value::String(sprite_id.to_string()),
-    );
+    fields.insert("Sprite".into(), acacia_binary::Value::String(sprite_id.to_string()));
     node.components
         .insert("SpriteRenderer".into(), acacia_binary::Value::Table(fields));
     let world = test_world(vec![node]);
@@ -61,10 +58,7 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
             acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
-    assert!(
-        error.contains("unresolved runtime asset dependencies"),
-        "{error}"
-    );
+    assert!(error.contains("unresolved runtime asset dependencies"), "{error}");
     assert!(error.contains("sprites=1"), "{error}");
     assert!(error.contains("failed=1"), "{error}");
     assert_eq!(renderer.completed_readbacks, 0);
@@ -72,10 +66,7 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
 
     // A viewport without a loader must report the same authored dependency as
     // missing instead of treating the absence of load-state entries as ready.
-    renderer
-        .app
-        .world
-        .remove_resource::<acacia_loader::AssetServer>();
+    renderer.app.world.remove_resource::<acacia_loader::AssetServer>();
     renderer.reload_world(&world).unwrap();
     let error = renderer
         .capture_frame(

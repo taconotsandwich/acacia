@@ -107,10 +107,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "gradle-project.projection",
                     "the required settings, manifest entries, sources, and assets",
                 ),
-                text(
-                    "runtime-library.machine",
-                    "AArch64 in arm64-v8a/libacacia_runtime.so",
-                ),
+                text("runtime-library.machine", "AArch64 in arm64-v8a/libacacia_runtime.so"),
                 text(
                     "runtime-library.provenance",
                     "the independently inspected retained producer artifact",
@@ -185,10 +182,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 pixels("readback.width", 8),
                 pixels("readback.height", 6),
-                text(
-                    "readback.row-layout",
-                    "tight rows and 256-byte-aligned padded rows",
-                ),
+                text("readback.row-layout", "tight rows and 256-byte-aligned padded rows"),
                 text(
                     "readback.active-pixels",
                     "every RGBA8 pixel equals the independent CPU quadrant reference",
@@ -217,16 +211,10 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             ],
             observations: &[
                 text("released-handle.state", "invalid"),
-                text(
-                    "replacement-handle.identity",
-                    "distinct from the released handle",
-                ),
+                text("replacement-handle.identity", "distinct from the released handle"),
                 pixels("replacement.width", 7),
                 pixels("replacement.height", 2),
-                text(
-                    "replacement.active-pixels",
-                    "exactly 7 by 2 blue RGBA8 pixels",
-                ),
+                text("replacement.active-pixels", "exactly 7 by 2 blue RGBA8 pixels"),
                 count("replacement.old-row-count", 0),
                 count("replacement.red-pixel-count", 0),
                 count("replacement.tight-tail-byte-count", 0),
@@ -255,14 +243,8 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "lockfile.projection",
                     "the canonical lockfile with exact reviewed source identities, versions, tags, commits, and dependency edges",
                 ),
-                text(
-                    "owned-cache.projection",
-                    "the reviewed files and commit identity",
-                ),
-                text(
-                    "readonly-checkout.projection",
-                    "the reviewed files and commit identity",
-                ),
+                text("owned-cache.projection", "the reviewed files and commit identity"),
+                text("readonly-checkout.projection", "the reviewed files and commit identity"),
             ],
             controls: &[],
         }),

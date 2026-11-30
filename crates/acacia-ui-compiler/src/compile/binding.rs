@@ -2,9 +2,9 @@
 
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiPropertyId, UiSelectionMode};
 use acacia_ui_core::compiled::{
-    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface,
-    CompiledItemBinding, CompiledItemSource, CompiledNodeId, INDEX_REFERENCE, ITEM_REFERENCE,
-    KEY_REFERENCE, binding_selection_mode, bound_property,
+    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, CompiledItemBinding,
+    CompiledItemSource, CompiledNodeId, INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE, binding_selection_mode,
+    bound_property,
 };
 
 use crate::compile::{DocumentBuilder, is_authoring_identity};
@@ -36,17 +36,11 @@ impl DocumentBuilder<'_> {
             .iter()
             .find(|(name, _)| name == "type")
             .map(|(_, value)| self.substitute(value, range));
-        let multiple = element
-            .attribute("multiple")
-            .map(|value| self.substitute(value, range));
+        let multiple = element.attribute("multiple").map(|value| self.substitute(value, range));
         let surface = CompiledBindingSurface {
             input_type: input_type.as_deref(),
             tag: &element.tag,
-            selection_mode: UiSelectionMode::for_element(
-                &element.tag,
-                declared_mode.as_deref(),
-                multiple.as_deref(),
-            ),
+            selection_mode: UiSelectionMode::for_element(&element.tag, declared_mode.as_deref(), multiple.as_deref()),
         };
         let mut declared: Vec<UiPropertyId> = Vec::new();
         for (name, value) in &element.attributes {
@@ -98,9 +92,7 @@ impl DocumentBuilder<'_> {
                 continue;
             };
             match self.template {
-                Some(template) => {
-                    self.record_item_binding(template, id, target, name, &value, kind, range)
-                }
+                Some(template) => self.record_item_binding(template, id, target, name, &value, kind, range),
                 None => self.record_slot_binding(id, target, name, &value, kind, range),
             }
         }
@@ -214,9 +206,7 @@ impl DocumentBuilder<'_> {
                 );
                 return None;
             }
-            return self
-                .item_field(field, kind, range)
-                .map(CompiledItemSource::Field);
+            return self.item_field(field, kind, range).map(CompiledItemSource::Field);
         }
         let kind = if value.starts_with('$') {
             UiCompileErrorKind::UnknownItemReference {
@@ -239,12 +229,7 @@ impl DocumentBuilder<'_> {
     /// one write, so a second element has to agree with the first about what
     /// the name carries. Two names that derive one identity would merge into
     /// a slot neither author wrote, so the document is rejected instead.
-    fn binding_slot(
-        &mut self,
-        name: &str,
-        kind: CompiledBindingKind,
-        range: UiSourceRange,
-    ) -> Option<u32> {
+    fn binding_slot(&mut self, name: &str, kind: CompiledBindingKind, range: UiSourceRange) -> Option<u32> {
         let id = UiBindingId::from_name(name);
         let interned = self.strings.intern(name);
         let known = self

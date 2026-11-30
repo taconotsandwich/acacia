@@ -49,14 +49,9 @@ pub extern "C" fn acacia_audio_voice_get_mix_matrix_info(
         return report("present", ArgError::Null { len: None });
     }
     let result = read_resource::<AudioState, _>(|audio| {
-        audio.voice_mix_matrix(VoiceId(voice)).map(|matrix| {
-            matrix.map(|matrix| {
-                (
-                    matrix.input_channels() as u16,
-                    matrix.output_channels() as u16,
-                )
-            })
-        })
+        audio
+            .voice_mix_matrix(VoiceId(voice))
+            .map(|matrix| matrix.map(|matrix| (matrix.input_channels() as u16, matrix.output_channels() as u16)))
     })
     .and_then(|result| result.map_err(status_from_audio_error));
     match result {
@@ -95,9 +90,7 @@ pub unsafe extern "C" fn acacia_audio_voice_get_mix_matrix_gains(
             .map_err(status_from_audio_error)?
             .ok_or_else(|| invalid("voice uses default mixing"))?;
         if slots.len() != matrix.gains().len() {
-            return Err(invalid(
-                "voice matrix dimensions changed or gain capacity is incorrect",
-            ));
+            return Err(invalid("voice matrix dimensions changed or gain capacity is incorrect"));
         }
         let _ = abi::copy_exact(slots, matrix.gains());
         Ok(())

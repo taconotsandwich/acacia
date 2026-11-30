@@ -45,14 +45,10 @@ impl PlaneCopyLayout {
                 "coded extent must be non-zero".to_owned(),
             ));
         }
-        if visible_extent.width > image_extent.width || visible_extent.height > image_extent.height
-        {
+        if visible_extent.width > image_extent.width || visible_extent.height > image_extent.height {
             return Err(SessionError::InvalidSubmission(format!(
                 "coded extent {}x{} exceeds readback image {}x{}",
-                visible_extent.width,
-                visible_extent.height,
-                image_extent.width,
-                image_extent.height
+                visible_extent.width, visible_extent.height, image_extent.width, image_extent.height
             )));
         }
         let image_width = usize::try_from(image_extent.width).map_err(|_| overflow())?;
@@ -72,14 +68,10 @@ impl PlaneCopyLayout {
         let (v_offset, byte_len) = match format {
             vk::Format::G8_B8_R8_3PLANE_420_UNORM => {
                 let v_offset = align_up(
-                    u_offset
-                        .checked_add(image_chroma_samples)
-                        .ok_or_else(overflow)?,
+                    u_offset.checked_add(image_chroma_samples).ok_or_else(overflow)?,
                     alignment,
                 )?;
-                let byte_len = v_offset
-                    .checked_add(image_chroma_samples)
-                    .ok_or_else(overflow)?;
+                let byte_len = v_offset.checked_add(image_chroma_samples).ok_or_else(overflow)?;
                 (Some(v_offset), byte_len)
             }
             vk::Format::G8_B8R8_2PLANE_420_UNORM => {
@@ -146,19 +138,11 @@ impl PlaneCopyLayout {
     }
 
     pub(super) fn unpack(&self, bytes: &[u8]) -> Result<DecodedPlanes, SessionError> {
-        let y = copy_rows(
-            bytes,
-            self.y_offset,
-            self.y_stride,
-            self.y_width,
-            self.y_height,
-        )?;
+        let y = copy_rows(bytes, self.y_offset, self.y_stride, self.y_width, self.y_height)?;
         match self.format {
             vk::Format::G8_B8_R8_3PLANE_420_UNORM => {
                 let v_offset = self.v_offset.ok_or_else(|| {
-                    SessionError::InvalidSubmission(
-                        "three-plane copy layout has no V-plane offset".to_owned(),
-                    )
+                    SessionError::InvalidSubmission("three-plane copy layout has no V-plane offset".to_owned())
                 })?;
                 Ok(DecodedPlanes {
                     y,
@@ -179,10 +163,7 @@ impl PlaneCopyLayout {
                 })
             }
             vk::Format::G8_B8R8_2PLANE_420_UNORM => {
-                let sample_count = self
-                    .chroma_width
-                    .checked_mul(self.chroma_height)
-                    .ok_or_else(overflow)?;
+                let sample_count = self.chroma_width.checked_mul(self.chroma_height).ok_or_else(overflow)?;
                 let mut u = Vec::with_capacity(sample_count);
                 let mut v = Vec::with_capacity(sample_count);
                 let storage_row_bytes = self.chroma_stride.checked_mul(2).ok_or_else(overflow)?;
@@ -204,13 +185,7 @@ impl PlaneCopyLayout {
     }
 }
 
-fn copy_rows(
-    bytes: &[u8],
-    base: usize,
-    stride: usize,
-    width: usize,
-    height: usize,
-) -> Result<Vec<u8>, SessionError> {
+fn copy_rows(bytes: &[u8], base: usize, stride: usize, width: usize, height: usize) -> Result<Vec<u8>, SessionError> {
     let capacity = width.checked_mul(height).ok_or_else(overflow)?;
     let mut plane = Vec::with_capacity(capacity);
     for row in 0..height {
@@ -255,9 +230,7 @@ fn align_up(value: usize, alignment: usize) -> Result<usize, SessionError> {
     if remainder == 0 {
         Ok(value)
     } else {
-        value
-            .checked_add(alignment - remainder)
-            .ok_or_else(overflow)
+        value.checked_add(alignment - remainder).ok_or_else(overflow)
     }
 }
 

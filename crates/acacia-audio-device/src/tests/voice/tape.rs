@@ -6,8 +6,8 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_voice::{
-    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions,
-    voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
+    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::stream::StreamingVoiceProducer,
+    voice::stream::streaming_voice_with_latency,
 };
 use std::sync::Arc;
 
@@ -96,9 +96,7 @@ fn tape_stop_holds_fractional_cursor_and_start_preserves_pitch() {
         let mut h = Harness::new(streamed, None);
         h.speed(0.0, 48);
         let mut output = [0.0; 48];
-        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            h.render(&mut output, 48)
-        });
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.render(&mut output, 48));
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         assert!((h.monitor.position_seconds() * 48_000.0 - 35.25).abs() < 1e-5);
         assert_eq!(output[47], 0.0);
@@ -134,12 +132,7 @@ fn ramp_signal_and_source_progress_do_not_depend_on_callback_size() {
         for chunk in [3, 16, 64, 240] {
             assert_eq!(render(streamed, chunk), expected);
         }
-        assert!(
-            expected
-                .iter()
-                .zip(buffered)
-                .all(|(a, b)| (a - b).abs() < 1e-5)
-        );
+        assert!(expected.iter().zip(buffered).all(|(a, b)| (a - b).abs() < 1e-5));
     }
 }
 
@@ -176,11 +169,7 @@ fn invalid_transport_controls_do_not_change_target_or_fill_queue() {
     for speed in [-1.0, 1.01, f32::NAN, f32::INFINITY] {
         assert!(h.audio.set_tape_speed(h.voice, speed, Fade::NONE).is_err());
     }
-    assert!(
-        h.audio
-            .set_tape_speed(h.voice, 0.0, Fade::linear(-1.0))
-            .is_err()
-    );
+    assert!(h.audio.set_tape_speed(h.voice, 0.0, Fade::linear(-1.0)).is_err());
     assert_eq!(h.audio.tape_speed(h.voice).unwrap(), 1.0);
     assert!(h.rx.is_empty());
     let oscillator = h

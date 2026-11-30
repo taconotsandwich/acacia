@@ -38,9 +38,7 @@ impl HttpLimits {
             return Err(HttpError::InvalidConfig(format!("{name} must be non-zero")));
         }
         if self.request_timeout.is_zero() {
-            return Err(HttpError::InvalidConfig(
-                "request_timeout must be non-zero".to_owned(),
-            ));
+            return Err(HttpError::InvalidConfig("request_timeout must be non-zero".to_owned()));
         }
         if self.max_connections > tokio::sync::Semaphore::MAX_PERMITS {
             return Err(HttpError::InvalidConfig(format!(
@@ -57,10 +55,7 @@ impl HttpLimits {
             ("max_response_header_bytes", self.max_response_header_bytes),
             ("max_response_body_bytes", self.max_response_body_bytes),
         ];
-        if let Some((name, _)) = framed
-            .into_iter()
-            .find(|(_, value)| *value > u32::MAX as usize)
-        {
+        if let Some((name, _)) = framed.into_iter().find(|(_, value)| *value > u32::MAX as usize) {
             return Err(HttpError::InvalidConfig(format!(
                 "{name} exceeds the u32 wire-frame limit"
             )));
@@ -106,9 +101,7 @@ impl HttpServerConfig {
     pub(crate) fn validate(&self) -> Result<(), HttpError> {
         self.limits.validate()?;
         if self.shutdown_grace.is_zero() {
-            return Err(HttpError::InvalidConfig(
-                "shutdown_grace must be non-zero".to_owned(),
-            ));
+            return Err(HttpError::InvalidConfig("shutdown_grace must be non-zero".to_owned()));
         }
         Ok(())
     }

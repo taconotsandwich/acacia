@@ -7,12 +7,7 @@ use acacia_audio_mixer_control::control::impulse_response::{PendingImpulse, next
 use acacia_loader::Handle;
 
 impl AudioState {
-    pub(in crate::state) fn queue_voice_impulse(
-        &mut self,
-        voice: VoiceId,
-        slot: usize,
-        config: &DspEffectConfig,
-    ) {
+    pub(in crate::state) fn queue_voice_impulse(&mut self, voice: VoiceId, slot: usize, config: &DspEffectConfig) {
         self.pending_voice_impulses.remove(&(voice.0, slot));
         if let DspEffectConfig::ConvolutionReverb { ir, .. } = config {
             let state = if ir.is_empty() {
@@ -33,16 +28,9 @@ impl AudioState {
         }
     }
 
-    pub fn update_impulse_responses(
-        &mut self,
-        mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
-    ) {
+    pub fn update_impulse_responses(&mut self, mut resolve: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>) {
         let banks = self.banks().clone();
-        let mut resolve = |reference: &str| {
-            banks
-                .resolve(reference)
-                .unwrap_or_else(|| resolve(reference))
-        };
+        let mut resolve = |reference: &str| banks.resolve(reference).unwrap_or_else(|| resolve(reference));
         self.update_voice_presets(&mut resolve);
         let (limits, rate) = self.effect_format();
         let layout = self
@@ -51,10 +39,7 @@ impl AudioState {
         let mut after = None;
         while let Some(key @ (id, slot)) = next_pending(&self.pending_voice_impulses, after) {
             after = Some(key);
-            let mut pending = self
-                .pending_voice_impulses
-                .remove(&key)
-                .expect("pending voice impulse");
+            let mut pending = self.pending_voice_impulses.remove(&key).expect("pending voice impulse");
             let voice = VoiceId(id);
             let Some(handle) = self.effect_handle(voice, slot) else {
                 continue;
@@ -75,11 +60,7 @@ impl AudioState {
         }
     }
 
-    pub fn set_impulse_response(
-        &mut self,
-        handle: EffectHandle,
-        clip: &AudioClip,
-    ) -> Result<(), AudioError> {
+    pub fn set_impulse_response(&mut self, handle: EffectHandle, clip: &AudioClip) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         if self.tracked_voices[&voice].effects[handle.slot]
             .as_ref()
@@ -87,10 +68,7 @@ impl AudioState {
             .kind
             != DspEffectKind::ConvolutionReverb
         {
-            return Err(invalid(
-                "effect",
-                "impulse response requires a convolution effect",
-            ));
+            return Err(invalid("effect", "impulse response requires a convolution effect"));
         }
         let (limits, rate) = self.effect_format();
         let config = DspEffectConfig::for_kind(DspEffectKind::ConvolutionReverb)?;
@@ -129,15 +107,12 @@ impl AudioState {
             .try_send(AudioCommand::SetVoiceEffect {
                 voice_id: voice,
                 slot: handle.slot,
-                effect: Some(acacia_audio_mixer::dsp::chain::PreparedEffect::reload(
-                    effect,
-                )),
+                effect: Some(acacia_audio_mixer::dsp::chain::PreparedEffect::reload(effect)),
                 bypass: control.bypass,
             })
             .map_err(|command| match command {
                 AudioCommand::SetVoiceEffect {
-                    effect: Some(effect),
-                    ..
+                    effect: Some(effect), ..
                 } => effect,
                 _ => unreachable!("refused command preserves its payload"),
             })

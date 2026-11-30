@@ -15,10 +15,7 @@ pub fn deserialize<'de, D: Deserializer<'de>, T: Copy>(
     type_name: &'static str,
     variants: &[Variant<T>],
 ) -> Result<T, D::Error> {
-    deserializer.deserialize_any(EnumVisitor {
-        type_name,
-        variants,
-    })
+    deserializer.deserialize_any(EnumVisitor { type_name, variants })
 }
 
 struct EnumVisitor<'a, T> {
@@ -41,11 +38,7 @@ impl<'de, T: Copy> Visitor<'de> for EnumVisitor<'_, T> {
         self.variants
             .iter()
             .find(|(name, _, _)| *name == text)
-            .or_else(|| {
-                self.variants
-                    .iter()
-                    .find(|(name, _, _)| snake_case(name) == text)
-            })
+            .or_else(|| self.variants.iter().find(|(name, _, _)| snake_case(name) == text))
             .map(|(_, _, variant)| *variant)
             .ok_or_else(|| E::custom(format!("'{text}' is not a {} variant", self.type_name)))
     }
@@ -55,12 +48,7 @@ impl<'de, T: Copy> Visitor<'de> for EnumVisitor<'_, T> {
             .iter()
             .find(|(_, value, _)| *value == number)
             .map(|(_, _, variant)| *variant)
-            .ok_or_else(|| {
-                E::custom(format!(
-                    "{number} is not a declared {} value",
-                    self.type_name
-                ))
-            })
+            .ok_or_else(|| E::custom(format!("{number} is not a declared {} value", self.type_name)))
     }
 
     fn visit_u64<E: Error>(self, number: u64) -> Result<T, E> {

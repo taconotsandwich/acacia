@@ -7,9 +7,7 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource}
 
 use super::status_from_audio_error;
 use crate::value::{self, invalid};
-use acacia_audio_clock::{
-    AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget,
-};
+use acacia_audio_clock::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 
@@ -33,22 +31,14 @@ fn resolve_points(points: &[FfiAudioAutomationPoint]) -> Result<Vec<AutomationPo
 /// The target a script passed, refused when null, when a gain or pan target
 /// carries send routing fields, or when a non-effect target carries effect
 /// identity fields. Tap zero is post-fader, one pre-fader.
-fn resolve_target(
-    target: In<'_, FfiAudioAutomationTarget>,
-) -> Result<ClockAutomationTarget, StatusCode> {
+fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutomationTarget, StatusCode> {
     let target = abi::required(target).map_err(|err| report("target", err))?;
     let owner = target.owner;
-    if !matches!(target.kind, 5 | 6)
-        && (target.generation != 0 || target.slot != 0 || target.index != 0)
-    {
-        return Err(invalid(
-            "non-effect targets do not accept effect identity fields",
-        ));
+    if !matches!(target.kind, 5 | 6) && (target.generation != 0 || target.slot != 0 || target.index != 0) {
+        return Err(invalid("non-effect targets do not accept effect identity fields"));
     }
     if matches!(target.kind, 0..=2 | 7) && (target.destination != 0 || target.tap != 0) {
-        return Err(invalid(
-            "voice controls and bus gain do not accept send routing fields",
-        ));
+        return Err(invalid("voice controls and bus gain do not accept send routing fields"));
     }
     match target.kind {
         0 => Ok(ClockAutomationTarget::VoiceGain(VoiceId(owner))),
@@ -119,12 +109,8 @@ fn edit(
         Err(error) => return error,
     };
     let handle = AutomationHandle::from_parts(id, target);
-    change(
-        target,
-        |state| voice(state, handle),
-        |mixer| bus(mixer, handle),
-    )
-    .map_or_else(|error| error, |()| StatusCode::Ok)
+    change(target, |state| voice(state, handle), |mixer| bus(mixer, handle))
+        .map_or_else(|error| error, |()| StatusCode::Ok)
 }
 
 /// Schedule a curve on a target, replacing the target's prior handle.
@@ -240,10 +226,7 @@ pub extern "C" fn acacia_audio_automation_remove_points(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_automation_cancel(
-    target: In<'_, FfiAudioAutomationTarget>,
-    id: u64,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_automation_cancel(target: In<'_, FfiAudioAutomationTarget>, id: u64) -> StatusCode {
     edit(
         target,
         id,

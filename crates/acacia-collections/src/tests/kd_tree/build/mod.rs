@@ -2,18 +2,13 @@ use super::*;
 
 #[test]
 fn build_two_points_does_not_panic() {
-    let tree = KdTree::build([
-        (Vec3::new(0.0, 0.0, 0.0), 1u32),
-        (Vec3::new(1.0, 0.0, 0.0), 2),
-    ]);
+    let tree = KdTree::build([(Vec3::new(0.0, 0.0, 0.0), 1u32), (Vec3::new(1.0, 0.0, 0.0), 2)]);
     assert_eq!(tree.len(), 2);
 }
 
 #[test]
 fn build_collinear_points_does_not_panic() {
-    let pts: Vec<(Vec3, u32)> = (0..10)
-        .map(|i| (Vec3::new(i as f32, 0.0, 0.0), i as u32))
-        .collect();
+    let pts: Vec<(Vec3, u32)> = (0..10).map(|i| (Vec3::new(i as f32, 0.0, 0.0), i as u32)).collect();
     let tree = KdTree::build(pts);
     assert_eq!(tree.len(), 10);
     let r = tree.nearest(Vec3::new(4.2, 0.0, 0.0)).unwrap();

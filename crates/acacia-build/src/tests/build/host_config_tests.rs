@@ -1,8 +1,6 @@
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile};
 
-use super::super::{
-    TargetPlatform, context::OwnedHostSelection, host_config::validate_host_build_config_parts,
-};
+use super::super::{TargetPlatform, context::OwnedHostSelection, host_config::validate_host_build_config_parts};
 
 fn selected(kind: BuildHostKind, heap_bytes: Option<u64>) -> OwnedHostSelection {
     OwnedHostSelection::Profile(
@@ -17,13 +15,8 @@ fn selected(kind: BuildHostKind, heap_bytes: Option<u64>) -> OwnedHostSelection 
 
 #[test]
 fn bare_requires_a_no_std_profile() {
-    let error = validate_host_build_config_parts(
-        TargetPlatform::Bare,
-        &OwnedHostSelection::Std,
-        false,
-        false,
-    )
-    .unwrap_err();
+    let error =
+        validate_host_build_config_parts(TargetPlatform::Bare, &OwnedHostSelection::Std, false, false).unwrap_err();
     assert_eq!(error.to_string(), "bare requires a no-std host profile");
 }
 

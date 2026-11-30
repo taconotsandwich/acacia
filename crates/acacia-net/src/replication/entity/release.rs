@@ -5,9 +5,7 @@ use crate::core::net::ConnectionId;
 use super::error::NetworkEntityError;
 use super::id::NetworkEntityId;
 use super::mappings::NetworkEntityMappings;
-use super::state::{
-    InboundEntityDomain, InboundEntityLeaseState, InboundEntityRelease, MappingOwnership,
-};
+use super::state::{InboundEntityDomain, InboundEntityLeaseState, InboundEntityRelease, MappingOwnership};
 
 impl NetworkEntityMappings {
     pub fn release_inbound(
@@ -35,10 +33,7 @@ impl NetworkEntityMappings {
                     domain,
                 }
             };
-            let previous_state = mapping
-                .ownership
-                .inbound_state(domain)
-                .ok_or(missing_error)?;
+            let previous_state = mapping.ownership.inbound_state(domain).ok_or(missing_error)?;
             let MappingOwnership::Inbound { active, reserved } = &mut mapping.ownership else {
                 unreachable!("inbound ownership was validated")
             };
@@ -80,9 +75,7 @@ impl NetworkEntityMappings {
                 domain,
             })?;
         match mapping.ownership {
-            MappingOwnership::Inbound { .. }
-                if mapping.ownership.inbound_state(domain).is_some() =>
-            {
+            MappingOwnership::Inbound { .. } if mapping.ownership.inbound_state(domain).is_some() => {
                 Ok(mapping.ownership.inbound_lease_count() == 1)
             }
             MappingOwnership::Inbound { .. } => Err(NetworkEntityError::MissingInboundDomain {
@@ -90,9 +83,7 @@ impl NetworkEntityMappings {
                 network_id,
                 domain,
             }),
-            MappingOwnership::SharedLocal => {
-                Err(NetworkEntityError::ExpectedInboundMapping { peer, network_id })
-            }
+            MappingOwnership::SharedLocal => Err(NetworkEntityError::ExpectedInboundMapping { peer, network_id }),
         }
     }
 
@@ -108,9 +99,7 @@ impl NetworkEntityMappings {
                 mappings
                     .by_network
                     .iter()
-                    .filter_map(|(network_id, mapping)| {
-                        mapping.ownership.inbound_state(domain).map(|_| *network_id)
-                    })
+                    .filter_map(|(network_id, mapping)| mapping.ownership.inbound_state(domain).map(|_| *network_id))
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
@@ -166,8 +155,7 @@ impl NetworkEntityMappings {
                     .by_network
                     .iter()
                     .filter_map(|(network_id, mapping)| {
-                        matches!(mapping.ownership, MappingOwnership::SharedLocal)
-                            .then_some(*network_id)
+                        matches!(mapping.ownership, MappingOwnership::SharedLocal).then_some(*network_id)
                     })
                     .collect::<Vec<_>>()
             })
@@ -200,12 +188,7 @@ impl NetworkEntityMappings {
         self.total == 0
     }
 
-    fn remove_reverse_owner(
-        &mut self,
-        peer: ConnectionId,
-        network_id: NetworkEntityId,
-        entity: Entity,
-    ) {
+    fn remove_reverse_owner(&mut self, peer: ConnectionId, network_id: NetworkEntityId, entity: Entity) {
         let empty = {
             let owners = self
                 .owners_by_local
@@ -219,11 +202,7 @@ impl NetworkEntityMappings {
         }
     }
 
-    fn remove_physical(
-        &mut self,
-        peer: ConnectionId,
-        network_id: NetworkEntityId,
-    ) -> Option<Entity> {
+    fn remove_physical(&mut self, peer: ConnectionId, network_id: NetworkEntityId) -> Option<Entity> {
         let (entity, empty) = {
             let mappings = self.by_peer.get_mut(&peer)?;
             let mapping = mappings.by_network.remove(&network_id)?;

@@ -90,10 +90,7 @@ impl ImportedAssetChanges {
 
     pub fn extend(&mut self, other: Self) {
         let mut events = BTreeMap::new();
-        for event in std::mem::take(&mut self.events)
-            .into_iter()
-            .chain(other.events)
-        {
+        for event in std::mem::take(&mut self.events).into_iter().chain(other.events) {
             events.insert((event.asset.to_string(), event.kind), event);
         }
         self.events = events.into_values().collect();
@@ -161,10 +158,7 @@ fn asset_snapshot(assets: &[AssetEntry]) -> HashMap<AssetId, AssetSnapshot> {
 }
 
 #[cfg(test)]
-pub(super) fn imported_asset_changes(
-    before: &[AssetEntry],
-    after: &[AssetEntry],
-) -> ImportedAssetChanges {
+pub(super) fn imported_asset_changes(before: &[AssetEntry], after: &[AssetEntry]) -> ImportedAssetChanges {
     ImportedAssetActionTracker::new(before).update(after)
 }
 
@@ -180,9 +174,7 @@ pub(super) fn import_outcome_changes(outcomes: &[ImportOutcome]) -> ImportedAsse
                 ArtifactChangeKind::Added | ArtifactChangeKind::Updated => {
                     events.push(AssetChangeEvent::imported(artifact.asset_id, path))
                 }
-                ArtifactChangeKind::Removed => {
-                    events.push(AssetChangeEvent::deleted(artifact.asset_id, path))
-                }
+                ArtifactChangeKind::Removed => events.push(AssetChangeEvent::deleted(artifact.asset_id, path)),
                 ArtifactChangeKind::Unchanged => {}
             }
         }

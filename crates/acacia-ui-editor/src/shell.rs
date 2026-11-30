@@ -1,8 +1,6 @@
 use acacia_editor::{presentation::preview::UiDocumentPreviewMode, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_editor_ui::panels::{
-    ASSET_CREATE_ITEMS, AssetCreateItems, SHELL_PANELS, ShellPanel, ShellPanelProvider,
-};
+use acacia_editor_ui::panels::{ASSET_CREATE_ITEMS, AssetCreateItems, SHELL_PANELS, ShellPanel, ShellPanelProvider};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
 
@@ -19,9 +17,9 @@ static PANEL: ShellPanelProvider = ShellPanelProvider {
 static ASSETS: AssetCreateItems = AssetCreateItems {
     package: "acacia-ui",
     items: |snapshot| {
-        if acacia_editor::project_capabilities::editor_package_capabilities_for_project(
-            std::path::Path::new(&snapshot.project_path),
-        )
+        if acacia_editor::project_capabilities::editor_package_capabilities_for_project(std::path::Path::new(
+            &snapshot.project_path,
+        ))
         .can_create_ui_document
         {
             vec![("asset:ui-document".into(), "New UI Document".into())]

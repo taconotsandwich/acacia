@@ -1,17 +1,16 @@
 use std::sync::Arc;
 
 use crate::{
-    BindGroupHandle, BufferDescriptor, BufferHandle, BufferUsages, ComputePipelineDescriptor,
-    ComputePipelineHandle, Extent3d, Handle, MemoryIntent, ObjectKind, QuerySetDescriptor,
-    QuerySetHandle, QueryType, RenderPipelineDescriptor, RenderPipelineHandle, RhiError, RhiResult,
-    SamplerHandle, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
-    TextureUsages, TextureViewHandle,
+    BindGroupHandle, BufferDescriptor, BufferHandle, BufferUsages, ComputePipelineDescriptor, ComputePipelineHandle,
+    Extent3d, Handle, MemoryIntent, ObjectKind, QuerySetDescriptor, QuerySetHandle, QueryType,
+    RenderPipelineDescriptor, RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureHandle, TextureUsages, TextureViewHandle,
 };
 
 use super::resolver::{
-    ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline,
-    ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
-    ResolvedTextureView, ShaderBindingRequirement, ValidationResolver,
+    ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline, ResolvedQuerySet,
+    ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture, ResolvedTextureView, ShaderBindingRequirement,
+    ValidationResolver,
 };
 
 /// A resolver holding many records, so a test can build the exact set of
@@ -172,24 +171,15 @@ impl ValidationResolver for TestResolver {
         lookup(&self.bind_groups, h, ObjectKind::BindGroup)
     }
 
-    fn resolve_bind_group_layout(
-        &self,
-        h: crate::BindGroupLayoutHandle,
-    ) -> RhiResult<ResolvedBindGroupLayout> {
+    fn resolve_bind_group_layout(&self, h: crate::BindGroupLayoutHandle) -> RhiResult<ResolvedBindGroupLayout> {
         absent(h, ObjectKind::BindGroupLayout)
     }
 
-    fn resolve_render_pipeline(
-        &self,
-        h: RenderPipelineHandle,
-    ) -> RhiResult<ResolvedRenderPipeline> {
+    fn resolve_render_pipeline(&self, h: RenderPipelineHandle) -> RhiResult<ResolvedRenderPipeline> {
         lookup(&self.render_pipelines, h, ObjectKind::RenderPipeline)
     }
 
-    fn resolve_compute_pipeline(
-        &self,
-        h: ComputePipelineHandle,
-    ) -> RhiResult<ResolvedComputePipeline> {
+    fn resolve_compute_pipeline(&self, h: ComputePipelineHandle) -> RhiResult<ResolvedComputePipeline> {
         lookup(&self.compute_pipelines, h, ObjectKind::ComputePipeline)
     }
 

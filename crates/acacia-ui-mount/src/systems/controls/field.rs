@@ -16,14 +16,9 @@ pub fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usize) -> 
 /// caret lands on the cluster edge the click looked like it landed on. A field
 /// with nothing shaped, empty or showing only its placeholder, has exactly one
 /// caret position.
-pub fn text_input_hit(
-    state: &MountedUiInstance,
-    control: u32,
-    position: [f32; 2],
-) -> Option<TextHit> {
+pub fn text_input_hit(state: &MountedUiInstance, control: u32, position: [f32; 2]) -> Option<TextHit> {
     let (layout, transform) = text_input_layout(state, control)?;
-    let layout =
-        field_scroll::scrolled(&layout, field_scroll::field_scroll(state, control, &layout));
+    let layout = field_scroll::scrolled(&layout, field_scroll::field_scroll(state, control, &layout));
     let position = transform.inverse()?.apply(position);
     let Some((shaped, text)) = text_input_shape(state, control) else {
         return Some(TextHit {
@@ -31,18 +26,10 @@ pub fn text_input_hit(
             affinity: TextAffinity::Downstream,
         });
     };
-    let origin_x = text_origin_x(
-        &layout,
-        state.style(control).text_align,
-        shaped,
-        position[1] - layout.y,
-    );
+    let origin_x = text_origin_x(&layout, state.style(control).text_align, shaped, position[1] - layout.y);
     let mut hit = shaped.hit_test(text, [position[0] - origin_x, position[1] - layout.y]);
     if field_variant::is_password(state.view(), control) {
-        hit.offset = acacia_ui_text::unmasked_offset(
-            &field_variant::display_source(state, control),
-            hit.offset,
-        );
+        hit.offset = acacia_ui_text::unmasked_offset(&field_variant::display_source(state, control), hit.offset);
     }
     Some(hit)
 }
@@ -53,10 +40,7 @@ pub fn text_input_hit(
 ///
 /// A placeholder is displayed rather than held, so a field showing one is shaped
 /// but has no text to place a caret in.
-pub(super) fn text_input_shape(
-    state: &MountedUiInstance,
-    control: u32,
-) -> Option<(&ShapedText, &str)> {
+pub(super) fn text_input_shape(state: &MountedUiInstance, control: u32) -> Option<(&ShapedText, &str)> {
     if placeholder_display_text(state.view(), control).is_some() {
         return None;
     }
@@ -79,24 +63,14 @@ pub(crate) struct TextInputLine {
     align: TextAlign,
 }
 
-pub(crate) fn text_origin_x(
-    layout: &LayoutResult,
-    align: TextAlign,
-    shaped: &ShapedText,
-    top: f32,
-) -> f32 {
+pub(crate) fn text_origin_x(layout: &LayoutResult, align: TextAlign, shaped: &ShapedText, top: f32) -> f32 {
     let line = shaped
         .lines
         .iter()
         .rev()
         .find(|line| line.top <= top)
         .or_else(|| shaped.lines.first());
-    layout.x
-        + text_align_offset_x(
-            align,
-            layout.width,
-            line.map(shaped_line_width).unwrap_or(0.0),
-        )
+    layout.x + text_align_offset_x(align, layout.width, line.map(shaped_line_width).unwrap_or(0.0))
 }
 
 pub(crate) fn text_input_line(
@@ -137,9 +111,7 @@ pub(crate) fn text_input_caret(
     text: &str,
     caret: usize,
 ) -> LayoutResult {
-    if let Some(rect) =
-        shaped.and_then(|shape| shape.caret_rect(text, caret, TextAffinity::Downstream))
-    {
+    if let Some(rect) = shaped.and_then(|shape| shape.caret_rect(text, caret, TextAffinity::Downstream)) {
         let first_top = shaped
             .and_then(|shape| shape.lines.first())
             .map_or(0.0, |line| line.top);
@@ -172,8 +144,7 @@ pub fn text_input_caret_rect(state: &MountedUiInstance, control: u32) -> Option<
         return None;
     }
     let (layout, transform) = text_input_layout(state, control)?;
-    let layout =
-        field_scroll::scrolled(&layout, field_scroll::field_scroll(state, control, &layout));
+    let layout = field_scroll::scrolled(&layout, field_scroll::field_scroll(state, control, &layout));
     let style = state.style(control);
     let (shaped, text) = match text_input_shape(state, control) {
         Some((shaped, text)) => (Some(shaped), text),
@@ -187,12 +158,7 @@ pub fn text_input_caret_rect(state: &MountedUiInstance, control: u32) -> Option<
     );
     let caret = text_input_caret(&line, shaped, text, display_caret(state, control));
     let [x, y, width, height] = transform.map_rect([caret.x, caret.y, caret.width, caret.height]);
-    Some(LayoutResult {
-        x,
-        y,
-        width,
-        height,
-    })
+    Some(LayoutResult { x, y, width, height })
 }
 
 /// Where in its display text `control` shows its caret: the selection's caret,
@@ -219,8 +185,7 @@ pub fn vertical_text_hit(state: &MountedUiInstance, control: u32, down: bool) ->
     let (layout, _) = text_input_layout(state, control)?;
     let align = state.style(control).text_align;
     let top = rect.top + rect.height * if down { 1.5 } else { -0.5 };
-    let x = text_origin_x(&layout, align, shaped, rect.top) + rect.x
-        - text_origin_x(&layout, align, shaped, top);
+    let x = text_origin_x(&layout, align, shaped, rect.top) + rect.x - text_origin_x(&layout, align, shaped, top);
     Some(shaped.hit_test(text, [x, top]))
 }
 
@@ -285,10 +250,7 @@ pub(crate) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Optio
 /// selection the composition opened on. A field that displays anything but
 /// its value -- a password's mask, or the placeholder of an empty field --
 /// draws none.
-pub(crate) fn control_display_ranges(
-    state: &MountedUiInstance,
-    idx: u32,
-) -> Vec<acacia_ui_text::ClassedRange> {
+pub(crate) fn control_display_ranges(state: &MountedUiInstance, idx: u32) -> Vec<acacia_ui_text::ClassedRange> {
     let ranges = &state.nodes[idx as usize].text_ranges;
     let view = state.view();
     if ranges.is_empty()
@@ -343,10 +305,7 @@ pub fn placeholder_color(style: &ComputedStyle) -> Color {
     })
 }
 
-fn text_input_layout(
-    state: &MountedUiInstance,
-    control: u32,
-) -> Option<(LayoutResult, acacia_ui_style::Transform)> {
+fn text_input_layout(state: &MountedUiInstance, control: u32) -> Option<(LayoutResult, acacia_ui_style::Transform)> {
     let coordinates = crate::systems::coordinates::absolute_node_coordinates(
         state.view(),
         &state.layout_tree,

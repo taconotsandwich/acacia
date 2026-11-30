@@ -182,11 +182,7 @@ pub trait InputProvider: Send + Sync {
     fn active_maps_changed(&mut self, _user: InputUser, _devices: &[DeviceId], _maps: &[MapId]) {}
     /// Prepares the provider's panel for a user who reads `devices`.
     /// The owned operation must not borrow the provider or input resource.
-    fn binding_panel(
-        &mut self,
-        _user: InputUser,
-        _devices: &[DeviceId],
-    ) -> Option<InputBindingPanel> {
+    fn binding_panel(&mut self, _user: InputUser, _devices: &[DeviceId]) -> Option<InputBindingPanel> {
         None
     }
 }
@@ -267,10 +263,7 @@ impl InputProviderRegistry {
 }
 
 fn owns(provider: &dyn InputProvider, device_id: DeviceId) -> bool {
-    provider
-        .devices()
-        .iter()
-        .any(|device| device.id == device_id)
+    provider.devices().iter().any(|device| device.id == device_id)
 }
 
 fn devices_match_providers(cached: &[DeviceInfo], providers: &[Box<dyn InputProvider>]) -> bool {
@@ -329,9 +322,7 @@ impl InputProvider for InputProviderRegistry {
 
     fn gamepad_model(&self, device_id: DeviceId) -> GamepadModel {
         self.owner(device_id)
-            .map_or(GamepadModel::Generic, |provider| {
-                provider.gamepad_model(device_id)
-            })
+            .map_or(GamepadModel::Generic, |provider| provider.gamepad_model(device_id))
     }
 
     fn display_name(&self, device_id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
@@ -360,9 +351,7 @@ impl InputProvider for InputProviderRegistry {
 
     fn resolution(&self, device_id: DeviceId) -> InputResolution {
         self.owner(device_id)
-            .map_or(InputResolution::Bindings, |provider| {
-                provider.resolution(device_id)
-            })
+            .map_or(InputResolution::Bindings, |provider| provider.resolution(device_id))
     }
 
     fn poll_actions(&mut self, actions: &mut Vec<ProviderActionEvent>) {
@@ -377,19 +366,13 @@ impl InputProvider for InputProviderRegistry {
         }
     }
 
-    fn binding_panel(
-        &mut self,
-        user: InputUser,
-        devices: &[DeviceId],
-    ) -> Option<InputBindingPanel> {
+    fn binding_panel(&mut self, user: InputUser, devices: &[DeviceId]) -> Option<InputBindingPanel> {
         let panels = self
             .providers
             .iter_mut()
             .filter_map(|provider| provider.binding_panel(user, devices))
             .collect::<Vec<_>>();
-        (!panels.is_empty()).then(|| {
-            InputBindingPanel::new(move || panels.into_iter().any(InputBindingPanel::open))
-        })
+        (!panels.is_empty()).then(|| InputBindingPanel::new(move || panels.into_iter().any(InputBindingPanel::open)))
     }
 }
 

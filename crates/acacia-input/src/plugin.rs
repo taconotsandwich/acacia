@@ -17,9 +17,7 @@ use acacia_ecs::{Event, Phase, Resource};
 use crate::config::InputConfig;
 use crate::control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
 #[cfg(feature = "action-maps")]
-use crate::mapping::{
-    ActionMapSet, cancel_inactive_bindings, context_maps, resolve_bindings_for_maps,
-};
+use crate::mapping::{ActionMapSet, cancel_inactive_bindings, context_maps, resolve_bindings_for_maps};
 use crate::provider::{InputProvider, InputProviderRegistry, PendingInputProviders, RawInputEvent};
 use crate::raw::RawDeviceState;
 #[cfg(all(test, feature = "action-maps"))]
@@ -111,10 +109,7 @@ pub enum InputPollError {
     #[error("typed malformed-input error for a non-finite value at {location}")]
     NonFiniteValue { location: InputValueLocation },
     #[error("typed malformed-input error for unregistered custom value type {type_id}")]
-    UnregisteredCustomValue {
-        location: InputValueLocation,
-        type_id: u64,
-    },
+    UnregisteredCustomValue { location: InputValueLocation, type_id: u64 },
     #[error("typed malformed-input error for {value_type} schema-hash mismatch")]
     CustomValueSchemaHashMismatch {
         location: InputValueLocation,
@@ -278,10 +273,7 @@ impl InputResource {
     }
 
     #[cfg(feature = "action-maps")]
-    pub fn reload_config(
-        &mut self,
-        config: &InputConfig,
-    ) -> Result<(), crate::config::InputConfigError> {
+    pub fn reload_config(&mut self, config: &InputConfig) -> Result<(), crate::config::InputConfigError> {
         let prepared = self.prepare_reload_config(config)?;
         self.apply_prepared_config(prepared);
         Ok(())
@@ -299,10 +291,8 @@ impl InputResource {
         let (project_definitions, _, log_capacity) = config.build(&mut interner)?;
         let action_maps = self.merge_asset_maps(project_definitions.clone(), None)?;
         let project_accessibility = config.authored_accessibility()?;
-        let accessibility_config = crate::accessibility::resolve_authored_accessibility(
-            &project_accessibility,
-            &action_maps,
-        );
+        let accessibility_config =
+            crate::accessibility::resolve_authored_accessibility(&project_accessibility, &action_maps);
         Ok(PreparedInputConfig {
             interner,
             project_definitions,
@@ -384,12 +374,8 @@ pub fn input_poll(
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
     time: acacia_ecs::system::param::Res<acacia_app::Time>,
     cursor: Option<acacia_ecs::system::param::Res<crate::cursor::CursorState>>,
-    (mut connected, mut disconnected): (
-        EventWriter<DeviceConnectedEvent>,
-        EventWriter<DeviceDisconnectedEvent>,
-    ),
-    #[cfg(feature = "action-maps")]
-    (mut unpaired_uses, mut rebind_finished, mut action_events, mut scheme_changes): (
+    (mut connected, mut disconnected): (EventWriter<DeviceConnectedEvent>, EventWriter<DeviceDisconnectedEvent>),
+    #[cfg(feature = "action-maps")] (mut unpaired_uses, mut rebind_finished, mut action_events, mut scheme_changes): (
         EventWriter<InputUnpairedDeviceUse>,
         EventWriter<crate::InputRebindFinished>,
         EventWriter<ActionEvent>,
@@ -480,11 +466,7 @@ impl Plugin for InputPlugin {
             app.add_resource(resource);
         }
         app.register_settings::<crate::InputSettings>();
-        if app
-            .world
-            .get_resource::<crate::cursor::CursorState>()
-            .is_none()
-        {
+        if app.world.get_resource::<crate::cursor::CursorState>().is_none() {
             app.add_resource(crate::cursor::CursorState::new());
         }
         app.add_event::<DeviceConnectedEvent>();

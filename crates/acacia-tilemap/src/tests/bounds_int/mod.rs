@@ -27,10 +27,8 @@ fn bounds_int_matches_rect_int_semantics_in_three_axes() {
     }
     for cell in [IVec2::new(-5, 9), IVec2::new(0, 2), IVec2::new(6, -3)] {
         assert_eq!(
-            slab.encapsulate(lift(cell))
-                .map(|b| (b.position(), b.size())),
-            rect.encapsulate(cell)
-                .map(|r| (lift(r.position()), r.size().extend(1))),
+            slab.encapsulate(lift(cell)).map(|b| (b.position(), b.size())),
+            rect.encapsulate(cell).map(|r| (lift(r.position()), r.size().extend(1))),
             "{cell}"
         );
     }
@@ -56,18 +54,9 @@ fn max_is_exclusive_on_z_too() {
 #[test]
 fn unrepresentable_boxes_are_refused() {
     assert_eq!(BoundsInt::try_new(IVec3::ZERO, IVec3::new(1, 1, -1)), None);
-    assert_eq!(
-        BoundsInt::try_new(IVec3::new(0, 0, i32::MAX), IVec3::ONE),
-        None
-    );
-    assert_eq!(
-        BoundsInt::from_min_max(IVec3::new(0, 0, i32::MIN), IVec3::ONE),
-        None
-    );
-    assert_eq!(
-        BoundsInt::from_min_max(IVec3::new(0, 0, 2), IVec3::ONE),
-        None
-    );
+    assert_eq!(BoundsInt::try_new(IVec3::new(0, 0, i32::MAX), IVec3::ONE), None);
+    assert_eq!(BoundsInt::from_min_max(IVec3::new(0, 0, i32::MIN), IVec3::ONE), None);
+    assert_eq!(BoundsInt::from_min_max(IVec3::new(0, 0, 2), IVec3::ONE), None);
     assert_eq!(
         BoundsInt::from_min_max(IVec3::new(-1, 2, 3), IVec3::new(1, 5, 4)),
         Some(bounds(-1, 2, 3, 2, 3, 1))
@@ -101,10 +90,7 @@ fn encapsulate_grows_on_z_and_refuses_overflow() {
         Some(bounds(-4, 7, 2, 1, 1, 1))
     );
     let b = bounds(0, 0, 0, 2, 2, 2);
-    assert_eq!(
-        b.encapsulate(IVec3::new(1, 4, -3)),
-        Some(bounds(0, 0, -3, 2, 5, 5))
-    );
+    assert_eq!(b.encapsulate(IVec3::new(1, 4, -3)), Some(bounds(0, 0, -3, 2, 5, 5)));
     assert_eq!(b.encapsulate(IVec3::new(0, 0, i32::MAX)), None);
     assert_eq!(b.encapsulate(IVec3::new(0, 0, i32::MIN)), None);
 }
@@ -112,10 +98,7 @@ fn encapsulate_grows_on_z_and_refuses_overflow() {
 #[test]
 fn intersect_keeps_the_shared_cells() {
     let b = bounds(0, 0, 0, 4, 3, 2);
-    assert_eq!(
-        b.intersect(bounds(2, 1, 1, 5, 5, 5)),
-        bounds(2, 1, 1, 2, 2, 1)
-    );
+    assert_eq!(b.intersect(bounds(2, 1, 1, 5, 5, 5)), bounds(2, 1, 1, 2, 2, 1));
     assert_eq!(b.intersect(bounds(0, 0, 2, 2, 2, 2)), BoundsInt::default());
     assert_eq!(b.intersect(bounds(1, 1, 1, 2, 2, 0)), BoundsInt::default());
 }
@@ -131,8 +114,5 @@ fn empty_boxes_hold_no_cell() {
 
 #[test]
 fn display_matches_the_managed_to_string() {
-    assert_eq!(
-        bounds(-1, 2, 3, 4, 5, 6).to_string(),
-        "BoundsInt(-1, 2, 3, 4, 5, 6)"
-    );
+    assert_eq!(bounds(-1, 2, 3, 4, 5, 6).to_string(), "BoundsInt(-1, 2, 3, 4, 5, 6)");
 }

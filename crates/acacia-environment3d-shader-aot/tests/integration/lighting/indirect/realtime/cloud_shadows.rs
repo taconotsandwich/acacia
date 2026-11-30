@@ -6,12 +6,7 @@ use acacia_render::{FrameTarget, RenderPipeline};
 fn qualify(gpu: &GpuDevice) {
     let shaders = shader_library(gpu);
     for (label, towards_sun, card_rotation, attenuates) in [
-        (
-            "oblique clear",
-            Vec3::new(0.0, 0.8, -0.6),
-            Quat::IDENTITY,
-            false,
-        ),
+        ("oblique clear", Vec3::new(0.0, 0.8, -0.6), Quat::IDENTITY, false),
         (
             "vertical shadow",
             Vec3::Y,
@@ -73,11 +68,7 @@ fn qualify(gpu: &GpuDevice) {
             let entity = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
             assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
             let clear = center(&mut scene);
-            scene
-                .world_mut()
-                .resource::<FrameTarget>()
-                .render_result()
-                .unwrap();
+            scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             assert!(
                 clear.is_finite() && clear.y > 1.0 && clear.x < 0.01 && clear.z < 0.01,
                 "{config} ({label}): actual sunlit PBR capture positive: {clear:?}"
@@ -94,15 +85,8 @@ fn qualify(gpu: &GpuDevice) {
                 .add_feature(Box::new(super::controls::CaptureError));
             assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
             let _ = center(&mut scene);
-            let error = scene
-                .world_mut()
-                .resource::<FrameTarget>()
-                .render_result()
-                .unwrap_err();
-            assert!(
-                error.contains("li26_capture_orphan"),
-                "{config} ({label}): {error}"
-            );
+            let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
+            assert!(error.contains("li26_capture_orphan"), "{config} ({label}): {error}");
             assert!(
                 scene
                     .world_mut()
@@ -113,11 +97,7 @@ fn qualify(gpu: &GpuDevice) {
             // The failed attempt consumed no face or publication. Its OnDemand
             // request remains pending, so retry needs no second request.
             let shadowed = center(&mut scene);
-            scene
-                .world_mut()
-                .resource::<FrameTarget>()
-                .render_result()
-                .unwrap();
+            scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             if attenuates {
                 assert!(
                     shadowed.is_finite() && shadowed.y < clear.y * 0.5,
@@ -136,11 +116,7 @@ fn qualify(gpu: &GpuDevice) {
                 shadowed,
                 "a complete capture cannot recursively amplify its prior published cube",
             );
-            scene
-                .world_mut()
-                .resource::<FrameTarget>()
-                .render_result()
-                .unwrap();
+            scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
 
             scene
                 .world_mut()
@@ -154,11 +130,7 @@ fn qualify(gpu: &GpuDevice) {
             );
             assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
             let recovered = center(&mut scene);
-            scene
-                .world_mut()
-                .resource::<FrameTarget>()
-                .render_result()
-                .unwrap();
+            scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
             unchanged(
                 recovered,
                 clear,

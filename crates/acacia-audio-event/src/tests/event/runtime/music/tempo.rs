@@ -16,9 +16,7 @@ const SEGMENT_FRAMES: usize = 8 * 48_000;
 
 /// One clip with a local grid and a jump to its marker on that grid.
 fn segment(tempo: Option<TimelineTempo>, quantization: Quantization) -> AudioEventDefinition {
-    let mut definition = definition(Instrument::Single {
-        clip: "segment".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "segment".into() });
     definition.timeline.tempo = tempo;
     definition.timeline.markers = vec![Marker {
         name: "out".into(),
@@ -58,11 +56,7 @@ fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
 }
 
 fn planned(h: &Harness, id: AudioEventId) -> Option<u64> {
-    h.events
-        .transition_status(id)
-        .unwrap()
-        .unwrap()
-        .start_sample
+    h.events.transition_status(id).unwrap().unwrap().start_sample
 }
 
 /// Where a jump triggered after `lead` frames lands, for one block size.
@@ -139,17 +133,9 @@ fn local_bars_count_the_local_signature_from_the_offset() {
     let definition = segment(Some(tempo), Quantization::NextBar);
     for block in [64, 480] {
         // Before the offset the first line is the offset itself.
-        assert_eq!(
-            boundary(definition.clone(), 480, block),
-            12_000,
-            "block {block}"
-        );
+        assert_eq!(boundary(definition.clone(), 480, block), 12_000, "block {block}");
         // Past it, bars of 1.5 seconds count from the offset.
-        assert_eq!(
-            boundary(definition.clone(), 14_400, block),
-            84_000,
-            "block {block}"
-        );
+        assert_eq!(boundary(definition.clone(), 14_400, block), 84_000, "block {block}");
     }
 }
 
@@ -203,11 +189,7 @@ fn pausing_defers_the_local_boundary_and_keeps_it_on_the_grid_after_resume() {
         advance(&mut h, block, block);
         // 0.2 seconds played before the pause, so the beat at half a second is
         // 14400 frames of playback after the 24000 spent paused.
-        assert_eq!(
-            planned(&h, id),
-            Some(9600 + 24_000 + 14_400),
-            "block {block}"
-        );
+        assert_eq!(planned(&h, id), Some(9600 + 24_000 + 14_400), "block {block}");
     }
 }
 
@@ -248,15 +230,9 @@ fn local_grid_lines_match_the_clock_grid_for_the_same_tempo() {
         let line = tempo.line_seconds(quantization, 480).unwrap();
         assert!((line - seconds).abs() < 1e-12, "{quantization:?}");
         let next = tempo.next_line_seconds(line * 3.0 + 0.001, quantization, 480);
-        assert!(
-            (next.unwrap() - line * 4.0).abs() < 1e-9,
-            "{quantization:?}"
-        );
+        assert!((next.unwrap() - line * 4.0).abs() < 1e-9, "{quantization:?}");
         assert_eq!(tempo.next_line_seconds(line, quantization, 480), Some(line));
     }
     assert_eq!(tempo.line_seconds(Quantization::Immediate, 480), None);
-    assert_eq!(
-        tempo.next_line_seconds(0.0, Quantization::Immediate, 480),
-        None
-    );
+    assert_eq!(tempo.next_line_seconds(0.0, Quantization::Immediate, 480), None);
 }

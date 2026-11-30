@@ -28,13 +28,9 @@ impl BarrierLowering {
             array_layer: 0,
         };
         let previous = self.next_state.image(subresource);
-        let source_stages = previous.map_or(vk::PipelineStageFlags::TOP_OF_PIPE, |previous| {
-            previous.access.stages
-        });
+        let source_stages = previous.map_or(vk::PipelineStageFlags::TOP_OF_PIPE, |previous| previous.access.stages);
         let image = vk::ImageMemoryBarrier::default()
-            .src_access_mask(
-                previous.map_or(vk::AccessFlags::empty(), |previous| previous.access.access),
-            )
+            .src_access_mask(previous.map_or(vk::AccessFlags::empty(), |previous| previous.access.access))
             .dst_access_mask(vk::AccessFlags::empty())
             .old_layout(previous.map_or(vk::ImageLayout::UNDEFINED, |previous| previous.layout))
             .new_layout(synchronization.required_final_layout)

@@ -4,11 +4,9 @@ use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 pub(super) fn is_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle(popup).unwrap())
-            .unwrap(),
-    )
+    document
+        .view()
+        .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
 }
 
 pub(super) fn hover(app: &mut App, point: [f32; 2]) {
@@ -28,18 +26,12 @@ pub(super) fn current(app: &App, entity: acacia_core::Entity, group: &str, key: 
 }
 
 pub(super) fn quit_requested(app: &App) -> bool {
-    app.world
-        .resource::<EditorPlatform>()
-        .requests
-        .iter()
-        .any(|request| {
-            matches!(
-                request,
-                PlatformRequest::Document(
-                    acacia_editor_host::document_workflow::DocumentIntent::Quit
-                )
-            )
-        })
+    app.world.resource::<EditorPlatform>().requests.iter().any(|request| {
+        matches!(
+            request,
+            PlatformRequest::Document(acacia_editor_host::document_workflow::DocumentIntent::Quit)
+        )
+    })
 }
 
 pub(super) fn focused(app: &App, entity: acacia_core::Entity) -> Option<u32> {
@@ -70,10 +62,7 @@ fn moving_along_the_bar_switches_the_open_menu() {
     let (mut app, thread, entity) = fixture();
     let edit = menus::point(&app, entity, "menu-edit-open", None);
     hover(&mut app, edit);
-    assert!(
-        !is_open(&app, entity, "menu-edit"),
-        "hover alone opens nothing"
-    );
+    assert!(!is_open(&app, entity, "menu-edit"), "hover alone opens nothing");
     menus::open(&mut app, entity, "menu-file");
     hover(&mut app, edit);
     assert!(is_open(&app, entity, "menu-edit"));
@@ -158,10 +147,7 @@ fn right_opens_a_submenu_and_left_closes_only_the_submenu() {
     assert!(!is_open(&app, entity, "menu-world"));
     assert!(is_open(&app, entity, "menu-file"));
     key(&mut app, "ArrowLeft");
-    assert!(
-        is_open(&app, entity, "menu-file"),
-        "Left leaves a top menu open"
-    );
+    assert!(is_open(&app, entity, "menu-file"), "Left leaves a top menu open");
     key(&mut app, "Escape");
     assert!(!is_open(&app, entity, "menu-file"));
     app.shutdown().unwrap();
@@ -179,10 +165,7 @@ fn a_hovered_submenu_opens_after_its_delay_and_swaps_with_its_sibling() {
     let recent = menus::point(&app, entity, "menu-file", Some("submenu:menu-recent"));
     hover(&mut app, recent);
     assert!(current(&app, entity, "menu-file", "submenu:menu-recent"));
-    assert!(
-        !is_open(&app, entity, "menu-recent"),
-        "not before the delay"
-    );
+    assert!(!is_open(&app, entity, "menu-recent"), "not before the delay");
     assert!(
         demand
             .time_until_timed_frame()
@@ -193,10 +176,7 @@ fn a_hovered_submenu_opens_after_its_delay_and_swaps_with_its_sibling() {
     assert!(is_open(&app, entity, "menu-recent"));
     let world = menus::point(&app, entity, "menu-file", Some("submenu:menu-world"));
     hover(&mut app, world);
-    assert!(
-        is_open(&app, entity, "menu-recent"),
-        "the old one waits too"
-    );
+    assert!(is_open(&app, entity, "menu-recent"), "the old one waits too");
     wait(&mut app, 0.6);
     assert!(is_open(&app, entity, "menu-world"));
     assert!(!is_open(&app, entity, "menu-recent"));
@@ -205,10 +185,7 @@ fn a_hovered_submenu_opens_after_its_delay_and_swaps_with_its_sibling() {
     wait(&mut app, 0.6);
     assert!(!is_open(&app, entity, "menu-world"));
     assert!(is_open(&app, entity, "menu-file"));
-    assert!(
-        !quit_requested(&app),
-        "resting on Exit does not activate it"
-    );
+    assert!(!quit_requested(&app), "resting on Exit does not activate it");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

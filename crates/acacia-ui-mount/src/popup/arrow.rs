@@ -21,12 +21,7 @@ impl MountedUiInstance {
     /// The arrow inside `popup`, and how far it moves from where its parent
     /// laid it out for the popup to point from `placed`. `None` for a popup
     /// with no arrow.
-    pub(super) fn arrow_nudge(
-        &self,
-        popup: u32,
-        placed: PlacedPopup,
-        anchor: [f32; 4],
-    ) -> Option<(u32, [f32; 2])> {
+    pub(super) fn arrow_nudge(&self, popup: u32, placed: PlacedPopup, anchor: [f32; 4]) -> Option<(u32, [f32; 2])> {
         let view = self.view();
         let arrow = find(view, popup)?;
         let own = self.laid_out(arrow)?;
@@ -39,8 +34,7 @@ impl MountedUiInstance {
         let past_top_or_bottom = own.y + own.height <= 0.0 || own.y >= room.height;
         let past_left_or_right = own.x + own.width <= 0.0 || own.x >= room.width;
         let along_x = past_top_or_bottom
-            || (!past_left_or_right
-                && matches!(placed.side, UiPopupSide::Top | UiPopupSide::Bottom));
+            || (!past_left_or_right && matches!(placed.side, UiPopupSide::Top | UiPopupSide::Bottom));
         let (axis, start, extent, limit) = if along_x {
             (0, own.x, own.width, room.width)
         } else {
@@ -52,13 +46,7 @@ impl MountedUiInstance {
             LengthPercentage::Percent(percent) => room.width * percent / 100.0,
         };
         let radii = acacia_ui_paint::clip::constrain_corner_radii(
-            [
-                radii.top_left,
-                radii.top_right,
-                radii.bottom_right,
-                radii.bottom_left,
-            ]
-            .map(|radius| [resolve(radius); 2]),
+            [radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left].map(|radius| [resolve(radius); 2]),
             room.width,
             room.height,
         )

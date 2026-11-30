@@ -122,8 +122,7 @@ fn a_state_selector_matches_the_element_that_carries_the_state() {
 
 #[test]
 fn a_state_selector_is_written_back_as_the_name_the_author_wrote() {
-    let sheet =
-        parse_stylesheet(".panel:state(open) { opacity: 0.5; }").expect("test css must parse");
+    let sheet = parse_stylesheet(".panel:state(open) { opacity: 0.5; }").expect("test css must parse");
     let rule = sheet.rules.first().expect("the rule is not dropped");
     let canonical = rule.selectors.clone();
     let selector = canonical.first().expect("the rule carries one selector");
@@ -165,8 +164,7 @@ fn a_state_selector_that_names_no_identifier_is_refused() {
 
 #[test]
 fn a_rule_with_a_malformed_state_selector_is_dropped_with_a_diagnostic() {
-    let (sheet, diagnostics) =
-        parse_stylesheet_with_diagnostics(".panel:state(1) { opacity: 0.5; }");
+    let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(".panel:state(1) { opacity: 0.5; }");
 
     assert!(sheet.rules.is_empty(), "the rule never applies");
     let refusals = diagnostics
@@ -200,8 +198,7 @@ fn a_rule_reports_every_state_its_selectors_ask_about() {
 
 #[test]
 fn a_rule_that_asks_about_no_state_reports_none() {
-    let sheet =
-        parse_stylesheet(".panel:hover::before { content: \"x\"; }").expect("supported selector");
+    let sheet = parse_stylesheet(".panel:hover::before { content: \"x\"; }").expect("supported selector");
     let rule = sheet.rules.first().expect("the sheet holds one rule");
 
     assert!(

@@ -6,8 +6,7 @@ use std::collections::BTreeMap;
 use acacia_core::AssetId;
 
 use super::super::binary::{
-    BEHAVIOR_GRAPH_V2, MAGIC, RawBtNode, RawFsmRegion, RawGraph, RawRegion, RawRegionBody,
-    RawSource,
+    BEHAVIOR_GRAPH_V2, MAGIC, RawBtNode, RawFsmRegion, RawGraph, RawRegion, RawRegionBody, RawSource,
 };
 use crate::LayerStatus;
 

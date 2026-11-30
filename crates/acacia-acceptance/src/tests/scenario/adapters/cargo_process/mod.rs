@@ -2,10 +2,7 @@ use std::{ffi::OsString, fs};
 
 use super::test_support::*;
 use super::*;
-use crate::{
-    CapabilityPreflightOutcome, CapabilityProbeLease, ScenarioCapability,
-    contract::runner_capability,
-};
+use crate::{CapabilityPreflightOutcome, CapabilityProbeLease, ScenarioCapability, contract::runner_capability};
 #[test]
 fn actions_own_exact_cargo_arguments() {
     let fixture = TestRoot::new();
@@ -32,10 +29,7 @@ fn actions_own_exact_cargo_arguments() {
     ];
     for (action, expected_prefix) in cases {
         let command = adapter.prepare(action).unwrap();
-        let mut expected = expected_prefix
-            .iter()
-            .map(OsString::from)
-            .collect::<Vec<_>>();
+        let mut expected = expected_prefix.iter().map(OsString::from).collect::<Vec<_>>();
         expected.push(OsString::from("--manifest-path"));
         expected.push(fixture.workspace_root.join("Cargo.toml").into_os_string());
         assert_eq!(command_args(&command), expected);
@@ -51,19 +45,11 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
     let adapter = install(&fixture, &decision, &mut resources);
 
     let command = adapter.prepare(CargoProcessAction::Build).unwrap();
-    let expected_target = fixture
-        .cargo_target_root
-        .join(retained_cache::TARGET_DIRECTORY_NAME);
+    let expected_target = fixture.cargo_target_root.join(retained_cache::TARGET_DIRECTORY_NAME);
 
     assert_eq!(command.get_program(), fixture.cargo);
-    assert_eq!(
-        command.get_current_dir(),
-        Some(fixture.workspace_root.as_path())
-    );
-    assert_eq!(
-        command_env(&command, "CARGO"),
-        Some(fixture.cargo.as_os_str())
-    );
+    assert_eq!(command.get_current_dir(), Some(fixture.workspace_root.as_path()));
+    assert_eq!(command_env(&command, "CARGO"), Some(fixture.cargo.as_os_str()));
     assert_eq!(
         command_env(&command, "CARGO_HOME"),
         Some(fixture.cargo_home.as_os_str())
@@ -72,43 +58,25 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
         command_env(&command, "CARGO_BUILD_JOBS"),
         std::env::var_os("CARGO_BUILD_JOBS").as_deref()
     );
-    assert_eq!(
-        command_env(&command, "CARGO_PROFILE_DEV_DEBUG"),
-        Some(OsStr::new("0"))
-    );
-    assert_eq!(
-        command_env(&command, "RUSTC"),
-        Some(fixture.rustc.as_os_str())
-    );
+    assert_eq!(command_env(&command, "CARGO_PROFILE_DEV_DEBUG"), Some(OsStr::new("0")));
+    assert_eq!(command_env(&command, "RUSTC"), Some(fixture.rustc.as_os_str()));
     assert_eq!(
         command_env(&command, "PKG_CONFIG"),
         Some(fixture.pkg_config.as_os_str())
     );
     let path = command_env(&command, "PATH").unwrap();
     assert!(std::env::split_paths(path).any(|entry| entry == fixture.pkg_config.parent().unwrap()));
-    assert_eq!(
-        command_env(&command, "NASM"),
-        Some(fixture.nasm.as_os_str())
-    );
+    assert_eq!(command_env(&command, "NASM"), Some(fixture.nasm.as_os_str()));
     assert!(!std::env::split_paths(path).any(|entry| entry == fixture.nasm.parent().unwrap()));
-    assert_eq!(
-        command_env(&command, "CMAKE"),
-        Some(fixture.cmake.as_os_str())
-    );
+    assert_eq!(command_env(&command, "CMAKE"), Some(fixture.cmake.as_os_str()));
     assert!(!std::env::split_paths(path).any(|entry| entry == fixture.cmake.parent().unwrap()));
     assert_eq!(
         command_env(&command, "CARGO_TARGET_DIR"),
         Some(expected_target.as_os_str())
     );
     assert!(!expected_target.starts_with(&fixture.scenario_root));
-    assert_eq!(
-        adapter.installation().adapter(),
-        ScenarioAdapter::CargoProcess
-    );
-    assert_eq!(
-        adapter.installation().filesystem_root(),
-        fixture.workspace_root
-    );
+    assert_eq!(adapter.installation().adapter(), ScenarioAdapter::CargoProcess);
+    assert_eq!(adapter.installation().filesystem_root(), fixture.workspace_root);
     assert!(adapter.validate_executables().is_ok());
 
     let close = resources.close_all();
@@ -229,10 +197,9 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
     let fixture = TestRoot::new();
     let decision = capability_free_decision();
     let mut resources = ScenarioAdapterResources::default();
-    let lease =
-        CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
-            Some(crate::ProcessContainmentGuarantee::CompleteDescendantTree)
-        });
+    let lease = CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
+        Some(crate::ProcessContainmentGuarantee::CompleteDescendantTree)
+    });
     let decision_with_lease = CapabilityExecutionDecision::for_test(
         decision.execution_id().clone(),
         vec![CapabilityPreflightOutcome::Available {

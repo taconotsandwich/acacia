@@ -46,15 +46,11 @@ fn all_selects_catalog_order() {
 #[test]
 fn help_flags_do_not_start_inspection() {
     for flag in ["-h", "--help"] {
-        let options =
-            acacia_dev_support::SelectionOptions::parse("inspect", &[flag.into()]).unwrap();
+        let options = acacia_dev_support::SelectionOptions::parse("inspect", &[flag.into()]).unwrap();
         assert!(options.help);
         assert_eq!(options.selection, "all");
-        let options = acacia_dev_support::SelectionOptions::parse(
-            "inspect",
-            &["sample-core".into(), flag.into()],
-        )
-        .unwrap();
+        let options =
+            acacia_dev_support::SelectionOptions::parse("inspect", &["sample-core".into(), flag.into()]).unwrap();
         assert!(options.help);
         assert_eq!(options.selection, "sample-core");
     }
@@ -66,8 +62,7 @@ fn inspection_project_does_not_alias_canonical_sample() {
     let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
     let source_generation = source_store.generation_sha256().unwrap().to_owned();
     let source_registry = source_store.registry().to_toml().unwrap();
-    let (_staging, project) =
-        stage_inspection_project("sample-core", GraphicsSoftwareAdapterPolicy::Forbid).unwrap();
+    let (_staging, project) = stage_inspection_project("sample-core", GraphicsSoftwareAdapterPolicy::Forbid).unwrap();
 
     assert_ne!(
         std::fs::canonicalize(&source).unwrap(),
@@ -80,10 +75,7 @@ fn inspection_project_does_not_alias_canonical_sample() {
         .replace_labels(asset_id, vec!["staged".to_owned()])
         .unwrap();
     let staged_store = write.commit().unwrap();
-    assert_eq!(
-        staged_store.registry().lookup(asset_id).unwrap().labels(),
-        ["staged"]
-    );
+    assert_eq!(staged_store.registry().lookup(asset_id).unwrap().labels(), ["staged"]);
 
     let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
     assert_eq!(source_store.generation_sha256(), Some(&source_generation));
@@ -163,21 +155,14 @@ fn inspection_process_group_helper() {
     };
     let executable = std::env::current_exe().unwrap();
     let mut sleeper = Command::new(executable)
-        .args([
-            "--exact",
-            "inspect::tests::inspection_sleep_helper",
-            "--nocapture",
-        ])
+        .args(["--exact", "inspect::tests::inspection_sleep_helper", "--nocapture"])
         .env(SLEEP_ENV, "1")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    if let Err(err) = std::fs::write(
-        &pid_path,
-        format!("{} {}", std::process::id(), sleeper.id()),
-    ) {
+    if let Err(err) = std::fs::write(&pid_path, format!("{} {}", std::process::id(), sleeper.id())) {
         let _ = sleeper.kill();
         let _ = sleeper.wait();
         panic!("write inspection process ids: {err}");
@@ -288,15 +273,7 @@ fn process_has_exited(process: i32) -> bool {
     let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
     // SAFETY: `info` is a local `proc_bsdinfo` slot, so the pointer is aligned
     // and writable for exactly `size` bytes, the length passed.
-    let written = unsafe {
-        libc::proc_pidinfo(
-            process,
-            libc::PROC_PIDTBSDINFO,
-            0,
-            info.as_mut_ptr().cast(),
-            size,
-        )
-    };
+    let written = unsafe { libc::proc_pidinfo(process, libc::PROC_PIDTBSDINFO, 0, info.as_mut_ptr().cast(), size) };
     // SAFETY: the `||` reads the slot only when proc_pidinfo wrote all `size`
     // bytes of it, so every field of the `proc_bsdinfo` is initialized.
     written != size || unsafe { info.assume_init() }.pbi_status == libc::SZOMB

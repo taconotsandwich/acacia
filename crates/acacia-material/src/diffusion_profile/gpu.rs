@@ -1,7 +1,5 @@
 use acacia_ecs::{Resource, World};
-use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferStore, BufferUsages, FrameUploadBatch, GpuDevice,
-};
+use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, BufferUsages, FrameUploadBatch, GpuDevice};
 
 use super::DiffusionProfileTable;
 use crate::upload_snapshot::UploadSnapshot;
@@ -40,13 +38,7 @@ pub(super) fn upload_profiles(world: &mut World) {
         });
     table
         .snapshot
-        .queue_if_changed(
-            &mut uploads,
-            &buffers,
-            table.buffer,
-            0,
-            bytemuck::cast_slice(&data),
-        )
+        .queue_if_changed(&mut uploads, &buffers, table.buffer, 0, bytemuck::cast_slice(&data))
         .expect("diffusion profile table upload");
     world.insert_resource(table);
     world.insert_resource(gpu);

@@ -38,8 +38,7 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
 
     // Vulkan permits timestamp writes inside render passes, so both RHI promises move together.
     if features_enabled(limits.timestamp_compute_and_graphics) {
-        translated |=
-            GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+        translated |= GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
     }
     if features_enabled(multiview_features.multiview) {
         translated |= GraphicsFeatures::MULTIVIEW;
@@ -59,16 +58,15 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
         translated |= GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
     }
     let runtime_descriptor_array = api_version >= vk::API_VERSION_1_2
-        && vulkan12_features
-            .is_some_and(|features| features_enabled(features.runtime_descriptor_array));
-    let texture_binding_array = runtime_descriptor_array
-        && features_enabled(features.shader_sampled_image_array_dynamic_indexing);
-    let buffer_binding_array = runtime_descriptor_array
-        && features_enabled(features.shader_uniform_buffer_array_dynamic_indexing);
-    let storage_buffer_binding_array = runtime_descriptor_array
-        && features_enabled(features.shader_storage_buffer_array_dynamic_indexing);
-    let storage_image_binding_array = runtime_descriptor_array
-        && features_enabled(features.shader_storage_image_array_dynamic_indexing);
+        && vulkan12_features.is_some_and(|features| features_enabled(features.runtime_descriptor_array));
+    let texture_binding_array =
+        runtime_descriptor_array && features_enabled(features.shader_sampled_image_array_dynamic_indexing);
+    let buffer_binding_array =
+        runtime_descriptor_array && features_enabled(features.shader_uniform_buffer_array_dynamic_indexing);
+    let storage_buffer_binding_array =
+        runtime_descriptor_array && features_enabled(features.shader_storage_buffer_array_dynamic_indexing);
+    let storage_image_binding_array =
+        runtime_descriptor_array && features_enabled(features.shader_storage_image_array_dynamic_indexing);
     if texture_binding_array {
         translated |= GraphicsFeatures::TEXTURE_BINDING_ARRAY;
     }
@@ -109,9 +107,7 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
     if api_version >= vk::API_VERSION_1_2
         && let Some(vulkan12_features) = vulkan12_features
     {
-        if runtime_descriptor_array
-            && features_enabled(vulkan12_features.descriptor_binding_partially_bound)
-        {
+        if runtime_descriptor_array && features_enabled(vulkan12_features.descriptor_binding_partially_bound) {
             translated |= GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
         }
         if texture_binding_array
@@ -144,15 +140,12 @@ fn features_enabled(value: vk::Bool32) -> bool {
 }
 
 pub(super) fn has_extension(properties: &[vk::ExtensionProperties], name: &CStr) -> bool {
-    properties.iter().any(
-        |property| matches!(property.extension_name_as_c_str(), Ok(candidate) if candidate == name),
-    )
+    properties
+        .iter()
+        .any(|property| matches!(property.extension_name_as_c_str(), Ok(candidate) if candidate == name))
 }
 
-pub(super) fn dynamic_rendering_available(
-    api_version: u32,
-    properties: &[vk::ExtensionProperties],
-) -> bool {
+pub(super) fn dynamic_rendering_available(api_version: u32, properties: &[vk::ExtensionProperties]) -> bool {
     api_version >= vk::API_VERSION_1_3
         || (has_extension(properties, ash::khr::dynamic_rendering::NAME)
             && (api_version >= vk::API_VERSION_1_2

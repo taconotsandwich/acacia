@@ -147,22 +147,20 @@ mod source_path;
 mod texture;
 
 pub use document::{
-    CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers,
-    MaterialTextures, ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera,
-    ModelDocument, ModelInfluence, ModelInterpolation, ModelKeyframe, ModelLight, ModelMaterial,
-    ModelMesh, ModelMorph, ModelMorphTrack, ModelNode, ModelSkeleton, ModelSkin, ModelTexture,
-    ModelTransform, NodeAttachment, SamplerFilter, SamplerWrap, TextureBinding, TextureSampler,
-    TextureSource,
+    CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers, MaterialTextures,
+    ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera, ModelDocument, ModelInfluence, ModelInterpolation,
+    ModelKeyframe, ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack, ModelNode, ModelSkeleton,
+    ModelSkin, ModelTexture, ModelTransform, NodeAttachment, SamplerFilter, SamplerWrap, TextureBinding,
+    TextureSampler, TextureSource,
 };
 pub use emit::emit_model;
 pub use morph_schema::{
-    MORPH_BINDING_TYPE_NAME, MorphBindingSchema, build_morph_binding_schemas,
-    derive_morph_class_name, is_csharp_identifier, morph_render_node_name,
-    render_morph_binding_descriptor,
+    MORPH_BINDING_TYPE_NAME, MorphBindingSchema, build_morph_binding_schemas, derive_morph_class_name,
+    is_csharp_identifier, morph_render_node_name, render_morph_binding_descriptor,
 };
 pub use settings::{
-    CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialSettingsFile,
-    ModelImportCapabilities, ModelImportSettings, TextureColorSpacePolicy,
+    CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
+    ModelImportSettings, TextureColorSpacePolicy,
 };
 pub use settings_decode::{canonical_model_texture_reference, decode_model_import_settings};
 pub use settings_resolve::{ResolvedMaterialOverride, ResolvedModelImportSettings};

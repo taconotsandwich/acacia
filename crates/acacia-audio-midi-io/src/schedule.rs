@@ -126,9 +126,7 @@ impl MidiScheduler {
         if self.pending.len() == self.options.capacity as usize
             || self.status.pending_bytes + bytes > u64::from(self.options.max_bytes)
         {
-            return Err(super::invalid(
-                "scheduled message count or byte budget exhausted",
-            ));
+            return Err(super::invalid("scheduled message count or byte budget exhausted"));
         }
         let storage = self.storage.reserve_additional(bytes)?;
         let message = build()?;
@@ -176,32 +174,18 @@ impl MidiScheduler {
 
 pub trait MidiSchedulerInternal: Sized {
     #[cfg(feature = "script-bridge")]
-    fn schedule_bytes(
-        &mut self,
-        at: ScheduledTime,
-        bytes: &[u8],
-    ) -> Result<MidiScheduleId, AudioError>;
-    fn pop_due_if(
-        &mut self,
-        accept: impl FnOnce(&MidiMessage) -> bool,
-    ) -> Result<Option<MidiDispatch>, AudioError>;
+    fn schedule_bytes(&mut self, at: ScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError>;
+    fn pop_due_if(&mut self, accept: impl FnOnce(&MidiMessage) -> bool) -> Result<Option<MidiDispatch>, AudioError>;
 }
 
 impl MidiSchedulerInternal for MidiScheduler {
     #[cfg(feature = "script-bridge")]
-    fn schedule_bytes(
-        &mut self,
-        at: ScheduledTime,
-        bytes: &[u8],
-    ) -> Result<MidiScheduleId, AudioError> {
+    fn schedule_bytes(&mut self, at: ScheduledTime, bytes: &[u8]) -> Result<MidiScheduleId, AudioError> {
         acacia_audio_midi::message::validate(bytes)?;
         self.schedule_with(at, bytes.len(), || MidiMessage::new(bytes))
     }
 
-    fn pop_due_if(
-        &mut self,
-        accept: impl FnOnce(&MidiMessage) -> bool,
-    ) -> Result<Option<MidiDispatch>, AudioError> {
+    fn pop_due_if(&mut self, accept: impl FnOnce(&MidiMessage) -> bool) -> Result<Option<MidiDispatch>, AudioError> {
         self.runtime.require_active()?;
         if self.runtime.clock.is_paused() {
             return Ok(None);

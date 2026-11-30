@@ -34,8 +34,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let triangle_idx =
-        |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
+    let triangle_idx = |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
     let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
     for r in 0..depth {
@@ -357,11 +356,7 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
 
     tick(&mut app, 1);
 
-    let pos = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
     let dx = pos.x - 1.0;
     // Single tick at speed=1.0 with dt=1/60 ~ 0.0167 m. If the agent system
     // is duplicated, the integration runs twice and dx jumps to ~0.024 m.
@@ -424,10 +419,7 @@ fn changing_agent_type_id_at_runtime_re_plans_with_new_navmesh() {
     // Swap to agent_type 7. The destination (15, 0, 15) is outside the 5x5
     // navmesh so the new path should fail / clamp to inside that navmesh.
     {
-        let agent_component = app
-            .world
-            .get_component_mut::<NavMeshAgent3D>(entity)
-            .unwrap();
+        let agent_component = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
         agent_component.agent_type_id = 7;
         // Force a re-plan by setting a destination inside the small mesh.
         agent_component.set_destination(Vec3::new(4.0, 0.0, 4.0));

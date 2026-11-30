@@ -13,8 +13,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip,
-    AudioClipLoadType, AudioConfig, AudioMixer, AudioPcmFormat, AudioState, BusId, PlayOptions,
+    AudioBankLoadOptions, AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType,
+    AudioConfig, AudioMixer, AudioPcmFormat, AudioState, BusId, PlayOptions,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -114,9 +114,7 @@ fn load_clip(state: &AudioState, file: &Path) -> Result<AudioClip, String> {
     let refused = |error: String| format!("Clip {}: {error}", file.display());
     let codec = codec_of(file).map_err(refused)?;
     let banks = state.banks();
-    let bank = banks
-        .create(BANK)
-        .map_err(|error| refused(error.to_string()))?;
+    let bank = banks.create(BANK).map_err(|error| refused(error.to_string()))?;
     banks
         .load_clip(
             bank,
@@ -147,27 +145,16 @@ struct Take {
 
 impl Take {
     /// The engine and the clip, with nothing written or playing yet.
-    fn prepare(
-        plan: TakePlan,
-        output: PreviewOutput,
-        pace: Pace,
-    ) -> Result<(Self, AudioClip), String> {
+    fn prepare(plan: TakePlan, output: PreviewOutput, pace: Pace) -> Result<(Self, AudioClip), String> {
         let mut app = output.engine(config_of(&plan.mixer)?);
-        output
-            .open(&mut app)
-            .map_err(|error| format!("No sound: {error}"))?;
+        output.open(&mut app).map_err(|error| format!("No sound: {error}"))?;
         let bus = app
             .world
             .resource::<AudioMixer>()
             .find_bus(&plan.bus)
             .ok_or_else(|| format!("The mixer has no bus '{}'.", plan.bus))?;
         let clip = load_clip(&app.world.resource::<AudioState>(), &plan.clip)?;
-        let take = Self {
-            app,
-            bus,
-            plan,
-            pace,
-        };
+        let take = Self { app, bus, plan, pace };
         Ok((take, clip))
     }
 
@@ -185,9 +172,7 @@ impl Take {
                     ..AudioCaptureOptions::default()
                 },
             )
-            .map_err(|error| {
-                format!("The take cannot be written to {}: {error}", file.display())
-            })?;
+            .map_err(|error| format!("The take cannot be written to {}: {error}", file.display()))?;
         let played = self.app.world.resource_mut::<AudioState>().play(
             clip,
             &PlayOptions {
@@ -204,11 +189,7 @@ impl Take {
     }
 
     fn sample_rate(&self) -> u32 {
-        self.app
-            .world
-            .resource::<AudioState>()
-            .clock_handle()
-            .sample_rate()
+        self.app.world.resource::<AudioState>().clock_handle().sample_rate()
     }
 
     /// Run the engine's frame, rendering on the way when no device does.
@@ -272,13 +253,8 @@ impl Take {
     /// Why a closed capture will not do as a take, if it will not.
     fn fault(&self, status: &AudioCaptureStatus) -> Option<String> {
         status.error.clone().or_else(|| {
-            let total = self
-                .export_frames()
-                .filter(|total| *total != status.frames)?;
-            Some(format!(
-                "the export came to {} of {total} frames",
-                status.frames
-            ))
+            let total = self.export_frames().filter(|total| *total != status.frames)?;
+            Some(format!("the export came to {} of {total} frames", status.frames))
         })
     }
 
@@ -365,21 +341,17 @@ impl RecordingRig {
             self.message = "A take is already running.".to_owned();
             return;
         }
-        let pace = Pace::Export {
-            total: 0,
-            rendered: 0,
-        };
-        let opened =
-            Take::prepare(plan, PreviewOutput::Manual, pace).and_then(|(mut take, clip)| {
-                let seconds = seconds.unwrap_or(clip.duration);
-                let total = (seconds * f64::from(take.sample_rate())).round() as u64;
-                if total == 0 {
-                    return Err("There is nothing to export: the length is zero.".to_owned());
-                }
-                take.pace = Pace::Export { total, rendered: 0 };
-                take.roll(&clip)?;
-                Ok(take)
-            });
+        let pace = Pace::Export { total: 0, rendered: 0 };
+        let opened = Take::prepare(plan, PreviewOutput::Manual, pace).and_then(|(mut take, clip)| {
+            let seconds = seconds.unwrap_or(clip.duration);
+            let total = (seconds * f64::from(take.sample_rate())).round() as u64;
+            if total == 0 {
+                return Err("There is nothing to export: the length is zero.".to_owned());
+            }
+            take.pace = Pace::Export { total, rendered: 0 };
+            take.roll(&clip)?;
+            Ok(take)
+        });
         self.start(opened);
     }
 
@@ -399,11 +371,7 @@ impl RecordingRig {
     }
 
     fn stop(&mut self) {
-        if self
-            .take
-            .as_ref()
-            .is_some_and(|take| take.export_frames().is_some())
-        {
+        if self.take.as_ref().is_some_and(|take| take.export_frames().is_some()) {
             self.abandon(CANCELLED.to_owned());
         } else {
             self.finish();
@@ -449,11 +417,7 @@ impl RecordingRig {
     /// Render by hand, for a test that reads what comes out.
     #[cfg(test)]
     pub(super) fn render_now(&mut self, frames: usize) -> Vec<f32> {
-        self.take
-            .as_mut()
-            .expect("a take to render")
-            .render(frames)
-            .unwrap()
+        self.take.as_mut().expect("a take to render").render(frames).unwrap()
     }
 }
 

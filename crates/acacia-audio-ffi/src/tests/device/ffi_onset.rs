@@ -56,8 +56,7 @@ fn onset_lifecycle_snapshot_and_event_queue_cross_the_abi() {
         };
         let mut pcm = vec![0.0; 8192];
         for (i, value) in pcm[2048..4096].iter_mut().enumerate() {
-            *value =
-                0.5 * (std::f32::consts::TAU * 1000.0 * i as f32 / config.sample_rate as f32).sin();
+            *value = 0.5 * (std::f32::consts::TAU * 1000.0 * i as f32 / config.sample_rate as f32).sin();
         }
         analyzer.analyze(&pcm, 1, config.sample_rate, 100);
         assert_eq!(acacia_audio_mixer_get_onset(0, Out::from(&mut out)), 1);
@@ -98,10 +97,7 @@ fn onset_lifecycle_snapshot_and_event_queue_cross_the_abi() {
         ));
         assert_eq!(acacia_audio_mixer_stop_onset(0), StatusCode::Ok);
         assert_eq!(acacia_audio_mixer_is_onset_running(0), 0);
-        assert_eq!(
-            acacia_audio_mixer_reset_onset(99),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_mixer_reset_onset(99), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
     assert_eq!(start(), StatusCode::InternalError);
@@ -115,21 +111,12 @@ fn disabled_onset_exports_identify_the_feature() {
         acacia_audio_mixer_start_onset(0, 1024, 256, 1.5, 200.0, 50.0, -60.0, 8),
         StatusCode::InvalidArgument
     );
-    assert_eq!(
-        acacia_audio_mixer_stop_onset(0),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        acacia_audio_mixer_reset_onset(0),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_mixer_stop_onset(0), StatusCode::InvalidArgument);
+    assert_eq!(acacia_audio_mixer_reset_onset(0), StatusCode::InvalidArgument);
     assert_eq!(acacia_audio_mixer_is_onset_running(0), FFI_ERROR_BOOL);
     let mut snapshot = UNWRITTEN;
     let mut event = NO_EVENT;
-    assert_eq!(
-        acacia_audio_mixer_get_onset(0, Out::from(&mut snapshot)),
-        -1
-    );
+    assert_eq!(acacia_audio_mixer_get_onset(0, Out::from(&mut snapshot)), -1);
     assert_eq!(acacia_audio_mixer_poll_onset(0, Out::from(&mut event)), -1);
     assert!(peek_last_error().contains("audio_analysis"));
     assert_eq!((snapshot, event), (UNWRITTEN, NO_EVENT));

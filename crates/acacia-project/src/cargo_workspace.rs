@@ -11,8 +11,7 @@ pub fn root(project: &Path) -> PathBuf {
         .unwrap();
     let canonical = project.canonicalize().ok();
     for name in ["acacia-editor-app", "acacia-launcher-app"] {
-        if canonical.is_some() && canonical == engine.join("crates").join(name).canonicalize().ok()
-        {
+        if canonical.is_some() && canonical == engine.join("crates").join(name).canonicalize().ok() {
             return engine.to_path_buf();
         }
     }
@@ -24,13 +23,10 @@ pub fn load(project: &Path) -> Result<toml::Table, String> {
     let path = root(project).join("Cargo.toml");
     let text = std::fs::read_to_string(&path)
         .map_err(|error| format!("read project workspace {}: {error}", path.display()))?;
-    let manifest: toml::Table = toml::from_str(&text)
-        .map_err(|error| format!("parse project workspace {}: {error}", path.display()))?;
+    let manifest: toml::Table =
+        toml::from_str(&text).map_err(|error| format!("parse project workspace {}: {error}", path.display()))?;
     if !manifest.get("workspace").is_some_and(toml::Value::is_table) {
-        return Err(format!(
-            "{} must declare the project's [workspace]",
-            path.display()
-        ));
+        return Err(format!("{} must declare the project's [workspace]", path.display()));
     }
     Ok(manifest)
 }
@@ -50,19 +46,11 @@ pub fn profiles(project: &Path) -> Result<toml::Table, String> {
 
 pub fn profiles_toml(project: &Path) -> Result<String, String> {
     let profiles = profiles(project)?;
-    toml::to_string(&toml::Table::from_iter([(
-        "profile".into(),
-        profiles.into(),
-    )]))
-    .map_err(|error| error.to_string())
+    toml::to_string(&toml::Table::from_iter([("profile".into(), profiles.into())])).map_err(|error| error.to_string())
 }
 
 /// Resolve a profile field through custom-profile inheritance.
-pub fn profile_value(
-    project: &Path,
-    profile: &str,
-    field: &str,
-) -> Result<Option<toml::Value>, String> {
+pub fn profile_value(project: &Path, profile: &str, field: &str) -> Result<Option<toml::Value>, String> {
     let profiles = profiles(project)?;
     let mut name = profile;
     let mut visited = std::collections::HashSet::new();
@@ -84,8 +72,7 @@ pub fn profile_value(
 /// Initialize a new project with the engine's current defaults.
 /// Existing projects are authored independently after creation.
 pub fn write_default(project: &Path, members: &[&str]) -> Result<(), String> {
-    let engine: toml::Table =
-        toml::from_str(include_str!("../../../Cargo.toml")).map_err(|error| error.to_string())?;
+    let engine: toml::Table = toml::from_str(include_str!("../../../Cargo.toml")).map_err(|error| error.to_string())?;
     let workspace = toml::Table::from_iter([
         ("resolver".into(), "3".into()),
         (

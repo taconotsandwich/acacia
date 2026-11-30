@@ -13,8 +13,8 @@ use super::permission::android::with_activity;
 use super::{DeviceFormat, Opened};
 use acacia_audio_mixer::input::ring::CaptureReader;
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingCapabilities,
-    input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions,
+    input::processing::AudioInputProcessingCapabilities, input::processing::AudioInputProcessingStatus,
+    input::types::AudioInputOptions,
 };
 
 #[cfg(feature = "test-support")]
@@ -125,9 +125,5 @@ pub(super) fn open(
     let (reader, device) = receiver
         .recv()
         .map_err(|_| AudioError::Device("Android capture worker stopped while opening".into()))??;
-    Ok(Opened {
-        owner,
-        reader,
-        device,
-    })
+    Ok(Opened { owner, reader, device })
 }

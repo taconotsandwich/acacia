@@ -97,18 +97,12 @@ fn composite_array_elements_format_like_top_level_fields() {
     assert_eq!(waypoints[0].editor_kind, "array-header");
     assert_eq!(waypoints[0].value, "2");
 
-    let first = fields
-        .iter()
-        .find(|field| field.field_key == "waypoints[0]")
-        .unwrap();
+    let first = fields.iter().find(|field| field.field_key == "waypoints[0]").unwrap();
     assert_eq!(first.editor_kind, "vec3");
     assert!(first.editable);
     assert_eq!(first.array_index, 0);
     assert_eq!(first.value, "1.000, 2.000, 3.000");
-    let second = fields
-        .iter()
-        .find(|field| field.field_key == "waypoints[1]")
-        .unwrap();
+    let second = fields.iter().find(|field| field.field_key == "waypoints[1]").unwrap();
     assert_eq!(second.value, "4.000, 5.000, 6.000");
     assert_eq!(second.array_index, 1);
 }
@@ -169,20 +163,12 @@ fn mutate_node_component_array_edits_a_non_selected_node_and_records_undo() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
     state.set_component_manifest(typed_component_manifest());
-    state.set_nodes(vec![
-        typed_array_node(&target_id),
-        Node::new(&other_id, "Other"),
-    ]);
+    state.set_nodes(vec![typed_array_node(&target_id), Node::new(&other_id, "Other")]);
     // Select a DIFFERENT node; the mutation must target `target_id` directly.
     state.select_node(&other_id);
 
     let array_len = |state: &EditorState| {
-        state
-            .nodes
-            .iter()
-            .find(|node| node.id == target_id)
-            .unwrap()
-            .components["TypedSample"]
+        state.nodes.iter().find(|node| node.id == target_id).unwrap().components["TypedSample"]
             .as_table()
             .unwrap()["samples"]
             .as_array()
@@ -192,12 +178,7 @@ fn mutate_node_component_array_edits_a_non_selected_node_and_records_undo() {
 
     assert_eq!(array_len(&state), 3);
     state
-        .mutate_node_component_array(
-            &target_id,
-            "TypedSample",
-            "samples",
-            ComponentArrayOp::Insert,
-        )
+        .mutate_node_component_array(&target_id, "TypedSample", "samples", ComponentArrayOp::Insert)
         .unwrap();
     assert_eq!(array_len(&state), 4);
     // The selection is untouched by the node-id variant.
@@ -205,12 +186,7 @@ fn mutate_node_component_array_edits_a_non_selected_node_and_records_undo() {
     assert!(state.snapshot().can_undo);
 
     state
-        .mutate_node_component_array(
-            &target_id,
-            "TypedSample",
-            "samples",
-            ComponentArrayOp::Remove(0),
-        )
+        .mutate_node_component_array(&target_id, "TypedSample", "samples", ComponentArrayOp::Remove(0))
         .unwrap();
     assert_eq!(array_len(&state), 3);
 
@@ -248,26 +224,15 @@ fn reference_collection_mutations_are_canonical_and_atomically_undoable() {
     assert_eq!(state.history.undo_stack.len(), history_before + 1);
     assert_eq!(state.nodes[0].refs, refs_before);
     assert_eq!(
-        state.nodes[0].components["Owner"]["targets"]
-            .as_array()
-            .unwrap()
-            .len(),
+        state.nodes[0].components["Owner"]["targets"].as_array().unwrap().len(),
         2
     );
 
     state
-        .mutate_node_component_array(
-            &node_id,
-            "Owner",
-            "targets",
-            ComponentArrayOp::Move { from: 0, to: 1 },
-        )
+        .mutate_node_component_array(&node_id, "Owner", "targets", ComponentArrayOp::Move { from: 0, to: 1 })
         .unwrap();
     assert_eq!(state.history.undo_stack.len(), history_before + 2);
-    assert_eq!(
-        state.nodes[0].components["Owner"]["targets"][1].as_integer(),
-        Some(2)
-    );
+    assert_eq!(state.nodes[0].components["Owner"]["targets"][1].as_integer(), Some(2));
 
     for path in ["list_targets", "dictionary_targets", "aggregate_targets"] {
         let before = state.history.undo_stack.len();

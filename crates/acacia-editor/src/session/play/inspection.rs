@@ -19,10 +19,7 @@ impl PlayDomain {
         if !self.session_state.is_active() {
             return Err(InspectionUnavailable::NoSession);
         }
-        let backend = self
-            .backend
-            .as_mut()
-            .ok_or(InspectionUnavailable::NoSession)?;
+        let backend = self.backend.as_mut().ok_or(InspectionUnavailable::NoSession)?;
         let requested = request.session;
         backend.inspect(request)?.scoped_to(requested)
     }
@@ -31,10 +28,7 @@ impl PlayDomain {
         if !self.session_state.is_active() {
             return Err(InspectionUnavailable::NoSession);
         }
-        let backend = self
-            .backend
-            .as_mut()
-            .ok_or(InspectionUnavailable::NoSession)?;
+        let backend = self.backend.as_mut().ok_or(InspectionUnavailable::NoSession)?;
         let requested = request.session;
         backend.inspection_command(request)?.scoped_to(requested)
     }

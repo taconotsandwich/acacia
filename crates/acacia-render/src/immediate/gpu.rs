@@ -3,17 +3,15 @@ use std::sync::Mutex;
 
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState, DepthStencilState,
-    FragmentState, PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor,
-    RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor,
-    VertexBufferLayout, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
+    BufferBindingType, ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions, PipelineLayout,
+    PipelineLayoutDescriptor, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
+    ShaderModuleDescriptor, VertexBufferLayout, VertexState,
 };
 use acacia_gpu::{
-    BlendState, BufferUsages, ColorWrites, CompareFunction, GpuDevice, GpuError, MultisampleState,
-    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StencilState,
-    StreamedBuffer, TextureFormat, TextureFormatFeatures, TextureUsages, VertexAttribute,
-    VertexFormat, VertexStepMode,
+    BlendState, BufferUsages, ColorWrites, CompareFunction, GpuDevice, GpuError, MultisampleState, PrimitiveState,
+    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StencilState, StreamedBuffer, TextureFormat,
+    TextureFormatFeatures, TextureUsages, VertexAttribute, VertexFormat, VertexStepMode,
 };
 
 use super::{ImmediateDrawLayer, ImmediatePrimitiveBatch, ImmediateVertex};
@@ -52,10 +50,7 @@ impl ImmediateStreams {
         Self {
             view: StreamedBuffer::new("acacia.immediate.view_uniform", BufferUsages::UNIFORM),
             lines: StreamedBuffer::new("acacia.immediate.line_vertices", BufferUsages::VERTEX),
-            triangles: StreamedBuffer::new(
-                "acacia.immediate.triangle_vertices",
-                BufferUsages::VERTEX,
-            ),
+            triangles: StreamedBuffer::new("acacia.immediate.triangle_vertices", BufferUsages::VERTEX),
         }
     }
 }
@@ -122,9 +117,7 @@ impl ImmediateDrawGpu {
         let Some(format) = gpu.texture_format_capabilities(key.color_format) else {
             return;
         };
-        if !format
-            .allowed_usages
-            .contains(TextureUsages::RENDER_ATTACHMENT)
+        if !format.allowed_usages.contains(TextureUsages::RENDER_ATTACHMENT)
             || !format.features.contains(TextureFormatFeatures::BLENDABLE)
         {
             return;

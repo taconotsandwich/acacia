@@ -5,8 +5,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCommandCaptureLog, AudioCommandCaptureOptions, AudioInspection, AudioLiveEditResult,
-    RecordedAudioCommand,
+    AudioCommandCaptureLog, AudioCommandCaptureOptions, AudioInspection, AudioLiveEditResult, RecordedAudioCommand,
 };
 
 use super::replay::{compare, pass_of, problems};
@@ -27,29 +26,22 @@ fn live() -> Option<LiveStatus> {
 }
 
 fn is_done(reading: Option<&Reading>) -> bool {
-    !matches!(
-        reading,
-        None | Some(Reading::Opening | Reading::Replaying { .. })
-    )
+    !matches!(reading, None | Some(Reading::Opening | Reading::Replaying { .. }))
 }
 
 /// Read an opened recording to its end, with no game to run.
 fn settled(view: &mut RecordingView<u64>, project: &Path) -> Reading {
     let link = Scripted::default();
 
-    acacia_benchmark_support::wait_until(
-        "recording view did not finish reading",
-        Some(PATIENCE),
-        || {
-            if is_done(view.reading()) {
-                return Some(());
-            }
+    acacia_benchmark_support::wait_until("recording view did not finish reading", Some(PATIENCE), || {
+        if is_done(view.reading()) {
+            return Some(());
+        }
 
-            view.update(&link, Some(project), Instant::now());
+        view.update(&link, Some(project), Instant::now());
 
-            None
-        },
-    );
+        None
+    });
     view.reading().unwrap().clone()
 }
 
@@ -82,15 +74,8 @@ fn real_log(options: AudioCommandCaptureOptions) -> AudioCommandCaptureLog {
 }
 
 /// Capture a game from the view: start, a tone, stop, and on to the verdict.
-fn capture_through_the_view(
-    game: &mut Game,
-    client: &mut LiveClient,
-    view: &mut RecordingView,
-    project: &Path,
-) {
-    game.drive(client, "a first look", |client| {
-        client.observation().is_some()
-    });
+fn capture_through_the_view(game: &mut Game, client: &mut LiveClient, view: &mut RecordingView, project: &Path) {
+    game.drive(client, "a first look", |client| client.observation().is_some());
     view.start_capture(client, Some(project));
     game.drive(client, "the capture to start", |client| {
         view.update(&*client, Some(project), Instant::now());
@@ -126,11 +111,7 @@ fn a_whole_capture_replays_what_the_game_played() {
     assert_eq!(*pass, pass_of(played, 2, RATE as u32));
     assert!(pass.peak > 0.2, "{pass:?}");
     assert!(text.verdict.contains(": exact replay."), "{}", text.verdict);
-    assert!(
-        text.detail.contains("Commands: 1 accepted"),
-        "{}",
-        text.detail
-    );
+    assert!(text.detail.contains("Commands: 1 accepted"), "{}", text.detail);
     assert!(!text.status.contains("Capturing"), "{}", text.status);
 }
 
@@ -164,9 +145,7 @@ fn a_capture_that_dropped_commands_is_flagged_and_never_replayed() {
     game.tone(1000.0, 0.25);
     let mut client = game.client();
     let mut view = RecordingView::default();
-    game.drive(&mut client, "a first look", |client| {
-        client.observation().is_some()
-    });
+    game.drive(&mut client, "a first look", |client| client.observation().is_some());
     view.start_capture(&mut client, Some(project.path()));
     game.drive(&mut client, "the capture to start", |client| {
         view.update(&*client, Some(project.path()), Instant::now());
@@ -224,10 +203,7 @@ fn a_command_with_no_recipe_is_named() {
     let (view, reading) = opened(project.path(), "play-1.json");
     assert!(matches!(reading, Reading::Incomplete { .. }), "{reading:?}");
     let verdict = view.text(Instant::now()).verdict;
-    assert!(
-        verdict.contains(": 1 (a_processor_this_lacks)."),
-        "{verdict}"
-    );
+    assert!(verdict.contains(": 1 (a_processor_this_lacks)."), "{verdict}");
 }
 
 /// A way to spoil a whole log, and the line it must bring.
@@ -251,18 +227,12 @@ fn every_lack_a_capture_can_report_has_its_line() {
             "The game's audio restarted during it.",
         ),
         (|log| log.status.missed_commands = 3, "Commands dropped: 3."),
-        (
-            |log| log.status.missed_graph_inputs = 3,
-            "Graph inputs dropped: 3.",
-        ),
+        (|log| log.status.missed_graph_inputs = 3, "Graph inputs dropped: 3."),
         (
             |log| log.status.missed_input_observations = 3,
             "Input dropped: 3 observations.",
         ),
-        (
-            |log| log.status.missed_render_blocks = 3,
-            "Render blocks dropped: 3.",
-        ),
+        (|log| log.status.missed_render_blocks = 3, "Render blocks dropped: 3."),
         (
             |log| log.status.queued = 3,
             "Commands that never reached the render: 3.",
@@ -282,18 +252,11 @@ fn every_lack_a_capture_can_report_has_its_line() {
 #[test]
 fn replays_that_differ_are_not_exact() {
     let first = pass_of(&[0.5, 0.25], 2, RATE as u32);
-    let second = pass_of(
-        &[0.5, f32::from_bits(0.25f32.to_bits() + 1)],
-        2,
-        RATE as u32,
-    );
+    let second = pass_of(&[0.5, f32::from_bits(0.25f32.to_bits() + 1)], 2, RATE as u32);
     assert_ne!(first.fingerprint, second.fingerprint);
     let reading = compare(String::new(), first, second);
     assert!(matches!(reading, Reading::Differs { .. }), "{reading:?}");
-    assert!(matches!(
-        compare(String::new(), first, first),
-        Reading::Exact { .. }
-    ));
+    assert!(matches!(compare(String::new(), first, first), Reading::Exact { .. }));
 }
 
 #[test]
@@ -366,9 +329,7 @@ fn looks_at_a_game_are_never_called_exact() {
     view.start_looks(Instant::now());
     game.drive(&mut client, "some looks", |client| {
         view.update(&*client, Some(project.path()), Instant::now());
-        view.text(Instant::now())
-            .status
-            .contains("Taking looks: 5 ")
+        view.text(Instant::now()).status.contains("Taking looks: 5 ")
     });
     view.stop_looks(Some(project.path()));
 
@@ -388,8 +349,7 @@ fn looks_at_a_game_are_never_called_exact() {
     assert!(file.looks.iter().all(|look| look.voices == 1));
     let text = view.text(Instant::now());
     assert!(
-        text.verdict
-            .contains("observation only, not an exact replay"),
+        text.verdict.contains("observation only, not an exact replay"),
         "{}",
         text.verdict
     );
@@ -403,12 +363,7 @@ fn looks_at_a_game_are_never_called_exact() {
     let mut newest: RecordingView = RecordingView::default();
     newest.open_newest(Some(project.path()));
     assert!(newest.reading().is_none());
-    assert!(
-        newest
-            .text(Instant::now())
-            .status
-            .contains("holds no captures yet")
-    );
+    assert!(newest.text(Instant::now()).status.contains("holds no captures yet"));
 }
 
 #[test]
@@ -446,12 +401,7 @@ fn looks_count_what_they_missed_and_end_at_the_most_they_hold() {
     assert!(detail.contains("restarted 1 times"), "{detail}");
     assert!(detail.contains("the most it can hold"), "{detail}");
     assert!(detail.matches("\nAt ").count() <= MAX_ROWS, "{detail}");
-    assert_eq!(
-        std::fs::read_dir(captures_dir(project.path()))
-            .unwrap()
-            .count(),
-        1
-    );
+    assert_eq!(std::fs::read_dir(captures_dir(project.path())).unwrap().count(), 1);
 }
 
 #[test]
@@ -536,11 +486,7 @@ fn play_stopping_mid_capture_opens_the_log_it_leaves() {
     view.update(&link, Some(project.path()), now + Duration::from_secs(1));
     assert!(matches!(view.reading(), Some(Reading::Opening)));
     settled(&mut view, project.path());
-    assert!(
-        view.text(now)
-            .verdict
-            .starts_with("play-2.json: exact replay.")
-    );
+    assert!(view.text(now).verdict.starts_with("play-2.json: exact replay."));
 }
 
 #[test]
@@ -564,20 +510,11 @@ fn what_is_not_a_recording_says_so() {
     let project = tempfile::tempdir().unwrap();
     let mut view: RecordingView = RecordingView::default();
     view.open_named(Some(project.path()));
-    assert!(
-        view.text(Instant::now())
-            .status
-            .contains("Name a recording")
-    );
+    assert!(view.text(Instant::now()).status.contains("Name a recording"));
 
     let (missing, reading) = opened(project.path(), "gone.json");
     assert!(matches!(reading, Reading::Failed(_)), "{reading:?}");
-    assert!(
-        missing
-            .text(Instant::now())
-            .verdict
-            .starts_with("gone.json: ")
-    );
+    assert!(missing.text(Instant::now()).verdict.starts_with("gone.json: "));
 
     std::fs::create_dir_all(captures_dir(project.path())).unwrap();
     std::fs::write(captures_dir(project.path()).join("junk.json"), b"{}").unwrap();

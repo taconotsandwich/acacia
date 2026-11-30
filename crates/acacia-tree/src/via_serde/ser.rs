@@ -131,20 +131,11 @@ impl<'w> ser::Serializer for NodeSerializer<'w> {
         leaf(null())
     }
 
-    fn serialize_unit_variant(
-        self,
-        _: &'static str,
-        _: u32,
-        variant: &'static str,
-    ) -> Result<Node, TreeError> {
+    fn serialize_unit_variant(self, _: &'static str, _: u32, variant: &'static str) -> Result<Node, TreeError> {
         leaf(Value::String(variant.to_string()))
     }
 
-    fn serialize_newtype_struct<T: Serialize + ?Sized>(
-        self,
-        _: &'static str,
-        value: &T,
-    ) -> Result<Node, TreeError> {
+    fn serialize_newtype_struct<T: Serialize + ?Sized>(self, _: &'static str, value: &T) -> Result<Node, TreeError> {
         value.serialize(self)
     }
 
@@ -156,9 +147,7 @@ impl<'w> ser::Serializer for NodeSerializer<'w> {
         value: &T,
     ) -> Result<Node, TreeError> {
         let payload = value
-            .serialize(NodeSerializer {
-                writer: self.writer,
-            })
+            .serialize(NodeSerializer { writer: self.writer })
             .map_err(|error| error.at(variant, false))?;
         leaf(variant_table(variant, payload.into_value()))
     }
@@ -171,11 +160,7 @@ impl<'w> ser::Serializer for NodeSerializer<'w> {
         Ok(Elements::new(self.writer, length, None))
     }
 
-    fn serialize_tuple_struct(
-        self,
-        _: &'static str,
-        length: usize,
-    ) -> Result<Elements<'w>, TreeError> {
+    fn serialize_tuple_struct(self, _: &'static str, length: usize) -> Result<Elements<'w>, TreeError> {
         Ok(Elements::new(self.writer, length, None))
     }
 
@@ -231,9 +216,7 @@ impl<'w> Elements<'w> {
     fn push<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), TreeError> {
         let index = self.items.len();
         let node = value
-            .serialize(NodeSerializer {
-                writer: self.writer,
-            })
+            .serialize(NodeSerializer { writer: self.writer })
             .map_err(|error| {
                 let error = error.at(&index_segment(index), false);
                 match self.variant {
@@ -329,9 +312,7 @@ impl ser::SerializeMap for Entries<'_> {
             .ok_or_else(|| TreeError::new("a map value came before its key."))?;
         let segment = key_segment(&key);
         let node = value
-            .serialize(NodeSerializer {
-                writer: self.writer,
-            })
+            .serialize(NodeSerializer { writer: self.writer })
             .map_err(|error| error.at(&segment, false))?;
         match self.table.insert(key, node.into_value()) {
             Some(_) => Err(duplicate("the key").at(&segment, false)),
@@ -361,19 +342,13 @@ impl<'w> Fields<'w> {
         })
     }
 
-    fn field<T: Serialize + ?Sized>(
-        &mut self,
-        key: &'static str,
-        value: &T,
-    ) -> Result<(), TreeError> {
+    fn field<T: Serialize + ?Sized>(&mut self, key: &'static str, value: &T) -> Result<(), TreeError> {
         let node = if key.starts_with('$') {
             Err(TreeError::new(format!(
                 "Field name '{key}' starts with '$', which is reserved."
             )))
         } else {
-            value.serialize(NodeSerializer {
-                writer: self.writer,
-            })
+            value.serialize(NodeSerializer { writer: self.writer })
         };
         let node = node.map_err(|error| {
             let error = error.at(key, false);
@@ -400,11 +375,7 @@ impl ser::SerializeStruct for Fields<'_> {
     type Ok = Node;
     type Error = TreeError;
 
-    fn serialize_field<T: Serialize + ?Sized>(
-        &mut self,
-        key: &'static str,
-        value: &T,
-    ) -> Result<(), TreeError> {
+    fn serialize_field<T: Serialize + ?Sized>(&mut self, key: &'static str, value: &T) -> Result<(), TreeError> {
         self.field(key, value)
     }
 
@@ -417,11 +388,7 @@ impl ser::SerializeStructVariant for Fields<'_> {
     type Ok = Node;
     type Error = TreeError;
 
-    fn serialize_field<T: Serialize + ?Sized>(
-        &mut self,
-        key: &'static str,
-        value: &T,
-    ) -> Result<(), TreeError> {
+    fn serialize_field<T: Serialize + ?Sized>(&mut self, key: &'static str, value: &T) -> Result<(), TreeError> {
         self.field(key, value)
     }
 
@@ -525,20 +492,11 @@ impl ser::Serializer for KeySerializer {
         Err(bad_key())
     }
 
-    fn serialize_unit_variant(
-        self,
-        _: &'static str,
-        _: u32,
-        variant: &'static str,
-    ) -> Result<String, TreeError> {
+    fn serialize_unit_variant(self, _: &'static str, _: u32, variant: &'static str) -> Result<String, TreeError> {
         Ok(variant.to_string())
     }
 
-    fn serialize_newtype_struct<T: Serialize + ?Sized>(
-        self,
-        _: &'static str,
-        value: &T,
-    ) -> Result<String, TreeError> {
+    fn serialize_newtype_struct<T: Serialize + ?Sized>(self, _: &'static str, value: &T) -> Result<String, TreeError> {
         value.serialize(self)
     }
 
@@ -560,11 +518,7 @@ impl ser::Serializer for KeySerializer {
         Err(bad_key())
     }
 
-    fn serialize_tuple_struct(
-        self,
-        _: &'static str,
-        _: usize,
-    ) -> Result<Self::SerializeTupleStruct, TreeError> {
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeTupleStruct, TreeError> {
         Err(bad_key())
     }
 
@@ -582,11 +536,7 @@ impl ser::Serializer for KeySerializer {
         Err(bad_key())
     }
 
-    fn serialize_struct(
-        self,
-        _: &'static str,
-        _: usize,
-    ) -> Result<Self::SerializeStruct, TreeError> {
+    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeStruct, TreeError> {
         Err(bad_key())
     }
 

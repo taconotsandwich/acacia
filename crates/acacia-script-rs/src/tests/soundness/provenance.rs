@@ -11,9 +11,7 @@
 //! second pins the constructor's shape, so a unique world borrow cannot creep
 //! back into `ScriptCtx::new`.
 
-use acacia_ecs::{
-    ActivityPolicyKind, Component, ComponentTypeId, Entity, Name, World, WorldAccess,
-};
+use acacia_ecs::{ActivityPolicyKind, Component, ComponentTypeId, Entity, Name, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
@@ -49,10 +47,7 @@ struct Prober {
 }
 
 impl DeserializeFields for Prober {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _f: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _f: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -77,11 +72,7 @@ impl Update for Prober {
     }
 }
 
-fn attach_default<T: Default + Send + Sync + 'static>(
-    world: &mut World,
-    entity: Entity,
-    cid: ComponentTypeId,
-) {
+fn attach_default<T: Default + Send + Sync + 'static>(world: &mut World, entity: Entity, cid: ComponentTypeId) {
     world
         .add_boxed_component_by_id(entity, cid, Box::new(T::default()))
         .expect("script column registered");
@@ -113,16 +104,7 @@ fn invoke_callback_writes_the_instance_under_the_shared_provenance_of_the_contex
     };
 
     for expected_ticks in 1..=3 {
-        let ran = invoke_callback(
-            &mut world,
-            &seams,
-            entity,
-            cid,
-            thunk,
-            timing,
-            SCRIPT,
-            Callback::Update,
-        );
+        let ran = invoke_callback(&mut world, &seams, entity, cid, thunk, timing, SCRIPT, Callback::Update);
         assert!(ran, "the callback runs to completion");
         // SAFETY: `cid` is `Prober`'s column and `entity` carries it.
         let prober = { script::<Prober>(&world, entity, cid) };
@@ -145,13 +127,6 @@ fn script_ctx_new_takes_shared_world_access_not_a_unique_borrow() {
     let world = World::new();
     let seams = ScriptSeams::default();
     let entity = Entity::new(7, 1);
-    let ctx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&world),
-        &seams,
-    );
+    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
     assert!(!ctx.is_alive(entity));
 }

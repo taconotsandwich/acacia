@@ -1,7 +1,7 @@
 use acacia_rhi::{
-    BufferBindingType, ColorTargetState, ColorWrites, FragmentState, GraphicsFeatures,
-    ObjectHandle, PrimitiveTopology, RenderPipelineDescriptor, RhiDevice, RhiError, ShaderAbiEntry,
-    ShaderEntryPointId, ShaderStage, TextureFormat, VertexState, validation::ValidationResolver,
+    BufferBindingType, ColorTargetState, ColorWrites, FragmentState, GraphicsFeatures, ObjectHandle, PrimitiveTopology,
+    RenderPipelineDescriptor, RhiDevice, RhiError, ShaderAbiEntry, ShaderEntryPointId, ShaderStage, TextureFormat,
+    VertexState, validation::ValidationResolver,
 };
 
 use crate::VulkanEntryPointExtension;
@@ -10,9 +10,7 @@ use crate::vulkan::live_device::live_adapter;
 use super::super::render_pipeline_validation::validate_render_shader_interfaces_for_test;
 use super::super::{
     shader_interfaces::{ShaderEntryInterface, ShaderLocationIo, ShaderNumericType},
-    shader_reflection::{
-        NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType,
-    },
+    shader_reflection::{NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType},
     shaders::test_render_shader_descriptor,
 };
 
@@ -66,11 +64,7 @@ fn render_descriptor() -> RenderPipelineDescriptor {
     }
 }
 
-fn location(
-    location: u32,
-    scalar: crate::vulkan::shader_interfaces::ShaderScalar,
-    components: u8,
-) -> ShaderLocationIo {
+fn location(location: u32, scalar: crate::vulkan::shader_interfaces::ShaderScalar, components: u8) -> ShaderLocationIo {
     ShaderLocationIo {
         location,
         blend_src: None,
@@ -97,33 +91,23 @@ fn render_limits() -> ash::vk::PhysicalDeviceLimits {
 fn render_interfaces_link_locations_and_color_outputs() {
     let descriptor = render_descriptor();
     let mut vertex = render_entry(ShaderStage::Vertex, 1, "vs");
-    vertex.interface.outputs.push(location(
-        0,
-        crate::vulkan::shader_interfaces::ShaderScalar::F32,
-        4,
-    ));
+    vertex
+        .interface
+        .outputs
+        .push(location(0, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4));
     let mut fragment = render_entry(ShaderStage::Fragment, 2, "fs");
-    fragment.interface.inputs.push(location(
-        0,
-        crate::vulkan::shader_interfaces::ShaderScalar::F32,
-        4,
-    ));
+    fragment
+        .interface
+        .inputs
+        .push(location(0, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4));
     fragment.interface.outputs.push(ShaderLocationIo {
         interpolation: None,
         sampling: None,
         ..location(0, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4)
     });
 
-    validate_render_shader_interfaces_for_test(
-        &descriptor,
-        &vertex,
-        Some(&fragment),
-        &render_limits(),
-        0,
-        true,
-        true,
-    )
-    .unwrap();
+    validate_render_shader_interfaces_for_test(&descriptor, &vertex, Some(&fragment), &render_limits(), 0, true, true)
+        .unwrap();
 
     fragment.interface.inputs[0].ty.scalar = crate::vulkan::shader_interfaces::ShaderScalar::U32;
     assert!(
@@ -177,29 +161,13 @@ fn point_lists_require_reflected_point_size() {
     descriptor.fragment = None;
 
     assert!(
-        validate_render_shader_interfaces_for_test(
-            &descriptor,
-            &vertex,
-            None,
-            &render_limits(),
-            0,
-            true,
-            true,
-        )
-        .is_err()
+        validate_render_shader_interfaces_for_test(&descriptor, &vertex, None, &render_limits(), 0, true, true,)
+            .is_err()
     );
     vertex.interface.writes_point_size = true;
     assert!(
-        validate_render_shader_interfaces_for_test(
-            &descriptor,
-            &vertex,
-            None,
-            &render_limits(),
-            0,
-            true,
-            true,
-        )
-        .is_ok()
+        validate_render_shader_interfaces_for_test(&descriptor, &vertex, None, &render_limits(), 0, true, true,)
+            .is_ok()
     );
 }
 
@@ -207,18 +175,16 @@ fn point_lists_require_reflected_point_size() {
 fn native_inter_stage_component_limits_include_locations_and_built_ins() {
     let descriptor = render_descriptor();
     let mut vertex = render_entry(ShaderStage::Vertex, 1, "vs");
-    vertex.interface.outputs.push(location(
-        1,
-        crate::vulkan::shader_interfaces::ShaderScalar::F32,
-        4,
-    ));
+    vertex
+        .interface
+        .outputs
+        .push(location(1, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4));
     vertex.interface.output_built_in_components = 1;
     let mut fragment = render_entry(ShaderStage::Fragment, 2, "fs");
-    fragment.interface.inputs.push(location(
-        1,
-        crate::vulkan::shader_interfaces::ShaderScalar::F32,
-        4,
-    ));
+    fragment
+        .interface
+        .inputs
+        .push(location(1, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4));
     let limits = ash::vk::PhysicalDeviceLimits {
         max_vertex_input_attributes: 16,
         max_vertex_input_attribute_offset: 2_047,
@@ -228,15 +194,7 @@ fn native_inter_stage_component_limits_include_locations_and_built_ins() {
     };
 
     assert!(matches!(
-        validate_render_shader_interfaces_for_test(
-            &descriptor,
-            &vertex,
-            Some(&fragment),
-            &limits,
-            0,
-            true,
-            true,
-        ),
+        validate_render_shader_interfaces_for_test(&descriptor, &vertex, Some(&fragment), &limits, 0, true, true,),
         Err(RhiError::LimitExceeded {
             name: "maxVertexOutputComponents",
             required: 9,
@@ -247,15 +205,7 @@ fn native_inter_stage_component_limits_include_locations_and_built_ins() {
     vertex.interface.output_built_in_components = 0;
     fragment.interface.input_built_in_components = 1;
     assert!(matches!(
-        validate_render_shader_interfaces_for_test(
-            &descriptor,
-            &vertex,
-            Some(&fragment),
-            &limits,
-            0,
-            true,
-            true,
-        ),
+        validate_render_shader_interfaces_for_test(&descriptor, &vertex, Some(&fragment), &limits, 0, true, true,),
         Err(RhiError::LimitExceeded {
             name: "maxFragmentInputComponents",
             required: 9,
@@ -288,15 +238,7 @@ fn native_fragment_output_limits_include_storage_and_vendor_workarounds() {
     let mut limits = render_limits();
     limits.max_fragment_output_attachments = 2;
     assert!(matches!(
-        validate_render_shader_interfaces_for_test(
-            &descriptor,
-            &vertex,
-            Some(&fragment),
-            &limits,
-            0,
-            true,
-            true,
-        ),
+        validate_render_shader_interfaces_for_test(&descriptor, &vertex, Some(&fragment), &limits, 0, true, true,),
         Err(RhiError::LimitExceeded {
             name: "maxFragmentOutputAttachments",
             required: 3,
@@ -379,8 +321,6 @@ fn live_render_pipeline_creates_and_resolves() {
     assert_eq!(resolved.descriptor.as_ref(), &descriptor);
     assert!(resolved.binding_requirements.is_empty());
 
-    device
-        .destroy(ObjectHandle::RenderPipeline(pipeline))
-        .unwrap();
+    device.destroy(ObjectHandle::RenderPipeline(pipeline)).unwrap();
     device.destroy(ObjectHandle::Shader(shader)).unwrap();
 }

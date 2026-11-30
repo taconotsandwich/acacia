@@ -24,18 +24,16 @@ pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_hand
         set_last_error("tiled navmesh handle not found in registry");
         return FFI_ERROR;
     };
-    match with_world_mut(
-        |world| match world.get_resource_mut::<NavigationWorld3D>() {
-            Some(nav) => {
-                nav.register_tiled_navmesh(agent_type_id, tiled);
-                FFI_TRUE
-            }
-            None => {
-                set_last_error("NavigationWorld3D resource not found");
-                FFI_ERROR
-            }
-        },
-    ) {
+    match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld3D>() {
+        Some(nav) => {
+            nav.register_tiled_navmesh(agent_type_id, tiled);
+            FFI_TRUE
+        }
+        None => {
+            set_last_error("NavigationWorld3D resource not found");
+            FFI_ERROR
+        }
+    }) {
         Some(ok) => ok,
         None => {
             set_last_error("no world pointer set");
@@ -51,15 +49,13 @@ pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_hand
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_world_unregister_tiled(agent_type_id: u32) -> u8 {
-    match with_world_mut(
-        |world| match world.get_resource_mut::<NavigationWorld3D>() {
-            Some(nav) => ffi_bool(nav.unregister_tiled_navmesh(agent_type_id).is_some()),
-            None => {
-                set_last_error("NavigationWorld3D resource not found");
-                FFI_ERROR
-            }
-        },
-    ) {
+    match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld3D>() {
+        Some(nav) => ffi_bool(nav.unregister_tiled_navmesh(agent_type_id).is_some()),
+        None => {
+            set_last_error("NavigationWorld3D resource not found");
+            FFI_ERROR
+        }
+    }) {
         Some(removed) => removed,
         None => {
             set_last_error("no world pointer set");

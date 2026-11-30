@@ -18,8 +18,7 @@ use acacia_input_core::provider::QueuedInputEvent;
 use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
 use acacia_window::{
-    WindowCandidateArea, WindowEvent, WindowEventKind, WindowInputFrame, WindowPointerId,
-    WindowTextEvent, Windows,
+    WindowCandidateArea, WindowEvent, WindowEventKind, WindowInputFrame, WindowPointerId, WindowTextEvent, Windows,
 };
 use std::borrow::Cow;
 
@@ -35,10 +34,7 @@ pub(crate) fn mouse_button(button: winit::event::MouseButton) -> acacia_window::
     }
 }
 
-pub(crate) fn adapt_device_motion(
-    event: &winit::event::DeviceEvent,
-    focused: bool,
-) -> Option<QueuedInputEvent> {
+pub(crate) fn adapt_device_motion(event: &winit::event::DeviceEvent, focused: bool) -> Option<QueuedInputEvent> {
     let winit::event::DeviceEvent::MouseMotion { delta: (x, y) } = event else {
         return None;
     };
@@ -52,10 +48,7 @@ pub(crate) fn adapt_device_motion(
 /// Raw mouse motion as an event of the window it belongs to: the focused one,
 /// while it holds its cursor. Motion has no window of its own, and a free
 /// cursor reports its movement as positions, so no other window takes it.
-pub(crate) fn motion_window_event(
-    event: &winit::event::DeviceEvent,
-    windows: &Windows,
-) -> Option<WindowEvent> {
+pub(crate) fn motion_window_event(event: &winit::event::DeviceEvent, windows: &Windows) -> Option<WindowEvent> {
     let winit::event::DeviceEvent::MouseMotion { delta: (x, y) } = event else {
         return None;
     };
@@ -78,10 +71,7 @@ pub(crate) fn motion_window_event(
 /// the order the platform reported them (so a press and release inside one
 /// frame stays a press and a release), and the wheel movement accumulated over
 /// the whole frame. Key edges follow, carrying the backend's own control path.
-pub(crate) fn adapt_gameplay_input(
-    frame: &WindowInputFrame,
-    mut emit: impl FnMut(QueuedInputEvent),
-) {
+pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMut(QueuedInputEvent)) {
     let mut raw = |control_path: Cow<'static, str>, value: ActionValue| {
         emit(QueuedInputEvent {
             device_id: DeviceId(0),
@@ -92,17 +82,11 @@ pub(crate) fn adapt_gameplay_input(
 
     if let Some(pointer) = frame.pointer(WindowPointerId::MOUSE) {
         if pointer.moved() {
-            raw(
-                "Mouse/Position".into(),
-                ActionValue::Vector2(pointer.position()),
-            );
+            raw("Mouse/Position".into(), ActionValue::Vector2(pointer.position()));
         }
         for edge in pointer.transitions() {
             if let Some(name) = edge.button.control_name() {
-                raw(
-                    format!("Mouse/{name}").into(),
-                    ActionValue::Bool(edge.pressed),
-                );
+                raw(format!("Mouse/{name}").into(), ActionValue::Bool(edge.pressed));
             }
         }
         let wheel = pointer.wheel();
@@ -112,10 +96,7 @@ pub(crate) fn adapt_gameplay_input(
     }
 
     for edge in frame.key_transitions() {
-        raw(
-            edge.control_path.clone().into(),
-            ActionValue::Bool(edge.pressed),
-        );
+        raw(edge.control_path.clone().into(), ActionValue::Bool(edge.pressed));
     }
 }
 

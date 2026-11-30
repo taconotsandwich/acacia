@@ -23,10 +23,7 @@ pub(in crate::scenario) struct ReviewedLockfile {
     pub(in crate::scenario) semantic: Lockfile,
 }
 
-pub(in crate::scenario) fn write_project_manifest(
-    root: &Path,
-    diamond: bool,
-) -> Result<(), String> {
+pub(in crate::scenario) fn write_project_manifest(root: &Path, diamond: bool) -> Result<(), String> {
     let packages = if diamond {
         "c11-alpha = { registry = true, version = \"=1.0.0\" }\n\
          c11-beta = { registry = true, version = \"=1.0.0\" }\n"
@@ -51,16 +48,12 @@ pub(in crate::scenario) fn read_lockfile(root: &Path) -> Result<Option<ObservedL
         return Ok(None);
     }
     let bytes = read_bounded_regular_file(&path, LOCKFILE_LIMIT, "CLI packages.lock")?;
-    let bytes =
-        String::from_utf8(bytes).map_err(|_| "CLI packages.lock is not exact UTF-8".to_owned())?;
-    let semantic =
-        Lockfile::from_toml(&bytes).map_err(|error| format!("parse CLI packages.lock: {error}"))?;
+    let bytes = String::from_utf8(bytes).map_err(|_| "CLI packages.lock is not exact UTF-8".to_owned())?;
+    let semantic = Lockfile::from_toml(&bytes).map_err(|error| format!("parse CLI packages.lock: {error}"))?;
     Ok(Some(ObservedLockfile { bytes, semantic }))
 }
 
-pub(in crate::scenario) fn reviewed_diamond_lockfile(
-    root: &Path,
-) -> Result<ReviewedLockfile, String> {
+pub(in crate::scenario) fn reviewed_diamond_lockfile(root: &Path) -> Result<ReviewedLockfile, String> {
     let mut semantic = Lockfile::new();
     let mut reviewed_entries = Vec::new();
     for (name, version, commit, dependencies) in [
@@ -84,12 +77,9 @@ pub(in crate::scenario) fn reviewed_diamond_lockfile(
         ),
     ] {
         let repository = root.join(".c11-local-registry").join(name);
-        let repository = repository.to_str().ok_or_else(|| {
-            format!(
-                "reviewed local registry path is not UTF-8: {}",
-                repository.display()
-            )
-        })?;
+        let repository = repository
+            .to_str()
+            .ok_or_else(|| format!("reviewed local registry path is not UTF-8: {}", repository.display()))?;
         let reviewed = ReviewedLockEntry {
             name: name.to_owned(),
             version: version.to_string(),

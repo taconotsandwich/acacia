@@ -11,9 +11,7 @@ use super::file::{LooksFile, ProfileLook, captures_dir, newest_capture, write_lo
 use super::replay::{OpenRun, Reading};
 use super::show::{detail_text, verdict_text};
 use crate::live::views::{LiveSource, mix_edit, status_line};
-use acacia_audio_session_editor::live::{
-    LiveCommandId, LiveCommandState, LiveObservation, LiveStatus,
-};
+use acacia_audio_session_editor::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
 
 /// The most looks a recording holds: two minutes at the usual rate.
 pub const MAX_LOOKS: usize = 1200;
@@ -67,10 +65,7 @@ impl LooksRun {
             None => {}
         }
         self.last = Some((seen.runtime, seen.sequence));
-        let seconds = seen
-            .received_at
-            .saturating_duration_since(self.started)
-            .as_secs_f64();
+        let seconds = seen.received_at.saturating_duration_since(self.started).as_secs_f64();
         self.file.looks.push(ProfileLook::of(seen, seconds));
         self.file.cut_short = self.file.looks.len() >= MAX_LOOKS;
     }
@@ -123,18 +118,13 @@ impl<Id> Default for RecordingView<Id> {
 
 impl<Id: Copy> RecordingView<Id> {
     /// Ask the game to start capturing what it does.
-    pub fn start_capture(
-        &mut self,
-        source: &mut impl LiveSource<CommandId = Id>,
-        project: Option<&Path>,
-    ) {
+    pub fn start_capture(&mut self, source: &mut impl LiveSource<CommandId = Id>, project: Option<&Path>) {
         self.problem = None;
         if !matches!(self.capture, Capture::Idle) {
             return;
         }
         let Some(project) = project else {
-            self.problem =
-                Some("A capture needs a project for the game to write it in.".to_owned());
+            self.problem = Some("A capture needs a project for the game to write it in.".to_owned());
             return;
         };
         if source.status().is_none() {
@@ -231,12 +221,7 @@ impl<Id: Copy> RecordingView<Id> {
     }
 
     /// Take in what has happened.
-    pub fn update(
-        &mut self,
-        source: &impl LiveSource<CommandId = Id>,
-        project: Option<&Path>,
-        now: Instant,
-    ) {
+    pub fn update(&mut self, source: &impl LiveSource<CommandId = Id>, project: Option<&Path>, now: Instant) {
         self.status = source.status();
         let seen = source.observation();
         self.seen = self.status.is_some() && seen.is_some();
@@ -255,12 +240,7 @@ impl<Id: Copy> RecordingView<Id> {
         }
     }
 
-    fn follow_capture(
-        &mut self,
-        source: &impl LiveSource<CommandId = Id>,
-        project: Option<&Path>,
-        now: Instant,
-    ) {
+    fn follow_capture(&mut self, source: &impl LiveSource<CommandId = Id>, project: Option<&Path>, now: Instant) {
         let closing = Capture::Closing {
             since: now,
             looked: None,
@@ -269,9 +249,7 @@ impl<Id: Copy> RecordingView<Id> {
             Capture::Idle => {}
             // The game keeps the capture only as long as it runs, and writes it as
             // it stops, whatever became of the edits on their way.
-            Capture::Starting(_) | Capture::Recording { .. } | Capture::Stopping(_)
-                if self.status.is_none() =>
-            {
+            Capture::Starting(_) | Capture::Recording { .. } | Capture::Stopping(_) if self.status.is_none() => {
                 self.capture = closing;
             }
             Capture::Recording { .. } => {}
@@ -290,9 +268,7 @@ impl<Id: Copy> RecordingView<Id> {
                 other => self.give_up("stop", other),
             },
             Capture::Closing { since, looked } => {
-                if looked.is_some_and(|looked| {
-                    now.saturating_duration_since(looked) < LOOK_FOR_LOG_EVERY
-                }) {
+                if looked.is_some_and(|looked| now.saturating_duration_since(looked) < LOOK_FOR_LOG_EVERY) {
                     return;
                 }
                 self.capture = Capture::Closing {
@@ -308,7 +284,8 @@ impl<Id: Copy> RecordingView<Id> {
                 } else if now.saturating_duration_since(since) >= LOG_PATIENCE {
                     self.capture = Capture::Idle;
                     self.problem = Some(
-                        "The capture ended, but no log has come. A game running elsewhere keeps its own files.".to_owned(),
+                        "The capture ended, but no log has come. A game running elsewhere keeps its own files."
+                            .to_owned(),
                     );
                 }
             }
@@ -358,15 +335,12 @@ impl<Id: Copy> RecordingView<Id> {
         if let Some(problem) = &self.problem {
             status = format!("{status}\n{problem}");
         }
-        let (verdict, detail) = self
-            .opened
-            .as_ref()
-            .map_or_else(Default::default, |opened| {
-                (
-                    verdict_text(&opened.name, &opened.reading),
-                    detail_text(&opened.reading),
-                )
-            });
+        let (verdict, detail) = self.opened.as_ref().map_or_else(Default::default, |opened| {
+            (
+                verdict_text(&opened.name, &opened.reading),
+                detail_text(&opened.reading),
+            )
+        });
         RecordingText {
             status,
             verdict,

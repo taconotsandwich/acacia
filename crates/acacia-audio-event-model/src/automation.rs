@@ -3,29 +3,17 @@ use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::{event::automation::AutomationTarget, event::automation::MASTER_BUS};
 
 pub(crate) trait AutomationTargetEventInternal {
-    fn validate(
-        &self,
-        instrument: &Instrument,
-        bus: &str,
-        points: &[(f32, f32)],
-    ) -> Result<(), AudioError>;
+    fn validate(&self, instrument: &Instrument, bus: &str, points: &[(f32, f32)]) -> Result<(), AudioError>;
 }
 impl AutomationTargetEventInternal for AutomationTarget {
-    fn validate(
-        &self,
-        instrument: &Instrument,
-        bus: &str,
-        points: &[(f32, f32)],
-    ) -> Result<(), AudioError> {
+    fn validate(&self, instrument: &Instrument, bus: &str, points: &[(f32, f32)]) -> Result<(), AudioError> {
         let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
         match self {
             Self::Volume | Self::PlaybackRate | Self::Transposition => Ok(()),
-            Self::EffectParam { slot, .. } if usize::from(*slot) >= MAX_EFFECTS => {
-                invalid(&format!(
-                    "slot: a bus has effect slots 0 to {}; there is no slot {slot}",
-                    MAX_EFFECTS - 1
-                ))
-            }
+            Self::EffectParam { slot, .. } if usize::from(*slot) >= MAX_EFFECTS => invalid(&format!(
+                "slot: a bus has effect slots 0 to {}; there is no slot {slot}",
+                MAX_EFFECTS - 1
+            )),
             Self::EffectParam { .. } => Ok(()),
             Self::SendLevel { target_bus } => {
                 if target_bus == bus {
@@ -61,12 +49,10 @@ impl AutomationTargetEventInternal for AutomationTarget {
                 }
                 Ok(())
             }
-            Self::BusVolume { .. } | Self::BusSendLevel { .. } | Self::BusEffectParam { .. } => {
-                invalid(
-                    "bus: bus state is shared by every instance, so bus targets belong in the \
+            Self::BusVolume { .. } | Self::BusSendLevel { .. } | Self::BusEffectParam { .. } => invalid(
+                "bus: bus state is shared by every instance, so bus targets belong in the \
                      project bus binding table, not on an event",
-                )
-            }
+            ),
         }
     }
 }

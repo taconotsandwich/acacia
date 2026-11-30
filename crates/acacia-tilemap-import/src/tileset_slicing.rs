@@ -10,9 +10,7 @@ use std::collections::HashMap;
 
 use acacia_core::AssetId;
 use acacia_render2d::Rect2;
-use acacia_tilemap::tileset::{
-    StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset,
-};
+use acacia_tilemap::tileset::{StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset};
 use glam::Vec2;
 
 use crate::tileset_settings::{
@@ -128,20 +126,13 @@ pub fn slice_grid(
             let prefix = name_prefix.unwrap_or("tile");
             let name = format!("{prefix}_{id}");
 
-            let (anchor, collision, navigation, properties) =
-                if let Some(ov) = override_map.get(&id) {
-                    let col_stored = ov
-                        .collision
-                        .as_ref()
-                        .and_then(TileCollisionSettings::to_stored);
-                    let navigation = ov
-                        .navigation
-                        .as_ref()
-                        .and_then(TileNavigationSettings::to_stored);
-                    (ov.anchor, col_stored, navigation, ov.properties.clone())
-                } else {
-                    (None, None, None, BTreeMap::new())
-                };
+            let (anchor, collision, navigation, properties) = if let Some(ov) = override_map.get(&id) {
+                let col_stored = ov.collision.as_ref().and_then(TileCollisionSettings::to_stored);
+                let navigation = ov.navigation.as_ref().and_then(TileNavigationSettings::to_stored);
+                (ov.anchor, col_stored, navigation, ov.properties.clone())
+            } else {
+                (None, None, None, BTreeMap::new())
+            };
 
             tiles.push(SlicedTile {
                 id,
@@ -178,34 +169,23 @@ pub fn slice_explicit(
     let [img_w, img_h] = image_size;
     let mut tiles: Vec<SlicedTile> = Vec::with_capacity(overrides.len());
     for ov in overrides {
-        let rect = ov
-            .rect
-            .ok_or(TilesetSettingsError::MissingExplicitRect { id: ov.id })?;
+        let rect = ov.rect.ok_or(TilesetSettingsError::MissingExplicitRect { id: ov.id })?;
         let [x, y, w, h] = rect;
-        if w == 0
-            || h == 0
-            || x.checked_add(w).is_none_or(|r| r > img_w)
-            || y.checked_add(h).is_none_or(|b| b > img_h)
+        if w == 0 || h == 0 || x.checked_add(w).is_none_or(|r| r > img_w) || y.checked_add(h).is_none_or(|b| b > img_h)
         {
             return Err(TilesetSettingsError::TileOutOfBounds { id: ov.id, rect });
         }
 
         let prefix = name_prefix.unwrap_or("tile");
         let name = format!("{prefix}_{}", ov.id);
-        let collision = ov
-            .collision
-            .as_ref()
-            .and_then(TileCollisionSettings::to_stored);
+        let collision = ov.collision.as_ref().and_then(TileCollisionSettings::to_stored);
         tiles.push(SlicedTile {
             id: ov.id,
             name,
             rect,
             anchor: ov.anchor,
             collision,
-            navigation: ov
-                .navigation
-                .as_ref()
-                .and_then(TileNavigationSettings::to_stored),
+            navigation: ov.navigation.as_ref().and_then(TileNavigationSettings::to_stored),
             properties: ov.properties.clone(),
         });
     }
@@ -227,19 +207,12 @@ pub fn slice_explicit(
 ///
 /// The `sprite_rect` on each `StoredTileDef` uses the tile's pixel-space
 /// bounding box expressed as a [`Rect2`].
-pub fn to_stored_tileset(
-    sliced: &[SlicedTile],
-    atlas_id: AssetId,
-    tile_size_px: [u32; 2],
-) -> StoredTileset {
+pub fn to_stored_tileset(sliced: &[SlicedTile], atlas_id: AssetId, tile_size_px: [u32; 2]) -> StoredTileset {
     let tiles: Vec<StoredTileDef> = sliced
         .iter()
         .map(|t| {
             let [x, y, w, h] = t.rect;
-            let sprite_rect = Rect2::new(
-                Vec2::new(x as f32, y as f32),
-                Vec2::new((x + w) as f32, (y + h) as f32),
-            );
+            let sprite_rect = Rect2::new(Vec2::new(x as f32, y as f32), Vec2::new((x + w) as f32, (y + h) as f32));
             StoredTileDef {
                 sprite_rect,
                 anchor: t.anchor,
@@ -248,11 +221,7 @@ pub fn to_stored_tileset(
                 // BTreeMap -> HashMap is lossless. SlicedTile uses BTreeMap for
                 // deterministic test output; StoredTileDef uses HashMap to match the
                 // existing acacia-tilemap type.
-                properties: t
-                    .properties
-                    .iter()
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect(),
+                properties: t.properties.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
                 animation: Vec::new(),
             }
         })

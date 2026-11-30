@@ -82,10 +82,9 @@ fn read_frames(mut reader: impl BufRead, frames: &mpsc::Sender<io::Result<Frame>
             // even text must get an answer like any other unreadable frame,
             // rather than ending the session on a decoding error the loop never
             // sees.
-            Ok(_) => Ok(
-                ipc::decode::<RequestEnvelope>(&String::from_utf8_lossy(&line))
-                    .map_err(|error| error.to_string()),
-            ),
+            Ok(_) => {
+                Ok(ipc::decode::<RequestEnvelope>(&String::from_utf8_lossy(&line)).map_err(|error| error.to_string()))
+            }
             Err(error) => Err(error),
         };
         let failed = frame.is_err();

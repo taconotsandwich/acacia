@@ -12,16 +12,10 @@ use acacia_ui_layout::DirtyFlags;
 
 use super::element_of;
 use crate::MountedUiInstance;
-use crate::systems::controls::{
-    ControlKind, control_kind, control_value, progress, set_checked, set_control_value,
-};
+use crate::systems::controls::{ControlKind, control_kind, control_value, progress, set_checked, set_control_value};
 
 /// Resolve an element that offers a numeric value.
-fn numeric_of(
-    state: &MountedUiInstance,
-    element: UiElementId,
-    refusal: UiCommandError,
-) -> Result<u32, UiCommandError> {
+fn numeric_of(state: &MountedUiInstance, element: UiElementId, refusal: UiCommandError) -> Result<u32, UiCommandError> {
     let node = element_of(state, element)?;
     if !matches!(
         control_kind(state.view(), node),
@@ -67,10 +61,7 @@ fn element_node(
 }
 
 /// A numeric control's value, clamped into its authored range.
-pub fn presentation_number(
-    state: &MountedUiInstance,
-    element: UiElementId,
-) -> Result<f64, UiCommandError> {
+pub fn presentation_number(state: &MountedUiInstance, element: UiElementId) -> Result<f64, UiCommandError> {
     let node = numeric_of(state, element, UiCommandError::WrongValueKind)?;
     Ok(f64::from(control_value(state.view(), node)))
 }
@@ -94,10 +85,7 @@ pub fn set_presentation_number(
 }
 
 /// Whether a two-state control is checked.
-pub fn presentation_checked(
-    state: &MountedUiInstance,
-    element: UiElementId,
-) -> Result<bool, UiCommandError> {
+pub fn presentation_checked(state: &MountedUiInstance, element: UiElementId) -> Result<bool, UiCommandError> {
     let node = two_state_of(state, element, UiCommandError::WrongValueKind)?;
     Ok(state.is_checked(node))
 }
@@ -117,10 +105,7 @@ pub fn set_presentation_checked(
 
 /// Whether an element responds to input. An element the author wrote
 /// `disabled` on starts disabled; nothing else seeds it.
-pub fn presentation_enabled(
-    state: &MountedUiInstance,
-    element: UiElementId,
-) -> Result<bool, UiCommandError> {
+pub fn presentation_enabled(state: &MountedUiInstance, element: UiElementId) -> Result<bool, UiCommandError> {
     let node = element_node(state, element, UiCommandError::WrongValueKind)?;
     Ok(!state.is_disabled(node))
 }
@@ -158,10 +143,7 @@ pub(crate) fn set_enabled_at(state: &mut MountedUiInstance, node: u32, enabled: 
 /// This answers the gate, not what the element resolves to: an element the
 /// author hid with `display: none` or `visibility: hidden` reports the gate it
 /// was given, so a write and the read after it agree.
-pub fn presentation_visible(
-    state: &MountedUiInstance,
-    element: UiElementId,
-) -> Result<bool, UiCommandError> {
+pub fn presentation_visible(state: &MountedUiInstance, element: UiElementId) -> Result<bool, UiCommandError> {
     let node = element_node(state, element, UiCommandError::WrongValueKind)?;
     Ok(state.is_visible_at(node))
 }

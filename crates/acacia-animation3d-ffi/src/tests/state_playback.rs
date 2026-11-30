@@ -21,10 +21,7 @@ fn a_play_and_its_follow_on_read_active_until_stopped() {
     assert_eq!(scene.query(play), (ACTIVE, NONE));
     assert_eq!(scene.query(follow), (ACTIVE, NONE));
 
-    assert_eq!(
-        acacia_animator3d_stop_playback(scene.ffi(), play, 0),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_animator3d_stop_playback(scene.ffi(), play, 0), StatusCode::Ok);
     assert_eq!(scene.query(play), (CANCELLED, NONE));
     assert_eq!(scene.query(follow), (CANCELLED, NONE));
 }
@@ -120,10 +117,7 @@ fn a_deferred_request_has_its_handle_at_once_and_applies_on_flush() {
     assert_eq!(scene.query(follow), (ACTIVE, NONE));
 
     // Only a request the flush queued can be cancelled before it applies.
-    assert_eq!(
-        acacia_animator3d_stop_playback(scene.ffi(), play, 1),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_animator3d_stop_playback(scene.ffi(), play, 1), StatusCode::Ok);
     assert_eq!(scene.query(play), (CANCELLED, NONE));
     assert_eq!(scene.query(follow), (CANCELLED, NONE));
 }
@@ -147,10 +141,7 @@ fn a_request_on_a_gone_target_reports_it() {
     let entity = scene.entity;
     scene.host(|world| world.despawn(entity));
     let mut out = FfiPlaybackHandle { id: 42 };
-    assert_eq!(
-        scene.play_raw(0.0, 0, 0, 0, &mut out),
-        StatusCode::EntityDead
-    );
+    assert_eq!(scene.play_raw(0.0, 0, 0, 0, &mut out), StatusCode::EntityDead);
     assert_eq!(out.id, 42);
     assert_eq!(
         acacia_animator3d_seek_state(scene.ffi(), CHANNEL, 1, 0.5, 0),

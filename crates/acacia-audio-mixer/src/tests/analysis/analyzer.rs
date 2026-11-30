@@ -42,9 +42,7 @@ impl AudioAnalyzer for Probe {
         seen.channels.store(channels, Ordering::Relaxed);
         seen.sample_rate.store(sample_rate, Ordering::Relaxed);
         seen.start_sample.store(start_sample, Ordering::Relaxed);
-        let peak = samples
-            .iter()
-            .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+        let peak = samples.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
         seen.peak.store(peak.to_bits(), Ordering::Relaxed);
     }
 
@@ -71,9 +69,7 @@ fn config() -> AudioConfig {
 
 fn engine() -> MixerEngine {
     let mut engine = MixerEngine::new_from_config(&config());
-    engine
-        .prepare_render(RenderLimits::new(4, 1), 1000)
-        .unwrap();
+    engine.prepare_render(RenderLimits::new(4, 1), 1000).unwrap();
     engine
 }
 

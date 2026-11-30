@@ -2,8 +2,8 @@ use std::ops::Range;
 
 use super::UiPresentationCommands;
 use acacia_ui_api::{
-    UiCommandId, UiCommandTargetProperty, UiCommandTargetValue, UiElementId,
-    UiPresentationCommandData, UiPropertyId, UiPropertyValue, UiPropertyValueData, UiRange,
+    UiCommandId, UiCommandTargetProperty, UiCommandTargetValue, UiElementId, UiPresentationCommandData, UiPropertyId,
+    UiPropertyValue, UiPropertyValueData, UiRange,
 };
 
 impl UiPresentationCommands {
@@ -24,9 +24,7 @@ impl UiPresentationCommands {
                 class: self.arena.push_str(class),
             })
             .collect();
-        UiPropertyValue::new(UiPropertyValueData::RangeList(
-            self.arena.push_slice(&records),
-        ))
+        UiPropertyValue::new(UiPropertyValueData::RangeList(self.arena.push_slice(&records)))
     }
 
     /// Read one property of an element.
@@ -43,12 +41,7 @@ impl UiPresentationCommands {
     }
 
     /// Write one property of an element.
-    pub fn set(
-        &mut self,
-        element: UiElementId,
-        property: UiPropertyId,
-        value: UiPropertyValue,
-    ) -> UiCommandId {
+    pub fn set(&mut self, element: UiElementId, property: UiPropertyId, value: UiPropertyValue) -> UiCommandId {
         let command = self.claim();
         self.push(
             command,

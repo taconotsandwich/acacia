@@ -1,6 +1,4 @@
-use crate::{
-    MidiBankOptions, MidiEnvelope, MidiKeyRange, MidiSampleBank, MidiSampleLoop, MidiSampleOptions,
-};
+use crate::{MidiBankOptions, MidiEnvelope, MidiKeyRange, MidiSampleBank, MidiSampleLoop, MidiSampleOptions};
 use acacia_audio_core::{AudioClipData, AudioError};
 use proptest::prelude::*;
 
@@ -17,10 +15,7 @@ fn load(bytes: &[u8]) -> MidiSampleBank {
 }
 
 fn patch_u32(bytes: &mut [u8], chunk: &[u8; 4], field: usize, value: u32) {
-    let offset = bytes
-        .windows(4)
-        .position(|candidate| candidate == chunk)
-        .unwrap()
+    let offset = bytes.windows(4).position(|candidate| candidate == chunk).unwrap()
         + if chunk == b"RIFF" { 4 } else { 8 }
         + field;
     bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
@@ -53,11 +48,7 @@ fn pool_offsets_order_padding_aliases_and_region_overrides_resolve_correctly() {
     let instrument = bank.instrument(130, 7, true).unwrap();
     assert_eq!(instrument.name, "test instrument");
     assert_eq!(
-        instrument
-            .regions
-            .iter()
-            .map(|r| r.sample)
-            .collect::<Vec<_>>(),
+        instrument.regions.iter().map(|r| r.sample).collect::<Vec<_>>(),
         [1, 0, 0]
     );
     assert_eq!(
@@ -74,24 +65,14 @@ fn pool_offsets_order_padding_aliases_and_region_overrides_resolve_correctly() {
     );
     assert_eq!(instrument.regions[1].sample_options.root_key, 70);
     assert_eq!(
-        instrument.regions[1]
-            .sample_options
-            .loop_region
-            .unwrap()
-            .length_frames,
+        instrument.regions[1].sample_options.loop_region.unwrap().length_frames,
         2
     );
     assert_eq!(instrument.regions[1].articulation.unwrap().pan, 0.5);
-    assert_eq!(
-        instrument.regions[2].sample_options,
-        MidiSampleOptions::default()
-    );
+    assert_eq!(instrument.regions[2].sample_options, MidiSampleOptions::default());
     assert_eq!(instrument.regions[0].key_group, 5);
     assert!(instrument.regions[0].self_non_exclusive);
-    assert_eq!(
-        instrument.regions[0].velocities,
-        MidiKeyRange { low: 64, high: 127 }
-    );
+    assert_eq!(instrument.regions[0].velocities, MidiKeyRange { low: 64, high: 127 });
     let AudioClipData::Buffer(pcm) = &bank.samples()[0].data else {
         panic!("resident PCM");
     };
@@ -142,10 +123,7 @@ fn articulation_converts_fixed_point_units_and_every_level_one_control() {
         (art.lfo_delay_seconds, art.lfo_gain_db, art.lfo_pitch_cents),
         (0.5, -3.0, 100.0)
     );
-    assert_eq!(
-        (art.mod_wheel_gain_db, art.mod_wheel_pitch_cents),
-        (-6.0, 200.0)
-    );
+    assert_eq!((art.mod_wheel_gain_db, art.mod_wheel_pitch_cents), (-6.0, 200.0));
     assert_eq!(
         art.amplitude,
         MidiEnvelope {
@@ -261,10 +239,7 @@ fn budgets_and_invalid_sample_or_articulation_records_are_rejected() {
             ..Default::default()
         },
     ] {
-        assert!(
-            MidiSampleBank::from_dls(&acacia_audio_core::AudioMemory::default(), &bytes, options)
-                .is_err()
-        );
+        assert!(MidiSampleBank::from_dls(&acacia_audio_core::AudioMemory::default(), &bytes, options).is_err());
     }
     let options = MidiBankOptions {
         max_decoded_bytes: 16,
@@ -281,12 +256,7 @@ fn budgets_and_invalid_sample_or_articulation_records_are_rejected() {
         sample_options(60, 0, 0, Some((1, 4))),
         sample_options(60, 0, 0, Some((0, 0))),
     ] {
-        let bad = collection(
-            &[region(0, &sample, &[])],
-            &[],
-            &[0],
-            &wave(8, &[128; 4], &[]),
-        );
+        let bad = collection(&[region(0, &sample, &[])], &[], &[0], &wave(8, &[128; 4], &[]));
         assert!(
             MidiSampleBank::from_dls(
                 &acacia_audio_core::AudioMemory::default(),

@@ -12,8 +12,7 @@ struct TempProject {
 
 impl TempProject {
     fn new(tag: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("acacia-dock-persist-{}-{tag}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("acacia-dock-persist-{}-{tag}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let project = dir.join("project");
         fs::create_dir_all(&project).unwrap();
@@ -151,13 +150,7 @@ fn save_then_load_round_trips_the_floating_set() {
     let paths = project.paths();
     let mut tree = registry::default_tree();
     tree.close_panel(panels::INSPECTOR);
-    save(
-        &paths,
-        project.path(),
-        &tree,
-        &[panels::INSPECTOR.to_string()],
-    )
-    .unwrap();
+    save(&paths, project.path(), &tree, &[panels::INSPECTOR.to_string()]).unwrap();
     let loaded = load(&paths, project.path(), &all_panels(), &[])
         .unwrap()
         .expect("a layout with a float loads");
@@ -186,13 +179,7 @@ fn load_rejects_panel_that_is_docked_and_floating() {
     let project = TempProject::new("docked-and-floating");
     let paths = project.paths();
     let tree = registry::default_tree();
-    save(
-        &paths,
-        project.path(),
-        &tree,
-        &[panels::INSPECTOR.to_string()],
-    )
-    .unwrap();
+    save(&paths, project.path(), &tree, &[panels::INSPECTOR.to_string()]).unwrap();
     assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }
 
@@ -214,9 +201,6 @@ fn load_rejects_missing_floating_field() {
     let project = TempProject::new("missing-floating");
     let paths = project.paths();
     let path = layout_path(&paths, project.path());
-    write_v1_layout(
-        &path,
-        "[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
-    );
+    write_v1_layout(&path, "[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n");
     assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }

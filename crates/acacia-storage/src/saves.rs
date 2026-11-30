@@ -5,10 +5,7 @@ use acacia_binary::binary_io::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{
-    PersistenceError, PersistenceManager, clock::now_unix_seconds, expect_end, expect_magic,
-    invalid,
-};
+use super::{PersistenceError, PersistenceManager, clock::now_unix_seconds, expect_end, expect_magic, invalid};
 
 const MAGIC: &[u8; 4] = b"ACSV";
 const FORMAT: u32 = 1;
@@ -47,9 +44,7 @@ pub(super) fn write_save(
         metadata,
         data,
     };
-    manager
-        .backend()
-        .write(&key, &encode_document(&document)?)?;
+    manager.backend().write(&key, &encode_document(&document)?)?;
     Ok(info_from_document(slot_index, &document))
 }
 
@@ -64,9 +59,7 @@ pub(super) fn read_save(
     Ok(Some(decode_document(&bytes)?))
 }
 
-pub(super) fn list_save_slots(
-    manager: &PersistenceManager,
-) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
+pub(super) fn list_save_slots(manager: &PersistenceManager) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
     let mut slots = Vec::new();
     for key in manager.backend().list_keys("saves/slot_")? {
         let Some(slot_index) = parse_slot_key(&key) else {
@@ -98,10 +91,7 @@ fn encode_document(document: &SaveDocument) -> Result<Vec<u8>, PersistenceError>
         write_str32(&mut output, key)?;
         write_str32(&mut output, value)?;
     }
-    write_u32(
-        &mut output,
-        checked_u32_len(document.data.len(), "save payload")?,
-    );
+    write_u32(&mut output, checked_u32_len(document.data.len(), "save payload")?);
     output.extend_from_slice(&document.data);
     Ok(output)
 }

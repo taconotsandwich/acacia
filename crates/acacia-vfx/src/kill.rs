@@ -88,11 +88,7 @@ pub fn kill_expired_with_events<V: ParticleVec>(
 /// non-finite `max_distance` is treated as "no limit" and removes nothing
 /// (callers gate on `Some(max_distance)` to opt in).
 #[cfg(test)]
-pub fn kill_distant<V: ParticleVec>(
-    particles: &mut ParticleBuffer<V>,
-    emitter_pos: V,
-    max_distance: f32,
-) -> u32 {
+pub fn kill_distant<V: ParticleVec>(particles: &mut ParticleBuffer<V>, emitter_pos: V, max_distance: f32) -> u32 {
     if max_distance <= 0.0 || !max_distance.is_finite() {
         return 0;
     }

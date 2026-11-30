@@ -91,14 +91,7 @@ fn a_rich_line_carries_one_run_per_span() {
     }
     let spans = [span(&head, 3, 16.0), span(&tail, 5, 24.0)];
 
-    let shaped = shaper.shape_rich(
-        &mut fs,
-        &spans,
-        nowrap(),
-        Direction::Auto,
-        LineOverflow::Clip,
-        500.0,
-    );
+    let shaped = shaper.shape_rich(&mut fs, &spans, nowrap(), Direction::Auto, LineOverflow::Clip, 500.0);
     let runs = &shaped.lines[0].decorations;
     assert_eq!(
         runs.iter().map(|run| run.metadata).collect::<Vec<_>>(),
@@ -126,12 +119,7 @@ fn a_cut_line_decorates_only_what_it_kept() {
         overflow: LineOverflow::Ellipsis { width: 60.0 },
         ..TextAttributes::default()
     };
-    let shaped = shaper.shape(
-        &mut fs,
-        &verbatim("aaaaaaaaaaaaaaaaaaaa"),
-        attributes,
-        500.0,
-    );
+    let shaped = shaper.shape(&mut fs, &verbatim("aaaaaaaaaaaaaaaaaaaa"), attributes, 500.0);
 
     let line = &shaped.lines[0];
     let [run] = line.decorations.as_slice() else {

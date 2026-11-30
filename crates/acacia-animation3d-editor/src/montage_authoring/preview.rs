@@ -116,8 +116,8 @@ impl MontagePlayer {
     ) -> Result<Self, MontageAuthoringError> {
         let source_error = |error: String| MontageAuthoringError::Source(error);
         let montage_id = AssetId::new();
-        let bytes = acacia_animation3d::asset_codec::encode(&montage)
-            .map_err(|error| source_error(error.to_string()))?;
+        let bytes =
+            acacia_animation3d::asset_codec::encode(&montage).map_err(|error| source_error(error.to_string()))?;
         server.load_from_bytes::<Montage>(montage_id, &bytes);
         server.process_dependencies();
         for section in &montage.sections {
@@ -144,8 +144,7 @@ impl MontagePlayer {
             state_size: 0,
             state_metadata: Vec::new(),
         };
-        let rest = pose_frame(&skeleton, &skeleton.rest_pose)
-            .map_err(|error| source_error(error.to_string()))?;
+        let rest = pose_frame(&skeleton, &skeleton.rest_pose).map_err(|error| source_error(error.to_string()))?;
         let animator = Animator3D::new(AssetId::NIL, 0, &graph.parameter_layout);
         let pose_output = PoseOutput::new(skeleton.bone_count);
         Ok(Self {
@@ -160,9 +159,7 @@ impl MontagePlayer {
             handle: PlaybackHandle::default(),
             refused: 0,
             pose_output,
-            skinning: SkinningData {
-                matrices: Vec::new(),
-            },
+            skinning: SkinningData { matrices: Vec::new() },
         })
     }
 
@@ -173,12 +170,7 @@ impl MontagePlayer {
 
     /// Replay from the start, whatever was last shown: scrubbing back, or
     /// reaching a time by another path, shows the same pose.
-    pub fn show(
-        &mut self,
-        time: f32,
-        requests: &[MontagePreviewRequest],
-        revision: u64,
-    ) -> MontagePreviewSnapshot {
+    pub fn show(&mut self, time: f32, requests: &[MontagePreviewRequest], revision: u64) -> MontagePreviewSnapshot {
         let duration = self.duration(requests);
         let time = if time.is_finite() {
             time.clamp(0.0, duration)
@@ -194,9 +186,7 @@ impl MontagePlayer {
             while let Some(request) = pending.next_if(|request| request.time <= now) {
                 self.apply(&request.action);
             }
-            let stop = pending
-                .peek()
-                .map_or(time, |request| request.time.min(time));
+            let stop = pending.peek().map_or(time, |request| request.time.min(time));
             let left = stop - now;
             let dt = left.min(STEP);
             self.evaluate(dt);
@@ -212,11 +202,7 @@ impl MontagePlayer {
             time,
             duration,
             revision,
-            active: self
-                .animator
-                .montage_instances()
-                .get(&self.montage.slot)
-                .map(describe),
+            active: self.animator.montage_instances().get(&self.montage.slot).map(describe),
             outgoing: self
                 .animator
                 .outgoing_montages()
@@ -235,11 +221,8 @@ impl MontagePlayer {
 
     fn play(&mut self) -> PlaybackHandle {
         let montage = Arc::clone(&self.montage);
-        self.animator.play_montage(
-            &montage,
-            self.montage_id,
-            MontagePlayOptions::authored(&montage),
-        )
+        self.animator
+            .play_montage(&montage, self.montage_id, MontagePlayOptions::authored(&montage))
     }
 
     fn apply(&mut self, action: &MontagePreviewAction) {
@@ -257,14 +240,10 @@ impl MontagePlayer {
             MontagePreviewAction::Stop(stop) => self.animator.stop_playback(self.handle, *stop),
             // A request a playback no longer answers does nothing, as in a game.
             MontagePreviewAction::JumpTo(section) => {
-                let _ = self
-                    .animator
-                    .montage_jump_to_section(self.handle, &montage, section);
+                let _ = self.animator.montage_jump_to_section(self.handle, &montage, section);
             }
             MontagePreviewAction::QueueNext { from, to } => {
-                let _ = self
-                    .animator
-                    .montage_set_next_section(self.handle, &montage, from, to);
+                let _ = self.animator.montage_set_next_section(self.handle, &montage, from, to);
             }
         }
     }
@@ -316,12 +295,10 @@ fn natural_duration(montage: &Montage) -> f32 {
         visited[index] = true;
         let section = &montage.sections[index];
         duration += (section.clip_end - section.clip_start) / section.speed.abs();
-        next = section.next_section.as_ref().and_then(|name| {
-            montage
-                .sections
-                .iter()
-                .position(|section| section.name == *name)
-        });
+        next = section
+            .next_section
+            .as_ref()
+            .and_then(|name| montage.sections.iter().position(|section| section.name == *name));
     }
     duration
 }

@@ -37,8 +37,7 @@ impl PreparedSpatializers {
 pub fn prepare_renderers(
     mut factory: impl FnMut() -> Result<Box<dyn HrtfSpatializer>, AudioError>,
 ) -> Result<[Box<dyn HrtfSpatializer>; MAX_LISTENERS], AudioError> {
-    let mut renderers: [Option<Box<dyn HrtfSpatializer>>; MAX_LISTENERS] =
-        std::array::from_fn(|_| None);
+    let mut renderers: [Option<Box<dyn HrtfSpatializer>>; MAX_LISTENERS] = std::array::from_fn(|_| None);
     let mut latency = None;
     for destination in &mut renderers {
         let renderer = factory()?;

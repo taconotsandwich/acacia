@@ -8,16 +8,13 @@ use std::collections::BTreeMap;
 use acacia_binary::Value;
 
 pub(crate) use driver::ReviewedPersistenceDriver;
-pub use driver::{
-    ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,
-};
+pub use driver::{ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven};
 pub(in crate::scenario) use inspector::{
-    InspectedSave, REVIEWED_FORMAT, REVIEWED_SCHEMA, ReviewedSaveError, inspect_reviewed_save,
-    inspect_save,
+    InspectedSave, REVIEWED_FORMAT, REVIEWED_SCHEMA, ReviewedSaveError, inspect_reviewed_save, inspect_save,
 };
 pub(in crate::scenario) use rollback::{
-    RecordedLiveProjection, RecordedSlotProjection, RollbackExpectation, RollbackLoadOutcome,
-    RollbackObservation, RollbackViolation, observe_rollback, qualify_rollback,
+    RecordedLiveProjection, RecordedSlotProjection, RollbackExpectation, RollbackLoadOutcome, RollbackObservation,
+    RollbackViolation, observe_rollback, qualify_rollback,
 };
 #[cfg(test)]
 pub(in crate::scenario) use state::{FixtureLoadError, ProjectionError};
@@ -39,10 +36,7 @@ pub(in crate::scenario) fn expected_inspection(timestamp_unix_seconds: i64) -> I
                     Value::String("moon-shard".to_owned()),
                 ]),
             ),
-            (
-                "level".to_owned(),
-                Value::String("forest-temple".to_owned()),
-            ),
+            ("level".to_owned(), Value::String("forest-temple".to_owned())),
             ("score".to_owned(), Value::Integer(4_200)),
         ]),
     }
@@ -69,10 +63,9 @@ pub(in crate::scenario) fn decode_hex(source: &str) -> Result<Vec<u8>, String> {
         .iter()
         .enumerate()
         .map(|(index, pair)| {
-            let high = hex_nibble(pair[0])
-                .ok_or_else(|| format!("invalid reviewed save hex at byte {}", index * 2))?;
-            let low = hex_nibble(pair[1])
-                .ok_or_else(|| format!("invalid reviewed save hex at byte {}", index * 2 + 1))?;
+            let high = hex_nibble(pair[0]).ok_or_else(|| format!("invalid reviewed save hex at byte {}", index * 2))?;
+            let low =
+                hex_nibble(pair[1]).ok_or_else(|| format!("invalid reviewed save hex at byte {}", index * 2 + 1))?;
             Ok((high << 4) | low)
         })
         .collect()

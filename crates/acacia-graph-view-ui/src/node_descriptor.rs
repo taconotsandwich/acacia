@@ -34,10 +34,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             "Asset".to_owned(),
             acacia_binary::Value::String(graph.asset().id().to_string()),
         );
-        table.insert(
-            "Interactive".to_owned(),
-            acacia_binary::Value::Boolean(interactive),
-        );
+        table.insert("Interactive".to_owned(), acacia_binary::Value::Boolean(interactive));
         Ok(Some(acacia_binary::Value::Table(table)))
     });
 
@@ -74,10 +71,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             "Asset".to_owned(),
             acacia_binary::Value::String(AssetId::NIL.to_string()),
         );
-        table.insert(
-            "Interactive".to_owned(),
-            acacia_binary::Value::Boolean(true),
-        );
+        table.insert("Interactive".to_owned(), acacia_binary::Value::Boolean(true));
         Ok(acacia_binary::Value::Table(table))
     });
 
@@ -96,8 +90,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             "Graph View Asset",
             desc::FieldType::AssetRef {
                 asset_type: Some(desc::DescriptorRef::new(
-                    desc::DescriptorKey::new("acacia.graphview.graphview")
-                        .expect("static asset descriptor key"),
+                    desc::DescriptorKey::new("acacia.graphview.graphview").expect("static asset descriptor key"),
                 )),
             },
         ),

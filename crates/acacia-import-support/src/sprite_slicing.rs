@@ -73,11 +73,7 @@ fn single_sprite(width: u32, height: u32, settings: &SpriteSettings) -> SpriteEm
     }
 }
 
-fn grid_sprites(
-    width: u32,
-    height: u32,
-    settings: &SpriteSettings,
-) -> Result<Vec<SpriteEmission>, String> {
+fn grid_sprites(width: u32, height: u32, settings: &SpriteSettings) -> Result<Vec<SpriteEmission>, String> {
     let grid = &settings.grid;
     let cell = grid.cell_size;
     let padding = grid.padding;
@@ -101,8 +97,7 @@ fn grid_sprites(
     let emission_count = columns
         .checked_mul(rows)
         .ok_or_else(|| "grid emission count overflows u32".to_string())?;
-    let capacity = usize::try_from(emission_count)
-        .map_err(|_| "grid emission count does not fit usize".to_string())?;
+    let capacity = usize::try_from(emission_count).map_err(|_| "grid emission count does not fit usize".to_string())?;
     let mut emissions = Vec::new();
     emissions
         .try_reserve_exact(capacity)
@@ -118,10 +113,7 @@ fn grid_sprites(
             let end_x = x
                 .checked_add(cell[0])
                 .ok_or_else(|| "grid x endpoint overflows u32".to_string())?;
-            let rect = Rect2::new(
-                Vec2::new(x as f32, y as f32),
-                Vec2::new(end_x as f32, end_y as f32),
-            );
+            let rect = Rect2::new(Vec2::new(x as f32, y as f32), Vec2::new(end_x as f32, end_y as f32));
             let name = format!("{prefix}_{row}_{col}");
             emissions.push(SpriteEmission {
                 id_basis: name.clone(),
@@ -161,11 +153,7 @@ fn checked_grid_position(offset: u32, index: u32, stride: u32, axis: &str) -> Re
         .ok_or_else(|| format!("grid {axis} position overflows u32"))
 }
 
-fn manual_sprites(
-    width: u32,
-    height: u32,
-    settings: &SpriteSettings,
-) -> Result<Vec<SpriteEmission>, String> {
+fn manual_sprites(width: u32, height: u32, settings: &SpriteSettings) -> Result<Vec<SpriteEmission>, String> {
     if settings.frames.is_empty() {
         return Err("manual mode requires at least one frame".to_string());
     }
@@ -178,11 +166,7 @@ fn manual_sprites(
     Ok(out)
 }
 
-fn emission_from_frame(
-    frame: &FrameEntry,
-    width: u32,
-    height: u32,
-) -> Result<SpriteEmission, String> {
+fn emission_from_frame(frame: &FrameEntry, width: u32, height: u32) -> Result<SpriteEmission, String> {
     let end_x = frame.rect[0]
         .checked_add(frame.rect[2])
         .ok_or_else(|| format!("manual frame '{}' x endpoint overflows u32", frame.name))?;
@@ -216,11 +200,7 @@ fn emission_from_frame(
     })
 }
 
-fn polygon_sprites(
-    width: u32,
-    height: u32,
-    settings: &SpriteSettings,
-) -> Result<Vec<SpriteEmission>, String> {
+fn polygon_sprites(width: u32, height: u32, settings: &SpriteSettings) -> Result<Vec<SpriteEmission>, String> {
     let polygon = &settings.polygon;
     let rect = Rect2::new(Vec2::ZERO, Vec2::new(width as f32, height as f32));
     let pivot = pivot_from(settings);
@@ -252,8 +232,7 @@ fn regular_polygon_mesh(rect: Rect2, sides: u32) -> Result<EmittedMesh, String> 
     let center = rect.center();
     let radius_x = size.x * 0.5;
     let radius_y = size.y * 0.5;
-    let capacity =
-        usize::try_from(sides).map_err(|_| "polygon side count does not fit usize".to_string())?;
+    let capacity = usize::try_from(sides).map_err(|_| "polygon side count does not fit usize".to_string())?;
     let mut outline = Vec::new();
     outline
         .try_reserve_exact(capacity)
@@ -290,9 +269,7 @@ fn triangulate_outline(outlines: &[Vec<[f32; 2]>], rect: Rect2) -> Result<Emitte
             .ok_or_else(|| "polygon vertex count overflows usize".to_string())
     })?;
     if point_count > usize::from(u16::MAX) {
-        return Err(format!(
-            "polygon outline has {point_count} vertices, maximum is 65535"
-        ));
+        return Err(format!("polygon outline has {point_count} vertices, maximum is 65535"));
     }
     let coordinate_count = point_count
         .checked_mul(2)
@@ -317,8 +294,8 @@ fn triangulate_outline(outlines: &[Vec<[f32; 2]>], rect: Rect2) -> Result<Emitte
             flat.push(p[1] as f64);
         }
     }
-    let triangles = earcutr::earcut(&flat, &hole_indices, 2)
-        .map_err(|err| format!("polygon triangulation failed: {err}"))?;
+    let triangles =
+        earcutr::earcut(&flat, &hole_indices, 2).map_err(|err| format!("polygon triangulation failed: {err}"))?;
     if triangles.is_empty() {
         return Err("polygon triangulation produced no triangles".to_string());
     }
@@ -349,10 +326,7 @@ fn triangulate_outline(outlines: &[Vec<[f32; 2]>], rect: Rect2) -> Result<Emitte
         .collect();
     let indices: Result<Vec<u16>, String> = triangles
         .iter()
-        .map(|&idx| {
-            u16::try_from(idx)
-                .map_err(|_| format!("polygon triangulation index {idx} exceeds u16 max"))
-        })
+        .map(|&idx| u16::try_from(idx).map_err(|_| format!("polygon triangulation index {idx} exceeds u16 max")))
         .collect();
     Ok(EmittedMesh {
         vertices,
@@ -407,8 +381,7 @@ fn automatic_sprites(
                 visited[idx] = true;
                 continue;
             }
-            let (min, max) =
-                flood_fill_bounds(width, height, rgba, &mut visited, px, py, min_alpha)?;
+            let (min, max) = flood_fill_bounds(width, height, rgba, &mut visited, px, py, min_alpha)?;
             let max_x = max[0]
                 .checked_add(1)
                 .ok_or_else(|| "automatic region x endpoint overflows u32".to_string())?;
@@ -444,8 +417,7 @@ fn automatic_sprites(
 
 fn checked_pixel_count(width: u32, height: u32) -> Result<usize, String> {
     let width = usize::try_from(width).map_err(|_| "image width does not fit usize".to_string())?;
-    let height =
-        usize::try_from(height).map_err(|_| "image height does not fit usize".to_string())?;
+    let height = usize::try_from(height).map_err(|_| "image height does not fit usize".to_string())?;
     width
         .checked_mul(height)
         .ok_or_else(|| "image pixel count overflows usize".to_string())
@@ -497,14 +469,8 @@ fn flood_fill_bounds(
         if y > max[1] {
             max[1] = y;
         }
-        let right = x
-            .checked_add(1)
-            .filter(|next| *next < width)
-            .map(|next| (next, y));
-        let down = y
-            .checked_add(1)
-            .filter(|next| *next < height)
-            .map(|next| (x, next));
+        let right = x.checked_add(1).filter(|next| *next < width).map(|next| (next, y));
+        let down = y.checked_add(1).filter(|next| *next < height).map(|next| (x, next));
         let neighbours = [
             x.checked_sub(1).map(|next| (next, y)),
             right,

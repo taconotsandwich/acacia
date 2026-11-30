@@ -4,14 +4,13 @@ use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportProgressSink,
-    ImportProgressUpdate, ImportResult, ImportTarget, ImporterActionIdentity,
-    ImporterImplementation, ImporterRequest, ImporterResponse, ImporterSettings, hash_file,
+    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportProgressSink, ImportProgressUpdate,
+    ImportResult, ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterRequest, ImporterResponse,
+    ImporterSettings, hash_file,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{
-    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
-    WorkerInitialization,
+    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase, WorkerInitialization,
 };
 
 use crate::ImportBatchCancellation;
@@ -68,10 +67,7 @@ fn out_of_process_progress_reaches_the_coordinator_in_order_before_completion() 
     let initialization = WorkerInitialization::new(
         ENGINE_IDENTITY,
         ImportTarget::default(),
-        vec![
-            "acacia-core".to_string(),
-            PACKAGE_PROGRESS_REPORTING.to_string(),
-        ],
+        vec!["acacia-core".to_string(), PACKAGE_PROGRESS_REPORTING.to_string()],
         Vec::new(),
     )
     .unwrap();
@@ -86,14 +82,8 @@ fn out_of_process_progress_reaches_the_coordinator_in_order_before_completion() 
     let request = progress_request(project.path());
     let mut events = Vec::new();
     let response = {
-        let mut progress = CoordinatorProgressSink {
-            events: &mut events,
-        };
-        supervisor.invoke(
-            PROGRESS_IMPORTER_ID,
-            ImporterRequest::Execute(request),
-            &mut progress,
-        )
+        let mut progress = CoordinatorProgressSink { events: &mut events };
+        supervisor.invoke(PROGRESS_IMPORTER_ID, ImporterRequest::Execute(request), &mut progress)
     }
     .unwrap();
     events.push(CoordinatorEvent::Finished);
@@ -155,8 +145,7 @@ fn request_timeout_retires_worker_and_next_request_uses_replacement() {
     let stalled = probe_request(project.path(), "stalled.supervisor", "sleep:5000");
     let stalled_request = stalled.request.clone();
     let worker_registry = Arc::clone(&registry);
-    let active =
-        std::thread::spawn(move || worker_registry.execute(IMPORTER_ID, &stalled_request, &mut ()));
+    let active = std::thread::spawn(move || worker_registry.execute(IMPORTER_ID, &stalled_request, &mut ()));
     let _stalled_pid = wait_for_pid(&stalled.source.with_extension("entered"));
 
     let failure = active.join().unwrap().unwrap_err();
@@ -171,22 +160,12 @@ fn request_timeout_retires_worker_and_next_request_uses_replacement() {
 #[test]
 fn abort_is_attempted_once_and_next_request_uses_replacement() {
     let project = tempfile::tempdir().unwrap();
-    let registry = probe_registry(pool_config(
-        1,
-        Duration::from_secs(5),
-        Duration::from_secs(5),
-    ));
+    let registry = probe_registry(pool_config(1, Duration::from_secs(5), Duration::from_secs(5)));
     let abort = probe_request(project.path(), "abort.supervisor", "abort");
 
-    let failure = registry
-        .execute(IMPORTER_ID, &abort.request, &mut ())
-        .unwrap_err();
+    let failure = registry.execute(IMPORTER_ID, &abort.request, &mut ()).unwrap_err();
 
-    assert_execution_failure(
-        &failure,
-        ImportFailureKind::ImporterUnavailable,
-        &abort.request,
-    );
+    assert_execution_failure(&failure, ImportFailureKind::ImporterUnavailable, &abort.request);
     assert_eq!(
         std::fs::read_to_string(abort.source.with_extension("attempts")).unwrap(),
         "attempt\n"
@@ -207,8 +186,7 @@ fn max_workers_one_times_out_waiting_for_a_lease() {
     let entered = blocked.source.with_extension("entered");
     let worker_registry = Arc::clone(&registry);
     let blocked_request = blocked.request.clone();
-    let active =
-        std::thread::spawn(move || worker_registry.execute(IMPORTER_ID, &blocked_request, &mut ()));
+    let active = std::thread::spawn(move || worker_registry.execute(IMPORTER_ID, &blocked_request, &mut ()));
     wait_for_file(&entered);
     let waiting = probe_request(project.path(), "waiting.supervisor", "success");
 
@@ -218,11 +196,7 @@ fn max_workers_one_times_out_waiting_for_a_lease() {
     let failure = waiting_result.unwrap_err();
     assert_execution_failure(&failure, ImportFailureKind::TimedOut, &waiting.request);
     let active_failure = active_result.unwrap_err();
-    assert_execution_failure(
-        &active_failure,
-        ImportFailureKind::TimedOut,
-        &blocked.request,
-    );
+    assert_execution_failure(&active_failure, ImportFailureKind::TimedOut, &blocked.request);
 }
 
 #[test]
@@ -253,11 +227,7 @@ fn max_workers_two_allows_a_second_request_while_one_worker_is_busy() {
     result_pid(&parallel_result.unwrap());
     assert_eq!(completed_early, Err(mpsc::TryRecvError::Empty));
     let active_failure = active_result.unwrap_err();
-    assert_execution_failure(
-        &active_failure,
-        ImportFailureKind::TimedOut,
-        &blocked.request,
-    );
+    assert_execution_failure(&active_failure, ImportFailureKind::TimedOut, &blocked.request);
 }
 
 #[cfg(unix)]
@@ -337,11 +307,7 @@ fn probe_registry(config: WorkerPoolConfig) -> ImporterRegistry {
     .expect("start supervisor fixture worker")
 }
 
-fn pool_config(
-    max_workers: usize,
-    acquire_timeout: Duration,
-    request_timeout: Duration,
-) -> WorkerPoolConfig {
+fn pool_config(max_workers: usize, acquire_timeout: Duration, request_timeout: Duration) -> WorkerPoolConfig {
     WorkerPoolConfig::new(
         NonZeroUsize::new(max_workers).unwrap(),
         Duration::from_secs(5),
@@ -357,8 +323,7 @@ fn probe_request(project: &Path, source_name: &str, command: &str) -> ProbeReque
     std::fs::write(&source, command).unwrap();
     let source_key = AssetKey::project(source_name).unwrap();
     let asset_id = AssetId::new();
-    let primary =
-        ImportPrimaryInput::new(asset_id, source_key, hash_file(&source).unwrap()).unwrap();
+    let primary = ImportPrimaryInput::new(asset_id, source_key, hash_file(&source).unwrap()).unwrap();
     let action_variant = match command {
         "success" | "abort" | "block" | "cancel" => command.to_string(),
         value => {
@@ -463,19 +428,12 @@ fn wait_for_pid(path: &Path) -> u32 {
     std::fs::read_to_string(path).unwrap().parse().unwrap()
 }
 
-fn assert_execution_failure(
-    failure: &ImportFailure,
-    kind: ImportFailureKind,
-    request: &ImportExecuteRequest,
-) {
+fn assert_execution_failure(failure: &ImportFailure, kind: ImportFailureKind, request: &ImportExecuteRequest) {
     assert_eq!(failure.phase(), ImportFailurePhase::Execution);
     assert_eq!(failure.kind(), kind);
     assert_eq!(failure.target(), request.target());
     match failure.context() {
-        ImportFailureContext::Action {
-            source_path,
-            action,
-        } => {
+        ImportFailureContext::Action { source_path, action } => {
             assert_eq!(source_path, request.source_path());
             assert_eq!(action.as_ref(), request.identity());
         }

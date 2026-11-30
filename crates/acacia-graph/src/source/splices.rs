@@ -1,7 +1,7 @@
 use super::{GraphDocumentApplyError, GraphSourceDocument, GraphSourceEdit};
 use crate::{
-    GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphNode, GraphNote, GraphPort,
-    GraphVariable, NodeId, OpaqueTable, PropertyMap,
+    GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphNode, GraphNote, GraphPort, GraphVariable, NodeId,
+    OpaqueTable, PropertyMap,
 };
 use acacia_api_desc::DescriptorRef;
 use serde::Serialize;
@@ -13,12 +13,7 @@ pub(super) fn splice_header_changes(
     edit: &mut GraphSourceEdit<'_>,
 ) -> Result<(), GraphDocumentApplyError> {
     if source.graph.format_version != candidate.format_version {
-        replace_header_scalar(
-            source,
-            edit,
-            "format_version",
-            candidate.format_version.to_string(),
-        )?;
+        replace_header_scalar(source, edit, "format_version", candidate.format_version.to_string())?;
     }
     if source.graph.id != candidate.id {
         replace_header_scalar(
@@ -37,33 +32,32 @@ pub(super) fn splice_header_changes(
         )?;
     }
     if source.graph.domain_version != candidate.domain_version {
-        replace_header_scalar(
-            source,
-            edit,
-            "domain_version",
-            candidate.domain_version.to_string(),
-        )?;
+        replace_header_scalar(source, edit, "domain_version", candidate.domain_version.to_string())?;
     }
 
     let mut additions = String::new();
     for (key, old_value) in &source.graph.settings {
         match candidate.settings.get(key) {
             None => {
-                let span = source.index.settings.get(key).ok_or_else(|| {
-                    GraphDocumentApplyError::MissingSpan {
+                let span = source
+                    .index
+                    .settings
+                    .get(key)
+                    .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
                         kind: "setting",
                         id: key.to_string(),
-                    }
-                })?;
+                    })?;
                 edit.splice(span.0.clone(), Vec::new());
             }
             Some(new_value) if new_value != old_value => {
-                let span = source.index.settings.get(key).ok_or_else(|| {
-                    GraphDocumentApplyError::MissingSpan {
+                let span = source
+                    .index
+                    .settings
+                    .get(key)
+                    .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
                         kind: "setting",
                         id: key.to_string(),
-                    }
-                })?;
+                    })?;
                 edit.splice(span.0.clone(), serialize_setting(key, new_value)?);
             }
             Some(_) => {}
@@ -76,10 +70,7 @@ pub(super) fn splice_header_changes(
     }
 
     if source.graph.extensions != candidate.extensions {
-        match (
-            source.index.extensions.as_ref(),
-            candidate.extensions.is_empty(),
-        ) {
+        match (source.index.extensions.as_ref(), candidate.extensions.is_empty()) {
             (Some(span), true) => {
                 edit.splice(span.0.clone(), Vec::new());
             }
@@ -92,12 +83,7 @@ pub(super) fn splice_header_changes(
     }
 
     if !additions.is_empty() {
-        let insert_at = source
-            .index
-            .header
-            .as_ref()
-            .map(|span| span.0.end)
-            .unwrap_or(0);
+        let insert_at = source.index.header.as_ref().map(|span| span.0.end).unwrap_or(0);
         edit.splice(insert_at..insert_at, additions);
     }
     Ok(())
@@ -146,15 +132,14 @@ pub(super) fn splice_node_changes(
         };
 
         if !node_base_equal(old_node, new_node) {
-            let span =
-                source
-                    .index
-                    .nodes
-                    .get(id)
-                    .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
-                        kind: "node",
-                        id: id.to_string(),
-                    })?;
+            let span = source
+                .index
+                .nodes
+                .get(id)
+                .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
+                    kind: "node",
+                    id: id.to_string(),
+                })?;
             edit.splice(span.0.clone(), serialize_node_base(new_node)?);
         }
 
@@ -172,12 +157,14 @@ pub(super) fn splice_node_changes(
             match new_ports.get(port_id) {
                 None => remove_indexed(source, edit, GraphElementId::Port(*port_id), "port")?,
                 Some(new_port) if **new_port != **old_port => {
-                    let span = source.index.ports.get(port_id).ok_or_else(|| {
-                        GraphDocumentApplyError::MissingSpan {
+                    let span = source
+                        .index
+                        .ports
+                        .get(port_id)
+                        .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
                             kind: "port",
                             id: port_id.to_string(),
-                        }
-                    })?;
+                        })?;
                     edit.splice(span.0.clone(), serialize_port(new_port)?);
                 }
                 Some(_) => {}
@@ -236,12 +223,14 @@ pub(super) fn splice_edge_changes(
         match after.get(id) {
             None => remove_indexed(source, edit, GraphElementId::Edge(*id), "edge")?,
             Some(new) if **new != **old => {
-                let span = source.index.edges.get(id).ok_or_else(|| {
-                    GraphDocumentApplyError::MissingSpan {
+                let span = source
+                    .index
+                    .edges
+                    .get(id)
+                    .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
                         kind: "edge",
                         id: id.to_string(),
-                    }
-                })?;
+                    })?;
                 edit.splice(span.0.clone(), serialize_edge(new)?);
             }
             Some(_) => {}
@@ -277,12 +266,14 @@ pub(super) fn splice_variable_changes(
         match after.get(id) {
             None => remove_indexed(source, edit, GraphElementId::Variable(*id), "variable")?,
             Some(new) if **new != **old => {
-                let span = source.index.variables.get(id).ok_or_else(|| {
-                    GraphDocumentApplyError::MissingSpan {
+                let span = source
+                    .index
+                    .variables
+                    .get(id)
+                    .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
                         kind: "variable",
                         id: id.to_string(),
-                    }
-                })?;
+                    })?;
                 edit.splice(span.0.clone(), serialize_variable(new)?);
             }
             Some(_) => {}
@@ -318,12 +309,14 @@ pub(super) fn splice_group_changes(
         match after.get(id) {
             None => remove_indexed(source, edit, GraphElementId::Group(*id), "group")?,
             Some(new) if **new != **old => {
-                let span = source.index.groups.get(id).ok_or_else(|| {
-                    GraphDocumentApplyError::MissingSpan {
+                let span = source
+                    .index
+                    .groups
+                    .get(id)
+                    .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
                         kind: "group",
                         id: id.to_string(),
-                    }
-                })?;
+                    })?;
                 edit.splice(span.0.clone(), serialize_group(new)?);
             }
             Some(_) => {}
@@ -359,12 +352,14 @@ pub(super) fn splice_note_changes(
         match after.get(id) {
             None => remove_indexed(source, edit, GraphElementId::Note(*id), "note")?,
             Some(new) if **new != **old => {
-                let span = source.index.notes.get(id).ok_or_else(|| {
-                    GraphDocumentApplyError::MissingSpan {
+                let span = source
+                    .index
+                    .notes
+                    .get(id)
+                    .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
                         kind: "note",
                         id: id.to_string(),
-                    }
-                })?;
+                    })?;
                 edit.splice(span.0.clone(), serialize_note(new)?);
             }
             Some(_) => {}
@@ -385,14 +380,13 @@ fn remove_indexed(
     element: GraphElementId,
     kind: &'static str,
 ) -> Result<(), GraphDocumentApplyError> {
-    let span =
-        source
-            .index
-            .element(element)
-            .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
-                kind,
-                id: element.uuid().to_string(),
-            })?;
+    let span = source
+        .index
+        .element(element)
+        .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
+            kind,
+            id: element.uuid().to_string(),
+        })?;
     edit.splice(span.0.clone(), Vec::new());
     Ok(())
 }
@@ -400,11 +394,7 @@ fn remove_indexed(
 fn append_once(edit: &mut GraphSourceEdit<'_>, appended: String) {
     if !appended.is_empty() {
         let end = edit.source.original.len();
-        if let Some(existing) = edit
-            .splices
-            .iter_mut()
-            .find(|splice| splice.range == (end..end))
-        {
+        if let Some(existing) = edit.splices.iter_mut().find(|splice| splice.range == (end..end)) {
             existing.replacement.extend(appended.into_bytes());
         } else {
             edit.append_block(appended);

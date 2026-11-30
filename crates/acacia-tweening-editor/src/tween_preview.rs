@@ -43,21 +43,14 @@ impl TweenPreviewTarget {
     pub fn kind(&self) -> TweenValueKind {
         use TransformProperty::*;
         match self {
-            Self::Component { kind, .. } | Self::Material { kind, .. } | Self::Ui { kind, .. } => {
-                *kind
+            Self::Component { kind, .. } | Self::Material { kind, .. } | Self::Ui { kind, .. } => *kind,
+            Self::CameraFieldOfView | Self::CameraOrthographicSize | Self::AudioVolume | Self::AudioPitch => {
+                TweenValueKind::Scalar
             }
-            Self::CameraFieldOfView
-            | Self::CameraOrthographicSize
-            | Self::AudioVolume
-            | Self::AudioPitch => TweenValueKind::Scalar,
             Self::Transform(property) => match property {
                 LocalRotation2D | WorldRotation2D => TweenValueKind::Scalar,
-                LocalPosition2D | LocalScale2D | WorldPosition2D | WorldScale2D => {
-                    TweenValueKind::Vector2
-                }
-                LocalPosition3D | LocalScale3D | WorldPosition3D | WorldScale3D => {
-                    TweenValueKind::Vector3
-                }
+                LocalPosition2D | LocalScale2D | WorldPosition2D | WorldScale2D => TweenValueKind::Vector2,
+                LocalPosition3D | LocalScale3D | WorldPosition3D | WorldScale3D => TweenValueKind::Vector3,
                 LocalRotation3D | WorldRotation3D => TweenValueKind::Quaternion,
             },
         }
@@ -134,10 +127,7 @@ impl TweenPreviewTarget {
         }
         if matches!(
             kind,
-            TweenValueKind::Scalar
-                | TweenValueKind::Vector2
-                | TweenValueKind::Vector4
-                | TweenValueKind::Color
+            TweenValueKind::Scalar | TweenValueKind::Vector2 | TweenValueKind::Vector4 | TweenValueKind::Color
         ) {
             choices.push(Self::Ui {
                 element: String::new(),

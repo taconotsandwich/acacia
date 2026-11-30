@@ -10,9 +10,7 @@ use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Phase;
 use acacia_loader::AssetLoaderPlugin;
-use acacia_node::{
-    NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,
-};
+use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
 use uuid::Uuid;
 
 mod ambisonics;
@@ -43,8 +41,7 @@ fn test_audio_state() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>)
 
 fn setup_app() -> (App, crossbeam_channel::Receiver<AudioCommand>) {
     let mut app = App::new();
-    app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+    app.world.register_component::<AudioSource3D>("AudioSource3D");
     app.world
         .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
     let (state, rx) = test_audio_state();
@@ -62,17 +59,9 @@ fn plugin_without_output_installs_audio_resources() {
     app.add_plugin(AudioPlugin::without_output());
 
     assert!(app.world.get_resource::<AudioState>().is_some());
-    assert!(
-        app.world
-            .get_resource::<listener_sync::ListenerSync>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<listener_sync::ListenerSync>().is_some());
     assert!(app.world.get_resource::<AudioCleanupScratch>().is_some());
-    assert!(
-        app.world
-            .get_resource::<AudioAssetLoadersRegistered>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<AudioAssetLoadersRegistered>().is_some());
 }
 
 #[test]
@@ -162,13 +151,7 @@ fn plugin_without_output_shares_mixer_diagnostics_with_audio_state() {
 
     app.update();
 
-    assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .diagnostics()
-            .voices_rejected,
-        1
-    );
+    assert_eq!(app.world.resource::<AudioState>().diagnostics().voices_rejected, 1);
 }
 
 #[test]
@@ -226,10 +209,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D3);
-    app.world.add_component(
-        entity,
-        acacia_ecs::transform3d::LocalTransform3D::identity(),
-    );
+    app.world
+        .add_component(entity, acacia_ecs::transform3d::LocalTransform3D::identity());
     app.world.add_component(
         entity,
         AudioSource3D {
@@ -245,8 +226,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 pan: -0.2,
                 min_distance: 2.0,
                 max_distance: 30.0,
-                attenuation_model:
-                    acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic,
+                attenuation_model: acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic,
                 cone: Some(acacia_audio_spatial::spatial::cone::DirectionalCone {
                     inner_angle: 60.0,
                     outer_angle: 120.0,
@@ -270,30 +250,17 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         },
     );
 
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let node_file = save_node(
-        &app.world,
-        &registry,
-        Uuid::new_v4(),
-        "AudioNode",
-        &[entity],
-    )
-    .expect("audio components should save");
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let node_file =
+        save_node(&app.world, &registry, Uuid::new_v4(), "AudioNode", &[entity]).expect("audio components should save");
     let toml = to_toml_string(&node_file).expect("node file should serialize");
 
     let mut loaded_app = App::new();
     loaded_app.add_plugin(AssetLoaderPlugin);
     loaded_app.add_plugin(NodePlugin);
     loaded_app.add_plugin(AudioPlugin::without_output());
-    let loaded_registry = loaded_app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let load = load_node(&mut loaded_app.world, &loaded_registry, &toml)
-        .expect("audio components should load");
+    let loaded_registry = loaded_app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let load = load_node(&mut loaded_app.world, &loaded_registry, &toml).expect("audio components should load");
     let loaded = load.root_entities[0];
 
     let component = loaded_app
@@ -301,10 +268,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .get_component::<AudioSource3D>(loaded)
         .expect("audio component should load");
     assert_eq!(component.sound_id, Some(sound));
-    assert_eq!(
-        component.sound.as_ref().map(|sound| sound.id()),
-        Some(sound)
-    );
+    assert_eq!(component.sound.as_ref().map(|sound| sound.id()), Some(sound));
     assert!(component.instances.is_empty());
     assert_eq!(component.bus, acacia_audio_core::BusId(2));
     assert_eq!(component.volume, 0.7);
@@ -338,8 +302,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
 #[test]
 fn cleanup_noop_without_audio_state() {
     let mut app = App::new();
-    app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+    app.world.register_component::<AudioSource3D>("AudioSource3D");
     app.add_resource(AudioCleanupScratch::default());
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
     app.update();
@@ -471,11 +434,7 @@ fn cleanup_noop_for_live_entities() {
     assert!(rx.try_recv().is_err());
 
     let state = app.world.resource::<AudioState>();
-    assert!(
-        state
-            .tracked_audio_sources
-            .contains_key(&source3d_key(entity))
-    );
+    assert!(state.tracked_audio_sources.contains_key(&source3d_key(entity)));
 }
 
 #[path = "spatial_properties.rs"]

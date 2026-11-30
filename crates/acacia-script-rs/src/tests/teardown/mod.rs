@@ -31,10 +31,7 @@ use crate::test_support::{record, registry_of, stage, world_with_columns};
 macro_rules! nofields {
     ($ty:ty) => {
         impl DeserializeFields for $ty {
-            fn acacia_deserialize_fields(
-                &mut self,
-                _f: &AuthoredScriptFields,
-            ) -> Result<(), AuthoredFieldError> {
+            fn acacia_deserialize_fields(&mut self, _f: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
                 Ok(())
             }
         }
@@ -43,9 +40,7 @@ macro_rules! nofields {
 
 /// How many instances the world's `NativeScriptStates` still tracks.
 fn tracked(world: &World) -> usize {
-    world
-        .get_resource::<NativeScriptStates>()
-        .map_or(0, |s| s.tracked())
+    world.get_resource::<NativeScriptStates>().map_or(0, |s| s.tracked())
 }
 
 thread_local! {
@@ -67,10 +62,7 @@ struct Bomb {
 }
 
 impl DeserializeFields for Bomb {
-    fn acacia_deserialize_fields(
-        &mut self,
-        fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         if let Some(v) = <i32 as FieldValue>::read_authored(fields, "hp")? {
             self.hp = v;
         }
@@ -109,10 +101,7 @@ fn on_disable_then_on_destroy_then_column_drop_on_a_live_instance() {
 
     let e = world.spawn();
     stage(&mut world, e, &[("test_game::Bomb", b"hp = 42\n", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
     assert_eq!(tracked(&world), 1);
 
     assert!(world.despawn(e));
@@ -120,17 +109,9 @@ fn on_disable_then_on_destroy_then_column_drop_on_a_live_instance() {
     // OnDisable, then OnDestroy (while live), then the ECS drops the struct -
     // exactly once each, in that order.
     assert_eq!(*BOMB_LOG.lock().unwrap(), vec!['D', 'X', 'R']);
-    assert_eq!(
-        *BOMB_HP.lock().unwrap(),
-        42,
-        "OnDestroy saw live authored state"
-    );
+    assert_eq!(*BOMB_HP.lock().unwrap(), 42, "OnDestroy saw live authored state");
     assert!(!world.is_alive(e));
-    assert_eq!(
-        tracked(&world),
-        0,
-        "the entity's lifecycle state was pruned"
-    );
+    assert_eq!(tracked(&world), 0, "the entity's lifecycle state was pruned");
 }
 
 // ---- Fixture: OnDisable is gated on lifecycle-active ------------------------
@@ -167,10 +148,7 @@ fn on_disable_fires_only_for_lifecycle_active_instances() {
     // `disabled`: authored disabled -> OnEnable never fired -> not lifecycle-active.
     let disabled = world.spawn();
     stage(&mut world, disabled, &[("test_game::Ghost", b"", false)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        2
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
 
     assert!(world.despawn(active));
     assert!(world.despawn(disabled));
@@ -227,24 +205,14 @@ fn destroy_via_script_ctx_flushes_teardown_exactly_once() {
 
     let e = world.spawn();
     stage(&mut world, e, &[("test_game::Suicide", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
 
     // The Update enqueues `destroy(self)`; the runner's post-pass flush despawns
     // it, firing teardown. The retiring guard keeps that from re-entering.
     crate::runners::run_native_update(&mut world, &registry);
 
-    assert!(
-        !world.is_alive(e),
-        "the self-destroy was flushed after the pass"
-    );
-    assert_eq!(
-        *SUICIDE_DESTROYS.lock().unwrap(),
-        1,
-        "OnDestroy fired exactly once"
-    );
+    assert!(!world.is_alive(e), "the self-destroy was flushed after the pass");
+    assert_eq!(*SUICIDE_DESTROYS.lock().unwrap(), 1, "OnDestroy fired exactly once");
     assert_eq!(tracked(&world), 0);
 }
 
@@ -267,40 +235,26 @@ fn node_destroy_reports_teardown_instantiate_preflight_failure() {
     BLOCKING_PROTOTYPE.with(|prototype| prototype.set(None));
     INSTANTIATE_FAILURE.with(|status| status.set(None));
 
-    let records = [record!(
-        TeardownInstantiator,
-        "test_game::TeardownInstantiator"
-    )];
+    let records = [record!(TeardownInstantiator, "test_game::TeardownInstantiator")];
     let mut registry = registry_of(&records);
     let mut world = world_with_columns(&mut registry);
     let registry = Arc::new(registry);
     install_native_script_teardown_observer(&mut world, Arc::clone(&registry));
 
-    let (prototype, blocker_child, doomed) =
-        acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| {
-            let prototype =
-                Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
-            let blocker_child =
-                Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
-            let doomed =
-                Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
-            (prototype, blocker_child, doomed)
-        })
-        .expect("no world is bound");
+    let (prototype, blocker_child, doomed) = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| {
+        let prototype = Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
+        let blocker_child = Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
+        let doomed = Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
+        (prototype, blocker_child, doomed)
+    })
+    .expect("no world is bound");
     world.register_component::<UnclonablePrototypeComponent>("UnclonablePrototypeComponent");
     world.add_component(blocker_child, UnclonablePrototypeComponent);
     world.set_parent(blocker_child, prototype);
     BLOCKING_PROTOTYPE.with(|stored| stored.set(Some(prototype)));
 
-    stage(
-        &mut world,
-        doomed,
-        &[("test_game::TeardownInstantiator", b"", true)],
-    );
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    stage(&mut world, doomed, &[("test_game::TeardownInstantiator", b"", true)]);
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
     let before_entities = world.entities().collect::<Vec<_>>();
 
     let status = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| {
@@ -309,10 +263,7 @@ fn node_destroy_reports_teardown_instantiate_preflight_failure() {
     .expect("no world is bound");
 
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(
-        INSTANTIATE_FAILURE.with(Cell::get),
-        Some(StatusCode::InvalidArgument)
-    );
+    assert_eq!(INSTANTIATE_FAILURE.with(Cell::get), Some(StatusCode::InvalidArgument));
     let error = acacia_scripting_core::error_buffer::peek_last_error();
     assert!(error.contains("UnclonablePrototypeComponent"));
     assert!(error.contains("World::register_clonable_component"));
@@ -361,10 +312,7 @@ fn delayed_destroy_expiry_fires_teardown() {
 
     let e = world.spawn();
     stage(&mut world, e, &[("test_game::Fuse", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
 
     // The Update's delayed destroy registers a 0.5s timer at the pass flush; the
     // entity stays alive until the world ticks the timer to zero.
@@ -374,11 +322,7 @@ fn delayed_destroy_expiry_fires_teardown() {
 
     world.tick_delayed_destroys(0.5);
     assert!(!world.is_alive(e), "timer expiry despawned the entity");
-    assert_eq!(
-        *FUSE_DESTROYS.lock().unwrap(),
-        1,
-        "teardown fired on delayed expiry"
-    );
+    assert_eq!(*FUSE_DESTROYS.lock().unwrap(), 1, "teardown fired on delayed expiry");
     assert_eq!(tracked(&world), 0);
 }
 
@@ -430,15 +374,9 @@ fn a_panicking_teardown_callback_does_not_poison_the_others_and_state_is_pruned(
     stage(
         &mut world,
         e,
-        &[
-            ("test_game::Exploder", b"", true),
-            ("test_game::Recorder", b"", true),
-        ],
+        &[("test_game::Exploder", b"", true), ("test_game::Recorder", b"", true)],
     );
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        2
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
     assert_eq!(tracked(&world), 2);
 
     assert!(world.despawn(e));

@@ -20,10 +20,7 @@ fn unrelated_work_with(markup: &str, expected: fn(u32) -> Work) -> Vec<Work> {
     drop(state);
     replace_oldest(&mut world, entity, 0, 600);
     settle(&mut world);
-    take()
-        .into_iter()
-        .filter(|event| unrelated.contains(event))
-        .collect()
+    take().into_iter().filter(|event| unrelated.contains(event)).collect()
 }
 
 #[test]
@@ -59,10 +56,7 @@ fn reconciled(work: &[Work]) -> Vec<Work> {
 
 #[test]
 fn a_freed_copys_paragraph_keeps_later_restyles_out_of_every_other_paragraph() {
-    let markup = MARKUP.replace(
-        r#"data-item-key="$key"></div>"#,
-        r#"data-item-key="$key">row</div>"#,
-    );
+    let markup = MARKUP.replace(r#"data-item-key="$key"></div>"#, r#"data-item-key="$key">row</div>"#);
     let (mut world, entity) = fixture_with(&markup, 2);
     acacia_ui_mount::apply_presentation_collection_diff(
         state_mut(&mut world, entity),
@@ -87,21 +81,11 @@ fn a_restyle_that_ends_a_paragraph_reconciles_only_that_paragraph() {
     let (mut world, entity) = fixture_with(&markup, 0);
     let hierarchy = node_index(&world, entity, "#hierarchy");
     let inspector = node_index(&world, entity, "#inspector");
-    assert!(
-        canvas(&world, entity)
-            .inline_layout
-            .contexts
-            .contains_key(&hierarchy)
-    );
+    assert!(canvas(&world, entity).inline_layout.contexts.contains_key(&hierarchy));
     state_mut(&mut world, entity).write_class_at(hierarchy, "flex", true);
     settle(&mut world);
     let work = take();
-    assert!(
-        !canvas(&world, entity)
-            .inline_layout
-            .contexts
-            .contains_key(&hierarchy)
-    );
+    assert!(!canvas(&world, entity).inline_layout.contexts.contains_key(&hierarchy));
     assert_eq!(reconciled(&work), vec![Work::Structure(hierarchy)]);
     assert!(!work.contains(&Work::InlineKey(inspector)));
 }
@@ -116,12 +100,8 @@ fn a_new_copy_starts_no_paragraph_before_its_style_says_it_is_a_block() {
         .replace(".bar { flex-shrink", ".bar { display:flex; flex-shrink");
     let (mut world, entity) = fixture_with(&markup, 0);
     let chart = node_index(&world, entity, "#chart");
-    acacia_ui_mount::replace_presentation_collection(
-        state_mut(&mut world, entity),
-        collection(),
-        vec![record(1)],
-    )
-    .unwrap();
+    acacia_ui_mount::replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![record(1)])
+        .unwrap();
     settle(&mut world);
     assert_eq!(reconciled(&take()), vec![Work::Structure(chart)]);
 }
@@ -142,20 +122,13 @@ fn structural_queries_observe_each_write_before_physical_topology_settlement() {
         let color = state.style(inspector).color;
         assert_eq!(
             [color.r, color.g, color.b],
-            if populated {
-                [0.0, 0.0, 1.0]
-            } else {
-                [1.0, 0.0, 0.0]
-            }
+            if populated { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] }
         );
     }
     assert!(!take().iter().any(|work| matches!(work, Work::Structure(_))));
     settle(&mut world);
     assert_eq!(
-        take()
-            .iter()
-            .filter(|work| matches!(work, Work::Structure(_)))
-            .count(),
+        take().iter().filter(|work| matches!(work, Work::Structure(_))).count(),
         1
     );
     let color = canvas(&world, entity).style(inspector).color;
@@ -260,14 +233,8 @@ fn inline_readers_reach_text_edges_and_embedded_box_sizes() {
         .unwrap();
     settle(&mut world);
     assert!(take().contains(&Work::InlineKey(line)));
-    assert_eq!(
-        canvas(&world, entity).layout_rect(embedded).unwrap().width,
-        80.0
-    );
-    assert_eq!(
-        canvas(&world, entity).layout_rect(embedded).unwrap().height,
-        40.0
-    );
+    assert_eq!(canvas(&world, entity).layout_rect(embedded).unwrap().width, 80.0);
+    assert_eq!(canvas(&world, entity).layout_rect(embedded).unwrap().height, 40.0);
 }
 
 #[test]
@@ -305,10 +272,7 @@ fn ancestor_placement_and_scroll_reach_retained_descendants() {
             "#line { width:100%;",
             "#line { position:absolute; left:0; top:0; height:25px; overflow:scroll; width:140px;",
         )
-        .replace(
-            "#box {",
-            "#line.moved { left:30px; padding-top:12px; } #box {",
-        );
+        .replace("#box {", "#line.moved { left:30px; padding-top:12px; } #box {");
     let (mut world, entity) = fixture_with(&markup, 0);
     let line = node_index(&world, entity, "#line");
     let edge = node_index(&world, entity, "#edge");
@@ -320,14 +284,10 @@ fn ancestor_placement_and_scroll_reach_retained_descendants() {
     assert_eq!(moved.x, old.x + 30.0);
     assert_eq!(moved.y, old.y + 12.0);
     assert!(take().contains(&Work::Placement(edge)));
-    acacia_ui_mount::systems::scroll::scroll_to(state_mut(&mut world, entity), line, [0.0, 5.0])
-        .unwrap();
+    acacia_ui_mount::systems::scroll::scroll_to(state_mut(&mut world, entity), line, [0.0, 5.0]).unwrap();
     state_mut(&mut world, entity).mark_dirty(line, DirtyFlags::LAYOUT_DIRTY);
     ui_layout_system(&mut world);
-    assert_eq!(
-        canvas(&world, entity).layout_rect(edge).unwrap().y,
-        moved.y - 5.0
-    );
+    assert_eq!(canvas(&world, entity).layout_rect(edge).unwrap().y, moved.y - 5.0);
     assert!(take().contains(&Work::Placement(edge)));
 }
 
@@ -345,12 +305,8 @@ fn structural_specificity_and_generated_content_follow_sibling_changes() {
     let (mut world, entity) = fixture_with(&markup, 0);
     let inspector = node_index(&world, entity, "#inspector");
     let before = canvas(&world, entity).layout_rect(inspector).unwrap();
-    acacia_ui_mount::replace_presentation_collection(
-        state_mut(&mut world, entity),
-        collection(),
-        vec![record(1)],
-    )
-    .unwrap();
+    acacia_ui_mount::replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![record(1)])
+        .unwrap();
     settle(&mut world);
     let state = canvas(&world, entity);
     let color = state.style(inspector).background_color;

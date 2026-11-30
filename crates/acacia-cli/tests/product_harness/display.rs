@@ -39,25 +39,13 @@ impl Display {
             .env_remove("WAYLAND_SOCKET")
             .env("XDG_RUNTIME_DIR", runtime.path())
             .env("QT_FORCE_STDERR_LOGGING", "1");
-        let compositor = ProcessGuard::spawn_command(
-            command,
-            Path::new("kwin_wayland"),
-            log_dir,
-            log_dir,
-            "display",
-            &[],
-        );
-        let mut display = Self {
-            compositor,
-            runtime,
-        };
+        let compositor =
+            ProcessGuard::spawn_command(command, Path::new("kwin_wayland"), log_dir, log_dir, "display", &[]);
+        let mut display = Self { compositor, runtime };
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             if let Some(status) = display.compositor.try_wait() {
-                panic!(
-                    "virtual compositor exited: {status}\n{}",
-                    display.compositor.logs()
-                );
+                panic!("virtual compositor exited: {status}\n{}", display.compositor.logs());
             }
             if UnixStream::connect(display.socket()).is_ok() {
                 return display;
@@ -89,13 +77,6 @@ impl Display {
             .env_remove("XAUTHORITY")
             .env_remove("WAYLAND_SOCKET")
             .env("WAYLAND_DISPLAY", self.socket());
-        ProcessGuard::spawn_command(
-            command,
-            executable,
-            working_dir,
-            log_dir,
-            log_name,
-            variables,
-        )
+        ProcessGuard::spawn_command(command, executable, working_dir, log_dir, log_name, variables)
     }
 }

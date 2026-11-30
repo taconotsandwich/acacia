@@ -1,6 +1,5 @@
 use acacia_rhi::{
-    RhiError, RhiResult, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureUsages,
+    RhiError, RhiResult, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
 };
 use ash::vk;
 
@@ -15,10 +14,7 @@ pub(super) fn create_info(
         .flags(mappings::image_flags(descriptor))
         .image_type(mappings::image_type(descriptor.dimension))
         .format(format)
-        .extent(mappings::image_extent(
-            descriptor.dimension,
-            descriptor.size,
-        ))
+        .extent(mappings::image_extent(descriptor.dimension, descriptor.size))
         .mip_levels(descriptor.mip_level_count)
         .array_layers(mappings::image_array_layers(
             descriptor.dimension,
@@ -26,11 +22,7 @@ pub(super) fn create_info(
         ))
         .samples(mappings::sample_count(descriptor.sample_count))
         .tiling(vk::ImageTiling::OPTIMAL)
-        .usage(mappings::image_usage(
-            descriptor.usage,
-            descriptor.format,
-            transient,
-        ))
+        .usage(mappings::image_usage(descriptor.usage, descriptor.format, transient))
         .sharing_mode(vk::SharingMode::EXCLUSIVE)
         .initial_layout(vk::ImageLayout::UNDEFINED)
 }
@@ -46,24 +38,16 @@ pub(super) fn validate_format_properties(
         || extent.height > properties.max_extent.height
         || extent.depth > properties.max_extent.depth
     {
-        return Err(invalid(
-            "extent exceeds the exact Vulkan image-format limits",
-        ));
+        return Err(invalid("extent exceeds the exact Vulkan image-format limits"));
     }
     if create_info.mip_levels > properties.max_mip_levels {
-        return Err(invalid(
-            "mip count exceeds the exact Vulkan image-format limit",
-        ));
+        return Err(invalid("mip count exceeds the exact Vulkan image-format limit"));
     }
     if create_info.array_layers > properties.max_array_layers {
-        return Err(invalid(
-            "array layers exceed the exact Vulkan image-format limit",
-        ));
+        return Err(invalid("array layers exceed the exact Vulkan image-format limit"));
     }
     if !properties.sample_counts.contains(create_info.samples) {
-        return Err(invalid(
-            "sample count is unsupported for the exact Vulkan image tuple",
-        ));
+        return Err(invalid("sample count is unsupported for the exact Vulkan image tuple"));
     }
     if properties.max_resource_size == 0 {
         return Err(invalid(
@@ -71,9 +55,7 @@ pub(super) fn validate_format_properties(
         ));
     }
     if minimum_resource_size(descriptor, create_info.format)? > properties.max_resource_size {
-        return Err(invalid(
-            "texture data exceeds the exact Vulkan resource-size limit",
-        ));
+        return Err(invalid("texture data exceeds the exact Vulkan resource-size limit"));
     }
     if descriptor.usage.contains(TextureUsages::RENDER_ATTACHMENT) {
         let mut framebuffer_samples = if descriptor.format.has_depth_aspect() {
@@ -97,10 +79,7 @@ pub(super) fn validate_format_properties(
     Ok(())
 }
 
-fn minimum_resource_size(
-    descriptor: &TextureDescriptor,
-    native_format: vk::Format,
-) -> RhiResult<vk::DeviceSize> {
+fn minimum_resource_size(descriptor: &TextureDescriptor, native_format: vk::Format) -> RhiResult<vk::DeviceSize> {
     let bytes_per_block = match descriptor.format {
         TextureFormat::Depth24Plus => 4,
         TextureFormat::Depth24PlusStencil8 => {
@@ -122,9 +101,7 @@ fn minimum_resource_size(
         let width_blocks = mip(descriptor.size.width).div_ceil(block_width);
         let height_blocks = match descriptor.dimension {
             TextureDimension::D1 => 1,
-            TextureDimension::D2 | TextureDimension::D3 => {
-                mip(descriptor.size.height).div_ceil(block_height)
-            }
+            TextureDimension::D2 | TextureDimension::D3 => mip(descriptor.size.height).div_ceil(block_height),
         };
         let layers_or_depth = match descriptor.dimension {
             TextureDimension::D3 => mip(descriptor.size.depth_or_array_layers),
@@ -143,10 +120,7 @@ fn minimum_resource_size(
     Ok(total)
 }
 
-pub(super) fn validate_resource_size(
-    allocation_size: vk::DeviceSize,
-    maximum: vk::DeviceSize,
-) -> RhiResult<()> {
+pub(super) fn validate_resource_size(allocation_size: vk::DeviceSize, maximum: vk::DeviceSize) -> RhiResult<()> {
     if allocation_size > maximum {
         return Err(invalid(
             "image memory requirements exceed the exact Vulkan resource-size limit",

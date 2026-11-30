@@ -18,10 +18,11 @@ fn attach_rejects_registered_blob_without_field_map_entry() {
             StatusCode::InternalError
         );
         scope.with_mut(|world| {
-            assert!(!world.resource::<ManagedScriptStore>().contains(
-                acacia_core::Entity::from(entity),
-                ScriptTypeId::from(TYPE_ID)
-            ));
+            assert!(
+                !world
+                    .resource::<ManagedScriptStore>()
+                    .contains(acacia_core::Entity::from(entity), ScriptTypeId::from(TYPE_ID))
+            );
         });
     })
     .expect("no world is bound");
@@ -60,10 +61,11 @@ fn attach_rejects_field_map_default_blob_layout_mismatch() {
             StatusCode::InternalError
         );
         scope.with_mut(|world| {
-            assert!(!world.resource::<ManagedScriptStore>().contains(
-                acacia_core::Entity::from(entity),
-                ScriptTypeId::from(TYPE_ID)
-            ));
+            assert!(
+                !world
+                    .resource::<ManagedScriptStore>()
+                    .contains(acacia_core::Entity::from(entity), ScriptTypeId::from(TYPE_ID))
+            );
         });
     })
     .expect("no world is bound");
@@ -145,18 +147,10 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
 
         let entity = acacia_entity_create();
         let mut pending = PendingScriptFields::default();
-        pending.insert_authored_fields(
-            "TestScript".to_string(),
-            authored_fields("Label = \"Override\"\n"),
-        );
-        scope.with_mut(|world| {
-            world.register_component::<PendingScriptFields>("PendingScriptFields")
-        });
+        pending.insert_authored_fields("TestScript".to_string(), authored_fields("Label = \"Override\"\n"));
+        scope.with_mut(|world| world.register_component::<PendingScriptFields>("PendingScriptFields"));
         scope.with_mut(|world| world.add_component(acacia_core::Entity::from(entity), pending));
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
 
         let (awake_encoding, awake_label) = AWAKE_DYNAMIC_FIELD
             .with(|cell| cell.borrow().clone())
@@ -248,10 +242,7 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
 
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         let blob: [u8; 4] = scope.with_mut(|world| {
             script_fixed_fields(world, acacia_core::Entity::from(entity), TYPE_ID)
                 .try_into()

@@ -5,8 +5,7 @@ use std::collections::HashMap;
 use acacia_core::AssetId;
 use acacia_ecs::{Active, Entity, GlobalTransform3D, World};
 use acacia_light3d::{
-    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D,
-    luminous_intensity,
+    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
 };
 use acacia_material::{LitMaterial, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
@@ -27,10 +26,7 @@ pub(crate) struct VolumeToBake {
 
 /// The meshes of the active mesh renderers and the active lights. The
 /// environment is black.
-pub(crate) fn gather_scene(
-    world: &World,
-    names: &HashMap<Entity, String>,
-) -> Result<BakeScene, SceneBakeError> {
+pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Result<BakeScene, SceneBakeError> {
     let mut scene = BakeScene::new();
     let store = world.get_resource::<MaterialStore>();
     let mut materials = HashMap::new();
@@ -46,10 +42,7 @@ pub(crate) fn gather_scene(
             .mesh
             .get()
             .ok_or_else(|| SceneBakeError::MissingMesh { node: name() })?;
-        let scene_error = |error| SceneBakeError::Scene {
-            node: name(),
-            error,
-        };
+        let scene_error = |error| SceneBakeError::Scene { node: name(), error };
         let id = match materials.get(&material) {
             Some(&id) => id,
             None => {
@@ -67,11 +60,8 @@ pub(crate) fn gather_scene(
             mesh.indices.clone()
         };
         let transform = global(world, entity);
-        let transform = Affine3A::from_scale_rotation_translation(
-            transform.scale,
-            transform.rotation,
-            transform.position,
-        );
+        let transform =
+            Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
         scene
             .add_mesh(&positions, &indices, transform, id)
             .map_err(scene_error)?;

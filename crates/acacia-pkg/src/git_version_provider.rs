@@ -26,13 +26,8 @@ impl<'a> GitVersionProvider<'a> {
 }
 
 impl VersionProvider for GitVersionProvider<'_> {
-    fn available_versions(
-        &self,
-        name: &str,
-        dep: &PackageDependency,
-    ) -> Result<Vec<AvailableVersion>, PkgError> {
-        let url = Self::git_url_from_dep(dep)
-            .ok_or_else(|| PkgError::PackageNotFound(name.to_string()))?;
+    fn available_versions(&self, name: &str, dep: &PackageDependency) -> Result<Vec<AvailableVersion>, PkgError> {
+        let url = Self::git_url_from_dep(dep).ok_or_else(|| PkgError::PackageNotFound(name.to_string()))?;
 
         let tags = self.cache.list_tags(name, url)?;
         let mut versions = Vec::new();
@@ -50,9 +45,7 @@ impl VersionProvider for GitVersionProvider<'_> {
         }
 
         if versions.is_empty() {
-            return Err(PkgError::PackageNotFound(format!(
-                "no semver tags found for {name}"
-            )));
+            return Err(PkgError::PackageNotFound(format!("no semver tags found for {name}")));
         }
 
         Ok(versions)
@@ -64,14 +57,11 @@ impl VersionProvider for GitVersionProvider<'_> {
         dep: &PackageDependency,
         version: &Version,
     ) -> Result<Vec<(String, PackageDependency)>, PkgError> {
-        let url = Self::git_url_from_dep(dep)
-            .ok_or_else(|| PkgError::PackageNotFound(name.to_string()))?;
+        let url = Self::git_url_from_dep(dep).ok_or_else(|| PkgError::PackageNotFound(name.to_string()))?;
 
         let tag = format!("v{version}");
         let commit = self.cache.resolve_ref(name, url, &tag)?;
-        let content = self
-            .cache
-            .read_file_at_commit(name, url, &commit, "package.toml")?;
+        let content = self.cache.read_file_at_commit(name, url, &commit, "package.toml")?;
         let manifest = PackageManifest::from_toml(&content)?;
 
         Ok(manifest.dependencies.into_iter().collect())
@@ -83,14 +73,11 @@ impl VersionProvider for GitVersionProvider<'_> {
         dep: &PackageDependency,
         version: &Version,
     ) -> Result<Option<String>, PkgError> {
-        let url = Self::git_url_from_dep(dep)
-            .ok_or_else(|| PkgError::PackageNotFound(name.to_string()))?;
+        let url = Self::git_url_from_dep(dep).ok_or_else(|| PkgError::PackageNotFound(name.to_string()))?;
 
         let tag = format!("v{version}");
         let commit = self.cache.resolve_ref(name, url, &tag)?;
-        let content = self
-            .cache
-            .read_file_at_commit(name, url, &commit, "package.toml")?;
+        let content = self.cache.read_file_at_commit(name, url, &commit, "package.toml")?;
         let manifest = PackageManifest::from_toml(&content)?;
 
         Ok(manifest.engine.map(|e| e.acacia))
@@ -111,17 +98,11 @@ impl<'a> RegistryVersionProvider<'a> {
         self.registry
             .lookup(name)?
             .into_iter()
-            .find(|entry| {
-                Version::parse(&entry.vers).is_ok_and(|entry_version| &entry_version == version)
-            })
+            .find(|entry| Version::parse(&entry.vers).is_ok_and(|entry_version| &entry_version == version))
             .ok_or_else(|| PkgError::PackageNotFound(name.to_owned()))
     }
 
-    fn registry_manifest(
-        &self,
-        name: &str,
-        entry: &RegistryEntry,
-    ) -> Result<PackageManifest, PkgError> {
+    fn registry_manifest(&self, name: &str, entry: &RegistryEntry) -> Result<PackageManifest, PkgError> {
         let commit = self.cache.resolve_ref(name, &entry.git, &entry.tag)?;
         let content = self
             .cache
@@ -135,11 +116,7 @@ impl VersionProvider for RegistryVersionProvider<'_> {
         self.registry.preflight_cycles(direct_deps)
     }
 
-    fn available_versions(
-        &self,
-        name: &str,
-        dep: &PackageDependency,
-    ) -> Result<Vec<AvailableVersion>, PkgError> {
+    fn available_versions(&self, name: &str, dep: &PackageDependency) -> Result<Vec<AvailableVersion>, PkgError> {
         if !matches!(dep, PackageDependency::Registry { .. }) {
             return GitVersionProvider::new(self.cache).available_versions(name, dep);
         }
@@ -152,11 +129,10 @@ impl VersionProvider for RegistryVersionProvider<'_> {
         entries
             .into_iter()
             .map(|entry| {
-                let version =
-                    Version::parse(&entry.vers).map_err(|error| PkgError::ManifestParseError {
-                        path: self.registry.index_path(name),
-                        reason: format!("invalid registry version: {error}"),
-                    })?;
+                let version = Version::parse(&entry.vers).map_err(|error| PkgError::ManifestParseError {
+                    path: self.registry.index_path(name),
+                    reason: format!("invalid registry version: {error}"),
+                })?;
                 let commit = self.cache.resolve_ref(name, &entry.git, &entry.tag)?;
                 Ok(AvailableVersion {
                     version,
@@ -178,11 +154,7 @@ impl VersionProvider for RegistryVersionProvider<'_> {
         }
 
         let entry = self.registry_entry(name, version)?;
-        Ok(self
-            .registry_manifest(name, &entry)?
-            .dependencies
-            .into_iter()
-            .collect())
+        Ok(self.registry_manifest(name, &entry)?.dependencies.into_iter().collect())
     }
 
     fn engine_constraint(

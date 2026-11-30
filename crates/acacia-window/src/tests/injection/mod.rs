@@ -47,17 +47,8 @@ fn same_frame_click_and_key_tap_reach_window_consumers() {
     assert!(frame.key_transitions().is_empty());
     assert!(frame.committed_text().is_empty());
     assert_eq!(frame.wheel(), [0.0, 0.0]);
-    assert_eq!(
-        frame.pointer(WindowPointerId::MOUSE).unwrap().motion(),
-        [0.0, 0.0]
-    );
-    assert!(
-        frame
-            .pointer(WindowPointerId::MOUSE)
-            .unwrap()
-            .transitions()
-            .is_empty()
-    );
+    assert_eq!(frame.pointer(WindowPointerId::MOUSE).unwrap().motion(), [0.0, 0.0]);
+    assert!(frame.pointer(WindowPointerId::MOUSE).unwrap().transitions().is_empty());
     assert_eq!(frame.cursor_position(), Some([25.0, 40.0]));
 }
 

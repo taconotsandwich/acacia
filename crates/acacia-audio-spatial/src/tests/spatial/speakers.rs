@@ -8,8 +8,7 @@ fn speaker_directions_select_their_channel_and_never_lfe() {
         SpeakerLayout::surround_7_1_4(),
         SpeakerLayout::new(Speaker::ALL.to_vec()).unwrap(),
     ] {
-        let panner =
-            SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let panner = SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
         for point in &panner.points {
             let gains = panner.gains(point.direction);
             for (channel, gain) in gains.into_iter().enumerate() {
@@ -37,8 +36,7 @@ fn panning_keeps_unit_power_and_reconstructs_directions_inside_the_speaker_hull(
         SpeakerLayout::surround_7_1_4(),
         SpeakerLayout::new(Speaker::ALL.to_vec()).unwrap(),
     ] {
-        let panner =
-            SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let panner = SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
         let height = layout.channels() > 6;
         for elevation in if height {
             vec![0.0_f32, 10.0, 30.0, 60.0, 90.0]
@@ -75,8 +73,7 @@ fn reordering_speakers_preserves_panning_without_callback_allocations() {
     let layout = SpeakerLayout::new(Speaker::ALL.to_vec()).unwrap();
     let reversed = SpeakerLayout::new(Speaker::ALL.into_iter().rev().collect()).unwrap();
     let original = SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
-    let reordered =
-        SpeakerPanner::new(&reversed, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let reordered = SpeakerPanner::new(&reversed, &acacia_audio_core::AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         for step in 0..100 {
             let angle = step as f32 * 0.13;
@@ -99,8 +96,7 @@ fn sparse_layouts_and_outside_directions_stay_finite_and_normalized() {
         SpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::BackCenter]).unwrap(),
     ];
     for layout in layouts {
-        let panner =
-            SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let panner = SpeakerPanner::new(&layout, &acacia_audio_core::AudioMemory::default()).unwrap();
         for direction in [Vec3::ZERO, Vec3::Y, Vec3::NEG_Y, Vec3::NEG_Z, Vec3::X] {
             let gains = panner.gains(direction);
             assert!(gains.iter().all(|gain| gain.is_finite() && *gain >= 0.0));
@@ -119,32 +115,23 @@ fn panner_preparation_admits_buffers_before_allocation_and_cleans_partial_failur
     let operations = measure_memory_operations(|| {
         result = Some(SpeakerPanner::new(&layout, &memory));
     });
-    assert!(matches!(
-        result.unwrap(),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    assert!(matches!(result.unwrap(), Err(AudioError::MemoryBudget { .. })));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let panner = SpeakerPanner::new(&layout, &memory).unwrap();
     let peak = memory.usage(None).peak_bytes;
     assert!(peak > memory.usage(None).reserved_bytes);
     drop(panner);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     for limit in [peak / 4, peak / 2, peak - 1] {
-        memory
-            .set_limit(Some(AudioMemoryCategory::Dsp), limit)
-            .unwrap();
+        memory.set_limit(Some(AudioMemoryCategory::Dsp), limit).unwrap();
         assert!(matches!(
             SpeakerPanner::new(&layout, &memory),
             Err(AudioError::MemoryBudget { .. })
         ));
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     drop(SpeakerPanner::new(&layout, &memory).unwrap());
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -157,9 +144,7 @@ fn panner_retains_its_budget_and_refused_replacement_preserves_direction_gains()
     let panner = SpeakerPanner::new(&layout, &memory).unwrap();
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained > 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), retained)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), retained).unwrap();
     let direction = Vec3::new(0.5, 0.7, 0.5).normalize();
     let expected = panner.gains(direction);
     assert!(matches!(

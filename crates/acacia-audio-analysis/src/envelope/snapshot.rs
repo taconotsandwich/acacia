@@ -41,10 +41,7 @@ impl EnvelopeAnalyzer {
     pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(self.name(), self.snapshot())
     }
-    pub(super) fn write_saved(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         snapshot::write(self.name(), self.snapshot(), output)
     }
     pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
@@ -71,18 +68,10 @@ impl EnvelopeAnalyzer {
         self.level = state.level;
         self.since_hop = state.since_hop;
         self.dsp_sample = state.dsp_sample;
-        self.shared
-            .level
-            .store(state.published_level, Ordering::Relaxed);
-        self.shared
-            .sample_rate
-            .store(state.published_rate, Ordering::Relaxed);
-        self.shared
-            .dsp_sample
-            .store(state.published_sample, Ordering::Relaxed);
-        self.shared
-            .sequence
-            .store(state.sequence, Ordering::Release);
+        self.shared.level.store(state.published_level, Ordering::Relaxed);
+        self.shared.sample_rate.store(state.published_rate, Ordering::Relaxed);
+        self.shared.dsp_sample.store(state.published_sample, Ordering::Relaxed);
+        self.shared.sequence.store(state.sequence, Ordering::Release);
         self.shared.reset.store(state.reset, Ordering::Release);
         self.recording.used();
         Ok(())

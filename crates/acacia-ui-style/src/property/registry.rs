@@ -24,8 +24,7 @@
 //! and `transition` have no per-axis or per-part longhands.
 
 use acacia_ui_api::{
-    UiKeywordId, UiPropertyAccess, UiPropertyId, UiPropertyValue, UiPropertyValueKind,
-    UiStateProperty,
+    UiKeywordId, UiPropertyAccess, UiPropertyId, UiPropertyValue, UiPropertyValueKind, UiStateProperty,
 };
 use cssparser::Parser;
 
@@ -108,10 +107,7 @@ pub mod control {
         max: f32::MAX,
     };
     /// CSS `font-weight`'s numeric range.
-    pub const FONT_WEIGHT: UiEditorControl = UiEditorControl::Number {
-        min: 1.0,
-        max: 1000.0,
-    };
+    pub const FONT_WEIGHT: UiEditorControl = UiEditorControl::Number { min: 1.0, max: 1000.0 };
 }
 
 /// One longhand's value grammar.
@@ -203,9 +199,7 @@ impl UiPropertyDescriptor {
 
     /// Parse a value for this longhand into the canonical typed declaration.
     pub fn parse<'i>(&self, input: &mut Parser<'i>) -> Result<CssProperty, UiPropertyParseError> {
-        (self.grammar.parse)(input).map_err(|()| UiPropertyParseError::InvalidValue {
-            property: self.name,
-        })
+        (self.grammar.parse)(input).map_err(|()| UiPropertyParseError::InvalidValue { property: self.name })
     }
 
     /// Parse a complete authored value, rejecting trailing junk.
@@ -214,9 +208,7 @@ impl UiPropertyDescriptor {
         let parsed = self.parse(&mut parser)?;
         parser
             .expect_exhausted()
-            .map_err(|_| UiPropertyParseError::TrailingInput {
-                property: self.name,
-            })?;
+            .map_err(|_| UiPropertyParseError::TrailingInput { property: self.name })?;
         Ok(parsed)
     }
 
@@ -252,11 +244,7 @@ impl UiPropertyDescriptor {
     /// declared kinds decide which payloads are admissible, its keyword list
     /// decides which keywords are, and its grammar's typed conversion turns
     /// the payload into the declaration the cascade stores.
-    pub fn declaration_from_value(
-        &self,
-        value: &UiPropertyValue,
-        arena: &[u8],
-    ) -> Result<CssProperty, UiValueRefusal> {
+    pub fn declaration_from_value(&self, value: &UiPropertyValue, arena: &[u8]) -> Result<CssProperty, UiValueRefusal> {
         if !self.kinds.contains(&value.kind()) {
             return Err(UiValueRefusal::WrongKind);
         }
@@ -266,8 +254,7 @@ impl UiPropertyDescriptor {
         {
             return Err(UiValueRefusal::UnsupportedValue);
         }
-        let declaration =
-            (self.grammar.from_value)(&typed).ok_or(UiValueRefusal::UnsupportedValue)?;
+        let declaration = (self.grammar.from_value)(&typed).ok_or(UiValueRefusal::UnsupportedValue)?;
         if matches!(&declaration,
             CssProperty::TransitionDuration(values) | CssProperty::AnimationDuration(values)
                 if values.iter().any(|seconds| *seconds < 0.0))
@@ -285,11 +272,7 @@ impl UiPropertyDescriptor {
     /// where what the style holds has no canonical form -- a transition that
     /// names `all`, a gradient aimed at a corner -- because the typed surface
     /// has no way to say it, in either direction.
-    pub fn value_of(
-        &self,
-        style: &ComputedStyle,
-        out: &mut impl UiValueArena,
-    ) -> Option<UiPropertyValue> {
+    pub fn value_of(&self, style: &ComputedStyle, out: &mut impl UiValueArena) -> Option<UiPropertyValue> {
         let declaration = (self.read?)(style);
         let value = (self.grammar.to_value)(&declaration)?.write(out)?;
         self.kinds.contains(&value.kind()).then_some(value)
@@ -319,9 +302,7 @@ impl UiPropertyDescriptor {
     pub fn access(&self) -> UiPropertyAccess {
         let mut access = UiPropertyAccess::NONE;
         if !self.kinds.is_empty() {
-            access = access
-                .with(UiPropertyAccess::WRITE)
-                .with(UiPropertyAccess::CLEAR);
+            access = access.with(UiPropertyAccess::WRITE).with(UiPropertyAccess::CLEAR);
             if self.read.is_some() {
                 access = access.with(UiPropertyAccess::READ);
             }
@@ -487,9 +468,7 @@ impl UiProperty {
 /// The descriptor for the longhand named `css_name`, or `None` when the name
 /// is a shorthand or is not implemented.
 pub fn descriptor_by_name(css_name: &str) -> Option<&'static UiPropertyDescriptor> {
-    table::DESCRIPTORS
-        .iter()
-        .find(|descriptor| descriptor.name == css_name)
+    table::DESCRIPTORS.iter().find(|descriptor| descriptor.name == css_name)
 }
 
 /// The descriptor of the longhand `declaration` sets.

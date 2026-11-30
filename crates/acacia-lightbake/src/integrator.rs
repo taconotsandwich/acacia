@@ -105,18 +105,9 @@ pub fn bake_probes<B: TraceBackend + ?Sized>(
                         }
                         control.checkpoint()?;
                         let first = task * PROBES_PER_TASK;
-                        let task_positions =
-                            &positions[first..(first + PROBES_PER_TASK).min(positions.len())];
+                        let task_positions = &positions[first..(first + PROBES_PER_TASK).min(positions.len())];
                         let mut out = vec![ShL1::default(); task_positions.len()];
-                        bake_task(
-                            scene,
-                            backend,
-                            task_positions,
-                            first,
-                            settings,
-                            &mut out,
-                            control,
-                        )?;
+                        bake_task(scene, backend, task_positions, first, settings, &mut out, control)?;
                         let done = completed.fetch_add(out.len(), Ordering::Relaxed) + out.len();
                         control.report(done, positions.len());
                         finished.push((first, out));
@@ -125,9 +116,7 @@ pub fn bake_probes<B: TraceBackend + ?Sized>(
             })
             .collect();
         for worker in workers {
-            let finished = worker
-                .join()
-                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
+            let finished = worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
             for (first, out) in finished {
                 probes[first..first + out.len()].copy_from_slice(&out);
             }
@@ -248,11 +237,7 @@ fn shade(
     if !front && !material.two_sided {
         return None;
     }
-    let normal = if front {
-        triangle.normal
-    } else {
-        -triangle.normal
-    };
+    let normal = if front { triangle.normal } else { -triangle.normal };
     path.radiance += path.throughput * material.emission;
     let throughput = path.throughput * material.albedo;
     if !rules.reflects || throughput == Vec3::ZERO {
@@ -268,9 +253,7 @@ fn shade(
                 direction: sample.direction,
                 t_max: sample.distance - 2.0 * offset,
             });
-            shadows
-                .pending
-                .push((index, throughput * sample.irradiance / PI));
+            shadows.pending.push((index, throughput * sample.irradiance / PI));
         }
     }
     let mut throughput = throughput;

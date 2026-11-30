@@ -9,9 +9,7 @@ use acacia_audio_effects::dsp::DspParam;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_mixer_control::control::custom_effect_workload::{
-    Harness, MASTER, config, override_gain,
-};
+use acacia_audio_mixer_control::control::custom_effect_workload::{Harness, MASTER, config, override_gain};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 

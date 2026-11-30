@@ -54,9 +54,7 @@ use crate::node_descriptor::register_terrain_descriptor;
 use crate::physics::{TerrainCollider, sync_terrain_colliders_system};
 #[cfg(feature = "render-3d")]
 use crate::streaming::TerrainGpuReleaseQueue;
-use crate::streaming::{
-    despawn_orphaned_terrain_tiles_system, terrain_streaming_system_with_sources,
-};
+use crate::streaming::{despawn_orphaned_terrain_tiles_system, terrain_streaming_system_with_sources};
 use crate::tile_loader::TileDataLoader;
 
 /// Engine plugin registering the terrain runtime's components, asset
@@ -90,15 +88,13 @@ impl Plugin for TerrainPlugin3D {
         app.world.register_component::<TerrainTile>("TerrainTile");
         // Normally owned by NodePlugin. Registration is idempotent and keeps
         // standalone TerrainPlugin3D embeddings able to query source transforms.
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         // Collider3D component registration + the collider-sync system
         // itself only exist when the `physics-3d` feature links
         // `acacia-physics3d` into the build.
         #[cfg(feature = "physics-3d")]
         {
-            app.world
-                .register_component::<TerrainCollider>("TerrainCollider");
+            app.world.register_component::<TerrainCollider>("TerrainCollider");
             app.world.register_component::<Collider3D>("Collider3D");
             // `ColliderProps3D` is owned by `PhysicsPlugin3D`
             // but `register_component` is idempotent, and the terrain
@@ -106,8 +102,7 @@ impl Plugin for TerrainPlugin3D {
             // when its state becomes `Active` (per spec §7 `[physics]`).
             // Registering here keeps tests + plugin-less embeddings
             // working when `PhysicsPlugin3D` is absent.
-            app.world
-                .register_component::<ColliderProps3D>("ColliderProps3D");
+            app.world.register_component::<ColliderProps3D>("ColliderProps3D");
         }
 
         // Node-file descriptor registration. Silently no-op when the
@@ -177,13 +172,11 @@ fn terrain_streaming_with_sources(world: &mut World) {
 
 fn terrain_streaming_source_positions(world: &World) -> Vec<Vec3> {
     let mut sources = Vec::new();
-    world.query_each::<(&TerrainStreamingSource, &GlobalTransform3D), Active, ()>(
-        |(_, transform)| {
-            if transform.position.is_finite() {
-                sources.push(transform.position);
-            }
-        },
-    );
+    world.query_each::<(&TerrainStreamingSource, &GlobalTransform3D), Active, ()>(|(_, transform)| {
+        if transform.position.is_finite() {
+            sources.push(transform.position);
+        }
+    });
     sources
 }
 

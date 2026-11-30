@@ -17,8 +17,7 @@ use acacia_ui_script::UiPresentationForwarder;
 use {
     acacia_ui_core::CompiledUiDocument,
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount,
-        UiDocumentStore, UiSelectionKey,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UiDocumentStore, UiSelectionKey,
     },
 };
 
@@ -28,11 +27,8 @@ pub type WindowDocumentLoad = Result<Option<(AssetId, CompiledUiDocument, u64)>,
 
 pub struct WindowFrontend {
     pub install: fn(&mut App),
-    pub load: fn(
-        &acacia_editor_host::editor_services::EditorServices,
-        &str,
-        Option<(AssetId, u64)>,
-    ) -> WindowDocumentLoad,
+    pub load:
+        fn(&acacia_editor_host::editor_services::EditorServices, &str, Option<(AssetId, u64)>) -> WindowDocumentLoad,
 }
 
 #[linkme::distributed_slice]
@@ -71,15 +67,8 @@ impl Surface {
         };
         store.iter().find_map(|(canvas, document)| {
             let view = document.element_handle(collection)?;
-            let element = document.collection_item_handle(
-                view,
-                &UiSelectionKey::Text(key.to_owned()),
-                element,
-            )?;
-            Some(UICanvasMount {
-                host: *canvas,
-                element,
-            })
+            let element = document.collection_item_handle(view, &UiSelectionKey::Text(key.to_owned()), element)?;
+            Some(UICanvasMount { host: *canvas, element })
         })
     }
 
@@ -114,8 +103,7 @@ impl Surface {
                 }
             }
             Self::SettingsPage { instance, .. } => {
-                world.resource_mut::<EditorSettingsPageCanvas>().0 =
-                    canvas.map(|canvas| (*instance, canvas));
+                world.resource_mut::<EditorSettingsPageCanvas>().0 = canvas.map(|canvas| (*instance, canvas));
             }
         }
     }
@@ -170,20 +158,14 @@ pub fn install(app: &mut App) {
     app.add_resource(EditorOverlayCanvases::default());
     app.add_resource(EditorSettingsPageCanvas::default());
     app.add_exclusive_system(Phase::EarlyUpdate, sync);
-    assert!(
-        WINDOW_FRONTENDS.len() <= 1,
-        "one editor frontend owns window documents"
-    );
+    assert!(WINDOW_FRONTENDS.len() <= 1, "one editor frontend owns window documents");
     for frontend in WINDOW_FRONTENDS {
         (frontend.install)(app);
     }
     crate::component_guis::install(app);
 }
 fn sync(world: &mut World) {
-    let Some(session) = world
-        .get_resource::<SessionHandle>()
-        .map(|session| session.clone())
-    else {
+    let Some(session) = world.get_resource::<SessionHandle>().map(|session| session.clone()) else {
         return;
     };
     let desired = {
@@ -236,10 +218,7 @@ impl<K: CanvasOwner> Mounted<K> {
         let mut changed = false;
         self.errors.retain(|id, _| desired.contains_key(id));
         self.open.retain(|id, mount| {
-            if desired
-                .get(id)
-                .is_some_and(|(_, instance)| *instance == mount.instance)
-                && world.is_alive(mount.canvas)
+            if desired.get(id).is_some_and(|(_, instance)| *instance == mount.instance) && world.is_alive(mount.canvas)
             {
                 return true;
             }
@@ -290,10 +269,7 @@ impl<K: CanvasOwner> Mounted<K> {
                 _ => {}
             }
             if let (Some(mount), Some(target)) = (self.open.get(&id), target)
-                && world
-                    .get_component::<UICanvasMount>(mount.canvas)
-                    .as_deref()
-                    != Some(&target)
+                && world.get_component::<UICanvasMount>(mount.canvas).as_deref() != Some(&target)
             {
                 acacia_ui_mount::set_canvas_mount(world, mount.canvas, Some(target))
                     .expect("an editor UI document's element is a canvas mount");
@@ -305,31 +281,20 @@ impl<K: CanvasOwner> Mounted<K> {
 
     /// The canvases made so far, by the id each shows.
     pub(crate) fn canvases(&self) -> Vec<(K, Entity)> {
-        self.open
-            .iter()
-            .map(|(id, mount)| (id.clone(), mount.canvas))
-            .collect()
+        self.open.iter().map(|(id, mount)| (id.clone(), mount.canvas)).collect()
     }
 }
 
 /// Show `document` on the canvas `id` names to the editor code: `canvas`
 /// when it has one, or a new one handed to the session thread to present.
 /// The canvas is drawn where it is mounted.
-fn present_document(
-    world: &mut World,
-    canvas: Option<Entity>,
-    asset: AssetId,
-    document: CompiledUiDocument,
-) -> Entity {
+fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, document: CompiledUiDocument) -> Entity {
     let handle = Handle::new(asset);
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
     if let Some(canvas) = canvas {
         world.resource_mut::<UiDocumentStore>().remove(canvas);
-        world
-            .get_component_mut::<UICanvas>(canvas)
-            .unwrap()
-            .document = handle;
+        world.get_component_mut::<UICanvas>(canvas).unwrap().document = handle;
         return canvas;
     }
     let canvas = world.spawn();
@@ -352,15 +317,11 @@ fn present_document(
             face_camera: false,
         },
     );
-    world
-        .resource_mut::<UiPresentationForwarder>()
-        .present(canvas);
+    world.resource_mut::<UiPresentationForwarder>().present(canvas);
     canvas
 }
 
 fn withdraw_canvas(world: &mut World, canvas: Entity) {
-    world
-        .resource_mut::<UiPresentationForwarder>()
-        .withdraw(canvas);
+    world.resource_mut::<UiPresentationForwarder>().withdraw(canvas);
     world.despawn(canvas);
 }

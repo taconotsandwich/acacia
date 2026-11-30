@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::ImportTarget;
 use acacia_import::{
-    HostPluginRole, ImporterRegistry, ProjectImportService, WorkerPoolConfig,
-    start_importer_registry_fixture, start_project_import_service_fixture,
+    HostPluginRole, ImporterRegistry, ProjectImportService, WorkerPoolConfig, start_importer_registry_fixture,
+    start_project_import_service_fixture,
 };
 use acacia_import_protocol::WorkerInitialization;
 
@@ -24,13 +24,9 @@ pub(crate) fn import_service(
     .expect("start fixture project import service")
 }
 
-pub(crate) fn fixture_importer_registry(
-    target: ImportTarget,
-    engine_packages: &[&str],
-) -> ImporterRegistry {
+pub(crate) fn fixture_importer_registry(target: ImportTarget, engine_packages: &[&str]) -> ImporterRegistry {
     let initialization = initialization(target, engine_packages);
-    start_importer_registry_fixture(&fixture_worker_path(), &initialization)
-        .expect("start fixture importer registry")
+    start_importer_registry_fixture(&fixture_worker_path(), &initialization).expect("start fixture importer registry")
 }
 
 pub(crate) fn project_import_service(
@@ -48,10 +44,7 @@ pub(crate) fn fixture_worker_path() -> PathBuf {
         .unwrap_or_else(|| {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/acacia-dev/import-fixture-worker/debug")
-                .join(format!(
-                    "acacia-import-worker{}",
-                    std::env::consts::EXE_SUFFIX
-                ))
+                .join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX))
         });
     assert!(
         candidate.is_absolute(),

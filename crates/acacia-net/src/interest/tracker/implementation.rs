@@ -183,21 +183,19 @@ impl InterestTracker {
                     NetworkRelevancy::AlwaysRelevant
                     | NetworkRelevancy::OwnerOnly
                     | NetworkRelevancy::TeamOnly(_)
-                    | NetworkRelevancy::Custom(_) => {
-                        match self.rules.evaluate_static(entity, conn, false) {
-                            StaticRuleOutcome::Decided(true) => {
-                                new_set.insert(entity);
-                            }
-                            StaticRuleOutcome::Decided(false) => {}
-                            StaticRuleOutcome::Pending(predicate) => {
-                                pending_custom.push(PendingCustom {
-                                    conn,
-                                    entity,
-                                    predicate,
-                                });
-                            }
+                    | NetworkRelevancy::Custom(_) => match self.rules.evaluate_static(entity, conn, false) {
+                        StaticRuleOutcome::Decided(true) => {
+                            new_set.insert(entity);
                         }
-                    }
+                        StaticRuleOutcome::Decided(false) => {}
+                        StaticRuleOutcome::Pending(predicate) => {
+                            pending_custom.push(PendingCustom {
+                                conn,
+                                entity,
+                                predicate,
+                            });
+                        }
+                    },
                 }
             }
         }
@@ -288,10 +286,7 @@ impl InterestTracker {
 
     /// The current relevancy set for `conn` (empty slice if unknown).
     pub fn client_set(&self, conn: ConnectionId) -> impl Iterator<Item = Entity> + '_ {
-        self.client_sets
-            .get(&conn)
-            .into_iter()
-            .flat_map(|s| s.iter().copied())
+        self.client_sets.get(&conn).into_iter().flat_map(|s| s.iter().copied())
     }
 
     /// True iff `conn` has been registered via [`Self::add_client`]. Used

@@ -5,8 +5,8 @@ use std::{
 
 use crate::{
     CatalogCompleteness, CatalogValidationError, EvidenceBundle, EvidenceDigest, EvidenceMapping,
-    EvidenceValidationError, MutationOutcome, NegativeControlOutcome, Oracle, OracleClass,
-    Requirement, RequirementCriticality, RequirementId, ValidationCatalog, ValidationOutcome,
+    EvidenceValidationError, MutationOutcome, NegativeControlOutcome, Oracle, OracleClass, Requirement,
+    RequirementCriticality, RequirementId, ValidationCatalog, ValidationOutcome,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,11 +50,7 @@ impl CatalogAssessment {
             ValidationOutcome::Skipped,
             ValidationOutcome::NotRun,
         ] {
-            if self
-                .requirements
-                .iter()
-                .any(|assessment| assessment.outcome == outcome)
-            {
+            if self.requirements.iter().any(|assessment| assessment.outcome == outcome) {
                 return outcome;
             }
         }
@@ -130,10 +126,7 @@ impl ValidationCatalog {
         }
         let mut mappings = BTreeMap::<&RequirementId, Vec<&EvidenceMapping>>::new();
         for mapping in evidence.mappings() {
-            mappings
-                .entry(mapping.requirement_id())
-                .or_default()
-                .push(mapping);
+            mappings.entry(mapping.requirement_id()).or_default().push(mapping);
         }
 
         let mut assessments = self
@@ -164,10 +157,7 @@ impl ValidationCatalog {
     }
 }
 
-fn assess_requirement(
-    requirement: &Requirement,
-    evidence: &[&EvidenceMapping],
-) -> RequirementAssessment {
+fn assess_requirement(requirement: &Requirement, evidence: &[&EvidenceMapping]) -> RequirementAssessment {
     if evidence.is_empty() {
         return assessment(
             requirement,
@@ -202,9 +192,7 @@ fn assess_requirement(
                 "multiple mappings replay the same declared evidence definition",
             );
         }
-        if &definition.oracle_id != mapping.oracle_id()
-            || definition.environment != mapping.environment()
-        {
+        if &definition.oracle_id != mapping.oracle_id() || definition.environment != mapping.environment() {
             return assessment(
                 requirement,
                 ValidationOutcome::Disputed,
@@ -290,18 +278,12 @@ fn assess_requirement(
     let mut missing_control = None;
     let mut executed_controls = Vec::new();
     for control in &requirement.negative_controls {
-        let mapped = mapped_controls
-            .get(&control.id)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+        let mapped = mapped_controls.get(&control.id).map(Vec::as_slice).unwrap_or_default();
         if mapped.len() > 1 {
             return assessment(
                 requirement,
                 ValidationOutcome::Disputed,
-                format!(
-                    "negative control `{}` is evidenced more than once",
-                    control.id
-                ),
+                format!("negative control `{}` is evidenced more than once", control.id),
             );
         }
         let Some((mapping, mapped)) = mapped.first().copied() else {

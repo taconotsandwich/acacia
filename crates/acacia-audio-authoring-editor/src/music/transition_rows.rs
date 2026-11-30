@@ -8,16 +8,15 @@
 //! `marker=<name>` and `sync=<sync>`.
 
 use acacia_audio::{
-    EventLayer, EventTransition, Fade, Quantization, TransitionCondition, TransitionDestination,
-    TransitionLatePolicy,
+    EventLayer, EventTransition, Fade, Quantization, TransitionCondition, TransitionDestination, TransitionLatePolicy,
 };
 use acacia_audio_event_model::stinger::MusicSync;
 
 use acacia_audio_session_editor::document::Diagnostic;
 
 use super::fields::{
-    double, error, fade_text, first_word, parse_fade, parse_quantization, parse_sync,
-    quantization_text, rows, span, sync_text,
+    double, error, fade_text, first_word, parse_fade, parse_quantization, parse_sync, quantization_text, rows, span,
+    sync_text,
 };
 
 const FIELD: &str = "timeline.transitions";
@@ -46,10 +45,7 @@ fn parse_destination(row: &str, text: &str) -> Result<TransitionDestination, Dia
             offset_seconds: 0.0,
             sync: MusicSync::default(),
         }),
-        _ => Err(error(
-            FIELD,
-            format!("'{row}' goes to no marker, region or event."),
-        )),
+        _ => Err(error(FIELD, format!("'{row}' goes to no marker, region or event."))),
     }
 }
 
@@ -128,9 +124,7 @@ fn parse_row(row: &str, kept: Option<&EventTransition>) -> Result<EventTransitio
             ("via", _) => {
                 transition.instrument = Some(EventLayer {
                     clip: value.to_owned(),
-                    ..kept
-                        .and_then(|kept| kept.instrument.clone())
-                        .unwrap_or_default()
+                    ..kept.and_then(|kept| kept.instrument.clone()).unwrap_or_default()
                 });
             }
             _ => return Err(unknown(part)),
@@ -142,13 +136,9 @@ fn parse_row(row: &str, kept: Option<&EventTransition>) -> Result<EventTransitio
 /// Read the rows over the transitions the document already has. A row keeps what
 /// it cannot show from the transition of its name, or, when that name is new, the
 /// one in its place whose own name no row carries on: that is a rename.
-pub(super) fn parse_transitions(
-    text: &str,
-    previous: &[EventTransition],
-) -> Result<Vec<EventTransition>, Diagnostic> {
+pub(super) fn parse_transitions(text: &str, previous: &[EventTransition]) -> Result<Vec<EventTransition>, Diagnostic> {
     let rows = rows(text);
-    let name_of =
-        |row: &str| -> String { row.split("->").next().unwrap_or_default().trim().to_owned() };
+    let name_of = |row: &str| -> String { row.split("->").next().unwrap_or_default().trim().to_owned() };
     let names: Vec<String> = rows.iter().map(|row| name_of(row)).collect();
     rows.iter()
         .enumerate()
@@ -168,17 +158,11 @@ pub(super) fn parse_transitions(
 
 fn destination_text(row: &mut String, destination: &TransitionDestination) {
     let offset = match destination {
-        TransitionDestination::Marker {
-            name,
-            offset_seconds,
-        } => {
+        TransitionDestination::Marker { name, offset_seconds } => {
             row.push_str(&format!("marker {name}"));
             *offset_seconds
         }
-        TransitionDestination::Region {
-            name,
-            offset_seconds,
-        } => {
+        TransitionDestination::Region { name, offset_seconds } => {
             row.push_str(&format!("region {name}"));
             *offset_seconds
         }
@@ -238,9 +222,6 @@ fn transition_row(transition: &EventTransition) -> Result<String, String> {
 }
 
 pub(super) fn transitions_text(transitions: &[EventTransition]) -> Result<String, String> {
-    let rows = transitions
-        .iter()
-        .map(transition_row)
-        .collect::<Result<Vec<_>, _>>()?;
+    let rows = transitions.iter().map(transition_row).collect::<Result<Vec<_>, _>>()?;
     Ok(rows.join("\n"))
 }

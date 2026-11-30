@@ -5,14 +5,8 @@ use acacia_editor_ui::platform::EditorPlatform;
 fn an_open_modal_rejects_a_queued_inspector_commit() {
     for kind in ["native", "project"] {
         let (mut app, thread, entity) = fixture();
-        thread
-            .handle()
-            .command(|session| session.new_world(None))
-            .unwrap();
-        thread
-            .handle()
-            .command(|session| session.create_node())
-            .unwrap();
+        thread.handle().command(|session| session.new_world(None)).unwrap();
+        thread.handle().command(|session| session.create_node()).unwrap();
         run_until_idle(&mut app);
         let source = position_source(&app, &thread, entity);
         type_field(&mut app, entity, &source, "91");

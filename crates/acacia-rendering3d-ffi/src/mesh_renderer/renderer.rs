@@ -1,6 +1,4 @@
-use super::common::{
-    FfiMeshRenderer, ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer,
-};
+use super::common::{FfiMeshRenderer, ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer};
 use acacia_render3d::MeshRenderer3D;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -9,10 +7,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_mesh_renderer_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiMeshRenderer>,
-) -> StatusCode {
+pub extern "C" fn acacia_mesh_renderer_get(entity: FfiEntity, out: Out<'_, FfiMeshRenderer>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -58,10 +53,7 @@ pub extern "C" fn acacia_mesh_renderer_get(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_mesh_renderer_set(
-    entity: FfiEntity,
-    data: In<'_, FfiMeshRenderer>,
-) -> StatusCode {
+pub extern "C" fn acacia_mesh_renderer_set(entity: FfiEntity, data: In<'_, FfiMeshRenderer>) -> StatusCode {
     let ffi_mr = match required(data) {
         Ok(data) => *data,
         Err(err) => return report("data", err),
@@ -124,13 +116,7 @@ pub extern "C" fn acacia_mesh_renderer_set(
 /// material before changing color.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_mesh_renderer_set_color(
-    entity: FfiEntity,
-    r: f32,
-    g: f32,
-    b: f32,
-    a: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_mesh_renderer_set_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {

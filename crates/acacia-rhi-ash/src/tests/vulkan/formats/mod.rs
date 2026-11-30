@@ -34,10 +34,7 @@ fn the_named_and_astc_lists_together_cover_every_format_exactly_once() {
     let formats = all_texture_formats();
 
     assert_eq!(formats.len(), 114);
-    assert_eq!(
-        formats.iter().copied().collect::<HashSet<_>>().len(),
-        formats.len()
-    );
+    assert_eq!(formats.iter().copied().collect::<HashSet<_>>().len(), formats.len());
 }
 
 #[test]
@@ -46,10 +43,7 @@ fn every_texture_format_maps_to_a_distinct_primary_vulkan_format() {
 
     for format in all_texture_formats() {
         let candidates = vulkan_format_candidates(format);
-        assert!(
-            !candidates.is_empty(),
-            "{format:?} has no Vulkan candidate at all"
-        );
+        assert!(!candidates.is_empty(), "{format:?} has no Vulkan candidate at all");
         assert!(
             primaries.insert(candidates[0]),
             "{format:?} reuses a primary Vulkan format"
@@ -66,10 +60,7 @@ fn only_the_two_implementation_defined_depth_formats_offer_a_fallback() {
 
     assert_eq!(
         with_fallback,
-        [
-            TextureFormat::Depth24Plus,
-            TextureFormat::Depth24PlusStencil8
-        ]
+        [TextureFormat::Depth24Plus, TextureFormat::Depth24PlusStencil8]
     );
 }
 
@@ -88,10 +79,7 @@ fn depth24_takes_the_packed_format_when_the_device_can_attach_it() {
 
     let picked = pick_vulkan_format(TextureFormat::Depth24Plus, &probed);
 
-    assert_eq!(
-        picked.map(|(format, _)| format),
-        Some(vk::Format::X8_D24_UNORM_PACK32)
-    );
+    assert_eq!(picked.map(|(format, _)| format), Some(vk::Format::X8_D24_UNORM_PACK32));
 }
 
 #[test]
@@ -106,10 +94,7 @@ fn depth24_falls_back_to_d32_when_the_packed_format_is_not_an_attachment() {
 
     let picked = pick_vulkan_format(TextureFormat::Depth24Plus, &probed);
 
-    assert_eq!(
-        picked.map(|(format, _)| format),
-        Some(vk::Format::D32_SFLOAT)
-    );
+    assert_eq!(picked.map(|(format, _)| format), Some(vk::Format::D32_SFLOAT));
 }
 
 #[test]
@@ -131,10 +116,7 @@ fn a_color_format_takes_its_primary_candidate_and_never_a_neighbour() {
 
     let picked = pick_vulkan_format(TextureFormat::Rgba8Unorm, &probed);
 
-    assert_eq!(
-        picked.map(|(format, _)| format),
-        Some(vk::Format::R8G8B8A8_UNORM)
-    );
+    assert_eq!(picked.map(|(format, _)| format), Some(vk::Format::R8G8B8A8_UNORM));
 }
 
 #[test]
@@ -167,16 +149,8 @@ fn sampling_without_linear_filtering_is_bindable_but_not_filterable() {
         EVERY_COMPRESSION,
     );
 
-    assert!(
-        capability
-            .allowed_usages
-            .contains(TextureUsages::TEXTURE_BINDING)
-    );
-    assert!(
-        !capability
-            .features
-            .contains(TextureFormatFeatures::FILTERABLE)
-    );
+    assert!(capability.allowed_usages.contains(TextureUsages::TEXTURE_BINDING));
+    assert!(!capability.features.contains(TextureFormatFeatures::FILTERABLE));
 }
 
 #[test]
@@ -189,38 +163,26 @@ fn storage_image_support_advertises_every_storage_access_and_atomics_separately(
     );
     let with_atomics = format_capability(
         TextureFormat::R32Uint,
-        optimal(
-            vk::FormatFeatureFlags::STORAGE_IMAGE | vk::FormatFeatureFlags::STORAGE_IMAGE_ATOMIC,
-        ),
+        optimal(vk::FormatFeatureFlags::STORAGE_IMAGE | vk::FormatFeatureFlags::STORAGE_IMAGE_ATOMIC),
         &sample_count_limits(vk::SampleCountFlags::TYPE_1),
         EVERY_COMPRESSION,
     );
 
-    assert_eq!(
-        without_atomics.allowed_usages,
-        TextureUsages::STORAGE_BINDING
-    );
+    assert_eq!(without_atomics.allowed_usages, TextureUsages::STORAGE_BINDING);
     assert_eq!(
         without_atomics.features,
         TextureFormatFeatures::STORAGE_READ_ONLY
             | TextureFormatFeatures::STORAGE_WRITE_ONLY
             | TextureFormatFeatures::STORAGE_READ_WRITE
     );
-    assert!(
-        with_atomics
-            .features
-            .contains(TextureFormatFeatures::STORAGE_ATOMIC)
-    );
+    assert!(with_atomics.features.contains(TextureFormatFeatures::STORAGE_ATOMIC));
 }
 
 #[test]
 fn a_multisampled_color_attachment_can_also_resolve() {
     let capability = format_capability(
         TextureFormat::Rgba8Unorm,
-        optimal(
-            vk::FormatFeatureFlags::COLOR_ATTACHMENT
-                | vk::FormatFeatureFlags::COLOR_ATTACHMENT_BLEND,
-        ),
+        optimal(vk::FormatFeatureFlags::COLOR_ATTACHMENT | vk::FormatFeatureFlags::COLOR_ATTACHMENT_BLEND),
         &sample_count_limits(vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4),
         EVERY_COMPRESSION,
     );
@@ -251,12 +213,7 @@ fn a_depth_attachment_resolves_only_where_the_device_can_resolve_depth() {
     let limits = sample_count_limits(vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4);
     let properties = optimal(vk::FormatFeatureFlags::DEPTH_STENCIL_ATTACHMENT);
 
-    let without = format_capability(
-        TextureFormat::Depth32Float,
-        properties,
-        &limits,
-        EVERY_COMPRESSION,
-    );
+    let without = format_capability(TextureFormat::Depth32Float, properties, &limits, EVERY_COMPRESSION);
     let with = format_capability(
         TextureFormat::Depth32Float,
         properties,
@@ -267,35 +224,19 @@ fn a_depth_attachment_resolves_only_where_the_device_can_resolve_depth() {
         },
     );
 
-    assert!(
-        without
-            .features
-            .contains(TextureFormatFeatures::MULTISAMPLE_X4)
-    );
-    assert!(
-        !without
-            .features
-            .contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE)
-    );
-    assert!(
-        with.features
-            .contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE)
-    );
+    assert!(without.features.contains(TextureFormatFeatures::MULTISAMPLE_X4));
+    assert!(!without.features.contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE));
+    assert!(with.features.contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE));
 }
 
 #[test]
 fn each_aspect_reads_the_sample_count_limit_that_describes_it() {
     let limits = vk::PhysicalDeviceLimits {
-        framebuffer_color_sample_counts: vk::SampleCountFlags::TYPE_1
-            | vk::SampleCountFlags::TYPE_8,
-        sampled_image_color_sample_counts: vk::SampleCountFlags::TYPE_1
-            | vk::SampleCountFlags::TYPE_8,
-        framebuffer_depth_sample_counts: vk::SampleCountFlags::TYPE_1
-            | vk::SampleCountFlags::TYPE_4,
-        sampled_image_depth_sample_counts: vk::SampleCountFlags::TYPE_1
-            | vk::SampleCountFlags::TYPE_4,
-        framebuffer_stencil_sample_counts: vk::SampleCountFlags::TYPE_1
-            | vk::SampleCountFlags::TYPE_2,
+        framebuffer_color_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_8,
+        sampled_image_color_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_8,
+        framebuffer_depth_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4,
+        sampled_image_depth_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4,
+        framebuffer_stencil_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2,
         ..Default::default()
     };
 
@@ -342,11 +283,7 @@ fn a_compressed_family_is_omitted_wholesale_when_its_device_feature_is_off() {
         &sample_count_limits(vk::SampleCountFlags::TYPE_1),
         |_| optimal(SAMPLED),
     );
-    let advertised: HashSet<_> = probe
-        .capabilities
-        .iter()
-        .map(|capability| capability.format)
-        .collect();
+    let advertised: HashSet<_> = probe.capabilities.iter().map(|capability| capability.format).collect();
 
     assert!(!advertised.contains(&TextureFormat::Bc1RgbaUnorm));
     assert!(!advertised.contains(&TextureFormat::Bc7RgbaUnormSrgb));
@@ -389,11 +326,7 @@ fn a_depth_format_stays_out_when_no_candidate_can_be_an_attachment() {
         &sample_count_limits(vk::SampleCountFlags::TYPE_1),
         |_| optimal(SAMPLED),
     );
-    let advertised: HashSet<_> = probe
-        .capabilities
-        .iter()
-        .map(|capability| capability.format)
-        .collect();
+    let advertised: HashSet<_> = probe.capabilities.iter().map(|capability| capability.format).collect();
 
     assert!(!advertised.contains(&TextureFormat::Depth24Plus));
     assert!(!advertised.contains(&TextureFormat::Depth24PlusStencil8));
@@ -412,11 +345,7 @@ fn compressed_entries_carry_the_compressed_feature() {
         .find(|capability| capability.format == TextureFormat::Bc7RgbaUnorm)
         .expect("block compression is enabled in this probe");
 
-    assert!(
-        compressed
-            .features
-            .contains(TextureFormatFeatures::COMPRESSED)
-    );
+    assert!(compressed.features.contains(TextureFormatFeatures::COMPRESSED));
 }
 
 #[test]
@@ -445,11 +374,7 @@ fn the_float32_filterable_bit_cannot_contradict_the_format_table() {
 
     assert!(filterable.float32_filterable);
     assert!(!unfilterable.float32_filterable);
-    assert!(
-        !r32_float
-            .features
-            .contains(TextureFormatFeatures::FILTERABLE)
-    );
+    assert!(!r32_float.features.contains(TextureFormatFeatures::FILTERABLE));
 }
 
 #[test]
@@ -482,11 +407,7 @@ fn the_advertised_table_is_ordered_by_format() {
         &sample_count_limits(vk::SampleCountFlags::TYPE_1),
         |_| optimal(SAMPLED),
     );
-    let formats: Vec<_> = probe
-        .capabilities
-        .iter()
-        .map(|capability| capability.format)
-        .collect();
+    let formats: Vec<_> = probe.capabilities.iter().map(|capability| capability.format).collect();
     let mut sorted = formats.clone();
     sorted.sort_unstable();
 

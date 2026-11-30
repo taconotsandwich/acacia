@@ -26,24 +26,12 @@ fn color_resolves_average_float_samples_and_select_the_first_integer_sample() {
 
 #[test]
 fn read_only_depth_stencil_aspects_load_without_storing() {
-    let attachment = read_only_attachment_info(
-        vk::ImageView::null(),
-        vk::ImageLayout::DEPTH_READ_ONLY_OPTIMAL,
-    );
+    let attachment = read_only_attachment_info(vk::ImageView::null(), vk::ImageLayout::DEPTH_READ_ONLY_OPTIMAL);
     assert_eq!(attachment.load_op, vk::AttachmentLoadOp::LOAD);
     assert_eq!(attachment.store_op, vk::AttachmentStoreOp::NONE);
-    assert_eq!(
-        attachment.image_layout,
-        vk::ImageLayout::DEPTH_READ_ONLY_OPTIMAL
-    );
-    let stencil = read_only_attachment_info(
-        vk::ImageView::null(),
-        vk::ImageLayout::STENCIL_READ_ONLY_OPTIMAL,
-    );
+    assert_eq!(attachment.image_layout, vk::ImageLayout::DEPTH_READ_ONLY_OPTIMAL);
+    let stencil = read_only_attachment_info(vk::ImageView::null(), vk::ImageLayout::STENCIL_READ_ONLY_OPTIMAL);
     assert_eq!(stencil.load_op, vk::AttachmentLoadOp::LOAD);
     assert_eq!(stencil.store_op, vk::AttachmentStoreOp::NONE);
-    assert_eq!(
-        stencil.image_layout,
-        vk::ImageLayout::STENCIL_READ_ONLY_OPTIMAL
-    );
+    assert_eq!(stencil.image_layout, vk::ImageLayout::STENCIL_READ_ONLY_OPTIMAL);
 }

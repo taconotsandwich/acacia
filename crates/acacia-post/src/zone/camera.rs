@@ -43,11 +43,7 @@ impl ZoneOverride for DepthOfFieldOverride {
 
     fn parameters(parameters: &mut ZoneParameters<Self>) {
         parameters
-            .step(
-                "enabled",
-                |value| &value.enabled,
-                |value| &mut value.enabled,
-            )
+            .step("enabled", |value| &value.enabled, |value| &mut value.enabled)
             .lerp(
                 "max_blur_radius",
                 |value| &value.max_blur_radius,
@@ -104,11 +100,7 @@ impl ZoneOverride for MotionBlurOverride {
 
     fn parameters(parameters: &mut ZoneParameters<Self>) {
         parameters
-            .step(
-                "enabled",
-                |value| &value.enabled,
-                |value| &mut value.enabled,
-            )
+            .step("enabled", |value| &value.enabled, |value| &mut value.enabled)
             .lerp("amount", |value| &value.amount, |value| &mut value.amount)
             .lerp(
                 "max_blur_radius",

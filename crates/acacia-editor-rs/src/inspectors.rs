@@ -37,11 +37,7 @@ pub trait ComponentEditor: Sized + 'static {
     fn on_added(&self, _target: &mut InspectorTarget) -> Result<(), String> {
         Ok(())
     }
-    fn validate(
-        &self,
-        _target: &InspectorTarget,
-        _changed: &str,
-    ) -> Result<ValidationResult, String> {
+    fn validate(&self, _target: &InspectorTarget, _changed: &str) -> Result<ValidationResult, String> {
         Ok(ValidationResult::Ok)
     }
     fn on_changed(&self, _target: &mut InspectorTarget, _changed: &str) -> Result<(), String> {
@@ -56,11 +52,7 @@ pub trait ComponentEditor: Sized + 'static {
 }
 
 pub trait FieldDrawer: Sized + 'static {
-    fn create_field_gui(
-        &mut self,
-        _gui: &EditorGui<Self>,
-        _field: &FieldHandle,
-    ) -> Result<(), String> {
+    fn create_field_gui(&mut self, _gui: &EditorGui<Self>, _field: &FieldHandle) -> Result<(), String> {
         Ok(())
     }
 }
@@ -106,8 +98,10 @@ impl FieldHandle {
         serde_json::from_value(value).map_err(|error| error.to_string())
     }
     pub fn set_value(&self, value: PropertyValue) -> Result<(), String> {
-        crate::EditorContext::current()?.invoke(acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_VALUE,
-            json!({"node": self.node, "componentType": self.component, "path": self.path, "value": value}))?;
+        crate::EditorContext::current()?.invoke(
+            acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_VALUE,
+            json!({"node": self.node, "componentType": self.component, "path": self.path, "value": value}),
+        )?;
         Ok(())
     }
 }
@@ -143,16 +137,11 @@ impl<T: ComponentEditor> ComponentInstance for T {
         let changed = request["changed"].as_str().unwrap_or_default();
         let mut refusal = Value::Null;
         let mut bounds = None;
-        match request["hook"]
-            .as_str()
-            .ok_or("Missing component editor hook")?
-        {
+        match request["hook"].as_str().ok_or("Missing component editor hook")? {
             "added" => self.on_added(&mut target)?,
             "changed" => self.on_changed(&mut target, changed)?,
             "validate" => {
-                if let ValidationResult::Refuse { message, fix } =
-                    self.validate(&target, changed)?
-                {
+                if let ValidationResult::Refuse { message, fix } = self.validate(&target, changed)? {
                     if message.trim().is_empty() {
                         return Err("A validation refusal needs a message".into());
                     }

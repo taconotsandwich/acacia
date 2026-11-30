@@ -17,8 +17,7 @@ use crate::AssetRegistryError;
 const HELPER_ACTION: &str = "ACACIA_ASSET_FENCE_HELPER_ACTION";
 const HELPER_PROJECT: &str = "ACACIA_ASSET_FENCE_HELPER_PROJECT";
 const HELPER_ASSET: &str = "ACACIA_ASSET_FENCE_HELPER_ASSET";
-const HELPER_TEST: &str =
-    "project_import_store::fence_tests::project_import_write_fence_subprocess_helper";
+const HELPER_TEST: &str = "project_import_store::fence_tests::project_import_write_fence_subprocess_helper";
 const WAIT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
@@ -285,8 +284,7 @@ fn recovery_marker_symlink_fails_closed_without_touching_its_target() {
     drop(ProjectImportStore::begin_write(project.path()).expect("create import store"));
     let outside = project.path().join("outside-marker-target");
     std::fs::write(&outside, b"outside-marker-sentinel").expect("write marker target");
-    symlink(&outside, project.path().join("caches/imports/.write-fence"))
-        .expect("link recovery marker");
+    symlink(&outside, project.path().join("caches/imports/.write-fence")).expect("link recovery marker");
 
     assert!(ProjectImportStore::open(project.path()).is_err());
     assert!(ProjectImportStore::begin_write(project.path()).is_err());
@@ -308,15 +306,12 @@ fn exclusive_fence_and_ordinary_writers_exclude_each_other() {
         Some(41)
     );
     assert_eq!(
-        run_helper(project.path(), "read", "assets/unused.bin")
-            .status
-            .code(),
+        run_helper(project.path(), "read", "assets/unused.bin").status.code(),
         Some(42)
     );
     drop(ordinary);
 
-    let mut fence =
-        ProjectImportStore::acquire_write_fence(project.path()).expect("exclusive fence");
+    let mut fence = ProjectImportStore::acquire_write_fence(project.path()).expect("exclusive fence");
     assert_eq!(
         run_helper(project.path(), "write", "assets/fence-blocked.bin")
             .status
@@ -324,9 +319,7 @@ fn exclusive_fence_and_ordinary_writers_exclude_each_other() {
         Some(41)
     );
     assert_eq!(
-        run_helper(project.path(), "read", "assets/unused.bin")
-            .status
-            .code(),
+        run_helper(project.path(), "read", "assets/unused.bin").status.code(),
         Some(42)
     );
     let fenced = fence.begin_write().expect("fence-owned writer");
@@ -350,8 +343,7 @@ fn exclusive_fence_and_ordinary_writers_exclude_each_other() {
 #[test]
 fn marker_clear_sync_failure_is_retriable_under_the_exclusive_fence() {
     let project = tempfile::tempdir().expect("project");
-    let mut fence =
-        ProjectImportStore::acquire_write_fence(project.path()).expect("exclusive fence");
+    let mut fence = ProjectImportStore::acquire_write_fence(project.path()).expect("exclusive fence");
     fence.mark_pending().expect("publish durable marker");
 
     let error = fence
@@ -401,8 +393,7 @@ fn subprocess_crash_leaves_a_durable_marker_until_fenced_recovery() {
     assert_eq!(blocked_read.status.code(), Some(42));
     assert!(String::from_utf8_lossy(&blocked_read.stderr).contains("recovery remains pending"));
 
-    let mut recovery =
-        ProjectImportStore::acquire_write_fence(project.path()).expect("recovery fence");
+    let mut recovery = ProjectImportStore::acquire_write_fence(project.path()).expect("recovery fence");
     assert!(matches!(
         recovery.begin_write(),
         Err(AssetRegistryError::ImportRecoveryPending { .. })
@@ -455,12 +446,10 @@ fn project_import_write_fence_subprocess_helper() {
     let Some(action) = std::env::var_os(HELPER_ACTION) else {
         return;
     };
-    let project =
-        PathBuf::from(std::env::var_os(HELPER_PROJECT).expect("fence helper project path"));
+    let project = PathBuf::from(std::env::var_os(HELPER_PROJECT).expect("fence helper project path"));
     match action.to_str().expect("UTF-8 fence helper action") {
         "crash-after-fence" => {
-            let mut fence =
-                ProjectImportStore::acquire_write_fence(&project).expect("helper fence");
+            let mut fence = ProjectImportStore::acquire_write_fence(&project).expect("helper fence");
             fence.mark_pending().expect("publish helper fence marker");
             std::process::exit(0);
         }

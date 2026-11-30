@@ -96,10 +96,7 @@ fn surface(row: &UiStateProperty, kind: UiPropertyValueKind) -> KindSurface {
 fn emit_getter(out: &mut String, row: &UiStateProperty, kind: &KindSurface, optional: bool) {
     let name = pascal_case(row.name);
     let KindSurface {
-        read,
-        empty,
-        reader,
-        ..
+        read, empty, reader, ..
     } = kind;
     let _ = writeln!(
         out,
@@ -168,9 +165,7 @@ pub fn emit_csharp_property_accessors() -> (String, String) {
     out.push_str("/// <summary>\n");
     out.push_str("/// Typed access to element state. Each member is one row of the engine's\n");
     out.push_str("/// property registry read or written through <see cref=\"TryGet\"/>,\n");
-    out.push_str(
-        "/// <see cref=\"TrySet\"/> and <see cref=\"TryClear\"/>; a state that may hold\n",
-    );
+    out.push_str("/// <see cref=\"TrySet\"/> and <see cref=\"TryClear\"/>; a state that may hold\n");
     out.push_str("/// nothing reads as <c>null</c> and is emptied by writing <c>null</c>.\n");
     out.push_str("/// </summary>\n");
     out.push_str("public sealed partial class UiPresentation\n{");

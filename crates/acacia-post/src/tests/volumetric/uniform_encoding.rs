@@ -40,11 +40,7 @@ fn every_volumetric_upload_byte_matches_wgsl() {
             112,
             &std::array::from_fn::<_, 16, _>(|i| seed - i as f32 - 1.0),
         );
-        layout::put_floats(
-            &mut expected,
-            176,
-            &[seed + 0.25, seed - 0.5, seed + 0.75, 1.0],
-        );
+        layout::put_floats(&mut expected, 176, &[seed + 0.25, seed - 0.5, seed + 0.75, 1.0]);
         layout::put_floats(&mut expected, 192, &[0.5]);
         assert_eq!(params.encode(), expected);
         let integrate = IntegrateParamsGpu {
@@ -70,18 +66,11 @@ mod shader_tests {
             layout::Layout {
                 name: "FroxelParams",
                 size: FroxelParamsGpu::SHADER_SIZE.get(),
-                fields: [
-                    "grid_size",
-                    "near",
-                    "far",
-                    "inv_proj",
-                    "viewport_size",
-                    "_padding",
-                ]
-                .into_iter()
-                .enumerate()
-                .map(|(i, name)| (name, FroxelParamsGpu::METADATA.offset(i)))
-                .collect(),
+                fields: ["grid_size", "near", "far", "inv_proj", "viewport_size", "_padding"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, name)| (name, FroxelParamsGpu::METADATA.offset(i)))
+                    .collect(),
             },
             layout::Layout {
                 name: "VolumetricParams",

@@ -21,10 +21,7 @@ pub(super) struct LayerControl {
 }
 
 impl LayerControl {
-    pub const NONE: Self = Self {
-        gain: 1.0,
-        rate: 1.0,
-    };
+    pub const NONE: Self = Self { gain: 1.0, rate: 1.0 };
 }
 
 pub(super) type LayerControls = [LayerControl; MAX_GROUP_VOICES];
@@ -88,29 +85,23 @@ impl AudioEvents {
         if instance.spawned != 0 || instance.paused() {
             return Ok(());
         }
-        let clip_layers = || {
-            layers
-                .iter()
-                .enumerate()
-                .filter(|(_, layer)| layer.event.is_none())
-        };
+        let clip_layers = || layers.iter().enumerate().filter(|(_, layer)| layer.event.is_none());
         let clip_count = clip_layers().count();
         let pending = instance
             .pending_layers
             .prepare_growth(clip_count - instance.pending_layers.len(), &self.memory)?;
         instance.pending_layers.commit_growth(pending);
         for (_, layer) in clip_layers().skip(instance.pending_layers.len()) {
-            instance
-                .pending_layers
-                .push_reserved((tick.resolve_clip)(&layer.clip)?);
+            instance.pending_layers.push_reserved((tick.resolve_clip)(&layer.clip)?);
         }
         let mut clips = [const { None }; acacia_audio_voice::voice::group::MAX_GROUP_VOICES];
         for (slot, handle) in clips.iter_mut().zip(&instance.pending_layers) {
             if matches!(handle.state(), HandleState::Missing | HandleState::Failed) {
-                return Err(AudioError::InvalidEvent(handle.error().map_or_else(
-                    || "layer clip is missing".into(),
-                    |error| error.to_string(),
-                )));
+                return Err(AudioError::InvalidEvent(
+                    handle
+                        .error()
+                        .map_or_else(|| "layer clip is missing".into(), |error| error.to_string()),
+                ));
             }
             let Some(clip) = handle.get() else {
                 return Ok(());
@@ -135,33 +126,28 @@ impl AudioEvents {
             at: start.clone(),
             fade: instance.entry_fade(),
         };
-        let prepared = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            clip_count,
-            &self.memory,
-            |index| {
-                let clip = clips[index].as_ref().expect("every layer is loaded");
-                let (layer, entry) = clip_layers().nth(index).expect("every layer is loaded");
-                Ok((
-                    clip.as_ref(),
-                    options.for_layer(controls.layers[layer]).build(
-                        instance,
-                        clip,
-                        Some(entry),
-                        glam::Vec3::ZERO,
-                        false,
-                        &self.memory,
-                    )?,
-                ))
-            },
-        )?;
+        let prepared = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(clip_count, &self.memory, |index| {
+            let clip = clips[index].as_ref().expect("every layer is loaded");
+            let (layer, entry) = clip_layers().nth(index).expect("every layer is loaded");
+            Ok((
+                clip.as_ref(),
+                options.for_layer(controls.layers[layer]).build(
+                    instance,
+                    clip,
+                    Some(entry),
+                    glam::Vec3::ZERO,
+                    false,
+                    &self.memory,
+                )?,
+            ))
+        })?;
         let sample = tick.beat.clock_sample();
         let ducking = instance
             .ducking_envelope(sample)
             .snapshot(sample, tick.beat.sample_rate());
-        let storage = instance.voices.prepare_growth(
-            clip_count.saturating_sub(instance.voices.len()),
-            &self.memory,
-        )?;
+        let storage = instance
+            .voices
+            .prepare_growth(clip_count.saturating_sub(instance.voices.len()), &self.memory)?;
         let children = instance
             .nested
             .children
@@ -170,21 +156,13 @@ impl AudioEvents {
         let group = if clip_count == 0 {
             None
         } else {
-            Some(
-                tick.audio
-                    .play_event_group(&prepared, instance.key_off, ducking)?,
-            )
+            Some(tick.audio.play_event_group(&prepared, instance.key_off, ducking)?)
         };
         instance.voices.commit_growth(storage);
         instance.nested.children.layers.commit_growth(children);
         instance.voices.clear();
-        let (voices, group_start) =
-            group.map_or((None, None), |(voices, start)| (Some(voices), Some(start)));
-        for ((id, (_, options)), (index, layer)) in voices
-            .into_iter()
-            .flatten()
-            .zip(prepared.iter())
-            .zip(clip_layers())
+        let (voices, group_start) = group.map_or((None, None), |(voices, start)| (Some(voices), Some(start)));
+        for ((id, (_, options)), (index, layer)) in voices.into_iter().flatten().zip(prepared.iter()).zip(clip_layers())
         {
             instance.voices.push_reserved(EventVoice {
                 listeners: options.listeners,
@@ -196,10 +174,7 @@ impl AudioEvents {
                 sends: instance.sends,
                 modulators: instance.modulators,
                 id,
-                monitor: tick
-                    .audio
-                    .voice_monitor(id)
-                    .expect("accepted layer has a monitor"),
+                monitor: tick.audio.voice_monitor(id).expect("accepted layer has a monitor"),
                 volume: options.volume,
                 playback_rate: options.playback_rate,
                 paused: instance.paused(),

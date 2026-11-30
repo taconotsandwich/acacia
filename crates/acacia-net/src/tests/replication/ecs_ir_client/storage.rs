@@ -58,11 +58,7 @@ fn snapshot_update_preserves_live_attachment_and_publishes_owner_resync() {
         .resource::<NetworkEntityMappings>()
         .resolve(fixture.peer, fixture.network_id)
         .unwrap();
-    let live_slot = ScriptSlot::new(
-        GCHandle(0xcafe),
-        super::entity_bits(entity),
-        CallbackMask::NONE,
-    );
+    let live_slot = ScriptSlot::new(GCHandle(0xcafe), super::entity_bits(entity), CallbackMask::NONE);
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
@@ -89,10 +85,7 @@ fn snapshot_update_preserves_live_attachment_and_publishes_owner_resync() {
     let first_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
     assert_ne!(first_epoch, initial_epoch);
 
-    fixture
-        .world
-        .resource_mut::<ScriptMutationJournal>()
-        .clear();
+    fixture.world.resource_mut::<ScriptMutationJournal>().clear();
     let no_storage_change = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),
         Default::default(),
@@ -104,17 +97,9 @@ fn snapshot_update_preserves_live_attachment_and_publishes_owner_resync() {
     .unwrap();
     fixture
         .client
-        .apply_snapshot(
-            &mut fixture.world,
-            fixture.peer,
-            &fixture.catalog,
-            &no_storage_change,
-        )
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &no_storage_change)
         .unwrap();
-    assert_eq!(
-        fixture.world.resource::<ScriptStorageEpoch>().get(),
-        first_epoch
-    );
+    assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), first_epoch);
     assert!(fixture.world.resource::<ScriptMutationJournal>().is_empty());
 
     let update = fixture.snapshot_batch_with_health(3, 121, false);
@@ -130,16 +115,9 @@ fn snapshot_update_preserves_live_attachment_and_publishes_owner_resync() {
         assert_eq!(entry.attachment_identity(), attachment_identity);
         assert_eq!(entry.fixed_fields(), 121_i32.to_le_bytes());
     }
-    assert_ne!(
-        fixture.world.resource::<ScriptStorageEpoch>().get(),
-        first_epoch
-    );
+    assert_ne!(fixture.world.resource::<ScriptStorageEpoch>().get(), first_epoch);
     assert_eq!(
-        fixture
-            .world
-            .resource::<ScriptMutationJournal>()
-            .read()
-            .owner_resyncs,
+        fixture.world.resource::<ScriptMutationJournal>().read().owner_resyncs,
         vec![expected_owner]
     );
 }
@@ -158,9 +136,7 @@ fn component_hooks_flush_after_mapping_and_storage_publication() {
             label: "ecs_ir_storage_publication",
             callback: Arc::new(move |world, entity| {
                 assert_eq!(
-                    world
-                        .resource::<NetworkEntityMappings>()
-                        .resolve(peer, network_id),
+                    world.resource::<NetworkEntityMappings>().resolve(peer, network_id),
                     Some(entity)
                 );
                 assert_ne!(world.resource::<ScriptStorageEpoch>().get(), initial_epoch);
@@ -175,10 +151,7 @@ fn component_hooks_flush_after_mapping_and_storage_publication() {
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
         .unwrap();
     assert!(observed.load(Ordering::SeqCst));
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
 }
 
 #[test]
@@ -196,12 +169,7 @@ fn malformed_snapshot_is_atomic_and_peer_cleanup_despawns_replica() {
     assert!(
         fixture
             .client
-            .apply_snapshot(
-                &mut fixture.world,
-                fixture.peer,
-                &fixture.catalog,
-                &malformed,
-            )
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &malformed,)
             .is_err()
     );
     assert!(
@@ -223,13 +191,7 @@ fn malformed_snapshot_is_atomic_and_peer_cleanup_despawns_replica() {
         .resource::<NetworkEntityMappings>()
         .resolve(fixture.peer, fixture.network_id)
         .unwrap();
-    assert_eq!(
-        fixture
-            .client
-            .clear_peer(&mut fixture.world, fixture.peer)
-            .unwrap(),
-        1
-    );
+    assert_eq!(fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap(), 1);
     assert!(!fixture.world.is_alive(entity));
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
 }
@@ -268,12 +230,7 @@ fn script_removal_clears_native_storage_and_pending_attach_intent() {
             .dynamic_fields(entity)
             .is_none()
     );
-    assert!(
-        fixture
-            .world
-            .get_component::<PendingScriptFields>(entity)
-            .is_none()
-    );
+    assert!(fixture.world.get_component::<PendingScriptFields>(entity).is_none());
     assert!(matches!(
         fixture
             .client
@@ -284,11 +241,7 @@ fn script_removal_clears_native_storage_and_pending_attach_intent() {
 
 #[test]
 fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing() {
-    fn encoded_snapshot(
-        catalog: &ScriptReplicationCatalog,
-        network_id: NetworkEntityId,
-        health: i32,
-    ) -> Vec<u8> {
+    fn encoded_snapshot(catalog: &ScriptReplicationCatalog, network_id: NetworkEntityId, health: i32) -> Vec<u8> {
         let schema = catalog.record(SCRIPT_TYPE_ID).unwrap();
         let fields = schema
             .fields()
@@ -298,13 +251,7 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
                     ScriptFieldStorage::Fixed => health.to_le_bytes().to_vec(),
                     ScriptFieldStorage::Dynamic => string_payload("Acacia"),
                 };
-                ScriptFieldRecord::try_new(
-                    field.field_id().get(),
-                    field.storage(),
-                    field.policy(),
-                    bytes,
-                )
-                .unwrap()
+                ScriptFieldRecord::try_new(field.field_id().get(), field.storage(), field.policy(), bytes).unwrap()
             })
             .collect();
         let snapshot = ScriptSnapshot::try_new(
@@ -397,11 +344,9 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
 
     assert!(acacia_scripting_core::managed_dispatch::dispatch_controls(
         &mut fixture.world,
-        &[
-            acacia_scripting_core::managed_dispatch::DispatchControlBatch::Empty(
-                acacia_scripting_core::script_packet::ScriptDispatchControl::PumpEvents,
-            )
-        ],
+        &[acacia_scripting_core::managed_dispatch::DispatchControlBatch::Empty(
+            acacia_scripting_core::script_packet::ScriptDispatchControl::PumpEvents,
+        )],
     ));
     TEARDOWN_DISPATCHES.with(|count| assert_eq!(count.get(), 3));
     let next_crossing_epoch = TEARDOWN_LAST_STORAGE_EPOCH.with(Cell::get).unwrap();

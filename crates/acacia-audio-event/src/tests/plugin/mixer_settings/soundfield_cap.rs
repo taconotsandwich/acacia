@@ -83,10 +83,7 @@ fn played_share(mix: &mut Mix) -> f32 {
 fn a_changed_file_moves_the_next_soundfield_to_the_new_order() {
     let mut mix = Mix::of(stereo(1));
     let first = played_share(&mut mix);
-    assert!(
-        (first - expected_share(AmbisonicOrder(1))).abs() < 1e-3,
-        "{first}"
-    );
+    assert!((first - expected_share(AmbisonicOrder(1))).abs() < 1e-3, "{first}");
 
     mix.apply(stereo(3));
 

@@ -32,21 +32,12 @@ macro_rules! unresolved_transition {
             let particles = [Particle::new(<$vec>::ZERO, <$vec>::ZERO, 10.0); 6];
             for unavailable in [AssetId::NIL, AssetId::new()] {
                 update(&mut world);
-                assert!(
-                    world
-                        .get_component::<$gpu>(gpu)
-                        .unwrap()
-                        .has_parameter("scale")
-                );
+                assert!(world.get_component::<$gpu>(gpu).unwrap().has_parameter("scale"));
                 {
                     let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                     assert_eq!(emitter.write_particles(&particles), 4);
                     emitter.effect = AssetRef::new(unavailable);
-                    assert_eq!(
-                        emitter.parameter("scale"),
-                        None,
-                        "changed reference is immediate"
-                    );
+                    assert_eq!(emitter.parameter("scale"), None, "changed reference is immediate");
                     assert_eq!(emitter.write_particles(&particles), 0);
                 }
                 world.get_component_mut::<$gpu>(gpu).unwrap().effect = AssetRef::new(unavailable);
@@ -100,18 +91,8 @@ macro_rules! unresolved_transition {
             );
             world.remove_resource::<AssetServer>();
             update(&mut world);
-            assert!(
-                !world
-                    .get_component::<$cpu>(cpu)
-                    .unwrap()
-                    .has_parameter("next")
-            );
-            assert!(
-                !world
-                    .get_component::<$gpu>(gpu)
-                    .unwrap()
-                    .has_parameter("next")
-            );
+            assert!(!world.get_component::<$cpu>(cpu).unwrap().has_parameter("next"));
+            assert!(!world.get_component::<$gpu>(gpu).unwrap().has_parameter("next"));
         }
     };
 }

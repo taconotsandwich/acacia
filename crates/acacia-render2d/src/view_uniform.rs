@@ -14,9 +14,7 @@ use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::camera_selection::{RenderCamera2D, active_render_camera2d};
-use crate::camera2d::{
-    Camera2D, DEFAULT_FAR, DEFAULT_NEAR, PixelsPerUnit, ScreenSize, camera2d_target_size,
-};
+use crate::camera2d::{Camera2D, DEFAULT_FAR, DEFAULT_NEAR, PixelsPerUnit, ScreenSize, camera2d_target_size};
 use crate::pipeline::ViewUniform;
 use crate::render_resources::SpriteRenderResources;
 
@@ -40,10 +38,7 @@ pub struct SpriteViewBuffer {
 impl Resource for SpriteViewBuffer {}
 
 impl SpriteViewBuffer {
-    fn new(
-        gpu: &GpuDevice,
-        layout: &acacia_gpu::api::BindGroupLayout,
-    ) -> Result<Self, acacia_gpu::GpuError> {
+    fn new(gpu: &GpuDevice, layout: &acacia_gpu::api::BindGroupLayout) -> Result<Self, acacia_gpu::GpuError> {
         let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.render2d.view_uniform"),
             size: std::mem::size_of::<ViewUniform>() as u64,
@@ -80,12 +75,7 @@ impl Resource for SpriteViewUniformState {}
 /// world `z = 0` lands at NDC `z = 0.5` (mid-range, valid). The sprite
 /// shader doesn't depth-test, so the exact mapping doesn't matter, but the
 /// math is consistent with the rest of the engine.
-pub fn build_view_projection(
-    cam2d: &Camera2D,
-    cam_pos: Vec2,
-    screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
-) -> Mat4 {
+pub fn build_view_projection(cam2d: &Camera2D, cam_pos: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Mat4 {
     // Match the existing 3D side's `orthographic` convention so depth
     // handedness stays consistent across the engine — the sprite shader
     // doesn't depth-test anyway, but consistency means a future depth-aware
@@ -106,8 +96,7 @@ pub(crate) fn sprite_view_data(
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> (CurrentRenderView, ViewUniform) {
-    let view_projection =
-        build_view_projection(&camera.camera, camera.transform.position, screen, ppu);
+    let view_projection = build_view_projection(&camera.camera, camera.transform.position, screen, ppu);
     (
         CurrentRenderView::new(
             Some(camera.entity),
@@ -207,9 +196,7 @@ fn ensure_sprite_view_buffer(world: &mut World) -> Option<bool> {
 /// Upload `uniform` into `SpriteViewBuffer` unless it already holds it.
 fn upload_sprite_view_uniform(world: &mut World, uniform: &ViewUniform, created_buffer: bool) {
     let uniform_key = view_uniform_key(uniform);
-    let mut upload_state = world
-        .remove_resource::<SpriteViewUniformState>()
-        .unwrap_or_default();
+    let mut upload_state = world.remove_resource::<SpriteViewUniformState>().unwrap_or_default();
     if !created_buffer && upload_state.last_key == Some(uniform_key) {
         world.insert_resource(upload_state);
         return;
@@ -219,9 +206,7 @@ fn upload_sprite_view_uniform(world: &mut World, uniform: &ViewUniform, created_
         let gpu = world.get_resource::<GpuDevice>();
         let buffer_res = world.get_resource::<SpriteViewBuffer>();
         match (gpu.as_deref(), buffer_res.as_deref()) {
-            (Some(gpu), Some(buffer_res)) => {
-                Some(gpu.write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(uniform)))
-            }
+            (Some(gpu), Some(buffer_res)) => Some(gpu.write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(uniform))),
             _ => None,
         }
     };
@@ -242,10 +227,7 @@ fn upload_sprite_view_uniform(world: &mut World, uniform: &ViewUniform, created_
 /// Must be registered *after* `register_lazy_init_system` so the resource
 /// dependency order is right.
 pub(crate) fn register_view_uniform_system(app: &mut acacia_app::App) {
-    app.add_exclusive_system(
-        acacia_ecs::Phase::PreRender,
-        prepare_sprite_view_uniform_system,
-    );
+    app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_sprite_view_uniform_system);
 }
 
 #[cfg(test)]

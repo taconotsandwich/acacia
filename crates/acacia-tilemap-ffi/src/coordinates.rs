@@ -17,11 +17,7 @@ struct MapFrame {
     projection: Projection,
 }
 
-fn map_frame(
-    world: &World,
-    e: acacia_core::Entity,
-    tilemap: &Tilemap2D,
-) -> Result<MapFrame, StatusCode> {
+fn map_frame(world: &World, e: acacia_core::Entity, tilemap: &Tilemap2D) -> Result<MapFrame, StatusCode> {
     let Some(transform) = world.get_component::<GlobalTransform2D>(e) else {
         set_last_error("entity has no GlobalTransform2D");
         return Err(StatusCode::MissingRequiredComponent);
@@ -69,9 +65,7 @@ pub extern "C" fn acacia_tilemap_world_to_tile(
             Err(status) => return status,
         };
         let local = Vec2::new(world_position.x, world_position.y) - frame.origin;
-        let cell = frame
-            .projection
-            .cell_from_local(local, frame.tile_world_size);
+        let cell = frame.projection.cell_from_local(local, frame.tile_world_size);
         out_x.write(cell.x);
         out_y.write(cell.y);
         StatusCode::Ok

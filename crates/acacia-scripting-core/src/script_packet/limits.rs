@@ -106,11 +106,7 @@ impl std::error::Error for LimitError {}
 pub fn ensure_limit(kind: LimitKind, actual: usize) -> Result<(), LimitError> {
     let maximum = kind.maximum();
     if actual > maximum {
-        return Err(LimitError {
-            kind,
-            actual,
-            maximum,
-        });
+        return Err(LimitError { kind, actual, maximum });
     }
     Ok(())
 }

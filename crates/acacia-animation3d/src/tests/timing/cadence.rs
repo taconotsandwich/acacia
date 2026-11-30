@@ -19,9 +19,7 @@ fn cadenced(ids: SceneIds, level: u8) -> (App, Entity) {
 }
 
 fn set_intervals(app: &mut App, frame_intervals: &[u8]) {
-    app.world
-        .resource_mut::<AnimationEvaluationCadence>()
-        .frame_intervals = frame_intervals.to_vec();
+    app.world.resource_mut::<AnimationEvaluationCadence>().frame_intervals = frame_intervals.to_vec();
 }
 
 /// Count update frames without running them until `entity`'s next update
@@ -42,12 +40,7 @@ fn spawn_twin(app: &mut App, source: Entity) -> Entity {
     app.world.insert(twin, animator);
     app.world.insert(twin, PoseOutput::new(1));
     app.world.insert(twin, MorphWeights::new());
-    app.world.insert(
-        twin,
-        SkinningData {
-            matrices: Vec::new(),
-        },
-    );
+    app.world.insert(twin, SkinningData { matrices: Vec::new() });
     app.world.insert(twin, LocalTransform3D::default());
     twin
 }
@@ -62,34 +55,20 @@ fn state(app: &App, entity: Entity) -> Vec<u8> {
 }
 
 fn pose(app: &App, entity: Entity) -> Vec<BoneTransform> {
-    app.world
-        .get::<PoseOutput>(entity)
-        .unwrap()
-        .local_transforms
-        .clone()
+    app.world.get::<PoseOutput>(entity).unwrap().local_transforms.clone()
 }
 
 fn skinning(app: &App, entity: Entity) -> Vec<Mat4> {
-    app.world
-        .get::<SkinningData>(entity)
-        .unwrap()
-        .matrices
-        .clone()
+    app.world.get::<SkinningData>(entity).unwrap().matrices.clone()
 }
 
 fn morphs(app: &App, entity: Entity) -> Vec<(String, f32)> {
-    app.world
-        .get::<MorphWeights>(entity)
-        .unwrap()
-        .weights
-        .clone()
+    app.world.get::<MorphWeights>(entity).unwrap().weights.clone()
 }
 
 /// The pose the latest render frame drew for `entity`.
 fn drawn(app: &App, entity: Entity) -> Vec<BoneTransform> {
-    app.world
-        .resource::<AnimationControllerOutputCache>()
-        .controllers[&entity]
+    app.world.resource::<AnimationControllerOutputCache>().controllers[&entity]
         .pose
         .clone()
 }
@@ -98,10 +77,7 @@ fn drawn(app: &App, entity: Entity) -> Vec<BoneTransform> {
 fn rest_graph(ids: SceneIds) -> Handle<AnimationGraph> {
     loaded(AnimationGraph {
         skeleton_id: ids.skeleton,
-        nodes: vec![
-            GraphNode::RestPose { out: 0 },
-            GraphNode::Output { input: 0 },
-        ],
+        nodes: vec![GraphNode::RestPose { out: 0 }, GraphNode::Output { input: 0 }],
         parameter_layout: ParameterLayout::default(),
         clip_references: Vec::new(),
         max_concurrent_poses: 1,
@@ -233,13 +209,7 @@ fn a_cadenced_animator_evaluates_skipped_time_late_and_draws_toward_it() {
     set_intervals(&mut batched, &[1]);
     let (mut every, every_entity) = cadenced(ids, 1);
     set_intervals(&mut every, &[1]);
-    let skeleton = app
-        .world
-        .get::<SkeletonRef>(entity)
-        .unwrap()
-        .skeleton
-        .get()
-        .unwrap();
+    let skeleton = app.world.get::<SkeletonRef>(entity).unwrap().skeleton.get().unwrap();
     let mut owed = 0.0;
     let mut previous: Option<(Vec<BoneTransform>, f32)> = None;
     let mut tags = Vec::new();
@@ -290,10 +260,7 @@ fn a_cadenced_animator_evaluates_skipped_time_late_and_draws_toward_it() {
                 .collect();
             assert_eq!(drawn_pose, expected, "frame {frame}");
             assert_eq!(drawn_shape, from_shape + (shape - from_shape) * 0.5);
-            assert_eq!(
-                drawn_skinning,
-                compute_skinning_matrices(&skeleton, &drawn_pose)
-            );
+            assert_eq!(drawn_skinning, compute_skinning_matrices(&skeleton, &drawn_pose));
         }
         tags.extend(tags_now.into_iter().map(|(name, kind)| (frame, name, kind)));
         previous = Some((drawn_pose, drawn_shape));
@@ -315,32 +282,18 @@ fn a_crowd_at_one_level_spreads_its_evaluations_over_the_interval() {
         for _ in 1..count {
             crowd.push(spawn_twin(&mut app, first));
         }
-        assert!(
-            crowd
-                .windows(2)
-                .all(|pair| pair[1].index() == pair[0].index() + 1)
-        );
+        assert!(crowd.windows(2).all(|pair| pair[1].index() == pair[0].index() + 1));
         // A new animator evaluates at once, whatever its phase.
         tick(&mut app, 0.05, FrameExecution::UpdateOnly);
-        let mut cursors: Vec<f32> = crowd
-            .iter()
-            .map(|&animated| cursor(&app, animated))
-            .collect();
+        let mut cursors: Vec<f32> = crowd.iter().map(|&animated| cursor(&app, animated)).collect();
         let mut evaluations = vec![Vec::new(); count];
         for frame in 1..=8 {
             tick(&mut app, 0.05, FrameExecution::UpdateOnly);
-            let now: Vec<f32> = crowd
-                .iter()
-                .map(|&animated| cursor(&app, animated))
-                .collect();
+            let now: Vec<f32> = crowd.iter().map(|&animated| cursor(&app, animated)).collect();
             let evaluated: Vec<usize> = (0..count)
                 .filter(|&index| now[index].to_bits() != cursors[index].to_bits())
                 .collect();
-            assert_eq!(
-                evaluated.len(),
-                count / interval,
-                "level {level} frame {frame}"
-            );
+            assert_eq!(evaluated.len(), count / interval, "level {level} frame {frame}");
             for &index in &evaluated {
                 close(now[index], 0.05 * (frame + 1) as f32);
                 evaluations[index].push(frame);
@@ -461,10 +414,7 @@ fn a_cadenced_animator_reports_every_crossed_tag_in_order() {
         .collect();
     assert!(clip.reload_with(points));
     let twin = spawn_twin(&mut app, entity);
-    app.world
-        .get_component_mut::<Animator3D>(twin)
-        .unwrap()
-        .lod_level = 0;
+    app.world.get_component_mut::<Animator3D>(twin).unwrap().lod_level = 0;
     align(&mut app, entity, 4);
     let (mut cadenced_tags, mut twin_tags) = (Vec::new(), Vec::new());
     let (mut cadenced_counts, mut twin_counts) = (Vec::new(), Vec::new());

@@ -31,9 +31,7 @@ fn resources() -> (usize, usize) {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let host = cpal::host_from_id(cpal::HostId::PulseAudio).unwrap();
     let output_device = host.default_output_device().unwrap();
     let input_device = host.default_input_device().unwrap();
@@ -69,9 +67,7 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
                     .as_chunks::<2>()
                     .0
                     .iter()
-                    .filter(|frame| {
-                        (frame[0] - 0.125).abs() < 0.001 && (frame[1] + 0.25).abs() < 0.001
-                    })
+                    .filter(|frame| (frame[0] - 0.125).abs() < 0.001 && (frame[1] + 0.25).abs() < 0.001)
                     .count();
                 input_captured.fetch_add(matching, Ordering::Relaxed);
                 waiter.unpark();
@@ -86,10 +82,7 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
     input.play().unwrap();
     let deadline = Instant::now() + crate::workloads::PATIENCE;
     while captured.load(Ordering::Relaxed) < 512 {
-        assert!(
-            Instant::now() < deadline,
-            "initial duplex signal did not arrive"
-        );
+        assert!(Instant::now() < deadline, "initial duplex signal did not arrive");
         std::thread::park_timeout(deadline.saturating_duration_since(Instant::now()));
     }
 
@@ -133,10 +126,7 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
         elapsed.push(started.elapsed());
     }
     let after_timeouts = resources();
-    let retained = lifetimes
-        .iter()
-        .filter(|lifetime| lifetime.upgrade().is_some())
-        .count();
+    let retained = lifetimes.iter().filter(|lifetime| lifetime.upgrade().is_some()).count();
     drop(frozen);
     for result in results {
         assert_eq!(
@@ -145,9 +135,7 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
         );
     }
     assert!(
-        elapsed
-            .iter()
-            .all(|elapsed| *elapsed < Duration::from_millis(500)),
+        elapsed.iter().all(|elapsed| *elapsed < Duration::from_millis(500)),
         "creation deadlines exceeded: {elapsed:?}"
     );
 
@@ -168,10 +156,7 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
             None
         },
     );
-    assert!(
-        received.try_recv().is_err(),
-        "existing streams reported an error"
-    );
+    assert!(received.try_recv().is_err(), "existing streams reported an error");
     assert_eq!(
         retained, 0,
         "callbacks retained while the server was stalled; resources before={before:?}, after={after_timeouts:?}"
@@ -218,8 +203,7 @@ impl Drop for CreationGate {
 
 fn acacia_open_error(input: bool) -> Option<String> {
     use acacia_audio::{
-        AudioBackend, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioPlugin,
-        AudioState, DspClock,
+        AudioBackend, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioPlugin, AudioState, DspClock,
     };
     if input {
         let clock = AudioClock(Arc::new(DspClock::new(48000)));
@@ -248,10 +232,7 @@ fn acacia_open_error(input: bool) -> Option<String> {
             ..Default::default()
         });
         app.add_plugin(AudioPlugin);
-        app.world
-            .resource::<AudioState>()
-            .output_error()
-            .map(str::to_owned)
+        app.world.resource::<AudioState>().output_error().map(str::to_owned)
     }
 }
 
@@ -274,9 +255,7 @@ fn creation_probe() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     for input in [false, true] {
         let direction = if input { "input" } else { "output" };
         let gate = CreationGate::new();
@@ -285,12 +264,7 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
         // captured, not written into this suite's stream.
         let mut child = Command::new(std::env::current_exe().unwrap());
         child
-            .args([
-                "--exact",
-                "timeout::creation_probe",
-                "--ignored",
-                "--nocapture",
-            ])
+            .args(["--exact", "timeout::creation_probe", "--ignored", "--nocapture"])
             .env("PULSE_SERVER", &gate.server)
             .env(CREATION_PROBE, direction);
         let (send, receive) = mpsc::channel();
@@ -304,14 +278,10 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
         let state = control(json!({"action": "release_creation"}));
         // Release the delayed command before asserting so the baseline can
         // finish and clean up even when the engine has no creation deadline.
-        let output =
-            result.unwrap_or_else(|_| receive.recv_timeout(Duration::from_secs(6)).unwrap());
+        let output = result.unwrap_or_else(|_| receive.recv_timeout(Duration::from_secs(6)).unwrap());
         worker.join().unwrap();
         drop(gate);
-        assert!(
-            state["held"].as_u64().unwrap() > 0,
-            "creation was not reached"
-        );
+        assert!(state["held"].as_u64().unwrap() > 0, "creation was not reached");
         assert!(
             returned_before_release,
             "Acacia {direction} blocked until the fixture released stream creation"
@@ -322,11 +292,7 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert_eq!(
-            acacia_open_error(input),
-            None,
-            "opening after timeout failed"
-        );
+        assert_eq!(acacia_open_error(input), None, "opening after timeout failed");
         assert_released();
     }
 }
@@ -334,9 +300,7 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn closing_streams_releases_workers_and_callbacks_while_server_is_stalled() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let (ready, started) = mpsc::channel();
     let (command, commands) = mpsc::channel();
     let (result, results) = mpsc::channel();
@@ -421,9 +385,6 @@ fn closing_streams_releases_workers_and_callbacks_while_server_is_stalled() {
         "closing waited for the server to resume: {elapsed:?}"
     );
     assert!(!retained, "closed streams retained their callbacks");
-    assert_eq!(
-        after, before,
-        "closed streams retained workers or descriptors"
-    );
+    assert_eq!(after, before, "closed streams retained workers or descriptors");
     assert_eq!(errors, 0, "intentional closure reported a backend error");
 }

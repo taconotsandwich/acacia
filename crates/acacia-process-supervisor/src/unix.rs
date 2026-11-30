@@ -6,15 +6,13 @@ use std::{
 use rustix::{
     io::Errno,
     process::{
-        Pid, RawPid, Signal, WaitId, WaitIdOptions, getpgid, kill_process_group,
-        test_kill_process_group, waitid,
+        Pid, RawPid, Signal, WaitId, WaitIdOptions, getpgid, kill_process_group, test_kill_process_group, waitid,
     },
 };
 
 use crate::ProcessContainmentGuarantee;
 
-pub(super) const GUARANTEE: ProcessContainmentGuarantee =
-    ProcessContainmentGuarantee::ProcessGroupOnly;
+pub(super) const GUARANTEE: ProcessContainmentGuarantee = ProcessContainmentGuarantee::ProcessGroupOnly;
 
 pub(super) fn process_is_running(pid: u32) -> std::io::Result<bool> {
     let Ok(pid) = process_id(pid) else {
@@ -92,9 +90,7 @@ impl ProcessGroup {
         if process_group != child_id {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                format!(
-                    "child {child_id} is not the leader of its process group; prepare the command before spawning"
-                ),
+                format!("child {child_id} is not the leader of its process group; prepare the command before spawning"),
             ));
         }
         Ok(Self { id: process_group })

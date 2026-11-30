@@ -91,8 +91,7 @@ impl Vocoder {
             } else {
                 (&mut *second, &mut *first)
             };
-            let phase =
-                wrap(leader.locked_phase[i] + follower.prev_phase[i] - leader.prev_phase[i]);
+            let phase = wrap(leader.locked_phase[i] + follower.prev_phase[i] - leader.prev_phase[i]);
             follower.locked_phase[i] = phase;
             follower.phase_accum[i] = phase;
         }
@@ -165,18 +164,11 @@ impl Vocoder {
             } else {
                 0.0
             };
-            self.magnitudes[i] = if magnitude.is_finite() {
-                magnitude
-            } else {
-                0.0
-            };
+            self.magnitudes[i] = if magnitude.is_finite() { magnitude } else { 0.0 };
             let frequency = bin_frequency * i as f64;
             let deviation = wrap(phase - self.prev_phase[i] - frequency * self.hop as f64);
             self.phase_accum[i] = if self.initialized {
-                wrap(
-                    self.phase_accum[i]
-                        + (frequency + deviation / self.hop as f64) * self.advance as f64,
-                )
+                wrap(self.phase_accum[i] + (frequency + deviation / self.hop as f64) * self.advance as f64)
             } else {
                 wrap(phase)
             };
@@ -203,9 +195,7 @@ impl Vocoder {
         }
         let mut nearest = 0;
         for i in 0..=last {
-            while nearest + 1 < self.peaks.len()
-                && i * 2 > self.peaks[nearest] + self.peaks[nearest + 1]
-            {
+            while nearest + 1 < self.peaks.len() && i * 2 > self.peaks[nearest] + self.peaks[nearest + 1] {
                 nearest += 1;
             }
             self.locked_phase[i] = if i > 0 && i < last && !self.peaks.is_empty() {

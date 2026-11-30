@@ -36,10 +36,7 @@ fn parse_rejects_empty() {
 
 #[test]
 fn parse_rejects_cs_separator() {
-    assert_eq!(
-        ScriptName::parse("MyGame.Player"),
-        Err(ScriptNameError::CsSeparator)
-    );
+    assert_eq!(ScriptName::parse("MyGame.Player"), Err(ScriptNameError::CsSeparator));
 }
 
 #[test]
@@ -60,10 +57,7 @@ fn parse_rejects_more_than_two_segments() {
 
 #[test]
 fn parse_rust_requires_the_crate_segment() {
-    assert_eq!(
-        ScriptName::parse_rust("Player"),
-        Err(ScriptNameError::MissingCrate)
-    );
+    assert_eq!(ScriptName::parse_rust("Player"), Err(ScriptNameError::MissingCrate));
     assert_eq!(
         ScriptName::parse_rust("my_game::Player").unwrap().as_str(),
         "my_game::Player"

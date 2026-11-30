@@ -19,9 +19,7 @@ fn build(polygons: &[(Vec<Vec2>, u8)]) -> Result<NavMesh2D, BakeError2D> {
 /// polygon `r * 10 + c`.
 fn grid() -> NavMesh2D {
     let squares: Vec<_> = (0..10)
-        .flat_map(|row| {
-            (0..10).map(move |column| (square(Vec2::new(column as f32, row as f32), 1.0), 0))
-        })
+        .flat_map(|row| (0..10).map(move |column| (square(Vec2::new(column as f32, row as f32), 1.0), 0)))
         .collect();
     build(&squares).expect("the grid is valid")
 }
@@ -33,14 +31,8 @@ fn shared_edges_weld_vertices_and_link_neighbors() {
     assert_eq!(mesh.agent_type_id(), 7);
     assert_eq!(mesh.vertices().len(), 6);
     // A's right edge, (1, 0) to (1, 1), is B's left edge the other way.
-    assert_eq!(
-        mesh.polygons()[0].neighbors.as_slice(),
-        &[WALL, 1, WALL, WALL]
-    );
-    assert_eq!(
-        mesh.polygons()[1].neighbors.as_slice(),
-        &[WALL, WALL, WALL, 0]
-    );
+    assert_eq!(mesh.polygons()[0].neighbors.as_slice(), &[WALL, 1, WALL, WALL]);
+    assert_eq!(mesh.polygons()[1].neighbors.as_slice(), &[WALL, WALL, WALL, 0]);
     assert_eq!(mesh.polygons()[1].area, 3);
     assert_eq!(mesh.bounds(), (Vec2::ZERO, Vec2::new(2.0, 1.0)));
     assert_eq!(mesh.component_of(0), mesh.component_of(1));
@@ -85,10 +77,7 @@ fn rejects_invalid_polygons() {
         build(&[(vec![Vec2::ZERO, Vec2::X, Vec2::new(f32::NAN, 1.0)], 0)]).err(),
         invalid(0)
     );
-    assert_eq!(
-        build(&[(square(Vec2::ZERO, 1.0), MAX_AREAS as u8)]).err(),
-        invalid(0)
-    );
+    assert_eq!(build(&[(square(Vec2::ZERO, 1.0), MAX_AREAS as u8)]).err(), invalid(0));
     assert_eq!(
         build(&[(square(Vec2::ZERO, 1.0), 0), (square(Vec2::ZERO, 1.0), 0)]).err(),
         invalid(1)

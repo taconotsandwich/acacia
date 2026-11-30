@@ -7,11 +7,7 @@ use acacia_audio_mixer::processor::plugin::AudioProcessorRegistryInternal;
 /// selected library and its callbacks must satisfy the SDK contract.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_plugin_load(
-    path: *const u8,
-    path_len: i32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_plugin_load(path: *const u8, path_len: i32, out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -87,12 +83,14 @@ pub unsafe extern "C" fn acacia_audio_plugin_get_name(id: u64, out: *mut u8, cap
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_plugin_get_path(id: u64, out: *mut u8, capacity: i32) -> i32 {
     read(|registry| {
-        let path = registry.plugin(AudioPluginId(id))?.path().to_str().ok_or(
-            AudioError::InvalidParameter {
+        let path = registry
+            .plugin(AudioPluginId(id))?
+            .path()
+            .to_str()
+            .ok_or(AudioError::InvalidParameter {
                 name: "path",
                 reason: "native audio plugin path is not UTF-8",
-            },
-        )?;
+            })?;
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -116,11 +114,7 @@ pub extern "C" fn acacia_audio_plugin_get_processor_count(id: u64) -> i32 {
 /// `out` untouched.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_plugin_get_processor_at(
-    id: u64,
-    index: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_plugin_get_processor_at(id: u64, index: u32, out: Out<'_, u64>) -> StatusCode {
     let result = read(|registry| {
         registry
             .plugin(AudioPluginId(id))?

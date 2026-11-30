@@ -109,8 +109,7 @@ impl<T: NetMessage> SenderHandle<T> {
 // Plugin
 // ---------------------------------------------------------------------------
 
-type Installer =
-    Box<dyn FnOnce(&mut App, &NetRuntimeHandle, &NetworkSession) -> Result<(), NetError> + Send>;
+type Installer = Box<dyn FnOnce(&mut App, &NetRuntimeHandle, &NetworkSession) -> Result<(), NetError> + Send>;
 
 struct PluginState {
     transport: Option<TransportChoice>,
@@ -141,9 +140,7 @@ impl NetPlugin {
         F: FnOnce(&mut PluginState) -> R,
     {
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        let st = guard
-            .as_mut()
-            .expect("NetPlugin already consumed by App::add_plugin");
+        let st = guard.as_mut().expect("NetPlugin already consumed by App::add_plugin");
         f(st)
     }
 
@@ -296,9 +293,7 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, owner: Arc<runtime::Ru
                 match ev {
                     NetEvent::Connected { conn, .. } => net.record_connection(*conn),
                     NetEvent::Disconnected { conn, .. } => net.forget_connection(*conn),
-                    NetEvent::Error {
-                        conn: Some(conn), ..
-                    } => net.clear_pending_dial_for(*conn),
+                    NetEvent::Error { conn: Some(conn), .. } => net.clear_pending_dial_for(*conn),
                     NetEvent::Error { conn: None, .. } => {}
                 }
             }

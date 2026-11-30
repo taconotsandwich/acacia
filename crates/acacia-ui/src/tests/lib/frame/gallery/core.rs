@@ -15,10 +15,7 @@ pub(super) fn document_structure() {
         let state = canvas(&world, entity);
         let layout = state.layout_rect(node).unwrap();
         assert_eq!([layout.width, layout.height], [81.0, 32.0], "{tag}");
-        assert_eq!(
-            state.element_handle("identity"),
-            state.element_handle("box")
-        );
+        assert_eq!(state.element_handle("identity"), state.element_handle("box"));
     }
     external_stylesheets_mount_in_authored_order_when_second_loads_first();
     changed_linked_document_replacement_reuses_key_and_requests_relative_css();
@@ -31,10 +28,7 @@ pub(super) fn document_text() {
         );
         let (mut world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#text");
-        assert_eq!(
-            canvas(&world, entity).direct_text_content(node).as_deref(),
-            Some("Ab")
-        );
+        assert_eq!(canvas(&world, entity).direct_text_content(node).as_deref(), Some("Ab"));
         ui_paint_system(&mut world);
         assert!(
             !world.resource::<UiDrawList>().text_instances.is_empty(),
@@ -55,10 +49,7 @@ pub(super) fn document_images() {
         100,
     );
     let tree = semantics(&mut world, entity);
-    assert_eq!(
-        named(&tree, "Mountain").role,
-        acacia_ui_mount::UiSemanticRole::Image
-    );
+    assert_eq!(named(&tree, "Mountain").role, acacia_ui_mount::UiSemanticRole::Image);
 }
 
 pub(super) fn vector_paths() {
@@ -167,14 +158,8 @@ pub(super) fn components() {
         state.dom().query_selector("#one .title").unwrap(),
         state.dom().query_selector("#two .title").unwrap(),
     ];
-    assert_eq!(
-        state.direct_text_content(titles[0]).as_deref(),
-        Some("Fallback")
-    );
-    assert_eq!(
-        state.direct_text_content(titles[1]).as_deref(),
-        Some("Ready")
-    );
+    assert_eq!(state.direct_text_content(titles[0]).as_deref(), Some("Fallback"));
+    assert_eq!(state.direct_text_content(titles[1]).as_deref(), Some("Ready"));
     drop(state);
     ui_paint_system(&mut world);
     assert!(!world.resource::<UiDrawList>().text_instances.is_empty());
@@ -186,10 +171,7 @@ pub(super) fn slots() {
     let state = canvas(&world, entity);
     let heading = state.dom().query_selector("header > h1").unwrap();
     let body = state.dom().query_selector("section > p").unwrap();
-    assert_eq!(
-        state.direct_text_content(heading).as_deref(),
-        Some("Heading")
-    );
+    assert_eq!(state.direct_text_content(heading).as_deref(), Some("Heading"));
     assert_eq!(state.direct_text_content(body).as_deref(), Some("Body"));
     assert!(state.layout_rect(body).unwrap().y >= state.layout_rect(heading).unwrap().y);
 }
@@ -217,53 +199,26 @@ pub(super) fn bindings() {
         ("class", UiBindingValue::Text("ready".into())),
         ("image", UiBindingValue::Asset(image)),
         ("index", UiBindingValue::Integer(3)),
-        (
-            "key",
-            UiBindingValue::CollectionKey(UiSelectionKey::Integer(42)),
-        ),
-        (
-            "keys",
-            UiBindingValue::CollectionKeys(vec![UiSelectionKey::Integer(5)]),
-        ),
+        ("key", UiBindingValue::CollectionKey(UiSelectionKey::Integer(42))),
+        ("keys", UiBindingValue::CollectionKeys(vec![UiSelectionKey::Integer(5)])),
     ] {
-        acacia_ui_mount::set_presentation_binding(&mut state, UiBindingId::from_name(name), value)
-            .unwrap();
+        acacia_ui_mount::set_presentation_binding(&mut state, UiBindingId::from_name(name), value).unwrap();
         if name == "index" {
             let node = state.dom().query_selector("#single").unwrap();
             assert_eq!(state.selection_at(node).index, Some(3));
         }
     }
     let node = |id: &str| state.dom().query_selector(&format!("#{id}")).unwrap();
-    assert_eq!(
-        state.direct_text_content(node("text")).as_deref(),
-        Some("Bound")
-    );
-    assert_eq!(
-        state.direct_text_content(node("input")).as_deref(),
-        Some("Edited")
-    );
+    assert_eq!(state.direct_text_content(node("text")).as_deref(), Some("Bound"));
+    assert_eq!(state.direct_text_content(node("input")).as_deref(), Some("Edited"));
     assert!(state.is_checked(node("toggle")));
     assert_eq!(state.value_at(node("input"), "readonly"), Some("true"));
     assert!(state.is_disabled(node("toggle")));
     assert!(!state.is_visible_at(node("panel")));
-    assert!(
-        state
-            .classes_at(node("panel"))
-            .iter()
-            .any(|name| name == "ready")
-    );
-    assert_eq!(
-        state.value_at(node("image"), "src"),
-        Some(image.to_string().as_str())
-    );
-    assert_eq!(
-        state.selection_at(node("single")).keys,
-        [UiSelectionKey::Integer(42)]
-    );
-    assert_eq!(
-        state.selection_at(node("multiple")).keys,
-        [UiSelectionKey::Integer(5)]
-    );
+    assert!(state.classes_at(node("panel")).iter().any(|name| name == "ready"));
+    assert_eq!(state.value_at(node("image"), "src"), Some(image.to_string().as_str()));
+    assert_eq!(state.selection_at(node("single")).keys, [UiSelectionKey::Integer(42)]);
+    assert_eq!(state.selection_at(node("multiple")).keys, [UiSelectionKey::Integer(5)]);
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
     read_only_binding_preserves_copy_and_applies_to_pending_paste();
     digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();

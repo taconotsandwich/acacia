@@ -71,11 +71,7 @@ pub unsafe extern "C" fn acacia_tween_curve_release(curve: *mut u8) -> StatusCod
 /// writable aligned float. Concurrent reads are permitted.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_curve_evaluate(
-    curve: *const u8,
-    time: f32,
-    output: Out<'_, f32>,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_tween_curve_evaluate(curve: *const u8, time: f32, output: Out<'_, f32>) -> StatusCode {
     boundary(|| {
         let curve = curve.cast::<TweenCurve>();
         if output.is_null() {

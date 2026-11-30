@@ -23,11 +23,7 @@ pub(in crate::scenario) fn prepare_command_environment(
     let verify_process_token = std::env::var_os(VERIFY_PROCESS_TOKEN_ENV);
     #[cfg(not(unix))]
     let verify_process_token: Option<OsString> = None;
-    prepare_command_environment_with_verifier_token(
-        command,
-        filesystem_root,
-        verify_process_token.as_deref(),
-    )
+    prepare_command_environment_with_verifier_token(command, filesystem_root, verify_process_token.as_deref())
 }
 
 pub(in crate::scenario) fn prepare_command_environment_with_verifier_token(
@@ -36,12 +32,7 @@ pub(in crate::scenario) fn prepare_command_environment_with_verifier_token(
     verify_process_token: Option<&OsStr>,
 ) -> Result<(), String> {
     let cargo_home = validated_cargo_home(filesystem_root)?;
-    prepare_command_environment_with_cargo_home(
-        command,
-        filesystem_root,
-        &cargo_home,
-        verify_process_token,
-    )
+    prepare_command_environment_with_cargo_home(command, filesystem_root, &cargo_home, verify_process_token)
 }
 
 pub(in crate::scenario) fn prepare_command_environment_with_cargo_home(
@@ -55,10 +46,7 @@ pub(in crate::scenario) fn prepare_command_environment_with_cargo_home(
         require_no_cargo_config(&ancestor.join(".cargo"), "fixture ancestor")?;
     }
     let scenario_root = scenario_root(filesystem_root)?;
-    let home = validated_scenario_directory(
-        &scenario_root.join(".acacia-acceptance-platform-home"),
-        "platform home",
-    )?;
+    let home = validated_scenario_directory(&scenario_root.join(".acacia-acceptance-platform-home"), "platform home")?;
     let temporary = validated_scenario_directory(
         &scenario_root.join(".acacia-acceptance-platform-tmp"),
         "platform temporary directory",
@@ -113,11 +101,7 @@ pub(in crate::scenario) fn set_controlled_command_path(
 ) -> Result<(), String> {
     let mut entries = Vec::new();
     let mut retained = BTreeSet::new();
-    for path in prefixes
-        .iter()
-        .cloned()
-        .chain(system_command_directories()?)
-    {
+    for path in prefixes.iter().cloned().chain(system_command_directories()?) {
         let canonical = path.canonicalize().map_err(|error| {
             format!(
                 "canonicalize platform-build PATH directory `{}`: {error}",
@@ -148,12 +132,8 @@ pub(in crate::scenario) fn system_command_directories() -> Result<Vec<PathBuf>, 
             .map(PathBuf::from)
             .filter(|path| path.is_dir())
             .map(|path| {
-                path.canonicalize().map_err(|error| {
-                    format!(
-                        "canonicalize platform system directory `{}`: {error}",
-                        path.display()
-                    )
-                })
+                path.canonicalize()
+                    .map_err(|error| format!("canonicalize platform system directory `{}`: {error}", path.display()))
             })
             .collect()
     }
@@ -164,12 +144,8 @@ pub(in crate::scenario) fn system_command_directories() -> Result<Vec<PathBuf>, 
             .into_iter()
             .filter(|path| path.is_dir())
             .map(|path| {
-                path.canonicalize().map_err(|error| {
-                    format!(
-                        "canonicalize platform system directory `{}`: {error}",
-                        path.display()
-                    )
-                })
+                path.canonicalize()
+                    .map_err(|error| format!("canonicalize platform system directory `{}`: {error}", path.display()))
             })
             .collect()
     }
@@ -184,16 +160,10 @@ fn scenario_root(filesystem_root: &Path) -> Result<&Path, String> {
     })
 }
 
-pub(in crate::scenario) fn validated_scenario_directory(
-    candidate: &Path,
-    label: &str,
-) -> Result<PathBuf, String> {
+pub(in crate::scenario) fn validated_scenario_directory(candidate: &Path, label: &str) -> Result<PathBuf, String> {
     match candidate.symlink_metadata() {
         Ok(metadata) if !metadata.file_type().is_dir() => {
-            return Err(format!(
-                "{label} `{}` is not a real directory",
-                candidate.display()
-            ));
+            return Err(format!("{label} `{}` is not a real directory", candidate.display()));
         }
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -201,10 +171,7 @@ pub(in crate::scenario) fn validated_scenario_directory(
                 .map_err(|error| format!("create {label} `{}`: {error}", candidate.display()))?;
         }
         Err(error) => {
-            return Err(format!(
-                "inspect {label} `{}`: {error}",
-                candidate.display()
-            ));
+            return Err(format!("inspect {label} `{}`: {error}", candidate.display()));
         }
     }
     let canonical = candidate
@@ -226,8 +193,7 @@ pub(in crate::scenario) fn validated_scenario_directory(
             .map_err(|error| format!("inspect {label} permissions: {error}"))?
             .permissions();
         permissions.set_mode(0o700);
-        std::fs::set_permissions(&canonical, permissions)
-            .map_err(|error| format!("make {label} private: {error}"))?;
+        std::fs::set_permissions(&canonical, permissions).map_err(|error| format!("make {label} private: {error}"))?;
     }
     Ok(canonical)
 }
@@ -262,10 +228,7 @@ fn canonical_windows_root(name: &str, path: PathBuf) -> Result<PathBuf, String> 
         .canonicalize()
         .map_err(|error| format!("canonicalize {name} `{}`: {error}", path.display()))?;
     if !canonical.is_dir() {
-        return Err(format!(
-            "{name} `{}` is not a directory",
-            canonical.display()
-        ));
+        return Err(format!("{name} `{}` is not a directory", canonical.display()));
     }
     Ok(canonical)
 }

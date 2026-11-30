@@ -90,8 +90,7 @@ pub(crate) fn resolve_bindings_for_maps(
     resolve_bindings_impl(
         action_maps,
         active_scheme,
-        maps.iter()
-            .map(|map| (map.name.as_str(), &map.blocked_controls)),
+        maps.iter().map(|map| (map.name.as_str(), &map.blocked_controls)),
         Some(device_views),
         provided,
         raw_state,
@@ -142,12 +141,7 @@ fn resolve_bindings_impl<'a>(
 
         for action_def in map.actions.values() {
             let action_id = action_def.action_id;
-            if transitions_only
-                && !matches!(
-                    action_def.action_type,
-                    ActionType::Button | ActionType::PassThrough
-                )
-            {
+            if transitions_only && !matches!(action_def.action_type, ActionType::Button | ActionType::PassThrough) {
                 continue;
             }
 
@@ -168,8 +162,7 @@ fn resolve_bindings_impl<'a>(
                 .filter(|b| b.scheme.is_empty() || b.scheme == scheme)
                 .collect();
 
-            matching_bindings
-                .sort_by_key(|binding| std::cmp::Reverse(binding.source.modifier_count()));
+            matching_bindings.sort_by_key(|binding| std::cmp::Reverse(binding.source.modifier_count()));
 
             matching_bindings.retain(|binding| !controls.unavailable(&binding.source));
             if matching_bindings.is_empty() && provided.is_none() {
@@ -186,12 +179,8 @@ fn resolve_bindings_impl<'a>(
                 continue;
             }
 
-            let (mut processed, mut winning_binding) = resolve_best_binding_with_interaction(
-                action_maps,
-                &matching_bindings,
-                &controls,
-                dt,
-            );
+            let (mut processed, mut winning_binding) =
+                resolve_best_binding_with_interaction(action_maps, &matching_bindings, &controls, dt);
             if let Some(value) = provided
                 && (winning_binding.is_none() || preferred_value(value, &processed))
             {
@@ -213,19 +202,12 @@ fn resolve_bindings_impl<'a>(
 
             let now_active = is_active(&processed);
             let sources = intent_log.binding_samples(action_id);
-            let source_value = evaluate_sources(
-                action_maps,
-                active_scheme,
-                binding_list,
-                &sources,
-                &controls,
-            );
+            let source_value = evaluate_sources(action_maps, active_scheme, binding_list, &sources, &controls);
             let mode = accessibility.get_mode(action_id);
             let stateful = interaction_states.contains_key(&action_id)
                 || matches!(
                     mode,
-                    crate::types::AccessibilityMode::Toggle
-                        | crate::types::AccessibilityMode::TapToHold
+                    crate::types::AccessibilityMode::Toggle | crate::types::AccessibilityMode::TapToHold
                 );
             if source_value.changed
                 && !is_active(&source_value.value)
@@ -287,9 +269,9 @@ fn resolve_bindings_impl<'a>(
             if processed == previous
                 && (transitions_only
                     || (action_def.action_type == ActionType::Button
-                        && pending_action_events.iter().any(|event| {
-                            event.action_id == action_id && event.frame == current_frame
-                        })))
+                        && pending_action_events
+                            .iter()
+                            .any(|event| event.action_id == action_id && event.frame == current_frame)))
             {
                 // Event samples only advance changed buttons. The final frame
                 // sample must not turn a press already emitted this tick into
@@ -336,8 +318,8 @@ fn resolve_bindings_impl<'a>(
                     ..Default::default()
                 };
                 for transformed in accessibility.transform(intent, current_time) {
-                    let performed = (perform_on_start && transformed.phase == ActionPhase::Started)
-                        .then(|| ActionIntent {
+                    let performed =
+                        (perform_on_start && transformed.phase == ActionPhase::Started).then(|| ActionIntent {
                             phase: ActionPhase::Performed,
                             ..transformed.clone()
                         });
@@ -383,10 +365,7 @@ fn resolve_bindings_impl<'a>(
                     .iter()
                     .position(|binding| std::ptr::eq(binding, *winner))
                     .expect("winning binding belongs to the action");
-                intent_log.set_binding_samples(
-                    action_id,
-                    vec![capture_source(index, input, &winner.source, dt)],
-                );
+                intent_log.set_binding_samples(action_id, vec![capture_source(index, input, &winner.source, dt)]);
             }
 
             prev_values.insert(action_id, processed);
@@ -420,10 +399,9 @@ fn resolve_passthrough(
         if preferred_value(&processed, &live_value) || matches!(live_value, ActionValue::None) {
             live_value = processed.clone();
         }
-        let changed = previous_values.get(&key).map_or_else(
-            || processed != neutral_value(&processed),
-            |before| *before != processed,
-        );
+        let changed = previous_values
+            .get(&key)
+            .map_or_else(|| processed != neutral_value(&processed), |before| *before != processed);
         current_values.insert(key, processed.clone());
         if changed {
             let intent = ActionIntent {
@@ -455,30 +433,16 @@ fn resolve_passthrough(
             }
             let now_active = is_active(&processed);
             let sample = capture_source(index, &input, &binding.source, frame_delta);
-            record_sample(
-                sample.key(),
-                processed,
-                input.source_device(controls, now_active),
-            );
+            record_sample(sample.key(), processed, input.source_device(controls, now_active));
             if now_active {
                 sources.push(sample);
             }
         }
     }
     if let Some(value) = provided {
-        record_sample(
-            super::source::BindingSourceKey::Provider,
-            value.clone(),
-            None,
-        );
+        record_sample(super::source::BindingSourceKey::Provider, value.clone(), None);
     }
-    let retained = evaluate_sources(
-        action_maps,
-        active_scheme,
-        all_bindings,
-        &previous,
-        controls,
-    );
+    let retained = evaluate_sources(action_maps, active_scheme, all_bindings, &previous, controls);
     let (live_value, actuated) = live_action_value(
         action_id,
         &live_value,
@@ -497,8 +461,7 @@ fn resolve_passthrough(
 
 fn preferred_value(candidate: &ActionValue, current: &ActionValue) -> bool {
     (is_active(candidate) && !is_active(current))
-        || (is_active(candidate) == is_active(current)
-            && candidate.as_f32().abs() > current.as_f32().abs())
+        || (is_active(candidate) == is_active(current) && candidate.as_f32().abs() > current.as_f32().abs())
 }
 
 fn resolve_best_binding_with_interaction<'a>(
@@ -537,11 +500,7 @@ fn live_action_value(
     match accessibility.get_mode(action) {
         crate::types::AccessibilityMode::HoldToTap => (neutral_value(processed), false),
         crate::types::AccessibilityMode::Toggle | crate::types::AccessibilityMode::TapToHold => {
-            let toggled = accessibility
-                .toggle_state
-                .get(&action)
-                .copied()
-                .unwrap_or(false);
+            let toggled = accessibility.toggle_state.get(&action).copied().unwrap_or(false);
             let value = if !toggled {
                 neutral_value(processed)
             } else if is_active(processed) {

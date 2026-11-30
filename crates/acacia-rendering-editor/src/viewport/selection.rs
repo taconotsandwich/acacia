@@ -148,20 +148,14 @@ impl ViewportRenderer {
     }
 
     fn mesh_framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
-        let (min, max) = self
-            .view_3d
-            .as_ref()?
-            .mesh_bounds(&self.app.world, entity)?;
+        let (min, max) = self.view_3d.as_ref()?.mesh_bounds(&self.app.world, entity)?;
         let transform = self
             .app
             .world
             .get_component::<GlobalTransform3D>(entity)
             .map(|transform| *transform)?;
-        let center =
-            transform.position + transform.rotation * ((min + max) * 0.5 * transform.scale);
-        let radius = ((max - min) * 0.5 * transform.scale.abs())
-            .length()
-            .max(0.5);
+        let center = transform.position + transform.rotation * ((min + max) * 0.5 * transform.scale);
+        let radius = ((max - min) * 0.5 * transform.scale.abs()).length().max(0.5);
         Some((center, radius))
     }
 

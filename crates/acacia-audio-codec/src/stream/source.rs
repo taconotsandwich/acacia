@@ -41,10 +41,7 @@ impl StreamSource {
     }
 }
 
-fn file(
-    path: &std::path::Path,
-    limit: ReadLimit,
-) -> Result<LimitedReader<MeasuredReader<std::fs::File>>, AudioError> {
+fn file(path: &std::path::Path, limit: ReadLimit) -> Result<LimitedReader<MeasuredReader<std::fs::File>>, AudioError> {
     MeasuredReader::open(path)
         .map(|reader| LimitedReader { reader, limit })
         .map_err(|error| AudioError::Decode(format!("open audio stream: {error}")))
@@ -97,35 +94,20 @@ impl DecoderSource {
         feature = "opus",
         feature = "qoa"
     ))]
-    pub(crate) fn validate_format(
-        &self,
-        sample_rate: u32,
-        channels: u16,
-    ) -> Result<(), AudioError> {
-        if self
-            .format
-            .is_some_and(|format| format != (sample_rate, channels))
-        {
+    pub(crate) fn validate_format(&self, sample_rate: u32, channels: u16) -> Result<(), AudioError> {
+        if self.format.is_some_and(|format| format != (sample_rate, channels)) {
             return Err(AudioError::InvalidClipMetadata);
         }
         Ok(())
     }
 
-    #[cfg(any(
-        test,
-        feature = "wav",
-        feature = "vorbis",
-        feature = "opus",
-        feature = "qoa"
-    ))]
+    #[cfg(any(test, feature = "wav", feature = "vorbis", feature = "opus", feature = "qoa"))]
     pub(crate) fn open(&self) -> Result<StreamReader, AudioError> {
         self.source.reader(self.limit.clone())
     }
 
     #[cfg(any(feature = "flac", feature = "mp3"))]
-    pub(crate) fn media_source(
-        &self,
-    ) -> Result<Box<dyn symphonia::core::io::MediaSource>, AudioError> {
+    pub(crate) fn media_source(&self) -> Result<Box<dyn symphonia::core::io::MediaSource>, AudioError> {
         match &self.source {
             StreamSource::Bytes(bytes) => Ok(Box::new(Cursor::new(Arc::clone(bytes)))),
             // Symphonia owns its parser buffer; cap reads beneath that buffer.
@@ -141,14 +123,11 @@ impl DecoderSource {
         reader.seek(SeekFrom::Start(start)).ok()?;
         let mut tail = vec![0; (length - start) as usize];
         reader.read_exact(&mut tail).ok()?;
-        tail.windows(4)
-            .enumerate()
-            .rev()
-            .find_map(|(offset, magic)| {
-                (magic == b"OggS")
-                    .then(|| crate::stream::probe::ogg_stream_end(&tail[offset..], serial))
-                    .flatten()
-            })
+        tail.windows(4).enumerate().rev().find_map(|(offset, magic)| {
+            (magic == b"OggS")
+                .then(|| crate::stream::probe::ogg_stream_end(&tail[offset..], serial))
+                .flatten()
+        })
     }
 }
 
@@ -165,8 +144,7 @@ impl StreamSourceInternal for StreamSource {
         match self {
             Self::Bytes(_) => size_of::<Cursor<Arc<[u8]>>>(),
             Self::Path(_) if buffered => {
-                FILE_BUFFER_BYTES
-                    + size_of::<BufReader<LimitedReader<MeasuredReader<std::fs::File>>>>()
+                FILE_BUFFER_BYTES + size_of::<BufReader<LimitedReader<MeasuredReader<std::fs::File>>>>()
             }
             Self::Path(_) => size_of::<LimitedReader<MeasuredReader<std::fs::File>>>(),
         }

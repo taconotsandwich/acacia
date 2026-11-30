@@ -11,11 +11,7 @@ pub struct EditorRefresh {
 impl RenderCoordinator {
     /// Apply command effects before publishing the frontend's next projection.
     /// UI and live API commands both enter here after releasing their session borrow.
-    pub fn refresh_editor(
-        &self,
-        session: &mut EditorSession,
-        hints: &[EditorRefreshHint],
-    ) -> EditorRefresh {
+    pub fn refresh_editor(&self, session: &mut EditorSession, hints: &[EditorRefreshHint]) -> EditorRefresh {
         if hints.iter().any(|hint| {
             matches!(
                 hint,
@@ -26,13 +22,9 @@ impl RenderCoordinator {
         }
         let snapshot = session.snapshot();
         self.set_viewport_tool(&snapshot.active_tool);
-        self.set_viewport_selection(
-            (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id),
-        );
+        self.set_viewport_selection((!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id));
         let world_changed = hints.contains(&EditorRefreshHint::World);
-        if world_changed
-            || hints.contains(&EditorRefreshHint::Inspector)
-            || hints.contains(&EditorRefreshHint::Assets)
+        if world_changed || hints.contains(&EditorRefreshHint::Inspector) || hints.contains(&EditorRefreshHint::Assets)
         {
             let frames = if world_changed || hints.contains(&EditorRefreshHint::Assets) {
                 VIEWPORT_SETTLE_FRAME_REQUESTS

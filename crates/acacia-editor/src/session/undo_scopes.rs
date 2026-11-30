@@ -19,12 +19,9 @@ impl EditorSession {
                 "history",
                 vec![EditorRefreshHint::History],
             ),
-            Err(error) => EditorCommandResult::failed(
-                error.to_string(),
-                "history",
-                EditorCommandErrorKind::State,
-                Vec::new(),
-            ),
+            Err(error) => {
+                EditorCommandResult::failed(error.to_string(), "history", EditorCommandErrorKind::State, Vec::new())
+            }
         }
     }
 
@@ -60,9 +57,7 @@ impl EditorSession {
         }
         let label = self.workspace.state.open_operation_scope_label()?;
         Some(EditorCommandResult::failed(
-            format!(
-                "{action} is refused while undo operation scope '{label}' is open; end it first."
-            ),
+            format!("{action} is refused while undo operation scope '{label}' is open; end it first."),
             "history",
             EditorCommandErrorKind::State,
             Vec::new(),

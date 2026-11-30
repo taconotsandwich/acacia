@@ -32,10 +32,7 @@ pub(super) struct Slot {
 }
 
 fn within(folder: &str, parent: &str) -> bool {
-    folder == parent
-        || folder
-            .strip_prefix(parent)
-            .is_some_and(|rest| rest.starts_with('/'))
+    folder == parent || folder.strip_prefix(parent).is_some_and(|rest| rest.starts_with('/'))
 }
 
 impl Slot {
@@ -151,11 +148,7 @@ pub(super) struct Reader<'a> {
 /// A path under the target folder that names a member bin.
 pub(super) fn slot_path(word: &str, analysis: &Analysis) -> Option<Slot> {
     let slot = Slot::target(word)?;
-    analysis
-        .workspace
-        .bins
-        .contains_key(&slot.bin)
-        .then_some(slot)
+    analysis.workspace.bins.contains_key(&slot.bin).then_some(slot)
 }
 
 impl Reader<'_> {
@@ -198,10 +191,9 @@ impl Reader<'_> {
 
     pub(super) fn command(&self, command: &Command, effects: &mut Effects, depth: usize) {
         if depth > DEPTH {
-            effects.errors.push(format!(
-                "`{}` starts commands {DEPTH} deep",
-                command.words.join(" ")
-            ));
+            effects
+                .errors
+                .push(format!("`{}` starts commands {DEPTH} deep", command.words.join(" ")));
             return;
         }
         let mut env = command.env.clone();
@@ -257,9 +249,7 @@ impl Reader<'_> {
                         }
                     }
                     Some(Err(error)) => effects.errors.push(error),
-                    None => effects
-                        .errors
-                        .push(format!("`just {}`: no justfile", args.join(" "))),
+                    None => effects.errors.push(format!("`just {}`: no justfile", args.join(" "))),
                 }
                 true
             }
@@ -318,10 +308,7 @@ impl Reader<'_> {
     /// mid-copy as it can a bin it runs, and writes only its destination, or
     /// with a trailing `/` the source's name in that folder.
     fn cp(&self, args: &[String], effects: &mut Effects) {
-        let paths = args
-            .iter()
-            .filter(|arg| !arg.starts_with('-'))
-            .collect::<Vec<_>>();
+        let paths = args.iter().filter(|arg| !arg.starts_with('-')).collect::<Vec<_>>();
         let Some((destination, sources)) = paths.split_last() else {
             return;
         };
@@ -343,14 +330,9 @@ impl Reader<'_> {
 
     /// `rm`: a file it removes, or with `-r` a folder with all it holds.
     fn rm(&self, args: &[String], effects: &mut Effects) {
-        let recursive = args
-            .iter()
-            .any(|arg| arg.starts_with('-') && arg.contains(['r', 'R']));
+        let recursive = args.iter().any(|arg| arg.starts_with('-') && arg.contains(['r', 'R']));
         for path in args.iter().filter(|arg| !arg.starts_with('-')) {
-            let path = path
-                .strip_prefix("./")
-                .unwrap_or(path)
-                .trim_end_matches('/');
+            let path = path.strip_prefix("./").unwrap_or(path).trim_end_matches('/');
             if recursive {
                 effects.clears.insert(path.to_owned());
             } else if let Some(slot) = slot_path(path, self.analysis) {
@@ -380,8 +362,7 @@ impl Reader<'_> {
         effects: &mut Effects,
         depth: usize,
     ) {
-        let features = features
-            .filter(|facts| self.analysis.workspace.bins.get(&slot.bin) == Some(&facts.package));
+        let features = features.filter(|facts| self.analysis.workspace.bins.get(&slot.bin) == Some(&facts.package));
         if !effects
             .followed
             .insert((slot.clone(), words.to_vec(), features.cloned()))
@@ -421,12 +402,7 @@ impl Reader<'_> {
         match site {
             Site::BinExe(bin) => {
                 if compiler.test {
-                    run(
-                        place.slot(bin),
-                        Via::Exec,
-                        compiler.features.as_ref(),
-                        effects,
-                    );
+                    run(place.slot(bin), Via::Exec, compiler.features.as_ref(), effects);
                 }
             }
             Site::Beside { bin, deps } => {
@@ -447,10 +423,7 @@ impl Reader<'_> {
                     SiteFolder::Inherited => {
                         let profile = if cargo.release { "release" } else { "debug" };
                         self.inherited_folder(env, profile)
-                            .map(|folder| Place {
-                                folder,
-                                under: false,
-                            })
+                            .map(|folder| Place { folder, under: false })
                             .into_iter()
                             .collect()
                     }

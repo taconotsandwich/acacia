@@ -32,15 +32,8 @@ pub struct TestContext {
 }
 
 impl TestContext {
-    pub fn ui_element(
-        &self,
-        canvas: impl Into<String>,
-        authored_id: impl Into<String>,
-    ) -> super::TestUiElement {
-        super::TestUiElement::new(
-            crate::UiTestTarget::fixture(canvas, authored_id),
-            self.commands.clone(),
-        )
+    pub fn ui_element(&self, canvas: impl Into<String>, authored_id: impl Into<String>) -> super::TestUiElement {
+        super::TestUiElement::new(crate::UiTestTarget::fixture(canvas, authored_id), self.commands.clone())
     }
 
     pub fn ui_window(&self, window: impl Into<crate::TestWindow>) -> super::TestUiWindow {
@@ -67,17 +60,11 @@ impl TestContext {
         self.phase
     }
 
-    pub fn editor_route(
-        &self,
-        api: &str,
-        arguments: serde_json::Value,
-    ) -> Result<serde_json::Value, TestFailure> {
-        let host = self.editor_host.as_ref().ok_or_else(|| {
-            TestFailure::new(
-                FailureKind::Capability,
-                "editor routes require an Editor test host",
-            )
-        })?;
+    pub fn editor_route(&self, api: &str, arguments: serde_json::Value) -> Result<serde_json::Value, TestFailure> {
+        let host = self
+            .editor_host
+            .as_ref()
+            .ok_or_else(|| TestFailure::new(FailureKind::Capability, "editor routes require an Editor test host"))?;
         host(api, arguments)
     }
     pub fn watch_events<E: acacia_ecs::Event + Clone>(
@@ -108,17 +95,9 @@ impl TestContext {
     pub fn fixed_tick(&self) -> u64 {
         self.fixed_tick
     }
-    pub fn observe<T: Serialize>(
-        &mut self,
-        name: impl Into<String>,
-        value: T,
-    ) -> Result<(), TestFailure> {
-        let value = serde_json::to_value(value).map_err(|error| {
-            TestFailure::new(
-                FailureKind::Script,
-                format!("cannot serialize observation: {error}"),
-            )
-        })?;
+    pub fn observe<T: Serialize>(&mut self, name: impl Into<String>, value: T) -> Result<(), TestFailure> {
+        let value = serde_json::to_value(value)
+            .map_err(|error| TestFailure::new(FailureKind::Script, format!("cannot serialize observation: {error}")))?;
         self.commands.push(TestCommand::Observe {
             name: name.into(),
             value,
@@ -142,10 +121,7 @@ impl TestContext {
     ) -> Result<(), TestFailure> {
         tolerance.validate().map_err(TestFailure::assertion)?;
         let value = serde_json::to_value(value).map_err(|error| {
-            TestFailure::new(
-                FailureKind::Script,
-                format!("cannot serialize selected state: {error}"),
-            )
+            TestFailure::new(FailureKind::Script, format!("cannot serialize selected state: {error}"))
         })?;
         let caller = std::panic::Location::caller();
         self.commands.push(TestCommand::MatchSnapshot {

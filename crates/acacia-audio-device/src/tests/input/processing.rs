@@ -5,9 +5,9 @@ use acacia_audio_io::AudioInput;
 use acacia_audio_mixer::input::AudioInputProcessingOptionsInternal as _;
 use acacia_audio_mixer::input::AudioInputProcessingVerificationInternal;
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingCapabilities,
-    input::processing::AudioInputProcessingMode, input::processing::AudioInputProcessingOptions,
-    input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions,
+    input::processing::AudioInputProcessingCapabilities, input::processing::AudioInputProcessingMode,
+    input::processing::AudioInputProcessingOptions, input::processing::AudioInputProcessingStatus,
+    input::types::AudioInputOptions,
 };
 
 #[test]
@@ -30,9 +30,7 @@ fn shared_echo_processing_preserves_hard_requirements_across_captures() {
 #[test]
 fn required_processing_needs_both_a_control_and_confirmation() {
     use AudioInputProcessingMode::{Disabled, Preferred, RequireDisabled, Required};
-    use acacia_audio_mixer::input::processing::AudioInputProcessingState::{
-        Disabled as Off, Enabled, Unknown,
-    };
+    use acacia_audio_mixer::input::processing::AudioInputProcessingState::{Disabled as Off, Enabled, Unknown};
     let available = AudioInputProcessingCapabilities {
         echo_cancellation: true,
         noise_suppression: true,

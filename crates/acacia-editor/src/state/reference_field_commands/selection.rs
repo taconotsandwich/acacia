@@ -9,30 +9,18 @@ impl EditorState {
         type_id: Option<u64>,
     ) -> Result<(), EditorStateError> {
         let selected_value = type_id.unwrap_or(0).to_string();
-        let segments = parse_field_path(field).ok_or_else(|| {
-            owner.invalid(
-                field,
-                &selected_value,
-                "malformed serialized-reference field path",
-            )
-        })?;
+        let segments = parse_field_path(field)
+            .ok_or_else(|| owner.invalid(field, &selected_value, "malformed serialized-reference field path"))?;
         let descriptor_root_type = self.reference_root_type(owner, field, &segments)?;
         let descriptor_contract = match resolve_leaf_type(&descriptor_root_type, &segments[1..]) {
             Some(FieldType::Reference { contract }) => contract,
             _ => {
-                return Err(owner.invalid(
-                    field,
-                    "",
-                    "field path does not resolve to a serialized-reference role",
-                ));
+                return Err(owner.invalid(field, "", "field path does not resolve to a serialized-reference role"));
             }
         };
         let meta = self.expansion.get(node_id).cloned();
         let mut current_node = if meta.is_some() {
-            self.expanded_nodes
-                .iter()
-                .find(|node| node.id == node_id)
-                .cloned()
+            self.expanded_nodes.iter().find(|node| node.id == node_id).cloned()
         } else {
             self.nodes.iter().find(|node| node.id == node_id).cloned()
         }
@@ -47,9 +35,7 @@ impl EditorState {
                 owner.invalid(
                     field,
                     &selected_value,
-                    format!(
-                        "field-map metadata has no serialized owner layout for type ID {owner_type_id}"
-                    ),
+                    format!("field-map metadata has no serialized owner layout for type ID {owner_type_id}"),
                 )
             })?;
         let schema = self.reference_schema.clone().ok_or_else(|| {
@@ -60,13 +46,8 @@ impl EditorState {
             )
         })?;
         let current_table = owner_table(&current_node, owner)?;
-        let payload = encode_owner_payload(&layout, current_table).map_err(|message| {
-            owner.invalid(
-                field,
-                &selected_value,
-                format!("invalid owner payload: {message}"),
-            )
-        })?;
+        let payload = encode_owner_payload(&layout, current_table)
+            .map_err(|message| owner.invalid(field, &selected_value, format!("invalid owner payload: {message}")))?;
         let roles = schema
             .owner_payload_reference_roles(SerializedTypeOwnerKind::Script, owner_type_id, &payload)
             .map_err(|error| owner.invalid(field, &selected_value, error.to_string()))?;
@@ -123,8 +104,7 @@ impl EditorState {
             swept.refresh_inspector_fields();
             return match meta {
                 None => self.commit_plain_reference_edit(node_id, owner, field, swept),
-                Some(meta) => self
-                    .commit_instance_reference_edit(owner, field, swept, &meta, &segments, "Clean"),
+                Some(meta) => self.commit_instance_reference_edit(owner, field, swept, &meta, &segments, "Clean"),
             };
         }
 
@@ -163,20 +143,15 @@ impl EditorState {
                 let reserved = meta.as_ref().map(|meta| &meta.source_baseline_refs);
                 let rid = lowest_unused_rid(&next_node.refs, reserved)
                     .map_err(|message| owner.invalid(field, &selected_value, message))?;
-                let entry = SerializedReferenceEntry::new(
-                    type_id,
-                    defaults.fixed.clone(),
-                    defaults.dynamic.clone(),
-                )
-                .map_err(|message| owner.invalid(field, &selected_value, message))?;
+                let entry = SerializedReferenceEntry::new(type_id, defaults.fixed.clone(), defaults.dynamic.clone())
+                    .map_err(|message| owner.invalid(field, &selected_value, message))?;
                 next_node
                     .refs
                     .insert(rid, entry)
                     .map_err(|message| owner.invalid(field, &selected_value, message))?;
                 ReferenceRoleReplacement::Reference {
-                    id: ReferenceId::new(rid).map_err(|error| {
-                        owner.invalid(field, &selected_value, error.to_string())
-                    })?,
+                    id: ReferenceId::new(rid)
+                        .map_err(|error| owner.invalid(field, &selected_value, error.to_string()))?,
                     concrete_type_id: type_id,
                 }
             }
@@ -213,9 +188,7 @@ impl EditorState {
 
         match meta {
             None => self.commit_plain_reference_edit(node_id, owner, field, next_node),
-            Some(meta) => self.commit_instance_reference_edit(
-                owner, field, next_node, &meta, &segments, "Override",
-            ),
+            Some(meta) => self.commit_instance_reference_edit(owner, field, next_node, &meta, &segments, "Override"),
         }
     }
 }

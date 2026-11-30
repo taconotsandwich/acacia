@@ -55,12 +55,7 @@ pub trait DescriptorFieldGroup {
 /// Read one key of a group, falling back to the value that key takes when the
 /// authored table omits it. The per-key shape every hand-written fan-out
 /// decoder repeats.
-pub fn group_key<T: DescriptorField>(
-    component: &str,
-    key: &str,
-    table: &Table,
-    default: T,
-) -> Result<T, NodeError> {
+pub fn group_key<T: DescriptorField>(component: &str, key: &str, table: &Table, default: T) -> Result<T, NodeError> {
     match table.get(key) {
         Some(value) => T::decode_field(component, key, value),
         None => Ok(default),
@@ -73,11 +68,7 @@ pub fn group_key<T: DescriptorField>(
 /// A group spells its per-key defaults once, in its decoder, so the table a
 /// freshly added component starts from cannot drift from the value a node file
 /// carrying none of those keys loads as.
-pub fn encode_group_default<G: DescriptorFieldGroup>(
-    component: &str,
-    field: &str,
-    table: &mut Table,
-) {
+pub fn encode_group_default<G: DescriptorFieldGroup>(component: &str, field: &str, table: &mut Table) {
     // Guaranteed by the trait: every key of a group falls back to its own
     // default, so an empty table is always decodable.
     let value = G::decode_group(component, field, &Table::new())

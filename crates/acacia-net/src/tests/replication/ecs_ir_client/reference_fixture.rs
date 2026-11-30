@@ -54,10 +54,7 @@ impl ReferenceFixture {
             },
         };
         let metadata = seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
-            script_types: vec![
-                script_entry(REFERENCE_SCRIPT_A),
-                script_entry(REFERENCE_SCRIPT_B),
-            ],
+            script_types: vec![script_entry(REFERENCE_SCRIPT_A), script_entry(REFERENCE_SCRIPT_B)],
             reference_types: vec![reference],
             reference_contracts: vec![ReferenceContract {
                 declared_type: "Game.SharedReference".to_owned(),
@@ -88,10 +85,7 @@ impl ReferenceFixture {
         let field_map = FieldMapResource::from_metadata(metadata);
         let reference_schema = field_map.reference_schema();
         let mut types = ScriptTypeMap::new();
-        for (entry, name) in [
-            (&entries[0], "Game.ReferenceA"),
-            (&entries[1], "Game.ReferenceB"),
-        ] {
+        for (entry, name) in [(&entries[0], "Game.ReferenceA"), (&entries[1], "Game.ReferenceB")] {
             types.register(
                 ScriptTypeId(entry.type_id),
                 name.to_owned(),
@@ -137,14 +131,11 @@ impl ReferenceFixture {
                 )
                 .unwrap(),
             ];
-            let detached = detach_script_reference_fields(
-                schema,
-                &fields,
-                &self.reference_schema,
-                &self.source,
-                |_| NetworkReferenceId::new(700),
-            )
-            .unwrap();
+            let detached =
+                detach_script_reference_fields(schema, &fields, &self.reference_schema, &self.source, |_| {
+                    NetworkReferenceId::new(700)
+                })
+                .unwrap();
             let snapshot = extract_script_snapshot(
                 &self.catalog,
                 self.network_id,
@@ -159,11 +150,7 @@ impl ReferenceFixture {
         let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
             Default::default(),
-            if spawn {
-                vec![self.network_id]
-            } else {
-                Vec::new()
-            },
+            if spawn { vec![self.network_id] } else { Vec::new() },
             Vec::new(),
             Vec::new(),
             snapshots,
@@ -196,12 +183,7 @@ impl ReferenceFixture {
         self.world.add_component(entity, pending);
         self.world
             .resource_mut::<NetworkEntityMappings>()
-            .insert(
-                self.peer,
-                self.network_id,
-                entity,
-                InboundEntityDomain::Components,
-            )
+            .insert(self.peer, self.network_id, entity, InboundEntityDomain::Components)
             .unwrap();
         (entity, local_id)
     }
@@ -228,11 +210,7 @@ impl ReferenceFixture {
             .unwrap()
             .try_install_gc_handle(local_id, GCHandle(0xbeef))
             .unwrap();
-        let slot = ScriptSlot::new(
-            GCHandle(0xcafe),
-            super::entity_bits(entity),
-            CallbackMask::NONE,
-        );
+        let slot = ScriptSlot::new(GCHandle(0xcafe), super::entity_bits(entity), CallbackMask::NONE);
         self.world
             .resource_mut::<ManagedScriptStore>()
             .adopt_neutralized(entity, ScriptTypeId(REFERENCE_SCRIPT_A), slot, 8)

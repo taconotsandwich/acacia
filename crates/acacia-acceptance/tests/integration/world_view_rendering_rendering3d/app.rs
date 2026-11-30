@@ -1,9 +1,7 @@
 use acacia_gpu::GpuDevice;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::RenderPipeline;
-use acacia_rendering_editor::viewport_world::app::{
-    build_editor_viewport_app, build_editor_viewport_app_with_gpu,
-};
+use acacia_rendering_editor::viewport_world::app::{build_editor_viewport_app, build_editor_viewport_app_with_gpu};
 
 #[test]
 fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
@@ -22,8 +20,7 @@ fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
         }],
     };
 
-    apply_authored_pipeline(&mut app.world, &config)
-        .expect("authored bloom merges into the editor pipeline");
+    apply_authored_pipeline(&mut app.world, &config).expect("authored bloom merges into the editor pipeline");
 
     let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();

@@ -3,9 +3,7 @@ use crate::clock::beat_clock::{BeatClock, BeatClockInternal};
 pub mod tracker;
 pub use tracker::BeatTracker;
 
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "type", content = "multiple", rename_all = "snake_case")]
 pub enum Quantization {
     Immediate,
@@ -64,9 +62,9 @@ pub enum BeatNotice {
 impl BeatNotice {
     pub fn dsp_sample(&self) -> u64 {
         match self {
-            Self::Beat { dsp_sample, .. }
-            | Self::Bar { dsp_sample, .. }
-            | Self::Subdivision { dsp_sample, .. } => *dsp_sample,
+            Self::Beat { dsp_sample, .. } | Self::Bar { dsp_sample, .. } | Self::Subdivision { dsp_sample, .. } => {
+                *dsp_sample
+            }
         }
     }
 }
@@ -82,11 +80,7 @@ impl BeatClock {
             .map_or(current_sample, |(_, sample)| sample)
     }
 
-    pub(super) fn quantized_position(
-        &self,
-        quantization: Quantization,
-        current_sample: u64,
-    ) -> Option<(f64, u64)> {
+    pub(super) fn quantized_position(&self, quantization: Quantization, current_sample: u64) -> Option<(f64, u64)> {
         let (numerator, denominator) = self.grid_ratio(quantization)?;
         let numerator = f64::from(numerator);
         let denominator = f64::from(denominator);

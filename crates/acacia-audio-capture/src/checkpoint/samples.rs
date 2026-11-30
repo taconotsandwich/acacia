@@ -26,29 +26,21 @@ pub(crate) struct Samples {
 }
 
 impl Samples {
-    pub(super) fn new(
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Self, acacia_audio_core::AudioError> {
+    pub(super) fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Self, acacia_audio_core::AudioError> {
         Ok(Self {
-            captured: CapturedQueue::new(
-                acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES * 3,
-                memory,
-            )?,
+            captured: CapturedQueue::new(acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES * 3, memory)?,
         })
     }
 
     pub(super) fn bytes(mixer: &MixerEngine) -> Option<usize> {
         mixer.checkpoint_voices().try_fold(0usize, |bytes, voice| {
             let retained = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
-                graph
-                    .recording_renderers()
-                    .try_fold(0usize, |bytes, renderer| {
-                        bytes.checked_add(renderer.recording_assets().sample_bytes()?)
-                    })?
+                graph.recording_renderers().try_fold(0usize, |bytes, renderer| {
+                    bytes.checked_add(renderer.recording_assets().sample_bytes()?)
+                })?
             } else if let VoiceSampleSource::Midi(sampler) = &voice.sample_source {
                 let current = sampler.capture_bank();
-                let replacement =
-                    midi_replacement(voice).filter(|bank| !current.shares_storage(bank));
+                let replacement = midi_replacement(voice).filter(|bank| !current.shares_storage(bank));
                 let bytes = current
                     .decoded_bytes()
                     .checked_add(replacement.map_or(0, |bank| bank.decoded_bytes()))?;
@@ -73,9 +65,9 @@ impl Samples {
         let data = if let VoiceSampleSource::Graph(graph) = &voice.sample_source {
             Data::Graph {
                 current: Arc::clone(graph.recording_renderer().recording_assets()),
-                replacement: graph.recording_replacement().map(|replacement| {
-                    Arc::clone(replacement.recording_renderer().recording_assets())
-                }),
+                replacement: graph
+                    .recording_replacement()
+                    .map(|replacement| Arc::clone(replacement.recording_renderer().recording_assets())),
             }
         } else if let VoiceSampleSource::Midi(sampler) = &voice.sample_source {
             Data::Midi {
@@ -107,13 +99,7 @@ impl Samples {
                 return false;
             }
             match (&mut saved.playback.source, data) {
-                (
-                    RecordedSource::Midi { sampler },
-                    Data::Midi {
-                        current,
-                        replacement,
-                    },
-                ) => {
+                (RecordedSource::Midi { sampler }, Data::Midi { current, replacement }) => {
                     if !sampler.restore_pcm(current) {
                         return false;
                     }
@@ -130,8 +116,7 @@ impl Samples {
                     }
                 }
                 (
-                    RecordedSource::Buffer { samples, .. }
-                    | RecordedSource::Granular { samples, .. },
+                    RecordedSource::Buffer { samples, .. } | RecordedSource::Granular { samples, .. },
                     Data::Pcm(data),
                 ) if samples.is_empty() => *samples = data.to_vec(),
                 (
@@ -169,10 +154,7 @@ fn midi_replacement(voice: &ActiveVoice) -> Option<&acacia_audio_midi::MidiSampl
     }
 }
 
-fn restore_graph(
-    graph: &mut crate::RecordedGraph,
-    assets: &acacia_audio_source_graph::runtime::GraphAssets,
-) -> bool {
+fn restore_graph(graph: &mut crate::RecordedGraph, assets: &acacia_audio_source_graph::runtime::GraphAssets) -> bool {
     use crate::{RecordedGraphAsset, RecordedGraphClipSource};
     use acacia_audio_core::AudioClipData;
     if graph.clips.len() != assets.clips_len() {
@@ -183,9 +165,7 @@ fn restore_graph(
             return false;
         };
         match (&mut clip.data, &asset.data) {
-            (RecordedGraphAsset::Buffer { samples }, AudioClipData::Buffer(data))
-                if samples.is_empty() =>
-            {
+            (RecordedGraphAsset::Buffer { samples }, AudioClipData::Buffer(data)) if samples.is_empty() => {
                 *samples = data.to_vec()
             }
             (RecordedGraphAsset::Streaming { .. }, AudioClipData::Streaming { .. }) => {}

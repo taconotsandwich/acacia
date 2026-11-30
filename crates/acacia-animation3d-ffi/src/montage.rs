@@ -1,8 +1,6 @@
 use std::sync::Arc;
 
-use acacia_animation3d::montage::{
-    Montage, MontagePlayOptions, MontageSectionError, SlotReplacement,
-};
+use acacia_animation3d::montage::{Montage, MontagePlayOptions, MontageSectionError, SlotReplacement};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -201,9 +199,7 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
             Some(Err(MontageSectionError::NotActive)) => {
                 invalid_argument("playback is not the active montage of any slot")
             }
-            Some(Err(MontageSectionError::UnknownSection)) => {
-                invalid_argument("montage has no such section")
-            }
+            Some(Err(MontageSectionError::UnknownSection)) => invalid_argument("montage has no such section"),
             None => {
                 set_last_error("entity has no Animator3D");
                 StatusCode::ComponentNotFound
@@ -227,9 +223,7 @@ pub(crate) fn jump_to_section(
     section: &str,
 ) -> Option<Result<(), MontageSectionError>> {
     type Animator = acacia_animation3d::components::Animator3D;
-    let montage_id = world
-        .get_component::<Animator>(entity)?
-        .active_montage_id(handle);
+    let montage_id = world.get_component::<Animator>(entity)?.active_montage_id(handle);
     let montage = montage_id.and_then(|id| {
         world
             .get_resource::<acacia_loader::AssetServer>()?

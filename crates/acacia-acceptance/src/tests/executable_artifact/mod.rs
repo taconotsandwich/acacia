@@ -92,10 +92,7 @@ fn capture_rejects_relative_wrong_name_directory_and_non_executable_inputs() {
         permissions.set_mode(0o644);
         fs::set_permissions(&non_executable.path, permissions).unwrap();
         assert!(matches!(
-            RequiredExecutableArtifact::capture(
-                ExecutableRole::EditorUiDriver,
-                non_executable.path.clone()
-            ),
+            RequiredExecutableArtifact::capture(ExecutableRole::EditorUiDriver, non_executable.path.clone()),
             Err(ExecutableArtifactError::NotExecutable { .. })
         ));
     }
@@ -104,9 +101,7 @@ fn capture_rejects_relative_wrong_name_directory_and_non_executable_inputs() {
 #[test]
 fn validation_detects_replaced_executable_bytes() {
     let fixture = TempExecutable::new(ExecutableRole::ImportWorker, b"first binary");
-    let artifact =
-        RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, fixture.path.clone())
-            .unwrap();
+    let artifact = RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, fixture.path.clone()).unwrap();
     fs::write(&fixture.path, b"second binary").unwrap();
     assert!(matches!(
         artifact.validate_unchanged(),
@@ -117,9 +112,7 @@ fn validation_detects_replaced_executable_bytes() {
 #[test]
 fn validation_detects_identical_bytes_at_a_replaced_file_identity() {
     let fixture = TempExecutable::new(ExecutableRole::ImportWorker, b"same binary");
-    let artifact =
-        RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, fixture.path.clone())
-            .unwrap();
+    let artifact = RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, fixture.path.clone()).unwrap();
     let displaced = fixture.root.join("displaced-worker");
     fs::rename(&fixture.path, &displaced).unwrap();
     fs::write(&fixture.path, b"same binary").unwrap();
@@ -142,9 +135,7 @@ fn validation_detects_executable_permission_mutation() {
     use std::os::unix::fs::PermissionsExt as _;
 
     let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"permission-bound binary");
-    let artifact =
-        RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, fixture.path.clone())
-            .unwrap();
+    let artifact = RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, fixture.path.clone()).unwrap();
     fs::set_permissions(&fixture.path, fs::Permissions::from_mode(0o700)).unwrap();
 
     assert!(matches!(
@@ -180,9 +171,7 @@ fn capture_rejects_a_sparse_executable_over_the_hard_limit() {
 #[test]
 fn hosted_copy_binds_retained_bytes_and_detects_mutation() {
     let fixture = TempExecutable::new(ExecutableRole::ImportWorker, b"retained worker");
-    let retained =
-        RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, fixture.path.clone())
-            .unwrap();
+    let retained = RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, fixture.path.clone()).unwrap();
     let host = fixture.root.join("host");
     fs::create_dir(&host).unwrap();
     let hosted = retained.copy_into(&host).unwrap();
@@ -198,16 +187,10 @@ fn hosted_copy_binds_retained_bytes_and_detects_mutation() {
 #[test]
 fn hosted_copy_refuses_a_preexisting_destination() {
     let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"retained cli");
-    let retained =
-        RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, fixture.path.clone())
-            .unwrap();
+    let retained = RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, fixture.path.clone()).unwrap();
     let host = fixture.root.join("host");
     fs::create_dir(&host).unwrap();
-    fs::write(
-        host.join(ExecutableRole::AcaciaCli.file_name()),
-        b"existing",
-    )
-    .unwrap();
+    fs::write(host.join(ExecutableRole::AcaciaCli.file_name()), b"existing").unwrap();
 
     assert!(matches!(
         retained.copy_into(&host),
@@ -228,9 +211,7 @@ fn hosted_copy_refuses_a_preexisting_dangling_symlink_destination() {
     use std::os::unix::fs::symlink;
 
     let fixture = TempExecutable::new(ExecutableRole::EditorUiDriver, b"retained driver");
-    let retained =
-        RequiredExecutableArtifact::capture(ExecutableRole::EditorUiDriver, fixture.path.clone())
-            .unwrap();
+    let retained = RequiredExecutableArtifact::capture(ExecutableRole::EditorUiDriver, fixture.path.clone()).unwrap();
     let host = fixture.root.join("host");
     fs::create_dir(&host).unwrap();
     let destination = host.join(ExecutableRole::EditorUiDriver.file_name());
@@ -243,12 +224,7 @@ fn hosted_copy_refuses_a_preexisting_dangling_symlink_destination() {
             ..
         })
     ));
-    assert!(
-        fs::symlink_metadata(destination)
-            .unwrap()
-            .file_type()
-            .is_symlink()
-    );
+    assert!(fs::symlink_metadata(destination).unwrap().file_type().is_symlink());
 }
 
 #[cfg(unix)]
@@ -257,9 +233,7 @@ fn hosted_copy_rejects_a_symlinked_host_directory_before_escape() {
     use std::os::unix::fs::symlink;
 
     let fixture = TempExecutable::new(ExecutableRole::ImportWorker, b"retained worker");
-    let retained =
-        RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, fixture.path.clone())
-            .unwrap();
+    let retained = RequiredExecutableArtifact::capture(ExecutableRole::ImportWorker, fixture.path.clone()).unwrap();
     let real_host = fixture.root.join("real-host");
     let linked_host = fixture.root.join("linked-host");
     fs::create_dir(&real_host).unwrap();
@@ -272,19 +246,13 @@ fn hosted_copy_rejects_a_symlinked_host_directory_before_escape() {
             ..
         })
     ));
-    assert!(
-        !real_host
-            .join(ExecutableRole::ImportWorker.file_name())
-            .exists()
-    );
+    assert!(!real_host.join(ExecutableRole::ImportWorker.file_name()).exists());
 }
 
 #[test]
 fn hosted_copy_requires_an_absolute_canonical_directory() {
     let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"retained cli");
-    let retained =
-        RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, fixture.path.clone())
-            .unwrap();
+    let retained = RequiredExecutableArtifact::capture(ExecutableRole::AcaciaCli, fixture.path.clone()).unwrap();
     assert!(matches!(
         retained.copy_into(Path::new("relative-host")),
         Err(ExecutableArtifactError::HostIsolation {
@@ -329,11 +297,7 @@ fn hosted_copy_uses_retained_directory_after_host_path_replacement() {
     drop(pending);
 
     assert_eq!(fs::read(&destination).unwrap(), b"replacement sentinel");
-    assert!(
-        !displaced_host
-            .join(ExecutableRole::ImportWorker.file_name())
-            .exists()
-    );
+    assert!(!displaced_host.join(ExecutableRole::ImportWorker.file_name()).exists());
 }
 
 #[cfg(unix)]
@@ -379,14 +343,13 @@ fn unset_roles_read_the_checkout_fixture_and_configured_roles_win() {
         .unwrap();
     let unset = ExecutableLocations::read(|_| None);
     for role in ExecutableRole::ALL {
-        let expected = locations::repository_fixture_directory(role)
-            .map(|directory| root.join(directory).join(role.file_name()));
+        let expected =
+            locations::repository_fixture_directory(role).map(|directory| root.join(directory).join(role.file_name()));
         assert_eq!(unset.path(role), expected.as_deref(), "{role:?}");
     }
 
     let configured = ExecutableLocations::read(|name| {
-        (name == ExecutableRole::AcaciaCli.environment_variable())
-            .then(|| "/configured/acacia".into())
+        (name == ExecutableRole::AcaciaCli.environment_variable()).then(|| "/configured/acacia".into())
     });
     assert_eq!(
         configured.path(ExecutableRole::AcaciaCli),
@@ -397,8 +360,7 @@ fn unset_roles_read_the_checkout_fixture_and_configured_roles_win() {
 #[test]
 fn checkout_fixtures_are_where_the_recipes_point_each_role() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/fixture-env.json");
-    let bindings: serde_json::Value =
-        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    let bindings: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     let mut seen = std::collections::BTreeSet::new();
     for (fixture_name, bindings) in bindings.as_object().expect("fixture binding groups") {
         for (variable, value) in bindings.as_object().expect("fixture environment bindings") {
@@ -415,11 +377,7 @@ fn checkout_fixtures_are_where_the_recipes_point_each_role() {
             let filename = role.file_name();
             let filename = filename.strip_suffix(std::env::consts::EXE_SUFFIX).unwrap();
             let expected = format!("{fixture}/{filename}");
-            assert_eq!(
-                value.as_str(),
-                Some(expected.as_str()),
-                "{fixture_name}: {variable}"
-            );
+            assert_eq!(value.as_str(), Some(expected.as_str()), "{fixture_name}: {variable}");
             assert!(
                 seen.insert(role.environment_variable()),
                 "duplicate shared binding for {variable}"

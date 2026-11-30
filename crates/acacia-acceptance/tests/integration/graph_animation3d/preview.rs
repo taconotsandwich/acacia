@@ -25,8 +25,7 @@ pub(super) fn view(thread: &SessionThread) -> PoseGraphPreviewView {
 /// skeleton it was imported for, so both have to come from one source.
 fn write_two_clip_rig(directory: &std::path::Path) -> std::path::PathBuf {
     let path = rig::write_rig(directory, "rig", 1.0);
-    let mut gltf: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let mut gltf: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let span: Vec<u8> = [0.0f32, 5.0, 0.0, 0.0, 6.0, 0.0]
         .iter()
         .flat_map(|value| value.to_le_bytes())
@@ -75,11 +74,7 @@ pub(super) fn advance(app: &mut App, thread: &SessionThread, seconds: f32) {
 }
 
 fn press(app: &mut App, entity: acacia_core::Entity, row: &str, button: &str) {
-    let at = center(
-        app,
-        entity,
-        item(app, entity, "pose-preview-states", row, button),
-    );
+    let at = center(app, entity, item(app, entity, "pose-preview-states", row, button));
     click_at(app, at);
 }
 
@@ -102,10 +97,7 @@ pub(super) fn clip_node(thread: &SessionThread, clip: AssetId, y: f32) -> GraphN
     let id = thread
         .handle()
         .with_session(move |session| {
-            let (result, outcome) =
-                session
-                    .graphs_mut()
-                    .create_graph_node(Keys::NODE_PLAY_CLIP, -900.0, y);
+            let (result, outcome) = session.graphs_mut().create_graph_node(Keys::NODE_PLAY_CLIP, -900.0, y);
             assert!(result.is_success(), "{}", result.message);
             let id = outcome
                 .unwrap()
@@ -130,10 +122,7 @@ pub(super) fn clip_node(thread: &SessionThread, clip: AssetId, y: f32) -> GraphN
 
 /// The two-clip rig imported into the project, its skeleton set on the graph, and
 /// its near and far clips.
-pub(super) fn import_two_clip_rig(
-    temp: &tempfile::TempDir,
-    thread: &SessionThread,
-) -> (AssetId, AssetId) {
+pub(super) fn import_two_clip_rig(temp: &tempfile::TempDir, thread: &SessionThread) -> (AssetId, AssetId) {
     let assets = temp.path().join("graph").join("assets");
     std::fs::create_dir_all(&assets).unwrap();
     let (skeleton, near, far) = thread
@@ -162,11 +151,10 @@ pub(super) fn import_two_clip_rig(
     thread
         .handle()
         .with_session(move |session| {
-            let (result, _) = session.graphs_mut().set_graph_setting_by_text(
-                Keys::PROPERTY_SKELETON,
-                None,
-                &skeleton.to_string(),
-            );
+            let (result, _) =
+                session
+                    .graphs_mut()
+                    .set_graph_setting_by_text(Keys::PROPERTY_SKELETON, None, &skeleton.to_string());
             assert!(result.is_success(), "{}", result.message);
         })
         .unwrap();
@@ -183,11 +171,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     let channel = created(&mut app, &thread, Keys::NODE_PLAYBACK_CHANNEL);
     let list = property_key(channel.id, Keys::PROPERTY_STATES);
     for _ in 0..2 {
-        let add = center(
-            &app,
-            entity,
-            item(&app, entity, "graph-items", &list, "graph-list-add"),
-        );
+        let add = center(&app, entity, item(&app, entity, "graph-items", &list, "graph-list-add"));
         click_at(&mut app, add);
     }
     let held = match held_value(&thread, channel.id, Keys::PROPERTY_STATES) {
@@ -212,13 +196,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
         center(
             app,
             entity,
-            item(
-                app,
-                entity,
-                "graph-items",
-                &row(index, name),
-                "graph-property-value",
-            ),
+            item(app, entity, "graph-items", &row(index, name), "graph-property-value"),
         )
     };
     for (index, name, tags) in [(0, "near", "calm, slow"), (1, "far", "")] {
@@ -289,11 +267,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
         panic!("{:?}", opened.channels);
     };
     assert_eq!(offered.source_node, Some(channel.id.uuid()));
-    let names: Vec<_> = offered
-        .states
-        .iter()
-        .map(|state| state.name.as_str())
-        .collect();
+    let names: Vec<_> = offered.states.iter().map(|state| state.name.as_str()).collect();
     assert_eq!(names, ["near", "far"]);
     assert_eq!(offered.states[0].tags, ["calm", "slow"]);
     assert_eq!(offered.states[0].source_node, Some(near_node.id.uuid()));
@@ -309,10 +283,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     assert_eq!(playing.channels[0].shown, Some(1), "{}", playing.status);
     assert!(playing.channels[0].can_follow);
     let height = joint_height(&thread);
-    assert!(
-        (5.0..=6.0).contains(&height),
-        "far clip reaches 5 to 6, at {height}"
-    );
+    assert!((5.0..=6.0).contains(&height), "far clip reaches 5 to 6, at {height}");
     assert!(
         row_text(&app, entity, "pose-preview-states", &far_row, "label").contains("(showing)"),
         "the row says which state shows"
@@ -320,19 +291,12 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
 
     // Then waits for the clip to end and follows it.
     press(&mut app, entity, &near_row, "pose-preview-then");
-    assert_eq!(
-        view(&thread).channels[0].shown,
-        Some(1),
-        "it waits for the clip"
-    );
+    assert_eq!(view(&thread).channels[0].shown, Some(1), "it waits for the clip");
     advance(&mut app, &thread, 1.0);
     advance(&mut app, &thread, 0.25);
     assert_eq!(view(&thread).channels[0].shown, Some(0));
     let height = joint_height(&thread);
-    assert!(
-        (1.0..=2.0).contains(&height),
-        "near clip reaches 1 to 2, at {height}"
-    );
+    assert!((1.0..=2.0).contains(&height), "near clip reaches 1 to 2, at {height}");
 
     // Time alone moves a running preview.
     assert!(
@@ -344,10 +308,7 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     );
     let revision = view(&thread).revision;
     wait(&mut app, 0.06);
-    assert!(
-        view(&thread).revision > revision,
-        "the panel's tick evaluates it"
-    );
+    assert!(view(&thread).revision > revision, "the panel's tick evaluates it");
 
     // Reveal goes from what shows to the authored node responsible for it.
     press(&mut app, entity, &far_row, "pose-preview-reveal");
@@ -436,14 +397,9 @@ fn a_long_state_list_scrolls_above_the_toolbar_of_the_shortest_panel() {
         .collect();
     let channel = created(&mut app, &thread, Keys::NODE_PLAYBACK_CHANNEL);
     let list = property_key(channel.id, Keys::PROPERTY_STATES);
-    let add = center(
-        &app,
-        entity,
-        item(&app, entity, "graph-items", &list, "graph-list-add"),
-    );
+    let add = center(&app, entity, item(&app, entity, "graph-items", &list, "graph-list-add"));
     click_at(&mut app, add);
-    let Some(GraphValue::List(mut states)) = held_value(&thread, channel.id, Keys::PROPERTY_STATES)
-    else {
+    let Some(GraphValue::List(mut states)) = held_value(&thread, channel.id, Keys::PROPERTY_STATES) else {
         panic!("a Playback Channel holds a list of states");
     };
     let GraphValue::Map(entry) = states.values[0].clone() else {
@@ -501,17 +457,11 @@ fn a_long_state_list_scrolls_above_the_toolbar_of_the_shortest_panel() {
     assert_eq!(opened.channels[0].states.len(), 6, "{}", opened.status);
     let of = |id: &str| rect(&app, entity, element(&app, entity, id));
     let bottom = |id: &str| of(id)[1] + of(id)[3];
-    assert!(
-        of("animation-panel")[3] <= 184.0,
-        "this is the panel at its shortest"
-    );
+    assert!(of("animation-panel")[3] <= 184.0, "this is the panel at its shortest");
     let panel = bottom("animation-panel");
     assert!(bottom("pose-preview-panel") <= panel);
     assert!(bottom("pose-preview-close") <= panel);
-    assert!(
-        bottom("animation-new") <= panel,
-        "the toolbar stays in the panel"
-    );
+    assert!(bottom("animation-new") <= panel, "the toolbar stays in the panel");
     assert!(
         of("pose-preview-states")[3] > of("pose-preview-panel")[3],
         "the states run past what the preview shows, and scroll"

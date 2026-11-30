@@ -61,16 +61,9 @@ impl RebindOperations {
         self.finished.clear();
     }
 
-    pub fn begin(
-        &mut self,
-        slot: InputBindingSlot,
-        conflicts: super::InputConflictPolicy,
-    ) -> InputRebind {
+    pub fn begin(&mut self, slot: InputBindingSlot, conflicts: super::InputConflictPolicy) -> InputRebind {
         self.finish(RebindStatus::Canceled);
-        self.next_id = self
-            .next_id
-            .checked_add(1)
-            .expect("rebind handles exhausted");
+        self.next_id = self.next_id.checked_add(1).expect("rebind handles exhausted");
         let handle = InputRebind {
             user: slot.user(),
             id: self.next_id,
@@ -93,10 +86,7 @@ impl RebindOperations {
             return;
         }
         if let Some(id) = self.active.take() {
-            let operation = self
-                .records
-                .get_mut(&id)
-                .expect("active rebind record exists");
+            let operation = self.records.get_mut(&id).expect("active rebind record exists");
             operation.status = status.clone();
             self.finished.push(InputRebindFinished {
                 rebind: InputRebind {

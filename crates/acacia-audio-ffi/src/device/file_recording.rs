@@ -41,10 +41,7 @@ fn unknown() -> AudioError {
 }
 
 #[cfg(feature = "wav")]
-fn with_recording<T>(
-    id: u64,
-    operation: impl FnOnce(&AudioFileRecording) -> T,
-) -> Result<T, StatusCode> {
+fn with_recording<T>(id: u64, operation: impl FnOnce(&AudioFileRecording) -> T) -> Result<T, StatusCode> {
     change_recordings(|registry| {
         let recording = registry
             .file_recordings
@@ -123,10 +120,7 @@ pub unsafe extern "C" fn acacia_audio_input_start_file_recording(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_file_recording_get_format(
-    id: u64,
-    out: Out<'_, FfiAudioPcmFormat>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_file_recording_get_format(id: u64, out: Out<'_, FfiAudioPcmFormat>) -> StatusCode {
     #[cfg(feature = "wav")]
     {
         let result = with_recording(id, |recording| {
@@ -153,10 +147,7 @@ pub extern "C" fn acacia_audio_file_recording_get_status(
 ) -> StatusCode {
     #[cfg(feature = "wav")]
     {
-        value::write(
-            out,
-            with_recording(id, |recording| encode(&recording.status())),
-        )
+        value::write(out, with_recording(id, |recording| encode(&recording.status())))
     }
     #[cfg(not(feature = "wav"))]
     {
@@ -169,11 +160,7 @@ pub extern "C" fn acacia_audio_file_recording_get_status(
 /// Non-null `out` holds `capacity` bytes. Returns required UTF-8 bytes or -1.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_file_recording_get_error(
-    id: u64,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_file_recording_get_error(id: u64, out: *mut u8, capacity: i32) -> i32 {
     #[cfg(feature = "wav")]
     {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -213,10 +200,7 @@ pub extern "C" fn acacia_audio_file_recording_stop(id: u64) -> StatusCode {
 /// the handle.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_file_recording_finish(
-    id: u64,
-    out: Out<'_, FfiAudioFileRecordingStatus>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_file_recording_finish(id: u64, out: Out<'_, FfiAudioFileRecordingStatus>) -> StatusCode {
     #[cfg(feature = "wav")]
     {
         // Checked first: a finished recording cannot be finished again to
@@ -254,15 +238,9 @@ pub extern "C" fn acacia_audio_file_recording_finish(
 pub extern "C" fn acacia_audio_file_recording_release(id: u64) -> StatusCode {
     #[cfg(feature = "wav")]
     {
-        change_recordings(|registry| {
-            registry
-                .file_recordings
-                .remove(&id)
-                .ok_or_else(unknown)
-                .map(drop)
-        })
-        .err()
-        .unwrap_or(StatusCode::Ok)
+        change_recordings(|registry| registry.file_recordings.remove(&id).ok_or_else(unknown).map(drop))
+            .err()
+            .unwrap_or(StatusCode::Ok)
     }
     #[cfg(not(feature = "wav"))]
     {

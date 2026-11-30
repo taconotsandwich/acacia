@@ -10,10 +10,7 @@ pub(super) fn step_bundle(
 ) -> Result<PathBuf, CliError> {
     eprintln!("  target: {}", ctx.target.as_str());
 
-    let output_dir = ctx
-        .bundle_dir
-        .clone()
-        .unwrap_or_else(|| ctx.build_dir.join("bundle"));
+    let output_dir = ctx.bundle_dir.clone().unwrap_or_else(|| ctx.build_dir.join("bundle"));
     std::fs::create_dir_all(&output_dir)?;
 
     let product_name = ctx.product_name();
@@ -43,19 +40,10 @@ pub(super) fn step_bundle(
             eprintln!("  bundled macOS .app to {}", output_dir.display());
         }
         TargetPlatform::Windows => {
-            crate::bundle::bundle_windows(
-                &output_dir,
-                &product_name,
-                &executable,
-                ctx.process_deadline,
-                &canceled,
-            )?;
+            crate::bundle::bundle_windows(&output_dir, &product_name, &executable, ctx.process_deadline, &canceled)?;
             eprintln!("  bundled Windows package to {}", output_dir.display());
         }
-        TargetPlatform::Linux
-        | TargetPlatform::SteamOS
-        | TargetPlatform::Fedora
-        | TargetPlatform::Ubuntu => {
+        TargetPlatform::Linux | TargetPlatform::SteamOS | TargetPlatform::Fedora | TargetPlatform::Ubuntu => {
             let strip_annotations = ctx.profile == crate::platform::BuildProfile::Release
                 && acacia_project::cargo_workspace::profile_value(
                     &ctx.project_dir,
@@ -64,8 +52,7 @@ pub(super) fn step_bundle(
                 )
                 .map_err(CliError::Other)?
                 .is_some_and(|value| {
-                    value != toml::Value::String("none".into())
-                        && value != toml::Value::Boolean(false)
+                    value != toml::Value::String("none".into()) && value != toml::Value::Boolean(false)
                 });
             crate::bundle::bundle_linux(
                 &output_dir,
@@ -84,10 +71,7 @@ pub(super) fn step_bundle(
                 &ctx.manifest.bundle,
                 project_tests,
             )?;
-            eprintln!(
-                "  bundled Android Gradle project to {}",
-                output_dir.display()
-            );
+            eprintln!("  bundled Android Gradle project to {}", output_dir.display());
         }
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
             crate::bundle::bundle_ios(

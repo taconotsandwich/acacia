@@ -51,9 +51,7 @@ impl Identity {
     #[cfg(windows)]
     pub(super) fn of(file: &File) -> io::Result<Self> {
         use std::os::windows::io::AsRawHandle;
-        use windows_sys::Win32::Storage::FileSystem::{
-            BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
-        };
+        use windows_sys::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
         let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::uninit();
         // SAFETY: the file owns a live handle and info is writable storage for
         // the API's output. It is read only after the call reports success.

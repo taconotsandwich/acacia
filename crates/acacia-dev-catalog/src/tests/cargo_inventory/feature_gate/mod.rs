@@ -4,14 +4,8 @@ fn parse(source: &str, features: &[&str]) -> Result<Option<FeaturePredicate>, St
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("target.rs");
     std::fs::write(&path, source).unwrap();
-    FeaturePredicate::load(
-        &path,
-        &features
-            .iter()
-            .map(|feature| (*feature).to_owned())
-            .collect(),
-    )
-    .map(|gate| gate.predicate)
+    FeaturePredicate::load(&path, &features.iter().map(|feature| (*feature).to_owned()).collect())
+        .map(|gate| gate.predicate)
 }
 
 /// The gated modules of the root `source`, written beside `files`, and the
@@ -31,10 +25,7 @@ fn load_modules(
     }
     FeaturePredicate::load_module_gates(
         &path,
-        &features
-            .iter()
-            .map(|feature| (*feature).to_owned())
-            .collect(),
+        &features.iter().map(|feature| (*feature).to_owned()).collect(),
         &MacroLibraries::default(),
     )
     .map_err(|error| error.replace(&directory.path().display().to_string(), "<dir>"))
@@ -56,11 +47,7 @@ fn described(test: ModuleTest) -> (String, Option<String>, bool) {
 }
 
 /// The canonical gates of [`gated_modules`].
-fn module_gates(
-    source: &str,
-    files: &[(&str, &str)],
-    features: &[&str],
-) -> Result<BTreeMap<String, String>, String> {
+fn module_gates(source: &str, files: &[(&str, &str)], features: &[&str]) -> Result<BTreeMap<String, String>, String> {
     gated_modules(source, files, features).map(|gates| {
         gates
             .into_iter()
@@ -71,10 +58,7 @@ fn module_gates(
 
 /// The tests of the module `gated` of `source`, each as its name, canonical
 /// nested gate and whether it is ignored.
-fn gated_tests(
-    source: &str,
-    files: &[(&str, &str)],
-) -> Result<Vec<(String, Option<String>, bool)>, String> {
+fn gated_tests(source: &str, files: &[(&str, &str)]) -> Result<Vec<(String, Option<String>, bool)>, String> {
     let mut modules = gated_modules(source, files, &["fbx", "mesh", "obj"])?;
     Ok(modules
         .remove("gated")
@@ -95,10 +79,7 @@ fn feature_predicates_normalize_and_match_inverse_configurations() {
     .unwrap();
     assert_eq!(predicate.canonical(), "all(+physics-2d,-render)");
     assert!(predicate.matches(&BTreeSet::from(["physics-2d".to_owned()])));
-    assert!(!predicate.matches(&BTreeSet::from([
-        "physics-2d".to_owned(),
-        "render".to_owned(),
-    ])));
+    assert!(!predicate.matches(&BTreeSet::from(["physics-2d".to_owned(), "render".to_owned(),])));
 }
 
 #[test]
@@ -182,12 +163,9 @@ fn cfg_attr_that_can_introduce_a_cfg_gate_fails_closed() {
     .unwrap_err();
     assert!(error.contains("introduces `cfg` is not modeled"), "{error}");
     assert!(
-        parse(
-            "#![cfg_attr(feature = \"dynamic\", allow(dead_code))]",
-            &["dynamic"],
-        )
-        .unwrap()
-        .is_none()
+        parse("#![cfg_attr(feature = \"dynamic\", allow(dead_code))]", &["dynamic"],)
+            .unwrap()
+            .is_none()
     );
 }
 
@@ -303,10 +281,7 @@ fn module_gates_reject_an_inner_cfg_in_the_module_file_rustc_reads() {
             "parse Cargo target source <dir>/flat.rs: module `flat` inner `cfg_attr` that introduces `cfg` is not modeled",
         ),
     ] {
-        assert_eq!(
-            module_gates(source, files, &["dynamic", "mesh"]).unwrap_err(),
-            expected
-        );
+        assert_eq!(module_gates(source, files, &["dynamic", "mesh"]).unwrap_err(), expected);
     }
 }
 
@@ -446,10 +421,7 @@ include!("parts/more.rs");
                 "#[test]\nfn spliced() {}\nmod sub;\n#[cfg(feature = \"obj\")]\nmod both {}\n",
             ),
             ("parts/sub.rs", "#[test]\nfn in_sub() {}\n"),
-            (
-                "parts/more.rs",
-                "mod open {\n    #[test]\n    fn case() {}\n}\n",
-            ),
+            ("parts/more.rs", "mod open {\n    #[test]\n    fn case() {}\n}\n"),
         ],
         &["fbx", "mesh", "obj"],
     )
@@ -460,10 +432,7 @@ include!("parts/more.rs");
         .collect::<Vec<_>>();
     assert_eq!(
         gates,
-        [
-            ("both", "all(+mesh,+obj)".to_owned()),
-            ("sub", "+mesh".to_owned())
-        ]
+        [("both", "all(+mesh,+obj)".to_owned()), ("sub", "+mesh".to_owned())]
     );
     assert_eq!(
         gated["sub"]
@@ -481,10 +450,7 @@ include!("parts/more.rs");
         ("open::case", None, false),
     ]
     .map(|(name, gate, ignored)| (name.to_owned(), gate.map(str::to_owned), ignored));
-    assert_eq!(
-        ungated.into_iter().map(described).collect::<Vec<_>>(),
-        expected
-    );
+    assert_eq!(ungated.into_iter().map(described).collect::<Vec<_>>(), expected);
 }
 
 #[test]
@@ -526,11 +492,7 @@ fn root_items_reject_what_the_walk_cannot_name() {
             "Cargo target source <dir>/target.rs module `spliced` references undeclared package features [\"missing\"]",
         ),
     ] {
-        assert_eq!(
-            load_modules(source, files, &["obj"]).unwrap_err(),
-            expected,
-            "{source}"
-        );
+        assert_eq!(load_modules(source, files, &["obj"]).unwrap_err(), expected, "{source}");
     }
 }
 

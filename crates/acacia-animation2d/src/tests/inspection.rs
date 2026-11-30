@@ -18,16 +18,12 @@ const DT: f32 = 0.125;
 fn clip(repeat_count: u32) -> Handle<SpriteAnimationClip> {
     let handle = Handle::<SpriteAnimationClip>::new(AssetId::new());
     assert!(handle.set_loading());
-    assert!(
-        handle.set_loaded(SpriteAnimationClip {
-            frames: (0..2)
-                .map(|_| Handle::<Sprite>::new(AssetId::new()))
-                .collect(),
-            frame_offsets: vec![0.0, 0.25, 0.5],
-            repeat_count,
-            direction: PlaybackDirection::Forward,
-        })
-    );
+    assert!(handle.set_loaded(SpriteAnimationClip {
+        frames: (0..2).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
+        frame_offsets: vec![0.0, 0.25, 0.5],
+        repeat_count,
+        direction: PlaybackDirection::Forward,
+    }));
     handle
 }
 
@@ -60,10 +56,7 @@ impl Scene {
     }
 
     fn animator(&mut self) -> &mut Animator2D {
-        self.app
-            .world
-            .get_component_mut::<Animator2D>(self.entity)
-            .unwrap()
+        self.app.world.get_component_mut::<Animator2D>(self.entity).unwrap()
     }
 
     fn play(&mut self, clip: Handle<SpriteAnimationClip>, owner: u64) -> PlaybackHandle {
@@ -78,10 +71,7 @@ impl Scene {
 
     fn rows(&self) -> Vec<PlaybackRow> {
         let id = self.app.world.get_entity_id(self.entity).unwrap();
-        let recorder = self
-            .app
-            .world
-            .resource::<SpriteAnimationInspectionRecorder>();
+        let recorder = self.app.world.resource::<SpriteAnimationInspectionRecorder>();
         let found = recorder.animators().find(|(entity, _)| *entity == id);
         found.expect("a reading of the animator").1.to_vec()
     }
@@ -254,11 +244,7 @@ fn a_play_its_owner_ended_between_two_readings_tells_how_it_ended() {
 
     scene.tick(1);
     assert!(scene.rows().iter().all(|row| row.handle != handle));
-    let told = scene
-        .events()
-        .iter()
-        .filter(|event| **event == ended)
-        .count();
+    let told = scene.events().iter().filter(|event| **event == ended).count();
     assert_eq!(told, 1);
 }
 
@@ -271,10 +257,7 @@ fn an_animator_leaving_the_world_tears_its_reading_down() {
     scene.app.world.despawn(scene.entity);
     scene.tick(1);
 
-    let recorder = scene
-        .app
-        .world
-        .resource::<SpriteAnimationInspectionRecorder>();
+    let recorder = scene.app.world.resource::<SpriteAnimationInspectionRecorder>();
     assert_eq!(recorder.animators().count(), 0);
     let events = scene.events();
     assert_eq!(

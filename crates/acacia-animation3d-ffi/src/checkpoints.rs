@@ -11,8 +11,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock, Mutex, Weak};
 
 // Weak entries permit finalizers to release pins without retaining a dead world.
-static OWNERS: LazyLock<Mutex<BTreeMap<u64, Weak<Store>>>> =
-    LazyLock::new(|| Mutex::new(BTreeMap::new()));
+static OWNERS: LazyLock<Mutex<BTreeMap<u64, Weak<Store>>>> = LazyLock::new(|| Mutex::new(BTreeMap::new()));
 
 #[derive(Default)]
 struct Checkpoints(Arc<Store>);
@@ -24,12 +23,7 @@ struct Store(Mutex<BTreeMap<u64, Entry>>);
 impl Drop for Store {
     fn drop(&mut self) {
         let mut owners = OWNERS.lock().unwrap_or_else(|error| error.into_inner());
-        for id in self
-            .0
-            .get_mut()
-            .unwrap_or_else(|error| error.into_inner())
-            .keys()
-        {
+        for id in self.0.get_mut().unwrap_or_else(|error| error.into_inner()).keys() {
             owners.remove(id);
         }
     }
@@ -57,12 +51,7 @@ struct Entry {
 }
 
 fn current() -> Option<Arc<Store>> {
-    with_world(|world| {
-        world
-            .get_resource::<Checkpoints>()
-            .map(|value| value.0.clone())
-    })
-    .flatten()
+    with_world(|world| world.get_resource::<Checkpoints>().map(|value| value.0.clone())).flatten()
 }
 
 pub(crate) fn install(app: &mut App) {
@@ -82,11 +71,7 @@ pub(crate) fn install(app: &mut App) {
         "AnimationCheckpointCapture",
         capture_pending,
     );
-    for next in [
-        "script_active_transitions",
-        "net_drain",
-        "script_network_pump",
-    ] {
+    for next in ["script_active_transitions", "net_drain", "script_network_pump"] {
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, "AnimationCheckpointRestore", next);
     }
@@ -121,10 +106,7 @@ fn capture(world: &World, entity: Entity) -> Result<Captured, String> {
 }
 
 fn process(world: &mut World, phase: Pending) {
-    let Some(store) = world
-        .get_resource::<Checkpoints>()
-        .map(|value| value.0.clone())
-    else {
+    let Some(store) = world.get_resource::<Checkpoints>().map(|value| value.0.clone()) else {
         return;
     };
     let mut entries = store.0.lock().unwrap_or_else(|error| error.into_inner());
@@ -162,10 +144,7 @@ fn restore_pending(world: &mut World) {
 /// `out` must point to writable, aligned u64 storage in a valid script context.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_capture_checkpoint(
-    entity: FfiEntity,
-    out: *mut u64,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_animator3d_capture_checkpoint(entity: FfiEntity, out: *mut u64) -> StatusCode {
     guarded(|| {
         if out.is_null() {
             return StatusCode::InvalidArgument;
@@ -179,19 +158,15 @@ pub unsafe extern "C" fn acacia_animator3d_capture_checkpoint(
         };
         with_animator!(entity, |_animator| {
             let id = acacia_scripting_core::handle_ids::alloc_handle();
-            store
-                .0
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .insert(
-                    id,
-                    Entry {
-                        entity: entity.into(),
-                        captured: None,
-                        pending: Pending::Capture,
-                        error: None,
-                    },
-                );
+            store.0.lock().unwrap_or_else(|error| error.into_inner()).insert(
+                id,
+                Entry {
+                    entity: entity.into(),
+                    captured: None,
+                    pending: Pending::Capture,
+                    error: None,
+                },
+            );
             OWNERS
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
@@ -246,12 +221,7 @@ pub extern "C" fn acacia_animation_checkpoint_restore(id: u64) -> StatusCode {
                 return StatusCode::NotReady;
             }
             if entry.captured.is_none() {
-                set_last_error(
-                    entry
-                        .error
-                        .as_deref()
-                        .unwrap_or("checkpoint capture failed"),
-                );
+                set_last_error(entry.error.as_deref().unwrap_or("checkpoint capture failed"));
                 return StatusCode::InvalidArgument;
             }
             entry.error = None;
@@ -267,16 +237,9 @@ pub extern "C" fn acacia_animation_checkpoint_restore(id: u64) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_release(id: u64) -> StatusCode {
     guarded(|| {
-        let owner = OWNERS
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .remove(&id);
+        let owner = OWNERS.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);
         if let Some(store) = owner.and_then(|value| value.upgrade()) {
-            store
-                .0
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .remove(&id);
+            store.0.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);
         }
         StatusCode::Ok
     })

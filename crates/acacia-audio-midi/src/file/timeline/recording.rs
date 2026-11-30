@@ -28,10 +28,7 @@ impl<'a> BorrowedTimeline<'a> {
 // enforce exactly the same event, tempo and fragmented-SysEx rules.
 impl RecordedTimeline {
     pub(crate) fn prepare(self, memory: &AudioMemory) -> Result<MidiFileTimeline, AudioError> {
-        let mut size = Bytes {
-            data: None,
-            length: 0,
-        };
+        let mut size = Bytes { data: None, length: 0 };
         self.write(&mut size)?;
         let _storage = memory.reserve(AudioMemoryCategory::Dsp, size.length as u64)?;
         let mut bytes = Bytes {
@@ -51,8 +48,7 @@ impl RecordedTimeline {
     }
 
     fn write(&self, bytes: &mut Bytes) -> Result<(), AudioError> {
-        let count = u16::try_from(self.tracks.len())
-            .map_err(|_| invalid("too many recorded MIDI tracks"))?;
+        let count = u16::try_from(self.tracks.len()).map_err(|_| invalid("too many recorded MIDI tracks"))?;
         let division = match self.division {
             MidiFileDivision::TicksPerQuarter(value) if (1..=32767).contains(&value) => value,
             MidiFileDivision::TimeCode {
@@ -101,17 +97,10 @@ impl RecordedTimeline {
                         if !(0x80..=0xef).contains(&data[0]) {
                             return Err(invalid("recorded channel event has a system status"));
                         }
-                        bytes.append(if running == Some(data[0]) {
-                            &data[1..]
-                        } else {
-                            data
-                        })?;
+                        bytes.append(if running == Some(data[0]) { &data[1..] } else { data })?;
                         running = Some(data[0]);
                     }
-                    MidiFileEventKind::SystemExclusive {
-                        starts_message,
-                        data,
-                    } => {
+                    MidiFileEventKind::SystemExclusive { starts_message, data } => {
                         running = None;
                         bytes.append(&[if *starts_message { 0xf0 } else { 0xf7 }])?;
                         bytes.variable(data.len() as u64)?;

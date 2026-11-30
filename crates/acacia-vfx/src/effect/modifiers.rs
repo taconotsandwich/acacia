@@ -293,9 +293,7 @@ pub struct ColorModifier {
 impl ColorModifier {
     /// A color multiplier.
     pub fn new(color: impl Into<ParticleColor>) -> Self {
-        Self {
-            color: color.into(),
-        }
+        Self { color: color.into() }
     }
 }
 

@@ -207,18 +207,13 @@ fn threshold_filters_low_intensity_vertices() {
     // Vertex very close to centre — should be set.
     assert!(tile.hole_mask.is_hole(8, 8).unwrap());
     // Vertex near the brush edge — should NOT be set.
-    let far_was_set = (0..17u32)
-        .flat_map(|y| (0..17u32).map(move |x| (x, y)))
-        .any(|(x, y)| {
-            let dx = x as i32 - 8;
-            let dy = y as i32 - 8;
-            let r2 = dx * dx + dy * dy;
-            r2 >= 4 && tile.hole_mask.is_hole(x, y).unwrap()
-        });
-    assert!(
-        !far_was_set,
-        "high threshold should leave edge vertices untouched",
-    );
+    let far_was_set = (0..17u32).flat_map(|y| (0..17u32).map(move |x| (x, y))).any(|(x, y)| {
+        let dx = x as i32 - 8;
+        let dy = y as i32 - 8;
+        let r2 = dx * dx + dy * dy;
+        r2 >= 4 && tile.hole_mask.is_hole(x, y).unwrap()
+    });
+    assert!(!far_was_set, "high threshold should leave edge vertices untouched",);
 }
 
 /// Spec §3 "Hole Mask" separates the mask from the heightmap:

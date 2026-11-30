@@ -17,20 +17,10 @@ fn delayed_placeholder_adoption_keeps_store_order_after_rebuild() {
     let late_slot = slot(late, 20, mask);
     let mut store = ManagedScriptStore::new();
     store
-        .insert(
-            early,
-            script_type,
-            ManagedScriptEntry::new(placeholder, Vec::new()),
-            0,
-        )
+        .insert(early, script_type, ManagedScriptEntry::new(placeholder, Vec::new()), 0)
         .unwrap();
     store
-        .insert(
-            late,
-            script_type,
-            ManagedScriptEntry::new(late_slot, Vec::new()),
-            0,
-        )
+        .insert(late, script_type, ManagedScriptEntry::new(late_slot, Vec::new()), 0)
         .unwrap();
     world.insert_resource(store);
     acacia_scripting_core::managed_component::attach(&mut world, early, script_type, true);
@@ -74,12 +64,7 @@ fn enable_remove_and_entity_lookup_are_incremental() {
     let script_slot = slot(entity, 30, CallbackMask::ALL);
     let mut store = ManagedScriptStore::new();
     store
-        .insert(
-            entity,
-            script_type,
-            ManagedScriptEntry::new(script_slot, Vec::new()),
-            0,
-        )
+        .insert(entity, script_type, ManagedScriptEntry::new(script_slot, Vec::new()), 0)
         .unwrap();
     world.insert_resource(store);
     acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, true);
@@ -100,16 +85,10 @@ fn enable_remove_and_entity_lookup_are_incremental() {
     );
 
     assert_eq!(
-        index.handles_for_entity(
-            &world,
-            &world.resource::<ManagedScriptStore>(),
-            entity,
-            true
-        ),
+        index.handles_for_entity(&world, &world.resource::<ManagedScriptStore>(), entity, true),
         Some(vec![30])
     );
-    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, script_type, false)
-        .unwrap();
+    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, script_type, false).unwrap();
     index.set_enabled(
         DispatchIndexKey {
             entity,
@@ -118,32 +97,17 @@ fn enable_remove_and_entity_lookup_are_incremental() {
         false,
     );
     assert_eq!(
-        index.handles_for_entity(
-            &world,
-            &world.resource::<ManagedScriptStore>(),
-            entity,
-            true
-        ),
+        index.handles_for_entity(&world, &world.resource::<ManagedScriptStore>(), entity, true),
         Some(Vec::new())
     );
     assert_eq!(
-        index.handles_for_entity(
-            &world,
-            &world.resource::<ManagedScriptStore>(),
-            entity,
-            false,
-        ),
+        index.handles_for_entity(&world, &world.resource::<ManagedScriptStore>(), entity, false,),
         Some(vec![30])
     );
     index.remove_entity(entity);
     assert!(index.is_empty());
     assert_eq!(
-        index.handles_for_entity(
-            &world,
-            &world.resource::<ManagedScriptStore>(),
-            entity,
-            false,
-        ),
+        index.handles_for_entity(&world, &world.resource::<ManagedScriptStore>(), entity, false,),
         None
     );
 }
@@ -169,10 +133,7 @@ fn phase_indexes_skip_unrelated_started_scripts() {
     ] {
         index.upsert(
             DispatchAttachmentKey {
-                key: DispatchIndexKey {
-                    entity,
-                    script_type_id,
-                },
+                key: DispatchIndexKey { entity, script_type_id },
                 attachment_identity: handle,
             },
             handle,
@@ -185,10 +146,7 @@ fn phase_indexes_skip_unrelated_started_scripts() {
     index.prepare_dispatch();
 
     assert_eq!(
-        index
-            .update_phase()
-            .map(|entry| entry.gc_handle)
-            .collect::<Vec<_>>(),
+        index.update_phase().map(|entry| entry.gc_handle).collect::<Vec<_>>(),
         vec![10]
     );
     assert_eq!(

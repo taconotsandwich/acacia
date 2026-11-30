@@ -49,11 +49,7 @@ impl ShaderLibrary {
         Ok(library)
     }
 
-    pub fn insert(
-        &mut self,
-        key: VariantKey,
-        package: ShaderArtifactPackage,
-    ) -> Result<(), ShaderLibraryError> {
+    pub fn insert(&mut self, key: VariantKey, package: ShaderArtifactPackage) -> Result<(), ShaderLibraryError> {
         if self.packages.contains_key(&key) {
             return Err(ShaderLibraryError::DuplicateVariant {
                 shader: key.shader,
@@ -65,12 +61,10 @@ impl ShaderLibrary {
     }
 
     pub fn package(&self, key: &VariantKey) -> Result<&ShaderArtifactPackage, ShaderError> {
-        self.packages
-            .get(key)
-            .ok_or_else(|| ShaderError::PackageNotFound {
-                shader: key.shader.clone(),
-                defines: display_defines(&key.defines),
-            })
+        self.packages.get(key).ok_or_else(|| ShaderError::PackageNotFound {
+            shader: key.shader.clone(),
+            defines: display_defines(&key.defines),
+        })
     }
 
     pub fn len(&self) -> usize {
@@ -115,9 +109,7 @@ impl ShaderVariantCache {
         }
 
         let package = self.library.package(key)?;
-        let handle = store
-            .create(gpu, &key.shader, package)
-            .map_err(ShaderError::Gpu)?;
+        let handle = store.create(gpu, &key.shader, package).map_err(ShaderError::Gpu)?;
         self.entries.insert(key.clone(), handle);
         Ok(handle)
     }
@@ -142,11 +134,7 @@ impl ShaderVariantCache {
 }
 
 fn display_defines(defines: &BTreeSet<String>) -> String {
-    defines
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join(",")
+    defines.iter().map(String::as_str).collect::<Vec<_>>().join(",")
 }
 
 #[cfg(test)]

@@ -56,32 +56,20 @@ impl CurveDomain for MarkerDomain {
         1
     }
 
-    fn set_interpolation(
-        &self,
-        _points: &mut [CurvePoint<CurveShape>],
-        _selected: usize,
-        _interpolation: CurveShape,
-    ) {
-    }
+    fn set_interpolation(&self, _points: &mut [CurvePoint<CurveShape>], _selected: usize, _interpolation: CurveShape) {}
 }
 
 /// The document's markers by position, the order the control holds them in. The
 /// document may hold them in any order, and a marker's index is its identity.
 fn by_position(markers: &[Marker]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..markers.len()).collect();
-    order.sort_by(|a, b| {
-        markers[*a]
-            .position_seconds
-            .total_cmp(&markers[*b].position_seconds)
-    });
+    order.sort_by(|a, b| markers[*a].position_seconds.total_cmp(&markers[*b].position_seconds));
     order
 }
 
 /// The event's markers as the control takes them, when it has any. Two markers
 /// at one place are not a curve, and the control says so.
-pub(super) fn marker_curve(
-    event: &AudioEventDefinition,
-) -> Option<(MarkerDomain, Vec<CurvePoint<CurveShape>>)> {
+pub(super) fn marker_curve(event: &AudioEventDefinition) -> Option<(MarkerDomain, Vec<CurvePoint<CurveShape>>)> {
     let markers = &event.timeline.markers;
     let order = by_position(markers);
     let last = f64::from(markers[*order.last()?].position_seconds);

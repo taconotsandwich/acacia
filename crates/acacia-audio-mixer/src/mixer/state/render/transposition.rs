@@ -34,15 +34,11 @@ pub(super) fn prepare(
         );
         for (slot, modulator) in voice.modulators.iter_mut().enumerate() {
             let Some(modulator) = modulator else { continue };
-            let acacia_audio_voice::voice::modulation::ModulationTarget::Transposition { amount } =
-                modulator.target()
+            let acacia_audio_voice::voice::modulation::ModulationTarget::Transposition { amount } = modulator.target()
             else {
                 continue;
             };
-            let source = modulator.next(
-                shape.sample_rate,
-                scratch.sidechain_inputs.level(slot, frame),
-            );
+            let source = modulator.next(shape.sample_rate, scratch.sidechain_inputs.level(slot, frame));
             value = modulator
                 .combination()
                 .apply(value, f64::from(amount) * f64::from(source));

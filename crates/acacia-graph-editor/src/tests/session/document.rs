@@ -5,8 +5,8 @@ use crate::session::GraphEditing;
 use std::collections::BTreeMap;
 
 use acacia_graph::{
-    GraphListValue, GraphMapValue, GraphSchema, GraphTypeDescriptor, GraphValue, GraphVariable,
-    PropertyDescriptor, VariableId, VariableScope, VariableTypeDescriptor,
+    GraphListValue, GraphMapValue, GraphSchema, GraphTypeDescriptor, GraphValue, GraphVariable, PropertyDescriptor,
+    VariableId, VariableScope, VariableTypeDescriptor,
 };
 
 use super::empty_domain::{created_from, key, node, property, schema};
@@ -40,10 +40,7 @@ fn no_variable() -> GraphValue {
 fn point(at: f64, amount: GraphValue) -> GraphValue {
     GraphValue::Map(GraphMapValue {
         value_type: descriptor(POINT).unwrap(),
-        values: BTreeMap::from([
-            ("at".to_string(), GraphValue::F64(at)),
-            ("amount".to_string(), amount),
-        ]),
+        values: BTreeMap::from([("at".to_string(), GraphValue::F64(at)), ("amount".to_string(), amount)]),
     })
 }
 
@@ -100,12 +97,7 @@ fn document_schema() -> GraphSchema {
 }
 
 fn variables(session: &EditorSession) -> Vec<GraphVariable> {
-    session
-        .graphs()
-        .graph_snapshot()
-        .unwrap()
-        .document
-        .variables
+    session.graphs().graph_snapshot().unwrap().document.variables
 }
 
 fn added(session: &mut EditorSession, data_type: &str) -> VariableId {
@@ -145,51 +137,28 @@ fn element_field(element: &GraphValue, field: &str) -> GraphValue {
 #[test]
 fn a_setting_commits_from_text_and_undoes_as_one_edit() {
     let (_temp, mut session) = created_from(document_schema());
-    let id = session
-        .graphs()
-        .graph_snapshot()
-        .unwrap()
-        .document
-        .id
-        .to_string();
+    let id = session.graphs().graph_snapshot().unwrap().document.id.to_string();
     assert!(session.graphs().graph_is_document(&id));
-    assert!(
-        !session
-            .graphs()
-            .graph_is_document(&NodeId::new().to_string())
-    );
+    assert!(!session.graphs().graph_is_document(&NodeId::new().to_string()));
     assert_eq!(setting(&session, SPEED), None);
 
-    let (result, _) = session
-        .graphs_mut()
-        .set_graph_setting_by_text(SPEED, None, "2.5");
+    let (result, _) = session.graphs_mut().set_graph_setting_by_text(SPEED, None, "2.5");
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(setting(&session, SPEED), Some(GraphValue::F64(2.5)));
-    let (invalid, _) = session
-        .graphs_mut()
-        .set_graph_setting_by_text(SPEED, None, "fast");
+    let (invalid, _) = session.graphs_mut().set_graph_setting_by_text(SPEED, None, "fast");
     assert!(!invalid.is_success());
     assert_eq!(setting(&session, SPEED), Some(GraphValue::F64(2.5)));
     assert!(session.undo().is_success());
     assert_eq!(setting(&session, SPEED), None);
 
-    let (titled, _) = session
-        .graphs_mut()
-        .set_graph_setting_by_text(TITLE, None, "Walk");
+    let (titled, _) = session.graphs_mut().set_graph_setting_by_text(TITLE, None, "Walk");
     assert!(titled.is_success(), "{}", titled.message);
-    assert_eq!(
-        setting(&session, TITLE),
-        Some(GraphValue::String("Walk".to_string()))
-    );
-    let (unset, _) = session
-        .graphs_mut()
-        .set_graph_setting_by_text(TITLE, None, "");
+    assert_eq!(setting(&session, TITLE), Some(GraphValue::String("Walk".to_string())));
+    let (unset, _) = session.graphs_mut().set_graph_setting_by_text(TITLE, None, "");
     assert!(unset.is_success(), "{}", unset.message);
     assert_eq!(setting(&session, TITLE), None);
 
-    let (undeclared, _) = session
-        .graphs_mut()
-        .set_graph_setting_by_text(OWNER, None, "1");
+    let (undeclared, _) = session.graphs_mut().set_graph_setting_by_text(OWNER, None, "1");
     assert!(!undeclared.is_success());
 }
 
@@ -208,11 +177,7 @@ fn a_variable_is_created_renamed_and_given_a_default_one_edit_each() {
     assert_eq!(held[2].default_value, None);
     assert!(held[0].order < held[1].order && held[1].order < held[2].order);
     assert!(session.graphs().graph_has_variable(&first.to_string()));
-    assert!(
-        !session
-            .graphs()
-            .graph_has_variable(&NodeId::new().to_string())
-    );
+    assert!(!session.graphs().graph_has_variable(&NodeId::new().to_string()));
 
     let (refused, _) = session.graphs_mut().create_graph_variable(POINT);
     assert!(!refused.is_success());
@@ -222,36 +187,25 @@ fn a_variable_is_created_renamed_and_given_a_default_one_edit_each() {
         .rename_graph_variable(&first.to_string(), "  Speed ");
     assert!(renamed.is_success(), "{}", renamed.message);
     assert_eq!(variables(&session)[0].name, "Speed");
-    let (nameless, _) = session
-        .graphs_mut()
-        .rename_graph_variable(&first.to_string(), "  ");
+    let (nameless, _) = session.graphs_mut().rename_graph_variable(&first.to_string(), "  ");
     assert!(!nameless.is_success());
 
-    let (set, _) =
-        session
-            .graphs_mut()
-            .set_graph_variable_default_by_text(&second.to_string(), None, "0.75");
+    let (set, _) = session
+        .graphs_mut()
+        .set_graph_variable_default_by_text(&second.to_string(), None, "0.75");
     assert!(set.is_success(), "{}", set.message);
-    assert_eq!(
-        variables(&session)[1].default_value,
-        Some(GraphValue::F64(0.75))
-    );
-    let (invalid, _) =
-        session
-            .graphs_mut()
-            .set_graph_variable_default_by_text(&second.to_string(), None, "x");
+    assert_eq!(variables(&session)[1].default_value, Some(GraphValue::F64(0.75)));
+    let (invalid, _) = session
+        .graphs_mut()
+        .set_graph_variable_default_by_text(&second.to_string(), None, "x");
     assert!(!invalid.is_success());
-    let (no_default, _) =
-        session
-            .graphs_mut()
-            .set_graph_variable_default_by_text(&flag.to_string(), None, "1");
+    let (no_default, _) = session
+        .graphs_mut()
+        .set_graph_variable_default_by_text(&flag.to_string(), None, "1");
     assert!(!no_default.is_success());
 
     assert!(session.undo().is_success());
-    assert_eq!(
-        variables(&session)[1].default_value,
-        Some(GraphValue::F64(0.0))
-    );
+    assert_eq!(variables(&session)[1].default_value, Some(GraphValue::F64(0.0)));
     assert!(session.undo().is_success());
     assert_eq!(variables(&session)[0].name, "Float");
     assert!(session.undo().is_success());
@@ -266,21 +220,18 @@ fn deleting_a_variable_leaves_what_named_it_naming_nothing_as_one_edit() {
     let owner = created_node(&mut session, OWNER).id;
     let owner_id = owner.to_string();
 
-    let (named, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property_by_text(&owner_id, AMOUNT, &gone.to_string());
+    let (named, _) = session
+        .graphs_mut()
+        .set_graph_node_property_by_text(&owner_id, AMOUNT, &gone.to_string());
     assert!(named.is_success(), "{}", named.message);
-    let (watched, _) =
-        session
-            .graphs_mut()
-            .set_graph_setting_by_text(WATCHED, None, &gone.to_string());
+    let (watched, _) = session
+        .graphs_mut()
+        .set_graph_setting_by_text(WATCHED, None, &gone.to_string());
     assert!(watched.is_success(), "{}", watched.message);
     for _ in 0..2 {
-        let (inserted, _) =
-            session
-                .graphs_mut()
-                .edit_graph_node_list(&owner_id, POINTS, ComponentArrayOp::Insert);
+        let (inserted, _) = session
+            .graphs_mut()
+            .edit_graph_node_list(&owner_id, POINTS, ComponentArrayOp::Insert);
         assert!(inserted.is_success(), "{}", inserted.message);
     }
     for (index, variable) in [(0, gone), (1, kept)] {
@@ -295,22 +246,14 @@ fn deleting_a_variable_leaves_what_named_it_naming_nothing_as_one_edit() {
         assert!(set.is_success(), "{}", set.message);
     }
 
-    let (deleted, _) = session
-        .graphs_mut()
-        .delete_graph_variable(&gone.to_string());
+    let (deleted, _) = session.graphs_mut().delete_graph_variable(&gone.to_string());
     assert!(deleted.is_success(), "{}", deleted.message);
     assert_eq!(variables(&session).len(), 1);
-    assert_eq!(
-        node(&session, owner).properties[&key(AMOUNT)],
-        no_variable()
-    );
+    assert_eq!(node(&session, owner).properties[&key(AMOUNT)], no_variable());
     assert_eq!(setting(&session, WATCHED), Some(no_variable()));
     let held = points(&session, owner);
     assert_eq!(element_field(&held[0], "amount"), no_variable());
-    assert_eq!(
-        element_field(&held[1], "amount"),
-        GraphValue::Variable(kept)
-    );
+    assert_eq!(element_field(&held[1], "amount"), GraphValue::Variable(kept));
     let core = session
         .graphs()
         .graph_snapshot()
@@ -349,28 +292,19 @@ fn a_field_offers_nothing_and_the_variables_of_its_type() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        values(
-            session
-                .graphs()
-                .graph_node_property_options(&owner_id, AMOUNT)
-        ),
+        values(session.graphs().graph_node_property_options(&owner_id, AMOUNT)),
         [
             (String::new(), "None".to_string(), true),
             (float.to_string(), "Float".to_string(), false),
         ]
     );
 
-    let (named, _) =
-        session
-            .graphs_mut()
-            .set_graph_node_property_by_text(&owner_id, AMOUNT, &flag.to_string());
+    let (named, _) = session
+        .graphs_mut()
+        .set_graph_node_property_by_text(&owner_id, AMOUNT, &flag.to_string());
     assert!(named.is_success(), "{}", named.message);
     assert_eq!(
-        values(
-            session
-                .graphs()
-                .graph_node_property_options(&owner_id, AMOUNT)
-        ),
+        values(session.graphs().graph_node_property_options(&owner_id, AMOUNT)),
         [
             (String::new(), "None".to_string(), false),
             (float.to_string(), "Float".to_string(), false),
@@ -414,45 +348,30 @@ fn a_list_element_field_commits_by_its_path_and_a_placed_element_is_one_edit() {
             .contains_key(&key(POINTS))
     );
 
-    let (refused, _) = session.graphs_mut().add_graph_node_list_element_with(
-        &owner_id,
-        POINTS,
-        "elsewhere",
-        "0.25",
-    );
+    let (refused, _) = session
+        .graphs_mut()
+        .add_graph_node_list_element_with(&owner_id, POINTS, "elsewhere", "0.25");
     assert!(!refused.is_success());
 
     let (placed, _) = session
         .graphs_mut()
         .add_graph_node_list_element_with(&owner_id, POINTS, "at", "0.5");
     assert!(placed.is_success(), "{}", placed.message);
-    let (moved, _) = session.graphs_mut().set_graph_node_list_element_by_text(
-        &owner_id,
-        POINTS,
-        0,
-        &["at"],
-        None,
-        "0.75",
-    );
+    let (moved, _) =
+        session
+            .graphs_mut()
+            .set_graph_node_list_element_by_text(&owner_id, POINTS, 0, &["at"], None, "0.75");
     assert!(moved.is_success(), "{}", moved.message);
     assert_eq!(points(&session, owner), [point(0.75, no_variable())]);
-    let (invalid, _) = session.graphs_mut().set_graph_node_list_element_by_text(
-        &owner_id,
-        POINTS,
-        0,
-        &["at"],
-        None,
-        "far",
-    );
+    let (invalid, _) =
+        session
+            .graphs_mut()
+            .set_graph_node_list_element_by_text(&owner_id, POINTS, 0, &["at"], None, "far");
     assert!(!invalid.is_success());
-    let (nothing, _) = session.graphs_mut().set_graph_node_list_element_by_text(
-        &owner_id,
-        POINTS,
-        0,
-        &["elsewhere"],
-        None,
-        "1",
-    );
+    let (nothing, _) =
+        session
+            .graphs_mut()
+            .set_graph_node_list_element_by_text(&owner_id, POINTS, 0, &["elsewhere"], None, "1");
     assert!(!nothing.is_success());
 
     let options = session
@@ -483,18 +402,11 @@ fn a_list_element_field_commits_by_its_path_and_a_placed_element_is_one_edit() {
         &float.to_string(),
     );
     assert!(chosen.is_success(), "{}", chosen.message);
-    assert_eq!(
-        points(&session, owner),
-        [point(0.75, GraphValue::Variable(float))]
-    );
-    let (none, _) = session.graphs_mut().set_graph_node_list_element_by_text(
-        &owner_id,
-        POINTS,
-        0,
-        &["amount"],
-        None,
-        "",
-    );
+    assert_eq!(points(&session, owner), [point(0.75, GraphValue::Variable(float))]);
+    let (none, _) =
+        session
+            .graphs_mut()
+            .set_graph_node_list_element_by_text(&owner_id, POINTS, 0, &["amount"], None, "");
     assert!(none.is_success(), "{}", none.message);
     assert_eq!(points(&session, owner), [point(0.75, no_variable())]);
 }

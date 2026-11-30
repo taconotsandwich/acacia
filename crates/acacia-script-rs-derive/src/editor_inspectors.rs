@@ -9,15 +9,7 @@ enum Kind {
 }
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream, drawer: bool) -> TokenStream {
-    expand_kind(
-        attr,
-        item,
-        if drawer {
-            Kind::Drawer
-        } else {
-            Kind::Component
-        },
-    )
+    expand_kind(attr, item, if drawer { Kind::Drawer } else { Kind::Component })
 }
 pub(crate) fn field_drawer(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_kind(attr, item, Kind::TypedDrawer)
@@ -31,16 +23,12 @@ fn expand_kind(attr: TokenStream, item: TokenStream, kind: Kind) -> TokenStream 
 fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Result<TokenStream> {
     let input: syn::ItemImpl = syn::parse2(item.clone())?;
     let drawer = !matches!(kind, Kind::Component);
-    let expected = if drawer {
-        "FieldDrawer"
-    } else {
-        "ComponentEditor"
-    };
-    if !input.trait_.as_ref().is_some_and(|(path, _)| {
-        path.segments
-            .last()
-            .is_some_and(|part| part.ident == expected)
-    }) || !input.generics.params.is_empty()
+    let expected = if drawer { "FieldDrawer" } else { "ComponentEditor" };
+    if !input
+        .trait_
+        .as_ref()
+        .is_some_and(|(path, _)| path.segments.last().is_some_and(|part| part.ident == expected))
+        || !input.generics.params.is_empty()
         || input.generics.where_clause.is_some()
     {
         return Err(syn::Error::new_spanned(
@@ -62,11 +50,7 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
         quote!(#key)
     };
     let ty = &input.self_ty;
-    let name = quote!(::core::concat!(
-        ::core::module_path!(),
-        "::",
-        ::core::stringify!(#ty)
-    ));
+    let name = quote!(::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)));
     let (declaration_kind, create) = if drawer {
         (
             quote!(FieldDrawer(::acacia_script_rs::editor::EditorFieldDrawer { attribute: #key, drawer_type: #name })),
@@ -78,11 +62,7 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
             quote!(Component(::acacia_editor_rs::__private::create_component_editor::<#ty>)),
         )
     };
-    let guard = if drawer {
-        unique_guard(&key, ty)
-    } else {
-        quote!()
-    };
+    let guard = if drawer { unique_guard(&key, ty) } else { quote!() };
     let factory = quote! {
         #guard
         #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_INSPECTOR_FACTORIES)]
@@ -101,15 +81,13 @@ fn unique_guard(key: &TokenStream, ty: &syn::Type) -> TokenStream {
     // The local drawer type satisfies the orphan rule without global macro
     // state or a link-only diagnostic that cargo check would miss.
     let identity = quote!(::acacia_script_rs::__private::field_drawer_identity(#key));
-    let level = quote!(::acacia_script_rs::__private::field_drawer_identity(
-        ::core::concat!(
-            ::core::env!("CARGO_PKG_NAME"),
-            "/",
-            ::core::env!("CARGO_PKG_VERSION"),
-            "/",
-            ::core::env!("CARGO_CRATE_NAME")
-        )
-    ));
+    let level = quote!(::acacia_script_rs::__private::field_drawer_identity(::core::concat!(
+        ::core::env!("CARGO_PKG_NAME"),
+        "/",
+        ::core::env!("CARGO_PKG_VERSION"),
+        "/",
+        ::core::env!("CARGO_CRATE_NAME")
+    )));
     quote! {
         const _: () = assert!(!(#key).is_empty(), "A field drawer attribute must have a name");
         impl ::acacia_editor_rs::__private::OneFieldDrawerPerAttributeAtThisLevel<{#level}, #ty>

@@ -107,8 +107,7 @@ impl ConstantQShared {
 
     fn publish(&self, magnitudes: &[f32], phases: &[f32], dsp_sample: u64) {
         let sequence = self.sequence.load(Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        self.sequence.store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
         for (to, from) in self.magnitudes.iter().zip(magnitudes) {
             to.store(from.to_bits(), Ordering::Relaxed);
@@ -117,8 +116,7 @@ impl ConstantQShared {
             to.store(from.to_bits(), Ordering::Relaxed);
         }
         self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(2), Ordering::Release);
+        self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
     pub fn read_into(&self, out: &mut ConstantQSnapshot) -> bool {
@@ -201,8 +199,7 @@ impl ConstantQOptions {
         let mut shape = [(0.0, 0); MAX_BANDS];
         let mut total = 0;
         for (band, shape) in shape[..options.bands].iter_mut().enumerate() {
-            let hz = f64::from(options.min_hz)
-                * 2.0_f64.powf(band as f64 / options.bands_per_octave as f64);
+            let hz = f64::from(options.min_hz) * 2.0_f64.powf(band as f64 / options.bands_per_octave as f64);
             if hz >= f64::from(sample_rate) * 0.5 {
                 return Err(invalid("every band center must be below Nyquist"));
             }
@@ -212,16 +209,11 @@ impl ConstantQOptions {
             }
             total += frames;
             if total > MAX_COEFFICIENTS {
-                return Err(invalid(
-                    "combined analysis windows exceed 1048576 coefficients",
-                ));
+                return Err(invalid("combined analysis windows exceed 1048576 coefficients"));
             }
             *shape = (hz, frames);
         }
-        Ok(ConstantQShape {
-            windows: shape,
-            total,
-        })
+        Ok(ConstantQShape { windows: shape, total })
     }
 }
 
@@ -231,10 +223,7 @@ impl ConstantQAnalyzer {
         sample_rate: u32,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {
-        let ConstantQShape {
-            windows: shape,
-            total,
-        } = options.shape(sample_rate)?;
+        let ConstantQShape { windows: shape, total } = options.shape(sample_rate)?;
         let window_size = shape[0].1;
         let reservation = crate::memory::AnalysisReservation::new(
             memory,
@@ -254,8 +243,7 @@ impl ConstantQAnalyzer {
                         .map(|i| {
                             let gain = 2.0 * options.window.weight(i, frames) / sum;
                             let angle =
-                                -std::f64::consts::TAU * hz * (i as f64 - (frames - 1) as f64)
-                                    / f64::from(sample_rate);
+                                -std::f64::consts::TAU * hz * (i as f64 - (frames - 1) as f64) / f64::from(sample_rate);
                             let (sin, cos) = angle.sin_cos();
                             [gain * cos as f32, gain * sin as f32]
                         })
@@ -270,12 +258,10 @@ impl ConstantQAnalyzer {
                 window_size,
                 reservation.shared,
             )),
-            recording: crate::AnalysisRecording::new(
-                crate::RecordedAnalysisDefinition::ConstantQ {
-                    options: options.clone(),
-                    sample_rate,
-                },
-            ),
+            recording: crate::AnalysisRecording::new(crate::RecordedAnalysisDefinition::ConstantQ {
+                options: options.clone(),
+                sample_rate,
+            }),
             kernels,
             ring: vec![0.0; window_size].into_boxed_slice(),
             head: 0,
@@ -314,8 +300,7 @@ impl ConstantQAnalyzer {
                 imaginary.atan2(real) as f32
             };
         }
-        self.shared
-            .publish(&self.magnitudes, &self.phases, dsp_sample);
+        self.shared.publish(&self.magnitudes, &self.phases, dsp_sample);
     }
 }
 
@@ -323,16 +308,10 @@ impl AudioAnalyzer for ConstantQAnalyzer {
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(
-        &mut self,
-        input: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
@@ -365,9 +344,7 @@ impl AudioAnalyzer for ConstantQAnalyzer {
     fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(
-        &mut self,
-    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
+    fn recording_mut(&mut self) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
 }

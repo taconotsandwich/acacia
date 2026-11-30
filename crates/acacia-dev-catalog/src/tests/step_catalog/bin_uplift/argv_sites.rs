@@ -22,11 +22,7 @@ fn main() {
         step("inspect", LINUX, &["target/private/debug/tool", "inspect"]),
         step("run", LINUX, &["target/private/debug/tool", "run"]),
         step("unknown", LINUX, &["target/private/debug/tool"]),
-        step(
-            "later-word",
-            LINUX,
-            &["target/private/debug/tool", "other", "inspect"],
-        ),
+        step("later-word", LINUX, &["target/private/debug/tool", "other", "inspect"]),
     ];
     let effects = fixture.effects(&steps);
     assert!(effects[0].writes.is_empty(), "{:?}", effects[0].writes);
@@ -66,10 +62,7 @@ fn unrelated_guarded_mutable_and_shadowed_matches_keep_real_writers() {
         ),
         (
             "guarded",
-            body(
-                argument,
-                "\"inspect\" if std::env::var_os(\"ALLOW\").is_some()",
-            ),
+            body(argument, "\"inspect\" if std::env::var_os(\"ALLOW\").is_some()"),
         ),
         (
             "mutable",
@@ -109,8 +102,7 @@ fn unrelated_guarded_mutable_and_shadowed_matches_keep_real_writers() {
             effects[0]
         );
         assert!(
-            findings(&steps, &effects, true)
-                .contains(&format!("consumer and {name}: target/debug/tool")),
+            findings(&steps, &effects, true).contains(&format!("consumer and {name}: target/debug/tool")),
             "{name}"
         );
     }

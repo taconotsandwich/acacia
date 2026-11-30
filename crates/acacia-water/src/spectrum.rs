@@ -65,10 +65,7 @@ impl WaveSpectrum {
             return 0.0;
         }
         let offset = (omega - peak) / (width * peak);
-        let enhancement = self
-            .peak_enhancement
-            .max(1.0)
-            .powf((-0.5 * offset * offset).exp());
+        let enhancement = self.peak_enhancement.max(1.0).powf((-0.5 * offset * offset).exp());
         alpha * GRAVITY * GRAVITY / omega.powi(5) * cutoff * enhancement
     }
 
@@ -130,12 +127,7 @@ impl WaveSpectrum {
     /// rad/m, each scaled by `weight(k)` for its wave number `k`: the height
     /// variance a linear filter with gain `sqrt(weight)` leaves of them.
     /// `k_high` must be finite.
-    pub fn weighted_height_variance(
-        &self,
-        k_low: f32,
-        k_high: f32,
-        weight: impl Fn(f32) -> f32,
-    ) -> f32 {
+    pub fn weighted_height_variance(&self, k_low: f32, k_high: f32, weight: impl Fn(f32) -> f32) -> f32 {
         simpson(
             |omega| self.frequency_density(omega) * weight(omega * omega / GRAVITY),
             deep_water_frequency(k_low),

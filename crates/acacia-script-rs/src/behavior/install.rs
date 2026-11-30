@@ -3,8 +3,8 @@ use alloc::sync::Arc;
 
 use acacia_ecs::{ExecutionPlacement, Phase, Schedule, ScheduleNodeKey};
 use acacia_script_time::schedule_sets::{
-    NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_DECLARED_FIXED_SET,
-    NATIVE_SCRIPTS_DECLARED_UPDATE_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
+    NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET, NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
+    NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
 };
 
 use crate::NativeScriptRegistry;
@@ -24,18 +24,12 @@ pub fn install_behavior_systems(schedule: &mut Schedule, registry: Arc<NativeScr
         (
             Phase::Update,
             BehaviorPhase::Update,
-            &[
-                NATIVE_SCRIPTS_UPDATE_SET,
-                NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
-            ][..],
+            &[NATIVE_SCRIPTS_UPDATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET][..],
         ),
         (
             Phase::FixedUpdate,
             BehaviorPhase::FixedUpdate,
-            &[
-                NATIVE_SCRIPTS_FIXED_UPDATE_SET,
-                NATIVE_SCRIPTS_DECLARED_FIXED_SET,
-            ][..],
+            &[NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_DECLARED_FIXED_SET][..],
         ),
         (
             Phase::PostRender,

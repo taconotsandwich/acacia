@@ -35,8 +35,7 @@ impl ScriptDispatchIndex {
                     .as_ref()
                     .and_then(|store| store.get(entry.key.entity, entry.key.script_type_id))
                     .is_some_and(|stored| stored.is_lifecycle_active());
-                (enabled != (entry.enabled != 0) || active != lifecycle_active)
-                    .then_some(entry.key.entity)
+                (enabled != (entry.enabled != 0) || active != lifecycle_active).then_some(entry.key.entity)
             })
             .collect::<Vec<_>>();
         for entity in component_changes {
@@ -105,11 +104,8 @@ impl ScriptDispatchIndex {
         changed.sort_unstable_by_key(|&(position, _)| position);
         for (position, active) in changed {
             let entry = &mut self.entries[position].script;
-            let enabled = acacia_scripting_core::managed_component::is_enabled(
-                world,
-                entry.key.entity,
-                entry.key.script_type_id,
-            );
+            let enabled =
+                acacia_scripting_core::managed_component::is_enabled(world, entry.key.entity, entry.key.script_type_id);
             let effective_active = active && enabled;
             let lifecycle_active = world
                 .get_resource::<ManagedScriptStore>()
@@ -156,11 +152,7 @@ impl ScriptDispatchIndex {
                 let slot = stored.slot();
                 if slot.gc_handle == 0
                     || slot.entity_bits != entry.entity_bits
-                    || super::super::teardown::is_script_retiring(
-                        world,
-                        entry.key.entity,
-                        entry.key.script_type_id,
-                    )
+                    || super::super::teardown::is_script_retiring(world, entry.key.entity, entry.key.script_type_id)
                     || acacia_scripting_core::script_teardown::is_script_attachment_retiring(
                         world,
                         entry.key.entity,

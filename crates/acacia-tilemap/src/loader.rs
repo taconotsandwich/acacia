@@ -13,8 +13,8 @@ use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 
 use crate::tileset::{
-    StoredTileCollision, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision,
-    TileDef, TileNavigation, TileNavigationShape, Tileset,
+    StoredTileCollision, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision, TileDef,
+    TileNavigation, TileNavigationShape, Tileset,
 };
 
 /// Loads baked binary `.acaciadata` records into [`Tileset`].
@@ -61,18 +61,14 @@ impl AssetLoader for TilesetLoader {
 
 /// Decode an importer-emitted binary `AVAL` tileset cache payload.
 fn decode_stored_tileset(bytes: &[u8]) -> Result<StoredTileset, AssetError> {
-    let value = acacia_binary::binary_value::decode(bytes)
-        .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+    let value =
+        acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
     acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
 }
 
 /// Reject animation frames the renderer cannot play: every frame must draw a
 /// tile of this tileset and show for a finite, positive duration.
-fn validate_animation(
-    tile_id: usize,
-    frames: &[TileAnimationFrame],
-    tile_count: usize,
-) -> Result<(), AssetError> {
+fn validate_animation(tile_id: usize, frames: &[TileAnimationFrame], tile_count: usize) -> Result<(), AssetError> {
     for (index, frame) in frames.iter().enumerate() {
         if frame.tile_id as usize >= tile_count {
             return Err(AssetError::Deserialize(format!(

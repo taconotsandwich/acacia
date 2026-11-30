@@ -22,9 +22,7 @@ fn require_unit(value: f32, name: &str) -> Result<(), StatusCode> {
 
 pub(super) fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
     if !data.zoom.is_finite() || data.zoom <= 0.0 {
-        return Err(invalid_camera_2d(
-            "Camera2D zoom must be finite and greater than zero",
-        ));
+        return Err(invalid_camera_2d("Camera2D zoom must be finite and greater than zero"));
     }
     require_unit(data.background_color_r, "Camera2D background red")?;
     require_unit(data.background_color_g, "Camera2D background green")?;
@@ -38,9 +36,7 @@ pub(super) fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
         return Err(invalid_camera_2d("Camera2D viewport must be finite"));
     }
     if !(0.0..=1.0).contains(&data.viewport_x) || !(0.0..=1.0).contains(&data.viewport_y) {
-        return Err(invalid_camera_2d(
-            "Camera2D viewport origin must be in [0, 1]",
-        ));
+        return Err(invalid_camera_2d("Camera2D viewport origin must be in [0, 1]"));
     }
     if data.viewport_width <= 0.0 || data.viewport_height <= 0.0 {
         return Err(invalid_camera_2d(
@@ -53,9 +49,7 @@ pub(super) fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
         ));
     }
     if data.clear_mode > 3 {
-        return Err(invalid_camera_2d(
-            "Camera2D clear_mode must be 0, 1, 2, or 3",
-        ));
+        return Err(invalid_camera_2d("Camera2D clear_mode must be 0, 1, 2, or 3"));
     }
     Ok(())
 }
@@ -140,8 +134,6 @@ pub(super) fn camera_from_ffi(camera: FfiCamera2D) -> Camera2D {
         zone_layers: camera.zone_layers,
         priority: camera.priority,
         clear_mode: camera.clear_mode,
-        renderer: Renderer2DId(AssetId::from_uuid(uuid::Uuid::from_bytes(
-            camera.renderer_id,
-        ))),
+        renderer: Renderer2DId(AssetId::from_uuid(uuid::Uuid::from_bytes(camera.renderer_id))),
     }
 }

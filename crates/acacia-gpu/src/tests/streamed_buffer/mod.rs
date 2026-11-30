@@ -131,8 +131,8 @@ fn the_uses_of_one_submission_each_write_a_buffer_of_their_own() {
 #[test]
 fn a_copy_keeps_its_bind_group_until_it_grows() {
     use crate::api::{
-        BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-        BindingType, BufferBindingType, ShaderStages,
+        BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
+        BufferBindingType, ShaderStages,
     };
 
     let Some(gpu) = counting_device() else { return };
@@ -171,9 +171,7 @@ fn a_copy_keeps_its_bind_group_until_it_grows() {
     }
     let still = gpu.transfer_statistics().since(before);
     // Read-only reuse keeps the same copy and binding on every backend.
-    let writes = |counted: crate::TransferStatistics| {
-        counted.direct_buffer_writes + counted.staged_buffer_writes
-    };
+    let writes = |counted: crate::TransferStatistics| counted.direct_buffer_writes + counted.staged_buffer_writes;
     assert_eq!(writes(still), 1, "{still:?}");
     if tracked(&gpu) {
         assert_eq!(still.staged_buffer_writes, 0, "{still:?}");

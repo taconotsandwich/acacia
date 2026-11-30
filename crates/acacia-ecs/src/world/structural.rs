@@ -26,10 +26,7 @@ impl World {
             added_cursor,
             &mut removed,
         );
-        debug_assert!(
-            removed.is_empty(),
-            "an add target keeps every source column"
-        );
+        debug_assert!(removed.is_empty(), "an add target keeps every source column");
     }
 
     /// Move an entity to an archetype that keeps a subset of its columns.
@@ -77,9 +74,9 @@ impl World {
                     )
                 })
                 .collect();
-            let new_row =
-                self.archetypes
-                    .push_row(new_archetype_id, entity, extra_components, &change_data);
+            let new_row = self
+                .archetypes
+                .push_row(new_archetype_id, entity, extra_components, &change_data);
             let meta = &mut self.entities[entity.index() as usize];
             meta.archetype_id = new_archetype_id;
             meta.row = new_row as u32;
@@ -211,18 +208,11 @@ impl World {
             if let Some(target) = self.archetypes.find_add_target(base_archetype_id, primary) {
                 return target;
             }
-        } else if let Some(target) = self
-            .archetypes
-            .find_bundle_add_target(base_archetype_id, &signature)
-        {
+        } else if let Some(target) = self.archetypes.find_bundle_add_target(base_archetype_id, &signature) {
             return target;
         }
 
-        let old_types = self
-            .archetypes
-            .get(base_archetype_id)
-            .component_types()
-            .to_vec();
+        let old_types = self.archetypes.get(base_archetype_id).component_types().to_vec();
         let mut all_type_ids: Vec<ComponentTypeId> = old_types.clone();
         for &tid in new_type_ids {
             if !all_type_ids.contains(&tid) {
@@ -241,8 +231,7 @@ impl World {
                 .first()
                 .copied()
                 .expect("component add must include at least one type");
-            self.archetypes
-                .cache_add_edge(base_archetype_id, primary, target);
+            self.archetypes.cache_add_edge(base_archetype_id, primary, target);
         }
 
         target
@@ -279,10 +268,7 @@ impl World {
 
             match policy {
                 RemovalPolicy::Prevent => {
-                    let dep_name = self
-                        .component_registry
-                        .get(dep_tid)
-                        .map_or("unknown", |i| i.name);
+                    let dep_name = self.component_registry.get(dep_tid).map_or("unknown", |i| i.name);
                     tracing::warn!("cannot remove component: required by {}", dep_name);
                     return Err("cannot remove: required by dependent component");
                 }
@@ -290,10 +276,7 @@ impl World {
                     cascade.push(dep_tid);
                 }
                 RemovalPolicy::Warn => {
-                    let dep_name = self
-                        .component_registry
-                        .get(dep_tid)
-                        .map_or("unknown", |i| i.name);
+                    let dep_name = self.component_registry.get(dep_tid).map_or("unknown", |i| i.name);
                     tracing::warn!("removing component required by {} (Warn policy)", dep_name);
                 }
             }
@@ -390,10 +373,7 @@ impl World {
         }
 
         for dependent_name in warned_dependents {
-            tracing::warn!(
-                "removing component required by {} (Warn policy)",
-                dependent_name
-            );
+            tracing::warn!("removing component required by {} (Warn policy)", dependent_name);
         }
 
         Ok(present_types
@@ -412,10 +392,7 @@ impl World {
             if let Some(target) = self.archetypes.find_remove_target(source, removed_types[0]) {
                 return target;
             }
-        } else if let Some(target) = self
-            .archetypes
-            .find_bundle_remove_target(source, removed_types)
-        {
+        } else if let Some(target) = self.archetypes.find_bundle_remove_target(source, removed_types) {
             return target;
         }
 
@@ -429,8 +406,7 @@ impl World {
             .collect();
         let target = self.archetypes.get_or_insert(&retained_types);
         if removed_types.len() == 1 {
-            self.archetypes
-                .cache_remove_edge(source, removed_types[0], target);
+            self.archetypes.cache_remove_edge(source, removed_types[0], target);
         } else {
             self.archetypes
                 .cache_bundle_remove_edge(source, removed_types.to_vec(), target);

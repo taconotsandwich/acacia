@@ -23,33 +23,27 @@ pub use command::VoiceStart;
 pub use config::{AudioConfig, BusConfig};
 #[cfg(feature = "wav")]
 pub use mixer::capture::{AudioCaptureOptions, AudioCaptureStatus};
-pub use mixer::compensation::{
-    CompensationPreparation, LatencyCompensationState, LatencyCompensationStatus,
-};
+pub use mixer::compensation::{CompensationPreparation, LatencyCompensationState, LatencyCompensationStatus};
 pub use mixer::graph::meter::BusMeterSnapshot;
 pub mod buffering;
 pub use buffering::AudioStreamBuffering;
-pub use schema::{
-    AmbisonicOrder, AudioObjectConfig, HdrConfig, HdrReleaseMode, SecondaryOutputConfig, hdr,
-    output,
-};
+pub use schema::{AmbisonicOrder, AudioObjectConfig, HdrConfig, HdrReleaseMode, SecondaryOutputConfig, hdr, output};
 pub use state::options::{Placement, PlayOptions};
 mod output_mode;
 pub use backend::{AudioBackend, AudioBackendInfo};
 pub use event::{
-    ActiveSnapshot, AudioBusBindings, AudioSnapshotLoader, Automation, AutomationTarget,
-    BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDucking, ConcurrencyRule,
-    ConcurrencySettings, DuckingMode, EffectParamMix, MAX_CONCURRENCY_GROUPS, ParameterDefinition,
-    ParameterFlags, ParameterKind, SnapshotData, TransitionLatePolicy, VirtualBehavior,
-    VirtualSettings, VirtualSettingsInternal, automation, blend, bus_bindings, bus_meters,
-    concurrency, ducking, labeled_parameter, parameter, transition_status, validate_group,
-    validate_name, virtual_behavior,
+    ActiveSnapshot, AudioBusBindings, AudioSnapshotLoader, Automation, AutomationTarget, BlendedMix, BuiltinParameter,
+    BusVolumeMix, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix,
+    MAX_CONCURRENCY_GROUPS, ParameterDefinition, ParameterFlags, ParameterKind, SnapshotData, TransitionLatePolicy,
+    VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation, blend, bus_bindings, bus_meters,
+    concurrency, ducking, labeled_parameter, parameter, transition_status, validate_group, validate_name,
+    virtual_behavior,
 };
 pub use mixer::BusCpuCost;
 pub use output_mode::AudioOutputMode;
 pub use processor::{
-    AudioPlugin, AudioPluginId, AudioProcessor, AudioProcessorId, AudioProcessorKind,
-    AudioProcessorRegistry, AudioProcessors,
+    AudioPlugin, AudioPluginId, AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessorRegistry,
+    AudioProcessors,
 };
 pub mod input;
 pub use event::transition_status::TransitionPhase;

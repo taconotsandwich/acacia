@@ -43,16 +43,11 @@ impl ExecutableLocations {
             .map(|(_, path)| path.as_path())
     }
 
-    pub(crate) fn capture(
-        &self,
-        role: ExecutableRole,
-    ) -> Result<RequiredExecutableArtifact, ExecutableArtifactError> {
-        let path = self
-            .path(role)
-            .ok_or(ExecutableArtifactError::EnvironmentMissing {
-                role,
-                variable: role.environment_variable(),
-            })?;
+    pub(crate) fn capture(&self, role: ExecutableRole) -> Result<RequiredExecutableArtifact, ExecutableArtifactError> {
+        let path = self.path(role).ok_or(ExecutableArtifactError::EnvironmentMissing {
+            role,
+            variable: role.environment_variable(),
+        })?;
         RequiredExecutableArtifact::capture(role, path.to_path_buf())
     }
 }
@@ -66,12 +61,8 @@ pub(crate) const fn repository_fixture_directory(role: ExecutableRole) -> Option
         ExecutableRole::AcaciaCli => Some("target/acacia-dev/acceptance-cli/debug"),
         ExecutableRole::AcceptanceTest => Some("target/acacia-dev/acceptance-test-worker"),
         ExecutableRole::ImportWorker => Some("target/acacia-dev/import-fixture-worker/debug"),
-        ExecutableRole::EditorUiDriver => {
-            Some("target/acacia-dev/acceptance-editor-driver/debug/examples")
-        }
-        ExecutableRole::Dotnet
-        | ExecutableRole::WasmBindgen
-        | ExecutableRole::TargetDeviceRunner => None,
+        ExecutableRole::EditorUiDriver => Some("target/acacia-dev/acceptance-editor-driver/debug/examples"),
+        ExecutableRole::Dotnet | ExecutableRole::WasmBindgen | ExecutableRole::TargetDeviceRunner => None,
     }
 }
 

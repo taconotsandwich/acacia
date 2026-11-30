@@ -2,9 +2,7 @@ use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 
-use acacia_import_protocol::{
-    CoordinatorFrame, FrameError, ImporterInvocation, read_coordinator_frame,
-};
+use acacia_import_protocol::{CoordinatorFrame, FrameError, ImporterInvocation, read_coordinator_frame};
 
 pub(super) enum CoordinatorInputEvent {
     Invoke {
@@ -46,11 +44,7 @@ impl CoordinatorInput {
     }
 }
 
-fn read_frames(
-    mut reader: impl Read,
-    state: &InvocationState,
-    sender: &mpsc::Sender<CoordinatorInputEvent>,
-) {
+fn read_frames(mut reader: impl Read, state: &InvocationState, sender: &mpsc::Sender<CoordinatorInputEvent>) {
     loop {
         let frame = match read_coordinator_frame(&mut reader) {
             Ok(frame) => frame,
@@ -170,18 +164,16 @@ impl InvocationState {
             Some(last_completed) => CancelResult::IdleViolation(format!(
                 "cancel named request {request_id} while request {last_completed} had completed and no request was active"
             )),
-            None => CancelResult::IdleViolation(format!(
-                "cancel named request {request_id} while no request was active"
-            )),
+            None => {
+                CancelResult::IdleViolation(format!("cancel named request {request_id} while no request was active"))
+            }
         }
     }
 
     fn complete(&self, request_id: u64) -> Result<(), String> {
         let mut state = self.lock();
         let Some(active) = state.active.take() else {
-            return Err(format!(
-                "request {request_id} completed while no request was active"
-            ));
+            return Err(format!("request {request_id} completed while no request was active"));
         };
         if active.request_id != request_id {
             let active_request_id = active.request_id;
@@ -198,8 +190,6 @@ impl InvocationState {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, InvocationStateInner> {
-        self.inner
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }

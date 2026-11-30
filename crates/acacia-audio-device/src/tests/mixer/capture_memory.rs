@@ -12,10 +12,7 @@ use std::sync::Arc;
 struct FilePath(std::path::PathBuf);
 impl FilePath {
     fn new(name: &str) -> Self {
-        Self(std::env::temp_dir().join(format!(
-            "acacia-capture-memory-{}-{name}.wav",
-            std::process::id()
-        )))
+        Self(std::env::temp_dir().join(format!("acacia-capture-memory-{}-{name}.wav", std::process::id())))
     }
 }
 impl Drop for FilePath {
@@ -37,24 +34,14 @@ fn capture_budget_rejection_precedes_allocation_and_preserves_destination() {
     let path = FilePath::new("rejected");
     let layout = SpeakerLayout::stereo();
     let clock = Arc::new(DspClock::new(48_000));
-    let (tap, handle) = acacia_audio_mixer::mixer::capture::start(
-        &path.0,
-        &layout,
-        clock.clone(),
-        &options(),
-        Some(&memory),
-    )
-    .unwrap();
+    let (tap, handle) =
+        acacia_audio_mixer::mixer::capture::start(&path.0, &layout, clock.clone(), &options(), Some(&memory)).unwrap();
     let needed = memory.usage(None).reserved_bytes;
     handle.finish();
     drop(tap);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     std::fs::write(&path.0, b"keep the destination").unwrap();
-    for (category, limit) in [
-        (None, 0),
-        (Some(AudioMemoryCategory::Recording), 0),
-        (None, needed - 1),
-    ] {
+    for (category, limit) in [(None, 0), (Some(AudioMemoryCategory::Recording), 0), (None, needed - 1)] {
         memory.set_limit(None, u64::MAX).unwrap();
         memory
             .set_limit(Some(AudioMemoryCategory::Recording), u64::MAX)
@@ -62,13 +49,7 @@ fn capture_budget_rejection_precedes_allocation_and_preserves_destination() {
         memory.set_limit(category, limit).unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
-                acacia_audio_mixer::mixer::capture::start(
-                    &path.0,
-                    &layout,
-                    clock.clone(),
-                    &options(),
-                    Some(&memory)
-                ),
+                acacia_audio_mixer::mixer::capture::start(&path.0, &layout, clock.clone(), &options(), Some(&memory)),
                 Err(AudioError::MemoryBudget { .. })
             ));
         });
@@ -82,14 +63,9 @@ fn capture_budget_rejection_precedes_allocation_and_preserves_destination() {
 fn capture_ring_budget_follows_both_endpoints_and_retained_status() {
     for reader_first in [false, true] {
         let memory = AudioMemory::default();
-        let (mut tap, mut consumer) = acacia_audio_mixer::mixer::capture::pair(
-            &SpeakerLayout::stereo(),
-            48_000,
-            &options(),
-            8,
-            Some(&memory),
-        )
-        .unwrap();
+        let (mut tap, mut consumer) =
+            acacia_audio_mixer::mixer::capture::pair(&SpeakerLayout::stereo(), 48_000, &options(), 8, Some(&memory))
+                .unwrap();
         let shared = tap.shared.clone();
         let live = memory.usage(None).reserved_bytes;
         let operations = measure_memory_operations(|| tap.analyze(&[0.25; 8], 2, 48_000, 0));
@@ -107,10 +83,7 @@ fn capture_ring_budget_follows_both_endpoints_and_retained_status() {
             assert!(rest.is_empty());
             drop(consumer);
         }
-        assert_eq!(
-            memory.usage(None).reserved_bytes,
-            size_of::<CaptureShared>() as u64
-        );
+        assert_eq!(memory.usage(None).reserved_bytes, size_of::<CaptureShared>() as u64);
         drop(shared);
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }

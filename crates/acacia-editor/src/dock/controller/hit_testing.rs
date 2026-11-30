@@ -24,13 +24,7 @@ impl DockState {
         self.hover_zone_for_panel(leaf_index, "", x, y)
     }
 
-    pub fn hover_zone_for_panel(
-        &self,
-        leaf_index: usize,
-        panel: &str,
-        x: f32,
-        y: f32,
-    ) -> Option<DropPosition> {
+    pub fn hover_zone_for_panel(&self, leaf_index: usize, panel: &str, x: f32, y: f32) -> Option<DropPosition> {
         let leaf = self.layout.leaves.get(leaf_index)?;
         let r = &leaf.rect;
         let body_y = r.y + TAB_STRIP_PX;

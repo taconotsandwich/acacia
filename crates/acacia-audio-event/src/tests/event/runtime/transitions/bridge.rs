@@ -41,14 +41,7 @@ fn bridge_plays_between_departure_and_destination_on_exact_samples() {
     let id = begin(&mut h, authored());
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
-    assert_eq!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .start_sample,
-        Some(146)
-    );
+    assert_eq!(h.events.transition_status(id).unwrap().unwrap().start_sample, Some(146));
     while let Ok(command) = h.receiver.try_recv() {
         h.engine.apply_command(command).unwrap();
     }
@@ -59,34 +52,18 @@ fn bridge_plays_between_departure_and_destination_on_exact_samples() {
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     for (frame, pair) in output.as_chunks::<2>().0.iter().enumerate() {
         for value in pair {
-            near(
-                *value,
-                if (50..146).contains(&(16 + frame)) {
-                    0.125
-                } else {
-                    0.5
-                },
-            );
+            near(*value, if (50..146).contains(&(16 + frame)) { 0.125 } else { 0.5 });
         }
     }
     h.engine.advance_clock(256);
     h.tick();
-    assert_eq!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .start_sample,
-        Some(146)
-    );
+    assert_eq!(h.events.transition_status(id).unwrap().unwrap().start_sample, Some(146));
     assert!((h.events.timeline_position(id) - (0.75 + 126.0 / 48_000.0)).abs() < 1e-8);
     let markers: Vec<_> = h
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } => Some((marker, dsp_sample)),
+            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect();
@@ -131,14 +108,7 @@ fn pause_during_a_bridge_holds_the_destination_and_freezes_its_duration() {
             near(value, 0.5);
         }
         h.tick();
-        assert_eq!(
-            h.events
-                .transition_status(id)
-                .unwrap()
-                .unwrap()
-                .start_sample,
-            Some(346)
-        );
+        assert_eq!(h.events.transition_status(id).unwrap().unwrap().start_sample, Some(346));
         assert!((h.events.timeline_position(id) - 0.751).abs() < 1e-8);
     }
 }
@@ -240,14 +210,7 @@ fn both_bridge_edges_overlap_for_the_authored_fade_duration() {
         }
     }
     h.tick();
-    assert_eq!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .start_sample,
-        Some(242)
-    );
+    assert_eq!(h.events.transition_status(id).unwrap().unwrap().start_sample, Some(242));
     assert_eq!(h.audio.voice_pool.virtual_count(), 1);
 }
 
@@ -259,12 +222,9 @@ fn late_bridge_and_destination_data_follow_the_selected_policy() {
             let mut h = Harness::new(16);
             h.clip("bridge", 2000);
             let id = begin(&mut h, authored());
-            h.events
-                .trigger_transition(id, "to-chorus", Some(policy))
-                .unwrap();
+            h.events.trigger_transition(id, "to-chorus", Some(policy)).unwrap();
             h.tick();
-            let mut producer =
-                super::super::layer_stream_seek::delay_replacement(&mut h, id, member);
+            let mut producer = super::super::layer_stream_seek::delay_replacement(&mut h, id, member);
             for (frame, pair) in h.render(256).as_chunks::<2>().0.iter().enumerate() {
                 let sample = frame + 16;
                 let expected = if policy == WaitForReady || sample < 50 {
@@ -288,22 +248,14 @@ fn late_bridge_and_destination_data_follow_the_selected_policy() {
                 368
             };
             for (frame, pair) in h.render(200).as_chunks::<2>().0.iter().enumerate() {
-                let expected = if 272 + frame < destination {
-                    0.125
-                } else {
-                    0.5
-                };
+                let expected = if 272 + frame < destination { 0.125 } else { 0.5 };
                 for value in pair {
                     near(*value, expected);
                 }
             }
             h.tick();
             assert_eq!(
-                h.events
-                    .transition_status(id)
-                    .unwrap()
-                    .unwrap()
-                    .start_sample,
+                h.events.transition_status(id).unwrap().unwrap().start_sample,
                 Some(destination as u64)
             );
         }
@@ -326,11 +278,7 @@ fn tempo_edits_retime_departure_then_leave_the_bridge_duration_fixed() {
     h.render(frames + 32);
     h.tick();
     assert_eq!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .start_sample,
+        h.events.transition_status(id).unwrap().unwrap().start_sample,
         Some(departure + 96)
     );
     h.beat.set_bpm(60.0).unwrap();
@@ -342,11 +290,7 @@ fn tempo_edits_retime_departure_then_leave_the_bridge_duration_fixed() {
     }
     h.tick();
     assert_eq!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .start_sample,
+        h.events.transition_status(id).unwrap().unwrap().start_sample,
         Some(departure + 96)
     );
     assert!(h.events.drain_notices().any(|notice| notice

@@ -44,13 +44,11 @@ impl Harness {
 
     fn render(&mut self, frames: usize) -> Vec<f32> {
         let mut output = vec![0.0; frames * self.channels];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                apply(&mut self.mixer, &self.commands);
-                self.mixer
-                    .render(&mut output, frames, self.channels, 48_000);
-                self.mixer.advance_clock(frames as u64);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            apply(&mut self.mixer, &self.commands);
+            self.mixer.render(&mut output, frames, self.channels, 48_000);
+            self.mixer.advance_clock(frames as u64);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         output
     }
@@ -59,8 +57,7 @@ impl Harness {
 fn signal(channels: u16, frames: usize) -> Vec<f32> {
     (0..frames)
         .flat_map(|frame| {
-            (0..channels)
-                .map(move |channel| (frame as f32 * 0.071 + f32::from(channel) * 0.13).sin() * 0.25)
+            (0..channels).map(move |channel| (frame as f32 * 0.071 + f32::from(channel) * 0.13).sin() * 0.25)
         })
         .collect()
 }
@@ -107,13 +104,9 @@ fn wide_clip_channels_match_independent_mono_resampling_and_time_stretch() {
             for block in 0..24 {
                 let frames = [1, 7, 97][block % 3];
                 let output = wide.render(frames);
-                for (reference, channel) in
-                    references.iter_mut().zip([0, usize::from(channels) - 1])
-                {
+                for (reference, channel) in references.iter_mut().zip([0, usize::from(channels) - 1]) {
                     let expected = reference.render(frames);
-                    for (frame, expected) in
-                        output.chunks_exact(usize::from(channels)).zip(expected)
-                    {
+                    for (frame, expected) in output.chunks_exact(usize::from(channels)).zip(expected) {
                         assert!(
                             (frame[channel] - expected).abs() < 1e-6,
                             "channels={channels} rate={rate} tempo={tempo} channel={channel}"
@@ -182,11 +175,11 @@ fn wide_pcm_keeps_history_during_virtualization_and_resets_it_on_flush() {
                 .chunks_exact(usize::from(channels))
                 .any(|frame| frame[usize::from(channels) - 1] > 0.5)
         );
-        assert!(output.chunks_exact(usize::from(channels)).all(|frame| {
-            frame[..usize::from(channels) - 1]
-                .iter()
-                .all(|sample| *sample == 0.0)
-        }));
+        assert!(
+            output
+                .chunks_exact(usize::from(channels))
+                .all(|frame| { frame[..usize::from(channels) - 1].iter().all(|sample| *sample == 0.0) })
+        );
         assert!(writer.status().voice_finished);
         assert!(actual.mixer.drain_reclaims() >= 2);
     }

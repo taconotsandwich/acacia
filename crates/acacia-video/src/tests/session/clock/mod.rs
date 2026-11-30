@@ -101,10 +101,7 @@ fn a_restarted_voice_counts_wraps_from_zero_again() {
 #[test]
 fn a_manual_clock_ignores_both_masters() {
     let mut clock = PlaybackClock::new(ClockSource::Manual);
-    assert_eq!(
-        clock.step(Some(0.25), 0.5, motion(0.4)),
-        ClockStep::Advanced
-    );
+    assert_eq!(clock.step(Some(0.25), 0.5, motion(0.4)), ClockStep::Advanced);
     assert_eq!(clock.position(), 0.0);
     clock.set_position(0.3);
     assert!((clock.position() - 0.3).abs() < 1e-9);

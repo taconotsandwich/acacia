@@ -116,12 +116,7 @@ impl MountedUiInstance {
     /// damage either way: a box appearing or leaving is a child of the owner
     /// appearing or leaving, and a restyle costs what the changed longhands
     /// declare.
-    pub fn reconcile_generated_box(
-        &mut self,
-        owner: u32,
-        slot: PseudoElement,
-        style: Option<ComputedStyle>,
-    ) -> bool {
+    pub fn reconcile_generated_box(&mut self, owner: u32, slot: PseudoElement, style: Option<ComputedStyle>) -> bool {
         let wanted = style
             .filter(|style| style.content != GeneratedContent::None)
             // Only an element owns derived boxes. A text run is content
@@ -149,9 +144,7 @@ impl MountedUiInstance {
                 let Some(index) = slot.box_index() else {
                     return false;
                 };
-                let taffy_node = self
-                    .layout_tree
-                    .add_node(computed_to_taffy(&computed_style), owner);
+                let taffy_node = self.layout_tree.add_node(computed_to_taffy(&computed_style), owner);
                 self.layout_tree.insert_child_at(parent, index, taffy_node);
                 self.generated.at_node.insert(taffy_node, (owner, slot));
                 self.generated.boxes.insert(
@@ -173,8 +166,7 @@ impl MountedUiInstance {
                     // `content` states its own damage on its registry row, so
                     // a box holding different text is laid out and drawn again
                     // for the same reason a differently sized one is.
-                    let damage =
-                        DirtyFlags::from(damage_between(&existing.computed_style, &computed_style));
+                    let damage = DirtyFlags::from(damage_between(&existing.computed_style, &computed_style));
                     self.layout_tree
                         .set_style(existing.taffy_node, computed_to_taffy(&computed_style));
                     self.mark_dirty(owner, damage);

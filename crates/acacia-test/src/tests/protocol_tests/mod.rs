@@ -68,8 +68,7 @@ fn progress_transports_evidence_without_claiming_case_completion() {
     let bytes = serde_json::to_vec(&response).unwrap();
     let decoded: WorkerResponseEnvelope = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(decoded.id, Some(82));
-    let WorkerResponse::Session(Ok(TestSessionResponse::Progress { state })) = decoded.response
-    else {
+    let WorkerResponse::Session(Ok(TestSessionResponse::Progress { state })) = decoded.response else {
         panic!("progress response was lost")
     };
     assert_eq!(state.status, TestStatus::Running);
@@ -93,8 +92,7 @@ fn shutdown_failure_retains_a_response_id_and_cleanup_diagnostic() {
             "descendant cleanup failed",
         ))),
     };
-    let decoded: WorkerResponseEnvelope =
-        serde_json::from_slice(&serde_json::to_vec(&response).unwrap()).unwrap();
+    let decoded: WorkerResponseEnvelope = serde_json::from_slice(&serde_json::to_vec(&response).unwrap()).unwrap();
     assert_eq!(decoded.id, Some(83));
     let WorkerResponse::Stopped(Err(failure)) = decoded.response else {
         panic!("lost failure")
@@ -117,8 +115,7 @@ fn failures_preserve_json_payloads_and_missing_field_defaults() {
     assert_eq!(failure.actual.as_deref(), Some(&wire["actual"]));
     assert_eq!(serde_json::to_value(failure).unwrap(), wire);
 
-    let failure: TestFailure =
-        serde_json::from_value(json!({ "kind": "setup", "message": "no fixture" })).unwrap();
+    let failure: TestFailure = serde_json::from_value(json!({ "kind": "setup", "message": "no fixture" })).unwrap();
     assert_eq!(
         serde_json::to_value(failure).unwrap(),
         json!({

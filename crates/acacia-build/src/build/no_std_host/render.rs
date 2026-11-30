@@ -20,17 +20,12 @@ pub(super) fn cargo_toml(spec: &NoStdHostSpec) -> String {
             let mut dependency = features.dependency_fields();
             dependency.insert("path".into(), plugin.crate_dir.display().to_string().into());
             dependency.insert("package".into(), plugin.package_name.clone().into());
-            format!(
-                "project_plugin_{index} = {}\n",
-                toml::Value::Table(dependency)
-            )
+            format!("project_plugin_{index} = {}\n", toml::Value::Table(dependency))
         })
         .collect::<String>();
     let profiles = &spec.profiles;
     let targets = match spec.shape {
-        NoStdHostShape::DesktopShell => {
-            "[[bin]]\nname = \"acacia-runtime\"\npath = \"src/main.rs\"\n"
-        }
+        NoStdHostShape::DesktopShell => "[[bin]]\nname = \"acacia-runtime\"\npath = \"src/main.rs\"\n",
         NoStdHostShape::BareStaticlib => {
             "[lib]\nname = \"acacia_host\"\ncrate-type = [\"staticlib\", \"rlib\"]\n\n[[bin]]\nname = \"acacia-runtime-linkcheck\"\npath = \"src/bin/acacia-runtime-linkcheck.rs\"\n"
         }

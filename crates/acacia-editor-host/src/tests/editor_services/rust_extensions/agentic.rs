@@ -1,12 +1,7 @@
 use super::*;
 use acacia_editor_rs::{EditorHostCallback, LoadedEditorImage};
 
-unsafe extern "C" fn unused_host(
-    _input: *const u8,
-    _length: i32,
-    _output: *mut u8,
-    _capacity: i32,
-) -> i32 {
+unsafe extern "C" fn unused_host(_input: *const u8, _length: i32, _output: *mut u8, _capacity: i32) -> i32 {
     -1
 }
 
@@ -31,11 +26,7 @@ async fn pending() {
     // remains in the host binary.
     let callback = unsafe { EditorHostCallback::new(unused_host) };
     image
-        .call(
-            "initialize",
-            serde_json::json!({"state":null}),
-            Some(callback),
-        )
+        .call("initialize", serde_json::json!({"state":null}), Some(callback))
         .unwrap();
     let result = image
         .call(

@@ -1,8 +1,8 @@
 //! A feedback delay on rings preallocated for two seconds per channel.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
-    flush_non_finite, frames_for_ms, input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    frames_for_ms, input_samples, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -42,11 +42,7 @@ impl Delay {
         DspParam::new("mix", 0.0, 1.0, 0.5),
     ];
 
-    pub fn new(
-        channels: usize,
-        sample_rate: u32,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
         let channels = channels.clamp(1, MAX_CHANNELS);
         let invalid_capacity = || AudioError::InvalidParameter {
             name: "delay history",
@@ -56,9 +52,7 @@ impl Delay {
             .max(1)
             .checked_add(1)
             .ok_or_else(invalid_capacity)?;
-        let samples = channels
-            .checked_mul(capacity)
-            .ok_or_else(invalid_capacity)?;
+        let samples = channels.checked_mul(capacity).ok_or_else(invalid_capacity)?;
         let mut delay = Self {
             values: defaults(Self::PARAMS),
             sample_rate,
@@ -73,8 +67,7 @@ impl Delay {
 
     /// A rate above the construction rate clamps to the preallocated ring.
     fn recompute(&mut self) {
-        self.delay_frames =
-            frames_for_ms(self.values[Self::TIME_MS], self.sample_rate).min(self.capacity - 1);
+        self.delay_frames = frames_for_ms(self.values[Self::TIME_MS], self.sample_rate).min(self.capacity - 1);
     }
 }
 

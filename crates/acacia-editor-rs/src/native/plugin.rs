@@ -81,16 +81,13 @@ pub unsafe fn dispatch(
                 Ok(value) => json!({"value": value}),
                 Err(error) => json!({"error": error}),
             };
-            let bytes = serde_json::to_vec(&value).unwrap_or_else(|_| {
-                br#"{"error":"Could not encode the Rust editor response"}"#.to_vec()
-            });
+            let bytes = serde_json::to_vec(&value)
+                .unwrap_or_else(|_| br#"{"error":"Could not encode the Rust editor response"}"#.to_vec());
             if bytes.len() > MAX_MESSAGE_BYTES {
                 return -2;
             }
             drop(take_response());
-            RESPONSE.with(|response| {
-                response.set(NonNull::new(Box::into_raw(bytes.into_boxed_slice())))
-            });
+            RESPONSE.with(|response| response.set(NonNull::new(Box::into_raw(bytes.into_boxed_slice()))));
         }
         let Some(pointer) = RESPONSE.with(Cell::get) else {
             return -2;
@@ -113,10 +110,7 @@ pub unsafe fn dispatch(
 
 /// Where this image's `acacia_dylib::plugin_function` finds the plugins the editor
 /// runs. It answers only during a callback from the editor, on the editor's thread.
-fn plugin_function_from_host(
-    plugin: &str,
-    function: &str,
-) -> Option<acacia_dylib::ExportedFunction> {
+fn plugin_function_from_host(plugin: &str, function: &str) -> Option<acacia_dylib::ExportedFunction> {
     let export = crate::EditorContext::current()
         .ok()?
         .transport(crate::native::HostRequest::PluginFunction {
@@ -131,13 +125,9 @@ fn plugin_function_from_host(
 }
 
 fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
-    let operation = request["operation"]
-        .as_str()
-        .ok_or("Missing Rust editor operation")?;
+    let operation = request["operation"].as_str().ok_or("Missing Rust editor operation")?;
     match operation {
-        "declarations" => {
-            serde_json::from_str(&crate::declarations()?).map_err(|error| error.to_string())
-        }
+        "declarations" => serde_json::from_str(&crate::declarations()?).map_err(|error| error.to_string()),
         "initialize" => {
             let host = host.ok_or("Missing Rust editor host")?;
             if session().is_some() {
@@ -150,8 +140,7 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
                 PluginScope::default(),
                 project,
                 move |request| {
-                    let request =
-                        serde_json::to_vec(&request).map_err(|error| error.to_string())?;
+                    let request = serde_json::to_vec(&request).map_err(|error| error.to_string())?;
                     let dispatch = |request, length, output, capacity| {
                         // SAFETY: Exchange supplies valid, separate buffers to
                         // the loader's host callback for the duration of this call.
@@ -160,8 +149,7 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
                     // SAFETY: host implements the two-phase exchange ABI and
                     // retains its response until the following copy call.
                     let bytes = unsafe { super::exchange(&request, dispatch) }?;
-                    let response: Value =
-                        serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+                    let response: Value = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
                     if !response["error"].is_null() {
                         return Err(response["error"]["message"]
                             .as_str()

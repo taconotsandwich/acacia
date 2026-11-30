@@ -27,11 +27,7 @@ fn an_answer_of_the_wrong_shape_fails_the_call_and_keeps_the_channel() {
     );
 
     drop(backend);
-    assert_eq!(
-        peer.conversation().len(),
-        3,
-        "both calls must have been sent"
-    );
+    assert_eq!(peer.conversation().len(), 3, "both calls must have been sent");
 }
 
 #[test]

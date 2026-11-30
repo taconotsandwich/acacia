@@ -104,19 +104,14 @@ impl NativeAotBuilder {
     pub fn build(&self) -> Result<PathBuf, NativeAotError> {
         self.control.check()?;
         if !self.project_path.exists() {
-            return Err(NativeAotError::ProjectNotFound(
-                self.project_path.display().to_string(),
-            ));
+            return Err(NativeAotError::ProjectNotFound(self.project_path.display().to_string()));
         }
         let project_path = self.resolved_project_path()?;
         let project_directory = if project_path.is_dir() {
             project_path.as_path()
         } else {
             project_path.parent().ok_or_else(|| {
-                NativeAotError::ProjectNotFound(format!(
-                    "project has no owning directory: {}",
-                    project_path.display()
-                ))
+                NativeAotError::ProjectNotFound(format!("project has no owning directory: {}", project_path.display()))
             })?
         };
         let output_dir = if self.output_dir.is_absolute() {
@@ -155,10 +150,7 @@ impl NativeAotBuilder {
         }
         for (name, value) in &self.msbuild_properties {
             if !value.is_empty() {
-                command.arg(format!(
-                    "-p:{name}={}",
-                    msbuild_escape_property_value(value)
-                ));
+                command.arg(format!("-p:{name}={}", msbuild_escape_property_value(value)));
             }
         }
         configure_nativeaot_env(
@@ -229,10 +221,7 @@ fn detect_rid() -> String {
 }
 
 fn native_lib_name_candidates(project_path: &Path, rid: &str) -> Vec<String> {
-    let stem = project_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("output");
+    let stem = project_path.file_stem().and_then(|s| s.to_str()).unwrap_or("output");
     let assembly_name = read_assembly_name(project_path).unwrap_or_else(|| stem.to_string());
     let extension = native_lib_extension(rid);
 
@@ -343,9 +332,7 @@ fn find_source_generator_project(project_path: &Path) -> Option<PathBuf> {
     };
 
     loop {
-        let sibling = cursor
-            .join("SourceGenerator")
-            .join("Acacia.SourceGenerator.csproj");
+        let sibling = cursor.join("SourceGenerator").join("Acacia.SourceGenerator.csproj");
         if sibling.exists() {
             return Some(sibling);
         }
@@ -421,10 +408,7 @@ fn prepend_env_path(command: &mut Command, key: &str, dirs: &[PathBuf]) {
 }
 
 fn command_env_or_inherited(command: &Command, key: &str) -> Option<OsString> {
-    match command
-        .get_envs()
-        .find(|(name, _)| *name == OsStr::new(key))
-    {
+    match command.get_envs().find(|(name, _)| *name == OsStr::new(key)) {
         Some((_, value)) => value.map(OsStr::to_os_string),
         None => std::env::var_os(key),
     }
@@ -455,17 +439,12 @@ fn macos_native_lib_dirs(control: &DotnetSdkControl) -> Result<Vec<PathBuf>, Nat
 }
 
 #[cfg(target_os = "macos")]
-fn pkg_config_lib_dir(
-    package: &str,
-    control: &DotnetSdkControl,
-) -> Result<Option<PathBuf>, NativeAotError> {
+fn pkg_config_lib_dir(package: &str, control: &DotnetSdkControl) -> Result<Option<PathBuf>, NativeAotError> {
     let Some(executable) = acacia_fs::find_executable("pkg-config") else {
         return Ok(None);
     };
     let output = acacia_process_supervisor::run_captured(
-        Command::new(executable)
-            .arg("--variable=libdir")
-            .arg(package),
+        Command::new(executable).arg("--variable=libdir").arg(package),
         "resolve NativeAOT host library",
         control.deadline,
         &|| control.canceled(),

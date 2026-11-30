@@ -40,9 +40,7 @@ fn a_prefix_editor_runs_the_cli_in_bin() {
 
     assert_eq!(
         resolve_acacia_binary_in(layout.as_ref(), not_on_path).unwrap(),
-        temp.path()
-            .join("acacia-ubuntu/bin")
-            .join(Tool::Cli.file_name())
+        temp.path().join("acacia-ubuntu/bin").join(Tool::Cli.file_name())
     );
 }
 

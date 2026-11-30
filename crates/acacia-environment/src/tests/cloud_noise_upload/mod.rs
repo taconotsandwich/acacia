@@ -41,17 +41,12 @@ fn check_volume_upload(gpu: &GpuDevice) {
             },
         );
         let submission = gpu.submit(encoder.finish()).unwrap();
-        pollster::block_on(gpu.map_buffer(
-            &staging,
-            0..staging.size(),
-            Some(submission),
-            |actual| {
-                let rows = actual.chunks_exact(row_bytes as usize);
-                for (actual, expected) in rows.zip(expected.chunks_exact((size * 4) as usize)) {
-                    assert_eq!(&actual[..expected.len()], expected);
-                }
-            },
-        ))
+        pollster::block_on(gpu.map_buffer(&staging, 0..staging.size(), Some(submission), |actual| {
+            let rows = actual.chunks_exact(row_bytes as usize);
+            for (actual, expected) in rows.zip(expected.chunks_exact((size * 4) as usize)) {
+                assert_eq!(&actual[..expected.len()], expected);
+            }
+        }))
         .unwrap();
         drop(view);
     }
@@ -63,8 +58,7 @@ fn portable_cloud_noise_volumes_preserve_all_slices() {
         backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
         ..acacia_gpu_test_support::gpu_test_graphics_config()
     };
-    let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_config(&config))
-    else {
+    let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_config(&config)) else {
         return;
     };
     check_volume_upload(&gpu);

@@ -7,16 +7,15 @@
 use acacia_ecs::World;
 use acacia_gpu::api::FilterMode;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    ColorTargetState, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    RenderPipeline, RenderPipelineDescriptor, Sampler, SamplerBindingType, SamplerDescriptor,
-    ShaderModuleDescriptor, TextureSampleType, TextureView, TextureViewDimension, VertexState,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBindingType, ColorTargetState, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
+    SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
+    TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState,
-    PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
-    TextureFormat,
+    BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState, PrimitiveState,
+    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer, TextureFormat,
 };
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
@@ -161,15 +160,12 @@ impl RenderFeature for AntiAliasingFeature {
                     quality: settings.quality as f32,
                     sharpness: settings.sharpness,
                 };
-                let Ok(params_buffer) =
-                    params_stream.write(res.gpu, &params.encode(), |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes);
-                    })
-                else {
+                let Ok(params_buffer) = params_stream.write(res.gpu, &params.encode(), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                }) else {
                     return;
                 };
-                let Ok(bind_group_layout) = texture_params_layout(res.gpu, "anti_aliasing_bgl")
-                else {
+                let Ok(bind_group_layout) = texture_params_layout(res.gpu, "anti_aliasing_bgl") else {
                     return;
                 };
                 let Ok(bind_group) = texture_params_bind_group(
@@ -216,10 +212,7 @@ fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuEr
     })
 }
 
-fn texture_params_layout(
-    gpu: &GpuDevice,
-    label: &'static str,
-) -> Result<BindGroupLayout, GpuError> {
+fn texture_params_layout(gpu: &GpuDevice, label: &'static str) -> Result<BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some(label),
         entries: &[

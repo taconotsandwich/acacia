@@ -220,10 +220,7 @@ fn unrelated_warning_does_not_match_the_pending_script_diagnostic_contract() {
     });
 
     assert_eq!(warnings.len(), 1);
-    assert_ne!(
-        warnings[0].diagnostic_code.as_deref(),
-        Some(DIAGNOSTIC_CODE)
-    );
+    assert_ne!(warnings[0].diagnostic_code.as_deref(), Some(DIAGNOSTIC_CODE));
     assert_ne!(warnings[0].message.as_deref(), Some(DIAGNOSTIC_MESSAGE));
 }
 

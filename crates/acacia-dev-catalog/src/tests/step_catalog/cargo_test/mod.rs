@@ -1,8 +1,6 @@
 use super::*;
 use crate::cargo_inventory::{FeaturePredicate, InventoryKind};
-use crate::step_catalog::tests::{
-    catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module,
-};
+use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module};
 
 /// Package `fixture`: a library, an example, and a custom-harness test gated
 /// on feature `gated`.
@@ -40,9 +38,7 @@ fn a_cargo_test_step_runs_one_exact_package() {
         &["cargo", "test", "-p", "fixture", "--lib"][..],
         &["cargo", "nextest", "run", "--package=fixture", "--lib"],
         // Harness arguments after `--` name tests, not packages.
-        &[
-            "cargo", "test", "-p", "fixture", "--lib", "--", "--exact", "other",
-        ],
+        &["cargo", "test", "-p", "fixture", "--lib", "--", "--exact", "other"],
     ] {
         assert_eq!(
             classified(None, command),
@@ -65,10 +61,7 @@ fn a_cargo_test_step_runs_one_exact_package() {
             &["cargo", "test", "-p", "fixture", "-p", "other"][..],
             "requires one exact package, found {\"fixture\", \"other\"}",
         ),
-        (
-            &["cargo", "test", "--lib"],
-            "requires one exact package, found {}",
-        ),
+        (&["cargo", "test", "--lib"], "requires one exact package, found {}"),
         (&["cargo", "test", "--workspace"], "workspace or exclusion"),
         (&["cargo", "test", "--all"], "workspace or exclusion"),
         (
@@ -80,14 +73,7 @@ fn a_cargo_test_step_runs_one_exact_package() {
             "workspace or exclusion",
         ),
         (
-            &[
-                "cargo",
-                "test",
-                "-p",
-                "fixture",
-                "--manifest-path",
-                "other/Cargo.toml",
-            ],
+            &["cargo", "test", "-p", "fixture", "--manifest-path", "other/Cargo.toml"],
             "source or lockfile overrides",
         ),
         (
@@ -95,24 +81,14 @@ fn a_cargo_test_step_runs_one_exact_package() {
             "source or lockfile overrides",
         ),
         (
-            &[
-                "cargo",
-                "test",
-                "-p",
-                "fixture",
-                "--lockfile-path",
-                "other.lock",
-            ],
+            &["cargo", "test", "-p", "fixture", "--lockfile-path", "other.lock"],
             "source or lockfile overrides",
         ),
         (
             &["cargo", "test", "-p", "fixture", "-Zunstable-options"],
             "source or lockfile overrides",
         ),
-        (
-            &["cargo", "test", "-p", "missing"],
-            "no workspace package `missing`",
-        ),
+        (&["cargo", "test", "-p", "missing"], "no workspace package `missing`"),
         (
             &["cargo", "test", "-p", "fixture", "--future-option"],
             "unparsed Cargo option",
@@ -137,27 +113,18 @@ fn a_libtest_step_runs_only_libtest_suites() {
         runs(false, &[ExecutingTarget::Library])
     );
     assert_eq!(
-        error(
-            None,
-            &["cargo", "test", "-p", "fixture", "--features", "gated"]
-        ),
+        error(None, &["cargo", "test", "-p", "fixture", "--features", "gated"]),
         "fixture.step: Cargo target `custom-test:acceptance` uses a custom harness, not libtest"
     );
     assert_eq!(
-        classified(
-            None,
-            &["cargo", "test", "-p", "fixture", "--example", "demo"]
-        ),
+        classified(None, &["cargo", "test", "-p", "fixture", "--example", "demo"]),
         runs(false, &[ExecutingTarget::Example("demo".to_owned())])
     );
     assert_eq!(
         classified(None, &["cargo", "test", "-p", "fixture", "--all-targets"]),
         runs(
             false,
-            &[
-                ExecutingTarget::Library,
-                ExecutingTarget::Example("demo".to_owned())
-            ]
+            &[ExecutingTarget::Library, ExecutingTarget::Example("demo".to_owned())]
         )
     );
 
@@ -165,15 +132,7 @@ fn a_libtest_step_runs_only_libtest_suites() {
     assert_eq!(
         classified(
             None,
-            &[
-                "cargo",
-                "test",
-                "-p",
-                "fixture",
-                "--example",
-                "demo",
-                "--no-run"
-            ]
+            &["cargo", "test", "-p", "fixture", "--example", "demo", "--no-run"]
         ),
         runs(false, &[ExecutingTarget::Example("demo".to_owned())])
     );
@@ -239,17 +198,12 @@ fn a_custom_harness_step_runs_its_one_target() {
     for kind in ["libtest", "nextest"] {
         assert_eq!(
             error(Some(kind), &command),
-            format!(
-                "fixture.step: Cargo target `test:acceptance` uses a custom harness, not {kind}"
-            )
+            format!("fixture.step: Cargo target `test:acceptance` uses a custom harness, not {kind}")
         );
     }
 
     for (command, selected) in [
-        (
-            &["cargo", "test", "-p", "fixture", "--test", "acceptance"][..],
-            "[]",
-        ),
+        (&["cargo", "test", "-p", "fixture", "--test", "acceptance"][..], "[]"),
         (
             &[
                 "cargo",
@@ -281,10 +235,7 @@ fn named_selectors_must_reach_a_target() {
         "fixture.step: Cargo target selectors match no reachable metadata target"
     );
     assert_eq!(
-        error(
-            None,
-            &["cargo", "test", "-p", "fixture", "--bin", "tool", "--lib"]
-        ),
+        error(None, &["cargo", "test", "-p", "fixture", "--bin", "tool", "--lib"]),
         "fixture.step: Cargo metadata has no target matching bin:tool"
     );
 }
@@ -294,10 +245,7 @@ fn a_filter_cannot_select_a_module_the_enabled_features_compile_out() {
     let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
     suite.module_feature_gates = BTreeMap::from([(
         "gated_module".to_owned(),
-        gated_module(
-            "gated_module",
-            FeaturePredicate::Feature("gated".to_owned()),
-        ),
+        gated_module("gated_module", FeaturePredicate::Feature("gated".to_owned())),
     )]);
     let inventory = fixture_inventory(vec![suite]);
     let classified = |features: &[&str]| {
@@ -323,11 +271,7 @@ fn a_filter_cannot_select_a_module_the_enabled_features_compile_out() {
             package: "fixture".to_owned(),
             custom: false,
             targets: BTreeSet::from([ExecutingTarget::IntegrationTest("suite".to_owned())]),
-            test_groups: BTreeSet::from([(
-                "suite".to_owned(),
-                Some("gated_module".to_owned()),
-                None
-            )]),
+            test_groups: BTreeSet::from([("suite".to_owned(), Some("gated_module".to_owned()), None)]),
         }))
     );
 }
@@ -337,10 +281,8 @@ fn a_filter_may_select_a_module_another_executed_target_builds() {
     let gate = FeaturePredicate::Feature("gated".to_owned());
     let mut suite = fixture_target("suite", "test", InventoryKind::IntegrationTest);
     suite.modules = BTreeMap::from([("gated_module".to_owned(), Some(gate.clone()))]);
-    suite.module_feature_gates = BTreeMap::from([(
-        "gated_module".to_owned(),
-        gated_module("gated_module", gate.clone()),
-    )]);
+    suite.module_feature_gates =
+        BTreeMap::from([("gated_module".to_owned(), gated_module("gated_module", gate.clone()))]);
     let mut gated_twice = suite.clone();
     gated_twice.name = "gated_twice".to_owned();
     let classified = |library_gate: Option<FeaturePredicate>, targets: &[&str]| {
@@ -368,9 +310,7 @@ fn a_filter_may_select_a_module_another_executed_target_builds() {
         ]))
     );
     assert_eq!(
-        classified(Some(gate), &["--lib", "--test", "suite"])
-            .unwrap_err()
-            .len(),
+        classified(Some(gate), &["--lib", "--test", "suite"]).unwrap_err().len(),
         1
     );
     assert_eq!(

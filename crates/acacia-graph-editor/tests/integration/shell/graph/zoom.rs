@@ -19,19 +19,12 @@ fn graph_port_labels_keep_their_screen_size_at_any_zoom() {
     run_until_idle(&mut app);
     for (id, left) in [(INPUT, 14.0), (OUTPUT, -102.0)] {
         let key = format!("port:{id}");
-        let cell = rect(
-            &app,
-            entity,
-            item(&app, entity, "graph-items", &key, "graph-item"),
-        );
+        let cell = rect(&app, entity, item(&app, entity, "graph-items", &key, "graph-item"));
         let label = item(&app, entity, "graph-items", &key, "graph-port-label");
         let expected = [cell[0] + left, cell[1] - 4.0, 98.0, 18.0];
         let actual = rect(&app, entity, label);
         assert!(
-            actual
-                .iter()
-                .zip(expected)
-                .all(|(a, e)| (a - e).abs() < 0.01),
+            actual.iter().zip(expected).all(|(a, e)| (a - e).abs() < 0.01),
             "{id}: {actual:?} != {expected:?}"
         );
         let store = app.world.resource::<UiDocumentStore>();
@@ -70,10 +63,7 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
     ] {
         let actual = part(local);
         assert!(
-            actual
-                .iter()
-                .zip(expected)
-                .all(|(a, e)| (a - e).abs() < 0.01),
+            actual.iter().zip(expected).all(|(a, e)| (a - e).abs() < 0.01),
             "{local}: {actual:?} != {expected:?}"
         );
     }
@@ -115,9 +105,7 @@ fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
         let [x, y, width, _] = rect(app, entity, body);
         let top = rect(app, entity, header);
         assert!(
-            top.iter()
-                .zip([x, y, width, 56.0])
-                .all(|(a, e)| (a - e).abs() < 0.01),
+            top.iter().zip([x, y, width, 56.0]).all(|(a, e)| (a - e).abs() < 0.01),
             "{top:?}"
         );
     };
@@ -125,11 +113,7 @@ fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
     covers(&app);
     thread
         .handle()
-        .command(|session| {
-            session
-                .graphs_mut()
-                .select_graph_element_by_id("node", SOURCE, false)
-        })
+        .command(|session| session.graphs_mut().select_graph_element_by_id("node", SOURCE, false))
         .unwrap();
     run_until_idle(&mut app);
     assert!(rules(&app).starts_with("Px(1.0) "), "{}", rules(&app));

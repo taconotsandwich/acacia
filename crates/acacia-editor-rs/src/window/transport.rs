@@ -13,11 +13,7 @@ impl Windows {
 
     pub(crate) fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
         self.ensure_running()?;
-        let id = || {
-            arguments
-                .as_str()
-                .ok_or_else(|| "Missing window id".to_owned())
-        };
+        let id = || arguments.as_str().ok_or_else(|| "Missing window id".to_owned());
         match operation {
             "windowStage" => {
                 self.stage(SavedWindow::decode_state(arguments)?)?;
@@ -69,16 +65,13 @@ impl Windows {
                 Ok(Value::Null)
             }
             "windowVisibility" => {
-                let ids = serde_json::from_value::<Vec<String>>(arguments.clone())
-                    .map_err(|error| error.to_string())?;
+                let ids =
+                    serde_json::from_value::<Vec<String>>(arguments.clone()).map_err(|error| error.to_string())?;
                 self.visibility(&ids);
                 Ok(Value::Null)
             }
             "windowFocus" => {
-                self.focus(
-                    arguments["previous"].as_str(),
-                    arguments["current"].as_str(),
-                );
+                self.focus(arguments["previous"].as_str(), arguments["current"].as_str());
                 Ok(Value::Null)
             }
             "windowUpdate" => self
@@ -88,15 +81,11 @@ impl Windows {
                 self.present(arguments)?;
                 Ok(Value::Null)
             }
-            "windowOwns" => Ok(json!(
-                arguments["id"]
-                    .as_str()
-                    .and_then(|id| self.get(id))
-                    .is_some_and(|entry| arguments["instance"].as_u64()
-                        == Some(entry.handle.instance())
-                        && arguments["canvas"].as_u64() == Some(entry.gui.canvas.get())
-                        && entry.gui.canvas.get() != 0)
-            )),
+            "windowOwns" => Ok(json!(arguments["id"].as_str().and_then(|id| self.get(id)).is_some_and(
+                |entry| arguments["instance"].as_u64() == Some(entry.handle.instance())
+                    && arguments["canvas"].as_u64() == Some(entry.gui.canvas.get())
+                    && entry.gui.canvas.get() != 0
+            ))),
             "windowCapture" => self.capture(),
             "windowRestore" => {
                 self.restoration_ready.set(true);
@@ -111,9 +100,7 @@ impl Windows {
                 for (id, entry) in pending {
                     if self.get(&id).is_none()
                         && self.find(&entry.declaration).is_none_or(|_| {
-                            self.registrations.borrow()[&entry.declaration]
-                                .descriptor
-                                .instances
+                            self.registrations.borrow()[&entry.declaration].descriptor.instances
                                 == EditorWindowInstances::Multiple
                         })
                         && let Err(error) = self.show(entry)
@@ -154,14 +141,12 @@ impl Windows {
             let failures = crate::gui::read_actions(
                 &entry.gui,
                 |cursor| {
-                    serde_json::from_value(self.context.transport(
-                        crate::native::HostRequest::Presentation {
-                            owner: crate::native::GuiTarget::Window { id: id.clone() },
-                            instance: entry.handle.instance(),
-                            canvas,
-                            operation: crate::native::PresentationOperation::ReadActions { cursor },
-                        },
-                    )?)
+                    serde_json::from_value(self.context.transport(crate::native::HostRequest::Presentation {
+                        owner: crate::native::GuiTarget::Window { id: id.clone() },
+                        instance: entry.handle.instance(),
+                        canvas,
+                        operation: crate::native::PresentationOperation::ReadActions { cursor },
+                    })?)
                     .map_err(|error| error.to_string())
                 },
                 || self.current(&entry) && entry.gui.canvas.get() == canvas,
@@ -199,15 +184,13 @@ impl Windows {
             saved.validate()?;
             windows.push(saved);
         }
-        Ok(
-            json!({"windows": windows, "failures": std::mem::take(&mut *self.failures.borrow_mut())}),
-        )
+        Ok(json!({"windows": windows, "failures": std::mem::take(&mut *self.failures.borrow_mut())}))
     }
 
     fn restore(&self, arguments: &Value) -> Result<(), String> {
         if !arguments.is_null() {
-            *self.deferred.borrow_mut() = serde_json::from_value(arguments["windows"].clone())
-                .map_err(|error| error.to_string())?;
+            *self.deferred.borrow_mut() =
+                serde_json::from_value(arguments["windows"].clone()).map_err(|error| error.to_string())?;
         }
         self.restore_registered();
         Ok(())
@@ -241,9 +224,9 @@ impl Windows {
                 if self.pending.borrow().contains_key(&window.id) {
                     return Err("Duplicate restored window id".into());
                 }
-                let existing = self.get(&window.id).filter(|entry| {
-                    self.initializing.get() && entry.declaration == window.declaration_id
-                });
+                let existing = self
+                    .get(&window.id)
+                    .filter(|entry| self.initializing.get() && entry.declaration == window.declaration_id);
                 if self.get(&window.id).is_some() && existing.is_none() {
                     return Err("Duplicate restored window id".into());
                 }
@@ -256,22 +239,19 @@ impl Windows {
                     let mut properties = entry.handle.properties_mut()?;
                     properties.title = window.title;
                     properties.min_size = window.min_size;
-                    properties.max_size =
-                        window.max_size.map(|value| value.unwrap_or(f32::INFINITY));
+                    properties.max_size = window.max_size.map(|value| value.unwrap_or(f32::INFINITY));
                     properties.has_unsaved_changes = window.unsaved;
                     properties.set_update_interval(window.update_interval)?;
                 }
                 if !self.current(&entry) {
-                    self.pending
-                        .borrow_mut()
-                        .insert(entry.handle.id().into(), entry);
+                    self.pending.borrow_mut().insert(entry.handle.id().into(), entry);
                 }
                 Ok(())
             })();
             if let Err(error) = result {
-                self.failures.borrow_mut().push(format!(
-                    "Rust editor window state could not restore: {error}"
-                ));
+                self.failures
+                    .borrow_mut()
+                    .push(format!("Rust editor window state could not restore: {error}"));
             }
         }
     }

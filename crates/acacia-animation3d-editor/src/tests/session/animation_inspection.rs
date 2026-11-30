@@ -3,9 +3,7 @@
 //! that outlived its source, or a node of a revision the document has moved on
 //! from, stops here.
 
-use acacia_animation3d::graph::authoring::{
-    AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph,
-};
+use acacia_animation3d::graph::authoring::{AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph};
 use acacia_animation3d::graph::eval::{PlayStateOptions, StateTarget};
 use acacia_animation3d::inspection::{AnimationEntryTarget, AnimationPreviewError};
 use acacia_core::playback::{PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult};
@@ -70,10 +68,7 @@ impl AnimatedProject {
         let import = session.import_asset(GRAPH_PATH);
         assert!(import.is_success(), "{import:?}");
         let assets = session.snapshot().assets;
-        let graph = assets
-            .iter()
-            .find(|asset| asset.path == GRAPH_PATH)
-            .unwrap();
+        let graph = assets.iter().find(|asset| asset.path == GRAPH_PATH).unwrap();
         let graph = graph.id.parse().unwrap();
         Self {
             temp,
@@ -113,8 +108,7 @@ impl AnimatedProject {
             .iter_mut()
             .find(|node| node.id == self.authored.jump)
             .unwrap();
-        jump.properties
-            .insert(key(Keys::PROPERTY_CLIP), asset_value(clip));
+        jump.properties.insert(key(Keys::PROPERTY_CLIP), asset_value(clip));
         let source = GraphSourceDocument::from_graph(edited).unwrap();
         std::fs::write(self.root.join(GRAPH_PATH), source.source_bytes()).unwrap();
     }
@@ -125,10 +119,7 @@ impl AnimatedProject {
     }
 }
 
-fn start_jump(
-    project: &mut AnimatedProject,
-    channel: u32,
-) -> acacia_core::playback::PlaybackHandle {
+fn start_jump(project: &mut AnimatedProject, channel: u32) -> acacia_core::playback::PlaybackHandle {
     project
         .session
         .drive_animator_preview(|animator| {
@@ -186,10 +177,7 @@ fn a_preview_moves_only_when_it_is_stepped() {
     project.session.step_animator_preview(DT).unwrap();
     let second = project.session.inspect_animation(source).unwrap();
     assert_eq!(second.frame, first.frame + 1);
-    assert_eq!(
-        second.animators[0].inspection.blending.clips[0].time,
-        2.0 * DT
-    );
+    assert_eq!(second.animators[0].inspection.blending.clips[0].time, 2.0 * DT);
 }
 
 #[test]
@@ -223,10 +211,7 @@ fn a_preview_lists_what_it_was_told_to_play_and_where_it_was_authored() {
         [GraphElementId::Node(project.authored.jump)],
         "the row leads to the node of the state it plays"
     );
-    assert_eq!(
-        project.session.snapshot().selected_asset_id,
-        project.graph.to_string()
-    );
+    assert_eq!(project.session.snapshot().selected_asset_id, project.graph.to_string());
 }
 
 #[test]
@@ -239,10 +224,7 @@ fn an_asset_entry_selects_the_asset() {
         .navigate_animation_entry(source, AnimationEntryTarget::Asset(project.clip));
 
     assert_eq!(reached, Ok(()));
-    assert_eq!(
-        project.session.snapshot().selected_asset_id,
-        project.clip.to_string()
-    );
+    assert_eq!(project.session.snapshot().selected_asset_id, project.clip.to_string());
 }
 
 #[test]
@@ -332,9 +314,9 @@ fn a_graph_that_cannot_run_leaves_the_open_preview_running() {
 
     assert_eq!(
         project.session.open_animator_preview(never_imported),
-        Err(AnimationInspectionError::Preview(
-            AnimationPreviewError::NotImported(never_imported)
-        ))
+        Err(AnimationInspectionError::Preview(AnimationPreviewError::NotImported(
+            never_imported
+        )))
     );
 
     assert!(project.session.inspect_animation(source).is_ok());
@@ -364,9 +346,7 @@ fn a_graph_preview_is_read_before_a_sprite_clips_and_closing_it_goes_back() {
     let mut project = AnimatedProject::new();
     enable_test_engine_package(&project.root, "acacia-animation2d");
     project.session.reload_packages().unwrap();
-    let created = project
-        .session
-        .create_and_select_asset(AssetCreation::SpriteClip);
+    let created = project.session.create_and_select_asset(AssetCreation::SpriteClip);
     assert!(created.is_success(), "{created:?}");
     let stamp = project.session.snapshot().animation_selection.clip_stamp;
     let added = project.session.add_animation_frame(&stamp);
@@ -376,29 +356,15 @@ fn a_graph_preview_is_read_before_a_sprite_clips_and_closing_it_goes_back() {
 
     let graph_source = project.open();
     assert_ne!(graph_source, clip_source);
-    assert_eq!(
-        project.session.animation_inspection_source(),
-        Some(graph_source)
-    );
+    assert_eq!(project.session.animation_inspection_source(), Some(graph_source));
     assert_eq!(
         project.session.inspect_animation(clip_source),
         Err(AnimationInspectionError::StaleSession)
     );
 
     project.session.close_animator_preview();
-    assert_eq!(
-        project.session.animation_inspection_source(),
-        Some(clip_source)
-    );
-    assert_eq!(
-        project
-            .session
-            .inspect_animation(clip_source)
-            .unwrap()
-            .sprites
-            .len(),
-        1
-    );
+    assert_eq!(project.session.animation_inspection_source(), Some(clip_source));
+    assert_eq!(project.session.inspect_animation(clip_source).unwrap().sprites.len(), 1);
 }
 
 #[test]
@@ -426,10 +392,7 @@ fn reimporting_the_graph_ends_its_preview() {
     let reimported = project.session.reimport_asset(&project.graph.to_string());
 
     assert_eq!(
-        (
-            reimported.is_success(),
-            project.session.inspect_animation(source)
-        ),
+        (reimported.is_success(), project.session.inspect_animation(source)),
         (true, Err(AnimationInspectionError::StaleSession)),
         "{reimported:?}"
     );
@@ -502,8 +465,8 @@ fn a_preview_with_no_project_says_so() {
     let refused = session.open_animator_preview(AssetId::new());
     assert_eq!(
         refused,
-        Err(AnimationInspectionError::Preview(
-            AnimationPreviewError::Mount("no project is open".to_owned())
-        ))
+        Err(AnimationInspectionError::Preview(AnimationPreviewError::Mount(
+            "no project is open".to_owned()
+        )))
     );
 }

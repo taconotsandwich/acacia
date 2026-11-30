@@ -43,10 +43,7 @@ fn collect_live_physics_entities_into(world: &World, live: &mut PhysicsLiveEntit
     world.query_each::<Entity, Active, acacia_ecs::query::filter::With<Rigidbody2D>>(|entity| {
         live.bodies.insert(entity);
     });
-    world.query_each::<Entity, Active, (
-        acacia_ecs::query::filter::With<Collider2D>,
-        Without<Rigidbody2D>,
-    )>(|entity| {
+    world.query_each::<Entity, Active, (acacia_ecs::query::filter::With<Collider2D>, Without<Rigidbody2D>)>(|entity| {
         live.bodies.insert(entity);
     });
     world.query_each::<Entity, Active, acacia_ecs::query::filter::With<Joint2D>>(|entity| {

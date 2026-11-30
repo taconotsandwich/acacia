@@ -139,9 +139,7 @@ impl ClipPrefetch {
         montages: &HashMap<String, MontageInstance>,
         server: &AssetServer,
     ) {
-        self.use_set(key(graph), || {
-            EntrySet::new(graph.clone(), graph_starts(graph))
-        });
+        self.use_set(key(graph), || EntrySet::new(graph.clone(), graph_starts(graph)));
         let mut active: Vec<_> = montages.iter().collect();
         active.sort_unstable_by(|left, right| left.0.cmp(right.0));
         for (_, instance) in active {
@@ -231,10 +229,7 @@ impl ClipPrefetch {
         caches: impl Iterator<Item = &'a ClipStreamCache>,
     ) -> ClipStreamingStats {
         let mut stats = ClipStreamingStats {
-            refused_prefetches: self
-                .admission
-                .refused
-                .saturating_add(other.admission.refused),
+            refused_prefetches: self.admission.refused.saturating_add(other.admission.refused),
             ..ClipStreamingStats::default()
         };
         let mut seen = std::mem::take(&mut self.census);
@@ -299,9 +294,7 @@ fn graph_starts(graph: &AnimationGraph) -> Vec<(AssetId, f32)> {
 fn start_segment(server: &AssetServer, clip: AssetId, start: f32) -> Option<AssetId> {
     let clip = server.get_handle::<AnimationClip3D>(clip)?.get()?;
     match &clip.tracks {
-        ClipTrackStorage::Segmented(index) => {
-            index.at(clip.wrap_time(start)).map(|segment| segment.id)
-        }
+        ClipTrackStorage::Segmented(index) => index.at(clip.wrap_time(start)).map(|segment| segment.id),
         ClipTrackStorage::Resident(_) => None,
     }
 }
@@ -309,13 +302,7 @@ fn start_segment(server: &AssetServer, clip: AssetId, start: f32) -> Option<Asse
 impl AnimationClip3D {
     /// Append the segments a cursor at `cursor` enters when it moves on by
     /// `distance`, nearest first, leaving out the segment it is in.
-    pub(super) fn travel_segments(
-        &self,
-        cursor: f32,
-        forward: bool,
-        distance: f32,
-        out: &mut Vec<AssetId>,
-    ) {
+    pub(super) fn travel_segments(&self, cursor: f32, forward: bool, distance: f32, out: &mut Vec<AssetId>) {
         let ClipTrackStorage::Segmented(index) = &self.tracks else {
             return;
         };
@@ -325,9 +312,7 @@ impl AnimationClip3D {
             return;
         }
         let mut position = self.wrap_time(cursor);
-        let mut current = segments
-            .partition_point(|segment| segment.end <= position)
-            .min(last);
+        let mut current = segments.partition_point(|segment| segment.end <= position).min(last);
         let first = current;
         let mut remaining = distance;
         // Whether clip time grows as the cursor moves.

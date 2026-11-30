@@ -91,8 +91,7 @@ impl ByteColumn {
         );
         self.reserve_row();
         self.buf.extend_from_slice(bytes);
-        self.buf
-            .resize(self.base + (self.len + 1) * self.item_stride, 0);
+        self.buf.resize(self.base + (self.len + 1) * self.item_stride, 0);
         self.len += 1;
     }
 
@@ -187,11 +186,7 @@ impl ByteColumn {
     #[cfg(test)]
     pub(crate) fn assert_invariants(&self) {
         assert!(self.base < self.item_layout.align());
-        assert!(
-            self.data_ptr()
-                .addr()
-                .is_multiple_of(self.item_layout.align())
-        );
+        assert!(self.data_ptr().addr().is_multiple_of(self.item_layout.align()));
         assert!(self.buf.capacity() >= self.item_layout.align());
         assert_eq!(self.buf.len(), self.live_end());
     }
@@ -323,11 +318,7 @@ impl ComponentColumn for ByteColumn {
         panic!("byte columns hold no boxed values")
     }
 
-    fn swap_boxed(
-        &mut self,
-        _row: usize,
-        _value: Box<dyn Any + Send + Sync>,
-    ) -> Box<dyn Any + Send + Sync> {
+    fn swap_boxed(&mut self, _row: usize, _value: Box<dyn Any + Send + Sync>) -> Box<dyn Any + Send + Sync> {
         panic!("byte columns hold no boxed values")
     }
 

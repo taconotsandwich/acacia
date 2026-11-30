@@ -32,13 +32,8 @@ fn clicking_a_graph_slider_knob_preserves_values_between_screen_pixels() {
 fn point(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> [f32; 2] {
     let element = item(app, entity, "graph-items", key, local);
     let store = app.world.resource::<UiDocumentStore>();
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
-            .unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 fn factor(thread: &SessionThread) -> f64 {
@@ -54,9 +49,7 @@ fn factor(thread: &SessionThread) -> f64 {
         .iter()
         .find(|node| node.id.to_string() == SOURCE)
         .unwrap();
-    let acacia_graph::GraphValue::F64(value) =
-        node.properties.get(&"factor".parse().unwrap()).unwrap()
-    else {
+    let acacia_graph::GraphValue::F64(value) = node.properties.get(&"factor".parse().unwrap()).unwrap() else {
         panic!("float property")
     };
     *value
@@ -104,12 +97,7 @@ fn graph_slider_cancels_escape_hide_and_document_reload() {
             "escape" => viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]),
             "hide" => asset_preview::show(&mut app, "graph", "viewport"),
             "reload" => {
-                let handle = app
-                    .world
-                    .get_component::<UICanvas>(entity)
-                    .unwrap()
-                    .document
-                    .clone();
+                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -120,11 +108,7 @@ fn graph_slider_cancels_escape_hide_and_document_reload() {
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, start, false);
         run_until_idle(&mut app);
-        assert_eq!(
-            std::fs::read_to_string(&source).unwrap(),
-            before,
-            "{reason}"
-        );
+        assert_eq!(std::fs::read_to_string(&source).unwrap(), before, "{reason}");
         if reason == "hide" {
             asset_preview::show(&mut app, "viewport", "graph");
         }
@@ -144,10 +128,7 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     pointer_frame(&mut app, end, true);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
     run_until_idle(&mut app);
-    let frame = thread
-        .handle()
-        .graph_frame(None, None, Some(OUTPUT.into()))
-        .unwrap();
+    let frame = thread.handle().graph_frame(None, None, Some(OUTPUT.into())).unwrap();
     assert_eq!(frame.compatible_ports, vec![INPUT.to_owned()]);
     // Opacity paints only the box that carries it, so the dim must land on
     // the dot and the label that `node.slint` fades with its port cell.
@@ -175,10 +156,7 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     let border = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        document
-            .style(document.resolve(dot).unwrap())
-            .border_color
-            .top
+        document.style(document.resolve(dot).unwrap()).border_color.top
     };
     let rejected = border(&app);
     assert!(rejected.r > 0.9 && rejected.g < 0.5, "{rejected:?}");
@@ -203,18 +181,10 @@ fn graph_zoomed_out_ports_keep_ten_pixel_targets_for_connection_drops() {
     run_until_idle(&mut app);
     let start = point(&app, entity, &format!("port:{OUTPUT}"), "graph-port-dot");
     let mut end = point(&app, entity, &format!("port:{INPUT}"), "graph-port-dot");
-    let dot = item(
-        &app,
-        entity,
-        "graph-items",
-        &format!("port:{INPUT}"),
-        "graph-port-dot",
-    );
+    let dot = item(&app, entity, "graph-items", &format!("port:{INPUT}"), "graph-port-dot");
     {
         let store = app.world.resource::<UiDocumentStore>();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), dot)
-                .unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), dot).unwrap();
         assert!((rect.width.get() - 10.0).abs() < 0.1);
         assert!((rect.height.get() - 10.0).abs() < 0.1);
     }
@@ -280,12 +250,7 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
             .focused
             .get()
     };
-    let first = point(
-        &app,
-        entity,
-        &format!("property:{SOURCE}:position"),
-        "graph-property-0",
-    );
+    let first = point(&app, entity, &format!("property:{SOURCE}:position"), "graph-property-0");
     let tab = |app: &mut App| viewport::keys(app, &[("Tab", true), ("Tab", false)]);
     let shift_tab = |app: &mut App| {
         viewport::keys(app, &[("ShiftLeft", true), ("Tab", true)]);

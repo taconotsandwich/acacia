@@ -18,8 +18,8 @@ pub use acacia_script_rs::editor::{component_editor, custom_field_drawer, field_
 pub use acacia_script_rs::editor::{overlay, settings_page};
 #[cfg(feature = "plugin")]
 pub use inspectors::{
-    ComponentEditor, FieldDrawer, FieldHandle, FrameBounds, InspectorGui, InspectorTarget,
-    PropertyValue, ValidationResult,
+    ComponentEditor, FieldDrawer, FieldHandle, FrameBounds, InspectorGui, InspectorTarget, PropertyValue,
+    ValidationResult,
 };
 #[cfg(feature = "plugin")]
 pub use panels::{EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry, SettingsPage};
@@ -35,26 +35,25 @@ pub use acacia_script_rs::serializable;
 pub use acacia_ui_api as ui;
 #[cfg(feature = "plugin")]
 pub use curve::{
-    CurveAxis, CurveDomain, CurveEdit, CurveEditKind, CurveEditor, CurvePoint, CurveSurface,
-    CurveView, bind_curve,
+    CurveAxis, CurveDomain, CurveEdit, CurveEditKind, CurveEditor, CurvePoint, CurveSurface, CurveView, bind_curve,
 };
 #[cfg(feature = "plugin")]
 pub use gui::{
-    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, EditorGui,
-    PresentationValue, StyleValue, UiAction, UiPresentation,
+    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, EditorGui, PresentationValue,
+    StyleValue, UiAction, UiPresentation,
 };
 #[cfg(feature = "plugin")]
 pub use window::{
-    DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowInstances,
-    EditorWindowRegistry, EditorWindows, WindowHandle, WindowProperties,
+    DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowInstances, EditorWindowRegistry,
+    EditorWindows, WindowHandle, WindowProperties,
 };
 #[cfg(feature = "plugin")]
 mod gizmos;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::{GizmoType, draw_gizmo};
 pub use build::{
-    BuildConfiguration, BuildOptions, BuildPipeline, BuildProcessor, BuildProfile, BuildProfileId,
-    BuildReport, BuildResultKind, BuildTarget,
+    BuildConfiguration, BuildOptions, BuildPipeline, BuildProcessor, BuildProfile, BuildProfileId, BuildReport,
+    BuildResultKind, BuildTarget,
 };
 #[cfg(feature = "plugin")]
 pub use gizmos::{EditorGizmos, GizmoTarget};
@@ -65,9 +64,7 @@ pub use assets::{AssetChangeEvent, AssetChangeKind, AssetChanges, AssetId, Asset
 mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::{
-    asset_postprocessor, asset_preview_provider, build_processor, editor_tool,
-};
+pub use acacia_script_rs::editor::{asset_postprocessor, asset_preview_provider, build_processor, editor_tool};
 #[cfg(feature = "graph")]
 mod graph_schemas;
 #[cfg(feature = "graph")]
@@ -77,8 +74,8 @@ pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
 pub use tool::{DeclaredEditorTool, EditorTools};
 pub use tool::{
-    EditorTool, Key, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerButton,
-    ToolPointerEvent, ToolPointerPhase, ToolResponse,
+    EditorTool, Key, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent,
+    ToolPointerPhase, ToolResponse,
 };
 pub use viewport::SnapSettings;
 
@@ -94,8 +91,7 @@ pub fn declarations() -> Result<String, String> {
     if !acacia_script_rs::__private::SCRIPT_RECORD_BUILDERS.is_empty() {
         return Err("An editor image cannot contain game script callbacks".into());
     }
-    acacia_script_rs::editor::document::editor_declarations_json()
-        .map_err(|error| error.to_string())
+    acacia_script_rs::editor::document::editor_declarations_json().map_err(|error| error.to_string())
 }
 
 #[cfg(feature = "plugin")]
@@ -104,8 +100,7 @@ mod session;
 pub use session::EditorPluginSession;
 #[cfg(feature = "plugin")]
 pub use session::previews::{
-    AssetPreviewAnswer, AssetPreviewAsset, AssetPreviewProvider, AssetPreviewRequest,
-    AssetPreviewState,
+    AssetPreviewAnswer, AssetPreviewAsset, AssetPreviewProvider, AssetPreviewRequest, AssetPreviewState,
 };
 #[cfg(feature = "plugin")]
 mod linked;
@@ -131,16 +126,13 @@ pub mod __private {
     pub use crate::gui::Surface;
     #[cfg(feature = "plugin")]
     pub use crate::inspectors::{
-        EDITOR_INSPECTOR_FACTORIES, FieldDrawerAttributeKey, InspectorFactory,
-        InspectorFactoryKind, OneFieldDrawerPerAttributeAtThisLevel, create_component_editor,
-        create_field_drawer,
+        EDITOR_INSPECTOR_FACTORIES, FieldDrawerAttributeKey, InspectorFactory, InspectorFactoryKind,
+        OneFieldDrawerPerAttributeAtThisLevel, create_component_editor, create_field_drawer,
     };
     #[cfg(feature = "plugin")]
     pub use crate::package_assets::{EDITOR_PACKAGE_ASSETS, PackageAsset};
     #[cfg(feature = "plugin")]
-    pub use crate::panels::{
-        EDITOR_PANEL_FACTORIES, PanelFactory, create_overlay, create_settings_page,
-    };
+    pub use crate::panels::{EDITOR_PANEL_FACTORIES, PanelFactory, create_overlay, create_settings_page};
     #[cfg(feature = "plugin")]
     pub use crate::session::previews::{AssetPreviewFactory, EDITOR_ASSET_PREVIEW_FACTORIES};
     #[cfg(feature = "plugin")]

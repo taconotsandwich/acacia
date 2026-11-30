@@ -74,10 +74,7 @@ cull = "back"
             ..
         } if name == "albedo_texture" && sampler == "main_sampler"
     ));
-    assert_eq!(
-        descriptor.samplers[0].state.wrap_u,
-        crate::SamplerWrap::Clamp
-    );
+    assert_eq!(descriptor.samplers[0].state.wrap_u, crate::SamplerWrap::Clamp);
     assert_eq!(descriptor.passes[0].phase, MaterialPassPhase::Opaque);
     assert_eq!(descriptor.passes[0].cull, MaterialCullMode::Back);
 }

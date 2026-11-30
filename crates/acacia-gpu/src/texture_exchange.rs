@@ -29,10 +29,7 @@ pub struct TextureExchangeDescriptor {
 /// Creates an exchange whose slot textures are allocated on `gpu` as the
 /// producer asks for them.
 #[must_use]
-pub fn texture_exchange(
-    gpu: &GpuDevice,
-    descriptor: TextureExchangeDescriptor,
-) -> (TextureProducer, TextureConsumer) {
+pub fn texture_exchange(gpu: &GpuDevice, descriptor: TextureExchangeDescriptor) -> (TextureProducer, TextureConsumer) {
     exchange(
         gpu,
         (0..descriptor.slots).map(|_| Slot::default()).collect(),
@@ -46,10 +43,7 @@ pub fn texture_exchange(
 /// [`TextureProducer::acquire_slot`], once the frame in it is complete, and
 /// asks [`TextureProducer::is_spare`] before letting a slot be written again.
 #[must_use]
-pub fn texture_exchange_over(
-    gpu: &GpuDevice,
-    textures: Vec<Texture>,
-) -> (TextureProducer, TextureConsumer) {
+pub fn texture_exchange_over(gpu: &GpuDevice, textures: Vec<Texture>) -> (TextureProducer, TextureConsumer) {
     let slots = textures
         .into_iter()
         .map(|texture| {
@@ -130,11 +124,7 @@ impl Exchange {
     /// or still being sampled.
     fn is_spare(&self, index: usize, completed: Option<SubmissionId>) -> bool {
         let slot = &self.slots[index];
-        self.latest != Some(index)
-            && !slot.lent
-            && slot
-                .sampled
-                .is_none_or(|sampled| completed >= Some(sampled))
+        self.latest != Some(index) && !slot.lent && slot.sampled.is_none_or(|sampled| completed >= Some(sampled))
     }
 
     fn spare(&self, width: u32, height: u32, completed: Option<SubmissionId>) -> Option<usize> {
@@ -238,11 +228,7 @@ impl TextureProducer {
         Ok(self.acquire_slot_at(index, completed))
     }
 
-    fn acquire_slot_at(
-        &mut self,
-        index: usize,
-        completed: Option<SubmissionId>,
-    ) -> Option<ExchangeSlot> {
+    fn acquire_slot_at(&mut self, index: usize, completed: Option<SubmissionId>) -> Option<ExchangeSlot> {
         self.writing = None;
         let mut exchange = self.shared.lock().unwrap();
         if !exchange.is_spare(index, completed) {

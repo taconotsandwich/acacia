@@ -38,10 +38,7 @@ struct Tally(i32);
 impl Resource for Tally {}
 
 fn ids() -> (ComponentTypeId, ComponentTypeId) {
-    (
-        ComponentTypeId::of::<Hits>(),
-        ComponentTypeId::of::<Shield>(),
-    )
+    (ComponentTypeId::of::<Hits>(), ComponentTypeId::of::<Shield>())
 }
 
 /// One entity carrying both columns, plus the resource every test declares.
@@ -112,9 +109,7 @@ fn a_column_is_borrowable_again_once_the_scope_ends() {
         }),
         Some(())
     );
-    let after = cell.with_component_mut_by_id(entity, hits, |mut slot| {
-        slot.typed_mut::<Hits>().expect("hits row").0
-    });
+    let after = cell.with_component_mut_by_id(entity, hits, |mut slot| slot.typed_mut::<Hits>().expect("hits row").0);
 
     assert_eq!(
         after,
@@ -178,11 +173,7 @@ fn disjoint_columns_and_a_resource_are_held_together() {
         // The resource guard is live for the whole split borrow below.
         let mut tally = cell.get_resource_mut::<Tally>().expect("tally resource");
         cell.with_split_borrow(entity, &request, |mut view| {
-            assert_eq!(
-                view.writes_mut().len(),
-                2,
-                "both columns are guarded at once"
-            );
+            assert_eq!(view.writes_mut().len(), 2, "both columns are guarded at once");
             let hits_row = view
                 .write(hits)
                 .expect("hits slot")

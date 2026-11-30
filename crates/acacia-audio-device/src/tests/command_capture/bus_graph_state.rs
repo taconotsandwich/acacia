@@ -62,21 +62,9 @@ fn graph() -> Box<BusGraph> {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    assert!(
-        graph
-            .layout
-            .set_send(BusId(41), BusId(0), 0.25, SendTap::PreFader)
-    );
-    assert!(
-        graph
-            .layout
-            .set_send(BusId(41), BusId(9), 0.47, SendTap::PostFader)
-    );
-    assert!(
-        graph
-            .layout
-            .set_send(BusId(41), BusId(0), 0.0, SendTap::PreFader)
-    );
+    assert!(graph.layout.set_send(BusId(41), BusId(0), 0.25, SendTap::PreFader));
+    assert!(graph.layout.set_send(BusId(41), BusId(9), 0.47, SendTap::PostFader));
+    assert!(graph.layout.set_send(BusId(41), BusId(0), 0.0, SendTap::PreFader));
     assert!(graph.layout.set_sidechain(
         BusId(41),
         Some(SidechainDuck {
@@ -109,23 +97,19 @@ fn graph() -> Box<BusGraph> {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    graph.buses[1].modulators[0] = Some(ModulatorState::new(Modulator::volume(
-        ModulatorSource::Random {
-            min: 0.53,
-            max: 0.91,
-            rate_hz: 771.3,
-            seed: 713,
-        },
-    )));
-    graph.buses[1].modulators[1] = Some(ModulatorState::new(Modulator::volume(
-        ModulatorSource::Lfo {
-            waveform: LfoWaveform::Sine,
-            frequency_hz: 711.13,
-            phase: 0.73,
-            min: 0.3,
-            max: 0.8,
-        },
-    )));
+    graph.buses[1].modulators[0] = Some(ModulatorState::new(Modulator::volume(ModulatorSource::Random {
+        min: 0.53,
+        max: 0.91,
+        rate_hz: 771.3,
+        seed: 713,
+    })));
+    graph.buses[1].modulators[1] = Some(ModulatorState::new(Modulator::volume(ModulatorSource::Lfo {
+        waveform: LfoWaveform::Sine,
+        frequency_hz: 711.13,
+        phase: 0.73,
+        min: 0.3,
+        max: 0.8,
+    })));
     graph.buses[1].modulators[2] = Some(ModulatorState::new(Modulator {
         target: ModulationTarget::EffectParameter {
             slot: 0,
@@ -177,11 +161,7 @@ fn process(graph: &mut BusGraph, frames: usize, start: u64) {
         let phase = (start + frame as u64) as f32 * 0.073;
         graph.buses[1].mix_buffer[frame * 2] = phase.sin() * 0.31;
         graph.buses[1].mix_buffer[frame * 2 + 1] = phase.cos() * 0.17;
-        let key = if (start + frame as u64) % 197 < 73 {
-            0.51
-        } else {
-            0.001
-        };
+        let key = if (start + frame as u64) % 197 < 73 { 0.51 } else { 0.001 };
         graph.buses[3].mix_buffer[frame * 2..frame * 2 + 2].fill(key);
     }
     graph.process(frames, 2, 48000, start, None);
@@ -200,13 +180,7 @@ fn record(graph: &BusGraph) -> RecordedBusGraph {
 fn restore(recorded: RecordedBusGraph) -> Box<BusGraph> {
     recorded
         .prepare(
-            &mut AnalyzerReplayRegistry::new(
-                &[],
-                vec![],
-                None,
-                &acacia_audio_core::AudioMemory::default(),
-            )
-            .unwrap(),
+            &mut AnalyzerReplayRegistry::new(&[], vec![], None, &acacia_audio_core::AudioMemory::default()).unwrap(),
             &mut acacia_audio_clock::clock::deadline::ReplaySchedule::new(
                 std::sync::Arc::new(acacia_audio_clock::DspClock::new(48000)),
                 &acacia_audio_core::AudioMemory::default(),
@@ -216,8 +190,7 @@ fn restore(recorded: RecordedBusGraph) -> Box<BusGraph> {
 }
 
 #[test]
-fn command_capture_bus_checkpoint_keeps_running_fades_dsp_modulation_and_routing_without_allocating()
- {
+fn command_capture_bus_checkpoint_keeps_running_fades_dsp_modulation_and_routing_without_allocating() {
     for history in [0, 1, 37, 129, 2000] {
         let mut original = graph();
         let mut position = 0;
@@ -237,9 +210,7 @@ fn command_capture_bus_checkpoint_keeps_running_fades_dsp_modulation_and_routing
         for frames in [1, 13, 64].into_iter().cycle().take(60) {
             process(&mut original, frames, position as u64);
             process(&mut restored, frames, position as u64);
-            for (index, (expected, actual)) in
-                original.buses.iter().zip(&restored.buses).enumerate()
-            {
+            for (index, (expected, actual)) in original.buses.iter().zip(&restored.buses).enumerate() {
                 assert_eq!(
                     &*expected.mix_buffer, &*actual.mix_buffer,
                     "history {history}, bus {index}, position {position}"
@@ -253,10 +224,7 @@ fn command_capture_bus_checkpoint_keeps_running_fades_dsp_modulation_and_routing
         process(&mut original, 64, 0);
         process(&mut restored, 64, 0);
         assert_eq!(original.layout, restored.layout);
-        assert_eq!(
-            &*original.buses[0].mix_buffer,
-            &*restored.buses[0].mix_buffer
-        );
+        assert_eq!(&*original.buses[0].mix_buffer, &*restored.buses[0].mix_buffer);
     }
 }
 
@@ -294,18 +262,10 @@ fn command_capture_bus_checkpoint_rejects_malformed_histories_and_routing() {
         }
         assert!(broken.validate().is_err(), "fault {fault}");
     }
-    let original_layout = graph
-        .layout
-        .copy(&acacia_audio_core::AudioMemory::default())
-        .unwrap();
+    let original_layout = graph.layout.copy(&acacia_audio_core::AudioMemory::default()).unwrap();
     let mut sends = recorded.sends.clone();
     sends[0] = sends[1];
-    assert!(
-        graph
-            .layout
-            .restore_recorded(&sends, &recorded.sidechains)
-            .is_err()
-    );
+    assert!(graph.layout.restore_recorded(&sends, &recorded.sidechains).is_err());
     assert_eq!(graph.layout, original_layout);
 }
 
@@ -318,9 +278,7 @@ fn command_capture_replays_graph_with_preexisting_history_and_later_runtime_edit
     }
     let mut run = Run::configured(config);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    run.audio
-        .try_send(AudioCommand::SetBusGraph { graph })
-        .unwrap();
+    run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
     run.audio
         .play(
             &clip(),

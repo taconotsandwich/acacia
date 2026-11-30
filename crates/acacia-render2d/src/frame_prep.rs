@@ -22,9 +22,7 @@ use bytemuck::cast_slice;
 
 use crate::camera_selection::{Render2DView, active_render_camera2d};
 use crate::instance::SpriteInstance;
-use crate::render_feature::{
-    CollectedFrame, CollectedSprite, SpriteCollectScratch, collect_sprites_into,
-};
+use crate::render_feature::{CollectedFrame, CollectedSprite, SpriteCollectScratch, collect_sprites_into};
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::AlphaMode;
 
@@ -50,9 +48,7 @@ impl Resource for SpriteNormalMapBindings {}
 
 impl SpriteNormalMapBindings {
     pub fn new() -> Self {
-        Self {
-            map: HashMap::new(),
-        }
+        Self { map: HashMap::new() }
     }
 
     pub fn insert(&mut self, image_id: AssetId, texture: TextureHandle) {
@@ -225,17 +221,10 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
     }
     world.insert_resource(PreparedRender2DView(view.copied()));
 
-    let mut scratch = world
-        .remove_resource::<SpriteFramePrepScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<SpriteFramePrepScratch>().unwrap_or_default();
 
     // Phase 1: collect sprites (CPU-side; reads world immutably).
-    collect_sprites_into(
-        world,
-        view,
-        &mut scratch.collected,
-        &mut scratch.collect_scratch,
-    );
+    collect_sprites_into(world, view, &mut scratch.collected, &mut scratch.collect_scratch);
     let normal_bindings = world.get_resource::<SpriteNormalMapBindings>();
     resolve_sprite_normal_textures(&mut scratch.collected.sprites, normal_bindings.as_deref());
     drop(normal_bindings);
@@ -270,8 +259,7 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
             None => (true, 0),
         };
         if need_resize {
-            let new_capacity =
-                SpriteInstanceBuffer::next_capacity(current_capacity, scratch.instances.len());
+            let new_capacity = SpriteInstanceBuffer::next_capacity(current_capacity, scratch.instances.len());
             let new_buffer = {
                 let gpu = world
                     .get_resource::<GpuDevice>()
@@ -280,8 +268,7 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
                 gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
                     label: Some("acacia.render2d.instance_buffer"),
                     size: size_bytes,
-                    usage: acacia_gpu::api::BufferUsages::VERTEX
-                        | acacia_gpu::api::BufferUsages::COPY_DST,
+                    usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
                 })
             };
             let Ok(new_buffer) = new_buffer else {
@@ -319,9 +306,7 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
             let gpu = world.get_resource::<GpuDevice>();
             let buffer_res = world.get_resource::<SpriteInstanceBuffer>();
             match (gpu.as_deref(), buffer_res.as_deref()) {
-                (Some(gpu), Some(buffer_res)) => buffer_res
-                    .buffer()
-                    .map(|buffer| gpu.write_buffer(buffer, 0, bytes)),
+                (Some(gpu), Some(buffer_res)) => buffer_res.buffer().map(|buffer| gpu.write_buffer(buffer, 0, bytes)),
                 _ => return,
             }
         };
@@ -358,10 +343,7 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
 /// uploaded) are emitted with `texture = TextureHandle::PLACEHOLDER`; the
 /// render feature treats the placeholder as "skip this batch" via
 /// `TextureStore::view` returning `Err`.
-fn build_prepared_atlases(
-    sprites: &[CollectedSprite],
-    atlas_list: &[AssetId],
-) -> Vec<PreparedAtlas> {
+fn build_prepared_atlases(sprites: &[CollectedSprite], atlas_list: &[AssetId]) -> Vec<PreparedAtlas> {
     let mut output = Vec::new();
     let mut metadata = HashMap::new();
     build_prepared_atlases_into(sprites, atlas_list, &mut output, &mut metadata);
@@ -377,33 +359,24 @@ fn build_prepared_atlases_into(
     output.clear();
     metadata.clear();
     for sprite in sprites {
-        metadata
-            .entry(sprite.atlas_asset)
-            .or_insert_with(|| PreparedAtlasMeta {
-                texture: sprite.atlas_texture.unwrap_or(TextureHandle::PLACEHOLDER),
-                alpha_mode: sprite.atlas_alpha_mode,
-            });
+        metadata.entry(sprite.atlas_asset).or_insert_with(|| PreparedAtlasMeta {
+            texture: sprite.atlas_texture.unwrap_or(TextureHandle::PLACEHOLDER),
+            alpha_mode: sprite.atlas_alpha_mode,
+        });
     }
     output.reserve(atlas_list.len().saturating_sub(output.capacity()));
     output.extend(atlas_list.iter().map(|id| {
         let entry = metadata.get(id);
         PreparedAtlas {
             asset_id: *id,
-            texture: entry
-                .map(|e| e.texture)
-                .unwrap_or(TextureHandle::PLACEHOLDER),
-            alpha_mode: entry
-                .map(|e| e.alpha_mode)
-                .unwrap_or(AlphaMode::Premultiplied),
+            texture: entry.map(|e| e.texture).unwrap_or(TextureHandle::PLACEHOLDER),
+            alpha_mode: entry.map(|e| e.alpha_mode).unwrap_or(AlphaMode::Premultiplied),
         }
     }));
     metadata.clear();
 }
 
-fn resolve_sprite_normal_textures(
-    sprites: &mut [CollectedSprite],
-    normal_bindings: Option<&SpriteNormalMapBindings>,
-) {
+fn resolve_sprite_normal_textures(sprites: &mut [CollectedSprite], normal_bindings: Option<&SpriteNormalMapBindings>) {
     for sprite in sprites {
         sprite.normal_texture = sprite
             .normal_map
@@ -423,10 +396,7 @@ pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
 ///
 /// Not part of the public render API — callers in production code use
 /// `prepare_sprite_frame_system` instead.
-pub fn build_prepared_atlases_for_test(
-    sprites: &[CollectedSprite],
-    atlas_list: &[AssetId],
-) -> Vec<PreparedAtlas> {
+pub fn build_prepared_atlases_for_test(sprites: &[CollectedSprite], atlas_list: &[AssetId]) -> Vec<PreparedAtlas> {
     build_prepared_atlases(sprites, atlas_list)
 }
 

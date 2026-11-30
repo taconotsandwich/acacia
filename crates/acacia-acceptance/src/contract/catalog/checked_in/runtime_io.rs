@@ -127,10 +127,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "live-state.projection-digest",
                     "equals the recorded pre-load live-state projection digest",
                 ),
-                text(
-                    "save-slot.digest",
-                    "equals recorded corrupt payload digest D",
-                ),
+                text("save-slot.digest", "equals recorded corrupt payload digest D"),
             ],
             controls: &[
                 ControlSpec {
@@ -176,10 +173,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "live-state.projection-digest",
                     "equals the recorded pre-load live-state projection digest",
                 ),
-                text(
-                    "save-slot.digest",
-                    "equals recorded maximum-schema container digest D",
-                ),
+                text("save-slot.digest", "equals recorded maximum-schema container digest D"),
             ],
             controls: &[
                 ControlSpec {

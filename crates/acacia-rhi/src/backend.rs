@@ -1,12 +1,11 @@
 use std::{any::Any, cell::RefCell, future::Future, ops::Range, pin::Pin, rc::Rc, sync::Arc};
 
 use crate::{
-    AdapterInfo, BackendId, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, ComputePipelineDescriptor,
-    ComputePipelineHandle, Fact, GraphicsRequirements, ObjectHandle, OrderedSubmission,
-    QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiResult,
-    SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle, SharedSurfaceTarget,
-    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle,
+    AdapterInfo, BackendId, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutHandle,
+    BufferDescriptor, BufferHandle, ComputePipelineDescriptor, ComputePipelineHandle, Fact, GraphicsRequirements,
+    ObjectHandle, OrderedSubmission, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
+    RenderPipelineHandle, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
+    SharedSurfaceTarget, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle,
     TextureDescriptor, TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
 };
 
@@ -101,19 +100,10 @@ pub trait RhiDevice: Send + Sync {
     ) -> RhiResult<TextureViewHandle>;
     fn create_sampler(&self, descriptor: &SamplerDescriptor) -> RhiResult<SamplerHandle>;
     fn create_shader(&self, descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle>;
-    fn create_bind_group_layout(
-        &self,
-        descriptor: &BindGroupLayoutDescriptor,
-    ) -> RhiResult<BindGroupLayoutHandle>;
+    fn create_bind_group_layout(&self, descriptor: &BindGroupLayoutDescriptor) -> RhiResult<BindGroupLayoutHandle>;
     fn create_bind_group(&self, descriptor: &BindGroupDescriptor) -> RhiResult<BindGroupHandle>;
-    fn create_render_pipeline(
-        &self,
-        descriptor: &RenderPipelineDescriptor,
-    ) -> RhiResult<RenderPipelineHandle>;
-    fn create_compute_pipeline(
-        &self,
-        descriptor: &ComputePipelineDescriptor,
-    ) -> RhiResult<ComputePipelineHandle>;
+    fn create_render_pipeline(&self, descriptor: &RenderPipelineDescriptor) -> RhiResult<RenderPipelineHandle>;
+    fn create_compute_pipeline(&self, descriptor: &ComputePipelineDescriptor) -> RhiResult<ComputePipelineHandle>;
     fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle>;
 
     /// Invalidates the handle immediately. The backend retains native storage
@@ -136,11 +126,7 @@ pub trait RhiDevice: Send + Sync {
     /// Maps `request.range` once its submission has completed and calls `visit` once with the
     /// mapped bytes. `visit` may run while the backend holds its own locks, so it must not call
     /// back into this device.
-    fn map_buffer<'a>(
-        &'a self,
-        request: BufferReadback,
-        visit: BufferVisit<'a>,
-    ) -> RhiFuture<'a, RhiResult<()>>;
+    fn map_buffer<'a>(&'a self, request: BufferReadback, visit: BufferVisit<'a>) -> RhiFuture<'a, RhiResult<()>>;
 
     /// Copies `request.range` out once its submission has completed. The mapping starts before
     /// this returns, as a backend may look the buffer up when `map_buffer` is called.
@@ -167,10 +153,7 @@ pub trait RhiDevice: Send + Sync {
 
     /// Polls timestamp results without waiting for the GPU. `None` means not ready.
     /// Retain the query set and do not reuse its slots until the result is consumed.
-    fn read_timestamps(
-        &self,
-        _request: &crate::TimestampReadback,
-    ) -> RhiResult<Option<crate::TimestampResults>> {
+    fn read_timestamps(&self, _request: &crate::TimestampReadback) -> RhiResult<Option<crate::TimestampResults>> {
         Err(crate::RhiError::Unsupported {
             operation: "timestamp readback",
         })
@@ -205,11 +188,7 @@ pub trait RhiDevice: Send + Sync {
 
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle>;
     fn surface_capabilities(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities>;
-    fn configure_surface(
-        &self,
-        surface: SurfaceHandle,
-        configuration: &SurfaceConfiguration,
-    ) -> RhiResult<()>;
+    fn configure_surface(&self, surface: SurfaceHandle, configuration: &SurfaceConfiguration) -> RhiResult<()>;
     /// Acquire the next frame. Deferred backends return Pending and wake the
     /// latest supplied waker when polling can produce a frame or an error.
     /// Repeated polls must not enqueue additional acquisitions. Reconfiguration

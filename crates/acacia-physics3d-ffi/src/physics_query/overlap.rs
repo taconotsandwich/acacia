@@ -4,8 +4,8 @@ use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, report};
 use core::mem::MaybeUninit;
 
 use super::{
-    FfiPhysicsQuery, capsule_pose, fill, physics_query_filter, quat_from_ffi_checked,
-    require_positive, require_positive_vec3, validate_query, vec3_from_ffi_checked,
+    FfiPhysicsQuery, capsule_pose, fill, physics_query_filter, quat_from_ffi_checked, require_positive,
+    require_positive_vec3, validate_query, vec3_from_ffi_checked,
 };
 
 /// Writes as many overlapped entities as fit into `out`.

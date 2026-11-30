@@ -2,8 +2,7 @@ use glam::IVec3;
 
 use crate::bounds_int::BoundsInt;
 use crate::tilemap3d::{
-    CellOrientation, TileCell3D, TileData3D, TilemapBoundsError3D, chunk_cell, chunk_key,
-    local_index,
+    CellOrientation, TileCell3D, TileData3D, TilemapBoundsError3D, chunk_cell, chunk_key, local_index,
 };
 
 fn tile(id: u32) -> TileCell3D {
@@ -18,10 +17,7 @@ fn bounds(min: [i32; 3], size: [i32; 3]) -> BoundsInt {
 fn tile_cell_3d_packs_the_tile_id_and_orientation() {
     let turned = CellOrientation::new(23).unwrap();
     let cell = TileCell3D::new(u32::MAX, turned);
-    assert_eq!(
-        (cell.tile_id(), cell.orientation()),
-        (Some(u32::MAX), turned)
-    );
+    assert_eq!((cell.tile_id(), cell.orientation()), (Some(u32::MAX), turned));
     let zero = TileCell3D::new(0, CellOrientation::IDENTITY);
     assert!(!zero.is_empty());
     assert_eq!(zero.tile_id(), Some(0));
@@ -71,10 +67,7 @@ fn set_tile_outside_bounds_grows_them() {
 
     let revision = data.revision();
     assert_eq!(data.set_tile(IVec3::new(2, -1, 3), tile(7)), Ok(false));
-    assert_eq!(
-        data.set_tile(IVec3::new(50, 0, 0), TileCell3D::EMPTY),
-        Ok(false)
-    );
+    assert_eq!(data.set_tile(IVec3::new(50, 0, 0), TileCell3D::EMPTY), Ok(false));
     assert_eq!(data.revision(), revision);
     assert_eq!(data.cell_bounds(), bounds([-1, -1, 0], [4, 3, 4]));
 
@@ -117,11 +110,7 @@ fn resize_bounds_removes_cells_outside() {
     assert_eq!(data.get_tile(IVec3::new(-5, 2, -9)), TileCell3D::EMPTY);
     assert_eq!(data.get_tile(IVec3::new(3, 0, 0)), tile(1));
     assert_eq!(data.get_tile(IVec3::new(20, 0, 0)), tile(1));
-    assert_eq!(
-        data.chunk_keys().len(),
-        chunks,
-        "resize keeps emptied chunks"
-    );
+    assert_eq!(data.chunk_keys().len(), chunks, "resize keeps emptied chunks");
     assert!(data.chunk(IVec3::new(-1, 0, -1)).unwrap().is_empty());
     assert!(!data.resize_bounds(bounds([1, 0, 0], [30, 1, 1])));
 
@@ -136,8 +125,7 @@ fn compress_bounds_frees_empty_chunks() {
     data.set_tile(IVec3::new(1, 2, 3), tile(1)).unwrap();
     data.set_tile(IVec3::new(4, 2, 3), tile(2)).unwrap();
     data.set_tile(IVec3::new(40, 0, 0), tile(3)).unwrap();
-    data.set_tile(IVec3::new(40, 0, 0), TileCell3D::EMPTY)
-        .unwrap();
+    data.set_tile(IVec3::new(40, 0, 0), TileCell3D::EMPTY).unwrap();
     assert_eq!(data.chunk_keys(), vec![IVec3::ZERO, IVec3::new(2, 0, 0)]);
     assert_eq!(data.cell_bounds(), bounds([1, 0, 0], [40, 3, 4]));
 
@@ -149,11 +137,7 @@ fn compress_bounds_frees_empty_chunks() {
 
     assert!(data.clear_all_cells());
     assert!(!data.clear_all_cells());
-    assert_eq!(
-        data.chunk_keys(),
-        vec![IVec3::ZERO],
-        "clearing keeps chunks"
-    );
+    assert_eq!(data.chunk_keys(), vec![IVec3::ZERO], "clearing keeps chunks");
     assert!(data.compress_bounds());
     assert_eq!(data.cell_bounds(), BoundsInt::default());
     assert!(data.chunk_keys().is_empty());
@@ -169,10 +153,7 @@ fn box_fill_sets_every_cell_and_clearing_stays_inside_the_bounds() {
     assert!(area.cells().all(|cell| data.get_tile(cell) == tile(9)));
     assert_eq!(data.chunk_keys().len(), 4);
     assert_eq!(data.box_fill(area, tile(9)), Ok(false));
-    assert_eq!(
-        data.box_fill(bounds([0, 0, 0], [5, 0, 5]), tile(1)),
-        Ok(false)
-    );
+    assert_eq!(data.box_fill(bounds([0, 0, 0], [5, 0, 5]), tile(1)), Ok(false));
 
     let revision = data.revision();
     assert_eq!(
@@ -228,10 +209,7 @@ fn chunk_revisions_mark_only_the_chunks_an_edit_touched() {
     data.set_tile(IVec3::ZERO, tile(1)).unwrap();
     data.set_tile(IVec3::new(16, 0, 0), tile(1)).unwrap();
     let (a, b) = (IVec3::ZERO, IVec3::X);
-    let before = (
-        data.chunk(a).unwrap().revision(),
-        data.chunk(b).unwrap().revision(),
-    );
+    let before = (data.chunk(a).unwrap().revision(), data.chunk(b).unwrap().revision());
 
     data.set_tile(IVec3::new(1, 0, 0), tile(2)).unwrap();
     assert!(data.chunk(a).unwrap().revision() > before.0);
@@ -248,9 +226,7 @@ fn equality_ignores_revisions_and_empty_chunks() {
     let mut edited = TileData3D::new();
     edited.set_tile(IVec3::new(1, 1, 1), tile(5)).unwrap();
     edited.set_tile(IVec3::new(40, 1, 1), tile(5)).unwrap();
-    edited
-        .set_tile(IVec3::new(40, 1, 1), TileCell3D::EMPTY)
-        .unwrap();
+    edited.set_tile(IVec3::new(40, 1, 1), TileCell3D::EMPTY).unwrap();
     edited.resize_bounds(bounds([1, 1, 1], [1, 1, 1]));
 
     let mut fresh = TileData3D::new();

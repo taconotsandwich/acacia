@@ -84,10 +84,7 @@ impl Activation {
         if dependency.uses_default_features {
             requests.insert("default".to_owned());
         }
-        for requested in [self.strong.get(key), self.weak.get(key)]
-            .into_iter()
-            .flatten()
-        {
+        for requested in [self.strong.get(key), self.weak.get(key)].into_iter().flatten() {
             requests.extend(requested.iter().cloned());
         }
         Some(requests)
@@ -114,27 +111,18 @@ impl CargoMetadata {
         let root = self.root_package()?;
         let mut requested = BTreeMap::from([(
             root.id.clone(),
-            self.node(&root.id)?
-                .features
-                .iter()
-                .cloned()
-                .collect::<BTreeSet<_>>(),
+            self.node(&root.id)?.features.iter().cloned().collect::<BTreeSet<_>>(),
         )]);
         loop {
             let mut grew = false;
             for (id, values) in requested.clone() {
                 let package = self.package(&id)?;
                 let activation = Activation::expand(package, &values)?;
-                for dependency in package
-                    .dependencies
-                    .iter()
-                    .filter(|dependency| dependency.is_normal())
-                {
+                for dependency in package.dependencies.iter().filter(|dependency| dependency.is_normal()) {
                     let Some(values) = activation.requests(dependency) else {
                         continue;
                     };
-                    let Some(target) =
-                        self.first_party_normal_dependency(package, &dependency.name, crates_root)?
+                    let Some(target) = self.first_party_normal_dependency(package, &dependency.name, crates_root)?
                     else {
                         continue;
                     };

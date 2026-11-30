@@ -37,26 +37,20 @@ pub fn physics_writeback(
         // available, otherwise use the transform snapshot captured before
         // writeback. A root's local pose is its world pose.
         let parent = maybe_parent.map(|parent| parent.0);
-        let (local_pos, local_rot) = if let Some((parent_pos, parent_rot)) =
-            parent.and_then(|parent| physics_world.body_pose(parent))
-        {
-            let inv_parent_rot = parent_rot.inverse();
-            (
-                inv_parent_rot * (world_pos - parent_pos),
-                inv_parent_rot * world_rot,
-            )
-        } else if let Some(parent_global) = parent.and_then(|parent| parent_transforms.get(parent))
-        {
-            local_from_parent_global(parent_global, world_pos, world_rot)
-        } else {
-            (world_pos, world_rot)
-        };
+        let (local_pos, local_rot) =
+            if let Some((parent_pos, parent_rot)) = parent.and_then(|parent| physics_world.body_pose(parent)) {
+                let inv_parent_rot = parent_rot.inverse();
+                (inv_parent_rot * (world_pos - parent_pos), inv_parent_rot * world_rot)
+            } else if let Some(parent_global) = parent.and_then(|parent| parent_transforms.get(parent)) {
+                local_from_parent_global(parent_global, world_pos, world_rot)
+            } else {
+                (world_pos, world_rot)
+            };
 
         // A body that did not move keeps both rows unmarked, so propagation
         // and change filters pass it by. Propagation starts from local
         // changes, so a moved body writes its local pose with its world pose.
-        if pose_bits(global_transform.position, global_transform.rotation)
-            == pose_bits(world_pos, world_rot)
+        if pose_bits(global_transform.position, global_transform.rotation) == pose_bits(world_pos, world_rot)
             && pose_bits(transform.position, transform.rotation) == pose_bits(local_pos, local_rot)
         {
             continue;
@@ -89,13 +83,8 @@ pub fn cache_parent_transforms(
     }
 }
 
-fn local_from_parent_global(
-    parent: &GlobalTransform3D,
-    world_pos: Vec3,
-    world_rot: Quat,
-) -> (Vec3, Quat) {
-    let parent_affine =
-        Affine3A::from_scale_rotation_translation(parent.scale, parent.rotation, parent.position);
+fn local_from_parent_global(parent: &GlobalTransform3D, world_pos: Vec3, world_rot: Quat) -> (Vec3, Quat) {
+    let parent_affine = Affine3A::from_scale_rotation_translation(parent.scale, parent.rotation, parent.position);
     (
         parent_affine.inverse().transform_point3(world_pos),
         parent.rotation.inverse() * world_rot,

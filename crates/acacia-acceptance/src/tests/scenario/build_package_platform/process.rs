@@ -14,19 +14,16 @@ pub(super) use self::child::build_and_publish;
 pub(super) use self::output::{
     drain_worker_processes, path_entry_exists, read_bounded_regular_file, wait_for_worker_exit,
 };
-use super::super::executable_artifacts::{
-    ExecutableLocations, ExecutableRole, acceptance_test_worker,
-};
+use super::super::executable_artifacts::{ExecutableLocations, ExecutableRole, acceptance_test_worker};
 use super::super::{metadata_with, test_evidence_authority};
 use super::artifact::{PlatformBuildArtifact, PlatformBuildCase};
 use crate::{
     AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, CapabilityPreflightOutcome,
-    CapabilityPreflightReason, ClockControl, ExecutionTarget, FixtureIdentity, FixtureSourceKind,
-    FixtureWorkspace, GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter,
-    ScenarioAdapterResources, ScenarioCapability, ScenarioCompletionSink, ScenarioExecutionId,
-    ScenarioMetadata, ScenarioPlan, ScenarioScope, collect_host_capability_probes,
-    contract::runner_capability, identify_fixture_source, preflight_runner_capability_environment,
-    validate_runner_capability_declaration_environment,
+    CapabilityPreflightReason, ClockControl, ExecutionTarget, FixtureIdentity, FixtureSourceKind, FixtureWorkspace,
+    GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter, ScenarioAdapterResources,
+    ScenarioCapability, ScenarioCompletionSink, ScenarioExecutionId, ScenarioMetadata, ScenarioPlan, ScenarioScope,
+    collect_host_capability_probes, contract::runner_capability, identify_fixture_source,
+    preflight_runner_capability_environment, validate_runner_capability_declaration_environment,
 };
 
 const FIXTURE_NAME: &str = "c11_platform_build";
@@ -115,8 +112,7 @@ impl PlatformBuildScenario {
     }
 
     pub(super) fn run(&mut self, case: PlatformBuildCase) -> Result<PlatformBuildArtifact, String> {
-        let artifact =
-            crate::scenario::reviewed_platform_build::process::execute(&mut self.scope, case)?;
+        let artifact = crate::scenario::reviewed_platform_build::process::execute(&mut self.scope, case)?;
         self.source_identity
             .validate_current_source()
             .map_err(|error| format!("validate platform-build fixture source: {error}"))?;
@@ -154,18 +150,16 @@ pub(super) fn run_platform_build_scenario(
     let _serial = PLATFORM_BUILD_SERIAL
         .lock()
         .map_err(|_| "platform-build serial execution lock is poisoned".to_owned())?;
-    let worker_root = tempfile::tempdir()
-        .map_err(|error| format!("create platform-build acceptance worker root: {error}"))?;
-    let worker = worker_root
-        .path()
-        .join(ExecutableRole::AcceptanceTest.file_name());
+    let worker_root =
+        tempfile::tempdir().map_err(|error| format!("create platform-build acceptance worker root: {error}"))?;
+    let worker = worker_root.path().join(ExecutableRole::AcceptanceTest.file_name());
     fs::copy(acceptance_test_worker(), &worker)
         .map_err(|error| format!("copy platform-build acceptance worker: {error}"))?;
     let worker = worker
         .canonicalize()
         .map_err(|error| format!("canonicalize platform-build acceptance worker: {error}"))?;
-    let executables = ExecutableLocations::read(|name| std::env::var_os(name))
-        .with(ExecutableRole::AcceptanceTest, worker);
+    let executables =
+        ExecutableLocations::read(|name| std::env::var_os(name)).with(ExecutableRole::AcceptanceTest, worker);
     let mut scenario = PlatformBuildScenario::new(case, executables)?;
     let outcome = scenario
         .run(case)
@@ -175,15 +169,11 @@ pub(super) fn run_platform_build_scenario(
         (Ok(()), Ok(())) => Ok(()),
         (Err(error), Ok(())) => Err(error),
         (Ok(()), Err(finish_error)) => Err(finish_error),
-        (Err(error), Err(finish_error)) => Err(format!(
-            "{error}; platform-build teardown also failed: {finish_error}"
-        )),
+        (Err(error), Err(finish_error)) => Err(format!("{error}; platform-build teardown also failed: {finish_error}")),
     }
 }
 
-fn required_platform_decision(
-    case: PlatformBuildCase,
-) -> Result<CapabilityExecutionDecision, String> {
+fn required_platform_decision(case: PlatformBuildCase) -> Result<CapabilityExecutionDecision, String> {
     let requirements = [
         runner_capability(case.capability()),
         runner_capability(ScenarioCapability::CompleteDescendantContainment),
@@ -226,10 +216,7 @@ fn platform_metadata(case: PlatformBuildCase) -> Result<ScenarioMetadata, String
     metadata.automation = AutomationMode::Automated;
     metadata.environment = AcceptanceEnvironment::Platform;
     metadata.platform_target = Some(case.platform_target());
-    metadata.capabilities = BTreeSet::from([
-        case.capability(),
-        ScenarioCapability::CompleteDescendantContainment,
-    ]);
+    metadata.capabilities = BTreeSet::from([case.capability(), ScenarioCapability::CompleteDescendantContainment]);
     Ok(metadata)
 }
 
@@ -249,9 +236,7 @@ impl PlatformBuildCase {
     const fn reviewed_scenario(self) -> &'static str {
         match self {
             Self::AndroidRelease => "Android arm64 packaging stages the exact producer artifacts",
-            Self::WebRelease => {
-                "A Web release bundle exposes the real runtime entry and exact producer inventory"
-            }
+            Self::WebRelease => "A Web release bundle exposes the real runtime entry and exact producer inventory",
         }
     }
 
@@ -334,10 +319,7 @@ fn missing_containment_backend_cannot_reach_platform_scenario_spawn() {
             },
         ],
     );
-    assert_eq!(
-        decision.status(),
-        crate::CapabilityPreflightStatus::Unavailable
-    );
+    assert_eq!(decision.status(), crate::CapabilityPreflightStatus::Unavailable);
     assert!(decision.outcomes().iter().any(|outcome| {
         matches!(
             outcome,
@@ -348,11 +330,7 @@ fn missing_containment_backend_cannot_reach_platform_scenario_spawn() {
         )
     }));
 
-    let error = match PlatformBuildScenario::new_with_decision(
-        case,
-        decision,
-        ExecutableLocations::default(),
-    ) {
+    let error = match PlatformBuildScenario::new_with_decision(case, decision, ExecutableLocations::default()) {
         Ok(_) => panic!("unavailable platform capability installed a positive scenario"),
         Err(error) => error,
     };

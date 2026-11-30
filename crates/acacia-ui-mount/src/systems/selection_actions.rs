@@ -3,8 +3,7 @@ use crate::{MountedSelection, MountedUiInstance, UiDocumentStore, UiSelectionKey
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiCollectionKey, UiEventKey, UiPropertyId, UiValue,
-    UiValueData,
+    UiActionModifiers, UiActionPayloadData, UiCollectionKey, UiEventKey, UiPropertyId, UiValue, UiValueData,
 };
 
 pub fn publish(

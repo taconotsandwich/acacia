@@ -43,15 +43,9 @@ impl Default for Channel {
 
 impl Channel {
     pub fn valid(&self) -> bool {
-        [
-            self.bank,
-            self.pending_bank,
-            self.pitch_bend,
-            self.fine_tune,
-            self.rpn,
-        ]
-        .iter()
-        .all(|value| *value <= 16383)
+        [self.bank, self.pending_bank, self.pitch_bend, self.fine_tune, self.rpn]
+            .iter()
+            .all(|value| *value <= 16383)
             && [
                 self.program,
                 self.volume,
@@ -101,9 +95,7 @@ impl Channel {
         data = match controller {
             6 => u16::from(value) * 128 + (data & 127),
             38 => (data & !127) + u16::from(value),
-            96 => data
-                .saturating_add(if self.rpn == 2 { 128 } else { 1 })
-                .min(16383),
+            96 => data.saturating_add(if self.rpn == 2 { 128 } else { 1 }).min(16383),
             97 => data.saturating_sub(if self.rpn == 2 { 128 } else { 1 }),
             _ => return,
         };

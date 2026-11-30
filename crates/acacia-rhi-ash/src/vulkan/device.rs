@@ -6,9 +6,7 @@ use std::{
     },
 };
 
-use acacia_rhi::{
-    AdapterInfo, GraphicsFeatures, ObjectKind, RhiError, RhiResult, TransferCounters, table::Table,
-};
+use acacia_rhi::{AdapterInfo, GraphicsFeatures, ObjectKind, RhiError, RhiResult, TransferCounters, table::Table};
 use ash::vk;
 
 use super::{
@@ -99,35 +97,20 @@ impl VulkanDevice {
     ) -> Result<Self, VulkanError> {
         // SAFETY: physical_device was advertised by this live instance and the
         // returned properties contain no borrowed Vulkan-owned storage.
-        let properties = unsafe {
-            instance
-                .raw()
-                .get_physical_device_properties(physical_device)
-        };
+        let properties = unsafe { instance.raw().get_physical_device_properties(physical_device) };
         let api_version = instance.effective_api_version(properties.api_version);
         // SAFETY: the features query uses a physical device advertised by the retained instance
         // and returns a fixed-size value with no borrowed Vulkan storage.
-        let physical_features =
-            unsafe { instance.raw().get_physical_device_features(physical_device) };
+        let physical_features = unsafe { instance.raw().get_physical_device_features(physical_device) };
         // SAFETY: `physical_device` is the same device the retained `instance` advertised and
         // queried above, and the call returns an owned, fixed-size `PhysicalDeviceMemoryProperties`
         // that borrows no Vulkan storage.
-        let memory_properties = unsafe {
-            instance
-                .raw()
-                .get_physical_device_memory_properties(physical_device)
-        };
+        let memory_properties = unsafe { instance.raw().get_physical_device_memory_properties(physical_device) };
         let sampler_anisotropy = physical_features.sampler_anisotropy != vk::FALSE;
         // SAFETY: physical_device belongs to this instance and ash owns the
         // temporary output allocation used by the enumeration call.
-        let extension_properties = unsafe {
-            instance
-                .raw()
-                .enumerate_device_extension_properties(physical_device)
-        }
-        .map_err(|error| {
-            VulkanError::from_vk("failed to enumerate Vulkan device extensions", error)
-        })?;
+        let extension_properties = unsafe { instance.raw().enumerate_device_extension_properties(physical_device) }
+            .map_err(|error| VulkanError::from_vk("failed to enumerate Vulkan device extensions", error))?;
         if !dynamic_rendering_available(api_version, &extension_properties) {
             return Err(VulkanError::new(
                 "DYNAMIC_RENDERING_UNAVAILABLE",
@@ -173,12 +156,7 @@ impl VulkanDevice {
                 .get_physical_device_queue_family_properties(physical_device)
         };
         let queue_family_index = select_queue_family(&queue_properties)?;
-        let video_decode = video_decode_setup(
-            instance.raw(),
-            physical_device,
-            api_version,
-            &extension_properties,
-        );
+        let video_decode = video_decode_setup(instance.raw(), physical_device, api_version, &extension_properties);
 
         let queue_priorities = [1.0_f32];
         let mut queue_create_infos = vec![
@@ -206,13 +184,8 @@ impl VulkanDevice {
             mut multiview,
             mut vulkan12,
         } = enabled_features(selected_features, api_version, physical_features);
-        let shader_environment = ShaderEnvironment::new(
-            selected_features,
-            &core,
-            &storage16,
-            &multiview,
-            vulkan12.as_ref(),
-        );
+        let shader_environment =
+            ShaderEnvironment::new(selected_features, &core, &storage16, &multiview, vulkan12.as_ref());
         let mut extension_names = device_extensions(
             selected_features,
             api_version,
@@ -222,11 +195,9 @@ impl VulkanDevice {
         if let Some(setup) = &video_decode {
             extension_names.extend(setup.extensions.iter().copied());
         }
-        let extension_name_ptrs: Vec<*const c_char> =
-            extension_names.iter().map(|name| name.as_ptr()).collect();
+        let extension_name_ptrs: Vec<*const c_char> = extension_names.iter().map(|name| name.as_ptr()).collect();
         let swapchain_extension_enabled = extension_names.contains(&ash::khr::swapchain::NAME);
-        let swapchain_mutable_format_enabled =
-            extension_names.contains(&ash::khr::swapchain_mutable_format::NAME);
+        let swapchain_mutable_format_enabled = extension_names.contains(&ash::khr::swapchain_mutable_format::NAME);
 
         let mut create_info = vk::DeviceCreateInfo::default()
             .queue_create_infos(&queue_create_infos)
@@ -241,8 +212,7 @@ impl VulkanDevice {
         if let Some(features) = vulkan12.as_mut() {
             create_info = create_info.push_next(features);
         }
-        let mut synchronization2 =
-            vk::PhysicalDeviceSynchronization2Features::default().synchronization2(true);
+        let mut synchronization2 = vk::PhysicalDeviceSynchronization2Features::default().synchronization2(true);
         if video_decode.is_some() {
             create_info = create_info.push_next(&mut synchronization2);
         }
@@ -250,14 +220,9 @@ impl VulkanDevice {
         // SAFETY: physical_device belongs to the retained instance; every
         // referenced array and feature-chain node outlives this synchronous
         // call, and no custom allocator is retained.
-        let device = unsafe {
-            instance
-                .raw()
-                .create_device(physical_device, &create_info, None)
-        }
-        .map_err(|error| VulkanError::from_vk("failed to create a Vulkan device", error))?;
-        let mut allocator_info =
-            vk_mem::AllocatorCreateInfo::new(instance.raw(), &device, physical_device);
+        let device = unsafe { instance.raw().create_device(physical_device, &create_info, None) }
+            .map_err(|error| VulkanError::from_vk("failed to create a Vulkan device", error))?;
+        let mut allocator_info = vk_mem::AllocatorCreateInfo::new(instance.raw(), &device, physical_device);
         allocator_info.vulkan_api_version = api_version;
         // No optional VMA extension flags: the logical device enables neither memory budget,
         // memory priority, device-coherent memory, nor buffer device addresses. Core allocation
@@ -268,10 +233,7 @@ impl VulkanDevice {
             Err(error) => {
                 // SAFETY: no children were created and VMA cleaned up its failed initialization.
                 unsafe { device.destroy_device(None) };
-                return Err(VulkanError::from_vk(
-                    "failed to create Vulkan allocator",
-                    error,
-                ));
+                return Err(VulkanError::from_vk("failed to create Vulkan allocator", error));
             }
         };
         // SAFETY: queue index zero was requested from this family during device creation, and the
@@ -290,9 +252,7 @@ impl VulkanDevice {
         let video_decode = video_decode.map(|setup| {
             // SAFETY: this family and index were requested during device creation, and the
             // returned queue remains owned by the logical device.
-            let queue = unsafe {
-                device.get_device_queue(setup.queue.family_index, setup.queue.queue_index)
-            };
+            let queue = unsafe { device.get_device_queue(setup.queue.family_index, setup.queue.queue_index) };
             (setup.queue, queue)
         });
 
@@ -354,8 +314,7 @@ impl VulkanDevice {
             staging: StagingPool::default(),
             adapter: project_adapter_info(adapter, selected_features),
             enabled_features: selected_features,
-            timestamp_valid_bits: queue_properties[queue_family_index as usize]
-                .timestamp_valid_bits,
+            timestamp_valid_bits: queue_properties[queue_family_index as usize].timestamp_valid_bits,
             shader_environment,
             #[cfg(test)]
             fence_waits: Default::default(),
@@ -387,9 +346,7 @@ impl DeviceOwner {
     }
 
     pub(super) fn allocator(&self) -> &vk_mem::Allocator {
-        self.allocator
-            .as_ref()
-            .expect("allocator outlives every child")
+        self.allocator.as_ref().expect("allocator outlives every child")
     }
 
     pub(super) fn memory_statistics(&self) -> Result<MemoryStatistics, vk::Result> {
@@ -431,16 +388,14 @@ impl DeviceOwner {
         // SAFETY: the exact image tuple is queried against the physical device retained by this
         // owner, and Vulkan writes the returned properties by value.
         unsafe {
-            self.instance
-                .raw()
-                .get_physical_device_image_format_properties(
-                    self.physical_device,
-                    format,
-                    image_type,
-                    tiling,
-                    usage,
-                    flags,
-                )
+            self.instance.raw().get_physical_device_image_format_properties(
+                self.physical_device,
+                format,
+                image_type,
+                tiling,
+                usage,
+                flags,
+            )
         }
     }
 
@@ -506,10 +461,7 @@ impl DeviceOwner {
     }
 
     pub(super) fn reserve_sampler(&self) -> RhiResult<()> {
-        if !try_reserve_sampler(
-            &self.live_sampler_allocations,
-            self.max_sampler_allocation_count,
-        ) {
+        if !try_reserve_sampler(&self.live_sampler_allocations, self.max_sampler_allocation_count) {
             return Err(RhiError::ResourceExhausted {
                 reason: format!(
                     "Vulkan maxSamplerAllocationCount {} is exhausted",
@@ -546,10 +498,8 @@ fn try_reserve_sampler(live: &AtomicU32, maximum: u32) -> bool {
 }
 
 fn try_release_sampler(live: &AtomicU32) -> bool {
-    live.try_update(Ordering::AcqRel, Ordering::Acquire, |current| {
-        current.checked_sub(1)
-    })
-    .is_ok()
+    live.try_update(Ordering::AcqRel, Ordering::Acquire, |current| current.checked_sub(1))
+        .is_ok()
 }
 
 impl Drop for VulkanDevice {
@@ -567,10 +517,7 @@ impl Drop for VulkanDevice {
 
 impl Drop for DeviceOwner {
     fn drop(&mut self) {
-        debug_assert_eq!(
-            self.memory_statistics().map(|stats| stats.allocations),
-            Ok(0)
-        );
+        debug_assert_eq!(self.memory_statistics().map(|stats| stats.allocations), Ok(0));
         debug_assert_eq!(self.live_sampler_allocations.load(Ordering::Acquire), 0);
         // VMA owns cached VkDeviceMemory blocks even after its last allocation was freed.
         // Rust drops fields after this body, so explicitly drop VMA before vkDestroyDevice.
@@ -583,9 +530,7 @@ impl Drop for DeviceOwner {
 }
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 #[cfg(test)]

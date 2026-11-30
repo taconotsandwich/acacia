@@ -13,9 +13,7 @@ pub(crate) struct PlanarImage {
 
 impl UiGpuBuffers {
     pub fn is_planar_source(&self, source: &UiImageSource) -> bool {
-        self.sources
-            .get(source)
-            .is_some_and(|entry| entry.planar.is_some())
+        self.sources.get(source).is_some_and(|entry| entry.planar.is_some())
     }
 
     /// The transform from quad coordinate to plane coordinate that `source`'s
@@ -37,18 +35,13 @@ impl UiGpuBuffers {
         let width = frame.width;
         let height = frame.height;
         let needs_texture = self.sources.get(&key).is_none_or(|entry| {
-            entry.planar.is_none()
-                || entry.texture.width() != width
-                || entry.texture.height() != height
+            entry.planar.is_none() || entry.texture.width() != width || entry.texture.height() != height
         });
         if needs_texture {
             self.sources
                 .insert(key.clone(), create_entry(gpu, pipeline, width, height)?);
         }
-        let entry = self
-            .sources
-            .get_mut(&key)
-            .expect("a planar entry was allocated");
+        let entry = self.sources.get_mut(&key).expect("a planar entry was allocated");
         let planar = entry.planar.as_mut().expect("the entry holds planes");
         if entry.revision != Some(frame.revision) {
             for (texture, bytes, stride) in [
@@ -139,10 +132,7 @@ fn create_entry(
             ],
         })
     };
-    let bind_groups = [
-        group(&pipeline.sampler)?,
-        group(&pipeline.sampler_pixelated)?,
-    ];
+    let bind_groups = [group(&pipeline.sampler)?, group(&pipeline.sampler_pixelated)?];
     Ok(ImageTextureEntry {
         texture,
         view,

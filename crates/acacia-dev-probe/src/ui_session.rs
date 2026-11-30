@@ -1,11 +1,7 @@
 use std::{env, ffi::OsStr};
 
 pub(super) fn linux_kde_session_unavailable() -> Option<String> {
-    if !cfg!(all(
-        target_os = "linux",
-        target_arch = "x86_64",
-        target_env = "gnu"
-    )) {
+    if !cfg!(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu")) {
         return Some(format!(
             "Linux UI validation requires x86_64 GNU/Linux, not {} {}",
             env::consts::OS,
@@ -46,9 +42,7 @@ pub(super) fn linux_kde_session_unavailable_from(
             "XDG_CURRENT_DESKTOP is {desktop:?}, expected KDE/Plasma for strict UI validation"
         ));
     }
-    if wayland.is_some()
-        && !matches!(session_type, Some(value) if value.eq_ignore_ascii_case("wayland"))
-    {
+    if wayland.is_some() && !matches!(session_type, Some(value) if value.eq_ignore_ascii_case("wayland")) {
         return Some(format!(
             "WAYLAND_DISPLAY is set but XDG_SESSION_TYPE is {:?}, expected wayland for KDE Wayland validation",
             session_type.unwrap_or("")
@@ -97,10 +91,7 @@ pub(super) fn macos_gui_session_unavailable_from(
                     .to_string(),
             );
         }
-        return Some(
-            "__CF_USER_TEXT_ENCODING is missing; AppKit-style GUI session is not visible"
-                .to_string(),
-        );
+        return Some("__CF_USER_TEXT_ENCODING is missing; AppKit-style GUI session is not visible".to_string());
     }
     None
 }

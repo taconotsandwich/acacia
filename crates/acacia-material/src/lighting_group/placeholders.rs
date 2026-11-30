@@ -111,8 +111,7 @@ pub(super) fn constant_texture(
         sample_count: 1,
         dimension,
         format,
-        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-            | acacia_gpu::api::TextureUsages::COPY_DST,
+        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
         view_formats: &[],
     })?;
     gpu.write_texture(

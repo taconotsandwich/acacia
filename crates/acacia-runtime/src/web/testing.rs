@@ -60,12 +60,10 @@ pub async fn build_web_test_app(
 
 fn preparation_error(error: RuntimeError) -> AppPreparationError {
     match error {
-        RuntimeError::WebBootAndShutdown { boot, shutdown } => {
-            AppPreparationError::StartupAndShutdown {
-                startup: StartupFailure::new(boot.to_string()),
-                shutdown,
-            }
-        }
+        RuntimeError::WebBootAndShutdown { boot, shutdown } => AppPreparationError::StartupAndShutdown {
+            startup: StartupFailure::new(boot.to_string()),
+            shutdown,
+        },
         error => AppPreparationError::Startup(StartupFailure::new(error.to_string())),
     }
 }

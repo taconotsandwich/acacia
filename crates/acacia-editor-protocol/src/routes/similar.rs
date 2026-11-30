@@ -18,8 +18,7 @@ pub fn similar_routes(api: &str) -> Vec<&'static str> {
         .filter(|spec| spec.api != api)
         .filter_map(|spec| {
             let candidate = spec.api.to_ascii_lowercase();
-            let same_operation =
-                !wanted_operation.is_empty() && operation(&candidate) == wanted_operation;
+            let same_operation = !wanted_operation.is_empty() && operation(&candidate) == wanted_operation;
             let distance = edit_distance(&wanted, &candidate);
             (same_operation || distance <= budget).then_some((!same_operation, distance, spec.api))
         })
@@ -59,9 +58,7 @@ fn edit_distance(left: &str, right: &str) -> usize {
         current[0] = row + 1;
         for (column, &r) in right.iter().enumerate() {
             let substitution = previous[column] + usize::from(l != r);
-            current[column + 1] = substitution
-                .min(previous[column + 1] + 1)
-                .min(current[column] + 1);
+            current[column + 1] = substitution.min(previous[column + 1] + 1).min(current[column] + 1);
         }
         std::mem::swap(&mut previous, &mut current);
     }

@@ -23,22 +23,15 @@ pub trait TweenPreviewing {
     /// The selected tween, while it is still at `revision`, and the binding
     /// of each of its targets. Fails in play mode or while a target is not
     /// bound.
-    fn tween_preview_request(
-        &self,
-        revision: &str,
-    ) -> Result<(TweenClip, Vec<TweenPreviewBinding>), String>;
+    fn tween_preview_request(&self, revision: &str) -> Result<(TweenClip, Vec<TweenPreviewBinding>), String>;
 }
 
 impl TweenPreviewing for EditorSession {
-    fn tween_preview_request(
-        &self,
-        revision: &str,
-    ) -> Result<(TweenClip, Vec<TweenPreviewBinding>), String> {
+    fn tween_preview_request(&self, revision: &str) -> Result<(TweenClip, Vec<TweenPreviewBinding>), String> {
         if self.play_session_state().is_active() {
             return Err("End play mode before previewing a tween".into());
         }
-        let asset = project::selected_tween_preview_asset(self.editor_state())
-            .map_err(|error| error.to_string())?;
+        let asset = project::selected_tween_preview_asset(self.editor_state()).map_err(|error| error.to_string())?;
         if asset.revision != revision {
             return Err("The tween changed; use the refreshed preview controls".into());
         }
@@ -46,9 +39,7 @@ impl TweenPreviewing for EditorSession {
         for (name, kind) in &asset.targets {
             let binding = preview_binding(self, &asset.asset_id, name, *kind);
             if !preview_binding_ready(self, &binding) {
-                return Err(format!(
-                    "Configure the preview binding '{name}' in Inspector"
-                ));
+                return Err(format!("Configure the preview binding '{name}' in Inspector"));
             }
             bindings.push(binding);
         }
@@ -58,10 +49,7 @@ impl TweenPreviewing for EditorSession {
 
 /// The preview rows of the selected tween, with `view`'s playback gated on
 /// every target being bound.
-pub(super) fn read_tween_preview(
-    session: &EditorSession,
-    view: &mut TimelinePanelView,
-) -> Vec<InspectorField> {
+pub(super) fn read_tween_preview(session: &EditorSession, view: &mut TimelinePanelView) -> Vec<InspectorField> {
     let asset = match project::selected_tween_preview_asset(session.editor_state()) {
         Ok(asset) => asset,
         Err(error) => {
@@ -71,14 +59,10 @@ pub(super) fn read_tween_preview(
     };
     view.playback_enabled = !session.play_session_state().is_active()
         && asset.targets.iter().all(|(name, kind)| {
-            preview_binding_ready(
-                session,
-                &preview_binding(session, &asset.asset_id, name, *kind),
-            )
+            preview_binding_ready(session, &preview_binding(session, &asset.asset_id, name, *kind))
         });
     if !view.playback_enabled {
-        view.status_label =
-            "Set preview bindings in Inspector; lanes use parent-local seconds".into();
+        view.status_label = "Set preview bindings in Inspector; lanes use parent-local seconds".into();
     }
     preview_fields(session, &asset)
 }
@@ -94,18 +78,11 @@ pub(super) fn set_tween_preview_field(
     let hints = vec![EditorRefreshHint::Inspector, EditorRefreshHint::Assets];
     match result {
         Ok(()) => EditorCommandResult::succeeded("Updated tween preview binding.", "tween", hints),
-        Err(error) => {
-            EditorCommandResult::failed(error, "tween", EditorCommandErrorKind::Validation, hints)
-        }
+        Err(error) => EditorCommandResult::failed(error, "tween", EditorCommandErrorKind::Validation, hints),
     }
 }
 
-fn preview_binding(
-    session: &EditorSession,
-    asset: &str,
-    name: &str,
-    kind: TweenValueKind,
-) -> TweenPreviewBinding {
+fn preview_binding(session: &EditorSession, asset: &str, name: &str, kind: TweenValueKind) -> TweenPreviewBinding {
     session
         .domain::<TweenPreviewBindings>()
         .and_then(|bindings| bindings.0.get(asset))
@@ -145,14 +122,10 @@ fn preview_fields(session: &EditorSession, asset: &TweenPreviewAsset) -> Vec<Ins
             .expanded_nodes()
             .iter()
             .find(|node| node.id == binding.node_id)
-            .map_or_else(
-                || "Unbound".into(),
-                |node| format!("{} ({})", node.name, node.id),
-            );
+            .map_or_else(|| "Unbound".into(), |node| format!("{} ({})", node.name, node.id));
         node.enum_variants.push("Unbound".into());
         for item in session.editor_state().expanded_nodes() {
-            node.enum_variants
-                .push(format!("{} ({})", item.name, item.id));
+            node.enum_variants.push(format!("{} ({})", item.name, item.id));
         }
         fields.push(node);
         let mut property = row("Target", "target", binding.target.label(), "enum");
@@ -168,17 +141,11 @@ fn preview_fields(session: &EditorSession, asset: &TweenPreviewAsset) -> Vec<Ins
     fields
 }
 
-fn edit_preview_binding(
-    session: &mut EditorSession,
-    asset_id: &str,
-    key: &str,
-    value: &str,
-) -> Result<(), String> {
+fn edit_preview_binding(session: &mut EditorSession, asset_id: &str, key: &str, value: &str) -> Result<(), String> {
     if session.play_session_state().is_active() {
         return Err("End play mode before configuring tween preview".into());
     }
-    let asset = project::selected_tween_preview_asset(session.editor_state())
-        .map_err(|error| error.to_string())?;
+    let asset = project::selected_tween_preview_asset(session.editor_state()).map_err(|error| error.to_string())?;
     let parse = || {
         let key = key.strip_prefix("tween-preview:")?;
         let (key, field) = key.rsplit_once(':')?;
@@ -204,9 +171,7 @@ fn edit_preview_binding(
                     .editor_state()
                     .expanded_nodes()
                     .iter()
-                    .find(|node| {
-                        node.id == value || format!("{} ({})", node.name, node.id) == value
-                    })
+                    .find(|node| node.id == value || format!("{} ({})", node.name, node.id) == value)
                     .ok_or("Preview node no longer exists")?
                     .id
                     .clone()
@@ -234,18 +199,13 @@ fn edit_preview_binding(
 /// The text rows of `target`: (label, field, value).
 fn target_fields(target: &TweenPreviewTarget) -> Vec<(&'static str, &'static str, &str)> {
     match target {
-        TweenPreviewTarget::Component {
-            component, field, ..
-        } => vec![
-            ("Component", "component", component),
-            ("Field", "field", field),
-        ],
+        TweenPreviewTarget::Component { component, field, .. } => {
+            vec![("Component", "component", component), ("Field", "field", field)]
+        }
         TweenPreviewTarget::Material { parameter, .. } => {
             vec![("Parameter", "parameter", parameter)]
         }
-        TweenPreviewTarget::Ui {
-            element, property, ..
-        } => vec![
+        TweenPreviewTarget::Ui { element, property, .. } => vec![
             ("Element ID", "element", element),
             ("CSS property", "property", property),
         ],
@@ -254,11 +214,7 @@ fn target_fields(target: &TweenPreviewTarget) -> Vec<(&'static str, &'static str
 }
 
 /// Set the text row `field` of `target`.
-fn set_target_field(
-    target: &mut TweenPreviewTarget,
-    field: &str,
-    value: &str,
-) -> Result<(), String> {
+fn set_target_field(target: &mut TweenPreviewTarget, field: &str, value: &str) -> Result<(), String> {
     let text = match (target, field) {
         (TweenPreviewTarget::Component { component, .. }, "component") => component,
         (TweenPreviewTarget::Component { field, .. }, "field") => field,

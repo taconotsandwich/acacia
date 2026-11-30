@@ -19,8 +19,8 @@
 //! build declares so an author can see what that menu is choosing among.
 
 use crate::ui_document::{
-    UiAuthoringControl, UiControlSubject, UiDocumentOutlineRow, UiElementControl,
-    UiElementTemplateRegistry, UiSlotControl,
+    UiAuthoringControl, UiControlSubject, UiDocumentOutlineRow, UiElementControl, UiElementTemplateRegistry,
+    UiSlotControl,
 };
 use acacia_editor::state::AssetEntry;
 
@@ -123,9 +123,7 @@ pub(super) fn ui_document_authoring_rows(
 
 /// Whether the registry carries authoring chrome for `tag`.
 fn templated(offered: &[crate::ui_document::UiPackageElementControl], tag: &str) -> bool {
-    offered
-        .iter()
-        .any(|element| element.tag == tag && element.templated)
+    offered.iter().any(|element| element.tag == tag && element.templated)
 }
 
 /// One parameter of the component the selected element expands.
@@ -198,11 +196,7 @@ fn binding_kind(control: &UiAuthoringControl) -> &'static str {
 ///
 /// A slot is a place in a definition rather than a value on this element, so
 /// it is read here and filled by writing content, not by editing a field.
-fn ui_component_slot_row(
-    asset: &AssetEntry,
-    selected: &UiDocumentOutlineRow,
-    slot: &UiSlotControl,
-) -> InspectorRow {
+fn ui_component_slot_row(asset: &AssetEntry, selected: &UiDocumentOutlineRow, slot: &UiSlotControl) -> InspectorRow {
     let name = match slot.name.as_deref() {
         Some(name) => format!("Slot {name}"),
         None => "Content".to_owned(),
@@ -226,12 +220,7 @@ fn ui_authoring_section_row(title: &str, summary: &str) -> InspectorRow {
     row
 }
 
-fn ui_authoring_note_row(
-    asset: &AssetEntry,
-    selected: &UiDocumentOutlineRow,
-    name: &str,
-    value: &str,
-) -> InspectorRow {
+fn ui_authoring_note_row(asset: &AssetEntry, selected: &UiDocumentOutlineRow, name: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
     row.group = String::from("UI Authoring");
     row.name = String::from(name);

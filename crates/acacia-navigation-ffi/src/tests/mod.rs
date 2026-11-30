@@ -10,15 +10,9 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 #[test]
 fn every_navigation_export_is_registered() {
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let missing = acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(
-        &source,
-        &DOMAIN_FFI_EXPORTS,
-    )
-    .unwrap();
-    assert!(
-        missing.is_empty(),
-        "unregistered navigation exports: {missing:?}"
-    );
+    let missing =
+        acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(&source, &DOMAIN_FFI_EXPORTS).unwrap();
+    assert!(missing.is_empty(), "unregistered navigation exports: {missing:?}");
     assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "acacia-navigation-ffi");
 }
 
@@ -65,9 +59,8 @@ fn set_get_flags_round_trips() {
         let bits = (NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::AGENT_PATHS).bits();
         let status = acacia_nav_debug_set_flags(bits);
         assert_eq!(status, StatusCode::Ok);
-        let (status, out) = out_value(
-            (|out| acacia_nav_debug_get_flags(out)) as for<'out> fn(Out<'out, u32>) -> StatusCode,
-        );
+        let (status, out) =
+            out_value((|out| acacia_nav_debug_get_flags(out)) as for<'out> fn(Out<'out, u32>) -> StatusCode);
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, bits);
     })
@@ -79,18 +72,14 @@ fn set_get_overlay_alpha_clamps_to_unit_range() {
     let mut world = world_with_debug();
     enter_world(&mut world, |_| {
         assert_eq!(acacia_nav_debug_set_overlay_alpha(2.0), StatusCode::Ok);
-        let (status, alpha) = out_value(
-            (|out| acacia_nav_debug_get_overlay_alpha(out))
-                as for<'out> fn(Out<'out, f32>) -> StatusCode,
-        );
+        let (status, alpha) =
+            out_value((|out| acacia_nav_debug_get_overlay_alpha(out)) as for<'out> fn(Out<'out, f32>) -> StatusCode);
         assert_eq!(status, StatusCode::Ok);
         assert!((alpha - 1.0).abs() < 1e-5);
 
         assert_eq!(acacia_nav_debug_set_overlay_alpha(-1.0), StatusCode::Ok);
-        let (status, alpha) = out_value(
-            (|out| acacia_nav_debug_get_overlay_alpha(out))
-                as for<'out> fn(Out<'out, f32>) -> StatusCode,
-        );
+        let (status, alpha) =
+            out_value((|out| acacia_nav_debug_get_overlay_alpha(out)) as for<'out> fn(Out<'out, f32>) -> StatusCode);
         assert_eq!(status, StatusCode::Ok);
         assert!((alpha - 0.0).abs() < 1e-5);
     })
@@ -101,10 +90,7 @@ fn set_get_overlay_alpha_clamps_to_unit_range() {
 fn get_flags_null_out_reports_the_argument() {
     let mut world = world_with_debug();
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_nav_debug_get_flags(Out::null()),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_nav_debug_get_flags(Out::null()), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_flags: null pointer");
     })
     .expect("no world is bound");
@@ -143,10 +129,7 @@ fn area_cost_rejects_areas_from_64_up() {
     let mut world = world_with_area_costs();
     enter_world(&mut world, |scope| {
         for area in [64, 255, 256, u32::MAX] {
-            assert_eq!(
-                acacia_nav_set_area_cost(0, area, 1.0),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_nav_set_area_cost(0, area, 1.0), StatusCode::InvalidArgument);
             assert_eq!(peek_last_error(), "area index must be below 64");
             assert!(acacia_nav_get_area_cost(0, area).is_nan());
             assert_eq!(peek_last_error(), "area index must be below 64");
@@ -161,14 +144,8 @@ fn area_cost_rejects_negative_and_non_finite_costs() {
     let mut world = world_with_area_costs();
     enter_world(&mut world, |_| {
         for cost in [-1.0, f32::NAN, f32::INFINITY] {
-            assert_eq!(
-                acacia_nav_set_area_cost(0, 3, cost),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
-                peek_last_error(),
-                "area cost must be finite and non-negative"
-            );
+            assert_eq!(acacia_nav_set_area_cost(0, 3, cost), StatusCode::InvalidArgument);
+            assert_eq!(peek_last_error(), "area cost must be finite and non-negative");
         }
         assert_eq!(acacia_nav_get_area_cost(0, 3), 1.0);
     })
@@ -177,18 +154,12 @@ fn area_cost_rejects_negative_and_non_finite_costs() {
 
 #[test]
 fn area_cost_without_the_resource_or_a_world_reports_it() {
-    assert_eq!(
-        acacia_nav_set_area_cost(0, 3, 1.0),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_nav_set_area_cost(0, 3, 1.0), StatusCode::InternalError);
     assert!(acacia_nav_get_area_cost(0, 3).is_nan());
 
     let mut world = World::new();
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_nav_set_area_cost(0, 3, 1.0),
-            StatusCode::ComponentNotFound
-        );
+        assert_eq!(acacia_nav_set_area_cost(0, 3, 1.0), StatusCode::ComponentNotFound);
         assert_eq!(peek_last_error(), "NavAreaCosts resource not found");
         assert!(acacia_nav_get_area_cost(0, 3).is_nan());
     })

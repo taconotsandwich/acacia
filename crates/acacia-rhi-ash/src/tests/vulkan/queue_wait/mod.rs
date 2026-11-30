@@ -8,9 +8,8 @@ use std::{
 };
 
 use acacia_rhi::{
-    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation,
-    GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, RhiDevice,
-    SubmissionId, TransferCommand, TransferPacket,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation, GraphicsFeatures,
+    MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, RhiDevice, SubmissionId, TransferCommand, TransferPacket,
 };
 use ash::vk;
 
@@ -53,10 +52,7 @@ fn submit(device: &VulkanDevice, commands: Vec<TransferCommand>) -> SubmissionId
             label: None,
             packets: vec![CommandPacket {
                 label: None,
-                operations: vec![FrameOperation::Transfer(TransferPacket {
-                    label: None,
-                    commands,
-                })],
+                operations: vec![FrameOperation::Transfer(TransferPacket { label: None, commands })],
             }],
         })
         .unwrap()
@@ -134,13 +130,7 @@ fn signal(device: &VulkanDevice, fence: vk::Fence) {
     // SAFETY: the fence is live, unsignaled and has no pending signal. Every other thread of
     // the test has finished, is waiting for this fence, or is blocked behind that waiter, so
     // none uses the queue, which an empty submission needs externally synchronized.
-    unsafe {
-        device
-            .owner
-            .raw()
-            .queue_submit(device.owner.queue(), &[], fence)
-    }
-    .unwrap();
+    unsafe { device.owner.raw().queue_submit(device.owner.queue(), &[], fence) }.unwrap();
 }
 
 /// Runs `wait` on one thread until it waits for the submission behind `fence`, then `work` on
@@ -271,13 +261,9 @@ fn live_a_readback_waits_for_later_work_on_its_buffer() {
         .last_submission
         .store(held.get(), Ordering::Relaxed);
 
-    let (waited, bytes) =
-        finishes_during_wait(&device, fence, || read(&device, readback, written), || {});
+    let (waited, bytes) = finishes_during_wait(&device, fence, || read(&device, readback, written), || {});
 
-    assert!(
-        waited,
-        "a readback copied before its submission fence was signaled"
-    );
+    assert!(waited, "a readback copied before its submission fence was signaled");
     assert_eq!(bytes, [7; 16]);
 }
 
@@ -299,17 +285,8 @@ fn live_a_direct_write_during_a_readback_wait_lands_before_the_copy() {
         },
     );
 
-    assert!(
-        finished,
-        "a direct write waited for another thread's readback"
-    );
+    assert!(finished, "a direct write waited for another thread's readback");
     // The write was applied by the host, under the gate that also covers the copy.
-    assert_eq!(
-        device
-            .transfer_statistics()
-            .since(before)
-            .direct_buffer_writes,
-        1
-    );
+    assert_eq!(device.transfer_statistics().since(before).direct_buffer_writes, 1);
     assert_eq!(bytes, [9; 16]);
 }

@@ -8,9 +8,7 @@ use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 
 fn loop_definition() -> AudioEventDefinition {
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.timeline.loop_region = Some(Region {
         name: "sustain".into(),
         start: 0.002,
@@ -31,10 +29,7 @@ fn markers(h: &mut Harness) -> Vec<(u32, u64)> {
     h.events
         .drain_notices()
         .filter_map(|notice| {
-            if let AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } = notice
-            {
+            if let AudioNotice::Marker { marker, dsp_sample, .. } = notice {
                 Some((marker, dsp_sample))
             } else {
                 None
@@ -55,10 +50,7 @@ fn pitched_event_repeats_loop_markers_then_plays_the_outro_after_key_off() {
     h.tick();
     assert_eq!(h.events.state(id), EventState::Sustaining);
     assert!((h.events.timeline_position(id) - 108.0 / 48_000.0).abs() < 1e-9);
-    assert_eq!(
-        markers(&mut h),
-        [(0, 0), (1, 48), (2, 72), (1, 96), (2, 120), (1, 144)]
-    );
+    assert_eq!(markers(&mut h), [(0, 0), (1, 48), (2, 72), (1, 96), (2, 120), (1, 144)]);
     h.events.key_off(id).unwrap();
     h.tick();
     h.render(500);
@@ -72,9 +64,7 @@ fn pitched_event_repeats_loop_markers_then_plays_the_outro_after_key_off() {
 fn callback_timeline_and_markers_freeze_with_the_bus_and_follow_pitch_changes() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.timeline.markers = vec![Marker {
         name: "cue".into(),
         position_seconds: 0.02,
@@ -130,16 +120,11 @@ fn key_off_before_the_first_voice_skips_the_sustain_loop() {
     h.render(500);
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
-    assert_eq!(
-        markers(&mut h),
-        [(0, 0), (1, 96), (2, 144), (3, 192), (4, 288)]
-    );
+    assert_eq!(markers(&mut h), [(0, 0), (1, 96), (2, 144), (3, 192), (4, 288)]);
 }
 
 fn marked_definition(positions: &[f32]) -> AudioEventDefinition {
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.timeline.markers = positions
         .iter()
         .enumerate()
@@ -185,10 +170,7 @@ fn timeline_seek_moves_a_playing_event_and_fires_markers_from_there() {
 fn timeline_seek_before_start_begins_the_event_there() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    let id = h
-        .events
-        .create(Arc::new(marked_definition(&[0.0, 0.25, 0.5])))
-        .unwrap();
+    let id = h.events.create(Arc::new(marked_definition(&[0.0, 0.25, 0.5]))).unwrap();
     h.events.set_timeline_position(id, 0.25).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     assert_eq!(h.events.timeline_position(id), 0.25);
@@ -225,15 +207,7 @@ fn timeline_seek_inside_the_loop_region_keeps_sustaining() {
     assert_eq!(h.events.state(id), EventState::Sustaining);
     assert_eq!(
         markers(&mut h),
-        [
-            (1, 192),
-            (2, 240),
-            (2, 246),
-            (1, 294),
-            (2, 342),
-            (1, 390),
-            (2, 438)
-        ]
+        [(1, 192), (2, 240), (2, 246), (1, 294), (2, 342), (1, 390), (2, 438)]
     );
     assert!((h.events.timeline_position(id) - 156.0 / 48_000.0).abs() < 1e-9);
 }
@@ -244,9 +218,7 @@ fn timeline_seek_past_the_end_stops_the_event() {
     h.clip("tone", 480);
     let id = h
         .events
-        .create(Arc::new(definition(Instrument::Single {
-            clip: "tone".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Single { clip: "tone".into() })))
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -273,9 +245,7 @@ fn timeline_seek_rejects_bad_positions_scatterers_and_unknown_events() {
     h.clip("tone", 480);
     let single = h
         .events
-        .create(Arc::new(definition(Instrument::Single {
-            clip: "tone".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Single { clip: "tone".into() })))
         .unwrap();
     let scatterer = h
         .events
@@ -291,10 +261,6 @@ fn timeline_seek_rejects_bad_positions_scatterers_and_unknown_events() {
         assert!(h.events.set_timeline_position(single, bad).is_err());
     }
     assert!(h.events.set_timeline_position(scatterer, 0.5).is_err());
-    assert!(
-        h.events
-            .set_timeline_position(AudioEventId(999), 0.5)
-            .is_err()
-    );
+    assert!(h.events.set_timeline_position(AudioEventId(999), 0.5).is_err());
     assert_eq!(h.events.timeline_position(single), 0.0);
 }

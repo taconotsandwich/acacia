@@ -29,22 +29,17 @@ pub fn from_source_with(
         return Err("engine source must be the root of its Git checkout".into());
     }
     let commit = git(root, &["rev-parse", "--verify", "HEAD^{commit}"], &mut run)?;
-    let status = git(
-        root,
-        &["status", "--porcelain=v1", "--untracked-files=no"],
-        &mut run,
-    )?;
+    let status = git(root, &["status", "--porcelain=v1", "--untracked-files=no"], &mut run)?;
     let manifest_path = root.join("crates/acacia-engine-identity/Cargo.toml");
-    let manifest = fs::read_to_string(&manifest_path)
-        .map_err(|error| format!("read {}: {error}", manifest_path.display()))?;
+    let manifest =
+        fs::read_to_string(&manifest_path).map_err(|error| format!("read {}: {error}", manifest_path.display()))?;
     let manifest: toml::Value = toml::from_str(&manifest).map_err(|error| error.to_string())?;
     let version = manifest
         .get("package")
         .and_then(|package| package.get("version"))
         .and_then(toml::Value::as_str)
         .ok_or("engine identity package must declare its release version")?;
-    EngineBuildIdentity::new(version.into(), commit.trim().into(), !status.is_empty())
-        .map_err(String::from)
+    EngineBuildIdentity::new(version.into(), commit.trim().into(), !status.is_empty()).map_err(String::from)
 }
 
 /// Files whose change can move HEAD or the dirty flag: HEAD, the index, HEAD's
@@ -57,11 +52,7 @@ pub fn rerun_inputs(root: &Path) -> Result<Vec<PathBuf>, String> {
         return Ok(Vec::from([root.join(ENGINE_IDENTITY_FILE)]));
     }
     let mut run = Command::output;
-    let head = git(
-        root,
-        &["rev-parse", "--symbolic-full-name", "HEAD"],
-        &mut run,
-    )?;
+    let head = git(root, &["rev-parse", "--symbolic-full-name", "HEAD"], &mut run)?;
     // A detached HEAD names itself and has no branch ref.
     let branch = Some(head.trim()).filter(|name| *name != "HEAD");
     let mut args = Vec::from(["rev-parse", "--path-format=absolute"]);
@@ -82,17 +73,14 @@ pub fn rerun_inputs(root: &Path) -> Result<Vec<PathBuf>, String> {
 }
 
 pub fn read(path: &Path) -> Result<EngineBuildIdentity, String> {
-    let bytes = fs::read(path)
-        .map_err(|error| format!("read engine identity {}: {error}", path.display()))?;
-    serde_json::from_slice(&bytes)
-        .map_err(|error| format!("invalid engine identity {}: {error}", path.display()))
+    let bytes = fs::read(path).map_err(|error| format!("read engine identity {}: {error}", path.display()))?;
+    serde_json::from_slice(&bytes).map_err(|error| format!("invalid engine identity {}: {error}", path.display()))
 }
 
 pub fn write(path: &Path, identity: &EngineBuildIdentity) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(identity).map_err(|error| error.to_string())?;
     if fs::read(path).ok().as_deref() != Some(&bytes) {
-        fs::write(path, bytes)
-            .map_err(|error| format!("write engine identity {}: {error}", path.display()))?;
+        fs::write(path, bytes).map_err(|error| format!("write engine identity {}: {error}", path.display()))?;
     }
     Ok(())
 }
@@ -113,11 +101,7 @@ pub fn require_unchanged(root: &Path, expected: &EngineBuildIdentity) -> Result<
     Ok(())
 }
 
-fn git(
-    root: &Path,
-    args: &[&str],
-    run: &mut impl FnMut(&mut Command) -> io::Result<Output>,
-) -> Result<String, String> {
+fn git(root: &Path, args: &[&str], run: &mut impl FnMut(&mut Command) -> io::Result<Output>) -> Result<String, String> {
     let mut command = Command::new("git");
     command
         .arg("-C")

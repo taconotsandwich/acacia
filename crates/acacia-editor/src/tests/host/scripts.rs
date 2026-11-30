@@ -11,10 +11,7 @@ fn host_attaches_and_detaches_scripts_over_routes() {
     let Some(EditorHostValue::List(scripts)) = available.value else {
         panic!("expected script list");
     };
-    assert_eq!(
-        scripts,
-        vec![EditorHostValue::String("Game.SampleBehaviour".into())]
-    );
+    assert_eq!(scripts, vec![EditorHostValue::String("Game.SampleBehaviour".into())]);
 
     let attach = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachScript")
@@ -66,13 +63,9 @@ fn host_attaches_and_detaches_scripts_over_routes() {
 fn host_attach_script_requires_script_argument() {
     let (mut host, node_id) = script_attach_host();
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachScript")
-            .with_argument("node", node_id.into()),
+        EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachScript").with_argument("node", node_id.into()),
     );
-    assert_eq!(
-        response.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 #[test]
@@ -81,10 +74,7 @@ fn host_dispatches_serialized_json_requests() {
     let project_dir = temp.path().join("sample-project");
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::with_session(session);
-    let request = serde_json::to_string(&EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.Session",
-    ))
-    .unwrap();
+    let request = serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.EditorApplication.Session")).unwrap();
 
     let response_json = host.dispatch_json(&request);
     let response: EditorHostResponse = serde_json::from_str(&response_json).unwrap();
@@ -109,10 +99,8 @@ fn host_serialized_dispatch_reports_bad_payloads() {
 #[test]
 fn host_c_abi_dispatches_json_requests() {
     let host = acacia_editor_host_create();
-    let request = serde_json::to_string(&EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.PlayModeState",
-    ))
-    .unwrap();
+    let request =
+        serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState")).unwrap();
 
     // SAFETY: `host` is the live handle `acacia_editor_host_create` returned above, and `request`
     // is a live `String` whose exact byte length is passed. The response JSON is never empty, so
@@ -147,19 +135,14 @@ fn host_c_abi_rejects_and_frees_a_null_empty_request() {
         response
     };
     let response = acacia_editor_protocol::decode_response(&response_json).unwrap();
-    assert_eq!(
-        response.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 #[test]
 fn host_c_abi_refuses_freed_and_forged_buffer_ids() {
     let host = acacia_editor_host_create();
-    let request = serde_json::to_string(&EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.PlayModeState",
-    ))
-    .unwrap();
+    let request =
+        serde_json::to_string(&EditorHostRequest::new("Acacia.Editor.EditorApplication.PlayModeState")).unwrap();
 
     // SAFETY: `host` is the live handle `acacia_editor_host_create` returned above, and `request`
     // is a live `String` whose exact byte length is passed. The second response may reuse the
@@ -189,38 +172,22 @@ fn host_c_abi_refuses_freed_and_forged_buffer_ids() {
 fn host_reports_script_reload_state_policy_and_lock() {
     let mut host = EditorFixture::new();
 
-    let initial = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.ScriptReloadState",
-    ));
+    let initial = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.ScriptReloadState"));
     assert!(initial.is_success());
     let initial_value = initial.value.as_ref().expect("state value");
     assert_eq!(string_field(initial_value, "state"), "Idle");
     assert_eq!(string_field(initial_value, "policy"), "ReloadAndContinue");
     assert!(!bool_field(initial_value, "locked"));
 
-    let locked = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.LockScriptReload",
-    ));
+    let locked = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.LockScriptReload"));
     assert!(locked.is_success());
-    let after_lock = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.ScriptReloadState",
-    ));
-    assert!(bool_field(
-        after_lock.value.as_ref().expect("state value"),
-        "locked"
-    ));
+    let after_lock = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.ScriptReloadState"));
+    assert!(bool_field(after_lock.value.as_ref().expect("state value"), "locked"));
 
-    let unlocked = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.UnlockScriptReload",
-    ));
+    let unlocked = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.UnlockScriptReload"));
     assert!(unlocked.is_success());
-    let after_unlock = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.ScriptReloadState",
-    ));
-    assert!(!bool_field(
-        after_unlock.value.as_ref().expect("state value"),
-        "locked"
-    ));
+    let after_unlock = host.dispatch(EditorHostRequest::new("Acacia.Editor.Scripting.ScriptReloadState"));
+    assert!(!bool_field(after_unlock.value.as_ref().expect("state value"), "locked"));
 }
 
 #[test]
@@ -239,8 +206,5 @@ fn host_script_change_policy_accepts_only_canonical_names() {
         EditorHostRequest::new("Acacia.Editor.Scripting.SetScriptChangePolicy")
             .with_argument("policy", "reload_after_play".into()),
     );
-    assert_eq!(
-        rejected.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(rejected.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }

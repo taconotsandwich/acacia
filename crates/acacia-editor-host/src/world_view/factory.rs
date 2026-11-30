@@ -1,8 +1,7 @@
 use super::unavailable::UnavailableWorldView;
 use super::{WorldView, WorldViewConfiguration, WorldViews};
 
-pub type WorldViewRendererCompiler =
-    fn(&std::path::Path) -> Result<Option<Box<dyn WorldViewConfiguration>>, String>;
+pub type WorldViewRendererCompiler = fn(&std::path::Path) -> Result<Option<Box<dyn WorldViewConfiguration>>, String>;
 
 pub struct WorldViewFactory {
     pub package: &'static str,

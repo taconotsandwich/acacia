@@ -75,10 +75,9 @@ fn pack_imported_content_child() {
     let Some(root) = std::env::var_os("ACACIA_BUILD_IMPORT_PROJECT") else {
         return;
     };
-    let target = serde_json::from_str::<acacia_asset::ImportTarget>(
-        &std::env::var("ACACIA_BUILD_IMPORT_TARGET").unwrap(),
-    )
-    .unwrap();
+    let target =
+        serde_json::from_str::<acacia_asset::ImportTarget>(&std::env::var("ACACIA_BUILD_IMPORT_TARGET").unwrap())
+            .unwrap();
     let root = std::path::PathBuf::from(root);
     let store = acacia_asset::ProjectImportStore::open(&root)
         .unwrap_or_else(|error| panic!("failed to load import store: {error}"));
@@ -118,9 +117,7 @@ impl Fixture {
         )
         .unwrap();
         let (session, _) = EditorSession::open_project(temp.path()).unwrap();
-        let session = session.with_launcher(LauncherService::with_recents_path(
-            temp.path().join("recents.toml"),
-        ));
+        let session = session.with_launcher(LauncherService::with_recents_path(temp.path().join("recents.toml")));
         let (_sender, receiver) = LogCollector::channel();
         let background = BackgroundWorkCoordinator::new(
             receiver,
@@ -146,11 +143,7 @@ impl Fixture {
     }
 
     pub(super) fn hold_import(&self) -> mpsc::Sender<()> {
-        std::fs::write(
-            self.temp.path().join("assets/late.txt"),
-            b"imported content",
-        )
-        .unwrap();
+        std::fs::write(self.temp.path().join("assets/late.txt"), b"imported content").unwrap();
         self.background
             .state
             .borrow_mut()
@@ -181,11 +174,7 @@ impl Fixture {
     }
 
     fn waiting(&self) -> bool {
-        self.session
-            .borrow()
-            .jobs()
-            .iter()
-            .any(|job| job.message == WAITING)
+        self.session.borrow().jobs().iter().any(|job| job.message == WAITING)
     }
 }
 
@@ -195,45 +184,36 @@ fn player_build_waits_for_import_and_packs_its_published_content() {
     let (entered_tx, entered_rx) = mpsc::channel();
     let (finished_tx, finished_rx) = mpsc::channel();
     let (release_build_tx, release_build_rx) = mpsc::channel();
-    fixture
-        .background
-        .set_platform_builder(Arc::new(ContentBuilder {
-            entered: entered_tx,
-            finished: finished_tx,
-            release: Mutex::new(release_build_rx),
-            target: fixture
-                .session
-                .borrow()
-                .project_import_service()
-                .unwrap()
-                .target()
-                .clone(),
-        }));
+    fixture.background.set_platform_builder(Arc::new(ContentBuilder {
+        entered: entered_tx,
+        finished: finished_tx,
+        release: Mutex::new(release_build_rx),
+        target: fixture
+            .session
+            .borrow()
+            .project_import_service()
+            .unwrap()
+            .target()
+            .clone(),
+    }));
     let release_import = fixture.hold_import();
-    let start =
-        fixture
-            .background
-            .start_player_build(&fixture.session, &EditorEvents::default(), false);
+    let start = fixture
+        .background
+        .start_player_build(&fixture.session, &EditorEvents::default(), false);
     assert!(start.worker_started, "{}", start.result.message);
     let mut entered_early = false;
     fixture.until(|| {
         entered_early |= entered_rx.try_recv().is_ok();
         fixture.waiting() || entered_early
     });
-    let early_result =
-        entered_early.then(|| finished_rx.recv_timeout(Duration::from_secs(30)).unwrap());
+    let early_result = entered_early.then(|| finished_rx.recv_timeout(Duration::from_secs(30)).unwrap());
     release_import.send(()).unwrap();
     fixture.until(|| fixture.waiting() || early_result.is_some());
     if !entered_early {
         fixture.until(|| entered_rx.try_recv().is_ok());
     }
-    let result =
-        early_result.unwrap_or_else(|| finished_rx.recv_timeout(Duration::from_secs(30)).unwrap());
-    std::fs::write(
-        fixture.temp.path().join("assets/during-build.txt"),
-        b"queued import",
-    )
-    .unwrap();
+    let result = early_result.unwrap_or_else(|| finished_rx.recv_timeout(Duration::from_secs(30)).unwrap());
+    std::fs::write(fixture.temp.path().join("assets/during-build.txt"), b"queued import").unwrap();
     fixture
         .background
         .state
@@ -249,22 +229,13 @@ fn player_build_waits_for_import_and_packs_its_published_content() {
     let imports_deferred = fixture.session.borrow().jobs().len() == jobs_before;
     let _ = release_build_tx.send(());
     fixture.until(|| !fixture.background.is_building());
-    assert!(
-        result.is_ok(),
-        "build raced the editor importer: {result:?}"
-    );
-    assert!(
-        imports_deferred,
-        "new imports must wait until the build finishes"
-    );
+    assert!(result.is_ok(), "build raced the editor importer: {result:?}");
+    assert!(imports_deferred, "new imports must wait until the build finishes");
     let bytes = std::fs::read(fixture.temp.path().join("built.group")).unwrap();
     let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
     let store = acacia_asset::ProjectImportStore::open(fixture.temp.path()).unwrap();
     let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();
-    assert_eq!(
-        group.encoded_asset(asset.id()).unwrap(),
-        b"imported content"
-    );
+    assert_eq!(group.encoded_asset(asset.id()).unwrap(), b"imported content");
     assert_eq!(
         fixture
             .session
@@ -293,36 +264,28 @@ fn cancelling_a_build_while_waiting_releases_the_import_handoff() {
     let (entered_tx, entered_rx) = mpsc::channel();
     let (finished_tx, _finished_rx) = mpsc::channel();
     let (_release_build_tx, release_build_rx) = mpsc::channel();
-    fixture
-        .background
-        .set_platform_builder(Arc::new(ContentBuilder {
-            entered: entered_tx,
-            finished: finished_tx,
-            release: Mutex::new(release_build_rx),
-            target: fixture
-                .session
-                .borrow()
-                .project_import_service()
-                .unwrap()
-                .target()
-                .clone(),
-        }));
+    fixture.background.set_platform_builder(Arc::new(ContentBuilder {
+        entered: entered_tx,
+        finished: finished_tx,
+        release: Mutex::new(release_build_rx),
+        target: fixture
+            .session
+            .borrow()
+            .project_import_service()
+            .unwrap()
+            .target()
+            .clone(),
+    }));
     let release_import = fixture.hold_import();
-    let start =
-        fixture
-            .background
-            .start_player_build(&fixture.session, &EditorEvents::default(), false);
+    let start = fixture
+        .background
+        .start_player_build(&fixture.session, &EditorEvents::default(), false);
     let job = start.job_id.unwrap();
     fixture.until(|| fixture.waiting() || !fixture.background.is_building());
     assert!(fixture.waiting(), "build must wait for the editor importer");
-    fixture
-        .background
-        .cancel_job(&mut fixture.session.borrow_mut(), job);
+    fixture.background.cancel_job(&mut fixture.session.borrow_mut(), job);
     fixture.until(|| !fixture.background.is_building());
-    assert!(
-        entered_rx.try_recv().is_err(),
-        "cancelled wait launched the CLI"
-    );
+    assert!(entered_rx.try_recv().is_err(), "cancelled wait launched the CLI");
     assert_eq!(
         fixture
             .session
@@ -334,11 +297,7 @@ fn cancelling_a_build_while_waiting_releases_the_import_handoff() {
             .status,
         acacia_editor::session::EditorJobStatus::Cancelled,
     );
-    std::fs::write(
-        fixture.temp.path().join("assets/after-cancel.txt"),
-        b"still imports",
-    )
-    .unwrap();
+    std::fs::write(fixture.temp.path().join("assets/after-cancel.txt"), b"still imports").unwrap();
     release_import.send(()).unwrap();
     fixture.until(|| {
         fixture
@@ -357,25 +316,22 @@ fn synchronous_player_build_drains_imports_and_keeps_their_asset_changes() {
     let (entered_tx, _entered_rx) = mpsc::channel();
     let (finished_tx, finished_rx) = mpsc::channel();
     let (release_build_tx, release_build_rx) = mpsc::channel();
-    fixture
-        .background
-        .set_platform_builder(Arc::new(ContentBuilder {
-            entered: entered_tx,
-            finished: finished_tx,
-            release: Mutex::new(release_build_rx),
-            target: fixture
-                .session
-                .borrow()
-                .project_import_service()
-                .unwrap()
-                .target()
-                .clone(),
-        }));
+    fixture.background.set_platform_builder(Arc::new(ContentBuilder {
+        entered: entered_tx,
+        finished: finished_tx,
+        release: Mutex::new(release_build_rx),
+        target: fixture
+            .session
+            .borrow()
+            .project_import_service()
+            .unwrap()
+            .target()
+            .clone(),
+    }));
     let release_import = fixture.hold_import();
-    let start =
-        fixture
-            .background
-            .start_player_build(&fixture.session, &EditorEvents::default(), false);
+    let start = fixture
+        .background
+        .start_player_build(&fixture.session, &EditorEvents::default(), false);
     release_build_tx.send(()).unwrap();
     release_import.send(()).unwrap();
     let report = fixture

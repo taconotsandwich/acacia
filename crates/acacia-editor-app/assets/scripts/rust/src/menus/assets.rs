@@ -26,22 +26,14 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
             true,
         ));
     }
-    create.push(Entry::Menu(WindowMenu::new(
-        "menu-data-assets",
-        "New Data Asset",
-        data,
-    )));
+    create.push(Entry::Menu(WindowMenu::new("menu-data-assets", "New Data Asset", data)));
     for (enabled, key, label) in [
         (
             capabilities.can_create_animation_clip,
             "animation",
             "New Animation Clip",
         ),
-        (
-            capabilities.can_create_sprite_clip,
-            "sprite-clip",
-            "New Sprite Clip",
-        ),
+        (capabilities.can_create_sprite_clip, "sprite-clip", "New Sprite Clip"),
         (capabilities.can_create_timeline, "timeline", "New Timeline"),
         (capabilities.can_create_tween, "tween", "New Tween"),
         (true, "script", "New Script"),
@@ -58,13 +50,7 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
             ("plane", "New Plane"),
             ("capsule", "New Capsule"),
         ] {
-            create.push(item(
-                &format!("asset:primitive:{shape}"),
-                label,
-                true,
-                None,
-                true,
-            ));
+            create.push(item(&format!("asset:primitive:{shape}"), label, true, None, true));
         }
     }
     WindowMenu::new(
@@ -75,13 +61,7 @@ pub fn menu(snapshot: &EditorPanelSnapshot, capabilities: EditorPackageCapabilit
             item("import-asset", "Import Asset…", true, None, true),
             Entry::Separator,
             item("asset:refresh", "Refresh Database", true, None, true),
-            item(
-                "asset:reimport-stale",
-                "Reimport Stale Assets",
-                true,
-                None,
-                true,
-            ),
+            item("asset:reimport-stale", "Reimport Stale Assets", true, None, true),
         ],
     )
 }

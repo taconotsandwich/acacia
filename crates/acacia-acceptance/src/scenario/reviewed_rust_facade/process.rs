@@ -115,13 +115,7 @@ fn run_cargo(
         .take_stderr(process)?
         .ok_or_else(|| format!("{description} stderr pipe was not available"))?;
     let mut capture = BoundedPipeCapture::from_pipes(stdout, stderr, description)?;
-    let wait = wait_for_worker_exit(
-        scope.processes_mut(),
-        process,
-        &mut capture,
-        description,
-        CARGO_TIMEOUT,
-    );
+    let wait = wait_for_worker_exit(scope.processes_mut(), process, &mut capture, description, CARGO_TIMEOUT);
     let output = capture.finish(description);
     let mut failures = output.issues;
     if let Err(error) = &wait {

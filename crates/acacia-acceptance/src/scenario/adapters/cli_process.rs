@@ -8,17 +8,13 @@ use std::{
 };
 
 use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
     cargo_process::{RetainedRustToolchain, outer_owner::RetainedOuterProcessOwner},
-    platform_build::environment::{
-        prepare_command_environment_with_verifier_token, set_controlled_command_path,
-    },
+    platform_build::environment::{prepare_command_environment_with_verifier_token, set_controlled_command_path},
     process_boundary::validate_cli_process_installation,
 };
 use crate::{
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
-    ScenarioAdapter,
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl, ScenarioAdapter,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::ScenarioScope,
 };
@@ -98,10 +94,7 @@ pub struct CliProcessAdapter {
 impl fmt::Debug for CliProcessAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (open, executable) = self.state.try_borrow().map_or((false, None), |state| {
-            (
-                !state.closed,
-                Some(state.hosted_cli.canonical_path().to_path_buf()),
-            )
+            (!state.closed, Some(state.hosted_cli.canonical_path().to_path_buf()))
         });
         formatter
             .debug_struct("CliProcessAdapter")
@@ -186,9 +179,9 @@ impl CliProcessAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario cli-process executable is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario cli-process executable is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -231,10 +224,7 @@ impl CliProcessAdapter {
             &self.filesystem_root,
             outer_process_token.as_deref(),
         )?;
-        command.env(
-            ExecutableRole::ImportWorker.environment_variable(),
-            import_worker,
-        );
+        command.env(ExecutableRole::ImportWorker.environment_variable(), import_worker);
         command
             .env("CARGO_HOME", RETAINED_CARGO_HOME)
             .env("CARGO_NET_OFFLINE", "true")
@@ -300,9 +290,9 @@ impl ScenarioScope {
             )
         };
         if !declared.contains(&ScenarioAdapter::CliProcess) {
-            return Err(self.installed_adapters.reject(
-                "adapter `cli-process` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `cli-process` was installed but is not declared by the reviewed scenario"));
         }
         if self.cli_process.is_some() {
             return Err(self
@@ -331,8 +321,7 @@ impl ScenarioScope {
                 return Err(error);
             }
         };
-        self.installed_adapters
-            .record(&declared, ScenarioAdapter::CliProcess)?;
+        self.installed_adapters.record(&declared, ScenarioAdapter::CliProcess)?;
         self.cli_process = Some(adapter);
         Ok(())
     }

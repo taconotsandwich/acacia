@@ -129,21 +129,17 @@ pub use authoring::{persist_path, persist_tile_edits_system};
 #[cfg(feature = "terrain3d")]
 pub use blend::{BLEND_RANGE, MAX_LAYERS, height_blend};
 #[cfg(feature = "terrain3d")]
-pub use clipmap::{
-    ClipmapRingInstance, ClipmapState, compute_clipmap_state, ring_vertex_positions, snap_to_grid,
-};
+pub use clipmap::{ClipmapRingInstance, ClipmapState, compute_clipmap_state, ring_vertex_positions, snap_to_grid};
 #[cfg(feature = "terrain3d")]
-pub use components::{
-    StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TexelRect, TileState,
-};
+pub use components::{StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TexelRect, TileState};
 #[cfg(feature = "terrain3d")]
 pub use data::{HeightmapFormat, TerrainData, TileData};
 #[cfg(feature = "render-3d")]
 pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
 #[cfg(feature = "render-3d")]
 pub use gpu_storage::{
-    DEFAULT_LAYER_RESOLUTION, MIN_TILE_CAPACITY, SlotError, TerrainGpuStorage,
-    allocate_terrain_gpu_storage_system, drain_terrain_gpu_release_queue_system,
+    DEFAULT_LAYER_RESOLUTION, MIN_TILE_CAPACITY, SlotError, TerrainGpuStorage, allocate_terrain_gpu_storage_system,
+    drain_terrain_gpu_release_queue_system,
 };
 #[cfg(feature = "render-3d")]
 pub use grid_mesh::ClipmapGridMesh;
@@ -157,29 +153,28 @@ pub use layer::TerrainLayer;
 pub use layer_upload::upload_terrain_layer_textures_system;
 #[cfg(feature = "source")]
 pub use loader::{
-    ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILE_STEM,
-    ACACIA_TERRAIN_TILES_DIR, TerrainDirectoryLoader,
+    ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILE_STEM, ACACIA_TERRAIN_TILES_DIR,
+    TerrainDirectoryLoader,
 };
 #[cfg(feature = "terrain3d")]
 pub use node_descriptor::register_terrain_descriptor;
 #[cfg(all(feature = "physics-3d", feature = "terrain3d"))]
 pub use physics::{
-    TerrainCollider, create_terrain_collider, create_terrain_physics_props,
-    sync_terrain_colliders_system, tile_collider_origin,
+    TerrainCollider, create_terrain_collider, create_terrain_physics_props, sync_terrain_colliders_system,
+    tile_collider_origin,
 };
 #[cfg(feature = "terrain3d")]
 pub use plugin::TerrainPlugin3D;
 #[cfg(feature = "terrain3d")]
 pub use query::{
-    TerrainRaycastHit, TileSampleData, TileSplatSample, is_hole_at_world_xz, raycast_terrain,
-    sample_height_bilinear, sample_height_nearest, sample_normal_central_difference,
-    try_sample_height_with_holes, try_sample_normal_world_xz, try_sample_splat_world_xz,
-    try_sample_terrain_height_world_xz,
+    TerrainRaycastHit, TileSampleData, TileSplatSample, is_hole_at_world_xz, raycast_terrain, sample_height_bilinear,
+    sample_height_nearest, sample_normal_central_difference, try_sample_height_with_holes, try_sample_normal_world_xz,
+    try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
 };
 #[cfg(feature = "render-3d")]
 pub use render::{
-    TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS, TERRAIN_SHADOW_PASS, TerrainDebugLodFeature,
-    TerrainGBufferFeature, TerrainShadowFeature, resources as render_resource_names,
+    TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS, TERRAIN_SHADOW_PASS, TerrainDebugLodFeature, TerrainGBufferFeature,
+    TerrainShadowFeature, resources as render_resource_names,
 };
 #[cfg(feature = "render-3d")]
 pub use render_plugin::TerrainRenderPlugin3D;
@@ -188,23 +183,19 @@ pub use render_resources::{
     TerrainRenderResources, prepare_terrain_render_resources_system, register_lazy_init_system,
 };
 #[cfg(feature = "source")]
-pub use stored::{
-    StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
-};
+pub use stored::{StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer};
 #[cfg(feature = "terrain3d")]
 pub use streaming::{
-    TerrainGpuReleaseQueue, TileTransition, camera_tile_xz_distance,
-    despawn_orphaned_terrain_tiles_system, estimated_tile_memory_bytes, evaluate_tile_transition,
-    nearest_source_xz_distance, spawn_tiles_for_terrain, terrain_streaming_system,
-    terrain_streaming_system_with_sources,
+    TerrainGpuReleaseQueue, TileTransition, camera_tile_xz_distance, despawn_orphaned_terrain_tiles_system,
+    estimated_tile_memory_bytes, evaluate_tile_transition, nearest_source_xz_distance, spawn_tiles_for_terrain,
+    terrain_streaming_system, terrain_streaming_system_with_sources,
 };
 #[cfg(feature = "terrain3d")]
 pub use tile_loader::{TileBlobError, TileDataLoader};
 #[cfg(feature = "render-3d")]
 pub use upload::{
-    SPLATMAP_CHUNKS_PER_TILE, heightmap_mip_levels_for, splatmap_layer_index,
-    upload_tile_heightmap, upload_tile_heightmap_mip, upload_tile_heightmap_rect,
-    upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect,
+    SPLATMAP_CHUNKS_PER_TILE, heightmap_mip_levels_for, splatmap_layer_index, upload_tile_heightmap,
+    upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect,
 };
 #[cfg(feature = "render-3d")]
 pub use upload_system::upload_active_tiles_system;
@@ -230,59 +221,32 @@ pub use view_buffer::prepare_terrain_view_uniform_system;
 
 /// Shared types and helpers consumed by every other terrain shader.
 #[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
-pub const TERRAIN_COMMON_WGSL: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/terrain/terrain_common.wgsl"
-));
+pub const TERRAIN_COMMON_WGSL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_common.wgsl"));
 
 /// Composed GBuffer pipeline source (common + vertex + fragment).
 #[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
 pub const TERRAIN_GBUFFER_WGSL: &str = concat!(
-    include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/terrain/terrain_common.wgsl"
-    )),
-    include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/terrain/terrain_vertex.wgsl"
-    )),
-    include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/terrain/terrain_fragment.wgsl"
-    )),
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_common.wgsl")),
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_vertex.wgsl")),
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_fragment.wgsl")),
 );
 
 /// Composed shadow pipeline source (common + shadow).
 #[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
 pub const TERRAIN_SHADOW_WGSL: &str = concat!(
-    include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/terrain/terrain_common.wgsl"
-    )),
-    include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/terrain/terrain_shadow.wgsl"
-    )),
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_common.wgsl")),
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_shadow.wgsl")),
 );
 
 /// Composed debug pipeline source (common + debug).
 #[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
 pub const TERRAIN_DEBUG_WGSL: &str = concat!(
-    include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/terrain/terrain_common.wgsl"
-    )),
-    include_str!(concat!(
-        env!("OUT_DIR"),
-        "/shaders/terrain/terrain_debug.wgsl"
-    )),
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_common.wgsl")),
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_debug.wgsl")),
 );
 
 #[cfg(all(feature = "shader-authoring", feature = "render-3d"))]
-const TERRAIN_FORWARD_WGSL: &str = include_str!(concat!(
-    env!("OUT_DIR"),
-    "/shaders/terrain/terrain_forward.wgsl"
-));
+const TERRAIN_FORWARD_WGSL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_forward.wgsl"));
 
 /// Every WGSL module this crate feeds to wgpu, as statically enumerable
 /// shader variant sets.
@@ -306,24 +270,15 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
         includes: &[
             (
                 "shaders/light/cloud_shadow_types.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/light/cloud_shadow_types.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/light/cloud_shadow_types.wgsl")),
             ),
             (
                 "shaders/pbr/shading/cloud_shadow.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/pbr/shading/cloud_shadow.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/cloud_shadow.wgsl")),
             ),
             (
                 "shaders/pbr/shading/lightmaps.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/pbr/shading/lightmaps.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/lightmaps.wgsl")),
             ),
             (
                 "shaders/pbr/shading/lookup.wgsl",
@@ -339,10 +294,7 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
             ),
             (
                 "shaders/public/render/camera.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/public/render/camera.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/public/render/camera.wgsl")),
             ),
             (
                 "shaders/light/types.wgsl",
@@ -350,10 +302,7 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
             ),
             (
                 "shaders/public/render/environment.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/public/render/environment.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/public/render/environment.wgsl")),
             ),
             (
                 "shaders/light/clusters.wgsl",
@@ -361,24 +310,15 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
             ),
             (
                 "shaders/light/cluster_types.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/light/cluster_types.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/light/cluster_types.wgsl")),
             ),
             (
                 "shaders/light/reflection_types.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/light/reflection_types.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/light/reflection_types.wgsl")),
             ),
             (
                 "shaders/pbr/lighting_shadows.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/pbr/lighting_shadows.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/lighting_shadows.wgsl")),
             ),
             (
                 "shaders/pbr/shading/direct.wgsl",
@@ -390,17 +330,11 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
             ),
             (
                 "shaders/pbr/shading/indirect.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/pbr/shading/indirect.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/indirect.wgsl")),
             ),
             (
                 "shaders/pbr/shading/reflections.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/pbr/shading/reflections.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/reflections.wgsl")),
             ),
             (
                 "shaders/pbr/shading/sky.wgsl",
@@ -412,10 +346,7 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
             ),
             (
                 "shaders/common/gbuffer_codec.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/common/gbuffer_codec.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
             ),
             (
                 "shaders/light/data.wgsl",
@@ -427,24 +358,15 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
             ),
             (
                 "shaders/common/gbuffer_header.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/common/gbuffer_header.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_header.wgsl")),
             ),
             (
                 "shaders/pbr/shading/surface.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/pbr/shading/surface.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/surface.wgsl")),
             ),
             (
                 "shaders/pbr/shading/shadows.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/pbr/shading/shadows.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/shadows.wgsl")),
             ),
             (
                 "shaders/pbr/shading/hair.wgsl",
@@ -452,17 +374,11 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
             ),
             (
                 "shaders/pbr/diffusion_profile.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/pbr/diffusion_profile.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/diffusion_profile.wgsl")),
             ),
             (
                 "shaders/pbr/shading/punctual.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/pbr/shading/punctual.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/pbr/shading/punctual.wgsl")),
             ),
             (
                 "shaders/common/math.wgsl",
@@ -474,24 +390,15 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
             ),
             (
                 "shaders/terrain/terrain_common.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/terrain/terrain_common.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_common.wgsl")),
             ),
             (
                 "shaders/terrain/terrain_vertex.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/terrain/terrain_vertex.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_vertex.wgsl")),
             ),
             (
                 "shaders/terrain/terrain_fragment.wgsl",
-                include_str!(concat!(
-                    env!("OUT_DIR"),
-                    "/shaders/terrain/terrain_fragment.wgsl"
-                )),
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/terrain/terrain_fragment.wgsl")),
             ),
         ],
         define_sets: &[&["TERRAIN_FORWARD"], &["TERRAIN_FORWARD", "HAS_SHADOWS"]],
@@ -502,10 +409,7 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
         root_source: TERRAIN_GBUFFER_WGSL,
         includes: &[(
             "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(
-                env!("OUT_DIR"),
-                "/shaders/common/gbuffer_codec.wgsl"
-            )),
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
         )],
         define_sets: &[&[]],
     },

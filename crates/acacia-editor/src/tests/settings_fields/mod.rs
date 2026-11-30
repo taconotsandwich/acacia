@@ -35,10 +35,7 @@ fn an_indexed_key_is_a_field_path() {
 fn qualified_key_round_trip() {
     let key = qualified_field_key("player", "default_width");
     assert_eq!(key, "player/default_width");
-    assert_eq!(
-        parse_qualified_field_key(&key),
-        Some(("player", "default_width"))
-    );
+    assert_eq!(parse_qualified_field_key(&key), Some(("player", "default_width")));
     // The field side keeps its index suffix for the indexed-CSV write path.
     assert_eq!(
         parse_qualified_field_key("render_layers/layer_names[3]"),

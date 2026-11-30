@@ -96,11 +96,7 @@ pub(crate) fn edge_feature_purity_mismatches(
             if !first_party(key) {
                 continue;
             }
-            for feature in dependency
-                .features
-                .iter()
-                .filter(|feature| is_tooling_feature(feature))
-            {
+            for feature in dependency.features.iter().filter(|feature| is_tooling_feature(feature)) {
                 mismatches.insert(format!(
                     "game-linkable crate {name} enables tooling feature {feature} on first-party dependency {key}"
                 ));
@@ -129,16 +125,11 @@ const GAME_LINKABLE_ROOTS: &[&str] = &["acacia-runtime", "acacia"];
 /// cannot silently rot. Dev-dependencies are likewise invisible (they never
 /// build into a dependent) — which is exactly why moving the incident edge
 /// into dev-dependencies fixed it.
-pub(crate) fn edge_feature_purity_contract_report(
-    root: &Path,
-) -> Result<EnginePackageContextReport, String> {
+pub(crate) fn edge_feature_purity_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
     let mut mismatches = Vec::new();
     verify_build_dependency_isolation(root, &mut mismatches)?;
     let workspace = CargoWorkspace::read(root)?;
-    mismatches.extend(edge_feature_purity_mismatches(
-        &workspace,
-        GAME_LINKABLE_ROOTS,
-    )?);
+    mismatches.extend(edge_feature_purity_mismatches(&workspace, GAME_LINKABLE_ROOTS)?);
     Ok(EnginePackageContextReport {
         name: "edge-feature-purity",
         manifest: root.join("crates"),
@@ -151,15 +142,12 @@ pub(crate) fn edge_feature_purity_contract_report(
 /// a build dependency's features unify into the normal graph, so a build tool
 /// enabling `authoring` would leak into the game and the exemption would be
 /// unsound; a downgrade must fail this contract.
-fn verify_build_dependency_isolation(
-    root: &Path,
-    mismatches: &mut Vec<String>,
-) -> Result<(), String> {
+fn verify_build_dependency_isolation(root: &Path, mismatches: &mut Vec<String>) -> Result<(), String> {
     let manifest_path = root.join("Cargo.toml");
-    let text = std::fs::read_to_string(&manifest_path)
-        .map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
-    let manifest = toml::from_str::<toml::Value>(&text)
-        .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
+    let text =
+        std::fs::read_to_string(&manifest_path).map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
+    let manifest =
+        toml::from_str::<toml::Value>(&text).map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
     let resolver = manifest
         .get("workspace")
         .and_then(|workspace| workspace.get("resolver"))

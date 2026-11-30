@@ -3,8 +3,8 @@ use std::sync::Arc;
 use acacia_gpu::GpuDevice;
 use acacia_video::decode::av1::Av1Backend;
 use acacia_video::decode::registry::{
-    BackendId, BackendPolicy, BackendRegistry, DeclineReason, DecodeBackend, DecodeOptions,
-    DecodeRequest, SelectionError, Unsupported,
+    BackendId, BackendPolicy, BackendRegistry, DeclineReason, DecodeBackend, DecodeOptions, DecodeRequest,
+    SelectionError, Unsupported,
 };
 use acacia_video::decode::{FramePayload, VideoDecoder, VideoError, VideoFrame};
 use acacia_video::{Demuxer, MemorySource, VideoCodec};
@@ -31,10 +31,7 @@ fn the_native_decode_device_exposes_its_logical_synchronization2_command() {
         assert!(interop.has_device_extension(ash::khr::synchronization2::NAME));
         c"vkCmdPipelineBarrier2KHR"
     };
-    assert_eq!(
-        crate::barrier::PipelineBarrier2::command_name(&interop),
-        Some(expected)
-    );
+    assert_eq!(crate::barrier::PipelineBarrier2::command_name(&interop), Some(expected));
     // SAFETY: this read-only query borrows the retained logical device.
     let command = unsafe {
         interop
@@ -44,22 +41,14 @@ fn the_native_decode_device_exposes_its_logical_synchronization2_command() {
     assert!(command.is_some(), "the logical device exposes {expected:?}");
 }
 
-const TINY_WEBM: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
-const TINY_MP4: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
-const HARDWARE_WEBM: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/hardware_decode_256.webm");
+const TINY_WEBM: &[u8] = include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
+const TINY_MP4: &[u8] = include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
+const HARDWARE_WEBM: &[u8] = include_bytes!("../../../acacia-video/src/decode/fixtures/hardware_decode_256.webm");
 
 /// Say out loud which adapter the renderer picked and whether it can decode
 /// AV1, so a run that took the no-hardware path is legible as unrun evidence
 /// rather than reading as a passing hardware test.
-fn report_host(
-    test: &str,
-    device: &GpuDevice,
-    expected_layout: Option<DpbLayout>,
-    selected_layout: Option<DpbLayout>,
-) {
+fn report_host(test: &str, device: &GpuDevice, expected_layout: Option<DpbLayout>, selected_layout: Option<DpbLayout>) {
     let adapter = device.adapter_info();
     eprintln!(
         "{test}: adapter '{}' class {:?}, AV1 decode capability {}; expected DPB layout {}, selected DPB layout {}",
@@ -80,15 +69,9 @@ fn layout_answer(layout: Option<DpbLayout>) -> String {
 }
 
 fn request(bytes: &'static [u8], with_audio: bool) -> DecodeRequest {
-    let demuxer = Demuxer::open(MemorySource::new(bytes), Arc::default())
-        .expect("the checked-in fixture demuxes");
+    let demuxer = Demuxer::open(MemorySource::new(bytes), Arc::default()).expect("the checked-in fixture demuxes");
     let track = demuxer.video();
-    let request = DecodeRequest::new(
-        VideoCodec::Av1,
-        demuxer.container().clone(),
-        track.width,
-        track.height,
-    );
+    let request = DecodeRequest::new(VideoCodec::Av1, demuxer.container().clone(), track.width, track.height);
     if with_audio {
         request.with_audio(demuxer.audio().map(|track| track.metadata.codec.clone()))
     } else {
@@ -168,8 +151,7 @@ fn the_probe_accepts_supported_hardware_or_names_the_missing_vulkan_capability()
 /// runs only where the `vulkan-av1-decoder` probe found the decoder: there a
 /// device without it is a failure, not a skip.
 fn av1_hardware() -> (&'static GpuDevice, PhysicalDeviceSupport) {
-    let device =
-        gpu_or_skip().expect("requires the vulkan-av1-decoder capability: no native Vulkan device");
+    let device = gpu_or_skip().expect("requires the vulkan-av1-decoder capability: no native Vulkan device");
     let support = physical_device_support(device).unwrap_or_else(|| {
         panic!(
             "requires the vulkan-av1-decoder capability: adapter '{}' has no AV1 Main 8-bit 4:2:0 \
@@ -217,21 +199,13 @@ fn open_declines_cleanly_without_device_support() {
         return;
     }
 
-    for (fixture, bytes, with_audio) in [
-        ("tiny WebM", TINY_WEBM, true),
-        ("tiny MP4", TINY_MP4, false),
-    ] {
+    for (fixture, bytes, with_audio) in [("tiny WebM", TINY_WEBM, true), ("tiny MP4", TINY_MP4, false)] {
         let request = request(bytes, with_audio);
         match backend.probe(&request) {
             Err(Unsupported::NoDeviceSupport(reason)) => {
                 eprintln!("decode {fixture}: declined because {reason}");
                 assert_device_reason_names_the_failed_check(&reason);
-                assert_absent_device_declines_without_opening_source(
-                    Arc::clone(&backend),
-                    bytes,
-                    request,
-                    &reason,
-                );
+                assert_absent_device_declines_without_opening_source(Arc::clone(&backend), bytes, request, &reason);
             }
             Err(other) => panic!("the AV1 fixture reached a non-device decline: {other}"),
             Ok(()) => panic!("probe accepted without physical AV1 Main capability"),
@@ -251,10 +225,7 @@ fn the_hardware_fixture_is_a_six_frame_rav1d_reference() {
     assert_eq!(decode_all(software.as_mut()).len(), 6);
 }
 
-fn assert_tiny_fixture_declines_below_minimum(
-    backend: &VulkanBackend,
-    support: PhysicalDeviceSupport,
-) {
+fn assert_tiny_fixture_declines_below_minimum(backend: &VulkanBackend, support: PhysicalDeviceSupport) {
     if support.minimum_width <= 64 && support.minimum_height <= 64 {
         return;
     }
@@ -297,10 +268,7 @@ fn assert_absent_device_declines_without_opening_source(
                 other => panic!("forced Vulkan open declined for the wrong reason: {other}"),
             }
             assert_eq!(declined[1].backend, BackendId::Av1Software);
-            assert_eq!(
-                declined[1].reason,
-                DeclineReason::Probe(Unsupported::Disabled)
-            );
+            assert_eq!(declined[1].reason, DeclineReason::Probe(Unsupported::Disabled));
         }
         Err(other) => panic!("forced Vulkan open returned the wrong selection error: {other}"),
         Ok(_) => panic!("forced Vulkan open unexpectedly succeeded"),
@@ -342,23 +310,11 @@ fn assert_fixture_matches_software(
     for (hardware, software) in hardware_frames.iter().zip(&software_frames) {
         assert_frames_equal(hardware, software);
     }
-    assert!(
-        hardware
-            .next_frame()
-            .expect("repeated EOF succeeds")
-            .is_none()
-    );
-    assert!(
-        hardware
-            .next_frame()
-            .expect("repeated EOF succeeds")
-            .is_none()
-    );
+    assert!(hardware.next_frame().expect("repeated EOF succeeds").is_none());
+    assert!(hardware.next_frame().expect("repeated EOF succeeds").is_none());
 
     let seek_time = 0.11;
-    hardware
-        .seek(seek_time)
-        .expect("seek resets Vulkan decode state");
+    hardware.seek(seek_time).expect("seek resets Vulkan decode state");
     let covering = hardware
         .next_frame()
         .expect("decode after seek succeeds")
@@ -415,9 +371,7 @@ fn assert_frames_equal(hardware: &VideoFrame, software: &VideoFrame) {
     let width = usize::try_from(hardware.width).expect("fixture width fits usize");
     let height = usize::try_from(hardware.height).expect("fixture height fits usize");
     let (hardware, software) = match (&hardware.payload, &software.payload) {
-        (FramePayload::Yuv420Planar(hardware), FramePayload::Yuv420Planar(software)) => {
-            (hardware, software)
-        }
+        (FramePayload::Yuv420Planar(hardware), FramePayload::Yuv420Planar(software)) => (hardware, software),
         _ => panic!("both AV1 backends must return planar 4:2:0"),
     };
     assert_plane_rows_equal(

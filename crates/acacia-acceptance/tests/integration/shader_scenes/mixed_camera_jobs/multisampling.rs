@@ -15,12 +15,10 @@ const SSR: Extra = Extra {
 };
 
 fn add_ssr(app: &mut App) {
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            ssr: Some(SsrConfig::default()),
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        ssr: Some(SsrConfig::default()),
+        ..Default::default()
+    }));
 }
 
 #[test]
@@ -47,8 +45,5 @@ pub(super) fn check_same_under_4x<M: Material + Clone>(
         want.iter().zip(single).all(|(want, got)| want.matches(got)),
         "got {single:?} at 1x, want {want:?}"
     );
-    assert_eq!(
-        world_space_pixels(gpu, 4, box_material, disabled, extra),
-        single
-    );
+    assert_eq!(world_space_pixels(gpu, 4, box_material, disabled, extra), single);
 }

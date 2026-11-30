@@ -3,14 +3,10 @@
 //! an edit stays one field.
 
 use acacia_audio::{AudioEventDefinition, Instrument, Quantization, SelectionMode};
-use acacia_audio_event_model::{
-    sequence::SequenceMode, sequence::SequenceSettings, stinger::MusicSync,
-};
+use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings, stinger::MusicSync};
 
 use crate::event::instrument_kind;
-pub(super) use crate::event::{
-    edit_event, error, fade_text, holds_voices, number, parse_fade, rows, show_part,
-};
+pub(super) use crate::event::{edit_event, error, fade_text, holds_voices, number, parse_fade, rows, show_part};
 use acacia_audio_session_editor::document::Diagnostic;
 
 /// A row's first word, and the rest of it.
@@ -44,10 +40,7 @@ pub(super) fn parse_quantization(field: &str, text: &str) -> Result<Quantization
     let refused = || {
         error(
             field,
-            format!(
-                "'{}' is not a quantization, such as next_beat.",
-                text.trim()
-            ),
+            format!("'{}' is not a quantization, such as next_beat.", text.trim()),
         )
     };
     let (name, multiple) = first_word(text);
@@ -62,16 +55,11 @@ pub(super) fn parse_quantization(field: &str, text: &str) -> Result<Quantization
 
 pub(super) fn quantization_text(quantization: Quantization) -> Result<String, String> {
     let table = toml::Table::try_from(quantization).map_err(|error| error.to_string())?;
-    let name = table
-        .get("type")
-        .and_then(toml::Value::as_str)
-        .unwrap_or("");
-    Ok(
-        match table.get("multiple").and_then(toml::Value::as_integer) {
-            Some(multiple) => format!("{name} {multiple}"),
-            None => name.to_owned(),
-        },
-    )
+    let name = table.get("type").and_then(toml::Value::as_str).unwrap_or("");
+    Ok(match table.get("multiple").and_then(toml::Value::as_integer) {
+        Some(multiple) => format!("{name} {multiple}"),
+        None => name.to_owned(),
+    })
 }
 
 /// `immediate`, `next_beat`, `next_bar`, `next_cue <name>` or `exit_cue`.
@@ -82,9 +70,7 @@ pub(super) fn parse_sync(field: &str, text: &str) -> Result<MusicSync, Diagnosti
         ("next_beat", "") => Ok(MusicSync::NextBeat),
         ("next_bar", "") => Ok(MusicSync::NextBar),
         ("exit_cue", "") => Ok(MusicSync::ExitCue),
-        ("next_cue", name) if !name.is_empty() => Ok(MusicSync::NextCue {
-            name: name.to_owned(),
-        }),
+        ("next_cue", name) if !name.is_empty() => Ok(MusicSync::NextCue { name: name.to_owned() }),
         _ => Err(error(
             field,
             format!(

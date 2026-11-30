@@ -68,10 +68,7 @@ fn an_image_becomes_a_texture_of_its_size_and_pixels_awaiting_a_gpu() {
     let mut world = texture_world();
     enter_world(&mut world, |scope| {
         let bytes = atex(ImageFormat::Rgba8, 4, 2, &rows());
-        for (srgb, format) in [
-            (1, RuntimeTextureFormat::RGBA8Srgb),
-            (0, RuntimeTextureFormat::RGBA8),
-        ] {
+        for (srgb, format) in [(1, RuntimeTextureFormat::RGBA8Srgb), (0, RuntimeTextureFormat::RGBA8)] {
             let (status, handle) = create(&bytes, srgb);
             assert_eq!(status, StatusCode::Ok);
             scope.with_mut(|world| {
@@ -94,10 +91,7 @@ fn an_image_becomes_a_texture_of_its_size_and_pixels_awaiting_a_gpu() {
 #[test]
 fn a_source_image_needs_the_runtime_codecs() {
     let bytes = bmp();
-    let codecs = !matches!(
-        acacia_image::decode_image(&bytes),
-        Err(ImageDecodeError::NoCodecs)
-    );
+    let codecs = !matches!(acacia_image::decode_image(&bytes), Err(ImageDecodeError::NoCodecs));
     let mut world = texture_world();
     enter_world(&mut world, |scope| {
         let (status, handle) = create(&bytes, 1);
@@ -132,24 +126,16 @@ fn bytes_that_decode_to_no_image_are_refused() {
         let mut truncated = atex(ImageFormat::Rgba8, 4, 2, &rows());
         truncated.pop();
         assert_eq!(create(&truncated, 1), (StatusCode::InvalidArgument, 0));
-        assert!(
-            peek_last_error().contains("truncated"),
-            "{}",
-            peek_last_error()
-        );
+        assert!(peek_last_error().contains("truncated"), "{}", peek_last_error());
 
         let bytes = atex(ImageFormat::Rgba8, 4, 2, &rows());
         // SAFETY: a null output is refused before anything is read.
-        let status = unsafe {
-            acacia_texture2d_create_from_image(bytes.as_ptr(), bytes.len() as i32, 1, Out::null())
-        };
+        let status = unsafe { acacia_texture2d_create_from_image(bytes.as_ptr(), bytes.len() as i32, 1, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_handle: null pointer");
 
         // SAFETY: a null buffer with a length is refused before it is read.
-        let (status, _) = out_value(|out| unsafe {
-            acacia_texture2d_create_from_image(std::ptr::null(), 4, 1, out)
-        });
+        let (status, _) = out_value(|out| unsafe { acacia_texture2d_create_from_image(std::ptr::null(), 4, 1, out) });
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "data: null pointer with length 4");
     })

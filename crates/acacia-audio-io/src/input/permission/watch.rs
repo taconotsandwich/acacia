@@ -42,10 +42,7 @@ impl<T: Clone + Send + 'static> Watched<T> {
 
     /// What the system last said, at once.
     pub fn latest(&self) -> Answer<T> {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
 

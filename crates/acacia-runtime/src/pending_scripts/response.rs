@@ -43,9 +43,7 @@ impl PendingScriptAttachKey {
     }
 }
 
-pub(super) fn pending_script_attach_keys(
-    entries: &[PendingManagedScriptEntry],
-) -> Vec<PendingScriptAttachKey> {
+pub(super) fn pending_script_attach_keys(entries: &[PendingManagedScriptEntry]) -> Vec<PendingScriptAttachKey> {
     entries
         .iter()
         .map(|entry| PendingScriptAttachKey {
@@ -62,9 +60,7 @@ pub(super) fn classify_pending_script_omission(
 ) -> PendingScriptOmission {
     match script_types.type_name(acacia_scripting_core::ScriptTypeId(request.type_id)) {
         None => PendingScriptOmission::MissingFactory,
-        Some(registered_name) if registered_name == request.script_name => {
-            PendingScriptOmission::RegisteredFactory
-        }
+        Some(registered_name) if registered_name == request.script_name => PendingScriptOmission::RegisteredFactory,
         Some(registered_name) => PendingScriptOmission::RegistryIdentityMismatch {
             registered_name: registered_name.to_owned(),
         },
@@ -83,9 +79,7 @@ pub(super) fn validate_managed_play_response_shape(
     requested: usize,
 ) -> Result<usize, String> {
     if created < 0 {
-        return Err(format!(
-            "managed play enter returned negative created count {created}"
-        ));
+        return Err(format!("managed play enter returned negative created count {created}"));
     }
     if response_len < 0 {
         return Err(format!(
@@ -120,10 +114,7 @@ pub(super) fn validate_managed_play_response_records(
     requested: &[PendingScriptAttachKey],
     script_types: &acacia_scripting_core::ScriptTypeMap,
 ) -> Result<(), String> {
-    if !response
-        .len()
-        .is_multiple_of(MANAGED_PLAY_RESPONSE_RECORD_SIZE)
-    {
+    if !response.len().is_multiple_of(MANAGED_PLAY_RESPONSE_RECORD_SIZE) {
         return Err(format!(
             "managed play enter returned noncanonical response length {}",
             response.len()
@@ -131,9 +122,8 @@ pub(super) fn validate_managed_play_response_records(
     }
 
     let mut unmatched = requested.to_vec();
-    let mut returned_handles = std::collections::HashSet::with_capacity(
-        response.len() / MANAGED_PLAY_RESPONSE_RECORD_SIZE,
-    );
+    let mut returned_handles =
+        std::collections::HashSet::with_capacity(response.len() / MANAGED_PLAY_RESPONSE_RECORD_SIZE);
     for chunk in response.as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>().0 {
         let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
         let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
@@ -199,12 +189,11 @@ pub(super) fn record_pending_script_attach_failures(
     entries: &[PendingManagedScriptEntry],
     reason: &str,
 ) {
-    report.failed_details.extend(entries.iter().map(|entry| {
-        format!(
-            "{} on entity {:#x}: {reason}",
-            entry.script_name, entry.entity_bits
-        )
-    }));
+    report.failed_details.extend(
+        entries
+            .iter()
+            .map(|entry| format!("{} on entity {:#x}: {reason}", entry.script_name, entry.entity_bits)),
+    );
 }
 
 pub(super) fn take_pending_script_key(
@@ -223,9 +212,7 @@ pub(super) fn acacia_last_error_detail() -> String {
     // SAFETY: `acacia_get_last_error` requires `buf` to point to at least `buf_len` writable bytes.
     // `buffer` is a live, zero-initialized 1024-byte `Vec` owned by this frame, and its own length
     // (1024, which fits `i32`) is passed as `buf_len`.
-    let len = unsafe {
-        acacia_script_cs::acacia_get_last_error(buffer.as_mut_ptr(), buffer.len() as i32)
-    };
+    let len = unsafe { acacia_script_cs::acacia_get_last_error(buffer.as_mut_ptr(), buffer.len() as i32) };
     if len <= 1 {
         return String::new();
     }

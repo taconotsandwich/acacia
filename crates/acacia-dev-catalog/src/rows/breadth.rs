@@ -25,7 +25,8 @@ use policy::{Catalog, DefaultPolicy, Fixture, StepPolicy, Target};
 pub const BUILD_IMPORT_WORKER_FIXTURE: &str = "import.build-libtest-worker";
 const IMPORT_WORKER_FIXTURE: &str = "import.fixture-worker";
 const MANAGED_EDITOR_OUTPUT: &str = "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug";
-const MANAGED_SOURCE_GENERATOR: &str = "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll";
+const MANAGED_SOURCE_GENERATOR: &str =
+    "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll";
 
 const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-editor-cli",
@@ -69,9 +70,7 @@ impl Fixture {
             Self::None => &[],
             Self::ImportWorker => &[IMPORT_WORKER_FIXTURE],
             Self::ImportWorkerAndPlayChild => &[IMPORT_WORKER_FIXTURE, "editor.play-child-fixture"],
-            Self::ImportWorkerAndManagedEditor => {
-                &[IMPORT_WORKER_FIXTURE, "editor.managed-declarations"]
-            }
+            Self::ImportWorkerAndManagedEditor => &[IMPORT_WORKER_FIXTURE, "editor.managed-declarations"],
             Self::ImportWorkerPlayChildAndManagedEditor => &[
                 IMPORT_WORKER_FIXTURE,
                 "editor.play-child-fixture",
@@ -142,11 +141,7 @@ pub fn breadth_rows(root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>,
     let named = crate::step_catalog::named_steps(root)?;
     let tree = crate::source_modules::workspace_tree(root)?;
     let mut rows = generate_rows(inventory, &catalog, &packages)?;
-    labels::label(
-        &mut rows,
-        &crate::platform_cfgs::platform_cfgs(root, &tree)?,
-        &named,
-    )?;
+    labels::label(&mut rows, &crate::platform_cfgs::platform_cfgs(root, &tree)?, &named)?;
     ownership::partition(root, inventory, &tree, &named, rows)
 }
 
@@ -186,10 +181,7 @@ fn validate_policy(
         validate_fixture(entry.package, entry.fixture)?;
         validate_command(entry.package, package, &entry.args)?;
         if !step_ids.insert(entry.step_id) {
-            return Err(format!(
-                "breadth policy has duplicate step ID `{}`",
-                entry.step_id
-            ));
+            return Err(format!("breadth policy has duplicate step ID `{}`", entry.step_id));
         }
     }
     let mut default_packages = BTreeSet::new();
@@ -220,10 +212,7 @@ fn validate_policy(
     Ok(())
 }
 
-fn validate_step_prefix(
-    entry: &StepPolicy,
-    breadth_packages: &BTreeSet<String>,
-) -> Result<(), String> {
+fn validate_step_prefix(entry: &StepPolicy, breadth_packages: &BTreeSet<String>) -> Result<(), String> {
     if !breadth_packages.contains(entry.package) {
         return Err(format!(
             "breadth policy step `{}` names `{}`, which is a named-step or excluded package, not a breadth package",
@@ -240,13 +229,8 @@ fn validate_step_prefix(
     Ok(())
 }
 
-fn validate_command(
-    package_name: &str,
-    package: &InventoryPackage,
-    args: &[&str],
-) -> Result<(), String> {
-    let selection = command_selection(args)
-        .map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
+fn validate_command(package_name: &str, package: &InventoryPackage, args: &[&str]) -> Result<(), String> {
+    let selection = command_selection(args).map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
     enabled_features(package_name, package, &selection.cargo)
         .map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
     Ok(())
@@ -282,17 +266,11 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
     if valid {
         Ok(())
     } else {
-        Err(format!(
-            "breadth policy assigns an invalid fixture to `{package}`"
-        ))
+        Err(format!("breadth policy assigns an invalid fixture to `{package}`"))
     }
 }
 
-fn push_declared_rows(
-    rows: &mut Vec<TargetRow>,
-    entry: &StepPolicy,
-    package_wide: bool,
-) -> Result<(), String> {
+fn push_declared_rows(rows: &mut Vec<TargetRow>, entry: &StepPolicy, package_wide: bool) -> Result<(), String> {
     let name = match entry.name {
         Some(name) => name,
         None => derived_name(entry.step_id)?,
@@ -313,11 +291,7 @@ fn push_declared_rows(
     Ok(())
 }
 
-fn push_wide_rows(
-    inventory: &CargoInventory,
-    rows: &mut Vec<TargetRow>,
-    entry: &StepPolicy,
-) -> Result<(), String> {
+fn push_wide_rows(inventory: &CargoInventory, rows: &mut Vec<TargetRow>, entry: &StepPolicy) -> Result<(), String> {
     let package = &inventory.packages[entry.package];
     let targets = wide_targets(entry.package, package, &entry.args)?;
     let group = RowGroup {
@@ -367,9 +341,7 @@ fn push_default_rows(
         let package = inventory
             .packages
             .get(package_name.as_str())
-            .ok_or_else(|| {
-                format!("breadth package `{package_name}` is absent from Cargo metadata")
-            })?;
+            .ok_or_else(|| format!("breadth package `{package_name}` is absent from Cargo metadata"))?;
         let has_library = package
             .targets
             .iter()
@@ -417,13 +389,8 @@ fn push_default_package(
     Ok(())
 }
 
-fn wide_targets(
-    package_name: &str,
-    package: &InventoryPackage,
-    args: &[&str],
-) -> Result<Vec<Target>, String> {
-    let selection = command_selection(args)
-        .map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
+fn wide_targets(package_name: &str, package: &InventoryPackage, args: &[&str]) -> Result<Vec<Target>, String> {
+    let selection = command_selection(args).map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
     if !selection.cargo.targets.is_empty() || selection.filter_before_harness {
         return Err(format!(
             "breadth wide policy for `{package_name}` must select the whole package"
@@ -597,11 +564,7 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
         | Fixture::ImportWorkerAndPlayChild
         | Fixture::ImportWorkerAndManagedEditor
         | Fixture::ImportWorkerPlayChildAndManagedEditor => {
-            with_executable(
-                &mut row,
-                "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
-                IMPORT_FIXTURE_WORKER,
-            );
+            with_executable(&mut row, "ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER);
             if matches!(
                 first.fixture,
                 Fixture::ImportWorkerAndPlayChild | Fixture::ImportWorkerPlayChildAndManagedEditor
@@ -610,15 +573,12 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
             }
             if matches!(
                 first.fixture,
-                Fixture::ImportWorkerAndManagedEditor
-                    | Fixture::ImportWorkerPlayChildAndManagedEditor
+                Fixture::ImportWorkerAndManagedEditor | Fixture::ImportWorkerPlayChildAndManagedEditor
             ) {
                 row.workspace_env
                     .push(("ACACIA_EDITOR_DOTNET_DIR", MANAGED_EDITOR_OUTPUT));
-                row.workspace_env.push((
-                    "ACACIA_EDITOR_SOURCE_GENERATOR_PATH",
-                    MANAGED_SOURCE_GENERATOR,
-                ));
+                row.workspace_env
+                    .push(("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", MANAGED_SOURCE_GENERATOR));
             }
         }
     }

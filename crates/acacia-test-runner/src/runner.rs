@@ -3,9 +3,7 @@ pub use case::run_image_case;
 mod execution;
 
 use crate::{TestBuildRequest, TestImage, worker::WorkerClient};
-use acacia_test::{
-    FailureKind, TestDescriptor, TestFailure, TestSessionRequest, TestSessionResponse,
-};
+use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestSessionRequest, TestSessionResponse};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
@@ -22,9 +20,8 @@ pub struct TestRunner {
     build_timeout: Duration,
 }
 
-type ProjectImageBuilder = dyn Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure>
-    + Send
-    + Sync;
+type ProjectImageBuilder =
+    dyn Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure> + Send + Sync;
 
 impl TestRunner {
     /// A runner that builds project images with `overrides`, the user
@@ -37,10 +34,7 @@ impl TestRunner {
     }
 
     pub fn with_builder(
-        build: impl Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure>
-        + Send
-        + Sync
-        + 'static,
+        build: impl Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure> + Send + Sync + 'static,
     ) -> Self {
         Self {
             active: Mutex::new(BTreeMap::new()),
@@ -59,11 +53,7 @@ impl TestRunner {
         Ok(self)
     }
 
-    pub fn discover(
-        &self,
-        project: &Path,
-        canceled: Arc<AtomicBool>,
-    ) -> Result<Vec<TestDescriptor>, TestFailure> {
+    pub fn discover(&self, project: &Path, canceled: Arc<AtomicBool>) -> Result<Vec<TestDescriptor>, TestFailure> {
         check_discovery_cancellation(&canceled)?;
         let project = project.canonicalize().map_err(infrastructure)?;
         let discovery_id = uuid::Uuid::new_v4().to_string();
@@ -168,9 +158,7 @@ fn discover_image(
             Ok(tests)
         }
         TestSessionResponse::Rejected { failure } => Err(failure),
-        _ => Err(infrastructure(
-            "test worker did not return discovery results",
-        )),
+        _ => Err(infrastructure("test worker did not return discovery results")),
     }
 }
 

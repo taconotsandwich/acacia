@@ -1,13 +1,10 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::memory::{
-    MemoryReservation, buffer::DspBuffer, table::Table, vector::Growth,
-};
+use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer, table::Table, vector::Growth};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::parameter_value::{ParameterValue, invalid};
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind,
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 
 pub(super) struct GlobalParameter {
@@ -63,10 +60,7 @@ impl PreparedGlobals {
     }
 
     pub fn install(self, globals: &mut GlobalTable) {
-        let Self {
-            growth,
-            mut entries,
-        } = self;
+        let Self { growth, mut entries } = self;
         globals.commit_growth(growth);
         for entry in &mut entries {
             let (name, parameter) = entry.take().expect("prepared global parameter");
@@ -78,12 +72,7 @@ impl PreparedGlobals {
 fn payload_bytes(parameter: &ParameterDefinition) -> Result<u64, AudioError> {
     let mut bytes = parameter.name.len().checked_mul(2);
     if let ParameterKind::Labeled { labels, .. } = &parameter.kind {
-        bytes = bytes.and_then(|bytes| {
-            labels
-                .len()
-                .checked_mul(size_of::<String>())?
-                .checked_add(bytes)
-        });
+        bytes = bytes.and_then(|bytes| labels.len().checked_mul(size_of::<String>())?.checked_add(bytes));
         for label in labels {
             bytes = bytes.and_then(|bytes| bytes.checked_add(label.len()));
         }

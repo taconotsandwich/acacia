@@ -1,13 +1,11 @@
 use acacia_validation::{MutationOutcome, NegativeControlId};
 
-use crate::{
-    ObservationId, ObservationUnit, ObservationValue, ObservedObservation, ScenarioArtifactSet,
-};
+use crate::{ObservationId, ObservationUnit, ObservationValue, ObservedObservation, ScenarioArtifactSet};
 
 use super::{
-    ArchiveMutation, DOTNET_ROOT_PROJECTION, EXECUTABLE_PROJECTION, ManagedSdkExecution,
-    ManagedSdkFixture, REJECTION_PROJECTION, ReviewedManagedSdkScenario, exact_count,
-    invocation_projection, qualify_executables, rejection_projection,
+    ArchiveMutation, DOTNET_ROOT_PROJECTION, EXECUTABLE_PROJECTION, ManagedSdkExecution, ManagedSdkFixture,
+    REJECTION_PROJECTION, ReviewedManagedSdkScenario, exact_count, invocation_projection, qualify_executables,
+    rejection_projection,
 };
 use crate::scenario::ScenarioScope;
 
@@ -22,18 +20,12 @@ pub(super) fn record(
     mutation: Option<ArchiveMutation>,
 ) -> Result<(), String> {
     let (control_id, observations) = match scenario {
-        ReviewedManagedSdkScenario::Provision => (
-            PROVISION_CONTROL,
-            provision_observations(fixture, execution)?,
-        ),
-        ReviewedManagedSdkScenario::Rejection => (
-            REJECTION_CONTROL,
-            rejection_observations(fixture, execution, mutation)?,
-        ),
+        ReviewedManagedSdkScenario::Provision => (PROVISION_CONTROL, provision_observations(fixture, execution)?),
+        ReviewedManagedSdkScenario::Rejection => {
+            (REJECTION_CONTROL, rejection_observations(fixture, execution, mutation)?)
+        }
         _ => {
-            return Err(format!(
-                "managed SDK negative control does not belong to {scenario:?}"
-            ));
+            return Err(format!("managed SDK negative control does not belong to {scenario:?}"));
         }
     };
     scope.record_negative_control(
@@ -67,13 +59,8 @@ fn provision_observations(
     for invocation in &mut invocations {
         invocation.executable.clone_from(&poison);
     }
-    let mutated_executable =
-        qualify_executables(fixture, &invocations, &fixture.canonical_cache_root()?);
-    reject_surviving_projection(
-        &mutated_executable,
-        EXECUTABLE_PROJECTION,
-        PROVISION_CONTROL,
-    )?;
+    let mutated_executable = qualify_executables(fixture, &invocations, &fixture.canonical_cache_root()?);
+    reject_surviving_projection(&mutated_executable, EXECUTABLE_PROJECTION, PROVISION_CONTROL)?;
     observations([
         (
             "distribution-request.count",
@@ -85,11 +72,7 @@ fn provision_observations(
             ObservationUnit::Count,
             exact_count(1, fixture.published_installations()),
         ),
-        (
-            "managed-host.executable",
-            ObservationUnit::Unitless,
-            mutated_executable,
-        ),
+        ("managed-host.executable", ObservationUnit::Unitless, mutated_executable),
         (
             "managed-host.dotnet-root",
             ObservationUnit::Unitless,
@@ -120,11 +103,7 @@ fn rejection_observations(
     );
     reject_surviving_projection(&mutated_rejection, REJECTION_PROJECTION, REJECTION_CONTROL)?;
     observations([
-        (
-            "provisioning.rejection",
-            ObservationUnit::Unitless,
-            mutated_rejection,
-        ),
+        ("provisioning.rejection", ObservationUnit::Unitless, mutated_rejection),
         (
             "published-installation.count",
             ObservationUnit::Count,
@@ -163,11 +142,7 @@ fn observations<const N: usize>(
         .collect()
 }
 
-fn require_projection(
-    observed: ObservationValue,
-    expected: &str,
-    label: &str,
-) -> Result<(), String> {
+fn require_projection(observed: ObservationValue, expected: &str, label: &str) -> Result<(), String> {
     if observed == ObservationValue::Text(expected.to_owned()) {
         Ok(())
     } else {
@@ -175,15 +150,9 @@ fn require_projection(
     }
 }
 
-fn reject_surviving_projection(
-    observed: &ObservationValue,
-    expected: &str,
-    control_id: &str,
-) -> Result<(), String> {
+fn reject_surviving_projection(observed: &ObservationValue, expected: &str, control_id: &str) -> Result<(), String> {
     if observed == &ObservationValue::Text(expected.to_owned()) {
-        Err(format!(
-            "managed SDK negative control `{control_id}` survived"
-        ))
+        Err(format!("managed SDK negative control `{control_id}` survived"))
     } else {
         Ok(())
     }

@@ -56,12 +56,11 @@ pub(super) fn paint_generated_box(
     // A derived box is drawn in its owner's space, so it reaches the canvas
     // through its owner's transform, and a layer above it grows to hold it
     // exactly as it does for an authored box.
-    builder.grow_layers(coordinates.transform.map_rect([
-        absolute.x,
-        absolute.y,
-        absolute.width,
-        absolute.height,
-    ]));
+    builder.grow_layers(
+        coordinates
+            .transform
+            .map_rect([absolute.x, absolute.y, absolute.width, absolute.height]),
+    );
     let geometry = emit_node_geometry_with_opacity(
         style,
         &absolute,

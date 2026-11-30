@@ -3,14 +3,8 @@ use crate::theme::Rgba8;
 
 #[test]
 fn parse_swatch_color_handles_rgba_rgb_and_invalid() {
-    assert_eq!(
-        parse_swatch_color("0.2, 0.4, 0.6, 1"),
-        Rgba8::new(51, 102, 153, 255)
-    );
-    assert_eq!(
-        parse_swatch_color("0.2, 0.4, 0.6"),
-        Rgba8::new(51, 102, 153, 255)
-    );
+    assert_eq!(parse_swatch_color("0.2, 0.4, 0.6, 1"), Rgba8::new(51, 102, 153, 255));
+    assert_eq!(parse_swatch_color("0.2, 0.4, 0.6"), Rgba8::new(51, 102, 153, 255));
     let transparent = Rgba8::new(0, 0, 0, 0);
     assert_eq!(parse_swatch_color(""), transparent);
     assert_eq!(parse_swatch_color("0.2, oops, 0.6"), transparent);

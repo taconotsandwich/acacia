@@ -10,9 +10,7 @@ use acacia_audio_source_graph::authoring::AudioGraphSchema;
 use acacia_graph::GraphListValue;
 
 use super::*;
-use acacia_audio_source_graph::{
-    MAX_MODAL_MODES, ModalMaterial, ModalMode, ModalOptions, WindOptions,
-};
+use acacia_audio_source_graph::{MAX_MODAL_MODES, ModalMaterial, ModalMode, ModalOptions, WindOptions};
 
 fn descriptor_of(kind: &str) -> NodeKindDescriptor {
     AudioGraphSchema
@@ -102,18 +100,8 @@ fn authored_wind_plays_what_the_programmatic_node_plays() {
         turbulence: 0.625,
     };
     let mut doc = Document::new();
-    let speed = doc.input(
-        "speed",
-        Keys::SIGNAL_FLOAT,
-        Keys::TYPE_FLOAT,
-        Some(float(0.25)),
-    );
-    let intensity = doc.input(
-        "intensity",
-        Keys::SIGNAL_FLOAT,
-        Keys::TYPE_FLOAT,
-        Some(float(0.5)),
-    );
+    let speed = doc.input("speed", Keys::SIGNAL_FLOAT, Keys::TYPE_FLOAT, Some(float(0.25)));
+    let intensity = doc.input("intensity", Keys::SIGNAL_FLOAT, Keys::TYPE_FLOAT, Some(float(0.5)));
     let wind = doc.node(
         "wind",
         &[
@@ -193,11 +181,7 @@ fn modal_is_in_the_schema_with_its_pins_and_parameters() {
             "acacia.audio.port.modal.out.audio",
             "acacia.audio.port.modal.out.finished",
         ],
-        &[
-            "options.material",
-            "options.fundamental_hz",
-            "options.modes",
-        ],
+        &["options.material", "options.fundamental_hz", "options.modes"],
     );
     let descriptor = descriptor_of("modal");
     let material = descriptor
@@ -244,10 +228,7 @@ fn modal_options(definition: &SourceGraphDefinition) -> &ModalOptions {
 
 #[test]
 fn a_modal_node_left_at_its_descriptor_defaults_is_the_runtime_default() {
-    assert_eq!(
-        modal_options(&compiled(&struck(&[]).graph)),
-        &ModalOptions::default()
-    );
+    assert_eq!(modal_options(&compiled(&struck(&[]).graph)), &ModalOptions::default());
 }
 
 #[test]
@@ -299,12 +280,7 @@ fn authored_modes_play_what_the_programmatic_bank_plays() {
     ];
     let mut doc = Document::new();
     let strike = doc.input("strike", Keys::SIGNAL_TRIGGER, Keys::TYPE_TRIGGER, None);
-    let velocity = doc.input(
-        "velocity",
-        Keys::SIGNAL_FLOAT,
-        Keys::TYPE_FLOAT,
-        Some(float(1.0)),
-    );
+    let velocity = doc.input("velocity", Keys::SIGNAL_FLOAT, Keys::TYPE_FLOAT, Some(float(1.0)));
     let modal = doc.node(
         "modal",
         &[(
@@ -373,14 +349,8 @@ fn modal_options_out_of_range_are_reported_as_the_compiler_would() {
     };
     let too_many = (0..=MAX_MODAL_MODES).map(|_| mode(440.0)).collect();
     for (properties, named) in [
-        (
-            vec![("options.fundamental_hz", float(-1.0))],
-            "fundamental_hz",
-        ),
-        (
-            vec![("options.modes", modes_list(vec![mode(-1.0)]))],
-            "modes",
-        ),
+        (vec![("options.fundamental_hz", float(-1.0))], "fundamental_hz"),
+        (vec![("options.modes", modes_list(vec![mode(-1.0)]))], "modes"),
         (vec![("options.modes", modes_list(too_many))], "modes"),
     ] {
         let mut diagnostics = GraphDiagnostics::new();

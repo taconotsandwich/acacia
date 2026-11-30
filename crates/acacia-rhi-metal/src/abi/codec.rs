@@ -2,15 +2,11 @@ mod io;
 
 use std::collections::BTreeSet;
 
-use acacia_rhi::{
-    PipelineConstant, PipelineConstantValue, ShaderAbi, ShaderAbiEntry, ShaderEntryPointId,
-    ShaderStage,
-};
+use acacia_rhi::{PipelineConstant, PipelineConstantValue, ShaderAbi, ShaderAbiEntry, ShaderEntryPointId, ShaderStage};
 
 use super::{
-    MetalAbiError, MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement,
-    MetalEntryPointExtension, MetalSizedBinding, MetalTarget, MetalTargetEnvironment,
-    MetalTargetPlatform,
+    MetalAbiError, MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement, MetalEntryPointExtension,
+    MetalSizedBinding, MetalTarget, MetalTargetEnvironment, MetalTargetPlatform,
 };
 use io::Reader;
 #[cfg(any(feature = "authoring", test))]
@@ -63,17 +59,13 @@ pub fn decode_metal_backend_abi(bytes: &[u8]) -> Result<MetalBackendAbi, MetalAb
     let platform = match reader.u8("target platform")? {
         1 => MetalTargetPlatform::MacOs,
         value => {
-            return Err(MetalAbiError::new(format!(
-                "unknown Metal target platform {value}"
-            )));
+            return Err(MetalAbiError::new(format!("unknown Metal target platform {value}")));
         }
     };
     let environment = match reader.u8("target environment")? {
         1 => MetalTargetEnvironment::Native,
         value => {
-            return Err(MetalAbiError::new(format!(
-                "unknown Metal target environment {value}"
-            )));
+            return Err(MetalAbiError::new(format!("unknown Metal target environment {value}")));
         }
     };
     reader.zero_u16("header reserved field")?;
@@ -85,8 +77,7 @@ pub fn decode_metal_backend_abi(bytes: &[u8]) -> Result<MetalBackendAbi, MetalAb
     reader.zero_u16("target reserved field")?;
     let interface_digest = reader.array::<32>("interface digest")?;
     let entry_count = reader.count("entry point count")?;
-    let mut entry_points =
-        Vec::with_capacity(reader.bounded_capacity(entry_count, ENTRY_MINIMUM_SIZE)?);
+    let mut entry_points = Vec::with_capacity(reader.bounded_capacity(entry_count, ENTRY_MINIMUM_SIZE)?);
     for _ in 0..entry_count {
         entry_points.push(decode_entry(&mut reader)?);
     }
@@ -109,10 +100,7 @@ pub fn decode_metal_backend_abi(bytes: &[u8]) -> Result<MetalBackendAbi, MetalAb
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn encode_entry(
-    writer: &mut Writer,
-    entry: &ShaderAbiEntry<MetalEntryPointExtension>,
-) -> Result<(), MetalAbiError> {
+fn encode_entry(writer: &mut Writer, entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Result<(), MetalAbiError> {
     let extension = &entry.extension;
     writer.u64(entry.id.namespace());
     writer.u64(entry.id.local());
@@ -132,14 +120,8 @@ fn encode_entry(
         extension.buffer_binding_requirements.len(),
         "buffer binding requirement count",
     )?;
-    writer.count(
-        extension.threadgroup_memory_lengths.len(),
-        "threadgroup memory count",
-    )?;
-    writer.count(
-        extension.function_constant_ids.len(),
-        "function constant count",
-    )?;
+    writer.count(extension.threadgroup_memory_lengths.len(), "threadgroup memory count")?;
+    writer.count(extension.function_constant_ids.len(), "function constant count")?;
     writer.count(extension.baked_constants.len(), "baked constant count")?;
     writer.string(&extension.logical_entry_point, "logical entry point")?;
     writer.string(&entry.emitted_symbol, "emitted function name")?;
@@ -172,9 +154,7 @@ fn encode_entry(
     Ok(())
 }
 
-fn decode_entry(
-    reader: &mut Reader<'_>,
-) -> Result<ShaderAbiEntry<MetalEntryPointExtension>, MetalAbiError> {
+fn decode_entry(reader: &mut Reader<'_>) -> Result<ShaderAbiEntry<MetalEntryPointExtension>, MetalAbiError> {
     let namespace = reader.u64("entry namespace")?;
     let local = reader.u64("entry local ID")?;
     let id = ShaderEntryPointId::new(namespace, local)
@@ -212,18 +192,15 @@ fn decode_entry(
         });
         reader.zero_u16("binding reserved field")?;
     }
-    let mut sized_bindings =
-        Vec::with_capacity(reader.bounded_capacity(sized_binding_count, SIZED_BINDING_SIZE)?);
+    let mut sized_bindings = Vec::with_capacity(reader.bounded_capacity(sized_binding_count, SIZED_BINDING_SIZE)?);
     for _ in 0..sized_binding_count {
         sized_bindings.push(MetalSizedBinding {
             group: reader.u32("sized binding group")?,
             binding: reader.u32("sized binding number")?,
         });
     }
-    let mut buffer_binding_requirements = Vec::with_capacity(reader.bounded_capacity(
-        buffer_binding_requirement_count,
-        BUFFER_BINDING_REQUIREMENT_SIZE,
-    )?);
+    let mut buffer_binding_requirements =
+        Vec::with_capacity(reader.bounded_capacity(buffer_binding_requirement_count, BUFFER_BINDING_REQUIREMENT_SIZE)?);
     for _ in 0..buffer_binding_requirement_count {
         buffer_binding_requirements.push(MetalBufferBindingRequirement {
             group: reader.u32("buffer binding requirement group")?,
@@ -241,8 +218,7 @@ fn decode_entry(
     for _ in 0..constant_count {
         function_constant_ids.push(reader.u32("function constant ID")?);
     }
-    let mut baked_constants =
-        Vec::with_capacity(reader.bounded_capacity(baked_constant_count, BAKED_CONSTANT_SIZE)?);
+    let mut baked_constants = Vec::with_capacity(reader.bounded_capacity(baked_constant_count, BAKED_CONSTANT_SIZE)?);
     for _ in 0..baked_constant_count {
         baked_constants.push(decode_baked_constant(reader)?);
     }
@@ -294,14 +270,10 @@ fn decode_baked_constant(reader: &mut Reader<'_>) -> Result<PipelineConstant, Me
         4 if bits <= u32::from(u16::MAX) => PipelineConstantValue::F16(bits as u16),
         5 => PipelineConstantValue::F32(f32::from_bits(bits)),
         1 | 4 => {
-            return Err(MetalAbiError::new(
-                "Metal ABI baked constant has a noncanonical value",
-            ));
+            return Err(MetalAbiError::new("Metal ABI baked constant has a noncanonical value"));
         }
         _ => {
-            return Err(MetalAbiError::new(format!(
-                "unknown Metal baked constant type {tag}"
-            )));
+            return Err(MetalAbiError::new(format!("unknown Metal baked constant type {tag}")));
         }
     };
     Ok(PipelineConstant { id, value })
@@ -316,13 +288,8 @@ fn validate(abi: &MetalBackendAbi) -> Result<(), MetalAbiError> {
         let extension = &entry.extension;
         validate_name(&extension.logical_entry_point, "logical entry point")?;
         validate_encoded_name_length(&entry.emitted_symbol, "emitted function name")?;
-        if !logical_entries.insert((
-            stage_tag(entry.stage),
-            extension.logical_entry_point.as_str(),
-        )) {
-            return Err(MetalAbiError::new(
-                "Metal ABI contains a duplicate logical entry point",
-            ));
+        if !logical_entries.insert((stage_tag(entry.stage), extension.logical_entry_point.as_str())) {
+            return Err(MetalAbiError::new("Metal ABI contains a duplicate logical entry point"));
         }
         validate_entry(entry)?;
     }
@@ -333,13 +300,8 @@ fn validate_entry(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Result<()
     let extension = &entry.extension;
     match entry.stage {
         ShaderStage::Compute => {
-            if extension
-                .workgroup_size
-                .is_none_or(|size| size.contains(&0))
-            {
-                return Err(MetalAbiError::new(
-                    "Metal compute entry has no valid workgroup size",
-                ));
+            if extension.workgroup_size.is_none_or(|size| size.contains(&0)) {
+                return Err(MetalAbiError::new("Metal compute entry has no valid workgroup size"));
             }
         }
         ShaderStage::Vertex | ShaderStage::Fragment => {
@@ -361,9 +323,7 @@ fn validate_entry(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Result<()
             .try_fold(0u32, |total, length| total.checked_add(*length))
             .is_none_or(|dynamic| dynamic > extension.workgroup_memory_size)
     {
-        return Err(MetalAbiError::new(
-            "Metal threadgroup memory metadata is invalid",
-        ));
+        return Err(MetalAbiError::new("Metal threadgroup memory metadata is invalid"));
     }
     if extension
         .immediate_data_size
@@ -379,9 +339,7 @@ fn validate_entry(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Result<()
             "Metal sized bindings and sizes buffer slot are inconsistent",
         ));
     }
-    if !strictly_sorted_by(&extension.bindings, |mapping| {
-        (mapping.group, mapping.binding)
-    }) {
+    if !strictly_sorted_by(&extension.bindings, |mapping| (mapping.group, mapping.binding)) {
         return Err(MetalAbiError::new(
             "Metal binding maps are not in canonical logical order",
         ));
@@ -407,22 +365,16 @@ fn validate_entry(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Result<()
             "Metal buffer binding requirements are not canonical",
         ));
     }
-    if !extension
-        .function_constant_ids
-        .windows(2)
-        .all(|pair| pair[0] < pair[1])
-    {
+    if !extension.function_constant_ids.windows(2).all(|pair| pair[0] < pair[1]) {
         return Err(MetalAbiError::new(
             "Metal function constants are not in canonical ID order",
         ));
     }
     if !strictly_sorted_by(&extension.baked_constants, |constant| constant.id)
-        || extension.baked_constants.iter().any(|constant| {
-            extension
-                .function_constant_ids
-                .binary_search(&constant.id)
-                .is_ok()
-        })
+        || extension
+            .baked_constants
+            .iter()
+            .any(|constant| extension.function_constant_ids.binary_search(&constant.id).is_ok())
         || extension
             .baked_constants
             .iter()
@@ -439,22 +391,16 @@ fn constant_is_finite(value: PipelineConstantValue) -> bool {
     match value {
         PipelineConstantValue::F16(bits) => bits & 0x7c00 != 0x7c00,
         PipelineConstantValue::F32(value) => value.is_finite(),
-        PipelineConstantValue::Bool(_)
-        | PipelineConstantValue::I32(_)
-        | PipelineConstantValue::U32(_) => true,
+        PipelineConstantValue::Bool(_) | PipelineConstantValue::I32(_) | PipelineConstantValue::U32(_) => true,
     }
 }
 
-fn validate_binding_maps(
-    entry: &ShaderAbiEntry<MetalEntryPointExtension>,
-) -> Result<(), MetalAbiError> {
+fn validate_binding_maps(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Result<(), MetalAbiError> {
     let extension = &entry.extension;
     if extension.sizes_buffer_slot == Some(NO_SLOT)
         || extension.immediates_buffer_slot == Some(NO_SLOT)
         || extension.bindings.iter().any(|mapping| {
-            mapping.buffer == Some(NO_SLOT)
-                || mapping.texture == Some(NO_SLOT)
-                || mapping.sampler == Some(NO_SLOT)
+            mapping.buffer == Some(NO_SLOT) || mapping.texture == Some(NO_SLOT) || mapping.sampler == Some(NO_SLOT)
         })
     {
         return Err(MetalAbiError::new(
@@ -483,11 +429,11 @@ fn validate_binding_maps(
     // A sized member the entry point does not bind belongs to another entry
     // point's array and is written as zero.
     for sized in &extension.sized_bindings {
-        if extension.bindings.iter().any(|mapping| {
-            mapping.group == sized.group
-                && mapping.binding == sized.binding
-                && mapping.buffer.is_none()
-        }) {
+        if extension
+            .bindings
+            .iter()
+            .any(|mapping| mapping.group == sized.group && mapping.binding == sized.binding && mapping.buffer.is_none())
+        {
             return Err(MetalAbiError::new(
                 "Metal sized binding references a non-buffer binding",
             ));
@@ -526,9 +472,7 @@ fn validate_name(value: &str, field: &str) -> Result<(), MetalAbiError> {
 /// bound is Metal's own, because this codec writes strings with a u16 length prefix.
 fn validate_encoded_name_length(value: &str, field: &str) -> Result<(), MetalAbiError> {
     if value.len() > u16::MAX as usize {
-        Err(MetalAbiError::new(format!(
-            "Metal ABI {field} is too long to encode"
-        )))
+        Err(MetalAbiError::new(format!("Metal ABI {field} is too long to encode")))
     } else {
         Ok(())
     }
@@ -551,9 +495,7 @@ fn decode_stage(value: u8) -> Result<ShaderStage, MetalAbiError> {
         1 => Ok(ShaderStage::Vertex),
         2 => Ok(ShaderStage::Fragment),
         3 => Ok(ShaderStage::Compute),
-        _ => Err(MetalAbiError::new(format!(
-            "unknown Metal shader stage {value}"
-        ))),
+        _ => Err(MetalAbiError::new(format!("unknown Metal shader stage {value}"))),
     }
 }
 

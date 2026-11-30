@@ -13,18 +13,12 @@ struct Worker {
 impl ProjectTestWorker for Worker {
     fn test_session(&mut self, _: TestSessionRequest) -> Result<TestSessionResponse, TestFailure> {
         self.calls += 1;
-        Err(TestFailure::new(
-            FailureKind::Setup,
-            "authored fixture missing",
-        ))
+        Err(TestFailure::new(FailureKind::Setup, "authored fixture missing"))
     }
     fn shutdown_test_worker(&mut self) -> Result<(), TestFailure> {
         self.shutdowns += 1;
         if self.fail_shutdown {
-            return Err(TestFailure::new(
-                FailureKind::Teardown,
-                "fixture cleanup failed",
-            ));
+            return Err(TestFailure::new(FailureKind::Teardown, "fixture cleanup failed"));
         }
         Ok(())
     }
@@ -59,10 +53,7 @@ fn malformed_requests_do_not_dispatch_and_shutdown_runs_once() {
         other => panic!("unexpected response: {other:?}"),
     }
     assert_eq!(responses[2].id, Some(8));
-    assert!(matches!(
-        responses[2].response,
-        WorkerResponse::Stopped(Ok(()))
-    ));
+    assert!(matches!(responses[2].response, WorkerResponse::Stopped(Ok(()))));
 }
 
 #[test]
@@ -81,10 +72,7 @@ struct BrokenOutput;
 
 impl Write for BrokenOutput {
     fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-        Err(io::Error::new(
-            io::ErrorKind::BrokenPipe,
-            "controller disconnected",
-        ))
+        Err(io::Error::new(io::ErrorKind::BrokenPipe, "controller disconnected"))
     }
 
     fn flush(&mut self) -> io::Result<()> {

@@ -18,9 +18,8 @@ pub fn authored_rendering_path(config: &PipelineConfig) -> Result<Option<Renderi
     config
         .rendering_path
         .map(|value| {
-            RenderingPath::from_authored(value).ok_or_else(|| {
-                format!("authored renderer rendering_path {value} names no rendering path")
-            })
+            RenderingPath::from_authored(value)
+                .ok_or_else(|| format!("authored renderer rendering_path {value} names no rendering path"))
         })
         .transpose()
 }

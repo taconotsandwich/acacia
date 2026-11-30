@@ -19,16 +19,10 @@ impl DocumentBuilder<'_> {
                     .flatten()
             })
         };
-        let mode = UiSelectionMode::for_element(
-            "select",
-            value(SELECTION_MODE_ATTRIBUTE),
-            value("multiple"),
-        );
+        let mode = UiSelectionMode::for_element("select", value(SELECTION_MODE_ATTRIBUTE), value("multiple"));
         let mode_name = self.strings.intern(SELECTION_MODE_ATTRIBUTE);
         let mode_value = self.strings.intern(mode.authored().unwrap_or("none"));
-        attributes
-            .attributes
-            .retain(|attribute| attribute.name != mode_name);
+        attributes.attributes.retain(|attribute| attribute.name != mode_name);
         attributes.attributes.push(CompiledAttribute {
             name: mode_name,
             value: mode_value,
@@ -68,12 +62,8 @@ impl DocumentBuilder<'_> {
                 continue;
             }
             let authored_key = option.attributes.iter().find_map(|attribute| {
-                (self.strings.get(attribute.name) == Some("value")).then(|| {
-                    self.strings
-                        .get(attribute.value)
-                        .unwrap_or_default()
-                        .to_owned()
-                })
+                (self.strings.get(attribute.name) == Some("value"))
+                    .then(|| self.strings.get(attribute.value).unwrap_or_default().to_owned())
             });
             let key = authored_key.clone().unwrap_or_else(|| {
                 option
@@ -88,9 +78,7 @@ impl DocumentBuilder<'_> {
             if authored_key.is_none() {
                 let name = self.strings.intern("value");
                 let value = self.strings.intern(&key);
-                if let CompiledNodeKind::Element(option) =
-                    &mut self.nodes[child.index() as usize].kind
-                {
+                if let CompiledNodeKind::Element(option) = &mut self.nodes[child.index() as usize].kind {
                     option.attributes.push(CompiledAttribute { name, value });
                 }
             }

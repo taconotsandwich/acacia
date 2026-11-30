@@ -23,9 +23,7 @@ fn small_payload_limits_do_not_bypass_checkpoint_queue_admission() {
     let baseline = memory.usage(Some(Recording)).reserved_bytes;
     // The byte buffers fit, but the voice/stream/analyzer checkpoint queues
     // retain their engine-wide capacities even for an otherwise empty capture.
-    memory
-        .set_limit(Some(Recording), baseline + 64 * 1024)
-        .unwrap();
+    memory.set_limit(Some(Recording), baseline + 64 * 1024).unwrap();
     assert!(matches!(
         audio.capture_commands(options()),
         Err(AudioError::MemoryBudget { .. })
@@ -47,17 +45,12 @@ fn capture_buffer_refusal_rolls_back_and_does_not_occupy_the_slot() {
     let baseline = memory.usage(Some(Recording)).reserved_bytes;
     let capture = audio.capture_commands(options()).unwrap();
     let bytes = memory.usage(Some(Recording)).reserved_bytes - baseline;
-    assert!(
-        bytes > 2048,
-        "checkpoint, input and timeline buffers are charged"
-    );
+    assert!(bytes > 2048, "checkpoint, input and timeline buffers are charged");
     drop(capture);
     drop(rx.recv().unwrap());
     assert_eq!(memory.usage(Some(Recording)).reserved_bytes, baseline);
     for available in [0, bytes - 1] {
-        memory
-            .set_limit(Some(Recording), baseline + available)
-            .unwrap();
+        memory.set_limit(Some(Recording), baseline + available).unwrap();
         assert!(matches!(
             audio.capture_commands(options()),
             Err(AudioError::MemoryBudget { .. })
@@ -116,10 +109,7 @@ fn receipt_budget_refusal_keeps_playback_running_and_marks_capture_incomplete() 
     let retained = memory.usage(Some(Recording)).reserved_bytes;
     memory.set_limit(Some(Recording), retained).unwrap();
     audio.set_paused(true).unwrap();
-    assert!(matches!(
-        rx.recv().unwrap(),
-        AudioCommand::SetDspClockPause { .. }
-    ));
+    assert!(matches!(rx.recv().unwrap(), AudioCommand::SetDspClockPause { .. }));
     let status = capture.snapshot().status;
     assert_eq!(status.accepted_commands, 1);
     assert_eq!(status.missed_commands, 1);
@@ -187,9 +177,7 @@ fn graph_receipts_preserve_admission_and_outlive_the_capture() {
             .slot
             .submit_graph_input(record, &mut |_: Option<
                 std::sync::Arc<acacia_audio_source_graph::GraphInputReceipt>,
-            >| {
-                Err(AudioError::CommandQueueFull)
-            },)
+            >| { Err(AudioError::CommandQueueFull) },)
             .is_err()
     );
     assert_eq!(memory.usage(Some(Recording)).reserved_bytes, admitted);
@@ -213,13 +201,8 @@ fn captured_pcm_payloads_obey_the_recording_budget_and_release_with_the_capture(
         .unwrap();
     drop(rx.recv().unwrap());
     let retained = memory.usage(Some(Recording)).reserved_bytes;
-    let clip = acacia_audio_core::AudioClip::buffered(
-        vec![0.125; 16_384].into(),
-        48_000,
-        1,
-        16_384,
-        16_384.0 / 48_000.0,
-    );
+    let clip =
+        acacia_audio_core::AudioClip::buffered(vec![0.125; 16_384].into(), 48_000, 1, 16_384, 16_384.0 / 48_000.0);
     memory.set_limit(Some(Recording), retained + 1024).unwrap();
     audio.play(&clip, &Default::default()).unwrap();
     let command = rx.recv().unwrap();

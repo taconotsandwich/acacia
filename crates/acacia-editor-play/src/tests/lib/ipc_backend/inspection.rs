@@ -17,9 +17,7 @@ fn request(session: PlaySessionId) -> InspectionRequest {
 fn a_request_goes_over_the_wire_and_its_answer_comes_back() {
     let (mut backend, peer) = connect(answer_well);
 
-    let session = backend
-        .inspection_session()
-        .expect("the peer must report a session");
+    let session = backend.inspection_session().expect("the peer must report a session");
     let snapshot = backend
         .inspect(request(session))
         .expect("the peer must answer with a snapshot");
@@ -36,8 +34,7 @@ fn a_request_goes_over_the_wire_and_its_answer_comes_back() {
 #[test]
 fn a_child_that_exits_with_the_request_open_answers_that_the_session_ended() {
     let mut child = child_command("#!/bin/sh\nread request\nexit 3\n");
-    let mut backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT)
-        .expect("a stand-in child must spawn");
+    let mut backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a stand-in child must spawn");
 
     let reply = backend.inspect(request(PlaySessionId::fresh()));
     let Err(InspectionUnavailable::SessionEnded { detail }) = reply else {

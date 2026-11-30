@@ -243,10 +243,7 @@ pub struct PanelAvailability {
 impl PanelAvailability {
     pub fn all() -> Self {
         Self {
-            ids: PANELS
-                .iter()
-                .map(|descriptor| descriptor.id.to_string())
-                .collect(),
+            ids: PANELS.iter().map(|descriptor| descriptor.id.to_string()).collect(),
         }
     }
 
@@ -284,10 +281,7 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
-    let bound_ids: BTreeSet<String> = bound_ids
-        .into_iter()
-        .map(|id| id.as_ref().to_owned())
-        .collect();
+    let bound_ids: BTreeSet<String> = bound_ids.into_iter().map(|id| id.as_ref().to_owned()).collect();
     let missing = PANELS
         .iter()
         .filter(|descriptor| !bound_ids.contains(descriptor.id))

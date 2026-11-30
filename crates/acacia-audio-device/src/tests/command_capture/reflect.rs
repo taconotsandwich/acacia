@@ -7,15 +7,13 @@ use acacia_audio_mixer::mixer::state::render::reflections::ReflectionStorageInte
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_mixer::{
-    mixer::state::render::reflections::ReflectionLimits,
-    mixer::state::render::reflections::ReflectionStorage,
+    mixer::state::render::reflections::ReflectionLimits, mixer::state::render::reflections::ReflectionStorage,
 };
 use acacia_audio_spatial::spatial::paths::{VoicePath, VoiceTap};
 use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph};
 use acacia_audio_spatial::{
-    reverb_zone::ReverbZoneBounds, schema::AudioReflectSettings, schema::AudioRoom,
-    spatial::ListenerState, spatial::attenuation::Attenuation,
-    spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
+    reverb_zone::ReverbZoneBounds, schema::AudioReflectSettings, schema::AudioRoom, spatial::ListenerState,
+    spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
 };
 use acacia_benchmark_support::reflection_fixture::mirrored;
 use glam::{Quat, Vec3};
@@ -221,16 +219,8 @@ fn an_impulse_arrives_when_and_as_loud_as_its_mirrored_source_predicts() {
                 magnitude(sample)
             );
             let (left, right) = (sample.0 / magnitude(sample), sample.1 / magnitude(sample));
-            assert!(
-                (left - arrival.pan.0).abs() < 1e-3,
-                "{left} {:?}",
-                arrival.pan
-            );
-            assert!(
-                (right - arrival.pan.1).abs() < 1e-3,
-                "{right} {:?}",
-                arrival.pan
-            );
+            assert!((left - arrival.pan.0).abs() < 1e-3, "{left} {:?}", arrival.pan);
+            assert!((right - arrival.pan.1).abs() < 1e-3, "{right} {:?}", arrival.pan);
         }
         // Nothing else sounds: every frame is the direct sound or an image.
         for frame in 1..frames {
@@ -244,11 +234,7 @@ fn an_impulse_arrives_when_and_as_loud_as_its_mirrored_source_predicts() {
 #[test]
 fn the_images_this_scene_tests_arrive_one_at_a_time() {
     let expected = arrivals(2, 0.0);
-    assert!(
-        expected
-            .windows(2)
-            .all(|pair| pair[0].frame < pair[1].frame)
-    );
+    assert!(expected.windows(2).all(|pair| pair[0].frame < pair[1].frame));
 }
 
 #[test]
@@ -362,27 +348,17 @@ fn reflections_off_leave_the_mix_byte_identical() {
         let before = scene.run.rx.len();
         let mut issues = Vec::new();
         let graph = RoomGraph::new(&[], &[]);
-        scene
-            .run
-            .audio
-            .update_room_reflections(&graph, &[], &mut issues);
+        scene.run.audio.update_room_reflections(&graph, &[], &mut issues);
         assert_eq!(scene.run.rx.len(), before);
     });
     assert_eq!(bits(&no_rooms), reference);
 
     let enabled_with_no_rooms = plain_render(|scene, voice| {
         let before = scene.run.rx.len();
-        scene
-            .run
-            .audio
-            .set_reflection_settings(settings(2))
-            .unwrap();
+        scene.run.audio.set_reflection_settings(settings(2)).unwrap();
         let mut issues = Vec::new();
         let graph = RoomGraph::new(&[], &[]);
-        scene
-            .run
-            .audio
-            .update_room_reflections(&graph, &[], &mut issues);
+        scene.run.audio.update_room_reflections(&graph, &[], &mut issues);
         assert_eq!(scene.run.rx.len(), before, "no room needs no storage");
         assert!(scene.run.audio.voice_reflections(voice).is_empty());
     });
@@ -463,24 +439,14 @@ fn turning_reflections_off_fades_them_and_leaves_the_voice_alone() {
 
     // 256 frames of fade rendered in whole blocks, then only the direct sound.
     let settled = (1_024 + 256 + 64) * 2;
-    assert_ne!(
-        bits(&scene.run.samples[..1_024 * 2]),
-        bits(&reference[..1_024 * 2])
-    );
-    assert_eq!(
-        bits(&scene.run.samples[settled..]),
-        bits(&reference[settled..])
-    );
+    assert_ne!(bits(&scene.run.samples[..1_024 * 2]), bits(&reference[..1_024 * 2]));
+    assert_eq!(bits(&scene.run.samples[settled..]), bits(&reference[settled..]));
 }
 
 #[test]
 fn replay_renders_the_reflections_at_any_block_size() {
     let mut scene = Scene::new(settings(2), 0.0);
-    let capture = scene
-        .run
-        .audio
-        .capture_commands(Default::default())
-        .unwrap();
+    let capture = scene.run.audio.capture_commands(Default::default()).unwrap();
     let voice = scene.play(&clip(), SOURCE, true);
     scene.update();
     assert_eq!(scene.run.audio.voice_reflections(voice).len(), 24);
@@ -516,11 +482,7 @@ fn replay_renders_the_reflections_at_any_block_size() {
 #[test]
 fn replay_rebuilds_prepared_storage_from_the_log() {
     let mut scene = Scene::new(AudioReflectSettings::default(), 0.0);
-    let capture = scene
-        .run
-        .audio
-        .capture_commands(Default::default())
-        .unwrap();
+    let capture = scene.run.audio.capture_commands(Default::default()).unwrap();
     let voice = scene.play(&clip(), SOURCE, true);
     prepare(&scene.run, storage(limits()));
     set_taps(&scene.run, voice, &[tap(300), tap(17)]);

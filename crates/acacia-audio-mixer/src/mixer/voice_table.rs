@@ -1,9 +1,7 @@
 use crate::mixer::state::ActiveVoice;
 
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{
-    AudioError, AudioMemory, AudioMemoryCategory, VoiceId, memory::MemoryReservation,
-};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, VoiceId, memory::MemoryReservation};
 pub(crate) const MAX_PHYSICAL_VOICES: usize = 256;
 
 pub const MAX_VIRTUAL_VOICES: usize = 4096;
@@ -27,21 +25,9 @@ impl VoiceTable {
         reserve_slots::<ActiveVoice>(&self.memory, self.slots.len())
     }
 
-    pub fn restore_slots(
-        &mut self,
-        slots: Vec<Option<ActiveVoice>>,
-        reservation: MemoryReservation,
-    ) {
-        assert_eq!(
-            slots.len(),
-            self.slots.len(),
-            "validated checkpoint slot count"
-        );
-        assert_eq!(
-            slots.capacity(),
-            slots.len(),
-            "checkpoint uses admitted capacity"
-        );
+    pub fn restore_slots(&mut self, slots: Vec<Option<ActiveVoice>>, reservation: MemoryReservation) {
+        assert_eq!(slots.len(), self.slots.len(), "validated checkpoint slot count");
+        assert_eq!(slots.capacity(), slots.len(), "checkpoint uses admitted capacity");
         self.len = slots.iter().flatten().count();
         self.slots = slots.into_boxed_slice();
         self._reservation = reservation;
@@ -142,10 +128,7 @@ impl VoiceTable {
     #[cfg(any(
         all(
             test,
-            any(
-                feature = "dimension-3d",
-                all(feature = "wav", not(target_arch = "wasm32"))
-            )
+            any(feature = "dimension-3d", all(feature = "wav", not(target_arch = "wasm32")))
         ),
         feature = "test-support"
     ))]
@@ -204,21 +187,9 @@ impl ScheduledTable {
         reserve_slots::<ScheduledVoice>(&self.memory, self.slots.len())
     }
 
-    pub fn restore_slots(
-        &mut self,
-        slots: Vec<Option<ScheduledVoice>>,
-        reservation: MemoryReservation,
-    ) {
-        assert_eq!(
-            slots.len(),
-            self.slots.len(),
-            "validated checkpoint slot count"
-        );
-        assert_eq!(
-            slots.capacity(),
-            slots.len(),
-            "checkpoint uses admitted capacity"
-        );
+    pub fn restore_slots(&mut self, slots: Vec<Option<ScheduledVoice>>, reservation: MemoryReservation) {
+        assert_eq!(slots.len(), self.slots.len(), "validated checkpoint slot count");
+        assert_eq!(slots.capacity(), slots.len(), "checkpoint uses admitted capacity");
         self.len = slots.iter().flatten().count();
         self.slots = slots.into_boxed_slice();
         self._reservation = reservation;
@@ -272,10 +243,10 @@ impl ScheduledTable {
     }
 
     pub(crate) fn take(&mut self, id: &VoiceId) -> Option<ScheduledVoice> {
-        let slot = self.slots.iter_mut().find(|slot| {
-            slot.as_ref()
-                .is_some_and(|scheduled| scheduled.voice.id == *id)
-        })?;
+        let slot = self
+            .slots
+            .iter_mut()
+            .find(|slot| slot.as_ref().is_some_and(|scheduled| scheduled.voice.id == *id))?;
         self.len -= 1;
         slot.take()
     }
@@ -293,8 +264,7 @@ impl ScheduledTable {
             .enumerate()
             .filter_map(|(index, slot)| {
                 let scheduled = slot.as_ref()?;
-                (scheduled.dsp_sample() <= current_sample)
-                    .then_some((index, scheduled.dsp_sample()))
+                (scheduled.dsp_sample() <= current_sample).then_some((index, scheduled.dsp_sample()))
             })
             .min_by_key(|(index, dsp_sample)| (*dsp_sample, *index))?
             .0;
@@ -362,10 +332,7 @@ fn empty_slots<T>(capacity: usize) -> Box<[Option<T>]> {
     slots.into_boxed_slice()
 }
 
-fn reserve_slots<T>(
-    memory: &AudioMemory,
-    capacity: usize,
-) -> Result<MemoryReservation, AudioError> {
+fn reserve_slots<T>(memory: &AudioMemory, capacity: usize) -> Result<MemoryReservation, AudioError> {
     let bytes = capacity
         .checked_mul(size_of::<Option<T>>())
         .filter(|bytes| *bytes <= isize::MAX as usize)

@@ -16,10 +16,7 @@ fn controls(capacity: usize) -> (AudioMixer, crossbeam_channel::Receiver<AudioCo
     };
     let (sender, receiver) = crossbeam_channel::bounded(capacity);
     let audio = AudioState::new(sender, &config);
-    (
-        AudioMixer::new(audio.mixer_parts(), &config).unwrap(),
-        receiver,
-    )
+    (AudioMixer::new(audio.mixer_parts(), &config).unwrap(), receiver)
 }
 
 #[test]
@@ -29,12 +26,7 @@ fn bus_subscribers_observe_post_fader_pcm_independently_without_callback_allocat
         .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 4 })
         .unwrap();
     let mut second = mixer
-        .subscribe_pcm(
-            BusId(0),
-            AudioPcmOptions {
-                capacity_frames: 16,
-            },
-        )
+        .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 16 })
         .unwrap();
     let config = AudioConfig {
         sample_rate: 1000,
@@ -42,9 +34,7 @@ fn bus_subscribers_observe_post_fader_pcm_independently_without_callback_allocat
         ..Default::default()
     };
     let mut engine = MixerEngine::new_from_config(&config);
-    engine
-        .prepare_render(RenderLimits::new(4, 2), 1000)
-        .unwrap();
+    engine.prepare_render(RenderLimits::new(4, 2), 1000).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),
@@ -103,15 +93,9 @@ fn invalid_subscriptions_and_full_queues_preserve_slots_and_reaping_retries() {
                 .is_err()
         );
     }
-    assert!(
-        mixer
-            .subscribe_pcm(BusId(99), AudioPcmOptions::default())
-            .is_err()
-    );
+    assert!(mixer.subscribe_pcm(BusId(99), AudioPcmOptions::default()).is_err());
     assert!(receiver.is_empty());
-    let first = mixer
-        .subscribe_pcm(BusId(0), AudioPcmOptions::default())
-        .unwrap();
+    let first = mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).unwrap();
     assert!(matches!(
         mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()),
         Err(AudioError::CommandQueueFull)
@@ -132,27 +116,15 @@ fn invalid_subscriptions_and_full_queues_preserve_slots_and_reaping_retries() {
     let mut subscriptions = Vec::new();
     let mut producers = Vec::new();
     for slot in 3..11 {
-        subscriptions.push(
-            mixer
-                .subscribe_pcm(BusId(0), AudioPcmOptions::default())
-                .unwrap(),
-        );
+        subscriptions.push(mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).unwrap());
         let command = receiver.try_recv().unwrap();
-        assert!(
-            matches!(&command, AudioCommand::SetBusAnalyzer { slot: sent, .. } if *sent == slot)
-        );
+        assert!(matches!(&command, AudioCommand::SetBusAnalyzer { slot: sent, .. } if *sent == slot));
         // Retain the producer so these remain live rather than finished slots.
         producers.push(command);
     }
-    assert!(
-        mixer
-            .subscribe_pcm(BusId(0), AudioPcmOptions::default())
-            .is_err()
-    );
+    assert!(mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).is_err());
     subscriptions[3].stop();
-    let _replacement = mixer
-        .subscribe_pcm(BusId(0), AudioPcmOptions::default())
-        .unwrap();
+    let _replacement = mixer.subscribe_pcm(BusId(0), AudioPcmOptions::default()).unwrap();
     assert!(matches!(
         receiver.try_recv().unwrap(),
         AudioCommand::SetBusAnalyzer { slot: 6, .. }

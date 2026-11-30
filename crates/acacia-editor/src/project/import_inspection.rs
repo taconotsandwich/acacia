@@ -1,6 +1,4 @@
-use acacia_asset::{
-    ImportRecord, ImportSourceInput, ImportTarget, ImporterImplementation, ManifestOutput,
-};
+use acacia_asset::{ImportRecord, ImportSourceInput, ImportTarget, ImporterImplementation, ManifestOutput};
 use acacia_core::AssetId;
 
 use crate::state::InspectorField;
@@ -31,11 +29,7 @@ pub(super) fn inspector_fields(
 
     let mut fields = vec![
         InspectorField::new(ACTION_GROUP, "Publication", "Published"),
-        InspectorField::new(
-            ACTION_GROUP,
-            "Published Action SHA-256",
-            action.sha256().to_string(),
-        ),
+        InspectorField::new(ACTION_GROUP, "Published Action SHA-256", action.sha256().to_string()),
         InspectorField::new(ACTION_GROUP, "Target", format_target(action.target())),
         InspectorField::new(ACTION_GROUP, "Importer", importer.importer_id()),
         InspectorField::new(ACTION_GROUP, "Algorithm", importer.algorithm_version()),
@@ -47,11 +41,7 @@ pub(super) fn inspector_fields(
             "Implementation",
             format_implementation(importer.implementation()),
         ),
-        InspectorField::new(
-            INPUT_GROUP,
-            "Primary Source",
-            action.primary().source_key().to_string(),
-        ),
+        InspectorField::new(INPUT_GROUP, "Primary Source", action.primary().source_key().to_string()),
         InspectorField::new(
             INPUT_GROUP,
             "Primary Source SHA-256",
@@ -73,26 +63,14 @@ pub(super) fn inspector_fields(
             output.subasset.as_deref().unwrap_or("Primary"),
         ),
         InspectorField::new(OUTPUT_GROUP, "Type", &output.type_name),
-        InspectorField::new(
-            OUTPUT_GROUP,
-            "Asset Id",
-            format!("asset_id={}", output.asset_id),
-        ),
+        InspectorField::new(OUTPUT_GROUP, "Asset Id", format!("asset_id={}", output.asset_id)),
         InspectorField::new(
             OUTPUT_GROUP,
             "Published Object SHA-256",
             output.object_sha256.to_string(),
         ),
-        InspectorField::new(
-            OUTPUT_GROUP,
-            "Dependencies",
-            format_output_dependencies(output),
-        ),
-        InspectorField::new(
-            OUTPUT_GROUP,
-            "Action Output Count",
-            record.outputs.len().to_string(),
-        ),
+        InspectorField::new(OUTPUT_GROUP, "Dependencies", format_output_dependencies(output)),
+        InspectorField::new(OUTPUT_GROUP, "Action Output Count", record.outputs.len().to_string()),
     ];
     if output.subasset.is_none() && record.outputs.len() > 1 {
         fields.extend(record.outputs.iter().map(|artifact| {
@@ -120,11 +98,7 @@ fn configured_action_fields(
         InspectorField::new(ACTION_GROUP, "Importer", binding.importer_id),
         InspectorField::new(ACTION_GROUP, "Algorithm", &metadata.algorithm_version),
         InspectorField::new(ACTION_GROUP, "Package", &metadata.package),
-        InspectorField::new(
-            ACTION_GROUP,
-            "Engine",
-            binding.catalog_entry.engine_identity(),
-        ),
+        InspectorField::new(ACTION_GROUP, "Engine", binding.catalog_entry.engine_identity()),
         InspectorField::new(
             ACTION_GROUP,
             "Implementation",
@@ -167,12 +141,7 @@ fn format_source_inputs(inputs: &[ImportSourceInput]) -> String {
                 .content_sha256()
                 .map(ToString::to_string)
                 .unwrap_or_else(|| "missing".to_string());
-            format!(
-                "{} @ {}; claimed={}",
-                input.source_key(),
-                digest,
-                input.is_claimed()
-            )
+            format!("{} @ {}; claimed={}", input.source_key(), digest, input.is_claimed())
         })
         .collect::<Vec<_>>()
         .join("; ")
@@ -194,11 +163,7 @@ fn format_asset_dependencies(dependencies: &[acacia_asset::ImportAssetDependency
             } else {
                 dependency.references().join(", ")
             };
-            format!(
-                "{} @ {}; references={references}",
-                dependency.asset_id(),
-                digest
-            )
+            format!("{} @ {}; references={references}", dependency.asset_id(), digest)
         })
         .collect::<Vec<_>>()
         .join("; ")

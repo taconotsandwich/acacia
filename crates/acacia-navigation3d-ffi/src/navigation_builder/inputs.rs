@@ -65,11 +65,7 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
             indices: raw_indices.to_vec(),
             // `u8::MAX` is the FFI sentinel for "no override"; any other value
             // becomes the per-surface area override.
-            area_override: if area_id == u8::MAX {
-                None
-            } else {
-                Some(area_id)
-            },
+            area_override: if area_id == u8::MAX { None } else { Some(area_id) },
         });
     })
     .is_some()
@@ -89,11 +85,7 @@ pub extern "C" fn acacia_nav3d_builder_add_obstacle_box(
         return false;
     }
     registry::with_builder_mut(handle, |entry| {
-        entry.add_obstacle_box(
-            vec3_from_ffi(center),
-            vec3_from_ffi(half_extents),
-            rotation_y,
-        );
+        entry.add_obstacle_box(vec3_from_ffi(center), vec3_from_ffi(half_extents), rotation_y);
     })
     .is_some()
 }
@@ -129,12 +121,7 @@ pub extern "C" fn acacia_nav3d_builder_add_obstacle_cylinder(
 /// intuitive bounds without juggling quaternions.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
-    handle: u64,
-    min: FfiVec3,
-    max: FfiVec3,
-    area_id: u8,
-) -> bool {
+pub extern "C" fn acacia_nav3d_builder_add_area_modifier(handle: u64, min: FfiVec3, max: FfiVec3, area_id: u8) -> bool {
     if handle == 0 {
         return false;
     }

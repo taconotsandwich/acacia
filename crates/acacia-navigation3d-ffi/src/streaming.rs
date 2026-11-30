@@ -93,9 +93,7 @@ pub extern "C" fn acacia_tiled_nav_set_streaming_policy_with_retry(
         backoff_multiplier,
         max_backoff_ms,
     };
-    set_streaming_policy_impl(
-        handle, anchor_x, anchor_y, anchor_z, radius, max_tiles, retry,
-    )
+    set_streaming_policy_impl(handle, anchor_x, anchor_y, anchor_z, radius, max_tiles, retry)
 }
 
 fn set_streaming_policy_impl(
@@ -110,12 +108,7 @@ fn set_streaming_policy_impl(
     if handle == 0 {
         return false;
     }
-    if !(anchor_x.is_finite()
-        && anchor_y.is_finite()
-        && anchor_z.is_finite()
-        && radius.is_finite()
-        && radius >= 0.0)
-    {
+    if !(anchor_x.is_finite() && anchor_y.is_finite() && anchor_z.is_finite() && radius.is_finite() && radius >= 0.0) {
         set_last_error("streaming policy arguments must be finite and radius >= 0");
         return false;
     }
@@ -138,10 +131,7 @@ fn set_streaming_policy_impl(
 /// `tile_dir` must point to a NUL-terminated UTF-8 string.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
-    handle: u64,
-    tile_dir: *const c_char,
-) -> bool {
+pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(handle: u64, tile_dir: *const c_char) -> bool {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = handle;

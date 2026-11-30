@@ -17,13 +17,9 @@ fn setup_world() -> World {
 fn setup_byte_world() -> (World, FfiComponentTypeId) {
     let mut world = World::new();
     let type_id = acacia_core::ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        type_id,
-        Layout::new::<u32>(),
-        None,
-        None,
-        "FfiDynamic",
-    );
+    world
+        .component_registry_mut()
+        .register_by_id(type_id, Layout::new::<u32>(), None, None, "FfiDynamic");
     (world, FfiComponentTypeId(type_id.0))
 }
 
@@ -33,22 +29,14 @@ fn local_transform_type_id() -> FfiComponentTypeId {
 
 fn identity_transform() -> FfiTransform3D {
     FfiTransform3D {
-        position: FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        position: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
         rotation: FfiQuat {
             x: 0.0,
             y: 0.0,
             z: 0.0,
             w: 1.0,
         },
-        scale: FfiVec3 {
-            x: 1.0,
-            y: 1.0,
-            z: 1.0,
-        },
+        scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
     }
 }
 
@@ -162,9 +150,7 @@ fn add_component_null_empty_data_is_still_rejected_before_liveness() {
         let entity = acacia_entity_create();
         crate::ffi::entity::acacia_entity_destroy(entity);
         // SAFETY: null buffers with a zero length are empty and never read.
-        let status = unsafe {
-            acacia_entity_add_component(entity, local_transform_type_id(), std::ptr::null(), 0)
-        };
+        let status = unsafe { acacia_entity_add_component(entity, local_transform_type_id(), std::ptr::null(), 0) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
             crate::error_buffer::peek_last_error(),
@@ -186,18 +172,14 @@ fn get_component_copies_the_component_bytes() {
         assert_eq!(status, StatusCode::Ok);
         let mut out = [0u8; 8];
         // SAFETY: each pointer is a live local buffer of the length passed with it.
-        let status = unsafe {
-            acacia_entity_get_component(entity, type_id, out.as_mut_ptr(), out.len() as u32)
-        };
+        let status = unsafe { acacia_entity_get_component(entity, type_id, out.as_mut_ptr(), out.len() as u32) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out[..4], bytes);
         assert_eq!(out[4..], [0; 4]);
 
         let mut short = [0u8; 2];
         // SAFETY: each pointer is a live local buffer of the length passed with it.
-        let status = unsafe {
-            acacia_entity_get_component(entity, type_id, short.as_mut_ptr(), short.len() as u32)
-        };
+        let status = unsafe { acacia_entity_get_component(entity, type_id, short.as_mut_ptr(), short.len() as u32) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(short, [0; 2]);
     })
@@ -232,13 +214,7 @@ fn add_and_get_instance_round_trip() {
         for bytes in [base, extra] {
             // SAFETY: each pointer is a live local buffer of the length passed with it.
             let status = unsafe {
-                acacia_entity_add_instance(
-                    entity,
-                    type_id,
-                    bytes.as_ptr(),
-                    bytes.len(),
-                    Out::from(&mut index),
-                )
+                acacia_entity_add_instance(entity, type_id, bytes.as_ptr(), bytes.len(), Out::from(&mut index))
             };
             assert_eq!(status, StatusCode::Ok);
         }
@@ -247,9 +223,7 @@ fn add_and_get_instance_round_trip() {
 
         let mut out = [0u8; 4];
         // SAFETY: each pointer is a live local buffer of the length passed with it.
-        let status = unsafe {
-            acacia_entity_get_instance(entity, type_id, 1, out.as_mut_ptr(), out.len() as u32)
-        };
+        let status = unsafe { acacia_entity_get_instance(entity, type_id, 1, out.as_mut_ptr(), out.len() as u32) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, extra);
     })
@@ -263,14 +237,9 @@ fn add_instance_null_out_index_reports_the_argument() {
         let entity = acacia_entity_create();
         let bytes = 1u32.to_ne_bytes();
         // SAFETY: each pointer is a live local buffer of the length passed with it.
-        let status = unsafe {
-            acacia_entity_add_instance(entity, type_id, bytes.as_ptr(), bytes.len(), Out::null())
-        };
+        let status = unsafe { acacia_entity_add_instance(entity, type_id, bytes.as_ptr(), bytes.len(), Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(
-            crate::error_buffer::peek_last_error(),
-            "out_index: null pointer"
-        );
+        assert_eq!(crate::error_buffer::peek_last_error(), "out_index: null pointer");
         assert_eq!(acacia_entity_get_instance_count(entity, type_id), 0);
     })
     .expect("no world is bound");
@@ -305,9 +274,7 @@ fn add_component_unregistered_type_returns_component_not_found() {
         let unknown_type_id = FfiComponentTypeId(0xDEAD_BEEF);
         let buf = [0u8; 4];
         // SAFETY: each pointer is a live local buffer of the length passed with it.
-        let status = unsafe {
-            acacia_entity_add_component(entity, unknown_type_id, buf.as_ptr(), buf.len())
-        };
+        let status = unsafe { acacia_entity_add_component(entity, unknown_type_id, buf.as_ptr(), buf.len()) };
         assert_eq!(status, StatusCode::ComponentNotFound);
     })
     .expect("no world is bound");
@@ -320,9 +287,7 @@ fn add_component_wrong_size_returns_invalid_argument() {
         let entity = acacia_entity_create();
         let buf = [0u8; 1];
         // SAFETY: each pointer is a live local buffer of the length passed with it.
-        let status = unsafe {
-            acacia_entity_add_component(entity, local_transform_type_id(), buf.as_ptr(), buf.len())
-        };
+        let status = unsafe { acacia_entity_add_component(entity, local_transform_type_id(), buf.as_ptr(), buf.len()) };
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -332,14 +297,8 @@ fn add_component_wrong_size_returns_invalid_argument() {
 fn add_component_no_world_returns_internal_error() {
     let buf = [0u8; std::mem::size_of::<LocalTransform3D>()];
     // SAFETY: each pointer is a live local buffer of the length passed with it.
-    let status = unsafe {
-        acacia_entity_add_component(
-            FfiEntity(1),
-            local_transform_type_id(),
-            buf.as_ptr(),
-            buf.len(),
-        )
-    };
+    let status =
+        unsafe { acacia_entity_add_component(FfiEntity(1), local_transform_type_id(), buf.as_ptr(), buf.len()) };
     assert_eq!(status, StatusCode::InternalError);
 }
 

@@ -34,10 +34,7 @@ const PINNED_STATE: &[(u32, &str)] = &[
 
 #[test]
 fn element_state_keeps_its_identifiers_and_names() {
-    let rows: Vec<(u32, &str)> = STATE_PROPERTIES
-        .iter()
-        .map(|row| (row.id.get(), row.name))
-        .collect();
+    let rows: Vec<(u32, &str)> = STATE_PROPERTIES.iter().map(|row| (row.id.get(), row.name)).collect();
     assert_eq!(rows, PINNED_STATE);
 }
 
@@ -101,24 +98,9 @@ fn a_longhand_is_read_and_written_as_its_kinds_and_animated_as_its_row_says() {
     for row in longhands() {
         let access = row.access();
         let valued = !row.value_kinds().is_empty();
-        assert_eq!(
-            access.allows(UiPropertyAccess::READ),
-            valued,
-            "{}",
-            row.name()
-        );
-        assert_eq!(
-            access.allows(UiPropertyAccess::WRITE),
-            valued,
-            "{}",
-            row.name()
-        );
-        assert_eq!(
-            access.allows(UiPropertyAccess::CLEAR),
-            valued,
-            "{}",
-            row.name()
-        );
+        assert_eq!(access.allows(UiPropertyAccess::READ), valued, "{}", row.name());
+        assert_eq!(access.allows(UiPropertyAccess::WRITE), valued, "{}", row.name());
+        assert_eq!(access.allows(UiPropertyAccess::CLEAR), valued, "{}", row.name());
         assert_eq!(
             access.allows(UiPropertyAccess::ANIMATE),
             row.interpolation() != UiInterpolation::Discrete,
@@ -149,11 +131,7 @@ fn element_state_says_what_may_be_done_with_it() {
         assert!(access(selection).allows(UiPropertyAccess::CLEAR));
     }
     for row in STATE_PROPERTIES {
-        assert!(
-            !row.access.allows(UiPropertyAccess::ANIMATE),
-            "{}",
-            row.name
-        );
+        assert!(!row.access.allows(UiPropertyAccess::ANIMATE), "{}", row.name);
         assert_ne!(row.access, UiPropertyAccess::NONE, "{}", row.name);
     }
 }

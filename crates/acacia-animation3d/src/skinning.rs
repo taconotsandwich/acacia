@@ -80,10 +80,7 @@ pub struct SkinningData {
 /// compute model-space transforms, then multiply by inverse bind matrices.
 ///
 /// Returns one Mat4 per bone: `model_space[i] * skeleton.inverse_bind_matrices[i]`
-pub fn compute_skinning_matrices(
-    skeleton: &Skeleton,
-    local_transforms: &[BoneTransform],
-) -> Vec<Mat4> {
+pub fn compute_skinning_matrices(skeleton: &Skeleton, local_transforms: &[BoneTransform]) -> Vec<Mat4> {
     let mut model_space = Vec::new();
     let mut output = Vec::new();
     compute_skinning_matrices_into(skeleton, local_transforms, &mut model_space, &mut output);
@@ -135,11 +132,7 @@ pub(crate) fn compute_model_space_into(
 
 /// Compute model-space transform for a single bone (for socket attachments).
 /// Walks up the parent chain from the given bone to root.
-pub fn compute_model_space_bone(
-    skeleton: &Skeleton,
-    local_transforms: &[BoneTransform],
-    bone_index: u16,
-) -> Mat4 {
+pub fn compute_model_space_bone(skeleton: &Skeleton, local_transforms: &[BoneTransform], bone_index: u16) -> Mat4 {
     // Collect the chain from bone to root.
     let mut chain = Vec::new();
     let mut current = bone_index as usize;
@@ -166,10 +159,7 @@ pub fn compute_model_space_bone(
 /// A dual quaternion (real, dual) from a rotation Q and translation T:
 /// - real = Q
 /// - dual = 0.5 * Quat(tx, ty, tz, 0) * Q
-pub fn compute_skinning_dual_quats(
-    skeleton: &Skeleton,
-    local_transforms: &[BoneTransform],
-) -> Vec<(Quat, Quat)> {
+pub fn compute_skinning_dual_quats(skeleton: &Skeleton, local_transforms: &[BoneTransform]) -> Vec<(Quat, Quat)> {
     let skinning_matrices = compute_skinning_matrices(skeleton, local_transforms);
 
     skinning_matrices

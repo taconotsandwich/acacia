@@ -1,7 +1,5 @@
 use acacia_core::Entity;
-use acacia_physics3d::systems::character::{
-    MAX_DEPENETRATION_PER_FRAME, resolve_motion, shape_to_query,
-};
+use acacia_physics3d::systems::character::{MAX_DEPENETRATION_PER_FRAME, resolve_motion, shape_to_query};
 use acacia_physics3d::{CharacterController3D, CharacterShape3D, CollisionFlags3D, PhysicsWorld3D};
 use glam::{Quat, Vec3};
 
@@ -18,14 +16,9 @@ fn resolve_motion_no_obstacles() {
     let motion = Vec3::new(1.0, 0.0, 0.0);
     let start = Vec3::ZERO;
 
-    let (new_pos, flags, ground_entity, _ground_normal) =
-        resolve_motion(&controller, start, motion, &physics_world);
+    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &physics_world);
 
-    assert!(
-        (new_pos.x - 1.0).abs() < 1e-5,
-        "x should be 1.0, was {}",
-        new_pos.x
-    );
+    assert!((new_pos.x - 1.0).abs() < 1e-5, "x should be 1.0, was {}", new_pos.x);
     assert!(!flags.contains(CollisionFlags3D::BELOW));
     assert!(ground_entity.is_none());
 }
@@ -64,8 +57,7 @@ fn slow_rise_is_not_snapped_to_ground() {
     let start = Vec3::new(0.0, rest_y, 0.0);
     let motion = Vec3::new(0.0, rise, 0.0);
 
-    let (new_pos, flags, _ground_entity, _ground_normal) =
-        resolve_motion(&controller, start, motion, &world);
+    let (new_pos, flags, _ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world);
 
     assert!(
         (new_pos.y - (rest_y + rise)).abs() < 1e-3,
@@ -95,8 +87,7 @@ fn lateral_motion_still_snaps_to_ground() {
     let start = Vec3::new(0.0, rest_y + 0.05, 0.0);
     let motion = Vec3::new(0.1, 0.0, 0.0);
 
-    let (new_pos, flags, ground_entity, _ground_normal) =
-        resolve_motion(&controller, start, motion, &world);
+    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world);
 
     assert!(
         (new_pos.y - settle_y).abs() < 1e-3,
@@ -175,10 +166,7 @@ fn penetrating_box_escapes_and_walks() {
     }
 
     let escaped_frame = escaped_frame.expect("box never escaped the floor overlap");
-    assert!(
-        escaped_frame <= 1,
-        "box took too long to escape: frame {escaped_frame}"
-    );
+    assert!(escaped_frame <= 1, "box took too long to escape: frame {escaped_frame}");
     // 16 frames of full-speed 0.2 walk = 3.2 (minus the one frame consumed
     // mostly by the vertical pop-out, but x still advances that frame too).
     assert!(
@@ -325,33 +313,15 @@ fn depenetration_push_scales_with_depth_and_skips_rest() {
     let rest_y = half.y; // bottom face on the floor at y = 0.
 
     // Resting flush (separation within skin): no push.
-    let rest_push = world.depenetration(
-        &qs,
-        Vec3::new(0.0, rest_y + skin, 0.0),
-        Quat::IDENTITY,
-        skin,
-        u32::MAX,
-    );
+    let rest_push = world.depenetration(&qs, Vec3::new(0.0, rest_y + skin, 0.0), Quat::IDENTITY, skin, u32::MAX);
     assert_eq!(rest_push, Vec3::ZERO, "resting contact must not be pushed");
 
     // A real overlap pushes up, and a deeper overlap pushes further.
     let shallow = world
-        .depenetration(
-            &qs,
-            Vec3::new(0.0, rest_y - 0.3, 0.0),
-            Quat::IDENTITY,
-            skin,
-            u32::MAX,
-        )
+        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.3, 0.0), Quat::IDENTITY, skin, u32::MAX)
         .y;
     let deeper = world
-        .depenetration(
-            &qs,
-            Vec3::new(0.0, rest_y - 0.6, 0.0),
-            Quat::IDENTITY,
-            skin,
-            u32::MAX,
-        )
+        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.6, 0.0), Quat::IDENTITY, skin, u32::MAX)
         .y;
     assert!(shallow > 0.0, "overlap should push up, got {shallow}");
     assert!(
@@ -395,8 +365,7 @@ fn descent_still_snaps_to_ground() {
     let start = Vec3::new(0.0, rest_y + 0.05, 0.0);
     let motion = Vec3::new(0.0, -0.02, 0.0);
 
-    let (new_pos, flags, ground_entity, _ground_normal) =
-        resolve_motion(&controller, start, motion, &world);
+    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world);
 
     assert!(
         new_pos.y <= start.y + 1e-4 && (new_pos.y - settle_y).abs() < 1e-2,

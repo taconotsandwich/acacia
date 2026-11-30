@@ -107,17 +107,11 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
         .world
         .insert_resource(source.registry.script_reference_fields().unwrap());
     source.world.insert_resource(bridge());
-    source
-        .world
-        .insert_resource(NetworkScriptCommands::default());
+    source.world.insert_resource(NetworkScriptCommands::default());
     let mut file = node_assets::file();
     file.nodes[0].scripts.insert(
         source.registry.iter().next().unwrap().name().to_string(),
-        Value::Table(
-            [("health".into(), Value::Integer(90))]
-                .into_iter()
-                .collect(),
-        ),
+        Value::Table([("health".into(), Value::Integer(90))].into_iter().collect()),
     );
     let (asset_id, _handle) = node_assets::install(&mut source.world, file, false);
     let mut resources = ResourceAccessRegistry::new();
@@ -129,17 +123,8 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
     let caller = source.world.spawn();
     let mut scope = DeferredWorldScope::enter(&mut source.world);
     let root = {
-        let mut ctx = ScriptCtx::new(
-            caller,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(scope.world()),
-            &seams,
-        );
-        let asset = ctx
-            .load_asset_by_id::<acacia_script_rs::NodeAsset>(asset_id)
-            .unwrap();
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(scope.world()), &seams);
+        let asset = ctx.load_asset_by_id::<acacia_script_rs::NodeAsset>(asset_id).unwrap();
         let root = ctx
             .spawn_node(&asset, acacia_script_rs::SpawnOptions::default())
             .unwrap();
@@ -153,19 +138,12 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
         flush_core_commands(&mut source.world),
         acacia_scripting_core::StatusCode::Ok
     );
-    assert_eq!(
-        source.world.get_component::<NetworkOwner>(root).unwrap().0,
-        PEER
-    );
+    assert_eq!(source.world.get_component::<NetworkOwner>(root).unwrap().0, PEER);
     source.activate();
     let bridge = bridge();
     emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
     let batch = take_batch(&bridge);
-    let root_id = source
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(root)
-        .unwrap();
+    let root_id = source.world.resource::<NetworkEntityRegistry>().id_for(root).unwrap();
     assert_eq!(batch.spawns().len(), 2);
     assert!(
         batch

@@ -142,8 +142,5 @@ fn full_depth_pipeline_pass_order() {
 
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
-    assert_eq!(
-        names,
-        vec!["gbuffer", "depth_copy", "hiz_build", "consumer", "blit"]
-    );
+    assert_eq!(names, vec!["gbuffer", "depth_copy", "hiz_build", "consumer", "blit"]);
 }

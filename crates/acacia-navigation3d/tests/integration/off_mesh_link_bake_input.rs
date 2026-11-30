@@ -79,11 +79,7 @@ fn add_off_mesh_links_from_world_skips_inactive_links() {
 
     let mesh = bake_links_from(&world);
 
-    let tags: Vec<_> = mesh
-        .off_mesh_links()
-        .iter()
-        .map(|link| link.tag.as_str())
-        .collect();
+    let tags: Vec<_> = mesh.off_mesh_links().iter().map(|link| link.tag.as_str()).collect();
     assert_eq!(tags, ["active"]);
 }
 

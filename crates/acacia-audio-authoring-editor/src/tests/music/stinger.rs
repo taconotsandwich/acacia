@@ -10,9 +10,7 @@ use acacia_script_rs::editor::AssetId;
 
 use super::super::fields::holds_voices;
 use super::super::segment::{EXIT, apply_text as segment_text};
-use super::super::stinger::{
-    apply_rows, declared_triggers, held_table, rows_text, stinger_problems,
-};
+use super::super::stinger::{apply_rows, declared_triggers, held_table, rows_text, stinger_problems};
 use super::super::timeline::{MARKERS, apply_text as timeline_text};
 use super::schedule::every_instrument;
 use super::{Stage, authored, event_playing, parse};
@@ -114,18 +112,8 @@ fn rows_round_trip_through_the_saved_document() {
     assert_eq!(
         table.entries,
         [
-            stinger(
-                "hit",
-                "project://assets/hit.acaciadata",
-                MusicSync::Immediate,
-                0.0
-            ),
-            stinger(
-                "riser",
-                "project://assets/riser.acaciadata",
-                MusicSync::NextBar,
-                0.5
-            ),
+            stinger("hit", "project://assets/hit.acaciadata", MusicSync::Immediate, 0.0),
+            stinger("riser", "project://assets/riser.acaciadata", MusicSync::NextBar, 0.5),
             stinger(
                 "drop",
                 "project://assets/drop.acaciadata",
@@ -134,18 +122,8 @@ fn rows_round_trip_through_the_saved_document() {
                 },
                 0.0
             ),
-            stinger(
-                "end",
-                "project://assets/end.acaciadata",
-                MusicSync::ExitCue,
-                0.0
-            ),
-            stinger(
-                "beat",
-                "project://assets/beat.acaciadata",
-                MusicSync::NextBeat,
-                2.0
-            ),
+            stinger("end", "project://assets/end.acaciadata", MusicSync::ExitCue, 0.0),
+            stinger("beat", "project://assets/beat.acaciadata", MusicSync::NextBeat, 2.0),
         ]
     );
     assert_eq!(rows_text(table), rows);
@@ -198,11 +176,7 @@ fn the_panel_edits_the_table_the_runtime_reads_on_each_instrument() {
         // A table on the timeline is what the runtime accepts or refuses.
         let mut timed = event.clone();
         timed.timeline.stingers = held.clone();
-        assert_eq!(
-            timed.validate().is_ok(),
-            holds_voices(&event.instrument),
-            "{kind}"
-        );
+        assert_eq!(timed.validate().is_ok(), holds_voices(&event.instrument), "{kind}");
 
         let mut edited = event.clone();
         let applied = apply_rows(&mut edited, "hit -> one, sync=next_bar");
@@ -222,17 +196,11 @@ fn the_panel_edits_the_table_the_runtime_reads_on_each_instrument() {
             instrument if holds_voices(instrument) => {
                 applied.unwrap();
                 assert_eq!(edited.timeline.stingers, held, "{kind}");
-                assert_eq!(
-                    held_table(&edited).unwrap().1.entries,
-                    std::slice::from_ref(&row)
-                );
+                assert_eq!(held_table(&edited).unwrap().1.entries, std::slice::from_ref(&row));
             }
             _ => {
                 let refused = applied.unwrap_err();
-                assert_eq!(
-                    refused.message,
-                    format!("A {kind} instrument holds no stinger table."),
-                );
+                assert_eq!(refused.message, format!("A {kind} instrument holds no stinger table."),);
                 assert!(refused.is_error());
                 assert_eq!(edited, event, "{kind}");
                 assert!(held_table(&edited).is_err(), "{kind}");
@@ -275,10 +243,7 @@ fn only_the_table_changes_on_a_music_container() {
         let event = parse(&saved);
         let (field, table) = held_table(&event).unwrap();
         assert_eq!(field, "instrument.stingers");
-        assert_eq!(
-            table.entries,
-            [stinger("hit", "one", MusicSync::Immediate, 1.0)]
-        );
+        assert_eq!(table.entries, [stinger("hit", "one", MusicSync::Immediate, 1.0)]);
         let cleared = authored(&saved, |event| apply_rows(event, "").unwrap());
         assert_eq!(parse(&cleared), parse(&document));
         assert!(!cleared.contains("stingers"), "{cleared}");
@@ -292,10 +257,7 @@ fn a_row_the_runtime_would_refuse_changes_nothing() {
         (" -> one", "trigger: must not be empty"),
         ("hit -> ", "event: must not be empty"),
         ("hit -> one\nhit -> two", "must be unique in the table"),
-        (
-            "hit -> one, dont_repeat=-1",
-            "must be finite and non-negative",
-        ),
+        ("hit -> one, dont_repeat=-1", "must be finite and non-negative"),
         ("hit -> one, dont_repeat=soon", "'soon' is not a number"),
         ("hit -> one, dont_repeat=NaN", "'NaN' is not a number"),
         ("hit -> one, sync=sometime", "'sometime' is not immediate"),
@@ -313,10 +275,7 @@ fn a_row_the_runtime_would_refuse_changes_nothing() {
         assert!(diagnostic.is_error(), "{row}");
         assert!(diagnostic.message.contains(part), "{row}: {diagnostic}");
         let field = diagnostic.field.as_deref().unwrap_or_default();
-        assert!(
-            field.starts_with("timeline.stingers"),
-            "{row}: {diagnostic}"
-        );
+        assert!(field.starts_with("timeline.stingers"), "{row}: {diagnostic}");
         assert_eq!(event, before, "{row}");
     }
 }
@@ -327,9 +286,7 @@ fn a_trigger_nobody_declares_and_an_event_that_does_not_resolve_are_reported() {
         apply_rows(event, "known -> good\nnew -> gone").unwrap();
     }));
     let declared = BTreeSet::from(["known".to_owned(), "other".to_owned()]);
-    let resolve = |reference: &str| {
-        (reference == "gone").then(|| "names no asset in this project".to_owned())
-    };
+    let resolve = |reference: &str| (reference == "gone").then(|| "names no asset in this project".to_owned());
     assert_eq!(
         stinger_problems(&event, &declared, &resolve),
         [

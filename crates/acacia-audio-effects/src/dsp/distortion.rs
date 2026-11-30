@@ -1,6 +1,6 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults,
-    flush_non_finite, input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
+    input_samples, snapshot,
 };
 
 pub struct Distortion {
@@ -61,8 +61,7 @@ impl DspEffect for Distortion {
         let output = db_to_gain(self.values[Self::OUTPUT_DB]);
         for sample in samples.iter_mut() {
             let wet = (*sample * drive).tanh() / normalize;
-            *sample =
-                (*sample * (1.0 - self.values[Self::MIX]) + wet * self.values[Self::MIX]) * output;
+            *sample = (*sample * (1.0 - self.values[Self::MIX]) + wet * self.values[Self::MIX]) * output;
         }
         flush_non_finite(samples);
     }

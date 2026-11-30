@@ -1,6 +1,4 @@
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use super::object;
 
@@ -34,10 +32,7 @@ pub fn nav_bake_request(request: &EditorHostRequest) -> Result<NavBakeRequest, E
             agent_height: optional_f32_arg(request, "agentHeight"),
             agent_step_height: optional_f32_arg(request, "agentStepHeight"),
             agent_max_slope_degrees: optional_f32_arg(request, "agentMaxSlopeDegrees"),
-            two_sided_surfaces: request
-                .arguments
-                .get("twoSided")
-                .and_then(EditorHostValue::as_bool),
+            two_sided_surfaces: request.arguments.get("twoSided").and_then(EditorHostValue::as_bool),
         },
     })
 }
@@ -53,9 +48,7 @@ pub fn nav_bake_message(report: &crate::play::NavBakeReport) -> String {
 /// if the argument is absent, not a list, or contains a non-numeric element.
 fn f32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<f32>> {
     match request.arguments.get(name) {
-        Some(EditorHostValue::List(items)) => {
-            items.iter().map(|v| v.as_f64().map(|n| n as f32)).collect()
-        }
+        Some(EditorHostValue::List(items)) => items.iter().map(|v| v.as_f64().map(|n| n as f32)).collect(),
         _ => None,
     }
 }
@@ -91,10 +84,5 @@ pub fn nav_bake_report_value(report: &crate::play::NavBakeReport) -> EditorHostV
 }
 
 fn float3_value(values: [f32; 3]) -> EditorHostValue {
-    EditorHostValue::List(
-        values
-            .iter()
-            .map(|&v| EditorHostValue::F64(v as f64))
-            .collect(),
-    )
+    EditorHostValue::List(values.iter().map(|&v| EditorHostValue::F64(v as f64)).collect())
 }

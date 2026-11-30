@@ -1,9 +1,7 @@
 use super::*;
 use acacia_ecs::{Resource, World};
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::{
-    CurrentRenderCamera, CurrentRenderZones, CurrentViewHistory, RenderPipelineFrame,
-};
+use acacia_render::{CurrentRenderCamera, CurrentRenderZones, CurrentViewHistory, RenderPipelineFrame};
 use acacia_render3d::{CaptureCamera3D, Projection};
 use glam::{Mat3, Quat};
 
@@ -16,10 +14,7 @@ fn restore<T: Resource>(world: &mut World, resource: Option<T>) {
 
 /// Preserve the already prepared default view as well as authored camera jobs.
 /// Success and reported capture errors restore through the existing uploads.
-pub(crate) fn with_probe_capture_state<R>(
-    world: &mut World,
-    capture: impl FnOnce(&mut World) -> R,
-) -> R {
+pub(crate) fn with_probe_capture_state<R>(world: &mut World, capture: impl FnOnce(&mut World) -> R) -> R {
     let camera = world.remove_resource::<CurrentRenderCamera>();
     let view = world.remove_resource::<CurrentRenderView>();
     let output = world.remove_resource::<CurrentRenderCameraOutput>();
@@ -82,12 +77,7 @@ impl ProbeFace {
 }
 
 /// Construct each retained face once for both receiver planning and rendering.
-pub(crate) fn plan_probe_face(
-    entity: Entity,
-    position: Vec3,
-    culling_mask: u32,
-    face: u32,
-) -> ProbeFace {
+pub(crate) fn plan_probe_face(entity: Entity, position: Vec3, culling_mask: u32, face: u32) -> ProbeFace {
     let (direction, up) = face_axes(face);
     let transform = GlobalTransform3D {
         position,
@@ -124,8 +114,7 @@ pub(crate) fn plan_probe_face(
         settings,
         is_main: false,
     };
-    let view =
-        acacia_render3d::current_render_view_from_camera3d(entity, &job.camera, &job.transform);
+    let view = acacia_render3d::current_render_view_from_camera3d(entity, &job.camera, &job.transform);
     ProbeFace { face, job, view }
 }
 

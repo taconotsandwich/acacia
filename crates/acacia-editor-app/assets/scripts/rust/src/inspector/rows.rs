@@ -55,14 +55,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let actions = kind == "inspector-actions";
     let ui_element = kind == "ui-element";
     let gui = kind == "component-gui";
-    let field = !(section
-        || ui_section
-        || foldout
-        || style_section
-        || prepare
-        || actions
-        || ui_element
-        || gui);
+    let field = !(section || ui_section || foldout || style_section || prepare || actions || ui_element || gui);
     let array = kind == "array-header";
     let toggle = matches!(kind, "bool" | "toggle" | "node-asset-bool");
     let reference = matches!(kind, "asset" | "node");
@@ -75,8 +68,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
     let icon = section && cx.node;
     let help = section && !row.help_url.is_empty();
     let ranged = super::range::shows(row);
-    let invalid =
-        (feedback.stamp == row.stamp && !feedback.message.is_empty()) || !row.diagnostic.is_empty();
+    let invalid = (feedback.stamp == row.stamp && !feedback.message.is_empty()) || !row.diagnostic.is_empty();
     let ui_row = UiCollectionRow::new(&row.key)
         .text(
             "kind",
@@ -133,14 +125,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .text("axis-z", if kind == "rgba" { "B" } else { "Z" })
         .text("axis-w", if kind == "rgba" { "A" } else { "W" })
         .flag("color", matches!(kind, "rgba" | "ui-style-color"))
-        .text(
-            "swatch-class",
-            if kind == "ui-style-color" {
-                "css-color"
-            } else {
-                ""
-            },
-        )
+        .text("swatch-class", if kind == "ui-style-color" { "css-color" } else { "" })
         .text("value", &row.value)
         .text("section-title", &row.group)
         // A node's section shows its component's icon before the title, or
@@ -158,10 +143,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
                 },
             ),
         )
-        .text(
-            "title-tone",
-            if section && !row.enabled { "dim" } else { "" },
-        )
+        .text("title-tone", if section && !row.enabled { "dim" } else { "" })
         .text(
             "fold-tooltip",
             match (foldout, row.collapsed) {
@@ -192,14 +174,7 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         )
         .flag("range", ranged)
         .number("range-value", super::range::fraction(row).into())
-        .text(
-            "value-tooltip",
-            if kind == "none" {
-                row.value.as_str()
-            } else {
-                ""
-            },
-        )
+        .text("value-tooltip", if kind == "none" { row.value.as_str() } else { "" })
         .flag("digits-only", matches!(kind, "int" | "node-asset-int"))
         .flag("section", section)
         .flag("accent", section && row.is_modified)
@@ -259,14 +234,8 @@ pub fn field_row(row: &InspectorRow, feedback: &FieldFeedback, cx: RowContext) -
         .flag("fixed", fixed)
         .flag("ui-element", ui_element)
         .flag("ui-selectable", !row.field_key.is_empty())
-        .text(
-            "ui-element-state",
-            if row.is_modified { "selected" } else { "" },
-        )
-        .text(
-            "ui-element-depth",
-            format!("depth-{}", row.array_index.clamp(0, 16)),
-        )
+        .text("ui-element-state", if row.is_modified { "selected" } else { "" })
+        .text("ui-element-depth", format!("depth-{}", row.array_index.clamp(0, 16)))
         .flag("ui-element-branch", row.fixed_size)
         .flag("toggle", toggle)
         .flag("checked", row.value == "true")
@@ -316,8 +285,8 @@ fn reference_icon<'a>(kind: &str, token: &'a str) -> &'a str {
         ("asset", "") => "folder",
         (
             "asset",
-            "circle-stack" | "photo" | "cube" | "musical-note" | "film" | "video-camera" | "swatch"
-            | "globe-alt" | "document-text" | "map" | "rectangle-group" | "light-bulb",
+            "circle-stack" | "photo" | "cube" | "musical-note" | "film" | "video-camera" | "swatch" | "globe-alt"
+            | "document-text" | "map" | "rectangle-group" | "light-bulb",
         ) => token,
         ("asset", _) => "document",
         _ => "",

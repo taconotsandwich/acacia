@@ -35,10 +35,7 @@ fn phase_callback_defers_script_originated_lifecycle_controls() {
     enter_world(&mut world, |scope| {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         reset_lifecycle_counts();
         PHASE_HOOK.with(|hook| hook.set(Some(mock_phase_disables_script)));
 
@@ -117,15 +114,9 @@ fn lifecycle_state_controls_do_not_depend_on_callback_mask() {
     reset_lifecycle_counts();
     let mut world = setup_world_with_lifecycle();
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            register_default_type_with_callback_mask(TYPE_ID, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(register_default_type_with_callback_mask(TYPE_ID, 0), StatusCode::Ok);
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         let identity = scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
         assert_eq!(ENABLE_COUNT.with(Cell::get), 1);
 
@@ -183,10 +174,7 @@ fn authored_enable_while_hierarchy_inactive_defers_on_enable() {
     enter_world(&mut world, |scope| {
         register_type(TYPE_ID);
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         let identity = scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
         assert_eq!(
             acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::FALSE),
@@ -261,11 +249,7 @@ fn detach_fires_on_disable_then_on_destroy() {
             1,
             "on_disable must fire on detach of enabled script"
         );
-        assert_eq!(
-            DESTROY_COUNT.with(|c| c.get()),
-            1,
-            "on_destroy must fire on detach"
-        );
+        assert_eq!(DESTROY_COUNT.with(|c| c.get()), 1, "on_destroy must fire on detach");
     })
     .expect("no world is bound");
 }
@@ -309,10 +293,7 @@ fn detach_releases_managed_handle_without_on_destroy_callback() {
             StatusCode::Ok
         );
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         reset_lifecycle_counts();
 
         assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
@@ -329,10 +310,7 @@ fn detach_uses_stored_disable_mask_when_type_registration_is_absent() {
     enter_world(&mut world, |scope| {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         scope.with_mut(|world| world.insert_resource(ScriptTypeMap::new()));
         reset_lifecycle_counts();
 
@@ -340,10 +318,11 @@ fn detach_uses_stored_disable_mask_when_type_registration_is_absent() {
         assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
         assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
         scope.with_mut(|world| {
-            assert!(!world.resource::<ManagedScriptStore>().contains(
-                acacia_core::Entity::from(entity),
-                ScriptTypeId::from(TYPE_ID)
-            ));
+            assert!(
+                !world
+                    .resource::<ManagedScriptStore>()
+                    .contains(acacia_core::Entity::from(entity), ScriptTypeId::from(TYPE_ID))
+            );
         });
     })
     .expect("no world is bound");
@@ -356,10 +335,7 @@ fn detach_uses_stored_disable_mask_when_type_map_is_absent() {
     enter_world(&mut world, |scope| {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         scope.with_mut(|world| world.remove_resource::<ScriptTypeMap>());
         reset_lifecycle_counts();
 
@@ -367,10 +343,11 @@ fn detach_uses_stored_disable_mask_when_type_map_is_absent() {
         assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
         assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
         scope.with_mut(|world| {
-            assert!(!world.resource::<ManagedScriptStore>().contains(
-                acacia_core::Entity::from(entity),
-                ScriptTypeId::from(TYPE_ID)
-            ));
+            assert!(
+                !world
+                    .resource::<ManagedScriptStore>()
+                    .contains(acacia_core::Entity::from(entity), ScriptTypeId::from(TYPE_ID))
+            );
         });
     })
     .expect("no world is bound");
@@ -385,10 +362,7 @@ fn get_enabled_reads_ecs_state_and_rejects_replaced_attachment() {
     enter_world(&mut world, |scope| {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         let identity = scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
         let mut enabled = FfiBool::FALSE;
         assert_eq!(
@@ -398,9 +372,8 @@ fn get_enabled_reads_ecs_state_and_rejects_replaced_attachment() {
             StatusCode::Ok
         );
         assert!(bool::from(enabled));
-        let id = scope.with_mut(|world| {
-            acacia_scripting_core::managed_component::component_id(world, TYPE_ID.into()).unwrap()
-        });
+        let id = scope
+            .with_mut(|world| acacia_scripting_core::managed_component::component_id(world, TYPE_ID.into()).unwrap());
         scope.with_mut(|world| world.set_instance_enabled_by_id(entity.into(), id, 0, false));
         assert_eq!(
             // SAFETY: `&mut enabled` again names the same live `FfiBool` local, writable for the
@@ -411,10 +384,7 @@ fn get_enabled_reads_ecs_state_and_rejects_replaced_attachment() {
         assert!(!bool::from(enabled));
         assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
         scope.with_mut(|world| assert!(!world.has_component_by_id(entity.into(), id)));
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         assert_eq!(
             // SAFETY: `&mut enabled` is still the live `FfiBool` local; the stale `identity` is
             // only compared against the store and never dereferenced, so the output pointer is the
@@ -422,12 +392,8 @@ fn get_enabled_reads_ecs_state_and_rejects_replaced_attachment() {
             unsafe { acacia_script_get_enabled(entity, TYPE_ID, identity, &mut enabled) },
             StatusCode::InvalidHandle
         );
-        assert!(
-            !bool::from(enabled),
-            "failed reads must leave the output untouched"
-        );
-        let replacement =
-            scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
+        assert!(!bool::from(enabled), "failed reads must leave the output untouched");
+        let replacement = scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
         assert_ne!(replacement, identity);
         assert_eq!(
             // SAFETY: `&mut enabled` is the live, writable `FfiBool` local on this frame, and

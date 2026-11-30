@@ -92,8 +92,7 @@ impl RenderProducer {
     ) -> Result<(Self, PreparedConsumer, Arc<DspClock>), acacia_audio_core::AudioError> {
         // Callback capacity must not reduce the resolved producer block size.
         let max_frames = max_frames.max(block_frames).max(1);
-        let mut storage =
-            storage::Storage::new(&control.memory, max_frames, channels, BLOCKS, BLOCKS)?;
+        let mut storage = storage::Storage::new(&control.memory, max_frames, channels, BLOCKS, BLOCKS)?;
         let mut free = Vec::with_capacity(BLOCKS);
         for _ in 0..BLOCKS {
             free.push(storage.block());
@@ -110,11 +109,7 @@ impl RenderProducer {
         mixer.defer_publications(delivery.clone());
         let (ready, ready_rx) = rtrb::RingBuffer::new(BLOCKS);
         let (recycled_tx, recycled) = rtrb::RingBuffer::new(BLOCKS);
-        let counters = counters::FrameCounters::new(
-            block_frames.clamp(1, max_frames),
-            max_frames,
-            &control.memory,
-        )?;
+        let counters = counters::FrameCounters::new(block_frames.clamp(1, max_frames), max_frames, &control.memory)?;
         let wake = super::worker::RenderWake::new(&control.memory)?;
         let consumer = PreparedConsumer {
             wake: wake.clone(),
@@ -399,16 +394,12 @@ impl PreparedConsumer {
         self.counters
             .requested_frames
             .store(frames.max(self.min_frames), Ordering::Relaxed);
-        self.counters
-            .device_frames
-            .store(device_frames, Ordering::Relaxed);
+        self.counters.device_frames.store(device_frames, Ordering::Relaxed);
     }
 
     pub(super) fn set_host_delay(&self, delay: std::time::Duration) {
         let frames = (delay.as_secs_f64() * f64::from(self.clock.sample_rate())).ceil() as u64;
-        self.counters
-            .host_delay_frames
-            .store(frames, Ordering::Relaxed);
+        self.counters.host_delay_frames.store(frames, Ordering::Relaxed);
     }
 
     /// Read filter lookahead without publishing playback or advancing the clock.
@@ -485,13 +476,10 @@ impl PreparedConsumer {
             let offset = (sample - block.start) as usize;
             let count = (block.frames - offset).min(frames - written);
             if let Some(output) = output.as_deref_mut() {
-                output[written * self.channels..(written + count) * self.channels].copy_from_slice(
-                    &block.samples[offset * self.channels..(offset + count) * self.channels],
-                );
+                output[written * self.channels..(written + count) * self.channels]
+                    .copy_from_slice(&block.samples[offset * self.channels..(offset + count) * self.channels]);
             }
-            block
-                .playback
-                .consume(sample, sample.saturating_add(count as u64));
+            block.playback.consume(sample, sample.saturating_add(count as u64));
             written += count;
             if offset + count == block.frames && !self.recycled.is_abandoned() {
                 let block = self.current.take().expect("consumed prepared block");

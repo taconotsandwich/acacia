@@ -177,8 +177,7 @@ fn unknown_override_id_returns_error() {
         navigation: None,
         properties: BTreeMap::new(),
     }];
-    let err = slice_grid([32, 32], &grid, &overrides, None)
-        .expect_err("should fail with UnknownTileOverride");
+    let err = slice_grid([32, 32], &grid, &overrides, None).expect_err("should fail with UnknownTileOverride");
     assert!(
         matches!(err, TilesetSettingsError::UnknownTileOverride { id: 999 }),
         "unexpected error: {err}"
@@ -214,10 +213,7 @@ fn invalid_grid_size_zero_cell_returns_error() {
     };
     let err = slice_grid([64, 64], &grid, &[], None).expect_err("zero cell should be invalid");
     assert!(
-        matches!(
-            err,
-            TilesetSettingsError::InvalidGridSize { cell_size: [0, 16] }
-        ),
+        matches!(err, TilesetSettingsError::InvalidGridSize { cell_size: [0, 16] }),
         "unexpected error: {err}"
     );
 }

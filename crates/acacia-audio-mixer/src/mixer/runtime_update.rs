@@ -24,12 +24,7 @@ impl Drop for RuntimeUpdate {
 pub struct RuntimeMailbox(Mailbox<RuntimeUpdate>);
 
 impl RuntimeMailbox {
-    pub fn publish(
-        &self,
-        generation: u64,
-        receiver: RuntimeReceiver<RuntimeAudioCommand>,
-        graph: Box<BusGraph>,
-    ) {
+    pub fn publish(&self, generation: u64, receiver: RuntimeReceiver<RuntimeAudioCommand>, graph: Box<BusGraph>) {
         self.0.put(Box::new(RuntimeUpdate {
             generation,
             receiver: Some(receiver),

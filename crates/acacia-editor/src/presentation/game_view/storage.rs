@@ -23,10 +23,7 @@ struct Write<'a> {
     custom: &'a [GameViewCustomSize],
 }
 
-pub(crate) fn load(
-    path: &Path,
-    player: (u32, u32),
-) -> Result<(GameViewSettings, Vec<String>), String> {
+pub(crate) fn load(path: &Path, player: (u32, u32)) -> Result<(GameViewSettings, Vec<String>), String> {
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -68,10 +65,7 @@ pub(crate) fn load(
     let index = selected.as_ref().ok().and_then(|selected| match selected {
         GameViewSize::Free => Some(0),
         GameViewSize::Player { .. } => Some(1),
-        selected => view
-            .offered_sizes(player)
-            .iter()
-            .position(|size| size == selected),
+        selected => view.offered_sizes(player).iter().position(|size| size == selected),
     });
     if let Some(index) = index {
         view.profile_index = index as i32;

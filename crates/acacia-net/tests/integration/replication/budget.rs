@@ -7,20 +7,12 @@ fn pending_budget_defers_without_evicting_ack_history() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7160);
     let mut client = make_client(&fabric, 7161);
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7160))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7160)).unwrap();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty(),
+        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
         50,
     ));
 
@@ -67,11 +59,7 @@ fn pending_budget_defers_without_evicting_ack_history() {
         .map(|entity| mapped_client_entity(&server, &client, *entity).unwrap())
         .collect();
 
-    server
-        .world
-        .get_component_mut::<Health>(target)
-        .unwrap()
-        .current = 50.0;
+    server.world.get_component_mut::<Health>(target).unwrap().current = 50.0;
     server.update();
     let target_first_tick = server
         .world
@@ -84,11 +72,7 @@ fn pending_budget_defers_without_evicting_ack_history() {
         .expect("target pending update");
 
     for entity in &flood {
-        server
-            .world
-            .get_component_mut::<Health>(*entity)
-            .unwrap()
-            .current += 1.0;
+        server.world.get_component_mut::<Health>(*entity).unwrap().current += 1.0;
     }
     server.update();
 
@@ -103,11 +87,7 @@ fn pending_budget_defers_without_evicting_ack_history() {
     );
     drop(acks);
 
-    server
-        .world
-        .get_component_mut::<Health>(target)
-        .unwrap()
-        .current = 100.0;
+    server.world.get_component_mut::<Health>(target).unwrap().current = 100.0;
     server.update();
 
     assert!(pump_until(
@@ -140,20 +120,12 @@ fn cold_start_crossing_pending_boundary_sends_each_entry_once() {
     let mut server = make_server(&fabric, 7164);
     let mut client = make_client(&fabric, 7165);
     instrument_replication_traffic(&mut client);
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7164))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7164)).unwrap();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty(),
+        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
         50,
     ));
 
@@ -209,20 +181,12 @@ fn injected_frame_budget_splits_cold_start_without_duplicate_entries() {
         .world
         .resource_mut::<ReplicationBudgets>()
         .max_frame_bytes_per_message = single_spawn_frame_bytes;
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7166))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7166)).unwrap();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty(),
+        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
         MAX_STEPS,
     ));
 
@@ -267,31 +231,17 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7162);
     let mut client = make_client(&fabric, 7163);
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7162))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7162)).unwrap();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty(),
+        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
         50,
     ));
 
     let entity = server.world.spawn();
-    server.world.insert(
-        entity,
-        Health {
-            current: 0.0,
-            max: 0.0,
-        },
-    );
+    server.world.insert(entity, Health { current: 0.0, max: 0.0 });
     let connection = server.world.resource::<NetworkSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
     assert!(pump_until(
@@ -339,10 +289,7 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
     client.update();
     assert_eq!(
         *client.world.get_component::<Health>(client_entity).unwrap(),
-        Health {
-            current: 1.0,
-            max: 0.0,
-        }
+        Health { current: 1.0, max: 0.0 }
     );
 
     assert!(pump_until(
@@ -354,13 +301,7 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
             let converged = client
                 .world
                 .get_component::<Health>(client_entity)
-                .is_some_and(|health| {
-                    *health
-                        == Health {
-                            current: 0.0,
-                            max: 1.0,
-                        }
-                });
+                .is_some_and(|health| *health == Health { current: 0.0, max: 1.0 });
             converged && state.pending_records().is_empty()
         },
         30,
@@ -378,9 +319,6 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
     );
     assert_eq!(
         *client.world.get_component::<Health>(client_entity).unwrap(),
-        Health {
-            current: 0.0,
-            max: 1.0,
-        }
+        Health { current: 0.0, max: 1.0 }
     );
 }

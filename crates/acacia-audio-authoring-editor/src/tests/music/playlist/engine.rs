@@ -58,10 +58,7 @@ fn the_order_saved_through_the_panel_is_the_order_that_plays() {
 
     stage.play(&author.text);
     stage.render((A + B + C + A) as usize);
-    assert_eq!(
-        runs(&stage.heard),
-        [(0, A as usize), (0, C as usize), (0, B as usize)]
-    );
+    assert_eq!(runs(&stage.heard), [(0, A as usize), (0, C as usize), (0, B as usize)]);
 }
 
 #[test]

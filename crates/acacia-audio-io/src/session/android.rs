@@ -83,10 +83,7 @@ impl Controller {
                 }
             }))
         })??;
-        Ok(Self {
-            registration,
-            object,
-        })
+        Ok(Self { registration, object })
     }
 
     pub(super) fn resume(&self, session: &Session) -> Result<(), AudioError> {
@@ -95,13 +92,8 @@ impl Controller {
         };
         let result = with_activity(|env, _| {
             Ok(call(env, |env| {
-                env.call_method(
-                    self.object.as_obj(),
-                    jni::jni_str!("resume"),
-                    jni::jni_sig!("()V"),
-                    &[],
-                )
-                .map(|_| ())
+                env.call_method(self.object.as_obj(), jni::jni_str!("resume"), jni::jni_sig!("()V"), &[])
+                    .map(|_| ())
             }))
         })
         .and_then(std::convert::identity);

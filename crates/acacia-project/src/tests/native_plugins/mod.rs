@@ -16,8 +16,7 @@ fn a_missing_library_file_is_an_error() {
     let manifest = importer_manifest(&format!(
         "c_plugin = {{ importers = true, library = {{ {TARGET_TRIPLE} = \"plugins/{file_name}\" }} }}"
     ));
-    let error =
-        prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap_err();
+    let error = prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap_err();
 
     let NativePluginError::InvalidPrebuiltLibrary { source, .. } = &error else {
         panic!("{error}")
@@ -125,14 +124,8 @@ fn builds_declared_importer_for_the_rust_host() {
     write_importer_plugin(project.path(), "sample", "sample-importer");
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
 
-    let artifacts = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap();
+    let artifacts =
+        prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false).unwrap();
 
     assert_eq!(artifacts.len(), 1);
     assert_eq!(artifacts[0].key, "sample");
@@ -156,17 +149,10 @@ fn builds_declared_importer_for_the_rust_host() {
 #[test]
 fn host_importer_build_ignores_runtime_only_plugin_crates() {
     let project = tempfile::tempdir().unwrap();
-    let manifest =
-        importer_manifest("runtime = { path = \"plugins/not-present\", importers = false }");
+    let manifest = importer_manifest("runtime = { path = \"plugins/not-present\", importers = false }");
 
-    let artifacts = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap();
+    let artifacts =
+        prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false).unwrap();
 
     assert!(artifacts.is_empty());
 }
@@ -176,14 +162,8 @@ fn host_importer_build_requires_a_current_cdylib_output() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-importer");
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
-    let first = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap();
+    let first =
+        prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false).unwrap();
     assert!(first[0].path.is_file());
 
     let cargo_manifest = project.path().join("plugins/sample/Cargo.toml");
@@ -192,18 +172,9 @@ fn host_importer_build_requires_a_current_cdylib_output() {
         .replace("crate-type = [\"cdylib\"]", "crate-type = [\"rlib\"]");
     std::fs::write(&cargo_manifest, manifest_without_cdylib).unwrap();
 
-    let error = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap_err();
-    assert!(matches!(
-        error,
-        NativePluginError::MissingImporterCdylib { .. }
-    ));
+    let error = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false)
+        .unwrap_err();
+    assert!(matches!(error, NativePluginError::MissingImporterCdylib { .. }));
 }
 
 #[test]
@@ -211,25 +182,13 @@ fn host_importer_build_rejects_a_tampered_snapshot() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-importer");
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
-    let artifact = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap()
-    .remove(0);
+    let artifact = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false)
+        .unwrap()
+        .remove(0);
     std::fs::write(&artifact.path, b"tampered native importer").unwrap();
 
-    let error = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap_err();
+    let error = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false)
+        .unwrap_err();
 
     assert!(matches!(
         error,
@@ -265,11 +224,7 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
         .arg(relative_project)
         .output()
         .unwrap();
-    assert!(
-        status.status.success(),
-        "{}",
-        String::from_utf8_lossy(&status.stderr)
-    );
+    assert!(status.status.success(), "{}", String::from_utf8_lossy(&status.stderr));
     assert!(
         status.stdout.is_empty(),
         "relative fixture changes the engine's Git identity: {}",
@@ -281,14 +236,8 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
     assert_eq!(resolved[0].library_name, "custom_importer");
     assert!(resolved[0].crate_dir.is_absolute());
 
-    let artifacts = prepare_host_importer_artifacts(
-        relative_project,
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap();
+    let artifacts =
+        prepare_host_importer_artifacts(relative_project, &manifest, HostPluginRole::Client, None, &|| false).unwrap();
     let expected_filename = acacia_dylib::dylib_filename("custom_importer");
     assert_eq!(
         artifacts[0].path.file_name().unwrap(),
@@ -355,25 +304,13 @@ fn client_and_server_builds_keep_distinct_immutable_snapshots() {
     write_importer_plugin_with_options(project.path(), "sample", "sample-importer", None, true);
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
 
-    let client = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap()
-    .remove(0);
+    let client = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false)
+        .unwrap()
+        .remove(0);
     let client_bytes = std::fs::read(&client.path).unwrap();
-    let server = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Server,
-        None,
-        &|| false,
-    )
-    .unwrap()
-    .remove(0);
+    let server = prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Server, None, &|| false)
+        .unwrap()
+        .remove(0);
 
     assert_ne!(client.path, server.path);
     assert_ne!(client.library_sha256, server.library_sha256);
@@ -395,10 +332,7 @@ fn a_crate_names_the_script_api_only_through_its_own_dependencies() {
         )
         .unwrap();
     };
-    write(
-        "direct",
-        "[dependencies]\nacacia-script-rs = { path = \"../x\" }\n",
-    );
+    write("direct", "[dependencies]\nacacia-script-rs = { path = \"../x\" }\n");
     write(
         "renamed",
         "[dependencies]\nscripts = { package = \"acacia-script-rs\", path = \"../x\" }\n",
@@ -419,9 +353,6 @@ fn a_crate_names_the_script_api_only_through_its_own_dependencies() {
             "{scripted}"
         );
     }
-    assert_eq!(
-        crate_names_script_api(project.path(), "native_only"),
-        Some(false)
-    );
+    assert_eq!(crate_names_script_api(project.path(), "native_only"), Some(false));
     assert_eq!(crate_names_script_api(project.path(), "missing"), None);
 }

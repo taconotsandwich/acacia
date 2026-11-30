@@ -92,10 +92,7 @@ fn reject_when_nothing_fits() {
         used_bytes: 0,
         reclaimable_bytes: 0,
     };
-    assert_eq!(
-        decide_admission(state, 100, COST),
-        AdmissionDecision::Reject
-    );
+    assert_eq!(decide_admission(state, 100, COST), AdmissionDecision::Reject);
 }
 
 #[test]

@@ -6,9 +6,9 @@ use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
-    voice::modulation::ModulationTarget, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource, voice::monitor::PlaybackState, voice::preset::AudioPreset,
+    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
+    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
+    voice::preset::AudioPreset,
 };
 use std::sync::Arc;
 
@@ -46,12 +46,7 @@ fn saw() -> ModulatorSource {
 }
 
 impl Harness {
-    fn new(
-        samples: &[f32],
-        looping: bool,
-        effects: Vec<DspEffectConfig>,
-        mods: Vec<Modulator>,
-    ) -> Self {
+    fn new(samples: &[f32], looping: bool, effects: Vec<DspEffectConfig>, mods: Vec<Modulator>) -> Self {
         let config = AudioConfig {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             sample_rate: 1000,
@@ -134,9 +129,7 @@ fn effect_modulation_sums_offsets_per_sample_and_preserves_base_values() {
             );
         }
         assert_eq!(
-            h.audio
-                .effect_param(handle, 0)
-                .and_then(|value| value.float()),
+            h.audio.effect_param(handle, 0).and_then(|value| value.float()),
             Some(3.0)
         );
         output
@@ -196,9 +189,7 @@ fn live_base_edits_and_removing_modulators_restore_the_latest_base() {
     assert!((h.sample() - 0.1 * db(6.0)).abs() < 1e-6);
     h.audio.set_effect_param(handle, 0, 4.0).unwrap();
     assert_eq!(
-        h.audio
-            .effect_param(handle, 0)
-            .and_then(|value| value.float()),
+        h.audio.effect_param(handle, 0).and_then(|value| value.float()),
         Some(4.0)
     );
     assert!((h.sample() - 0.1 * db(9.0)).abs() < 1e-6);
@@ -241,10 +232,7 @@ fn dormant_and_bypassed_effects_keep_phase_while_voice_and_bus_pause_freeze_it()
     assert!((h.sample() - 0.1 * db(3.0)).abs() < 1e-6);
     h.audio.remove_effect(handle).unwrap();
     assert_eq!(h.audio.modulator_handle(h.voice, 0).unwrap(), None);
-    let other = h
-        .audio
-        .add_effect(h.voice, &DspEffectConfig::Pan { pan: 0.0 })
-        .unwrap();
+    let other = h.audio.add_effect(h.voice, &DspEffectConfig::Pan { pan: 0.0 }).unwrap();
     assert_eq!(h.sample(), 0.1);
     h.audio.remove_effect(other).unwrap();
     h.audio
@@ -282,20 +270,14 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
                 h.render(block);
             }
             if extend {
-                h.audio
-                    .set_modulator(h.voice, 0, Some(modulation(40.0)))
-                    .unwrap();
+                h.audio.set_modulator(h.voice, 0, Some(modulation(40.0))).unwrap();
             }
             for block in output[8..].chunks_mut(chunk) {
                 h.render(block);
             }
             let echo = if extend { 41 } else { 21 };
             for (frame, sample) in output.iter().enumerate() {
-                assert_eq!(
-                    *sample,
-                    f32::from(frame == echo),
-                    "frame {frame}, chunk {chunk}"
-                );
+                assert_eq!(*sample, f32::from(frame == echo), "frame {frame}, chunk {chunk}");
             }
             assert_eq!(monitor.read().state, PlaybackState::Finished);
             assert_eq!(monitor.read().dsp_sample, echo as u64 + 1);
@@ -309,21 +291,9 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         &[0.1; 4],
         true,
         vec![DspEffectConfig::Gain { gain_db: 0.0 }],
-        vec![
-            gain(f32::MAX, constant(16.0)),
-            gain(f32::MAX, constant(16.0)),
-        ],
+        vec![gain(f32::MAX, constant(16.0)), gain(f32::MAX, constant(16.0))],
     );
-    assert!(
-        (h.sample()
-            - 0.1
-                * db(acacia_audio_effects::dsp::Gain::PARAMS[0]
-                    .float_bounds()
-                    .unwrap()
-                    .1))
-        .abs()
-            < 1e-5
-    );
+    assert!((h.sample() - 0.1 * db(acacia_audio_effects::dsp::Gain::PARAMS[0].float_bounds().unwrap().1)).abs() < 1e-5);
     for (slot, kind, index, amount) in [
         (8, DspEffectKind::Gain, 0, 1.0),
         (0, DspEffectKind::Gain, 1, 1.0),

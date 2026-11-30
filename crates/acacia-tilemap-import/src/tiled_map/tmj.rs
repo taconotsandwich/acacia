@@ -4,8 +4,7 @@ use crate::tiled_object::json::{parse_object, parse_properties};
 use crate::tiled_tileset::from_tsj_value;
 
 use super::common::{
-    decode_base64_tile_data, parse_orientation, parse_render_order, req_u32,
-    required_v1_json_version,
+    decode_base64_tile_data, parse_orientation, parse_render_order, req_u32, required_v1_json_version,
 };
 use super::{Layer, ObjectLayer, TileLayer, TiledMap, TiledParseError, TilesetRef};
 
@@ -19,19 +18,9 @@ pub(super) fn parse_tmj_str(json: &str) -> Result<TiledMap, TiledParseError> {
 fn parse_tmj_map(v: &Value) -> Result<TiledMap, TiledParseError> {
     let version = required_v1_json_version(v)?;
 
-    let orientation = parse_orientation(&optional_string(
-        v,
-        "orientation",
-        "orthogonal",
-        "map.orientation",
-    )?)?;
+    let orientation = parse_orientation(&optional_string(v, "orientation", "orthogonal", "map.orientation")?)?;
 
-    let render_order = parse_render_order(&optional_string(
-        v,
-        "renderorder",
-        "right-down",
-        "map.renderorder",
-    )?)?;
+    let render_order = parse_render_order(&optional_string(v, "renderorder", "right-down", "map.renderorder")?)?;
 
     let width = req_u32(v, "width")?;
     let height = req_u32(v, "height")?;
@@ -204,20 +193,11 @@ fn parse_object_layer(v: &Value) -> Result<ObjectLayer, TiledParseError> {
     })
 }
 
-fn optional_string(
-    value: &Value,
-    key: &str,
-    default: &str,
-    field: &str,
-) -> Result<String, TiledParseError> {
+fn optional_string(value: &Value, key: &str, default: &str, field: &str) -> Result<String, TiledParseError> {
     Ok(optional_string_value(value, key, field)?.unwrap_or_else(|| default.to_string()))
 }
 
-fn optional_string_value(
-    value: &Value,
-    key: &str,
-    field: &str,
-) -> Result<Option<String>, TiledParseError> {
+fn optional_string_value(value: &Value, key: &str, field: &str) -> Result<Option<String>, TiledParseError> {
     match value.get(key) {
         None => Ok(None),
         Some(Value::String(value)) => Ok(Some(value.clone())),
@@ -228,12 +208,7 @@ fn optional_string_value(
     }
 }
 
-fn optional_f64(
-    value: &Value,
-    key: &str,
-    default: f64,
-    field: &str,
-) -> Result<f64, TiledParseError> {
+fn optional_f64(value: &Value, key: &str, default: f64, field: &str) -> Result<f64, TiledParseError> {
     match value.get(key) {
         None => Ok(default),
         Some(value) => value.as_f64().ok_or_else(|| TiledParseError::InvalidValue {
@@ -243,36 +218,22 @@ fn optional_f64(
     }
 }
 
-fn optional_bool(
-    value: &Value,
-    key: &str,
-    default: bool,
-    field: &str,
-) -> Result<bool, TiledParseError> {
+fn optional_bool(value: &Value, key: &str, default: bool, field: &str) -> Result<bool, TiledParseError> {
     match value.get(key) {
         None => Ok(default),
-        Some(value) => value
-            .as_bool()
-            .ok_or_else(|| TiledParseError::InvalidValue {
-                field: field.to_string(),
-                value: value.to_string(),
-            }),
+        Some(value) => value.as_bool().ok_or_else(|| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        }),
     }
 }
 
-fn optional_array<'a>(
-    value: &'a Value,
-    key: &str,
-    field: &str,
-) -> Result<Option<&'a Vec<Value>>, TiledParseError> {
+fn optional_array<'a>(value: &'a Value, key: &str, field: &str) -> Result<Option<&'a Vec<Value>>, TiledParseError> {
     match value.get(key) {
         None => Ok(None),
-        Some(value) => value
-            .as_array()
-            .map(Some)
-            .ok_or_else(|| TiledParseError::InvalidValue {
-                field: field.to_string(),
-                value: value.to_string(),
-            }),
+        Some(value) => value.as_array().map(Some).ok_or_else(|| TiledParseError::InvalidValue {
+            field: field.to_string(),
+            value: value.to_string(),
+        }),
     }
 }

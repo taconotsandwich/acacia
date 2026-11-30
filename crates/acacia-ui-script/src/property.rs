@@ -14,9 +14,9 @@ use std::ops::Range;
 
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBool, UiCollectionKey, UiCommandError, UiCommandResultValue, UiCommandResultValueData,
-    UiElementId, UiLengthPercentage, UiLengthPercentageUnit, UiPropertyAccess, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData, UiRange, UiSliceRef, UiStateProperty, UiStringRef,
+    UiBool, UiCollectionKey, UiCommandError, UiCommandResultValue, UiCommandResultValueData, UiElementId,
+    UiLengthPercentage, UiLengthPercentageUnit, UiPropertyAccess, UiPropertyId, UiPropertyValue, UiPropertyValueData,
+    UiRange, UiSliceRef, UiStateProperty, UiStringRef,
 };
 use acacia_ui_style::property::registry::UiProperty;
 
@@ -27,15 +27,13 @@ use acacia_ui_mount::action_stream::UiActionStream;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use acacia_ui_mount::presentation::binding::{drive, writable};
 use acacia_ui_mount::presentation::{
-    UiBindingValue, clear_presentation_style, element_of, presentation_checked,
-    presentation_element_rect, presentation_enabled, presentation_focus_within,
-    presentation_number, presentation_selected_index, presentation_selected_key,
-    presentation_selected_keys, presentation_text, presentation_text_selection,
-    presentation_visible, set_presentation_checked, set_presentation_enabled,
-    set_presentation_number, set_presentation_selected_index, set_presentation_selected_key,
-    set_presentation_selected_keys, set_presentation_style, set_presentation_text,
-    set_presentation_text_ranges, set_presentation_text_selection, set_presentation_visible,
-    try_presentation_set_scroll_offset,
+    UiBindingValue, clear_presentation_style, element_of, presentation_checked, presentation_element_rect,
+    presentation_enabled, presentation_focus_within, presentation_number, presentation_selected_index,
+    presentation_selected_key, presentation_selected_keys, presentation_text, presentation_text_selection,
+    presentation_visible, set_presentation_checked, set_presentation_enabled, set_presentation_number,
+    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
+    set_presentation_style, set_presentation_text, set_presentation_text_ranges, set_presentation_text_selection,
+    set_presentation_visible, try_presentation_set_scroll_offset,
 };
 use acacia_ui_mount::systems::controls::{ControlKind, control_kind};
 
@@ -67,11 +65,7 @@ pub(super) fn get(
     property: UiPropertyId,
     out: &mut UiMessageArena,
 ) -> Result<UiCommandResultValue, UiCommandError> {
-    let value = match row(
-        property,
-        UiPropertyAccess::READ,
-        UiCommandError::PropertyNotReadable,
-    )? {
+    let value = match row(property, UiPropertyAccess::READ, UiCommandError::PropertyNotReadable)? {
         UiProperty::Style(longhand) => read(store, element, |state| {
             let node = element_of(state, element)?;
             longhand
@@ -79,9 +73,7 @@ pub(super) fn get(
                 .map(Some)
                 .ok_or(UiCommandError::PropertyNotReadable)
         })?,
-        UiProperty::State(_) => {
-            state_value(world, store, element, property, out)?.map(UiPropertyValue::new)
-        }
+        UiProperty::State(_) => state_value(world, store, element, property, out)?.map(UiPropertyValue::new),
     };
     Ok(value.map_or_else(UiCommandResultValue::none, |value| {
         UiCommandResultValue::new(UiCommandResultValueData::Property(value))
@@ -112,15 +104,9 @@ fn state_value(
                 Data::String(out.push_str(&presentation_text(state, element)?))
             }
             UiPropertyId::VALUE => Data::Number(presentation_number(state, element)?),
-            UiPropertyId::CHECKED => {
-                Data::Boolean(UiBool::new(presentation_checked(state, element)?))
-            }
-            UiPropertyId::ENABLED => {
-                Data::Boolean(UiBool::new(presentation_enabled(state, element)?))
-            }
-            UiPropertyId::VISIBLE => {
-                Data::Boolean(UiBool::new(presentation_visible(state, element)?))
-            }
+            UiPropertyId::CHECKED => Data::Boolean(UiBool::new(presentation_checked(state, element)?)),
+            UiPropertyId::ENABLED => Data::Boolean(UiBool::new(presentation_enabled(state, element)?)),
+            UiPropertyId::VISIBLE => Data::Boolean(UiBool::new(presentation_visible(state, element)?)),
             UiPropertyId::SELECTED_INDEX => match presentation_selected_index(state, element)? {
                 Some(index) => Data::Integer(index),
                 None => return Ok(None),
@@ -139,8 +125,7 @@ fn state_value(
             UiPropertyId::RECT => Data::Rect(presentation_element_rect(world, state, element)?),
             UiPropertyId::TEXT_SELECTION => {
                 let (anchor, focus) = presentation_text_selection(state, element)?;
-                let offset =
-                    |at: usize| u32::try_from(at).map_err(|_| UiCommandError::PropertyNotReadable);
+                let offset = |at: usize| u32::try_from(at).map_err(|_| UiCommandError::PropertyNotReadable);
                 Data::Range(UiRange {
                     start: offset(anchor)?,
                     end: offset(focus)?,
@@ -163,11 +148,7 @@ pub(super) fn set(
     value: &UiPropertyValue,
     arena: &[u8],
 ) -> Result<bool, UiCommandError> {
-    match row(
-        property,
-        UiPropertyAccess::WRITE,
-        UiCommandError::PropertyNotWritable,
-    )? {
+    match row(property, UiPropertyAccess::WRITE, UiCommandError::PropertyNotWritable)? {
         // The longhand's own row checks the value against the kinds and the
         // keywords it accepts.
         UiProperty::Style(_) => write(store, element, |state| {
@@ -196,9 +177,7 @@ fn set_state(
         };
         let offset = [local_pixels(offset.x)?, local_pixels(offset.y)?];
         let canvas = owner(store, element)?;
-        let state = store
-            .get_mut(canvas)
-            .ok_or(UiCommandError::UnknownElement)?;
+        let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
         return try_presentation_set_scroll_offset(state, stream, canvas, element, offset);
     }
     if property == UiPropertyId::TEXT_RANGES {
@@ -219,45 +198,27 @@ fn set_state(
             return Err(UiCommandError::WrongValueKind);
         }
         return write(store, element, |state| {
-            set_presentation_text_selection(
-                state,
-                element,
-                range.start as usize,
-                range.end as usize,
-            )
+            set_presentation_text_selection(state, element, range.start as usize, range.end as usize)
         });
     }
     // Every other piece of state holds what a binding slot can hold, so the
     // value is read once into that shape and refused by the same limits.
-    let value = binding_value(
-        value.to_value().ok_or(UiCommandError::WrongValueKind)?,
-        arena,
-    )?;
+    let value = binding_value(value.to_value().ok_or(UiCommandError::WrongValueKind)?, arena)?;
     if let Some(refused) = value.unwritable() {
         return Err(refused);
     }
     write(store, element, |state| match (property, &value) {
-        (UiPropertyId::TEXT, UiBindingValue::Text(text)) => {
-            set_presentation_text(state, element, text)
-        }
+        (UiPropertyId::TEXT, UiBindingValue::Text(text)) => set_presentation_text(state, element, text),
         (UiPropertyId::VALUE, UiBindingValue::Text(text)) => {
             if !is_text_input(state, element_of(state, element)?) {
                 return Err(UiCommandError::WrongValueKind);
             }
             set_presentation_text(state, element, text)
         }
-        (UiPropertyId::VALUE, UiBindingValue::Number(number)) => {
-            set_presentation_number(state, element, *number)
-        }
-        (UiPropertyId::CHECKED, UiBindingValue::Boolean(checked)) => {
-            set_presentation_checked(state, element, *checked)
-        }
-        (UiPropertyId::ENABLED, UiBindingValue::Boolean(enabled)) => {
-            set_presentation_enabled(state, element, *enabled)
-        }
-        (UiPropertyId::VISIBLE, UiBindingValue::Boolean(visible)) => {
-            set_presentation_visible(state, element, *visible)
-        }
+        (UiPropertyId::VALUE, UiBindingValue::Number(number)) => set_presentation_number(state, element, *number),
+        (UiPropertyId::CHECKED, UiBindingValue::Boolean(checked)) => set_presentation_checked(state, element, *checked),
+        (UiPropertyId::ENABLED, UiBindingValue::Boolean(enabled)) => set_presentation_enabled(state, element, *enabled),
+        (UiPropertyId::VISIBLE, UiBindingValue::Boolean(visible)) => set_presentation_visible(state, element, *visible),
         (UiPropertyId::SELECTED_INDEX, UiBindingValue::Integer(index)) => {
             set_presentation_selected_index(state, element, Some(*index))
         }
@@ -289,11 +250,7 @@ pub(super) fn clear(
     element: UiElementId,
     property: UiPropertyId,
 ) -> Result<bool, UiCommandError> {
-    let row = row(
-        property,
-        UiPropertyAccess::CLEAR,
-        UiCommandError::PropertyNotWritable,
-    )?;
+    let row = row(property, UiPropertyAccess::CLEAR, UiCommandError::PropertyNotWritable)?;
     write(store, element, |state| match (row, property) {
         (UiProperty::Style(_), _) => clear_presentation_style(state, element, property),
         (_, UiPropertyId::SELECTED_INDEX) => set_presentation_selected_index(state, element, None),

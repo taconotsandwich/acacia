@@ -9,10 +9,7 @@ use crate::tags::AnimationTag;
 
 #[path = "montage/source.rs"]
 mod source;
-pub use source::{
-    InvalidMontage, MontageDescriptor, MontageEventDescriptor, MontageSectionDescriptor,
-    MontageSource,
-};
+pub use source::{InvalidMontage, MontageDescriptor, MontageEventDescriptor, MontageSectionDescriptor, MontageSource};
 
 // ---------------------------------------------------------------------------
 // BlendCurve
@@ -124,8 +121,8 @@ impl AssetLoader for MontageLoader {
     type Asset = Montage;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Montage, AssetError> {
-        let montage: Montage = crate::asset_codec::decode(bytes)
-            .map_err(|err| AssetError::Deserialize(err.to_string()))?;
+        let montage: Montage =
+            crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         for section in &montage.sections {
             for asset in section.clip.dependencies() {
                 if asset != AssetId::NIL {
@@ -156,10 +153,7 @@ impl MontageSection {
 impl Montage {
     /// Find section index by name.
     fn section_index(&self, name: &str) -> Option<u16> {
-        self.sections
-            .iter()
-            .position(|s| s.name == name)
-            .map(|i| i as u16)
+        self.sections.iter().position(|s| s.name == name).map(|i| i as u16)
     }
 
     /// Build the default section link table from each section's `next_section`.
@@ -305,11 +299,7 @@ impl MontageInstance {
             handle,
             current_section: 0,
             cursor,
-            blend_weight: if phase == MontagePhase::BlendIn {
-                0.0
-            } else {
-                1.0
-            },
+            blend_weight: if phase == MontagePhase::BlendIn { 0.0 } else { 1.0 },
             phase,
             section_links,
             speed,
@@ -365,8 +355,7 @@ impl MontageInstance {
                 if blend_dur > 0.0 {
                     self.blend_elapsed += dt;
                     let raw_t = (self.blend_elapsed / blend_dur).min(1.0);
-                    self.blend_weight =
-                        self.blend_out_from * (1.0 - montage.blend_out.curve.evaluate(raw_t));
+                    self.blend_weight = self.blend_out_from * (1.0 - montage.blend_out.curve.evaluate(raw_t));
                     if raw_t >= 1.0 {
                         self.blend_weight = 0.0;
                         self.phase = MontagePhase::Finished;
@@ -396,9 +385,7 @@ impl MontageInstance {
     /// Relink section graph: when `from` section finishes, play `to` next.
     /// False when either section does not exist.
     pub fn set_next_section(&mut self, montage: &Montage, from: &str, to: &str) -> bool {
-        let (Some(from_idx), Some(to_idx)) =
-            (montage.section_index(from), montage.section_index(to))
-        else {
+        let (Some(from_idx), Some(to_idx)) = (montage.section_index(from), montage.section_index(to)) else {
             return false;
         };
         let Some(link) = self.section_links.get_mut(from_idx as usize) else {
@@ -441,11 +428,7 @@ impl MontageInstance {
         } else {
             self.cursor >= section.clip_end
         };
-        let next = self
-            .section_links
-            .get(self.current_section as usize)
-            .copied()
-            .flatten();
+        let next = self.section_links.get(self.current_section as usize).copied().flatten();
         match next {
             Some(next_idx) if ended => {
                 let left = self.current_section;
@@ -454,11 +437,7 @@ impl MontageInstance {
                 return Some(SectionExit {
                     section: left,
                     from,
-                    to: if reverse {
-                        section.clip_start
-                    } else {
-                        section.clip_end
-                    },
+                    to: if reverse { section.clip_start } else { section.clip_end },
                 });
             }
             Some(_) => {}

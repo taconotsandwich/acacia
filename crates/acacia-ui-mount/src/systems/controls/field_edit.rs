@@ -18,11 +18,7 @@ use crate::mounted::interaction::{PendingTextSelection, TypedField};
 /// the derived shape dropped when the display changed, and the dirty flags the
 /// change earned. What it reports is what the field reported, so a caller reads
 /// the new committed text off `value` and what was handed over off `copied`.
-pub fn apply_op(
-    state: &mut MountedUiInstance,
-    control: u32,
-    op: TextFieldOp<'_>,
-) -> TextFieldChange {
+pub fn apply_op(state: &mut MountedUiInstance, control: u32, op: TextFieldOp<'_>) -> TextFieldChange {
     let policy = super::text_field_policy(state, control);
     let value = state.direct_text_content(control).unwrap_or_default();
     let before = state
@@ -71,15 +67,9 @@ fn settle(state: &mut MountedUiInstance, control: u32, change: TextFieldChange) 
             // What is typed into the focused field is the person's own, and
             // it stays in front of them until focus leaves.
             if state.focused_node == Some(control)
-                && !state
-                    .typed_field
-                    .as_ref()
-                    .is_some_and(|typed| typed.control == control)
+                && !state.typed_field.as_ref().is_some_and(|typed| typed.control == control)
             {
-                state.typed_field = Some(TypedField {
-                    control,
-                    bound: None,
-                });
+                state.typed_field = Some(TypedField { control, bound: None });
             }
         }
         None if change.selection_moved => state.mark_dirty(control, DirtyFlags::PAINT_DIRTY),
@@ -116,16 +106,9 @@ pub(crate) fn set_aside_field(state: &mut MountedUiInstance, control: u32) {
     leave_field(state, control, TextFieldState::set_aside);
 }
 
-fn leave_field(
-    state: &mut MountedUiInstance,
-    control: u32,
-    leave: fn(&mut TextFieldState) -> TextFieldChange,
-) {
+fn leave_field(state: &mut MountedUiInstance, control: u32, leave: fn(&mut TextFieldState) -> TextFieldChange) {
     super::field_variant::finish_number(state, control);
-    if let Some(TypedField {
-        bound: Some(text), ..
-    }) = state.typed_field.take_if(|typed| typed.control == control)
-    {
+    if let Some(TypedField { bound: Some(text), .. }) = state.typed_field.take_if(|typed| typed.control == control) {
         let _ = state.write_text_at(control, &text);
     }
     let Some(field) = state.text_fields.get_mut(&control) else {

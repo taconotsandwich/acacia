@@ -43,10 +43,7 @@ pub(super) fn apply_clipboard_frame(
     };
     // An open composition owns the field's display and its caret, so there is
     // no committed range for the clipboard to name yet.
-    if state
-        .text_field(control)
-        .is_some_and(TextFieldState::is_composing)
-    {
+    if state.text_field(control).is_some_and(TextFieldState::is_composing) {
         state.pending_paste = None;
         return None;
     }
@@ -56,24 +53,10 @@ pub(super) fn apply_clipboard_frame(
 
     match intent {
         Some(ClipboardIntent::Copy) => {
-            hand_over(
-                state,
-                control,
-                ClipboardAction::Copy,
-                window,
-                frames,
-                commands,
-            );
+            hand_over(state, control, ClipboardAction::Copy, window, frames, commands);
         }
         Some(ClipboardIntent::Cut) => {
-            if let Some(text) = hand_over(
-                state,
-                control,
-                ClipboardAction::Cut,
-                window,
-                frames,
-                commands,
-            ) {
+            if let Some(text) = hand_over(state, control, ClipboardAction::Cut, window, frames, commands) {
                 changed = Some(text);
             }
         }
@@ -96,9 +79,7 @@ fn answered_paste(
     window: WindowId,
     frames: &WindowInputFrames,
 ) -> Option<String> {
-    let pending = state
-        .pending_paste
-        .filter(|pending| pending.control == control)?;
+    let pending = state.pending_paste.filter(|pending| pending.control == control)?;
     let result = frames
         .get(window)?
         .clipboard_results()

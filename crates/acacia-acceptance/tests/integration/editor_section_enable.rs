@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use acacia_binary::{Table, Value};
 use acacia_editor::{
     play::{
-        LiveNodeEdit, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff,
-        PlayWorldQuery, PlayWorldTracker, PlayWorldView,
+        LiveNodeEdit, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
+        PlayWorldTracker, PlayWorldView,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     session::{EditorSession, InspectorNodeAction},
@@ -50,11 +50,7 @@ impl PlayModeBackend for RunningGame {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.active = true;
         self.sent = PlayWorldTracker::default();
         self.game.lock().unwrap().nodes = world.nodes.clone();
@@ -122,9 +118,7 @@ fn project_state() -> EditorState {
 /// `session` in Play, its game shared with the test.
 fn playing_with(mut session: EditorSession) -> (EditorSession, SharedGame) {
     let game = SharedGame::default();
-    session
-        .install_play_backend(RunningGame::new(&game))
-        .unwrap();
+    session.install_play_backend(RunningGame::new(&game)).unwrap();
     session.enter_play_mode().unwrap();
     (session, game)
 }
@@ -145,11 +139,7 @@ fn sent(game: &SharedGame) -> Vec<(Uuid, LiveNodeEdit)> {
 /// The game's node `id`.
 fn game_node(game: &SharedGame, id: Uuid) -> NodeData {
     let game = game.lock().unwrap();
-    game.nodes
-        .iter()
-        .find(|node| node.id == id)
-        .unwrap()
-        .clone()
+    game.nodes.iter().find(|node| node.id == id).unwrap().clone()
 }
 
 fn assert_section_enable_reaches(name: &str, uuid: &str) {
@@ -164,11 +154,9 @@ fn assert_section_enable_reaches(name: &str, uuid: &str) {
         .clone();
     assert_eq!(descriptor.id.to_string(), uuid);
     state.set_component_manifest(manifest);
-    let mut node =
-        Node::new_with_dimension(Uuid::new_v4().to_string(), "Camera", NodeDimension::D2);
+    let mut node = Node::new_with_dimension(Uuid::new_v4().to_string(), "Camera", NodeDimension::D2);
     let id: Uuid = node.id.parse().unwrap();
-    node.components
-        .insert(name.into(), Value::Table(Table::new()));
+    node.components.insert(name.into(), Value::Table(Table::new()));
     state.set_nodes(vec![node]);
     let (mut session, game) = playing_with(EditorSession::from_state(state));
     session.select_node(&id.to_string());
@@ -208,10 +196,7 @@ fn assert_section_enable_reaches(name: &str, uuid: &str) {
         );
         assert_eq!(applied.components.len(), 1);
     }
-    assert_eq!(
-        sent(&game),
-        vec![(id, LiveNodeEdit::ComponentEnabled(name.into())); 2]
-    );
+    assert_eq!(sent(&game), vec![(id, LiveNodeEdit::ComponentEnabled(name.into())); 2]);
     session.exit_play_mode().unwrap();
 }
 

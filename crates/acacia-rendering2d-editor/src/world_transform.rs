@@ -15,10 +15,7 @@ fn compose(chain: &[TransformData2D]) -> TransformData2D {
         rotation: local.rotation,
         scale: local.scale.into(),
     });
-    let mut global = locals
-        .next()
-        .expect("the chain holds the target")
-        .to_global();
+    let mut global = locals.next().expect("the chain holds the target").to_global();
     for local in locals {
         global = global.combined_with_local(&local);
     }

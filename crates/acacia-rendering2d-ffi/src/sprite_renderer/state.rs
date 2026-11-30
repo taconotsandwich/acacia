@@ -7,17 +7,12 @@ use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-pub(super) fn sprite_renderer_in_world(
-    world: &World,
-    entity: Entity,
-) -> Result<SpriteRenderer, StatusCode> {
+pub(super) fn sprite_renderer_in_world(world: &World, entity: Entity) -> Result<SpriteRenderer, StatusCode> {
     if !world.is_alive(entity) {
         set_last_error("entity is not alive");
         return Err(StatusCode::EntityDead);
     }
-    let pending = is_deferred()
-        .then(|| overlay_get_sprite_renderer(entity))
-        .flatten();
+    let pending = is_deferred().then(|| overlay_get_sprite_renderer(entity)).flatten();
     let renderer = match pending.and_then(|pending| pending.present) {
         Some(false) => None,
         Some(true) => pending

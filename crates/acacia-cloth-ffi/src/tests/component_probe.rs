@@ -12,12 +12,6 @@ fn registered_probe_exposes_the_cloth() {
     world.add_component(cloth, ClothData::default());
     let bare = world.spawn();
 
-    assert_eq!(
-        managed_component_exists(&world, cloth, CLOTH_KIND),
-        Some(true)
-    );
-    assert_eq!(
-        managed_component_exists(&world, bare, CLOTH_KIND),
-        Some(false)
-    );
+    assert_eq!(managed_component_exists(&world, cloth, CLOTH_KIND), Some(true));
+    assert_eq!(managed_component_exists(&world, bare, CLOTH_KIND), Some(false));
 }

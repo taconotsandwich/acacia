@@ -1,8 +1,6 @@
 use super::outcomes::reported_outcome;
 use acacia_ecs::World;
-use acacia_tween::{
-    TweenCancellationToken, TweenClip, TweenClock, TweenOutcome, TweenUpdatePhase, runtime,
-};
+use acacia_tween::{TweenCancellationToken, TweenClip, TweenClock, TweenOutcome, TweenUpdatePhase, runtime};
 use std::{
     future::Future,
     sync::{
@@ -37,27 +35,14 @@ fn dropping_a_future_releases_its_waker_but_keeps_requested_playback_cancellatio
         panics: false,
     });
     let waker = Waker::from(counter.clone());
-    assert!(
-        wait.as_mut()
-            .poll(&mut Context::from_waker(&waker))
-            .is_pending()
-    );
+    assert!(wait.as_mut().poll(&mut Context::from_waker(&waker)).is_pending());
     assert_eq!(Arc::strong_count(&counter), 3);
     drop(wait);
     assert_eq!(Arc::strong_count(&counter), 2);
     handle.pause(&mut world).unwrap();
     token.cancel();
-    runtime::advance(
-        &mut world,
-        0.0,
-        TweenClock::Scaled,
-        TweenUpdatePhase::Update,
-    )
-    .unwrap();
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::Canceled
-    );
+    runtime::advance(&mut world, 0.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Canceled);
     assert_eq!(counter.calls.load(Ordering::Relaxed), 0);
 }
 
@@ -77,16 +62,8 @@ fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
     let second_waker = Waker::from(second.clone());
     let mut a = Box::pin(handle.wait_async(&mut world, None).unwrap());
     let mut b = Box::pin(handle.wait_async(&mut world, None).unwrap());
-    assert!(
-        a.as_mut()
-            .poll(&mut Context::from_waker(&first_waker))
-            .is_pending()
-    );
-    assert!(
-        b.as_mut()
-            .poll(&mut Context::from_waker(&second_waker))
-            .is_pending()
-    );
+    assert!(a.as_mut().poll(&mut Context::from_waker(&first_waker)).is_pending());
+    assert!(b.as_mut().poll(&mut Context::from_waker(&second_waker)).is_pending());
     let called = Arc::new(AtomicUsize::new(0));
     let observed = called.clone();
     handle
@@ -94,13 +71,7 @@ fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
             observed.fetch_add(1, Ordering::Relaxed);
         })
         .unwrap();
-    runtime::advance(
-        &mut world,
-        1.0,
-        TweenClock::Scaled,
-        TweenUpdatePhase::Update,
-    )
-    .unwrap();
+    runtime::advance(&mut world, 1.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert_eq!(second.calls.load(Ordering::Relaxed), 1);
     assert_eq!(called.load(Ordering::Relaxed), 0);
     assert!(
@@ -118,13 +89,7 @@ fn an_already_canceled_token_retires_an_unstarted_playback() {
     let token = TweenCancellationToken::new();
     token.cancel();
     let mut wait = Box::pin(handle.wait_async(&mut world, Some(&token)).unwrap());
-    runtime::advance(
-        &mut world,
-        0.0,
-        TweenClock::Scaled,
-        TweenUpdatePhase::Update,
-    )
-    .unwrap();
+    runtime::advance(&mut world, 0.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert!(
         matches!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Some(result)) if result.outcome == TweenOutcome::Canceled)
     );
@@ -191,11 +156,7 @@ fn every_outcome_readies_waiters_before_user_callback_dispatch() {
             panics: false,
         });
         let waker = Waker::from(wakes.clone());
-        assert!(
-            wait.as_mut()
-                .poll(&mut Context::from_waker(&waker))
-                .is_pending()
-        );
+        assert!(wait.as_mut().poll(&mut Context::from_waker(&waker)).is_pending());
         let mut world = Some(world);
         let active = world.as_mut().unwrap();
         match outcome {

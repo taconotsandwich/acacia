@@ -24,21 +24,14 @@ pub fn take_script_rpc(world: &mut World) -> Option<ScriptRpcInvocation> {
             continue;
         };
         if identity.network_id != invocation.context.network_entity
-            || (invocation.method.require_owner
-                && identity.owner != Some(invocation.context.sender))
-            || world
-                .get_resource::<ScriptRpcInbox>()?
-                .method(invocation.method.id)
-                != Some(invocation.method)
+            || (invocation.method.require_owner && identity.owner != Some(invocation.context.sender))
+            || world.get_resource::<ScriptRpcInbox>()?.method(invocation.method.id) != Some(invocation.method)
         {
             continue;
         }
         if invocation.attachment_identity.is_some_and(|identity| {
-            super::dispatch::attachment_identity(
-                world,
-                invocation.context.entity,
-                invocation.method.script_type,
-            ) != Some(identity)
+            super::dispatch::attachment_identity(world, invocation.context.entity, invocation.method.script_type)
+                != Some(identity)
         }) {
             continue;
         }

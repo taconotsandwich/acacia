@@ -5,12 +5,10 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use acacia_editor::host::{NavBakeRequest, nav_bake_message, nav_bake_report_value};
 use acacia_editor::play::{NavBakeReport, bake_navmesh_in_new_child};
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest,
-    EditorSession,
+    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorSession,
 };
 
-pub(crate) type NavmeshBaker =
-    Arc<dyn Fn(NavBakeRequest) -> Result<NavBakeReport, String> + Send + Sync>;
+pub(crate) type NavmeshBaker = Arc<dyn Fn(NavBakeRequest) -> Result<NavBakeReport, String> + Send + Sync>;
 
 struct Active {
     id: EditorJobId,
@@ -43,17 +41,10 @@ impl NavigationBakes {
         }
     }
 
-    pub(crate) fn request(
-        &mut self,
-        session: &mut EditorSession,
-        bake: NavBakeRequest,
-    ) -> EditorJobId {
+    pub(crate) fn request(&mut self, session: &mut EditorSession, bake: NavBakeRequest) -> EditorJobId {
         let id = session.enqueue_job_request(
-            EditorJobRequest::new(
-                EditorJobKind::Custom("NavigationBake".into()),
-                "Bake Navmesh",
-            )
-            .with_operation(EditorJobOperation::Background),
+            EditorJobRequest::new(EditorJobKind::Custom("NavigationBake".into()), "Bake Navmesh")
+                .with_operation(EditorJobOperation::Background),
         );
         self.waiting.push_back((id, bake));
         id
@@ -89,8 +80,8 @@ impl NavigationBakes {
             moved = true;
             match outcome {
                 Ok(report) => {
-                    let result = serde_json::to_value(nav_bake_report_value(&report))
-                        .unwrap_or(serde_json::Value::Null);
+                    let result =
+                        serde_json::to_value(nav_bake_report_value(&report)).unwrap_or(serde_json::Value::Null);
                     session.complete_job_with_result(id, nav_bake_message(&report), result);
                 }
                 Err(message) => {

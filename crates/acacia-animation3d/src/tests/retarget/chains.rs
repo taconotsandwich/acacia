@@ -13,10 +13,7 @@ fn chain_skeleton(segments: &[f32]) -> Skeleton {
     let mut names = vec!["root".to_string()];
     let mut parents = vec![-1];
     let mut rest = vec![BoneTransform::IDENTITY];
-    for (joint, length) in std::iter::once(1.0)
-        .chain(segments.iter().copied())
-        .enumerate()
-    {
+    for (joint, length) in std::iter::once(1.0).chain(segments.iter().copied()).enumerate() {
         names.push(format!("c{joint}"));
         parents.push(joint as i16);
         rest.push(BoneTransform {
@@ -36,9 +33,7 @@ fn chain_skeleton(segments: &[f32]) -> Skeleton {
 
 /// The path of chain joint `c{index}`.
 pub(super) fn joint(index: usize) -> BonePath {
-    BonePath::new(
-        std::iter::once("root".to_string()).chain((0..=index).map(|joint| format!("c{joint}"))),
-    )
+    BonePath::new(std::iter::once("root".to_string()).chain((0..=index).map(|joint| format!("c{joint}"))))
 }
 
 fn chain(joints: usize) -> RetargetChain {
@@ -60,10 +55,7 @@ fn bone_mapping(path: BonePath) -> RetargetBoneMapping {
 
 /// Maps the root and the tail bone to bone and the source chain onto the
 /// target chain.
-pub(super) fn chain_descriptor(
-    source_joints: usize,
-    target_joints: usize,
-) -> RetargetMapDescriptor {
+pub(super) fn chain_descriptor(source_joints: usize, target_joints: usize) -> RetargetMapDescriptor {
     RetargetMapDescriptor {
         mappings: vec![
             bone_mapping(BonePath::new(["root"])),
@@ -81,12 +73,7 @@ pub(super) fn chain_descriptor(
     }
 }
 
-pub(super) fn retarget(
-    map: &RetargetMap,
-    source: &Skeleton,
-    target: &Skeleton,
-    pose: &PoseBuffer,
-) -> PoseBuffer {
+pub(super) fn retarget(map: &RetargetMap, source: &Skeleton, target: &Skeleton, pose: &PoseBuffer) -> PoseBuffer {
     let mut output = PoseBuffer::new(0);
     map.bind(source, target)
         .unwrap()
@@ -125,10 +112,7 @@ pub(super) fn keys<T: Serialize>(start: T, end: T) -> Vec<Keyframe<T>> {
             time: 0.0,
             value: start,
         },
-        Keyframe {
-            time: 1.0,
-            value: end,
-        },
+        Keyframe { time: 1.0, value: end },
     ]
 }
 
@@ -142,10 +126,7 @@ fn chains_compile_root_to_tip_and_validate_their_ends() {
         map.bones
             .iter()
             .map(|bone| {
-                let blend = bone
-                    .blend
-                    .as_ref()
-                    .map(|blend| (blend.source, blend.weight));
+                let blend = bone.blend.as_ref().map(|blend| (blend.source, blend.weight));
                 (bone.target, bone.source, blend)
             })
             .collect::<Vec<_>>()
@@ -214,10 +195,7 @@ fn chains_compile_root_to_tip_and_validate_their_ends() {
     // Under `Reject`, the skipped chain's targets count as explicitly optional.
     let map = missing.compile(&source, &target).unwrap();
     assert_eq!(
-        map.bindings()
-            .iter()
-            .map(RetargetBone::target_bone)
-            .collect::<Vec<_>>(),
+        map.bindings().iter().map(RetargetBone::target_bone).collect::<Vec<_>>(),
         [0, 6]
     );
     // Without its target chain, no target bone is excused.
@@ -304,17 +282,11 @@ fn a_bent_source_chain_spreads_along_a_longer_target_chain() {
         .map(|&delta| {
             let about_z = alignment.conjugate() * delta * alignment;
             let about_z = if about_z.w < 0.0 { -about_z } else { about_z };
-            assert!(
-                about_z.x.abs() < 1e-5 && about_z.y.abs() < 1e-5,
-                "{about_z:?}"
-            );
+            assert!(about_z.x.abs() < 1e-5 && about_z.y.abs() < 1e-5, "{about_z:?}");
             2.0 * about_z.z.atan2(about_z.w)
         })
         .collect();
-    assert!(
-        angles.windows(2).all(|pair| pair[0] < pair[1]),
-        "{angles:?}"
-    );
+    assert!(angles.windows(2).all(|pair| pair[0] < pair[1]), "{angles:?}");
 }
 
 #[test]
@@ -336,13 +308,11 @@ fn proportional_chains_reproduce_bone_mappings_bit_for_bit() {
     chained.chains[0].relative_scale = true;
     let mut mapped = chained.clone();
     mapped.chains.clear();
-    mapped
-        .mappings
-        .extend((0..4).map(|index| RetargetBoneMapping {
-            translation: RetargetTranslation::ScaledDelta,
-            relative_scale: true,
-            ..bone_mapping(joint(index))
-        }));
+    mapped.mappings.extend((0..4).map(|index| RetargetBoneMapping {
+        translation: RetargetTranslation::ScaledDelta,
+        relative_scale: true,
+        ..bone_mapping(joint(index))
+    }));
     let chain_map = chained.compile(&source, &target).unwrap();
     let bone_map = mapped.compile(&source, &target).unwrap();
     assert_eq!(
@@ -352,8 +322,7 @@ fn proportional_chains_reproduce_bone_mappings_bit_for_bit() {
     let mut pose = PoseBuffer::from_rest_pose(&source);
     for (bone, transform) in pose.transforms.iter_mut().enumerate() {
         let bone = bone as f32;
-        transform.rotation =
-            Quat::from_rotation_z(0.2 + 0.1 * bone) * Quat::from_rotation_x(-0.3 * bone);
+        transform.rotation = Quat::from_rotation_z(0.2 + 0.1 * bone) * Quat::from_rotation_x(-0.3 * bone);
         transform.translation += Vec3::new(0.1, -0.05, 0.2) * bone;
         transform.scale = Vec3::splat(1.0 + 0.05 * bone);
     }
@@ -407,10 +376,7 @@ fn chain_translation_and_scale_blend_each_source_delta() {
         let bone = joint + 1;
         let actual = output.transforms[bone];
         let expected = target.rest_pose[bone].translation + alignment * offset * 2.0;
-        assert!(
-            actual.translation.abs_diff_eq(expected, 1e-5),
-            "{bone}: {actual:?}"
-        );
+        assert!(actual.translation.abs_diff_eq(expected, 1e-5), "{bone}: {actual:?}");
         assert!(actual.scale.abs_diff_eq(Vec3::splat(scale), 1e-5));
     }
     descriptor.chains[0].translation = RetargetTranslation::RestPose;
@@ -480,21 +446,14 @@ fn root_motion_transfers_through_chain_ends_but_not_blended_bones() {
     }
     // The tip pair above, tampered into a blended bone after compiling.
     let mut tampered = descriptor.compile(&source, &target).unwrap();
-    let tip = tampered
-        .bones
-        .iter_mut()
-        .find(|bone| bone.target == 5)
-        .unwrap();
+    let tip = tampered.bones.iter_mut().find(|bone| bone.target == 5).unwrap();
     tip.blend = Some(RetargetBlend {
         source: 2,
         weight: 0.5,
         rotation_offset: tip.rotation_offset,
         translation_basis: tip.translation_basis,
     });
-    assert!(matches!(
-        tampered.validate(),
-        Err(RetargetError::InvalidMap(_))
-    ));
+    assert!(matches!(tampered.validate(), Err(RetargetError::InvalidMap(_))));
     // The target bone at 1/4 of its chain blends two source joints.
     descriptor.root_motion = Some(RetargetRootMotion {
         source: joint(0),
@@ -533,10 +492,7 @@ fn lod_without_the_chain_tip_matches_the_full_sample_on_retained_bones() {
                 ),
                 InterpolationMode::Linear,
             ),
-            scales: AnimationCurve::new(
-                keys(Vec3::ONE, Vec3::splat(1.2)),
-                InterpolationMode::Linear,
-            ),
+            scales: AnimationCurve::new(keys(Vec3::ONE, Vec3::splat(1.2)), InterpolationMode::Linear),
         });
     }
     let loaded = LoadedClipSource::from_assets(
@@ -556,9 +512,7 @@ fn lod_without_the_chain_tip_matches_the_full_sample_on_retained_bones() {
     for time in [0.0, 0.3, 0.75, 1.0] {
         let mut full = PoseBuffer::new(0);
         let mut compact = PoseBuffer::new(0);
-        loaded
-            .sample(&target, time, &mut full, &mut full_scratch)
-            .unwrap();
+        loaded.sample(&target, time, &mut full, &mut full_scratch).unwrap();
         loaded
             .sample_lod(&lod, time, &mut compact, &mut compact_scratch)
             .unwrap();

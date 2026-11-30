@@ -18,9 +18,6 @@ fn world_asset_hydration_is_split_from_world_loading() {
         "hydrate_material_assets",
         "hydrate_mesh_assets",
     ] {
-        assert!(
-            !loading_exports.contains(token),
-            "world_loading must not own `{token}`"
-        );
+        assert!(!loading_exports.contains(token), "world_loading must not own `{token}`");
     }
 }

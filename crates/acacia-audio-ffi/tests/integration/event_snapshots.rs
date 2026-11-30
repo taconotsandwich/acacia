@@ -85,10 +85,7 @@ snapshot = "duck.acaciadata"
         assert_eq!(acacia_audio_event_start(first, 0, 1), StatusCode::Ok);
         assert_eq!(acacia_audio_event_start(second, 0, 1), StatusCode::Ok);
         scope.with_mut(update);
-        assert_eq!(
-            acacia_audio_event_get_state(first),
-            EventState::Sustaining as u8
-        );
+        assert_eq!(acacia_audio_event_get_state(first), EventState::Sustaining as u8);
         assert_eq!(active(), 1);
         let commands: Vec<_> = receiver.try_iter().collect();
         let Some(AudioCommand::SetBusSnapshot { mix, .. }) = commands.last() else {
@@ -100,10 +97,7 @@ snapshot = "duck.acaciadata"
         assert_eq!(ramps[1].to_weight, 0.75);
         assert_eq!(acacia_audio_event_stop(first, 0, 0), StatusCode::Ok);
         scope.with_mut(update);
-        assert_eq!(
-            acacia_audio_event_get_state(first),
-            EventState::Stopped as u8
-        );
+        assert_eq!(acacia_audio_event_get_state(first), EventState::Stopped as u8);
         assert_eq!(active(), 1);
         let commands: Vec<_> = receiver.try_iter().collect();
         let Some(AudioCommand::SetBusSnapshot { mix, .. }) = commands.last() else {
@@ -113,15 +107,9 @@ snapshot = "duck.acaciadata"
         assert_eq!(mix.layers()[0].ramps[0].to_weight, 0.75);
         assert_eq!(acacia_audio_event_key_off(second), StatusCode::Ok);
         scope.with_mut(update);
-        assert_eq!(
-            acacia_audio_event_get_state(second),
-            EventState::Stopped as u8
-        );
+        assert_eq!(acacia_audio_event_get_state(second), EventState::Stopped as u8);
         assert_eq!(active(), 0);
-        assert!(matches!(
-            receiver.recv().unwrap(),
-            AudioCommand::SetBusSnapshot { .. }
-        ));
+        assert!(matches!(receiver.recv().unwrap(), AudioCommand::SetBusSnapshot { .. }));
         assert_eq!(acacia_audio_event_release(first), StatusCode::Ok);
         assert_eq!(acacia_audio_event_release(second), StatusCode::Ok);
         assert!(acacia_audio_event_get_snapshot_intensity(first).is_nan());

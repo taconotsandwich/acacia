@@ -12,8 +12,8 @@ use windows_sys::Win32::{
     System::{
         JobObjects::IsProcessInJob,
         Threading::{
-            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
-            SuspendThread, TerminateProcess, WaitForSingleObject,
+            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, SuspendThread,
+            TerminateProcess, WaitForSingleObject,
         },
     },
 };
@@ -177,12 +177,7 @@ fn spawn_errors_are_classified_before_containment() {
     assert!(error.cleanup_complete());
 }
 
-fn process_tree() -> (
-    tempfile::TempDir,
-    ChildGuard,
-    ProcessContainment,
-    ProcessGuard,
-) {
+fn process_tree() -> (tempfile::TempDir, ChildGuard, ProcessContainment, ProcessGuard) {
     fn require_send_sync<T: Send + Sync>(_: &T) {}
 
     assert_eq!(
@@ -255,9 +250,7 @@ impl Drop for ChildGuard {
         let _ = self.0.kill();
         // SAFETY: `self.0` is the Child this guard owns; its process handle stays open until the
         // Child itself drops after this function.
-        if unsafe { WaitForSingleObject(self.0.as_raw_handle(), TIMEOUT.as_millis() as u32) }
-            == WAIT_OBJECT_0
-        {
+        if unsafe { WaitForSingleObject(self.0.as_raw_handle(), TIMEOUT.as_millis() as u32) } == WAIT_OBJECT_0 {
             let _ = self.0.wait();
         }
     }

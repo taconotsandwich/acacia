@@ -1,7 +1,7 @@
 use crate::window::{EditorWindowDeclaration, EditorWindowInstances};
 use crate::{
-    EditorContext, EditorGui, EditorPluginSession, EditorWindow, EditorWindowRegistry,
-    EditorWindows, Value, WindowHandle, editor_window, json,
+    EditorContext, EditorGui, EditorPluginSession, EditorWindow, EditorWindowRegistry, EditorWindows, Value,
+    WindowHandle, editor_window, json,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -84,10 +84,7 @@ fn runtime_window() {
     register_runtime(EditorWindowInstances::Single);
     let first = EditorWindows::open::<Runtime<u8>>().unwrap();
     assert_eq!(
-        EditorWindows::try_find::<Runtime<u8>>()
-            .unwrap()
-            .unwrap()
-            .instance(),
+        EditorWindows::try_find::<Runtime<u8>>().unwrap().unwrap().instance(),
         first.instance()
     );
     assert!(EditorWindows::open_new::<Runtime<u8>>().is_err());
@@ -131,8 +128,7 @@ fn reload_normalizes_a_remaining_multiple_instance_when_the_policy_becomes_singl
         })
     };
     let old = make();
-    old.call("command", &json!("menu:Tests/Runtime Multiple"))
-        .unwrap();
+    old.call("command", &json!("menu:Tests/Runtime Multiple")).unwrap();
     let id = old.call("windowSnapshot", &Value::Null).unwrap()["open"]
         .as_object()
         .unwrap()
@@ -148,8 +144,7 @@ fn reload_normalizes_a_remaining_multiple_instance_when_the_policy_becomes_singl
     old.shutdown();
     let next = make();
     next.call("windowStage", &saved).unwrap();
-    next.call("command", &json!("menu:Tests/Runtime Window"))
-        .unwrap();
+    next.call("command", &json!("menu:Tests/Runtime Window")).unwrap();
     next.call("windowResume", &Value::Null).unwrap();
     assert_eq!(heard.borrow().last(), Some(&json!(8)));
     let snapshot = next.call("windowSnapshot", &Value::Null).unwrap();
@@ -170,18 +165,15 @@ fn typed_runtime_factories_restore_generic_windows_and_generate_update_capabilit
         })
     };
     let old = make();
-    old.call("command", &json!("menu:Tests/Runtime Window"))
-        .unwrap();
-    old.call("windowVisibility", &json!(["runtime.generic"]))
-        .unwrap();
+    old.call("command", &json!("menu:Tests/Runtime Window")).unwrap();
+    old.call("windowVisibility", &json!(["runtime.generic"])).unwrap();
     old.call("windowUpdate", &json!(0)).unwrap();
     assert_eq!(old.call("windowUpdate", &json!(10)).unwrap(), true);
     let state = old.call("windowCapture", &Value::Null).unwrap();
     old.shutdown();
     let next = make();
     next.call("windowRestore", &state).unwrap();
-    next.call("command", &json!("menu:Tests/Runtime Window"))
-        .unwrap();
+    next.call("command", &json!("menu:Tests/Runtime Window")).unwrap();
     next.call("windowResume", &Value::Null).unwrap();
     assert_eq!(*heard.borrow(), [json!(7), json!(8)]);
     assert_eq!(
@@ -209,9 +201,7 @@ impl EditorWindow for Retained {
 #[acacia_script_rs::editor::menu_item("Tests/Remember Presentation")]
 fn remember_presentation() {
     KEPT.with(|kept| {
-        PRESENTATION.with(|held| {
-            *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap())
-        })
+        PRESENTATION.with(|held| *held.borrow_mut() = Some(kept.borrow().as_ref().unwrap().presentation().unwrap()))
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Stale Presentation")]
@@ -236,8 +226,7 @@ fn retired_gui() {
 fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
     use crate::native::{HostRequest, PresentationOperation};
     use crate::ui::{
-        UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError,
-        UiSliceRef,
+        UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiSliceRef,
     };
     let calls = Rc::new(Cell::new(0));
     let count = calls.clone();
@@ -261,23 +250,17 @@ fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
         _ => panic!("a stale presentation reached the host"),
     });
     session.call("windowOpen", &json!("retained")).unwrap();
-    session
-        .call("windowPresent", &json!({"retained": 1}))
-        .unwrap();
+    session.call("windowPresent", &json!({"retained": 1})).unwrap();
     session
         .call("command", &json!("menu:Tests/Remember Presentation"))
         .unwrap();
-    session
-        .call("windowPresent", &json!({"retained": 2}))
-        .unwrap();
+    session.call("windowPresent", &json!({"retained": 2})).unwrap();
     session
         .call("command", &json!("menu:Tests/Stale Presentation"))
         .unwrap();
     assert_eq!(calls.get(), 2);
     session.call("windowRetire", &json!("retained")).unwrap();
-    session
-        .call("command", &json!("menu:Tests/Retired Gui"))
-        .unwrap();
+    session.call("command", &json!("menu:Tests/Retired Gui")).unwrap();
     KEPT.with(|kept| kept.borrow_mut().take());
     PRESENTATION.with(|held| held.borrow_mut().take());
 }
@@ -340,12 +323,7 @@ thread_local! {
 struct AssetWindow;
 #[editor_window(id = "asset.window", opens = [("Swatch", "acaciadata", 0)])]
 impl EditorWindow for AssetWindow {
-    fn on_asset_opened(
-        &mut self,
-        _window: &WindowHandle,
-        asset: &str,
-        path: &str,
-    ) -> Result<(), String> {
+    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
         OPENED_ASSETS.with_borrow_mut(|opened| opened.push((asset.to_owned(), path.to_owned())));
         Ok(())
     }
@@ -370,7 +348,5 @@ fn an_open_window_receives_the_asset_and_a_closed_one_refuses_it() {
             .unwrap_err()
             .contains("Missing asset id")
     );
-    session
-        .call("windowRetire", &json!("asset.window"))
-        .unwrap();
+    session.call("windowRetire", &json!("asset.window")).unwrap();
 }

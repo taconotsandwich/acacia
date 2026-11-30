@@ -24,9 +24,7 @@ use std::{
     panic::{AssertUnwindSafe, catch_unwind},
 };
 
-use super::{
-    ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, panic_payload,
-};
+use super::{ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, panic_payload};
 use crate::executable_artifact::ExecutableLocations;
 
 pub use asset_server::AssetServerAdapter;
@@ -44,9 +42,7 @@ pub use input_frame::InputFrameAdapter;
 pub(super) use installation::InstalledAdapterRegistry;
 pub(crate) use installation::fixed_timestep_seconds;
 pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl};
-pub use loopback::{
-    LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
-};
+pub use loopback::{LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition};
 pub use managed_coreclr::ManagedCoreclrAdapter;
 pub use navigation_query::NavigationQueryAdapter;
 pub use persistence_store::PersistenceStoreAdapter;
@@ -183,9 +179,7 @@ impl ScenarioAdapterResources {
     }
 
     pub(super) fn all_closed(&self) -> bool {
-        self.resources
-            .iter()
-            .all(|resource| resource.close.is_none())
+        self.resources.iter().all(|resource| resource.close.is_none())
     }
 }
 

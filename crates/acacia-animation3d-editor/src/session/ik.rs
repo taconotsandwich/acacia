@@ -4,22 +4,18 @@ use acacia_graph_editor::snapshot::GraphSnapshot;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_animation3d::graph::authoring::{
-    AnimationGraphDescriptorKeys as Keys, ik_edit, ik_rows, ik_skeleton,
-};
+use acacia_animation3d::graph::authoring::{AnimationGraphDescriptorKeys as Keys, ik_edit, ik_rows, ik_skeleton};
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphCommand, GraphDocument, GraphNode, GraphValue, GraphVariable, NodeId, OpaqueTable,
-    VariableId, VariableScope, descriptor,
+    GraphCommand, GraphDocument, GraphNode, GraphValue, GraphVariable, NodeId, OpaqueTable, VariableId, VariableScope,
+    descriptor,
 };
 
-use crate::ik_authoring::{
-    IkEdit, IkPanelInput, IkRow, IkRowKind, IkSkeleton, panel_view, selected_ik_node,
-};
+use crate::ik_authoring::{IkEdit, IkPanelInput, IkRow, IkRowKind, IkSkeleton, panel_view, selected_ik_node};
 use crate::project;
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-    PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent,
+    PreviewHooks, PreviewSubject,
 };
 use acacia_editor::state::EditorPanelSnapshot;
 
@@ -59,9 +55,7 @@ impl IkEditor {
 }
 
 fn read_skeleton(session: &EditorSession, id: AssetId) -> Result<IkSkeleton, String> {
-    let service = session
-        .project_import_service()
-        .map_err(|error| error.to_string())?;
+    let service = session.project_import_service().map_err(|error| error.to_string())?;
     let skeleton = project::read_imported_skeleton(session.editor_state(), service.target(), id)?;
     let pose = project::inspect_skeleton(&skeleton)?;
     Ok(IkSkeleton {
@@ -80,10 +74,7 @@ impl PreviewHooks for IkEditor {
                 // A commit tells previews before the open session takes the new
                 // source, so the file on disk is the one that is current.
                 let id = self.graph.to_string();
-                match acacia_graph_editor::project::open_graph_asset_source(
-                    session.editor_state(),
-                    &id,
-                ) {
+                match acacia_graph_editor::project::open_graph_asset_source(session.editor_state(), &id) {
                     Ok((_, _, source)) => {
                         self.follow(source.graph(), session);
                         PreviewDisposition::Keep
@@ -136,11 +127,7 @@ pub trait IkEditing {
 
     /// Stand a target somewhere else in the preview, or back where the document
     /// has it for `None`. The document stays as it is until the targets are kept.
-    fn move_ik_target(
-        &mut self,
-        variable: VariableId,
-        position: Option<[f64; 3]>,
-    ) -> EditorCommandResult;
+    fn move_ik_target(&mut self, variable: VariableId, position: Option<[f64; 3]>) -> EditorCommandResult;
 
     /// Write every moved target into its variable's default, as one history entry.
     fn keep_ik_targets(&mut self) -> EditorCommandResult;
@@ -158,11 +145,7 @@ impl IkEditing for EditorSession {
         }
         if let Some((owner, editor)) = self.preview::<IkEditor>() {
             if editor.graph == graph.asset_id {
-                return EditorCommandResult::no_op(
-                    "Inverse kinematics is already open.",
-                    "ik",
-                    REFRESH.to_vec(),
-                );
+                return EditorCommandResult::no_op("Inverse kinematics is already open.", "ik", REFRESH.to_vec());
             }
             self.close_preview(owner);
         }
@@ -182,11 +165,7 @@ impl IkEditing for EditorSession {
 
     fn close_ik_editor(&mut self) -> EditorCommandResult {
         let Some((owner, _)) = self.preview::<IkEditor>() else {
-            return EditorCommandResult::no_op(
-                "Inverse kinematics is closed.",
-                "ik",
-                REFRESH.to_vec(),
-            );
+            return EditorCommandResult::no_op("Inverse kinematics is closed.", "ik", REFRESH.to_vec());
         };
         self.close_preview(owner);
         EditorCommandResult::succeeded("Closed inverse kinematics.", "ik", REFRESH.to_vec())
@@ -207,9 +186,7 @@ impl IkEditing for EditorSession {
             property: change.property,
             value: change.value,
         };
-        self.graphs_mut()
-            .apply_graph_commands(label, vec![command])
-            .0
+        self.graphs_mut().apply_graph_commands(label, vec![command]).0
     }
 
     fn bind_new_ik_variable(&mut self, node: NodeId, path: &str) -> EditorCommandResult {
@@ -235,13 +212,7 @@ impl IkEditing for EditorSession {
         } else {
             GraphValue::F64(1.0)
         };
-        let last = document.and_then(|document| {
-            document
-                .variables
-                .iter()
-                .map(|variable| variable.order)
-                .max()
-        });
+        let last = document.and_then(|document| document.variables.iter().map(|variable| variable.order).max());
         let order = last.map_or(0, |last| last + 1);
         let variable = GraphVariable {
             id: VariableId::new(),
@@ -270,11 +241,7 @@ impl IkEditing for EditorSession {
         self.graphs_mut().apply_graph_commands(label, commands).0
     }
 
-    fn move_ik_target(
-        &mut self,
-        variable: VariableId,
-        position: Option<[f64; 3]>,
-    ) -> EditorCommandResult {
+    fn move_ik_target(&mut self, variable: VariableId, position: Option<[f64; 3]>) -> EditorCommandResult {
         let Some((_, editor)) = self.preview_mut::<IkEditor>() else {
             return report_ik_error(self, "Inverse kinematics is closed.");
         };
@@ -298,9 +265,7 @@ impl IkEditing for EditorSession {
                 value: Some(GraphValue::Vec3(*position)),
             })
             .collect();
-        let (result, _) = self
-            .graphs_mut()
-            .apply_graph_commands("Move Targets", commands);
+        let (result, _) = self.graphs_mut().apply_graph_commands("Move Targets", commands);
         if result.is_success() {
             self.reset_ik_targets();
         }
@@ -341,23 +306,14 @@ fn new_target(session: &EditorSession, rows: &[IkRow]) -> [f64; 3] {
         .and_then(|(pose, bone)| pose.bones.get(bone))
         .map(|bone| &bone.rest_model);
     rest.map_or([0.0; 3], |model| {
-        [
-            f64::from(model[12]),
-            f64::from(model[13]),
-            f64::from(model[14]),
-        ]
+        [f64::from(model[12]), f64::from(model[13]), f64::from(model[14])]
     })
 }
 
 fn report_ik_error(session: &mut EditorSession, message: impl Into<String>) -> EditorCommandResult {
     let message = message.into();
     session.edit_context().report_error(&message, "ik");
-    EditorCommandResult::failed(
-        message,
-        "ik",
-        EditorCommandErrorKind::Validation,
-        REFRESH.to_vec(),
-    )
+    EditorCommandResult::failed(message, "ik", EditorCommandErrorKind::Validation, REFRESH.to_vec())
 }
 
 fn edit_label(node: &GraphNode, edit: IkEdit<'_>) -> String {

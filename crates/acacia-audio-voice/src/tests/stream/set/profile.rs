@@ -9,12 +9,7 @@ fn file_decoding_reports_io_and_memory_decoding_does_not() {
     std::fs::write(file.path(), &bytes).unwrap();
     for from_file in [false, true] {
         let diagnostics = AudioDiagnostics::default();
-        let mut set = StreamSet::new(
-            1,
-            diagnostics.clone(),
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap();
+        let mut set = StreamSet::new(1, diagnostics.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
         let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
         let (producer, consumer) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
         set.open(
@@ -75,12 +70,7 @@ fn file_decoding_reports_io_and_memory_decoding_does_not() {
 #[test]
 fn resetting_between_decoder_open_and_refill_preserves_counters_but_discards_old_time() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(
-        1,
-        diagnostics.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut set = StreamSet::new(1, diagnostics.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let consumer = enqueue(&mut set, &count, 64, 48_000, false, 0);
     let mut source = consumer.claim();
@@ -120,9 +110,7 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
         #[cfg(feature = "mp3")]
         (
             AudioCodec::Mp3,
-            include_bytes!(
-                "../../../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-id3.mp3"
-            ),
+            include_bytes!("../../../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-id3.mp3"),
         ),
     ];
     for &(codec, bytes) in fixtures {
@@ -131,12 +119,7 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
         let mut reference = None;
         for from_file in [false, true] {
             let diagnostics = AudioDiagnostics::default();
-            let mut set = StreamSet::new(
-                1,
-                diagnostics.clone(),
-                &acacia_audio_core::AudioMemory::default(),
-            )
-            .unwrap();
+            let mut set = StreamSet::new(1, diagnostics.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
             let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
             let (producer, consumer) = streaming_voice_with_latency(44_100, 2, 100).unwrap();
             set.open(
@@ -178,14 +161,8 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
             let cost = diagnostics.snapshot();
             if from_file {
                 assert_eq!(Some(pcm), reference, "{codec:?}");
-                assert!(
-                    cost.stream_io_calls > 0,
-                    "{codec:?} file I/O was not measured"
-                );
-                assert!(
-                    cost.stream_io_bytes > 0,
-                    "{codec:?} read bytes were not measured"
-                );
+                assert!(cost.stream_io_calls > 0, "{codec:?} file I/O was not measured");
+                assert!(cost.stream_io_bytes > 0, "{codec:?} read bytes were not measured");
                 assert!(cost.stream_max_micros >= cost.stream_io_max_micros);
             } else {
                 reference = Some(pcm);
@@ -199,12 +176,7 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
 #[test]
 fn stream_cost_components_use_the_supplied_elapsed_and_io_durations() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(
-        1,
-        diagnostics.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut set = StreamSet::new(1, diagnostics.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     set.pending_open_cost = Duration::from_millis(10);
     set.pending_open_io = IoCost {
         elapsed: Duration::from_millis(2),
@@ -212,10 +184,7 @@ fn stream_cost_components_use_the_supplied_elapsed_and_io_durations() {
         bytes: 55,
         max_read_bytes: 32,
     };
-    assert_eq!(
-        set.pump_with_clock(0, false, || (), |()| Duration::from_millis(3)),
-        0,
-    );
+    assert_eq!(set.pump_with_clock(0, false, || (), |()| Duration::from_millis(3)), 0,);
     let costs = diagnostics.snapshot();
     assert_eq!(costs.stream_measurements, 1);
     assert_eq!(costs.stream_max_micros, 13_000);

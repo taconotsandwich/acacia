@@ -8,9 +8,7 @@ mod retry;
 
 use std::collections::BTreeSet;
 
-use crate::{
-    AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
-};
+use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
 
 use self::{lifecycle::LifecycleExecution, retry::AttachmentRetryObservation};
 #[cfg(test)]
@@ -112,9 +110,7 @@ impl AcceptanceWorld {
             return Err("reviewed native-script When executed more than once".to_owned());
         }
         let execution = match scenario {
-            NativeScriptScenario::Lifecycle => {
-                NativeScriptExecution::Lifecycle(lifecycle::execute(&mut self.scope)?)
-            }
+            NativeScriptScenario::Lifecycle => NativeScriptExecution::Lifecycle(lifecycle::execute(&mut self.scope)?),
             NativeScriptScenario::AttachmentRetry => NativeScriptExecution::AttachmentRetry(
                 retry::exercise_attachment_retry(self.scope.runtime_play_mut()?)?,
             ),
@@ -130,9 +126,7 @@ impl AcceptanceWorld {
         match assertion {
             ReviewedNativeScriptAssertion::LifecycleTrace => {
                 let value = match self.native_lifecycle_execution()? {
-                    LifecycleExecution::Completed { artifact, .. } => {
-                        lifecycle::completed_trace_observation(artifact)
-                    }
+                    LifecycleExecution::Completed { artifact, .. } => lifecycle::completed_trace_observation(artifact),
                     LifecycleExecution::ProcessExited { status, diagnostic } => {
                         lifecycle::aborted_trace_observation(*status, diagnostic)
                     }
@@ -144,9 +138,7 @@ impl AcceptanceWorld {
                 )
             }
             ReviewedNativeScriptAssertion::ScriptedEntityAbsent => {
-                let LifecycleExecution::Completed { artifact, .. } =
-                    self.native_lifecycle_execution()?
-                else {
+                let LifecycleExecution::Completed { artifact, .. } = self.native_lifecycle_execution()? else {
                     return Ok(());
                 };
                 self.record_native_script_observation(

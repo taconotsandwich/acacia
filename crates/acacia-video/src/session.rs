@@ -487,30 +487,15 @@ impl PlaybackSession {
     }
 
     #[cfg(feature = "audio")]
-    fn route_audio(
-        &mut self,
-        clip: &Arc<VideoClip>,
-        audio: AudioTick<'_>,
-    ) -> Result<Option<f64>, VideoError> {
+    fn route_audio(&mut self, clip: &Arc<VideoClip>, audio: AudioTick<'_>) -> Result<Option<f64>, VideoError> {
         let Some(route) = audio else {
             return Ok(None);
         };
-        crate::audio_route::route_audio_and_master(
-            self,
-            clip,
-            route.voice,
-            route.settings,
-            route.state,
-            route.clock,
-        )
+        crate::audio_route::route_audio_and_master(self, clip, route.voice, route.settings, route.state, route.clock)
     }
 
     #[cfg(not(feature = "audio"))]
-    fn route_audio(
-        &mut self,
-        _clip: &Arc<VideoClip>,
-        _audio: AudioTick<'_>,
-    ) -> Result<Option<f64>, VideoError> {
+    fn route_audio(&mut self, _clip: &Arc<VideoClip>, _audio: AudioTick<'_>) -> Result<Option<f64>, VideoError> {
         Ok(None)
     }
 
@@ -573,11 +558,7 @@ impl PlaybackSession {
 }
 
 fn finite_nonnegative_f64(value: f64) -> f64 {
-    if value.is_finite() {
-        value.max(0.0)
-    } else {
-        0.0
-    }
+    if value.is_finite() { value.max(0.0) } else { 0.0 }
 }
 
 fn finite_nonnegative_f32(value: f32) -> f32 {

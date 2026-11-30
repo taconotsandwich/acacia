@@ -2,13 +2,9 @@ use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice,
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
-use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommands, WindowDescriptor, WindowId, Windows,
-};
+use acacia_window::{PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommands, WindowDescriptor, WindowId, Windows};
 
-use super::{
-    FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, fullscreen_from_u8,
-};
+use super::{FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, fullscreen_from_u8};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -27,10 +23,7 @@ pub struct FfiWindowDescriptor {
     pub cursor_lock_mode: u8,
 }
 
-fn descriptor_from_ffi(
-    ffi: &FfiWindowDescriptor,
-    title: &str,
-) -> Result<WindowDescriptor, StatusCode> {
+fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowDescriptor, StatusCode> {
     if title.trim().is_empty() {
         set_last_error("window title must not be empty");
         return Err(StatusCode::InvalidArgument);
@@ -96,9 +89,7 @@ pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_windows_count() -> i32 {
-    match read_resource_optional::<Windows, _>(|windows| {
-        windows.len().min(i32::MAX as usize) as i32
-    }) {
+    match read_resource_optional::<Windows, _>(|windows| windows.len().min(i32::MAX as usize) as i32) {
         Some(Some(count)) => count,
         Some(None) => 1,
         None => {
@@ -124,9 +115,7 @@ pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32)
         }
     };
 
-    let ids = match read_resource_optional::<Windows, _>(|windows| {
-        windows.ids().map(|id| id.0).collect::<Vec<_>>()
-    }) {
+    let ids = match read_resource_optional::<Windows, _>(|windows| windows.ids().map(|id| id.0).collect::<Vec<_>>()) {
         Some(Some(ids)) => ids,
         Some(None) => vec![PRIMARY_WINDOW_ID.0],
         None => {
@@ -185,9 +174,7 @@ pub unsafe extern "C" fn acacia_window_create(
         if world.get_resource::<WindowCommands>().is_none() {
             world.insert_resource(WindowCommands::default());
         }
-        world
-            .resource_mut::<WindowCommands>()
-            .create_for(id, descriptor);
+        world.resource_mut::<WindowCommands>().create_for(id, descriptor);
         out_window_id.write(id.0);
         StatusCode::Ok
     })

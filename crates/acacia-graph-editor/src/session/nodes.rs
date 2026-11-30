@@ -1,29 +1,19 @@
 use super::*;
 
 impl<S: BorrowMut<EditorSession>> GraphSession<S> {
-    pub fn create_graph_node(
-        &mut self,
-        kind: &str,
-        x: f32,
-        y: f32,
-    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+    pub fn create_graph_node(&mut self, kind: &str, x: f32, y: f32) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         if !x.is_finite() || !y.is_finite() {
             return (
                 self.report_graph_error(
                     "Graph node create failed",
-                    GraphAuthoringError::InvalidEdit(
-                        "node position must contain finite values".to_string(),
-                    ),
+                    GraphAuthoringError::InvalidEdit("node position must contain finite values".to_string()),
                 ),
                 None,
             );
         }
         let Some(session) = self.graph().session.as_ref() else {
             return (
-                self.report_graph_error(
-                    "Graph node create failed",
-                    GraphAuthoringError::NoOpenGraph,
-                ),
+                self.report_graph_error("Graph node create failed", GraphAuthoringError::NoOpenGraph),
                 None,
             );
         };
@@ -34,10 +24,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let node = match node_for_domain(schema, kind, [x, y], parent) {
             Ok(node) => GraphNode { order, ..node },
             Err(error) => {
-                return (
-                    self.report_graph_error("Graph node create failed", error),
-                    None,
-                );
+                return (self.report_graph_error("Graph node create failed", error), None);
             }
         };
         let created_id = node.id;
@@ -51,12 +38,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         result
     }
 
-    pub fn move_graph_node(
-        &mut self,
-        id: &str,
-        x: f32,
-        y: f32,
-    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+    pub fn move_graph_node(&mut self, id: &str, x: f32, y: f32) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         let node = match id.parse::<NodeId>() {
             Ok(node) => node,
             Err(_) => {
@@ -73,9 +55,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             return (
                 self.report_graph_error(
                     "Graph node move failed",
-                    GraphAuthoringError::InvalidEdit(
-                        "node position must contain finite values".to_string(),
-                    ),
+                    GraphAuthoringError::InvalidEdit("node position must contain finite values".to_string()),
                 ),
                 None,
             );
@@ -100,9 +80,7 @@ fn node_for_domain(
         ));
     }
     let kind = descriptor(kind).map_err(|error| {
-        GraphAuthoringError::InvalidEdit(format!(
-            "'{kind}' is not a valid node descriptor key: {error}"
-        ))
+        GraphAuthoringError::InvalidEdit(format!("'{kind}' is not a valid node descriptor key: {error}"))
     })?;
     let Some(schema) = schema else {
         return Ok(GraphNode {

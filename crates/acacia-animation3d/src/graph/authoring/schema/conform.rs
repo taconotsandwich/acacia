@@ -1,6 +1,5 @@
 use acacia_graph::{
-    DescriptorRef, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphNode, GraphPort,
-    NodeKindDescriptor,
+    DescriptorRef, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphNode, GraphPort, NodeKindDescriptor,
 };
 
 use super::super::keys::AnimationGraphDescriptorKeys as Keys;
@@ -39,11 +38,7 @@ pub(in crate::graph::authoring) fn node_unsupported(node: &GraphNode) -> Box<Gra
     )
 }
 
-fn conform_parent(
-    graph: &GraphDocument,
-    node: &GraphNode,
-    kind: &NodeKindDescriptor,
-) -> ValueResult<()> {
+fn conform_parent(graph: &GraphDocument, node: &GraphNode, kind: &NodeKindDescriptor) -> ValueResult<()> {
     let placed = match node.parent {
         None => kind.semantic_parents.is_empty(),
         Some(parent) => graph.node(parent).is_some_and(|parent| {
@@ -68,12 +63,10 @@ fn conform_parent(
 }
 
 fn conform_properties(node: &GraphNode, kind: &NodeKindDescriptor) -> ValueResult<()> {
-    let undeclared = node.properties.keys().find(|key| {
-        !kind
-            .properties
-            .iter()
-            .any(|property| property.reference.key == **key)
-    });
+    let undeclared = node
+        .properties
+        .keys()
+        .find(|key| !kind.properties.iter().any(|property| property.reference.key == **key));
     match undeclared {
         None => Ok(()),
         Some(key) => Err(Box::new(
@@ -147,9 +140,8 @@ fn conform_ports(node: &GraphNode, kind: &NodeKindDescriptor) -> ValueResult<()>
 }
 
 fn conform_edge(edge: &GraphEdge) -> ValueResult<()> {
-    let error = |code: &str, message: String| {
-        GraphDiagnostic::error(code, message).with_element(GraphElementId::Edge(edge.id))
-    };
+    let error =
+        |code: &str, message: String| GraphDiagnostic::error(code, message).with_element(GraphElementId::Edge(edge.id));
     if edge.kind.key.as_str() != Keys::EDGE_POSE {
         return Err(Box::new(error(
             "animation3d.edge_kind",

@@ -12,11 +12,7 @@ struct LiveCase {
     panic: bool,
 }
 impl ScriptTest for LiveCase {
-    fn resume(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         if self.panic {
             panic!("authored body panic");
         }

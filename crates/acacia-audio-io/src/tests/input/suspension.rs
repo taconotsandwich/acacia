@@ -5,12 +5,9 @@ use acacia_audio_core::AudioInputPermission;
 fn manual_mode_suspends_live_delivery_without_closing_or_discarding_queued_capture() {
     let clock = clock(48_000);
     let (mut writer, reader) = ring(32, 1, &clock);
-    let mut session =
-        AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
+    let mut session = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut subscription = session
-        .subscribe_pcm(acacia_audio_pcm::AudioPcmOptions {
-            capacity_frames: 32,
-        })
+        .subscribe_pcm(acacia_audio_pcm::AudioPcmOptions { capacity_frames: 32 })
         .unwrap();
     let recording = session
         .start_recording(acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 32 })
@@ -18,9 +15,7 @@ fn manual_mode_suspends_live_delivery_without_closing_or_discarding_queued_captu
     writer.write(&[0.25, 0.5]);
     clock.set_manual_output(true);
     assert!(session.is_capturing() && session.is_suspended());
-    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        writer.write(&[0.75; 16])
-    });
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| writer.write(&[0.75; 16]));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(session.position().captured, 2);
     assert_eq!(session.diagnostics().overflow_frames, 0);
@@ -70,9 +65,7 @@ fn a_manual_roundtrip_between_callbacks_marks_the_next_capture_span() {
 #[test]
 fn opening_live_input_in_manual_mode_fails_before_permission_or_device_access() {
     let mut input = AudioInput::new();
-    input
-        .permission_host()
-        .answer(AudioInputPermission::Undetermined);
+    input.permission_host().answer(AudioInputPermission::Undetermined);
     let clock = clock(48_000);
     clock.set_manual_output(true);
     assert!(matches!(

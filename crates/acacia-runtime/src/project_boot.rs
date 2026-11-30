@@ -56,10 +56,7 @@ fn load_project_from_data_dir(
         Err(err) => {
             StartupFailure::record(
                 app,
-                format!(
-                    "failed to load runtime metadata from {}: {err}",
-                    data_dir.display()
-                ),
+                format!("failed to load runtime metadata from {}: {err}", data_dir.display()),
             );
             return None;
         }
@@ -117,10 +114,7 @@ pub(crate) fn boot_project(
     if !settings_report.is_success() {
         StartupFailure::record(
             app,
-            format!(
-                "failed to load project settings: {}",
-                settings_report.summary()
-            ),
+            format!("failed to load project settings: {}", settings_report.summary()),
         );
         return;
     }
@@ -142,10 +136,7 @@ pub(crate) fn boot_project(
     };
     #[cfg(feature = "application")]
     if let Err(error) = crate::application::install(app, &info) {
-        StartupFailure::record(
-            app,
-            format!("failed to install application services: {error}"),
-        );
+        StartupFailure::record(app, format!("failed to install application services: {error}"));
         return;
     }
     // Plugins come before managed scripts: managed startup code can call one, and
@@ -180,9 +171,7 @@ pub(crate) fn boot_project(
     // Ordering: after managed-script initialization when enabled (DataBridge
     // needs its RegisterDataType calls) and before startup-node script attach.
     #[cfg(feature = "scripting")]
-    if let Err(error) =
-        acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None)
-    {
+    if let Err(error) = acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None) {
         StartupFailure::record(app, error);
         return;
     }
@@ -190,9 +179,7 @@ pub(crate) fn boot_project(
     // `settings://<stem>` stable ids. Native providers were already applied as
     // resources by `load_all_settings`; this mirror feeds `ProjectSettings.Get<T>()`.
     #[cfg(feature = "scripting")]
-    if let Err(error) =
-        acacia_script_cs::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir)
-    {
+    if let Err(error) = acacia_script_cs::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir) {
         StartupFailure::record(app, error);
         return;
     }
@@ -221,11 +208,7 @@ pub(crate) fn boot_project(
         && let Err(error) = prepare(app, &info)
     {
         StartupFailure::record(app, format!("failed to prepare application: {error}"));
-        #[cfg(any(
-            feature = "project-tests",
-            feature = "scripting",
-            feature = "scripting-rs"
-        ))]
+        #[cfg(any(feature = "project-tests", feature = "scripting", feature = "scripting-rs"))]
         return;
     }
     #[cfg(feature = "project-tests")]
@@ -328,18 +311,14 @@ pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
 #[cfg(test)]
 pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8> {
     use acacia_loader::{
-        GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
-        SoftwareAdapterPolicy,
+        GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy,
     };
     acacia_loader::binary_manifest::encode(&RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
         startup_world: None,
         startup_node_bin: None,
-        engine_packages: packages
-            .iter()
-            .map(|package| (*package).to_string())
-            .collect(),
+        engine_packages: packages.iter().map(|package| (*package).to_string()).collect(),
         project_settings: Vec::new(),
         graphics: GraphicsManifest {
             device_preference: GraphicsPreference::Auto,

@@ -4,8 +4,7 @@ use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, ScreenSize, Sprite, TextureAtlas};
 
 use crate::terrain2d::{
-    ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, TerrainPlugin2D,
-    rebuild_terrain2d_mesh_system,
+    ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
 };
 
 fn ready<T: Asset>(value: T) -> Handle<T> {
@@ -101,10 +100,7 @@ fn one_draw_item_per_terrain2d() {
         assert_eq!(cache.mesh.edge_batches.len(), 1);
         assert!(!cache.mesh.edge_batches[0].indices.is_empty());
     }
-    assert!(
-        app.world
-            .set_component_enabled::<Terrain2D>(disabled, false)
-    );
+    assert!(app.world.set_component_enabled::<Terrain2D>(disabled, false));
 
     let camera = RenderCamera2D {
         entity: app.world.spawn(),
@@ -129,10 +125,7 @@ fn one_draw_item_per_terrain2d() {
                 .filter(|item| frame.draws[item.item_index].0 == entity)
                 .collect();
             assert_eq!(matching.len(), 1, "fill and edges must share one item");
-            assert_eq!(
-                matching[0].sort_key,
-                sort_key::encode(layer, true, order, 0.0, 0, 0)
-            );
+            assert_eq!(matching[0].sort_key, sort_key::encode(layer, true, order, 0.0, 0, 0));
         }
     }
 

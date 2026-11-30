@@ -28,8 +28,7 @@ pub fn cmd_import(
             project.display()
         )));
     }
-    let target = ImportTarget::for_role(target_platform, role)
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    let target = ImportTarget::for_role(target_platform, role).map_err(|error| CliError::Other(error.to_string()))?;
     let import_service = ProjectImportService::open(project, host_plugin_role(role), &target)?;
     let imported = import_project(&import_service)?;
     eprintln!("imported {} assets ({} target)", imported, target_platform);

@@ -55,11 +55,7 @@ impl FileStamp {
 ///
 /// The stamp is taken before the read, so a write that lands during the read
 /// shows as a change on the next call.
-pub fn read_if_changed<T>(
-    path: &Path,
-    stamp: &mut Option<FileStamp>,
-    read: impl FnOnce(&Path) -> T,
-) -> Option<T> {
+pub fn read_if_changed<T>(path: &Path, stamp: &mut Option<FileStamp>, read: impl FnOnce(&Path) -> T) -> Option<T> {
     let now = FileStamp::of(path);
     if stamp.is_some_and(|stamp| stamp.vouches_for(&now)) {
         return None;

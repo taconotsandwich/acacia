@@ -23,11 +23,7 @@ pub fn editor_window(attr: TokenStream, item: TokenStream) -> TokenStream {
     })
 }
 
-pub(crate) fn window_declaration(
-    args: Args,
-    name: &syn::Ident,
-    call_site: &TokenStream,
-) -> syn::Result<TokenStream> {
+pub(crate) fn window_declaration(args: Args, name: &syn::Ident, call_site: &TokenStream) -> syn::Result<TokenStream> {
     const USAGE: &str = "#[editor_window] takes `id = \"..\"`, optional `title`, `category`, \
                          `dock = \"Left\" | \"Right\" | \"Top\" | \"Bottom\" | \"Center\" | \"Floating\"`, \
                          `instances = \"Single\" | \"Multiple\"` \
@@ -45,10 +41,8 @@ pub(crate) fn window_declaration(
         let Some((key, Lit::Str(value))) = named_argument(arg) else {
             return Err(syn::Error::new_spanned(arg, USAGE));
         };
-        if !matches!(
-            key.as_str(),
-            "id" | "title" | "category" | "dock" | "instances"
-        ) || values.insert(key, value.clone()).is_some()
+        if !matches!(key.as_str(), "id" | "title" | "category" | "dock" | "instances")
+            || values.insert(key, value.clone()).is_some()
         {
             return Err(syn::Error::new_spanned(arg, USAGE));
         }
@@ -103,8 +97,7 @@ pub(crate) fn window_declaration(
 fn window_opens(entries: &ExprArray, usage: &str) -> syn::Result<Vec<TokenStream>> {
     let string = |value: &Expr| match value {
         Expr::Lit(ExprLit {
-            lit: Lit::Str(text),
-            ..
+            lit: Lit::Str(text), ..
         }) => Some(text.clone()),
         _ => None,
     };
@@ -123,10 +116,9 @@ fn window_opens(entries: &ExprArray, usage: &str) -> syn::Result<Vec<TokenStream
             let (Some(data_type), Some(extension)) = (string(data_type), string(extension)) else {
                 return Err(invalid());
             };
-            if let Some(error) = acacia_script_manifest::editor::window_opens_error(
-                &data_type.value(),
-                &extension.value(),
-            ) {
+            if let Some(error) =
+                acacia_script_manifest::editor::window_opens_error(&data_type.value(), &extension.value())
+            {
                 return Err(syn::Error::new_spanned(entry, error));
             }
             Ok(quote! {
@@ -170,9 +162,7 @@ pub(crate) fn overlay_declaration(
         match (key.as_str(), lit) {
             ("id", Lit::Str(value)) if id.is_none() => id = Some(value.clone()),
             ("title", Lit::Str(value)) if title.is_none() => title = Some(value.value()),
-            ("default_display", Lit::Bool(value)) if default_display.is_none() => {
-                default_display = Some(value.value)
-            }
+            ("default_display", Lit::Bool(value)) if default_display.is_none() => default_display = Some(value.value),
             _ => return Err(syn::Error::new_spanned(arg, USAGE)),
         }
     }
@@ -181,10 +171,7 @@ pub(crate) fn overlay_declaration(
     };
     let value = id.value();
     if let Some(error) = id_error(&value, "overlay id") {
-        return Err(syn::Error::new_spanned(
-            id,
-            format!("{LABEL} on `{name}`: {error}"),
-        ));
+        return Err(syn::Error::new_spanned(id, format!("{LABEL} on `{name}`: {error}")));
     }
     let title = title
         .filter(|title| !title.trim().is_empty())
@@ -226,8 +213,7 @@ pub(crate) fn settings_declaration(
     let mut args = args.into_iter();
     let path = match args.next() {
         Some(Expr::Lit(ExprLit {
-            lit: Lit::Str(path),
-            ..
+            lit: Lit::Str(path), ..
         })) => path,
         Some(other) => return Err(syn::Error::new_spanned(other, USAGE)),
         None => return Err(syn::Error::new_spanned(call_site, USAGE)),
@@ -236,9 +222,7 @@ pub(crate) fn settings_declaration(
     let mut keywords = None;
     for arg in args {
         match named_argument(&arg) {
-            Some((key, Lit::Str(value))) if key == "scope" && scope.is_none() => {
-                scope = Some(value.clone())
-            }
+            Some((key, Lit::Str(value))) if key == "scope" && scope.is_none() => scope = Some(value.clone()),
             None if keywords.is_none() => match keyword_array(&arg) {
                 Some(values) => keywords = Some(values),
                 None => return Err(syn::Error::new_spanned(&arg, USAGE)),
@@ -248,10 +232,7 @@ pub(crate) fn settings_declaration(
     }
     let value = path.value();
     if let Some(error) = settings_path_error(&value) {
-        return Err(syn::Error::new_spanned(
-            path,
-            format!("{LABEL} on `{name}`: {error}"),
-        ));
+        return Err(syn::Error::new_spanned(path, format!("{LABEL} on `{name}`: {error}")));
     }
     let scope = match scope {
         Some(scope) if !matches!(scope.value().as_str(), "project" | "user") => {
@@ -264,10 +245,7 @@ pub(crate) fn settings_declaration(
         None => "project".to_owned(),
     };
     let keywords = keywords.unwrap_or_default();
-    if let Some(blank) = keywords
-        .iter()
-        .find(|keyword| keyword.value().trim().is_empty())
-    {
+    if let Some(blank) = keywords.iter().find(|keyword| keyword.value().trim().is_empty()) {
         return Err(syn::Error::new_spanned(
             blank,
             format!("{LABEL} on `{name}`: a keyword must not be empty"),
@@ -349,8 +327,7 @@ fn keyword_array(arg: &Expr) -> Option<Vec<LitStr>> {
         .iter()
         .map(|elem| match elem {
             Expr::Lit(ExprLit {
-                lit: Lit::Str(keyword),
-                ..
+                lit: Lit::Str(keyword), ..
             }) => Some(keyword.clone()),
             _ => None,
         })
@@ -369,9 +346,7 @@ fn settings_path_error(path: &str) -> Option<String> {
         ));
     }
     if path.split('/').any(|segment| segment.trim().is_empty()) {
-        return Some(format!(
-            "settings path '{path}' must not contain empty segments"
-        ));
+        return Some(format!("settings path '{path}' must not contain empty segments"));
     }
     None
 }
@@ -382,9 +357,7 @@ fn id_error(id: &str, label: &str) -> Option<String> {
         return Some(format!("the {label} must not be empty"));
     }
     if id.trim() != id {
-        return Some(format!(
-            "{label} '{id}' must not have leading or trailing whitespace"
-        ));
+        return Some(format!("{label} '{id}' must not have leading or trailing whitespace"));
     }
     None
 }

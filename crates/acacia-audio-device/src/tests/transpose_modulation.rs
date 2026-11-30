@@ -4,8 +4,8 @@ use acacia_audio_mixer::state::options::PlayOptions;
 use super::*;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource,
+    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::Modulator,
+    voice::modulation::ModulatorSource,
 };
 
 fn constant(value: f32) -> ModulatorSource {
@@ -38,34 +38,24 @@ fn transpose_modulation_combines_in_slot_order_after_automation_and_restores_bas
     let curve = f.schedule(&[point(0, 6.0)]).unwrap();
     for (slot, modulator) in [
         Modulator::transposition(12.0, constant(0.5)),
-        Modulator::transposition(1.0, constant(-1.0))
-            .with_combination(ModulationCombination::Multiply),
+        Modulator::transposition(1.0, constant(-1.0)).with_combination(ModulationCombination::Multiply),
     ]
     .into_iter()
     .enumerate()
     {
-        f.audio
-            .set_modulator(f.voice, slot, Some(modulator))
-            .unwrap();
+        f.audio.set_modulator(f.voice, slot, Some(modulator)).unwrap();
     }
     assert_frequency(&mut f, 187.5);
     f.audio
         .set_modulator(
             f.voice,
             2,
-            Some(
-                Modulator::transposition(12.0, constant(1.0))
-                    .with_combination(ModulationCombination::Replace),
-            ),
+            Some(Modulator::transposition(12.0, constant(1.0)).with_combination(ModulationCombination::Replace)),
         )
         .unwrap();
     assert_frequency(&mut f, 750.0);
     f.audio
-        .set_modulator(
-            f.voice,
-            3,
-            Some(Modulator::transposition(f32::MAX, constant(16.0))),
-        )
+        .set_modulator(f.voice, 3, Some(Modulator::transposition(f32::MAX, constant(16.0))))
         .unwrap();
     assert_frequency(&mut f, 1500.0);
     for slot in 0..4 {
@@ -124,9 +114,7 @@ fn transpose_modulation_is_callback_independent_with_playback_rate_and_pcm_strea
             .into_iter()
             .enumerate()
             {
-                f.audio
-                    .set_modulator(f.voice, slot, Some(modulator))
-                    .unwrap();
+                f.audio.set_modulator(f.voice, slot, Some(modulator)).unwrap();
             }
             let mut output = vec![0.0; 34_000];
             f.render(&mut output, chunk);
@@ -159,9 +147,7 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
             if apply_preset {
                 f.audio.apply_preset(f.voice, &preset)
             } else {
-                f.audio
-                    .set_modulator(f.voice, 0, Some(modulator))
-                    .map(|_| ())
+                f.audio.set_modulator(f.voice, 0, Some(modulator)).map(|_| ())
             }
         };
         assert!(matches!(install(&mut f), Err(AudioError::CommandQueueFull)));
@@ -185,9 +171,7 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
         );
         assert!(f.audio.time_stretch_lookahead_frames(f.voice).unwrap() > 0);
         assert_frequency(&mut f, 750.0);
-        f.audio
-            .apply_preset(f.voice, &AudioPreset::default())
-            .unwrap();
+        f.audio.apply_preset(f.voice, &AudioPreset::default()).unwrap();
         assert_frequency(&mut f, 375.0);
     }
     let mut f = Fixture::with_preset(8, 0, 24_000, Some(preset.clone()));
@@ -217,11 +201,7 @@ fn transpose_modulation_and_presets_prepare_atomically_and_reject_generators() {
     for amount in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         assert!(
             f.audio
-                .set_modulator(
-                    f.voice,
-                    0,
-                    Some(Modulator::transposition(amount, constant(1.0)))
-                )
+                .set_modulator(f.voice, 0, Some(Modulator::transposition(amount, constant(1.0))))
                 .is_err()
         );
         assert_eq!(f.commands.len(), queued);
@@ -294,11 +274,7 @@ fn transpose_modulation_advances_through_stream_starvation_and_tape_stop() {
                         ModulatorSource::Lfo {
                             waveform: LfoWaveform::Saw,
                             frequency_hz: RATE as f32 / 16_384.0,
-                            phase: if wait || (streaming && !primed) {
-                                0.0
-                            } else {
-                                0.25
-                            },
+                            phase: if wait || (streaming && !primed) { 0.0 } else { 0.25 },
                             min: -1.0,
                             max: 1.0,
                         },
@@ -312,10 +288,7 @@ fn transpose_modulation_advances_through_stream_starvation_and_tape_stop() {
                 let mut silence = vec![0.0; 4_096];
                 f.render(&mut silence, 127);
                 assert!(silence.iter().all(|x| *x == 0.0));
-                assert_eq!(
-                    f.audio.voice_monitor(f.voice).unwrap().position_seconds(),
-                    0.0
-                );
+                assert_eq!(f.audio.voice_monitor(f.voice).unwrap().position_seconds(), 0.0);
                 if !streaming {
                     f.audio.set_tape_speed(f.voice, 1.0, Fade::NONE).unwrap();
                 }

@@ -6,16 +6,9 @@ const PROFILE: &str = "550e8400-e29b-41d4-a716-446655440060";
 fn subsurface_keeps_its_profile_asset_dependency() {
     let source = format!("diffusion_profile = \"{PROFILE}\"\nsubsurface_mask = 0.75");
     let mut ctx = LoadContext::new(AssetId::new());
-    let material = PbrMaterialLoader
-        .load(&bake(source.as_bytes()), &mut ctx)
-        .unwrap();
+    let material = PbrMaterialLoader.load(&bake(source.as_bytes()), &mut ctx).unwrap();
     assert_eq!(ctx.dependencies, vec![PROFILE.parse::<AssetId>().unwrap()]);
-    assert!(
-        material
-            .pass_info()
-            .passes
-            .contains(MaterialPassMask::GBUFFER)
-    );
+    assert!(material.pass_info().passes.contains(MaterialPassMask::GBUFFER));
 }
 
 #[test]
@@ -48,16 +41,9 @@ subsurface_thickness = 0.25
 "#
         );
         let mut ctx = LoadContext::new(AssetId::new());
-        let material = PbrMaterialLoader
-            .load(&bake(source.as_bytes()), &mut ctx)
-            .unwrap();
+        let material = PbrMaterialLoader.load(&bake(source.as_bytes()), &mut ctx).unwrap();
         assert!(!material.has_transmission());
-        assert!(
-            material
-                .pass_info()
-                .passes
-                .contains(MaterialPassMask::GBUFFER)
-        );
+        assert!(material.pass_info().passes.contains(MaterialPassMask::GBUFFER));
         assert_eq!(material.subsurface_mask, 0.5);
         assert_eq!(material.subsurface_thickness, 0.25);
         assert_eq!(ctx.dependencies.len(), 2);
@@ -71,9 +57,7 @@ clearcoat_normal_texture = "550e8400-e29b-41d4-a716-446655440063"
 "#
     );
     let mut ctx = LoadContext::new(AssetId::new());
-    let material = PbrMaterialLoader
-        .load(&bake(source.as_bytes()), &mut ctx)
-        .unwrap();
+    let material = PbrMaterialLoader.load(&bake(source.as_bytes()), &mut ctx).unwrap();
     assert_eq!(material.shading_model, crate::ShadingModel::Eye);
     assert!(material.clearcoat_texture.is_some() && material.clearcoat_normal_texture.is_some());
     assert_eq!(ctx.dependencies.len(), 3);
@@ -85,18 +69,12 @@ fn subsurface_controls_reject_invalid_ranges_and_keep_exact_endpoints() {
         for value in [-0.1, 1.1] {
             let source = format!("{field} = {value}");
             let mut ctx = LoadContext::new(AssetId::new());
-            assert!(
-                PbrMaterialLoader
-                    .load(&bake(source.as_bytes()), &mut ctx)
-                    .is_err()
-            );
+            assert!(PbrMaterialLoader.load(&bake(source.as_bytes()), &mut ctx).is_err());
         }
         for value in [0.0, 1.0] {
             let source = format!("{field} = {value}");
             let mut ctx = LoadContext::new(AssetId::new());
-            PbrMaterialLoader
-                .load(&bake(source.as_bytes()), &mut ctx)
-                .unwrap();
+            PbrMaterialLoader.load(&bake(source.as_bytes()), &mut ctx).unwrap();
         }
     }
 }

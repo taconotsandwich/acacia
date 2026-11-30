@@ -6,14 +6,10 @@ use std::{env, path::Path, process::ExitCode};
 mod engine_packages;
 mod managed_contract;
 #[cfg(test)]
-use self::engine_packages::{
-    EditorBuildPlanFormat, EditorBuildPlanOptions, EnginePackageSyncOptions,
-};
+use self::engine_packages::{EditorBuildPlanFormat, EditorBuildPlanOptions, EnginePackageSyncOptions};
 use self::engine_packages::{editor_build_plan, engine_package_report, engine_package_sync};
 #[cfg(test)]
-use acacia_engine_packages::{
-    BundleArtifact, editor_build_profile_root, editor_cargo_features_for_packages,
-};
+use acacia_engine_packages::{BundleArtifact, editor_build_profile_root, editor_cargo_features_for_packages};
 
 fn main() -> ExitCode {
     acacia_dev_support::drop_cargo_run_environment();
@@ -26,10 +22,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
     {
         let identity = acacia_engine_identity::capture::from_source(Path::new(root))?;
         acacia_engine_identity::capture::write(Path::new(destination), &identity)?;
-        println!(
-            "{}",
-            serde_json::to_string(&identity).map_err(|e| e.to_string())?
-        );
+        println!("{}", serde_json::to_string(&identity).map_err(|e| e.to_string())?);
         return Ok(());
     }
     packages(args)

@@ -100,12 +100,7 @@ impl RenderGraph {
                     .rev()
                     .find(|writer| writer.0 as usize != reader_index && writer.0 < reader.0)
                 {
-                    add_dependency(
-                        &mut adjacency,
-                        &mut in_degree,
-                        writer,
-                        PassId(reader_index as u32),
-                    );
+                    add_dependency(&mut adjacency, &mut in_degree, writer, PassId(reader_index as u32));
                 }
             }
         }
@@ -116,12 +111,9 @@ impl RenderGraph {
         // and a later overwrite cannot enter the same recording batch.
         for resource in &self.resources {
             for (writer_index, &writer) in resource.writers.iter().enumerate() {
-                let previous_writer = writer_index
-                    .checked_sub(1)
-                    .map(|index| resource.writers[index]);
+                let previous_writer = writer_index.checked_sub(1).map(|index| resource.writers[index]);
                 for &reader in &resource.readers {
-                    let follows_previous =
-                        previous_writer.is_none_or(|previous| reader.0 > previous.0);
+                    let follows_previous = previous_writer.is_none_or(|previous| reader.0 > previous.0);
                     if follows_previous && reader.0 < writer.0 {
                         add_dependency(&mut adjacency, &mut in_degree, reader, writer);
                     }
@@ -136,12 +128,7 @@ impl RenderGraph {
             }
             let effect = PassId(index as u32);
             for before in 0..index {
-                add_dependency(
-                    &mut adjacency,
-                    &mut in_degree,
-                    PassId(before as u32),
-                    effect,
-                );
+                add_dependency(&mut adjacency, &mut in_degree, PassId(before as u32), effect);
             }
             for after in (index + 1)..pass_count {
                 add_dependency(&mut adjacency, &mut in_degree, effect, PassId(after as u32));
@@ -165,8 +152,7 @@ impl RenderGraph {
                 if resource.writer.is_none()
                     && !matches!(
                         resource.desc,
-                        VirtualResourceDesc::ImportedTexture { .. }
-                            | VirtualResourceDesc::ImportedBuffer { .. }
+                        VirtualResourceDesc::ImportedTexture { .. } | VirtualResourceDesc::ImportedBuffer { .. }
                     )
                 {
                     return Err(RenderGraphError::ResourceNotWritten(resource.name.clone()));
@@ -177,17 +163,12 @@ impl RenderGraph {
         // Step 3.6: A registered pass that
         // would be eliminated must have a non-output resource write that no
         // pass reads -- surface the dangling resource by name.
-        if let Some(orphan) =
-            output.and_then(|output| find_orphan_writer(self, &live_passes, output))
-        {
+        if let Some(orphan) = output.and_then(|output| find_orphan_writer(self, &live_passes, output)) {
             return Err(orphan);
         }
 
         // Step 4: Filter topo order to live passes only
-        let pass_order: Vec<PassId> = topo_order
-            .into_iter()
-            .filter(|id| live_passes.contains(id))
-            .collect();
+        let pass_order: Vec<PassId> = topo_order.into_iter().filter(|id| live_passes.contains(id)).collect();
 
         // Step 4.5: Keep the live dependency graph instead of reducing it to
         // barrier-separated levels. The executor can start each pass as soon
@@ -266,10 +247,7 @@ impl RenderGraph {
                             2u8.hash(&mut hasher);
                             scale.to_bits().hash(&mut hasher);
                         }
-                        crate::resource::ResourceSizing::Matching {
-                            resource: id,
-                            scale,
-                        } => {
+                        crate::resource::ResourceSizing::Matching { resource: id, scale } => {
                             3u8.hash(&mut hasher);
                             id.hash(&mut hasher);
                             scale.to_bits().hash(&mut hasher);
@@ -296,12 +274,7 @@ impl RenderGraph {
     }
 }
 
-fn add_dependency(
-    adjacency: &mut [Vec<usize>],
-    in_degree: &mut [u32],
-    before: PassId,
-    after: PassId,
-) {
+fn add_dependency(adjacency: &mut [Vec<usize>], in_degree: &mut [u32], before: PassId, after: PassId) {
     let before = before.0 as usize;
     let after = after.0 as usize;
     if before == after || adjacency[before].contains(&after) {
@@ -536,12 +509,7 @@ fn compute_resource_lifetimes(
         // after the scene-color snapshot sampled it), so `last_use` is the
         // max across writers AND readers. Releasing at the last read would
         // free the resource out from under its remaining writers.
-        let writer_indices = || {
-            resource
-                .writers
-                .iter()
-                .filter_map(|pid| pass_index[pid.0 as usize])
-        };
+        let writer_indices = || resource.writers.iter().filter_map(|pid| pass_index[pid.0 as usize]);
         let first_writer_idx = writer_indices().min();
         let last_writer_idx = writer_indices().max();
 
@@ -556,9 +524,7 @@ fn compute_resource_lifetimes(
             (Some(first), reader_idx) => {
                 // Written (and possibly read; a write-only resource such as
                 // the graph output lives through its last writer).
-                let last = last_writer_idx
-                    .unwrap_or(first)
-                    .max(reader_idx.unwrap_or(first));
+                let last = last_writer_idx.unwrap_or(first).max(reader_idx.unwrap_or(first));
                 lifetimes.insert(
                     res_id,
                     ResourceLifetime {

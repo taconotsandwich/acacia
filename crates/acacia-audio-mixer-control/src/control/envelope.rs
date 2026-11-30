@@ -4,14 +4,9 @@ use acacia_audio_analysis::{EnvelopeAnalyzer, EnvelopeOptions, EnvelopeSnapshot}
 const SLOT: usize = 4 + acacia_audio_pcm::MAX_SUBSCRIPTIONS;
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn start_envelope(
-        &mut self,
-        bus: BusId,
-        options: &EnvelopeOptions,
-    ) -> Result<(), AudioError> {
+    pub fn start_envelope(&mut self, bus: BusId, options: &EnvelopeOptions) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        let analyzer =
-            EnvelopeAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
+        let analyzer = EnvelopeAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
         self.sender.send(AudioCommand::SetBusAnalyzer {
             bus,

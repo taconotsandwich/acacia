@@ -34,10 +34,7 @@ impl InputResource {
             .begin_frame();
         for (path, value) in [
             ("Mouse/Position", position),
-            (
-                "Mouse/Delta",
-                [position[0] - previous[0], position[1] - previous[1]],
-            ),
+            ("Mouse/Delta", [position[0] - previous[0], position[1] - previous[1]]),
         ] {
             let control = ControlId(self.interner.intern(path));
             self.physical.process(
@@ -57,27 +54,20 @@ impl InputResource {
         for (id, layout) in [(VIRTUAL_KEYBOARD, "Keyboard"), (VIRTUAL_MOUSE, "Mouse")] {
             if self.physical.register_virtual(id, layout) {
                 #[cfg(feature = "action-maps")]
-                self.physical.set_usages(
-                    id,
-                    crate::devices::usage_controls(&self.layouts, layout, |_| None),
-                );
+                self.physical
+                    .set_usages(id, crate::devices::usage_controls(&self.layouts, layout, |_| None));
             }
         }
     }
 
     fn drive_buttons<S: AsRef<str>>(&mut self, device: DeviceId, layout: &str, buttons: &[S]) {
         self.scratch.drive_desired_control_ids.clear();
-        self.scratch
-            .drive_desired_control_ids
-            .extend(buttons.iter().map(|button| {
-                ControlId(
-                    self.interner
-                        .intern(&format!("{layout}/{}", button.as_ref())),
-                )
-            }));
-        self.scratch
-            .drive_desired_control_ids
-            .sort_by_key(|id| id.0);
+        self.scratch.drive_desired_control_ids.extend(
+            buttons
+                .iter()
+                .map(|button| ControlId(self.interner.intern(&format!("{layout}/{}", button.as_ref())))),
+        );
+        self.scratch.drive_desired_control_ids.sort_by_key(|id| id.0);
         self.scratch.drive_desired_control_ids.dedup();
         self.scratch.drive_release_control_ids.clear();
         self.scratch.drive_release_control_ids.extend(

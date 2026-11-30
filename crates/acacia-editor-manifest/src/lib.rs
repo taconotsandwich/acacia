@@ -28,9 +28,7 @@ pub use settings::{ProjectSettingsMetadata, project_settings_metadata};
 use acacia_animation2d::AnimationPlugin2D;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use acacia_animation3d::AnimationRuntimePlugin;
-use acacia_api_desc::{
-    ComponentDescriptor, DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType,
-};
+use acacia_api_desc::{ComponentDescriptor, DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType};
 use acacia_api_manifest::DescriptorManifest;
 use acacia_app::{App, MinimalPlugins};
 #[cfg(feature = "editor-package-acacia-audio")]
@@ -188,14 +186,9 @@ pub fn build_builtin_manifest_for_packages(
     Ok(manifest)
 }
 
-pub fn build_project_component_manifest(
-    project_root: &std::path::Path,
-) -> Result<DescriptorManifest, String> {
-    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
-        .map_err(|error| error.to_string())?;
-    let packages = manifest
-        .resolve_engine_packages()
-        .map_err(|error| error.to_string())?;
+pub fn build_project_component_manifest(project_root: &std::path::Path) -> Result<DescriptorManifest, String> {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project_root).map_err(|error| error.to_string())?;
+    let packages = manifest.resolve_engine_packages().map_err(|error| error.to_string())?;
     build_builtin_manifest_for_packages(&packages).map_err(|error| error.to_string())
 }
 
@@ -204,9 +197,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "LocalTransform2D" | "GlobalTransform2D" => "acacia-rendering2d",
         "LocalTransform3D" | "GlobalTransform3D" => "acacia-rendering3d",
 
-        "Camera2D" | "SpriteRenderer" | "YSort" | "IsometricSort" | "ParallaxLayer" => {
-            "acacia-rendering2d"
-        }
+        "Camera2D" | "SpriteRenderer" | "YSort" | "IsometricSort" | "ParallaxLayer" => "acacia-rendering2d",
         "Animator2D" => "acacia-animation2d",
 
         "Camera3D"
@@ -226,13 +217,9 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "LodIndex"
         | "LodCrossfade" => "acacia-rendering3d",
 
-        "Rigidbody2D" | "Collider2D" | "ColliderProps2D" | "CharacterController2D" => {
-            "acacia-physics2d"
-        }
+        "Rigidbody2D" | "Collider2D" | "ColliderProps2D" | "CharacterController2D" => "acacia-physics2d",
 
-        "Rigidbody3D" | "Collider3D" | "ColliderProps3D" | "CharacterController3D" | "Joint3D" => {
-            "acacia-physics3d"
-        }
+        "Rigidbody3D" | "Collider3D" | "ColliderProps3D" | "CharacterController3D" | "Joint3D" => "acacia-physics3d",
 
         "AudioSource2D" | "AudioListener2D" => "acacia-audio",
         "AudioSource3D" | "AudioListener3D" => "acacia-audio",
@@ -249,37 +236,25 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "MorphWeights"
         | "TransformAnimationTarget3D" => "acacia-animation3d",
 
-        "Tilemap2D"
-        | "TilemapAnimator"
-        | "TilemapHydrationState"
-        | "TilemapColliderState"
-        | "TilemapColliderChild" => "acacia-tilemap",
-
-        "Tilemap3D" | "Tilemap3DHydrationState" | "ChunkColliderState" | "ChunkColliderChild" => {
-            "acacia-tilemap3d"
+        "Tilemap2D" | "TilemapAnimator" | "TilemapHydrationState" | "TilemapColliderState" | "TilemapColliderChild" => {
+            "acacia-tilemap"
         }
 
-        "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
-            "acacia-lighting2d"
-        }
+        "Tilemap3D" | "Tilemap3DHydrationState" | "ChunkColliderState" | "ChunkColliderChild" => "acacia-tilemap3d",
 
-        "NavMeshSurface3D"
-        | "NavMeshAgent3D"
-        | "NavMeshObstacle3D"
-        | "NavMeshAreaModifier"
-        | "OffMeshLink" => "acacia-navigation3d",
+        "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => "acacia-lighting2d",
+
+        "NavMeshSurface3D" | "NavMeshAgent3D" | "NavMeshObstacle3D" | "NavMeshAreaModifier" | "OffMeshLink" => {
+            "acacia-navigation3d"
+        }
         "NavMeshSurface2D" | "NavMeshAgent2D" | "NavMeshObstacle2D" => "acacia-navigation2d",
 
         "Terrain2D" | "ShapeMeshCache" => "acacia-terrain2d",
-        "Terrain3D"
-        | "TerrainTile"
-        | "TerrainCollider"
-        | "TerrainGpuStorage"
-        | "TerrainStreamingSource" => "acacia-terrain3d",
-        "Cloth" | "ClothMeshOutput" => "acacia-cloth",
-        "Atmosphere" | "SkyCubemap" | "VolumetricClouds" | "VolumetricFog" => {
-            "acacia-environment3d"
+        "Terrain3D" | "TerrainTile" | "TerrainCollider" | "TerrainGpuStorage" | "TerrainStreamingSource" => {
+            "acacia-terrain3d"
         }
+        "Cloth" | "ClothMeshOutput" => "acacia-cloth",
+        "Atmosphere" | "SkyCubemap" | "VolumetricClouds" | "VolumetricFog" => "acacia-environment3d",
 
         "CpuParticleSystem3D" | "GpuParticleSystem3D" => "acacia-particles3d",
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",
@@ -313,11 +288,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 /// asset's id (`r.sprite.id()`), not a named sub-asset, so it correctly lists
 /// sprite assets even though the inspector renders the resolved sprite's name.
 const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
-    (
-        "Animator2D",
-        "Clip",
-        "acacia.animation2d.spriteanimationclip",
-    ),
+    ("Animator2D", "Clip", "acacia.animation2d.spriteanimationclip"),
     ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
     ("Terrain2D", "Profile", "acacia.terrain.shapeprofile"),
     ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),
@@ -369,9 +340,7 @@ fn seed_fields(fields: &mut [FieldDescriptor], table: &acacia_binary::Table) {
         let Some(value) = table.get(&field.name) else {
             continue;
         };
-        if let acacia_api_desc::FieldType::Table {
-            fields: nested_fields,
-        } = &mut field.ty
+        if let acacia_api_desc::FieldType::Table { fields: nested_fields } = &mut field.ty
             && let acacia_binary::Value::Table(nested) = value
         {
             seed_fields(nested_fields, nested);
@@ -395,9 +364,7 @@ fn value_to_json(value: &acacia_binary::Value) -> serde_json::Value {
         acacia_binary::Value::String(value) | acacia_binary::Value::Datetime(value) => {
             serde_json::Value::String(value.clone())
         }
-        acacia_binary::Value::Array(values) => {
-            serde_json::Value::Array(values.iter().map(value_to_json).collect())
-        }
+        acacia_binary::Value::Array(values) => serde_json::Value::Array(values.iter().map(value_to_json).collect()),
         acacia_binary::Value::Table(values) => serde_json::Value::Object(
             values
                 .iter()

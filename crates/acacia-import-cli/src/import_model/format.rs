@@ -3,9 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{
-    ModelDependency, StagedDependencyKind, source_relative_path, validate_model_reference,
-};
+use super::{ModelDependency, StagedDependencyKind, source_relative_path, validate_model_reference};
 use crate::error::ImportCliError as CliError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,21 +27,16 @@ impl ModelFormat {
     }
 
     pub(super) fn dependencies(self, source: &Path) -> Result<Vec<ModelDependency>, CliError> {
-        let source_dir = source.parent().ok_or_else(|| {
-            CliError::Other(format!(
-                "model source has no parent directory: {}",
-                source.display()
-            ))
-        })?;
+        let source_dir = source
+            .parent()
+            .ok_or_else(|| CliError::Other(format!("model source has no parent directory: {}", source.display())))?;
         let discovered: Vec<(String, PathBuf, bool)> = match self {
             #[cfg(feature = "acacia-import-fbx")]
             Self::Fbx => discovered(acacia_fbx::fbx_model_dependencies(source, source_dir)),
             #[cfg(feature = "acacia-import-obj")]
             Self::Obj => discovered(acacia_obj::obj_model_dependencies(source, source_dir)),
             #[cfg(feature = "acacia-import-gltf")]
-            Self::Gltf | Self::Glb => {
-                discovered(acacia_gltf::gltf_model_dependencies(source, source_dir))
-            }
+            Self::Gltf | Self::Glb => discovered(acacia_gltf::gltf_model_dependencies(source, source_dir)),
             #[cfg(not(feature = "acacia-import-fbx"))]
             Self::Fbx => Err(uncompiled_format(source, "acacia-import-fbx")),
             #[cfg(not(feature = "acacia-import-obj"))]
@@ -77,10 +70,7 @@ impl ModelFormat {
     feature = "acacia-import-obj"
 ))]
 fn discovered(
-    found: Result<
-        Vec<acacia_model_import::ModelSourceDependency>,
-        acacia_asset::AssetRegistryError,
-    >,
+    found: Result<Vec<acacia_model_import::ModelSourceDependency>, acacia_asset::AssetRegistryError>,
 ) -> Result<Vec<(String, PathBuf, bool)>, CliError> {
     Ok(found?
         .into_iter()

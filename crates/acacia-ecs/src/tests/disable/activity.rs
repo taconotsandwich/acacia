@@ -39,21 +39,13 @@ fn toggling_a_root_reports_the_whole_subtree() {
     world.set_active(root, false);
     assert_eq!(
         activity_changes(&world, &mut reader),
-        vec![
-            change(root, false),
-            change(child, false),
-            change(grandchild, false)
-        ]
+        vec![change(root, false), change(child, false), change(grandchild, false)]
     );
 
     world.set_active(root, true);
     assert_eq!(
         activity_changes(&world, &mut reader),
-        vec![
-            change(root, true),
-            change(child, true),
-            change(grandchild, true)
-        ]
+        vec![change(root, true), change(child, true), change(grandchild, true)]
     );
     assert!(activity_changes(&world, &mut reader).is_empty());
 }
@@ -67,10 +59,7 @@ fn toggling_within_one_window_reports_the_latest_state() {
     world.set_active(entity, false);
     world.set_active(entity, true);
 
-    assert_eq!(
-        activity_changes(&world, &mut reader),
-        vec![change(entity, true)]
-    );
+    assert_eq!(activity_changes(&world, &mut reader), vec![change(entity, true)]);
 }
 
 #[test]
@@ -103,10 +92,7 @@ fn enabling_a_parent_skips_a_self_disabled_child() {
 
     world.set_active(root, true);
 
-    assert_eq!(
-        activity_changes(&world, &mut reader),
-        vec![change(root, true)]
-    );
+    assert_eq!(activity_changes(&world, &mut reader), vec![change(root, true)]);
     assert_eq!(active_entities(&world), vec![root]);
 }
 
@@ -121,17 +107,11 @@ fn parenting_under_an_inactive_parent_deactivates_before_the_next_query() {
     world.set_parent(child, root);
 
     assert!(active_entities(&world).is_empty());
-    assert_eq!(
-        activity_changes(&world, &mut reader),
-        vec![change(child, false)]
-    );
+    assert_eq!(activity_changes(&world, &mut reader), vec![change(child, false)]);
 
     world.remove_parent(child);
     assert_eq!(active_entities(&world), vec![child]);
-    assert_eq!(
-        activity_changes(&world, &mut reader),
-        vec![change(child, true)]
-    );
+    assert_eq!(activity_changes(&world, &mut reader), vec![change(child, true)]);
 }
 
 #[test]
@@ -144,14 +124,7 @@ fn archetype_moves_carry_inherited_activity_and_stamps() {
     let mut reader = ChangeReader::from_cursor(world.change_cursor());
     world.set_active(root, false);
 
-    world.add_component(
-        child,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
+    world.add_component(child, Position { x: 1.0, y: 2.0, z: 3.0 });
 
     assert!(world.is_disabled_by_parent(child));
     assert_eq!(
@@ -178,10 +151,7 @@ fn despawns_are_reported_until_the_frame_after_next() {
 
     world.swap_events();
     let read = world.change_read(&late_reader);
-    assert_eq!(
-        world.iter_activity_changes(read).collect::<Vec<_>>(),
-        vec![despawned]
-    );
+    assert_eq!(world.iter_activity_changes(read).collect::<Vec<_>>(), vec![despawned]);
 
     world.swap_events();
     assert!(activity_changes(&world, &mut late_reader).is_empty());

@@ -4,11 +4,7 @@ use half::f16;
 
 fn volume(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolumeData) {
     let volume = ProbeVolume {
-        size: Vec3::new(
-            (counts[0] - 1) as f32,
-            (counts[1] - 1) as f32,
-            (counts[2] - 1) as f32,
-        ),
+        size: Vec3::new((counts[0] - 1) as f32, (counts[1] - 1) as f32, (counts[2] - 1) as f32),
         spacing: 1.0,
         priority,
         ..Default::default()
@@ -25,17 +21,10 @@ fn volume(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolume
             }
         })
         .collect();
-    (
-        volume,
-        ProbeVolumeData::from_samples(counts, &samples).unwrap(),
-    )
+    (volume, ProbeVolumeData::from_samples(counts, &samples).unwrap())
 }
 
-fn entry<'a>(
-    position: Vec3,
-    rotation: Quat,
-    pair: &'a (ProbeVolume, ProbeVolumeData),
-) -> ProbeVolumeAtlasEntry<'a> {
+fn entry<'a>(position: Vec3, rotation: Quat, pair: &'a (ProbeVolume, ProbeVolumeData)) -> ProbeVolumeAtlasEntry<'a> {
     ProbeVolumeAtlasEntry {
         position,
         rotation,
@@ -124,11 +113,7 @@ fn atlas_rejects_too_many_invalid_or_mismatched_volumes() {
         Err(ProbeVolumeAtlasError::InvalidVolume(0))
     );
     assert_eq!(
-        ProbeVolumeAtlas::pack(&[entry(
-            Vec3::ZERO,
-            Quat::from_xyzw(0.0, 0.0, 0.0, 0.0),
-            &pair
-        )]),
+        ProbeVolumeAtlas::pack(&[entry(Vec3::ZERO, Quat::from_xyzw(0.0, 0.0, 0.0, 0.0), &pair)]),
         Err(ProbeVolumeAtlasError::InvalidVolume(0))
     );
 }
@@ -142,10 +127,7 @@ fn atlas_rejects_nonfinite_half_data_and_preserves_finite_asset_bits() {
     let pair = (volume.clone(), finite.clone());
     let atlas = ProbeVolumeAtlas::pack(&[entry(Vec3::ZERO, Quat::IDENTITY, &pair)]).unwrap();
     assert_eq!(atlas.rgba16_float(), finite.rgba16_float());
-    assert_eq!(
-        ProbeVolumeData::decode(&finite.encode().unwrap()).unwrap(),
-        finite
-    );
+    assert_eq!(ProbeVolumeData::decode(&finite.encode().unwrap()).unwrap(), finite);
     for bits in [0x7c00, 0xfc00, 0x7e00] {
         channels[0] = bits;
         let bad = (
@@ -180,11 +162,7 @@ fn maximum_logical_atlas_including_metadata_fits_and_checks_actual_byte_limits()
             size: Vec3::splat(63.0),
             ..Default::default()
         },
-        ProbeVolumeData::new(
-            counts,
-            vec![0; 64usize.pow(3) * PROBE_VOLUME_TEXELS_PER_PROBE * 4],
-        )
-        .unwrap(),
+        ProbeVolumeData::new(counts, vec![0; 64usize.pow(3) * PROBE_VOLUME_TEXELS_PER_PROBE * 4]).unwrap(),
     );
     let entries = vec![entry(Vec3::ZERO, Quat::IDENTITY, &pair); MAX_PROBE_VOLUMES];
     let atlas = ProbeVolumeAtlas::pack(&entries).unwrap();

@@ -64,9 +64,7 @@ impl fmt::Display for UiCompileError {
 pub enum UiCompileErrorKind {
     #[error("cannot compose UI source: {reason}")]
     InvalidSourceImport { reason: String },
-    #[error(
-        "virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan"
-    )]
+    #[error("virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan")]
     InvalidListLayout,
     #[error("invalid table: {reason}")]
     InvalidTable { reason: String },
@@ -102,10 +100,7 @@ pub enum UiCompileErrorKind {
     #[error("<{tag}> has nothing for {attribute} to drive")]
     UnbindableTarget { attribute: String, tag: String },
     #[error("{attribute} needs an element with selection-mode=\"{mode}\"")]
-    SelectionModeRequired {
-        attribute: String,
-        mode: &'static str,
-    },
+    SelectionModeRequired { attribute: String, mode: &'static str },
     #[error("the binding '{name}' carries {carries}: it cannot also be bound to {bound}")]
     ConflictingBindingKind {
         name: String,
@@ -157,10 +152,7 @@ pub enum UiCompileErrorKind {
         value: String,
     },
     #[error("{} is declared twice by the component '{component}'", slot(.name))]
-    DuplicateSlot {
-        component: String,
-        name: Option<String>,
-    },
+    DuplicateSlot { component: String, name: Option<String> },
     #[error("<ui-slot> is only read inside a <ui-component>")]
     SlotOutsideComponent,
     #[error("<ui-fill> is only read directly inside a <ui-use>")]
@@ -168,10 +160,7 @@ pub enum UiCompileErrorKind {
     #[error("{} is filled twice", slot(.name))]
     DuplicateFill { name: Option<String> },
     #[error("the component '{component}' declares no {}", slot(.name))]
-    UnknownSlot {
-        component: String,
-        name: Option<String>,
-    },
+    UnknownSlot { component: String, name: Option<String> },
     #[error("the item template '{name}' is declared twice")]
     DuplicateItemTemplate { name: String },
     #[error("the item template '{name}' holds no element: a record is projected as one")]
@@ -277,9 +266,9 @@ impl UiCompileErrorKind {
             | Self::UnknownItemReference { value, .. }
             | Self::InvalidItemField { value, .. }
             | Self::UnreadableItemSource { value, .. } => Some(value),
-            Self::DuplicateSlot { name, .. }
-            | Self::DuplicateFill { name }
-            | Self::UnknownSlot { name, .. } => name.as_deref(),
+            Self::DuplicateSlot { name, .. } | Self::DuplicateFill { name } | Self::UnknownSlot { name, .. } => {
+                name.as_deref()
+            }
             _ => None,
         }
     }

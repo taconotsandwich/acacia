@@ -36,11 +36,5 @@ pub(crate) fn begin(name: &str) -> Option<tracy_client::Span> {
         return None;
     }
     let location = std::panic::Location::caller();
-    Some(tracy_client::Client::start().span_alloc(
-        Some(name),
-        "",
-        location.file(),
-        location.line(),
-        0,
-    ))
+    Some(tracy_client::Client::start().span_alloc(Some(name), "", location.file(), location.line(), 0))
 }

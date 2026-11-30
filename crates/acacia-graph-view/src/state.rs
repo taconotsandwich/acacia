@@ -30,10 +30,7 @@ pub struct GraphViewRuntimeDiagnostic {
 }
 
 impl GraphViewRuntimeDiagnostic {
-    pub fn new(
-        severity: GraphViewDiagnosticSeverity,
-        message: impl Into<String>,
-    ) -> Result<Self, GraphViewStateError> {
+    pub fn new(severity: GraphViewDiagnosticSeverity, message: impl Into<String>) -> Result<Self, GraphViewStateError> {
         let message = message.into();
         validate_text("diagnostic", &message)?;
         Ok(Self { severity, message })
@@ -84,10 +81,7 @@ impl GraphViewTelemetry {
         Ok(self)
     }
 
-    pub fn with_value_preview(
-        mut self,
-        value_preview: impl Into<String>,
-    ) -> Result<Self, GraphViewStateError> {
+    pub fn with_value_preview(mut self, value_preview: impl Into<String>) -> Result<Self, GraphViewStateError> {
         let value_preview = value_preview.into();
         validate_text("value preview", &value_preview)?;
         self.value_preview = Some(value_preview);
@@ -99,10 +93,7 @@ impl GraphViewTelemetry {
         self
     }
 
-    pub fn with_accent_color(
-        mut self,
-        accent_color: [f32; 4],
-    ) -> Result<Self, GraphViewStateError> {
+    pub fn with_accent_color(mut self, accent_color: [f32; 4]) -> Result<Self, GraphViewStateError> {
         if !accent_color.iter().all(|component| component.is_finite()) {
             return Err(GraphViewStateError::InvalidColor);
         }
@@ -260,12 +251,8 @@ impl GraphViewState {
         self.telemetry.get(&element)
     }
 
-    pub fn telemetry_entries(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (GraphViewElementId, &GraphViewTelemetry)> + '_ {
-        self.telemetry
-            .iter()
-            .map(|(element, telemetry)| (*element, telemetry))
+    pub fn telemetry_entries(&self) -> impl ExactSizeIterator<Item = (GraphViewElementId, &GraphViewTelemetry)> + '_ {
+        self.telemetry.iter().map(|(element, telemetry)| (*element, telemetry))
     }
 
     pub fn set_telemetry(
@@ -303,11 +290,7 @@ pub enum GraphViewStateError {
     #[error("GraphView pan must contain finite values")]
     InvalidPan,
     #[error("GraphView zoom {actual} is outside the finite range {minimum}..={maximum}")]
-    InvalidZoom {
-        actual: f32,
-        minimum: f32,
-        maximum: f32,
-    },
+    InvalidZoom { actual: f32, minimum: f32, maximum: f32 },
     #[error("GraphView telemetry {field} must be finite and in 0..=1, got {actual}")]
     InvalidUnitInterval { field: &'static str, actual: f32 },
     #[error("GraphView telemetry color must contain finite values")]
@@ -320,10 +303,7 @@ pub enum GraphViewStateError {
     },
 }
 
-fn require_element(
-    asset: &GraphView,
-    element: GraphViewElementId,
-) -> Result<(), GraphViewStateError> {
+fn require_element(asset: &GraphView, element: GraphViewElementId) -> Result<(), GraphViewStateError> {
     if asset.contains(element) {
         Ok(())
     } else {
@@ -335,10 +315,7 @@ fn validate_unit_interval(field: &'static str, value: f32) -> Result<(), GraphVi
     if value.is_finite() && (0.0..=1.0).contains(&value) {
         Ok(())
     } else {
-        Err(GraphViewStateError::InvalidUnitInterval {
-            field,
-            actual: value,
-        })
+        Err(GraphViewStateError::InvalidUnitInterval { field, actual: value })
     }
 }
 

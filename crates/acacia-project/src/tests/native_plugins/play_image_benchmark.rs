@@ -20,12 +20,7 @@ fn fixture(destination: &Path) {
         version: 1,
         engine: EngineSource {
             root: PathBuf::from("engine"),
-            identity: acacia_engine_identity::EngineBuildIdentity::new(
-                "0.1.0".into(),
-                "1".repeat(40),
-                false,
-            )
-            .unwrap(),
+            identity: acacia_engine_identity::EngineBuildIdentity::new("0.1.0".into(), "1".repeat(40), false).unwrap(),
         },
         sources: BTreeMap::from([(PathBuf::from("Cargo.toml"), "recorded-source-hash".into())]),
         fixtures,
@@ -50,15 +45,8 @@ fn retained_projects_load_and_copy_without_the_preparation_build_directory() {
                 let manifest: toml::Value =
                     toml::from_str(&fs::read_to_string(project.join(relative)).unwrap()).unwrap();
                 assert_eq!(
-                    manifest["dependencies"]["acacia-script-rs"]["path"]
-                        .as_str()
-                        .unwrap(),
-                    prepared
-                        .engine
-                        .root
-                        .join("crates/acacia-script-rs")
-                        .to_str()
-                        .unwrap()
+                    manifest["dependencies"]["acacia-script-rs"]["path"].as_str().unwrap(),
+                    prepared.engine.root.join("crates/acacia-script-rs").to_str().unwrap()
                 );
             } else {
                 assert_eq!(
@@ -79,13 +67,7 @@ fn retained_projects_load_and_copy_without_the_preparation_build_directory() {
 fn changed_prepared_script_is_rejected_before_a_build() {
     let destination = tempfile::tempdir().unwrap();
     fixture(destination.path());
-    fs::write(
-        destination
-            .path()
-            .join("projects/second/scripts/src/lib.rs"),
-        "changed",
-    )
-    .unwrap();
+    fs::write(destination.path().join("projects/second/scripts/src/lib.rs"), "changed").unwrap();
     assert!(
         Prepared::load(destination.path())
             .err()
@@ -99,13 +81,8 @@ fn manifest_cannot_substitute_a_project_path() {
     let destination = tempfile::tempdir().unwrap();
     fixture(destination.path());
     let mut prepared = Prepared::load(destination.path()).unwrap();
-    let hash = prepared
-        .fixtures
-        .remove(Path::new("first/Cargo.toml"))
-        .unwrap();
-    prepared
-        .fixtures
-        .insert(PathBuf::from("../Cargo.toml"), hash);
+    let hash = prepared.fixtures.remove(Path::new("first/Cargo.toml")).unwrap();
+    prepared.fixtures.insert(PathBuf::from("../Cargo.toml"), hash);
     prepared.engine.root = PathBuf::from("engine");
     fs::write(
         destination.path().join("manifest.json"),
@@ -130,25 +107,14 @@ fn prepared_fixture_relocates_without_its_original_directory() {
     fs::rename(original.path(), &moved).unwrap();
     let relocated = Prepared::load(&moved).unwrap();
     assert_eq!(old.source_digest(), relocated.source_digest());
-    assert_eq!(
-        relocated.engine.root,
-        moved.canonicalize().unwrap().join("engine")
-    );
+    assert_eq!(relocated.engine.root, moved.canonicalize().unwrap().join("engine"));
     let runtime = tempfile::tempdir().unwrap();
     for project in relocated.copy_projects(&moved, runtime.path()) {
         let manifest: toml::Value =
-            toml::from_str(&fs::read_to_string(project.join("scripts/Cargo.toml")).unwrap())
-                .unwrap();
+            toml::from_str(&fs::read_to_string(project.join("scripts/Cargo.toml")).unwrap()).unwrap();
         assert_eq!(
-            manifest["dependencies"]["acacia-script-rs"]["path"]
-                .as_str()
-                .unwrap(),
-            relocated
-                .engine
-                .root
-                .join("crates/acacia-script-rs")
-                .to_str()
-                .unwrap()
+            manifest["dependencies"]["acacia-script-rs"]["path"].as_str().unwrap(),
+            relocated.engine.root.join("crates/acacia-script-rs").to_str().unwrap()
         );
     }
 }

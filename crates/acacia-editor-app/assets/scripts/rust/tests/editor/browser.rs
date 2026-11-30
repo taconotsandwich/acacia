@@ -3,14 +3,8 @@ use super::*;
 #[test]
 fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
     let (mut app, thread, entity) = fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     run_until_idle(&mut app);
     let selected = thread.handle().read().snapshot.selected_node_id.clone();
     let source = {
@@ -31,9 +25,7 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
             "hierarchy-row",
         )
         .unwrap();
-    let color = document
-        .style(document.resolve(row).unwrap())
-        .background_color;
+    let color = document.style(document.resolve(row).unwrap()).background_color;
     let fill = [color.r, color.g, color.b, color.a];
     let selection = 43.0 / 255.0;
     assert!(
@@ -50,19 +42,10 @@ fn filtering_hierarchy_keeps_hidden_selection_and_restores_its_highlight() {
 #[test]
 fn populated_hierarchy_mounts_records_and_selects_nodes_through_pointer_input() {
     let (mut app, thread, entity) = fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     let first = thread.handle().read().snapshot.selected_node_id.clone();
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     assert_ne!(thread.handle().read().snapshot.selected_node_id, first);
     run_until_idle(&mut app);
     let point = {
@@ -77,10 +60,7 @@ fn populated_hierarchy_mounts_records_and_selects_nodes_through_pointer_input() 
             )
             .expect("created nodes must be present in the authored hierarchy");
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, row).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(&mut app, point);
     assert_eq!(thread.handle().read().snapshot.selected_node_id, first);

@@ -13,11 +13,7 @@ use std::sync::{
 #[derive(Default)]
 struct ApplicationCase;
 impl ScriptTest for ApplicationCase {
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         test.observe("completed", true)?;
         Ok(TestStep::Complete)
     }
@@ -48,13 +44,7 @@ fn run(fail: bool) -> (TestResult, usize) {
     if fail {
         app.add_system(acacia_ecs::Phase::Update, || panic!("application failed"));
     }
-    let result = pollster::block_on(run_native(
-        app,
-        &descriptor.id,
-        Default::default(),
-        evidence,
-    ))
-    .unwrap();
+    let result = pollster::block_on(run_native(app, &descriptor.id, Default::default(), evidence)).unwrap();
     (result, calls.load(Ordering::Relaxed))
 }
 
@@ -85,17 +75,10 @@ fn application_failure_shuts_down_and_clears_the_case_before_retry() {
 #[test]
 fn unknown_case_still_shuts_down_and_reports_cleanup_failure() {
     let directory = tempfile::tempdir().unwrap();
-    let evidence = Evidence::new(
-        directory.path().join("artifacts"),
-        directory.path(),
-        "unknown",
-        false,
-    )
-    .unwrap();
+    let evidence = Evidence::new(directory.path().join("artifacts"), directory.path(), "unknown", false).unwrap();
     let mut app = App::new();
     app.add_shutdown_hook("application", |_| Err("cleanup failed".into()));
-    let error =
-        pollster::block_on(run_native(app, "unknown", Default::default(), evidence)).unwrap_err();
+    let error = pollster::block_on(run_native(app, "unknown", Default::default(), evidence)).unwrap_err();
     assert!(error.message.contains("unknown application test"));
     assert!(error.message.contains("cleanup failed"));
 }

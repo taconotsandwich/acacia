@@ -1,8 +1,7 @@
 use crate::{
-    CatalogCompleteness, EvidenceDefinitionId, MutationId, NegativeControl, NegativeControlId,
-    Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence,
-    Requirement, RequirementCriticality, RequirementId, SourceAuthority, SourceDisposition,
-    SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary,
+    CatalogCompleteness, EvidenceDefinitionId, MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass,
+    OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality, RequirementId,
+    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary,
 };
 
 pub fn representative_catalog(spec_revision: impl Into<String>) -> ValidationCatalog {
@@ -28,8 +27,7 @@ pub fn representative_catalog(spec_revision: impl Into<String>) -> ValidationCat
 fn pipeline_order_requirement(spec_revision: &str) -> Requirement {
     Requirement {
         id: requirement_id("build.pipeline.stages-ordered"),
-        statement: "Every build stage begins only after its declared predecessor completes."
-            .to_owned(),
+        statement: "Every build stage begins only after its declared predecessor completes.".to_owned(),
         criticality: RequirementCriticality::Critical,
         sources: vec![candidate_spec_source(
             spec_revision,
@@ -43,8 +41,7 @@ fn pipeline_order_requirement(spec_revision: &str) -> Requirement {
                 independence: OracleIndependence::ImplementationCoupled,
                 strength: OracleStrength::Behavioral,
                 boundary: VerificationBoundary::ImplementationInternal,
-                description: "Observe stage start and completion events from an instrumented fixture build."
-                    .to_owned(),
+                description: "Observe stage start and completion events from an instrumented fixture build.".to_owned(),
             },
             Oracle {
                 id: oracle_id("declared-order-model"),
@@ -88,9 +85,7 @@ fn target_artifact_format_requirement(spec_revision: &str) -> Requirement {
             independence: OracleIndependence::ExternalAuthority,
             strength: OracleStrength::Independent,
             boundary: VerificationBoundary::ExternalAuthority,
-            description:
-                "Inspect the artifact with an independently maintained object-format parser."
-                    .to_owned(),
+            description: "Inspect the artifact with an independently maintained object-format parser.".to_owned(),
         }],
         evidence: vec![required_evidence(
             "build.artifact.target-format",
@@ -110,9 +105,7 @@ fn target_artifact_format_requirement(spec_revision: &str) -> Requirement {
 fn verification_boundary_requirement(spec_revision: &str) -> Requirement {
     Requirement {
         id: requirement_id("testing.phase-gate.boundary-explicit"),
-        statement:
-            "Each qualified phase gate identifies behavior outside deterministic automation."
-                .to_owned(),
+        statement: "Each qualified phase gate identifies behavior outside deterministic automation.".to_owned(),
         criticality: RequirementCriticality::Required,
         sources: vec![candidate_spec_source(
             spec_revision,
@@ -125,9 +118,8 @@ fn verification_boundary_requirement(spec_revision: &str) -> Requirement {
             independence: OracleIndependence::IndependentlyDerived,
             strength: OracleStrength::Behavioral,
             boundary: VerificationBoundary::PublicBehavior,
-            description:
-                "Parse each accepted phase gate and require an explicit verification-boundary section."
-                    .to_owned(),
+            description: "Parse each accepted phase gate and require an explicit verification-boundary section."
+                .to_owned(),
         }],
         evidence: vec![required_evidence(
             "testing.phase-gate.boundary",

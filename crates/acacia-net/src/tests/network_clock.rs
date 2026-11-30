@@ -24,19 +24,13 @@ fn observations_match_peer_nonce_and_session_and_expire() {
     assert!(clock.read(4, peer, now).is_none());
     let received = now + Duration::from_millis(100);
     clock.receive(peer, sample(nonce), received);
-    let time = clock
-        .read(4, peer, received + Duration::from_millis(20))
-        .unwrap();
+    let time = clock.read(4, peer, received + Duration::from_millis(20)).unwrap();
     assert_eq!(time.server_tick, 120);
     assert_eq!(time.server_elapsed, 2.0);
     assert_eq!(time.round_trip_time, 0.1);
     assert!((time.estimated_server_elapsed() - 2.07).abs() < 1e-9);
     assert!(clock.read(5, peer, received).is_none());
-    assert!(
-        clock
-            .read(4, peer, received + Duration::from_secs(6))
-            .is_none()
-    );
+    assert!(clock.read(4, peer, received + Duration::from_secs(6)).is_none());
     clock.synchronize(4, &HashSet::new());
     assert!(clock.read(4, peer, received).is_none());
     clock.synchronize(5, &HashSet::from([peer]));
@@ -60,15 +54,9 @@ fn delayed_and_regressing_samples_do_not_replace_confirmed_time() {
     regression.tick -= 1;
     clock.receive(peer, regression, later);
     assert_eq!(clock.read(1, peer, later).unwrap().server_tick, 120);
-    let third = clock
-        .next_probe(peer, later + Duration::from_secs(1))
-        .unwrap();
+    let third = clock.next_probe(peer, later + Duration::from_secs(1)).unwrap();
     clock.receive(peer, sample(third), later + Duration::from_secs(8));
-    assert!(
-        clock
-            .read(1, peer, later + Duration::from_secs(8))
-            .is_none()
-    );
+    assert!(clock.read(1, peer, later + Duration::from_secs(8)).is_none());
 }
 
 #[test]
@@ -89,8 +77,7 @@ fn clock_wire_rejects_truncation_zero_nonce_and_zero_step() {
         trailing.push(0);
         assert!(decode_ecs_ir_message(&trailing).is_err());
     }
-    let mut bytes =
-        encode_ecs_ir_message(&EcsIrMessage::ClockSample(sample(NonZeroU64::MIN))).unwrap();
+    let mut bytes = encode_ecs_ir_message(&EcsIrMessage::ClockSample(sample(NonZeroU64::MIN))).unwrap();
     bytes[32..40].fill(0);
     assert!(decode_ecs_ir_message(&bytes).is_err());
 }
@@ -119,8 +106,6 @@ fn authority_clock_uses_fixed_simulation_time_and_rejects_invalid_steps() {
         time.fixed_delta_time = invalid;
         assert!(authority_sample(&time, NonZeroU64::MIN).is_none());
     }
-    bridge
-        .transition(ReplicationBridgeRole::Offline, 2)
-        .unwrap();
+    bridge.transition(ReplicationBridgeRole::Offline, 2).unwrap();
     assert!(network_time(&world, ConnectionId(0)).is_none());
 }

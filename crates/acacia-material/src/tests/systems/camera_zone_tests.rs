@@ -25,9 +25,6 @@ fn camera_jobs_carry_their_zone_position_and_layers() {
     assert_eq!(jobs.len(), 1);
     let output = jobs[0].render_output(None);
     assert_eq!(output.camera_entity, Some(entity));
-    assert_eq!(
-        output.zone_point,
-        Some(acacia_render::ZonePoint::Point3D(position))
-    );
+    assert_eq!(output.zone_point, Some(acacia_render::ZonePoint::Point3D(position)));
     assert_eq!(output.zone_layers, 0b1010);
 }

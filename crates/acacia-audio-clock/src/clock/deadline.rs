@@ -9,9 +9,7 @@ use std::sync::{
 use super::{DspClock, Quantization};
 
 use acacia_audio_core::AudioError;
-use acacia_audio_core::memory::{
-    MemoryReservation, arc_storage_bytes, buffer::DspBuffer, vector::DspVec,
-};
+use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer, vector::DspVec};
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 
 #[cfg(feature = "test-support")]
@@ -83,8 +81,7 @@ impl Deadline {
         generation: u64,
         memory: &AudioMemory,
     ) -> Result<Arc<Self>, AudioError> {
-        let storage =
-            memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Self>() as u64)?;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, arc_storage_bytes::<Self>() as u64)?;
         Ok(Arc::new(Self {
             id: record.id,
             beat: record.beat,
@@ -113,9 +110,8 @@ impl std::fmt::Debug for Deadlines {
 
 impl Deadlines {
     fn prune(&mut self) {
-        self.points.retain(|point| {
-            Arc::strong_count(point) > 1 && !point.triggered.load(Ordering::Acquire)
-        });
+        self.points
+            .retain(|point| Arc::strong_count(point) > 1 && !point.triggered.load(Ordering::Acquire));
     }
 
     pub(super) fn publish(&mut self, clock: &BeatClock) -> Result<(), AudioError> {
@@ -123,10 +119,7 @@ impl Deadlines {
         if self.points.is_empty() {
             return Ok(());
         }
-        let sink = self
-            .sink
-            .as_ref()
-            .expect("scheduled points have a command sink");
+        let sink = self.sink.as_ref().expect("scheduled points have a command sink");
         let points = DspBuffer::try_from_fn(self.points.len(), sink.memory(), |index| {
             let point = &self.points[index];
             Ok((Arc::clone(point), clock.sample_for_beat(point.beat)))
@@ -267,15 +260,13 @@ impl BeatClockSchedulingInternal for BeatClock {
         }
         self.deadlines.prune();
         if self.deadlines.points.len() >= 4096 {
-            return Err(invalid(
-                "at most 4096 pending musical positions are supported",
-            ));
+            return Err(invalid("at most 4096 pending musical positions are supported"));
         }
         let sample = self.sample_for_beat(beat);
-        let insertion =
-            self.deadlines
-                .points
-                .prepare_insert(self.deadlines.points.len(), 1, sink.memory())?;
+        let insertion = self
+            .deadlines
+            .points
+            .prepare_insert(self.deadlines.points.len(), 1, sink.memory())?;
         let point = Deadline::new(
             RecordedDeadline {
                 id: recording::next_id(),

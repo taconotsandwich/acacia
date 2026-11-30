@@ -30,11 +30,7 @@ pub(crate) fn context_maps(
         {
             for binding in map.bindings.values().flatten() {
                 if binding.scheme.is_empty() || binding.scheme == scheme {
-                    blocked.extend(
-                        control_paths(&binding.source)
-                            .into_iter()
-                            .map(str::to_owned),
-                    );
+                    blocked.extend(control_paths(&binding.source).into_iter().map(str::to_owned));
                 }
             }
         }
@@ -42,11 +38,7 @@ pub(crate) fn context_maps(
             return result;
         }
     }
-    let mut defaults = maps
-        .maps
-        .values()
-        .filter(|map| map.default)
-        .collect::<Vec<_>>();
+    let mut defaults = maps.maps.values().filter(|map| map.default).collect::<Vec<_>>();
     defaults.sort_by(|left, right| left.name.cmp(&right.name));
     for map in defaults {
         if seen.insert(map.name.clone()) {
@@ -66,12 +58,7 @@ pub(super) fn control_paths(source: &BindingSource) -> Vec<&str> {
         BindingSource::Usage { .. } => Vec::new(),
         BindingSource::Composite(composite) => match composite {
             CompositeBinding::TwoKey { negative, positive } => vec![negative, positive],
-            CompositeBinding::Directions {
-                up,
-                down,
-                left,
-                right,
-            } => vec![up, down, left, right],
+            CompositeBinding::Directions { up, down, left, right } => vec![up, down, left, right],
             CompositeBinding::OneModifier { modifier, binding } => vec![modifier, binding],
             CompositeBinding::TwoModifier {
                 modifier1,

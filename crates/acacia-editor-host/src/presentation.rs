@@ -55,9 +55,7 @@ impl SessionPresentation {
     }
 
     pub(crate) fn take(&self) -> Vec<Vec<u8>> {
-        self.0
-            .as_ref()
-            .map_or_else(Vec::new, |endpoint| endpoint.take())
+        self.0.as_ref().map_or_else(Vec::new, |endpoint| endpoint.take())
     }
 }
 

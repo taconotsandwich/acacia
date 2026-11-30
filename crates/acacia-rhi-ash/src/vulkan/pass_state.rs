@@ -3,9 +3,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use acacia_rhi::{BindGroupHandle, RhiResult};
 use ash::vk;
 
-use super::{
-    bindings::NativeBindGroup, device::VulkanDevice, submission_lifetime::RecordingResources,
-};
+use super::{bindings::NativeBindGroup, device::VulkanDevice, submission_lifetime::RecordingResources};
 
 struct BoundGroup {
     value: Arc<NativeBindGroup>,

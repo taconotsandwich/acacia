@@ -15,9 +15,7 @@ use crate::session::{ACTIVE_REFERENCE_PICTURE_COUNT, DPB_SLOT_COUNT};
 
 pub(crate) use self::formats::{format_report, preferred_420_format};
 pub(crate) use self::layout::DpbLayout;
-use self::queues::{
-    queue_family_properties, queue_family_report, select_readback, validate_recorded_queue,
-};
+use self::queues::{queue_family_properties, queue_family_report, select_readback, validate_recorded_queue};
 
 const REQUIRED_DEVICE_EXTENSIONS: [&CStr; 3] = [
     ash::khr::video_queue::NAME,
@@ -111,20 +109,14 @@ pub(crate) struct VideoCapabilities {
 /// interop instance, physical extensions, a decode queue family, profile
 /// capabilities, then logical-device enablement and the recorded queue.
 pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSupport, Unsupported> {
-    let interop = interop.ok_or_else(|| {
-        unsupported("the renderer does not own a Vulkan instance on this platform")
-    })?;
+    let interop = interop.ok_or_else(|| unsupported("the renderer does not own a Vulkan instance on this platform"))?;
     let instance = interop.instance();
     let physical_device = interop.physical_device();
 
     let extensions = physical_extensions(instance, physical_device)?;
     let missing = REQUIRED_DEVICE_EXTENSIONS
         .iter()
-        .filter(|required| {
-            !extensions
-                .iter()
-                .any(|found| found.as_c_str() == **required)
-        })
+        .filter(|required| !extensions.iter().any(|found| found.as_c_str() == **required))
         .map(|name| name.to_string_lossy().into_owned())
         .collect::<Vec<_>>();
     if !missing.is_empty() {
@@ -195,8 +187,7 @@ pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSuppo
 
     require_instance_proc(interop, c"vkGetPhysicalDeviceVideoFormatPropertiesKHR")?;
     require_device_procs(interop)?;
-    let (output_mode, picture_format, reference_format) =
-        select_formats(interop, physical_device, decode_flags)?;
+    let (output_mode, picture_format, reference_format) = select_formats(interop, physical_device, decode_flags)?;
 
     Ok(ProbeSupport {
         queue_family_index: recorded_family,
@@ -219,12 +210,11 @@ fn physical_extensions(
 ) -> Result<Vec<CString>, Unsupported> {
     // SAFETY: the physical-device handle belongs to this live instance and the
     // ash method owns the output allocation for the duration of the call.
-    let properties = unsafe { instance.enumerate_device_extension_properties(physical_device) }
-        .map_err(|result| {
-            unsupported(format!(
-                "could not enumerate extensions for physical device: {result:?}"
-            ))
-        })?;
+    let properties = unsafe { instance.enumerate_device_extension_properties(physical_device) }.map_err(|result| {
+        unsupported(format!(
+            "could not enumerate extensions for physical device: {result:?}"
+        ))
+    })?;
     // A name without a terminating NUL cannot equal any required extension.
     Ok(properties
         .iter()
@@ -258,10 +248,7 @@ fn logical_extension_state(interop: &VulkanInterop) -> String {
         .join(", ")
 }
 
-fn require_synchronization2(
-    interop: &VulkanInterop,
-    physical_device: vk::PhysicalDevice,
-) -> Result<(), Unsupported> {
+fn require_synchronization2(interop: &VulkanInterop, physical_device: vk::PhysicalDevice) -> Result<(), Unsupported> {
     if PipelineBarrier2::command_name(interop).is_none() {
         return Err(unsupported(format!(
             "physical device has a Vulkan {}.{} logical device without VK_KHR_synchronization2, so it cannot record vkCmdPipelineBarrier2",
@@ -290,14 +277,7 @@ fn require_synchronization2(
 
 fn query_capabilities(
     interop: &VulkanInterop,
-) -> Result<
-    (
-        VideoCapabilities,
-        vk::VideoDecodeCapabilityFlagsKHR,
-        DpbLayout,
-    ),
-    Unsupported,
-> {
+) -> Result<(VideoCapabilities, vk::VideoDecodeCapabilityFlagsKHR, DpbLayout), Unsupported> {
     let capabilities = interop.av1_decode_capabilities().map_err(|result| {
         unsupported(format!(
             "physical device rejected AV1 Main 8-bit 4:2:0 in vkGetPhysicalDeviceVideoCapabilitiesKHR: {result:?}"
@@ -352,10 +332,7 @@ fn require_device_procs(interop: &VulkanInterop) -> Result<(), Unsupported> {
         c"vkGetDeviceQueue",
     ];
     // The synchronization2 check already required one of the barrier commands.
-    for name in NAMES
-        .into_iter()
-        .chain(PipelineBarrier2::command_name(interop))
-    {
+    for name in NAMES.into_iter().chain(PipelineBarrier2::command_name(interop)) {
         // SAFETY: querying a procedure address does not invoke it; the logical
         // device is live and each static name is NUL terminated.
         let present = unsafe {
@@ -386,17 +363,10 @@ fn select_formats(
             vk::ImageUsageFlags::VIDEO_DECODE_DST_KHR | vk::ImageUsageFlags::TRANSFER_SRC,
         )?;
         // Only the output is read back, so a distinct DPB needs no transfer.
-        let references = query_formats(
-            interop,
-            physical_device,
-            vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR,
-        )?;
+        let references = query_formats(interop, physical_device, vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR)?;
         reported.push(format!("output [{}]", format_report(&outputs)));
         reported.push(format!("reference [{}]", format_report(&references)));
-        if let (Some(output), Some(reference)) = (
-            preferred_420_format(&outputs),
-            preferred_420_format(&references),
-        ) {
+        if let (Some(output), Some(reference)) = (preferred_420_format(&outputs), preferred_420_format(&references)) {
             return Ok((OutputMode::Distinct, output, reference));
         }
     }

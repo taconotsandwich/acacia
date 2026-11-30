@@ -102,10 +102,7 @@ fn test_lerp_blend_midpoint() {
     ));
 
     // Bone 1: translation midpoint of (1,2,3) and (5,6,7)
-    assert!(vec3_approx_eq(
-        out.transforms[1].translation,
-        Vec3::new(3.0, 4.0, 5.0)
-    ));
+    assert!(vec3_approx_eq(out.transforms[1].translation, Vec3::new(3.0, 4.0, 5.0)));
 }
 
 #[test]
@@ -150,17 +147,11 @@ fn test_additive_blend_translation() {
 
     // alpha=1: base.t + 1 * (additive.t - rest.t) = (1,0,0) + (0,5,0) = (1,5,0)
     additive_blend(&base, &additive, &rest, 1.0, &mut out);
-    assert!(vec3_approx_eq(
-        out.transforms[0].translation,
-        Vec3::new(1.0, 5.0, 0.0)
-    ));
+    assert!(vec3_approx_eq(out.transforms[0].translation, Vec3::new(1.0, 5.0, 0.0)));
 
     // alpha=0.5: base.t + 0.5 * (additive.t - rest.t) = (1,0,0) + (0,2.5,0) = (1,2.5,0)
     additive_blend(&base, &additive, &rest, 0.5, &mut out);
-    assert!(vec3_approx_eq(
-        out.transforms[0].translation,
-        Vec3::new(1.0, 2.5, 0.0)
-    ));
+    assert!(vec3_approx_eq(out.transforms[0].translation, Vec3::new(1.0, 2.5, 0.0)));
 }
 
 #[test]
@@ -232,16 +223,10 @@ fn test_masked_blend_partial() {
     masked_blend(&a, &b, &mask, 1.0, &mut out);
 
     // Bone 0: weight=0.5 * alpha=1.0 -> t=0.5 -> translation=(5,0,0)
-    assert!(vec3_approx_eq(
-        out.transforms[0].translation,
-        Vec3::new(5.0, 0.0, 0.0)
-    ));
+    assert!(vec3_approx_eq(out.transforms[0].translation, Vec3::new(5.0, 0.0, 0.0)));
 
     // Bone 1: weight=1.0 * alpha=1.0 -> t=1.0 -> translation=(10,0,0)
-    assert!(vec3_approx_eq(
-        out.transforms[1].translation,
-        Vec3::new(10.0, 0.0, 0.0)
-    ));
+    assert!(vec3_approx_eq(out.transforms[1].translation, Vec3::new(10.0, 0.0, 0.0)));
 }
 
 #[test]

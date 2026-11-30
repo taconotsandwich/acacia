@@ -16,11 +16,7 @@ use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::{event::parameter::ParameterFlags, event::parameter::ParameterKind};
 
 fn two_segments() -> PlaylistItem {
-    group(
-        SelectionMode::Sequential,
-        vec![segment("a", 1), segment("b", 1)],
-        1,
-    )
+    group(SelectionMode::Sequential, vec![segment("a", 1), segment("b", 1)], 1)
 }
 
 fn error_of(h: &Harness, id: AudioEventId) -> String {
@@ -100,11 +96,7 @@ fn a_failing_segment_ends_the_playlist_instead_of_skipping_on() {
     });
     b.name = "b".into();
     define(&mut h, "b", b);
-    let root = group(
-        SelectionMode::Sequential,
-        vec![segment("a", 1), segment("b", 0)],
-        0,
-    );
+    let root = group(SelectionMode::Sequential, vec![segment("a", 1), segment("b", 0)], 0);
     let id = begin(&mut h, playlist_of(root));
     render_for(&mut h, 2 * SEGMENT, 480);
     assert_eq!(h.events.state(id), EventState::Stopped);
@@ -119,9 +111,7 @@ fn a_segment_that_loads_late_moves_its_boundary_and_still_plays() {
     let clip = Handle::new(AssetId::new());
     clip.set_loading();
     h.clips.insert("b.clip".into(), clip.clone());
-    let mut b = definition(Instrument::Single {
-        clip: "b.clip".into(),
-    });
+    let mut b = definition(Instrument::Single { clip: "b.clip".into() });
     b.name = "b".into();
     define(&mut h, "b", b);
     let id = begin(&mut h, playlist_of(two_segments()));
@@ -150,17 +140,11 @@ fn a_segment_that_loads_late_moves_its_boundary_and_still_plays() {
 fn key_off_finishes_the_playing_segment_and_starts_nothing_more() {
     let mut h = Harness::new(1024);
     h.clip("a.clip", 3 * 48_000);
-    let mut a = definition(Instrument::Single {
-        clip: "a.clip".into(),
-    });
+    let mut a = definition(Instrument::Single { clip: "a.clip".into() });
     a.name = "a".into();
     define(&mut h, "a", a);
     ramp_segment(&mut h, "b", SEGMENT);
-    let root = group(
-        SelectionMode::Sequential,
-        vec![segment("a", 1), segment("b", 0)],
-        0,
-    );
+    let root = group(SelectionMode::Sequential, vec![segment("a", 1), segment("b", 0)], 0);
     let id = begin(&mut h, playlist_of(root));
     render_for(&mut h, 960, 480);
     h.events.key_off(id).unwrap();
@@ -278,11 +262,7 @@ fn a_bank_keeps_every_segment_of_a_playlist_resident() {
             SEGMENT as f64 / 48_000.0,
         ));
         banks
-            .insert(
-                bank,
-                &format!("{name}.clip"),
-                AudioBankAsset::try_from(&clip).unwrap(),
-            )
+            .insert(bank, &format!("{name}.clip"), AudioBankAsset::try_from(&clip).unwrap())
             .unwrap();
         let mut data = definition(Instrument::Single {
             clip: clip.id().to_string(),
@@ -326,9 +306,7 @@ fn a_source_jumps_into_a_playlist_on_its_exit_cue_and_the_playlist_goes_on() {
         ramp_segment(&mut h, "b", SEGMENT);
         define(&mut h, "music", playlist_of(two_segments()));
         h.clip("source", 2 * SEGMENT);
-        let mut source = definition(Instrument::Single {
-            clip: "source".into(),
-        });
+        let mut source = definition(Instrument::Single { clip: "source".into() });
         source.timeline.transitions = vec![EventTransition {
             name: "jump".into(),
             instrument: None,
@@ -380,11 +358,7 @@ fn a_segment_without_a_clip_timeline_hands_over_when_it_ends() {
         define(&mut h, "a", a);
         ramp_segment(&mut h, "b", SEGMENT);
         let id = begin(&mut h, playlist_of(two_segments()));
-        assert_eq!(
-            played(&mut h, id, block, 48_000),
-            names(&["a", "b"]),
-            "block {block}"
-        );
+        assert_eq!(played(&mut h, id, block, 48_000), names(&["a", "b"]), "block {block}");
         assert_eq!(h.events.state(id), EventState::Stopped, "block {block}");
         assert_eq!(h.events.instances.len(), 1, "block {block}");
         assert!(h.events.instance(id).unwrap().error().is_none());

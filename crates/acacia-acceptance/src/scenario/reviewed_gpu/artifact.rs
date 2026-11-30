@@ -1,10 +1,7 @@
 use acacia_gpu::{DeviceClass, PhysicalDeviceId};
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    CapabilityProbeFacts, CapabilityProbeLease, QuadrantReadbackObservation,
-    ResizeReadbackObservation,
-};
+use crate::{CapabilityProbeFacts, CapabilityProbeLease, QuadrantReadbackObservation, ResizeReadbackObservation};
 
 const RESULT_SCHEMA: &str = "acacia-gpu-worker-result";
 const RESULT_VERSION: u32 = 1;
@@ -93,10 +90,7 @@ impl GpuIdentityArtifact {
         let device = lease
             .gpu_device()
             .map_err(|error| format!("validate retained GPU lease: {error}"))?;
-        Self::from_facts(
-            lease.facts(),
-            device.adapter_info().physical_device_id.clone(),
-        )
+        Self::from_facts(lease.facts(), device.adapter_info().physical_device_id.clone())
     }
 
     fn validate(&self) -> Result<(), String> {
@@ -106,11 +100,7 @@ impl GpuIdentityArtifact {
         if self.backend_name.trim().is_empty() || self.adapter_name.trim().is_empty() {
             return Err("GPU identity names must not be blank".to_owned());
         }
-        if self
-            .driver
-            .as_ref()
-            .is_some_and(|driver| driver.trim().is_empty())
-        {
+        if self.driver.as_ref().is_some_and(|driver| driver.trim().is_empty()) {
             return Err("GPU identity driver must not be blank when present".to_owned());
         }
         if self.selection_attempt_count == 0 {
@@ -149,12 +139,8 @@ impl GpuTeardownArtifact {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub(in crate::scenario) enum GpuWorkerResult {
-    QuadrantReadback {
-        observation: QuadrantReadbackObservation,
-    },
-    ResizeIntegrity {
-        observation: ResizeReadbackObservation,
-    },
+    QuadrantReadback { observation: QuadrantReadbackObservation },
+    ResizeIntegrity { observation: ResizeReadbackObservation },
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -193,10 +179,7 @@ impl GpuWorkerArtifact {
 
     pub(in crate::scenario) fn validate(&self, expected_case: GpuWorkerCase) -> Result<(), String> {
         if self.schema != RESULT_SCHEMA {
-            return Err(format!(
-                "GPU worker schema `{}` is not `{RESULT_SCHEMA}`",
-                self.schema
-            ));
+            return Err(format!("GPU worker schema `{}` is not `{RESULT_SCHEMA}`", self.schema));
         }
         if self.version != RESULT_VERSION {
             return Err(format!(
@@ -205,10 +188,7 @@ impl GpuWorkerArtifact {
             ));
         }
         if self.case != expected_case {
-            return Err(format!(
-                "GPU worker returned {:?} for {expected_case:?}",
-                self.case
-            ));
+            return Err(format!("GPU worker returned {:?} for {expected_case:?}", self.case));
         }
         if self.probe_id.trim().is_empty() {
             return Err("GPU worker probe ID must not be blank".to_owned());
@@ -220,10 +200,7 @@ impl GpuWorkerArtifact {
             (
                 GpuWorkerCase::QuadrantReadback,
                 GpuWorkerResult::QuadrantReadback { .. }
-            ) | (
-                GpuWorkerCase::ResizeIntegrity,
-                GpuWorkerResult::ResizeIntegrity { .. }
-            )
+            ) | (GpuWorkerCase::ResizeIntegrity, GpuWorkerResult::ResizeIntegrity { .. })
         );
         if !result_matches {
             return Err(format!(
@@ -234,10 +211,7 @@ impl GpuWorkerArtifact {
         Ok(())
     }
 
-    pub(in crate::scenario) fn validate_parent_lease(
-        &self,
-        lease: &CapabilityProbeLease,
-    ) -> Result<(), String> {
+    pub(in crate::scenario) fn validate_parent_lease(&self, lease: &CapabilityProbeLease) -> Result<(), String> {
         let expected = GpuIdentityArtifact::from_lease(lease)?;
         if self.probe_id != lease.probe_id() {
             return Err(format!(

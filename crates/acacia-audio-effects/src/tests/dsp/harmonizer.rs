@@ -27,9 +27,7 @@ fn set(effect: &mut Harmonizer, values: [f32; 5]) {
 
 fn tone(frames: usize) -> Vec<f32> {
     (0..frames)
-        .map(|frame| {
-            (0.5 * (std::f64::consts::TAU * TONE * frame as f64 / f64::from(RATE)).sin()) as f32
-        })
+        .map(|frame| (0.5 * (std::f64::consts::TAU * TONE * frame as f64 / f64::from(RATE)).sin()) as f32)
         .collect()
 }
 
@@ -68,16 +66,9 @@ fn peak(spectrum: &[f64], around: f64) -> (f64, f64) {
     let bin = (first..=last)
         .max_by(|a, b| spectrum[*a].total_cmp(&spectrum[*b]))
         .unwrap();
-    let (a, b, c) = (
-        spectrum[bin - 1].ln(),
-        spectrum[bin].ln(),
-        spectrum[bin + 1].ln(),
-    );
+    let (a, b, c) = (spectrum[bin - 1].ln(), spectrum[bin].ln(), spectrum[bin + 1].ln());
     let offset = 0.5 * (a - c) / (a - 2.0 * b + c);
-    (
-        (bin as f64 + offset) * hertz,
-        (b - 0.25 * (a - c) * offset).exp(),
-    )
+    ((bin as f64 + offset) * hertz, (b - 0.25 * (a - c) * offset).exp())
 }
 
 fn render(effect: &mut Harmonizer, samples: &mut [f32], channels: usize, block: usize) {
@@ -89,12 +80,9 @@ fn render(effect: &mut Harmonizer, samples: &mut [f32], channels: usize, block: 
 #[test]
 fn each_voice_alone_sounds_at_its_transposition() {
     for semitones in [-24.0f32, -12.0, -5.0, 3.0, 7.0, 12.0, 24.0] {
-        for (index, values) in [
-            [semitones, 1.0, 11.0, 0.0, 1.0],
-            [11.0, 0.0, semitones, 1.0, 1.0],
-        ]
-        .into_iter()
-        .enumerate()
+        for (index, values) in [[semitones, 1.0, 11.0, 0.0, 1.0], [11.0, 0.0, semitones, 1.0, 1.0]]
+            .into_iter()
+            .enumerate()
         {
             let mut effect = harmonizer(1);
             set(&mut effect, values);
@@ -155,14 +143,8 @@ fn both_voices_and_the_dry_signal_sound_together_at_their_levels() {
     // A half-scale tone at half mix, then scaled by each voice's level.
     let db = |value: f64, reference: f64| 20.0 * (value / reference).log10();
     assert!(db(dry, 0.25).abs() < LEVEL_TOLERANCE_DB, "{dry}");
-    assert!(
-        db(fifth_level, 0.125).abs() < LEVEL_TOLERANCE_DB,
-        "{fifth_level}"
-    );
-    assert!(
-        db(octave_level, 0.0625).abs() < LEVEL_TOLERANCE_DB,
-        "{octave_level}"
-    );
+    assert!(db(fifth_level, 0.125).abs() < LEVEL_TOLERANCE_DB, "{fifth_level}");
+    assert!(db(octave_level, 0.0625).abs() < LEVEL_TOLERANCE_DB, "{octave_level}");
 }
 
 #[test]
@@ -192,10 +174,7 @@ fn unity_voices_double_the_dry_signal_without_touching_the_waveform() {
     render(&mut effect, &mut actual, 1, 128);
     let latency = effect.latency_frames();
     for (actual, input) in actual[latency..].iter().zip(&input) {
-        assert!(
-            (actual - input * 0.75).abs() < 1e-6,
-            "{actual} against {input}"
-        );
+        assert!((actual - input * 0.75).abs() < 1e-6, "{actual} against {input}");
     }
 }
 
@@ -216,10 +195,7 @@ fn latency_is_pinned_and_lands_a_click_exactly_there() {
         .unwrap();
     assert_eq!(built.latency_frames(), LATENCY);
     assert_eq!(harmonizer(2).latency_frames(), LATENCY);
-    assert_eq!(
-        built.tail_samples(),
-        LATENCY + crate::time_pitch::WINDOW * 4
-    );
+    assert_eq!(built.tail_samples(), LATENCY + crate::time_pitch::WINDOW * 4);
     assert!(built.set_param(Harmonizer::MIX, 0.0.into()));
     let mut samples = vec![0.0; LATENCY + 64];
     samples[0] = 1.0;
@@ -235,10 +211,7 @@ fn latency_is_pinned_and_lands_a_click_exactly_there() {
 fn the_kind_is_appended_and_builds_from_a_minimal_document() {
     assert_eq!(DspEffectKind::Harmonizer as u8, 26);
     assert_eq!(DspEffectKind::MultibandDynamics as u8, 25);
-    assert_eq!(
-        DspEffectKind::try_from(26).unwrap(),
-        DspEffectKind::Harmonizer
-    );
+    assert_eq!(DspEffectKind::try_from(26).unwrap(), DspEffectKind::Harmonizer);
     assert_eq!(DspEffectKind::ALL[26], DspEffectKind::Harmonizer);
     assert_eq!(DspEffectKind::Harmonizer.name(), "Harmonizer");
     assert_eq!(DspEffectKind::Harmonizer.params(), Harmonizer::PARAMS);
@@ -287,22 +260,14 @@ fn snapshots_resume_exactly_through_transpositions_without_allocating() {
             render(&mut original, &mut signal(frames, channels), channels, 64);
             let mut saved = vec![0; original.snapshot_size().unwrap()];
             let operations = measure_memory_operations(|| {
-                assert_eq!(
-                    original.write_snapshot(&mut saved.as_mut_slice()).unwrap(),
-                    saved.len()
-                );
+                assert_eq!(original.write_snapshot(&mut saved.as_mut_slice()).unwrap(), saved.len());
             });
             assert_eq!(operations.allocations, 0);
             assert_eq!(operations.deallocations, 0);
 
             let mut resumed = harmonizer(channels);
             set(&mut resumed, [-3.0, 1.0, 5.0, 1.0, 1.0]);
-            render(
-                &mut resumed,
-                &mut signal(frames + 173, channels),
-                channels,
-                64,
-            );
+            render(&mut resumed, &mut signal(frames + 173, channels), channels, 64);
             let operations = measure_memory_operations(|| {
                 resumed.restore_snapshot(&saved).unwrap();
             });
@@ -317,10 +282,7 @@ fn snapshots_resume_exactly_through_transpositions_without_allocating() {
                 render(&mut original, &mut expected, channels, 64);
                 render(&mut resumed, &mut actual, channels, 17);
                 assert!(
-                    expected
-                        .iter()
-                        .zip(&actual)
-                        .all(|(a, b)| a.to_bits() == b.to_bits()),
+                    expected.iter().zip(&actual).all(|(a, b)| a.to_bits() == b.to_bits()),
                     "{channels} channels, voices {voices:?}, shift {shift}"
                 );
             }
@@ -349,9 +311,7 @@ fn damaged_snapshots_change_nothing() {
     assert!(target.restore_snapshot(&saved[..saved.len() / 2]).is_err());
     assert!(target.restore_snapshot(&extended).is_err());
     let wrong_kind = {
-        let effect =
-            crate::dsp::PitchShift::new(2, RATE, &acacia_audio_core::AudioMemory::default())
-                .unwrap();
+        let effect = crate::dsp::PitchShift::new(2, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
         let mut bytes = vec![0; effect.snapshot_size().unwrap()];
         effect.write_snapshot(&mut bytes.as_mut_slice()).unwrap();
         bytes
@@ -391,12 +351,7 @@ fn any_block_size_and_wide_channels_render_the_same_without_allocating() {
         assert_eq!(operations.allocations, 0, "{channels} channels");
         assert_eq!(operations.deallocations, 0, "{channels} channels");
         assert!(expected.iter().all(|sample| sample.is_finite()));
-        assert!(
-            expected
-                .iter()
-                .zip(&actual)
-                .all(|(a, b)| a.to_bits() == b.to_bits())
-        );
+        assert!(expected.iter().zip(&actual).all(|(a, b)| a.to_bits() == b.to_bits()));
         assert!(
             expected[(LATENCY + 512) * channels..]
                 .iter()
@@ -414,10 +369,5 @@ fn reset_renders_the_same_again() {
     render(&mut effect, &mut first, 2, 64);
     effect.reset();
     render(&mut effect, &mut second, 2, 64);
-    assert!(
-        first
-            .iter()
-            .zip(&second)
-            .all(|(a, b)| a.to_bits() == b.to_bits())
-    );
+    assert!(first.iter().zip(&second).all(|(a, b)| a.to_bits() == b.to_bits()));
 }

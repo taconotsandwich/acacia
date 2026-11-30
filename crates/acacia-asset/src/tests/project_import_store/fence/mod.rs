@@ -16,12 +16,6 @@ fn lock_path_replacement_after_open_fails_identity_validation() {
     .expect_err("different pathname inode must fail closed");
 
     assert!(error.to_string().contains("changed while it was opened"));
-    assert_eq!(
-        std::fs::read(&opened_name).expect("opened inode bytes"),
-        b"opened"
-    );
-    assert_eq!(
-        std::fs::read(&lock).expect("replacement bytes"),
-        b"replacement"
-    );
+    assert_eq!(std::fs::read(&opened_name).expect("opened inode bytes"), b"opened");
+    assert_eq!(std::fs::read(&lock).expect("replacement bytes"), b"replacement");
 }

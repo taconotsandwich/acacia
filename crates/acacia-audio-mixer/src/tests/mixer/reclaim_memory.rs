@@ -37,9 +37,7 @@ fn reclaim_storage_follows_both_endpoints_and_receiver_clones() {
         sender.push(command()).unwrap();
         assert!(matches!(
             cloned.try_recv(),
-            Ok(Reclaim::Command(AudioCommand::SetMasterVolume {
-                volume: 0.5
-            }))
+            Ok(Reclaim::Command(AudioCommand::SetMasterVolume { volume: 0.5 }))
         ));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

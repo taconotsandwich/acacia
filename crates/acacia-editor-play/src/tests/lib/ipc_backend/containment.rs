@@ -25,14 +25,8 @@ fn complete_malformed_response_retires_and_reaps_the_child_immediately() {
     let mut child = child_command("#!/bin/sh\nread request\nprintf 'garbage\\n'\nexec sleep 30\n");
     let backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).unwrap();
     let failure = backend.snapshot().unwrap_err();
-    assert!(
-        failure.to_string().contains("not a response frame"),
-        "{failure}"
-    );
-    assert!(
-        failure.to_string().contains("killed by a signal"),
-        "{failure}"
-    );
+    assert!(failure.to_string().contains("not a response frame"), "{failure}");
+    assert!(failure.to_string().contains("killed by a signal"), "{failure}");
     assert!(!backend.shutdown().unwrap().unwrap().success());
 }
 
@@ -47,10 +41,7 @@ fn an_absolute_deadline_does_not_restart_between_requests() {
     backend.set_deadline(Instant::now() + Duration::from_millis(130));
     backend.set_viewport(sized(20, 20)).unwrap();
     let failure = backend.snapshot().unwrap_err();
-    assert!(
-        failure.to_string().contains("exceeded its deadline"),
-        "{failure}"
-    );
+    assert!(failure.to_string().contains("exceeded its deadline"), "{failure}");
     backend.shutdown().unwrap();
     assert_eq!(peer.conversation(), ["1 SetViewport 20x20", "2 Snapshot"]);
 }
@@ -96,9 +87,7 @@ fn cleanup_failure_is_returned_when_an_external_transport_cannot_be_unblocked() 
     finished.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(failure.to_string().contains("cleanup failed"), "{failure}");
     assert!(
-        failure
-            .to_string()
-            .contains("transport worker remained blocked"),
+        failure.to_string().contains("transport worker remained blocked"),
         "{failure}"
     );
     assert!(backend.shutdown().is_err());

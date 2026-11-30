@@ -61,8 +61,7 @@ pub(crate) fn open(
     let previous = world
         .get_resource::<FrameTarget>()
         .map(|target| (target.texture, target.width, target.height));
-    let resized =
-        previous.is_none_or(|(_, width, height)| (width, height) != (ring.width(), ring.height()));
+    let resized = previous.is_none_or(|(_, width, height)| (width, height) != (ring.width(), ring.height()));
     let drawn = !resized
         && world
             .get_resource::<Presenter>()
@@ -94,9 +93,7 @@ pub(crate) fn present_frame(world: &mut World) -> Result<(), PlayError> {
     };
     world
         .get_resource::<FrameTarget>()
-        .ok_or_else(|| {
-            PlayError::backend("the presenting play session has no frame target to read")
-        })?
+        .ok_or_else(|| PlayError::backend("the presenting play session has no frame target to read"))?
         .render_result()
         .map_err(PlayError::backend)?;
     world.resource_mut::<Presenter>().drawn = true;
@@ -128,9 +125,7 @@ pub(crate) fn present_frame(world: &mut World) -> Result<(), PlayError> {
         slot.bytes_mut(),
         presenter.ring.row_stride() as usize,
     ))
-    .map_err(|error| {
-        PlayError::backend(format!("failed to read the presented frame back: {error}"))
-    })?;
+    .map_err(|error| PlayError::backend(format!("failed to read the presented frame back: {error}")))?;
     slot.commit();
     Ok(())
 }
@@ -189,28 +184,12 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 }
 
 impl PlayPresenter for GpuPresenter {
-    fn renderers(
-        &self,
-        project_root: &Path,
-        packages: &[String],
-    ) -> Result<RendererManifest, PlayError> {
-        acacia_render::config::compile_project_renderers(
-            project_root,
-            &acacia_asset::ImportTarget::editor(),
-            packages,
-        )
-        .map_err(|error| {
-            PlayError::backend(format!(
-                "failed to compile the project's camera renderers: {error}"
-            ))
-        })
+    fn renderers(&self, project_root: &Path, packages: &[String]) -> Result<RendererManifest, PlayError> {
+        acacia_render::config::compile_project_renderers(project_root, &acacia_asset::ImportTarget::editor(), packages)
+            .map_err(|error| PlayError::backend(format!("failed to compile the project's camera renderers: {error}")))
     }
 
-    fn device(
-        &self,
-        project_root: &Path,
-        adapter: PlayAdapter,
-    ) -> Result<PlayerGraphics, PlayError> {
+    fn device(&self, project_root: &Path, adapter: PlayAdapter) -> Result<PlayerGraphics, PlayError> {
         let graphics = graphics::graphics_config(project_root, adapter)?;
         Ok(PlayerGraphics::Device {
             device: gpu::create_offscreen_gpu(&graphics)
@@ -255,13 +234,7 @@ impl PlayPresenter for GpuPresenter {
         save_presented_frame(world, width, height, output)
     }
 
-    fn capture(
-        &self,
-        app: &mut App,
-        width: u32,
-        height: u32,
-        output: &Path,
-    ) -> Result<RenderedFrame, PlayError> {
+    fn capture(&self, app: &mut App, width: u32, height: u32, output: &Path) -> Result<RenderedFrame, PlayError> {
         offscreen_render::capture(app, width, height, output)
     }
 }

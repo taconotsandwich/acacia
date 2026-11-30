@@ -5,9 +5,7 @@ use crate::mixer::topology::config::GraphLayoutInternal;
 use std::collections::HashSet;
 
 #[cfg(any(feature = "authoring", test, feature = "test-support"))]
-use acacia_app::{
-    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection,
-};
+use acacia_app::{AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
 use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_audio_clock::SendTap;
 use acacia_binary::{Table, Value};
@@ -18,11 +16,7 @@ use serde::{Deserialize, Deserializer};
 
 /// Convert decibels to linear gain. 0 dB = 1.0, -inf dB = 0.0.
 pub fn db_to_linear(db: f32) -> f32 {
-    if db <= -80.0 {
-        0.0
-    } else {
-        10.0_f32.powf(db / 20.0)
-    }
+    if db <= -80.0 { 0.0 } else { 10.0_f32.powf(db / 20.0) }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -81,8 +75,7 @@ pub mod table;
 #[cfg(not(feature = "test-support"))]
 mod table;
 pub use mixer::{
-    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SidechainConfig,
-    VcaConfig,
+    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SidechainConfig, VcaConfig,
 };
 use table::AudioConfigTable;
 
@@ -164,11 +157,9 @@ impl Default for AudioConfig {
             command_queue_capacity: 4096,
             stream_ring_ms: 1500,
             stream_decode_frames: acacia_audio_codec::stream::buffers::default_decode_frames(),
-            stream_read_chunk_bytes: acacia_audio_codec::stream::buffers::default_read_chunk_bytes(
-            ),
+            stream_read_chunk_bytes: acacia_audio_codec::stream::buffers::default_read_chunk_bytes(),
             stream_refill_percent: acacia_audio_codec::stream::buffers::default_refill_percent(),
-            stream_prebuffer_percent:
-                acacia_audio_codec::stream::buffers::default_prebuffer_percent(),
+            stream_prebuffer_percent: acacia_audio_codec::stream::buffers::default_prebuffer_percent(),
             max_stream_voices: 16,
             speed_of_sound: 343.0,
             spatializer: Default::default(),
@@ -223,9 +214,7 @@ where
     if converted.is_finite() {
         Ok(converted)
     } else {
-        Err(D::Error::custom(format!(
-            "{raw} is outside the finite f32 range"
-        )))
+        Err(D::Error::custom(format!("{raw} is outside the finite f32 range")))
     }
 }
 
@@ -279,8 +268,7 @@ fn validate_concurrency(groups: &[ConcurrencyGroupConfig]) -> Result<(), Setting
             field: format!("concurrency[{index}]"),
             message,
         };
-        crate::event::validate_group(&group.name, group.settings)
-            .map_err(|error| invalid(error.to_string()))?;
+        crate::event::validate_group(&group.name, group.settings).map_err(|error| invalid(error.to_string()))?;
         if !names.insert(group.name.as_str()) {
             return Err(invalid(format!("duplicate group '{}'", group.name)));
         }
@@ -288,10 +276,7 @@ fn validate_concurrency(groups: &[ConcurrencyGroupConfig]) -> Result<(), Setting
     Ok(())
 }
 
-fn validate_hdr(
-    window: &Option<crate::HdrConfig>,
-    field: impl FnOnce() -> String,
-) -> Result<(), SettingsError> {
+fn validate_hdr(window: &Option<crate::HdrConfig>, field: impl FnOnce() -> String) -> Result<(), SettingsError> {
     window
         .as_ref()
         .map_or(Ok(()), crate::HdrConfig::validate)
@@ -321,10 +306,7 @@ impl SettingsProvider for AudioConfig {
         Ok(config)
     }
 
-    fn prepare_apply(
-        self,
-        _world: &acacia_ecs::World,
-    ) -> Result<PreparedSettingsApply, SettingsError> {
+    fn prepare_apply(self, _world: &acacia_ecs::World) -> Result<PreparedSettingsApply, SettingsError> {
         self.validate()?;
         Ok(Box::new(move |world| {
             runtime_apply::apply(world, &self);

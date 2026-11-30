@@ -32,10 +32,7 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
         gilrs::Button::DPadRight,
         gilrs::Button::Mode,
     ] {
-        let name = map_button(button)
-            .unwrap()
-            .strip_prefix("Gamepad/")
-            .unwrap();
+        let name = map_button(button).unwrap().strip_prefix("Gamepad/").unwrap();
         assert_eq!(controls.get(name), Some(&ControlBindingKind::Button));
     }
 
@@ -66,12 +63,7 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
             control: ControlId(controls.intern(path)),
             value,
         });
-        crate::provider_conformance::assert_events_match_descriptors(
-            &[device],
-            &events,
-            &controls,
-            None,
-        );
+        crate::provider_conformance::assert_events_match_descriptors(&[device], &events, &controls, None);
     }
 }
 
@@ -119,11 +111,7 @@ fn events_in_the_connect_poll_carry_the_new_pad() {
 fn gamepad_model_uses_the_mapped_or_os_name() {
     for (name, os_name, model) in [
         ("Xbox Controller", "", GamepadModel::Xbox),
-        (
-            "DualSense Wireless Controller",
-            "",
-            GamepadModel::PlayStation,
-        ),
+        ("DualSense Wireless Controller", "", GamepadModel::PlayStation),
         ("Switch Pro Controller", "", GamepadModel::Switch),
         (
             "Controller",
@@ -171,9 +159,7 @@ fn builtin_pad_is_a_gamepad_layout_device() {
     pads.connect(1, "Pad".to_string(), GamepadModel::Generic);
     let pad = &pads.devices[0];
     let layouts = crate::layouts::builtin_layouts();
-    let layout = layouts
-        .get(&pad.layout)
-        .expect("the pad names a built-in layout");
+    let layout = layouts.get(&pad.layout).expect("the pad names a built-in layout");
 
     assert!(layout.is("Gamepad"));
     assert_eq!(layout.declaration_errors(pad), Vec::<String>::new());

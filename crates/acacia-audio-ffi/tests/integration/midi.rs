@@ -1,8 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, AudioState};
-use acacia_audio_ffi::ffi_types::{
-    FfiMidiDecodeResult, FfiMidiDecoderStatus, FfiMidiDispatchInfo, FfiMidiQueueStatus,
-};
+use acacia_audio_ffi::ffi_types::{FfiMidiDecodeResult, FfiMidiDecoderStatus, FfiMidiDispatchInfo, FfiMidiQueueStatus};
 use acacia_audio_ffi::*;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{StatusCode, abi::Out, ffi::world_ptr::enter_world};
@@ -96,16 +94,11 @@ fn midi_decoder_preserves_fragmentation_running_status_and_realtime() {
         [vec![0xf8], vec![0x90, 60, 100], vec![0x90, 61, 101]]
     );
     assert!(decode(id, &[0xf0, 1, 2], 8).is_empty());
-    assert_eq!(
-        decode(id, &[0xfa, 3, 0xf7], 8),
-        [vec![0xfa], vec![0xf0, 1, 2, 3, 0xf7]]
-    );
+    assert_eq!(decode(id, &[0xfa, 3, 0xf7], 8), [vec![0xfa], vec![0xf0, 1, 2, 3, 0xf7]]);
     assert!(decode(id, &[0xf0, 1, 2, 3, 4, 5, 6, 7, 8, 0xf7], 8).is_empty());
     assert!(decode(id, &[0x90, 60], 8).is_empty());
     assert_eq!(acacia_audio_midi_decoder_reset(id), StatusCode::Ok);
-    let (code, counters) = kept(NO_DECODER_STATUS, |out| {
-        acacia_audio_midi_decoder_status(id, out)
-    });
+    let (code, counters) = kept(NO_DECODER_STATUS, |out| acacia_audio_midi_decoder_status(id, out));
     assert_eq!(code, StatusCode::Ok);
     assert_eq!(
         (
@@ -136,16 +129,7 @@ fn midi_decoder_rejects_short_and_null_buffers_without_consuming() {
             // SAFETY: `output` holds eight writable bytes and a non-null
             // `data` points at `input`; the null data and the negative length
             // are refused before anything is read.
-            unsafe {
-                acacia_audio_midi_decoder_read(
-                    id,
-                    data,
-                    length,
-                    output.as_mut_ptr(),
-                    capacity,
-                    result,
-                )
-            }
+            unsafe { acacia_audio_midi_decoder_read(id, data, length, output.as_mut_ptr(), capacity, result) }
         });
         assert_eq!(code, StatusCode::InvalidArgument);
         assert_eq!(result.consumed, 99);
@@ -153,9 +137,7 @@ fn midi_decoder_rejects_short_and_null_buffers_without_consuming() {
     }
     // SAFETY: `input` holds three readable bytes and `output` eight writable
     // ones.
-    let code = unsafe {
-        acacia_audio_midi_decoder_read(id, input.as_ptr(), 3, output.as_mut_ptr(), 8, Out::null())
-    };
+    let code = unsafe { acacia_audio_midi_decoder_read(id, input.as_ptr(), 3, output.as_mut_ptr(), 8, Out::null()) };
     assert_eq!(code, StatusCode::InvalidArgument);
     assert_eq!(decode(id, &input, 8), [input.to_vec()]);
     assert_eq!(acacia_audio_midi_release(id), StatusCode::Ok);
@@ -170,16 +152,7 @@ fn scheduler(capacity: u32, bytes: u32) -> u64 {
 fn schedule_kept(id: u64, kind: u8, time: u64, message: &[u8]) -> (StatusCode, u64) {
     kept(99, |out| {
         // SAFETY: `message` is a live slice of the length passed with it.
-        unsafe {
-            acacia_audio_midi_scheduler_schedule(
-                id,
-                kind,
-                time,
-                message.as_ptr(),
-                message.len() as i32,
-                out,
-            )
-        }
+        unsafe { acacia_audio_midi_scheduler_schedule(id, kind, time, message.as_ptr(), message.len() as i32, out) }
     })
 }
 
@@ -190,9 +163,7 @@ fn schedule(id: u64, sample: u64, message: &[u8]) -> u64 {
 }
 
 fn status(id: u64) -> FfiMidiQueueStatus {
-    let (code, counters) = kept(NO_QUEUE_STATUS, |out| {
-        acacia_audio_midi_scheduler_status(id, out)
-    });
+    let (code, counters) = kept(NO_QUEUE_STATUS, |out| acacia_audio_midi_scheduler_status(id, out));
     assert_eq!(code, StatusCode::Ok);
     counters
 }
@@ -200,9 +171,7 @@ fn status(id: u64) -> FfiMidiQueueStatus {
 /// What a scheduler read returned into `out` and `info`.
 fn read_due(id: u64, out: &mut [u8], info: &mut FfiMidiDispatchInfo) -> i32 {
     // SAFETY: `out` is a live slice of the length passed with it.
-    unsafe {
-        acacia_audio_midi_scheduler_read(id, out.as_mut_ptr(), out.len() as i32, Out::from(info))
-    }
+    unsafe { acacia_audio_midi_scheduler_read(id, out.as_mut_ptr(), out.len() as i32, Out::from(info)) }
 }
 
 #[test]
@@ -213,10 +182,7 @@ fn midi_scheduling_preserves_bounds_order_pause_and_short_reads() {
         let id = scheduler(2, 6);
         let first = schedule(id, 10, &[0x90, 60, 100]);
         let second = schedule(id, 10, &[0x90, 61, 100]);
-        assert_eq!(
-            schedule_kept(id, 0, 0, &[0xf8]),
-            (StatusCode::InvalidArgument, 99)
-        );
+        assert_eq!(schedule_kept(id, 0, 0, &[0xf8]), (StatusCode::InvalidArgument, 99));
         assert_eq!(status(id).rejected, 1);
         clock.advance(11);
         let mut info = NO_DISPATCH;
@@ -225,23 +191,17 @@ fn midi_scheduling_preserves_bounds_order_pause_and_short_reads() {
         assert_eq!(read_due(id, &mut out, &mut info), 0);
         clock.set_paused(false);
         // SAFETY: a null destination with zero capacity is a size query.
-        let required = unsafe {
-            acacia_audio_midi_scheduler_read(id, std::ptr::null_mut(), 0, Out::from(&mut info))
-        };
+        let required = unsafe { acacia_audio_midi_scheduler_read(id, std::ptr::null_mut(), 0, Out::from(&mut info)) };
         assert_eq!(required, 3);
         assert_eq!(read_due(id, &mut out[..2], &mut info), 3);
         assert_eq!(info.id, 99);
         assert_eq!(out, [0xa5; 3]);
         assert_eq!((status(id).pending, status(id).dispatched), (2, 0));
         // SAFETY: `out` holds three writable bytes.
-        let missing_info =
-            unsafe { acacia_audio_midi_scheduler_read(id, out.as_mut_ptr(), 3, Out::null()) };
+        let missing_info = unsafe { acacia_audio_midi_scheduler_read(id, out.as_mut_ptr(), 3, Out::null()) };
         assert_eq!(missing_info, -1);
         assert_eq!(read_due(id, &mut out, &mut info), 3);
-        assert_eq!(
-            (info.id, info.scheduled_sample, info.actual_sample),
-            (first, 10, 11)
-        );
+        assert_eq!((info.id, info.scheduled_sample, info.actual_sample), (first, 10, 11));
         assert_eq!(out, [0x90, 60, 100]);
         assert_eq!(status(id).late, 1);
         assert_eq!(acacia_audio_midi_scheduler_cancel(id, first), 0);
@@ -283,8 +243,7 @@ fn midi_musical_schedules_retain_tempo_and_reject_retired_runtime() {
 fn midi_abi_validates_messages_types_and_missing_world() {
     for bytes in [&[][..], &[0x90, 60], &[0xf9], &[0xf0, 0x80, 0xf7]] {
         // SAFETY: `bytes` is a live slice of the length passed with it.
-        let code =
-            unsafe { acacia_audio_midi_message_validate(bytes.as_ptr(), bytes.len() as i32) };
+        let code = unsafe { acacia_audio_midi_message_validate(bytes.as_ptr(), bytes.len() as i32) };
         assert_eq!(code, StatusCode::InvalidArgument);
     }
     // SAFETY: the message is one readable byte.
@@ -313,10 +272,7 @@ fn midi_scheduler_ffi_budget_rejection_preserves_pending_messages_and_outputs() 
         let slots = memory.usage(category).reserved_bytes;
         assert!(slots > baseline);
         memory.set_limit(category, slots + 2).unwrap();
-        assert_eq!(
-            schedule_kept(id, 0, 0, &[0x90, 60, 100]),
-            (StatusCode::PoolFull, 99)
-        );
+        assert_eq!(schedule_kept(id, 0, 0, &[0x90, 60, 100]), (StatusCode::PoolFull, 99));
         assert_eq!(status(id).pending, 0);
         assert_eq!(memory.usage(category).reserved_bytes, slots);
         memory.set_limit(category, slots + 3).unwrap();

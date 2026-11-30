@@ -29,15 +29,11 @@ fn integers_keep_their_managed_range_and_bits() {
     assert_eq!(read::<u64>(&Value::Integer(-2)), Ok(u64::MAX - 1));
     assert_eq!(read::<u8>(&Value::Integer(255)), Ok(255));
     assert_eq!(
-        read::<u32>(&Value::Integer(-1))
-            .expect_err("negative")
-            .to_string(),
+        read::<u32>(&Value::Integer(-1)).expect_err("negative").to_string(),
         "Expected an integer in UInt32 range (0 to 4294967295), found the integer -1."
     );
     assert_eq!(
-        read::<i16>(&Value::Float(1.0))
-            .expect_err("float")
-            .to_string(),
+        read::<i16>(&Value::Float(1.0)).expect_err("float").to_string(),
         "Expected an integer, found the number 1."
     );
 }
@@ -80,19 +76,12 @@ fn engine_ids_write_their_managed_forms() {
     let id = "00112233-4455-6677-8899-aabbccddeeff";
     assert_eq!(written(Uuid::try_parse(id).expect("id")), Ok(text(id)));
     let entity = read::<Entity>(&Value::Integer(-5)).expect("entity");
-    assert_eq!(
-        (entity.index(), entity.generation()),
-        (0xFFFF_FFFB, u32::MAX)
-    );
+    assert_eq!((entity.index(), entity.generation()), (0xFFFF_FFFB, u32::MAX));
     assert_eq!(written(entity), Ok(Value::Integer(-5)));
     assert_eq!(written(AssetRef::<Texture>::nil()), Ok(text("")));
     let asset = read::<AssetRef<Texture>>(&text(id)).expect("asset");
     assert_eq!(written(asset), Ok(text(id)));
-    assert!(
-        read::<AssetRef<Texture>>(&text(""))
-            .expect("empty")
-            .is_nil()
-    );
+    assert!(read::<AssetRef<Texture>>(&text("")).expect("empty").is_nil());
 }
 
 #[test]
@@ -100,9 +89,7 @@ fn a_present_option_reads_into_its_value() {
     let root = Table::new();
     let mut reader = TreeReader::new(LoadMode::Strict, &root, false);
     let mut present = Some(4i32);
-    present
-        .read_into(&mut reader, &Value::Integer(12))
-        .expect("reads");
+    present.read_into(&mut reader, &Value::Integer(12)).expect("reads");
     assert_eq!(present, Some(12));
     present.read_into(&mut reader, &null()).expect("null");
     assert_eq!(present, None);

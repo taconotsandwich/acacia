@@ -3,38 +3,23 @@ use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, RootMotionT
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{
-    ChannelCommand, ChannelPlayback, FollowOnOptions, PlayChannel, PlayStateOptions, SeekEvents,
-    StateTarget,
+    ChannelCommand, ChannelPlayback, FollowOnOptions, PlayChannel, PlayStateOptions, SeekEvents, StateTarget,
 };
 use crate::graph::node::GraphNode;
-use crate::montage::{
-    BlendCurve, BlendParams, Montage, MontageInstance, MontageLoader, MontagePhase, MontageSection,
-};
+use crate::montage::{BlendCurve, BlendParams, Montage, MontageInstance, MontageLoader, MontagePhase, MontageSection};
 use crate::morph::{MorphTrack, MorphWeights};
 use crate::skinning::SkinningData;
-use crate::systems::{
-    AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs,
-};
+use crate::systems::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
 use crate::tags::{AnimationTag, TagPayload, TagPayloadValue};
 use acacia_core::playback::{
-    PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus,
-    PlaybackStop, PlaybackTable,
+    PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable,
 };
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Quat, Vec3};
 
 fn curve<T: Serialize>(a: T, b: T) -> AnimationCurve<T> {
     AnimationCurve::new(
-        vec![
-            Keyframe {
-                time: 0.0,
-                value: a,
-            },
-            Keyframe {
-                time: 5.0,
-                value: b,
-            },
-        ],
+        vec![Keyframe { time: 0.0, value: a }, Keyframe { time: 5.0, value: b }],
         InterpolationMode::Linear,
     )
 }
@@ -269,13 +254,7 @@ fn restore_replays_outgoing_fades_results_and_overrides_exactly() {
     assert_eq!(state.result, PlaybackResult::Cancelled);
     assert_eq!(state.contribution, PlaybackContribution::Outgoing);
     let bytes = checkpoint.to_bytes().unwrap();
-    assert_eq!(
-        AnimatorState::from_bytes(&bytes)
-            .unwrap()
-            .to_bytes()
-            .unwrap(),
-        bytes
-    );
+    assert_eq!(AnimatorState::from_bytes(&bytes).unwrap().to_bytes().unwrap(), bytes);
 
     let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     assert_eq!(
@@ -283,10 +262,7 @@ fn restore_replays_outgoing_fades_results_and_overrides_exactly() {
         PlaybackContribution::None
     );
     f.animator.release_playback(cancelled);
-    assert_eq!(
-        f.animator.playback_status(cancelled),
-        PlaybackStatus::UNKNOWN
-    );
+    assert_eq!(f.animator.playback_status(cancelled), PlaybackStatus::UNKNOWN);
 
     f.animator.restore_state(&checkpoint).unwrap();
     assert_eq!(f.animator.playback_status(cancelled), state);
@@ -311,13 +287,7 @@ fn blend_to_second_state(f: &mut Fixture) {
 
 fn round_trips(checkpoint: &AnimatorState) {
     let bytes = checkpoint.to_bytes().unwrap();
-    assert_eq!(
-        AnimatorState::from_bytes(&bytes)
-            .unwrap()
-            .to_bytes()
-            .unwrap(),
-        bytes
-    );
+    assert_eq!(AnimatorState::from_bytes(&bytes).unwrap().to_bytes().unwrap(), bytes);
 }
 
 #[test]
@@ -335,8 +305,7 @@ fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
         .animator
         .then_state(played, fixture_state(0), FollowOnOptions::default());
     advance(&mut f);
-    f.animator
-        .seek_state(fixture_state(1), 0.5, SeekEvents::Silent);
+    f.animator.seek_state(fixture_state(1), 0.5, SeekEvents::Silent);
 
     let checkpoint = f.animator.capture_state().unwrap();
     round_trips(&checkpoint);
@@ -346,10 +315,7 @@ fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
 
     f.animator.restore_state(&checkpoint).unwrap();
     assert_eq!(f.animator.playback_status(played), status);
-    assert_eq!(
-        f.animator.playback_status(follow).result,
-        PlaybackResult::Active
-    );
+    assert_eq!(f.animator.playback_status(follow).result, PlaybackResult::Active);
     let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     assert_eq!(actual, expected);
 }
@@ -358,9 +324,7 @@ fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
 fn restore_replays_a_request_still_queued_exactly() {
     let mut f = fixture();
     advance(&mut f);
-    let played = f
-        .animator
-        .play_state(fixture_state(1), PlayStateOptions::default());
+    let played = f.animator.play_state(fixture_state(1), PlayStateOptions::default());
     let checkpoint = f.animator.capture_state().unwrap();
     round_trips(&checkpoint);
     let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
@@ -451,9 +415,7 @@ fn malformed_or_different_graph_state_never_partially_restores() {
                 },
             );
         },
-        |s: &mut AnimatorState| {
-            s.montages.get_mut("overlay").unwrap().phase = MontagePhase::BlendOut
-        },
+        |s: &mut AnimatorState| s.montages.get_mut("overlay").unwrap().phase = MontagePhase::BlendOut,
         |s: &mut AnimatorState| {
             let overlay = s.montages.get("overlay").unwrap().clone();
             s.outgoing_montages.push(OutgoingMontage {
@@ -476,10 +438,7 @@ fn malformed_or_different_graph_state_never_partially_restores() {
         let mut bad = saved.clone();
         mutate(&mut bad);
         assert!(f.animator.restore_state(&bad).is_err());
-        assert_eq!(
-            f.animator.capture_state().unwrap().to_bytes().unwrap(),
-            before
-        );
+        assert_eq!(f.animator.capture_state().unwrap().to_bytes().unwrap(), before);
     }
     assert!(AnimatorState::from_bytes(&before[..before.len() - 1]).is_err());
     let mut trailing = before.clone();
@@ -507,11 +466,7 @@ fn canonical_maps_and_tag_events_ignore_insertion_order() {
                 name: name.into(),
                 start_time: 0.0,
                 end_time: 1.0,
-                payload: TagPayload::Map(
-                    [(name.into(), TagPayloadValue::Int(42))]
-                        .into_iter()
-                        .collect(),
-                ),
+                payload: TagPayload::Map([(name.into(), TagPayloadValue::Int(42))].into_iter().collect()),
             })
             .collect::<Vec<_>>()
     };
@@ -562,11 +517,7 @@ fn a_restored_channel_index_must_name_a_state() {
         .unwrap();
     // The channel's current state is at +0, its previous at +2, its target at +4.
     let field = |state: &AnimatorState, at: usize| {
-        u16::from_le_bytes(
-            state.state[offset + at..offset + at + 2]
-                .try_into()
-                .unwrap(),
-        )
+        u16::from_le_bytes(state.state[offset + at..offset + at + 2].try_into().unwrap())
     };
     let with = |state: &AnimatorState, at: usize, value: u16| {
         let mut state = state.clone();
@@ -586,10 +537,7 @@ fn a_restored_channel_index_must_name_a_state() {
         with(&running, 4, 2),
     ] {
         assert!(f.animator.restore_state(&bad).is_err());
-        assert_eq!(
-            f.animator.capture_state().unwrap().to_bytes().unwrap(),
-            before
-        );
+        assert_eq!(f.animator.capture_state().unwrap().to_bytes().unwrap(), before);
     }
     for _ in 0..20 {
         advance(&mut f);

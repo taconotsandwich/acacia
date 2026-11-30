@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
-    ImporterImplementation, ImporterMetadata, ImporterSettingsSchema,
+    ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
+    ImporterMetadata, ImporterSettingsSchema,
 };
 
 use crate::{WorkerCatalogProvenanceError, WorkerInitialization, WorkerReady};
@@ -10,20 +10,12 @@ fn assembly(path: &str, byte: u8) -> ManagedImporterAssembly {
     ManagedImporterAssembly::new(path, Sha256Digest::from_bytes([byte; 32])).unwrap()
 }
 
-fn runtime(
-    assemblies: Vec<ManagedImporterAssembly>,
-) -> Result<ManagedImporterRuntime, ManagedImporterRuntimeError> {
+fn runtime(assemblies: Vec<ManagedImporterAssembly>) -> Result<ManagedImporterRuntime, ManagedImporterRuntimeError> {
     ManagedImporterRuntime::new("/dotnet/libhostfxr.so", "/editor/dotnet", assemblies)
 }
 
 fn initialization() -> WorkerInitialization {
-    WorkerInitialization::new(
-        "engine-build-42",
-        ImportTarget::default(),
-        Vec::new(),
-        Vec::new(),
-    )
-    .unwrap()
+    WorkerInitialization::new("engine-build-42", ImportTarget::default(), Vec::new(), Vec::new()).unwrap()
 }
 
 fn managed_ready(assembly_sha256: Sha256Digest) -> WorkerReady {
@@ -37,22 +29,13 @@ fn managed_ready(assembly_sha256: Sha256Digest) -> WorkerReady {
         "engine-build-42",
     )
     .unwrap();
-    WorkerReady::new(
-        ImporterCatalog::new(vec![entry]).unwrap(),
-        "worker-build-42",
-    )
-    .unwrap()
+    WorkerReady::new(ImporterCatalog::new(vec![entry]).unwrap(), "worker-build-42").unwrap()
 }
 
 #[test]
 fn managed_importers_roundtrip_through_the_initialization_wire() {
-    let initialization = initialization().with_managed_importers(
-        runtime(vec![
-            assembly("/project/a.dll", 1),
-            assembly("/project/b.dll", 2),
-        ])
-        .unwrap(),
-    );
+    let initialization = initialization()
+        .with_managed_importers(runtime(vec![assembly("/project/a.dll", 1), assembly("/project/b.dll", 2)]).unwrap());
 
     let encoded = serde_json::to_vec(&initialization).unwrap();
 
@@ -76,22 +59,13 @@ fn managed_importer_runtime_rejects_malformed_declarations() {
         ),
         Err(ManagedImporterRuntimeError::MalformedPath { .. })
     ));
-    assert_eq!(
-        runtime(Vec::new()),
-        Err(ManagedImporterRuntimeError::NoAssemblies)
-    );
+    assert_eq!(runtime(Vec::new()), Err(ManagedImporterRuntimeError::NoAssemblies));
     assert!(matches!(
-        runtime(vec![
-            assembly("/project/b.dll", 1),
-            assembly("/project/a.dll", 2),
-        ]),
+        runtime(vec![assembly("/project/b.dll", 1), assembly("/project/a.dll", 2),]),
         Err(ManagedImporterRuntimeError::UnsortedAssemblies { .. })
     ));
     assert!(matches!(
-        runtime(vec![
-            assembly("/project/a.dll", 1),
-            assembly("/project/b.dll", 1),
-        ]),
+        runtime(vec![assembly("/project/a.dll", 1), assembly("/project/b.dll", 1),]),
         Err(ManagedImporterRuntimeError::DuplicateAssemblyDigest { .. })
     ));
     let encoded = br#"{

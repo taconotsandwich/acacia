@@ -40,12 +40,7 @@ impl TileTools {
     fn data_bytes(&self) -> Vec<u8> {
         let id = self.data_id();
         let snapshot = self.services.session().borrow().snapshot();
-        let path = &snapshot
-            .assets
-            .iter()
-            .find(|asset| asset.id == id)
-            .unwrap()
-            .path;
+        let path = &snapshot.assets.iter().find(|asset| asset.id == id).unwrap().path;
         std::fs::read(self.project.join(path)).unwrap()
     }
 
@@ -82,18 +77,12 @@ impl TileTools {
 
 #[test]
 fn box_fill_writes_every_cell_of_the_rectangle_once_on_release_and_undo_restores_it() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     tools.box_mode(3, CellAxis::PositiveY, 0);
     let before = tools.data_bytes();
     tools.box_drag([-1.75, 0.0, -0.75], [1.25, 0.0, 2.25]);
-    assert_eq!(
-        tools.data_bytes(),
-        before,
-        "preview must not write the asset"
-    );
+    assert_eq!(tools.data_bytes(), before, "preview must not write the asset");
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     tools.floor_pointer(ToolPointerPhase::Up, [1.25, 0.0, 2.25], 1);
     let filled = tools.data_bytes();
@@ -118,9 +107,7 @@ fn box_fill_writes_every_cell_of_the_rectangle_once_on_release_and_undo_restores
 
 #[test]
 fn box_erase_clears_only_the_floor_rectangle_and_undo_restores_its_cells() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     tools.seed_rectangle([-2, -1], [1, 2]);
     let before = tools.data_bytes();
@@ -148,9 +135,7 @@ fn box_erase_clears_only_the_floor_rectangle_and_undo_restores_its_cells() {
 
 #[test]
 fn shift_drag_extends_the_existing_rectangle_along_each_selected_floor_axis() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     for (axis, floor) in [
         (0, CellAxis::NegativeX),
         (1, CellAxis::PositiveY),
@@ -201,9 +186,7 @@ fn shift_drag_extends_the_existing_rectangle_along_each_selected_floor_axis() {
 
 #[test]
 fn box_previews_switch_from_64_meshes_to_bounded_wire_geometry_without_enumerating_cells() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     tools.box_mode(3, CellAxis::PositiveY, 0);
     tools.box_drag([0.25, 0.0, 0.25], [63.25, 0.0, 0.25]);
@@ -226,7 +209,12 @@ fn box_previews_switch_from_64_meshes_to_bounded_wire_geometry_without_enumerati
             shapes.len()
         );
         let max = [end[0].floor() + 1.0, 1.0, end[2].floor() + 1.0];
-        assert!(shapes.iter().any(|shape| matches!(shape, ToolShape::Line { from, to, .. } if *from == max || *to == max)), "wire geometry reaches the inclusive rectangle's outer corner");
+        assert!(
+            shapes
+                .iter()
+                .any(|shape| matches!(shape, ToolShape::Line { from, to, .. } if *from == max || *to == max)),
+            "wire geometry reaches the inclusive rectangle's outer corner"
+        );
     }
     tools
         .services
@@ -237,9 +225,7 @@ fn box_previews_switch_from_64_meshes_to_bounded_wire_geometry_without_enumerati
 
 #[test]
 fn box_escape_and_deactivation_cancel_both_modes_without_writes_or_undo() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     for mode in [3, 4] {
         let tools = TileTools::new(true);
         if mode == 4 {
@@ -264,9 +250,7 @@ fn box_escape_and_deactivation_cancel_both_modes_without_writes_or_undo() {
 
 #[test]
 fn box_mode_keys_route_to_the_shared_brush_and_missing_data_undoes_with_the_fill() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(false);
     tools
         .services
@@ -287,9 +271,7 @@ fn box_mode_keys_route_to_the_shared_brush_and_missing_data_undoes_with_the_fill
 
 #[test]
 fn transformed_box_axis_extension_keeps_local_cells_under_rotation_and_nonuniform_scale() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let rotation = glam::Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     let matrix = Mat4::from_scale_rotation_translation(
@@ -323,33 +305,13 @@ fn transformed_box_axis_extension_keeps_local_cells_under_rotation_and_nonunifor
         })
     };
     assert_eq!(
-        pointer(
-            ToolPointerPhase::Down,
-            [0.25, 10.0, 0.25],
-            [0.0, -1.0, 0.0],
-            false
-        ),
+        pointer(ToolPointerPhase::Down, [0.25, 10.0, 0.25], [0.0, -1.0, 0.0], false),
         ToolResponse::Captured
     );
-    pointer(
-        ToolPointerPhase::Drag,
-        [1.25, 10.0, 1.25],
-        [0.0, -1.0, 0.0],
-        false,
-    );
-    pointer(
-        ToolPointerPhase::Drag,
-        [-8.5, 12.5, 11.5],
-        [1.0, -1.0, -1.0],
-        true,
-    );
+    pointer(ToolPointerPhase::Drag, [1.25, 10.0, 1.25], [0.0, -1.0, 0.0], false);
+    pointer(ToolPointerPhase::Drag, [-8.5, 12.5, 11.5], [1.0, -1.0, -1.0], true);
     assert_eq!(tools.data().used_cell_count(), 0);
-    pointer(
-        ToolPointerPhase::Up,
-        [-8.5, 12.5, 11.5],
-        [1.0, -1.0, -1.0],
-        true,
-    );
+    pointer(ToolPointerPhase::Up, [-8.5, 12.5, 11.5], [1.0, -1.0, -1.0], true);
     let data = tools.data();
     assert_eq!(data.used_cell_count(), 12);
     for y in 0..=2 {
@@ -375,12 +337,7 @@ fn signed_boundary_target(cell: i32, origin: f32, direction: f32) {
     let ray_origin = [origin, 0.25, 0.25];
     let ray_direction = [direction, 0.0, 0.0];
     let hit = data
-        .raycast(
-            ray_origin.into(),
-            ray_direction.into(),
-            glam::Vec3::ONE,
-            f32::INFINITY,
-        )
+        .raycast(ray_origin.into(), ray_direction.into(), glam::Vec3::ONE, f32::INFINITY)
         .expect("canonical raycast must reach the real signed-boundary cell");
     assert_eq!(hit.cell, IVec3::new(cell, 0, 0));
     assert_eq!(hit.normal, IVec3::new(-(direction as i32), 0, 0));
@@ -448,16 +405,12 @@ fn signed_boundary_target(cell: i32, origin: f32, direction: f32) {
 
 #[test]
 fn signed_boundary_target_rejects_positive_exclusive_max_without_capture_or_write() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     signed_boundary_target(i32::MAX - 1, 2_147_483_904.0, -1.0);
 }
 
 #[test]
 fn signed_boundary_target_rejects_negative_neighbor_overflow_without_capture_or_write() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     signed_boundary_target(i32::MIN, -2_147_483_904.0, 1.0);
 }

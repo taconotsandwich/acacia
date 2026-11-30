@@ -22,10 +22,7 @@ fn test_decay_converges_to_zero() {
     let val = decay_value(initial, 0.0, decay_rate, duration);
     // With decay_rate = 5/duration and zero velocity, the value at t=duration
     // is a*(1+5)*e^{-5} ≈ 0.04*a, so we check < 5% of initial.
-    assert!(
-        val.abs() < 0.05 * initial.abs(),
-        "expected near-zero, got {val}"
-    );
+    assert!(val.abs() < 0.05 * initial.abs(), "expected near-zero, got {val}");
 }
 
 #[test]
@@ -39,10 +36,7 @@ fn test_decay_monotone_decrease() {
     for step in 1..=steps {
         let t = dt * step as f32;
         let val = decay_value(initial, 0.0, decay_rate, t).abs();
-        assert!(
-            val <= prev + 1e-6,
-            "non-monotone at step {step}: {val} > {prev}"
-        );
+        assert!(val <= prev + 1e-6, "non-monotone at step {step}: {val} > {prev}");
         prev = val;
     }
 }

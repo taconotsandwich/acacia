@@ -44,17 +44,13 @@ fn device_text(id: u64, field: u8) -> String {
 }
 
 fn input_status(id: u64) -> FfiMidiInputStatus {
-    let (code, status) = kept(NO_INPUT_STATUS, |out| {
-        acacia_audio_midi_input_status(id, out)
-    });
+    let (code, status) = kept(NO_INPUT_STATUS, |out| acacia_audio_midi_input_status(id, out));
     assert_eq!(code, StatusCode::Ok);
     status
 }
 
 fn output_status(id: u64) -> FfiMidiOutputStatus {
-    let (code, status) = kept(NO_OUTPUT_STATUS, |out| {
-        acacia_audio_midi_output_status(id, out)
-    });
+    let (code, status) = kept(NO_OUTPUT_STATUS, |out| acacia_audio_midi_output_status(id, out));
     assert_eq!(code, StatusCode::Ok);
     status
 }
@@ -63,24 +59,13 @@ fn output_status(id: u64) -> FfiMidiOutputStatus {
 fn read_input(id: u64, bytes: &mut [u8], info: &mut FfiMidiInputInfo) -> i32 {
     // SAFETY: `bytes` is a live, initialized slice of the length passed with
     // it.
-    unsafe {
-        acacia_audio_midi_input_read(id, bytes.as_mut_ptr(), bytes.len() as i32, Out::from(info))
-    }
+    unsafe { acacia_audio_midi_input_read(id, bytes.as_mut_ptr(), bytes.len() as i32, Out::from(info)) }
 }
 
 fn schedule(output: u64, sample: u64, message: &[u8]) -> u64 {
     let (code, id) = kept(0, |out| {
         // SAFETY: `message` is a live slice of the length passed with it.
-        unsafe {
-            acacia_audio_midi_output_schedule(
-                output,
-                0,
-                sample,
-                message.as_ptr(),
-                message.len() as i32,
-                out,
-            )
-        }
+        unsafe { acacia_audio_midi_output_schedule(output, 0, sample, message.as_ptr(), message.len() as i32, out) }
     });
     assert_eq!(code, StatusCode::Ok);
     id
@@ -89,9 +74,7 @@ fn schedule(output: u64, sample: u64, message: &[u8]) -> u64 {
 fn send(output: u64, message: &[u8]) -> u64 {
     let (code, id) = kept(0, |out| {
         // SAFETY: `message` is a live slice of the length passed with it.
-        unsafe {
-            acacia_audio_midi_output_send(output, message.as_ptr(), message.len() as i32, out)
-        }
+        unsafe { acacia_audio_midi_output_send(output, message.as_ptr(), message.len() as i32, out) }
     });
     assert_eq!(code, StatusCode::Ok);
     id
@@ -100,10 +83,7 @@ fn send(output: u64, message: &[u8]) -> u64 {
 #[test]
 #[ignore = "requires a running CoreMIDI or ALSA sequencer service"]
 fn native_midi_ffi_loopback_and_world_ownership() {
-    let suffix = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
+    let suffix = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
     let source_name = format!("Acacia MIDI入力 {suffix}");
     let sink_name = format!("Acacia MIDI output {suffix}");
     let mut source = midir::MidiOutput::new(&source_name)
@@ -148,16 +128,12 @@ fn native_midi_ffi_loopback_and_world_ownership() {
         let (code, input) = kept(0, |out| {
             // SAFETY: `source_id` is a live string of the length passed with
             // it.
-            unsafe {
-                acacia_audio_midi_input_open(source_id.as_ptr(), source_id.len() as i32, 2, 32, out)
-            }
+            unsafe { acacia_audio_midi_input_open(source_id.as_ptr(), source_id.len() as i32, 2, 32, out) }
         });
         assert_eq!(code, StatusCode::Ok);
         let (code, output) = kept(0, |out| {
             // SAFETY: `sink_id` is a live string of the length passed with it.
-            unsafe {
-                acacia_audio_midi_output_open(sink_id.as_ptr(), sink_id.len() as i32, 8, 128, out)
-            }
+            unsafe { acacia_audio_midi_output_open(sink_id.as_ptr(), sink_id.len() as i32, 8, 128, out) }
         });
         assert_eq!(code, StatusCode::Ok);
         until(|| output_status(output).flags & 2 != 0);
@@ -187,10 +163,7 @@ fn native_midi_ffi_loopback_and_world_ownership() {
         assert_eq!((paused.queue.pending, paused.sent), (1, 0));
         clock.set_paused(false);
         clock.advance(1);
-        assert_eq!(
-            rx.recv_timeout(Duration::from_secs(5)).unwrap(),
-            (bytes.to_vec(), 501)
-        );
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), (bytes.to_vec(), 501));
         until(|| output_status(output).sent == 1);
         assert_eq!(acacia_audio_midi_device_close(input), StatusCode::Ok);
         assert_eq!(read_input(input, &mut bytes, &mut info), 3);
@@ -200,10 +173,7 @@ fn native_midi_ffi_loopback_and_world_ownership() {
         assert_eq!(acacia_audio_midi_device_release(input), StatusCode::Ok);
         let sysex = [0xf0, 0x7d, 1, 2, 0xf7];
         send(output, &sysex);
-        assert_eq!(
-            rx.recv_timeout(Duration::from_secs(5)).unwrap(),
-            (sysex.to_vec(), 501)
-        );
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), (sysex.to_vec(), 501));
         until(|| output_status(output).sent == 2);
         schedule(output, 5000, &[0xf8]);
         assert_eq!(acacia_audio_midi_output_clear(output), 1);
@@ -213,9 +183,7 @@ fn native_midi_ffi_loopback_and_world_ownership() {
     .expect("no world is bound");
     let mut other = app();
     enter_world(&mut other.world, |_| {
-        let (code, untouched) = kept(NO_OUTPUT_STATUS, |out| {
-            acacia_audio_midi_output_status(output, out)
-        });
+        let (code, untouched) = kept(NO_OUTPUT_STATUS, |out| acacia_audio_midi_output_status(output, out));
         assert_eq!(code, StatusCode::InvalidArgument);
         assert_eq!(untouched.sent, 99);
     })
@@ -223,18 +191,10 @@ fn native_midi_ffi_loopback_and_world_ownership() {
     drop(world);
     clock.advance(5000);
     source.close();
-    until(|| {
-        !MidiDevices::inputs()
-            .unwrap()
-            .iter()
-            .any(|port| port.id == source_id)
-    });
+    until(|| !MidiDevices::inputs().unwrap().iter().any(|port| port.id == source_id));
     assert_eq!(port_text(snapshot, index, 1), frozen_name);
     assert_eq!(acacia_audio_midi_release(snapshot), StatusCode::Ok);
     // Joining the sink callback after the output worker closed is the final delivery barrier.
     sink.close();
-    assert!(
-        rx.try_iter().next().is_none(),
-        "closed output delivered queued MIDI"
-    );
+    assert!(rx.try_iter().next().is_none(), "closed output delivered queued MIDI");
 }

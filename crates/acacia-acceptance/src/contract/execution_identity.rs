@@ -46,12 +46,9 @@ pub struct ScenarioCaseMetadata {
 
 impl ScenarioCaseMetadata {
     pub(crate) fn reviewed(case_id: ScenarioCaseId, row_ordinal: usize) -> Result<Self, String> {
-        let row_ordinal = NonZeroUsize::new(row_ordinal)
-            .ok_or_else(|| "Scenario Outline row ordinal must be positive".to_owned())?;
-        Ok(Self {
-            case_id,
-            row_ordinal,
-        })
+        let row_ordinal =
+            NonZeroUsize::new(row_ordinal).ok_or_else(|| "Scenario Outline row ordinal must be positive".to_owned())?;
+        Ok(Self { case_id, row_ordinal })
     }
 
     #[must_use]
@@ -148,14 +145,10 @@ fn runtime_scenario_id(tags: &[String]) -> Result<GherkinScenarioId, String> {
             ids.len()
         ));
     };
-    GherkinScenarioId::parse(*id)
-        .map_err(|error| format!("runtime scenario ID `{id}` is invalid: {error}"))
+    GherkinScenarioId::parse(*id).map_err(|error| format!("runtime scenario ID `{id}` is invalid: {error}"))
 }
 
-fn expanded_case_id(
-    scenario: &Scenario,
-    scenario_id: &GherkinScenarioId,
-) -> Result<ScenarioCaseId, String> {
+fn expanded_case_id(scenario: &Scenario, scenario_id: &GherkinScenarioId) -> Result<ScenarioCaseId, String> {
     let [examples] = scenario.examples.as_slice() else {
         return Err(format!(
             "runtime Scenario Outline `{scenario_id}` must carry exactly one expanded Examples \
@@ -173,9 +166,10 @@ fn expanded_case_id(
             "runtime Scenario Outline `{scenario_id}` was not expanded to an Examples row"
         ));
     }
-    let table = examples.table.as_ref().ok_or_else(|| {
-        format!("runtime Scenario Outline `{scenario_id}` has no expanded Examples table")
-    })?;
+    let table = examples
+        .table
+        .as_ref()
+        .ok_or_else(|| format!("runtime Scenario Outline `{scenario_id}` has no expanded Examples table"))?;
     let [header, row] = table.rows.as_slice() else {
         return Err(format!(
             "runtime Scenario Outline `{scenario_id}` must carry one expanded Examples row, \

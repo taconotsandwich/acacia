@@ -2,8 +2,8 @@
 use super::contract::{CallbackCommandProjection, CallbackRefreshHint};
 use super::{
     contract::{
-        CallbackDropZone, CallbackStatus, HierarchyCallbackObservation, HierarchyUiOracleError,
-        finish, qualify_callback_identity, require_equal,
+        CallbackDropZone, CallbackStatus, HierarchyCallbackObservation, HierarchyUiOracleError, finish,
+        qualify_callback_identity, require_equal,
     },
     expected::{initial_rows, initial_state, moved_camera_rows, moved_camera_state},
     fixture::{CAMERA_ID, WORLD_CHILD_ID, WORLD_ROOT_ID},
@@ -71,10 +71,7 @@ pub(super) fn qualify_multiple_root_drag(
     finish(violations)
 }
 
-fn qualify_no_failure_diagnostic(
-    violations: &mut Vec<String>,
-    observation: &HierarchyCallbackObservation,
-) {
+fn qualify_no_failure_diagnostic(violations: &mut Vec<String>, observation: &HierarchyCallbackObservation) {
     for diagnostic in &observation.appended_diagnostics {
         if matches!(diagnostic.level.as_str(), "Warn" | "Error") {
             violations.push(format!(
@@ -103,10 +100,7 @@ fn reviewed_command() -> CallbackCommandProjection {
     }
 }
 
-fn qualify_world_subtree_unchanged(
-    violations: &mut Vec<String>,
-    observation: &HierarchyCallbackObservation,
-) {
+fn qualify_world_subtree_unchanged(violations: &mut Vec<String>, observation: &HierarchyCallbackObservation) {
     let before_world = observation
         .before
         .world
@@ -145,9 +139,7 @@ fn qualify_world_subtree_unchanged(
         _ => violations.push("World root is absent before or after the callback".to_owned()),
     }
     match (before_child, after_child) {
-        (Some(before), Some(after)) => {
-            require_equal(violations, "World child projection", after, before)
-        }
+        (Some(before), Some(after)) => require_equal(violations, "World child projection", after, before),
         _ => violations.push("World child is absent before or after the callback".to_owned()),
     }
 }

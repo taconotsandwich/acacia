@@ -1,10 +1,7 @@
 use super::*;
 
 fn write(world: &mut World, entity: acacia_core::Entity, value: &str) {
-    let state = world
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(entity)
-        .unwrap();
+    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
     let target = state.element_handle("label").unwrap();
     acacia_ui_mount::set_presentation_text(state, target, value).unwrap();
     placeholder_frame(world);
@@ -15,14 +12,7 @@ fn quads(world: &World) -> Vec<[f32; 4]> {
         .resource::<UiDrawList>()
         .text_instances
         .iter()
-        .map(|glyph| {
-            [
-                glyph.position[0],
-                glyph.position[1],
-                glyph.size[0],
-                glyph.size[1],
-            ]
-        })
+        .map(|glyph| [glyph.position[0], glyph.position[1], glyph.size[0], glyph.size[1]])
         .collect()
 }
 
@@ -35,11 +25,7 @@ fn writable_text_slots_paint_like_authored_runs_without_changing_topology() {
             "display:flex; width:240px; height:64px; padding:8px; justify-content:center; align-items:center;",
             false,
         ),
-        (
-            "div",
-            "display:block; width:90px; text-align:center;",
-            false,
-        ),
+        ("div", "display:block; width:90px; text-align:center;", false),
         (
             "div",
             "display:grid; width:180px; grid-template-columns:120px 60px; text-align:right;",
@@ -97,10 +83,7 @@ fn a_first_write_into_an_empty_element_leaves_the_rest_of_the_document_alone() {
     let label = node_index(&world, entity, "#label");
     let shapes = canvas(&world, entity).shaped_text.len();
     assert!(shapes > 0);
-    let state = world
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(entity)
-        .unwrap();
+    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
     let target = state.element_handle("label").unwrap();
     acacia_ui_mount::set_presentation_text(state, target, "Camera").unwrap();
 
@@ -137,12 +120,7 @@ fn a_first_write_into_an_empty_element_leaves_the_rest_of_the_document_alone() {
 
 #[test]
 fn writable_text_slots_survive_font_and_dpi_invalidation() {
-    let (mut world, entity) = input_canvas_scaled(
-        "<div id=\"label\" style=\"font-size:20px\"></div>",
-        400,
-        200,
-        1.0,
-    );
+    let (mut world, entity) = input_canvas_scaled("<div id=\"label\" style=\"font-size:20px\"></div>", 400, 200, 1.0);
     write(&mut world, entity, "Ready");
     assert!(!quads(&world).is_empty());
     let label = node_index(&world, entity, "#label");

@@ -105,37 +105,33 @@ fn rust_build_and_asset_processors_run_before_the_changed_event() {
     });
     assert_eq!(
         session
+            .call("buildProcessors", &json!({"stage": "preprocess", "build": build}))
+            .unwrap(),
+        json!([])
+    );
+    assert_eq!(
+        session
             .call(
                 "buildProcessors",
-                &json!({"stage": "preprocess", "build": build})
+                &json!({"stage": "postprocess", "build": build, "result": "succeeded", "durationMs": 4, "errors": []})
             )
             .unwrap(),
         json!([])
     );
-    assert_eq!(session.call("buildProcessors", &json!({"stage": "postprocess", "build": build, "result": "succeeded", "durationMs": 4, "errors": []})).unwrap(), json!([]));
     let changes = json!([{
         "kind": "imported", "asset": "00000000-0000-0000-0000-000000000001",
         "path": "assets/a.png", "oldPath": null
     }]);
-    assert_eq!(
-        session.call("assetPostprocessors", &changes).unwrap(),
-        json!([])
-    );
+    assert_eq!(session.call("assetPostprocessors", &changes).unwrap(), json!([]));
     session
-        .call(
-            "event",
-            &json!({"kind": "assetsChanged", "changes": changes}),
-        )
+        .call("event", &json!({"kind": "assetsChanged", "changes": changes}))
         .unwrap();
-    assert_eq!(
-        *calls.borrow(),
-        ["preprocess", "postprocess", "assets", "assetsEvent"]
-    );
+    assert_eq!(*calls.borrow(), ["preprocess", "postprocess", "assets", "assetsEvent"]);
 }
 
 use crate::{
-    AssetChangeKind, AssetChanges, AssetPostprocessor, BuildConfiguration, BuildProcessor,
-    BuildProfile, BuildReport, BuildTarget, asset_postprocessor, build_processor,
+    AssetChangeKind, AssetChanges, AssetPostprocessor, BuildConfiguration, BuildProcessor, BuildProfile, BuildReport,
+    BuildTarget, asset_postprocessor, build_processor,
 };
 
 fn typed(phase: &str) -> Result<bool, String> {
@@ -248,10 +244,7 @@ fn typed_processors_are_fresh_ordered_and_use_the_stage_failure_policy() {
         "outputPath": "out/linux", "startupNodeAsset": "", "aot": false
     });
     let preprocess = json!({"stage": "preprocess", "build": build});
-    assert_eq!(
-        session.call("buildProcessors", &preprocess).unwrap(),
-        json!([])
-    );
+    assert_eq!(session.call("buildProcessors", &preprocess).unwrap(), json!([]));
     assert_eq!(
         calls.borrow().as_slice(),
         ["typed.stamp.pre", "typed.refuse.pre", "typed.archive.pre"]
@@ -261,20 +254,13 @@ fn typed_processors_are_fresh_ordered_and_use_the_stage_failure_policy() {
     let failures = session.call("buildProcessors", &preprocess).unwrap();
     assert_eq!(failures.as_array().unwrap().len(), 1);
     assert!(failures[0].as_str().unwrap().contains("preprocess refused"));
-    assert_eq!(
-        calls.borrow().as_slice(),
-        ["typed.stamp.pre", "typed.refuse.pre"]
-    );
+    assert_eq!(calls.borrow().as_slice(), ["typed.stamp.pre", "typed.refuse.pre"]);
     calls.borrow_mut().clear();
     let failures = session.call("buildProcessors", &json!({"stage": "postprocess", "build": build, "result": "failed", "durationMs": 4, "errors": ["build error"]})).unwrap();
     assert_eq!(failures.as_array().unwrap().len(), 1);
     assert_eq!(
         calls.borrow().as_slice(),
-        [
-            "typed.stamp.post",
-            "typed.refuse.post",
-            "typed.archive.post"
-        ]
+        ["typed.stamp.post", "typed.refuse.post", "typed.archive.post"]
     );
     calls.borrow_mut().clear();
     let failures = session
@@ -289,10 +275,6 @@ fn typed_processors_are_fresh_ordered_and_use_the_stage_failure_policy() {
     assert_eq!(failures.as_array().unwrap().len(), 1);
     assert_eq!(
         calls.borrow().as_slice(),
-        [
-            "typed.stamp.assets",
-            "typed.refuse.assets",
-            "typed.archive.assets"
-        ]
+        ["typed.stamp.assets", "typed.refuse.assets", "typed.archive.assets"]
     );
 }

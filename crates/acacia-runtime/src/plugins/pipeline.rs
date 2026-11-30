@@ -4,11 +4,7 @@ use crate::{PlayerGraphics, RuntimeConfig};
 
 use super::{base, render};
 
-pub(crate) fn add_platform_plugins_for_config(
-    app: &mut App,
-    config: &RuntimeConfig,
-    graphics: PlayerGraphics,
-) {
+pub(crate) fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphics) {
     #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
     if config.is_2d_only() {
         add_2d_only_platform_plugins(app, config, graphics);
@@ -44,19 +40,12 @@ fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphic
     let _ = &mut *app;
     let _ = (config, &graphics);
 
-    #[cfg(all(
-        not(target_arch = "wasm32"),
-        feature = "acacia-rendering",
-        not(feature = "server")
-    ))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-rendering", not(feature = "server")))]
     {
         let installed = match graphics {
-            PlayerGraphics::Open => crate::graphics::install(app, config).and_then(|()| {
-                acacia_gpu::GpuPlugin::try_build(app).map_err(|error| error.to_string())
-            }),
-            PlayerGraphics::Device { device, shaders } => {
-                crate::graphics::install_device(app, device, shaders)
-            }
+            PlayerGraphics::Open => crate::graphics::install(app, config)
+                .and_then(|()| acacia_gpu::GpuPlugin::try_build(app).map_err(|error| error.to_string())),
+            PlayerGraphics::Device { device, shaders } => crate::graphics::install_device(app, device, shaders),
         };
         if let Err(error) = installed {
             crate::StartupFailure::record(app, format!("graphics startup failed: {error}"));

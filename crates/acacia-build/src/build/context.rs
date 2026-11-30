@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportRole, ImportTarget, TextureFormatOverride};
 use acacia_engine_packages::{
-    PLATFORM_BUILD_PACKAGE, ResolvedEnginePackages, host_platform_package_id,
-    platform_build_target, platform_build_targets, resolve_engine_packages,
+    PLATFORM_BUILD_PACKAGE, ResolvedEnginePackages, host_platform_package_id, platform_build_target,
+    platform_build_targets, resolve_engine_packages,
 };
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ProjectManifest};
 
@@ -91,9 +91,7 @@ impl OwnedHostSelection {
     fn from_borrowed(selection: HostSelection<'_>) -> Self {
         match selection {
             HostSelection::Std => Self::Std,
-            HostSelection::Profile(name, profile) => {
-                Self::Profile(name.to_string(), profile.clone())
-            }
+            HostSelection::Profile(name, profile) => Self::Profile(name.to_string(), profile.clone()),
         }
     }
 
@@ -106,11 +104,7 @@ impl OwnedHostSelection {
 }
 
 impl BuildContext {
-    pub fn new(
-        project_dir: &Path,
-        profile: BuildProfile,
-        target: TargetPlatform,
-    ) -> Result<Self, CliError> {
+    pub fn new(project_dir: &Path, profile: BuildProfile, target: TargetPlatform) -> Result<Self, CliError> {
         Self::new_with_host(project_dir, profile, target, None)
     }
 
@@ -123,11 +117,7 @@ impl BuildContext {
         Self::new_for_role(project_dir, profile, target, ImportRole::Client, host)
     }
 
-    pub fn new_server(
-        project_dir: &Path,
-        profile: BuildProfile,
-        target: TargetPlatform,
-    ) -> Result<Self, CliError> {
+    pub fn new_server(project_dir: &Path, profile: BuildProfile, target: TargetPlatform) -> Result<Self, CliError> {
         Self::new_server_with_host(project_dir, profile, target, None)
     }
 
@@ -276,16 +266,11 @@ impl BuildContext {
             .env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")
             .env("MSBUILDDISABLENODEREUSE", "1")
             .env("UseSharedCompilation", "false");
-        acacia_process_supervisor::run_captured(
-            command,
-            description,
-            self.process_deadline,
-            &|| {
-                self.process_cancellation
-                    .as_ref()
-                    .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
-            },
-        )
+        acacia_process_supervisor::run_captured(command, description, self.process_deadline, &|| {
+            self.process_cancellation
+                .as_ref()
+                .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
+        })
         .map_err(Into::into)
     }
 

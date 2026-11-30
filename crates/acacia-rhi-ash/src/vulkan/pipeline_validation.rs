@@ -1,16 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindingType, BufferBindingType, GraphicsCapabilities,
-    PipelineConstant, PipelineConstantValue, RhiError, RhiResult, SamplerBindingType,
-    ShaderEntryPointId, ShaderStage, ShaderStages, TextureSampleType,
-    validation::ShaderBindingRequirement,
+    BindGroupLayoutDescriptor, BindingType, BufferBindingType, GraphicsCapabilities, PipelineConstant,
+    PipelineConstantValue, RhiError, RhiResult, SamplerBindingType, ShaderEntryPointId, ShaderStage, ShaderStages,
+    TextureSampleType, validation::ShaderBindingRequirement,
 };
 use ash::vk;
 
 use super::shader_reflection::{
-    NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType,
-    ShaderSamplingPair, ShaderTextureClass,
+    NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType, ShaderSamplingPair,
+    ShaderTextureClass,
 };
 
 #[derive(Clone, Copy)]
@@ -67,8 +66,7 @@ pub(super) fn prepare_shader_stage(
     }
     validate_pipeline_constants(object, entry, constants)?;
     for mapping in &entry.abi.extension.bindings {
-        if mapping.group != mapping.descriptor_set || mapping.binding != mapping.descriptor_binding
-        {
+        if mapping.group != mapping.descriptor_set || mapping.binding != mapping.descriptor_binding {
             return Err(RhiError::ShaderRejected {
                 reason: format!(
                     "Vulkan entry point '{}' uses a non-identity descriptor binding map",
@@ -128,10 +126,7 @@ fn validate_pipeline_constants(
     {
         return Err(invalid(
             object,
-            format!(
-                "Vulkan artifact requires baked pipeline constant ID {}",
-                missing.id
-            ),
+            format!("Vulkan artifact requires baked pipeline constant ID {}", missing.id),
         ));
     }
     Ok(())
@@ -154,9 +149,7 @@ pub(super) fn validate_shader_bindings(
                     });
                 }
                 std::collections::btree_map::Entry::Occupied(mut entry) => {
-                    if entry.get().binding.array != binding.array
-                        || entry.get().binding.ty != binding.ty
-                    {
+                    if entry.get().binding.array != binding.array || entry.get().binding.ty != binding.ty {
                         return Err(invalid(
                             object,
                             format!(
@@ -220,8 +213,7 @@ pub(super) fn validate_shader_bindings(
                 ),
             ));
         }
-        let minimum_buffer_size =
-            validate_binding_type(object, *key, expected.binding.ty, entry.ty)?;
+        let minimum_buffer_size = validate_binding_type(object, *key, expected.binding.ty, entry.ty)?;
         requirements.push(ShaderBindingRequirement {
             group: key.descriptor_set,
             binding: key.binding,
@@ -239,10 +231,7 @@ pub(super) fn validate_immediate_size(
     stages: &[(&NativeShaderEntry, ShaderStages)],
 ) -> RhiResult<ShaderStages> {
     if !requested.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT) {
-        return Err(invalid(
-            object,
-            "immediate data size is not four-byte aligned",
-        ));
+        return Err(invalid(object, "immediate data size is not four-byte aligned"));
     }
     let mut expected = None;
     let mut visibility = ShaderStages::empty();
@@ -263,9 +252,7 @@ pub(super) fn validate_immediate_size(
     if requested != expected {
         return Err(invalid(
             object,
-            format!(
-                "immediate data size is {requested}, but selected shader stages require {expected}"
-            ),
+            format!("immediate data size is {requested}, but selected shader stages require {expected}"),
         ));
     }
     if requested > capabilities.limits.max_immediate_data_size {
@@ -291,16 +278,10 @@ pub(super) fn validate_vulkan_descriptor_limits(
                 ty: BufferBindingType::Uniform,
                 ..
             } => (&mut counts.uniform_buffers, &mut counts.set_uniform_buffers),
-            BindingType::Buffer { .. } => {
-                (&mut counts.storage_buffers, &mut counts.set_storage_buffers)
-            }
+            BindingType::Buffer { .. } => (&mut counts.storage_buffers, &mut counts.set_storage_buffers),
             BindingType::Sampler(_) => (&mut counts.samplers, &mut counts.set_samplers),
-            BindingType::Texture { .. } => {
-                (&mut counts.sampled_images, &mut counts.set_sampled_images)
-            }
-            BindingType::StorageTexture { .. } => {
-                (&mut counts.storage_images, &mut counts.set_storage_images)
-            }
+            BindingType::Texture { .. } => (&mut counts.sampled_images, &mut counts.set_sampled_images),
+            BindingType::StorageTexture { .. } => (&mut counts.storage_images, &mut counts.set_storage_images),
         };
         add_stages(stages, entry.visibility, count);
         *set = set.saturating_add(count);
@@ -443,12 +424,7 @@ fn validate_binding_type(
                 format: layout_format,
                 view_dimension: layout_dimension,
             },
-        ) if access == layout_access
-            && format == layout_format
-            && view_dimension == layout_dimension =>
-        {
-            Ok(None)
-        }
+        ) if access == layout_access && format == layout_format && view_dimension == layout_dimension => Ok(None),
         _ => Err(mismatch()),
     }
 }
@@ -501,13 +477,9 @@ fn layout_entry<'a>(
 }
 
 fn add_stages(destination: &mut [u64; 3], visibility: ShaderStages, count: u64) {
-    for (index, stage) in [
-        ShaderStages::VERTEX,
-        ShaderStages::FRAGMENT,
-        ShaderStages::COMPUTE,
-    ]
-    .into_iter()
-    .enumerate()
+    for (index, stage) in [ShaderStages::VERTEX, ShaderStages::FRAGMENT, ShaderStages::COMPUTE]
+        .into_iter()
+        .enumerate()
     {
         if visibility.contains(stage) {
             destination[index] = destination[index].saturating_add(count);
@@ -547,9 +519,7 @@ fn constant_values_match(left: PipelineConstantValue, right: PipelineConstantVal
         (PipelineConstantValue::I32(left), PipelineConstantValue::I32(right)) => left == right,
         (PipelineConstantValue::U32(left), PipelineConstantValue::U32(right)) => left == right,
         (PipelineConstantValue::F16(left), PipelineConstantValue::F16(right)) => left == right,
-        (PipelineConstantValue::F32(left), PipelineConstantValue::F32(right)) => {
-            left.to_bits() == right.to_bits()
-        }
+        (PipelineConstantValue::F32(left), PipelineConstantValue::F32(right)) => left.to_bits() == right.to_bits(),
         _ => false,
     }
 }

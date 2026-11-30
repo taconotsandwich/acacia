@@ -9,35 +9,21 @@ impl EditorSession {
     pub fn refresh_assets_with_options(
         &mut self,
         options: project::ProjectAssetRefreshOptions,
-    ) -> (
-        EditorCommandResult,
-        Option<project::ProjectAssetRefreshOutcome>,
-    ) {
+    ) -> (EditorCommandResult, Option<project::ProjectAssetRefreshOutcome>) {
         let service = match self.project_import_service() {
             Ok(service) => service,
             Err(error) => {
-                return (
-                    self.report_project_error("Asset refresh failed", "assets", error),
-                    None,
-                );
+                return (self.report_project_error("Asset refresh failed", "assets", error), None);
             }
         };
         let rows = self.previewed_asset_rows();
-        match project::refresh_project_assets_with_options(
-            &service,
-            &mut self.workspace.state,
-            options,
-        ) {
+        match project::refresh_project_assets_with_options(&service, &mut self.workspace.state, options) {
             Ok(outcome) => {
                 self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                 self.previews_rows_changed(rows);
                 let message = match options.mode {
-                    project::ProjectAssetRefreshMode::ScanOnly => {
-                        "Asset registry refreshed.".to_string()
-                    }
-                    project::ProjectAssetRefreshMode::ImportStale
-                        if outcome.imported_count == 0 =>
-                    {
+                    project::ProjectAssetRefreshMode::ScanOnly => "Asset registry refreshed.".to_string(),
+                    project::ProjectAssetRefreshMode::ImportStale if outcome.imported_count == 0 => {
                         "Asset registry refreshed; no stale assets to reimport.".to_string()
                     }
                     project::ProjectAssetRefreshMode::ImportStale => format!(
@@ -58,10 +44,7 @@ impl EditorSession {
                     Some(outcome),
                 )
             }
-            Err(err) => (
-                self.report_project_error("Asset refresh failed", "assets", err),
-                None,
-            ),
+            Err(err) => (self.report_project_error("Asset refresh failed", "assets", err), None),
         }
     }
 
@@ -76,11 +59,7 @@ impl EditorSession {
         };
         let rows = self.previewed_asset_rows();
         let replays_from = self.workspace.asset_replays_from();
-        match project::rescan_project_assets(
-            &service,
-            &mut self.workspace.state,
-            replays_from.as_ref(),
-        ) {
+        match project::rescan_project_assets(&service, &mut self.workspace.state, replays_from.as_ref()) {
             Ok(()) => {
                 self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
                 self.previews_rows_changed(rows);
@@ -128,20 +107,12 @@ impl EditorSession {
                 return self.report_project_error("Asset import failed", "assets", error);
             }
         };
-        let result = project::import_project_asset_with_options(
-            &service,
-            &mut self.workspace.state,
-            path,
-            options,
-        );
+        let result = project::import_project_asset_with_options(&service, &mut self.workspace.state, path, options);
         match result {
             Ok(outcome) => {
                 self.previews_imports_replaced(&[outcome.asset_id]);
                 EditorCommandResult::succeeded(
-                    format!(
-                        "Imported asset {path} with importer {}.",
-                        outcome.importer_id
-                    ),
+                    format!("Imported asset {path} with importer {}.", outcome.importer_id),
                     "assets",
                     vec![
                         EditorRefreshHint::Assets,
@@ -239,11 +210,7 @@ impl EditorSession {
         let service = match self.project_import_service() {
             Ok(service) => service,
             Err(error) => {
-                return self.report_project_error(
-                    "Background auto-import apply failed",
-                    "assets",
-                    error,
-                );
+                return self.report_project_error("Background auto-import apply failed", "assets", error);
             }
         };
         if let Err(error) = self.workspace.preserve_independent_imports() {
@@ -266,9 +233,7 @@ impl EditorSession {
                     vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
                 )
             }
-            Err(err) => {
-                self.report_project_error("Background auto-import apply failed", "assets", err)
-            }
+            Err(err) => self.report_project_error("Background auto-import apply failed", "assets", err),
         }
     }
 }

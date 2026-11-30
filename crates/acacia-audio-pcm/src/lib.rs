@@ -24,9 +24,7 @@ pub mod timestamp;
 pub mod wave;
 
 pub use definition::{PcmRecording, RecordedPcmDefinition};
-pub use timestamp::{
-    AudioPcmRead, AudioPcmReadInternal, AudioTimestampSource, CaptureBlock, CaptureTimestamp,
-};
+pub use timestamp::{AudioPcmRead, AudioPcmReadInternal, AudioTimestampSource, CaptureBlock, CaptureTimestamp};
 
 pub const MAX_SUBSCRIPTIONS: usize = 8;
 
@@ -37,9 +35,7 @@ pub struct AudioPcmOptions {
 
 impl Default for AudioPcmOptions {
     fn default() -> Self {
-        Self {
-            capacity_frames: 4096,
-        }
+        Self { capacity_frames: 4096 }
     }
 }
 
@@ -106,10 +102,7 @@ impl AudioPcmSubscription {
     }
 
     pub fn read(&mut self, output: &mut [f32]) -> Result<AudioPcmRead, AudioError> {
-        if !output
-            .len()
-            .is_multiple_of(usize::from(self.format.channels))
-        {
+        if !output.len().is_multiple_of(usize::from(self.format.channels)) {
             return Err(AudioError::InvalidParameter {
                 name: "output",
                 reason: "must hold whole interleaved PCM frames",
@@ -166,11 +159,9 @@ impl Tap {
 
     fn write_open(&mut self, samples: &[f32], timestamp: AudioPcmRead) {
         match &mut self.writer {
-            Sink::Reader(writer) => {
-                writer.write_stamped_observed(samples, timestamp, |frames, accepted| {
-                    self.recording.pcm_write(frames, accepted)
-                })
-            }
+            Sink::Reader(writer) => writer.write_stamped_observed(samples, timestamp, |frames, accepted| {
+                self.recording.pcm_write(frames, accepted)
+            }),
             Sink::Recording(writer) => self
                 .recording
                 .clip_write(|expected| writer.write(samples, timestamp, expected)),
@@ -196,17 +187,16 @@ impl AudioAnalyzer for Tap {
             return;
         }
         let frames = samples.len() / channels;
-        let discontinuous = std::mem::take(&mut self.reset)
-            || self.next_sample.is_some_and(|next| next != start_sample);
+        let discontinuous =
+            std::mem::take(&mut self.reset) || self.next_sample.is_some_and(|next| next != start_sample);
         self.write_open(
             samples,
             AudioPcmRead {
                 source_frame: self.source_frames,
                 dsp_sample: start_sample,
                 dsp_sample_rate: sample_rate,
-                host_time_nanos: (u128::from(start_sample) * 1_000_000_000
-                    / u128::from(sample_rate))
-                .min(u128::from(u64::MAX)) as u64,
+                host_time_nanos: (u128::from(start_sample) * 1_000_000_000 / u128::from(sample_rate))
+                    .min(u128::from(u64::MAX)) as u64,
                 timestamp_source: AudioTimestampSource::Dsp,
                 discontinuous,
                 ..Default::default()
@@ -228,24 +218,16 @@ impl AudioAnalyzer for Tap {
     fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(
-        &mut self,
-    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
+    fn recording_mut(&mut self) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(
-        &mut self,
-        input: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
 }
@@ -274,10 +256,7 @@ pub fn subscribe(
         format,
         clock,
         options,
-        (
-            options.capacity_frames as usize,
-            options.capacity_frames as usize,
-        ),
+        (options.capacity_frames as usize, options.capacity_frames as usize),
         memory,
     )
 }
@@ -334,11 +313,7 @@ pub fn subscribe_with_capacity(
             source_frames: 0,
             _reservation: reservation,
         },
-        AudioPcmSubscription {
-            reader,
-            shared,
-            format,
-        },
+        AudioPcmSubscription { reader, shared, format },
     ))
 }
 

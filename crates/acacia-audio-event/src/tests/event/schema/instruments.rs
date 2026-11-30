@@ -34,9 +34,7 @@ fn container_types_round_trip() {
         MusicSync::Immediate,
         MusicSync::NextBeat,
         MusicSync::NextBar,
-        MusicSync::NextCue {
-            name: "drop".into(),
-        },
+        MusicSync::NextCue { name: "drop".into() },
         MusicSync::ExitCue,
     ] {
         round_trip(&sync);
@@ -84,16 +82,12 @@ fn instrument_tags_name_each_container() {
 
 #[test]
 fn validate_accepts_each_container() {
-    surface_event(Instrument::Switch(switch()))
-        .validate()
-        .unwrap();
+    surface_event(Instrument::Switch(switch())).validate().unwrap();
     surface_event(Instrument::MusicSwitch(music_switch()))
         .validate()
         .unwrap();
     single_validates(Instrument::Playlist(playlist()));
-    dialogue_event(Instrument::Dialogue(dialogue()))
-        .validate()
-        .unwrap();
+    dialogue_event(Instrument::Dialogue(dialogue())).validate().unwrap();
 }
 
 fn single_validates(instrument: Instrument) {
@@ -105,34 +99,22 @@ fn switch_rejects_invalid_data() {
     let cases: Edits<SwitchContainer, 7> = [
         (|switch| switch.parameter.clear(), "instrument.parameter"),
         (|switch| switch.cases.clear(), "instrument.cases"),
-        (
-            |switch| switch.cases[0].label.clear(),
-            "instrument.cases[0].label",
-        ),
+        (|switch| switch.cases[0].label.clear(), "instrument.cases[0].label"),
         (
             |switch| switch.cases[1].label = "wood".into(),
             "instrument.cases[1].label",
         ),
-        (
-            |switch| switch.cases[0].event.clear(),
-            "instrument.cases[0].event",
-        ),
+        (|switch| switch.cases[0].event.clear(), "instrument.cases[0].event"),
         (
             |switch| switch.default_event = Some(String::new()),
             "instrument.default_event",
         ),
-        (
-            |switch| switch.crossfade.seconds = -1.0,
-            "instrument.crossfade",
-        ),
+        (|switch| switch.crossfade.seconds = -1.0, "instrument.crossfade"),
     ];
     for (edit, expected) in cases {
         let mut invalid = switch();
         edit(&mut invalid);
-        assert_invalid(
-            surface_event(Instrument::Switch(invalid)).validate(),
-            expected,
-        );
+        assert_invalid(surface_event(Instrument::Switch(invalid)).validate(), expected);
     }
     let mut invalid = switch();
     invalid.child.parameters.insert("speed".into(), f32::NAN);
@@ -171,20 +153,14 @@ fn playlist_rejects_invalid_data() {
         (segment("audio://a", 1, f32::NAN), "weight"),
         (group(Vec::new()), "at least one child"),
     ] {
-        assert_invalid(
-            event(Instrument::Playlist(invalid(root))).validate(),
-            expected,
-        );
+        assert_invalid(event(Instrument::Playlist(invalid(root))).validate(), expected);
     }
 
     let mut deep = segment("audio://a", 1, 1.0);
     for _ in 0..16 {
         deep = group(vec![deep]);
     }
-    assert_invalid(
-        event(Instrument::Playlist(invalid(deep))).validate(),
-        "levels deep",
-    );
+    assert_invalid(event(Instrument::Playlist(invalid(deep))).validate(), "levels deep");
     let wide = group(vec![segment("audio://a", 1, 1.0); 4096]);
     assert_invalid(
         event(Instrument::Playlist(invalid(wide))).validate(),
@@ -220,19 +196,12 @@ fn music_switch_rejects_invalid_data() {
             "rules[0].to",
         ),
         (
-            |music| {
-                music.rules[0].sync = MusicSync::NextCue {
-                    name: String::new(),
-                }
-            },
+            |music| music.rules[0].sync = MusicSync::NextCue { name: String::new() },
             "rules[0].sync",
         ),
         (|music| music.rules[0].fade_out.seconds = -1.0, "fade_out"),
         (|music| music.rules[0].fade_in.seconds = -1.0, "fade_in"),
-        (
-            |music| music.rules[0].bridge = Some(String::new()),
-            "rules[0].bridge",
-        ),
+        (|music| music.rules[0].bridge = Some(String::new()), "rules[0].bridge"),
         (
             |music| music.rules[0].destination_marker = Some(String::new()),
             "rules[0].destination_marker",
@@ -248,10 +217,7 @@ fn music_switch_rejects_invalid_data() {
     for (edit, expected) in cases {
         let mut invalid = music_switch();
         edit(&mut invalid);
-        assert_invalid(
-            surface_event(Instrument::MusicSwitch(invalid)).validate(),
-            expected,
-        );
+        assert_invalid(surface_event(Instrument::MusicSwitch(invalid)).validate(), expected);
     }
     assert_invalid(
         event(Instrument::MusicSwitch(music_switch())).validate(),
@@ -263,10 +229,7 @@ fn music_switch_rejects_invalid_data() {
 fn dialogue_rejects_invalid_data() {
     let cases: Edits<DialogueEvent, 7> = [
         (|dialogue| dialogue.arguments.clear(), "arguments"),
-        (
-            |dialogue| dialogue.arguments[1] = "speaker".into(),
-            "arguments[1]",
-        ),
+        (|dialogue| dialogue.arguments[1] = "speaker".into(), "arguments[1]"),
         (
             |dialogue| {
                 dialogue.entries.clear();
@@ -275,26 +238,14 @@ fn dialogue_rejects_invalid_data() {
             "entries",
         ),
         (|dialogue| dialogue.entries[0].path.clear(), "path"),
-        (
-            |dialogue| dialogue.entries[0].event.clear(),
-            "entries[0].event",
-        ),
-        (
-            |dialogue| dialogue.entries[0].weight = 0.0,
-            "entries[0].weight",
-        ),
-        (
-            |dialogue| dialogue.fallback = Some(String::new()),
-            "fallback",
-        ),
+        (|dialogue| dialogue.entries[0].event.clear(), "entries[0].event"),
+        (|dialogue| dialogue.entries[0].weight = 0.0, "entries[0].weight"),
+        (|dialogue| dialogue.fallback = Some(String::new()), "fallback"),
     ];
     for (edit, expected) in cases {
         let mut invalid = dialogue();
         edit(&mut invalid);
-        assert_invalid(
-            dialogue_event(Instrument::Dialogue(invalid)).validate(),
-            expected,
-        );
+        assert_invalid(dialogue_event(Instrument::Dialogue(invalid)).validate(), expected);
     }
     assert_invalid(
         event(Instrument::Dialogue(dialogue())).validate(),
@@ -308,9 +259,7 @@ fn dialogue_rejects_invalid_data() {
     );
     let mut fallback_only = dialogue();
     fallback_only.entries.clear();
-    dialogue_event(Instrument::Dialogue(fallback_only))
-        .validate()
-        .unwrap();
+    dialogue_event(Instrument::Dialogue(fallback_only)).validate().unwrap();
 }
 
 #[test]
@@ -321,14 +270,9 @@ fn multi_accepts_events_and_sequence_settings() {
         events,
         sequence,
     };
-    multi(
-        Vec::new(),
-        SelectionMode::Random,
-        vec!["audio://event".into()],
-        None,
-    )
-    .validate()
-    .unwrap();
+    multi(Vec::new(), SelectionMode::Random, vec!["audio://event".into()], None)
+        .validate()
+        .unwrap();
     multi(
         vec!["audio://clip".into()],
         SelectionMode::Sequential,
@@ -385,9 +329,7 @@ fn multi_accepts_events_and_sequence_settings() {
 
 #[test]
 fn layers_play_exactly_one_clip_or_event() {
-    let layered = |layer: EventLayer| Instrument::Layered {
-        layers: vec![layer],
-    };
+    let layered = |layer: EventLayer| Instrument::Layered { layers: vec![layer] };
     layered(EventLayer {
         event: Some("audio://event".into()),
         ..Default::default()
@@ -461,7 +403,6 @@ fn containers_keep_nested_rules_on_presets_and_quality() {
     assert_invalid(definition.validate(), "cannot hold voice presets");
 
     let mut definition = surface_event(Instrument::Switch(switch()));
-    definition.time_stretch.quality =
-        acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality;
+    definition.time_stretch.quality = acacia_audio_voice::voice::time_stretch::TimeStretchQuality::HighQuality;
     assert_invalid(definition.validate(), "leaf events");
 }

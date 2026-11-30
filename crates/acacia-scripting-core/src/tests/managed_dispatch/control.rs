@@ -1,8 +1,8 @@
 use super::super::*;
 use super::support::{CAPTURE, CLEANED_SERIAL, contact_2d, contact_3d, retirement, world};
 use crate::script_packet::{
-    DispatchContactPoint2D, DispatchContactPoint3D, DispatchControlRecord, DispatchTriggerEntry,
-    PACKET_HEADER_BYTES, RetirementIdentity, ScriptDispatchControl, WireRecord,
+    DispatchContactPoint2D, DispatchContactPoint3D, DispatchControlRecord, DispatchTriggerEntry, PACKET_HEADER_BYTES,
+    RetirementIdentity, ScriptDispatchControl, WireRecord,
 };
 
 #[test]
@@ -28,11 +28,7 @@ fn controls_in_one_callback_share_one_active_serial() {
         );
         CLEANED_SERIAL.with(|serial| assert_eq!(serial.get(), controls[0].dispatch_serial));
     });
-    assert!(
-        world
-            .get_resource::<ActiveManagedDispatchSerial>()
-            .is_none()
-    );
+    assert!(world.get_resource::<ActiveManagedDispatchSerial>().is_none());
 }
 
 #[test]
@@ -63,12 +59,7 @@ fn retirement_dispatch_chunks_exactly_at_the_entry_limit() {
         .collect::<Vec<_>>();
     let mut exact_world = world();
     assert!(dispatch_reference_retirements(&mut exact_world, 17, &exact));
-    assert_eq!(
-        exact_world
-            .resource::<ManagedDispatchState>()
-            .crossing_count(),
-        1
-    );
+    assert_eq!(exact_world.resource::<ManagedDispatchState>().crossing_count(), 1);
     CAPTURE.with(|capture| {
         let capture = capture.borrow();
         assert_eq!(capture.retirements.len(), 1);
@@ -77,9 +68,7 @@ fn retirement_dispatch_chunks_exactly_at_the_entry_limit() {
         assert_eq!(capture.headers[0].record_count, 1);
         assert_eq!(
             capture.headers[0].used_bytes as usize,
-            PACKET_HEADER_BYTES
-                + DispatchControlRecord::SIZE
-                + exact.len() * RetirementIdentity::SIZE
+            PACKET_HEADER_BYTES + DispatchControlRecord::SIZE + exact.len() * RetirementIdentity::SIZE
         );
     });
 
@@ -87,17 +76,8 @@ fn retirement_dispatch_chunks_exactly_at_the_entry_limit() {
         .map(retirement)
         .collect::<Vec<_>>();
     let mut overflow_world = world();
-    assert!(dispatch_reference_retirements(
-        &mut overflow_world,
-        23,
-        &overflow,
-    ));
-    assert_eq!(
-        overflow_world
-            .resource::<ManagedDispatchState>()
-            .crossing_count(),
-        2
-    );
+    assert!(dispatch_reference_retirements(&mut overflow_world, 23, &overflow,));
+    assert_eq!(overflow_world.resource::<ManagedDispatchState>().crossing_count(), 2);
     CAPTURE.with(|capture| {
         let capture = capture.borrow();
         assert_eq!(capture.retirements.len(), 2);
@@ -106,10 +86,7 @@ fn retirement_dispatch_chunks_exactly_at_the_entry_limit() {
         assert_eq!(capture.headers.len(), 2);
         assert_ne!(capture.headers[0].storage_epoch, 0);
         assert!(capture.headers[1].storage_epoch >= capture.headers[0].storage_epoch);
-        assert_eq!(
-            capture.retirements[0].1.len(),
-            MAX_RETIREMENT_ENTRIES_PER_PACKET
-        );
+        assert_eq!(capture.retirements[0].1.len(), MAX_RETIREMENT_ENTRIES_PER_PACKET);
         assert_eq!(capture.retirements[1].1.len(), 1);
         let captured = capture
             .retirements

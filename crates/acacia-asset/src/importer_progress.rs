@@ -5,10 +5,7 @@ use serde::{Deserialize, Serialize};
 /// `completed` and `total` share an importer-chosen unit, such as frames, bytes, or files. The
 /// unit is not named because a caller cannot use it for anything beyond the ratio already given.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImportProgressUpdateFields",
-    into = "ImportProgressUpdateFields"
-)]
+#[serde(try_from = "ImportProgressUpdateFields", into = "ImportProgressUpdateFields")]
 pub struct ImportProgressUpdate {
     /// Names the current stage in words suitable for display to a person.
     pub stage: String,

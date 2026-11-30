@@ -60,10 +60,7 @@ pub(super) fn draw_shadow_casters(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     casters: &ShadowCasters,
     res: &RenderResources<'_>,
-    pipelines: (
-        &acacia_gpu::api::RenderPipeline,
-        &acacia_gpu::api::RenderPipeline,
-    ),
+    pipelines: (&acacia_gpu::api::RenderPipeline, &acacia_gpu::api::RenderPipeline),
     views: impl IntoIterator<Item = Mat4>,
 ) {
     let frusta: Vec<_> = views.into_iter().map(Frustum::from_view_proj).collect();
@@ -91,9 +88,7 @@ pub(super) fn draw_shadow_casters(
         pass.set_bind_group(1, model, &[]);
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.set_index_buffer(indices.slice(..), acacia_gpu::api::IndexFormat::Uint32);
-        let instances = command
-            .instances
-            .map_or(0..1, |range| range.first..range.end());
+        let instances = command.instances.map_or(0..1, |range| range.first..range.end());
         pass.draw_indexed(0..command.index_count, 0, instances);
     }
 }

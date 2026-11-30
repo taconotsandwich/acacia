@@ -9,8 +9,8 @@ impl AssetLoader for CompiledUiDocumentLoader {
     type Asset = CompiledUiDocument;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<CompiledUiDocument, AssetError> {
-        let compiled = CompiledUiDocument::from_bytes(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let compiled =
+            CompiledUiDocument::from_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         Ok(compiled)
     }
 

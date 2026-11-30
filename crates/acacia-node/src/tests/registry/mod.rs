@@ -19,10 +19,7 @@ fn register_and_round_trip() {
     registry.register_runtime::<TestHealth>("TestHealth");
 
     let entity = world.spawn();
-    let original = TestHealth {
-        hp: 75,
-        max_hp: 100,
-    };
+    let original = TestHealth { hp: 75, max_hp: 100 };
     world.add_component(entity, original);
 
     // Serialize
@@ -140,10 +137,7 @@ fn register_with_default_provides_default_fn() {
     registry.register_runtime_with_default::<TestDefaultComponent>("TestDefaultComponent");
 
     let descriptor = registry.get_by_name("TestDefaultComponent").unwrap();
-    let default_fn = descriptor
-        .default_fn
-        .as_ref()
-        .expect("should have default_fn");
+    let default_fn = descriptor.default_fn.as_ref().expect("should have default_fn");
     let value = default_fn().unwrap();
 
     let table = value.as_table().expect("default should be a table");
@@ -167,9 +161,7 @@ impl Serialize for FailingSerialize {
     where
         S: serde::Serializer,
     {
-        Err(serde::ser::Error::custom(
-            "intentional serialization failure",
-        ))
+        Err(serde::ser::Error::custom("intentional serialization failure"))
     }
 }
 

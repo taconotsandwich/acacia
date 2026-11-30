@@ -86,11 +86,7 @@ fn node(kind: BtNodeKind, children: Vec<BtNode>) -> BtNode {
     }
 }
 
-pub(super) fn tick<F>(
-    runtime: &mut BtRegionRuntime,
-    delta_time: f32,
-    handler: F,
-) -> (LayerStatus, Vec<BtRequest>)
+pub(super) fn tick<F>(runtime: &mut BtRegionRuntime, delta_time: f32, handler: F) -> (LayerStatus, Vec<BtRequest>)
 where
     F: FnMut(BtRequest) -> BtResponse,
 {
@@ -122,11 +118,7 @@ where
     requests
 }
 
-fn drive<F>(
-    runtime: &mut BtRegionRuntime,
-    mut request: BtRequest,
-    mut handler: F,
-) -> (BtCompletion, Vec<BtRequest>)
+fn drive<F>(runtime: &mut BtRegionRuntime, mut request: BtRequest, mut handler: F) -> (BtCompletion, Vec<BtRequest>)
 where
     F: FnMut(BtRequest) -> BtResponse,
 {
@@ -136,9 +128,7 @@ where
         if let BtRequest::Complete(completion) = request {
             return (completion, requests);
         }
-        request = runtime
-            .resume(handler(request))
-            .expect("response should match request");
+        request = runtime.resume(handler(request)).expect("response should match request");
     }
 }
 

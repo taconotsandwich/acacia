@@ -32,10 +32,7 @@ fn raycast_respects_max_distance() {
     let far = Aabb3D::from_min_max(Vec3::new(50.0, -0.5, -0.5), Vec3::new(51.0, 0.5, 0.5));
     tree.insert(near, 1);
     tree.insert(far, 2);
-    let hits: Vec<u32> = tree
-        .raycast(Vec3::ZERO, Vec3::X, 10.0)
-        .map(|h| *h.value)
-        .collect();
+    let hits: Vec<u32> = tree.raycast(Vec3::ZERO, Vec3::X, 10.0).map(|h| *h.value).collect();
     assert_eq!(hits, vec![1]);
 }
 
@@ -58,10 +55,7 @@ fn query_sphere_finds_containing_aabb() {
     let mut tree: BvhTree<u32> = BvhTree::empty();
     let aabb = cube_at(Vec3::new(5.0, 0.0, 0.0), 1.0);
     tree.insert(aabb, 11);
-    let hits: Vec<u32> = tree
-        .query_sphere(Vec3::new(5.5, 0.5, 0.5), 0.1)
-        .copied()
-        .collect();
+    let hits: Vec<u32> = tree.query_sphere(Vec3::new(5.5, 0.5, 0.5), 0.1).copied().collect();
     assert_eq!(hits, vec![11]);
     assert_eq!(tree.query_sphere(Vec3::splat(100.0), 0.5).count(), 0);
 }

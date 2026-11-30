@@ -1,9 +1,7 @@
 use std::ptr;
 use std::slice;
 
-use acacia_video::{
-    ColorMatrix, ColorPrimaries, ColorRange, FrameColor, TransferFunction, VideoError,
-};
+use acacia_video::{ColorMatrix, ColorPrimaries, ColorRange, FrameColor, TransferFunction, VideoError};
 
 use super::bindings as b;
 
@@ -37,11 +35,7 @@ pub(super) fn copy_pixel_buffer(
     }
 }
 
-fn copy_locked(
-    buffer: b::CVImageBufferRef,
-    pts: Option<f64>,
-    duration: Option<f64>,
-) -> Result<RawFrame, VideoError> {
+fn copy_locked(buffer: b::CVImageBufferRef, pts: Option<f64>, duration: Option<f64>) -> Result<RawFrame, VideoError> {
     // SAFETY: PixelLock keeps this valid borrowed CVPixelBuffer locked for CPU
     // reads, so its immutable dimensions, format, and plane count may be read.
     let (width, height, format, plane_count) = unsafe {
@@ -74,23 +68,15 @@ fn copy_locked(
     let mut y = reserving_vec(layout.width.checked_mul(layout.height), "luma")?;
     let mut u = reserving_vec(layout.uv_width.checked_mul(layout.uv_height), "Cb chroma")?;
     let mut v = reserving_vec(layout.uv_width.checked_mul(layout.uv_height), "Cr chroma")?;
-    copy_plane(
-        layout.y_base,
-        layout.y_stride,
-        layout.width,
-        layout.height,
-        &mut y,
-    )?;
+    copy_plane(layout.y_base, layout.y_stride, layout.width, layout.height, &mut y)?;
     copy_chroma(&layout, &mut u, &mut v)?;
 
     Ok(RawFrame {
         y,
         u,
         v,
-        width: u32::try_from(layout.width)
-            .map_err(|_| VideoError::Decode("420v pixel width exceeds u32".into()))?,
-        height: u32::try_from(layout.height)
-            .map_err(|_| VideoError::Decode("420v pixel height exceeds u32".into()))?,
+        width: u32::try_from(layout.width).map_err(|_| VideoError::Decode("420v pixel width exceeds u32".into()))?,
+        height: u32::try_from(layout.height).map_err(|_| VideoError::Decode("420v pixel height exceeds u32".into()))?,
         color: frame_color(buffer, range, layout.width, layout.height)?,
         pts,
         duration,
@@ -168,8 +154,7 @@ fn validate_header(format: u32, plane_count: usize) -> Result<ColorRange, VideoE
 }
 
 fn reserving_vec(length: Option<usize>, plane: &str) -> Result<Vec<u8>, VideoError> {
-    let length =
-        length.ok_or_else(|| VideoError::Decode(format!("{plane} plane size overflow")))?;
+    let length = length.ok_or_else(|| VideoError::Decode(format!("{plane} plane size overflow")))?;
     let mut output = Vec::new();
     output
         .try_reserve_exact(length)
@@ -310,10 +295,7 @@ impl PixelLock {
                 "lock VideoToolbox 420v pixel buffer failed with CVReturn {status}"
             )));
         }
-        Ok(Self {
-            buffer,
-            locked: true,
-        })
+        Ok(Self { buffer, locked: true })
     }
 
     fn unlock(mut self) -> Result<(), VideoError> {

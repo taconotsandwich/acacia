@@ -52,9 +52,7 @@ pub(crate) use record;
 /// Register `records` through the host registry (no cross-language seam).
 pub(crate) fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
     let mut registry = NativeScriptRegistry::new();
-    registry
-        .register_records(records, None)
-        .expect("records must register");
+    registry.register_records(records, None).expect("records must register");
     registry
 }
 
@@ -101,11 +99,7 @@ pub(crate) fn stage(world: &mut World, entity: Entity, scripts: &[(&str, &[u8], 
 }
 
 /// Read a script instance while retaining its checked column borrow.
-pub(crate) fn script<T: 'static>(
-    world: &World,
-    entity: Entity,
-    cid: ComponentTypeId,
-) -> acacia_ecs::Borrow<'_, T> {
+pub(crate) fn script<T: 'static>(world: &World, entity: Entity, cid: ComponentTypeId) -> acacia_ecs::Borrow<'_, T> {
     crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), entity, cid)
         .expect("attached instance has the registered type")
 }

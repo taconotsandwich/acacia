@@ -139,9 +139,7 @@ fn importer_requests_share_the_original_build_deadline() {
     );
     let second = probe_request(directory.path(), "late.supervisor", "block");
     let started = Instant::now();
-    let failure = registry
-        .execute(IMPORTER_ID, &second.request, &mut ())
-        .unwrap_err();
+    let failure = registry.execute(IMPORTER_ID, &second.request, &mut ()).unwrap_err();
     assert_execution_failure(&failure, ImportFailureKind::TimedOut, &second.request);
     let process = failure.into_process().unwrap();
     assert_eq!(process.kind, ProcessRunErrorKind::Deadline);
@@ -169,9 +167,7 @@ fn cancellation_before_checkout_retires_the_already_started_worker() {
     let pid = execute_pid(&registry, &first.request);
     canceled.store(true, Ordering::Release);
     let second = probe_request(directory.path(), "canceled.supervisor", "success");
-    let failure = registry
-        .execute(IMPORTER_ID, &second.request, &mut ())
-        .unwrap_err();
+    let failure = registry.execute(IMPORTER_ID, &second.request, &mut ()).unwrap_err();
     let process = failure.into_process().unwrap();
     assert_eq!(process.kind, ProcessRunErrorKind::Canceled);
     assert!(process.cleanup_complete, "{process}");

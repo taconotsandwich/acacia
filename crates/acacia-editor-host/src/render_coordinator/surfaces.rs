@@ -7,17 +7,14 @@ use crate::world_view::WorldView;
 
 use super::gizmos::ExtensionGizmos;
 use super::{
-    RenderCoordinator, RenderState, VisibleRenderers, consume_frame_request,
-    editor_surface_should_render, request_frames, viewport_needs_startup_render,
+    RenderCoordinator, RenderState, VisibleRenderers, consume_frame_request, editor_surface_should_render,
+    request_frames, viewport_needs_startup_render,
 };
 use super::{VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST};
-use crate::game_view_metrics::{
-    RenderBufferMetrics, ViewportSurfaceMetrics, viewport_render_metrics,
-};
+use crate::game_view_metrics::{RenderBufferMetrics, ViewportSurfaceMetrics, viewport_render_metrics};
 use crate::viewport_preview::{
-    asset_preview_runtime_surface_size, asset_preview_uses_runtime_surface,
-    selected_static_image_preview_asset, static_image_preview_key, sync_asset_preview,
-    sync_authoring_viewport_preview,
+    asset_preview_runtime_surface_size, asset_preview_uses_runtime_surface, selected_static_image_preview_asset,
+    static_image_preview_key, sync_asset_preview, sync_authoring_viewport_preview,
 };
 use crate::viewport_preview_key::ViewportPreviewKey;
 use acacia_editor::session::PlayFrame;
@@ -217,9 +214,7 @@ fn measured_render_metrics(
     surface: Option<ViewportSurfaceMetrics>,
     scale: f32,
 ) -> Option<RenderBufferMetrics> {
-    let metrics = visible
-        .then(|| viewport_render_metrics(surface, scale))
-        .flatten();
+    let metrics = visible.then(|| viewport_render_metrics(surface, scale)).flatten();
     *measured |= metrics.is_some();
     metrics
 }
@@ -263,12 +258,10 @@ fn drive_world_viewport_surface(
         live_snapshot_enabled,
         playing,
     } = input;
-    let content_pending = visible
-        && (viewport_needs_startup_render(&renderer.startup_stats())
-            || renderer.pipelines_need_frame());
+    let content_pending =
+        visible && (viewport_needs_startup_render(&renderer.startup_stats()) || renderer.pipelines_need_frame());
     let drive_continuously = profiler_drives_render || camera_flying || content_pending;
-    let live_frame = live_frame
-        .filter(|frame| live_snapshot_enabled && Some(frame.generation) != *drawn_generation);
+    let live_frame = live_frame.filter(|frame| live_snapshot_enabled && Some(frame.generation) != *drawn_generation);
     let live_frame_available = live_frame.is_some();
     let mut size_changed = false;
 
@@ -402,26 +395,24 @@ fn drive_asset_preview_surface(
         };
     }
 
-    let drive_continuously = visible
-        && (viewport_needs_startup_render(&renderer.startup_stats())
-            || renderer.pipelines_need_frame());
+    let drive_continuously =
+        visible && (viewport_needs_startup_render(&renderer.startup_stats()) || renderer.pipelines_need_frame());
     let mut size_changed = false;
     let measured_size = measured_render_metrics(measured, visible, surface, scale);
-    let desired_render_size =
-        |active_key: &Option<ViewportPreviewKey>| -> Option<RenderBufferMetrics> {
-            if !visible {
-                return None;
-            }
-            if let Some(key) = active_key.as_ref()
-                && asset_preview_uses_runtime_surface(key)
-            {
-                return preview_target.or_else(|| {
-                    asset_preview_runtime_surface_size(key)
-                        .map(|[width, height]| RenderBufferMetrics::new(width, height, 1.0))
-                });
-            }
-            measured_size
-        };
+    let desired_render_size = |active_key: &Option<ViewportPreviewKey>| -> Option<RenderBufferMetrics> {
+        if !visible {
+            return None;
+        }
+        if let Some(key) = active_key.as_ref()
+            && asset_preview_uses_runtime_surface(key)
+        {
+            return preview_target.or_else(|| {
+                asset_preview_runtime_surface_size(key)
+                    .map(|[width, height]| RenderBufferMetrics::new(width, height, 1.0))
+            });
+        }
+        measured_size
+    };
 
     let render_size = desired_render_size(active_key);
     if let Some(metrics) = render_size {
@@ -435,8 +426,8 @@ fn drive_asset_preview_surface(
     }
 
     let requested_frames = *frame_requests;
-    let should_render = drive_continuously
-        || (visible && (requested_frames > 0 || size_changed || renderer.needs_more_frames()));
+    let should_render =
+        drive_continuously || (visible && (requested_frames > 0 || size_changed || renderer.needs_more_frames()));
     if !should_render {
         let frame = keep_presentation(renderer, visible);
         return AssetPreviewSurfaceTick {
@@ -471,9 +462,7 @@ fn drive_asset_preview_surface(
         }
     }
 
-    let uses_runtime_surface = active_key
-        .as_ref()
-        .is_some_and(asset_preview_uses_runtime_surface);
+    let uses_runtime_surface = active_key.as_ref().is_some_and(asset_preview_uses_runtime_surface);
     // A UIDocument preview renders at its own size. Any other preview draws
     // a world, so it waits, keeping its frame requests, for the panel's size.
     if !uses_runtime_surface && !*measured {
@@ -489,11 +478,7 @@ fn drive_asset_preview_surface(
     consume_frame_request(frame_requests, drive_continuously);
 
     let frame = if uses_runtime_surface {
-        present(
-            renderer,
-            ViewportSurfaceKind::RuntimeGameView,
-            frame_requests,
-        )
+        present(renderer, ViewportSurfaceKind::RuntimeGameView, frame_requests)
     } else {
         present(renderer, ViewportSurfaceKind::EditorWorld, frame_requests)
     };
@@ -539,9 +524,8 @@ fn drive_game_view_surface(
         };
     }
 
-    let drive_continuously = visible
-        && (viewport_needs_startup_render(&renderer.startup_stats())
-            || renderer.pipelines_need_frame());
+    let drive_continuously =
+        visible && (viewport_needs_startup_render(&renderer.startup_stats()) || renderer.pipelines_need_frame());
     let mut size_changed = false;
     if let Some(metrics) = render_surface.filter(|_| visible) {
         *measured = true;
@@ -555,14 +539,8 @@ fn drive_game_view_surface(
     }
 
     let requested_frames = *frame_requests;
-    let should_render = *measured
-        && editor_surface_should_render(
-            drive_continuously,
-            visible,
-            requested_frames,
-            size_changed,
-            false,
-        );
+    let should_render =
+        *measured && editor_surface_should_render(drive_continuously, visible, requested_frames, size_changed, false);
     if !should_render {
         let frame = keep_presentation(renderer, visible);
         return GameViewSurfaceTick {
@@ -589,11 +567,7 @@ fn drive_game_view_surface(
 
     consume_frame_request(frame_requests, drive_continuously);
 
-    let frame = present(
-        renderer,
-        ViewportSurfaceKind::RuntimeGameView,
-        frame_requests,
-    );
+    let frame = present(renderer, ViewportSurfaceKind::RuntimeGameView, frame_requests);
     GameViewSurfaceTick {
         frame: frame.filter(|_| visible),
         camera_status: Some(renderer.runtime_camera_status()),

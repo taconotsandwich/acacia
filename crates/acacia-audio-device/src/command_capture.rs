@@ -1,7 +1,6 @@
 use crate::SourceGraphDefinition;
 use acacia_audio_capture::{
-    RecordedAnalyzer, RecordedBusGraph, RecordedGraphClip, RecordedGraphClipSource,
-    RecordedSpatialVoice,
+    RecordedAnalyzer, RecordedBusGraph, RecordedGraphClip, RecordedGraphClipSource, RecordedSpatialVoice,
 };
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_core::SpeakerLayout;
@@ -19,8 +18,7 @@ pub type AudioCommandCaptureLog = acacia_audio_capture_api::AudioCommandCaptureL
     acacia_audio_capture::MixerCaptureDocument<crate::control_host::DeviceHost>,
 >;
 
-pub type RecordedAudioCommand =
-    acacia_audio_capture::RecordedAudioCommand<crate::SourceGraphDefinition>;
+pub type RecordedAudioCommand = acacia_audio_capture::RecordedAudioCommand<crate::SourceGraphDefinition>;
 
 pub type RecordedGraph<
     D = SourceGraphDefinition,
@@ -29,14 +27,11 @@ pub type RecordedGraph<
     S = Vec<u8>,
 > = acacia_audio_capture::RecordedGraph<D, C, N, S>;
 
-pub type RecordedGraphReplacement<G = RecordedGraph> =
-    acacia_audio_capture::RecordedGraphReplacement<G>;
+pub type RecordedGraphReplacement<G = RecordedGraph> = acacia_audio_capture::RecordedGraphReplacement<G>;
 
-pub type RecordedGraphReplacementState<G = Box<RecordedGraph>> =
-    acacia_audio_capture::RecordedGraphReplacementState<G>;
+pub type RecordedGraphReplacementState<G = Box<RecordedGraph>> = acacia_audio_capture::RecordedGraphReplacementState<G>;
 
-pub type RecordedVoiceGroup<V = Vec<RecordedPlayback>> =
-    acacia_audio_capture::RecordedVoiceGroup<V>;
+pub type RecordedVoiceGroup<V = Vec<RecordedPlayback>> = acacia_audio_capture::RecordedVoiceGroup<V>;
 
 pub type RecordedPlayback = acacia_audio_capture::RecordedPlayback<crate::SourceGraphDefinition>;
 
@@ -54,8 +49,7 @@ pub type RecordedPreparedVoice<
     M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
 > = acacia_audio_capture::RecordedPreparedVoice<P, A, H, D, S, M>;
 
-pub type RecordedMixerVoice<P = RecordedPreparedVoice> =
-    acacia_audio_capture::RecordedMixerVoice<P>;
+pub type RecordedMixerVoice<P = RecordedPreparedVoice> = acacia_audio_capture::RecordedMixerVoice<P>;
 
 pub type RecordedMixerState<
     G = RecordedBusGraph,

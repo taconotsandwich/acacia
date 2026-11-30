@@ -29,11 +29,7 @@ fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<
 /// refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_layer_get_by_name(
-    domain: u8,
-    name_ptr: *const u8,
-    name_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_layer_get_by_name(domain: u8, name_ptr: *const u8, name_len: i32) -> i32 {
     // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
     let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
@@ -42,10 +38,7 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(
             return -1;
         }
     };
-    with_layer_names(domain, |names| {
-        names.index_of(name).map(i32::from).unwrap_or(-1)
-    })
-    .unwrap_or_else(|| {
+    with_layer_names(domain, |names| names.index_of(name).map(i32::from).unwrap_or(-1)).unwrap_or_else(|| {
         set_last_error("no world pointer set");
         -2
     })
@@ -66,12 +59,7 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(
 /// a size query.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_layer_get_name(
-    domain: u8,
-    layer: i32,
-    out_buf: *mut u8,
-    buf_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_layer_get_name(domain: u8, layer: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
     // query the length.
     let out = match unsafe { query_out_slice(out_buf, buf_len) } {
@@ -132,10 +120,7 @@ pub unsafe extern "C" fn acacia_collision_preset_get(
     }
     acacia_scripting_core::ffi::access::read_world(|world| {
         let settings = world.get_resource::<acacia_app::CollisionSettings>();
-        let Some(filter) = settings
-            .as_ref()
-            .and_then(|settings| settings.presets.get(name))
-        else {
+        let Some(filter) = settings.as_ref().and_then(|settings| settings.presets.get(name)) else {
             set_last_error("unknown collision preset");
             return StatusCode::InvalidArgument;
         };

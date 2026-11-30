@@ -54,32 +54,19 @@ fn replication_plus_interest_gates_per_client() {
     let mut server = build_server_rep_interest(&fabric, 8010);
     let mut client = build_client_rep(&fabric, 8011);
 
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(8010))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(8010)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50
         ),
         "client did not connect"
     );
 
     // Get the client conn id and register it with the tracker.
-    let conn = *server
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .first()
-        .unwrap();
+    let conn = *server.world.resource::<NetworkSession>().connections().first().unwrap();
     {
         let tracker = server.world.resource_mut::<InterestTracker>();
         tracker.add_client(conn);
@@ -123,10 +110,7 @@ fn replication_plus_interest_gates_per_client() {
     let drive = |server: &mut App| {
         let plan = server.world.resource::<InterestTracker>().plan_update();
         let resolved = plan.resolve_custom(&server.world);
-        server
-            .world
-            .resource_mut::<InterestTracker>()
-            .apply_update(resolved);
+        server.world.resource_mut::<InterestTracker>().apply_update(resolved);
     };
 
     // First, drive a few ticks with the tracker updating before each.
@@ -144,10 +128,7 @@ fn replication_plus_interest_gates_per_client() {
         }
         iters += 1;
     }
-    assert!(
-        iters < 50,
-        "client never received inside entity within 50 ticks"
-    );
+    assert!(iters < 50, "client never received inside entity within 50 ticks");
     let client_inside = mapped_client_entity(&server, &client, inside_entity).unwrap();
 
     // Inside entity replicated, outside entity did NOT (relevancy gating).
@@ -196,10 +177,7 @@ fn replication_plus_interest_gates_per_client() {
     );
     let client_outside = mapped_client_entity(&server, &client, outside_entity).unwrap();
     assert_eq!(
-        *client
-            .world
-            .get_component::<Health>(client_outside)
-            .unwrap(),
+        *client.world.get_component::<Health>(client_outside).unwrap(),
         Health {
             current: 50.0,
             max: 50.0
@@ -242,10 +220,7 @@ fn replication_plus_interest_gates_per_client() {
     });
     assert!(reentered, "interest re-entry did not rehydrate the entity");
     assert_eq!(
-        server
-            .world
-            .resource::<NetworkEntityRegistry>()
-            .id_for(inside_entity),
+        server.world.resource::<NetworkEntityRegistry>().id_for(inside_entity),
         Some(stable_inside_id)
     );
     assert_ne!(
@@ -260,20 +235,12 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
     let mut server = build_server_rep_interest(&fabric, 8012);
     let mut client = build_client_rep(&fabric, 8013);
 
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(8012))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(8012)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50
         ),
         "client did not connect"
@@ -311,10 +278,7 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
     let drive_interest = |server: &mut App| {
         let plan = server.world.resource::<InterestTracker>().plan_update();
         let resolved = plan.resolve_custom(&server.world);
-        server
-            .world
-            .resource_mut::<InterestTracker>()
-            .apply_update(resolved);
+        server.world.resource_mut::<InterestTracker>().apply_update(resolved);
     };
 
     let mut initial_state_acked = false;
@@ -334,14 +298,8 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
             .resource::<ReplicationAcks>()
             .get(conn)
             .is_some_and(|state| {
-                state
-                    .baselines
-                    .keys()
-                    .any(|(entity, _component)| *entity == entity_a)
-                    && state
-                        .baselines
-                        .keys()
-                        .any(|(entity, _component)| *entity == entity_b)
+                state.baselines.keys().any(|(entity, _component)| *entity == entity_a)
+                    && state.baselines.keys().any(|(entity, _component)| *entity == entity_b)
             });
         if client_has_both && server_has_both_baselines {
             initial_state_acked = true;
@@ -380,21 +338,13 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
     assert!(!client.world.is_alive(client_a));
     drop(acks);
 
-    server
-        .world
-        .get_component_mut::<Health>(entity_a)
-        .unwrap()
-        .current = 125.0;
+    server.world.get_component_mut::<Health>(entity_a).unwrap().current = 125.0;
     drive_interest(&mut server);
     server.update();
     client.update();
     let absent_change_tick = server.world.resource::<ReplicationClock>().current();
 
-    server
-        .world
-        .get_component_mut::<Health>(entity_b)
-        .unwrap()
-        .current = 225.0;
+    server.world.get_component_mut::<Health>(entity_b).unwrap().current = 225.0;
 
     let mut unrelated_update_acked = false;
     for _ in 0..50 {
@@ -443,8 +393,5 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
         refreshed,
         "entity must receive a full refresh after re-entering interest"
     );
-    assert_ne!(
-        mapped_client_entity(&server, &client, entity_a).unwrap(),
-        client_a
-    );
+    assert_ne!(mapped_client_entity(&server, &client, entity_a).unwrap(), client_a);
 }

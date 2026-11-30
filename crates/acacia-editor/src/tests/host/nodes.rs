@@ -44,9 +44,13 @@ fn host_routes_world_node_reparent_by_node_id() {
     );
 
     assert!(response.is_success());
-    assert!(host.session.snapshot().nodes.iter().any(|node| {
-        node.id == second_child && node.parent_id.as_deref() == Some(first_child.as_str())
-    }));
+    assert!(
+        host.session
+            .snapshot()
+            .nodes
+            .iter()
+            .any(|node| { node.id == second_child && node.parent_id.as_deref() == Some(first_child.as_str()) })
+    );
 }
 
 #[test]
@@ -56,14 +60,9 @@ fn host_reparent_requires_node_argument() {
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::with_session(session);
 
-    let response = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.World.WorldNodes.Reparent",
-    ));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.WorldNodes.Reparent"));
 
-    assert_eq!(
-        response.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 /// A `dimension = "general"` create option produces a top-level general node
@@ -86,16 +85,12 @@ fn host_create_node_dimension_general_at_top_level() {
         ),
     );
 
-    assert!(
-        response.is_success(),
-        "general create succeeds: {response:?}"
-    );
+    assert!(response.is_success(), "general create succeeds: {response:?}");
     let node_id = response.value.unwrap().as_str().unwrap().to_string();
 
     // GetNode reflects the new node id at top level.
     let fetched = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetNode")
-            .with_argument("node", node_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetNode").with_argument("node", node_id.clone().into()),
     );
     assert!(fetched.is_success());
     let fetched_value = fetched.value.unwrap();

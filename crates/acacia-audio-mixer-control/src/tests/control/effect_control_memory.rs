@@ -80,19 +80,11 @@ fn effect_load_errors_admit_text_before_formatting_and_release_replaced_details(
     let baseline = memory.usage(None).reserved_bytes;
     let error = AudioError::Decode("故障".repeat(1024));
     let expected = error.to_string();
-    memory
-        .set_limit(None, baseline + expected.len() as u64)
-        .unwrap();
+    memory.set_limit(None, baseline + expected.len() as u64).unwrap();
     let operations = measure_memory_operations(|| control.set_load_error(&error));
     assert_eq!(operations.allocated_bytes, expected.len() as u64);
-    assert_eq!(
-        control.load_state,
-        EffectLoadState::Failed(expected.clone().into())
-    );
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        baseline + expected.len() as u64
-    );
+    assert_eq!(control.load_state, EffectLoadState::Failed(expected.clone().into()));
+    assert_eq!(memory.usage(None).reserved_bytes, baseline + expected.len() as u64);
     let operations = measure_memory_operations(|| control.set_load_error(&error));
     assert_eq!(operations.allocations, 0);
     assert!(

@@ -7,22 +7,14 @@ fn flush_set_transform() {
     let entity = world.spawn();
 
     let transform = FfiTransform3D {
-        position: crate::types::FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
+        position: crate::types::FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
         rotation: crate::types::FfiQuat {
             x: 0.0,
             y: 0.0,
             z: 0.0,
             w: 1.0,
         },
-        scale: crate::types::FfiVec3 {
-            x: 1.0,
-            y: 1.0,
-            z: 1.0,
-        },
+        scale: crate::types::FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
     };
     push_command(CoreCommand::SetTransform { entity, transform });
     flush_core_commands(&mut world);
@@ -54,22 +46,14 @@ fn insert_flush_dim_hooks(world: &mut World) {
 
 fn identity_ffi_transform_3d() -> FfiTransform3D {
     FfiTransform3D {
-        position: crate::types::FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
+        position: crate::types::FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
         rotation: crate::types::FfiQuat {
             x: 0.0,
             y: 0.0,
             z: 0.0,
             w: 1.0,
         },
-        scale: crate::types::FfiVec3 {
-            x: 1.0,
-            y: 1.0,
-            z: 1.0,
-        },
+        scale: crate::types::FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
     }
 }
 
@@ -82,10 +66,7 @@ fn flush_set_transform_on_general_node_inserts_nothing() {
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<TestDim>("TestDimFlush");
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        TestDim(acacia_script_fields::node_guard::DIMENSION_GENERAL),
-    );
+    world.add_component(entity, TestDim(acacia_script_fields::node_guard::DIMENSION_GENERAL));
 
     push_command(CoreCommand::SetTransform {
         entity,
@@ -107,10 +88,7 @@ fn flush_set_transform_on_3d_node_inserts() {
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<TestDim>("TestDimFlush");
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        TestDim(acacia_script_fields::node_guard::DIMENSION_3D),
-    );
+    world.add_component(entity, TestDim(acacia_script_fields::node_guard::DIMENSION_3D));
 
     push_command(CoreCommand::SetTransform {
         entity,
@@ -129,23 +107,15 @@ fn flush_set_parent_rejects_mismatched_edge() {
     insert_flush_dim_hooks(&mut world);
     world.register_component::<TestDim>("TestDimFlush");
     let parent = world.spawn();
-    world.add_component(
-        parent,
-        TestDim(acacia_script_fields::node_guard::DIMENSION_2D),
-    );
+    world.add_component(parent, TestDim(acacia_script_fields::node_guard::DIMENSION_2D));
     let child = world.spawn();
-    world.add_component(
-        child,
-        TestDim(acacia_script_fields::node_guard::DIMENSION_3D),
-    );
+    world.add_component(child, TestDim(acacia_script_fields::node_guard::DIMENSION_3D));
 
     push_command(CoreCommand::SetParent { child, parent });
     flush_core_commands(&mut world);
 
     assert!(
-        world
-            .get_component::<acacia_ecs::hierarchy::Parent>(child)
-            .is_none(),
+        world.get_component::<acacia_ecs::hierarchy::Parent>(child).is_none(),
         "a dimension-violating edge must not be wired at flush"
     );
 }
@@ -163,11 +133,7 @@ fn flush_set_parent_rejects_cycle() {
     });
     flush_core_commands(&mut world);
 
-    assert!(
-        world
-            .get_component::<acacia_ecs::hierarchy::Parent>(root)
-            .is_none()
-    );
+    assert!(world.get_component::<acacia_ecs::hierarchy::Parent>(root).is_none());
     assert_eq!(
         world
             .get_component::<acacia_ecs::hierarchy::Parent>(child)
@@ -197,9 +163,5 @@ fn flush_set_position() {
 
     let lt = world.get_component::<LocalTransform3D>(entity).unwrap();
     assert_eq!(lt.position, glam::Vec3::new(5.0, 6.0, 7.0));
-    assert_eq!(
-        lt.scale,
-        glam::Vec3::new(2.0, 2.0, 2.0),
-        "scale must be unchanged"
-    );
+    assert_eq!(lt.scale, glam::Vec3::new(2.0, 2.0, 2.0), "scale must be unchanged");
 }

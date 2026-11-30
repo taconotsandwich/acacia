@@ -54,11 +54,7 @@ fn panel_registry_has_complete_unique_metadata() {
 
     for panel in PANELS {
         assert!(!panel.title.is_empty(), "{} has an empty title", panel.id);
-        assert!(
-            !panel.short_title.is_empty(),
-            "{} has an empty short title",
-            panel.id
-        );
+        assert!(!panel.short_title.is_empty(), "{} has an empty short title", panel.id);
         assert_eq!(descriptor(panel.id), Some(panel));
     }
     assert_eq!(descriptor(UNKNOWN_PANEL), None);
@@ -66,10 +62,7 @@ fn panel_registry_has_complete_unique_metadata() {
 
 fn rust_source_paths(root: &Path) -> Vec<PathBuf> {
     fn visit(root: &Path, paths: &mut Vec<PathBuf>) {
-        let mut entries: Vec<PathBuf> = fs::read_dir(root)
-            .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .collect();
+        let mut entries: Vec<PathBuf> = fs::read_dir(root).unwrap().map(|entry| entry.unwrap().path()).collect();
         entries.sort();
 
         for path in entries {
@@ -216,11 +209,7 @@ fn contains_identifier(code: &str, target: &str) -> bool {
 #[test]
 fn editor_model_sources_are_frontend_neutral() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let forbidden = [
-        concat!("sli", "nt"),
-        concat!("wi", "nit"),
-        concat!("wg", "pu"),
-    ];
+    let forbidden = [concat!("sli", "nt"), concat!("wi", "nit"), concat!("wg", "pu")];
     let comment_probe = format!("// use {} :: Widget", forbidden[0]);
     let literal_probe = format!("const NAME: &str = \"{}::Widget\";", forbidden[0]);
     let character_probe = format!("let quote = b'\"'; type Probe = {}::Widget;", forbidden[0]);

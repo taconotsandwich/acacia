@@ -92,12 +92,7 @@ pub(super) fn normalize_grid(tileset: &mut TiledTileset) -> Result<(), TiledPars
     }
 
     if tileset.columns == 0 && tileset.image.width > 0 {
-        tileset.columns = cells_that_fit(
-            tileset.image.width,
-            tileset.tile_width,
-            tileset.spacing,
-            tileset.margin,
-        );
+        tileset.columns = cells_that_fit(tileset.image.width, tileset.tile_width, tileset.spacing, tileset.margin);
     }
     if tileset.tile_count == 0 && tileset.columns > 0 && tileset.image.height > 0 {
         let rows = cells_that_fit(
@@ -106,14 +101,13 @@ pub(super) fn normalize_grid(tileset: &mut TiledTileset) -> Result<(), TiledPars
             tileset.spacing,
             tileset.margin,
         );
-        tileset.tile_count =
-            tileset
-                .columns
-                .checked_mul(rows)
-                .ok_or_else(|| TiledParseError::InvalidValue {
-                    field: "tileset.tilecount".to_string(),
-                    value: "grid dimensions overflow u32".to_string(),
-                })?;
+        tileset.tile_count = tileset
+            .columns
+            .checked_mul(rows)
+            .ok_or_else(|| TiledParseError::InvalidValue {
+                field: "tileset.tilecount".to_string(),
+                value: "grid dimensions overflow u32".to_string(),
+            })?;
     }
     if tileset.tile_count > 0 && tileset.columns == 0 {
         return Err(TiledParseError::InvalidValue {
@@ -154,11 +148,7 @@ fn cells_that_fit(extent: u32, tile: u32, spacing: u32, margin: u32) -> u32 {
     ((extent - margins + spacing) / (tile + spacing)) as u32
 }
 
-fn validate_rects_fit(
-    tileset: &TiledTileset,
-    image_width: u32,
-    image_height: u32,
-) -> Result<(), TiledParseError> {
+fn validate_rects_fit(tileset: &TiledTileset, image_width: u32, image_height: u32) -> Result<(), TiledParseError> {
     if tileset.tile_count == 0 {
         return Ok(());
     }
@@ -174,9 +164,7 @@ fn validate_rects_fit(
     if right > u64::from(image_width) || bottom > u64::from(image_height) {
         return Err(TiledParseError::InvalidValue {
             field: "tileset image grid".to_string(),
-            value: format!(
-                "tile rect reaches ({right}, {bottom}) outside decoded image {image_width}x{image_height}"
-            ),
+            value: format!("tile rect reaches ({right}, {bottom}) outside decoded image {image_width}x{image_height}"),
         });
     }
     Ok(())
@@ -200,10 +188,7 @@ fn validate_animations(tileset: &TiledTileset) -> Result<(), TiledParseError> {
             if frame.duration_ms == 0 {
                 return Err(TiledParseError::InvalidValue {
                     field: "tile.animation.frame.duration".to_string(),
-                    value: format!(
-                        "tileset '{}' tile {} frame {index} lasts 0 ms",
-                        tileset.name, tile.id
-                    ),
+                    value: format!("tileset '{}' tile {} frame {index} lasts 0 ms", tileset.name, tile.id),
                 });
             }
         }

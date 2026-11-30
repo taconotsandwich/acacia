@@ -41,15 +41,11 @@ mod shell;
 #[cfg(feature = "animation3d")]
 pub use animation::AnimationGraph;
 #[cfg(feature = "animation3d")]
-pub use animation_inspector::model::{
-    AnimationInspection, AnimationRow, EntrySelection, PreviewState,
-};
+pub use animation_inspector::model::{AnimationInspection, AnimationRow, EntrySelection, PreviewState};
 #[cfg(feature = "behavior")]
 pub use behavior::BehaviorGraph;
 #[cfg(feature = "behavior")]
-pub use behavior_inspector::model::{
-    BehaviorInspection, InspectorCondition, InspectorRow, RowSelection,
-};
+pub use behavior_inspector::model::{BehaviorInspection, InspectorCondition, InspectorRow, RowSelection};
 #[cfg(any(feature = "animation3d", feature = "behavior"))]
 pub use inspector_lines::{InspectorLine, InspectorRoutes};
 #[cfg(feature = "schemas")]

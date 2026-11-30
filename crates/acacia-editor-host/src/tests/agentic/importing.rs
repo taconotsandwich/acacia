@@ -43,10 +43,10 @@ impl Project {
         let id = serde_json::to_value(response.value).unwrap()["jobId"].clone();
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
-            let response = self.owner.handle().dispatch(
-                acacia_editor_protocol::agentic::request("agentic.observe", json!({"jobId":id}))
-                    .unwrap(),
-            );
+            let response = self
+                .owner
+                .handle()
+                .dispatch(acacia_editor_protocol::agentic::request("agentic.observe", json!({"jobId":id})).unwrap());
             let job = serde_json::to_value(response.value).unwrap()["job"].clone();
             if !matches!(job["status"].as_str(), Some("queued" | "running")) {
                 return job;
@@ -67,17 +67,10 @@ fn the_step_after_an_import_finds_the_imported_asset() {
     ]}));
     assert_eq!(job["status"], "succeeded", "{job}");
     let results = &job["result"]["results"];
-    assert_eq!(
-        results[0]["value"]["message"], "Imported hero.txt.",
-        "{job}"
-    );
+    assert_eq!(results[0]["value"]["message"], "Imported hero.txt.", "{job}");
     let id = results[1]["value"]["id"].as_str().unwrap();
     let assets = project.owner.handle().dispatch(
-        acacia_editor_protocol::agentic::request(
-            "agentic.observe",
-            json!({"topic":"assets.changed"}),
-        )
-        .unwrap(),
+        acacia_editor_protocol::agentic::request("agentic.observe", json!({"topic":"assets.changed"})).unwrap(),
     );
     let assets = serde_json::to_value(assets.value).unwrap();
     let latest = &assets["events"].as_array().unwrap().last().unwrap()["data"];

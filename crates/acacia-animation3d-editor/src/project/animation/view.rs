@@ -1,8 +1,7 @@
 use std::path::Path;
 
 use acacia_editor::state::{
-    AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, EditorState,
-    InspectorField, Node,
+    AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, EditorState, InspectorField, Node,
 };
 
 #[path = "sprite_view.rs"]
@@ -10,9 +9,7 @@ mod sprite_view;
 use sprite_view::{selected_sprite_animation_clip_view, sprite_animation_clip_inspector_fields};
 
 use super::super::{ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE};
-use acacia_editor::project::{
-    key_value_text, open_project_dir_from_state, read_data_document, trim_float,
-};
+use acacia_editor::project::{key_value_text, open_project_dir_from_state, read_data_document, trim_float};
 
 pub(in crate::project) fn animation_clip_inspector_fields(
     project_dir: &Path,
@@ -39,16 +36,8 @@ fn animation_clip3d_inspector_fields(table: &acacia_binary::Table) -> Vec<Inspec
         .map_or(0, Vec::len);
     vec![
         InspectorField::new("Animation Clip", "Status", "Editable animation clip"),
-        InspectorField::new(
-            "Animation Clip",
-            "Schema",
-            toml_string_or_empty(table, "schema"),
-        ),
-        InspectorField::new(
-            "Animation Clip",
-            "Name",
-            toml_string_or_empty(table, "name"),
-        ),
+        InspectorField::new("Animation Clip", "Schema", toml_string_or_empty(table, "schema")),
+        InspectorField::new("Animation Clip", "Name", toml_string_or_empty(table, "name")),
         InspectorField::new(
             "Animation Clip",
             "Duration",
@@ -57,21 +46,10 @@ fn animation_clip3d_inspector_fields(table: &acacia_binary::Table) -> Vec<Inspec
         InspectorField::new(
             "Animation Clip",
             "Sample Rate",
-            format!(
-                "{} Hz",
-                trim_float(timeline_number_f64(table.get("sample_rate")))
-            ),
+            format!("{} Hz", trim_float(timeline_number_f64(table.get("sample_rate")))),
         ),
-        InspectorField::new(
-            "Animation Clip",
-            "Loop Mode",
-            toml_string_or_empty(table, "loop_mode"),
-        ),
-        InspectorField::new(
-            "Animation Clip",
-            "Skeleton",
-            toml_scalar_string(table.get("skeleton")),
-        ),
+        InspectorField::new("Animation Clip", "Loop Mode", toml_string_or_empty(table, "loop_mode")),
+        InspectorField::new("Animation Clip", "Skeleton", toml_scalar_string(table.get("skeleton"))),
         InspectorField::new("Animation Clip", "Bone Tracks", bone_tracks.to_string()),
         InspectorField::new("Animation Clip", "Morph Tracks", morph_tracks.to_string()),
     ]
@@ -102,11 +80,7 @@ fn format_seconds(value: f64) -> String {
 fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
     value
         .and_then(acacia_binary::Value::as_float)
-        .or_else(|| {
-            value
-                .and_then(acacia_binary::Value::as_integer)
-                .map(|v| v as f64)
-        })
+        .or_else(|| value.and_then(acacia_binary::Value::as_integer).map(|v| v as f64))
         .unwrap_or(0.0)
 }
 
@@ -125,10 +99,7 @@ fn animation_clip3d_curve_keys(
     let Some(curve) = curve else {
         return Vec::new();
     };
-    let Some(keyframes) = curve
-        .get("keyframes")
-        .and_then(acacia_binary::Value::as_array)
-    else {
+    let Some(keyframes) = curve.get("keyframes").and_then(acacia_binary::Value::as_array) else {
         return Vec::new();
     };
     let mut parsed = keyframes
@@ -228,10 +199,7 @@ fn animation_clip3d_lanes(table: &acacia_binary::Table) -> Vec<AnimationLaneView
         }
     }
 
-    if let Some(morph_tracks) = table
-        .get("morph_tracks")
-        .and_then(acacia_binary::Value::as_array)
-    {
+    if let Some(morph_tracks) = table.get("morph_tracks").and_then(acacia_binary::Value::as_array) {
         for (track_index, track) in morph_tracks.iter().enumerate() {
             let Some(track) = track.as_table() else {
                 continue;
@@ -246,18 +214,13 @@ fn animation_clip3d_lanes(table: &acacia_binary::Table) -> Vec<AnimationLaneView
                 "Morph Targets".to_string(),
                 target_name.to_string(),
                 "FloatCurve".to_string(),
-                track
-                    .get("weights")
-                    .and_then(acacia_binary::Value::as_table),
+                track.get("weights").and_then(acacia_binary::Value::as_table),
                 format!("morph_tracks[{track_index}].weights"),
             );
         }
     }
 
-    if let Some(root_motion) = table
-        .get("root_motion")
-        .and_then(acacia_binary::Value::as_table)
-    {
+    if let Some(root_motion) = table.get("root_motion").and_then(acacia_binary::Value::as_table) {
         for (field, label, kind) in [
             ("translations", "Translation", "Vec3Curve"),
             ("rotations", "Rotation", "QuatCurve"),
@@ -268,9 +231,7 @@ fn animation_clip3d_lanes(table: &acacia_binary::Table) -> Vec<AnimationLaneView
                 "Root Motion".to_string(),
                 label.to_string(),
                 kind.to_string(),
-                root_motion
-                    .get(field)
-                    .and_then(acacia_binary::Value::as_table),
+                root_motion.get(field).and_then(acacia_binary::Value::as_table),
                 format!("root_motion.{field}"),
             );
         }
@@ -280,10 +241,7 @@ fn animation_clip3d_lanes(table: &acacia_binary::Table) -> Vec<AnimationLaneView
     lanes
 }
 
-fn selected_animation_clip3d_view(
-    asset: &AssetEntry,
-    project_dir: &Path,
-) -> Option<AnimationPanelView> {
+fn selected_animation_clip3d_view(asset: &AssetEntry, project_dir: &Path) -> Option<AnimationPanelView> {
     let (type_header, table) = read_data_document(project_dir, &asset.path)?;
     if type_header != ANIMATION_CLIP_3D_DATA_TYPE {
         return None;
@@ -394,10 +352,7 @@ fn animation_node_error_view(
     }
 }
 
-fn selected_animation_node_view(
-    state: &EditorState,
-    project_dir: &Path,
-) -> Option<AnimationPanelView> {
+fn selected_animation_node_view(state: &EditorState, project_dir: &Path) -> Option<AnimationPanelView> {
     let node = state.selected_node()?;
     let clip_id = animator2d_clip_id(node)?;
     let node_label = node_label(node);
@@ -409,8 +364,7 @@ fn selected_animation_node_view(
         ));
     };
 
-    let Some(mut view) = selected_sprite_animation_clip_view(asset, state.assets(), project_dir)
-    else {
+    let Some(mut view) = selected_sprite_animation_clip_view(asset, state.assets(), project_dir) else {
         return Some(animation_node_error_view(
             node,
             asset.id.clone(),

@@ -1,9 +1,7 @@
 //! The concurrency page: a group reaches the file and comes back from it, one edit
 //! is one undo step, and what conflicts shows.
 
-use acacia_audio::{
-    ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, Fade, FadeShape,
-};
+use acacia_audio::{ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, Fade, FadeShape};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
@@ -27,8 +25,7 @@ const DUCK_RECOVERS: &str = "mixer-concurrency-duck-recovers";
 const SET: &str = "mixer-concurrency-set";
 const REMOVE: &str = "mixer-concurrency-remove";
 
-const BARE: &str =
-    "type = \"AudioMixerSettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+const BARE: &str = "type = \"AudioMixerSettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 const EVENT_PATH: &str = "assets/audio/step.acaciadata";
 const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = \"Master\"\nconcurrency = [\"Steps\"]\npriority = 128\nmax_instances = 2\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 
@@ -117,9 +114,7 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     editor.type_into(RULE, "sudden");
     editor.click(SET);
     editor.settle("the rule is refused", |editor| {
-        editor
-            .shown(DIAGNOSTICS)
-            .contains("'sudden' is not a concurrency rule")
+        editor.shown(DIAGNOSTICS).contains("'sudden' is not a concurrency rule")
     });
     assert_eq!(editor.disk(MIXER_PATH), written);
     editor.type_into(RULE, "stop_oldest");
@@ -135,9 +130,7 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     editor.type_into(MAX_COUNT, "4");
     editor.type_into(RETRIGGER, "");
     editor.click(SET);
-    editor.settle("the count moves", |editor| {
-        editor.shown(GROUPS).contains("at most 4")
-    });
+    editor.settle("the count moves", |editor| editor.shown(GROUPS).contains("at most 4"));
     let expected = ConcurrencySettings {
         max_count: 4,
         ..SETTINGS
@@ -145,9 +138,7 @@ fn a_group_writes_undoes_and_reads_back_from_the_file() {
     assert_eq!(on_disk(&editor), vec![("Steps".to_string(), expected)]);
 
     editor.click(REMOVE);
-    editor.settle("the group is removed", |editor| {
-        editor.shown(GROUPS) == NONE
-    });
+    editor.settle("the group is removed", |editor| editor.shown(GROUPS) == NONE);
     assert_eq!(on_disk(&editor), Vec::new());
     assert!(editor.disk(MIXER_PATH).contains("future_key = \"kept\""));
 }

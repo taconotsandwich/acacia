@@ -10,8 +10,8 @@ use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild,
-    TilemapColliderState, Tileset, generate_tilemap_colliders_system,
+    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState,
+    Tileset, generate_tilemap_colliders_system,
 };
 use criterion::{BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
@@ -19,9 +19,7 @@ use glam::{IVec2, UVec2, Vec2};
 static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
 
 fn sample_seed() -> u64 {
-    *SAMPLE_SEED
-        .get()
-        .expect("benchmark sample seed is initialized")
+    *SAMPLE_SEED.get().expect("benchmark sample seed is initialized")
 }
 
 struct Fixture {
@@ -74,15 +72,8 @@ fn fixture(side: u32) -> Fixture {
     for tile in initial.iter_mut().skip(sample_offset % 251).step_by(251) {
         *tile = TileCell::new(1);
     }
-    let tilemap = Tilemap2D::with_tiles(
-        loaded_tileset(),
-        Handle::new(AssetId::new()),
-        bounds,
-        0,
-        0,
-        initial,
-    )
-    .expect("benchmark tile count matches its dimensions");
+    let tilemap = Tilemap2D::with_tiles(loaded_tileset(), Handle::new(AssetId::new()), bounds, 0, 0, initial)
+        .expect("benchmark tile count matches its dimensions");
     let entity = world.spawn();
     world.add_component(entity, tilemap);
     world.add_component(
@@ -101,8 +92,7 @@ fn fixture(side: u32) -> Fixture {
     Fixture {
         world,
         tilemap: entity,
-        replacement: TileData::new(bounds, replacement)
-            .expect("replacement tile count matches the bounds"),
+        replacement: TileData::new(bounds, replacement).expect("replacement tile count matches the bounds"),
     }
 }
 

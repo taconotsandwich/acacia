@@ -71,11 +71,7 @@ fn transitions_on_a_playback_channel_report_property_unknown() {
 #[test]
 fn unknown_variable_type_reports_variable_type() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    builder.variable(
-        "bad",
-        "acacia.animation3d.type.unknown",
-        Some(GraphValue::F64(0.0)),
-    );
+    builder.variable("bad", "acacia.animation3d.type.unknown", Some(GraphValue::F64(0.0)));
     assert_code(&builder, "animation3d.variable_type");
 }
 
@@ -125,10 +121,7 @@ fn blend_node(builder: &mut GraphBuilder, alpha: acacia_graph::VariableId) -> No
 fn assert_code(builder: &GraphBuilder, expected: &str) {
     let failure = compile(&builder.graph).expect_err("graph should fail compilation");
     assert!(
-        failure
-            .diagnostics
-            .iter()
-            .any(|diagnostic| diagnostic.code == expected),
+        failure.diagnostics.iter().any(|diagnostic| diagnostic.code == expected),
         "missing diagnostic {expected}: {:?}",
         failure.diagnostics.as_slice()
     );

@@ -1,17 +1,8 @@
 use super::*;
 
 impl DeviceConsumer {
-    #[cfg(any(
-        any(test, feature = "test-support"),
-        target_os = "ios",
-        target_arch = "wasm32"
-    ))]
-    pub fn render(
-        &self,
-        port: u64,
-        adapter: &mut convert::FormatAdapter,
-        output: &mut [f32],
-    ) -> usize {
+    #[cfg(any(any(test, feature = "test-support"), target_os = "ios", target_arch = "wasm32"))]
+    pub fn render(&self, port: u64, adapter: &mut convert::FormatAdapter, output: &mut [f32]) -> usize {
         output.fill(0.0);
         self.with_current(
             port,
@@ -20,12 +11,7 @@ impl DeviceConsumer {
         )
     }
 
-    pub(super) fn with_current(
-        &self,
-        port: u64,
-        frames: usize,
-        render: impl FnOnce(&mut Playback) -> usize,
-    ) -> usize {
+    pub(super) fn with_current(&self, port: u64, frames: usize, render: impl FnOnce(&mut Playback) -> usize) -> usize {
         if !self.current(port) {
             return 0;
         }

@@ -2,14 +2,12 @@
 //! plugin installs them, authored through the graph panel: what the document holds
 //! beside the canvas, the plane a blend space places samples on, and every node kind.
 
-use acacia_animation3d::graph::authoring::{
-    AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema,
-};
+use acacia_animation3d::graph::authoring::{AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema};
 use acacia_app::App;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_graph::{
-    ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId,
-    GraphNode, GraphSchemaProvider, GraphSourceDocument, GraphValue, NodeId, PortId, VariableId,
+    ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphNode,
+    GraphSchemaProvider, GraphSourceDocument, GraphValue, NodeId, PortId, VariableId,
 };
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::session::schemas::GraphConnectionProposal;
@@ -48,11 +46,7 @@ impl GraphSchemaHooks for AnimationHooks {
             .collect())
     }
 
-    fn validate(
-        &self,
-        _domain: &str,
-        graph: &GraphDocument,
-    ) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
         let mut out = GraphDiagnostics::new();
         AnimationGraphSchema::new().validate(graph, &mut out);
         Ok(out.as_slice().to_vec())
@@ -86,8 +80,7 @@ fn fixture_packages(
         .find(|template| template.reference.key.as_str() == Keys::TEMPLATE_REST_POSE)
         .unwrap();
     let source = GraphSourceDocument::from_graph(template.instantiate("example")).unwrap();
-    let (temp, mut app, thread, entity, path) =
-        project_fixture_packages(source.source_bytes(), packages);
+    let (temp, mut app, thread, entity, path) = project_fixture_packages(source.source_bytes(), packages);
     thread
         .handle()
         .with_session(|session| {
@@ -148,13 +141,7 @@ fn text_of(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiEle
     acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
 }
 
-fn has_item(
-    app: &App,
-    entity: acacia_core::Entity,
-    collection: &str,
-    key: &str,
-    local: &str,
-) -> bool {
+fn has_item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, local: &str) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -264,13 +251,7 @@ fn a_graph_authors_its_settings_and_variables_beside_its_canvas() {
         center(
             app,
             entity,
-            item(
-                app,
-                entity,
-                "graph-variable-types",
-                data_type,
-                "graph-variable-add",
-            ),
+            item(app, entity, "graph-variable-types", data_type, "graph-variable-add"),
         )
     };
     let at = add(&app, Keys::TYPE_FLOAT);
@@ -279,10 +260,7 @@ fn a_graph_authors_its_settings_and_variables_beside_its_canvas() {
     click_at(&mut app, at);
     let held = document(&thread).variables;
     assert_eq!(held.len(), 2);
-    assert_eq!(
-        [held[0].name.as_str(), held[1].name.as_str()],
-        ["Float", "Trigger"]
-    );
+    assert_eq!([held[0].name.as_str(), held[1].name.as_str()], ["Float", "Trigger"]);
     assert_eq!(held[0].default_value, Some(GraphValue::F64(0.0)));
     assert_eq!(held[1].default_value, None);
     let (float, trigger) = (held[0].id, held[1].id);
@@ -323,10 +301,7 @@ fn a_graph_authors_its_settings_and_variables_beside_its_canvas() {
     );
     undo(&thread);
     run_until_idle(&mut app);
-    assert_eq!(
-        document(&thread).variables[0].default_value,
-        Some(GraphValue::F64(0.0))
-    );
+    assert_eq!(document(&thread).variables[0].default_value, Some(GraphValue::F64(0.0)));
 
     let remove = center(
         &app,
@@ -430,13 +405,7 @@ fn a_two_dimensional_blend_space_places_and_drags_samples_on_its_plane() {
         .with_session(|session| session.graphs_mut().select_graph_element(None, false))
         .unwrap();
     run_until_idle(&mut app);
-    assert!(!has_item(
-        &app,
-        entity,
-        "graph-plane-points",
-        "0",
-        "graph-plane-point"
-    ));
+    assert!(!has_item(&app, entity, "graph-plane-points", "0", "graph-plane-point"));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

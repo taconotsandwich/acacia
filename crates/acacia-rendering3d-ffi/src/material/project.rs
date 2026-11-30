@@ -1,11 +1,7 @@
 use acacia_core::AssetRef;
 use acacia_image::Texture;
-use acacia_material::{
-    AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind, AuthoredMaterialStore,
-};
-use acacia_scripting_core::abi::{
-    ArgError, IdIn, IdOut, copy_truncating, out_slice, required, slice,
-};
+use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind, AuthoredMaterialStore};
+use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, copy_truncating, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{StatusCode, report};
@@ -166,11 +162,8 @@ pub extern "C" fn acacia_project_material_set_texture(
     write_world(|world| {
         if let Some(assets) = world.get_resource::<AuthoredMaterialStore>()
             && let Some(asset) = assets.get(material)
-            && let Err(error) = asset.validate_property(
-                binding_signature,
-                property_key,
-                AuthoredMaterialPropertyKind::Texture2d,
-            )
+            && let Err(error) =
+                asset.validate_property(binding_signature, property_key, AuthoredMaterialPropertyKind::Texture2d)
         {
             set_last_error(&error);
             return StatusCode::InvalidArgument;
@@ -210,23 +203,18 @@ pub extern "C" fn acacia_project_material_get_texture(
     read_world(|world| {
         let assets = world.get_resource::<AuthoredMaterialStore>();
         if let Some(asset) = assets.as_ref().and_then(|store| store.get(material))
-            && let Err(error) = asset.validate_property(
-                binding_signature,
-                property_key,
-                AuthoredMaterialPropertyKind::Texture2d,
-            )
+            && let Err(error) =
+                asset.validate_property(binding_signature, property_key, AuthoredMaterialPropertyKind::Texture2d)
         {
             set_last_error(&error);
             return StatusCode::InvalidArgument;
         }
-        let override_texture = world
-            .get_resource::<AuthoredMaterialOverrideStore>()
-            .and_then(|store| {
-                store
-                    .get(material)
-                    .filter(|set| set.binding_signature() == binding_signature)
-                    .and_then(|set| set.texture(property_key))
-            });
+        let override_texture = world.get_resource::<AuthoredMaterialOverrideStore>().and_then(|store| {
+            store
+                .get(material)
+                .filter(|set| set.binding_signature() == binding_signature)
+                .and_then(|set| set.texture(property_key))
+        });
         let texture = if let Some(texture) = override_texture {
             texture
         } else {

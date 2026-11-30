@@ -38,9 +38,7 @@ fn capture_open_retries_only_when_a_route_changed_during_setup() {
     let mut attempts = 0;
     let result: Result<(), _> = open_route_stable(&session, || {
         attempts += 1;
-        Err(acacia_audio_core::AudioError::Device(
-            "permanent device failure".into(),
-        ))
+        Err(acacia_audio_core::AudioError::Device("permanent device failure".into()))
     });
     assert!(
         matches!(result, Err(acacia_audio_core::AudioError::Device(message)) if message == "permanent device failure")
@@ -59,9 +57,7 @@ fn capture_open_bounds_route_churn_and_preserves_suspend_consent() {
             if interrupted {
                 session.interrupted(crate::AudioSessionReason::Interruption);
             }
-            Err(acacia_audio_core::AudioError::Device(
-                "route still changing".into(),
-            ))
+            Err(acacia_audio_core::AudioError::Device("route still changing".into()))
         });
         assert!(result.is_err());
         assert_eq!(attempts, if interrupted { 1 } else { 3 });

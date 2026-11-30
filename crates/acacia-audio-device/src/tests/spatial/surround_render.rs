@@ -35,13 +35,7 @@ impl Harness {
         let (sender, receiver) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(sender.clone(), &config);
         let frames = samples.len();
-        let clip = AudioClip::buffered(
-            samples.into(),
-            48_000,
-            1,
-            frames as u64,
-            frames as f64 / 48_000.0,
-        );
+        let clip = AudioClip::buffered(samples.into(), 48_000, 1, frames as u64, frames as f64 / 48_000.0);
         let voice = audio
             .play(
                 &clip,
@@ -94,8 +88,7 @@ impl Harness {
             while let Ok(command) = self.receiver.try_recv() {
                 self.engine.apply_command(command).unwrap();
             }
-            self.engine
-                .render(&mut output, frames, self.channels, 48_000);
+            self.engine.render(&mut output, frames, self.channels, 48_000);
             self.engine.advance_clock(frames as u64);
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -139,11 +132,7 @@ fn two_dimensional_mono_pan_moves_from_center_to_each_side_without_lfe_or_height
         h.pan(pan);
         for frame in h.render(17).chunks_exact(layout.channels()) {
             for (channel, sample) in frame.iter().enumerate() {
-                let expected = if channel == expected_channel {
-                    0.25
-                } else {
-                    0.0
-                };
+                let expected = if channel == expected_channel { 0.25 } else { 0.0 };
                 assert!((sample - expected).abs() < 1e-5, "pan={pan}: {frame:?}");
             }
         }
@@ -175,14 +164,10 @@ fn wider_hrtf_outputs_match_stereo_ears_and_keep_the_complete_tail() {
             .into_iter()
             .find_map(|role| speakers.iter().position(|speaker| *speaker == role))
             .unwrap();
-        let right = [
-            Speaker::FrontRight,
-            Speaker::TopFrontRight,
-            Speaker::BackRight,
-        ]
-        .into_iter()
-        .find_map(|role| speakers.iter().position(|speaker| *speaker == role))
-        .unwrap();
+        let right = [Speaker::FrontRight, Speaker::TopFrontRight, Speaker::BackRight]
+            .into_iter()
+            .find_map(|role| speakers.iter().position(|speaker| *speaker == role))
+            .unwrap();
         let mut reference = Harness::new(&stereo, Spatializer::Hrtf, false, vec![0.5]);
         let mut actual = Harness::new(&layout, Spatializer::Hrtf, false, vec![0.5]);
         reference.point(Vec3::X);
@@ -191,12 +176,7 @@ fn wider_hrtf_outputs_match_stereo_ears_and_keep_the_complete_tail() {
         for _ in 0..32 {
             let a = reference.render(16);
             let b = actual.render(16);
-            for (stereo, frame) in a
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .zip(b.chunks_exact(layout.channels()))
-            {
+            for (stereo, frame) in a.as_chunks::<2>().0.iter().zip(b.chunks_exact(layout.channels())) {
                 assert!((stereo[0] - frame[left]).abs() < 1e-6);
                 assert!((stereo[1] - frame[right]).abs() < 1e-6);
                 for (channel, sample) in frame.iter().enumerate() {

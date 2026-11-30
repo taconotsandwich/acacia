@@ -28,11 +28,7 @@ fn fixture(root: &Path) {
             "products/server/backend-conformanceServer": A_SHA256,
         },
     });
-    fs::write(
-        root.join("manifest.json"),
-        serde_json::to_vec(&manifest).unwrap(),
-    )
-    .unwrap();
+    fs::write(root.join("manifest.json"), serde_json::to_vec(&manifest).unwrap()).unwrap();
 }
 
 #[test]
@@ -64,8 +60,7 @@ fn a_manifest_cannot_select_a_product_outside_its_prepared_directory() {
     let directory = tempfile::tempdir().unwrap();
     fixture(directory.path());
     let path = directory.path().join("manifest.json");
-    let mut manifest: serde_json::Value =
-        serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let mut manifest: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     manifest["client"] = "../foreign".into();
     fs::write(path, serde_json::to_vec(&manifest).unwrap()).unwrap();
     assert!(std::panic::catch_unwind(|| prepared::load(directory.path())).is_err());

@@ -3,8 +3,8 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use crate::ffi_types::FfiAudioPreset;
 use crate::ffi_types::{
-    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioGraphClip, FfiAudioMixMatrix,
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioGraphClip,
+    FfiAudioMixMatrix,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, In, Out};
@@ -122,18 +122,13 @@ pub extern "C" fn acacia_audio_graph_replace(
         Ok(fade) => fade,
         Err(error) => return status_from_audio_error(error),
     };
-    super::voice::with_audio_state_mut(|audio| {
-        audio.replace_graph(VoiceId(voice), &graph, at, fade)
-    })
+    super::voice::with_audio_state_mut(|audio| audio.replace_graph(VoiceId(voice), &graph, at, fade))
 }
 
 /// Reports Idle=0, Pending=1, Active=2, Complete=3, Rejected=4.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_graph_replacement_state(
-    voice: u32,
-    out: Out<'_, u32>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_graph_replacement_state(voice: u32, out: Out<'_, u32>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -174,12 +169,7 @@ struct Playback<'a> {
 /// `gain_count` readable floats.
 /// `curve_ptr` points to `curve_len` readable attenuation points, or
 /// `curve_len` is 0.
-unsafe fn play(
-    handle: u64,
-    playback: Playback<'_>,
-    placement: Option<Placement>,
-    out: Out<'_, u32>,
-) -> StatusCode {
+unsafe fn play(handle: u64, playback: Playback<'_>, placement: Option<Placement>, out: Out<'_, u32>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -195,11 +185,10 @@ unsafe fn play(
     };
     // SAFETY: the caller passes `spatializer_ptr` as `spatializer_len`
     // readable bytes, or a zero length.
-    let spatializer =
-        match unsafe { abi::slice(playback.spatializer_ptr, playback.spatializer_len) } {
-            Ok(bytes) => bytes,
-            Err(err) => return report("spatializer_ptr", err),
-        };
+    let spatializer = match unsafe { abi::slice(playback.spatializer_ptr, playback.spatializer_len) } {
+        Ok(bytes) => bytes,
+        Err(err) => return report("spatializer_ptr", err),
+    };
     // SAFETY: the caller passes the preset's arrays as this function's
     // contract states.
     let preset = match unsafe { super::preset::optional(playback.preset) } {
@@ -208,11 +197,10 @@ unsafe fn play(
     };
     // SAFETY: the caller passes `markers_ptr` as `markers_len` readable
     // floats, or a zero length.
-    let markers =
-        match unsafe { super::marker_positions(playback.markers_ptr, playback.markers_len) } {
-            Ok(markers) => markers,
-            Err(status) => return status,
-        };
+    let markers = match unsafe { super::marker_positions(playback.markers_ptr, playback.markers_len) } {
+        Ok(markers) => markers,
+        Err(status) => return status,
+    };
     // SAFETY: the caller passes the concurrency groups as this function's
     // contract states.
     let concurrency = match unsafe { super::concurrency::resolve_options(playback.concurrency) } {
@@ -221,11 +209,10 @@ unsafe fn play(
     };
     // SAFETY: the caller passes the matrix gains as this function's
     // contract states.
-    let mix_matrix =
-        match unsafe { crate::conversions::channels::resolve_matrix(playback.mix_matrix) } {
-            Ok(matrix) => matrix,
-            Err(error) => return status_from_audio_error(error),
-        };
+    let mix_matrix = match unsafe { crate::conversions::channels::resolve_matrix(playback.mix_matrix) } {
+        Ok(matrix) => matrix,
+        Err(error) => return status_from_audio_error(error),
+    };
     // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
     // or a zero length.
     let curve = match unsafe { super::attenuation::curve(playback.curve_ptr, playback.curve_len) } {
@@ -453,13 +440,7 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph_attached(
 /// # Safety
 ///
 /// `name` must be readable for `length` bytes.
-unsafe fn control(
-    voice: u32,
-    name: *const u8,
-    length: u32,
-    value: Option<GraphValue>,
-    at: u64,
-) -> StatusCode {
+unsafe fn control(voice: u32, name: *const u8, length: u32, value: Option<GraphValue>, at: u64) -> StatusCode {
     if length == 0 || length > MAX_INPUT_NAME {
         return value::invalid("graph input name length is outside 1..=128");
     }
@@ -522,15 +503,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_boolean(
         return value::invalid("graph boolean must be 0 or 1");
     }
     // SAFETY: this export's contract is the contract of `control`.
-    unsafe {
-        control(
-            voice,
-            name,
-            length,
-            Some(GraphValue::Boolean(value != 0)),
-            at,
-        )
-    }
+    unsafe { control(voice, name, length, Some(GraphValue::Boolean(value != 0)), at) }
 }
 
 /// # Safety
@@ -538,12 +511,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_boolean(
 /// `name` must be readable for `length` bytes of UTF-8.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_graph_trigger(
-    voice: u32,
-    name: *const u8,
-    length: u32,
-    at: u64,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_graph_trigger(voice: u32, name: *const u8, length: u32, at: u64) -> StatusCode {
     // SAFETY: this export's contract is the contract of `control`.
     unsafe { control(voice, name, length, None, at) }
 }

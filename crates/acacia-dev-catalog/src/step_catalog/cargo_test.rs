@@ -5,10 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cargo_inventory::{CargoInventory, InventoryPackage};
 use crate::cargo_selection::{
-    CargoCommandSelection, CargoTargetSelector, CommandSelection, ExecutingTarget,
-    ResolvedTargetSelection, command_selection, custom_harness_command_selection,
-    default_executing_targets, enabled_features, explicitly_selected_targets, resolved_target,
-    selects_custom_harness, test_groups,
+    CargoCommandSelection, CargoTargetSelector, CommandSelection, ExecutingTarget, ResolvedTargetSelection,
+    command_selection, custom_harness_command_selection, default_executing_targets, enabled_features,
+    explicitly_selected_targets, resolved_target, selects_custom_harness, test_groups,
 };
 
 use super::{
@@ -35,14 +34,9 @@ pub type GroupKey = (String, Option<String>, Option<String>);
 
 /// What a cargo test step runs, or why the workspace cannot run it as
 /// written; `None` for any other step.
-pub(super) fn cargo_test(
-    inventory: &CargoInventory,
-    step: &CatalogStep,
-) -> Option<Result<CargoTest, Vec<String>>> {
+pub(super) fn cargo_test(inventory: &CargoInventory, step: &CatalogStep) -> Option<Result<CargoTest, Vec<String>>> {
     let args = step.args();
-    if step.program() != "cargo"
-        || !matches!(args.as_slice(), ["test", ..] | ["nextest", "run", ..])
-    {
+    if step.program() != "cargo" || !matches!(args.as_slice(), ["test", ..] | ["nextest", "run", ..]) {
         return None;
     }
     Some(classify(inventory, step, &args).map_err(|errors| {
@@ -72,18 +66,10 @@ pub fn cargo_tests<'a>(
             None => {}
         }
     }
-    if errors.is_empty() {
-        Ok(tests)
-    } else {
-        Err(errors)
-    }
+    if errors.is_empty() { Ok(tests) } else { Err(errors) }
 }
 
-fn classify(
-    inventory: &CargoInventory,
-    step: &CatalogStep,
-    args: &[&str],
-) -> Result<CargoTest, Vec<String>> {
+fn classify(inventory: &CargoInventory, step: &CatalogStep, args: &[&str]) -> Result<CargoTest, Vec<String>> {
     let custom = selects_custom_harness(inventory, args);
     let selection = if custom {
         custom_harness_command_selection(args)
@@ -112,11 +98,10 @@ fn classify(
             "Cargo test inventory requires one exact package, found {found:?}"
         )]);
     };
-    let package = inventory.packages.get(*package_name).ok_or_else(|| {
-        vec![format!(
-            "Cargo metadata has no workspace package `{package_name}`"
-        )]
-    })?;
+    let package = inventory
+        .packages
+        .get(*package_name)
+        .ok_or_else(|| vec![format!("Cargo metadata has no workspace package `{package_name}`")])?;
     let enabled = enabled_features(package_name, package, cargo).map_err(|error| vec![error])?;
     let targets = if custom {
         let selected = explicitly_selected_targets(package, &enabled, cargo);
@@ -171,11 +156,7 @@ fn reached_groups(
     let executed = package
         .targets
         .iter()
-        .filter(|metadata| {
-            targets
-                .iter()
-                .any(|target| target_matches(target, metadata))
-        })
+        .filter(|metadata| targets.iter().any(|target| target_matches(target, metadata)))
         .collect::<Vec<_>>();
     let built = |name: &str| {
         executed.iter().any(|target| {
@@ -199,11 +180,7 @@ fn reached_groups(
         for (name, module) in &target.module_feature_gates {
             if !module.predicate.matches(enabled) && !built(name) {
                 let prefix = format!("{name}::");
-                for filter in selection
-                    .filters
-                    .iter()
-                    .filter(|filter| filter.starts_with(&prefix))
-                {
+                for filter in selection.filters.iter().filter(|filter| filter.starts_with(&prefix)) {
                     errors.push(format!(
                         "suite test:{} module `{name}` selected by filter `{filter}` is disabled by source feature cfg `{}`, enabled features are {enabled:?}",
                         target.name,
@@ -213,11 +190,7 @@ fn reached_groups(
             }
         }
     }
-    if errors.is_empty() {
-        Ok(groups)
-    } else {
-        Err(errors)
-    }
+    if errors.is_empty() { Ok(groups) } else { Err(errors) }
 }
 
 /// The targets named selectors execute. Each named selector must match a
@@ -249,12 +222,7 @@ fn named_targets(
         let candidates = package
             .targets
             .iter()
-            .filter(|target| {
-                matches!(
-                    resolved_target(selector, target),
-                    ResolvedTargetSelection::Selected(_)
-                )
-            })
+            .filter(|target| matches!(resolved_target(selector, target), ResolvedTargetSelection::Selected(_)))
             .collect::<Vec<_>>();
         if candidates.is_empty() {
             errors.push(format!("Cargo metadata has no target matching {label}"));
@@ -330,9 +298,7 @@ fn not_libtest(package: &InventoryPackage, target: &ExecutingTarget) -> Option<S
             .any(|metadata| target_matches(target, metadata) && !metadata.uses_libtest_harness)
             .then(custom_harness),
         ExecutingTarget::CustomHarness(_) => Some(custom_harness()),
-        ExecutingTarget::Unsupported(_) => {
-            Some(format!("Cargo target `{label}` is not a libtest suite"))
-        }
+        ExecutingTarget::Unsupported(_) => Some(format!("Cargo target `{label}` is not a libtest suite")),
     }
 }
 

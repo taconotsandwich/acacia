@@ -28,8 +28,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
 };
 use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
 use acacia_render2d::rect2::Rect2;
@@ -38,15 +38,11 @@ use image::RgbaImage;
 use serde::Deserialize;
 
 use acacia_asset::TextureFormatOverride;
-use acacia_import_support::compression::{
-    ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes,
-};
+use acacia_import_support::compression::{ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes};
 use acacia_import_support::sprite_emit::{
     StoredSpriteCommon, emit_sprite_outputs, map_color_space, map_filter, map_wrap,
 };
-use acacia_import_support::sprite_settings::{
-    TextureColorSpace, TextureCompression, TextureFilter, TextureWrap,
-};
+use acacia_import_support::sprite_settings::{TextureColorSpace, TextureCompression, TextureFilter, TextureWrap};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
 pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata";
@@ -114,10 +110,7 @@ impl Importer for SpriteAtlasImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let asset_dir = Path::new(request.asset_root());
         let file = read_sprite_atlas_file(source)?;
@@ -125,8 +118,7 @@ impl Importer for SpriteAtlasImporter {
             .into_iter()
             .map(|(path, _meta)| path)
             .collect();
-        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_source_inputs(source_inputs)?)
+        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?.with_source_inputs(source_inputs)?)
     }
 
     fn execute(
@@ -156,19 +148,13 @@ impl Importer for SpriteAtlasImporter {
         let compression = file.atlas.compression.unwrap_or(TextureCompression::Auto);
         let filter = file.atlas.filter.unwrap_or(TextureFilter::Nearest);
         let wrap = file.atlas.wrap.unwrap_or(TextureWrap::Clamp);
-        let pixels_per_unit = file
-            .atlas
-            .pixels_per_unit
-            .unwrap_or(DEFAULT_PIXELS_PER_UNIT);
+        let pixels_per_unit = file.atlas.pixels_per_unit.unwrap_or(DEFAULT_PIXELS_PER_UNIT);
 
         let mut packing_items: Vec<PackingItem> = Vec::with_capacity(resolved_sources.len());
         for (path, meta) in &resolved_sources {
             let bytes = fs::read(path)?;
             let dynamic = image::load_from_memory(&bytes).map_err(|err| {
-                AssetRegistryError::Import(format!(
-                    "failed to decode atlas source '{}': {err}",
-                    path.display()
-                ))
+                AssetRegistryError::Import(format!("failed to decode atlas source '{}': {err}", path.display()))
             })?;
             let rgba = dynamic.to_rgba8();
             let (w, h) = rgba.dimensions();
@@ -235,11 +221,7 @@ impl Importer for SpriteAtlasImporter {
             }
             // Build the sprite emission for this source.
             let basis = stable_id_basis(&item.source_path, item.source_meta.id.as_deref());
-            let name = item
-                .source_meta
-                .name
-                .clone()
-                .unwrap_or_else(|| basis.clone());
+            let name = item.source_meta.name.clone().unwrap_or_else(|| basis.clone());
             let pivot = item
                 .source_meta
                 .pivot
@@ -289,9 +271,9 @@ impl Importer for SpriteAtlasImporter {
         let pixel_format = mip.format;
 
         let output_path = ctx.output_path(ctx.asset_id());
-        let cache_parent = Path::new(&output_path).parent().ok_or_else(|| {
-            AssetRegistryError::Import("atlas cache path has no parent".to_string())
-        })?;
+        let cache_parent = Path::new(&output_path)
+            .parent()
+            .ok_or_else(|| AssetRegistryError::Import("atlas cache path has no parent".to_string()))?;
         fs::create_dir_all(cache_parent)?;
 
         let mut data: Vec<u8> = Vec::new();
@@ -344,10 +326,7 @@ impl Importer for SpriteAtlasImporter {
 fn read_sprite_atlas_file(source: &Path) -> Result<SpriteAtlasFile, AssetRegistryError> {
     let text = fs::read_to_string(source)?;
     let file: SpriteAtlasFile = toml::from_str(&text).map_err(|error| {
-        AssetRegistryError::Import(format!(
-            "failed to parse sprite atlas '{}': {error}",
-            source.display()
-        ))
+        AssetRegistryError::Import(format!("failed to parse sprite atlas '{}': {error}", source.display()))
     })?;
     if let Some(pixels_per_unit) = file.atlas.pixels_per_unit
         && (!pixels_per_unit.is_finite() || pixels_per_unit <= 0.0)
@@ -426,9 +405,8 @@ fn resolve_sources(
         match glob::glob(&pattern) {
             Ok(iter) => {
                 for entry in iter {
-                    let path = entry.map_err(|err| {
-                        AssetRegistryError::Import(format!("atlas glob '{}' error: {err}", pattern))
-                    })?;
+                    let path = entry
+                        .map_err(|err| AssetRegistryError::Import(format!("atlas glob '{}' error: {err}", pattern)))?;
                     if path.is_file() {
                         matched.push(path);
                     }
@@ -458,10 +436,7 @@ fn resolve_sources(
                     border: source.border,
                 };
                 if meta.name.is_none() {
-                    meta.name = path
-                        .file_stem()
-                        .and_then(|s| s.to_str())
-                        .map(|s| s.to_string());
+                    meta.name = path.file_stem().and_then(|s| s.to_str()).map(|s| s.to_string());
                 }
                 out.push((path, meta));
             }
@@ -480,10 +455,7 @@ fn stable_id_basis(path: &Path, explicit_id: Option<&str>) -> String {
         .unwrap_or_else(|| "sprite".to_string())
 }
 
-fn resolve_format(
-    compression: TextureCompression,
-    profile_default: &TextureFormatOverride,
-) -> TextureFormatOverride {
+fn resolve_format(compression: TextureCompression, profile_default: &TextureFormatOverride) -> TextureFormatOverride {
     match compression {
         TextureCompression::None => TextureFormatOverride::Original,
         TextureCompression::Auto => *profile_default,

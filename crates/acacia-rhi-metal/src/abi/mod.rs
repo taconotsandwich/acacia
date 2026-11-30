@@ -15,9 +15,7 @@ pub struct MetalAbiError {
 
 impl MetalAbiError {
     pub(crate) fn new(reason: impl Into<String>) -> Self {
-        Self {
-            reason: reason.into(),
-        }
+        Self { reason: reason.into() }
     }
 }
 

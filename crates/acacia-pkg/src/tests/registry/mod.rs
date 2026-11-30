@@ -2,20 +2,14 @@ use super::*;
 
 #[test]
 fn index_path_sharding() {
-    let reg = PackageRegistry::with_path(
-        "https://example.com/registry",
-        PathBuf::from("/tmp/test-registry"),
-    );
+    let reg = PackageRegistry::with_path("https://example.com/registry", PathBuf::from("/tmp/test-registry"));
     let path = reg.index_path("pixel-fx");
     assert!(path.ends_with("index/pi/pixel-fx"));
 }
 
 #[test]
 fn index_path_short_name() {
-    let reg = PackageRegistry::with_path(
-        "https://example.com/registry",
-        PathBuf::from("/tmp/test-registry"),
-    );
+    let reg = PackageRegistry::with_path("https://example.com/registry", PathBuf::from("/tmp/test-registry"));
     let path = reg.index_path("a");
     assert!(path.ends_with("index/a/a"));
 }
@@ -41,10 +35,7 @@ fn config_requires_v1_api() {
 
     std::fs::write(
         dir.path().join("config.toml"),
-        format!(
-            "[registry]\nname = \"Acacia\"\napi_version = {}\n",
-            u32::MAX
-        ),
+        format!("[registry]\nname = \"Acacia\"\napi_version = {}\n", u32::MAX),
     )
     .unwrap();
     let error = reg.config().unwrap_err();

@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    BlendFactor, BlendOperation, ColorWrites, Face, FrontFace, PrimitiveTopology, StencilFaceState,
-    StencilOperation, VertexFormat, VertexStepMode,
+    BlendFactor, BlendOperation, ColorWrites, Face, FrontFace, PrimitiveTopology, StencilFaceState, StencilOperation,
+    VertexFormat, VertexStepMode,
 };
 use ash::vk;
 
@@ -133,11 +133,7 @@ pub(super) const fn stencil_operation(value: StencilOperation) -> vk::StencilOp 
     }
 }
 
-pub(super) const fn stencil_face(
-    value: StencilFaceState,
-    compare_mask: u32,
-    write_mask: u32,
-) -> vk::StencilOpState {
+pub(super) const fn stencil_face(value: StencilFaceState, compare_mask: u32, write_mask: u32) -> vk::StencilOpState {
     vk::StencilOpState {
         fail_op: stencil_operation(value.fail_op),
         pass_op: stencil_operation(value.pass_op),

@@ -10,8 +10,7 @@ use acacia_net::core::codec::{decode_bounded, encode_bounded_str};
 use acacia_net::replication::NetworkEntityId;
 use acacia_net::rpc::net_serializable::{NetCodecError, NetReader, NetSerializable, NetWriter};
 use acacia_net::rpc::wire::{
-    Color, EntityRef, NetWire, decode_with_entities, encode_with_entities, rpc_signature_id,
-    rpc_signature_text,
+    Color, EntityRef, NetWire, decode_with_entities, encode_with_entities, rpc_signature_id, rpc_signature_text,
 };
 use uuid::Uuid;
 
@@ -99,13 +98,8 @@ impl NetSerializable for Packed {
             return Err(NetCodecError::new("more numbers than bytes left"));
         }
         self.numbers = (0..count).map(|_| r.i32()).collect::<Result<_, _>>()?;
-        let mut option = || -> Result<Option<u16>, NetCodecError> {
-            Ok(if r.option_tag()? {
-                Some(r.u16()?)
-            } else {
-                None
-            })
-        };
+        let mut option =
+            || -> Result<Option<u16>, NetCodecError> { Ok(if r.option_tag()? { Some(r.u16()?) } else { None }) };
         self.present = option()?;
         self.absent = option()?;
         self.target = r.entity_ref()?;
@@ -188,10 +182,7 @@ fn reads_and_writes_the_csharp_fixture() {
     let decoded: (u8, Packed, u8) = decode_bounded(&fixture).unwrap();
     assert_eq!(decoded, (BEFORE, sample(), AFTER));
     assert_eq!(REMAINING_AT_READ.get(), fixture.len() - 1);
-    assert_eq!(
-        encode_bounded_str(&(BEFORE, sample(), AFTER)).unwrap(),
-        fixture
-    );
+    assert_eq!(encode_bounded_str(&(BEFORE, sample(), AFTER)).unwrap(), fixture);
 }
 
 #[test]
@@ -233,10 +224,6 @@ fn the_signature_hashes_as_the_csharp_generator_does() {
     assert_eq!(rpc_signature_id(&arguments), 0x98E3_E408_80BE_F614);
     assert_eq!(
         rpc_signature_text(&[Option::<Target>::shape()]),
-        concat!(
-            "acacia.rpc:option<netserializable<",
-            module_path!(),
-            "::Target>>"
-        )
+        concat!("acacia.rpc:option<netserializable<", module_path!(), "::Target>>")
     );
 }

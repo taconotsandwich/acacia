@@ -18,12 +18,10 @@ pub(super) fn vec3_from_ffi_checked(value: FfiVec3, name: &str) -> Result<glam::
 }
 
 pub(super) fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<glam::Quat, StatusCode> {
-    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() || !value.w.is_finite()
-    {
+    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() || !value.w.is_finite() {
         return invalid_rigidbody(&format!("{name} must contain only finite values"));
     }
-    let length_squared =
-        value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
+    let length_squared = value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
     if !length_squared.is_finite() || length_squared <= 0.0 {
         return invalid_rigidbody(&format!("{name} must not be the zero quaternion"));
     }
@@ -33,10 +31,7 @@ pub(super) fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<glam::
 /// Copy the entity's `Rigidbody3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiRigidbody3D>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_get(entity: FfiEntity, out: Out<'_, FfiRigidbody3D>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -79,10 +74,7 @@ pub extern "C" fn acacia_rigidbody3d_get(
 /// If the entity does not have a `Rigidbody3D`, one is added.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_set(
-    entity: FfiEntity,
-    data: In<'_, FfiRigidbody3D>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_set(entity: FfiEntity, data: In<'_, FfiRigidbody3D>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),
@@ -135,16 +127,14 @@ pub extern "C" fn acacia_rigidbody3d_set(
 
 mod forces;
 pub use forces::{
-    acacia_rigidbody3d_add_force, acacia_rigidbody3d_add_force_at_point,
-    acacia_rigidbody3d_add_impulse, acacia_rigidbody3d_add_impulse_at_point,
-    acacia_rigidbody3d_add_torque, acacia_rigidbody3d_add_torque_impulse,
+    acacia_rigidbody3d_add_force, acacia_rigidbody3d_add_force_at_point, acacia_rigidbody3d_add_impulse,
+    acacia_rigidbody3d_add_impulse_at_point, acacia_rigidbody3d_add_torque, acacia_rigidbody3d_add_torque_impulse,
 };
 
 mod motion;
 pub use motion::{
-    acacia_rigidbody3d_get_angular_velocity, acacia_rigidbody3d_get_velocity,
-    acacia_rigidbody3d_move_position, acacia_rigidbody3d_move_rotation,
-    acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_velocity,
+    acacia_rigidbody3d_get_angular_velocity, acacia_rigidbody3d_get_velocity, acacia_rigidbody3d_move_position,
+    acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_velocity,
 };
 
 /// Get the mass of the rigidbody. Returns `mass_override` if set, else 1.0
@@ -174,10 +164,7 @@ pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
 /// Read the center of mass for the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec3>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -203,11 +190,7 @@ pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(
                 });
             }
             _ => {
-                out.write(FfiVec3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                });
+                out.write(FfiVec3 { x: 0.0, y: 0.0, z: 0.0 });
             }
         }
         StatusCode::Ok

@@ -88,15 +88,9 @@ fn current_frame_publication_does_not_replay_or_change_buffered_delivery() {
     let mut queue = EventQueue::new();
     queue.send(Damage(1));
     queue.send_current(Damage(2));
-    assert_eq!(
-        queue.read().iter().map(|event| event.0).collect::<Vec<_>>(),
-        vec![2]
-    );
+    assert_eq!(queue.read().iter().map(|event| event.0).collect::<Vec<_>>(), vec![2]);
     queue.swap();
-    assert_eq!(
-        queue.read().iter().map(|event| event.0).collect::<Vec<_>>(),
-        vec![1]
-    );
+    assert_eq!(queue.read().iter().map(|event| event.0).collect::<Vec<_>>(), vec![1]);
     queue.swap();
     assert!(queue.read().is_empty());
 }

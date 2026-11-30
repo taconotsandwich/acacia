@@ -15,9 +15,7 @@ use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_spatial::spatial::ListenerState;
-use acacia_audio_spatial::{
-    spatial::listeners::AudioListener, spatial::listeners::ListenerSelection,
-};
+use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::listeners::ListenerSelection};
 use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
@@ -176,11 +174,7 @@ fn ambisonic_rejections_do_not_change_the_accepted_rotation() {
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(
-        audio
-            .voice_ambisonic_options(voice)
-            .unwrap()
-            .unwrap()
-            .rotation,
+        audio.voice_ambisonic_options(voice).unwrap().unwrap().rotation,
         Quat::IDENTITY
     );
     apply(&mut mixer, &rx);
@@ -219,8 +213,7 @@ fn ambisonic_pcm_buffered_and_stretched_sources_match_explicit_decoding() {
                             format,
                             ..Default::default()
                         });
-                        let matrix = (!soundfield)
-                            .then(|| format.decoding_matrix(&SpeakerLayout::stereo()).unwrap());
+                        let matrix = (!soundfield).then(|| format.decoding_matrix(&SpeakerLayout::stereo()).unwrap());
                         let stretch = TimeStretchOptions {
                             tempo,
                             ..Default::default()
@@ -329,10 +322,7 @@ fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
             mixer.render(&mut output, 4, 2, 1_000);
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
-        assert_eq!(
-            output,
-            [0.0, 0.0, 0.0, 0.0, volume.unwrap_or(0.0), 0.0, 0.0, 0.0]
-        );
+        assert_eq!(output, [0.0, 0.0, 0.0, 0.0, volume.unwrap_or(0.0), 0.0, 0.0, 0.0]);
         assert_eq!(monitor.read().state, PlaybackState::Finished);
         assert!(mixer.drain_reclaims() > 0);
     }
@@ -350,12 +340,8 @@ fn raw_ambisonic_commands_validate_source_and_output_width_without_realtime_drop
             clip_channels: channels,
             start: VoiceStart {
                 ambisonic: Some(
-                    PreparedAmbisonic::new(
-                        Default::default(),
-                        &layout,
-                        &acacia_audio_core::AudioMemory::default(),
-                    )
-                    .unwrap(),
+                    PreparedAmbisonic::new(Default::default(), &layout, &acacia_audio_core::AudioMemory::default())
+                        .unwrap(),
                 ),
                 ..Default::default()
             },
@@ -437,26 +423,14 @@ fn clip_soundfield_metadata_selects_decoding_and_shares_original_pcm() {
         .clone()
         .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
         .unwrap();
-    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) =
-        (&original.data, &tagged.data)
-    else {
+    let (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) = (&original.data, &tagged.data) else {
         unreachable!()
     };
     assert!(std::sync::Arc::ptr_eq(left, right));
     assert_eq!(original.ambisonic_format(), None);
-    assert!(
-        tagged
-            .clone()
-            .with_speaker_layout(SpeakerLayout::quad())
-            .is_err()
-    );
+    assert!(tagged.clone().with_speaker_layout(SpeakerLayout::quad()).is_err());
     let cleared = tagged.clone().with_ambisonic_format(None).unwrap();
-    assert!(
-        cleared
-            .clone()
-            .with_speaker_layout(SpeakerLayout::quad())
-            .is_ok()
-    );
+    assert!(cleared.clone().with_speaker_layout(SpeakerLayout::quad()).is_ok());
     assert!(
         clip(2, 48_000)
             .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
@@ -465,11 +439,7 @@ fn clip_soundfield_metadata_selects_decoding_and_shares_original_pcm() {
     let (mut audio, mut mixer, rx) = engine(8);
     let voice = audio.play(&tagged, &PlayOptions::default()).unwrap();
     assert_eq!(
-        audio
-            .voice_ambisonic_options(voice)
-            .unwrap()
-            .unwrap()
-            .format,
+        audio.voice_ambisonic_options(voice).unwrap().unwrap().format,
         AmbisonicFormat::Ambix
     );
     let mut output = [0.0; 16];

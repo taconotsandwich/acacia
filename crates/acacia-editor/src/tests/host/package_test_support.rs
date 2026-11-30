@@ -1,8 +1,7 @@
 use super::*;
 
 pub(super) fn package_aware_manifest(project_root: &Path) -> Result<DescriptorManifest, String> {
-    let manifest = std::fs::read_to_string(project_root.join("acacia.toml"))
-        .map_err(|error| error.to_string())?;
+    let manifest = std::fs::read_to_string(project_root.join("acacia.toml")).map_err(|error| error.to_string())?;
     if manifest.contains(r#""acacia-import-obj""#) {
         Ok(audio_listener_manifest())
     } else {
@@ -10,9 +9,7 @@ pub(super) fn package_aware_manifest(project_root: &Path) -> Result<DescriptorMa
     }
 }
 
-pub(super) fn reject_after_staged_registry_refresh(
-    project_root: &Path,
-) -> Result<DescriptorManifest, String> {
+pub(super) fn reject_after_staged_registry_refresh(project_root: &Path) -> Result<DescriptorManifest, String> {
     let staging = project_root.join("caches/imports/staging");
     let staged_writes = std::fs::read_dir(&staging)
         .map_err(|error| format!("candidate registry write was not staged: {error}"))?
@@ -36,11 +33,7 @@ pub(super) fn import_store_tree(project_root: &Path) -> Vec<(String, Option<Vec<
         children.sort_by_key(std::fs::DirEntry::file_name);
         for child in children {
             let path = child.path();
-            let relative = path
-                .strip_prefix(root)
-                .unwrap()
-                .to_string_lossy()
-                .replace('\\', "/");
+            let relative = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
             let file_type = child.file_type().unwrap();
             if file_type.is_dir() {
                 entries.push((relative, None));

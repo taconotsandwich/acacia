@@ -2,9 +2,7 @@ use std::path::PathBuf;
 use std::thread::JoinHandle;
 
 use super::PlatformBuilder;
-use acacia_editor::project::{
-    self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError,
-};
+use acacia_editor::project::{self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError};
 use acacia_editor::session::EditorJobId;
 
 pub(super) enum BuildScriptsCompletion {
@@ -61,11 +59,7 @@ pub(super) fn spawn_build_scripts_thread(
     std::thread::spawn(move || {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe({
             let cancel = cancel.clone();
-            move || {
-                builder
-                    .run(&params, &cancel, native_changed)
-                    .map_err(Box::new)
-            }
+            move || builder.run(&params, &cancel, native_changed).map_err(Box::new)
         }));
         let completion = match result {
             Ok(Ok(outcome)) => BuildScriptsCompletion::Success {
@@ -103,29 +97,25 @@ pub(super) fn spawn_native_plugin_build_thread(
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let manifest = acacia_project::manifest::ProjectManifest::load(&project_dir)
                 .map_err(|error| NativePluginBuildFailure::Message(error.to_string()))?;
-            let mut artifacts = acacia_project::native_plugins::build_runtime_plugins(
-                &project_dir,
-                &manifest,
-                &|| cancel.is_cancelled(),
-            )
+            let mut artifacts = acacia_project::native_plugins::build_runtime_plugins(&project_dir, &manifest, &|| {
+                cancel.is_cancelled()
+            })
             .map_err(|error| match error {
                 acacia_project::native_plugins::NativePluginError::BuildCancelled { .. } => {
                     NativePluginBuildFailure::Cancelled
                 }
                 error => NativePluginBuildFailure::Message(error.to_string()),
             })?;
-            if let Some(image) = acacia_project::native_plugins::editor_image::build(
-                &project_dir,
-                &manifest,
-                &|| cancel.is_cancelled(),
-            )
-            .map_err(|error| {
-                if cancel.is_cancelled() {
-                    NativePluginBuildFailure::Cancelled
-                } else {
-                    NativePluginBuildFailure::Message(error)
-                }
-            })? {
+            if let Some(image) =
+                acacia_project::native_plugins::editor_image::build(&project_dir, &manifest, &|| cancel.is_cancelled())
+                    .map_err(|error| {
+                        if cancel.is_cancelled() {
+                            NativePluginBuildFailure::Cancelled
+                        } else {
+                            NativePluginBuildFailure::Message(error)
+                        }
+                    })?
+            {
                 artifacts.push(image.library);
             }
             Ok::<_, NativePluginBuildFailure>(artifacts)
@@ -135,12 +125,8 @@ pub(super) fn spawn_native_plugin_build_thread(
                 job_id,
                 plugins: artifacts.len(),
             },
-            Ok(Err(NativePluginBuildFailure::Cancelled)) => {
-                NativePluginBuildCompletion::Cancelled { job_id }
-            }
-            Ok(Err(NativePluginBuildFailure::Message(error))) => {
-                NativePluginBuildCompletion::Failure { job_id, error }
-            }
+            Ok(Err(NativePluginBuildFailure::Cancelled)) => NativePluginBuildCompletion::Cancelled { job_id },
+            Ok(Err(NativePluginBuildFailure::Message(error))) => NativePluginBuildCompletion::Failure { job_id, error },
             Err(_) => NativePluginBuildCompletion::Failure {
                 job_id,
                 error: "the native plugin build thread panicked".to_string(),

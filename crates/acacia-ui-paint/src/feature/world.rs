@@ -88,15 +88,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                     .cloned()
                     .collect::<Vec<_>>(),
             );
-            add_ui_layer_passes(
-                "world",
-                target,
-                ldr_format,
-                graph,
-                &plans,
-                &draw_list.layers,
-                &entry,
-            );
+            add_ui_layer_passes("world", target, ldr_format, graph, &plans, &draw_list.layers, &entry);
             graph.add_pass("ui_world_space", |b| {
                 for plan in plans
                     .iter()
@@ -136,8 +128,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                     let mut viewports = HashMap::new();
                     acacia_render::collect_camera_viewports(world, &mut viewports);
                     let (output_width, output_height) =
-                        render_target_size(res, acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
-                            .unwrap_or((width, height));
+                        render_target_size(res, acacia_render::FRAME_TARGET_GRAPH_OUTPUT).unwrap_or((width, height));
                     let camera = current_view
                         .entity
                         .and_then(|entity| viewports.get(&entity).copied())
@@ -148,11 +139,8 @@ impl RenderFeature for UiWorldSpaceFeature {
                             width: native.2,
                             height: native.3,
                         });
-                    let intermediate = (target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
-                        .then_some((width, height));
-                    let Some(viewport) =
-                        acacia_render::camera_pass_rect(camera, native, intermediate)
-                    else {
+                    let intermediate = (target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some((width, height));
+                    let Some(viewport) = acacia_render::camera_pass_rect(camera, native, intermediate) else {
                         return;
                     };
                     let rect = [viewport.x, viewport.y, viewport.width, viewport.height];
@@ -176,9 +164,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                     let matrix_cols = matrix.to_cols_array();
                     gpu_buffers.record_view_matrix_at(pass, view_index, &matrix_cols);
                     let start = entry.batch_start.min(draw_list.batches.len());
-                    let end = start
-                        .saturating_add(entry.batch_count)
-                        .min(draw_list.batches.len());
+                    let end = start.saturating_add(entry.batch_count).min(draw_list.batches.len());
                     record_transform_views(
                         pass,
                         &gpu_buffers,
@@ -189,12 +175,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                     for step in ui_canvas_steps(&draw_list.layers, &plans, start..end, entry.id()) {
                         match step {
                             UiLayerStep::Composite(layer) => {
-                                pass.set_scissor_rect(
-                                    viewport.x,
-                                    viewport.y,
-                                    viewport.width,
-                                    viewport.height,
-                                );
+                                pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
                                 composite_ui_layer(
                                     pass,
                                     res,

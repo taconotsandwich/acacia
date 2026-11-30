@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate,
-    ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
 };
 use acacia_video::{BackendRegistry, DecodeBackend, DecodeInterrupt, DecodeRequest, Unsupported};
 use acacia_video_ffmpeg::{SourceInspection, SourceVideoProfile, TranscodeOptions};
@@ -19,9 +19,7 @@ mod output;
 mod runtime_profile;
 mod work_control;
 
-use crate::video_work::{
-    remove_stale_file, temporary_output_path, temporary_transcoded_media_path,
-};
+use crate::video_work::{remove_stale_file, temporary_output_path, temporary_transcoded_media_path};
 use output::PendingVideoOutput;
 use work_control::WorkControl;
 
@@ -61,9 +59,7 @@ impl Importer for VideoImporter {
         // settings are wrong while the editor is looking at the asset, rather
         // than when the import runs.
         decode_video_settings(request.settings())?;
-        Ok(acacia_asset::ImportAnalysis::new(
-            self.metadata().algorithm_version,
-        )?)
+        Ok(acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
     fn execute(
@@ -96,9 +92,8 @@ impl VideoImporter {
         // claim? Is the claim within the source limits? Does the requested
         // mode preserve that claim or send it through the transcoder? Only the
         // preserve path has another question before an output can be written.
-        let inspection = acacia_video_ffmpeg::inspect_path(source_path).map_err(|error| {
-            AssetRegistryError::Import(format!("video could not be read: {error}"))
-        })?;
+        let inspection = acacia_video_ffmpeg::inspect_path(source_path)
+            .map_err(|error| AssetRegistryError::Import(format!("video could not be read: {error}")))?;
         control.check(progress)?;
         settings
             .limits()
@@ -109,9 +104,7 @@ impl VideoImporter {
             VideoImportMode::Preserve => settings.reject_unsupported_profile,
             VideoImportMode::Transcode => false,
         };
-        let source_profile = if inspection.codec == acacia_video::VideoCodec::Av1
-            && profile_affects_decision
-        {
+        let source_profile = if inspection.codec == acacia_video::VideoCodec::Av1 && profile_affects_decision {
             control.check(progress)?;
             control.stage(progress, "profile", None)?;
             Some(
@@ -126,12 +119,7 @@ impl VideoImporter {
             None
         };
         let transcode_options = settings.transcode_options(deadline);
-        let mut transcode = should_transcode(
-            settings.mode,
-            &inspection,
-            source_profile.as_ref(),
-            &transcode_options,
-        );
+        let mut transcode = should_transcode(settings.mode, &inspection, source_profile.as_ref(), &transcode_options);
 
         if !transcode && profile_affects_decision {
             if settings.mode == VideoImportMode::Preserve {
@@ -141,9 +129,7 @@ impl VideoImporter {
             control.stage(progress, "runtime compatibility", None)?;
             match runtime_profile::validate(source_path, false, deadline, progress) {
                 Ok(()) => {}
-                Err(acacia_video::VideoError::Unsupported(_))
-                    if settings.mode == VideoImportMode::Auto =>
-                {
+                Err(acacia_video::VideoError::Unsupported(_)) if settings.mode == VideoImportMode::Auto => {
                     transcode = true
                 }
                 Err(error) => {
@@ -168,29 +154,19 @@ impl VideoImporter {
                 control.stage(progress, "validation", None)?;
                 control.check(progress)?;
                 if settings.reject_unsupported_profile {
-                    runtime_profile::validate(source_path, true, deadline, progress).map_err(
-                        |error| {
-                            video_work_error(
-                                error,
-                                "runtime validation",
-                                source_path,
-                                settings.max_import_seconds,
-                                deadline,
-                            )
-                        },
-                    )?;
-                }
-                acacia_video_ffmpeg::validate_path_with_deadline(source_path, deadline).map_err(
-                    |error| {
+                    runtime_profile::validate(source_path, true, deadline, progress).map_err(|error| {
                         video_work_error(
                             error,
-                            "validation",
+                            "runtime validation",
                             source_path,
                             settings.max_import_seconds,
                             deadline,
                         )
-                    },
-                )?;
+                    })?;
+                }
+                acacia_video_ffmpeg::validate_path_with_deadline(source_path, deadline).map_err(|error| {
+                    video_work_error(error, "validation", source_path, settings.max_import_seconds, deadline)
+                })?;
                 control.check(progress)?;
             }
         }
@@ -200,9 +176,7 @@ impl VideoImporter {
             fs::create_dir_all(parent)?;
         }
         if transcode {
-            let total_frames = inspection
-                .frame_count
-                .and_then(|count| u64::try_from(count).ok());
+            let total_frames = inspection.frame_count.and_then(|count| u64::try_from(count).ok());
             control.stage(progress, "transcoding", total_frames)?;
             // A transcode decodes every packet of both selected tracks. A
             // separate full validation would perform the same whole-source
@@ -229,13 +203,7 @@ impl VideoImporter {
                 )
             };
             transcode_result.map_err(|error| {
-                video_work_error(
-                    error,
-                    "transcode",
-                    source_path,
-                    settings.max_import_seconds,
-                    deadline,
-                )
+                video_work_error(error, "transcode", source_path, settings.max_import_seconds, deadline)
             })?;
             if let Some(error) = progress_error {
                 return Err(AssetRegistryError::Import(format!(
@@ -243,21 +211,17 @@ impl VideoImporter {
                 )));
             }
             control.stage(progress, "transcoded validation", None)?;
-            runtime_profile::validate(
-                pending_output.transcoded_media_path(),
-                true,
-                deadline,
-                progress,
-            )
-            .map_err(|error| {
-                video_work_error(
-                    error,
-                    "transcoded runtime validation",
-                    source_path,
-                    settings.max_import_seconds,
-                    deadline,
-                )
-            })?;
+            runtime_profile::validate(pending_output.transcoded_media_path(), true, deadline, progress).map_err(
+                |error| {
+                    video_work_error(
+                        error,
+                        "transcoded runtime validation",
+                        source_path,
+                        settings.max_import_seconds,
+                        deadline,
+                    )
+                },
+            )?;
             control.stage(progress, "wrapping", None)?;
             pending_output.wrap_transcoded(progress, &control)?;
         } else {
@@ -338,28 +302,23 @@ fn copy_stream_with_cancellation(
 }
 
 fn progress_update(stage: &str, completed: u64, total: Option<u64>) -> ImportProgressUpdate {
-    ImportProgressUpdate::new(stage, completed, total)
-        .expect("video progress never exceeds its stated frame total")
+    ImportProgressUpdate::new(stage, completed, total).expect("video progress never exceeds its stated frame total")
 }
 
 fn default_backend_registry() -> Result<&'static BackendRegistry, AssetRegistryError> {
-    acacia_video::default_registry()
-        .map_err(|error| AssetRegistryError::Import(format!("video backends: {error}")))
+    acacia_video::default_registry().map_err(|error| AssetRegistryError::Import(format!("video backends: {error}")))
 }
 
 fn import_deadline(seconds: f64) -> Result<Option<Instant>, AssetRegistryError> {
     if seconds == 0.0 {
         return Ok(None);
     }
-    let duration = Duration::try_from_secs_f64(seconds).map_err(|_| {
-        AssetRegistryError::Import("video import budget is outside the platform range".into())
-    })?;
+    let duration = Duration::try_from_secs_f64(seconds)
+        .map_err(|_| AssetRegistryError::Import("video import budget is outside the platform range".into()))?;
     Instant::now()
         .checked_add(duration)
         .map(Some)
-        .ok_or_else(|| {
-            AssetRegistryError::Import("video import budget is outside the platform range".into())
-        })
+        .ok_or_else(|| AssetRegistryError::Import("video import budget is outside the platform range".into()))
 }
 
 fn video_work_error(
@@ -377,10 +336,7 @@ fn video_work_error(
             source.display()
         ));
     }
-    AssetRegistryError::Import(format!(
-        "video {stage} failed for '{}': {error}",
-        source.display()
-    ))
+    AssetRegistryError::Import(format!("video {stage} failed for '{}': {error}", source.display()))
 }
 
 /// Whether this source needs the canonical-profile writer rather than a copy.
@@ -446,9 +402,7 @@ fn refuse_unplayable_profile(
     }
 }
 
-fn refuse_noncanonical_pixel_format(
-    source_profile: Option<&SourceVideoProfile>,
-) -> Result<(), AssetRegistryError> {
+fn refuse_noncanonical_pixel_format(source_profile: Option<&SourceVideoProfile>) -> Result<(), AssetRegistryError> {
     if let Some(profile) = source_profile.filter(|profile| !profile.is_canonical()) {
         return Err(AssetRegistryError::Import(format!(
             "video refused: the codec is av1 with pixel format {}; engine backends accept only 8-bit 4:2:0",

@@ -56,8 +56,7 @@ pub(crate) fn register_packaged_managed_play_shutdown(app: &mut App) {
     {
         return;
     }
-    app.world
-        .insert_resource(PackagedManagedPlayShutdownRegistered);
+    app.world.insert_resource(PackagedManagedPlayShutdownRegistered);
     app.add_shutdown_hook("managed-play", |world| {
         if world.get_resource::<ManagedPlaySessionOwner>().is_none() {
             return Ok(());
@@ -68,8 +67,7 @@ pub(crate) fn register_packaged_managed_play_shutdown(app: &mut App) {
 
 pub(crate) fn cancel_managed_play_session_start(world: &mut acacia_ecs::World, owner: u64) {
     world.remove_resource::<ManagedPlaySessionOwner>();
-    let _ =
-        ACTIVE_MANAGED_PLAY_OWNER.compare_exchange(owner, 0, Ordering::SeqCst, Ordering::SeqCst);
+    let _ = ACTIVE_MANAGED_PLAY_OWNER.compare_exchange(owner, 0, Ordering::SeqCst, Ordering::SeqCst);
     let previously_blocked = MANAGED_PLAY_STARTS_PREVIOUSLY_BLOCKED.swap(false, Ordering::SeqCst);
     acacia_scripting_core::dispatch::cancel_managed_play_start(previously_blocked);
 }
@@ -126,9 +124,7 @@ pub(super) fn invoke_managed_play_exit(world: &mut acacia_ecs::World) -> Result<
     if status == 0 {
         Ok(())
     } else {
-        Err(format!(
-            "managed administrative play exit failed with code {status}"
-        ))
+        Err(format!("managed administrative play exit failed with code {status}"))
     }
 }
 
@@ -169,9 +165,7 @@ fn invoke_managed_play_begin_generation(
     if status == 0 {
         Ok(())
     } else {
-        Err(format!(
-            "managed play begin-generation failed with code {status}"
-        ))
+        Err(format!("managed play begin-generation failed with code {status}"))
     }
 }
 
@@ -181,16 +175,10 @@ pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Resul
     if let Some(net) = _world.get_resource::<acacia_net::NetworkSession>()
         && let Err(error) = net.stop_and_wait(std::time::Duration::from_secs(5))
     {
-        errors.push(format!(
-            "failed to stop managed play network session: {error}"
-        ));
+        errors.push(format!("failed to stop managed play network session: {error}"));
     }
-    if let Err(error) = acacia_scripting_core::dispatch::stop_managed_play_sessions(
-        std::time::Duration::from_secs(5),
-    ) {
-        errors.push(format!(
-            "failed to stop standalone managed play sessions: {error}"
-        ));
+    if let Err(error) = acacia_scripting_core::dispatch::stop_managed_play_sessions(std::time::Duration::from_secs(5)) {
+        errors.push(format!("failed to stop standalone managed play sessions: {error}"));
     }
     #[cfg(feature = "internal-server-http")]
     if let Some(server) = _world.get_resource::<acacia_http::HttpServer>() {
@@ -250,9 +238,7 @@ pub(super) fn remove_managed_play_resources(world: &mut acacia_ecs::World) {
     if let Some(script_types) = world.get_resource_mut::<acacia_scripting_core::ScriptTypeMap>() {
         script_types.abort_registration_set();
     }
-    if let Some(lifecycle) =
-        world.get_resource_mut::<acacia_scripting_core::ManagedLifecycleRegistry>()
-    {
+    if let Some(lifecycle) = world.get_resource_mut::<acacia_scripting_core::ManagedLifecycleRegistry>() {
         lifecycle.abort_registration_set();
     }
     world.insert_resource(acacia_script_cs::ScriptDispatcher::new());

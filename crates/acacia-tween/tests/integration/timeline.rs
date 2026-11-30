@@ -4,8 +4,7 @@ use std::sync::{Arc, Mutex};
 use acacia_core::Entity;
 use acacia_ecs::{transform3d::LocalTransform3D, world::World};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget,
-    TweenUpdatePhase,
+    TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase,
     ease::EaseKind,
     runtime::{self, TweenRuntime},
 };
@@ -40,11 +39,7 @@ fn tick(world: &mut World, delta: f64) {
 }
 
 fn x(world: &World, entity: Entity) -> f32 {
-    world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position
-        .x
+    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
 }
 
 #[test]
@@ -69,10 +64,7 @@ fn definitions_are_inert_and_appended_children_wait_for_their_start() {
     tick(&mut world, 0.5);
     assert_eq!(x(&world, b), 20.0);
     assert!(!handle.is_active(&world));
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::Completed
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
 }
 
 #[test]
@@ -169,10 +161,7 @@ fn nested_cycles_preserve_callback_order_with_large_and_small_ticks() {
         for delta in steps {
             tick(&mut world, delta);
         }
-        assert_eq!(
-            *events.lock().unwrap(),
-            ['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B']
-        );
+        assert_eq!(*events.lock().unwrap(), ['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B']);
     }
 }
 
@@ -193,13 +182,7 @@ fn callback_panics_do_not_strand_the_rest_of_a_native_batch() {
             .unwrap();
     }
     let handle = clip.play(&mut world).unwrap();
-    runtime::advance(
-        &mut world,
-        0.0,
-        TweenClock::Scaled,
-        TweenUpdatePhase::Update,
-    )
-    .unwrap();
+    runtime::advance(&mut world, 0.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert_eq!(runtime::dispatch(&mut world).len(), 1);
     assert_eq!(*count.lock().unwrap(), 64);
     assert!(!handle.is_active(&world));
@@ -272,9 +255,7 @@ fn retirement_notifies_waiters_before_dispatch_and_isolates_observer_panics() {
     let target = entity(&mut world);
     let calls = Arc::new(Mutex::new(0));
     let handle = to(target, 1.0, 1.0).play(&mut world).unwrap();
-    handle
-        .on_complete(&mut world, |_| panic!("completion"))
-        .unwrap();
+    handle.on_complete(&mut world, |_| panic!("completion")).unwrap();
     let observed = calls.clone();
     handle
         .on_terminated(&mut world, move |_, result| {
@@ -285,13 +266,7 @@ fn retirement_notifies_waiters_before_dispatch_and_isolates_observer_panics() {
     let mut wait = pin!(handle.wait_async(&mut world, None).unwrap());
     let mut context = Context::from_waker(Waker::noop());
     assert!(wait.as_mut().poll(&mut context).is_pending());
-    runtime::advance(
-        &mut world,
-        1.0,
-        TweenClock::Scaled,
-        TweenUpdatePhase::Update,
-    )
-    .unwrap();
+    runtime::advance(&mut world, 1.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert!(
         matches!(wait.as_mut().poll(&mut context), Poll::Ready(Some(result)) if result.outcome == TweenOutcome::Completed)
     );
@@ -345,10 +320,7 @@ fn invalid_targets_are_reaped_before_pause_and_delay_checks() {
         }
         world.remove_component::<LocalTransform3D>(target);
         tick(&mut world, 0.0);
-        assert_eq!(
-            reported_outcome(&mut world, &handle),
-            TweenOutcome::BindingInvalidated
-        );
+        assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
     }
 }
 

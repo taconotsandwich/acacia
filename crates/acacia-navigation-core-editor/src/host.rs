@@ -1,12 +1,8 @@
 //! Answers `Authoring.Navigation.Bake`: a bare session bakes before it
 //! answers, and a running editor bakes as a job in a play child of its own.
 
-use acacia_editor::host::package_routes::{
-    LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler, no_query,
-};
-use acacia_editor::host::{
-    command_response, nav_bake_message, nav_bake_report_value, nav_bake_request,
-};
+use acacia_editor::host::package_routes::{LiveRouteServices, PackageLiveRouteHandler, PackageRouteHandler, no_query};
+use acacia_editor::host::{command_response, nav_bake_message, nav_bake_report_value, nav_bake_request};
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
@@ -35,11 +31,7 @@ fn unknown(route: PackageRoute) -> EditorHostResponse {
 
 /// A bare session has no background work, so it bakes against its play
 /// backend before it answers and the job is already over.
-fn dispatch(
-    session: &mut EditorSession,
-    route: PackageRoute,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(NavigationRoute::Bake) = NavigationRoute::from_operation(route.operation) else {
         return unknown(route);
     };

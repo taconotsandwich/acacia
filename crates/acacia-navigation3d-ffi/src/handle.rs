@@ -40,11 +40,7 @@ pub extern "C" fn acacia_tiled_nav_destroy(handle: u64) {
 /// Unless `len` is zero, `bytes` must point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(
-    handle: u64,
-    bytes: *const u8,
-    len: u32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(handle: u64, bytes: *const u8, len: u32) -> i32 {
     if handle == 0 {
         return ERROR_INVALID_ARG;
     }
@@ -135,9 +131,5 @@ pub unsafe extern "C" fn acacia_tiled_nav_find_path(
     out_count.write(total);
     out_is_complete.write(u8::from(path.is_complete()));
     out_total_length.write(path.total_length());
-    if total > out_capacity {
-        TRUNCATED
-    } else {
-        total as i32
-    }
+    if total > out_capacity { TRUNCATED } else { total as i32 }
 }

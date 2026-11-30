@@ -6,13 +6,7 @@ use std::time::Duration;
 #[test]
 fn consumed_blocks_wake_producer_without_waiting_for_its_timer() {
     let (mut producer, mut consumer, sender, control) = bridge_with_callback(512, 128);
-    play(
-        &sender,
-        &control,
-        vec![0.25; 48_000],
-        48_000,
-        VoiceStart::default(),
-    );
+    play(&sender, &control, vec![0.25; 48_000], 48_000, VoiceStart::default());
     producer.pump();
     let stopped = Arc::new(AtomicBool::new(false));
     let closing = stopped.clone();
@@ -66,9 +60,7 @@ fn consumed_blocks_wake_producer_without_waiting_for_its_timer() {
         // A spurious wake or retained unpark token may produce an earlier
         // acknowledgment. Wait for the pump after this burst's notification.
         loop {
-            match completed
-                .recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
-            {
+            match completed.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now())) {
                 Ok(sequence) if sequence == expected => break,
                 Ok(_) => continue,
                 Err(_) => {

@@ -21,8 +21,7 @@ impl Status {
     {
         let reservation = memory.reserve(
             AudioMemoryCategory::Streams,
-            (acacia_audio_core::memory::arc_storage_bytes::<Self>() + std::mem::size_of::<F>())
-                as u64,
+            (acacia_audio_core::memory::arc_storage_bytes::<Self>() + std::mem::size_of::<F>()) as u64,
         )?;
         Ok(Arc::new(Self {
             live: AtomicBool::new(true),
@@ -56,9 +55,7 @@ impl Notifications {
         let prepared = super::storage::block(memory, |reservation| {
             move |reason: isize| {
                 let _reservation = &reservation;
-                prepared_status
-                    .prepared
-                    .store(reason as i32, Ordering::Release);
+                prepared_status.prepared.store(reason as i32, Ordering::Release);
                 if reason != 1 {
                     prepared_status.fail(1);
                 }
@@ -73,10 +70,7 @@ impl Notifications {
                 completion_status.fail(2);
             }
         })?;
-        Ok(Self {
-            prepared,
-            completed,
-        })
+        Ok(Self { prepared, completed })
     }
 }
 

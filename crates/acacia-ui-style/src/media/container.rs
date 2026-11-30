@@ -87,8 +87,7 @@ impl ContainerCondition {
         // size of an `inline-size` container is decided by what it holds, so
         // an answer about it would be an answer about the rules the answer
         // selects.
-        if self.facts.contains(MediaFacts::VIEWPORT_HEIGHT) && !container.kind.answers_block_axis()
-        {
+        if self.facts.contains(MediaFacts::VIEWPORT_HEIGHT) && !container.kind.answers_block_axis() {
             return false;
         }
         // A container question reads the box and nothing else, so it is
@@ -118,9 +117,7 @@ pub(crate) fn is_reserved_container_name(name: &str) -> bool {
     const RESERVED: &[&str] = &[
         "none", "and", "or", "not", "initial", "inherit", "unset", "revert", "default",
     ];
-    RESERVED
-        .iter()
-        .any(|reserved| name.eq_ignore_ascii_case(reserved))
+    RESERVED.iter().any(|reserved| name.eq_ignore_ascii_case(reserved))
 }
 
 impl<'de> Deserialize<'de> for ContainerCondition {

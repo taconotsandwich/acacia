@@ -18,14 +18,12 @@ use rapier3d::prelude::*;
 
 use acacia_physics3d::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
 use acacia_physics3d::{
-    BodyType3D, Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, CollisionEventKind3D,
-    ForceEntry3D, Joint3D, JointAxesMask3D, JointType3D, PhysicsBackend3D, PhysicsConfig3D,
-    Rigidbody3D, TriggerEvent3D, TriggerEventKind3D,
+    BodyType3D, Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, CollisionEventKind3D, ForceEntry3D,
+    Joint3D, JointAxesMask3D, JointType3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,
+    TriggerEventKind3D,
 };
 
-use crate::conversions::{
-    isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier,
-};
+use crate::conversions::{isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier};
 
 mod events;
 mod query;
@@ -116,26 +114,17 @@ impl RapierBackend3D {
     }
 
     /// Insert a collider attached to a rigid body and map it to an ECS entity.
-    pub fn insert_collider(
-        &mut self,
-        entity: Entity,
-        collider: Collider,
-        parent: RigidBodyHandle,
-    ) -> ColliderHandle {
-        let handle =
-            self.collider_set
-                .insert_with_parent(collider, parent, &mut self.rigid_body_set);
+    pub fn insert_collider(&mut self, entity: Entity, collider: Collider, parent: RigidBodyHandle) -> ColliderHandle {
+        let handle = self
+            .collider_set
+            .insert_with_parent(collider, parent, &mut self.rigid_body_set);
         self.entity_to_collider.insert(entity, handle);
         self.collider_to_entity.insert(handle, entity);
         handle
     }
 
     /// Insert a collider without a parent body (static geometry).
-    pub fn insert_collider_standalone(
-        &mut self,
-        entity: Entity,
-        collider: Collider,
-    ) -> ColliderHandle {
+    pub fn insert_collider_standalone(&mut self, entity: Entity, collider: Collider) -> ColliderHandle {
         let handle = self.collider_set.insert(collider);
         self.entity_to_collider.insert(entity, handle);
         self.collider_to_entity.insert(handle, entity);
@@ -197,10 +186,7 @@ impl RapierBackend3D {
         self.entity_to_body.keys().copied().collect()
     }
 
-    pub(crate) fn cleanup_dead_with_alive(
-        &mut self,
-        alive_entities: impl IntoIterator<Item = Entity>,
-    ) {
+    pub(crate) fn cleanup_dead_with_alive(&mut self, alive_entities: impl IntoIterator<Item = Entity>) {
         // The scratch sets leave `self` while removals borrow it, and each is
         // drained in one pass, which keeps its allocation for the next call.
         let mut live = core::mem::take(&mut self.cleanup_live_entities);
@@ -290,9 +276,9 @@ impl RapierBackend3D {
         collider: Collider,
     ) -> Option<ColliderHandle> {
         let body_handle = self.entity_to_body.get(&parent_entity).copied()?;
-        let handle =
-            self.collider_set
-                .insert_with_parent(collider, body_handle, &mut self.rigid_body_set);
+        let handle = self
+            .collider_set
+            .insert_with_parent(collider, body_handle, &mut self.rigid_body_set);
         self.entity_to_collider.insert(child_entity, handle);
         self.collider_to_entity.insert(handle, child_entity);
         Some(handle)

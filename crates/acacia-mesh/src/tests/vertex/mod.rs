@@ -24,10 +24,7 @@ fn generated_tangents_preserve_mirrored_handedness() {
 
 #[test]
 fn normals_follow_deformed_triangle() {
-    let normals = generate_normals(
-        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
-        &[0, 1, 2],
-    );
+    let normals = generate_normals(&[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]], &[0, 1, 2]);
     assert!(normals.iter().all(|normal| *normal == [0.0, -1.0, 0.0]));
 }
 

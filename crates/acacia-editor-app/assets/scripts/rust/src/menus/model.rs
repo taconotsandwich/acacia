@@ -63,22 +63,15 @@ pub fn build(
         std::path::Path::new(&snapshot.project_path),
     );
     let editing = !snapshot.play_session_state.is_active();
-    let (_, world_2d, world_3d) =
-        acacia_editor::project_capabilities::render_authoring_capabilities_for_project(
-            std::path::Path::new(&snapshot.project_path),
-        )
-        .unwrap_or_default();
+    let (_, world_2d, world_3d) = acacia_editor::project_capabilities::render_authoring_capabilities_for_project(
+        std::path::Path::new(&snapshot.project_path),
+    )
+    .unwrap_or_default();
     // Slint's File items carry no enable rule but these: New World and Open
     // World… work without a project (`main.slint` 74-189).
     let mut worlds = Vec::new();
     if world_3d {
-        worlds.push(item(
-            "new-world-3d",
-            "3D World",
-            true,
-            Some(("KeyN", false)),
-            true,
-        ));
+        worlds.push(item("new-world-3d", "3D World", true, Some(("KeyN", false)), true));
     }
     if world_2d {
         worlds.push(item("new-world-2d", "2D World", true, None, true));
@@ -91,31 +84,13 @@ pub fn build(
         "File",
         vec![
             Entry::Menu(WindowMenu::new("menu-world", "New World", worlds)),
-            item(
-                "open-world",
-                "Open World…",
-                true,
-                Some(("KeyO", false)),
-                true,
-            ),
+            item("open-world", "Open World…", true, Some(("KeyO", false)), true),
             Entry::Separator,
             item("save", "Save World", world, Some(("KeyS", false)), true),
-            item(
-                "save-as",
-                "Save World As…",
-                world,
-                Some(("KeyS", true)),
-                true,
-            ),
+            item("save-as", "Save World As…", world, Some(("KeyS", true)), true),
             item("close-world", "Close World", world, None, true),
             Entry::Separator,
-            item(
-                "build-scripts",
-                "Build Scripts",
-                build,
-                Some(("KeyB", false)),
-                true,
-            ),
+            item("build-scripts", "Build Scripts", build, Some(("KeyB", false)), true),
             item(
                 "open-build",
                 if capabilities.can_open_build_window {
@@ -129,13 +104,7 @@ pub fn build(
             ),
             Entry::Separator,
             item("new-project", "New Project…", true, None, true),
-            item(
-                "open-project",
-                "Open Project…",
-                true,
-                Some(("KeyO", true)),
-                true,
-            ),
+            item("open-project", "Open Project…", true, Some(("KeyO", true)), true),
             recent(snapshot),
             Entry::Separator,
             item("quit", "Exit", true, None, true),
@@ -164,28 +133,10 @@ pub fn build(
         "menu-edit",
         "Edit",
         vec![
-            item(
-                "undo",
-                &edits.undo_label,
-                edits.undo,
-                Some(("KeyZ", false)),
-                false,
-            ),
-            item(
-                "redo",
-                &edits.redo_label,
-                edits.redo,
-                Some(("KeyZ", true)),
-                false,
-            ),
+            item("undo", &edits.undo_label, edits.undo, Some(("KeyZ", false)), false),
+            item("redo", &edits.redo_label, edits.redo, Some(("KeyZ", true)), false),
             Entry::Separator,
-            item(
-                "duplicate",
-                "Duplicate",
-                edits.duplicate,
-                Some(("KeyD", false)),
-                false,
-            ),
+            item("duplicate", "Duplicate", edits.duplicate, Some(("KeyD", false)), false),
             item("delete", "Delete", edits.delete, None, false),
             Entry::Item(rename),
             Entry::Separator,
@@ -199,13 +150,7 @@ pub fn build(
         ],
     );
     let state = play_chrome_state(snapshot.play_session_state);
-    let mut pause = command(
-        "pause",
-        "Pause",
-        state.can_pause,
-        Some(("KeyP", true)),
-        true,
-    );
+    let mut pause = command("pause", "Pause", state.can_pause, Some(("KeyP", true)), true);
     pause.checked = Some(state.paused);
     let play = WindowMenu::new(
         "menu-play",
@@ -226,8 +171,7 @@ pub fn build(
         .into_iter()
         .flat_map(|dock| &dock.menu)
         .map(|panel| {
-            let mut item =
-                WindowMenuItem::new(format!("panel:{}", panel.id), &panel.title, panel.closable);
+            let mut item = WindowMenuItem::new(format!("panel:{}", panel.id), &panel.title, panel.closable);
             item.checked = Some(panel.open);
             Entry::Item(item)
         })
@@ -253,13 +197,7 @@ pub fn build(
                     None,
                     true,
                 ),
-                item(
-                    "bake-lighting",
-                    "Bake Scene Lighting",
-                    world_3d && world,
-                    None,
-                    true,
-                ),
+                item("bake-lighting", "Bake Scene Lighting", world_3d && world, None, true),
                 Entry::Separator,
                 item(
                     "create-lighting-profile",
@@ -273,10 +211,10 @@ pub fn build(
                     "Use Selected Bake Profile",
                     world_3d
                         && editing
-                        && snapshot.assets.iter().any(|asset| {
-                            asset.id == snapshot.selected_asset_id
-                                && asset.kind == "LightingBakeProfile"
-                        }),
+                        && snapshot
+                            .assets
+                            .iter()
+                            .any(|asset| asset.id == snapshot.selected_asset_id && asset.kind == "LightingBakeProfile"),
                     None,
                     true,
                 ),
@@ -334,8 +272,7 @@ fn overlays(authoring: &EditorAuthoring) -> Option<Entry> {
         item.checked = Some(overlay.displayed);
         entries.push(Entry::Item(item));
     }
-    (!entries.is_empty())
-        .then(|| Entry::Menu(WindowMenu::new("menu-overlays", "Overlays", entries)))
+    (!entries.is_empty()).then(|| Entry::Menu(WindowMenu::new("menu-overlays", "Overlays", entries)))
 }
 
 /// Slint drops a separator that opens or ends a menu or follows another
@@ -352,11 +289,7 @@ fn prune_entries(entries: &mut Vec<Entry>) {
         if let Entry::Menu(menu) = &mut entry {
             prune_entries(&mut menu.entries);
         }
-        if matches!(entry, Entry::Separator)
-            && kept
-                .last()
-                .is_none_or(|last| matches!(last, Entry::Separator))
-        {
+        if matches!(entry, Entry::Separator) && kept.last().is_none_or(|last| matches!(last, Entry::Separator)) {
             continue;
         }
         kept.push(entry);
@@ -370,11 +303,7 @@ fn prune_entries(entries: &mut Vec<Entry>) {
 /// A declared item: it runs `managed:<command>`, and its chord is its
 /// shortcut.
 pub(crate) fn managed_item(entry: &ManagedMenuEntry) -> Entry {
-    let mut item = WindowMenuItem::new(
-        format!("managed:{}", entry.command_id),
-        &entry.title,
-        entry.enabled,
-    );
+    let mut item = WindowMenuItem::new(format!("managed:{}", entry.command_id), &entry.title, entry.enabled);
     item.shortcut = entry.shortcut.as_ref().map(shortcut);
     Entry::Item(item)
 }
@@ -389,13 +318,7 @@ pub(crate) fn shortcut(chord: &ShortcutChord) -> WindowShortcut {
     }
 }
 
-pub(crate) fn item(
-    id: &str,
-    label: &str,
-    enabled: bool,
-    shortcut: Option<(&str, bool)>,
-    allow_in_text: bool,
-) -> Entry {
+pub(crate) fn item(id: &str, label: &str, enabled: bool, shortcut: Option<(&str, bool)>, allow_in_text: bool) -> Entry {
     Entry::Item(command(id, label, enabled, shortcut, allow_in_text))
 }
 
@@ -407,8 +330,7 @@ fn command(
     allow_in_text: bool,
 ) -> WindowMenuItem {
     let mut item = WindowMenuItem::new(id, label, enabled);
-    item.shortcut =
-        shortcut.map(|(key, shift)| WindowShortcut::new(format!("Keyboard/{key}"), true, shift));
+    item.shortcut = shortcut.map(|(key, shift)| WindowShortcut::new(format!("Keyboard/{key}"), true, shift));
     item.allow_in_text = allow_in_text;
     item
 }
@@ -436,15 +358,7 @@ fn recent(snapshot: &EditorPanelSnapshot) -> Entry {
     let mut entries: Vec<_> = snapshot
         .recent_projects
         .iter()
-        .map(|project| {
-            item(
-                &format!("recent:{}", project.path),
-                &project.name,
-                true,
-                None,
-                true,
-            )
-        })
+        .map(|project| item(&format!("recent:{}", project.path), &project.name, true, None, true))
         .collect();
     entries.push(Entry::Separator);
     entries.push(item(

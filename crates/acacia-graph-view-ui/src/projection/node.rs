@@ -20,11 +20,9 @@ pub(crate) fn records(state: &GraphViewState, node: &GraphViewNode) -> Vec<Proje
             .telemetry(GraphViewElementId::Node(node.id()))
             .and_then(|value| value.accent_color()),
     ));
-    record.styles.push(style::length(
-        "header",
-        "height",
-        NODE_HEADER_HEIGHT * state.zoom(),
-    ));
+    record
+        .styles
+        .push(style::length("header", "height", NODE_HEADER_HEIGHT * state.zoom()));
     let mut records = vec![record];
     for (row, port) in node.ports().iter().enumerate() {
         let id = GraphViewElementId::Port(port.id());
@@ -54,11 +52,9 @@ pub(crate) fn records(state: &GraphViewState, node: &GraphViewNode) -> Vec<Proje
             "top",
             (NODE_HEADER_HEIGHT + row as f32 * PORT_ROW_HEIGHT) * state.zoom(),
         ));
-        record.styles.push(style::length(
-            "port",
-            "height",
-            PORT_ROW_HEIGHT * state.zoom(),
-        ));
+        record
+            .styles
+            .push(style::length("port", "height", PORT_ROW_HEIGHT * state.zoom()));
         record.styles.extend(style::border(
             "port",
             state.telemetry(id).and_then(|value| value.accent_color()),

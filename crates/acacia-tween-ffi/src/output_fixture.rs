@@ -6,8 +6,7 @@ use acacia_scripting_core::StatusCode;
 pub extern "C" fn acacia_test_tween_native_output_failure() -> StatusCode {
     boundary(|| {
         acacia_scripting_core::ffi::access::write_world(|world| {
-            let target =
-                acacia_tween::TweenTarget::output(0f32, |_, _| panic!("native output failed"));
+            let target = acacia_tween::TweenTarget::output(0f32, |_, _| panic!("native output failed"));
             target
                 .and_then(|target| {
                     acacia_tween::TweenClip::to(
@@ -40,10 +39,7 @@ pub extern "C" fn acacia_test_tween_host_dispatch(callback: Option<extern "C" fn
             if let Err(error) = acacia_tween::TweenPlugin::advance_manual(world, 1.) {
                 return status(error);
             }
-            if !acacia_tween::TweenPlugin::drain_callbacks(world)
-                .failures
-                .is_empty()
-            {
+            if !acacia_tween::TweenPlugin::drain_callbacks(world).failures.is_empty() {
                 return StatusCode::InternalError;
             }
             cross_world(world, || callback());

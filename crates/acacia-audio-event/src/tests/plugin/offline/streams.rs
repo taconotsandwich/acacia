@@ -74,10 +74,7 @@ fn same(actual: &[f32], expected: &[f32]) {
         .zip(expected)
         .filter(|(a, b)| (*a - *b).abs() > 1e-6)
         .count();
-    let first = actual
-        .iter()
-        .zip(expected)
-        .position(|(a, b)| (*a - *b).abs() > 1e-6);
+    let first = actual.iter().zip(expected).position(|(a, b)| (*a - *b).abs() > 1e-6);
     assert_eq!(
         differences, 0,
         "streamed and buffered output differ; first sample {first:?}"
@@ -129,10 +126,7 @@ fn manual_stream_seek_loop_and_key_off_match_buffered_playback() {
             )
             .unwrap();
         let mut output = vec![render(&app, 9001)];
-        app.world
-            .resource_mut::<AudioState>()
-            .seek(id, 0.03)
-            .unwrap();
+        app.world.resource_mut::<AudioState>().seek(id, 0.03).unwrap();
         output.push(render(&app, 2345));
         app.world.resource::<AudioState>().key_off(id).unwrap();
         output.push(render(&app, 20_000));
@@ -222,10 +216,7 @@ fn manual_encoded_event_layers_start_together_without_a_worker_tick() {
             .world
             .resource_mut::<AudioState>()
             .play_event_group(
-                &[
-                    (clip, PlayOptions::default()),
-                    (clip, PlayOptions::default()),
-                ],
+                &[(clip, PlayOptions::default()), (clip, PlayOptions::default())],
                 false,
                 Default::default(),
             )
@@ -277,11 +268,5 @@ fn manual_render_rejects_bad_encoded_input_without_waiting_forever() {
         .play(&clip, &PlayOptions::default())
         .unwrap();
     assert!(render(&app, 1024).iter().all(|sample| *sample == 0.0));
-    assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .diagnostics()
-            .voices_rejected,
-        1
-    );
+    assert_eq!(app.world.resource::<AudioState>().diagnostics().voices_rejected, 1);
 }

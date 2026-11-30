@@ -26,11 +26,7 @@ fn tag_cases() -> Vec<(&'static str, u8, Value)> {
             Value::Datetime("1979-05-27T07:32:00Z".to_owned()),
         ),
         ("array", TAG_ARRAY, Value::Array(vec![Value::Integer(1)])),
-        (
-            "table",
-            TAG_TABLE,
-            table(vec![("k", Value::Boolean(false))]),
-        ),
+        ("table", TAG_TABLE, table(vec![("k", Value::Boolean(false))])),
     ]
 }
 

@@ -30,10 +30,7 @@ impl TypedDataImporter for AnimationClip3DImporter {
         ANIMATION_CLIP_3D_TYPE_NAME
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         let document: AnimationClip3DDocument = source.deserialize()?;
         Ok(document
             .skeleton
@@ -139,10 +136,7 @@ struct AnimationClip3DSyncMarkerDocument {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationCurveDocument<T> {
-    #[serde(
-        default = "default_interpolation_linear",
-        deserialize_with = "interpolation_mode"
-    )]
+    #[serde(default = "default_interpolation_linear", deserialize_with = "interpolation_mode")]
     interpolation: InterpolationMode,
     keyframes: Vec<AnimationKeyframeDocument<T>>,
 }
@@ -172,9 +166,7 @@ fn loop_mode<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<LoopMo
     deserialize(deserializer, "LoopMode", variants)
 }
 
-fn interpolation_mode<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<InterpolationMode, D::Error> {
+fn interpolation_mode<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<InterpolationMode, D::Error> {
     use InterpolationMode::{CubicSpline, Linear, Step};
     let variants: &[Variant<InterpolationMode>] = &[
         ("Step", Step as i64, Step),
@@ -206,10 +198,7 @@ fn quat_from_array(value: [f32; 4], field: &str) -> Result<Quat, AssetRegistryEr
     let quat = Quat::from_xyzw(value[0], value[1], value[2], value[3]);
     let length_squared = quat.length_squared();
     if !length_squared.is_finite() || length_squared <= f32::EPSILON {
-        return Err(field_error(
-            field,
-            "must be a non-zero quaternion with a finite length",
-        ));
+        return Err(field_error(field, "must be a non-zero quaternion with a finite length"));
     }
     Ok(quat.normalize())
 }
@@ -270,10 +259,7 @@ fn import_animation_clip_3d(
         return Err(field_error("type", "must be AnimationClip3D"));
     }
     if file.schema != ANIMATION_CLIP_3D_SCHEMA_V1 {
-        return Err(field_error(
-            "schema",
-            format!("must be {ANIMATION_CLIP_3D_SCHEMA_V1}"),
-        ));
+        return Err(field_error("schema", format!("must be {ANIMATION_CLIP_3D_SCHEMA_V1}")));
     }
     if !(file.duration.is_finite() && file.duration >= 0.0) {
         return Err(field_error("duration", "must be finite and >= 0"));
@@ -300,23 +286,14 @@ fn import_animation_clip_3d(
                     track.translations,
                     &format!("{prefix}.translations"),
                 )?,
-                rotations: animation_curve_quat_from_document(
-                    track.rotations,
-                    &format!("{prefix}.rotations"),
-                )?,
-                scales: animation_curve_vec3_from_document(
-                    track.scales,
-                    &format!("{prefix}.scales"),
-                )?,
+                rotations: animation_curve_quat_from_document(track.rotations, &format!("{prefix}.rotations"))?,
+                scales: animation_curve_vec3_from_document(track.scales, &format!("{prefix}.scales"))?,
             });
     }
     for (index, track) in file.morph_tracks.into_iter().enumerate() {
         let prefix = format!("morph_tracks[{index}]");
         if track.target_name.trim().is_empty() {
-            return Err(field_error(
-                format!("{prefix}.target_name"),
-                "must not be empty",
-            ));
+            return Err(field_error(format!("{prefix}.target_name"), "must not be empty"));
         }
         clip.tracks
             .resident_mut()
@@ -324,22 +301,13 @@ fn import_animation_clip_3d(
             .morphs
             .push(MorphTrack {
                 target_name: track.target_name,
-                weights: animation_curve_f32_from_document(
-                    track.weights,
-                    &format!("{prefix}.weights"),
-                )?,
+                weights: animation_curve_f32_from_document(track.weights, &format!("{prefix}.weights"))?,
             });
     }
     if let Some(root_motion) = file.root_motion {
         clip.root_motion = Some(RootMotionTrack {
-            translations: animation_curve_vec3_from_document(
-                root_motion.translations,
-                "root_motion.translations",
-            )?,
-            rotations: animation_curve_quat_from_document(
-                root_motion.rotations,
-                "root_motion.rotations",
-            )?,
+            translations: animation_curve_vec3_from_document(root_motion.translations, "root_motion.translations")?,
+            rotations: animation_curve_quat_from_document(root_motion.rotations, "root_motion.rotations")?,
         });
     }
     for (index, tag) in file.tags.into_iter().enumerate() {
@@ -350,10 +318,7 @@ fn import_animation_clip_3d(
         let start_time = ensure_finite(tag.start_time, &format!("{prefix}.start_time"))?;
         let end_time = ensure_finite(tag.end_time, &format!("{prefix}.end_time"))?;
         if end_time < start_time {
-            return Err(field_error(
-                format!("{prefix}.end_time"),
-                "must not precede start_time",
-            ));
+            return Err(field_error(format!("{prefix}.end_time"), "must not precede start_time"));
         }
         clip.tags.push(acacia_animation3d::AnimationTag {
             name: tag.name,
@@ -367,11 +332,10 @@ fn import_animation_clip_3d(
         if marker.name.trim().is_empty() {
             return Err(field_error(format!("{prefix}.name"), "must not be empty"));
         }
-        clip.sync_markers
-            .push(acacia_animation3d::sync::SyncMarker {
-                name: marker.name,
-                time: ensure_finite(marker.time, &format!("{prefix}.time"))?,
-            });
+        clip.sync_markers.push(acacia_animation3d::sync::SyncMarker {
+            name: marker.name,
+            time: ensure_finite(marker.time, &format!("{prefix}.time"))?,
+        });
     }
     let compression = resolve_compression(ctx, file.skeleton, &file.compression)?;
     let clip = clip
@@ -388,9 +352,8 @@ fn import_animation_clip_3d(
     } else {
         (clip, Vec::new())
     };
-    let bytes = acacia_animation3d::asset_codec::encode(&clip).map_err(|err| {
-        AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}"))
-    })?;
+    let bytes = acacia_animation3d::asset_codec::encode(&clip)
+        .map_err(|err| AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}")))?;
     let dependencies = ctx
         .asset_dependencies()
         .iter()
@@ -408,9 +371,7 @@ fn import_animation_clip_3d(
         result.outputs.push(acacia_asset::ImportOutput {
             asset_id: segment.id,
             subasset: Some(segment.fragment),
-            type_name:
-                <acacia_animation3d::clip::streaming::ClipSegment as acacia_core::Asset>::TYPE_NAME
-                    .into(),
+            type_name: <acacia_animation3d::clip::streaming::ClipSegment as acacia_core::Asset>::TYPE_NAME.into(),
             output_path,
             dependencies: Vec::new(),
         });
@@ -429,12 +390,9 @@ fn resolve_compression(
         Vec::new()
     } else if let Some(skeleton) = skeleton.filter(|id| *id != AssetId::NIL) {
         let bytes = ctx.read_asset_dependency(skeleton)?;
-        let decoded: acacia_animation3d::Skeleton = acacia_animation3d::asset_codec::decode(&bytes)
-            .map_err(|error| {
-                AssetRegistryError::Import(format!(
-                    "{} skeleton {skeleton}: {error}",
-                    ctx.source_path()
-                ))
+        let decoded: acacia_animation3d::Skeleton =
+            acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
+                AssetRegistryError::Import(format!("{} skeleton {skeleton}: {error}", ctx.source_path()))
             })?;
         decoded.bone_names
     } else {

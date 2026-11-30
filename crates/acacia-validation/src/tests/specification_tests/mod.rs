@@ -8,10 +8,9 @@ use std::{
 };
 
 use crate::{
-    CandidatePresence, RequirementId, SpecificationCandidate, SpecificationCandidateId,
-    SpecificationScanner, SpecificationSnapshot, SpecificationSnapshotSource,
-    SpecificationTriageDecision, SpecificationTriageError, SpecificationTriageLedger,
-    SpecificationTriageState, ValidationCatalog, representative_catalog,
+    CandidatePresence, RequirementId, SpecificationCandidate, SpecificationCandidateId, SpecificationScanner,
+    SpecificationSnapshot, SpecificationSnapshotSource, SpecificationTriageDecision, SpecificationTriageError,
+    SpecificationTriageLedger, SpecificationTriageState, ValidationCatalog, representative_catalog,
 };
 
 static REPOSITORY_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -31,11 +30,7 @@ fn revision_scans_committed_bytes_while_worktree_scans_record_dirty_provenance()
 
     let revision = SpecificationScanner::scan_revision(repository.path(), &commit).unwrap();
     assert_eq!(revision.candidates.len(), 1);
-    assert!(
-        revision.candidates[0]
-            .claim
-            .contains("committed runtime claim")
-    );
+    assert!(revision.candidates[0].claim.contains("committed runtime claim"));
     assert!(!revision.candidates[0].claim.contains("dirty overlay"));
     match &revision.source {
         SpecificationSnapshotSource::GitRevision {
@@ -84,10 +79,7 @@ fn worktree_scans_leave_the_index_untouched() {
 
     let snapshot = SpecificationScanner::scan_worktree(repository.path()).unwrap();
     assert!(!snapshot.source.is_dirty());
-    assert!(
-        fs::read(&index).unwrap() == before,
-        "the scan rewrote the index"
-    );
+    assert!(fs::read(&index).unwrap() == before, "the scan rewrote the index");
     // A plain status refreshes the stale entry, so the check above can fail.
     repository.git(&["status"]);
     assert!(fs::read(&index).unwrap() != before, "status kept the index");
@@ -101,21 +93,13 @@ fn explicitly_selected_worktree_scope_excludes_unrelated_documents_and_dirt() {
     repository.commit("scoped specification");
     repository.write("outside.md", "# Outside\n\nDirty outside claim.\n");
 
-    let clean_selection =
-        SpecificationScanner::scan_worktree(repository.path().join("selected")).unwrap();
+    let clean_selection = SpecificationScanner::scan_worktree(repository.path().join("selected")).unwrap();
     assert_eq!(clean_selection.candidates.len(), 1);
-    assert_eq!(
-        clean_selection.candidates[0].normalized_claim,
-        "Selected claim."
-    );
+    assert_eq!(clean_selection.candidates[0].normalized_claim, "Selected claim.");
     assert!(!clean_selection.source.is_dirty());
 
-    repository.write(
-        "selected/runtime.md",
-        "# Runtime\n\nDirty selected claim.\n",
-    );
-    let dirty_selection =
-        SpecificationScanner::scan_worktree(repository.path().join("selected")).unwrap();
+    repository.write("selected/runtime.md", "# Runtime\n\nDirty selected claim.\n");
+    let dirty_selection = SpecificationScanner::scan_worktree(repository.path().join("selected")).unwrap();
     assert!(dirty_selection.source.is_dirty());
     assert!(
         dirty_selection.candidates[0]
@@ -143,18 +127,12 @@ fn heading_syntax_and_line_movement_do_not_change_candidate_identity() {
     let moved_candidate = only_candidate(&moved);
 
     assert_eq!(moved_candidate.id, committed_candidate.id);
-    assert_eq!(
-        moved_candidate.content_digest,
-        committed_candidate.content_digest
-    );
+    assert_eq!(moved_candidate.content_digest, committed_candidate.content_digest);
     assert_ne!(
         moved_candidate.locations[0].line_start,
         committed_candidate.locations[0].line_start
     );
-    assert_eq!(
-        moved_candidate.locations[0].heading_path,
-        vec!["runtime requirements"]
-    );
+    assert_eq!(moved_candidate.locations[0].heading_path, vec!["runtime requirements"]);
 }
 
 #[test]
@@ -213,12 +191,7 @@ fn a_changed_claim_keeps_its_anchor_but_returns_to_pending_triage() {
     assert_eq!(record.triage, SpecificationTriageState::Pending);
     assert!(record.candidate.claim.contains("two fixed steps"));
     assert_eq!(record.versions.len(), 1);
-    assert!(
-        record.versions[0]
-            .candidate
-            .claim
-            .contains("one fixed step")
-    );
+    assert!(record.versions[0].candidate.claim.contains("one fixed step"));
     assert!(matches!(
         record.versions[0].triage,
         SpecificationTriageState::Decided(SpecificationTriageDecision::MappedRequirement { .. })
@@ -369,10 +342,7 @@ Disputed claim.
 #[test]
 fn a_plausible_requirement_id_cannot_substitute_for_a_catalog_target() {
     let repository = FixtureRepository::new();
-    repository.write(
-        "runtime.md",
-        "# Runtime\n\nThe runtime advances one fixed step.\n",
-    );
+    repository.write("runtime.md", "# Runtime\n\nThe runtime advances one fixed step.\n");
     repository.commit("mapped candidate");
     let snapshot = SpecificationScanner::scan_worktree(repository.path()).unwrap();
     let candidate_id = only_candidate(&snapshot).id.clone();
@@ -391,10 +361,7 @@ fn a_plausible_requirement_id_cannot_substitute_for_a_catalog_target() {
         )
         .unwrap_err();
 
-    assert_eq!(
-        error,
-        SpecificationTriageError::UnknownRequirement(substituted)
-    );
+    assert_eq!(error, SpecificationTriageError::UnknownRequirement(substituted));
     assert!(!ledger.active_triage_is_complete(&catalog));
 }
 
@@ -447,10 +414,7 @@ Duplicate claim.
         )
         .unwrap_err();
 
-    assert_eq!(
-        error,
-        SpecificationTriageError::UnmappedDuplicateTarget(plausible)
-    );
+    assert_eq!(error, SpecificationTriageError::UnmappedDuplicateTarget(plausible));
     assert!(!ledger.active_triage_is_complete(&catalog));
 }
 
@@ -467,9 +431,7 @@ fn only_candidate(snapshot: &SpecificationSnapshot) -> &SpecificationCandidate {
     &snapshot.candidates[0]
 }
 
-fn candidates_by_claim(
-    snapshot: &SpecificationSnapshot,
-) -> BTreeMap<String, SpecificationCandidateId> {
+fn candidates_by_claim(snapshot: &SpecificationSnapshot) -> BTreeMap<String, SpecificationCandidateId> {
     snapshot
         .candidates
         .iter()

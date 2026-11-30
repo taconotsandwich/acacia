@@ -72,23 +72,13 @@ pub(super) struct BundleReceipt {
 }
 
 impl BundleReceipt {
-    pub(super) fn command_target(
-        &self,
-        slot: &SlotLocations,
-        name: &str,
-    ) -> Result<PathBuf, String> {
+    pub(super) fn command_target(&self, slot: &SlotLocations, name: &str) -> Result<PathBuf, String> {
         let tool = command_tool(name);
         match (self.shape, tool) {
-            (BundleShape::Tree, Some(tool)) => {
-                Ok(Bundle::prefix(slot.payload_dir.clone()).tool(tool))
-            }
-            (BundleShape::App, Some(Tool::Cli)) => {
-                Ok(Bundle::macos(slot.payload_dir.join("Contents")).tool(Tool::Cli))
-            }
+            (BundleShape::Tree, Some(tool)) => Ok(Bundle::prefix(slot.payload_dir.clone()).tool(tool)),
+            (BundleShape::App, Some(Tool::Cli)) => Ok(Bundle::macos(slot.payload_dir.join("Contents")).tool(Tool::Cli)),
             (BundleShape::Tree, _) => Err(format!("bundle receipt has invalid command '{name}'")),
-            (BundleShape::App, _) => Err(format!(
-                "application bundle receipt has invalid command '{name}'"
-            )),
+            (BundleShape::App, _) => Err(format!("application bundle receipt has invalid command '{name}'")),
         }
     }
 
@@ -120,25 +110,16 @@ pub(super) fn read_optional_receipt(slot: &SlotLocations) -> Result<Option<Bundl
     match fs::read_to_string(&slot.receipt_path) {
         Ok(text) => parse_receipt(&text, slot).map(Some),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(format!(
-            "read bundle receipt {}: {err}",
-            slot.receipt_path.display()
-        )),
+        Err(err) => Err(format!("read bundle receipt {}: {err}", slot.receipt_path.display())),
     }
 }
 
 fn parse_receipt(text: &str, slot: &SlotLocations) -> Result<BundleReceipt, String> {
-    let value: Value = serde_json::from_str(text).map_err(|err| {
-        format!(
-            "parse bundle receipt {}: {err}",
-            slot.receipt_path.display()
-        )
-    })?;
+    let value: Value = serde_json::from_str(text)
+        .map_err(|err| format!("parse bundle receipt {}: {err}", slot.receipt_path.display()))?;
     let object = exact_object(
         &value,
-        &[
-            "commands", "id", "platform", "schema", "selector", "shape", "token",
-        ],
+        &["commands", "id", "platform", "schema", "selector", "shape", "token"],
         &slot.receipt_path,
     )?;
     if object.get("schema").and_then(Value::as_u64) != Some(RECEIPT_SCHEMA_V1) {
@@ -149,10 +130,7 @@ fn parse_receipt(text: &str, slot: &SlotLocations) -> Result<BundleReceipt, Stri
     }
     let id = string_field(object, "id", &slot.receipt_path).and_then(BundleId::parse)?;
     if id != slot.id {
-        return Err(format!(
-            "bundle receipt id '{}' does not match slot '{}'",
-            id, slot.id
-        ));
+        return Err(format!("bundle receipt id '{}' does not match slot '{}'", id, slot.id));
     }
     let selector = string_field(object, "selector", &slot.receipt_path)?.to_string();
     let platform = InstallPlatform::parse(string_field(object, "platform", &slot.receipt_path)?)?;
@@ -184,10 +162,7 @@ fn parse_receipt(text: &str, slot: &SlotLocations) -> Result<BundleReceipt, Stri
     })
 }
 
-pub(super) fn write_receipt_atomic(
-    slot: &SlotLocations,
-    receipt: &BundleReceipt,
-) -> Result<(), String> {
+pub(super) fn write_receipt_atomic(slot: &SlotLocations, receipt: &BundleReceipt) -> Result<(), String> {
     write_json_atomic(&slot.receipt_path, &receipt.to_json(), &receipt.token)
 }
 
@@ -202,12 +177,8 @@ pub(super) fn read_active(layout: &BundleLayout) -> Result<Option<BundleId>, Str
             ));
         }
     };
-    let value: Value = serde_json::from_str(&text).map_err(|err| {
-        format!(
-            "parse active bundle state {}: {err}",
-            layout.active_path.display()
-        )
-    })?;
+    let value: Value = serde_json::from_str(&text)
+        .map_err(|err| format!("parse active bundle state {}: {err}", layout.active_path.display()))?;
     let object = exact_object(&value, &["id", "schema"], &layout.active_path)?;
     if object.get("schema").and_then(Value::as_u64) != Some(ACTIVE_SCHEMA_V1) {
         return Err(format!(
@@ -220,11 +191,7 @@ pub(super) fn read_active(layout: &BundleLayout) -> Result<Option<BundleId>, Str
         .map(Some)
 }
 
-pub(super) fn write_active_atomic(
-    layout: &BundleLayout,
-    id: &BundleId,
-    token: &str,
-) -> Result<(), String> {
+pub(super) fn write_active_atomic(layout: &BundleLayout, id: &BundleId, token: &str) -> Result<(), String> {
     write_json_atomic(
         &layout.active_path,
         &json!({"schema": ACTIVE_SCHEMA_V1, "id": id.as_str()}),
@@ -232,11 +199,7 @@ pub(super) fn write_active_atomic(
     )
 }
 
-fn exact_object<'a>(
-    value: &'a Value,
-    fields: &[&str],
-    path: &Path,
-) -> Result<&'a Map<String, Value>, String> {
+fn exact_object<'a>(value: &'a Value, fields: &[&str], path: &Path) -> Result<&'a Map<String, Value>, String> {
     let object = value
         .as_object()
         .ok_or_else(|| format!("metadata {} is not an object", path.display()))?;
@@ -251,11 +214,7 @@ fn exact_object<'a>(
     Ok(object)
 }
 
-fn string_field<'a>(
-    object: &'a Map<String, Value>,
-    name: &str,
-    path: &Path,
-) -> Result<&'a str, String> {
+fn string_field<'a>(object: &'a Map<String, Value>, name: &str, path: &Path) -> Result<&'a str, String> {
     object
         .get(name)
         .and_then(Value::as_str)
@@ -300,8 +259,7 @@ fn write_json_atomic(path: &Path, value: &Value, token: &str) -> Result<(), Stri
         .and_then(|name| name.to_str())
         .ok_or_else(|| format!("metadata path has no file name: {}", path.display()))?;
     let temporary = parent.join(format!(".{name}.{token}.tmp"));
-    let bytes = serde_json::to_vec_pretty(value)
-        .map_err(|err| format!("serialize {}: {err}", path.display()))?;
+    let bytes = serde_json::to_vec_pretty(value).map_err(|err| format!("serialize {}: {err}", path.display()))?;
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)

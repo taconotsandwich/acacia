@@ -44,14 +44,10 @@ fn an_edge_field_without_a_default_edits_from_its_blank_and_empties_back_to_unse
     };
     assert_eq!(missing(&session, edge), [TARGET, LABEL, STAGES]);
 
-    let (typed, _) = session
-        .graphs_mut()
-        .set_graph_edge_property_by_text(&id, LABEL, "go");
+    let (typed, _) = session.graphs_mut().set_graph_edge_property_by_text(&id, LABEL, "go");
     assert!(typed.is_success(), "{}", typed.message);
     assert_eq!(missing(&session, edge), [TARGET, STAGES]);
-    let (emptied, _) = session
-        .graphs_mut()
-        .set_graph_edge_property_by_text(&id, LABEL, "");
+    let (emptied, _) = session.graphs_mut().set_graph_edge_property_by_text(&id, LABEL, "");
     assert!(emptied.is_success(), "{}", emptied.message);
     assert!(!holds(&session, LABEL));
 
@@ -61,22 +57,18 @@ fn an_edge_field_without_a_default_edits_from_its_blank_and_empties_back_to_unse
         .set_graph_edge_property_by_text(&id, TARGET, &picked);
     assert!(chosen.is_success(), "{}", chosen.message);
     assert_eq!(missing(&session, edge), [LABEL, STAGES]);
-    let (cleared, _) = session
-        .graphs_mut()
-        .set_graph_edge_property_by_text(&id, TARGET, "");
+    let (cleared, _) = session.graphs_mut().set_graph_edge_property_by_text(&id, TARGET, "");
     assert!(cleared.is_success(), "{}", cleared.message);
     assert!(!holds(&session, TARGET));
-    let (named_nothing, _) =
-        session
-            .graphs_mut()
-            .set_graph_edge_property(edge, key(TARGET), Some(nil));
+    let (named_nothing, _) = session
+        .graphs_mut()
+        .set_graph_edge_property(edge, key(TARGET), Some(nil));
     assert!(named_nothing.is_success(), "{}", named_nothing.message);
     assert_eq!(missing(&session, edge), [TARGET, LABEL, STAGES]);
 
-    let (first, _) =
-        session
-            .graphs_mut()
-            .edit_graph_edge_list(&id, STAGES, ComponentArrayOp::Insert);
+    let (first, _) = session
+        .graphs_mut()
+        .edit_graph_edge_list(&id, STAGES, ComponentArrayOp::Insert);
     assert!(first.is_success(), "{}", first.message);
     let GraphValue::List(stages) = edge_value(&session, edge, STAGES) else {
         panic!("the stages stay a list");

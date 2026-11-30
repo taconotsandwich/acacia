@@ -5,9 +5,7 @@ use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
 use acacia_project::manifest::NativePluginSource;
 
 use crate::error::BuildError as CliError;
-use crate::platform::{
-    BuildProfile, ManagedRuntimeRequest, TargetPlatform, validate_managed_mode_override,
-};
+use crate::platform::{BuildProfile, ManagedRuntimeRequest, TargetPlatform, validate_managed_mode_override};
 
 #[path = "build/assets.rs"]
 mod assets;
@@ -117,8 +115,8 @@ pub use acacia_asset::ImportRole;
 #[cfg(test)]
 use acacia_fs::{WalkOptions, copy_dir_recursive, walk_files};
 use assets::{
-    project_import_service_for_build, reset_build_data_dir, step_import, step_merge_package_assets,
-    step_pack_nodes, step_validate_project_audio_buses,
+    project_import_service_for_build, reset_build_data_dir, step_import, step_merge_package_assets, step_pack_nodes,
+    step_validate_project_audio_buses,
 };
 #[cfg(test)]
 use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
@@ -136,9 +134,7 @@ use managed::step_compile_csharp;
 #[cfg(test)]
 use managed_msbuild::msbuild_property_arg;
 #[cfg(test)]
-use managed_source_generator::{
-    inject_source_generator_targets, inject_source_generator_targets_with_extra_compile,
-};
+use managed_source_generator::{inject_source_generator_targets, inject_source_generator_targets_with_extra_compile};
 use native_plugins::step_build_native_plugins;
 use packages::step_resolve_packages;
 use progress::{BuildProgress, BuildStage};
@@ -169,8 +165,7 @@ use web_boot::write_dotnet_boot_config;
 use web_bridge::emit_web_browser_exports_cs;
 #[cfg(test)]
 use web_bundle::{
-    WebAssetManifest, WebAssetManifestEntry, copy_web_public_assets, write_web_asset_manifest,
-    write_web_bundle_files,
+    WebAssetManifest, WebAssetManifestEntry, copy_web_public_assets, write_web_asset_manifest, write_web_bundle_files,
 };
 
 fn dotnet_sdk(ctx: &BuildContext) -> Result<acacia_scripting_build::DotnetSdk, CliError> {
@@ -181,10 +176,8 @@ fn dotnet_sdk(ctx: &BuildContext) -> Result<acacia_scripting_build::DotnetSdk, C
 pub struct BuildOptions {
     /// Product bundlers can select runtime-only plugin features without rewriting
     /// the authored project. Importer features must be declared in the manifest.
-    pub native_plugin_features: std::collections::BTreeMap<
-        String,
-        acacia_project::native_plugin_features::NativePluginFeatures,
-    >,
+    pub native_plugin_features:
+        std::collections::BTreeMap<String, acacia_project::native_plugin_features::NativePluginFeatures>,
     /// Optional informational bundle-size report. Normal builds do not scan
     /// bundle bytes.
     pub size_report: Option<SizeReportOptions>,
@@ -249,15 +242,10 @@ pub fn build_project(
     import_lifetime::check_import_store_available(project_dir)?;
 
     let ctx = match role {
-        ImportRole::Client => {
-            BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref())?
+        ImportRole::Client => BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref())?,
+        ImportRole::Server => {
+            BuildContext::new_server_with_host(project_dir, profile, target, options.host.as_deref())?
         }
-        ImportRole::Server => BuildContext::new_server_with_host(
-            project_dir,
-            profile,
-            target,
-            options.host.as_deref(),
-        )?,
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
     build_context(ctx, options)
@@ -278,10 +266,7 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
                 "plugin '{key}' provides importers; select its features in acacia.toml so asset imports and runtime builds use the same graph"
             )));
         }
-        let NativePluginSource::Crate {
-            features: selected, ..
-        } = &mut plugin.source
-        else {
+        let NativePluginSource::Crate { features: selected, .. } = &mut plugin.source else {
             return Err(CliError::Other(format!(
                 "plugin '{key}' ships a built library, which has no features to select"
             )));
@@ -291,15 +276,10 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
     validate_host_build_config(&ctx, managed_mode.is_some())?;
     window_config::validate_window_build_config(
         ctx.target,
-        !ctx.is_server()
-            && !ctx.host_kind().is_no_std()
-            && ctx.engine_packages.contains("acacia-window"),
+        !ctx.is_server() && !ctx.host_kind().is_no_std() && ctx.engine_packages.contains("acacia-window"),
         &ctx.manifest.build.features,
     )?;
-    if ctx.profile == BuildProfile::Release
-        || ctx.uses_audio_worklet()
-        || ctx.host_kind().is_no_std()
-    {
+    if ctx.profile == BuildProfile::Release || ctx.uses_audio_worklet() || ctx.host_kind().is_no_std() {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
         validate_release_build_config(
             &ctx,
@@ -333,10 +313,7 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
         },
     );
     eprintln!("engine: {}", ctx.engine_identity);
-    eprintln!(
-        "engine components ({}):",
-        ctx.engine_packages.enabled().len()
-    );
+    eprintln!("engine components ({}):", ctx.engine_packages.enabled().len());
     for component in ctx.engine_packages.enabled() {
         eprintln!("  {component}");
     }
@@ -348,9 +325,7 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
     validate_scripting_package_for_build(&ctx)?;
 
     let mut progress = BuildProgress::stderr(options.size_report.is_some());
-    progress.run(BuildStage::ResolvePackages, || {
-        step_resolve_packages(&mut ctx)
-    })?;
+    progress.run(BuildStage::ResolvePackages, || step_resolve_packages(&mut ctx))?;
     let import_service = progress.run(BuildStage::ImportAssets, || {
         reset_build_data_dir(&ctx)?;
         let import_service = project_import_service_for_build(&ctx)?;
@@ -367,25 +342,14 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
             step_validate_project_audio_buses(&ctx)
         })?;
         let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
-        let shaders = progress.run(BuildStage::CompileShaders, || {
-            step_build_shader_library(&ctx)
-        })?;
-        progress.run(BuildStage::BuildNativePlugins, || {
-            step_build_native_plugins(&mut ctx)
-        })?;
-        progress.run(BuildStage::WriteRuntimeManifest, || {
-            step_write_runtime_manifest(&ctx)
-        })?;
-        progress.run(BuildStage::StageProjectSettings, || {
-            step_copy_project_settings(&ctx)
-        })?;
+        let shaders = progress.run(BuildStage::CompileShaders, || step_build_shader_library(&ctx))?;
+        progress.run(BuildStage::BuildNativePlugins, || step_build_native_plugins(&mut ctx))?;
+        progress.run(BuildStage::WriteRuntimeManifest, || step_write_runtime_manifest(&ctx))?;
+        progress.run(BuildStage::StageProjectSettings, || step_copy_project_settings(&ctx))?;
         // Derive runtime capabilities from the nodes that will ship.
         let node_capabilities = progress.run(BuildStage::PackNodes, || {
             let packed = step_pack_nodes(&ctx, &import_service)?;
-            particle_validation::validate_particle_emitters(
-                &shaders.particle_effects,
-                packed.particle_emitters(),
-            )?;
+            particle_validation::validate_particle_emitters(&shaders.particle_effects, packed.particle_emitters())?;
             Ok(packed)
         })?;
         Ok((managed, shaders, node_capabilities))
@@ -398,11 +362,7 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
     })?;
     progress.run(BuildStage::GenerateCatalog, || step_generate_catalog(&ctx))?;
     let runtime_dir = progress.run(BuildStage::CompileRuntime, || {
-        step_compile_runtime(
-            &mut ctx,
-            shaders.library_path.as_deref(),
-            &node_capabilities,
-        )
+        step_compile_runtime(&mut ctx, shaders.library_path.as_deref(), &node_capabilities)
     })?;
     let linked_dir = progress.run(BuildStage::StagePlayer, || {
         step_link(

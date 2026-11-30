@@ -24,21 +24,20 @@ mod payload;
 mod registry;
 
 pub use catalog::{
-    add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
-    id_for_key, raw_bytes, resident_count, type_name_for_id, unload_label,
+    add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count, id_for_key, raw_bytes,
+    resident_count, type_name_for_id, unload_label,
 };
 pub use error::AssetOpError;
 pub use group::{
-    dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed,
-    group_is_complete, group_loaded_count, group_total_count, load_group, load_label,
-    preload_label,
+    dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed, group_is_complete,
+    group_loaded_count, group_total_count, load_group, load_label, preload_label,
 };
 pub use handles::{handle_error_message, handle_progress, handle_state};
 pub use loading::{load_by_id, load_by_key, reload_from_bytes};
 pub use payload::{binary_asset, binary_asset_len, text_asset};
 pub use registry::{
-    AssetHandleEntry, add_asset_ref, alloc_asset_handle, asset_handles, loaded_asset,
-    release_asset_handle, typed_asset_handle, with_loaded_asset,
+    AssetHandleEntry, add_asset_ref, alloc_asset_handle, asset_handles, loaded_asset, release_asset_handle,
+    typed_asset_handle, with_loaded_asset,
 };
 
 #[cfg(test)]
@@ -50,9 +49,7 @@ use acacia_loader::AssetServer;
 
 /// The one place an operation reaches the server the world holds.
 fn asset_server(world: &World) -> Result<acacia_ecs::Borrow<'_, AssetServer>, AssetOpError> {
-    world
-        .get_resource::<AssetServer>()
-        .ok_or(AssetOpError::NoAssetServer)
+    world.get_resource::<AssetServer>().ok_or(AssetOpError::NoAssetServer)
 }
 
 /// The mutable counterpart, for the operations that change the server itself.

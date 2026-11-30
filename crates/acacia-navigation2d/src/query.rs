@@ -79,10 +79,7 @@ impl NavMeshQuery2D {
     /// The cost multiplier of `area`, or `0.0` for an index from
     /// [`MAX_AREAS`] up.
     pub fn area_cost(&self, area: u8) -> f32 {
-        self.area_costs
-            .get(usize::from(area))
-            .copied()
-            .unwrap_or(0.0)
+        self.area_costs.get(usize::from(area)).copied().unwrap_or(0.0)
     }
 
     /// The cheapest path from `start` to `goal`, both moved onto the navmesh
@@ -257,13 +254,7 @@ impl NavMeshQuery2D {
     /// The polygons from `start_polygon` to `goal_polygon` in order. Steps
     /// cost the distance between polygon centroids times the area cost of the
     /// polygon stepped into; the end polygons stand at the query points.
-    fn corridor(
-        &self,
-        start_polygon: u32,
-        start: Vec2,
-        goal_polygon: u32,
-        goal: Vec2,
-    ) -> Option<Vec<u32>> {
+    fn corridor(&self, start_polygon: u32, start: Vec2, goal_polygon: u32, goal: Vec2) -> Option<Vec<u32>> {
         let navmesh = &*self.navmesh;
         let point = |polygon: u32| {
             if polygon == start_polygon {

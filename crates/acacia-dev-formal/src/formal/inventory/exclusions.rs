@@ -331,9 +331,7 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
     },
 ];
 
-pub(super) fn completeness_exclusions(
-    targets: &CargoInventory,
-) -> Result<Vec<CompletenessExclusion>, String> {
+pub(super) fn completeness_exclusions(targets: &CargoInventory) -> Result<Vec<CompletenessExclusion>, String> {
     let mut rows = CUSTOM_BUILD_EXCLUSIONS
         .iter()
         .chain(RELEASE_SCOPE_EXCLUSIONS)
@@ -344,10 +342,7 @@ pub(super) fn completeness_exclusions(
     build_exclusions(&rows, targets)
 }
 
-fn build_exclusions(
-    rows: &[ExclusionRow],
-    targets: &CargoInventory,
-) -> Result<Vec<CompletenessExclusion>, String> {
+fn build_exclusions(rows: &[ExclusionRow], targets: &CargoInventory) -> Result<Vec<CompletenessExclusion>, String> {
     let live = live_targets(targets);
     let mut previous = None;
     let mut ledger_targets = BTreeSet::new();
@@ -408,9 +403,7 @@ fn build_exclusions(
     Ok(exclusions)
 }
 
-fn live_targets(
-    inventory: &CargoInventory,
-) -> BTreeMap<ExclusionIdentity, (&str, &InventoryTarget)> {
+fn live_targets(inventory: &CargoInventory) -> BTreeMap<ExclusionIdentity, (&str, &InventoryTarget)> {
     inventory
         .packages
         .iter()

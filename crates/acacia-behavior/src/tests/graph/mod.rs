@@ -44,9 +44,7 @@ fn compiles_csharp_runtime_format_and_stable_leaf_ordinals() {
     assert_eq!(tree.children()[0].abort_policy(), AbortPolicy::Both);
     assert_eq!(tree.children()[1].kind(), BtNodeKind::Run);
     assert_eq!(
-        graph
-            .region(tree.children()[1].region().expect("Run target"))
-            .name(),
+        graph.region(tree.children()[1].region().expect("Run target")).name(),
         "Sub"
     );
 }
@@ -137,8 +135,8 @@ fn configured_graph(first: Option<&[u8]>, second: Option<&[u8]>) -> Vec<u8> {
 
 #[test]
 fn task_configuration_reaches_the_leaf_requirement_unread() {
-    let graph = BehaviorGraph::from_runtime_bytes(&configured_graph(Some(b"\xFFopaque"), None))
-        .expect("configured graph");
+    let graph =
+        BehaviorGraph::from_runtime_bytes(&configured_graph(Some(b"\xFFopaque"), None)).expect("configured graph");
 
     let leaves = graph.required_leaves();
     assert_eq!(leaves.len(), 2);
@@ -374,9 +372,7 @@ fn write_node_header(
     seconds: f32,
     children: u32,
 ) {
-    write_configured_node(
-        bytes, kind, leaf, parallel, abort, repeat, seconds, None, children,
-    );
+    write_configured_node(bytes, kind, leaf, parallel, abort, repeat, seconds, None, children);
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -44,13 +44,8 @@ impl SessionState {
 
     pub fn managed_scope(&self) -> Option<ManagedScope> {
         match self {
-            Self::Live {
-                services, metrics, ..
-            } => Some(ManagedScope {
-                _host: crate::managed_editor::live_host::HostScope::enter(
-                    services,
-                    metrics.clone(),
-                ),
+            Self::Live { services, metrics, .. } => Some(ManagedScope {
+                _host: crate::managed_editor::live_host::HostScope::enter(services, metrics.clone()),
             }),
             Self::Session(_) => None,
         }
@@ -65,10 +60,7 @@ impl SessionState {
 
     /// Tell the editor code what the last tick or message changed.
     pub fn deliver_editor_events(&self) {
-        if let Self::Live {
-            services, metrics, ..
-        } = self
-        {
+        if let Self::Live { services, metrics, .. } = self {
             crate::agentic::jobs::pump(services, metrics.get());
             services.deliver_editor_events();
         }
@@ -115,9 +107,7 @@ impl SessionState {
     pub fn dispatch(&mut self, request: EditorHostRequest) -> EditorHostResponse {
         match self {
             Self::Session(session) => EditorHost.dispatch(session, request),
-            Self::Live {
-                services, metrics, ..
-            } => services.dispatch(&EditorHost, metrics.get(), &request),
+            Self::Live { services, metrics, .. } => services.dispatch(&EditorHost, metrics.get(), &request),
         }
     }
 }

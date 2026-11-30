@@ -16,12 +16,7 @@ impl FromFfi<FfiAudioReverbZone> for ReverbZone {
             1 => ReverbZoneBounds::Box {
                 center,
                 half_extents: Vec3::new(value.size_x, value.size_y, value.size_z),
-                rotation: Quat::from_xyzw(
-                    value.rotation_x,
-                    value.rotation_y,
-                    value.rotation_z,
-                    value.rotation_w,
-                ),
+                rotation: Quat::from_xyzw(value.rotation_x, value.rotation_y, value.rotation_z, value.rotation_w),
             },
             _ => return Err(invalid("shape must be sphere (0) or box (1)")),
         };
@@ -47,9 +42,7 @@ impl IntoFfi<FfiAudioReverbZone> for ReverbZone {
     fn into_ffi(self) -> FfiAudioReverbZone {
         let value = self;
         let (shape, center, size, rotation) = match value.bounds {
-            ReverbZoneBounds::Sphere { center, radius } => {
-                (0, center, Vec3::new(radius, 0.0, 0.0), Quat::IDENTITY)
-            }
+            ReverbZoneBounds::Sphere { center, radius } => (0, center, Vec3::new(radius, 0.0, 0.0), Quat::IDENTITY),
             ReverbZoneBounds::Box {
                 center,
                 half_extents,

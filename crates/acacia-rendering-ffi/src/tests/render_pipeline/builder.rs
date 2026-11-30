@@ -100,9 +100,7 @@ impl RenderFeature for DepthNormalPrepass {
 
 fn plugin_pipeline() -> RenderPipeline {
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(TestFeature {
-        id: "acacia::gbuffer",
-    }));
+    pipeline.add_feature(Box::new(TestFeature { id: "acacia::gbuffer" }));
     pipeline.add_feature(Box::new(DepthNormalPrepass));
     pipeline
 }
@@ -127,22 +125,17 @@ fn feature(id: &str) -> Result<Box<dyn RenderFeature>, String> {
 fn forward_renderers_report_enabled_deferred_features() {
     let source = std::str::from_utf8(FORWARD_DECAL_RENDERER).unwrap();
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
-    let config =
-        PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
-    let built =
-        build_pipeline_from_config(&config, Some(plugin_pipeline()), |id, _, _| feature(id))
-            .unwrap_or_else(|error| panic!("{error}"));
+    let config = PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
+    let built = build_pipeline_from_config(&config, Some(plugin_pipeline()), |id, _, _| feature(id))
+        .unwrap_or_else(|error| panic!("{error}"));
 
     assert_eq!(built.dropped.len(), 3, "{:?}", built.dropped);
-    for id in [
-        "acacia::gbuffer",
-        "acacia::decals",
-        "acacia::deferred_lighting",
-    ] {
+    for id in ["acacia::gbuffer", "acacia::decals", "acacia::deferred_lighting"] {
         assert!(
-            built.dropped.iter().any(
-                |message| message.contains(&format!("\"{id}\"")) && message.contains("Forward")
-            ),
+            built
+                .dropped
+                .iter()
+                .any(|message| message.contains(&format!("\"{id}\"")) && message.contains("Forward")),
             "{id}: {:?}",
             built.dropped
         );

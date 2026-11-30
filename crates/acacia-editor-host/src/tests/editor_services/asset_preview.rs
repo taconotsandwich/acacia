@@ -84,26 +84,20 @@ impl LinkedEditors for RecordingPreviews {
     fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
         if !operation.starts_with("assetPreview") {
             return Ok(if operation == "windowCapture" {
-                self.calls
-                    .borrow_mut()
-                    .push((operation.to_owned(), arguments.clone()));
+                self.calls.borrow_mut().push((operation.to_owned(), arguments.clone()));
                 json!({ "failures": [] })
             } else {
                 json!([])
             });
         }
-        self.calls
-            .borrow_mut()
-            .push((operation.to_owned(), arguments.clone()));
+        self.calls.borrow_mut().push((operation.to_owned(), arguments.clone()));
         if operation == "assetPreviewRelease" {
             return Ok(Value::Null);
         }
         let request = &arguments["request"];
         match self.answers.borrow_mut().pop_front() {
             None => Ok(json!({ "request": request, "status": "pending" })),
-            Some(Answer::Ready(detail)) => {
-                Ok(json!({ "request": request, "status": "ready", "detail": detail }))
-            }
+            Some(Answer::Ready(detail)) => Ok(json!({ "request": request, "status": "ready", "detail": detail })),
             Some(Answer::Fail(error)) => Err(error.to_owned()),
             Some(Answer::ReadyFor(other, detail)) => {
                 Ok(json!({ "request": other, "status": "ready", "detail": detail }))
@@ -111,19 +105,13 @@ impl LinkedEditors for RecordingPreviews {
         }
     }
 
-    fn package_asset(
-        &self,
-        _plugins: &BTreeSet<String>,
-        uri: &str,
-    ) -> Result<&'static [u8], String> {
+    fn package_asset(&self, _plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], String> {
         Err(format!("no asset {uri}"))
     }
 
     fn shutdown(&self) -> Value {
         self.running.set(false);
-        self.calls
-            .borrow_mut()
-            .push(("shutdown".to_owned(), Value::Null));
+        self.calls.borrow_mut().push(("shutdown".to_owned(), Value::Null));
         json!([])
     }
 }
@@ -150,17 +138,11 @@ impl Fixture {
         state.new_world("assets/worlds/main.acacia");
         state.set_assets(vec![
             AssetEntry::new("first", "first", "acacia.audio", "assets/first.wavefixture"),
-            AssetEntry::new(
-                "second",
-                "second",
-                "acacia.audio",
-                "assets/second.wavefixture",
-            ),
+            AssetEntry::new("second", "second", "acacia.audio", "assets/second.wavefixture"),
             AssetEntry::new("other", "other", "acacia.audio", "assets/other.other"),
         ]);
         let previews = Rc::new(RecordingPreviews::default());
-        let services =
-            crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
+        let services = crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
         let services = Rc::new(
             Rc::try_unwrap(services)
                 .ok()
@@ -248,10 +230,7 @@ fn the_host_opens_the_provider_of_the_selected_asset_and_tells_it_the_asset() {
     let (operation, arguments) = &calls[0];
     assert_eq!(operation, "assetPreviewOpen");
     assert_eq!(arguments["provider"], PROVIDER);
-    assert_eq!(
-        arguments["project"],
-        fixture.project.path().display().to_string()
-    );
+    assert_eq!(arguments["project"], fixture.project.path().display().to_string());
     assert_eq!(arguments["asset"]["id"], "first");
     assert_eq!(arguments["asset"]["path"], "assets/first.wavefixture");
     assert_eq!(arguments["asset"]["dataType"], Value::Null);
@@ -263,11 +242,7 @@ fn the_host_opens_the_provider_of_the_selected_asset_and_tells_it_the_asset() {
     assert!(!fixture.sync("first"));
     assert_eq!(fixture.previews.take_names(), ["assetPreviewPoll"]);
 
-    fixture
-        .previews
-        .answers
-        .borrow_mut()
-        .push_back(Answer::Ready("2.5 s"));
+    fixture.previews.answers.borrow_mut().push_back(Answer::Ready("2.5 s"));
     assert!(fixture.sync("first"));
     assert_eq!(fixture.panel_detail(), "2.5 s");
     assert_eq!(fixture.previews.take_names(), ["assetPreviewPoll"]);
@@ -313,11 +288,7 @@ fn hiding_the_panel_releases_the_preview() {
     fixture.sync("first");
     fixture.previews.take();
 
-    fixture
-        .services
-        .dock()
-        .borrow_mut()
-        .toggle_panel(ASSET_PREVIEW);
+    fixture.services.dock().borrow_mut().toggle_panel(ASSET_PREVIEW);
     assert!(!fixture.services.dock().borrow().is_asset_preview_visible());
     fixture.sync("first");
     assert_eq!(fixture.previews.take_names(), ["assetPreviewRelease"]);
@@ -336,10 +307,7 @@ fn an_extension_reload_releases_the_preview_before_its_code_stops() {
     let stop = names.iter().position(|name| name == "shutdown");
     assert!(release.unwrap() < stop.unwrap(), "{names:?}");
     assert_eq!(
-        names
-            .iter()
-            .filter(|name| *name == "assetPreviewRelease")
-            .count(),
+        names.iter().filter(|name| *name == "assetPreviewRelease").count(),
         1,
         "{names:?}"
     );
@@ -367,9 +335,7 @@ fn an_editor_shutdown_releases_the_preview_before_its_code_stops() {
 fn a_late_answer_cannot_replace_the_current_preview() {
     let fixture = Fixture::new();
     fixture.sync("first");
-    let old = fixture.previews.take().remove(0).1["request"]
-        .as_u64()
-        .unwrap();
+    let old = fixture.previews.take().remove(0).1["request"].as_u64().unwrap();
     fixture.sync("second");
     fixture.previews.take();
 

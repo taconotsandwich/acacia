@@ -48,9 +48,7 @@ impl<'a> ContentImage<'a> {
         let settings = read_entries(bytes, &mut pos)?;
         let nodes = read_entries(bytes, &mut pos)?;
         if pos != bytes.len() {
-            return Err(ContentImageError::Malformed(format_trailing_bytes(
-                bytes.len() - pos,
-            )));
+            return Err(ContentImageError::Malformed(format_trailing_bytes(bytes.len() - pos)));
         }
 
         Ok(Self {
@@ -120,25 +118,16 @@ impl From<acacia_binary::BinaryError> for ContentImageError {
     }
 }
 
-fn read_entries<'a>(
-    bytes: &'a [u8],
-    pos: &mut usize,
-) -> Result<Vec<ImageEntry<'a>>, ContentImageError> {
+fn read_entries<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<Vec<ImageEntry<'a>>, ContentImageError> {
     let count = read_u32(bytes, pos)? as usize;
     let mut entries = Vec::new();
     for _ in 0..count {
         let path = read_str(bytes, pos)?;
-        if entries
-            .iter()
-            .any(|entry: &ImageEntry<'_>| entry.path == path)
-        {
+        if entries.iter().any(|entry: &ImageEntry<'_>| entry.path == path) {
             return Err(ContentImageError::DuplicateEntry(path.to_string()));
         }
         let payload = read_blob(bytes, pos)?;
-        entries.push(ImageEntry {
-            path,
-            bytes: payload,
-        });
+        entries.push(ImageEntry { path, bytes: payload });
     }
     Ok(entries)
 }
@@ -148,19 +137,11 @@ fn read_blob<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a [u8], ContentIm
     read_bytes(bytes, pos, len)
 }
 
-fn read_bytes<'a>(
-    bytes: &'a [u8],
-    pos: &mut usize,
-    len: usize,
-) -> Result<&'a [u8], ContentImageError> {
+fn read_bytes<'a>(bytes: &'a [u8], pos: &mut usize, len: usize) -> Result<&'a [u8], ContentImageError> {
     let end = pos
         .checked_add(len)
         .filter(|end| *end <= bytes.len())
-        .ok_or_else(|| {
-            ContentImageError::Malformed(
-                "declared content image length exceeds the input".to_string(),
-            )
-        })?;
+        .ok_or_else(|| ContentImageError::Malformed("declared content image length exceeds the input".to_string()))?;
     let value = &bytes[*pos..end];
     *pos = end;
     Ok(value)
@@ -198,20 +179,12 @@ impl ContentImageBuilder {
     }
 
     /// Add a settings payload at `path`.
-    pub fn add_setting(
-        &mut self,
-        path: impl Into<String>,
-        bytes: impl Into<Vec<u8>>,
-    ) -> Result<(), ContentImageError> {
+    pub fn add_setting(&mut self, path: impl Into<String>, bytes: impl Into<Vec<u8>>) -> Result<(), ContentImageError> {
         add_entry(&mut self.settings, path.into(), bytes.into())
     }
 
     /// Add a node payload at `path`.
-    pub fn add_node(
-        &mut self,
-        path: impl Into<String>,
-        bytes: impl Into<Vec<u8>>,
-    ) -> Result<(), ContentImageError> {
+    pub fn add_node(&mut self, path: impl Into<String>, bytes: impl Into<Vec<u8>>) -> Result<(), ContentImageError> {
         add_entry(&mut self.nodes, path.into(), bytes.into())
     }
 
@@ -228,11 +201,7 @@ impl ContentImageBuilder {
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn add_entry(
-    entries: &mut Vec<OwnedImageEntry>,
-    path: String,
-    bytes: Vec<u8>,
-) -> Result<(), ContentImageError> {
+fn add_entry(entries: &mut Vec<OwnedImageEntry>, path: String, bytes: Vec<u8>) -> Result<(), ContentImageError> {
     if path.len() > u16::MAX as usize {
         return Err(ContentImageError::Malformed(
             "content image entry path exceeds u16::MAX bytes".to_string(),
@@ -246,10 +215,7 @@ fn add_entry(
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn write_entries(
-    output: &mut Vec<u8>,
-    entries: &[OwnedImageEntry],
-) -> Result<(), ContentImageError> {
+fn write_entries(output: &mut Vec<u8>, entries: &[OwnedImageEntry]) -> Result<(), ContentImageError> {
     write_u32(output, checked_u32(entries.len(), "entry count")?);
     for entry in entries {
         write_str(output, &entry.path)?;
@@ -267,11 +233,8 @@ fn write_blob(output: &mut Vec<u8>, bytes: &[u8]) -> Result<(), ContentImageErro
 
 #[cfg(any(feature = "authoring", test))]
 fn checked_u32(value: usize, description: &str) -> Result<u32, ContentImageError> {
-    u32::try_from(value).map_err(|_| {
-        ContentImageError::Malformed(alloc::format!(
-            "content image {description} exceeds u32::MAX"
-        ))
-    })
+    u32::try_from(value)
+        .map_err(|_| ContentImageError::Malformed(alloc::format!("content image {description} exceeds u32::MAX")))
 }
 
 #[cfg(test)]

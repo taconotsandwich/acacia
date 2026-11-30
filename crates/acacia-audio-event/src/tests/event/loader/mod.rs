@@ -41,8 +41,7 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
         fade_out_seconds: 1.0,
     };
     let event_bytes = binary_value::encode(&to_value(&event).expect("event serializes")).unwrap();
-    let snapshot_bytes =
-        binary_value::encode(&to_value(&snapshot).expect("snapshot serializes")).unwrap();
+    let snapshot_bytes = binary_value::encode(&to_value(&snapshot).expect("snapshot serializes")).unwrap();
 
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
@@ -55,9 +54,7 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
     assert_eq!(event_handle.state(), HandleState::Loaded);
     assert_eq!(snapshot_handle.state(), HandleState::Loaded);
 
-    let loaded_event = event_handle
-        .get()
-        .expect("registered event loader decodes the blob");
+    let loaded_event = event_handle.get().expect("registered event loader decodes the blob");
     let loaded_snapshot = snapshot_handle
         .get()
         .expect("registered snapshot loader decodes the blob");

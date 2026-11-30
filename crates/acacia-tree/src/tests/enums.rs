@@ -52,15 +52,11 @@ fn other_values_fail_with_the_managed_words() {
     assert_eq!(unknown.to_string(), "'Poison' is not a TreeDamage member.");
     assert!(unknown.is_unknown_enum_name());
     assert_eq!(
-        read::<Damage>(&Value::Integer(1))
-            .expect_err("value")
-            .to_string(),
+        read::<Damage>(&Value::Integer(1)).expect_err("value").to_string(),
         "1 is not a declared TreeDamage value."
     );
     assert_eq!(
-        read::<Damage>(&Value::Boolean(true))
-            .expect_err("bool")
-            .to_string(),
+        read::<Damage>(&Value::Boolean(true)).expect_err("bool").to_string(),
         "TreeDamage expects a member name, its snake_case form, or a declared integer value; found true."
     );
 }

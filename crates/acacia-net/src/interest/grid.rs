@@ -78,10 +78,7 @@ impl SpatialGrid {
         );
         let key = self.key(pos);
         self.entity_cell.insert(entity, key);
-        self.cells
-            .entry(key)
-            .or_default()
-            .push(GridEntry { entity, pos });
+        self.cells.entry(key).or_default().push(GridEntry { entity, pos });
     }
 
     /// Remove an entity. Returns `true` if the entity was present.
@@ -123,10 +120,10 @@ impl SpatialGrid {
                 }
             }
             self.entity_cell.insert(entity, new_key);
-            self.cells.entry(new_key).or_default().push(GridEntry {
-                entity,
-                pos: new_pos,
-            });
+            self.cells
+                .entry(new_key)
+                .or_default()
+                .push(GridEntry { entity, pos: new_pos });
         }
     }
 
@@ -144,8 +141,7 @@ impl SpatialGrid {
 
         (min_key.0..=max_key.0)
             .flat_map(move |cx| {
-                (min_key.1..=max_key.1)
-                    .flat_map(move |cy| (min_key.2..=max_key.2).map(move |cz| CellKey(cx, cy, cz)))
+                (min_key.1..=max_key.1).flat_map(move |cy| (min_key.2..=max_key.2).map(move |cz| CellKey(cx, cy, cz)))
             })
             .flat_map(move |key| cells.get(&key).into_iter().flat_map(|v| v.iter()))
             .filter(move |e| e.pos.distance_squared(center) <= radius_sq)

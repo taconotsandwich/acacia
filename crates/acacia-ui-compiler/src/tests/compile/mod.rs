@@ -27,8 +27,7 @@ fn manifest() -> UiAuthoringManifest {
 
 fn manifest_with_package() -> UiAuthoringManifest {
     let owner = DescriptorKey::new(PACKAGE_OWNER).expect("the package key is valid");
-    let extension =
-        DescriptorKey::new("acacia-test-package.ui").expect("the extension key is valid");
+    let extension = DescriptorKey::new("acacia-test-package.ui").expect("the extension key is valid");
     let fragment = UiAuthoringFragment::new(owner, u32::MAX)
         .with_runtime_extension(extension)
         .package_entry(UiAuthoringEntryKind::Element, "gizmo", "test_package_ui")
@@ -41,11 +40,7 @@ pub(super) fn compile(markup: &str) -> Result<CompiledUiDocument, UiCompileError
 }
 
 pub(super) fn kinds(errors: &UiCompileErrors) -> Vec<UiCompileErrorKind> {
-    errors
-        .errors()
-        .iter()
-        .map(|error| error.kind.clone())
-        .collect()
+    errors.errors().iter().map(|error| error.kind.clone()).collect()
 }
 
 /// A document whose body holds `content`, with `definitions` above it.
@@ -61,9 +56,7 @@ pub(super) fn tags(document: &CompiledUiDocument) -> Vec<&str> {
         .enumerate()
         .filter_map(|(index, _)| {
             let id = CompiledNodeId::new(index as u32);
-            document
-                .element(id)
-                .map(|element| document.string(element.tag))
+            document.element(id).map(|element| document.string(element.tag))
         })
         .collect()
 }
@@ -93,11 +86,7 @@ fn compiles_the_body_subtree_with_provenance() {
     let div = document.element(root).unwrap().children[0];
     let element = document.element(div).expect("the div is an element");
     assert_eq!(document.string(element.dom_id.unwrap()), "main");
-    let classes: Vec<&str> = element
-        .classes
-        .iter()
-        .map(|class| document.string(*class))
-        .collect();
+    let classes: Vec<&str> = element.classes.iter().map(|class| document.string(*class)).collect();
     assert_eq!(classes, ["panel", "wide"]);
     assert_eq!(document.source().line(div), Some(4));
     assert_eq!(document.string(document.source().document), "ui/test.html");
@@ -105,8 +94,7 @@ fn compiles_the_body_subtree_with_provenance() {
 
 #[test]
 fn rejects_an_element_no_selected_package_declares() {
-    let errors =
-        compile("<html><body><gizmo></gizmo></body></html>").expect_err("gizmo is unknown");
+    let errors = compile("<html><body><gizmo></gizmo></body></html>").expect_err("gizmo is unknown");
 
     assert_eq!(
         kinds(&errors),
@@ -146,17 +134,13 @@ fn a_selected_package_declares_its_element_and_its_runtime_extension() {
 
 #[test]
 fn records_authoring_identities_and_rejects_bad_ones() {
-    let document = compile(r#"<html><body><div data-acacia-id="root"></div></body></html>"#)
-        .expect("a valid identity compiles");
+    let document =
+        compile(r#"<html><body><div data-acacia-id="root"></div></body></html>"#).expect("a valid identity compiles");
     let root = document
         .element_by_local_id("root")
         .expect("the identity resolves to its element");
     assert_eq!(
-        document
-            .element(root)
-            .unwrap()
-            .local_id
-            .map(|id| document.string(id)),
+        document.element(root).unwrap().local_id.map(|id| document.string(id)),
         Some("root")
     );
 
@@ -200,9 +184,7 @@ fn text_slots_cover_replaceable_text_only() {
     let slot = document.text_slot(label).expect("authored text is a slot");
     assert_eq!(document.text(slot.text.unwrap()), Some("Score"));
     assert!(
-        document
-            .text_slot(empty)
-            .is_some_and(|slot| slot.text.is_none()),
+        document.text_slot(empty).is_some_and(|slot| slot.text.is_none()),
         "an empty element is a slot with nothing in it yet"
     );
     assert!(
@@ -221,11 +203,7 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
     );
     let document = compile(markup).expect("the document compiles");
 
-    let selectors: Vec<String> = document
-        .rules()
-        .iter()
-        .map(|rule| rule.selector.to_string())
-        .collect();
+    let selectors: Vec<String> = document.rules().iter().map(|rule| rule.selector.to_string()).collect();
     assert_eq!(
         selectors,
         [".panel", ".a", ".b"],
@@ -234,10 +212,7 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
     let orders: Vec<u32> = document.rules().iter().map(|rule| rule.order).collect();
     assert_eq!(orders, [0, 1, 2]);
     assert!(document.rules()[0].selector.specificity() > 0);
-    assert_eq!(
-        document.stylesheet_links().collect::<Vec<_>>(),
-        ["theme.css"]
-    );
+    assert_eq!(document.stylesheet_links().collect::<Vec<_>>(), ["theme.css"]);
 
     let div = document.element(document.root()).unwrap().children[0];
     let inline = &document.element(div).unwrap().inline_style;
@@ -315,7 +290,8 @@ fn a_container_block_compiles_its_condition_beside_every_rule_it_holds() {
 
 #[test]
 fn dropped_css_is_reported_on_the_authored_line() {
-    let markup = "<html>\n<head>\n<style>\n.panel { width: 100px; wiggle: 3px; }\n</style>\n</head>\n<body></body>\n</html>\n";
+    let markup =
+        "<html>\n<head>\n<style>\n.panel { width: 100px; wiggle: 3px; }\n</style>\n</head>\n<body></body>\n</html>\n";
     let errors = compile(markup).expect_err("an unknown property is not silently ignored");
 
     let [error] = errors.errors() else {
@@ -372,9 +348,7 @@ fn indentation_between_elements_is_not_authored_text() {
 #[test]
 fn whitespace_among_boxes_that_can_never_share_a_line_is_indentation() {
     for separator in [" ", "\n  "] {
-        let markup = format!(
-            "<html><body><div><label>Name</label>{separator}<div></div></div></body></html>"
-        );
+        let markup = format!("<html><body><div><label>Name</label>{separator}<div></div></div></body></html>");
         let document = compile(&markup).expect("the document compiles");
         let row = document.element(document.root()).unwrap().children[0];
         let children = &document.element(row).unwrap().children;
@@ -401,20 +375,14 @@ fn whitespace_stays_wherever_its_siblings_can_still_flow() {
         let markup = format!("<html><body>{body}</body></html>");
         let document = compile(&markup).expect("the document compiles");
         let holder = document.element(document.root()).unwrap().children[0];
-        assert_eq!(
-            document.element(holder).unwrap().children.len(),
-            children,
-            "{body}"
-        );
+        assert_eq!(document.element(holder).unwrap().children.len(), children, "{body}");
     }
 }
 
 #[test]
 fn whitespace_between_sibling_elements_survives_for_runtime_inline_layout() {
     for separator in [" ", "\n  "] {
-        let markup = format!(
-            "<html><body><div><span>First</span>{separator}<span>second</span></div></body></html>"
-        );
+        let markup = format!("<html><body><div><span>First</span>{separator}<span>second</span></div></body></html>");
         let document = compile(&markup).expect("the document compiles");
         let div = document.element(document.root()).unwrap().children[0];
         let children = &document.element(div).unwrap().children;

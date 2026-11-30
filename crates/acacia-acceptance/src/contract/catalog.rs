@@ -5,14 +5,13 @@ use std::{
 };
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioBinding, GherkinScenarioId, OracleClass,
-    OracleIndependence, RequirementCriticality, RequirementId,
+    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioBinding, GherkinScenarioId, OracleClass, OracleIndependence,
+    RequirementCriticality, RequirementId,
 };
 
 use super::{
-    AcceptanceEnvironment, AutomationMode, ClockControl, PlatformTarget, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
-    validate_feature_schema,
+    AcceptanceEnvironment, AutomationMode, ClockControl, PlatformTarget, RandomnessControl, ScenarioAdapter,
+    ScenarioCapability, ScenarioExecutionId, ScenarioMetadata, validate_feature_schema,
 };
 use crate::{FixtureSourceKind, feature_identity::FeatureCorpusSnapshot};
 
@@ -403,8 +402,7 @@ impl ScenarioCatalog {
                 trusted_inventory.display()
             ));
         }
-        let metadata =
-            validate_feature_schema(snapshot.features()).map_err(|error| error.to_string())?;
+        let metadata = validate_feature_schema(snapshot.features()).map_err(|error| error.to_string())?;
         let violations = self.validate_complete(&metadata);
         if !violations.is_empty() {
             return Err(format!(
@@ -529,10 +527,7 @@ impl ScenarioCatalog {
         ))
     }
 
-    pub(crate) fn audit_evidence_policy(
-        &self,
-        scenario_id: &GherkinScenarioId,
-    ) -> Option<&ScenarioEvidencePolicy> {
+    pub(crate) fn audit_evidence_policy(&self, scenario_id: &GherkinScenarioId) -> Option<&ScenarioEvidencePolicy> {
         self.entries
             .iter()
             .find(|entry| entry.scenario_id() == scenario_id)

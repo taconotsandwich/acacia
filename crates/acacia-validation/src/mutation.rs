@@ -57,10 +57,7 @@ impl MutationSource {
     }
 
     #[must_use]
-    pub fn control_stimulus(
-        control_id: NegativeControlId,
-        canonical_bytes: impl AsRef<[u8]>,
-    ) -> Self {
+    pub fn control_stimulus(control_id: NegativeControlId, canonical_bytes: impl AsRef<[u8]>) -> Self {
         Self::ControlStimulus(ControlStimulus::new(control_id, canonical_bytes))
     }
 
@@ -97,11 +94,9 @@ impl MutationSource {
     fn encode_field(&self) -> String {
         match self {
             Self::CodeUnderTest(digest) => format!("code-under-test\t{digest}"),
-            Self::ControlStimulus(stimulus) => format!(
-                "control-stimulus\t{}\t{}",
-                stimulus.control_id(),
-                stimulus.digest()
-            ),
+            Self::ControlStimulus(stimulus) => {
+                format!("control-stimulus\t{}\t{}", stimulus.control_id(), stimulus.digest())
+            }
         }
     }
 }
@@ -198,10 +193,7 @@ impl fmt::Display for MutationEvidenceError {
             Self::InvalidMutationId(error) => error.fmt(formatter),
             Self::InvalidControlId(error) => error.fmt(formatter),
             Self::InvalidDigest { field, value } => {
-                write!(
-                    formatter,
-                    "mutation evidence {field} digest `{value}` is invalid"
-                )
+                write!(formatter, "mutation evidence {field} digest `{value}` is invalid")
             }
             Self::DigestMismatch { declared, expected } => write!(
                 formatter,
@@ -341,9 +333,7 @@ impl MutationEvidence {
                 "carriage returns are not canonical".to_owned(),
             ));
         }
-        let body = encoded
-            .strip_suffix('\n')
-            .expect("the trailing newline was checked");
+        let body = encoded.strip_suffix('\n').expect("the trailing newline was checked");
         let lines = body.split('\n').collect::<Vec<_>>();
         let [header, mutation, source, oracle_input, outcome, digest] = lines.as_slice() else {
             return Err(MutationEvidenceError::InvalidEncoding(format!(
@@ -356,8 +346,8 @@ impl MutationEvidence {
             )));
         }
 
-        let mutation_id = MutationId::parse(parse_field(mutation, "mutation")?)
-            .map_err(MutationEvidenceError::InvalidMutationId)?;
+        let mutation_id =
+            MutationId::parse(parse_field(mutation, "mutation")?).map_err(MutationEvidenceError::InvalidMutationId)?;
         let source = parse_source_field(source)?;
         let oracle_input_digest = parse_digest_field(oracle_input, "oracle-input", "oracle input")?;
         let outcome = MutationOutcome::parse(parse_field(outcome, "outcome")?)?;
@@ -401,13 +391,9 @@ fn parse_source_field(line: &str) -> Result<MutationSource, MutationEvidenceErro
             parse_digest_value(digest, "source").map(MutationSource::CodeUnderTest)
         }
         ["source", "control-stimulus", control_id, digest] => {
-            let control_id = NegativeControlId::parse(*control_id)
-                .map_err(MutationEvidenceError::InvalidControlId)?;
+            let control_id = NegativeControlId::parse(*control_id).map_err(MutationEvidenceError::InvalidControlId)?;
             let digest = parse_digest_value(digest, "source")?;
-            Ok(MutationSource::ControlStimulus(ControlStimulus {
-                control_id,
-                digest,
-            }))
+            Ok(MutationSource::ControlStimulus(ControlStimulus { control_id, digest }))
         }
         _ => Err(MutationEvidenceError::InvalidEncoding(
             "expected a canonical typed `source` field".to_owned(),
@@ -415,10 +401,7 @@ fn parse_source_field(line: &str) -> Result<MutationSource, MutationEvidenceErro
     }
 }
 
-fn validate_digest(
-    field: &'static str,
-    digest: &EvidenceDigest,
-) -> Result<(), MutationEvidenceError> {
+fn validate_digest(field: &'static str, digest: &EvidenceDigest) -> Result<(), MutationEvidenceError> {
     EvidenceDigest::parse(digest.as_str())
         .map(|_| ())
         .map_err(|_| MutationEvidenceError::InvalidDigest {
@@ -439,10 +422,7 @@ fn parse_digest_field(
     })
 }
 
-fn parse_digest_value(
-    value: &str,
-    digest_field: &'static str,
-) -> Result<EvidenceDigest, MutationEvidenceError> {
+fn parse_digest_value(value: &str, digest_field: &'static str) -> Result<EvidenceDigest, MutationEvidenceError> {
     EvidenceDigest::parse(value).map_err(|_| MutationEvidenceError::InvalidDigest {
         field: digest_field,
         value: value.to_owned(),
@@ -454,9 +434,7 @@ fn parse_field<'a>(line: &'a str, name: &'static str) -> Result<&'a str, Mutatio
         .and_then(|remainder| remainder.strip_prefix('\t'))
         .filter(|value| !value.is_empty())
         .ok_or_else(|| {
-            MutationEvidenceError::InvalidEncoding(format!(
-                "expected nonempty `{name}` field in canonical order"
-            ))
+            MutationEvidenceError::InvalidEncoding(format!("expected nonempty `{name}` field in canonical order"))
         })
 }
 

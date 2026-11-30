@@ -1,6 +1,4 @@
-use acacia_audio_core::{
-    AudioError, BusId, channels::ChannelMixMatrix, clip::AudioClip, clip::AudioClipData,
-};
+use acacia_audio_core::{AudioError, BusId, channels::ChannelMixMatrix, clip::AudioClip, clip::AudioClipData};
 
 use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::Fade;
@@ -10,8 +8,8 @@ use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::opti
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 use acacia_audio_voice::{
-    voice::granular::GranularOptions, voice::oscillator::OscillatorOptions,
-    voice::source::VoiceState, voice::time_stretch::TimeStretchOptions,
+    voice::granular::GranularOptions, voice::oscillator::OscillatorOptions, voice::source::VoiceState,
+    voice::time_stretch::TimeStretchOptions,
 };
 use crossbeam_channel::Receiver;
 
@@ -30,27 +28,14 @@ fn engine(capacity: usize) -> (AudioState, MixerEngine, Receiver<AudioCommand>) 
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(capacity);
-    (
-        AudioState::new(tx, &config),
-        MixerEngine::new_from_config(&config),
-        rx,
-    )
+    (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 
 fn clip(channels: u16, rate: u32) -> AudioClip {
     let samples = (0..8192)
-        .flat_map(|frame| {
-            (0..channels)
-                .map(move |channel| (frame as f32 * 0.03 + f32::from(channel)).sin() * 0.25)
-        })
+        .flat_map(|frame| (0..channels).map(move |channel| (frame as f32 * 0.03 + f32::from(channel)).sin() * 0.25))
         .collect::<Vec<_>>();
-    AudioClip::buffered(
-        samples.into(),
-        rate,
-        channels,
-        8192,
-        8192.0 / f64::from(rate),
-    )
+    AudioClip::buffered(samples.into(), rate, channels, 8192, 8192.0 / f64::from(rate))
 }
 
 fn apply(mixer: &mut MixerEngine, rx: &Receiver<AudioCommand>) {
@@ -146,13 +131,9 @@ fn matrix_validation_and_backpressure_preserve_the_last_accepted_routing() {
     let mut next = stereo([0.0, 1.0, -1.0, 0.0]);
     audio.set_voice_mix_matrix(voice, Some(&next)).unwrap();
     next.set_gain(0, 1, 9.0).unwrap();
-    assert_eq!(
-        audio.voice_mix_matrix(voice).unwrap().unwrap().gain(0, 1),
-        Some(1.0)
-    );
+    assert_eq!(audio.voice_mix_matrix(voice).unwrap().unwrap().gain(0, 1), Some(1.0));
     let AudioCommand::SetVoiceMixMatrix {
-        matrix: Some(matrix),
-        ..
+        matrix: Some(matrix), ..
     } = rx.recv().unwrap()
     else {
         panic!("matrix update");
@@ -271,12 +252,7 @@ fn buffered_and_pcm_sources_apply_matrices_after_resampling_and_time_stretch() {
                 let (mixed, mixed_position) = run(stereo([0.0, -0.5, 2.0, 0.0]));
                 assert_eq!(position, mixed_position);
                 assert!(reference.iter().any(|value| value.abs() > 0.01));
-                for (reference, mixed) in reference
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .zip(mixed.as_chunks::<2>().0)
-                {
+                for (reference, mixed) in reference.as_chunks::<2>().0.iter().zip(mixed.as_chunks::<2>().0) {
                     assert!((mixed[0] + reference[1] * 0.5).abs() < 1e-6);
                     assert!((mixed[1] - reference[0] * 2.0).abs() < 1e-6);
                 }
@@ -288,9 +264,7 @@ fn buffered_and_pcm_sources_apply_matrices_after_resampling_and_time_stretch() {
 #[test]
 fn mismatched_raw_matrix_commands_are_rejected_without_callback_deallocation() {
     let (mut audio, mut mixer, rx) = engine(8);
-    let voice = audio
-        .play(&clip(2, 48_000), &PlayOptions::default())
-        .unwrap();
+    let voice = audio.play(&clip(2, 48_000), &PlayOptions::default()).unwrap();
     apply(&mut mixer, &rx);
     let command = AudioCommand::SetVoiceMixMatrix {
         voice_id: voice,
@@ -306,14 +280,7 @@ fn mismatched_raw_matrix_commands_are_rejected_without_callback_deallocation() {
         mixer.apply_command(command).unwrap();
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
-    assert!(
-        mixer
-            .active_voices
-            .get(&voice)
-            .unwrap()
-            .mix_matrix
-            .is_none()
-    );
+    assert!(mixer.active_voices.get(&voice).unwrap().mix_matrix.is_none());
     assert!(mixer.drain_reclaims() > 0);
 }
 
@@ -334,17 +301,12 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
                 vec![1.0, 1.0]
             };
             let options = PlayOptions {
-                mix_matrix: Some(
-                    ChannelMixMatrix::new(channels, 2, if custom { gains } else { identity })
-                        .unwrap(),
-                ),
+                mix_matrix: Some(ChannelMixMatrix::new(channels, 2, if custom { gains } else { identity }).unwrap()),
                 ..Default::default()
             };
             match source_kind {
                 0 => {
-                    audio
-                        .play_oscillator(OscillatorOptions::default(), &options)
-                        .unwrap();
+                    audio.play_oscillator(OscillatorOptions::default(), &options).unwrap();
                 }
                 1 => {
                     let mut graph = SourceGraphDefinition::default();
@@ -388,12 +350,7 @@ fn oscillator_graph_and_granular_voices_route_their_generated_channels() {
         let reference = run(false);
         let mixed = run(true);
         assert!(reference.iter().any(|value| value.abs() > 0.01));
-        for (reference, mixed) in reference
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .zip(mixed.as_chunks::<2>().0)
-        {
+        for (reference, mixed) in reference.as_chunks::<2>().0.iter().zip(mixed.as_chunks::<2>().0) {
             assert!((mixed[0] + reference[1] * 0.5).abs() < 1e-6);
             assert!((mixed[1] - reference[0] * 2.0).abs() < 1e-6);
         }
@@ -425,31 +382,17 @@ fn voice_matrix_budget_refusal_preserves_control_render_and_queue_state() {
     assert!(rx.is_empty());
     assert_eq!(audio.voice_mix_matrix(voice).unwrap(), Some(&original));
     assert_eq!(
-        mixer
-            .active_voices
-            .get(&voice)
-            .unwrap()
-            .mix_matrix
-            .as_deref(),
+        mixer.active_voices.get(&voice).unwrap().mix_matrix.as_deref(),
         Some(&original)
     );
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();
-    audio
-        .set_voice_mix_matrix(voice, Some(&replacement))
-        .unwrap();
-    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        apply(&mut mixer, &rx)
-    });
+    audio.set_voice_mix_matrix(voice, Some(&replacement)).unwrap();
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| apply(&mut mixer, &rx));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(audio.voice_mix_matrix(voice).unwrap(), Some(&replacement));
     assert_eq!(
-        mixer
-            .active_voices
-            .get(&voice)
-            .unwrap()
-            .mix_matrix
-            .as_deref(),
+        mixer.active_voices.get(&voice).unwrap().mix_matrix.as_deref(),
         Some(&replacement)
     );
     mixer.drain_reclaims();
@@ -470,8 +413,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
     let memory = audio.memory();
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
-    let (_producer, consumer) =
-        acacia_audio_voice::voice::stream::streaming_voice(48_000, 2).unwrap();
+    let (_producer, consumer) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 2).unwrap();
     assert!(matches!(
         audio.play_stream(
             consumer,

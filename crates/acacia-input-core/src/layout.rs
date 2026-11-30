@@ -65,16 +65,12 @@ pub struct LayoutFile {
 impl LayoutFile {
     /// Reads a typed InputDeviceLayoutAsset from canonical .acaciadata source.
     pub fn parse(source: &str) -> Result<Self, LayoutError> {
-        let mut table: toml::Table = toml::from_str(source)
-            .map_err(|error: toml::de::Error| LayoutError::Parse(error.to_string()))?;
-        if table
-            .remove("type")
-            .and_then(|value| value.as_str().map(str::to_owned))
+        let mut table: toml::Table =
+            toml::from_str(source).map_err(|error: toml::de::Error| LayoutError::Parse(error.to_string()))?;
+        if table.remove("type").and_then(|value| value.as_str().map(str::to_owned))
             != Some("InputDeviceLayoutAsset".to_owned())
         {
-            return Err(LayoutError::Parse(
-                "expected type = \"InputDeviceLayoutAsset\"".into(),
-            ));
+            return Err(LayoutError::Parse("expected type = \"InputDeviceLayoutAsset\"".into()));
         }
         toml::Value::Table(table)
             .try_into()
@@ -163,11 +159,7 @@ impl LayoutTable {
         let chains = (0..files.len())
             .map(|start| chain(&files, &index, start))
             .collect::<Result<Vec<_>, _>>()?;
-        let table = Self {
-            files,
-            index,
-            chains,
-        };
+        let table = Self { files, index, chains };
         for layout in table.layouts() {
             layout.check()?;
         }
@@ -182,9 +174,7 @@ impl LayoutTable {
     }
 
     pub fn get(&self, name: &str) -> Option<Layout<'_>> {
-        self.index
-            .get(name)
-            .map(|&index| Layout { table: self, index })
+        self.index.get(name).map(|&index| Layout { table: self, index })
     }
 
     pub fn layouts(&self) -> impl Iterator<Item = Layout<'_>> {
@@ -212,11 +202,7 @@ impl LayoutTable {
     }
 }
 
-fn chain(
-    files: &[LayoutFile],
-    index: &HashMap<String, usize>,
-    start: usize,
-) -> Result<Vec<usize>, LayoutError> {
+fn chain(files: &[LayoutFile], index: &HashMap<String, usize>, start: usize) -> Result<Vec<usize>, LayoutError> {
     let mut chain = vec![start];
     let mut current = start;
     while let Some(base) = &files[current].extends {
@@ -227,10 +213,7 @@ fn chain(
             });
         };
         if let Some(seen) = chain.iter().position(|&layout| layout == next) {
-            let mut ring: Vec<String> = chain[seen..]
-                .iter()
-                .map(|&layout| files[layout].name.clone())
-                .collect();
+            let mut ring: Vec<String> = chain[seen..].iter().map(|&layout| files[layout].name.clone()).collect();
             ring.push(files[next].name.clone());
             return Err(LayoutError::Cycle(ring));
         }
@@ -346,11 +329,7 @@ impl<'a> Layout<'a> {
         let controls = self.controls();
         for resolved in &controls {
             let control = resolved.control;
-            match device
-                .controls
-                .iter()
-                .find(|declared| declared.name == control.name)
-            {
+            match device.controls.iter().find(|declared| declared.name == control.name) {
                 None => errors.push(format!("device {id} lacks {}", resolved.path())),
                 Some(declared) if declared.value_type != control.value.value_type() => {
                     errors.push(format!(
@@ -364,10 +343,7 @@ impl<'a> Layout<'a> {
             }
         }
         for declared in &device.controls {
-            if !controls
-                .iter()
-                .any(|resolved| resolved.control.name == declared.name)
-            {
+            if !controls.iter().any(|resolved| resolved.control.name == declared.name) {
                 errors.push(format!(
                     "device {id} declares {}, which layout '{}' lacks",
                     declared.name,
@@ -394,10 +370,7 @@ impl<'a> Layout<'a> {
         let own = &self.table.files[self.index].controls;
         for (position, control) in own.iter().enumerate() {
             for usage in &control.usages {
-                if own[..position]
-                    .iter()
-                    .any(|earlier| earlier.usages.contains(usage))
-                {
+                if own[..position].iter().any(|earlier| earlier.usages.contains(usage)) {
                     return Err(LayoutError::DuplicateUsage {
                         layout: self.name().to_owned(),
                         usage: usage.clone(),

@@ -6,8 +6,7 @@ use acacia_ecs::Res;
 use acacia_loader::AssetServer;
 
 use crate::pipeline::{
-    ArtifactChangeKind, ImportBatchCancellation, ImportBatchCompletion, ImportOptions,
-    ImportOutcome,
+    ArtifactChangeKind, ImportBatchCancellation, ImportBatchCompletion, ImportOptions, ImportOutcome,
 };
 use crate::watcher::{AssetWatcher, watch_notify};
 use crate::{ImportFailure, ProjectImportService};
@@ -21,11 +20,7 @@ use watch_notify::{
 ///
 /// Register this system in your app's `EarlyUpdate` phase after inserting
 /// `AssetWatcher` and `ProjectImportService` as resources.
-pub fn poll_watcher_system(
-    watcher: Res<AssetWatcher>,
-    service: Res<ProjectImportService>,
-    server: Res<AssetServer>,
-) {
+pub fn poll_watcher_system(watcher: Res<AssetWatcher>, service: Res<ProjectImportService>, server: Res<AssetServer>) {
     let mut changed = BTreeSet::new();
     let mut removed = Vec::new();
     for batch in watcher.drain() {
@@ -49,8 +44,7 @@ pub fn poll_watcher_system(
                                 watcher.request_rescan();
                             }
                         }
-                        EventKind::Remove(_)
-                        | EventKind::Modify(ModifyKind::Name(RenameMode::From)) => {
+                        EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(RenameMode::From)) => {
                             for path in &event.paths {
                                 changed.remove(path);
                                 removed.push(path.clone());
@@ -130,9 +124,7 @@ fn missing_outputs(
             if path == service.asset_dir() {
                 Ok("assets".to_string())
             } else {
-                transaction
-                    .registry_asset_path(path)
-                    .map_err(|error| error.to_string())
+                transaction.registry_asset_path(path).map_err(|error| error.to_string())
             }
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -158,12 +150,9 @@ fn collect_missing_outputs(
             continue;
         }
         let path = entry.key().path_without_scheme();
-        let deleted = removed.iter().any(|parent| {
-            path == parent
-                || path
-                    .strip_prefix(parent)
-                    .is_some_and(|suffix| suffix.starts_with('/'))
-        });
+        let deleted = removed
+            .iter()
+            .any(|parent| path == parent || path.strip_prefix(parent).is_some_and(|suffix| suffix.starts_with('/')));
         if !rescan && !deleted {
             continue;
         }
@@ -189,12 +178,7 @@ fn import_changed_paths(
     paths: Vec<PathBuf>,
 ) -> Result<Vec<ImportOutcome>, ImportFailure> {
     let cancellation = ImportBatchCancellation::new();
-    match service.import_files_with_progress(
-        &paths,
-        ImportOptions::default(),
-        &cancellation,
-        |_| {},
-    )? {
+    match service.import_files_with_progress(&paths, ImportOptions::default(), &cancellation, |_| {})? {
         ImportBatchCompletion::Published { outcomes, .. } => Ok(outcomes),
         ImportBatchCompletion::Cancelled => {
             unreachable!("a fresh watcher import cancellation token cannot be cancelled")

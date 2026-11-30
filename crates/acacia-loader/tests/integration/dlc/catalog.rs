@@ -38,9 +38,7 @@ fn dlc_catalog_override_semantics() {
     composable.add(Box::new(base_catalog));
     composable.add(Box::new(dlc_catalog));
 
-    let resolved_by_id = composable
-        .resolve_id(shared_id)
-        .expect("should resolve by id");
+    let resolved_by_id = composable.resolve_id(shared_id).expect("should resolve by id");
     assert_eq!(
         resolved_by_id.compressed_size, 999,
         "DLC entry should override base for resolve_id"
@@ -165,10 +163,7 @@ fn dlc_type_mismatch_detected() {
     assert_eq!(mismatches[0].2, "acacia.mesh.mesh");
 
     let no_mismatches = validate_type_consistency(&base_catalog, &dlc_ok);
-    assert!(
-        no_mismatches.is_empty(),
-        "matching types should produce no mismatches"
-    );
+    assert!(no_mismatches.is_empty(), "matching types should produce no mismatches");
 }
 
 // ---------------------------------------------------------------------------
@@ -229,18 +224,9 @@ fn dlc_label_merge() {
     );
 
     let resolved_ids: HashSet<AssetId> = level_1.iter().map(|e| e.asset_id).collect();
-    assert!(
-        resolved_ids.contains(&id_a),
-        "base asset A should be present"
-    );
-    assert!(
-        resolved_ids.contains(&id_b),
-        "base asset B should be present"
-    );
-    assert!(
-        resolved_ids.contains(&id_c),
-        "DLC asset C should be present"
-    );
+    assert!(resolved_ids.contains(&id_a), "base asset A should be present");
+    assert!(resolved_ids.contains(&id_b), "base asset B should be present");
+    assert!(resolved_ids.contains(&id_c), "DLC asset C should be present");
 }
 
 // ---------------------------------------------------------------------------
@@ -280,12 +266,8 @@ fn dlc_binary_catalog_round_trip() {
     let binary_catalog = BinaryCatalog::from_bytes(&binary_bytes).expect("binary parse failed");
 
     for entry in &entries {
-        let from_toml = toml_catalog
-            .resolve_id(entry.asset_id)
-            .expect("toml: id not found");
-        let from_binary = binary_catalog
-            .resolve_id(entry.asset_id)
-            .expect("binary: id not found");
+        let from_toml = toml_catalog.resolve_id(entry.asset_id).expect("toml: id not found");
+        let from_binary = binary_catalog.resolve_id(entry.asset_id).expect("binary: id not found");
 
         assert_eq!(from_toml.asset_id, from_binary.asset_id);
         assert_eq!(from_toml.type_name, from_binary.type_name);
@@ -300,9 +282,7 @@ fn dlc_binary_catalog_round_trip() {
 
     for key in &["project://meshes/hero.mesh", "project://textures/hero.png"] {
         let from_toml = toml_catalog.resolve_key(key).expect("toml: key not found");
-        let from_binary = binary_catalog
-            .resolve_key(key)
-            .expect("binary: key not found");
+        let from_binary = binary_catalog.resolve_key(key).expect("binary: key not found");
         assert_eq!(from_toml.asset_id, from_binary.asset_id);
     }
 
@@ -330,10 +310,7 @@ fn dlc_binary_catalog_round_trip() {
     let mut composable = ComposableCatalog::new();
     composable.add(Box::new(binary_catalog));
     let resolved = composable.resolve_key("project://meshes/hero.mesh");
-    assert!(
-        resolved.is_some(),
-        "binary catalog works inside ComposableCatalog"
-    );
+    assert!(resolved.is_some(), "binary catalog works inside ComposableCatalog");
     assert_eq!(resolved.unwrap().asset_id, id1);
 }
 

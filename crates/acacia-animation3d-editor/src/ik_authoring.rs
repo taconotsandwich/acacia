@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use acacia_animation3d::Skeleton;
 use acacia_animation3d::graph::authoring::{
-    AnimationGraphDescriptorKeys as Keys, ik_issues, ik_preview_limit, ik_rows, ik_skeleton,
-    ik_solve, ik_title, is_ik_node,
+    AnimationGraphDescriptorKeys as Keys, ik_issues, ik_preview_limit, ik_rows, ik_skeleton, ik_solve, ik_title,
+    is_ik_node,
 };
 pub use acacia_animation3d::graph::authoring::{IkEdit, IkHandle, IkIssue, IkRow, IkRowKind};
 use acacia_core::AssetId;
@@ -129,10 +129,7 @@ pub(crate) fn panel_view(input: IkPanelInput<'_>) -> IkPanelView {
     // The compiler's word, for whatever the rules above have no name for.
     if view.issues.is_empty() {
         let here = Some(GraphElementId::Node(node.id));
-        let compiled = graph
-            .diagnostics
-            .iter()
-            .filter(|found| found.element == here);
+        let compiled = graph.diagnostics.iter().filter(|found| found.element == here);
         view.issues.extend(compiled.map(|found| IkIssue {
             path: String::new(),
             message: found.message.clone(),

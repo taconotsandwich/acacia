@@ -70,26 +70,17 @@ fn asset_id_from_uuid() {
 fn asset_id_subasset_is_deterministic() {
     let parent = AssetId::new();
     // Same inputs always derive the same id.
-    assert_eq!(
-        AssetId::subasset(parent, "lod/0"),
-        AssetId::subasset(parent, "lod/0")
-    );
+    assert_eq!(AssetId::subasset(parent, "lod/0"), AssetId::subasset(parent, "lod/0"));
 }
 
 #[test]
 fn asset_id_subasset_varies_by_fragment_and_parent() {
     let parent = AssetId::new();
     // Different fragments under the same parent are distinct.
-    assert_ne!(
-        AssetId::subasset(parent, "lod/0"),
-        AssetId::subasset(parent, "lod/1")
-    );
+    assert_ne!(AssetId::subasset(parent, "lod/0"), AssetId::subasset(parent, "lod/1"));
     // The same fragment under different parents is distinct.
     let other = AssetId::new();
-    assert_ne!(
-        AssetId::subasset(parent, "lod/0"),
-        AssetId::subasset(other, "lod/0")
-    );
+    assert_ne!(AssetId::subasset(parent, "lod/0"), AssetId::subasset(other, "lod/0"));
     // And a derived subasset is never its parent.
     assert_ne!(AssetId::subasset(parent, "lod/0"), parent);
 }

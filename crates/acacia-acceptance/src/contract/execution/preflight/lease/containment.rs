@@ -5,8 +5,7 @@ use acacia_process_supervisor::{ProcessContainment, ProcessContainmentGuarantee}
 use super::{CapabilityLeaseOwner, CapabilityProbeFacts, CapabilityProbeLease};
 use crate::contract::ScenarioCapability;
 
-pub const COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID: &str =
-    "acacia-process-supervisor/process-containment";
+pub const COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID: &str = "acacia-process-supervisor/process-containment";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProcessContainmentBackend {
@@ -86,14 +85,9 @@ impl CompleteDescendantContainmentFacts {
             ) | (None, ProcessContainmentBackend::Unsupported)
         );
         if !valid_backend {
-            return Err(
-                "complete-descendant-containment observed guarantee and backend disagree"
-                    .to_owned(),
-            );
+            return Err("complete-descendant-containment observed guarantee and backend disagree".to_owned());
         }
-        if self.owner_identity.trim().is_empty()
-            || self.owner_identity.trim() != self.owner_identity
-        {
+        if self.owner_identity.trim().is_empty() || self.owner_identity.trim() != self.owner_identity {
             return Err("containment owner identity must be nonempty trimmed text".to_owned());
         }
         Ok(())
@@ -101,10 +95,7 @@ impl CompleteDescendantContainmentFacts {
 
     #[must_use]
     pub const fn is_complete(&self) -> bool {
-        matches!(
-            self.observed,
-            Some(ProcessContainmentGuarantee::CompleteDescendantTree)
-        )
+        matches!(self.observed, Some(ProcessContainmentGuarantee::CompleteDescendantTree))
     }
 }
 
@@ -117,9 +108,7 @@ impl CompleteDescendantContainmentOwner {
     fn validate(&self, facts: &CompleteDescendantContainmentFacts) -> Result<(), String> {
         facts.validate()?;
         if &self.facts != facts {
-            return Err(
-                "complete-descendant-containment facts do not match the retained owner".to_owned(),
-            );
+            return Err("complete-descendant-containment facts do not match the retained owner".to_owned());
         }
         let observed = (self.observe_host)();
         if observed != facts.observed() {
@@ -182,12 +171,8 @@ impl CapabilityProbeLease {
     ) -> Self {
         let observed = observe_host().expect("test containment host must report a guarantee");
         let backend = match observed {
-            ProcessContainmentGuarantee::CompleteDescendantTree => {
-                ProcessContainmentBackend::WindowsJobObject
-            }
-            ProcessContainmentGuarantee::ProcessGroupOnly => {
-                ProcessContainmentBackend::UnixProcessGroup
-            }
+            ProcessContainmentGuarantee::CompleteDescendantTree => ProcessContainmentBackend::WindowsJobObject,
+            ProcessContainmentGuarantee::ProcessGroupOnly => ProcessContainmentBackend::UnixProcessGroup,
         };
         let facts = CompleteDescendantContainmentFacts::new(
             observed,
@@ -196,11 +181,7 @@ impl CapabilityProbeLease {
             COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
         )
         .expect("test containment facts must be valid");
-        Self::from_complete_descendant_containment_probe_with_observer(
-            probe_id,
-            facts,
-            Rc::new(observe_host),
-        )
-        .expect("test containment lease must be valid")
+        Self::from_complete_descendant_containment_probe_with_observer(probe_id, facts, Rc::new(observe_host))
+            .expect("test containment lease must be valid")
     }
 }

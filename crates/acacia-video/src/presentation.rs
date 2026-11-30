@@ -184,10 +184,7 @@ impl VideoPresentation {
                 } else {
                     by_width.max(by_height)
                 };
-                [
-                    picture[0] * scale / box_size[0],
-                    picture[1] * scale / box_size[1],
-                ]
+                [picture[0] * scale / box_size[0], picture[1] * scale / box_size[1]]
             }
         };
 
@@ -239,9 +236,7 @@ impl VideoPresentation {
 
     #[cfg(feature = "ui")]
     fn configured_layout(self) -> acacia_ui_paint::UiObjectImageLayout {
-        use acacia_ui_paint::{
-            UiBackgroundPositionAxis, UiImageLength, UiObjectFit, UiObjectImageLayout,
-        };
+        use acacia_ui_paint::{UiBackgroundPositionAxis, UiImageLength, UiObjectFit, UiObjectImageLayout};
         UiObjectImageLayout {
             fit: match self.fit {
                 VideoFit::Contain => UiObjectFit::Contain,
@@ -249,9 +244,9 @@ impl VideoPresentation {
                 VideoFit::Stretch => UiObjectFit::Fill,
                 VideoFit::Native => UiObjectFit::None,
             },
-            position: self.align.map(|value| {
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(value * 100.0))
-            }),
+            position: self
+                .align
+                .map(|value| UiBackgroundPositionAxis::Offset(UiImageLength::Percent(value * 100.0))),
         }
     }
 }
@@ -295,11 +290,7 @@ fn align_component(part: &str) -> Option<f32> {
 }
 
 fn clamp_unit(value: f32) -> f32 {
-    if value.is_finite() {
-        value.clamp(0.0, 1.0)
-    } else {
-        0.5
-    }
+    if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.5 }
 }
 
 #[cfg(test)]

@@ -21,11 +21,7 @@ pub enum PlayerOutput {
 pub enum PlayerGraphics {
     #[default]
     Open,
-    #[cfg(all(
-        not(target_arch = "wasm32"),
-        feature = "acacia-rendering",
-        not(feature = "server")
-    ))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-rendering", not(feature = "server")))]
     Device {
         device: acacia_gpu::GpuDevice,
         shaders: std::sync::Arc<acacia_shader::ShaderLibrary>,
@@ -42,11 +38,7 @@ pub struct PlayerComposition {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl PlayerComposition {
-    pub fn new(
-        engine_packages: Vec<String>,
-        renderers: acacia_loader::RendererManifest,
-        output: PlayerOutput,
-    ) -> Self {
+    pub fn new(engine_packages: Vec<String>, renderers: acacia_loader::RendererManifest, output: PlayerOutput) -> Self {
         Self {
             config: RuntimeConfig {
                 engine_packages,

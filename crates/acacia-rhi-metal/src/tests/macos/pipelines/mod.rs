@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLayoutHandle, PipelineConstant,
-    PipelineConstantValue, ShaderEntryPointId,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLayoutHandle, PipelineConstant, PipelineConstantValue,
+    ShaderEntryPointId,
 };
 use objc2_metal::MTLCopyAllDevices;
 use objc2_metal::MTLFunctionConstantValues;
@@ -19,14 +19,9 @@ const BINDLESS_GROUP: u32 = 6;
 
 fn open_device() -> MetalDevice {
     let devices = MTLCopyAllDevices();
-    let native = devices
-        .iter()
-        .next()
-        .expect("this host exposes a Metal device");
+    let native = devices.iter().next().expect("this host exposes a Metal device");
     let info = adapter_info(0, &native);
-    let queue = native
-        .newCommandQueue()
-        .expect("Metal allocated a command queue");
+    let queue = native.newCommandQueue().expect("Metal allocated a command queue");
     MetalDevice::new(native, queue, info)
 }
 
@@ -142,14 +137,8 @@ fn sized_arrays_the_entry_point_does_not_bind_need_no_layout_entry() {
     abi.stage = ShaderStage::Compute;
     abi.extension.sizes_buffer_slot = Some(1);
     abi.extension.sized_bindings = vec![
-        MetalSizedBinding {
-            group: 0,
-            binding: 0,
-        },
-        MetalSizedBinding {
-            group: 0,
-            binding: 1,
-        },
+        MetalSizedBinding { group: 0, binding: 0 },
+        MetalSizedBinding { group: 0, binding: 1 },
     ];
     device
         .validate_abi_layouts(&[layout], &abi, ShaderStages::COMPUTE)

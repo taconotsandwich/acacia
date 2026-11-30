@@ -30,11 +30,7 @@ fn build_c_plugin_with(project: &Path, key: &str, flags: &[&str]) -> String {
         .arg(&library)
         .output()
         .expect("prebuilt plugin tests require cc");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     relative
 }
 
@@ -76,8 +72,7 @@ fn a_built_library_resolves_for_its_target() {
         ],
     ));
 
-    let plugins =
-        prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap();
+    let plugins = prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap();
 
     assert_eq!(
         plugins,
@@ -105,16 +100,10 @@ fn selection_and_crate_entries_leave_libraries_out() {
         library_entry("c_plugin", false, &[(TARGET_TRIPLE, &library)])
     ));
 
-    let editor = prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |plugin| {
-        plugin.editor
-    })
-    .unwrap();
+    let editor = prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |plugin| plugin.editor).unwrap();
     assert!(editor.is_empty());
     let all = prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap();
-    assert_eq!(
-        all.iter().map(|plugin| &plugin.key).collect::<Vec<_>>(),
-        ["c_plugin"]
-    );
+    assert_eq!(all.iter().map(|plugin| &plugin.key).collect::<Vec<_>>(), ["c_plugin"]);
 }
 
 #[test]
@@ -126,8 +115,7 @@ fn a_target_without_a_library_is_an_error() {
         &[("x86_64-pc-windows-msvc", "plugins/c_plugin/c_plugin.dll")],
     ));
 
-    let error =
-        prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap_err();
+    let error = prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap_err();
 
     assert!(
         matches!(
@@ -150,8 +138,7 @@ fn a_library_without_its_entry_is_refused() {
     std::fs::copy(project.path().join(built), project.path().join(&renamed)).unwrap();
     let manifest = importer_manifest(&library_entry("other", false, &[(TARGET_TRIPLE, &renamed)]));
 
-    let error =
-        prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap_err();
+    let error = prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap_err();
 
     assert!(
         matches!(
@@ -170,20 +157,10 @@ fn a_library_without_its_entry_is_refused() {
 fn a_built_importer_is_published_under_its_digest() {
     let project = tempfile::tempdir().unwrap();
     let library = build_c_plugin(project.path(), "c_plugin");
-    let manifest = importer_manifest(&library_entry(
-        "c_plugin",
-        false,
-        &[(TARGET_TRIPLE, &library)],
-    ));
+    let manifest = importer_manifest(&library_entry("c_plugin", false, &[(TARGET_TRIPLE, &library)]));
 
-    let artifacts = prepare_host_importer_artifacts(
-        project.path(),
-        &manifest,
-        HostPluginRole::Client,
-        None,
-        &|| false,
-    )
-    .unwrap();
+    let artifacts =
+        prepare_host_importer_artifacts(project.path(), &manifest, HostPluginRole::Client, None, &|| false).unwrap();
 
     let digest = hash_file(&project.path().join(&library)).unwrap();
     let file_name = prebuilt_library_file_name("c_plugin", TARGET_TRIPLE).unwrap();
@@ -217,10 +194,7 @@ fn a_built_editor_plugin_is_published_until_its_library_changes() {
     assert_eq!(image.plugins.len(), 1);
     assert_eq!(image.plugins[0].key, "c_plugin");
     assert!(image.plugins[0].library.is_file());
-    assert_eq!(
-        image.plugins[0].library.file_name(),
-        Path::new(&library).file_name()
-    );
+    assert_eq!(image.plugins[0].library.file_name(), Path::new(&library).file_name());
     assert_eq!(
         editor_native::EditorNativeImage::load(project.path()).unwrap(),
         Some(image.clone())
@@ -248,11 +222,7 @@ fn a_built_library_with_a_private_search_path_is_refused() {
     let project = tempfile::tempdir().unwrap();
     let rpath = format!("-Wl,-rpath,{LOADER_DIR}");
     let library = build_c_plugin_with(project.path(), "c_plugin", &[&rpath]);
-    let manifest = importer_manifest(&library_entry(
-        "c_plugin",
-        true,
-        &[(TARGET_TRIPLE, &library)],
-    ));
+    let manifest = importer_manifest(&library_entry("c_plugin", true, &[(TARGET_TRIPLE, &library)]));
 
     let error = editor_native::build(project.path(), &manifest, &|| false).unwrap_err();
 
@@ -264,9 +234,5 @@ fn a_built_library_with_a_private_search_path_is_refused() {
         "{error}"
     );
     assert!(error.to_string().contains(LOADER_DIR));
-    assert!(
-        !host_artifacts(project.path())
-            .join("c_plugin/artifacts")
-            .exists()
-    );
+    assert!(!host_artifacts(project.path()).join("c_plugin/artifacts").exists());
 }

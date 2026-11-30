@@ -1,7 +1,7 @@
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
-    AudioAnalyzer, ConstantQAnalyzer, ConstantQOptions, ConstantQShared, ConstantQSnapshot,
-    SpectrumAnalyzer, SpectrumOptions, SpectrumShared, SpectrumSnapshot,
+    AudioAnalyzer, ConstantQAnalyzer, ConstantQOptions, ConstantQShared, ConstantQSnapshot, SpectrumAnalyzer,
+    SpectrumOptions, SpectrumShared, SpectrumSnapshot,
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
@@ -34,10 +34,9 @@ fn spectrum_plan_storage_covers_preparation_allocations_and_releases_with_the_an
             ..Default::default()
         };
         let mut analyzer = None;
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                analyzer = Some(SpectrumAnalyzer::new(&options, 48_000, Some(&memory)).unwrap());
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            analyzer = Some(SpectrumAnalyzer::new(&options, 48_000, Some(&memory)).unwrap());
+        });
         let admitted = memory.usage(None).reserved_bytes;
         assert!(
             operations.allocated_bytes <= admitted,
@@ -63,10 +62,7 @@ impl Reading {
     }
 }
 
-fn prepare(
-    constant_q: bool,
-    memory: &AudioMemory,
-) -> Result<(Box<dyn AudioAnalyzer>, Reading), AudioError> {
+fn prepare(constant_q: bool, memory: &AudioMemory) -> Result<(Box<dyn AudioAnalyzer>, Reading), AudioError> {
     if constant_q {
         let analyzer = ConstantQAnalyzer::new(&constant_q_options(), 48_000, Some(memory))?;
         let reading = Reading::ConstantQ(analyzer.shared());
@@ -84,25 +80,23 @@ fn spectral_admission_precedes_buffer_allocation_and_readers_retain_their_charge
         let memory = AudioMemory::default();
         let category = Some(AudioMemoryCategory::Analysis);
         memory.set_limit(category, 0).unwrap();
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                assert!(matches!(
-                    prepare(constant_q, &memory),
-                    Err(AudioError::MemoryBudget { .. })
-                ));
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            assert!(matches!(
+                prepare(constant_q, &memory),
+                Err(AudioError::MemoryBudget { .. })
+            ));
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(memory.usage(None).reserved_bytes, 0);
         memory.set_limit(category, u64::MAX).unwrap();
         let (mut analyzer, reading) = prepare(constant_q, &memory).unwrap();
         let retained = memory.usage(None).reserved_bytes;
         let samples = [0.25; 512];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                analyzer.analyze(&samples, 1, 48_000, 0);
-                analyzer.reset();
-                analyzer.analyze(&samples, 1, 48_000, 512);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            analyzer.analyze(&samples, 1, 48_000, 0);
+            analyzer.reset();
+            analyzer.analyze(&samples, 1, 48_000, 512);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert!(reading.ready());
         drop(analyzer);

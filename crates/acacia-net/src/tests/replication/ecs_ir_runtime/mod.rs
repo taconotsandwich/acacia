@@ -21,17 +21,12 @@ use super::super::bridge::{
     ReplicationBridgeSession,
 };
 use super::super::ecs_ir_server::{EcsIrServerEmission, EcsIrServerError};
-use super::super::ecs_ir_wire::{
-    EcsIrAck, EcsIrMessage, decode_ecs_ir_message, encode_ecs_ir_message,
-};
-use super::super::entity::{
-    NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain,
-};
+use super::super::ecs_ir_wire::{EcsIrAck, EcsIrMessage, decode_ecs_ir_message, encode_ecs_ir_message};
+use super::super::entity::{NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain};
 use super::super::schema::{SchemaGeneration, ScriptReplicationSchema, ScriptSchemaAccept};
 use super::disconnect::terminal_disconnect;
 use super::emit::{
-    disconnect_server_peer_failure, flush_pending_replies, handle_server_emission, retain_reply,
-    send_or_retain_reply,
+    disconnect_server_peer_failure, flush_pending_replies, handle_server_emission, retain_reply, send_or_retain_reply,
 };
 use super::lifecycle::reset_protocol_state;
 use super::peers::{forget_peer, reconcile_peers};
@@ -39,8 +34,7 @@ use super::plugin::{ecs_ir_apply, ecs_ir_emit};
 use super::state::{EcsIrRuntimeState, PendingReply, RuntimeResources, SessionIdentity};
 use super::status::truncate_error;
 use super::{
-    EcsIrReplicationPlugin, EcsIrReplicationStatus, MAX_ECS_IR_RUNTIME_ERROR_BYTES,
-    MAX_PENDING_ECS_IR_REPLIES_PER_PEER,
+    EcsIrReplicationPlugin, EcsIrReplicationStatus, MAX_ECS_IR_RUNTIME_ERROR_BYTES, MAX_PENDING_ECS_IR_REPLIES_PER_PEER,
 };
 
 fn empty_metadata_app(role: ReplicationBridgeRole) -> App {
@@ -76,18 +70,10 @@ fn runtime_plugin_is_idempotent_and_inert_without_script_metadata() {
     app.add_plugin(EcsIrReplicationPlugin);
     app.add_plugin(EcsIrReplicationPlugin);
 
-    assert!(
-        app.world
-            .get_resource::<ReplicationBridgeSession>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<ReplicationBridgeSession>().is_some());
     assert!(app.world.get_resource::<NetworkEntityMappings>().is_some());
     assert!(app.world.get_resource::<NetworkEntityRegistry>().is_some());
-    assert!(
-        !app.world
-            .resource::<EcsIrReplicationStatus>()
-            .catalog_ready()
-    );
+    assert!(!app.world.resource::<EcsIrReplicationStatus>().catalog_ready());
 }
 
 #[test]
@@ -132,20 +118,13 @@ fn protocol_reset_releases_only_the_authoritative_ecs_ir_registry_domain() {
 fn zero_ready_runtime_reconciles_registry_before_clearing_mutation_journal() {
     let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
     ecs_ir_apply(&mut app.world);
-    assert!(
-        app.world
-            .resource::<EcsIrRuntimeState>()
-            .ready_peers()
-            .is_empty()
-    );
+    assert!(app.world.resource::<EcsIrRuntimeState>().ready_peers().is_empty());
     let entity = app.world.spawn();
     app.world
         .resource_mut::<NetworkEntityRegistry>()
         .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, [entity])
         .unwrap();
-    app.world
-        .resource_mut::<ScriptMutationJournal>()
-        .force_full_resync();
+    app.world.resource_mut::<ScriptMutationJournal>().force_full_resync();
 
     ecs_ir_emit(&mut app.world);
 
@@ -274,12 +253,7 @@ fn schema_offer_peer_backpressure_disconnects_only_the_offender() {
     assert_eq!(bridge.peers(), vec![healthy]);
     let disconnect = bridge.lease_disconnect_request().unwrap().unwrap();
     assert_eq!(disconnect.peer, offender);
-    assert_eq!(
-        app.world
-            .resource::<EcsIrReplicationStatus>()
-            .terminal_disconnects(),
-        1
-    );
+    assert_eq!(app.world.resource::<EcsIrReplicationStatus>().terminal_disconnects(), 1);
 }
 
 #[test]
@@ -294,34 +268,16 @@ fn schema_accept_global_backpressure_is_bounded_and_retried() {
         generation: 1,
     });
     resources.runtime.peers.insert(ConnectionId(7));
-    let schema = ScriptReplicationSchema::try_new(
-        Vec::new(),
-        acacia_script_fields::ReferenceSchemaDigest::new(1),
-    )
-    .unwrap();
+    let schema =
+        ScriptReplicationSchema::try_new(Vec::new(), acacia_script_fields::ReferenceSchemaDigest::new(1)).unwrap();
     let acceptance = ScriptSchemaAccept::new(SchemaGeneration::INITIAL, schema.digest());
 
-    send_or_retain_reply(
-        &mut resources,
-        ConnectionId(7),
-        PendingReply::SchemaAccept(acceptance),
-    )
-    .unwrap();
+    send_or_retain_reply(&mut resources, ConnectionId(7), PendingReply::SchemaAccept(acceptance)).unwrap();
 
     assert_eq!(resources.runtime.pending_replies.len(), 1);
-    assert!(
-        resources
-            .bridge
-            .lease_disconnect_request()
-            .unwrap()
-            .is_none()
-    );
+    assert!(resources.bridge.lease_disconnect_request().unwrap().is_none());
     let mut payload = [0_u8; 1];
-    let lease = resources
-        .bridge
-        .lease_outbound_into(&mut payload)
-        .unwrap()
-        .unwrap();
+    let lease = resources.bridge.lease_outbound_into(&mut payload).unwrap().unwrap();
     resources.bridge.complete_outbound(lease.id, true).unwrap();
     flush_pending_replies(&mut app.world, &mut resources);
     assert_eq!(resources.runtime.pending_replies.len(), 0);
@@ -334,10 +290,7 @@ fn failed_peer_cleanup_is_quarantined_and_retried() {
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
     let peer = ConnectionId(7);
     resources.runtime.peers.insert(peer);
-    let mappings = app
-        .world
-        .remove_resource::<NetworkEntityMappings>()
-        .unwrap();
+    let mappings = app.world.remove_resource::<NetworkEntityMappings>().unwrap();
 
     let error = forget_peer(&mut app.world, &mut resources, peer).unwrap_err();
 
@@ -372,11 +325,7 @@ fn aggregate_baseline_failure_disconnects_only_its_peer() {
 
     assert_eq!(resources.runtime.peers, HashSet::from([healthy]));
     assert_eq!(resources.bridge.peers(), vec![healthy]);
-    let disconnect = resources
-        .bridge
-        .lease_disconnect_request()
-        .unwrap()
-        .unwrap();
+    let disconnect = resources.bridge.lease_disconnect_request().unwrap().unwrap();
     assert_eq!(disconnect.peer, offender);
     resources.restore(&mut app.world);
 }
@@ -401,11 +350,7 @@ fn terminal_snapshot_peer_failure_disconnects_only_its_peer() {
 
     assert_eq!(resources.runtime.peers, HashSet::from([healthy]));
     assert_eq!(resources.bridge.peers(), vec![healthy]);
-    let disconnect = resources
-        .bridge
-        .lease_disconnect_request()
-        .unwrap()
-        .unwrap();
+    let disconnect = resources.bridge.lease_disconnect_request().unwrap().unwrap();
     assert_eq!(disconnect.peer, offender);
     resources.restore(&mut app.world);
 }
@@ -419,9 +364,7 @@ fn global_snapshot_backpressure_still_processes_prior_terminal_failures() {
         .resource::<ReplicationBridgeSession>()
         .connect_peer(healthy)
         .unwrap();
-    app.world
-        .resource_mut::<ScriptMutationJournal>()
-        .force_full_resync();
+    app.world.resource_mut::<ScriptMutationJournal>().force_full_resync();
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
     resources.runtime.peers.extend([offender, healthy]);
     let emission = EcsIrServerEmission::backpressured_failure_for_test(
@@ -437,11 +380,7 @@ fn global_snapshot_backpressure_still_processes_prior_terminal_failures() {
     assert!(resources.runtime.peers.contains(&healthy));
     assert_eq!(resources.bridge.peers(), vec![healthy]);
     assert!(!app.world.resource::<ScriptMutationJournal>().is_empty());
-    let disconnect = resources
-        .bridge
-        .lease_disconnect_request()
-        .unwrap()
-        .unwrap();
+    let disconnect = resources.bridge.lease_disconnect_request().unwrap().unwrap();
     assert_eq!(disconnect.peer, offender);
     resources.restore(&mut app.world);
 }
@@ -469,11 +408,7 @@ fn exhausted_disconnect_queue_quarantines_then_retries_terminal_peer() {
     assert!(resources.runtime.cleanup_pending_peers.contains(&offender));
     assert!(resources.bridge.peers().contains(&offender));
 
-    let completed = resources
-        .bridge
-        .lease_disconnect_request()
-        .unwrap()
-        .unwrap();
+    let completed = resources.bridge.lease_disconnect_request().unwrap().unwrap();
     resources
         .bridge
         .complete_disconnect_request(completed.id, true)
@@ -516,11 +451,7 @@ fn pending_reply_peer_backpressure_disconnects_only_the_offender() {
     assert_eq!(resources.runtime.pending_replies.peer_len(healthy), 0);
     assert_eq!(resources.runtime.peers, HashSet::from([healthy]));
     assert_eq!(resources.bridge.status().outbound_batches, 1);
-    let disconnect = resources
-        .bridge
-        .lease_disconnect_request()
-        .unwrap()
-        .unwrap();
+    let disconnect = resources.bridge.lease_disconnect_request().unwrap().unwrap();
     assert_eq!(disconnect.peer, blocked);
     assert_eq!(resources.status.terminal_disconnects(), 1);
     resources.restore(&mut app.world);
@@ -565,17 +496,13 @@ fn inbound_network_phases_see_the_current_script_clock_in_either_plugin_order() 
         }
         app.add_plugin(EcsIrReplicationPlugin);
         for set in ["net_drain", "script_network_pump", super::ECS_IR_APPLY_SET] {
-            app.add_exclusive_system_to_set(
-                Phase::EarlyUpdate,
-                set,
-                |world: &mut acacia_ecs::World| {
-                    let time = *world.resource::<TimeResource>();
-                    world
-                        .resource_mut::<Observed>()
-                        .0
-                        .push((time.frame_count, time.elapsed));
-                },
-            );
+            app.add_exclusive_system_to_set(Phase::EarlyUpdate, set, |world: &mut acacia_ecs::World| {
+                let time = *world.resource::<TimeResource>();
+                world
+                    .resource_mut::<Observed>()
+                    .0
+                    .push((time.frame_count, time.elapsed));
+            });
         }
         if !clock_first {
             install_script_time(&mut app);
@@ -590,14 +517,7 @@ fn inbound_network_phases_see_the_current_script_clock_in_either_plugin_order() 
         app.update();
         assert_eq!(
             app.world.resource::<Observed>().0,
-            [
-                (1, 0.125),
-                (1, 0.125),
-                (1, 0.125),
-                (2, 0.25),
-                (2, 0.25),
-                (2, 0.25),
-            ]
+            [(1, 0.125), (1, 0.125), (1, 0.125), (2, 0.25), (2, 0.25), (2, 0.25),]
         );
     }
 }

@@ -85,11 +85,7 @@ impl AuthoredScriptFields {
 
     /// The members authored under the one key `stored`, from the nested table
     /// and the literal dotted keys together.
-    fn members(
-        &self,
-        stored: &str,
-        expected: &'static str,
-    ) -> Result<Option<Table>, AuthoredFieldError> {
+    fn members(&self, stored: &str, expected: &'static str) -> Result<Option<Table>, AuthoredFieldError> {
         let mut members = match self.fields.get(stored) {
             None => None,
             Some(Value::Table(table)) => Some(table.clone()),

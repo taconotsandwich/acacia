@@ -107,17 +107,13 @@ pub(super) fn validate_native_plugin_libraries(
         }
         if key.contains('.') {
             return Err(invalid(
-                "the key names a built library's file and entry, so it cannot contain '.'"
-                    .to_owned(),
+                "the key names a built library's file and entry, so it cannot contain '.'".to_owned(),
             ));
         }
         for (target, path) in libraries {
             validate_bundle_path(format!("native_plugins.{key}.library.{target}"), path)?;
-            let expected = prebuilt_library_file_name(key, target).ok_or_else(|| {
-                invalid(format!(
-                    "target {target} cannot load native plugin libraries"
-                ))
-            })?;
+            let expected = prebuilt_library_file_name(key, target)
+                .ok_or_else(|| invalid(format!("target {target} cannot load native plugin libraries")))?;
             if Path::new(&path.replace('\\', "/")).file_name() != Some(OsStr::new(&expected)) {
                 return Err(invalid(format!(
                     "the library for {target} must be named '{expected}', the name its entry is found by"

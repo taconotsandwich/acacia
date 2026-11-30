@@ -177,11 +177,7 @@ fn compilation_closure_rejects_a_first_party_build_package_outside_the_repositor
 
     let build_manifest = fixture.crates_root.join("acacia-build-helper/Cargo.toml");
     write_crate(&build_manifest);
-    let outside_source = fixture
-        .crates_root
-        .parent()
-        .unwrap()
-        .join("outside-target.rs");
+    let outside_source = fixture.crates_root.parent().unwrap().join("outside-target.rs");
     write_source(&outside_source);
     let error = fixture
         .metadata(&build_manifest, &outside_source)
@@ -235,21 +231,14 @@ fn package_with_features<const D: usize, const T: usize>(
     })
 }
 
-fn node<const D: usize, const F: usize>(
-    id: &str,
-    dependencies: [&str; D],
-    features: [&str; F],
-) -> serde_json::Value {
+fn node<const D: usize, const F: usize>(id: &str, dependencies: [&str; D], features: [&str; F]) -> serde_json::Value {
     let dependencies = dependencies.map(|package| (package, json!(null)));
     let mut node = node_with_kinds(id, dependencies);
     node["features"] = json!(features.into_iter().collect::<Vec<_>>());
     node
 }
 
-fn node_with_kinds<const N: usize>(
-    id: &str,
-    dependencies: [(&str, serde_json::Value); N],
-) -> serde_json::Value {
+fn node_with_kinds<const N: usize>(id: &str, dependencies: [(&str, serde_json::Value); N]) -> serde_json::Value {
     let dependencies = dependencies
         .into_iter()
         .map(|(package, kind)| {
@@ -268,11 +257,7 @@ fn node_with_kinds<const N: usize>(
 
 fn write_crate(path: &Path) -> std::path::PathBuf {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(
-        path,
-        b"[package]\nname = \"fixture\"\nversion = \"0.0.0\"\n",
-    )
-    .unwrap();
+    fs::write(path, b"[package]\nname = \"fixture\"\nversion = \"0.0.0\"\n").unwrap();
     let source = path.parent().unwrap().join("src/lib.rs");
     write_source(&source);
     source

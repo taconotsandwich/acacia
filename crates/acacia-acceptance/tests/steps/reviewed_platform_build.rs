@@ -1,6 +1,4 @@
-use acacia_acceptance::{
-    AcceptanceWorld, ReviewedPlatformBuildAssertion as PlatformBuildAssertion,
-};
+use acacia_acceptance::{AcceptanceWorld, ReviewedPlatformBuildAssertion as PlatformBuildAssertion};
 use cucumber::{given, then, when};
 
 use super::require_reviewed_step;
@@ -17,25 +15,17 @@ fn build_android_bundle(world: &mut AcceptanceWorld) {
 
 #[then("the Gradle project has the required settings, manifest entries, sources, and assets")]
 fn required_gradle_project(world: &mut AcceptanceWorld) {
-    require_reviewed_step(
-        world.record_reviewed_platform_build(PlatformBuildAssertion::AndroidProject),
-    );
+    require_reviewed_step(world.record_reviewed_platform_build(PlatformBuildAssertion::AndroidProject));
 }
 
 #[then("arm64-v8a/libacacia_runtime.so is the independently inspected AArch64 producer artifact")]
 fn android_native_artifact(world: &mut AcceptanceWorld) {
-    require_reviewed_step(
-        world.record_reviewed_platform_build(PlatformBuildAssertion::AndroidRuntime),
-    );
+    require_reviewed_step(world.record_reviewed_platform_build(PlatformBuildAssertion::AndroidRuntime));
 }
 
-#[then(
-    "every producer-derived staged runtime, data, and script file exactly matches its retained producer artifact"
-)]
+#[then("every producer-derived staged runtime, data, and script file exactly matches its retained producer artifact")]
 fn android_staged_producers(world: &mut AcceptanceWorld) {
-    require_reviewed_step(
-        world.record_reviewed_platform_build(PlatformBuildAssertion::AndroidStaging),
-    );
+    require_reviewed_step(world.record_reviewed_platform_build(PlatformBuildAssertion::AndroidStaging));
 }
 
 #[given("an isolated Web project with the reviewed public sentinel and no managed scripts")]
@@ -50,18 +40,14 @@ fn build_web_bundle(world: &mut AcceptanceWorld) {
 
 #[then("the real WebAssembly artifact exports the function acacia_runtime_run_web")]
 fn webassembly_export(world: &mut AcceptanceWorld) {
-    require_reviewed_step(
-        world.record_reviewed_platform_build(PlatformBuildAssertion::WebAssemblyExport),
-    );
+    require_reviewed_step(world.record_reviewed_platform_build(PlatformBuildAssertion::WebAssemblyExport));
 }
 
 #[then(
     "the generated JavaScript directly exports a function whose body contains a call to that exact WebAssembly member"
 )]
 fn javascript_export(world: &mut AcceptanceWorld) {
-    require_reviewed_step(
-        world.record_reviewed_platform_build(PlatformBuildAssertion::JavaScriptRuntimeCall),
-    );
+    require_reviewed_step(world.record_reviewed_platform_build(PlatformBuildAssertion::JavaScriptRuntimeCall));
 }
 
 #[then(
@@ -73,7 +59,5 @@ fn web_bundle_projection(world: &mut AcceptanceWorld) {
 
 #[then("no managed boot script is present")]
 fn no_managed_boot_script(world: &mut AcceptanceWorld) {
-    require_reviewed_step(
-        world.record_reviewed_platform_build(PlatformBuildAssertion::ManagedBootScripts),
-    );
+    require_reviewed_step(world.record_reviewed_platform_build(PlatformBuildAssertion::ManagedBootScripts));
 }

@@ -22,9 +22,7 @@ fn report_status(status: StatusCode) -> StatusCode {
     match status {
         StatusCode::EntityDead => set_last_error("entity is not alive"),
         StatusCode::ComponentNotFound => set_last_error("entity does not have requested component"),
-        StatusCode::InvalidArgument => {
-            set_last_error("component kind is unknown or does not support enablement")
-        }
+        StatusCode::InvalidArgument => set_last_error("component kind is unknown or does not support enablement"),
         StatusCode::InternalError => set_last_error("no world pointer set"),
         _ => {}
     }
@@ -74,11 +72,7 @@ pub extern "C" fn acacia_component_get_enabled(
     clippy::disallowed_methods,
     reason = "the component enable FFI reads the raw enable bit"
 )]
-pub extern "C" fn acacia_component_set_enabled(
-    entity: FfiEntity,
-    kind: u32,
-    enabled: FfiBool,
-) -> StatusCode {
+pub extern "C" fn acacia_component_set_enabled(entity: FfiEntity, kind: u32, enabled: FfiBool) -> StatusCode {
     let entity = Entity::from(entity);
     let enabled = bool::from(enabled);
     let result = if script_commands::is_deferred() {

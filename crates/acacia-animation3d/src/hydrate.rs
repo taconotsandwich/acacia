@@ -25,10 +25,7 @@ struct ImportedAnimationClipCache {
 
 impl Resource for ImportedAnimationClipCache {}
 
-pub fn hydrate_animation_assets(
-    world: &mut World,
-    resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> usize {
+pub fn hydrate_animation_assets(world: &mut World, resolve: impl Fn(AssetId) -> Option<Vec<u8>>) -> usize {
     sync_animation_assets(world, None, &resolve)
 }
 
@@ -165,9 +162,7 @@ fn sync_animation_assets(
             if replace_asset_handle(&mut handle, id, graph.clone()) {
                 loaded += 1;
             }
-            let synced_graph = handle
-                .get()
-                .expect("replaced animation graph handle should be loaded");
+            let synced_graph = handle.get().expect("replaced animation graph handle should be loaded");
             animator.set_graph_handle(handle);
             if affected.is_some() {
                 animator.reset_graph_state();
@@ -188,12 +183,7 @@ fn sync_animation_assets(
         }
     });
     if let Some(affected) = affected {
-        clip_ids.extend(
-            referenced_clip_ids
-                .iter()
-                .copied()
-                .filter(|id| affected.contains(id)),
-        );
+        clip_ids.extend(referenced_clip_ids.iter().copied().filter(|id| affected.contains(id)));
     } else {
         clip_ids.extend(referenced_clip_ids.iter().copied());
     }
@@ -205,11 +195,7 @@ fn sync_animation_assets(
         world.insert_resource(seeded_clips);
         return loaded;
     };
-    let stale: Vec<AssetId> = seeded_clips
-        .ids
-        .difference(&referenced_clip_ids)
-        .copied()
-        .collect();
+    let stale: Vec<AssetId> = seeded_clips.ids.difference(&referenced_clip_ids).copied().collect();
     for id in stale {
         server.release(id);
         seeded_clips.ids.remove(&id);

@@ -59,22 +59,13 @@ fn deferred_set_active_same_value_does_not_enqueue_command() {
         enter_deferred();
         begin_script_overlay();
 
-        assert_eq!(
-            acacia_entity_set_active(entity, FfiBool::TRUE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_entity_set_active(entity, FfiBool::TRUE), StatusCode::Ok);
         assert!(take_commands().is_empty());
 
-        assert_eq!(
-            acacia_entity_set_active(entity, FfiBool::FALSE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_entity_set_active(entity, FfiBool::FALSE), StatusCode::Ok);
         assert_eq!(take_commands().len(), 1);
 
-        assert_eq!(
-            acacia_entity_set_active(entity, FfiBool::FALSE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_entity_set_active(entity, FfiBool::FALSE), StatusCode::Ok);
         assert!(take_commands().is_empty());
 
         exit_deferred();
@@ -122,10 +113,7 @@ fn dead_entity_returns_false() {
         crate::ffi::entity::acacia_entity_destroy(entity);
 
         assert_eq!(acacia_entity_get_active(entity), FfiBool::FALSE);
-        assert_eq!(
-            acacia_entity_get_active_in_hierarchy(entity),
-            FfiBool::FALSE
-        );
+        assert_eq!(acacia_entity_get_active_in_hierarchy(entity), FfiBool::FALSE);
     })
     .expect("no world is bound");
 }
@@ -150,10 +138,7 @@ fn get_active_no_world_returns_false() {
 
 #[test]
 fn get_active_in_hierarchy_no_world_returns_false() {
-    assert_eq!(
-        acacia_entity_get_active_in_hierarchy(FfiEntity(1)),
-        FfiBool::FALSE
-    );
+    assert_eq!(acacia_entity_get_active_in_hierarchy(FfiEntity(1)), FfiBool::FALSE);
 }
 
 #[test]
@@ -190,11 +175,7 @@ fn active_batches_read_write_and_report_statuses() {
         let mut active_out = [FfiBool::FALSE; 3];
         // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
-            acacia_entity_get_active_batch(
-                read_entities.as_ptr(),
-                active_out.as_mut_ptr(),
-                read_entities.len(),
-            )
+            acacia_entity_get_active_batch(read_entities.as_ptr(), active_out.as_mut_ptr(), read_entities.len())
         };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(active_out, [FfiBool::FALSE, FfiBool::TRUE, FfiBool::TRUE]);
@@ -209,10 +190,7 @@ fn active_batches_read_write_and_report_statuses() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            hierarchy_out,
-            [FfiBool::FALSE, FfiBool::FALSE, FfiBool::TRUE]
-        );
+        assert_eq!(hierarchy_out, [FfiBool::FALSE, FfiBool::FALSE, FfiBool::TRUE]);
     })
     .expect("no world is bound");
 }
@@ -253,20 +231,12 @@ fn active_batch_null_pointers_return_invalid_argument() {
 
     assert_eq!(
         // SAFETY: the null pointer is rejected unread; the others are live local buffers.
-        unsafe {
-            acacia_entity_get_active_batch(
-                std::ptr::null(),
-                active_out.as_mut_ptr(),
-                entities.len(),
-            )
-        },
+        unsafe { acacia_entity_get_active_batch(std::ptr::null(), active_out.as_mut_ptr(), entities.len(),) },
         StatusCode::InvalidArgument
     );
     assert_eq!(
         // SAFETY: the null pointer is rejected unread; the others are live local buffers.
-        unsafe {
-            acacia_entity_get_active_batch(entities.as_ptr(), std::ptr::null_mut(), entities.len())
-        },
+        unsafe { acacia_entity_get_active_batch(entities.as_ptr(), std::ptr::null_mut(), entities.len()) },
         StatusCode::InvalidArgument
     );
     assert_eq!(
@@ -296,23 +266,13 @@ fn active_batch_null_pointers_return_invalid_argument() {
     assert_eq!(
         // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
-            acacia_entity_get_active_in_hierarchy_batch(
-                std::ptr::null(),
-                active_out.as_mut_ptr(),
-                entities.len(),
-            )
+            acacia_entity_get_active_in_hierarchy_batch(std::ptr::null(), active_out.as_mut_ptr(), entities.len())
         },
         StatusCode::InvalidArgument
     );
     assert_eq!(
         // SAFETY: the null pointer is rejected unread; the others are live local buffers.
-        unsafe {
-            acacia_entity_get_active_in_hierarchy_batch(
-                entities.as_ptr(),
-                std::ptr::null_mut(),
-                entities.len(),
-            )
-        },
+        unsafe { acacia_entity_get_active_in_hierarchy_batch(entities.as_ptr(), std::ptr::null_mut(), entities.len()) },
         StatusCode::InvalidArgument
     );
 

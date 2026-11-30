@@ -4,15 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const IGNORED_DIRECTORIES: [&str; 7] = [
-    ".git",
-    "bin",
-    "builds",
-    "caches",
-    "node_modules",
-    "obj",
-    "target",
-];
+const IGNORED_DIRECTORIES: [&str; 7] = [".git", "bin", "builds", "caches", "node_modules", "obj", "target"];
 
 #[derive(Debug)]
 pub(super) struct ManagedTargetContract {
@@ -106,12 +98,9 @@ fn discover_managed_benchmarks(root: &Path) -> Result<ManagedDiscovery, String> 
                 )
             })?;
             let path = entry.path();
-            let file_type = entry.file_type().map_err(|err| {
-                format!(
-                    "read managed benchmark discovery file type {}: {err}",
-                    path.display()
-                )
-            })?;
+            let file_type = entry
+                .file_type()
+                .map_err(|err| format!("read managed benchmark discovery file type {}: {err}", path.display()))?;
             if file_type.is_dir() {
                 if !is_ignored_directory(&path) {
                     pending.push(path);
@@ -159,24 +148,12 @@ fn discover_source(path: &Path, discovery: &mut ManagedDiscovery) -> Result<(), 
         ));
     }
     let class = classes.into_iter().next().expect("one benchmark class");
-    let cases = benchmark_cases(&source).map_err(|err| {
-        format!(
-            "validate managed benchmark source {}: {err}",
-            path.display()
-        )
-    })?;
-    let samples = required_samples(&source).map_err(|err| {
-        format!(
-            "validate managed benchmark source {}: {err}",
-            path.display()
-        )
-    })?;
-    let consumed = workload_samples(&source).map_err(|err| {
-        format!(
-            "validate managed benchmark source {}: {err}",
-            path.display()
-        )
-    })?;
+    let cases = benchmark_cases(&source)
+        .map_err(|err| format!("validate managed benchmark source {}: {err}", path.display()))?;
+    let samples = required_samples(&source)
+        .map_err(|err| format!("validate managed benchmark source {}: {err}", path.display()))?;
+    let consumed = workload_samples(&source)
+        .map_err(|err| format!("validate managed benchmark source {}: {err}", path.display()))?;
     if consumed != samples {
         return Err(format!(
             "managed benchmark consumed samples do not match required samples in {}: required={samples:?}, consumed={consumed:?}",
@@ -207,14 +184,12 @@ fn required_samples(source: &str) -> Result<Vec<String>, String> {
         }
         let assignment = line[..call_start].trim_end();
         if !assignment.contains('=') || assignment.ends_with("_ =") {
-            return Err(
-                "BenchmarkSamples.Require result must be retained as workload input".to_string(),
-            );
+            return Err("BenchmarkSamples.Require result must be retained as workload input".to_string());
         }
         let arguments = &line[call_start + CALL.len()..];
-        let close = arguments.find(')').ok_or_else(|| {
-            "BenchmarkSamples.Require must use literal sample arguments on one line".to_string()
-        })?;
+        let close = arguments
+            .find(')')
+            .ok_or_else(|| "BenchmarkSamples.Require must use literal sample arguments on one line".to_string())?;
         let values = arguments[..close]
             .split(',')
             .map(str::trim)
@@ -224,9 +199,7 @@ fn required_samples(source: &str) -> Result<Vec<String>, String> {
                     .and_then(|value| value.strip_suffix('"'))
                     .filter(|value| !value.is_empty())
                     .map(str::to_string)
-                    .ok_or_else(|| {
-                        "BenchmarkSamples.Require arguments must be string literals".to_string()
-                    })
+                    .ok_or_else(|| "BenchmarkSamples.Require arguments must be string literals".to_string())
             })
             .collect::<Result<Vec<_>, _>>()?;
         if values.is_empty() {
@@ -248,9 +221,9 @@ fn workload_samples(source: &str) -> Result<Vec<String>, String> {
         let mut remaining = line;
         while let Some(call_start) = remaining.find(CALL) {
             let arguments = &remaining[call_start + CALL.len()..];
-            let close = arguments.find(')').ok_or_else(|| {
-                "WorkloadSeed must use one literal sample argument on one line".to_string()
-            })?;
+            let close = arguments
+                .find(')')
+                .ok_or_else(|| "WorkloadSeed must use one literal sample argument on one line".to_string())?;
             let value = arguments[..close]
                 .trim()
                 .strip_prefix('"')
@@ -259,9 +232,7 @@ fn workload_samples(source: &str) -> Result<Vec<String>, String> {
                 .ok_or_else(|| "WorkloadSeed must use one literal sample argument".to_string())?
                 .to_string();
             if !unique.insert(value.clone()) {
-                return Err(format!(
-                    "managed benchmark consumes sample '{value}' more than once"
-                ));
+                return Err(format!("managed benchmark consumes sample '{value}' more than once"));
             }
             samples.push(value);
             remaining = &arguments[close + 1..];
@@ -274,28 +245,19 @@ fn workload_samples(source: &str) -> Result<Vec<String>, String> {
 }
 
 fn read_source(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path)
-        .map_err(|err| format!("read managed benchmark source {}: {err}", path.display()))
+    fs::read_to_string(path).map_err(|err| format!("read managed benchmark source {}: {err}", path.display()))
 }
 
 fn benchmark_cases(source: &str) -> Result<BTreeSet<String>, String> {
     let mut cases = BTreeSet::new();
     for line in source.lines().map(str::trim) {
-        if line.starts_with("[Params")
-            || line.starts_with("[Arguments")
-            || line.starts_with("[GenericTypeArguments")
-        {
-            return Err(
-                "managed benchmark parameter expansion must use one described method per case"
-                    .to_string(),
-            );
+        if line.starts_with("[Params") || line.starts_with("[Arguments") || line.starts_with("[GenericTypeArguments") {
+            return Err("managed benchmark parameter expansion must use one described method per case".to_string());
         }
         if is_benchmark_candidate(line) {
             let id = parse_benchmark_case(line)?;
             if !cases.insert(id.clone()) {
-                return Err(format!(
-                    "managed benchmark case '{id}' is declared more than once"
-                ));
+                return Err(format!("managed benchmark case '{id}' is declared more than once"));
             }
         }
     }
@@ -307,9 +269,7 @@ fn benchmark_cases(source: &str) -> Result<BTreeSet<String>, String> {
 
 fn parse_benchmark_case(line: &str) -> Result<String, String> {
     let invalid = || "benchmark attribute must declare one literal Description case id".to_string();
-    let value = line
-        .strip_prefix("[Benchmark(Description = \"")
-        .ok_or_else(invalid)?;
+    let value = line.strip_prefix("[Benchmark(Description = \"").ok_or_else(invalid)?;
     let (id, suffix) = value.split_once('"').ok_or_else(invalid)?;
     let valid_suffix = suffix == ")]" || (suffix.starts_with(", ") && suffix.ends_with(")]"));
     if id.is_empty() || !valid_suffix {
@@ -326,9 +286,7 @@ fn public_classes(source: &str) -> BTreeSet<String> {
     let mut classes = BTreeSet::new();
     for line in source.lines().map(str::trim) {
         let tokens = line
-            .split(|character: char| {
-                character.is_whitespace() || matches!(character, '{' | ':' | '<')
-            })
+            .split(|character: char| character.is_whitespace() || matches!(character, '{' | ':' | '<'))
             .filter(|token| !token.is_empty())
             .collect::<Vec<_>>();
         if tokens.first() != Some(&"public") {

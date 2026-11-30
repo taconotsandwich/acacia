@@ -6,18 +6,16 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_debug_set_enabled(enabled: u8) -> StatusCode {
-    match with_world_mut(
-        |world| match world.get_resource_mut::<PhysicsDebugConfig3D>() {
-            Some(config) => {
-                config.enabled = enabled != 0;
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("PhysicsDebugConfig resource not found");
-                StatusCode::InternalError
-            }
-        },
-    ) {
+    match with_world_mut(|world| match world.get_resource_mut::<PhysicsDebugConfig3D>() {
+        Some(config) => {
+            config.enabled = enabled != 0;
+            StatusCode::Ok
+        }
+        None => {
+            set_last_error("PhysicsDebugConfig resource not found");
+            StatusCode::InternalError
+        }
+    }) {
         Some(status) => status,
         None => {
             set_last_error("no world pointer set");
@@ -29,18 +27,16 @@ pub extern "C" fn acacia_physics_debug_set_enabled(enabled: u8) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_debug_set_flags(flags: u32) -> StatusCode {
-    match with_world_mut(
-        |world| match world.get_resource_mut::<PhysicsDebugConfig3D>() {
-            Some(config) => {
-                config.flags = PhysicsDebugFlags3D::from_bits_truncate(flags);
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("PhysicsDebugConfig resource not found");
-                StatusCode::InternalError
-            }
-        },
-    ) {
+    match with_world_mut(|world| match world.get_resource_mut::<PhysicsDebugConfig3D>() {
+        Some(config) => {
+            config.flags = PhysicsDebugFlags3D::from_bits_truncate(flags);
+            StatusCode::Ok
+        }
+        None => {
+            set_last_error("PhysicsDebugConfig resource not found");
+            StatusCode::InternalError
+        }
+    }) {
         Some(status) => status,
         None => {
             set_last_error("no world pointer set");

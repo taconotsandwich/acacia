@@ -52,8 +52,7 @@ impl UiDrawItem {
             .all(|value| value.is_finite())
             && self.stroke_width.is_finite()
             && self.stroke_width >= 0.0;
-        finite
-            && (self.kind != UiDrawKind::Text || self.font_size.is_finite() && self.font_size > 0.0)
+        finite && (self.kind != UiDrawKind::Text || self.font_size.is_finite() && self.font_size > 0.0)
     }
 }
 
@@ -97,18 +96,11 @@ pub fn replace_presentation_draw_list(
         return Err(UiCommandError::WrongValueKind);
     }
     let slot = &mut state.nodes[node as usize].draw_list;
-    let current = slot
-        .as_deref()
-        .map_or(&[][..], |list| list.items.as_slice());
+    let current = slot.as_deref().map_or(&[][..], |list| list.items.as_slice());
     if current == items.as_slice() {
         return Ok(false);
     }
-    *slot = (!items.is_empty()).then(|| {
-        Box::new(DrawList {
-            items,
-            shapes: None,
-        })
-    });
+    *slot = (!items.is_empty()).then(|| Box::new(DrawList { items, shapes: None }));
     state.mark_dirty(node, DirtyFlags::PAINT_DIRTY);
     Ok(true)
 }

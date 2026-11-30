@@ -33,8 +33,7 @@ impl Default for MidiInputOptions {
 impl MidiInputOptions {
     pub fn validate(self) -> Result<(), AudioError> {
         if !(1..=65536).contains(&self.capacity)
-            || !(3..=acacia_audio_midi::message::MAX_MIDI_MESSAGE_BYTES as u32)
-                .contains(&self.max_message_bytes)
+            || !(3..=acacia_audio_midi::message::MAX_MIDI_MESSAGE_BYTES as u32).contains(&self.max_message_bytes)
             || u64::from(self.capacity) * u64::from(self.max_message_bytes) > 67_108_864
         {
             return Err(super::invalid(
@@ -92,11 +91,7 @@ pub struct MidiInput {
 }
 
 impl MidiInput {
-    pub fn open(
-        audio: &impl MidiHost,
-        port_id: &str,
-        options: MidiInputOptions,
-    ) -> Result<Self, AudioError> {
+    pub fn open(audio: &impl MidiHost, port_id: &str, options: MidiInputOptions) -> Result<Self, AudioError> {
         let (producer, reader) = queue::channel(audio, options)?;
         let (port, connection) = super::backend::open_input(&audio.memory(), port_id, producer)?;
         let port_storage = audio.memory().reserve(
@@ -120,17 +115,11 @@ impl MidiInput {
 
     pub fn status(&self) -> MidiInputStatus {
         let mut status = self.reader.status();
-        let ready = self
-            .connection
-            .as_ref()
-            .map(|connection| connection.ready());
+        let ready = self.connection.as_ref().map(|connection| connection.ready());
         status.connected = matches!(ready, Some(Ok(true))) && !status.closed;
         status.last_error = match ready {
             Some(Err(error)) => Some(error.to_string()),
-            _ => self
-                .last_error
-                .as_ref()
-                .map(|error| error.as_str().to_owned()),
+            _ => self.last_error.as_ref().map(|error| error.as_str().to_owned()),
         };
         status.closed |= status.last_error.is_some();
         status
@@ -154,10 +143,7 @@ impl MidiInput {
     pub fn close(&mut self) {
         if let Some(connection) = self.connection.take() {
             if let Err(error) = connection.ready() {
-                self.last_error = Some(super::output::failure::Failure::new(
-                    &error,
-                    &self.port_storage,
-                ));
+                self.last_error = Some(super::output::failure::Failure::new(&error, &self.port_storage));
             }
             connection.close();
         }

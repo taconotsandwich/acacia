@@ -20,8 +20,7 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let (mut producer, stream) =
-        acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
+    let (mut producer, stream) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     engine
         .apply_command(AudioCommand::PlayStream {
             voice_id: VoiceId(1),
@@ -81,14 +80,7 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
 #[test]
 fn marker_backpressure_is_bounded_without_callback_allocations() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let monitor = VoiceMonitor::new(
-        &[0.0],
-        48_000,
-        0.0,
-        0.0,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),

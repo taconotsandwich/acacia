@@ -1,12 +1,11 @@
 use acacia_rhi::{
-    AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
-    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, OrderedSubmission,
-    PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
-    RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
-    ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
-    SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor,
-    TextureHandle, TextureViewDescriptor, TextureViewHandle, VideoDecodeProfile,
+    AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutHandle,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferVisit, ComputePipelineDescriptor, ComputePipelineHandle,
+    Fact, ObjectHandle, OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
+    RenderPipelineHandle, RhiDevice, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
+    ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
+    SurfaceFrame, SurfaceFrameHandle, SurfaceHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor,
+    TextureViewHandle, VideoDecodeProfile,
 };
 
 use super::device::VulkanDevice;
@@ -76,10 +75,7 @@ impl RhiDevice for VulkanDevice {
         self.serialized(|| self.create_shader_impl(descriptor))
     }
 
-    fn create_bind_group_layout(
-        &self,
-        descriptor: &BindGroupLayoutDescriptor,
-    ) -> RhiResult<BindGroupLayoutHandle> {
+    fn create_bind_group_layout(&self, descriptor: &BindGroupLayoutDescriptor) -> RhiResult<BindGroupLayoutHandle> {
         self.serialized(|| self.create_bind_group_layout_impl(descriptor))
     }
 
@@ -87,17 +83,11 @@ impl RhiDevice for VulkanDevice {
         self.serialized(|| self.create_bind_group_impl(descriptor))
     }
 
-    fn create_render_pipeline(
-        &self,
-        descriptor: &RenderPipelineDescriptor,
-    ) -> RhiResult<RenderPipelineHandle> {
+    fn create_render_pipeline(&self, descriptor: &RenderPipelineDescriptor) -> RhiResult<RenderPipelineHandle> {
         self.create_render_pipeline_impl(descriptor)
     }
 
-    fn create_compute_pipeline(
-        &self,
-        descriptor: &ComputePipelineDescriptor,
-    ) -> RhiResult<ComputePipelineHandle> {
+    fn create_compute_pipeline(&self, descriptor: &ComputePipelineDescriptor) -> RhiResult<ComputePipelineHandle> {
         self.create_compute_pipeline_impl(descriptor)
     }
 
@@ -125,11 +115,7 @@ impl RhiDevice for VulkanDevice {
         self.poll_impl(mode)
     }
 
-    fn map_buffer<'a>(
-        &'a self,
-        request: BufferReadback,
-        visit: BufferVisit<'a>,
-    ) -> RhiFuture<'a, RhiResult<()>> {
+    fn map_buffer<'a>(&'a self, request: BufferReadback, visit: BufferVisit<'a>) -> RhiFuture<'a, RhiResult<()>> {
         self.map_buffer_impl(request, visit)
     }
 
@@ -156,11 +142,7 @@ impl RhiDevice for VulkanDevice {
         self.serialized(|| self.surface_capabilities_impl(surface))
     }
 
-    fn configure_surface(
-        &self,
-        surface: SurfaceHandle,
-        configuration: &SurfaceConfiguration,
-    ) -> RhiResult<()> {
+    fn configure_surface(&self, surface: SurfaceHandle, configuration: &SurfaceConfiguration) -> RhiResult<()> {
         self.serialized(|| self.configure_surface_impl(surface, configuration))
     }
 

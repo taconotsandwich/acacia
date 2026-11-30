@@ -98,8 +98,7 @@ impl MontageEditorSession {
         if document.source_bytes() == self.document.source_bytes() {
             return false;
         }
-        self.undo
-            .push(std::mem::replace(&mut self.document, document));
+        self.undo.push(std::mem::replace(&mut self.document, document));
         self.redo.clear();
         true
     }
@@ -108,8 +107,7 @@ impl MontageEditorSession {
         let Some(previous) = self.undo.pop() else {
             return false;
         };
-        self.redo
-            .push(std::mem::replace(&mut self.document, previous));
+        self.redo.push(std::mem::replace(&mut self.document, previous));
         true
     }
 
@@ -166,10 +164,7 @@ impl MontageEditorSession {
 
     /// Ask the playback for something at the current time. A request is part of
     /// a line of events: asking earlier than an old request replaces it.
-    pub fn request_preview(
-        &mut self,
-        action: MontagePreviewAction,
-    ) -> Result<(), MontageAuthoringError> {
+    pub fn request_preview(&mut self, action: MontagePreviewAction) -> Result<(), MontageAuthoringError> {
         self.require_player()?;
         let time = self.time;
         self.requests.retain(|request| request.time <= time);

@@ -37,20 +37,14 @@ fn sprite_integer_boundaries_decode_as_complete_settings() {
         .get_mut("grid")
         .and_then(ImporterSettingValue::as_table_mut)
         .expect("grid settings table");
-    grid.insert(
-        "cell_size".to_string(),
-        integers(&[i64::from(MAX_SPRITE_DIMENSION), 1]),
-    );
+    grid.insert("cell_size".to_string(), integers(&[i64::from(MAX_SPRITE_DIMENSION), 1]));
     grid.insert(
         "padding".to_string(),
         ImporterSettingValue::Integer(i64::from(MAX_SPRITE_DIMENSION)),
     );
     grid.insert(
         "offset".to_string(),
-        integers(&[
-            i64::from(MAX_SPRITE_DIMENSION),
-            i64::from(MAX_SPRITE_DIMENSION),
-        ]),
+        integers(&[i64::from(MAX_SPRITE_DIMENSION), i64::from(MAX_SPRITE_DIMENSION)]),
     );
     let polygon = sprite
         .get_mut("polygon")
@@ -81,9 +75,8 @@ fn sprite_integer_boundaries_decode_as_complete_settings() {
         ])]),
     );
 
-    let decoded =
-        decode_image_import_settings(&ImporterSettings::new(root).expect("boundary settings"))
-            .expect("decode boundary settings");
+    let decoded = decode_image_import_settings(&ImporterSettings::new(root).expect("boundary settings"))
+        .expect("decode boundary settings");
 
     assert_eq!(
         decoded.sprite.frames[0].rect,

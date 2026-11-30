@@ -60,11 +60,7 @@ fn manual_apps_own_independent_renderers_and_validate_buffers_before_advancing()
 fn a_failed_realtime_request_retains_the_manual_mixer_and_reports_its_failure() {
     let mut app = app();
     let before = app.world.resource::<AudioState>().render(3).unwrap();
-    let control = app
-        .world
-        .resource::<AudioState>()
-        .runtime_lifecycle()
-        .unwrap();
+    let control = app.world.resource::<AudioState>().runtime_lifecycle().unwrap();
     app.world
         .resource_mut::<AudioState>()
         .set_output_mode(AudioOutputMode::Realtime)
@@ -167,14 +163,9 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
             (clock.current_samples() >= start + 512).then_some(())
         });
 
-        crate::workloads::wait::wait_until(
-            "renderer did not hand back manual ownership",
-            None,
-            || {
-                (switch_audio_output_mode(&mut app.world, AudioOutputMode::Manual).unwrap())
-                    .then_some(())
-            },
-        );
+        crate::workloads::wait::wait_until("renderer did not hand back manual ownership", None, || {
+            (switch_audio_output_mode(&mut app.world, AudioOutputMode::Manual).unwrap()).then_some(())
+        });
         let manual_start = clock.current_samples();
         assert_eq!(
             app.world.resource::<AudioState>().output_mode(),
@@ -189,9 +180,7 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
             monitor.read().state,
             acacia_audio_voice::voice::monitor::PlaybackState::Playing
         );
-        assert!(
-            (monitor.played_seconds() - clock.current_samples() as f64 / 48_000.0).abs() < 1e-9
-        );
+        assert!((monitor.played_seconds() - clock.current_samples() as f64 / 48_000.0).abs() < 1e-9);
         assert_eq!(control.current_generation(), generation);
     }
     let stopped = clock.current_samples();

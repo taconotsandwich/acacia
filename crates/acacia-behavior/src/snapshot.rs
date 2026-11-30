@@ -35,13 +35,7 @@ pub struct ActiveDelayTimer {
 }
 
 impl ActiveDelayTimer {
-    pub fn new(
-        region: String,
-        from_state: String,
-        to_state: String,
-        elapsed: f32,
-        delay: f32,
-    ) -> Self {
+    pub fn new(region: String, from_state: String, to_state: String, elapsed: f32, delay: f32) -> Self {
         Self {
             region,
             from_state,
@@ -136,13 +130,7 @@ pub struct StateChange {
 }
 
 impl StateChange {
-    pub fn new(
-        region: String,
-        from_state: Option<String>,
-        to_state: String,
-        priority: i32,
-        forced: bool,
-    ) -> Self {
+    pub fn new(region: String, from_state: Option<String>, to_state: String, priority: i32, forced: bool) -> Self {
         Self {
             region,
             from_state,

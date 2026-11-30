@@ -7,21 +7,11 @@ use acacia_audio_voice::voice::time_stretch::TimeStretchOptionsInternal;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
 
 impl AudioState {
-    pub(super) fn prepare_transposition(
-        &self,
-        voice: VoiceId,
-    ) -> Result<Option<Box<PreparedTimeStretch>>, AudioError> {
+    pub(super) fn prepare_transposition(&self, voice: VoiceId) -> Result<Option<Box<PreparedTimeStretch>>, AudioError> {
         let tracked = self.tracked(voice)?;
         let (rate, channels) = require_format(tracked)?;
         (!tracked.time_stretch_prepared)
-            .then(|| {
-                PreparedTimeStretch::new(
-                    tracked.time_stretch,
-                    usize::from(channels),
-                    rate,
-                    &self.memory(),
-                )
-            })
+            .then(|| PreparedTimeStretch::new(tracked.time_stretch, usize::from(channels), rate, &self.memory()))
             .transpose()
     }
 
@@ -35,11 +25,7 @@ impl AudioState {
         )
     }
 
-    pub fn set_transpose_semitones(
-        &mut self,
-        voice: VoiceId,
-        transpose_semitones: f32,
-    ) -> Result<(), AudioError> {
+    pub fn set_transpose_semitones(&mut self, voice: VoiceId, transpose_semitones: f32) -> Result<(), AudioError> {
         self.set_time_stretch(
             voice,
             TimeStretchOptions {
@@ -68,11 +54,7 @@ impl AudioState {
     /// Update independent tempo and transposition. Processor storage is
     /// prepared on this thread when enabling processing. The quality window
     /// is fixed while processing is active; rate changes retain the analysis.
-    pub fn set_time_stretch(
-        &mut self,
-        voice_id: VoiceId,
-        options: TimeStretchOptions,
-    ) -> Result<(), AudioError> {
+    pub fn set_time_stretch(&mut self, voice_id: VoiceId, options: TimeStretchOptions) -> Result<(), AudioError> {
         options.validate()?;
         let tracked = self.tracked(voice_id)?;
         if tracked.time_stretch_prepared && options.quality != tracked.time_stretch.quality {
@@ -99,10 +81,7 @@ impl AudioState {
             options,
             prepared,
         })?;
-        let tracked = self
-            .tracked_voices
-            .get_mut(&voice_id)
-            .expect("validated voice");
+        let tracked = self.tracked_voices.get_mut(&voice_id).expect("validated voice");
         tracked.time_stretch = options;
         tracked.time_stretch_prepared = was_prepared;
         Ok(())

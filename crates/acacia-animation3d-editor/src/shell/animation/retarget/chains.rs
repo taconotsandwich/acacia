@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use crate::{
     presentation::retarget::bone_label,
     retarget_authoring::{
-        BonePath, RetargetChain, RetargetChainMapping, RetargetEditorSnapshot, RetargetGoal,
-        RetargetGoalSpace, RetargetMapEdit, RetargetTranslation,
+        BonePath, RetargetChain, RetargetChainMapping, RetargetEditorSnapshot, RetargetGoal, RetargetGoalSpace,
+        RetargetMapEdit, RetargetTranslation,
     },
 };
 use acacia_ui_script::UiCollectionRow;
@@ -36,10 +36,7 @@ pub(super) fn unset() -> RetargetChainMapping {
     }
 }
 
-pub(super) fn rows(
-    view: &RetargetEditorSnapshot,
-    drafts: &BTreeMap<String, (String, String)>,
-) -> Vec<UiCollectionRow> {
+pub(super) fn rows(view: &RetargetEditorSnapshot, drafts: &BTreeMap<String, (String, String)>) -> Vec<UiCollectionRow> {
     let source = view.source_skeleton.as_ref();
     let target = view.target_skeleton.as_ref();
     let rows = view.descriptor.chains.iter().enumerate();
@@ -135,8 +132,5 @@ pub(super) fn edit(
         }
         _ => return Err("Unknown retarget action.".into()),
     }
-    Ok(RetargetMapEdit::SetChain {
-        index,
-        mapping: chain,
-    })
+    Ok(RetargetMapEdit::SetChain { index, mapping: chain })
 }

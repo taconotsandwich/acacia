@@ -174,13 +174,9 @@ pub fn walk_files_pruned(
         // A visitor's Skip happens after read_dir. Filter before scheduling so
         // pruned and hidden subtrees are never opened in the first place.
         .filter_entry(move |entry| {
-            let hidden =
-                options.skip_hidden && entry.file_name().as_encoded_bytes().starts_with(b".");
+            let hidden = options.skip_hidden && entry.file_name().as_encoded_bytes().starts_with(b".");
             let pruned = entry.file_type().is_some_and(|kind| kind.is_dir())
-                && (options
-                    .skip_dirs
-                    .iter()
-                    .any(|name| entry.file_name() == *name)
+                && (options.skip_dirs.iter().any(|name| entry.file_name() == *name)
                     || entry.path().strip_prefix(&prune_root).is_ok_and(&prune));
             !(hidden || pruned)
         })
@@ -255,12 +251,8 @@ impl FileVisitor<'_> {
         }
 
         let path = if self.root == Path::new("-") {
-            self.root.join(
-                entry
-                    .path()
-                    .strip_prefix(self.walk_root)
-                    .expect("entry below root"),
-            )
+            self.root
+                .join(entry.path().strip_prefix(self.walk_root).expect("entry below root"))
         } else {
             entry.path().to_path_buf()
         };
@@ -288,9 +280,7 @@ impl Drop for FileVisitor<'_> {
             Some(error) => Err(error),
             None => Ok(std::mem::take(&mut self.files)),
         };
-        self.sender
-            .send(result)
-            .expect("receiver lives until the walk joins");
+        self.sender.send(result).expect("receiver lives until the walk joins");
     }
 }
 
@@ -353,13 +343,8 @@ pub fn find_executable(name: &str) -> Option<PathBuf> {
 /// Matching follows the same rules as [`find_executable`], over
 /// caller-supplied directories instead of `PATH`.
 #[must_use]
-pub fn find_executable_in<D: AsRef<Path>>(
-    name: &str,
-    dirs: impl IntoIterator<Item = D>,
-) -> Option<PathBuf> {
-    if name.chars().any(std::path::is_separator)
-        || Path::new(name).file_name() != Some(OsStr::new(name))
-    {
+pub fn find_executable_in<D: AsRef<Path>>(name: &str, dirs: impl IntoIterator<Item = D>) -> Option<PathBuf> {
+    if name.chars().any(std::path::is_separator) || Path::new(name).file_name() != Some(OsStr::new(name)) {
         return None;
     }
 

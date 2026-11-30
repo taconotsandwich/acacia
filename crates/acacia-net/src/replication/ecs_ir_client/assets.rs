@@ -30,8 +30,7 @@ impl AssetLoads {
         peer: ConnectionId,
         batch: &EcsIrSnapshotBatch,
     ) -> Result<Vec<LoadedInstance>, EcsIrClientApplyError> {
-        let mut groups =
-            BTreeMap::<NetworkEntityId, (AssetId, HashMap<Uuid, NetworkEntityId>)>::new();
+        let mut groups = BTreeMap::<NetworkEntityId, (AssetId, HashMap<Uuid, NetworkEntityId>)>::new();
         for node in batch.nodes() {
             if let Some(source) = node.source {
                 groups
@@ -59,17 +58,16 @@ impl AssetLoads {
                 .or_insert_with(|| server.load::<NodeAsset>(*asset));
             match handle.state() {
                 HandleState::Loaded => {
-                    let data = handle.get().ok_or_else(|| {
-                        EcsIrClientApplyError::NodeAsset("loaded asset has no data".into())
-                    })?;
+                    let data = handle
+                        .get()
+                        .ok_or_else(|| EcsIrClientApplyError::NodeAsset("loaded asset has no data".into()))?;
                     files.insert(*asset, data.0.clone());
                 }
                 HandleState::Failed => {
                     return Err(EcsIrClientApplyError::NodeAsset(
-                        handle.error().map_or_else(
-                            || "node asset load failed".into(),
-                            |error| error.to_string(),
-                        ),
+                        handle
+                            .error()
+                            .map_or_else(|| "node asset load failed".into(), |error| error.to_string()),
                     ));
                 }
                 _ => {
@@ -92,9 +90,7 @@ impl AssetLoads {
                 .expect("validated root")
                 .id;
             let source_ids: HashSet<_> = file.nodes.iter().map(|node| node.id).collect();
-            if network_ids.get(&source_root) != Some(&root)
-                || network_ids.keys().any(|id| !source_ids.contains(id))
-            {
+            if network_ids.get(&source_root) != Some(&root) || network_ids.keys().any(|id| !source_ids.contains(id)) {
                 return Err(EcsIrClientApplyError::NodeAsset(
                     "asset layout does not match the authoritative instance".into(),
                 ));
@@ -102,11 +98,7 @@ impl AssetLoads {
             // Late join and AOI reentry describe the surviving instance. Do not
             // recreate children the authority has already removed.
             if source_ids.len() != network_ids.len() {
-                let parents: HashMap<_, _> = file
-                    .nodes
-                    .iter()
-                    .map(|node| (node.id, node.parent))
-                    .collect();
+                let parents: HashMap<_, _> = file.nodes.iter().map(|node| (node.id, node.parent)).collect();
                 file.nodes.retain(|node| network_ids.contains_key(&node.id));
                 for node in &mut file.nodes {
                     while let Some(parent) = node.parent {
@@ -166,10 +158,7 @@ impl<'w> StagedNodes<'w> {
             .world
             .get_resource::<NetworkEntityMappings>()
             .ok_or(EcsIrClientApplyError::MissingMappings)?;
-        let count = instances
-            .iter()
-            .map(|instance| instance.network_ids.len())
-            .sum();
+        let count = instances.iter().map(|instance| instance.network_ids.len()).sum();
         mappings.check_capacity(peer, count)?;
         for instance in &instances {
             for id in instance.network_ids.values() {
@@ -187,16 +176,12 @@ impl<'w> StagedNodes<'w> {
                 let entity = staged.world.reserve_entity();
                 staged.reserved.push(entity);
                 targets.insert(node.id, entity);
-                staged
-                    .entities
-                    .insert(instance.network_ids[&node.id], entity);
+                staged.entities.insert(instance.network_ids[&node.id], entity);
             }
             let registry = staged
                 .world
                 .remove_resource::<NodeComponentRegistry>()
-                .ok_or_else(|| {
-                    EcsIrClientApplyError::NodeAsset("NodeComponentRegistry is unavailable".into())
-                })?;
+                .ok_or_else(|| EcsIrClientApplyError::NodeAsset("NodeComponentRegistry is unavailable".into()))?;
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 acacia_node::instantiate_node_file_with_sources(
                     staged.world,

@@ -85,12 +85,7 @@ fn reload_intent_collection_is_read_only_until_staging_is_committed() {
     let slot = ScriptSlot::new(GCHandle(11), entity_bits(entity), CallbackMask::NONE);
     acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, false);
     store
-        .insert(
-            entity,
-            script_type_id,
-            ManagedScriptEntry::new(slot, Vec::new()),
-            0,
-        )
+        .insert(entity, script_type_id, ManagedScriptEntry::new(slot, Vec::new()), 0)
         .unwrap();
     world.insert_resource(script_types);
     world.insert_resource(store);
@@ -133,11 +128,7 @@ fn reload_staging_rejects_live_unregistered_storage() {
         Err(error) => error,
     };
     assert!(error.contains("is not registered"));
-    assert!(
-        world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, script_type_id)
-    );
+    assert!(world.resource::<ManagedScriptStore>().contains(entity, script_type_id));
 }
 
 #[test]
@@ -157,12 +148,7 @@ fn reload_staging_preserves_multiple_scripts_on_one_entity() {
         );
         let slot = ScriptSlot::new(GCHandle(handle), entity_bits(entity), CallbackMask::NONE);
         store
-            .insert(
-                entity,
-                script_type_id,
-                ManagedScriptEntry::new(slot, Vec::new()),
-                0,
-            )
+            .insert(entity, script_type_id, ManagedScriptEntry::new(slot, Vec::new()), 0)
             .unwrap();
     }
     world.insert_resource(script_types);
@@ -303,8 +289,8 @@ fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
         },
     ];
 
-    let error = detach_managed_scripts_for_reload(&mut world, &intents)
-        .expect_err("stale reload intent must fail preflight");
+    let error =
+        detach_managed_scripts_for_reload(&mut world, &intents).expect_err("stale reload intent must fail preflight");
     assert!(error.contains("disappeared before detach"));
     assert_eq!(
         world
@@ -359,9 +345,7 @@ fn reload_detach_rejects_same_key_attachment_replacement_inside_dispatch_scope()
 
     assert!(error.contains("attachment identity changed"));
     let store = world.resource::<ManagedScriptStore>();
-    let replacement = store
-        .get(entity, script_type_id)
-        .expect("replacement script");
+    let replacement = store.get(entity, script_type_id).expect("replacement script");
     assert_eq!(replacement.slot().gc_handle, 22);
     assert_ne!(replacement.attachment_identity(), original_identity);
 }

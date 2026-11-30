@@ -4,9 +4,7 @@ use crate::graph_projection::list_element;
 use crate::session::GraphEditing;
 use acacia_core::AssetId;
 use acacia_editor::dock::controller::DockWindow;
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_graph::NodeId;
 use std::path::PathBuf;
 
@@ -109,11 +107,7 @@ impl GraphSurfaceState {
         } else {
             ""
         };
-        let result = (!kind.is_empty()).then(|| {
-            session
-                .graphs_mut()
-                .select_graph_element_by_id(kind, &hit.id, false)
-        });
+        let result = (!kind.is_empty()).then(|| session.graphs_mut().select_graph_element_by_id(kind, &hit.id, false));
         self.with_menus(window, |menu| {
             menu.context = session
                 .graphs()
@@ -138,10 +132,9 @@ impl GraphSurfaceState {
         let Some(capture) = capture.filter(|capture| capture.identity.matches(session)) else {
             return stale_menu();
         };
-        let selected =
-            session
-                .graphs_mut()
-                .select_graph_element_by_id(&capture.kind, &capture.id, false);
+        let selected = session
+            .graphs_mut()
+            .select_graph_element_by_id(&capture.kind, &capture.id, false);
         if selected.error_kind.is_some() {
             return selected;
         }
@@ -150,20 +143,12 @@ impl GraphSurfaceState {
             ContextAction::Duplicate => self.duplicate(session),
             ContextAction::Delete => session.graphs_mut().delete_selected_graph_elements().0,
             ContextAction::Disconnect if capture.kind == "node" => {
-                session
-                    .graphs_mut()
-                    .disconnect_graph_node_edges(&capture.id)
-                    .0
+                session.graphs_mut().disconnect_graph_node_edges(&capture.id).0
             }
             ContextAction::Disconnect if capture.kind == "port" => {
-                session
-                    .graphs_mut()
-                    .disconnect_graph_port_edges(&capture.id)
-                    .0
+                session.graphs_mut().disconnect_graph_port_edges(&capture.id).0
             }
-            ContextAction::MoveOut if capture.kind == "node" => {
-                session.graphs_mut().move_graph_node_out(&capture.id).0
-            }
+            ContextAction::MoveOut if capture.kind == "node" => session.graphs_mut().move_graph_node_out(&capture.id).0,
             _ => stale_menu(),
         }
     }
@@ -171,18 +156,12 @@ impl GraphSurfaceState {
     pub fn menu_view(&self, window: &DockWindow) -> GraphMenuView {
         self.with_menus(window, |menu| GraphMenuView {
             create_open: menu.create.is_some(),
-            create_anchor: menu
-                .create
-                .as_ref()
-                .map_or([0.0; 2], |capture| capture.anchor),
+            create_anchor: menu.create.as_ref().map_or([0.0; 2], |capture| capture.anchor),
             filter: menu.filter.clone(),
             highlight: menu.highlight,
             rows: self.ranked_create_options(&menu.filter),
             enum_open: menu.enumeration.is_some(),
-            enum_anchor: menu
-                .enumeration
-                .as_ref()
-                .map_or([0.0; 2], |capture| capture.anchor),
+            enum_anchor: menu.enumeration.as_ref().map_or([0.0; 2], |capture| capture.anchor),
             enum_highlight: menu.enum_highlight,
             enum_options: menu
                 .enumeration
@@ -228,11 +207,8 @@ impl GraphSurfaceState {
     }
     pub fn highlight_create(&self, window: &DockWindow, index: i32) {
         self.with_menus(window, |menu| {
-            menu.highlight = (index.max(0) as usize).min(
-                self.ranked_create_options(&menu.filter)
-                    .len()
-                    .saturating_sub(1),
-            );
+            menu.highlight =
+                (index.max(0) as usize).min(self.ranked_create_options(&menu.filter).len().saturating_sub(1));
         });
     }
     pub fn open_create(&self, session: &EditorSession, window: &DockWindow, point: [f32; 2]) {
@@ -289,17 +265,11 @@ impl GraphSurfaceState {
         self.with_menus(window, |menu| {
             menu.enum_highlight = 0;
             let options = if let Some((list, index, fields)) = list_element(property) {
-                session
-                    .graphs()
-                    .graph_list_element_options(owner, list, index, &fields)
+                session.graphs().graph_list_element_options(owner, list, index, &fields)
             } else if session.graphs().graph_has_edge(owner) {
-                session
-                    .graphs()
-                    .graph_edge_property_options(owner, property)
+                session.graphs().graph_edge_property_options(owner, property)
             } else {
-                session
-                    .graphs()
-                    .graph_node_property_options(owner, property)
+                session.graphs().graph_node_property_options(owner, property)
             };
             menu.enumeration = session
                 .graphs()
@@ -332,18 +302,11 @@ impl GraphSurfaceState {
         window: &DockWindow,
         value: Option<&str>,
     ) -> EditorCommandResult {
-        let (capture, highlight) = self.with_menus(window, |menu| {
-            (menu.enumeration.take(), menu.enum_highlight)
-        });
+        let (capture, highlight) = self.with_menus(window, |menu| (menu.enumeration.take(), menu.enum_highlight));
         let Some(capture) = capture.filter(|capture| capture.identity.matches(session)) else {
             return stale_menu();
         };
-        let Some(value) = value.or_else(|| {
-            capture
-                .options
-                .get(highlight)
-                .map(|option| option.value.as_str())
-        }) else {
+        let Some(value) = value.or_else(|| capture.options.get(highlight).map(|option| option.value.as_str())) else {
             return stale_menu();
         };
         if !capture.options.iter().any(|option| option.value == value) {

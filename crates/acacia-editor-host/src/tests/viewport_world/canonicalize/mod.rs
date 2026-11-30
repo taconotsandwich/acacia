@@ -38,11 +38,7 @@ fn canonicalize_drops_unknown_components_with_warning() {
     );
     let registry = NodeComponentRegistry::new();
 
-    let (out, warnings) = canonicalize_node_file(
-        &node_file(components, acacia_binary::Table::new()),
-        &registry,
-        false,
-    );
+    let (out, warnings) = canonicalize_node_file(&node_file(components, acacia_binary::Table::new()), &registry, false);
 
     assert!(
         out.nodes[0].components.is_empty(),
@@ -50,9 +46,7 @@ fn canonicalize_drops_unknown_components_with_warning() {
     );
     assert!(
         warnings.iter().any(|warning| {
-            warning.contains(
-                "Skipped component 'MissingComponent' on 'Actor': no runtime descriptor registered."
-            )
+            warning.contains("Skipped component 'MissingComponent' on 'Actor': no runtime descriptor registered.")
         }),
         "dropped components must explain why they were skipped"
     );

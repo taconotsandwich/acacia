@@ -12,18 +12,11 @@ const ARTIFACT_DIR_ENV: &str = "ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR";
 
 /// Convert the decoder's planes with the matrices and transfer parameters the
 /// shader receives, including the production sampler's linear filtering.
-pub(crate) fn cpu_reference(
-    frame: &VideoFrame,
-    (width, height): (u32, u32),
-    sample_transform: [f32; 6],
-) -> Vec<u8> {
+pub(crate) fn cpu_reference(frame: &VideoFrame, (width, height): (u32, u32), sample_transform: [f32; 6]) -> Vec<u8> {
     let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
     for row in 0..height {
         for column in 0..width {
-            let quad = [
-                (column as f32 + 0.5) / width as f32,
-                (row as f32 + 0.5) / height as f32,
-            ];
+            let quad = [(column as f32 + 0.5) / width as f32, (row as f32 + 0.5) / height as f32];
             let uv = [
                 sample_transform[0] * quad[0] + sample_transform[2] * quad[1] + sample_transform[4],
                 sample_transform[1] * quad[0] + sample_transform[3] * quad[1] + sample_transform[5],
@@ -50,19 +43,12 @@ fn sample_and_convert(frame: &VideoFrame, uv: [f32; 2]) -> [u8; 4] {
 
     let yuv = frame.color.yuv_conversion_matrix();
     let encoded = std::array::from_fn::<_, 3, _>(|row| {
-        (yuv[row] * samples[0]
-            + yuv[row + 4] * samples[1]
-            + yuv[row + 8] * samples[2]
-            + yuv[row + 12])
-            .clamp(0.0, 1.0)
+        (yuv[row] * samples[0] + yuv[row + 4] * samples[1] + yuv[row + 8] * samples[2] + yuv[row + 12]).clamp(0.0, 1.0)
     });
-    let source_linear =
-        encoded.map(|channel| transfer_to_linear(channel, frame.color.src_transfer_function()));
+    let source_linear = encoded.map(|channel| transfer_to_linear(channel, frame.color.src_transfer_function()));
     let gamut = frame.color.gamut_conversion_matrix();
     let output_linear = std::array::from_fn::<_, 3, _>(|row| {
-        (gamut[row] * source_linear[0]
-            + gamut[row + 3] * source_linear[1]
-            + gamut[row + 6] * source_linear[2])
+        (gamut[row] * source_linear[0] + gamut[row + 3] * source_linear[1] + gamut[row + 6] * source_linear[2])
             .clamp(0.0, 1.0)
     });
     let output = output_linear.map(linear_to_srgb).map(to_unorm8);
@@ -121,9 +107,7 @@ pub(crate) fn assert_pixels_match(
         per_channel[channel] = per_channel[channel].max(got.abs_diff(*want));
     }
     let maximum = per_channel.into_iter().max().unwrap_or_default();
-    eprintln!(
-        "video presentation measurement: case={case} format={format:?} max_rgba={per_channel:?}"
-    );
+    eprintln!("video presentation measurement: case={case} format={format:?} max_rgba={per_channel:?}");
     if maximum <= tolerance {
         return maximum;
     }
@@ -155,13 +139,8 @@ fn write_failure_image(
     let directory = std::env::var_os(ARTIFACT_DIR_ENV)
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_TARGET_TMPDIR")).join("video-presentation"));
-    fs::create_dir_all(&directory)
-        .map_err(|error| format!("create {}: {error}", directory.display()))?;
-    let path = directory.join(format!(
-        "{}-{}-actual.png",
-        slug(case),
-        slug(&format!("{format:?}"))
-    ));
+    fs::create_dir_all(&directory).map_err(|error| format!("create {}: {error}", directory.display()))?;
+    let path = directory.join(format!("{}-{}-actual.png", slug(case), slug(&format!("{format:?}"))));
     image::save_buffer(&path, pixels, width, height, image::ColorType::Rgba8)
         .map_err(|error| format!("write {}: {error}", path.display()))?;
     Ok(path)

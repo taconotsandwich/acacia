@@ -1,8 +1,7 @@
 use super::*;
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
-    AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, LoudnessAnalyzer,
-    LoudnessSnapshot,
+    AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, LoudnessAnalyzer, LoudnessSnapshot,
 };
 use acacia_audio_core::{AudioClip, BusId, Speaker, SpeakerLayout};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};

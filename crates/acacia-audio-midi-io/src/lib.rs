@@ -35,26 +35,20 @@ pub mod schedule;
 #[cfg(not(feature = "test-support"))]
 mod schedule;
 
-pub use file::{
-    MidiFileDispatch, MidiFilePlayback, MidiFilePlaybackInternal, MidiFilePlaybackStatus,
-};
+pub use file::{MidiFileDispatch, MidiFilePlayback, MidiFilePlaybackInternal, MidiFilePlaybackStatus};
 pub use input::{MidiInput, MidiInputEvent, MidiInputEventInfo, MidiInputOptions, MidiInputStatus};
 #[cfg(feature = "script-bridge")]
 pub use output::MidiOutputInternal;
 pub use output::{MidiOutput, MidiOutputStatus};
 #[cfg(feature = "script-bridge")]
 pub use schedule::MidiScheduleIdInternal;
-pub use schedule::{
-    MidiDispatch, MidiQueueStatus, MidiScheduleId, MidiScheduler, MidiSchedulerInternal,
-};
+pub use schedule::{MidiDispatch, MidiQueueStatus, MidiScheduleId, MidiScheduler, MidiSchedulerInternal};
 
 /// The audio runtime MIDI schedules against: its clock, memory budget and
 /// runtime generation.
 pub trait MidiHost: acacia_audio_clock::ports::ScheduleHost {
     fn memory(&self) -> acacia_audio_core::AudioMemory;
-    fn runtime_lifecycle(
-        &self,
-    ) -> Option<(acacia_audio_io::runtime_control::AudioRuntimeControl, u64)>;
+    fn runtime_lifecycle(&self) -> Option<(acacia_audio_io::runtime_control::AudioRuntimeControl, u64)>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,10 +102,7 @@ impl MidiDevices {
     }
 }
 fn invalid(reason: &'static str) -> acacia_audio_core::AudioError {
-    acacia_audio_core::AudioError::InvalidParameter {
-        name: "MIDI",
-        reason,
-    }
+    acacia_audio_core::AudioError::InvalidParameter { name: "MIDI", reason }
 }
 
 #[cfg(test)]

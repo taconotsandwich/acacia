@@ -1,10 +1,9 @@
 use std::collections::{BTreeMap, HashSet};
 
 use acacia_graph::{
-    CoalesceKey, EdgeId, GraphChangeHints, GraphCommand, GraphElementId, GraphFragment, GraphGroup,
-    GraphNode, GraphNote, GraphPort, GraphSourceDocument, GraphTransaction, GraphTransactionError,
-    GraphValue, GraphVariable, GroupId, NodeId, NoteId, PortCapacity, PortDirection, PortId,
-    VariableId, VariableScope, descriptor,
+    CoalesceKey, EdgeId, GraphChangeHints, GraphCommand, GraphElementId, GraphFragment, GraphGroup, GraphNode,
+    GraphNote, GraphPort, GraphSourceDocument, GraphTransaction, GraphTransactionError, GraphValue, GraphVariable,
+    GroupId, NodeId, NoteId, PortCapacity, PortDirection, PortId, VariableId, VariableScope, descriptor,
 };
 
 const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");
@@ -22,8 +21,7 @@ fn a_document_setting_is_set_and_removed_by_a_command() {
     let setting = descriptor("acacia.test.setting").unwrap().key;
     assert!(!graph.settings.contains_key(&setting));
     let set = |graph: &acacia_graph::GraphDocument, value| {
-        let mut transaction =
-            GraphTransaction::begin(graph, 7, "setting", CoalesceKey::none()).unwrap();
+        let mut transaction = GraphTransaction::begin(graph, 7, "setting", CoalesceKey::none()).unwrap();
         transaction
             .apply(GraphCommand::SetGraphSetting {
                 setting: setting.clone(),
@@ -44,8 +42,7 @@ fn invalid_command_batch_is_atomic() {
     let node = graph.nodes[0].id;
     let mut duplicate = graph.edges[0].clone();
     duplicate.id = EdgeId::new();
-    let mut transaction =
-        GraphTransaction::begin(&graph, 7, "invalid batch", CoalesceKey::none()).unwrap();
+    let mut transaction = GraphTransaction::begin(&graph, 7, "invalid batch", CoalesceKey::none()).unwrap();
 
     let result = transaction.apply_all([
         GraphCommand::MoveNodes {
@@ -53,10 +50,7 @@ fn invalid_command_batch_is_atomic() {
         },
         GraphCommand::Connect { edge: duplicate },
     ]);
-    assert!(matches!(
-        result,
-        Err(GraphTransactionError::InvalidCandidate(_))
-    ));
+    assert!(matches!(result, Err(GraphTransactionError::InvalidCandidate(_))));
     assert_eq!(transaction.preview_document(), &graph);
     assert!(transaction.commands().is_empty());
 }
@@ -68,8 +62,7 @@ fn replace_single_removes_old_edge_and_adds_new_edge_atomically() {
     let mut replacement = graph.edges[0].clone();
     replacement.id = EdgeId::new();
     let new_edge = replacement.id;
-    let mut transaction =
-        GraphTransaction::begin(&graph, 1, "replace", CoalesceKey::none()).unwrap();
+    let mut transaction = GraphTransaction::begin(&graph, 1, "replace", CoalesceKey::none()).unwrap();
     transaction
         .apply(GraphCommand::ReplaceConnection { edge: replacement })
         .unwrap();
@@ -77,18 +70,8 @@ fn replace_single_removes_old_edge_and_adds_new_edge_atomically() {
 
     assert_eq!(commit.after().edges.len(), 1);
     assert_eq!(commit.after().edges[0].id, new_edge);
-    assert!(
-        commit
-            .changes()
-            .removed
-            .contains(&GraphElementId::Edge(old_edge))
-    );
-    assert!(
-        commit
-            .changes()
-            .added
-            .contains(&GraphElementId::Edge(new_edge))
-    );
+    assert!(commit.changes().removed.contains(&GraphElementId::Edge(old_edge)));
+    assert!(commit.changes().added.contains(&GraphElementId::Edge(new_edge)));
     assert!(commit.changes().hints.contains(GraphChangeHints::TOPOLOGY));
 }
 
@@ -97,14 +80,9 @@ fn deleting_node_cascades_ports_edges_parent_and_group_membership() {
     let mut graph = graph();
     graph.nodes[1].parent = Some(graph.nodes[0].id);
     let deleted = graph.nodes[0].id;
-    let deleted_ports = graph.nodes[0]
-        .ports
-        .iter()
-        .map(|port| port.id)
-        .collect::<Vec<_>>();
+    let deleted_ports = graph.nodes[0].ports.iter().map(|port| port.id).collect::<Vec<_>>();
     let edge = graph.edges[0].id;
-    let mut transaction =
-        GraphTransaction::begin(&graph, 10, "delete source", CoalesceKey::none()).unwrap();
+    let mut transaction = GraphTransaction::begin(&graph, 10, "delete source", CoalesceKey::none()).unwrap();
     transaction
         .apply(GraphCommand::DeleteElements {
             elements: vec![GraphElementId::Node(deleted)],
@@ -113,11 +91,7 @@ fn deleting_node_cascades_ports_edges_parent_and_group_membership() {
     let commit = transaction.commit().unwrap();
 
     assert!(commit.after().node(deleted).is_none());
-    assert!(
-        deleted_ports
-            .iter()
-            .all(|port| commit.after().port(*port).is_none())
-    );
+    assert!(deleted_ports.iter().all(|port| commit.after().port(*port).is_none()));
     assert!(commit.after().edges.iter().all(|item| item.id != edge));
     assert_eq!(commit.after().nodes[0].parent, None);
     assert!(!commit.after().groups[0].members.contains(&deleted));
@@ -129,13 +103,8 @@ fn deleting_node_cascades_ports_edges_parent_and_group_membership() {
 fn preview_is_read_only_and_cancel_restores_original_revision() {
     let graph = graph();
     let node = graph.nodes[0].id;
-    let mut transaction = GraphTransaction::begin(
-        &graph,
-        42,
-        "drag",
-        CoalesceKey::named(format!("move:{node}")).unwrap(),
-    )
-    .unwrap();
+    let mut transaction =
+        GraphTransaction::begin(&graph, 42, "drag", CoalesceKey::named(format!("move:{node}")).unwrap()).unwrap();
     transaction
         .apply(GraphCommand::MoveNodes {
             positions: BTreeMap::from([(node, [500.0, 600.0])]),
@@ -143,10 +112,7 @@ fn preview_is_read_only_and_cancel_restores_original_revision() {
         .unwrap();
 
     let preview = transaction.preview();
-    assert_eq!(
-        preview.document().node(node).unwrap().position,
-        [500.0, 600.0]
-    );
+    assert_eq!(preview.document().node(node).unwrap().position, [500.0, 600.0]);
     assert_eq!(preview.changes().revision_before, 42);
     assert_eq!(preview.changes().revision_after, 42);
     assert!(preview.changes().hints.contains(GraphChangeHints::GEOMETRY));
@@ -161,8 +127,7 @@ fn preview_is_read_only_and_cancel_restores_original_revision() {
 fn commit_advances_revision_and_classifies_geometry_and_value_changes() {
     let graph = graph();
     let node = graph.nodes[0].id;
-    let mut transaction =
-        GraphTransaction::begin(&graph, 3, "move/value", CoalesceKey::none()).unwrap();
+    let mut transaction = GraphTransaction::begin(&graph, 3, "move/value", CoalesceKey::none()).unwrap();
     transaction
         .apply_all([
             GraphCommand::MoveNodes {
@@ -185,12 +150,7 @@ fn commit_advances_revision_and_classifies_geometry_and_value_changes() {
             .hints
             .contains(GraphChangeHints::GEOMETRY | GraphChangeHints::VALUE)
     );
-    assert!(
-        commit
-            .changes()
-            .hints
-            .contains(GraphChangeHints::DIAGNOSTICS)
-    );
+    assert!(commit.changes().hints.contains(GraphChangeHints::DIAGNOSTICS));
     assert!(!commit.changes().is_empty());
 }
 
@@ -233,8 +193,7 @@ fn variable_group_note_and_port_vocabulary_is_transactional() {
         extensions: Default::default(),
     };
 
-    let mut transaction =
-        GraphTransaction::begin(&graph, 0, "mixed authoring", CoalesceKey::none()).unwrap();
+    let mut transaction = GraphTransaction::begin(&graph, 0, "mixed authoring", CoalesceKey::none()).unwrap();
     transaction
         .apply_all([
             GraphCommand::CreateVariable {
@@ -248,9 +207,7 @@ fn variable_group_note_and_port_vocabulary_is_transactional() {
                 variable: variable.id,
                 value: Some(GraphValue::F64(0.75)),
             },
-            GraphCommand::CreateGroup {
-                group: group.clone(),
-            },
+            GraphCommand::CreateGroup { group: group.clone() },
             GraphCommand::MoveIntoGroup {
                 group: group.id,
                 nodes: vec![node],
@@ -299,20 +256,10 @@ fn variable_group_note_and_port_vocabulary_is_transactional() {
         .unwrap();
     assert_eq!(variable_after.name, "Amount");
     assert_eq!(variable_after.default_value, Some(GraphValue::F64(0.75)));
-    let group_after = commit
-        .after()
-        .groups
-        .iter()
-        .find(|item| item.id == group.id)
-        .unwrap();
+    let group_after = commit.after().groups.iter().find(|item| item.id == group.id).unwrap();
     assert_eq!(group_after.members, vec![node]);
     assert_eq!(group_after.bounds, [40.0, 50.0, 200.0, 140.0]);
-    let note_after = commit
-        .after()
-        .notes
-        .iter()
-        .find(|item| item.id == note.id)
-        .unwrap();
+    let note_after = commit.after().notes.iter().find(|item| item.id == note.id).unwrap();
     assert_eq!(note_after.title.as_deref(), Some("Intent"));
     assert_eq!(note_after.position, [9.0, 11.0]);
     assert_eq!(note_after.size, [120.0, 90.0]);
@@ -322,12 +269,7 @@ fn variable_group_note_and_port_vocabulary_is_transactional() {
     assert!(commit.changes().hints.contains(GraphChangeHints::TOPOLOGY));
     assert!(commit.changes().hints.contains(GraphChangeHints::GEOMETRY));
     assert!(commit.changes().hints.contains(GraphChangeHints::VALUE));
-    assert!(
-        commit
-            .changes()
-            .hints
-            .contains(GraphChangeHints::PRESENTATION)
-    );
+    assert!(commit.changes().hints.contains(GraphChangeHints::PRESENTATION));
 }
 
 #[test]
@@ -351,8 +293,7 @@ fn coalesce_key_requires_same_nonempty_key_and_contiguous_revisions() {
     let second = second.commit().unwrap();
     assert!(first.can_coalesce_with(&second));
 
-    let mut third =
-        GraphTransaction::begin(second.after(), 2, "move 3", CoalesceKey::none()).unwrap();
+    let mut third = GraphTransaction::begin(second.after(), 2, "move 3", CoalesceKey::none()).unwrap();
     third
         .apply(GraphCommand::MoveNodes {
             positions: BTreeMap::from([(node, [13.0, 23.0])]),
@@ -365,10 +306,7 @@ fn coalesce_key_requires_same_nonempty_key_and_contiguous_revisions() {
 fn no_op_transaction_does_not_advance_revision() {
     let graph = graph();
     let transaction = GraphTransaction::begin(&graph, 9, "noop", CoalesceKey::none()).unwrap();
-    assert!(matches!(
-        transaction.commit(),
-        Err(GraphTransactionError::NoChanges)
-    ));
+    assert!(matches!(transaction.commit(), Err(GraphTransactionError::NoChanges)));
 }
 
 #[test]
@@ -411,8 +349,7 @@ fn remaining_initial_commands_compose_and_undo_exactly() {
         extensions: Default::default(),
     };
     let edge = graph.edges[0].id;
-    let mut create =
-        GraphTransaction::begin(&graph, 0, "create extras", CoalesceKey::none()).unwrap();
+    let mut create = GraphTransaction::begin(&graph, 0, "create extras", CoalesceKey::none()).unwrap();
     create
         .apply_all([
             GraphCommand::CreateNode {
@@ -509,30 +446,11 @@ fn removing_connected_port_cascades_its_edge() {
     let node = graph.nodes[1].id;
     let port = graph.nodes[1].ports[0].id;
     let edge = graph.edges[0].id;
-    let mut transaction =
-        GraphTransaction::begin(&graph, 0, "remove input", CoalesceKey::none()).unwrap();
-    transaction
-        .apply(GraphCommand::RemovePort { node, port })
-        .unwrap();
+    let mut transaction = GraphTransaction::begin(&graph, 0, "remove input", CoalesceKey::none()).unwrap();
+    transaction.apply(GraphCommand::RemovePort { node, port }).unwrap();
     let commit = transaction.commit().unwrap();
     assert!(commit.after().port(port).is_none());
-    assert!(
-        commit
-            .after()
-            .edges
-            .iter()
-            .all(|candidate| candidate.id != edge)
-    );
-    assert!(
-        commit
-            .changes()
-            .removed
-            .contains(&GraphElementId::Port(port))
-    );
-    assert!(
-        commit
-            .changes()
-            .removed
-            .contains(&GraphElementId::Edge(edge))
-    );
+    assert!(commit.after().edges.iter().all(|candidate| candidate.id != edge));
+    assert!(commit.changes().removed.contains(&GraphElementId::Port(port)));
+    assert!(commit.changes().removed.contains(&GraphElementId::Edge(edge)));
 }

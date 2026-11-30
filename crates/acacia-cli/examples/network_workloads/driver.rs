@@ -71,8 +71,7 @@ fn run(destination: &Path) {
         eprintln!("ACACIA_BENCH_UNAVAILABLE:linux-network-isolation");
         std::process::exit(2);
     }
-    let output =
-        PathBuf::from(env::var_os("ACACIA_BENCH_OUTPUT").expect("run through just bench run"));
+    let output = PathBuf::from(env::var_os("ACACIA_BENCH_OUTPUT").expect("run through just bench run"));
     let logs = output.with_extension("network-logs");
     fs::create_dir_all(&logs).expect("create network benchmark logs");
     let mut report = serde_json::Map::new();
@@ -80,12 +79,8 @@ fn run(destination: &Path) {
     let mut latency_min = None;
     for name in PROFILES {
         let measured = run_profile_child(&products.root, name, &logs);
-        let minimum = measured["min_elapsed_ms"]
-            .as_u64()
-            .expect("profile minimum missing");
-        let maximum = measured["max_elapsed_ms"]
-            .as_u64()
-            .expect("profile maximum missing");
+        let minimum = measured["min_elapsed_ms"].as_u64().expect("profile minimum missing");
+        let maximum = measured["max_elapsed_ms"].as_u64().expect("profile maximum missing");
         if name == "baseline" {
             baseline_max = Some(maximum);
         }
@@ -96,8 +91,7 @@ fn run(destination: &Path) {
         record_measurement("nanoseconds", maximum as f64 * 1_000_000.0);
         report.insert(name.into(), measured);
     }
-    let signed_delta_ns =
-        (i128::from(latency_min.unwrap()) - i128::from(baseline_max.unwrap())) * 1_000_000;
+    let signed_delta_ns = (i128::from(latency_min.unwrap()) - i128::from(baseline_max.unwrap())) * 1_000_000;
     set_case("network.impairment.netem-delta");
     record_measurement("nanoseconds", signed_delta_ns.max(0) as f64);
     report.insert(
@@ -106,15 +100,8 @@ fn run(destination: &Path) {
     );
     let display = display::Display::start(&logs);
     for transport in [Transport::Quic, Transport::WebSocket] {
-        let outcomes = conformance::run_transport_scenario(
-            &display,
-            transport,
-            &products.client,
-            &products.server,
-            &logs,
-            16,
-            15,
-        );
+        let outcomes =
+            conformance::run_transport_scenario(&display, transport, &products.client, &products.server, &logs, 16, 15);
         let elapsed = outcomes
             .iter()
             .map(|result| {
@@ -126,10 +113,7 @@ fn run(destination: &Path) {
             .unwrap();
         set_case(&format!("network.soak.{}", transport.name()));
         record_measurement("nanoseconds", elapsed as f64 * 1_000_000.0);
-        report.insert(
-            format!("soak-{}", transport.name()),
-            serde_json::json!(outcomes),
-        );
+        report.insert(format!("soak-{}", transport.name()), serde_json::json!(outcomes));
     }
     fs::write(
         output.with_extension("network.json"),
@@ -162,11 +146,7 @@ fn run_profile_child(destination: &Path, name: &str, logs: &Path) -> Value {
     let status = child
         .wait_timeout(profile::lookup(name).child_timeout())
         .unwrap_or_else(|| panic!("profile {name} child timed out\n{}", child.logs()));
-    assert!(
-        status.success(),
-        "profile {name} failed: {status}\n{}",
-        child.logs()
-    );
+    assert!(status.success(), "profile {name} failed: {status}\n{}", child.logs());
     let stdout = fs::read_to_string(&child.stdout_path).expect("read profile child result");
     let result = stdout
         .lines()

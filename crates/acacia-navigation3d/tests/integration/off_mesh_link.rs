@@ -172,10 +172,7 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
 
     // After complete_off_mesh_link the link is cleared.
     {
-        let agent = app
-            .world
-            .get_component_mut::<NavMeshAgent3D>(entity)
-            .unwrap();
+        let agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
         agent.complete_off_mesh_link();
     }
     let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
@@ -237,29 +234,18 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     }
     assert!(paused, "agent should pause at the off-mesh link start");
     assert!(
-        collected_events
-            .iter()
-            .any(|e| e.entity == entity && e.tag == "jump"),
+        collected_events.iter().any(|e| e.entity == entity && e.tag == "jump"),
         "expected at least one OffMeshLinkTraversal for entity {entity:?}; got {} events",
         collected_events.len()
     );
 
     // While on the link, the agent should not move horizontally.
-    let pos_before = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let pos_before = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
     for _ in 0..10 {
         tick(&mut app);
     }
-    let pos_after = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
-    let drift_xz =
-        ((pos_before.x - pos_after.x).powi(2) + (pos_before.z - pos_after.z).powi(2)).sqrt();
+    let pos_after = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let drift_xz = ((pos_before.x - pos_after.x).powi(2) + (pos_before.z - pos_after.z).powi(2)).sqrt();
     assert!(
         drift_xz < 0.05,
         "agent should be stationary while on the off-mesh link; drift = {drift_xz}"
@@ -268,17 +254,11 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     // Teleport the agent to the link end and complete the traversal --
     // mirrors what gameplay code would do.
     {
-        let local = app
-            .world
-            .get_component_mut::<LocalTransform3D>(entity)
-            .unwrap();
+        let local = app.world.get_component_mut::<LocalTransform3D>(entity).unwrap();
         local.position = Vec3::new(12.0, 0.0, 10.0);
     }
     {
-        let agent = app
-            .world
-            .get_component_mut::<NavMeshAgent3D>(entity)
-            .unwrap();
+        let agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
         agent.complete_off_mesh_link();
     }
     app.world.propagate_transforms_3d();
@@ -288,11 +268,7 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     for _ in 0..120 {
         tick(&mut app);
     }
-    let pos = app
-        .world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let pos = app.world.get_component::<LocalTransform3D>(entity).unwrap().position;
     assert!(
         pos.x > 13.0,
         "after completing the off-mesh link the agent should resume motion toward x=15; pos = {pos:?}"

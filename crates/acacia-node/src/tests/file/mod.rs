@@ -15,8 +15,7 @@ fn toml_reference_table_round_trips_null_sharing_and_cycle_payloads() {
     first.extend_from_slice(&2u64.to_le_bytes());
     first.extend_from_slice(&0u64.to_le_bytes());
     refs.insert(1, entry(u64::MAX, first)).unwrap();
-    refs.insert(2, entry(7, 1u64.to_le_bytes().to_vec()))
-        .unwrap();
+    refs.insert(2, entry(7, 1u64.to_le_bytes().to_vec())).unwrap();
 
     let encoded = toml::to_string(&refs).unwrap();
     let decoded: SerializedReferenceTable = toml::from_str(&encoded).unwrap();
@@ -72,18 +71,14 @@ fn node_text_accepts_current_format_and_omits_empty_refs() {
     let mut unsupported = file;
     unsupported.header.format_version = u32::MAX;
     assert!(toml::to_string(&unsupported).is_err());
-    let unsupported_text = encoded.replace(
-        "format_version = 1",
-        &format!("format_version = {}", u32::MAX),
-    );
+    let unsupported_text = encoded.replace("format_version = 1", &format!("format_version = {}", u32::MAX));
     assert!(toml::from_str::<NodeFile>(&unsupported_text).is_err());
 }
 
 #[test]
 fn node_text_round_trips_an_optional_reference_table() {
     let mut refs = SerializedReferenceTable::new();
-    refs.insert(1, entry(9, 0u64.to_le_bytes().to_vec()))
-        .unwrap();
+    refs.insert(1, entry(9, 0u64.to_le_bytes().to_vec())).unwrap();
     let file = NodeFile {
         header: NodeHeader {
             id: Uuid::from_u128(1),
@@ -124,9 +119,7 @@ fn component_payload_requires_the_fields_envelope() {
 #[test]
 fn a_general_node_is_the_smallest_authored_node() {
     let id = Uuid::from_u128(7);
-    let authored: NodeData = toml::from_str(&format!(
-        "id = \"{id}\"\nname = \"Root\"\ndimension = \"general\"\n"
-    ))
-    .unwrap();
+    let authored: NodeData =
+        toml::from_str(&format!("id = \"{id}\"\nname = \"Root\"\ndimension = \"general\"\n")).unwrap();
     assert_eq!(NodeData::general(id, "Root"), authored);
 }

@@ -46,10 +46,7 @@ fn startup_registers_its_project_only_in_the_recents_it_is_given() {
     let state = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(state.path());
     let project = tempfile::tempdir().unwrap();
-    write_render_project(
-        project.path(),
-        "\"acacia-rendering2d\", \"acacia-rendering3d\"",
-    );
+    write_render_project(project.path(), "\"acacia-rendering2d\", \"acacia-rendering3d\"");
     let root = project.path().canonicalize().unwrap();
 
     let without = prepare_editor(project.path(), true, None).unwrap();
@@ -110,15 +107,11 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
             .console_entries
             .iter()
             .any(|entry| {
-                entry
-                    .message
-                    .contains("Project editor extensions are unavailable")
-                    && entry.message.contains("Rebuild")
+                entry.message.contains("Project editor extensions are unavailable") && entry.message.contains("Rebuild")
             })
     );
     services.shutdown_with_host();
-    let services =
-        services_for_session(prepare_editor(project.path(), true, None).unwrap().session);
+    let services = services_for_session(prepare_editor(project.path(), true, None).unwrap().session);
     assert!(services.initialize_extensions(true).is_err());
 }
 
@@ -158,10 +151,7 @@ fn the_scene_view_first_opens_in_the_mode_the_project_renders() {
     );
 
     let project_3d = tempfile::tempdir().unwrap();
-    write_render_project(
-        project_3d.path(),
-        "\"acacia-rendering2d\", \"acacia-rendering3d\"",
-    );
+    write_render_project(project_3d.path(), "\"acacia-rendering2d\", \"acacia-rendering3d\"");
     let (_, renderers) = open_render_project(project_3d.path(), &paths);
     assert_eq!(
         renderers.viewport.view_mode(),
@@ -182,10 +172,7 @@ fn the_chosen_scene_view_mode_is_restored_when_the_project_reopens() {
     let state = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(state.path());
     let project = tempfile::tempdir().unwrap();
-    write_render_project(
-        project.path(),
-        "\"acacia-rendering2d\", \"acacia-rendering3d\"",
-    );
+    write_render_project(project.path(), "\"acacia-rendering2d\", \"acacia-rendering3d\"");
     let root = project.path().canonicalize().unwrap();
 
     let (session, renderers) = open_render_project(project.path(), &paths);
@@ -213,10 +200,7 @@ fn the_chosen_scene_view_mode_is_restored_when_the_project_reopens() {
         saved.display()
     );
     assert!(saved.starts_with(paths.project_state_dir(&root)));
-    assert!(
-        !saved.starts_with(&root),
-        "the choice stays out of the project"
-    );
+    assert!(!saved.starts_with(&root), "the choice stays out of the project");
     assert!(
         !paths.editor_recents_file().exists(),
         "the choice never goes to the recents file"
@@ -230,10 +214,7 @@ fn the_chosen_scene_view_mode_is_restored_when_the_project_reopens() {
     );
 
     let other = tempfile::tempdir().unwrap();
-    write_render_project(
-        other.path(),
-        "\"acacia-rendering2d\", \"acacia-rendering3d\"",
-    );
+    write_render_project(other.path(), "\"acacia-rendering2d\", \"acacia-rendering3d\"");
     let (_, other) = open_render_project(other.path(), &paths);
     assert_eq!(
         other.viewport.view_mode(),
@@ -257,10 +238,7 @@ fn a_scene_view_file_of_another_version_is_refused() {
             format!("schema = {}\nmode = \"3d\"\n", i64::MAX),
             format!("unsupported version {}; expected 1", i64::MAX),
         ),
-        (
-            "mode = \"3d\"\n".to_string(),
-            "version is missing".to_string(),
-        ),
+        ("mode = \"3d\"\n".to_string(), "version is missing".to_string()),
     ] {
         std::fs::write(&saved, text).unwrap();
         let error = crate::scene_view_mode::load(&paths, &root).unwrap_err();

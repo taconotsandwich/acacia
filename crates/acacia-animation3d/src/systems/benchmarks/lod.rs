@@ -48,13 +48,7 @@ pub(in crate::systems) fn workload(bones: u16) -> (Skeleton, AnimationGraph, Ass
     let mut skeleton = Skeleton::new(
         (0..bones).map(|bone| format!("bone_{bone}")).collect(),
         (0..bones)
-            .map(|bone| {
-                if bone == 0 {
-                    -1
-                } else {
-                    ((bone - 1) / 4) as i16
-                }
-            })
+            .map(|bone| if bone == 0 { -1 } else { ((bone - 1) / 4) as i16 })
             .collect(),
         vec![BoneTransform::IDENTITY; bones as usize],
         vec![Mat4::IDENTITY; bones as usize],
@@ -123,16 +117,10 @@ pub(in crate::systems) fn workload(bones: u16) -> (Skeleton, AnimationGraph, Ass
     (skeleton, graph, server)
 }
 
-fn characters(
-    skeleton: &Skeleton,
-    graph: &AnimationGraph,
-    count: usize,
-    lod: u8,
-) -> Vec<Character> {
+fn characters(skeleton: &Skeleton, graph: &AnimationGraph, count: usize, lod: u8) -> Vec<Character> {
     (0..count)
         .map(|index| {
-            let mut animator =
-                Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+            let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
             animator.lod_level = lod;
             animator.speed = 0.5 + index as f32 / count as f32;
             animator.parameters.floats[0] = index as f32 / count as f32;
@@ -140,9 +128,7 @@ fn characters(
                 animator,
                 scratch: AnimationEntityEvaluationScratch::default(),
                 pose: PoseOutput::new(skeleton.bone_count),
-                skinning: SkinningData {
-                    matrices: Vec::new(),
-                },
+                skinning: SkinningData { matrices: Vec::new() },
             }
         })
         .collect()
@@ -163,13 +149,7 @@ fn frame(
                 entity: None,
                 ragdoll: None,
             };
-            bindings.bind(
-                source,
-                skeleton,
-                graph,
-                &mut character.animator,
-                &mut character.scratch,
-            );
+            bindings.bind(source, skeleton, graph, &mut character.animator, &mut character.scratch);
         }
         evaluate_single_entity_with_runtime(
             skeleton,

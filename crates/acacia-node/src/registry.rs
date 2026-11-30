@@ -7,8 +7,8 @@ use acacia_core::__private::collections::HashMap;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use acacia_api_desc::{ComponentCategory, ComponentClassification};
 use acacia_api_desc::{
-    ComponentDescriptor, ComponentDimension, DescriptorId, DescriptorKey, DescriptorRef,
-    FieldDescriptor, FieldId, FieldType,
+    ComponentDescriptor, ComponentDimension, DescriptorId, DescriptorKey, DescriptorRef, FieldDescriptor, FieldId,
+    FieldType,
 };
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{Resource, World};
@@ -18,15 +18,12 @@ use serde::de::DeserializeOwned;
 
 use crate::error::NodeError;
 
-pub type DeserializeFn =
-    Arc<dyn Fn(&mut World, Entity, &acacia_binary::Value) -> Result<(), NodeError> + Send + Sync>;
+pub type DeserializeFn = Arc<dyn Fn(&mut World, Entity, &acacia_binary::Value) -> Result<(), NodeError> + Send + Sync>;
 
-pub type AssetDependencyFn =
-    Arc<dyn Fn(&acacia_binary::Value) -> Result<Vec<AssetId>, NodeError> + Send + Sync>;
+pub type AssetDependencyFn = Arc<dyn Fn(&acacia_binary::Value) -> Result<Vec<AssetId>, NodeError> + Send + Sync>;
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub type SerializeFn =
-    Arc<dyn Fn(&World, Entity) -> Result<Option<acacia_binary::Value>, NodeError> + Send + Sync>;
+pub type SerializeFn = Arc<dyn Fn(&World, Entity) -> Result<Option<acacia_binary::Value>, NodeError> + Send + Sync>;
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub type DefaultFn = Arc<dyn Fn() -> Result<acacia_binary::Value, NodeError> + Send + Sync>;
@@ -87,15 +84,8 @@ impl NodeComponentDescriptor {
         deserialize_fn: DeserializeFn,
         requires: Vec<&'static str>,
     ) -> Self {
-        let component_descriptor =
-            component_descriptor(descriptor.key.clone(), name, ComponentDimension::Any);
-        Self::with_component_descriptor(
-            name,
-            component_descriptor,
-            type_id,
-            deserialize_fn,
-            requires,
-        )
+        let component_descriptor = component_descriptor(descriptor.key.clone(), name, ComponentDimension::Any);
+        Self::with_component_descriptor(name, component_descriptor, type_id, deserialize_fn, requires)
     }
 
     pub fn with_component_descriptor(
@@ -121,11 +111,7 @@ impl NodeComponentDescriptor {
     }
 
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-    pub fn with_authoring(
-        mut self,
-        serialize_fn: SerializeFn,
-        default_fn: Option<DefaultFn>,
-    ) -> Self {
+    pub fn with_authoring(mut self, serialize_fn: SerializeFn, default_fn: Option<DefaultFn>) -> Self {
         self.serialize_fn = Some(serialize_fn);
         self.default_fn = default_fn;
         self
@@ -227,9 +213,7 @@ impl NodeComponentRegistry {
         self.register_custom(serde_default_descriptor::<T>(name, component));
     }
 
-    pub fn register_with_default_component_descriptor<
-        T: 'static + NodeRegistrationComponent + Default,
-    >(
+    pub fn register_with_default_component_descriptor<T: 'static + NodeRegistrationComponent + Default>(
         &mut self,
         name: &'static str,
         component_descriptor: ComponentDescriptor,
@@ -252,8 +236,7 @@ impl NodeComponentRegistry {
             }
             self.groups_by_id.insert(group.id, group.key.clone());
         }
-        self.by_descriptor_id
-            .insert(descriptor.descriptor.id, descriptor.name);
+        self.by_descriptor_id.insert(descriptor.descriptor.id, descriptor.name);
         self.by_descriptor_key
             .insert(descriptor.descriptor.key.clone(), descriptor.name);
         self.by_type_id.insert(descriptor.type_id, descriptor.name);
@@ -269,22 +252,14 @@ impl NodeComponentRegistry {
     }
 
     pub fn get_by_descriptor_id(&self, id: DescriptorId) -> Option<&NodeComponentDescriptor> {
-        self.by_descriptor_id
-            .get(&id)
-            .and_then(|name| self.get_by_name(name))
+        self.by_descriptor_id.get(&id).and_then(|name| self.get_by_name(name))
     }
 
     pub fn get_by_descriptor_key(&self, key: &DescriptorKey) -> Option<&NodeComponentDescriptor> {
-        self.by_descriptor_key
-            .get(key)
-            .and_then(|name| self.get_by_name(name))
+        self.by_descriptor_key.get(key).and_then(|name| self.get_by_name(name))
     }
 
-    pub fn get_field_by_ids(
-        &self,
-        component_id: DescriptorId,
-        field_id: FieldId,
-    ) -> Option<NodeFieldDescriptor<'_>> {
+    pub fn get_field_by_ids(&self, component_id: DescriptorId, field_id: FieldId) -> Option<NodeFieldDescriptor<'_>> {
         let component = self.get_by_descriptor_id(component_id)?;
         let field_path = find_field_path_by_id(
             &component.component_descriptor.key,
@@ -312,10 +287,7 @@ impl NodeComponentRegistry {
     /// The components that stand in for the group `group`, by name and sorted;
     /// empty when no registered component is a member of `group`.
     pub fn group_members(&self, group: &DescriptorKey) -> &[&'static str] {
-        self.group_members
-            .get(group)
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+        self.group_members.get(group).map(Vec::as_slice).unwrap_or(&[])
     }
 
     /// The group whose key derives `id`, when `id` names a group rather than a
@@ -327,15 +299,8 @@ impl NodeComponentRegistry {
     /// Whether `entity` has the component `key` names or, when `key` names a
     /// group, any member of it. A group never needs a component of its own:
     /// any member satisfies it.
-    pub fn has_component_or_member(
-        &self,
-        world: &World,
-        entity: Entity,
-        key: &DescriptorKey,
-    ) -> bool {
-        let has = |descriptor: &NodeComponentDescriptor| {
-            world.has_component_by_id(entity, descriptor.type_id)
-        };
+    pub fn has_component_or_member(&self, world: &World, entity: Entity, key: &DescriptorKey) -> bool {
+        let has = |descriptor: &NodeComponentDescriptor| world.has_component_by_id(entity, descriptor.type_id);
         match self.get_by_descriptor_key(key) {
             Some(descriptor) => has(descriptor),
             None => self
@@ -374,9 +339,7 @@ impl NodeComponentRegistry {
     }
 
     pub fn descriptors(&self) -> impl Iterator<Item = &NodeComponentDescriptor> {
-        self.declaration_order
-            .iter()
-            .map(|name| &self.by_name[name])
+        self.declaration_order.iter().map(|name| &self.by_name[name])
     }
 }
 
@@ -405,11 +368,7 @@ pub fn has_component_by_key(world: &World, entity: Entity, key: &str) -> bool {
 /// node file carries when it lists the component without fields. Returns the
 /// component's name. A group is refused, because nothing says which of its
 /// members to add.
-pub fn add_default_component(
-    world: &mut World,
-    entity: Entity,
-    key: &str,
-) -> Result<&'static str, NodeError> {
+pub fn add_default_component(world: &mut World, entity: Entity, key: &str) -> Result<&'static str, NodeError> {
     let (name, deserialize) = {
         let unknown = || NodeError::UnknownComponent(key.to_string());
         let key = DescriptorKey::new(key).map_err(|_| unknown())?;
@@ -421,19 +380,11 @@ pub fn add_default_component(
             None => return Err(registry.group_error(&key).unwrap_or_else(unknown)),
         }
     };
-    deserialize(
-        world,
-        entity,
-        &acacia_binary::Value::Table(acacia_binary::Table::new()),
-    )?;
+    deserialize(world, entity, &acacia_binary::Value::Table(acacia_binary::Table::new()))?;
     Ok(name)
 }
 
-fn component_descriptor(
-    key: DescriptorKey,
-    name: &'static str,
-    dimension: ComponentDimension,
-) -> ComponentDescriptor {
+fn component_descriptor(key: DescriptorKey, name: &'static str, dimension: ComponentDimension) -> ComponentDescriptor {
     let descriptor = ComponentDescriptor::new(key, name, dimension);
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     let descriptor = descriptor.with_authoring(
@@ -446,12 +397,11 @@ fn component_descriptor(
 
 fn deserialize_for<T: DeserializeOwned + Send + Sync + 'static>() -> DeserializeFn {
     Arc::new(|world, entity, value| {
-        let component: T = acacia_binary::from_value(value.clone()).map_err(|error| {
-            NodeError::ComponentDeserialize {
+        let component: T =
+            acacia_binary::from_value(value.clone()).map_err(|error| NodeError::ComponentDeserialize {
                 component: core::any::type_name::<T>().to_string(),
                 message: error.to_string(),
-            }
-        })?;
+            })?;
         world.add_component(entity, component);
         Ok(())
     })
@@ -521,9 +471,7 @@ fn serde_default_descriptor<T: 'static + NodeRegistrationComponent + Default>(
 
 mod default_keys;
 
-pub use default_keys::{
-    default_descriptor_key_for_component, default_descriptor_ref_for_component,
-};
+pub use default_keys::{default_descriptor_key_for_component, default_descriptor_ref_for_component};
 
 fn find_field_path_by_id(
     component_key: &DescriptorKey,
@@ -546,10 +494,7 @@ fn find_field_path_by_id(
     None
 }
 
-fn get_field_descriptor<'a>(
-    fields: &'a [FieldDescriptor],
-    path: &[String],
-) -> Option<&'a FieldDescriptor> {
+fn get_field_descriptor<'a>(fields: &'a [FieldDescriptor], path: &[String]) -> Option<&'a FieldDescriptor> {
     let (first, rest) = path.split_first()?;
     let field = fields.iter().find(|field| &field.name == first)?;
     if rest.is_empty() {

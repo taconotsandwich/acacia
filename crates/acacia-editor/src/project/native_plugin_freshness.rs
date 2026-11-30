@@ -205,8 +205,7 @@ fn is_plugin_source(path: &Path) -> bool {
             .extension()
             .and_then(|extension| extension.to_str())
             .is_some_and(|extension| {
-                PLUGIN_SOURCE_EXTENSIONS.contains(&extension)
-                    || NATIVE_SOURCE_EXTENSIONS.contains(&extension)
+                PLUGIN_SOURCE_EXTENSIONS.contains(&extension) || NATIVE_SOURCE_EXTENSIONS.contains(&extension)
             })
 }
 

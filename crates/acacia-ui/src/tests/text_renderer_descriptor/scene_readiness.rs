@@ -1,8 +1,6 @@
 use acacia_app::App;
 use acacia_core::{Asset, AssetId};
-use acacia_loader::{
-    AssetLoaderPlugin, AssetServer, DevelopmentCatalog, HandleState, MemoryProvider,
-};
+use acacia_loader::{AssetLoaderPlugin, AssetServer, DevelopmentCatalog, HandleState, MemoryProvider};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_ui_text::Font;
 
@@ -51,10 +49,8 @@ Text = "Ready"
         AssetId::new()
     ))
     .unwrap();
-    let (scene, issues) = acacia_node::canonicalize_node_components(
-        &scene,
-        &app.world.resource::<NodeComponentRegistry>(),
-    );
+    let (scene, issues) =
+        acacia_node::canonicalize_node_components(&scene, &app.world.resource::<NodeComponentRegistry>());
     assert!(issues.is_empty(), "{issues:?}");
     acacia_node::load_node_file_into_world(&mut app.world, &scene).unwrap();
     let server = app.world.resource::<AssetServer>();

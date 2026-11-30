@@ -63,8 +63,7 @@ pub(super) fn apply(services: &EditorServices, owner: &DockWindow, action: DockA
             false
         }
         DockAction::FinishPanelDrag(position) => {
-            dock.finish_panel_drag(owner, position)
-                != acacia_editor::dock::controller::PanelDrop::None
+            dock.finish_panel_drag(owner, position) != acacia_editor::dock::controller::PanelDrop::None
         }
         DockAction::CancelPanelDrag => {
             dock.cancel_panel_drag(owner);

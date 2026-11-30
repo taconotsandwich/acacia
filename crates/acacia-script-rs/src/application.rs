@@ -71,9 +71,7 @@ pub fn run_native_application_signal(
     debug_assert!(
         matches!(
             cb,
-            Callback::OnApplicationQuit
-                | Callback::OnApplicationFocusGained
-                | Callback::OnApplicationFocusLost
+            Callback::OnApplicationQuit | Callback::OnApplicationFocusGained | Callback::OnApplicationFocusLost
         ),
         "run_native_application_signal is only for application-level callbacks"
     );
@@ -128,15 +126,8 @@ struct SignalTypePlan<'a> {
 /// Build the plan for `cb`: every registered type implementing it that has a
 /// column, sorted by `(execution_order, script type id)` like the stage runners,
 /// each with its effective and started instances in ascending entity order.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the script lifecycle owns script enable state"
-)]
-fn collect_signal_plan<'a>(
-    world: &World,
-    registry: &'a NativeScriptRegistry,
-    cb: Callback,
-) -> Vec<SignalTypePlan<'a>> {
+#[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
+fn collect_signal_plan<'a>(world: &World, registry: &'a NativeScriptRegistry, cb: Callback) -> Vec<SignalTypePlan<'a>> {
     let mut types: Vec<(&ScriptTypeEntry, CallbackThunk, ComponentTypeId)> = registry
         .iter()
         .filter_map(|e| Some((e, e.callback(cb)?, e.component_type_id()?)))

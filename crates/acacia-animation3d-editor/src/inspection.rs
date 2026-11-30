@@ -9,13 +9,10 @@ use acacia_editor_play::GraphRevision;
 use acacia_editor_play::InspectionRecord;
 use acacia_editor_runtime::inspection::{InspectionProvider, history_record, identity};
 
-const LINKED_ANIMATORS: fn() -> Box<dyn InspectionProvider> =
-    || Box::new(AnimatorInspectionProvider);
+const LINKED_ANIMATORS: fn() -> Box<dyn InspectionProvider> = || Box::new(AnimatorInspectionProvider);
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
-    registry.add(acacia_editor_runtime::InspectionProviderFactory(
-        LINKED_ANIMATORS,
-    ));
+    registry.add(acacia_editor_runtime::InspectionProviderFactory(LINKED_ANIMATORS));
 }
 
 struct AnimatorInspectionProvider;

@@ -14,10 +14,7 @@ impl DockState {
     pub fn selected_beside(&self, panel: &str) -> Option<String> {
         let (path, _) = self.tree.find_panel(panel)?;
         match self.tree.node_at(&path)? {
-            DockNode::Leaf { tabs, selected } => tabs
-                .get(*selected)
-                .filter(|tab| tab.as_str() != panel)
-                .cloned(),
+            DockNode::Leaf { tabs, selected } => tabs.get(*selected).filter(|tab| tab.as_str() != panel).cloned(),
             DockNode::Split { .. } => None,
         }
     }
@@ -25,8 +22,7 @@ impl DockState {
     /// Select `panel` in place of `shown`, only while `shown` is the selected
     /// tab of the leaf that holds them both.
     pub fn select_panel_in_place_of(&mut self, panel: &str, shown: &str) -> bool {
-        let (Some((path, index)), Some((shown_path, _))) =
-            (self.tree.find_panel(panel), self.tree.find_panel(shown))
+        let (Some((path, index)), Some((shown_path, _))) = (self.tree.find_panel(panel), self.tree.find_panel(shown))
         else {
             return false;
         };
@@ -99,8 +95,7 @@ impl DockState {
                 Some(DockNode::Leaf { tabs, .. }) if tabs.len() > 1
             );
             if leaf_survives {
-                self.floating_origin
-                    .insert(panel.to_string(), (path, tab_index));
+                self.floating_origin.insert(panel.to_string(), (path, tab_index));
             }
         }
         self.tree.detach_panel(panel);
@@ -137,9 +132,7 @@ impl DockState {
         let restored = self
             .floating_origin
             .remove(panel)
-            .is_some_and(|(path, tab_index)| {
-                self.tree.move_panel_to_index(panel, &path, tab_index)
-            });
+            .is_some_and(|(path, tab_index)| self.tree.move_panel_to_index(panel, &path, tab_index));
         if !restored {
             self.open_panel(panel);
         }
@@ -188,12 +181,7 @@ impl DockState {
         }
     }
 
-    pub(super) fn can_drop_panel_on_leaf(
-        &self,
-        panel: &str,
-        target_path: &[usize],
-        _position: DropPosition,
-    ) -> bool {
+    pub(super) fn can_drop_panel_on_leaf(&self, panel: &str, target_path: &[usize], _position: DropPosition) -> bool {
         let Some(panel_role) = self.descriptor_for(panel).map(|descriptor| descriptor.role) else {
             return false;
         };
@@ -230,20 +218,11 @@ impl DockState {
 
         match default_region {
             Region::Left => self.tree.insert_panel_at_root_edge(panel, Side::Left, 0.18),
-            Region::Right => self
-                .tree
-                .insert_panel_at_root_edge(panel, Side::Right, 0.24),
+            Region::Right => self.tree.insert_panel_at_root_edge(panel, Side::Right, 0.24),
             Region::Top => self.tree.insert_panel_at_root_edge(panel, Side::Top, 0.22),
-            Region::Bottom => self
-                .tree
-                .insert_panel_at_root_edge(panel, Side::Bottom, 0.26),
+            Region::Bottom => self.tree.insert_panel_at_root_edge(panel, Side::Bottom, 0.26),
             Region::Center => {
-                let target = self
-                    .tree
-                    .leaf_paths()
-                    .into_iter()
-                    .next()
-                    .unwrap_or_default();
+                let target = self.tree.leaf_paths().into_iter().next().unwrap_or_default();
                 self.tree.move_panel(panel, &target, DropPosition::Center);
             }
         }

@@ -57,9 +57,7 @@ fn list_sdks(dotnet: &Path) -> Result<String, HostfxrError> {
         .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
         .env("DOTNET_NOLOGO", "1")
         .output()
-        .map_err(|error| {
-            HostfxrError::NotFound(format!("run {} --list-sdks: {error}", dotnet.display()))
-        })?;
+        .map_err(|error| HostfxrError::NotFound(format!("run {} --list-sdks: {error}", dotnet.display())))?;
     if !output.status.success() {
         return Err(HostfxrError::NotFound(format!(
             "{} --list-sdks exited with {}",
@@ -67,12 +65,8 @@ fn list_sdks(dotnet: &Path) -> Result<String, HostfxrError> {
             output.status
         )));
     }
-    String::from_utf8(output.stdout).map_err(|error| {
-        HostfxrError::NotFound(format!(
-            "{} --list-sdks is not UTF-8: {error}",
-            dotnet.display()
-        ))
-    })
+    String::from_utf8(output.stdout)
+        .map_err(|error| HostfxrError::NotFound(format!("{} --list-sdks is not UTF-8: {error}", dotnet.display())))
 }
 
 /// `--list-sdks` prints `<version> [<sdk base>]`, and the root owns that base.

@@ -19,19 +19,10 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
     let id = enter_world(&mut world, |scope| {
         let id = create(asset);
         assert_eq!(acacia_audio_event_get_effect_count(id), 1);
-        assert_eq!(
-            acacia_audio_event_get_effect_type(id, 0),
-            DspEffectKind::Gain as i32
-        );
+        assert_eq!(acacia_audio_event_get_effect_type(id, 0), DspEffectKind::Gain as i32);
         assert_eq!(acacia_audio_event_get_effect_param(id, 0, 0), -6.0);
-        assert_eq!(
-            acacia_audio_event_set_effect_param(id, 0, 0, -12.0),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_event_set_effect_bypass(id, 0, 1),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_effect_param(id, 0, 0, -12.0), StatusCode::Ok);
+        assert_eq!(acacia_audio_event_set_effect_bypass(id, 0, 1), StatusCode::Ok);
         assert_eq!(acacia_audio_event_get_effect_bypass(id, 0), 1);
         for (slot, index, value) in [(8, 0, 0.0), (0, 1, 0.0), (0, 0, f32::NAN)] {
             assert_eq!(
@@ -48,19 +39,14 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
         assert!(acacia_audio_event_get_effect_param(id, 0, 1).is_nan());
         assert_eq!(acacia_audio_event_get_effect_bypass(id, 8), 255);
 
-        assert_eq!(
-            acacia_audio_event_set_programmer_clip(id, clip),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_programmer_clip(id, clip), StatusCode::Ok);
         assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
         scope.with_mut(tick);
         let command = receiver.recv().unwrap();
         assert!(matches!(&command, AudioCommand::PlayVoice { .. }));
         #[cfg(feature = "test-support")]
         {
-            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(
-                &AudioConfig::default(),
-            );
+            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
             engine.apply_command(command).unwrap();
             let mut output = [0.0; 8];
             engine.render(&mut output, 4, 2, 48_000);

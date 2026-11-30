@@ -46,11 +46,7 @@ fn validate_decal(data: &FfiDecal) -> Result<(), StatusCode> {
     Ok(())
 }
 
-pub(crate) fn write_decal(
-    world: &mut acacia_ecs::World,
-    entity: acacia_core::Entity,
-    data: &FfiDecal,
-) {
+pub(crate) fn write_decal(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiDecal) {
     world.add_component(entity, Decal::from(*data));
 }
 
@@ -129,12 +125,10 @@ pub extern "C" fn acacia_decal_set(entity: FfiEntity, data: In<'_, FfiDecal>) ->
                 return StatusCode::EntityDead;
             }
             crate::overlays::overlay_record_decal(e, pending_decal_from_ffi(&ffi_decal));
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::Render3dCommand::SetDecal {
-                    entity: e,
-                    data: ffi_decal,
-                },
-            );
+            acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Render3dCommand::SetDecal {
+                entity: e,
+                data: ffi_decal,
+            });
             StatusCode::Ok
         }) {
             Some(status) => status,

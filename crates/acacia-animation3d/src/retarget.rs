@@ -243,11 +243,7 @@ impl RetargetMap {
             && self.target_signature == validation::skeleton_signature(target)
     }
 
-    pub fn validate_skeletons(
-        &self,
-        source: &Skeleton,
-        target: &Skeleton,
-    ) -> Result<(), RetargetError> {
+    pub fn validate_skeletons(&self, source: &Skeleton, target: &Skeleton) -> Result<(), RetargetError> {
         self.validate()?;
         for (side, skeleton, expected, count) in [
             (
@@ -264,8 +260,7 @@ impl RetargetMap {
             ),
         ] {
             validation::validate_skeleton(skeleton, side)?;
-            if skeleton.bone_count != count || validation::skeleton_signature(skeleton) != expected
-            {
+            if skeleton.bone_count != count || validation::skeleton_signature(skeleton) != expected {
                 return Err(RetargetError::SkeletonChanged { side });
             }
         }
@@ -290,8 +285,8 @@ impl AssetLoader for RetargetMapLoader {
     type Asset = RetargetMap;
 
     fn load(&self, bytes: &[u8], context: &mut LoadContext) -> Result<RetargetMap, AssetError> {
-        let map: RetargetMap = crate::asset_codec::decode(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let map: RetargetMap =
+            crate::asset_codec::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         map.validate()
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
         context.add_dependency(map.source_skeleton);
@@ -346,10 +341,7 @@ pub enum RetargetError {
     #[error("target bone {bone} is not mapped and is not explicitly optional")]
     UnmappedTarget { bone: u16 },
     #[error("invalid retarget setting '{field}': {reason}")]
-    InvalidSetting {
-        field: &'static str,
-        reason: &'static str,
-    },
+    InvalidSetting { field: &'static str, reason: &'static str },
     #[error("the goal of target chain {root} to {tip} is invalid: {reason}")]
     InvalidGoal {
         root: BonePath,

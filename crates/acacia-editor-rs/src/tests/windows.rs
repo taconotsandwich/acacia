@@ -1,6 +1,6 @@
 use crate::{
-    EditorContext, EditorGui, EditorPluginSession, EditorWindow, EditorWindows, Value,
-    WindowHandle, editor_window, json,
+    EditorContext, EditorGui, EditorPluginSession, EditorWindow, EditorWindows, Value, WindowHandle, editor_window,
+    json,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -155,15 +155,9 @@ impl EditorWindow for Broken {
 #[acacia_script_rs::editor::menu_item("Tests/Palette Twins")]
 fn palette_twins() {
     let first = EditorWindows::open::<Palette>().unwrap();
+    assert_eq!(EditorWindows::open::<Palette>().unwrap().instance(), first.instance());
     assert_eq!(
-        EditorWindows::open::<Palette>().unwrap().instance(),
-        first.instance()
-    );
-    assert_eq!(
-        EditorWindows::try_find::<Palette>()
-            .unwrap()
-            .unwrap()
-            .instance(),
+        EditorWindows::try_find::<Palette>().unwrap().unwrap().instance(),
         first.instance()
     );
     let second = EditorWindows::open_new::<Palette>().unwrap();
@@ -204,23 +198,13 @@ fn window_lifecycle_uses_visibility_focus_events_and_generated_update_capability
         snapshot(&session)["open"]["test.palette"]["document"],
         "assets/editor/Palette.html"
     );
+    session.call("windowVisibility", &json!(["test.palette"])).unwrap();
+    session.call("windowVisibility", &json!(["test.palette"])).unwrap();
     session
-        .call("windowVisibility", &json!(["test.palette"]))
+        .call("windowFocus", &json!({"previous": null, "current": "test.palette"}))
         .unwrap();
     session
-        .call("windowVisibility", &json!(["test.palette"]))
-        .unwrap();
-    session
-        .call(
-            "windowFocus",
-            &json!({"previous": null, "current": "test.palette"}),
-        )
-        .unwrap();
-    session
-        .call(
-            "windowFocus",
-            &json!({"previous": "other", "current": null}),
-        )
+        .call("windowFocus", &json!({"previous": "other", "current": null}))
         .unwrap();
     assert_eq!(names(&calls), ["visible", "focus"]);
     for kind in ["hierarchyChanged", "selectionChanged", "assetsChanged"] {
@@ -235,16 +219,12 @@ fn window_lifecycle_uses_visibility_focus_events_and_generated_update_capability
     session.call("windowVisibility", &json!([])).unwrap();
     assert_eq!(names(&calls), ["lost", "invisible"]);
     session.call("windowOpen", &json!("test.quiet")).unwrap();
-    session
-        .call("windowVisibility", &json!(["test.quiet"]))
-        .unwrap();
+    session.call("windowVisibility", &json!(["test.quiet"])).unwrap();
     assert_eq!(session.call("windowUpdate", &json!(1000)).unwrap(), false);
     assert_eq!(session.call("windowUpdate", &json!(2000)).unwrap(), false);
     assert!(session.call("windowUpdate", &json!(-1)).is_err());
     assert!(names(&calls).is_empty());
-    session
-        .call("windowVisibility", &json!(["test.palette"]))
-        .unwrap();
+    session.call("windowVisibility", &json!(["test.palette"])).unwrap();
     assert_eq!(session.call("windowUpdate", &json!(2100)).unwrap(), false);
     assert_eq!(session.call("windowUpdate", &json!(2125)).unwrap(), true);
 }
@@ -254,9 +234,7 @@ fn unsaved_close_has_instance_request_tokens_and_failed_save_preserves_the_windo
     let calls = Calls::default();
     let fail = Rc::new(Cell::new(true));
     let session = session(&calls, &fail);
-    session
-        .call("command", &json!("menu:Tests/Palette Twins"))
-        .unwrap();
+    session.call("command", &json!("menu:Tests/Palette Twins")).unwrap();
     assert_eq!(snapshot(&session)["open"].as_object().unwrap().len(), 2);
     session.call("windowClose", &json!("test.palette")).unwrap();
     let prompt = snapshot(&session)["closePrompts"][0].clone();
@@ -264,10 +242,7 @@ fn unsaved_close_has_instance_request_tokens_and_failed_save_preserves_the_windo
     stale["request"] = json!(0);
     stale["decision"] = json!("discard");
     session.call("windowCompleteClose", &stale).unwrap();
-    assert_eq!(
-        snapshot(&session)["closePrompts"].as_array().unwrap().len(),
-        1
-    );
+    assert_eq!(snapshot(&session)["closePrompts"].as_array().unwrap().len(), 1);
     let mut answer = prompt.clone();
     answer["decision"] = json!("save");
     assert!(
@@ -300,17 +275,14 @@ fn reload_captures_before_disable_and_restores_before_enable_without_user_close(
     let fail = Rc::new(Cell::new(false));
     let old = session(&calls, &fail);
     old.call("windowOpen", &json!("test.palette")).unwrap();
-    old.call("windowVisibility", &json!(["test.palette"]))
-        .unwrap();
+    old.call("windowVisibility", &json!(["test.palette"])).unwrap();
     old.call("windowUpdate", &json!(0)).unwrap();
     old.call("windowUpdate", &json!(25)).unwrap();
     let instance = snapshot(&old)["open"]["test.palette"]["instance"].clone();
     let captured = old.call("windowCapture", &Value::Null).unwrap();
     let fields: Vec<u8> = serde_json::from_value(captured["windows"][0]["fields"].clone()).unwrap();
     assert_eq!(
-        acacia_binary::binary_value::decode_table(&fields)
-            .unwrap()
-            .get("value"),
+        acacia_binary::binary_value::decode_table(&fields).unwrap().get("value"),
         Some(&acacia_binary::Value::Integer(1))
     );
     names(&calls);
@@ -322,10 +294,7 @@ fn reload_captures_before_disable_and_restores_before_enable_without_user_close(
     assert_eq!(snapshot(&next)["open"], json!({}));
     next.call("windowResume", &Value::Null).unwrap();
     assert_eq!(*calls.borrow(), [("enable".into(), 1), ("gui".into(), 1)]);
-    assert_ne!(
-        snapshot(&next)["open"]["test.palette"]["instance"],
-        instance
-    );
+    assert_ne!(snapshot(&next)["open"]["test.palette"]["instance"], instance);
     assert!(old.call("windowOpen", &json!("test.palette")).is_err());
 }
 
@@ -351,8 +320,7 @@ fn startup_defers_enable_restores_in_place_and_respects_an_explicit_close() {
     let fail = Rc::new(Cell::new(false));
     let old = session(&calls, &fail);
     old.call("windowOpen", &json!("test.palette")).unwrap();
-    old.call("windowVisibility", &json!(["test.palette"]))
-        .unwrap();
+    old.call("windowVisibility", &json!(["test.palette"])).unwrap();
     old.call("windowUpdate", &json!(0)).unwrap();
     old.call("windowUpdate", &json!(25)).unwrap();
     let state = old.call("windowCapture", &Value::Null).unwrap();

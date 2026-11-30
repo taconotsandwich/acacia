@@ -24,9 +24,7 @@ pub(crate) fn exists(
         61 => component_exists!(
             61,
             acacia_tilemap::Tilemap2D,
-            world
-                .get_component::<acacia_tilemap::Tilemap2D>(entity)
-                .is_some()
+            world.get_component::<acacia_tilemap::Tilemap2D>(entity).is_some()
         ),
         _ => None,
     }

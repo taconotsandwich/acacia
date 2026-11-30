@@ -125,31 +125,16 @@ fn escape_clears_the_selection_in_a_floating_hierarchy_window() {
             ..Default::default()
         },
     );
-    app.world
-        .get_component_mut::<UICanvas>(entity)
-        .unwrap()
-        .target_window = window;
-    let mut frame = app
-        .world
-        .resource_mut::<EditorDock>()
-        .frames
-        .remove(&0)
-        .unwrap();
+    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
+    let mut frame = app.world.resource_mut::<EditorDock>().frames.remove(&0).unwrap();
     frame.owner = DockWindow::Floating("world-hierarchy".into());
-    frame.leaves.retain(|leaf| {
-        leaf.tabs
-            .iter()
-            .any(|tab| tab.panel_id == "world-hierarchy")
-    });
-    frame.leaves[0]
-        .tabs
-        .retain(|tab| tab.panel_id == "world-hierarchy");
+    frame
+        .leaves
+        .retain(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == "world-hierarchy"));
+    frame.leaves[0].tabs.retain(|tab| tab.panel_id == "world-hierarchy");
     frame.leaves[0].selected_panel = "world-hierarchy".into();
     frame.splitters.clear();
-    app.world
-        .resource_mut::<EditorDock>()
-        .frames
-        .insert(window.0, frame);
+    app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     viewport::keys_in(&mut app, window, &[("Escape", true), ("Escape", false)]);

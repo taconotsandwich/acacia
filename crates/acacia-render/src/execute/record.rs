@@ -2,9 +2,9 @@ use acacia_ecs::World;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureStore,
     api::{
-        CommandBuffer, CommandEncoderDescriptor, ComputePassDescriptor, LoadOp, Operations,
-        RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp,
-        TextureView, TextureViewDescriptor, TextureViewDimension,
+        CommandBuffer, CommandEncoderDescriptor, ComputePassDescriptor, LoadOp, Operations, RenderPassColorAttachment,
+        RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp, TextureView, TextureViewDescriptor,
+        TextureViewDimension,
     },
 };
 use smallvec::SmallVec;
@@ -13,8 +13,7 @@ use crate::allocator::{PhysicalResource, ResourceAllocations};
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::depth_resolve::{DepthResolve, DepthResolveGpu, ResolvePair};
 use crate::graph::{
-    ComputeExecuteFn, ComputeExecuteWithWorldFn, RenderExecuteFn, RenderExecuteWithWorldFn,
-    RenderGraph,
+    ComputeExecuteFn, ComputeExecuteWithWorldFn, RenderExecuteFn, RenderExecuteWithWorldFn, RenderGraph,
 };
 use crate::pass::{PassId, PassKind};
 use crate::resource::{VirtualResourceDesc, VirtualResourceId};
@@ -38,11 +37,7 @@ pub(crate) struct PassJob {
 }
 
 impl PassJob {
-    pub(super) fn take(
-        graph: &mut RenderGraph,
-        pass_id: PassId,
-        depth_resolves: SmallVec<[DepthResolve; 1]>,
-    ) -> Self {
+    pub(super) fn take(graph: &mut RenderGraph, pass_id: PassId, depth_resolves: SmallVec<[DepthResolve; 1]>) -> Self {
         let callbacks = match graph.passes[pass_id.0 as usize].kind {
             PassKind::Render => PassCallbacks::Render {
                 plain: graph.render_callbacks.remove(&pass_id),
@@ -94,15 +89,7 @@ pub(super) fn record_pass(
     });
     if let Some(depth_resolve) = depth_resolve {
         for resolve in &job.depth_resolves {
-            resolve_depth(
-                graph,
-                resolve,
-                gpu,
-                &mut encoder,
-                textures,
-                allocations,
-                depth_resolve,
-            );
+            resolve_depth(graph, resolve, gpu, &mut encoder, textures, allocations, depth_resolve);
         }
     }
     #[cfg(feature = "profiler-tracy")]
@@ -122,15 +109,7 @@ pub(super) fn record_pass(
         PassCallbacks::Render {
             plain,
             world: with_world,
-        } => record_render_pass(
-            graph,
-            job.pass_id,
-            &mut encoder,
-            &resources,
-            world,
-            plain,
-            with_world,
-        ),
+        } => record_render_pass(graph, job.pass_id, &mut encoder, &resources, world, plain, with_world),
         PassCallbacks::Compute {
             plain,
             world: with_world,
@@ -218,10 +197,7 @@ fn resolve_depth(
         depth_resolve.record(gpu, encoder, depth, motion, layers)
     });
     if let Err(error) = result {
-        tracing::error!(
-            "resolving multisampled depth \"{}\" failed: {error}",
-            resource.name
-        );
+        tracing::error!("resolving multisampled depth \"{}\" failed: {error}", resource.name);
     }
 }
 
@@ -294,14 +270,9 @@ fn record_render_pass(
         .collect();
 
     let multiview = pass_desc.multiview;
-    let multiview_mask =
-        multiview.and_then(|config| std::num::NonZeroU32::new((1_u32 << config.layer_count) - 1));
+    let multiview_mask = multiview.and_then(|config| std::num::NonZeroU32::new((1_u32 << config.layer_count) - 1));
     debug_assert!(multiview_mask.is_none() || resources.gpu.supports_multiview());
-    debug_assert!(
-        multiview.is_none_or(|config| {
-            config.layer_count <= resources.gpu.max_multiview_view_count()
-        })
-    );
+    debug_assert!(multiview.is_none_or(|config| { config.layer_count <= resources.gpu.max_multiview_view_count() }));
 
     let mut depth_views: SmallVec<[TextureView; 1]> = SmallVec::new();
     let depth_plan = pass_desc.depth_output.and_then(|resource_id| {
@@ -335,16 +306,14 @@ fn record_render_pass(
             }),
         })
     });
-    let depth_attachment = depth_plan
-        .as_ref()
-        .map(|plan| RenderPassDepthStencilAttachment {
-            view: &depth_views[plan.view_index],
-            depth_ops: Some(Operations {
-                load: plan.load,
-                store: StoreOp::Store,
-            }),
-            stencil_ops: plan.stencil_ops,
-        });
+    let depth_attachment = depth_plan.as_ref().map(|plan| RenderPassDepthStencilAttachment {
+        view: &depth_views[plan.view_index],
+        depth_ops: Some(Operations {
+            load: plan.load,
+            store: StoreOp::Store,
+        }),
+        stencil_ops: plan.stencil_ops,
+    });
 
     let render_pass = encoder.begin_render_pass(&RenderPassDescriptor {
         label: Some(&pass_desc.name),

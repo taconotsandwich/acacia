@@ -87,9 +87,7 @@ impl PhysicsConfig2D {
     pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
         self.validate()
             .unwrap_or_else(|error| panic!("invalid PhysicsConfig2D: {error}"));
-        let delta = clock
-            .map(|clock| clock.fixed_delta_secs)
-            .unwrap_or(self.fixed_timestep);
+        let delta = clock.map(|clock| clock.fixed_delta_secs).unwrap_or(self.fixed_timestep);
         assert!(
             delta.is_finite() && (1e-5..=0.1).contains(&delta),
             "FixedTimestep.fixed_delta_secs must be finite and between 0.00001 and 0.1, found {delta}"
@@ -109,10 +107,7 @@ impl SettingsProvider for PhysicsConfig2D {
         Ok(config)
     }
 
-    fn prepare_apply(
-        self,
-        _world: &acacia_ecs::World,
-    ) -> Result<PreparedSettingsApply, SettingsError> {
+    fn prepare_apply(self, _world: &acacia_ecs::World) -> Result<PreparedSettingsApply, SettingsError> {
         self.validate()?;
         Ok(Box::new(move |world| {
             world.insert_resource(self);
@@ -134,10 +129,7 @@ impl AuthoringSettingsProvider for PhysicsConfig2D {
                 Value::Float(self.gravity.y as f64),
             ]),
         );
-        table.insert(
-            "fixed_timestep".into(),
-            Value::Float(self.fixed_timestep as f64),
-        );
+        table.insert("fixed_timestep".into(), Value::Float(self.fixed_timestep as f64));
         let mode = match self.simulation_mode {
             SimulationMode2D::FixedUpdate => "fixed_update",
             SimulationMode2D::Script => "script",

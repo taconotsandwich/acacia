@@ -11,10 +11,7 @@ use crate::types::vec2_to_ffi;
 /// Read the linear velocity from the live rapier body.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_get_linear_velocity(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec2>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_get_linear_velocity(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -55,10 +52,7 @@ pub extern "C" fn acacia_rigidbody2d_get_linear_velocity(
 /// Set the linear velocity on the live rapier body.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_set_linear_velocity(
-    entity: FfiEntity,
-    velocity: In<'_, FfiVec2>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_set_linear_velocity(entity: FfiEntity, velocity: In<'_, FfiVec2>) -> StatusCode {
     let velocity = match required(velocity) {
         Ok(velocity) => velocity,
         Err(err) => return report("velocity", err),
@@ -106,10 +100,7 @@ pub extern "C" fn acacia_rigidbody2d_set_linear_velocity(
 /// Read the angular velocity (scalar in 2D) from the live rapier body.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_get_angular_velocity(
-    entity: FfiEntity,
-    out: Out<'_, f32>,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_get_angular_velocity(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -150,10 +141,7 @@ pub extern "C" fn acacia_rigidbody2d_get_angular_velocity(
 /// Set the angular velocity (scalar in 2D) on the live rapier body.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
-    entity: FfiEntity,
-    velocity: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(entity: FfiEntity, velocity: f32) -> StatusCode {
     let velocity = match finite_scalar(velocity, "angular velocity") {
         Ok(value) => value,
         Err(status) => return status,

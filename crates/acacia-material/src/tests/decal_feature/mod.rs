@@ -42,10 +42,7 @@ fn decal_uniform_layout_is_gpu_aligned() {
 #[test]
 #[cfg(feature = "shader-authoring")]
 fn decal_shader_preprocesses_successfully() {
-    let source = crate::shader_registry::compose(
-        &crate::shader_registry::DECAL,
-        &std::collections::BTreeSet::new(),
-    );
+    let source = crate::shader_registry::compose(&crate::shader_registry::DECAL, &std::collections::BTreeSet::new());
     assert!(source.contains("DecalUniforms"));
     assert!(source.contains("textureLoad"));
     assert!(!source.contains("#import"));
@@ -101,11 +98,7 @@ fn collect_decal_render_items_sorts_by_priority_then_entity() {
 
     assert_eq!(
         order,
-        vec![
-            (10, high.index()),
-            (10, also_high.index()),
-            (20, low.index())
-        ]
+        vec![(10, high.index()), (10, also_high.index()), (20, low.index())]
     );
 }
 
@@ -212,10 +205,7 @@ fn decals_pass_appears_after_gbuffer_and_depth_copy() {
     let gbuffer_idx = names.iter().position(|&n| n == "gbuffer").unwrap();
     let depth_copy_idx = names.iter().position(|&n| n == "depth_copy").unwrap();
     let decals_idx = names.iter().position(|&n| n == "decals").unwrap();
-    let lighting_idx = names
-        .iter()
-        .position(|&n| n == "deferred_lighting")
-        .unwrap();
+    let lighting_idx = names.iter().position(|&n| n == "deferred_lighting").unwrap();
 
     assert!(gbuffer_idx < depth_copy_idx);
     assert!(depth_copy_idx < decals_idx);

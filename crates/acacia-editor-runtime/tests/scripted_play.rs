@@ -37,8 +37,7 @@ fn copy_scaffold_project(dst: &Path) {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/sample-3d-minimal");
     copy_dir_all(&fixture, dst);
     let path = dst.join("acacia.toml");
-    let mut manifest: toml::Value =
-        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut manifest: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     manifest["engine"]["packages"]["enabled"] =
         toml::Value::Array(vec![toml::Value::String("acacia-script-cs".into())]);
     std::fs::write(path, toml::to_string_pretty(&manifest).unwrap()).unwrap();
@@ -147,10 +146,7 @@ order = 0
             .with_argument("path", project.display().to_string().into()),
     );
     assert!(opened.is_success(), "open project: {opened:?}");
-    let built = host.dispatch(
-        &mut session,
-        EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"),
-    );
+    let built = host.dispatch(&mut session, EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"));
     if !built.is_success() {
         let _ = std::fs::remove_dir_all(&project);
         skip_or_fail(format!("dotnet build unavailable: {built:?}"));
@@ -168,10 +164,7 @@ order = 0
     let mut backend = RuntimePlayBackend::new(&[]);
     let enter = backend.enter(&world, &project).unwrap();
     assert!(
-        enter
-            .logs
-            .iter()
-            .any(|l| l.message.contains("Loaded C# scripts")),
+        enter.logs.iter().any(|l| l.message.contains("Loaded C# scripts")),
         "scripts should load: {:?}",
         enter.logs
     );
@@ -191,11 +184,7 @@ order = 0
         .chain(step.logs.iter())
         .filter(|l| l.message.contains("ProgressCounter x="))
         .collect();
-    assert!(
-        !captured.is_empty(),
-        "expected captured C# logs, got: {:?}",
-        step.logs
-    );
+    assert!(!captured.is_empty(), "expected captured C# logs, got: {:?}", step.logs);
     assert_eq!(captured[0].level, PlayLogLevel::Error);
 
     backend.exit().unwrap();

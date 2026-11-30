@@ -41,9 +41,9 @@ impl WindowClipboardResult {
     pub fn text(&self) -> Option<&str> {
         match &self.outcome {
             WindowClipboardOutcome::Text(text) => Some(text),
-            WindowClipboardOutcome::Empty
-            | WindowClipboardOutcome::Written
-            | WindowClipboardOutcome::Unavailable => None,
+            WindowClipboardOutcome::Empty | WindowClipboardOutcome::Written | WindowClipboardOutcome::Unavailable => {
+                None
+            }
         }
     }
 }

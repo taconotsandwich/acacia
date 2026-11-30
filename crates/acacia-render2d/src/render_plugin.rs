@@ -7,14 +7,13 @@
 use acacia_app::{App, Plugin};
 use acacia_render::config::{RenderFeatureConstructorRegistry, insert_feature_in_canonical_order};
 use acacia_render::{
-    CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, InterleavedCameraJobs,
-    RenderOutputPreparers, RenderPipeline,
+    CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, InterleavedCameraJobs, RenderOutputPreparers,
+    RenderPipeline,
 };
 
 use crate::atlas_upload::register_atlas_upload_system;
 use crate::camera_jobs::{
-    interleaved_camera2d_jobs, plan_interleaved_camera2d, prepare_render2d_output,
-    render_interleaved_camera2d,
+    interleaved_camera2d_jobs, plan_interleaved_camera2d, prepare_render2d_output, render_interleaved_camera2d,
 };
 use crate::frame_prep::register_frame_prep_system;
 use crate::render_feature::{RenderDrawRegistry2D, SPRITE_COLOR_TARGET, SpritesFeature};
@@ -38,17 +37,13 @@ impl Plugin for RenderPlugin2D {
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
             insert_sprites_features(pipeline, light2d_active);
         } else {
-            tracing::warn!(
-                "RenderPlugin2D: RenderPipeline resource missing; sprites feature not registered"
-            );
+            tracing::warn!("RenderPlugin2D: RenderPipeline resource missing; sprites feature not registered");
         }
         register_sprite_render_prep(app);
         // Register the authored sprite features this package owns. RenderPlugin2D is
         // only added when the composition includes acacia-rendering2d, so the
         // registry mirrors the compiled package composition by construction.
-        register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
-            &mut app.world,
-        ));
+        register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
     }
 }
 
@@ -107,17 +102,14 @@ fn register_sprite_render_prep(app: &mut App) {
     if app.world.get_resource::<RenderOutputPreparers>().is_none() {
         app.add_resource(RenderOutputPreparers::default());
     }
-    app.world.resource_mut::<RenderOutputPreparers>().register(
-        &["acacia::sprites", "acacia::world_sprites"],
-        prepare_render2d_output,
-    );
+    app.world
+        .resource_mut::<RenderOutputPreparers>()
+        .register(&["acacia::sprites", "acacia::world_sprites"], prepare_render2d_output);
 }
 
 #[cfg(feature = "lighting-2d")]
 fn light2d_active(world: &acacia_ecs::World) -> bool {
-    world
-        .get_resource::<acacia_light2d::LightActive2D>()
-        .is_some()
+    world.get_resource::<acacia_light2d::LightActive2D>().is_some()
 }
 
 #[cfg(not(feature = "lighting-2d"))]
@@ -128,8 +120,7 @@ fn light2d_active(_world: &acacia_ecs::World) -> bool {
 fn insert_sprites_features(pipeline: &mut RenderPipeline, light2d_active: bool) {
     // In a 3D chain the sprites a 3D camera sees draw into `hdr` among its
     // meshes, and a `Camera2D`'s layer draws over the tone-mapped image.
-    let has_3d =
-        pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
+    let has_3d = pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
     if has_3d {
         insert_feature_in_canonical_order(pipeline, Box::new(SpritesFeature::world_sprites()));
     }
@@ -145,9 +136,7 @@ fn insert_sprites_features(pipeline: &mut RenderPipeline, light2d_active: bool) 
     } else {
         None
     };
-    if let (Some(target), Some(light2d_index)) =
-        (lit_target, pipeline.feature_index("acacia::light2d"))
-    {
+    if let (Some(target), Some(light2d_index)) = (lit_target, pipeline.feature_index("acacia::light2d")) {
         pipeline.insert_feature(light2d_index, layer(target));
         return;
     }

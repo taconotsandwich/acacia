@@ -45,9 +45,7 @@ fn chain(levels: usize) -> (bool, bool) {
     let mut h = Harness::new(256);
     tone(&mut h, "tone", 480_000, 0.25);
     let leaf_name = format!("e{}", levels - 1);
-    let mut leaf = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut leaf = definition(Instrument::Single { clip: "tone".into() });
     leaf.name.clone_from(&leaf_name);
     asset(&mut h, &leaf_name, leaf);
     for level in 1..levels - 1 {

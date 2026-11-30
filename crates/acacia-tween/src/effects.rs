@@ -69,9 +69,7 @@ impl Effect {
         let wave = |channel| match self {
             Self::Punch(s) => {
                 let phase = (time * f64::from(s.frequency)).fract();
-                (phase * core::f64::consts::TAU).sin()
-                    * (1. - progress)
-                    * (-f64::from(s.damping) * time).exp()
+                (phase * core::f64::consts::TAU).sin() * (1. - progress) * (-f64::from(s.damping) * time).exp()
             }
             Self::Shake(s) => {
                 let phase = time * f64::from(s.frequency);
@@ -86,8 +84,7 @@ impl Effect {
             }
         };
         let mut parts = baseline.components();
-        for (channel, (part, amplitude)) in parts.iter_mut().zip(amplitude.components()).enumerate()
-        {
+        for (channel, (part, amplitude)) in parts.iter_mut().zip(amplitude.components()).enumerate() {
             *part = (f64::from(*part) + f64::from(amplitude) * wave(channel as u32)) as f32;
         }
         TweenValue::from_sample(baseline.kind() as u8, parts)
@@ -131,10 +128,7 @@ impl TweenEffects {
     ) -> Result<TweenClip, TweenError> {
         crate::error::validate_time(duration)?;
         effect.validate(duration)?;
-        let to = amplitude
-            .into_value()
-            .validated()
-            .ok_or(TweenError::InvalidValue)?;
+        let to = amplitude.into_value().validated().ok_or(TweenError::InvalidValue)?;
         Ok(TweenClip {
             node: Arc::new(ClipNode {
                 prepared: Default::default(),

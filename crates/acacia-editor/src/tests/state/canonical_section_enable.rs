@@ -20,9 +20,7 @@ fn canonical_component_enable_overrides_round_trip_and_revert() {
         .id
         .clone();
     state.select_node(&member);
-    state
-        .set_section_enabled_on_node(&member, section, false)
-        .unwrap();
+    state.set_section_enabled_on_node(&member, section, false).unwrap();
     assert!(
         !state
             .snapshot()
@@ -57,23 +55,12 @@ fn section_overrides_enable_disabled_source_and_revert_to_disabled() {
     let path = "disabled.glb#node.acacia";
     let root_id = Uuid::new_v4().to_string();
     let mut source = imported_fragment_node_file();
-    let knob = source
-        .nodes
-        .iter_mut()
-        .find(|node| &*node.name == "Knob")
-        .unwrap();
+    let knob = source.nodes.iter_mut().find(|node| &*node.name == "Knob").unwrap();
     let key = DescriptorKey::new("acacia.render3d.MeshRenderer3D")
         .unwrap()
         .descriptor_id()
         .to_string();
-    acacia_node::set_component_table_enabled(
-        knob.components
-            .get_mut(&key)
-            .unwrap()
-            .as_table_mut()
-            .unwrap(),
-        false,
-    );
+    acacia_node::set_component_table_enabled(knob.components.get_mut(&key).unwrap().as_table_mut().unwrap(), false);
     let mut state = EditorState::default();
     state.set_component_manifest(render3d_component_manifest());
     state.node_asset_sources.insert(path.into(), source);
@@ -96,9 +83,7 @@ fn section_overrides_enable_disabled_source_and_revert_to_disabled() {
             .unwrap()
             .enabled
     );
-    state
-        .set_section_enabled_on_node(&member, section, true)
-        .unwrap();
+    state.set_section_enabled_on_node(&member, section, true).unwrap();
     let snapshot = state.snapshot();
     let changed = snapshot
         .inspector_sections
@@ -109,9 +94,7 @@ fn section_overrides_enable_disabled_source_and_revert_to_disabled() {
     assert!(changed.is_modified);
     let saved = state.to_node_file().unwrap();
     assert!(toml::to_string(&saved).unwrap().contains("enabled = true"));
-    state
-        .set_section_enabled_on_node(&member, section, false)
-        .unwrap();
+    state.set_section_enabled_on_node(&member, section, false).unwrap();
     assert!(
         !state
             .snapshot()

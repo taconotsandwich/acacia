@@ -9,9 +9,9 @@ use super::{
     EditorAction,
     fixture::{CAMERA_ID, DISABLED_ROOT_ID, WORLD_ROOT_ID},
     projection::{
-        SessionProjection, capture_session, created_projection, disabled_projection,
-        enabled_projection, initial_projection, qualify_canonical_generated_node_id,
-        qualify_plain_success, qualify_project_root, renamed_projection, selected_projection,
+        SessionProjection, capture_session, created_projection, disabled_projection, enabled_projection,
+        initial_projection, qualify_canonical_generated_node_id, qualify_plain_success, qualify_project_root,
+        renamed_projection, selected_projection,
     },
 };
 
@@ -44,10 +44,7 @@ impl AuthoringState {
         adapter.validate_import_worker()?;
         let root = adapter.installation().filesystem_root().to_owned();
         let session = adapter.session()?;
-        let setup = qualify_project_root(&session, &root)
-            .err()
-            .into_iter()
-            .collect();
+        let setup = qualify_project_root(&session, &root).err().into_iter().collect();
         let initial = capture_session(&session);
         Ok(Self {
             action,
@@ -80,9 +77,7 @@ impl AuthoringState {
             EditorAction::SelectCamera => (session.select_node(CAMERA_ID), None),
             EditorAction::RenameCamera => (session.rename_node(CAMERA_ID, "Gameplay Camera"), None),
             EditorAction::DisableCamera => (session.set_node_active(CAMERA_ID, false), None),
-            EditorAction::EnableDisabledRoot => {
-                (session.set_node_active(DISABLED_ROOT_ID, true), None)
-            }
+            EditorAction::EnableDisabledRoot => (session.set_node_active(DISABLED_ROOT_ID, true), None),
         };
         let projection = capture_session(&session);
         let root_ids = session
@@ -108,9 +103,7 @@ impl AuthoringState {
         match &self.initial {
             Ok(initial) if *initial == initial_projection() => {}
             Ok(initial) => {
-                return Err(format!(
-                    "initial editor projection differs from review: {initial:?}"
-                ));
+                return Err(format!("initial editor projection differs from review: {initial:?}"));
             }
             Err(error) => return Err(error.clone()),
         }
@@ -128,9 +121,9 @@ impl AuthoringState {
                 ][..],
             ),
             EditorAction::RenameCamera => ("inspector", WORLD_EDIT_HINTS),
-            EditorAction::CreateTopLevelNode
-            | EditorAction::DisableCamera
-            | EditorAction::EnableDisabledRoot => ("world nodes", WORLD_EDIT_HINTS),
+            EditorAction::CreateTopLevelNode | EditorAction::DisableCamera | EditorAction::EnableDisabledRoot => {
+                ("world nodes", WORLD_EDIT_HINTS)
+            }
         };
         qualify_plain_success(&result.command, source, hints)?;
         let observed = result.projection.as_ref().map_err(Clone::clone)?;

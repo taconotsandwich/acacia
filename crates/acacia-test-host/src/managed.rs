@@ -29,8 +29,8 @@ pub fn discover(backend: &mut dyn Host) -> Result<Vec<TestDescriptor>, String> {
 }
 
 pub fn parse_discovery(response: &str) -> Result<Vec<TestDescriptor>, String> {
-    let discovery: Discovery = serde_json::from_str(response)
-        .map_err(|error| format!("invalid managed test discovery: {error}"))?;
+    let discovery: Discovery =
+        serde_json::from_str(response).map_err(|error| format!("invalid managed test discovery: {error}"))?;
     let mut identities = BTreeSet::new();
     for descriptor in &discovery.tests {
         descriptor.validate()?;
@@ -38,10 +38,7 @@ pub fn parse_discovery(response: &str) -> Result<Vec<TestDescriptor>, String> {
             return Err("managed discovery returned a non-C# test".into());
         }
         if !identities.insert(&descriptor.id) {
-            return Err(format!(
-                "duplicate managed test identity: {}",
-                descriptor.id
-            ));
+            return Err(format!("duplicate managed test identity: {}", descriptor.id));
         }
     }
     Ok(discovery.tests)
@@ -83,8 +80,8 @@ pub fn cancel(backend: &mut dyn Host, frame: u64, fixed_tick: u64) -> Result<Tes
 }
 
 fn progress(response: &str, frames: u64, fixed_ticks: u64) -> Result<TestProgress, String> {
-    let progress: Progress = serde_json::from_str(response)
-        .map_err(|error| format!("invalid managed test progress: {error}"))?;
+    let progress: Progress =
+        serde_json::from_str(response).map_err(|error| format!("invalid managed test progress: {error}"))?;
     Ok(TestProgress {
         status: progress.status,
         frames,

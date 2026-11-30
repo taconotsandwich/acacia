@@ -78,9 +78,7 @@ fn toml_catalog_resolve_label() {
 fn toml_catalog_group_descriptor() {
     let toml_str = sample_toml();
     let catalog = TomlCatalog::from_toml(&toml_str).expect("parse failed");
-    let desc = catalog
-        .group_descriptor(GroupId(1))
-        .expect("should resolve");
+    let desc = catalog.group_descriptor(GroupId(1)).expect("should resolve");
     assert_eq!(desc.file, "group_0.bin");
     assert_eq!(desc.compression, Compression::Lz4);
 }
@@ -166,14 +164,9 @@ keys = ["project://assets/hero"]
     composable.add(Box::new(c2));
 
     let entry = composable.resolve_id(id).expect("should resolve");
-    assert_eq!(
-        entry.type_name, "OverrideMesh",
-        "later catalog should override"
-    );
+    assert_eq!(entry.type_name, "OverrideMesh", "later catalog should override");
 
-    let entry = composable
-        .resolve_key("project://assets/hero")
-        .expect("should resolve");
+    let entry = composable.resolve_key("project://assets/hero").expect("should resolve");
     assert_eq!(entry.type_name, "OverrideMesh");
 }
 

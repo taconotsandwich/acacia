@@ -165,11 +165,7 @@ fn a_window_close_prompt_wakes_the_frontend_and_survives_a_parked_frame() {
         }),
         None,
     );
-    assert_eq!(
-        wakes.count(),
-        before + 1,
-        "a prompt alone wakes an idle frontend"
-    );
+    assert_eq!(wakes.count(), before + 1, "a prompt alone wakes an idle frontend");
     pump.ticked(
         tick(SessionFrame {
             is_building: true,
@@ -361,11 +357,7 @@ fn a_frame_not_yet_taken_keeps_what_happened_once_and_the_newest_state() {
     pump.run_frames(TICK, Waker::from(wakes.clone()));
 
     pump.ticked(tick(frame()), None);
-    assert_eq!(
-        wakes.count(),
-        1,
-        "the first tick reports the session's state"
-    );
+    assert_eq!(wakes.count(), 1, "the first tick reports the session's state");
     pump.ticked(tick(frame()), None);
     assert_eq!(wakes.count(), 1, "a tick that changed nothing wakes nobody");
     pump.ticked(
@@ -429,10 +421,7 @@ fn a_tick_that_only_made_an_image_wakes_the_frontend_without_raising_the_revisio
         revision,
         "the panels around the image have nothing new to show"
     );
-    assert!(
-        feed.take()
-            .is_some_and(|frame| frame.asset_preview.is_some())
-    );
+    assert!(feed.take().is_some_and(|frame| frame.asset_preview.is_some()));
 }
 
 #[test]
@@ -502,10 +491,7 @@ fn a_tick_that_only_moved_the_profiler_wakes_without_raising_the_revision() {
         "nothing but the profiler panel has anything new to show"
     );
     let taken = feed.take().expect("the update waits for the frontend");
-    assert_eq!(
-        taken.profiler.map(|update| update.snapshot.summaries.len()),
-        Some(9)
-    );
+    assert_eq!(taken.profiler.map(|update| update.snapshot.summaries.len()), Some(9));
 }
 
 /// Mounting an extension panel opens its window on the session's next tick,
@@ -513,8 +499,7 @@ fn a_tick_that_only_moved_the_profiler_wakes_without_raising_the_revision() {
 #[test]
 fn a_tick_opens_the_windows_of_mounted_extension_panels() {
     use crate::managed_editor::{
-        EditorWindowDeclaration, ExtensionProvider, LoadedEditorDeclarations,
-        ManagedEditorDeclarations,
+        EditorWindowDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
     };
     let temp = tempfile::tempdir().unwrap();
     let (thread, _logs) = live_session(&temp);
@@ -536,10 +521,7 @@ fn a_tick_opens_the_windows_of_mounted_extension_panels() {
                 ExtensionProvider::Rust,
             ))
             .unwrap();
-        services
-            .dock()
-            .borrow_mut()
-            .open_or_select_panel("rust.window");
+        services.dock().borrow_mut().open_or_select_panel("rust.window");
     });
     let _wakes = watched(&handle);
 

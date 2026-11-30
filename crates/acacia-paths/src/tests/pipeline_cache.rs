@@ -70,20 +70,14 @@ fn oversized_data_does_not_allocate_or_replace_a_valid_file() {
 fn bounds_old_versions_and_cleans_crashed_temporary_writes() {
     let directory = tempfile::tempdir().unwrap();
     let orphan = directory.path().join(".tmpcrashed");
-    File::create(&orphan)
-        .unwrap()
-        .set_len(DIRECTORY_BYTES)
-        .unwrap();
+    File::create(&orphan).unwrap().set_len(DIRECTORY_BYTES).unwrap();
     for version in 0u8..70 {
         DiskPipelineCache::at(directory.path(), &[version], "vk", b"gpu")
             .save(b"bytes")
             .unwrap();
     }
     assert!(!orphan.exists());
-    assert_eq!(
-        fs::read_dir(directory.path()).unwrap().count(),
-        DIRECTORY_FILES + 1
-    );
+    assert_eq!(fs::read_dir(directory.path()).unwrap().count(), DIRECTORY_FILES + 1);
 }
 
 #[test]
@@ -135,10 +129,7 @@ fn cache_reads_wait_for_the_publishers_directory_lock() {
         let before_unlock = done_rx.recv_timeout(std::time::Duration::from_millis(50));
         drop(writer);
         started.unwrap();
-        assert!(matches!(
-            before_unlock,
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-        ));
+        assert!(matches!(before_unlock, Err(std::sync::mpsc::RecvTimeoutError::Timeout)));
         assert_eq!(
             done_rx
                 .recv_timeout(std::time::Duration::from_secs(2))

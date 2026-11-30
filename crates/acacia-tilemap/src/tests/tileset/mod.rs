@@ -6,11 +6,7 @@ struct TestTilesetLoader;
 impl AssetLoader for TestTilesetLoader {
     type Asset = Tileset;
 
-    fn load(
-        &self,
-        _bytes: &[u8],
-        _ctx: &mut LoadContext,
-    ) -> Result<Tileset, acacia_loader::AssetError> {
+    fn load(&self, _bytes: &[u8], _ctx: &mut LoadContext) -> Result<Tileset, acacia_loader::AssetError> {
         Ok(Tileset {
             atlas: Handle::<TextureAtlas>::new(AssetId::new()),
             tile_size: UVec2::new(16, 16),
@@ -68,18 +64,14 @@ fn navigation_roundtrips_full_polygons_and_area_ids() {
         },
     ] {
         let text = toml::to_string(&navigation).unwrap();
-        assert_eq!(
-            toml::from_str::<StoredTileNavigation>(&text).unwrap(),
-            navigation
-        );
+        assert_eq!(toml::from_str::<StoredTileNavigation>(&text).unwrap(), navigation);
     }
     assert_eq!(
         toml::from_str::<StoredTileNavigation>("kind = 'full'").unwrap(),
         StoredTileNavigation::Full { area: 0 }
     );
     let absent: StoredTileDef =
-        toml::from_str("sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }\nproperties = {}\n")
-            .unwrap();
+        toml::from_str("sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }\nproperties = {}\n").unwrap();
     assert!(absent.navigation.is_none());
     assert!(!toml::to_string(&absent).unwrap().contains("navigation"));
     assert!(toml::from_str::<StoredTileNavigation>("kind = 'full'\nunexpected = true").is_err());
@@ -148,10 +140,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
     assert_eq!(parsed.atlas, stored.atlas);
     assert_eq!(parsed.tile_size, [16, 16]);
     assert_eq!(parsed.tiles.len(), 3);
-    assert!(matches!(
-        parsed.tiles[0].collision,
-        Some(StoredTileCollision::Full)
-    ));
+    assert!(matches!(parsed.tiles[0].collision, Some(StoredTileCollision::Full)));
     match &parsed.tiles[1].collision {
         Some(StoredTileCollision::Shape { points }) => {
             assert_eq!(points.len(), 3);
@@ -167,9 +156,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
     assert_eq!(parsed.tiles[0].anchor, None);
     assert_eq!(parsed.tiles[1].anchor, Some([96.0, 235.0]));
     assert!(
-        !toml::to_string(&parsed.tiles[0])
-            .unwrap()
-            .contains("anchor"),
+        !toml::to_string(&parsed.tiles[0]).unwrap().contains("anchor"),
         "centred tiles must omit the anchor key"
     );
 }

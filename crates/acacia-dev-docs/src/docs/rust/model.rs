@@ -267,10 +267,7 @@ pub(super) enum WherePredicate {
         generic_params: Vec<GenericParam>,
     },
     #[serde(rename = "lifetime_predicate")]
-    Lifetime {
-        lifetime: String,
-        outlives: Vec<String>,
-    },
+    Lifetime { lifetime: String, outlives: Vec<String> },
     #[serde(rename = "eq_predicate")]
     Eq { lhs: Type, rhs: Term },
 }

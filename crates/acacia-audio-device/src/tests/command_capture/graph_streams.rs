@@ -141,8 +141,7 @@ fn command_capture_graph_streams_preserve_short_cached_clips_and_empty_eof() {
             let mut log = capture.snapshot();
             assert_eq!(log.status.unavailable, 0);
             assert!(log.stream_observations.is_empty());
-            let RecordedGraphClipSource::Buffer { samples } = &recipe(&mut log).clip_nodes[0].1
-            else {
+            let RecordedGraphClipSource::Buffer { samples } = &recipe(&mut log).clip_nodes[0].1 else {
                 panic!("cached stream")
             };
             assert_eq!(samples.len(), frames);
@@ -162,9 +161,7 @@ fn command_capture_graph_streams_replay_live_decoder_reads_restarts_pauses_and_r
         let source = graph(
             &definition(2, looping),
             clip(6000, 24000, 2)
-                .with_speaker_layout(
-                    SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
-                )
+                .with_speaker_layout(SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
                 .unwrap(),
         );
         let voice = run
@@ -228,13 +225,7 @@ fn command_capture_graph_stream_nodes_keep_independent_decoders_for_one_asset() 
                 default: None,
             },
         )
-        .node(
-            6,
-            SourceGraphNodeKind::Mix {
-                channels: 1,
-                inputs: 2,
-            },
-        )
+        .node(6, SourceGraphNodeKind::Mix { channels: 1, inputs: 2 })
         .connect(GraphPin::new(5, "out"), GraphPin::new(4, "play"))
         .connect(GraphPin::new(1, "audio"), GraphPin::new(6, "in_0"))
         .connect(GraphPin::new(4, "audio"), GraphPin::new(6, "in_1"))
@@ -261,11 +252,7 @@ fn command_capture_graph_stream_nodes_keep_independent_decoders_for_one_asset() 
     assert_eq!(ids.len(), 2);
     assert_ne!(ids[0], ids[1]);
     for id in ids {
-        assert!(
-            log.stream_observations
-                .iter()
-                .any(|event| event.stream == id)
-        );
+        assert!(log.stream_observations.iter().any(|event| event.stream == id));
     }
 }
 
@@ -301,10 +288,7 @@ fn command_capture_graph_stream_replacement_replays_crossfade_and_decoder_retire
     assert_eq!(
         log.commands
             .iter()
-            .filter(|record| matches!(
-                record.command,
-                RecordedAudioCommand::GraphReplacement { .. }
-            ))
+            .filter(|record| matches!(record.command, RecordedAudioCommand::GraphReplacement { .. }))
             .count(),
         3
     );
@@ -327,8 +311,7 @@ fn command_capture_graph_stream_import_rejects_missing_extra_or_mismatched_nodes
     assert!(AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err());
     for invalid_claim in [false, true] {
         let mut broken = log.clone();
-        let RecordedGraphClipSource::Stream { stream } = &mut recipe(&mut broken).clip_nodes[0].1
-        else {
+        let RecordedGraphClipSource::Stream { stream } = &mut recipe(&mut broken).clip_nodes[0].1 else {
             panic!("stream")
         };
         if invalid_claim {
@@ -336,9 +319,7 @@ fn command_capture_graph_stream_import_rejects_missing_extra_or_mismatched_nodes
         } else {
             stream.channels = 2;
         }
-        assert!(
-            AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err()
-        );
+        assert!(AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err());
     }
 }
 

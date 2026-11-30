@@ -83,11 +83,7 @@ fn joint_2d_revolute_pins_two_bodies() {
     // a moved in +X due to the impulse...
     assert!(pa.x > 0.1, "body_a should have moved in +X, got {:?}", pa);
     // ...and b followed via the joint constraint.
-    assert!(
-        pb.x > 0.1,
-        "body_b should be dragged by the joint, got {:?}",
-        pb
-    );
+    assert!(pb.x > 0.1, "body_b should be dragged by the joint, got {:?}", pb);
 }
 
 #[test]
@@ -133,11 +129,7 @@ fn joint_2d_distance_maintains_separation() {
     // Rapier's rope can overshoot by a small amount before the impulse solver
     // pulls it back; allow a generous tolerance but it must stay close to the
     // configured max.
-    assert!(
-        sep <= 1.5,
-        "distance joint must cap separation at ~1.0, got {}",
-        sep
-    );
+    assert!(sep <= 1.5, "distance joint must cap separation at ~1.0, got {}", sep);
     assert!(
         sep >= 0.5,
         "bodies should be near max separation under the joint, got {}",

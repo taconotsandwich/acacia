@@ -11,8 +11,7 @@ use acacia_editor::{
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     managed_editor::{
-        CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider,
-        LoadedEditorDeclarations, ToolModifiers,
+        CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations, ToolModifiers,
         fixture::{build_fixture_assembly, managed_editor_dir},
     },
     session_thread::SessionThread,
@@ -54,19 +53,15 @@ impl ShapeTools {
         let assembly = build_fixture_assembly(
             &managed_editor_dir(),
             directory.path(),
-            &[(
-                "ShapeToolFixture.cs",
-                "public static class ShapeToolFixture {}",
-            )],
+            &[("ShapeToolFixture.cs", "public static class ShapeToolFixture {}")],
         );
         let mut terrain = Terrain2D::default();
         terrain.is_open_ended = open;
         terrain.set_points(points).unwrap();
         let id = uuid::Uuid::new_v4().to_string();
-        let mut node = Node::new_with_dimension(&id, "Terrain", NodeDimension::D2)
-            .with_transform_2d(Default::default());
-        node.components
-            .insert("Terrain2D".into(), terrain.encode_component());
+        let mut node =
+            Node::new_with_dimension(&id, "Terrain", NodeDimension::D2).with_transform_2d(Default::default());
+        node.components.insert("Terrain2D".into(), terrain.encode_component());
         let mut state = EditorState::default();
         state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         state.new_world_with_root("assets/shape.node", NodeDimension::D2);
@@ -81,9 +76,7 @@ impl ShapeTools {
             viewport.zoom_view(0.0);
             viewport.observe(move |view| *observed.lock().unwrap() = view.tool_shapes().to_vec());
             EditorServices::new(EditorServiceInputs {
-                session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::from_state(
-                    state,
-                ))),
+                session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::from_state(state))),
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::new(),
                 world_views: Some(acacia_editor_host::world_view::WorldViews {
@@ -101,12 +94,7 @@ impl ShapeTools {
             .handle()
             .with_services(move |services| {
                 let document = CoreClrDeclarationProducer
-                    .startup_declarations(
-                        Some(&assembly),
-                        None,
-                        &["acacia-terrain2d".to_owned()],
-                        &|_| Ok(()),
-                    )
+                    .startup_declarations(Some(&assembly), None, &["acacia-terrain2d".to_owned()], &|_| Ok(()))
                     .unwrap();
                 services
                     .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -114,11 +102,7 @@ impl ShapeTools {
                         ExtensionProvider::CoreClr,
                     ))
                     .unwrap();
-                services
-                    .session()
-                    .borrow_mut()
-                    .select_node(&selected)
-                    .is_success()
+                services.session().borrow_mut().select_node(&selected).is_success()
             })
             .expect("the session thread installs the shape tool");
         assert!(installed);
@@ -133,10 +117,7 @@ impl ShapeTools {
     }
 
     /// Run `job` against the live services on the session thread.
-    fn with<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static,
-    ) -> T {
+    fn with<T: Send + 'static>(&self, job: impl FnOnce(&std::rc::Rc<EditorServices>) -> T + Send + 'static) -> T {
         self.thread
             .handle()
             .with_services(job)
@@ -144,9 +125,10 @@ impl ShapeTools {
     }
 
     fn clear_undo(&self) {
-        let clear = self.thread.handle().dispatch(EditorHostRequest::new(
-            "Acacia.Editor.Undo.EditorUndo.Clear",
-        ));
+        let clear = self
+            .thread
+            .handle()
+            .dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Clear"));
         assert!(clear.is_success(), "{clear:?}");
     }
 
@@ -154,12 +136,7 @@ impl ShapeTools {
         let (result, active) = self.with(|services| {
             let result = services.session().borrow_mut().activate_tool(TOOL);
             services.sync_active_tool();
-            let active = services
-                .session()
-                .borrow()
-                .active_tool()
-                .as_str()
-                .to_owned();
+            let active = services.session().borrow().active_tool().as_str().to_owned();
             (result, active)
         });
         assert!(result.is_success(), "{}", result.message);
@@ -169,12 +146,7 @@ impl ShapeTools {
 
     fn points(&self) -> Vec<ShapePoint> {
         let frame = self.thread.handle().read();
-        let node = frame
-            .snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == self.node)
-            .unwrap();
+        let node = frame.snapshot.nodes.iter().find(|node| node.id == self.node).unwrap();
         Terrain2D::decode_component(&node.components["Terrain2D"])
             .unwrap()
             .points()
@@ -197,21 +169,12 @@ impl ShapeTools {
         self.pointer_with_modifiers(phase, position, ToolModifiers::default());
     }
 
-    fn pointer_with_modifiers(
-        &self,
-        phase: WorldPointerPhase,
-        position: Vec2,
-        modifiers: ToolModifiers,
-    ) {
+    fn pointer_with_modifiers(&self, phase: WorldPointerPhase, position: Vec2, modifiers: ToolModifiers) {
         self.with(move |services| {
             let view = services.render().viewport_tool_view();
-            let clip =
-                Mat4::from_cols_array(&view.view_projection) * position.extend(0.0).extend(1.0);
+            let clip = Mat4::from_cols_array(&view.view_projection) * position.extend(0.0).extend(1.0);
             let ndc = clip.truncate() / clip.w;
-            let pixel = [
-                (ndc.x + 1.0) * view.size[0] * 0.5,
-                (1.0 - ndc.y) * view.size[1] * 0.5,
-            ];
+            let pixel = [(ndc.x + 1.0) * view.size[0] * 0.5, (1.0 - ndc.y) * view.size[1] * 0.5];
             services.world_pointer(WorldPointer {
                 phase,
                 button: "left",
@@ -229,9 +192,7 @@ impl ShapeTools {
 
     fn key(&self, name: &str) {
         let name = name.to_owned();
-        assert!(self.with(move |services| {
-            services.extension_tool_key(&name, true, ToolModifiers::default())
-        }));
+        assert!(self.with(move |services| { services.extension_tool_key(&name, true, ToolModifiers::default()) }));
     }
 }
 
@@ -341,11 +302,7 @@ fn create_closed_terrain2d_makes_a_square() {
         let frame = tools.thread.handle().read();
         let snapshot = &frame.snapshot;
         assert_eq!(snapshot.nodes.len(), 2);
-        let created = snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id != tools.node)
-            .unwrap();
+        let created = snapshot.nodes.iter().find(|node| node.id != tools.node).unwrap();
         assert_eq!(created.dimension, NodeDimension::D2);
         let terrain = Terrain2D::decode_component(&created.components["Terrain2D"]).unwrap();
         assert!(!terrain.is_open_ended);

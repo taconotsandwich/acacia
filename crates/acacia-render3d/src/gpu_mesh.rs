@@ -65,9 +65,7 @@ impl MeshGpuStore {
             gpu,
             "mesh_vertex",
             &vertex_data,
-            acacia_gpu::BufferUsages::VERTEX
-                | acacia_gpu::BufferUsages::STORAGE
-                | acacia_gpu::BufferUsages::COPY_SRC,
+            acacia_gpu::BufferUsages::VERTEX | acacia_gpu::BufferUsages::STORAGE | acacia_gpu::BufferUsages::COPY_SRC,
         );
 
         let index_buffer = buffers.create_init(
@@ -114,20 +112,12 @@ impl MeshGpuStore {
     ///
     /// Reloaded, unloaded, and removed assets must be uploaded again on their
     /// next use so draw calls cannot retain stale GPU buffers.
-    pub fn invalidate_asset_events(
-        &mut self,
-        events: &[AssetEvent],
-        buffers: &mut BufferStore,
-    ) -> usize {
+    pub fn invalidate_asset_events(&mut self, events: &[AssetEvent], buffers: &mut BufferStore) -> usize {
         let mut removed = 0;
         for event in events {
             let id = match event {
-                AssetEvent::Reloaded { id }
-                | AssetEvent::Unloaded { id }
-                | AssetEvent::Removed { id } => *id,
-                AssetEvent::Loaded { .. }
-                | AssetEvent::Failed { .. }
-                | AssetEvent::ReloadFailed { .. } => continue,
+                AssetEvent::Reloaded { id } | AssetEvent::Unloaded { id } | AssetEvent::Removed { id } => *id,
+                AssetEvent::Loaded { .. } | AssetEvent::Failed { .. } | AssetEvent::ReloadFailed { .. } => continue,
             };
             if self.remove(id, buffers) {
                 removed += 1;
@@ -145,12 +135,8 @@ impl MeshGpuStore {
         let mut removed = 0;
         for event in events {
             let id = match event {
-                AssetEvent::Reloaded { id }
-                | AssetEvent::Unloaded { id }
-                | AssetEvent::Removed { id } => *id,
-                AssetEvent::Loaded { .. }
-                | AssetEvent::Failed { .. }
-                | AssetEvent::ReloadFailed { .. } => continue,
+                AssetEvent::Reloaded { id } | AssetEvent::Unloaded { id } | AssetEvent::Removed { id } => *id,
+                AssetEvent::Loaded { .. } | AssetEvent::Failed { .. } | AssetEvent::ReloadFailed { .. } => continue,
             };
             if self.meshes.remove(&id).is_some() {
                 removed += 1;
@@ -165,12 +151,8 @@ impl MeshGpuStore {
         buffers: &mut BufferStore,
     ) -> usize {
         self.stale_ids_scratch.clear();
-        self.stale_ids_scratch.extend(
-            self.meshes
-                .keys()
-                .copied()
-                .filter(|id| !live_ids.contains(id)),
-        );
+        self.stale_ids_scratch
+            .extend(self.meshes.keys().copied().filter(|id| !live_ids.contains(id)));
         let count = self.stale_ids_scratch.len();
         while let Some(id) = self.stale_ids_scratch.pop() {
             self.remove(id, buffers);

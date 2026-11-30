@@ -33,20 +33,14 @@ fn managed_enumerations() -> BTreeMap<String, BTreeMap<String, usize>> {
         "managed reflection failed: {}",
         String::from_utf8_lossy(&run.stderr)
     );
-    toml::from_str(std::str::from_utf8(&run.stdout).expect("UTF-8 enum data"))
-        .expect("compiled enum names and values")
+    toml::from_str(std::str::from_utf8(&run.stdout).expect("UTF-8 enum data")).expect("compiled enum names and values")
 }
 
 fn pascal(name: &str) -> String {
     name.split('_')
         .map(|part| {
             let mut chars = part.chars();
-            chars
-                .next()
-                .unwrap()
-                .to_uppercase()
-                .chain(chars)
-                .collect::<String>()
+            chars.next().unwrap().to_uppercase().chain(chars).collect::<String>()
         })
         .collect()
 }

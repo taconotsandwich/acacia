@@ -11,14 +11,7 @@ fn registered_component_bindings_use_typed_native_access_and_restore() {
     world.register_component::<Color>("Color");
     let entity = world.spawn();
     world.add_component(entity, Color { value: Vec4::ONE });
-    TweenBinding::<Vec4>::register_native::<Color>(
-        &mut world,
-        "value",
-        0,
-        |c| c.value,
-        |c, v| c.value = v,
-    )
-    .unwrap();
+    TweenBinding::<Vec4>::register_native::<Color>(&mut world, "value", 0, |c| c.value, |c, v| c.value = v).unwrap();
     let binding = TweenPreviewBinding {
         name: "color".into(),
         node_id: "node".into(),
@@ -28,8 +21,7 @@ fn registered_component_bindings_use_typed_native_access_and_restore() {
             kind: TweenValueKind::Vector4,
         },
     };
-    let bindings =
-        resolve_bindings(&world, std::slice::from_ref(&binding), |_| Some(entity)).unwrap();
+    let bindings = resolve_bindings(&world, std::slice::from_ref(&binding), |_| Some(entity)).unwrap();
     let clip = TweenClip::to(
         TweenTarget::<Vec4>::named("color").unwrap(),
         Vec4::ZERO,
@@ -41,24 +33,12 @@ fn registered_component_bindings_use_typed_native_access_and_restore() {
         let mut preview = TweenPreview::begin(&mut world, &clip, &bindings).unwrap();
         preview.seek(0.5).unwrap();
         assert_eq!(
-            preview
-                .world()
-                .get_component::<Color>(entity)
-                .unwrap()
-                .value,
+            preview.world().get_component::<Color>(entity).unwrap().value,
             Vec4::splat(0.5)
         );
     }
-    assert_eq!(
-        world.get_component::<Color>(entity).unwrap().value,
-        Vec4::ONE
-    );
-    assert!(
-        resolve_bindings(&world, &[binding.clone(), binding.clone()], |_| Some(
-            entity
-        ))
-        .is_err()
-    );
+    assert_eq!(world.get_component::<Color>(entity).unwrap().value, Vec4::ONE);
+    assert!(resolve_bindings(&world, &[binding.clone(), binding.clone()], |_| Some(entity)).is_err());
     assert!(resolve_bindings(&world, std::slice::from_ref(&binding), |_| None).is_err());
     let bad = TweenPreviewBinding {
         target: TweenPreviewTarget::Component {

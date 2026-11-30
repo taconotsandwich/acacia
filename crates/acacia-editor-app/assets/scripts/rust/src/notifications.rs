@@ -1,6 +1,4 @@
-use acacia_editor_host::notifications::{
-    AUTO_DISMISS, EditorNotification, NotificationKind, NotificationQueue,
-};
+use acacia_editor_host::notifications::{AUTO_DISMISS, EditorNotification, NotificationKind, NotificationQueue};
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
 use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 

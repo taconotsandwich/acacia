@@ -3,28 +3,17 @@ use super::*;
 #[test]
 fn upper_channels_feed_the_reverb_network_and_receive_its_wet_tail() {
     for channels in [12, acacia_audio_core::MAX_AUDIO_CHANNELS] {
-        let mut effect = Reverb::new(
-            channels,
-            SAMPLE_RATE,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap();
+        let mut effect = Reverb::new(channels, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
         effect.set_param(Reverb::MIX, 1.0.into());
         effect.set_param(Reverb::PRE_DELAY_MS, 0.0.into());
         effect.set_param(Reverb::ROOM_SIZE, 0.0.into());
         let mut samples = vec![0.0; 4096 * channels];
         samples[channels - 1] = 1.0;
-        let memory = measure_memory_operations(|| {
-            effect.process(&mut samples, 4096, channels, SAMPLE_RATE, None)
-        });
+        let memory = measure_memory_operations(|| effect.process(&mut samples, 4096, channels, SAMPLE_RATE, None));
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         assert_eq!(&samples[..channels], vec![0.0; channels]);
         for channel in [0, channels - 1] {
-            assert!(
-                samples
-                    .chunks_exact(channels)
-                    .any(|frame| frame[channel].abs() > 0.001)
-            );
+            assert!(samples.chunks_exact(channels).any(|frame| frame[channel].abs() > 0.001));
         }
         effect.reset();
         samples.fill(0.0);
@@ -116,24 +105,12 @@ fn wide_biquads_and_delay_lines_keep_each_channel_independent() {
     ] {
         let config: DspEffectConfig = toml::from_str(&format!("type = \"{tag}\"")).unwrap();
         let mut mono = config
-            .build(
-                1024,
-                1,
-                SAMPLE_RATE,
-                &acacia_audio_core::AudioMemory::default(),
-            )
+            .build(1024, 1, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default())
             .unwrap();
         let mut wide = config
-            .build(
-                1024,
-                channels,
-                SAMPLE_RATE,
-                &acacia_audio_core::AudioMemory::default(),
-            )
+            .build(1024, channels, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default())
             .unwrap();
-        let mut expected: Vec<_> = (0..1024)
-            .map(|frame| (frame as f32 * 0.03).sin() * 0.5)
-            .collect();
+        let mut expected: Vec<_> = (0..1024).map(|frame| (frame as f32 * 0.03).sin() * 0.5).collect();
         let mut actual = vec![0.0; 1024 * channels];
         for (frame, value) in actual.chunks_exact_mut(channels).zip(&expected) {
             frame[channels - 1] = *value;

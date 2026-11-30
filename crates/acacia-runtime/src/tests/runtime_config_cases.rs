@@ -76,8 +76,7 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
 fn runtime_config_load_maps_binary_manifest_fields() {
     let data_dir = tempfile::tempdir().expect("temporary data directory");
     let mut manifest = minimal_binary_manifest();
-    manifest.engine_identity =
-        EngineBuildIdentity::new("0.7.0".into(), "b".repeat(40), true).unwrap();
+    manifest.engine_identity = EngineBuildIdentity::new("0.7.0".into(), "b".repeat(40), true).unwrap();
     manifest.project_name = "Mapped".to_string();
     manifest.engine_packages = vec!["acacia-core".to_string()];
     manifest.graphics.device_preference = acacia_loader::GraphicsPreference::Efficiency;

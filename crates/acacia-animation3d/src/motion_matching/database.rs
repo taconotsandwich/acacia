@@ -82,10 +82,7 @@ impl MotionDatabase {
 
     /// Get the tag mask bit for a named tag. Returns None if not found.
     pub fn tag_bit(&self, name: &str) -> Option<u32> {
-        self.tag_names
-            .iter()
-            .position(|n| n == name)
-            .map(|i| i as u32)
+        self.tag_names.iter().position(|n| n == name).map(|i| i as u32)
     }
 
     fn decode(bytes: &[u8]) -> Result<Self, AssetError> {
@@ -95,41 +92,32 @@ impl MotionDatabase {
                 Self::TYPE_NAME
             ))
         };
-        let database: Self =
-            crate::asset_codec::decode(bytes).map_err(|err| stale(err.to_string()))?;
+        let database: Self = crate::asset_codec::decode(bytes).map_err(|err| stale(err.to_string()))?;
         if database.format_version != FORMAT_VERSION {
             return Err(stale(format!(
                 "format version {}, expected {FORMAT_VERSION}",
                 database.format_version
             )));
         }
-        database.validate().map_err(|reason| {
-            AssetError::Deserialize(format!("invalid {}: {reason}", Self::TYPE_NAME))
-        })?;
+        database
+            .validate()
+            .map_err(|reason| AssetError::Deserialize(format!("invalid {}: {reason}", Self::TYPE_NAME)))?;
         Ok(database)
     }
 
     fn validate(&self) -> Result<(), &'static str> {
         self.schema.validate()?;
         let frames = self.frame_count as usize;
-        if [
-            self.clip_indices.len(),
-            self.clip_times.len(),
-            self.tags.len(),
-        ]
-        .iter()
-        .any(|length| *length != frames)
+        if [self.clip_indices.len(), self.clip_times.len(), self.tags.len()]
+            .iter()
+            .any(|length| *length != frames)
         {
             return Err("per-frame arrays do not match the frame count");
         }
         if frames.checked_mul(self.schema.dimension()) != Some(self.features.len()) {
             return Err("feature count does not match the frame count and schema dimension");
         }
-        if self
-            .clip_indices
-            .iter()
-            .any(|clip| *clip as usize >= self.clips.len())
-        {
+        if self.clip_indices.iter().any(|clip| *clip as usize >= self.clips.len()) {
             return Err("a frame references a missing clip");
         }
         if !self.sample_rate.is_finite()

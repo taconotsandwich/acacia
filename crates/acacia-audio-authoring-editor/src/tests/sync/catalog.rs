@@ -4,9 +4,7 @@
 use acacia_audio::{EventCommand, ParameterFlags};
 use acacia_audio_event_model::dialogue::DIALOGUE_WILDCARD;
 
-use super::catalog::{
-    SyncKind, check_rename, check_scope, index, project_problems, resolve, set_scope,
-};
+use super::catalog::{SyncKind, check_rename, check_scope, index, project_problems, resolve, set_scope};
 use super::manager::ManagerForm;
 use super::names::SyncTarget;
 use super::names_tests::{
@@ -91,10 +89,7 @@ fn the_form_lists_searches_and_shows_uses() {
 
     let all = list(&ManagerForm::default());
     assert!(all.contains("rtpc speed (global), 2 uses"), "{all}");
-    assert!(
-        all.contains("switch surface (instance): grass, wood, 2 uses"),
-        "{all}"
-    );
+    assert!(all.contains("switch surface (instance): grass, wood, 2 uses"), "{all}");
     assert!(all.contains("state combat: calm, alert, 1 use"), "{all}");
     assert!(all.contains("trigger hit, 1 use"), "{all}");
     assert!(all.contains("rtpc Distance (built-in), 0 uses"), "{all}");
@@ -147,19 +142,13 @@ fn the_form_lists_searches_and_shows_uses() {
         name: "nothing".to_string(),
         ..ManagerForm::default()
     };
-    assert_eq!(
-        form.usage(&documents, &entries),
-        "No game sync is named 'nothing'."
-    );
+    assert_eq!(form.usage(&documents, &entries), "No game sync is named 'nothing'.");
     assert_eq!(ManagerForm::default().usage(&documents, &entries), "");
     let form = ManagerForm {
         name: "Distance".to_string(),
         ..ManagerForm::default()
     };
-    assert_eq!(
-        form.usage(&documents, &entries),
-        "No document uses 'Distance'."
-    );
+    assert_eq!(form.usage(&documents, &entries), "No document uses 'Distance'.");
 }
 
 #[test]
@@ -184,10 +173,7 @@ fn a_name_of_two_kinds_needs_a_kind() {
             state: "alert".to_string()
         })
     );
-    assert_eq!(
-        resolve(&entries, None, "surface", ""),
-        Ok(parameter("surface"))
-    );
+    assert_eq!(resolve(&entries, None, "surface", ""), Ok(parameter("surface")));
     assert_eq!(
         resolve(&entries, None, "surface", "wood"),
         Ok(SyncTarget::Label {
@@ -220,11 +206,7 @@ fn a_rename_that_would_merge_or_miss_is_refused() {
     refuse(&speed, "Distance", "built-in");
     refuse(&speed, "surface", "already names a parameter");
     refuse(&parameter("Distance"), "pace", "built-in");
-    refuse(
-        &SyncTarget::Trigger("hit".to_string()),
-        "hit",
-        "already named",
-    );
+    refuse(&SyncTarget::Trigger("hit".to_string()), "hit", "already named");
     refuse(
         &SyncTarget::Label {
             parameter: "surface".to_string(),
@@ -283,9 +265,7 @@ fn a_rename_that_would_merge_or_miss_is_refused() {
     assert!(refused.contains("already names a state group"), "{refused}");
 
     let mut unread = listed_project();
-    unread
-        .unreadable
-        .push("assets/broken.acaciadata: bad".to_string());
+    unread.unreadable.push("assets/broken.acaciadata: bad".to_string());
     let entries = index(&unread);
     let refused = check_rename(&unread, &entries, &parameter("speed"), "pace").unwrap_err();
     assert!(refused.contains("assets/broken.acaciadata"), "{refused}");
@@ -296,11 +276,7 @@ fn a_rename_that_would_merge_or_miss_is_refused() {
 #[test]
 fn scope_is_set_on_every_declaration_and_keeps_other_flags() {
     let mut event = event_with(vec![
-        continuous(
-            "speed",
-            1.0,
-            ParameterFlags::GLOBAL | ParameterFlags::READ_ONLY,
-        ),
+        continuous("speed", 1.0, ParameterFlags::GLOBAL | ParameterFlags::READ_ONLY),
         continuous("other", 1.0, ParameterFlags::GLOBAL),
     ]);
     set_scope(&mut event, "speed", ParameterFlags::OWNER);
@@ -400,10 +376,7 @@ fn what_is_wrong_across_the_project_is_reported() {
         holds("a.acaciadata and b.acaciadata declare 'shared' differently"),
         "{problems:?}"
     );
-    assert!(
-        holds("conflicting global parameter definitions"),
-        "{problems:?}"
-    );
+    assert!(holds("conflicting global parameter definitions"), "{problems:?}");
     assert!(
         holds("'mixed' has more than one scope: instance in a.acaciadata, global in b.acaciadata."),
         "{problems:?}"
@@ -428,9 +401,12 @@ fn what_the_mixer_binds_is_a_global_parameter_of_the_project() {
     let entries = index(&documents);
     let speed = entries.iter().find(|entry| entry.name == "speed").unwrap();
     assert_eq!(speed.scope, "global");
-    assert!(speed.uses.iter().any(|used| {
-        used.path == MIXER_SETTINGS_PATH && used.site == "bus_bindings.parameters[0].name"
-    }));
+    assert!(
+        speed
+            .uses
+            .iter()
+            .any(|used| { used.path == MIXER_SETTINGS_PATH && used.site == "bus_bindings.parameters[0].name" })
+    );
     assert_eq!(project_problems(&documents), Vec::<String>::new());
 
     let refused = check_scope(&documents, &parameter("speed"), "instance").unwrap_err();
@@ -444,8 +420,7 @@ fn what_the_mixer_binds_is_a_global_parameter_of_the_project() {
     assert!(
         problems
             .iter()
-            .any(|line| line.contains("declare 'speed' differently")
-                && line.contains(MIXER_SETTINGS_PATH)),
+            .any(|line| line.contains("declare 'speed' differently") && line.contains(MIXER_SETTINGS_PATH)),
         "{problems:?}"
     );
 

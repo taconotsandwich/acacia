@@ -18,10 +18,7 @@ impl Snapshot<'_> {
 }
 
 impl TimePitchProcessor {
-    pub fn read_snapshot<'a>(
-        &mut self,
-        reader: &mut Reader<'a>,
-    ) -> Result<Snapshot<'a>, DspSnapshotError> {
+    pub fn read_snapshot<'a>(&mut self, reader: &mut Reader<'a>) -> Result<Snapshot<'a>, DspSnapshotError> {
         let start = reader.remaining();
         let (input_frames, first_position) = self.read_history(reader, false)?;
         Ok(Snapshot {
@@ -35,16 +32,10 @@ impl TimePitchProcessor {
         let mut reader = Reader::from_bytes(saved.bytes);
         self.read_history(&mut reader, true)
             .expect("validated processor history uses the same prepared storage");
-        reader
-            .finish()
-            .expect("validated processor history is complete");
+        reader.finish().expect("validated processor history is complete");
     }
 
-    fn read_history(
-        &mut self,
-        reader: &mut Reader<'_>,
-        apply: bool,
-    ) -> Result<(u64, f64), DspSnapshotError> {
+    fn read_history(&mut self, reader: &mut Reader<'_>, apply: bool) -> Result<(u64, f64), DspSnapshotError> {
         if reader.read::<u32>()? != FORMAT {
             return Err(DspSnapshotError::InvalidState);
         }
@@ -52,11 +43,7 @@ impl TimePitchProcessor {
         let rate: u32 = reader.read()?;
         let window: usize = reader.read()?;
         let hop: usize = reader.read()?;
-        if channels != self.channels
-            || rate != self.sample_rate
-            || window != self.window
-            || hop != self.hop
-        {
+        if channels != self.channels || rate != self.sample_rate || window != self.window || hop != self.hop {
             return Err(DspSnapshotError::InvalidState);
         }
         if reader.read::<usize>()? != channels {
@@ -76,8 +63,7 @@ impl TimePitchProcessor {
         }
         let filled: usize = reader.read()?;
         let input_frames: u64 = reader.read()?;
-        let stretched = reader
-            .bounded_sequence(self.stretched.capacity(), |_, value: f32| value.is_finite())?;
+        let stretched = reader.bounded_sequence(self.stretched.capacity(), |_, value: f32| value.is_finite())?;
         let synthesis_end: f64 = reader.read()?;
         let output_fraction: f64 = reader.read()?;
         let valid_position = |position: SourcePosition| {
@@ -87,23 +73,20 @@ impl TimePitchProcessor {
         };
         let mut first_position = input_frames as f64;
         let mut pending_frames = Some(0usize);
-        let segments =
-            reader.bounded_sequence(self.segments.capacity(), |_, segment: Segment| {
-                first_position = first_position.min(segment.source.frame);
-                pending_frames = pending_frames.and_then(|count| count.checked_add(segment.frames));
-                segment.position.is_finite()
-                    && (0.0..=synthesis_end).contains(&segment.position)
-                    && (1..=hop * 4 + 1).contains(&segment.frames)
-                    && (MIN_RATE..=MAX_RATE).contains(&segment.pitch)
-                    && valid_position(segment.source)
-            })?;
-        let output =
-            reader.bounded_sequence(self.output.capacity(), |_, value: f32| value.is_finite())?;
-        let positions =
-            reader.bounded_sequence(self.positions.capacity(), |_, position: SourcePosition| {
-                first_position = first_position.min(position.frame);
-                valid_position(position)
-            })?;
+        let segments = reader.bounded_sequence(self.segments.capacity(), |_, segment: Segment| {
+            first_position = first_position.min(segment.source.frame);
+            pending_frames = pending_frames.and_then(|count| count.checked_add(segment.frames));
+            segment.position.is_finite()
+                && (0.0..=synthesis_end).contains(&segment.position)
+                && (1..=hop * 4 + 1).contains(&segment.frames)
+                && (MIN_RATE..=MAX_RATE).contains(&segment.pitch)
+                && valid_position(segment.source)
+        })?;
+        let output = reader.bounded_sequence(self.output.capacity(), |_, value: f32| value.is_finite())?;
+        let positions = reader.bounded_sequence(self.positions.capacity(), |_, position: SourcePosition| {
+            first_position = first_position.min(position.frame);
+            valid_position(position)
+        })?;
         let expected_filled = if input_frames < window as u64 {
             input_frames as usize
         } else {

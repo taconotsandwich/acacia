@@ -87,6 +87,4 @@ pub use properties::{
     acacia_render2d_sprite_renderer_set_flip_x, acacia_render2d_sprite_renderer_set_flip_y,
     acacia_render2d_sprite_renderer_set_sorting_order, acacia_render2d_sprite_renderer_set_visible,
 };
-pub use sprite::{
-    acacia_render2d_sprite_renderer_get_sprite, acacia_render2d_sprite_renderer_set_sprite,
-};
+pub use sprite::{acacia_render2d_sprite_renderer_get_sprite, acacia_render2d_sprite_renderer_set_sprite};

@@ -56,7 +56,10 @@ html, body { margin: 0; padding: 0; }
 #[test]
 fn projected_item_commands_match_the_collection_item_handle() {
     let (mut app, canvas) = action_probe_app();
-    app.world.add_component(canvas, overlay_canvas(loaded_ui_document(r#"
+    app.world.add_component(
+        canvas,
+        overlay_canvas(loaded_ui_document(
+            r#"
 <html><head><style>
 html, body { margin: 0; padding: 0; }
 #rows { display: flex; flex-direction: column; width: 160px; }
@@ -64,14 +67,13 @@ button { width: 160px; height: 40px; padding: 0; border-width: 0; }
 span { display: block; width: 100px; height: 40px; }
 </style><ui-template name="file">
 <button id="item" data-action="open" data-item-key="$key"><span id="label" data-bind-text="$key"></span></button>
-</ui-template></head><body><div id="rows" data-items="files" data-item-template="file"></div></body></html>"#)));
+</ui-template></head><body><div id="rows" data-items="files" data-item-template="file"></div></body></html>"#,
+        )),
+    );
     app.run_frame(FrameExecution::UpdateOnly);
     let key = UiSelectionKey::Text("notes.txt".into());
     acacia_ui_mount::replace_presentation_collection(
-        app.world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(canvas)
-            .unwrap(),
+        app.world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
         UiCollectionId::from_name("files"),
         vec![UiCollectionRecord::new(key.clone(), vec![])],
     )

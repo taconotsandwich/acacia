@@ -13,8 +13,7 @@ pub mod tracing_layer;
 pub use builtin::register_builtin_commands;
 pub use collector::{LogCollector, LogCollectorReceiver, LogCollectorSender};
 pub use command::{
-    CommandHandler, CommandHandlerFn, CommandRegistry, CommandResult, ConsoleVar, ConsoleVarType,
-    RegisteredCommand,
+    CommandHandler, CommandHandlerFn, CommandRegistry, CommandResult, ConsoleVar, ConsoleVarType, RegisteredCommand,
 };
 pub use entry::{LogEntry, LogLevel, LogSource};
 pub use parser::parse_command;

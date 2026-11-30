@@ -5,9 +5,7 @@ use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_audio::{
-    AudioBankAsset, AudioLanguageVariants, AudioState, EventState, Fade, Instrument, Quantization,
-};
+use acacia_audio::{AudioBankAsset, AudioLanguageVariants, AudioState, EventState, Fade, Instrument, Quantization};
 use acacia_audio_authoring_editor::event::event_template;
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_script_rs::editor::AssetId;
@@ -21,11 +19,7 @@ const GERMAN: &str = "project://assets/de.wav";
 const FRENCH: &str = "project://assets/fr.wav";
 const ASSETS: [&str; 3] = ["assets/en.wav", "assets/de.wav", "assets/fr.wav"];
 /// Each language's line, at a level that tells it apart in rendered samples.
-const LINES: [(&str, &str, i16); 3] = [
-    (ENGLISH, "en", 16_384),
-    (GERMAN, "de", 8_192),
-    (FRENCH, "fr", 4_096),
-];
+const LINES: [(&str, &str, i16); 3] = [(ENGLISH, "en", 16_384), (GERMAN, "de", 8_192), (FRENCH, "fr", 4_096)];
 const FRAMES: usize = 9_600;
 const HEARD: usize = 256;
 const STOP_ROUNDS: usize = 8;
@@ -38,9 +32,7 @@ fn level(sample: i16) -> f32 {
 /// Start an event that names the document, and what it renders.
 fn heard(stage: &mut Stage, line: &str) -> Vec<f32> {
     let mut event = parse(&event_template("say"));
-    event.instrument = Instrument::Single {
-        clip: line.to_owned(),
-    };
+    event.instrument = Instrument::Single { clip: line.to_owned() };
     let id = stage.events().create(Arc::new(event)).unwrap();
     stage.events().start(id, Quantization::Immediate).unwrap();
     for _ in 0..1000 {
@@ -73,11 +65,7 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
     create(&mut editor, "line", ENGLISH);
     settle_on(&mut editor, REFERENCE, ENGLISH);
     editor.type_into(VARIANTS, &format!("de={GERMAN}, fr={FRENCH}"));
-    settle_on(
-        &mut editor,
-        REPORT,
-        "Languages: de, fr\nEvery document names them all.",
-    );
+    settle_on(&mut editor, REPORT, "Languages: de, fr\nEvery document names them all.");
     save(&mut editor);
     let saved = editor.disk(LINE);
     editor.stop();
@@ -92,14 +80,8 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
     let line = {
         let audio = stage.engine.app.world.resource::<AudioState>();
         let asset = AudioBankAsset::LanguageVariants(AssetId::new(), Arc::new(document));
-        audio
-            .banks()
-            .insert(stage.engine.bank, "line", asset)
-            .unwrap();
-        audio
-            .banks()
-            .asset_reference(stage.engine.bank, "line")
-            .unwrap()
+        audio.banks().insert(stage.engine.bank, "line", asset).unwrap();
+        audio.banks().asset_reference(stage.engine.bank, "line").unwrap()
     };
 
     for (language, sample) in [

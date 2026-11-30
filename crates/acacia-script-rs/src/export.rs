@@ -44,8 +44,8 @@ use linkme::distributed_slice;
 pub use ::alloc::{string::String, vec::Vec};
 
 use crate::callbacks::{
-    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost,
-    OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
+    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
+    OnDisable, OnEnable, Start, Update,
 };
 use crate::ctx::ScriptCtx;
 pub use crate::field_access::{CaptureScriptFields, ScriptFieldAccess, ScriptFieldValues};
@@ -57,10 +57,9 @@ use crate::mask::Callback;
 // passes `crate = ::acacia_script_rs::__private::linkme` to linkme's element
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::registry::records::{
-    AccessList, AccessName, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
-    CLAIM_AXIS_RESOURCE_WRITE, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldContainer, FieldKind, FieldMeta,
-    InspectorArgument, InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk,
+    AccessList, AccessName, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, CallbackStatus,
+    CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk, FieldAttribute, FieldContainer,
+    FieldKind, FieldMeta, InspectorArgument, InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk,
     SCRIPT_ABI_REVISION, ScriptPresentation, ScriptRecord,
 };
 pub use ::linkme;
@@ -79,9 +78,9 @@ pub use acacia_script_fields::ReplicationPolicy;
 // thunk it registers, the scripting-core parse view / error the two use, and the
 // default-field payload builder the derive fills from a `Default` instance.
 pub use crate::fields::{
-    AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldElement, FieldTable,
-    FieldValue, enum_to_authored, field_deserialize_thunk, read_enum_field, read_enum_list,
-    read_table, read_table_into, read_table_list, table_to_authored,
+    AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldElement, FieldTable, FieldValue,
+    enum_to_authored, field_deserialize_thunk, read_enum_field, read_enum_list, read_table, read_table_into,
+    read_table_list, table_to_authored,
 };
 
 // The reference `#[field]` type, re-exported so the derive names it (and any
@@ -258,8 +257,7 @@ pub fn make_data_record<T: Default + Send + Sync + 'static>(
 /// channel, and it already runs the type's `Default`, which may panic too.
 pub fn leak_field_defaults(entries: Vec<(String, Value)>) -> &'static [u8] {
     let table: Table = entries.into_iter().collect();
-    let bytes = encode_table(&table)
-        .expect("a `#[field]` default must fit the payload's u32 length prefixes");
+    let bytes = encode_table(&table).expect("a `#[field]` default must fit the payload's u32 length prefixes");
     Vec::leak(bytes)
 }
 
@@ -315,12 +313,8 @@ pub fn register_column<T: Clone + Send + Sync + 'static>(
     id: acacia_ecs::ComponentTypeId,
     name: &'static str,
 ) {
-    world
-        .component_registry_mut()
-        .register_typed_by_id::<T>(id, name);
-    world
-        .component_registry_mut()
-        .register_dynamic_enablement(id);
+    world.component_registry_mut().register_typed_by_id::<T>(id, name);
+    world.component_registry_mut().register_dynamic_enablement(id);
 }
 
 pub fn deserialize_thunk<T: 'static>(instance: &mut dyn Any, _payload: &[u8]) -> DeserializeStatus {
@@ -340,41 +334,21 @@ pub use crate::behavior::export::{BehaviorSlot, BehaviorSlotFallback, behavior_t
 pub use crate::methods::export::{MethodSlot, MethodSlotFallback};
 
 pub trait RpcSlot {
-    fn rpc_slot(
-        &self,
-    ) -> (
-        &'static [crate::rpc::ScriptRpcMethod],
-        Option<crate::rpc::RpcThunk>,
-    );
+    fn rpc_slot(&self) -> (&'static [crate::rpc::ScriptRpcMethod], Option<crate::rpc::RpcThunk>);
 }
 
 pub trait RpcSlotFallback {
-    fn rpc_slot(
-        &self,
-    ) -> (
-        &'static [crate::rpc::ScriptRpcMethod],
-        Option<crate::rpc::RpcThunk>,
-    );
+    fn rpc_slot(&self) -> (&'static [crate::rpc::ScriptRpcMethod], Option<crate::rpc::RpcThunk>);
 }
 
 impl<T: crate::rpc::ScriptRpcMethods + 'static> RpcSlot for Probe<T> {
-    fn rpc_slot(
-        &self,
-    ) -> (
-        &'static [crate::rpc::ScriptRpcMethod],
-        Option<crate::rpc::RpcThunk>,
-    ) {
+    fn rpc_slot(&self) -> (&'static [crate::rpc::ScriptRpcMethod], Option<crate::rpc::RpcThunk>) {
         (T::rpc_methods(), Some(rpc_thunk::<T>))
     }
 }
 
 impl<T> RpcSlotFallback for &Probe<T> {
-    fn rpc_slot(
-        &self,
-    ) -> (
-        &'static [crate::rpc::ScriptRpcMethod],
-        Option<crate::rpc::RpcThunk>,
-    ) {
+    fn rpc_slot(&self) -> (&'static [crate::rpc::ScriptRpcMethod], Option<crate::rpc::RpcThunk>) {
         (&[], None)
     }
 }
@@ -399,17 +373,13 @@ fn rpc_thunk<T: crate::rpc::ScriptRpcMethods + 'static>(
 /// the emitted code is a single method call per callback.
 macro_rules! define_callback_probe {
     ($trait:ident, $method:ident, $thunk:ident, $slot_trait:ident, $fallback_trait:ident, $slot_method:ident) => {
-        pub fn $thunk<T: $trait + 'static>(
-            inst: &mut dyn Any,
-            ctx: &mut ScriptCtx,
-        ) -> CallbackStatus {
+        pub fn $thunk<T: $trait + 'static>(inst: &mut dyn Any, ctx: &mut ScriptCtx) -> CallbackStatus {
             let Some(instance) = inst.downcast_mut::<T>() else {
                 return CallbackStatus::FAULT;
             };
-            let outcome =
-                guard_entry_point(concat!("script callback ", stringify!($trait)), || {
-                    instance.$method(ctx)
-                });
+            let outcome = guard_entry_point(concat!("script callback ", stringify!($trait)), || {
+                instance.$method(ctx)
+            });
             if outcome.is_ok() {
                 CallbackStatus::OK
             } else {
@@ -443,14 +413,7 @@ macro_rules! define_callback_probe {
     };
 }
 
-define_callback_probe!(
-    Awake,
-    awake,
-    awake_thunk,
-    AwakeSlot,
-    AwakeSlotFallback,
-    awake_slot
-);
+define_callback_probe!(Awake, awake, awake_thunk, AwakeSlot, AwakeSlotFallback, awake_slot);
 define_callback_probe!(
     OnEnable,
     on_enable,
@@ -459,14 +422,7 @@ define_callback_probe!(
     OnEnableSlotFallback,
     on_enable_slot
 );
-define_callback_probe!(
-    Start,
-    start,
-    start_thunk,
-    StartSlot,
-    StartSlotFallback,
-    start_slot
-);
+define_callback_probe!(Start, start, start_thunk, StartSlot, StartSlotFallback, start_slot);
 define_callback_probe!(
     Update,
     update,

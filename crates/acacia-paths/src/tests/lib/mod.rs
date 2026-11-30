@@ -1,7 +1,5 @@
 use super::*;
-use crate::bundle::{
-    macos_contents_dir_from_executable, outer_macos_contents_dir_from_helper_executable,
-};
+use crate::bundle::{macos_contents_dir_from_executable, outer_macos_contents_dir_from_helper_executable};
 
 #[test]
 fn macos_contents_dir_recognizes_flat_app_executable() {
@@ -46,10 +44,7 @@ fn macos_bundle_helpers_reject_non_bundle_executable() {
     let executable = Path::new("/usr/local/bin/acacia");
 
     assert_eq!(macos_contents_dir_from_executable(executable), None);
-    assert_eq!(
-        outer_macos_contents_dir_from_helper_executable(executable),
-        None
-    );
+    assert_eq!(outer_macos_contents_dir_from_helper_executable(executable), None);
 }
 
 #[test]
@@ -115,10 +110,7 @@ fn discovery_reads_the_portable_root_from_the_child_environment() {
     const CHILD: &str = "ACACIA_PATHS_HOME_FIXTURE";
     if std::env::var_os(CHILD).is_some() {
         let root = PathBuf::from(std::env::var_os("ACACIA_HOME").unwrap());
-        assert_eq!(
-            AcaciaPaths::discover().unwrap(),
-            AcaciaPaths::from_root(root)
-        );
+        assert_eq!(AcaciaPaths::discover().unwrap(), AcaciaPaths::from_root(root));
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -141,10 +133,7 @@ fn canonical_project_paths_share_one_state_key() {
     let project = temp.path().join("project");
     std::fs::create_dir(&project).unwrap();
 
-    assert_eq!(
-        project_path_key(&project),
-        project_path_key(&project.join("."))
-    );
+    assert_eq!(project_path_key(&project), project_path_key(&project.join(".")));
 }
 
 #[test]
@@ -225,8 +214,5 @@ fn machine_local_roots_are_distinct_siblings() {
         project_packages_dir(project_root),
         Path::new("/projects/hero/caches/packages")
     );
-    assert_ne!(
-        project_bindings_dir(project_root),
-        project_cache_dir(project_root)
-    );
+    assert_ne!(project_bindings_dir(project_root), project_cache_dir(project_root));
 }

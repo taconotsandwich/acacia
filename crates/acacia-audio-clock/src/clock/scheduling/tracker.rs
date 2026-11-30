@@ -58,9 +58,7 @@ impl BeatTracker {
                 Kind::Bar => Quantization::NextBar,
                 Kind::Subdivision(value) => value,
             };
-            let ratio = clock
-                .grid_ratio(quantization)
-                .expect("subscribed musical grid");
+            let ratio = clock.grid_ratio(quantization).expect("subscribed musical grid");
             let Some(first) = last_line(clock, ratio, self.last_sample).checked_add(1) else {
                 continue;
             };
@@ -98,9 +96,7 @@ impl BeatTracker {
             }
         }
         let omitted = available - notices.len() as u128;
-        self.dropped = self
-            .dropped
-            .saturating_add(u64::try_from(omitted).unwrap_or(u64::MAX));
+        self.dropped = self.dropped.saturating_add(u64::try_from(omitted).unwrap_or(u64::MAX));
         self.last_sample = sample;
         notices.reverse();
         notices.into_iter()

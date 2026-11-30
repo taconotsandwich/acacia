@@ -4,8 +4,8 @@
 
 use acacia_app::AuthoringSettingsProvider;
 use acacia_audio::{
-    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioOutputFormat,
-    AudioOutputMode, AudioPlugin, AudioState, switch_audio_output_mode,
+    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioOutputFormat, AudioOutputMode,
+    AudioPlugin, AudioState, switch_audio_output_mode,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -39,8 +39,7 @@ impl OutputHost for SystemOutputHost {
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(config.clone());
         app.add_plugin(AudioPlugin::without_output());
-        switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime)
-            .map_err(|error| error.to_string())?;
+        switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime).map_err(|error| error.to_string())?;
         let format = app
             .world
             .resource::<AudioState>()
@@ -93,9 +92,7 @@ impl OutputChoice {
             buffer_size: self.buffer_size,
             ..config.clone()
         };
-        applied
-            .to_value_table()
-            .map_err(|error| error.to_string())?;
+        applied.to_value_table().map_err(|error| error.to_string())?;
         Ok(applied)
     }
 }
@@ -149,8 +146,7 @@ fn parse_backend(text: &str) -> Result<Option<AudioBackend>, String> {
 
 fn parse_frames(what: &str, text: &str) -> Result<u32, String> {
     let text = text.trim();
-    text.parse()
-        .map_err(|_| format!("'{text}' is not a {what}."))
+    text.parse().map_err(|_| format!("'{text}' is not a {what}."))
 }
 
 /// What trying a choice found.
@@ -199,9 +195,7 @@ pub fn try_output(host: &dyn OutputHost, config: &AudioConfig, choice: &OutputCh
         .device
         .as_deref()
         .is_some_and(|device| device != format.device_id);
-    let wrong_backend = choice
-        .backend
-        .is_some_and(|backend| backend != format.backend);
+    let wrong_backend = choice.backend.is_some_and(|backend| backend != format.backend);
     if wrong_device || wrong_backend {
         Trial::Moved(format)
     } else {
@@ -222,28 +216,16 @@ pub fn plan_output_settings(text: &str, choice: &OutputChoice) -> Result<Vec<Fie
         ));
     }
     if choice.backend != was.backend {
-        edits.push(FieldEdit::set(
-            "output_backend",
-            backend_text(choice.backend),
-        ));
+        edits.push(FieldEdit::set("output_backend", backend_text(choice.backend)));
     }
     if choice.fallback != was.fallback {
-        edits.push(FieldEdit::set(
-            "output_fallback_backend",
-            backend_text(choice.fallback),
-        ));
+        edits.push(FieldEdit::set("output_fallback_backend", backend_text(choice.fallback)));
     }
     if choice.sample_rate != was.sample_rate {
-        edits.push(FieldEdit::set(
-            "sample_rate",
-            choice.sample_rate.to_string(),
-        ));
+        edits.push(FieldEdit::set("sample_rate", choice.sample_rate.to_string()));
     }
     if choice.buffer_size != was.buffer_size {
-        edits.push(FieldEdit::set(
-            "buffer_size",
-            choice.buffer_size.to_string(),
-        ));
+        edits.push(FieldEdit::set("buffer_size", choice.buffer_size.to_string()));
     }
     Ok(edits)
 }
@@ -342,22 +324,16 @@ pub fn fallback_text(choice: &OutputChoice) -> String {
             .clone()
             .unwrap_or_else(|| "the default device".to_string()),
     ];
-    let backend = choice.backend.or_else(|| {
-        choice
-            .device
-            .as_deref()
-            .and_then(AudioBackend::from_device_id)
-    });
+    let backend = choice
+        .backend
+        .or_else(|| choice.device.as_deref().and_then(AudioBackend::from_device_id));
     if choice.device.is_some() {
         steps.push(format!(
             "the default device of {}",
             backend_label(backend, "the default backend")
         ));
     }
-    if let Some(fallback) = choice
-        .fallback
-        .filter(|fallback| Some(*fallback) != backend)
-    {
+    if let Some(fallback) = choice.fallback.filter(|fallback| Some(*fallback) != backend) {
         steps.push(format!("the default device of {}", fallback.id()));
     }
     format!("Fallback: {}, then an error", steps.join(", then "))

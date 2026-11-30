@@ -57,18 +57,11 @@ fn region_row(region: &Region) -> String {
 }
 
 pub(super) fn parse_regions(text: &str) -> Result<Vec<Region>, Diagnostic> {
-    rows(text)
-        .iter()
-        .map(|row| parse_region(REGIONS, row))
-        .collect()
+    rows(text).iter().map(|row| parse_region(REGIONS, row)).collect()
 }
 
 pub(super) fn regions_text(regions: &[Region]) -> String {
-    regions
-        .iter()
-        .map(region_row)
-        .collect::<Vec<_>>()
-        .join("\n")
+    regions.iter().map(region_row).collect::<Vec<_>>().join("\n")
 }
 
 /// One region's row. An empty field is no loop.
@@ -182,13 +175,7 @@ fn command_text(command: &EventCommand) -> String {
 pub(super) fn actions_text(actions: &[TimelineAction]) -> String {
     actions
         .iter()
-        .map(|action| {
-            format!(
-                "{} {}",
-                action.position_seconds,
-                command_text(&action.command)
-            )
-        })
+        .map(|action| format!("{} {}", action.position_seconds, command_text(&action.command)))
         .collect::<Vec<_>>()
         .join("\n")
 }

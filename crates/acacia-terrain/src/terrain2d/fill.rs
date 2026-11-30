@@ -8,11 +8,7 @@ use super::mesh::{FlatOutline, ShapeVertex, mitre, outer_normal};
 /// Triangulates the closed outline inset by `offset` world units (negative
 /// grows it). The uv of a vertex is its position times `pixels_per_unit`.
 /// An outline the triangulator refuses gives no fill.
-pub(super) fn build_fill(
-    outline: &FlatOutline,
-    offset: f32,
-    pixels_per_unit: f32,
-) -> (Vec<ShapeVertex>, Vec<u32>) {
+pub(super) fn build_fill(outline: &FlatOutline, offset: f32, pixels_per_unit: f32) -> (Vec<ShapeVertex>, Vec<u32>) {
     // Each segment's samples without its end point, which the next segment
     // starts at; the closing segment ends at the first point.
     let ring: Vec<Vec2> = outline

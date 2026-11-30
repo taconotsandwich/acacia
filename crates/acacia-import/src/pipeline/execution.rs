@@ -1,8 +1,7 @@
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportRecord,
+    AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportRecord,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
@@ -44,10 +43,7 @@ impl ImportPipeline {
                 .iter()
                 .map(|output| write.object_path(&output.object_sha256))
                 .collect();
-            LocalCurrentImport {
-                record,
-                object_paths,
-            }
+            LocalCurrentImport { record, object_paths }
         });
         let savepoint = write.begin_savepoint().map_err(|error| {
             action_failure(

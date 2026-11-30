@@ -9,11 +9,9 @@ use super::Behaviors;
 pub(crate) fn install_owner(world: &mut World, owner: ComponentTypeId) {
     // A required component exists before callbacks, including while add hooks
     // are deferred by a structural transaction. Cloning it starts empty.
-    world.component_registry_mut().add_required::<Behaviors>(
-        owner,
-        Behaviors::name(),
-        RemovalPolicy::Prevent,
-    );
+    world
+        .component_registry_mut()
+        .add_required::<Behaviors>(owner, Behaviors::name(), RemovalPolicy::Prevent);
     world.on_remove(
         owner,
         ComponentHook {

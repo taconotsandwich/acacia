@@ -17,11 +17,7 @@ fn main() -> Result<(), String> {
     if command != "run" {
         return Err("usage: tearoff_latency prepare ROOT DEST | run DEST".into());
     }
-    let directory = PathBuf::from(
-        arguments
-            .next()
-            .ok_or("missing prepared fixture directory")?,
-    );
+    let directory = PathBuf::from(arguments.next().ok_or("missing prepared fixture directory")?);
     if arguments.next().is_some() {
         return Err("unexpected execution argument".into());
     }

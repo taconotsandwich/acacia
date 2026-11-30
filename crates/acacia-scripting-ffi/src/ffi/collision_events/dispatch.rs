@@ -44,13 +44,8 @@ pub fn enabled_script_handles(world: &mut World, entity: Entity) -> Vec<u64> {
                 ))
         })
         .collect::<Vec<_>>();
-    handles.sort_unstable_by_key(|(execution_order, registration_index, _)| {
-        (*execution_order, *registration_index)
-    });
-    handles
-        .into_iter()
-        .map(|(_, _, gc_handle)| gc_handle)
-        .collect()
+    handles.sort_unstable_by_key(|(execution_order, registration_index, _)| (*execution_order, *registration_index));
+    handles.into_iter().map(|(_, _, gc_handle)| gc_handle).collect()
 }
 
 #[derive(Clone, Copy, Default)]
@@ -61,8 +56,7 @@ pub struct CollisionDispatchHooks {
     pub trigger_2d: Option<fn(&mut World)>,
 }
 
-static DISPATCH: crate::package_hooks::Registry<CollisionDispatchHooks> =
-    crate::package_hooks::Registry::new();
+static DISPATCH: crate::package_hooks::Registry<CollisionDispatchHooks> = crate::package_hooks::Registry::new();
 
 pub fn register_collision_dispatch<Owner: 'static>(hooks: CollisionDispatchHooks) {
     DISPATCH.register::<Owner>(hooks);

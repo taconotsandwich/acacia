@@ -24,10 +24,7 @@ fn geometry_insertion_does_not_need_muxer_padding() {
     let mut bytes = vec![0x18, 0x53, 0x80, 0x67, 0xff];
     bytes.extend(seek_head);
     bytes.extend(tracks);
-    assert!(
-        !bytes.contains(&0xec),
-        "synthetic WebM unexpectedly has Void padding"
-    );
+    assert!(!bytes.contains(&0xec), "synthetic WebM unexpectedly has Void padding");
     let spec = VideoSpec {
         width: 64,
         height: 64,
@@ -52,13 +49,9 @@ fn geometry_insertion_does_not_need_muxer_padding() {
         .next()
         .expect("find rewritten index element");
     assert_eq!(rewritten_index.id, VOID);
-    assert_eq!(
-        rewritten_index.data_end - rewritten_index.start,
-        seek_head_len
-    );
+    assert_eq!(rewritten_index.data_end - rewritten_index.start, seek_head_len);
     assert!(
-        children(&bytes, segment.data_start..segment.data_end)
-            .all(|element| element.id != SEEK_HEAD),
+        children(&bytes, segment.data_start..segment.data_end).all(|element| element.id != SEEK_HEAD),
         "geometry insertion left stale SeekHead offsets"
     );
     let layout = find_video_layout(&bytes).expect("find rewritten video");

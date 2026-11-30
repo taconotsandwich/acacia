@@ -14,12 +14,8 @@ pub struct CargoWorkspace {
 
 impl CargoWorkspace {
     pub fn load(root: &Path) -> Result<Self, String> {
-        let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| {
-            format!(
-                "Cargo workspace {}: {error}",
-                root.join("Cargo.toml").display()
-            )
-        })?;
+        let metadata = acacia_dev_support::workspace_metadata(root)
+            .map_err(|error| format!("Cargo workspace {}: {error}", root.join("Cargo.toml").display()))?;
         let mut packages = BTreeMap::new();
         for package in metadata.packages {
             if !metadata.workspace_members.contains(&package.id) {
@@ -35,25 +31,15 @@ impl CargoWorkspace {
         }
         Ok(Self {
             packages,
-            manifest: metadata
-                .workspace_root
-                .join("Cargo.toml")
-                .into_std_path_buf(),
+            manifest: metadata.workspace_root.join("Cargo.toml").into_std_path_buf(),
         })
     }
 
-    pub fn resolve(
-        &self,
-        package: &str,
-        name: &str,
-        kind: TargetKind,
-    ) -> Result<(&Package, &Target), String> {
-        let package = self.packages.get(package).ok_or_else(|| {
-            format!(
-                "Cargo package {package} is not a member of {}",
-                self.manifest.display()
-            )
-        })?;
+    pub fn resolve(&self, package: &str, name: &str, kind: TargetKind) -> Result<(&Package, &Target), String> {
+        let package = self
+            .packages
+            .get(package)
+            .ok_or_else(|| format!("Cargo package {package} is not a member of {}", self.manifest.display()))?;
         let label = match kind {
             TargetKind::Bench => "bench",
             TargetKind::Example => "example",
@@ -63,12 +49,7 @@ impl CargoWorkspace {
             .targets
             .iter()
             .find(|target| target.name == name && target.kind.contains(&kind))
-            .ok_or_else(|| {
-                format!(
-                    "Cargo {label} {name} is missing from {}",
-                    package.manifest_path
-                )
-            })?;
+            .ok_or_else(|| format!("Cargo {label} {name} is missing from {}", package.manifest_path))?;
         Ok((package, target))
     }
 }
@@ -95,13 +76,8 @@ pub(super) fn hydrate(
         let (package, cargo_target) = workspace
             .resolve(package_name, name, kind)
             .map_err(|error| format!("{}: {error}", target.id))?;
-        let root = fs::canonicalize(root).map_err(|error| {
-            format!(
-                "{}: resolve Cargo workspace {}: {error}",
-                target.id,
-                root.display()
-            )
-        })?;
+        let root = fs::canonicalize(root)
+            .map_err(|error| format!("{}: resolve Cargo workspace {}: {error}", target.id, root.display()))?;
         // Cargo reports paths as reached, so a root behind a symlink, like
         // macOS's /var in front of /private/var, only matches once both
         // sides are resolved.
@@ -155,10 +131,9 @@ pub(super) fn hydrate(
 
 fn cargo_kind(runner: Runner) -> Option<TargetKind> {
     match runner {
-        Runner::CargoCriterion
-        | Runner::CargoInstructions
-        | Runner::CargoCallgrind
-        | Runner::CargoCounter => Some(TargetKind::Bench),
+        Runner::CargoCriterion | Runner::CargoInstructions | Runner::CargoCallgrind | Runner::CargoCounter => {
+            Some(TargetKind::Bench)
+        }
         Runner::CargoExample => Some(TargetKind::Example),
         _ => None,
     }

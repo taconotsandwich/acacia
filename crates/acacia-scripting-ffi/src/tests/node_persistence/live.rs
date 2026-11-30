@@ -57,25 +57,9 @@ fn save_scripts_from_active_managed_script_store() {
     let mut label = Vec::new();
     label.extend_from_slice(&5i32.to_le_bytes());
     label.extend_from_slice(b"brute");
-    dynamic_fields.set(
-        script_type_id.0,
-        "label".to_string(),
-        DynamicFieldValue::binary(label),
-    );
-    insert_managed_script(
-        &mut world,
-        entity,
-        script_type_id,
-        speed.to_vec(),
-        dynamic_fields,
-    );
-    acacia_scripting_core::managed_component::set_enabled(
-        &mut world,
-        entity,
-        script_type_id,
-        false,
-    )
-    .unwrap();
+    dynamic_fields.set(script_type_id.0, "label".to_string(), DynamicFieldValue::binary(label));
+    insert_managed_script(&mut world, entity, script_type_id, speed.to_vec(), dynamic_fields);
+    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, script_type_id, false).unwrap();
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         "EnemyAI".to_string(),
@@ -96,9 +80,7 @@ fn save_scripts_from_active_managed_script_store() {
         .and_then(acacia_binary::Value::as_table)
         .expect("active script blob should save as a script table");
     assert_eq!(
-        script
-            .get("New.Speed")
-            .and_then(acacia_binary::Value::as_float),
+        script.get("New.Speed").and_then(acacia_binary::Value::as_float),
         Some(2.5)
     );
     assert_eq!(

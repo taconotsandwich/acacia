@@ -1,18 +1,12 @@
 use super::frame::PointerFrames;
 use super::*;
-use acacia_ui_mount::systems::hit_test::{
-    canvas_pointer_position, walk_boxes_at, world_space_canvas_position,
-};
+use acacia_ui_mount::systems::hit_test::{canvas_pointer_position, walk_boxes_at, world_space_canvas_position};
 
 /// Whether a release at `canvas_position` lets go inside what `pressed` is
 /// part of, [`super::reduce::click_owner`], on the layout pointers are hit
 /// tested against: its box where it is drawn, cut by every clip above it,
 /// whatever is drawn over it there.
-pub(super) fn release_lands(
-    state: &MountedUiInstance,
-    pressed: u32,
-    canvas_position: [f32; 2],
-) -> bool {
+pub(super) fn release_lands(state: &MountedUiInstance, pressed: u32, canvas_position: [f32; 2]) -> bool {
     let owner = super::reduce::click_owner(state.view(), pressed);
     let mut holds = false;
     walk_boxes_at(state, canvas_position, |idx, _| holds |= idx == owner);
@@ -41,9 +35,7 @@ pub(super) fn world_space_pointer_positions(
         };
         // A mounted canvas is placed wherever its element is, never in the
         // scene.
-        if state.render_mode != acacia_ui_mount::canvas::RenderMode::WorldSpace
-            || state.mount.is_some()
-        {
+        if state.render_mode != acacia_ui_mount::canvas::RenderMode::WorldSpace || state.mount.is_some() {
             continue;
         }
         positions.insert(
@@ -52,13 +44,8 @@ pub(super) fn world_space_pointer_positions(
                 .all()
                 .iter()
                 .map(|pointer| {
-                    world_space_canvas_position(
-                        world,
-                        state,
-                        pointer.position,
-                        &frame_context.window_sizes,
-                    )
-                    .filter(|_| !pointer.away)
+                    world_space_canvas_position(world, state, pointer.position, &frame_context.window_sizes)
+                        .filter(|_| !pointer.away)
                 })
                 .collect(),
         );
@@ -77,9 +64,7 @@ pub(super) fn canvas_pointer_positions(
     world_space: Option<&[Option<[f32; 2]>]>,
 ) -> Vec<Option<[f32; 2]>> {
     if state.render_mode == acacia_ui_mount::canvas::RenderMode::WorldSpace {
-        return world_space
-            .map(|positions| positions.to_vec())
-            .unwrap_or_default();
+        return world_space.map(|positions| positions.to_vec()).unwrap_or_default();
     }
     let viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
     pointers

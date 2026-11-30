@@ -22,9 +22,7 @@ fn write_source(project: &Path, relative: &str, modified: SystemTime) {
 
 fn write_build_manifest(project: &Path, modified: SystemTime) {
     write_at(
-        &project
-            .join(EDITOR_SCRIPT_OUTPUT_DIR)
-            .join(BEHAVIOR_MANIFEST_FILE),
+        &project.join(EDITOR_SCRIPT_OUTPUT_DIR).join(BEHAVIOR_MANIFEST_FILE),
         r#"{"schemaVersion":1,"behaviors":[]}"#,
         modified,
     );
@@ -138,11 +136,7 @@ fn project_settings_beside_the_mixer_graph_are_not_script_sources() {
     let project = temp.path();
     write_source(project, "assets/scripts/csharp/Player.cs", epoch(10));
     write_build_manifest(project, epoch(20));
-    write_source(
-        project,
-        "settings/project/render_layers.acaciadata",
-        epoch(30),
-    );
+    write_source(project, "settings/project/render_layers.acaciadata", epoch(30));
     write_source(project, "settings/user/editor.acaciadata", epoch(30));
 
     assert_eq!(script_build_state(project), ScriptBuildState::Fresh);
@@ -186,18 +180,14 @@ fn built_assembly_respects_the_selected_entry_project_and_assembly_name() {
     assert_eq!(built_script_assembly(root).unwrap(), None);
     for (project, assembly) in [("A", "Other.Game"), ("B", "Chosen.Game")] {
         write_at(
-            &root
-                .join("assets/scripts/csharp")
-                .join(format!("{project}.csproj")),
+            &root.join("assets/scripts/csharp").join(format!("{project}.csproj")),
             &format!(
                 "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup></Project>"
             ),
             epoch(2),
         );
         write_at(
-            &root
-                .join(EDITOR_SCRIPT_OUTPUT_DIR)
-                .join(format!("{assembly}.dll")),
+            &root.join(EDITOR_SCRIPT_OUTPUT_DIR).join(format!("{assembly}.dll")),
             "built assembly fixture",
             epoch(3),
         );

@@ -4,12 +4,11 @@ use acacia_loader::Handle;
 use glam::Vec2;
 
 use acacia_vfx::unstable::component_kit::{
-    EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor,
-    register_particle_system_descriptor,
+    EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor, register_particle_system_descriptor,
 };
 use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle,
-    ParticleBackend, ParticleEffect, SeedMode, StopBehavior,
+    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle, ParticleBackend,
+    ParticleEffect, SeedMode, StopBehavior,
 };
 
 use crate::events::{ParticleCollisionEvent2D, ParticleDeathEvent2D, ParticleEvents2D};
@@ -24,23 +23,22 @@ pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::world::World) {
     acacia_vfx::unstable::component_kit::register_gpu_particle_system::<GpuParticleSystem2D>(
         world,
         |world, entity| {
-            world
-                .get_component::<acacia_ecs::GlobalTransform2D>(entity)
-                .map_or((glam::Vec3::ZERO, glam::Quat::IDENTITY), |transform| {
+            world.get_component::<acacia_ecs::GlobalTransform2D>(entity).map_or(
+                (glam::Vec3::ZERO, glam::Quat::IDENTITY),
+                |transform| {
                     (
                         transform.position.extend(0.0),
                         glam::Quat::from_rotation_z(transform.rotation),
                     )
-                })
+                },
+            )
         },
         |world| {
             let cameras = acacia_render2d::camera2d_render_jobs(world);
             if cameras.is_empty() {
                 u32::MAX
             } else {
-                cameras
-                    .iter()
-                    .fold(0, |mask, camera| mask | camera.camera.culling_mask)
+                cameras.iter().fold(0, |mask, camera| mask | camera.camera.culling_mask)
             }
         },
     );

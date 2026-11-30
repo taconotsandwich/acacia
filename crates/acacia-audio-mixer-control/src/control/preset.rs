@@ -41,17 +41,12 @@ impl<H: ControlHost> AudioMixer<H> {
             &self.memory,
             |modulator| {
                 modulator.validate_bus()?;
-                if let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel {
-                    bus: target,
-                    ..
-                } = modulator.target
+                if let acacia_audio_voice::voice::modulation::ModulationTarget::SendLevel { bus: target, .. } =
+                    modulator.target
                 {
                     self.bus_index(target)?;
                     if target == bus {
-                        return Err(invalid(
-                            "bus preset",
-                            "send destination must differ from source",
-                        ));
+                        return Err(invalid("bus preset", "send destination must differ from source"));
                     }
                 }
                 Ok(())
@@ -70,19 +65,12 @@ impl<H: ControlHost> AudioMixer<H> {
         )?;
         let mut application = PresetApplication {
             prepared,
-            retired_sends: DspBuffer::try_from_fn(self.layout.sends().len(), &self.memory, |_| {
-                Ok(Default::default())
-            })?,
+            retired_sends: DspBuffer::try_from_fn(self.layout.sends().len(), &self.memory, |_| Ok(Default::default()))?,
         };
         #[cfg(feature = "convolution")]
         if crate::preset::needs_assets(preset) {
-            self.buses[index].preset_load = loading::PresetLoad::new(
-                application,
-                preset,
-                &self.buses[index],
-                &self.banks,
-                &self.memory,
-            )?;
+            self.buses[index].preset_load =
+                loading::PresetLoad::new(application, preset, &self.buses[index], &self.banks, &self.memory)?;
             return Ok(());
         }
         self.submit_preset(bus, &mut application)?;
@@ -106,11 +94,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    fn submit_preset(
-        &mut self,
-        bus: BusId,
-        application: &mut PresetApplication,
-    ) -> Result<(), AudioError> {
+    fn submit_preset(&mut self, bus: BusId, application: &mut PresetApplication) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let prepared = &mut application.prepared;
         let mut sends = [acacia_audio_voice::voice::routing::VoiceSend {
@@ -125,10 +109,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
         let mut proposed = self.layout.copy(&self.memory)?;
         if !proposed.replace_sends(bus, &sends[..count]) {
-            return Err(invalid(
-                "bus preset",
-                "routing changed or send capacity exhausted",
-            ));
+            return Err(invalid("bus preset", "routing changed or send capacity exhausted"));
         }
         for (slot, control) in prepared.controls.iter_mut().enumerate() {
             let Some(control) = control else { continue };
@@ -141,13 +122,8 @@ impl<H: ControlHost> AudioMixer<H> {
                 if !effect.set_param(param, value.into()) {
                     return Err(invalid("bus preset", "effect rejected snapshot parameter"));
                 }
-                control.snapshot_values[param] = (value != base).then(|| {
-                    effect
-                        .effect()
-                        .param(param)
-                        .and_then(|v| v.float())
-                        .unwrap_or(value)
-                });
+                control.snapshot_values[param] =
+                    (value != base).then(|| effect.effect().param(param).and_then(|v| v.float()).unwrap_or(value));
             }
         }
         let order = prepared.chain.order();
@@ -160,9 +136,7 @@ impl<H: ControlHost> AudioMixer<H> {
         };
         if let Err(command) = self.sender.try_send(command) {
             let AudioCommand::SetBusPreset {
-                effects,
-                retired_sends,
-                ..
+                effects, retired_sends, ..
             } = command
             else {
                 unreachable!("refused command preserves payload")
@@ -171,13 +145,7 @@ impl<H: ControlHost> AudioMixer<H> {
             application.retired_sends = retired_sends;
             return Err(AudioError::CommandQueueFull);
         }
-        for (slot, (before, after)) in self
-            .layout
-            .sends()
-            .iter()
-            .zip(proposed.sends().iter())
-            .enumerate()
-        {
+        for (slot, (before, after)) in self.layout.sends().iter().zip(proposed.sends().iter()).enumerate() {
             if !acacia_audio_mixer::mixer::topology::preset::same_send(*before, *after) {
                 self.send_automation[slot] = Default::default();
             }

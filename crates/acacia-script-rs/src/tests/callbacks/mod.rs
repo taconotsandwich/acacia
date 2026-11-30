@@ -11,14 +11,7 @@ use acacia_ecs::{Entity, World, WorldAccess};
 fn dispatch_ctx(entity: Entity) -> ScriptCtx<'static> {
     let world: &'static World = Box::leak(Box::new(World::new()));
     let seams: &'static ScriptSeams = Box::leak(Box::new(ScriptSeams::default()));
-    ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(world),
-        seams,
-    )
+    ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(world), seams)
 }
 
 /// Implements all eight callbacks; records the order they fire in. Proves

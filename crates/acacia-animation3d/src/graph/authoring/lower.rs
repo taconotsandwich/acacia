@@ -1,18 +1,17 @@
 use std::collections::HashMap;
 
 use acacia_graph::{
-    GraphCompileFailure, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphNode,
-    GraphValue, NodeId, VariableId,
+    GraphCompileFailure, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphNode, GraphValue, NodeId,
+    VariableId,
 };
 
 use crate::graph::descriptor::{
-    AnimationChainIKDescriptor, AnimationGraphDescriptor, AnimationLookAtDescriptor,
-    AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource,
-    AnimationParameterId, AnimationSlotId, AnimationTwoBoneIKDescriptor,
+    AnimationChainIKDescriptor, AnimationGraphDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
+    AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource, AnimationParameterId, AnimationSlotId,
+    AnimationTwoBoneIKDescriptor,
 };
 use crate::graph::node::{
-    ChainIKSolver, DEFAULT_STEERING_HALF_LIFE, FBIKRootBehavior, FBIKSolverSettings,
-    FootPlacementConfig,
+    ChainIKSolver, DEFAULT_STEERING_HALF_LIFE, FBIKRootBehavior, FBIKSolverSettings, FootPlacementConfig,
 };
 
 use super::complex;
@@ -117,12 +116,10 @@ fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
     let output = context.single_input(output_node, Keys::PORT_OUTPUT_INPUT)?;
     let mut source_nodes = source_node_by_id
         .iter()
-        .map(
-            |(node, source): (&AnimationNodeId, &NodeId)| AnimationNodeSource {
-                node: *node,
-                source: source.uuid(),
-            },
-        )
+        .map(|(node, source): (&AnimationNodeId, &NodeId)| AnimationNodeSource {
+            node: *node,
+            source: source.uuid(),
+        })
         .collect::<Vec<_>>();
     source_nodes.sort_by_key(|source| source.node.0);
     Ok(LoweredAnimationGraph {
@@ -152,22 +149,14 @@ fn lower_node(
                 clip_id: required_asset(node, Keys::PROPERTY_CLIP)?,
                 retarget_map: optional_asset(node, Keys::PROPERTY_RETARGET_MAP)?,
             },
-            speed_parameter: optional_parameter(
-                node,
-                Keys::PROPERTY_SPEED_PARAM,
-                context.parameter_ids,
-            )?,
+            speed_parameter: optional_parameter(node, Keys::PROPERTY_SPEED_PARAM, context.parameter_ids)?,
         },
         Keys::NODE_REST_POSE => AnimationNodeDescriptor::RestPose { id },
         Keys::NODE_BLEND => AnimationNodeDescriptor::Blend {
             id,
             a: context.single_input(node, Keys::PORT_BLEND_A)?,
             b: context.single_input(node, Keys::PORT_BLEND_B)?,
-            alpha_parameter: required_parameter(
-                node,
-                Keys::PROPERTY_ALPHA_PARAM,
-                context.parameter_ids,
-            )?,
+            alpha_parameter: required_parameter(node, Keys::PROPERTY_ALPHA_PARAM, context.parameter_ids)?,
         },
         Keys::NODE_BLEND_SPACE_1D => AnimationNodeDescriptor::BlendSpace1D {
             id,
@@ -184,31 +173,19 @@ fn lower_node(
             id,
             base: context.single_input(node, Keys::PORT_ADDITIVE_BLEND_BASE)?,
             additive: context.single_input(node, Keys::PORT_ADDITIVE_BLEND_ADDITIVE)?,
-            alpha_parameter: required_parameter(
-                node,
-                Keys::PROPERTY_ALPHA_PARAM,
-                context.parameter_ids,
-            )?,
+            alpha_parameter: required_parameter(node, Keys::PROPERTY_ALPHA_PARAM, context.parameter_ids)?,
         },
         Keys::NODE_LAYER_BLEND => AnimationNodeDescriptor::LayerBlend {
             id,
             base: context.single_input(node, Keys::PORT_LAYER_BLEND_BASE)?,
             overlay: context.single_input(node, Keys::PORT_LAYER_BLEND_OVERLAY)?,
             mask: bone_mask(node, Keys::PROPERTY_MASK_WEIGHTS)?,
-            alpha_parameter: required_parameter(
-                node,
-                Keys::PROPERTY_ALPHA_PARAM,
-                context.parameter_ids,
-            )?,
+            alpha_parameter: required_parameter(node, Keys::PROPERTY_ALPHA_PARAM, context.parameter_ids)?,
         },
         Keys::NODE_PLAYBACK_CHANNEL => lower_playback_channel(node, id, context)?,
         Keys::NODE_SELECT => AnimationNodeDescriptor::Select {
             id,
-            condition_parameter: required_parameter(
-                node,
-                Keys::PROPERTY_CONDITION_PARAM,
-                context.parameter_ids,
-            )?,
+            condition_parameter: required_parameter(node, Keys::PROPERTY_CONDITION_PARAM, context.parameter_ids)?,
             branches: context.inputs(node, Keys::PORT_SELECT_BRANCHES)?,
         },
         Keys::NODE_MIRROR => AnimationNodeDescriptor::Mirror {
@@ -228,21 +205,9 @@ fn lower_node(
                 root_bone: required_u16(node, Keys::PROPERTY_ROOT_BONE)?,
                 mid_bone: required_u16(node, Keys::PROPERTY_MID_BONE)?,
                 tip_bone: required_u16(node, Keys::PROPERTY_TIP_BONE)?,
-                target_parameter: required_parameter(
-                    node,
-                    Keys::PROPERTY_TARGET_PARAM,
-                    context.parameter_ids,
-                )?,
-                pole_parameter: required_parameter(
-                    node,
-                    Keys::PROPERTY_POLE_PARAM,
-                    context.parameter_ids,
-                )?,
-                weight_parameter: required_parameter(
-                    node,
-                    Keys::PROPERTY_BLEND_WEIGHT,
-                    context.parameter_ids,
-                )?,
+                target_parameter: required_parameter(node, Keys::PROPERTY_TARGET_PARAM, context.parameter_ids)?,
+                pole_parameter: required_parameter(node, Keys::PROPERTY_POLE_PARAM, context.parameter_ids)?,
+                weight_parameter: required_parameter(node, Keys::PROPERTY_BLEND_WEIGHT, context.parameter_ids)?,
             },
         },
         Keys::NODE_IK_CHAIN => lower_ik_chain(node, id, context)?,
@@ -295,11 +260,7 @@ fn lower_ik_chain(
         "CCD" => ChainIKSolver::CCD,
         "FABRIK" => ChainIKSolver::FABRIK,
         _ => {
-            return Err(property_error(
-                node,
-                Keys::PROPERTY_SOLVER,
-                "expected CCD or FABRIK",
-            ));
+            return Err(property_error(node, Keys::PROPERTY_SOLVER, "expected CCD or FABRIK"));
         }
     };
     Ok(AnimationNodeDescriptor::IKChain {
@@ -307,17 +268,9 @@ fn lower_ik_chain(
         input: context.single_input(node, Keys::PORT_IK_CHAIN_INPUT)?,
         config: AnimationChainIKDescriptor {
             bone_chain: u16_list(node, Keys::PROPERTY_BONE_CHAIN)?,
-            target_parameter: required_parameter(
-                node,
-                Keys::PROPERTY_TARGET_PARAM,
-                context.parameter_ids,
-            )?,
+            target_parameter: required_parameter(node, Keys::PROPERTY_TARGET_PARAM, context.parameter_ids)?,
             pole_parameter: context.optional_vec3_parameter(node, Keys::PROPERTY_POLE_PARAM)?,
-            weight_parameter: required_parameter(
-                node,
-                Keys::PROPERTY_BLEND_WEIGHT,
-                context.parameter_ids,
-            )?,
+            weight_parameter: required_parameter(node, Keys::PROPERTY_BLEND_WEIGHT, context.parameter_ids)?,
             max_iterations: u8_or(node, Keys::PROPERTY_MAX_ITERATIONS, 10)?,
             convergence_threshold: f32_or(node, Keys::PROPERTY_CONVERGENCE_THRESHOLD, 0.001)?,
             soft_reach: f32_or(node, Keys::PROPERTY_SOFT_REACH, 0.0)?,
@@ -342,11 +295,7 @@ fn lower_look_at(
         config: AnimationLookAtDescriptor {
             bone_chain,
             chain_weights,
-            target_parameter: required_parameter(
-                node,
-                Keys::PROPERTY_TARGET_PARAM,
-                context.parameter_ids,
-            )?,
+            target_parameter: required_parameter(node, Keys::PROPERTY_TARGET_PARAM, context.parameter_ids)?,
             clamp_horizontal: f32_or(node, Keys::PROPERTY_CLAMP_HORIZONTAL, 90.0)?,
             clamp_vertical: f32_or(node, Keys::PROPERTY_CLAMP_VERTICAL, 60.0)?,
             speed: f32_or(node, Keys::PROPERTY_SPEED, 10.0)?,
@@ -415,11 +364,7 @@ fn lower_motion_match(
     id: AnimationNodeId,
     context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
-    let steering_half_life = f32_or(
-        node,
-        Keys::PROPERTY_STEERING_HALF_LIFE,
-        DEFAULT_STEERING_HALF_LIFE,
-    )?;
+    let steering_half_life = f32_or(node, Keys::PROPERTY_STEERING_HALF_LIFE, DEFAULT_STEERING_HALF_LIFE)?;
     if steering_half_life <= 0.0 {
         return Err(property_error(
             node,
@@ -437,10 +382,8 @@ fn lower_motion_match(
             inertialize_duration: f32_or(node, Keys::PROPERTY_INERTIALIZE_DURATION, 0.15)?,
             change_threshold: f32_or(node, Keys::PROPERTY_CHANGE_THRESHOLD, 0.1)?,
             async_queries: bool_or(node, Keys::PROPERTY_ASYNC_QUERIES, false)?,
-            desired_velocity_parameter: context
-                .optional_vec3_parameter(node, Keys::PROPERTY_DESIRED_VELOCITY_PARAM)?,
-            desired_facing_parameter: context
-                .optional_vec3_parameter(node, Keys::PROPERTY_DESIRED_FACING_PARAM)?,
+            desired_velocity_parameter: context.optional_vec3_parameter(node, Keys::PROPERTY_DESIRED_VELOCITY_PARAM)?,
+            desired_facing_parameter: context.optional_vec3_parameter(node, Keys::PROPERTY_DESIRED_FACING_PARAM)?,
             steering_half_life,
         },
     })
@@ -456,16 +399,14 @@ struct LoweringContext<'a> {
 impl LoweringContext<'_> {
     /// An optional reference to a Vec3 variable. The kind is checked here, not
     /// only by the descriptor compiler, so the error names the property.
-    fn optional_vec3_parameter(
-        &self,
-        node: &GraphNode,
-        key: &str,
-    ) -> ValueResult<Option<AnimationParameterId>> {
+    fn optional_vec3_parameter(&self, node: &GraphNode, key: &str) -> ValueResult<Option<AnimationParameterId>> {
         let parameter = optional_parameter(node, key, self.parameter_ids)?;
         if let Some(GraphValue::Variable(variable)) = property(node, key) {
-            let is_vec3 = self.graph.variables.iter().any(|candidate| {
-                candidate.id == *variable && candidate.data_type.key.as_str() == Keys::TYPE_VEC3
-            });
+            let is_vec3 = self
+                .graph
+                .variables
+                .iter()
+                .any(|candidate| candidate.id == *variable && candidate.data_type.key.as_str() == Keys::TYPE_VEC3);
             if !is_vec3 {
                 return Err(property_error(node, key, "expected a Vec3 variable"));
             }
@@ -495,18 +436,10 @@ impl LoweringContext<'_> {
     }
 
     fn inputs(&self, node: &GraphNode, port: &str) -> ValueResult<Vec<AnimationNodeId>> {
-        Ok(self
-            .input_edges(node, port)?
-            .into_iter()
-            .map(|(_, id)| id)
-            .collect())
+        Ok(self.input_edges(node, port)?.into_iter().map(|(_, id)| id).collect())
     }
 
-    fn input_edges<'a>(
-        &'a self,
-        node: &GraphNode,
-        port: &str,
-    ) -> ValueResult<Vec<(&'a GraphEdge, AnimationNodeId)>> {
+    fn input_edges<'a>(&'a self, node: &GraphNode, port: &str) -> ValueResult<Vec<(&'a GraphEdge, AnimationNodeId)>> {
         let mut edges = self
             .graph
             .edges

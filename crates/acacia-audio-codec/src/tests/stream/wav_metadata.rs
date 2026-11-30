@@ -5,22 +5,13 @@ use acacia_loader::{AssetLoader, LoadContext};
 #[test]
 fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
     use acacia_audio_core::{Speaker, SpeakerLayout};
-    for (channels, mask) in [
-        (6, 0),
-        (6, 0x3f),
-        (6, 0x60f),
-        (12, 0x2d63f),
-        (18, 0x3ffff),
-        (64, 0),
-    ] {
+    for (channels, mask) in [(6, 0), (6, 0x3f), (6, 0x60f), (12, 0x2d63f), (18, 0x3ffff), (64, 0)] {
         let source = extensible_wav(mask, channels);
         let expected = SpeakerLayout::from_wave_mask(mask, channels).unwrap();
         let metadata = AudioClipMetadata::from_wav(&source, 16).unwrap();
         assert_eq!(metadata.speaker_layout.is_some(), mask != 0);
         let mut ctx = LoadContext::new(acacia_core::AssetId::new());
-        let raw = crate::stream::wav::WavLoader
-            .load(&source, &mut ctx)
-            .unwrap();
+        let raw = crate::stream::wav::WavLoader.load(&source, &mut ctx).unwrap();
         assert_eq!(raw.speaker_layout().unwrap(), expected);
         let mut decoder = crate::stream::decoder::storage::PreparedDecoder::new(
             AudioCodec::Wav,
@@ -39,10 +30,7 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
         assert_eq!(decoder.seek(15).unwrap(), 15);
         assert_eq!(decoder.decode(&mut decoded, 3).unwrap(), 1);
         for (channel, sample) in decoded[..usize::from(channels)].iter().enumerate() {
-            assert_eq!(
-                *sample,
-                (15 * usize::from(channels) + channel) as f32 / 128.0
-            );
+            assert_eq!(*sample, (15 * usize::from(channels) + channel) as f32 / 128.0);
         }
         if mask != 0 && channels == 6 {
             assert_eq!(
@@ -68,9 +56,7 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
             )
             .unwrap();
             imported.extend(&source);
-            let clip = crate::stream::wav::WavLoader
-                .load(&imported, &mut ctx)
-                .unwrap();
+            let clip = crate::stream::wav::WavLoader.load(&imported, &mut ctx).unwrap();
             assert_eq!(clip.speaker_layout().unwrap(), expected);
             assert_eq!(clip.load_type, load_type);
             if let acacia_audio_core::AudioClipData::Buffer(samples) = &clip.data {
@@ -91,11 +77,7 @@ fn cues_labels_and_sample_loops_survive_raw_buffered_and_streamed_imports() {
     let source = wav(&metadata());
     let parsed = AudioClipMetadata::from_wav(&source, 100).unwrap();
     assert_eq!(
-        parsed
-            .cues
-            .iter()
-            .map(|cue| (cue.id, cue.frame))
-            .collect::<Vec<_>>(),
+        parsed.cues.iter().map(|cue| (cue.id, cue.frame)).collect::<Vec<_>>(),
         [(3, 10), (7, 40)]
     );
     assert_eq!(parsed.cues[1].label, "Chorus");
@@ -110,9 +92,7 @@ fn cues_labels_and_sample_loops_survive_raw_buffered_and_streamed_imports() {
         (1, 0x80000000, 3)
     );
     let mut ctx = LoadContext::new(acacia_core::AssetId::new());
-    let raw = crate::stream::wav::WavLoader
-        .load(&source, &mut ctx)
-        .unwrap();
+    let raw = crate::stream::wav::WavLoader.load(&source, &mut ctx).unwrap();
     assert_eq!(*raw.metadata, parsed);
     for load_type in [AudioClipLoadType::Buffer, AudioClipLoadType::Streaming] {
         let mut imported = Vec::new();
@@ -128,9 +108,7 @@ fn cues_labels_and_sample_loops_survive_raw_buffered_and_streamed_imports() {
         )
         .unwrap();
         imported.extend(&source);
-        let clip = crate::stream::wav::WavLoader
-            .load(&imported, &mut ctx)
-            .unwrap();
+        let clip = crate::stream::wav::WavLoader.load(&imported, &mut ctx).unwrap();
         assert_eq!(*clip.metadata, parsed);
         assert_eq!(clip.load_type, load_type);
     }

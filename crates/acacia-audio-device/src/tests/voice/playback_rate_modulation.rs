@@ -9,12 +9,10 @@ use acacia_audio_mixer::{
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::{
-    voice::granular::GranularOptions, voice::modulation::LfoWaveform,
-    voice::modulation::ModulationCombination, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
+    voice::granular::GranularOptions, voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
+    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
     voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::preset::AudioPreset,
-    voice::source::VoiceSource, voice::stream::StreamingVoiceProducer,
-    voice::stream::streaming_voice_with_latency,
+    voice::source::VoiceSource, voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
 };
 use std::sync::Arc;
 
@@ -114,12 +112,7 @@ fn engine(
     (mixer, monitor, producer)
 }
 
-fn rendered(
-    source: Source,
-    playback_rate: f32,
-    modulator: Option<Modulator>,
-    chunk: usize,
-) -> Vec<f32> {
+fn rendered(source: Source, playback_rate: f32, modulator: Option<Modulator>, chunk: usize) -> Vec<f32> {
     let (mut mixer, _, _producer) = engine(source, playback_rate, modulator);
     let mut output = vec![0.0; 1200];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -136,35 +129,18 @@ fn rendered(
 
 #[test]
 fn constant_playback_rate_modulation_matches_base_playback_rate_for_all_sources_and_obeys_limits() {
-    for source in [
-        Source::Buffer,
-        Source::Stream,
-        Source::Oscillator,
-        Source::Granular,
-    ] {
-        for (base, multiplier, expected_playback_rate) in
-            [(1.0, 1.5, 1.5), (2.0, 16.0, 4.0), (1.0, 0.0, 1.0 / 16.0)]
-        {
+    for source in [Source::Buffer, Source::Stream, Source::Oscillator, Source::Granular] {
+        for (base, multiplier, expected_playback_rate) in [(1.0, 1.5, 1.5), (2.0, 16.0, 4.0), (1.0, 0.0, 1.0 / 16.0)] {
             let expected = rendered(source, expected_playback_rate, None, 64);
             let actual = rendered(source, base, Some(fixed(multiplier)), 64);
-            assert!(
-                actual
-                    .iter()
-                    .zip(expected)
-                    .all(|(a, b)| (a - b).abs() < 1e-5)
-            );
+            assert!(actual.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-5));
         }
     }
 }
 
 #[test]
 fn sample_rate_playback_rate_is_callback_independent_without_render_allocations() {
-    for source in [
-        Source::Buffer,
-        Source::Stream,
-        Source::Oscillator,
-        Source::Granular,
-    ] {
+    for source in [Source::Buffer, Source::Stream, Source::Oscillator, Source::Granular] {
         let expected = rendered(source, 1.0, Some(ramp()), 1);
         for chunk in [3, 48, 64, 512, 1200] {
             assert_eq!(rendered(source, 1.0, Some(ramp()), chunk), expected);
@@ -183,17 +159,13 @@ fn source_position_and_markers_follow_integrated_playback_rate_and_pause_preserv
         mixer.render(&mut output, 24, 1, 48_000);
         mixer.advance_clock(24);
         mixer
-            .apply_command(AudioCommand::PauseVoice {
-                voice_id: VoiceId(1),
-            })
+            .apply_command(AudioCommand::PauseVoice { voice_id: VoiceId(1) })
             .unwrap();
         mixer.render(&mut output, 48, 1, 48_000);
         mixer.advance_clock(48);
         assert_eq!(output, [0.0; 48]);
         mixer
-            .apply_command(AudioCommand::ResumeVoice {
-                voice_id: VoiceId(1),
-            })
+            .apply_command(AudioCommand::ResumeVoice { voice_id: VoiceId(1) })
             .unwrap();
         mixer.render(&mut output, 24, 1, 48_000);
         mixer.advance_clock(24);
@@ -228,20 +200,8 @@ fn gain_and_playback_rate_slots_advance_independently_and_removing_playback_rate
     let mut output = [0.0; 32];
     mixer.render(&mut output, 32, 1, 48_000);
     let expected = rendered(Source::Buffer, 2.0, None, 32);
-    assert!(
-        output
-            .iter()
-            .zip(expected)
-            .all(|(a, b)| (a - b * 0.5).abs() < 1e-5)
-    );
-    assert_eq!(
-        mixer
-            .active_voices
-            .get(&VoiceId(1))
-            .unwrap()
-            .playback_position,
-        64
-    );
+    assert!(output.iter().zip(expected).all(|(a, b)| (a - b * 0.5).abs() < 1e-5));
+    assert_eq!(mixer.active_voices.get(&VoiceId(1)).unwrap().playback_position, 64);
     mixer
         .apply_command(AudioCommand::SetVoiceModulator {
             initial_control: None,
@@ -252,14 +212,7 @@ fn gain_and_playback_rate_slots_advance_independently_and_removing_playback_rate
         })
         .unwrap();
     mixer.render(&mut output, 32, 1, 48_000);
-    assert_eq!(
-        mixer
-            .active_voices
-            .get(&VoiceId(1))
-            .unwrap()
-            .playback_position,
-        96
-    );
+    assert_eq!(mixer.active_voices.get(&VoiceId(1)).unwrap().playback_position, 96);
 }
 
 #[test]
@@ -330,12 +283,7 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
     };
     let (expected, expected_end) = render(false);
     let (actual, actual_end) = render(true);
-    assert!(
-        actual
-            .iter()
-            .zip(expected)
-            .all(|(a, b)| (a - b).abs() < 1e-5)
-    );
+    assert!(actual.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-5));
     assert_eq!(actual_end, expected_end);
     assert!(actual[48..].iter().any(|sample| sample.abs() > 0.1));
 }
@@ -430,12 +378,7 @@ fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
 
 #[test]
 fn playback_rate_combinations_apply_in_order_to_every_source_type() {
-    for source in [
-        Source::Buffer,
-        Source::Stream,
-        Source::Oscillator,
-        Source::Granular,
-    ] {
+    for source in [Source::Buffer, Source::Stream, Source::Oscillator, Source::Granular] {
         for replace in [false, true] {
             let (mut mixer, _, _producer) = engine(
                 source,
@@ -458,9 +401,7 @@ fn playback_rate_combinations_apply_in_order_to_every_source_type() {
                         prepared: None,
                         voice_id: VoiceId(1),
                         slot: 2,
-                        modulator: Some(
-                            fixed(3.0).with_combination(ModulationCombination::Replace),
-                        ),
+                        modulator: Some(fixed(3.0).with_combination(ModulationCombination::Replace)),
                     })
                     .unwrap();
             }
@@ -470,12 +411,7 @@ fn playback_rate_combinations_apply_in_order_to_every_source_type() {
                 mixer.advance_clock(block.len() as u64);
             }
             let expected = rendered(source, if replace { 3.0 } else { 2.0 }, None, 13);
-            assert!(
-                output
-                    .iter()
-                    .zip(expected)
-                    .all(|(a, b)| (a - b).abs() < 1e-6)
-            );
+            assert!(output.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-6));
         }
     }
 }

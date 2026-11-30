@@ -20,18 +20,10 @@ impl Default for AttributedCase {
 }
 impl ScriptTest for AttributedCase {
     #[before_each]
-    fn prepare(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn prepare(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.observe("steps", self.steps)
     }
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        _: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, _: &mut TestContext) -> Result<TestStep, TestFailure> {
         Ok(TestStep::Complete)
     }
     #[after_each]

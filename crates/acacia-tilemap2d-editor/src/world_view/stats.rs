@@ -40,10 +40,7 @@ impl TileOutputCounters {
 fn install(app: &mut App) {
     app.add_resource(TileOutputCounters::default());
     app.add_exclusive_system(Phase::PreRender, reset);
-    let mut preparers = app
-        .world
-        .remove_resource::<RenderOutputPreparers>()
-        .unwrap_or_default();
+    let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();
     preparers.register(&["acacia::sprites", "acacia::world_sprites"], collect);
     app.world.insert_resource(preparers);
 }
@@ -62,11 +59,7 @@ fn collect(world: &mut World) {
         };
         TileOutputCounters {
             tilemaps: frame.len(),
-            cells: frame
-                .tilemaps
-                .iter()
-                .map(|tilemap| tilemap.visible_cell_count())
-                .sum(),
+            cells: frame.tilemaps.iter().map(|tilemap| tilemap.visible_cell_count()).sum(),
             nonzero: frame
                 .tilemaps
                 .iter()
@@ -116,12 +109,7 @@ impl WorldViewExtension for TileStats {
         install(app);
     }
 
-    fn debug_stats(
-        &self,
-        world: &World,
-        _status: WorldViewAssetStatus,
-        stats: &mut ViewportDebugStats,
-    ) {
+    fn debug_stats(&self, world: &World, _status: WorldViewAssetStatus, stats: &mut ViewportDebugStats) {
         stats.tilemap_render_resources = world.get_resource::<TilemapRenderResources>().is_some();
         let server = world.get_resource::<AssetServer>();
         world.for_each_instance::<Tilemap2D>(IncludeInactive, |_, tilemap| {

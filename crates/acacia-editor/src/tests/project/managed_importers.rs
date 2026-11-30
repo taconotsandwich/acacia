@@ -85,10 +85,7 @@ fn coordinator_imports_managed_assets_and_reimports_after_build_scripts() {
 
     let (reopened, _) = EditorSession::open_project(&root).unwrap();
     let reopened_service = reopened.project_import_service().unwrap();
-    assert_eq!(
-        output(&reopened_service, first.asset_id),
-        "original input version=2"
-    );
+    assert_eq!(output(&reopened_service, first.asset_id), "original input version=2");
     assert!(!reopened_service.import_file(&source).unwrap().executed);
     reopened_service.shutdown().unwrap();
 }

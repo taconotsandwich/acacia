@@ -10,13 +10,7 @@ fn serialized_composition_preserves_join_anchor_and_is_reusable() {
     let clip = TweenClip::deserialize(FIXTURE).unwrap();
     assert_eq!(clip.duration(), 2.5);
     let roundtrip = TweenClip::deserialize(&clip.serialize().unwrap()).unwrap();
-    assert_eq!(
-        roundtrip
-            .join(TweenClip::delay(2.).unwrap())
-            .unwrap()
-            .duration(),
-        3.5
-    );
+    assert_eq!(roundtrip.join(TweenClip::delay(2.).unwrap()).unwrap().duration(), 3.5);
     assert_eq!(clip.duration(), 2.5);
     assert_eq!(clip.serialize().unwrap(), roundtrip.serialize().unwrap());
 }
@@ -41,10 +35,7 @@ fn live_destinations_and_delegates_are_not_serialized() {
 
 #[test]
 fn malformed_and_unknown_definition_data_is_rejected_before_playback() {
-    for (field, value) in [
-        ("version", serde_json::json!(2)),
-        ("extra", serde_json::json!(1)),
-    ] {
+    for (field, value) in [("version", serde_json::json!(2)), ("extra", serde_json::json!(1))] {
         let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
         fixture[field] = value;
         assert!(TweenClip::deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
@@ -92,44 +83,17 @@ fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
     let clip = TweenClip::deserialize(FIXTURE).unwrap();
     let handle = clip.play_with(&mut world, &bindings).unwrap();
     for (delta, x) in [(0.5, 2.5), (1.25, 11.5), (0.75, 10.)] {
-        runtime::advance(
-            &mut world,
-            delta,
-            TweenClock::Manual,
-            TweenUpdatePhase::Update,
-        )
-        .unwrap();
+        runtime::advance(&mut world, delta, TweenClock::Manual, TweenUpdatePhase::Update).unwrap();
         assert!(runtime::dispatch(&mut world).is_empty());
-        assert_eq!(
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-                .x,
-            x
-        );
+        assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, x);
     }
     assert_eq!(count.load(Ordering::Relaxed), 1);
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::Completed
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
     // Another play captures the current pose independently.
-    world
-        .get_component_mut::<LocalTransform3D>(entity)
-        .unwrap()
-        .position
-        .x = 4.;
+    world.get_component_mut::<LocalTransform3D>(entity).unwrap().position.x = 4.;
     clip.play_with(&mut world, &bindings)
         .unwrap()
         .seek(&mut world, 0.5)
         .unwrap();
-    assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
-        5.5
-    );
+    assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, 5.5);
 }

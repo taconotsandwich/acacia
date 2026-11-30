@@ -13,13 +13,10 @@ use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
-use super::fields::{
-    edit_event, error, holds_voices, may_hold_timeline, number, refusal, show_part,
-};
+use super::fields::{edit_event, error, holds_voices, may_hold_timeline, number, refusal, show_part};
 use super::marker_strip::{MarkerStrip, marker_curve, write_points};
 use super::timeline_rows::{
-    actions_text, loop_text, markers_text, parse_actions, parse_loop, parse_markers, parse_regions,
-    regions_text,
+    actions_text, loop_text, markers_text, parse_actions, parse_loop, parse_markers, parse_regions, regions_text,
 };
 
 pub(super) const MARKERS: &str = "timeline-markers";
@@ -63,10 +60,7 @@ audio_panel! {
 
 /// Whether the instrument has audio to play at a tempo.
 fn stretches(instrument: &Instrument) -> bool {
-    !matches!(
-        instrument,
-        Instrument::Command { .. } | Instrument::Snapshot { .. }
-    )
+    !matches!(instrument, Instrument::Command { .. } | Instrument::Snapshot { .. })
 }
 
 fn may_stretch(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
@@ -83,11 +77,7 @@ fn may_stretch(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
 }
 
 /// The text of a field.
-pub(super) fn apply_text(
-    event: &mut AudioEventDefinition,
-    id: &str,
-    text: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
     match id {
         MARKERS => {
             may_hold_timeline(event)?;
@@ -111,8 +101,7 @@ pub(super) fn apply_text(
         }
         TRANSPOSE => {
             may_stretch(event)?;
-            event.time_stretch.transpose_semitones =
-                number("time_stretch.transpose_semitones", text)?;
+            event.time_stretch.transpose_semitones = number("time_stretch.transpose_semitones", text)?;
         }
         _ => {}
     }
@@ -149,9 +138,7 @@ fn quality_text(quality: TimeStretchQuality) -> &'static str {
 /// refuse, and why the strip is.
 fn note_text(event: &AudioEventDefinition, strip: Option<String>) -> String {
     let lines = [
-        may_hold_timeline(event)
-            .err()
-            .map(|refused| refused.message),
+        may_hold_timeline(event).err().map(|refused| refused.message),
         Some(refusal(event)).filter(|reason| !reason.is_empty()),
         strip.map(|reason| format!("These markers stay in their rows: {reason}.")),
     ];
@@ -175,23 +162,14 @@ impl TimelinePanel {
         show_part(host, STRETCH, stretches(&event.instrument))?;
         show_part(host, QUALITIES, holds_voices(&event.instrument))?;
         host.set_text(TEMPO, &event.time_stretch.tempo.to_string())?;
-        host.set_text(
-            TRANSPOSE,
-            &event.time_stretch.transpose_semitones.to_string(),
-        )?;
+        host.set_text(TRANSPOSE, &event.time_stretch.transpose_semitones.to_string())?;
         host.set_text(QUALITY, quality_text(event.time_stretch.quality))?;
         self.show_strip(host, &event)
     }
 
     /// Everything but the fields, which may be being typed into.
-    fn show_strip(
-        &mut self,
-        host: &PanelHost<'_>,
-        event: &AudioEventDefinition,
-    ) -> Result<(), String> {
-        let curve = holds_voices(&event.instrument)
-            .then(|| marker_curve(event))
-            .flatten();
+    fn show_strip(&mut self, host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
+        let curve = holds_voices(&event.instrument).then(|| marker_curve(event)).flatten();
         let refused = self.strip.show(curve)?;
         host.set_text(NOTE, &note_text(event, refused))?;
         self.strip.present(host.presentation)
@@ -199,11 +177,7 @@ impl TimelinePanel {
 
     /// One finished gesture is one journaled step, or the strip goes back to
     /// what the document still holds.
-    fn commit(
-        &mut self,
-        host: &mut PanelHost<'_>,
-        edit: CurveEdit<CurveShape>,
-    ) -> Result<(), String> {
+    fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), String> {
         host.document.clear_diagnostics();
         let mut event: AudioEventDefinition = host.document.read()?;
         let written = match write_points(&mut event, &edit.previous, &edit.points) {
@@ -240,8 +214,7 @@ impl AudioPanel for TimelinePanel {
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
             CurveOutcome::Unrelated => {}
         }
-        if action.event.what() == (UiEventId::Click, UiEventPhase::End) && quality_of(id).is_some()
-        {
+        if action.event.what() == (UiEventId::Click, UiEventPhase::End) && quality_of(id).is_some() {
             host.document.clear_diagnostics();
             if edit_event(host, |event| apply_click(event, id))?.is_some() {
                 return self.show(host);

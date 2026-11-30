@@ -8,11 +8,9 @@ use std::{
 use crate::test_artifacts::{CargoArtifactSelector, capture_cargo_artifacts, publish_executable};
 
 #[cfg(windows)]
-pub const IMPORT_FIXTURE_WORKER: &str =
-    "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker.exe";
+pub const IMPORT_FIXTURE_WORKER: &str = "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker.exe";
 #[cfg(not(windows))]
-pub const IMPORT_FIXTURE_WORKER: &str =
-    "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker";
+pub const IMPORT_FIXTURE_WORKER: &str = "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker";
 pub const IMPORT_FIXTURE_WORKER_BUILD_ARGS: &[&str] = &[
     "build",
     "-p",
@@ -67,11 +65,7 @@ pub fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String>
             &mut command,
         )?);
     }
-    publish_worker_siblings(
-        CORECLR_FIXTURE_LABEL,
-        &root.join(IMPORT_FIXTURE_WORKER),
-        &directories,
-    )
+    publish_worker_siblings(CORECLR_FIXTURE_LABEL, &root.join(IMPORT_FIXTURE_WORKER), &directories)
 }
 
 pub fn provision_build_import_fixture(args: Vec<String>) -> Result<(), String> {
@@ -79,11 +73,7 @@ pub fn provision_build_import_fixture(args: Vec<String>) -> Result<(), String> {
     let root = acacia_dev_support::workspace_root()?;
     let mut command = locate_build_libtest_hosts(&root);
     let directories = libtest_host_directories(&BUILD_LIBTEST_HOST_ARTIFACTS, &mut command)?;
-    publish_worker_siblings(
-        BUILD_FIXTURE_LABEL,
-        &root.join(IMPORT_FIXTURE_WORKER),
-        &directories,
-    )
+    publish_worker_siblings(BUILD_FIXTURE_LABEL, &root.join(IMPORT_FIXTURE_WORKER), &directories)
 }
 
 fn require_staged_source(command: &str, args: &[String]) -> Result<(), String> {
@@ -111,13 +101,9 @@ fn libtest_host_directories(
     }
     let mut directories = BTreeSet::new();
     for host in hosts {
-        let directory = host.parent().ok_or_else(|| {
-            format!(
-                "{} {} has no directory to stage beside",
-                selector.label,
-                host.display()
-            )
-        })?;
+        let directory = host
+            .parent()
+            .ok_or_else(|| format!("{} {} has no directory to stage beside", selector.label, host.display()))?;
         directories.insert(directory.to_path_buf());
     }
     Ok(directories)
@@ -129,10 +115,7 @@ fn libtest_host_directories(
 // run from.
 fn host_cargo_test(root: &Path) -> Command {
     let mut command = Command::new("cargo");
-    command
-        .current_dir(root)
-        .env_remove("CARGO_BUILD_TARGET")
-        .arg("test");
+    command.current_dir(root).env_remove("CARGO_BUILD_TARGET").arg("test");
     command
 }
 
@@ -158,15 +141,9 @@ fn locate_build_libtest_hosts(root: &Path) -> Command {
     command
 }
 
-fn publish_worker_siblings(
-    label: &str,
-    source: &Path,
-    directories: &BTreeSet<PathBuf>,
-) -> Result<(), String> {
+fn publish_worker_siblings(label: &str, source: &Path, directories: &BTreeSet<PathBuf>) -> Result<(), String> {
     if directories.is_empty() {
-        return Err(format!(
-            "{label} has no libtest host directory to stage into"
-        ));
+        return Err(format!("{label} has no libtest host directory to stage into"));
     }
     for directory in directories {
         let destination = worker_sibling(directory);
@@ -177,10 +154,7 @@ fn publish_worker_siblings(
 }
 
 fn worker_sibling(directory: &Path) -> PathBuf {
-    directory.join(format!(
-        "acacia-import-worker{}",
-        std::env::consts::EXE_SUFFIX
-    ))
+    directory.join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX))
 }
 
 fn confirm_staged_worker(label: &str, destination: &Path) -> Result<(), String> {
@@ -201,10 +175,7 @@ fn confirm_staged_worker(label: &str, destination: &Path) -> Result<(), String> 
         use std::os::unix::fs::PermissionsExt as _;
 
         if metadata.permissions().mode() & 0o111 == 0 {
-            return Err(format!(
-                "{label} {} is not executable",
-                destination.display()
-            ));
+            return Err(format!("{label} {} is not executable", destination.display()));
         }
     }
     Ok(())

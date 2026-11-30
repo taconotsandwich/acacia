@@ -10,20 +10,12 @@ fn disconnect_resets_render_clock_and_clears_remote_buffers() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7500);
     let mut client = make_client(&fabric, 7501);
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7500))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7500)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50,
         ),
         "server never observed client connection"

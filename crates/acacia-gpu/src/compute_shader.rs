@@ -5,8 +5,8 @@ use thiserror::Error;
 
 use crate::api::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages,
-    CommandEncoderDescriptor, ComputePassDescriptor, ShaderArtifactPackage, ShaderStage,
-    ShaderStages, TextureSampleType, TextureViewDimension,
+    CommandEncoderDescriptor, ComputePassDescriptor, ShaderArtifactPackage, ShaderStage, ShaderStages,
+    TextureSampleType, TextureViewDimension,
 };
 use crate::bind_group_store::{BindGroupEntry, BindGroupStore};
 use crate::buffer_store::BufferStore;
@@ -400,52 +400,31 @@ impl ComputeShaderRegistry {
 
     /// Bind a compute buffer to a shader by name (recorded for later GPU dispatch).
     /// Returns `true` on success, `false` for invalid handle.
-    pub fn set_buffer_binding(
-        &mut self,
-        handle: ComputeShaderHandle,
-        name: &str,
-        buffer_handle_bits: u64,
-    ) -> bool {
+    pub fn set_buffer_binding(&mut self, handle: ComputeShaderHandle, name: &str, buffer_handle_bits: u64) -> bool {
         let entry = match self.shaders.get_mut(handle) {
             Ok(e) => e,
             Err(_) => return false,
         };
-        entry
-            .buffer_bindings
-            .insert(name.to_string(), buffer_handle_bits);
+        entry.buffer_bindings.insert(name.to_string(), buffer_handle_bits);
         true
     }
 
     /// Bind a texture to a shader by name (recorded for later GPU dispatch).
     /// Returns `true` on success, `false` for invalid handle.
-    pub fn set_texture_binding(
-        &mut self,
-        handle: ComputeShaderHandle,
-        name: &str,
-        texture_handle_bits: u64,
-    ) -> bool {
+    pub fn set_texture_binding(&mut self, handle: ComputeShaderHandle, name: &str, texture_handle_bits: u64) -> bool {
         let Ok(entry) = self.shaders.get_mut(handle) else {
             return false;
         };
-        if !entry
-            .texture_layouts
-            .iter()
-            .any(|layout| layout.name == name)
-        {
+        if !entry.texture_layouts.iter().any(|layout| layout.name == name) {
             return false;
         }
-        entry
-            .texture_bindings
-            .insert(name.to_string(), texture_handle_bits);
+        entry.texture_bindings.insert(name.to_string(), texture_handle_bits);
         true
     }
 
     /// Returns the number of kernels for a shader, or 0 for invalid handles.
     pub fn kernel_count(&self, handle: ComputeShaderHandle) -> usize {
-        self.shaders
-            .get(handle)
-            .map(|e| e.kernels.len())
-            .unwrap_or(0)
+        self.shaders.get(handle).map(|e| e.kernels.len()).unwrap_or(0)
     }
 }
 
@@ -473,10 +452,7 @@ fn validate_compute_package(
 
     let mut kernel_names = HashSet::new();
     for kernel in kernels {
-        if kernel.name.is_empty()
-            || kernel.workgroup_size.contains(&0)
-            || !kernel_names.insert(kernel.name.clone())
-        {
+        if kernel.name.is_empty() || kernel.workgroup_size.contains(&0) || !kernel_names.insert(kernel.name.clone()) {
             return Err(ComputeShaderPackageError::InvalidKernel {
                 name: kernel.name.clone(),
             });
@@ -497,11 +473,7 @@ fn validate_compute_package(
     for (name, binding) in storage_buffers
         .iter()
         .map(|value| (&value.name, value.binding))
-        .chain(
-            uniform_buffers
-                .iter()
-                .map(|value| (&value.name, value.binding)),
-        )
+        .chain(uniform_buffers.iter().map(|value| (&value.name, value.binding)))
         .chain(textures.iter().map(|value| (&value.name, value.binding)))
     {
         if name.is_empty() {

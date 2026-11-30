@@ -62,24 +62,12 @@ fn file_recording_ffi_consumes_only_valid_finishes_and_rejects_stale_handles() {
             acacia_audio_file_recording_finish(id, Out::from(&mut status)),
             StatusCode::Ok
         );
-        assert_eq!(
-            acacia_audio_file_recording_stop(id),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_file_recording_release(id),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_file_recording_stop(id), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_file_recording_release(id), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
-    assert_eq!(
-        (status.frames, status.finished, status.has_error),
-        (4, 1, 0)
-    );
-    assert_eq!(
-        acacia_audio_file_recording_stop(id),
-        StatusCode::InternalError
-    );
+    assert_eq!((status.frames, status.finished, status.has_error), (4, 1, 0));
+    assert_eq!(acacia_audio_file_recording_stop(id), StatusCode::InternalError);
     assert_eq!(hound::WavReader::open(path).unwrap().duration(), 4);
 }
 
@@ -88,9 +76,7 @@ fn file_recording_ffi_consumes_only_valid_finishes_and_rejects_stale_handles() {
 fn file_recording_exports_report_the_disabled_feature() {
     assert_eq!(
         // SAFETY: the disabled export refuses before reading the null path.
-        unsafe {
-            acacia_audio_input_start_file_recording(0, std::ptr::null(), 0, 1, 1000, 1, Out::null())
-        },
+        unsafe { acacia_audio_input_start_file_recording(0, std::ptr::null(), 0, 1, 1000, 1, Out::null()) },
         StatusCode::InvalidArgument
     );
     assert_eq!(
@@ -106,16 +92,10 @@ fn file_recording_exports_report_the_disabled_feature() {
         unsafe { acacia_audio_file_recording_get_error(0, null_mut(), 0) },
         -1
     );
-    assert_eq!(
-        acacia_audio_file_recording_stop(0),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_file_recording_stop(0), StatusCode::InvalidArgument);
     assert_eq!(
         acacia_audio_file_recording_finish(0, Out::null()),
         StatusCode::InvalidArgument
     );
-    assert_eq!(
-        acacia_audio_file_recording_release(0),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_file_recording_release(0), StatusCode::InvalidArgument);
 }

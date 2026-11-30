@@ -181,11 +181,7 @@ fn clips_blend_spaces_and_montages_retarget_before_blending() {
         let mut arena = PoseArena::new(2, 3);
         let mut state = vec![0; 4];
         let result = evaluate_detailed(
-            &[
-                GraphNode::RestPose { out: 0 },
-                consumer,
-                GraphNode::Output { input: 1 },
-            ],
+            &[GraphNode::RestPose { out: 0 }, consumer, GraphNode::Output { input: 1 }],
             &mut state,
             &params,
             &mut arena,
@@ -224,13 +220,7 @@ fn motion_database(fixture: &mut Fixture, id: AssetId) -> MotionDatabase {
     };
     let target_id = fixture.descriptor.target_skeleton;
     let loaded = fixture.clip.resolve(&fixture.server, target_id).unwrap();
-    let database = build_database(
-        target_id,
-        &fixture.target,
-        &[(fixture.clip, loaded)],
-        &config,
-    )
-    .unwrap();
+    let database = build_database(target_id, &fixture.target, &[(fixture.clip, loaded)], &config).unwrap();
     load::<MotionDatabase>(&mut fixture.server, id, &database);
     database
 }
@@ -269,8 +259,8 @@ fn retargeted_database_features_and_runtime_sampling_use_target_space() {
     // Raw target-space values: bone 0 x and bone 1 y at 0.5 s, then the
     // retargeted root motion over the first 0.5 s.
     for (frame, dimension, group, expected) in [(1, 0, 0, 14.0), (1, 4, 0, 3.0), (0, 18, 2, 2.0)] {
-        let raw = database.frame(frame).unwrap()[dimension] * database.schema.scales[group]
-            + database.schema.mean[dimension];
+        let raw =
+            database.frame(frame).unwrap()[dimension] * database.schema.scales[group] + database.schema.mean[dimension];
         assert!((raw - expected).abs() < 1e-4, "{raw} != {expected}");
     }
     let mut arena = PoseArena::new(1, 3);
@@ -299,11 +289,8 @@ fn motion_matching_frames_hash_skeletons_only_on_first_use() {
     let mut frame = || {
         // The entity's scratch carries over between frames, as in the systems.
         let context = EvalContext {
-            sampling: ClipSamplingContext::new(
-                fixture.descriptor.target_skeleton,
-                std::mem::take(&mut scratch),
-            )
-            .with_skeleton(fixture.target.clone()),
+            sampling: ClipSamplingContext::new(fixture.descriptor.target_skeleton, std::mem::take(&mut scratch))
+                .with_skeleton(fixture.target.clone()),
             ..context(&fixture, None)
         };
         let hashed = hashes_during(|| {
@@ -352,10 +339,7 @@ fn reloaded_map_is_used_and_stale_target_is_rejected_without_partial_pose_writes
     let mut scratch = Default::default();
     let mut pose = PoseBuffer::from_rest_pose(&fixture.target);
     fixture.descriptor.translation_scale = 3.0;
-    let map = fixture
-        .descriptor
-        .compile(&skeleton(), &fixture.target)
-        .unwrap();
+    let map = fixture.descriptor.compile(&skeleton(), &fixture.target).unwrap();
     fixture
         .server
         .perform_reload(
@@ -367,9 +351,7 @@ fn reloaded_map_is_used_and_stale_target_is_rejected_without_partial_pose_writes
         .clip
         .resolve(&fixture.server, fixture.descriptor.target_skeleton)
         .unwrap();
-    loaded
-        .sample(&fixture.target, 0.5, &mut pose, &mut scratch)
-        .unwrap();
+    loaded.sample(&fixture.target, 0.5, &mut pose, &mut scratch).unwrap();
     assert_eq!(pose.transforms[0].translation.x, 16.0);
     let before = pose.transforms.clone();
     let mut changed = (*fixture.target).clone();

@@ -4,12 +4,9 @@ use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioProcessorInfo};
 use crate::value;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_device::{
-    AudioMixer, AudioState, processor::AudioProcessorRegistry, processor::AudioProcessors,
-};
+use acacia_audio_device::{AudioMixer, AudioState, processor::AudioProcessorRegistry, processor::AudioProcessors};
 use acacia_audio_mixer::{
-    processor::registry::AudioProcessor, processor::registry::AudioProcessorId,
-    processor::registry::AudioProcessorKind,
+    processor::registry::AudioProcessor, processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind,
 };
 use acacia_audio_plugin_api as sdk;
 use acacia_scripting_core::{
@@ -28,8 +25,8 @@ pub use parameters::{
 pub mod plugins;
 pub use plugins::{
     acacia_audio_plugin_get_at, acacia_audio_plugin_get_count, acacia_audio_plugin_get_name,
-    acacia_audio_plugin_get_path, acacia_audio_plugin_get_processor_at,
-    acacia_audio_plugin_get_processor_count, acacia_audio_plugin_load, acacia_audio_plugin_unload,
+    acacia_audio_plugin_get_path, acacia_audio_plugin_get_processor_at, acacia_audio_plugin_get_processor_count,
+    acacia_audio_plugin_load, acacia_audio_plugin_unload,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -42,9 +39,7 @@ fn missing() -> StatusCode {
     StatusCode::InternalError
 }
 
-fn read<T>(
-    operation: impl FnOnce(&AudioProcessorRegistry) -> Result<T, AudioError>,
-) -> Result<T, StatusCode> {
+fn read<T>(operation: impl FnOnce(&AudioProcessorRegistry) -> Result<T, AudioError>) -> Result<T, StatusCode> {
     read_resource_optional::<AudioProcessors, _>(|processors| operation(&processors.lock()))
         .flatten()
         .ok_or_else(missing)?
@@ -192,10 +187,7 @@ pub extern "C" fn acacia_audio_processor_get_count() -> i32 {
 /// Failed queries leave `out` untouched.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_processor_get_info(
-    id: u64,
-    out: Out<'_, FfiAudioProcessorInfo>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_processor_get_info(id: u64, out: Out<'_, FfiAudioProcessorInfo>) -> StatusCode {
     let id = AudioProcessorId(id);
     value::write(
         out,
@@ -206,10 +198,7 @@ pub extern "C" fn acacia_audio_processor_get_info(
 /// `index` is in registration order.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_processor_get_at(
-    index: u32,
-    out: Out<'_, FfiAudioProcessorInfo>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_processor_get_at(index: u32, out: Out<'_, FfiAudioProcessorInfo>) -> StatusCode {
     let result = read(|registry| {
         registry
             .iter()
@@ -229,11 +218,7 @@ pub extern "C" fn acacia_audio_processor_get_at(
 /// `name` must be readable for `name_len` bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_processor_find(
-    name: *const u8,
-    name_len: i32,
-    out: Out<'_, u64>,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_processor_find(name: *const u8, name_len: i32, out: Out<'_, u64>) -> i32 {
     // SAFETY: the caller passes `name` readable for `name_len` bytes, as this
     // export's contract states.
     let Ok(name) = (unsafe { processor_name(name, name_len) }) else {
@@ -248,11 +233,7 @@ pub unsafe extern "C" fn acacia_audio_processor_find(
 /// `out` must be null or writable for `capacity` bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_processor_get_name(
-    id: u64,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_processor_get_name(id: u64, out: *mut u8, capacity: i32) -> i32 {
     read(|registry| {
         let processor = registry.get(AudioProcessorId(id))?;
         // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -265,11 +246,7 @@ pub unsafe extern "C" fn acacia_audio_processor_get_name(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_add_processor(
-    bus: u32,
-    id: u64,
-    out: Out<'_, FfiAudioEffectHandle>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_bus_add_processor(bus: u32, id: u64, out: Out<'_, FfiAudioEffectHandle>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,

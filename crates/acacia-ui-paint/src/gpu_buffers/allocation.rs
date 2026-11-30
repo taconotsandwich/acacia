@@ -114,8 +114,7 @@ impl UiGpuBuffers {
             sample_count: 1,
             dimension: acacia_gpu::api::TextureDimension::D2,
             format: acacia_gpu::api::TextureFormat::R8Unorm,
-            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-                | acacia_gpu::api::TextureUsages::COPY_DST,
+            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
             view_formats: &[],
         })?;
 
@@ -140,22 +139,20 @@ impl UiGpuBuffers {
             return Ok(());
         };
 
-        self.text_atlas_bg = Some(gpu.create_bind_group(
-            &acacia_gpu::api::BindGroupDescriptor {
-                label: Some("ui_text_atlas_bg"),
-                layout: &pipeline_res.text_bg_layout,
-                entries: &[
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: acacia_gpu::api::BindingResource::TextureView(atlas_view),
-                    },
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 1,
-                        resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
-                    },
-                ],
-            },
-        )?);
+        self.text_atlas_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some("ui_text_atlas_bg"),
+            layout: &pipeline_res.text_bg_layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::TextureView(atlas_view),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
+                },
+            ],
+        })?);
         Ok(())
     }
 }

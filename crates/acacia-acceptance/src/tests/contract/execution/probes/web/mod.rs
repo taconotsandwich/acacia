@@ -24,10 +24,7 @@ fn installed_web(label: &str) -> (TestProbeSystem, PathBuf) {
         .join(host)
         .join("bin")
         .join(binary("rust-lld"));
-    let target_libdir = sysroot
-        .join("lib/rustlib")
-        .join(WEB_RUST_TARGET)
-        .join("lib");
+    let target_libdir = sysroot.join("lib/rustlib").join(WEB_RUST_TARGET).join("lib");
     system.add_path_directory(path);
     for file in [
         rustc_shim.clone(),
@@ -53,13 +50,7 @@ fn installed_web(label: &str) -> (TestProbeSystem, PathBuf) {
         &format!("rustc reviewed\nhost: {host}\n"),
         "",
     );
-    system.command(
-        rust_lld,
-        &["-flavor", "wasm", "--version"],
-        true,
-        "LLD reviewed\n",
-        "",
-    );
+    system.command(rust_lld, &["-flavor", "wasm", "--version"], true, "LLD reviewed\n", "");
     system.command(
         rustc.clone(),
         &["--target", WEB_RUST_TARGET, "--print", "target-libdir"],

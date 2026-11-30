@@ -5,13 +5,10 @@ use std::panic::catch_unwind;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportValidateSettingsRequest, Importer, ImporterCatalogEntry, ImporterDeclaration,
-    ImporterImplementation, ImporterMetadata, ImporterRequest, ImporterResponse,
-    ImporterSettingsSchema, Sha256Digest,
+    ImportValidateSettingsRequest, Importer, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
+    ImporterMetadata, ImporterRequest, ImporterResponse, ImporterSettingsSchema, Sha256Digest,
 };
-use acacia_import_protocol::{
-    decode_importer_response, encode_importer_request, validate_operation_match,
-};
+use acacia_import_protocol::{decode_importer_response, encode_importer_request, validate_operation_match};
 
 use crate::error::DylibError;
 use crate::registry::LoadedLibrary;
@@ -54,10 +51,8 @@ impl NativeBytes {
     }
 }
 
-pub type NativeImporterCallback =
-    unsafe extern "C-unwind" fn(request: NativeBytes) -> NativeImporterResponse;
-pub type NativeImporterReleaseCallback =
-    unsafe extern "C-unwind" fn(response: NativeImporterResponse);
+pub type NativeImporterCallback = unsafe extern "C-unwind" fn(request: NativeBytes) -> NativeImporterResponse;
+pub type NativeImporterReleaseCallback = unsafe extern "C-unwind" fn(response: NativeImporterResponse);
 pub type NativeImporterManifestCallback = unsafe extern "C-unwind" fn() -> NativeImporterManifest;
 
 /// One native importer declaration stored in static plugin memory.
@@ -126,9 +121,7 @@ impl NativeImporterResponse {
 /// # Safety
 /// `response.context` must be null or the untouched context returned by one of
 /// those constructors, and this function must be called at most once for it.
-pub unsafe extern "C-unwind" fn release_owned_native_importer_response(
-    response: NativeImporterResponse,
-) {
+pub unsafe extern "C-unwind" fn release_owned_native_importer_response(response: NativeImporterResponse) {
     if !response.context.is_null() {
         // SAFETY: the caller promises a non-null context is the untouched
         // Box<Vec<u8>> pointer `owned` leaked, released at most once.
@@ -176,39 +169,31 @@ impl LoadedNativeImporter {
 
     pub fn invoke(&self, request: &ImporterRequest) -> Result<ImporterResponse, DylibError> {
         let operation = request_operation(request);
-        let request_payload = encode_importer_request(request).map_err(|error| {
-            DylibError::InvalidNativeImporterRequest {
+        let request_payload =
+            encode_importer_request(request).map_err(|error| DylibError::InvalidNativeImporterRequest {
                 library: self.library.metadata().name.clone(),
                 importer: self.catalog_entry.metadata().id.clone(),
                 operation,
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
         let response_payload = self.invoke_payload(operation, &request_payload)?;
-        let response = decode_importer_response(&response_payload).map_err(|error| {
-            DylibError::InvalidNativeImporterResponse {
+        let response =
+            decode_importer_response(&response_payload).map_err(|error| DylibError::InvalidNativeImporterResponse {
                 library: self.library.metadata().name.clone(),
                 importer: self.catalog_entry.metadata().id.clone(),
                 operation,
                 reason: error.to_string(),
-            }
-        })?;
-        validate_operation_match(request, &response).map_err(|error| {
-            DylibError::InvalidNativeImporterResponse {
-                library: self.library.metadata().name.clone(),
-                importer: self.catalog_entry.metadata().id.clone(),
-                operation,
-                reason: error.to_string(),
-            }
+            })?;
+        validate_operation_match(request, &response).map_err(|error| DylibError::InvalidNativeImporterResponse {
+            library: self.library.metadata().name.clone(),
+            importer: self.catalog_entry.metadata().id.clone(),
+            operation,
+            reason: error.to_string(),
         })?;
         Ok(response)
     }
 
-    fn invoke_payload(
-        &self,
-        operation: &'static str,
-        request: &[u8],
-    ) -> Result<Vec<u8>, DylibError> {
+    fn invoke_payload(&self, operation: &'static str, request: &[u8]) -> Result<Vec<u8>, DylibError> {
         // SAFETY: invoke came from a manifest that passed validate_manifest,
         // the library it points into stays loaded through self.library, and
         // the request bytes outlive the call, as NativeBytes requires.
@@ -221,26 +206,24 @@ impl LoadedNativeImporter {
             operation,
         })?;
 
-        let payload = copy_response_payload(&response).map_err(|reason| {
-            DylibError::InvalidNativeImporterResponse {
-                library: self.library.metadata().name.clone(),
-                importer: self.catalog_entry.metadata().id.clone(),
-                operation,
-                reason,
-            }
+        let payload = copy_response_payload(&response).map_err(|reason| DylibError::InvalidNativeImporterResponse {
+            library: self.library.metadata().name.clone(),
+            importer: self.catalog_entry.metadata().id.clone(),
+            operation,
+            reason,
         });
 
         // SAFETY: release_response is the same manifest's callback, kept
         // loaded through self.library; it gets this response exactly once,
         // after the payload copy above.
-        let release_result = catch_unwind(AssertUnwindSafe(|| unsafe {
-            (self.release_response)(response)
-        }))
-        .map_err(|_| DylibError::NativeImporterReleasePanic {
-            library: self.library.metadata().name.clone(),
-            importer: self.catalog_entry.metadata().id.clone(),
-            operation,
-        });
+        let release_result =
+            catch_unwind(AssertUnwindSafe(|| unsafe { (self.release_response)(response) })).map_err(|_| {
+                DylibError::NativeImporterReleasePanic {
+                    library: self.library.metadata().name.clone(),
+                    importer: self.catalog_entry.metadata().id.clone(),
+                    operation,
+                }
+            });
 
         release_result?;
         let payload = payload?;
@@ -248,13 +231,11 @@ impl LoadedNativeImporter {
         match response.status {
             NATIVE_IMPORTER_RESPONSE_OK => Ok(payload),
             NATIVE_IMPORTER_RESPONSE_ERROR => {
-                let message = String::from_utf8(payload).map_err(|_| {
-                    DylibError::InvalidNativeImporterResponse {
-                        library: self.library.metadata().name.clone(),
-                        importer: self.catalog_entry.metadata().id.clone(),
-                        operation,
-                        reason: "error payload is not UTF-8".to_owned(),
-                    }
+                let message = String::from_utf8(payload).map_err(|_| DylibError::InvalidNativeImporterResponse {
+                    library: self.library.metadata().name.clone(),
+                    importer: self.catalog_entry.metadata().id.clone(),
+                    operation,
+                    reason: "error payload is not UTF-8".to_owned(),
                 })?;
                 Err(DylibError::NativeImporterCallFailed {
                     library: self.library.metadata().name.clone(),
@@ -272,19 +253,12 @@ impl LoadedNativeImporter {
         }
     }
 
-    fn invoke_for_importer(
-        &self,
-        request: ImporterRequest,
-    ) -> Result<ImporterResponse, AssetRegistryError> {
+    fn invoke_for_importer(&self, request: ImporterRequest) -> Result<ImporterResponse, AssetRegistryError> {
         self.invoke(&request)
             .map_err(|error| AssetRegistryError::Import(error.to_string()))
     }
 
-    fn unexpected_response(
-        &self,
-        operation: &str,
-        response: ImporterResponse,
-    ) -> AssetRegistryError {
+    fn unexpected_response(&self, operation: &str, response: ImporterResponse) -> AssetRegistryError {
         AssetRegistryError::Import(format!(
             "native importer '{}' from plugin '{}' returned {response:?} for {operation}",
             self.catalog_entry.metadata().id,
@@ -302,20 +276,14 @@ impl Importer for LoadedNativeImporter {
         self.catalog_entry.settings_schema().clone()
     }
 
-    fn validate_settings(
-        &self,
-        request: &ImportValidateSettingsRequest,
-    ) -> Result<(), AssetRegistryError> {
+    fn validate_settings(&self, request: &ImportValidateSettingsRequest) -> Result<(), AssetRegistryError> {
         match self.invoke_for_importer(ImporterRequest::ValidateSettings(request.clone()))? {
             ImporterResponse::SettingsValidated => Ok(()),
             response => Err(self.unexpected_response("validate_settings", response)),
         }
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         match self.invoke_for_importer(ImporterRequest::Analyze(request.clone()))? {
             ImporterResponse::Analyzed(analysis) => Ok(analysis),
             response => Err(self.unexpected_response("analyze", response)),
@@ -343,9 +311,8 @@ pub(crate) fn load_native_importers(
     // SAFETY: the native importer ABI exports _acacia_importers as
     // `unsafe extern "C-unwind" fn() -> NativeImporterManifest`, exactly
     // NativeImporterManifestCallback, and library keeps it loaded.
-    let manifest_callback = unsafe {
-        library.symbol_value::<NativeImporterManifestCallback>(NATIVE_IMPORTER_MANIFEST_SYMBOL)
-    }?;
+    let manifest_callback =
+        unsafe { library.symbol_value::<NativeImporterManifestCallback>(NATIVE_IMPORTER_MANIFEST_SYMBOL) }?;
     let Some(manifest_callback) = manifest_callback else {
         return Ok(None);
     };
@@ -385,10 +352,7 @@ fn validate_manifest(
         });
     }
     if manifest.importer_count == 0 {
-        return Err(invalid_capability(
-            &library,
-            "capability declares zero importers",
-        ));
+        return Err(invalid_capability(&library, "capability declares zero importers"));
     }
     if manifest.importer_count > MAX_IMPORTER_COUNT {
         return Err(invalid_capability(
@@ -400,10 +364,7 @@ fn validate_manifest(
         ));
     }
     if manifest.importers.is_null() {
-        return Err(invalid_capability(
-            &library,
-            "importer declaration pointer is null",
-        ));
+        return Err(invalid_capability(&library, "importer declaration pointer is null"));
     }
     if !manifest.importers.is_aligned() {
         return Err(invalid_capability(
@@ -418,8 +379,7 @@ fn validate_manifest(
     // SAFETY: the pointer is non-null and aligned and the count is in
     // 1..=MAX_IMPORTER_COUNT (checked above); the ABI keeps manifest data
     // valid while the library, held through library, stays loaded.
-    let declarations =
-        unsafe { core::slice::from_raw_parts(manifest.importers, manifest.importer_count) };
+    let declarations = unsafe { core::slice::from_raw_parts(manifest.importers, manifest.importer_count) };
     declarations
         .iter()
         .enumerate()
@@ -447,10 +407,7 @@ fn validate_declaration(
     library_sha256: &Sha256Digest,
 ) -> Result<LoadedNativeImporter, DylibError> {
     let importer_declaration = decode_declaration(declaration.declaration).map_err(|reason| {
-        invalid_capability(
-            &library,
-            format!("importer {index} has invalid declaration: {reason}"),
-        )
+        invalid_capability(&library, format!("importer {index} has invalid declaration: {reason}"))
     })?;
     if importer_declaration.metadata().package != expected_package {
         return Err(invalid_capability(
@@ -465,20 +422,15 @@ fn validate_declaration(
         library_sha256: library_sha256.clone(),
     };
     let catalog_entry =
-        ImporterCatalogEntry::new(importer_declaration, implementation, engine_identity).map_err(
-            |reason| {
-                invalid_capability(
-                    &library,
-                    format!("importer {index} has invalid host provenance: {reason}"),
-                )
-            },
-        )?;
-    let invoke = declaration.invoke.ok_or_else(|| {
-        invalid_capability(
-            &library,
-            format!("importer {index} invoke callback is null"),
-        )
-    })?;
+        ImporterCatalogEntry::new(importer_declaration, implementation, engine_identity).map_err(|reason| {
+            invalid_capability(
+                &library,
+                format!("importer {index} has invalid host provenance: {reason}"),
+            )
+        })?;
+    let invoke = declaration
+        .invoke
+        .ok_or_else(|| invalid_capability(&library, format!("importer {index} invoke callback is null")))?;
 
     Ok(LoadedNativeImporter {
         library,

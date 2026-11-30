@@ -28,10 +28,7 @@ pub(crate) fn cancel_inactive_bindings(
             tracked.push(id);
         }
     }
-    let inactive: Vec<_> = tracked
-        .into_iter()
-        .filter(|id| !active.contains(id))
-        .collect();
+    let inactive: Vec<_> = tracked.into_iter().filter(|id| !active.contains(id)).collect();
     for action_id in inactive {
         cancel_action(
             action_id,

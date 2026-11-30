@@ -11,11 +11,7 @@ use acacia_scripting_core::{StatusCode, report};
 /// `out_ptr` is a size query.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_active_scheme(
-    user_index: i32,
-    out_ptr: *mut u8,
-    out_capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_input_active_scheme(user_index: i32, out_ptr: *mut u8, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,
@@ -50,13 +46,11 @@ pub unsafe extern "C" fn acacia_input_set_scheme(
         Ok(scheme) => scheme,
         Err(err) => return report("scheme_ptr", err),
     };
-    write_user(user_index, |input, user| {
-        match input.set_scheme(user, scheme) {
-            Ok(()) => StatusCode::Ok,
-            Err(error) => {
-                set_last_error(&error.to_string());
-                StatusCode::InvalidArgument
-            }
+    write_user(user_index, |input, user| match input.set_scheme(user, scheme) {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => {
+            set_last_error(&error.to_string());
+            StatusCode::InvalidArgument
         }
     })
     .unwrap_or_else(|status| status)
@@ -111,21 +105,13 @@ pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
         };
         let names: String = eligible
             .iter()
-            .flat_map(|change| {
-                [
-                    change.old_scheme.as_deref().unwrap_or(""),
-                    change.new_scheme.as_str(),
-                ]
-            })
+            .flat_map(|change| [change.old_scheme.as_deref().unwrap_or(""), change.new_scheme.as_str()])
             .collect();
         let Ok(required) = i32::try_from(names.len()) else {
             return 0;
         };
         out_utf8_required.write(required);
-        if count == 0
-            || out.len() < eligible.len()
-            || !copy_exact(utf8, names.as_bytes()).is_complete()
-        {
+        if count == 0 || out.len() < eligible.len() || !copy_exact(utf8, names.as_bytes()).is_complete() {
             return count;
         }
         let mut cursor = 0usize;
@@ -140,8 +126,7 @@ pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
             });
             cursor += previous_len + current_len;
         }
-        user.pending_scheme_changes
-            .retain(|change| change.frame >= frame);
+        user.pending_scheme_changes.retain(|change| change.frame >= frame);
         count
     })
     .unwrap_or(0)

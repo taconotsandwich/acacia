@@ -58,10 +58,7 @@ fn the_driver_scales_delta_without_scaling_elapsed() {
     app.update();
 
     let time = app.world.resource::<TimeResource>();
-    assert_eq!(
-        time.delta_time,
-        Duration::from_millis(20).as_secs_f32() * 0.5
-    );
+    assert_eq!(time.delta_time, Duration::from_millis(20).as_secs_f32() * 0.5);
     assert_eq!(time.elapsed, Duration::from_millis(20).as_secs_f64());
 }
 
@@ -77,22 +74,18 @@ fn a_second_host_install_leaves_one_driver_and_keeps_the_clock() {
 
     assert_eq!(app.world.resource::<TimeResource>().scale, 0.25);
     assert!(
-        app.schedule
-            .remove_node(Phase::EarlyUpdate, script_time_key()),
+        app.schedule.remove_node(Phase::EarlyUpdate, script_time_key()),
         "the script clock must be installed under its stable node key"
     );
     assert!(
-        !app.schedule
-            .remove_node(Phase::EarlyUpdate, script_time_key()),
+        !app.schedule.remove_node(Phase::EarlyUpdate, script_time_key()),
         "two installs must not leave two script-clock drivers in the schedule"
     );
 }
 
 #[test]
 fn mixed_script_hosts_observe_one_tick_per_fixed_iteration() {
-    use crate::schedule_sets::{
-        NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
-    };
+    use crate::schedule_sets::{NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET};
     use acacia_ecs::{FixedTimestep, Resource};
 
     #[derive(Default)]
@@ -100,8 +93,7 @@ fn mixed_script_hosts_observe_one_tick_per_fixed_iteration() {
     impl Resource for Observed {}
 
     let mut app = app_with_script_clock();
-    app.world
-        .insert_resource(FixedTimestep::with_fixed_delta(0.125));
+    app.world.insert_resource(FixedTimestep::with_fixed_delta(0.125));
     app.world.resource_mut::<FixedTimestep>().tick_count = 40;
     app.world.insert_resource(Observed::default());
     for (host, set) in [
@@ -126,10 +118,7 @@ fn mixed_script_hosts_observe_one_tick_per_fixed_iteration() {
     drop(time);
     let mut observed = app.world.resource::<Observed>().0.clone();
     observed.sort_unstable();
-    assert_eq!(
-        observed,
-        [(0, 41), (0, 42), (0, 43), (1, 41), (1, 42), (1, 43)]
-    );
+    assert_eq!(observed, [(0, 41), (0, 42), (0, 43), (1, 41), (1, 42), (1, 43)]);
 
     app.world.resource_mut::<FixedTimestep>().delta_secs = 0.03125;
     app.world

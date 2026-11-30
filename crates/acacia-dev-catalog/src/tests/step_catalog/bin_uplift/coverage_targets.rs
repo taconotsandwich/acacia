@@ -76,12 +76,7 @@ fn default_coverage_respects_opt_outs_and_required_features() {
 
 #[test]
 fn coverage_selectors_keep_only_real_dependency_bin_writes() {
-    let mut fixture = fixture(
-        "",
-        "fn main() {}",
-        &[("ordinary", "#[test] fn ordinary() {}")],
-        None,
-    );
+    let mut fixture = fixture("", "fn main() {}", &[("ordinary", "#[test] fn ordinary() {}")], None);
     fixture
         .inventory
         .packages
@@ -94,10 +89,7 @@ fn coverage_selectors_keep_only_real_dependency_bin_writes() {
         .required_features
         .insert("gated".to_owned());
 
-    assert!(!writes(
-        &coverage(&fixture, &[]),
-        "target/llvm-cov-target/debug"
-    ));
+    assert!(!writes(&coverage(&fixture, &[]), "target/llvm-cov-target/debug"));
     assert!(writes(
         &coverage(&fixture, &["--features", "gated"]),
         "target/llvm-cov-target/debug"
@@ -116,11 +108,9 @@ fn coverage_selectors_keep_only_real_dependency_bin_writes() {
 fn an_explicit_empty_coverage_package_has_no_effects_but_unknown_options_fail() {
     let fixture = fixture("", "fn main() {}", &[], None);
     for option in ["-p", "--package"] {
-        let effects = fixture.reader().step(&step(
-            "empty",
-            LINUX,
-            &["cargo", "llvm-cov", "--no-report", option, ""],
-        ));
+        let effects = fixture
+            .reader()
+            .step(&step("empty", LINUX, &["cargo", "llvm-cov", "--no-report", option, ""]));
         assert!(effects.errors.is_empty(), "{:?}", effects.errors);
         assert!(effects.uses.is_empty() && effects.writes.is_empty() && effects.clears.is_empty());
     }

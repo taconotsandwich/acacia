@@ -63,9 +63,7 @@ impl World {
         let registration = self.archetypes.column_registration(base_id).clone();
         self.multi_instance_map.register(base_id, registration);
 
-        let extra_index = self
-            .multi_instance_map
-            .push_extra_typed(entity, base_id, value);
+        let extra_index = self.multi_instance_map.push_extra_typed(entity, base_id, value);
 
         // Fire on_add hooks for the base type so hooks see all instances.
         self.fire_on_add_hooks(entity, &[base_id]);
@@ -95,10 +93,7 @@ impl World {
             let value = values.get(row).expect("component row is out of bounds");
             f(value);
         }
-        if let Some(values) = self
-            .multi_instance_map
-            .get_typed_extras::<T>(entity, base_id)
-        {
+        if let Some(values) = self.multi_instance_map.get_typed_extras::<T>(entity, base_id) {
             for value in values {
                 f(value);
             }
@@ -116,10 +111,7 @@ impl World {
         }
 
         let base_id = ComponentTypeId::of::<T>();
-        if !self
-            .multi_instance_map
-            .remove_extra(entity, base_id, extra_index)
-        {
+        if !self.multi_instance_map.remove_extra(entity, base_id, extra_index) {
             return false;
         }
 
@@ -132,11 +124,7 @@ impl World {
     /// entities visited under `policy`; under `Active` disabled instances are
     /// skipped too. Base columns are visited under their archetype's column
     /// guard; extra instances come from the multi-instance side table.
-    pub fn for_each_instance<T: 'static>(
-        &self,
-        policy: impl Into<ActivityPolicyKind>,
-        mut f: impl FnMut(Entity, &T),
-    ) {
+    pub fn for_each_instance<T: 'static>(&self, policy: impl Into<ActivityPolicyKind>, mut f: impl FnMut(Entity, &T)) {
         let policy = policy.into();
         let base_id = ComponentTypeId::of::<T>();
         for &archetype_id in self.archetypes.active_ids() {
@@ -151,10 +139,7 @@ impl World {
                 f(entity, &values[row]);
             }
         }
-        for (entity, values, disabled) in self
-            .multi_instance_map
-            .iter_typed_extras_for_type::<T>(base_id)
-        {
+        for (entity, values, disabled) in self.multi_instance_map.iter_typed_extras_for_type::<T>(base_id) {
             let active = policy == ActivityPolicyKind::Active;
             if active && !self.is_active_in_hierarchy(entity) {
                 continue;
@@ -208,9 +193,7 @@ impl World {
         let registration = self.archetypes.column_registration(type_id).clone();
         self.multi_instance_map.register(type_id, registration);
 
-        let extra_index = self
-            .multi_instance_map
-            .push_extra_erased(entity, type_id, value);
+        let extra_index = self.multi_instance_map.push_extra_erased(entity, type_id, value);
 
         self.fire_on_add_hooks(entity, &[type_id]);
 
@@ -262,10 +245,7 @@ impl World {
         } else {
             // Extra instance from side-table.
             let extra_idx = instance_index - 1;
-            match self
-                .multi_instance_map
-                .get_extra(entity, type_id, extra_idx)
-            {
+            match self.multi_instance_map.get_extra(entity, type_id, extra_idx) {
                 Some(bytes) => Ok(InstanceBytes::Extra(bytes)),
                 None => Err("instance index out of range".to_owned()),
             }
@@ -274,19 +254,11 @@ impl World {
 
     /// Remove an extra instance by its extra-index (0-based among extras, so the
     /// 2nd overall instance is extra_index 0). Returns true if removed.
-    pub fn remove_instance_by_id(
-        &mut self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-        extra_index: usize,
-    ) -> bool {
+    pub fn remove_instance_by_id(&mut self, entity: Entity, type_id: ComponentTypeId, extra_index: usize) -> bool {
         if !self.is_alive(entity) {
             return false;
         }
-        if !self
-            .multi_instance_map
-            .remove_extra(entity, type_id, extra_index)
-        {
+        if !self.multi_instance_map.remove_extra(entity, type_id, extra_index) {
             return false;
         }
         self.fire_on_remove_hooks(entity, &[type_id]);

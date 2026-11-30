@@ -147,12 +147,8 @@ impl SkeletalClipFixture {
                     local,
                 )
                 .unwrap();
-            let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, item)
-                .unwrap();
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() / 2.0,
-            ]
+            let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, item).unwrap();
+            [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
         };
         click_at(&mut self.app, point);
     }
@@ -189,12 +185,7 @@ impl SkeletalClipFixture {
             document.element_handle("notifications").unwrap(),
         )
         .unwrap();
-        (rect.height.get() > 0.0).then(|| {
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() - 16.0,
-            ]
-        })
+        (rect.height.get() > 0.0).then(|| [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() - 16.0])
     }
 
     /// Press the notifications away: they sit over the end of the inspector's list.
@@ -214,10 +205,7 @@ impl SkeletalClipFixture {
         self.dismiss_notifications();
         let rows = fields::panel(&self.thread).rows;
         fields::scroll(&mut self.app, self.entity, rows.len() as f32 * 34.0);
-        let actions = rows
-            .iter()
-            .find(|row| row.editor_kind == "inspector-actions")
-            .unwrap();
+        let actions = rows.iter().find(|row| row.editor_kind == "inspector-actions").unwrap();
         let button = fields::element(&self.app, self.entity, actions, "inspector-reimport-asset");
         let point = hierarchy::center(&self.app, self.entity, button);
         pointer_frame(&mut self.app, point, true);
@@ -229,8 +217,7 @@ impl SkeletalClipFixture {
     /// Rewrite the rig's glTF source through `edit`.
     fn edit_rig(&self, name: &str, edit: impl FnOnce(&mut serde_json::Value)) {
         let path = self.root().join(format!("assets/{name}.gltf"));
-        let mut gltf: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let mut gltf: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         edit(&mut gltf);
         std::fs::write(path, serde_json::to_vec_pretty(&gltf).unwrap()).unwrap();
     }
@@ -266,16 +253,9 @@ fn the_shortest_animation_panel_keeps_a_lane_beside_the_clip_outputs() {
     // The transport shares the toolbar row, and the row still fits.
     let right = |id: &str| rect(id).x + rect(id).width.get();
     let toolbar = rect("animation-new").y;
-    for id in [
-        "animation-play",
-        "animation-preview-skeleton",
-        "animation-sample-rate",
-    ] {
+    for id in ["animation-play", "animation-preview-skeleton", "animation-sample-rate"] {
         assert_eq!(rect(id).y, toolbar, "{id}");
-        assert!(
-            right(id) <= right("animation-panel"),
-            "{id} leaves the panel"
-        );
+        assert!(right(id) <= right("animation-panel"), "{id} leaves the panel");
     }
 }
 
@@ -375,10 +355,7 @@ fn reimporting_keeps_the_preview_and_rebinds_or_clears_the_selected_bone() {
         fixture.output("notice-0").unwrap(),
         "Bone root / joint is gone from this skeleton, so its selection was cleared."
     );
-    assert_eq!(
-        fixture.output("bone").unwrap(),
-        "Select a bone in Asset Structure."
-    );
+    assert_eq!(fixture.output("bone").unwrap(), "Select a bone in Asset Structure.");
     let snapshot = fixture.thread.handle().read().snapshot;
     assert_eq!(snapshot.presentation.structure_selection.element_id, "");
     assert_eq!(fixture.preview().asset_id, clip);

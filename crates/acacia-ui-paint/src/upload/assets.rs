@@ -43,13 +43,7 @@ pub(super) fn resolve_referenced_ui_images_into(
         };
         if let Some(image_resolvers) = image_resolvers {
             let resolved = {
-                let mut context = UiImageResolveContext::new(
-                    asset_server,
-                    source,
-                    gpu,
-                    pipeline_res,
-                    gpu_buffers,
-                );
+                let mut context = UiImageResolveContext::new(asset_server, source, gpu, pipeline_res, gpu_buffers);
                 image_resolvers.resolve(&mut context)
             };
             if let Some(resolved) = resolved {

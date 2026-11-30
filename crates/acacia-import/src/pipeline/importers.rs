@@ -59,11 +59,8 @@ impl ImportPipeline {
             .lookup_by_path(registry_path)
             .map(|entry| entry.type_name().to_owned())
             .unwrap_or_else(|| acacia_asset::asset_type_for_path(registry_path).to_owned());
-        self.importer_registry.register_imported_source(
-            &mut self.registry,
-            registry_path,
-            type_name,
-        )?;
+        self.importer_registry
+            .register_imported_source(&mut self.registry, registry_path, type_name)?;
         let entry = self
             .registry
             .lookup_by_path(registry_path)

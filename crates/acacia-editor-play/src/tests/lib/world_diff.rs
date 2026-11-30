@@ -68,10 +68,7 @@ fn synced(world: Vec<NodeData>) -> (PlayWorldTracker, PlayWorldMirror) {
     let mut tracker = PlayWorldTracker::default();
     let mut mirror = PlayWorldMirror::default();
     let whole = tracker.diff(query(0), world, None);
-    assert!(
-        mirror.apply(whole),
-        "a mirror that held nothing holds a world"
-    );
+    assert!(mirror.apply(whole), "a mirror that held nothing holds a world");
     (tracker, mirror)
 }
 
@@ -181,11 +178,7 @@ fn only_the_inspected_node_travels_with_its_fields() {
 #[test]
 fn a_field_change_travels_only_for_the_inspected_node() {
     let mut tracker = PlayWorldTracker::default();
-    let whole = tracker.diff(
-        inspecting(0, 1),
-        vec![node(1, "Player", 10), node(2, "Enemy", 5)],
-        None,
-    );
+    let whole = tracker.diff(inspecting(0, 1), vec![node(1, "Player", 10), node(2, "Enemy", 5)], None);
 
     let diff = tracker.diff(
         inspecting(whole.revision, 1),

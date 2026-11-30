@@ -135,8 +135,7 @@ pub fn default_asset_preview_context(
         return (format!("{kind}: {}", asset.name), detail, message, false);
     }
     let image_preview = is_image_path(&asset.path);
-    let component_summary =
-        node_asset_preview_component_summary(snapshot, asset, selected_id.as_str());
+    let component_summary = node_asset_preview_component_summary(snapshot, asset, selected_id.as_str());
     let detail = if image_preview {
         format!("Image {}", asset.path)
     } else if let Some(name) = selected_name {
@@ -151,12 +150,7 @@ pub fn default_asset_preview_context(
         format!("Authoring {}", asset.path)
     };
     let has_preview = asset_has_preview(asset, snapshot.presentation.renders_3d);
-    (
-        format!("{kind}: {}", asset.name),
-        detail,
-        String::new(),
-        has_preview,
-    )
+    (format!("{kind}: {}", asset.name), detail, String::new(), has_preview)
 }
 
 /// Which assets the Asset Preview panel can render. Depends only on the asset

@@ -56,10 +56,7 @@ pub fn copy_truncating<T: Copy>(dst: &mut [MaybeUninit<T>], src: &[T]) -> Copied
 pub fn copy_exact<T: Copy>(dst: &mut [MaybeUninit<T>], src: &[T]) -> Copied {
     let required = src.len();
     let Some(front) = dst.get_mut(..required) else {
-        return Copied {
-            written: 0,
-            required,
-        };
+        return Copied { written: 0, required };
     };
     front.write_copy_of_slice(src);
     Copied {

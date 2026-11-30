@@ -2,24 +2,19 @@ use std::{num::NonZeroUsize, path::PathBuf, time::Duration};
 
 use acacia_validation::{EvidenceDigest, MutationId, MutationOutcome, NegativeControlId};
 
-use crate::{
-    FixtureIdentity, FixtureSourceKind, ScenarioAdapter, ScenarioTeardownFailure,
-    ScenarioTeardownPhase,
-};
+use crate::{FixtureIdentity, FixtureSourceKind, ScenarioAdapter, ScenarioTeardownFailure, ScenarioTeardownPhase};
 
 use super::{
     artifact::{ScenarioArtifactId, ScenarioArtifactSet},
     failure::{
-        HarnessContractCode, ProcessExitTerminal, ProcessFailureOutcomeView,
-        ScenarioAdapterFailurePhase, ScenarioFailure, ScenarioFailureCategory,
-        ScenarioFailureConstructionError, ScenarioFailureView, ScenarioStepErrorKind,
-        ScenarioStepKind, ScenarioStepPhase,
+        HarnessContractCode, ProcessExitTerminal, ProcessFailureOutcomeView, ScenarioAdapterFailurePhase,
+        ScenarioFailure, ScenarioFailureCategory, ScenarioFailureConstructionError, ScenarioFailureView,
+        ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
     },
     model_tests::available_gpu_decision,
     observation::{
-        AuthorityBindingError, ObservationEvaluationError, ObservationRequirement,
-        ObservationSetContract, ObservationSetError, ObservationUnit, ObservationValue,
-        ObservationValueKind,
+        AuthorityBindingError, ObservationEvaluationError, ObservationRequirement, ObservationSetContract,
+        ObservationSetError, ObservationUnit, ObservationValue, ObservationValueKind,
     },
     observation_tests::{exact_contract, observation_id, observed},
 };
@@ -36,18 +31,11 @@ fn fixture() -> FixtureIdentity {
 
 #[test]
 fn evidence_inventory_failure_preserves_sorted_missing_identities() {
-    let observations = vec![
-        observation_id("missing.first"),
-        observation_id("missing.second"),
-    ];
+    let observations = vec![observation_id("missing.first"), observation_id("missing.second")];
     let controls = vec![NegativeControlId::parse("control.missing").unwrap()];
-    let failure =
-        ScenarioFailure::evidence_inventory(observations.clone(), controls.clone()).unwrap();
+    let failure = ScenarioFailure::evidence_inventory(observations.clone(), controls.clone()).unwrap();
 
-    assert_eq!(
-        failure.category(),
-        ScenarioFailureCategory::EvidenceInventory
-    );
+    assert_eq!(failure.category(), ScenarioFailureCategory::EvidenceInventory);
     let ScenarioFailureView::EvidenceInventory(inventory) = failure.view() else {
         panic!("expected evidence-inventory failure");
     };
@@ -59,10 +47,7 @@ fn evidence_inventory_failure_preserves_sorted_missing_identities() {
     );
     assert_eq!(
         ScenarioFailure::evidence_inventory(
-            vec![
-                observation_id("missing.second"),
-                observation_id("missing.first")
-            ],
+            vec![observation_id("missing.second"), observation_id("missing.first")],
             Vec::new(),
         )
         .unwrap_err(),
@@ -79,11 +64,7 @@ fn typed_observation(actual: u64) -> super::TypedObservation {
     )])
     .unwrap()
     .finalize(
-        vec![observed(
-            "value",
-            ObservationUnit::Count,
-            ObservationValue::U64(actual),
-        )],
+        vec![observed("value", ObservationUnit::Count, ObservationValue::U64(actual))],
         &ScenarioArtifactSet::default(),
     )
     .unwrap()
@@ -148,20 +129,11 @@ fn every_free_text_failure_boundary_rejects_empty_values() {
         ScenarioFailureConstructionError::EmptyStepText
     );
     assert_eq!(
-        ScenarioFailure::adapter(
-            ScenarioAdapter::RuntimePlay,
-            ScenarioAdapterFailurePhase::Readback,
-            "",
-        )
-        .unwrap_err(),
+        ScenarioFailure::adapter(ScenarioAdapter::RuntimePlay, ScenarioAdapterFailurePhase::Readback, "",).unwrap_err(),
         ScenarioFailureConstructionError::EmptyDiagnostic
     );
     assert_eq!(
-        ScenarioFailure::harness_contract(
-            HarnessContractCode::parse("events.invalid").unwrap(),
-            "",
-        )
-        .unwrap_err(),
+        ScenarioFailure::harness_contract(HarnessContractCode::parse("events.invalid").unwrap(), "",).unwrap_err(),
         ScenarioFailureConstructionError::EmptyDiagnostic
     );
 }
@@ -180,8 +152,7 @@ fn fixture_failure_rejects_matching_or_empty_bindings() {
         ScenarioFailureConstructionError::MatchingFixtureBinding
     );
     assert_eq!(
-        ScenarioFailure::fixture_binding(expected, FixtureSourceKind::Shared, "", None)
-            .unwrap_err(),
+        ScenarioFailure::fixture_binding(expected, FixtureSourceKind::Shared, "", None).unwrap_err(),
         ScenarioFailureConstructionError::EmptyFixtureName
     );
 }
@@ -352,10 +323,8 @@ fn observation_failure_requires_canonical_relational_cycles() {
         vec![beta.clone(), alpha.clone()],
     ] {
         assert_eq!(
-            ScenarioFailure::from_observation_set_error(ObservationSetError::RelationalCycle {
-                observation_ids
-            },)
-            .unwrap_err(),
+            ScenarioFailure::from_observation_set_error(ObservationSetError::RelationalCycle { observation_ids },)
+                .unwrap_err(),
             ScenarioFailureConstructionError::InvalidRelationalCycle
         );
     }
@@ -364,9 +333,9 @@ fn observation_failure_requires_canonical_relational_cycles() {
 #[test]
 fn observation_failure_accepts_internally_consistent_public_errors() {
     assert!(
-        ScenarioFailure::from_observation_set_error(ObservationSetError::DuplicateContractIds(
-            vec![observation_id("duplicate")]
-        ),)
+        ScenarioFailure::from_observation_set_error(ObservationSetError::DuplicateContractIds(vec![observation_id(
+            "duplicate"
+        )]),)
         .is_ok()
     );
     assert!(
@@ -409,8 +378,7 @@ fn successful_exit_status_cannot_become_a_process_failure() {
     use std::os::unix::process::ExitStatusExt as _;
 
     assert_eq!(
-        ScenarioFailure::process_exited("runtime", std::process::ExitStatus::from_raw(0))
-            .unwrap_err(),
+        ScenarioFailure::process_exited("runtime", std::process::ExitStatus::from_raw(0)).unwrap_err(),
         ScenarioFailureConstructionError::SuccessfulProcessExit
     );
 }
@@ -420,11 +388,8 @@ fn successful_exit_status_cannot_become_a_process_failure() {
 fn process_failure_captures_a_portable_terminal_before_transport() {
     use std::os::unix::process::ExitStatusExt as _;
 
-    let code =
-        ScenarioFailure::process_exited("runtime", std::process::ExitStatus::from_raw(23 << 8))
-            .unwrap();
-    let signal =
-        ScenarioFailure::process_exited("runtime", std::process::ExitStatus::from_raw(9)).unwrap();
+    let code = ScenarioFailure::process_exited("runtime", std::process::ExitStatus::from_raw(23 << 8)).unwrap();
+    let signal = ScenarioFailure::process_exited("runtime", std::process::ExitStatus::from_raw(9)).unwrap();
 
     assert!(matches!(
         code.view(),
@@ -463,12 +428,8 @@ fn negative_control_failure_rejects_caught_and_preserves_nonpassing_outcomes() {
     let control_id = NegativeControlId::parse("control.failure-ledger").unwrap();
     let mutation_id = MutationId::parse("mutation.failure-ledger").unwrap();
     assert_eq!(
-        ScenarioFailure::negative_control(
-            control_id.clone(),
-            mutation_id.clone(),
-            MutationOutcome::Caught,
-        )
-        .unwrap_err(),
+        ScenarioFailure::negative_control(control_id.clone(), mutation_id.clone(), MutationOutcome::Caught,)
+            .unwrap_err(),
         ScenarioFailureConstructionError::CaughtNegativeControl
     );
 
@@ -477,9 +438,7 @@ fn negative_control_failure_rejects_caught_and_preserves_nonpassing_outcomes() {
         MutationOutcome::Timeout,
         MutationOutcome::Unviable,
     ] {
-        let failure =
-            ScenarioFailure::negative_control(control_id.clone(), mutation_id.clone(), outcome)
-                .unwrap();
+        let failure = ScenarioFailure::negative_control(control_id.clone(), mutation_id.clone(), outcome).unwrap();
         assert_eq!(failure.category(), ScenarioFailureCategory::NegativeControl);
         let ScenarioFailureView::NegativeControl(control) = failure.view() else {
             panic!("negative-control failure changed view");

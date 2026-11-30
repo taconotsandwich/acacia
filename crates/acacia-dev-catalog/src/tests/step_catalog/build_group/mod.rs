@@ -22,14 +22,8 @@ fn inventory() -> CargoInventory {
                 .map(|(name, members)| ((*name).to_owned(), owned(members)))
                 .collect(),
             dependency_features: BTreeMap::from([("helper".to_owned(), true)]),
-            dependency_available_features: BTreeMap::from([(
-                "helper".to_owned(),
-                BTreeSet::from(["fast".to_owned()]),
-            )]),
-            targets: vec![
-                library,
-                fixture_target("suite", "test", InventoryKind::IntegrationTest),
-            ],
+            dependency_available_features: BTreeMap::from([("helper".to_owned(), BTreeSet::from(["fast".to_owned()]))]),
+            targets: vec![library, fixture_target("suite", "test", InventoryKind::IntegrationTest)],
         }
     };
     CargoInventory {
@@ -73,9 +67,7 @@ fn groups_in(ambient: &[(&str, &str)], steps: &[CatalogStep]) -> Vec<Option<Stri
         .iter()
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect::<BTreeMap<_, _>>();
-    let groups = build_groups(Path::new(ROOT), &inventory(), steps, &|name| {
-        ambient.get(name).cloned()
-    });
+    let groups = build_groups(Path::new(ROOT), &inventory(), steps, &|name| ambient.get(name).cloned());
     steps
         .iter()
         .map(|step| {
@@ -102,24 +94,11 @@ fn steps_that_build_one_package_alike_share_a_group_whatever_they_run() {
         step(
             "b",
             &[
-                "cargo", "test", "--locked", "-p", "fixture", "--test", "suite", "case", "--",
-                "--exact",
+                "cargo", "test", "--locked", "-p", "fixture", "--test", "suite", "case", "--", "--exact",
             ],
         ),
-        step(
-            "c",
-            &[
-                "cargo",
-                "nextest",
-                "run",
-                "--package=fixture",
-                "--no-capture",
-            ],
-        ),
-        step(
-            "d",
-            &["cargo", "test", "-p", "fixture", "--features", "extra"],
-        ),
+        step("c", &["cargo", "nextest", "run", "--package=fixture", "--no-capture"]),
+        step("d", &["cargo", "test", "-p", "fixture", "--features", "extra"]),
         with_env(
             step("e", &["cargo", "test", "-p", "fixture", "--doc"]),
             "ACACIA_REQUIRE_GPU",
@@ -133,44 +112,20 @@ fn steps_that_build_one_package_alike_share_a_group_whatever_they_run() {
 fn features_target_folder_and_profile_each_make_another_group() {
     let steps = [
         step("plain", &["cargo", "test", "-p", "fixture"]),
-        step(
-            "bare",
-            &["cargo", "test", "-p", "fixture", "--no-default-features"],
-        ),
+        step("bare", &["cargo", "test", "-p", "fixture", "--no-default-features"]),
         step("all", &["cargo", "test", "-p", "fixture", "--all-features"]),
         step(
             "dependency",
-            &[
-                "cargo",
-                "test",
-                "-p",
-                "fixture",
-                "--features",
-                "helper/fast",
-            ],
+            &["cargo", "test", "-p", "fixture", "--features", "helper/fast"],
         ),
         step("other", &["cargo", "test", "-p", "other"]),
         step(
             "wasm",
-            &[
-                "cargo",
-                "test",
-                "-p",
-                "fixture",
-                "--target",
-                "wasm32-unknown-unknown",
-            ],
+            &["cargo", "test", "-p", "fixture", "--target", "wasm32-unknown-unknown"],
         ),
         step(
             "folder",
-            &[
-                "cargo",
-                "test",
-                "-p",
-                "fixture",
-                "--target-dir",
-                "target/elsewhere",
-            ],
+            &["cargo", "test", "-p", "fixture", "--target-dir", "target/elsewhere"],
         ),
         with_env(
             step("folder-env", &["cargo", "test", "-p", "fixture", "--lib"]),
@@ -178,10 +133,7 @@ fn features_target_folder_and_profile_each_make_another_group() {
             EnvValue::Workspace("target/elsewhere".to_owned()),
         ),
         step("release", &["cargo", "test", "-p", "fixture", "--release"]),
-        step(
-            "named",
-            &["cargo", "test", "-p", "fixture", "--profile", "release"],
-        ),
+        step("named", &["cargo", "test", "-p", "fixture", "--profile", "release"]),
     ];
     assert_eq!(
         groups(&steps),
@@ -256,10 +208,7 @@ fn steps_that_write_the_same_executables_differently_have_no_group() {
     );
     // Under a runner that sets the same flags, the two build alike.
     assert_eq!(
-        groups_in(
-            &[("RUSTFLAGS", "-Cdebug-assertions=off")],
-            &[plain, rebuilt]
-        ),
+        groups_in(&[("RUSTFLAGS", "-Cdebug-assertions=off")], &[plain, rebuilt]),
         vec![group("fixture[default]"); 2]
     );
 }
@@ -314,8 +263,7 @@ fn a_step_lists_what_it_builds_under_the_variables_that_bear_on_it() {
         "CARGO_TARGET_DIR",
         EnvValue::Workspace("target/elsewhere".to_owned()),
     );
-    runs.env
-        .insert("ACACIA_REQUIRE_GPU".to_owned(), literal("1"));
+    runs.env.insert("ACACIA_REQUIRE_GPU".to_owned(), literal("1"));
     runs.unset.push("DISPLAY".to_owned());
     let doc = step("doc", &["cargo", "test", "-p", "other", "--doc"]);
     let groups = build_groups(Path::new(ROOT), &inventory(), &[runs, doc], &|_| None);
@@ -362,15 +310,7 @@ fn steps_that_alone_build_in_a_folder_under_acacia_dev_free_it_together() {
     let fixture = |id: &str, name: &str| {
         step(
             id,
-            &[
-                "cargo",
-                "run",
-                "-p",
-                "acacia-dev-fixtures",
-                "--",
-                "fixture",
-                name,
-            ],
+            &["cargo", "run", "-p", "acacia-dev-fixtures", "--", "fixture", name],
         )
     };
     let own = |id: &str, folder: &str| {
@@ -421,11 +361,7 @@ fn steps_that_alone_build_in_a_folder_under_acacia_dev_free_it_together() {
     let groups = build_groups(Path::new(ROOT), &inventory(), &steps, &|_| None);
     for group in &groups {
         if ["tools", "tools-too"].contains(&group.id.as_str()) {
-            assert!(
-                group.list.is_none(),
-                "{} would rebuild a freed folder",
-                group.id
-            );
+            assert!(group.list.is_none(), "{} would rebuild a freed folder", group.id);
         }
     }
     let folders = groups
@@ -485,13 +421,7 @@ fn no_code_reads_a_folder_the_catalog_frees() {
                 .iter()
                 .any(|private| folder == &format!("{}/target/acacia-dev/{private}", root.display()))
         })
-        .map(|folder| {
-            Path::new(&folder)
-                .strip_prefix(&root)
-                .unwrap()
-                .display()
-                .to_string()
-        })
+        .map(|folder| Path::new(&folder).strip_prefix(&root).unwrap().display().to_string())
         .collect::<BTreeSet<_>>();
     assert_eq!(
         folders,
@@ -508,16 +438,9 @@ fn no_code_reads_a_folder_the_catalog_frees() {
         "crates/acacia-dev-fixtures/src/acceptance_artifacts.rs",
     ];
     let mut readers = Vec::new();
-    let mut pending = [
-        "crates",
-        ".config",
-        "containers",
-        "samples",
-        "dotnet",
-        "justfile",
-    ]
-    .map(|path| root.join(path))
-    .to_vec();
+    let mut pending = ["crates", ".config", "containers", "samples", "dotnet", "justfile"]
+        .map(|path| root.join(path))
+        .to_vec();
     while let Some(path) = pending.pop() {
         let relative = path.strip_prefix(&root).unwrap().display().to_string();
         if path.is_dir() {

@@ -66,12 +66,7 @@ impl TreeWriter {
     }
 
     /// Writes one field under `key`, with `key` in the path of any failure.
-    pub fn field<T: TreeCodec>(
-        &mut self,
-        table: &mut Table,
-        key: &str,
-        value: &mut T,
-    ) -> Result<(), TreeError> {
+    pub fn field<T: TreeCodec>(&mut self, table: &mut Table, key: &str, value: &mut T) -> Result<(), TreeError> {
         let tree = value.write(self).map_err(|error| error.at(key, false))?;
         table.insert(key.to_string(), tree);
         Ok(())
@@ -198,13 +193,11 @@ fn compare_set_elements(left: &Value, right: &Value) -> Ordering {
             _ => 0,
         }
     }
-    rank(left)
-        .cmp(&rank(right))
-        .then_with(|| match (left, right) {
-            (Value::Integer(left), Value::Integer(right)) => left.cmp(right),
-            (Value::String(left), Value::String(right)) => left.as_bytes().cmp(right.as_bytes()),
-            _ => Ordering::Equal,
-        })
+    rank(left).cmp(&rank(right)).then_with(|| match (left, right) {
+        (Value::Integer(left), Value::Integer(right)) => left.cmp(right),
+        (Value::String(left), Value::String(right)) => left.as_bytes().cmp(right.as_bytes()),
+        _ => Ordering::Equal,
+    })
 }
 
 #[cfg(test)]

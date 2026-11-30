@@ -78,10 +78,7 @@ fn fog_uses_the_current_atmosphere_light_transmission() {
                 let expected = tint * (SUN_INTENSITY / (4.0 * PI) * scattering_integral());
                 let error = (actual - expected).abs().max_element();
                 eprintln!("fog sunlight {samples}x role={role} error={error}");
-                assert!(
-                    error <= 0.0009,
-                    "sunlight must use the current view's transmission"
-                );
+                assert!(error <= 0.0009, "sunlight must use the current view's transmission");
             }
         }
     }
@@ -100,9 +97,7 @@ fn fog_phase_tracks_the_light_direction_and_anisotropy() {
                 sun[1] = [0.0, 0.0, -sign, 0.0];
                 let config = fog();
                 let (mut app, pixels) = fog_app(&gpu, &shaders, samples, scene(sun), config);
-                app.world
-                    .resource_mut::<acacia_render3d::VolumetricMedium>()
-                    .anisotropy = g;
+                app.world.resource_mut::<acacia_render3d::VolumetricMedium>().anisotropy = g;
                 let actual = center(&run_frame(&gpu, &mut app, &pixels)).x;
                 let phase = (1.0 - g * g) / (4.0 * PI * (1.0 + g * g - 2.0 * g * sign).powf(1.5));
                 let expected = SUN_INTENSITY * phase * scattering_integral();
@@ -124,9 +119,7 @@ fn fog_convolves_directional_sky_irradiance_with_its_phase() {
     dark[2][3] = 0.0;
     for g in [-0.5_f32, 0.0, 0.5] {
         let (mut app, pixels) = fog_app(&gpu, &shaders, 1, scene(dark), fog());
-        app.world
-            .resource_mut::<acacia_render3d::VolumetricMedium>()
-            .anisotropy = g;
+        app.world.resource_mut::<acacia_render3d::VolumetricMedium>().anisotropy = g;
         let mut sh = [[0.0; 4]; 9];
         sh[0] = [0.8, 0.8, 0.8, 0.0];
         sh[3] = [0.2, 0.2, 0.2, 0.0];

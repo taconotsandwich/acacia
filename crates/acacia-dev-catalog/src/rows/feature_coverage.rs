@@ -9,10 +9,7 @@ use super::{Host, Row, RowKind};
 
 const MAX_FEATURE_SETS_PER_ROW: usize = 12;
 
-pub fn feature_coverage_rows(
-    inventory: &CargoInventory,
-    jobs: Option<&OsStr>,
-) -> Result<Vec<Row>, String> {
+pub fn feature_coverage_rows(inventory: &CargoInventory, jobs: Option<&OsStr>) -> Result<Vec<Row>, String> {
     let lanes = acacia_dev_support::positive_env_usize("ACACIA_CHECK_JOBS", jobs, 1)?;
     let mut rows = Vec::new();
     for (name, inventory_package) in &inventory.packages {
@@ -65,11 +62,7 @@ fn workspace_dependency_closure(inventory: &CargoInventory, root: &str) -> usize
 // or pairs up to depth two. Implied pairs and mutually exclusive pairs are
 // omitted by cargo-hack. Cargo metadata adds implicit dep features that
 // cargo-hack does not put in its feature matrix.
-fn feature_sets(
-    inventory_package: &InventoryPackage,
-    package: &Package<'_>,
-    check: &Check,
-) -> usize {
+fn feature_sets(inventory_package: &InventoryPackage, package: &Package<'_>, check: &Check) -> usize {
     if check.mode == "baseline" {
         return 1;
     }
@@ -129,16 +122,10 @@ fn implicit_dependency_feature(inventory_package: &InventoryPackage, feature: &s
         && inventory_package
             .features
             .get(feature)
-            .is_some_and(|members| {
-                members.len() == 1 && members[0].strip_prefix("dep:") == Some(feature)
-            })
+            .is_some_and(|members| members.len() == 1 && members[0].strip_prefix("dep:") == Some(feature))
 }
 
-fn runs_all_features(
-    inventory_package: &InventoryPackage,
-    available: &[&str],
-    check: &Check,
-) -> bool {
+fn runs_all_features(inventory_package: &InventoryPackage, available: &[&str], check: &Check) -> bool {
     if check.args.iter().any(|arg| arg == "--exclude-all-features") {
         return false;
     }
@@ -168,12 +155,7 @@ fn feature_closure<'a>(package: &'a Package<'_>, feature: &'a str) -> BTreeSet<&
     enabled
 }
 
-fn partitioned_feature_rows(
-    package: &str,
-    check: Check,
-    lanes: usize,
-    feature_sets: usize,
-) -> Vec<(usize, Row)> {
+fn partitioned_feature_rows(package: &str, check: Check, lanes: usize, feature_sets: usize) -> Vec<(usize, Row)> {
     // CI's twelve-set editor app row exceeded 1200 seconds. Even alone at
     // 4 CPUs / 4 GiB it takes 510 seconds cold and 110 warm; smaller chunks
     // leave headroom when feature rows share a worker.
@@ -215,10 +197,7 @@ pub fn feature_row(package: &str, check: Check, lanes: usize) -> Row {
         step_fragment(package),
         check.mode
     ));
-    let name = leak(format!(
-        "{package} {target} {} feature coverage",
-        check.mode
-    ));
+    let name = leak(format!("{package} {target} {} feature coverage", check.mode));
     // Each row runs in the tier of its host: the bare rows check the pinned
     // aarch64-unknown-none target, the no-std platform.
     let (host, tiers): (_, &'static [&'static str]) = match check.target {

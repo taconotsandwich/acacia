@@ -58,24 +58,16 @@ fn compiled_material(source: &str) -> Vec<u8> {
     acacia_binary::binary_value::encode(&value).unwrap()
 }
 
-fn write_manifest_output(
-    project_root: &Path,
-    source_path: &str,
-    asset_id: AssetId,
-    type_name: &str,
-    bytes: &[u8],
-) {
+fn write_manifest_output(project_root: &Path, source_path: &str, asset_id: AssetId, type_name: &str, bytes: &[u8]) {
     let target = ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project_root).unwrap();
-    let mut registry: toml::Value =
-        toml::from_str(&write.registry_mut().to_toml().unwrap()).unwrap();
+    let mut registry: toml::Value = toml::from_str(&write.registry_mut().to_toml().unwrap()).unwrap();
     let entry = toml::from_str(&format!(
         "id = \"{asset_id}\"\npath = \"{source_path}\"\nkey = \"project://{source_path}\"\ntype_name = \"{type_name}\"\n[importer]\nimporter_id = \"test.model\"\n[importer.settings]\n"
     ))
     .unwrap();
     registry["assets"].as_array_mut().unwrap().push(entry);
-    *write.registry_mut() =
-        acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap()).unwrap();
+    *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap()).unwrap();
     let savepoint = write.begin_savepoint().unwrap();
     let staged = savepoint.output_dir().join(format!("{asset_id}.bin"));
     std::fs::write(&staged, bytes).unwrap();
@@ -179,12 +171,7 @@ fn components<const N: usize>(entries: [(&str, Table); N]) -> Table {
 }
 
 fn float_array<const N: usize>(values: [f32; N]) -> Value {
-    Value::Array(
-        values
-            .into_iter()
-            .map(|value| Value::Float(value as f64))
-            .collect(),
-    )
+    Value::Array(values.into_iter().map(|value| Value::Float(value as f64)).collect())
 }
 
 fn mesh_components(material_id: &str) -> Table {
@@ -249,10 +236,7 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
             ("contact_shadows", Value::Boolean(false)),
             ("angular_diameter", Value::Float(0.53)),
             ("shadow_resolution", Value::Integer(1024)),
-            (
-                "__acacia",
-                Value::Table(fields([("enabled", Value::Boolean(sun))])),
-            ),
+            ("__acacia", Value::Table(fields([("enabled", Value::Boolean(sun))]))),
         ]),
     )]);
     let point_light = components([(
@@ -265,10 +249,7 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
             ("contact_shadows", Value::Boolean(false)),
             ("source_radius", Value::Float(0.0)),
             ("shadow_resolution", Value::Integer(1024)),
-            (
-                "__acacia",
-                Value::Table(fields([("enabled", Value::Boolean(bulb))])),
-            ),
+            ("__acacia", Value::Table(fields([("enabled", Value::Boolean(bulb))]))),
         ]),
     )]);
 
@@ -280,14 +261,7 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
             settings: NodeSettings::default(),
         },
         nodes: vec![
-            node_3d(
-                ROOT_ID,
-                "Root",
-                0,
-                None,
-                TransformData3D::default(),
-                Table::new(),
-            ),
+            node_3d(ROOT_ID, "Root", 0, None, TransformData3D::default(), Table::new()),
             node_3d(
                 0x2002,
                 "Camera",
@@ -438,10 +412,7 @@ fn assert_frame_a_framing(frame: &[u8]) {
     let unlit_bytes = window_bytes(frame, UNLIT_WINDOW.0, UNLIT_WINDOW.1);
     let first = &unlit_bytes[..4];
     for (index, pixel) in unlit_bytes.as_chunks::<4>().0.iter().enumerate() {
-        assert_eq!(
-            pixel, first,
-            "frame A unlit window crosses an edge at sample {index}"
-        );
+        assert_eq!(pixel, first, "frame A unlit window crosses an edge at sample {index}");
     }
 }
 

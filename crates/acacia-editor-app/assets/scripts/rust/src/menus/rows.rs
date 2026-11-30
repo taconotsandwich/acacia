@@ -42,11 +42,7 @@ pub(super) fn entry_key(index: usize, entry: &WindowMenuEntry) -> String {
 }
 
 /// The rows of `menu`, the one at `current` highlighted.
-pub(super) fn records(
-    menu: Option<&WindowMenu>,
-    current: Option<usize>,
-    text_focused: bool,
-) -> Vec<UiCollectionRow> {
+pub(super) fn records(menu: Option<&WindowMenu>, current: Option<usize>, text_focused: bool) -> Vec<UiCollectionRow> {
     let Some(menu) = menu else {
         return Vec::new();
     };
@@ -55,40 +51,24 @@ pub(super) fn records(
         .enumerate()
         .filter(|(_, entry)| !matches!(entry, WindowMenuEntry::System(_)))
         .map(|(index, entry)| {
-            let class = if current == Some(index) {
-                "current"
-            } else {
-                ""
-            };
+            let class = if current == Some(index) { "current" } else { "" };
             row_with(index, entry, text_focused, class)
         })
         .collect()
 }
 
-fn row_with(
-    index: usize,
-    entry: &WindowMenuEntry,
-    text_focused: bool,
-    class: &str,
-) -> UiCollectionRow {
+fn row_with(index: usize, entry: &WindowMenuEntry, text_focused: bool, class: &str) -> UiCollectionRow {
     let (label, enabled, checked, shortcut) = match entry {
         WindowMenuEntry::Item(item) => {
             let shortcut = item
                 .shortcut
                 .as_ref()
                 .map(|shortcut| {
-                    let key = shortcut
-                        .key
-                        .strip_prefix("Keyboard/")
-                        .unwrap_or(&shortcut.key);
+                    let key = shortcut.key.strip_prefix("Keyboard/").unwrap_or(&shortcut.key);
                     format!(
                         "{}{}{}{}",
                         if shortcut.primary {
-                            if cfg!(target_os = "macos") {
-                                "Cmd+"
-                            } else {
-                                "Ctrl+"
-                            }
+                            if cfg!(target_os = "macos") { "Cmd+" } else { "Ctrl+" }
                         } else {
                             ""
                         },

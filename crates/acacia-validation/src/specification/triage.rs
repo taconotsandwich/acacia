@@ -165,9 +165,7 @@ impl SpecificationTriageLedger {
             .get_mut(candidate_id)
             .ok_or_else(|| SpecificationTriageError::UnknownCandidate(candidate_id.clone()))?;
         if record.presence == CandidatePresence::Removed {
-            return Err(SpecificationTriageError::RemovedCandidate(
-                candidate_id.clone(),
-            ));
+            return Err(SpecificationTriageError::RemovedCandidate(candidate_id.clone()));
         }
         record.decisions.push(DecisionRecord {
             snapshot_digest: record.last_seen_snapshot.clone(),
@@ -177,10 +175,7 @@ impl SpecificationTriageLedger {
         Ok(())
     }
 
-    pub fn record(
-        &self,
-        candidate_id: &SpecificationCandidateId,
-    ) -> Option<&SpecificationCandidateRecord> {
+    pub fn record(&self, candidate_id: &SpecificationCandidateId) -> Option<&SpecificationCandidateRecord> {
         self.records.get(candidate_id)
     }
 
@@ -192,8 +187,7 @@ impl SpecificationTriageLedger {
         self.records
             .iter()
             .filter_map(|(id, record)| {
-                (record.presence == CandidatePresence::Active
-                    && record.triage == SpecificationTriageState::Pending)
+                (record.presence == CandidatePresence::Active && record.triage == SpecificationTriageState::Pending)
                     .then_some(id)
             })
             .collect()
@@ -231,19 +225,13 @@ impl std::fmt::Display for SpecificationTriageError {
                 write!(formatter, "unknown specification candidate `{id}`")
             }
             Self::RemovedCandidate(id) => {
-                write!(
-                    formatter,
-                    "removed specification candidate `{id}` cannot be triaged"
-                )
+                write!(formatter, "removed specification candidate `{id}` cannot be triaged")
             }
             Self::UnknownDuplicateTarget(id) => {
                 write!(formatter, "unknown duplicate target candidate `{id}`")
             }
             Self::RemovedDuplicateTarget(id) => {
-                write!(
-                    formatter,
-                    "removed candidate `{id}` cannot be a duplicate target"
-                )
+                write!(formatter, "removed candidate `{id}` cannot be a duplicate target")
             }
             Self::UnmappedDuplicateTarget(id) => {
                 write!(
@@ -252,10 +240,7 @@ impl std::fmt::Display for SpecificationTriageError {
                 )
             }
             Self::DuplicateTargetsSelf(id) => {
-                write!(
-                    formatter,
-                    "specification candidate `{id}` cannot duplicate itself"
-                )
+                write!(formatter, "specification candidate `{id}` cannot duplicate itself")
             }
             Self::UnknownRequirement(id) => {
                 write!(formatter, "unknown catalog requirement `{id}`")
@@ -274,16 +259,12 @@ fn validate_decision(
     catalog: &ValidationCatalog,
 ) -> Result<(), SpecificationTriageError> {
     if !records.contains_key(candidate_id) {
-        return Err(SpecificationTriageError::UnknownCandidate(
-            candidate_id.clone(),
-        ));
+        return Err(SpecificationTriageError::UnknownCandidate(candidate_id.clone()));
     }
     match decision {
         SpecificationTriageDecision::MappedRequirement { requirement_id } => {
             if catalog.requirement(requirement_id).is_none() {
-                return Err(SpecificationTriageError::UnknownRequirement(
-                    requirement_id.clone(),
-                ));
+                return Err(SpecificationTriageError::UnknownRequirement(requirement_id.clone()));
             }
             Ok(())
         }
@@ -293,30 +274,25 @@ fn validate_decision(
         } => {
             require_rationale(rationale)?;
             if canonical_candidate_id == candidate_id {
-                return Err(SpecificationTriageError::DuplicateTargetsSelf(
-                    candidate_id.clone(),
-                ));
+                return Err(SpecificationTriageError::DuplicateTargetsSelf(candidate_id.clone()));
             }
-            let canonical = records.get(canonical_candidate_id).ok_or_else(|| {
-                SpecificationTriageError::UnknownDuplicateTarget(canonical_candidate_id.clone())
-            })?;
+            let canonical = records
+                .get(canonical_candidate_id)
+                .ok_or_else(|| SpecificationTriageError::UnknownDuplicateTarget(canonical_candidate_id.clone()))?;
             if canonical.presence != CandidatePresence::Active {
                 return Err(SpecificationTriageError::RemovedDuplicateTarget(
                     canonical_candidate_id.clone(),
                 ));
             }
-            let SpecificationTriageState::Decided(SpecificationTriageDecision::MappedRequirement {
-                requirement_id,
-            }) = &canonical.triage
+            let SpecificationTriageState::Decided(SpecificationTriageDecision::MappedRequirement { requirement_id }) =
+                &canonical.triage
             else {
                 return Err(SpecificationTriageError::UnmappedDuplicateTarget(
                     canonical_candidate_id.clone(),
                 ));
             };
             if catalog.requirement(requirement_id).is_none() {
-                return Err(SpecificationTriageError::UnknownRequirement(
-                    requirement_id.clone(),
-                ));
+                return Err(SpecificationTriageError::UnknownRequirement(requirement_id.clone()));
             }
             Ok(())
         }

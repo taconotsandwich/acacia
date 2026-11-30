@@ -100,11 +100,7 @@ pub fn register_character_controller_descriptor_2d(registry: &mut NodeComponentR
             "Character Controller 2D",
             desc::EditorIcons::IDENTIFICATION,
             vec![
-                field(
-                    "shape",
-                    "Shape",
-                    custom_ref("acacia.physics2d.CharacterShape2D"),
-                ),
+                field("shape", "Shape", custom_ref("acacia.physics2d.CharacterShape2D")),
                 field("skin_width", "Skin Width", desc::FieldType::F32),
                 field("slope_limit", "Slope Limit", desc::FieldType::F32),
                 field("step_height", "Step Height", desc::FieldType::F32),
@@ -134,20 +130,16 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
         match shape {
             "circle" | "box" | "capsule" | "polygon" | "edge" => {
                 let component: Collider2D =
-                    acacia_binary::from_value(value.clone()).map_err(|e| {
-                        NodeError::ComponentDeserialize {
-                            component: "Collider2D".to_string(),
-                            message: e.to_string(),
-                        }
+                    acacia_binary::from_value(value.clone()).map_err(|e| NodeError::ComponentDeserialize {
+                        component: "Collider2D".to_string(),
+                        message: e.to_string(),
                     })?;
                 world.add_component(entity, component);
                 Ok(())
             }
             other => Err(NodeError::ComponentDeserialize {
                 component: "Collider2D".to_string(),
-                message: format!(
-                    "unknown shape '{other}' (expected circle, box, capsule, polygon, or edge)"
-                ),
+                message: format!("unknown shape '{other}' (expected circle, box, capsule, polygon, or edge)"),
             }),
         }
     });
@@ -225,11 +217,7 @@ fn physics2d_descriptor(
     descriptor
 }
 
-fn field(
-    name: &'static str,
-    _display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
+fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
 }
 

@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_audio::{
-    GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind as Kind,
-};
+use acacia_audio::{GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind as Kind};
 
 use acacia_audio_ffi::*;
 
@@ -36,13 +34,7 @@ fn composition_ffi_returns_the_native_graph_without_partial_writes() {
                 default: None,
             },
         )
-        .node(
-            2,
-            Kind::Gain {
-                channels: 1,
-                gain: 0.5,
-            },
-        )
+        .node(2, Kind::Gain { channels: 1, gain: 0.5 })
         .connect(GraphPin::new(1, "out"), GraphPin::new(2, "audio"))
         .output("audio", GraphPin::new(2, "audio"));
     let bindings = BTreeMap::from([("in".into(), GraphPin::new(10, "audio"))]);
@@ -60,12 +52,7 @@ fn composition_ffi_returns_the_native_graph_without_partial_writes() {
     // capacity passed with it, and the null data pointer and zero length are
     // rejections under test.
     unsafe {
-        let count = acacia_audio_source_graph_compose(
-            request.as_ptr(),
-            request.len() as u32,
-            std::ptr::null_mut(),
-            0,
-        );
+        let count = acacia_audio_source_graph_compose(request.as_ptr(), request.len() as u32, std::ptr::null_mut(), 0);
         assert!(count > 0);
         let mut output = vec![0xcc; count as usize];
         assert_eq!(
@@ -91,25 +78,14 @@ fn composition_ffi_returns_the_native_graph_without_partial_writes() {
         let acacia_binary::Value::Table(mut table) = value else {
             panic!("result table")
         };
-        let actual: SourceGraphDefinition =
-            acacia_binary::from_value(table.remove("definition").unwrap()).unwrap();
+        let actual: SourceGraphDefinition = acacia_binary::from_value(table.remove("definition").unwrap()).unwrap();
         assert_eq!(actual, expected);
         assert_eq!(
-            acacia_audio_source_graph_compose(
-                std::ptr::null(),
-                1,
-                output.as_mut_ptr(),
-                count as u32
-            ),
+            acacia_audio_source_graph_compose(std::ptr::null(), 1, output.as_mut_ptr(), count as u32),
             -1
         );
         assert_eq!(
-            acacia_audio_source_graph_compose(
-                request.as_ptr(),
-                0,
-                output.as_mut_ptr(),
-                count as u32
-            ),
+            acacia_audio_source_graph_compose(request.as_ptr(), 0, output.as_mut_ptr(), count as u32),
             -1
         );
     }

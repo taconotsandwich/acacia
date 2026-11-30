@@ -15,8 +15,7 @@ use acacia_gpu::{
 };
 use acacia_material::PipelineTarget;
 use acacia_render::{
-    CurrentRenderCamera, EnvironmentEffects, RenderGraph, RenderTargetSettings,
-    camera::CurrentRenderCameraOutput,
+    CurrentRenderCamera, EnvironmentEffects, RenderGraph, RenderTargetSettings, camera::CurrentRenderCameraOutput,
 };
 use acacia_render3d::{CloudQuality, SceneCameraBuffer};
 use acacia_shader::{ShaderError, ShaderVariantCache};
@@ -68,17 +67,11 @@ pub(crate) fn prepare(world: &mut World) {
     world.insert_resource(state);
 }
 
-fn prepare_view(
-    world: &mut World,
-    state: &mut CloudRender,
-) -> Result<Option<PreparedCloudView>, ShaderError> {
+fn prepare_view(world: &mut World, state: &mut CloudRender) -> Result<Option<PreparedCloudView>, ShaderError> {
     let Some(output) = world.get_resource::<CurrentRenderCameraOutput>() else {
         return Ok(None);
     };
-    if !output
-        .environment_effects
-        .contains(EnvironmentEffects::CLOUDS)
-    {
+    if !output.environment_effects.contains(EnvironmentEffects::CLOUDS) {
         return Ok(None);
     }
     let pre_exposure = output.pre_exposure;
@@ -172,21 +165,18 @@ pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, quality: Cloud
     let Some(state) = world.get_resource::<CloudRender>() else {
         return;
     };
-    let (Some(gpu), Some(prepared), Some(camera)) = (
-        &state.gpu,
-        &state.prepared,
-        world.get_resource::<SceneCameraBuffer>(),
-    ) else {
+    let (Some(gpu), Some(prepared), Some(camera)) =
+        (&state.gpu, &state.prepared, world.get_resource::<SceneCameraBuffer>())
+    else {
         return;
     };
-    let temporal =
-        match temporal::TemporalPass::prepare(graph, world, prepared, quality, gpu.target) {
-            Ok(temporal) => Arc::new(temporal),
-            Err(error) => {
-                tracing::error!("Cloud history preparation failed: {error}");
-                return;
-            }
-        };
+    let temporal = match temporal::TemporalPass::prepare(graph, world, prepared, quality, gpu.target) {
+        Ok(temporal) => Arc::new(temporal),
+        Err(error) => {
+            tracing::error!("Cloud history preparation failed: {error}");
+            return;
+        }
+    };
     let resolve = Arc::clone(&temporal);
     let gpu = Arc::clone(gpu);
     let inputs = prepared.inputs.clone();
@@ -234,18 +224,13 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
     if !graph.has_resource(TRANSPORT) {
         return;
     }
-    let Some((gpu, attempt)) = world.get_resource::<CloudRender>().and_then(|state| {
-        Some((
-            state.gpu.clone()?,
-            Arc::clone(&state.prepared.as_ref()?.attempt),
-        ))
-    }) else {
+    let Some((gpu, attempt)) = world
+        .get_resource::<CloudRender>()
+        .and_then(|state| Some((state.gpu.clone()?, Arc::clone(&state.prepared.as_ref()?.attempt))))
+    else {
         return;
     };
-    let Some(camera) = world
-        .get_resource::<SceneCameraBuffer>()
-        .map(|camera| camera.0)
-    else {
+    let Some(camera) = world.get_resource::<SceneCameraBuffer>().map(|camera| camera.0) else {
         return;
     };
     let scene = graph.scene_color().to_owned();

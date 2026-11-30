@@ -7,9 +7,8 @@ use std::{
 
 use super::*;
 use crate::{
-    AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
-    CapabilityProbeLease, ProcessContainmentGuarantee, ReviewedHierarchyAssertion,
-    contract::runner_capability,
+    AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
+    ProcessContainmentGuarantee, ReviewedHierarchyAssertion, contract::runner_capability,
 };
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
@@ -46,12 +45,8 @@ fn reviewed_multiple_root_hierarchy_executes_the_real_editor_callback() {
 #[test]
 fn reviewed_mixed_dimension_hierarchy_records_typed_atomic_rejection() {
     let (mut world, drafts) = reviewed_hierarchy_world("editor-hierarchy-invalid-dimension-001");
-    world
-        .prepare_reviewed_invalid_dimension_hierarchy()
-        .unwrap();
-    world
-        .execute_reviewed_invalid_dimension_hierarchy()
-        .unwrap();
+    world.prepare_reviewed_invalid_dimension_hierarchy().unwrap();
+    world.execute_reviewed_invalid_dimension_hierarchy().unwrap();
     for assertion in [
         ReviewedHierarchyAssertion::DimensionError,
         ReviewedHierarchyAssertion::RejectedState,
@@ -63,11 +58,7 @@ fn reviewed_mixed_dimension_hierarchy_records_typed_atomic_rejection() {
 
     let observations = observations(&drafts);
     assert_eq!(observations.len(), 3);
-    assert_text(
-        &observations,
-        "drop.error-class",
-        "typed dimension-validation error",
-    );
+    assert_text(&observations, "drop.error-class", "typed dimension-validation error");
     assert_text(
         &observations,
         "editor-state.projection-digest",
@@ -113,10 +104,10 @@ fn reviewed_hierarchy_world(scenario_id: &str) -> (AcceptanceWorld, Drafts) {
         architecture,
     )
     .unwrap();
-    let containment = CapabilityProbeLease::complete_descendant_containment_for_test(
-        "reviewed-hierarchy-containment",
-        || Some(ProcessContainmentGuarantee::CompleteDescendantTree),
-    );
+    let containment =
+        CapabilityProbeLease::complete_descendant_containment_for_test("reviewed-hierarchy-containment", || {
+            Some(ProcessContainmentGuarantee::CompleteDescendantTree)
+        });
     let decision = CapabilityExecutionDecision::for_test(
         execution_id.clone(),
         vec![
@@ -136,15 +127,7 @@ fn reviewed_hierarchy_world(scenario_id: &str) -> (AcceptanceWorld, Drafts) {
         sink_drafts.borrow_mut().push(draft);
         Ok(())
     });
-    let plan = ScenarioPlan::new(
-        execution_id,
-        metadata,
-        authority,
-        Some(fixture),
-        decision,
-        sink,
-    )
-    .unwrap();
+    let plan = ScenarioPlan::new(execution_id, metadata, authority, Some(fixture), decision, sink).unwrap();
     crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
@@ -157,18 +140,10 @@ fn observations(drafts: &Drafts) -> BTreeMap<String, ObservationValue> {
     drafts[0]
         .observations
         .iter()
-        .map(|observation| {
-            (
-                observation.id().as_str().to_owned(),
-                observation.value().clone(),
-            )
-        })
+        .map(|observation| (observation.id().as_str().to_owned(), observation.value().clone()))
         .collect()
 }
 
 fn assert_text(observations: &BTreeMap<String, ObservationValue>, id: &str, expected: &str) {
-    assert_eq!(
-        observations.get(id),
-        Some(&ObservationValue::Text(expected.to_owned()))
-    );
+    assert_eq!(observations.get(id), Some(&ObservationValue::Text(expected.to_owned())));
 }

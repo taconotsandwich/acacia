@@ -49,11 +49,7 @@ impl DomainOrder {
         self.tails[domain] = id;
     }
     pub fn remove(&mut self, id: SlotId) {
-        let Link {
-            previous,
-            next,
-            domain,
-        } = self.links[id.index as usize];
+        let Link { previous, next, domain } = self.links[id.index as usize];
         if previous == SlotId::INVALID {
             self.heads[domain] = next;
         } else {

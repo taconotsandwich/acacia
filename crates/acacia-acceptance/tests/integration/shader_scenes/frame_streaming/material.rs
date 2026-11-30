@@ -6,9 +6,7 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu};
 use acacia_gpu::{GpuDevice, GraphicsFeatures};
 use acacia_light3d::{DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv};
-use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial,
-};
+use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial};
 use acacia_render3d::{Decal, DecalChannels, MaterialId};
 use glam::{Quat, Vec3};
 
@@ -26,12 +24,10 @@ const STILL_FROM: usize = 4;
 const DEFERRED: Extra = Extra {
     registries: &[],
     setup: |app| {
-        app.add_plugin(AdvancedRenderingPlugin::with_config(
-            AdvancedRenderingConfig {
-                decals: true,
-                ..Default::default()
-            },
-        ));
+        app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+            decals: true,
+            ..Default::default()
+        }));
     },
 };
 
@@ -78,8 +74,7 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
         );
     }
     let light = app.world.spawn();
-    app.world
-        .add_component(light, DirectionalLight3D::default());
+    app.world.add_component(light, DirectionalLight3D::default());
     app.world.add_component(
         light,
         GlobalTransform3D {
@@ -130,8 +125,7 @@ fn still_deferred_frames_write_no_decal_shadow_or_ibl_data() {
 fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
     use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_material::{
-        LightBuffer3D, LightClustersFeature, LightingGroup, LightingSources, LightingVariant,
-        ShadowMaps,
+        LightBuffer3D, LightClustersFeature, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
     };
     use acacia_render::{RenderFeature, RenderGraph};
 
@@ -162,9 +156,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
         };
         [LightingVariant::Lights, LightingVariant::Unshadowed].map(|variant| {
             let bind = || {
-                lighting
-                    .create_bind_group(&gpu, &groups, variant, &sources)
-                    .unwrap();
+                lighting.create_bind_group(&gpu, &groups, variant, &sources).unwrap();
             };
             bind();
             frame_writes(&gpu, 4, bind)
@@ -240,12 +232,9 @@ fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
     }
     let captured = captured.lock().unwrap();
     for (buffer, expected) in captured.iter().zip([64, 128]) {
-        let bytes = pollster::block_on(gpu.read_buffer(
-            buffer,
-            0..std::mem::size_of::<LightClusterParamsGpu>() as u64,
-            None,
-        ))
-        .unwrap();
+        let bytes =
+            pollster::block_on(gpu.read_buffer(buffer, 0..std::mem::size_of::<LightClusterParamsGpu>() as u64, None))
+                .unwrap();
         let params: LightClusterParamsGpu = bytemuck::pod_read_unaligned(&bytes);
         assert_eq!(
             params.viewport_width, expected,

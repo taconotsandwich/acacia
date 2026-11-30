@@ -33,9 +33,7 @@ fn checked_in_managed_abi_matches_descriptors_and_retained_exports() {
         &contract.managed_imports,
         &contract.blittable_types,
     ));
-    errors.extend(marshalling::validate_runtime_marshalling_disabled(
-        &workspace_root(),
-    ));
+    errors.extend(marshalling::validate_runtime_marshalling_disabled(&workspace_root()));
 
     assert!(
         errors.is_empty(),
@@ -90,15 +88,11 @@ impl ContractFixture {
     fn load() -> Self {
         let root = workspace_root();
         let model = ApiModel::load_workspace(&root).expect("load checked-in API descriptors");
-        assert!(
-            !model.functions.is_empty(),
-            "ABI descriptor manifest must not be empty"
-        );
+        assert!(!model.functions.is_empty(), "ABI descriptor manifest must not be empty");
 
-        let header =
-            fs::read_to_string(root.join("bindings/output/acacia.h")).expect("read C ABI header");
-        let retention = fs::read_to_string(root.join("bindings/output/ffi_retain.rs"))
-            .expect("read Rust retention output");
+        let header = fs::read_to_string(root.join("bindings/output/acacia.h")).expect("read C ABI header");
+        let retention =
+            fs::read_to_string(root.join("bindings/output/ffi_retain.rs")).expect("read Rust retention output");
         let managed_root = root.join("dotnet/Acacia");
         let managed_imports = collect_managed_imports(&managed_root).unwrap_or_else(|error| {
             panic!("read managed native imports: {error}");
@@ -248,10 +242,7 @@ fn validate_managed_import(
         .filter(|import| import.symbol == function.name)
         .collect::<Vec<_>>();
     if candidates.is_empty() {
-        errors.push(format!(
-            "managed native-import surface is missing {}",
-            function.name
-        ));
+        errors.push(format!("managed native-import surface is missing {}", function.name));
         return;
     }
 
@@ -286,11 +277,7 @@ fn expected_c_prototype(function: &FunctionDesc, model: &ApiModel) -> String {
             .collect::<Vec<_>>()
             .join(", ")
     };
-    format!(
-        "{} {}({params});",
-        c_type(&function.returns, model),
-        function.name
-    )
+    format!("{} {}({params});", c_type(&function.returns, model), function.name)
 }
 
 /// Names a parameter; a function pointer names it inside: `uint8_t (*panel)(uint64_t)`.
@@ -422,10 +409,7 @@ fn parse_c_prototypes(source: &str) -> BTreeMap<String, Vec<String>> {
         if !name.starts_with("acacia_") {
             continue;
         }
-        prototypes
-            .entry(name.to_owned())
-            .or_default()
-            .push(line.to_owned());
+        prototypes.entry(name.to_owned()).or_default().push(line.to_owned());
     }
     prototypes
 }

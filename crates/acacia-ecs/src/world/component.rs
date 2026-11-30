@@ -53,11 +53,7 @@ impl World {
         let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
         let mut sources: SmallVec<[&mut dyn ComponentSource; 8]> = SmallVec::new();
         sources.push(&mut value);
-        sources.extend(
-            defaults
-                .iter_mut()
-                .map(|source| source as &mut dyn ComponentSource),
-        );
+        sources.extend(defaults.iter_mut().map(|source| source as &mut dyn ComponentSource));
         self.move_entity_to_archetype(
             entity,
             archetype_id,
@@ -87,8 +83,7 @@ impl World {
         assert!(location.is_some(), "entity is not alive");
         let (old_archetype_id, old_row) = location.expect("entity location checked above");
         assert!(!sources.is_empty(), "bundle must not be empty");
-        let source_types: SmallVec<[ComponentTypeId; 16]> =
-            sources.iter().map(|source| source.type_id()).collect();
+        let source_types: SmallVec<[ComponentTypeId; 16]> = sources.iter().map(|source| source.type_id()).collect();
 
         for (index, &type_id) in source_types.iter().enumerate() {
             assert!(
@@ -101,11 +96,7 @@ impl World {
             );
         }
 
-        let old_types: Vec<ComponentTypeId> = self
-            .archetypes
-            .get(old_archetype_id)
-            .component_types()
-            .to_vec();
+        let old_types: Vec<ComponentTypeId> = self.archetypes.get(old_archetype_id).component_types().to_vec();
         let mut present: SmallVec<[ComponentTypeId; 32]> = old_types.iter().copied().collect();
         let mut new_types: SmallVec<[ComponentTypeId; 16]> = SmallVec::new();
         let mut required_defaults: SmallVec<[ResolvedRequirement; 8]> = SmallVec::new();
@@ -147,11 +138,7 @@ impl World {
         // A bundle containing only existing component types is a set of
         // in-place overwrites and does not invalidate unrelated pointers.
         if new_types.is_empty() {
-            assert_ne!(
-                old_row,
-                u32::MAX as usize,
-                "reserved entity has no component row"
-            );
+            assert_ne!(old_row, u32::MAX as usize, "reserved entity has no component row");
             let change = self.change_clock.next();
             for (source, &type_id) in sources.iter_mut().zip(&source_types) {
                 if old_types.contains(&type_id) {
@@ -176,10 +163,7 @@ impl World {
             if source_types.contains(&requirement.type_id) {
                 continue;
             }
-            defaults.push(BoxedSource::new(
-                requirement.type_id,
-                (requirement.default_fn)(),
-            ));
+            defaults.push(BoxedSource::new(requirement.type_id, (requirement.default_fn)()));
         }
 
         let target_id = self.find_or_create_add_target(old_archetype_id, &new_types, false);
@@ -207,11 +191,7 @@ impl World {
             .filter(|(_, type_id)| !old_types.contains(type_id))
             .map(|(source, _)| &mut **source as &mut dyn ComponentSource)
             .collect();
-        added.extend(
-            defaults
-                .iter_mut()
-                .map(|source| source as &mut dyn ComponentSource),
-        );
+        added.extend(defaults.iter_mut().map(|source| source as &mut dyn ComponentSource));
         self.move_entity_to_archetype(
             entity,
             old_archetype_id,
@@ -256,24 +236,18 @@ impl World {
         };
 
         // Determine target archetype (without the removed component).
-        let target_id =
-            if let Some(cached) = self.archetypes.find_remove_target(archetype_id, type_id) {
-                cached
-            } else {
-                let old_types = self.archetypes.get(archetype_id).component_types().to_vec();
-                let retained_types: Vec<ComponentTypeId> = old_types
-                    .iter()
-                    .filter(|tid| **tid != type_id)
-                    .copied()
-                    .collect();
-                let target = self.archetypes.get_or_insert(&retained_types);
-                self.archetypes
-                    .cache_remove_edge(archetype_id, type_id, target);
-                target
-            };
+        let target_id = if let Some(cached) = self.archetypes.find_remove_target(archetype_id, type_id) {
+            cached
+        } else {
+            let old_types = self.archetypes.get(archetype_id).component_types().to_vec();
+            let retained_types: Vec<ComponentTypeId> =
+                old_types.iter().filter(|tid| **tid != type_id).copied().collect();
+            let target = self.archetypes.get_or_insert(&retained_types);
+            self.archetypes.cache_remove_edge(archetype_id, type_id, target);
+            target
+        };
 
-        let removed_values =
-            self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
+        let removed_values = self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
         self.finish_component_removals(entity, &[type_id], removed_values);
 
         if !self.is_alive(entity) || self.has_component_by_id(entity, type_id) {
@@ -330,9 +304,7 @@ impl World {
         rows: &[(usize, T)],
     ) {
         let cursor = self.change_clock.next();
-        self.archetypes
-            .get_mut(archetype)
-            .write_rows(component, rows, cursor);
+        self.archetypes.get_mut(archetype).write_rows(component, rows, cursor);
     }
 
     /// Overwrite `component` on rows of several tables across the worker
@@ -372,9 +344,7 @@ impl World {
     pub fn read_component<T: 'static>(&mut self, entity: Entity) -> Option<&T> {
         let (archetype_id, row) = self.entity_location(entity)?;
         let table = self.archetypes.get_mut(archetype_id);
-        table
-            .typed_slice_mut_by_id::<T>(ComponentTypeId::of::<T>())?
-            .get(row)
+        table.typed_slice_mut_by_id::<T>(ComponentTypeId::of::<T>())?.get(row)
     }
 
     /// Get an exclusive reference to a component on an entity.

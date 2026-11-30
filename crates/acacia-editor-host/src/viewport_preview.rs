@@ -17,10 +17,7 @@ struct ViewportPreviewWorld {
     selection: Option<String>,
 }
 
-fn preview_content_matches(
-    active_key: Option<&ViewportPreviewKey>,
-    preview_key: &ViewportPreviewKey,
-) -> bool {
+fn preview_content_matches(active_key: Option<&ViewportPreviewKey>, preview_key: &ViewportPreviewKey) -> bool {
     active_key == Some(preview_key)
 }
 
@@ -140,15 +137,13 @@ fn sync_package_preview(
 
     // Markers draw on the 3D view; a package's own world draws on any view.
     let draws_3d = renderer.draws_3d();
-    let Some(preview) =
-        acacia_editor::package::viewport_previews(selection, snapshot).find(|preview| {
-            draws_3d
-                || matches!(
-                    preview,
-                    PackageViewportPreview::World { .. } | PackageViewportPreview::Failed(_)
-                )
-        })
-    else {
+    let Some(preview) = acacia_editor::package::viewport_previews(selection, snapshot).find(|preview| {
+        draws_3d
+            || matches!(
+                preview,
+                PackageViewportPreview::World { .. } | PackageViewportPreview::Failed(_)
+            )
+    }) else {
         return Ok(None);
     };
     match preview {

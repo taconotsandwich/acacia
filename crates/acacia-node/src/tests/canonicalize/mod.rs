@@ -61,10 +61,7 @@ fn canonicalize_rewrites_names_to_descriptor_ids() {
     let descriptor_id = key
         .parse::<DescriptorId>()
         .expect("canonical component keys must be descriptor ids");
-    assert_eq!(
-        descriptor_id,
-        registry.get_by_name("Health").unwrap().descriptor.id
-    );
+    assert_eq!(descriptor_id, registry.get_by_name("Health").unwrap().descriptor.id);
     let decoded = crate::file::try_decode_component_payload(key, payload)
         .expect("canonical payloads must follow the stable fields schema");
     let fields = crate::file::decode_component_fields(
@@ -72,10 +69,7 @@ fn canonicalize_rewrites_names_to_descriptor_ids() {
         &decoded.fields,
     )
     .unwrap();
-    assert_eq!(
-        fields.get("current"),
-        Some(&acacia_binary::Value::Integer(3))
-    );
+    assert_eq!(fields.get("current"), Some(&acacia_binary::Value::Integer(3)));
 }
 
 #[test]
@@ -86,8 +80,7 @@ fn canonicalize_reports_unknown_components() {
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
 
-    let (out, issues) =
-        canonicalize_node_components(&node_file_with(components), &NodeComponentRegistry::new());
+    let (out, issues) = canonicalize_node_components(&node_file_with(components), &NodeComponentRegistry::new());
 
     assert!(out.nodes[0].components.is_empty());
     assert_eq!(
@@ -119,10 +112,7 @@ fn canonicalization_preserves_component_enable_metadata() {
     let mut health = acacia_binary::Table::new();
     health.insert("current".to_string(), acacia_binary::Value::Integer(3));
     crate::set_component_table_enabled(&mut health, false);
-    let components = acacia_binary::Table::from_iter([(
-        "Health".to_string(),
-        acacia_binary::Value::Table(health),
-    )]);
+    let components = acacia_binary::Table::from_iter([("Health".to_string(), acacia_binary::Value::Table(health))]);
     let registry = registry_with_health();
     let (out, issues) = canonicalize_node_components(&node_file_with(components), &registry);
     assert!(issues.is_empty(), "{issues:?}");

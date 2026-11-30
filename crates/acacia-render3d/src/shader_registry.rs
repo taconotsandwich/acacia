@@ -22,11 +22,9 @@
 use acacia_shader::ShaderVariantSet;
 
 const GPU_CULL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/gpu_cull.wgsl"));
-const COMMON_INSTANCE: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl"));
+const COMMON_INSTANCE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl"));
 const CULL_HIZ_TEST: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/hiz_test.wgsl"));
-const SKINNED_DEFORM: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/skinning/deform.wgsl"));
+const SKINNED_DEFORM: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/skinning/deform.wgsl"));
 
 pub const GPU_CULL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "gpu_cull",

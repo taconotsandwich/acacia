@@ -75,11 +75,7 @@ impl AudioEvents {
                 if instance.timeline_actions.asset.is_none() {
                     instance.timeline_actions.asset = Some(resolve(path)?);
                 }
-                let handle = instance
-                    .timeline_actions
-                    .asset
-                    .as_ref()
-                    .expect("action asset");
+                let handle = instance.timeline_actions.asset.as_ref().expect("action asset");
                 if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
                     return Err(AudioError::InvalidEvent(handle.error().map_or_else(
                         || "timeline action event asset is missing".into(),

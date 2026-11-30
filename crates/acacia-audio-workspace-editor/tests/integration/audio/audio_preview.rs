@@ -6,8 +6,7 @@
 use std::time::{Duration, Instant};
 
 use acacia_audio_media_editor::preview::{
-    Audition, AuditionStatus, PreviewCounters, Transport, audition, audition_status,
-    preview_counters,
+    Audition, AuditionStatus, PreviewCounters, Transport, audition, audition_status, preview_counters,
 };
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 use acacia_editor::{
@@ -15,9 +14,7 @@ use acacia_editor::{
     presentation::{asset_structure::AssetStructurePanel, preview::asset_preview_context},
 };
 
-use super::audio_documents::{
-    EVENT_PATH, MATERIAL_PATH, import_project, linked_editor, wav_of, write_documents,
-};
+use super::audio_documents::{EVENT_PATH, MATERIAL_PATH, import_project, linked_editor, wav_of, write_documents};
 use super::*;
 
 const LONG: &str = "assets/long.wav";
@@ -34,12 +31,7 @@ struct Seen {
 
 impl Seen {
     fn opened(&self, path: &str) -> bool {
-        self.panel.contains("48000 Hz")
-            && self
-                .status
-                .clip
-                .as_ref()
-                .is_some_and(|clip| clip.path == path)
+        self.panel.contains("48000 Hz") && self.status.clip.as_ref().is_some_and(|clip| clip.path == path)
     }
 }
 
@@ -252,8 +244,7 @@ fn a_failed_preview_says_why_and_the_next_one_plays() {
     std::fs::remove_file(editor.project.path().join(GONE)).unwrap();
     editor.select(GONE);
     let seen = editor.settle("the failure in the panel", |seen| {
-        seen.panel
-            .contains("Audio Preview could not preview this asset")
+        seen.panel.contains("Audio Preview could not preview this asset")
     });
     assert!(seen.counters.is_idle(), "{seen:?}");
     assert!(seen.panel.contains("gone.wav"), "{seen:?}");
@@ -270,9 +261,7 @@ fn a_host_with_no_device_shows_why_and_stays_usable() {
     let seen = editor.settle("the clip open", |seen| seen.opened(LONG));
     assert_eq!(seen.status.message, "", "Nothing has been asked of it");
     editor.play();
-    let seen = editor.settle("the reason", |seen| {
-        seen.status.message.contains("No sound:")
-    });
+    let seen = editor.settle("the reason", |seen| seen.status.message.contains("No sound:"));
     assert!(seen.counters.is_idle(), "{seen:?}");
     assert_eq!(seen.counters.devices, 0, "{seen:?}");
     assert!(seen.panel.contains("48000 Hz"), "{seen:?}");
@@ -352,9 +341,7 @@ fn reloading_extensions_starts_the_preview_over() {
     // The panel asks whatever provider is there now, a new one on a new thread.
     editor.settle("the clip open after the reload", |seen| seen.opened(LONG));
     editor.play();
-    let seen = editor.settle("the preview after the reload", |seen| {
-        seen.counters.voices == 1
-    });
+    let seen = editor.settle("the preview after the reload", |seen| seen.counters.voices == 1);
     assert_eq!(seen.counters.workers, 1, "{seen:?}");
     editor.stop();
 }
@@ -364,11 +351,7 @@ fn closing_the_project_lets_go_of_everything() {
     let _turn = managed_session_turn();
     let mut editor = Previews::open(PreviewOutput::Manual);
     editor.settle_playing(LONG);
-    let counters = editor
-        .thread
-        .handle()
-        .with_services(|_| preview_counters())
-        .unwrap();
+    let counters = editor.thread.handle().with_services(|_| preview_counters()).unwrap();
     assert_eq!(counters.read().workers, 1);
 
     editor.stop();

@@ -11,8 +11,7 @@ use acacia_validation::EvidenceDigest;
 use super::super::super::*;
 use crate::scenario::reviewed_persistence::decode_hex;
 pub(super) use crate::scenario::reviewed_persistence::{
-    FixtureLoadError, LivePersistenceState, ProjectionError, apply_slot, expected_inspection,
-    reviewed_metadata,
+    FixtureLoadError, LivePersistenceState, ProjectionError, apply_slot, expected_inspection, reviewed_metadata,
 };
 
 const APPROVED_SAVE_HEX: &str =
@@ -30,25 +29,13 @@ impl PersistenceHarness {
             .persistence_store()
             .expect("persistence fixture declares persistence-store");
         let root = adapter.storage_root().to_owned();
-        let manager = adapter
-            .manager()
-            .expect("scenario persistence manager is open")
-            .clone();
+        let manager = adapter.manager().expect("scenario persistence manager is open").clone();
         let slot = root.join("saves/slot_0.bin");
-        Self {
-            manager,
-            root,
-            slot,
-        }
+        Self { manager, root, slot }
     }
 
     pub fn place_slot(&self, bytes: &[u8]) {
-        fs::create_dir_all(
-            self.slot
-                .parent()
-                .expect("save slot has a scenario-owned parent"),
-        )
-        .unwrap();
+        fs::create_dir_all(self.slot.parent().expect("save slot has a scenario-owned parent")).unwrap();
         fs::write(&self.slot, bytes).unwrap();
     }
 
@@ -72,22 +59,14 @@ fn persistence_scope_with_clock(clock: ClockControl) -> (ScenarioScope, PathBuf,
         RandomnessControl::None,
     );
     let (mut scope, _) = installed_scope_with_metadata("persistence_state", metadata);
-    let source_artifact = scope
-        .plan()
-        .fixture()
-        .source_path
-        .join("artifacts/approved-save.hex");
+    let source_artifact = scope.plan().fixture().source_path.join("artifacts/approved-save.hex");
     let captured_source = fs::read(&source_artifact).unwrap();
     let scenario_root = install_planned_workspace(&mut scope);
     (scope, scenario_root, captured_source)
 }
 
 pub(super) fn assert_source_artifact_unchanged(scope: &ScenarioScope, captured: &[u8]) {
-    let source_artifact = scope
-        .plan()
-        .fixture()
-        .source_path
-        .join("artifacts/approved-save.hex");
+    let source_artifact = scope.plan().fixture().source_path.join("artifacts/approved-save.hex");
     assert_eq!(fs::read(source_artifact).unwrap(), captured);
 }
 

@@ -42,11 +42,7 @@ const MAX_PARENT_CHAIN_DEPTH: usize = 32;
 /// collider disabled and enabled again on a live body is put back here.
 type AddedBodyColliderQuery<'w> = Query<
     'w,
-    (
-        Entity,
-        &'static EcsCollider,
-        Option<&'static ColliderProps3D>,
-    ),
+    (Entity, &'static EcsCollider, Option<&'static ColliderProps3D>),
     Active,
     (Added<EcsCollider>, With<Rigidbody3D>),
 >;
@@ -54,30 +50,14 @@ type AddedBodyColliderQuery<'w> = Query<
 /// Query for entities whose `Collider3D` component has been mutated since last
 /// sync. This lets us detect runtime shape changes and rebuild the Rapier
 /// collider accordingly.
-type ChangedColliderQuery<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static EcsCollider,
-        Option<&'static ColliderProps3D>,
-    ),
-    Active,
-    Changed<EcsCollider>,
->;
+type ChangedColliderQuery<'w> =
+    Query<'w, (Entity, &'static EcsCollider, Option<&'static ColliderProps3D>), Active, Changed<EcsCollider>>;
 
 /// Query for entities whose `ColliderProps3D` has been mutated since last sync.
 /// This catches density, material, and trigger flag changes that affect mass
 /// properties and collision behavior without changing the collider shape.
-type ChangedPropsQuery<'w> = Query<
-    'w,
-    (
-        Entity,
-        Option<&'static EcsCollider>,
-        &'static ColliderProps3D,
-    ),
-    Active,
-    Changed<ColliderProps3D>,
->;
+type ChangedPropsQuery<'w> =
+    Query<'w, (Entity, Option<&'static EcsCollider>, &'static ColliderProps3D), Active, Changed<ColliderProps3D>>;
 
 pub fn physics_sync(
     query: SyncQuery<'_>,
@@ -90,9 +70,7 @@ pub fn physics_sync(
 ) {
     let parent_map: HashMap<_, _> = child_collider_query
         .iter()
-        .filter_map(|(entity, _collider, _props, _transform, parent)| {
-            parent.map(|parent| (entity, parent.0))
-        })
+        .filter_map(|(entity, _collider, _props, _transform, parent)| parent.map(|parent| (entity, parent.0)))
         .collect();
     // Only a parented child collider looks for its owning body, so a scene
     // without one skips mapping every body.
@@ -164,8 +142,7 @@ pub fn physics_sync(
         let Some(transform) = transform else {
             continue;
         };
-        let owning_body =
-            parent.and_then(|parent| resolve_owning_body(parent.0, &parent_map, &body_transforms));
+        let owning_body = parent.and_then(|parent| resolve_owning_body(parent.0, &parent_map, &body_transforms));
 
         if let Some(body_entity) = owning_body {
             let Some(body_transform) = body_transforms.get(&body_entity).copied() else {
@@ -181,8 +158,7 @@ pub fn physics_sync(
                 physics_world.remove_collider(entity);
             }
 
-            let local_position =
-                body_transform.rotation.inverse() * (transform.position - body_transform.position);
+            let local_position = body_transform.rotation.inverse() * (transform.position - body_transform.position);
             physics_world.sync_child_collider(
                 entity,
                 body_entity,
@@ -191,17 +167,9 @@ pub fn physics_sync(
                 Some(local_position),
             );
         } else {
-            let collider = (!rebuilt_collider_entities.contains(&entity)
-                || !physics_world.has_body(entity))
-            .then_some(collider_shape);
-            physics_world.sync_entity(
-                entity,
-                &static_rigidbody,
-                transform,
-                collider,
-                collider_props,
-                &config,
-            );
+            let collider = (!rebuilt_collider_entities.contains(&entity) || !physics_world.has_body(entity))
+                .then_some(collider_shape);
+            physics_world.sync_entity(entity, &static_rigidbody, transform, collider, collider_props, &config);
         }
     }
 }

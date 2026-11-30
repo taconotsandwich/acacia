@@ -117,12 +117,8 @@ fn click_row(editor: &mut Documents, key: i64) {
         let document = store.get(canvas).unwrap();
         let view = document.element_handle(ROWS).unwrap();
         let row = document.collection_item_handle(view, &item, ROW).unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&editor.app.world, document, row).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, row).unwrap();
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     pointer_frame(&mut editor.app, center, true);
     pointer_frame(&mut editor.app, center, false);
@@ -143,8 +139,7 @@ fn add_segment(editor: &mut Documents, reference: &str) {
 
 /// The place `part` first appears in `text`, which must hold it.
 fn place(text: &str, part: &str) -> usize {
-    text.find(part)
-        .unwrap_or_else(|| panic!("no {part} in {text}"))
+    text.find(part).unwrap_or_else(|| panic!("no {part} in {text}"))
 }
 
 fn score_text() -> String {
@@ -197,16 +192,10 @@ fn a_playlist_made_in_the_panel_saves_only_a_valid_tree_and_keeps_every_field() 
 
     // Making it and its first segment are one step, back to the file as it was.
     editor.click(UNDO);
-    editor.settle("one undo takes both back", |editor| {
-        editor.disk(EVENT_PATH) == seed
-    });
-    editor.settle("the panel offers to make one again", |editor| {
-        rows(editor).is_empty()
-    });
+    editor.settle("one undo takes both back", |editor| editor.disk(EVENT_PATH) == seed);
+    editor.settle("the panel offers to make one again", |editor| rows(editor).is_empty());
     editor.click(REDO);
-    editor.settle("redo brings both back", |editor| {
-        editor.disk(EVENT_PATH) == first
-    });
+    editor.settle("redo brings both back", |editor| editor.disk(EVENT_PATH) == first);
     settle_rows(&mut editor, &["sequential group of 1", &intro]);
 
     // A group, moved around by its buttons.
@@ -338,9 +327,7 @@ fn one_reorder_is_one_undo_step_and_undo_restores_the_file() {
     assert_eq!(label(&editor), MOVED);
 
     editor.click(UNDO);
-    editor.settle("one undo takes the move back", |editor| {
-        editor.disk(SCORE) == seed
-    });
+    editor.settle("one undo takes the move back", |editor| editor.disk(SCORE) == seed);
     settle_rows(&mut editor, &[top, &intro, &verse, &outro]);
     assert_ne!(label(&editor), MOVED, "the move was one entry");
 
@@ -379,9 +366,7 @@ fn one_reorder_is_one_undo_step_and_undo_restores_the_file() {
         &[top, &intro, "|   sequential group of 1", &nested, &outro],
     );
     editor.click(UNDO);
-    editor.settle("undo puts it back in", |editor| {
-        editor.disk(SCORE) == inside
-    });
+    editor.settle("undo puts it back in", |editor| editor.disk(SCORE) == inside);
     assert!(inside.contains("trigger = \"hit\""), "{inside}");
     editor.stop();
 }
@@ -397,10 +382,7 @@ fn an_override_the_segments_cannot_take_is_refused_and_writes_nothing() {
     let intro = format!("|   {INTRO}");
     let verse = format!("|   {VERSE}");
     let outro = format!("|   {OUTRO}");
-    settle_rows(
-        &mut editor,
-        &["sequential group of 3", &intro, &verse, &outro],
-    );
+    settle_rows(&mut editor, &["sequential group of 3", &intro, &verse, &outro]);
 
     pick(&mut editor, 1, INTRO);
     editor.type_into(PARAMETERS, "tempo=0.5");
@@ -437,18 +419,12 @@ fn the_tree_made_by_pointer_here_plays_in_the_order_and_passes_it_shows() {
     let intro = format!("|   {INTRO}");
     let verse = format!("|   {VERSE}");
     let outro = format!("|   {OUTRO}");
-    settle_rows(
-        &mut editor,
-        &["sequential group of 3", &intro, &verse, &outro],
-    );
+    settle_rows(&mut editor, &["sequential group of 3", &intro, &verse, &outro]);
 
     // Outro before verse, then both in a group that plays twice.
     pick(&mut editor, 3, OUTRO);
     editor.click(UP);
-    settle_rows(
-        &mut editor,
-        &["sequential group of 3", &intro, &outro, &verse],
-    );
+    settle_rows(&mut editor, &["sequential group of 3", &intro, &outro, &verse]);
     pick(&mut editor, 2, OUTRO);
     editor.click(WRAP);
     pick(&mut editor, 4, VERSE);
@@ -478,10 +454,7 @@ fn the_tree_made_by_pointer_here_plays_in_the_order_and_passes_it_shows() {
     let mut playable = saved;
     for (name, reference, frames) in [("a", INTRO, A), ("b", VERSE, B), ("c", OUTRO, C)] {
         let clip = stage.clip(&format!("{name}-clip"), frames);
-        let event = stage.event(
-            name,
-            &event_text(name).replace("project://assets/step.wav", &clip),
-        );
+        let event = stage.event(name, &event_text(name).replace("project://assets/step.wav", &clip));
         playable = playable.replace(reference, &event);
     }
     stage.play(&playable);

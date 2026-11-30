@@ -118,10 +118,7 @@ fn editor_image_outdated(project: &Path, sources: &BTreeMap<PathBuf, SourceStamp
             .any(|stamp| stamp.native && stamp.modified.is_some_and(|modified| modified > built))
 }
 
-fn native_sources_changed(
-    previous: &BTreeMap<PathBuf, SourceStamp>,
-    current: &BTreeMap<PathBuf, SourceStamp>,
-) -> bool {
+fn native_sources_changed(previous: &BTreeMap<PathBuf, SourceStamp>, current: &BTreeMap<PathBuf, SourceStamp>) -> bool {
     current
         .iter()
         .chain(previous)
@@ -140,19 +137,12 @@ fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
     if managed {
         let mut projects = Vec::new();
         walk(&project.join("assets"), &mut |path| {
-            if path
-                .extension()
-                .is_some_and(|extension| extension == "csproj")
-            {
+            if path.extension().is_some_and(|extension| extension == "csproj") {
                 projects.push(path.to_path_buf());
             }
         });
         let mut roots = vec![project.join("assets/scripts/csharp")];
-        roots.extend(
-            projects
-                .iter()
-                .filter_map(|path| path.parent().map(Path::to_path_buf)),
-        );
+        roots.extend(projects.iter().filter_map(|path| path.parent().map(Path::to_path_buf)));
         roots.sort();
         roots.dedup();
         for root in roots {
@@ -198,11 +188,7 @@ fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
         }
     }
     // A built library the editor loads is a source of its image as it stands.
-    for plugin in manifest
-        .native_plugins
-        .values()
-        .filter(|plugin| plugin.editor)
-    {
+    for plugin in manifest.native_plugins.values().filter(|plugin| plugin.editor) {
         if let NativePluginSource::Library(libraries) = &plugin.source
             && let Some(library) = libraries.get(TARGET_TRIPLE)
         {
@@ -216,8 +202,7 @@ fn is_native_source(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| {
-            extension == "rs"
-                || acacia_project::native_plugins::NATIVE_SOURCE_EXTENSIONS.contains(&extension)
+            extension == "rs" || acacia_project::native_plugins::NATIVE_SOURCE_EXTENSIONS.contains(&extension)
         })
 }
 
@@ -249,9 +234,10 @@ fn walk(root: &Path, visit: &mut impl FnMut(&Path)) {
         };
         for entry in entries.flatten() {
             let name = entry.file_name();
-            if name.to_str().is_some_and(|name| {
-                name.starts_with('.') || matches!(name, "bin" | "obj" | "target" | "caches")
-            }) {
+            if name
+                .to_str()
+                .is_some_and(|name| name.starts_with('.') || matches!(name, "bin" | "obj" | "target" | "caches"))
+            {
                 continue;
             }
             let Ok(kind) = entry.file_type() else {

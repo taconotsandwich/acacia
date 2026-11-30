@@ -1,11 +1,10 @@
 use crate::{
-    CatalogCompleteness, EvidenceArtifact, EvidenceBundle, EvidenceBundleParseError,
-    EvidenceDefinitionId, EvidenceDigest, EvidenceIssue, EvidenceMapping, EvidenceSubject,
-    MutationEvidence, MutationId, MutationOutcome, MutationSource, NegativeControl,
-    NegativeControlId, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength,
-    RequiredEvidence, Requirement, RequirementCriticality, RequirementId, RequirementInventory,
-    RunIdentity, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
-    TargetCardinality, ValidationCatalog, ValidationOutcome, VerificationBoundary,
+    CatalogCompleteness, EvidenceArtifact, EvidenceBundle, EvidenceBundleParseError, EvidenceDefinitionId,
+    EvidenceDigest, EvidenceIssue, EvidenceMapping, EvidenceSubject, MutationEvidence, MutationId, MutationOutcome,
+    MutationSource, NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId, OracleIndependence,
+    OracleStrength, RequiredEvidence, Requirement, RequirementCriticality, RequirementId, RequirementInventory,
+    RunIdentity, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, TargetCardinality, ValidationCatalog,
+    ValidationOutcome, VerificationBoundary,
 };
 
 #[test]
@@ -36,20 +35,13 @@ fn plural_controls_preserve_distinct_sources_in_canonical_order() {
         ["a-control", "z-control"]
     );
     assert_ne!(
-        mapping.negative_controls()[0]
-            .mutation_evidence()
-            .source_digest(),
-        mapping.negative_controls()[1]
-            .mutation_evidence()
-            .source_digest(),
+        mapping.negative_controls()[0].mutation_evidence().source_digest(),
+        mapping.negative_controls()[1].mutation_evidence().source_digest(),
         "sign and magnitude controls need distinct stimulus identities"
     );
 
     let bundle = EvidenceBundle::new(run.clone(), vec![mapping.clone()]).unwrap();
-    assert_eq!(
-        EvidenceBundle::parse_json(&bundle.encode_json()).unwrap(),
-        bundle
-    );
+    assert_eq!(EvidenceBundle::parse_json(&bundle.encode_json()).unwrap(), bundle);
 
     let mut noncanonical = mapping;
     noncanonical.negative_controls.reverse();
@@ -85,12 +77,7 @@ fn duplicate_control_or_mutation_identity_is_rejected() {
         MutationOutcome::Caught,
     );
 
-    let duplicate_control = control_mutation(
-        &mapping,
-        "first-control",
-        "mutation.second",
-        MutationOutcome::Caught,
-    );
+    let duplicate_control = control_mutation(&mapping, "first-control", "mutation.second", MutationOutcome::Caught);
     let error = mapping
         .clone()
         .with_negative_control(
@@ -109,12 +96,7 @@ fn duplicate_control_or_mutation_identity_is_rejected() {
         } if control_id.as_str() == "first-control"
     )));
 
-    let duplicate_mutation = control_mutation(
-        &mapping,
-        "second-control",
-        "mutation.first",
-        MutationOutcome::Caught,
-    );
+    let duplicate_mutation = control_mutation(&mapping, "second-control", "mutation.first", MutationOutcome::Caught);
     let error = mapping
         .with_negative_control(
             &run,
@@ -139,10 +121,7 @@ fn mutation_evidence_is_bound_to_its_primary_observation() {
     let mapping = unbound_mapping(&run);
     let substituted = MutationEvidence::new(
         mutation_id("mutation.wrong-primary"),
-        MutationSource::control_stimulus(
-            control_id("wrong-primary"),
-            b"canonical wrong-primary stimulus",
-        ),
+        MutationSource::control_stimulus(control_id("wrong-primary"), b"canonical wrong-primary stimulus"),
         EvidenceDigest::from_bytes(b"a different primary observation"),
         MutationOutcome::Caught,
     )
@@ -198,11 +177,7 @@ fn every_declared_control_must_be_evidenced_exactly_once() {
     let mut requirement = catalog_requirement("test.mapping.plural-controls");
     requirement.negative_controls = vec![
         negative_control("wrong-sign", "mutation.wrong-sign", "independent-model"),
-        negative_control(
-            "wrong-magnitude",
-            "mutation.wrong-magnitude",
-            "independent-model",
-        ),
+        negative_control("wrong-magnitude", "mutation.wrong-magnitude", "independent-model"),
     ];
     let catalog = complete_catalog(requirement);
     catalog.validate().unwrap();
@@ -233,10 +208,7 @@ fn every_declared_control_must_be_evidenced_exactly_once() {
         "mutation.wrong-sign",
         MutationOutcome::Caught,
     );
-    assert_eq!(
-        assessed_outcome(&catalog, &run, missing),
-        ValidationOutcome::NotRun
-    );
+    assert_eq!(assessed_outcome(&catalog, &run, missing), ValidationOutcome::NotRun);
 
     let wrong_mutation = with_control(
         &run,
@@ -263,10 +235,7 @@ fn every_declared_control_must_be_evidenced_exactly_once() {
         "mutation.undeclared-control",
         MutationOutcome::Caught,
     );
-    assert_eq!(
-        assessed_outcome(&catalog, &run, extra),
-        ValidationOutcome::Disputed
-    );
+    assert_eq!(assessed_outcome(&catalog, &run, extra), ValidationOutcome::Disputed);
 
     for (outcome, expected) in [
         (MutationOutcome::Survived, ValidationOutcome::Failed),
@@ -406,11 +375,7 @@ fn unbound_run(invocation: &str) -> RunIdentity {
     .unwrap()
 }
 
-fn catalog_mapping(
-    run: &RunIdentity,
-    requirement: &Requirement,
-    definition_index: usize,
-) -> EvidenceMapping {
+fn catalog_mapping(run: &RunIdentity, requirement: &Requirement, definition_index: usize) -> EvidenceMapping {
     let definition = &requirement.evidence[definition_index];
     EvidenceMapping::new(
         run,
@@ -454,13 +419,7 @@ fn with_control(
 ) -> EvidenceMapping {
     let mutation = control_mutation(&mapping, control, mutation, outcome);
     mapping
-        .with_negative_control(
-            run,
-            control_id(control),
-            mutation,
-            artifact(control),
-            targets(),
-        )
+        .with_negative_control(run, control_id(control), mutation, artifact(control), targets())
         .unwrap()
 }
 
@@ -472,10 +431,7 @@ fn control_mutation(
 ) -> MutationEvidence {
     MutationEvidence::new(
         mutation_id(mutation),
-        MutationSource::control_stimulus(
-            control_id(control),
-            format!("canonical stimulus for {control}"),
-        ),
+        MutationSource::control_stimulus(control_id(control), format!("canonical stimulus for {control}")),
         mapping.observation_digest().clone(),
         outcome,
     )
@@ -492,11 +448,7 @@ fn negative_control(id: &str, mutation: &str, oracle: &str) -> NegativeControl {
     }
 }
 
-fn assessed_outcome(
-    catalog: &ValidationCatalog,
-    run: &RunIdentity,
-    mapping: EvidenceMapping,
-) -> ValidationOutcome {
+fn assessed_outcome(catalog: &ValidationCatalog, run: &RunIdentity, mapping: EvidenceMapping) -> ValidationOutcome {
     catalog
         .assess(&EvidenceBundle::new(run.clone(), vec![mapping]).unwrap())
         .unwrap()
@@ -537,9 +489,6 @@ fn mutation_id(value: &str) -> MutationId {
     MutationId::parse(value).unwrap()
 }
 
-fn has_issue(
-    error: &crate::EvidenceValidationError,
-    predicate: impl Fn(&EvidenceIssue) -> bool,
-) -> bool {
+fn has_issue(error: &crate::EvidenceValidationError, predicate: impl Fn(&EvidenceIssue) -> bool) -> bool {
     error.issues().iter().any(predicate)
 }

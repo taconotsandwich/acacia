@@ -24,10 +24,11 @@ impl EventInstance {
     pub(super) fn loaded_pending_clip(&self) -> Result<Option<Arc<AudioClip>>, AudioError> {
         let handle = self.pending_clip.as_ref().expect("resolved clip handle");
         if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
-            return Err(AudioError::InvalidEvent(handle.error().map_or_else(
-                || "event clip is missing".into(),
-                |error| error.to_string(),
-            )));
+            return Err(AudioError::InvalidEvent(
+                handle
+                    .error()
+                    .map_or_else(|| "event clip is missing".into(), |error| error.to_string()),
+            ));
         }
         Ok(handle.get())
     }
@@ -119,17 +120,10 @@ impl AudioEvents {
             at,
             fade: instance.entry_fade(),
         }
-        .build(
-            instance,
-            clip,
-            None,
-            instance.pending_offset,
-            markers,
-            &self.memory,
-        )?;
-        let voice =
-            tick.audio
-                .play_event_voice(clip, &options, instance.key_off, controls.ducking)?;
+        .build(instance, clip, None, instance.pending_offset, markers, &self.memory)?;
+        let voice = tick
+            .audio
+            .play_event_voice(clip, &options, instance.key_off, controls.ducking)?;
         instance.voices.commit_growth(storage);
         instance.voices.push_reserved(EventVoice {
             listeners: options.listeners,
@@ -141,10 +135,7 @@ impl AudioEvents {
             sends: instance.sends,
             modulators: instance.modulators,
             id: voice,
-            monitor: tick
-                .audio
-                .voice_monitor(voice)
-                .expect("accepted voice has a monitor"),
+            monitor: tick.audio.voice_monitor(voice).expect("accepted voice has a monitor"),
             volume: controls.volume,
             playback_rate: controls.playback_rate,
             paused: false,
@@ -161,12 +152,7 @@ impl AudioEvents {
         Ok(())
     }
 
-    pub(super) fn finish_when_spawned(
-        &mut self,
-        id: AudioEventId,
-        instance: &mut EventInstance,
-        count: u32,
-    ) {
+    pub(super) fn finish_when_spawned(&mut self, id: AudioEventId, instance: &mut EventInstance, count: u32) {
         if (instance.spawned >= count || instance.key_off)
             && instance.is_idle()
             && instance.nested.children.is_empty()

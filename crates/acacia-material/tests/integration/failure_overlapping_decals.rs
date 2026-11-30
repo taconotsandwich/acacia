@@ -22,12 +22,7 @@ use acacia_ecs::{GlobalTransform3D, World};
 use acacia_render3d::{Decal, DecalChannels};
 use glam::{Quat, Vec3};
 
-fn spawn_decal_at(
-    world: &mut World,
-    position: Vec3,
-    priority: i32,
-    channels: DecalChannels,
-) -> u32 {
+fn spawn_decal_at(world: &mut World, position: Vec3, priority: i32, channels: DecalChannels) -> u32 {
     let entity = world.spawn();
     world.add_component(
         entity,

@@ -18,10 +18,7 @@ pub(crate) use cache::FormatCache;
 pub(crate) use inputs::style_changed;
 pub(crate) use install::InstalledContext;
 
-pub(crate) fn build_inline_layout_state(
-    view: MountedDom<'_>,
-    layout_tree: &mut LayoutTree,
-) -> InlineLayoutState {
+pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut LayoutTree) -> InlineLayoutState {
     let mut discovery = Discovery::default();
     discover_subtree(view, view.root(), &mut discovery);
 
@@ -36,11 +33,7 @@ pub(crate) fn build_inline_layout_state(
         contexts.insert(root, context);
     }
 
-    let mut boxes: Vec<(u32, u32)> = discovery
-        .box_owner
-        .iter()
-        .map(|(node, root)| (*node, *root))
-        .collect();
+    let mut boxes: Vec<(u32, u32)> = discovery.box_owner.iter().map(|(node, root)| (*node, *root)).collect();
     boxes.sort_unstable();
     for (node, root) in boxes {
         if let (Some(context), Some(child)) = (
@@ -86,9 +79,7 @@ pub(crate) fn build_inline_layout_state(
 /// Reserve first-write ownership immediately; its child list is attached with
 /// the rest of the batch at the frame boundary.
 pub(crate) fn stage_context(state: &mut MountedUiInstance, element: u32) {
-    if state.nodes[element as usize].taffy_node.is_some()
-        && state.view().children(element).is_empty()
-    {
+    if state.nodes[element as usize].taffy_node.is_some() && state.view().children(element).is_empty() {
         let context = state
             .inline_layout
             .retired_contexts
@@ -165,10 +156,7 @@ pub(super) fn prepare_inline_layout_styles(
     for index in 0..state.node_count() {
         let index = index as u32;
         let hidden = state.inline_layout.manages(index)
-            || (state.dom().node(index).is_text()
-                && state
-                    .text_at(index)
-                    .is_some_and(|text| text.trim().is_empty()));
+            || (state.dom().node(index).is_text() && state.text_at(index).is_some_and(|text| text.trim().is_empty()));
         if hidden && let Some(taffy_node) = state.nodes[index as usize].taffy_node {
             let style = taffy::Style {
                 display: taffy::Display::None,
@@ -277,15 +265,12 @@ struct Discovery {
 fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>) -> Discovery {
     let mut discovery = Discovery::default();
     for node in nodes {
-        if acacia_ui_style::PseudoElement::BOXES
-            .into_iter()
-            .any(|slot| {
-                state
-                    .generated
-                    .get(node, slot)
-                    .is_some_and(|generated| !text_sized(&generated.computed_style))
-            })
-        {
+        if acacia_ui_style::PseudoElement::BOXES.into_iter().any(|slot| {
+            state
+                .generated
+                .get(node, slot)
+                .is_some_and(|generated| !text_sized(&generated.computed_style))
+        }) {
             discovery.boxed_generated.insert(node);
         }
         if state.nodes[node as usize]
@@ -353,12 +338,7 @@ fn discover_subtree(view: MountedDom<'_>, node: u32, discovery: &mut Discovery) 
     }
 }
 
-fn collect_context_content(
-    view: MountedDom<'_>,
-    element: u32,
-    root: u32,
-    discovery: &mut Discovery,
-) {
+fn collect_context_content(view: MountedDom<'_>, element: u32, root: u32, discovery: &mut Discovery) {
     for &child in view.children(element) {
         if view.node(child).is_text() {
             discovery.managed_by.insert(child, root);
@@ -411,9 +391,10 @@ pub(super) fn span_paragraph_candidate(view: MountedDom<'_>, node: u32) -> bool 
             .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
         && view.style(node).display == acacia_ui_style::Display::Block
         && view.dom.element_children(node).next().is_some()
-        && view.dom.element_children(node).all(|child| {
-            is_inline_text_element(&view.node(child).tag) && text_sized(view.style(child))
-        })
+        && view
+            .dom
+            .element_children(node)
+            .all(|child| is_inline_text_element(&view.node(child).tag) && text_sized(view.style(child)))
 }
 
 fn text_sized(style: &acacia_ui_style::ComputedStyle) -> bool {

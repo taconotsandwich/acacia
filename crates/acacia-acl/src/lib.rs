@@ -23,12 +23,7 @@ unsafe extern "C" {
     fn acacia_acl_size(handle: *const c_void) -> usize;
     fn acacia_acl_key(handle: *const c_void, index: u32, output: *mut f32) -> bool;
     #[cfg(feature = "authoring")]
-    fn acacia_acl_encode(
-        values: *const f32,
-        count: u32,
-        components: u32,
-        precision: f32,
-    ) -> *mut c_void;
+    fn acacia_acl_encode(values: *const f32, count: u32, components: u32, precision: f32) -> *mut c_void;
 }
 
 #[derive(Debug)]
@@ -121,8 +116,7 @@ impl Keyframes {
         let mut output = [0.0; 4];
         // SAFETY: A live validated handle and in-range index are supplied.
         // Native sampling writes at most four floats into this exclusive array.
-        let success =
-            unsafe { acacia_acl_key(self.0.handle.as_ptr(), index as u32, output.as_mut_ptr()) };
+        let success = unsafe { acacia_acl_key(self.0.handle.as_ptr(), index as u32, output.as_mut_ptr()) };
         success.then_some(output)
     }
 

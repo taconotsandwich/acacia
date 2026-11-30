@@ -59,14 +59,7 @@ fn two_triangle_mesh() -> NavMesh3D {
 fn astar_on_two_polygon_grid() {
     let mesh = two_triangle_mesh();
     let costs = default_costs();
-    let corridor = find_corridor(
-        &mesh,
-        &costs,
-        0,
-        Vec3::new(0.1, 0.0, 0.1),
-        1,
-        Vec3::new(0.9, 0.0, 0.9),
-    );
+    let corridor = find_corridor(&mesh, &costs, 0, Vec3::new(0.1, 0.0, 0.1), 1, Vec3::new(0.9, 0.0, 0.9));
     assert_eq!(corridor.polygons, vec![0, 1]);
     assert!(corridor.cost > 0.0);
 }
@@ -75,14 +68,7 @@ fn astar_on_two_polygon_grid() {
 fn astar_returns_self_when_start_equals_goal() {
     let mesh = two_triangle_mesh();
     let costs = default_costs();
-    let corridor = find_corridor(
-        &mesh,
-        &costs,
-        0,
-        Vec3::new(0.1, 0.0, 0.1),
-        0,
-        Vec3::new(0.2, 0.0, 0.2),
-    );
+    let corridor = find_corridor(&mesh, &costs, 0, Vec3::new(0.1, 0.0, 0.1), 0, Vec3::new(0.2, 0.0, 0.2));
     assert_eq!(corridor.polygons, vec![0]);
     assert_eq!(corridor.cost, 0.0);
 }
@@ -107,11 +93,7 @@ fn astar_skips_impassable_areas() {
             AREA_WALKABLE,
         ),
         // 1: (1,0)-(1,1)-(0,1), connected to 0 and 2.
-        make_triangle(
-            [1, 3, 2],
-            [2, NavMeshPolygon3D::SENTINEL, 0],
-            AREA_NOT_WALKABLE,
-        ),
+        make_triangle([1, 3, 2], [2, NavMeshPolygon3D::SENTINEL, 0], AREA_NOT_WALKABLE),
         // 2: (1,0)-(2,0)-(1,1), connected to 1.
         make_triangle(
             [1, 4, 3],
@@ -127,10 +109,7 @@ fn astar_skips_impassable_areas() {
     let costs = default_costs();
 
     let corridor = find_corridor(&mesh, &costs, 0, Vec3::ZERO, 2, Vec3::new(1.5, 0.0, 0.5));
-    assert!(
-        corridor.polygons.is_empty(),
-        "expected impassable strip to block path"
-    );
+    assert!(corridor.polygons.is_empty(), "expected impassable strip to block path");
 }
 
 #[test]

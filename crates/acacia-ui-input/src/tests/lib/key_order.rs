@@ -25,11 +25,7 @@ fn text_typed_after_a_click_in_the_same_frame_goes_to_the_clicked_field() {
     pointer_frame(&mut world, IN_SECOND, &["LeftButton"]);
     pointer_frame(&mut world, IN_SECOND, &[]);
 
-    one_frame(
-        &mut world,
-        IN_SECOND,
-        &[vec![Report::Click(IN_FIRST)], typing("ab")],
-    );
+    one_frame(&mut world, IN_SECOND, &[vec![Report::Click(IN_FIRST)], typing("ab")]);
     assert_eq!(field_text(&world, entity, first), "ab");
     assert_eq!(field_text(&world, entity, second), "");
 }
@@ -68,12 +64,7 @@ fn a_shortcut_and_a_tab_beside_typing_act_once_each() {
     one_frame(
         &mut world,
         IN_FIRST,
-        &[
-            typing("ab"),
-            chord(&["ControlLeft"], "KeyS"),
-            tap("Tab"),
-            typing("cd"),
-        ],
+        &[typing("ab"), chord(&["ControlLeft"], "KeyS"), tap("Tab"), typing("cd")],
     );
     assert_eq!(
         commands(&world),

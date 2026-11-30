@@ -20,11 +20,7 @@ fn input(microphone: &SyntheticMicrophone) -> AudioInput {
 
 fn open(input: &mut AudioInput) -> Result<AudioInputSession, AudioError> {
     let clock = acacia_audio_clock::AudioClock(clock(48_000));
-    input.open(
-        &AudioInputOptions::default(),
-        &clock,
-        &AudioMemory::default(),
-    )
+    input.open(&AudioInputOptions::default(), &clock, &AudioMemory::default())
 }
 
 #[test]
@@ -52,10 +48,7 @@ fn asking_goes_pending_and_the_answer_arrives_as_a_notice() {
     assert!(input.take_permission_change().is_some());
 
     microphone.answer(AudioInputPermission::Granted);
-    assert_eq!(
-        input.take_permission_change(),
-        Some(AudioInputPermission::Granted)
-    );
+    assert_eq!(input.take_permission_change(), Some(AudioInputPermission::Granted));
     assert!(open(&mut input).is_ok());
 }
 
@@ -104,9 +97,7 @@ fn losing_the_device_closes_the_session_with_the_reason_and_says_so_once() {
     let notices = app.world.read_events::<AudioNotice>().unwrap();
     assert_eq!(
         notices.iter().cloned().collect::<Vec<_>>(),
-        [AudioNotice::InputDeviceLost {
-            session: session.id()
-        }]
+        [AudioNotice::InputDeviceLost { session: session.id() }]
     );
 }
 

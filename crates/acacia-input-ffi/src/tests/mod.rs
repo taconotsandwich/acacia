@@ -1,7 +1,6 @@
 use acacia_ecs::world::World;
 use acacia_input::{
-    ActionId, ActionPhase, ActionValue, ControlPathInterner, DeviceId, InputResource,
-    QueuedInputEvent, RawInputEvent,
+    ActionId, ActionPhase, ActionValue, ControlPathInterner, DeviceId, InputResource, QueuedInputEvent, RawInputEvent,
 };
 
 use crate::ffi_types::FfiActionEvent;
@@ -17,15 +16,10 @@ use super::*;
 #[test]
 fn every_input_export_is_registered() {
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let missing = acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(
-        &source,
-        &crate::DOMAIN_FFI_EXPORTS,
-    )
-    .unwrap();
-    assert!(
-        missing.is_empty(),
-        "unregistered input exports: {missing:?}"
-    );
+    let missing =
+        acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(&source, &crate::DOMAIN_FFI_EXPORTS)
+            .unwrap();
+    assert!(missing.is_empty(), "unregistered input exports: {missing:?}");
 }
 
 fn setup_world_with_input() -> World {
@@ -46,19 +40,14 @@ fn setup_world_with_typed_action(action_name: &str, action_type: &str) -> (World
     setup_world_with_typed_value_action(action_name, action_type, None)
 }
 
-fn setup_world_with_typed_value_action(
-    action_name: &str,
-    action_type: &str,
-    value_type: Option<&str>,
-) -> (World, u64) {
+fn setup_world_with_typed_value_action(action_name: &str, action_type: &str, value_type: Option<&str>) -> (World, u64) {
     let value_line = value_type
         .map(|value| format!("value = \"{value}\""))
         .unwrap_or_default();
     let schema_lines = value_type
-        .and_then(
-            |value| match acacia_input::ActionValueType::from_editor_name(value) {
-                acacia_input::ActionValueType::Custom(_) => Some(format!(
-                    r#"[valueTypes.{value}]
+        .and_then(|value| match acacia_input::ActionValueType::from_editor_name(value) {
+            acacia_input::ActionValueType::Custom(_) => Some(format!(
+                r#"[valueTypes.{value}]
 fields = [
   {{ name = "B0", type = "Button" }},
   {{ name = "B1", type = "Button" }},
@@ -66,10 +55,9 @@ fields = [
   {{ name = "B3", type = "Button" }},
 ]
 "#
-                )),
-                _ => None,
-            },
-        )
+            )),
+            _ => None,
+        })
         .unwrap_or_default();
     let toml_str = format!(
         r#"
@@ -93,10 +81,7 @@ path = "Keyboard/Space"
     (world, action_id)
 }
 
-fn setup_world_with_zero_byte_custom_value_action(
-    action_name: &str,
-    value_name: &str,
-) -> (World, u64) {
+fn setup_world_with_zero_byte_custom_value_action(action_name: &str, value_name: &str) -> (World, u64) {
     let toml_str = format!(
         r#"
 
@@ -129,12 +114,7 @@ fn register_four_byte_custom_schema(input: &mut InputResource, name: &str) {
             type_id,
             schema_hash: acacia_input::custom_value_schema_hash(
                 name,
-                [
-                    ("B0", "bool"),
-                    ("B1", "bool"),
-                    ("B2", "bool"),
-                    ("B3", "bool"),
-                ],
+                [("B0", "bool"), ("B1", "bool"), ("B2", "bool"), ("B3", "bool")],
             ),
             payload_size: 4,
             actuation: acacia_input::CustomValueActuation::PayloadNonEmpty,
@@ -175,10 +155,7 @@ fn register_zero_byte_custom_schema(input: &mut InputResource, name: &str) {
         acacia_input::CustomValueSchema {
             name: name.to_string(),
             type_id,
-            schema_hash: acacia_input::custom_value_schema_hash(
-                name,
-                std::iter::empty::<(&str, &str)>(),
-            ),
+            schema_hash: acacia_input::custom_value_schema_hash(name, std::iter::empty::<(&str, &str)>()),
             payload_size: 0,
             actuation: acacia_input::CustomValueActuation::PayloadNonEmpty,
             fields: Vec::new(),

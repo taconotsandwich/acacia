@@ -40,16 +40,14 @@ impl LoadedEditorImage {
         // SAFETY: The caller guarantees a generated editor-only image.
         let library = unsafe { DynamicLibrary::load(path) }.map_err(|error| error.to_string())?;
         // SAFETY: The generated wrapper exports this exact version signature.
-        let version = unsafe {
-            library.symbol_value::<unsafe extern "C" fn() -> u32>(b"acacia_editor_plugin_abi\0")
-        }
-        .map_err(|error| error.to_string())?;
+        let version = unsafe { library.symbol_value::<unsafe extern "C" fn() -> u32>(b"acacia_editor_plugin_abi\0") }
+            .map_err(|error| error.to_string())?;
         // SAFETY: The symbol's signature is fixed by the generated wrapper;
         // its library remains live in this scope.
         require_abi(unsafe { version() })?;
         // SAFETY: The checked ABI version defines PluginDispatch exactly.
-        let dispatch = unsafe { library.symbol_value(b"acacia_editor_plugin_dispatch\0") }
-            .map_err(|error| error.to_string())?;
+        let dispatch =
+            unsafe { library.symbol_value(b"acacia_editor_plugin_dispatch\0") }.map_err(|error| error.to_string())?;
         Ok(Self {
             dispatch,
             _library: library,
@@ -58,12 +56,7 @@ impl LoadedEditorImage {
         })
     }
 
-    pub fn call(
-        &self,
-        operation: &str,
-        arguments: Value,
-        host: Option<EditorHostCallback>,
-    ) -> Result<Value, String> {
+    pub fn call(&self, operation: &str, arguments: Value, host: Option<EditorHostCallback>) -> Result<Value, String> {
         match operation {
             "initialize" => {
                 if self.session.get() != SessionState::Prepared {
@@ -90,12 +83,7 @@ impl LoadedEditorImage {
         result
     }
 
-    fn exchange(
-        &self,
-        operation: &str,
-        arguments: Value,
-        host: Option<HostDispatch>,
-    ) -> Result<Value, String> {
+    fn exchange(&self, operation: &str, arguments: Value, host: Option<HostDispatch>) -> Result<Value, String> {
         let request = serde_json::to_vec(&json!({"operation": operation, "arguments": arguments}))
             .map_err(|error| error.to_string())?;
         let dispatch = |request, length, output, capacity| {
@@ -106,8 +94,7 @@ impl LoadedEditorImage {
         // SAFETY: The generated dispatch implements the two-phase exchange
         // contract, and this image is confined to its owning thread.
         let response = unsafe { exchange(&request, dispatch) }?;
-        let response: Value =
-            serde_json::from_slice(&response).map_err(|error| error.to_string())?;
+        let response: Value = serde_json::from_slice(&response).map_err(|error| error.to_string())?;
         match response["error"].as_str() {
             Some(error) => Err(error.to_owned()),
             None => Ok(response["value"].clone()),

@@ -74,14 +74,7 @@ fn shipped_timeline_toml_parses() {
     let crate_root = env!("CARGO_MANIFEST_DIR");
     let path = std::path::Path::new(crate_root).join("api/timeline/timeline.toml");
     let api = load(&path).expect("shipped timeline.toml must parse");
-    assert!(
-        api.track_types.len() >= 7,
-        "expected at least 7 built-in track types"
-    );
-    assert!(
-        api.track_types
-            .iter()
-            .any(|t| t.name == "TransformPosition")
-    );
+    assert!(api.track_types.len() >= 7, "expected at least 7 built-in track types");
+    assert!(api.track_types.iter().any(|t| t.name == "TransformPosition"));
     assert!(api.track_types.iter().any(|t| t.name == "Audio"));
 }

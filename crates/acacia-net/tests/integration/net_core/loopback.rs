@@ -79,12 +79,7 @@ fn loopback_reliable_ordered_in_order_1000() {
         }
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(
-        seen.len(),
-        1000,
-        "expected 1000 messages, got {}",
-        seen.len()
-    );
+    assert_eq!(seen.len(), 1000, "expected 1000 messages, got {}", seen.len());
     for (i, n) in seen.iter().enumerate() {
         assert_eq!(*n, i as u32, "out-of-order at idx {i}: got {n}");
     }
@@ -122,11 +117,7 @@ fn net_stats_count_send_receive_and_routing() {
 
     server.run_once();
     client.run_once();
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(41))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(41)).unwrap();
     for _ in 0..50 {
         server.update();
         client.update();
@@ -203,11 +194,7 @@ fn net_stats_count_fault_dropped_send_as_sent_not_received() {
 
     server.run_once();
     client.run_once();
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(43))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(43)).unwrap();
     for _ in 0..50 {
         server.update();
         client.update();
@@ -276,10 +263,7 @@ fn backpressure_returned_when_queue_full() {
         "expected at least one NetError::Backpressure, got {success_count} successes and 0 backpressure"
     );
     assert_eq!(
-        app.world
-            .resource::<NetworkSession>()
-            .stats()
-            .command_backpressure,
+        app.world.resource::<NetworkSession>().stats().command_backpressure,
         backpressure_count as u64
     );
 }
@@ -327,11 +311,7 @@ fn unknown_type_id_does_not_panic_or_disconnect() {
         .resource::<NetworkSession>()
         .open_sender::<UnknownMsg>(ChannelKind::ReliableOrdered)
         .unwrap();
-    let _ = client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(101))
-        .unwrap();
+    let _ = client.world.resource::<NetworkSession>().connect(addr(101)).unwrap();
 
     for _ in 0..50 {
         server.update();
@@ -347,22 +327,8 @@ fn unknown_type_id_does_not_panic_or_disconnect() {
 
     // The server's connection list is still valid: an unknown type does
     // not cause a disconnect.
-    assert_eq!(
-        server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .len(),
-        1
-    );
-    assert_eq!(
-        server
-            .world
-            .resource::<NetworkSession>()
-            .stats()
-            .unknown_message_ids,
-        1
-    );
+    assert_eq!(server.world.resource::<NetworkSession>().connections().len(), 1);
+    assert_eq!(server.world.resource::<NetworkSession>().stats().unknown_message_ids, 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -409,11 +375,7 @@ fn late_open_receiver_delivers_messages_without_an_ecs_inbox_resource() {
         .resource::<NetworkSession>()
         .start_server(addr(211))
         .unwrap();
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(211))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(211)).unwrap();
     for _ in 0..50 {
         server.update();
         client.update();
@@ -447,14 +409,7 @@ fn late_open_receiver_delivers_messages_without_an_ecs_inbox_resource() {
     assert_eq!(messages[0].message.n, 42);
     assert_eq!(messages[0].channel, ChannelKind::ReliableOrdered);
     assert!(receiver.is_empty());
-    assert_eq!(
-        server
-            .world
-            .resource::<NetworkSession>()
-            .stats()
-            .unknown_message_ids,
-        0
-    );
+    assert_eq!(server.world.resource::<NetworkSession>().stats().unknown_message_ids, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -525,11 +480,7 @@ fn cancel_connect_supersedes_pending_dials() {
         std::thread::sleep(Duration::from_millis(1));
     }
 
-    let live = server
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .len();
+    let live = server.world.resource::<NetworkSession>().connections().len();
     assert!(
         live <= 1,
         "server should see at most 1 live connection after cancelled reconnect storm; saw {live}"

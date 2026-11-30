@@ -4,18 +4,16 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use crate::dispatch::ScriptDispatcher;
 use crate::ffi::world_ptr::cross_world;
 use crate::script_packet::{
-    DispatchAttachmentEntry, DispatchCollisionEntry, DispatchContactPoint2D,
-    DispatchContactPoint3D, DispatchControlRecord, DispatchLifecycleEntry, DispatchTriggerEntry,
-    MAX_COLLECTION_ELEMENTS, MAX_PHASE_ENTRIES, PACKET_HEADER_BYTES, RetirementIdentity,
-    ScriptDispatchControl, WireRecord,
+    DispatchAttachmentEntry, DispatchCollisionEntry, DispatchContactPoint2D, DispatchContactPoint3D,
+    DispatchControlRecord, DispatchLifecycleEntry, DispatchTriggerEntry, MAX_COLLECTION_ELEMENTS, MAX_PHASE_ENTRIES,
+    PACKET_HEADER_BYTES, RetirementIdentity, ScriptDispatchControl, WireRecord,
 };
 
 use super::{
-    ActiveDispatchScope, ActiveManagedDispatchSerial, DeferredControlCompletion,
-    DeferredManagedControlCall, DeferredManagedControlCalls, DispatchCollisionBatchEntry,
-    DispatchControlBatch, MAX_DEFERRED_CONTROL_CALLS, ManagedDispatchPoison, ManagedDispatchState,
-    ReverseDispatchGate, align8, claim_storage_epoch, control_packet::encode_request, invoke,
-    poison_managed_dispatch,
+    ActiveDispatchScope, ActiveManagedDispatchSerial, DeferredControlCompletion, DeferredManagedControlCall,
+    DeferredManagedControlCalls, DispatchCollisionBatchEntry, DispatchControlBatch, MAX_DEFERRED_CONTROL_CALLS,
+    ManagedDispatchPoison, ManagedDispatchState, ReverseDispatchGate, align8, claim_storage_epoch,
+    control_packet::encode_request, invoke, poison_managed_dispatch,
 };
 
 pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
@@ -68,15 +66,11 @@ fn dispatch_controls_owned(
     if world.get_resource::<ManagedDispatchPoison>().is_some() {
         return false;
     }
-    let (controls, mut completion) =
-        match defer_controls_during_active_dispatch(world, controls, completion) {
-            DeferredControlDecision::DispatchNow {
-                controls,
-                completion,
-            } => (controls, completion),
-            DeferredControlDecision::Accepted => return true,
-            DeferredControlDecision::Rejected => return false,
-        };
+    let (controls, mut completion) = match defer_controls_during_active_dispatch(world, controls, completion) {
+        DeferredControlDecision::DispatchNow { controls, completion } => (controls, completion),
+        DeferredControlDecision::Accepted => return true,
+        DeferredControlDecision::Rejected => return false,
+    };
     let Some(callback) = world
         .get_resource::<ScriptDispatcher>()
         .and_then(|dispatcher| dispatcher.dispatch_packet)
@@ -85,9 +79,7 @@ fn dispatch_controls_owned(
     };
     let dispatch_gate = ReverseDispatchGate::enter();
     let storage_epoch = claim_storage_epoch(world);
-    let mut state = world
-        .remove_resource::<ManagedDispatchState>()
-        .unwrap_or_default();
+    let mut state = world.remove_resource::<ManagedDispatchState>().unwrap_or_default();
     let dispatch_serial = state.next_dispatch_serial();
     let mut cursor = align8(
         PACKET_HEADER_BYTES
@@ -101,18 +93,13 @@ fn dispatch_controls_owned(
     );
     let mut records = Vec::with_capacity(controls.len());
     for control in &controls {
-        let (kind, count, entry_size, contact_size, contact_count, context_entity_bits) =
-            control_layout(control);
+        let (kind, count, entry_size, contact_size, contact_count, context_entity_bits) = control_layout(control);
         assert!(count <= MAX_PHASE_ENTRIES);
         let entries_offset = if count == 0 { 0 } else { cursor as u32 };
         if count != 0 {
             cursor = align8(
                 cursor
-                    .checked_add(
-                        count
-                            .checked_mul(entry_size)
-                            .expect("control entry bytes overflow"),
-                    )
+                    .checked_add(count.checked_mul(entry_size).expect("control entry bytes overflow"))
                     .expect("control packet size overflow"),
             );
             cursor = align8(
@@ -141,19 +128,10 @@ fn dispatch_controls_owned(
     };
     state.ensure_capacity(used_bytes);
     let request_id = state.next_request_serial();
-    let request_header = encode_request(
-        &mut state,
-        &controls,
-        &records,
-        request_id,
-        storage_epoch,
-        used_bytes,
-    );
+    let request_header = encode_request(&mut state, &controls, &records, request_id, storage_epoch, used_bytes);
     let active_dispatch = ActiveDispatchScope::enter(world, dispatch_serial);
     let result = catch_unwind(AssertUnwindSafe(|| {
-        cross_world(world, || {
-            invoke(callback, &mut state, request_header, storage_epoch)
-        })
+        cross_world(world, || invoke(callback, &mut state, request_header, storage_epoch))
     }));
     active_dispatch.exit(world);
     world.insert_resource(state);
@@ -195,14 +173,8 @@ fn defer_controls_during_active_dispatch(
     controls: Vec<DispatchControlBatch>,
     completion: Option<DeferredControlCompletion>,
 ) -> DeferredControlDecision {
-    if world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_none()
-    {
-        return DeferredControlDecision::DispatchNow {
-            controls,
-            completion,
-        };
+    if world.get_resource::<ActiveManagedDispatchSerial>().is_none() {
+        return DeferredControlDecision::DispatchNow { controls, completion };
     }
     if world
         .get_resource::<DeferredManagedControlCalls>()
@@ -215,8 +187,7 @@ fn defer_controls_during_active_dispatch(
         .unwrap_or_default();
     let accepted_calls = queue.accepted_calls.checked_add(1);
     let call_work_items = deferred_control_work_items(&controls);
-    let accepted_work_items =
-        call_work_items.and_then(|work_items| queue.accepted_work_items.checked_add(work_items));
+    let accepted_work_items = call_work_items.and_then(|work_items| queue.accepted_work_items.checked_add(work_items));
     if accepted_calls.is_none_or(|count| count > MAX_DEFERRED_CONTROL_CALLS)
         || accepted_work_items.is_none_or(|count| count > MAX_PHASE_ENTRIES)
     {
@@ -230,10 +201,9 @@ fn defer_controls_during_active_dispatch(
     }
     queue.accepted_calls = accepted_calls.expect("checked above");
     queue.accepted_work_items = accepted_work_items.expect("checked above");
-    queue.calls.push_back(DeferredManagedControlCall {
-        controls,
-        completion,
-    });
+    queue
+        .calls
+        .push_back(DeferredManagedControlCall { controls, completion });
     world.insert_resource(queue);
     DeferredControlDecision::Accepted
 }
@@ -246,14 +216,9 @@ fn deferred_control_work_items(controls: &[DispatchControlBatch]) -> Option<usiz
             DispatchControlBatch::Lifecycle { entries, .. } => entries.len(),
             DispatchControlBatch::Attachments { entries } => entries.len(),
             DispatchControlBatch::RetireReferences { entries, .. } => entries.len(),
-            DispatchControlBatch::Collision3D { entries, contacts } => {
-                entries.len().checked_add(contacts.len())?
-            }
-            DispatchControlBatch::Collision2D { entries, contacts } => {
-                entries.len().checked_add(contacts.len())?
-            }
-            DispatchControlBatch::Trigger3D { entries }
-            | DispatchControlBatch::Trigger2D { entries } => entries.len(),
+            DispatchControlBatch::Collision3D { entries, contacts } => entries.len().checked_add(contacts.len())?,
+            DispatchControlBatch::Collision2D { entries, contacts } => entries.len().checked_add(contacts.len())?,
+            DispatchControlBatch::Trigger3D { entries } | DispatchControlBatch::Trigger2D { entries } => entries.len(),
         };
         total.checked_add(payload_items)
     })
@@ -302,9 +267,7 @@ pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
                     .get_resource_mut::<DeferredManagedControlCalls>()
                     .expect("deferred managed control queue disappeared while draining");
                 if queue.failure.is_none() {
-                    queue.failure = Some(
-                        "deferred managed lifecycle control dispatch was rejected".to_string(),
-                    );
+                    queue.failure = Some("deferred managed lifecycle control dispatch was rejected".to_string());
                 }
                 break;
             }
@@ -321,8 +284,7 @@ pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
             clear_deferred_control_calls(world);
             poison_managed_dispatch(
                 world,
-                "deferred managed control drain panicked; the script session is poisoned"
-                    .to_string(),
+                "deferred managed control drain panicked; the script session is poisoned".to_string(),
             );
             resume_unwind(payload);
         }
@@ -337,9 +299,7 @@ pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
     }
 }
 
-fn control_layout(
-    control: &DispatchControlBatch,
-) -> (ScriptDispatchControl, usize, usize, usize, usize, u64) {
+fn control_layout(control: &DispatchControlBatch) -> (ScriptDispatchControl, usize, usize, usize, usize, u64) {
     match control {
         DispatchControlBatch::Method { payload, .. } => (
             ScriptDispatchControl::InvokeMethod,
@@ -362,14 +322,7 @@ fn control_layout(
         }
         DispatchControlBatch::EntityDestroyed { entity_bits } => {
             assert_ne!(*entity_bits, 0);
-            (
-                ScriptDispatchControl::EntityDestroyed,
-                0,
-                0,
-                0,
-                0,
-                *entity_bits,
-            )
+            (ScriptDispatchControl::EntityDestroyed, 0, 0, 0, 0, *entity_bits)
         }
         DispatchControlBatch::Lifecycle { control, entries } => {
             assert!(matches!(
@@ -383,14 +336,7 @@ fn control_layout(
                     | ScriptDispatchControl::ApplicationFocusLost
             ));
             assert!(!entries.is_empty());
-            (
-                *control,
-                entries.len(),
-                DispatchLifecycleEntry::SIZE,
-                0,
-                0,
-                0,
-            )
+            (*control, entries.len(), DispatchLifecycleEntry::SIZE, 0, 0, 0)
         }
         DispatchControlBatch::Attachments { entries } => {
             assert!(!entries.is_empty());
@@ -464,11 +410,7 @@ fn control_layout(
     }
 }
 
-fn validate_collision_batch(
-    entries: &[DispatchCollisionBatchEntry],
-    contacts_len: usize,
-    require_zero_impulse1: bool,
-) {
+fn validate_collision_batch(entries: &[DispatchCollisionBatchEntry], contacts_len: usize, require_zero_impulse1: bool) {
     assert!(!entries.is_empty());
     assert!(entries.len() <= MAX_PHASE_ENTRIES);
     assert!(contacts_len <= MAX_COLLECTION_ELEMENTS);

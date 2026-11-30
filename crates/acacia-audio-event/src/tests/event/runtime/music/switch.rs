@@ -9,8 +9,8 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::{
-    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
-    music_switch::MusicTransitionRule, stinger::MusicSync, tempo::SegmentCues,
+    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
+    stinger::MusicSync, tempo::SegmentCues,
 };
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
@@ -29,9 +29,7 @@ const PAN: f32 = std::f32::consts::FRAC_1_SQRT_2;
 const ANY: MusicRuleMatch = MusicRuleMatch::Any;
 
 fn named(label: &str) -> MusicRuleMatch {
-    MusicRuleMatch::Case {
-        label: label.into(),
-    }
+    MusicRuleMatch::Case { label: label.into() }
 }
 
 fn rule(from: MusicRuleMatch, to: MusicRuleMatch, sync: MusicSync) -> MusicTransitionRule {
@@ -68,9 +66,7 @@ fn switching(switch: MusicSwitchContainer) -> AudioEventDefinition {
     data.parameters = vec![ParameterDefinition {
         name: "surface".into(),
         kind: ParameterKind::Labeled {
-            labels: ["grass", "stone", "water", "nothing"]
-                .map(String::from)
-                .into(),
+            labels: ["grass", "stone", "water", "nothing"].map(String::from).into(),
             default: 0,
         },
         flags: ParameterFlags::empty(),
@@ -116,9 +112,7 @@ fn silent(h: &mut Harness, path: &str, frames: usize) {
 }
 
 fn select(h: &mut Harness, root: AudioEventId, label: &str) {
-    h.events
-        .set_parameter_label(root, "surface", label)
-        .unwrap();
+    h.events.set_parameter_label(root, "surface", label).unwrap();
 }
 
 /// Render in blocks up to `sample`. From the start of the clock, a frame of the
@@ -152,16 +146,10 @@ fn settle(h: &mut Harness) {
 fn boundary_of(h: &mut Harness, root: AudioEventId, sync: &MusicSync) -> u64 {
     let child = h.events.child(root).unwrap().expect("a playing segment");
     let segment = h.events.instance(child).unwrap();
-    music_boundary(
-        segment,
-        sync,
-        Quantization::Immediate,
-        &h.audio,
-        &mut h.beat,
-    )
-    .unwrap()
-    .expect("a sync point")
-    .dsp_sample()
+    music_boundary(segment, sync, Quantization::Immediate, &h.audio, &mut h.beat)
+        .unwrap()
+        .expect("a sync point")
+        .dsp_sample()
 }
 
 /// One frame of a one second ramp is about 1.5e-5, so this tells neighbouring
@@ -244,11 +232,7 @@ fn each_rule_fires_on_the_sample_of_its_sync_point() {
             let root = begin(&mut h, switching(container(vec![moving])));
             let mut output = render_to(&mut h, 9_600, block);
             let boundary = boundary_of(&mut h, root, &sync);
-            assert_eq!(
-                boundary,
-                expected.unwrap_or_else(|| h.beat.clock_sample()),
-                "{what}"
-            );
+            assert_eq!(boundary, expected.unwrap_or_else(|| h.beat.clock_sample()), "{what}");
             select(&mut h, root, "stone");
             h.tick();
             output.extend(render_to(&mut h, boundary + 1024, block));
@@ -583,11 +567,7 @@ fn a_segment_that_ends_before_a_far_sync_point_lets_the_next_start_at_once() {
     exact(&output, 11_999, 0.5, "the end of the segment");
     assert_eq!(h.events.state(root), EventState::Playing);
     assert_eq!(child_name(&h, root).as_deref(), Some("stone"));
-    let first = output
-        .iter()
-        .step_by(2)
-        .skip(12_000)
-        .position(|sample| *sample != 0.0);
+    let first = output.iter().step_by(2).skip(12_000).position(|sample| *sample != 0.0);
     let first = 12_000 + first.expect("the next segment sounds") as u64;
     assert!(first < 14_000, "{first}");
     exact(
@@ -605,11 +585,7 @@ fn a_segment_that_ends_before_a_move_under_way_leaves_silence_up_to_it() {
         h.clip("grass", SECOND / 4);
         let data = every_move(MusicSync::NextBeat);
         let (root, output) = move_at(&mut h, data, 9_600, "stone", BEAT, block);
-        assert!(
-            output[12_000 * 2..BEAT as usize * 2]
-                .iter()
-                .all(|s| *s == 0.0)
-        );
+        assert!(output[12_000 * 2..BEAT as usize * 2].iter().all(|s| *s == 0.0));
         exact(&output, BEAT, stone(0), "on its sample");
         exact(&output, BEAT + 1, stone(1), "on its sample");
         assert_eq!(child_name(&h, root).as_deref(), Some("stone"));

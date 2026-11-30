@@ -17,8 +17,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiActionPopup, UiEventId, UiEventPhase,
-    UiPopupPlacement, UiPopupReason,
+    UiActionModifiers, UiActionPayloadData, UiActionPopup, UiEventId, UiEventPhase, UiPopupPlacement, UiPopupReason,
 };
 
 use crate::action_stream::UiActionStream;
@@ -57,11 +56,7 @@ pub fn ui_popup_placement_system(world: &mut World) {
 
 /// Bring one canvas's layer into line with what its popup elements say, and
 /// show each of them exactly while it is up.
-fn reconcile(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
-    canvas: Entity,
-) {
+fn reconcile(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionStream>, canvas: Entity) {
     let elements: Vec<u32> = (0..state.view().len() as u32)
         .filter(|&node| authored::tag(state.view(), node).is_some())
         .collect();
@@ -69,13 +64,7 @@ fn reconcile(
         let up = state.popups.is_open(node);
         match (authored::is_open(state.view(), node), up) {
             (true, false) => {
-                open(
-                    state,
-                    stream.as_deref_mut(),
-                    canvas,
-                    node,
-                    UiActionModifiers::default(),
-                );
+                open(state, stream.as_deref_mut(), canvas, node, UiActionModifiers::default());
             }
             (false, true) => {
                 close(
@@ -160,11 +149,7 @@ pub fn open_as(
     // A menu or a dialog raised over a hint is what the person is reading
     // now: the hint goes, and stays gone until the pointer rests on something
     // else.
-    if let Some(hover) = state
-        .tooltip_hover
-        .as_mut()
-        .filter(|hover| hover.tooltip != node)
-    {
+    if let Some(hover) = state.tooltip_hover.as_mut().filter(|hover| hover.tooltip != node) {
         hover.dismissed = true;
         let tooltip = hover.tooltip;
         if state.popups.is_open(tooltip) {
@@ -181,13 +166,7 @@ pub fn open_as(
     // A popup raised where a pointer was belongs to whatever the pointer was
     // in, so an anchor of no element still finds the popup it hangs off.
     let owner = opening.within.and_then(|node| state.innermost_popup(node));
-    if !state.open_popup_owned(
-        node,
-        opening.anchor,
-        opening.placement,
-        opening.behavior,
-        owner,
-    ) {
+    if !state.open_popup_owned(node, opening.anchor, opening.placement, opening.behavior, owner) {
         return false;
     }
     let source = UiActionSource::new(state, node);

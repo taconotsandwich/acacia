@@ -16,9 +16,9 @@ pub fn verdict_text(file: &str, reading: &Reading) -> String {
     match reading {
         Reading::Opening => format!("Opening {file}."),
         Reading::Failed(reason) => format!("{file}: {reason}"),
-        Reading::Looks(_) => format!(
-            "{file}: observation only, not an exact replay. It holds what the game reported, not what it did."
-        ),
+        Reading::Looks(_) => {
+            format!("{file}: observation only, not an exact replay. It holds what the game reported, not what it did.")
+        }
         Reading::Incomplete { problems, .. } => format!(
             "{file}: incomplete, so it cannot replay exactly.\n{}",
             problems.join("\n")
@@ -28,9 +28,7 @@ pub fn verdict_text(file: &str, reading: &Reading) -> String {
             seconds,
             total_seconds,
             ..
-        } => format!(
-            "{file}: replaying to prove it, {seconds:.2} s of {total_seconds:.2} s, pass {pass} of 2."
-        ),
+        } => format!("{file}: replaying to prove it, {seconds:.2} s of {total_seconds:.2} s, pass {pass} of 2."),
         Reading::Exact { pass, .. } => format!(
             "{file}: exact replay. {:.2} s came out the same twice, sample for sample. {}",
             seconds(pass),
@@ -83,11 +81,7 @@ pub fn looks_text(file: &LooksFile) -> String {
         .max_by(|one, other| one.render_max_percent.total_cmp(&other.render_max_percent))
         .unwrap_or(first);
     let most_voices = looks.iter().map(|look| look.voices).max().unwrap_or(0);
-    let most_memory = looks
-        .iter()
-        .map(|look| look.resident_bytes)
-        .max()
-        .unwrap_or(0);
+    let most_memory = looks.iter().map(|look| look.resident_bytes).max().unwrap_or(0);
     let mut text = format!(
         "{} looks over {:.2} s. Render {:.1}% at most, at {:.2} s. {most_voices} voices at most. Samples {} at most.\nAcross them: starved {} times on output and {} on streams, {} deadlines missed, {} voices refused, {} commands dropped.",
         looks.len(),
@@ -95,10 +89,8 @@ pub fn looks_text(file: &LooksFile) -> String {
         highest.render_max_percent,
         highest.seconds,
         bytes(most_memory),
-        last.output_starvations
-            .saturating_sub(first.output_starvations),
-        last.stream_starvations
-            .saturating_sub(first.stream_starvations),
+        last.output_starvations.saturating_sub(first.output_starvations),
+        last.stream_starvations.saturating_sub(first.stream_starvations),
         last.deadline_misses.saturating_sub(first.deadline_misses),
         last.voices_rejected.saturating_sub(first.voices_rejected),
         last.commands_dropped.saturating_sub(first.commands_dropped),
@@ -121,12 +113,7 @@ pub fn looks_text(file: &LooksFile) -> String {
         let _ = write!(
             text,
             "\nAt {:.2} s: {} voices, {} events, render {:.1}%, at most {:.1}%, Master peak {:.3}",
-            look.seconds,
-            look.voices,
-            look.events,
-            look.render_avg_percent,
-            look.render_max_percent,
-            look.master_peak,
+            look.seconds, look.voices, look.events, look.render_avg_percent, look.render_max_percent, look.master_peak,
         );
     }
     text

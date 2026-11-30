@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_video::{
-    BackendId, BackendRegistry, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,
-    VideoAudioCodec, VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoSource,
+    BackendId, BackendRegistry, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported, VideoAudioCodec, VideoCodec,
+    VideoContainer, VideoDecoder, VideoError, VideoSource,
 };
 
 use super::*;
@@ -31,8 +31,7 @@ fn each_author_source_lands_as_canonical_video_or_names_its_unavailable_decoder(
         let imported = match import_without_engine_backend(&fixture) {
             Ok(imported) => imported,
             Err(error) => {
-                let codec = missing_decoder_codec(&error, &source)
-                    .unwrap_or_else(|| panic!("import {file}: {error}"));
+                let codec = missing_decoder_codec(&error, &source).unwrap_or_else(|| panic!("import {file}: {error}"));
                 declined.push(format!("{file} ({codec})"));
                 continue;
             }
@@ -85,11 +84,7 @@ fn missing_decoder_codec(
 
     std::iter::once(inspection.codec.to_string())
         .chain(inspection.audio.iter().map(|audio| audio.codec.to_string()))
-        .find(|codec| {
-            message.contains(&format!(
-                "no decoder for {codec} is available in this FFmpeg build"
-            ))
-        })
+        .find(|codec| message.contains(&format!("no decoder for {codec} is available in this FFmpeg build")))
 }
 
 #[test]
@@ -116,18 +111,9 @@ fn audio_only_webm_is_refused_with_its_container_and_codec_named() {
         .to_string()
         .to_ascii_lowercase();
 
-    assert!(
-        error.contains("webm"),
-        "the refusal names the container: {error}"
-    );
-    assert!(
-        error.contains("opus"),
-        "the refusal names the codec: {error}"
-    );
-    assert!(
-        !artifact.exists(),
-        "a rejected source published an artifact"
-    );
+    assert!(error.contains("webm"), "the refusal names the container: {error}");
+    assert!(error.contains("opus"), "the refusal names the codec: {error}");
+    assert!(!artifact.exists(), "a rejected source published an artifact");
     assert!(!temporary.exists(), "a rejected source left partial bytes");
     assert_eq!(registry_requests.load(Ordering::Relaxed), 0);
     assert_eq!(tripwire.opens.load(Ordering::Relaxed), 0);
@@ -162,18 +148,12 @@ fn preserving_ten_bit_av1_is_refused_with_the_codec_and_pixel_format_named() {
         .to_string()
         .to_ascii_lowercase();
 
-    assert!(
-        error.contains("av1"),
-        "the refusal names the codec: {error}"
-    );
+    assert!(error.contains("av1"), "the refusal names the codec: {error}");
     assert!(
         error.contains("yuv420p10le") && error.contains("8-bit 4:2:0"),
         "the refusal names the incompatible profile: {error}"
     );
-    assert!(
-        !artifact.exists(),
-        "a rejected source published an artifact"
-    );
+    assert!(!artifact.exists(), "a rejected source published an artifact");
     assert!(!temporary.exists(), "a rejected source left partial bytes");
     assert_eq!(registry_requests.load(Ordering::Relaxed), 0);
     assert_eq!(tripwire.opens.load(Ordering::Relaxed), 0);
@@ -183,18 +163,14 @@ fn preserving_ten_bit_av1_is_refused_with_the_codec_and_pixel_format_named() {
 #[test]
 fn an_mp4_suffix_with_webm_content_is_judged_by_the_content() {
     let fixture = author_fixture("author/webm_content.mp4");
-    assert_eq!(
-        fixture.extension().and_then(|value| value.to_str()),
-        Some("mp4")
-    );
+    assert_eq!(fixture.extension().and_then(|value| value.to_str()), Some("mp4"));
     let source = acacia_video_ffmpeg::inspect_path(&fixture).expect("inspect lying extension");
     assert_eq!(source.container, VideoContainer::WebM);
     assert_eq!(source.codec, VideoCodec::Vp9);
 
     let imported = import_without_engine_backend(&fixture).expect("import WebM content");
     let media = imported.media_path();
-    let artifact = acacia_video_ffmpeg::inspect_path(&media)
-        .expect("inspect artifact produced from lying extension");
+    let artifact = acacia_video_ffmpeg::inspect_path(&media).expect("inspect artifact produced from lying extension");
     let profile = acacia_video_ffmpeg::inspect_video_profile_path(&media)
         .expect("inspect artifact profile produced from lying extension");
     assert_eq!(artifact.container, VideoContainer::WebM);
@@ -224,19 +200,13 @@ fn an_mp4_suffix_with_webm_content_is_judged_by_the_content() {
         .to_ascii_lowercase();
 
     assert!(error.contains("vp9"), "content codec is named: {error}");
-    assert!(
-        error.contains("webm"),
-        "content container is named: {error}"
-    );
+    assert!(error.contains("webm"), "content container is named: {error}");
     assert!(
         !error.contains("mp4"),
         "the lying extension affected the decision: {error}"
     );
     assert!(!artifact.exists(), "the rejected preserve published bytes");
-    assert!(
-        !temporary.exists(),
-        "the rejected preserve left partial bytes"
-    );
+    assert!(!temporary.exists(), "the rejected preserve left partial bytes");
     assert_eq!(tripwire.opens.load(Ordering::Relaxed), 0);
     fs::remove_dir_all(cache).ok();
 }
@@ -283,9 +253,7 @@ impl Drop for ImportedAuthorSource {
     }
 }
 
-fn import_without_engine_backend(
-    source: &Path,
-) -> Result<ImportedAuthorSource, AssetRegistryError> {
+fn import_without_engine_backend(source: &Path) -> Result<ImportedAuthorSource, AssetRegistryError> {
     let cache = make_temp_dir("author-media-cache");
     let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
@@ -304,14 +272,8 @@ fn import_without_engine_backend(
     });
     let registry_requests = registry_requests.load(Ordering::Relaxed);
     if let Err(error) = result {
-        assert!(
-            !artifact.exists(),
-            "a declined import published an artifact"
-        );
-        assert!(
-            !temporary.exists(),
-            "a declined import left partial artifact bytes"
-        );
+        assert!(!artifact.exists(), "a declined import published an artifact");
+        assert!(!temporary.exists(), "a declined import left partial artifact bytes");
         assert_eq!(
             registry_requests, 0,
             "a declined author source reached the engine backend registry"
@@ -375,10 +337,10 @@ fn author_fixture(file: &str) -> PathBuf {
         return path;
     }
 
-    let manifest = fs::read_to_string(root.join(AUTHOR_MANIFEST))
-        .expect("read fixture manifest for missing author evidence");
-    let reason = absent_reason(&manifest, file)
-        .unwrap_or_else(|| "the checked-in manifest does not account for it".to_owned());
+    let manifest =
+        fs::read_to_string(root.join(AUTHOR_MANIFEST)).expect("read fixture manifest for missing author evidence");
+    let reason =
+        absent_reason(&manifest, file).unwrap_or_else(|| "the checked-in manifest does not account for it".to_owned());
     panic!("author fixture {file} was not run: {reason}");
 }
 

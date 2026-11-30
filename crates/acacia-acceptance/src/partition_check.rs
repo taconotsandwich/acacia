@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use crate::{
-    AcceptanceEnvironment, AutomatedEvidenceEnvelope, AutomationMode, ExecutionTarget,
-    PlatformTarget, qualify_published_acceptance_report,
+    AcceptanceEnvironment, AutomatedEvidenceEnvelope, AutomationMode, ExecutionTarget, PlatformTarget,
+    qualify_published_acceptance_report,
 };
 
 const USAGE: &str = "usage: acacia-acceptance partition <target> <evidence.ndjson>";
@@ -31,8 +31,8 @@ pub fn check_partition_evidence(args: &[String]) -> Result<String, String> {
     let expected = automated_target(target)?;
     let root = crate::workspace_root()?;
     let file = root.join(path);
-    let bytes = std::fs::read(&file)
-        .map_err(|error| format!("read acceptance evidence {}: {error}", file.display()))?;
+    let bytes =
+        std::fs::read(&file).map_err(|error| format!("read acceptance evidence {}: {error}", file.display()))?;
     let envelope = parse_document(path, &bytes, expected)?;
     qualify_outcome(&root, path, &envelope, true)
 }
@@ -44,11 +44,7 @@ fn automated_target(selector: &str) -> Result<ExecutionTarget, String> {
         .ok_or_else(|| format!("unknown acceptance partition target `{selector}`"))
 }
 
-fn parse_document(
-    path: &str,
-    bytes: &[u8],
-    expected: ExecutionTarget,
-) -> Result<AutomatedEvidenceEnvelope, String> {
+fn parse_document(path: &str, bytes: &[u8], expected: ExecutionTarget) -> Result<AutomatedEvidenceEnvelope, String> {
     let envelope = AutomatedEvidenceEnvelope::parse(bytes)
         .map_err(|error| format!("canonical acceptance artifact `{path}` is invalid: {error}"))?;
     if envelope.target() != expected {
@@ -68,9 +64,7 @@ fn qualify_outcome(
 ) -> Result<String, String> {
     require_matching_outcomes(process_success, envelope.is_success())?;
     let qualification = qualify_published_acceptance_report(repository_root, envelope, path)
-        .map_err(|error| {
-            format!("canonical acceptance artifact `{path}` failed live qualification: {error}")
-        })?;
+        .map_err(|error| format!("canonical acceptance artifact `{path}` failed live qualification: {error}"))?;
     if qualification.qualifies_scope() != envelope.is_success() {
         return Err(format!(
             "canonical acceptance artifact `{path}` success={} disagrees with live formal qualification success={}",

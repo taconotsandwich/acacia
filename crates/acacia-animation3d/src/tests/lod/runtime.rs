@@ -122,9 +122,7 @@ fn evaluate(
     server: Option<&AssetServer>,
 ) -> (PoseOutput, SkinningData) {
     let mut pose = PoseOutput::new(skeleton.bone_count);
-    let mut skinning = SkinningData {
-        matrices: Vec::new(),
-    };
+    let mut skinning = SkinningData { matrices: Vec::new() };
     evaluate_single_entity_with_runtime(
         skeleton,
         graph,
@@ -197,13 +195,7 @@ fn runtime_samples_compact_pose_and_expands_only_at_output() {
     let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
     animator.lod_level = 1;
     let mut scratch = AnimationEntityEvaluationScratch::default();
-    let (pose, skinning) = evaluate(
-        &skeleton,
-        &graph,
-        &mut animator,
-        &mut scratch,
-        Some(&server),
-    );
+    let (pose, skinning) = evaluate(&skeleton, &graph, &mut animator, &mut scratch, Some(&server));
     assert_eq!(scratch.arena.slot(0).bone_count(), 3);
     assert_eq!(
         animator
@@ -217,10 +209,7 @@ fn runtime_samples_compact_pose_and_expands_only_at_output() {
     );
     assert_eq!(pose.local_transforms.len(), 5);
     for bone in [0, 1, 3] {
-        assert_eq!(
-            pose.local_transforms[bone].translation.x,
-            bone as f32 + 0.125
-        );
+        assert_eq!(pose.local_transforms[bone].translation.x, bone as f32 + 0.125);
     }
     for bone in [2, 4] {
         assert_eq!(pose.local_transforms[bone], skeleton.rest_pose[bone]);
@@ -230,13 +219,7 @@ fn runtime_samples_compact_pose_and_expands_only_at_output() {
         crate::skinning::compute_skinning_matrices(&skeleton, &pose.local_transforms)
     );
     let layout = scratch.binding.clone().unwrap();
-    evaluate(
-        &skeleton,
-        &graph,
-        &mut animator,
-        &mut scratch,
-        Some(&server),
-    );
+    evaluate(&skeleton, &graph, &mut animator, &mut scratch, Some(&server));
     assert!(Arc::ptr_eq(&layout, scratch.binding.as_ref().unwrap()));
 }
 
@@ -250,21 +233,9 @@ fn equal_sized_lod_switch_remaps_history_by_identity_without_restarting_clock() 
     let mut animator = Animator3D::new(AssetId::new(), graph.state_size, &graph.parameter_layout);
     let mut scratch = AnimationEntityEvaluationScratch::default();
     animator.lod_level = 1;
-    evaluate(
-        &skeleton,
-        &graph,
-        &mut animator,
-        &mut scratch,
-        Some(&server),
-    );
+    evaluate(&skeleton, &graph, &mut animator, &mut scratch, Some(&server));
     animator.lod_level = 2;
-    let (pose, _) = evaluate(
-        &skeleton,
-        &graph,
-        &mut animator,
-        &mut scratch,
-        Some(&server),
-    );
+    let (pose, _) = evaluate(&skeleton, &graph, &mut animator, &mut scratch, Some(&server));
     assert_eq!(
         animator.graph_instance.runtime.pose_bones.as_deref(),
         Some([0, 2, 4].as_slice())
@@ -281,13 +252,7 @@ fn equal_sized_lod_switch_remaps_history_by_identity_without_restarting_clock() 
     assert_eq!(pose.local_transforms[4].translation.x, 4.25);
     assert_eq!(pose.local_transforms[3], skeleton.rest_pose[3]);
     animator.lod_level = 0;
-    let (pose, _) = evaluate(
-        &skeleton,
-        &graph,
-        &mut animator,
-        &mut scratch,
-        Some(&server),
-    );
+    let (pose, _) = evaluate(&skeleton, &graph, &mut animator, &mut scratch, Some(&server));
     assert_eq!(scratch.arena.slot(0).bone_count(), 5);
     assert_eq!(pose.local_transforms[3].translation.x, 3.375);
     assert_eq!(

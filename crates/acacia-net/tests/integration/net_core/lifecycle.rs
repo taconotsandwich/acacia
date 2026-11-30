@@ -147,17 +147,9 @@ fn session_is_inert_and_restart_increments_generation() {
     assert_eq!(first.state, SessionState::Listening);
     assert_eq!(first.generation.0, 1);
 
-    assert!(
-        app.world
-            .resource::<NetworkSession>()
-            .start_client(addr(6102))
-            .is_err()
-    );
+    assert!(app.world.resource::<NetworkSession>().start_client(addr(6102)).is_err());
 
-    app.world
-        .resource::<NetworkSession>()
-        .stop()
-        .expect("schedule stop");
+    app.world.resource::<NetworkSession>().stop().expect("schedule stop");
     assert_eq!(
         app.world.resource::<NetworkSession>().status().state,
         SessionState::Stopping
@@ -261,8 +253,7 @@ fn blocking_stop_allows_immediate_background_driver_restart() {
         std::thread::sleep(Duration::from_millis(1));
     }
 
-    net.stop_and_wait(Duration::from_secs(1))
-        .expect("bounded stop");
+    net.stop_and_wait(Duration::from_secs(1)).expect("bounded stop");
     assert_eq!(net.status().state, SessionState::Stopped);
     net.start_host(addr(6110)).expect("immediate restart");
     let deadline = std::time::Instant::now() + Duration::from_secs(1);
@@ -323,13 +314,7 @@ fn client_upstream_disconnect_returns_session_to_stopped() {
     let status = client.world.resource::<NetworkSession>().status();
     assert_eq!(status.role, SessionRole::Offline);
     assert_eq!(status.state, SessionState::Stopped);
-    assert!(
-        client
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty()
-    );
+    assert!(client.world.resource::<NetworkSession>().connections().is_empty());
 
     server
         .world
@@ -359,10 +344,7 @@ fn app_shutdown_joins_background_network_driver() {
         fabric,
         local: addr(6300),
     }));
-    app.world
-        .resource::<NetworkSession>()
-        .start_server(addr(6300))
-        .unwrap();
+    app.world.resource::<NetworkSession>().start_server(addr(6300)).unwrap();
 
     app.shutdown().expect("network app shutdown");
     app.shutdown().expect("repeated network app shutdown");

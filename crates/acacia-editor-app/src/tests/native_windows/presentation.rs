@@ -28,10 +28,7 @@ fn a_closed_session_does_not_keep_requesting_window_frames() {
             frames += 1;
         }
     }
-    assert!(
-        !demand.has_update_work(),
-        "the closed session keeps waking the window"
-    );
+    assert!(!demand.has_update_work(), "the closed session keeps waking the window");
     assert!(frames <= 2, "the failed request ran for {frames} frames");
 }
 
@@ -57,10 +54,7 @@ fn dock_sync_completes_frames_while_the_session_is_busy() {
         })
     };
     busy.recv().unwrap();
-    assert!(
-        !handle.submitting(),
-        "ordinary session work is not a submitted import"
-    );
+    assert!(!handle.submitting(), "ordinary session work is not a submitted import");
     let frames = Arc::new(AtomicUsize::new(0));
     let (done, complete) = mpsc::channel();
     let released_after = {
@@ -88,10 +82,7 @@ fn dock_sync_completes_frames_while_the_session_is_busy() {
     let completed = released_after.join().unwrap();
     session.join().unwrap();
     thread.stop().unwrap();
-    assert_eq!(
-        completed, 3,
-        "dock sync blocked presentation behind session work"
-    );
+    assert_eq!(completed, 3, "dock sync blocked presentation behind session work");
 }
 
 #[test]
@@ -101,16 +92,11 @@ fn a_new_canvas_paints_within_four_frames_while_the_session_is_busy() {
     app.world.resource_mut::<WindowCommands>().queue.clear();
     let mut frame = app.world.resource::<EditorDock>().frames[&0].clone();
     frame.owner = acacia_editor::dock::controller::DockWindow::Floating("inspector".into());
-    frame
-        .leaves
-        .retain(|leaf| leaf.selected_panel == "inspector");
+    frame.leaves.retain(|leaf| leaf.selected_panel == "inspector");
     let leaf = &mut frame.leaves[0];
     (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
-    app.world
-        .resource_mut::<EditorDock>()
-        .frames
-        .insert(window.0, frame);
+    app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
     acacia_runtime::NativeScriptHost::attach_authored(&mut app).unwrap();
     let (release, held) = mpsc::channel();
     let (entered, busy) = mpsc::channel();
@@ -152,12 +138,6 @@ fn a_new_canvas_paints_within_four_frames_while_the_session_is_busy() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
     eprintln!("new canvas chrome appeared at frame {painted:?}");
-    assert_eq!(
-        completed, 4,
-        "the new canvas waited for unrelated session work"
-    );
-    assert!(
-        painted.is_some(),
-        "no panel chrome after four frames: {painted:?}"
-    );
+    assert_eq!(completed, 4, "the new canvas waited for unrelated session work");
+    assert!(painted.is_some(), "no panel chrome after four frames: {painted:?}");
 }

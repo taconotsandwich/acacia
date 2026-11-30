@@ -9,8 +9,8 @@ use acacia_ui_compiler::authored_element_is_void;
 use super::*;
 use crate::ui_document::html_spans::{self, HtmlSpanError};
 use crate::ui_document::{
-    LOCAL_ID_ATTRIBUTE, UiDocumentError, check, element_children, element_with_local_id, local_id,
-    move_ui_element, ui_source,
+    LOCAL_ID_ATTRIBUTE, UiDocumentError, check, element_children, element_with_local_id, local_id, move_ui_element,
+    ui_source,
 };
 
 /// A component filling a named slot, and an element outside it to move things
@@ -59,8 +59,8 @@ fn element<'a>(tree: &'a SourceTree, element_id: &str) -> &'a Element {
 /// the compiler reads them.
 fn child_ids(markup: &str, element_id: &str) -> Vec<String> {
     let source = ui_source(markup);
-    let element = element_with_local_id(&source, element_id)
-        .unwrap_or_else(|| panic!("the document names {element_id}"));
+    let element =
+        element_with_local_id(&source, element_id).unwrap_or_else(|| panic!("the document names {element_id}"));
     element_children(&source, element)
         .filter_map(|child| local_id(&source, child).map(str::to_owned))
         .collect()
@@ -147,34 +147,24 @@ fn a_rewrite_that_cannot_be_performed_hands_back_no_document() {
 
     let tree = tree_of(VOID);
     let avatar = element(&tree, "avatar");
-    let err = set_content(VOID, avatar, "text")
-        .expect_err("an element closed at its own tag holds no content span");
-    assert!(matches!(
-        err,
-        RewriteError::UnlocatableSpan { span: "text", .. }
-    ));
+    let err = set_content(VOID, avatar, "text").expect_err("an element closed at its own tag holds no content span");
+    assert!(matches!(err, RewriteError::UnlocatableSpan { span: "text", .. }));
 }
 
 #[test]
 fn the_tags_a_rewrite_closes_at_their_own_tag_are_the_ones_the_engine_names() {
     for tag in ["img", "input", "br", "link"] {
-        let markup = format!(
-            r#"<html><body><{tag}><label data-acacia-id="after">After</label></body></html>"#
-        );
+        let markup = format!(r#"<html><body><{tag}><label data-acacia-id="after">After</label></body></html>"#);
         let tree = SourceTree::scan(&markup, authored_element_is_void)
             .unwrap_or_else(|err| panic!("<{tag}> closes at its own tag: {err}"));
         assert!(
-            tree.find_by_attribute(LOCAL_ID_ATTRIBUTE, "after")
-                .is_some(),
+            tree.find_by_attribute(LOCAL_ID_ATTRIBUTE, "after").is_some(),
             "what follows <{tag}> is a sibling the rewriter can still locate"
         );
     }
 
-    let err = SourceTree::scan(
-        r#"<html><body><panel></body></html>"#,
-        authored_element_is_void,
-    )
-    .expect_err("a panel is not closed at its own tag");
+    let err = SourceTree::scan(r#"<html><body><panel></body></html>"#, authored_element_is_void)
+        .expect_err("a panel is not closed at its own tag");
     assert!(matches!(err, RewriteError::Scan(_)), "{err}");
 }
 
@@ -195,9 +185,7 @@ fn an_element_written_without_a_closing_tag_is_edited_where_it_stands() {
         "nothing outside the touched span moved"
     );
 
-    let edited = html_spans::set_attribute(None, VOID, "avatar", "alt", "You")
-        .expect("an image is an element like any other");
-    assert!(edited.contains(
-        r#"<img data-acacia-id="avatar" src="project://assets/ui/avatar.png" alt="You">"#
-    ));
+    let edited =
+        html_spans::set_attribute(None, VOID, "avatar", "alt", "You").expect("an image is an element like any other");
+    assert!(edited.contains(r#"<img data-acacia-id="avatar" src="project://assets/ui/avatar.png" alt="You">"#));
 }

@@ -69,14 +69,8 @@ fn rvo_two_agents_at_identical_positions_does_not_panic_or_nan() {
     sim.step(0.1);
     let va = sim.get_velocity(a).unwrap();
     let vb = sim.get_velocity(b).unwrap();
-    assert!(
-        va.x.is_finite() && va.y.is_finite(),
-        "agent A velocity NaN/Inf: {va:?}"
-    );
-    assert!(
-        vb.x.is_finite() && vb.y.is_finite(),
-        "agent B velocity NaN/Inf: {vb:?}"
-    );
+    assert!(va.x.is_finite() && va.y.is_finite(), "agent A velocity NaN/Inf: {va:?}");
+    assert!(vb.x.is_finite() && vb.y.is_finite(), "agent B velocity NaN/Inf: {vb:?}");
 }
 
 #[test]
@@ -111,10 +105,7 @@ fn rvo_agent_with_max_speed_zero_outputs_zero_velocity() {
     sim.set_preferred_velocity(a, Vec2::new(5.0, 0.0));
     sim.step(0.1);
     let v = sim.get_velocity(a).unwrap();
-    assert!(
-        v.length() < 1e-3,
-        "max_speed=0 should zero the velocity, got {v:?}"
-    );
+    assert!(v.length() < 1e-3, "max_speed=0 should zero the velocity, got {v:?}");
 }
 
 #[test]

@@ -41,22 +41,11 @@ pub fn ui_extension_system(world: &mut World) {
         world.insert_resource(extensions);
         return;
     };
-    let mut sources = world
-        .remove_resource::<UiDynamicImageSources>()
-        .unwrap_or_default();
-    let mut attachments = world
-        .remove_resource::<UiExtensionAttachments>()
-        .unwrap_or_default();
-    let mut scratch = world
-        .remove_resource::<UiExtensionScratch>()
-        .unwrap_or_default();
+    let mut sources = world.remove_resource::<UiDynamicImageSources>().unwrap_or_default();
+    let mut attachments = world.remove_resource::<UiExtensionAttachments>().unwrap_or_default();
+    let mut scratch = world.remove_resource::<UiExtensionScratch>().unwrap_or_default();
 
-    attachments.reconcile(
-        &store,
-        &extensions,
-        &mut scratch.departed,
-        &mut scratch.arrived,
-    );
+    attachments.reconcile(&store, &extensions, &mut scratch.departed, &mut scratch.arrived);
 
     for (index, extension) in extensions.iter().enumerate() {
         scratch.rows.clear();
@@ -103,11 +92,7 @@ pub fn ui_extension_system(world: &mut World) {
     // its extension remembered to. The mount that issued a handle is the only
     // one that resolves it, so a source whose element no longer resolves
     // anywhere belongs to a mount that has ended.
-    sources.retain(|id| {
-        store
-            .iter()
-            .any(|(_, instance)| instance.resolve(id.element).is_ok())
-    });
+    sources.retain(|id| store.iter().any(|(_, instance)| instance.resolve(id.element).is_ok()));
 
     scratch.departed.clear();
     scratch.arrived.clear();

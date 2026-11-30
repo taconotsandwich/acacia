@@ -57,9 +57,7 @@ impl EditorState {
             } else {
                 (
                     "components",
-                    meta.canonical_components
-                        .get(section)
-                        .map_or(section, String::as_str),
+                    meta.canonical_components.get(section).map_or(section, String::as_str),
                     &meta.source_baseline_components,
                 )
             };
@@ -77,10 +75,8 @@ impl EditorState {
                     COMPONENT_METADATA_TABLE,
                 );
             } else {
-                let metadata = acacia_binary::Table::from_iter([(
-                    "enabled".to_string(),
-                    acacia_binary::Value::Boolean(enabled),
-                )]);
+                let metadata =
+                    acacia_binary::Table::from_iter([("enabled".to_string(), acacia_binary::Value::Boolean(enabled))]);
                 set_override_owner_field(
                     &mut overrides,
                     &meta.source_node_key,

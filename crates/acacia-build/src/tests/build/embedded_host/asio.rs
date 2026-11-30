@@ -59,11 +59,7 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
             .current_dir(directory.path());
         acacia_engine_identity::toolchain::configure(&mut command, &workspace_root()).unwrap();
         let output = command.output().unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let metadata: cargo_metadata::Metadata = serde_json::from_slice(&output.stdout).unwrap();
         let package = |name: &str| {
             metadata
@@ -73,9 +69,7 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
                 .unwrap_or_else(|| panic!("{feature} did not resolve {name}"))
         };
         for name in ["cpal", "asio-sys", "pulseaudio"] {
-            if (name == "asio-sys" && backend != "asio")
-                || (name == "pulseaudio" && backend != "pulseaudio")
-            {
+            if (name == "asio-sys" && backend != "asio") || (name == "pulseaudio" && backend != "pulseaudio") {
                 continue;
             }
             assert!(
@@ -87,14 +81,11 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
             );
         }
         let resolved = metadata.resolve.as_ref().unwrap();
-        assert!(resolved.nodes.iter().any(|node| {
-            node.id == package("cpal").id && node.features.iter().any(|feature| *feature == backend)
-        }));
         assert!(
-            resolved
-                .nodes
-                .iter()
-                .any(|node| node.id == package(dependency).id)
+            resolved.nodes.iter().any(|node| {
+                node.id == package("cpal").id && node.features.iter().any(|feature| *feature == backend)
+            })
         );
+        assert!(resolved.nodes.iter().any(|node| node.id == package(dependency).id));
     }
 }

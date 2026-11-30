@@ -34,19 +34,13 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
         ProjectSettingsMetadata::provider::<acacia_app::TagSettings>(),
     ];
     #[cfg(feature = "editor-package-acacia-physics3d")]
-    categories.push(ProjectSettingsMetadata::provider::<
-        acacia_physics3d::PhysicsConfig3D,
-    >());
+    categories.push(ProjectSettingsMetadata::provider::<acacia_physics3d::PhysicsConfig3D>());
     #[cfg(feature = "editor-package-acacia-physics2d")]
-    categories.push(ProjectSettingsMetadata::provider::<
-        acacia_physics2d::PhysicsConfig2D,
-    >());
+    categories.push(ProjectSettingsMetadata::provider::<acacia_physics2d::PhysicsConfig2D>());
     #[cfg(feature = "editor-package-acacia-audio")]
     categories.push(ProjectSettingsMetadata::provider::<acacia_audio::AudioConfig>());
     #[cfg(feature = "editor-package-acacia-input")]
-    categories.push(ProjectSettingsMetadata::provider::<
-        acacia_input::InputSettings,
-    >());
+    categories.push(ProjectSettingsMetadata::provider::<acacia_input::InputSettings>());
     #[cfg(any(
         feature = "editor-package-acacia-navigation2d",
         feature = "editor-package-acacia-navigation3d"

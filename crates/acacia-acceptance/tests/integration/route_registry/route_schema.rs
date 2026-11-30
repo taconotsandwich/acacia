@@ -1,8 +1,7 @@
 use acacia_editor::{
     host::EditorHost,
     protocol::{
-        SessionReplayLog, SessionReplayOptions, record_session_line, replay_session_log,
-        snapshot::normalize_snapshot,
+        SessionReplayLog, SessionReplayOptions, record_session_line, replay_session_log, snapshot::normalize_snapshot,
     },
     session::EditorSession,
 };
@@ -65,13 +64,7 @@ fn route_schema_and_session_replay_ux_contract_snapshot() {
         .iter()
         .enumerate()
         .map(|(step, request)| {
-            let outcome = record_session_line(
-                &record_host,
-                &mut record_session,
-                request,
-                step as u64,
-                &mut log,
-            );
+            let outcome = record_session_line(&record_host, &mut record_session, request, step as u64, &mut log);
             serde_json::from_str::<Value>(&outcome.json).unwrap()
         })
         .collect::<Vec<_>>();
@@ -105,10 +98,7 @@ fn route_schema_and_session_replay_ux_contract_snapshot() {
     });
 
     let value = normalize_snapshot(snapshot, None);
-    insta::assert_json_snapshot!(
-        "route_schema_and_session_replay_ux_contract_snapshot",
-        value
-    );
+    insta::assert_json_snapshot!("route_schema_and_session_replay_ux_contract_snapshot", value);
 }
 
 fn route_schema_inventory(response: &Value) -> Vec<Value> {

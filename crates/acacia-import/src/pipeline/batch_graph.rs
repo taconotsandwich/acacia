@@ -63,11 +63,7 @@ pub(super) fn build_batch_plan(
     let mut edges = BTreeSet::new();
 
     for (consumer, candidate) in candidates.iter_mut().enumerate() {
-        let dependencies = candidate
-            .planned
-            .planning_action
-            .asset_dependencies()
-            .to_vec();
+        let dependencies = candidate.planned.planning_action.asset_dependencies().to_vec();
         for dependency in dependencies {
             let owner = resolve_dependency_owner(
                 dependency.asset_id(),
@@ -97,15 +93,9 @@ pub(super) fn build_batch_plan(
                 ));
             }
             edges.insert((producer, consumer));
-            candidate
-                .planned
-                .internal_dependencies
-                .push(dependency.asset_id());
+            candidate.planned.internal_dependencies.push(dependency.asset_id());
         }
-        candidate
-            .planned
-            .internal_dependencies
-            .sort_by_key(AssetId::uuid);
+        candidate.planned.internal_dependencies.sort_by_key(AssetId::uuid);
         candidate.planned.internal_dependencies.dedup();
     }
 
@@ -250,9 +240,7 @@ fn resolve_dependency_owner(
         return Err(planning_failure(
             project_root,
             target,
-            format!(
-                "asset dependency {dependency} requires importer-managed source `{source}` outside the batch"
-            ),
+            format!("asset dependency {dependency} requires importer-managed source `{source}` outside the batch"),
         ));
     }
     Ok(None)

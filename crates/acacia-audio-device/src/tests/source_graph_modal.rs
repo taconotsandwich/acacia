@@ -5,9 +5,7 @@ use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::Sourc
 use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
-use acacia_audio_source_graph::{
-    GraphPin, GraphSignal, GraphValue, SourceGraph, SourceGraphOptions,
-};
+use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraph, SourceGraphOptions};
 
 use acacia_audio_source_graph::modal::{Modal, ModalMaterial, ModalMode, ModalOptions, ModeState};
 use realfft::RealFftPlanner;
@@ -53,11 +51,7 @@ fn authored(modes: &[ModalMode]) -> ModalOptions {
 }
 
 fn one_mode(frequency: f32, decay: f32, gain: f32) -> ModalOptions {
-    authored(&[ModalMode {
-        frequency,
-        decay,
-        gain,
-    }])
+    authored(&[ModalMode { frequency, decay, gain }])
 }
 
 fn pin(node: u32, name: &str) -> GraphPin {
@@ -119,12 +113,8 @@ fn prepared(graph: &SourceGraphDefinition, tail_seconds: f32) -> SourceGraph {
 
 fn render_at(graph: &SourceGraphDefinition, frames: usize, playback_rate: f32) -> Vec<f32> {
     let graph = prepared(graph, 0.0);
-    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &graph,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut renderer =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     (0..frames)
         .map(|frame| renderer.sample(frame as u64, playback_rate).0[0])
         .collect()
@@ -199,10 +189,7 @@ fn measure(samples: &[f32], mode: &ModalMode, window: usize, range_db: f64) -> M
     let count = points.len() as f64;
     let mean_t = points.iter().map(|p| p.0).sum::<f64>() / count;
     let mean_db = points.iter().map(|p| p.1).sum::<f64>() / count;
-    let slope = points
-        .iter()
-        .map(|p| (p.0 - mean_t) * (p.1 - mean_db))
-        .sum::<f64>()
+    let slope = points.iter().map(|p| (p.0 - mean_t) * (p.1 - mean_db)).sum::<f64>()
         / points.iter().map(|p| (p.0 - mean_t).powi(2)).sum::<f64>();
     let half_window = window as f64 / 2.0 / RATE;
     let x = -slope * 10f64.ln() / 20.0 * half_window;
@@ -216,11 +203,7 @@ fn measure(samples: &[f32], mode: &ModalMode, window: usize, range_db: f64) -> M
 
 #[test]
 fn each_mode_rings_at_its_authored_frequency_gain_and_decay() {
-    let samples = render_at(
-        &struck_at_start(authored(&AUTHORED)),
-        3 * SAMPLE_RATE as usize,
-        1.0,
-    );
+    let samples = render_at(&struck_at_start(authored(&AUTHORED)), 3 * SAMPLE_RATE as usize, 1.0);
     assert_eq!(samples[0], 0.0, "a strike starts from zero");
     for mode in &AUTHORED {
         let measured = measure(&samples, mode, 8_192, 50.0);
@@ -250,15 +233,8 @@ fn every_material_rings_at_the_modes_it_promises() {
             modes: Vec::new(),
         };
         let total: f32 = material.preset().iter().map(|mode| mode.gain).sum();
-        assert!(
-            (total - 1.0).abs() < 1e-5,
-            "{material:?} gains sum to {total}"
-        );
-        let samples = render_at(
-            &struck_at_start(options.clone()),
-            4 * SAMPLE_RATE as usize,
-            1.0,
-        );
+        assert!((total - 1.0).abs() < 1e-5, "{material:?} gains sum to {total}");
+        let samples = render_at(&struck_at_start(options.clone()), 4 * SAMPLE_RATE as usize, 1.0);
         let peak_sample = samples.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
         assert!(peak_sample <= 1.0, "{material:?} peaks at {peak_sample}");
         for index in 0..options.count() {
@@ -276,22 +252,14 @@ fn every_material_rings_at_the_modes_it_promises() {
     }
 }
 
-fn engine() -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn engine() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         mix_layout: Some(SpeakerLayout::for_channels(1).unwrap()),
         buffer_size: 1024,
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(64);
-    (
-        AudioState::new(tx, &config),
-        MixerEngine::new_from_config(&config),
-        rx,
-    )
+    (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 
 fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>) {
@@ -339,21 +307,11 @@ fn a_retrigger_adds_to_what_still_rings_as_two_separate_strikes_would() {
     assert_eq!(second[boundary], 0.0, "the second strike starts from zero");
     for (index, sample) in both.iter().enumerate() {
         let sum = first[index] + second[index];
-        assert!(
-            (sample - sum).abs() < 2e-6,
-            "frame {index}: {sample} against {sum}"
-        );
+        assert!((sample - sum).abs() < 2e-6, "frame {index}: {sample} against {sum}");
     }
     let tail = |samples: &[f32]| rms(&samples[boundary..boundary + 2_400]);
-    eprintln!(
-        "after the retrigger: {:.4} against {:.4}",
-        tail(&both),
-        tail(&first)
-    );
-    assert!(
-        tail(&both) > tail(&first) * 1.2,
-        "the retrigger added nothing"
-    );
+    eprintln!("after the retrigger: {:.4} against {:.4}", tail(&both), tail(&first));
+    assert!(tail(&both) > tail(&first) * 1.2, "the retrigger added nothing");
 }
 
 fn rms(samples: &[f32]) -> f64 {
@@ -396,12 +354,8 @@ fn the_finished_pin_fires_once_when_the_bank_falls_silent_and_ends_the_graph() {
     let mut graph = struck_at_start(one_mode(440.0, decay, gain));
     graph.output("finished", pin(1, "finished"));
     let graph = prepared(&graph, 0.0);
-    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &graph,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut renderer =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     let ended = (0..24_000u64)
         .find(|frame| renderer.sample(*frame, 1.0).1)
         .expect("the graph did not finish");
@@ -410,10 +364,7 @@ fn the_finished_pin_fires_once_when_the_bank_falls_silent_and_ends_the_graph() {
     let rotations = (1..)
         .find(|n| f64::from(gain).powi(2) * radius.powi(2 * n) < 1e-12)
         .unwrap();
-    eprintln!(
-        "finished on frame {ended}, {} s after the strike",
-        ended as f64 / RATE
-    );
+    eprintln!("finished on frame {ended}, {} s after the strike", ended as f64 / RATE);
     assert_eq!(ended, u64::try_from(rotations - 1).unwrap());
 
     let memory = AudioMemory::default();
@@ -430,11 +381,7 @@ fn the_finished_pin_fires_once_when_the_bank_falls_silent_and_ends_the_graph() {
     };
     assert_eq!(ring(&mut bank, &[0, 1_000, 2_000]), 1);
     assert!(!bank.ringing());
-    assert!(
-        bank.states()
-            .iter()
-            .all(|state| *state == ModeState::default())
-    );
+    assert!(bank.states().iter().all(|state| *state == ModeState::default()));
     assert_eq!(bank.sample(1.0), (0.0, false));
     assert_eq!(ring(&mut bank, &[5]), 1, "the next ring fires again");
 }
@@ -453,30 +400,20 @@ fn strikes_are_ignored_while_draining_and_the_ring_carries_on() {
         .connect(pin(2, "out"), pin(1, "strike"))
         .output("audio", pin(1, "audio"));
     let graph = prepared(&graph, 0.5);
-    let mut renderer = acacia_audio_mixer::graph_runtime::instantiate_source_graph(
-        &graph,
-        None,
-        &AudioMemory::default(),
-    )
-    .unwrap();
+    let mut renderer =
+        acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
     for frame in 0..4_800 {
         renderer.sample(frame, 1.0);
     }
     renderer.begin_tail();
-    let tail: Vec<f32> = (4_800..14_400)
-        .map(|frame| renderer.sample(frame, 1.0).0[0])
-        .collect();
+    let tail: Vec<f32> = (4_800..14_400).map(|frame| renderer.sample(frame, 1.0).0[0]).collect();
     let levels: Vec<f64> = tail
         .as_chunks::<960>()
         .0
         .iter()
         .map(|chunk| rms(chunk.as_slice()))
         .collect();
-    assert!(
-        levels[0] > 0.01,
-        "the ring stopped at the tail: {}",
-        levels[0]
-    );
+    assert!(levels[0] > 0.01, "the ring stopped at the tail: {}", levels[0]);
     assert!(
         levels.windows(2).all(|pair| pair[1] < pair[0]),
         "a strike landed in the tail: {levels:?}"

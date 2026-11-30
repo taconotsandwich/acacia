@@ -16,11 +16,7 @@ fn play_apps_of_a_ui_project_register_ui_canvas_descriptor() {
         registry.get_by_name("UICanvas").is_some(),
         "play simulation must preserve UICanvas when canonicalizing authoring worlds"
     );
-    assert!(
-        app.world
-            .get_resource::<acacia_ui_mount::UiDocumentAssets>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<acacia_ui_mount::UiDocumentAssets>().is_some());
 }
 
 #[test]
@@ -34,9 +30,7 @@ fn enter_without_persistence_package_does_not_install_persistence() {
 
     let world = backend.play_session().unwrap().world();
     assert!(
-        world
-            .get_resource::<acacia_storage::PersistenceManager>()
-            .is_none(),
+        world.get_resource::<acacia_storage::PersistenceManager>().is_none(),
         "play mode must not install persistence unless the project enables the persistence package"
     );
 }
@@ -75,9 +69,7 @@ enabled = ["acacia-rendering2d", "acacia-physics2d"]
         "2D editor play must not install tilemap components without the tilemap package"
     );
     assert!(
-        app.world
-            .get_resource::<acacia_render2d::SortLayers>()
-            .is_some(),
+        app.world.get_resource::<acacia_render2d::SortLayers>().is_some(),
         "2D editor play must install sprite runtime resources"
     );
 }
@@ -95,12 +87,8 @@ enabled = ["acacia-tilemap"]
     .unwrap();
 
     let mut app = RuntimePlayBackend::build_scripting_app();
-    RuntimePlayBackend::apply_project_engine_packages(
-        &mut app,
-        dir.path(),
-        &["acacia-tilemap", "acacia-rendering2d"],
-    )
-    .unwrap();
+    RuntimePlayBackend::apply_project_engine_packages(&mut app, dir.path(), &["acacia-tilemap", "acacia-rendering2d"])
+        .unwrap();
 
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(registry.get_by_name("SpriteRenderer").is_some());
@@ -136,39 +124,26 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
 
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::D2);
     app.world.assign_id(entity);
-    app.world
-        .add_component(entity, acacia_audio::AudioSource2D::default());
+    app.world.add_component(entity, acacia_audio::AudioSource2D::default());
     app.world.add_component(
         entity,
-        acacia_animation2d::Animator2D::new(acacia_loader::Handle::<
-            acacia_animation2d::SpriteAnimationClip,
-        >::new(AssetId::new())),
+        acacia_animation2d::Animator2D::new(acacia_loader::Handle::<acacia_animation2d::SpriteAnimationClip>::new(
+            AssetId::new(),
+        )),
     );
 
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
-            &app.world,
-            entity,
-            TRANSFORM_2D_KIND
-        ),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&app.world, entity, TRANSFORM_2D_KIND),
         Some(true),
         "scripted editor play must expose Transform2D to managed component wrappers"
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
-            &app.world,
-            entity,
-            ANIMATOR_2D_KIND
-        ),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&app.world, entity, ANIMATOR_2D_KIND),
         Some(true),
         "scripted editor play must expose Animator2D to managed component wrappers"
     );
     assert_eq!(
-        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
-            &app.world,
-            entity,
-            AUDIO_SOURCE_2D_KIND
-        ),
+        acacia_scripting_ffi::ffi::component_probe::managed_component_exists(&app.world, entity, AUDIO_SOURCE_2D_KIND),
         Some(true),
         "scripted editor play must expose AudioSource2D to managed component wrappers"
     );
@@ -181,12 +156,8 @@ fn play_apps_register_render3d_descriptors() {
     write_test_manifest(project.path(), &["acacia-rendering3d"], "");
 
     let mut app = RuntimePlayBackend::build_app();
-    RuntimePlayBackend::apply_project_engine_packages(
-        &mut app,
-        project.path(),
-        &["acacia-rendering3d", "acacia-post"],
-    )
-    .unwrap();
+    RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path(), &["acacia-rendering3d", "acacia-post"])
+        .unwrap();
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(
         registry.get_by_name("Camera3D").is_some(),
@@ -204,10 +175,7 @@ fn play_apps_register_render3d_descriptors() {
         &["acacia-rendering3d", "acacia-post"],
     )
     .unwrap();
-    let registry = scripting_app
-        .world
-        .get_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let registry = scripting_app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(
         registry.get_by_name("Camera3D").is_some(),
         "scripted 3D package play must preserve Camera3D when canonicalizing worlds"

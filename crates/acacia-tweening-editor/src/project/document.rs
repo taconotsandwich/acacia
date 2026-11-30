@@ -26,11 +26,8 @@ impl TweenDocument {
                 nodes.push(item);
             }
         }
-        TweenClip::deserialize(
-            &serde_json::to_vec(&serde_json::json!({"version":1,"nodes":nodes}))
-                .map_err(invalid)?,
-        )
-        .map_err(invalid)
+        TweenClip::deserialize(&serde_json::to_vec(&serde_json::json!({"version":1,"nodes":nodes})).map_err(invalid)?)
+            .map_err(invalid)
     }
 
     pub fn read(bytes: &[u8]) -> Result<Self, EditorProjectError> {
@@ -49,15 +46,11 @@ impl TweenDocument {
     }
 
     fn nodes_mut(&mut self) -> &mut Vec<Value> {
-        self.root["nodes"]
-            .as_array_mut()
-            .expect("validated node list")
+        self.root["nodes"].as_array_mut().expect("validated node list")
     }
 
     fn node(&self, node: usize) -> Result<&Value, EditorProjectError> {
-        self.nodes()
-            .get(node)
-            .ok_or_else(|| invalid("clip no longer exists"))
+        self.nodes().get(node).ok_or_else(|| invalid("clip no longer exists"))
     }
 
     fn sequence(&self, node: usize) -> Result<(), EditorProjectError> {
@@ -68,12 +61,7 @@ impl TweenDocument {
         }
     }
 
-    pub fn insert(
-        &mut self,
-        parent: usize,
-        at: f64,
-        clip: &TweenClip,
-    ) -> Result<usize, EditorProjectError> {
+    pub fn insert(&mut self, parent: usize, at: f64, clip: &TweenClip) -> Result<usize, EditorProjectError> {
         self.sequence(parent)?;
         require_time(at)?;
         let inserted = Self::read(&clip.serialize().map_err(invalid)?)?;
@@ -122,12 +110,7 @@ impl TweenDocument {
         Ok(())
     }
 
-    pub fn move_to(
-        &mut self,
-        node: usize,
-        parent: usize,
-        at: f64,
-    ) -> Result<(), EditorProjectError> {
+    pub fn move_to(&mut self, node: usize, parent: usize, at: f64) -> Result<(), EditorProjectError> {
         self.node(node)?;
         self.sequence(parent)?;
         require_time(at)?;
@@ -177,17 +160,10 @@ impl TweenDocument {
 
     /// Field paths are private inspector keys, relative to a single node. Tree
     /// identity and placement changes use the structural commands above.
-    pub fn set_field(
-        &mut self,
-        node: usize,
-        path: &str,
-        value: Value,
-    ) -> Result<(), EditorProjectError> {
+    pub fn set_field(&mut self, node: usize, path: &str, value: Value) -> Result<(), EditorProjectError> {
         self.node(node)?;
         if matches!(path, "/parent" | "/at" | "/kind") || !path.starts_with('/') {
-            return Err(invalid(
-                "use a structural command to change clip placement or kind",
-            ));
+            return Err(invalid("use a structural command to change clip placement or kind"));
         }
         let item = &mut self.nodes_mut()[node];
         match path {
@@ -197,18 +173,12 @@ impl TweenDocument {
                     return Err(invalid("only a value clip has a start value or effect"));
                 }
                 if value.is_null() {
-                    item.as_object_mut()
-                        .expect("node object")
-                        .remove(&path[1..]);
+                    item.as_object_mut().expect("node object").remove(&path[1..]);
                 } else {
                     item[&path[1..]] = value;
                 }
             }
-            _ => {
-                *item
-                    .pointer_mut(path)
-                    .ok_or_else(|| invalid("unknown tween field"))? = value
-            }
+            _ => *item.pointer_mut(path).ok_or_else(|| invalid("unknown tween field"))? = value,
         }
         Ok(())
     }

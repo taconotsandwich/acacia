@@ -190,20 +190,13 @@ fn update_source(
         }
         Err(AudioError::CommandQueueFull | AudioError::NoVoiceSlot) => {}
         Err(error) => {
-            eprintln!(
-                "warning: audio source {:?} could not start: {error}",
-                key.entity
-            );
+            eprintln!("warning: audio source {:?} could not start: {error}", key.entity);
             starts.finished.insert(key);
         }
     }
 }
 
-fn stop_previous_voices(
-    state: &mut AudioState,
-    key: AudioSourceKey,
-    source: &mut AudioSourceSettings,
-) -> bool {
+fn stop_previous_voices(state: &mut AudioState, key: AudioSourceKey, source: &mut AudioSourceSettings) -> bool {
     let finished = state.stop_source_voices(key);
     source.instances.retain(|voice| {
         state

@@ -6,18 +6,14 @@ fn monitor_preparation_rolls_back_owner_positions_and_ring_on_budget_refusal() {
     let memory = AudioMemory::default();
     let owner = acacia_audio_core::memory::arc_storage_bytes::<MonitorData>() as u64;
     for limit in [0, owner, owner + size_of::<(f64, u32)>() as u64] {
-        memory
-            .set_limit(Some(AudioMemoryCategory::Dsp), limit)
-            .unwrap();
+        memory.set_limit(Some(AudioMemoryCategory::Dsp), limit).unwrap();
         assert!(matches!(
             VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory),
             Err(AudioError::MemoryBudget { .. })
         ));
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let monitor = VoiceMonitor::new(&[0.0], 48_000, 0.0, 0.0, &memory).unwrap();
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained > owner);

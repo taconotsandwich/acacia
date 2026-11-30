@@ -117,11 +117,7 @@ impl ConformanceFixture {
     }
 
     /// Pair media the reference decoder refuses with the request that probes it.
-    pub fn rejecting(
-        name: impl Into<String>,
-        source: Arc<dyn VideoSource>,
-        request: DecodeRequest,
-    ) -> Self {
+    pub fn rejecting(name: impl Into<String>, source: Arc<dyn VideoSource>, request: DecodeRequest) -> Self {
         Self {
             name: name.into(),
             source,
@@ -235,9 +231,7 @@ impl ConformanceVerdict {
     /// The largest per-sample difference this row observed, when it measured one.
     pub fn measured_max_delta(&self) -> Option<u8> {
         match self {
-            Self::Passed {
-                measured_max_delta, ..
-            } => Some(*measured_max_delta),
+            Self::Passed { measured_max_delta, .. } => Some(*measured_max_delta),
             _ => None,
         }
     }
@@ -280,28 +274,19 @@ impl fmt::Display for ConformanceVerdict {
                 fixture,
                 backend,
                 reason,
-            } => write!(
-                formatter,
-                "fixture {fixture}, backend {backend}: declined: {reason}"
-            ),
+            } => write!(formatter, "fixture {fixture}, backend {backend}: declined: {reason}"),
             Self::Absent {
                 fixture,
                 backend,
                 reason,
-            } => write!(
-                formatter,
-                "fixture {fixture}, backend {backend}: absent: {reason}"
-            ),
+            } => write!(formatter, "fixture {fixture}, backend {backend}: absent: {reason}"),
             Self::Failed {
                 fixture,
                 backend,
                 reason,
             } => match backend {
                 Some(backend) => {
-                    write!(
-                        formatter,
-                        "fixture {fixture}, backend {backend}: failed: {reason}"
-                    )
+                    write!(formatter, "fixture {fixture}, backend {backend}: failed: {reason}")
                 }
                 None => write!(formatter, "fixture {fixture}: failed: {reason}"),
             },

@@ -45,8 +45,7 @@ impl Target {
     }
 
     pub fn center(&self, gpu: &GpuDevice) -> [u8; 4] {
-        let pixels =
-            pollster::block_on(acacia_gpu::read_texture_rgba8(gpu, &self.color, SIZE, SIZE));
+        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(gpu, &self.color, SIZE, SIZE));
         let offset = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
         pixels[offset..offset + 4].try_into().unwrap()
     }
@@ -80,11 +79,9 @@ impl Fixture {
                 store: api::StoreOp::Store,
             },
         })];
-        let mut encoder = self
-            .gpu
-            .create_command_encoder(&api::CommandEncoderDescriptor {
-                label: Some("compact_geometry_draw"),
-            });
+        let mut encoder = self.gpu.create_command_encoder(&api::CommandEncoderDescriptor {
+            label: Some("compact_geometry_draw"),
+        });
         {
             let mut pass = encoder.begin_render_pass(&api::RenderPassDescriptor {
                 color_attachments: &attachments,
@@ -149,14 +146,10 @@ impl Fixture {
             target,
             &pipeline,
             [
-                self.groups
-                    .get_group(self.init.camera_ub.bind_group)
-                    .unwrap(),
+                self.groups.get_group(self.init.camera_ub.bind_group).unwrap(),
                 lighting,
                 self.groups.get_group(model).unwrap(),
-                self.groups
-                    .get_group(self.init.default_lit_material_bg)
-                    .unwrap(),
+                self.groups.get_group(self.init.default_lit_material_bg).unwrap(),
             ],
             index..index + 1,
         )
@@ -184,12 +177,7 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
     gpu_instances
         .upload(&fixture.gpu, &mut fixture.buffers, &mut uploads, &cpu)
         .unwrap();
-    let model = fixture.model_group(
-        &mut models,
-        &mut uploads,
-        gpu_instances.buffer,
-        Mat4::IDENTITY,
-    );
+    let model = fixture.model_group(&mut models, &mut uploads, gpu_instances.buffer, Mat4::IDENTITY);
     models
         .rebind_instances(
             &fixture.gpu,
@@ -217,12 +205,7 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
         )
         .unwrap();
     assert_eq!(
-        fixture.model_group(
-            &mut models,
-            &mut uploads,
-            gpu_instances.buffer,
-            Mat4::IDENTITY
-        ),
+        fixture.model_group(&mut models, &mut uploads, gpu_instances.buffer, Mat4::IDENTITY),
         model
     );
     uploads.submit(&fixture.gpu).unwrap();

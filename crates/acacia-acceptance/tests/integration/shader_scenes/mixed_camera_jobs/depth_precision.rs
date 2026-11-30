@@ -5,13 +5,7 @@ use acacia_material::PbrMaterial;
 /// The grey box of [`world_space_app`], lit by a point light 4 units in front
 /// of its middle and drawn through `path` at `samples` samples per pixel by
 /// its camera moved to `camera_y`. Returns the pixel at `x` on `row`.
-fn point_lit_box(
-    gpu: &GpuDevice,
-    path: i64,
-    samples: u32,
-    camera_y: f32,
-    (x, row): (u32, u32),
-) -> [u8; 4] {
+fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, row): (u32, u32)) -> [u8; 4] {
     let material = PbrMaterial {
         base_color: [0.4, 0.4, 0.4, 1.0],
         metallic: 0.0,
@@ -19,11 +13,7 @@ fn point_lit_box(
         ..Default::default()
     };
     let (mut app, target, camera, _) = world_space_app(gpu, samples, material, NO_EXTRA);
-    app.world
-        .get_component_mut::<Camera3D>(camera)
-        .unwrap()
-        .exposure
-        .ev100 = 0.0;
+    app.world.get_component_mut::<Camera3D>(camera).unwrap().exposure.ev100 = 0.0;
     app.world
         .get_component_mut::<GlobalTransform3D>(camera)
         .unwrap()
@@ -74,10 +64,7 @@ fn check_deferred_matches_forward(gpu: &GpuDevice, camera_y: f32, at: (u32, u32)
             "want a lit grey box in the reference image at {at:?}, got {forward:?}"
         );
         assert!(
-            deferred
-                .iter()
-                .zip(forward)
-                .all(|(got, want)| got.abs_diff(want) <= 3),
+            deferred.iter().zip(forward).all(|(got, want)| got.abs_diff(want) <= 3),
             "{samples} samples at {at:?}: got {deferred:?}, want the nearby point light in the forward image {forward:?}"
         );
     }

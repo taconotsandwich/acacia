@@ -161,19 +161,9 @@ fn feature_ids_are_stable_and_distinct() {
         Some(shadow_view_proj),
     )
     .expect("shadow matrix should produce a cascade frustum");
-    assert_eq!(
-        shadow_frustum.planes,
-        Frustum::from_view_proj(shadow_view_proj).planes
-    );
+    assert_eq!(shadow_frustum.planes, Frustum::from_view_proj(shadow_view_proj).planes);
     assert!(frustum_for_pass(&world, TerrainPassKind::GBuffer, None).is_none());
-    assert!(
-        frustum_for_pass(
-            &world,
-            TerrainPassKind::Debug(TextureFormat::Rgba8UnormSrgb),
-            None
-        )
-        .is_none()
-    );
+    assert!(frustum_for_pass(&world, TerrainPassKind::Debug(TextureFormat::Rgba8UnormSrgb), None).is_none());
 }
 
 #[test]
@@ -315,12 +305,7 @@ fn terrain_shadow_array_contribution_keeps_the_shared_producer_live() {
         );
     });
     graph.add_pass("mesh_cascades", |builder| {
-        builder.write_depth_array(
-            "shadow_cascades",
-            TextureFormat::Depth32Float,
-            resolution,
-            2,
-        );
+        builder.write_depth_array("shadow_cascades", TextureFormat::Depth32Float, resolution, 2);
     });
     TerrainShadowFeature.build(&mut graph, &world);
     graph.add_pass("lighting", |builder| {
@@ -330,9 +315,7 @@ fn terrain_shadow_array_contribution_keeps_the_shared_producer_live() {
     });
     graph.set_output("color");
 
-    let compiled = graph
-        .compile()
-        .expect("both shared shadow resources stay live");
+    let compiled = graph.compile().expect("both shared shadow resources stay live");
     assert_eq!(
         acacia_render::debug::compiled_pass_names(&graph, &compiled),
         [
@@ -348,8 +331,8 @@ fn terrain_shadow_array_contribution_keeps_the_shared_producer_live() {
 #[test]
 fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
     use acacia_light3d::shadow::{
-        LocalShadowData, LocalShadowKind, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS,
-        POINT_SHADOW_FACE_COUNT, compute_point_cube_face_view_proj, compute_spot_light_view_proj,
+        LocalShadowData, LocalShadowKind, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
+        compute_point_cube_face_view_proj, compute_spot_light_view_proj,
     };
     use acacia_light3d::{ShadowConfig, ShadowState};
 
@@ -416,17 +399,13 @@ fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
     });
     graph.set_output("color");
 
-    let compiled = graph
-        .compile()
-        .expect("shared local map producers stay live");
+    let compiled = graph.compile().expect("shared local map producers stay live");
     let actual: Vec<String> = acacia_render::debug::compiled_pass_names(&graph, &compiled)
         .into_iter()
         .map(str::to_owned)
         .collect();
     let mut expected = vec!["mesh_point".to_owned(), "mesh_spot".to_owned()];
-    expected.extend(
-        (0..POINT_SHADOW_FACE_COUNT).map(|face| format!("terrain_shadow_point_1_face_{face}")),
-    );
+    expected.extend((0..POINT_SHADOW_FACE_COUNT).map(|face| format!("terrain_shadow_point_1_face_{face}")));
     expected.push("terrain_shadow_spot_2".to_owned());
     expected.push("lighting".to_owned());
     let mut inventory = actual.clone();
@@ -438,10 +417,7 @@ fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
     let mut previous = index("mesh_point");
     for face in 0..POINT_SHADOW_FACE_COUNT {
         let current = index(&format!("terrain_shadow_point_1_face_{face}"));
-        assert!(
-            previous < current,
-            "point contributors must retain their producer"
-        );
+        assert!(previous < current, "point contributors must retain their producer");
         previous = current;
     }
     assert!(previous < lighting);
@@ -452,11 +428,7 @@ fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
         output.import_texture("shadow_point_cubes", acacia_gpu::TextureHandle::PLACEHOLDER);
         output.import_texture("shadow_spot_array", acacia_gpu::TextureHandle::PLACEHOLDER);
         TerrainShadowFeature.build(&mut output, &world);
-        assert_eq!(
-            output.pass_count(),
-            0,
-            "local maps must not be rebuilt by outputs"
-        );
+        assert_eq!(output.pass_count(), 0, "local maps must not be rebuilt by outputs");
     }
 }
 
@@ -467,22 +439,15 @@ fn terrain_ring_visibility_uses_world_offsets_once_for_translated_outputs() {
         let mut terrain = synthetic_terrain();
         terrain.world_origin_xz = Vec2::new(centre - 256.0, -256.0);
         let data = terrain.terrain_data.get().unwrap();
-        let state = compute_clipmap_state(
-            terrain.world_origin_xz + Vec2::splat(256.0),
-            1,
-            base_resolution,
-            8.0,
-        );
+        let state = compute_clipmap_state(terrain.world_origin_xz + Vec2::splat(256.0), 1, base_resolution, 8.0);
         let ring = &state.rings[0];
         assert_eq!(ring.world_offset.x + 256.0, centre);
         assert_eq!(ring.world_offset.y + 256.0, 0.0);
         let eye = glam::Vec3::new(centre, 400.0, 0.0);
         let target = glam::Vec3::new(centre, 0.0, 0.0);
-        let projection =
-            glam::camera::rh::proj::directx::orthographic(-80.0, 80.0, -80.0, 80.0, 0.1, 1000.0);
-        let frustum = Frustum::from_view_proj(
-            projection * glam::camera::rh::view::look_at_mat4(eye, target, glam::Vec3::Z),
-        );
+        let projection = glam::camera::rh::proj::directx::orthographic(-80.0, 80.0, -80.0, 80.0, 0.1, 1000.0);
+        let frustum =
+            Frustum::from_view_proj(projection * glam::camera::rh::view::look_at_mat4(eye, target, glam::Vec3::Z));
         assert!(
             draw::ring_in_frustum(&frustum, data.height_range, ring, base_resolution),
             "the real ring below this output must remain visible at centre={centre}"

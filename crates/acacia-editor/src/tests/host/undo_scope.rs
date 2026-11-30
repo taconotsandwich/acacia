@@ -16,10 +16,7 @@ fn begin(host: &mut EditorFixture, label: &str) -> u64 {
         EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.BeginOperationScope")
             .with_argument("label", label.into()),
     );
-    assert!(
-        response.is_success(),
-        "begin '{label}' failed: {response:?}"
-    );
+    assert!(response.is_success(), "begin '{label}' failed: {response:?}");
     response
         .value
         .and_then(|value| value.as_u64())
@@ -37,25 +34,16 @@ fn write_bytes(host: &mut EditorFixture, path: &str, bytes: &[u8], undo_label: &
     let response = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.WriteBytes")
             .with_argument("path", path.into())
-            .with_argument(
-                "bytes",
-                base64::engine::general_purpose::STANDARD
-                    .encode(bytes)
-                    .into(),
-            )
+            .with_argument("bytes", base64::engine::general_purpose::STANDARD.encode(bytes).into())
             .with_argument("undoLabel", undo_label.into()),
     );
     assert!(response.is_success(), "write {path} failed: {response:?}");
 }
 
 fn next_undo_label(host: &mut EditorFixture) -> Option<String> {
-    let response = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Undo.EditorUndo.NextUndoLabel",
-    ));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"));
     assert!(response.is_success(), "label query failed: {response:?}");
-    response
-        .value
-        .and_then(|value| value.as_str().map(str::to_string))
+    response.value.and_then(|value| value.as_str().map(str::to_string))
 }
 
 fn query_bool(host: &mut EditorFixture, api: &str) -> bool {
@@ -65,11 +53,7 @@ fn query_bool(host: &mut EditorFixture, api: &str) -> bool {
 }
 
 fn has_node(host: &EditorFixture, id: &str) -> bool {
-    host.session
-        .snapshot()
-        .nodes
-        .iter()
-        .any(|node| node.id == id)
+    host.session.snapshot().nodes.iter().any(|node| node.id == id)
 }
 
 fn error_message(response: &EditorHostResponse) -> String {
@@ -82,20 +66,10 @@ fn edits_inside_a_scope_undo_and_redo_as_one_step() {
     let (_temp, project_dir, mut host) = open_project();
     let cells = project_dir.join("assets/levels/cells.txt");
     let extra = project_dir.join("assets/levels/extra.txt");
-    write_bytes(
-        &mut host,
-        "assets/levels/cells.txt",
-        b"first",
-        "Paint tiles",
-    );
+    write_bytes(&mut host, "assets/levels/cells.txt", b"first", "Paint tiles");
 
     let scope = begin(&mut host, "Add tile map");
-    write_bytes(
-        &mut host,
-        "assets/levels/cells.txt",
-        b"second",
-        "Erase tiles",
-    );
+    write_bytes(&mut host, "assets/levels/cells.txt", b"second", "Erase tiles");
     write_bytes(&mut host, "assets/levels/extra.txt", b"extra", "Add tiles");
     let node = create_top_level_node(&mut host, "general");
     let ended = end(&mut host, scope);
@@ -189,31 +163,16 @@ fn undo_and_redo_are_refused_while_a_scope_is_open() {
     assert!(host.dispatch(EditorHostRequest::new(UNDO)).is_success());
 
     let scope = begin(&mut host, "Open");
-    assert!(!query_bool(
-        &mut host,
-        "Acacia.Editor.Undo.EditorUndo.CanUndo"
-    ));
-    assert!(!query_bool(
-        &mut host,
-        "Acacia.Editor.Undo.EditorUndo.CanRedo"
-    ));
+    assert!(!query_bool(&mut host, "Acacia.Editor.Undo.EditorUndo.CanUndo"));
+    assert!(!query_bool(&mut host, "Acacia.Editor.Undo.EditorUndo.CanRedo"));
     let undo = error_message(&host.dispatch(EditorHostRequest::new(UNDO)));
-    assert!(
-        undo.contains("refused") && undo.contains("'Open'"),
-        "{undo}"
-    );
+    assert!(undo.contains("refused") && undo.contains("'Open'"), "{undo}");
     let redo = error_message(&host.dispatch(EditorHostRequest::new(REDO)));
-    assert!(
-        redo.contains("refused") && redo.contains("'Open'"),
-        "{redo}"
-    );
+    assert!(redo.contains("refused") && redo.contains("'Open'"), "{redo}");
     assert_eq!(std::fs::read(&cells).unwrap(), b"first");
 
     assert!(end(&mut host, scope).is_success());
-    assert!(query_bool(
-        &mut host,
-        "Acacia.Editor.Undo.EditorUndo.CanRedo"
-    ));
+    assert!(query_bool(&mut host, "Acacia.Editor.Undo.EditorUndo.CanRedo"));
     assert!(host.dispatch(EditorHostRequest::new(REDO)).is_success());
     assert_eq!(std::fs::read(&cells).unwrap(), b"second");
 }

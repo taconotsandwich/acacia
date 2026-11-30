@@ -45,10 +45,7 @@ fn a_submitted_command_leaves_its_caller_free_while_the_session_thread_is_busy()
     busy.recv_timeout(HANDOFF_TIMEOUT).unwrap();
 
     handle.submit(|_| changed_nothing());
-    assert!(
-        handle.take_submitted().is_empty(),
-        "the command waits for its turn"
-    );
+    assert!(handle.take_submitted().is_empty(), "the command waits for its turn");
     assert!(handle.submitting());
 
     release.send(()).unwrap();

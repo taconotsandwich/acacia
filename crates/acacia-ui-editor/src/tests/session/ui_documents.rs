@@ -33,17 +33,9 @@ fn ui_creation_selection_and_drag_identity_are_session_owned() {
     let (result, inserted) = session.insert_ui_document_template(&asset, "", "panel");
     assert!(result.is_success(), "{result:?}");
     let inserted = inserted.unwrap();
+    assert_eq!(session.presentation().structure_selection.element_id, inserted);
     assert_eq!(
-        session.presentation().structure_selection.element_id,
-        inserted
-    );
-    assert_eq!(
-        session
-            .presentation()
-            .inspector
-            .asset_detail
-            .selection
-            .element_id,
+        session.presentation().inspector.asset_detail.selection.element_id,
         inserted
     );
     let before_duplicate = std::fs::read(root.join(&path)).unwrap();
@@ -52,10 +44,7 @@ fn ui_creation_selection_and_drag_identity_are_session_owned() {
     assert!(result.is_success(), "{result:?}");
     let duplicate = duplicate.unwrap();
     assert_ne!(inserted, duplicate);
-    assert_eq!(
-        session.presentation().structure_selection.element_id,
-        duplicate
-    );
+    assert_eq!(session.presentation().structure_selection.element_id, duplicate);
     let after_duplicate = std::fs::read(root.join(&path)).unwrap();
     assert!(
         !session
@@ -69,54 +58,32 @@ fn ui_creation_selection_and_drag_identity_are_session_owned() {
     assert_eq!(std::fs::read(root.join(&path)).unwrap(), after_duplicate);
     assert!(session.begin_asset_structure_drag(&duplicate));
     let panel = AssetStructurePanel::from_snapshot(&session.snapshot());
-    let target = panel
-        .rows
-        .iter()
-        .position(|row| row.id == inserted)
-        .unwrap() as i32;
+    let target = panel.rows.iter().position(|row| row.id == inserted).unwrap() as i32;
     let moved = session.finish_asset_structure_drag(target, DropPosition::Inside);
     assert!(moved.is_success(), "{moved:?}");
     let panel = AssetStructurePanel::from_snapshot(&session.snapshot());
-    let parent_depth = panel
-        .rows
-        .iter()
-        .find(|row| row.id == inserted)
-        .unwrap()
-        .depth;
+    let parent_depth = panel.rows.iter().find(|row| row.id == inserted).unwrap().depth;
     assert_eq!(
-        panel
-            .rows
-            .iter()
-            .find(|row| row.id == duplicate)
-            .unwrap()
-            .depth,
+        panel.rows.iter().find(|row| row.id == duplicate).unwrap().depth,
         parent_depth + 1
     );
     session.undo();
     assert_eq!(std::fs::read(root.join(&path)).unwrap(), after_duplicate);
 
-    session
-        .presentation_mut()
-        .select_asset_element(&asset, &inserted);
+    session.presentation_mut().select_asset_element(&asset, &inserted);
     session.begin_asset_element_rename();
-    session
-        .presentation_mut()
-        .select_asset_element(&asset, &duplicate);
+    session.presentation_mut().select_asset_element(&asset, &duplicate);
     assert!(
         session
             .finish_asset_element_rename(&asset, &inserted, "captured-target")
             .is_success()
     );
-    session
-        .presentation_mut()
-        .select_asset_element(&asset, &inserted);
+    session.presentation_mut().select_asset_element(&asset, &inserted);
     assert_eq!(
         AssetStructurePanel::from_snapshot(&session.snapshot()).selected_html_id,
         "captured-target"
     );
-    session
-        .presentation_mut()
-        .select_asset_element(&asset, &duplicate);
+    session.presentation_mut().select_asset_element(&asset, &duplicate);
     assert_ne!(
         AssetStructurePanel::from_snapshot(&session.snapshot()).selected_html_id,
         "captured-target"

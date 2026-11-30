@@ -1,7 +1,6 @@
 use super::*;
 use acacia_asset::{
-    ImportPrimaryInput, ImportRole, ImporterActionIdentity, ImporterImplementation,
-    ImporterSettings, hash_bytes,
+    ImportPrimaryInput, ImportRole, ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_bytes,
 };
 
 #[test]
@@ -9,29 +8,13 @@ fn process_failures_retain_kind_cleanup_and_output_across_the_wire() {
     for (process_kind, import_kind) in [
         (ProcessRunErrorKind::Canceled, ImportFailureKind::Canceled),
         (ProcessRunErrorKind::Deadline, ImportFailureKind::TimedOut),
-        (
-            ProcessRunErrorKind::Spawn,
-            ImportFailureKind::ImporterUnavailable,
-        ),
-        (
-            ProcessRunErrorKind::Capture,
-            ImportFailureKind::ImporterUnavailable,
-        ),
-        (
-            ProcessRunErrorKind::Wait,
-            ImportFailureKind::ImporterUnavailable,
-        ),
-        (
-            ProcessRunErrorKind::Descendants,
-            ImportFailureKind::ImporterUnavailable,
-        ),
+        (ProcessRunErrorKind::Spawn, ImportFailureKind::ImporterUnavailable),
+        (ProcessRunErrorKind::Capture, ImportFailureKind::ImporterUnavailable),
+        (ProcessRunErrorKind::Wait, ImportFailureKind::ImporterUnavailable),
+        (ProcessRunErrorKind::Descendants, ImportFailureKind::ImporterUnavailable),
     ] {
-        let mut process = acacia_process_supervisor::check_cancellation(
-            "importer compiler stopped",
-            None,
-            &|| true,
-        )
-        .unwrap_err();
+        let mut process =
+            acacia_process_supervisor::check_cancellation("importer compiler stopped", None, &|| true).unwrap_err();
         process.kind = process_kind;
         process.cleanup_complete = false;
         process.stdout = b"compiler progress".to_vec();
@@ -168,12 +151,7 @@ fn wire_contract_rejects_empty_and_noncanonical_context_fields() {
 fn action_context_requires_the_exact_failure_target() {
     let action_target = ImportTarget::default();
     let source_key = AssetKey::project("assets/model.glb").unwrap();
-    let primary = ImportPrimaryInput::new(
-        source_key.deterministic_id(),
-        source_key,
-        hash_bytes(b"model"),
-    )
-    .unwrap();
+    let primary = ImportPrimaryInput::new(source_key.deterministic_id(), source_key, hash_bytes(b"model")).unwrap();
     let importer = ImporterActionIdentity::new(
         "gltf",
         "gltf-v1",

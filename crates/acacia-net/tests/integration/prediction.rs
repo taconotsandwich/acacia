@@ -16,8 +16,8 @@ use acacia_app::App;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::prediction::{
-    InputBuffer, InputEnvelope, Predicted, PredictedState, PredictionConfig, PredictionPlugin,
-    PredictionStats, ServerSnapshot,
+    InputBuffer, InputEnvelope, Predicted, PredictedState, PredictionConfig, PredictionPlugin, PredictionStats,
+    ServerSnapshot,
 };
 use acacia_net::{ChannelKind, NetInbox, NetMessage, NetPlugin, NetworkSession};
 use serde::{Deserialize, Serialize};
@@ -65,16 +65,8 @@ fn prediction_plugin_installs_resources_and_runs() {
     app.add_plugin(pred);
 
     // Sanity: all prediction resources installed.
-    assert!(
-        app.world
-            .get_resource::<PredictedState<PlayerState>>()
-            .is_some()
-    );
-    assert!(
-        app.world
-            .get_resource::<InputBuffer<PlayerInput>>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<PredictedState<PlayerState>>().is_some());
+    assert!(app.world.get_resource::<InputBuffer<PlayerInput>>().is_some());
     assert!(app.world.get_resource::<PredictionConfig>().is_some());
     assert!(app.world.get_resource::<PredictionStats>().is_some());
     // NetPlugin registered the wire types.
@@ -99,18 +91,12 @@ fn prediction_plugin_installs_resources_and_runs() {
     // Ten fixed ticks. No server_conn set -> no send attempts -> systems
     // happy-path with the producer running every tick.
     for _ in 0..10 {
-        app.world
-            .resource_mut::<acacia_ecs::FixedTimestep>()
-            .delta_secs = 1.0 / 50.0;
+        app.world.resource_mut::<acacia_ecs::FixedTimestep>().delta_secs = 1.0 / 50.0;
         app.update();
     }
 
     // After 10 ticks of dx=2, predicted state should be 20.
-    let st = app
-        .world
-        .resource::<PredictedState<PlayerState>>()
-        .current
-        .clone();
+    let st = app.world.resource::<PredictedState<PlayerState>>().current.clone();
     assert_eq!(st.x, 20, "prediction loop should advance state every tick");
 
     // Buffer should hold 10 inputs (none confirmed because no server).

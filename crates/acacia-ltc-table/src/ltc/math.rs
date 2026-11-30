@@ -19,14 +19,8 @@ pub(super) fn sin_cos(x: f64) -> (f64, f64) {
     let quadrant = (x / HALF_PI).round();
     let r = x - quadrant * HALF_PI;
     let r2 = r * r;
-    let sin = r * SIN_DENOMINATORS
-        .iter()
-        .rev()
-        .fold(1.0, |term, d| 1.0 - r2 / d * term);
-    let cos = COS_DENOMINATORS
-        .iter()
-        .rev()
-        .fold(1.0, |term, d| 1.0 - r2 / d * term);
+    let sin = r * SIN_DENOMINATORS.iter().rev().fold(1.0, |term, d| 1.0 - r2 / d * term);
+    let cos = COS_DENOMINATORS.iter().rev().fold(1.0, |term, d| 1.0 - r2 / d * term);
     match (quadrant as i64).rem_euclid(4) {
         0 => (sin, cos),
         1 => (cos, -sin),
@@ -49,9 +43,7 @@ pub(super) fn atan(x: f64) -> f64 {
         t /= 1.0 + (1.0 + t * t).sqrt();
     }
     let t2 = t * t;
-    let series = (0..9)
-        .rev()
-        .fold(0.0, |sum, k| 1.0 / f64::from(2 * k + 1) - t2 * sum);
+    let series = (0..9).rev().fold(0.0, |sum, k| 1.0 / f64::from(2 * k + 1) - t2 * sum);
     8.0 * t * series
 }
 
@@ -94,31 +86,17 @@ pub(super) fn mul(a: &Mat3, b: &Mat3) -> Mat3 {
 }
 
 pub(super) fn determinant(m: &Mat3) -> f64 {
-    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
         + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
 }
 
 pub(super) fn inverse(m: &Mat3) -> Mat3 {
     let inv_det = 1.0 / determinant(m);
-    let cofactor = |r0: usize, r1: usize, c0: usize, c1: usize| {
-        (m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0]) * inv_det
-    };
+    let cofactor =
+        |r0: usize, r1: usize, c0: usize, c1: usize| (m[r0][c0] * m[r1][c1] - m[r0][c1] * m[r1][c0]) * inv_det;
     [
-        [
-            cofactor(1, 2, 1, 2),
-            -cofactor(0, 2, 1, 2),
-            cofactor(0, 1, 1, 2),
-        ],
-        [
-            -cofactor(1, 2, 0, 2),
-            cofactor(0, 2, 0, 2),
-            -cofactor(0, 1, 0, 2),
-        ],
-        [
-            cofactor(1, 2, 0, 1),
-            -cofactor(0, 2, 0, 1),
-            cofactor(0, 1, 0, 1),
-        ],
+        [cofactor(1, 2, 1, 2), -cofactor(0, 2, 1, 2), cofactor(0, 1, 1, 2)],
+        [-cofactor(1, 2, 0, 2), cofactor(0, 2, 0, 2), -cofactor(0, 1, 0, 2)],
+        [cofactor(1, 2, 0, 1), -cofactor(0, 2, 0, 1), cofactor(0, 1, 0, 1)],
     ]
 }

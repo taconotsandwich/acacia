@@ -82,10 +82,7 @@ fn ensure_repairs_unpaired_insert_and_remove() {
     assert!(ensure_dispatch_index(&mut world));
     let index = world.resource::<ScriptDispatchIndex>();
     assert_eq!(
-        index
-            .ordered()
-            .map(|entry| entry.gc_handle)
-            .collect::<Vec<_>>(),
+        index.ordered().map(|entry| entry.gc_handle).collect::<Vec<_>>(),
         vec![11]
     );
     assert_eq!(index.rebuild_count(), rebuilds + 1);
@@ -112,15 +109,8 @@ fn ensure_repairs_unpaired_attachment_replacement() {
     let replacement = slot(entity, 22, mask, true);
     let store = world.resource_mut::<ManagedScriptStore>();
     store.neutralize(entity, script_type_id).unwrap();
-    assert!(
-        store
-            .adopt_neutralized(entity, script_type_id, replacement, 0)
-            .unwrap()
-    );
-    let replacement_identity = store
-        .get(entity, script_type_id)
-        .unwrap()
-        .attachment_identity();
+    assert!(store.adopt_neutralized(entity, script_type_id, replacement, 0).unwrap());
+    let replacement_identity = store.get(entity, script_type_id).unwrap().attachment_identity();
     assert_ne!(replacement_identity, original_identity);
 
     assert!(ensure_dispatch_index(&mut world));
@@ -137,21 +127,10 @@ fn ensure_refreshes_unpaired_enabled_and_started_state_without_rebuild() {
     let mask = CallbackMask(CallbackMask::CB_START);
     let (mut world, entity, identity) = world_with_script(script_type_id, mask, 31, false);
     let rebuilds = world.resource::<ScriptDispatchIndex>().rebuild_count();
-    assert_eq!(
-        world
-            .resource::<ScriptDispatchIndex>()
-            .update_phase()
-            .count(),
-        1
-    );
+    assert_eq!(world.resource::<ScriptDispatchIndex>().update_phase().count(), 1);
 
     assert_eq!(
-        acacia_scripting_core::managed_component::set_enabled(
-            &mut world,
-            entity,
-            script_type_id,
-            false
-        ),
+        acacia_scripting_core::managed_component::set_enabled(&mut world, entity, script_type_id, false),
         Some(true)
     );
     assert!(ensure_dispatch_index(&mut world));
@@ -160,11 +139,11 @@ fn ensure_refreshes_unpaired_enabled_and_started_state_without_rebuild() {
     assert_eq!(index.rebuild_count(), rebuilds);
     drop(index);
 
-    assert!(world.resource_mut::<ManagedScriptStore>().mark_started(
-        entity,
-        script_type_id,
-        identity,
-    ));
+    assert!(
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .mark_started(entity, script_type_id, identity,)
+    );
     assert!(ensure_dispatch_index(&mut world));
     let index = world.resource::<ScriptDispatchIndex>();
     assert_eq!(index.ordered().next().unwrap().started, 1);
@@ -190,14 +169,8 @@ fn replacement_store_with_equal_local_counters_forces_rebuild() {
         )
         .unwrap();
     let replacement_revisions = replacement.revisions();
-    assert_ne!(
-        replacement_revisions.instance(),
-        original_revisions.instance()
-    );
-    assert_eq!(
-        replacement_revisions.topology(),
-        original_revisions.topology()
-    );
+    assert_ne!(replacement_revisions.instance(), original_revisions.instance());
+    assert_eq!(replacement_revisions.topology(), original_revisions.topology());
     assert_eq!(
         replacement_revisions.dispatch_state(),
         original_revisions.dispatch_state()
@@ -274,9 +247,7 @@ fn paired_hot_mutations_acknowledge_exact_revisions_without_rebuild() {
     acacia_scripting_core::managed_component::attach(&mut world, entity, script_type_id, true);
     index_attached_script(&mut world, entity, script_type_id, revisions_before);
     assert_eq!(
-        world
-            .resource::<ScriptDispatchIndex>()
-            .observed_store_revisions(),
+        world.resource::<ScriptDispatchIndex>().observed_store_revisions(),
         world.resource::<ManagedScriptStore>().revisions()
     );
 
@@ -286,30 +257,18 @@ fn paired_hot_mutations_acknowledge_exact_revisions_without_rebuild() {
         .unwrap()
         .attachment_identity();
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
-    acacia_scripting_core::managed_component::set_enabled(
-        &mut world,
-        entity,
-        script_type_id,
-        false,
-    )
-    .unwrap();
+    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, script_type_id, false).unwrap();
     set_indexed_enabled(&mut world, entity, script_type_id, false, revisions_before);
 
     crate::systems::batch::mark_started(
         &mut world,
         &[DispatchAttachmentKey {
-            key: DispatchIndexKey {
-                entity,
-                script_type_id,
-            },
+            key: DispatchIndexKey { entity, script_type_id },
             attachment_identity: identity,
         }],
     );
     assert!(ensure_dispatch_index(&mut world));
-    assert_eq!(
-        world.resource::<ScriptDispatchIndex>().rebuild_count(),
-        rebuilds
-    );
+    assert_eq!(world.resource::<ScriptDispatchIndex>().rebuild_count(), rebuilds);
 
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     world
@@ -334,31 +293,19 @@ fn no_op_state_mutations_and_repeated_ensure_are_steady() {
     let (mut world, entity, identity) = world_with_script(script_type_id, mask, 71, true);
     let revisions = world.resource::<ManagedScriptStore>().revisions();
     let rebuilds = world.resource::<ScriptDispatchIndex>().rebuild_count();
-    let metadata_syncs = world
-        .resource::<ScriptDispatchIndex>()
-        .metadata_sync_count();
-    let derived_rebuilds = world
-        .resource::<ScriptDispatchIndex>()
-        .derived_rebuild_count;
+    let metadata_syncs = world.resource::<ScriptDispatchIndex>().metadata_sync_count();
+    let derived_rebuilds = world.resource::<ScriptDispatchIndex>().derived_rebuild_count;
 
     assert_eq!(
-        acacia_scripting_core::managed_component::set_enabled(
-            &mut world,
-            entity,
-            script_type_id,
-            true
-        ),
+        acacia_scripting_core::managed_component::set_enabled(&mut world, entity, script_type_id, true),
         Some(true)
     );
-    assert!(!world.resource_mut::<ManagedScriptStore>().mark_started(
-        entity,
-        script_type_id,
-        identity,
-    ));
-    assert_eq!(
-        world.resource::<ManagedScriptStore>().revisions(),
-        revisions
+    assert!(
+        !world
+            .resource_mut::<ManagedScriptStore>()
+            .mark_started(entity, script_type_id, identity,)
     );
+    assert_eq!(world.resource::<ManagedScriptStore>().revisions(), revisions);
 
     for _ in 0..1_024 {
         assert!(ensure_dispatch_index(&mut world));

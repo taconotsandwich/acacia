@@ -3,8 +3,8 @@
 //! handle in it is taken from there, so none is ever kept.
 
 use acacia_audio::{
-    AudioEventId, AudioInspection, AudioLiveEdit, BusId, DspParamKind, DspValue, EffectHandle,
-    Fade, HdrConfig, SendTap, VcaId, VoiceId,
+    AudioEventId, AudioInspection, AudioLiveEdit, BusId, DspParamKind, DspValue, EffectHandle, Fade, HdrConfig,
+    SendTap, VcaId, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -90,10 +90,7 @@ pub fn controls(mix: &AudioInspection) -> Vec<Control> {
                     _ => continue,
                 };
                 add(
-                    format!(
-                        "effect {} {position} {}",
-                        bus.path, parameter.descriptor.name
-                    ),
+                    format!("effect {} {position} {}", bus.path, parameter.descriptor.name),
                     now,
                     What::Effect {
                         handle: effect.handle,
@@ -163,13 +160,7 @@ fn window_edit(bus: BusId, text: &str) -> Result<AudioLiveEdit, String> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let window = match words.as_slice() {
         ["off"] => None,
-        [
-            threshold_db,
-            ratio,
-            attack_seconds,
-            release_seconds,
-            release_mode,
-        ] => Some(HdrConfig {
+        [threshold_db, ratio, attack_seconds, release_seconds, release_mode] => Some(HdrConfig {
             threshold_db: parsed(threshold_db)?,
             ratio: parsed(ratio)?,
             attack_seconds: parsed(attack_seconds)?,
@@ -177,10 +168,7 @@ fn window_edit(bus: BusId, text: &str) -> Result<AudioLiveEdit, String> {
             release_mode: parse_release_mode(release_mode)?,
         }),
         _ => {
-            return Err(
-                "Give threshold_db ratio attack_seconds release_seconds release_mode, or off."
-                    .to_owned(),
-            );
+            return Err("Give threshold_db ratio attack_seconds release_seconds release_mode, or off.".to_owned());
         }
     };
     mix_edit(serde_json::json!({ "operation": "bus_hdr", "bus": bus, "config": window }))
@@ -200,21 +188,13 @@ impl Control {
                 volume: db_to_linear(parsed(value)?),
                 fade: Fade::NONE,
             }),
-            What::Send {
-                source,
-                target,
-                tap,
-            } => Ok(AudioLiveEdit::BusSend {
+            What::Send { source, target, tap } => Ok(AudioLiveEdit::BusSend {
                 source: *source,
                 target: *target,
                 level: parsed(value)?,
                 tap: *tap,
             }),
-            What::Effect {
-                handle,
-                index,
-                kind,
-            } => Ok(AudioLiveEdit::EffectParameter {
+            What::Effect { handle, index, kind } => Ok(AudioLiveEdit::EffectParameter {
                 effect: *handle,
                 index: *index,
                 value: match kind {

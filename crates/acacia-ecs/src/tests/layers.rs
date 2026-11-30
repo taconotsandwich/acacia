@@ -1,14 +1,8 @@
 use super::*;
 #[test]
 fn collision_filters_require_mutual_agreement() {
-    let player = CollisionFilter {
-        membership: 1,
-        mask: 2,
-    };
-    let enemy = CollisionFilter {
-        membership: 2,
-        mask: 1,
-    };
+    let player = CollisionFilter { membership: 1, mask: 2 };
+    let enemy = CollisionFilter { membership: 2, mask: 1 };
     assert!(player.allows(enemy));
     assert!(!player.allows(CollisionFilter { mask: 0, ..enemy }));
     assert!(

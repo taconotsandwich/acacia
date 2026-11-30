@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_bytes,
+    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, hash_bytes,
 };
 use acacia_core::AssetId;
 
@@ -32,11 +32,5 @@ pub fn execute_request(
         .unwrap(),
     )
     .unwrap();
-    ImportExecuteRequest::new(
-        identity,
-        source_path,
-        output_dir.to_string_lossy(),
-        asset_root,
-    )
-    .unwrap()
+    ImportExecuteRequest::new(identity, source_path, output_dir.to_string_lossy(), asset_root).unwrap()
 }

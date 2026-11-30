@@ -27,9 +27,7 @@ pub(super) fn workspace_root() -> PathBuf {
 }
 
 pub(super) fn fixture_root(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(name)
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
 }
 
 pub(super) fn staging_directory(name: &str) -> tempfile::TempDir {
@@ -50,11 +48,8 @@ pub(super) fn staging_directory(name: &str) -> tempfile::TempDir {
 const UNSTAGED_BUILD_OUTPUT: [&str; 4] = ["bin", "obj", "build", ".acacia-cache"];
 
 pub(super) fn copy_dir_recursive(source: &Path, destination: &Path) {
-    fs::create_dir_all(destination)
-        .unwrap_or_else(|error| panic!("create {}: {error}", destination.display()));
-    for entry in
-        fs::read_dir(source).unwrap_or_else(|error| panic!("read {}: {error}", source.display()))
-    {
+    fs::create_dir_all(destination).unwrap_or_else(|error| panic!("create {}: {error}", destination.display()));
+    for entry in fs::read_dir(source).unwrap_or_else(|error| panic!("read {}: {error}", source.display())) {
         let entry = entry.expect("read fixture entry");
         let source_path = entry.path();
         let destination_path = destination.join(entry.file_name());

@@ -16,24 +16,20 @@ use std::{
 use acacia_validation::{GherkinScenarioId, OracleClass, OracleIndependence};
 
 use super::{
-    AcceptanceEnvironment, AutomationMode, PlatformTarget, ReviewedFeatureCorpus,
-    ScenarioCapability, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
+    AcceptanceEnvironment, AutomationMode, PlatformTarget, ReviewedFeatureCorpus, ScenarioCapability,
+    ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
 };
 
-pub use capability_plan::{
-    CapabilityExecutionDecision, CapabilityExecutionPlan, plan_runner_capability_environment,
-};
+pub use capability_plan::{CapabilityExecutionDecision, CapabilityExecutionPlan, plan_runner_capability_environment};
 #[cfg(test)]
 pub(crate) use preflight::preflight_runner_capability_values;
 pub(crate) use preflight::{
-    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, TargetDeviceOwner,
-    WebToolchainOwner,
+    AndroidNdkExecutableIdentities, AndroidToolchainOwner, BareToolchainOwner, TargetDeviceOwner, WebToolchainOwner,
 };
 pub use preflight::{
     COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CapabilityPreflightError, CapabilityPreflightOutcome,
-    CapabilityPreflightReason, CapabilityPreflightStatus, CapabilityPreflightSummary,
-    CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry,
-    CompleteDescendantContainmentFacts, ProcessContainmentBackend,
+    CapabilityPreflightReason, CapabilityPreflightStatus, CapabilityPreflightSummary, CapabilityProbeFacts,
+    CapabilityProbeLease, CapabilityProbeRegistry, CompleteDescendantContainmentFacts, ProcessContainmentBackend,
     preflight_runner_capability_environment, validate_runner_capability_declaration_environment,
     validate_runner_capability_environment,
 };
@@ -46,8 +42,7 @@ const TARGET_TAG: &str = "target:";
 
 pub const GPU_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_GPU";
 pub const UNIX_EDITOR_HOST_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_UNIX_EDITOR_HOST";
-pub const COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV: &str =
-    "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT";
+pub const COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT";
 pub const NATIVE_FFI_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVE_FFI";
 pub const DOTNET_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_DOTNET";
 pub const NATIVEAOT_CAPABILITY_ENV: &str = "ACACIA_REQUIRE_NATIVEAOT";
@@ -152,10 +147,7 @@ pub struct ExecutionPartition {
 }
 
 impl ExecutionPartition {
-    pub fn from_reviewed(
-        reviewed: &ReviewedFeatureCorpus,
-        target: ExecutionTarget,
-    ) -> Result<Self, String> {
+    pub fn from_reviewed(reviewed: &ReviewedFeatureCorpus, target: ExecutionTarget) -> Result<Self, String> {
         let approved = reviewed
             .catalog()
             .entries()
@@ -167,19 +159,14 @@ impl ExecutionPartition {
     }
 
     #[cfg(test)]
-    pub(crate) fn from_metadata(
-        metadata: &[ScenarioMetadata],
-        target: ExecutionTarget,
-    ) -> Result<Self, String> {
+    pub(crate) fn from_metadata(metadata: &[ScenarioMetadata], target: ExecutionTarget) -> Result<Self, String> {
         let approved = metadata
             .iter()
             .map(|scenario| &scenario.scenario_id)
             .collect::<BTreeSet<_>>();
         let partition = Self::from_metadata_with_approval(metadata, target, &approved)?;
         if partition.execution_ids.is_empty() {
-            return Err(format!(
-                "{target} execution partition contains no approved scenarios"
-            ));
+            return Err(format!("{target} execution partition contains no approved scenarios"));
         }
         Ok(partition)
     }
@@ -277,12 +264,11 @@ impl ExecutionPartition {
         let Ok(platform_targets) = platform_targets else {
             return false;
         };
-        let platform_target_matches =
-            match (self.target.platform_target, platform_targets.as_slice()) {
-                (None, []) => true,
-                (Some(expected), [actual]) => expected == *actual,
-                _ => false,
-            };
+        let platform_target_matches = match (self.target.platform_target, platform_targets.as_slice()) {
+            (None, []) => true,
+            (Some(expected), [actual]) => expected == *actual,
+            _ => false,
+        };
         matches!(
             (
                 scenario_ids.as_slice(),
@@ -305,11 +291,10 @@ pub fn required_runner_capabilities(
         return Err("manual execution has no automated runner capability policy".to_owned());
     }
     let mut required = BTreeSet::new();
-    for scenario in metadata.iter().filter(|scenario| {
-        partition
-            .scenario_ids
-            .contains(scenario.scenario_id.as_str())
-    }) {
+    for scenario in metadata
+        .iter()
+        .filter(|scenario| partition.scenario_ids.contains(scenario.scenario_id.as_str()))
+    {
         if !partition.target.matches(scenario) {
             return Err(format!(
                 "scenario `{}` does not match execution target {}",
@@ -318,19 +303,14 @@ pub fn required_runner_capabilities(
         }
         required.extend(scenario.capabilities.iter().copied());
     }
-    Ok(required
-        .into_iter()
-        .map(runner_capability)
-        .collect::<Vec<_>>())
+    Ok(required.into_iter().map(runner_capability).collect::<Vec<_>>())
 }
 
 pub(crate) fn runner_capability(capability: ScenarioCapability) -> RunnerCapability {
     let environment_variable = match capability {
         ScenarioCapability::Gpu => GPU_CAPABILITY_ENV,
         ScenarioCapability::UnixEditorHost => UNIX_EDITOR_HOST_CAPABILITY_ENV,
-        ScenarioCapability::CompleteDescendantContainment => {
-            COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV
-        }
+        ScenarioCapability::CompleteDescendantContainment => COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
         ScenarioCapability::NativeFfi => NATIVE_FFI_CAPABILITY_ENV,
         ScenarioCapability::Dotnet => DOTNET_CAPABILITY_ENV,
         ScenarioCapability::Nativeaot => NATIVEAOT_CAPABILITY_ENV,
@@ -353,16 +333,15 @@ pub(super) fn validate_automation_oracle(
     location: &str,
     violations: &mut Vec<String>,
 ) {
-    let human_oracle = oracle_class == OracleClass::HumanReview
-        && independence == OracleIndependence::IndependentHumanJudgment;
+    let human_oracle =
+        oracle_class == OracleClass::HumanReview && independence == OracleIndependence::IndependentHumanJudgment;
     if automation == AutomationMode::Manual && !human_oracle {
         violations.push(format!(
             "{location}: manual automation requires `@oracle:human-review` and \
              `@independence:independent-human-judgment`"
         ));
     } else if automation == AutomationMode::Automated
-        && (oracle_class == OracleClass::HumanReview
-            || independence == OracleIndependence::IndependentHumanJudgment)
+        && (oracle_class == OracleClass::HumanReview || independence == OracleIndependence::IndependentHumanJudgment)
     {
         violations.push(format!(
             "{location}: automated execution cannot claim a human-review oracle or independent \

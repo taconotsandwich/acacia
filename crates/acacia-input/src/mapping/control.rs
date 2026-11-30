@@ -13,15 +13,10 @@ pub(super) fn resolve_composite(
     raw_state: &RawDeviceState,
     interner: &ControlPathInterner,
 ) -> ActionValue {
-    resolve_composite_with(composite, |path| {
-        resolve_control_value(path, raw_state, interner)
-    })
+    resolve_composite_with(composite, |path| resolve_control_value(path, raw_state, interner))
 }
 
-pub(super) fn resolve_composite_with(
-    composite: &CompositeBinding,
-    read: impl Fn(&str) -> ActionValue,
-) -> ActionValue {
+pub(super) fn resolve_composite_with(composite: &CompositeBinding, read: impl Fn(&str) -> ActionValue) -> ActionValue {
     match composite {
         CompositeBinding::TwoKey { negative, positive } => {
             let neg = bool_value(read(negative));
@@ -30,12 +25,7 @@ pub(super) fn resolve_composite_with(
             ActionValue::Axis(v)
         }
 
-        CompositeBinding::Directions {
-            up,
-            down,
-            left,
-            right,
-        } => {
+        CompositeBinding::Directions { up, down, left, right } => {
             let u = bool_value(read(up));
             let d = bool_value(read(down));
             let l = bool_value(read(left));

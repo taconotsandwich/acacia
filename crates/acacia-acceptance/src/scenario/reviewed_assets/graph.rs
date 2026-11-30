@@ -5,9 +5,7 @@ use std::{
 
 use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
 use acacia_core::AssetId;
-use acacia_loader::{
-    AssetError, AssetLoader, AssetServer, Handle, HandleState, LoadContext, Text, TomlCatalog,
-};
+use acacia_loader::{AssetError, AssetLoader, AssetServer, Handle, HandleState, LoadContext, Text, TomlCatalog};
 
 use crate::{AssetServerAdapter, ScenarioAdapterResources, fixture::ConstructedWorkspace};
 
@@ -89,12 +87,7 @@ impl DependencyGraph {
         let right_bytes = format!("{RIGHT_NAME}|{leaf}").into_bytes();
         let leaf_bytes = LEAF_NAME.as_bytes().to_vec();
         let entries = [
-            (
-                parent,
-                PARENT_NAME,
-                parent_bytes.as_slice(),
-                vec![left, right],
-            ),
+            (parent, PARENT_NAME, parent_bytes.as_slice(), vec![left, right]),
             (left, LEFT_NAME, left_bytes.as_slice(), vec![leaf]),
             (right, RIGHT_NAME, right_bytes.as_slice(), vec![leaf]),
             (leaf, LEAF_NAME, leaf_bytes.as_slice(), Vec::new()),
@@ -107,11 +100,9 @@ impl DependencyGraph {
                 .collect::<Vec<_>>(),
         )
         .map_err(|error| format!("encode reviewed asset group: {error}"))?;
-        let mut catalog = String::from(
-            "schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n",
-        );
-        for ((id, name, bytes, dependencies), record) in entries.into_iter().zip(encoded.records())
-        {
+        let mut catalog =
+            String::from("schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n");
+        for ((id, name, bytes, dependencies), record) in entries.into_iter().zip(encoded.records()) {
             let dependencies = dependencies
                 .iter()
                 .map(|dependency| format!("\"{dependency}\""))
@@ -138,18 +129,13 @@ impl DependencyGraph {
         })
     }
 
-    fn configure(
-        &self,
-        adapter: &AssetServerAdapter,
-        filesystem_root: &std::path::Path,
-    ) -> Result<(), String> {
+    fn configure(&self, adapter: &AssetServerAdapter, filesystem_root: &std::path::Path) -> Result<(), String> {
         std::fs::write(filesystem_root.join("group.bin"), &self.group_bytes)
             .map_err(|error| format!("write reviewed asset group: {error}"))?;
         let mut server = adapter.server_mut()?;
         server.register_loader(DependencyTextLoader);
         server.add_catalog(
-            TomlCatalog::from_toml(&self.catalog)
-                .map_err(|error| format!("parse reviewed asset catalog: {error}"))?,
+            TomlCatalog::from_toml(&self.catalog).map_err(|error| format!("parse reviewed asset catalog: {error}"))?,
         );
         Ok(())
     }
@@ -197,10 +183,7 @@ fn with_independent_asset_server<T>(
     let close = resources.close_all();
     if !close.failures.is_empty() {
         std::mem::forget(workspace);
-        return Err(format!(
-            "independent asset server close failed: {:?}",
-            close.failures
-        ));
+        return Err(format!("independent asset server close failed: {:?}", close.failures));
     }
     let removal = workspace.remove().map_err(|error| error.to_string());
     match (execution, removal) {
@@ -220,17 +203,11 @@ fn wait_for_graph(
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         server.process_dependencies();
-        let parent_terminal = !matches!(
-            parent.state(),
-            HandleState::NotLoaded | HandleState::Loading
-        );
+        let parent_terminal = !matches!(parent.state(), HandleState::NotLoaded | HandleState::Loading);
         let graph_terminal = nodes.iter().all(|(_, id)| {
-            server.get_handle::<Text>(*id).is_some_and(|handle| {
-                !matches!(
-                    handle.state(),
-                    HandleState::NotLoaded | HandleState::Loading
-                )
-            })
+            server
+                .get_handle::<Text>(*id)
+                .is_some_and(|handle| !matches!(handle.state(), HandleState::NotLoaded | HandleState::Loading))
         });
         if parent_terminal && graph_terminal {
             return Ok(());
@@ -262,14 +239,8 @@ fn wait_for_graph(
     }
 }
 
-fn observe_graph(
-    server: &AssetServer,
-    nodes: &[(&'static str, AssetId)],
-) -> Result<AssetGraphObservation, String> {
-    let names = nodes
-        .iter()
-        .map(|(name, id)| (*id, *name))
-        .collect::<HashMap<_, _>>();
+fn observe_graph(server: &AssetServer, nodes: &[(&'static str, AssetId)]) -> Result<AssetGraphObservation, String> {
+    let names = nodes.iter().map(|(name, id)| (*id, *name)).collect::<HashMap<_, _>>();
     let nodes = nodes
         .iter()
         .map(|(name, id)| {
@@ -310,10 +281,7 @@ fn exact_loaded_graph() -> AssetGraphObservation {
     }
 }
 
-fn loaded_node(
-    name: &'static str,
-    declared_dependencies: Vec<&'static str>,
-) -> AssetNodeObservation {
+fn loaded_node(name: &'static str, declared_dependencies: Vec<&'static str>) -> AssetNodeObservation {
     AssetNodeObservation {
         name,
         declared_dependencies,
@@ -335,13 +303,10 @@ impl AssetLoader for DependencyTextLoader {
     type Asset = Text;
 
     fn load(&self, bytes: &[u8], context: &mut LoadContext) -> Result<Text, AssetError> {
-        let decoded = std::str::from_utf8(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let decoded = std::str::from_utf8(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let (payload, dependencies) = decoded
             .split_once('|')
-            .map_or((decoded, ""), |(payload, dependencies)| {
-                (payload, dependencies)
-            });
+            .map_or((decoded, ""), |(payload, dependencies)| (payload, dependencies));
         for dependency in dependencies.split(',').filter(|value| !value.is_empty()) {
             context.add_dependency(
                 dependency

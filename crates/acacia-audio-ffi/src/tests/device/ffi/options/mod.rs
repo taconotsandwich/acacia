@@ -3,9 +3,7 @@ use super::*;
 use acacia_audio_clock::Fade;
 
 /// Resolves options that set no spatializer name.
-fn resolve(
-    options: &FfiAudioPlayOptions,
-) -> Result<ResolvedPlayOptions, acacia_audio_core::AudioError> {
+fn resolve(options: &FfiAudioPlayOptions) -> Result<ResolvedPlayOptions, acacia_audio_core::AudioError> {
     assert_eq!(options.flags & PLAY_OPT_SPATIALIZER, 0);
     resolve_play_options(
         Some(options),
@@ -46,10 +44,7 @@ fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
             &acacia_audio_core::AudioMemory::default(),
         )
     };
-    assert_eq!(
-        resolve_over_defaults(None).unwrap().listeners,
-        defaults.listeners
-    );
+    assert_eq!(resolve_over_defaults(None).unwrap().listeners, defaults.listeners);
     let mut options = FfiAudioPlayOptions::default();
     assert_eq!(
         resolve_over_defaults(Some(&options)).unwrap().listeners,

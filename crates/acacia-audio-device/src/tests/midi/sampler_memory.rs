@@ -24,11 +24,7 @@ fn options(voices: u16, capacity: u32, max_message_bytes: u32) -> MidiSamplerOpt
 #[test]
 fn sampler_runtime_budget_covers_slots_kernels_decoder_and_shared_monitor() {
     let bank = bank(vec![region()], MidiArticulation::default());
-    for options in [
-        options(1, 1, 3),
-        options(8, 128, 1024),
-        options(256, 64, 1_048_576),
-    ] {
+    for options in [options(1, 1, 3), options(8, 128, 1024), options(256, 64, 1_048_576)] {
         let memory = AudioMemory::default();
         let shared_bank = memory.resample_bank().unwrap();
         let baseline = memory.usage(None).reserved_bytes;
@@ -49,12 +45,7 @@ fn sampler_runtime_budget_covers_slots_kernels_decoder_and_shared_monitor() {
             monitor = Some(sampler.monitor());
             sampler.message(&[0x90, 60, 127]);
             for frame in 0..16 {
-                assert!(
-                    sampler
-                        .sample(frame, 1.0)
-                        .iter()
-                        .all(|sample| sample.is_finite())
-                );
+                assert!(sampler.sample(frame, 1.0).iter().all(|sample| sample.is_finite()));
             }
             sampler.publish();
         });
@@ -118,8 +109,7 @@ fn sampler_replay_restores_into_admitted_storage_and_releases_failed_restore() {
     let shared_bank = memory.resample_bank().unwrap();
     let baseline = memory.usage(None).reserved_bytes;
     let bank = bank(vec![region()], MidiArticulation::default());
-    let mut sampler =
-        Sampler::new(&memory, bank.clone(), None, 100, options(2, 1024, 65536)).unwrap();
+    let mut sampler = Sampler::new(&memory, bank.clone(), None, 100, options(2, 1024, 65536)).unwrap();
     sampler.message(&[0x90, 60]);
     let retained = memory.usage(None).reserved_bytes;
     let captured = serde_json::to_value(BorrowedMidiSampler::capture(&sampler)).unwrap();

@@ -48,10 +48,7 @@ pub struct TerrainRenderPlugin3D;
 impl Plugin for TerrainRenderPlugin3D {
     fn build(&self, app: &mut App) {
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            insert_feature_in_canonical_order(
-                pipeline,
-                Box::new(crate::forward::TerrainForwardFeature),
-            );
+            insert_feature_in_canonical_order(pipeline, Box::new(crate::forward::TerrainForwardFeature));
             // Among the passes that write the G-buffer, before the ones that
             // read it.
             insert_feature_in_canonical_order(pipeline, Box::new(TerrainGBufferFeature));
@@ -77,8 +74,7 @@ impl Plugin for TerrainRenderPlugin3D {
         // `allocate_terrain_gpu_storage_system` attaches this to every
         // terrain entity; registration must happen here because the
         // data-only `TerrainPlugin3D` never references the GPU half.
-        app.world
-            .register_component::<TerrainGpuStorage>("TerrainGpuStorage");
+        app.world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
         // Lazy GPU pipeline init (EarlyUpdate). Safe no-ops without
         // `GpuDevice` / `RenderTargetSettings`.
         register_lazy_init_system(app);
@@ -101,10 +97,7 @@ impl Plugin for TerrainRenderPlugin3D {
         // thereafter via the per-slot UUID bookkeeping on
         // `TerrainGpuStorage`.
         app.add_exclusive_system(Phase::PreRender, upload_terrain_layer_textures_system);
-        let mut preparers = app
-            .world
-            .remove_resource::<RenderOutputPreparers>()
-            .unwrap_or_default();
+        let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();
         preparers.register(
             &[
                 "acacia::terrain_forward",

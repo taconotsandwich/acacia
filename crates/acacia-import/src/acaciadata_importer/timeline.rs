@@ -18,10 +18,7 @@ impl TypedDataImporter for TimelineImporter {
         TIMELINE_TYPE_NAME
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         let mut document: Value = source.deserialize()?;
         Ok(references(&mut document)
             .into_iter()
@@ -71,9 +68,7 @@ fn references(document: &mut Value) -> Vec<Reference<'_>> {
             };
             for (field, value) in fields.iter_mut() {
                 match value {
-                    Value::String(sound)
-                        if audio && field == "sound" && !sound.trim().is_empty() =>
-                    {
+                    Value::String(sound) if audio && field == "sound" && !sound.trim().is_empty() => {
                         references.push(Reference {
                             field: format!("{site}.sound"),
                             value: sound,

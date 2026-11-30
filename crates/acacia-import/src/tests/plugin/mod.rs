@@ -20,9 +20,7 @@ use crate::{HostPluginRole, ProjectImportService};
 #[cfg(feature = "import-worker-fixtures")]
 fn copy_service(asset_dir: impl Into<std::path::PathBuf>) -> ProjectImportService {
     let asset_dir = asset_dir.into();
-    let project_root = asset_dir
-        .parent()
-        .expect("asset directory has project root");
+    let project_root = asset_dir.parent().expect("asset directory has project root");
     std::fs::write(
         project_root.join("acacia.toml"),
         "[project]\nname = \"watcher-test\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",

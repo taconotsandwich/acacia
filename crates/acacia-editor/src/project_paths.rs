@@ -56,10 +56,7 @@ pub fn unique_asset_stem(assets: &[AssetEntry], folder: &str, base: &str) -> Str
 /// the surrounding whitespace, and fall back to `"NodeAsset"` when nothing usable
 /// remains. The caller still uniquifies the result against `assets/node-assets/`.
 pub fn node_asset_stem(node_name: &str) -> String {
-    let cleaned: String = node_name
-        .chars()
-        .filter(|ch| !matches!(ch, '/' | '\\' | '.'))
-        .collect();
+    let cleaned: String = node_name.chars().filter(|ch| !matches!(ch, '/' | '\\' | '.')).collect();
     let trimmed = cleaned.trim();
     if trimmed.is_empty() {
         "NodeAsset".to_string()
@@ -76,12 +73,7 @@ pub fn unique_folder_name(assets: &[AssetEntry], parent: &str, base: &str) -> St
     let taken: std::collections::HashSet<String> = assets
         .iter()
         .filter_map(|asset| immediate_child_folder(parent, &asset_parent_folder(&asset.path)))
-        .filter_map(|child| {
-            child
-                .rsplit_once('/')
-                .map(|(_, name)| name.to_string())
-                .or(Some(child))
-        })
+        .filter_map(|child| child.rsplit_once('/').map(|(_, name)| name.to_string()).or(Some(child)))
         .map(|name| name.to_ascii_lowercase())
         .collect();
     let mut index = 1u32;
@@ -102,9 +94,7 @@ pub fn unique_folder_name(assets: &[AssetEntry], parent: &str, base: &str) -> St
 /// forward-slashed string, or None if it falls outside `project_root`.
 pub fn project_relative_path(project_root: &Path, picked: &Path) -> Option<String> {
     let resolved_root = project_root.canonicalize().ok();
-    let resolved_picked = resolved_root
-        .as_ref()
-        .and_then(|_| resolve_selection_path(picked));
+    let resolved_picked = resolved_root.as_ref().and_then(|_| resolve_selection_path(picked));
     let relative = match resolved_root.as_deref() {
         Some(root) => resolved_picked.as_deref()?.strip_prefix(root).ok()?,
         None => picked.strip_prefix(project_root).ok()?,

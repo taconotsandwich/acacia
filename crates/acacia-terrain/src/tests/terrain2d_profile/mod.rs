@@ -80,16 +80,10 @@ sprite = "{CORNER}"
     assert_eq!(ground_sprites, vec![id(GROUND), id(GROUND_ALT)]);
     assert_eq!(profile.angle_ranges[1].order, 1);
     assert_eq!(
-        profile
-            .corner_sprite(ShapeCornerKind::OuterTopLeft)
-            .map(Handle::id),
+        profile.corner_sprite(ShapeCornerKind::OuterTopLeft).map(Handle::id),
         Some(id(CORNER))
     );
-    assert!(
-        profile
-            .corner_sprite(ShapeCornerKind::InnerTopLeft)
-            .is_none()
-    );
+    assert!(profile.corner_sprite(ShapeCornerKind::InnerTopLeft).is_none());
     assert_eq!(
         dependencies,
         vec![
@@ -103,8 +97,7 @@ sprite = "{CORNER}"
     );
 
     // A profile with nothing but its type is valid and draws nothing.
-    let (empty, dependencies) =
-        load(r#"type = "acacia.terrain.shapeprofile""#).expect("empty profile loads");
+    let (empty, dependencies) = load(r#"type = "acacia.terrain.shapeprofile""#).expect("empty profile loads");
     assert!(empty.fill.texture.is_none());
     assert!(empty.angle_ranges.is_empty());
     assert!(dependencies.is_empty());
@@ -117,17 +110,12 @@ sprite = "{CORNER}"
 fn overlapping_angle_ranges_are_rejected() {
     assert_eq!(
         ShapeProfile::from_stored(stored(vec![range(-45.0, 45.0), range(30.0, 90.0)])).err(),
-        Some(ShapeProfileError::OverlappingRanges {
-            first: 0,
-            second: 1
-        })
+        Some(ShapeProfileError::OverlappingRanges { first: 0, second: 1 })
     );
     // Sharing an end is not an overlap.
     assert!(ShapeProfile::from_stored(stored(vec![range(-45.0, 45.0), range(45.0, 90.0)])).is_ok());
     // A range inside another overlaps it.
-    assert!(
-        ShapeProfile::from_stored(stored(vec![range(-90.0, 90.0), range(-10.0, 10.0)])).is_err()
-    );
+    assert!(ShapeProfile::from_stored(stored(vec![range(-90.0, 90.0), range(-10.0, 10.0)])).is_err());
 
     assert_eq!(
         ShapeProfile::from_stored(stored(vec![range(-200.0, 0.0)])).err(),

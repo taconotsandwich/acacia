@@ -26,10 +26,7 @@ pub extern "C" fn acacia_audio_voice_set_listener_occlusion(
         audio.set_listener_occlusion(
             VoiceId(voice),
             listener as usize,
-            (enabled != 0).then_some(OcclusionParams {
-                occlusion,
-                obstruction,
-            }),
+            (enabled != 0).then_some(OcclusionParams { occlusion, obstruction }),
         )
     })
 }
@@ -53,10 +50,8 @@ pub extern "C" fn acacia_audio_voice_get_listener_occlusion(
     if present.is_null() {
         return report("present", ArgError::Null { len: None });
     }
-    match read_resource::<AudioState, _>(|audio| {
-        audio.voice_listener_occlusion(VoiceId(voice), listener as usize)
-    })
-    .and_then(|result| result.map_err(status_from_audio_error))
+    match read_resource::<AudioState, _>(|audio| audio.voice_listener_occlusion(VoiceId(voice), listener as usize))
+        .and_then(|result| result.map_err(status_from_audio_error))
     {
         Ok(value) => {
             let params = value.unwrap_or_default();
@@ -81,28 +76,13 @@ pub(super) fn cone(value: FfiAudioCone) -> DirectionalCone {
 /// A null `value` clears the cone.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_cone(
-    voice: u32,
-    value: In<'_, FfiAudioCone>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_set_cone(voice: u32, value: In<'_, FfiAudioCone>) -> StatusCode {
     let value = value.copied().map(cone);
     with_audio_state_mut(|audio| audio.set_cone(VoiceId(voice), value))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_occlusion(
-    voice: u32,
-    occlusion: f32,
-    obstruction: f32,
-) -> StatusCode {
-    with_audio_state_mut(|audio| {
-        audio.set_occlusion(
-            VoiceId(voice),
-            OcclusionParams {
-                occlusion,
-                obstruction,
-            },
-        )
-    })
+pub extern "C" fn acacia_audio_voice_set_occlusion(voice: u32, occlusion: f32, obstruction: f32) -> StatusCode {
+    with_audio_state_mut(|audio| audio.set_occlusion(VoiceId(voice), OcclusionParams { occlusion, obstruction }))
 }

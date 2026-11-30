@@ -91,8 +91,7 @@ impl SpeakerPanner {
                 let gain_a = (direction.x * b.z - b.x * direction.z) / determinant;
                 let gain_b = (a.x * direction.z - direction.x * a.z) / determinant;
                 if gain_a >= -EPSILON && gain_b >= -EPSILON {
-                    let gains =
-                        glam::Vec2::new(gain_a.max(0.0), gain_b.max(0.0)).normalize_or_zero();
+                    let gains = glam::Vec2::new(gain_a.max(0.0), gain_b.max(0.0)).normalize_or_zero();
                     output[self.points[left].channel] = gains.x;
                     output[self.points[right].channel] = gains.y;
                     return output;
@@ -121,10 +120,7 @@ impl SpeakerPanner {
     }
 }
 
-fn triangles(
-    points: &[Point],
-    storage: &mut storage::Storage,
-) -> Result<Vec<Triangle>, AudioError> {
+fn triangles(points: &[Point], storage: &mut storage::Storage) -> Result<Vec<Triangle>, AudioError> {
     let mut faces: Vec<Vec<usize>> = Vec::new();
     for a in 0..points.len() {
         for b in a + 1..points.len() {
@@ -163,11 +159,7 @@ fn triangles(
     }
     let mut triangles = Vec::new();
     for mut face in faces.drain(..) {
-        let center = face
-            .iter()
-            .map(|index| points[*index].direction)
-            .sum::<Vec3>()
-            / face.len() as f32;
+        let center = face.iter().map(|index| points[*index].direction).sum::<Vec3>() / face.len() as f32;
         let normal = (points[face[1]].direction - points[face[0]].direction)
             .cross(points[face[2]].direction - points[face[0]].direction)
             .normalize_or_zero();

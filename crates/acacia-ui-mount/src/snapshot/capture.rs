@@ -8,16 +8,10 @@ pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
         if !collections.iter().any(|(id, _)| *id == view.collection) {
             collections.push((
                 view.collection,
-                state
-                    .collection_records(view.collection)
-                    .unwrap_or_default()
-                    .to_vec(),
+                state.collection_records(view.collection).unwrap_or_default().to_vec(),
             ));
         }
-        let projection = state
-            .collections
-            .projection(index)
-            .expect("compiled projection");
+        let projection = state.collections.projection(index).expect("compiled projection");
         projections.push(Projection {
             view: state.compiled_nodes[view.element as usize],
             expanded: projection.expanded.clone(),
@@ -80,10 +74,7 @@ pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
                 modal: popup.behavior.modal,
                 dismiss_on_click_away: popup.behavior.dismiss_on_click_away,
                 dismiss_on_escape: popup.behavior.dismiss_on_escape,
-                owner: popup
-                    .owner
-                    .map(|node| address::require(state, node))
-                    .transpose()?,
+                owner: popup.owner.map(|node| address::require(state, node)).transpose()?,
             })
         })
         .collect::<Result<Vec<_>, UiSnapshotError>>()?;
@@ -109,10 +100,7 @@ pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
         .map(|frame| {
             Ok((
                 address::require(state, frame.scope)?,
-                frame
-                    .restore
-                    .map(|node| address::require(state, node))
-                    .transpose()?,
+                frame.restore.map(|node| address::require(state, node)).transpose()?,
             ))
         })
         .collect::<Result<_, UiSnapshotError>>()?;

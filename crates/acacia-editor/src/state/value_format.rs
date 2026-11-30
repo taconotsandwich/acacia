@@ -9,11 +9,7 @@ use super::EditorStateError;
 /// `None` if no project is open, the scope keeps no settings in the project,
 /// the file is absent, or it fails to parse. The inspector falls back to
 /// empty values in that case.
-pub(super) fn read_settings_table(
-    project_dir: &Path,
-    scope: SettingsScope,
-    key: &str,
-) -> Option<acacia_binary::Table> {
+pub(super) fn read_settings_table(project_dir: &Path, scope: SettingsScope, key: &str) -> Option<acacia_binary::Table> {
     if project_dir.as_os_str().is_empty() {
         return None;
     }
@@ -30,11 +26,7 @@ pub(super) fn read_settings_file(path: &Path) -> Option<acacia_binary::Table> {
 /// Split the comma-separated value of `key` (a fixed-size CSV array field) into
 /// exactly `len` slot strings, padding absent slots with the empty string. A
 /// missing key or non-string value yields all-empty slots.
-pub(super) fn settings_csv_slots(
-    table: Option<&acacia_binary::Table>,
-    key: &str,
-    len: usize,
-) -> Vec<String> {
+pub(super) fn settings_csv_slots(table: Option<&acacia_binary::Table>, key: &str, len: usize) -> Vec<String> {
     let csv = table
         .and_then(|table| table.get(key))
         .and_then(acacia_binary::Value::as_str)
@@ -58,11 +50,7 @@ pub(super) fn format_settings_value(value: &acacia_binary::Value) -> String {
         acacia_binary::Value::Integer(number) => number.to_string(),
         acacia_binary::Value::Float(number) => format_f32_lossless(*number as f32),
         acacia_binary::Value::Boolean(flag) => flag.to_string(),
-        acacia_binary::Value::Array(items) => items
-            .iter()
-            .map(format_settings_value)
-            .collect::<Vec<_>>()
-            .join(", "),
+        acacia_binary::Value::Array(items) => items.iter().map(format_settings_value).collect::<Vec<_>>().join(", "),
         other => other.to_string(),
     }
 }
@@ -103,11 +91,7 @@ pub(super) fn format_vec3_lossless(value: [f32; 3]) -> String {
 }
 
 pub(super) fn format_vec2_lossless(value: [f32; 2]) -> String {
-    format!(
-        "{}, {}",
-        format_f32_lossless(value[0]),
-        format_f32_lossless(value[1])
-    )
+    format!("{}, {}", format_f32_lossless(value[0]), format_f32_lossless(value[1]))
 }
 
 pub(super) fn format_quat_lossless(value: [f32; 4]) -> String {

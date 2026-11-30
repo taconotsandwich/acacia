@@ -16,12 +16,7 @@ use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWor
 /// One entity's writeback payload: its post-step global / local transforms plus
 /// the previous-global shadow. `pub` so the backend crate's live-world tests can
 /// drive `collect_writeback_data_into`.
-pub type WritebackSnapshot2D = (
-    Entity,
-    GlobalTransform2D,
-    LocalTransform2D,
-    PrevGlobalTransform2D,
-);
+pub type WritebackSnapshot2D = (Entity, GlobalTransform2D, LocalTransform2D, PrevGlobalTransform2D);
 
 /// Reusable scratch buffer for the exclusive writeback path. `pub` so the
 /// backend crate's live-world tests can exercise capacity reuse.
@@ -52,9 +47,7 @@ pub fn physics_writeback_2d(
     parent_transforms: Res<PhysicsParentTransformCache2D>,
     mut commands: Commands,
 ) {
-    for (entity, rb, mut transform, mut global_transform, maybe_prev, maybe_parent) in
-        query.iter_mut()
-    {
+    for (entity, rb, mut transform, mut global_transform, maybe_prev, maybe_parent) in query.iter_mut() {
         if rb.body_type == BodyType2D::Static {
             continue;
         }
@@ -73,16 +66,14 @@ pub fn physics_writeback_2d(
         // parent. Prefer the parent rapier body when available, otherwise
         // use the transform snapshot captured before writeback.
         let parent = maybe_parent.map(|parent| parent.0);
-        let (local_pos, local_rot) = if let Some((parent_pos, parent_rot)) =
-            parent.and_then(|parent| w.body_pose(parent))
-        {
-            local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle)
-        } else if let Some(parent_global) = parent.and_then(|parent| parent_transforms.get(parent))
-        {
-            local_from_parent_global(parent_global, world_pos, world_angle)
-        } else {
-            (world_pos, world_angle)
-        };
+        let (local_pos, local_rot) =
+            if let Some((parent_pos, parent_rot)) = parent.and_then(|parent| w.body_pose(parent)) {
+                local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle)
+            } else if let Some(parent_global) = parent.and_then(|parent| parent_transforms.get(parent)) {
+                local_from_parent_global(parent_global, world_pos, world_angle)
+            } else {
+                (world_pos, world_angle)
+            };
 
         // A body that did not move keeps both rows unmarked, so propagation
         // and change filters pass it by. Propagation starts from local
@@ -97,14 +88,7 @@ pub fn physics_writeback_2d(
             transform.position = local_pos;
             transform.rotation = local_rot;
         }
-        write_prev(
-            &mut commands,
-            entity,
-            maybe_prev,
-            prev_pos,
-            prev_rot,
-            prev_scale,
-        );
+        write_prev(&mut commands, entity, maybe_prev, prev_pos, prev_rot, prev_scale);
     }
 }
 
@@ -124,12 +108,7 @@ pub fn cache_parent_transforms_2d(
     }
 }
 
-fn local_from_parent_pose(
-    parent_pos: Vec2,
-    parent_rot: f32,
-    world_pos: Vec2,
-    world_angle: f32,
-) -> (Vec2, f32) {
+fn local_from_parent_pose(parent_pos: Vec2, parent_rot: f32, world_pos: Vec2, world_angle: f32) -> (Vec2, f32) {
     let inv = -parent_rot;
     let (c, s) = (inv.cos(), inv.sin());
     let rel = world_pos - parent_pos;
@@ -139,11 +118,7 @@ fn local_from_parent_pose(
     )
 }
 
-fn local_from_parent_global(
-    parent: &GlobalTransform2D,
-    world_pos: Vec2,
-    world_angle: f32,
-) -> (Vec2, f32) {
+fn local_from_parent_global(parent: &GlobalTransform2D, world_pos: Vec2, world_angle: f32) -> (Vec2, f32) {
     (
         parent.affine().inverse().transform_point2(world_pos),
         world_angle - parent.rotation,
@@ -173,9 +148,7 @@ fn write_prev(
 /// `&mut World` variant for `App::physics2d_simulate`.
 pub fn writeback_2d_exclusive(world: &mut World) {
     // Collect what we need to write: (entity, new_global, new_local, new_prev).
-    let mut scratch = world
-        .remove_resource::<PhysicsWritebackScratch2D>()
-        .unwrap_or_default();
+    let mut scratch = world.remove_resource::<PhysicsWritebackScratch2D>().unwrap_or_default();
     collect_writeback_data_into(world, &mut scratch.snapshots);
     for (entity, new_global, new_local, new_prev) in scratch.snapshots.iter().copied() {
         world.add_component(entity, new_global);
@@ -215,8 +188,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
         let parent_entity = world.get_component::<Parent>(entity).map(|p| p.0);
         let new_local = if let Some(pe) = parent_entity {
             if let Some((parent_pos, parent_rot)) = w.body_pose(pe) {
-                let (position, rotation) =
-                    local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
+                let (position, rotation) = local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
                 LocalTransform2D {
                     position,
                     rotation,
@@ -228,8 +200,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                     .filter(|_| world.is_active_in_hierarchy(pe))
                 {
                     Some(parent_global) => {
-                        let (position, rotation) =
-                            local_from_parent_global(&parent_global, world_pos, world_angle);
+                        let (position, rotation) = local_from_parent_global(&parent_global, world_pos, world_angle);
                         LocalTransform2D {
                             position,
                             rotation,

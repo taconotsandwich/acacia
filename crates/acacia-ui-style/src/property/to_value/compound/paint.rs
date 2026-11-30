@@ -56,23 +56,19 @@ pub(super) fn gradient(value: &Gradient, out: &mut impl UiValueArena) -> Option<
         GradientGeometry::Linear {
             direction: LinearDirection::Corner { .. },
         } => return None,
-        GradientGeometry::Radial { shape, center } => {
-            UiGradientGeometryData::Radial(UiGradientRadial {
-                shape: match shape {
-                    RadialGradientShape::Circle => UiRadialGradientShape::Circle,
-                    RadialGradientShape::Ellipse => UiRadialGradientShape::Ellipse,
-                },
-                position: position(center)?,
-            })
-        }
-        GradientGeometry::Conic { from, center } => {
-            UiGradientGeometryData::Conic(UiGradientConic {
-                from: UiAngle {
-                    radians: from.radians(),
-                },
-                position: position(center)?,
-            })
-        }
+        GradientGeometry::Radial { shape, center } => UiGradientGeometryData::Radial(UiGradientRadial {
+            shape: match shape {
+                RadialGradientShape::Circle => UiRadialGradientShape::Circle,
+                RadialGradientShape::Ellipse => UiRadialGradientShape::Ellipse,
+            },
+            position: position(center)?,
+        }),
+        GradientGeometry::Conic { from, center } => UiGradientGeometryData::Conic(UiGradientConic {
+            from: UiAngle {
+                radians: from.radians(),
+            },
+            position: position(center)?,
+        }),
     };
     let stops: Vec<_> = value
         .stops
@@ -128,10 +124,7 @@ pub(super) fn clip(value: &ClipPath, out: &mut impl UiValueArena) -> Option<UiCl
             position: position(*at)?,
         }),
         ClipPath::Polygon { rule, points } => {
-            let points: Vec<_> = points
-                .iter()
-                .map(|point| pair(point[0], point[1]))
-                .collect();
+            let points: Vec<_> = points.iter().map(|point| pair(point[0], point[1])).collect();
             UiClipPathData::Polygon(UiClipPolygon {
                 points: out.push_slice(&points),
                 fill_rule: match rule {

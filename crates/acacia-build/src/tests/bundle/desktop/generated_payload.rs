@@ -2,11 +2,7 @@ use super::*;
 
 #[test]
 fn resources_cannot_replace_generated_payloads_or_publish_a_broken_bundle() {
-    for destination in [
-        "data/runtime.bin",
-        "data/catalog.bin",
-        "scripts/GameAssembly.dll",
-    ] {
+    for destination in ["data/runtime.bin", "data/catalog.bin", "scripts/GameAssembly.dll"] {
         let project = tempfile::tempdir().unwrap();
         let output = tempfile::tempdir().unwrap();
         let executable = fake_linked_executable(project.path(), "linux", "game");
@@ -23,10 +19,7 @@ fn resources_cannot_replace_generated_payloads_or_publish_a_broken_bundle() {
         let error = bundle_linux(output.path(), "game", &executable, None)
             .unwrap_err()
             .to_string();
-        assert!(
-            error.contains("generated") && error.contains("replacement"),
-            "{error}"
-        );
+        assert!(error.contains("generated") && error.contains("replacement"), "{error}");
         assert_eq!(
             std::fs::read_to_string(output.path().join("game/previous")).unwrap(),
             "published"

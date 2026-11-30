@@ -3,8 +3,8 @@ use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
-    UiLengthPercentage, UiPropertyId, UiPropertyValue, UiPropertyValueData, UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId,
+    UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, arena_str};
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationSnapshot};
@@ -44,12 +44,7 @@ impl Activity {
 
     /// Gives the command field the keyboard as the Log tab comes into view,
     /// as Slint's field takes focus when the tab builds it.
-    pub fn reveal(
-        &mut self,
-        commands: &mut UiPresentationCommands,
-        shown: bool,
-        elements: &Elements,
-    ) {
+    pub fn reveal(&mut self, commands: &mut UiPresentationCommands, shown: bool, elements: &Elements) {
         if !shown {
             self.shown = false;
         } else if !self.shown
@@ -60,17 +55,11 @@ impl Activity {
         }
     }
 
-    pub fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if id == "console-command" {
             match event.what() {
-                (UiEventId::Change, UiEventPhase::End)
-                    if event.changed() == Some(UiPropertyId::TEXT) =>
-                {
+                (UiEventId::Change, UiEventPhase::End) if event.changed() == Some(UiPropertyId::TEXT) => {
                     self.command = event.text()?.to_owned();
                 }
                 (UiEventId::Submit, UiEventPhase::End) => {
@@ -169,10 +158,9 @@ impl Activity {
                 Some(
                     session
                         .with_services(move |services| {
-                            services.background().cancel_job(
-                                &mut services.session().borrow_mut(),
-                                EditorJobId::from_u64(job),
-                            );
+                            services
+                                .background()
+                                .cancel_job(&mut services.session().borrow_mut(), EditorJobId::from_u64(job));
                         })
                         .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
                 )
@@ -228,22 +216,10 @@ impl Activity {
                 "log-selected-level",
                 selected.map_or("No log selected", |row| row.level.as_str()),
             ),
-            (
-                "log-selected-class",
-                selected.map_or("", |row| row.level.as_str()),
-            ),
-            (
-                "log-selected-summary",
-                selected.map_or("", |row| row.summary.as_str()),
-            ),
-            (
-                "log-selected-source",
-                selected.map_or("", |row| row.source.as_str()),
-            ),
-            (
-                "log-selected-detail",
-                selected.map_or("", |row| row.detail.as_str()),
-            ),
+            ("log-selected-class", selected.map_or("", |row| row.level.as_str())),
+            ("log-selected-summary", selected.map_or("", |row| row.summary.as_str())),
+            ("log-selected-source", selected.map_or("", |row| row.source.as_str())),
+            ("log-selected-detail", selected.map_or("", |row| row.detail.as_str())),
         ] {
             text(commands, document, name, value);
         }
@@ -253,8 +229,7 @@ impl Activity {
             commands.set_text(input, "");
             self.clear_command = false;
         }
-        let play =
-            acacia_editor::presentation::play::play_chrome_state(snapshot.play_session_state);
+        let play = acacia_editor::presentation::play::play_chrome_state(snapshot.play_session_state);
         text(
             commands,
             document,
@@ -298,8 +273,7 @@ impl Activity {
         );
         if let Some(view) = elements.get("tasks") {
             for key in progress.keys() {
-                self.fills
-                    .request(commands, view, key.clone(), key, "task-fill", false);
+                self.fills.request(commands, view, key.clone(), key, "task-fill", false);
             }
         }
         self.fills.retain(commands, |key, fill, commands| {
@@ -309,15 +283,13 @@ impl Activity {
             commands.set(
                 fill,
                 acacia_ui_style::longhand_id("width").unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-                    UiLengthPercentage::percent(*share),
-                )),
+                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(
+                    *share,
+                ))),
             );
             true
         });
-        use acacia_editor::presentation::activity::{
-            input_debugger_rows, input_debugger_status, input_trace_rows,
-        };
+        use acacia_editor::presentation::activity::{input_debugger_rows, input_debugger_status, input_trace_rows};
         text(
             commands,
             document,

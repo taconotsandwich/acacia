@@ -32,8 +32,7 @@ mod query;
 mod rows;
 pub use direct::{apply_presentation_messages, execute_presentation_message};
 pub use proxy::{
-    UiPresentationForward, UiPresentationForwarder, UiPresentationProxy,
-    UiPresentationProxyBinding, UiProxyError,
+    UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, UiPresentationProxyBinding, UiProxyError,
 };
 pub use rows::{UiCollectionRow, UiCollectionRows};
 mod snapshot;
@@ -45,9 +44,7 @@ pub use action::{UiActionEvent, UiScriptActionCursor};
 pub use arena::{UiMessageArena, arena_slice, arena_str};
 pub use commands::UiPresentationCommands;
 pub use snapshot::{UiDocumentSnapshot, UiPresentationSnapshot, UiScriptCommandResults};
-pub use systems::{
-    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
-};
+pub use systems::{ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system};
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

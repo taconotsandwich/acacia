@@ -43,10 +43,7 @@ fn centered_no_repeat_layout(size: UiBackgroundSize) -> UiBackgroundImageLayout 
             UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
             UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
         ],
-        repeat: [
-            UiBackgroundRepeatStyle::NoRepeat,
-            UiBackgroundRepeatStyle::NoRepeat,
-        ],
+        repeat: [UiBackgroundRepeatStyle::NoRepeat, UiBackgroundRepeatStyle::NoRepeat],
     }
 }
 
@@ -108,10 +105,7 @@ fn background_repeat_modes_resolve_independently_per_axis() {
                 UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
                 UiBackgroundPositionAxis::End(UiImageLength::Px(5.0)),
             ],
-            repeat: [
-                UiBackgroundRepeatStyle::Space,
-                UiBackgroundRepeatStyle::NoRepeat,
-            ],
+            repeat: [UiBackgroundRepeatStyle::Space, UiBackgroundRepeatStyle::NoRepeat],
         },
         [100.0, 100.0],
         [30.0, 40.0],
@@ -135,10 +129,7 @@ fn background_round_resizes_tiles_to_an_integral_axis_count() {
                 UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
                 UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
             ],
-            repeat: [
-                UiBackgroundRepeatStyle::Round,
-                UiBackgroundRepeatStyle::Repeat,
-            ],
+            repeat: [UiBackgroundRepeatStyle::Round, UiBackgroundRepeatStyle::Repeat],
         },
         [100.0, 80.0],
         [30.0, 25.0],
@@ -165,10 +156,7 @@ fn background_lands_on_whole_pixels_only_on_an_axis_that_does_not_repeat() {
                 UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
                 UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
             ],
-            repeat: [
-                UiBackgroundRepeatStyle::Repeat,
-                UiBackgroundRepeatStyle::NoRepeat,
-            ],
+            repeat: [UiBackgroundRepeatStyle::Repeat, UiBackgroundRepeatStyle::NoRepeat],
         },
         [101.0, 101.0],
         [30.0, 40.0],

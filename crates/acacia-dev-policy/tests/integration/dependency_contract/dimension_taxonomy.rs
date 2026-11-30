@@ -45,9 +45,7 @@ impl Dimension {
 // variant (`internal-core2d`/`internal-core3d`) onto these names, so an exact
 // match is both sufficient and the only test that cannot pick up a lookalike.
 pub(crate) fn gate_dimension(feature: &str) -> Option<Dimension> {
-    Dimension::ALL
-        .into_iter()
-        .find(|dimension| dimension.gate() == feature)
+    Dimension::ALL.into_iter().find(|dimension| dimension.gate() == feature)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -144,9 +142,7 @@ pub(crate) fn dimension_activations(package: &Package) -> Vec<Activation> {
 pub(crate) fn dimension_commitments(metadata: &Metadata) -> BTreeMap<String, BTreeSet<Dimension>> {
     let mut commitments: BTreeMap<String, BTreeSet<Dimension>> = BTreeMap::new();
     for package in workspace_packages(metadata) {
-        let entry = commitments
-            .entry(package.name.as_ref().to_string())
-            .or_default();
+        let entry = commitments.entry(package.name.as_ref().to_string()).or_default();
         for activation in dimension_activations(package) {
             entry.insert(activation.dimension);
         }

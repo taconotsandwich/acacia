@@ -14,16 +14,8 @@ use crate::pose_preview::PosePreviewFrame;
 use crate::retarget_authoring::RetargetPosePreview;
 
 /// A skeleton's rest pose in blue, its bind pose in orange, or both.
-pub(crate) fn skeleton(
-    pose: &SkeletonPoseView,
-    mode: SkeletonPreviewMode,
-    selected: Option<usize>,
-) -> PreviewMarkers {
-    framed(
-        pose_markers(pose, mode, selected),
-        pose.bounds_min,
-        pose.bounds_max,
-    )
+pub(crate) fn skeleton(pose: &SkeletonPoseView, mode: SkeletonPreviewMode, selected: Option<usize>) -> PreviewMarkers {
+    framed(pose_markers(pose, mode, selected), pose.bounds_min, pose.bounds_max)
 }
 
 /// The source pose in blue and the target pose in orange.
@@ -51,11 +43,7 @@ pub(crate) fn ik(pose: &IkPosePreview) -> PreviewMarkers {
 
 /// The sampled pose in place, with the path the clip's root motion takes and
 /// where along it this frame is.
-pub(crate) fn clip(
-    preview: &ClipPreviewSnapshot,
-    pose: &ClipPosePreview,
-    selected: Option<usize>,
-) -> PreviewMarkers {
+pub(crate) fn clip(preview: &ClipPreviewSnapshot, pose: &ClipPosePreview, selected: Option<usize>) -> PreviewMarkers {
     framed(
         clip_pose_markers(preview, pose, selected),
         preview.facts.bounds_min,
@@ -65,19 +53,11 @@ pub(crate) fn clip(
 
 /// One evaluated pose, the way a retarget preview shows its source.
 pub(crate) fn pose_frame(pose: &PosePreviewFrame) -> PreviewMarkers {
-    framed(
-        weighted_markers(pose, &|_| 0, None),
-        pose.bounds_min,
-        pose.bounds_max,
-    )
+    framed(weighted_markers(pose, &|_| 0, None), pose.bounds_min, pose.bounds_max)
 }
 
 /// One pose with each bone coloured by what a mask lets through to it.
-pub(crate) fn bone_weights(
-    pose: &PosePreviewFrame,
-    weights: &[f64],
-    selected: Option<usize>,
-) -> PreviewMarkers {
+pub(crate) fn bone_weights(pose: &PosePreviewFrame, weights: &[f64], selected: Option<usize>) -> PreviewMarkers {
     let color = |bone: usize| weights.get(bone).map_or(0, |weight| weight_color(*weight));
     framed(
         weighted_markers(pose, &color, selected),
@@ -86,11 +66,7 @@ pub(crate) fn bone_weights(
     )
 }
 
-fn framed(
-    markers: Vec<PreviewMarker>,
-    bounds_min: [f32; 3],
-    bounds_max: [f32; 3],
-) -> PreviewMarkers {
+fn framed(markers: Vec<PreviewMarker>, bounds_min: [f32; 3], bounds_max: [f32; 3]) -> PreviewMarkers {
     PreviewMarkers {
         markers,
         bounds_min,
@@ -113,11 +89,7 @@ fn marker(position: Vec3, rotation: Quat, scale: Vec3, color: usize) -> PreviewM
     }
 }
 
-fn pose_markers(
-    pose: &SkeletonPoseView,
-    mode: SkeletonPreviewMode,
-    selected: Option<usize>,
-) -> Vec<PreviewMarker> {
+fn pose_markers(pose: &SkeletonPoseView, mode: SkeletonPreviewMode, selected: Option<usize>) -> Vec<PreviewMarker> {
     let thickness = thickness(pose.bounds_min, pose.bounds_max);
     let mut markers = Vec::new();
     for (bind, color) in [(false, 0), (true, 1)] {
@@ -130,11 +102,7 @@ fn pose_markers(
             .map(|bone| {
                 (
                     bone.parent,
-                    Mat4::from_cols_array(if bind {
-                        &bone.bind_model
-                    } else {
-                        &bone.rest_model
-                    }),
+                    Mat4::from_cols_array(if bind { &bone.bind_model } else { &bone.rest_model }),
                 )
             })
             .collect();
@@ -183,11 +151,7 @@ fn clip_pose_markers(
         .parents
         .iter()
         .copied()
-        .zip(
-            pose.bones
-                .iter()
-                .map(|bone| Mat4::from_cols_array(&bone.model)),
-        )
+        .zip(pose.bones.iter().map(|bone| Mat4::from_cols_array(&bone.model)))
         .collect();
     let mut markers = Vec::new();
     append_pose_markers(&mut markers, &bones, |_| 0, selected, thickness);
@@ -219,12 +183,7 @@ fn ik_pose_markers(pose: &IkPosePreview) -> Vec<PreviewMarker> {
     let mut markers = Vec::new();
     append_pose_markers(&mut markers, &bones, |_| 0, None, thickness);
     let cube = |position: Vec3, size: f32, color: usize| {
-        marker(
-            position,
-            Quat::IDENTITY,
-            Vec3::splat(thickness * size),
-            color,
-        )
+        marker(position, Quat::IDENTITY, Vec3::splat(thickness * size), color)
     };
     for (_, matrix) in pose.bones.iter().filter_map(|bone| bones.get(*bone)) {
         markers.push(cube(matrix.w_axis.truncate(), 3.0, 2));
@@ -258,10 +217,7 @@ fn append_pose_markers(
             markers.push(marker);
         }
         if highlighted {
-            for (index, axis) in [matrix.x_axis, matrix.y_axis, matrix.z_axis]
-                .into_iter()
-                .enumerate()
-            {
+            for (index, axis) in [matrix.x_axis, matrix.y_axis, matrix.z_axis].into_iter().enumerate() {
                 let end = position + axis.truncate().normalize_or_zero() * thickness * 12.0;
                 if let Some(marker) = link(position, end, thickness, 3 + index) {
                     markers.push(marker);

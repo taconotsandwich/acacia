@@ -33,16 +33,8 @@ fn canvas2d_world_hit_honors_rotation_and_degenerate_scale() {
         scale: Vec2::new(2.0, 1.0),
     };
 
-    assert!(canvas2d_world_hit(
-        Vec2::new(1.0, 0.5),
-        &transform,
-        [2.0, 2.0],
-    ));
-    assert!(!canvas2d_world_hit(
-        Vec2::new(4.0, 0.5),
-        &transform,
-        [2.0, 2.0],
-    ));
+    assert!(canvas2d_world_hit(Vec2::new(1.0, 0.5), &transform, [2.0, 2.0],));
+    assert!(!canvas2d_world_hit(Vec2::new(4.0, 0.5), &transform, [2.0, 2.0],));
     assert!(!canvas2d_world_hit(
         Vec2::new(1.0, -1.0),
         &GlobalTransform2D {

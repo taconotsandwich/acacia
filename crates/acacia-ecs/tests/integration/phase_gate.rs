@@ -20,32 +20,11 @@ fn query_state_archetype_list_snapshot() {
     let mut world = World::new();
 
     let e1 = world.spawn();
-    world.insert(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e1, Position { x: 1.0, y: 0.0, z: 0.0 });
 
     let e2 = world.spawn();
-    world.insert(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.insert(
-        e2,
-        Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 2.0, y: 0.0, z: 0.0 });
+    world.insert(e2, Velocity { x: 0.0, y: 1.0, z: 0.0 });
 
     let e3 = world.spawn();
     world.insert(e3, Health { hp: 100 });
@@ -90,9 +69,7 @@ fn frame_execution_selects_update_and_render_phases_independently() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::EarlyUpdate, early);
     schedule.add_system(Phase::Update, update);
@@ -105,10 +82,7 @@ fn frame_execution_selects_update_and_render_phases_independently() {
 
     world.resource_mut::<Log>().entries.clear();
     schedule.run_frame(&mut world, FrameExecution::RenderOnly);
-    assert_eq!(
-        world.resource::<Log>().entries,
-        ["pre_render", "render", "post_render"]
-    );
+    assert_eq!(world.resource::<Log>().entries, ["pre_render", "render", "post_render"]);
 
     world.resource_mut::<Log>().entries.clear();
     schedule.run_once(&mut world);
@@ -132,9 +106,7 @@ fn phase_executor_ordering_snapshot() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let mut schedule = Schedule::new();
     schedule.add_system_to_set(Phase::Update, "Third", sys_third);
@@ -198,14 +170,7 @@ fn thousand_entity_velocity_update() {
                 z: 0.0,
             },
         );
-        world.insert(
-            e,
-            Velocity {
-                x: 1.0,
-                y: 0.5,
-                z: 0.0,
-            },
-        );
+        world.insert(e, Velocity { x: 1.0, y: 0.5, z: 0.0 });
     }
 
     let mut schedule = Schedule::new();
@@ -244,14 +209,7 @@ fn spawn_invisible_until_flush() {
         let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         let e = cmds.spawn_empty();
-        cmds.insert(
-            e,
-            Position {
-                x: 7.0,
-                y: 0.0,
-                z: 0.0,
-            },
-        );
+        cmds.insert(e, Position { x: 7.0, y: 0.0, z: 0.0 });
         e
     };
 
@@ -259,10 +217,7 @@ fn spawn_invisible_until_flush() {
     world.query_each::<&Position, Active, ()>(|_pos| {
         count_before += 1;
     });
-    assert_eq!(
-        count_before, 0,
-        "entity should not appear in query before flush"
-    );
+    assert_eq!(count_before, 0, "entity should not appear in query before flush");
 
     queue.apply(&mut world);
 

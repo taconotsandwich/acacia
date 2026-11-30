@@ -22,11 +22,7 @@ impl ExpectedControl {
         }
     }
 
-    pub fn typed(
-        name: &'static str,
-        binding_kind: ControlBindingKind,
-        value_type: ActionValueType,
-    ) -> Self {
+    pub fn typed(name: &'static str, binding_kind: ControlBindingKind, value_type: ActionValueType) -> Self {
         Self {
             name,
             binding_kind,
@@ -88,10 +84,7 @@ pub fn descriptor_errors(
             }
             let path = control_path(&device.layout, &control.name);
             if !paths.insert(path.clone()) {
-                errors.push(format!(
-                    "duplicate control path for device {}: {path}",
-                    device.id.0
-                ));
+                errors.push(format!("duplicate control path for device {}: {path}", device.id.0));
             }
         }
     }
@@ -134,19 +127,13 @@ pub fn descriptor_errors(
             if actual_control.binding_kind != expected_control.binding_kind {
                 errors.push(format!(
                     "control {}/{} binding kind mismatch: expected {:?}, got {:?}",
-                    actual.layout,
-                    expected_control.name,
-                    expected_control.binding_kind,
-                    actual_control.binding_kind
+                    actual.layout, expected_control.name, expected_control.binding_kind, actual_control.binding_kind
                 ));
             }
             if actual_control.value_type != expected_control.value_type {
                 errors.push(format!(
                     "control {}/{} value type mismatch: expected {:?}, got {:?}",
-                    actual.layout,
-                    expected_control.name,
-                    expected_control.value_type,
-                    actual_control.value_type
+                    actual.layout, expected_control.name, expected_control.value_type, actual_control.value_type
                 ));
             }
         }
@@ -199,9 +186,7 @@ pub fn event_errors(
             continue;
         };
         let Some((layout, control_name)) = path.split_once('/') else {
-            errors.push(format!(
-                "event path '{path}' is missing a device/control separator"
-            ));
+            errors.push(format!("event path '{path}' is missing a device/control separator"));
             continue;
         };
         let Some(device) = devices
@@ -214,11 +199,7 @@ pub fn event_errors(
             ));
             continue;
         };
-        let Some(control) = device
-            .controls
-            .iter()
-            .find(|control| control.name == control_name)
-        else {
+        let Some(control) = device.controls.iter().find(|control| control.name == control_name) else {
             errors.push(format!("event path '{path}' references undeclared control"));
             continue;
         };
@@ -233,11 +214,7 @@ pub fn event_errors(
     errors
 }
 
-fn value_matches_type(
-    expected: &ActionValueType,
-    value: &ActionValue,
-    action_maps: Option<&ActionMapSet>,
-) -> bool {
+fn value_matches_type(expected: &ActionValueType, value: &ActionValue, action_maps: Option<&ActionMapSet>) -> bool {
     match (expected, value) {
         (ActionValueType::None, ActionValue::None) => true,
         (ActionValueType::Button, ActionValue::Bool(_)) => true,
@@ -258,8 +235,7 @@ fn value_matches_type(
             if *type_id != custom_value_type_id(name) {
                 return false;
             }
-            action_maps
-                .is_none_or(|maps| maps.validate_custom_payload(*type_id, *schema_hash, bytes))
+            action_maps.is_none_or(|maps| maps.validate_custom_payload(*type_id, *schema_hash, bytes))
         }
         _ => false,
     }

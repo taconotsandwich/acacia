@@ -41,10 +41,7 @@ impl ComponentEditorSection {
     pub fn id(&self) -> String {
         match &self.field {
             None => format!("component-editor:{}|{}", self.node_id, self.component_type),
-            Some(field) => format!(
-                "field-drawer:{}|{}|{}",
-                self.node_id, self.component_type, field.path
-            ),
+            Some(field) => format!("field-drawer:{}|{}|{}", self.node_id, self.component_type, field.path),
         }
     }
 }
@@ -107,8 +104,8 @@ impl EditorSession {
                 sections.push(section(None));
             }
             for field in ordered(behavior.editor_visible_fields()) {
-                let Some(attribute) = inspector_attribute_keys(field)
-                    .find(|attribute| editors.has_field_drawer(attribute))
+                let Some(attribute) =
+                    inspector_attribute_keys(field).find(|attribute| editors.has_field_drawer(attribute))
                 else {
                     continue;
                 };

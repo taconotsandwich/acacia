@@ -106,30 +106,15 @@ pub fn qualify_one_pump_replication(
         observation.ordered_pump_pairs,
         1_u32,
     );
-    require_equal(
-        &mut violations,
-        "server entity count",
-        state.server_entity_count,
-        1_u32,
-    );
-    require_equal(
-        &mut violations,
-        "client entity count",
-        state.client_entity_count,
-        1_u32,
-    );
+    require_equal(&mut violations, "server entity count", state.server_entity_count, 1_u32);
+    require_equal(&mut violations, "client entity count", state.client_entity_count, 1_u32);
     require_equal(
         &mut violations,
         "server registry count",
         state.server_registry_count,
         1_usize,
     );
-    require_equal(
-        &mut violations,
-        "client peer count",
-        state.client_peer_count,
-        1_usize,
-    );
+    require_equal(&mut violations, "client peer count", state.client_peer_count, 1_usize);
     require_equal(
         &mut violations,
         "client mapping count",
@@ -193,16 +178,8 @@ pub fn qualify_one_pump_replication(
             state.client_last_received_tick,
         );
         require_empty(&mut violations, "applied message spawns", &message.spawns);
-        require_empty(
-            &mut violations,
-            "applied message despawns",
-            &message.despawns,
-        );
-        require_empty(
-            &mut violations,
-            "applied message component removals",
-            &message.removals,
-        );
+        require_empty(&mut violations, "applied message despawns", &message.despawns);
+        require_empty(&mut violations, "applied message component removals", &message.removals);
         require_equal(
             &mut violations,
             "applied replication entry count",
@@ -222,12 +199,7 @@ pub fn qualify_one_pump_replication(
                 entry.component_type_id,
                 expected.health_component_type_id,
             );
-            require_equal(
-                &mut violations,
-                "applied entry is a delta",
-                entry.full_snapshot,
-                false,
-            );
+            require_equal(&mut violations, "applied entry is a delta", entry.full_snapshot, false);
             if entry.payload_bytes == 0 {
                 violations.push("applied entry payload is empty".to_owned());
             }
@@ -279,18 +251,13 @@ where
     T: fmt::Debug + PartialEq,
 {
     if actual != expected {
-        violations.push(format!(
-            "{label} differs: expected {expected:?}, observed {actual:?}"
-        ));
+        violations.push(format!("{label} differs: expected {expected:?}, observed {actual:?}"));
     }
 }
 
 fn require_empty<T>(violations: &mut Vec<String>, label: &str, values: &[T]) {
     if !values.is_empty() {
-        violations.push(format!(
-            "{label} contains {} unrelated item(s)",
-            values.len()
-        ));
+        violations.push(format!("{label} contains {} unrelated item(s)", values.len()));
     }
 }
 

@@ -62,27 +62,18 @@ fn route_disconnection_requires_consent_even_if_apple_suggests_automatic_resume(
             .iter()
             .all(|change| change.reason == AudioSessionReason::RouteUnavailable)
     );
-    assert_eq!(
-        inner.notices.back().unwrap().recovery,
-        AudioSessionRecovery::Succeeded
-    );
+    assert_eq!(inner.notices.back().unwrap().recovery, AudioSessionRecovery::Succeeded);
 }
 
 #[test]
 fn microphone_and_application_interruptions_keep_their_reasons_through_recovery() {
-    for reason in [
-        AudioSessionReason::MicrophoneMuted,
-        AudioSessionReason::AppSuspended,
-    ] {
+    for reason in [AudioSessionReason::MicrophoneMuted, AudioSessionReason::AppSuspended] {
         let session = Session::default();
         session.interrupted(reason);
         let revision = session.interruption_ended(true).unwrap();
         session.complete_resume(revision, Ok(()));
         let inner = session.inner.lock().unwrap();
         assert!(inner.notices.iter().all(|change| change.reason == reason));
-        assert_eq!(
-            inner.notices.back().unwrap().recovery,
-            AudioSessionRecovery::Succeeded
-        );
+        assert_eq!(inner.notices.back().unwrap().recovery, AudioSessionRecovery::Succeeded);
     }
 }

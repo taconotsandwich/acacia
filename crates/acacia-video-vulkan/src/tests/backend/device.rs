@@ -38,9 +38,7 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
     let properties = unsafe { instance.get_physical_device_properties(physical_device) };
     // SAFETY: the physical-device handle belongs to the renderer's live
     // instance, and ash owns the temporary result allocation.
-    let Ok(extensions) =
-        (unsafe { instance.enumerate_device_extension_properties(physical_device) })
-    else {
+    let Ok(extensions) = (unsafe { instance.enumerate_device_extension_properties(physical_device) }) else {
         return None;
     };
     let required = [
@@ -49,11 +47,9 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
         ash::khr::video_decode_av1::NAME,
     ];
     if required.iter().any(|required| {
-        !extensions.iter().any(|extension| {
-            extension
-                .extension_name_as_c_str()
-                .is_ok_and(|name| name == *required)
-        })
+        !extensions
+            .iter()
+            .any(|extension| extension.extension_name_as_c_str().is_ok_and(|name| name == *required))
     }) {
         return None;
     }
@@ -94,9 +90,7 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
     // SAFETY: this checked instance procedure receives a valid physical device;
     // a null output pointer requests only the queue-family count.
     unsafe {
-        (instance
-            .fp_v1_1()
-            .get_physical_device_queue_family_properties2)(
+        (instance.fp_v1_1().get_physical_device_queue_family_properties2)(
             physical_device,
             &mut count,
             std::ptr::null_mut(),
@@ -113,9 +107,7 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
         // each borrowing its own initialized video entry as pNext until the
         // query returns.
         unsafe {
-            (instance
-                .fp_v1_1()
-                .get_physical_device_queue_family_properties2)(
+            (instance.fp_v1_1().get_physical_device_queue_family_properties2)(
                 physical_device,
                 &mut count,
                 queues.as_mut_ptr(),
@@ -235,9 +227,7 @@ fn physical_profile_has_format(interop: &VulkanInterop, usage: vk::ImageUsageFla
         };
         if result == vk::Result::SUCCESS {
             formats.truncate(count.min(capacity) as usize);
-            return formats
-                .iter()
-                .any(|format| physical_format_is_usable(format, usage));
+            return formats.iter().any(|format| physical_format_is_usable(format, usage));
         }
         if result != vk::Result::INCOMPLETE {
             return false;
@@ -260,19 +250,13 @@ fn physical_profile_has_format(interop: &VulkanInterop, usage: vk::ImageUsageFla
     false
 }
 
-fn physical_format_is_usable(
-    format: &vk::VideoFormatPropertiesKHR<'_>,
-    usage: vk::ImageUsageFlags,
-) -> bool {
+fn physical_format_is_usable(format: &vk::VideoFormatPropertiesKHR<'_>, usage: vk::ImageUsageFlags) -> bool {
     let mapping = format.component_mapping;
     matches!(
         format.format,
         vk::Format::G8_B8_R8_3PLANE_420_UNORM | vk::Format::G8_B8R8_2PLANE_420_UNORM
     ) && format.image_type == vk::ImageType::TYPE_2D
-        && matches!(
-            format.image_tiling,
-            vk::ImageTiling::OPTIMAL | vk::ImageTiling::LINEAR
-        )
+        && matches!(format.image_tiling, vk::ImageTiling::OPTIMAL | vk::ImageTiling::LINEAR)
         && format.image_usage_flags.contains(usage)
         && mapping.r == vk::ComponentSwizzle::IDENTITY
         && mapping.g == vk::ComponentSwizzle::IDENTITY

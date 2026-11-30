@@ -50,10 +50,7 @@ fn active_tracked<F: QueryFilter<Active>>(world: &World, reader: &mut ChangeRead
     sorted(seen)
 }
 
-fn all_tracked<F: QueryFilter<IncludeInactive>>(
-    world: &World,
-    reader: &mut ChangeReader,
-) -> Vec<Entity> {
+fn all_tracked<F: QueryFilter<IncludeInactive>>(world: &World, reader: &mut ChangeReader) -> Vec<Entity> {
     let mut seen = Vec::new();
     world.query_each_tracked::<Entity, IncludeInactive, F>(reader, |(_, entity)| seen.push(entity));
     sorted(seen)
@@ -135,10 +132,7 @@ fn with_and_without_follow_the_enable_state_under_active() {
         active_with::<(With<Health>, Without<Position>)>(&world),
         sorted(vec![disabled, bare])
     );
-    assert_eq!(
-        all_with::<With<Position>>(&world),
-        sorted(vec![enabled, disabled])
-    );
+    assert_eq!(all_with::<With<Position>>(&world), sorted(vec![enabled, disabled]));
     assert_eq!(all_with::<Without<Position>>(&world), vec![bare]);
 }
 
@@ -174,20 +168,11 @@ fn enabling_a_component_counts_as_added_and_changed_under_active() {
 
     world.set_component_enabled::<Position>(entity, true);
     let mut added = changed;
-    assert_eq!(
-        active_tracked::<Changed<Position>>(&world, &mut changed),
-        vec![entity]
-    );
-    assert_eq!(
-        active_tracked::<Added<Position>>(&world, &mut added),
-        vec![entity]
-    );
+    assert_eq!(active_tracked::<Changed<Position>>(&world, &mut changed), vec![entity]);
+    assert_eq!(active_tracked::<Added<Position>>(&world, &mut added), vec![entity]);
     assert!(active_tracked::<Changed<Position>>(&world, &mut changed).is_empty());
 
-    assert_eq!(
-        all_tracked::<Changed<Position>>(&world, &mut structural),
-        vec![entity]
-    );
+    assert_eq!(all_tracked::<Changed<Position>>(&world, &mut structural), vec![entity]);
     world.set_component_enabled::<Position>(entity, false);
     world.set_component_enabled::<Position>(entity, true);
     assert!(all_tracked::<Changed<Position>>(&world, &mut structural).is_empty());
@@ -204,16 +189,10 @@ fn activating_an_entity_does_not_add_its_disabled_components() {
 
     world.set_active(entity, true);
     assert!(active_tracked::<Added<Position>>(&world, &mut position).is_empty());
-    assert_eq!(
-        active_tracked::<Added<Health>>(&world, &mut health),
-        vec![entity]
-    );
+    assert_eq!(active_tracked::<Added<Health>>(&world, &mut health), vec![entity]);
 
     world.set_component_enabled::<Position>(entity, true);
-    assert_eq!(
-        active_tracked::<Added<Position>>(&world, &mut position),
-        vec![entity]
-    );
+    assert_eq!(active_tracked::<Added<Position>>(&world, &mut position), vec![entity]);
 }
 
 #[test]
@@ -232,10 +211,7 @@ fn deactivated_reports_a_component_once_whichever_way_it_stopped() {
 
     world.set_active(entity, false);
     assert!(all_tracked::<Deactivated<Position>>(&world, &mut position).is_empty());
-    assert_eq!(
-        all_tracked::<Deactivated<Health>>(&world, &mut health),
-        vec![entity]
-    );
+    assert_eq!(all_tracked::<Deactivated<Health>>(&world, &mut health), vec![entity]);
 }
 
 #[test]
@@ -263,8 +239,7 @@ fn parallel_iteration_skips_disabled_components() {
     }
 
     let read = ChangeRead::new(ChangeCursor::START, world.change_cursor());
-    let query =
-        Query::<&Position, Active>::acquire(world.archetypes(), None, read, ChangeCursor::START);
+    let query = Query::<&Position, Active>::acquire(world.archetypes(), None, read, ChangeCursor::START);
     let sum = AtomicUsize::new(0);
     query.par_each(|position| {
         sum.fetch_add(position.x as usize, Ordering::SeqCst);
@@ -288,10 +263,7 @@ fn raw_iteration_skips_disabled_instances_under_active() {
         xs
     };
     assert_eq!(instances(ActivityPolicyKind::Active), vec![2.0]);
-    assert_eq!(
-        instances(ActivityPolicyKind::IncludeInactive),
-        vec![1.0, 2.0, 3.0]
-    );
+    assert_eq!(instances(ActivityPolicyKind::IncludeInactive), vec![1.0, 2.0, 3.0]);
 
     let mut base = Vec::new();
     world.for_each_component::<Position>(Active, |_, position| base.push(position.x));
@@ -315,21 +287,13 @@ fn required_component_masks_agree_across_chunk_and_batch_boundaries() {
     world.query_each::<(&Position, &Health), IncludeInactive, ()>(|(activity, (position, _))| {
         flags.push((position.x as usize, activity.is_active()));
     });
-    assert_eq!(
-        flags,
-        expected.iter().copied().enumerate().collect::<Vec<_>>()
-    );
+    assert_eq!(flags, expected.iter().copied().enumerate().collect::<Vec<_>>());
     world.query_each_mut::<(&Position, &mut Health), Active, ()>(|(_, health)| health.hp = 2);
     world.query_each::<(&Position, &Health), IncludeInactive, ()>(|(_, (position, health))| {
         assert_eq!(health.hp, if expected[position.x as usize] { 2 } else { 1 });
     });
     let read = ChangeRead::new(ChangeCursor::START, world.change_cursor());
-    let query = Query::<(&Position, &Health), Active>::acquire(
-        world.archetypes(),
-        None,
-        read,
-        ChangeCursor::START,
-    );
+    let query = Query::<(&Position, &Health), Active>::acquire(world.archetypes(), None, read, ChangeCursor::START);
     let sum = AtomicUsize::new(0);
     query.par_each(|(position, _)| {
         sum.fetch_add(position.x as usize, Ordering::SeqCst);
@@ -363,14 +327,8 @@ fn setting_the_existing_enable_state_does_not_repeat_change_notifications() {
     assert!(all_tracked::<Deactivated<Position>>(&world, &mut deactivated).is_empty());
 
     assert!(world.set_component_enabled::<Position>(entity, true));
-    assert_eq!(
-        active_tracked::<Added<Position>>(&world, &mut added),
-        vec![entity]
-    );
-    assert_eq!(
-        active_tracked::<Changed<Position>>(&world, &mut changed),
-        vec![entity]
-    );
+    assert_eq!(active_tracked::<Added<Position>>(&world, &mut added), vec![entity]);
+    assert_eq!(active_tracked::<Changed<Position>>(&world, &mut changed), vec![entity]);
     assert!(world.set_component_enabled::<Position>(entity, true));
     assert!(active_tracked::<Added<Position>>(&world, &mut added).is_empty());
     assert!(active_tracked::<Changed<Position>>(&world, &mut changed).is_empty());

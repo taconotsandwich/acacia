@@ -5,10 +5,9 @@ use acacia_ecs::world::World;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_fatal;
 use acacia_scripting_core::script_packet::{
-    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry,
-    DispatchPhaseRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
-    PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchControl, ScriptDispatchPhase, ScriptStorageEpoch, WireResult,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, DispatchPhaseEntry, DispatchPhaseRecord,
+    Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, PacketHeader,
+    PacketStatus, PacketView, ScriptDispatchControl, ScriptDispatchPhase, ScriptStorageEpoch, WireResult,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
@@ -73,11 +72,9 @@ unsafe extern "C" fn mock_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) 
         Ok(view) => match view.header().opcode {
             Opcode::DispatchPhase => mock_dispatch_phase(&view),
             Opcode::DispatchControl => mock_dispatch_controls(&view),
-            _ => Err(
-                acacia_scripting_core::script_packet::WireError::InvalidSemantics(
-                    "test dispatcher received a non-dispatch opcode",
-                ),
-            ),
+            _ => Err(acacia_scripting_core::script_packet::WireError::InvalidSemantics(
+                "test dispatcher received a non-dispatch opcode",
+            )),
         }
         .map_or(PacketStatus::InvalidPacket, |()| PacketStatus::Ok),
         Err(_) => PacketStatus::InvalidPacket,
@@ -108,11 +105,7 @@ fn mock_dispatch_phase(view: &PacketView<'_>) -> WireResult<()> {
     view.validate_top_level::<DispatchPhaseRecord>()?;
     let header = view.header();
     let phase = view.records::<DispatchPhaseRecord>(header.records_offset, 1, "test phase")?[0];
-    let entries = view.records::<DispatchPhaseEntry>(
-        phase.entries_offset,
-        phase.entry_count,
-        "test phase entries",
-    )?;
+    let entries = view.records::<DispatchPhaseEntry>(phase.entries_offset, phase.entry_count, "test phase entries")?;
     phase.validate_entries(&entries)?;
     let phase_number = u32::from(u16::from(phase.phase));
     BATCH_CALLS.with(|calls| {
@@ -174,11 +167,8 @@ fn mock_phase_passes(entries: &[DispatchPhaseEntry], phase: ScriptDispatchPhase,
 fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
     view.validate_top_level::<DispatchControlRecord>()?;
     let header = view.header();
-    let controls = view.records::<DispatchControlRecord>(
-        header.records_offset,
-        header.record_count,
-        "test controls",
-    )?;
+    let controls =
+        view.records::<DispatchControlRecord>(header.records_offset, header.record_count, "test controls")?;
     for control in controls {
         match control.control {
             ScriptDispatchControl::BeginFrame => mock_frame_begin(),

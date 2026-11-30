@@ -44,12 +44,6 @@ fn cross_target_run_fails_before_building() {
     } else {
         TargetPlatform::Windows
     };
-    let error = run_desktop(
-        Path::new("/missing-project"),
-        BuildProfile::Dev,
-        target,
-        None,
-    )
-    .unwrap_err();
+    let error = run_desktop(Path::new("/missing-project"), BuildProfile::Dev, target, None).unwrap_err();
     assert!(error.to_string().contains("cannot run target"));
 }

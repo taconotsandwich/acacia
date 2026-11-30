@@ -5,9 +5,7 @@ use acacia_app::App;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::{GpuDevice, TextureFormat};
-use acacia_render::{
-    CameraClearMode, RenderOutputDescriptor, RenderPipeline, drive_render_pipeline,
-};
+use acacia_render::{CameraClearMode, RenderOutputDescriptor, RenderPipeline, drive_render_pipeline};
 use acacia_render2d::{Rect2, Sprite, SpriteRenderer};
 use acacia_shader_groups::CrateRegistry;
 use glam::Vec2;
@@ -19,12 +17,7 @@ use super::{assert_pixels, camera, camera_app_from, render, spawn_camera, window
 
 /// An sRGB grey, as an atlas texel and as an authored colour.
 const GREY: u8 = 128;
-const GREY_COLOR: [f32; 4] = [
-    GREY as f32 / 255.0,
-    GREY as f32 / 255.0,
-    GREY as f32 / 255.0,
-    1.0,
-];
+const GREY_COLOR: [f32; 4] = [GREY as f32 / 255.0, GREY as f32 / 255.0, GREY as f32 / 255.0, 1.0];
 
 /// The pre-exposure of an output that is not a `Camera2D`'s, such as an
 /// editor camera's.
@@ -36,10 +29,7 @@ fn post_chain_app(gpu: &GpuDevice) -> App {
     let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
         .iter()
         .copied()
-        .chain([(
-            "acacia-post",
-            acacia_post::shader_registry::SHARED_VARIANT_SETS,
-        )])
+        .chain([("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS)])
         .collect();
     // The 2D-only runtime installs the chain before the 2D plugins, which
     // place the layer ahead of the tone map.
@@ -91,22 +81,14 @@ fn a_2d_post_chain_tone_maps_the_linear_light_of_its_tiles_and_background() {
     // Sees world x in [0, 64]; the tile ends at x = 32, pixel 32.
     spawn_camera(
         &mut app,
-        camera(
-            0,
-            [0.0, 0.0, 1.0, 1.0],
-            CameraClearMode::SolidColor,
-            GREY_COLOR,
-        ),
+        camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, GREY_COLOR),
         Vec2::new(32.0, 0.0),
     );
 
     let pixels = render(&mut app, &gpu, output);
 
     let tone_mapped_grey = grey(GREY as f32 / 255.0);
-    assert_pixels(
-        &pixels,
-        &[(16, 32, tone_mapped_grey), (48, 32, tone_mapped_grey)],
-    );
+    assert_pixels(&pixels, &[(16, 32, tone_mapped_grey), (48, 32, tone_mapped_grey)]);
 }
 
 #[test]
@@ -124,17 +106,11 @@ fn a_2d_post_chain_tone_maps_the_linear_light_of_its_sprites() {
     ));
     let entity = app.world.spawn();
     app.world.add_component(entity, SpriteRenderer::new(sprite));
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform2D::default());
     let (mut app, output) = camera_app_from(&gpu, app, TextureFormat::Rgba8UnormSrgb);
     spawn_camera(
         &mut app,
-        camera(
-            0,
-            [0.0, 0.0, 1.0, 1.0],
-            CameraClearMode::SolidColor,
-            [0.0; 4],
-        ),
+        camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, [0.0; 4]),
         Vec2::ZERO,
     );
 
@@ -173,12 +149,7 @@ fn a_2d_layer_drawn_into_hdr_keeps_its_colours_at_the_outputs_exposure() {
     // The tile covers the whole view.
     spawn_camera(
         &mut app,
-        camera(
-            0,
-            [0.0, 0.0, 1.0, 1.0],
-            CameraClearMode::DontClear,
-            [0.0; 4],
-        ),
+        camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::DontClear, [0.0; 4]),
         Vec2::ZERO,
     );
 
@@ -215,10 +186,7 @@ fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
     let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
         .iter()
         .copied()
-        .chain([(
-            "acacia-post",
-            acacia_post::shader_registry::SHARED_VARIANT_SETS,
-        )])
+        .chain([("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS)])
         .collect();
     for format in [
         TextureFormat::Rgba8UnormSrgb,
@@ -226,11 +194,7 @@ fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
         TextureFormat::Rgba8Unorm,
         TextureFormat::Bgra8Unorm,
     ] {
-        let mut app = super::super::render2d_frame::render2d_resources(
-            &gpu,
-            &registries,
-            RenderPipeline::new(),
-        );
+        let mut app = super::super::render2d_frame::render2d_resources(&gpu, &registries, RenderPipeline::new());
         let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
         let ldr = image.get().unwrap().gpu_texture.unwrap();
         let mut pipeline = RenderPipeline::new();

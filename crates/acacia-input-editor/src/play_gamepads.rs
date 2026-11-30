@@ -49,8 +49,7 @@ impl PlayGamepads {
 
 impl PlayInputPump for PlayGamepads {
     fn forward(&mut self, session: &mut EditorSession) {
-        self.provider
-            .poll(&mut self.events, &mut self.text, &mut self.controls);
+        self.provider.poll(&mut self.events, &mut self.text, &mut self.controls);
         self.text.clear();
         let playing = session.play_session_state().is_active();
         for event in self.events.drain(..) {

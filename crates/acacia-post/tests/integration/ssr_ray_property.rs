@@ -102,14 +102,8 @@ fn reflection_matches_glam_vec3_reflect() {
     // which itself matches the WGSL spec.
     let cases = [
         (Vec3::new(0.0, 0.0, -1.0), Vec3::new(0.0, 0.0, -1.0)),
-        (
-            Vec3::new(0.3, 0.4, -0.5).normalize(),
-            Vec3::new(0.0, 1.0, 0.0),
-        ),
-        (
-            Vec3::new(1.0, 0.5, -0.7).normalize(),
-            Vec3::new(0.0, 0.0, -1.0),
-        ),
+        (Vec3::new(0.3, 0.4, -0.5).normalize(), Vec3::new(0.0, 1.0, 0.0)),
+        (Vec3::new(1.0, 0.5, -0.7).normalize(), Vec3::new(0.0, 0.0, -1.0)),
     ];
 
     for (incident, normal) in cases {

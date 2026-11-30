@@ -9,11 +9,7 @@ fn fixture_engine(root: &Path, output: &str) {
     )
     .unwrap();
     let source = root.join("src/main.rs");
-    fs::write(
-        &source,
-        format!("fn main() {{ println!(\"{output}\"); }}\n"),
-    )
-    .unwrap();
+    fs::write(&source, format!("fn main() {{ println!(\"{output}\"); }}\n")).unwrap();
     let old = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
     fs::File::options()
         .write(true)
@@ -39,10 +35,9 @@ fn build_and_run(engine: &Path, cache_root: &Path) -> String {
         "fixture build failed: {}",
         String::from_utf8_lossy(&build.stderr)
     );
-    let executable = target_dir.join("debug").join(format!(
-        "runtime-cache-fixture{}",
-        std::env::consts::EXE_SUFFIX
-    ));
+    let executable = target_dir
+        .join("debug")
+        .join(format!("runtime-cache-fixture{}", std::env::consts::EXE_SUFFIX));
     let run = Command::new(executable).output().unwrap();
     assert!(run.status.success());
     String::from_utf8(run.stdout).unwrap()
@@ -63,10 +58,7 @@ fn engine_checkout_switch_does_not_reuse_newer_runtime_from_another_source_root(
     assert_eq!(build_and_run(&first, &cache_root), "first runtime\n");
     assert_eq!(build_and_run(&second, &cache_root), "second runtime\n");
     assert_eq!(build_and_run(&first, &cache_root), "first runtime\n");
-    assert_eq!(
-        fs::read_to_string(legacy_artifact).unwrap(),
-        "legacy output"
-    );
+    assert_eq!(fs::read_to_string(legacy_artifact).unwrap(), "legacy output");
 }
 
 #[cfg(unix)]
@@ -117,8 +109,7 @@ fn runtime_build_scripts_use_shared_intermediates_with_deep_project_artifacts() 
 "#,
     )
     .unwrap();
-    let target =
-        engine_source_cache(&host.join("target"), &super::super::workspace_root()).unwrap();
+    let target = engine_source_cache(&host.join("target"), &super::super::workspace_root()).unwrap();
     let report = project.join("observed-build-script-directory");
     let mut command = Command::new("cargo");
     command
@@ -128,9 +119,7 @@ fn runtime_build_scripts_use_shared_intermediates_with_deep_project_artifacts() 
         .env("ACACIA_RUNTIME_BUILD_PATH_REPORT", &report)
         .env_remove("CARGO_BUILD_TARGET");
     let shared = configure_shared_host_build(&ctx, &host, None, &mut command).unwrap();
-    let output = ctx
-        .run_command(&mut command, "build deep runtime fixture")
-        .unwrap();
+    let output = ctx.run_command(&mut command, "build deep runtime fixture").unwrap();
     assert!(
         output.status.success(),
         "deep runtime build failed: {}",
@@ -139,10 +128,9 @@ fn runtime_build_scripts_use_shared_intermediates_with_deep_project_artifacts() 
     let intermediate = dunce::canonicalize(fs::read_to_string(report).unwrap()).unwrap();
     assert!(intermediate.starts_with(dunce::canonicalize(shared.path()).unwrap()));
     assert!(!intermediate.starts_with(dunce::canonicalize(&project).unwrap()));
-    let artifact = target.join("debug").join(format!(
-        "runtime-cache-fixture{}",
-        std::env::consts::EXE_SUFFIX
-    ));
+    let artifact = target
+        .join("debug")
+        .join(format!("runtime-cache-fixture{}", std::env::consts::EXE_SUFFIX));
     let run = Command::new(artifact).output().unwrap();
     assert!(run.status.success());
     assert_eq!(run.stdout, b"native runtime\n");

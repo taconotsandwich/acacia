@@ -80,18 +80,14 @@ pub struct UiTestTarget {
 impl UiTestTarget {
     pub fn fixture(canvas: impl Into<String>, element: impl Into<String>) -> Self {
         Self {
-            canvas: UiTestCanvas::Fixture {
-                canvas: canvas.into(),
-            },
+            canvas: UiTestCanvas::Fixture { canvas: canvas.into() },
             element: element.into(),
             item: None,
         }
     }
     pub fn window(window: impl Into<TestWindow>, element: impl Into<String>) -> Self {
         Self {
-            canvas: UiTestCanvas::Window {
-                window: window.into(),
-            },
+            canvas: UiTestCanvas::Window { window: window.into() },
             element: element.into(),
             item: None,
         }

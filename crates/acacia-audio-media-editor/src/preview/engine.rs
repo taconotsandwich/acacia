@@ -90,10 +90,7 @@ pub(super) struct PreviewWorker {
 impl PreviewWorker {
     /// Start the thread. While `playing` holds, it plays nothing: the game has
     /// the output.
-    pub(super) fn spawn(
-        counters: Arc<SharedCounters>,
-        playing: Arc<AtomicBool>,
-    ) -> Result<Self, String> {
+    pub(super) fn spawn(counters: Arc<SharedCounters>, playing: Arc<AtomicBool>) -> Result<Self, String> {
         let (commands, command_rx) = mpsc::channel();
         let (report_tx, reports) = mpsc::channel();
         let (stopped_tx, stopped) = mpsc::channel();
@@ -133,16 +130,12 @@ impl PreviewWorker {
 
     /// A way to reach the thread that does not keep it running.
     pub(super) fn commander(&self) -> Weak<Sender<Command>> {
-        self.commands
-            .as_ref()
-            .map_or_else(Weak::new, Arc::downgrade)
+        self.commands.as_ref().map_or_else(Weak::new, Arc::downgrade)
     }
 
     #[cfg(test)]
     pub(super) fn wait_report(&self, patience: Duration) -> Report {
-        self.reports
-            .recv_timeout(patience)
-            .expect("The preview never answered")
+        self.reports.recv_timeout(patience).expect("The preview never answered")
     }
 
     #[cfg(test)]
@@ -239,8 +232,7 @@ impl Auditions {
         match command {
             Command::Open(open) => self.open(open),
             Command::Resolved { request, path } => {
-                let Some(waiting) = self.waiting.take_if(|waiting| waiting.request == request)
-                else {
+                let Some(waiting) = self.waiting.take_if(|waiting| waiting.request == request) else {
                     return;
                 };
                 match path {
@@ -260,8 +252,7 @@ impl Auditions {
             Command::Release(request) => {
                 self.waiting.take_if(|waiting| waiting.request == request);
                 self.engine.take_if(|engine| engine.request == request);
-                self.selected
-                    .take_if(|selected| selected.clip.request == request);
+                self.selected.take_if(|selected| selected.clip.request == request);
             }
             #[cfg(test)]
             Command::Panic => panic!("the test asked for this"),
@@ -295,8 +286,7 @@ impl Auditions {
         let definition = std::fs::read_to_string(file)
             .map_err(|error| format!("{}: {error}", open.path))
             .and_then(|text| {
-                parse_document::<AudioEventDefinition>(&text)
-                    .map_err(|error| format!("{}: {error}", open.path))
+                parse_document::<AudioEventDefinition>(&text).map_err(|error| format!("{}: {error}", open.path))
             });
         let definition = match definition {
             Ok(definition) => definition,

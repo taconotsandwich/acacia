@@ -8,8 +8,7 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
 use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, MaterialStore, PbrMaterial,
-    ShadingPath, Specular,
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, MaterialStore, PbrMaterial, ShadingPath, Specular,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};
@@ -19,10 +18,7 @@ use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
 use super::decals::decal_pixel;
-use super::{
-    Extra, NO_EXTRA, Pixel, SIZE, glowing_blue, loaded, pixel, render, world_space_app,
-    world_space_pixels,
-};
+use super::{Extra, NO_EXTRA, Pixel, SIZE, glowing_blue, loaded, pixel, render, world_space_app, world_space_pixels};
 
 mod area_shadows;
 mod contact_shadows;
@@ -42,10 +38,7 @@ fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: acacia_light3d::Sha
         .resource::<acacia_shader::ShaderVariantCache>()
         .library()
         .clone();
-    let mut buffers = app
-        .world
-        .remove_resource::<acacia_gpu::BufferStore>()
-        .unwrap();
+    let mut buffers = app.world.remove_resource::<acacia_gpu::BufferStore>().unwrap();
     let pipeline = acacia_material::ShadowDepthPipelineRes::new(
         gpu,
         &shaders,
@@ -55,10 +48,9 @@ fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: acacia_light3d::Sha
         &config,
     )
     .unwrap();
-    app.world
-        .insert_resource(acacia_light3d::shadow::ShadowUniformBuffer {
-            buffer: pipeline.shadow_uniform_buffer,
-        });
+    app.world.insert_resource(acacia_light3d::shadow::ShadowUniformBuffer {
+        buffer: pipeline.shadow_uniform_buffer,
+    });
     app.world.insert_resource(pipeline);
     app.world.insert_resource(buffers);
     app.world.insert_resource(config);
@@ -87,23 +79,17 @@ fn author(app: &mut App, path: i64, features: &[&str]) {
             .iter()
             .any(|feature| feature.id == id && feature.enabled)
     };
-    assert_eq!(
-        on("acacia::gbuffer"),
-        path == 2,
-        "the G-buffer on path {path}"
-    );
+    assert_eq!(on("acacia::gbuffer"), path == 2, "the G-buffer on path {path}");
 }
 
 /// The screen-space and decal features, which read the G-buffer.
 fn add_advanced(app: &mut App) {
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            ssao: Some(SsaoConfig::default()),
-            ssr: Some(SsrConfig::default()),
-            decals: true,
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        ssao: Some(SsaoConfig::default()),
+        ssr: Some(SsrConfig::default()),
+        decals: true,
+        ..Default::default()
+    }));
 }
 
 const FORWARD: Extra = Extra {
@@ -182,16 +168,10 @@ fn check_same_as(gpu: &GpuDevice, extra: Extra, unauthored: Extra) {
     let want = world_space_pixels(gpu, 1, &glowing_blue(), &[], unauthored);
     let looks = [Pixel::Reddish, Pixel::Bluish, Pixel::ToneMappedWhite];
     assert!(
-        looks
-            .iter()
-            .zip(want)
-            .all(|(looks, got)| looks.matches(got)),
+        looks.iter().zip(want).all(|(looks, got)| looks.matches(got)),
         "got {want:?} unauthored, want {looks:?}"
     );
-    assert_eq!(
-        world_space_pixels(gpu, 1, &glowing_blue(), &[], extra),
-        want
-    );
+    assert_eq!(world_space_pixels(gpu, 1, &glowing_blue(), &[], extra), want);
 }
 
 #[test]
@@ -224,11 +204,7 @@ fn a_forward_renderer_draws_the_screen_space_features_from_its_prepass() {
     ] {
         assert!(drawn.contains(&id), "{id} not drawn on forward: {drawn:?}");
     }
-    for id in [
-        "acacia::gbuffer",
-        "acacia::decals",
-        "acacia::deferred_lighting",
-    ] {
+    for id in ["acacia::gbuffer", "acacia::decals", "acacia::deferred_lighting"] {
         assert!(!drawn.contains(&id), "{id} drawn on forward: {drawn:?}");
     }
     // The emissive box looks as it does with them on the deferred path.
@@ -254,10 +230,7 @@ fn a_renderer_switched_to_forward_and_back_draws_as_one_authored_deferred() {
     );
     // The decal, which only the deferred path draws, shows the difference.
     let want = decal_pixel(&gpu, deferred);
-    assert!(
-        Pixel::Reddish.matches(want),
-        "got {want:?} authored deferred"
-    );
+    assert!(Pixel::Reddish.matches(want), "got {want:?} authored deferred");
     assert_eq!(decal_pixel(&gpu, deferred_then_forward_then_deferred), want);
 }
 
@@ -290,9 +263,7 @@ fn face_view(app: &mut App, camera3d: acacia_ecs::Entity, distance: f32) {
         .unwrap()
         .exposure
         .ev100 = 0.0;
-    *app.world
-        .get_component_mut::<GlobalTransform3D>(camera3d)
-        .unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
         position: FACE + distance * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -380,9 +351,7 @@ fn sun_and_occluder(app: &mut App) {
 
 pub(super) fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acacia_ecs::Entity {
     let material = MaterialId(AssetId::new());
-    app.world
-        .resource_mut::<MaterialStore>()
-        .insert(material, white());
+    app.world.resource_mut::<MaterialStore>().insert(material, white());
     let occluder = app.world.spawn();
     app.world.add_component(
         occluder,
@@ -423,10 +392,7 @@ fn a_deferred_renderer_lights_a_far_surface_where_a_forward_one_does() {
         );
         let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, white(), lamp);
         assert!(
-            deferred
-                .iter()
-                .zip(forward)
-                .all(|(d, f)| d.abs_diff(f) <= 8),
+            deferred.iter().zip(forward).all(|(d, f)| d.abs_diff(f) <= 8),
             "at {sample_count}x got {deferred:?} deferred, want {forward:?} as forward"
         );
     }
@@ -446,10 +412,7 @@ fn a_forward_renderer_shadows_a_surface_as_a_deferred_one_does() {
         );
         let forward = face_pixel(&gpu, sample_count, FORWARD, white(), sun_and_occluder);
         assert!(
-            forward
-                .iter()
-                .zip(deferred)
-                .all(|(f, d)| f.abs_diff(d) <= 8),
+            forward.iter().zip(deferred).all(|(f, d)| f.abs_diff(d) <= 8),
             "at {sample_count}x got {forward:?} forward, want {deferred:?} as deferred"
         );
     }
@@ -470,10 +433,7 @@ fn a_deferred_renderer_reflects_an_index_of_refraction_as_a_forward_one_does() {
         );
         let deferred = face_pixel(&gpu, sample_count, NO_EXTRA, diamond(), lamp);
         assert!(
-            deferred
-                .iter()
-                .zip(forward)
-                .all(|(d, f)| d.abs_diff(f) <= 8),
+            deferred.iter().zip(forward).all(|(d, f)| d.abs_diff(f) <= 8),
             "at {sample_count}x got {deferred:?} deferred, want {forward:?} as forward"
         );
     }
@@ -549,9 +509,7 @@ fn check_edge_blends(gpu: &GpuDevice, extra: Extra) {
     let clear = u16::from(*single.iter().min().unwrap());
     let sheet = u16::from(*single.iter().max().unwrap());
     let between = |green: &u8| (clear + 16..sheet.saturating_sub(16)).contains(&u16::from(*green));
-    let step = single
-        .windows(2)
-        .position(|pair| pair[0].abs_diff(pair[1]) > 64);
+    let step = single.windows(2).position(|pair| pair[0].abs_diff(pair[1]) > 64);
     let Some(step) = step.filter(|_| !single.iter().any(between)) else {
         panic!("at 1x the row's green is {single:?}, not one step from the clear to the sheet");
     };

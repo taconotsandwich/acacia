@@ -10,24 +10,19 @@ pub mod spatial;
 mod spatial_params;
 
 pub use ambisonic::{AmbisonicOptions, AmbisonicSpace};
-pub use geometry::{
-    GeometryDimension, GeometryOcclusionOptions, GeometryOcclusionState, GeometryOcclusionStatus,
-};
+pub use geometry::{GeometryDimension, GeometryOcclusionOptions, GeometryOcclusionState, GeometryOcclusionStatus};
 pub use reverb_zone::{
-    MAX_REVERB_BUSES, MAX_REVERB_ZONES, PreparedReverbZones, ReverbZone, ReverbZoneBounds,
-    ReverbZoneId,
+    MAX_REVERB_BUSES, MAX_REVERB_ZONES, PreparedReverbZones, ReverbZone, ReverbZoneBounds, ReverbZoneId,
 };
 pub use schema::{
-    AudioDiffractionSettings, AudioListener2D, AudioListener3D, AudioPortal, AudioReflectSettings,
-    AudioRoom, AudioSurface, AudioSurfaceMaterial, MultiPositionEmitter, MultiPositionMode,
+    AudioDiffractionSettings, AudioListener2D, AudioListener3D, AudioPortal, AudioReflectSettings, AudioRoom,
+    AudioSurface, AudioSurfaceMaterial, MultiPositionEmitter, MultiPositionMode,
 };
 pub use spatial::PreparedAttenuation;
 #[cfg(feature = "hrtf")]
 pub use spatial::hrtf::{HrtfDataset, HrtfMeasurement, MeasuredHrtf};
 pub use spatial::hrtf::{HrtfSpatializer, PanningSpatializer, Spatializer};
-pub use spatial::listeners::{
-    AudioListener, ListenerBlend, ListenerSelection, ListenerSet, MAX_LISTENERS,
-};
+pub use spatial::listeners::{AudioListener, ListenerBlend, ListenerSelection, ListenerSet, MAX_LISTENERS};
 pub use spatial::renderers::PreparedSpatializers;
 pub use spatial::{
     ListenerState,

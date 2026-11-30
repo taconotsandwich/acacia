@@ -17,11 +17,7 @@ fn schedule(
 }
 
 /// Copy a handle's points into `out` when they fit; the point count or -1.
-fn get(
-    target: Option<&FfiAudioAutomationTarget>,
-    id: u64,
-    out: &mut FfiAudioAutomationPoint,
-) -> i32 {
+fn get(target: Option<&FfiAudioAutomationTarget>, id: u64, out: &mut FfiAudioAutomationPoint) -> i32 {
     // SAFETY: `out` is one writable element.
     unsafe { acacia_audio_automation_get_points(target, id, out, 1) }
 }
@@ -55,13 +51,7 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
     let mut state = AudioState::new(tx, &config);
     let voice = state
         .play(
-            &AudioClip::buffered(
-                std::sync::Arc::from([0.25; 4]),
-                48_000,
-                1,
-                4,
-                4.0 / 48_000.0,
-            ),
+            &AudioClip::buffered(std::sync::Arc::from([0.25; 4]), 48_000, 1, 4, 4.0 / 48_000.0),
             &PlayOptions::default(),
         )
         .unwrap();
@@ -105,10 +95,7 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
                 assert_eq!(handle, 999);
                 assert_eq!(set_send(owner, 29, 0.5, tap), StatusCode::Ok);
                 rx.recv().unwrap();
-                assert_eq!(
-                    schedule(Some(&target), &point, Out::from(&mut handle)),
-                    StatusCode::Ok
-                );
+                assert_eq!(schedule(Some(&target), &point, Out::from(&mut handle)), StatusCode::Ok);
                 match rx.recv().unwrap() {
                     AudioCommand::SetAutomation { target, curve, .. } => {
                         let tap = if tap == 0 {
@@ -139,10 +126,7 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
                 assert_eq!(get(Some(&target), handle, &mut out), 1);
                 assert_eq!(out.dsp_sample, point.dsp_sample);
                 assert_eq!(out.value, 0.25);
-                let wrong_tap = FfiAudioAutomationTarget {
-                    tap: 1 - tap,
-                    ..target
-                };
+                let wrong_tap = FfiAudioAutomationTarget { tap: 1 - tap, ..target };
                 assert_eq!(
                     acacia_audio_automation_cancel(Some(&wrong_tap), handle),
                     StatusCode::InvalidArgument
@@ -208,15 +192,9 @@ fn automation_target_validation_precedes_world_access() {
         );
         assert_eq!(out, 987);
     }
-    assert_eq!(
-        schedule(None, &point, Out::from(&mut out)),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(schedule(None, &point, Out::from(&mut out)), StatusCode::InvalidArgument);
     // SAFETY: a null buffer is never written.
     let count = unsafe { acacia_audio_automation_get_points(None, 1, std::ptr::null_mut(), 0) };
     assert_eq!(count, -1);
-    assert_eq!(
-        acacia_audio_automation_cancel(None, 1),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_automation_cancel(None, 1), StatusCode::InvalidArgument);
 }

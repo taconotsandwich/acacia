@@ -35,17 +35,14 @@ impl AppExit {
     }
 
     pub fn request_with_code(&self, exit_code: i32) {
-        match self.state.phase.compare_exchange(
-            APP_EXIT_OPEN,
-            APP_EXIT_RESERVED,
-            Ordering::Acquire,
-            Ordering::Acquire,
-        ) {
+        match self
+            .state
+            .phase
+            .compare_exchange(APP_EXIT_OPEN, APP_EXIT_RESERVED, Ordering::Acquire, Ordering::Acquire)
+        {
             Ok(_) => {
                 self.state.exit_code.store(exit_code, Ordering::Relaxed);
-                self.state
-                    .phase
-                    .store(APP_EXIT_PUBLISHED, Ordering::Release);
+                self.state.phase.store(APP_EXIT_PUBLISHED, Ordering::Release);
             }
             Err(APP_EXIT_RESERVED) => {
                 while self.state.phase.load(Ordering::Acquire) == APP_EXIT_RESERVED {

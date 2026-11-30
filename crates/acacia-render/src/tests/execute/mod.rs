@@ -13,11 +13,9 @@ fn timestamp_markers_bracket_recorded_packets_in_submission_order() {
     let mut executor = ReadyExecutor::default();
     executor.prepare([2_u32, 0, 1].into_iter(), &[0, 0, 0]);
     executor.execute(&[vec![], vec![], vec![]], 3, |payload| {
-        let mut encoder = fixture
-            .gpu
-            .create_command_encoder(&gpu::api::CommandEncoderDescriptor {
-                label: Some("recorded pass payload"),
-            });
+        let mut encoder = fixture.gpu.create_command_encoder(&gpu::api::CommandEncoderDescriptor {
+            label: Some("recorded pass payload"),
+        });
         // Distinguishable commands let the existing timestamp mock observe
         // where each original pass packet lands relative to its two markers.
         pass_payloads.write_timestamp(&mut encoder, payload);
@@ -349,11 +347,7 @@ fn two_pass_chain_executes_in_order() {
     graph.add_pass("first", |b| {
         b.write_color("intermediate", acacia_gpu::TextureFormat::Rgba8Unorm);
         b.set_execute(move |_ctx, _res| {
-            assert_eq!(
-                s1.fetch_add(1, Ordering::SeqCst),
-                0,
-                "first pass ran out of order"
-            );
+            assert_eq!(s1.fetch_add(1, Ordering::SeqCst), 0, "first pass ran out of order");
         });
     });
 
@@ -363,11 +357,7 @@ fn two_pass_chain_executes_in_order() {
         b.read("intermediate");
         b.write_to("output");
         b.set_execute(move |_ctx, _res| {
-            assert_eq!(
-                s2.fetch_add(1, Ordering::SeqCst),
-                1,
-                "second pass ran out of order"
-            );
+            assert_eq!(s2.fetch_add(1, Ordering::SeqCst), 1, "second pass ran out of order");
         });
     });
     graph.set_output("output");
@@ -467,12 +457,7 @@ fn overdraw_uses_load_not_clear() {
     let texture = textures.texture(output_handle).unwrap();
     let data = pollster::block_on(acacia_gpu::read_texture_rgba8(&gpu, texture, width, height));
     for (i, chunk) in data.chunks(4).enumerate() {
-        assert_eq!(
-            chunk,
-            &[0, 0, 0, 255],
-            "pixel {i}: expected black, got {:?}",
-            chunk
-        );
+        assert_eq!(chunk, &[0, 0, 0, 255], "pixel {i}: expected black, got {:?}", chunk);
     }
 }
 

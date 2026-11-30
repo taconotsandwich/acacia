@@ -78,11 +78,7 @@ impl FilterOp {
             Self::DropShadow(shadow) => {
                 shadow.offset_x.abs().max(shadow.offset_y.abs()) + shadow.deviation() * BLUR_REACH
             }
-            Self::Brightness(_)
-            | Self::Contrast(_)
-            | Self::Grayscale(_)
-            | Self::Opacity(_)
-            | Self::Saturate(_) => 0.0,
+            Self::Brightness(_) | Self::Contrast(_) | Self::Grayscale(_) | Self::Opacity(_) | Self::Saturate(_) => 0.0,
         }
     }
 }

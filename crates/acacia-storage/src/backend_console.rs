@@ -53,11 +53,7 @@ where
 }
 
 fn validate_key(key: &str) -> Result<(), PersistenceError> {
-    if key.is_empty()
-        || key.starts_with('/')
-        || key.contains("..")
-        || key.split('/').any(str::is_empty)
-    {
+    if key.is_empty() || key.starts_with('/') || key.contains("..") || key.split('/').any(str::is_empty) {
         return Err(PersistenceError::InvalidKey(key.to_string()));
     }
     Ok(())

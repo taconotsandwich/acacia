@@ -2,11 +2,10 @@
 
 use acacia_audio::{AudioListener2D, AudioListener3D};
 use acacia_audio_ffi::{
-    acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_weight,
-    acacia_audio_listener2d_set_index, acacia_audio_listener2d_set_weight,
-    acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume,
-    acacia_audio_listener3d_get_weight, acacia_audio_listener3d_set_index,
-    acacia_audio_listener3d_set_volume, acacia_audio_listener3d_set_weight,
+    acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_weight, acacia_audio_listener2d_set_index,
+    acacia_audio_listener2d_set_weight, acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume,
+    acacia_audio_listener3d_get_weight, acacia_audio_listener3d_set_index, acacia_audio_listener3d_set_volume,
+    acacia_audio_listener3d_set_weight,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -35,14 +34,8 @@ fn deferred_listener_indices_and_weights_are_isolated_by_component_and_validated
         assert_eq!(acacia_audio_listener3d_set_weight(ffi, 3.0), StatusCode::Ok);
         assert_eq!(acacia_audio_listener2d_set_weight(ffi, 0.0), StatusCode::Ok);
         assert_eq!(acacia_audio_listener3d_set_volume(ffi, 0.5), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_listener3d_set_index(ffi, 8),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_listener2d_set_index(ffi, 255),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_listener3d_set_index(ffi, 8), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_listener2d_set_index(ffi, 255), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_audio_listener3d_set_weight(ffi, f32::NAN),
             StatusCode::InvalidArgument
@@ -67,20 +60,8 @@ fn deferred_listener_indices_and_weights_are_isolated_by_component_and_validated
         );
         assert_eq!(acacia_audio_listener3d_get_volume(ffi), 0.5);
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .get_component::<AudioListener3D>(entity)
-                    .unwrap()
-                    .index,
-                0
-            );
-            assert_eq!(
-                world
-                    .get_component::<AudioListener2D>(entity)
-                    .unwrap()
-                    .weight,
-                1.0
-            );
+            assert_eq!(world.get_component::<AudioListener3D>(entity).unwrap().index, 0);
+            assert_eq!(world.get_component::<AudioListener2D>(entity).unwrap().weight, 1.0);
         });
 
         end_script_overlay();
@@ -96,36 +77,18 @@ fn deferred_listener_indices_and_weights_are_isolated_by_component_and_validated
         assert_eq!(acacia_audio_listener3d_set_index(ffi, 4), StatusCode::Ok);
         assert_eq!(acacia_audio_listener2d_set_weight(ffi, 2.0), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .get_component::<AudioListener3D>(entity)
-                    .unwrap()
-                    .index,
-                4
-            );
-            assert_eq!(
-                world
-                    .get_component::<AudioListener2D>(entity)
-                    .unwrap()
-                    .weight,
-                2.0
-            );
+            assert_eq!(world.get_component::<AudioListener3D>(entity).unwrap().index, 4);
+            assert_eq!(world.get_component::<AudioListener2D>(entity).unwrap().weight, 2.0);
             world.despawn(entity);
         });
         assert_eq!(acacia_audio_listener3d_get_index(ffi), -1);
         assert!(acacia_audio_listener2d_get_weight(ffi).is_nan());
-        assert_eq!(
-            acacia_audio_listener3d_set_index(ffi, 3),
-            StatusCode::ComponentNotFound
-        );
+        assert_eq!(acacia_audio_listener3d_set_index(ffi, 3), StatusCode::ComponentNotFound);
         reset_dispatch_state();
     })
     .expect("no world is bound");
     assert_eq!(acacia_audio_listener2d_get_index(ffi), -1);
-    assert_eq!(
-        acacia_audio_listener3d_set_weight(ffi, 1.0),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_audio_listener3d_set_weight(ffi, 1.0), StatusCode::InternalError);
 }
 
 #[test]
@@ -199,16 +162,10 @@ fn deferred_listener_volume_reads_through_and_flushes() {
         enter_deferred();
         begin_script_overlay();
 
-        assert_eq!(
-            acacia_audio_listener3d_set_volume(entity, 0.75),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_listener3d_set_volume(entity, 0.75), StatusCode::Ok);
         assert!((acacia_audio_listener3d_get_volume(entity) - 0.75).abs() < f32::EPSILON);
         scope.with_mut(|world| {
-            assert!(
-                (world.get_component::<AudioListener3D>(e).unwrap().volume - 0.25).abs()
-                    < f32::EPSILON
-            );
+            assert!((world.get_component::<AudioListener3D>(e).unwrap().volume - 0.25).abs() < f32::EPSILON);
         });
 
         end_script_overlay();
@@ -216,10 +173,7 @@ fn deferred_listener_volume_reads_through_and_flushes() {
         scope.with_mut(flush_core_commands);
 
         scope.with_mut(|world| {
-            assert!(
-                (world.get_component::<AudioListener3D>(e).unwrap().volume - 0.75).abs()
-                    < f32::EPSILON
-            );
+            assert!((world.get_component::<AudioListener3D>(e).unwrap().volume - 0.75).abs() < f32::EPSILON);
         });
 
         reset_dispatch_state();

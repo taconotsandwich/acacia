@@ -43,9 +43,7 @@ pub(crate) fn execution_target() -> Result<ExecutionTarget, String> {
         (AcceptanceEnvironment::Platform, None) => Err(format!(
             "{TARGET_ENV} must select an exact platform target for the platform environment"
         )),
-        (_, Some(_)) => Err(format!(
-            "{TARGET_ENV} is forbidden outside the platform environment"
-        )),
+        (_, Some(_)) => Err(format!("{TARGET_ENV} is forbidden outside the platform environment")),
         (_, None) => Ok(ExecutionTarget::new(automation, environment)),
     }
 }

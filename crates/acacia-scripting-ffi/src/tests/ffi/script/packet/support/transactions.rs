@@ -90,9 +90,7 @@ pub(crate) fn prepare_patches_packet(
             replacement_offset: replacement_cursor as u32,
             replacement_length: replacement.len() as u32,
         }
-        .encode(
-            &mut packet[160 + index * MutationPatch::SIZE..160 + (index + 1) * MutationPatch::SIZE],
-        )
+        .encode(&mut packet[160 + index * MutationPatch::SIZE..160 + (index + 1) * MutationPatch::SIZE])
         .unwrap();
         let replacement_end = replacement_cursor + replacement.len();
         packet[replacement_cursor..replacement_end].copy_from_slice(replacement);
@@ -218,12 +216,7 @@ pub(crate) fn prepare_fixed_and_dynamic_adoption_packet(
     packet
 }
 
-pub(crate) fn transaction_header(
-    opcode: Opcode,
-    request_id: u64,
-    transaction_id: u64,
-    capacity: usize,
-) -> Vec<u8> {
+pub(crate) fn transaction_header(opcode: Opcode, request_id: u64, transaction_id: u64, capacity: usize) -> Vec<u8> {
     let mut packet = vec![0; capacity];
     let mut header = PacketHeader::request(opcode, request_id);
     header.transaction_id = transaction_id;

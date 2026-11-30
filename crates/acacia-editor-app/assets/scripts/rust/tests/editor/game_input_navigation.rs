@@ -21,12 +21,7 @@ fn arrow_then_z_reach_game_input_without_refocusing() {
         let held = input
             .interner
             .lookup(&format!("Keyboard/{key}"))
-            .is_some_and(|id| {
-                input
-                    .raw_state
-                    .keyboard
-                    .is_held(acacia_input::ControlId(id))
-            });
+            .is_some_and(|id| input.raw_state.keyboard.is_held(acacia_input::ControlId(id)));
         assert!(
             held,
             "{key} must reach the game's held input state without another click"

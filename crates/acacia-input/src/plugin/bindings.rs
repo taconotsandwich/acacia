@@ -5,12 +5,7 @@ use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart};
 use crate::{ActionId, InputUser};
 
 impl InputResource {
-    pub fn binding_count(
-        &self,
-        user: InputUser,
-        action: ActionId,
-        scheme: &str,
-    ) -> Result<usize, BindingError> {
+    pub fn binding_count(&self, user: InputUser, action: ActionId, scheme: &str) -> Result<usize, BindingError> {
         self.user(user)?;
         Ok(bindings_for_action(&self.action_maps, action)
             .ok_or(BindingError::InvalidSlot)?
@@ -53,10 +48,7 @@ impl InputResource {
         )
     }
 
-    fn binding_devices(
-        &self,
-        slot: &InputBindingSlot,
-    ) -> Vec<(crate::DeviceId, std::borrow::Cow<'static, str>)> {
+    fn binding_devices(&self, slot: &InputBindingSlot) -> Vec<(crate::DeviceId, std::borrow::Cow<'static, str>)> {
         let mut devices = self.scheme_devices(slot.user());
         devices.retain(|(id, layout)| {
             self.binds(*id)
@@ -72,10 +64,7 @@ impl InputResource {
         devices
     }
 
-    pub fn binding_device(
-        &self,
-        slot: &InputBindingSlot,
-    ) -> Result<Option<crate::DeviceId>, BindingError> {
+    pub fn binding_device(&self, slot: &InputBindingSlot) -> Result<Option<crate::DeviceId>, BindingError> {
         let path = self.binding_path(slot)?;
         let Some((layout, _)) = path.split_once('/') else {
             return Ok(None);
@@ -113,8 +102,7 @@ impl InputResource {
 
     pub fn binding_default_path(&self, slot: &InputBindingSlot) -> Result<&str, BindingError> {
         self.user(slot.user)?;
-        let binding =
-            find_binding(&self.action_maps, &slot.key).ok_or(BindingError::InvalidSlot)?;
+        let binding = find_binding(&self.action_maps, &slot.key).ok_or(BindingError::InvalidSlot)?;
         parts::path(&binding.source, slot.key.part).ok_or(BindingError::InvalidPart)
     }
 
@@ -142,16 +130,10 @@ impl InputResource {
             .user(slot.user)?
             .binding_overrides
             .get(&slot.key)
-            .is_some_and(|entry| {
-                self.action_key(slot.key.action) == Some(entry.action_key.as_str())
-            }))
+            .is_some_and(|entry| self.action_key(slot.key.action) == Some(entry.action_key.as_str())))
     }
 
-    pub fn override_binding(
-        &mut self,
-        slot: &InputBindingSlot,
-        path: &str,
-    ) -> Result<(), BindingError> {
+    pub fn override_binding(&mut self, slot: &InputBindingSlot, path: &str) -> Result<(), BindingError> {
         self.binding_default_path(slot)?;
         if path.trim().is_empty() {
             return Err(BindingError::EmptyPath);
@@ -160,20 +142,15 @@ impl InputResource {
             .action_key(slot.key.action)
             .ok_or(BindingError::InvalidSlot)?
             .to_owned();
-        self.user_mut(slot.user)?.binding_overrides.insert(
-            slot.key.clone(),
-            action_key,
-            path.to_owned(),
-        );
+        self.user_mut(slot.user)?
+            .binding_overrides
+            .insert(slot.key.clone(), action_key, path.to_owned());
         Ok(())
     }
 
     pub fn reset_binding(&mut self, slot: &InputBindingSlot) -> Result<(), BindingError> {
         self.binding_default_path(slot)?;
-        let _ = self
-            .user_mut(slot.user)?
-            .binding_overrides
-            .remove(&slot.key);
+        let _ = self.user_mut(slot.user)?.binding_overrides.remove(&slot.key);
         Ok(())
     }
 

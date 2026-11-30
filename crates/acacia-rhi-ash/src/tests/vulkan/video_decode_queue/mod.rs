@@ -1,9 +1,6 @@
 use super::*;
 
-fn family(
-    queue_flags: vk::QueueFlags,
-    codec_operations: vk::VideoCodecOperationFlagsKHR,
-) -> VideoQueueFamily {
+fn family(queue_flags: vk::QueueFlags, codec_operations: vk::VideoCodecOperationFlagsKHR) -> VideoQueueFamily {
     VideoQueueFamily {
         queue_flags,
         queue_count: 1,
@@ -24,10 +21,7 @@ fn a_decode_family_that_also_transfers_wins() {
         Some(1)
     );
     assert_eq!(
-        select_video_decode_family(&[
-            family(DECODE, AV1),
-            family(GRAPHICS | DECODE | TRANSFER, AV1)
-        ]),
+        select_video_decode_family(&[family(DECODE, AV1), family(GRAPHICS | DECODE | TRANSFER, AV1)]),
         Some(1)
     );
 }

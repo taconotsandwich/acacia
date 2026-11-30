@@ -63,12 +63,7 @@ fn existing_documents_parse_and_create_as_before() {
 }
 
 fn keys(object: &serde_json::Value) -> Vec<&str> {
-    let mut keys: Vec<&str> = object
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(String::as_str)
-        .collect();
+    let mut keys: Vec<&str> = object.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort_unstable();
     keys
 }
@@ -81,10 +76,7 @@ fn defaulted_fields_stay_out_of_saved_documents() {
         keys(&saved["instrument"]["layers"][0]),
         ["clip", "playback_rate", "volume"]
     );
-    assert_eq!(
-        keys(&saved["automation"][0]),
-        ["parameter", "points", "target"]
-    );
+    assert_eq!(keys(&saved["automation"][0]), ["parameter", "points", "target"]);
     assert_eq!(
         keys(&saved["timeline"]),
         ["loop_region", "markers", "regions", "transitions"]

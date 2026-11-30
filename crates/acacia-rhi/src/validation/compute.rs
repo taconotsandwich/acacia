@@ -45,28 +45,17 @@ pub(super) fn validate_compute(
             ComputeCommand::DispatchWorkgroups(size) => {
                 let pipeline = require_pipeline(operation, command_position, &pipeline)?;
                 if size.contains(&0)
-                    || size.iter().any(|value| {
-                        *value > capabilities.limits.max_compute_workgroups_per_dimension
-                    })
+                    || size
+                        .iter()
+                        .any(|value| *value > capabilities.limits.max_compute_workgroups_per_dimension)
                 {
-                    return Err(invalid(
-                        operation,
-                        command_position,
-                        "dispatch dimensions are invalid",
-                    ));
+                    return Err(invalid(operation, command_position, "dispatch dimensions are invalid"));
                 }
                 validate_dispatch(operation, command_position, pipeline, &bind_groups)?;
             }
             ComputeCommand::DispatchWorkgroupsIndirect { buffer, offset } => {
                 let pipeline = require_pipeline(operation, command_position, &pipeline)?;
-                validate_indirect_buffer_range(
-                    operation,
-                    command_position,
-                    *buffer,
-                    *offset,
-                    12,
-                    resolver,
-                )?;
+                validate_indirect_buffer_range(operation, command_position, *buffer, *offset, 12, resolver)?;
                 validate_dispatch(operation, command_position, pipeline, &bind_groups)?;
             }
         }

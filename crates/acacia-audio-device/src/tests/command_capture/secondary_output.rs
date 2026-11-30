@@ -41,10 +41,7 @@ fn a_secondary_output_leaves_command_capture_complete() {
         run.render(frames);
     }
     let mut read = vec![0.0; 200 * 2];
-    assert_eq!(
-        run.audio.read_secondary_output("radio", &mut read).unwrap(),
-        200
-    );
+    assert_eq!(run.audio.read_secondary_output("radio", &mut read).unwrap(), 200);
     assert_eq!(read, run.samples);
     capture.stop();
     let log = capture.snapshot();

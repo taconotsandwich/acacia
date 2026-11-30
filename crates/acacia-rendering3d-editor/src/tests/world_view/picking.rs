@@ -17,24 +17,11 @@ fn at(position: Vec3) -> GlobalTransform3D {
 #[test]
 fn ray_aabb_hits_box_ahead_and_misses_to_the_side() {
     // From -Z aimed along +Z, a unit box at the origin is entered at t ~= 4.
-    let hit = ray_aabb(
-        Vec3::new(0.0, 0.0, -5.0),
-        Vec3::Z,
-        Vec3::splat(-1.0),
-        Vec3::splat(1.0),
-    );
+    let hit = ray_aabb(Vec3::new(0.0, 0.0, -5.0), Vec3::Z, Vec3::splat(-1.0), Vec3::splat(1.0));
     assert!((hit.expect("ray should hit") - 4.0).abs() < 1e-4);
 
     // Same origin aimed along +X never enters the box.
-    assert!(
-        ray_aabb(
-            Vec3::new(0.0, 0.0, -5.0),
-            Vec3::X,
-            Vec3::splat(-1.0),
-            Vec3::splat(1.0),
-        )
-        .is_none()
-    );
+    assert!(ray_aabb(Vec3::new(0.0, 0.0, -5.0), Vec3::X, Vec3::splat(-1.0), Vec3::splat(1.0),).is_none());
 }
 
 #[test]
@@ -59,10 +46,7 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
         (origin - Vec3::new(0.0, 0.0, -4.9)).length() < 1e-4,
         "the ray should start on the near plane ahead of the eye, starts at {origin:?}"
     );
-    assert!(
-        dir.z > 0.99,
-        "center ray should point along +Z, got {dir:?}"
-    );
+    assert!(dir.z > 0.99, "center ray should point along +Z, got {dir:?}");
     assert!(ray_aabb_world(origin, dir, [-0.5; 3], [0.5; 3], &at(Vec3::ZERO)).is_some());
 }
 
@@ -71,8 +55,5 @@ fn camera_ray_top_pixel_tilts_upward() {
     let (eye, projection) = camera_of(perspective_pose(at(Vec3::new(0.0, 0.0, -5.0)), 1.0));
     let view_proj = view_projection(&eye, projection);
     let (_, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 10.0);
-    assert!(
-        dir.y > 0.0,
-        "top-of-screen ray should tilt upward, got {dir:?}"
-    );
+    assert!(dir.y > 0.0, "top-of-screen ray should tilt upward, got {dir:?}");
 }

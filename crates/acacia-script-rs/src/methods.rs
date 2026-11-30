@@ -36,9 +36,7 @@ pub fn invoke_native_method(
     method: &str,
 ) -> Result<(), NativeMethodFailure> {
     use acacia_scripting_core::script_commands;
-    let entry = registry
-        .get(script_type)
-        .ok_or(NativeMethodFailure::UnknownScript)?;
+    let entry = registry.get(script_type).ok_or(NativeMethodFailure::UnknownScript)?;
     if !entry.has_method(method) {
         return Err(NativeMethodFailure::UnknownMethod);
     }
@@ -81,16 +79,11 @@ pub fn invoke_native_method(
 /// bound to `registry`, as the world's [`NativeScriptMethods`].
 pub fn install_native_script_methods(world: &mut World, registry: Arc<NativeScriptRegistry>) {
     let invoke_registry = Arc::clone(&registry);
-    let mut methods =
-        NativeScriptMethods::new(Arc::new(move |world, entity, script_type, method| {
-            invoke_native_method(world, &invoke_registry, entity, script_type, method)
-        }));
+    let mut methods = NativeScriptMethods::new(Arc::new(move |world, entity, script_type, method| {
+        invoke_native_method(world, &invoke_registry, entity, script_type, method)
+    }));
     for entry in registry.iter().filter(|entry| !entry.methods().is_empty()) {
-        methods.register(
-            entry.name().as_str(),
-            entry.type_id(),
-            entry.methods().to_vec(),
-        );
+        methods.register(entry.name().as_str(), entry.type_id(), entry.methods().to_vec());
     }
     world.insert_resource(methods);
 }

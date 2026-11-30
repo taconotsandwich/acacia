@@ -1,8 +1,6 @@
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
-use acacia_loader::{
-    AssetLoader, AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId, Handle, LoadContext,
-};
+use acacia_loader::{AssetLoader, AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId, Handle, LoadContext};
 use acacia_node::{NodeAsset, NodeData, NodeFile, NodeHeader};
 use uuid::Uuid;
 
@@ -34,11 +32,7 @@ pub fn install(world: &mut World, file: NodeFile, waiting: bool) -> (AssetId, Ha
     }
     impl AssetLoader for Loader {
         type Asset = NodeAsset;
-        fn load(
-            &self,
-            _: &[u8],
-            context: &mut LoadContext,
-        ) -> Result<NodeAsset, acacia_loader::AssetError> {
+        fn load(&self, _: &[u8], context: &mut LoadContext) -> Result<NodeAsset, acacia_loader::AssetError> {
             if let Some(id) = self.dependency.filter(|id| *id != context.asset_id) {
                 context.add_dependency(id);
             }

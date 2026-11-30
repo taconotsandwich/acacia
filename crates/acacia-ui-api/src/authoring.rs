@@ -12,13 +12,10 @@ mod entry;
 mod fragment;
 mod manifest;
 
-pub use entry::{
-    UiAuthoringEntry, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringObligation,
-};
+pub use entry::{UiAuthoringEntry, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringObligation};
 pub use fragment::UiAuthoringFragment;
 pub use manifest::{
-    UiAuthoringDigest, UiAuthoringManifest, UiAuthoringMergeError, UiAuthoringPackage,
-    merge_authoring_fragments,
+    UiAuthoringDigest, UiAuthoringManifest, UiAuthoringMergeError, UiAuthoringPackage, merge_authoring_fragments,
 };
 
 #[cfg(test)]

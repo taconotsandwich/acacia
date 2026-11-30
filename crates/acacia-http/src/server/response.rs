@@ -14,23 +14,15 @@ use super::{HttpResponse, HttpStats};
 
 pub(super) type HttpResult = Response<Full<Bytes>>;
 
-pub(super) fn built_in_response(
-    method: &Method,
-    route: OperationalRoute,
-    shared: &RunShared,
-) -> HttpResult {
+pub(super) fn built_in_response(method: &Method, route: OperationalRoute, shared: &RunShared) -> HttpResult {
     if *method != Method::GET {
         let mut response = plain_response(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
-        response
-            .headers_mut()
-            .insert(ALLOW, HeaderValue::from_static("GET"));
+        response.headers_mut().insert(ALLOW, HeaderValue::from_static("GET"));
         return response;
     }
     match route {
         OperationalRoute::Live => plain_response(StatusCode::OK, "live"),
-        OperationalRoute::Ready
-            if shared.accepting.load(Ordering::Acquire) && shared.ready.load(Ordering::Acquire) =>
-        {
+        OperationalRoute::Ready if shared.accepting.load(Ordering::Acquire) && shared.ready.load(Ordering::Acquire) => {
             plain_response(StatusCode::OK, "ready")
         }
         OperationalRoute::Ready => plain_response(StatusCode::SERVICE_UNAVAILABLE, "not ready"),
@@ -48,10 +40,7 @@ pub(super) fn built_in_response(
 }
 
 pub(super) fn reject(shared: &RunShared, status: StatusCode, message: &str) -> HttpResult {
-    shared
-        .stats
-        .rejected_requests
-        .fetch_add(1, Ordering::Relaxed);
+    shared.stats.rejected_requests.fetch_add(1, Ordering::Relaxed);
     plain_response(status, message)
 }
 
@@ -59,10 +48,9 @@ pub(super) fn plain_response(status: StatusCode, message: &str) -> HttpResult {
     let bytes = Bytes::copy_from_slice(message.as_bytes());
     let mut response = Response::new(Full::new(bytes));
     *response.status_mut() = status;
-    response.headers_mut().insert(
-        CONTENT_TYPE,
-        HeaderValue::from_static("text/plain; charset=utf-8"),
-    );
+    response
+        .headers_mut()
+        .insert(CONTENT_TYPE, HeaderValue::from_static("text/plain; charset=utf-8"));
     response
 }
 
@@ -81,20 +69,13 @@ pub(super) fn into_hyper_response(response: HttpResponse) -> HttpResult {
     result
 }
 
-pub(super) fn validate_response(
-    limits: &HttpLimits,
-    response: &HttpResponse,
-) -> Result<(), HttpError> {
+pub(super) fn validate_response(limits: &HttpLimits, response: &HttpResponse) -> Result<(), HttpError> {
     if response.status.is_informational() {
         return Err(HttpError::InvalidResponse(
             "informational statuses cannot be a final handler response".to_owned(),
         ));
     }
-    if matches!(
-        response.status,
-        StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED
-    ) && !response.body.is_empty()
-    {
+    if matches!(response.status, StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED) && !response.body.is_empty() {
         return Err(HttpError::InvalidResponse(format!(
             "status {} cannot carry a response body",
             response.status

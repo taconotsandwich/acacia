@@ -21,11 +21,7 @@ impl AudioState {
 
     /// Make the reverb zones owned by rooms match `desired`, one per room
     /// entity. A rejected zone is reported and tried again next update.
-    pub(crate) fn sync_room_zones(
-        &mut self,
-        desired: &[(Entity, ReverbZone)],
-        issues: &mut Vec<String>,
-    ) {
+    pub(crate) fn sync_room_zones(&mut self, desired: &[(Entity, ReverbZone)], issues: &mut Vec<String>) {
         let mut zones = std::mem::take(&mut self.lanes.spatial.zones);
         zones.retain(|entity, id| {
             let wanted = desired.iter().any(|(owner, _)| owner == entity);
@@ -75,13 +71,9 @@ impl AudioState {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let selection = ListenerSelection::from_bits(tracked.listeners.load(Ordering::Acquire));
             let diffraction = &self.lanes.spatial.diffraction;
-            let paths = position.map_or_else(VoicePaths::default, |position| {
-                match self.voice_emitter(voice) {
-                    Some(emitter) => {
-                        graph.emitter_paths(position, emitter, &listeners, selection, diffraction)
-                    }
-                    None => graph.paths(position, &listeners, selection, diffraction),
-                }
+            let paths = position.map_or_else(VoicePaths::default, |position| match self.voice_emitter(voice) {
+                Some(emitter) => graph.emitter_paths(position, emitter, &listeners, selection, diffraction),
+                None => graph.paths(position, &listeners, selection, diffraction),
             });
             if paths != self.voice_paths(voice) {
                 updates.push((voice, paths));
@@ -104,23 +96,12 @@ impl AudioState {
     /// the room it shares with its listeners, and the other positions of its
     /// emitter. With reflections off, no emitters, and nothing published no
     /// command leaves here, so this costs a scene nothing.
-    pub fn update_room_reflections(
-        &mut self,
-        graph: &RoomGraph,
-        rooms: &[ReflectiveRoom],
-        issues: &mut Vec<String>,
-    ) {
+    pub fn update_room_reflections(&mut self, graph: &RoomGraph, rooms: &[ReflectiveRoom], issues: &mut Vec<String>) {
         let settings = *self.reflection_settings();
         if !self.has_published_taps() && !settings.enabled && !self.has_voice_emitters() {
             return;
         }
-        let scene = ReflectionScene::new(
-            graph,
-            rooms,
-            settings,
-            self.speed_of_sound,
-            self.clock.sample_rate(),
-        );
+        let scene = ReflectionScene::new(graph, rooms, settings, self.speed_of_sound, self.clock.sample_rate());
         let listeners = self.listeners();
         let mut desired = HashMap::new();
         for (&voice, tracked) in self.tracked_voices.iter() {
@@ -141,10 +122,7 @@ impl AudioState {
             // it was given. What each of them hears is worked out from where it
             // really stands.
             let routed = self.voice_paths(voice).listeners(&listeners);
-            let mix = routed
-                .as_ref()
-                .unwrap_or(&listeners)
-                .select(selection, position);
+            let mix = routed.as_ref().unwrap_or(&listeners).select(selection, position);
             let mut taps = Vec::new();
             let mut reflections = Vec::new();
             for (slot, _, _) in mix.iter() {

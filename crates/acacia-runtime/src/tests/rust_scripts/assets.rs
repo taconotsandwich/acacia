@@ -67,18 +67,8 @@ keys = ["{KEY}"]
     app.run_once();
 
     let seams = ScriptSeams::default();
-    let cx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&app.world),
-        &seams,
-    );
-    assert_eq!(
-        cx.get::<AssetReader>().unwrap().content,
-        "server asset payload"
-    );
+    let cx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
+    assert_eq!(cx.get::<AssetReader>().unwrap().content, "server asset payload");
     drop(cx);
     assert!(app.world.despawn(entity));
 }

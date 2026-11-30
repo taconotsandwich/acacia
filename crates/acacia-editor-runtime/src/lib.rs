@@ -98,10 +98,7 @@ pub struct RuntimePlayBackend {
 impl std::fmt::Debug for RuntimePlayBackend {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RuntimePlayBackend")
-            .field(
-                "active",
-                &(self.session.is_some() || self.cleanup_pending.is_some()),
-            )
+            .field("active", &(self.session.is_some() || self.cleanup_pending.is_some()))
             .field("cleanup_pending", &self.cleanup_pending.is_some())
             .finish()
     }
@@ -192,16 +189,8 @@ impl RuntimePlayBackend {
     /// new present target changes; its focus follows `set_viewport` either way.
     fn game_screen(&self) -> acacia_runtime::OffscreenScreen {
         let (width, height, scale_factor) = match &self.present {
-            Some(present) => (
-                present.descriptor.width(),
-                present.descriptor.height(),
-                present.scale,
-            ),
-            None => (
-                self.viewport.width,
-                self.viewport.height,
-                self.viewport.scale_factor,
-            ),
+            Some(present) => (present.descriptor.width(), present.descriptor.height(), present.scale),
+            None => (self.viewport.width, self.viewport.height, self.viewport.scale_factor),
         };
         acacia_runtime::OffscreenScreen {
             width: width.max(1),
@@ -229,12 +218,7 @@ impl RuntimePlayBackend {
         Ok(())
     }
 
-    fn retain_cleanup_failure(
-        &mut self,
-        app: OwnedApp,
-        scripts_loaded: bool,
-        error: String,
-    ) -> PlayError {
+    fn retain_cleanup_failure(&mut self, app: OwnedApp, scripts_loaded: bool, error: String) -> PlayError {
         self.cleanup_pending = Some(CleanupPendingSession {
             app,
             error: error.clone(),
@@ -270,26 +254,14 @@ impl RuntimePlayBackend {
         let scripts_loaded = session.scripting.is_some();
         match session.app.finish() {
             Ok(()) => PlayError::backend(error),
-            Err(finish_error) => {
-                self.handle_finish_failure(session.app, scripts_loaded, error, finish_error)
-            }
+            Err(finish_error) => self.handle_finish_failure(session.app, scripts_loaded, error, finish_error),
         }
     }
 
-    fn finish_failed_enter(
-        &mut self,
-        mut app: OwnedApp,
-        scripts_loaded: bool,
-        enter_error: PlayError,
-    ) -> PlayError {
+    fn finish_failed_enter(&mut self, mut app: OwnedApp, scripts_loaded: bool, enter_error: PlayError) -> PlayError {
         match app.finish() {
             Ok(()) => enter_error,
-            Err(finish_error) => self.handle_finish_failure(
-                app,
-                scripts_loaded,
-                enter_error.to_string(),
-                finish_error,
-            ),
+            Err(finish_error) => self.handle_finish_failure(app, scripts_loaded, enter_error.to_string(), finish_error),
         }
     }
 
@@ -368,10 +340,7 @@ impl RuntimePlayBackend {
     /// all, and a project that declares native plugins is refused rather than
     /// played without them: a silently script-less session looks like a project
     /// whose scripts do nothing.
-    fn load_native_play_plugins(
-        app: &mut App,
-        project_root: &Path,
-    ) -> Result<Vec<String>, PlayError> {
+    fn load_native_play_plugins(app: &mut App, project_root: &Path) -> Result<Vec<String>, PlayError> {
         let plugins = project_config::resolve_native_plugins(project_root)?;
         let prebuilt = project_config::resolve_prebuilt_plugins(project_root)?;
         #[cfg(not(feature = "native-play"))]
@@ -394,10 +363,7 @@ impl RuntimePlayBackend {
         )));
         #[cfg(feature = "native-play")]
         {
-            if plugins.is_empty()
-                && prebuilt.is_empty()
-                && !Self::project_selects_rust_scripts(project_root)
-            {
+            if plugins.is_empty() && prebuilt.is_empty() && !Self::project_selects_rust_scripts(project_root) {
                 return Ok(Vec::new());
             }
             // Emit the native behaviour manifest beside the C# manifests (the editor

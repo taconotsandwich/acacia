@@ -91,11 +91,7 @@ impl ClipSamplingContext {
 
     /// Whether `database` was baked for `full_skeleton`, the evaluation's full
     /// skeleton. Hashes each database and skeleton identity once per scratch.
-    pub(crate) fn motion_database_matches(
-        &self,
-        database: &Arc<MotionDatabase>,
-        full_skeleton: &Skeleton,
-    ) -> bool {
+    pub(crate) fn motion_database_matches(&self, database: &Arc<MotionDatabase>, full_skeleton: &Skeleton) -> bool {
         let Some(skeleton) = &self.skeleton else {
             return database.schema.matches(full_skeleton);
         };
@@ -124,23 +120,14 @@ impl ClipSamplingContext {
         cursor: f32,
         output: &mut PoseBuffer,
     ) -> Option<RootMotionDelta> {
-        let (delta, error) =
-            match self.sample_pose(source, server, skeleton, previous, cursor, output) {
-                Ok(delta) => {
-                    self.scratch
-                        .borrow_mut()
-                        .held
-                        .store(sampler, skeleton, output);
-                    return Some(delta);
-                }
-                Err(failure) => failure,
-            };
-        let held = delta.is_some()
-            && self
-                .scratch
-                .borrow_mut()
-                .held
-                .restore(sampler, skeleton, output);
+        let (delta, error) = match self.sample_pose(source, server, skeleton, previous, cursor, output) {
+            Ok(delta) => {
+                self.scratch.borrow_mut().held.store(sampler, skeleton, output);
+                return Some(delta);
+            }
+            Err(failure) => failure,
+        };
+        let held = delta.is_some() && self.scratch.borrow_mut().held.restore(sampler, skeleton, output);
         if !held {
             output.transforms.clone_from(&skeleton.rest_pose);
         }
@@ -162,12 +149,7 @@ impl ClipSamplingContext {
         cursor: f32,
         output: &mut PoseBuffer,
     ) -> Result<RootMotionDelta, (Option<RootMotionDelta>, ClipSampleError)> {
-        let server = server.ok_or((
-            None,
-            ClipSampleError::Unavailable {
-                asset: source.clip_id,
-            },
-        ))?;
+        let server = server.ok_or((None, ClipSampleError::Unavailable { asset: source.clip_id }))?;
         let loaded = source
             .resolve(server, self.target_skeleton)
             .map_err(|error| (None, error))?;
@@ -178,9 +160,7 @@ impl ClipSamplingContext {
         let distance = (cursor - previous).abs() * self.travel_scale;
         if distance > 0.0 && distance.is_finite() {
             let travel = &mut scratch.streams.travel;
-            loaded
-                .clip
-                .travel_segments(cursor, cursor > previous, distance, travel);
+            loaded.clip.travel_segments(cursor, cursor > previous, distance, travel);
         }
         let sampled = match (&self.lod, &self.skeleton) {
             (Some(lod), _) => loaded.sample_lod(lod, cursor, output, scratch),

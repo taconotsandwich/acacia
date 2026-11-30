@@ -3,9 +3,7 @@
 use acacia_app::App;
 use acacia_binary::{Table, Value};
 use acacia_render::RenderingPath;
-use acacia_render::config::{
-    RenderFeatureConstructorRegistry, apply_authored_pipeline, compile_authored_renderer,
-};
+use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline, compile_authored_renderer};
 
 use super::{Extra, Pixel, unlit_blue, world_space_pixels};
 
@@ -21,15 +19,10 @@ const FEATURES: [&str; 4] = [
 /// referenced by its type, with the world sprites turned on when
 /// `world_sprites` is, and apply it.
 fn author(app: &mut App, world_sprites: bool) {
-    acacia_post::register_authored_feature_constructors(
-        RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
-    );
+    acacia_post::register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(&mut app.world));
     let mut renderer = Table::new();
     renderer.insert("type".into(), Value::String("AcaciaRendererAsset3D".into()));
-    renderer.insert(
-        "rendering_path".into(),
-        Value::Integer(RenderingPath::Forward as i64),
-    );
+    renderer.insert("rendering_path".into(), Value::Integer(RenderingPath::Forward as i64));
     renderer.insert(
         "feature_assets".into(),
         Value::Array(

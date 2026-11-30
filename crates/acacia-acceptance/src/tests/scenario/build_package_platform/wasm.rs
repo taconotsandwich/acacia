@@ -6,15 +6,10 @@ use self::structure::function_exports;
 
 pub(super) const WEB_ENTRY_EXPORT: &str = "acacia_runtime_run_web";
 
-pub(super) fn require_function_export(
-    bytes: &[u8],
-    expected: &str,
-) -> Result<BTreeSet<String>, String> {
+pub(super) fn require_function_export(bytes: &[u8], expected: &str) -> Result<BTreeSet<String>, String> {
     let exports = function_exports(bytes)?;
     if !exports.contains(expected) {
-        return Err(format!(
-            "WebAssembly artifact does not export function `{expected}`"
-        ));
+        return Err(format!("WebAssembly artifact does not export function `{expected}`"));
     }
     Ok(exports)
 }
@@ -68,10 +63,7 @@ mod tests {
     }
 
     fn export_section(exports: &[(&str, u8)]) -> Vec<u8> {
-        let indexed = exports
-            .iter()
-            .map(|(name, kind)| (*name, *kind, 0))
-            .collect::<Vec<_>>();
+        let indexed = exports.iter().map(|(name, kind)| (*name, *kind, 0)).collect::<Vec<_>>();
         indexed_export_section(&indexed)
     }
 
@@ -128,18 +120,11 @@ mod tests {
 
     #[test]
     fn independent_validator_requires_the_exact_function_export() {
-        let module = module_with_exports(&[
-            ("memory", 2),
-            (WEB_ENTRY_EXPORT, 0),
-            ("acacia_web_bridge_alloc", 0),
-        ]);
+        let module = module_with_exports(&[("memory", 2), (WEB_ENTRY_EXPORT, 0), ("acacia_web_bridge_alloc", 0)]);
 
         assert_eq!(
             require_function_export(&module, WEB_ENTRY_EXPORT).unwrap(),
-            BTreeSet::from([
-                WEB_ENTRY_EXPORT.to_owned(),
-                "acacia_web_bridge_alloc".to_owned(),
-            ])
+            BTreeSet::from([WEB_ENTRY_EXPORT.to_owned(), "acacia_web_bridge_alloc".to_owned(),])
         );
     }
 

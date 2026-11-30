@@ -17,8 +17,8 @@ pub(super) fn prepare_tag_edit(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
     };
-    let source = std::str::from_utf8(before.as_deref().unwrap_or_default())
-        .map_err(|error| invalid(error.to_string()))?;
+    let source =
+        std::str::from_utf8(before.as_deref().unwrap_or_default()).map_err(|error| invalid(error.to_string()))?;
     let mut document: toml_edit::DocumentMut = source
         .parse()
         .map_err(|error: toml_edit::TomlError| invalid(error.to_string()))?;
@@ -42,8 +42,7 @@ pub(super) fn prepare_tag_edit(
     let mut changes = Vec::new();
     if let Some(old) = &old {
         if old != new {
-            changes = tag_reference_changes(project, old, (!new.is_empty()).then_some(new))
-                .map_err(invalid)?;
+            changes = tag_reference_changes(project, old, (!new.is_empty()).then_some(new)).map_err(invalid)?;
             names = names
                 .into_iter()
                 .filter_map(|name| match renamed_tag(&name, old, new) {

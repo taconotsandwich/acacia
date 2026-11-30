@@ -1,8 +1,6 @@
 use crate::{AudioRoute, PlaybackSession, Readiness, SessionUpdate, VideoClip, VideoEventKind};
 use acacia_app::App;
-use acacia_audio::{
-    AudioClip, AudioClock, AudioPlugin, AudioState, Fade, PlayOptions, TimeStretchOptions, Waveform,
-};
+use acacia_audio::{AudioClip, AudioClock, AudioPlugin, AudioState, Fade, PlayOptions, TimeStretchOptions, Waveform};
 use acacia_core::AssetId;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_loader::Handle;
@@ -18,29 +16,22 @@ pub fn release_workload() {
     if cfg!(debug_assertions) {
         panic!("run this workload with --release");
     }
-    let path = std::path::PathBuf::from(
-        std::env::var_os("ACACIA_BENCH_FIXTURE").expect("prepared fixture directory"),
-    )
-    .join("release.webm")
-    .canonicalize()
-    .unwrap();
+    let path = std::path::PathBuf::from(std::env::var_os("ACACIA_BENCH_FIXTURE").expect("prepared fixture directory"))
+        .join("release.webm")
+        .canonicalize()
+        .unwrap();
     let media = std::fs::read(&path).unwrap();
     let clip = VideoClip::from_bytes(&media).unwrap();
     assert_eq!((clip.width, clip.height), (1920, 1080));
     assert!(clip.audio().is_some());
-    acacia_benchmark_support::record_context(
-        "video-output-format",
-        "1920x1080, audio, 512frames, 48000Hz",
-    );
+    acacia_benchmark_support::record_context("video-output-format", "1920x1080, audio, 512frames, 48000Hz");
     #[cfg(target_os = "macos")]
     {
         // The native audio render worker uses this QoS. A normal libtest
         // thread can inherit background scheduling and timer coalescing from
         // its launcher, which is not the production renderer's policy.
         // SAFETY: this changes only the calling qualification thread's QoS.
-        let status = unsafe {
-            libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0)
-        };
+        let status = unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0) };
         assert_eq!(status, 0, "production render-worker QoS");
         println!("qualification driver QoS=USER_INTERACTIVE (native render-worker policy)");
     }
@@ -113,11 +104,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
                 let handle = Handle::new(AssetId::new());
                 assert!(handle.set_loading());
                 assert!(handle.set_loaded(clips[(cycle + index) % clips.len()].clone()));
-                let mut session = PlaybackSession::new(
-                    handle,
-                    format!("cycle-{cycle}-{index}"),
-                    Arc::clone(&budget),
-                );
+                let mut session = PlaybackSession::new(handle, format!("cycle-{cycle}-{index}"), Arc::clone(&budget));
                 session.set_looping(true);
                 session.play();
                 session
@@ -138,11 +125,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
             }
             if block == 32 {
                 for (session, position) in sessions.iter_mut().zip(&paused) {
-                    assert_eq!(
-                        session.position(),
-                        *position,
-                        "paused soundtrack clock drifted"
-                    );
+                    assert_eq!(session.position(), *position, "paused soundtrack clock drifted");
                     session.play();
                 }
             }
@@ -196,10 +179,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
             advanced.iter().all(|advanced| *advanced),
             "soundtrack cursors did not advance in cycle {cycle}"
         );
-        assert!(
-            seen.iter().all(|seen| *seen),
-            "missing picture in cycle {cycle}"
-        );
+        assert!(seen.iter().all(|seen| *seen), "missing picture in cycle {cycle}");
         let teardown_cpu_start = if paced { thread_cpu_time() } else { None };
         let teardown_start = paced.then(Instant::now);
         let teardown_deadline = Instant::now() + Duration::from_secs(3);
@@ -332,10 +312,7 @@ pub(crate) fn assert_playback_healthy(session: &PlaybackSession, update: &Sessio
 fn thread_cpu_time() -> Option<Duration> {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     {
-        let mut value = libc::timespec {
-            tv_sec: 0,
-            tv_nsec: 0,
-        };
+        let mut value = libc::timespec { tv_sec: 0, tv_nsec: 0 };
         // SAFETY: clock_gettime writes to this valid timespec and retains no pointer.
         let result = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut value) };
         assert_eq!(result, 0, "qualification thread CPU clock unavailable");

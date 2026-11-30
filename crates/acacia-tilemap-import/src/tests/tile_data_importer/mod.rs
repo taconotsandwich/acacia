@@ -12,10 +12,7 @@ fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
 }
 
 fn temp() -> std::path::PathBuf {
-    let p = std::env::temp_dir().join(format!(
-        "tile-data-importer-test-{}",
-        uuid::Uuid::new_v4().simple()
-    ));
+    let p = std::env::temp_dir().join(format!("tile-data-importer-test-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&p).expect("mkdir tempdir");
     p
 }

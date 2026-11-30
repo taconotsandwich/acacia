@@ -22,19 +22,13 @@ fn inspector_array_gestures_use_typed_rows_and_preserve_undo() {
     let header = field(&session, "samples");
     assert!(
         session
-            .edit_inspector_field(
-                &header.stamp,
-                InspectorFieldEdit::Array(ComponentArrayOp::Insert)
-            )
+            .edit_inspector_field(&header.stamp, InspectorFieldEdit::Array(ComponentArrayOp::Insert))
             .is_success()
     );
     assert_eq!(field(&session, "samples").value, "4");
     assert!(
         !session
-            .edit_inspector_field(
-                &header.stamp,
-                InspectorFieldEdit::Array(ComponentArrayOp::Insert)
-            )
+            .edit_inspector_field(&header.stamp, InspectorFieldEdit::Array(ComponentArrayOp::Insert))
             .is_success()
     );
     let first = field(&session, "samples[0]");
@@ -61,18 +55,11 @@ fn inspector_reference_type_commits_preserve_component_and_script_ownership() {
         state.select_node(&id);
         let original = state.nodes[0].clone();
         let mut session = EditorSession::from_state(state);
-        let owner = if scripted {
-            "Game.OwnerScript"
-        } else {
-            "Owner"
-        };
+        let owner = if scripted { "Game.OwnerScript" } else { "Owner" };
         let field = row(&session, owner, "target");
         assert_eq!(field.editor_kind, "reference-type");
         assert_eq!(field.script, scripted);
-        let edited = session.edit_inspector_field(
-            &field.stamp,
-            InspectorFieldEdit::Value(&friendly.to_string()),
-        );
+        let edited = session.edit_inspector_field(&field.stamp, InspectorFieldEdit::Value(&friendly.to_string()));
         assert!(edited.is_success(), "{edited:?}");
         let node = &session.snapshot().nodes[0];
         let fields = if scripted {

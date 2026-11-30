@@ -34,23 +34,16 @@ pub enum SyncLiveEdit {
 }
 
 impl SyncLiveEdit {
-    pub(super) fn apply(
-        &self,
-        context: &mut AudioLiveContext<'_>,
-    ) -> Result<AudioLiveEditResult, AudioError> {
+    pub(super) fn apply(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         match self {
             Self::OwnerParameter { owner, name, value } => {
-                context
-                    .events()?
-                    .set_owner_parameter(*owner, name, *value)?;
+                context.events()?.set_owner_parameter(*owner, name, *value)?;
             }
             Self::ClearOwnerParameter { owner, name } => {
                 context.events()?.clear_owner_parameter(*owner, name)?;
             }
             Self::RegisterStateGroup { group } => {
-                context
-                    .events()?
-                    .register_audio_state_group(group.clone())?;
+                context.events()?.register_audio_state_group(group.clone())?;
             }
             Self::UnregisterStateGroup { group } => {
                 context.events()?.unregister_audio_state_group(group)?;

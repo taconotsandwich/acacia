@@ -11,8 +11,8 @@ use acacia_asset::hash_bytes;
 
 use super::{
     artifact::{
-        NativeCodeArtifact, NativeWorkerArtifact, NativeWorkerCase, RESULT_FILE, RESULT_LIMIT,
-        WORKER_RESULT_ENV, WORKER_ROOT_ENV,
+        NativeCodeArtifact, NativeWorkerArtifact, NativeWorkerCase, RESULT_FILE, RESULT_LIMIT, WORKER_RESULT_ENV,
+        WORKER_ROOT_ENV,
     },
     fixture::trace_projection,
 };
@@ -116,9 +116,7 @@ pub(super) fn execute(scope: &mut ScenarioScope) -> Result<LifecycleExecution, S
         .env("RUST_BACKTRACE", "1")
         .stdin(Stdio::null());
     BoundedPipeCapture::configure(&mut command);
-    let process = scope
-        .processes_mut()
-        .spawn("native-lifecycle-worker", &mut command)?;
+    let process = scope.processes_mut().spawn("native-lifecycle-worker", &mut command)?;
     let stdout = scope
         .processes_mut()
         .take_stdout(process)?
@@ -157,8 +155,7 @@ pub(super) fn execute(scope: &mut ScenarioScope) -> Result<LifecycleExecution, S
     if !status.success() {
         let diagnostic = process_diagnostic(status, &output.stdout, &output.stderr);
         scope.record_failure(
-            ScenarioFailure::process_exited("native-lifecycle-worker", status)
-                .map_err(|error| error.to_string())?,
+            ScenarioFailure::process_exited("native-lifecycle-worker", status).map_err(|error| error.to_string())?,
         )?;
         return Ok(LifecycleExecution::ProcessExited { status, diagnostic });
     }
@@ -176,16 +173,15 @@ fn read_strict_result(
     result_path: &Path,
     fixture: &NativeWorkerFixtureIdentity,
 ) -> Result<NativeWorkerArtifact, String> {
-    let bytes =
-        read_bounded_nofollow_regular_file(result_path, "native worker result", RESULT_LIMIT, None)
-            .map_err(|error| error.to_string())?;
+    let bytes = read_bounded_nofollow_regular_file(result_path, "native worker result", RESULT_LIMIT, None)
+        .map_err(|error| error.to_string())?;
     if bytes.is_empty() {
         return Err("native worker result is empty".to_owned());
     }
     let artifact = serde_json::from_slice::<NativeWorkerArtifact>(&bytes)
         .map_err(|error| format!("parse native worker result: {error}"))?;
-    let canonical = serde_json::to_vec(&artifact)
-        .map_err(|error| format!("canonicalize native worker result: {error}"))?;
+    let canonical =
+        serde_json::to_vec(&artifact).map_err(|error| format!("canonicalize native worker result: {error}"))?;
     if bytes != canonical {
         return Err("native worker result is not exact canonical JSON".to_owned());
     }
@@ -228,9 +224,8 @@ fn validate_code_artifact(
 }
 
 fn validate_runtime_execution(artifact: &NativeWorkerArtifact) -> Result<(), String> {
-    let expected_timestep = crate::scenario::fixed_timestep_seconds(
-        FixedTimestep::parse("1/60").map_err(|error| error.to_string())?,
-    )?;
+    let expected_timestep =
+        crate::scenario::fixed_timestep_seconds(FixedTimestep::parse("1/60").map_err(|error| error.to_string())?)?;
     if artifact.runtime.fixed_timestep_seconds_bits != expected_timestep.to_bits()
         || artifact.runtime.entered_frame != 0
         || artifact.runtime.completed_frame != 2
@@ -253,13 +248,12 @@ fn require_absent(path: &Path, label: &str) -> Result<(), String> {
 
 fn process_diagnostic(status: ExitStatus, stdout: &[u8], stderr: &[u8]) -> String {
     let stderr_text = String::from_utf8_lossy(stderr);
-    let classification = if stderr_text.contains("misaligned pointer dereference")
-        && stderr_text.contains("despawn_recursive")
-    {
-        "misaligned pointer dereference during recursive despawn"
-    } else {
-        "worker exited before publishing the canonical lifecycle result"
-    };
+    let classification =
+        if stderr_text.contains("misaligned pointer dereference") && stderr_text.contains("despawn_recursive") {
+            "misaligned pointer dereference during recursive despawn"
+        } else {
+            "worker exited before publishing the canonical lifecycle result"
+        };
     format!(
         "{classification}; status={status}; stdout-sha256={}; stderr-sha256={}",
         hash_bytes(stdout),
@@ -282,8 +276,6 @@ pub(super) fn completed_trace_observation(artifact: &NativeWorkerArtifact) -> St
 fn count_native_script_failures(stderr: &[u8]) -> u64 {
     String::from_utf8_lossy(stderr)
         .lines()
-        .filter(|line| {
-            line.contains("acacia-script-rs: script `") && line.contains(" panicked in ")
-        })
+        .filter(|line| line.contains("acacia-script-rs: script `") && line.contains(" panicked in "))
         .count() as u64
 }

@@ -15,9 +15,7 @@
 //!   expanded into one indexed inspector row per slot (currently only the 32
 //!   layer-name slots of the `layers` category's `layer_names` field).
 
-use acacia_app::{
-    SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema, SettingsScope,
-};
+use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema, SettingsScope};
 
 /// One settings category the inspector can target: its TOML file stem
 /// (`key` -> `settings/<scope>/<key>.acaciadata`), the human label shown as the
@@ -142,15 +140,11 @@ pub fn editor_kind_for_settings_field(
     match field_type {
         SettingsFieldType::Bool => ("bool", Vec::new(), true),
         SettingsFieldType::Enum => ("enum", variants.clone().unwrap_or_default(), true),
-        SettingsFieldType::Int | SettingsFieldType::Float | SettingsFieldType::String => {
-            ("text", Vec::new(), true)
-        }
+        SettingsFieldType::Int | SettingsFieldType::Float | SettingsFieldType::String => ("text", Vec::new(), true),
         SettingsFieldType::Vec2 => ("vec2", Vec::new(), true),
         SettingsFieldType::Vec3 => ("vec3", Vec::new(), true),
         SettingsFieldType::AssetRef { .. } => ("asset", Vec::new(), true),
-        SettingsFieldType::List { .. } | SettingsFieldType::Record { .. } => {
-            ("none", Vec::new(), false)
-        }
+        SettingsFieldType::List { .. } | SettingsFieldType::Record { .. } => ("none", Vec::new(), false),
     }
 }
 
@@ -225,14 +219,9 @@ pub(crate) fn absent_settings_value() -> acacia_binary::Value {
 /// only numeric fields parse and clamp. An empty value removes an enum or an
 /// optional field. Lists and records change through their elements and fields,
 /// but `[]` empties a list and `{}` gives a record its defaults.
-pub fn normalize_scalar_value(
-    field: &SettingsFieldDef,
-    value: &str,
-) -> Result<acacia_binary::Value, String> {
+pub fn normalize_scalar_value(field: &SettingsFieldDef, value: &str) -> Result<acacia_binary::Value, String> {
     let trimmed = value.trim();
-    if trimmed.is_empty()
-        && (is_optional_settings_field(field) || field.field_type == SettingsFieldType::Enum)
-    {
+    if trimmed.is_empty() && (is_optional_settings_field(field) || field.field_type == SettingsFieldType::Enum) {
         return Ok(absent_settings_value());
     }
     match field.field_type {
@@ -243,9 +232,7 @@ pub fn normalize_scalar_value(
             Ok(acacia_binary::Value::Boolean(parsed))
         }
         SettingsFieldType::Int => {
-            let parsed: i64 = trimmed
-                .parse()
-                .map_err(|err| format!("invalid integer: {err}"))?;
+            let parsed: i64 = trimmed.parse().map_err(|err| format!("invalid integer: {err}"))?;
             let clamped = match &field.range {
                 Some(range) => clamp_to_range(parsed as f64, range).round() as i64,
                 None => parsed,
@@ -253,9 +240,7 @@ pub fn normalize_scalar_value(
             Ok(acacia_binary::Value::Integer(clamped))
         }
         SettingsFieldType::Float => {
-            let parsed: f64 = trimmed
-                .parse()
-                .map_err(|err| format!("invalid number: {err}"))?;
+            let parsed: f64 = trimmed.parse().map_err(|err| format!("invalid number: {err}"))?;
             if !parsed.is_finite() {
                 return Err(format!("number must be finite, got '{trimmed}'"));
             }
@@ -265,16 +250,12 @@ pub fn normalize_scalar_value(
             };
             Ok(acacia_binary::Value::Float(clamped))
         }
-        SettingsFieldType::Enum
-        | SettingsFieldType::String
-        | SettingsFieldType::AssetRef { .. } => {
+        SettingsFieldType::Enum | SettingsFieldType::String | SettingsFieldType::AssetRef { .. } => {
             Ok(acacia_binary::Value::String(trimmed.to_string()))
         }
         SettingsFieldType::Vec2 => Ok(float_array(parse_float_list(trimmed, 2)?)),
         SettingsFieldType::Vec3 => Ok(float_array(parse_float_list(trimmed, 3)?)),
-        SettingsFieldType::List { .. } if trimmed == "[]" => {
-            Ok(acacia_binary::Value::Array(Vec::new()))
-        }
+        SettingsFieldType::List { .. } if trimmed == "[]" => Ok(acacia_binary::Value::Array(Vec::new())),
         SettingsFieldType::List { .. } => Err("a list changes through its elements".to_string()),
         SettingsFieldType::Record { .. } if trimmed == "{}" => Ok(default_settings_value(field)),
         SettingsFieldType::Record { .. } => Err("a record changes through its fields".to_string()),
@@ -310,15 +291,10 @@ pub(crate) fn default_settings_value(field: &SettingsFieldDef) -> acacia_binary:
                 .as_ref()
                 .map_or(0, |range| clamp_to_range(0.0, range).round() as i64),
         ),
-        SettingsFieldType::Float => acacia_binary::Value::Float(
-            field
-                .range
-                .as_ref()
-                .map_or(0.0, |range| clamp_to_range(0.0, range)),
-        ),
-        SettingsFieldType::String | SettingsFieldType::AssetRef { .. } => {
-            acacia_binary::Value::String(String::new())
+        SettingsFieldType::Float => {
+            acacia_binary::Value::Float(field.range.as_ref().map_or(0.0, |range| clamp_to_range(0.0, range)))
         }
+        SettingsFieldType::String | SettingsFieldType::AssetRef { .. } => acacia_binary::Value::String(String::new()),
         SettingsFieldType::Enum => acacia_binary::Value::String(
             field
                 .variants
@@ -340,19 +316,11 @@ pub(crate) fn default_settings_value(field: &SettingsFieldDef) -> acacia_binary:
 }
 
 fn float_array(values: Vec<f64>) -> acacia_binary::Value {
-    acacia_binary::Value::Array(
-        values
-            .into_iter()
-            .map(acacia_binary::Value::Float)
-            .collect(),
-    )
+    acacia_binary::Value::Array(values.into_iter().map(acacia_binary::Value::Float).collect())
 }
 
 fn parse_float_list(value: &str, expected: usize) -> Result<Vec<f64>, String> {
-    let parts: Vec<&str> = value
-        .split([',', ' '])
-        .filter(|part| !part.is_empty())
-        .collect();
+    let parts: Vec<&str> = value.split([',', ' ']).filter(|part| !part.is_empty()).collect();
     if parts.len() != expected {
         return Err(format!(
             "expected {expected} comma-separated numbers, got {}",

@@ -85,11 +85,7 @@ impl ActivityPolicy for IncludeInactive {
     type Item<I> = (Activity, I);
 
     fn item<I>(active: bool, item: I) -> (Activity, I) {
-        let activity = if active {
-            Activity::Active
-        } else {
-            Activity::Inactive
-        };
+        let activity = if active { Activity::Active } else { Activity::Inactive };
         (activity, item)
     }
 }

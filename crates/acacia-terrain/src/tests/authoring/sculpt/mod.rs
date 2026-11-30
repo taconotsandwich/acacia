@@ -53,13 +53,7 @@ fn raise_tool_increases_heights_inside_brush() {
     let terrain = terrain(33);
     // hit_point at tile centre (32, 32) on XZ plane.
     let rect = RaiseTool
-        .apply(
-            &unit_brush(8.0),
-            Vec3::new(32.0, 5.0, 32.0),
-            &mut tile,
-            &terrain,
-            0.1,
-        )
+        .apply(&unit_brush(8.0), Vec3::new(32.0, 5.0, 32.0), &mut tile, &terrain, 0.1)
         .expect("raise should affect the tile");
     assert!(!rect.is_empty());
     // Centre texel should have moved up.
@@ -96,13 +90,7 @@ fn raise_tool_clamps_to_height_range() {
 fn lower_tool_decreases_heights_inside_brush() {
     let mut tile = flat_tile(17, u16::MAX / 2);
     let terrain = terrain(17);
-    LowerTool.apply(
-        &unit_brush(8.0),
-        Vec3::new(32.0, 5.0, 32.0),
-        &mut tile,
-        &terrain,
-        0.1,
-    );
+    LowerTool.apply(&unit_brush(8.0), Vec3::new(32.0, 5.0, 32.0), &mut tile, &terrain, 0.1);
     let centre = sample_height_nearest(
         &tile.heightmap,
         terrain.heightmap_format,
@@ -118,13 +106,7 @@ fn lower_tool_decreases_heights_inside_brush() {
 fn lower_tool_clamps_to_min_height() {
     let mut tile = flat_tile(17, 0);
     let terrain = terrain(17);
-    LowerTool.apply(
-        &unit_brush(64.0),
-        Vec3::new(32.0, 5.0, 32.0),
-        &mut tile,
-        &terrain,
-        1.0,
-    );
+    LowerTool.apply(&unit_brush(64.0), Vec3::new(32.0, 5.0, 32.0), &mut tile, &terrain, 1.0);
     for i in 0..tile.heightmap.len() / 2 {
         let raw = u16::from_le_bytes([tile.heightmap[i * 2], tile.heightmap[i * 2 + 1]]);
         assert_eq!(raw, 0, "texel {i} went below the min");
@@ -151,13 +133,7 @@ fn raise_with_zero_dt_is_noop() {
     let mut tile = flat_tile(17, 32768);
     let original = tile.heightmap.clone();
     let terrain = terrain(17);
-    let result = RaiseTool.apply(
-        &unit_brush(16.0),
-        Vec3::new(32.0, 5.0, 32.0),
-        &mut tile,
-        &terrain,
-        0.0,
-    );
+    let result = RaiseTool.apply(&unit_brush(16.0), Vec3::new(32.0, 5.0, 32.0), &mut tile, &terrain, 0.0);
     assert!(result.is_none());
     assert_eq!(tile.heightmap, original);
 }
@@ -192,31 +168,11 @@ fn smooth_tool_reduces_spike_variance() {
     // Patch (4, 4) to max value.
     let spike_idx = (4 * 9 + 4) * 2;
     tile.heightmap[spike_idx..spike_idx + 2].copy_from_slice(&u16::MAX.to_le_bytes());
-    let spike_before = sample_height_nearest(
-        &tile.heightmap,
-        terrain.heightmap_format,
-        9,
-        terrain.height_range,
-        4,
-        4,
-    );
+    let spike_before = sample_height_nearest(&tile.heightmap, terrain.heightmap_format, 9, terrain.height_range, 4, 4);
 
-    SmoothTool.apply(
-        &unit_brush(64.0),
-        Vec3::new(32.0, 5.0, 32.0),
-        &mut tile,
-        &terrain,
-        1.0,
-    );
+    SmoothTool.apply(&unit_brush(64.0), Vec3::new(32.0, 5.0, 32.0), &mut tile, &terrain, 1.0);
 
-    let spike_after = sample_height_nearest(
-        &tile.heightmap,
-        terrain.heightmap_format,
-        9,
-        terrain.height_range,
-        4,
-        4,
-    );
+    let spike_after = sample_height_nearest(&tile.heightmap, terrain.heightmap_format, 9, terrain.height_range, 4, 4);
     assert!(
         spike_after < spike_before,
         "smooth should reduce spike: before={spike_before}, after={spike_after}",
@@ -319,19 +275,10 @@ fn noise_tool_modifies_heights() {
         amplitude: 5.0,
     };
     let rect = tool
-        .apply(
-            &unit_brush(20.0),
-            Vec3::new(32.0, 0.0, 32.0),
-            &mut tile,
-            &terrain,
-            1.0,
-        )
+        .apply(&unit_brush(20.0), Vec3::new(32.0, 0.0, 32.0), &mut tile, &terrain, 1.0)
         .expect("noise should affect the tile");
     assert!(!rect.is_empty());
-    assert_ne!(
-        tile.heightmap, original,
-        "noise tool should mutate the heightmap"
-    );
+    assert_ne!(tile.heightmap, original, "noise tool should mutate the heightmap");
 }
 
 #[test]
@@ -493,10 +440,7 @@ fn stamp_tool_applies_pattern() {
         centre_x,
         centre_y,
     );
-    assert!(
-        (h - 5.0).abs() < 1e-3,
-        "centre texel should equal stamp value, got {h}",
-    );
+    assert!((h - 5.0).abs() < 1e-3, "centre texel should equal stamp value, got {h}",);
 }
 
 #[test]
@@ -537,16 +481,12 @@ fn stamp_tool_bilinear_sampling() {
     // 2x2 stamp [[0, 1], [1, 0]] — a small "diagonal gradient".
     // sample(0, 0) = 0, sample(1, 0) = 1, sample(0, 1) = 1,
     // sample(1, 1) = 0, sample(0.5, 0.5) = 0.5.
-    let pattern = StampPattern::new(vec![0.0, 1.0, 1.0, 0.0], 2)
-        .expect("2x2 diagonal stamp should construct");
+    let pattern = StampPattern::new(vec![0.0, 1.0, 1.0, 0.0], 2).expect("2x2 diagonal stamp should construct");
     assert!((pattern.sample(0.0, 0.0) - 0.0).abs() < 1e-5);
     assert!((pattern.sample(1.0, 0.0) - 1.0).abs() < 1e-5);
     assert!((pattern.sample(0.0, 1.0) - 1.0).abs() < 1e-5);
     assert!((pattern.sample(1.0, 1.0) - 0.0).abs() < 1e-5);
-    assert!(
-        (pattern.sample(0.5, 0.5) - 0.5).abs() < 1e-5,
-        "centre should be 0.5"
-    );
+    assert!((pattern.sample(0.5, 0.5) - 0.5).abs() < 1e-5, "centre should be 0.5");
     // Out-of-range UVs clamp to edge values, not zero.
     assert!((pattern.sample(-1.0, 0.0) - 0.0).abs() < 1e-5);
     assert!((pattern.sample(2.0, 0.0) - 1.0).abs() < 1e-5);
@@ -560,10 +500,7 @@ fn stamp_pattern_rejects_invalid_input() {
     );
     assert!(matches!(
         StampPattern::new(vec![1.0; 5], 2).unwrap_err(),
-        StampError::LengthMismatch {
-            got: 5,
-            resolution: 2
-        }
+        StampError::LengthMismatch { got: 5, resolution: 2 }
     ));
     assert!(matches!(
         StampPattern::new(vec![f32::NAN, 0.0, 0.0, 0.0], 2).unwrap_err(),
@@ -589,13 +526,7 @@ fn r32_float_heightmap_round_trips_through_raise() {
     };
     let mut terrain = terrain(resolution);
     terrain.heightmap_format = HeightmapFormat::R32Float;
-    RaiseTool.apply(
-        &unit_brush(16.0),
-        Vec3::new(32.0, 5.0, 32.0),
-        &mut tile,
-        &terrain,
-        0.1,
-    );
+    RaiseTool.apply(&unit_brush(16.0), Vec3::new(32.0, 5.0, 32.0), &mut tile, &terrain, 0.1);
     let centre = sample_height_nearest(
         &tile.heightmap,
         terrain.heightmap_format,

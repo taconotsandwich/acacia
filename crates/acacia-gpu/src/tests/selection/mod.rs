@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    AdapterInfo, AdapterRequest, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits, OpenedDevice, PowerClass,
-    RhiBackendFactory, RhiError, RhiFuture, RhiResult, SharedSurfaceTarget, SoftwareAdapterPolicy,
+    AdapterInfo, AdapterRequest, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities, GraphicsFeatures,
+    GraphicsLimitRequirements, GraphicsLimits, OpenedDevice, PowerClass, RhiBackendFactory, RhiError, RhiFuture,
+    RhiResult, SharedSurfaceTarget, SoftwareAdapterPolicy,
 };
 
 use super::*;
@@ -141,12 +141,7 @@ fn a_factory_cannot_report_another_backends_adapter() {
     let backend = provider(
         "mismatch",
         registered_id,
-        vec![adapter(
-            reported_id,
-            0,
-            "wrong backend",
-            DeviceClass::Discrete,
-        )],
+        vec![adapter(reported_id, 0, "wrong backend", DeviceClass::Discrete)],
     );
 
     let error = expect_selection_error(pollster::block_on(backend.select_and_open(
@@ -159,9 +154,7 @@ fn a_factory_cannot_report_another_backends_adapter() {
     };
     assert_eq!(
         failure.diagnostics.attempts[0].outcome,
-        SelectionOutcome::BackendIdentityMismatch {
-            reported: reported_id
-        }
+        SelectionOutcome::BackendIdentityMismatch { reported: reported_id }
     );
 }
 
@@ -251,18 +244,14 @@ fn performance_and_efficiency_preferences_rank_device_class_independently() {
     external_unified.address_space = Fact::exact(AddressSpace::Unified);
     external_unified.power_class = Fact::inferred(PowerClass::Variable);
     assert_eq!(external_unified.device_class, DeviceClass::External);
-    assert_eq!(
-        external_unified.address_space.value(),
-        Some(&AddressSpace::Unified)
-    );
+    assert_eq!(external_unified.address_space.value(), Some(&AddressSpace::Unified));
 }
 
 #[test]
 fn optional_features_are_selected_before_requirement_prefiltering() {
     let id = backend_id(1);
     let mut candidate = adapter(id, 0, "adapter", DeviceClass::Integrated);
-    candidate.capabilities.features =
-        GraphicsFeatures::IMMEDIATE_DATA | GraphicsFeatures::MULTIVIEW;
+    candidate.capabilities.features = GraphicsFeatures::IMMEDIATE_DATA | GraphicsFeatures::MULTIVIEW;
     candidate.capabilities.limits.max_immediate_data_size = 4;
     candidate.capabilities.limits.max_multiview_view_count = 2;
     let requirements = BackendRequirements {
@@ -287,11 +276,7 @@ fn optional_features_are_selected_before_requirement_prefiltering() {
 fn the_default_backend_is_native_unless_the_wgpu_feature_swaps_it_in() {
     let expected = if cfg!(any(
         feature = "wgpu",
-        not(any(
-            target_os = "macos",
-            target_os = "linux",
-            target_os = "windows"
-        ))
+        not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
     )) {
         GraphicsBackendPreference::Wgpu
     } else {
@@ -305,11 +290,7 @@ fn the_default_backend_is_native_unless_the_wgpu_feature_swaps_it_in() {
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 #[test]
 fn native_preference_selects_the_target_backend() {
-    let expected = if cfg!(target_os = "macos") {
-        "metal"
-    } else {
-        "ash"
-    };
+    let expected = if cfg!(target_os = "macos") { "metal" } else { "ash" };
     let backend = linked_backend(GraphicsBackendPreference::Native).unwrap();
     assert_eq!(backend.name, expected);
 }

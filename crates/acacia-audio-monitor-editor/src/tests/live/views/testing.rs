@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError,
-    AudioInspection, AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, AudioLiveUpdate,
-    AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState, Fade, PlayOptions, VoiceId,
+    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError, AudioInspection,
+    AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer,
+    AudioPlugin, AudioState, Fade, PlayOptions, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -64,8 +64,7 @@ impl AudioLiveCaptureHost for Captures {
         std::fs::create_dir_all(&self.directory).unwrap();
         self.written += 1;
         std::fs::write(
-            self.directory
-                .join(format!("play-{:04}.json", self.written)),
+            self.directory.join(format!("play-{:04}.json", self.written)),
             serde_json::to_vec(&capture.snapshot()).unwrap(),
         )
         .unwrap();
@@ -139,13 +138,7 @@ impl Game {
 
     fn play_looping(&mut self, samples: Arc<[f32]>) -> VoiceId {
         let frames = samples.len();
-        let clip = AudioClip::buffered(
-            samples,
-            RATE as u32,
-            1,
-            frames as u64,
-            frames as f64 / RATE as f64,
-        );
+        let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
         let options = PlayOptions {
             looping: true,
             ..Default::default()
@@ -176,21 +169,13 @@ impl Game {
             beat: None,
             input: None,
             processors: None,
-            capture: self
-                .captures
-                .as_mut()
-                .map(|host| host as &mut dyn AudioLiveCaptureHost),
+            capture: self.captures.as_mut().map(|host| host as &mut dyn AudioLiveCaptureHost),
         };
         self.service.poll(&mut context).unwrap();
     }
 
     /// Run the game and the client until `done`.
-    pub fn drive(
-        &mut self,
-        client: &mut LiveClient,
-        what: &str,
-        mut done: impl FnMut(&mut LiveClient) -> bool,
-    ) {
+    pub fn drive(&mut self, client: &mut LiveClient, what: &str, mut done: impl FnMut(&mut LiveClient) -> bool) {
         acacia_benchmark_support::wait_until(what, Some(PATIENCE), || {
             self.frame();
             client.update();
@@ -228,10 +213,7 @@ pub fn write_wav(path: &Path, samples: &[f32]) {
     for sample in samples {
         bytes.extend_from_slice(&((sample * 32_767.0) as i16).to_le_bytes());
     }
-    std::fs::File::create(path)
-        .unwrap()
-        .write_all(&bytes)
-        .unwrap();
+    std::fs::File::create(path).unwrap().write_all(&bytes).unwrap();
 }
 
 /// What a silent game inspects as, to change for a test.

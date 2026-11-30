@@ -60,8 +60,7 @@ impl ViewportRenderer {
         }
         let view_proj = self.editor_view_projection_3d();
         let (width, height) = (self.width.max(1) as f32, self.height.max(1) as f32);
-        let screen =
-            |point: [f32; 3]| project_world_point_exact(point.into(), view_proj, width, height);
+        let screen = |point: [f32; 3]| project_world_point_exact(point.into(), view_proj, width, height);
         let scale = self.scale_factor as f32;
         for shape in &self.tool_shapes {
             match *shape {
@@ -110,16 +109,10 @@ impl ViewportRenderer {
                         let radius = pixels * scale * 0.5;
                         let rim = |index: usize| {
                             let angle = index as f32 / DISC_SEGMENTS as f32 * TAU;
-                            [
-                                centre[0] + radius * angle.cos(),
-                                centre[1] + radius * angle.sin(),
-                            ]
+                            [centre[0] + radius * angle.cos(), centre[1] + radius * angle.sin()]
                         };
                         for index in 0..DISC_SEGMENTS {
-                            marks.triangle(
-                                [centre, rim(index), rim((index + 1) % DISC_SEGMENTS)],
-                                rgba(color),
-                            );
+                            marks.triangle([centre, rim(index), rim((index + 1) % DISC_SEGMENTS)], rgba(color));
                         }
                     }
                 }
@@ -168,17 +161,12 @@ impl ViewportRenderer {
                     overlay: false,
                 } => {
                     let (center, half) = (Vec3::from(center), Vec3::from(size) * 0.5);
-                    queue.push_wire_box_to(
-                        layer,
-                        (center - half).to_array(),
-                        (center + half).to_array(),
-                        color,
-                    );
+                    queue.push_wire_box_to(layer, (center - half).to_array(), (center + half).to_array(), color);
                 }
                 ToolShape::Mesh { mesh, world, tint } => {
-                    let cached = tool_meshes.entry(mesh).or_insert_with(|| {
-                        read_tool_mesh(view_3d.as_deref(), import_store.as_ref(), mesh)
-                    });
+                    let cached = tool_meshes
+                        .entry(mesh)
+                        .or_insert_with(|| read_tool_mesh(view_3d.as_deref(), import_store.as_ref(), mesh));
                     let Some(mesh) = cached else {
                         continue;
                     };

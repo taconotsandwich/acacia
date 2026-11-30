@@ -12,9 +12,7 @@ fn apply(transform: &UiColorTransform, color: [f32; 3]) -> [f32; 3] {
 }
 
 fn close(left: [f32; 3], right: [f32; 3]) -> bool {
-    left.iter()
-        .zip(right.iter())
-        .all(|(l, r)| (l - r).abs() < 1e-4)
+    left.iter().zip(right.iter()).all(|(l, r)| (l - r).abs() < 1e-4)
 }
 
 fn mask(mode: UiMaskMode) -> UiEffect {
@@ -56,15 +54,9 @@ fn brightness_scales_every_channel_by_the_amount() {
 #[test]
 fn contrast_leaves_mid_grey_where_it_is() {
     let folded = UiColorMatrix::contrast(3.0);
-    assert!(close(
-        apply(&folded.color, [0.5, 0.5, 0.5]),
-        [0.5, 0.5, 0.5]
-    ));
+    assert!(close(apply(&folded.color, [0.5, 0.5, 0.5]), [0.5, 0.5, 0.5]));
     // Three times the distance from grey, in both directions.
-    assert!(close(
-        apply(&folded.color, [0.6, 0.4, 0.5]),
-        [0.8, 0.2, 0.5]
-    ));
+    assert!(close(apply(&folded.color, [0.6, 0.4, 0.5]), [0.8, 0.2, 0.5]));
 }
 
 #[test]
@@ -78,10 +70,7 @@ fn full_grayscale_leaves_the_colours_own_luminance_in_every_channel() {
 fn draining_the_colour_and_turning_saturation_down_are_the_same_map() {
     let drained = UiColorMatrix::grayscale(0.3);
     let turned = UiColorMatrix::saturate(0.7);
-    assert!(close(
-        apply(&drained.color, COLOR),
-        apply(&turned.color, COLOR)
-    ));
+    assert!(close(apply(&drained.color, COLOR), apply(&turned.color, COLOR)));
 }
 
 #[test]
@@ -162,8 +151,7 @@ fn a_nonpositive_blur_needs_no_pass() {
 /// in its place, and the composite is left with nothing to do.
 #[test]
 fn a_mask_keeps_its_place_in_the_chain() {
-    let (passes, composite) =
-        UiEffectPass::ordered(&[mask(UiMaskMode::Luminance), UiEffect::Blur(2.0)]);
+    let (passes, composite) = UiEffectPass::ordered(&[mask(UiMaskMode::Luminance), UiEffect::Blur(2.0)]);
     assert_eq!(passes.len(), 3);
     assert!(matches!(&passes[0], UiEffectPass::Color(color) if color.mask_mode() == 2.0));
     assert_eq!(composite, UiLayerComposite::default());
@@ -172,10 +160,8 @@ fn a_mask_keeps_its_place_in_the_chain() {
 /// A backdrop says where the chain starts, so it runs no pass of its own.
 #[test]
 fn a_backdrop_runs_no_pass() {
-    let (passes, composite) = UiEffectPass::ordered(&[
-        UiEffect::Backdrop,
-        UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
-    ]);
+    let (passes, composite) =
+        UiEffectPass::ordered(&[UiEffect::Backdrop, UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]);
     assert!(passes.is_empty());
     assert_eq!(composite.alpha, 0.5);
 }
@@ -192,10 +178,8 @@ fn shadow(deviation: f32) -> UiEffect {
 /// blurred coverage beneath the stage the blur started from.
 #[test]
 fn a_drop_shadow_blurs_and_then_reads_back_past_its_blur() {
-    let (passes, composite) = UiEffectPass::ordered(&[
-        UiEffect::ColorMatrix(UiColorMatrix::brightness(2.0)),
-        shadow(4.0),
-    ]);
+    let (passes, composite) =
+        UiEffectPass::ordered(&[UiEffect::ColorMatrix(UiColorMatrix::brightness(2.0)), shadow(4.0)]);
     assert_eq!(composite, UiLayerComposite::default());
     assert_eq!(passes.len(), 4);
     assert!(matches!(passes[0], UiEffectPass::Color(_)));
@@ -243,10 +227,7 @@ fn a_sharp_drop_shadow_is_one_pass() {
 /// beneath alike, by the composite.
 #[test]
 fn a_colour_step_after_a_drop_shadow_is_the_composite() {
-    let (passes, composite) = UiEffectPass::ordered(&[
-        shadow(1.0),
-        UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
-    ]);
+    let (passes, composite) = UiEffectPass::ordered(&[shadow(1.0), UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]);
     assert_eq!(passes.len(), 3);
     assert!(matches!(passes[2], UiEffectPass::Shadow { source: 0, .. }));
     assert_eq!(composite.alpha, 0.5);
@@ -288,8 +269,7 @@ fn only_the_modes_no_blend_state_expresses_read_the_backdrop() {
     use UiBlendMode::*;
     let fixed = [Normal, Multiply, Screen, Darken, Lighten, PlusLighter];
     let read = [
-        Overlay, ColorDodge, ColorBurn, HardLight, SoftLight, Difference, Exclusion, Hue,
-        Saturation, Color, Luminosity,
+        Overlay, ColorDodge, ColorBurn, HardLight, SoftLight, Difference, Exclusion, Hue, Saturation, Color, Luminosity,
     ];
     assert!(fixed.iter().all(|mode| !mode.reads_backdrop()));
     assert!(read.iter().all(|mode| mode.reads_backdrop()));

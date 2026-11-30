@@ -53,16 +53,7 @@ fn unknown_or_malformed_targets_are_rejected() {
         )
         .is_err()
     );
-    assert!(
-        ImportTarget::new(
-            "MacOS",
-            "aarch64",
-            ImportRole::Client,
-            TextureFormatOverride::Bc,
-            4_096,
-        )
-        .is_err()
-    );
+    assert!(ImportTarget::new("MacOS", "aarch64", ImportRole::Client, TextureFormatOverride::Bc, 4_096,).is_err());
 }
 
 #[test]
@@ -88,21 +79,7 @@ max_texture_size = 0
 
 #[test]
 fn cache_identity_is_length_delimited() {
-    let first = ImportTarget::new(
-        "a-b",
-        "c",
-        ImportRole::Client,
-        TextureFormatOverride::Original,
-        1,
-    )
-    .unwrap();
-    let second = ImportTarget::new(
-        "a",
-        "b-c",
-        ImportRole::Client,
-        TextureFormatOverride::Original,
-        1,
-    )
-    .unwrap();
+    let first = ImportTarget::new("a-b", "c", ImportRole::Client, TextureFormatOverride::Original, 1).unwrap();
+    let second = ImportTarget::new("a", "b-c", ImportRole::Client, TextureFormatOverride::Original, 1).unwrap();
     assert_ne!(first.cache_key(), second.cache_key());
 }

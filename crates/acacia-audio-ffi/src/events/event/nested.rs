@@ -4,8 +4,7 @@ use super::*;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_inherit_bus(id: u32) -> u8 {
-    read(|events| events.inherit_bus(AudioEventId(id)).map(u8::from))
-        .unwrap_or(super::super::FFI_ERROR_BOOL)
+    read(|events| events.inherit_bus(AudioEventId(id)).map(u8::from)).unwrap_or(super::super::FFI_ERROR_BOOL)
 }
 
 /// Selects parent bus inheritance before starting or after stopping a nested
@@ -38,8 +37,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_bus(id: u32, out: *mut u8, capac
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_inherit_parameters(id: u32) -> u8 {
-    read(|events| events.inherit_parameters(AudioEventId(id)).map(u8::from))
-        .unwrap_or(super::super::FFI_ERROR_BOOL)
+    read(|events| events.inherit_parameters(AudioEventId(id)).map(u8::from)).unwrap_or(super::super::FFI_ERROR_BOOL)
 }
 
 /// Enables or disables nested parameter inheritance on the next event update.
@@ -76,11 +74,7 @@ pub extern "C" fn acacia_audio_event_get_parent(id: u32, out: Out<'_, u32>) -> S
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_event_get_asset_reference(
-    id: u32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_event_get_asset_reference(id: u32, out: *mut u8, capacity: i32) -> i32 {
     read(|events| {
         let reference = instance(events, id)?.asset_reference();
         // SAFETY: the caller passes `out` as null or writable for `capacity`

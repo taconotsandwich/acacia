@@ -7,8 +7,8 @@ use uuid::Uuid;
 
 use super::{GraphCommandError, GraphCommandOutcome, require_nodes};
 use crate::{
-    EdgeId, GraphDocument, GraphElementId, GraphFragment, GraphValue, GroupId, NodeId, NoteId,
-    PortId, TransactionId, VariableId,
+    EdgeId, GraphDocument, GraphElementId, GraphFragment, GraphValue, GroupId, NodeId, NoteId, PortId, TransactionId,
+    VariableId,
 };
 
 /// Copy `fragment` into `graph` under fresh ids. A node whose parent stays behind
@@ -56,12 +56,7 @@ pub(super) fn paste_fragment(
         .map(|variable| {
             (
                 variable.id,
-                VariableId::from_uuid(paste_uuid(
-                    transaction,
-                    ordinal,
-                    "variable",
-                    variable.id.uuid(),
-                )),
+                VariableId::from_uuid(paste_uuid(transaction, ordinal, "variable", variable.id.uuid())),
             )
         })
         .collect::<HashMap<_, _>>();
@@ -88,10 +83,7 @@ pub(super) fn paste_fragment(
         graph.nodes.push(node);
     }
     for source in &fragment.edges {
-        let (Some(from_node), Some(to_node)) = (
-            node_ids.get(&source.from.node),
-            node_ids.get(&source.to.node),
-        ) else {
+        let (Some(from_node), Some(to_node)) = (node_ids.get(&source.from.node), node_ids.get(&source.to.node)) else {
             continue;
         };
         let from_port = match source.from.port {
@@ -170,11 +162,7 @@ fn remap_properties(
     }
 }
 
-fn remap_value(
-    value: &mut GraphValue,
-    nodes: &HashMap<NodeId, NodeId>,
-    variables: &HashMap<VariableId, VariableId>,
-) {
+fn remap_value(value: &mut GraphValue, nodes: &HashMap<NodeId, NodeId>, variables: &HashMap<VariableId, VariableId>) {
     match value {
         GraphValue::Node(id) => {
             if let Some(replacement) = nodes.get(id) {

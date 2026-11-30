@@ -67,10 +67,7 @@ impl AudioEvents {
             return Ok(());
         };
         for _ in 0..64 {
-            if controls.paused
-                || !instance.spawn_due(count)
-                || instance.nested.children.current.is_some()
-            {
+            if controls.paused || !instance.spawn_due(count) || instance.nested.children.current.is_some() {
                 break;
             }
             let entry = instance.spawned as usize % entries;
@@ -79,9 +76,7 @@ impl AudioEvents {
             let at = instance.entry_time(&start, tick.beat.clock_sample(), rate);
             let outgoing = instance.join_previous_entry(settings);
             let started = match clips.get(entry) {
-                Some(path) => {
-                    self.start_clip_entry(instance, tick, &controls, settings, path, at.clone())?
-                }
+                Some(path) => self.start_clip_entry(instance, tick, &controls, settings, path, at.clone())?,
                 None => {
                     let event = &events[entry - clips.len()];
                     self.start_event_entry(id, instance, tick, event, at.clone())?
@@ -124,8 +119,7 @@ impl AudioEvents {
         let length = clip.frames as f64 / f64::from(clip.sample_rate) / speed;
         let overlap = f64::from(settings.item_crossfade.seconds).min(length / 2.0);
         let frame = 1.0 / f64::from(tick.beat.sample_rate());
-        instance.next_spawn =
-            instance.next_spawn.max(instance.timeline) + (length - overlap).max(frame);
+        instance.next_spawn = instance.next_spawn.max(instance.timeline) + (length - overlap).max(frame);
         instance.nested.entry_overlap = overlap as f32;
         Ok(true)
     }

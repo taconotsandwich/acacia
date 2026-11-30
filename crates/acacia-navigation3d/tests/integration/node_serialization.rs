@@ -5,13 +5,9 @@
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::transform3d::LocalTransform3D;
-use acacia_navigation3d::{
-    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D,
-};
+use acacia_navigation3d::{NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D};
 use acacia_navigation3d::{ObstacleShape3D, OffMeshLink};
-use acacia_node::{
-    NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,
-};
+use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
 use glam::Vec3;
 use smallvec::SmallVec;
 use uuid::Uuid;
@@ -30,8 +26,7 @@ fn spawn_3d_node(app: &mut App) -> Entity {
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D3);
-    app.world
-        .add_component(entity, LocalTransform3D::identity());
+    app.world.add_component(entity, LocalTransform3D::identity());
     entity
 }
 
@@ -49,25 +44,12 @@ fn nav_mesh_surface_roundtrips_through_toml() {
         },
     );
 
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let node_file = save_node(
-        &app.world,
-        &registry,
-        Uuid::new_v4(),
-        "NavSurface",
-        &[entity],
-    )
-    .expect("save_node");
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "NavSurface", &[entity]).expect("save_node");
     let toml = to_toml_string(&node_file).expect("to_toml_string");
 
     let mut loaded_app = make_app();
-    let loaded_registry = loaded_app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let loaded_registry = loaded_app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let load = load_node(&mut loaded_app.world, &loaded_registry, &toml).expect("load_node");
     let loaded_entity = load.root_entities[0];
 
@@ -99,19 +81,12 @@ fn nav_mesh_agent_roundtrips_through_toml() {
     agent.set_destination(Vec3::new(1.0, 0.0, 1.0));
     app.world.add_component(entity, agent);
 
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let node_file =
-        save_node(&app.world, &registry, Uuid::new_v4(), "NavAgent", &[entity]).expect("save_node");
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "NavAgent", &[entity]).expect("save_node");
     let toml = to_toml_string(&node_file).expect("to_toml_string");
 
     let mut loaded_app = make_app();
-    let loaded_registry = loaded_app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let loaded_registry = loaded_app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let load = load_node(&mut loaded_app.world, &loaded_registry, &toml).expect("load_node");
     let loaded_entity = load.root_entities[0];
 
@@ -152,25 +127,12 @@ fn nav_mesh_obstacle_roundtrips_through_toml() {
         },
     );
 
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let node_file = save_node(
-        &app.world,
-        &registry,
-        Uuid::new_v4(),
-        "NavObstacle",
-        &[entity],
-    )
-    .expect("save_node");
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "NavObstacle", &[entity]).expect("save_node");
     let toml = to_toml_string(&node_file).expect("to_toml_string");
 
     let mut loaded_app = make_app();
-    let loaded_registry = loaded_app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let loaded_registry = loaded_app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let load = load_node(&mut loaded_app.world, &loaded_registry, &toml).expect("load_node");
     let loaded_entity = load.root_entities[0];
 
@@ -206,25 +168,12 @@ fn off_mesh_link_roundtrips_through_toml() {
         },
     );
 
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let node_file = save_node(
-        &app.world,
-        &registry,
-        Uuid::new_v4(),
-        "OffMeshLink",
-        &[entity],
-    )
-    .expect("save_node");
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "OffMeshLink", &[entity]).expect("save_node");
     let toml = to_toml_string(&node_file).expect("to_toml_string");
 
     let mut loaded_app = make_app();
-    let loaded_registry = loaded_app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let loaded_registry = loaded_app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     let load = load_node(&mut loaded_app.world, &loaded_registry, &toml).expect("load_node");
     let loaded_entity = load.root_entities[0];
 

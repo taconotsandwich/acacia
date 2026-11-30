@@ -4,8 +4,7 @@ use acacia_node::NodeFile;
 
 use crate::backend_contract;
 use crate::{
-    PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PlayWorldTracker,
+    PlayError, PlayLog, PlayModeBackend, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery, PlayWorldTracker,
 };
 
 /// A backend that implements only the required trait methods and leaves every
@@ -18,11 +17,7 @@ impl PlayModeBackend for DefaultOnlyBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        _world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         Err(PlayError::NotActive)
     }
 
@@ -80,11 +75,7 @@ impl PlayModeBackend for StatefulFakeBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
         if self.session.is_some() {
             return Err(PlayError::AlreadyActive);
         }
@@ -137,9 +128,7 @@ impl PlayModeBackend for StatefulFakeBackend {
     }
 
     fn scripts_loaded(&self) -> bool {
-        self.session
-            .as_ref()
-            .is_some_and(|session| session.scripts_loaded)
+        self.session.as_ref().is_some_and(|session| session.scripts_loaded)
     }
 }
 

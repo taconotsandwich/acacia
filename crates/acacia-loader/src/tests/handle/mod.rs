@@ -83,9 +83,7 @@ fn successful_reload_clears_previous_error() {
     assert!(h.set_failed(Arc::new(AssetError::NotFound("old".into()))));
     assert!(h.error().is_some());
 
-    h.inner
-        .state
-        .store(HandleState::Loading as u8, Ordering::Release);
+    h.inner.state.store(HandleState::Loading as u8, Ordering::Release);
     assert!(h.set_loaded(TestAsset { value: 7 }));
     assert_eq!(h.state(), HandleState::Loaded);
     assert!(h.error().is_none());
@@ -97,9 +95,7 @@ fn later_failure_replaces_error_detail() {
     h.set_loading();
     assert!(h.set_failed(Arc::new(AssetError::NotFound("old".into()))));
 
-    h.inner
-        .state
-        .store(HandleState::Loading as u8, Ordering::Release);
+    h.inner.state.store(HandleState::Loading as u8, Ordering::Release);
     assert!(h.set_failed(Arc::new(AssetError::NoLoader("new".into()))));
     assert!(matches!(
         h.error().as_deref(),
@@ -312,10 +308,7 @@ fn set_missing_from_loaded_clears_data() {
 
     assert!(h.set_missing());
     assert_eq!(h.state(), HandleState::Missing);
-    assert!(
-        h.get().is_none(),
-        "data should be cleared after set_missing"
-    );
+    assert!(h.get().is_none(), "data should be cleared after set_missing");
 }
 
 #[test]

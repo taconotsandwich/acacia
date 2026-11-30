@@ -132,10 +132,7 @@ fn encode(tilemap: &Tilemap3D) -> Table {
     let mut table = Table::new();
     table.insert("Tileset".into(), tilemap.tileset().encode_field());
     table.insert("TileData".into(), tilemap.tile_data().encode_field());
-    for (name, value) in [
-        ("CellSize", tilemap.cell_size()),
-        ("TileAnchor", tilemap.tile_anchor()),
-    ] {
+    for (name, value) in [("CellSize", tilemap.cell_size()), ("TileAnchor", tilemap.tile_anchor())] {
         for (axis, component) in AXES.iter().zip(value.to_array()) {
             table.insert(format!("{name}{axis}"), component.encode_field());
         }
@@ -146,9 +143,9 @@ fn encode(tilemap: &Tilemap3D) -> Table {
 
 /// The value at `key`, or `default` when the table has none.
 fn field<T: DescriptorField>(table: &Table, key: &str, default: T) -> Result<T, NodeError> {
-    table.get(key).map_or(Ok(default), |value| {
-        T::decode_field(SCHEMA_NAME, key, value)
-    })
+    table
+        .get(key)
+        .map_or(Ok(default), |value| T::decode_field(SCHEMA_NAME, key, value))
 }
 
 /// The vector split over `{name}X`, `{name}Y` and `{name}Z`, each axis

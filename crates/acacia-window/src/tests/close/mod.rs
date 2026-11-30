@@ -12,10 +12,7 @@ fn deferred_gestures_are_coalesced_and_remain_scoped_to_their_window() {
     assert!(requests.take(editor));
     assert!(!requests.take(editor));
     assert!(!requests.take(panel));
-    assert!(
-        requests.request(editor),
-        "a cancelled close may be requested again"
-    );
+    assert!(requests.request(editor), "a cancelled close may be requested again");
     requests.forget(editor);
     assert!(!requests.take(editor));
     assert!(!requests.request(editor));

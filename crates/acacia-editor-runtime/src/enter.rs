@@ -11,8 +11,8 @@ use super::play_setup::{self, PlaySetup};
 use super::presenter::{self, PlayAdapter};
 use super::project_config::scripts_dir_has_runtime_config;
 use super::{
-    OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR, logs, play_ui, project_config,
-    session_extension, world_node,
+    OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR, logs, play_ui, project_config, session_extension,
+    world_node,
 };
 
 impl RuntimePlayBackend {
@@ -141,9 +141,7 @@ impl RuntimePlayBackend {
                 Some(paths) => paths,
                 None => {
                     discovered_user_paths = AcaciaPaths::discover().map_err(|error| {
-                        PlayError::backend(format!(
-                            "failed to resolve editor-play native payload paths: {error}"
-                        ))
+                        PlayError::backend(format!("failed to resolve editor-play native payload paths: {error}"))
                     })?;
                     &discovered_user_paths
                 }
@@ -153,13 +151,9 @@ impl RuntimePlayBackend {
             // directory that has not been written yet is worse than no path.
             project_config::stage_native_payload(project_root, user_paths)?;
             let native_payload =
-                install_editor_play_native_payload_paths(project_root, Some(user_paths)).map_err(
-                    |error| {
-                        PlayError::backend(format!(
-                            "failed to resolve editor-play native payload paths: {error}"
-                        ))
-                    },
-                )?;
+                install_editor_play_native_payload_paths(project_root, Some(user_paths)).map_err(|error| {
+                    PlayError::backend(format!("failed to resolve editor-play native payload paths: {error}"))
+                })?;
             // A presenting session already runs the player's own packages.
             if player.is_none() {
                 project_config::apply_engine_packages(
@@ -189,9 +183,7 @@ impl RuntimePlayBackend {
             // Persistence is consumed by the persistence package's play setup,
             // just as the player build consumes it into runtime.bin instead of
             // staging it.
-            settings.retain(|file| {
-                file.scope != acacia_app::SettingsScope::Player || file.key != "persistence"
-            });
+            settings.retain(|file| file.scope != acacia_app::SettingsScope::Player || file.key != "persistence");
             let loaded = acacia_app::load_scoped_settings_tables(
                 &mut app.world,
                 settings
@@ -226,9 +218,7 @@ impl RuntimePlayBackend {
                     project_config::configure_fixed_timestep(&mut app, project_root)?;
                 }
                 player.apply_renderers(&mut app).map_err(|error| {
-                    PlayError::backend(format!(
-                        "failed to merge the project's camera renderers: {error}"
-                    ))
+                    PlayError::backend(format!("failed to merge the project's camera renderers: {error}"))
                 })?;
             }
 
@@ -244,9 +234,7 @@ impl RuntimePlayBackend {
                 let registry = app
                     .world
                     .get_resource::<NodeComponentRegistry>()
-                    .ok_or_else(|| {
-                        PlayError::backend("node component registry is not registered")
-                    })?;
+                    .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
                 let field_map = app.world.get_resource::<FieldMapResource>();
                 let script_fields = app
                     .world
@@ -290,14 +278,11 @@ impl RuntimePlayBackend {
             {
                 // Metadata is registered before readiness; callbacks run only
                 // after the ready world and its presentation are prepared.
-                acacia_runtime::NativeScriptHost::attach_authored(&mut app)
-                    .map_err(PlayError::backend)?;
+                acacia_runtime::NativeScriptHost::attach_authored(&mut app).map_err(PlayError::backend)?;
                 acacia_runtime::install_pending_script_attach_pass(&mut app);
             }
             for name in loaded_native_plugins {
-                logs.push(PlayLog::info(format!(
-                    "Loaded native plugin '{name}' for play."
-                )));
+                logs.push(PlayLog::info(format!("Loaded native plugin '{name}' for play.")));
             }
 
             let scripting = if want_scripts {

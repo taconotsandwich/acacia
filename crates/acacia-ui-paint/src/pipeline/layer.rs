@@ -14,11 +14,8 @@ impl UiLayerPipelines {
         module: &acacia_gpu::api::ShaderModule,
         format: acacia_gpu::api::TextureFormat,
     ) -> Result<Self, GpuError> {
-        let pipeline = |label, entries| {
-            super::create_composite_pipeline(
-                gpu, label, layout, module, entries, format, None, None,
-            )
-        };
+        let pipeline =
+            |label, entries| super::create_composite_pipeline(gpu, label, layout, module, entries, format, None, None);
         Ok(Self {
             blur: pipeline("ui_layer_blur", ("vs_blur", "fs_blur"))?,
             filter: pipeline("ui_layer_filter", ("vs_filter", "fs_main"))?,

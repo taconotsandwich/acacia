@@ -21,13 +21,7 @@ fn turning_clip(skeleton_id: AssetId) -> AnimationClip3D {
             let yaw = TURN_RATE * time;
             let value = Vec3::new(1.0 - yaw.cos(), 0.0, yaw.sin()) * (SPEED / TURN_RATE);
             let rotation = Quat::from_rotation_y(yaw);
-            (
-                Keyframe { time, value },
-                Keyframe {
-                    time,
-                    value: rotation,
-                },
-            )
+            (Keyframe { time, value }, Keyframe { time, value: rotation })
         })
         .unzip();
     clip.root_motion = Some(RootMotionTrack {
@@ -71,12 +65,7 @@ fn yawed(yaw: f32) -> Mat4 {
 }
 
 impl Fixture {
-    fn steered_query(
-        &self,
-        history: &History,
-        config: &MotionMatchConfig,
-        params: &AnimationParameters,
-    ) -> Vec<f32> {
+    fn steered_query(&self, history: &History, config: &MotionMatchConfig, params: &AnimationParameters) -> Vec<f32> {
         motion_query(
             &self.context(&self.skeleton, history.global),
             &self.database.schema,
@@ -125,23 +114,11 @@ fn a_turn_request_selects_the_turning_clip() {
         let rotation = Quat::from_rotation_y(yaw);
         let history = fixture.history(FORWARD, time, yawed(yaw));
         // Asked to keep walking, the node keeps the forward clip.
-        assert_eq!(
-            fixture.steer(&history, rotation * forward),
-            FORWARD,
-            "yaw {yaw}"
-        );
+        assert_eq!(fixture.steer(&history, rotation * forward), FORWARD, "yaw {yaw}");
         // Asked to head a quarter turn toward +X, it picks up the clip turning that way.
-        assert_eq!(
-            fixture.steer(&history, rotation * quarter_turn),
-            TURNING,
-            "yaw {yaw}"
-        );
+        assert_eq!(fixture.steer(&history, rotation * quarter_turn), TURNING, "yaw {yaw}");
         // The mirrored request fits the turn worse than walking on.
-        assert_eq!(
-            fixture.steer(&history, rotation * -quarter_turn),
-            FORWARD,
-            "yaw {yaw}"
-        );
+        assert_eq!(fixture.steer(&history, rotation * -quarter_turn), FORWARD, "yaw {yaw}");
     }
 }
 
@@ -188,28 +165,15 @@ fn requests_are_read_in_world_space() {
     // Y is ignored: only the horizontal part of a request steers.
     let query = |yaw: f32| {
         let rotation = Quat::from_rotation_y(yaw);
-        let params = requests(
-            rotation * velocity + Vec3::Y * 3.0,
-            rotation * facing - Vec3::Y,
-        );
-        fixture.steered_query(
-            &fixture.history(TURNING, time, yawed(yaw)),
-            &config,
-            &params,
-        )
+        let params = requests(rotation * velocity + Vec3::Y * 3.0, rotation * facing - Vec3::Y);
+        fixture.steered_query(&fixture.history(TURNING, time, yawed(yaw)), &config, &params)
     };
     let facing_z = query(0.0);
-    assert_ne!(
-        facing_z,
-        fixture.query(&fixture.history(TURNING, time, yawed(0.0)))
-    );
+    assert_ne!(facing_z, fixture.query(&fixture.history(TURNING, time, yawed(0.0))));
     for yaw in [FRAC_PI_2, PI, -2.3] {
         let steered = query(yaw);
         assert!(
-            steered
-                .iter()
-                .zip(&facing_z)
-                .all(|(a, b)| (a - b).abs() < 1e-4),
+            steered.iter().zip(&facing_z).all(|(a, b)| (a - b).abs() < 1e-4),
             "yaw {yaw}: {steered:?} != {facing_z:?}"
         );
     }

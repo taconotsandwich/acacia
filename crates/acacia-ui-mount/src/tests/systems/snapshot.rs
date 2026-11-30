@@ -30,8 +30,7 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
         old = state
             .collection_item_handle(list, &UiSelectionKey::Integer(0), "position")
             .unwrap();
-        crate::systems::scroll::scroll_to(state, state.resolve(list).unwrap(), [0.0, 1007.0])
-            .unwrap();
+        crate::systems::scroll::scroll_to(state, state.resolve(list).unwrap(), [0.0, 1007.0]).unwrap();
     }
     ui_layout_system(&mut source_world);
     let (bytes, key, offset, measured);
@@ -49,10 +48,7 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
             .unwrap();
         state.write_text(row, "survives recycling").unwrap();
         state.focused_node = Some(state.resolve(row).unwrap());
-        offset = state.nodes[state
-            .resolve(state.element_handle("list").unwrap())
-            .unwrap() as usize]
-            .scroll_offset;
+        offset = state.nodes[state.resolve(state.element_handle("list").unwrap()).unwrap() as usize].scroll_offset;
         bytes = crate::snapshot::capture(state).unwrap();
     }
     let (mut target_world, target_entity) = input_canvas(MARKUP, 300, 200);
@@ -65,20 +61,11 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
         let row = state
             .collection_item_handle(state.element_handle("list").unwrap(), &key, "position")
             .unwrap();
-        assert_eq!(
-            state.read_text(row).unwrap().as_deref(),
-            Some("survives recycling")
-        );
+        assert_eq!(state.read_text(row).unwrap().as_deref(), Some("survives recycling"));
         assert_eq!(state.focused_node, Some(state.resolve(row).unwrap()));
+        assert_eq!(state.collections.projection(0).unwrap().rows.heights, measured);
         assert_eq!(
-            state.collections.projection(0).unwrap().rows.heights,
-            measured
-        );
-        assert_eq!(
-            state.nodes[state
-                .resolve(state.element_handle("list").unwrap())
-                .unwrap() as usize]
-                .scroll_offset,
+            state.nodes[state.resolve(state.element_handle("list").unwrap()).unwrap() as usize].scroll_offset,
             offset
         );
     }
@@ -89,10 +76,7 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
     let row = state
         .collection_item_handle(state.element_handle("list").unwrap(), &key, "position")
         .unwrap();
-    assert_eq!(
-        state.read_text(row).unwrap().as_deref(),
-        Some("survives recycling")
-    );
+    assert_eq!(state.read_text(row).unwrap().as_deref(), Some("survives recycling"));
     assert_eq!(state.focused_node, Some(state.resolve(row).unwrap()));
 }
 
@@ -129,19 +113,10 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
             Some(state.resolve(row).unwrap()),
             crate::UiFocusModality::Keyboard,
         );
-        crate::set_presentation_selected_keys(
-            state,
-            list,
-            &[UiSelectionKey::Integer(0), UiSelectionKey::Integer(1)],
-        )
-        .unwrap();
-        state
-            .collections
-            .projection_mut(0)
-            .unwrap()
-            .selection_anchor = Some(UiSelectionKey::Integer(1));
-        crate::systems::scroll::scroll_to(state, state.resolve(list).unwrap(), [0.0, 2007.0])
+        crate::set_presentation_selected_keys(state, list, &[UiSelectionKey::Integer(0), UiSelectionKey::Integer(1)])
             .unwrap();
+        state.collections.projection_mut(0).unwrap().selection_anchor = Some(UiSelectionKey::Integer(1));
+        crate::systems::scroll::scroll_to(state, state.resolve(list).unwrap(), [0.0, 2007.0]).unwrap();
     }
     ui_layout_system(&mut source_world);
     let bytes;
@@ -160,10 +135,7 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
             }],
         )
         .unwrap();
-        assert_eq!(
-            state.logical_focus.as_ref().unwrap().key,
-            UiSelectionKey::Integer(0)
-        );
+        assert_eq!(state.logical_focus.as_ref().unwrap().key, UiSelectionKey::Integer(0));
         bytes = crate::snapshot::capture(state).unwrap();
     }
     let (mut target_world, target_entity) = input_canvas(MARKUP, 300, 200);
@@ -174,10 +146,7 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
             .unwrap();
         crate::snapshot::restore(state, &bytes).unwrap();
         assert_eq!(state.focused_node, None);
-        assert_eq!(
-            state.logical_focus.as_ref().unwrap().key,
-            UiSelectionKey::Integer(0)
-        );
+        assert_eq!(state.logical_focus.as_ref().unwrap().key, UiSelectionKey::Integer(0));
         assert_eq!(
             state.collections.projection(0).unwrap().selection_anchor,
             Some(UiSelectionKey::Integer(1))
@@ -200,9 +169,7 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
             .resource_mut::<UiDocumentStore>()
             .get_mut(target_entity)
             .unwrap();
-        let list = state
-            .resolve(state.element_handle("list").unwrap())
-            .unwrap();
+        let list = state.resolve(state.element_handle("list").unwrap()).unwrap();
         crate::systems::scroll::scroll_to(state, list, [0.0, 1_000_000.0]).unwrap();
     }
     ui_layout_system(&mut target_world);

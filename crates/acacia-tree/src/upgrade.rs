@@ -61,21 +61,14 @@ impl<'a> StoredFields<'_, 'a> {
     }
 
     fn is_reserved(&self, name: &str) -> bool {
-        name.starts_with('$')
-            || (self.reference && self.reader.is_data_asset() && name == DATA_TYPE_KEY)
+        name.starts_with('$') || (self.reference && self.reader.is_data_asset() && name == DATA_TYPE_KEY)
     }
 }
 
 impl<'a> TreeReader<'a> {
     /// Runs the upgrade of `value`, whose known fields are read, with every key of `table`.
     /// `reference` marks a reference object, whose reference keys are left out.
-    pub fn upgrade<T: Upgradable>(
-        &mut self,
-        value: &mut T,
-        from_version: i32,
-        table: &'a Table,
-        reference: bool,
-    ) {
+    pub fn upgrade<T: Upgradable>(&mut self, value: &mut T, from_version: i32, table: &'a Table, reference: bool) {
         let mut stored = StoredFields {
             table,
             reader: self,

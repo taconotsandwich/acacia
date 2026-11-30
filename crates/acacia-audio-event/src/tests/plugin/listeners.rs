@@ -48,10 +48,7 @@ fn independent_poses_track_velocity_volume_and_weight_without_redundant_commands
     assert_eq!(rx.len(), 2);
     assert_eq!(state.listener(7).unwrap().unwrap().volume, 0.25);
     assert_eq!(state.listener(7).unwrap().unwrap().weight, 3.0);
-    assert_eq!(
-        state.listener(1).unwrap().unwrap().state.velocity,
-        glam::Vec3::ZERO
-    );
+    assert_eq!(state.listener(1).unwrap().unwrap().state.velocity, glam::Vec3::ZERO);
     rx.try_iter().for_each(drop);
     cache.update(&state, poses, 0.5);
     assert!(rx.is_empty());
@@ -136,18 +133,12 @@ fn invalid_components_cannot_claim_an_index() {
 #[test]
 fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     let mut app = App::new();
-    app.world
-        .register_component::<AudioListener3D>("AudioListener3D");
-    app.world
-        .register_component::<AudioListener2D>("AudioListener2D");
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<AudioListener3D>("AudioListener3D");
+    app.world.register_component::<AudioListener2D>("AudioListener2D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     let (state, rx) = state(64);
-    state
-        .set_listener(6, Some(candidate(99, 99.0).listener))
-        .unwrap();
+    state.set_listener(6, Some(candidate(99, 99.0).listener)).unwrap();
     app.add_resource(state);
     install(&mut app);
     let a = app.world.spawn();
@@ -212,33 +203,13 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     );
     app.world.despawn(b);
     app.run_once();
-    let listener = app
-        .world
-        .resource::<AudioState>()
-        .listener(7)
-        .unwrap()
-        .unwrap();
+    let listener = app.world.resource::<AudioState>().listener(7).unwrap().unwrap();
     assert_eq!(listener.state.position.x, 3.0);
     assert_eq!(listener.state.forward, glam::Vec3::NEG_Z);
-    app.world
-        .get_component_mut::<AudioListener2D>(c)
-        .unwrap()
-        .index = 3;
+    app.world.get_component_mut::<AudioListener2D>(c).unwrap().index = 3;
     app.run_once();
-    assert!(
-        app.world
-            .resource::<AudioState>()
-            .listener(7)
-            .unwrap()
-            .is_none()
-    );
-    assert!(
-        app.world
-            .resource::<AudioState>()
-            .listener(3)
-            .unwrap()
-            .is_some()
-    );
+    assert!(app.world.resource::<AudioState>().listener(7).unwrap().is_none());
+    assert!(app.world.resource::<AudioState>().listener(3).unwrap().is_some());
     app.world.despawn(c);
     app.run_once();
     let audio = app.world.resource::<AudioState>();

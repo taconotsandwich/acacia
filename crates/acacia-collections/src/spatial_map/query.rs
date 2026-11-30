@@ -12,13 +12,7 @@ pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a Octree<T>, query: Aabb3D, out
     visit_aabb(tree, ROOT, query, out, true);
 }
 
-fn visit_aabb<'a, T: Clone>(
-    tree: &'a Octree<T>,
-    octant_idx: u32,
-    query: Aabb3D,
-    out: &mut Vec<&'a T>,
-    is_root: bool,
-) {
+fn visit_aabb<'a, T: Clone>(tree: &'a Octree<T>, octant_idx: u32, query: Aabb3D, out: &mut Vec<&'a T>, is_root: bool) {
     let octant = &tree.octants[octant_idx as usize];
     if !is_root && !octant.bounds.intersects(&query) {
         return;
@@ -41,12 +35,7 @@ fn visit_aabb<'a, T: Clone>(
     }
 }
 
-pub(super) fn collect_sphere<'a, T: Clone>(
-    tree: &'a Octree<T>,
-    center: Vec3,
-    radius: f32,
-    out: &mut Vec<&'a T>,
-) {
+pub(super) fn collect_sphere<'a, T: Clone>(tree: &'a Octree<T>, center: Vec3, radius: f32, out: &mut Vec<&'a T>) {
     if radius < 0.0 {
         return;
     }
@@ -83,11 +72,7 @@ fn visit_sphere<'a, T: Clone>(
     }
 }
 
-pub(super) fn collect_frustum<'a, T: Clone>(
-    tree: &'a Octree<T>,
-    frustum: &Frustum,
-    out: &mut Vec<&'a T>,
-) {
+pub(super) fn collect_frustum<'a, T: Clone>(tree: &'a Octree<T>, frustum: &Frustum, out: &mut Vec<&'a T>) {
     visit_frustum(tree, ROOT, frustum, out, true);
 }
 
@@ -122,29 +107,19 @@ fn visit_frustum<'a, T: Clone>(
 
 /// Collect references into an inline-backed SmallVec for the iterator-returning
 /// query APIs. Matches the pattern used by Phase 3's `within_radius`.
-pub(super) fn collect_aabb_smallvec<T: Clone>(
-    tree: &Octree<T>,
-    query: Aabb3D,
-) -> SmallVec<[&T; 8]> {
+pub(super) fn collect_aabb_smallvec<T: Clone>(tree: &Octree<T>, query: Aabb3D) -> SmallVec<[&T; 8]> {
     let mut buf: Vec<&T> = Vec::new();
     collect_aabb(tree, query, &mut buf);
     SmallVec::from_vec(buf)
 }
 
-pub(super) fn collect_sphere_smallvec<T: Clone>(
-    tree: &Octree<T>,
-    center: Vec3,
-    radius: f32,
-) -> SmallVec<[&T; 8]> {
+pub(super) fn collect_sphere_smallvec<T: Clone>(tree: &Octree<T>, center: Vec3, radius: f32) -> SmallVec<[&T; 8]> {
     let mut buf: Vec<&T> = Vec::new();
     collect_sphere(tree, center, radius, &mut buf);
     SmallVec::from_vec(buf)
 }
 
-pub(super) fn collect_frustum_smallvec<'a, T: Clone>(
-    tree: &'a Octree<T>,
-    frustum: &Frustum,
-) -> SmallVec<[&'a T; 8]> {
+pub(super) fn collect_frustum_smallvec<'a, T: Clone>(tree: &'a Octree<T>, frustum: &Frustum) -> SmallVec<[&'a T; 8]> {
     let mut buf: Vec<&T> = Vec::new();
     collect_frustum(tree, frustum, &mut buf);
     SmallVec::from_vec(buf)

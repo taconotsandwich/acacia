@@ -40,10 +40,7 @@ fn cargo_messages_select_only_the_requested_libtest_executable() {
     ] {
         observe_cargo_message(&message, &FIXTURE_LIBTEST, &mut artifacts, &mut finished).unwrap();
     }
-    assert_eq!(
-        artifacts,
-        BTreeSet::from([PathBuf::from("/tmp/fixture-worker-test")])
-    );
+    assert_eq!(artifacts, BTreeSet::from([PathBuf::from("/tmp/fixture-worker-test")]));
     assert_eq!(finished, Some(true));
 }
 
@@ -53,9 +50,7 @@ fn duplicate_build_finished_messages_are_rejected() {
     let mut finished = None;
     let message = serde_json::json!({ "reason": "build-finished", "success": true });
     observe_cargo_message(&message, &FIXTURE_LIBTEST, &mut artifacts, &mut finished).unwrap();
-    assert!(
-        observe_cargo_message(&message, &FIXTURE_LIBTEST, &mut artifacts, &mut finished).is_err()
-    );
+    assert!(observe_cargo_message(&message, &FIXTURE_LIBTEST, &mut artifacts, &mut finished).is_err());
 }
 
 #[test]
@@ -97,8 +92,7 @@ fn concurrent_executable_publications_keep_complete_destination() {
             start.wait();
             let mut incomplete = 0;
             while !done.load(std::sync::atomic::Ordering::Relaxed) {
-                incomplete +=
-                    usize::from(!fs::read(&destination).is_ok_and(|bytes| bytes == contents));
+                incomplete += usize::from(!fs::read(&destination).is_ok_and(|bytes| bytes == contents));
             }
             incomplete
         });
@@ -150,14 +144,11 @@ fn an_identical_fixture_can_launch_while_it_is_republished() {
             })
         });
         start.wait();
-        let published =
-            (0..200).try_for_each(|_| publish_executable("fixture", &source, &destination));
+        let published = (0..200).try_for_each(|_| publish_executable("fixture", &source, &destination));
         (published, launches.join())
     });
     published.expect("publication succeeds while the fixture runs");
-    launched
-        .unwrap()
-        .expect("the published fixture stays executable");
+    launched.unwrap().expect("the published fixture stays executable");
 }
 
 #[test]

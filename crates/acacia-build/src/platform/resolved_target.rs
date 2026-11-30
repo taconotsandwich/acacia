@@ -12,10 +12,7 @@ pub struct ResolvedBuildTarget {
 }
 
 impl ResolvedBuildTarget {
-    pub fn resolve(
-        platform: TargetPlatform,
-        selection: &HostSelection<'_>,
-    ) -> Result<Self, BuildError> {
+    pub fn resolve(platform: TargetPlatform, selection: &HostSelection<'_>) -> Result<Self, BuildError> {
         if let Some(triple) = platform.fixed_rust_target() {
             return Ok(Self {
                 platform,
@@ -41,12 +38,7 @@ impl ResolvedBuildTarget {
             .next()
             .filter(|component| !component.is_empty())
             .ok_or_else(bare_profile_required)?;
-        if !triple
-            .split('-')
-            .skip(1)
-            .take(2)
-            .any(|component| component == "none")
-        {
+        if !triple.split('-').skip(1).take(2).any(|component| component == "none") {
             return Err(BuildError::NonBareMetalTriple {
                 profile: name.to_string(),
                 triple: triple.to_string(),

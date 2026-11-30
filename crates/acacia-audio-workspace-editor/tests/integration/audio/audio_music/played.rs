@@ -115,10 +115,7 @@ fn a_transition_typed_here_goes_at_its_line_and_only_from_its_region() {
     let mut stage = Stage::new();
     let id = staged(&mut stage);
     stage.render(LEAD);
-    stage
-        .events()
-        .trigger_transition(id, "to-chorus", None)
-        .unwrap();
+    stage.events().trigger_transition(id, "to-chorus", None).unwrap();
     stage.update();
     let status = stage.events().transition_status(id).unwrap().unwrap();
     assert_eq!(status.start_sample, Some(24_000));
@@ -131,12 +128,7 @@ fn a_transition_typed_here_goes_at_its_line_and_only_from_its_region() {
     let mut stage = Stage::new();
     let id = staged(&mut stage);
     stage.render(13_000);
-    assert!(
-        stage
-            .events()
-            .trigger_transition(id, "to-chorus", None)
-            .is_err()
-    );
+    assert!(stage.events().trigger_transition(id, "to-chorus", None).is_err());
     editor.stop();
 }
 
@@ -156,9 +148,7 @@ fn stingers_typed_here_land_on_their_sync_and_keep_their_quiet_time() {
     editor.open_panel(STINGERS);
     editor.type_into(
         STINGERS,
-        &format!(
-            "hit -> {OTHER}, sync=next_beat, dont_repeat=0.25\nriser -> {OTHER}, sync=next_cue drop"
-        ),
+        &format!("hit -> {OTHER}, sync=next_beat, dont_repeat=0.25\nriser -> {OTHER}, sync=next_cue drop"),
     );
     let saved = save(&mut editor, EVENT_PATH);
 
@@ -225,9 +215,7 @@ fn cues_and_grids_typed_here_hand_over_on_the_samples_they_name() {
     let other = save(&mut editor, OTHER_PATH);
     assert!(other.contains("entry_seconds = 0.125"), "{other}");
     editor.click(CLOSE);
-    editor.settle("the document closes", |editor| {
-        editor.shown(STATUS).is_empty()
-    });
+    editor.settle("the document closes", |editor| editor.shown(STATUS).is_empty());
 
     // This one is left at its second bar of two beats at 240: 24000 samples, and
     // its beats are 12000 samples where the shared clock's are 24000.
@@ -260,10 +248,7 @@ fn cues_and_grids_typed_here_hand_over_on_the_samples_they_name() {
     let (mut stage, playable) = staged();
     let id = stage.play(&playable);
     stage.render(LEAD);
-    stage
-        .events()
-        .trigger_transition(id, "to-other", None)
-        .unwrap();
+    stage.events().trigger_transition(id, "to-other", None).unwrap();
     stage.update();
     let status = stage.events().transition_status(id).unwrap().unwrap();
     assert_eq!(status.start_sample, Some(24_000));
@@ -274,10 +259,7 @@ fn cues_and_grids_typed_here_hand_over_on_the_samples_they_name() {
     let (mut stage, playable) = staged();
     let id = stage.play(&playable);
     stage.render(LEAD);
-    stage
-        .events()
-        .trigger_transition(id, "to-out", None)
-        .unwrap();
+    stage.events().trigger_transition(id, "to-out", None).unwrap();
     stage.update();
     stage.render(12_064 - LEAD);
     assert_eq!(stage.first_jump(0), (12_000, 960));

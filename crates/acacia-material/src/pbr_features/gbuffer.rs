@@ -38,11 +38,7 @@ impl RenderFeature for GBufferFeature {
         ]
     }
 
-    fn warm(
-        &self,
-        world: &World,
-        path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), String> {
+    fn warm(&self, world: &World, path: acacia_render::feature::RenderingPath) -> Result<(), String> {
         use crate::warmup::WarmPass;
         crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::GBuffer), path)
     }
@@ -64,28 +60,17 @@ impl RenderFeature for GBufferFeature {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_color("albedo", acacia_gpu::api::TextureFormat::Rgba16Uint);
             b.write_color("normal", acacia_gpu::api::TextureFormat::Rgba16Uint);
-            b.write_color(
-                "metallic_roughness",
-                acacia_gpu::api::TextureFormat::Rg16Uint,
-            );
+            b.write_color("metallic_roughness", acacia_gpu::api::TextureFormat::Rg16Uint);
             b.write_color("emissive", acacia_gpu::api::TextureFormat::Rgba16Float);
             b.write_color("model", acacia_gpu::api::TextureFormat::Rgba8Uint);
             b.write_depth("depth", depth_format);
-            b.set_packed_color(
-                "normal",
-                "depth",
-                acacia_render::resource::PackedColorKind::Normal,
-            );
+            b.set_packed_color("normal", "depth", acacia_render::resource::PackedColorKind::Normal);
             b.set_packed_color(
                 "metallic_roughness",
                 "depth",
                 acacia_render::resource::PackedColorKind::MetallicRoughness,
             );
-            b.set_packed_color(
-                "albedo",
-                "depth",
-                acacia_render::resource::PackedColorKind::Albedo,
-            );
+            b.set_packed_color("albedo", "depth", acacia_render::resource::PackedColorKind::Albedo);
             if packed {
                 b.set_packed_alpha("emissive", "model", "depth");
             }
@@ -118,10 +103,7 @@ impl RenderFeature for GBufferFeature {
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
 
-                let draws = draw_lists
-                    .gbuffer
-                    .iter()
-                    .map(|cmd| (cmd, MaterialPassMask::GBUFFER));
+                let draws = draw_lists.gbuffer.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER));
                 let encoded = draw_pbr(pass, world, res, draws, |cmd| {
                     pipeline_res.lookup(PbrVariantKey {
                         pass: PbrPass::GBuffer,

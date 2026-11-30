@@ -9,8 +9,8 @@ pub use files::{TARGET_RUNTIME_EXECUTABLE_PATH_ENV, TARGET_RUNTIME_PACKAGE_PATH_
 use projection::{TargetRuntimeAuthority, TargetRuntimeObservations, project_result};
 
 use crate::{
-    AcceptanceWorld, ArtifactLogicalPath, ArtifactMediaType, ObservationId, ObservationUnit,
-    ObservationValue, ObservedObservation, PlatformTarget, ScenarioArtifact, ScenarioArtifactId,
+    AcceptanceWorld, ArtifactLogicalPath, ArtifactMediaType, ObservationId, ObservationUnit, ObservationValue,
+    ObservedObservation, PlatformTarget, ScenarioArtifact, ScenarioArtifactId,
 };
 
 const ARTIFACT_RESOURCE: &str = "target-runtime-producer-artifacts";
@@ -70,10 +70,7 @@ pub(crate) struct ReviewedPlatformRuntimeDriver {
 }
 
 impl AcceptanceWorld {
-    pub fn prepare_reviewed_platform_runtime(
-        &mut self,
-        expected_target: PlatformTarget,
-    ) -> Result<(), String> {
+    pub fn prepare_reviewed_platform_runtime(&mut self, expected_target: PlatformTarget) -> Result<(), String> {
         if self.reviewed_platform_runtime.scenario.is_some() {
             return Err("reviewed platform-runtime Given executed more than once".to_owned());
         }
@@ -84,15 +81,11 @@ impl AcceptanceWorld {
             .scope
             .workspace_paths()
             .ok_or_else(|| "reviewed platform runtime has no constructed workspace".to_owned())?;
-        let artifacts = Rc::new(TargetRuntimeArtifacts::capture_from_environment(
-            workspace_root,
-        )?);
+        let artifacts = Rc::new(TargetRuntimeArtifacts::capture_from_environment(workspace_root)?);
         let close_artifacts = Rc::clone(&artifacts);
         self.scope
             .cleanup_resources
-            .register(ARTIFACT_RESOURCE, move || {
-                close_artifacts.validate_unchanged()
-            })?;
+            .register(ARTIFACT_RESOURCE, move || close_artifacts.validate_unchanged())?;
         let configuration = self.scope.platform_build()?.target_device_configuration()?;
         if configuration.target() != scenario.target() {
             return Err(format!(
@@ -106,10 +99,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn execute_reviewed_platform_runtime(
-        &mut self,
-        expected_target: PlatformTarget,
-    ) -> Result<(), String> {
+    pub fn execute_reviewed_platform_runtime(&mut self, expected_target: PlatformTarget) -> Result<(), String> {
         let scenario = self
             .reviewed_platform_runtime
             .scenario
@@ -155,11 +145,7 @@ impl AcceptanceWorld {
             .ok_or_else(|| "reviewed platform-runtime Then ran before When".to_owned())?;
         let projected = projected_observations(assertion, observations);
         for (id, unit, value) in projected {
-            if !self
-                .reviewed_platform_runtime
-                .recorded
-                .insert(id.to_owned())
-            {
+            if !self.reviewed_platform_runtime.recorded.insert(id.to_owned()) {
                 return Err(format!(
                     "reviewed platform-runtime observation `{id}` was recorded more than once"
                 ));
@@ -185,10 +171,7 @@ fn projected_observations(
                 ObservationUnit::Count,
                 ObservationValue::U64(observations.frame_count),
             ),
-            text(
-                "target-probe.world-projection",
-                observations.world_projection.clone(),
-            ),
+            text("target-probe.world-projection", observations.world_projection.clone()),
         ],
         ReviewedPlatformRuntimeAssertion::ProducerArtifacts => vec![text(
             "target-probe.package-provenance",
@@ -201,10 +184,7 @@ fn projected_observations(
     }
 }
 
-fn require_target(
-    scenario: ReviewedPlatformRuntimeScenario,
-    expected: PlatformTarget,
-) -> Result<(), String> {
+fn require_target(scenario: ReviewedPlatformRuntimeScenario, expected: PlatformTarget) -> Result<(), String> {
     if scenario.target() == expected {
         Ok(())
     } else {

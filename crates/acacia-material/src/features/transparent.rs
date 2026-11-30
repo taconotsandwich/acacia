@@ -18,21 +18,14 @@ impl RenderFeature for TransparentFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn warm(
-        &self,
-        world: &World,
-        path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), String> {
+    fn warm(&self, world: &World, path: acacia_render::feature::RenderingPath) -> Result<(), String> {
         use crate::warmup::WarmPass;
         crate::warmup::warm_pass(world, WarmPass::Builtin { transparent: true }, path)
     }
@@ -111,10 +104,9 @@ impl RenderFeature for TransparentFeature {
                         authored_index -= 1;
                         current_kind = None;
                         current_pipeline = None;
-                        if let (Some(light_bg), Ok(authored_camera)) = (
-                            lit_light_bg.as_ref(),
-                            res.bind_groups.get_group(camera_ub.bind_group),
-                        ) {
+                        if let (Some(light_bg), Ok(authored_camera)) =
+                            (lit_light_bg.as_ref(), res.bind_groups.get_group(camera_ub.bind_group))
+                        {
                             super::project_material::draw_authored_command(
                                 pass,
                                 &draw_lists.authored_transparent[authored_index],
@@ -139,20 +131,17 @@ impl RenderFeature for TransparentFeature {
                             &unlit_pipeline.empty_bg,
                         ),
                         MaterialPipelineKind::Lit => {
-                            let (Some(pipeline), Some(light_bg)) =
-                                (lit_pipeline.as_deref(), lit_light_bg.as_ref())
+                            let (Some(pipeline), Some(light_bg)) = (lit_pipeline.as_deref(), lit_light_bg.as_ref())
                             else {
                                 continue;
                             };
                             (
-                                pipeline
-                                    .pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade),
+                                pipeline.pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade),
                                 light_bg,
                             )
                         }
                         MaterialPipelineKind::Pbr => {
-                            let (Some(pipeline), Some(light_bg)) =
-                                (pbr_pipeline.as_deref(), pbr_light_bg.as_ref())
+                            let (Some(pipeline), Some(light_bg)) = (pbr_pipeline.as_deref(), pbr_light_bg.as_ref())
                             else {
                                 continue;
                             };
@@ -173,8 +162,7 @@ impl RenderFeature for TransparentFeature {
                                 continue;
                             };
                             (
-                                pipeline
-                                    .pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade),
+                                pipeline.pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade),
                                 light_bg,
                             )
                         }
@@ -202,9 +190,7 @@ impl RenderFeature for TransparentFeature {
                     };
                     pass.set_bind_group(2, model_bg, &[]);
 
-                    let Some(material_bind_group) =
-                        cmd.material_bind_group_for(MaterialPassMask::TRANSPARENT)
-                    else {
+                    let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::TRANSPARENT) else {
                         continue;
                     };
                     let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
@@ -223,21 +209,11 @@ impl RenderFeature for TransparentFeature {
                     };
                     pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
 
-                    if let (Some(indirect_buffer), Some(offset)) =
-                        (indirect_args, cmd.indirect_args_offset)
-                    {
+                    if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
                         let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-                        dispatch_indirect_draws(
-                            &mut dispatcher,
-                            res.gpu.supports_multi_draw_indirect(),
-                            offset,
-                            1,
-                        );
+                        dispatch_indirect_draws(&mut dispatcher, res.gpu.supports_multi_draw_indirect(), offset, 1);
                     } else {
-                        let index = instance_indices
-                            .get(&cmd.entity_index)
-                            .copied()
-                            .unwrap_or(0);
+                        let index = instance_indices.get(&cmd.entity_index).copied().unwrap_or(0);
                         pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, index..index + 1);
                     }
                 }

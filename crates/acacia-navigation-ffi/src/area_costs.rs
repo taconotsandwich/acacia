@@ -12,11 +12,7 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_
 /// its next sync.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_set_area_cost(
-    agent_type_id: u32,
-    area_index: u32,
-    cost: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_nav_set_area_cost(agent_type_id: u32, area_index: u32, cost: f32) -> StatusCode {
     let Some(area) = area_from_index(area_index) else {
         set_last_error(&AreaCostError::AreaOutOfRange.to_string());
         return StatusCode::InvalidArgument;

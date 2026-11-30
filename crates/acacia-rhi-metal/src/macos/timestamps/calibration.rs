@@ -32,9 +32,7 @@ pub(crate) struct Calibration {
     pub minimum_gpu_span: u64,
 }
 
-pub(super) fn measure(
-    device: &ProtocolObject<dyn MTLDevice>,
-) -> Result<Calibration, TimestampRejection> {
+pub(super) fn measure(device: &ProtocolObject<dyn MTLDevice>) -> Result<Calibration, TimestampRejection> {
     let mut samples = [ClockSample::default(); SAMPLE_COUNT];
     let started = Instant::now();
     for (index, sample) in samples.iter_mut().enumerate() {
@@ -45,18 +43,13 @@ pub(super) fn measure(
         // SAFETY: both initialized outputs remain uniquely borrowed, non-null and valid
         // for this synchronous call. No GPU commands or waits are issued here.
         unsafe {
-            device.sampleTimestamps_gpuTimestamp(
-                NonNull::from(&mut sample.cpu),
-                NonNull::from(&mut sample.gpu),
-            );
+            device.sampleTimestamps_gpuTimestamp(NonNull::from(&mut sample.cpu), NonNull::from(&mut sample.gpu));
         }
     }
     estimate(&samples)
 }
 
-pub(super) fn estimate(
-    samples: &[ClockSample; SAMPLE_COUNT],
-) -> Result<Calibration, TimestampRejection> {
+pub(super) fn estimate(samples: &[ClockSample; SAMPLE_COUNT]) -> Result<Calibration, TimestampRejection> {
     for (index, pair) in samples.windows(2).enumerate() {
         let cpu_went_backward = pair[1].cpu < pair[0].cpu;
         let gpu_went_backward = pair[1].gpu < pair[0].gpu;

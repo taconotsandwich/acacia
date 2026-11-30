@@ -45,9 +45,7 @@ impl AuthorMediaKind {
         match self {
             Self::H264AacMp4 | Self::HevcMp4 => "MP4",
             Self::AnimatedGif => "GIF",
-            Self::Vp9OpusWebM | Self::AudioOnlyWebM | Self::TenBitAv1WebM | Self::WebMNamedMp4 => {
-                "WebM"
-            }
+            Self::Vp9OpusWebM | Self::AudioOnlyWebM | Self::TenBitAv1WebM | Self::WebMNamedMp4 => "WebM",
         }
     }
 
@@ -99,11 +97,7 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             kind: AuthorMediaKind::H264AacMp4,
             disposition: AuthorMediaDisposition::Transcode,
             engine_refusal: None,
-            ffmpeg_requirements: FfmpegRequirements::new(
-                &[DecoderCapability::H264],
-                &["libx264", "aac"],
-                &["mp4"],
-            ),
+            ffmpeg_requirements: FfmpegRequirements::new(&[DecoderCapability::H264], &["libx264", "aac"], &["mp4"]),
         },
         AuthorMediaSpec {
             file: "author/vp9_opus.webm",
@@ -123,11 +117,7 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             kind: AuthorMediaKind::HevcMp4,
             disposition: AuthorMediaDisposition::Transcode,
             engine_refusal: None,
-            ffmpeg_requirements: FfmpegRequirements::new(
-                &[DecoderCapability::Hevc],
-                &["libx265"],
-                &["mp4"],
-            ),
+            ffmpeg_requirements: FfmpegRequirements::new(&[DecoderCapability::Hevc], &["libx265"], &["mp4"]),
         },
         AuthorMediaSpec {
             file: "author/animated.gif",
@@ -135,11 +125,7 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             kind: AuthorMediaKind::AnimatedGif,
             disposition: AuthorMediaDisposition::Transcode,
             engine_refusal: None,
-            ffmpeg_requirements: FfmpegRequirements::new(
-                &[DecoderCapability::Gif],
-                &["gif"],
-                &["gif"],
-            ),
+            ffmpeg_requirements: FfmpegRequirements::new(&[DecoderCapability::Gif], &["gif"], &["gif"]),
         },
         AuthorMediaSpec {
             file: "author/audio_only.webm",
@@ -157,11 +143,7 @@ pub(super) fn author_media_specs() -> Vec<AuthorMediaSpec> {
             engine_refusal: Some(
                 "AV1 Main profile at 10-bit 4:2:0 is refused because every engine backend publishes only 8-bit 4:2:0 planes; preserving it would defer a guaranteed failure to runtime",
             ),
-            ffmpeg_requirements: FfmpegRequirements::new(
-                &[DecoderCapability::Av1],
-                &["libsvtav1"],
-                &["webm"],
-            ),
+            ffmpeg_requirements: FfmpegRequirements::new(&[DecoderCapability::Av1], &["libsvtav1"], &["webm"]),
         },
         AuthorMediaSpec {
             file: "author/webm_content.mp4",

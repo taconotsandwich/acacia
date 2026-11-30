@@ -46,17 +46,11 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
     editor.shutdown().unwrap();
     let store = acacia_asset::ProjectImportStore::open(root).unwrap();
     let editor_ids = editor_paths.map(|path| store.registry().lookup_by_path(path).unwrap().id());
-    let message = store
-        .registry()
-        .lookup_by_path("assets/message.txt")
-        .unwrap()
-        .id();
+    let message = store.registry().lookup_by_path("assets/message.txt").unwrap().id();
 
     let ctx = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_import(&ctx).unwrap();
-    let player =
-        assets::project_import_service_with_worker(&ctx, Some(fixture_import_worker_path()))
-            .unwrap();
+    let player = assets::project_import_service_with_worker(&ctx, Some(fixture_import_worker_path())).unwrap();
     let catalog = player.catalog_snapshot().unwrap();
     assets::validate_registry_for_build(&ctx, &catalog, store.registry()).unwrap();
     player.validate_registry(store.registry()).unwrap();
@@ -65,9 +59,7 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
     player.shutdown().unwrap();
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
-    let catalog =
-        BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap())
-            .unwrap();
+    let catalog = BinaryCatalog::from_bytes(&std::fs::read(ctx.build_dir.join("data/catalog.bin")).unwrap()).unwrap();
     assert!(catalog.resolve_id(message).is_some());
     for id in editor_ids {
         assert!(
@@ -89,11 +81,7 @@ fn player_without_ui_still_rejects_a_game_document_binding() {
     let project = project_without_ui();
     let root = project.path();
     std::fs::create_dir_all(root.join("assets/ui")).unwrap();
-    std::fs::write(
-        root.join("assets/ui/hud.html"),
-        "<html><body>HUD</body></html>",
-    )
-    .unwrap();
+    std::fs::write(root.join("assets/ui/hud.html"), "<html><body>HUD</body></html>").unwrap();
     let id = AssetId::new();
     write_project_registry(
         root,

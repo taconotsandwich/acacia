@@ -58,10 +58,7 @@ pub(crate) fn is_well_formed(digest: &EvidenceDigest) -> bool {
     })
 }
 
-pub(crate) fn canonical_digest<'a>(
-    domain: &str,
-    fields: impl IntoIterator<Item = &'a [u8]>,
-) -> EvidenceDigest {
+pub(crate) fn canonical_digest<'a>(domain: &str, fields: impl IntoIterator<Item = &'a [u8]>) -> EvidenceDigest {
     let mut hasher = Sha256::new();
     update_length_prefixed(&mut hasher, domain.as_bytes());
     for field in fields {

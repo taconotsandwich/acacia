@@ -81,18 +81,10 @@ pub fn golden_save() -> GoldenSave {
     }));
     GoldenSave {
         level: String::from("forest"),
-        stats: GoldenStats {
-            health: 80,
-            xp: 42.25,
-        },
-        flags: HashMap::from([
-            (String::from("met_king"), true),
-            (String::from("saw_ending"), false),
-        ]),
+        stats: GoldenStats { health: 80, xp: 42.25 },
+        flags: HashMap::from([(String::from("met_king"), true), (String::from("saw_ending"), false)]),
         built: HashSet::from([String::from("mill"), String::from("forge")]),
-        portrait: AssetRef::from_uuid(
-            Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").expect("uuid"),
-        ),
+        portrait: AssetRef::from_uuid(Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").expect("uuid")),
         facing: Quat::IDENTITY,
         quests: vec![Some(dragon.clone()), Some(dragon)],
     }

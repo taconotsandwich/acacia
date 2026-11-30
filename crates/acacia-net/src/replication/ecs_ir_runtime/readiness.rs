@@ -75,8 +75,7 @@ pub(super) fn advance_readiness(world: &mut World, resources: &mut RuntimeResour
     let peers = resources.runtime.ready_peers();
     for peer in peers {
         let message = if server {
-            if resources.runtime.initial_state.sent.contains_key(&peer)
-                || !resources.server.initial_state_emitted(peer)
+            if resources.runtime.initial_state.sent.contains_key(&peer) || !resources.server.initial_state_emitted(peer)
             {
                 continue;
             }
@@ -85,8 +84,7 @@ pub(super) fn advance_readiness(world: &mut World, resources: &mut RuntimeResour
             if resources.runtime.pending_replies.peer_len(peer) != 0 {
                 continue;
             }
-            let Some(sequence) = resources.runtime.initial_state.awaiting.get(&peer).copied()
-            else {
+            let Some(sequence) = resources.runtime.initial_state.awaiting.get(&peer).copied() else {
                 continue;
             };
             if !attachments_hydrated(world, peer) {
@@ -126,8 +124,7 @@ fn attachments_hydrated(world: &World, peer: ConnectionId) -> bool {
         .inbound_pairs(peer, InboundEntityDomain::EcsIr)
         .iter()
         .all(|(id, entity)| {
-            mappings.inbound_state(peer, *id, InboundEntityDomain::EcsIr)
-                == Ok(Some(InboundEntityLeaseState::Active))
+            mappings.inbound_state(peer, *id, InboundEntityDomain::EcsIr) == Ok(Some(InboundEntityLeaseState::Active))
                 && world.is_alive(*entity)
                 && world
                     .get_component::<PendingScriptFields>(*entity)

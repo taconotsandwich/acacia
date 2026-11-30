@@ -85,13 +85,7 @@ fn inspector_preserves_custom_curves_when_inserting_keys() {
     assert!(edit::apply(&mut doc, "tween:1:@insert-key", "0").is_err());
     assert!(edit::apply(&mut doc, "tween:1:@remove-key", "Key 0").is_err());
     apply(&mut doc, "@remove-key", "Key 1");
-    assert_eq!(
-        doc.nodes()[1]["settings"]["ease"]["keys"]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
-    );
+    assert_eq!(doc.nodes()[1]["settings"]["ease"]["keys"].as_array().unwrap().len(), 2);
 }
 
 #[test]
@@ -112,10 +106,7 @@ fn inspector_exposes_all_native_easing_functions_and_effect_controls() {
     apply(&mut doc, "/effect/damping", "4");
     apply(&mut doc, "/effect/seed", "4294967295");
     apply(&mut doc, "@effect", "Punch");
-    assert_eq!(
-        doc.nodes()[1]["effect"],
-        json!({"kind":1,"frequency":5,"damping":4})
-    );
+    assert_eq!(doc.nodes()[1]["effect"], json!({"kind":1,"frequency":5,"damping":4}));
     apply(&mut doc, "@effect", "None");
     assert!(doc.nodes()[1]["effect"].is_null());
 }

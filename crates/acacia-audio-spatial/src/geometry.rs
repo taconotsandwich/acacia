@@ -45,12 +45,8 @@ impl Default for GeometryOcclusionOptions {
 impl GeometryOcclusionOptions {
     pub fn validate(self) -> Result<(), AudioError> {
         self.blocked.validate()?;
-        if !self.query_interval_seconds.is_finite()
-            || !(0.0..=60.0).contains(&self.query_interval_seconds)
-        {
-            return Err(invalid(
-                "query interval must be finite and in 0..=60 seconds",
-            ));
+        if !self.query_interval_seconds.is_finite() || !(0.0..=60.0).contains(&self.query_interval_seconds) {
+            return Err(invalid("query interval must be finite and in 0..=60 seconds"));
         }
         Ok(())
     }
@@ -115,9 +111,7 @@ impl GeometryOcclusionOptionsInternal for GeometryOcclusionOptions {
         if supported {
             Ok(())
         } else {
-            Err(invalid(
-                "the requested audio physics integration is not enabled",
-            ))
+            Err(invalid("the requested audio physics integration is not enabled"))
         }
     }
 }

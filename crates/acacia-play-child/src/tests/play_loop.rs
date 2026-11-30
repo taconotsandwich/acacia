@@ -40,11 +40,7 @@ fn paused_play_advances_only_on_step() {
     assert_eq!(served.poll().frame, paused_at, "a paused game stays put");
 
     let backend = served.finish();
-    assert_eq!(
-        backend.steps.first(),
-        Some(&2),
-        "the host's step came first"
-    );
+    assert_eq!(backend.steps.first(), Some(&2), "the host's step came first");
     assert_eq!(backend.frame, paused_at);
 }
 
@@ -70,10 +66,7 @@ fn a_script_panic_stops_ticking_and_surfaces_through_poll() {
     let after = served.poll();
     assert_eq!(after.runtime_error, None, "a panic is reported once");
     assert_eq!(after.frame, 2);
-    assert!(matches!(
-        served.call(Request::IsActive),
-        Response::Flag(false)
-    ));
+    assert!(matches!(served.call(Request::IsActive), Response::Flag(false)));
 
     let backend = served.finish();
     assert_eq!(backend.steps, [1, 1, 1], "nothing ticks after the panic");
@@ -103,10 +96,7 @@ fn a_poll_carries_the_world_it_asks_for_and_a_changed_camera_once() {
 
     let unasked = served.poll();
     assert!(unasked.world.is_none(), "a poll that asks for no world");
-    assert_eq!(
-        unasked.camera_status, None,
-        "an unchanged camera is not reported again"
-    );
+    assert_eq!(unasked.camera_status, None, "an unchanged camera is not reported again");
 
     served.enter_again();
     assert_eq!(
@@ -131,17 +121,9 @@ fn a_poll_reports_the_cursor_the_game_asks_for_once_it_changes() {
     served.enter();
 
     assert_eq!(served.poll().cursor, Some(locked));
-    assert_eq!(
-        served.poll().cursor,
-        None,
-        "an unchanged cursor is not reported again"
-    );
+    assert_eq!(served.poll().cursor, None, "an unchanged cursor is not reported again");
     served.enter_again();
-    assert_eq!(
-        served.poll().cursor,
-        Some(locked),
-        "a new session reports its cursor"
-    );
+    assert_eq!(served.poll().cursor, Some(locked), "a new session reports its cursor");
     served.finish();
 }
 
@@ -205,10 +187,7 @@ fn shutdown_ends_the_loop_while_running() {
     served.set_run_mode(PlayRunMode::Running);
     served.poll_until(|progress| progress.frame >= 1);
 
-    assert!(matches!(
-        served.call(Request::Shutdown),
-        Response::ShutdownAck
-    ));
+    assert!(matches!(served.call(Request::Shutdown), Response::ShutdownAck));
     let backend = served.finish();
     assert!(backend.frame >= 1);
 }

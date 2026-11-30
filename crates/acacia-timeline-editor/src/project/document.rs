@@ -1,6 +1,4 @@
-use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, is_timeline_type,
-};
+use acacia_editor::project::{AssetDocument, AssetFilesystemOperation, EditorProjectError, is_timeline_type};
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
@@ -17,25 +15,20 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     if let Some((track, clip, field)) = timeline_parse_clip_field_key(field_key) {
-        return document.edit(
-            service,
-            state,
-            format!("Edit timeline clip {clip}"),
-            None,
-            |document| timeline_edit_clip_in(document, asset_id, track, clip, field, value),
-        );
+        return document.edit(service, state, format!("Edit timeline clip {clip}"), None, |document| {
+            timeline_edit_clip_in(document, asset_id, track, clip, field, value)
+        });
     }
     if field_key != "duration" {
-        return Err(EditorProjectError::UnknownTimelineField(
-            field_key.to_string(),
-        ));
+        return Err(EditorProjectError::UnknownTimelineField(field_key.to_string()));
     }
-    let duration = value.trim().parse::<f64>().map_err(|err| {
-        EditorProjectError::InvalidTimelineFieldValue {
+    let duration = value
+        .trim()
+        .parse::<f64>()
+        .map_err(|err| EditorProjectError::InvalidTimelineFieldValue {
             field: field_key.to_string(),
             message: err.to_string(),
-        }
-    })?;
+        })?;
     if !duration.is_finite() || duration < 0.0 {
         return Err(EditorProjectError::InvalidTimelineFieldValue {
             field: field_key.to_string(),
@@ -106,24 +99,16 @@ pub(super) fn timeline_array_of_tables<'a>(
     };
     if needs_create {
         table.remove(key);
-        table.insert(
-            key,
-            toml_edit::Item::ArrayOfTables(toml_edit::ArrayOfTables::new()),
-        );
+        table.insert(key, toml_edit::Item::ArrayOfTables(toml_edit::ArrayOfTables::new()));
     }
     table
         .get_mut(key)
         .and_then(toml_edit::Item::as_array_of_tables_mut)
-        .ok_or_else(|| {
-            EditorProjectError::InvalidTimelineEdit(format!("'{key}' is not an array of tables"))
-        })
+        .ok_or_else(|| EditorProjectError::InvalidTimelineEdit(format!("'{key}' is not an array of tables")))
 }
 
 /// Position of the `[[tracks]]` entry whose `id` matches `track_id`.
-pub(super) fn timeline_find_track(
-    tracks: &toml_edit::ArrayOfTables,
-    track_id: &str,
-) -> Option<usize> {
+pub(super) fn timeline_find_track(tracks: &toml_edit::ArrayOfTables, track_id: &str) -> Option<usize> {
     tracks
         .iter()
         .position(|track| track.get("id").and_then(toml_edit::Item::as_str) == Some(track_id))
@@ -152,12 +137,11 @@ pub(super) fn timeline_find_clip_mut<'a>(
     clip_id: &str,
 ) -> Result<(String, &'a mut toml_edit::Table), EditorProjectError> {
     let tracks = timeline_array_of_tables(document.as_table_mut(), "tracks")?;
-    let track_index = timeline_find_track(tracks, track_id).ok_or_else(|| {
-        EditorProjectError::TimelineTrackNotFound {
+    let track_index =
+        timeline_find_track(tracks, track_id).ok_or_else(|| EditorProjectError::TimelineTrackNotFound {
             asset: asset.to_string(),
             track: track_id.to_string(),
-        }
-    })?;
+        })?;
     let track = tracks.get_mut(track_index).expect("track index in range");
     let track_type = track
         .get("type")
@@ -173,10 +157,7 @@ pub(super) fn timeline_find_clip_mut<'a>(
             track: track_id.to_string(),
             clip: clip_id.to_string(),
         })?;
-    Ok((
-        track_type,
-        clips.get_mut(clip_index).expect("clip index in range"),
-    ))
+    Ok((track_type, clips.get_mut(clip_index).expect("clip index in range")))
 }
 
 /// Shared engine for the timeline structural-edit commands: open the
@@ -189,13 +170,8 @@ pub(super) fn edit_timeline_document_journaled(
     mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let document = AssetDocument::open(state, asset_id)?;
-    if !document
-        .type_header()
-        .is_some_and(|header| is_timeline_type(&header))
-    {
-        return Err(EditorProjectError::NotEditableDataAsset(
-            asset_id.to_string(),
-        ));
+    if !document.type_header().is_some_and(|header| is_timeline_type(&header)) {
+        return Err(EditorProjectError::NotEditableDataAsset(asset_id.to_string()));
     }
     document.edit(service, state, label, None, mutate)
 }

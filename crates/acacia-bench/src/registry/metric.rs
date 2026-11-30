@@ -63,8 +63,7 @@ impl Metric {
     }
 
     pub fn paired(&self) -> bool {
-        self.definition()
-            .is_some_and(|definition| definition.paired)
+        self.definition().is_some_and(|definition| definition.paired)
     }
 
     pub fn quiet(&self) -> bool {
@@ -185,10 +184,7 @@ impl<'de> Deserialize<'de> for Metric {
         match Value::deserialize(deserializer)? {
             Value::Name(name) => Ok(Self::from(name)),
             Value::Resolved(value) => {
-                value
-                    .definition
-                    .validate()
-                    .map_err(serde::de::Error::custom)?;
+                value.definition.validate().map_err(serde::de::Error::custom)?;
                 Ok(Self {
                     name: Cow::Owned(value.name),
                     definition: Some(Box::new(value.definition)),
@@ -273,14 +269,9 @@ impl MetricDefinition {
             return Err("metric scale must be finite and positive".into());
         }
         if self.minimum_repeats == 0 || self.paired && self.minimum_repeats < 5 {
-            return Err(
-                "metric minimum_repeats must be positive and at least five when paired".into(),
-            );
+            return Err("metric minimum_repeats must be positive and at least five when paired".into());
         }
-        if self
-            .noise
-            .is_some_and(|noise| !noise.is_finite() || noise < 0.0)
-        {
+        if self.noise.is_some_and(|noise| !noise.is_finite() || noise < 0.0) {
             return Err("metric noise must be finite and nonnegative".into());
         }
         if self.counter_fields.iter().any(|field| field.is_empty())

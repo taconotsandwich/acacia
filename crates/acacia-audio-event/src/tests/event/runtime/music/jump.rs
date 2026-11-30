@@ -46,9 +46,7 @@ fn jump_to(target: &str, sync: MusicSync, quantization: Quantization) -> EventTr
 
 /// A constant source that jumps to the event called `target`.
 fn source_to(target: &str, sync: MusicSync, quantization: Quantization) -> AudioEventDefinition {
-    let mut data = definition(Instrument::Single {
-        clip: "source".into(),
-    });
+    let mut data = definition(Instrument::Single { clip: "source".into() });
     data.timeline.transitions = vec![jump_to(target, sync, quantization)];
     data
 }
@@ -98,10 +96,7 @@ fn render_to(h: &mut Harness, sample: u64, block: usize) -> Vec<f32> {
 }
 
 fn assert_close(actual: f32, expected: f32, what: &str) {
-    assert!(
-        (actual - expected).abs() < 1.0e-4,
-        "{what}: {actual} is not {expected}"
-    );
+    assert!((actual - expected).abs() < 1.0e-4, "{what}: {actual} is not {expected}");
 }
 
 /// The source plays on to `boundary` and the destination's frame `entry` comes
@@ -109,16 +104,9 @@ fn assert_close(actual: f32, expected: f32, what: &str) {
 fn assert_lands(output: &[f32], lead: usize, boundary: usize, entry: f32, what: &str) {
     let first = (boundary - lead) * 2;
     let gain = output[first - 2] / 0.5;
-    assert!(
-        gain > 0.1,
-        "{what}: the source is silent before the boundary"
-    );
+    assert!(gain > 0.1, "{what}: the source is silent before the boundary");
     assert_close(output[first], gain * entry, what);
-    assert_close(
-        output[first + 2],
-        gain * (entry + 1.0 / SECOND as f32),
-        what,
-    );
+    assert_close(output[first + 2], gain * (entry + 1.0 / SECOND as f32), what);
 }
 
 #[test]
@@ -201,10 +189,7 @@ fn missing_destination_reports_and_the_source_keeps_playing() {
         if let Some(handle) = gone.clone() {
             h.definitions.insert("gone".into(), handle);
         }
-        let id = begin(
-            &mut h,
-            source_to("gone", MusicSync::Immediate, Quantization::NextBeat),
-        );
+        let id = begin(&mut h, source_to("gone", MusicSync::Immediate, Quantization::NextBeat));
         advance(&mut h, 480, 480);
         trigger(&mut h, id);
 
@@ -373,9 +358,7 @@ fn an_unknown_cue_and_a_cue_outside_the_loop_reject() {
     load(&mut h, "destination", destination());
     let mut data = source_to(
         "destination",
-        MusicSync::NextCue {
-            name: "nowhere".into(),
-        },
+        MusicSync::NextCue { name: "nowhere".into() },
         Quantization::Immediate,
     );
     data.timeline.markers = vec![Marker {

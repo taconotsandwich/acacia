@@ -5,8 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::play::frame_handles::SharedTextureMemory;
 use crate::play::frame_ring::{FrameRing, FrameStorage, ring_directory};
 use crate::play::{
-    FrameDescriptor, PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayViewport,
-    PresentTarget, SharedFrameSlots,
+    FrameDescriptor, PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayViewport, PresentTarget, SharedFrameSlots,
 };
 
 /// Every ring this editor makes has a generation of its own, so a target the
@@ -166,9 +165,7 @@ fn present_on_gpu(
     viewport: PlayViewport,
 ) -> Result<FrameRing, PlayError> {
     let (ring, target) = new_ring(viewport, FrameStorage::Gpu)?;
-    let memories = exporter
-        .export(ring.descriptor())
-        .map_err(PlayError::FramesNotShared)?;
+    let memories = exporter.export(ring.descriptor()).map_err(PlayError::FramesNotShared)?;
     backend.share_frame_slots(SharedFrameSlots {
         descriptor: ring.descriptor(),
         memories,
@@ -179,13 +176,10 @@ fn present_on_gpu(
 
 /// A new ring of `viewport`'s size keeping its frames in `storage`, and the
 /// target that names it.
-fn new_ring(
-    viewport: PlayViewport,
-    storage: FrameStorage,
-) -> Result<(FrameRing, PresentTarget), PlayError> {
+fn new_ring(viewport: PlayViewport, storage: FrameStorage) -> Result<(FrameRing, PresentTarget), PlayError> {
     let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-    let ring_directory = ring_directory()
-        .map_err(|error| PlayError::backend(format!("frame ring directory: {error}")))?;
+    let ring_directory =
+        ring_directory().map_err(|error| PlayError::backend(format!("frame ring directory: {error}")))?;
     let ring_path = ring_directory.join(format!(
         "play-frames-{}-{generation}-{}.ring",
         std::process::id(),
@@ -193,8 +187,8 @@ fn new_ring(
     ));
     let descriptor = FrameDescriptor::new(generation, viewport.width, viewport.height)
         .map_err(|error| PlayError::backend(error.to_string()))?;
-    let ring = FrameRing::create(&ring_path, descriptor, storage)
-        .map_err(|error| PlayError::backend(error.to_string()))?;
+    let ring =
+        FrameRing::create(&ring_path, descriptor, storage).map_err(|error| PlayError::backend(error.to_string()))?;
     let target = PresentTarget {
         ring_path,
         descriptor,

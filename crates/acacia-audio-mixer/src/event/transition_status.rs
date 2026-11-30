@@ -110,12 +110,10 @@ impl TransitionProgress {
                 return false;
             }
             self.sample.store(sample, Ordering::Relaxed);
-            match self.phase.compare_exchange_weak(
-                previous,
-                phase as u8,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
+            match self
+                .phase
+                .compare_exchange_weak(previous, phase as u8, Ordering::AcqRel, Ordering::Acquire)
+            {
                 Ok(_) => return true,
                 Err(current) => previous = current,
             }
@@ -150,8 +148,7 @@ impl TransitionProgress {
             .cancellation
             .query(|| self.phase.load(Ordering::Acquire) == TransitionPhase::Cancelled as u8);
         if cancelled && self.replaying {
-            self.phase
-                .store(TransitionPhase::Cancelled as u8, Ordering::Release);
+            self.phase.store(TransitionPhase::Cancelled as u8, Ordering::Release);
         }
         cancelled
     }
@@ -169,8 +166,7 @@ impl TransitionProgress {
             if committed {
                 self.publish(TransitionPhase::Fading, destination);
             } else {
-                self.phase
-                    .store(TransitionPhase::Cancelled as u8, Ordering::Release);
+                self.phase.store(TransitionPhase::Cancelled as u8, Ordering::Release);
             }
         }
         committed
@@ -185,10 +181,7 @@ impl TransitionProgress {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
         Ok(Self {
-            cancellation: acacia_audio_capture_api::DecisionTrace::replay(
-                cancellation,
-                Arc::clone(&failed),
-            )?,
+            cancellation: acacia_audio_capture_api::DecisionTrace::replay(cancellation, Arc::clone(&failed))?,
             fade_commit: acacia_audio_capture_api::DecisionTrace::replay(fade, failed)?,
             replaying: true,
             ..Self::new(start, sample, memory)?
@@ -210,15 +203,9 @@ impl TransitionProgress {
         };
         let sample = self.sample.load(Ordering::Relaxed);
         match self.start.state() {
-            acacia_audio_voice::voice::group::GroupStartState::Started(sample) => {
-                (TransitionPhase::Started, sample)
-            }
-            acacia_audio_voice::voice::group::GroupStartState::Cancelled => {
-                (TransitionPhase::Cancelled, sample)
-            }
-            acacia_audio_voice::voice::group::GroupStartState::Rejected => {
-                (TransitionPhase::Rejected, sample)
-            }
+            acacia_audio_voice::voice::group::GroupStartState::Started(sample) => (TransitionPhase::Started, sample),
+            acacia_audio_voice::voice::group::GroupStartState::Cancelled => (TransitionPhase::Cancelled, sample),
+            acacia_audio_voice::voice::group::GroupStartState::Rejected => (TransitionPhase::Rejected, sample),
             acacia_audio_voice::voice::group::GroupStartState::Waiting => (phase, sample),
         }
     }

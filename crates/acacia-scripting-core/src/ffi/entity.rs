@@ -34,10 +34,7 @@ pub extern "C" fn acacia_entity_create() -> FfiEntity {
 /// [`FfiEntity`] values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_create_batch(
-    out_entities: *mut FfiEntity,
-    count: usize,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_entity_create_batch(out_entities: *mut FfiEntity, count: usize) -> StatusCode {
     // SAFETY: C# passes `out_entities` as `count` writable entities.
     let out_entities = match unsafe { out_slice(out_entities, count) } {
         Ok(out) => out,
@@ -69,12 +66,7 @@ pub extern "C" fn acacia_entity_destroy(entity: FfiEntity) -> StatusCode {
     CommandStatusScope::capture(|| {
         tracing::trace!("acacia_entity_destroy called entity={:?}", entity);
         let e = acacia_core::Entity::from(entity);
-        match access::read_world(|world| {
-            (
-                world.is_alive(e),
-                crate::script_teardown::is_entity_retiring(world, e),
-            )
-        }) {
+        match access::read_world(|world| (world.is_alive(e), crate::script_teardown::is_entity_retiring(world, e))) {
             Some((false, _)) => {
                 set_last_error("entity is not alive");
                 StatusCode::EntityDead
@@ -171,9 +163,7 @@ pub unsafe extern "C" fn acacia_entity_destroy_batch(
 pub extern "C" fn acacia_entity_is_alive(entity: FfiEntity) -> FfiBool {
     tracing::trace!("acacia_entity_is_alive called entity={:?}", entity);
     let e = acacia_core::Entity::from(entity);
-    access::is_alive(e)
-        .map(FfiBool::from)
-        .unwrap_or(FfiBool::FALSE)
+    access::is_alive(e).map(FfiBool::from).unwrap_or(FfiBool::FALSE)
 }
 
 /// Return whether each entity in a batch is currently alive.

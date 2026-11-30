@@ -82,12 +82,8 @@ impl MixerEngine {
             for id in &group.old {
                 if let Some(voice) = self.active_voices.get_mut(id) {
                     voice.transition_out = false;
-                    voice.seek_ramp = FadeState::new_transition(
-                        voice.seek_ramp.current,
-                        1.0,
-                        duration,
-                        group.fade.shape,
-                    );
+                    voice.seek_ramp =
+                        FadeState::new_transition(voice.seek_ramp.current, 1.0, duration, group.fade.shape);
                 }
             }
         }
@@ -101,15 +97,15 @@ impl MixerEngine {
             .flatten()
             .filter(|group| !group.stopping)
             .flat_map(|group| {
-                std::iter::once(group.at).chain(group.fade_at).chain(
-                    group.voices.iter().flatten().filter_map(|voice| {
+                std::iter::once(group.at)
+                    .chain(group.fade_at)
+                    .chain(group.voices.iter().flatten().filter_map(|voice| {
                         voice
                             .pending_stop
                             .as_ref()
                             .filter(|stop| !stop.started)
                             .map(|stop| stop.at.dsp_sample())
-                    }),
-                )
+                    }))
             })
             .filter(|sample| *sample > now)
             .min()
@@ -121,9 +117,7 @@ impl MixerEngine {
                 continue;
             };
             if group.progress.cancellation_won() {
-                let group = self.transitions[index]
-                    .take()
-                    .expect("cancelled transition");
+                let group = self.transitions[index].take().expect("cancelled transition");
                 group.report(PlaybackState::Stopped, sample);
                 self.reclaimer
                     .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
@@ -160,8 +154,7 @@ impl MixerEngine {
                 group.fade_at = None;
                 let mut duration = group.fade.duration_samples(self.output_sample_rate);
                 if !group.overlap {
-                    duration = duration
-                        .min(group.at.saturating_sub(sample).min(u64::from(u32::MAX)) as u32);
+                    duration = duration.min(group.at.saturating_sub(sample).min(u64::from(u32::MAX)) as u32);
                 }
                 for id in &group.old {
                     if let Some(voice) = self.active_voices.get_mut(id) {
@@ -172,25 +165,16 @@ impl MixerEngine {
                             // retiring tail when its decoder finally primes.
                             start.cancel();
                         }
-                        voice.seek_ramp = FadeState::new_transition(
-                            voice.seek_ramp.current,
-                            0.0,
-                            duration,
-                            group.fade.shape,
-                        );
+                        voice.seek_ramp =
+                            FadeState::new_transition(voice.seek_ramp.current, 0.0, duration, group.fade.shape);
                         voice.transition_out = group.overlap;
                     }
                 }
             }
-            if group.bridge.is_some()
-                && group.fade_at.is_none()
-                && !self.prepare_bridge_destination(index, sample)
-            {
+            if group.bridge.is_some() && group.fade_at.is_none() && !self.prepare_bridge_destination(index, sample) {
                 continue;
             }
-            let group = self.transitions[index]
-                .as_mut()
-                .expect("pending transition");
+            let group = self.transitions[index].as_mut().expect("pending transition");
             if sample < group.at || !capacity_ready {
                 continue;
             }
@@ -231,13 +215,10 @@ impl MixerEngine {
         for slot in &mut self.transitions {
             let finished = slot.as_ref().is_some_and(|group| {
                 group.stopping
-                    && !group.old.iter().any(|id| {
-                        self.active_voices
-                            .slots()
-                            .iter()
-                            .flatten()
-                            .any(|voice| voice.id == *id)
-                    })
+                    && !group
+                        .old
+                        .iter()
+                        .any(|id| self.active_voices.slots().iter().flatten().any(|voice| voice.id == *id))
             });
             if finished {
                 let group = slot.take().expect("finished transition stop");
@@ -273,13 +254,10 @@ impl MixerEngine {
             self.stop_voice(old, fade, sample);
         }
         if fade.duration_samples(self.output_sample_rate) > 0
-            && group.old.iter().any(|id| {
-                self.active_voices
-                    .slots()
-                    .iter()
-                    .flatten()
-                    .any(|voice| voice.id == *id)
-            })
+            && group
+                .old
+                .iter()
+                .any(|id| self.active_voices.slots().iter().flatten().any(|voice| voice.id == *id))
         {
             group.stopping = true;
             group.start.cancel();
@@ -294,20 +272,14 @@ impl MixerEngine {
     }
 
     pub(super) fn pause_transition_sources(&mut self, id: VoiceId, paused: bool) {
-        let Some(group) = self
-            .transitions
-            .iter()
-            .flatten()
-            .find(|group| group.contains(id))
-        else {
+        let Some(group) = self.transitions.iter().flatten().find(|group| group.contains(id)) else {
             return;
         };
         for &old in &group.old {
-            let voice = self.active_voices.get_mut(&old).or_else(|| {
-                self.scheduled_voices
-                    .get_mut(&old)
-                    .map(|entry| &mut entry.voice)
-            });
+            let voice = self
+                .active_voices
+                .get_mut(&old)
+                .or_else(|| self.scheduled_voices.get_mut(&old).map(|entry| &mut entry.voice));
             if let Some(voice) = voice.filter(|voice| voice.state != VoiceState::Stopping) {
                 voice.state = if paused {
                     VoiceState::Paused

@@ -1,11 +1,9 @@
 use super::*;
 use crate::ffi_types::{
-    FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFilePlaybackStatus,
-    FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo,
+    FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFilePlaybackStatus, FfiMidiFileTimedInfo,
+    FfiMidiFileTimelineInfo,
 };
-use acacia_audio_midi::{
-    file::MidiFileDivision, file::MidiFileFormat, file::MidiFileTimedEvent, file::MidiFrameRate,
-};
+use acacia_audio_midi::{file::MidiFileDivision, file::MidiFileFormat, file::MidiFileTimedEvent, file::MidiFrameRate};
 
 /// The file's ABI info. `division` keeps the original SMF division encoding,
 /// including the signed SMPTE byte.
@@ -71,9 +69,7 @@ pub(super) fn timed_info(event: MidiFileTimedEvent<'_>) -> FfiMidiFileTimedInfo 
     }
 }
 
-pub(super) fn dispatch_info(
-    dispatch: &acacia_audio_midi_io::MidiFileDispatch<'_>,
-) -> FfiMidiFileDispatchInfo {
+pub(super) fn dispatch_info(dispatch: &acacia_audio_midi_io::MidiFileDispatch<'_>) -> FfiMidiFileDispatchInfo {
     FfiMidiFileDispatchInfo {
         scheduled_sample: dispatch.scheduled_sample,
         actual_sample: dispatch.actual_sample,
@@ -84,9 +80,7 @@ pub(super) fn dispatch_info(
 
 /// The playback status's ABI form. `flags` bits: runtime active, paused,
 /// looping, finished, stopped.
-pub(super) fn playback_status(
-    status: acacia_audio_midi_io::MidiFilePlaybackStatus,
-) -> FfiMidiFilePlaybackStatus {
+pub(super) fn playback_status(status: acacia_audio_midi_io::MidiFilePlaybackStatus) -> FfiMidiFilePlaybackStatus {
     FfiMidiFilePlaybackStatus {
         position_frame: status.position_frame,
         iteration: status.iteration,

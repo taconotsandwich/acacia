@@ -148,10 +148,7 @@ impl MediaEnvironment {
     /// before, whatever else moved.
     pub fn changed(self, other: Self) -> MediaFacts {
         let mut facts = MediaFacts::empty();
-        facts.set(
-            MediaFacts::VIEWPORT_WIDTH,
-            self.viewport.width != other.viewport.width,
-        );
+        facts.set(MediaFacts::VIEWPORT_WIDTH, self.viewport.width != other.viewport.width);
         facts.set(
             MediaFacts::VIEWPORT_HEIGHT,
             self.viewport.height != other.viewport.height,
@@ -159,10 +156,7 @@ impl MediaEnvironment {
         facts.set(MediaFacts::RESOLUTION, self.resolution != other.resolution);
         facts.set(MediaFacts::POINTER, self.pointer != other.pointer);
         facts.set(MediaFacts::HOVER, self.hover != other.hover);
-        facts.set(
-            MediaFacts::REDUCED_MOTION,
-            self.reduced_motion != other.reduced_motion,
-        );
+        facts.set(MediaFacts::REDUCED_MOTION, self.reduced_motion != other.reduced_motion);
         // The four insets are one report from the surface, so they are one
         // fact: a platform that moves the notch moves them together.
         facts.set(MediaFacts::SAFE_AREA, self.safe_area != other.safe_area);
@@ -496,15 +490,10 @@ impl fmt::Display for Feature {
             Feature::Height(bound) => write_bound(f, "height", bound, "px"),
             Feature::AspectRatio(bound) => write_bound(f, "aspect-ratio", bound, ""),
             Feature::Resolution(bound) => write_bound(f, "resolution", bound, "dppx"),
-            Feature::SafeAreaInset(side, bound) => write_bound(
-                f,
-                &format!("safe-area-inset-{}", side.keyword()),
-                bound,
-                "px",
-            ),
-            Feature::Orientation(value) => {
-                write_keyword(f, "orientation", value.map(Orientation::keyword))
+            Feature::SafeAreaInset(side, bound) => {
+                write_bound(f, &format!("safe-area-inset-{}", side.keyword()), bound, "px")
             }
+            Feature::Orientation(value) => write_keyword(f, "orientation", value.map(Orientation::keyword)),
             Feature::Pointer(value) => write_keyword(f, "pointer", value.map(PointerKind::keyword)),
             Feature::Hover(value) => write_keyword(f, "hover", value.map(HoverKind::keyword)),
             Feature::ReducedMotion(value) => write_keyword(

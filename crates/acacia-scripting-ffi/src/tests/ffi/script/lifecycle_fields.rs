@@ -24,18 +24,11 @@ fn attach_preserves_disabled_pending_attachment_state() {
 
         let entity = acacia_entity_create();
         let mut pending = PendingScriptFields::default();
-        pending.insert_authored_fields_with_enabled(
-            "TestScript".to_string(),
-            empty_authored_fields(),
-            false,
-        );
+        pending.insert_authored_fields_with_enabled("TestScript".to_string(), empty_authored_fields(), false);
         scope.with_mut(PendingScriptFields::register);
         scope.with_mut(|world| world.add_component(acacia_core::Entity::from(entity), pending));
 
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         scope.with_mut(|world| {
             assert!(!acacia_scripting_core::managed_component::is_enabled(
                 world,
@@ -90,14 +83,9 @@ fn attach_seeds_fixed_defaults_before_partial_authored_overlay() {
         let entity = acacia_entity_create();
         let mut pending = PendingScriptFields::default();
         pending.insert_authored_fields("TestScript".to_string(), authored_fields("health = 7\n"));
-        scope.with_mut(|world| {
-            world.register_component::<PendingScriptFields>("PendingScriptFields")
-        });
+        scope.with_mut(|world| world.register_component::<PendingScriptFields>("PendingScriptFields"));
         scope.with_mut(|world| world.add_component(acacia_core::Entity::from(entity), pending));
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
 
         let blob: [u8; 8] = scope.with_mut(|world| {
             script_fixed_fields(world, acacia_core::Entity::from(entity), TYPE_ID)
@@ -144,10 +132,7 @@ fn attach_decodes_authored_fields_without_treating_them_as_a_materialized_blob()
         pending.insert_authored_fields("TestScript".to_string(), authored);
         scope.with_mut(PendingScriptFields::register);
         scope.with_mut(|world| world.add_component(acacia_core::Entity::from(entity), pending));
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
 
         let blob: [u8; 12] = scope.with_mut(|world| {
             script_fixed_fields(world, acacia_core::Entity::from(entity), TYPE_ID)
@@ -192,10 +177,7 @@ fn attach_uses_explicit_materialized_blob_origin_verbatim() {
         pending.insert_materialized("TestScript".to_string(), 3.5f32.to_le_bytes().to_vec());
         scope.with_mut(PendingScriptFields::register);
         scope.with_mut(|world| world.add_component(acacia_core::Entity::from(entity), pending));
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
 
         let blob: [u8; 4] = scope.with_mut(|world| {
             script_fixed_fields(world, acacia_core::Entity::from(entity), TYPE_ID)
@@ -248,11 +230,7 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
         );
         let tid = ScriptTypeId::from(TYPE_ID);
         scope.with_mut(|world| {
-            assert!(
-                !world
-                    .resource::<ManagedScriptStore>()
-                    .contains(entity_id, tid)
-            );
+            assert!(!world.resource::<ManagedScriptStore>().contains(entity_id, tid));
         });
 
         scope.with_mut(|world| {
@@ -261,16 +239,9 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
                 .expect("pending fields retained after failed attach")
                 .insert_materialized("TestScript".to_string(), 3.5f32.to_le_bytes().to_vec());
         });
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource::<ManagedScriptStore>()
-                    .contains(entity_id, tid)
-            );
+            assert!(world.resource::<ManagedScriptStore>().contains(entity_id, tid));
         });
     })
     .expect("no world is bound");
@@ -326,11 +297,7 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
                 StatusCode::InvalidArgument
             );
             scope.with_mut(|world| {
-                assert!(
-                    !world
-                        .resource::<ManagedScriptStore>()
-                        .contains(entity_id, tid)
-                );
+                assert!(!world.resource::<ManagedScriptStore>().contains(entity_id, tid));
             });
             retry_entity = Some((entity, entity_id));
         }
@@ -342,15 +309,8 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
                 .expect("pending fields retained after failed attach")
                 .insert_authored_fields("TestScript".to_string(), authored_fields("count = 7\n"));
         });
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
-        let blob: [u8; 4] = scope.with_mut(|world| {
-            script_fixed_fields(world, entity_id, TYPE_ID)
-                .try_into()
-                .unwrap()
-        });
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
+        let blob: [u8; 4] = scope.with_mut(|world| script_fixed_fields(world, entity_id, TYPE_ID).try_into().unwrap());
         assert_eq!(i32::from_le_bytes(blob), 7);
     })
     .expect("no world is bound");

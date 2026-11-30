@@ -12,8 +12,7 @@ use {
 
 pub(crate) fn attachment_identity(world: &World, entity: Entity, script_type: u64) -> Option<u64> {
     #[cfg(feature = "native-script-replication")]
-    if let Some(native) =
-        world.get_resource::<crate::replication::script::NativeScriptReplication>()
+    if let Some(native) = world.get_resource::<crate::replication::script::NativeScriptReplication>()
         && let Some(entry) = native.registry.get(ScriptTypeId(script_type))
     {
         let cid = entry.component_type_id()?;
@@ -40,8 +39,7 @@ fn resolve_target(world: &World, invocation: &ScriptRpcInvocation) -> Target {
     let entity = invocation.context.entity;
     let script_type = ScriptTypeId(invocation.method.script_type);
     #[cfg(feature = "native-script-replication")]
-    if let Some(native) =
-        world.get_resource::<crate::replication::script::NativeScriptReplication>()
+    if let Some(native) = world.get_resource::<crate::replication::script::NativeScriptReplication>()
         && let Some(entry) = native.registry.get(script_type)
     {
         let pending = world
@@ -93,11 +91,7 @@ fn resolve_target(world: &World, invocation: &ScriptRpcInvocation) -> Target {
                 .get_component::<PendingScriptFields>(entity)
                 .is_some_and(|pending| pending.scripts.contains_key(&name))
         });
-    if pending {
-        Target::Pending
-    } else {
-        Target::Missing
-    }
+    if pending { Target::Pending } else { Target::Missing }
 }
 
 fn managed_payload(invocation: &ScriptRpcInvocation) -> Vec<u8> {
@@ -161,10 +155,7 @@ fn dispatch_managed_rpc(world: &mut World, controls: &[DispatchControlBatch]) ->
         invoked = true;
         completed = dispatch_controls(world, controls);
     });
-    assert_eq!(
-        accepted, invoked,
-        "RPC callback scope violated its execution contract"
-    );
+    assert_eq!(accepted, invoked, "RPC callback scope violated its execution contract");
     accepted && completed
 }
 

@@ -117,10 +117,7 @@ fn cull_entity_beyond_far_plane() {
 
     let mut vis = VisibilityBitset3D::new();
     vis.set(0, frustum.contains_sphere(center, radius));
-    assert!(
-        !vis.test(0),
-        "entity beyond far plane should not be visible"
-    );
+    assert!(!vis.test(0), "entity beyond far plane should not be visible");
 }
 
 #[test]
@@ -260,38 +257,22 @@ fn run_cull(world: &mut acacia_ecs::World) {
 fn cull_marks_inactive_renderables_invisible() {
     let (mut world, _, renderable) = cull_world();
     run_cull(&mut world);
-    assert!(
-        world
-            .resource::<VisibilityBitset3D>()
-            .test(renderable.index())
-    );
+    assert!(world.resource::<VisibilityBitset3D>().test(renderable.index()));
 
     world.set_active(renderable, false);
     run_cull(&mut world);
-    assert!(
-        !world
-            .resource::<VisibilityBitset3D>()
-            .test(renderable.index())
-    );
+    assert!(!world.resource::<VisibilityBitset3D>().test(renderable.index()));
 }
 
 #[test]
 fn cull_without_an_active_camera_leaves_nothing_visible() {
     let (mut world, camera, renderable) = cull_world();
     run_cull(&mut world);
-    assert!(
-        world
-            .resource::<VisibilityBitset3D>()
-            .test(renderable.index())
-    );
+    assert!(world.resource::<VisibilityBitset3D>().test(renderable.index()));
 
     world.set_active(camera, false);
     run_cull(&mut world);
-    assert!(
-        !world
-            .resource::<VisibilityBitset3D>()
-            .test(renderable.index())
-    );
+    assert!(!world.resource::<VisibilityBitset3D>().test(renderable.index()));
 }
 
 #[test]
@@ -315,17 +296,9 @@ fn cull_reads_the_exclusive_camera_over_a_higher_priority_one() {
         },
     );
     run_cull(&mut world);
-    assert!(
-        !world
-            .resource::<VisibilityBitset3D>()
-            .test(renderable.index())
-    );
+    assert!(!world.resource::<VisibilityBitset3D>().test(renderable.index()));
 
     world.insert_resource(crate::ExclusiveCamera3D(camera));
     run_cull(&mut world);
-    assert!(
-        world
-            .resource::<VisibilityBitset3D>()
-            .test(renderable.index())
-    );
+    assert!(world.resource::<VisibilityBitset3D>().test(renderable.index()));
 }

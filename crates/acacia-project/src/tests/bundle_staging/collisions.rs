@@ -65,25 +65,14 @@ fn trusted_output_parents_are_normalized_without_applying_target_filename_rules(
     let mut paths = StagedDestinations::new("windows");
     let output = Path::new("host:checkout/staging/../bundle");
     reserve_destination(&mut paths, &output.join("Game.exe"), "executable").unwrap();
-    let error = reserve_destination(
-        &mut paths,
-        Path::new("host:checkout/bundle/game.exe"),
-        "resource",
-    )
-    .unwrap_err()
-    .to_string();
+    let error = reserve_destination(&mut paths, Path::new("host:checkout/bundle/game.exe"), "resource")
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("executable") && error.contains("resource"));
 
     let mut paths = StagedDestinations::new("linux");
     reserve_destination(&mut paths, Path::new("../../output/game"), "executable").unwrap();
-    assert!(
-        reserve_destination(
-            &mut paths,
-            Path::new("../../output/temporary/../game"),
-            "resource",
-        )
-        .is_err()
-    );
+    assert!(reserve_destination(&mut paths, Path::new("../../output/temporary/../game"), "resource",).is_err());
     reserve_destination(&mut paths, Path::new("../output/game"), "different output").unwrap();
 }
 
@@ -113,21 +102,12 @@ fn windows_relative_destination_validation_rejects_aliases_and_device_names() {
         "data/CONOUT$",
     ] {
         assert!(
-            paths
-                .validate_relative_destination(Path::new(invalid))
-                .is_err(),
+            paths.validate_relative_destination(Path::new(invalid)).is_err(),
             "{invalid}"
         );
     }
-    for valid in [
-        "data/config.json",
-        "data/COM10",
-        "data/lpt0.txt",
-        "data/auxiliary",
-    ] {
-        paths
-            .validate_relative_destination(Path::new(valid))
-            .unwrap();
+    for valid in ["data/config.json", "data/COM10", "data/lpt0.txt", "data/auxiliary"] {
+        paths.validate_relative_destination(Path::new(valid)).unwrap();
     }
     let paths = StagedDestinations::new("linux");
     paths

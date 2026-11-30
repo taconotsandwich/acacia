@@ -1,8 +1,8 @@
 use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::World;
 use acacia_material::{
-    AuthoredMaterialAsset, AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialInstance,
-    MaterialProperty, MaterialShader, MaterialStore, PbrMaterial,
+    AuthoredMaterialAsset, AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialInstance, MaterialProperty,
+    MaterialShader, MaterialStore, PbrMaterial,
 };
 use acacia_render3d::MaterialId;
 use acacia_shader::{Shader, VariantKey};
@@ -36,9 +36,7 @@ pub fn authored() -> AuthoredMaterialAsset {
             shader: AssetRef::new(AssetId::new()),
             shader_descriptor_digest: [3; 32],
             value_digest: [4; 32],
-            uniform_words: [0.25f32, 1., 1., 1., 1., 0.75, 0., 0., 0.]
-                .map(f32::to_bits)
-                .to_vec(),
+            uniform_words: [0.25f32, 1., 1., 1., 1., 0.75, 0., 0., 0.].map(f32::to_bits).to_vec(),
             textures: Vec::new(),
         }),
         Arc::new(MaterialShader {

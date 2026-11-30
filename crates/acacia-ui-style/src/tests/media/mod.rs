@@ -19,10 +19,7 @@ fn sized(width: f32, height: f32) -> MediaEnvironment {
 fn a_width_condition_compares_the_box_the_document_is_laid_out_in() {
     let minimum = condition("(min-width: 600px)");
     assert!(!minimum.matches(sized(599.0, 800.0)));
-    assert!(
-        minimum.matches(sized(600.0, 800.0)),
-        "min- reaches its own bound"
-    );
+    assert!(minimum.matches(sized(600.0, 800.0)), "min- reaches its own bound");
     assert!(minimum.matches(sized(1200.0, 800.0)));
 
     let maximum = condition("(max-width: 600px)");
@@ -93,9 +90,7 @@ fn the_surface_answers_resolution_pointer_hover_and_reduced_motion() {
     };
     assert!(condition("(prefers-reduced-motion: reduce)").matches(calm));
     assert!(condition("(prefers-reduced-motion)").matches(calm));
-    assert!(
-        condition("(prefers-reduced-motion: no-preference)").matches(MediaEnvironment::default())
-    );
+    assert!(condition("(prefers-reduced-motion: no-preference)").matches(MediaEnvironment::default()));
 }
 
 #[test]
@@ -140,10 +135,7 @@ fn conditions_combine_with_and_or_and_not() {
 
 #[test]
 fn a_condition_states_the_facts_it_reads() {
-    assert_eq!(
-        condition("(min-width: 600px)").facts(),
-        MediaFacts::VIEWPORT_WIDTH
-    );
+    assert_eq!(condition("(min-width: 600px)").facts(), MediaFacts::VIEWPORT_WIDTH);
     assert_eq!(
         condition("(orientation: portrait)").facts(),
         MediaFacts::VIEWPORT_WIDTH | MediaFacts::VIEWPORT_HEIGHT
@@ -156,10 +148,7 @@ fn a_condition_states_the_facts_it_reads() {
         condition("(prefers-reduced-motion: reduce)").facts(),
         MediaFacts::REDUCED_MOTION
     );
-    assert_eq!(
-        condition("(min-resolution: 2dppx)").facts(),
-        MediaFacts::RESOLUTION
-    );
+    assert_eq!(condition("(min-resolution: 2dppx)").facts(), MediaFacts::RESOLUTION);
 }
 
 #[test]

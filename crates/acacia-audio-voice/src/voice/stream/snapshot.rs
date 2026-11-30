@@ -17,8 +17,7 @@ pub struct BorrowedStreamSnapshot<'a>(State<&'a [f32]>);
 
 impl BorrowedStreamSnapshot<'_> {
     pub fn size(&self) -> Result<usize, DspSnapshotError> {
-        postcard::experimental::serialized_size(&(*b"STRM", &self.0))
-            .map_err(|_| DspSnapshotError::InvalidState)
+        postcard::experimental::serialized_size(&(*b"STRM", &self.0)).map_err(|_| DspSnapshotError::InvalidState)
     }
 
     pub fn write(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
@@ -33,11 +32,7 @@ impl StreamingVoiceSource {
             channels: self.ring.channels,
             capacity: self.buffer.capacity_frames,
             generation: self.generation,
-            consumed: self
-                .ring
-                .consumed_frames
-                .load(Ordering::Acquire)
-                .to_le_bytes(),
+            consumed: self.ring.consumed_frames.load(Ordering::Acquire).to_le_bytes(),
             decoded: self.resample_input(),
             read_started: self.read_started,
             input_ended: self.input_ended,
@@ -56,10 +51,7 @@ impl StreamingVoiceSource {
             || saved.capacity != self.buffer.capacity_frames
             || saved.generation >= 1 << 62
             || saved.decoded.len() > self.decoded.len()
-            || !saved
-                .decoded
-                .len()
-                .is_multiple_of(usize::from(self.ring.channels))
+            || !saved.decoded.len().is_multiple_of(usize::from(self.ring.channels))
             || !(0.0..1.0).contains(&saved.underrun_phase)
         {
             return Err(DspSnapshotError::InvalidState);

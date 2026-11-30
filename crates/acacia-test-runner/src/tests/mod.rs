@@ -40,12 +40,7 @@ pub(crate) fn write_executable(path: &std::path::Path, contents: &str) {
         .spawn()
         .unwrap();
     // The handle drops at the end of the statement, closing tee's input.
-    writer
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(contents.as_bytes())
-        .unwrap();
+    writer.stdin.take().unwrap().write_all(contents.as_bytes()).unwrap();
     assert!(writer.wait().unwrap().success(), "tee {}", path.display());
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
@@ -198,11 +193,7 @@ fn cancel_all_reaches_discovery_build_and_releases_registration_after_cleanup() 
     let released = Mutex::new(released);
     let runner = Arc::new(crate::TestRunner::with_builder(move |_, _, canceled| {
         started.send(Arc::clone(canceled)).unwrap();
-        released
-            .lock()
-            .unwrap()
-            .recv_timeout(Duration::from_secs(5))
-            .unwrap();
+        released.lock().unwrap().recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(canceled.load(Ordering::Acquire));
         Err(TestFailure::new(FailureKind::Canceled, "build canceled"))
     }));
@@ -213,10 +204,7 @@ fn cancel_all_reaches_discovery_build_and_releases_registration_after_cleanup() 
     let canceled = ready.recv_timeout(Duration::from_secs(5)).unwrap();
     runner.cancel_all();
     release.send(()).unwrap();
-    assert_eq!(
-        discovery.join().unwrap().unwrap_err().kind,
-        FailureKind::Canceled
-    );
+    assert_eq!(discovery.join().unwrap().unwrap_err().kind, FailureKind::Canceled);
 
     canceled.store(false, Ordering::Release);
     runner.cancel_all();

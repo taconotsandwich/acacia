@@ -34,9 +34,7 @@ fn interrupted_device_operations_clean_up_effects_before_releasing_the_lease() {
             std::fs::write(directory.path().join("booted"), "existing").unwrap();
         }
         let mut paths = vec![directory.path().to_path_buf()];
-        paths.extend(std::env::split_paths(
-            &std::env::var_os("PATH").unwrap_or_default(),
-        ));
+        paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
         let mut command = Command::new(std::env::current_exe().unwrap());
         command
             .args([
@@ -139,8 +137,7 @@ fn device_operation_child() {
     }
     if mode == "cleanup-failure" {
         assert!(
-            failure.contains("device cleanup failed")
-                && failure.contains("injected uninstall failure"),
+            failure.contains("device cleanup failed") && failure.contains("injected uninstall failure"),
             "{failure}"
         );
     } else {

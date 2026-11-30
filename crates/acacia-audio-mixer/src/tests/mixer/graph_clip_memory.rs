@@ -6,9 +6,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn graph_clip_box_admission_precedes_source_factory_and_failed_open_releases_storage() {
     let clip = AudioClip::buffered(vec![0.3; 73].into(), 24_000, 1, 73, 73.0 / 24_000.0);
     let memory = AudioMemory::default();
-    memory
-        .set_limit(None, size_of::<MixerGraphClip>() as u64 - 1)
-        .unwrap();
+    memory.set_limit(None, size_of::<MixerGraphClip>() as u64 - 1).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             MixerGraphClip::with_source(&clip, 48_000, false, true, &memory, || panic!(

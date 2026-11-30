@@ -2,11 +2,7 @@
 //! Games use the `acacia-audio` facade.
 
 #![cfg_attr(
-    all(
-        target_arch = "wasm32",
-        feature = "web-worklet",
-        target_feature = "atomics"
-    ),
+    all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics"),
     feature(stdarch_wasm_atomic_wait)
 )]
 
@@ -14,19 +10,17 @@ pub mod event;
 
 pub mod inspection;
 pub use inspection::{
-    AudioBeatInspection, AudioBuiltinParameterInspection, AudioEventInspection,
-    AudioEventParameterInspection, AudioEventsInspection, AudioInspection, AudioListenerInspection,
-    AudioObjectInspection, AudioPluginInspection, AudioProcessorInspection,
-    AudioProcessorsInspection, BusAnalysisInspection, DeliveryInspection, HapticBusInspection,
-    LoudnessInspection, MAX_AUDIO_INSPECTION_BYTES, MAX_SPECTRUM_BANDS, MixInspection,
-    OutputInspection, ReflectInspection, SecondaryOutputInspection, SpectrumInspection,
-    SyncInspection, VoiceContributionInspection, VoicePathInspection,
+    AudioBeatInspection, AudioBuiltinParameterInspection, AudioEventInspection, AudioEventParameterInspection,
+    AudioEventsInspection, AudioInspection, AudioListenerInspection, AudioObjectInspection, AudioPluginInspection,
+    AudioProcessorInspection, AudioProcessorsInspection, BusAnalysisInspection, DeliveryInspection,
+    HapticBusInspection, LoudnessInspection, MAX_AUDIO_INSPECTION_BYTES, MAX_SPECTRUM_BANDS, MixInspection,
+    OutputInspection, ReflectInspection, SecondaryOutputInspection, SpectrumInspection, SyncInspection,
+    VoiceContributionInspection, VoicePathInspection,
 };
 pub mod live_update;
 pub use live_update::{
-    AudioLiveCaptureHost, AudioLiveCommand, AudioLiveContext, AudioLiveEdit, AudioLiveEditResult,
-    AudioLiveErrorCode, AudioLiveOutcome, AudioLiveRequest, AudioLiveResponse, AudioLiveSession,
-    MAX_AUDIO_LIVE_REQUEST_BYTES,
+    AudioLiveCaptureHost, AudioLiveCommand, AudioLiveContext, AudioLiveEdit, AudioLiveEditResult, AudioLiveErrorCode,
+    AudioLiveOutcome, AudioLiveRequest, AudioLiveResponse, AudioLiveSession, MAX_AUDIO_LIVE_REQUEST_BYTES,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use live_update::{AudioLiveUpdate, AudioLiveUpdateOptions, AudioLiveUpdateStatus};
@@ -67,9 +61,7 @@ pub use event::AudioBusBindingInspection;
 pub use event::AudioStateGroupInspection;
 pub use event::{AudioEvents, EventInstance, EventState};
 
-pub use event::{
-    AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
-};
+pub use event::{AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET};
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;

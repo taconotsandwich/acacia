@@ -78,9 +78,7 @@ fn delay_cancellation_wait_and_guard_maturation_preserve_all_timers() {
         StateSpec::new("C"),
     ];
     let transitions = [
-        TransitionSpec::new("B", "C")
-            .delay(10.0)
-            .condition("inactive"),
+        TransitionSpec::new("B", "C").delay(10.0).condition("inactive"),
         TransitionSpec::new("A", "B")
             .delay(0.25)
             .condition("ready")
@@ -102,10 +100,7 @@ fn delay_cancellation_wait_and_guard_maturation_preserve_all_timers() {
     );
     let timers = harness.timer_snapshots();
     assert_eq!(
-        timers
-            .iter()
-            .map(|timer| timer.declaration_index)
-            .collect::<Vec<_>>(),
+        timers.iter().map(|timer| timer.declaration_index).collect::<Vec<_>>(),
         vec![0, 1]
     );
     assert_eq!(timers[0].elapsed, 0.125);
@@ -127,11 +122,7 @@ fn delay_cancellation_wait_and_guard_maturation_preserve_all_timers() {
 
     harness.set_condition("ready", true);
     harness.tick(0.125);
-    assert!(
-        !harness
-            .take_trace()
-            .contains(&Trace::Condition("allowed".into()))
-    );
+    assert!(!harness.take_trace().contains(&Trace::Condition("allowed".into())));
 
     harness.tick(0.125);
     assert_eq!(
@@ -181,18 +172,10 @@ fn state_priority_and_declaration_ties_precede_wildcards() {
         StateSpec::new("D"),
     ];
     let transitions = [
-        TransitionSpec::new("A", "B")
-            .priority(100)
-            .condition("first-tie"),
-        TransitionSpec::new("A", "C")
-            .priority(100)
-            .condition("second-tie"),
-        TransitionSpec::new("A", "D")
-            .priority(-1)
-            .condition("lower-priority"),
-        TransitionSpec::new("*", "D")
-            .priority(-100)
-            .condition("wildcard"),
+        TransitionSpec::new("A", "B").priority(100).condition("first-tie"),
+        TransitionSpec::new("A", "C").priority(100).condition("second-tie"),
+        TransitionSpec::new("A", "D").priority(-1).condition("lower-priority"),
+        TransitionSpec::new("*", "D").priority(-100).condition("wildcard"),
     ];
     let mut harness = Harness::new("A", &states, &transitions);
     harness.tick(0.0);
@@ -245,9 +228,7 @@ fn state_priority_and_declaration_ties_precede_wildcards() {
 fn wildcard_self_skips_side_effects_and_explicit_self_reenters() {
     let states = [StateSpec::new("A"), StateSpec::new("B")];
     let transitions = [
-        TransitionSpec::new("*", "A")
-            .priority(-10)
-            .condition("self"),
+        TransitionSpec::new("*", "A").priority(-10).condition("self"),
         TransitionSpec::new("*", "B")
             .condition("other")
             .guard("zero-delay-guard"),
@@ -275,10 +256,7 @@ fn wildcard_self_skips_side_effects_and_explicit_self_reenters() {
         ]
     );
 
-    let states = [StateSpec::new("A")
-        .enter(&["enter"])
-        .exit(&["exit"])
-        .body("Body")];
+    let states = [StateSpec::new("A").enter(&["enter"]).exit(&["exit"]).body("Body")];
     let transitions = [TransitionSpec::new("A", "A").condition("again")];
     let mut explicit = Harness::new("A", &states, &transitions);
     explicit.tick(0.0);
@@ -332,11 +310,7 @@ fn body_status_is_fresh_requires_a_body_and_does_not_drive_parent_status() {
     fresh.push_body_status(LayerStatus::Success);
     fresh.tick(0.1);
     assert_eq!(fresh.current_state(), Some("B"));
-    assert!(
-        fresh
-            .take_trace()
-            .starts_with(&[Trace::TickBody("Body".into(), 0.1)])
-    );
+    assert!(fresh.take_trace().starts_with(&[Trace::TickBody("Body".into(), 0.1)]));
 
     let running_transition = [TransitionSpec::new("A", "B").on_status(LayerStatus::Running)];
     let mut running = Harness::new("A", &states, &running_transition);
@@ -525,9 +499,7 @@ fn abort_and_reset_run_state_exit_once_after_the_body() {
 #[test]
 fn cancelled_leaf_request_preserves_progress_and_allows_a_later_tick() {
     let states = [StateSpec::new("A"), StateSpec::new("B")];
-    let transitions = [TransitionSpec::new("A", "B")
-        .delay(1.0)
-        .condition("managed-condition")];
+    let transitions = [TransitionSpec::new("A", "B").delay(1.0).condition("managed-condition")];
     let mut harness = Harness::new("A", &states, &transitions);
     harness.tick(0.0);
     harness.take_trace();
@@ -536,15 +508,10 @@ fn cancelled_leaf_request_preserves_progress_and_allows_a_later_tick() {
         harness.begin_tick(0.25),
         super::super::FsmRequest::Condition(_)
     ));
-    harness
-        .cancel_operation()
-        .expect("cancel pending condition");
+    harness.cancel_operation().expect("cancel pending condition");
     assert_eq!(harness.current_state(), Some("A"));
     assert_eq!(harness.timer_snapshots()[0].elapsed, 0.25);
-    assert_eq!(
-        harness.cancel_operation(),
-        Err(super::super::FsmError::NoOperation)
-    );
+    assert_eq!(harness.cancel_operation(), Err(super::super::FsmError::NoOperation));
 
     harness.set_condition("managed-condition", false);
     assert_eq!(

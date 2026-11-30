@@ -49,15 +49,10 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
     let (mut world, rx) = super::support::voice_world();
     enter_world(&mut world, |_| {
         let (status, (ring_ms, decode_frames, ..)) = read();
-        assert_eq!(
-            (status, ring_ms, decode_frames),
-            (StatusCode::Ok, 1500, 1024)
-        );
-        for (ring_ms, decode_frames, refill_percent, prebuffer_percent) in [
-            (1, 128, 1, 0),
-            (10_000, 16_384, 100, 100),
-            (25, 2048, 73, 51),
-        ] {
+        assert_eq!((status, ring_ms, decode_frames), (StatusCode::Ok, 1500, 1024));
+        for (ring_ms, decode_frames, refill_percent, prebuffer_percent) in
+            [(1, 128, 1, 0), (10_000, 16_384, 100, 100), (25, 2048, 73, 51)]
+        {
             let options = FfiAudioStreamBufferOptions {
                 ring_ms,
                 decode_frames,
@@ -65,10 +60,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
                 refill_percent,
                 prebuffer_percent,
             };
-            assert_eq!(
-                acacia_audio_set_stream_buffers(Some(&options)),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_audio_set_stream_buffers(Some(&options)), StatusCode::Ok);
             assert_eq!(
                 read(),
                 (
@@ -99,8 +91,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
                 StatusCode::InvalidArgument
             );
         }
-        for (ring_ms, decode_frames) in [(0, 128), (10_001, 128), (25, 0), (25, 127), (25, 16_385)]
-        {
+        for (ring_ms, decode_frames) in [(0, 128), (10_001, 128), (25, 0), (25, 127), (25, 16_385)] {
             assert_eq!(
                 acacia_audio_set_stream_buffers(Some(&FfiAudioStreamBufferOptions {
                     ring_ms,
@@ -112,10 +103,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
                 StatusCode::InvalidArgument
             );
         }
-        assert_eq!(
-            acacia_audio_set_stream_buffers(None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_set_stream_buffers(None), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_audio_get_stream_buffers(Out::null()),
             StatusCode::InvalidArgument
@@ -125,11 +113,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
         let (status, value) = read_status();
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
-            (
-                value.active_decoders,
-                value.pending_decoders,
-                value.capacity_frames
-            ),
+            (value.active_decoders, value.pending_decoders, value.capacity_frames),
             (0, 0, 0)
         );
         assert_eq!(
@@ -146,9 +130,7 @@ fn stream_buffer_configuration_roundtrips_and_rejects_invalid_policies_atomicall
 #[cfg(feature = "wav")]
 #[test]
 fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
-    use acacia_audio::{
-        AudioClip, AudioCodec, AudioCommand, AudioState, PlayOptions, StreamBufferOptions,
-    };
+    use acacia_audio::{AudioClip, AudioCodec, AudioCommand, AudioState, PlayOptions, StreamBufferOptions};
     let (mut world, rx) = super::support::voice_world();
     let clip = AudioClip::streaming_encoded(
         "buffers.wav".into(),
@@ -168,10 +150,7 @@ fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
         })
         .unwrap();
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
-    let AudioCommand::PlayStream {
-        stream: original, ..
-    } = rx.recv().unwrap()
-    else {
+    let AudioCommand::PlayStream { stream: original, .. } = rx.recv().unwrap() else {
         panic!("missing stream")
     };
     assert_eq!(original.monitor().capacity_frames(), 480);
@@ -188,10 +167,7 @@ fn changed_policy_resizes_live_streams_and_applies_to_future_opens_and_seeks() {
     };
     assert_eq!(next.monitor().capacity_frames(), 960);
     audio.seek(voice, 0.01).unwrap();
-    let AudioCommand::ReplaceStream {
-        stream: reopened, ..
-    } = rx.recv().unwrap()
-    else {
+    let AudioCommand::ReplaceStream { stream: reopened, .. } = rx.recv().unwrap() else {
         panic!("missing replacement")
     };
     assert_eq!(reopened.monitor().capacity_frames(), 960);

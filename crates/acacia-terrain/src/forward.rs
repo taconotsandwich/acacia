@@ -27,10 +27,7 @@ impl RenderFeature for TerrainForwardFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
@@ -61,11 +58,9 @@ impl RenderFeature for TerrainForwardFeature {
                 let Some(group) = world.get_resource::<LightingGroup>() else {
                     return;
                 };
-                let variant = group.layouts.variant(
-                    res.gpu,
-                    crate::pipeline::terrain_fragment_texture_count(),
-                    false,
-                );
+                let variant = group
+                    .layouts
+                    .variant(res.gpu, crate::pipeline::terrain_fragment_texture_count(), false);
                 let lighting_key = group.layouts.layout(variant);
                 let Ok(camera_layout) = res.bind_groups.get_layout(camera.layout) else {
                     return;
@@ -86,10 +81,7 @@ impl RenderFeature for TerrainForwardFeature {
                     lighting_key,
                     variant,
                 };
-                let Some(pipeline) = terrain
-                    .forward
-                    .pipeline_for(res.gpu, &terrain, layouts, format)
-                else {
+                let Some(pipeline) = terrain.forward.pipeline_for(res.gpu, &terrain, layouts, format) else {
                     return;
                 };
                 ctx.pass().set_bind_group(0, camera_group, &[]);
@@ -116,8 +108,7 @@ struct ForwardLayouts<'a> {
     variant: LightingVariant,
 }
 
-type PipelineCache =
-    HashMap<(TextureFormat, BindGroupLayoutHandle, BindGroupLayoutHandle), Option<RenderPipeline>>;
+type PipelineCache = HashMap<(TextureFormat, BindGroupLayoutHandle, BindGroupLayoutHandle), Option<RenderPipeline>>;
 
 pub(crate) struct TerrainForwardPipeline {
     shader: ShaderModule,
@@ -154,15 +145,15 @@ impl TerrainForwardPipeline {
         layouts: ForwardLayouts<'_>,
         format: TextureFormat,
     ) -> Option<RenderPipeline> {
-        let mut pipelines = self
-            .pipelines
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        pipelines.entry((format, layouts.camera_key, layouts.lighting_key)).or_insert_with(|| {
-            self.create_pipeline(gpu, terrain, layouts, format)
-                .inspect_err(|error| tracing::error!(%error, "failed to build a terrain forward pipeline"))
-                .ok()
-        }).clone()
+        let mut pipelines = self.pipelines.lock().unwrap_or_else(|error| error.into_inner());
+        pipelines
+            .entry((format, layouts.camera_key, layouts.lighting_key))
+            .or_insert_with(|| {
+                self.create_pipeline(gpu, terrain, layouts, format)
+                    .inspect_err(|error| tracing::error!(%error, "failed to build a terrain forward pipeline"))
+                    .ok()
+            })
+            .clone()
     }
 
     fn create_pipeline(

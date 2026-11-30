@@ -1,11 +1,10 @@
 use crate::{
-    CatalogCompleteness, CatalogIssue, EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId,
-    EvidenceDigest, EvidenceMapping, EvidenceSubject, MutationEvidence, MutationId,
-    MutationOutcome, MutationSource, NegativeControl, NegativeControlId, Oracle, OracleClass,
-    OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
-    RequirementCriticality, RequirementId, RequirementInventory, RunIdentity, SourceAuthority,
-    SourceDisposition, SourceProvenance, SourceUse, TargetCardinality, ValidationCatalog,
-    ValidationOutcome, VerificationBoundary,
+    CatalogCompleteness, CatalogIssue, EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId, EvidenceDigest,
+    EvidenceMapping, EvidenceSubject, MutationEvidence, MutationId, MutationOutcome, MutationSource, NegativeControl,
+    NegativeControlId, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence,
+    Requirement, RequirementCriticality, RequirementId, RequirementInventory, RunIdentity, SourceAuthority,
+    SourceDisposition, SourceProvenance, SourceUse, TargetCardinality, ValidationCatalog, ValidationOutcome,
+    VerificationBoundary,
 };
 
 #[test]
@@ -102,10 +101,7 @@ fn contradictory_and_unknown_evidence_mappings_are_disputed() {
             .unwrap(),
         )
         .unwrap();
-    assert_eq!(
-        contradictory.requirements[0].outcome,
-        ValidationOutcome::Disputed
-    );
+    assert_eq!(contradictory.requirements[0].outcome, ValidationOutcome::Disputed);
 
     let unknown_requirement = catalog
         .assess(
@@ -142,10 +138,7 @@ fn contradictory_and_unknown_evidence_mappings_are_disputed() {
             .unwrap(),
         )
         .unwrap();
-    assert_eq!(
-        unknown_oracle.requirements[0].outcome,
-        ValidationOutcome::Disputed
-    );
+    assert_eq!(unknown_oracle.requirements[0].outcome, ValidationOutcome::Disputed);
 }
 
 #[test]
@@ -198,10 +191,7 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
     let coupled_only = catalog
         .assess(&EvidenceBundle::new(run.clone(), vec![coupled_mapping]).unwrap())
         .unwrap();
-    assert_eq!(
-        coupled_only.requirements[0].outcome,
-        ValidationOutcome::Disputed
-    );
+    assert_eq!(coupled_only.requirements[0].outcome, ValidationOutcome::Disputed);
 
     let independent_without_control = mapping(
         &run,
@@ -231,18 +221,9 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
         )
         .unwrap();
     let split_oracle_attack = catalog
-        .assess(
-            &EvidenceBundle::new(
-                run.clone(),
-                vec![independent_without_control, coupled_with_control],
-            )
-            .unwrap(),
-        )
+        .assess(&EvidenceBundle::new(run.clone(), vec![independent_without_control, coupled_with_control]).unwrap())
         .unwrap();
-    assert_eq!(
-        split_oracle_attack.requirements[0].outcome,
-        ValidationOutcome::Disputed
-    );
+    assert_eq!(split_oracle_attack.requirements[0].outcome, ValidationOutcome::Disputed);
 
     let assess_independent_control = |control_outcome| {
         let mapping = mapping(
@@ -251,12 +232,7 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
             "independent-model",
             ValidationOutcome::Passed,
         );
-        let mutation = mutation_evidence(
-            &mapping,
-            "known-bad-input",
-            "known-bad-input",
-            control_outcome,
-        );
+        let mutation = mutation_evidence(&mapping, "known-bad-input", "known-bad-input", control_outcome);
         let mapping = mapping
             .with_negative_control(
                 &run,
@@ -305,10 +281,7 @@ fn critical_pass_requires_executed_independent_oracle_and_detected_control() {
     let missed_control = catalog
         .assess(&EvidenceBundle::new(run, vec![missed_mapping]).unwrap())
         .unwrap();
-    assert_eq!(
-        missed_control.requirements[0].outcome,
-        ValidationOutcome::Failed
-    );
+    assert_eq!(missed_control.requirements[0].outcome, ValidationOutcome::Failed);
 }
 
 #[test]
@@ -340,19 +313,14 @@ fn partial_catalog_metadata_is_itself_validated() {
     };
 
     let error = catalog.validate().unwrap_err();
-    assert!(
-        error
-            .issues()
-            .contains(&CatalogIssue::MissingPartialRationale)
-    );
+    assert!(error.issues().contains(&CatalogIssue::MissingPartialRationale));
     assert!(error.issues().contains(&CatalogIssue::MissingOmittedScope));
 }
 
 #[test]
 fn complete_catalog_requires_an_exact_trusted_inventory_before_assessment() {
     let requirement = representative_requirement("test.catalog.inventory-member");
-    let mut completeness =
-        complete_completeness(vec![requirement_id("test.catalog.different-member")]);
+    let mut completeness = complete_completeness(vec![requirement_id("test.catalog.different-member")]);
     let CatalogCompleteness::Complete { inventory } = &mut completeness else {
         unreachable!("fixture constructs complete metadata");
     };
@@ -364,11 +332,7 @@ fn complete_catalog_requires_an_exact_trusted_inventory_before_assessment() {
     };
 
     let error = catalog.validate().unwrap_err();
-    assert!(
-        error
-            .issues()
-            .contains(&CatalogIssue::UntrustedCompleteInventory)
-    );
+    assert!(error.issues().contains(&CatalogIssue::UntrustedCompleteInventory));
     assert!(error.issues().iter().any(|issue| matches!(
         issue,
         CatalogIssue::InventoryRequirementMissingFromCatalog { id }
@@ -379,8 +343,7 @@ fn complete_catalog_requires_an_exact_trusted_inventory_before_assessment() {
         CatalogIssue::CatalogRequirementMissingFromInventory { id }
             if id.as_str() == "test.catalog.inventory-member"
     )));
-    let empty_evidence =
-        EvidenceBundle::new(unbound_evidence_run("invalid-catalog"), Vec::new()).unwrap();
+    let empty_evidence = EvidenceBundle::new(unbound_evidence_run("invalid-catalog"), Vec::new()).unwrap();
     assert!(
         catalog.assess(&empty_evidence).is_err(),
         "invalid completeness metadata must not yield a qualifying assessment"
@@ -461,11 +424,7 @@ fn complete_inventory_must_be_a_trusted_normative_source() {
     inventory.provenance.source_use = SourceUse::Contextual;
 
     let error = catalog.validate().unwrap_err();
-    assert!(
-        error
-            .issues()
-            .contains(&CatalogIssue::CompleteInventoryIsNotNormative)
-    );
+    assert!(error.issues().contains(&CatalogIssue::CompleteInventoryIsNotNormative));
 }
 
 fn complete_catalog(requirement: Requirement) -> ValidationCatalog {
@@ -565,17 +524,11 @@ fn targets() -> TargetCardinality {
     TargetCardinality::new("test-case", 1, vec!["fixture-001".to_owned()]).unwrap()
 }
 
-fn mapping(
-    run: &RunIdentity,
-    requirement: &str,
-    oracle_id: &str,
-    outcome: ValidationOutcome,
-) -> EvidenceMapping {
+fn mapping(run: &RunIdentity, requirement: &str, oracle_id: &str, outcome: ValidationOutcome) -> EvidenceMapping {
     EvidenceMapping::new(
         run,
         EvidenceSubject::new(
-            EvidenceDefinitionId::parse(format!("evidence.{}", requirement.replace('.', "-")))
-                .unwrap(),
+            EvidenceDefinitionId::parse(format!("evidence.{}", requirement.replace('.', "-"))).unwrap(),
             requirement_id(requirement),
             self::oracle_id(oracle_id),
             "unit-test",

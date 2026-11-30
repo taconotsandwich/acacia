@@ -14,12 +14,8 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
     let asset_dir = project.path().join("assets");
     fs::create_dir(&asset_dir).expect("create asset directory");
 
-    let regular = include_bytes!(
-        "../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"
-    );
-    let bold_italic = include_bytes!(
-        "../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf"
-    );
+    let regular = include_bytes!("../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf");
+    let bold_italic = include_bytes!("../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf");
     let files = [
         ("empty.cur", b"cursor-bytes".as_slice(), BYTES),
         ("font.eot", b"eot-bytes".as_slice(), BYTES),
@@ -46,8 +42,7 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
             .unwrap_or_else(|| panic!("registry entry for {name}"));
         assert_eq!(entry.type_name(), type_name);
 
-        let source_key =
-            AssetKey::project(format!("assets/{name}")).expect("canonical project source key");
+        let source_key = AssetKey::project(format!("assets/{name}")).expect("canonical project source key");
         let record = transaction
             .manifest()
             .get(&source_key)

@@ -8,8 +8,7 @@ use std::sync::Arc;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::AreaModifierShape;
 use acacia_navigation3d::bake::{
-    BakeAreaModifier, BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D,
-    NavMeshBuilder3D, TiledBakeOutput,
+    BakeAreaModifier, BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D, TiledBakeOutput,
 };
 use acacia_navigation3d::obstacle::ObstacleShape3D;
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
@@ -109,9 +108,7 @@ fn bake_tiled_poly_count_sum_equals_full_bake() {
     let full_mesh = builder.bake(&agent, &settings).expect("full bake");
     let full_polys = full_mesh.polygons().len();
 
-    let output = builder
-        .bake_tiled(32.0, &agent, &settings)
-        .expect("tiled bake");
+    let output = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
     let mut tiled_polys = 0_usize;
     for bytes in output.tiles.values() {
         let tile = read_tile(bytes).expect("tile decode");
@@ -131,13 +128,10 @@ fn bake_tiled_portals_have_matching_endpoints() {
     let builder = build_builder_with_flat_surface(64.0);
     let agent = AgentType::default();
     let settings = default_bake_settings();
-    let output = builder
-        .bake_tiled(32.0, &agent, &settings)
-        .expect("tiled bake");
+    let output = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
 
     // Decode every tile up-front so we can index endpoints across the set.
-    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> =
-        std::collections::HashMap::new();
+    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> = std::collections::HashMap::new();
     for (coord, bytes) in &output.tiles {
         let tile = read_tile(bytes).expect("tile decode");
         tiles.insert(*coord, tile);
@@ -196,9 +190,7 @@ fn bake_tiled_equals_manual_split() {
     let settings = default_bake_settings();
 
     let full_mesh = builder.bake(&agent, &settings).expect("full bake");
-    let output = builder
-        .bake_tiled(32.0, &agent, &settings)
-        .expect("tiled bake");
+    let output = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
 
     for x in 0..2 {
         for z in 0..2 {
@@ -246,9 +238,7 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
     let full_mesh = builder.bake(&agent, &settings).expect("full bake");
     let full_query = NavMeshQuery3D::new(Arc::new(full_mesh));
 
-    let output = builder
-        .bake_tiled(32.0, &agent, &settings)
-        .expect("tiled bake");
+    let output = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
     let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
     for bytes in output.tiles.values() {
         tiled
@@ -310,14 +300,8 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(60.0, 0.0, 60.0);
     let path = query.find_path(start, goal);
-    assert!(
-        !path.waypoints().is_empty(),
-        "expected non-empty path across tile seam"
-    );
-    assert!(
-        path.is_complete(),
-        "expected complete path across tile seam"
-    );
+    assert!(!path.waypoints().is_empty(), "expected non-empty path across tile seam");
+    assert!(path.is_complete(), "expected complete path across tile seam");
 }
 
 /// Single-mesh control for the same diagonal scenario. Locks in the
@@ -335,18 +319,13 @@ fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
     let agent = AgentType::default();
     let settings = default_bake_settings();
 
-    let mesh = builder
-        .bake(&agent, &settings)
-        .expect("bake should succeed");
+    let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
     let query = NavMeshQuery3D::new(Arc::new(mesh));
 
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(60.0, 0.0, 60.0);
     let path = query.find_path(start, goal);
-    assert!(
-        !path.waypoints().is_empty(),
-        "expected non-empty single-mesh path"
-    );
+    assert!(!path.waypoints().is_empty(), "expected non-empty single-mesh path");
     assert!(path.is_complete(), "expected complete single-mesh path");
 }
 
@@ -426,9 +405,7 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // the test would tell us nothing about the carving path.
     let mut control_builder = NavMeshBuilder3D::new();
     control_builder.add_surface(flat_surface(64.0));
-    let control_mesh = control_builder
-        .bake(&agent, &settings)
-        .expect("control bake");
+    let control_mesh = control_builder.bake(&agent, &settings).expect("control bake");
     assert_ne!(
         full_polys,
         control_mesh.polygons().len(),
@@ -438,12 +415,9 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // Tiled bake must produce the same total polygon count as the full
     // bake. (`from_navmesh` is a strict centroid partition, so each poly
     // ends up in exactly one tile.)
-    let output: TiledBakeOutput = builder
-        .bake_tiled(32.0, &agent, &settings)
-        .expect("tiled bake");
+    let output: TiledBakeOutput = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
     let mut tiled_polys = 0usize;
-    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> =
-        std::collections::HashMap::new();
+    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> = std::collections::HashMap::new();
     for (coord, bytes) in &output.tiles {
         let tile = read_tile(bytes).expect("tile decode");
         tiled_polys += tile.polygon_count();
@@ -592,9 +566,6 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
         let output = builder
             .bake_tiled(32.0, &agent, &settings)
             .expect("bake with cross-tile off-mesh link");
-        assert!(
-            output.tiles.len() >= 2,
-            "expected coverage across multiple tiles"
-        );
+        assert!(output.tiles.len() >= 2, "expected coverage across multiple tiles");
     }
 }

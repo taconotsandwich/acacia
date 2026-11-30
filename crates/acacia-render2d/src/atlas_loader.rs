@@ -22,8 +22,8 @@ use crate::sprite_asset::{AtlasSpriteEntry, StoredTextureAtlas, TextureAtlas};
 /// module is compiled headless, so the helper lives here rather than in the
 /// render-only `loader` module).
 pub fn decode_stored<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, AssetError> {
-    let value = acacia_binary::binary_value::decode(bytes)
-        .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+    let value =
+        acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
     acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
 }
 

@@ -12,10 +12,7 @@ fn static_scopes_and_numeric_samples_preserve_order_and_depth() {
     }
     let spans = take_spans();
     assert_eq!(
-        spans
-            .iter()
-            .map(|s| (s.name.as_str(), s.depth))
-            .collect::<Vec<_>>(),
+        spans.iter().map(|s| (s.name.as_str(), s.depth)).collect::<Vec<_>>(),
         vec![("active=33", 1), ("dynamic", 1), ("static", 0)]
     );
     assert_eq!(spans[0].duration_us, 0.0);
@@ -102,10 +99,7 @@ fn worker_spans_reach_the_thread_that_appends_them() {
     let carried_origin = frame_origin().expect("origin was just set");
     let spans = std::thread::spawn(move || {
         set_frame_origin(carried_origin);
-        begin_at(
-            "worker",
-            carried_origin + std::time::Duration::from_micros(40),
-        );
+        begin_at("worker", carried_origin + std::time::Duration::from_micros(40));
         end_at(carried_origin + std::time::Duration::from_micros(90));
         take_spans()
     })

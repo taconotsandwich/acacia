@@ -26,65 +26,61 @@ pub mod transfers;
 pub mod validation;
 
 pub use access::{
-    AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, DirectWrite,
-    SubmissionCatalog, TextureAccess, TextureSubresourceRange, TextureUse, collect_access_plan,
-    take_direct_writes,
+    AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, DirectWrite, SubmissionCatalog,
+    TextureAccess, TextureSubresourceRange, TextureUse, collect_access_plan, take_direct_writes,
 };
 pub use adapter::{
-    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
-    FactQuality, GRAPHICS_FEATURE_NAMES, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
-    MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId, PowerClass, QueueCapabilities,
-    QueueInfo, SoftwareAdapterPolicy, VideoDecodeProfile, first_graphics_feature_name,
+    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact, FactQuality,
+    GRAPHICS_FEATURE_NAMES, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryHeapInfo,
+    MemoryPropertyFlags, PhysicalDeviceId, PowerClass, QueueCapabilities, QueueInfo, SoftwareAdapterPolicy,
+    VideoDecodeProfile, first_graphics_feature_name,
 };
 pub use backend::{
-    AdapterRequest, BufferReadback, BufferVisit, DeviceDescriptor, OpenedDevice, PollMode,
-    RhiBackendFactory, RhiDevice, RhiFuture, SubmissionId, SubmissionProgress,
+    AdapterRequest, BufferReadback, BufferVisit, DeviceDescriptor, OpenedDevice, PollMode, RhiBackendFactory,
+    RhiDevice, RhiFuture, SubmissionId, SubmissionProgress,
 };
 pub use binding::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBinding, BufferBindingType, SamplerBindingType,
-    ShaderStages, StorageTextureAccess, TextureSampleType,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
+    BufferBinding, BufferBindingType, SamplerBindingType, ShaderStages, StorageTextureAccess, TextureSampleType,
 };
 pub use command::{
-    AttachmentOps, BufferDataLayout, BufferSlice, BufferTextureCopyView, ColorAttachment,
-    CommandPacket, ComputeCommand, ComputePassPacket, DepthStencilAttachment, FrameOperation,
-    LoadOp, OrderedSubmission, QuerySetDescriptor, QueryType, RenderCommand, RenderPassDescriptor,
-    RenderPassPacket, StoreOp, TextureCopyView, TimestampWrites, TransferCommand, TransferPacket,
+    AttachmentOps, BufferDataLayout, BufferSlice, BufferTextureCopyView, ColorAttachment, CommandPacket,
+    ComputeCommand, ComputePassPacket, DepthStencilAttachment, FrameOperation, LoadOp, OrderedSubmission,
+    QuerySetDescriptor, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket, StoreOp, TextureCopyView,
+    TimestampWrites, TransferCommand, TransferPacket,
 };
 pub use error::{RhiError, RhiResult, SurfaceIssue};
 pub use handle::{
-    BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Handle,
-    ObjectHandle, ObjectKind, QuerySetHandle, RenderPipelineHandle, SamplerHandle, ShaderHandle,
-    SurfaceFrameHandle, SurfaceHandle, TextureHandle, TextureViewHandle,
+    BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Handle, ObjectHandle, ObjectKind,
+    QuerySetHandle, RenderPipelineHandle, SamplerHandle, ShaderHandle, SurfaceFrameHandle, SurfaceHandle,
+    TextureHandle, TextureViewHandle,
 };
 pub use pipeline::{
-    BlendComponent, BlendFactor, BlendOperation, BlendState, ColorTargetState, ColorWrites,
-    ComputePipelineDescriptor, DepthBiasState, DepthStencilState, Face, FragmentState, FrontFace,
-    IndexFormat, MultisampleState, PipelineConstant, PipelineConstantType, PipelineConstantValue,
-    PrimitiveState, PrimitiveTopology, RenderPipelineDescriptor, StencilFaceState,
-    StencilOperation, StencilState, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
+    BlendComponent, BlendFactor, BlendOperation, BlendState, ColorTargetState, ColorWrites, ComputePipelineDescriptor,
+    DepthBiasState, DepthStencilState, Face, FragmentState, FrontFace, IndexFormat, MultisampleState, PipelineConstant,
+    PipelineConstantType, PipelineConstantValue, PrimitiveState, PrimitiveTopology, RenderPipelineDescriptor,
+    StencilFaceState, StencilOperation, StencilState, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
     VertexStepMode,
 };
 pub use requirements::{GraphicsLimitRequirements, GraphicsRequirements, TextureFormatRequirement};
 pub use resource::{
     AddressMode, AstcBlock, AstcChannel, BufferDescriptor, BufferUsages, COPY_BUFFER_ALIGNMENT,
-    COPY_BYTES_PER_ROW_ALIGNMENT, Color, CompareFunction, Extent3d, FilterMode,
-    IMMEDIATE_DATA_ALIGNMENT, INDIRECT_BUFFER_OFFSET_ALIGNMENT, MemoryIntent, MipmapFilterMode,
-    Origin3d, QUERY_RESOLVE_BUFFER_ALIGNMENT, SamplerBorderColor, SamplerDescriptor, TextureAspect,
-    TextureCopySide, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
-    TextureFormatFamily, TextureFormatFeatures, TextureSampleClass, TextureUsages,
-    TextureViewDescriptor, TextureViewDimension, VERTEX_BUFFER_OFFSET_ALIGNMENT,
+    COPY_BYTES_PER_ROW_ALIGNMENT, Color, CompareFunction, Extent3d, FilterMode, IMMEDIATE_DATA_ALIGNMENT,
+    INDIRECT_BUFFER_OFFSET_ALIGNMENT, MemoryIntent, MipmapFilterMode, Origin3d, QUERY_RESOLVE_BUFFER_ALIGNMENT,
+    SamplerBorderColor, SamplerDescriptor, TextureAspect, TextureCopySide, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureFormatCapabilities, TextureFormatFamily, TextureFormatFeatures, TextureSampleClass,
+    TextureUsages, TextureViewDescriptor, TextureViewDimension, VERTEX_BUFFER_OFFSET_ALIGNMENT,
 };
 pub use shader::{
-    ArtifactFormatId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry, ShaderAbiValidationError,
-    ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
+    ArtifactFormatId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry, ShaderAbiValidationError, ShaderArtifact,
+    ShaderDescriptor, ShaderEntryPointId, ShaderStage,
 };
 #[cfg(target_os = "macos")]
 pub use sharing::MachSendRight;
 pub use sharing::{SharedMemoryHandle, SharedTextureMemory, validate_shared_texture_descriptor};
 pub use surface::{
-    CompositeAlphaMode, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
-    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, WindowSurfaceTarget,
+    CompositeAlphaMode, PresentMode, SharedSurfaceTarget, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
+    SurfaceFrame, SurfaceFrameInfo, WindowSurfaceTarget,
 };
 pub use timestamps::{TimestampReadback, TimestampResults};
 #[doc(hidden)]

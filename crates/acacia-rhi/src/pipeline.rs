@@ -1,9 +1,7 @@
 use bitflags::bitflags;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    BindGroupLayoutHandle, CompareFunction, ShaderEntryPointId, ShaderHandle, TextureFormat,
-};
+use crate::{BindGroupLayoutHandle, CompareFunction, ShaderEntryPointId, ShaderHandle, TextureFormat};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PipelineConstantType {

@@ -4,9 +4,7 @@ use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
 use acacia_scripting_core::ManagedScriptStore;
 use acacia_scripting_core::script_host::ScriptTypeId;
-use acacia_scripting_core::script_packet::{
-    OwnerKey, OwnerKind, PacketStatus, Revision, RevisionExhausted,
-};
+use acacia_scripting_core::script_packet::{OwnerKey, OwnerKind, PacketStatus, Revision, RevisionExhausted};
 
 use super::decode::{PacketFailure, PacketResult};
 
@@ -106,8 +104,7 @@ impl ScriptPacketRevisionStore {
 
     pub(super) fn evict_entity(&mut self, entity_bits: u64) -> usize {
         let before = self.owners.len();
-        self.owners
-            .retain(|owner, _| owner.entity_bits != entity_bits);
+        self.owners.retain(|owner, _| owner.entity_bits != entity_bits);
         before - self.owners.len()
     }
 
@@ -176,8 +173,7 @@ impl ScriptPacketRevisionStore {
         dynamic_versions: &[(u32, u64, bool)],
         changed: bool,
     ) -> Result<ObservedOwnerRevisions, RevisionExhausted> {
-        let prepared =
-            self.prepare_commit_patch(owner, fixed_changed, dynamic_versions, changed)?;
+        let prepared = self.prepare_commit_patch(owner, fixed_changed, dynamic_versions, changed)?;
         Ok(self.apply_prepared(prepared))
     }
 
@@ -210,17 +206,10 @@ impl ScriptPacketRevisionStore {
             fixed_revision: state.fixed_revision.get(),
             changed,
         };
-        Ok(PreparedOwnerRevisionCommit {
-            owner,
-            state,
-            result,
-        })
+        Ok(PreparedOwnerRevisionCommit { owner, state, result })
     }
 
-    pub(super) fn apply_prepared(
-        &mut self,
-        prepared: PreparedOwnerRevisionCommit,
-    ) -> ObservedOwnerRevisions {
+    pub(super) fn apply_prepared(&mut self, prepared: PreparedOwnerRevisionCommit) -> ObservedOwnerRevisions {
         self.owners.insert(prepared.owner, prepared.state);
         prepared.result
     }

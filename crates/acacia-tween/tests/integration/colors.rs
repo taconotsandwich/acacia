@@ -19,10 +19,7 @@ fn color_output_retains_the_delivered_value_for_the_next_activation() {
     let mut world = World::new();
     let value = Arc::new(Mutex::new(TweenColor::CLEAR));
     let delivered = value.clone();
-    let target = TweenTarget::output(TweenColor::CLEAR, move |_, color| {
-        *delivered.lock().unwrap() = color
-    })
-    .unwrap();
+    let target = TweenTarget::output(TweenColor::CLEAR, move |_, color| *delivered.lock().unwrap() = color).unwrap();
     let handle = TweenClip::to(
         target.clone(),
         TweenColor::WHITE,
@@ -54,14 +51,7 @@ fn bounded_color_fields_saturate_and_preview_restores() {
     world.register_component::<Tint>("Tint");
     let entity = world.spawn();
     world.add_component(entity, Tint(TweenColor::WHITE));
-    let field = TweenBinding::register_native::<Tint>(
-        &mut world,
-        "color",
-        0,
-        |v| v.0,
-        |v, color| v.0 = color,
-    )
-    .unwrap();
+    let field = TweenBinding::register_native::<Tint>(&mut world, "color", 0, |v| v.0, |v, color| v.0 = color).unwrap();
     let target = TweenTarget::component(entity, field).unwrap();
     let clip = TweenClip::to(
         target,
@@ -81,10 +71,7 @@ fn bounded_color_fields_saturate_and_preview_restores() {
             TweenColor::CLEAR
         );
     }
-    assert_eq!(
-        world.get_component::<Tint>(entity).unwrap().0,
-        TweenColor::WHITE
-    );
+    assert_eq!(world.get_component::<Tint>(entity).unwrap().0, TweenColor::WHITE);
 }
 
 #[test]
@@ -93,10 +80,7 @@ fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
         let mut world = World::new();
         let value = Arc::new(Mutex::new(TweenColor::CLEAR));
         let observed = value.clone();
-        let target = TweenTarget::output(TweenColor::CLEAR, move |_, color| {
-            *observed.lock().unwrap() = color
-        })
-        .unwrap();
+        let target = TweenTarget::output(TweenColor::CLEAR, move |_, color| *observed.lock().unwrap() = color).unwrap();
         let handle = TweenClip::to(
             target,
             TweenColor::from_array([0.3; 4]).unwrap(),
@@ -131,9 +115,7 @@ fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
 fn color_wire_values_and_bindings_remain_distinct_from_unrestricted_vectors() {
     for bad in [f32::NAN, f32::INFINITY, -0.1, 1.1] {
         assert!(TweenColor::new(bad, 0., 0., 1.).is_err());
-        assert!(
-            TweenValue::from_components(TweenValueKind::Color as u8, [bad, 0., 0., 1.]).is_none()
-        );
+        assert!(TweenValue::from_components(TweenValueKind::Color as u8, [bad, 0., 0., 1.]).is_none());
     }
     let clip = TweenClip::to(
         TweenTarget::<TweenColor>::named("rgba").unwrap(),
@@ -157,10 +139,7 @@ fn color_wire_values_and_bindings_remain_distinct_from_unrestricted_vectors() {
     malformed["nodes"][0]["to"][0] = 2.into();
     assert!(TweenClip::deserialize(&serde_json::to_vec(&malformed).unwrap()).is_err());
     bindings
-        .bind_target(
-            "rgba",
-            TweenTarget::output(TweenColor::CLEAR, |_, _| {}).unwrap(),
-        )
+        .bind_target("rgba", TweenTarget::output(TweenColor::CLEAR, |_, _| {}).unwrap())
         .unwrap();
     decoded.play_with(&mut world, &bindings).unwrap();
     tick(&mut world, 1.);

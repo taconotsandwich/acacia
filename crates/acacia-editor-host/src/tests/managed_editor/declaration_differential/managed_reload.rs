@@ -5,8 +5,7 @@ use super::*;
 /// and an `[OnCodeDeinitializing]` hook that records each generation that
 /// stopped.
 fn plugin_source(marker: &Path, generation: &str, with_removed: bool) -> String {
-    let disabled =
-        serde_json::to_string(marker.with_extension("disabled").to_str().unwrap()).unwrap();
+    let disabled = serde_json::to_string(marker.with_extension("disabled").to_str().unwrap()).unwrap();
     let marker = serde_json::to_string(marker.to_str().unwrap()).unwrap();
     let removed = if with_removed {
         "EditorCommands.Register(new CommandDescriptor(\"fixture.reload.removed\", \"Remove Me\", \"Fixture\", \"\"), _ => { });"
@@ -44,9 +43,7 @@ public sealed class ReloadWindow : EditorWindow {{ }}
 /// a plugin that went away and new code never starts without its plugin.
 #[test]
 fn native_plugins_change_between_the_old_code_stopping_and_the_new_code_starting() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("order.txt");
@@ -94,17 +91,13 @@ fn native_plugins_change_between_the_old_code_stopping_and_the_new_code_starting
             "new initializing",
         ]
     );
-    producer
-        .startup_declarations(None, None, &[], &|_| Ok(()))
-        .unwrap();
+    producer.startup_declarations(None, None, &[], &|_| Ok(())).unwrap();
 }
 
 #[test]
 fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("invocation.txt");
@@ -114,24 +107,15 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     let first = producer
         .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
-    assert!(
-        first
-            .commands
-            .iter()
-            .any(|entry| entry.id == "fixture.reload.removed")
-    );
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::new(),
-    );
+    assert!(first.commands.iter().any(|entry| entry.id == "fixture.reload.removed"));
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             first,
             ExtensionProvider::CoreClr,
         ))
         .unwrap();
-    services
-        .execute_extension_command("fixture.reload.keep")
-        .unwrap();
+    services.execute_extension_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "Before rebuild");
 
     write(
@@ -142,12 +126,7 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     let next = producer
         .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
-    assert!(
-        !next
-            .commands
-            .iter()
-            .any(|entry| entry.id == "fixture.reload.removed")
-    );
+    assert!(!next.commands.iter().any(|entry| entry.id == "fixture.reload.removed"));
     assert_eq!(
         next.windows
             .iter()
@@ -162,9 +141,7 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
             ExtensionProvider::CoreClr,
         ))
         .unwrap();
-    services
-        .execute_extension_command("fixture.reload.keep")
-        .unwrap();
+    services.execute_extension_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
     // The candidate is checked against the Rust declarations before any of
@@ -194,45 +171,30 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     assert!(error.to_string().contains("managed editor"));
     assert!(error.to_string().contains("Rust editor"));
     std::fs::remove_file(&marker).unwrap();
-    services
-        .execute_extension_command("fixture.reload.keep")
-        .unwrap();
+    services.execute_extension_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "After rebuild");
 
     // A value the window registry refuses fails that registration inside the
     // hook. The reload itself goes ahead without the window.
     write(
         &fixture.path().join("FixturePlugin.cs"),
-        &plugin_source(&marker, "Invalid declaration", false)
-            .replace("DockArea.Right", "(DockArea)999"),
+        &plugin_source(&marker, "Invalid declaration", false).replace("DockArea.Right", "(DockArea)999"),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     let invalid = producer
         .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
-    assert!(
-        !invalid
-            .windows
-            .iter()
-            .any(|entry| entry.id == "fixture.reload.window")
-    );
+    assert!(!invalid.windows.iter().any(|entry| entry.id == "fixture.reload.window"));
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             invalid,
             ExtensionProvider::CoreClr,
         ))
         .unwrap();
-    services
-        .execute_extension_command("fixture.reload.keep")
-        .unwrap();
-    assert_eq!(
-        std::fs::read_to_string(&marker).unwrap(),
-        "Invalid declaration"
-    );
+    services.execute_extension_command("fixture.reload.keep").unwrap();
+    assert_eq!(std::fs::read_to_string(&marker).unwrap(), "Invalid declaration");
 
-    let without_plugin = producer
-        .startup_declarations(None, None, &[], &|_| Ok(()))
-        .unwrap();
+    let without_plugin = producer.startup_declarations(None, None, &[], &|_| Ok(())).unwrap();
     assert!(
         !without_plugin
             .commands
@@ -266,9 +228,7 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
 
 #[test]
 fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let helper = tempfile::tempdir().unwrap();
@@ -299,9 +259,7 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
         .replace(", \"Private dependency\"));", ", Helper.Value()));");
     write(&plugin, &source);
     dotnet_build(&project, fixture.path(), &[]);
-    let assembly = fixture
-        .path()
-        .join(format!("bin/Debug/net10.0/{FIXTURE_ASSEMBLY}.dll"));
+    let assembly = fixture.path().join(format!("bin/Debug/net10.0/{FIXTURE_ASSEMBLY}.dll"));
     let producer = CoreClrDeclarationProducer;
     producer
         .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
@@ -312,10 +270,7 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
         &helper_source,
         "public static class Helper { public static string Value() => \"rebuilt helper\"; }",
     );
-    write(
-        &plugin,
-        &plugin_source(&marker, "Rejected dependency", false),
-    );
+    write(&plugin, &plugin_source(&marker, "Rejected dependency", false));
     dotnet_build(&project, fixture.path(), &[]);
     assert!(
         producer
@@ -326,7 +281,5 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
     );
     execute_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "original helper");
-    producer
-        .startup_declarations(None, None, &[], &|_| Ok(()))
-        .unwrap();
+    producer.startup_declarations(None, None, &[], &|_| Ok(())).unwrap();
 }

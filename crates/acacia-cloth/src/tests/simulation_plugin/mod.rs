@@ -32,9 +32,7 @@ fn dropped_onto(app: &mut App, cloth: acacia_core::Entity, ticks: usize) -> f32 
     for _ in 0..ticks {
         app.update();
     }
-    app.world.get::<ClothData>(cloth).unwrap().particles[0]
-        .position
-        .y
+    app.world.get::<ClothData>(cloth).unwrap().particles[0].position.y
 }
 
 fn cloth_over(body: acacia_core::Entity) -> ClothData {
@@ -121,11 +119,7 @@ fn a_removed_reference_stops_holding_the_cloth_up() {
 
     assert_eq!(dropped_onto(&mut app, cloth, 120), 1.0);
 
-    app.world
-        .get_mut::<ClothData>(cloth)
-        .unwrap()
-        .sphere_colliders
-        .clear();
+    app.world.get_mut::<ClothData>(cloth).unwrap().sphere_colliders.clear();
 
     assert!(
         dropped_onto(&mut app, cloth, 120) < -1.0,
@@ -164,11 +158,7 @@ fn an_inactive_cloth_holds_still_until_it_is_enabled() {
     app.world.set_active(entity, false);
 
     app.update();
-    let height = |app: &App| {
-        app.world.get::<ClothData>(entity).unwrap().particles[0]
-            .position
-            .y
-    };
+    let height = |app: &App| app.world.get::<ClothData>(entity).unwrap().particles[0].position.y;
     assert_eq!(height(&app), 0.0);
 
     app.world.set_active(entity, true);

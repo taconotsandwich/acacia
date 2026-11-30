@@ -9,8 +9,7 @@ use acacia_audio_voice::voice::preset::EffectDefinitionInternal;
 
 pub(super) struct PreparedEventVoiceOptions {
     options: PlayOptions,
-    parameters:
-        acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_source_graph::PresetParameters>,
+    parameters: acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_source_graph::PresetParameters>,
     virtualization: acacia_audio_mixer::event::virtual_behavior::VirtualSettings,
     _storage: MemoryReservation,
 }
@@ -63,13 +62,11 @@ impl EventVoiceOptions {
         markers: bool,
         memory: &AudioMemory,
     ) -> Result<PreparedEventVoiceOptions, AudioError> {
-        let storage =
-            memory.reserve(AudioMemoryCategory::Dsp, storage_bytes(instance, markers)?)?;
-        let parameters = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            instance.effects.len(),
-            memory,
-            |slot| Ok(instance.effects[slot].schema.clone()),
-        )?;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, storage_bytes(instance, markers)?)?;
+        let parameters =
+            acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(instance.effects.len(), memory, |slot| {
+                Ok(instance.effects[slot].schema.clone())
+            })?;
         let mut effects = Vec::with_capacity(instance.effects.len());
         for (effect, definition) in instance.effects.iter().zip(&instance.definition.effects) {
             let mut parameters = Vec::with_capacity(effect.values.len());
@@ -107,8 +104,8 @@ impl EventVoiceOptions {
                     .map(|action| action.position_seconds),
             );
         }
-        let playback_rate = (self.playback_rate * layer.map_or(1.0, |layer| layer.playback_rate))
-            .clamp(1.0 / 16.0, 4.0);
+        let playback_rate =
+            (self.playback_rate * layer.map_or(1.0, |layer| layer.playback_rate)).clamp(1.0 / 16.0, 4.0);
         let time_stretch = self.time_stretch;
         let options = PlayOptions {
             listeners: instance.effective_listeners(),
@@ -134,8 +131,7 @@ impl EventVoiceOptions {
                 } else {
                     1.0
                 })
-            .min(clip.frames as f64 / f64::from(clip.sample_rate))
-                as f32,
+            .min(clip.frames as f64 / f64::from(clip.sample_rate)) as f32,
             priority: instance.definition.priority,
             fade_in: self.fade,
             loop_region: instance
@@ -167,20 +163,13 @@ impl EventVoiceOptions {
 }
 
 fn storage_bytes(instance: &EventInstance, markers: bool) -> Result<u64, AudioError> {
-    let mut bytes = instance.effects.len()
-        * size_of::<acacia_audio_voice::voice::preset::EffectPreset>()
-        + instance.sends.iter().flatten().count()
-            * size_of::<acacia_audio_voice::voice::routing::VoiceSend>()
+    let mut bytes = instance.effects.len() * size_of::<acacia_audio_voice::voice::preset::EffectPreset>()
+        + instance.sends.iter().flatten().count() * size_of::<acacia_audio_voice::voice::routing::VoiceSend>()
         + acacia_audio_voice::voice::modulation::MAX_MODULATORS
             * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>()
-        + instance
-            .definition
-            .spatializer
-            .as_ref()
-            .map_or(0, String::len);
+        + instance.definition.spatializer.as_ref().map_or(0, String::len);
     if markers {
-        bytes += (instance.definition.timeline.markers.len()
-            + instance.definition.timeline.actions.len())
+        bytes += (instance.definition.timeline.markers.len() + instance.definition.timeline.actions.len())
             * size_of::<f32>();
     }
     for (effect, definition) in instance.effects.iter().zip(&instance.definition.effects) {
@@ -188,8 +177,7 @@ fn storage_bytes(instance: &EventInstance, markers: bool) -> Result<u64, AudioEr
             .checked_add(definition.effect.owned_bytes())
             .and_then(|bytes| {
                 bytes.checked_add(
-                    effect.values.len()
-                        * size_of::<(usize, acacia_audio_effects::dsp::DspValue<'static>)>(),
+                    effect.values.len() * size_of::<(usize, acacia_audio_effects::dsp::DspValue<'static>)>(),
                 )
             })
             .ok_or_else(invalid_storage)?;

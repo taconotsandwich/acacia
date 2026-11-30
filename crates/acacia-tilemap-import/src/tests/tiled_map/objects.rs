@@ -114,10 +114,7 @@ fn custom_properties_round_trip_all_types() {
         ]
     }"##;
     let map = from_tmj_str(json).unwrap();
-    assert_eq!(
-        map.properties["my_string"],
-        PropertyValue::String("hello".to_string())
-    );
+    assert_eq!(map.properties["my_string"], PropertyValue::String("hello".to_string()));
     assert_eq!(map.properties["my_int"], PropertyValue::Int(42));
     let PropertyValue::Float(f) = map.properties["my_float"] else {
         panic!("expected float");
@@ -152,10 +149,7 @@ fn custom_properties_round_trip_all_types_tmx() {
 </properties>
 </map>"##;
     let map = from_tmx_str(xml).unwrap();
-    assert_eq!(
-        map.properties["my_string"],
-        PropertyValue::String("hello".to_string())
-    );
+    assert_eq!(map.properties["my_string"], PropertyValue::String("hello".to_string()));
     assert_eq!(map.properties["my_int"], PropertyValue::Int(42));
     let PropertyValue::Float(f) = map.properties["my_float"] else {
         panic!("expected float");

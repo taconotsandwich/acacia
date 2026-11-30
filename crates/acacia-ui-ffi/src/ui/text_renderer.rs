@@ -13,8 +13,7 @@ fn read_state(entity: Entity) -> Result<Option<acacia_ui_mount::TextRenderer>, S
             return Err(StatusCode::EntityDead);
         }
         if is_deferred()
-            && let Some(pending) =
-                overlay_get_value::<Option<acacia_ui_mount::TextRenderer>>(entity, OVERLAY)
+            && let Some(pending) = overlay_get_value::<Option<acacia_ui_mount::TextRenderer>>(entity, OVERLAY)
         {
             return Ok(pending);
         }
@@ -27,14 +26,11 @@ fn read_state(entity: Entity) -> Result<Option<acacia_ui_mount::TextRenderer>, S
 
 pub(crate) fn text_renderer_exists(world: &acacia_ecs::World, entity: Entity) -> bool {
     if is_deferred()
-        && let Some(pending) =
-            overlay_get_value::<Option<acacia_ui_mount::TextRenderer>>(entity, OVERLAY)
+        && let Some(pending) = overlay_get_value::<Option<acacia_ui_mount::TextRenderer>>(entity, OVERLAY)
     {
         return pending.is_some();
     }
-    world
-        .get_component::<acacia_ui_mount::TextRenderer>(entity)
-        .is_some()
+    world.get_component::<acacia_ui_mount::TextRenderer>(entity).is_some()
 }
 
 fn read_renderer(entity: Entity) -> Result<acacia_ui_mount::TextRenderer, StatusCode> {
@@ -106,10 +102,7 @@ impl FfiTextRenderer {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_ui_text_renderer_get(
-    entity: FfiEntity,
-    out_data: Out<'_, FfiTextRenderer>,
-) -> StatusCode {
+pub extern "C" fn acacia_ui_text_renderer_get(entity: FfiEntity, out_data: Out<'_, FfiTextRenderer>) -> StatusCode {
     if out_data.is_null() {
         return report("out_data", ArgError::Null { len: None });
     }
@@ -136,10 +129,7 @@ pub extern "C" fn acacia_ui_text_renderer_get(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_ui_text_renderer_set(
-    entity: FfiEntity,
-    data: In<'_, FfiTextRenderer>,
-) -> StatusCode {
+pub extern "C" fn acacia_ui_text_renderer_set(entity: FfiEntity, data: In<'_, FfiTextRenderer>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => *data,
         Err(err) => return report("data", err),

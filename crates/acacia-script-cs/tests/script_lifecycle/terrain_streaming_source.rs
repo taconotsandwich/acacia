@@ -18,11 +18,7 @@ const TOGGLED: i32 = 4;
 fn script_gets_and_toggles_its_nodes_terrain_streaming_source() {
     let (assembly_dll, _) = build_and_get_paths();
     let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
-    let probe = ProbeExports::resolve(
-        shared_host().runtime(),
-        &assembly_dll,
-        "TerrainStreamingSourceProbe",
-    );
+    let probe = ProbeExports::resolve(shared_host().runtime(), &assembly_dll, "TerrainStreamingSourceProbe");
     world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
     let node = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     world.add_component(node, TerrainStreamingSource {});

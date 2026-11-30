@@ -8,20 +8,13 @@ pub(crate) fn build_mesh(
     polygons: Vec<(Vec<Vec2>, u8)>,
     max_verts: u8,
 ) -> Result<NavMesh2D, BakeError2D> {
-    let mut vertices: Vec<Vec2> = polygons
-        .iter()
-        .flat_map(|(points, _)| points.iter().copied())
-        .collect();
+    let mut vertices: Vec<Vec2> = polygons.iter().flat_map(|(points, _)| points.iter().copied()).collect();
     vertices.sort_by(|a, b| a.x.total_cmp(&b.x).then_with(|| a.y.total_cmp(&b.y)));
     vertices.dedup();
     let mut linked = Vec::new();
     for (points, area) in polygons {
         let mut boundary = Vec::new();
-        for (&a, &b) in points
-            .iter()
-            .zip(points.iter().cycle().skip(1))
-            .take(points.len())
-        {
+        for (&a, &b) in points.iter().zip(points.iter().cycle().skip(1)).take(points.len()) {
             let edge = (b - a).as_dvec2();
             let mut on_edge = vec![(0.0, a)];
             for &point in &vertices {

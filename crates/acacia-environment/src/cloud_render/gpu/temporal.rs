@@ -15,11 +15,7 @@ pub(in crate::cloud_render) struct TemporalGpu {
 }
 
 impl TemporalGpu {
-    pub fn new(
-        gpu: &GpuDevice,
-        library: &ShaderLibrary,
-        inputs: &BindGroupLayout,
-    ) -> Result<Self, ShaderError> {
+    pub fn new(gpu: &GpuDevice, library: &ShaderLibrary, inputs: &BindGroupLayout) -> Result<Self, ShaderError> {
         let mut entries = vec![uniform(0), uniform(1)];
         for binding in 2..6 {
             entries.push(storage(

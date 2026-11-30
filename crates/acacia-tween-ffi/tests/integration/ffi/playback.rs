@@ -1,9 +1,9 @@
 use super::*;
 use acacia_scripting_core::abi::Out;
 use acacia_tween_ffi::{
-    TweenSnapshotFfi, acacia_tween_clip_play, acacia_tween_lease_control,
-    acacia_tween_lease_release, acacia_tween_lease_snapshot, acacia_tween_playback_control,
-    acacia_tween_playback_observe, acacia_tween_playback_snapshot,
+    TweenSnapshotFfi, acacia_tween_clip_play, acacia_tween_lease_control, acacia_tween_lease_release,
+    acacia_tween_lease_snapshot, acacia_tween_playback_control, acacia_tween_playback_observe,
+    acacia_tween_playback_snapshot,
 };
 use core::{mem::MaybeUninit, ptr};
 
@@ -27,13 +27,7 @@ fn lease_retains_terminal_state_after_its_world_is_destroyed() {
                 StatusCode::Ok
             );
             assert_eq!(
-                acacia_tween_playback_observe(
-                    id.session,
-                    id.index,
-                    id.generation,
-                    1,
-                    Out::from(&mut lease)
-                ),
+                acacia_tween_playback_observe(id.session, id.index, id.generation, 1, Out::from(&mut lease)),
                 StatusCode::Ok
             );
         }
@@ -52,10 +46,7 @@ fn lease_retains_terminal_state_after_its_world_is_destroyed() {
     );
     // SAFETY: successful snapshot call initialized every field.
     let snapshot = unsafe { snapshot.assume_init() };
-    assert_eq!(
-        snapshot.outcome,
-        acacia_tween::TweenOutcome::SessionReset as u8
-    );
+    assert_eq!(snapshot.outcome, acacia_tween::TweenOutcome::SessionReset as u8);
     // SAFETY: transfers the one owned reference exactly once, without an active world.
     assert_eq!(unsafe { acacia_tween_lease_release(lease) }, StatusCode::Ok);
 }
@@ -84,9 +75,7 @@ fn malformed_wire_and_null_lease_operations_are_rejected_without_ownership_trans
             let mut id = TweenIdFfi::default();
             assert_eq!(
                 // SAFETY: complete input and output buffers live through the call.
-                unsafe {
-                    acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id))
-                },
+                unsafe { acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id)) },
                 StatusCode::InvalidArgument
             );
             assert_eq!(id, TweenIdFfi::default());
@@ -97,10 +86,7 @@ fn malformed_wire_and_null_lease_operations_are_rejected_without_ownership_trans
                 acacia_tween_lease_snapshot(ptr::null(), Out::null()),
                 StatusCode::InvalidArgument
             );
-            assert_eq!(
-                acacia_tween_lease_control(ptr::null(), 7),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_tween_lease_control(ptr::null(), 7), StatusCode::InvalidArgument);
             assert_eq!(acacia_tween_lease_release(ptr::null_mut()), StatusCode::Ok);
         }
     })
@@ -113,9 +99,7 @@ fn malformed_channel_masks_and_value_types_are_rejected_before_playback() {
     let entity = world.spawn();
     world.add_component(entity, LocalTransform3D::identity());
     enter_world(&mut world, |_scope| {
-        for (mask, source_kind, value_kind) in
-            [(0, 2, 0), (8, 2, 0), (5, 2, 0), (1, 0, 0), (1, 2, 2)]
-        {
+        for (mask, source_kind, value_kind) in [(0, 2, 0), (8, 2, 0), (5, 2, 0), (1, 0, 0), (1, 2, 2)] {
             let mut wire = delay();
             let node = &mut wire["nodes"][0];
             node["kind"] = 0.into();
@@ -129,9 +113,7 @@ fn malformed_channel_masks_and_value_types_are_rejected_before_playback() {
             let mut id = TweenIdFfi::default();
             assert_eq!(
                 // SAFETY: the complete input/output buffers live through this call.
-                unsafe {
-                    acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id))
-                },
+                unsafe { acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id)) },
                 StatusCode::InvalidArgument
             );
             assert_eq!(id, TweenIdFfi::default());
@@ -186,13 +168,7 @@ fn unobserved_playback_is_addressed_by_identity_and_delivers_no_managed_record()
         );
         let mut lease = ptr::null_mut();
         assert_eq!(
-            acacia_tween_playback_observe(
-                id.session,
-                id.index,
-                id.generation,
-                1,
-                Out::from(&mut lease),
-            ),
+            acacia_tween_playback_observe(id.session, id.index, id.generation, 1, Out::from(&mut lease),),
             StatusCode::Ok
         );
         assert!(lease.is_null());
@@ -219,13 +195,7 @@ fn identity_entry_points_reject_bad_arguments_and_invalid_identities() {
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_tween_playback_observe(
-                id.session,
-                id.index,
-                id.generation,
-                0,
-                Out::from(&mut lease)
-            ),
+            acacia_tween_playback_observe(id.session, id.index, id.generation, 0, Out::from(&mut lease)),
             StatusCode::InvalidArgument
         );
         assert_eq!(
@@ -240,10 +210,7 @@ fn identity_entry_points_reject_bad_arguments_and_invalid_identities() {
             acacia_tween_playback_control(id.session, id.index, id.generation, 7, 0.),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_tween_playback_control(0, 0, 0, 2, 0.),
-            StatusCode::InvalidHandle
-        );
+        assert_eq!(acacia_tween_playback_control(0, 0, 0, 2, 0.), StatusCode::InvalidHandle);
 
         (id, lease, output, found)
     })
@@ -269,13 +236,7 @@ fn a_playback_accepts_one_managed_observer() {
         let lease = Lease::observe(id, 41);
         let mut second = ptr::null_mut();
         assert_eq!(
-            acacia_tween_playback_observe(
-                id.session,
-                id.index,
-                id.generation,
-                42,
-                Out::from(&mut second),
-            ),
+            acacia_tween_playback_observe(id.session, id.index, id.generation, 42, Out::from(&mut second),),
             StatusCode::InvalidArgument
         );
         assert!(second.is_null());
@@ -285,10 +246,7 @@ fn a_playback_accepts_one_managed_observer() {
         assert_eq!(records[0].callback_id, 41);
         // SAFETY: lease retains ownership; only world-free operations are accepted.
         unsafe {
-            assert_eq!(
-                acacia_tween_lease_control(lease.0, 2),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_tween_lease_control(lease.0, 2), StatusCode::InvalidArgument);
         }
     })
     .unwrap();
@@ -321,12 +279,7 @@ fn snapshot_copy_supports_chunks_and_checks_pointer_contracts() {
             );
             for (offset, lease) in [(0, &first), (1, &second)] {
                 assert_eq!(
-                    acacia_tween_copy_snapshots(
-                        offset,
-                        output.as_mut_ptr(),
-                        1,
-                        Out::from(&mut count)
-                    ),
+                    acacia_tween_copy_snapshots(offset, output.as_mut_ptr(), 1, Out::from(&mut count)),
                     StatusCode::Ok
                 );
                 assert_eq!(count, 1);
@@ -337,12 +290,7 @@ fn snapshot_copy_supports_chunks_and_checks_pointer_contracts() {
                 );
             }
             assert_eq!(
-                acacia_tween_copy_snapshots(
-                    u32::MAX,
-                    output.as_mut_ptr(),
-                    1,
-                    Out::from(&mut count)
-                ),
+                acacia_tween_copy_snapshots(u32::MAX, output.as_mut_ptr(), 1, Out::from(&mut count)),
                 StatusCode::Ok
             );
             assert_eq!(count, 0);

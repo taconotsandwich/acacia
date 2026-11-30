@@ -1,6 +1,6 @@
 use crate::{
-    EvidenceDefinitionId, EvidenceDefinitionIdError, MutationId, NegativeControlId, OracleClass,
-    OracleId, RequirementId, RequirementIdError,
+    EvidenceDefinitionId, EvidenceDefinitionIdError, MutationId, NegativeControlId, OracleClass, OracleId,
+    RequirementId, RequirementIdError,
 };
 
 #[test]
@@ -44,9 +44,7 @@ fn oracle_control_and_mutation_ids_reject_ambiguous_forms() {
         "physics.reference-model"
     );
     assert_eq!(
-        NegativeControlId::parse("gravity.wrong-sign")
-            .unwrap()
-            .as_str(),
+        NegativeControlId::parse("gravity.wrong-sign").unwrap().as_str(),
         "gravity.wrong-sign"
     );
     assert_eq!(
@@ -91,10 +89,7 @@ fn oracle_classes_use_a_stable_machine_format() {
         assert_eq!(class.as_str().parse::<OracleClass>().unwrap(), class);
     }
     assert_eq!(
-        "self-confirming"
-            .parse::<OracleClass>()
-            .unwrap_err()
-            .to_string(),
+        "self-confirming".parse::<OracleClass>().unwrap_err().to_string(),
         "unknown oracle class `self-confirming`"
     );
 }

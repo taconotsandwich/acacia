@@ -102,10 +102,7 @@ impl DescriptorFieldGroup for EnvironmentEffects {
 
     fn encode_group(value: &Self, field: &str, table: &mut Table) {
         for (name, effect) in Self::FIELDS {
-            table.insert(
-                format!("{field}{name}"),
-                value.contains(effect).encode_field(),
-            );
+            table.insert(format!("{field}{name}"), value.contains(effect).encode_field());
         }
     }
 

@@ -127,9 +127,9 @@ pub use component::{acacia_rigidbody2d_get, acacia_rigidbody2d_set};
 
 mod forces;
 pub use forces::{
-    acacia_rigidbody2d_apply_force, acacia_rigidbody2d_apply_force_at_point,
-    acacia_rigidbody2d_apply_impulse, acacia_rigidbody2d_apply_impulse_at_point,
-    acacia_rigidbody2d_apply_torque, acacia_rigidbody2d_apply_torque_impulse,
+    acacia_rigidbody2d_apply_force, acacia_rigidbody2d_apply_force_at_point, acacia_rigidbody2d_apply_impulse,
+    acacia_rigidbody2d_apply_impulse_at_point, acacia_rigidbody2d_apply_torque,
+    acacia_rigidbody2d_apply_torque_impulse,
 };
 
 mod velocity;

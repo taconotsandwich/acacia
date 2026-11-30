@@ -32,11 +32,7 @@ pub(super) fn terminal_disconnect(
     record_terminal_error(&mut resources.status, peer, &message);
 }
 
-pub(super) fn terminal_disconnect_without_world(
-    resources: &mut RuntimeResources,
-    peer: ConnectionId,
-    message: String,
-) {
+pub(super) fn terminal_disconnect_without_world(resources: &mut RuntimeResources, peer: ConnectionId, message: String) {
     let disconnect_error = resources
         .bridge
         .request_disconnect(peer)
@@ -88,17 +84,8 @@ pub(super) fn refresh_status(resources: &mut RuntimeResources) {
     resources.status.role = bridge.role;
     resources.status.bridge_generation = bridge.generation;
     resources.status.connected_peers = resources.runtime.peers.len();
-    resources.status.ready_peers = resources
-        .runtime
-        .initial_state
-        .hydrated
-        .iter()
-        .copied()
-        .collect();
-    resources
-        .status
-        .ready_peers
-        .sort_unstable_by_key(|peer| peer.0);
+    resources.status.ready_peers = resources.runtime.initial_state.hydrated.iter().copied().collect();
+    resources.status.ready_peers.sort_unstable_by_key(|peer| peer.0);
     resources.status.catalog_revision = resources
         .runtime
         .catalog

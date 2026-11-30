@@ -38,9 +38,7 @@ impl SnapshotStore {
         }
         let resolved = self.store.canonicalize(existing).map_err(infrastructure)?;
         if !resolved.starts_with(&self.project) || self.store.is_symlink(path) {
-            return Err(infrastructure(
-                "snapshot baseline must remain inside the project",
-            ));
+            return Err(infrastructure("snapshot baseline must remain inside the project"));
         }
         Ok(())
     }
@@ -51,9 +49,7 @@ impl SnapshotStore {
         update: bool,
         store: Arc<dyn EvidenceStore>,
     ) -> Result<Self, String> {
-        let project = store
-            .canonicalize(project)
-            .map_err(|error| error.to_string())?;
+        let project = store.canonicalize(project).map_err(|error| error.to_string())?;
         let key = Sha256::digest(id.as_bytes())
             .iter()
             .map(|byte| format!("{byte:02x}"))
@@ -110,8 +106,7 @@ impl SnapshotStore {
             Err(error) => return Err(infrastructure(error)),
         };
         let expected: Value = serde_json::from_slice(&bytes).map_err(infrastructure)?;
-        let differences =
-            compare_snapshot(&expected, actual, tolerance).map_err(TestFailure::assertion)?;
+        let differences = compare_snapshot(&expected, actual, tolerance).map_err(TestFailure::assertion)?;
         if differences.is_empty() {
             return Ok(());
         }
@@ -137,10 +132,7 @@ fn write(store: &dyn EvidenceStore, path: &Path, value: &Value) -> Result<(), Te
         .create_dir_all(path.parent().expect("snapshot has a parent"))
         .map_err(infrastructure)?;
     store
-        .write(
-            path,
-            &serde_json::to_vec_pretty(value).map_err(infrastructure)?,
-        )
+        .write(path, &serde_json::to_vec_pretty(value).map_err(infrastructure)?)
         .map_err(infrastructure)
 }
 

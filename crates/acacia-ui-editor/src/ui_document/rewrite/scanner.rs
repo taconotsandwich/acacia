@@ -2,10 +2,7 @@ use quick_xml::XmlVersion;
 
 use super::*;
 
-pub(super) fn scan_elements(
-    original: &str,
-    is_void: VoidTags,
-) -> Result<Vec<Element>, RewriteError> {
+pub(super) fn scan_elements(original: &str, is_void: VoidTags) -> Result<Vec<Element>, RewriteError> {
     let bytes = original.as_bytes();
     let mut reader = Reader::from_str(original);
     let config = reader.config_mut();
@@ -21,9 +18,7 @@ pub(super) fn scan_elements(
 
     loop {
         let before = reader.buffer_position() as usize;
-        let event = reader
-            .read_event()
-            .map_err(|err| RewriteError::Scan(err.to_string()))?;
+        let event = reader.read_event().map_err(|err| RewriteError::Scan(err.to_string()))?;
         let after = reader.buffer_position() as usize;
         match event {
             Event::Start(start) => {
@@ -53,10 +48,7 @@ pub(super) fn scan_elements(
                     .pop()
                     .ok_or_else(|| RewriteError::Scan(format!("unexpected </{name}>")))?;
                 if !element.tag.eq_ignore_ascii_case(&name) {
-                    return Err(RewriteError::Scan(format!(
-                        "</{name}> closes <{}>",
-                        element.tag
-                    )));
+                    return Err(RewriteError::Scan(format!("</{name}> closes <{}>", element.tag)));
                 }
                 element.full_span.end = after;
                 element.inner_span = element.open_span.end..before;
@@ -91,9 +83,7 @@ pub(super) fn located(
     })
 }
 
-pub(super) fn element_attributes(
-    start: &BytesStart<'_>,
-) -> Result<Vec<(String, String)>, RewriteError> {
+pub(super) fn element_attributes(start: &BytesStart<'_>) -> Result<Vec<(String, String)>, RewriteError> {
     let mut attributes = Vec::new();
     for attr in start.html_attributes() {
         let attr = attr.map_err(|err| RewriteError::Scan(err.to_string()))?;
@@ -106,11 +96,7 @@ pub(super) fn element_attributes(
     Ok(attributes)
 }
 
-pub(super) fn verify_open_span(
-    bytes: &[u8],
-    start: usize,
-    end: usize,
-) -> Result<Range<usize>, RewriteError> {
+pub(super) fn verify_open_span(bytes: &[u8], start: usize, end: usize) -> Result<Range<usize>, RewriteError> {
     if start >= end || bytes.get(start) != Some(&b'<') || bytes.get(end - 1) != Some(&b'>') {
         return Err(RewriteError::Scan(
             "element tag did not land on byte boundaries".to_string(),

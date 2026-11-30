@@ -40,14 +40,8 @@ impl ReferenceTarget for PropertyReference {
 }
 
 impl Graph {
-    pub(super) fn shown_property(
-        &self,
-        event: &UiActionEvent,
-    ) -> Option<(&GraphPropertyProjection, Target)> {
-        let (owner, property) = event
-            .item_text_key()?
-            .strip_prefix("property:")?
-            .split_once(':')?;
+    pub(super) fn shown_property(&self, event: &UiActionEvent) -> Option<(&GraphPropertyProjection, Target)> {
+        let (owner, property) = event.item_text_key()?.strip_prefix("property:")?.split_once(':')?;
         let panel = self.panel.as_ref()?;
         let row = panel
             .projection
@@ -65,10 +59,7 @@ impl Graph {
     }
 
     /// The reference field a press on an asset row asks to open, and its anchor.
-    pub(crate) fn reference_field(
-        &self,
-        event: &UiActionEvent,
-    ) -> Option<(ReferenceField, UiElementId)> {
+    pub(crate) fn reference_field(&self, event: &UiActionEvent) -> Option<(ReferenceField, UiElementId)> {
         if event.authored_id() != "graph-property-asset"
             || !matches!(event.payload(), Some(UiActionPayloadData::Command(_)))
         {
@@ -84,11 +75,7 @@ impl Graph {
         Some((field, event.source()))
     }
 
-    pub(super) fn handle_list(
-        &self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle_list(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let button = event.authored_id().strip_prefix("graph-list-")?;
         if !matches!(event.payload(), Some(UiActionPayloadData::Command(_))) {
             return None;
@@ -104,14 +91,8 @@ impl Graph {
     }
 
     /// A press on an asset row's open button: the asset it references, shown in Assets.
-    pub(super) fn handle_open(
-        &self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
-        if event.authored_id() != "graph-property-open"
-            || event.what() != (UiEventId::Command, UiEventPhase::End)
-        {
+    pub(super) fn handle_open(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+        if event.authored_id() != "graph-property-open" || event.what() != (UiEventId::Command, UiEventPhase::End) {
             return None;
         }
         let asset = self.shown_property(event)?.0.value.clone();

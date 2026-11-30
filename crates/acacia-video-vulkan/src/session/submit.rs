@@ -19,19 +19,12 @@ enum Queue {
 
 impl Session {
     /// Submits the recorded command buffers and waits for the session's fence.
-    pub(super) fn submit_and_wait(
-        &mut self,
-        interrupt: &Arc<InterruptFlag>,
-    ) -> Result<(), SessionError> {
+    pub(super) fn submit_and_wait(&mut self, interrupt: &Arc<InterruptFlag>) -> Result<(), SessionError> {
         let decode = [self.command_buffer];
-        let handoff = self.handoff.as_ref().map(|handoff| {
-            (
-                handoff.copy,
-                handoff.give_back,
-                handoff.released,
-                handoff.returned,
-            )
-        });
+        let handoff = self
+            .handoff
+            .as_ref()
+            .map(|handoff| (handoff.copy, handoff.give_back, handoff.released, handoff.returned));
         let Some((copy, give_back, released, returned)) = handoff else {
             self.submit(
                 Queue::Video,
@@ -78,12 +71,7 @@ impl Session {
         self.wait_for_fence(interrupt)
     }
 
-    fn submit(
-        &self,
-        queue: Queue,
-        submit: vk::SubmitInfo<'_>,
-        fence: vk::Fence,
-    ) -> Result<(), SessionError> {
+    fn submit(&self, queue: Queue, submit: vk::SubmitInfo<'_>, fence: vk::Fence) -> Result<(), SessionError> {
         let device = self.interop.device();
         // SAFETY: queue access is externally serialized by interop; every
         // command buffer is executable, every waited semaphore was signaled by
@@ -115,11 +103,9 @@ impl Session {
             // SAFETY: the fence belongs to this device; the timeout is short
             // and finite so a driver that never signals cannot block forever.
             match unsafe {
-                self.interop.device().wait_for_fences(
-                    &[self.fence],
-                    true,
-                    FENCE_POLL.as_nanos() as u64,
-                )
+                self.interop
+                    .device()
+                    .wait_for_fences(&[self.fence], true, FENCE_POLL.as_nanos() as u64)
             } {
                 Ok(()) => {
                     self.in_flight = false;

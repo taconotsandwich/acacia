@@ -34,11 +34,7 @@ fn sorted_emitters_draw_back_to_front_after_the_unsorted_ones() {
     let near = EmitterKey::new(Entity::new(1, 0), ParticleDimension::D3);
     let far = EmitterKey::new(Entity::new(2, 0), ParticleDimension::D3);
     let unsorted = EmitterKey::new(Entity::new(3, 0), ParticleDimension::D3);
-    let mut entries = vec![
-        (near, rank(Some(1.0))),
-        (unsorted, rank(None)),
-        (far, rank(Some(25.0))),
-    ];
+    let mut entries = vec![(near, rank(Some(1.0))), (unsorted, rank(None)), (far, rank(Some(25.0)))];
     order(&mut entries);
     assert_eq!(keys(&entries), vec![unsorted, far, near]);
 }
@@ -85,11 +81,7 @@ fn only_sorting_effects_carry_a_sort_depth() {
     let emitter = Vec3::new(0.0, 0.0, 3.0);
     let camera = Vec3::ZERO;
     assert_eq!(emitter_sort_depth(SortMode::None, emitter, camera), None);
-    for sort in [
-        SortMode::ByDistance,
-        SortMode::OldestFirst,
-        SortMode::YoungestFirst,
-    ] {
+    for sort in [SortMode::ByDistance, SortMode::OldestFirst, SortMode::YoungestFirst] {
         assert_eq!(emitter_sort_depth(sort, emitter, camera), Some(9.0));
     }
 }

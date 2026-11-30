@@ -3,8 +3,8 @@ use std::num::NonZeroU32;
 use std::ops::Range;
 
 use super::{
-    BindGroup, Buffer, Color, ComputePipeline, Extent3d, Origin3d, QuerySet, RenderPipeline,
-    Texture, TextureAspect, TextureView,
+    BindGroup, Buffer, Color, ComputePipeline, Extent3d, Origin3d, QuerySet, RenderPipeline, Texture, TextureAspect,
+    TextureView,
 };
 
 pub use acacia_rhi::{LoadOp, QueryType, StoreOp};
@@ -204,8 +204,7 @@ impl CommandResources {
     }
 
     pub(crate) fn references_texture(&self, texture: acacia_rhi::TextureHandle) -> bool {
-        self.handles
-            .contains(&acacia_rhi::ObjectHandle::Texture(texture))
+        self.handles.contains(&acacia_rhi::ObjectHandle::Texture(texture))
     }
 }
 
@@ -238,10 +237,7 @@ impl CommandEncoder {
         }
     }
 
-    pub fn begin_render_pass<'a>(
-        &'a mut self,
-        descriptor: &RenderPassDescriptor<'_>,
-    ) -> RenderPass<'a> {
+    pub fn begin_render_pass<'a>(&'a mut self, descriptor: &RenderPassDescriptor<'_>) -> RenderPass<'a> {
         for attachment in descriptor.color_attachments.iter().flatten() {
             self.resources.retain_texture_view(attachment.view);
             if let Some(resolve_target) = attachment.resolve_target {
@@ -277,19 +273,20 @@ impl CommandEncoder {
                 })
             })
             .collect();
-        let depth_stencil_attachment = descriptor.depth_stencil_attachment.map(|attachment| {
-            acacia_rhi::DepthStencilAttachment {
-                view: attachment.view.raw(),
-                depth_ops: attachment.depth_ops.map(|ops| acacia_rhi::AttachmentOps {
-                    load: ops.load,
-                    store: ops.store,
-                }),
-                stencil_ops: attachment.stencil_ops.map(|ops| acacia_rhi::AttachmentOps {
-                    load: ops.load,
-                    store: ops.store,
-                }),
-            }
-        });
+        let depth_stencil_attachment =
+            descriptor
+                .depth_stencil_attachment
+                .map(|attachment| acacia_rhi::DepthStencilAttachment {
+                    view: attachment.view.raw(),
+                    depth_ops: attachment.depth_ops.map(|ops| acacia_rhi::AttachmentOps {
+                        load: ops.load,
+                        store: ops.store,
+                    }),
+                    stencil_ops: attachment.stencil_ops.map(|ops| acacia_rhi::AttachmentOps {
+                        load: ops.load,
+                        store: ops.store,
+                    }),
+                });
         RenderPass {
             encoder: self,
             packet: Some(acacia_rhi::RenderPassPacket {
@@ -297,12 +294,10 @@ impl CommandEncoder {
                     label: descriptor.label.map(str::to_string),
                     color_attachments,
                     depth_stencil_attachment,
-                    timestamp_writes: descriptor.timestamp_writes.map(|writes| {
-                        acacia_rhi::TimestampWrites {
-                            query_set: writes.query_set.raw(),
-                            beginning_of_pass: writes.beginning_of_pass_write_index,
-                            end_of_pass: writes.end_of_pass_write_index,
-                        }
+                    timestamp_writes: descriptor.timestamp_writes.map(|writes| acacia_rhi::TimestampWrites {
+                        query_set: writes.query_set.raw(),
+                        beginning_of_pass: writes.beginning_of_pass_write_index,
+                        end_of_pass: writes.end_of_pass_write_index,
                     }),
                     occlusion_query_set: descriptor.occlusion_query_set.map(QuerySet::raw),
                     multiview_mask: descriptor.multiview_mask.map(NonZeroU32::get),
@@ -312,10 +307,7 @@ impl CommandEncoder {
         }
     }
 
-    pub fn begin_compute_pass<'a>(
-        &'a mut self,
-        descriptor: &ComputePassDescriptor<'_>,
-    ) -> ComputePass<'a> {
+    pub fn begin_compute_pass<'a>(&'a mut self, descriptor: &ComputePassDescriptor<'_>) -> ComputePass<'a> {
         if let Some(writes) = descriptor.timestamp_writes {
             self.resources.retain_query_set(writes.query_set);
         }
@@ -323,12 +315,10 @@ impl CommandEncoder {
             encoder: self,
             packet: Some(acacia_rhi::ComputePassPacket {
                 label: descriptor.label.map(str::to_string),
-                timestamp_writes: descriptor.timestamp_writes.map(|writes| {
-                    acacia_rhi::TimestampWrites {
-                        query_set: writes.query_set.raw(),
-                        beginning_of_pass: writes.beginning_of_pass_write_index,
-                        end_of_pass: writes.end_of_pass_write_index,
-                    }
+                timestamp_writes: descriptor.timestamp_writes.map(|writes| acacia_rhi::TimestampWrites {
+                    query_set: writes.query_set.raw(),
+                    beginning_of_pass: writes.beginning_of_pass_write_index,
+                    end_of_pass: writes.end_of_pass_write_index,
                 }),
                 commands: Vec::new(),
             }),
@@ -477,12 +467,10 @@ impl CommandEncoder {
             _ => self
                 .packet
                 .operations
-                .push(acacia_rhi::FrameOperation::Transfer(
-                    acacia_rhi::TransferPacket {
-                        label: None,
-                        commands: vec![command],
-                    },
-                )),
+                .push(acacia_rhi::FrameOperation::Transfer(acacia_rhi::TransferPacket {
+                    label: None,
+                    commands: vec![command],
+                })),
         }
     }
 }

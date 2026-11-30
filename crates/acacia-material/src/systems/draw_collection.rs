@@ -6,16 +6,14 @@ use super::*;
 pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
     let exclusive = ExclusiveCamera3D::of(world);
     let mut chosen: Option<(i32, Entity)> = None;
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
-        |(entity, camera, _)| {
-            // The last of the cameras that share the highest priority wins.
-            if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-                && chosen.is_none_or(|(priority, _)| camera.priority >= priority)
-            {
-                chosen = Some((camera.priority, entity));
-            }
-        },
-    );
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(|(entity, camera, _)| {
+        // The last of the cameras that share the highest priority wins.
+        if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+            && chosen.is_none_or(|(priority, _)| camera.priority >= priority)
+        {
+            chosen = Some((camera.priority, entity));
+        }
+    });
     let Some((_, entity)) = chosen else {
         return;
     };
@@ -72,10 +70,7 @@ pub fn collect_draw_lists(
         Query<'_, (Entity, Option<&RenderLayers>), Active>,
         Option<Res<'_, ExclusiveCamera3D>>,
     ),
-    draw_resources: (
-        ResMut<DrawLists>,
-        ResMut<crate::shadow_feature::ShadowCasters>,
-    ),
+    draw_resources: (ResMut<DrawLists>, ResMut<crate::shadow_feature::ShadowCasters>),
     gpu_resources: CollectDrawGpuResources<'_>,
     scene_resources: CollectDrawSceneResources<'_>,
 ) {
@@ -157,9 +152,7 @@ pub fn collect_draw_lists(
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
 
-    for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade, lod_index) in
-        renderables.iter()
-    {
+    for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade, lod_index) in renderables.iter() {
         if skinned_renderer.is_some() {
             continue;
         }
@@ -197,20 +190,12 @@ pub fn collect_draw_lists(
             continue;
         };
         let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds, transform);
-        let Some(gpu_mesh) = resolve_lod_gpu_mesh(
-            mesh_filter,
-            lod_level,
-            &mut mesh_gpu_store,
-            &gpu,
-            &mut buffers,
-        ) else {
+        let Some(gpu_mesh) = resolve_lod_gpu_mesh(mesh_filter, lod_level, &mut mesh_gpu_store, &gpu, &mut buffers)
+        else {
             continue;
         };
-        let model_matrix = Mat4::from_scale_rotation_translation(
-            transform.scale,
-            transform.rotation,
-            transform.position,
-        );
+        let model_matrix =
+            Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
         let model_bind_group = model_bind_groups.get_or_update(
             entity,
             ModelBindGroupUpdateResources {
@@ -224,19 +209,12 @@ pub fn collect_draw_lists(
             &model_matrix,
         );
         let moving = model_bind_groups.is_moving(entity);
-        let vertex_buffer_override = vertex_overrides
-            .as_ref()
-            .and_then(|overrides| overrides.get(entity));
+        let vertex_buffer_override = vertex_overrides.as_ref().and_then(|overrides| overrides.get(entity));
         live_entities.insert(entity);
         live_materials.insert(renderer.material);
 
         let sort_key = if is_transparent {
-            SortKey::encode_transparent(
-                renderer.sort_layer,
-                renderer.sort_order,
-                0.0,
-                entity.index(),
-            )
+            SortKey::encode_transparent(renderer.sort_layer, renderer.sort_order, 0.0, entity.index())
         } else {
             SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
         };
@@ -297,9 +275,7 @@ pub fn collect_draw_lists(
     }
     if let Some(mut skinned_gpu_store) = skinned_gpu_store {
         skinned_gpu_store.begin_frame();
-        for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in
-            skinned_renderables.iter()
-        {
+        for (entity, transform, mesh_filter, renderer, skinned_renderer, crossfade) in skinned_renderables.iter() {
             if !visibility.test(entity.index()) && !renderer.casts_shadows {
                 continue;
             }
@@ -357,11 +333,8 @@ pub fn collect_draw_lists(
                 prepared
             };
             live_skinned_entities.insert(entity);
-            let model_matrix = Mat4::from_scale_rotation_translation(
-                transform.scale,
-                transform.rotation,
-                transform.position,
-            );
+            let model_matrix =
+                Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
             let model_bind_group = model_bind_groups.get_or_update(
                 entity,
                 ModelBindGroupUpdateResources {
@@ -380,12 +353,7 @@ pub fn collect_draw_lists(
             live_materials.insert(renderer.material);
 
             let sort_key = if is_transparent {
-                SortKey::encode_transparent(
-                    renderer.sort_layer,
-                    renderer.sort_order,
-                    0.0,
-                    entity.index(),
-                )
+                SortKey::encode_transparent(renderer.sort_layer, renderer.sort_order, 0.0, entity.index())
             } else {
                 SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
             };
@@ -451,21 +419,14 @@ pub fn collect_draw_lists(
             .iter()
             .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
             .max_by_key(|(_, camera, _)| camera.priority);
-        let frustum = camera
-            .as_ref()
-            .map(|(_, camera, transform)| camera.frustum(transform));
+        let frustum = camera.as_ref().map(|(_, camera, transform)| camera.frustum(transform));
         let shadow_owners = owners.iter().map(|(entity, _)| entity).collect();
         let owners = owners
             .iter()
             .filter_map(|(entity, layers)| {
                 camera
                     .as_ref()
-                    .is_none_or(|(_, camera, _)| {
-                        layers
-                            .copied()
-                            .unwrap_or_default()
-                            .intersects(camera.culling_mask)
-                    })
+                    .is_none_or(|(_, camera, _)| layers.copied().unwrap_or_default().intersects(camera.culling_mask))
                     .then_some(entity)
             })
             .collect();

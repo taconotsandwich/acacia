@@ -23,8 +23,8 @@ use crate::simulate::{StepContext, StepRunner};
 use crate::space::SimVec;
 
 use super::program::{
-    SPAWN_HAS_ANGULAR_VELOCITY, SPAWN_HAS_COLOR, SPAWN_HAS_LIFETIME, SPAWN_HAS_POSITION,
-    SPAWN_HAS_ROTATION, SPAWN_HAS_SIZE, SPAWN_HAS_VELOCITY, SPAWN_SHAPE_OFFSET, SpawnRecord,
+    SPAWN_HAS_ANGULAR_VELOCITY, SPAWN_HAS_COLOR, SPAWN_HAS_LIFETIME, SPAWN_HAS_POSITION, SPAWN_HAS_ROTATION,
+    SPAWN_HAS_SIZE, SPAWN_HAS_VELOCITY, SPAWN_SHAPE_OFFSET, SpawnRecord,
 };
 
 /// One recorded step.
@@ -211,11 +211,7 @@ impl GpuTracking {
 /// A lifetime as the spawn kernel stores it: non-finite becomes `0`, and it
 /// is never negative.
 fn device_lifetime(lifetime: f32) -> f32 {
-    if lifetime.is_finite() {
-        lifetime.max(0.0)
-    } else {
-        0.0
-    }
+    if lifetime.is_finite() { lifetime.max(0.0) } else { 0.0 }
 }
 
 /// Records steps for the GPU executor (either dimension; a 2D emitter's
@@ -226,12 +222,7 @@ pub(crate) struct GpuRunner<'a> {
     pub released: bool,
 }
 
-fn emit_record<V: ParticleVec>(
-    first: u32,
-    count: u32,
-    x: f32,
-    params: Option<&EmitParams<V>>,
-) -> SpawnRecord {
+fn emit_record<V: ParticleVec>(first: u32, count: u32, x: f32, params: Option<&EmitParams<V>>) -> SpawnRecord {
     let mut record = SpawnRecord {
         head: [first, count, 0, 0],
         values: [x, 0.0, 0.0, 0.0],
@@ -318,12 +309,7 @@ impl<V: SimVec, E: ParticleEvents> StepRunner<V, E> for GpuRunner<'_> {
         core.batches = batches;
         // The effect's own lifetime, as the kernel draws it with this step's
         // parameters, bounds every particle without a lifetime override.
-        let mut longest = device_lifetime(
-            effect
-                .initial
-                .lifetime
-                .max_abs_with(&effect.luts, &core.parameters),
-        );
+        let mut longest = device_lifetime(effect.initial.lifetime.max_abs_with(&effect.luts, &core.parameters));
         if !core.emit_requests.is_empty() {
             let x = core.playback.progress(effect);
             for request in core.emit_requests.drain(..).filter(|r| r.count > 0) {
@@ -343,9 +329,7 @@ impl<V: SimVec, E: ParticleEvents> StepRunner<V, E> for GpuRunner<'_> {
         }
         if spawn > 0 {
             core.gpu.lifetime_bound = core.gpu.lifetime_bound.max(longest);
-            core.gpu
-                .main_admissions
-                .admit(core.gpu.planned, spawn, longest);
+            core.gpu.main_admissions.admit(core.gpu.planned, spawn, longest);
         }
         // Children are only released at this emitter's own particles'
         // events, so its releases bound theirs too.

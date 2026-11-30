@@ -26,10 +26,7 @@ fn the_variants_field_reads_back_what_it_shows() {
         variant("fr", "project://assets/fr.wav"),
     ];
     let text = format_variants(&variants);
-    assert_eq!(
-        text,
-        "de=project://assets/de.wav, fr=project://assets/fr.wav"
-    );
+    assert_eq!(text, "de=project://assets/de.wav, fr=project://assets/fr.wav");
     assert_eq!(parse_variants(&text).unwrap(), variants);
     assert_eq!(
         parse_variants(" de = a , ,fr=b,").unwrap(),
@@ -90,19 +87,15 @@ fn the_report_says_when_nothing_is_missing() {
         missing_language_lines(&[("line.acaciadata".to_owned(), document(&[]))]),
         ["No document names a language yet."]
     );
-    assert_eq!(
-        missing_language_lines(&[]),
-        ["No document names a language yet."]
-    );
+    assert_eq!(missing_language_lines(&[]), ["No document names a language yet."]);
 }
 
 #[test]
 fn a_language_document_keeps_its_source_panel() {
     crate::initialize_editor_registry();
-    let titles: Vec<_> =
-        acacia_audio_session_editor::document::panels_for(super::LANGUAGE_DATA_TYPE)
-            .iter()
-            .map(|panel| panel.title)
-            .collect();
+    let titles: Vec<_> = acacia_audio_session_editor::document::panels_for(super::LANGUAGE_DATA_TYPE)
+        .iter()
+        .map(|panel| panel.title)
+        .collect();
     assert!(titles.contains(&"Source"), "{titles:?}");
 }

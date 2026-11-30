@@ -29,13 +29,9 @@ impl CurrentRenderZones {
     pub fn evaluate<T: acacia_zone::ZoneOverride>(&self, world: &World, base: T) -> T {
         match self.point {
             #[cfg(feature = "dimension-2d")]
-            ZonePoint::Point2D(point) => {
-                acacia_zone::Zones::evaluate_2d(world, point, self.layers, base)
-            }
+            ZonePoint::Point2D(point) => acacia_zone::Zones::evaluate_2d(world, point, self.layers, base),
             #[cfg(feature = "dimension-3d")]
-            ZonePoint::Point3D(point) => {
-                acacia_zone::Zones::evaluate(world, point, self.layers, base)
-            }
+            ZonePoint::Point3D(point) => acacia_zone::Zones::evaluate(world, point, self.layers, base),
         }
     }
 }

@@ -6,12 +6,10 @@ use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::ScriptDispatchControl;
 
 use crate::ffi::collision_events::{
-    dispatch_collision_events_2d, dispatch_collision_events_3d, dispatch_trigger_events_2d,
-    dispatch_trigger_events_3d,
+    dispatch_collision_events_2d, dispatch_collision_events_3d, dispatch_trigger_events_2d, dispatch_trigger_events_3d,
 };
 use crate::systems::{
-    run_script_dispatch_scope, script_active_transitions, script_application_signal,
-    script_swap_events,
+    run_script_dispatch_scope, script_active_transitions, script_application_signal, script_swap_events,
 };
 
 pub(super) fn install_script_schedule(app: &mut App) {
@@ -72,44 +70,34 @@ pub(super) fn install_script_schedule(app: &mut App) {
 /// times exit is requested.
 fn install_application_signals(app: &mut App) {
     let mut cursor = ApplicationSignalCursor::new();
-    app.add_exclusive_system_to_set(
-        Phase::PostRender,
-        "script_application_signals",
-        move |world| {
-            for signal in cursor.poll_world(world).into_iter().flatten() {
-                let (control, mask_bit) = match signal {
-                    ApplicationSignal::FocusGained => (
-                        ScriptDispatchControl::ApplicationFocusGained,
-                        CallbackMask::CB_APPLICATION_FOCUS_GAINED,
-                    ),
-                    ApplicationSignal::FocusLost => (
-                        ScriptDispatchControl::ApplicationFocusLost,
-                        CallbackMask::CB_APPLICATION_FOCUS_LOST,
-                    ),
-                    ApplicationSignal::Quit => (
-                        ScriptDispatchControl::ApplicationQuit,
-                        CallbackMask::CB_APPLICATION_QUIT,
-                    ),
-                };
-                script_application_signal(world, control, mask_bit);
-            }
-        },
-    );
+    app.add_exclusive_system_to_set(Phase::PostRender, "script_application_signals", move |world| {
+        for signal in cursor.poll_world(world).into_iter().flatten() {
+            let (control, mask_bit) = match signal {
+                ApplicationSignal::FocusGained => (
+                    ScriptDispatchControl::ApplicationFocusGained,
+                    CallbackMask::CB_APPLICATION_FOCUS_GAINED,
+                ),
+                ApplicationSignal::FocusLost => (
+                    ScriptDispatchControl::ApplicationFocusLost,
+                    CallbackMask::CB_APPLICATION_FOCUS_LOST,
+                ),
+                ApplicationSignal::Quit => (
+                    ScriptDispatchControl::ApplicationQuit,
+                    CallbackMask::CB_APPLICATION_QUIT,
+                ),
+            };
+            script_application_signal(world, control, mask_bit);
+        }
+    });
 }
 
 pub(super) fn configure_network_schedule_order(app: &mut App) {
     app.schedule
         .configure_set_order(Phase::EarlyUpdate, "net_drain", "script_network_pump");
-    app.schedule.configure_set_order(
-        Phase::EarlyUpdate,
-        "script_network_pump",
-        "net_replication_apply",
-    );
-    app.schedule.configure_set_order(
-        Phase::EarlyUpdate,
-        "net_replication_apply",
-        "script_active_transitions",
-    );
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, "script_network_pump", "net_replication_apply");
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, "net_replication_apply", "script_active_transitions");
     app.schedule.configure_set_order(
         Phase::LateUpdate,
         "acacia::managed::late::finish",
@@ -142,26 +130,14 @@ fn install_collision_event_dispatch(app: &mut App) {
 }
 
 fn configure_collision_event_dispatch_order(app: &mut App) {
-    app.schedule.configure_set_order(
-        Phase::FixedUpdate,
-        "PhysicsWriteback3D",
-        "ScriptCollisionEvents3D",
-    );
-    app.schedule.configure_set_order(
-        Phase::FixedUpdate,
-        "PhysicsWriteback2D",
-        "ScriptCollisionEvents2D",
-    );
-    app.schedule.configure_set_order(
-        Phase::FixedUpdate,
-        "ScriptCollisionEvents3D",
-        "PhysicsPublishEvents3D",
-    );
-    app.schedule.configure_set_order(
-        Phase::FixedUpdate,
-        "ScriptCollisionEvents2D",
-        "PhysicsPublishEvents2D",
-    );
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, "PhysicsWriteback3D", "ScriptCollisionEvents3D");
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, "PhysicsWriteback2D", "ScriptCollisionEvents2D");
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, "ScriptCollisionEvents3D", "PhysicsPublishEvents3D");
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, "ScriptCollisionEvents2D", "PhysicsPublishEvents2D");
 }
 
 #[cfg(test)]

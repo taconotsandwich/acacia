@@ -3,8 +3,8 @@ use crate::device::FfiAudioPlayOptions;
 use crate::device::voice::with_audio_state_mut;
 use crate::ffi_types::FfiAudioPreset;
 use crate::ffi_types::{
-    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioMixMatrix, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix,
+    FfiMidiSamplerOptions, FfiMidiSamplerStatus,
 };
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
@@ -53,8 +53,7 @@ unsafe fn play_options(
     let preset = unsafe { crate::device::preset::optional(playback.preset) }?;
     // SAFETY: the caller passes `markers_ptr` as `markers_len` readable
     // floats, or a zero length.
-    let markers =
-        unsafe { crate::device::marker_positions(playback.markers_ptr, playback.markers_len) }?;
+    let markers = unsafe { crate::device::marker_positions(playback.markers_ptr, playback.markers_len) }?;
     // SAFETY: the caller passes the concurrency groups as this function's
     // contract states.
     let concurrency = unsafe { crate::device::concurrency::resolve_options(playback.concurrency) }
@@ -65,8 +64,7 @@ unsafe fn play_options(
         .map_err(status_from_audio_error)?;
     // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
     // or a zero length.
-    let curve =
-        unsafe { crate::device::attenuation::curve(playback.curve_ptr, playback.curve_len) }?;
+    let curve = unsafe { crate::device::attenuation::curve(playback.curve_ptr, playback.curve_len) }?;
     let mut options = crate::device::resolve_play_options(
         playback.options,
         spatializer,
@@ -341,16 +339,9 @@ pub unsafe extern "C" fn acacia_audio_play_midi_attached(
 /// Write a MIDI voice's accepted sampler configuration to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_midi_sampler(
-    voice: u32,
-    out: Out<'_, FfiMidiSamplerOptions>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_get_midi_sampler(voice: u32, out: Out<'_, FfiMidiSamplerOptions>) -> StatusCode {
     let result = read_resource::<AudioState, _>(|audio| audio.midi_sampler(VoiceId(voice)))
-        .and_then(|value| {
-            value
-                .map(sampler_options_info)
-                .map_err(status_from_audio_error)
-        });
+        .and_then(|value| value.map(sampler_options_info).map_err(status_from_audio_error));
     value::write(out, result)
 }
 
@@ -358,10 +349,7 @@ pub extern "C" fn acacia_audio_voice_get_midi_sampler(
 /// `acacia_audio_midi_release`; it remains readable after the voice ends.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_midi_monitor_create(
-    voice: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_midi_monitor_create(voice: u32, out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -375,10 +363,7 @@ pub extern "C" fn acacia_audio_voice_midi_monitor_create(
 /// Write the latest status a sampler monitor observed to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_monitor_read(
-    id: u64,
-    out: Out<'_, FfiMidiSamplerStatus>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_monitor_read(id: u64, out: Out<'_, FfiMidiSamplerStatus>) -> StatusCode {
     let result = change(id, |entry| {
         let Entry::SamplerMonitor(monitor) = entry else {
             return Err(value::invalid("MIDI handle is not a sampler monitor"));

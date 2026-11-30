@@ -4,16 +4,13 @@ use acacia_render::camera::{CameraClearMode, EnvironmentEffects, RenderViewSpace
 use acacia_render::debug::{compiled_pass_names, pass_names};
 use acacia_render::motion::MOTION_FORMAT;
 use acacia_render::reactive::{REACTIVE, REACTIVE_FORMAT};
-use acacia_render::{
-    CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
-};
+use acacia_render::{CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
 use glam::Quat;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
 
 fn perspective_view() -> Mat4 {
-    perspective(60f32.to_radians(), 1.0, 0.1, 100.0)
-        * look_at_mat4(Vec3::new(1.0, 2.0, 5.0), Vec3::ZERO, Vec3::Y)
+    perspective(60f32.to_radians(), 1.0, 0.1, 100.0) * look_at_mat4(Vec3::new(1.0, 2.0, 5.0), Vec3::ZERO, Vec3::Y)
 }
 
 fn render_view(world: &mut World, view_projection: Mat4) {
@@ -102,13 +99,10 @@ fn the_resolve_publishes_the_scene_colour_tone_mapping_reads() {
     TemporalAaFeature::new().build(&mut graph, &world);
     assert_eq!(graph.scene_color(), TEMPORAL_HDR);
     let names = compiled_chain(&mut graph);
-    let order = ["opaque", "temporal_resolve", "tonemap"]
-        .map(|name| names.iter().position(|compiled| compiled == name));
+    let order =
+        ["opaque", "temporal_resolve", "tonemap"].map(|name| names.iter().position(|compiled| compiled == name));
     assert!(order.iter().all(Option::is_some), "passes {names:?}");
-    assert!(
-        order.windows(2).all(|pair| pair[0] < pair[1]),
-        "passes {names:?}"
-    );
+    assert!(order.windows(2).all(|pair| pair[0] < pair[1]), "passes {names:?}");
 }
 
 #[test]
@@ -179,10 +173,7 @@ fn only_a_continued_history_is_read() {
     world.insert_resource(store.begin(game_view(), shape(), None, &mut pool));
     let mut graph = scene_graph(true, false);
     TemporalAaFeature::new().build(&mut graph, &world);
-    assert_eq!(
-        graph.imported_texture(HISTORY),
-        Some(TextureHandle::PLACEHOLDER)
-    );
+    assert_eq!(graph.imported_texture(HISTORY), Some(TextureHandle::PLACEHOLDER));
     store.end_frame(&mut pool);
 
     // A frame of another shape starts the history over.
@@ -242,10 +233,7 @@ fn the_view_keeps_its_pre_exposure_between_frames() {
 #[test]
 fn the_camera_sits_where_its_projection_meets_w_zero() {
     let position = camera_position(perspective_view());
-    assert!(
-        (position - Vec3::new(1.0, 2.0, 5.0)).length() < 1e-4,
-        "{position}"
-    );
+    assert!((position - Vec3::new(1.0, 2.0, 5.0)).length() < 1e-4, "{position}");
     assert!(is_perspective(perspective_view()));
 
     let parallel = orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 100.0);
@@ -256,13 +244,7 @@ fn the_camera_sits_where_its_projection_meets_w_zero() {
 #[test]
 fn the_parameters_hold_the_settings_to_their_ranges() {
     let unjittered = perspective_view();
-    let mut view = CurrentRenderView::new(
-        None,
-        RenderViewSpace::World3D,
-        unjittered,
-        Quat::IDENTITY,
-        None,
-    );
+    let mut view = CurrentRenderView::new(None, RenderViewSpace::World3D, unjittered, Quat::IDENTITY, None);
     view.jitter = Vec2::new(0.01, -0.02);
     view.view_projection = view.jitter_projection(unjittered);
     let config = TemporalAaConfig {
@@ -277,11 +259,7 @@ fn the_parameters_hold_the_settings_to_their_ranges() {
     assert_eq!(params.jitter, view.jitter);
     assert_eq!(params.perspective, 1);
     assert_eq!(
-        (
-            params.sharpness,
-            params.current_frame_weight,
-            params.anti_flicker
-        ),
+        (params.sharpness, params.current_frame_weight, params.anti_flicker),
         (1.0, 0.01, 0.0)
     );
     assert_eq!(
@@ -303,10 +281,7 @@ fn the_authored_quality_names_each_level_once() {
         TemporalAaQuality::Medium,
         TemporalAaQuality::High,
     ] {
-        assert_eq!(
-            TemporalAaQuality::from_index(quality.index()),
-            Some(quality)
-        );
+        assert_eq!(TemporalAaQuality::from_index(quality.index()), Some(quality));
     }
     assert_eq!(TemporalAaQuality::from_index(3), None);
 }
@@ -334,16 +309,10 @@ fn temporal_resolve_requests_frames_until_it_settles_and_restarts_after_a_change
         world.insert_resource(history);
         feature.build(&mut scene_graph(true, false), &world);
         if frame == 0 {
-            assert!(
-                !convergence.is_converged(),
-                "a first resolve needs further frames"
-            );
+            assert!(!convergence.is_converged(), "a first resolve needs further frames");
         }
         if frame == 255 {
-            assert!(
-                convergence.is_converged(),
-                "a static view eventually settles"
-            );
+            assert!(convergence.is_converged(), "a static view eventually settles");
         }
         store.keep(
             game_view(),
@@ -357,17 +326,11 @@ fn temporal_resolve_requests_frames_until_it_settles_and_restarts_after_a_change
     let convergence = history.state().get_or_default::<RenderConvergence>();
     world.insert_resource(history);
     feature.build(&mut scene_graph(true, false), &world);
-    assert!(
-        !convergence.is_converged(),
-        "a scene edit restarts accumulation"
-    );
+    assert!(!convergence.is_converged(), "a scene edit restarts accumulation");
 
     // With the feature absent on the next frame, its request must vanish.
     store.begin(game_view(), shape(), Some(perspective_view()), &mut pool);
-    assert!(
-        convergence.is_converged(),
-        "an inactive effect leaves no stale request"
-    );
+    assert!(convergence.is_converged(), "an inactive effect leaves no stale request");
 }
 
 #[test]

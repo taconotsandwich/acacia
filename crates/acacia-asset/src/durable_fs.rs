@@ -22,11 +22,7 @@ pub fn replace(source: &Path, destination: &Path) -> std::io::Result<()> {
 
     #[link(name = "kernel32")]
     unsafe extern "system" {
-        fn MoveFileExW(
-            existing_file_name: *const u16,
-            new_file_name: *const u16,
-            flags: u32,
-        ) -> i32;
+        fn MoveFileExW(existing_file_name: *const u16, new_file_name: *const u16, flags: u32) -> i32;
     }
 
     let source = source

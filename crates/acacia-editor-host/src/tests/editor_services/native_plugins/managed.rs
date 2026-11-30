@@ -2,9 +2,7 @@ use super::*;
 use crate::managed_editor::fixture::{
     FIXTURE_ASSEMBLY, MANAGED_TEST_LOCK, dotnet_build, fixture_project, managed_editor_dir, write,
 };
-use crate::managed_editor::{
-    CoreClrDeclarationProducer, DeclarationProducer, load_project_startup_declarations,
-};
+use crate::managed_editor::{CoreClrDeclarationProducer, DeclarationProducer, load_project_startup_declarations};
 
 /// Editor code with plain imports of the fixture plugin, in an assembly with no
 /// scripts. Its unload and load hooks note what they could reach.
@@ -50,9 +48,7 @@ public static partial class ImportFixture {{
 
 #[test]
 fn editor_csharp_imports_the_plugins_running_for_it() {
-    let _managed = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _managed = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let fixture = Fixture::new();
     let (project, services) = fixture.project();
     publish(&project, &fixture.generation("first"));

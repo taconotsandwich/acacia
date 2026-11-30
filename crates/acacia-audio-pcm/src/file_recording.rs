@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
 use crate::{
-    AudioCaptureFormat, AudioPcmFormat, AudioPcmOptions, AudioPcmRead, Shared as PcmShared, Tap,
-    subscribe, validate_format,
+    AudioCaptureFormat, AudioPcmFormat, AudioPcmOptions, AudioPcmRead, Shared as PcmShared, Tap, subscribe,
+    validate_format,
 };
 use acacia_audio_core::AudioError;
 
@@ -57,17 +57,9 @@ pub struct AudioFileRecordingStatus {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum AudioFileRecordingEvent {
-    Header {
-        format: AudioPcmFormat,
-        max_frames: u64,
-    },
-    Frames {
-        file_frame: u64,
-        read: AudioPcmRead,
-    },
-    Finished {
-        status: AudioFileRecordingStatus,
-    },
+    Header { format: AudioPcmFormat, max_frames: u64 },
+    Frames { file_frame: u64, read: AudioPcmRead },
+    Finished { status: AudioFileRecordingStatus },
 }
 #[derive(Default)]
 struct Shared {
@@ -122,16 +114,8 @@ impl AudioFileRecording {
     /// Wait for disk IO and finalization. Call on a worker if the caller cannot block.
     pub fn finish(mut self) -> AudioFileRecordingStatus {
         self.stop();
-        if self
-            .worker
-            .take()
-            .is_some_and(|worker| worker.join().is_err())
-        {
-            let mut status = self
-                .shared
-                .status
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+        if self.worker.take().is_some_and(|worker| worker.join().is_err()) {
+            let mut status = self.shared.status.lock().unwrap_or_else(PoisonError::into_inner);
             status.finished = true;
             status.error = Some("file recording worker panicked".into());
             #[cfg(test)]
@@ -165,9 +149,7 @@ pub fn start(
         AudioCaptureFormat::Float32 => 4,
     } * u64::from(format.channels);
     if options.max_frames == 0 || options.max_frames > (u64::from(u32::MAX) - 60) / bytes {
-        return Err(invalid(
-            "max_frames must be positive and fit a RIFF WAVE file",
-        ));
+        return Err(invalid("max_frames must be positive and fit a RIFF WAVE file"));
     }
     if !(1..=10_000).contains(&options.buffer_ms) {
         return Err(invalid("buffer_ms must be in 1..=10000"));
@@ -176,8 +158,7 @@ pub fn start(
         .max(1)
         .min(options.max_frames);
     let pcm_options = AudioPcmOptions {
-        capacity_frames: u32::try_from(capacity_frames)
-            .map_err(|_| invalid("queue is too large"))?,
+        capacity_frames: u32::try_from(capacity_frames).map_err(|_| invalid("queue is too large"))?,
     };
     pcm_options.validate(format)?;
     let (tap, subscription) = subscribe(format, clock, pcm_options, memory)?;
@@ -206,10 +187,7 @@ pub fn start(
                 prepared.run(subscription, options, &thread_shared);
             }));
             if result.is_err() {
-                let mut status = thread_shared
-                    .status
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner);
+                let mut status = thread_shared.status.lock().unwrap_or_else(PoisonError::into_inner);
                 status.finished = true;
                 status.error = Some("file recording worker panicked".into());
                 #[cfg(test)]

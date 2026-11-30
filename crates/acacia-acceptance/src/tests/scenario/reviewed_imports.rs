@@ -2,9 +2,9 @@ use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 use super::*;
 use crate::{
-    AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
-    CapabilityProbeLease, ProcessContainmentGuarantee, ReviewedImportAssertion, ScenarioCaseId,
-    ScenarioCaseMetadata, contract::runner_capability,
+    AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
+    ProcessContainmentGuarantee, ReviewedImportAssertion, ScenarioCaseId, ScenarioCaseMetadata,
+    contract::runner_capability,
 };
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
@@ -154,10 +154,7 @@ fn reviewed_changed_terrain_driver_records_semantic_republication() {
         "object.digest",
         "differs from the recorded tile_world_size=1 object digest",
     );
-    assert_eq!(
-        observations.get("stale-asset.count"),
-        Some(&ObservationValue::U64(0))
-    );
+    assert_eq!(observations.get("stale-asset.count"), Some(&ObservationValue::U64(0)));
 }
 
 #[test]
@@ -199,10 +196,7 @@ fn reviewed_noop_terrain_driver_records_exact_publication_identity() {
         "every artifact identity, dependency, and object digest equals the recorded \
          pre-reimport projection",
     );
-    assert_eq!(
-        observations.get("stale-asset.count"),
-        Some(&ObservationValue::U64(0))
-    );
+    assert_eq!(observations.get("stale-asset.count"), Some(&ObservationValue::U64(0)));
 }
 
 fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> (AcceptanceWorld, Drafts) {
@@ -218,25 +212,19 @@ fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> (Acceptanc
         ScenarioCapability::CompleteDescendantContainment,
     ]);
     metadata.cases = if scenario_id == "import-rejected-input-001" {
-        [
-            "unsupported-extension",
-            "malformed-gltf",
-            "missing-dependency",
-        ]
-        .into_iter()
-        .enumerate()
-        .map(|(index, case)| {
-            ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse(case).unwrap(), index + 1).unwrap()
-        })
-        .collect()
+        ["unsupported-extension", "malformed-gltf", "missing-dependency"]
+            .into_iter()
+            .enumerate()
+            .map(|(index, case)| {
+                ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse(case).unwrap(), index + 1).unwrap()
+            })
+            .collect()
     } else {
         Vec::new()
     };
     let scenario_id = metadata.scenario_id.clone();
     let execution_id = match case_id {
-        Some(case_id) => {
-            ScenarioExecutionId::outline(scenario_id, ScenarioCaseId::parse(case_id).unwrap())
-        }
+        Some(case_id) => ScenarioExecutionId::outline(scenario_id, ScenarioCaseId::parse(case_id).unwrap()),
         None => ScenarioExecutionId::ordinary(scenario_id),
     };
     let authority = test_evidence_authority(execution_id.clone(), metadata.clone());
@@ -259,10 +247,10 @@ fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> (Acceptanc
         architecture,
     )
     .unwrap();
-    let containment = CapabilityProbeLease::complete_descendant_containment_for_test(
-        "reviewed-import-containment",
-        || Some(ProcessContainmentGuarantee::CompleteDescendantTree),
-    );
+    let containment =
+        CapabilityProbeLease::complete_descendant_containment_for_test("reviewed-import-containment", || {
+            Some(ProcessContainmentGuarantee::CompleteDescendantTree)
+        });
     let decision = CapabilityExecutionDecision::for_test(
         execution_id.clone(),
         vec![
@@ -282,15 +270,7 @@ fn reviewed_import_world(scenario_id: &str, case_id: Option<&str>) -> (Acceptanc
         sink_drafts.borrow_mut().push(draft);
         Ok(())
     });
-    let plan = ScenarioPlan::new(
-        execution_id,
-        metadata,
-        authority,
-        Some(fixture),
-        decision,
-        sink,
-    )
-    .unwrap();
+    let plan = ScenarioPlan::new(execution_id, metadata, authority, Some(fixture), decision, sink).unwrap();
     crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
@@ -303,18 +283,10 @@ fn observations(drafts: &Drafts) -> BTreeMap<String, ObservationValue> {
     drafts[0]
         .observations
         .iter()
-        .map(|observation| {
-            (
-                observation.id().as_str().to_owned(),
-                observation.value().clone(),
-            )
-        })
+        .map(|observation| (observation.id().as_str().to_owned(), observation.value().clone()))
         .collect()
 }
 
 fn assert_text(observations: &BTreeMap<String, ObservationValue>, id: &str, expected: &str) {
-    assert_eq!(
-        observations.get(id),
-        Some(&ObservationValue::Text(expected.to_owned()))
-    );
+    assert_eq!(observations.get(id), Some(&ObservationValue::Text(expected.to_owned())));
 }

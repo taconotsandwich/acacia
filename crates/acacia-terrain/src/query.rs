@@ -52,14 +52,8 @@ pub(crate) fn sample_terrain_height_world_xz<'a, F>(
 where
     F: FnOnce(UVec2) -> Option<TileSampleData<'a>>,
 {
-    try_sample_terrain_height_world_xz(
-        grid_size,
-        tile_world_size,
-        height_range,
-        world_xz,
-        tile_lookup,
-    )
-    .unwrap_or(HOLE_SENTINEL_HEIGHT)
+    try_sample_terrain_height_world_xz(grid_size, tile_world_size, height_range, world_xz, tile_lookup)
+        .unwrap_or(HOLE_SENTINEL_HEIGHT)
 }
 
 /// Terrain-level height sampling entry point. Returns `None` for
@@ -81,8 +75,7 @@ where
     if grid_size.x == 0 || grid_size.y == 0 {
         return None;
     }
-    if !height_range.0.is_finite() || !height_range.1.is_finite() || height_range.0 > height_range.1
-    {
+    if !height_range.0.is_finite() || !height_range.1.is_finite() || height_range.0 > height_range.1 {
         return None;
     }
     let (x, z) = world_xz;
@@ -92,8 +85,7 @@ where
     if x < 0.0 || z < 0.0 {
         return None;
     }
-    if !height_range.0.is_finite() || !height_range.1.is_finite() || height_range.0 > height_range.1
-    {
+    if !height_range.0.is_finite() || !height_range.1.is_finite() || height_range.0 > height_range.1 {
         return None;
     }
     let tile_x = (x / tile_world_size).floor() as i64;
@@ -212,14 +204,7 @@ pub(crate) fn sample_normal_world_xz<'a, F>(
 where
     F: FnOnce(UVec2) -> Option<TileSampleData<'a>>,
 {
-    try_sample_normal_world_xz(
-        grid_size,
-        tile_world_size,
-        height_range,
-        world_xz,
-        tile_lookup,
-    )
-    .unwrap_or(Vec3::Y)
+    try_sample_normal_world_xz(grid_size, tile_world_size, height_range, world_xz, tile_lookup).unwrap_or(Vec3::Y)
 }
 
 /// Terrain-level hole probe. Returns:
@@ -433,13 +418,7 @@ where
     let mut prev_t = 0.0_f32;
     let mut prev_above: Option<bool> = None;
     let mut prev_ray_y = ray_origin.y;
-    let mut prev_terrain_y = sample_at(
-        grid_size,
-        tile_world_size,
-        height_range,
-        ray_origin,
-        &tile_lookup,
-    );
+    let mut prev_terrain_y = sample_at(grid_size, tile_world_size, height_range, ray_origin, &tile_lookup);
 
     let mut t = step_size;
     while t <= max_distance {
@@ -507,23 +486,11 @@ where
 
 /// Single-shot bilinear height sample at a world-space `Vec3` point
 /// (ignoring Y). Helper for the raycast walker.
-fn sample_at<'a, F>(
-    grid_size: UVec2,
-    tile_world_size: f32,
-    height_range: (f32, f32),
-    pos: Vec3,
-    tile_lookup: &F,
-) -> f32
+fn sample_at<'a, F>(grid_size: UVec2, tile_world_size: f32, height_range: (f32, f32), pos: Vec3, tile_lookup: &F) -> f32
 where
     F: Fn(UVec2) -> Option<TileSampleData<'a>>,
 {
-    sample_terrain_height_world_xz(
-        grid_size,
-        tile_world_size,
-        height_range,
-        (pos.x, pos.z),
-        tile_lookup,
-    )
+    sample_terrain_height_world_xz(grid_size, tile_world_size, height_range, (pos.x, pos.z), tile_lookup)
 }
 
 /// Compute a surface normal at vertex `(x, y)` from the heightmap's
@@ -543,9 +510,7 @@ pub fn sample_normal_central_difference(
         return Vec3::Y;
     }
     let texel_size = tile_world_size / (resolution - 1) as f32;
-    let sample = |x: u32, y: u32| -> f32 {
-        sample_height_nearest(heightmap, format, resolution, height_range, x, y)
-    };
+    let sample = |x: u32, y: u32| -> f32 { sample_height_nearest(heightmap, format, resolution, height_range, x, y) };
     // Central difference in X. Edge vertices use one-sided differences
     // so the formula stays defined at the boundary.
     let dh_dx = if x == 0 {

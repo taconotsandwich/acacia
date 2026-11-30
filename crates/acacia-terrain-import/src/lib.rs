@@ -30,13 +30,12 @@
 use std::path::Path;
 
 use acacia_import_support::terrain_settings::{
-    TerrainImageFormat, TerrainImageSettings, TerrainImageSettingsError,
-    validate_terrain_image_settings,
+    TerrainImageFormat, TerrainImageSettings, TerrainImageSettingsError, validate_terrain_image_settings,
 };
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, HoleMaskOutOfBounds, MAX_GRID_AXIS, MAX_RESOLUTION, TileBlobError,
-    TileData, is_power_of_two_plus_one_resolution,
+    HeightmapFormat, HoleMask, HoleMaskOutOfBounds, MAX_GRID_AXIS, MAX_RESOLUTION, TileBlobError, TileData,
+    is_power_of_two_plus_one_resolution,
 };
 use glam::UVec2;
 use image::{DynamicImage, GenericImageView};
@@ -97,9 +96,7 @@ pub enum ImportError {
     ResolutionTooSmall(u32),
     #[error("heightmap resolution {0} must be a power of two plus one")]
     ResolutionNotPowerOfTwoPlusOne(u32),
-    #[error(
-        "--r32-min-height and --r32-max-height must be finite with max >= min (got {min}..{max})"
-    )]
+    #[error("--r32-min-height and --r32-max-height must be finite with max >= min (got {min}..{max})")]
     InvalidR32HeightRange { min: f32, max: f32 },
     #[error("splatmap chunk index {index} exceeds the 4-chunk maximum")]
     TooManySplatmaps { index: usize },
@@ -199,10 +196,7 @@ pub fn encode_heightmap_image_with_r32_range(
 /// Source images that arrive as RGB are promoted to RGBA with full
 /// alpha; the runtime treats all four channels as equal-weight
 /// layer slots regardless of which one came from alpha.
-pub fn encode_splatmap_image(
-    image: &DynamicImage,
-    resolution: u32,
-) -> Result<Vec<u8>, ImportError> {
+pub fn encode_splatmap_image(image: &DynamicImage, resolution: u32) -> Result<Vec<u8>, ImportError> {
     check_resolution("splatmap", image, resolution)?;
     let rgba = image.to_rgba8();
     let mut out = Vec::with_capacity(rgba.as_raw().len());
@@ -216,11 +210,7 @@ pub fn encode_splatmap_image(
 /// Default authoring convention: `threshold = 127` so an 8-bit
 /// black/white mask works without parameter tuning (`< 128` =
 /// solid, `>= 128` = hole).
-pub fn encode_hole_mask_image(
-    image: &DynamicImage,
-    resolution: u32,
-    threshold: u8,
-) -> Result<HoleMask, ImportError> {
+pub fn encode_hole_mask_image(image: &DynamicImage, resolution: u32, threshold: u8) -> Result<HoleMask, ImportError> {
     check_resolution("hole_mask", image, resolution)?;
     let luma8 = image.to_luma8();
     let mut mask = HoleMask::new(resolution);
@@ -234,10 +224,7 @@ pub fn encode_hole_mask_image(
 
 /// Convert a single-channel detail-density image into the per-tile
 /// byte payload. Pass-through for 8-bit luma sources.
-pub fn encode_detail_density_image(
-    image: &DynamicImage,
-    resolution: u32,
-) -> Result<Vec<u8>, ImportError> {
+pub fn encode_detail_density_image(image: &DynamicImage, resolution: u32) -> Result<Vec<u8>, ImportError> {
     check_resolution("detail_density", image, resolution)?;
     let luma8 = image.to_luma8();
     Ok(luma8.into_raw())
@@ -354,17 +341,11 @@ pub fn split_master_image(
     validate_resolution(tile_resolution)?;
     let step = tile_resolution
         .checked_sub(1)
-        .ok_or(ImportError::SplitArithmeticOverflow {
-            split,
-            tile_resolution,
-        })?;
+        .ok_or(ImportError::SplitArithmeticOverflow { split, tile_resolution })?;
     let expected = split
         .checked_mul(step)
         .and_then(|dimension| dimension.checked_add(1))
-        .ok_or(ImportError::SplitArithmeticOverflow {
-            split,
-            tile_resolution,
-        })?;
+        .ok_or(ImportError::SplitArithmeticOverflow { split, tile_resolution })?;
     let (w, h) = master.dimensions();
     if w != expected || h != expected {
         return Err(ImportError::SplitDimensionMismatch {
@@ -378,10 +359,7 @@ pub fn split_master_image(
     let tile_count = split
         .checked_mul(split)
         .and_then(|count| usize::try_from(count).ok())
-        .ok_or(ImportError::SplitArithmeticOverflow {
-            split,
-            tile_resolution,
-        })?;
+        .ok_or(ImportError::SplitArithmeticOverflow { split, tile_resolution })?;
     let mut out = Vec::new();
     out.try_reserve_exact(tile_count)
         .map_err(|error| ImportError::SplitAllocation {
@@ -392,16 +370,10 @@ pub fn split_master_image(
         for x in 0..split {
             let origin_x = x
                 .checked_mul(step)
-                .ok_or(ImportError::SplitArithmeticOverflow {
-                    split,
-                    tile_resolution,
-                })?;
+                .ok_or(ImportError::SplitArithmeticOverflow { split, tile_resolution })?;
             let origin_y = y
                 .checked_mul(step)
-                .ok_or(ImportError::SplitArithmeticOverflow {
-                    split,
-                    tile_resolution,
-                })?;
+                .ok_or(ImportError::SplitArithmeticOverflow { split, tile_resolution })?;
             let cropped = master.crop_imm(origin_x, origin_y, tile_resolution, tile_resolution);
             out.push(cropped);
         }
@@ -409,11 +381,7 @@ pub fn split_master_image(
     Ok(out)
 }
 
-fn check_resolution(
-    label: &'static str,
-    image: &DynamicImage,
-    resolution: u32,
-) -> Result<(), ImportError> {
+fn check_resolution(label: &'static str, image: &DynamicImage, resolution: u32) -> Result<(), ImportError> {
     let (w, h) = image.dimensions();
     if w != resolution || h != resolution {
         return Err(ImportError::ResolutionMismatch {
@@ -456,10 +424,7 @@ fn validate_r32_height_range(range: Option<(f32, f32)>) -> Result<(), ImportErro
 /// target [`HeightmapFormat`] (the pairing requirement isn't format-gated,
 /// so a stray single field is rejected up front rather than silently
 /// dropped).
-pub fn resolve_r32_height_range(
-    min: Option<f32>,
-    max: Option<f32>,
-) -> Result<Option<(f32, f32)>, ImportError> {
+pub fn resolve_r32_height_range(min: Option<f32>, max: Option<f32>) -> Result<Option<(f32, f32)>, ImportError> {
     match (min, max) {
         (Some(min), Some(max)) => {
             validate_r32_height_range(Some((min, max)))?;

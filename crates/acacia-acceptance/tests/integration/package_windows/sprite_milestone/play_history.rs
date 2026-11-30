@@ -14,12 +14,7 @@ pub(super) fn undo_and_redo(
     let opened = session.graphs_mut().open_graph_asset(graph);
     assert!(opened.is_success(), "{}", opened.message);
     let before_graph = session.graphs().graph_snapshot().unwrap();
-    set_text(
-        &mut session,
-        machine.tree,
-        Keys::PROPERTY_NAME,
-        "StrikeTree",
-    );
+    set_text(&mut session, machine.tree, Keys::PROPERTY_NAME, "StrikeTree");
     let after_graph = session.graphs().graph_snapshot().unwrap();
     assert_ne!(after_graph.document, before_graph.document);
     assert_eq!(saved(&after_graph.source_path), after_graph.document);

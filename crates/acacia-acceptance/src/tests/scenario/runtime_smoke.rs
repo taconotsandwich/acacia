@@ -12,8 +12,7 @@ const STARTUP_WORLD: &str = "assets/worlds/main.acacia";
 #[test]
 fn shared_core_smoke_reports_the_exact_frame_five_root_projection() {
     crate::initialize_editor_registry();
-    let (plan, recorded) =
-        plan_with_completion_from(CORE_SAMPLE, FixtureSourceKind::Shared, metadata());
+    let (plan, recorded) = plan_with_completion_from(CORE_SAMPLE, FixtureSourceKind::Shared, metadata());
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     let source_identity = scope.plan().fixture().clone();
@@ -22,10 +21,7 @@ fn shared_core_smoke_reports_the_exact_frame_five_root_projection() {
     let authored = parse_node_file(&read_node_file(&world_path).unwrap()).unwrap();
 
     let entered = scope.runtime_play_mut().unwrap().enter(&authored).unwrap();
-    assert_eq!(
-        entered.frame, 0,
-        "the first play session must enter at frame 0"
-    );
+    assert_eq!(entered.frame, 0, "the first play session must enter at frame 0");
 
     let stepped = scope.runtime_play_mut().unwrap().step(5).unwrap();
     assert_eq!(

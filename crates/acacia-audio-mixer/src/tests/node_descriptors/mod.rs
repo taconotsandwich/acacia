@@ -22,17 +22,11 @@ fn full_source_table(sound_id: AssetId) -> Table {
     table.insert("PlaybackRate".to_string(), Value::Float(1.25));
     table.insert("Tempo".into(), Value::Float(0.75));
     table.insert("TransposeSemitones".into(), Value::Float(7.0));
-    table.insert(
-        "TimeStretchQuality".into(),
-        Value::String("LowLatency".into()),
-    );
+    table.insert("TimeStretchQuality".into(), Value::String("LowLatency".into()));
     table.insert("Pan".to_string(), Value::Float(-0.5));
     table.insert("MinDistance".to_string(), Value::Float(2.0));
     table.insert("MaxDistance".to_string(), Value::Float(64.0));
-    table.insert(
-        "AttenuationModel".to_string(),
-        Value::String("Custom".to_string()),
-    );
+    table.insert("AttenuationModel".to_string(), Value::String("Custom".to_string()));
     table.insert("LoopEnabled".to_string(), Value::Boolean(true));
     table.insert("PlayOnStart".to_string(), Value::Boolean(true));
     table.insert("ConeEnabled".into(), Value::Boolean(true));
@@ -57,10 +51,7 @@ fn default_source_table() -> Table {
     table.insert("PlaybackRate".to_string(), Value::Float(1.0));
     table.insert("Tempo".into(), Value::Float(1.0));
     table.insert("TransposeSemitones".into(), Value::Float(0.0));
-    table.insert(
-        "TimeStretchQuality".into(),
-        Value::String("Balanced".into()),
-    );
+    table.insert("TimeStretchQuality".into(), Value::String("Balanced".into()));
     table.insert("Pan".to_string(), Value::Float(0.0));
     table.insert("MinDistance".to_string(), Value::Float(1.0));
     table.insert("MaxDistance".to_string(), Value::Float(100.0));
@@ -108,10 +99,7 @@ fn assert_full_round_trip<T>(
             blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted
         }
     );
-    assert_eq!(
-        settings.sound.as_ref().map(|sound| sound.id()),
-        Some(sound_id)
-    );
+    assert_eq!(settings.sound.as_ref().map(|sound| sound.id()), Some(sound_id));
     assert!(settings.instances.is_empty());
     assert_eq!(settings.bus, BusId(7));
     assert_eq!(settings.volume, 0.75);
@@ -170,10 +158,7 @@ where
     assert_eq!(settings.pan, 0.0);
     assert_eq!(settings.min_distance, 1.0);
     assert_eq!(settings.max_distance, 100.0);
-    assert!(matches!(
-        settings.attenuation_model,
-        AttenuationModel::InverseSquared
-    ));
+    assert!(matches!(settings.attenuation_model, AttenuationModel::InverseSquared));
     assert!(!settings.loop_enabled);
     assert!(!settings.play_on_start);
 

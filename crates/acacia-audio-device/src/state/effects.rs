@@ -36,21 +36,13 @@ impl AudioState {
         let EffectTarget::Voice(voice) = handle.target else {
             return None;
         };
-        let effect = self
-            .effect_voice(voice)?
-            .effects
-            .get(handle.slot)?
-            .as_ref()?;
+        let effect = self.effect_voice(voice)?.effects.get(handle.slot)?.as_ref()?;
         (effect.generation == handle.generation).then_some(effect)
     }
 
     fn validate_effect(&self, handle: EffectHandle) -> Result<VoiceId, AudioError> {
-        self.effect(handle).ok_or_else(|| {
-            invalid(
-                "effect",
-                "effect handle is stale or belongs to another target",
-            )
-        })?;
+        self.effect(handle)
+            .ok_or_else(|| invalid("effect", "effect handle is stale or belongs to another target"))?;
         let EffectTarget::Voice(voice) = handle.target else {
             unreachable!()
         };
@@ -95,11 +87,7 @@ impl AudioState {
         self.effect(handle).map(|effect| effect.kind)
     }
 
-    pub fn effect_param(
-        &self,
-        handle: EffectHandle,
-        index: usize,
-    ) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
+    pub fn effect_param(&self, handle: EffectHandle, index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
         self.effect(handle)?
             .values
             .get(index)
@@ -132,11 +120,7 @@ impl AudioState {
         Some(
             tracked.monitor.effect_meters()[handle.slot]
                 .latency_frames()
-                .unwrap_or(if effect.bypass {
-                    0
-                } else {
-                    effect.latency_frames
-                }),
+                .unwrap_or(if effect.bypass { 0 } else { effect.latency_frames }),
         )
     }
 
@@ -151,11 +135,7 @@ impl AudioState {
                     effect.as_ref().map(|effect| {
                         tracked.monitor.effect_meters()[slot]
                             .latency_frames()
-                            .unwrap_or(if effect.bypass {
-                                0
-                            } else {
-                                effect.latency_frames
-                            })
+                            .unwrap_or(if effect.bypass { 0 } else { effect.latency_frames })
                     })
                 })
                 .fold(0usize, usize::saturating_add),
@@ -186,19 +166,10 @@ impl AudioState {
         )
     }
 
-    pub fn add_effect(
-        &mut self,
-        voice: VoiceId,
-        config: &DspEffectConfig,
-    ) -> Result<EffectHandle, AudioError> {
+    pub fn add_effect(&mut self, voice: VoiceId, config: &DspEffectConfig) -> Result<EffectHandle, AudioError> {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
-        let effect = acacia_audio_mixer::dsp::chain::PreparedEffect::from_config(
-            config,
-            limits,
-            rate,
-            &self.memory(),
-        )?;
+        let effect = acacia_audio_mixer::dsp::chain::PreparedEffect::from_config(config, limits, rate, &self.memory())?;
         self.install_voice_effect(voice, slot, Some(effect))?;
         #[cfg(feature = "convolution")]
         self.queue_voice_impulse(voice, slot, config);
@@ -217,9 +188,7 @@ impl AudioState {
         voice: VoiceId,
         build: impl FnOnce(usize, usize, u32) -> Box<dyn DspEffect>,
     ) -> Result<EffectHandle, AudioError> {
-        self.build_custom_effect(voice, |frames, channels, rate| {
-            Ok(build(frames, channels, rate))
-        })
+        self.build_custom_effect(voice, |frames, channels, rate| Ok(build(frames, channels, rate)))
     }
 
     pub fn add_native_effect(
@@ -243,10 +212,7 @@ impl AudioState {
         let effect = build(limits.max_frames, limits.out_channels, rate)?;
         acacia_audio_effects::dsp::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != DspEffectKind::Custom {
-            return Err(invalid(
-                "effect",
-                "a custom effect must report the Custom kind",
-            ));
+            return Err(invalid("effect", "a custom effect must report the Custom kind"));
         }
         self.install_voice_effect(
             voice,
@@ -273,11 +239,7 @@ impl AudioState {
         effect: Option<acacia_audio_mixer::dsp::chain::PreparedEffect>,
     ) -> Result<(), AudioError> {
         debug_assert!(slot < MAX_EFFECTS);
-        self.validate_effect_sidechain_key(
-            effect
-                .as_ref()
-                .and_then(|effect| effect.effect().sidechain()),
-        )?;
+        self.validate_effect_sidechain_key(effect.as_ref().and_then(|effect| effect.effect().sidechain()))?;
         let control = effect
             .as_ref()
             .map(|effect| EffectControl::from_effect(effect.effect(), &self.memory()))
@@ -288,10 +250,7 @@ impl AudioState {
             effect,
             bypass: false,
         })?;
-        let tracked = self
-            .tracked_voices
-            .get_mut(&voice)
-            .expect("validated voice");
+        let tracked = self.tracked_voices.get_mut(&voice).expect("validated voice");
         tracked.effect_order.install(slot, control.is_some());
         if let Some(previous) = &tracked.effects[slot] {
             acacia_audio_voice::voice::effect_modulation::retire_effect(
@@ -325,17 +284,13 @@ impl AudioState {
             .expect("validated effect")
             .clamp_value(index, value.into())?
             .prepare(&self.memory())?;
-        self.command_sink()
-            .send(AudioCommand::SetVoiceEffectParam {
-                voice_id: voice,
-                slot: handle.slot,
-                index,
-                value: value.clone(),
-            })?;
-        self.tracked_voices
-            .get_mut(&voice)
-            .expect("validated voice")
-            .effects[handle.slot]
+        self.command_sink().send(AudioCommand::SetVoiceEffectParam {
+            voice_id: voice,
+            slot: handle.slot,
+            index,
+            value: value.clone(),
+        })?;
+        self.tracked_voices.get_mut(&voice).expect("validated voice").effects[handle.slot]
             .as_mut()
             .expect("validated effect")
             .values[index] = value;
@@ -362,11 +317,7 @@ impl AudioState {
             slot: handle.slot,
             key,
         })?;
-        let effect = self
-            .tracked_voices
-            .get_mut(&voice)
-            .expect("validated voice")
-            .effects[handle.slot]
+        let effect = self.tracked_voices.get_mut(&voice).expect("validated voice").effects[handle.slot]
             .as_mut()
             .expect("validated effect");
         effect.update_sidechain(key, limits.max_frames);
@@ -378,35 +329,24 @@ impl AudioState {
         key: Option<acacia_audio_core::BusId>,
     ) -> Result<(), AudioError> {
         if let Some(key) = key {
-            acacia_audio_mixer::mixer::topology::GraphLayout::with_config(
-                &self.runtime_config,
-                |layout| {
-                    if layout.index(key).is_none() {
-                        return Err(AudioError::InvalidBus(key.0.to_string()));
-                    }
-                    Ok(())
-                },
-            )?;
+            acacia_audio_mixer::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
+                if layout.index(key).is_none() {
+                    return Err(AudioError::InvalidBus(key.0.to_string()));
+                }
+                Ok(())
+            })?;
         }
         Ok(())
     }
 
-    pub fn set_effect_bypass(
-        &mut self,
-        handle: EffectHandle,
-        bypass: bool,
-    ) -> Result<(), AudioError> {
+    pub fn set_effect_bypass(&mut self, handle: EffectHandle, bypass: bool) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
-        self.command_sink()
-            .send(AudioCommand::SetVoiceEffectBypass {
-                voice_id: voice,
-                slot: handle.slot,
-                bypass,
-            })?;
-        self.tracked_voices
-            .get_mut(&voice)
-            .expect("validated voice")
-            .effects[handle.slot]
+        self.command_sink().send(AudioCommand::SetVoiceEffectBypass {
+            voice_id: voice,
+            slot: handle.slot,
+            bypass,
+        })?;
+        self.tracked_voices.get_mut(&voice).expect("validated voice").effects[handle.slot]
             .as_mut()
             .expect("validated effect")
             .bypass = bypass;
@@ -419,9 +359,7 @@ impl AudioState {
         _handle: EffectHandle,
         _clip: &acacia_audio_core::AudioClip,
     ) -> Result<(), AudioError> {
-        Err(AudioError::UnsupportedFormat(
-            "convolution support is disabled".into(),
-        ))
+        Err(AudioError::UnsupportedFormat("convolution support is disabled".into()))
     }
 }
 fn invalid(name: &'static str, reason: &'static str) -> AudioError {

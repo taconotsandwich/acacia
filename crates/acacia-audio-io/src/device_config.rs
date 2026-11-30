@@ -47,20 +47,8 @@ pub(crate) fn select_stream_config(
     default: SupportedStreamConfig,
     supported: &[SupportedStreamConfigRange],
 ) -> Option<SupportedStreamConfig> {
-    config_at_rate(
-        requested_sample_rate,
-        default.channels(),
-        default,
-        supported,
-    )
-    .or_else(|| {
-        config_at_rate(
-            default.sample_rate(),
-            default.channels(),
-            default,
-            supported,
-        )
-    })
+    config_at_rate(requested_sample_rate, default.channels(), default, supported)
+        .or_else(|| config_at_rate(default.sample_rate(), default.channels(), default, supported))
 }
 
 #[cfg(test)]

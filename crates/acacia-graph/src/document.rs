@@ -3,10 +3,7 @@ use std::collections::HashSet;
 use acacia_api_desc::DescriptorRef;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    EdgeId, GraphId, GraphValue, GroupId, NodeId, NoteId, OpaqueTable, PortId, PropertyMap,
-    VariableId,
-};
+use crate::{EdgeId, GraphId, GraphValue, GroupId, NodeId, NoteId, OpaqueTable, PortId, PropertyMap, VariableId};
 
 pub const GRAPH_FORMAT_VERSION: u32 = 1;
 pub const GRAPH_SCHEMA: &str = "acacia.graph.v1";
@@ -57,12 +54,9 @@ impl GraphDocument {
     }
 
     pub fn port(&self, id: PortId) -> Option<(&GraphNode, &GraphPort)> {
-        self.nodes.iter().find_map(|node| {
-            node.ports
-                .iter()
-                .find(|port| port.id == id)
-                .map(|port| (node, port))
-        })
+        self.nodes
+            .iter()
+            .find_map(|node| node.ports.iter().find(|port| port.id == id).map(|port| (node, port)))
     }
 
     /// The nodes directly inside `parent`, or at the top level for `None`, in

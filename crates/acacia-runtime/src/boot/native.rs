@@ -3,12 +3,9 @@ use std::path::PathBuf;
 use acacia_app::App;
 
 use super::AppBootInfo;
-use crate::{
-    AppPreparationError, EnvOverrides, PlayerGraphics, StartupFailure, prepare_app_for_execution,
-};
+use crate::{AppPreparationError, EnvOverrides, PlayerGraphics, StartupFailure, prepare_app_for_execution};
 
-pub(crate) type AppBootHook<'a> =
-    Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), String> + 'a>;
+pub(crate) type AppBootHook<'a> = Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), String> + 'a>;
 
 /// Inputs to the normal packed-project boot sequence. By default, data is
 /// discovered beside the executable or in the application bundle.
@@ -48,10 +45,7 @@ impl<'a> AppBoot<'a> {
     /// Install application services after packages, assets, and the startup
     /// world load, before any authored script attaches. The callback runs on
     /// the host thread and may borrow host state that is not Send.
-    pub fn prepare(
-        mut self,
-        prepare: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), String> + 'a,
-    ) -> Self {
+    pub fn prepare(mut self, prepare: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), String> + 'a) -> Self {
         self.prepare = Some(Box::new(prepare));
         self
     }
@@ -80,24 +74,14 @@ pub fn build_test_app(
         overrides,
         ..AppBoot::default()
     };
-    prepare_app_for_execution(assemble_app(
-        boot.prepare(before_script_attach),
-        Some(&options),
-    ))
+    prepare_app_for_execution(assemble_app(boot.prepare(before_script_attach), Some(&options)))
 }
 
-fn assemble_app(
-    boot: AppBoot<'_>,
-    #[cfg(feature = "project-tests")] options: Option<&crate::TestAppOptions>,
-) -> App {
+fn assemble_app(boot: AppBoot<'_>, #[cfg(feature = "project-tests")] options: Option<&crate::TestAppOptions>) -> App {
     #[cfg(feature = "scripting")]
     crate::retain_managed_pinvoke_exports();
     let mut app = App::new();
-    if boot
-        .data_dir
-        .as_ref()
-        .is_some_and(|path| !path.is_absolute())
-    {
+    if boot.data_dir.as_ref().is_some_and(|path| !path.is_absolute()) {
         StartupFailure::record(&mut app, "application data directory must be absolute");
         return app;
     }
@@ -112,9 +96,7 @@ fn assemble_app(
     app.add_plugins(acacia_app::ServerPlugins);
     #[cfg(feature = "server")]
     crate::world_boot::install_server_node_load_policy(&mut app);
-    if let Some((data_dir, config)) =
-        crate::project_boot::load_project(&mut app, boot.data_dir, &boot.overrides)
-    {
+    if let Some((data_dir, config)) = crate::project_boot::load_project(&mut app, boot.data_dir, &boot.overrides) {
         #[cfg(feature = "project-tests")]
         let config = {
             let mut config = config;

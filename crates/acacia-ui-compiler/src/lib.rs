@@ -29,23 +29,23 @@ pub mod source;
 // reason: compiling returns one, and a caller that depends on the compiler
 // alone could not otherwise name what it was handed.
 pub use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingSurface, CompiledUiDocument, binding_attribute,
-    binding_attributes, bound_property,
+    CompiledBindingKind, CompiledBindingSurface, CompiledUiDocument, binding_attribute, binding_attributes,
+    bound_property,
 };
 pub use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, authored_element_role};
 #[cfg(any(feature = "authoring", test))]
 pub use compile::{compile_ui_document, compile_ui_source, is_authoring_identity};
 #[cfg(any(feature = "authoring", test))]
 pub use descriptor::{
-    UiAttributeDescription, UiAttributeRole, UiBindingDescription, UiComponentDescription,
-    UiComponentParamDescription, UiComponentSlotDescription, UiDocumentDescription,
-    UiElementDescription, UiPackageDescription, describe_ui_document, describe_ui_source,
+    UiAttributeDescription, UiAttributeRole, UiBindingDescription, UiComponentDescription, UiComponentParamDescription,
+    UiComponentSlotDescription, UiDocumentDescription, UiElementDescription, UiPackageDescription,
+    describe_ui_document, describe_ui_source,
 };
 pub use diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 pub use manifest::{AUTHORING_MANIFEST_PATH, assemble_authoring_manifest};
 pub use source::{
-    LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNode, UiSourceNodeKind,
-    UiSourceRange, parse_ui_source,
+    LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNode, UiSourceNodeKind, UiSourceRange,
+    parse_ui_source,
 };
 
 // The crate's two entry points answer for one document: what the editor

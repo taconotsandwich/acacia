@@ -6,9 +6,7 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
-use acacia_audio::{
-    AmbisonicOrder, AudioConfig, AudioObjectConfig, EnvelopeMode, EnvelopeOptions, Spatializer,
-};
+use acacia_audio::{AmbisonicOrder, AudioConfig, AudioObjectConfig, EnvelopeMode, EnvelopeOptions, Spatializer};
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
@@ -19,8 +17,8 @@ use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, a
 
 use engine::check_rows;
 use plans::{
-    plan_clear_objects, plan_haptic, plan_objects, plan_order, plan_remove_haptic,
-    plan_remove_secondary, plan_secondary,
+    plan_clear_objects, plan_haptic, plan_objects, plan_order, plan_remove_haptic, plan_remove_secondary,
+    plan_secondary,
 };
 
 mod engine;

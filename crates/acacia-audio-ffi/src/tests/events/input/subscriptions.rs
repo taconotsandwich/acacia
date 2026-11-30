@@ -29,34 +29,20 @@ fn managed_input_subscriptions_read_independently_through_the_common_abi() {
     enter_world(&mut world, |_| {
         let mut id = 0;
         assert_eq!(
-            crate::device::pcm::acacia_audio_input_subscribe_pcm(
-                session_id.0,
-                8,
-                Out::from(&mut id)
-            ),
+            crate::device::pcm::acacia_audio_input_subscribe_pcm(session_id.0, 8, Out::from(&mut id)),
             StatusCode::Ok
         );
         writer.write(&[0.5; 4]);
         assert_eq!(
             // SAFETY: `out` is writable for the 4 floats passed with it.
-            unsafe {
-                crate::device::pcm::acacia_audio_pcm_read(
-                    id,
-                    out.as_mut_ptr(),
-                    4,
-                    Out::from(&mut info),
-                )
-            },
+            unsafe { crate::device::pcm::acacia_audio_pcm_read(id, out.as_mut_ptr(), 4, Out::from(&mut info),) },
             StatusCode::Ok
         );
         assert_eq!(
             crate::device::input::acacia_audio_input_stop(session_id.0),
             StatusCode::Ok
         );
-        assert_eq!(
-            crate::device::pcm::acacia_audio_pcm_release(id),
-            StatusCode::Ok
-        );
+        assert_eq!(crate::device::pcm::acacia_audio_pcm_release(id), StatusCode::Ok);
     })
     .expect("no world is bound");
     assert_eq!(out, [0.5; 4]);

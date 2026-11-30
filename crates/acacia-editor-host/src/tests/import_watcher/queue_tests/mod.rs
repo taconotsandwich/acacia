@@ -9,10 +9,7 @@ fn remove_then_recreate_restores_the_held_atomic_retry_group() {
     let mut flight = Some(ImportFlight::new(
         EditorJobId::from_u64(46),
         ImportBatchCancellation::new(),
-        vec![
-            "assets/removed.gltf".to_string(),
-            "assets/retry.gltf".to_string(),
-        ],
+        vec!["assets/removed.gltf".to_string(), "assets/retry.gltf".to_string()],
     ));
     let importable_exts = HashSet::from(["gltf".to_string()]);
     let mut direct_targets = BTreeSet::new();
@@ -29,10 +26,7 @@ fn remove_then_recreate_restores_the_held_atomic_retry_group() {
     flight
         .as_mut()
         .expect("active flight")
-        .retain_expanded_sources(&[
-            "assets/removed.gltf".to_string(),
-            "assets/expanded.gltf".to_string(),
-        ]);
+        .retain_expanded_sources(&["assets/removed.gltf".to_string(), "assets/expanded.gltf".to_string()]);
     let retry = flight.expect("active flight").into_retry_batch();
     retries.hold_with_unavailable(retry.paths, retry.unavailable);
 
@@ -179,10 +173,7 @@ fn package_refresh_prunes_queued_paths_without_an_importer() {
     pending_imports.note("assets/kept.gltf".to_string());
     pending_imports.note("assets/disabled.psd".to_string());
     let mut retries = HeldImportRetries::default();
-    retries.hold([
-        "assets/kept.gltf".to_string(),
-        "assets/disabled.psd".to_string(),
-    ]);
+    retries.hold(["assets/kept.gltf".to_string(), "assets/disabled.psd".to_string()]);
     let importable_exts = HashSet::from(["gltf".to_string()]);
 
     retain_importable_queued_paths(&mut pending_imports, &mut retries, &importable_exts);
@@ -207,9 +198,6 @@ fn package_refresh_prunes_queued_paths_without_an_importer() {
     ));
     assert_eq!(
         pending_imports.pending_paths(),
-        BTreeSet::from([
-            "assets/kept.gltf".to_string(),
-            "assets/next.gltf".to_string()
-        ])
+        BTreeSet::from(["assets/kept.gltf".to_string(), "assets/next.gltf".to_string()])
     );
 }

@@ -5,21 +5,17 @@ use acacia_ecs::Resource;
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::{
-    CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace,
-};
+use acacia_render::{CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace};
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Vec4};
 
 use crate::batch::{
-    BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList,
-    UiWorldSpaceDrawList,
+    BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use crate::gpu_buffers::{UiGpuBuffers, orthographic_2d, screen_rect_orthographic_2d};
 use crate::instance::{UiCompositeUniform, UiImageSampler, UiImageSource};
 use crate::layer::{
-    UiEffectPass, UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, ui_canvas_steps,
-    ui_layer_plan, ui_layer_steps,
+    UiEffectPass, UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, ui_canvas_steps, ui_layer_plan, ui_layer_steps,
 };
 use crate::pipeline::{UiPipelineRes, UiPipelines};
 use crate::upload::ui_frame_layer_plans;
@@ -84,10 +80,7 @@ impl UiScreenCameraAuthoringPreview {
         self.camera_targets.insert(entity, target);
     }
 
-    pub fn target_for(
-        &self,
-        target_camera: Option<acacia_core::Entity>,
-    ) -> Option<UiScreenCameraAuthoringTarget> {
+    pub fn target_for(&self, target_camera: Option<acacia_core::Entity>) -> Option<UiScreenCameraAuthoringTarget> {
         target_camera
             .and_then(|entity| self.camera_targets.get(&entity).copied())
             .or(self.main_target)
@@ -104,8 +97,8 @@ mod scissor;
 use layer::{CompositeTarget, UiLayerCompositeInput, add_ui_layer_passes, composite_ui_layer};
 use render::{
     UiBatchRenderInput, UiEntryRenderInput, current_render_window, entry_targets_render_window,
-    projected_canvas_is_stable, record_transform_views, render_target_size, render_ui_batches,
-    render_ui_entries, screen_camera_entry_targets_current_camera, world_canvas_matrix,
+    projected_canvas_is_stable, record_transform_views, render_target_size, render_ui_batches, render_ui_entries,
+    screen_camera_entry_targets_current_camera, world_canvas_matrix,
 };
 
 /// Screen-space UI, drawn once per frame, in the output its render system
@@ -197,9 +190,7 @@ fn camera_target_format(world: &World) -> Option<acacia_gpu::api::TextureFormat>
         .target_texture?;
     let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> = acacia_gpu::Handle::from_bits(bits);
     let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
-    targets
-        .get(handle)
-        .map(|target| target.format.color_format())
+    targets.get(handle).map(|target| target.format.color_format())
 }
 
 /// The format of the target a UI pass draws into: the current output's for
@@ -245,15 +236,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
     {
         let canvas = entry.id();
         let plans = Arc::clone(&plans);
-        add_ui_layer_passes(
-            target,
-            target,
-            format,
-            graph,
-            &plans,
-            &draw_list.layers,
-            &entry,
-        );
+        add_ui_layer_passes(target, target, format, graph, &plans, &draw_list.layers, &entry);
         let top_level: Vec<String> = plans
             .iter()
             .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
@@ -266,10 +249,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 b.read(&surface);
             }
             b.write_color(target, format);
-            b.write_depth(
-                &format!("ui_stencil_{target}"),
-                crate::pipeline::UI_STENCIL_FORMAT,
-            );
+            b.write_depth(&format!("ui_stencil_{target}"), crate::pipeline::UI_STENCIL_FORMAT);
             b.set_stencil(acacia_render::pass::StencilPassConfig {
                 load: acacia_gpu::LoadOp::Clear(0),
                 store: acacia_gpu::StoreOp::Discard,
@@ -309,9 +289,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                         stencil: true,
                         plans: &plans,
                     },
-                    |entry| {
-                        entry.id() == canvas && entry_targets_render_window(entry, render_window)
-                    },
+                    |entry| entry.id() == canvas && entry_targets_render_window(entry, render_window),
                     |_| false,
                     |pass, layer, base, _, view_base, viewport| {
                         composite_ui_layer(

@@ -47,15 +47,9 @@ pub(crate) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
     encode_response(view, outcome, storage_epoch)
 }
 
-fn decode_patches(
-    view: &PacketView<'_>,
-    owner: PatchOwnerRecord,
-) -> PacketResult<Vec<DecodedPatch>> {
-    let patches = view.records::<NonReferencePatch>(
-        owner.patches_offset,
-        owner.patch_count,
-        "PATCH_NON_REFERENCE patches",
-    )?;
+fn decode_patches(view: &PacketView<'_>, owner: PatchOwnerRecord) -> PacketResult<Vec<DecodedPatch>> {
+    let patches =
+        view.records::<NonReferencePatch>(owner.patches_offset, owner.patch_count, "PATCH_NON_REFERENCE patches")?;
     let patch_range = WireRange::records::<NonReferencePatch>(
         owner.patches_offset,
         owner.patch_count,
@@ -78,10 +72,7 @@ fn decode_patches(
         )?,
         &ranges,
     )?;
-    if patches
-        .windows(2)
-        .any(|pair| pair[0].field_id >= pair[1].field_id)
-    {
+    if patches.windows(2).any(|pair| pair[0].field_id >= pair[1].field_id) {
         return Err(PacketFailure::new(
             PacketStatus::InvalidPacket,
             "PATCH_NON_REFERENCE fields must be unique and ascending",
@@ -92,11 +83,7 @@ fn decode_patches(
         .map(|wire| {
             Ok(DecodedPatch {
                 value: view
-                    .byte_range(
-                        wire.value_offset,
-                        wire.value_length,
-                        "PATCH_NON_REFERENCE value",
-                    )?
+                    .byte_range(wire.value_offset, wire.value_length, "PATCH_NON_REFERENCE value")?
                     .to_vec(),
                 wire,
             })

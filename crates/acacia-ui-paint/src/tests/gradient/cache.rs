@@ -42,10 +42,7 @@ fn the_store_doubles_and_keeps_what_it_rasterized() {
     let mut heights = Vec::new();
     for step in 0..5 {
         let shade = step as f32 / 8.0;
-        ramps.row(&normalize(&[
-            unplaced([shade, shade, shade, 1.0]),
-            unplaced(WHITE),
-        ]));
+        ramps.row(&normalize(&[unplaced([shade, shade, shade, 1.0]), unplaced(WHITE)]));
         heights.push(ramps.height());
     }
 

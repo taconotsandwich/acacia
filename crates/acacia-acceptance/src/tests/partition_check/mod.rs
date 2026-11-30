@@ -3,10 +3,8 @@ use std::collections::BTreeSet;
 use super::*;
 
 const PATH: &str = "target/acacia-dev/evidence/acceptance.ndjson";
-const PASSED: &[u8] =
-    include_bytes!("../../../tests/fixtures/evidence/automated-headless-passed.ndjson");
-const FAILED: &[u8] =
-    include_bytes!("../../../tests/fixtures/evidence/automated-headless-failed.ndjson");
+const PASSED: &[u8] = include_bytes!("../../../tests/fixtures/evidence/automated-headless-passed.ndjson");
+const FAILED: &[u8] = include_bytes!("../../../tests/fixtures/evidence/automated-headless-failed.ndjson");
 const GPU: &[u8] = include_bytes!("../../../tests/fixtures/evidence/automated-gpu-passed.ndjson");
 
 fn target(selector: &str) -> ExecutionTarget {
@@ -21,16 +19,9 @@ fn every_partition_selector_names_its_own_automated_target() {
         assert!(target.is_automated(), "{target}");
         assert!(targets.insert(target), "{target}");
     }
-    for selector in [
-        "manual/headless",
-        "automated/platform",
-        "automated/headless/",
-    ] {
+    for selector in ["manual/headless", "automated/platform", "automated/headless/"] {
         let error = automated_target(selector).unwrap_err();
-        assert!(
-            error.contains("unknown acceptance partition target"),
-            "{error}"
-        );
+        assert!(error.contains("unknown acceptance partition target"), "{error}");
     }
 }
 
@@ -55,10 +46,7 @@ fn checks_the_named_document_for_the_named_target() {
     let error = check_partition_evidence(&args("automated/headless")).unwrap_err();
     assert!(error.contains("is invalid"), "{error}");
     let error = check_partition_evidence(&args("automated/nowhere")).unwrap_err();
-    assert!(
-        error.contains("unknown acceptance partition target"),
-        "{error}"
-    );
+    assert!(error.contains("unknown acceptance partition target"), "{error}");
 }
 
 #[test]

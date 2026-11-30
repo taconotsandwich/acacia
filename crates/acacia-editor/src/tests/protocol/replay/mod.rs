@@ -63,8 +63,7 @@ fn session_replay_detects_response_mismatches() {
 
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let report =
-        replay_session_log(&host, &mut session, &log, &SessionReplayOptions::default()).unwrap();
+    let report = replay_session_log(&host, &mut session, &log, &SessionReplayOptions::default()).unwrap();
     assert_eq!(report.mismatches.len(), 1);
     assert_eq!(report.mismatches[0].step, 0);
 }
@@ -72,16 +71,8 @@ fn session_replay_detects_response_mismatches() {
 #[test]
 fn session_replay_enforces_step_and_payload_limits() {
     let mut log = SessionReplayLog::new();
-    log.push(
-        0,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
-        "{}",
-    );
-    log.push(
-        1,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
-        "{}",
-    );
+    log.push(0, r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#, "{}");
+    log.push(1, r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#, "{}");
 
     let too_few_steps = SessionReplayOptions {
         max_steps: 1,
@@ -109,27 +100,18 @@ fn session_replay_rejects_format_mismatches() {
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     assert!(
-        replay_session_log(
-            &host,
-            &mut session,
-            &format_log,
-            &SessionReplayOptions::default()
-        )
-        .unwrap_err()
-        .contains(&format!(
-            "session replay log: unsupported version {}; expected 1",
-            u64::MAX
-        ))
+        replay_session_log(&host, &mut session, &format_log, &SessionReplayOptions::default())
+            .unwrap_err()
+            .contains(&format!(
+                "session replay log: unsupported version {}; expected 1",
+                u64::MAX
+            ))
     );
 }
 
 #[test]
 fn session_replay_rejects_corrupt_or_truncated_logs() {
-    assert!(
-        SessionReplayLog::from_json_lines("")
-            .unwrap_err()
-            .contains("empty")
-    );
+    assert!(SessionReplayLog::from_json_lines("").unwrap_err().contains("empty"));
     assert!(
         SessionReplayLog::from_json_lines(r#"{"type":"entry"}"#)
             .unwrap_err()
@@ -174,23 +156,14 @@ fn session_replay_parser_requires_the_exact_record_shapes() {
 #[test]
 fn session_replay_rejects_out_of_order_steps() {
     let mut log = SessionReplayLog::new();
-    log.push(
-        0,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
-        "{}",
-    );
-    log.push(
-        9,
-        r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#,
-        "{}",
-    );
+    log.push(0, r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#, "{}");
+    log.push(9, r#"{"api":"Acacia.Editor.Headless.Snapshot","arguments":{}}"#, "{}");
 
     assert!(log.to_json_lines().is_err());
 
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    let error = replay_session_log(&host, &mut session, &log, &SessionReplayOptions::default())
-        .unwrap_err();
+    let error = replay_session_log(&host, &mut session, &log, &SessionReplayOptions::default()).unwrap_err();
     assert!(error.contains("out of order"));
 }
 

@@ -7,9 +7,7 @@ use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 impl MixerEngine {
     pub(super) fn apply_generator_command(&mut self, command: AudioCommand) {
         match command {
-            AudioCommand::ReplaceMidi { voice_id, sampler } => {
-                self.queue_midi_replacement(voice_id, sampler)
-            }
+            AudioCommand::ReplaceMidi { voice_id, sampler } => self.queue_midi_replacement(voice_id, sampler),
             AudioCommand::PlayMidi {
                 voice_id,
                 mut sampler,
@@ -28,10 +26,7 @@ impl MixerEngine {
                 self.start_voice(voice);
             }
             AudioCommand::SendMidi { voice_id, packet } => {
-                let retired = match self
-                    .voice_mut(&voice_id)
-                    .and_then(ActiveVoice::midi_source_mut)
-                {
+                let retired = match self.voice_mut(&voice_id).and_then(ActiveVoice::midi_source_mut) {
                     Some(sampler) => {
                         let retired = match sampler.enqueue(packet) {
                             Ok(retired) => retired,
@@ -44,10 +39,7 @@ impl MixerEngine {
                 };
                 if let Some(packet) = retired {
                     self.reclaimer
-                        .defer(Reclaim::Command(AudioCommand::SendMidi {
-                            voice_id,
-                            packet,
-                        }));
+                        .defer(Reclaim::Command(AudioCommand::SendMidi { voice_id, packet }));
                 }
             }
             AudioCommand::ClearMidiMessages { voice_id } => {
@@ -112,19 +104,14 @@ impl MixerEngine {
             } => {
                 let voice = self.new_active_voice(
                     voice_id,
-                    VoiceSampleSource::Oscillator(
-                        acacia_audio_voice::voice::oscillator::Oscillator::new(oscillator),
-                    ),
+                    VoiceSampleSource::Oscillator(acacia_audio_voice::voice::oscillator::Oscillator::new(oscillator)),
                     self.output_sample_rate,
                     1,
                     start,
                 );
                 self.start_voice(voice);
             }
-            AudioCommand::SetOscillator {
-                voice_id,
-                oscillator,
-            } => {
+            AudioCommand::SetOscillator { voice_id, oscillator } => {
                 if let Some(voice) = self.voice_mut(&voice_id)
                     && let VoiceSampleSource::Oscillator(source) = &mut voice.sample_source
                 {

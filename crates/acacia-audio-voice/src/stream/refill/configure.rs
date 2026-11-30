@@ -38,8 +38,7 @@ impl DecodedStream {
         self.requested_capacity = policy.capacity_frames;
         self.replacement = policy.replacement;
         self.input = policy.input;
-        self.producer
-            .set_prebuffer_percent(self.buffers.prebuffer_percent);
+        self.producer.set_prebuffer_percent(self.buffers.prebuffer_percent);
         self.service_buffers();
     }
 
@@ -68,16 +67,12 @@ impl DecodedStream {
         (self.refill_count, self.decoded_frames)
     }
 
-    pub(crate) fn add_buffer_status(
-        &self,
-        status: &mut acacia_audio_codec::stream::buffers::StreamBufferStatus,
-    ) {
+    pub(crate) fn add_buffer_status(&self, status: &mut acacia_audio_codec::stream::buffers::StreamBufferStatus) {
         if self.released() {
             return;
         }
         status.active_decoders += 1;
-        status.pending_decoders +=
-            u32::from(self.replacement.is_some() || self.producer.buffer_change_pending());
+        status.pending_decoders += u32::from(self.replacement.is_some() || self.producer.buffer_change_pending());
         status.buffered_frames += self.producer.buffered_frames() as u64;
         status.capacity_frames += self.producer.capacity_frames() as u64;
         status.requested_capacity_frames += self.requested_capacity as u64;

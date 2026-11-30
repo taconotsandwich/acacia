@@ -66,10 +66,7 @@ fn prepared_spatializers_admit_before_factory_and_transfer_renderer_ownership() 
     let mut renderers = None;
     let operations = measure_memory_operations(|| renderers = Some(prepared.into_renderers()));
     assert_eq!(operations.allocations, 0);
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        before - operations.deallocated_bytes
-    );
+    assert_eq!(memory.usage(None).reserved_bytes, before - operations.deallocated_bytes);
     assert!(memory.usage(None).reserved_bytes > 0);
     drop(renderers);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

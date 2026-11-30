@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use acacia_audio::{
-    AudioBankAsset, AudioBankId, AudioBankInfo, AudioBankLease, AudioBankLoadOptions, AudioBanks,
-    AudioClip, AudioClipLoadType, AudioCodec, AudioMemoryCategory, AudioSampleMemory,
+    AudioBankAsset, AudioBankId, AudioBankInfo, AudioBankLease, AudioBankLoadOptions, AudioBanks, AudioClip,
+    AudioClipLoadType, AudioCodec, AudioMemoryCategory, AudioSampleMemory,
 };
 
 use acacia_audio_session_editor::output::codec_of;
@@ -96,18 +96,13 @@ impl Residency {
     }
 
     pub fn set_pinned(&self, group: &str, pinned: bool) -> Result<(), String> {
-        self.banks
-            .set_pinned(self.bank(group)?, pinned)
-            .map_err(message)
+        self.banks.set_pinned(self.bank(group)?, pinned).map_err(message)
     }
 
     /// Hold an active reference on the group, the way a playing voice does.
     pub fn retain(&mut self, group: &str) -> Result<(), String> {
         let lease = self.banks.retain(self.bank(group)?).map_err(message)?;
-        self.references
-            .entry(group.to_owned())
-            .or_default()
-            .push(lease);
+        self.references.entry(group.to_owned()).or_default().push(lease);
         Ok(())
     }
 
@@ -148,12 +143,7 @@ impl Residency {
 
     /// Everything that failed to load, a line each.
     pub fn failure_lines(&self) -> String {
-        self.failures
-            .values()
-            .flatten()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join("\n")
+        self.failures.values().flatten().cloned().collect::<Vec<_>>().join("\n")
     }
 }
 

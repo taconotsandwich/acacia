@@ -170,19 +170,9 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         &["HAS_SSR", "ALPHA_TO_COVERAGE"],
         &["HAS_SSR", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
         &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
-        &[
-            "HAS_SSR",
-            "ALPHA_TO_COVERAGE",
-            "HAS_SHADOWS",
-            "LOD_CROSSFADE",
-        ],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
         &["HAS_SSR", "ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
-        &[
-            "HAS_SSR",
-            "ALPHA_TO_COVERAGE",
-            "HAS_SHADOWS",
-            "STORAGE_INSTANCES",
-        ],
+        &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
     ],
 };
 
@@ -400,12 +390,7 @@ pub const DECAL_CODEC: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/decal/codec.wgsl",
     root_source: embedded!("shaders/decal/codec.wgsl"),
     includes: &[include_pair!("shaders/common/gbuffer_codec.wgsl")],
-    define_sets: &[
-        &[],
-        &["DECODE"],
-        &["MULTISAMPLED"],
-        &["DECODE", "MULTISAMPLED"],
-    ],
+    define_sets: &[&[], &["DECODE"], &["MULTISAMPLED"], &["DECODE", "MULTISAMPLED"]],
 };
 
 /// The object motion pass (`object_motion.rs`).

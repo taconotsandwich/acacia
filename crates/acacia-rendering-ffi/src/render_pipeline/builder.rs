@@ -1,6 +1,6 @@
 use acacia_render::config::{
-    RendererContext, authored_rendering_path, carry_over_features, is_2d_renderer_config,
-    shape_for_rendering_path, validate_authored_pipeline_order, validate_renderer_asset_type,
+    RendererContext, authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
+    validate_authored_pipeline_order, validate_renderer_asset_type,
 };
 use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline};
 
@@ -69,11 +69,7 @@ pub(super) struct BuiltPipeline {
 pub(super) fn build_pipeline_from_config(
     config: &PipelineConfig,
     previous: Option<RenderPipeline>,
-    mut build_feature: impl FnMut(
-        &str,
-        &acacia_binary::Table,
-        RendererContext,
-    ) -> Result<Box<dyn RenderFeature>, String>,
+    mut build_feature: impl FnMut(&str, &acacia_binary::Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
 ) -> Result<BuiltPipeline, String> {
     let mut pipeline = RenderPipeline::new();
     validate_renderer_asset_type(config)?;
@@ -95,17 +91,10 @@ pub(super) fn build_pipeline_from_config(
                 }
                 continue;
             }
-            return Err(format!(
-                "unknown render feature ID: \"{}\"",
-                feature_config.id
-            ));
+            return Err(format!("unknown render feature ID: \"{}\"", feature_config.id));
         }
 
-        let feature = build_feature(
-            &feature_config.id,
-            &feature_config.settings,
-            builtin_context,
-        )?;
+        let feature = build_feature(&feature_config.id, &feature_config.settings, builtin_context)?;
         pipeline.add_feature_enabled(feature, feature_config.enabled);
     }
     if let Some(previous) = previous {

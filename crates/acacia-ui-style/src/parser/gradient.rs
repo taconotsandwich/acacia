@@ -60,11 +60,7 @@ pub(crate) fn parse_background_image<'i>(input: &mut Parser<'i>) -> Result<Backg
 
 /// `<gradient>`: one gradient function and its whole argument list.
 fn parse_gradient<'i>(input: &mut Parser<'i>) -> Result<Gradient, ()> {
-    let name = input
-        .expect_function()
-        .map_err(|_| ())?
-        .as_ref()
-        .to_ascii_lowercase();
+    let name = input.expect_function().map_err(|_| ())?.as_ref().to_ascii_lowercase();
     let function = match name.as_str() {
         "linear-gradient" => GradientFunction::Linear,
         "radial-gradient" => GradientFunction::Radial,
@@ -74,17 +70,12 @@ fn parse_gradient<'i>(input: &mut Parser<'i>) -> Result<Gradient, ()> {
     // A body that fails leaves its block unconsumed, which the nested parser
     // reports as an error of its own; both ways out are the same refusal.
     input
-        .parse_nested_block(|inner| {
-            Ok::<Option<Gradient>, ParseError<()>>(parse_gradient_body(inner, function).ok())
-        })
+        .parse_nested_block(|inner| Ok::<Option<Gradient>, ParseError<()>>(parse_gradient_body(inner, function).ok()))
         .map_err(|_: ParseError<()>| ())?
         .ok_or(())
 }
 
-fn parse_gradient_body<'i>(
-    input: &mut Parser<'i>,
-    function: GradientFunction,
-) -> Result<Gradient, ()> {
+fn parse_gradient_body<'i>(input: &mut Parser<'i>, function: GradientFunction) -> Result<Gradient, ()> {
     let geometry = match function {
         GradientFunction::Linear => parse_linear_geometry(input)?,
         GradientFunction::Radial => parse_radial_geometry(input)?,
@@ -223,10 +214,7 @@ fn parse_conic_geometry<'i>(input: &mut Parser<'i>) -> Result<GradientGeometry, 
 /// A stop written with two positions is two stops of one colour, which is how
 /// CSS spells a band that starts and ends where it says: expanding it here
 /// leaves one shape of stop for everything downstream.
-fn parse_color_stops<'i>(
-    input: &mut Parser<'i>,
-    function: GradientFunction,
-) -> Result<Vec<GradientStop>, ()> {
+fn parse_color_stops<'i>(input: &mut Parser<'i>, function: GradientFunction) -> Result<Vec<GradientStop>, ()> {
     let mut stops = Vec::new();
     loop {
         let color = parse_color(input)?;
@@ -247,10 +235,7 @@ fn parse_color_stops<'i>(
 }
 
 /// Where along its line a stop sits, in the unit the function's line has.
-fn parse_stop_position<'i>(
-    input: &mut Parser<'i>,
-    function: GradientFunction,
-) -> Result<LengthPercentage, ()> {
+fn parse_stop_position<'i>(input: &mut Parser<'i>, function: GradientFunction) -> Result<LengthPercentage, ()> {
     match function {
         GradientFunction::Linear | GradientFunction::Radial => parse_length_percentage(input),
         GradientFunction::Conic => parse_angle_percentage(input),

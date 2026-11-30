@@ -7,11 +7,7 @@ impl EditorSession {
         }
         self.workspace.state.clear_undo_history();
         self.workspace.clear_operation_history();
-        EditorCommandResult::succeeded(
-            "Cleared undo and redo.",
-            "history",
-            vec![EditorRefreshHint::History],
-        )
+        EditorCommandResult::succeeded("Cleared undo and redo.", "history", vec![EditorRefreshHint::History])
     }
 
     pub(crate) fn detached_edit_state(&self) -> Self {
@@ -24,11 +20,7 @@ impl EditorSession {
         previous: &Self,
         verified: &Self,
     ) -> EditorCommandResult {
-        if !self
-            .workspace
-            .state
-            .same_world_nodes(&verified.workspace.state)
-        {
+        if !self.workspace.state.same_world_nodes(&verified.workspace.state) {
             return EditorCommandResult::failed(
                 "Record requires an already-applied edit: its redo must reproduce the current world.",
                 "history",

@@ -34,10 +34,7 @@ fn tilemap_sort_key_round_trips_boundary_values() {
 fn higher_layer_dominates_lower_atlas_index() {
     let layer0_max = encode_tilemap_sort_key(0, i16::MAX, u32::MAX);
     let layer1_min = encode_tilemap_sort_key(1, i16::MIN, 0);
-    assert!(
-        layer0_max < layer1_min,
-        "higher sort_layer must always sort later"
-    );
+    assert!(layer0_max < layer1_min, "higher sort_layer must always sort later");
 }
 
 #[test]
@@ -58,8 +55,5 @@ fn atlas_index_only_orders_within_a_layer() {
     // the table contents diverge.
     let tilemap_a = encode_tilemap_sort_key(0, 0, 1);
     let tilemap_b = encode_tilemap_sort_key(0, 0, 2);
-    assert!(
-        tilemap_a < tilemap_b,
-        "atlas_index must order within a layer"
-    );
+    assert!(tilemap_a < tilemap_b, "atlas_index must order within a layer");
 }

@@ -41,17 +41,10 @@ fn asset_undo_returns_replay_metadata_for_document_reload() {
 
     let undone = service.undo();
     let replay = undone.history_replay.unwrap();
-    assert_eq!(
-        replay.label,
-        format!("Edit CSS stylesheet {asset_id}.decl:0:0")
-    );
+    assert_eq!(replay.label, format!("Edit CSS stylesheet {asset_id}.decl:0:0"));
     assert_eq!(replay.affected_asset_ids, vec![asset_id.parse().unwrap()]);
     assert!(replay.affected_paths.contains(&css_file));
-    assert!(
-        std::fs::read_to_string(&css_file)
-            .unwrap()
-            .contains("white")
-    );
+    assert!(std::fs::read_to_string(&css_file).unwrap().contains("white"));
 
     let redone = service.redo();
     let redo_replay = redone.history_replay.unwrap();

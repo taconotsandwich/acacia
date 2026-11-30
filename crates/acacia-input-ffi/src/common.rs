@@ -15,10 +15,7 @@ pub(super) fn action_id_from_ffi(action_id: u64) -> Option<ActionId> {
     (action_id != 0).then_some(ActionId(action_id))
 }
 
-pub(super) fn lookup_action_value_type(
-    input: &InputResource,
-    action_id: ActionId,
-) -> Option<ActionValueType> {
+pub(super) fn lookup_action_value_type(input: &InputResource, action_id: ActionId) -> Option<ActionValueType> {
     input.action_maps.action_value_type(action_id).cloned()
 }
 
@@ -64,9 +61,7 @@ fn custom_payload_len(value: &ActionValue) -> i32 {
     }
 }
 
-pub(super) fn custom_payload_required<'a>(
-    values: impl IntoIterator<Item = &'a ActionValue>,
-) -> i32 {
+pub(super) fn custom_payload_required<'a>(values: impl IntoIterator<Item = &'a ActionValue>) -> i32 {
     let total = values
         .into_iter()
         .map(custom_payload_len)
@@ -81,10 +76,7 @@ pub(super) fn custom_payload_matches_action(
     schema_hash: u64,
     bytes: &[u8],
 ) -> bool {
-    if !input
-        .action_maps
-        .validate_custom_payload(type_id, schema_hash, bytes)
-    {
+    if !input.action_maps.validate_custom_payload(type_id, schema_hash, bytes) {
         return false;
     }
     match lookup_action_value_type(input, action_id) {
@@ -106,21 +98,14 @@ pub(super) fn validated_control_value(input: &InputResource, value: ActionValue)
     else {
         return value;
     };
-    if input
-        .action_maps
-        .validate_custom_payload(*type_id, *schema_hash, bytes)
-    {
+    if input.action_maps.validate_custom_payload(*type_id, *schema_hash, bytes) {
         value
     } else {
         ActionValue::None
     }
 }
 
-pub(super) fn validated_action_value(
-    input: &InputResource,
-    action_id: ActionId,
-    value: ActionValue,
-) -> ActionValue {
+pub(super) fn validated_action_value(input: &InputResource, action_id: ActionId, value: ActionValue) -> ActionValue {
     let value = input.action_maps.normalize_action_value(value);
     let Some(value_type) = input.action_maps.action_value_type(action_id) else {
         return validated_control_value(input, value);

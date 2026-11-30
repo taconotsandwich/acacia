@@ -28,9 +28,7 @@ pub(super) fn draw_unlit_commands(
             continue;
         }
         let target_pipeline = if cmd.instances.is_some() {
-            let Ok(Some(pipeline)) =
-                pipeline_res.static_pipeline_for(cmd.alpha_mode, cmd.double_sided)
-            else {
+            let Ok(Some(pipeline)) = pipeline_res.static_pipeline_for(cmd.alpha_mode, cmd.double_sided) else {
                 all_draws_encoded = false;
                 continue;
             };
@@ -45,9 +43,7 @@ pub(super) fn draw_unlit_commands(
                 }
             }
         };
-        let need_switch = current_pipeline
-            .as_ref()
-            .is_none_or(|p| p != &target_pipeline);
+        let need_switch = current_pipeline.as_ref().is_none_or(|p| p != &target_pipeline);
         if need_switch {
             pass.set_pipeline(&target_pipeline);
             current_pipeline = Some(target_pipeline);
@@ -59,8 +55,7 @@ pub(super) fn draw_unlit_commands(
         };
         pass.set_bind_group(2, model_bg, &[]);
 
-        let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::FORWARD)
-        else {
+        let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::FORWARD) else {
             all_draws_encoded = false;
             continue;
         };
@@ -85,12 +80,7 @@ pub(super) fn draw_unlit_commands(
 
         if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-            dispatch_indirect_draws(
-                &mut dispatcher,
-                res.gpu.supports_multi_draw_indirect(),
-                offset,
-                1,
-            );
+            dispatch_indirect_draws(&mut dispatcher, res.gpu.supports_multi_draw_indirect(), offset, 1);
         } else {
             pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
         }
@@ -127,9 +117,7 @@ pub(super) fn draw_lit_commands(
                 }
             }
         };
-        let need_switch = current_pipeline
-            .as_ref()
-            .is_none_or(|p| p != &target_pipeline);
+        let need_switch = current_pipeline.as_ref().is_none_or(|p| p != &target_pipeline);
         if need_switch {
             pass.set_pipeline(&target_pipeline);
             current_pipeline = Some(target_pipeline);
@@ -141,8 +129,7 @@ pub(super) fn draw_lit_commands(
         };
         pass.set_bind_group(2, model_bg, &[]);
 
-        let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::FORWARD)
-        else {
+        let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::FORWARD) else {
             all_draws_encoded = false;
             continue;
         };
@@ -167,12 +154,7 @@ pub(super) fn draw_lit_commands(
 
         if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-            dispatch_indirect_draws(
-                &mut dispatcher,
-                res.gpu.supports_multi_draw_indirect(),
-                offset,
-                1,
-            );
+            dispatch_indirect_draws(&mut dispatcher, res.gpu.supports_multi_draw_indirect(), offset, 1);
         } else {
             pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
         }
@@ -193,15 +175,11 @@ pub(super) fn draw_stylized_commands(
         if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
             continue;
         }
-        let Ok(target_pipeline) =
-            stylized_pipeline.pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade)
-        else {
+        let Ok(target_pipeline) = stylized_pipeline.pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade) else {
             all_draws_encoded = false;
             continue;
         };
-        let need_switch = current_pipeline
-            .as_ref()
-            .is_none_or(|p| p != &target_pipeline);
+        let need_switch = current_pipeline.as_ref().is_none_or(|p| p != &target_pipeline);
         if need_switch {
             pass.set_pipeline(&target_pipeline);
             current_pipeline = Some(target_pipeline);
@@ -213,8 +191,7 @@ pub(super) fn draw_stylized_commands(
         };
         pass.set_bind_group(2, model_bg, &[]);
 
-        let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::FORWARD)
-        else {
+        let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::FORWARD) else {
             all_draws_encoded = false;
             continue;
         };
@@ -239,12 +216,7 @@ pub(super) fn draw_stylized_commands(
 
         if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-            dispatch_indirect_draws(
-                &mut dispatcher,
-                res.gpu.supports_multi_draw_indirect(),
-                offset,
-                1,
-            );
+            dispatch_indirect_draws(&mut dispatcher, res.gpu.supports_multi_draw_indirect(), offset, 1);
         } else {
             pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
         }

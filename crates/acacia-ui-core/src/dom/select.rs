@@ -24,10 +24,10 @@ impl DomAccess for DomTree {
         self.element_children(node).nth(position)
     }
     fn has_content(&self, node: u32) -> bool {
-        self.node(node).children.iter().any(|&child| {
-            self.node(child).is_element()
-                || self.node(child).text().is_some_and(|text| !text.is_empty())
-        })
+        self.node(node)
+            .children
+            .iter()
+            .any(|&child| self.node(child).is_element() || self.node(child).text().is_some_and(|text| !text.is_empty()))
     }
     fn attribute(&self, node: u32, name: &str) -> Option<&str> {
         self.node(node).attribute(name)

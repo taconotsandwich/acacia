@@ -3,8 +3,7 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::Diag
 
 use crate::{
     host::{
-        bool_arg, command_response, console_command_result_value,
-        queries::session as snapshot_queries, string_arg,
+        bool_arg, command_response, console_command_result_value, queries::session as snapshot_queries, string_arg,
     },
     session::{EditorCommandResult, EditorCommandStatus, EditorRefreshHint},
 };
@@ -18,9 +17,7 @@ pub(in crate::host) fn dispatch(
         DiagnosticsRoute::DiagnosticsEditorConsoleGetEntries => {
             snapshot_queries::console_entries(&host.snapshot(), request)
         }
-        DiagnosticsRoute::DiagnosticsEditorConsoleClear => {
-            command_response(host.clear_console(), None)
-        }
+        DiagnosticsRoute::DiagnosticsEditorConsoleClear => command_response(host.clear_console(), None),
         DiagnosticsRoute::DiagnosticsEditorConsoleSetErrorPauseEnabled => {
             let enabled = match bool_arg(request, "enabled") {
                 Ok(value) => value,
@@ -66,12 +63,8 @@ pub(in crate::host) fn dispatch(
                 None,
             )
         }
-        DiagnosticsRoute::DiagnosticsEditorConsoleExecute => {
-            host.execute_console_command_route(request)
-        }
-        DiagnosticsRoute::DiagnosticsEditorConsoleGetCommands => {
-            snapshot_queries::console_commands()
-        }
+        DiagnosticsRoute::DiagnosticsEditorConsoleExecute => host.execute_console_command_route(request),
+        DiagnosticsRoute::DiagnosticsEditorConsoleGetCommands => snapshot_queries::console_commands(),
     }
 }
 
@@ -92,10 +85,7 @@ impl EditorSession {
                 if result.status == EditorCommandStatus::Failed {
                     command_response(result, None)
                 } else {
-                    EditorHostResponse::success(Some(console_command_result_value(
-                        true,
-                        "Console cleared.",
-                    )))
+                    EditorHostResponse::success(Some(console_command_result_value(true, "Console cleared.")))
                 }
             }
             "help" => EditorHostResponse::success(Some(console_command_result_value(

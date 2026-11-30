@@ -49,14 +49,7 @@ pub fn fraction_from_pointer(pointer: f32, track_start: f32, track_len: f32, kno
 
 /// Pointer position mapped straight to a clamped value: `fraction_from_pointer`
 /// composed with `value_at_fraction` over the normalized range.
-pub fn value_from_pointer(
-    pointer: f32,
-    track_start: f32,
-    track_len: f32,
-    knob: f32,
-    min: f32,
-    max: f32,
-) -> f32 {
+pub fn value_from_pointer(pointer: f32, track_start: f32, track_len: f32, knob: f32, min: f32, max: f32) -> f32 {
     let (min, max) = normalize(min, max);
     let fraction = fraction_from_pointer(pointer, track_start, track_len, knob);
     value_at_fraction(min, max, fraction)

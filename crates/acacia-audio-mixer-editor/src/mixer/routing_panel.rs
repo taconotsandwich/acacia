@@ -16,9 +16,9 @@ use acacia_audio_session_editor::document::{
 
 use super::plans::plan_remove_bus;
 use super::routing::{
-    BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain,
-    plan_remove_send, plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain,
-    plan_set_vca_member, removal_consequences, routing_problems,
+    BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain, plan_remove_send,
+    plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain, plan_set_vca_member, removal_consequences,
+    routing_problems,
 };
 use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
 use acacia_audio_session_editor::document::project_buses;
@@ -138,9 +138,7 @@ impl RoutingPanel {
     fn number(&self, id: &str, what: &str, blank: f32) -> Result<f32, String> {
         match self.typed(id) {
             "" => Ok(blank),
-            value => value
-                .parse()
-                .map_err(|_| format!("'{value}' is not a {what}.")),
+            value => value.parse().map_err(|_| format!("'{value}' is not a {what}.")),
         }
     }
 
@@ -189,10 +187,7 @@ impl RoutingPanel {
                 "Edit send".to_string(),
                 plan_set_send(text, self.send_index()?, &self.send()?)?,
             ),
-            REMOVE_SEND => (
-                "Remove send".to_string(),
-                plan_remove_send(text, self.send_index()?)?,
-            ),
+            REMOVE_SEND => ("Remove send".to_string(), plan_remove_send(text, self.send_index()?)?),
             SET_SIDECHAIN => (
                 format!("Set sidechain of bus {bus}"),
                 plan_set_sidechain(text, bus, &self.sidechain()?)?,
@@ -279,10 +274,7 @@ fn bus_uses(bus: &str) -> Result<Vec<BusUse>, String> {
             _ => None,
         };
         if let Some(what) = what {
-            uses.push(BusUse {
-                path: asset.path,
-                what,
-            });
+            uses.push(BusUse { path: asset.path, what });
         }
     }
     Ok(uses)

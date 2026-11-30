@@ -44,18 +44,9 @@ pub struct PreparedFixedFrame {
 
 impl InputResource {
     #[doc(hidden)]
-    pub fn allocate_fixed_reader(
-        &mut self,
-        user: InputUser,
-        map: MapId,
-    ) -> Result<u64, FixedFrameError> {
+    pub fn allocate_fixed_reader(&mut self, user: InputUser, map: MapId) -> Result<u64, FixedFrameError> {
         self.user(user).map_err(|_| FixedFrameError::InvalidUser)?;
-        if !self
-            .action_maps
-            .maps
-            .values()
-            .any(|candidate| candidate.map_id == map)
-        {
+        if !self.action_maps.maps.values().any(|candidate| candidate.map_id == map) {
             return Err(FixedFrameError::InvalidMap);
         }
         let id = self
@@ -69,9 +60,7 @@ impl InputResource {
             FrameReader {
                 user,
                 map,
-                cursor: history::FrameCursor {
-                    last_frame: self.frame,
-                },
+                cursor: history::FrameCursor { last_frame: self.frame },
             },
         );
         Ok(id)
@@ -89,19 +78,14 @@ impl InputResource {
     }
 
     #[doc(hidden)]
-    pub fn prepare_fixed_frame(
-        &self,
-        reader: u64,
-        tick: u32,
-    ) -> Result<PreparedFixedFrame, FixedFrameError> {
+    pub fn prepare_fixed_frame(&self, reader: u64, tick: u32) -> Result<PreparedFixedFrame, FixedFrameError> {
         let reader_state = self
             .fixed_readers
             .readers
             .get(&reader)
             .ok_or(FixedFrameError::InvalidReader)?;
         let mut cursor = reader_state.cursor.clone();
-        let frame =
-            self.sample_fixed_frame(reader_state.user, reader_state.map, &mut cursor, tick)?;
+        let frame = self.sample_fixed_frame(reader_state.user, reader_state.map, &mut cursor, tick)?;
         Ok(PreparedFixedFrame {
             frame,
             reader,
@@ -126,20 +110,13 @@ impl InputResource {
             .values()
             .find(|candidate| candidate.map_id == map)
             .ok_or(FixedFrameError::InvalidMap)?;
-        let mut actions = map
-            .actions
-            .values()
-            .map(|action| action.action_id)
-            .collect::<Vec<_>>();
+        let mut actions = map.actions.values().map(|action| action.action_id).collect::<Vec<_>>();
         actions.sort_by_key(|action| action.0);
         Ok(history::sample(&user.fixed_history, cursor, tick, &actions))
     }
 
     #[doc(hidden)]
-    pub fn commit_fixed_frame(
-        &mut self,
-        prepared: PreparedFixedFrame,
-    ) -> Result<(), FixedFrameError> {
+    pub fn commit_fixed_frame(&mut self, prepared: PreparedFixedFrame) -> Result<(), FixedFrameError> {
         let reader = self
             .fixed_readers
             .readers
@@ -159,18 +136,15 @@ pub(crate) fn capture_frame(
     frame: u64,
     snapshot: &crate::FrameInput,
 ) -> FixedFrameRecord {
-    let active =
-        crate::mapping::context_maps(maps, &state.context_stack, state.active_scheme.as_deref());
+    let active = crate::mapping::context_maps(maps, &state.context_stack, state.active_scheme.as_deref());
     let mut actions = Vec::new();
     for map in maps.maps.values() {
         let active = active.iter().any(|candidate| candidate.name == map.name);
         for action in map.actions.values() {
-            let previous = state.fixed_history.back().and_then(|record| {
-                record
-                    .actions
-                    .iter()
-                    .find(|entry| entry.action == action.action_id)
-            });
+            let previous = state
+                .fixed_history
+                .back()
+                .and_then(|record| record.actions.iter().find(|entry| entry.action == action.action_id));
             let value = state.intent_log.current_value(action.action_id);
             let value = if matches!(value, crate::ActionValue::None) {
                 typed_neutral(maps, &action.value_type)
@@ -186,10 +160,7 @@ pub(crate) fn capture_frame(
                 snapshot
                     .actions
                     .iter()
-                    .filter(|event| {
-                        event.action_id == action.action_id
-                            && event.phase == crate::ActionPhase::Started
-                    })
+                    .filter(|event| event.action_id == action.action_id && event.phase == crate::ActionPhase::Started)
                     .count() as u32
             } else {
                 0
@@ -197,10 +168,7 @@ pub(crate) fn capture_frame(
             let mut release_count = snapshot
                 .actions
                 .iter()
-                .filter(|event| {
-                    event.action_id == action.action_id
-                        && event.phase == crate::ActionPhase::Canceled
-                })
+                .filter(|event| event.action_id == action.action_id && event.phase == crate::ActionPhase::Canceled)
                 .count() as u32;
             if !active && previous.is_some_and(|entry| entry.pressed) {
                 release_count = release_count.max(1);
@@ -219,10 +187,7 @@ pub(crate) fn capture_frame(
     FixedFrameRecord { frame, actions }
 }
 
-fn typed_neutral(
-    maps: &crate::mapping::ActionMapSet,
-    kind: &crate::ActionValueType,
-) -> crate::ActionValue {
+fn typed_neutral(maps: &crate::mapping::ActionMapSet, kind: &crate::ActionValueType) -> crate::ActionValue {
     use crate::{ActionValue as Value, ActionValueType as Kind};
     match kind {
         Kind::None => Value::None,
@@ -235,15 +200,16 @@ fn typed_neutral(
             position: [0.0; 3],
             rotation: [0.0, 0.0, 0.0, 1.0],
         },
-        Kind::Custom(name) => maps
-            .custom_value_schema(crate::custom_value_type_id(name))
-            .map_or(Value::None, |schema| Value::Custom {
-                type_id: schema.type_id,
-                schema_hash: schema.schema_hash,
-                actuated: false,
-                actuation_amount: 0.0,
-                bytes: vec![0; schema.payload_size as usize],
-            }),
+        Kind::Custom(name) => {
+            maps.custom_value_schema(crate::custom_value_type_id(name))
+                .map_or(Value::None, |schema| Value::Custom {
+                    type_id: schema.type_id,
+                    schema_hash: schema.schema_hash,
+                    actuated: false,
+                    actuation_amount: 0.0,
+                    bytes: vec![0; schema.payload_size as usize],
+                })
+        }
     }
 }
 
@@ -257,20 +223,13 @@ pub(crate) fn binding_is_delta(binding: &crate::mapping::Binding) -> bool {
             crate::mapping::BindingSource::Usage { .. } => false,
             crate::mapping::BindingSource::Composite(composite) => match composite {
                 crate::mapping::CompositeBinding::OneModifier { binding, .. }
-                | crate::mapping::CompositeBinding::TwoModifier { binding, .. } => {
-                    delta_path(binding)
-                }
+                | crate::mapping::CompositeBinding::TwoModifier { binding, .. } => delta_path(binding),
                 crate::mapping::CompositeBinding::TwoKey { negative, positive } => {
                     delta_path(negative) || delta_path(positive)
                 }
-                crate::mapping::CompositeBinding::Directions {
-                    up,
-                    down,
-                    left,
-                    right,
-                } => [up, down, left, right]
-                    .into_iter()
-                    .any(|path| delta_path(path)),
+                crate::mapping::CompositeBinding::Directions { up, down, left, right } => {
+                    [up, down, left, right].into_iter().any(|path| delta_path(path))
+                }
             },
         }
 }
@@ -289,10 +248,7 @@ fn delta_path(path: &str) -> bool {
     }
 }
 
-pub fn prepare_world_frame(
-    world: &acacia_ecs::World,
-    reader: u64,
-) -> Result<PreparedFixedFrame, FixedFrameError> {
+pub fn prepare_world_frame(world: &acacia_ecs::World, reader: u64) -> Result<PreparedFixedFrame, FixedFrameError> {
     let tick = world
         .get_resource::<acacia_ecs::FixedTimestep>()
         .ok_or(FixedFrameError::InvalidReader)?

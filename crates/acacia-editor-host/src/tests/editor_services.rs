@@ -25,10 +25,7 @@ fn services() -> EditorServices {
 fn shutdown_stops_play_and_rejects_work_while_session_handles_survive() {
     let services = services();
     let session = Rc::clone(services.session());
-    session
-        .borrow_mut()
-        .install_play_backend(Backend::default())
-        .unwrap();
+    session.borrow_mut().install_play_backend(Backend::default()).unwrap();
     session.borrow_mut().enter_play_mode().unwrap();
     assert!(session.borrow().play_backend_active());
     services.shutdown();
@@ -48,10 +45,7 @@ fn shutdown_stops_play_and_rejects_work_while_session_handles_survive() {
 fn dropping_services_stops_an_active_session_without_explicit_shutdown() {
     let services = services();
     let session = Rc::clone(services.session());
-    session
-        .borrow_mut()
-        .install_play_backend(Backend::default())
-        .unwrap();
+    session.borrow_mut().install_play_backend(Backend::default()).unwrap();
     session.borrow_mut().enter_play_mode().unwrap();
     drop(services);
     assert!(!session.borrow().play_backend_active());
@@ -89,10 +83,7 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
     let services = services();
     let before = services.session().borrow().snapshot().console_entries.len();
     services.submit_console_command("  ");
-    assert_eq!(
-        services.session().borrow().snapshot().console_entries.len(),
-        before
-    );
+    assert_eq!(services.session().borrow().snapshot().console_entries.len(), before);
     services.submit_console_command("  command-that-does-not-exist  ");
     let snapshot = services.session().borrow().snapshot();
     assert!(
@@ -106,14 +97,7 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
         services.session().borrow().presentation().profiler.selected,
         Some(u64::MAX - 1)
     );
-    assert!(
-        !services
-            .session()
-            .borrow()
-            .presentation()
-            .profiler
-            .follow_live
-    );
+    assert!(!services.session().borrow().presentation().profiler.follow_live);
     services.follow_live_profiler(true);
     services.set_profiling_enabled(false);
     let profiler = services.session().borrow().presentation().profiler.clone();
@@ -132,10 +116,7 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
             .iter()
             .any(|entry| entry.message.contains("Failed to write trace"))
     );
-    services.export_trace(
-        services.prepare_trace_export(),
-        &directory.path().join("profile.json"),
-    );
+    services.export_trace(services.prepare_trace_export(), &directory.path().join("profile.json"));
     let json = std::fs::read_to_string(directory.path().join("profile.json")).unwrap();
     serde_json::from_str::<serde_json::Value>(&json).unwrap();
     services.shutdown();
@@ -153,45 +134,28 @@ fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_fronte
         game_view: None,
     };
     let invalid = dispatch_line(&host, &services, metrics, "not json");
-    let response: acacia_editor_protocol::EditorHostResponse =
-        serde_json::from_str(&invalid.line.json).unwrap();
+    let response: acacia_editor_protocol::EditorHostResponse = serde_json::from_str(&invalid.line.json).unwrap();
     assert!(!response.is_success());
     services.session().borrow_mut().activate_tool("move");
-    let request = acacia_editor_protocol::EditorHostRequest::new(
-        acacia_editor_protocol::routes::api::UNDO_EDITOR_UNDO_UNDO,
-    );
-    let outcome = dispatch_line(
-        &host,
-        &services,
-        metrics,
-        &serde_json::to_string(&request).unwrap(),
-    );
+    let request =
+        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::UNDO_EDITOR_UNDO_UNDO);
+    let outcome = dispatch_line(&host, &services, metrics, &serde_json::to_string(&request).unwrap());
     assert!(
         outcome
             .line
             .hints
             .contains(&acacia_editor::session::EditorRefreshHint::World)
     );
-    assert_eq!(
-        services.session().borrow().snapshot().active_tool.as_str(),
-        "select"
-    );
+    assert_eq!(services.session().borrow().snapshot().active_tool.as_str(), "select");
     assert!(!outcome.dock_changed);
-    let request = acacia_editor_protocol::EditorHostRequest::new(
-        acacia_editor_protocol::routes::api::DOCK_SELECT_PANEL,
-    )
-    .with_argument(
-        "panel",
-        acacia_editor_protocol::EditorHostValue::String(acacia_editor::panels::PROFILER.to_owned()),
-    );
-    let outcome = dispatch_line(
-        &host,
-        &services,
-        metrics,
-        &serde_json::to_string(&request).unwrap(),
-    );
-    let response: acacia_editor_protocol::EditorHostResponse =
-        serde_json::from_str(&outcome.line.json).unwrap();
+    let request =
+        acacia_editor_protocol::EditorHostRequest::new(acacia_editor_protocol::routes::api::DOCK_SELECT_PANEL)
+            .with_argument(
+                "panel",
+                acacia_editor_protocol::EditorHostValue::String(acacia_editor::panels::PROFILER.to_owned()),
+            );
+    let outcome = dispatch_line(&host, &services, metrics, &serde_json::to_string(&request).unwrap());
+    let response: acacia_editor_protocol::EditorHostResponse = serde_json::from_str(&outcome.line.json).unwrap();
     assert!(response.is_success());
     assert!(outcome.dock_changed);
     assert!(
@@ -216,10 +180,7 @@ impl crate::builds::PlatformBuilder for FailingPlayerBuilder {
         target: &str,
         profile: &str,
         run: bool,
-    ) -> Result<
-        acacia_editor::project::PlatformBuildParams,
-        acacia_editor::project::PlatformBuildError,
-    > {
+    ) -> Result<acacia_editor::project::PlatformBuildParams, acacia_editor::project::PlatformBuildError> {
         Ok(acacia_editor::project::PlatformBuildParams {
             project_dir: project.into(),
             acacia_bin: "unused-fixture-cli".into(),
@@ -237,10 +198,7 @@ impl crate::builds::PlatformBuilder for FailingPlayerBuilder {
         params: &acacia_editor::project::PlatformBuildParams,
         _: &acacia_editor::project::BuildCancelHandle,
         _: &mut dyn FnMut(String),
-    ) -> Result<
-        acacia_editor::project::PlatformBuildSummary,
-        acacia_editor::project::PlatformBuildError,
-    > {
+    ) -> Result<acacia_editor::project::PlatformBuildSummary, acacia_editor::project::PlatformBuildError> {
         self.built.lock().unwrap().push(params.clone());
         Err(acacia_editor::project::PlatformBuildError::Failed { code: Some(1) })
     }
@@ -262,13 +220,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     let names = |heard: &[serde_json::Value]| -> Vec<String> {
         heard
             .iter()
-            .map(|json| {
-                json.get("kind")
-                    .unwrap_or(&json["stage"])
-                    .as_str()
-                    .unwrap()
-                    .to_owned()
-            })
+            .map(|json| json.get("kind").unwrap_or(&json["stage"]).as_str().unwrap().to_owned())
             .collect()
     };
     // The project enables no platform-build package: the agent's direct build
@@ -276,8 +228,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     let project = tempfile::tempdir().unwrap();
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Build", project.path().display().to_string(), "Loaded");
-    let services =
-        crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
     let built = std::sync::Arc::default();
     services
         .background
@@ -294,8 +245,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
         asset_preview: None,
         game_view: None,
     };
-    let request =
-        EditorHostRequest::new(api::BUILD_BUILD_PLAYER).with_argument("target", "web".into());
+    let request = EditorHostRequest::new(api::BUILD_BUILD_PLAYER).with_argument("target", "web".into());
     let refusal = "Build preprocessor Studio.Sign failed: no key";
     code.fail_builds(&[refusal]);
 
@@ -330,17 +280,11 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     let before = heard(&code);
     assert_eq!(names(&before), ["preprocess", "buildStarted"]);
     assert_eq!(before[0]["build"]["outputPath"], "artifacts/player");
-    assert_eq!(
-        before[0]["build"]["startupNodeAsset"],
-        "assets/start.acacia"
-    );
+    assert_eq!(before[0]["build"]["startupNodeAsset"], "assets/start.acacia");
     assert_eq!(before[0]["build"]["aot"], true);
 
     // What the frame loop does once the job ends.
-    let report = services
-        .background
-        .wait_player_build(services.session(), job)
-        .unwrap();
+    let report = services.background.wait_player_build(services.session(), job).unwrap();
     services.postprocess_player_build(report);
     services.deliver_editor_events();
 
@@ -360,15 +304,9 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
         options.output_path.as_deref(),
         Some(std::path::Path::new("artifacts/player"))
     );
-    assert_eq!(
-        options.startup_node_asset.as_deref(),
-        Some("assets/start.acacia")
-    );
+    assert_eq!(options.startup_node_asset.as_deref(), Some("assets/start.acacia"));
     assert_eq!(options.aot, Some(true));
-    assert!(
-        options.headless,
-        "a headless request builds the server player"
-    );
+    assert!(options.headless, "a headless request builds the server player");
     let ended = services.session().borrow().job(job).expect("the job");
     assert_eq!(ended.status, EditorJobStatus::Failed);
     assert_eq!(

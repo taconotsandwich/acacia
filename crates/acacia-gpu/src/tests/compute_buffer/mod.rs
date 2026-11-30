@@ -147,24 +147,16 @@ fn double_destroy_returns_false() {
 fn buffer_types() {
     let mut reg = ComputeBufferRegistry::new();
     let h1 = reg.create(1, 4, ComputeBufferType::Default).unwrap();
-    let h2 = reg
-        .create(1, 4, ComputeBufferType::IndirectArguments)
-        .unwrap();
+    let h2 = reg.create(1, 4, ComputeBufferType::IndirectArguments).unwrap();
     let h3 = reg.create(1, 4, ComputeBufferType::Raw).unwrap();
     assert_eq!(reg.get(h1).unwrap().buffer_type, ComputeBufferType::Default);
-    assert_eq!(
-        reg.get(h2).unwrap().buffer_type,
-        ComputeBufferType::IndirectArguments
-    );
+    assert_eq!(reg.get(h2).unwrap().buffer_type, ComputeBufferType::IndirectArguments);
     assert_eq!(reg.get(h3).unwrap().buffer_type, ComputeBufferType::Raw);
 }
 
 #[test]
 fn from_u8_conversion() {
-    assert_eq!(
-        ComputeBufferType::from_u8(0),
-        Some(ComputeBufferType::Default)
-    );
+    assert_eq!(ComputeBufferType::from_u8(0), Some(ComputeBufferType::Default));
     assert_eq!(
         ComputeBufferType::from_u8(1),
         Some(ComputeBufferType::IndirectArguments)

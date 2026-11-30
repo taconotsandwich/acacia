@@ -27,12 +27,7 @@ pub(crate) fn imported_model_targets(assets: &[AssetEntry]) -> Vec<ImportedModel
     assets
         .iter()
         .filter(|asset| !asset.path.contains('#'))
-        .filter(|asset| {
-            matches!(
-                asset.kind.as_str(),
-                "acacia.mesh.mesh" | "acacia.asset.model"
-            )
-        })
+        .filter(|asset| matches!(asset.kind.as_str(), "acacia.mesh.mesh" | "acacia.asset.model"))
         .filter_map(|asset| {
             let sibling = format!("{}#node.acacia", asset.path);
             assets

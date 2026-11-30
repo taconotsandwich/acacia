@@ -32,19 +32,16 @@ use acacia_ui_api::{UiAuthoringDigest, UiBindingId};
 use serde::{Deserialize, Serialize};
 
 pub use binding::{
-    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface,
-    binding_attribute, binding_attributes, binding_selection_mode, bound_property,
+    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, binding_attribute,
+    binding_attributes, binding_selection_mode, bound_property,
 };
 pub use collection::{
-    CompiledCollectionField, CompiledCollectionView, CompiledItemBinding, CompiledItemSource,
-    CompiledItemTemplate, INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE,
+    CompiledCollectionField, CompiledCollectionView, CompiledItemBinding, CompiledItemSource, CompiledItemTemplate,
+    INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE,
 };
 pub use component::{CompiledComponentInstance, CompiledInstanceId};
 pub use error::CompiledUiDocumentError;
-pub use node::{
-    CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId,
-    CompiledNodeKind,
-};
+pub use node::{CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind};
 pub use package::{CompiledPackageElement, CompiledPackageRequirement};
 pub use source::{CompiledSource, CompiledSourceLocation};
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
@@ -297,11 +294,7 @@ impl CompiledUiDocument {
     ///
     /// The instance is half the address: one authored identity inside a
     /// component body names one element in every expansion of it.
-    pub fn element_by_local_id_in(
-        &self,
-        instance: Option<CompiledInstanceId>,
-        name: &str,
-    ) -> Option<CompiledNodeId> {
+    pub fn element_by_local_id_in(&self, instance: Option<CompiledInstanceId>, name: &str) -> Option<CompiledNodeId> {
         self.parts
             .local_ids
             .iter()
@@ -320,10 +313,7 @@ impl CompiledUiDocument {
     /// The writable text slot of `element`, or `None` when its content is not
     /// a slot a consumer may replace.
     pub fn text_slot(&self, element: CompiledNodeId) -> Option<&CompiledTextSlot> {
-        self.parts
-            .text_slots
-            .iter()
-            .find(|slot| slot.element == element)
+        self.parts.text_slots.iter().find(|slot| slot.element == element)
     }
 
     /// Every binding name the document declares.

@@ -17,9 +17,7 @@ use acacia_node::NodeComponentRegistry;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 
 #[cfg(feature = "physics-2d")]
-use crate::collision::{
-    TilemapColliderChild, TilemapColliderState, generate_tilemap_colliders_system,
-};
+use crate::collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_colliders_system};
 use crate::hydration::{TilemapHydrationState, hydrate_tilemap_tiles_system};
 use crate::loader::TilesetLoader;
 use crate::tile_data::TileDataLoader;
@@ -35,8 +33,7 @@ impl Plugin for TilemapPlugin {
     fn build(&self, app: &mut App) {
         // ECS component registration.
         app.world.register_component::<Tilemap2D>("Tilemap2D");
-        app.world
-            .register_component::<TilemapAnimator>("TilemapAnimator");
+        app.world.register_component::<TilemapAnimator>("TilemapAnimator");
         app.world
             .register_component::<TilemapHydrationState>("TilemapHydrationState");
 
@@ -55,10 +52,8 @@ impl Plugin for TilemapPlugin {
                 .register_component::<TilemapColliderChild>("TilemapColliderChild");
             app.world.register_component::<Rigidbody2D>("Rigidbody2D");
             app.world.register_component::<Collider2D>("Collider2D");
-            app.world
-                .register_component::<LocalTransform2D>("LocalTransform2D");
-            app.world
-                .register_component::<GlobalTransform2D>("GlobalTransform2D");
+            app.world.register_component::<LocalTransform2D>("LocalTransform2D");
+            app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
             app.world.register_component::<Parent>("Parent");
             app.world.register_component::<Children>("Children");
         }
@@ -88,11 +83,8 @@ impl Plugin for TilemapPlugin {
             server.register_loader(AnimationClipLoader);
         }
 
-        app.schedule.add_system_to_set(
-            Phase::Update,
-            "TilemapAnimatorTick",
-            tilemap_animator_tick_system,
-        );
+        app.schedule
+            .add_system_to_set(Phase::Update, "TilemapAnimatorTick", tilemap_animator_tick_system);
 
         // Hydration runs in `PreRender` next to the 2D transform propagation
         // and camera-projection sync; the prepared frame for the tilemap
@@ -109,10 +101,7 @@ impl Plugin for TilemapPlugin {
         #[cfg(feature = "physics-2d")]
         app.add_exclusive_system(Phase::PreRender, generate_tilemap_colliders_system);
         #[cfg(feature = "navigation-2d")]
-        app.add_exclusive_system(
-            Phase::PreRender,
-            crate::navigation::tilemap_navigation_sources_system,
-        );
+        app.add_exclusive_system(Phase::PreRender, crate::navigation::tilemap_navigation_sources_system);
     }
 }
 

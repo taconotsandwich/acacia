@@ -14,9 +14,7 @@ fn rgba(color: In<'_, FfiColor>, name: &'static str) -> Result<[f32; 4], StatusC
         .iter()
         .all(|channel| channel.is_finite() && (0.0..=1.0).contains(channel))
     {
-        set_last_error(&format!(
-            "sprite {name} channels must be finite and in range 0..1"
-        ));
+        set_last_error(&format!("sprite {name} channels must be finite and in range 0..1"));
         return Err(StatusCode::InvalidArgument);
     }
     Ok(rgba)
@@ -44,10 +42,7 @@ fn write_rgba(
 /// Set a sprite's sRGB tint and alpha multiplier.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_set_color(
-    entity: FfiEntity,
-    color: In<'_, FfiColor>,
-) -> StatusCode {
+pub extern "C" fn acacia_render2d_sprite_renderer_set_color(entity: FfiEntity, color: In<'_, FfiColor>) -> StatusCode {
     let rgba = match rgba(color, "color") {
         Ok(rgba) => rgba,
         Err(status) => return status,
@@ -72,10 +67,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_color(
 /// Set a sprite's sRGB fill colour; alpha is the fill amount.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_set_fill(
-    entity: FfiEntity,
-    fill: In<'_, FfiColor>,
-) -> StatusCode {
+pub extern "C" fn acacia_render2d_sprite_renderer_set_fill(entity: FfiEntity, fill: In<'_, FfiColor>) -> StatusCode {
     let rgba = match rgba(fill, "fill") {
         Ok(rgba) => rgba,
         Err(status) => return status,

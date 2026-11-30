@@ -20,17 +20,11 @@ fn fixture() -> (App, acacia_core::Entity, u64) {
         .insert(
             entity,
             ScriptTypeId(2),
-            ManagedScriptEntry::new(
-                ScriptSlot::new(GCHandle(77), bits, CallbackMask::NONE),
-                Vec::new(),
-            ),
+            ManagedScriptEntry::new(ScriptSlot::new(GCHandle(77), bits, CallbackMask::NONE), Vec::new()),
             0,
         )
         .unwrap();
-    let attachment = store
-        .get(entity, ScriptTypeId(2))
-        .unwrap()
-        .attachment_identity();
+    let attachment = store.get(entity, ScriptTypeId(2)).unwrap().attachment_identity();
     (client, entity, attachment)
 }
 
@@ -41,9 +35,7 @@ fn send(entity: acacia_core::Entity, attachment: u64) -> u32 {
 #[test]
 fn managed_sender_reports_readiness_and_shared_queue_pressure_before_flush() {
     let (mut client, entity, attachment) = fixture();
-    let send_in = |scope: &mut DeferredWorldScope<'_>| {
-        cross_world(scope.world(), || send(entity, attachment))
-    };
+    let send_in = |scope: &mut DeferredWorldScope<'_>| cross_world(scope.world(), || send(entity, attachment));
     let sent = enter_world(&mut client.world, |bound| {
         bound.with_mut(|world| {
             for commit in [false, true] {
@@ -76,11 +68,7 @@ fn managed_sender_reports_readiness_and_shared_queue_pressure_before_flush() {
 #[test]
 fn deferred_managed_rpc_rechecks_method_ownership_after_registration_changes() {
     let (mut client, entity, attachment) = fixture();
-    let generation = client
-        .world
-        .resource::<ReplicationBridgeSession>()
-        .status()
-        .generation;
+    let generation = client.world.resource::<ReplicationBridgeSession>().status().generation;
     let request = ScriptRpcRequest {
         permit: None,
         entity,
@@ -97,8 +85,5 @@ fn deferred_managed_rpc_rechecks_method_ownership_after_registration_changes() {
     let mut inbox = ScriptRpcInbox::default();
     inbox.register(method).unwrap();
     client.world.insert_resource(inbox);
-    assert_eq!(
-        request.apply(&mut client.world),
-        Err(ScriptRpcError::UnknownEntity)
-    );
+    assert_eq!(request.apply(&mut client.world), Err(ScriptRpcError::UnknownEntity));
 }

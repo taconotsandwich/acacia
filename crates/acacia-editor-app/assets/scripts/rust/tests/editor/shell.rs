@@ -1,8 +1,7 @@
 use super::*;
 
 fn status_context(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> String {
-    let (label, detail, _, _) =
-        acacia_editor::presentation::preview::world_viewport_context(snapshot);
+    let (label, detail, _, _) = acacia_editor::presentation::preview::world_viewport_context(snapshot);
     if detail.is_empty() {
         label
     } else {
@@ -18,12 +17,8 @@ fn main_window_frame_has_no_toolbar_row_between_menubar_and_dock() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
-            acacia_ui_mount::presentation_element_rect(
-                &app.world,
-                document,
-                document.element_handle(id).unwrap(),
-            )
-            .unwrap()
+            acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
+                .unwrap()
         };
         assert!(document.element_handle("project-name").is_none());
         let file = rect("menu-file-open");
@@ -52,12 +47,8 @@ fn a_bar_menu_opens_flush_under_its_item() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
-            acacia_ui_mount::presentation_element_rect(
-                &app.world,
-                document,
-                document.element_handle(id).unwrap(),
-            )
-            .unwrap()
+            acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
+                .unwrap()
         };
         let title = rect("menu-edit-open");
         let menu = rect("menu-edit");
@@ -79,12 +70,7 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
             document.element_handle("world-surface").unwrap(),
         )
     };
-    let handle = app
-        .world
-        .get_component::<UICanvas>(entity)
-        .unwrap()
-        .document
-        .clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -98,21 +84,9 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
         assert_ne!(document.generation(), generation);
         let surface = document.element_handle("world-surface").unwrap();
         assert_ne!(surface, old_surface);
-        let surfaces = app
-            .world
-            .resource::<acacia_editor_ui::surfaces::EditorSurfaces>();
-        assert!(
-            surfaces
-                .targets
-                .iter()
-                .any(|target| target.element == surface)
-        );
-        assert!(
-            !surfaces
-                .targets
-                .iter()
-                .any(|target| target.element == old_surface)
-        );
+        let surfaces = app.world.resource::<acacia_editor_ui::surfaces::EditorSurfaces>();
+        assert!(surfaces.targets.iter().any(|target| target.element == surface));
+        assert!(!surfaces.targets.iter().any(|target| target.element == old_surface));
         let context = document.element_handle("status-context").unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_text(document, context).unwrap(),
@@ -165,10 +139,7 @@ fn authored_editor_mounts_and_tracks_the_session() {
     ));
     app.update();
     app.update();
-    assert_eq!(
-        thread.handle().read().snapshot.active_tool.as_str(),
-        "select"
-    );
+    assert_eq!(thread.handle().read().snapshot.active_tool.as_str(), "select");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -213,10 +184,7 @@ fn panel_text_follows_the_editor_type_scale() {
                 "dock-tab",
             )
             .unwrap();
-        assert_eq!(
-            document.style(document.resolve(tab).unwrap()).font_size,
-            11.0
-        );
+        assert_eq!(document.style(document.resolve(tab).unwrap()).font_size, 11.0);
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();

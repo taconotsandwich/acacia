@@ -5,8 +5,7 @@ use super::runtime::{CoreClrRuntime, ScriptingError};
 
 /// Function pointer types for reload operations.
 /// These are resolved from the managed ReloadBridge class.
-pub type SerializeAllFn =
-    unsafe extern "C" fn(buffer_ptr: *mut *mut u8, buffer_len: *mut i32) -> i32;
+pub type SerializeAllFn = unsafe extern "C" fn(buffer_ptr: *mut *mut u8, buffer_len: *mut i32) -> i32;
 pub type DeserializeAllFn = unsafe extern "C" fn(buffer_ptr: *const u8, buffer_len: i32) -> i32;
 pub type ApplyPatchFn = unsafe extern "C" fn(
     assembly_name_ptr: *const u8,
@@ -48,32 +47,12 @@ impl ReloadCallbacks {
         // entry whose native signature is the type of the field it fills.
         unsafe {
             Ok(Self {
-                serialize_all: runtime.get_function_pointer(
-                    engine_dll,
-                    bridge_type,
-                    "SerializeAll",
-                )?,
-                deserialize_all: runtime.get_function_pointer(
-                    engine_dll,
-                    bridge_type,
-                    "DeserializeAll",
-                )?,
+                serialize_all: runtime.get_function_pointer(engine_dll, bridge_type, "SerializeAll")?,
+                deserialize_all: runtime.get_function_pointer(engine_dll, bridge_type, "DeserializeAll")?,
                 apply_patch: runtime.get_function_pointer(engine_dll, bridge_type, "ApplyPatch")?,
-                get_reload_mode: runtime.get_function_pointer(
-                    engine_dll,
-                    bridge_type,
-                    "GetReloadMode",
-                )?,
-                prepare_for_reload: runtime.get_function_pointer(
-                    engine_dll,
-                    bridge_type,
-                    "PrepareForReload",
-                )?,
-                complete_reload: runtime.get_function_pointer(
-                    engine_dll,
-                    bridge_type,
-                    "CompleteReload",
-                )?,
+                get_reload_mode: runtime.get_function_pointer(engine_dll, bridge_type, "GetReloadMode")?,
+                prepare_for_reload: runtime.get_function_pointer(engine_dll, bridge_type, "PrepareForReload")?,
+                complete_reload: runtime.get_function_pointer(engine_dll, bridge_type, "CompleteReload")?,
             })
         }
     }
@@ -87,10 +66,7 @@ impl ReloadCallbacks {
 ///
 /// The caller must invoke this after every successful full reload and
 /// replace the stale `ReloadCallbacks` with the returned value.
-pub fn re_resolve_callbacks(
-    runtime: &CoreClrRuntime,
-    engine_dll: &Path,
-) -> Result<ReloadCallbacks, ScriptingError> {
+pub fn re_resolve_callbacks(runtime: &CoreClrRuntime, engine_dll: &Path) -> Result<ReloadCallbacks, ScriptingError> {
     ReloadCallbacks::resolve(runtime, engine_dll)
 }
 

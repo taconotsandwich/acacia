@@ -11,8 +11,8 @@ use std::time::Duration;
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_ecs::{
-    Active, Component, Entity, GlobalTransform3D, LocalTransform3D, Phase, Query, World,
-    enable_profiling, take_frame_timings,
+    Active, Component, Entity, GlobalTransform3D, LocalTransform3D, Phase, Query, World, enable_profiling,
+    take_frame_timings,
 };
 use acacia_node::NodePlugin;
 use acacia_physics3d::{BodyType3D, Collider3D, Rigidbody3D};
@@ -250,9 +250,7 @@ fn build(tier: &Tier) -> App {
 }
 
 fn frame(app: &mut App) {
-    app.world
-        .resource_mut::<Time>()
-        .advance_before_schedule(FRAME);
+    app.world.resource_mut::<Time>().advance_before_schedule(FRAME);
     app.update();
 }
 
@@ -296,9 +294,7 @@ fn measure(tier: &Tier) {
                 (true, false) => &mut frame_work.game_declared,
             };
             *slot += system.duration_us;
-            let entry = per_system
-                .entry(system.name.clone())
-                .or_insert((system.exclusive, 0.0));
+            let entry = per_system.entry(system.name.clone()).or_insert((system.exclusive, 0.0));
             entry.1 += system.duration_us;
         }
         totals.push(timings.total_us);

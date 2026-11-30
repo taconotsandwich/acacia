@@ -32,18 +32,11 @@ pub(super) fn source(
     acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
 }
 
-pub(super) fn center(
-    app: &App,
-    entity: acacia_core::Entity,
-    element: acacia_ui_api::UiElementId,
-) -> [f32; 2] {
+pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 fn secondary(app: &mut App, point: [f32; 2]) {
@@ -88,9 +81,7 @@ fn native_request(app: &mut App) -> acacia_window::WindowContextMenuRequest {
 fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results() {
     let (mut app, thread, entity) = fixture();
     let (first, second) = roots(&thread);
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .set_native(true);
+    app.world.resource_mut::<acacia_window::WindowMenus>().set_native(true);
     run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.len();
     context(&mut app, entity, &first);
@@ -114,15 +105,11 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
             )
         );
     }
-    assert!(
-        app.world
-            .resource_mut::<acacia_window::WindowMenus>()
-            .finish_context(
-                request.window,
-                request.id,
-                Ok(Some("hierarchy-duplicate".into()))
-            )
-    );
+    assert!(app.world.resource_mut::<acacia_window::WindowMenus>().finish_context(
+        request.window,
+        request.id,
+        Ok(Some("hierarchy-duplicate".into()))
+    ));
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before + 1);
     thread.handle().command(|session| session.undo()).unwrap();
@@ -138,13 +125,11 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
         .handle()
         .command(move |session| session.select_node(&second))
         .unwrap();
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .finish_context(
-            request.window,
-            request.id,
-            Ok(Some("hierarchy-delete".into())),
-        );
+    app.world.resource_mut::<acacia_window::WindowMenus>().finish_context(
+        request.window,
+        request.id,
+        Ok(Some("hierarchy-delete".into())),
+    );
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
     context(&mut app, entity, &first);
@@ -186,17 +171,11 @@ fn a_secondary_press_below_the_rows_opens_no_menu_and_a_click_there_clears_the_s
                 .take_context_requests()
                 .is_empty()
         );
-        assert_eq!(
-            thread.handle().read().snapshot.selected_node_ids,
-            vec![second.clone()]
-        );
+        assert_eq!(thread.handle().read().snapshot.selected_node_ids, vec![second.clone()]);
     }
     click_at(&mut app, blank);
     assert!(thread.handle().read().snapshot.selected_node_ids.is_empty());
-    assert_eq!(
-        thread.handle().read().snapshot.undo_label,
-        "Clear selection"
-    );
+    assert_eq!(thread.handle().read().snapshot.undo_label, "Clear selection");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -233,21 +212,13 @@ fn a_secondary_press_on_the_chevron_opens_no_menu_and_keeps_the_selection() {
                 .take_context_requests()
                 .is_empty()
         );
-        assert_eq!(
-            thread.handle().read().snapshot.selected_node_ids,
-            vec![child.clone()]
-        );
+        assert_eq!(thread.handle().read().snapshot.selected_node_ids, vec![child.clone()]);
     }
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .set_native(false);
+    app.world.resource_mut::<acacia_window::WindowMenus>().set_native(false);
     run_until_idle(&mut app);
     context(&mut app, entity, &parent);
     assert!(menu_open(&app, entity));
-    assert_eq!(
-        thread.handle().read().snapshot.selected_node_ids,
-        vec![parent]
-    );
+    assert_eq!(thread.handle().read().snapshot.selected_node_ids, vec![parent]);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -257,9 +228,7 @@ fn entries(menu: &acacia_window::WindowMenu) -> Vec<(String, bool)> {
         .iter()
         .map(|entry| match entry {
             acacia_window::WindowMenuEntry::Item(item) => (item.label.clone(), item.enabled),
-            acacia_window::WindowMenuEntry::Menu(menu) => {
-                (format!("{} >", menu.label), menu.enabled)
-            }
+            acacia_window::WindowMenuEntry::Menu(menu) => (format!("{} >", menu.label), menu.enabled),
             acacia_window::WindowMenuEntry::System(_) => ("system".into(), false),
             acacia_window::WindowMenuEntry::Separator => ("-".into(), false),
         })
@@ -273,9 +242,7 @@ fn entries(menu: &acacia_window::WindowMenu) -> Vec<(String, bool)> {
 fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
     let (mut app, thread, entity) = fixture();
     let (first, second) = roots(&thread);
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .set_native(true);
+    app.world.resource_mut::<acacia_window::WindowMenus>().set_native(true);
     run_until_idle(&mut app);
     let expected = |single: bool, mark: &str| {
         let mut rows = vec![
@@ -285,10 +252,7 @@ fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
             ("Rename".to_owned(), single),
             ("Duplicate".to_owned(), true),
             ("Save as Node Asset".to_owned(), single),
-            (
-                "Mark for Reparent (or drag a row to move it directly)".to_owned(),
-                true,
-            ),
+            ("Mark for Reparent (or drag a row to move it directly)".to_owned(), true),
         ];
         rows.push(if mark.is_empty() {
             ("Move Marked Here (nothing marked)".to_owned(), false)
@@ -302,27 +266,21 @@ fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
     let request = native_request(&mut app);
     assert_eq!(entries(&request.menu), expected(true, ""));
     let before = thread.handle().read().snapshot.nodes.clone();
-    assert!(
-        app.world
-            .resource_mut::<acacia_window::WindowMenus>()
-            .finish_context(
-                request.window,
-                request.id,
-                Ok(Some("hierarchy-create".into()))
-            )
-    );
+    assert!(app.world.resource_mut::<acacia_window::WindowMenus>().finish_context(
+        request.window,
+        request.id,
+        Ok(Some("hierarchy-create".into()))
+    ));
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
 
     context(&mut app, entity, &first);
     let request = native_request(&mut app);
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .finish_context(
-            request.window,
-            request.id,
-            Ok(Some("hierarchy-mark".into())),
-        );
+    app.world.resource_mut::<acacia_window::WindowMenus>().finish_context(
+        request.window,
+        request.id,
+        Ok(Some("hierarchy-mark".into())),
+    );
     run_until_idle(&mut app);
     let selection = vec![first.clone(), second.clone()];
     thread
@@ -342,9 +300,7 @@ fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
         .finish_context(request.window, request.id, Ok(None));
     run_until_idle(&mut app);
 
-    app.world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .set_native(false);
+    app.world.resource_mut::<acacia_window::WindowMenus>().set_native(false);
     run_until_idle(&mut app);
     context(&mut app, entity, &first);
     assert!(menu_open(&app, entity));
@@ -367,10 +323,7 @@ fn escape_closes_the_hierarchy_menu_and_keeps_the_selection() {
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     run_until_idle(&mut app);
     assert!(!menu_open(&app, entity));
-    assert_eq!(
-        thread.handle().read().snapshot.selected_node_ids,
-        vec![first.clone()]
-    );
+    assert_eq!(thread.handle().read().snapshot.selected_node_ids, vec![first.clone()]);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -389,10 +342,7 @@ fn hierarchy_context_preserves_multi_selection_for_duplicate_and_delete() {
     context(&mut app, entity, &first);
     assert_eq!(thread.handle().read().snapshot.selected_node_ids.len(), 2);
     command(&mut app, entity, "hierarchy-duplicate");
-    assert_eq!(
-        thread.handle().read().snapshot.nodes.len(),
-        before.len() + 2
-    );
+    assert_eq!(thread.handle().read().snapshot.nodes.len(), before.len() + 2);
     thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     let selection = vec![first.clone(), second];
@@ -482,15 +432,7 @@ fn hierarchy_mark_and_move_uses_history_and_discards_a_stale_context_action() {
     let before = thread.handle().read().snapshot.nodes.clone();
     context(&mut app, entity, &first);
     command(&mut app, entity, "hierarchy-mark");
-    assert_eq!(
-        thread
-            .handle()
-            .read()
-            .snapshot
-            .presentation
-            .reparent_marked_node,
-        first
-    );
+    assert_eq!(thread.handle().read().snapshot.presentation.reparent_marked_node, first);
     context(&mut app, entity, &second);
     command(&mut app, entity, "hierarchy-reparent");
     assert_eq!(
@@ -569,9 +511,7 @@ fn a_hierarchy_row_fills_while_the_pointer_rests_on_its_label() {
     let fill = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let color = document
-            .style(document.resolve(row.element).unwrap())
-            .background_color;
+        let color = document.style(document.resolve(row.element).unwrap()).background_color;
         [color.r, color.g, color.b, color.a]
     };
     let (label, height) = {

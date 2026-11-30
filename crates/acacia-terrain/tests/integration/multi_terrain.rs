@@ -11,9 +11,8 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainCollider, TerrainData,
-    TerrainGpuStorage, TerrainTile, TileData, TileState, sync_terrain_colliders_system,
-    terrain_streaming_system,
+    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainGpuStorage,
+    TerrainTile, TileData, TileState, sync_terrain_colliders_system, terrain_streaming_system,
 };
 use glam::{UVec2, Vec2, Vec3};
 
@@ -93,10 +92,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         None => return,
     };
     for child in children {
-        let Some(tile) = world
-            .get_component::<TerrainTile>(child)
-            .map(|tile| tile.clone())
-        else {
+        let Some(tile) = world.get_component::<TerrainTile>(child).map(|tile| tile.clone()) else {
             continue;
         };
         if tile.state == TileState::Loading
@@ -160,16 +156,8 @@ fn two_terrains_each_get_independent_tile_sets_and_colliders() {
                 .collect()
         })
         .unwrap_or_default();
-    for expected in &[
-        UVec2::new(0, 0),
-        UVec2::new(1, 0),
-        UVec2::new(0, 1),
-        UVec2::new(1, 1),
-    ] {
-        assert!(
-            b_coords.contains(expected),
-            "B should have tile {expected:?}",
-        );
+    for expected in &[UVec2::new(0, 0), UVec2::new(1, 0), UVec2::new(0, 1), UVec2::new(1, 1)] {
+        assert!(b_coords.contains(expected), "B should have tile {expected:?}",);
     }
 
     // Sync colliders. Each terrain should produce 4 TerrainCollider
@@ -195,19 +183,15 @@ fn two_terrains_each_get_independent_tile_sets_and_colliders() {
     // (64, 0, 0). Terrain B is at world (1000, 1000); its tile
     // (1, 0) sits at world (1064, 0, 1000).
     let find_transform_for = |parent: Entity, coord: UVec2| -> Option<LocalTransform3D> {
-        world
-            .get_component::<Children>(parent)?
-            .0
-            .iter()
-            .find_map(|child| {
-                let tile = world.get_component::<TerrainTile>(*child)?;
-                if tile.coord != coord {
-                    return None;
-                }
-                world
-                    .get_component::<LocalTransform3D>(*child)
-                    .map(|transform| *transform)
-            })
+        world.get_component::<Children>(parent)?.0.iter().find_map(|child| {
+            let tile = world.get_component::<TerrainTile>(*child)?;
+            if tile.coord != coord {
+                return None;
+            }
+            world
+                .get_component::<LocalTransform3D>(*child)
+                .map(|transform| *transform)
+        })
     };
     let a_10 = find_transform_for(a, UVec2::new(1, 0)).expect("A tile (1, 0) has transform");
     assert_eq!(a_10.position, Vec3::new(64.0, 0.0, 0.0));

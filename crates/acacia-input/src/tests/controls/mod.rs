@@ -12,10 +12,7 @@ fn controls_macro_ids_match_the_runtime_ids() {
     let action = |map: &str, name: &str| runtime.maps[map].actions[name].action_id;
 
     let gameplay = PlayerControls::GAMEPLAY;
-    assert_eq!(
-        player_controls::Gameplay::MAP.id(),
-        runtime.maps["Gameplay"].map_id
-    );
+    assert_eq!(player_controls::Gameplay::MAP.id(), runtime.maps["Gameplay"].map_id);
     assert_eq!(gameplay.r#move.id(), action("Gameplay", "Move"));
     assert_eq!(gameplay.jump.id(), action("Gameplay", "Jump"));
     assert_eq!(gameplay.throttle.id(), action("Gameplay", "Throttle"));
@@ -32,10 +29,7 @@ fn controls_macro_ids_match_the_runtime_ids() {
         runtime.maps["Menu"].map_id
     );
 
-    assert_eq!(
-        player_controls::Debug::MAP.id(),
-        runtime.maps["Debug"].map_id
-    );
+    assert_eq!(player_controls::Debug::MAP.id(), runtime.maps["Debug"].map_id);
     assert_eq!(PlayerControls::DEBUG.raw.id(), action("Debug", "Raw"));
 }
 

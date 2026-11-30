@@ -1,15 +1,13 @@
 use super::*;
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingStatus, input::types::AudioInputDiagnostics,
-    input::types::AudioInputFormat, input::types::AudioInputPosition,
+    input::processing::AudioInputProcessingStatus, input::types::AudioInputDiagnostics, input::types::AudioInputFormat,
+    input::types::AudioInputPosition,
 };
 use acacia_audio_pcm::AudioPcmRead;
 use acacia_audio_voice::drift::AudioInputDriftStatus;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct AudioInputSessionId(pub u64);
 pub(super) type RetiredMonitors = Arc<Mutex<Vec<StreamingVoiceProducer>>>;
 
@@ -87,9 +85,7 @@ impl AudioInputSession {
         &self,
         options: acacia_audio_pcm::AudioPcmOptions,
     ) -> Result<acacia_audio_pcm::AudioPcmSubscription, AudioError> {
-        self.attach_pcm(|format, clock, memory| {
-            acacia_audio_pcm::subscribe(format, clock, options, memory)
-        })
+        self.attach_pcm(|format, clock, memory| acacia_audio_pcm::subscribe(format, clock, options, memory))
     }
 
     /// Record PCM at the stable capture format independently of reads and monitoring.
@@ -97,9 +93,7 @@ impl AudioInputSession {
         &self,
         options: acacia_audio_pcm::recording::AudioRecordingOptions,
     ) -> Result<acacia_audio_pcm::recording::AudioRecording, AudioError> {
-        self.attach_pcm(|format, _clock, memory| {
-            acacia_audio_pcm::recording::start(format, options, None, memory)
-        })
+        self.attach_pcm(|format, _clock, memory| acacia_audio_pcm::recording::start(format, options, None, memory))
     }
 
     /// Record stable-format input into a new WAV and timestamp sidecar.
@@ -165,10 +159,7 @@ impl AudioInputSession {
         self.lock().monitor_drift()
     }
     #[cfg(any(test, feature = "test-support"))]
-    pub fn with_capture(
-        reader: CaptureReader,
-        format: AudioInputFormat,
-    ) -> Result<Self, AudioError> {
+    pub fn with_capture(reader: CaptureReader, format: AudioInputFormat) -> Result<Self, AudioError> {
         Ok(Self::new(
             SessionState::from_capture(None, reader, format)?,
             Arc::default(),
@@ -181,17 +172,21 @@ impl SessionState {
         let capture = self.capture.as_ref()?;
         #[cfg(target_arch = "wasm32")]
         {
-            Some(capture._owner.as_ref().map_or_else(
-                AudioInputProcessingStatus::default,
-                web::Owner::processing_status,
-            ))
+            Some(
+                capture
+                    ._owner
+                    .as_ref()
+                    .map_or_else(AudioInputProcessingStatus::default, web::Owner::processing_status),
+            )
         }
         #[cfg(all(target_os = "android", not(test)))]
         {
-            Some(capture._owner.as_ref().map_or_else(
-                AudioInputProcessingStatus::default,
-                android::Owner::processing_status,
-            ))
+            Some(
+                capture
+                    ._owner
+                    .as_ref()
+                    .map_or_else(AudioInputProcessingStatus::default, android::Owner::processing_status),
+            )
         }
         #[cfg(target_os = "ios")]
         {
@@ -271,9 +266,7 @@ impl SessionState {
     }
 
     pub fn is_suspended(&self) -> bool {
-        self.capture
-            .as_ref()
-            .is_some_and(|capture| capture.shared.suspended())
+        self.capture.as_ref().is_some_and(|capture| capture.shared.suspended())
     }
 
     pub fn format(&self) -> Option<AudioInputFormat> {
@@ -311,17 +304,13 @@ impl SessionState {
     pub fn position(&self) -> AudioInputPosition {
         self.capture
             .as_ref()
-            .map_or_else(AudioInputPosition::default, |capture| {
-                capture.reader().position()
-            })
+            .map_or_else(AudioInputPosition::default, |capture| capture.reader().position())
     }
 
     pub fn diagnostics(&self) -> AudioInputDiagnostics {
         self.capture
             .as_ref()
-            .map_or_else(AudioInputDiagnostics::default, |capture| {
-                capture.reader().diagnostics()
-            })
+            .map_or_else(AudioInputDiagnostics::default, |capture| capture.reader().diagnostics())
     }
 
     /// The host's message from the last lost device or failed permission

@@ -1,9 +1,7 @@
 //! The microphone monitor exports over a world holding a capture on the
 //! test ring and a state whose commands land on a receiver.
 
-use crate::ffi_types::{
-    FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions,
-};
+use crate::ffi_types::{FfiAudioConcurrencyGroup, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_ecs::world::World;
@@ -17,8 +15,8 @@ use super::exports::{RATE, capturing_world, monitor_with};
 use super::*;
 use crate::device::{
     input::{
-        acacia_audio_input_get_monitor_voice, acacia_audio_input_is_capturing,
-        acacia_audio_input_monitor, acacia_audio_input_stop, acacia_audio_input_stop_monitor,
+        acacia_audio_input_get_monitor_voice, acacia_audio_input_is_capturing, acacia_audio_input_monitor,
+        acacia_audio_input_stop, acacia_audio_input_stop_monitor,
     },
     pcm_stream::{acacia_audio_pcm_stream_open, acacia_audio_pcm_stream_release},
     voice::acacia_audio_voice_stop,
@@ -27,9 +25,7 @@ use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings,
-};
+use acacia_audio_mixer::{event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings};
 use acacia_audio_pcm::managed::ManagedSubscriptions;
 
 fn monitor_voice(session: u64) -> Option<u32> {
@@ -73,17 +69,11 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        let Ok(AudioCommand::PlayStream {
-            voice_id, start, ..
-        }) = commands.try_recv()
-        else {
+        let Ok(AudioCommand::PlayStream { voice_id, start, .. }) = commands.try_recv() else {
             panic!("the monitor did not play a stream");
         };
         assert_eq!(voice_id, VoiceId(voice));
-        assert_eq!(
-            (start.bus, start.volume, start.priority),
-            (BusId(0), 0.5, 200)
-        );
+        assert_eq!((start.bus, start.volume, start.priority), (BusId(0), 0.5, 200));
         assert_eq!(
             start.fade_in,
             Fade {
@@ -93,10 +83,7 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
         );
         assert_eq!(monitor_voice(session), Some(voice));
 
-        assert_eq!(
-            acacia_audio_input_stop_monitor(session, 250, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_input_stop_monitor(session, 250, 0), StatusCode::Ok);
         let Ok(AudioCommand::StopVoice { voice_id, fade }) = commands.try_recv() else {
             panic!("the monitor voice did not stop");
         };
@@ -109,15 +96,8 @@ fn a_monitor_plays_the_capture_and_stops_behind_its_fade() {
             }
         );
         assert_eq!(monitor_voice(session), None);
-        assert_eq!(
-            acacia_audio_input_is_capturing(session),
-            1,
-            "the capture keeps running"
-        );
-        assert_eq!(
-            acacia_audio_input_stop_monitor(session, 0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_input_is_capturing(session), 1, "the capture keeps running");
+        assert_eq!(acacia_audio_input_stop_monitor(session, 0, 0), StatusCode::Ok);
         assert!(commands.try_recv().is_err(), "no monitor stops nothing");
     })
     .expect("no world is bound");
@@ -130,30 +110,12 @@ fn a_monitor_is_refused_before_anything_reaches_the_mixer() {
         let mut voice = u32::MAX;
 
         // SAFETY: no concurrency options are passed, so no group is read.
-        let status = unsafe {
-            acacia_audio_input_monitor(
-                session,
-                0,
-                1.0,
-                128,
-                0,
-                0,
-                20,
-                1000.0,
-                2.0,
-                None,
-                Out::null(),
-            )
-        };
+        let status =
+            unsafe { acacia_audio_input_monitor(session, 0, 1.0, 128, 0, 0, 20, 1000.0, 2.0, None, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
         for (volume, fade_shape, latency_ms, error) in [
-            (
-                1.0,
-                9,
-                20,
-                "invalid audio parameter fade shape: must be in 0..=3",
-            ),
+            (1.0, 9, 20, "invalid audio parameter fade shape: must be in 0..=3"),
             (
                 1.0,
                 0,
@@ -185,21 +147,14 @@ fn a_monitor_is_refused_before_anything_reaches_the_mixer() {
             monitor_with(session, 1.0, 0, 20, &mut voice),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            peek_last_error(),
-            "invalid audio parameter input: is not capturing"
-        );
+        assert_eq!(peek_last_error(), "invalid audio parameter input: is not capturing");
         assert!(commands.try_recv().is_err(), "nothing reached the mixer");
     })
     .expect("no world is bound");
 }
 
 /// Opens a mono PCM stream at the capture rate under `concurrency`.
-fn open_pcm(
-    concurrency: &FfiAudioConcurrencyOptions,
-    stream: &mut u64,
-    voice: &mut u32,
-) -> StatusCode {
+fn open_pcm(concurrency: &FfiAudioConcurrencyOptions, stream: &mut u64, voice: &mut u32) -> StatusCode {
     let options = FfiAudioPcmStreamOptions {
         sample_rate: RATE,
         latency_ms: 20,
@@ -267,20 +222,14 @@ fn monitor_and_pcm_exports_share_groups_owners_and_protection() {
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        assert!(matches!(
-            commands.try_recv(),
-            Ok(AudioCommand::PlayStream { .. })
-        ));
+        assert!(matches!(commands.try_recv(), Ok(AudioCommand::PlayStream { .. })));
         let mut concurrency = FfiAudioConcurrencyOptions {
             owner: 0,
             protect_from_stealing: 0,
             ..monitor_options
         };
         let (mut stream, mut voice) = (0, u32::MAX);
-        assert_eq!(
-            open_pcm(&concurrency, &mut stream, &mut voice),
-            StatusCode::Ok
-        );
+        assert_eq!(open_pcm(&concurrency, &mut stream, &mut voice), StatusCode::Ok);
         assert_eq!(acacia_audio_voice_stop(voice, 0, 0), StatusCode::Ok);
         assert_eq!(acacia_audio_pcm_stream_release(stream), StatusCode::Ok);
         while commands.try_recv().is_ok() {}
@@ -294,14 +243,8 @@ fn monitor_and_pcm_exports_share_groups_owners_and_protection() {
         assert_eq!((stream, voice), sentinel);
         assert!(commands.is_empty());
         assert_eq!(monitor_voice(session), Some(monitored));
-        assert_eq!(
-            acacia_audio_input_stop_monitor(session, 0, 0),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            open_pcm(&concurrency, &mut stream, &mut voice),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_input_stop_monitor(session, 0, 0), StatusCode::Ok);
+        assert_eq!(open_pcm(&concurrency, &mut stream, &mut voice), StatusCode::Ok);
         assert_eq!(acacia_audio_pcm_stream_release(stream), StatusCode::Ok);
         assert_eq!(acacia_audio_input_is_capturing(session), 1);
     })

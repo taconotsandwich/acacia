@@ -8,12 +8,9 @@ fn edited(text: &str, path: &str, op: DocumentEditOp) -> String {
 
 fn table(key: &str, value: &str) -> acacia_binary::Value {
     acacia_binary::Value::Table(
-        [(
-            key.to_string(),
-            acacia_binary::Value::String(value.to_string()),
-        )]
-        .into_iter()
-        .collect(),
+        [(key.to_string(), acacia_binary::Value::String(value.to_string()))]
+            .into_iter()
+            .collect(),
     )
 }
 
@@ -48,9 +45,9 @@ fn a_missing_array_of_values_stays_inline() {
     let text = edited(
         "name = \"mix\"\n",
         "tags",
-        DocumentEditOp::Set(acacia_binary::Value::Array(vec![
-            acacia_binary::Value::String("loud".to_string()),
-        ])),
+        DocumentEditOp::Set(acacia_binary::Value::Array(vec![acacia_binary::Value::String(
+            "loud".to_string(),
+        )])),
     );
     assert_eq!(text, "name = \"mix\"\ntags = [\"loud\"]\n");
 }

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    BindGroupLayoutEntry, BufferDescriptor, BufferUsages, GraphicsFeatures, MemoryIntent,
-    ObjectHandle, ObjectKind, RhiDevice,
+    BindGroupLayoutEntry, BufferDescriptor, BufferUsages, GraphicsFeatures, MemoryIntent, ObjectHandle, ObjectKind,
+    RhiDevice,
 };
 
 use super::super::device::lock;
@@ -50,9 +50,11 @@ fn descriptor_types_and_pool_sizes_follow_logical_bindings() {
         vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC
     );
     assert_eq!(sizes.len(), 2);
-    assert!(sizes.iter().any(|size| {
-        size.ty == vk::DescriptorType::SAMPLED_IMAGE && size.descriptor_count == 6
-    }));
+    assert!(
+        sizes
+            .iter()
+            .any(|size| { size.ty == vk::DescriptorType::SAMPLED_IMAGE && size.descriptor_count == 6 })
+    );
     assert_eq!(
         shader_stages(ShaderStages::VERTEX | ShaderStages::COMPUTE),
         vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::COMPUTE
@@ -102,10 +104,7 @@ fn live_bind_group_retains_a_destroyed_buffer() {
         })
         .unwrap();
 
-    assert_eq!(
-        Arc::strong_count(lock(&device.buffers).get(buffer).unwrap()),
-        2
-    );
+    assert_eq!(Arc::strong_count(lock(&device.buffers).get(buffer).unwrap()), 2);
     device.destroy(ObjectHandle::Buffer(buffer)).unwrap();
     assert!(matches!(
         device.destroy(ObjectHandle::Buffer(buffer)),
@@ -115,7 +114,5 @@ fn live_bind_group_retains_a_destroyed_buffer() {
         })
     ));
     device.destroy(ObjectHandle::BindGroup(group)).unwrap();
-    device
-        .destroy(ObjectHandle::BindGroupLayout(layout))
-        .unwrap();
+    device.destroy(ObjectHandle::BindGroupLayout(layout)).unwrap();
 }

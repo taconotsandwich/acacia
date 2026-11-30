@@ -13,10 +13,7 @@ use crate::types::{FfiBool, FfiComponentTypeId, FfiEntity};
 /// or no World pointer is set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_has_component(
-    entity: FfiEntity,
-    type_id: FfiComponentTypeId,
-) -> FfiBool {
+pub extern "C" fn acacia_entity_has_component(entity: FfiEntity, type_id: FfiComponentTypeId) -> FfiBool {
     tracing::trace!(
         "acacia_entity_has_component called entity={:?} type_id={:?}",
         entity,
@@ -60,12 +57,7 @@ pub unsafe extern "C" fn acacia_entity_add_component(
         data_len
     );
     if data.is_null() {
-        return report(
-            "data",
-            ArgError::Null {
-                len: Some(data_len),
-            },
-        );
+        return report("data", ArgError::Null { len: Some(data_len) });
     }
     // SAFETY: C# passes `data` as `data_len` bytes of one component value,
     // unchanged for the call.
@@ -73,11 +65,7 @@ pub unsafe extern "C" fn acacia_entity_add_component(
         Ok(bytes) => bytes,
         Err(err) => return report("data", err),
     };
-    add_component(
-        acacia_core::Entity::from(entity),
-        ComponentTypeId::from(type_id),
-        bytes,
-    )
+    add_component(acacia_core::Entity::from(entity), ComponentTypeId::from(type_id), bytes)
 }
 
 fn add_component(e: acacia_core::Entity, cid: ComponentTypeId, bytes: &[u8]) -> StatusCode {
@@ -196,10 +184,7 @@ pub unsafe extern "C" fn acacia_entity_get_component(
 /// `StatusCode::InternalError` if no World is set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_remove_component(
-    entity: FfiEntity,
-    type_id: FfiComponentTypeId,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_remove_component(entity: FfiEntity, type_id: FfiComponentTypeId) -> StatusCode {
     tracing::trace!(
         "acacia_entity_remove_component called entity={:?} type_id={:?}",
         entity,
@@ -264,12 +249,7 @@ pub unsafe extern "C" fn acacia_entity_add_instance(
     out_index: Out<'_, i32>,
 ) -> StatusCode {
     if data.is_null() {
-        return report(
-            "data",
-            ArgError::Null {
-                len: Some(data_len),
-            },
-        );
+        return report("data", ArgError::Null { len: Some(data_len) });
     }
     if out_index.is_null() {
         return report("out_index", ArgError::Null { len: None });
@@ -291,11 +271,7 @@ pub unsafe extern "C" fn acacia_entity_add_instance(
     }
 }
 
-fn add_instance(
-    e: acacia_core::Entity,
-    cid: ComponentTypeId,
-    bytes: &[u8],
-) -> Result<i32, StatusCode> {
+fn add_instance(e: acacia_core::Entity, cid: ComponentTypeId, bytes: &[u8]) -> Result<i32, StatusCode> {
     if is_deferred() {
         return match access::is_alive(e) {
             Ok(true) => {
@@ -340,10 +316,7 @@ fn add_instance(
 /// Returns 0 if the entity is dead, the component is absent, or no World is set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_instance_count(
-    entity: FfiEntity,
-    type_id: FfiComponentTypeId,
-) -> i32 {
+pub extern "C" fn acacia_entity_get_instance_count(entity: FfiEntity, type_id: FfiComponentTypeId) -> i32 {
     let e = acacia_core::Entity::from(entity);
     let cid = ComponentTypeId::from(type_id);
     access::dynamic_instance_count(e, cid)

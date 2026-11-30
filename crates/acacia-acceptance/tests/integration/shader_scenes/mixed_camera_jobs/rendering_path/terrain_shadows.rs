@@ -46,9 +46,7 @@ fn device_without_multiview() -> GpuDevice {
 fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia_core::Entity) {
     let (mut app, target, camera, _) = world_space_app(gpu, 1, white(), terrain);
     face_view(&mut app, camera, 120.0);
-    app.world
-        .resource_mut::<acacia_light3d::ShadowConfig>()
-        .depth_bias = 0.0001;
+    app.world.resource_mut::<acacia_light3d::ShadowConfig>().depth_bias = 0.0001;
     let light = match map {
         Map::Directional { array } => {
             assert_eq!(
@@ -84,10 +82,7 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             app.world.add_component(
                 light,
                 GlobalTransform3D {
-                    rotation: Quat::from_rotation_arc(
-                        Vec3::Z,
-                        Vec3::new(0.0, -1.0, -1.0).normalize(),
-                    ),
+                    rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -1.0, -1.0).normalize()),
                     ..Default::default()
                 },
             );
@@ -108,16 +103,11 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                         .unwrap()
                         .intensity = 0.0;
                 } else {
-                    app.world
-                        .get_component_mut::<PointLight3D>(dummy)
-                        .unwrap()
-                        .intensity = 0.0;
+                    app.world.get_component_mut::<PointLight3D>(dummy).unwrap().intensity = 0.0;
                 }
             }
             let light = occlusion::local_shadow_scene(&mut app, spot, false, layered, 0.0);
-            *app.world
-                .get_component_mut::<GlobalTransform3D>(light)
-                .unwrap() = GlobalTransform3D {
+            *app.world.get_component_mut::<GlobalTransform3D>(light).unwrap() = GlobalTransform3D {
                 position: FACE + Vec3::new(-8.0, 12.0, 8.0),
                 rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(8.0, -12.0, -8.0).normalize()),
                 ..Default::default()
@@ -128,10 +118,7 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                     .unwrap()
                     .intensity = 16000.0;
             } else {
-                app.world
-                    .get_component_mut::<PointLight3D>(light)
-                    .unwrap()
-                    .intensity = 16000.0;
+                app.world.get_component_mut::<PointLight3D>(light).unwrap().intensity = 16000.0;
             }
             let primary = app.world.spawn();
             app.world.add_component(
@@ -160,17 +147,9 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
     (app, target, light)
 }
 
-fn sample(
-    app: &mut App,
-    target: &FrameTarget,
-    gpu: &GpuDevice,
-    map: Map,
-    light: acacia_core::Entity,
-) -> [u8; 4] {
+fn sample(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, map: Map, light: acacia_core::Entity) -> [u8; 4] {
     app.run_frame(FrameExecution::UpdateAndRender);
-    target
-        .render_result()
-        .expect("the shadow control renders an output");
+    target.render_result().expect("the shadow control renders an output");
     let pixels = super::super::read_frame(app, target, gpu);
     if let Map::Directional { array } = map {
         let support = app.world.resource::<acacia_render::MultiviewSupport>().0;
@@ -183,11 +162,7 @@ fn sample(
         assert_eq!(app.world.resource::<ShadowState>().cascades.len(), 4);
     }
     if map.local() {
-        let position = app
-            .world
-            .get_component::<GlobalTransform3D>(light)
-            .unwrap()
-            .position;
+        let position = app.world.get_component::<GlobalTransform3D>(light).unwrap().position;
         let light_index = {
             let lights = app.world.resource::<acacia_material::LightBuffer3D>();
             let buffers = app.world.resource::<acacia_gpu::BufferStore>();
@@ -208,9 +183,8 @@ fn sample(
                 .enumerate()
                 .filter_map(|(index, bytes)| {
                     let record: acacia_material::GpuLight3D = bytemuck::pod_read_unaligned(bytes);
-                    (record.direction_type[3] == kind
-                        && record.position_range[..3] == position.to_array())
-                    .then_some(index as u32)
+                    (record.direction_type[3] == kind && record.position_range[..3] == position.to_array())
+                        .then_some(index as u32)
                 })
                 .collect();
             assert_eq!(matching.len(), 1, "the actual local light is uploaded once");
@@ -220,27 +194,18 @@ fn sample(
         let slots = state
             .slots_of(light, light_index)
             .expect("the actual local light owns shadow slots");
-        let shadows =
-            &state.local_shadows[slots.start as usize..(slots.start + slots.count) as usize];
-        assert!(
-            shadows
-                .iter()
-                .all(|shadow| shadow.world_position == position)
-        );
+        let shadows = &state.local_shadows[slots.start as usize..(slots.start + slots.count) as usize];
+        assert!(shadows.iter().all(|shadow| shadow.world_position == position));
         match map {
             Map::Point { .. } => {
                 assert_eq!(slots.count, POINT_SHADOW_FACE_COUNT);
                 assert!(
                     shadows
                         .iter()
-                        .all(|shadow| shadow.kind == LocalShadowKind::PointFace
-                            && shadow.point_cube_index > 0)
+                        .all(|shadow| shadow.kind == LocalShadowKind::PointFace && shadow.point_cube_index > 0)
                 );
                 assert_eq!(
-                    shadows
-                        .iter()
-                        .map(|shadow| shadow.face_index)
-                        .collect::<Vec<_>>(),
+                    shadows.iter().map(|shadow| shadow.face_index).collect::<Vec<_>>(),
                     (0..POINT_SHADOW_FACE_COUNT).collect::<Vec<_>>()
                 );
             }
@@ -274,10 +239,7 @@ fn casts(gpu: &GpuDevice, map: Map) {
     let (mut app, target, light) = scene(gpu, map, ABOVE);
     terrain_shadows(&mut app, false);
     let lit = sample(&mut app, &target, gpu, map, light);
-    assert!(
-        lit[1] >= 128 && lit[3] == 255,
-        "{map:?}: positive receiver {lit:?}"
-    );
+    assert!(lit[1] >= 128 && lit[3] == 255, "{map:?}: positive receiver {lit:?}");
     terrain_shadows(&mut app, true);
     let shadowed = sample(&mut app, &target, gpu, map, light);
     assert!(
@@ -316,10 +278,7 @@ fn retains_mesh(gpu: &GpuDevice, map: Map) {
     let (mut app, target, light) = scene(gpu, map, BELOW);
     terrain_shadows(&mut app, false);
     let lit = sample(&mut app, &target, gpu, map, light);
-    assert!(
-        lit[1] >= 128 && lit[3] == 255,
-        "{map:?}: positive receiver {lit:?}"
-    );
+    assert!(lit[1] >= 128 && lit[3] == 255, "{map:?}: positive receiver {lit:?}");
     let offset = if map.local() {
         Vec3::new(-4.0, 6.0, 4.0)
     } else {
@@ -334,10 +293,7 @@ fn retains_mesh(gpu: &GpuDevice, map: Map) {
     terrain_shadows(&mut app, true);
     let combined = sample(&mut app, &target, gpu, map, light);
     assert!(
-        combined
-            .iter()
-            .zip(mesh_shadow)
-            .all(|(a, b)| a.abs_diff(b) <= 8),
+        combined.iter().zip(mesh_shadow).all(|(a, b)| a.abs_diff(b) <= 8),
         "{map:?}: terrain below the receiver must preserve mesh depth: {mesh_shadow:?} -> {combined:?}"
     );
 }

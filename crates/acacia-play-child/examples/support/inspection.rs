@@ -11,8 +11,8 @@ use acacia_editor_play::backend_contract::minimal_node;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc_backend::IpcPlayBackend;
 use acacia_editor_play::{
-    GraphRevision, InspectionIdentity, InspectionRecord, InspectionRequest, InspectionUnavailable,
-    PlayModeBackend, PlaySessionId,
+    GraphRevision, InspectionIdentity, InspectionRecord, InspectionRequest, InspectionUnavailable, PlayModeBackend,
+    PlaySessionId,
 };
 use acacia_editor_runtime::{InspectionProvider, RuntimePlayBackend};
 #[cfg(test)]
@@ -70,9 +70,7 @@ impl InspectionProvider for FixtureProvider {
             .map_err(|error| error.to_string())?
             .parse()
             .map_err(|error: uuid::Error| error.to_string())?;
-        let entity = world
-            .lookup_by_id(id)
-            .ok_or_else(|| format!("no entity {id}"))?;
+        let entity = world.lookup_by_id(id).ok_or_else(|| format!("no entity {id}"))?;
         let captures = self.captures.fetch_add(1, Ordering::SeqCst) + 1;
         let mut payload = PAYLOAD_HEADER.to_vec();
         payload.extend_from_slice(&captures.to_le_bytes());
@@ -113,11 +111,8 @@ pub(super) fn read_payload(record: &InspectionRecord) -> Capture {
 pub(super) fn serve_child(wire: impl Write) {
     // The child serves only the fixture's own provider, so an empty registry does,
     // as the benchmark executable and as the unit-test helper alike.
-    acacia_editor_protocol::install_editor_registry(
-        acacia_editor_protocol::EditorRegistry::default(),
-    );
-    let mut backend =
-        RuntimePlayBackend::new(&[]).with_inspection_provider(FixtureProvider::default());
+    acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
+    let mut backend = RuntimePlayBackend::new(&[]).with_inspection_provider(FixtureProvider::default());
     serve::run(BufReader::new(stdin()), wire, &mut backend, None)
         .expect("the service loop must serve until the host is done");
 }
@@ -135,8 +130,7 @@ pub(super) fn fixture_child(project: &TempDir) -> IpcPlayBackend {
             test_binary.display()
         ),
     );
-    IpcPlayBackend::spawn_with_timeout(&script, CHILD_TIMEOUT)
-        .expect("the fixture child must spawn")
+    IpcPlayBackend::spawn_with_timeout(&script, CHILD_TIMEOUT).expect("the fixture child must spawn")
 }
 
 /// Write through a child of its own, so that no concurrently forked process can
@@ -156,8 +150,7 @@ fn write_executable(path: &Path, contents: &str) {
         .write_all(contents.as_bytes())
         .expect("tee must take the script");
     assert!(writer.wait().expect("tee must finish").success());
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
-        .expect("the script must become executable");
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("the script must become executable");
 }
 
 pub(super) fn asking(session: PlaySessionId, query: &[u8]) -> InspectionRequest {
@@ -179,12 +172,9 @@ pub(super) fn entered(project: &TempDir) -> (IpcPlayBackend, PlaySessionId) {
     enter(fixture_child(project), project.path())
 }
 
-pub(super) fn entered_with_script(
-    project: &Path,
-    script: &Path,
-) -> (IpcPlayBackend, PlaySessionId) {
-    let backend = IpcPlayBackend::spawn_with_timeout(script, CHILD_TIMEOUT)
-        .expect("the prepared fixture child must spawn");
+pub(super) fn entered_with_script(project: &Path, script: &Path) -> (IpcPlayBackend, PlaySessionId) {
+    let backend =
+        IpcPlayBackend::spawn_with_timeout(script, CHILD_TIMEOUT).expect("the prepared fixture child must spawn");
     enter(backend, project)
 }
 
@@ -198,11 +188,7 @@ fn enter(mut backend: IpcPlayBackend, project: &Path) -> (IpcPlayBackend, PlaySe
     (backend, session)
 }
 
-pub(super) fn deadline(
-    mut backend: IpcPlayBackend,
-    session: PlaySessionId,
-    timed: bool,
-) -> Duration {
+pub(super) fn deadline(mut backend: IpcPlayBackend, session: PlaySessionId, timed: bool) -> Duration {
     let (completed, completion) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
         backend.set_deadline(Instant::now() + Duration::from_secs(2));
@@ -240,8 +226,7 @@ pub(super) fn prepare(destination: &Path, executable: &Path) -> Result<(), Strin
     std::fs::create_dir_all(destination).map_err(|error| error.to_string())?;
     let child = destination.join("inspection-child");
     std::fs::copy(executable, &child).map_err(|error| error.to_string())?;
-    std::fs::set_permissions(&child, std::fs::Permissions::from_mode(0o755))
-        .map_err(|error| error.to_string())?;
+    std::fs::set_permissions(&child, std::fs::Permissions::from_mode(0o755)).map_err(|error| error.to_string())?;
     let script = launcher(destination);
     write_executable(&destination.join("inspection-child.sh"), &script);
     let manifest = serde_json::json!({
@@ -257,24 +242,21 @@ pub(super) fn prepare(destination: &Path, executable: &Path) -> Result<(), Strin
 }
 
 pub(super) fn validated_script(destination: &Path) -> std::path::PathBuf {
-    let manifest: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(destination.join("manifest.json")).expect("inspection fixture manifest"),
-    )
-    .expect("decode inspection fixture manifest");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(destination.join("manifest.json")).expect("inspection fixture manifest"))
+            .expect("decode inspection fixture manifest");
     assert_eq!(manifest["schema"], 1);
     let driver = std::env::current_exe().expect("retained inspection driver");
     assert_eq!(
         manifest["child_sha256"],
-        acacia_asset::hash_bytes(&std::fs::read(driver).expect("retained driver bytes"))
-            .to_string(),
+        acacia_asset::hash_bytes(&std::fs::read(driver).expect("retained driver bytes")).to_string(),
         "inspection child must match its prepared driver"
     );
     assert_eq!(manifest["script"], launcher(destination));
     let child = destination.join("inspection-child");
     assert_eq!(
         manifest["child_sha256"],
-        acacia_asset::hash_bytes(&std::fs::read(child).expect("retained inspection child"))
-            .to_string()
+        acacia_asset::hash_bytes(&std::fs::read(child).expect("retained inspection child")).to_string()
     );
     let script = destination.join("inspection-child.sh");
     assert_eq!(

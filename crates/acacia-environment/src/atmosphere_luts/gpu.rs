@@ -98,23 +98,9 @@ impl LutGpu {
         textures: &mut TextureStore,
     ) -> Result<Self, ShaderError> {
         let params = uniform_buffer(gpu, "atmosphere", std::mem::size_of::<GpuAtmosphere>())?;
-        let view = uniform_buffer(
-            gpu,
-            "atmosphere sky view",
-            std::mem::size_of::<GpuSkyView>(),
-        )?;
-        let transmittance = create_lut(
-            gpu,
-            textures,
-            "atmosphere transmittance",
-            TRANSMITTANCE_SIZE,
-        );
-        let multiscattering = create_lut(
-            gpu,
-            textures,
-            "atmosphere multi-scattering",
-            MULTISCATTERING_SIZE,
-        );
+        let view = uniform_buffer(gpu, "atmosphere sky view", std::mem::size_of::<GpuSkyView>())?;
+        let transmittance = create_lut(gpu, textures, "atmosphere transmittance", TRANSMITTANCE_SIZE);
+        let multiscattering = create_lut(gpu, textures, "atmosphere multi-scattering", MULTISCATTERING_SIZE);
 
         let transmittance_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("atmosphere transmittance"),
@@ -198,19 +184,9 @@ impl LutGpu {
             aerial: super::aerial::AerialGpu::new(gpu, library)?,
             transmittance,
             multiscattering,
-            transmittance_pipeline: lut_pipeline(
-                gpu,
-                library,
-                "sky_transmittance_lut",
-                &transmittance_layout,
-            )?,
+            transmittance_pipeline: lut_pipeline(gpu, library, "sky_transmittance_lut", &transmittance_layout)?,
             transmittance_group,
-            multiscattering_pipeline: lut_pipeline(
-                gpu,
-                library,
-                "sky_multiscattering_lut",
-                &multiscattering_layout,
-            )?,
+            multiscattering_pipeline: lut_pipeline(gpu, library, "sky_multiscattering_lut", &multiscattering_layout)?,
             multiscattering_group,
             sky_view_pipeline: lut_pipeline(gpu, library, "sky_view_lut", &sky_view_layout)?,
             sky_view_group,
@@ -221,11 +197,7 @@ impl LutGpu {
 
     /// Write `medium` for the next build of the tables to read.
     pub(crate) fn write(&self, gpu: &GpuDevice, medium: &AtmosphereMedium) -> Result<(), GpuError> {
-        gpu.write_buffer(
-            &self.params,
-            0,
-            bytemuck::bytes_of(&GpuAtmosphere::from(medium)),
-        )?;
+        gpu.write_buffer(&self.params, 0, bytemuck::bytes_of(&GpuAtmosphere::from(medium)))?;
         Ok(())
     }
 
@@ -297,21 +269,14 @@ pub(super) fn sampler_entry(binding: u32) -> BindGroupLayoutEntry {
     }
 }
 
-fn create_lut(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    label: &str,
-    size: Extent3d,
-) -> TextureHandle {
+fn create_lut(gpu: &GpuDevice, textures: &mut TextureStore, label: &str, size: Extent3d) -> TextureHandle {
     textures.create(
         gpu,
         &acacia_gpu::TextureDescriptor {
             label,
             size,
             format: LUT_FORMAT,
-            usage: TextureUsages::RENDER_ATTACHMENT
-                | TextureUsages::TEXTURE_BINDING
-                | TextureUsages::COPY_SRC,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
             mip_level_count: 1,
             sample_count: 1,
             dimension: TextureDimension::D2,

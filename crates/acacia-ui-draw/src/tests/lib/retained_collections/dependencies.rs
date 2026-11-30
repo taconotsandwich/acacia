@@ -50,10 +50,7 @@ fn a_reorder_restyles_only_copies_whose_structural_answers_flip() {
     let mut actual = styled(take());
     actual.sort_unstable();
     expected.sort_unstable();
-    assert_eq!(
-        actual, expected,
-        "unchanged sibling answers keep their resolved styles"
-    );
+    assert_eq!(actual, expected, "unchanged sibling answers keep their resolved styles");
 }
 
 pub(super) const OUTSIDE: &str = r#"<html><head><style>
@@ -73,12 +70,8 @@ html,body { margin:0; width:100%; height:100%; }
 #[test]
 fn structural_negation_reaches_outside_siblings_and_inherited_readers() {
     let (mut world, entity) = fixture_with(OUTSIDE, 0);
-    acacia_ui_mount::replace_presentation_collection(
-        state_mut(&mut world, entity),
-        collection(),
-        vec![record(1)],
-    )
-    .unwrap();
+    acacia_ui_mount::replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![record(1)])
+        .unwrap();
     settle(&mut world);
     let inherited = node_index(&world, entity, "#inherited");
     let reader = node_index(&world, entity, "#reader");
@@ -116,16 +109,9 @@ fn structural_style_changes_settle_container_query_readers_in_the_same_frame() {
     );
     let (mut world, entity) = fixture_with(&markup, 0);
     let reader = node_index(&world, entity, "#reader");
-    assert_eq!(
-        canvas(&world, entity).layout_rect(reader).unwrap().width,
-        10.0
-    );
-    acacia_ui_mount::replace_presentation_collection(
-        state_mut(&mut world, entity),
-        collection(),
-        vec![record(1)],
-    )
-    .unwrap();
+    assert_eq!(canvas(&world, entity).layout_rect(reader).unwrap().width, 10.0);
+    acacia_ui_mount::replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![record(1)])
+        .unwrap();
     settle(&mut world);
     assert_eq!(
         canvas(&world, entity).layout_rect(reader).unwrap().width,

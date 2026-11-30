@@ -27,10 +27,7 @@ fn resolved(css: &str, font_size: f32, root_font_size: f32) -> String {
 
 /// `css` with its element-dependent units resolved in `context`.
 fn resolved_in(css: &str, context: &Context) -> String {
-    resolve(css, context)
-        .expect("the lengths must resolve")
-        .0
-        .into_owned()
+    resolve(css, context).expect("the lengths must resolve").0.into_owned()
 }
 
 #[test]
@@ -46,34 +43,19 @@ fn a_rem_is_a_multiple_of_the_root_font_size() {
 #[test]
 fn unit_identifiers_are_case_insensitive() {
     assert_eq!(resolved("1EM 1Rem", 20.0, 10.0), "20px 10px");
-    assert_eq!(
-        resolved_in("1VW 1Vh", &viewport_context(800.0, 600.0)),
-        "8px 6px"
-    );
+    assert_eq!(resolved_in("1VW 1Vh", &viewport_context(800.0, 600.0)), "8px 6px");
 }
 
 #[test]
 fn a_vw_is_a_hundredth_of_the_viewport_width() {
-    assert_eq!(
-        resolved_in("100vw", &viewport_context(800.0, 600.0)),
-        "800px"
-    );
-    assert_eq!(
-        resolved_in("25vw", &viewport_context(800.0, 600.0)),
-        "200px"
-    );
+    assert_eq!(resolved_in("100vw", &viewport_context(800.0, 600.0)), "800px");
+    assert_eq!(resolved_in("25vw", &viewport_context(800.0, 600.0)), "200px");
 }
 
 #[test]
 fn a_vh_is_a_hundredth_of_the_viewport_height() {
-    assert_eq!(
-        resolved_in("100vh", &viewport_context(800.0, 600.0)),
-        "600px"
-    );
-    assert_eq!(
-        resolved_in("50vh", &viewport_context(800.0, 600.0)),
-        "300px"
-    );
+    assert_eq!(resolved_in("100vh", &viewport_context(800.0, 600.0)), "600px");
+    assert_eq!(resolved_in("50vh", &viewport_context(800.0, 600.0)), "300px");
 }
 
 #[test]
@@ -95,10 +77,7 @@ fn vmin_and_vmax_are_hundredths_of_the_shorter_and_the_longer_side() {
 #[test]
 fn a_viewport_unit_written_inside_a_function_is_resolved_too() {
     assert_eq!(
-        resolved_in(
-            "min(50vw, calc(100vh - 2rem))",
-            &viewport_context(800.0, 600.0)
-        ),
+        resolved_in("min(50vw, calc(100vh - 2rem))", &viewport_context(800.0, 600.0)),
         "min(400px, calc(600px - 32px))"
     );
 }
@@ -199,10 +178,7 @@ fn dependencies_are_the_union_of_what_each_value_used() {
 
 #[test]
 fn a_length_that_is_no_finite_pixel_count_is_refused() {
-    assert_eq!(
-        resolve("1e30em", &context(f32::MAX, 16.0)),
-        Err(UnitError::NotFinite)
-    );
+    assert_eq!(resolve("1e30em", &context(f32::MAX, 16.0)), Err(UnitError::NotFinite));
 }
 
 #[test]

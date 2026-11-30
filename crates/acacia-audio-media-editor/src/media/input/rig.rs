@@ -10,11 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions,
-    AudioFileRecordingStatus, AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions,
-    AudioInputOptions, AudioInputPermission, AudioInputPosition, AudioInputProcessingCapabilities,
-    AudioInputProcessingStatus, AudioInputSession, AudioMixer, AudioState, BusId, Fade, VoiceId,
-    VoiceState,
+    AudioConfig, AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
+    AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
+    AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
+    AudioState, BusId, Fade, VoiceId, VoiceState,
 };
 
 use super::backend::InputBackend;
@@ -222,11 +221,7 @@ impl InputRig {
         }
         match capture.start_file_recording(&file, options) {
             Ok(recording) => {
-                self.take = Some(InputTake {
-                    recording,
-                    file,
-                    name,
-                });
+                self.take = Some(InputTake { recording, file, name });
             }
             Err(error) => {
                 self.message = format!("The recording cannot start: {}", refusal(&error));
@@ -250,10 +245,7 @@ impl InputRig {
             return;
         }
         if status.limit_reached {
-            self.message = format!(
-                "The recording reached its limit of {} frames.",
-                status.max_frames
-            );
+            self.message = format!("The recording reached its limit of {} frames.", status.max_frames);
         }
         self.serial += 1;
         self.finished = Some(FinishedTake {
@@ -287,12 +279,7 @@ impl InputRig {
     /// reads what comes out.
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
-        let output = self
-            .app
-            .world
-            .resource::<AudioState>()
-            .render(frames)
-            .unwrap();
+        let output = self.app.world.resource::<AudioState>().render(frames).unwrap();
         self.app.update();
         output
     }
@@ -320,11 +307,7 @@ impl Rig for InputRig {
             InputCommand::Stop => self.close(),
             InputCommand::Monitor(options) => self.start_monitor(&options),
             InputCommand::StopMonitor => self.stop_monitor(),
-            InputCommand::Record {
-                file,
-                name,
-                options,
-            } => self.record(file, name, options),
+            InputCommand::Record { file, name, options } => self.record(file, name, options),
             InputCommand::StopRecording => self.finish_recording(),
             InputCommand::CancelRecording => self.cancel_recording(),
         }
@@ -333,11 +316,7 @@ impl Rig for InputRig {
     fn tick(&mut self) {
         self.app.update();
         // The runtime closes the file itself at the limit, or on a write that fails.
-        if self
-            .take
-            .as_ref()
-            .is_some_and(|take| take.recording.status().finished)
-        {
+        if self.take.as_ref().is_some_and(|take| take.recording.status().finished) {
             self.finish_recording();
         }
         if self.capture.is_some() && self.playing.load(Ordering::Acquire) {
@@ -349,17 +328,14 @@ impl Rig for InputRig {
             return;
         };
         if !capture.is_capturing() {
-            let reason = capture
-                .error()
-                .unwrap_or_else(|| "the input stream stopped".to_owned());
+            let reason = capture.error().unwrap_or_else(|| "the input stream stopped".to_owned());
             self.close();
             self.message = format!("The input was lost: {reason}");
             return;
         }
         let voice = self.monitor.map(|monitor| monitor.voice);
-        if voice.is_some_and(|voice| {
-            self.app.world.resource::<AudioState>().voice_state(voice) == VoiceState::Inactive
-        }) {
+        if voice.is_some_and(|voice| self.app.world.resource::<AudioState>().voice_state(voice) == VoiceState::Inactive)
+        {
             self.monitor = None;
         }
     }
@@ -408,12 +384,9 @@ impl Drop for InputRig {
 fn refusal(error: &AudioError) -> String {
     match error {
         AudioError::InputPermission(AudioInputPermission::Denied) => {
-            "The microphone is denied. Grant it in the system settings, then start again."
-                .to_owned()
+            "The microphone is denied. Grant it in the system settings, then start again.".to_owned()
         }
-        AudioError::InputPermission(AudioInputPermission::Undetermined) => {
-            "Ask for the microphone first.".to_owned()
-        }
+        AudioError::InputPermission(AudioInputPermission::Undetermined) => "Ask for the microphone first.".to_owned(),
         AudioError::InputPermission(AudioInputPermission::Pending) => {
             "The answer about the microphone has not come yet.".to_owned()
         }
@@ -426,7 +399,5 @@ pub(super) fn spawn_input(
     backend: impl FnOnce() -> Box<dyn InputBackend> + Send + 'static,
     playing: Arc<AtomicBool>,
 ) -> Result<Worker<InputRig>, String> {
-    Worker::spawn("acacia-audio-input", move || {
-        InputRig::new(backend(), playing)
-    })
+    Worker::spawn("acacia-audio-input", move || InputRig::new(backend(), playing))
 }

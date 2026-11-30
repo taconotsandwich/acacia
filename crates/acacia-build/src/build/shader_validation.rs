@@ -43,8 +43,8 @@ pub(super) fn step_validate_engine_shaders() -> Result<(), CliError> {
     eprintln!("validating engine shader corpus...");
     let mut registry = acacia_shader_groups::ShaderRegistry::default();
     crate::package_shaders::register(&mut registry);
-    let report = acacia_shader_aot::validate_registries(&registry.registries)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    let report =
+        acacia_shader_aot::validate_registries(&registry.registries).map_err(|e| CliError::Other(e.to_string()))?;
     eprintln!("  engine shader corpus ok: {report}");
     Ok(())
 }
@@ -109,10 +109,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
 }
 
 #[cfg(feature = "acacia-rendering")]
-fn bake_shader_library(
-    ctx: &BuildContext,
-    inputs: ProjectShaderInputs,
-) -> Result<ShaderBuildOutput, CliError> {
+fn bake_shader_library(ctx: &BuildContext, inputs: ProjectShaderInputs) -> Result<ShaderBuildOutput, CliError> {
     // A tool links wgpu next to the native backend and picks one when it
     // starts, so its library carries an artifact for each.
     let backends = ctx
@@ -127,15 +124,10 @@ fn bake_shader_library(
         .collect::<Vec<_>>();
     let mut registry = acacia_shader_groups::ShaderRegistry::default();
     crate::package_shaders::register(&mut registry);
-    let engine_registries = acacia_shader_aot::player_shader_registries(
-        &registry.groups,
-        ctx.engine_packages.enabled(),
-    );
+    let engine_registries =
+        acacia_shader_aot::player_shader_registries(&registry.groups, ctx.engine_packages.enabled());
 
-    let names = backends
-        .iter()
-        .map(|backend| backend.name())
-        .collect::<Vec<_>>();
+    let names = backends.iter().map(|backend| backend.name()).collect::<Vec<_>>();
     eprintln!("  backend: {}", names.join(", "));
     let (library, built_project) = acacia_shader_aot::build_player_shader_library(
         &engine_registries,
@@ -152,16 +144,12 @@ fn bake_shader_library(
     .map_err(CliError::from)?;
     let mut project_assets = ProjectShaders::default();
     for built in built_project {
-        let id = inputs
-            .source_ids
-            .get(&built.library_key)
-            .copied()
-            .ok_or_else(|| {
-                CliError::Other(format!(
-                    "shader compiler returned unknown project key '{}'",
-                    built.library_key
-                ))
-            })?;
+        let id = inputs.source_ids.get(&built.library_key).copied().ok_or_else(|| {
+            CliError::Other(format!(
+                "shader compiler returned unknown project key '{}'",
+                built.library_key
+            ))
+        })?;
         match built.asset {
             Some(asset) => {
                 if asset.compute().is_some() && !ctx.engine_packages.contains("acacia-compute") {
@@ -170,9 +158,7 @@ fn bake_shader_library(
                         built.library_key
                     )));
                 }
-                let encoded = asset
-                    .encode()
-                    .map_err(|error| CliError::Other(error.to_string()))?;
+                let encoded = asset.encode().map_err(|error| CliError::Other(error.to_string()))?;
                 project_assets.runtime.insert(id, encoded);
             }
             None => {
@@ -185,22 +171,15 @@ fn bake_shader_library(
             "build-time shader compiler did not classify every project shader".to_string(),
         ));
     }
-    inputs
-        .materials
-        .compile(&inputs.sources, &mut project_assets)?;
+    inputs.materials.compile(&inputs.sources, &mut project_assets)?;
     let variant_count = library.len();
-    let encoded = library
-        .encode()
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    let encoded = library.encode().map_err(|error| CliError::Other(error.to_string()))?;
     std::fs::create_dir_all(&ctx.build_dir)?;
     let path = ctx.build_dir.join("shaders.acsl");
     if std::fs::read(&path).ok().as_deref() != Some(encoded.as_slice()) {
         std::fs::write(&path, &encoded)?;
     }
-    eprintln!(
-        "  baked {variant_count} shader variants into {} bytes",
-        encoded.len()
-    );
+    eprintln!("  baked {variant_count} shader variants into {} bytes", encoded.len());
     Ok(ShaderBuildOutput {
         library_path: Some(path),
         project_assets,
@@ -227,33 +206,19 @@ impl ProjectMaterials {
     /// Decode one imported material shader or instance. `path` names the
     /// asset in diagnostics.
     #[cfg(feature = "acacia-rendering3d")]
-    fn insert(
-        &mut self,
-        id: AssetId,
-        type_name: &str,
-        path: &str,
-        imported: &[u8],
-    ) -> Result<(), CliError> {
+    fn insert(&mut self, id: AssetId, type_name: &str, path: &str, imported: &[u8]) -> Result<(), CliError> {
         if type_name == MATERIAL_SHADER_TYPE_NAME {
             self.shaders
                 .push((id, decode_material("material shader", id, path, imported)?));
         } else {
-            self.instances.push((
-                id,
-                decode_material("material instance", id, path, imported)?,
-            ));
+            self.instances
+                .push((id, decode_material("material instance", id, path, imported)?));
         }
         Ok(())
     }
 
     #[cfg(not(feature = "acacia-rendering3d"))]
-    fn insert(
-        &mut self,
-        id: AssetId,
-        _type_name: &str,
-        path: &str,
-        _imported: &[u8],
-    ) -> Result<(), CliError> {
+    fn insert(&mut self, id: AssetId, _type_name: &str, path: &str, _imported: &[u8]) -> Result<(), CliError> {
         self.undecoded.push((id, path.to_string()));
         Ok(())
     }
@@ -322,12 +287,10 @@ impl ProjectMaterials {
                         descriptor.shader.id()
                     ))
                 })?;
-            let compiled = acacia_rendering3d_shader_aot::compile_material_shader_descriptor(
-                descriptor, source, &imports,
-            )
-            .map_err(|error| CliError::Other(format!("material shader {id}: {error}")))?;
-            let value = acacia_binary::to_value(&compiled)
-                .map_err(|error| CliError::Other(error.to_string()))?;
+            let compiled =
+                acacia_rendering3d_shader_aot::compile_material_shader_descriptor(descriptor, source, &imports)
+                    .map_err(|error| CliError::Other(format!("material shader {id}: {error}")))?;
+            let value = acacia_binary::to_value(&compiled).map_err(|error| CliError::Other(error.to_string()))?;
             project_assets
                 .runtime
                 .insert(*id, acacia_binary::binary_value::encode(&value)?);
@@ -340,12 +303,10 @@ impl ProjectMaterials {
                     "material instance {id} references material shader {shader_id} that is not packed for this target"
                 ))
             })?;
-            let compiled = acacia_rendering3d_shader_aot::compile_material_instance_descriptor(
-                descriptor, shader_id, shader,
-            )
-            .map_err(|error| CliError::Other(format!("material instance {id}: {error}")))?;
-            let value = acacia_binary::to_value(compiled)
-                .map_err(|error| CliError::Other(error.to_string()))?;
+            let compiled =
+                acacia_rendering3d_shader_aot::compile_material_instance_descriptor(descriptor, shader_id, shader)
+                    .map_err(|error| CliError::Other(format!("material instance {id}: {error}")))?;
+            let value = acacia_binary::to_value(compiled).map_err(|error| CliError::Other(error.to_string()))?;
             project_assets
                 .runtime
                 .insert(*id, acacia_binary::binary_value::encode(&value)?);
@@ -406,12 +367,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
         } else if is_particle_effect_type_name(type_name) {
             particle_effects.decode(entry.id(), virtual_path(key.as_str()), &imported)?;
         } else {
-            materials.insert(
-                entry.id(),
-                type_name,
-                &virtual_path(key.as_str()),
-                &imported,
-            )?;
+            materials.insert(entry.id(), type_name, &virtual_path(key.as_str()), &imported)?;
         }
     }
     #[cfg(feature = "acacia-rendering")]

@@ -7,8 +7,8 @@ use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 use std::marker::PhantomData;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
-    flush_non_finite, input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    input_samples, snapshot,
 };
 
 pub type LowPass = Filter<LowPassMode>;
@@ -91,16 +91,11 @@ impl<M: FilterMode> Filter<M> {
         }
     }
 
-    pub(super) fn from_snapshot_state(
-        saved: FilterState<Vec<[f32; 2]>>,
-    ) -> Result<Self, DspSnapshotError> {
-        let state = <[[f32; 2]; MAX_CHANNELS]>::try_from(saved.state)
-            .map_err(|_| DspSnapshotError::InvalidState)?;
+    pub(super) fn from_snapshot_state(saved: FilterState<Vec<[f32; 2]>>) -> Result<Self, DspSnapshotError> {
+        let state = <[[f32; 2]; MAX_CHANNELS]>::try_from(saved.state).map_err(|_| DspSnapshotError::InvalidState)?;
         let c = saved.coefficients;
         if !snapshot::parameters(&saved.values, M::PARAMS)
-            || ![c.b0, c.b1, c.b2, c.a1, c.a2]
-                .iter()
-                .all(|value| value.is_finite())
+            || ![c.b0, c.b1, c.b2, c.a1, c.a2].iter().all(|value| value.is_finite())
             || !state.iter().flatten().all(|value| value.is_finite())
         {
             return Err(DspSnapshotError::InvalidState);
@@ -276,14 +271,7 @@ impl FilterMode for LowPassMode {
 
     fn coefficients(cos_w0: f32, alpha: f32, _amplitude: f32) -> Coefficients {
         let b1 = 1.0 - cos_w0;
-        Coefficients::normalized(
-            b1 / 2.0,
-            b1,
-            b1 / 2.0,
-            1.0 + alpha,
-            -2.0 * cos_w0,
-            1.0 - alpha,
-        )
+        Coefficients::normalized(b1 / 2.0, b1, b1 / 2.0, 1.0 + alpha, -2.0 * cos_w0, 1.0 - alpha)
     }
 }
 
@@ -323,14 +311,7 @@ impl FilterMode for NotchMode {
     const GAIN_DB_INDEX: Option<usize> = None;
 
     fn coefficients(cos_w0: f32, alpha: f32, _amplitude: f32) -> Coefficients {
-        Coefficients::normalized(
-            1.0,
-            -2.0 * cos_w0,
-            1.0,
-            1.0 + alpha,
-            -2.0 * cos_w0,
-            1.0 - alpha,
-        )
+        Coefficients::normalized(1.0, -2.0 * cos_w0, 1.0, 1.0 + alpha, -2.0 * cos_w0, 1.0 - alpha)
     }
 }
 

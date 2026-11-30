@@ -1,8 +1,6 @@
 use super::{
     fault,
-    protocol::{
-        DriverErrorCode, DriverErrorProjection, UiDiagnosticProjection, UiHierarchyRowProjection,
-    },
+    protocol::{DriverErrorCode, DriverErrorProjection, UiDiagnosticProjection, UiHierarchyRowProjection},
 };
 use acacia_core::Entity;
 use acacia_editor_host::session_thread::SessionHandle;
@@ -32,10 +30,7 @@ pub(super) fn point(
     if rect.width.get() <= 0.0 || rect.height.get() <= 0.0 {
         return Err(failed("hierarchy row has no hit area"));
     }
-    Ok([
-        rect.x + rect.width.get() * 0.5,
-        rect.y + rect.height.get() * vertical,
-    ])
+    Ok([rect.x + rect.width.get() * 0.5, rect.y + rect.height.get() * vertical])
 }
 
 pub(super) fn hierarchy(
@@ -48,9 +43,8 @@ pub(super) fn hierarchy(
     let document = store
         .get(canvas)
         .ok_or_else(|| failed("editor document is not mounted"))?;
-    let rows =
-        acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("nodes"))
-            .map_err(|error| failed(format!("{error:?}")))?;
+    let rows = acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("nodes"))
+        .map_err(|error| failed(format!("{error:?}")))?;
     let snapshot = session.read().snapshot;
     let metadata = acacia_editor::presentation::hierarchy::world_hierarchy_rows(&snapshot);
     rows.iter()
@@ -92,9 +86,8 @@ pub(super) fn diagnostics(
     let document = store
         .get(canvas)
         .ok_or_else(|| failed("editor document is not mounted"))?;
-    let rows =
-        acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("logs"))
-            .map_err(|error| failed(format!("{error:?}")))?;
+    let rows = acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("logs"))
+        .map_err(|error| failed(format!("{error:?}")))?;
     let snapshot = session.read().snapshot;
     rows.iter()
         .map(|row| {
@@ -120,25 +113,18 @@ pub(super) fn diagnostics(
 fn text(row: &UiCollectionRecord, name: &str) -> Result<String, DriverErrorProjection> {
     match row.field(UiCollectionFieldId::from_name(name)) {
         Some(UiBindingValue::Text(text)) => Ok(text.clone()),
-        _ => Err(failed(format!(
-            "published hierarchy field {name} is not text"
-        ))),
+        _ => Err(failed(format!("published hierarchy field {name} is not text"))),
     }
 }
 
 fn flag(row: &UiCollectionRecord, name: &str) -> Result<bool, DriverErrorProjection> {
     match row.field(UiCollectionFieldId::from_name(name)) {
         Some(UiBindingValue::Boolean(value)) => Ok(*value),
-        _ => Err(failed(format!(
-            "published hierarchy field {name} is not a flag"
-        ))),
+        _ => Err(failed(format!("published hierarchy field {name} is not a flag"))),
     }
 }
 
-pub(super) fn drag_active(
-    host: &ApplicationHost,
-    canvas: Entity,
-) -> Result<bool, DriverErrorProjection> {
+pub(super) fn drag_active(host: &ApplicationHost, canvas: Entity) -> Result<bool, DriverErrorProjection> {
     let world = host.world().ok_or_else(|| failed("application stopped"))?;
     let store = world.resource::<UiDocumentStore>();
     let document = store
@@ -146,14 +132,10 @@ pub(super) fn drag_active(
         .ok_or_else(|| failed("editor document is not mounted"))?;
     // A dragging row marks the row it would drop into, or a line before or
     // after it.
-    let rows =
-        acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("nodes"))
-            .map_err(|error| failed(format!("{error:?}")))?;
+    let rows = acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("nodes"))
+        .map_err(|error| failed(format!("{error:?}")))?;
     for row in &rows {
-        if text(row, "fill")? == "drop-inside"
-            || flag(row, "drop-before")?
-            || flag(row, "drop-after")?
-        {
+        if text(row, "fill")? == "drop-inside" || flag(row, "drop-before")? || flag(row, "drop-after")? {
             return Ok(true);
         }
     }

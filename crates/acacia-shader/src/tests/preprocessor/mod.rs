@@ -152,10 +152,7 @@ fn unclosed_ifdef_error() {
     let provider = InMemorySourceProvider::new();
     let defines = BTreeSet::new();
     let result = preprocess("test.wgsl", source, &defines, &provider);
-    assert!(matches!(
-        result,
-        Err(crate::error::ShaderError::UnclosedIfdef { .. })
-    ));
+    assert!(matches!(result, Err(crate::error::ShaderError::UnclosedIfdef { .. })));
 }
 
 #[test]
@@ -164,10 +161,7 @@ fn unexpected_else_error() {
     let provider = InMemorySourceProvider::new();
     let defines = BTreeSet::new();
     let result = preprocess("test.wgsl", source, &defines, &provider);
-    assert!(matches!(
-        result,
-        Err(crate::error::ShaderError::UnexpectedElse { .. })
-    ));
+    assert!(matches!(result, Err(crate::error::ShaderError::UnexpectedElse { .. })));
 }
 
 #[test]
@@ -176,10 +170,7 @@ fn unexpected_endif_error() {
     let provider = InMemorySourceProvider::new();
     let defines = BTreeSet::new();
     let result = preprocess("test.wgsl", source, &defines, &provider);
-    assert!(matches!(
-        result,
-        Err(crate::error::ShaderError::UnexpectedEndif { .. })
-    ));
+    assert!(matches!(result, Err(crate::error::ShaderError::UnexpectedEndif { .. })));
 }
 
 #[test]
@@ -212,10 +203,7 @@ fn import_not_found_error() {
     let source = "#import \"missing.wgsl\"\nfn main() {}";
     let defines = BTreeSet::new();
     let result = preprocess("main.wgsl", source, &defines, &provider);
-    assert!(matches!(
-        result,
-        Err(crate::error::ShaderError::ImportNotFound { .. })
-    ));
+    assert!(matches!(result, Err(crate::error::ShaderError::ImportNotFound { .. })));
 }
 
 #[test]
@@ -227,10 +215,7 @@ fn import_circular_error() {
     let source = "#import \"a.wgsl\"\nfn main() {}";
     let defines = BTreeSet::new();
     let result = preprocess("main.wgsl", source, &defines, &provider);
-    assert!(matches!(
-        result,
-        Err(crate::error::ShaderError::CircularImport { .. })
-    ));
+    assert!(matches!(result, Err(crate::error::ShaderError::CircularImport { .. })));
 }
 
 #[test]
@@ -253,8 +238,7 @@ fn resolve_import_path_relative() {
 
 #[test]
 fn namespaced_import_path_is_absolute() {
-    let resolved =
-        resolve_import_path("assets/shaders/lapwing.wgsl", "@acacia/render/surface.wgsl");
+    let resolved = resolve_import_path("assets/shaders/lapwing.wgsl", "@acacia/render/surface.wgsl");
     assert_eq!(resolved, "@acacia/render/surface.wgsl");
 }
 
@@ -318,10 +302,7 @@ fn define_rejects_at_prefix() {
     let provider = InMemorySourceProvider::new();
     let defines = BTreeSet::new();
     let result = preprocess("test.wgsl", source, &defines, &provider);
-    assert!(matches!(
-        result,
-        Err(crate::error::ShaderError::InvalidDefine { .. })
-    ));
+    assert!(matches!(result, Err(crate::error::ShaderError::InvalidDefine { .. })));
 }
 
 #[test]
@@ -330,10 +311,7 @@ fn define_rejects_numeric_start() {
     let provider = InMemorySourceProvider::new();
     let defines = BTreeSet::new();
     let result = preprocess("test.wgsl", source, &defines, &provider);
-    assert!(matches!(
-        result,
-        Err(crate::error::ShaderError::InvalidDefine { .. })
-    ));
+    assert!(matches!(result, Err(crate::error::ShaderError::InvalidDefine { .. })));
 }
 
 #[test]
@@ -360,8 +338,5 @@ fn define_rejects_special_chars() {
     let provider = InMemorySourceProvider::new();
     let defines = BTreeSet::new();
     let result = preprocess("test.wgsl", source, &defines, &provider);
-    assert!(matches!(
-        result,
-        Err(crate::error::ShaderError::InvalidDefine { .. })
-    ));
+    assert!(matches!(result, Err(crate::error::ShaderError::InvalidDefine { .. })));
 }

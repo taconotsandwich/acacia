@@ -4,8 +4,8 @@ use acacia_asset::{ImportManifest, ManifestOutput, hash_bytes};
 use acacia_core::AssetId;
 
 use super::super::schema::{
-    ActionDescriptor, DESCRIPTOR_SCHEMA, MAX_DESCRIPTOR_BYTES, ObjectDescriptor,
-    canonical_descriptor_bytes, validate_fetched_descriptor,
+    ActionDescriptor, DESCRIPTOR_SCHEMA, MAX_DESCRIPTOR_BYTES, ObjectDescriptor, canonical_descriptor_bytes,
+    validate_fetched_descriptor,
 };
 use super::{empty_manifest, fixture_record};
 
@@ -25,9 +25,7 @@ fn large_atomic_descriptor_above_one_mib_is_accepted() {
         });
     }
     let mut canonical_manifest = ImportManifest::new(record.action.target().clone());
-    canonical_manifest
-        .upsert(record)
-        .expect("large atomic import record");
+    canonical_manifest.upsert(record).expect("large atomic import record");
     let record = canonical_manifest
         .get(&source_key)
         .expect("canonical large atomic import record")

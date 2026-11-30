@@ -2,8 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::world::World;
 
 use crate::managed_dispatch::{
-    advance_reference_retirement_epoch, dispatch_reference_retirements,
-    has_managed_dispatch_callback,
+    advance_reference_retirement_epoch, dispatch_reference_retirements, has_managed_dispatch_callback,
 };
 use crate::script_packet::RetirementIdentity;
 use acacia_ecs::IncludeInactive;
@@ -21,9 +20,8 @@ pub fn fire_entity_reference_teardown(
     };
     require_retirement_dispatcher(world, required);
     if required != 0 {
-        advance_reference_retirement_epoch(world).map_err(|_| {
-            acacia_script_fields::reference_table::ReferenceTableError::RevisionExhausted
-        })?;
+        advance_reference_retirement_epoch(world)
+            .map_err(|_| acacia_script_fields::reference_table::ReferenceTableError::RevisionExhausted)?;
     }
     let records = world
         .get_component_mut::<ScriptReferenceTable>(entity)
@@ -68,9 +66,8 @@ pub fn drain_all_reference_handles(
     let count = planned.iter().map(|(_, required)| *required).sum();
     require_retirement_dispatcher(world, count);
     if count != 0 {
-        advance_reference_retirement_epoch(world).map_err(|_| {
-            acacia_script_fields::reference_table::ReferenceTableError::RevisionExhausted
-        })?;
+        advance_reference_retirement_epoch(world)
+            .map_err(|_| acacia_script_fields::reference_table::ReferenceTableError::RevisionExhausted)?;
     }
 
     let mut batches = Vec::with_capacity(planned.len());
@@ -103,9 +100,7 @@ pub fn discard_all_reference_handles(world: &mut World) -> usize {
     world.for_each_component::<ScriptReferenceTable>(IncludeInactive, |entity, table| {
         let handles = table
             .iter()
-            .filter(|(_, entry)| {
-                entry.gc_handle() != acacia_script_fields::reference_table::GCHandle(0)
-            })
+            .filter(|(_, entry)| entry.gc_handle() != acacia_script_fields::reference_table::GCHandle(0))
             .count();
         tables.push((entity, handles));
     });

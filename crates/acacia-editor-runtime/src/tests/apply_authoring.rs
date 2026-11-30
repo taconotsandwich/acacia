@@ -22,11 +22,7 @@ fn apply_node_updates_live_transform_and_active_state() {
     {
         let session = backend.session.as_ref().unwrap();
         let entity = session.app.world.lookup_by_id(node_id).unwrap();
-        let live_transform = session
-            .app
-            .world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap();
+        let live_transform = session.app.world.get_component::<LocalTransform3D>(entity).unwrap();
         assert_eq!(live_transform.position.to_array(), [1.0, 2.0, 3.0]);
         assert!(!session.app.world.is_active_in_hierarchy(entity));
     }
@@ -113,12 +109,7 @@ fn authoring_world_drops_unknown_components_with_warnings() {
     let mut backend = RuntimePlayBackend::new(&[]);
     let result = backend.enter(&world, Path::new(".")).unwrap();
 
-    assert!(
-        result
-            .logs
-            .iter()
-            .any(|log| log.message.contains("MadeUpComponent"))
-    );
+    assert!(result.logs.iter().any(|log| log.message.contains("MadeUpComponent")));
 
     // Despite the dropped component, the node still loads and reads back.
     let snapshot = backend.snapshot().unwrap();
@@ -136,11 +127,7 @@ fn enter_errors_after_app_construction_shutdown_once() {
     let error = backend
         .enter(&world, malformed_project.path())
         .expect_err("invalid project config should fail after App construction");
-    assert!(
-        error
-            .to_string()
-            .contains("failed to load project manifest")
-    );
+    assert!(error.to_string().contains("failed to load project manifest"));
     assert_eq!(OwnedApp::shutdown_count_for_tests(), 1);
     assert!(!backend.is_active());
 
@@ -169,8 +156,7 @@ fn authored_scripts_require_compiled_script_output() {
         .expect_err("scripted worlds must not enter play without compiled scripts");
 
     assert!(
-        err.to_string()
-            .contains("compiled scripts are not available"),
+        err.to_string().contains("compiled scripts are not available"),
         "unexpected error: {err}"
     );
     assert!(!backend.is_active());
@@ -248,9 +234,7 @@ scale = [1.0, 1.0, 1.0]
         .enter(&world, project.path())
         .expect_err("nested authored scripts must not be dropped into physics-only play");
     assert!(
-        error
-            .to_string()
-            .contains("compiled scripts are not available"),
+        error.to_string().contains("compiled scripts are not available"),
         "unexpected error: {error}"
     );
     assert!(!backend.is_active());

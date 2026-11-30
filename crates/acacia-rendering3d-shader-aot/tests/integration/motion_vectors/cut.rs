@@ -15,21 +15,12 @@ fn portable_cut_suppresses_only_its_views_object_motion() {
 }
 
 fn check_cut_motion(gpu: &GpuDevice) {
-    let (mut app, target, camera) = composed_mixed_app(
-        gpu,
-        false,
-        &[("motion-vectors-test", TEST_SHADERS)],
-        true,
-        1,
-    );
+    let (mut app, target, camera) = composed_mixed_app(gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, 1);
     look_orthographically(&mut app, camera);
     let second = app.world.spawn();
     let mut second_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
     second_camera.priority += 1;
-    let mut pose = *app
-        .world
-        .get_component::<GlobalTransform3D>(camera)
-        .unwrap();
+    let mut pose = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
     pose.position.x += SIZE as f32;
     app.world.add_component(second, second_camera);
     app.world.add_component(second, pose);
@@ -44,9 +35,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
                 depth_or_array_layers: 1,
             },
             format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::RENDER_ATTACHMENT
-                | TextureUsages::COPY_SRC
-                | TextureUsages::COPY_DST,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
             mip_level_count: 1,
             sample_count: 1,
             dimension: TextureDimension::D2,
@@ -57,8 +46,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
         .outputs
         .insert(second, second_output);
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world
-        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let moving = [
         spawn_cube(&mut app, unlit_blue(), Vec2::new(4.75, 8.25)),
         spawn_cube(&mut app, glowing_blue(), Vec2::new(4.75, 40.25)),
@@ -91,11 +79,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
     for row in ROWS {
         let at = ((row * SIZE + 16) * 4) as usize;
         assert_eq!(cut[at + 3], 255, "cut-view probe must run");
-        assert_eq!(
-            cut[at + 2],
-            0,
-            "cut view must not inherit explicit object motion"
-        );
+        assert_eq!(cut[at + 2], 0, "cut view must not inherit explicit object motion");
     }
     for &entity in &moving {
         app.world

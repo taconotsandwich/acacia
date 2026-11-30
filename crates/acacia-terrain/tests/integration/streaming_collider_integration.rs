@@ -16,8 +16,8 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
-    HeightmapFormat, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainTile,
-    TileData, TileState, sync_terrain_colliders_system, terrain_streaming_system,
+    HeightmapFormat, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainTile, TileData, TileState,
+    sync_terrain_colliders_system, terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
 
@@ -95,10 +95,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         None => return,
     };
     for child in children {
-        let Some(tile) = world
-            .get_component::<TerrainTile>(child)
-            .map(|tile| tile.clone())
-        else {
+        let Some(tile) = world.get_component::<TerrainTile>(child).map(|tile| tile.clone()) else {
             continue;
         };
         if tile.state == TileState::Loading
@@ -121,10 +118,7 @@ fn two_by_two_grid_reaches_four_active_colliders() {
     let mut world = World::new();
     register_components(&mut world);
     let terrain_entity = world.spawn();
-    world.add_component(
-        terrain_entity,
-        terrain_with_loaded_data(UVec2::new(2, 2), 256.0, 513),
-    );
+    world.add_component(terrain_entity, terrain_with_loaded_data(UVec2::new(2, 2), 256.0, 513));
 
     // Tick 1: spawn tiles, drive every Unloaded tile to Loading.
     // Camera at the grid centre so all four tiles are within
@@ -135,11 +129,7 @@ fn two_by_two_grid_reaches_four_active_colliders() {
         .get_component::<Children>(terrain_entity)
         .map(|c| c.0.iter().copied().collect())
         .expect("streaming should have spawned children");
-    assert_eq!(
-        children.len(),
-        4,
-        "spawn_tiles_for_terrain produced wrong count"
-    );
+    assert_eq!(children.len(), 4, "spawn_tiles_for_terrain produced wrong count");
     for child in &children {
         let tile = world.get_component::<TerrainTile>(*child).unwrap();
         assert_eq!(tile.state, TileState::Loading);
@@ -265,10 +255,7 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     let mut world = World::new();
     register_components(&mut world);
     let terrain_entity = world.spawn();
-    world.add_component(
-        terrain_entity,
-        terrain_with_loaded_data(UVec2::new(1, 1), 256.0, 65),
-    );
+    world.add_component(terrain_entity, terrain_with_loaded_data(UVec2::new(1, 1), 256.0, 65));
 
     // Drive the single tile to Active.
     let camera_centre = Vec3::new(128.0, 0.0, 128.0);
@@ -348,11 +335,7 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
         updated_heights[0][0],
     );
     // The marker stays in place — the rebuild is an in-place swap.
-    assert!(
-        world
-            .get_component::<TerrainCollider>(tile_entity)
-            .is_some()
-    );
+    assert!(world.get_component::<TerrainCollider>(tile_entity).is_some());
 
     // The latch was cleared by the rebuild path, so a redundant
     // sync tick is a no-op.
@@ -370,10 +353,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
     let mut world = World::new();
     register_components(&mut world);
     let terrain_entity = world.spawn();
-    world.add_component(
-        terrain_entity,
-        terrain_with_loaded_data(UVec2::new(2, 1), 256.0, 65),
-    );
+    world.add_component(terrain_entity, terrain_with_loaded_data(UVec2::new(2, 1), 256.0, 65));
 
     // Drive both tiles to Active.
     let camera_centre = Vec3::new(256.0, 0.0, 128.0);
@@ -392,15 +372,12 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
     // Snapshot both initial colliders.
     let initial: Vec<_> = children
         .iter()
-        .map(|c| {
-            match world
-                .get_component::<Collider3D>(*c)
-                .map(|collider| collider.clone())
-            {
+        .map(
+            |c| match world.get_component::<Collider3D>(*c).map(|collider| collider.clone()) {
                 Some(Collider3D::Heightfield { heights, .. }) => heights,
                 other => panic!("expected Heightfield collider, got {other:?}"),
-            }
-        })
+            },
+        )
         .collect();
 
     // Edit + latch both tiles (mimics a stroke crossing the boundary).
@@ -413,11 +390,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
         let mut new_data = handle.get().unwrap().as_ref().clone();
         // Two different write values per tile so a mix-up between
         // entities would be visible.
-        let raw = if tile.coord.x == 0 {
-            u16::MAX / 4
-        } else {
-            u16::MAX / 2
-        };
+        let raw = if tile.coord.x == 0 { u16::MAX / 4 } else { u16::MAX / 2 };
         for chunk in new_data.heightmap.as_chunks_mut::<2>().0 {
             let bytes = raw.to_le_bytes();
             chunk[0] = bytes[0];
@@ -479,12 +452,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
 /// Build the resident-tile state `acacia_terrain_create_tile` leaves
 /// behind: an `Active`, `scripted` tile child whose loaded data carries
 /// `raw_height` in every R16Unorm texel, with a full dirty region.
-fn spawn_scripted_active_tile(
-    world: &mut World,
-    terrain_entity: Entity,
-    resolution: u32,
-    raw_height: u16,
-) -> Entity {
+fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolution: u32, raw_height: u16) -> Entity {
     let pixels = (resolution * resolution) as usize;
     let mut heightmap = vec![0u8; pixels * 2];
     for chunk in heightmap.as_chunks_mut::<2>().0 {
@@ -523,10 +491,7 @@ fn scripted_tile_gets_a_rebuilt_collider_from_supplied_heights() {
     let mut world = World::new();
     register_components(&mut world);
     let terrain_entity = world.spawn();
-    world.add_component(
-        terrain_entity,
-        terrain_with_loaded_data(UVec2::new(1, 1), 256.0, 65),
-    );
+    world.add_component(terrain_entity, terrain_with_loaded_data(UVec2::new(1, 1), 256.0, 65));
 
     // A script supplies a tile with all texels mid-range (R16Unorm
     // u16::MAX / 2 -> ~5.0 world units in the (0, 10) range).
@@ -549,9 +514,7 @@ fn scripted_tile_gets_a_rebuilt_collider_from_supplied_heights() {
     sync_terrain_colliders_system(&mut world);
 
     assert!(
-        world
-            .get_component::<TerrainCollider>(tile_entity)
-            .is_some(),
+        world.get_component::<TerrainCollider>(tile_entity).is_some(),
         "scripted tile must get a TerrainCollider marker",
     );
     let heights = match world

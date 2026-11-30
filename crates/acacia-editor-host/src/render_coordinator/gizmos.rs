@@ -104,11 +104,7 @@ pub enum GizmoShape {
 
 /// Runs a batch's drawers in the code that declared them.
 pub trait GizmoDrawing {
-    fn draw(
-        &mut self,
-        provider: ExtensionProvider,
-        batch: &GizmoBatch,
-    ) -> Result<GizmoBatchResult, String>;
+    fn draw(&mut self, provider: ExtensionProvider, batch: &GizmoBatch) -> Result<GizmoBatchResult, String>;
 }
 
 /// One rendered frame's gizmos: the segments and points to draw and the
@@ -144,13 +140,13 @@ impl ExtensionGizmos {
             providers.len(),
             "Every gizmo drawer must have a provider"
         );
-        let mut components: Vec<(String, ExtensionProvider, Vec<GizmoDrawerDeclaration>)> =
-            Vec::new();
+        let mut components: Vec<(String, ExtensionProvider, Vec<GizmoDrawerDeclaration>)> = Vec::new();
         for (index, drawer) in drawers.iter().enumerate() {
             let provider = providers[index];
-            match components.iter_mut().find(|(component, source, _)| {
-                *component == drawer.component && *source == provider
-            }) {
+            match components
+                .iter_mut()
+                .find(|(component, source, _)| *component == drawer.component && *source == provider)
+            {
                 Some((_, _, list)) => list.push(drawer.clone()),
                 None => components.push((drawer.component.clone(), provider, vec![drawer.clone()])),
             }
@@ -177,37 +173,29 @@ impl ExtensionGizmos {
                     }
                     frame.errors.extend(result.errors);
                 }
-                Err(error) => frame.errors.push(format!(
-                    "Gizmo drawers for '{component}' could not run: {error}"
-                )),
+                Err(error) => frame
+                    .errors
+                    .push(format!("Gizmo drawers for '{component}' could not run: {error}")),
             }
         }
-        frame
-            .errors
-            .retain(|error| self.reported.insert(error.clone()));
+        frame.errors.retain(|error| self.reported.insert(error.clone()));
         frame
     }
 }
 
 /// The batch for `component`'s drawers over the active nodes that carry it,
 /// in hierarchy order; `None` when no drawer has a node to draw for.
-fn batch(
-    published: &EditorPanelSnapshot,
-    component: &str,
-    drawers: &[GizmoDrawerDeclaration],
-) -> Option<GizmoBatch> {
+fn batch(published: &EditorPanelSnapshot, component: &str, drawers: &[GizmoDrawerDeclaration]) -> Option<GizmoBatch> {
     let targets: Vec<GizmoBatchTarget> = published
         .nodes
         .iter()
         .filter(|node| active_in_hierarchy(published, node))
         .filter_map(|node| {
             let fields = node.scripts.get(component)?;
-            let (scale, rotation, position) =
-                world_matrix(published, node).to_scale_rotation_translation();
+            let (scale, rotation, position) = world_matrix(published, node).to_scale_rotation_translation();
             Some(GizmoBatchTarget {
                 node: node.id.clone(),
-                selected: published.selected_node_ids.contains(&node.id)
-                    || published.selected_node_id == node.id,
+                selected: published.selected_node_ids.contains(&node.id) || published.selected_node_id == node.id,
                 position: position.to_array(),
                 rotation: rotation.to_array(),
                 scale: scale.to_array(),
@@ -293,16 +281,14 @@ fn json_of(value: &acacia_binary::Value) -> serde_json::Value {
     match value {
         Value::String(text) | Value::Datetime(text) => serde_json::Value::String(text.clone()),
         Value::Integer(number) => serde_json::Value::from(*number),
-        Value::Float(number) => serde_json::Number::from_f64(*number)
-            .map_or(serde_json::Value::Null, serde_json::Value::Number),
+        Value::Float(number) => {
+            serde_json::Number::from_f64(*number).map_or(serde_json::Value::Null, serde_json::Value::Number)
+        }
         Value::Boolean(flag) => serde_json::Value::Bool(*flag),
         Value::Array(values) => serde_json::Value::Array(values.iter().map(json_of).collect()),
-        Value::Table(table) => serde_json::Value::Object(
-            table
-                .iter()
-                .map(|(key, value)| (key.clone(), json_of(value)))
-                .collect(),
-        ),
+        Value::Table(table) => {
+            serde_json::Value::Object(table.iter().map(|(key, value)| (key.clone(), json_of(value))).collect())
+        }
     }
 }
 
@@ -327,11 +313,7 @@ fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
         GizmoShape::Line { from, to, color } => {
             segments(lines, rgba(color))(Vec3::from_array(from), Vec3::from_array(to))
         }
-        GizmoShape::WireCube {
-            center,
-            size,
-            color,
-        } => geometry::wire_box(
+        GizmoShape::WireCube { center, size, color } => geometry::wire_box(
             Vec3::from_array(center),
             Quat::IDENTITY,
             Vec3::from_array(size),
@@ -348,15 +330,9 @@ fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
             Vec3::from_array(size),
             &mut segments(lines, rgba(color)),
         ),
-        GizmoShape::WireSphere {
-            center,
-            radius,
-            color,
-        } => geometry::wire_sphere(
-            Vec3::from_array(center),
-            radius,
-            &mut segments(lines, rgba(color)),
-        ),
+        GizmoShape::WireSphere { center, radius, color } => {
+            geometry::wire_sphere(Vec3::from_array(center), radius, &mut segments(lines, rgba(color)))
+        }
         GizmoShape::WireDisc {
             center,
             normal,

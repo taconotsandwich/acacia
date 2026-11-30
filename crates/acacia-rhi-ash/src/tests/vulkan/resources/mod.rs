@@ -1,7 +1,7 @@
 use acacia_rhi::{
-    BufferDescriptor, BufferUsages, Extent3d, GraphicsFeatures, MemoryIntent, ObjectHandle,
-    ObjectKind, RhiDevice, RhiError, SamplerDescriptor, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureUsages, TextureViewDescriptor,
+    BufferDescriptor, BufferUsages, Extent3d, GraphicsFeatures, MemoryIntent, ObjectHandle, ObjectKind, RhiDevice,
+    RhiError, SamplerDescriptor, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    TextureViewDescriptor,
 };
 
 use super::should_retry_transient;
@@ -22,18 +22,10 @@ fn live_resources_create_destroy_and_cascade_views() {
     let Some(live) = live_adapter() else {
         return;
     };
-    if !live
-        .adapter
-        .capabilities
-        .formats
-        .iter()
-        .any(|capabilities| {
-            capabilities.format == TextureFormat::Rgba8Unorm
-                && capabilities
-                    .allowed_usages
-                    .contains(TextureUsages::TEXTURE_BINDING)
-        })
-    {
+    if !live.adapter.capabilities.formats.iter().any(|capabilities| {
+        capabilities.format == TextureFormat::Rgba8Unorm
+            && capabilities.allowed_usages.contains(TextureUsages::TEXTURE_BINDING)
+    }) {
         return;
     }
     let Some(device) = live.open(GraphicsFeatures::empty()) else {

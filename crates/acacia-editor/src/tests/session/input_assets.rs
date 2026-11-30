@@ -36,8 +36,7 @@ fn controls() -> Controls {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("input-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    let (written, asset_id) =
-        session.write_asset_bytes(CONTROLS_PATH, CONTROLS.as_bytes(), "Create controls");
+    let (written, asset_id) = session.write_asset_bytes(CONTROLS_PATH, CONTROLS.as_bytes(), "Create controls");
     assert!(written.is_success(), "{written:?}");
     Controls {
         _temp: temp,
@@ -94,11 +93,7 @@ fn renaming_an_action_writes_its_old_key_as_its_id() {
     let (_, before) = ids(CONTROLS);
 
     let renamed = controls.rename(action("Gameplay", "Jump"), "Leap");
-    assert_eq!(
-        renamed.status,
-        EditorCommandStatus::Succeeded,
-        "{renamed:?}"
-    );
+    assert_eq!(renamed.status, EditorCommandStatus::Succeeded, "{renamed:?}");
     let text = controls.text();
     assert_eq!(
         text,
@@ -113,14 +108,8 @@ fn renaming_an_action_writes_its_old_key_as_its_id() {
             )
     );
     let (_, after) = ids(&text);
-    assert_eq!(
-        id_of(&after, "Gameplay/Leap"),
-        id_of(&before, "Gameplay/Jump")
-    );
-    assert_eq!(
-        id_of(&after, "Gameplay/Fire"),
-        id_of(&before, "Gameplay/Fire")
-    );
+    assert_eq!(id_of(&after, "Gameplay/Leap"), id_of(&before, "Gameplay/Jump"));
+    assert_eq!(id_of(&after, "Gameplay/Fire"), id_of(&before, "Gameplay/Fire"));
     let config = InputConfig::from_asset_toml(&text).unwrap();
     let (set, _, _) = config.build(&mut ControlPathInterner::new()).unwrap();
     let gameplay = &set.maps["Gameplay"];
@@ -130,15 +119,9 @@ fn renaming_an_action_writes_its_old_key_as_its_id() {
         "the binding moves with the action"
     );
 
-    assert_eq!(
-        controls.session.undo().status,
-        EditorCommandStatus::Succeeded
-    );
+    assert_eq!(controls.session.undo().status, EditorCommandStatus::Succeeded);
     assert_eq!(controls.text(), CONTROLS);
-    assert_eq!(
-        controls.session.redo().status,
-        EditorCommandStatus::Succeeded
-    );
+    assert_eq!(controls.session.redo().status, EditorCommandStatus::Succeeded);
     assert_eq!(controls.text(), text);
 }
 
@@ -148,11 +131,7 @@ fn renaming_a_map_keeps_its_action_ids() {
     let (maps_before, actions_before) = ids(CONTROLS);
 
     let renamed = controls.rename(InputRenameTarget::Map("Gameplay"), "Player");
-    assert_eq!(
-        renamed.status,
-        EditorCommandStatus::Succeeded,
-        "{renamed:?}"
-    );
+    assert_eq!(renamed.status, EditorCommandStatus::Succeeded, "{renamed:?}");
     let player = CONTROLS
         .replace(
             "[maps.Gameplay]\ndefault = true\n",
@@ -161,10 +140,7 @@ fn renaming_a_map_keeps_its_action_ids() {
         .replace("[maps.Gameplay.", "[maps.Player.");
     assert_eq!(controls.text(), player);
     let (maps_after, actions_after) = ids(&player);
-    assert_eq!(
-        id_of(&maps_after, "Player"),
-        id_of(&maps_before, "Gameplay")
-    );
+    assert_eq!(id_of(&maps_after, "Player"), id_of(&maps_before, "Gameplay"));
     for name in ["Jump", "Fire"] {
         assert_eq!(
             id_of(&actions_after, &format!("Player/{name}")),
@@ -172,19 +148,12 @@ fn renaming_a_map_keeps_its_action_ids() {
             "{name}"
         );
     }
-    assert_eq!(
-        id_of(&actions_after, "Menu/Back"),
-        id_of(&actions_before, "Menu/Back")
-    );
+    assert_eq!(id_of(&actions_after, "Menu/Back"), id_of(&actions_before, "Menu/Back"));
 
     // A map only some of whose tables are written out gets a table of its
     // own for its id, ahead of its actions.
     let renamed = controls.rename(InputRenameTarget::Map("Menu"), "Pause");
-    assert_eq!(
-        renamed.status,
-        EditorCommandStatus::Succeeded,
-        "{renamed:?}"
-    );
+    assert_eq!(renamed.status, EditorCommandStatus::Succeeded, "{renamed:?}");
     let pause = player.replace(
         "[maps.Menu.actions.Back]",
         "[maps.Pause]\nid = \"Menu\"\n\n[maps.Pause.actions.Back]",
@@ -192,10 +161,7 @@ fn renaming_a_map_keeps_its_action_ids() {
     assert_eq!(controls.text(), pause);
     let (maps_after, actions_after) = ids(&pause);
     assert_eq!(id_of(&maps_after, "Pause"), id_of(&maps_before, "Menu"));
-    assert_eq!(
-        id_of(&actions_after, "Pause/Back"),
-        id_of(&actions_before, "Menu/Back")
-    );
+    assert_eq!(id_of(&actions_after, "Pause/Back"), id_of(&actions_before, "Menu/Back"));
 
     // A name a sibling holds is refused, and the file stays as it was.
     let taken = controls.rename(InputRenameTarget::Map("Player"), "Pause");
@@ -213,15 +179,8 @@ fn renaming_twice_keeps_the_first_id() {
     let (maps_before, actions_before) = ids(CONTROLS);
 
     for name in ["Leap", "Hop"] {
-        let renamed = controls.rename(
-            action("Gameplay", if name == "Leap" { "Jump" } else { "Leap" }),
-            name,
-        );
-        assert_eq!(
-            renamed.status,
-            EditorCommandStatus::Succeeded,
-            "{renamed:?}"
-        );
+        let renamed = controls.rename(action("Gameplay", if name == "Leap" { "Jump" } else { "Leap" }), name);
+        assert_eq!(renamed.status, EditorCommandStatus::Succeeded, "{renamed:?}");
     }
     let text = controls.text();
     assert!(
@@ -235,11 +194,7 @@ fn renaming_twice_keeps_the_first_id() {
 
     for (old, new) in [("Gameplay", "Player"), ("Player", "Hero")] {
         let renamed = controls.rename(InputRenameTarget::Map(old), new);
-        assert_eq!(
-            renamed.status,
-            EditorCommandStatus::Succeeded,
-            "{renamed:?}"
-        );
+        assert_eq!(renamed.status, EditorCommandStatus::Succeeded, "{renamed:?}");
     }
     let text = controls.text();
     assert!(
@@ -251,11 +206,7 @@ fn renaming_twice_keeps_the_first_id() {
 
     // An action of a renamed map takes the map's key, not its new name.
     let renamed = controls.rename(action("Hero", "Fire"), "Shoot");
-    assert_eq!(
-        renamed.status,
-        EditorCommandStatus::Succeeded,
-        "{renamed:?}"
-    );
+    assert_eq!(renamed.status, EditorCommandStatus::Succeeded, "{renamed:?}");
     let text = controls.text();
     assert!(
         text.contains("[maps.Hero.actions.Shoot]\ntype = \"Button\"\nid = \"Gameplay/Fire\"\n"),

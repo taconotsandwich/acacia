@@ -1,9 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    ImportRecord, ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
-    ImporterImplementation, ImporterMetadata, ImporterSettingsSchema, ManifestOutput,
-    ProjectImportStore,
+    ImportRecord, ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
+    ImporterMetadata, ImporterSettingsSchema, ManifestOutput, ProjectImportStore,
 };
 use acacia_core::AssetId;
 
@@ -27,8 +26,7 @@ pub(super) fn publish_node_artifact(
     )
     .unwrap();
     let catalog = ImporterCatalog::new(vec![
-        ImporterCatalogEntry::new(declaration, ImporterImplementation::BuiltIn, "test-engine")
-            .unwrap(),
+        ImporterCatalogEntry::new(declaration, ImporterImplementation::BuiltIn, "test-engine").unwrap(),
     ])
     .unwrap();
     let primary_id = catalog

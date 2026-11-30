@@ -61,11 +61,7 @@ pub struct FfiWaterSample {
 }
 
 fn ffi_vec3(v: Vec3) -> FfiVec3 {
-    FfiVec3 {
-        x: v.x,
-        y: v.y,
-        z: v.z,
-    }
+    FfiVec3 { x: v.x, y: v.y, z: v.z }
 }
 
 fn vec3(v: FfiVec3) -> Vec3 {
@@ -172,10 +168,7 @@ fn no_world() -> StatusCode {
 /// Read the entity's [`WaterSurface`] into `out_data`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_water_surface_get(
-    entity: FfiEntity,
-    out_data: Out<'_, FfiWaterSurface>,
-) -> StatusCode {
+pub extern "C" fn acacia_water_surface_get(entity: FfiEntity, out_data: Out<'_, FfiWaterSurface>) -> StatusCode {
     get_component(entity, out_data)
 }
 
@@ -183,20 +176,14 @@ pub extern "C" fn acacia_water_surface_get(
 /// the way a scene load does.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_water_surface_set(
-    entity: FfiEntity,
-    data: In<'_, FfiWaterSurface>,
-) -> StatusCode {
+pub extern "C" fn acacia_water_surface_set(entity: FfiEntity, data: In<'_, FfiWaterSurface>) -> StatusCode {
     set_component(entity, data, WaterSurface::try_from)
 }
 
 /// Read the entity's [`Buoyancy`] into `out_data`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_water_buoyancy_get(
-    entity: FfiEntity,
-    out_data: Out<'_, FfiBuoyancy>,
-) -> StatusCode {
+pub extern "C" fn acacia_water_buoyancy_get(entity: FfiEntity, out_data: Out<'_, FfiBuoyancy>) -> StatusCode {
     get_component(entity, out_data)
 }
 
@@ -204,10 +191,7 @@ pub extern "C" fn acacia_water_buoyancy_get(
 /// way a scene load does.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_water_buoyancy_set(
-    entity: FfiEntity,
-    data: In<'_, FfiBuoyancy>,
-) -> StatusCode {
+pub extern "C" fn acacia_water_buoyancy_set(entity: FfiEntity, data: In<'_, FfiBuoyancy>) -> StatusCode {
     set_component(entity, data, Buoyancy::try_from)
 }
 
@@ -276,9 +260,7 @@ acacia_scripting_core::domain_ffi_exports! {
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
 }
 
 #[cfg(test)]

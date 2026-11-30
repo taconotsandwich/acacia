@@ -22,11 +22,7 @@ fn method_findings(library: &str) -> Vec<String> {
     );
     fixture.findings(
         &[
-            step(
-                "read",
-                LINUX,
-                &["cargo", "test", "-p", "fixture", "--test", "model"],
-            ),
+            step("read", LINUX, &["cargo", "test", "-p", "fixture", "--test", "model"]),
             step(
                 "writer",
                 LINUX,
@@ -50,34 +46,22 @@ fn known_method_argument_mismatches_do_not_reach_unrelated_receivers() {
     }
     // A matching method remains a real executable consumer of the same slot.
     let actual = METHODS.replace("quiet.command();", "Loud.command(1);");
-    assert_eq!(
-        method_findings(&actual),
-        ["read and writer: target/debug/tool"]
-    );
+    assert_eq!(method_findings(&actual), ["read and writer: target/debug/tool"]);
 }
 
 #[test]
 fn unknown_method_arity_and_expansions_keep_actual_writer_conflicts() {
     for library in [
         METHODS.replace("quiet.command();", "quiet.command(); Loud.command(1);"),
-        METHODS.replace(
-            "pub fn command(&self, job",
-            "#[unknown] pub fn command(&self, job",
-        ),
+        METHODS.replace("pub fn command(&self, job", "#[unknown] pub fn command(&self, job"),
         METHODS.replace("job: usize)", "#[unknown] job: usize)"),
         METHODS.replace("job: usize)", "job: usize, ...)"),
         METHODS.replace("pub fn inspect()", "#[unknown] pub fn inspect()"),
         METHODS.replace("quiet.command();", "opaque!(quiet.command());"),
-        METHODS.replace(
-            "quiet.command();",
-            "let _ = vec![opaque!(quiet.command())];",
-        ),
+        METHODS.replace("quiet.command();", "let _ = vec![opaque!(quiet.command())];"),
         METHODS.replace("quiet.command();", "let _ = vec![quiet.command()];")
             + "\nmacro_rules! vec { ($($t:tt)*) => { Loud.command(1) } }",
-        METHODS.replace(
-            "quiet.command();",
-            "let _ = vec![quiet.command(unknown())];",
-        ),
+        METHODS.replace("quiet.command();", "let _ = vec![quiet.command(unknown())];"),
         METHODS.replace("quiet.command();", "let _ = vec![quiet.command];"),
         METHODS.replace("quiet.command();", "#[unknown] quiet.command();"),
         METHODS.replace("quiet.command();", "fn nested() {} quiet.command();"),
@@ -110,11 +94,7 @@ fn canonical_catalog_command_keeps_row_method() {
                 let item = program.item(*id);
                 compiled.package == package
                     && item.name == name
-                    && item
-                        .module
-                        .iter()
-                        .map(String::as_str)
-                        .eq(module.iter().copied())
+                    && item.module.iter().map(String::as_str).eq(module.iter().copied())
                     && owner.map_or(item.owners.is_empty(), |owner| {
                         item.owners.first().is_some_and(|name| name == owner)
                     })

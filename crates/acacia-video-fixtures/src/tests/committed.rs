@@ -4,12 +4,8 @@ use std::path::PathBuf;
 use ffmpeg_next as ff;
 use serde_json::Value;
 
-use super::{
-    assert_decoded_audio_properties, assert_encoded_video_properties, assert_video_properties,
-};
-use crate::capability::{
-    DecoderCapability, FfmpegCapabilities, MissingCapability, missing_capabilities_reason,
-};
+use super::{assert_decoded_audio_properties, assert_encoded_video_properties, assert_video_properties};
+use crate::capability::{DecoderCapability, FfmpegCapabilities, MissingCapability, missing_capabilities_reason};
 use crate::generate::{AbsentFixture, GeneratedFixtures};
 use crate::inspect;
 use crate::manifest;
@@ -19,12 +15,10 @@ pub(super) fn assert_declined_committed_fixtures(generated: &GeneratedFixtures) 
     if generated.absent.is_empty() {
         return;
     }
-    let directory =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-video/src/decode/fixtures");
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-video/src/decode/fixtures");
     let manifest = fs::read_to_string(directory.join(manifest::MANIFEST_FILE))
         .expect("read checked-in manifest for declined canonical regeneration");
-    let manifest: Value =
-        serde_json::from_str(&manifest).expect("parse checked-in fixture manifest");
+    let manifest: Value = serde_json::from_str(&manifest).expect("parse checked-in fixture manifest");
     let entries = manifest["fixtures"]
         .as_array()
         .expect("checked-in manifest fixtures are an array");
@@ -36,13 +30,10 @@ pub(super) fn assert_declined_committed_fixtures(generated: &GeneratedFixtures) 
             .find(|entry| entry["file"].as_str() == Some(spec.file))
             .unwrap_or_else(|| panic!("checked-in manifest has no fixture {}", spec.file));
         let path = directory.join(spec.file);
-        let bytes = fs::read(&path)
-            .unwrap_or_else(|error| panic!("read checked-in {}: {error}", path.display()));
+        let bytes = fs::read(&path).unwrap_or_else(|error| panic!("read checked-in {}: {error}", path.display()));
         assert_eq!(
             crate::sha256::digest_hex(&bytes),
-            entry["sha256"]
-                .as_str()
-                .expect("canonical manifest sha256 is a string"),
+            entry["sha256"].as_str().expect("canonical manifest sha256 is a string"),
             "{} changed without its manifest",
             spec.file
         );
@@ -50,12 +41,7 @@ pub(super) fn assert_declined_committed_fixtures(generated: &GeneratedFixtures) 
         let header = inspect::inspect_header(&path)
             .unwrap_or_else(|error| panic!("inspect checked-in {} header: {error}", spec.file));
         assert_eq!(header.container, "WebM", "{} container", spec.file);
-        assert_eq!(
-            header.video_codec,
-            ff::codec::Id::AV1,
-            "{} codec",
-            spec.file
-        );
+        assert_eq!(header.video_codec, ff::codec::Id::AV1, "{} codec", spec.file);
         assert_eq!(
             header.audio_codec,
             spec.audio.map(|_| ff::codec::Id::OPUS),
@@ -87,9 +73,8 @@ pub(super) fn assert_declined_committed_fixtures(generated: &GeneratedFixtures) 
             .iter()
             .any(|capability| capability.is_decoder(DecoderCapability::Opus));
         let packets = if spec.mutation.is_none() {
-            let packets = inspect::inspect_video_packets(&path).unwrap_or_else(|error| {
-                panic!("inspect checked-in {} packets: {error}", spec.file)
-            });
+            let packets = inspect::inspect_video_packets(&path)
+                .unwrap_or_else(|error| panic!("inspect checked-in {} packets: {error}", spec.file));
             assert_encoded_video_properties(spec, &packets);
             Some(packets)
         } else {
@@ -118,18 +103,8 @@ fn assert_committed_manifest_claims(entry: &Value, spec: &spec::FixtureSpec, byt
         "{}:{}",
         spec.video.pixel_aspect_ratio.0, spec.video.pixel_aspect_ratio.1
     );
-    assert_eq!(
-        entry["file"].as_str(),
-        Some(spec.file),
-        "{} file",
-        spec.file
-    );
-    assert_eq!(
-        entry["purpose"].as_str(),
-        Some(spec.purpose),
-        "{} purpose",
-        spec.file
-    );
+    assert_eq!(entry["file"].as_str(), Some(spec.file), "{} file", spec.file);
+    assert_eq!(entry["purpose"].as_str(), Some(spec.purpose), "{} purpose", spec.file);
     for library in ["libavcodec", "libavformat"] {
         assert!(
             entry["libraries"][library]
@@ -196,11 +171,7 @@ fn assert_committed_manifest_claims(entry: &Value, spec: &spec::FixtureSpec, byt
     );
     assert_eq!(
         json_i64_array(&parameters["presentation_timestamps_ms"]),
-        spec.video
-            .frames
-            .iter()
-            .map(|frame| frame.pts_ms)
-            .collect::<Vec<_>>(),
+        spec.video.frames.iter().map(|frame| frame.pts_ms).collect::<Vec<_>>(),
         "{} presentation timestamps claim",
         spec.file
     );
@@ -275,12 +246,7 @@ fn assert_video_encoder_controls(parameters: &Value, spec: &spec::FixtureSpec) {
         "{} video preset claim",
         spec.file
     );
-    assert_eq!(
-        controls["crf"].as_u64(),
-        Some(35),
-        "{} video CRF claim",
-        spec.file
-    );
+    assert_eq!(controls["crf"].as_u64(), Some(35), "{} video CRF claim", spec.file);
     assert_eq!(
         controls["svtav1_params"].as_str(),
         Some(expected_svtav1_parameters(spec).as_str()),
@@ -428,10 +394,7 @@ fn assert_mutation_claim(parameters: &Value, spec: &spec::FixtureSpec, bytes: &[
                 spec.file
             );
         }
-        _ => panic!(
-            "{} mutation offset claim disagrees with its specification",
-            spec.file
-        ),
+        _ => panic!("{} mutation offset claim disagrees with its specification", spec.file),
     }
 }
 

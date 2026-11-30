@@ -51,14 +51,7 @@ fn every_subcommand_rejects_a_repeated_option() {
             "catalog.json",
             "bundle.json",
         ],
-        vec![
-            "merge",
-            "bundle.json",
-            "--mode",
-            "development",
-            "--mode",
-            "release",
-        ],
+        vec!["merge", "bundle.json", "--mode", "development", "--mode", "release"],
         vec![
             "spec-diff",
             "--repository",
@@ -78,12 +71,7 @@ fn every_subcommand_rejects_a_repeated_option() {
 #[test]
 fn an_option_never_swallows_a_following_flag_as_its_value() {
     for arguments in [
-        vec![
-            "check-structure",
-            "--inventory",
-            "--report-only",
-            "catalog.json",
-        ],
+        vec!["check-structure", "--inventory", "--report-only", "catalog.json"],
         vec![
             "run",
             "--scope",
@@ -93,14 +81,7 @@ fn an_option_never_swallows_a_following_flag_as_its_value() {
             "catalog.json",
             "bundle.json",
         ],
-        vec![
-            "spec-diff",
-            "--repository",
-            "--from",
-            "HEAD",
-            "--to",
-            "target",
-        ],
+        vec!["spec-diff", "--repository", "--from", "HEAD", "--to", "target"],
     ] {
         assert_rejected_before_execution(&arguments);
     }
@@ -121,42 +102,10 @@ fn empty_path_and_revision_values_are_rejected() {
             "bundle.json",
         ],
         vec!["merge", ""],
-        vec![
-            "spec-diff",
-            "--repository",
-            "",
-            "--from",
-            "HEAD",
-            "--to",
-            "target",
-        ],
-        vec![
-            "spec-diff",
-            "--repository",
-            ".",
-            "--from",
-            "",
-            "--to",
-            "target",
-        ],
-        vec![
-            "spec-diff",
-            "--repository",
-            ".",
-            "--from",
-            "HEAD",
-            "--to",
-            "",
-        ],
-        vec![
-            "spec-diff",
-            "--repository",
-            ".",
-            "--from",
-            "HEAD",
-            "--worktree",
-            "",
-        ],
+        vec!["spec-diff", "--repository", "", "--from", "HEAD", "--to", "target"],
+        vec!["spec-diff", "--repository", ".", "--from", "", "--to", "target"],
+        vec!["spec-diff", "--repository", ".", "--from", "HEAD", "--to", ""],
+        vec!["spec-diff", "--repository", ".", "--from", "HEAD", "--worktree", ""],
     ] {
         assert_rejected_before_execution(&arguments);
     }
@@ -235,16 +184,8 @@ fn assert_rejected_before_execution(arguments: &[&str]) {
         .stderr
         .as_ref()
         .and_then(Value::as_str)
-        .unwrap_or_else(|| {
-            panic!(
-                "{arguments:?} reached execution instead: {:?}",
-                result.stderr
-            )
-        });
-    assert!(
-        reported.starts_with("error:"),
-        "{arguments:?} reported {reported}"
-    );
+        .unwrap_or_else(|| panic!("{arguments:?} reached execution instead: {:?}", result.stderr));
+    assert!(reported.starts_with("error:"), "{arguments:?} reported {reported}");
 }
 
 fn owned(arguments: &[&str]) -> Vec<String> {

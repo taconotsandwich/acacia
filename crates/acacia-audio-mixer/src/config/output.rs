@@ -36,11 +36,10 @@ impl AudioConfigOutputInternal for AudioConfig {
         };
         // A mismatched backend/device pair is invalid configuration, not a
         // missing device that should silently change the application's route.
-        if self.output_backend.is_some_and(|backend| {
-            backend
-                .validate_device(self.output_device.as_deref())
-                .is_err()
-        }) {
+        if self
+            .output_backend
+            .is_some_and(|backend| backend.validate_device(self.output_device.as_deref()).is_err())
+        {
             return Err(error);
         }
         if self.output_device.is_some() {
@@ -69,9 +68,7 @@ impl AudioConfigOutputInternal for AudioConfig {
             };
             match open(&fallback) {
                 Ok(output) => return Ok((output, fallback, Some(error))),
-                Err(fallback) => {
-                    error = format!("{error}; {} fallback also failed: {fallback}", backend.id())
-                }
+                Err(fallback) => error = format!("{error}; {} fallback also failed: {fallback}", backend.id()),
             }
         }
         Err(error)

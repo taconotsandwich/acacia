@@ -17,11 +17,7 @@ pub(super) fn build_fixture() -> std::path::PathBuf {
     let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
         Some(value) => {
             let path = std::path::PathBuf::from(value);
-            if path.is_absolute() {
-                path
-            } else {
-                workspace.join(path)
-            }
+            if path.is_absolute() { path } else { workspace.join(path) }
         }
         None => workspace.join("target"),
     };
@@ -48,17 +44,11 @@ pub(super) fn build_fixture() -> std::path::PathBuf {
         .join(acacia_dylib::dylib_filename("test-plugin"))
 }
 
-static PLUGIN_REGISTER_LOG: std::sync::Mutex<Vec<(String, String)>> =
-    std::sync::Mutex::new(Vec::new());
+static PLUGIN_REGISTER_LOG: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
 
 // SAFETY: caller passes valid UTF-8 byte slices whose pointers live for the
 // duration of the call (matches the real notifier contract).
-unsafe extern "C" fn mock_register(
-    name_ptr: *const u8,
-    name_len: i32,
-    path_ptr: *const u8,
-    path_len: i32,
-) {
+unsafe extern "C" fn mock_register(name_ptr: *const u8, name_len: i32, path_ptr: *const u8, path_len: i32) {
     // SAFETY: the notifier passes `name_ptr` readable for `name_len` bytes for
     // the duration of the call.
     let name_bytes = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
@@ -87,11 +77,10 @@ fn load_native_plugins_loads_and_notifies() {
 
     PLUGIN_REGISTER_LOG.lock().unwrap().clear();
     let mut app = App::new();
-    app.world
-        .insert_resource(acacia_app::app::PluginLibraryNotifier {
-            register: Some(mock_register),
-            unregister: None,
-        });
+    app.world.insert_resource(acacia_app::app::PluginLibraryNotifier {
+        register: Some(mock_register),
+        unregister: None,
+    });
 
     load_native_plugins(&mut app, data_dir.path(), &map).unwrap();
 
@@ -123,8 +112,7 @@ fn load_native_plugins_loads_and_notifies() {
             .symbol_value::<extern "C" fn() -> i32>("test_plugin", b"get_value\0")
             .unwrap()
             .expect("the registry image should export get_value");
-        let published =
-            acacia_dylib::DynamicLibrary::load(registered).expect("registered path should load");
+        let published = acacia_dylib::DynamicLibrary::load(registered).expect("registered path should load");
         let resolved = published
             .symbol_value::<extern "C" fn() -> i32>(b"get_value\0")
             .expect("the registered image should export get_value");
@@ -139,9 +127,7 @@ fn load_native_plugins_loads_and_notifies() {
     // a symlink (macOS /var is /private/var).
     #[cfg(feature = "hot-reload")]
     {
-        let plugins_dir = plugins_dir
-            .canonicalize()
-            .expect("plugins dir should canonicalize");
+        let plugins_dir = plugins_dir.canonicalize().expect("plugins dir should canonicalize");
         assert_eq!(
             registered.parent(),
             Some(plugins_dir.as_path()),

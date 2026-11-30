@@ -1,9 +1,7 @@
 //! What a document's stylesheets declare besides plain rules, as the engine's
 //! own parser reports it.
 
-use crate::ui_document::{
-    UiStyleConditionKind, UiStyleSourceKind, UiStylesheetSource, ui_style_facts,
-};
+use crate::ui_document::{UiStyleConditionKind, UiStyleSourceKind, UiStylesheetSource, ui_style_facts};
 
 /// One embedded source, the way the inspector hands its sheets over.
 fn sources<'a>(css: &[(&'a str, &'a str)]) -> Vec<UiStylesheetSource<'a>> {

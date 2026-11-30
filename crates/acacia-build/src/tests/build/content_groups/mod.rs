@@ -24,15 +24,9 @@ fn unset_default_is_profile_and_knob_driven() {
             pack_compression: knob,
             ..BuildReleaseSection::default()
         };
-        assert_eq!(
-            default_compression_for(BuildProfile::Release, &release),
-            expected
-        );
+        assert_eq!(default_compression_for(BuildProfile::Release, &release), expected);
         // Dev packing ignores the release knob entirely.
-        assert_eq!(
-            default_compression_for(BuildProfile::Dev, &release),
-            Compression::Lz4
-        );
+        assert_eq!(default_compression_for(BuildProfile::Dev, &release), Compression::Lz4);
     }
 }
 
@@ -54,18 +48,9 @@ fn parse_compression_matrix() {
         assert_eq!(parse_compression("g", "  ", default).unwrap(), default);
 
         // Explicit settings ignore the profile default entirely.
-        assert_eq!(
-            parse_compression("g", "lz4", default).unwrap(),
-            Compression::Lz4
-        );
-        assert_eq!(
-            parse_compression("g", "ZSTD", default).unwrap(),
-            Compression::Zstd
-        );
-        assert_eq!(
-            parse_compression("g", "none", default).unwrap(),
-            Compression::None
-        );
+        assert_eq!(parse_compression("g", "lz4", default).unwrap(), Compression::Lz4);
+        assert_eq!(parse_compression("g", "ZSTD", default).unwrap(), Compression::Zstd);
+        assert_eq!(parse_compression("g", "none", default).unwrap(), Compression::None);
 
         // Unknown values still error.
         assert!(parse_compression("g", "brotli", default).is_err());
@@ -75,14 +60,8 @@ fn parse_compression_matrix() {
 /// Zstd encode level is level 19 for `release`, level 3 for `dev`.
 #[test]
 fn zstd_level_is_profile_driven() {
-    assert_eq!(
-        zstd_level_for(BuildProfile::Dev),
-        acacia_loader::DEFAULT_ZSTD_LEVEL
-    );
-    assert_eq!(
-        zstd_level_for(BuildProfile::Release),
-        acacia_loader::MAX_ZSTD_LEVEL
-    );
+    assert_eq!(zstd_level_for(BuildProfile::Dev), acacia_loader::DEFAULT_ZSTD_LEVEL);
+    assert_eq!(zstd_level_for(BuildProfile::Release), acacia_loader::MAX_ZSTD_LEVEL);
     assert_eq!(acacia_loader::MAX_ZSTD_LEVEL, 19);
     assert_eq!(acacia_loader::DEFAULT_ZSTD_LEVEL, 3);
 }

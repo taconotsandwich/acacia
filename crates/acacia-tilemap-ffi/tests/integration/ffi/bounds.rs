@@ -55,28 +55,17 @@ fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
         let entity = spawn_tilemap(
             tileset,
             UVec2::new(2, 2),
-            vec![
-                TileCell::new(0),
-                TileCell::EMPTY,
-                TileCell::EMPTY,
-                TileCell::new(0),
-            ],
+            vec![TileCell::new(0), TileCell::EMPTY, TileCell::EMPTY, TileCell::new(0)],
         );
 
-        assert_eq!(
-            acacia_tilemap_resize_bounds(entity, 1, 1, 2, 3),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tilemap_resize_bounds(entity, 1, 1, 2, 3), StatusCode::Ok);
 
         assert_eq!(cell_bounds(entity), (1, 1, 2, 3));
         assert_eq!(tile_at(entity, 1, 1), 0);
         assert_eq!(tile_at(entity, 0, 0), -1);
 
         // Empty bounds hold nothing.
-        assert_eq!(
-            acacia_tilemap_resize_bounds(entity, 4, 4, 0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tilemap_resize_bounds(entity, 4, 4, 0, 0), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), (4, 4, 0, 0));
         assert_eq!(tile_at(entity, 1, 1), -1);
     })
@@ -131,10 +120,7 @@ fn deferred_growth_and_resize_land_at_the_flush() {
         assert_eq!(tile_at(entity, 3, 0), 0);
         assert_eq!(cell_bounds(entity), (0, 0, 1, 1));
 
-        assert_eq!(
-            acacia_tilemap_resize_bounds(entity, 2, 0, 2, 1),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tilemap_resize_bounds(entity, 2, 0, 2, 1), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), (0, 0, 1, 1));
 
         end_script_overlay();
@@ -144,9 +130,7 @@ fn deferred_growth_and_resize_land_at_the_flush() {
         // The writes apply in call order: growth to (0, 0, 4, 1), then the
         // resize to (2, 0, 2, 1), which keeps the new tile and drops (0, 0).
         scope.with_mut(|world| {
-            let live = world
-                .get_component::<Tilemap2D>(e)
-                .expect("tilemap present");
+            let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(live.cell_bounds(), rect(2, 0, 2, 1));
             assert_eq!(live.get_tile(IVec2::new(3, 0)), TileCell::new(0));
             assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell::EMPTY);
@@ -171,10 +155,7 @@ fn compress_bounds_shrinks_to_the_tiles_now_and_at_the_flush() {
         assert_eq!(tile_at(entity, 1, 2), 0);
 
         let bare = acacia_entity_create();
-        assert_eq!(
-            acacia_tilemap_compress_bounds(bare),
-            StatusCode::ComponentNotFound
-        );
+        assert_eq!(acacia_tilemap_compress_bounds(bare), StatusCode::ComponentNotFound);
 
         enter_deferred();
         begin_script_overlay();
@@ -191,9 +172,7 @@ fn compress_bounds_shrinks_to_the_tiles_now_and_at_the_flush() {
         // The compress runs after the script's writes: growth to (-1, 2, 3, 1)
         // and the clear of (1, 2) leave only (-1, 2) holding a tile.
         scope.with_mut(|world| {
-            let live = world
-                .get_component::<Tilemap2D>(e)
-                .expect("tilemap present");
+            let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(live.cell_bounds(), rect(-1, 2, 1, 1));
             assert_eq!(live.get_tile(IVec2::new(-1, 2)), TileCell::new(0));
             drop(live);

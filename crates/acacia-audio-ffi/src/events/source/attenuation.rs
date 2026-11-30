@@ -4,8 +4,7 @@ use crate::ffi_types::{FfiAudioAttenuationPoint, FfiAudioSource};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::components::AudioSourceComponent;
 use acacia_audio_spatial::{
-    spatial::PreparedAttenuation, spatial::attenuation::Attenuation,
-    spatial::attenuation::AttenuationModel,
+    spatial::PreparedAttenuation, spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel,
 };
 use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -53,8 +52,7 @@ unsafe fn read_curve<D: AudioSourceFfiDomain>(
         if data.falloff_model != 4 {
             return 0;
         }
-        let pending =
-            script_commands::overlay_get_value::<PreparedAttenuation>(entity, D::CURVE_KEY);
+        let pending = script_commands::overlay_get_value::<PreparedAttenuation>(entity, D::CURVE_KEY);
         let model = pending.as_deref().unwrap_or(&settings.attenuation_model);
         let AttenuationModel::Custom { curve } = model else {
             return 0;
@@ -119,10 +117,7 @@ fn set_attenuation<D: AudioSourceFfiDomain>(
             ));
         };
         let Some(state) = world.get_resource::<AudioState>() else {
-            return Err(error(
-                "audio state is unavailable",
-                StatusCode::InternalError,
-            ));
+            return Err(error("audio state is unavailable", StatusCode::InternalError));
         };
         let memory = state.memory();
         let (attenuation, storage) =
@@ -201,13 +196,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_set_attenuation(
         Ok(curve) => curve,
         Err(status) => return status,
     };
-    set_attenuation::<super::core::AudioSource2DDomain>(
-        entity,
-        min_distance,
-        max_distance,
-        mode,
-        curve,
-    )
+    set_attenuation::<super::core::AudioSource2DDomain>(entity, min_distance, max_distance, mode, curve)
 }
 
 /// Return the required count, writing all points only if capacity suffices.
@@ -251,11 +240,5 @@ pub unsafe extern "C" fn acacia_audio_source3d_set_attenuation(
         Ok(curve) => curve,
         Err(status) => return status,
     };
-    set_attenuation::<super::core::AudioSource3DDomain>(
-        entity,
-        min_distance,
-        max_distance,
-        mode,
-        curve,
-    )
+    set_attenuation::<super::core::AudioSource3DDomain>(entity, min_distance, max_distance, mode, curve)
 }

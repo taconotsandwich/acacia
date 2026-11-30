@@ -1,8 +1,6 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use crate::managed_scripts::play::shutdown::{
-    ManagedPlayShutdownSteps, run_managed_play_shutdown_sequence,
-};
+use crate::managed_scripts::play::shutdown::{ManagedPlayShutdownSteps, run_managed_play_shutdown_sequence};
 
 #[derive(Default)]
 struct ShutdownSequenceState {
@@ -159,29 +157,13 @@ fn shutdown_stage_failures_stop_at_retry_safe_boundaries() {
                 "complete",
             ],
         ),
-        (
-            "recover",
-            vec!["initial-stop", "teardown", "recover", "post-stop"],
-        ),
+        ("recover", vec!["initial-stop", "teardown", "recover", "post-stop"]),
         ("post-stop", vec!["initial-stop", "teardown", "post-stop"]),
-        (
-            "reset",
-            vec!["initial-stop", "teardown", "post-stop", "reset"],
-        ),
-        (
-            "exit",
-            vec!["initial-stop", "teardown", "post-stop", "reset", "exit"],
-        ),
+        ("reset", vec!["initial-stop", "teardown", "post-stop", "reset"]),
+        ("exit", vec!["initial-stop", "teardown", "post-stop", "reset", "exit"]),
         (
             "runtime",
-            vec![
-                "initial-stop",
-                "teardown",
-                "post-stop",
-                "reset",
-                "exit",
-                "runtime",
-            ],
+            vec!["initial-stop", "teardown", "post-stop", "reset", "exit", "runtime"],
         ),
         (
             "complete",
@@ -202,8 +184,7 @@ fn shutdown_stage_failures_stop_at_retry_safe_boundaries() {
             fail_step: Some(fail_step),
             ..ShutdownGateState::default()
         };
-        let error = run_shutdown_gate_sequence(&mut state)
-            .expect_err("configured shutdown stage must fail");
+        let error = run_shutdown_gate_sequence(&mut state).expect_err("configured shutdown stage must fail");
         assert!(error.contains(fail_step) || fail_step == "recover");
         assert_eq!(state.steps, expected_steps);
 
@@ -250,14 +231,8 @@ fn shutdown_recovery_preserves_the_original_teardown_panic() {
         );
     }))
     .expect_err("teardown panic must resume");
-    assert_eq!(
-        panic.downcast_ref::<&str>(),
-        Some(&"original teardown panic")
-    );
-    assert_eq!(
-        state.steps,
-        ["initial-stop", "teardown", "recover", "post-stop"]
-    );
+    assert_eq!(panic.downcast_ref::<&str>(), Some(&"original teardown panic"));
+    assert_eq!(state.steps, ["initial-stop", "teardown", "recover", "post-stop"]);
 }
 
 #[cfg(feature = "internal-server-http")]
@@ -269,21 +244,14 @@ mod http {
     use crate::managed_scripts::play::session::{
         invoke_managed_play_exit, reset_native_play_administrative_state, stop_native_play_services,
     };
-    use crate::managed_scripts::play::shutdown::{
-        ManagedPlayShutdownSteps, run_managed_play_shutdown_sequence,
-    };
+    use crate::managed_scripts::play::shutdown::{ManagedPlayShutdownSteps, run_managed_play_shutdown_sequence};
 
     static SERVER: Mutex<Option<acacia_http::HttpServer>> = Mutex::new(None);
     static STATUS: AtomicI32 = AtomicI32::new(0);
     static CALLS: AtomicUsize = AtomicUsize::new(0);
     static SAW_RUNNING: AtomicBool = AtomicBool::new(false);
 
-    extern "C" fn enter(
-        _buf_ptr: *const u8,
-        _buf_len: i32,
-        _out_buf_ptr: *mut *mut u8,
-        _out_buf_len: *mut i32,
-    ) -> i32 {
+    extern "C" fn enter(_buf_ptr: *const u8, _buf_len: i32, _out_buf_ptr: *mut *mut u8, _out_buf_len: *mut i32) -> i32 {
         0
     }
 
@@ -347,9 +315,7 @@ mod http {
                         if world.resource::<acacia_http::HttpServer>().status().state
                             != acacia_http::HttpServerState::Stopped
                         {
-                            return Err(
-                                "HTTP server remained active during gameplay teardown".to_string()
-                            );
+                            return Err("HTTP server remained active during gameplay teardown".to_string());
                         }
                         Ok(11)
                     }),

@@ -38,8 +38,5 @@ pub(crate) fn remove_stale_file(path: &Path) -> std::io::Result<()> {
 pub fn cleanup(request: &ImportExecuteRequest) -> std::io::Result<()> {
     let output = PathBuf::from(request.output_path(request.asset_id()));
     remove_stale_file(&temporary_output_path(&output, request.asset_id()))?;
-    remove_stale_file(&temporary_transcoded_media_path(
-        &output,
-        request.asset_id(),
-    ))
+    remove_stale_file(&temporary_transcoded_media_path(&output, request.asset_id()))
 }

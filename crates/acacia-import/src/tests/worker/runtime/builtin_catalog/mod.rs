@@ -9,13 +9,8 @@ fn only_the_editor_adds_ui_to_worker_package_requirements() {
         } else {
             ImportTarget::standard("linux", role).unwrap()
         };
-        let initialization = WorkerInitialization::new(
-            "test-engine",
-            target,
-            vec!["acacia-core".to_string()],
-            Vec::new(),
-        )
-        .unwrap();
+        let initialization =
+            WorkerInitialization::new("test-engine", target, vec!["acacia-core".to_string()], Vec::new()).unwrap();
         let packages = required_engine_packages(&initialization);
         assert_eq!(
             packages.iter().any(|package| package == "acacia-ui"),

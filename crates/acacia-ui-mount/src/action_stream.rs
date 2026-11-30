@@ -18,8 +18,8 @@ use std::collections::VecDeque;
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ui_api::{
-    AbiType, UI_ABI_MAX_ACTION_COUNT, UiActionEvent, UiActionModifiers, UiActionPayload,
-    UiElementId, UiEventKey, UiStringRef,
+    AbiType, UI_ABI_MAX_ACTION_COUNT, UiActionEvent, UiActionModifiers, UiActionPayload, UiElementId, UiEventKey,
+    UiStringRef,
 };
 
 /// How many frames of semantic actions the stream retains.
@@ -153,10 +153,7 @@ impl UiActionStream {
 
     /// Actions published into the frame currently open, in publication order.
     pub fn current_frame_actions(&self) -> &[UiActionRecord] {
-        self.frames
-            .back()
-            .map(|frame| frame.records.as_slice())
-            .unwrap_or(&[])
+        self.frames.back().map(|frame| frame.records.as_slice()).unwrap_or(&[])
     }
 
     /// Every retained action, oldest first.
@@ -172,12 +169,9 @@ impl UiActionStream {
     /// Pairing them is what lets a consumer copy what it needs out before
     /// retention retires the frame underneath it.
     pub fn iter_with_arena(&self) -> impl Iterator<Item = (&UiActionRecord, &[u8])> {
-        self.frames.iter().flat_map(|frame| {
-            frame
-                .records
-                .iter()
-                .map(|record| (record, frame.arena.as_slice()))
-        })
+        self.frames
+            .iter()
+            .flat_map(|frame| frame.records.iter().map(|record| (record, frame.arena.as_slice())))
     }
 
     /// Copy payload text into the open frame's arena.
@@ -217,10 +211,7 @@ impl UiActionStream {
         for (value, bytes) in values.iter().zip(arena[start..].chunks_exact_mut(size)) {
             value.abi_write(bytes);
         }
-        Some(acacia_ui_api::UiSliceRef::new(
-            start as u32,
-            values.len() as u32,
-        ))
+        Some(acacia_ui_api::UiSliceRef::new(start as u32, values.len() as u32))
     }
 
     /// Publish one action.
@@ -284,9 +275,7 @@ impl UiActionStream {
         let (collection_view, collection_key) = match &source.collection {
             Some((view, key)) => {
                 let key = match key {
-                    crate::UiSelectionKey::Integer(value) => {
-                        acacia_ui_api::UiCollectionKey::integer(*value)
-                    }
+                    crate::UiSelectionKey::Integer(value) => acacia_ui_api::UiCollectionKey::integer(*value),
                     crate::UiSelectionKey::Text(value) => {
                         let Some(text) = self.push_text(value) else {
                             return false;

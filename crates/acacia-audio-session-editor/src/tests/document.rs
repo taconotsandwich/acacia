@@ -67,18 +67,9 @@ fn an_edited_array_of_tables_keeps_its_sections_comments_and_f32_values() {
             snapshot: None,
         });
     });
-    assert!(
-        merged.starts_with("# The weather the mix follows.\n"),
-        "{merged}"
-    );
-    assert!(
-        merged.contains("# A clear sky.\nname = \"sun\""),
-        "{merged}"
-    );
-    assert!(
-        merged.contains("# Into the storm, slowly.\nfrom = \"sun\""),
-        "{merged}"
-    );
+    assert!(merged.starts_with("# The weather the mix follows.\n"), "{merged}");
+    assert!(merged.contains("# A clear sky.\nname = \"sun\""), "{merged}");
+    assert!(merged.contains("# Into the storm, slowly.\nfrom = \"sun\""), "{merged}");
     assert!(
         merged.contains("shape = \"s_curve\" } # matched to the thunder"),
         "{merged}"

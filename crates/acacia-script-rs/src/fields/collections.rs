@@ -48,10 +48,7 @@ impl<T: FieldElement + Ord> FieldValue for BTreeSet<T> {
     const CHILDREN: &'static [FieldMeta] = T::CHILDREN;
     const VARIANTS: &'static [&'static str] = T::VARIANTS;
 
-    fn read_authored(
-        fields: &AuthoredScriptFields,
-        key: &str,
-    ) -> Result<Option<Self>, AuthoredFieldError> {
+    fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError> {
         read_set(fields, key)
     }
 
@@ -63,15 +60,9 @@ impl<T: FieldElement + Ord> FieldValue for BTreeSet<T> {
 impl<K: FieldElement + Ord, V: FieldElement> FieldValue for BTreeMap<K, V> {
     const KIND: FieldKind = FieldKind::Table;
     const CONTAINER: FieldContainer = FieldContainer::Dictionary;
-    const CHILDREN: &'static [FieldMeta] = &[
-        row_member::<K>(DICTIONARY_KEY),
-        row_member::<V>(DICTIONARY_VALUE),
-    ];
+    const CHILDREN: &'static [FieldMeta] = &[row_member::<K>(DICTIONARY_KEY), row_member::<V>(DICTIONARY_VALUE)];
 
-    fn read_authored(
-        fields: &AuthoredScriptFields,
-        key: &str,
-    ) -> Result<Option<Self>, AuthoredFieldError> {
+    fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError> {
         read_map(fields, key)
     }
 
@@ -88,9 +79,8 @@ mod hashed {
     use acacia_binary::Value;
 
     use super::{
-        AuthoredFieldError, AuthoredScriptFields, DICTIONARY_KEY, DICTIONARY_VALUE, FieldContainer,
-        FieldElement, FieldKind, FieldMeta, FieldValue, map_to_authored, read_map, read_set,
-        row_member, set_to_authored,
+        AuthoredFieldError, AuthoredScriptFields, DICTIONARY_KEY, DICTIONARY_VALUE, FieldContainer, FieldElement,
+        FieldKind, FieldMeta, FieldValue, map_to_authored, read_map, read_set, row_member, set_to_authored,
     };
 
     impl<T: FieldElement + Hash + Eq, S: BuildHasher + Default> FieldValue for HashSet<T, S> {
@@ -100,10 +90,7 @@ mod hashed {
         const CHILDREN: &'static [FieldMeta] = T::CHILDREN;
         const VARIANTS: &'static [&'static str] = T::VARIANTS;
 
-        fn read_authored(
-            fields: &AuthoredScriptFields,
-            key: &str,
-        ) -> Result<Option<Self>, AuthoredFieldError> {
+        fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError> {
             read_set(fields, key)
         }
 
@@ -120,15 +107,9 @@ mod hashed {
     {
         const KIND: FieldKind = FieldKind::Table;
         const CONTAINER: FieldContainer = FieldContainer::Dictionary;
-        const CHILDREN: &'static [FieldMeta] = &[
-            row_member::<K>(DICTIONARY_KEY),
-            row_member::<V>(DICTIONARY_VALUE),
-        ];
+        const CHILDREN: &'static [FieldMeta] = &[row_member::<K>(DICTIONARY_KEY), row_member::<V>(DICTIONARY_VALUE)];
 
-        fn read_authored(
-            fields: &AuthoredScriptFields,
-            key: &str,
-        ) -> Result<Option<Self>, AuthoredFieldError> {
+        fn read_authored(fields: &AuthoredScriptFields, key: &str) -> Result<Option<Self>, AuthoredFieldError> {
             read_map(fields, key)
         }
 
@@ -158,10 +139,7 @@ fn read_map<K: FieldElement, V: FieldElement, M: Default + Extend<(K, V)>>(
         Some(other) => {
             return Err(row_mismatch(
                 String::from(key),
-                format!(
-                    "expected an array of {{ Key, Value }} rows, found {}",
-                    shape(other)
-                ),
+                format!("expected an array of {{ Key, Value }} rows, found {}", shape(other)),
             ));
         }
     };
@@ -173,20 +151,14 @@ fn read_map<K: FieldElement, V: FieldElement, M: Default + Extend<(K, V)>>(
 }
 
 /// One `{ Key, Value }` row: a table of exactly those two members.
-fn read_row<K: FieldElement, V: FieldElement>(
-    row: &Value,
-    slot: &str,
-) -> Result<(K, V), AuthoredFieldError> {
+fn read_row<K: FieldElement, V: FieldElement>(row: &Value, slot: &str) -> Result<(K, V), AuthoredFieldError> {
     let Value::Table(table) = row else {
         return Err(row_mismatch(
             String::from(slot),
             format!("expected a {{ Key, Value }} table, found {}", shape(row)),
         ));
     };
-    if table.len() != 2
-        || !table.contains_key(DICTIONARY_KEY)
-        || !table.contains_key(DICTIONARY_VALUE)
-    {
+    if table.len() != 2 || !table.contains_key(DICTIONARY_KEY) || !table.contains_key(DICTIONARY_VALUE) {
         let members = table.keys().map(String::as_str).collect::<Vec<_>>();
         return Err(row_mismatch(
             String::from(slot),
@@ -196,12 +168,8 @@ fn read_row<K: FieldElement, V: FieldElement>(
     let members = AuthoredScriptFields::from_table(table.clone());
     let key = K::read_authored(&members, DICTIONARY_KEY).map_err(|error| error.within(slot))?;
     let value = V::read_authored(&members, DICTIONARY_VALUE).map_err(|error| error.within(slot))?;
-    key.zip(value).ok_or_else(|| {
-        row_mismatch(
-            String::from(slot),
-            String::from("a row member read as unauthored"),
-        )
-    })
+    key.zip(value)
+        .ok_or_else(|| row_mismatch(String::from(slot), String::from("a row member read as unauthored")))
 }
 
 fn row_mismatch(field: String, detail: String) -> AuthoredFieldError {

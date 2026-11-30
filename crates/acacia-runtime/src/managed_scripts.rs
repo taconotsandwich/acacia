@@ -38,15 +38,14 @@ pub(crate) mod test_support;
 pub use play::teardown_managed_play;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use play::{
-    ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport, abort_managed_play,
-    managed_play_is_loaded, reload_managed_play, setup_managed_play,
+    ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport, abort_managed_play, managed_play_is_loaded,
+    reload_managed_play, setup_managed_play,
 };
 #[cfg(feature = "scripting")]
 #[allow(unused_imports)]
 pub(crate) use play::{
-    ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation,
-    begin_managed_play_session, cancel_managed_play_session_start,
-    register_packaged_managed_play_shutdown,
+    ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation, begin_managed_play_session,
+    cancel_managed_play_session_start, register_packaged_managed_play_shutdown,
 };
 
 #[cfg(feature = "scripting")]
@@ -83,10 +82,7 @@ pub(crate) fn run_registered_script_dispatch_scope(
     if invocations != 1 || operation.is_some() {
         panic!("ScriptDispatchScope invoked a managed user mutation more than once");
     }
-    assert!(
-        completed,
-        "ScriptDispatchScope swallowed a managed user mutation panic"
-    );
+    assert!(completed, "ScriptDispatchScope swallowed a managed user mutation panic");
     assert!(
         accepted,
         "ScriptDispatchScope rejected an applied managed user mutation"
@@ -95,10 +91,7 @@ pub(crate) fn run_registered_script_dispatch_scope(
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
-pub(crate) fn load_managed_scripts(
-    app: &mut App,
-    data_dir: &std::path::Path,
-) -> Result<(), String> {
+pub(crate) fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) -> Result<(), String> {
     let Some(scripts_dir) = data_dir.parent().map(|parent| parent.join("scripts")) else {
         return Ok(());
     };
@@ -142,9 +135,7 @@ pub(crate) fn load_managed_scripts(
 /// descended into, so a link cycle terminates. The result is sorted; both
 /// callers that inspect the contents pick the first match by sorted order.
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
-pub(super) fn collect_files(
-    dir: &std::path::Path,
-) -> Result<Vec<std::path::PathBuf>, std::io::Error> {
+pub(super) fn collect_files(dir: &std::path::Path) -> Result<Vec<std::path::PathBuf>, std::io::Error> {
     acacia_fs::walk_files(dir, acacia_fs::WalkOptions::default())
 }
 

@@ -31,16 +31,12 @@ pub(crate) fn supported_stream_channels(channels: u16) -> Result<u16, u16> {
 #[cfg(feature = "audio")]
 pub(crate) fn validate_stream_channels(channels: u16) -> Result<u16, VideoError> {
     supported_stream_channels(channels).map_err(|channels| {
-        VideoError::Unsupported(format!(
-            "Opus with {channels} channels needs the multistream decoder"
-        ))
+        VideoError::Unsupported(format!("Opus with {channels} channels needs the multistream decoder"))
     })
 }
 
 pub(crate) fn resolution_exceeds(width: u32, height: u32) -> bool {
-    width > MAX_WIDTH
-        || height > MAX_HEIGHT
-        || u64::from(width) * u64::from(height) > u64::from(MAX_PIXELS_PER_FRAME)
+    width > MAX_WIDTH || height > MAX_HEIGHT || u64::from(width) * u64::from(height) > u64::from(MAX_PIXELS_PER_FRAME)
 }
 
 pub(crate) fn validate_dimensions(width: u32, height: u32) -> Result<(), VideoError> {
@@ -89,12 +85,7 @@ pub(crate) fn validate_audio(channels: usize, sample_rate: u32) -> Result<(), Vi
     Ok(())
 }
 
-pub(crate) fn validate_timing(
-    width: u32,
-    height: u32,
-    frame_rate: f32,
-    duration: f64,
-) -> Result<(), VideoError> {
+pub(crate) fn validate_timing(width: u32, height: u32, frame_rate: f32, duration: f64) -> Result<(), VideoError> {
     if !frame_rate.is_finite() || frame_rate > MAX_FRAME_RATE {
         return Err(over_limit(
             "frame rate",
@@ -104,12 +95,7 @@ pub(crate) fn validate_timing(
         ));
     }
     if !duration.is_finite() || duration > MAX_DURATION_SECONDS {
-        return Err(over_limit(
-            "duration",
-            duration,
-            MAX_DURATION_SECONDS,
-            " seconds",
-        ));
+        return Err(over_limit("duration", duration, MAX_DURATION_SECONDS, " seconds"));
     }
     let work = f64::from(width) * f64::from(height) * f64::from(frame_rate) * duration;
     if !work.is_finite() || work > MAX_DECODE_WORK {
@@ -123,12 +109,7 @@ pub(crate) fn validate_timing(
     Ok(())
 }
 
-fn over_limit(
-    subject: &str,
-    stated: impl std::fmt::Display,
-    max: impl std::fmt::Display,
-    unit: &str,
-) -> VideoError {
+fn over_limit(subject: &str, stated: impl std::fmt::Display, max: impl std::fmt::Display, unit: &str) -> VideoError {
     VideoError::Unsupported(format!(
         "{subject} is {stated}{unit}, over the runtime limit of {max}{unit}"
     ))

@@ -41,8 +41,7 @@ pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
     // Cleared every run: the YAML of a removed type would keep its page alive.
     let folder = work.join("csharp");
     if folder.exists() {
-        fs::remove_dir_all(&folder)
-            .map_err(|error| format!("clear {}: {error}", folder.display()))?;
+        fs::remove_dir_all(&folder).map_err(|error| format!("clear {}: {error}", folder.display()))?;
     }
     let built = artifacts.join("bin").join(ASSEMBLY).join("debug");
     copy_input(&built, &folder.join("input"))?;
@@ -97,10 +96,7 @@ fn copy_input(built: &Path, input: &Path) -> Result<(), String> {
         }
     }
     let xml = format!("{ASSEMBLY}.xml");
-    write_text(
-        &input.join(&xml),
-        &with_woven_fields(&read_text(&built.join(&xml))?),
-    )
+    write_text(&input.join(&xml), &with_woven_fields(&read_text(&built.join(&xml))?))
 }
 
 /// The Weaver turns a script's public fields into properties after the compiler

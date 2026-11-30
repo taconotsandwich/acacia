@@ -7,16 +7,16 @@ use acacia_loader::{
 };
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
-    WindowAccessibilityUpdate, WindowCommand, WindowCommands, WindowEvent, WindowEventKind,
-    WindowId, WindowInputFrames, WindowState, Windows,
+    WindowAccessibilityUpdate, WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId,
+    WindowInputFrames, WindowState, Windows,
 };
 use {
     acacia_ui::UiPlugin,
     acacia_ui_api::UiElementId,
     acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader},
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UICanvas,
-        UiActionRecord, UiActionStream, UiDocumentStore,
+        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UICanvas, UiActionRecord,
+        UiActionStream, UiDocumentStore,
     },
 };
 
@@ -44,9 +44,7 @@ pub struct Fixture {
 impl Fixture {
     pub fn new(scale: f32) -> Self {
         let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-        let compiled =
-            acacia_ui_compiler::compile_ui_document("conformance/platform.html", MARKUP, &manifest)
-                .unwrap();
+        let compiled = acacia_ui_compiler::compile_ui_document("conformance/platform.html", MARKUP, &manifest).unwrap();
         let bytes = compiled.to_bytes();
         let asset_id = AssetId::new();
         let loaded = CompiledUiDocumentLoader
@@ -79,8 +77,7 @@ impl Fixture {
         let secondary = app.world.spawn();
         app.world
             .add_component(primary, canvas(document.clone(), PRIMARY_WINDOW_ID));
-        app.world
-            .add_component(secondary, canvas(document.clone(), SECONDARY));
+        app.world.add_component(secondary, canvas(document.clone(), SECONDARY));
         let mut fixture = Self {
             app,
             primary,
@@ -92,20 +89,8 @@ impl Fixture {
             (PRIMARY_WINDOW_ID, WindowEventKind::Focused(true)),
             (SECONDARY, WindowEventKind::Focused(true)),
         ]);
-        assert!(
-            fixture
-                .app
-                .world
-                .resource::<UiDocumentStore>()
-                .contains(primary)
-        );
-        assert!(
-            fixture
-                .app
-                .world
-                .resource::<UiDocumentStore>()
-                .contains(secondary)
-        );
+        assert!(fixture.app.world.resource::<UiDocumentStore>().contains(primary));
+        assert!(fixture.app.world.resource::<UiDocumentStore>().contains(secondary));
         fixture
     }
 
@@ -131,9 +116,7 @@ impl Fixture {
         let primary = store.get(self.primary).unwrap();
         assert!(primary.focused_node.is_none());
         assert_eq!(
-            primary
-                .read_text(primary.element_handle("field").unwrap())
-                .unwrap(),
+            primary.read_text(primary.element_handle("field").unwrap()).unwrap(),
             None
         );
     }
@@ -192,12 +175,8 @@ impl Fixture {
     }
 
     pub fn physical_center(&self, name: &str) -> [f32; 2] {
-        let rect = acacia_ui_mount::presentation_element_rect(
-            &self.app.world,
-            &self.state(),
-            self.handle(name),
-        )
-        .unwrap();
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&self.app.world, &self.state(), self.handle(name)).unwrap();
         [
             (rect.x + rect.width.get() * 0.5) * self.scale,
             (rect.y + rect.height.get() * 0.5) * self.scale,

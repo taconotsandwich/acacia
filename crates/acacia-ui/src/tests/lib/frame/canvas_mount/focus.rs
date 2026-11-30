@@ -31,13 +31,7 @@ fn tab_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
     let panel = element(&world, host, "panel");
     let child = world.spawn();
     world.add_component(child, overlay(loaded(TAB_CHILD), OTHER_WINDOW));
-    world.add_component(
-        child,
-        UICanvasMount {
-            host,
-            element: panel,
-        },
-    );
+    world.add_component(child, UICanvasMount { host, element: panel });
     settle(&mut world);
     (world, host, child)
 }
@@ -62,10 +56,7 @@ fn holder(world: &World, canvases: [acacia_core::Entity; 2]) -> Option<(acacia_c
         .into_iter()
         .filter_map(|canvas| Some((canvas, focused(world, canvas)?)))
         .collect();
-    assert!(
-        held.len() <= 1,
-        "one element holds a window's focus: {held:?}"
-    );
+    assert!(held.len() <= 1, "one element holds a window's focus: {held:?}");
     held.first().copied()
 }
 

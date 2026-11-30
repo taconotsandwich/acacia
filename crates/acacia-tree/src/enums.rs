@@ -27,11 +27,7 @@ fn by_name<T: TreeEnum>(name: &str) -> Option<T> {
     T::MEMBERS
         .iter()
         .find(|member| member.0 == name)
-        .or_else(|| {
-            T::MEMBERS
-                .iter()
-                .find(|member| snake_case(member.0) == name)
-        })
+        .or_else(|| T::MEMBERS.iter().find(|member| snake_case(member.0) == name))
         .map(|member| member.2)
 }
 
@@ -58,20 +54,14 @@ pub fn read_enum<T: TreeEnum>(value: &Value) -> Result<T, TreeError> {
     match value {
         Value::String(name) => {
             let name = current_member::<T>(name);
-            by_name(name).ok_or_else(|| {
-                TreeError::unknown_enum_name(format!("'{name}' is not a {} member.", T::TYPE_NAME))
-            })
+            by_name(name)
+                .ok_or_else(|| TreeError::unknown_enum_name(format!("'{name}' is not a {} member.", T::TYPE_NAME)))
         }
         Value::Integer(number) => T::MEMBERS
             .iter()
             .find(|member| member.1 == *number)
             .map(|member| member.2)
-            .ok_or_else(|| {
-                TreeError::new(format!(
-                    "{number} is not a declared {} value.",
-                    T::TYPE_NAME
-                ))
-            }),
+            .ok_or_else(|| TreeError::new(format!("{number} is not a declared {} value.", T::TYPE_NAME))),
         other => Err(TreeError::new(format!(
             "{} expects a member name, its snake_case form, or a declared integer value; found {}.",
             T::TYPE_NAME,
@@ -123,9 +113,7 @@ macro_rules! enum_codec {
         impl $crate::TreeSetElement for $type {}
 
         impl $crate::TreeKey for $type {
-            fn encode_key(
-                &self,
-            ) -> ::core::result::Result<$crate::__private::String, $crate::TreeError> {
+            fn encode_key(&self) -> ::core::result::Result<$crate::__private::String, $crate::TreeError> {
                 $crate::encode_enum_key(*self)
             }
 

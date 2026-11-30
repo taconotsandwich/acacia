@@ -1,6 +1,4 @@
-use crate::{
-    BindGroupHandle, BindGroupLayoutHandle, GraphicsCapabilities, ObjectKind, RhiError, RhiResult,
-};
+use crate::{BindGroupHandle, BindGroupLayoutHandle, GraphicsCapabilities, ObjectKind, RhiError, RhiResult};
 
 use super::{
     common::{invalid, require_buffer_not_mapped},
@@ -27,13 +25,10 @@ impl PassBindings {
         dynamic_offsets: &[u32],
         resolver: &dyn ValidationResolver,
     ) -> RhiResult<()> {
-        let slot = self.groups.get_mut(index as usize).ok_or_else(|| {
-            invalid(
-                operation,
-                command,
-                "bind group index exceeds the device limit",
-            )
-        })?;
+        let slot = self
+            .groups
+            .get_mut(index as usize)
+            .ok_or_else(|| invalid(operation, command, "bind group index exceeds the device limit"))?;
         let group = resolver.resolve_bind_group(handle)?;
         for handle in &group.buffers {
             let buffer = match resolver.resolve_buffer(*handle) {
@@ -63,9 +58,7 @@ impl PassBindings {
                 .groups
                 .get(index)
                 .and_then(Option::as_ref)
-                .ok_or_else(|| {
-                    invalid(operation, command, format!("bind group {index} is not set"))
-                })?;
+                .ok_or_else(|| invalid(operation, command, format!("bind group {index} is not set")))?;
             if group.layout != *expected {
                 return Err(invalid(
                     operation,
@@ -79,9 +72,7 @@ impl PassBindings {
                 .groups
                 .get(requirement.group as usize)
                 .and_then(Option::as_ref)
-                .ok_or_else(|| {
-                    invalid(operation, command, "required shader bind group is not set")
-                })?;
+                .ok_or_else(|| invalid(operation, command, "required shader bind group is not set"))?;
             let Some(minimum) = requirement.minimum_buffer_size else {
                 continue;
             };
@@ -89,13 +80,7 @@ impl PassBindings {
                 .buffer_sizes
                 .iter()
                 .find(|bound| bound.binding == requirement.binding)
-                .ok_or_else(|| {
-                    invalid(
-                        operation,
-                        command,
-                        "required shader buffer binding is absent",
-                    )
-                })?;
+                .ok_or_else(|| invalid(operation, command, "required shader buffer binding is absent"))?;
             if sizes.sizes.iter().any(|size| *size < minimum) {
                 return Err(invalid(
                     operation,

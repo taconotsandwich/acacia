@@ -11,9 +11,7 @@ const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
 fn linear() -> GradientGeometry {
-    GradientGeometry::Linear {
-        angle: UiAngle::ZERO,
-    }
+    GradientGeometry::Linear { angle: UiAngle::ZERO }
 }
 
 fn radial() -> GradientGeometry {
@@ -31,10 +29,7 @@ fn stop(color: [f32; 4], position: f32) -> GradientStop {
 }
 
 fn unplaced(color: [f32; 4]) -> GradientStop {
-    GradientStop {
-        color,
-        position: None,
-    }
+    GradientStop { color, position: None }
 }
 
 fn normalize(stops: &[GradientStop]) -> NormalizedGradient {

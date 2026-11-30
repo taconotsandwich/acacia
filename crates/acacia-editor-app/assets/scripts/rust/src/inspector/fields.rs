@@ -64,12 +64,7 @@ impl Fields {
             .get("inspector-fields")
             .and_then(|id| snapshot.element(id))
             .filter(|record| record.visible.get())
-            .and_then(|record| {
-                record
-                    .rect
-                    .get()
-                    .map(|rect| [record.scroll_y, rect.height.get()])
-            });
+            .and_then(|record| record.rect.get().map(|rect| [record.scroll_y, rect.height.get()]));
         self.ranges.measure(snapshot);
         let changed = self.viewport != viewport;
         self.viewport = viewport;
@@ -89,18 +84,12 @@ impl Fields {
         elements: &Elements,
         cx: RowContext,
     ) {
-        let rows = panel
-            .rows
-            .iter()
-            .filter(|row| cx.shows(row))
-            .collect::<Vec<_>>();
+        let rows = panel.rows.iter().filter(|row| cx.shows(row)).collect::<Vec<_>>();
         let changed = collections.publish(
             commands,
             document,
             "inspector-fields",
-            rows.iter()
-                .map(|row| field_row(row, feedback, cx))
-                .collect(),
+            rows.iter().map(|row| field_row(row, feedback, cx)).collect(),
         );
         let refresh = changed || self.refresh;
         self.refresh = false;
@@ -110,11 +99,9 @@ impl Fields {
             .find(|row| row.editor_kind == "inspector-actions")
             .filter(|_| cx.node && !cx.multi);
         if let (Some(view), Some(row)) = (view, add) {
-            self.anchors
-                .request(commands, view, ADD.into(), &row.key, ADD, refresh);
+            self.anchors.request(commands, view, ADD.into(), &row.key, ADD, refresh);
         }
-        self.anchors
-            .retain(commands, |_, _, _| add.is_some() && view.is_some());
+        self.anchors.retain(commands, |_, _, _| add.is_some() && view.is_some());
         self.icons.publish(
             commands,
             IconView {
@@ -147,14 +134,8 @@ impl Fields {
                 .filter(|row| matches!(row.editor_kind.as_str(), "rgba" | "ui-style-color"))
             {
                 visible.push(*row);
-                self.swatches.request(
-                    commands,
-                    view,
-                    row.key.clone(),
-                    &row.key,
-                    "field-swatch",
-                    refresh,
-                );
+                self.swatches
+                    .request(commands, view, row.key.clone(), &row.key, "field-swatch", refresh);
             }
         }
         self.ranges.publish(commands, view, &shown, refresh);
@@ -167,8 +148,7 @@ impl Fields {
                 element,
                 acacia_ui_style::longhand_id("background-color").unwrap(),
                 UiPropertyValue::new(UiPropertyValueData::Color(
-                    [color.red, color.green, color.blue, color.alpha]
-                        .map(|channel| f32::from(channel) / 255.0),
+                    [color.red, color.green, color.blue, color.alpha].map(|channel| f32::from(channel) / 255.0),
                 )),
             );
             true

@@ -28,21 +28,15 @@ impl EditorServices {
                 declarations.windows.push(registered);
             }
         }
-        acacia_script_manifest::editor::validate_declarations(&declarations)
-            .map_err(|error| error.to_string())?;
+        acacia_script_manifest::editor::validate_declarations(&declarations).map_err(|error| error.to_string())?;
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = invocations;
         {
             let mut windows = self.extension_windows.borrow_mut();
-            let key =
-                |prompt: &WindowClosePrompt| (prompt.id.clone(), prompt.instance, prompt.request);
+            let key = |prompt: &WindowClosePrompt| (prompt.id.clone(), prompt.instance, prompt.request);
             let live: BTreeSet<_> = snapshot.close_prompts.iter().map(key).collect();
-            windows
-                .close_requests
-                .retain(|request| live.contains(request));
-            windows
-                .close_prompts
-                .retain(|prompt| live.contains(&key(prompt)));
+            windows.close_requests.retain(|request| live.contains(request));
+            windows.close_prompts.retain(|prompt| live.contains(&key(prompt)));
             for prompt in snapshot.close_prompts {
                 if windows.close_requests.insert(key(&prompt)) {
                     windows.close_prompts.push(prompt);
@@ -57,15 +51,10 @@ impl EditorServices {
             .replace(open.clone())
             .unwrap_or_default();
         let mut dock = self.dock.borrow_mut();
-        let mut panels = crate::managed_editor::presentation::managed_window_panels(
-            &self.managed_editor.borrow(),
-        );
+        let mut panels = crate::managed_editor::presentation::managed_window_panels(&self.managed_editor.borrow());
         for (id, content) in &open {
             if id != &content.declaration_id
-                && let Some(template) = panels
-                    .iter()
-                    .find(|panel| panel.id == content.declaration_id)
-                    .cloned()
+                && let Some(template) = panels.iter().find(|panel| panel.id == content.declaration_id).cloned()
             {
                 panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
                     id: id.clone(),
@@ -77,10 +66,7 @@ impl EditorServices {
         for id in open.keys() {
             if !dock.is_panel_mounted(id) && self.extension_window_provider(id).is_ok() {
                 dock.open_or_select_panel(id);
-                self.extension_windows
-                    .borrow_mut()
-                    .attempted
-                    .insert(id.clone(), Ok(()));
+                self.extension_windows.borrow_mut().attempted.insert(id.clone(), Ok(()));
             }
         }
         for id in previous.keys().filter(|id| !open.contains_key(*id)) {

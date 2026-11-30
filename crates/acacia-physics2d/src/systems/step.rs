@@ -6,9 +6,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
 
 use crate::components::Rigidbody2D;
-use crate::resources::{
-    ForceBuffer2D, PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D, SimulationMode2D,
-};
+use crate::resources::{ForceBuffer2D, PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D, SimulationMode2D};
 
 pub fn physics_step_2d(
     mut worlds: ResMut<PhysicsWorlds2D>,
@@ -22,9 +20,7 @@ pub fn physics_step_2d(
         return;
     }
     routing.body_world.clear();
-    routing
-        .body_world
-        .extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
+    routing.body_world.extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
     for entry in forces.drain_entries() {
         let entity = entry.entity();
         if let Some(wid) = routing.body_world.get(&entity)

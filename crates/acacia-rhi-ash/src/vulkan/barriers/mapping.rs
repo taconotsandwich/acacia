@@ -67,22 +67,14 @@ fn shader_stages() -> vk::PipelineStageFlags {
 
 pub(super) fn buffer_mapping(usage: BufferUse) -> AccessMapping {
     match usage {
-        BufferUse::TransferSource => AccessMapping::read(
-            vk::PipelineStageFlags::TRANSFER,
-            vk::AccessFlags::TRANSFER_READ,
-        ),
+        BufferUse::TransferSource => {
+            AccessMapping::read(vk::PipelineStageFlags::TRANSFER, vk::AccessFlags::TRANSFER_READ)
+        }
         BufferUse::TransferDestination | BufferUse::QueryResolveDestination => {
-            AccessMapping::write(
-                vk::PipelineStageFlags::TRANSFER,
-                vk::AccessFlags::TRANSFER_WRITE,
-            )
+            AccessMapping::write(vk::PipelineStageFlags::TRANSFER, vk::AccessFlags::TRANSFER_WRITE)
         }
-        BufferUse::UniformRead => {
-            AccessMapping::read(shader_stages(), vk::AccessFlags::UNIFORM_READ)
-        }
-        BufferUse::StorageRead => {
-            AccessMapping::read(shader_stages(), vk::AccessFlags::SHADER_READ)
-        }
+        BufferUse::UniformRead => AccessMapping::read(shader_stages(), vk::AccessFlags::UNIFORM_READ),
+        BufferUse::StorageRead => AccessMapping::read(shader_stages(), vk::AccessFlags::SHADER_READ),
         BufferUse::StorageReadWrite => AccessMapping::read_write(
             shader_stages(),
             vk::AccessFlags::SHADER_READ | vk::AccessFlags::SHADER_WRITE,
@@ -91,10 +83,7 @@ pub(super) fn buffer_mapping(usage: BufferUse) -> AccessMapping {
             vk::PipelineStageFlags::VERTEX_INPUT,
             vk::AccessFlags::VERTEX_ATTRIBUTE_READ,
         ),
-        BufferUse::IndexRead => AccessMapping::read(
-            vk::PipelineStageFlags::VERTEX_INPUT,
-            vk::AccessFlags::INDEX_READ,
-        ),
+        BufferUse::IndexRead => AccessMapping::read(vk::PipelineStageFlags::VERTEX_INPUT, vk::AccessFlags::INDEX_READ),
         BufferUse::IndirectRead => AccessMapping::read(
             vk::PipelineStageFlags::DRAW_INDIRECT,
             vk::AccessFlags::INDIRECT_COMMAND_READ,
@@ -105,17 +94,11 @@ pub(super) fn buffer_mapping(usage: BufferUse) -> AccessMapping {
 pub(super) fn texture_mapping(usage: TextureUse, aspect: ImageAspect) -> TextureMapping {
     let (access, layout) = match usage {
         TextureUse::TransferSource => (
-            AccessMapping::read(
-                vk::PipelineStageFlags::TRANSFER,
-                vk::AccessFlags::TRANSFER_READ,
-            ),
+            AccessMapping::read(vk::PipelineStageFlags::TRANSFER, vk::AccessFlags::TRANSFER_READ),
             vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
         ),
         TextureUse::TransferDestination => (
-            AccessMapping::write(
-                vk::PipelineStageFlags::TRANSFER,
-                vk::AccessFlags::TRANSFER_WRITE,
-            ),
+            AccessMapping::write(vk::PipelineStageFlags::TRANSFER, vk::AccessFlags::TRANSFER_WRITE),
             vk::ImageLayout::TRANSFER_DST_OPTIMAL,
         ),
         TextureUse::SampledRead => (
@@ -149,8 +132,7 @@ pub(super) fn texture_mapping(usage: TextureUse, aspect: ImageAspect) -> Texture
         ),
         TextureUse::DepthStencilAttachmentReadOnly => (
             AccessMapping::read(
-                vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS
-                    | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
+                vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
                 vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ,
             ),
             match aspect {
@@ -163,10 +145,8 @@ pub(super) fn texture_mapping(usage: TextureUse, aspect: ImageAspect) -> Texture
         ),
         TextureUse::DepthStencilAttachmentWrite => (
             AccessMapping::read_write(
-                vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS
-                    | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
-                vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ
-                    | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
+                vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
+                vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
             ),
             match aspect {
                 ImageAspect::Depth => vk::ImageLayout::DEPTH_ATTACHMENT_OPTIMAL,

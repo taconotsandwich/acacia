@@ -42,18 +42,14 @@ impl Layouts {
     pub(crate) fn builtin() -> Self {
         let mut layouts = Self(BTreeMap::new());
         for source in BUILTIN_LAYOUTS {
-            layouts
-                .add(source)
-                .expect("built-in layout files are valid");
+            layouts.add(source).expect("built-in layout files are valid");
         }
         layouts
     }
 
     /// Adds one layout file.
     pub(crate) fn add(&mut self, source: &str) -> Result<(), String> {
-        let file: toml::Table = source
-            .parse()
-            .map_err(|error| format!("not a layout file: {error}"))?;
+        let file: toml::Table = source.parse().map_err(|error| format!("not a layout file: {error}"))?;
         if file.get("type").and_then(toml::Value::as_str) != Some("InputDeviceLayoutAsset") {
             return Err("expected type = \"InputDeviceLayoutAsset\"".into());
         }
@@ -84,11 +80,8 @@ impl Layouts {
     /// declares. Inherited controls are named by the layout that declares
     /// them, as at run time.
     fn declares(&self, path: &str) -> bool {
-        path.split_once('/').is_some_and(|(layout, control)| {
-            self.0
-                .get(layout)
-                .is_some_and(|controls| controls.contains(control))
-        })
+        path.split_once('/')
+            .is_some_and(|(layout, control)| self.0.get(layout).is_some_and(|controls| controls.contains(control)))
     }
 }
 
@@ -104,9 +97,7 @@ pub(crate) fn read_maps(source: &str, layouts: &Layouts) -> Result<Vec<Map>, Str
     let maps = maps.as_table().ok_or("`maps` is not a table")?;
     let mut read = Vec::new();
     for (name, map) in maps {
-        let map = map
-            .as_table()
-            .ok_or_else(|| format!("map {name} is not a table"))?;
+        let map = map.as_table().ok_or_else(|| format!("map {name} is not a table"))?;
         let key = text(map, "id", name)?.unwrap_or(name);
         let mut actions = Vec::new();
         for (action_name, action) in field(map, "actions", name, toml::Value::as_table)?
@@ -145,9 +136,7 @@ fn field<'a, T: ?Sized>(
 ) -> Result<Option<&'a T>, String> {
     table
         .get(name)
-        .map(|value| {
-            as_shape(value).ok_or_else(|| format!("`{name}` of {owner} has the wrong type"))
-        })
+        .map(|value| as_shape(value).ok_or_else(|| format!("`{name}` of {owner} has the wrong type")))
         .transpose()
 }
 
@@ -193,9 +182,7 @@ fn check_paths(action: &toml::Table, label: &str, layouts: &Layouts) -> Result<(
     let bindings = field(action, "bindings", label, toml::Value::as_array)?;
     for binding in bindings.into_iter().flatten() {
         let owner = format!("a binding of {label}");
-        let binding = binding
-            .as_table()
-            .ok_or_else(|| format!("{owner} is not a table"))?;
+        let binding = binding.as_table().ok_or_else(|| format!("{owner} is not a table"))?;
         let mut paths = Vec::from_iter(text(binding, "path", &owner)?);
         for part in field(binding, "parts", &owner, toml::Value::as_table)?
             .into_iter()
@@ -208,9 +195,7 @@ fn check_paths(action: &toml::Table, label: &str, layouts: &Layouts) -> Result<(
         }
         for path in paths {
             if !layouts.declares(path) {
-                return Err(format!(
-                    "`{path}` in {label} names no control a layout file declares"
-                ));
+                return Err(format!("`{path}` in {label} names no control a layout file declares"));
             }
         }
     }

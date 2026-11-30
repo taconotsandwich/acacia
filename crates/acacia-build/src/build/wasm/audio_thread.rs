@@ -28,10 +28,7 @@ fn with_thread_cleanup(mut source: String) -> Result<String, CliError> {
         .map(str::trim)
         .filter(|line| {
             line.strip_suffix(" = null;").is_some_and(|name| {
-                name.starts_with("cached")
-                    && name
-                        .bytes()
-                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+                name.starts_with("cached") && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
             })
         })
         .map(|line| format!("        {line}\n"))

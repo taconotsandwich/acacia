@@ -30,11 +30,7 @@ impl DescriptorFieldGroup for Projection {
             ),
             desc::field_descriptor!("Fov", "FOV", desc::FieldType::F32),
             desc::field_descriptor!("Aspect", "Aspect", desc::FieldType::F32),
-            desc::field_descriptor!(
-                "OrthographicSize",
-                "Orthographic Size",
-                desc::FieldType::F32
-            ),
+            desc::field_descriptor!("OrthographicSize", "Orthographic Size", desc::FieldType::F32),
             desc::field_descriptor!("Near", "Near", desc::FieldType::F32),
             desc::field_descriptor!("Far", "Far", desc::FieldType::F32),
         ]
@@ -52,10 +48,7 @@ impl DescriptorFieldGroup for Projection {
                 table.insert("Aspect".to_string(), aspect.encode_field());
                 table.insert("Near".to_string(), near.encode_field());
                 table.insert("Far".to_string(), far.encode_field());
-                table.insert(
-                    format!("{field}Type"),
-                    Value::String("Perspective".to_string()),
-                );
+                table.insert(format!("{field}Type"), Value::String("Perspective".to_string()));
             }
             Self::Orthographic {
                 left,
@@ -71,10 +64,7 @@ impl DescriptorFieldGroup for Projection {
                 table.insert("OrthographicSize".to_string(), height.encode_field());
                 table.insert("Near".to_string(), near.encode_field());
                 table.insert("Far".to_string(), far.encode_field());
-                table.insert(
-                    format!("{field}Type"),
-                    Value::String("Orthographic".to_string()),
-                );
+                table.insert(format!("{field}Type"), Value::String("Orthographic".to_string()));
             }
         }
     }

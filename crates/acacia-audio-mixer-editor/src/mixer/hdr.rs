@@ -5,8 +5,8 @@
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState,
-    Fade, HdrConfig, HdrReleaseMode, PlayOptions, SpeakerLayout,
+    AudioClip, AudioConfig, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, Fade, HdrConfig,
+    HdrReleaseMode, PlayOptions, SpeakerLayout,
 };
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
@@ -50,18 +50,12 @@ pub fn parse_release_mode(text: &str) -> Result<HdrReleaseMode, String> {
     match text {
         "exponential" => Ok(HdrReleaseMode::Exponential),
         "linear" => Ok(HdrReleaseMode::Linear),
-        _ => Err(format!(
-            "'{text}' is not a release mode: exponential or linear."
-        )),
+        _ => Err(format!("'{text}' is not a release mode: exponential or linear.")),
     }
 }
 
 /// Give `bus` this window, which is one undo step however many values it takes.
-pub fn plan_set_window(
-    text: &str,
-    bus: &str,
-    window: &HdrConfig,
-) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_window(text: &str, bus: &str, window: &HdrConfig) -> Result<Vec<FieldEdit>, String> {
     let mut edits = Vec::new();
     let mut config;
     let declared;
@@ -86,23 +80,11 @@ pub fn plan_set_window(
         edits.push(FieldEdit::set(path.clone(), "{}"));
     }
     edits.extend([
-        FieldEdit::set(
-            format!("{path}.threshold_db"),
-            window.threshold_db.to_string(),
-        ),
+        FieldEdit::set(format!("{path}.threshold_db"), window.threshold_db.to_string()),
         FieldEdit::set(format!("{path}.ratio"), window.ratio.to_string()),
-        FieldEdit::set(
-            format!("{path}.attack_seconds"),
-            window.attack_seconds.to_string(),
-        ),
-        FieldEdit::set(
-            format!("{path}.release_seconds"),
-            window.release_seconds.to_string(),
-        ),
-        FieldEdit::set(
-            format!("{path}.release_mode"),
-            mode_text(window.release_mode),
-        ),
+        FieldEdit::set(format!("{path}.attack_seconds"), window.attack_seconds.to_string()),
+        FieldEdit::set(format!("{path}.release_seconds"), window.release_seconds.to_string()),
+        FieldEdit::set(format!("{path}.release_mode"), mode_text(window.release_mode)),
     ]);
     Ok(edits)
 }
@@ -260,10 +242,7 @@ pub fn window_view(window: &HdrConfig) -> Result<Vec<WindowPoint>, String> {
 }
 
 pub fn window_view_text(window: &HdrConfig) -> Result<String, String> {
-    let mut lines = vec![
-        describe(window),
-        "Level in, held down by, level out:".to_string(),
-    ];
+    let mut lines = vec![describe(window), "Level in, held down by, level out:".to_string()];
     lines.extend(window_view(window)?.iter().map(|point| {
         format!(
             "{:.1} dB, {:.1} dB, {:.1} dB",

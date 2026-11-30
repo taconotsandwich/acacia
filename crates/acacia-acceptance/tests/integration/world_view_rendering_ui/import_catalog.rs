@@ -32,15 +32,10 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
     assert!(error.contains("failed=1"), "{error}");
     assert_eq!(renderer.completed_readbacks, 0);
 
-    let bytes = acacia_editor_test_support::ui_documents::compiled_bytes(
-        "<html><body><panel>ready</panel></body></html>",
-    );
+    let bytes =
+        acacia_editor_test_support::ui_documents::compiled_bytes("<html><body><panel>ready</panel></body></html>");
     publish::<acacia_ui_core::CompiledUiDocument>(project.path(), document_id, &bytes);
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut renderer,
-        project.path(),
-    )
-    .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
     let pixels = renderer
         .capture_frame(
             acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,

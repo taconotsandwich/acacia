@@ -9,10 +9,9 @@ use acacia_app::App;
 use acacia_audio::input::testing::{SyntheticDevice, SyntheticMicrophone};
 use acacia_audio::{
     AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioError, AudioInput, AudioInputDiagnostics,
-    AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
-    AudioInputProcessingCapabilities, AudioInputProcessingMode, AudioInputProcessingState,
-    AudioInputProcessingStatus, AudioInputSession, AudioMixer, AudioPcmOptions, AudioState, BusId,
-    VoiceId, VoiceState,
+    AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission, AudioInputProcessingCapabilities,
+    AudioInputProcessingMode, AudioInputProcessingState, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
+    AudioPcmOptions, AudioState, BusId, VoiceId, VoiceState,
 };
 
 use super::backend::{InputBackend, LiveInput};
@@ -66,11 +65,7 @@ impl InputBackend for Wired {
         Ok(inputs())
     }
 
-    fn open(
-        &mut self,
-        app: &mut App,
-        options: &AudioInputOptions,
-    ) -> Result<AudioInputSession, AudioError> {
+    fn open(&mut self, app: &mut App, options: &AudioInputOptions) -> Result<AudioInputSession, AudioError> {
         self.attach(app);
         LiveInput.open(app, options)
     }
@@ -140,12 +135,11 @@ impl Bench {
         };
         let mut on_bus = mixer.subscribe_pcm(bus, options).unwrap();
         let mut on_other = mixer.subscribe_pcm(other, options).unwrap();
-        self.rig
-            .handle(InputCommand::Monitor(AudioInputMonitorOptions {
-                bus,
-                volume,
-                ..AudioInputMonitorOptions::default()
-            }));
+        self.rig.handle(InputCommand::Monitor(AudioInputMonitorOptions {
+            bus,
+            volume,
+            ..AudioInputMonitorOptions::default()
+        }));
         assert_eq!(self.rig.status().message, "");
         let (mut last, mut loudest_elsewhere) = (0.0_f32, 0.0_f32);
         let mut read = vec![0.0; 96_000];
@@ -266,12 +260,10 @@ fn a_lost_device_ends_the_capture_and_says_why() {
     let mut bench = bench(AudioInputPermission::Granted);
     bench.start(AudioInputOptions::default());
     let master = bench.bus("Master");
-    bench
-        .rig
-        .handle(InputCommand::Monitor(AudioInputMonitorOptions {
-            bus: master,
-            ..AudioInputMonitorOptions::default()
-        }));
+    bench.rig.handle(InputCommand::Monitor(AudioInputMonitorOptions {
+        bus: master,
+        ..AudioInputMonitorOptions::default()
+    }));
     let voice = bench.monitor_voice().unwrap();
 
     bench.microphone.lose("the cable came out");
@@ -396,13 +388,11 @@ fn the_window_text_shows_format_counters_and_support() {
     bench.start(AudioInputOptions::default());
     bench.microphone.speak(&[0.0; 960 * 2]);
     let music = bench.bus("Music");
-    bench
-        .rig
-        .handle(InputCommand::Monitor(AudioInputMonitorOptions {
-            bus: music,
-            volume: 0.5,
-            ..AudioInputMonitorOptions::default()
-        }));
+    bench.rig.handle(InputCommand::Monitor(AudioInputMonitorOptions {
+        bus: music,
+        volume: 0.5,
+        ..AudioInputMonitorOptions::default()
+    }));
     let mut status = bench.rig.status();
     let capture = status.capture.as_mut().unwrap();
     capture.diagnostics = AudioInputDiagnostics {
@@ -432,11 +422,7 @@ fn the_window_text_shows_format_counters_and_support() {
     assert!(line("input-processing").contains("Now: echo cancellation on"));
     assert_eq!(line("input-monitor"), "Monitoring on Music at 0.50.");
 
-    let idle = lines(
-        &InputStatus::default(),
-        &InputForm::default(),
-        "typed badly",
-    );
+    let idle = lines(&InputStatus::default(), &InputForm::default(), "typed badly");
     let line = |name: &str| {
         let found = idle.iter().find(|(binding, _)| *binding == name);
         found.map(|(_, text)| text.as_str()).unwrap()
@@ -466,10 +452,7 @@ fn a_full_ring_counts_what_it_drops() {
 fn the_form_means_the_runtime_defaults_until_it_is_filled_in() {
     let mut form = InputForm::default();
     assert_eq!(form.options().unwrap(), AudioInputOptions::default());
-    assert_eq!(
-        form.monitor(&[]).unwrap(),
-        AudioInputMonitorOptions::default()
-    );
+    assert_eq!(form.monitor(&[]).unwrap(), AudioInputMonitorOptions::default());
 
     form.channels = "2".to_owned();
     form.source = " 1 ".to_owned();
@@ -494,10 +477,7 @@ fn the_form_means_the_runtime_defaults_until_it_is_filled_in() {
     form.channels = "-1".to_owned();
     assert!(form.options().unwrap_err().contains("'-1'"));
 
-    let buses = [
-        (BusId(0), "Master".to_owned()),
-        (BusId(1), "Music".to_owned()),
-    ];
+    let buses = [(BusId(0), "Master".to_owned()), (BusId(1), "Music".to_owned())];
     form.next_bus(&buses);
     form.next_bus(&buses);
     form.volume = "0.5".to_owned();

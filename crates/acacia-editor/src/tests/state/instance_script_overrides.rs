@@ -18,19 +18,12 @@ fn value(state: &EditorState, id: &str, field: &str) -> acacia_binary::Value {
 fn instance_script_overrides_mark_scalar_nested_and_array_rows() {
     let (mut state, _, member) = instance_state();
     state.select_node(&member);
-    state
-        .set_node_script_field(&member, SCRIPT, "speed", "9")
-        .unwrap();
+    state.set_node_script_field(&member, SCRIPT, "speed", "9").unwrap();
     state
         .set_node_script_field(&member, SCRIPT, "settings.gain", "7")
         .unwrap();
     state
-        .mutate_node_script_array(
-            &member,
-            SCRIPT,
-            "scores",
-            ComponentArrayOp::Move { from: 0, to: 1 },
-        )
+        .mutate_node_script_array(&member, SCRIPT, "scores", ComponentArrayOp::Move { from: 0, to: 1 })
         .unwrap();
     let snapshot = state.snapshot();
     let row = |key| {
@@ -69,16 +62,10 @@ fn instance_script_overrides_revert_one_field_and_keep_sibling_edits() {
     let (_, root, member) = instance_state();
     for id in [member, root] {
         let (mut state, _, _) = instance_state();
-        state
-            .set_node_script_field(&id, SCRIPT, "speed", "9")
-            .unwrap();
-        state
-            .set_node_script_field(&id, SCRIPT, "loops", "8")
-            .unwrap();
+        state.set_node_script_field(&id, SCRIPT, "speed", "9").unwrap();
+        state.set_node_script_field(&id, SCRIPT, "loops", "8").unwrap();
         let history = state.history.undo_stack.len();
-        state
-            .revert_instance_property(&id, SCRIPT, "speed")
-            .unwrap();
+        state.revert_instance_property(&id, SCRIPT, "speed").unwrap();
         assert_eq!(state.history.undo_stack.len(), history + 1);
         assert_eq!(value(&state, &id, "speed").as_float(), Some(3.5));
         assert_eq!(value(&state, &id, "loops").as_integer(), Some(8));
@@ -86,41 +73,24 @@ fn instance_script_overrides_revert_one_field_and_keep_sibling_edits() {
         assert_eq!(value(&state, &id, "speed").as_float(), Some(9.0));
         state.redo();
         assert_eq!(value(&state, &id, "speed").as_float(), Some(3.5));
-        state
-            .revert_instance_property(&id, SCRIPT, "loops")
-            .unwrap();
+        state.revert_instance_property(&id, SCRIPT, "loops").unwrap();
         assert!(state.nodes[0].overrides.is_none());
-        state
-            .set_node_script_field(&id, SCRIPT, "settings.gain", "7")
-            .unwrap();
+        state.set_node_script_field(&id, SCRIPT, "settings.gain", "7").unwrap();
         state
             .set_node_script_field(&id, SCRIPT, "settings.enabled", "false")
             .unwrap();
-        state
-            .revert_instance_property(&id, SCRIPT, "settings.gain")
-            .unwrap();
+        state.revert_instance_property(&id, SCRIPT, "settings.gain").unwrap();
         assert_eq!(value(&state, &id, "settings")["gain"].as_float(), Some(2.0));
-        assert_eq!(
-            value(&state, &id, "settings")["enabled"].as_bool(),
-            Some(false)
-        );
-        state
-            .revert_instance_property(&id, SCRIPT, "settings.enabled")
-            .unwrap();
+        assert_eq!(value(&state, &id, "settings")["enabled"].as_bool(), Some(false));
+        state.revert_instance_property(&id, SCRIPT, "settings.enabled").unwrap();
         assert!(state.nodes[0].overrides.is_none());
-        state
-            .set_node_script_field(&id, SCRIPT, "scores[1]", "42")
-            .unwrap();
-        state
-            .revert_instance_property(&id, SCRIPT, "scores[1]")
-            .unwrap();
+        state.set_node_script_field(&id, SCRIPT, "scores[1]", "42").unwrap();
+        state.revert_instance_property(&id, SCRIPT, "scores[1]").unwrap();
         assert!(state.nodes[0].overrides.is_none());
         state
             .mutate_node_script_array(&id, SCRIPT, "scores", ComponentArrayOp::Insert)
             .unwrap();
-        state
-            .revert_instance_property(&id, SCRIPT, "scores")
-            .unwrap();
+        state.revert_instance_property(&id, SCRIPT, "scores").unwrap();
         assert!(state.nodes[0].overrides.is_none());
     }
 }
@@ -128,12 +98,8 @@ fn instance_script_overrides_revert_one_field_and_keep_sibling_edits() {
 #[test]
 fn instance_script_overrides_revert_all_restores_root_and_member_in_one_step() {
     let (mut state, root, member) = instance_state();
-    state
-        .set_node_script_field(&root, SCRIPT, "speed", "9")
-        .unwrap();
-    state
-        .set_node_script_field(&member, SCRIPT, "loops", "8")
-        .unwrap();
+    state.set_node_script_field(&root, SCRIPT, "speed", "9").unwrap();
+    state.set_node_script_field(&member, SCRIPT, "loops", "8").unwrap();
     let history = state.history.undo_stack.len();
     state.revert_all_instance_overrides(&member).unwrap();
     assert_eq!(state.history.undo_stack.len(), history + 1);
@@ -158,29 +124,14 @@ fn instance_script_overrides_revert_reference_fields_and_preserve_other_roles() 
     state
         .set_node_script_reference_type(&member, script, "targets[0]", Some(friendly))
         .unwrap();
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
-    let other = node.scripts[script]["holder"]["target"]
-        .as_integer()
-        .unwrap() as u64;
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
+    let other = node.scripts[script]["holder"]["target"].as_integer().unwrap() as u64;
     let array_role = node.scripts[script]["targets"][0].as_integer().unwrap() as u64;
-    state
-        .revert_instance_property(&member, script, "target")
-        .unwrap();
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
+    state.revert_instance_property(&member, script, "target").unwrap();
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
     assert_eq!(node.scripts[script]["target"].as_integer(), Some(3));
     assert_eq!(node.refs.get(3).unwrap().type_id(), friendly);
-    assert_ne!(
-        other, 3,
-        "a new role must not reuse a source reference's identity"
-    );
+    assert_ne!(other, 3, "a new role must not reuse a source reference's identity");
     assert_ne!(
         array_role, 3,
         "a collection role must not reuse a source reference's identity"
@@ -190,13 +141,8 @@ fn instance_script_overrides_revert_reference_fields_and_preserve_other_roles() 
         Some(other as i64)
     );
     assert_eq!(node.refs.get(other).unwrap().type_id(), friendly);
-    assert_eq!(
-        node.scripts[script]["targets"][0].as_integer(),
-        Some(array_role as i64)
-    );
-    state
-        .revert_instance_property(&member, script, "targets[0]")
-        .unwrap();
+    assert_eq!(node.scripts[script]["targets"][0].as_integer(), Some(array_role as i64));
+    state.revert_instance_property(&member, script, "targets[0]").unwrap();
     state
         .revert_instance_property(&member, script, "holder.target")
         .unwrap();
@@ -213,12 +159,7 @@ fn instance_script_overrides_edit_missing_nested_fields_and_keep_siblings_on_rev
             .unwrap()
             .nodes
         {
-            let table = node
-                .scripts
-                .get_mut(SCRIPT)
-                .unwrap()
-                .as_table_mut()
-                .unwrap();
+            let table = node.scripts.get_mut(SCRIPT).unwrap().as_table_mut().unwrap();
             if missing_parent {
                 table.remove("settings");
             } else {
@@ -240,10 +181,7 @@ fn instance_script_overrides_edit_missing_nested_fields_and_keep_siblings_on_rev
         state
             .revert_instance_property(&member, SCRIPT, "settings.gain")
             .unwrap();
-        assert_eq!(
-            value(&state, &member, "settings")["enabled"].as_bool(),
-            Some(false)
-        );
+        assert_eq!(value(&state, &member, "settings")["enabled"].as_bool(), Some(false));
         state
             .revert_instance_property(&member, SCRIPT, "settings.enabled")
             .unwrap();
@@ -268,12 +206,8 @@ fn instance_script_overrides_drop_when_a_missing_source_field_returns_to_its_def
             .remove("speed");
     }
     state.rebuild_expanded();
-    state
-        .set_node_script_field(&member, SCRIPT, "speed", "9")
-        .unwrap();
-    state
-        .set_node_script_field(&member, SCRIPT, "speed", "3.5")
-        .unwrap();
+    state.set_node_script_field(&member, SCRIPT, "speed", "9").unwrap();
+    state.set_node_script_field(&member, SCRIPT, "speed", "3.5").unwrap();
     assert!(state.nodes[0].overrides.is_none());
 }
 
@@ -283,12 +217,7 @@ fn instance_script_overrides_compare_numeric_source_values_using_the_declared_ty
         (FieldType::F32, acacia_binary::Value::Integer(3), "3"),
         (
             FieldType::Vec3,
-            acacia_binary::Value::Array(
-                vec![1, 2, 3]
-                    .into_iter()
-                    .map(acacia_binary::Value::Integer)
-                    .collect(),
-            ),
+            acacia_binary::Value::Array(vec![1, 2, 3].into_iter().map(acacia_binary::Value::Integer).collect()),
             "1, 2, 3",
         ),
     ] {
@@ -314,9 +243,7 @@ fn instance_script_overrides_compare_numeric_source_values_using_the_declared_ty
                 .insert("speed".to_string(), stored.clone());
         }
         state.rebuild_expanded();
-        state
-            .set_node_script_field(&member, SCRIPT, "speed", text)
-            .unwrap();
+        state.set_node_script_field(&member, SCRIPT, "speed", text).unwrap();
         assert!(state.nodes[0].overrides.is_none());
     }
 }
@@ -373,13 +300,10 @@ fn instance_script_overrides_revert_a_reference_whose_source_id_is_reused() {
         .find(|node| node.id == member)
         .unwrap()
         .clone();
-    let held = effective.scripts[script]["holder"]["target"]
-        .as_integer()
-        .unwrap() as u64;
+    let held = effective.scripts[script]["holder"]["target"].as_integer().unwrap() as u64;
     let mut refs = SerializedReferenceTable::new();
     for (rid, entry) in effective.refs.entries() {
-        refs.insert(if rid == held { 3 } else { rid }, entry.clone())
-            .unwrap();
+        refs.insert(if rid == held { 3 } else { rid }, entry.clone()).unwrap();
     }
     let key = state.expansion[&member].source_node_key.clone();
     let delta = state.nodes[0]
@@ -410,43 +334,26 @@ fn instance_script_overrides_revert_a_reference_whose_source_id_is_reused() {
         .unwrap()
         .insert("target".to_string(), acacia_binary::Value::Integer(3));
     state.rebuild_expanded();
-    state
-        .revert_instance_property(&member, script, "target")
-        .unwrap();
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
+    state.revert_instance_property(&member, script, "target").unwrap();
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
     assert_eq!(node.scripts[script]["target"].as_integer(), Some(3));
     assert_eq!(node.refs.get(3).unwrap().type_id(), friendly);
-    let other = node.scripts[script]["holder"]["target"]
-        .as_integer()
-        .unwrap() as u64;
+    let other = node.scripts[script]["holder"]["target"].as_integer().unwrap() as u64;
     assert_ne!(other, 3);
     assert_eq!(node.refs.get(other).unwrap().type_id(), enemy);
     state.undo();
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
     assert_eq!(node.scripts[script]["target"].as_integer(), Some(0));
     assert_eq!(node.refs.get(3).unwrap().type_id(), enemy);
     state.redo();
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
     assert_eq!(node.refs.get(3).unwrap().type_id(), friendly);
 }
 
 #[test]
 fn instance_script_overrides_reference_revert_preserves_component_reference_edits() {
     let (state, _, enemy, friendly) = graph_reference_component_and_script_state();
-    let (mut state, _, member, _) =
-        super::instance_script_references::instance_from_reference_state(state, friendly);
+    let (mut state, _, member, _) = super::instance_script_references::instance_from_reference_state(state, friendly);
     let script = "Game.OwnerScript";
     state
         .set_node_script_reference_type(&member, script, "target", None)
@@ -457,26 +364,15 @@ fn instance_script_overrides_reference_revert_preserves_component_reference_edit
     state
         .set_node_component_reference_type(&member, "Owner", "holder.target", Some(enemy))
         .unwrap();
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
-    let held = node.components["Owner"]["holder"]["target"]
-        .as_integer()
-        .unwrap() as u64;
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
+    let held = node.components["Owner"]["holder"]["target"].as_integer().unwrap() as u64;
     let mut refs = SerializedReferenceTable::new();
     for (rid, entry) in node.refs.entries() {
-        refs.insert(if rid == held { 3 } else { rid }, entry.clone())
-            .unwrap();
+        refs.insert(if rid == held { 3 } else { rid }, entry.clone()).unwrap();
     }
     let key = state.expansion[&member].source_node_key.clone();
     let overrides = state.nodes[0].overrides.as_mut().unwrap();
-    super::super::node_instance_overrides::set_override_refs(
-        overrides,
-        &key,
-        acacia_binary::to_value(refs).unwrap(),
-    );
+    super::super::node_instance_overrides::set_override_refs(overrides, &key, acacia_binary::to_value(refs).unwrap());
     super::super::node_instance_overrides::set_override_owner_field(
         overrides,
         &key,
@@ -489,20 +385,12 @@ fn instance_script_overrides_reference_revert_preserves_component_reference_edit
         )])),
     );
     state.rebuild_expanded();
-    state
-        .revert_instance_property(&member, script, "target")
-        .unwrap();
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
+    state.revert_instance_property(&member, script, "target").unwrap();
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
     assert_eq!(node.refs.get(3).unwrap().type_id(), friendly);
     assert_eq!(node.scripts[script]["target"].as_integer(), Some(3));
     assert_eq!(node.components["Owner"]["target"].as_integer(), Some(0));
-    let other = node.components["Owner"]["holder"]["target"]
-        .as_integer()
-        .unwrap() as u64;
+    let other = node.components["Owner"]["holder"]["target"].as_integer().unwrap() as u64;
     assert_ne!(other, 3);
     assert_eq!(node.refs.get(other).unwrap().type_id(), enemy);
 }
@@ -530,8 +418,7 @@ fn instance_script_overrides_reference_revert_restores_cycles_and_preserves_the_
         .as_table_mut()
         .unwrap()
         .insert("target".to_string(), acacia_binary::Value::Integer(3));
-    let (mut state, _, member, _) =
-        super::instance_script_references::instance_from_reference_state(state, friendly);
+    let (mut state, _, member, _) = super::instance_script_references::instance_from_reference_state(state, friendly);
     state
         .set_node_script_reference_type(&member, script, "target", None)
         .unwrap();
@@ -549,28 +436,14 @@ fn instance_script_overrides_reference_revert_restores_cycles_and_preserves_the_
         acacia_binary::to_value(refs).unwrap(),
     );
     state.rebuild_expanded();
-    state
-        .revert_instance_property(&member, script, "target")
-        .unwrap();
-    let node = state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
-    let next = |rid| {
-        u64::from_le_bytes(
-            node.refs.get(rid).unwrap().fixed()[8..16]
-                .try_into()
-                .unwrap(),
-        )
-    };
+    state.revert_instance_property(&member, script, "target").unwrap();
+    let node = state.expanded_nodes().iter().find(|node| node.id == member).unwrap();
+    let next = |rid| u64::from_le_bytes(node.refs.get(rid).unwrap().fixed()[8..16].try_into().unwrap());
     assert_eq!(node.refs.get(3).unwrap().type_id(), friendly);
     assert_eq!(node.refs.get(4).unwrap().type_id(), friendly);
     assert_eq!(next(3), 4);
     assert_eq!(next(4), 3);
-    let other = node.scripts[script]["holder"]["target"]
-        .as_integer()
-        .unwrap() as u64;
+    let other = node.scripts[script]["holder"]["target"].as_integer().unwrap() as u64;
     assert_ne!(other, 3);
     assert_eq!(node.refs.get(other).unwrap().type_id(), friendly);
     assert_eq!(node.refs.get(next(other)).unwrap().type_id(), enemy);

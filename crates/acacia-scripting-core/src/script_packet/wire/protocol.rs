@@ -104,11 +104,7 @@ impl PacketHeader {
 
     pub fn encode(&self, packet: &mut [u8]) -> WireResult<()> {
         let header = record_output(packet, PACKET_HEADER_BYTES)?;
-        validate_known_flags(
-            u64::from(self.flags),
-            u64::from(PACKET_KNOWN_FLAGS),
-            "packet",
-        )?;
+        validate_known_flags(u64::from(self.flags), u64::from(PACKET_KNOWN_FLAGS), "packet")?;
         validate_offset_pair(self.records_offset, self.record_count, "top-level records")?;
         validate_offset_pair(self.payload_offset, self.payload_length, "byte payload")?;
 
@@ -131,11 +127,7 @@ impl PacketHeader {
     }
 
     fn validate(&self, packet_len: usize) -> WireResult<()> {
-        validate_known_flags(
-            u64::from(self.flags),
-            u64::from(PACKET_KNOWN_FLAGS),
-            "packet",
-        )?;
+        validate_known_flags(u64::from(self.flags), u64::from(PACKET_KNOWN_FLAGS), "packet")?;
         let used = self.used_bytes as usize;
         validate_nonzero(self.request_id, "PacketHeader.request_id")?;
         if !(PACKET_HEADER_BYTES..=packet_len).contains(&used) || used > MAX_PACKET_BYTES {
@@ -174,29 +166,17 @@ pub struct WireRange {
 impl WireRange {
     pub fn bytes(offset: u32, length: u32, field: &'static str) -> WireResult<Self> {
         validate_offset_pair(offset, length, field)?;
-        Ok(Self {
-            offset,
-            length,
-            field,
-        })
+        Ok(Self { offset, length, field })
     }
 
-    pub fn records<R: WireRecord>(
-        offset: u32,
-        count: u32,
-        field: &'static str,
-    ) -> WireResult<Self> {
+    pub fn records<R: WireRecord>(offset: u32, count: u32, field: &'static str) -> WireResult<Self> {
         validate_offset_pair(offset, count, field)?;
         let length = usize::try_from(count)
             .ok()
             .and_then(|count| count.checked_mul(R::SIZE))
             .and_then(|length| u32::try_from(length).ok())
             .ok_or(WireError::RangeOverflow { field })?;
-        Ok(Self {
-            offset,
-            length,
-            field,
-        })
+        Ok(Self { offset, length, field })
     }
 
     pub const fn offset(self) -> u32 {
@@ -208,19 +188,12 @@ impl WireRange {
     }
 }
 
-pub(super) fn validate_range(
-    offset: u32,
-    length: u32,
-    used: u32,
-    field: &'static str,
-) -> WireResult<()> {
+pub(super) fn validate_range(offset: u32, length: u32, used: u32, field: &'static str) -> WireResult<()> {
     validate_offset_pair(offset, length, field)?;
     if length == 0 {
         return Ok(());
     }
-    let end = offset
-        .checked_add(length)
-        .ok_or(WireError::RangeOverflow { field })?;
+    let end = offset.checked_add(length).ok_or(WireError::RangeOverflow { field })?;
     if offset < PACKET_HEADER_BYTES as u32 || end > used {
         return Err(WireError::RangeOutOfBounds {
             field,

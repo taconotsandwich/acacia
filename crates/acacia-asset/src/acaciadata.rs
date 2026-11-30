@@ -17,9 +17,7 @@ pub fn type_header<'a>(document: &'a DeTable<'_>) -> Result<&'a str, AssetRegist
         .and_then(|value| value.get_ref().as_str())
         .filter(|type_name| !type_name.is_empty())
         .ok_or_else(|| {
-            AssetRegistryError::Import(
-                ".acaciadata envelope requires a nonempty top-level string `type`".to_string(),
-            )
+            AssetRegistryError::Import(".acaciadata envelope requires a nonempty top-level string `type`".to_string())
         })
 }
 

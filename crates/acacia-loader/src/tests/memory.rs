@@ -9,10 +9,7 @@ fn shared_handles_and_direct_readers_count_one_allocation() {
     let first = server.load_from_bytes::<Bytes>(id, &[7; 128]);
     let second = server.load_from_bytes::<Bytes>(id, &[9; 999]);
     let bytes = (core::mem::size_of::<Bytes>() + 128) as u64;
-    assert_eq!(
-        server.resident_footprint(id),
-        Some(ResidentFootprint::Measured(bytes))
-    );
+    assert_eq!(server.resident_footprint(id), Some(ResidentFootprint::Measured(bytes)));
     assert_eq!(server.resident_memory().referenced.measured_bytes, bytes);
     assert_eq!(server.resident_memory().referenced.allocations, 1);
     let reader = first.get().unwrap();
@@ -42,20 +39,14 @@ fn retained_revisions_survive_reload_missing_and_registry_release() {
     let current = handle.get().unwrap();
     server.mark_missing(id);
     assert_eq!(server.resident_footprint(id), None);
-    assert_eq!(
-        server.resident_memory().retained_revisions.measured_bytes,
-        size + 256
-    );
+    assert_eq!(server.resident_memory().retained_revisions.measured_bytes, size + 256);
     drop(current);
     assert_eq!(server.resident_memory().total_bytes(), 0);
 
     let id = AssetId::new();
     let handle = server.load_from_bytes::<Bytes>(id, &[3; 64]);
     assert!(server.release(id));
-    assert_eq!(
-        server.resident_memory().retained_revisions.measured_bytes,
-        size + 64
-    );
+    assert_eq!(server.resident_memory().retained_revisions.measured_bytes, size + 64);
     drop(handle);
     assert_eq!(server.resident_memory().total_bytes(), 0);
 }
@@ -83,10 +74,7 @@ fn unspecified_external_replacement_is_unknown_not_zero_measured() {
     let id = AssetId::new();
     let handle = server.load_from_bytes::<Bytes>(id, &[1; 8]);
     assert!(handle.reload_with(Bytes { bytes: vec![2; 99] }));
-    assert_eq!(
-        server.resident_footprint(id),
-        Some(ResidentFootprint::Unknown)
-    );
+    assert_eq!(server.resident_footprint(id), Some(ResidentFootprint::Unknown));
     assert_eq!(server.resident_memory().unknown_allocations(), 1);
     assert_eq!(server.resident_memory().referenced.measured_bytes, 0);
 }
@@ -113,9 +101,7 @@ fn declared_and_serialized_estimates_are_distinct() {
     impl AssetLoader for DeclaredLoader {
         type Asset = Bytes;
         fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Bytes, AssetError> {
-            Ok(Bytes {
-                bytes: bytes.to_vec(),
-            })
+            Ok(Bytes { bytes: bytes.to_vec() })
         }
         fn extensions(&self) -> &[&str] {
             &[]

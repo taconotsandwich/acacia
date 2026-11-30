@@ -89,12 +89,7 @@ impl BoundRustEditor {
             return Err("Rust editor hooks must run on their session thread".into());
         }
         let editor = BOUND
-            .with(|bound| {
-                bound
-                    .borrow()
-                    .get(&self.token)
-                    .and_then(WeakRustEditor::upgrade)
-            })
+            .with(|bound| bound.borrow().get(&self.token).and_then(WeakRustEditor::upgrade))
             .ok_or("The Rust editor code has unloaded")?;
         let _detached = super::live_host::DetachedHostScope::enter();
         editor.call(operation, arguments)

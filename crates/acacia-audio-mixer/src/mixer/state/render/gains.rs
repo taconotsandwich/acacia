@@ -9,15 +9,8 @@ use acacia_audio_spatial::VoicePathsInternal;
 #[path = "../../../tests/spatial/listener_render.rs"]
 mod tests;
 
-pub(super) fn advance_virtual_gains(
-    voice: &mut ActiveVoice,
-    shape: RenderCallbackShape,
-    scratch: &mut RenderScratch,
-) {
-    let pan_modulated = has_modulation(
-        voice,
-        acacia_audio_voice::voice::modulation::ModulationTarget::Pan,
-    );
+pub(super) fn advance_virtual_gains(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mut RenderScratch) {
+    let pan_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::ModulationTarget::Pan);
     voice.fade.advance_frames(shape.frames as u32);
     voice.seek_ramp.advance_frames(shape.frames as u32);
     for frame in 0..shape.frames {
@@ -40,10 +33,7 @@ pub(super) fn apply_voice_gains(
     scratch: &mut RenderScratch,
     spatial_state: &mut SpatialVoiceState,
 ) {
-    let pan_modulated = has_modulation(
-        voice,
-        acacia_audio_voice::voice::modulation::ModulationTarget::Pan,
-    );
+    let pan_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::ModulationTarget::Pan);
     let speaker_output = scratch
         .speaker_output
         .as_ref()
@@ -84,9 +74,7 @@ pub(super) fn apply_voice_gains(
             && let Some(layout) = speaker_output
         {
             for (index, _, _) in mix.iter() {
-                speaker_gains[index] = layout
-                    .panner
-                    .gains(spatial_state.listeners[index].direction);
+                speaker_gains[index] = layout.panner.gains(spatial_state.listeners[index].direction);
             }
         }
         for frame in 0..shape.frames {
@@ -129,10 +117,7 @@ pub(super) fn apply_voice_gains(
                     if panning {
                         let mono = state.filter_sample(layout.mono(input) * mono_normalizer, 0);
                         for (channel, sample) in output.iter_mut().enumerate() {
-                            *sample += mono
-                                * speaker_gains[index][channel]
-                                * gain
-                                * layout.pan_gain(channel, pan);
+                            *sample += mono * speaker_gains[index][channel] * gain * layout.pan_gain(channel, pan);
                         }
                     } else {
                         let mut input = if mono_source {
@@ -156,13 +141,8 @@ pub(super) fn apply_voice_gains(
                     }
                 } else {
                     for channel in 0..shape.channels {
-                        let input = scratch
-                            .channel_matched
-                            .get(start + channel)
-                            .copied()
-                            .unwrap_or(0.0);
-                        scratch.processed[start + channel] +=
-                            state.filter_sample(input, channel) * gain;
+                        let input = scratch.channel_matched.get(start + channel).copied().unwrap_or(0.0);
+                        scratch.processed[start + channel] += state.filter_sample(input, channel) * gain;
                     }
                 }
             }
@@ -183,27 +163,16 @@ pub(super) fn apply_voice_gains(
                 &scratch.sidechain_inputs,
                 frame,
             );
-            let (left_gain, right_gain) = if voice.mix_matrix.is_some() || voice.ambisonic.is_some()
-            {
+            let (left_gain, right_gain) = if voice.mix_matrix.is_some() || voice.ambisonic.is_some() {
                 pan_balance_gains(pan)
             } else {
                 constant_power_pan(pan * std::f32::consts::FRAC_PI_2)
             };
             let gain = voice.fade.advance() * voice.seek_ramp.advance();
-            scratch.processed[frame * 2 + left] = scratch
-                .channel_matched
-                .get(frame * 2 + left)
-                .copied()
-                .unwrap_or(0.0)
-                * gain
-                * left_gain;
-            scratch.processed[frame * 2 + right] = scratch
-                .channel_matched
-                .get(frame * 2 + right)
-                .copied()
-                .unwrap_or(0.0)
-                * gain
-                * right_gain;
+            scratch.processed[frame * 2 + left] =
+                scratch.channel_matched.get(frame * 2 + left).copied().unwrap_or(0.0) * gain * left_gain;
+            scratch.processed[frame * 2 + right] =
+                scratch.channel_matched.get(frame * 2 + right).copied().unwrap_or(0.0) * gain * right_gain;
         }
     } else {
         let mut last_pan = f32::NAN;
@@ -225,10 +194,7 @@ pub(super) fn apply_voice_gains(
                 if mono_source {
                     if pan != last_pan {
                         let angle = pan * std::f32::consts::FRAC_PI_2;
-                        panned =
-                            layout
-                                .panner
-                                .gains(glam::Vec3::new(angle.sin(), 0.0, angle.cos()));
+                        panned = layout.panner.gains(glam::Vec3::new(angle.sin(), 0.0, angle.cos()));
                         last_pan = pan;
                     }
                     let mono = layout.mono(input) * mono_normalizer;
@@ -280,24 +246,13 @@ fn pan_at(
 
 fn pan_balance_gains(pan: f32) -> (f32, f32) {
     let pan = pan.clamp(-1.0, 1.0);
-    if pan < 0.0 {
-        (1.0, 1.0 + pan)
-    } else {
-        (1.0 - pan, 1.0)
-    }
+    if pan < 0.0 { (1.0, 1.0 + pan) } else { (1.0 - pan, 1.0) }
 }
 
 fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mut RenderScratch) {
-    let volume_modulated = has_modulation(
-        voice,
-        acacia_audio_voice::voice::modulation::ModulationTarget::Volume,
-    );
+    let volume_modulated = has_modulation(voice, acacia_audio_voice::voice::modulation::ModulationTarget::Volume);
     scratch.pre_fader.extend_from_slice(&scratch.processed);
-    for (index, frame) in scratch
-        .processed
-        .chunks_exact_mut(shape.channels)
-        .enumerate()
-    {
+    for (index, frame) in scratch.processed.chunks_exact_mut(shape.channels).enumerate() {
         let base = f64::from(voice.volume_fade.advance())
             * f64::from(
                 voice
@@ -318,12 +273,7 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
             base
         }
         .clamp(0.0, f64::from(f32::MAX)) as f32;
-        let ducking = voice.advance_ducking(
-            shape
-                .dsp_sample
-                .saturating_add(index as u64)
-                .saturating_add(1),
-        );
+        let ducking = voice.advance_ducking(shape.dsp_sample.saturating_add(index as u64).saturating_add(1));
         let volume = volume * ducking;
         for sample in frame {
             *sample *= volume;
@@ -331,10 +281,7 @@ fn apply_fader(voice: &mut ActiveVoice, shape: RenderCallbackShape, scratch: &mu
     }
 }
 
-fn has_modulation(
-    voice: &ActiveVoice,
-    target: acacia_audio_voice::voice::modulation::ModulationTarget,
-) -> bool {
+fn has_modulation(voice: &ActiveVoice, target: acacia_audio_voice::voice::modulation::ModulationTarget) -> bool {
     voice
         .modulators
         .iter()

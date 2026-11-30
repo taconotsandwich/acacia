@@ -29,9 +29,10 @@ pub(super) struct Histogram {
 
 impl Histogram {
     pub(super) fn valid(&self) -> bool {
-        self.counts.iter().zip(&self.powers).all(|(count, power)| {
-            power.is_finite() && *power >= 0.0 && (*count == 0) == (*power == 0.0)
-        })
+        self.counts
+            .iter()
+            .zip(&self.powers)
+            .all(|(count, power)| power.is_finite() && *power >= 0.0 && (*count == 0) == (*power == 0.0))
     }
 
     pub(super) fn new() -> Self {
@@ -89,10 +90,7 @@ impl Histogram {
             return (f32::NEG_INFINITY, f32::NEG_INFINITY);
         }
         let rank = |percent: f64| ((count - 1) as f64 * percent).round() as u64;
-        (
-            self.percentile(first, rank(0.10)),
-            self.percentile(first, rank(0.95)),
-        )
+        (self.percentile(first, rank(0.10)), self.percentile(first, rank(0.95)))
     }
 
     fn percentile(&self, first: usize, mut rank: u64) -> f32 {

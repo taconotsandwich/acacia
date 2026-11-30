@@ -19,9 +19,7 @@
 use acacia_core::AssetId;
 
 use acacia_editor::presentation::timeline::TimelineSelection;
-use acacia_editor::session::{
-    EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject,
-};
+use acacia_editor::session::{EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject};
 use acacia_editor::state::{EditorPanelSnapshot, TimelinePreviewSnapshot};
 
 #[derive(Debug)]
@@ -33,9 +31,7 @@ struct TimelinePreview {
 impl PreviewHooks for TimelinePreview {
     fn on_event(&mut self, event: PreviewEvent, session: &mut EditorSession) -> PreviewDisposition {
         let assets = session.assets();
-        if event == PreviewEvent::AssetReplaced
-            && assets.iter().any(|asset| asset.id == self.asset_id)
-        {
+        if event == PreviewEvent::AssetReplaced && assets.iter().any(|asset| asset.id == self.asset_id) {
             PreviewDisposition::Keep
         } else {
             PreviewDisposition::TearDown
@@ -88,8 +84,7 @@ impl TimelineScrub for EditorSession {
     }
 
     fn timeline_preview_time(&self) -> Option<f32> {
-        self.preview::<TimelinePreview>()
-            .map(|(_, preview)| preview.time)
+        self.preview::<TimelinePreview>().map(|(_, preview)| preview.time)
     }
 }
 

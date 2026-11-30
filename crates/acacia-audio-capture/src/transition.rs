@@ -123,10 +123,7 @@ impl TransitionObserver {
         ];
         Self {
             start: Arc::clone(&group.start),
-            bridge: group
-                .bridge
-                .as_ref()
-                .map(|bridge| Arc::clone(&bridge.start)),
+            bridge: group.bridge.as_ref().map(|bridge| Arc::clone(&bridge.start)),
             progress: Arc::clone(&group.progress),
             cursors,
         }
@@ -157,11 +154,7 @@ impl RecordedTransition {
             _storage: storage,
             voices: Box::new([]),
             old: self.old.into_boxed_slice(),
-            progress: Arc::new(TransitionProgress::new(
-                Arc::clone(&start),
-                self.at,
-                memory,
-            )?),
+            progress: Arc::new(TransitionProgress::new(Arc::clone(&start), self.at, memory)?),
             start,
             at: self.at,
             fade_at: None,
@@ -178,11 +171,8 @@ impl RecordedTransition {
         if self.sample_rate != rate
             || self.voices.is_empty()
             || self.voices.len()
-                > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
-                    + usize::from(self.bridge.is_some())
-            || self.old.len()
-                > acacia_audio_voice::voice::group::MAX_GROUP_VOICES
-                    + usize::from(self.bridge.is_some())
+                > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + usize::from(self.bridge.is_some())
+            || self.old.len() > acacia_audio_voice::voice::group::MAX_GROUP_VOICES + usize::from(self.bridge.is_some())
         {
             return Err(super::replay::invalid("invalid recorded transition shape"));
         }
@@ -202,16 +192,10 @@ impl RecordedTransition {
             if !self.overlap
                 || (departed && bridge.slot > self.voices.len())
                 || (!departed
-                    && self
-                        .voices
-                        .get(bridge.slot)
-                        .map(|voice| voice.playback.voice_id)
-                        != Some(bridge.voice))
+                    && self.voices.get(bridge.slot).map(|voice| voice.playback.voice_id) != Some(bridge.voice))
                 || !self.old.contains(&bridge.voice)
             {
-                return Err(super::replay::invalid(
-                    "invalid recorded transition instrument",
-                ));
+                return Err(super::replay::invalid("invalid recorded transition instrument"));
             }
         }
         if let Some(state) = self.checkpoint
@@ -219,17 +203,11 @@ impl RecordedTransition {
                 || state.bridge.is_some_and(|bridge| {
                     bridge.start == state.start
                         || (bridge.last_sample.is_none() && (bridge.running || bridge.fading))
-                        || (bridge.fading
-                            && self
-                                .bridge
-                                .as_ref()
-                                .is_some_and(|value| value.remaining != 0))
+                        || (bridge.fading && self.bridge.as_ref().is_some_and(|value| value.remaining != 0))
                         || (bridge.last_sample.is_some() && state.fade_at.is_some())
                 }))
         {
-            return Err(super::replay::invalid(
-                "invalid transition checkpoint shape",
-            ));
+            return Err(super::replay::invalid("invalid transition checkpoint shape"));
         }
         Ok(())
     }
@@ -242,9 +220,7 @@ impl RecordedTransition {
     ) -> Result<AudioCommand, AudioError> {
         self.validate(rate)?;
         if self.checkpoint.is_some() {
-            return Err(super::replay::invalid(
-                "queued transition contains checkpoint history",
-            ));
+            return Err(super::replay::invalid("queued transition contains checkpoint history"));
         }
         let start = Arc::new(GroupStart::replay_readiness(
             self.readiness,
@@ -285,8 +261,7 @@ impl RecordedTransition {
         context: &mut super::graph_replay::ReplayContext,
     ) -> Result<Box<VoiceTransition>, AudioError> {
         let bridge_state = self.checkpoint.and_then(|state| state.bridge);
-        let count = self.voices.len()
-            + usize::from(bridge_state.is_some_and(|state| state.last_sample.is_some()));
+        let count = self.voices.len() + usize::from(bridge_state.is_some_and(|state| state.last_sample.is_some()));
         let storage = VoiceTransition::reserve(count, self.old.len(), &context.graphs.memory)?;
         let mut voices = Vec::with_capacity(count);
         for voice in self.voices {

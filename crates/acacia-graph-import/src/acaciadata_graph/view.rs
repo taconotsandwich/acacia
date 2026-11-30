@@ -2,16 +2,14 @@ use std::path::Path;
 
 use acacia_asset::AssetRegistryError;
 use acacia_graph::{
-    GraphAuxiliaryOutput, GraphCompileOutput, GraphDocument, GraphSourceDocument, GraphValue,
-    PortCapacity, PortDirection, VariableScope,
+    GraphAuxiliaryOutput, GraphCompileOutput, GraphDocument, GraphSourceDocument, GraphValue, PortCapacity,
+    PortDirection, VariableScope,
 };
 use acacia_graph_view_build::{
-    GraphViewDescriptorSnapshot, GraphViewEdgeId, GraphViewEdgeSnapshot, GraphViewEndpointSnapshot,
-    GraphViewGraphId, GraphViewGroupId, GraphViewGroupSnapshot, GraphViewNodeId,
-    GraphViewNodeSnapshot, GraphViewNoteId, GraphViewNoteSnapshot, GraphViewPortCapacity,
-    GraphViewPortDirection, GraphViewPortId, GraphViewPortSnapshot, GraphViewSnapshot,
-    GraphViewVariableId, GraphViewVariableScope, GraphViewVariableSnapshot,
-    encode_graph_view_asset,
+    GraphViewDescriptorSnapshot, GraphViewEdgeId, GraphViewEdgeSnapshot, GraphViewEndpointSnapshot, GraphViewGraphId,
+    GraphViewGroupId, GraphViewGroupSnapshot, GraphViewNodeId, GraphViewNodeSnapshot, GraphViewNoteId,
+    GraphViewNoteSnapshot, GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId, GraphViewPortSnapshot,
+    GraphViewSnapshot, GraphViewVariableId, GraphViewVariableScope, GraphViewVariableSnapshot, encode_graph_view_asset,
 };
 
 use acacia_core::Asset;
@@ -77,9 +75,7 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
                         (54.0 + port_rows * 22.0 + node.properties.len() as f32 * 30.0).max(74.0),
                     ]
                 }),
-                parent: node
-                    .parent
-                    .map(|parent| GraphViewNodeId::from_uuid(parent.uuid())),
+                parent: node.parent.map(|parent| GraphViewNodeId::from_uuid(parent.uuid())),
                 ports: node
                     .ports
                     .iter()
@@ -110,17 +106,11 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
                 descriptor: graph_view_descriptor(edge.kind.key.as_str()),
                 from: GraphViewEndpointSnapshot {
                     node: GraphViewNodeId::from_uuid(edge.from.node.uuid()),
-                    port: edge
-                        .from
-                        .port
-                        .map(|port| GraphViewPortId::from_uuid(port.uuid())),
+                    port: edge.from.port.map(|port| GraphViewPortId::from_uuid(port.uuid())),
                 },
                 to: GraphViewEndpointSnapshot {
                     node: GraphViewNodeId::from_uuid(edge.to.node.uuid()),
-                    port: edge
-                        .to
-                        .port
-                        .map(|port| GraphViewPortId::from_uuid(port.uuid())),
+                    port: edge.to.port.map(|port| GraphViewPortId::from_uuid(port.uuid())),
                 },
                 order: edge.order,
             })
@@ -138,10 +128,7 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
                     VariableScope::Output => GraphViewVariableScope::Output,
                 },
                 order: variable.order,
-                value_preview: variable
-                    .default_value
-                    .as_ref()
-                    .map(graph_view_value_preview),
+                value_preview: variable.default_value.as_ref().map(graph_view_value_preview),
             })
             .collect(),
         groups: graph
@@ -197,11 +184,7 @@ fn graph_view_label(key: &str) -> String {
             label.push(character);
         }
     }
-    if label.is_empty() {
-        key.to_owned()
-    } else {
-        label
-    }
+    if label.is_empty() { key.to_owned() } else { label }
 }
 
 fn graph_view_category(key: &str) -> String {
@@ -223,11 +206,7 @@ fn graph_view_value_preview(value: &GraphValue) -> String {
         GraphValue::F64(value) => value.to_string(),
         GraphValue::String(value) => value.clone(),
         GraphValue::Enum(value) => value.to_string(),
-        GraphValue::Flags(values) => values
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(", "),
+        GraphValue::Flags(values) => values.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "),
         GraphValue::Vec2(value) => format!("{}, {}", value[0], value[1]),
         GraphValue::Vec3(value) => format!("{}, {}, {}", value[0], value[1], value[2]),
         GraphValue::Vec4(value) | GraphValue::Color(value) | GraphValue::Rect(value) => {

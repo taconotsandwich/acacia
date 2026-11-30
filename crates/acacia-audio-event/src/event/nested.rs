@@ -109,8 +109,7 @@ impl Default for InheritedControls {
 impl AudioEvents {
     fn retire_child(&mut self, id: AudioEventId) {
         if let Some(child) = self.instances.remove(&id) {
-            self.retired_definitions
-                .insert_reserved(id, child.definition);
+            self.retired_definitions.insert_reserved(id, child.definition);
         }
     }
 
@@ -174,11 +173,7 @@ impl AudioEvents {
     }
 
     #[cfg(feature = "script-bridge")]
-    pub fn marker(
-        &self,
-        id: AudioEventId,
-        index: u32,
-    ) -> Option<&acacia_audio_event_model::Marker> {
+    pub fn marker(&self, id: AudioEventId, index: u32) -> Option<&acacia_audio_event_model::Marker> {
         self.instance(id)
             .filter(|instance| !instance.released)
             .map(|instance| instance.definition.as_ref())
@@ -198,10 +193,7 @@ impl AudioEvents {
         Ok(instance.nested.children.current)
     }
 
-    pub(super) fn voice_instance_mut(
-        &mut self,
-        id: AudioEventId,
-    ) -> Result<&mut EventInstance, AudioError> {
+    pub(super) fn voice_instance_mut(&mut self, id: AudioEventId) -> Result<&mut EventInstance, AudioError> {
         let instance = self.instance_mut(id)?;
         if !instance.definition.instrument.owns_voices() {
             return Err(invalid("this instrument has no voices to configure"));
@@ -237,21 +229,13 @@ impl AudioEvents {
                 return Ok(());
             }
         }
-        let child = instance
-            .nested
-            .children
-            .current
-            .expect("created nested event");
+        let child = instance.nested.children.current.expect("created nested event");
         self.project_controls(instance, tick, child)
     }
 
     /// The tick of a stopping parent: stop the current child, then wait for it
     /// and every retiring child before the parent ends.
-    pub(super) fn stop_children(
-        &mut self,
-        id: AudioEventId,
-        instance: &mut EventInstance,
-    ) -> Result<(), AudioError> {
+    pub(super) fn stop_children(&mut self, id: AudioEventId, instance: &mut EventInstance) -> Result<(), AudioError> {
         if let Some(child_id) = instance.nested.children.current {
             if self.state(child_id) != EventState::Stopped {
                 self.stop(child_id, instance.stop_fade)?;
@@ -303,10 +287,7 @@ impl AudioEvents {
         playback_rate: f32,
     ) {
         let time_stretch = self.effective_time_stretch(instance);
-        let child = self
-            .instances
-            .get_mut(&child_id)
-            .expect("parent retains its child");
+        let child = self.instances.get_mut(&child_id).expect("parent retains its child");
         parameters::apply(instance, child);
         child.inherited = InheritedControls {
             listeners: instance.listener_override(),

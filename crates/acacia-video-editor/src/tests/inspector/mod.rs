@@ -31,11 +31,7 @@ fn video_clip_asset_exposes_read_only_preview_metadata() {
         .iter()
         .find(|provider| provider.package == "acacia-video")
         .expect("the video asset kind");
-    let fields = (provider.inspector_fields)(
-        project_dir,
-        "assets/videos/clip.gif",
-        "acacia.video.videoclip",
-    );
+    let fields = (provider.inspector_fields)(project_dir, "assets/videos/clip.gif", "acacia.video.videoclip");
     let row = |name: &str| {
         fields
             .iter()

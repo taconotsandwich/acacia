@@ -51,12 +51,7 @@ fn apply_deferred_component_value(
     world: &mut acacia_ecs::World,
     entity: acacia_core::Entity,
     value: super::DeferredComponentValue,
-    apply: impl FnOnce(
-        &mut acacia_ecs::World,
-        acacia_core::Entity,
-        acacia_core::ComponentTypeId,
-        &[u8],
-    ) -> bool,
+    apply: impl FnOnce(&mut acacia_ecs::World, acacia_core::Entity, acacia_core::ComponentTypeId, &[u8]) -> bool,
 ) {
     let component_id = value.component_id();
     let taken = if world.is_alive(entity) {
@@ -95,10 +90,7 @@ fn apply_deferred_component_value(
 }
 
 /// Apply a vector of core commands to the world.
-pub fn apply_core_commands(
-    world: &mut acacia_ecs::World,
-    commands: Vec<CoreCommand>,
-) -> StatusCode {
+pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) -> StatusCode {
     let mut scope = DeferredWorldScope::enter(world);
     let mut commands = PendingCommands {
         scope: &mut scope,
@@ -153,22 +145,12 @@ pub fn apply_core_commands(
             }
             #[cfg(feature = "managed")]
             CoreCommand::InsertComponentById { entity, value } => {
-                apply_deferred_component_value(
-                    world,
-                    entity,
-                    value,
-                    |world, entity, component_id, data| {
-                        world
-                            .add_component_by_id(entity, component_id, data)
-                            .is_ok()
-                    },
-                );
+                apply_deferred_component_value(world, entity, value, |world, entity, component_id, data| {
+                    world.add_component_by_id(entity, component_id, data).is_ok()
+                });
             }
             #[cfg(feature = "managed")]
-            CoreCommand::RemoveComponentById {
-                entity,
-                component_id,
-            } => {
+            CoreCommand::RemoveComponentById { entity, component_id } => {
                 if world.is_alive(entity) {
                     let _ = world.remove_component_by_id(entity, component_id);
                 }
@@ -192,10 +174,7 @@ pub fn apply_core_commands(
                 // earlier command in this same drain.
                 if world.is_alive(root) && !world.is_alive(source) {
                     let status = StatusCode::EntityDead;
-                    super::record_command_failure(
-                        status,
-                        format!("cannot clone dead source entity {source:?}"),
-                    );
+                    super::record_command_failure(status, format!("cannot clone dead source entity {source:?}"));
                     let _ = world.despawn(root);
                     if first_error == StatusCode::Ok {
                         first_error = status;
@@ -219,8 +198,7 @@ pub fn apply_core_commands(
                     // Mutate in place when the component already exists so the
                     // structural epoch remains stable. Mutable access is recorded
                     // in the ECS change journal for transform propagation.
-                    if let Some(existing) =
-                        world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
+                    if let Some(existing) = world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
                     {
                         *existing = lt;
                     } else if acacia_script_fields::node_guard::transform_insert_allowed(
@@ -243,14 +221,10 @@ pub fn apply_core_commands(
                     entity,
                     acacia_script_fields::node_guard::DIMENSION_3D,
                 ) {
-                    crate::error_buffer::set_last_error(
-                        "cannot teleport a node of a different dimension",
-                    );
+                    crate::error_buffer::set_last_error("cannot teleport a node of a different dimension");
                     StatusCode::DimensionMismatch
                 } else {
-                    crate::ffi::transform3d::teleport_status(
-                        world.teleport_transform_3d(entity, transform.into()),
-                    )
+                    crate::ffi::transform3d::teleport_status(world.teleport_transform_3d(entity, transform.into()))
                 };
                 if first_error == StatusCode::Ok {
                     first_error = status;
@@ -273,8 +247,7 @@ pub fn apply_core_commands(
             #[cfg(all(feature = "managed", feature = "dimension-3d"))]
             CoreCommand::SetPosition { entity, position } => {
                 if world.is_alive(entity)
-                    && let Some(lt) =
-                        world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
+                    && let Some(lt) = world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
                 {
                     lt.position = glam::Vec3::new(position[0], position[1], position[2]);
                 }
@@ -287,8 +260,7 @@ pub fn apply_core_commands(
                         rotation: transform.rotation,
                         scale: Vec2::new(transform.scale.x, transform.scale.y),
                     };
-                    if let Some(existing) =
-                        world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+                    if let Some(existing) = world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
                     {
                         *existing = lt;
                     } else if acacia_script_fields::node_guard::transform_insert_allowed(
@@ -306,8 +278,7 @@ pub fn apply_core_commands(
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetPosition2D { entity, position } => {
                 if world.is_alive(entity)
-                    && let Some(lt) =
-                        world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+                    && let Some(lt) = world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
                 {
                     lt.position = Vec2::new(position[0], position[1]);
                 }
@@ -315,8 +286,7 @@ pub fn apply_core_commands(
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetRotation2D { entity, rotation } => {
                 if world.is_alive(entity)
-                    && let Some(lt) =
-                        world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+                    && let Some(lt) = world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
                 {
                     lt.rotation = rotation;
                 }
@@ -329,14 +299,9 @@ pub fn apply_core_commands(
             }
             #[cfg(feature = "managed")]
             CoreCommand::AddInstanceById { entity, value } => {
-                apply_deferred_component_value(
-                    world,
-                    entity,
-                    value,
-                    |world, entity, component_id, data| {
-                        world.add_instance_by_id(entity, component_id, data).is_ok()
-                    },
-                );
+                apply_deferred_component_value(world, entity, value, |world, entity, component_id, data| {
+                    world.add_instance_by_id(entity, component_id, data).is_ok()
+                });
             }
             #[cfg(feature = "managed")]
             CoreCommand::RemoveInstanceById {

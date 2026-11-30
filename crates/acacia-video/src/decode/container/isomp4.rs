@@ -26,11 +26,7 @@ struct BoxRegion {
 /// the narrow box path that owns them is read directly. Failure stays an empty
 /// result because missing metadata did not previously make software decoding
 /// reject a container.
-pub(super) fn av1_configurations(
-    source: &dyn VideoSource,
-    track_id: u32,
-    interrupt: &InterruptFlag,
-) -> Vec<Vec<u8>> {
+pub(super) fn av1_configurations(source: &dyn VideoSource, track_id: u32, interrupt: &InterruptFlag) -> Vec<Vec<u8>> {
     let input = Input { source, interrupt };
     find_configurations(&input, track_id).unwrap_or_default()
 }
@@ -66,9 +62,7 @@ fn track_identifier(input: &Input<'_>, track: BoxRegion) -> Option<u32> {
         _ => return None,
     };
     let offset = header.payload_start.checked_add(id_offset)?;
-    Some(u32::from_be_bytes(
-        input.read_array::<4>(offset, header.end)?,
-    ))
+    Some(u32::from_be_bytes(input.read_array::<4>(offset, header.end)?))
 }
 
 fn configurations_in_sample_description(input: &Input<'_>, description: BoxRegion) -> Vec<Vec<u8>> {
@@ -91,14 +85,12 @@ fn configurations_in_sample_description(input: &Input<'_>, description: BoxRegio
                 cursor = entry.end;
                 continue;
             };
-            let Some(next_bytes) = configuration_bytes
-                .checked_add(u64::try_from(configuration.len()).unwrap_or(u64::MAX))
+            let Some(next_bytes) =
+                configuration_bytes.checked_add(u64::try_from(configuration.len()).unwrap_or(u64::MAX))
             else {
                 return configurations;
             };
-            if configurations.len() == MAX_CONFIGURATION_RECORDS
-                || next_bytes > MAX_CONFIGURATION_RECORD_SIZE
-            {
+            if configurations.len() == MAX_CONFIGURATION_RECORDS || next_bytes > MAX_CONFIGURATION_RECORD_SIZE {
                 return configurations;
             }
             configuration_bytes = next_bytes;

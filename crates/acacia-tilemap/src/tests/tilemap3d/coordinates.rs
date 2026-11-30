@@ -19,18 +19,12 @@ fn tile_to_world_returns_the_centre_and_world_to_tile_inverts_it() {
     let mut tilemap = Tilemap3D::new();
     tilemap.set_cell_size(Vec3::new(2.0, 1.0, 0.5)).unwrap();
     tilemap.set_tile_anchor(Vec3::ZERO).unwrap();
-    assert_eq!(
-        tilemap.tile_to_local(IVec3::ZERO),
-        Vec3::new(1.0, 0.5, 0.25)
-    );
+    assert_eq!(tilemap.tile_to_local(IVec3::ZERO), Vec3::new(1.0, 0.5, 0.25));
     assert_eq!(
         tilemap.tile_to_local(IVec3::new(-1, 2, -3)),
         Vec3::new(-1.0, 2.5, -1.25)
     );
-    assert_eq!(
-        tilemap.local_to_tile(Vec3::new(-0.01, 0.0, 0.49)),
-        IVec3::new(-1, 0, 0)
-    );
+    assert_eq!(tilemap.local_to_tile(Vec3::new(-0.01, 0.0, 0.49)), IVec3::new(-1, 0, 0));
     assert_eq!(
         tilemap.local_to_tile(Vec3::new(3.99, -0.5, -0.5)),
         IVec3::new(1, -1, -1)
@@ -42,21 +36,10 @@ fn tile_to_world_returns_the_centre_and_world_to_tile_inverts_it() {
         scale: Vec3::splat(2.0),
     };
     let centre = tilemap.tile_to_world(IVec3::ZERO, &transform);
-    assert!(
-        centre.abs_diff_eq(Vec3::new(10.5, 1.0, -6.0), 1e-5),
-        "{centre}"
-    );
-    for cell in [
-        IVec3::ZERO,
-        IVec3::new(-3, 7, 2),
-        IVec3::new(100, -40, -1000),
-    ] {
+    assert!(centre.abs_diff_eq(Vec3::new(10.5, 1.0, -6.0), 1e-5), "{centre}");
+    for cell in [IVec3::ZERO, IVec3::new(-3, 7, 2), IVec3::new(100, -40, -1000)] {
         let world = tilemap.tile_to_world(cell, &transform);
-        assert_eq!(
-            tilemap.world_to_tile(world, &transform),
-            Some(cell),
-            "{cell}"
-        );
+        assert_eq!(tilemap.world_to_tile(world, &transform), Some(cell), "{cell}");
     }
 
     let flat = GlobalTransform3D {
@@ -72,10 +55,7 @@ fn tile_placement_puts_the_anchor_in_the_cell_and_turns_the_tile() {
     let mut tilemap = Tilemap3D::new();
     tilemap.set_cell_size(Vec3::splat(2.0)).unwrap();
     let identity = tilemap.tile_placement(IVec3::new(1, 0, -1), CellOrientation::IDENTITY);
-    assert_eq!(
-        identity.transform_point3(Vec3::ZERO),
-        Vec3::new(3.0, 1.0, -1.0)
-    );
+    assert_eq!(identity.transform_point3(Vec3::ZERO), Vec3::new(3.0, 1.0, -1.0));
     assert_eq!(identity.transform_vector3(Vec3::X), Vec3::X);
 
     let turned = CellOrientation::IDENTITY.rotate_y(1);
@@ -95,10 +75,7 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
         .set_tile(IVec3::ZERO, TileCell3D::new(1, CellOrientation::IDENTITY))
         .unwrap();
     tilemap
-        .set_tile(
-            IVec3::new(32, 0, 0),
-            TileCell3D::new(1, CellOrientation::IDENTITY),
-        )
+        .set_tile(IVec3::new(32, 0, 0), TileCell3D::new(1, CellOrientation::IDENTITY))
         .unwrap();
     let chunk_revisions = |tilemap: &Tilemap3D| -> Vec<u64> {
         let cells = tilemap.cells();
@@ -114,10 +91,7 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
         Vec3::new(1.0, -1.0, 1.0),
         Vec3::new(1.0, f32::INFINITY, 1.0),
     ] {
-        assert_eq!(
-            tilemap.set_cell_size(bad),
-            Err(Tilemap3DSettingError::CellSize(bad))
-        );
+        assert_eq!(tilemap.set_cell_size(bad), Err(Tilemap3DSettingError::CellSize(bad)));
     }
     let bad_anchor = Vec3::new(0.0, f32::NAN, 0.0);
     assert!(matches!(
@@ -130,11 +104,7 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
     let revision = tilemap.revision();
     tilemap.set_cell_size(Vec3::ONE).unwrap();
     tilemap.set_cast_shadows(true);
-    assert_eq!(
-        tilemap.revision(),
-        revision,
-        "unchanged settings change nothing"
-    );
+    assert_eq!(tilemap.revision(), revision, "unchanged settings change nothing");
 
     let changes: [fn(&mut Tilemap3D); 3] = [
         |t| t.set_cell_size(Vec3::splat(2.0)).unwrap(),
@@ -145,10 +115,6 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
         let before = tilemap.revision();
         change(&mut tilemap);
         assert!(tilemap.revision() > before);
-        assert!(
-            chunk_revisions(&tilemap)
-                .iter()
-                .all(|&r| r == tilemap.revision())
-        );
+        assert!(chunk_revisions(&tilemap).iter().all(|&r| r == tilemap.revision()));
     }
 }

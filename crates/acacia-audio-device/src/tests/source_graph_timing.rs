@@ -51,13 +51,7 @@ fn graph_start_interval_merge_gate_and_sample_hold_retrigger_on_exact_frames() {
                 initial: GraphValue::Float(0.0),
             },
         )
-        .node(
-            9,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(9, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .connect(pin(2, "out"), pin(4, "in_0"))
         .connect(pin(3, "out"), pin(4, "in_1"))
         .connect(pin(4, "out"), pin(6, "trigger"))
@@ -79,19 +73,14 @@ fn graph_start_interval_merge_gate_and_sample_hold_retrigger_on_exact_frames() {
         .unwrap();
     let (mut audio, mut mixer, rx) = engine();
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();
-    audio
-        .set_graph_value(voice, "gain", GraphValue::Float(0.5), 3)
-        .unwrap();
+    audio.set_graph_value(voice, "gain", GraphValue::Float(0.5), 3).unwrap();
     audio
         .set_graph_value(voice, "enabled", GraphValue::Boolean(false), 5)
         .unwrap();
     apply(&mut mixer, &rx);
     let mut output = [0.0; 12];
     render(&mut mixer, &mut output);
-    assert_eq!(
-        output,
-        [0.1, 0.2, 0.1, 0.2, 0.05, 0.1, 0.15, 0.2, 0.0, 0.0, 0.0, 0.0]
-    );
+    assert_eq!(output, [0.1, 0.2, 0.1, 0.2, 0.05, 0.1, 0.15, 0.2, 0.0, 0.0, 0.0, 0.0]);
 }
 
 #[test]
@@ -137,33 +126,15 @@ fn graph_math_comparison_and_select_keep_types_and_sanitize_overflow() {
                     signal: GraphSignal::Float,
                 },
             )
-            .node(
-                7,
-                SourceGraphNodeKind::Gain {
-                    channels: 1,
-                    gain: 1.0,
-                },
-            )
+            .node(7, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
             .node(
                 8,
                 SourceGraphNodeKind::Constant {
                     value: GraphValue::Float(0.0),
                 },
             )
-            .node(
-                9,
-                SourceGraphNodeKind::Gain {
-                    channels: 1,
-                    gain: 1.0,
-                },
-            )
-            .node(
-                10,
-                SourceGraphNodeKind::Mix {
-                    channels: 1,
-                    inputs: 2,
-                },
-            )
+            .node(9, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
+            .node(10, SourceGraphNodeKind::Mix { channels: 1, inputs: 2 })
             .connect(pin(2, "out"), pin(4, "a"))
             .connect(pin(3, "out"), pin(4, "b"))
             .connect(pin(2, "out"), pin(5, "a"))

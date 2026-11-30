@@ -12,10 +12,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
-#[cfg_attr(
-    feature = "authoring",
-    serde(rename_all = "camelCase", deny_unknown_fields)
-)]
+#[cfg_attr(feature = "authoring", serde(rename_all = "camelCase", deny_unknown_fields))]
 pub struct FieldDescriptor {
     pub name: String,
     #[cfg(feature = "authoring")]
@@ -138,15 +135,11 @@ impl FieldType {
             Self::Table { fields } => {
                 for field in fields {
                     let nested_path = format!("{field_path}.{}", field.name);
-                    field
-                        .ty
-                        .validate_reference_contracts(descriptor, &nested_path)?;
+                    field.ty.validate_reference_contracts(descriptor, &nested_path)?;
                 }
                 Ok(())
             }
-            Self::Array { element } => {
-                element.validate_reference_contracts(descriptor, &format!("{field_path}[]"))
-            }
+            Self::Array { element } => element.validate_reference_contracts(descriptor, &format!("{field_path}[]")),
             _ => Ok(()),
         }
     }
@@ -185,8 +178,7 @@ impl ReferenceContract {
                 ));
             }
             if let Some(previous) = previous
-                && dotnet_ordinal_compare(&previous.full_name, &implementer.full_name)
-                    != Ordering::Less
+                && dotnet_ordinal_compare(&previous.full_name, &implementer.full_name) != Ordering::Less
             {
                 return Err(format!(
                     "implementers must be strictly ordered by full_name; '{}' follows '{}'",
@@ -224,10 +216,7 @@ pub struct ReferenceImplementer {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
-#[cfg_attr(
-    feature = "authoring",
-    serde(rename_all = "camelCase", deny_unknown_fields)
-)]
+#[cfg_attr(feature = "authoring", serde(rename_all = "camelCase", deny_unknown_fields))]
 pub struct FieldVisibility {
     pub serializable: bool,
     #[cfg(feature = "authoring")]

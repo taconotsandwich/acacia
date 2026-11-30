@@ -16,8 +16,7 @@ fn integers(values: &[i64]) -> Value {
 
 #[test]
 fn a_matrix_writes_the_managed_row_order() {
-    let matrix =
-        Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0)) * Mat4::from_scale(Vec3::splat(2.0));
+    let matrix = Mat4::from_translation(Vec3::new(1.0, 2.0, 3.0)) * Mat4::from_scale(Vec3::splat(2.0));
     let expected = floats(&[
         2.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 1.0, 2.0, 3.0, 1.0,
     ]);
@@ -25,9 +24,7 @@ fn a_matrix_writes_the_managed_row_order() {
     assert_eq!(read::<Mat4>(&expected), Ok(matrix));
     let short: Vec<Value> = vec![Value::Float(1.0); 15];
     assert_eq!(
-        read::<Mat4>(&Value::Array(short))
-            .expect_err("short")
-            .to_string(),
+        read::<Mat4>(&Value::Array(short)).expect_err("short").to_string(),
         "ToMatrix4x4 expected 16 elements, got 15."
     );
 }
@@ -67,15 +64,10 @@ fn colours_keep_their_channel_range() {
         "ToColor: g must be finite and in [0, 1]. (Parameter 'g')\nActual value was 1.5."
     );
     assert_eq!(
-        written(Color::new(0.0, 0.0, -1.0, 1.0))
-            .expect_err("range")
-            .to_string(),
+        written(Color::new(0.0, 0.0, -1.0, 1.0)).expect_err("range").to_string(),
         "b must be finite and in [0, 1]."
     );
-    assert_eq!(
-        read::<Color32>(&integers(&[9, 8, 7])),
-        Ok(Color32::new(9, 8, 7, 255))
-    );
+    assert_eq!(read::<Color32>(&integers(&[9, 8, 7])), Ok(Color32::new(9, 8, 7, 255)));
 }
 
 #[test]

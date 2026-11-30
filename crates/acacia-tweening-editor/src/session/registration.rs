@@ -23,17 +23,9 @@ struct TweenPanelFact {
 
 impl FileFact for TweenPanelFact {
     fn fill(self: Box<Self>, snapshot: &mut EditorPanelSnapshot) {
-        let Self {
-            view,
-            preview_fields,
-        } = *self;
-        if snapshot.inspector_target_type == "asset"
-            && view.is_tween
-            && view.asset_id == snapshot.inspector_target_id
-        {
-            snapshot
-                .inspector_fields
-                .extend(preview_fields.iter().cloned());
+        let Self { view, preview_fields } = *self;
+        if snapshot.inspector_target_type == "asset" && view.is_tween && view.asset_id == snapshot.inspector_target_id {
+            snapshot.inspector_fields.extend(preview_fields.iter().cloned());
             if let Some(section) = snapshot
                 .inspector_sections
                 .iter_mut()
@@ -59,27 +51,18 @@ fn read_tween_panel(session: &EditorSession) -> Option<Box<dyn FileFact>> {
     } else {
         Vec::new()
     };
-    Some(Box::new(TweenPanelFact {
-        view,
-        preview_fields,
-    }))
+    Some(Box::new(TweenPanelFact { view, preview_fields }))
 }
 
 fn published_tween_panel(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn FileFact>> {
-    let view = snapshot
-        .timeline_panel
-        .clone()
-        .filter(|view| view.is_tween)?;
+    let view = snapshot.timeline_panel.clone().filter(|view| view.is_tween)?;
     let preview_fields = snapshot
         .inspector_fields
         .iter()
         .filter(|field| field.field_key.starts_with(PREVIEW_FIELDS))
         .cloned()
         .collect();
-    Some(Box::new(TweenPanelFact {
-        view,
-        preview_fields,
-    }))
+    Some(Box::new(TweenPanelFact { view, preview_fields }))
 }
 
 /// A tween from the asset browser; tweens have no create route.

@@ -25,15 +25,7 @@ const WAYPOINT_ARRIVE_FALLBACK: f32 = 0.25;
 /// the link as soon as it is within this radius of the link's start point.
 const OFF_MESH_LINK_TRIGGER_RADIUS: f32 = 0.5;
 
-pub type AgentQuery3D<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static mut NavMeshAgent3D,
-        &'static GlobalTransform3D,
-    ),
-    Active,
->;
+pub type AgentQuery3D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent3D, &'static GlobalTransform3D), Active>;
 
 /// Updates agent paths, steers each agent toward its next waypoint, fires
 /// off-mesh-link events when relevant, and publishes a preferred velocity
@@ -59,19 +51,8 @@ pub fn nav_mesh_agent_system_3d(
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
 
-    let Avoidance3D {
-        simulation,
-        registry,
-    } = &mut *avoidance;
-    update_nav_mesh_agents_3d(
-        agents,
-        links,
-        &nav_world,
-        simulation,
-        registry,
-        dt,
-        &mut events,
-    );
+    let Avoidance3D { simulation, registry } = &mut *avoidance;
+    update_nav_mesh_agents_3d(agents, links, &nav_world, simulation, registry, dt, &mut events);
 }
 
 /// Update 3D agents without owning the schedule-level resource parameters.
@@ -112,10 +93,7 @@ pub fn update_nav_mesh_agents_3d(
 
         // Keep RVO position in sync regardless of whether we will set a
         // preferred velocity this tick.
-        rvo.set_position(
-            entity,
-            Vec2::new(transform.position.x, transform.position.z),
-        );
+        rvo.set_position(entity, Vec2::new(transform.position.x, transform.position.z));
 
         // ---------------------------------------------------------------
         // Step 1: pause when on an off-mesh link. Zero the velocity and
@@ -153,15 +131,14 @@ pub fn update_nav_mesh_agents_3d(
             .map(|tiled| tiled.generation())
             .unwrap_or(0);
         let single_mesh_invalidated = agent.path_generation != current_generation;
-        let tiled_mesh_invalidated = current_tiled_generation != 0
-            && agent.last_tiled_generation != current_tiled_generation;
+        let tiled_mesh_invalidated =
+            current_tiled_generation != 0 && agent.last_tiled_generation != current_tiled_generation;
         if (single_mesh_invalidated || tiled_mesh_invalidated) && !agent.path.is_empty() {
             agent.path = NavPath3D::empty();
             agent.waypoint_index = 0;
         }
         if agent.path.is_empty() {
-            let new_path =
-                nav_world.find_path(transform.position, destination, agent.agent_type_id);
+            let new_path = nav_world.find_path(transform.position, destination, agent.agent_type_id);
             agent.path = new_path;
             agent.waypoint_index = 0;
             agent.path_generation = current_generation;
@@ -232,10 +209,9 @@ pub fn update_nav_mesh_agents_3d(
         let agent_pos = transform.position;
         let mut entered_link: Option<(OffMeshLink, Vec3, Vec3)> = None;
         for link in navmesh_links.iter().chain(component_links.iter()) {
-            let trigger_start =
-                horizontal_distance(agent_pos, link.start) <= OFF_MESH_LINK_TRIGGER_RADIUS;
-            let trigger_end = link.bidirectional
-                && horizontal_distance(agent_pos, link.end) <= OFF_MESH_LINK_TRIGGER_RADIUS;
+            let trigger_start = horizontal_distance(agent_pos, link.start) <= OFF_MESH_LINK_TRIGGER_RADIUS;
+            let trigger_end =
+                link.bidirectional && horizontal_distance(agent_pos, link.end) <= OFF_MESH_LINK_TRIGGER_RADIUS;
             if trigger_start {
                 entered_link = Some((link.clone(), link.start, link.end));
                 break;

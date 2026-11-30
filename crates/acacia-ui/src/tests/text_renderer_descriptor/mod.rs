@@ -17,12 +17,7 @@ fn standalone_text_changes_from_empty_without_a_document_and_retires_on_removal(
     let entity = app.world.spawn();
     app.world.add_component(entity, TextRenderer::default());
     frame(&mut app.world);
-    assert!(
-        app.world
-            .resource::<UiWorldSpaceDrawList>()
-            .entries
-            .is_empty()
-    );
+    assert!(app.world.resource::<UiWorldSpaceDrawList>().entries.is_empty());
     {
         let renderer = app.world.get_component_mut::<TextRenderer>(entity).unwrap();
         renderer.text = "120".into();
@@ -37,10 +32,7 @@ fn standalone_text_changes_from_empty_without_a_document_and_retires_on_removal(
             .iter()
             .all(|glyph| glyph.color == [1.0, 0.0, 0.0, 0.5])
     );
-    app.world
-        .get_component_mut::<TextRenderer>(entity)
-        .unwrap()
-        .text = "1200".into();
+    app.world.get_component_mut::<TextRenderer>(entity).unwrap().text = "1200".into();
     frame(&mut app.world);
     assert_eq!(app.world.resource::<UiDrawList>().text_instances.len(), 4);
     app.world.set_active(entity, false);
@@ -49,20 +41,12 @@ fn standalone_text_changes_from_empty_without_a_document_and_retires_on_removal(
     app.world.set_active(entity, true);
     frame(&mut app.world);
     assert_eq!(app.world.resource::<UiDrawList>().text_instances.len(), 4);
-    app.world
-        .get_component_mut::<TextRenderer>(entity)
-        .unwrap()
-        .visible = false;
+    app.world.get_component_mut::<TextRenderer>(entity).unwrap().visible = false;
     frame(&mut app.world);
     assert!(app.world.resource::<UiDrawList>().text_instances.is_empty());
     app.world.remove_component::<TextRenderer>(entity);
     frame(&mut app.world);
-    assert!(
-        app.world
-            .resource::<UiWorldSpaceDrawList>()
-            .entries
-            .is_empty()
-    );
+    assert!(app.world.resource::<UiWorldSpaceDrawList>().entries.is_empty());
 }
 
 #[test]
@@ -131,15 +115,11 @@ fn changing_typed_font_between_real_faces_changes_the_world_glyphs() {
     let server = app.world.resource::<acacia_loader::AssetServer>();
     let regular = server.load_from_bytes::<acacia_ui_text::Font>(
         AssetId::new(),
-        include_bytes!(
-            "../../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"
-        ),
+        include_bytes!("../../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"),
     );
     let bold_italic = server.load_from_bytes::<acacia_ui_text::Font>(
         AssetId::new(),
-        include_bytes!(
-            "../../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf"
-        ),
+        include_bytes!("../../../../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-BoldItalic.ttf"),
     );
     drop(server);
     let entity = app.world.spawn();
@@ -153,10 +133,7 @@ fn changing_typed_font_between_real_faces_changes_the_world_glyphs() {
     );
     let mut draws = Vec::new();
     for font in [regular.id(), bold_italic.id(), regular.id()] {
-        app.world
-            .get_component_mut::<TextRenderer>(entity)
-            .unwrap()
-            .font = font;
+        app.world.get_component_mut::<TextRenderer>(entity).unwrap().font = font;
         frame(&mut app.world);
         let glyphs: Vec<_> = app
             .world
@@ -168,14 +145,8 @@ fn changing_typed_font_between_real_faces_changes_the_world_glyphs() {
         assert_eq!(glyphs.len(), 2);
         draws.push(glyphs);
     }
-    assert_ne!(
-        draws[0], draws[1],
-        "the selected face must change the glyph bitmaps"
-    );
-    assert_eq!(
-        draws[0], draws[2],
-        "switching back must reuse the regular face"
-    );
+    assert_ne!(draws[0], draws[1], "the selected face must change the glyph bitmaps");
+    assert_eq!(draws[0], draws[2], "switching back must reuse the regular face");
 }
 
 #[test]
@@ -195,10 +166,7 @@ fn authored_text_descriptor_hydrates_and_saves_a_typed_font_reference() {
     world.register_component::<TextRenderer>("TextRenderer");
     let entity = world.spawn();
     (descriptor.deserialize_fn)(&mut world, entity, &value).unwrap();
-    assert_eq!(
-        *world.get_component::<TextRenderer>(entity).unwrap(),
-        authored
-    );
+    assert_eq!(*world.get_component::<TextRenderer>(entity).unwrap(), authored);
     let saved = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
         .unwrap();
@@ -218,8 +186,5 @@ fn authored_text_descriptor_hydrates_and_saves_a_typed_font_reference() {
     })
     .unwrap();
     assert!((descriptor.deserialize_fn)(&mut world, entity, &invalid).is_err());
-    assert_eq!(
-        *world.get_component::<TextRenderer>(entity).unwrap(),
-        authored
-    );
+    assert_eq!(*world.get_component::<TextRenderer>(entity).unwrap(), authored);
 }

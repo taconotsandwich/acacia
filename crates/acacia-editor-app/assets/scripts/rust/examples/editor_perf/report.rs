@@ -58,33 +58,17 @@ impl ScenarioReport {
 impl Report {
     /// Run each of `scenarios` for `frames` frames on a fresh editor over
     /// `project`, or over the fixture world, drawing with `gpu`.
-    pub fn measure(
-        gpu: &GpuDevice,
-        project: Option<&Path>,
-        scenarios: &[Scenario],
-        frames: usize,
-    ) -> Self {
+    pub fn measure(gpu: &GpuDevice, project: Option<&Path>, scenarios: &[Scenario], frames: usize) -> Self {
         Self::run(gpu, project, scenarios, frames, true)
     }
 
     /// Exercise the same interactions and counters without measuring frame costs.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub fn exercise(
-        gpu: &GpuDevice,
-        project: Option<&Path>,
-        scenarios: &[Scenario],
-        frames: usize,
-    ) -> Self {
+    pub fn exercise(gpu: &GpuDevice, project: Option<&Path>, scenarios: &[Scenario], frames: usize) -> Self {
         Self::run(gpu, project, scenarios, frames, false)
     }
 
-    fn run(
-        gpu: &GpuDevice,
-        project: Option<&Path>,
-        scenarios: &[Scenario],
-        frames: usize,
-        timing: bool,
-    ) -> Self {
+    fn run(gpu: &GpuDevice, project: Option<&Path>, scenarios: &[Scenario], frames: usize, timing: bool) -> Self {
         if !timing {
             acacia_ecs::enable_profiling(false);
         }
@@ -117,12 +101,7 @@ impl Report {
             .collect();
         Report {
             tool: "editor-perf".to_owned(),
-            profile: if cfg!(debug_assertions) {
-                "debug"
-            } else {
-                "release"
-            }
-            .to_owned(),
+            profile: if cfg!(debug_assertions) { "debug" } else { "release" }.to_owned(),
             os: std::env::consts::OS.to_owned(),
             backend: graphics_api(gpu),
             adapter: adapter.to_owned(),
@@ -139,10 +118,7 @@ impl Report {
         let timing = |label: &str, pick: &dyn Fn(&ScenarioReport) -> f64| {
             (
                 label.to_owned(),
-                self.scenarios
-                    .iter()
-                    .map(|scenario| ms(pick(scenario)))
-                    .collect(),
+                self.scenarios.iter().map(|scenario| ms(pick(scenario))).collect(),
             )
         };
         rows.push((
@@ -171,14 +147,7 @@ impl Report {
                 name.clone(),
                 self.scenarios
                     .iter()
-                    .map(|scenario| {
-                        scenario
-                            .counters
-                            .get(name)
-                            .copied()
-                            .unwrap_or(0)
-                            .to_string()
-                    })
+                    .map(|scenario| scenario.counters.get(name).copied().unwrap_or(0).to_string())
                     .collect(),
             ));
         }

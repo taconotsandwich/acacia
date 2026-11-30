@@ -53,47 +53,44 @@ impl DeferredLightingPipelineRes {
             },
             count: None,
         };
-        let gbuffer_bg_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("gbuffer_textures"),
-                entries: &[
-                    // 0-3: albedo, normal, metallic-roughness, emissive
-                    gbuffer_texture(0),
-                    gbuffer_texture(1),
-                    gbuffer_texture(2),
-                    gbuffer_texture(3),
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 4,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Sampler(
-                            acacia_gpu::api::SamplerBindingType::Filtering,
-                        ),
-                        count: None,
+        let gbuffer_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+            label: Some("gbuffer_textures"),
+            entries: &[
+                // 0-3: albedo, normal, metallic-roughness, emissive
+                gbuffer_texture(0),
+                gbuffer_texture(1),
+                gbuffer_texture(2),
+                gbuffer_texture(3),
+                acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                    ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                // 5: the single-sampled depth, which positions each pixel
+                acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                    ty: acacia_gpu::api::BindingType::Texture {
+                        sample_type: acacia_gpu::api::TextureSampleType::Depth,
+                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                        multisampled: false,
                     },
-                    // 5: the single-sampled depth, which positions each pixel
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 5,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Depth,
-                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
+                    count: None,
+                },
+                // 6: the model target, which names each pixel's extension
+                acacia_gpu::api::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+                    ty: acacia_gpu::api::BindingType::Texture {
+                        sample_type: acacia_gpu::api::TextureSampleType::Uint,
+                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                        multisampled: false,
                     },
-                    // 6: the model target, which names each pixel's extension
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 6,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Uint,
-                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                ],
-            })?;
+                    count: None,
+                },
+            ],
+        })?;
 
         let variant = layouts.lighting.variant(gpu, GBUFFER_TEXTURES, true);
         let mut defines = BTreeSet::new();
@@ -103,22 +100,20 @@ impl DeferredLightingPipelineRes {
         if variant.reflections() {
             defines.insert("HAS_SSR".to_string());
         }
-        let package =
-            crate::shader_package::variant(shaders, "pbr_deferred_lighting", defines.clone())?;
+        let package = crate::shader_package::variant(shaders, "pbr_deferred_lighting", defines.clone())?;
         let shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("deferred_lighting_shader"),
             package: &package,
         })?;
-        let pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("deferred_lighting_pipeline"),
-                bind_group_layouts: &[
-                    Some(bind_groups.get_layout(layouts.camera_bg_layout)?),
-                    Some(bind_groups.get_layout(layouts.lighting.layout(variant))?),
-                    Some(&gbuffer_bg_layout),
-                ],
-                immediate_size: 0,
-            })?;
+        let pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("deferred_lighting_pipeline"),
+            bind_group_layouts: &[
+                Some(bind_groups.get_layout(layouts.camera_bg_layout)?),
+                Some(bind_groups.get_layout(layouts.lighting.layout(variant))?),
+                Some(&gbuffer_bg_layout),
+            ],
+            immediate_size: 0,
+        })?;
         let pipeline = Self::create_pipeline(
             gpu,
             "deferred_lighting",
@@ -128,8 +123,7 @@ impl DeferredLightingPipelineRes {
             false,
         )?;
         defines.insert("HAS_SSS_SPLIT".to_string());
-        let split_package =
-            crate::shader_package::variant(shaders, "pbr_deferred_lighting", defines)?;
+        let split_package = crate::shader_package::variant(shaders, "pbr_deferred_lighting", defines)?;
         let split_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("deferred_lighting_split_shader"),
             package: &split_package,
@@ -203,8 +197,7 @@ impl DeferredLightingPipelineRes {
             },
             // Single-sampled, the pass samples the depth it would test
             // against, so it attaches none and discards the far plane.
-            depth_stencil: (target.sample_count > 1)
-                .then(|| lighting_depth_stencil(target.depth_format)),
+            depth_stencil: (target.sample_count > 1).then(|| lighting_depth_stencil(target.depth_format)),
             // The pass draws into `hdr` at the sample count of the depth the
             // gbuffer pass writes. Each pixel is shaded once, from the
             // resolved gbuffer, into the samples its geometry covers.

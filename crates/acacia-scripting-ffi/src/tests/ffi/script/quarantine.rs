@@ -9,11 +9,7 @@ fn commit_one_quarantined_script(scope: &mut WorldScope, shipped: &str, quaranti
     assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
     for (entry, name) in [(&shipped_entry, shipped), (&quarantined_entry, quarantined)] {
         assert_eq!(
-            register_type_with_metadata(
-                FfiScriptTypeId(entry.type_id),
-                name,
-                entry.layout_fingerprint,
-            ),
+            register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, entry.layout_fingerprint,),
             StatusCode::Ok
         );
     }
@@ -84,11 +80,7 @@ fn quarantine_name_probe_reports_the_required_length_without_writing() {
 fn quarantine_name_index_past_the_inventory_reports_nothing() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
-        commit_one_quarantined_script(
-            scope,
-            "Game.ShippedIndexScript",
-            "Game.QuarantinedIndexScript",
-        );
+        commit_one_quarantined_script(scope, "Game.ShippedIndexScript", "Game.QuarantinedIndexScript");
 
         assert_eq!(read_name(1, 64).0, 0);
         assert_eq!(read_name(-1, 64).0, 0);

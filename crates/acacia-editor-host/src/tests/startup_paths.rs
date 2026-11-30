@@ -15,10 +15,9 @@ fn startup_project_path_uses_positional_arg_before_env() {
 
 #[test]
 fn startup_project_path_uses_env_when_no_positional_arg() {
-    let resolved =
-        startup_project_path_from([], Some(std::ffi::OsString::from("/from/env")), || {
-            PathBuf::from("/fallback")
-        });
+    let resolved = startup_project_path_from([], Some(std::ffi::OsString::from("/from/env")), || {
+        PathBuf::from("/fallback")
+    });
 
     assert_eq!(resolved, PathBuf::from("/from/env"));
 }
@@ -63,9 +62,9 @@ fn an_installed_editor_opens_the_sample_its_bundle_ships() {
 fn a_renamed_editor_helper_opens_the_outer_bundle_sample() {
     let temp = tempfile::tempdir().unwrap();
     let bundle = installed(Bundle::macos(temp.path().join("Acacia.app/Contents")));
-    let helper = temp.path().join(
-        "Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app",
-    );
+    let helper = temp
+        .path()
+        .join("Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app");
 
     assert_eq!(
         resolve_default_project_path_from_executable(Some(&helper), Path::new(WORKSPACE_DEFAULT)),
@@ -88,10 +87,7 @@ fn packaged_default_follows_an_install_profile_symlink() {
 
     let bundle = Bundle::prefix(temp.path().join("share/acacia").canonicalize().unwrap());
     assert_eq!(
-        resolve_default_project_path_from_executable(
-            Some(&convenience_executable),
-            Path::new(WORKSPACE_DEFAULT),
-        ),
+        resolve_default_project_path_from_executable(Some(&convenience_executable), Path::new(WORKSPACE_DEFAULT),),
         bundle.resources_dir().join("samples/sample-3d-minimal")
     );
 }
@@ -104,10 +100,7 @@ fn a_cargo_built_editor_opens_the_workspace_sample() {
         temp.path().join("bin/acacia-editor-app"),
     ] {
         assert_eq!(
-            resolve_default_project_path_from_executable(
-                Some(&executable),
-                Path::new(WORKSPACE_DEFAULT),
-            ),
+            resolve_default_project_path_from_executable(Some(&executable), Path::new(WORKSPACE_DEFAULT),),
             PathBuf::from(WORKSPACE_DEFAULT)
         );
     }

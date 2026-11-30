@@ -15,11 +15,7 @@ fn the_scene_view_draws_the_scenes_cubemap_sky() {
     };
     let mut r = ViewportRenderer::new_with_gpu(64, 64, gpu);
     let without_sky = render_settled(&mut r);
-    assert_eq!(
-        green_pixels(&without_sky),
-        0,
-        "the editor clear is not green"
-    );
+    assert_eq!(green_pixels(&without_sky), 0, "the editor clear is not green");
 
     let green = face(&r, [0, 255, 0, 255]);
     // A texel of one leaves the default exposure at one.

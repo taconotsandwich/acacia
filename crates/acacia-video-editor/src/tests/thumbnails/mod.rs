@@ -4,10 +4,7 @@ use acacia_editor::package::thumbnail_decoder;
 #[test]
 fn is_video_asset_matches_kind_and_container_extensions() {
     assert!(is_video_asset("acacia.video.videoclip", "videos/intro.avi"));
-    assert!(is_video_asset(
-        "acacia.video.videoclip",
-        "videos/intro.cache"
-    ));
+    assert!(is_video_asset("acacia.video.videoclip", "videos/intro.cache"));
     assert!(is_video_asset("Unknown", "clips/loop.GIF"));
     assert!(is_video_asset("Unknown", "footage/scene.avi"));
     assert!(is_video_asset("Unknown", "footage/scene.MP4"));
@@ -39,8 +36,7 @@ fn decodes_a_video_poster_frame_at_full_size() {
     let source = project.path().join("intro.gif");
     std::fs::write(&source, poster_gif()).unwrap();
 
-    let decoder = thumbnail_decoder("acacia.video.videoclip", "videos/intro.gif")
-        .expect("the video poster decoder");
+    let decoder = thumbnail_decoder("acacia.video.videoclip", "videos/intro.gif").expect("the video poster decoder");
     assert_eq!(decoder.package, "acacia-video");
     let poster = (decoder.decode)(&source).expect("a poster frame");
     // The whole frame: the asset browser fits it into its thumbnail box.

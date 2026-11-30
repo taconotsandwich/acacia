@@ -19,10 +19,8 @@ impl EnvOverrides {
     /// point, a closure in tests. A value that is not UTF-8 counts as unset.
     pub fn read(get: impl Fn(&str) -> Option<OsString>) -> Self {
         Self {
-            codesign_identity: get(Self::CODESIGN_IDENTITY)
-                .and_then(|value| value.into_string().ok()),
-            notarize_profile: get(Self::NOTARIZE_PROFILE)
-                .and_then(|value| value.into_string().ok()),
+            codesign_identity: get(Self::CODESIGN_IDENTITY).and_then(|value| value.into_string().ok()),
+            notarize_profile: get(Self::NOTARIZE_PROFILE).and_then(|value| value.into_string().ok()),
         }
     }
 }

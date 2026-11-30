@@ -86,12 +86,7 @@ impl TextInputClaims {
 /// the commands out only once the frame is done, which is when its input
 /// method starts or stops capturing. Only what changes is queued, so a window
 /// already in the state asked for is not told again every frame.
-pub fn claim_text_input(
-    world: &mut World,
-    window: WindowId,
-    owner: TextInputOwner,
-    claim: Option<TextInputClaim>,
-) {
+pub fn claim_text_input(world: &mut World, window: WindowId, owner: TextInputOwner, claim: Option<TextInputClaim>) {
     if world.get_resource::<TextInputClaims>().is_none() {
         world.insert_resource(TextInputClaims::default());
     }

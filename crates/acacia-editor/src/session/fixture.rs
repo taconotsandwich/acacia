@@ -24,11 +24,7 @@ impl PlayModeBackend for FixtureBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         if self.fail_enter {
             return Err(PlayError::backend("fixture enter failed"));
         }

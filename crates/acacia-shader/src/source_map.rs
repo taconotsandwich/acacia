@@ -15,9 +15,7 @@ pub struct SourceMap {
 impl SourceMap {
     /// Creates an empty source map.
     pub fn new() -> Self {
-        Self {
-            mappings: Vec::new(),
-        }
+        Self { mappings: Vec::new() }
     }
 
     /// Adds a mapping. Mappings must be pushed in ascending `output_line` order.
@@ -52,10 +50,7 @@ impl SourceMap {
                 && let Some(mapping) = self.lookup(output_line)
             {
                 result.push_str(line);
-                result.push_str(&format!(
-                    " [{}:{}]",
-                    mapping.source_file, mapping.source_line
-                ));
+                result.push_str(&format!(" [{}:{}]", mapping.source_file, mapping.source_line));
                 continue;
             }
             result.push_str(line);

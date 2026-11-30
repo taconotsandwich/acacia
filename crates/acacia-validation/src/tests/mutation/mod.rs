@@ -37,10 +37,7 @@ fn outcomes_are_distinct_and_only_caught_counts_as_detection() {
         assert_eq!(outcome.counts_as_detection(), detected);
         assert_eq!(evidence.counts_as_detection(), detected);
         assert_eq!(evidence.outcome(), outcome);
-        assert_eq!(
-            MutationEvidence::parse(&evidence.encode()).unwrap(),
-            evidence
-        );
+        assert_eq!(MutationEvidence::parse(&evidence.encode()).unwrap(), evidence);
     }
 }
 
@@ -169,10 +166,7 @@ fn control_stimuli_have_distinct_recomputable_source_identities() {
             changed: ExpiredMutationInput::Source,
         }
     );
-    assert_eq!(
-        MutationEvidence::parse(&evidence.encode()).unwrap(),
-        evidence
-    );
+    assert_eq!(MutationEvidence::parse(&evidence.encode()).unwrap(), evidence);
 }
 
 #[test]
@@ -185,10 +179,7 @@ fn canonical_encoding_round_trips_and_rejects_aliases_or_reordering() {
         encoded.trim_end_matches('\n').to_owned(),
         encoded.replace('\n', "\r\n"),
         encoded.replace("outcome\ttimeout", "outcome\tTIMEOUT"),
-        encoded.replace(
-            "mutation\tdrop-return-value-001",
-            "mutation\tDrop_Return_Value",
-        ),
+        encoded.replace("mutation\tdrop-return-value-001", "mutation\tDrop_Return_Value"),
         encoded.replace("source\t", "source-digest\t"),
         encoded.replacen("source\t", "oracle-input\t", 1),
         format!("{encoded}\n"),
@@ -239,8 +230,7 @@ fn tampered_or_malformed_digests_fail_validation() {
     ));
 
     let mut malformed = evidence(MutationOutcome::Caught);
-    malformed.source =
-        MutationSource::code_under_test(EvidenceDigest("sha256:NOT-CANONICAL".to_owned()));
+    malformed.source = MutationSource::code_under_test(EvidenceDigest("sha256:NOT-CANONICAL".to_owned()));
     assert_eq!(
         malformed.validate().unwrap_err(),
         MutationEvidenceError::InvalidDigest {
@@ -272,10 +262,7 @@ fn stale_evidence_cannot_be_refreshed_without_a_new_identity() {
 
     assert_ne!(stale.digest(), refreshed.digest());
     assert!(matches!(
-        stale.validate_current_inputs(
-            &MutationSource::code_under_test(new_source.clone()),
-            &oracle
-        ),
+        stale.validate_current_inputs(&MutationSource::code_under_test(new_source.clone()), &oracle),
         Err(MutationEvidenceError::Expired {
             changed: ExpiredMutationInput::Source,
         })

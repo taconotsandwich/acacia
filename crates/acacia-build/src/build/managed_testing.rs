@@ -15,18 +15,12 @@ pub fn compile_managed_project_tests(
     deadline: std::time::Instant,
 ) -> Result<PathBuf, CliError> {
     let check = || {
-        acacia_process_supervisor::check_cancellation(
-            "prepare managed project tests",
-            Some(deadline),
-            &|| canceled.load(std::sync::atomic::Ordering::Acquire),
-        )
+        acacia_process_supervisor::check_cancellation("prepare managed project tests", Some(deadline), &|| {
+            canceled.load(std::sync::atomic::Ordering::Acquire)
+        })
     };
     check()?;
-    let mut context = BuildContext::new(
-        project_dir,
-        BuildProfile::Dev,
-        TargetPlatform::detect_host(),
-    )?;
+    let mut context = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::detect_host())?;
     context.process_cancellation = Some(std::sync::Arc::clone(canceled));
     context.process_deadline = Some(deadline);
     context.test_host = Some(TestBuildHost::App);
@@ -46,12 +40,7 @@ pub(super) fn prepare_test_build_props(
 ) -> Result<PathBuf, CliError> {
     let sdk_dll = build_test_api_assembly(context, engine_dll, package_defines, "Testing")?;
     let editor_dll = if context.test_host == Some(TestBuildHost::App) {
-        Some(build_test_api_assembly(
-            context,
-            engine_dll,
-            package_defines,
-            "Editor",
-        )?)
+        Some(build_test_api_assembly(context, engine_dll, package_defines, "Editor")?)
     } else {
         None
     };
@@ -78,9 +67,7 @@ fn build_test_api_assembly(
 ) -> Result<PathBuf, CliError> {
     let workspace = workspace_root();
     let sdk_project = workspace.join(format!("dotnet/Acacia/{name}/Acacia.{name}.csproj"));
-    let sdk_output = context
-        .build_dir
-        .join(format!("{}-managed", name.to_ascii_lowercase()));
+    let sdk_output = context.build_dir.join(format!("{}-managed", name.to_ascii_lowercase()));
     std::fs::create_dir_all(&sdk_output)?;
     let dotnet = super::dotnet_sdk(context)?;
     let output = context.run_command(
@@ -100,10 +87,7 @@ fn build_test_api_assembly(
                 "AcaciaTestingEngineDll",
                 &engine_dll.to_string_lossy(),
             ))
-            .arg(msbuild_property_arg(
-                "AcaciaEnginePackageDefines",
-                package_defines,
-            )),
+            .arg(msbuild_property_arg("AcaciaEnginePackageDefines", package_defines)),
         &format!("build managed test API Acacia.{name}"),
     )?;
     if !output.status.success() {
@@ -122,10 +106,14 @@ fn build_test_api_assembly(
 fn test_build_props(base: &Path, sdk: &Path, editor: Option<&Path>, output_root: &Path) -> String {
     let base = xml_escape(&base.to_string_lossy());
     let sdk = xml_escape(&sdk.to_string_lossy());
-    let editor = editor.map(|path| format!(
-        "<Reference Include=\"Acacia.Editor\"><HintPath>{}</HintPath><Private>true</Private></Reference>",
-        xml_escape(&path.to_string_lossy())
-    )).unwrap_or_default();
+    let editor = editor
+        .map(|path| {
+            format!(
+                "<Reference Include=\"Acacia.Editor\"><HintPath>{}</HintPath><Private>true</Private></Reference>",
+                xml_escape(&path.to_string_lossy())
+            )
+        })
+        .unwrap_or_default();
     let output_root = xml_escape(&output_root.to_string_lossy());
     format!(
         r#"<Project>

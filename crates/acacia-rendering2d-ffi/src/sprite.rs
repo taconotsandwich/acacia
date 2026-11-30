@@ -146,10 +146,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
 /// directly).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture_atlas_image_id(
-    handle: u64,
-    out_asset_id_ptr: IdOut<'_>,
-) -> StatusCode {
+pub extern "C" fn acacia_texture_atlas_image_id(handle: u64, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
     if out_asset_id_ptr.is_null() {
         return report("out_asset_id_ptr", ArgError::Null { len: None });
     }
@@ -191,9 +188,7 @@ pub extern "C" fn acacia_render2d_atlas_id(handle: u64, out_asset_id_ptr: IdOut<
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_pixels_per_unit(handle: u64) -> f32 {
     match loaded_asset::<Sprite>(handle) {
-        Some(sprite) if sprite.pixels_per_unit.is_finite() && sprite.pixels_per_unit > 0.0 => {
-            sprite.pixels_per_unit
-        }
+        Some(sprite) if sprite.pixels_per_unit.is_finite() && sprite.pixels_per_unit > 0.0 => sprite.pixels_per_unit,
         Some(_) => {
             set_last_error("sprite pixels_per_unit must be finite and positive");
             -1.0

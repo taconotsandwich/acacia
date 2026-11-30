@@ -5,9 +5,7 @@ use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::is_deferred;
-use acacia_scripting_core::{
-    FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, FfiVec3, StatusCode, report,
-};
+use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, FfiVec3, StatusCode, report};
 
 use crate::commands::AnimationCommand;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
@@ -81,9 +79,7 @@ pub extern "C" fn acacia_animator3d_query_playback(
         } else {
             world
                 .get_component::<Animator3D>(entity)
-                .map_or(PlaybackStatus::TARGET_LOST, |animator| {
-                    animator.playback_status(handle)
-                })
+                .map_or(PlaybackStatus::TARGET_LOST, |animator| animator.playback_status(handle))
         }
     });
     let Some(state) = state else {
@@ -101,10 +97,7 @@ pub extern "C" fn acacia_animator3d_query_playback(
 /// still running keeps playing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator3d_release_playback(
-    entity: FfiEntity,
-    handle: FfiPlaybackHandle,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     let handle = PlaybackHandle::from_raw(handle.id);
     if is_deferred() {
         push_domain_command(AnimationCommand::ReleasePlayback {
@@ -120,10 +113,7 @@ pub extern "C" fn acacia_animator3d_release_playback(
 /// reclaim its results and withdraw its parameter overrides.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator3d_release_playback_owner(
-    entity: FfiEntity,
-    owner: u64,
-) -> StatusCode {
+pub extern "C" fn acacia_animator3d_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
     let owner = PlaybackOwner::from_raw(owner);
     if is_deferred() {
         push_domain_command(AnimationCommand::ReleasePlaybackOwner {

@@ -53,16 +53,14 @@ pub(super) fn resolve_vector_images(store: &mut UiDocumentStore, server: &AssetS
                         drawing,
                     })
                 }
-                (Some(key), _) => {
-                    server
-                        .load_key::<UiVectorImage>(key)
-                        .ok()
-                        .map(|handle| VectorImageSource {
-                            key: key.to_owned(),
-                            drawing: handle.get(),
-                            handle,
-                        })
-                }
+                (Some(key), _) => server
+                    .load_key::<UiVectorImage>(key)
+                    .ok()
+                    .map(|handle| VectorImageSource {
+                        key: key.to_owned(),
+                        drawing: handle.get(),
+                        handle,
+                    }),
             };
             if next.is_some() || current.is_some() {
                 changed.push((index, next));
@@ -107,16 +105,9 @@ pub(super) fn append_vector_image(
     let [box_x, _, _, box_y, offset_x, offset_y] =
         ui_object_image_layout(view.style(idx)).sample_transform(drawing.size, area);
     let size = [area[0] / box_x, area[1] / box_y];
-    let placement =
-        Transform::scale(size[0] / drawing.size[0], size[1] / drawing.size[1]).then_translate(
-            vector(layout.x - offset_x * size[0], layout.y - offset_y * size[1]),
-        );
-    let clip = [
-        layout.x,
-        layout.y,
-        layout.x + layout.width,
-        layout.y + layout.height,
-    ];
+    let placement = Transform::scale(size[0] / drawing.size[0], size[1] / drawing.size[1])
+        .then_translate(vector(layout.x - offset_x * size[0], layout.y - offset_y * size[1]));
+    let clip = [layout.x, layout.y, layout.x + layout.width, layout.y + layout.height];
     for (at, shape) in drawing.shapes.iter().enumerate() {
         let rule = if shape.even_odd {
             FillRule::EvenOdd

@@ -8,8 +8,8 @@ use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::hrtf::{self, Spatializer};
 use acacia_audio_spatial::{
     SpatialParams, spatial::hrtf::PanningSpatializer, spatial::listeners::AudioListener,
-    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
-    spatial::listeners::MAX_LISTENERS, spatial::renderers::PreparedSpatializers,
+    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::listeners::MAX_LISTENERS,
+    spatial::renderers::PreparedSpatializers,
 };
 
 use acacia_audio_mixer::state::options::PlayOptions;
@@ -27,8 +27,7 @@ fn kinds() -> &'static [Spatializer] {
 
 fn prepared(kind: Spatializer) -> Box<PreparedSpatializers> {
     let memory = acacia_audio_core::AudioMemory::default();
-    let mut prepared =
-        PreparedSpatializers::new(|| hrtf::build(kind, 48000, &memory), &memory).unwrap();
+    let mut prepared = PreparedSpatializers::new(|| hrtf::build(kind, 48000, &memory), &memory).unwrap();
     prepared.set_builtin(Some(kind), 48000);
     prepared
 }
@@ -60,9 +59,7 @@ fn command_capture_spatializers_preserve_each_listener_history_without_allocatin
         let recorded = record(&original);
         let json = serde_json::to_vec(&recorded).unwrap();
         let recorded: RecordedSpatializers = serde_json::from_slice(&json).unwrap();
-        let mut restored = recorded
-            .prepare(&acacia_audio_core::AudioMemory::default())
-            .unwrap();
+        let mut restored = recorded.prepare(&acacia_audio_core::AudioMemory::default()).unwrap();
         for frame in 0..313 {
             for listener in 0..MAX_LISTENERS {
                 let a = original.renderer_mut(listener);
@@ -187,9 +184,7 @@ fn command_capture_spatializers_reject_invalid_preparation_and_processing_state(
                 _ => unreachable!(),
             }
             assert!(
-                invalid
-                    .prepare(&acacia_audio_core::AudioMemory::default())
-                    .is_err(),
+                invalid.prepare(&acacia_audio_core::AudioMemory::default()).is_err(),
                 "{kind:?}, fault {fault}"
             );
         }

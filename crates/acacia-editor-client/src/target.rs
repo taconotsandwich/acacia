@@ -37,10 +37,7 @@ impl Target {
         }
         if let Some(expected) = &self.session {
             if value["session"].as_str() != Some(expected) {
-                return Err(
-                    "The selected editor session changed; select its new identity explicitly"
-                        .into(),
-                );
+                return Err("The selected editor session changed; select its new identity explicitly".into());
             }
         }
         if let Some(project) = &self.project {
@@ -60,18 +57,13 @@ fn canonical(path: &Path) -> Result<PathBuf, String> {
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
-pub async fn resolve_target(
-    socket: Option<PathBuf>,
-    target: Target,
-) -> Result<EditorClient, String> {
+pub async fn resolve_target(socket: Option<PathBuf>, target: Target) -> Result<EditorClient, String> {
     if let Some(socket) = socket {
         return Ok(EditorClient::targeted(socket, target));
     }
     let hint = match target.mode {
         HostMode::Live => "Open this project in the editor, or select its --socket explicitly",
-        HostMode::Headless => {
-            "Start one with acacia editor headless --project <path> run session.start"
-        }
+        HostMode::Headless => "Start one with acacia editor headless --project <path> run session.start",
     };
     let mut matches = registered_sessions(&target).await?;
     match matches.len() {

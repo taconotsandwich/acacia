@@ -17,10 +17,7 @@ fn wait_for_exit_returns_and_retains_exact_nonzero_status() {
     let status = registry.wait_for_exit(id, Duration::from_secs(5)).unwrap();
 
     assert_eq!(status.code(), Some(23));
-    assert_eq!(
-        registry.wait_for_exit(id, Duration::from_secs(1)).unwrap(),
-        status
-    );
+    assert_eq!(registry.wait_for_exit(id, Duration::from_secs(1)).unwrap(), status);
     let (termination, reap) = cleanup(&mut registry);
     assert!(termination.failures.is_empty(), "{termination:?}");
     assert!(reap.failures.is_empty(), "{reap:?}");
@@ -39,9 +36,7 @@ fn wait_for_exit_times_out_without_killing_before_teardown() {
     let id = registry.spawn("sleeping", &mut command).unwrap();
     let started = Instant::now();
 
-    let error = registry
-        .wait_for_exit(id, Duration::from_millis(25))
-        .unwrap_err();
+    let error = registry.wait_for_exit(id, Duration::from_millis(25)).unwrap_err();
 
     assert!(error.contains("did not exit within"));
     assert!(started.elapsed() < Duration::from_secs(2));
@@ -78,9 +73,7 @@ fn wait_for_exit_rejects_zero_timeout() {
 fn wait_for_exit_rejects_overflowing_deadline() {
     let mut registry = ScenarioProcessRegistry::default();
 
-    let error = registry
-        .wait_for_exit(ScenarioProcessId(0), Duration::MAX)
-        .unwrap_err();
+    let error = registry.wait_for_exit(ScenarioProcessId(0), Duration::MAX).unwrap_err();
 
     assert!(error.contains("timeout"));
     assert!(error.contains("too large"));
@@ -108,9 +101,7 @@ fn helper_command(role: &str) -> Command {
     command
 }
 
-fn cleanup(
-    registry: &mut ScenarioProcessRegistry,
-) -> (ResourceCleanupReport, ResourceCleanupReport) {
+fn cleanup(registry: &mut ScenarioProcessRegistry) -> (ResourceCleanupReport, ResourceCleanupReport) {
     let termination = registry.terminate_all();
     let reap = registry.reap_all();
     (termination, reap)

@@ -77,10 +77,7 @@ fn name(attributes: &[Attribute]) -> syn::Result<Option<String>> {
             }
             let value = meta.value()?.parse::<LitStr>()?;
             if value.value().is_empty() {
-                return Err(syn::Error::new_spanned(
-                    value,
-                    "the C# name cannot be empty",
-                ));
+                return Err(syn::Error::new_spanned(value, "the C# name cannot be empty"));
             }
             name = Some(value.value());
             Ok(())

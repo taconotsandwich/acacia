@@ -18,8 +18,7 @@ use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 #[test]
 fn graph_rejects_bus_detector_routes_without_a_mixer_history_input() {
-    let effect: DspEffectConfig =
-        toml::from_str("type = \"MultibandDynamics\"\nsidechain = 0").unwrap();
+    let effect: DspEffectConfig = toml::from_str("type = \"MultibandDynamics\"\nsidechain = 0").unwrap();
     let mut definition = SourceGraphDefinition::default();
     definition
         .node(
@@ -126,9 +125,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
         source[..width].fill(1.0);
         let impulse: Vec<_> = (0..2)
             .flat_map(|frame| {
-                (0..width).map(move |channel| {
-                    (channel + 1) as f32 * 0.01 * if frame == 0 { 1.0 } else { -0.5 }
-                })
+                (0..width).map(move |channel| (channel + 1) as f32 * 0.01 * if frame == 0 { 1.0 } else { -0.5 })
             })
             .collect();
         let mut ordered = impulse.clone();
@@ -187,10 +184,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
             .play(
                 &graph,
                 &PlayOptions {
-                    mix_matrix: Some(ChannelMixMatrix::for_layouts(
-                        &output_layout,
-                        &output_layout,
-                    )),
+                    mix_matrix: Some(ChannelMixMatrix::for_layouts(&output_layout, &output_layout)),
                     ..Default::default()
                 },
             )
@@ -342,9 +336,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
                 SourceGraphNodeKind::Input {
                     name: "parameter".into(),
                     signal: GraphSignal::Float,
-                    default: Some(GraphValue::Float(
-                        kind.params()[0].float_bounds().unwrap().2,
-                    )),
+                    default: Some(GraphValue::Float(kind.params()[0].float_bounds().unwrap().2)),
                 },
             )
             .connect(pin(1, "audio"), pin(2, "audio"))
@@ -381,30 +373,15 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
             mixer.render(&mut output, 64, 2, 48_000);
             mixer.advance_clock(64);
         });
-        assert_eq!(
-            (memory.allocations, memory.deallocations),
-            (0, 0),
-            "{kind:?}"
-        );
+        assert_eq!((memory.allocations, memory.deallocations), (0, 0), "{kind:?}");
         assert!(output.iter().all(|value| value.is_finite()), "{kind:?}");
         audio.key_off(voice).unwrap();
         let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             mixer.render(&mut output, 64, 2, 48_000);
         });
-        assert_eq!(
-            (memory.allocations, memory.deallocations),
-            (0, 0),
-            "{kind:?}"
-        );
-        assert!(
-            audio
-                .voice_monitor(voice)
-                .unwrap()
-                .read()
-                .state
-                .is_terminal()
-        );
+        assert_eq!((memory.allocations, memory.deallocations), (0, 0), "{kind:?}");
+        assert!(audio.voice_monitor(voice).unwrap().read().state.is_terminal());
     }
 }
 
@@ -461,12 +438,5 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
     audio.key_off(voice).unwrap();
     apply(&mut mixer, &rx);
     mixer.render(&mut output, 64, 2, 48_000);
-    assert!(
-        audio
-            .voice_monitor(voice)
-            .unwrap()
-            .read()
-            .state
-            .is_terminal()
-    );
+    assert!(audio.voice_monitor(voice).unwrap().read().state.is_terminal());
 }

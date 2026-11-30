@@ -2,8 +2,7 @@
 //! lacks, what other documents say of its parameters, and the game's own table.
 
 use acacia_audio::{
-    AudioInspection, AudioLiveEdit, AutomationTarget, ParameterDefinition, ParameterFlags,
-    ParameterKind,
+    AudioInspection, AudioLiveEdit, AutomationTarget, ParameterDefinition, ParameterFlags, ParameterKind,
 };
 
 use super::bus_bindings::{knows_bus, shape_text, target_problem};
@@ -33,10 +32,7 @@ fn kind_text(kind: &ParameterKind) -> String {
             format!("discrete from {min} to {max}, default {default}, as written")
         }
         ParameterKind::Labeled { labels, default } => {
-            format!(
-                "labeled {}, default {default}, as written",
-                labels.join(" ")
-            )
+            format!("labeled {}, default {default}, as written", labels.join(" "))
         }
     }
 }
@@ -94,10 +90,7 @@ pub fn binding_problems(text: &str) -> Vec<String> {
     }
     for (index, meter) in table.meters.iter().enumerate() {
         if !knows_bus(&config, &meter.bus) {
-            problems.push(format!(
-                "Meter {index}: The mixer declares no bus '{}'.",
-                meter.bus
-            ));
+            problems.push(format!("Meter {index}: The mixer declares no bus '{}'.", meter.bus));
         }
     }
     problems
@@ -105,18 +98,11 @@ pub fn binding_problems(text: &str) -> Vec<String> {
 
 /// A global `parameter` another document declares differently from `declared`,
 /// which the game would refuse. Each of `others` is its place and its definition.
-pub fn global_conflicts(
-    declared: &[ParameterDefinition],
-    others: &[(String, ParameterDefinition)],
-) -> Vec<String> {
+pub fn global_conflicts(declared: &[ParameterDefinition], others: &[(String, ParameterDefinition)]) -> Vec<String> {
     others
         .iter()
         .filter(|(_, other)| other.flags.contains(ParameterFlags::GLOBAL))
-        .filter(|(_, other)| {
-            declared
-                .iter()
-                .any(|own| own.name == other.name && own != other)
-        })
+        .filter(|(_, other)| declared.iter().any(|own| own.name == other.name && own != other))
         .map(|(place, other)| {
             format!(
                 "Parameter '{}' differs from the one {place} declares: conflicting global \
@@ -154,11 +140,7 @@ pub fn live_bindings_text(mix: &AudioInspection) -> String {
             (None, Some(value)) => format!("writes {value}"),
             (None, None) => "writes nothing yet".to_string(),
         };
-        format!(
-            "{} drives the {}: {reads}",
-            row.parameter,
-            target_text(&row.target)
-        )
+        format!("{} drives the {}: {reads}", row.parameter, target_text(&row.target))
     }));
     lines.extend(sync.bus_meters.iter().map(|row| {
         let reads = match (&row.error, row.level_db) {

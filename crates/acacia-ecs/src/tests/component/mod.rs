@@ -26,21 +26,10 @@ fn derive_component_generates_name() {
 fn insert_and_get_via_trait() {
     let mut world = World::new();
     let e = world.spawn();
-    world.insert(
-        e,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
+    world.insert(e, Position { x: 1.0, y: 2.0, z: 3.0 });
     assert_eq!(
         world.get::<Position>(e).as_deref(),
-        Some(&Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0
-        })
+        Some(&Position { x: 1.0, y: 2.0, z: 3.0 })
     );
 }
 
@@ -48,22 +37,8 @@ fn insert_and_get_via_trait() {
 fn insert_multiple_components() {
     let mut world = World::new();
     let e = world.spawn();
-    world.insert(
-        e,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.insert(
-        e,
-        Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e, Position { x: 1.0, y: 0.0, z: 0.0 });
+    world.insert(e, Velocity { x: 0.0, y: 1.0, z: 0.0 });
     world.insert(e, Health { hp: 100 });
 
     assert!(world.get::<Position>(e).is_some());

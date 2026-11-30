@@ -40,10 +40,7 @@ impl ManagedHostKind {
 /// player build in the editor is missing the reload surface editor play
 /// resolves. Both failed later as raw `TypeLoad` errors from inside the managed
 /// bootstrap; here they are one named error naming the rebuild that fixes them.
-pub(crate) fn validate_managed_abi(
-    actual: i32,
-    host: ManagedHostKind,
-) -> Result<(), ScriptingError> {
+pub(crate) fn validate_managed_abi(actual: i32, host: ManagedHostKind) -> Result<(), ScriptingError> {
     let version = actual & MANAGED_ABI_VERSION_MASK;
     if version != MANAGED_ABI_V1 {
         return Err(ScriptingError::ManagedLoadFailed(format!(

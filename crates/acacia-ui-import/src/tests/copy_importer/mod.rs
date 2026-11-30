@@ -15,10 +15,7 @@ fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
 }
 
 fn temp() -> std::path::PathBuf {
-    let p = std::env::temp_dir().join(format!(
-        "copy-importer-test-{}",
-        uuid::Uuid::new_v4().simple()
-    ));
+    let p = std::env::temp_dir().join(format!("copy-importer-test-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&p).expect("mkdir tempdir");
     p
 }
@@ -50,13 +47,7 @@ fn copied_fonts_are_validated_typed_and_keep_their_source_id() {
 #[test]
 fn stylesheet_sources_are_discovered_and_load_as_runtime_stylesheets() {
     let importer = importer();
-    assert!(
-        importer
-            .metadata()
-            .extensions
-            .iter()
-            .any(|ext| ext == "css")
-    );
+    assert!(importer.metadata().extensions.iter().any(|ext| ext == "css"));
     let source_dir = tempfile::tempdir().unwrap();
     let output_dir = tempfile::tempdir().unwrap();
     let source = source_dir.path().join("theme.css");
@@ -74,8 +65,7 @@ fn stylesheet_sources_are_discovered_and_load_as_runtime_stylesheets() {
     assert_eq!(bytes, css);
     let mut server = acacia_loader::AssetServer::new();
     server.register_loader(acacia_ui_core::CssLoader);
-    let loaded =
-        server.load_from_bytes::<acacia_ui_core::CascadingStyleSheets>(output.asset_id, &bytes);
+    let loaded = server.load_from_bytes::<acacia_ui_core::CascadingStyleSheets>(output.asset_id, &bytes);
     assert_eq!(loaded.state(), acacia_loader::HandleState::Loaded);
     assert_eq!(loaded.get().unwrap().stylesheet.rules.len(), 1);
 }
@@ -97,10 +87,7 @@ fn linked_stylesheets_are_imported_with_the_runtime_loader_type() {
     );
     let ctx = make_ctx(&cache_dir, &source);
     let result = importer.execute(&ctx, &mut ()).unwrap();
-    assert_eq!(
-        result.outputs[0].type_name,
-        "acacia.uicore.cascadingstylesheets"
-    );
+    assert_eq!(result.outputs[0].type_name, "acacia.uicore.cascadingstylesheets");
     assert_eq!(result.outputs[0].asset_id, ctx.asset_id());
     assert_eq!(fs::read(ctx.output_path(ctx.asset_id())).unwrap(), css);
     fs::write(&source, [0xff, 0xfe]).unwrap();

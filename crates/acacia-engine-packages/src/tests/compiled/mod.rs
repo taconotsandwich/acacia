@@ -14,9 +14,7 @@ fn a_requested_package_the_build_lacks_is_named_with_its_features() {
 
 #[test]
 fn a_package_with_no_features_in_the_context_needs_nothing_compiled() {
-    assert!(
-        cargo_features_for_package(CargoFeatureContext::Import, "acacia-platform-linux").is_empty()
-    );
+    assert!(cargo_features_for_package(CargoFeatureContext::Import, "acacia-platform-linux").is_empty());
     assert_eq!(
         first_uncompiled_package(CargoFeatureContext::Import, "", ["acacia-platform-linux"]),
         None

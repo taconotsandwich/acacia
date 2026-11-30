@@ -5,9 +5,7 @@ fn provider_read_success() {
     let mut provider = InMemorySourceProvider::new();
     provider.insert("shaders/main.wgsl", "fn main() {}");
 
-    let result = provider
-        .read("shaders/main.wgsl")
-        .expect("should find source");
+    let result = provider.read("shaders/main.wgsl").expect("should find source");
     assert_eq!(result, "fn main() {}");
 }
 
@@ -44,8 +42,6 @@ return vec4<f32>(pos, 0.0, 1.0);
     let mut provider = InMemorySourceProvider::new();
     provider.insert("shaders/fullscreen.wgsl", source);
 
-    let result = provider
-        .read("shaders/fullscreen.wgsl")
-        .expect("should find source");
+    let result = provider.read("shaders/fullscreen.wgsl").expect("should find source");
     assert_eq!(result, source);
 }

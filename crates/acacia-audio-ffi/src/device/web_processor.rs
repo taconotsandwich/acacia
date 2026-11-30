@@ -119,12 +119,7 @@ unsafe extern "C" fn create_instance(
     ) else {
         return 0;
     };
-    let managed = create(
-        context.managed,
-        format.max_frames,
-        format.channels,
-        format.sample_rate,
-    );
+    let managed = create(context.managed, format.max_frames, format.channels, format.sample_rate);
     if managed == 0 {
         return 0;
     }
@@ -176,20 +171,12 @@ unsafe extern "C" fn tail_frames(instance: *mut u8, output: *mut u64) -> u8 {
     frames(unsafe { token(instance) }, true, output as usize)
 }
 
-unsafe extern "C" fn set_parameter(
-    instance: *mut u8,
-    index: u32,
-    value: *const sdk::FfiAudioProcessorValue,
-) -> u8 {
+unsafe extern "C" fn set_parameter(instance: *mut u8, index: u32, value: *const sdk::FfiAudioProcessorValue) -> u8 {
     // SAFETY: the native wrapper passes create_instance's live box.
     parameter(unsafe { token(instance) }, index, value as usize)
 }
 
-pub(crate) unsafe extern "C" fn set_direction(
-    instance: *mut u8,
-    azimuth: f32,
-    elevation: f32,
-) -> u8 {
+pub(crate) unsafe extern "C" fn set_direction(instance: *mut u8, azimuth: f32, elevation: f32) -> u8 {
     // SAFETY: the native wrapper passes create_instance's live box.
     direction(unsafe { token(instance) }, azimuth, elevation)
 }

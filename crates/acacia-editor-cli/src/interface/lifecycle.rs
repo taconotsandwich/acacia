@@ -21,10 +21,7 @@ pub(super) fn ephemeral_socket() -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    std::env::temp_dir().join(format!(
-        "acacia-{}-{nanos:x}-{sequence}.sock",
-        std::process::id()
-    ))
+    std::env::temp_dir().join(format!("acacia-{}-{nanos:x}-{sequence}.sock", std::process::id()))
 }
 
 pub(super) async fn start_session(
@@ -33,14 +30,7 @@ pub(super) async fn start_session(
     idle_timeout: Option<Duration>,
 ) -> Result<(), String> {
     let project = project.canonicalize().map_err(|error| error.to_string())?;
-    super::output(
-        spawn_session(
-            &project,
-            socket.unwrap_or_else(ephemeral_socket),
-            idle_timeout,
-        )
-        .await?,
-    )
+    super::output(spawn_session(&project, socket.unwrap_or_else(ephemeral_socket), idle_timeout).await?)
 }
 
 /// The socket of the session detached work belongs to: the one already serving
@@ -52,8 +42,7 @@ pub(super) async fn session_for_detached_run(
     let project = project.canonicalize().map_err(|error| error.to_string())?;
     let directory = project.join(SESSIONS);
     std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    let starting = std::fs::File::create(directory.join("starting.lock"))
-        .map_err(|error| error.to_string())?;
+    let starting = std::fs::File::create(directory.join("starting.lock")).map_err(|error| error.to_string())?;
     // Until the new session is registered, so that detached runs started together
     // share one session instead of each editing a world of its own. Nothing else
     // on this thread has anything to do while waiting.
@@ -101,8 +90,7 @@ async fn spawn_session(
     std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
     let log = directory.join(format!("host-{}.log", std::process::id()));
     let stderr = std::fs::File::create(&log).map_err(|error| error.to_string())?;
-    let mut command =
-        std::process::Command::new(std::env::current_exe().map_err(|error| error.to_string())?);
+    let mut command = std::process::Command::new(std::env::current_exe().map_err(|error| error.to_string())?);
     command
         .args(["internal", "editor-host", "--project"])
         .arg(project)
@@ -114,9 +102,7 @@ async fn spawn_session(
         // A group of its own, so Ctrl-C at this command's terminal stops only this.
         .process_group(0);
     if let Some(idle_timeout) = idle_timeout {
-        command
-            .arg("--idle-timeout")
-            .arg(idle_timeout.as_secs().to_string());
+        command.arg("--idle-timeout").arg(idle_timeout.as_secs().to_string());
     }
     let mut child = command.spawn().map_err(|error| error.to_string())?;
     let mut client = EditorClient::targeted(
@@ -135,16 +121,12 @@ async fn spawn_session(
                 log.display()
             ));
         }
-        if let Ok(Ok(response)) = tokio::time::timeout(
-            Duration::from_millis(500),
-            client.invoke("agentic.session", json!({})),
-        )
-        .await
+        if let Ok(Ok(response)) =
+            tokio::time::timeout(Duration::from_millis(500), client.invoke("agentic.session", json!({}))).await
             && response.is_success()
         {
             let mut response = response;
-            let mut value =
-                serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+            let mut value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
             if value["pid"] != child.id() {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -152,10 +134,7 @@ async fn spawn_session(
             }
             // The host answers before it registers, and a session nothing
             // can find is not yet started.
-            let record = directory.join(format!(
-                "{}.json",
-                value["session"].as_str().unwrap_or_default()
-            ));
+            let record = directory.join(format!("{}.json", value["session"].as_str().unwrap_or_default()));
             if record.exists() {
                 value["socket"] = json!(socket);
                 response.value = Some(acacia_editor_protocol::EditorHostValue::from_json(value));

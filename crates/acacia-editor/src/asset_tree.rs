@@ -137,9 +137,7 @@ pub fn folder_tree(assets: &[AssetEntry]) -> Vec<FolderNode> {
         if !is_user_visible_top_level(&asset.path) {
             continue;
         }
-        *asset_counts
-            .entry(asset_parent_folder(&asset.path))
-            .or_default() += 1;
+        *asset_counts.entry(asset_parent_folder(&asset.path)).or_default() += 1;
     }
 
     // Immediate parent -> sorted children, and the set of folders that have any
@@ -159,13 +157,7 @@ pub fn folder_tree(assets: &[AssetEntry]) -> Vec<FolderNode> {
     }
 
     let mut out = Vec::with_capacity(folders.len());
-    push_folder(
-        "",
-        &mut out,
-        &children,
-        &asset_counts,
-        &parents_with_children,
-    );
+    push_folder("", &mut out, &children, &asset_counts, &parents_with_children);
     out
 }
 
@@ -200,11 +192,7 @@ fn push_folder(
 /// whose immediate parent is `folder`; recursive also includes assets in any
 /// subfolder (and, for the root, every top-level asset). Subasset entries are
 /// excluded.
-pub fn assets_in_folder<'a>(
-    assets: &'a [AssetEntry],
-    folder: &str,
-    recursive: bool,
-) -> Vec<&'a AssetEntry> {
+pub fn assets_in_folder<'a>(assets: &'a [AssetEntry], folder: &str, recursive: bool) -> Vec<&'a AssetEntry> {
     let folder = normalize_folder_arg(folder);
     assets
         .iter()

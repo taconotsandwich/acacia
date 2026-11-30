@@ -37,10 +37,7 @@ fn component_fields_render_labeled_schema_rows_and_hide_internal_fields() {
 
     // Component rows are inserted before the Scripts group (none here, so at the end,
     // after the base Node/Transform rows).
-    let first_component = fields
-        .iter()
-        .position(|field| field.group == "Audio Listener")
-        .unwrap();
+    let first_component = fields.iter().position(|field| field.group == "Audio Listener").unwrap();
     assert!(first_component >= 6);
 }
 
@@ -160,10 +157,7 @@ fn component_rows_carry_type_appropriate_editor_metadata() {
     assert_eq!(target_camera.editor_kind, "node");
     assert!(target_camera.editable);
     assert_eq!(target_camera.field_key, "target_camera");
-    assert_eq!(
-        target_camera.asset_type.as_deref(),
-        Some("acacia.render3d.Camera3D")
-    );
+    assert_eq!(target_camera.asset_type.as_deref(), Some("acacia.render3d.Camera3D"));
     assert_eq!(target_camera.value, "33333333-3333-3333-3333-333333333333");
 
     // A Transform row stays text-kind with transform routing (empty component).

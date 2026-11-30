@@ -11,14 +11,8 @@ fn types_without_a_c_sharp_layout_are_rejected() {
         ("enum Signed { Low = -1 }", "integer literals"),
         ("enum Computed { High = 1 << 2 }", "integer literals"),
         ("enum Wide { Max = 4294967295, Past }", "integer literals"),
-        (
-            "struct Named { #[net_wire(rename = \"X\")] x: u32 }",
-            "expected `name",
-        ),
-        (
-            "#[net_wire(flags)] struct Bits { value: u32 }",
-            "only a fieldless enum",
-        ),
+        ("struct Named { #[net_wire(rename = \"X\")] x: u32 }", "expected `name"),
+        ("#[net_wire(flags)] struct Bits { value: u32 }", "only a fieldless enum"),
         ("#[net_wire(flag)] enum Bits { On = 1 }", "expected `flags`"),
     ] {
         let input = syn::parse_str::<DeriveInput>(source).unwrap();
@@ -61,20 +55,12 @@ fn signatures_use_the_c_sharp_names_and_values() {
         enum Mode { Fast = 4, Slow = 1, #[net_wire(name = "Idle")] Resting, Off = 9 }
     };
     let expanded = expand(mode).unwrap().to_string();
-    assert!(
-        expanded.contains("\"enum<Slow=1,Idle=2,Fast=4,Off=9>\""),
-        "{expanded}"
-    );
+    assert!(expanded.contains("\"enum<Slow=1,Idle=2,Fast=4,Off=9>\""), "{expanded}");
 }
 
 #[test]
 fn field_names_become_pascal_case() {
-    for (rust, c_sharp) in [
-        ("hp", "Hp"),
-        ("max_hp", "MaxHp"),
-        ("r#type", "Type"),
-        ("a_b_c", "ABC"),
-    ] {
+    for (rust, c_sharp) in [("hp", "Hp"), ("max_hp", "MaxHp"), ("r#type", "Type"), ("a_b_c", "ABC")] {
         let ident = syn::parse_str::<Ident>(rust).unwrap();
         assert_eq!(pascal_case(&ident), c_sharp);
     }

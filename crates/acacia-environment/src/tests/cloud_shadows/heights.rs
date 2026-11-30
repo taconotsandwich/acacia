@@ -18,12 +18,12 @@ fn qualify(gpu: &GpuDevice) {
     let query_point = Vec3::new(1000.0, 1500.0, 0.0);
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(profile.set_loaded(ZoneProfile::new().with(
-        crate::atmosphere_zone::AtmosphereOverride {
+    assert!(
+        profile.set_loaded(ZoneProfile::new().with(crate::atmosphere_zone::AtmosphereOverride {
             sea_level: ZoneValue::set(500.0),
             ..Default::default()
-        }
-    )));
+        }))
+    );
     let zone = app.world.spawn();
     app.world.insert(
         zone,
@@ -60,10 +60,8 @@ fn qualify(gpu: &GpuDevice) {
         environment_effects: EnvironmentEffects::CLOUDS,
         capture: false,
     };
-    app.world.insert_resource(FrameRenderViews(vec![
-        receiver(camera, 1),
-        receiver(other_camera, 2),
-    ]));
+    app.world
+        .insert_resource(FrameRenderViews(vec![receiver(camera, 1), receiver(other_camera, 2)]));
     let sun = app.world.spawn();
     app.world.insert_resource(CloudShadowSun {
         entity: sun,
@@ -94,23 +92,12 @@ fn qualify(gpu: &GpuDevice) {
     let volume = state.volume.as_ref().unwrap();
     assert_eq!(volume.side, 128);
     for field in &state.fields {
-        let values = super::filter::sample(
-            gpu,
-            &volume.view,
-            &field.metadata,
-            &[[1000.0, 1400.0, 500.0, 0.0]],
-        );
+        let values = super::filter::sample(gpu, &volume.view, &field.metadata, &[[1000.0, 1400.0, 500.0, 0.0]]);
         if field.key.density[0] == 1500.0 {
-            assert_eq!(
-                values[0][0], 1.0,
-                "the shifted layer is wholly above a downward ray"
-            );
+            assert_eq!(values[0][0], 1.0, "the shifted layer is wholly above a downward ray");
         } else {
             assert_eq!(field.key.density[0], 1000.0);
-            assert!(
-                values[0][0] < 0.9,
-                "the other output remains inside its own layer"
-            );
+            assert!(values[0][0] < 0.9, "the other output remains inside its own layer");
         }
     }
     let retained = state.fields[0].key.clone();
@@ -118,9 +105,7 @@ fn qualify(gpu: &GpuDevice) {
 
     // Scene captures keep their actual query; capture=true never selects
     // EnvironmentOrigin or changes the density height to the origin's field.
-    app.world
-        .resource_mut::<CurrentRenderCameraOutput>()
-        .capture = true;
+    app.world.resource_mut::<CurrentRenderCameraOutput>().capture = true;
     app.world.insert_resource(CurrentRenderZones {
         point: ZonePoint::Point3D(query_point),
         layers: 1,
@@ -156,8 +141,7 @@ fn distinct_resolved_heights_share_one_producer_and_keep_capture_queries_and_noi
 }
 
 #[test]
-fn portable_distinct_resolved_heights_share_one_producer_and_keep_capture_queries_and_noise_identity()
- {
+fn portable_distinct_resolved_heights_share_one_producer_and_keep_capture_queries_and_noise_identity() {
     let Some(gpu) = crate::gpu_tests::portable_gpu() else {
         return;
     };

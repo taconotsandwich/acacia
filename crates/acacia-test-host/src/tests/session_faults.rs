@@ -2,8 +2,8 @@ use super::*;
 use acacia_ecs::{Entity, World};
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{
-    NativeScriptRegistry, OnDestroy, ScriptCtx, Update, attach_pending_native_scripts,
-    register_script_components, run_native_despawn_teardown, run_native_update, script,
+    NativeScriptRegistry, OnDestroy, ScriptCtx, Update, attach_pending_native_scripts, register_script_components,
+    run_native_despawn_teardown, run_native_update, script,
 };
 use acacia_test::{SourceLocation, TestOptions};
 
@@ -51,10 +51,7 @@ impl Host for GameplayHost {
             "fixture has no UI",
         ))
     }
-    fn queue_input(
-        &mut self,
-        _: &acacia_test::TestCommand,
-    ) -> Result<(), acacia_test::TestFailure> {
+    fn queue_input(&mut self, _: &acacia_test::TestCommand) -> Result<(), acacia_test::TestFailure> {
         Err(acacia_test::TestFailure::new(
             acacia_test::FailureKind::Capability,
             "fixture has no input",
@@ -78,10 +75,7 @@ impl Host for GameplayHost {
         Ok(())
     }
     fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String> {
-        Ok(
-            serde_json::json!({"status": if request["op"] == "start" {"running"} else {"passed"}})
-                .to_string(),
-        )
+        Ok(serde_json::json!({"status": if request["op"] == "start" {"running"} else {"passed"}}).to_string())
     }
 }
 
@@ -101,10 +95,7 @@ fn gameplay_faults_fail_managed_cases_even_when_the_case_body_passes() {
     );
     world.add_component(entity, fields);
     native::install_gameplay_fault_observer(&mut world).unwrap();
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
     let mut host = GameplayHost {
         world,
         registry,
@@ -113,13 +104,7 @@ fn gameplay_faults_fail_managed_cases_even_when_the_case_body_passes() {
         active: true,
     };
     let directory = tempfile::tempdir().unwrap();
-    let evidence = Evidence::new(
-        directory.path().join("run"),
-        directory.path(),
-        "case",
-        false,
-    )
-    .unwrap();
+    let evidence = Evidence::new(directory.path().join("run"), directory.path(), "case", false).unwrap();
     let descriptor = TestDescriptor {
         id: "Managed.Passes".into(),
         name: "Passes".into(),
@@ -143,11 +128,8 @@ fn gameplay_faults_fail_managed_cases_even_when_the_case_body_passes() {
     assert_eq!(result.failures.len(), 2);
     for callback in ["Update", "OnDestroy"] {
         assert!(
-            result
-                .failures
-                .iter()
-                .any(|failure| failure.kind == FailureKind::Script
-                    && failure.actual.as_ref().unwrap()["callback"] == callback)
+            result.failures.iter().any(|failure| failure.kind == FailureKind::Script
+                && failure.actual.as_ref().unwrap()["callback"] == callback)
         );
     }
     assert!(!host.active);

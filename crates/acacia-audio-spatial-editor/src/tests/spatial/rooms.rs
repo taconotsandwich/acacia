@@ -103,10 +103,7 @@ fn a_turned_box_draws_and_drags_along_its_own_axes() {
     assert!(near(handle(&gizmo, "BoundsCenter").at, center));
     assert!(near(extent(&gizmo, 0).at, center - Vec3::Z * 2.0));
     let along = Ray::new([20.0, 0.0, -5.0], [-1.0, 0.0, 0.0]).unwrap();
-    assert!(near(
-        value(extent(&gizmo, 0), along),
-        Vec3::new(8.0, 3.0, 4.0)
-    ));
+    assert!(near(value(extent(&gizmo, 0), along), Vec3::new(8.0, 3.0, 4.0)));
 }
 
 #[test]

@@ -7,10 +7,7 @@ use glam::{Quat, Vec3};
 
 use super::RoomGraph;
 use crate::spatial::paths::{VoicePath, VoicePaths, VoiceTap};
-use crate::{
-    AudioDiffractionSettings, ListenerSelection, ListenerSet, MultiPositionEmitter,
-    MultiPositionMode,
-};
+use crate::{AudioDiffractionSettings, ListenerSelection, ListenerSet, MultiPositionEmitter, MultiPositionMode};
 use acacia_audio_core::AudioError;
 
 /// Keeps these taps' names apart from the ones reflections use.
@@ -25,11 +22,7 @@ pub struct VoiceEmitter {
 
 impl VoiceEmitter {
     /// `emitter` moved by its entity's transform. Scale does not apply.
-    pub fn placed(
-        emitter: &MultiPositionEmitter,
-        translation: Vec3,
-        rotation: Quat,
-    ) -> Result<Self, AudioError> {
+    pub fn placed(emitter: &MultiPositionEmitter, translation: Vec3, rotation: Quat) -> Result<Self, AudioError> {
         emitter.validate()?;
         let positions: Box<[Vec3]> = emitter
             .positions

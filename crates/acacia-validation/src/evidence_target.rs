@@ -2,9 +2,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::evidence_error::{
-    EvidenceIssue, EvidenceValidationError, ObservationKind, finish_validation,
-};
+use crate::evidence_error::{EvidenceIssue, EvidenceValidationError, ObservationKind, finish_validation};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

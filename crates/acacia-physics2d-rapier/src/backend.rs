@@ -25,14 +25,10 @@ use acacia_physics2d::components::{
 use acacia_physics2d::events::{
     CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, TriggerEvent2D, TriggerEventKind2D,
 };
-use acacia_physics2d::queries::{
-    OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D,
-};
+use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
 use acacia_physics2d::resources::force_buffer::ForceEntry2D;
 
-use crate::conversions::{
-    pos_angle_from_pose, pose_from_pos_angle, vec2_from_rapier, vec2_to_rapier,
-};
+use crate::conversions::{pos_angle_from_pose, pose_from_pos_angle, vec2_from_rapier, vec2_to_rapier};
 
 #[inline]
 fn entity_to_u64(e: Entity) -> u64 {
@@ -190,11 +186,9 @@ impl RapierBackend2D {
         props: Option<&ColliderProps2D>,
     ) {
         if let Some(rapier_col) = build_rapier_collider(shape, props) {
-            let ch = self.collider_set.insert_with_parent(
-                rapier_col,
-                body_handle,
-                &mut self.rigid_body_set,
-            );
+            let ch = self
+                .collider_set
+                .insert_with_parent(rapier_col, body_handle, &mut self.rigid_body_set);
             self.entity_to_collider.insert(entity, ch);
             self.collider_to_entity.insert(ch, entity);
         }
@@ -388,9 +382,7 @@ impl RapierBackend2D {
         self.event_trigger_pairs_scratch.clear();
     }
 
-    fn query_membership_predicate(
-        query: PhysicsQuery2D,
-    ) -> impl Fn(ColliderHandle, &Collider) -> bool {
+    fn query_membership_predicate(query: PhysicsQuery2D) -> impl Fn(ColliderHandle, &Collider) -> bool {
         let mask = query.layers.unwrap_or(u32::MAX);
         move |_, collider| collider.collision_groups().memberships.bits() & mask != 0
     }

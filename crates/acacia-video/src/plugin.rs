@@ -31,11 +31,7 @@ impl Plugin for VideoPlugin {
             app.add_resource(VideoState::new());
         }
 
-        if app
-            .world
-            .get_resource::<VideoShutdownRegistered>()
-            .is_none()
-        {
+        if app.world.get_resource::<VideoShutdownRegistered>().is_none() {
             app.add_resource(VideoShutdownRegistered);
             app.add_shutdown_hook("video-playback", shutdown_video_playback);
             app.add_system(acacia_ecs::Phase::LateUpdate, crate::worker::reap);
@@ -45,11 +41,7 @@ impl Plugin for VideoPlugin {
         // it -- registering a provider applies its own default, and a default
         // that reached no state would leave the two disagreeing on the first
         // read rather than on the first authored file.
-        if app
-            .world
-            .get_resource::<VideoFilesystemSettings>()
-            .is_none()
-        {
+        if app.world.get_resource::<VideoFilesystemSettings>().is_none() {
             app.register_settings::<VideoFilesystemSettings>();
         }
 
@@ -69,11 +61,7 @@ impl Plugin for VideoPlugin {
         // has not registered. Installing the plugin is what registers it.
         #[cfg(feature = "ui")]
         {
-            if app
-                .world
-                .get_resource::<acacia_ui_mount::UiPackageRegistry>()
-                .is_none()
-            {
+            if app.world.get_resource::<acacia_ui_mount::UiPackageRegistry>().is_none() {
                 app.add_resource(acacia_ui_mount::UiPackageRegistry::new());
             }
             app.world
@@ -134,9 +122,7 @@ fn shutdown_video_playback(world: &mut acacia_ecs::World) -> Result<(), String> 
         for session in video.sessions.values_mut() {
             stop_failed |= !crate::audio_route::stop_audio(session, audio.as_deref());
         }
-        let runtime_retired = audio
-            .as_deref()
-            .is_some_and(acacia_audio::AudioState::request_stop_all);
+        let runtime_retired = audio.as_deref().is_some_and(acacia_audio::AudioState::request_stop_all);
         drop(audio);
         if stop_failed && !runtime_retired {
             world.insert_resource(video);

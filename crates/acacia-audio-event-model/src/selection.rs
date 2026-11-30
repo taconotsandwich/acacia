@@ -72,12 +72,7 @@ pub struct SelectionState {
 }
 
 impl SelectionState {
-    fn prepare(
-        &mut self,
-        mode: SelectionMode,
-        count: usize,
-        memory: &AudioMemory,
-    ) -> Result<(), AudioError> {
+    fn prepare(&mut self, mode: SelectionMode, count: usize, memory: &AudioMemory) -> Result<(), AudioError> {
         assert!(count != 0, "validated instrument has at least one clip");
         let shuffle = if matches!(mode, SelectionMode::Shuffle) && self.shuffle.len() != count {
             Some(DspBuffer::filled(count, 0, memory)?)

@@ -3,9 +3,8 @@ use std::collections::{BTreeMap, HashSet};
 use acacia_api_desc::DescriptorKey;
 
 use crate::{
-    EdgeId, GraphDocument, GraphEdge, GraphElementId, GraphFragment, GraphGroup, GraphNode,
-    GraphNote, GraphPort, GraphValue, GraphVariable, GroupId, NodeId, NoteId, PortCapacity, PortId,
-    TransactionId, VariableId,
+    EdgeId, GraphDocument, GraphEdge, GraphElementId, GraphFragment, GraphGroup, GraphNode, GraphNote, GraphPort,
+    GraphValue, GraphVariable, GroupId, NodeId, NoteId, PortCapacity, PortId, TransactionId, VariableId,
 };
 
 mod hierarchy;
@@ -176,34 +175,20 @@ pub(crate) fn apply_command(
                     node.position = *position;
                 }
             }
-            Ok(affected(
-                positions.keys().copied().map(GraphElementId::Node),
-            ))
+            Ok(affected(positions.keys().copied().map(GraphElementId::Node)))
         }
         GraphCommand::ResizeNode { node, size } => {
             require_node_mut(graph, *node)?.authored_size = *size;
             Ok(affected([GraphElementId::Node(*node)]))
         }
-        GraphCommand::SetNodeProperty {
-            node,
-            property,
-            value,
-        } => {
-            set_property(
-                &mut require_node_mut(graph, *node)?.properties,
-                property,
-                value,
-            );
+        GraphCommand::SetNodeProperty { node, property, value } => {
+            set_property(&mut require_node_mut(graph, *node)?.properties, property, value);
             Ok(affected([GraphElementId::Node(*node)]))
         }
-        GraphCommand::SetNodeParent {
-            node,
-            parent,
-            order,
-        } => hierarchy::set_node_parent(graph, *node, *parent, *order),
-        GraphCommand::ReorderChildren { parent, children } => {
-            hierarchy::reorder_children(graph, *parent, children)
+        GraphCommand::SetNodeParent { node, parent, order } => {
+            hierarchy::set_node_parent(graph, *node, *parent, *order)
         }
+        GraphCommand::ReorderChildren { parent, children } => hierarchy::reorder_children(graph, *parent, children),
         GraphCommand::CreatePort { node, port } => {
             require_node_mut(graph, *node)?.ports.push(port.clone());
             Ok(GraphCommandOutcome {
@@ -249,24 +234,16 @@ pub(crate) fn apply_command(
             let before = graph.edges.len();
             graph.edges.retain(|candidate| candidate.id != *edge);
             if graph.edges.len() == before {
-                return Err(GraphCommandError::MissingElement(GraphElementId::Edge(
-                    *edge,
-                )));
+                return Err(GraphCommandError::MissingElement(GraphElementId::Edge(*edge)));
             }
             Ok(affected([GraphElementId::Edge(*edge)]))
         }
-        GraphCommand::SetEdgeProperty {
-            edge,
-            property,
-            value,
-        } => {
+        GraphCommand::SetEdgeProperty { edge, property, value } => {
             let edge = graph
                 .edges
                 .iter_mut()
                 .find(|candidate| candidate.id == *edge)
-                .ok_or(GraphCommandError::MissingElement(GraphElementId::Edge(
-                    *edge,
-                )))?;
+                .ok_or(GraphCommandError::MissingElement(GraphElementId::Edge(*edge)))?;
             set_property(&mut edge.properties, property, value);
             Ok(affected([GraphElementId::Edge(edge.id)]))
         }
@@ -287,9 +264,7 @@ pub(crate) fn apply_command(
         }
         GraphCommand::DeleteVariable { variable } => {
             if !graph.variables.iter().any(|item| item.id == *variable) {
-                return Err(GraphCommandError::MissingElement(GraphElementId::Variable(
-                    *variable,
-                )));
+                return Err(GraphCommandError::MissingElement(GraphElementId::Variable(*variable)));
             }
             graph.variables.retain(|item| item.id != *variable);
             Ok(affected([GraphElementId::Variable(*variable)]))
@@ -442,18 +417,12 @@ fn delete_elements(
     Ok(affected(all))
 }
 
-fn replace_connection(
-    graph: &mut GraphDocument,
-    edge: &GraphEdge,
-) -> Result<GraphCommandOutcome, GraphCommandError> {
+fn replace_connection(graph: &mut GraphDocument, edge: &GraphEdge) -> Result<GraphCommandOutcome, GraphCommandError> {
     let mut replace_ports = HashSet::new();
     for port in [edge.from.port, edge.to.port].into_iter().flatten() {
-        let (_, descriptor) =
-            graph
-                .port(port)
-                .ok_or(GraphCommandError::MissingElement(GraphElementId::Port(
-                    port,
-                )))?;
+        let (_, descriptor) = graph
+            .port(port)
+            .ok_or(GraphCommandError::MissingElement(GraphElementId::Port(port)))?;
         if descriptor.capacity == PortCapacity::Single {
             replace_ports.insert(port);
         }
@@ -463,20 +432,12 @@ fn replace_connection(
         .iter()
         .filter(|candidate| {
             candidate.id == edge.id
-                || candidate
-                    .from
-                    .port
-                    .is_some_and(|port| replace_ports.contains(&port))
-                || candidate
-                    .to
-                    .port
-                    .is_some_and(|port| replace_ports.contains(&port))
+                || candidate.from.port.is_some_and(|port| replace_ports.contains(&port))
+                || candidate.to.port.is_some_and(|port| replace_ports.contains(&port))
         })
         .map(|candidate| candidate.id)
         .collect::<Vec<_>>();
-    graph
-        .edges
-        .retain(|candidate| !removed.contains(&candidate.id));
+    graph.edges.retain(|candidate| !removed.contains(&candidate.id));
     graph.edges.push(edge.clone());
     let mut outcome = GraphCommandOutcome {
         created: vec![GraphElementId::Edge(edge.id)],
@@ -508,24 +469,16 @@ fn contains_element(graph: &GraphDocument, element: GraphElementId) -> bool {
     }
 }
 
-fn require_nodes(
-    graph: &GraphDocument,
-    nodes: impl IntoIterator<Item = NodeId>,
-) -> Result<(), GraphCommandError> {
+fn require_nodes(graph: &GraphDocument, nodes: impl IntoIterator<Item = NodeId>) -> Result<(), GraphCommandError> {
     for node in nodes {
         if graph.node(node).is_none() {
-            return Err(GraphCommandError::MissingElement(GraphElementId::Node(
-                node,
-            )));
+            return Err(GraphCommandError::MissingElement(GraphElementId::Node(node)));
         }
     }
     Ok(())
 }
 
-fn require_node_mut(
-    graph: &mut GraphDocument,
-    id: NodeId,
-) -> Result<&mut GraphNode, GraphCommandError> {
+fn require_node_mut(graph: &mut GraphDocument, id: NodeId) -> Result<&mut GraphNode, GraphCommandError> {
     graph
         .nodes
         .iter_mut()
@@ -545,17 +498,12 @@ fn require_port_mut(
         .ok_or(GraphCommandError::PortOwnership { node, port })
 }
 
-fn require_variable_mut(
-    graph: &mut GraphDocument,
-    id: VariableId,
-) -> Result<&mut GraphVariable, GraphCommandError> {
+fn require_variable_mut(graph: &mut GraphDocument, id: VariableId) -> Result<&mut GraphVariable, GraphCommandError> {
     graph
         .variables
         .iter_mut()
         .find(|variable| variable.id == id)
-        .ok_or(GraphCommandError::MissingElement(GraphElementId::Variable(
-            id,
-        )))
+        .ok_or(GraphCommandError::MissingElement(GraphElementId::Variable(id)))
 }
 
 fn require_group(graph: &GraphDocument, id: GroupId) -> Result<(), GraphCommandError> {
@@ -566,10 +514,7 @@ fn require_group(graph: &GraphDocument, id: GroupId) -> Result<(), GraphCommandE
     }
 }
 
-fn require_group_mut(
-    graph: &mut GraphDocument,
-    id: GroupId,
-) -> Result<&mut GraphGroup, GraphCommandError> {
+fn require_group_mut(graph: &mut GraphDocument, id: GroupId) -> Result<&mut GraphGroup, GraphCommandError> {
     graph
         .groups
         .iter_mut()
@@ -577,10 +522,7 @@ fn require_group_mut(
         .ok_or(GraphCommandError::MissingElement(GraphElementId::Group(id)))
 }
 
-fn require_note_mut(
-    graph: &mut GraphDocument,
-    id: NoteId,
-) -> Result<&mut GraphNote, GraphCommandError> {
+fn require_note_mut(graph: &mut GraphDocument, id: NoteId) -> Result<&mut GraphNote, GraphCommandError> {
     graph
         .notes
         .iter_mut()
@@ -588,11 +530,7 @@ fn require_note_mut(
         .ok_or(GraphCommandError::MissingElement(GraphElementId::Note(id)))
 }
 
-fn set_property(
-    properties: &mut crate::PropertyMap,
-    property: &DescriptorKey,
-    value: &Option<GraphValue>,
-) {
+fn set_property(properties: &mut crate::PropertyMap, property: &DescriptorKey, value: &Option<GraphValue>) {
     if let Some(value) = value {
         properties.insert(property.clone(), value.clone());
     } else {

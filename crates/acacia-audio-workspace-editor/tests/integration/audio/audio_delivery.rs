@@ -34,9 +34,7 @@ fn asset_id(editor: &Documents, path: &'static str) -> String {
 }
 
 fn settle_on(editor: &mut Documents, id: &'static str, text: &str) {
-    editor.settle(&format!("{id} shows {text:?}"), |editor| {
-        editor.shown(id) == text
-    });
+    editor.settle(&format!("{id} shows {text:?}"), |editor| editor.shown(id) == text);
 }
 
 fn settle_in(editor: &mut Documents, id: &'static str, part: &str) {

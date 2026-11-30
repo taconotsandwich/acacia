@@ -16,14 +16,13 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
-    ImportResult, ImportTarget,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
+    ImportTarget,
 };
 use acacia_core::AssetId;
 use acacia_graph::{
-    DiagnosticSeverity, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
-    GraphCompileFailure, GraphCompileOutput, GraphCompilerRegistry, GraphDiagnostics,
-    GraphSourceDocument, GraphTargetProfile,
+    DiagnosticSeverity, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    GraphCompileOutput, GraphCompilerRegistry, GraphDiagnostics, GraphSourceDocument, GraphTargetProfile,
 };
 use acacia_graph_view_build::GRAPH_VIEW_ENCODER_VERSION;
 
@@ -63,11 +62,7 @@ impl TypedDataImporter for GraphImporter {
         let graph = parse_graph_source(request.source_path(), source.text())?;
         let variant = graph_action_variant(&self.compilers, request.source_path(), &graph)?;
         let analysis = import_analysis(&format!("handler:{GRAPH_SOURCE_TYPE_NAME}:{variant}"))?;
-        Ok(analysis.with_asset_dependencies(analyze_graph_dependencies(
-            request,
-            &self.compilers,
-            &graph,
-        )?)?)
+        Ok(analysis.with_asset_dependencies(analyze_graph_dependencies(request, &self.compilers, &graph)?)?)
     }
 
     fn execute(
@@ -101,15 +96,9 @@ fn graph_action_variant(
 }
 
 /// Parse an authored `Graph` source from the text the importer already read.
-fn parse_graph_source(
-    source_path: &str,
-    text: &str,
-) -> Result<GraphSourceDocument, AssetRegistryError> {
-    GraphSourceDocument::parse_str(text).map_err(|error| {
-        AssetRegistryError::Import(format!(
-            "failed to parse Graph source '{source_path}': {error}"
-        ))
-    })
+fn parse_graph_source(source_path: &str, text: &str) -> Result<GraphSourceDocument, AssetRegistryError> {
+    GraphSourceDocument::parse_str(text)
+        .map_err(|error| AssetRegistryError::Import(format!("failed to parse Graph source '{source_path}': {error}")))
 }
 
 struct ImportGraphAssetResolver<'a> {
@@ -157,11 +146,7 @@ fn analyze_graph_dependencies(
             "Graph source '{source_path}' uses domain '{domain}' but no Graph compiler is registered"
         ))
     })?;
-    let known_assets = request
-        .asset_ids_by_key()
-        .values()
-        .copied()
-        .collect::<HashSet<_>>();
+    let known_assets = request.asset_ids_by_key().values().copied().collect::<HashSet<_>>();
     let mut resolver = ImportGraphAssetResolver {
         source_asset: request.asset_id(),
         known_assets: &known_assets,
@@ -170,9 +155,8 @@ fn analyze_graph_dependencies(
     let mut compile_context = GraphCompileContext::new(&target, &mut resolver);
     let compile_result = compiler.compile(source.graph(), &mut compile_context);
     let (context_dependencies, context_diagnostics) = compile_context.finish();
-    let output = compile_result.map_err(|failure| {
-        graph_compile_failure(source_path, domain.as_str(), failure, &context_diagnostics)
-    })?;
+    let output = compile_result
+        .map_err(|failure| graph_compile_failure(source_path, domain.as_str(), failure, &context_diagnostics))?;
     if context_diagnostics.has_errors() {
         return Err(AssetRegistryError::Import(format!(
             "Graph compilation of '{source_path}' for domain '{domain}' reported errors: {}",
@@ -320,10 +304,7 @@ fn graph_diagnostics_summary(diagnostics: &GraphDiagnostics) -> String {
         .join(", ")
 }
 
-fn validate_graph_compile_output(
-    source_path: &str,
-    output: &GraphCompileOutput,
-) -> Result<(), AssetRegistryError> {
+fn validate_graph_compile_output(source_path: &str, output: &GraphCompileOutput) -> Result<(), AssetRegistryError> {
     validate_compiled_type_name(source_path, "primary", &output.type_name)?;
     let mut names = HashSet::new();
     for auxiliary in &output.auxiliary_outputs {
@@ -461,9 +442,9 @@ fn graph_side_path(
     nonce: uuid::Uuid,
     index: usize,
 ) -> Result<PathBuf, AssetRegistryError> {
-    let parent = final_path.parent().ok_or_else(|| {
-        AssetRegistryError::Import("Graph artifact path has no parent".to_owned())
-    })?;
+    let parent = final_path
+        .parent()
+        .ok_or_else(|| AssetRegistryError::Import("Graph artifact path has no parent".to_owned()))?;
     let file_name = final_path
         .file_name()
         .and_then(|name| name.to_str())
@@ -471,10 +452,7 @@ fn graph_side_path(
     Ok(parent.join(format!(".{file_name}.graph-{role}-{nonce}-{index}")))
 }
 
-fn stage_graph_artifacts(
-    artifacts: &mut [PendingGraphArtifact],
-    nonce: uuid::Uuid,
-) -> Result<(), AssetRegistryError> {
+fn stage_graph_artifacts(artifacts: &mut [PendingGraphArtifact], nonce: uuid::Uuid) -> Result<(), AssetRegistryError> {
     for (index, artifact) in artifacts.iter_mut().enumerate() {
         let mut staged = OpenOptions::new()
             .create_new(true)
@@ -493,10 +471,7 @@ fn stage_graph_artifacts(
     Ok(())
 }
 
-fn commit_graph_artifacts(
-    artifacts: &[PendingGraphArtifact],
-    parent: &Path,
-) -> Result<(), AssetRegistryError> {
+fn commit_graph_artifacts(artifacts: &[PendingGraphArtifact], parent: &Path) -> Result<(), AssetRegistryError> {
     for artifact in artifacts {
         fs::rename(&artifact.staged_path, &artifact.final_path)?;
     }

@@ -10,10 +10,7 @@ const GRAPH_LIFECYCLE: SessionLifecycleHooks = SessionLifecycleHooks {
             SessionEvent::AssetSelected(id) => {
                 if let Err(error) = graphs.sync_graph_for_selected_asset(id) {
                     let message = format!("Asset selected, but Graph open failed: {error}");
-                    graphs
-                        .editor_mut()
-                        .edit_context()
-                        .report_error(&message, "graph");
+                    graphs.editor_mut().edit_context().report_error(&message, "graph");
                     return Some(EditorCommandResult::failed(
                         message,
                         "graph",
@@ -26,9 +23,7 @@ const GRAPH_LIFECYCLE: SessionLifecycleHooks = SessionLifecycleHooks {
                 graphs.clear_graph_session();
             }
             SessionEvent::AssetsChanged => graphs.sync_graph_session_after_assets_changed(),
-            SessionEvent::HistoryReplayed(replay) => {
-                graphs.reload_graph_after_history_replay(replay)
-            }
+            SessionEvent::HistoryReplayed(replay) => graphs.reload_graph_after_history_replay(replay),
         }
         None
     },
@@ -45,9 +40,7 @@ const GRAPH_TEMPLATE: NewAssetTemplateProvider = NewAssetTemplateProvider {
             .map(|template| template.display_name.replace(' ', ""))
     },
     create: |session, template, name| {
-        let (result, id) = session
-            .graphs_mut()
-            .create_graph_from_template(template, name);
+        let (result, id) = session.graphs_mut().create_graph_from_template(template, name);
         let path = id.and_then(|id| {
             session
                 .assets()

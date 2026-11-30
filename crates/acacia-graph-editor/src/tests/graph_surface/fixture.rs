@@ -17,8 +17,8 @@ pub(crate) fn open_graph_pan_fixture(
 ) {
     crate::initialize_editor_registry();
     use acacia_graph::{
-        GraphDocument, GraphId, GraphNode, GraphPort, GraphSourceDocument, NodeId, PortCapacity,
-        PortDirection, PortId, descriptor,
+        GraphDocument, GraphId, GraphNode, GraphPort, GraphSourceDocument, NodeId, PortCapacity, PortDirection, PortId,
+        descriptor,
     };
 
     let temp = tempfile::tempdir().unwrap();
@@ -55,8 +55,7 @@ pub(crate) fn open_graph_pan_fixture(
             .collect(),
         extensions: Default::default(),
     };
-    let mut document =
-        GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+    let mut document = GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
     document.nodes.push(node(anchor, anchor_pos));
     document.nodes.push(node(other, other_pos));
     let canonical = GraphSourceDocument::from_graph(document).unwrap();

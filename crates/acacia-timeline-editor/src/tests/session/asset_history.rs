@@ -44,11 +44,7 @@ fn session_undo_redo_timeline_track_and_clip_edits() {
 
     let added_track = session.timeline_add_track(&asset_id, "Hero", "TransformPosition");
     assert_eq!(added_track.status, EditorCommandStatus::Succeeded);
-    assert!(
-        added_track
-            .refresh_hints
-            .contains(&EditorRefreshHint::History)
-    );
+    assert!(added_track.refresh_hints.contains(&EditorRefreshHint::History));
     assert_eq!(counts(&source), (1, 0));
     let track_id = {
         let text = std::fs::read_to_string(&source).unwrap();

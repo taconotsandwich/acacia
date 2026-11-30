@@ -4,8 +4,7 @@
 //! release.
 
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
-    UiPopupReason,
+    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPopupReason,
 };
 use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
 use acacia_window::WindowMenu;
@@ -34,10 +33,7 @@ const RELEASE_AFTER: f64 = 0.3;
 
 /// The context menu `group` raises, when it raises one.
 pub(super) fn root(group: &str) -> Option<&'static str> {
-    CHAINS
-        .iter()
-        .map(|chain| chain[0])
-        .find(|root| *root == group)
+    CHAINS.iter().map(|chain| chain[0]).find(|root| *root == group)
 }
 
 /// The popup named `id`, bar or context menu.
@@ -119,9 +115,7 @@ impl Menus {
             return false;
         };
         if event.authored_id() == "menu-command" {
-            if pointer.button == UiPointerButton::Primary
-                || self.row_of(event, elements) != Some((level, index))
-            {
+            if pointer.button == UiPointerButton::Primary || self.row_of(event, elements) != Some((level, index)) {
                 return false;
             }
         } else if self.now - self.levels[level].opened <= RELEASE_AFTER {

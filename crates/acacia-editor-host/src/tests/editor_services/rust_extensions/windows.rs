@@ -12,10 +12,7 @@ pub(super) fn source(fixture: &Fixture, revision: &str) {
         &format!("{:?}", fixture.project.path().join("window-control")),
     );
     writeln!(
-        std::fs::OpenOptions::new()
-            .append(true)
-            .open(&fixture.source)
-            .unwrap(),
+        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
         "{extra}"
     )
     .unwrap();
@@ -29,16 +26,10 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     let control = fixture.project.path().join("window-control");
     let services = fixture.services();
     fixture.install(&services);
-    services
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("fixture.window");
+    services.dock().borrow_mut().open_or_select_panel("fixture.window");
     services.sync_extension_windows();
     let first = services.extension_window_content("fixture.window").unwrap();
-    assert_eq!(
-        first.document.as_deref(),
-        Some("assets/editor/Palette.html")
-    );
+    assert_eq!(first.document.as_deref(), Some("assets/editor/Palette.html"));
     assert!(services.extension_window_error("fixture.window").is_none());
     let initial = fixture.calls();
     assert!(initial.ends_with(&[
@@ -49,16 +40,10 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     ]));
     services.dock().borrow_mut().float_panel("fixture.window");
     services.sync_extension_windows();
-    services
-        .dock()
-        .borrow_mut()
-        .dock_floating_panel("fixture.window");
+    services.dock().borrow_mut().dock_floating_panel("fixture.window");
     services.sync_extension_windows();
     assert_eq!(
-        services
-            .extension_window_content("fixture.window")
-            .unwrap()
-            .instance,
+        services.extension_window_content("fixture.window").unwrap().instance,
         first.instance
     );
     assert_eq!(fixture.calls(), initial);
@@ -81,19 +66,12 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     }
     std::fs::write(&first_image.declarations, sidecar).unwrap();
     assert_eq!(
-        services
-            .extension_window_content("fixture.window")
-            .unwrap()
-            .instance,
+        services.extension_window_content("fixture.window").unwrap().instance,
         first.instance
     );
     assert_eq!(fixture.calls(), initial);
-    services
-        .focus_extension_window(None, Some("fixture.window"))
-        .unwrap();
-    services
-        .focus_extension_window(None, Some("fixture.window"))
-        .unwrap();
+    services.focus_extension_window(None, Some("fixture.window")).unwrap();
+    services.focus_extension_window(None, Some("fixture.window")).unwrap();
     let now = Instant::now();
     {
         let _scope = services.extension_scope();
@@ -119,41 +97,19 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             "{calls:?}"
         );
     }
-    services
-        .execute_extension_command("menu:Fixture/New Window")
-        .unwrap();
+    services.execute_extension_command("menu:Fixture/New Window").unwrap();
     let ids = services.extension_window_ids();
-    let other = ids
-        .iter()
-        .find(|id| id.starts_with("fixture.window:"))
-        .unwrap()
-        .clone();
+    let other = ids.iter().find(|id| id.starts_with("fixture.window:")).unwrap().clone();
     assert!(services.dock().borrow_mut().float_panel(&other));
     services.sync_extension_windows();
-    services
-        .execute_extension_command("menu:Fixture/Dirty Window")
-        .unwrap();
-    assert!(
-        services
-            .request_extension_window_close("fixture.window")
-            .unwrap()
-    );
+    services.execute_extension_command("menu:Fixture/Dirty Window").unwrap();
+    assert!(services.request_extension_window_close("fixture.window").unwrap());
     let prompt = services.take_window_close_prompts().pop().unwrap();
-    services
-        .complete_window_close(&prompt, SaveDecision::Cancel)
-        .unwrap();
-    services
-        .complete_window_close(&prompt, SaveDecision::Discard)
-        .unwrap();
-    assert!(
-        services
-            .extension_window_content("fixture.window")
-            .is_some()
-    );
+    services.complete_window_close(&prompt, SaveDecision::Cancel).unwrap();
+    services.complete_window_close(&prompt, SaveDecision::Discard).unwrap();
+    assert!(services.extension_window_content("fixture.window").is_some());
     std::fs::write(&control, "save").unwrap();
-    services
-        .request_extension_window_close("fixture.window")
-        .unwrap();
+    services.request_extension_window_close("fixture.window").unwrap();
     let prompt = services.take_window_close_prompts().pop().unwrap();
     assert!(
         services
@@ -161,18 +117,10 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             .unwrap_err()
             .contains("fixture save failed")
     );
-    services
-        .request_extension_window_close("fixture.window")
-        .unwrap();
+    services.request_extension_window_close("fixture.window").unwrap();
     let prompt = services.take_window_close_prompts().pop().unwrap();
-    services
-        .complete_window_close(&prompt, SaveDecision::Discard)
-        .unwrap();
-    assert!(
-        services
-            .extension_window_content("fixture.window")
-            .is_none()
-    );
+    services.complete_window_close(&prompt, SaveDecision::Discard).unwrap();
+    assert!(services.extension_window_content("fixture.window").is_none());
     assert!(
         fixture
             .calls()
@@ -180,34 +128,22 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             .any(|call| call.starts_with("first:window.closed:"))
     );
     std::fs::write(&control, "").unwrap();
-    services
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("fixture.window");
+    services.dock().borrow_mut().open_or_select_panel("fixture.window");
     services.sync_extension_windows();
     {
         let _scope = services.extension_scope();
         services.update_extension_windows(now + Duration::from_millis(1000));
         services.update_extension_windows(now + Duration::from_millis(1025));
     }
-    services
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("fixture.capture");
+    services.dock().borrow_mut().open_or_select_panel("fixture.capture");
     services.sync_extension_windows();
     let before_reload = fixture.calls().len();
-    let old_instance = services
-        .extension_window_content("fixture.window")
-        .unwrap()
-        .instance;
+    let old_instance = services.extension_window_content("fixture.window").unwrap().instance;
     std::fs::write(&fixture.source, "not valid Rust").unwrap();
     let manifest = acacia_project::manifest::ProjectManifest::load(fixture.project.path()).unwrap();
     assert!(editor_image::build(fixture.project.path(), &manifest, &|| false).is_err());
     assert_eq!(
-        services
-            .extension_window_content("fixture.window")
-            .unwrap()
-            .instance,
+        services.extension_window_content("fixture.window").unwrap().instance,
         old_instance
     );
     assert_eq!(fixture.calls().len(), before_reload);
@@ -225,12 +161,7 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             &|| services.retire_rust_editor_for_reload(),
             &crate::managed_editor::NativeLibraries::new,
         );
-        assert!(
-            rejected
-                .unwrap_err()
-                .to_string()
-                .contains("fixture capture refused")
-        );
+        assert!(rejected.unwrap_err().to_string().contains("fixture capture refused"));
     }
     assert_eq!(
         fixture.calls().len(),
@@ -238,20 +169,14 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
         "failed capture retired the old session"
     );
     assert_eq!(
-        services
-            .extension_window_content("fixture.window")
-            .unwrap()
-            .instance,
+        services.extension_window_content("fixture.window").unwrap().instance,
         old_instance
     );
     std::fs::write(&control, "").unwrap();
     fixture.install(&services);
     services.sync_extension_windows();
     assert_ne!(
-        services
-            .extension_window_content("fixture.window")
-            .unwrap()
-            .instance,
+        services.extension_window_content("fixture.window").unwrap().instance,
         old_instance
     );
     assert!(services.dock().borrow().is_floating(&other));
@@ -268,14 +193,8 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
         .iter()
         .position(|call| call.starts_with("first:window.disable:"))
         .unwrap();
-    let unloading = reloaded
-        .iter()
-        .position(|call| call == "first:unloading")
-        .unwrap();
-    let loaded = reloaded
-        .iter()
-        .position(|call| call == "second:loaded")
-        .unwrap();
+    let unloading = reloaded.iter().position(|call| call == "first:unloading").unwrap();
+    let loaded = reloaded.iter().position(|call| call == "second:loaded").unwrap();
     let enabled = reloaded
         .iter()
         .position(|call| call.starts_with("second:window.enable:"))

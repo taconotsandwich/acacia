@@ -1,8 +1,7 @@
 use super::*;
 use acacia_scripting_core::abi::Out;
 use acacia_tween_ffi::{
-    acacia_tween_advance, acacia_tween_definition_create, acacia_tween_definition_play,
-    acacia_tween_definition_release,
+    acacia_tween_advance, acacia_tween_definition_create, acacia_tween_definition_play, acacia_tween_definition_release,
 };
 use core::ptr;
 
@@ -13,13 +12,7 @@ impl Definition {
         let mut pointer = ptr::null_mut();
         assert_eq!(
             // SAFETY: complete fixture and aligned writable output live through the call.
-            unsafe {
-                acacia_tween_definition_create(
-                    bytes.as_ptr(),
-                    bytes.len() as u32,
-                    Out::from(&mut pointer),
-                )
-            },
+            unsafe { acacia_tween_definition_create(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut pointer),) },
             StatusCode::Ok
         );
         Self(pointer)
@@ -28,14 +21,8 @@ impl Definition {
     fn play(&self, bytes: &[u8], observer: u64) -> Result<Lease, StatusCode> {
         let mut id = TweenIdFfi::default();
         // SAFETY: self retains the definition; buffers are valid for the entire call.
-        let status = unsafe {
-            acacia_tween_definition_play(
-                self.0,
-                bytes.as_ptr(),
-                bytes.len() as u32,
-                Out::from(&mut id),
-            )
-        };
+        let status =
+            unsafe { acacia_tween_definition_play(self.0, bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id)) };
         if status == StatusCode::Ok {
             Ok(Lease::observe(id, observer))
         } else {
@@ -76,16 +63,10 @@ fn definition_rebinds_across_worlds_and_running_playback_outlives_definition() {
         let entity = world.spawn();
         world.add_component(entity, LocalTransform3D::identity());
         enter_world(&mut world, |scope| {
-            let lease = definition
-                .play(&bindings(entity, observer + 1), observer)
-                .unwrap();
+            let lease = definition.play(&bindings(entity, observer + 1), observer).unwrap();
             assert_eq!(acacia_tween_advance(0.5, 2, 0), StatusCode::Ok);
             assert_eq!(
-                scope.with_mut(|world| world
-                    .get_component::<LocalTransform3D>(entity)
-                    .unwrap()
-                    .position
-                    .x),
+                scope.with_mut(|world| world.get_component::<LocalTransform3D>(entity).unwrap().position.x),
                 2.5
             );
             assert_eq!(lease.control(4, 0.), StatusCode::Ok);
@@ -121,10 +102,7 @@ fn definition_rebinds_across_worlds_and_running_playback_outlives_definition() {
         let lease = definition.play(&bindings(entity, 31), 30).unwrap();
         drop(definition);
         assert_eq!(acacia_tween_advance(2.5, 2, 0), StatusCode::Ok);
-        assert_eq!(
-            lease.snapshot().outcome,
-            acacia_tween::TweenOutcome::Completed as u8
-        );
+        assert_eq!(lease.snapshot().outcome, acacia_tween::TweenOutcome::Completed as u8);
         assert_eq!(drain().len(), 3);
     })
     .unwrap();
@@ -198,18 +176,10 @@ fn prepared_definition_boundaries_reject_null_and_oversized_inputs() {
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_tween_definition_play(
-                definition.0,
-                b"{}".as_ptr(),
-                u32::MAX,
-                Out::from(&mut id)
-            ),
+            acacia_tween_definition_play(definition.0, b"{}".as_ptr(), u32::MAX, Out::from(&mut id)),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_tween_definition_release(ptr::null_mut()),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tween_definition_release(ptr::null_mut()), StatusCode::Ok);
     }
     assert!(output.is_null());
 }

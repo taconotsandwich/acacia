@@ -211,15 +211,13 @@ fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase()
         (20, GraphValue::Boolean(true)),
         (30, GraphValue::Float(-0.0)),
     ] {
-        definition
-            .node(id, SourceGraphNodeKind::Constant { value })
-            .node(
-                id + 1,
-                SourceGraphNodeKind::Delay {
-                    signal: value.signal(),
-                    frames: 19,
-                },
-            );
+        definition.node(id, SourceGraphNodeKind::Constant { value }).node(
+            id + 1,
+            SourceGraphNodeKind::Delay {
+                signal: value.signal(),
+                frames: 19,
+            },
+        );
         edge(&mut definition, id, "out", id + 1, "in");
     }
     definition.node(
@@ -303,9 +301,7 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
     let source = prepare(&oscillator(Waveform::Sawtooth));
     let mut renderer = run.audio.prepare_graph(&source).unwrap();
     let mut control = renderer.control.take().unwrap();
-    control
-        .send("frequency", Some(GraphValue::Float(973.713)), 0)
-        .unwrap();
+    control.send("frequency", Some(GraphValue::Float(973.713)), 0).unwrap();
     for sample in 0..211 {
         renderer.sample(sample, 0.791);
     }
@@ -318,9 +314,7 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
         })
         .unwrap();
     run.render(71);
-    control
-        .send("frequency", Some(GraphValue::Float(317.1)), 73)
-        .unwrap();
+    control.send("frequency", Some(GraphValue::Float(317.1)), 73).unwrap();
     run.render(311);
     let log = super::streams::finish(run, capture);
     assert!(log.commands.iter().any(|record| matches!(&record.command,
@@ -345,10 +339,7 @@ fn command_capture_graph_history_preserves_pending_controls_without_releasing_cr
         .unwrap()
         .send("frequency", Some(GraphValue::Float(1000.0)), 1000)
         .unwrap();
-    assert!(matches!(
-        renderer.snapshot_size(),
-        Err(DspSnapshotError::Unsupported)
-    ));
+    assert!(matches!(renderer.snapshot_size(), Err(DspSnapshotError::Unsupported)));
     renderer.prepare_capture();
     round_trip(&source, &mut renderer);
 }

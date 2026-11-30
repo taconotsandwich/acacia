@@ -65,10 +65,7 @@ pub(crate) fn settings_probe_schema() -> acacia_asset::ImporterSettingsSchema {
     actions::settings_probe_schema()
 }
 
-pub(super) fn register_enabled_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
+pub(super) fn register_enabled_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_MULTI_OUTPUT) {
         registry.register_builtin(basic::MultiOutputImporter);
     }
@@ -138,16 +135,6 @@ pub(super) fn register_enabled_importers(
     }
 }
 
-fn source_metadata(
-    id: &'static str,
-    package: &'static str,
-    extensions: &'static [&'static str],
-) -> ImporterMetadata {
-    ImporterMetadata::new(
-        id,
-        "v1",
-        package,
-        extensions.iter().copied(),
-        ImportStage::Source,
-    )
+fn source_metadata(id: &'static str, package: &'static str, extensions: &'static [&'static str]) -> ImporterMetadata {
+    ImporterMetadata::new(id, "v1", package, extensions.iter().copied(), ImportStage::Source)
 }

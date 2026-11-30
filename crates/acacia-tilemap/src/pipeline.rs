@@ -18,11 +18,10 @@
 use std::collections::BTreeSet;
 
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
-    BlendFactor, BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites,
-    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    PrimitiveState, PrimitiveTopology, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
-    ShaderModuleDescriptor, ShaderStages, TextureFormat, VertexState,
+    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor,
+    BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites, FragmentState, MultisampleState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderStages, TextureFormat, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render2d::{RenderPassTarget2D, SPRITE_NORMAL_FORMAT, SpriteTargetSpace};
@@ -34,14 +33,8 @@ pub fn compile_tilemap_shader(
     shaders: &ShaderLibrary,
     target: RenderPassTarget2D,
 ) -> Result<ShaderModule, ShaderError> {
-    let name = if target.lit {
-        TILEMAP_LIT_SHADER
-    } else {
-        TILEMAP_SHADER
-    };
-    let package = shaders
-        .package(&VariantKey::new(name, target_defines(target)))?
-        .clone();
+    let name = if target.lit { TILEMAP_LIT_SHADER } else { TILEMAP_SHADER };
+    let package = shaders.package(&VariantKey::new(name, target_defines(target)))?.clone();
     Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some("acacia.render2d.shader"),
         package: &package,
@@ -167,11 +160,7 @@ pub fn create_tilemap_pipeline(
     };
     let lit_targets = [Some(color), Some(normal)];
     let unlit_targets = [Some(color)];
-    let targets: &[Option<ColorTargetState>] = if desc.lit {
-        &lit_targets
-    } else {
-        &unlit_targets
-    };
+    let targets: &[Option<ColorTargetState>] = if desc.lit { &lit_targets } else { &unlit_targets };
     gpu.create_render_pipeline(&RenderPipelineDescriptor {
         label: Some("acacia.render2d.pipeline"),
         layout: Some(&layout),

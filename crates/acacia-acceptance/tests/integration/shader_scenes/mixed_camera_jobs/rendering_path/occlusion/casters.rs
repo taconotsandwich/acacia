@@ -15,8 +15,7 @@ enum Caster {
 fn add_caster(app: &mut acacia_app::App, kind: Caster) {
     use acacia_material::{AlphaMode, Clearcoat, PbrMaterial, Sheen};
     use acacia_render3d::{
-        InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches,
-        StaticInstanceOwner,
+        InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
     };
     use bytemuck::Zeroable;
     let position = FACE + Vec3::new(-4.0, 0.0, 4.0);
@@ -25,9 +24,7 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
     }
     if matches!(kind, Caster::Authored) {
         let entity = super::super::super::target_settings::project_material_box(app);
-        *app.world
-            .get_component_mut::<GlobalTransform3D>(entity)
-            .unwrap() = GlobalTransform3D {
+        *app.world.get_component_mut::<GlobalTransform3D>(entity).unwrap() = GlobalTransform3D {
             position,
             scale: Vec3::splat(4.0),
             ..Default::default()
@@ -45,10 +42,7 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
                 color: [1.0; 3],
                 ..Default::default()
             });
-            assert_eq!(
-                material.shading_path(),
-                acacia_material::ShadingPath::ForwardOpaque
-            );
+            assert_eq!(material.shading_path(), acacia_material::ShadingPath::ForwardOpaque);
         }
         Caster::Transmissive => {
             material = PbrMaterial {
@@ -61,9 +55,7 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
         _ => {}
     }
     let id = MaterialId(AssetId::new());
-    app.world
-        .resource_mut::<MaterialStore>()
-        .insert(id, material);
+    app.world.resource_mut::<MaterialStore>().insert(id, material);
     let entity = app.world.spawn();
     let transform = GlobalTransform3D {
         position,
@@ -71,17 +63,12 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
         ..Default::default()
     };
     if matches!(kind, Caster::Static) {
-        let model = glam::Mat4::from_scale_rotation_translation(
-            transform.scale,
-            transform.rotation,
-            position,
-        );
+        let model = glam::Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, position);
         app.world.resource_mut::<StaticInstanceBatches>().insert(
             StaticInstanceOwner { entity, key: 0 },
             vec![
                 InstanceData {
-                    model_matrix: glam::Mat4::from_translation(Vec3::splat(1000.0))
-                        .to_cols_array_2d(),
+                    model_matrix: glam::Mat4::from_translation(Vec3::splat(1000.0)).to_cols_array_2d(),
                     ..InstanceData::zeroed()
                 },
                 InstanceData {
@@ -138,9 +125,7 @@ fn secondary_shadow_pixel(
         .unwrap()
         .exposure
         .ev100 = 0.0;
-    *app.world
-        .get_component_mut::<GlobalTransform3D>(secondary)
-        .unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<GlobalTransform3D>(secondary).unwrap() = GlobalTransform3D {
         position: FACE + 120.0 * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -191,24 +176,9 @@ fn local_shadows_include_casters_outside_the_primary_view() {
             for extra in [NO_EXTRA, FORWARD] {
                 for spot in [false, true] {
                     for layered in [false, true] {
-                        let lit = secondary_shadow_pixel(
-                            &gpu,
-                            samples,
-                            scale,
-                            extra,
-                            Caster::None,
-                            spot,
-                            layered,
-                        );
-                        let shadowed = secondary_shadow_pixel(
-                            &gpu,
-                            samples,
-                            scale,
-                            extra,
-                            Caster::Opaque,
-                            spot,
-                            layered,
-                        );
+                        let lit = secondary_shadow_pixel(&gpu, samples, scale, extra, Caster::None, spot, layered);
+                        let shadowed =
+                            secondary_shadow_pixel(&gpu, samples, scale, extra, Caster::Opaque, spot, layered);
                         assert!(
                             lit[1] >= shadowed[1].saturating_add(64),
                             "samples={samples} scale={scale} spot={spot} layered={layered}: secondary output lit={lit:?}, shadowed={shadowed:?}"
@@ -249,45 +219,35 @@ fn directional_shadows_include_casters_behind_the_camera() {
     };
     for layered in [false, true] {
         let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), NO_EXTRA);
-        *app.world
-            .get_component_mut::<GlobalTransform3D>(camera)
-            .unwrap() = GlobalTransform3D {
+        *app.world.get_component_mut::<GlobalTransform3D>(camera).unwrap() = GlobalTransform3D {
             position: FACE + 4.0 * Vec3::Z,
             rotation: Quat::from_rotation_y(PI),
             scale: Vec3::ONE,
         };
-        app.world
-            .get_component_mut::<Camera3D>(camera)
-            .unwrap()
-            .exposure
-            .ev100 = 0.0;
+        app.world.get_component_mut::<Camera3D>(camera).unwrap().exposure.ev100 = 0.0;
         app.world
             .resource_mut::<acacia_light3d::shadow::ShadowConfig>()
             .max_distance = 60.0;
         if layered {
-            app.world
-                .insert_resource(acacia_render::MultiviewSupport(0));
+            app.world.insert_resource(acacia_render::MultiviewSupport(0));
         }
         super::super::sun(&mut app);
-        let lit = pixel(
-            &render(&mut app, &target, &gpu),
-            super::super::super::SIZE / 2,
-        );
+        let lit = pixel(&render(&mut app, &target, &gpu), super::super::super::SIZE / 2);
         super::super::shadow_occluder(&mut app, FACE + Vec3::new(-20.0, 0.0, 20.0), 8.0);
-        let shadowed = pixel(
-            &render(&mut app, &target, &gpu),
-            super::super::super::SIZE / 2,
-        );
+        let shadowed = pixel(&render(&mut app, &target, &gpu), super::super::super::SIZE / 2);
         assert!(
             lit[1] >= shadowed[1].saturating_add(64),
             "layered={layered}: lit={lit:?}, shadowed={shadowed:?}"
         );
         let mut caster = None;
-        app.world.query_each::<(acacia_core::Entity, &GlobalTransform3D, &MeshRenderer3D), acacia_ecs::Active, ()>(
-            |(entity, transform, _)| {
-                if transform.position.z > FACE.z + 10.0 { caster = Some(entity); }
-            },
-        );
+        app.world
+            .query_each::<(acacia_core::Entity, &GlobalTransform3D, &MeshRenderer3D), acacia_ecs::Active, ()>(
+                |(entity, transform, _)| {
+                    if transform.position.z > FACE.z + 10.0 {
+                        caster = Some(entity);
+                    }
+                },
+            );
         let caster = caster.expect("off-camera caster exists");
         assert!(
             !app.world
@@ -298,10 +258,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
             .get_component_mut::<MeshRenderer3D>(caster)
             .unwrap()
             .casts_shadows = false;
-        let unshadowed = pixel(
-            &render(&mut app, &target, &gpu),
-            super::super::super::SIZE / 2,
-        );
+        let unshadowed = pixel(&render(&mut app, &target, &gpu), super::super::super::SIZE / 2);
         assert!(
             near(lit, unshadowed, 4),
             "clearing the frame caster list removes disabled casters"
@@ -317,8 +274,7 @@ fn static_casters_outside_the_primary_view_reach_every_local_map_path() {
     for spot in [false, true] {
         for layered in [false, true] {
             let lit = secondary_shadow_pixel(&gpu, 4, 0.5, FORWARD, Caster::None, spot, layered);
-            let shadowed =
-                secondary_shadow_pixel(&gpu, 4, 0.5, FORWARD, Caster::Static, spot, layered);
+            let shadowed = secondary_shadow_pixel(&gpu, 4, 0.5, FORWARD, Caster::Static, spot, layered);
             assert!(
                 lit[1] >= shadowed[1].saturating_add(64),
                 "spot={spot} layered={layered}: static lit={lit:?}, shadowed={shadowed:?}"

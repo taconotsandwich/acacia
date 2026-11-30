@@ -46,11 +46,7 @@ pub fn loaded_node_asset(handle: u64) -> Result<(AssetId, NodeFile), StatusCode>
 
 /// Reserve a loaded asset's complete hierarchy on the host command queue.
 /// Component storage becomes available at the callback's flush barrier.
-pub fn enqueue_node_asset(
-    world: &World,
-    handle: u64,
-    options: SpawnOptions,
-) -> Result<Entity, StatusCode> {
+pub fn enqueue_node_asset(world: &World, handle: u64, options: SpawnOptions) -> Result<Entity, StatusCode> {
     let (asset_id, file) = loaded_node_asset(handle)?;
     enqueue_node_file(world, asset_id, file, options)
 }
@@ -69,10 +65,7 @@ pub fn enqueue_node_file(
         ));
     }
     if world.get_resource::<NodeComponentRegistry>().is_none() {
-        return Err(failure(
-            StatusCode::InternalError,
-            "NodeComponentRegistry not found",
-        ));
+        return Err(failure(StatusCode::InternalError, "NodeComponentRegistry not found"));
     }
     if let Some(mut hooks) =
         WorldAccess::from_shared(world).get_resource_mut::<acacia_ecs::node_guard::NodeGuardHooks>()
@@ -126,11 +119,7 @@ impl Drop for SpawnReservations<'_> {
     }
 }
 
-fn validate_parent(
-    world: &World,
-    parent: Option<Entity>,
-    dimension: NodeDimension,
-) -> Result<(), StatusCode> {
+fn validate_parent(world: &World, parent: Option<Entity>, dimension: NodeDimension) -> Result<(), StatusCode> {
     let Some(parent) = parent else { return Ok(()) };
     if !world.is_alive(parent) {
         return Err(failure(StatusCode::EntityDead, "spawn parent is not alive"));

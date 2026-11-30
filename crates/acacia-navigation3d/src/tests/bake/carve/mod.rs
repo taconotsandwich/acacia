@@ -61,11 +61,7 @@ fn polygon_overlap_rejects_close_but_separated_diamonds() {
 
 #[test]
 fn polygon_aabb_matches_bounds() {
-    let p = vec![
-        Vec2::new(-2.0, 3.0),
-        Vec2::new(5.0, -1.0),
-        Vec2::new(0.0, 7.0),
-    ];
+    let p = vec![Vec2::new(-2.0, 3.0), Vec2::new(5.0, -1.0), Vec2::new(0.0, 7.0)];
     let (mn, mx) = polygon_aabb_2d(&p);
     assert_eq!(mn, Vec2::new(-2.0, -1.0));
     assert_eq!(mx, Vec2::new(5.0, 7.0));
@@ -214,8 +210,7 @@ fn point_in_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
     for i in 0..n {
         let (xi, yi) = (verts[i].x, verts[i].y);
         let (xj, yj) = (verts[j].x, verts[j].y);
-        let intersects =
-            ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-30) + xi);
+        let intersects = ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-30) + xi);
         if intersects {
             inside = !inside;
         }

@@ -43,10 +43,7 @@ fn check_snapshot(text: &str) -> Vec<Diagnostic> {
         Ok(snapshot) => snapshot,
         Err(diagnostic) => return vec![diagnostic],
     };
-    bus_reference_diagnostics(
-        "bus_volumes",
-        snapshot.bus_volumes.iter().map(|(bus, _)| bus.as_str()),
-    )
+    bus_reference_diagnostics("bus_volumes", snapshot.bus_volumes.iter().map(|(bus, _)| bus.as_str()))
 }
 
 /// `Music=-6, SFX=0`, the form the bus volumes field shows and takes.

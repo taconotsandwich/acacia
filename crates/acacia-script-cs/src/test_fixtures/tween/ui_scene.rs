@@ -2,9 +2,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_ui_api::UiElementId;
-use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
-};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore};
 
 pub const MARKUP: &str = r#"<div id="parent" style="width: 400px; height: 200px; padding: 10px; flex-direction: column;">
 <div id="first" style="width: 100px; height: 40px; flex-shrink: 0; opacity: 1; background-color: white;

@@ -6,12 +6,12 @@
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use acacia_particles3d::{
-    CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D, ParticleCollisionEvent3D,
-    ParticleDeathEvent3D, ParticleSystemFinishedEvent3D,
+    CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D, ParticleCollisionEvent3D, ParticleDeathEvent3D,
+    ParticleSystemFinishedEvent3D,
 };
 use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle,
-    ParticleBackend, ParticleEffect, SeedMode, StopBehavior,
+    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle, ParticleBackend,
+    ParticleEffect, SeedMode, StopBehavior,
 };
 
 /// Pin the controls every particle system shares. `$vec` is its vector type,
@@ -104,10 +104,8 @@ macro_rules! lock_records {
         let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_lifetime;
         let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_size;
         let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_rotation;
-        let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> =
-            EmitParams::<$vec>::with_angular_velocity;
-        let _: fn(EmitParams<$vec>, glam::Vec4) -> EmitParams<$vec> =
-            EmitParams::<$vec>::with_color;
+        let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_angular_velocity;
+        let _: fn(EmitParams<$vec>, glam::Vec4) -> EmitParams<$vec> = EmitParams::<$vec>::with_color;
         let _: fn(EmitParams<$vec>) -> EmitParams<$vec> = EmitParams::<$vec>::with_shape_offset;
 
         let _: fn($vec, $vec, f32) -> Particle<$vec> = Particle::<$vec>::new;
@@ -127,19 +125,9 @@ macro_rules! lock_records {
 
 #[test]
 fn the_3d_emitter_api_is_locked() {
-    lock_emitter!(
-        CpuParticleSystem3D,
-        glam::Vec3,
-        glam::Quat,
-        ParticleBackend::Cpu
-    );
+    lock_emitter!(CpuParticleSystem3D, glam::Vec3, glam::Quat, ParticleBackend::Cpu);
     lock_cpu_emitter!(CpuParticleSystem3D, glam::Vec3);
-    lock_emitter!(
-        GpuParticleSystem3D,
-        glam::Vec3,
-        glam::Quat,
-        ParticleBackend::Gpu
-    );
+    lock_emitter!(GpuParticleSystem3D, glam::Vec3, glam::Quat, ParticleBackend::Gpu);
     lock_records!(glam::Vec3);
     let _: EmitParams3D = EmitParams::<glam::Vec3>::new();
     let _: Particle3D = Particle::<glam::Vec3>::new(glam::Vec3::ZERO, glam::Vec3::ZERO, 1.0);
@@ -147,14 +135,8 @@ fn the_3d_emitter_api_is_locked() {
 
 #[test]
 fn events_keep_their_3d_vectors_and_emitter() {
-    let _: fn(acacia_core::Entity, glam::Vec3, glam::Vec3, f32) -> ParticleDeathEvent3D =
-        ParticleDeathEvent3D::new;
-    let _: fn(
-        acacia_core::Entity,
-        glam::Vec3,
-        glam::Vec3,
-        Option<acacia_core::Entity>,
-    ) -> ParticleCollisionEvent3D = ParticleCollisionEvent3D::new;
-    let _: fn(acacia_core::Entity) -> ParticleSystemFinishedEvent3D =
-        ParticleSystemFinishedEvent3D::new;
+    let _: fn(acacia_core::Entity, glam::Vec3, glam::Vec3, f32) -> ParticleDeathEvent3D = ParticleDeathEvent3D::new;
+    let _: fn(acacia_core::Entity, glam::Vec3, glam::Vec3, Option<acacia_core::Entity>) -> ParticleCollisionEvent3D =
+        ParticleCollisionEvent3D::new;
+    let _: fn(acacia_core::Entity) -> ParticleSystemFinishedEvent3D = ParticleSystemFinishedEvent3D::new;
 }

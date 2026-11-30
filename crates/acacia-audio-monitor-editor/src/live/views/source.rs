@@ -64,8 +64,7 @@ impl LiveSource for LiveClient {
 /// A mix edit in its wire form, the one route to a type the runtime keeps to
 /// itself.
 pub fn mix_edit(edit: serde_json::Value) -> Result<AudioLiveEdit, String> {
-    serde_json::from_value(serde_json::json!({"operation": "mix", "edit": edit}))
-        .map_err(|error| error.to_string())
+    serde_json::from_value(serde_json::json!({"operation": "mix", "edit": edit})).map_err(|error| error.to_string())
 }
 
 /// Says how the connection stands.
@@ -73,15 +72,11 @@ pub fn status_line(status: Option<&LiveStatus>, seen: bool) -> String {
     let connecting = || "Connecting to the game's audio.".to_owned();
     match status {
         None => "Not playing.".to_owned(),
-        Some(LiveStatus::Waiting {
-            reason: Some(reason),
-        }) => reason.clone(),
+        Some(LiveStatus::Waiting { reason: Some(reason) }) => reason.clone(),
         Some(LiveStatus::Waiting { reason: None } | LiveStatus::Connecting) => connecting(),
         Some(LiveStatus::Connected { .. }) if !seen => connecting(),
         Some(LiveStatus::Connected { .. }) => "Live.".to_owned(),
-        Some(LiveStatus::Stalled { .. }) => {
-            "The game's audio is not answering: these are its last values.".to_owned()
-        }
+        Some(LiveStatus::Stalled { .. }) => "The game's audio is not answering: these are its last values.".to_owned(),
         Some(LiveStatus::Refused { message }) => message.clone(),
     }
 }

@@ -24,12 +24,8 @@ fn test_asset_encodes_to_its_fixture() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, &actual).unwrap();
     }
-    let expected = fs::read(&path).unwrap_or_else(|error| {
-        panic!(
-            "missing fixture {}: {error}; run with {UPDATE_ENV}=1",
-            path.display()
-        )
-    });
+    let expected = fs::read(&path)
+        .unwrap_or_else(|error| panic!("missing fixture {}: {error}; run with {UPDATE_ENV}=1", path.display()));
     assert_eq!(expected, actual);
 
     // Magic, version 1, then the type name as a u32-prefixed string.

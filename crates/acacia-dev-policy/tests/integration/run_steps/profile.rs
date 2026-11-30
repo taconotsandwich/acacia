@@ -22,10 +22,7 @@ rows:
     fs::write(
         catalog.root().join("rows.jsonl"),
         [
-            step(
-                "profiled.busy",
-                "i=0; while [ $i -lt 300000 ]; do i=$((i + 1)); done",
-            ),
+            step("profiled.busy", "i=0; while [ $i -lt 300000 ]; do i=$((i + 1)); done"),
             step("profiled.idle", "sleep 1"),
         ]
         .iter()

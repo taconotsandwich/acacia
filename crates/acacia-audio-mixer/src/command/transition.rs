@@ -35,11 +35,7 @@ pub struct TransitionBridge {
 
 impl VoiceTransition {
     pub(crate) fn admission_count(&self) -> usize {
-        if self
-            .bridge
-            .as_ref()
-            .is_some_and(|bridge| bridge.last_sample.is_none())
-        {
+        if self.bridge.as_ref().is_some_and(|bridge| bridge.last_sample.is_none()) {
             1
         } else {
             self.voices.iter().flatten().count()
@@ -47,19 +43,13 @@ impl VoiceTransition {
     }
 
     pub(crate) fn waiting_for_data(&self) -> bool {
-        self.late_policy == crate::TransitionLatePolicy::WaitForReady
-            && !self.start.primed()
-            && !self.start.cancelled()
+        self.late_policy == crate::TransitionLatePolicy::WaitForReady && !self.start.primed() && !self.start.cancelled()
     }
     pub fn contains(&self, id: VoiceId) -> bool {
         self.voices.iter().flatten().any(|voice| voice.id == id)
     }
 
-    pub(crate) fn report(
-        &self,
-        state: acacia_audio_voice::voice::monitor::PlaybackState,
-        sample: u64,
-    ) {
+    pub(crate) fn report(&self, state: acacia_audio_voice::voice::monitor::PlaybackState, sample: u64) {
         if state.is_terminal() {
             if let Some(bridge) = &self.bridge {
                 bridge.start.cancel();
@@ -75,10 +65,7 @@ impl VoiceTransition {
         }
     }
 
-    pub(crate) fn route_delivery(
-        &mut self,
-        queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
-    ) {
+    pub(crate) fn route_delivery(&mut self, queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue) {
         for voice in self.voices.iter_mut().flatten() {
             if let Some(monitor) = &mut voice.monitor {
                 monitor.route_voice_delivery(queue.clone(), &mut voice.marker_writer);
@@ -97,18 +84,12 @@ impl ActiveVoice {}
 
 pub trait ActiveVoiceInternal: Sized {
     /// Claims streams and constructs replacement render state on the game thread.
-    fn from_prepared(
-        command: AudioCommand,
-        rate: u32,
-    ) -> Result<Self, acacia_audio_core::AudioError>;
+    fn from_prepared(command: AudioCommand, rate: u32) -> Result<Self, acacia_audio_core::AudioError>;
 }
 
 impl ActiveVoiceInternal for ActiveVoice {
     /// Claims streams and constructs replacement render state on the game thread.
-    fn from_prepared(
-        command: AudioCommand,
-        rate: u32,
-    ) -> Result<Self, acacia_audio_core::AudioError> {
+    fn from_prepared(command: AudioCommand, rate: u32) -> Result<Self, acacia_audio_core::AudioError> {
         Ok(match command {
             AudioCommand::PlayVoice {
                 voice_id,
@@ -152,9 +133,7 @@ impl ActiveVoiceInternal for ActiveVoice {
                 start,
             } => Self::new(
                 voice_id,
-                VoiceSampleSource::Oscillator(
-                    acacia_audio_voice::voice::oscillator::Oscillator::new(oscillator),
-                ),
+                VoiceSampleSource::Oscillator(acacia_audio_voice::voice::oscillator::Oscillator::new(oscillator)),
                 rate,
                 1,
                 start,
@@ -165,15 +144,7 @@ impl ActiveVoiceInternal for ActiveVoice {
                 voice_id,
                 sampler,
                 start,
-            } => Self::new(
-                voice_id,
-                VoiceSampleSource::Midi(sampler),
-                rate,
-                1,
-                start,
-                rate,
-                4.0,
-            ),
+            } => Self::new(voice_id, VoiceSampleSource::Midi(sampler), rate, 1, start, rate, 4.0),
             AudioCommand::PlayGranular {
                 voice_id,
                 granular,
@@ -187,11 +158,7 @@ impl ActiveVoiceInternal for ActiveVoice {
                 rate,
                 4.0,
             ),
-            AudioCommand::PlaySourceGraph {
-                voice_id,
-                graph,
-                start,
-            } => {
+            AudioCommand::PlaySourceGraph { voice_id, graph, start } => {
                 let channels = graph.channels() as u16;
                 let sample_rate = graph.sample_rate();
                 Self::new(

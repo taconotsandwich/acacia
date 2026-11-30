@@ -220,10 +220,7 @@ fn open_lock_file(path: &Path) -> Result<File, AssetRegistryError> {
     open_lock_file_with_hook(path, || {})
 }
 
-fn open_lock_file_with_hook(
-    path: &Path,
-    after_open: impl FnOnce(),
-) -> Result<File, AssetRegistryError> {
+fn open_lock_file_with_hook(path: &Path, after_open: impl FnOnce()) -> Result<File, AssetRegistryError> {
     match std::fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_file() => {}
         Ok(_) => {
@@ -266,11 +263,9 @@ fn validate_open_lock_identity(path: &Path, file: &File) -> Result<(), AssetRegi
             path: path.to_path_buf(),
             source,
         })?;
-    let named = std::fs::symlink_metadata(path).map_err(|source| {
-        AssetRegistryError::ImportWriteFenceOpen {
-            path: path.to_path_buf(),
-            source,
-        }
+    let named = std::fs::symlink_metadata(path).map_err(|source| AssetRegistryError::ImportWriteFenceOpen {
+        path: path.to_path_buf(),
+        source,
     })?;
     if !opened.file_type().is_file() || !named.file_type().is_file() {
         return Err(AssetRegistryError::Import(format!(
@@ -288,12 +283,7 @@ fn validate_open_lock_identity(path: &Path, file: &File) -> Result<(), AssetRegi
 }
 
 #[cfg(unix)]
-pub fn same_file_identity(
-    _file: &File,
-    opened: &std::fs::Metadata,
-    _path: &Path,
-    named: &std::fs::Metadata,
-) -> bool {
+pub fn same_file_identity(_file: &File, opened: &std::fs::Metadata, _path: &Path, named: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::MetadataExt;
 
     opened.dev() == named.dev() && opened.ino() == named.ino()
@@ -303,12 +293,7 @@ pub fn same_file_identity(
 // handles. The path is reopened the way symlink_metadata opens it, without
 // following a reparse point.
 #[cfg(windows)]
-pub fn same_file_identity(
-    file: &File,
-    _opened: &std::fs::Metadata,
-    path: &Path,
-    _named: &std::fs::Metadata,
-) -> bool {
+pub fn same_file_identity(file: &File, _opened: &std::fs::Metadata, path: &Path, _named: &std::fs::Metadata) -> bool {
     use std::os::windows::fs::OpenOptionsExt;
     const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
     const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
@@ -325,12 +310,7 @@ pub fn same_file_identity(
 }
 
 #[cfg(not(any(unix, windows)))]
-pub fn same_file_identity(
-    _file: &File,
-    _opened: &std::fs::Metadata,
-    _path: &Path,
-    _named: &std::fs::Metadata,
-) -> bool {
+pub fn same_file_identity(_file: &File, _opened: &std::fs::Metadata, _path: &Path, _named: &std::fs::Metadata) -> bool {
     false
 }
 
@@ -362,10 +342,7 @@ fn ensure_marker(layout: &StoreLayout) -> Result<(), AssetRegistryError> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
     }
-    let marker_file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&marker)?;
+    let marker_file = OpenOptions::new().write(true).create_new(true).open(&marker)?;
     marker_file.sync_all()?;
     sync_directory(&layout.live_root)
 }

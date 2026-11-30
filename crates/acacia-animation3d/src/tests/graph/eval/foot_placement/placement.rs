@@ -22,11 +22,7 @@ fn flat_world() -> PhysicsWorld3D {
     world(Some(STANDING.y), Some(STANDING.y))
 }
 
-fn context<'a>(
-    skeleton: &'a Skeleton,
-    world: &'a PhysicsWorld3D,
-    delta_time: f32,
-) -> EvalContext<'a> {
+fn context<'a>(skeleton: &'a Skeleton, world: &'a PhysicsWorld3D, delta_time: f32) -> EvalContext<'a> {
     EvalContext {
         delta_time,
         physics_world: Some(world),
@@ -36,11 +32,7 @@ fn context<'a>(
 }
 
 /// `context` for the character scaled uniformly by `scale` about its root.
-fn scaled_context<'a>(
-    skeleton: &'a Skeleton,
-    world: &'a PhysicsWorld3D,
-    scale: f32,
-) -> EvalContext<'a> {
+fn scaled_context<'a>(skeleton: &'a Skeleton, world: &'a PhysicsWorld3D, scale: f32) -> EvalContext<'a> {
     EvalContext {
         entity_global: Some(Mat4::from_scale_rotation_translation(
             Vec3::splat(scale),
@@ -53,12 +45,7 @@ fn scaled_context<'a>(
 
 /// Plays `input` for `frames` frames, none of which may report, and returns the
 /// last pose.
-fn run(
-    frames: usize,
-    input: &[BoneTransform],
-    state: &mut [u8],
-    ctx: &EvalContext<'_>,
-) -> Vec<BoneTransform> {
+fn run(frames: usize, input: &[BoneTransform], state: &mut [u8], ctx: &EvalContext<'_>) -> Vec<BoneTransform> {
     let mut pose = None;
     for _ in 0..frames {
         let (output, result) = place(&config(), input, state, ctx);
@@ -82,9 +69,7 @@ fn hip_offset(state: &[u8]) -> f32 {
 }
 
 fn model_position(skeleton: &Skeleton, pose: &[BoneTransform], bone: u16) -> Vec3 {
-    compute_model_space_bone(skeleton, pose, bone)
-        .w_axis
-        .truncate()
+    compute_model_space_bone(skeleton, pose, bone).w_axis.truncate()
 }
 
 fn near(a: Vec3, b: Vec3) -> bool {
@@ -103,18 +88,9 @@ fn a_step_lowers_the_hips_to_the_lower_foot_and_plants_both_feet() {
 
     assert!((hip_offset(&state) + 0.05).abs() < 1e-5, "{state:?}");
     assert_eq!(state[..OFFSET as usize], [0; OFFSET as usize]);
-    assert!(near(
-        model_position(&skeleton, &pose, 1),
-        Vec3::new(0.0, 0.95, 0.0)
-    ));
-    assert!(near(
-        model_position(&skeleton, &pose, 4),
-        Vec3::new(-0.2, 0.2, 0.0)
-    ));
-    assert!(near(
-        model_position(&skeleton, &pose, 7),
-        Vec3::new(0.2, 0.05, 0.0)
-    ));
+    assert!(near(model_position(&skeleton, &pose, 1), Vec3::new(0.0, 0.95, 0.0)));
+    assert!(near(model_position(&skeleton, &pose, 4), Vec3::new(-0.2, 0.2, 0.0)));
+    assert!(near(model_position(&skeleton, &pose, 7), Vec3::new(0.2, 0.05, 0.0)));
 }
 
 #[test]
@@ -153,14 +129,10 @@ fn a_turned_leg_keeps_its_animated_bend_direction_when_placed_on_a_step() {
         let pose = run(120, &input, &mut [0; STATE_BYTES], &ctx);
         for [root, mid, foot] in [[2, 3, 4], [5, 6, 7]] {
             let bend = |bones: &[BoneTransform]| {
-                let direction =
-                    model_position(&skeleton, bones, mid) - model_position(&skeleton, bones, root);
+                let direction = model_position(&skeleton, bones, mid) - model_position(&skeleton, bones, root);
                 Vec3::new(direction.x, 0.0, direction.z).normalize()
             };
-            assert!(
-                bend(&input).dot(bend(&pose)) > 0.999,
-                "angle {angle}, knee {mid}"
-            );
+            assert!(bend(&input).dot(bend(&pose)) > 0.999, "angle {angle}, knee {mid}");
             let rise = if foot == 4 { 0.1 } else { -0.05 };
             assert!(near(
                 model_position(&skeleton, &pose, foot),
@@ -184,10 +156,7 @@ fn flat_ground_at_the_animated_height_leaves_the_pose_untouched() {
     let mut state = vec![0; STATE_BYTES];
 
     for _ in 0..30 {
-        assert_eq!(
-            run(1, &skeleton.rest_pose, &mut state, &ctx),
-            skeleton.rest_pose
-        );
+        assert_eq!(run(1, &skeleton.rest_pose, &mut state, &ctx), skeleton.rest_pose);
         assert_eq!(state, [0; STATE_BYTES]);
     }
 }
@@ -271,21 +240,12 @@ fn a_swinging_foot_over_a_step_rises_with_it_and_keeps_its_lift() {
 
         // The hips follow the lower terrain, under the planted foot.
         assert!((hip_offset(&state) + 0.05).abs() < 1e-5, "{state:?}");
-        assert!(near(
-            model_position(&skeleton, &pose, 1),
-            Vec3::new(0.0, 0.95, 0.0)
-        ));
+        assert!(near(model_position(&skeleton, &pose, 1), Vec3::new(0.0, 0.95, 0.0)));
         assert!(
-            near(
-                model_position(&skeleton, &pose, 4),
-                Vec3::new(-0.2, 0.2 + lift, 0.0)
-            ),
+            near(model_position(&skeleton, &pose, 4), Vec3::new(-0.2, 0.2 + lift, 0.0)),
             "lift {lift}"
         );
-        assert!(near(
-            model_position(&skeleton, &pose, 7),
-            Vec3::new(0.2, 0.05, 0.0)
-        ));
+        assert!(near(model_position(&skeleton, &pose, 7), Vec3::new(0.2, 0.05, 0.0)));
     }
 }
 
@@ -302,10 +262,7 @@ fn terrain_beyond_the_max_correction_leaves_its_foot_and_the_hips() {
 
     assert_eq!(hip_offset(&state), 0.0);
     assert_eq!(pose[..5], skeleton.rest_pose[..5]);
-    assert!(near(
-        model_position(&skeleton, &pose, 7),
-        Vec3::new(0.2, 0.2, 0.0)
-    ));
+    assert!(near(model_position(&skeleton, &pose, 7), Vec3::new(0.2, 0.2, 0.0)));
 }
 
 #[test]
@@ -343,18 +300,9 @@ fn a_scaled_character_measures_steps_in_model_units() {
     let pose = run(120, &skeleton.rest_pose, &mut state, &ctx);
 
     assert!((hip_offset(&state) + 0.1).abs() < 1e-5, "{state:?}");
-    assert!(near(
-        model_position(&skeleton, &pose, 1),
-        Vec3::new(0.0, 0.9, 0.0)
-    ));
-    assert!(near(
-        model_position(&skeleton, &pose, 4),
-        Vec3::new(-0.2, 0.2, 0.0)
-    ));
-    assert!(near(
-        model_position(&skeleton, &pose, 7),
-        Vec3::new(0.2, 0.0, 0.0)
-    ));
+    assert!(near(model_position(&skeleton, &pose, 1), Vec3::new(0.0, 0.9, 0.0)));
+    assert!(near(model_position(&skeleton, &pose, 4), Vec3::new(-0.2, 0.2, 0.0)));
+    assert!(near(model_position(&skeleton, &pose, 7), Vec3::new(0.2, 0.0, 0.0)));
 }
 
 #[test]
@@ -372,10 +320,7 @@ fn a_foot_over_a_hole_keeps_its_animated_position_while_the_hips_return() {
     let pose = run(1, &skeleton.rest_pose, &mut state, &ctx);
 
     let returning = hip_offset(&state);
-    assert!(
-        lowered < returning && returning < 0.0,
-        "{lowered} {returning}"
-    );
+    assert!(lowered < returning && returning < 0.0, "{lowered} {returning}");
     assert!(near(model_position(&skeleton, &pose, 7), animated));
 
     let pose = run(120, &skeleton.rest_pose, &mut state, &ctx);
@@ -383,10 +328,7 @@ fn a_foot_over_a_hole_keeps_its_animated_position_while_the_hips_return() {
     assert_eq!(hip_offset(&state), 0.0);
     assert_eq!(pose[..2], skeleton.rest_pose[..2]);
     assert_eq!(pose[5..], skeleton.rest_pose[5..]);
-    assert!(near(
-        model_position(&skeleton, &pose, 4),
-        Vec3::new(-0.2, 0.2, 0.0)
-    ));
+    assert!(near(model_position(&skeleton, &pose, 4), Vec3::new(-0.2, 0.2, 0.0)));
 }
 
 #[test]
@@ -419,10 +361,7 @@ fn restoring_a_captured_state_replays_the_same_next_frame() {
             &ctx,
         );
         assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
-        arena
-            .slot(result.output_slot.expect("output pose"))
-            .transforms
-            .clone()
+        arena.slot(result.output_slot.expect("output pose")).transforms.clone()
     };
     let mut animator = Animator3D::from_graph_handle(handle.clone());
     for _ in 0..5 {

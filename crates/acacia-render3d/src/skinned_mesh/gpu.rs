@@ -3,9 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::{Entity, Resource};
 use acacia_gpu::api::BindGroup;
-use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferStore, BufferUsages, FrameUploadBatch, GpuDevice,
-};
+use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, BufferUsages, FrameUploadBatch, GpuDevice};
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
 
 use super::{SkinInfluence, SkinnedMeshDeformerGpu, SkinnedMeshRenderer3D};
@@ -145,12 +143,8 @@ impl SkinnedMeshGpuStore {
         }
         let deformer = self.deformer.clone()?;
 
-        let layout =
-            DeformationInputLayout::new(mesh.positions.len(), renderer.skin_matrices().len());
-        let output_size = mesh
-            .positions
-            .len()
-            .checked_mul(SURFACE_VERTEX_STRIDE as usize)?;
+        let layout = DeformationInputLayout::new(mesh.positions.len(), renderer.skin_matrices().len());
+        let output_size = mesh.positions.len().checked_mul(SURFACE_VERTEX_STRIDE as usize)?;
         let needs_recreate = self.buffers.get(&entity).is_none_or(|entry| {
             entry.output_capacity < output_size
                 || entry.deformation_capacity < layout.total_bytes()
@@ -187,8 +181,7 @@ impl SkinnedMeshGpuStore {
                 .expect("checked skinned GPU entry disappeared");
             entry.seen_frame = self.frame;
             entry.moving = entry.history_valid;
-            update_entry(entry, renderer, buffers, uploads)
-                .map(|()| (entry.output, dispatch_for(entry)))
+            update_entry(entry, renderer, buffers, uploads).map(|()| (entry.output, dispatch_for(entry)))
         };
         match updated {
             Ok((output, dispatch)) => {
@@ -202,9 +195,7 @@ impl SkinnedMeshGpuStore {
         }
     }
 
-    pub(super) fn take_dispatch_batch(
-        &self,
-    ) -> Option<(acacia_gpu::api::ComputePipeline, Vec<SkinnedMeshDispatch>)> {
+    pub(super) fn take_dispatch_batch(&self) -> Option<(acacia_gpu::api::ComputePipeline, Vec<SkinnedMeshDispatch>)> {
         let pipeline = self.deformer.as_ref()?.pipeline().clone();
         let mut pending = self
             .pending_dispatches
@@ -244,18 +235,13 @@ impl SkinnedMeshGpuStore {
         true
     }
 
-    pub fn cleanup_stale(
-        &mut self,
-        live_entities: &HashSet<Entity>,
-        buffers: &mut BufferStore,
-    ) -> usize {
+    pub fn cleanup_stale(&mut self, live_entities: &HashSet<Entity>, buffers: &mut BufferStore) -> usize {
         let stale = self
             .buffers
             .keys()
             .copied()
             .filter(|entity| {
-                !live_entities.contains(entity)
-                    && self.buffers[entity].seen_frame.wrapping_add(1) < self.frame
+                !live_entities.contains(entity) && self.buffers[entity].seen_frame.wrapping_add(1) < self.frame
             })
             .collect::<Vec<_>>();
         let count = stale.len();
@@ -269,12 +255,7 @@ impl SkinnedMeshGpuStore {
         self.buffers.get(&entity).map(|entry| entry.output)
     }
 
-    pub fn get_current(
-        &mut self,
-        entity: Entity,
-        mesh: &Arc<Mesh>,
-        geometry_revision: u64,
-    ) -> Option<BufferHandle> {
+    pub fn get_current(&mut self, entity: Entity, mesh: &Arc<Mesh>, geometry_revision: u64) -> Option<BufferHandle> {
         self.buffers.get_mut(&entity).and_then(|entry| {
             if entry.geometry_revision != geometry_revision || !Arc::ptr_eq(&entry.mesh, mesh) {
                 return None;
@@ -405,10 +386,7 @@ fn update_entry(
             buffers,
             entry.deformation_inputs,
             entry.layout.morph_position_words,
-            &pack_deltas(
-                renderer.morph_position_deltas(),
-                entry.vertex_count as usize,
-            ),
+            &pack_deltas(renderer.morph_position_deltas(), entry.vertex_count as usize),
         )?;
         queue_words(
             uploads,
@@ -475,12 +453,7 @@ pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRender
             .morph_position_deltas()
             .iter()
             .take(mesh.positions.len())
-            .chain(
-                renderer
-                    .morph_normal_deltas()
-                    .iter()
-                    .take(mesh.positions.len()),
-            )
+            .chain(renderer.morph_normal_deltas().iter().take(mesh.positions.len()))
             .flatten()
             .all(|value| value.is_finite())
         && renderer.influences().len() == mesh.positions.len()

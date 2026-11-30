@@ -63,10 +63,7 @@ fn impulse_reload_preserves_clock_curves_and_underlying_edits() {
         h.render(&mut out);
         for (frame, sample) in out.iter().enumerate() {
             let wet = 0.25 + (frame + 1).min(16) as f32 / 32.0;
-            assert!(
-                (sample - 0.1 * (1.0 - wet)).abs() < 1e-6,
-                "{bus} {frame}: {sample}"
-            );
+            assert!((sample - 0.1 * (1.0 - wet)).abs() < 1e-6, "{bus} {frame}: {sample}");
         }
         h.cancel(curve).unwrap();
         assert!((h.sample() - 0.0875).abs() < 1e-6);
@@ -100,10 +97,7 @@ struct Custom {
 
 impl Custom {
     fn new() -> Self {
-        let mut params = vec![
-            DspParam::boolean("enabled", false),
-            DspParam::integer("mode", 0, 4, 0),
-        ];
+        let mut params = vec![DspParam::boolean("enabled", false), DspParam::integer("mode", 0, 4, 0)];
         for index in 0..12 {
             params.push(DspParam {
                 name: format!("gain{index}").into(),
@@ -179,12 +173,10 @@ fn custom_float_parameters_use_the_same_clock_path_and_reject_discrete_types() {
         let mut h = Harness::gain(bus);
         h.effect = if bus {
             h.mixer.remove_effect(h.effect).unwrap();
-            h.mixer
-                .add_custom_effect(BusId(0), |_, _, _| Box::new(Custom::new()))
+            h.mixer.add_custom_effect(BusId(0), |_, _, _| Box::new(Custom::new()))
         } else {
             h.audio.remove_effect(h.effect).unwrap();
-            h.audio
-                .add_custom_effect(h.voice, |_, _, _| Box::new(Custom::new()))
+            h.audio.add_custom_effect(h.voice, |_, _, _| Box::new(Custom::new()))
         }
         .unwrap();
         assert!(h.schedule(0, &[point(0, 1.0)]).is_err());

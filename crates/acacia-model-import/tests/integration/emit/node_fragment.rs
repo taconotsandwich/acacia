@@ -1,7 +1,7 @@
 use super::*;
 use acacia_node::{
-    NodeData, NodeDimension, NodeError, NodeFile, NodeHeader, NodeInstanceResolver, NodeSettings,
-    TransformData3D, expand_all_instances,
+    NodeData, NodeDimension, NodeError, NodeFile, NodeHeader, NodeInstanceResolver, NodeSettings, TransformData3D,
+    expand_all_instances,
 };
 use uuid::Uuid;
 
@@ -39,9 +39,7 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     let dimensions = acacia_node::load::resolve_typed_node_dimensions(&file)
         .expect("emitted node bytes must pass canonical dimension validation");
     assert!(
-        file.nodes
-            .iter()
-            .all(|node| dimensions[&node.id] == NodeDimension::D3),
+        file.nodes.iter().all(|node| dimensions[&node.id] == NodeDimension::D3),
         "every node the model emitter produces is 3D content"
     );
 
@@ -50,11 +48,7 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     let root = &file.nodes[0];
     assert_eq!(root.parent, None);
     assert_eq!(&*root.name, "Hero");
-    assert!(
-        file.nodes[1..]
-            .iter()
-            .all(|node| node.parent == Some(root.id))
-    );
+    assert!(file.nodes[1..].iter().all(|node| node.parent == Some(root.id)));
 
     let component_id = |key: &str| DescriptorKey::new(key).unwrap().descriptor_id().to_string();
     assert!(
@@ -64,8 +58,8 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     let animator_key = DescriptorKey::new("acacia.animation.Animator3D").unwrap();
     let graph_field = FieldId::from_component_field(&animator_key, "Graph").to_string();
     assert_eq!(
-        root.components[&animator_key.descriptor_id().to_string()]
-            [acacia_node::file::COMPONENT_FIELDS_FIELD][graph_field.as_str()]
+        root.components[&animator_key.descriptor_id().to_string()][acacia_node::file::COMPONENT_FIELDS_FIELD]
+            [graph_field.as_str()]
         .as_str(),
         Some(AssetId::NIL.to_string().as_str()),
         "importing a model must not auto-play its first clip"
@@ -78,11 +72,7 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
         root.components
             .contains_key(&component_id("acacia.animation.SkeletonRef"))
     );
-    let mesh_a = file
-        .nodes
-        .iter()
-        .find(|node| &*node.name == "MeshA")
-        .unwrap();
+    let mesh_a = file.nodes.iter().find(|node| &*node.name == "MeshA").unwrap();
     assert!(
         mesh_a
             .components
@@ -175,8 +165,8 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
         }],
     };
 
-    let (expanded, metas) = expand_all_instances(world, &mut resolver)
-        .expect("an emitted model fragment must expand as a node instance");
+    let (expanded, metas) =
+        expand_all_instances(world, &mut resolver).expect("an emitted model fragment must expand as a node instance");
 
     assert_eq!(metas.len(), 1);
     assert_eq!(metas[0].instance_root_id, instance_root);

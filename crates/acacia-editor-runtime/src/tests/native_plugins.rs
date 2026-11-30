@@ -11,14 +11,14 @@ fn native_data_manifest_path(project: &Path) -> std::path::PathBuf {
 }
 
 fn read_native_manifest(project: &Path) -> serde_json::Value {
-    let text = std::fs::read_to_string(native_manifest_path(project))
-        .expect("the native behavior manifest should exist");
+    let text =
+        std::fs::read_to_string(native_manifest_path(project)).expect("the native behavior manifest should exist");
     serde_json::from_str(&text).expect("the native behavior manifest should be JSON")
 }
 
 fn read_native_data_manifest(project: &Path) -> serde_json::Value {
-    let text = std::fs::read_to_string(native_data_manifest_path(project))
-        .expect("the native data manifest should exist");
+    let text =
+        std::fs::read_to_string(native_data_manifest_path(project)).expect("the native data manifest should exist");
     serde_json::from_str(&text).expect("the native data manifest should be JSON")
 }
 
@@ -58,11 +58,7 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     // whole state comes from an engine resource still reaches the editor. Its
     // descriptor omits the empty field list, as every descriptor does.
     assert!(manifest["behaviors"][0]["descriptor"].is_object());
-    assert!(
-        manifest["behaviors"][0]["descriptor"]
-            .get("fields")
-            .is_none()
-    );
+    assert!(manifest["behaviors"][0]["descriptor"].get("fields").is_none());
 
     let behavior = &manifest["behaviors"][1];
     let fields = behavior["descriptor"]["fields"].as_array().unwrap();
@@ -104,10 +100,7 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     assert_eq!(list_fields[2]["ty"]["kind"], "array");
     assert_eq!(list_fields[2]["ty"]["element"]["kind"], "entityRef");
     assert_eq!(list_fields[0]["defaultValue"], serde_json::json!([]));
-    assert_eq!(
-        list_fields[1]["defaultValue"],
-        serde_json::json!(["unauthored"])
-    );
+    assert_eq!(list_fields[1]["defaultValue"], serde_json::json!(["unauthored"]));
     assert_eq!(list_fields[2]["defaultValue"], serde_json::json!([]));
 }
 
@@ -168,11 +161,7 @@ fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
         project_root: project,
         script_crates: vec![crate_dir.canonicalize().unwrap()],
     };
-    std::fs::write(
-        root.join("current.json"),
-        serde_json::to_vec(&image).unwrap(),
-    )
-    .unwrap();
+    std::fs::write(root.join("current.json"), serde_json::to_vec(&image).unwrap()).unwrap();
     manifest
 }
 
@@ -230,9 +219,7 @@ fn enter_with_unbuilt_native_plugin_fails_actionably() {
         .expect_err("an unbuilt native plugin must block entering play");
     let message = err.to_string();
     assert!(
-        message.contains("ghost")
-            && message.contains("no compiled dylib")
-            && message.contains("cargo build"),
+        message.contains("ghost") && message.contains("no compiled dylib") && message.contains("cargo build"),
         "the error must name the plugin and tell the user to build it: {message}"
     );
     assert!(

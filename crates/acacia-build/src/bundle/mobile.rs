@@ -15,32 +15,23 @@ pub fn assemble_mobile_application(
     deadline: Option<Instant>,
     canceled: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<PathBuf, BuildError> {
-    acacia_process_supervisor::check_cancellation(
-        "assemble mobile application",
-        deadline,
-        canceled,
-    )?;
+    acacia_process_supervisor::check_cancellation("assemble mobile application", deadline, canceled)?;
     let project = project.canonicalize()?;
     let (mut command, artifact) = match target {
         TargetPlatform::Android => {
             let mut command = Command::new(project.join(super::GRADLE_WRAPPER));
-            command.arg("-p").arg(&project).args([
-                "assembleDebug",
-                "--no-daemon",
-                "--console=plain",
-            ]);
+            command
+                .arg("-p")
+                .arg(&project)
+                .args(["assembleDebug", "--no-daemon", "--console=plain"]);
             if let Some(java_home) = resolve_java_home(deadline, canceled)? {
                 command.env("JAVA_HOME", java_home);
             }
-            (
-                command,
-                project.join("app/build/outputs/apk/debug/app-debug.apk"),
-            )
+            (command, project.join("app/build/outputs/apk/debug/app-debug.apk"))
         }
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
-            let xcodebuild = acacia_fs::find_executable("xcodebuild").ok_or_else(|| {
-                BuildError::Other("could not find `xcodebuild` on PATH; install Xcode".to_owned())
-            })?;
+            let xcodebuild = acacia_fs::find_executable("xcodebuild")
+                .ok_or_else(|| BuildError::Other("could not find `xcodebuild` on PATH; install Xcode".to_owned()))?;
             let configuration = match profile {
                 BuildProfile::Dev => "Debug",
                 BuildProfile::Release => "Release",
@@ -78,12 +69,8 @@ pub fn assemble_mobile_application(
             )));
         }
     };
-    let output = acacia_process_supervisor::run_captured(
-        &mut command,
-        "assemble mobile application",
-        deadline,
-        canceled,
-    )?;
+    let output =
+        acacia_process_supervisor::run_captured(&mut command, "assemble mobile application", deadline, canceled)?;
     if !output.status.success() {
         return Err(BuildError::Other(format!(
             "assemble mobile application failed ({}):\n{}\n{}",

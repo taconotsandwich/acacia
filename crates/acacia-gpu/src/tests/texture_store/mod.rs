@@ -125,11 +125,5 @@ fn write_mip_rejects_out_of_range_level() {
             },
         )
         .unwrap_err();
-    assert!(matches!(
-        error,
-        GpuError::InvalidTextureMip {
-            level: 2,
-            mip_count: 2
-        }
-    ));
+    assert!(matches!(error, GpuError::InvalidTextureMip { level: 2, mip_count: 2 }));
 }

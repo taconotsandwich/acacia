@@ -3,10 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-fn validate_base_camera(
-    world: &acacia_ecs::World,
-    entity: acacia_core::Entity,
-) -> Result<(), StatusCode> {
+fn validate_base_camera(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Result<(), StatusCode> {
     if !world.is_alive(entity) {
         set_last_error("entity is not alive");
         return Err(StatusCode::EntityDead);
@@ -25,10 +22,7 @@ fn validate_base_camera(
     Ok(())
 }
 
-fn validate_overlay_camera(
-    world: &acacia_ecs::World,
-    entity: acacia_core::Entity,
-) -> Result<(), StatusCode> {
+fn validate_overlay_camera(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Result<(), StatusCode> {
     if !world.is_alive(entity) {
         set_last_error("overlay entity is not alive");
         return Err(StatusCode::EntityDead);
@@ -48,10 +42,7 @@ fn validate_overlay_camera(
 }
 
 fn ensure_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_render3d::CameraOverlayStack {
-    if world
-        .get_resource::<acacia_render3d::CameraOverlayStack>()
-        .is_none()
-    {
+    if world.get_resource::<acacia_render3d::CameraOverlayStack>().is_none() {
         world.insert_resource(acacia_render3d::CameraOverlayStack::default());
     }
     world.resource_mut::<acacia_render3d::CameraOverlayStack>()
@@ -76,11 +67,7 @@ pub extern "C" fn acacia_camera3d_get_overlay_count(entity: FfiEntity) -> i32 {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_camera3d_get_overlay(
-    entity: FfiEntity,
-    index: i32,
-    out: Out<'_, FfiEntity>,
-) -> StatusCode {
+pub extern "C" fn acacia_camera3d_get_overlay(entity: FfiEntity, index: i32, out: Out<'_, FfiEntity>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -178,10 +165,7 @@ pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEnt
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_camera3d_remove_overlay(
-    entity: FfiEntity,
-    overlay: FfiEntity,
-) -> StatusCode {
+pub extern "C" fn acacia_camera3d_remove_overlay(entity: FfiEntity, overlay: FfiEntity) -> StatusCode {
     let base = acacia_core::Entity::from(entity);
     let overlay_entity = acacia_core::Entity::from(overlay);
 

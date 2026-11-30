@@ -4,12 +4,9 @@ use acacia_app::App;
 use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_loader::{
-    GraphicsManifest, GraphicsPreference, RuntimeManifest,
-    SoftwareAdapterPolicy as ManifestAdapterPolicy,
+    GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy as ManifestAdapterPolicy,
 };
-use acacia_node::{
-    NodeComponentRegistry, NodeFile, canonicalize_node_components, load_node_file_into_world,
-};
+use acacia_node::{NodeComponentRegistry, NodeFile, canonicalize_node_components, load_node_file_into_world};
 use acacia_render::ScreenSize;
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_window::{WindowState, Windows};
@@ -29,19 +26,15 @@ pub(crate) fn start_player(
     data: &Path,
     (width, height): (u32, u32),
 ) -> Option<PlayerFrames> {
-    let manifest =
-        acacia_project::manifest::ProjectManifest::load(project).expect("load project manifest");
+    let manifest = acacia_project::manifest::ProjectManifest::load(project).expect("load project manifest");
     let packages = manifest
         .resolve_engine_packages()
         .expect("resolve engine packages")
         .enabled()
         .to_vec();
-    let renderers = acacia_render::config::compile_project_renderers(
-        project,
-        &acacia_asset::ImportTarget::editor(),
-        &packages,
-    )
-    .expect("compile project renderers");
+    let renderers =
+        acacia_render::config::compile_project_renderers(project, &acacia_asset::ImportTarget::editor(), &packages)
+            .expect("compile project renderers");
     std::fs::create_dir_all(data).expect("create data");
     std::fs::write(
         data.join("runtime.bin"),
@@ -77,24 +70,19 @@ pub(crate) fn start_player(
         acacia_runtime::AppBoot::at(data)
             .graphics(acacia_runtime::PlayerGraphics::Device { device, shaders })
             .prepare(move |app, _| {
-                let (canonical, issues) = canonicalize_node_components(
-                    &world,
-                    &app.world.resource::<NodeComponentRegistry>(),
-                );
+                let (canonical, issues) =
+                    canonicalize_node_components(&world, &app.world.resource::<NodeComponentRegistry>());
                 if !issues.is_empty() {
                     return Err(issues.join("; "));
                 }
-                load_node_file_into_world(&mut app.world, &canonical)
-                    .map_err(|error| error.to_string())?;
+                load_node_file_into_world(&mut app.world, &canonical).map_err(|error| error.to_string())?;
                 let primary = {
                     let window = app.world.resource_mut::<WindowState>();
                     window.width = width;
                     window.height = height;
                     window.clone()
                 };
-                app.world
-                    .resource_mut::<Windows>()
-                    .sync_primary_state(&primary);
+                app.world.resource_mut::<Windows>().sync_primary_state(&primary);
                 app.world.insert_resource(ScreenSize { width, height });
                 let target = {
                     let gpu = app.world.resource::<GpuDevice>().clone();
@@ -117,9 +105,7 @@ impl PlayerFrames {
         let gpu = self.app.world.resource::<GpuDevice>().clone();
         let target = self.app.world.resource::<FrameTarget>();
         let textures = self.app.world.resource::<TextureStore>();
-        let texture = textures
-            .texture(target.texture)
-            .expect("frame target texture");
+        let texture = textures.texture(target.texture).expect("frame target texture");
         pollster::block_on(read_texture_rgba8(&gpu, texture, self.width, self.height))
     }
 }

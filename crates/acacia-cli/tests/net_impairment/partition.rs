@@ -34,13 +34,7 @@ pub(super) fn run(
         }
     }
     qdisc.lift_partition();
-    wait_for_partition_recovery(
-        server,
-        clients,
-        http_port,
-        profile.client_count,
-        state_timeout,
-    );
+    wait_for_partition_recovery(server, clients, http_port, profile.client_count, state_timeout);
 }
 
 fn wait_for_partition_recovery(

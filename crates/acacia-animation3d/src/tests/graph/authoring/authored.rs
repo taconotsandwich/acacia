@@ -4,8 +4,8 @@
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GRAPH_REQUIRED_PROPERTY, GraphAssetValue, GraphDiagnostics, GraphDocument, GraphElementId,
-    GraphListValue, GraphSchemaProvider, GraphValue, PropertyDescriptor, VariableId,
+    GRAPH_REQUIRED_PROPERTY, GraphAssetValue, GraphDiagnostics, GraphDocument, GraphElementId, GraphListValue,
+    GraphSchemaProvider, GraphValue, PropertyDescriptor, VariableId,
 };
 
 use crate::graph::authoring::{AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema};
@@ -81,26 +81,18 @@ fn undefaulted_fields_declare_the_blank_of_their_type() {
             checked += 1;
             match (value_type, blank) {
                 (
-                    Keys::TYPE_CLIP
-                    | Keys::TYPE_RETARGET_MAP
-                    | Keys::TYPE_MIRROR_MAP
-                    | Keys::TYPE_MOTION_DATABASE,
+                    Keys::TYPE_CLIP | Keys::TYPE_RETARGET_MAP | Keys::TYPE_MIRROR_MAP | Keys::TYPE_MOTION_DATABASE,
                     GraphValue::Asset(asset),
                 ) => {
                     assert_eq!(asset.asset, AssetId::NIL, "{context}");
                     assert_eq!(
-                        asset
-                            .expected
-                            .as_ref()
-                            .map(|expected| expected.key.as_str()),
+                        asset.expected.as_ref().map(|expected| expected.key.as_str()),
                         Some(value_type),
                         "{context}: the picker narrows by this"
                     );
                 }
                 (
-                    Keys::TYPE_FLOAT_PARAMETER
-                    | Keys::TYPE_INT_PARAMETER
-                    | Keys::TYPE_VEC3_PARAMETER,
+                    Keys::TYPE_FLOAT_PARAMETER | Keys::TYPE_INT_PARAMETER | Keys::TYPE_VEC3_PARAMETER,
                     GraphValue::Variable(variable),
                 ) => assert_eq!(*variable, VariableId::NIL, "{context}"),
                 (Keys::TYPE_STRING, GraphValue::String(text)) => assert_eq!(text, "", "{context}"),
@@ -132,10 +124,7 @@ fn a_state_without_a_name_is_reported_on_the_states_property() {
 
     let failure = compile(&graph.builder.graph).expect_err("a state without a name");
     let message = &failure.diagnostics.as_slice()[0].message;
-    assert!(
-        message.contains("state name must not be empty"),
-        "{message}"
-    );
+    assert!(message.contains("state name must not be empty"), "{message}");
 }
 
 #[test]
@@ -182,32 +171,17 @@ fn a_blank_optional_reference_compiles_as_unset() {
 #[test]
 fn every_declared_list_element_is_what_lowering_reads() {
     for (kind_key, property_key, filled) in [
-        (
-            Keys::NODE_BLEND_SPACE_1D,
-            Keys::PROPERTY_ENTRIES,
-            &["clip"][..],
-        ),
-        (
-            Keys::NODE_BLEND_SPACE_2D,
-            Keys::PROPERTY_ENTRIES,
-            &["clip"][..],
-        ),
+        (Keys::NODE_BLEND_SPACE_1D, Keys::PROPERTY_ENTRIES, &["clip"][..]),
+        (Keys::NODE_BLEND_SPACE_2D, Keys::PROPERTY_ENTRIES, &["clip"][..]),
         (Keys::NODE_FULL_BODY_IK, Keys::PROPERTY_EFFECTORS, &[][..]),
-        (
-            Keys::NODE_FULL_BODY_IK,
-            Keys::PROPERTY_BONE_SETTINGS,
-            &[][..],
-        ),
+        (Keys::NODE_FULL_BODY_IK, Keys::PROPERTY_BONE_SETTINGS, &[][..]),
         (Keys::NODE_IK_CHAIN, Keys::PROPERTY_BONE_CHAIN, &[][..]),
         (Keys::NODE_LOOK_AT, Keys::PROPERTY_BONE_CHAIN, &[][..]),
         (Keys::NODE_LAYER_BLEND, Keys::PROPERTY_MASK_WEIGHTS, &[][..]),
     ] {
         let property = declared(kind_key, property_key);
         let mut graph = KindGraph::complete(&kind(kind_key));
-        let mut element = property
-            .element
-            .clone()
-            .expect("the list declares its element");
+        let mut element = property.element.clone().expect("the list declares its element");
         if let GraphValue::Map(map) = &mut element {
             for field in filled {
                 map.values.insert(
@@ -234,8 +208,7 @@ fn every_declared_list_element_is_what_lowering_reads() {
         *values = vec![element; count];
         graph.set(&property, value);
 
-        compile(&graph.builder.graph)
-            .unwrap_or_else(|failure| panic!("{kind_key} {property_key}: {failure:?}"));
+        compile(&graph.builder.graph).unwrap_or_else(|failure| panic!("{kind_key} {property_key}: {failure:?}"));
     }
 }
 
@@ -321,9 +294,7 @@ fn a_sample_outside_its_range_warns_and_still_compiles() {
     let GraphValue::Map(entry) = &mut list.values[0] else {
         panic!("an entry is a map");
     };
-    entry
-        .values
-        .insert("position".to_string(), GraphValue::F64(2.0));
+    entry.values.insert("position".to_string(), GraphValue::F64(2.0));
     graph.set(&entries, value);
 
     compile(&graph.builder.graph).expect("a range does not change evaluation");
@@ -331,11 +302,7 @@ fn a_sample_outside_its_range_warns_and_still_compiles() {
     let diagnostic = found.iter().next().expect("one warning");
     assert_eq!(diagnostic.code, "animation3d.sample_out_of_range");
     assert_eq!(diagnostic.element, Some(GraphElementId::Node(graph.node)));
-    assert!(
-        diagnostic.message.contains("entry 0"),
-        "{}",
-        diagnostic.message
-    );
+    assert!(diagnostic.message.contains("entry 0"), "{}", diagnostic.message);
 }
 
 #[test]
@@ -362,10 +329,7 @@ fn compiled_nodes_name_their_authored_source_through_the_artifact() {
         source_of(|node| matches!(node, GraphNode::SampleClip { .. })),
         Some(play.id.uuid())
     );
-    assert_eq!(
-        source_of(|node| matches!(node, GraphNode::Output { .. })),
-        None
-    );
+    assert_eq!(source_of(|node| matches!(node, GraphNode::Output { .. })), None);
 }
 
 #[test]

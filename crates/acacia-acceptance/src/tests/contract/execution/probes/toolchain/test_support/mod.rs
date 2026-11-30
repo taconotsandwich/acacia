@@ -6,8 +6,8 @@ use std::{
 };
 
 use super::{
-    ANDROID_RUST_TARGET, MAX_PROBE_DIRECTORY_ENTRIES, ProbeCommandOutput, ProbeSystem,
-    RustTargetCompileOutput, WEB_RUST_TARGET,
+    ANDROID_RUST_TARGET, MAX_PROBE_DIRECTORY_ENTRIES, ProbeCommandOutput, ProbeSystem, RustTargetCompileOutput,
+    WEB_RUST_TARGET,
 };
 
 #[derive(Default)]
@@ -26,9 +26,7 @@ pub(crate) struct TestProbeSystem {
 
 impl TestProbeSystem {
     pub(crate) fn new(label: &str) -> Self {
-        let root = std::env::temp_dir()
-            .join("acacia-capability-probe-tests")
-            .join(label);
+        let root = std::env::temp_dir().join("acacia-capability-probe-tests").join(label);
         let mut system = Self {
             root: root.clone(),
             host_os: "linux".to_owned(),
@@ -69,8 +67,7 @@ impl TestProbeSystem {
         if let Some(parent) = path.parent() {
             self.add_dir(parent.to_path_buf());
         }
-        self.files
-            .insert(path, b"reviewed executable bytes".to_vec());
+        self.files.insert(path, b"reviewed executable bytes".to_vec());
     }
 
     /// A link at `link` that resolves to `target`.
@@ -86,29 +83,17 @@ impl TestProbeSystem {
     }
 
     pub(crate) fn remove_dir_tree(&mut self, path: &Path) {
-        self.directories
-            .retain(|candidate| !candidate.starts_with(path));
-        self.files
-            .retain(|candidate, _| !candidate.starts_with(path));
+        self.directories.retain(|candidate| !candidate.starts_with(path));
+        self.files.retain(|candidate, _| !candidate.starts_with(path));
     }
 
     pub(crate) fn remove_file(&mut self, path: &Path) {
         self.files.remove(path);
     }
 
-    pub(crate) fn command(
-        &mut self,
-        program: PathBuf,
-        arguments: &[&str],
-        success: bool,
-        stdout: &str,
-        stderr: &str,
-    ) {
+    pub(crate) fn command(&mut self, program: PathBuf, arguments: &[&str], success: bool, stdout: &str, stderr: &str) {
         self.commands.insert(
-            (
-                program,
-                arguments.iter().map(|value| (*value).to_owned()).collect(),
-            ),
+            (program, arguments.iter().map(|value| (*value).to_owned()).collect()),
             Ok(ProbeCommandOutput {
                 success,
                 stdout: stdout.as_bytes().to_vec(),
@@ -141,8 +126,8 @@ impl TestProbeSystem {
     pub(crate) fn successful_target_compilation(&mut self, rustc: PathBuf, target: &str) {
         let artifact = match target {
             WEB_RUST_TARGET => vec![
-                0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
-                0x03, 0x02, 0x01, 0x00, 0x0a, 0x04, 0x01, 0x02, 0x00, 0x0b,
+                0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x04, 0x01, 0x60, 0x00, 0x00, 0x03, 0x02, 0x01,
+                0x00, 0x0a, 0x04, 0x01, 0x02, 0x00, 0x0b,
             ],
             ANDROID_RUST_TARGET => {
                 let mut artifact = b"rust\0\0\0reviewed metadata".to_vec();
@@ -242,22 +227,12 @@ impl ProbeSystem for TestProbeSystem {
         match self.commands.get(&key) {
             Some(Ok(output)) => Ok(output.clone()),
             Some(Err(error)) => Err(io::Error::new(error.kind(), error.to_string())),
-            None => Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "unregistered fake command",
-            )),
+            None => Err(io::Error::new(io::ErrorKind::NotFound, "unregistered fake command")),
         }
     }
 
-    fn compile_rust_target(
-        &self,
-        rustc: &Path,
-        target: &str,
-    ) -> io::Result<RustTargetCompileOutput> {
-        match self
-            .target_compilations
-            .get(&(rustc.to_path_buf(), target.to_owned()))
-        {
+    fn compile_rust_target(&self, rustc: &Path, target: &str) -> io::Result<RustTargetCompileOutput> {
+        match self.target_compilations.get(&(rustc.to_path_buf(), target.to_owned())) {
             Some(Ok(output)) => Ok(output.clone()),
             Some(Err(error)) => Err(io::Error::new(error.kind(), error.to_string())),
             None => Err(io::Error::new(

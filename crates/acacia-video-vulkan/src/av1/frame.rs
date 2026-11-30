@@ -3,9 +3,8 @@ use super::frame_refs::{mark_invalid_frame_ids, parse_skip_mode, relative_distan
 use super::frame_type::parse_type_specific_fields;
 use super::motion::{FilmGrain, GlobalMotion, parse_film_grain, parse_global_motion};
 use super::params::{
-    Cdef, DeltaParameters, LoopFilter, LoopRestoration, Quantization, Segmentation, parse_cdef,
-    parse_delta_parameters, parse_loop_filter, parse_loop_restoration, parse_quantization,
-    parse_segmentation,
+    Cdef, DeltaParameters, LoopFilter, LoopRestoration, Quantization, Segmentation, parse_cdef, parse_delta_parameters,
+    parse_loop_filter, parse_loop_restoration, parse_quantization, parse_segmentation,
 };
 use super::reference::{ReferenceMetadata, ReferenceState};
 use super::sequence::{SELECT_INTEGER_MV, SELECT_SCREEN_CONTENT_TOOLS, SequenceHeader};
@@ -159,8 +158,7 @@ pub(super) fn parse_frame_header(
     references: &mut ReferenceState,
 ) -> ParseResult<ParsedHeader> {
     let mut bits = BitReader::new(payload);
-    let show_existing_frame =
-        !sequence.reduced_still_picture_header && bits.bit("show_existing_frame")?;
+    let show_existing_frame = !sequence.reduced_still_picture_header && bits.bit("show_existing_frame")?;
     if show_existing_frame {
         return parse_show_existing(&mut bits, sequence, references, temporal_id, spatial_id);
     }
@@ -224,8 +222,7 @@ pub(super) fn parse_frame_header(
     } else {
         PRIMARY_REF_NONE
     };
-    let buffer_removal_time_present =
-        consume_buffer_removal_times(&mut bits, sequence, temporal_id, spatial_id)?;
+    let buffer_removal_time_present = consume_buffer_removal_times(&mut bits, sequence, temporal_id, spatial_id)?;
 
     let type_fields = parse_type_specific_fields(
         &mut bits,
@@ -240,9 +237,8 @@ pub(super) fn parse_frame_header(
         order_hint,
         current_frame_id,
     )?;
-    let disable_frame_end_update_cdf = sequence.reduced_still_picture_header
-        || disable_cdf_update
-        || bits.bit("disable_frame_end_update_cdf")?;
+    let disable_frame_end_update_cdf =
+        sequence.reduced_still_picture_header || disable_cdf_update || bits.bit("disable_frame_end_update_cdf")?;
     let tile_info = parse_tile_info(
         &mut bits,
         sequence,
@@ -262,11 +258,7 @@ pub(super) fn parse_frame_header(
         primary_metadata.map(|metadata| &metadata.segmentation),
     )?;
     let coded_lossless = segmentation.lossless.iter().all(|lossless| *lossless);
-    let delta_parameters = parse_delta_parameters(
-        &mut bits,
-        quantization.base_q_idx,
-        type_fields.allow_intrabc,
-    )?;
+    let delta_parameters = parse_delta_parameters(&mut bits, quantization.base_q_idx, type_fields.allow_intrabc)?;
     let loop_filter = parse_loop_filter(
         &mut bits,
         sequence,
@@ -274,19 +266,12 @@ pub(super) fn parse_frame_header(
         type_fields.allow_intrabc,
         primary_metadata.map(|metadata| &metadata.loop_filter),
     )?;
-    let cdef = parse_cdef(
-        &mut bits,
-        sequence,
-        coded_lossless,
-        type_fields.allow_intrabc,
-    )?;
+    let cdef = parse_cdef(&mut bits, sequence, coded_lossless, type_fields.allow_intrabc)?;
     // AV1 section 5.9.2 distinguishes losslessness at coded resolution from
     // losslessness after super-resolution; restoration is disabled only for
     // the latter (`AllLossless`).
-    let all_lossless =
-        coded_lossless && type_fields.size.frame_width == type_fields.size.upscaled_width;
-    let loop_restoration =
-        parse_loop_restoration(&mut bits, sequence, all_lossless, type_fields.allow_intrabc)?;
+    let all_lossless = coded_lossless && type_fields.size.frame_width == type_fields.size.upscaled_width;
+    let loop_restoration = parse_loop_restoration(&mut bits, sequence, all_lossless, type_fields.allow_intrabc)?;
     let tx_mode = if coded_lossless {
         0
     } else if bits.bit("tx_mode_select")? {
@@ -453,17 +438,11 @@ fn derive_reference_hints(
     Ok((hints, sign_bias))
 }
 
-fn consume_frame_presentation_time(
-    bits: &mut BitReader<'_>,
-    sequence: &SequenceHeader,
-) -> ParseResult<()> {
+fn consume_frame_presentation_time(bits: &mut BitReader<'_>, sequence: &SequenceHeader) -> ParseResult<()> {
     if let (Some(timing), Some(model)) = (&sequence.timing_info, &sequence.decoder_model_info)
         && !timing.equal_picture_interval
     {
-        bits.bits(
-            model.frame_presentation_time_length,
-            "frame_presentation_time",
-        )?;
+        bits.bits(model.frame_presentation_time_length, "frame_presentation_time")?;
     }
     Ok(())
 }

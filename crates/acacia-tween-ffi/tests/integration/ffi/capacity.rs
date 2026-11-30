@@ -23,31 +23,16 @@ fn raw_capacity_and_statistics_validate_pointers_and_configuration() {
         let mut statistics = core::mem::MaybeUninit::<TweenStatisticsFfi>::uninit();
         // SAFETY: null is an intentionally rejected input; other pointers refer to live aligned storage.
         unsafe {
-            assert_eq!(
-                acacia_tween_init_capacity(None),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
-                acacia_tween_get_statistics(Out::null()),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_tween_init_capacity(None), StatusCode::InvalidArgument);
+            assert_eq!(acacia_tween_get_statistics(Out::null()), StatusCode::InvalidArgument);
             capacity.tweens = u32::MAX;
-            assert_eq!(
-                acacia_tween_init_capacity(Some(&capacity)),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(acacia_tween_init_capacity(Some(&capacity)), StatusCode::InvalidArgument);
             capacity.tweens = 1;
             assert_eq!(acacia_tween_init_capacity(Some(&capacity)), StatusCode::Ok);
             assert_eq!(acacia_tween_init_capacity(Some(&capacity)), StatusCode::Ok);
             capacity.callbacks = 2;
-            assert_eq!(
-                acacia_tween_init_capacity(Some(&capacity)),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
-                acacia_tween_get_statistics(Out::from(&mut statistics)),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_tween_init_capacity(Some(&capacity)), StatusCode::InvalidArgument);
+            assert_eq!(acacia_tween_get_statistics(Out::from(&mut statistics)), StatusCode::Ok);
             let statistics = statistics.assume_init();
             assert_eq!(statistics.reserved_callbacks, 0);
             assert_eq!(statistics.pending_notifications, 0);
@@ -63,10 +48,7 @@ fn managed_handler_reservation_reuses_full_slot_and_stops_after_dispatch() {
     let entity = world.spawn();
     world.add_component(entity, LocalTransform3D::identity());
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            acacia_tween_init_capacity(Some(&capacity())),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tween_init_capacity(Some(&capacity())), StatusCode::Ok);
         let lease = Lease::play(&position(entity), 1).unwrap();
         let mut applied = 99;
         // SAFETY: lease is retained and the byte output is writable.

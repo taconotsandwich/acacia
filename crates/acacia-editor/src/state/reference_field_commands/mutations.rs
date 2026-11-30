@@ -15,30 +15,25 @@ impl EditorState {
         self.rebuild_expanded();
         let mut next_nodes = self.nodes.clone();
         for node in next_nodes.iter_mut().filter(|node| node.instance.is_none()) {
-            self.sweep_unreachable_references(node).map_err(|message| {
-                EditorStateError::InvalidReferenceGraph {
+            self.sweep_unreachable_references(node)
+                .map_err(|message| EditorStateError::InvalidReferenceGraph {
                     node_id: node.id.clone(),
                     message,
-                }
-            })?;
+                })?;
         }
 
         let instance_nodes = self
             .expanded_nodes
             .iter()
-            .filter_map(|node| {
-                self.expansion
-                    .get(&node.id)
-                    .cloned()
-                    .map(|meta| (node.clone(), meta))
-            })
+            .filter_map(|node| self.expansion.get(&node.id).cloned().map(|meta| (node.clone(), meta)))
             .collect::<Vec<_>>();
         for (mut effective, meta) in instance_nodes {
-            self.sweep_unreachable_references(&mut effective)
-                .map_err(|message| EditorStateError::InvalidReferenceGraph {
+            self.sweep_unreachable_references(&mut effective).map_err(|message| {
+                EditorStateError::InvalidReferenceGraph {
                     node_id: effective.id.clone(),
                     message,
-                })?;
+                }
+            })?;
             let root = next_nodes
                 .iter_mut()
                 .find(|node| node.id == meta.instance_root_id)
@@ -74,12 +69,7 @@ impl EditorState {
         field: &str,
         type_id: Option<u64>,
     ) -> Result<(), EditorStateError> {
-        self.set_node_reference_type(
-            node_id,
-            ReferenceFieldOwner::Component(component),
-            field,
-            type_id,
-        )
+        self.set_node_reference_type(node_id, ReferenceFieldOwner::Component(component), field, type_id)
     }
 
     pub fn set_node_script_reference_type(
@@ -90,12 +80,7 @@ impl EditorState {
         type_id: Option<u64>,
     ) -> Result<(), EditorStateError> {
         let field = self.canonical_script_reference_path(script, field);
-        self.set_node_reference_type(
-            node_id,
-            ReferenceFieldOwner::Script(script),
-            &field,
-            type_id,
-        )
+        self.set_node_reference_type(node_id, ReferenceFieldOwner::Script(script), &field, type_id)
     }
 
     pub(in crate::state) fn mutate_node_component_reference_collection(
@@ -124,13 +109,7 @@ impl EditorState {
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
         let path = self.canonical_script_reference_path(script, path);
-        self.mutate_node_reference_collection(
-            node_id,
-            ReferenceFieldOwner::Script(script),
-            &path,
-            element_type,
-            op,
-        )
+        self.mutate_node_reference_collection(node_id, ReferenceFieldOwner::Script(script), &path, element_type, op)
     }
 
     pub(in crate::state) fn try_remove_instance_component_with_reference_graph(
@@ -209,10 +188,7 @@ impl EditorState {
         }
         match &replacement {
             Some(table) => {
-                owners.insert(
-                    owner.name().to_string(),
-                    acacia_binary::Value::Table(table.clone()),
-                );
+                owners.insert(owner.name().to_string(), acacia_binary::Value::Table(table.clone()));
             }
             None => {
                 owners.remove(owner.name());
@@ -226,10 +202,7 @@ impl EditorState {
             .iter()
             .position(|node| node.id == meta.instance_root_id)
             .ok_or_else(|| EditorStateError::InvalidNodeId(meta.instance_root_id.clone()))?;
-        let mut overrides = v1_override_delta(
-            self.nodes[root_index].overrides.as_ref(),
-            &meta.instance_root_id,
-        )?;
+        let mut overrides = v1_override_delta(self.nodes[root_index].overrides.as_ref(), &meta.instance_root_id)?;
         let removed = replacement.is_none();
         set_override_owner_removed(
             &mut overrides,
@@ -239,12 +212,7 @@ impl EditorState {
             removed,
         );
         match replacement {
-            None => remove_override_owner(
-                &mut overrides,
-                &meta.source_node_key,
-                owner.section(),
-                owner.name(),
-            ),
+            None => remove_override_owner(&mut overrides, &meta.source_node_key, owner.section(), owner.name()),
             Some(table) => {
                 let baseline = match owner {
                     ReferenceFieldOwner::Component(_) => &meta.source_baseline_components,
@@ -253,12 +221,7 @@ impl EditorState {
                 .get(owner.name())
                 .and_then(acacia_binary::Value::as_table);
                 if baseline == Some(&table) {
-                    remove_override_owner(
-                        &mut overrides,
-                        &meta.source_node_key,
-                        owner.section(),
-                        owner.name(),
-                    );
+                    remove_override_owner(&mut overrides, &meta.source_node_key, owner.section(), owner.name());
                 } else {
                     set_override_owner_table(
                         &mut overrides,
@@ -273,9 +236,8 @@ impl EditorState {
         if effective.refs == meta.source_baseline_refs {
             remove_override_refs(&mut overrides, &meta.source_node_key);
         } else {
-            let refs = acacia_binary::to_value(effective.refs).map_err(|error| {
-                owner.invalid("", "", format!("serialized-reference override: {error}"))
-            })?;
+            let refs = acacia_binary::to_value(effective.refs)
+                .map_err(|error| owner.invalid("", "", format!("serialized-reference override: {error}")))?;
             set_override_refs(&mut overrides, &meta.source_node_key, refs);
         }
         prune_overrides(&mut overrides);
@@ -307,17 +269,13 @@ impl EditorState {
         element_type: &FieldType,
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
-        let segments = parse_field_path(path)
-            .ok_or_else(|| owner.invalid(path, "", "malformed collection field path"))?;
-        let root =
-            root_field_name(&segments).map_err(|message| owner.invalid(path, "", message))?;
+        let segments =
+            parse_field_path(path).ok_or_else(|| owner.invalid(path, "", "malformed collection field path"))?;
+        let root = root_field_name(&segments).map_err(|message| owner.invalid(path, "", message))?;
         let root_type = self.reference_root_type(owner, path, &segments)?;
         let meta = self.expansion.get(node_id).cloned();
         let mut current = if meta.is_some() {
-            self.expanded_nodes
-                .iter()
-                .find(|node| node.id == node_id)
-                .cloned()
+            self.expanded_nodes.iter().find(|node| node.id == node_id).cloned()
         } else {
             self.nodes.iter().find(|node| node.id == node_id).cloned()
         }
@@ -363,8 +321,7 @@ impl EditorState {
             } else if segments.len() == 1 && !table.contains_key(root) {
                 table.insert(root.to_string(), acacia_binary::Value::Array(Vec::new()));
             }
-            let array = array_at_path(table, &segments)
-                .map_err(|message| owner.invalid(path, "", message))?;
+            let array = array_at_path(table, &segments).map_err(|message| owner.invalid(path, "", message))?;
             match op {
                 ComponentArrayOp::Insert => array.push(default_value_for_type(element_type)),
                 ComponentArrayOp::Remove(index) => {
@@ -383,25 +340,14 @@ impl EditorState {
             }
             let authored = table_value(table, &dynamic_layout.name)
                 .ok_or_else(|| owner.invalid(path, "", "collection root is absent"))?;
-            let bytes = dynamic_value_to_binary(authored, &dynamic_layout).ok_or_else(|| {
-                owner.invalid(
-                    path,
-                    "",
-                    "collection edit violates its authoritative dynamic layout",
-                )
-            })?;
-            let canonical = dynamic_binary_to_value(&bytes, &dynamic_layout).ok_or_else(|| {
-                owner.invalid(
-                    path,
-                    "",
-                    "canonical collection payload could not be decoded",
-                )
-            })?;
+            let bytes = dynamic_value_to_binary(authored, &dynamic_layout)
+                .ok_or_else(|| owner.invalid(path, "", "collection edit violates its authoritative dynamic layout"))?;
+            let canonical = dynamic_binary_to_value(&bytes, &dynamic_layout)
+                .ok_or_else(|| owner.invalid(path, "", "canonical collection payload could not be decoded"))?;
             set_table_path_value(
                 table,
                 &dynamic_layout.name,
-                expand_flattened_aggregate_paths(canonical)
-                    .map_err(|message| owner.invalid(path, "", message))?,
+                expand_flattened_aggregate_paths(canonical).map_err(|message| owner.invalid(path, "", message))?,
             )
             .map_err(|message| owner.invalid(path, "", message))?;
         }
@@ -410,28 +356,17 @@ impl EditorState {
         let roles = schema
             .owner_payload_reference_roles(SerializedTypeOwnerKind::Script, owner_type_id, &payload)
             .map_err(|error| owner.invalid(path, "", error.to_string()))?;
-        validate_collection_role_contracts(
-            &dynamic_layout.name,
-            &root_type,
-            &roles,
-            &schema,
-            &next.refs,
-        )
-        .map_err(|message| owner.invalid(path, "", message))?;
+        validate_collection_role_contracts(&dynamic_layout.name, &root_type, &roles, &schema, &next.refs)
+            .map_err(|message| owner.invalid(path, "", message))?;
         self.sweep_unreachable_references(&mut next)
             .map_err(|message| owner.invalid(path, "", message))?;
-        if next.components == current.components
-            && next.scripts == current.scripts
-            && next.refs == current.refs
-        {
+        if next.components == current.components && next.scripts == current.scripts && next.refs == current.refs {
             return Ok(());
         }
         next.refresh_inspector_fields();
         match meta {
             None => self.commit_plain_reference_edit(node_id, owner, path, next),
-            Some(meta) => {
-                self.commit_instance_reference_edit(owner, path, next, &meta, &segments, "Override")
-            }
+            Some(meta) => self.commit_instance_reference_edit(owner, path, next, &meta, &segments, "Override"),
         }
     }
 }

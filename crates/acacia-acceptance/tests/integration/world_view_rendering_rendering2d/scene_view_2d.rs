@@ -48,10 +48,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
         if !config_first {
             renderer.apply_authored_renderer(&config).unwrap();
         }
-        let renderers = renderer
-            .app
-            .world
-            .resource::<acacia_render::CameraRenderers>();
+        let renderers = renderer.app.world.resource::<acacia_render::CameraRenderers>();
         let pipeline = renderers
             .kind_pipeline(acacia_render::CameraSourceKind::Camera2D)
             .unwrap();
@@ -60,10 +57,7 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
             .into_iter()
             .find(|entry| entry.id == "acacia::sprites")
             .unwrap();
-        assert!(
-            !sprites.enabled,
-            "the direct kind must retain authored participation"
-        );
+        assert!(!sprites.enabled, "the direct kind must retain authored participation");
     }
 }
 

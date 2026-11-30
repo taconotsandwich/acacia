@@ -47,11 +47,7 @@ impl ActivityBits {
     }
 
     pub(crate) fn swap_remove(&mut self, row: usize) {
-        let last = self
-            .activation
-            .len()
-            .checked_sub(1)
-            .expect("row activity is empty");
+        let last = self.activation.len().checked_sub(1).expect("row activity is empty");
         let moved_bit = self.inactive(last);
         self.set_bit(last, false);
         self.activation.swap_remove(row);
@@ -65,18 +61,12 @@ impl ActivityBits {
     }
 
     pub(crate) fn inactive(&self, row: usize) -> bool {
-        assert!(
-            row < self.activation.len(),
-            "row activity index out of range"
-        );
+        assert!(row < self.activation.len(), "row activity index out of range");
         self.inactive[row / WORD_BITS] & (1 << (row % WORD_BITS)) != 0
     }
 
     pub(crate) fn set_inactive(&mut self, row: usize, inactive: bool) {
-        assert!(
-            row < self.activation.len(),
-            "row activity index out of range"
-        );
+        assert!(row < self.activation.len(), "row activity index out of range");
         self.set_bit(row, inactive);
     }
 
@@ -125,11 +115,7 @@ impl ActivityBits {
         if rows == 0 {
             return false;
         }
-        let mask = if rows == WORD_BITS {
-            u64::MAX
-        } else {
-            (1 << rows) - 1
-        };
+        let mask = if rows == WORD_BITS { u64::MAX } else { (1 << rows) - 1 };
         self.inactive[chunk] & mask == mask
     }
 

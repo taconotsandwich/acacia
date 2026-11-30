@@ -3,8 +3,8 @@ use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::{UiAuthoringDigest, UiBindingId, UiPropertyId, merge_authoring_fragments};
 use acacia_ui_style::{
-    CssProperty, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style,
-    parse_media_condition, parse_stylesheet,
+    CssProperty, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style, parse_media_condition,
+    parse_stylesheet,
 };
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
@@ -20,10 +20,9 @@ use crate::mounted::compiled::{UiBinding, UiBindingSlot, UiTextSlot};
 use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_core::compiled::{
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind,
-    CompiledBindingSlot, CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId,
-    CompiledNodeKind, CompiledPackageRequirement, CompiledSource, CompiledStringId,
-    CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
+    CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement,
+    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
     CompiledUiDocumentParts,
 };
 
@@ -81,9 +80,7 @@ fn fixture() -> Fixture {
     let action = strings.intern("data-action");
     let play = strings.intern("play");
     let text = strings.intern("hi");
-    let selector = acacia_ui_style::parse_selector_list(".a")
-        .unwrap()
-        .remove(0);
+    let selector = acacia_ui_style::parse_selector_list(".a").unwrap().remove(0);
     let href = strings.intern("ui/theme.css");
     let owner = strings.intern("acacia-video");
     let extension = strings.intern("acacia-video.ui");
@@ -155,10 +152,7 @@ fn fixture() -> Fixture {
         manifest_digest: digest(),
         source: CompiledSource {
             document,
-            locations: vec![
-                acacia_ui_core::compiled::CompiledSourceLocation { document, line: 1 };
-                3
-            ],
+            locations: vec![acacia_ui_core::compiled::CompiledSourceLocation { document, line: 1 }; 3],
         },
         strings: strings.finish(),
     };
@@ -189,10 +183,7 @@ fn load(bytes: &[u8]) -> Result<CompiledUiDocument, acacia_loader::error::AssetE
     load_as(AssetId::new(), bytes)
 }
 
-fn load_as(
-    id: AssetId,
-    bytes: &[u8],
-) -> Result<CompiledUiDocument, acacia_loader::error::AssetError> {
+fn load_as(id: AssetId, bytes: &[u8]) -> Result<CompiledUiDocument, acacia_loader::error::AssetError> {
     let mut ctx = LoadContext::new(id);
     CompiledUiDocumentLoader.load(bytes, &mut ctx)
 }
@@ -206,10 +197,7 @@ struct ErrorCapture {
 
 impl ErrorCapture {
     fn lines(&self) -> Vec<String> {
-        self.events
-            .lock()
-            .expect("no test panicked holding it")
-            .clone()
+        self.events.lock().expect("no test panicked holding it").clone()
     }
 }
 
@@ -228,10 +216,7 @@ impl<S: Subscriber> Layer<S> for ErrorCapture {
         let mut visit = Visit(String::new());
         event.record(&mut visit);
         let line = format!("{} {}", event.metadata().target(), visit.0);
-        self.events
-            .lock()
-            .expect("no test panicked holding it")
-            .push(line);
+        self.events.lock().expect("no test panicked holding it").push(line);
     }
 }
 
@@ -321,10 +306,7 @@ fn a_compiled_rule_is_rebuilt_under_the_container_it_was_written_in() {
 
     let rule = &projected.stylesheets[0].rules[0];
     assert_eq!(
-        rule.containers
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>(),
+        rule.containers.iter().map(ToString::to_string).collect::<Vec<_>>(),
         [CONTAINER],
         "a stored container condition comes back asking what it was written with"
     );
@@ -402,11 +384,8 @@ fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
 
     let mut server = acacia_loader::AssetServer::new();
     server.register_loader(CompiledUiDocumentLoader);
-    let handle = server
-        .load_from_bytes::<CompiledUiDocument>(id, b"<html><body><div>hi</div></body></html>");
-    let error = handle
-        .error()
-        .expect("the runtime reads compiled bytes, not markup");
+    let handle = server.load_from_bytes::<CompiledUiDocument>(id, b"<html><body><div>hi</div></body></html>");
+    let error = handle.error().expect("the runtime reads compiled bytes, not markup");
     server.drain_events();
 
     let lines = errors.lines();
@@ -416,10 +395,7 @@ fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
         line.starts_with("acacia_loader::"),
         "the shared loader reports the refusal: {line}"
     );
-    assert!(
-        line.contains(&id.to_string()),
-        "the line names which document: {line}"
-    );
+    assert!(line.contains(&id.to_string()), "the line names which document: {line}");
     let acacia_loader::error::AssetError::Deserialize(reason) = error.as_ref() else {
         panic!("unreadable bytes are a deserialize failure, not {error}");
     };
@@ -464,14 +440,8 @@ fn the_projection_keeps_node_indices_and_the_text_slots_that_name_them() {
 
     assert_eq!(projected.dom.nodes.len(), 3);
     assert_eq!(projected.dom.nodes[BODY.index() as usize].tag, "body");
-    assert_eq!(
-        projected.dom.nodes[PANEL.index() as usize].id.as_deref(),
-        Some("panel")
-    );
-    assert_eq!(
-        projected.dom.nodes[TEXT.index() as usize].text(),
-        Some("hi")
-    );
+    assert_eq!(projected.dom.nodes[PANEL.index() as usize].id.as_deref(), Some("panel"));
+    assert_eq!(projected.dom.nodes[TEXT.index() as usize].text(), Some("hi"));
 
     let slot = UiTextSlot {
         element: PANEL.index(),
@@ -516,10 +486,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
         Some((0, &slot)),
         "a consumer reaches the slot by the name the document was authored with"
     );
-    assert_eq!(
-        projected.binding_slot(UiBindingId::from_name("other")),
-        None
-    );
+    assert_eq!(projected.binding_slot(UiBindingId::from_name("other")), None);
     assert_eq!(
         projected.bindings_of(0).collect::<Vec<_>>(),
         [&UiBinding {
@@ -595,8 +562,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     let before = document(parts.clone());
     let mut mounted = mount(&before);
     let handle = mounted.identify(1);
-    crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::Boolean(false))
-        .unwrap();
+    crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::Boolean(false)).unwrap();
     parts.binding_slots[0].id = new;
     parts.binding_slots[0].name = fixture.owner;
     let after = document(parts);
@@ -604,12 +570,6 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     assert_eq!(before.rules(), after.rules());
     crate::systems::replace_canvas_state_document(&mut mounted, &after);
     assert!(mounted.resolve(handle).is_err());
-    assert!(
-        crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::Boolean(true))
-            .is_err()
-    );
-    assert!(
-        crate::set_presentation_binding(&mut mounted, new, crate::UiBindingValue::Boolean(false))
-            .unwrap()
-    );
+    assert!(crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::Boolean(true)).is_err());
+    assert!(crate::set_presentation_binding(&mut mounted, new, crate::UiBindingValue::Boolean(false)).unwrap());
 }

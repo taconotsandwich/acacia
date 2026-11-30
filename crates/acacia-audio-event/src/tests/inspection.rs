@@ -4,12 +4,9 @@ use acacia_audio_core::{BusId, clip::AudioClip};
 use acacia_audio_bank::AudioBankAssetKind;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_device::{
-    AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition,
-    source_graph::SourceGraphNodeKind,
+    AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_effects::{
-    dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParamKind, dsp::DspValue,
-};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParamKind, dsp::DspValue};
 use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
     config::AudioConfig, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
@@ -30,17 +27,13 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     let clip = AudioClip::buffered(vec![0.25; 128].into(), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
     let effect = audio
-        .add_custom_effect(voice, |_, _, _| {
-            Box::new(crate::test_effect::TypedEffect::new())
-        })
+        .add_custom_effect(voice, |_, _, _| Box::new(crate::test_effect::TypedEffect::new()))
         .unwrap();
     audio.set_effect_param(effect, 3, &[3, 7][..]).unwrap();
     let first = mixer
         .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
-    let second = mixer
-        .add_effect(BusId(0), &DspEffectConfig::Pan { pan: 0.0 })
-        .unwrap();
+    let second = mixer.add_effect(BusId(0), &DspEffectConfig::Pan { pan: 0.0 }).unwrap();
     mixer.move_effect(second, 0).unwrap();
     let detector = mixer
         .add_effect(
@@ -48,9 +41,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
             &DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
-    mixer
-        .set_effect_sidechain(detector, Some(BusId(0)))
-        .unwrap();
+    mixer.set_effect_sidechain(detector, Some(BusId(0))).unwrap();
     let bank = audio.banks().create("owned").unwrap();
     let clip_id = "01234567-89ab-cdef-0123-456789abcdef".parse().unwrap();
     let graph_id = "fedcba98-7654-3210-fedc-ba9876543210".parse().unwrap();
@@ -74,11 +65,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     let lifetime = Arc::downgrade(&definition);
     audio
         .banks()
-        .insert(
-            bank,
-            "program",
-            AudioBankAsset::SourceGraph(graph_id, definition),
-        )
+        .insert(bank, "program", AudioBankAsset::SourceGraph(graph_id, definition))
         .unwrap();
     let count = rx.len();
     let snapshot = AudioInspection::capture(&audio, &mixer, None, None);
@@ -109,15 +96,9 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     assert_eq!(snapshot.bank_assets.len(), 2);
     assert_eq!(snapshot.bank_assets[0].id, clip_id);
     assert_eq!(snapshot.bank_assets[0].kind, AudioBankAssetKind::Clip);
-    assert_eq!(
-        snapshot.bank_assets[0].reference,
-        format!("bank:{}/café", bank.0)
-    );
+    assert_eq!(snapshot.bank_assets[0].reference, format!("bank:{}/café", bank.0));
     assert_eq!(snapshot.bank_assets[1].id, graph_id);
-    assert_eq!(
-        snapshot.bank_assets[1].kind,
-        AudioBankAssetKind::SourceGraph
-    );
+    assert_eq!(snapshot.bank_assets[1].kind, AudioBankAssetKind::SourceGraph);
     assert!(
         AudioInspection::capture(&audio, &mixer, None, None)
             .bank_assets
@@ -128,10 +109,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     assert_eq!(decoded.sample_memory.limit_bytes, u64::MAX);
     assert_eq!(decoded.voices[0].effects[0].handle, effect);
     assert_eq!(decoded.bank_assets[0].id, clip_id);
-    assert_eq!(
-        decoded.voices[0].effects[0].parameters[3].value,
-        parameters[3].value
-    );
+    assert_eq!(decoded.voices[0].effects[0].parameters[3].value, parameters[3].value);
 }
 
 #[test]
@@ -154,9 +132,7 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
         priority: 128,
         max_instances: 4,
         stealing: StealingMode::Oldest,
-        instrument: Instrument::Single {
-            clip: "tone".into(),
-        },
+        instrument: Instrument::Single { clip: "tone".into() },
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
@@ -211,11 +187,7 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
 
 fn export_fixture(name: &str, snapshot: &AudioInspection) {
     if let Some(directory) = std::env::var_os("ACACIA_UPDATE_AUDIO_INSPECTION_FIXTURES") {
-        std::fs::write(
-            std::path::Path::new(&directory).join(name),
-            snapshot.to_json().unwrap(),
-        )
-        .unwrap();
+        std::fs::write(std::path::Path::new(&directory).join(name), snapshot.to_json().unwrap()).unwrap();
     }
 }
 
@@ -249,13 +221,7 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
                 default: Some(GraphValue::Float(0.25)),
             },
         )
-        .node(
-            2,
-            SourceGraphNodeKind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(2, SourceGraphNodeKind::Gain { channels: 1, gain: 1.0 })
         .connect(GraphPin::new(1, "out"), GraphPin::new(2, "gain"));
     graph
         .node(

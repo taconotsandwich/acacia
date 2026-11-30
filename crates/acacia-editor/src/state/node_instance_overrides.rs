@@ -9,27 +9,19 @@ pub(super) fn v1_override_delta(
     node_id: &str,
 ) -> Result<acacia_binary::Table, EditorStateError> {
     if let Some(existing) = existing {
-        OverrideDelta::new(Some(existing)).map_err(|source| {
-            EditorStateError::InvalidNodeInstanceOverrides {
-                node_id: node_id.to_string(),
-                source,
-            }
+        OverrideDelta::new(Some(existing)).map_err(|source| EditorStateError::InvalidNodeInstanceOverrides {
+            node_id: node_id.to_string(),
+            source,
         })?;
         Ok(existing.clone())
     } else {
         let mut overrides = acacia_binary::Table::new();
-        overrides.insert(
-            "schema".to_string(),
-            acacia_binary::Value::Integer(OVERRIDE_SCHEMA),
-        );
+        overrides.insert("schema".to_string(), acacia_binary::Value::Integer(OVERRIDE_SCHEMA));
         Ok(overrides)
     }
 }
 
-fn ensure_table<'a>(
-    parent: &'a mut acacia_binary::Table,
-    key: &str,
-) -> &'a mut acacia_binary::Table {
+fn ensure_table<'a>(parent: &'a mut acacia_binary::Table, key: &str) -> &'a mut acacia_binary::Table {
     let entry = parent
         .entry(key.to_string())
         .or_insert_with(|| acacia_binary::Value::Table(acacia_binary::Table::new()));
@@ -55,10 +47,7 @@ fn override_section_table<'a>(
     }
 }
 
-fn override_node_table<'a>(
-    overrides: &'a mut acacia_binary::Table,
-    node_key: &str,
-) -> &'a mut acacia_binary::Table {
+fn override_node_table<'a>(overrides: &'a mut acacia_binary::Table, node_key: &str) -> &'a mut acacia_binary::Table {
     if node_key == "self" {
         overrides
     } else {
@@ -110,20 +99,12 @@ pub(super) fn set_override_owner_table(
     owner: &str,
     value: acacia_binary::Table,
 ) {
-    override_section_table(overrides, node_key, section)
-        .insert(owner.to_string(), acacia_binary::Value::Table(value));
+    override_section_table(overrides, node_key, section).insert(owner.to_string(), acacia_binary::Value::Table(value));
 }
 
-pub(super) fn remove_override_owner(
-    overrides: &mut acacia_binary::Table,
-    node_key: &str,
-    section: &str,
-    owner: &str,
-) {
+pub(super) fn remove_override_owner(overrides: &mut acacia_binary::Table, node_key: &str, section: &str, owner: &str) {
     let owners = if node_key == "self" {
-        overrides
-            .get_mut(section)
-            .and_then(acacia_binary::Value::as_table_mut)
+        overrides.get_mut(section).and_then(acacia_binary::Value::as_table_mut)
     } else {
         overrides
             .get_mut("nodes")
@@ -172,11 +153,7 @@ pub(super) fn set_override_owner_removed(
     }
 }
 
-pub(super) fn set_override_refs(
-    overrides: &mut acacia_binary::Table,
-    node_key: &str,
-    refs: acacia_binary::Value,
-) {
+pub(super) fn set_override_refs(overrides: &mut acacia_binary::Table, node_key: &str, refs: acacia_binary::Value) {
     override_node_table(overrides, node_key).insert("refs".to_string(), refs);
 }
 
@@ -188,17 +165,10 @@ pub(super) fn set_override_transform(
 ) {
     let nodes = ensure_table(overrides, "nodes");
     let node = ensure_table(nodes, node_key);
-    node.insert(
-        transform_key.to_string(),
-        acacia_binary::Value::Table(value),
-    );
+    node.insert(transform_key.to_string(), acacia_binary::Value::Table(value));
 }
 
-pub(super) fn remove_override_transform(
-    overrides: &mut acacia_binary::Table,
-    node_key: &str,
-    transform_key: &str,
-) {
+pub(super) fn remove_override_transform(overrides: &mut acacia_binary::Table, node_key: &str, transform_key: &str) {
     let Some(node) = overrides
         .get_mut("nodes")
         .and_then(acacia_binary::Value::as_table_mut)
@@ -233,10 +203,7 @@ pub(super) fn transform_3d_override_table(
 
 pub(super) fn transform_2d_override_table(transform: &TransformData2D) -> acacia_binary::Table {
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        "position".to_string(),
-        toml_f32_array_value(transform.position),
-    );
+    table.insert("position".to_string(), toml_f32_array_value(transform.position));
     table.insert(
         "rotation".to_string(),
         acacia_binary::Value::Float(transform.rotation as f64),
@@ -307,9 +274,7 @@ pub(super) fn remove_override_owner_field(
     field: &str,
 ) {
     let owners = if node_key == "self" {
-        overrides
-            .get_mut(section)
-            .and_then(acacia_binary::Value::as_table_mut)
+        overrides.get_mut(section).and_then(acacia_binary::Value::as_table_mut)
     } else {
         overrides
             .get_mut("nodes")
@@ -320,9 +285,7 @@ pub(super) fn remove_override_owner_field(
             .and_then(acacia_binary::Value::as_table_mut)
     };
     if let Some(owners) = owners
-        && let Some(owner_table) = owners
-            .get_mut(owner)
-            .and_then(acacia_binary::Value::as_table_mut)
+        && let Some(owner_table) = owners.get_mut(owner).and_then(acacia_binary::Value::as_table_mut)
     {
         owner_table.remove(field);
         if owner_table.is_empty() {
@@ -363,10 +326,7 @@ pub(super) fn prune_overrides(overrides: &mut acacia_binary::Table) {
     {
         overrides.remove("scripts");
     }
-    if let Some(nodes) = overrides
-        .get_mut("nodes")
-        .and_then(acacia_binary::Value::as_table_mut)
-    {
+    if let Some(nodes) = overrides.get_mut("nodes").and_then(acacia_binary::Value::as_table_mut) {
         nodes.retain(|_, value| {
             let Some(node) = value.as_table_mut() else {
                 return true;
@@ -396,12 +356,8 @@ pub(super) fn prune_overrides(overrides: &mut acacia_binary::Table) {
         .and_then(acacia_binary::Value::as_table_mut)
     {
         for field in ["removed_components", "removed_scripts"] {
-            if let Some(removals) = structural
-                .get_mut(field)
-                .and_then(acacia_binary::Value::as_table_mut)
-            {
-                removals
-                    .retain(|_, value| value.as_array().is_some_and(|values| !values.is_empty()));
+            if let Some(removals) = structural.get_mut(field).and_then(acacia_binary::Value::as_table_mut) {
+                removals.retain(|_, value| value.as_array().is_some_and(|values| !values.is_empty()));
                 if removals.is_empty() {
                     structural.remove(field);
                 }
@@ -412,10 +368,7 @@ pub(super) fn prune_overrides(overrides: &mut acacia_binary::Table) {
         }
     }
     if overrides.len() == 1
-        && overrides
-            .get("schema")
-            .and_then(acacia_binary::Value::as_integer)
-            == Some(OVERRIDE_SCHEMA)
+        && overrides.get("schema").and_then(acacia_binary::Value::as_integer) == Some(OVERRIDE_SCHEMA)
     {
         overrides.remove("schema");
     }

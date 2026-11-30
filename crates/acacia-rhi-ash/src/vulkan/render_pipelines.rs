@@ -12,14 +12,12 @@ use super::{
     formats::native_texture_format,
     mappings::{compare_op, sample_count},
     pipeline_mappings::{
-        blend_factor, blend_operation, color_writes, cull_mode, front_face, primitive_topology,
-        stencil_face, vertex_format, vertex_step_mode,
+        blend_factor, blend_operation, color_writes, cull_mode, front_face, primitive_topology, stencil_face,
+        vertex_format, vertex_step_mode,
     },
     pipeline_validation::prepare_shader_stage,
     pipelines::NativeRenderPipeline,
-    render_pipeline_validation::{
-        validate_render_shader_interfaces, validate_vertex_format_features,
-    },
+    render_pipeline_validation::{validate_render_shader_interfaces, validate_vertex_format_features},
     shader_reflection::NativeShaderEntry,
 };
 
@@ -85,10 +83,7 @@ impl VulkanDevice {
             &selected_stages,
         )?;
         let vertex_name = shader_name(&vertex)?;
-        let fragment_name = fragment
-            .as_ref()
-            .map(|(_, entry)| shader_name(entry))
-            .transpose()?;
+        let fragment_name = fragment.as_ref().map(|(_, entry)| shader_name(entry)).transpose()?;
         let mut stages = vec![
             vk::PipelineShaderStageCreateInfo::default()
                 .stage(vk::ShaderStageFlags::VERTEX)
@@ -121,8 +116,7 @@ impl VulkanDevice {
             .alpha_to_coverage_enable(descriptor.multisample.alpha_to_coverage_enabled);
         let depth_stencil = pipeline_depth_stencil(descriptor);
         let blend_attachments = color_blend_attachments(descriptor, self.owner.independent_blend());
-        let color_blend =
-            vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend_attachments);
+        let color_blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend_attachments);
         let dynamic_states = [
             vk::DynamicState::VIEWPORT,
             vk::DynamicState::SCISSOR,
@@ -130,20 +124,13 @@ impl VulkanDevice {
             vk::DynamicState::STENCIL_REFERENCE,
         ];
         let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic_states);
-        let color_formats = descriptor
-            .fragment
-            .as_ref()
-            .map_or(Ok(Vec::new()), |fragment| {
-                fragment
-                    .targets
-                    .iter()
-                    .map(|target| {
-                        target.map_or(Ok(vk::Format::UNDEFINED), |target| {
-                            self.pipeline_format(target.format)
-                        })
-                    })
-                    .collect::<RhiResult<Vec<_>>>()
-            })?;
+        let color_formats = descriptor.fragment.as_ref().map_or(Ok(Vec::new()), |fragment| {
+            fragment
+                .targets
+                .iter()
+                .map(|target| target.map_or(Ok(vk::Format::UNDEFINED), |target| self.pipeline_format(target.format)))
+                .collect::<RhiResult<Vec<_>>>()
+        })?;
         let depth_format = descriptor
             .depth_stencil
             .filter(|state| state.format.has_depth_aspect())
@@ -162,8 +149,8 @@ impl VulkanDevice {
             .depth_attachment_format(depth_format)
             .stencil_attachment_format(stencil_format);
         let mut feedback = vk::PipelineCreationFeedback::default();
-        let mut feedback_info = vk::PipelineCreationFeedbackCreateInfo::default()
-            .pipeline_creation_feedback(&mut feedback);
+        let mut feedback_info =
+            vk::PipelineCreationFeedbackCreateInfo::default().pipeline_creation_feedback(&mut feedback);
         let mut create_info = vk::GraphicsPipelineCreateInfo::default()
             .stages(&stages)
             .vertex_input_state(&vertex_input)
@@ -188,9 +175,7 @@ impl VulkanDevice {
                 .raw()
                 .create_graphics_pipelines(pipeline_cache.handle, &create_infos, None)
         } {
-            Ok(mut pipelines) => pipelines
-                .pop()
-                .expect("one graphics create info returns one pipeline"),
+            Ok(mut pipelines) => pipelines.pop().expect("one graphics create info returns one pipeline"),
             Err((pipelines, error)) => {
                 for pipeline in pipelines {
                     // SAFETY: A failed `vkCreateGraphicsPipelines` leaves any partially created
@@ -199,10 +184,7 @@ impl VulkanDevice {
                     // `vkDestroyPipeline` ignores a null entry.
                     unsafe { self.owner.raw().destroy_pipeline(pipeline, None) };
                 }
-                return Err(shader_error(
-                    "failed to create a Vulkan render pipeline",
-                    error,
-                ));
+                return Err(shader_error("failed to create a Vulkan render pipeline", error));
             }
         };
         pipeline_cache.checkpoint(self.owner.raw());
@@ -210,22 +192,21 @@ impl VulkanDevice {
         if self.owner.pipeline_feedback {
             super::pipeline_feedback::record_render(descriptor, &feedback);
         }
-        Ok(
-            lock(&self.render_pipelines).insert(Arc::new(NativeRenderPipeline {
-                value,
-                descriptor: Arc::new(descriptor.clone()),
-                layout,
-                owner: Arc::clone(&self.owner),
-            })),
-        )
+        Ok(lock(&self.render_pipelines).insert(Arc::new(NativeRenderPipeline {
+            value,
+            descriptor: Arc::new(descriptor.clone()),
+            layout,
+            owner: Arc::clone(&self.owner),
+        })))
     }
 
     fn pipeline_format(&self, format: acacia_rhi::TextureFormat) -> RhiResult<vk::Format> {
-        native_texture_format(format, |candidate| self.owner.format_properties(candidate))
-            .ok_or_else(|| RhiError::InvalidDescriptor {
+        native_texture_format(format, |candidate| self.owner.format_properties(candidate)).ok_or_else(|| {
+            RhiError::InvalidDescriptor {
                 object: "render pipeline",
                 reason: format!("format {format:?} has no Vulkan representation on this device"),
-            })
+            }
+        })
     }
 }
 
@@ -266,38 +247,28 @@ fn vertex_input(
     (bindings, attributes)
 }
 
-fn rasterization_state(
-    descriptor: &RenderPipelineDescriptor,
-) -> vk::PipelineRasterizationStateCreateInfo<'static> {
+fn rasterization_state(descriptor: &RenderPipelineDescriptor) -> vk::PipelineRasterizationStateCreateInfo<'static> {
     let depth_bias = descriptor.depth_stencil.map(|depth| depth.bias);
     vk::PipelineRasterizationStateCreateInfo::default()
         .depth_clamp_enable(descriptor.primitive.unclipped_depth)
         .polygon_mode(vk::PolygonMode::FILL)
         .cull_mode(cull_mode(descriptor.primitive.cull_mode))
         .front_face(front_face(descriptor.primitive.front_face))
-        .depth_bias_enable(
-            depth_bias.is_some_and(|bias| bias.constant != 0 || bias.slope_scale != 0.0),
-        )
+        .depth_bias_enable(depth_bias.is_some_and(|bias| bias.constant != 0 || bias.slope_scale != 0.0))
         .depth_bias_constant_factor(depth_bias.map_or(0.0, |bias| bias.constant as f32))
         .depth_bias_clamp(depth_bias.map_or(0.0, |bias| bias.clamp))
         .depth_bias_slope_factor(depth_bias.map_or(0.0, |bias| bias.slope_scale))
         .line_width(1.0)
 }
 
-fn pipeline_depth_stencil(
-    descriptor: &RenderPipelineDescriptor,
-) -> vk::PipelineDepthStencilStateCreateInfo<'static> {
+fn pipeline_depth_stencil(descriptor: &RenderPipelineDescriptor) -> vk::PipelineDepthStencilStateCreateInfo<'static> {
     let Some(depth) = descriptor.depth_stencil else {
         return vk::PipelineDepthStencilStateCreateInfo::default();
     };
     vk::PipelineDepthStencilStateCreateInfo::default()
         .depth_test_enable(depth.is_depth_test_enabled())
         .depth_write_enable(depth.depth_write_enabled.unwrap_or(false))
-        .depth_compare_op(
-            depth
-                .depth_compare
-                .map_or(vk::CompareOp::ALWAYS, compare_op),
-        )
+        .depth_compare_op(depth.depth_compare.map_or(vk::CompareOp::ALWAYS, compare_op))
         .stencil_test_enable(depth.stencil.is_enabled())
         .front(stencil_face(
             depth.stencil.front,
@@ -334,11 +305,8 @@ fn color_blend_attachments(
         .collect()
 }
 
-fn color_blend_attachment(
-    target: &acacia_rhi::ColorTargetState,
-) -> vk::PipelineColorBlendAttachmentState {
-    let mut native = vk::PipelineColorBlendAttachmentState::default()
-        .color_write_mask(color_writes(target.write_mask));
+fn color_blend_attachment(target: &acacia_rhi::ColorTargetState) -> vk::PipelineColorBlendAttachmentState {
+    let mut native = vk::PipelineColorBlendAttachmentState::default().color_write_mask(color_writes(target.write_mask));
     if let Some(blend) = target.blend {
         native = native
             .blend_enable(true)

@@ -27,10 +27,7 @@ fn hdr_live_edit_carries_the_window_on_the_wire() {
         processors: None,
         capture: None,
     });
-    assert!(matches!(
-        result,
-        Ok(crate::live_update::AudioLiveEditResult::Accepted)
-    ));
+    assert!(matches!(result, Ok(crate::live_update::AudioLiveEditResult::Accepted)));
     let Ok(AudioCommand::Mix(acacia_audio_mixer::command::MixCommand::SetBusHdr { bus, config })) =
         mix.receiver.try_recv()
     else {

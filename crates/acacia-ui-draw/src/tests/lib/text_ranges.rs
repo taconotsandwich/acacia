@@ -35,15 +35,8 @@ fn field() -> (World, acacia_core::Entity, u32) {
 
 /// Put `ranges` on the field, then run one frame and say what that frame
 /// shaped.
-fn put(
-    world: &mut World,
-    entity: acacia_core::Entity,
-    ranges: &[(Range<usize>, &str)],
-) -> Result<u64, UiCommandError> {
-    let state = world
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(entity)
-        .unwrap();
+fn put(world: &mut World, entity: acacia_core::Entity, ranges: &[(Range<usize>, &str)]) -> Result<u64, UiCommandError> {
+    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
     let target = state.element_handle("f").unwrap();
     acacia_ui_mount::set_presentation_text_ranges(state, target, ranges)?;
     take_counters();
@@ -77,10 +70,7 @@ fn a_range_paints_its_glyphs_in_its_class_colour() {
     assert_eq!(glyph_colors(&world, entity, input), [RED; 4]);
 
     put(&mut world, entity, &[(1..3, "green")]).unwrap();
-    assert_eq!(
-        glyph_colors(&world, entity, input),
-        [RED, GREEN, GREEN, RED]
-    );
+    assert_eq!(glyph_colors(&world, entity, input), [RED, GREEN, GREEN, RED]);
 
     put(&mut world, entity, &[]).unwrap();
     assert_eq!(

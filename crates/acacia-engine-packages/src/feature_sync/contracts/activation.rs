@@ -29,9 +29,7 @@ pub(in crate::feature_sync) fn activated_crate_target<'a>(
     let (crate_name, forwarded_feature, weak) = if let Some(dep) = entry.strip_prefix("dep:") {
         (dep, None, false)
     } else if let Some((dep, dep_feature)) = entry.split_once('/') {
-        let (dep, weak) = dep
-            .strip_suffix('?')
-            .map_or((dep, false), |dep| (dep, true));
+        let (dep, weak) = dep.strip_suffix('?').map_or((dep, false), |dep| (dep, true));
         (dep, Some(dep_feature), weak)
     } else {
         return None;
@@ -61,8 +59,7 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
         // built, so the consumer's own packages are there beside the
         // activating one: the editor package wherever an editor crate's
         // feature turns another crate on.
-        let consumer_reach =
-            crate_ownership_reach(&target_crate_name(&root.join(context.manifest))?, &owners);
+        let consumer_reach = crate_ownership_reach(&target_crate_name(&root.join(context.manifest))?, &owners);
         let generated = generated_cargo_features_for_context(context.context)
             .into_iter()
             .map(|feature| (feature.name.to_string(), feature.entries.clone()))
@@ -76,9 +73,7 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                     continue;
                 };
                 for entry in entries {
-                    let Some((crate_name, forwarded_feature, weak)) =
-                        activated_crate_target(entry, package_ids)
-                    else {
+                    let Some((crate_name, forwarded_feature, weak)) = activated_crate_target(entry, package_ids) else {
                         continue;
                     };
                     let Some(dependency_info) = consumer.dependencies.get(crate_name) else {
@@ -107,22 +102,18 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                         if let Some(target_packages) = owners.get(actual_crate.as_str()) {
                             // Managed state bridges and C ABI features use the
                             // target package's scripting dependency closure.
-                            let target_context =
-                                if matches!(forwarded_feature, Some("script-bridge" | "ffi")) {
-                                    CargoFeatureContext::Scripting
-                                } else {
-                                    context.context
-                                };
+                            let target_context = if matches!(forwarded_feature, Some("script-bridge" | "ffi")) {
+                                CargoFeatureContext::Scripting
+                            } else {
+                                context.context
+                            };
                             for target_package in target_packages {
                                 entry_allowed.insert(*target_package);
-                                entry_allowed.extend(package_dependency_closure_for_context(
-                                    target_package,
-                                    target_context,
-                                ));
-                                for baseline in crate::generated_cargo_feature_entries_for_package(
-                                    target_context,
-                                    target_package,
-                                ) {
+                                entry_allowed
+                                    .extend(package_dependency_closure_for_context(target_package, target_context));
+                                for baseline in
+                                    crate::generated_cargo_feature_entries_for_package(target_context, target_package)
+                                {
                                     if let Some((target, Some(feature), false)) =
                                         activated_crate_target(&baseline, package_ids)
                                         && (target == crate_name || target == actual_crate)
@@ -135,12 +126,9 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                         }
                     }
                     let mut dependencies = match forwarded_feature.filter(|_| weak) {
-                        Some(feature) => incremental_feature_dependencies(
-                            &manifest,
-                            package_ids,
-                            feature,
-                            &baseline_features,
-                        ),
+                        Some(feature) => {
+                            incremental_feature_dependencies(&manifest, package_ids, feature, &baseline_features)
+                        }
                         None => activated_engine_dependencies(&manifest, package_ids, activation),
                     };
                     if forwarded_feature.is_none() {
@@ -173,10 +161,9 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
 }
 
 fn target_crate_name(path: &Path) -> Result<String, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("read {}: {error}", path.display()))?;
-    let manifest = toml::from_str::<toml::Value>(&text)
-        .map_err(|error| format!("parse {}: {error}", path.display()))?;
+    let text = std::fs::read_to_string(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let manifest =
+        toml::from_str::<toml::Value>(&text).map_err(|error| format!("parse {}: {error}", path.display()))?;
     manifest
         .get("package")
         .and_then(|package| package.get("name"))
@@ -196,24 +183,12 @@ fn incremental_feature_dependencies(
     // when another feature reaches it transitively.
     let mut baseline_seen = BTreeSet::from([feature.to_owned()]);
     for baseline in baseline_features {
-        collect_feature_entries(
-            baseline,
-            manifest,
-            &mut baseline_seen,
-            &mut baseline_entries,
-        );
+        collect_feature_entries(baseline, manifest, &mut baseline_seen, &mut baseline_entries);
     }
     let mut forwarded_entries = BTreeSet::new();
-    collect_feature_entries(
-        feature,
-        manifest,
-        &mut BTreeSet::new(),
-        &mut forwarded_entries,
-    );
+    collect_feature_entries(feature, manifest, &mut BTreeSet::new(), &mut forwarded_entries);
     engine_dependencies_from_entries(
-        forwarded_entries
-            .difference(&baseline_entries)
-            .map(String::as_str),
+        forwarded_entries.difference(&baseline_entries).map(String::as_str),
         package_ids,
     )
 }
@@ -231,29 +206,17 @@ pub(in crate::feature_sync) fn activated_engine_dependencies(
                 if info.optional {
                     continue;
                 }
-                if package_ids.contains(dependency.as_str())
-                    || owners.contains_key(dependency.as_str())
-                {
+                if package_ids.contains(dependency.as_str()) || owners.contains_key(dependency.as_str()) {
                     activated.insert(dependency.clone());
                 }
             }
             if default_features {
-                collect_default_activated_engine_dependencies(
-                    manifest,
-                    package_ids,
-                    &mut activated,
-                );
+                collect_default_activated_engine_dependencies(manifest, package_ids, &mut activated);
             }
         }
         CrateActivation::Feature(feature) => {
             let mut seen = BTreeSet::new();
-            collect_feature_activated_engine_dependencies(
-                feature,
-                manifest,
-                package_ids,
-                &mut seen,
-                &mut activated,
-            );
+            collect_feature_activated_engine_dependencies(feature, manifest, package_ids, &mut seen, &mut activated);
         }
     }
     activated
@@ -267,17 +230,10 @@ fn edge_feature_dependencies(
     let mut targets = BTreeMap::new();
     for info in manifest.dependencies.values().filter(|info| !info.optional) {
         if let Some(path) = &info.path {
-            targets.insert(
-                path.clone(),
-                read_cargo_manifest_info_optional_features(path)?,
-            );
+            targets.insert(path.clone(), read_cargo_manifest_info_optional_features(path)?);
         }
     }
-    Ok(edge_feature_engine_dependencies(
-        manifest,
-        &targets,
-        package_ids,
-    ))
+    Ok(edge_feature_engine_dependencies(manifest, &targets, package_ids))
 }
 
 /// The engine dependencies the features on `manifest`'s unconditional edges
@@ -312,13 +268,7 @@ pub(super) fn collect_default_activated_engine_dependencies(
     output: &mut BTreeSet<String>,
 ) {
     let mut seen = BTreeSet::new();
-    collect_feature_activated_engine_dependencies(
-        "default",
-        manifest,
-        package_ids,
-        &mut seen,
-        output,
-    );
+    collect_feature_activated_engine_dependencies("default", manifest, package_ids, &mut seen, output);
 }
 
 fn collect_feature_activated_engine_dependencies(
@@ -369,9 +319,8 @@ fn engine_dependencies_from_entries<'a>(
                 .strip_prefix("dep:")
                 .or_else(|| entry.split_once('/').map(|(dependency, _)| dependency))?;
             // A weak forward does not activate the dependency by itself.
-            (!dependency.ends_with('?')
-                && (package_ids.contains(dependency) || owners.contains_key(dependency)))
-            .then(|| dependency.to_owned())
+            (!dependency.ends_with('?') && (package_ids.contains(dependency) || owners.contains_key(dependency)))
+                .then(|| dependency.to_owned())
         })
         .collect()
 }

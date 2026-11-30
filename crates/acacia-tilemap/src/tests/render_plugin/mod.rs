@@ -20,14 +20,6 @@ fn plugin_registers_frame_resources_without_a_gpu() {
     app.add_plugin(TilemapRenderPlugin);
 
     assert!(app.world.get_resource::<TilemapPreparedFrame>().is_some());
-    assert!(
-        app.world
-            .get_resource::<TilemapFramePrepScratch>()
-            .is_some()
-    );
-    assert!(
-        app.world
-            .get_resource::<TilemapGpuPreparedFrame>()
-            .is_some()
-    );
+    assert!(app.world.get_resource::<TilemapFramePrepScratch>().is_some());
+    assert!(app.world.get_resource::<TilemapGpuPreparedFrame>().is_some());
 }

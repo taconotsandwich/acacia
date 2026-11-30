@@ -22,18 +22,10 @@ fn measure(bencher: &mut Bencher<'_, Instructions>, semitones: f32) {
 
 fn benchmark_suite(criterion: &mut Criterion<Instructions>) {
     let mut group = criterion.benchmark_group("audio-pitch-shift");
-    criterion_case!(group, "audio.pitch-shift.-24", |bencher| measure(
-        bencher, -24.0
-    ));
-    criterion_case!(group, "audio.pitch-shift.-7", |bencher| measure(
-        bencher, -7.0
-    ));
-    criterion_case!(group, "audio.pitch-shift.7", |bencher| measure(
-        bencher, 7.0
-    ));
-    criterion_case!(group, "audio.pitch-shift.24", |bencher| measure(
-        bencher, 24.0
-    ));
+    criterion_case!(group, "audio.pitch-shift.-24", |bencher| measure(bencher, -24.0));
+    criterion_case!(group, "audio.pitch-shift.-7", |bencher| measure(bencher, -7.0));
+    criterion_case!(group, "audio.pitch-shift.7", |bencher| measure(bencher, 7.0));
+    criterion_case!(group, "audio.pitch-shift.24", |bencher| measure(bencher, 24.0));
 }
 
 acacia_benchmark_support::instruction_group!(benches, benchmark_suite);

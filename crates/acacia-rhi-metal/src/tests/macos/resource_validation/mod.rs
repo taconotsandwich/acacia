@@ -28,10 +28,7 @@ fn cpu_visible_resources_use_managed_storage_only_for_separate_memory() {
                 buffer_resource_options(intent, uncertain),
                 MTLResourceOptions::StorageModeShared
             );
-            assert_eq!(
-                texture_storage_mode(intent, uncertain),
-                MTLStorageMode::Shared
-            );
+            assert_eq!(texture_storage_mode(intent, uncertain), MTLStorageMode::Shared);
         }
     }
 }

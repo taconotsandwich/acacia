@@ -20,8 +20,7 @@ pub(super) fn list(
     let tests = runner
         .discover(&request.project, canceled)
         .map_err(|failure| report_failure(output, args.format, failure))?;
-    let tests = select_tests(&request, tests)
-        .map_err(|failure| report_failure(output, args.format, failure))?;
+    let tests = select_tests(&request, tests).map_err(|failure| report_failure(output, args.format, failure))?;
     output::list(output, args.format, &tests)?;
     Ok(())
 }
@@ -73,9 +72,10 @@ pub(super) fn run(
         }
     })?;
     if let Some(path) = &args.coverage_report {
-        let coverage = report.contract_coverage.as_ref().ok_or_else(|| {
-            CliError::Other("runner omitted the requested contract coverage report".to_owned())
-        })?;
+        let coverage = report
+            .contract_coverage
+            .as_ref()
+            .ok_or_else(|| CliError::Other("runner omitted the requested contract coverage report".to_owned()))?;
         prepare_report_path(path)?;
         acacia_test_runner::write_coverage_json(coverage, path)?;
     }
@@ -88,10 +88,7 @@ pub(super) fn run(
     )
 }
 
-fn select_tests(
-    request: &TestRunRequest,
-    tests: Vec<TestDescriptor>,
-) -> Result<Vec<TestDescriptor>, TestFailure> {
+fn select_tests(request: &TestRunRequest, tests: Vec<TestDescriptor>) -> Result<Vec<TestDescriptor>, TestFailure> {
     let tests = tests
         .into_iter()
         .filter(|test| request.matches(test))
@@ -130,10 +127,7 @@ impl Cancellation {
     }
 
     pub(super) fn finished(&self) {
-        self.0
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .run_id = None;
+        self.0.lock().unwrap_or_else(|error| error.into_inner()).run_id = None;
     }
 }
 

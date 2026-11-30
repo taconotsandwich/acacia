@@ -39,9 +39,7 @@ impl RecordedSnapshotMix {
                 return Err(super::replay::invalid("invalid recorded snapshot layer"));
             }
             for ramp in &layer.ramps {
-                if !(0.0..=1.0).contains(&ramp.from_weight)
-                    || !(0.0..=1.0).contains(&ramp.to_weight)
-                {
+                if !(0.0..=1.0).contains(&ramp.from_weight) || !(0.0..=1.0).contains(&ramp.to_weight) {
                     return Err(super::replay::invalid("invalid snapshot ramp weight"));
                 }
                 ramp.start_at.validate()?;
@@ -121,9 +119,7 @@ impl<'a> BorrowedTimed<'a> {
                 at: at.into(),
                 fade: *fade,
             },
-            AudioCommand::UpdateMusicalDeadlines(updates) => {
-                Self::UpdateMusicalDeadlines { updates }
-            }
+            AudioCommand::UpdateMusicalDeadlines(updates) => Self::UpdateMusicalDeadlines { updates },
             AudioCommand::SetBusSnapshot { bus, mix } => Self::SetBusSnapshot { bus: *bus, mix },
             _ => return None,
         })
@@ -160,26 +156,16 @@ impl RecordedTimedCommand {
     ) -> Result<AudioCommand, AudioError> {
         self.validate()?;
         Ok(match self {
-            Self::SendMidi {
+            Self::SendMidi { voice_id, message, at } => AudioCommand::SendMidi {
                 voice_id,
-                message,
-                at,
-            } => AudioCommand::SendMidi {
-                voice_id,
-                packet: acacia_audio_midi::sampler::queue::Packet::new(
-                    message,
-                    schedule.time(at)?,
-                    memory,
-                )?,
+                packet: acacia_audio_midi::sampler::queue::Packet::new(message, schedule.time(at)?, memory)?,
             },
             Self::StopVoiceAt { voice_id, at, fade } => AudioCommand::StopVoiceAt {
                 voice_id,
                 at: schedule.time(at)?,
                 fade,
             },
-            Self::UpdateMusicalDeadlines { updates } => {
-                AudioCommand::UpdateMusicalDeadlines(schedule.update(updates)?)
-            }
+            Self::UpdateMusicalDeadlines { updates } => AudioCommand::UpdateMusicalDeadlines(schedule.update(updates)?),
             Self::SetBusSnapshot { bus, mix } => AudioCommand::SetBusSnapshot {
                 bus,
                 mix: mix.prepare(schedule, memory)?,

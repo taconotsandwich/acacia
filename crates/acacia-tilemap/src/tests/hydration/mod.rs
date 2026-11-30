@@ -44,15 +44,8 @@ struct TestTileDataLoader;
 impl AssetLoader for TestTileDataLoader {
     type Asset = TileData;
 
-    fn load(
-        &self,
-        _bytes: &[u8],
-        _ctx: &mut LoadContext,
-    ) -> Result<TileData, acacia_loader::AssetError> {
-        Ok(tile_data(
-            rect(0, 0, 2, 2),
-            (0..4).map(TileCell::new).collect(),
-        ))
+    fn load(&self, _bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData, acacia_loader::AssetError> {
+        Ok(tile_data(rect(0, 0, 2, 2), (0..4).map(TileCell::new).collect()))
     }
 
     fn extensions(&self) -> &[&str] {
@@ -91,11 +84,7 @@ fn hydration_applies_the_bounds_and_cells_of_the_tile_data() {
     assert_eq!(m.cell_bounds(), rect(-1, 2, 2, 2));
     assert_eq!(m.tiles(), tiles);
     assert_eq!(m.get_tile(IVec2::new(0, 3)), TileCell::new(3));
-    assert!(
-        world
-            .get_component::<TilemapHydrationState>(entity)
-            .is_some()
-    );
+    assert!(world.get_component::<TilemapHydrationState>(entity).is_some());
 }
 
 #[test]
@@ -106,13 +95,7 @@ fn hydration_replaces_placeholder_bounds() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Tilemap2D::empty(
-            Handle::<Tileset>::new(AssetId::new()),
-            handle,
-            rect(0, 0, 2, 2),
-            0,
-            0,
-        ),
+        Tilemap2D::empty(Handle::<Tileset>::new(AssetId::new()), handle, rect(0, 0, 2, 2), 0, 0),
     );
 
     hydrate_tilemap_tiles_system(&mut world);
@@ -135,11 +118,7 @@ fn no_op_when_tile_data_handle_is_unloaded() {
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert!(m.is_empty());
-    assert!(
-        world
-            .get_component::<TilemapHydrationState>(entity)
-            .is_none()
-    );
+    assert!(world.get_component::<TilemapHydrationState>(entity).is_none());
 }
 
 #[test]
@@ -179,8 +158,7 @@ fn second_run_is_idempotent_after_initial_hydration() {
 fn hydrated_marker_keeps_later_edits_and_growth() {
     let mut world = World::new();
     register_components(&mut world);
-    let handle =
-        make_loaded_tile_data_handle(rect(0, 0, 2, 2), (0..4).map(TileCell::new).collect());
+    let handle = make_loaded_tile_data_handle(rect(0, 0, 2, 2), (0..4).map(TileCell::new).collect());
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(handle));
 
@@ -218,8 +196,6 @@ fn hydration_marker_invalidates_when_tile_data_handle_changes() {
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(5, 5, 4, 1));
     assert_eq!(m.tiles(), second_tiles);
-    let state = world
-        .get_component::<TilemapHydrationState>(entity)
-        .unwrap();
+    let state = world.get_component::<TilemapHydrationState>(entity).unwrap();
     assert_eq!(state.tile_data, second.id());
 }

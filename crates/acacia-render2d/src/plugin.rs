@@ -22,8 +22,7 @@ use crate::parallax::{ParallaxOffset, ParallaxOffsetScratch, parallax_offset_sys
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort};
 use crate::sort_serde::{
-    register_isometric_sort_descriptor, register_parallax_layer_descriptor,
-    register_ysort_descriptor,
+    register_isometric_sort_descriptor, register_parallax_layer_descriptor, register_ysort_descriptor,
 };
 use crate::sprite_renderer_serde::register_sprite_renderer_descriptor;
 use crate::visibility::VisibilityBitset2D;
@@ -34,21 +33,15 @@ impl Plugin for SpritePlugin {
     fn build(&self, app: &mut App) {
         acacia_render::render_texture_asset::register_render_texture_assets::<Camera2D>(app);
         // ECS component registration.
-        app.world
-            .register_component::<LocalTransform2D>("LocalTransform2D");
-        app.world
-            .register_component::<GlobalTransform2D>("GlobalTransform2D");
+        app.world.register_component::<LocalTransform2D>("LocalTransform2D");
+        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
         app.world.register_component::<Camera2D>("Camera2D");
         crate::camera_viewports::register(app);
         app.world.register_component::<YSort>("YSort");
-        app.world
-            .register_component::<IsometricSort>("IsometricSort");
-        app.world
-            .register_component::<ParallaxLayer>("ParallaxLayer");
-        app.world
-            .register_component::<ParallaxOffset>("ParallaxOffset");
-        app.world
-            .register_component::<SpriteRenderer>("SpriteRenderer");
+        app.world.register_component::<IsometricSort>("IsometricSort");
+        app.world.register_component::<ParallaxLayer>("ParallaxLayer");
+        app.world.register_component::<ParallaxOffset>("ParallaxOffset");
+        app.world.register_component::<SpriteRenderer>("SpriteRenderer");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests

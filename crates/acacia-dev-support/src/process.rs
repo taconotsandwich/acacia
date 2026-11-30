@@ -41,11 +41,7 @@ impl CaptureFiles {
         let mut stderr = Vec::new();
         self.stdout.read_to_end(&mut stdout)?;
         self.stderr.read_to_end(&mut stderr)?;
-        Ok(Output {
-            status,
-            stdout,
-            stderr,
-        })
+        Ok(Output { status, stdout, stderr })
     }
 }
 

@@ -11,13 +11,7 @@ fn tremolo_reaches_the_requested_depth_on_both_channels() {
     let maximum = buffer.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     assert!(minimum < 0.001);
     assert!(maximum > 0.999);
-    assert!(
-        buffer
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .all(|frame| frame[0] == frame[1])
-    );
+    assert!(buffer.as_chunks::<2>().0.iter().all(|frame| frame[0] == frame[1]));
 }
 
 #[test]
@@ -58,9 +52,7 @@ fn equalizer_applies_the_authored_gain_at_the_band_center() {
     let mut effect = Eq::new(SAMPLE_RATE);
     effect.set_param(Eq::LOW_MID_GAIN_DB, (6.0).into());
     let mut samples: Vec<_> = (0..4_800)
-        .map(|frame| {
-            (std::f32::consts::TAU * 500.0 * frame as f32 / SAMPLE_RATE as f32).sin() * 0.25
-        })
+        .map(|frame| (std::f32::consts::TAU * 500.0 * frame as f32 / SAMPLE_RATE as f32).sin() * 0.25)
         .collect();
     let input_energy: f32 = samples[2_400..].iter().map(|sample| sample * sample).sum();
     effect.process(&mut samples, 4_800, 1, SAMPLE_RATE, None);
@@ -84,24 +76,12 @@ fn effect_state_is_continuous_across_callback_sizes() {
     for tag in ["Chorus", "Flanger", "Phaser", "Tremolo", "Bitcrusher", "Eq"] {
         let config: DspEffectConfig = toml::from_str(&format!("type = \"{tag}\"\n")).unwrap();
         let mut whole = config
-            .build(
-                4_096,
-                2,
-                SAMPLE_RATE,
-                &acacia_audio_core::AudioMemory::default(),
-            )
+            .build(4_096, 2, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default())
             .unwrap();
         let mut chunked = config
-            .build(
-                4_096,
-                2,
-                SAMPLE_RATE,
-                &acacia_audio_core::AudioMemory::default(),
-            )
+            .build(4_096, 2, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default())
             .unwrap();
-        let mut expected: Vec<_> = (0..8_192)
-            .map(|sample| (sample as f32 * 0.031).sin())
-            .collect();
+        let mut expected: Vec<_> = (0..8_192).map(|sample| (sample as f32 * 0.031).sin()).collect();
         let mut actual = expected.clone();
         whole.process(&mut expected, 4_096, 2, SAMPLE_RATE, None);
         for chunk in actual.chunks_mut(194) {

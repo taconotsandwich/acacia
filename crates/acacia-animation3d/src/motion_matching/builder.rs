@@ -87,9 +87,7 @@ pub fn build_database(
         };
         source.validate().map_err(clip_error)?;
         let clip = &loaded.clip;
-        let frames = (f64::from(clip.duration) * f64::from(sample_rate))
-            .ceil()
-            .max(1.0);
+        let frames = (f64::from(clip.duration) * f64::from(sample_rate)).ceil().max(1.0);
         if !clip.duration.is_finite()
             || clip.duration < 0.0
             || frames > u32::MAX as f64
@@ -102,25 +100,15 @@ pub fn build_database(
         for frame in 0..frames as usize {
             let time = (frame as f32 * dt).min(clip.duration.max(0.0));
             let pose = sample_pose(&target, loaded, time, &mut scratch).map_err(clip_error)?;
-            let previous =
-                sample_pose(&target, loaded, time - dt, &mut scratch).map_err(clip_error)?;
+            let previous = sample_pose(&target, loaded, time - dt, &mut scratch).map_err(clip_error)?;
             trajectory.clear();
             for &offset in &db.schema.trajectory_times {
-                let delta = loaded
-                    .root_motion_delta(time, time + offset)
-                    .map_err(clip_error)?;
+                let delta = loaded.root_motion_delta(time, time + offset).map_err(clip_error)?;
                 trajectory.push(TrajectoryPoint::from_root_motion(delta));
             }
-            db.schema.extract(
-                skeleton,
-                &pose,
-                Some(&previous),
-                dt,
-                &trajectory,
-                &mut features,
-            );
-            db.tags
-                .push(build_tag_mask(&mut db.tag_names, clip, time, dt));
+            db.schema
+                .extract(skeleton, &pose, Some(&previous), dt, &trajectory, &mut features);
+            db.tags.push(build_tag_mask(&mut db.tag_names, clip, time, dt));
             db.clip_indices.push(clip_index as u16);
             db.clip_times.push(time);
         }
@@ -155,11 +143,7 @@ pub enum MotionDatabaseBuildError {
 }
 
 fn bone_index(skeleton: &Skeleton, name: &str) -> Result<u16, MotionDatabaseBuildError> {
-    let mut matches = skeleton
-        .bone_names
-        .iter()
-        .enumerate()
-        .filter(|(_, bone)| *bone == name);
+    let mut matches = skeleton.bone_names.iter().enumerate().filter(|(_, bone)| *bone == name);
     match (matches.next(), matches.next()) {
         (Some((index, _)), None) => Ok(index as u16),
         (None, _) => Err(MotionDatabaseBuildError::MissingBone(name.into())),
@@ -178,12 +162,7 @@ fn sample_pose(
     Ok(pose)
 }
 
-fn build_tag_mask(
-    tag_names: &mut Vec<String>,
-    clip: &AnimationClip3D,
-    time: f32,
-    sample_dt: f32,
-) -> TagMask {
+fn build_tag_mask(tag_names: &mut Vec<String>, clip: &AnimationClip3D, time: f32, sample_dt: f32) -> TagMask {
     let mut mask = 0;
     for tag in &clip.tags {
         let index = match tag_names.iter().position(|name| name == &tag.name) {

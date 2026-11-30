@@ -9,9 +9,7 @@ pub(super) struct ChainTiming {
     pub latency: usize,
 }
 
-fn processors(
-    chain: &EffectChain,
-) -> impl Iterator<Item = (usize, &dyn acacia_audio_effects::DspEffect)> {
+fn processors(chain: &EffectChain) -> impl Iterator<Item = (usize, &dyn acacia_audio_effects::DspEffect)> {
     chain.order.slots().iter().filter_map(|&slot| {
         chain.slots[slot]
             .as_ref()
@@ -42,10 +40,7 @@ impl LatencyCompensation {
             if let Some(parent) = route.parent {
                 reach[index] |= 1 << parent;
             }
-            if let Some(key) = route
-                .sidechain
-                .and_then(|duck| graph.layout.index(duck.key_bus))
-            {
+            if let Some(key) = route.sidechain.and_then(|duck| graph.layout.index(duck.key_bus)) {
                 reach[key] |= 1 << index;
             }
             for (_, effect) in processors(&graph.buses[index].effects) {
@@ -54,13 +49,7 @@ impl LatencyCompensation {
                 }
             }
         }
-        for send in graph
-            .layout
-            .sends
-            .iter()
-            .flatten()
-            .filter(|send| send.level > 0.0)
-        {
+        for send in graph.layout.sends.iter().flatten().filter(|send| send.level > 0.0) {
             reach[send.source as usize] |= 1 << send.target;
         }
         for voice in audible_voices(voices) {
@@ -80,8 +69,7 @@ impl LatencyCompensation {
         }
         self.timings.fill(ChainTiming::default());
         for (index, bus) in graph.buses.iter().enumerate() {
-            self.timings[self.voice_count + index].keys =
-                aligned_keys(&bus.effects, 1 << index, &reach, &graph.layout);
+            self.timings[self.voice_count + index].keys = aligned_keys(&bus.effects, 1 << index, &reach, &graph.layout);
         }
         for voice in audible_voices(voices) {
             let slot = voice.physical_slot.expect("physical voice");
@@ -102,9 +90,7 @@ impl LatencyCompensation {
             let mut inputs = [0usize; MAX_BUSES];
             for voice in audible_voices(voices) {
                 let slot = voice.physical_slot.expect("physical voice");
-                let spatial = self
-                    .voice_latency(voice)
-                    .saturating_sub(voice.effects.latency_frames());
+                let spatial = self.voice_latency(voice).saturating_sub(voice.effects.latency_frames());
                 prepare_chain(&mut self.timings[slot], &voice.effects, 0, &earliest);
                 let latency = self.timings[slot].latency.saturating_add(spatial);
                 let targets = destinations(voice, &graph.layout);
@@ -117,20 +103,14 @@ impl LatencyCompensation {
             for &index in &graph.layout.order[..self.bus_count] {
                 let index = index as usize;
                 let timing = &mut self.timings[self.voice_count + index];
-                prepare_chain(
-                    timing,
-                    &graph.buses[index].effects,
-                    inputs[index],
-                    &earliest,
-                );
+                prepare_chain(timing, &graph.buses[index].effects, inputs[index], &earliest);
                 earliest[index] = inputs[index].saturating_add(timing.latency);
                 if let Some(parent) = graph.layout.routes[index].parent {
                     inputs[parent as usize] = inputs[parent as usize].max(earliest[index]);
                 }
                 for send in graph.layout.sends.iter().flatten() {
                     if send.source as usize == index && send.level > 0.0 {
-                        inputs[send.target as usize] =
-                            inputs[send.target as usize].max(earliest[index]);
+                        inputs[send.target as usize] = inputs[send.target as usize].max(earliest[index]);
                     }
                 }
             }
@@ -155,8 +135,8 @@ impl LatencyCompensation {
                     }
                 }
                 self.downstream[index] = self.downstream[index].max(downstream);
-                self.path[index] = self.downstream[index]
-                    .saturating_add(self.timings[self.voice_count + index].latency);
+                self.path[index] =
+                    self.downstream[index].saturating_add(self.timings[self.voice_count + index].latency);
                 let timing = &self.timings[self.voice_count + index];
                 constrain_keys(
                     timing,
@@ -167,12 +147,7 @@ impl LatencyCompensation {
             }
             for voice in audible_voices(voices) {
                 let timing = &self.timings[voice.physical_slot.expect("physical voice")];
-                constrain_keys(
-                    timing,
-                    &voice.effects,
-                    self.meter.budget as usize,
-                    &mut self.downstream,
-                );
+                constrain_keys(timing, &voice.effects, self.meter.budget as usize, &mut self.downstream);
             }
             if (self.path, self.downstream) == before {
                 break;
@@ -218,9 +193,10 @@ fn aligned_keys(
     for (slot, effect) in processors(chain) {
         if let Some(key) = effect.sidechain().and_then(|key| layout.index(key)) {
             let feedback = targets & (1 << key) != 0
-                || reach.iter().enumerate().any(|(index, reachable)| {
-                    targets & (1 << index) != 0 && reachable & (1 << key) != 0
-                });
+                || reach
+                    .iter()
+                    .enumerate()
+                    .any(|(index, reachable)| targets & (1 << index) != 0 && reachable & (1 << key) != 0);
             if !feedback {
                 keys[slot] = Some(key);
             }
@@ -229,30 +205,18 @@ fn aligned_keys(
     keys
 }
 
-fn prepare_chain(
-    timing: &mut ChainTiming,
-    chain: &EffectChain,
-    input: usize,
-    earliest: &[usize; MAX_BUSES],
-) {
+fn prepare_chain(timing: &mut ChainTiming, chain: &EffectChain, input: usize, earliest: &[usize; MAX_BUSES]) {
     let mut cursor = input;
     timing.padding.fill(0);
     for (slot, effect) in processors(chain) {
         let padding = timing.keys[slot].map_or(0, |key| earliest[key].saturating_sub(cursor));
         timing.padding[slot] = padding;
-        cursor = cursor
-            .saturating_add(padding)
-            .saturating_add(effect.latency_frames());
+        cursor = cursor.saturating_add(padding).saturating_add(effect.latency_frames());
     }
     timing.latency = cursor.saturating_sub(input);
 }
 
-fn constrain_keys(
-    timing: &ChainTiming,
-    chain: &EffectChain,
-    path: usize,
-    downstream: &mut [usize; MAX_BUSES],
-) {
+fn constrain_keys(timing: &ChainTiming, chain: &EffectChain, path: usize, downstream: &mut [usize; MAX_BUSES]) {
     let mut prefix = 0usize;
     for (slot, effect) in processors(chain) {
         prefix = prefix.saturating_add(timing.padding[slot]);
@@ -263,12 +227,7 @@ fn constrain_keys(
     }
 }
 
-fn finish_offsets(
-    timing: &mut ChainTiming,
-    chain: &EffectChain,
-    path: usize,
-    downstream: &[usize; MAX_BUSES],
-) {
+fn finish_offsets(timing: &mut ChainTiming, chain: &EffectChain, path: usize, downstream: &[usize; MAX_BUSES]) {
     let mut prefix = 0usize;
     for (slot, effect) in processors(chain) {
         prefix = prefix.saturating_add(timing.padding[slot]);

@@ -59,9 +59,7 @@ pub(super) fn collect_static_instance_draws(
             && info.is_some_and(|info| {
                 matches!(
                     info.pipeline,
-                    MaterialPipelineKind::Unlit
-                        | MaterialPipelineKind::Lit
-                        | MaterialPipelineKind::Pbr
+                    MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit | MaterialPipelineKind::Pbr
                 ) && !matches!(info.alpha_mode, AlphaMode::Blend)
                     && !info.passes.contains(MaterialPassMask::TRANSPARENT)
                     && !info.passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE)
@@ -71,11 +69,7 @@ pub(super) fn collect_static_instance_draws(
                 || resources
                     .authored_materials
                     .is_some_and(|store| store.get(batch.material).is_some());
-            if known
-                && resources
-                    .materials
-                    .report_unsupported_static_material(batch.material)
-            {
+            if known && resources.materials.report_unsupported_static_material(batch.material) {
                 tracing::warn!(material = ?batch.material, "static instance batches require a supported opaque or alpha-cutoff material");
             }
             continue;
@@ -129,12 +123,7 @@ pub(super) fn collect_static_instance_draws(
             instances: Some(batch.range),
         };
         if shadow_owner {
-            resources
-                .shadows
-                .as_mut()
-                .unwrap()
-                .casters
-                .capture(&command);
+            resources.shadows.as_mut().unwrap().casters.capture(&command);
         }
         if visible {
             push_draw_command(draw_lists, command, prepared.list);
@@ -148,8 +137,7 @@ pub(crate) fn prepare_static_instance_layout(
     pipeline: Option<Res<'_, UnlitPipelineRes>>,
     batches: Option<ResMut<'_, StaticInstanceBatches>>,
 ) {
-    if let (Some(gpu), Some(mut buffers), Some(pipeline), Some(mut batches)) =
-        (gpu, buffers, pipeline, batches)
+    if let (Some(gpu), Some(mut buffers), Some(pipeline), Some(mut batches)) = (gpu, buffers, pipeline, batches)
         && !batches.is_empty()
     {
         batches.initialize_gpu(&gpu, &mut buffers, pipeline.model_bg_layout);

@@ -38,12 +38,10 @@ impl WireObservationEvaluationProblem {
                 expected: (*expected).into(),
                 actual: (*actual).into(),
             },
-            ObservationEvaluationError::ValueKindMismatch { expected, actual } => {
-                Self::ValueKindMismatch {
-                    expected: (*expected).into(),
-                    actual: (*actual).into(),
-                }
-            }
+            ObservationEvaluationError::ValueKindMismatch { expected, actual } => Self::ValueKindMismatch {
+                expected: (*expected).into(),
+                actual: (*actual).into(),
+            },
             ObservationEvaluationError::RelationalUnitMismatch {
                 reference_id,
                 observed,
@@ -201,12 +199,7 @@ pub(in crate::evidence::format::wire) enum WireObservationSetProblem {
 
 impl WireObservationSetProblem {
     pub(super) fn from_error(value: &ObservationSetError) -> Self {
-        let ids = |values: &[crate::ObservationId]| {
-            values
-                .iter()
-                .map(|value| value.as_str().to_owned())
-                .collect()
-        };
+        let ids = |values: &[crate::ObservationId]| values.iter().map(|value| value.as_str().to_owned()).collect();
         match value {
             ObservationSetError::EmptyContract => Self::EmptyContract,
             ObservationSetError::DuplicateContractIds(values) => Self::DuplicateContractIds {
@@ -300,9 +293,7 @@ impl WireObservationSetProblem {
                     require_sorted_unique(values, field)?;
                 }
                 let missing = missing.iter().collect::<BTreeSet<_>>();
-                if unexpected.iter().any(|id| missing.contains(id))
-                    || duplicate.iter().any(|id| missing.contains(id))
-                {
+                if unexpected.iter().any(|id| missing.contains(id)) || duplicate.iter().any(|id| missing.contains(id)) {
                     return Err("observation inventory categories contradict".to_owned());
                 }
                 Ok(())
@@ -365,9 +356,7 @@ impl WireObservationSetProblem {
                     validate_id(id)?;
                 }
                 let unique = observation_ids.iter().collect::<BTreeSet<_>>();
-                if unique.len() != observation_ids.len()
-                    || observation_ids.first() != observation_ids.iter().min()
-                {
+                if unique.len() != observation_ids.len() || observation_ids.first() != observation_ids.iter().min() {
                     return Err("relational cycle is not canonically rotated and unique".to_owned());
                 }
                 Ok(())

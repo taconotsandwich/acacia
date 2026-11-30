@@ -50,12 +50,9 @@ impl SpectrumWindow {
             Self::Hann => 0.5 - 0.5 * phase.cos(),
             Self::Hamming => 0.54 - 0.46 * phase.cos(),
             Self::Blackman => 0.42 - 0.5 * phase.cos() + 0.08 * (2.0 * phase).cos(),
-            Self::Triangle => {
-                1.0 - (index as f32 - size as f32 * 0.5).abs() / (size as f32 * 0.5 + 1.0)
-            }
+            Self::Triangle => 1.0 - (index as f32 - size as f32 * 0.5).abs() / (size as f32 * 0.5 + 1.0),
             Self::BlackmanHarris => {
-                0.35875 - 0.48829 * phase.cos() + 0.14128 * (2.0 * phase).cos()
-                    - 0.01168 * (3.0 * phase).cos()
+                0.35875 - 0.48829 * phase.cos() + 0.14128 * (2.0 * phase).cos() - 0.01168 * (3.0 * phase).cos()
             }
         }
     }
@@ -92,10 +89,7 @@ impl Default for SpectrumOptions {
 
 impl SpectrumOptions {
     /// The hop the options mean, once they check out.
-    pub fn validate(
-        &self,
-        sample_rate: u32,
-    ) -> Result<(usize, std::ops::Range<usize>), AudioError> {
+    pub fn validate(&self, sample_rate: u32) -> Result<(usize, std::ops::Range<usize>), AudioError> {
         let window_range = MIN_SPECTRUM_WINDOW..=MAX_SPECTRUM_WINDOW;
         if !self.window_size.is_power_of_two() || !window_range.contains(&self.window_size) {
             return Err(AudioError::InvalidParameter {
@@ -255,17 +249,9 @@ impl SpectrumShared {
     }
 
     /// Store one analysis. Only the render thread calls this.
-    pub fn publish(
-        &self,
-        magnitudes: &[f32],
-        phases: &[f32],
-        sample_rate: u32,
-        dsp_sample: u64,
-        rms: f32,
-    ) {
+    pub fn publish(&self, magnitudes: &[f32], phases: &[f32], sample_rate: u32, dsp_sample: u64, rms: f32) {
         let sequence = self.sequence.load(Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        self.sequence.store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
         for (bin, magnitude) in self.bins.iter().zip(magnitudes) {
             bin.store(magnitude.to_bits(), Ordering::Relaxed);
@@ -276,8 +262,7 @@ impl SpectrumShared {
         self.sample_rate.store(sample_rate, Ordering::Relaxed);
         self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
         self.rms.store(rms.to_bits(), Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(2), Ordering::Release);
+        self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
     /// Copy the latest analysis into `out`. False, with `out` untouched,
@@ -367,9 +352,7 @@ impl SpectrumAnalyzer {
                 reason: "FFT scratch capacity overflows",
             })?;
         reservation.grow_analyzer(scratch)?;
-        let weights: Box<[f32]> = (0..size)
-            .map(|index| options.window.weight(index, size))
-            .collect();
+        let weights: Box<[f32]> = (0..size).map(|index| options.window.weight(index, size)).collect();
         let weight_sum: f32 = weights.iter().sum();
         let spectrum = fft.make_output_vec().into_boxed_slice();
         Ok(Self {
@@ -399,12 +382,7 @@ impl SpectrumAnalyzer {
         Arc::clone(&self.shared)
     }
 
-    pub(super) fn finish_offline(
-        &mut self,
-        rate: u32,
-        end: u64,
-        mut observe: impl FnMut(&[f32], f32, u64),
-    ) {
+    pub(super) fn finish_offline(&mut self, rate: u32, end: u64, mut observe: impl FnMut(&[f32], f32, u64)) {
         if self.since_hop != 0 {
             self.since_hop = 0;
             let rms = self.analyze_window(rate, end);
@@ -429,11 +407,7 @@ impl SpectrumAnalyzer {
             let value = self.spectrum[bin];
             let edge = if bin == 0 || bin == last { 0.5 } else { 1.0 };
             self.magnitudes[index] = value.norm() * self.scale * edge;
-            self.phases[index] = if value.norm_sqr() == 0.0 {
-                0.0
-            } else {
-                value.arg()
-            };
+            self.phases[index] = if value.norm_sqr() == 0.0 { 0.0 } else { value.arg() };
         }
         let rms = (squares / size as f64).sqrt() as f32;
         self.shared
@@ -473,16 +447,10 @@ impl AudioAnalyzer for SpectrumAnalyzer {
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(
-        &mut self,
-        input: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
@@ -502,9 +470,7 @@ impl AudioAnalyzer for SpectrumAnalyzer {
     fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(
-        &mut self,
-    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
+    fn recording_mut(&mut self) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
 }

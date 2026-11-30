@@ -1,8 +1,6 @@
 use super::*;
 use crate::curve::{Curve, CurveKey};
-use crate::effect::{
-    ColorModifier, DragModifier, GravityModifier, ModifierDesc, ParticleEffect, SimulationSpace,
-};
+use crate::effect::{ColorModifier, DragModifier, GravityModifier, ModifierDesc, ParticleEffect, SimulationSpace};
 use crate::parameters::{ParameterDecl, ParameterValue};
 use crate::value::{ParticleColor, ParticleValue};
 
@@ -29,11 +27,7 @@ fn the_default_effect_encodes_its_start_values() {
     assert_eq!(program.counts[2], 0, "no ops");
     assert_eq!(program.counts[3], 0, "no initial inherit factors");
     let color = &program.values[program.counts[1] as usize];
-    assert_eq!(
-        (color.head[0] >> 8) & 0xff,
-        4,
-        "a color has four components"
-    );
+    assert_eq!((color.head[0] >> 8) & 0xff, 4, "a color has four components");
 }
 
 #[test]
@@ -49,11 +43,7 @@ fn ops_keep_their_authored_order() {
     let program = encode(&effect, ProgramRole::default()).unwrap();
     assert_eq!(program.counts[2], 3);
     assert_eq!(
-        [
-            kind(&program.ops[0]),
-            kind(&program.ops[1]),
-            kind(&program.ops[2])
-        ],
+        [kind(&program.ops[0]), kind(&program.ops[1]), kind(&program.ops[2])],
         [OP_DRAG, OP_GRAVITY, OP_COLOR]
     );
     assert_ne!(program.flags[0] & PROGRAM_HAS_COLOR_OP, 0);
@@ -66,10 +56,8 @@ fn ops_keep_their_authored_order() {
 #[test]
 fn curves_reference_rows_of_the_lut_texture() {
     let mut effect = ParticleEffect::default();
-    effect.initial.size = ParticleValue::curve(Curve::from_keys(vec![
-        CurveKey::new(0.0, 1.0),
-        CurveKey::new(1.0, 0.0),
-    ]));
+    effect.initial.size =
+        ParticleValue::curve(Curve::from_keys(vec![CurveKey::new(0.0, 1.0), CurveKey::new(1.0, 0.0)]));
     let compiled = CompiledEffect::compile(&effect);
     let program = GpuProgram::encode(&compiled, &[], 0, ProgramRole::default()).expect("encodes");
     let size = &program.values[program.initial[2] as usize];

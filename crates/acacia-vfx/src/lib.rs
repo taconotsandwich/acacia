@@ -45,30 +45,24 @@ mod validate;
 mod value;
 
 pub use budget::{
-    CullingConfig, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
-    DEFAULT_GPU_BUDGET_BYTES, VfxBudget,
+    CullingConfig, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET, DEFAULT_GPU_BUDGET_BYTES, VfxBudget,
 };
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
-    BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DragModifier, EffectDecodeError,
-    EmissionConfig, EmitFrom, EmitterShapeDesc, ForceModifier, GravityModifier, InheritModeDesc,
-    InheritVelocityModifier, InitialValues, LifecycleConfig, LimitVelocityModifier, MeshRef,
-    ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig, RenderMode, RotationModifier,
-    ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig, SubEmitterDesc,
+    BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DragModifier, EffectDecodeError, EmissionConfig, EmitFrom,
+    EmitterShapeDesc, ForceModifier, GravityModifier, InheritModeDesc, InheritVelocityModifier, InitialValues,
+    LifecycleConfig, LimitVelocityModifier, MeshRef, ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig,
+    RenderMode, RotationModifier, ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig, SubEmitterDesc,
     SubEmitterEventDesc, TextureSheetModifier, TrailConfig, VelocityModifier, decode_effect,
 };
-pub use emitter::{
-    EmitParams, EmitterState, FinishedAction, Particle, ParticleBackend, SeedMode, StopBehavior,
-};
+pub use emitter::{EmitParams, EmitterState, FinishedAction, Particle, ParticleBackend, SeedMode, StopBehavior};
 pub use events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 pub use lod::LodConfig;
-pub use parameters::{
-    ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue,
-};
+pub use parameters::{ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue};
 pub use plugin::{PARTICLE_SIMULATE_SET, VfxPlugin, VfxRenderPlugin};
 pub use validate::{
-    CAPABILITIES, Capability, Diagnostic, EffectReport, Severity, ValidationTarget,
-    validate_effect, validate_effect_for,
+    CAPABILITIES, Capability, Diagnostic, EffectReport, Severity, ValidationTarget, validate_effect,
+    validate_effect_for,
 };
 pub use value::{ParticleColor, ParticleValue, RandomMode, ValueType};
 
@@ -98,22 +92,16 @@ pub mod unstable {
         pub use crate::geometry::VfxGeometryVertex;
         pub use crate::loader::ParticleEffectLoader;
         pub use crate::mesh_source::{
-            MESH_TRIANGLE_GPU_STRIDE, MeshSampleDataCache, MeshTriangleGpu, SurfaceSamples,
-            VfxMeshSource,
+            MESH_TRIANGLE_GPU_STRIDE, MeshSampleDataCache, MeshTriangleGpu, SurfaceSamples, VfxMeshSource,
         };
-        pub use crate::node_descriptors::{
-            ParticleSystemDescriptor, register_particle_system_descriptor,
-        };
+        pub use crate::node_descriptors::{ParticleSystemDescriptor, register_particle_system_descriptor};
         pub use crate::plugin::PARTICLE_BUDGET_ACCOUNT_SET;
-        pub use crate::render::{
-            VfxViewCamera, VfxViewDescriptor, VfxViewRegistry, VfxViewUniform, register_vfx_view,
-        };
+        pub use crate::render::{VfxViewCamera, VfxViewDescriptor, VfxViewRegistry, VfxViewUniform, register_vfx_view};
         #[cfg(not(target_arch = "wasm32"))]
         pub use crate::render_gpu::read_gpu_pool;
         pub use crate::render_gpu::{prepare_particle_draw_order, register_gpu_particle_system};
         pub use crate::simulate::{
-            ParticleOutputs, SimulationInputs, SimulationResources, simulate_particle_system,
-            vfx_budget_account,
+            ParticleOutputs, SimulationInputs, SimulationResources, simulate_particle_system, vfx_budget_account,
         };
         pub use crate::space::SimVec;
     }

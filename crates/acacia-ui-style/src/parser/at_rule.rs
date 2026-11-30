@@ -36,11 +36,7 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
     /// implements. A prelude is all of what was written or none of it: a
     /// condition the reader stopped short of is not honored as far as it got,
     /// and half a name finds no animation.
-    fn parse_prelude(
-        &mut self,
-        name: CowRcStr<'i>,
-        input: &mut Parser<'i>,
-    ) -> Result<Self::Prelude, CssParseError> {
+    fn parse_prelude(&mut self, name: CowRcStr<'i>, input: &mut Parser<'i>) -> Result<Self::Prelude, CssParseError> {
         let prelude = if name.eq_ignore_ascii_case("media") {
             whole(input, media_condition).map(Prelude::Media)
         } else if name.eq_ignore_ascii_case("container") {
@@ -78,9 +74,7 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
             for result in iter {
                 match result {
                     Ok(nested) => rules.extend(nested),
-                    Err((err, slice, location)) => {
-                        dropped.push(diagnostic_from(err, slice, location))
-                    }
+                    Err((err, slice, location)) => dropped.push(diagnostic_from(err, slice, location)),
                 }
             }
         }
@@ -108,10 +102,7 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
 
 /// Read `prelude` from `input`, and take it only if it used up the whole of
 /// what was written.
-fn whole<'i, T>(
-    input: &mut Parser<'i>,
-    prelude: impl FnOnce(&mut Parser<'i>) -> Result<T, ()>,
-) -> Result<T, ()> {
+fn whole<'i, T>(input: &mut Parser<'i>, prelude: impl FnOnce(&mut Parser<'i>) -> Result<T, ()>) -> Result<T, ()> {
     input.try_parse(|input| {
         let value = prelude(input)?;
         input.is_exhausted().then_some(value).ok_or(())

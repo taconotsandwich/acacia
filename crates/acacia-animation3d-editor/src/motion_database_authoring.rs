@@ -1,6 +1,4 @@
-pub use acacia_animation3d::motion_matching::builder::{
-    MotionDatabaseBuildConfig, MotionDatabaseBuildError,
-};
+pub use acacia_animation3d::motion_matching::builder::{MotionDatabaseBuildConfig, MotionDatabaseBuildError};
 pub use acacia_animation3d::motion_matching::database::MotionDatabase;
 pub use acacia_animation3d::motion_matching::features::FeatureWeights;
 pub use acacia_animation3d::motion_matching::source::{
@@ -12,14 +10,11 @@ use toml_edit::DocumentMut;
 use crate::montage_authoring::{merge_table, shorten_floats};
 
 mod draft;
-pub use draft::{
-    MotionDatabaseBone, MotionDatabaseCheck, MotionDatabaseEditorSession,
-    MotionDatabaseEditorSnapshot,
-};
+pub use draft::{MotionDatabaseBone, MotionDatabaseCheck, MotionDatabaseEditorSession, MotionDatabaseEditorSnapshot};
 mod preview;
 pub use preview::{
-    MotionDatabaseCandidate, MotionDatabasePlayback, MotionDatabasePlayer,
-    MotionDatabasePreviewSnapshot, MotionDatabaseQuery, MotionSearchSettings,
+    MotionDatabaseCandidate, MotionDatabasePlayback, MotionDatabasePlayer, MotionDatabasePreviewSnapshot,
+    MotionDatabaseQuery, MotionSearchSettings,
 };
 
 /// An editor draft. Edits do not write files or replace the imported database.
@@ -36,29 +31,14 @@ pub enum MotionDatabaseEdit {
     SampleRate(f32),
     Weights(FeatureWeights),
     AddPoseBone(String),
-    SetPoseBone {
-        index: usize,
-        bone: String,
-    },
-    RemovePoseBone {
-        index: usize,
-    },
+    SetPoseBone { index: usize, bone: String },
+    RemovePoseBone { index: usize },
     AddTrajectoryTime(f32),
-    SetTrajectoryTime {
-        index: usize,
-        time: f32,
-    },
-    RemoveTrajectoryTime {
-        index: usize,
-    },
+    SetTrajectoryTime { index: usize, time: f32 },
+    RemoveTrajectoryTime { index: usize },
     AddClip(MotionDatabaseClip),
-    SetClip {
-        index: usize,
-        clip: MotionDatabaseClip,
-    },
-    RemoveClip {
-        index: usize,
-    },
+    SetClip { index: usize, clip: MotionDatabaseClip },
+    RemoveClip { index: usize },
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -127,10 +107,7 @@ impl MotionDatabaseDocument {
     }
 
     /// Check the saved revision, not the current draft bytes, before applying a write.
-    pub fn check_saved_source(
-        saved: &[u8],
-        current: &[u8],
-    ) -> Result<(), MotionDatabaseAuthoringError> {
+    pub fn check_saved_source(saved: &[u8], current: &[u8]) -> Result<(), MotionDatabaseAuthoringError> {
         if saved == current {
             Ok(())
         } else {
@@ -157,10 +134,7 @@ impl MotionDatabaseDocument {
     }
 }
 
-fn apply_edit(
-    source: &mut MotionDatabaseSource,
-    edit: MotionDatabaseEdit,
-) -> Result<(), MotionDatabaseAuthoringError> {
+fn apply_edit(source: &mut MotionDatabaseSource, edit: MotionDatabaseEdit) -> Result<(), MotionDatabaseAuthoringError> {
     use MotionDatabaseAuthoringError::{ClipIndex, PoseBoneIndex, TrajectoryTimeIndex};
     let config = &mut source.config;
     match edit {
@@ -169,10 +143,7 @@ fn apply_edit(
         MotionDatabaseEdit::Weights(weights) => config.weights = weights,
         MotionDatabaseEdit::AddPoseBone(bone) => config.pose_bones.push(bone),
         MotionDatabaseEdit::SetPoseBone { index, bone } => {
-            *config
-                .pose_bones
-                .get_mut(index)
-                .ok_or(PoseBoneIndex(index))? = bone;
+            *config.pose_bones.get_mut(index).ok_or(PoseBoneIndex(index))? = bone;
         }
         MotionDatabaseEdit::RemovePoseBone { index } => {
             remove(&mut config.pose_bones, index).ok_or(PoseBoneIndex(index))?;

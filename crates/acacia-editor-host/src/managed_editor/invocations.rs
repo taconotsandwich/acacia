@@ -84,28 +84,16 @@ impl LoadedEditorDeclarations {
                 .or_insert(Ok(provider));
         }
         for editor in &document.component_editors {
-            insert(
-                &mut invocations.component_editors,
-                &editor.component_type,
-                Ok(provider),
-            );
+            insert(&mut invocations.component_editors, &editor.component_type, Ok(provider));
         }
         for drawer in &document.field_drawers {
-            insert(
-                &mut invocations.field_drawers,
-                &drawer.attribute,
-                Ok(provider),
-            );
+            insert(&mut invocations.field_drawers, &drawer.attribute, Ok(provider));
         }
         for schema in &document.graph_schemas {
             insert(&mut invocations.graph_schemas, &schema.domain, Ok(provider));
         }
         for preview in &document.asset_preview_providers {
-            insert(
-                &mut invocations.asset_preview_providers,
-                &preview.id,
-                Ok(provider),
-            );
+            insert(&mut invocations.asset_preview_providers, &preview.id, Ok(provider));
         }
         Self {
             document,
@@ -119,16 +107,10 @@ impl LoadedEditorDeclarations {
     /// Compose `other` after `self`. Identities both documents declare are
     /// rejected before any route changes. A component editor or field drawer
     /// target routes to the provider whose declaration has the higher level.
-    pub fn append(
-        &mut self,
-        other: Self,
-        producer: &str,
-        other_producer: &str,
-    ) -> Result<(), DeclarationError> {
+    pub fn append(&mut self, other: Self, producer: &str, other_producer: &str) -> Result<(), DeclarationError> {
         let own_editors = self.document.component_editors.clone();
         let own_drawers = self.document.field_drawers.clone();
-        self.document
-            .append(other.document, producer, other_producer)?;
+        self.document.append(other.document, producer, other_producer)?;
         if other.rust_image.is_some() {
             self.rust_image = other.rust_image;
         }
@@ -148,10 +130,7 @@ impl LoadedEditorDeclarations {
             insert(&mut self.invocations.overlays, &id, provider);
         }
         for (path, provider) in other.invocations.settings_pages {
-            self.invocations
-                .settings_pages
-                .entry(path)
-                .or_insert(provider);
+            self.invocations.settings_pages.entry(path).or_insert(provider);
         }
         for (id, provider) in other.invocations.tools {
             insert(&mut self.invocations.tools, &id, provider);
@@ -171,9 +150,7 @@ impl LoadedEditorDeclarations {
                 .iter()
                 .any(|entry| entry.component_type == component_type && !own_editors.contains(entry))
             {
-                self.invocations
-                    .component_editors
-                    .insert(component_type, provider);
+                self.invocations.component_editors.insert(component_type, provider);
             }
         }
         for (attribute, provider) in other.invocations.field_drawers {
@@ -277,10 +254,7 @@ impl ExtensionInvocations {
 
     /// The component editors whose provider can run: the managed session's,
     /// and those of the `executable` Rust providers.
-    pub fn component_editors<'a>(
-        &'a self,
-        executable: &'a [ExtensionProvider],
-    ) -> impl Iterator<Item = &'a str> {
+    pub fn component_editors<'a>(&'a self, executable: &'a [ExtensionProvider]) -> impl Iterator<Item = &'a str> {
         self.component_editors
             .iter()
             .filter(move |(_, provider)| runs(provider, executable))
@@ -298,10 +272,7 @@ impl ExtensionInvocations {
             .filter_map(|(domain, provider)| Some((domain.as_str(), *provider.as_ref().ok()?)))
     }
 
-    pub fn field_drawers<'a>(
-        &'a self,
-        executable: &'a [ExtensionProvider],
-    ) -> impl Iterator<Item = &'a str> {
+    pub fn field_drawers<'a>(&'a self, executable: &'a [ExtensionProvider]) -> impl Iterator<Item = &'a str> {
         self.field_drawers
             .iter()
             .filter(move |(_, provider)| runs(provider, executable))
@@ -339,11 +310,10 @@ fn resolve(
     id: &str,
     kind: &str,
 ) -> Result<ExtensionProvider, String> {
-    routes.get(id).cloned().unwrap_or_else(|| {
-        Err(format!(
-            "Editor {kind} '{id}' is not registered in this session."
-        ))
-    })
+    routes
+        .get(id)
+        .cloned()
+        .unwrap_or_else(|| Err(format!("Editor {kind} '{id}' is not registered in this session.")))
 }
 
 #[cfg(test)]

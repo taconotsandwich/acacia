@@ -35,9 +35,7 @@ pub enum NativeScriptManifestRefresh {
 /// Never builds anything, never enters play, and never loads a plugin. Every
 /// document is read before anything is written. A project that is half built or
 /// carries an unreadable document keeps its previous complete manifests.
-pub fn refresh_native_script_manifest(
-    project_root: &Path,
-) -> Result<NativeScriptManifestRefresh, String> {
+pub fn refresh_native_script_manifest(project_root: &Path) -> Result<NativeScriptManifestRefresh, String> {
     let manifest = match ProjectManifest::load(project_root) {
         Ok(manifest) => manifest,
         Err(ManifestError::NotFound(_)) => ProjectManifest::default(),
@@ -73,27 +71,17 @@ pub fn refresh_native_script_manifest(
             .map(|(key, _)| key)
             .min();
         return Ok(match scripted {
-            Some(plugin) => NativeScriptManifestRefresh::NotBuilt {
-                plugin: plugin.clone(),
-            },
+            Some(plugin) => NativeScriptManifestRefresh::NotBuilt { plugin: plugin.clone() },
             None => NativeScriptManifestRefresh::NoScripts,
         });
     }
-    let plugins = acacia_project::native_plugins::resolve_native_plugins(
-        project_root,
-        &manifest,
-        None,
-        &|| false,
-    )
-    .map_err(|error| format!("failed to resolve native plugins for script metadata: {error}"))?;
+    let plugins = acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest, None, &|| false)
+        .map_err(|error| format!("failed to resolve native plugins for script metadata: {error}"))?;
     if plugins.is_empty() {
         remove_stale_manifest(&scripts_dir)?;
         return Ok(NativeScriptManifestRefresh::NoPlugins);
     }
-    let scripts = plugins
-        .iter()
-        .filter(|plugin| plugin.links_script_api)
-        .count();
+    let scripts = plugins.iter().filter(|plugin| plugin.links_script_api).count();
     if scripts == 0 {
         remove_stale_manifest(&scripts_dir)?;
         return Ok(NativeScriptManifestRefresh::NoPlugins);
@@ -112,8 +100,8 @@ pub fn refresh_native_script_manifest(
         }
     };
     let text = std::fs::read_to_string(&image.manifest).map_err(|error| error.to_string())?;
-    let document: ScriptManifestJson = serde_json::from_str(&text)
-        .map_err(|error| format!("invalid project script metadata: {error}"))?;
+    let document: ScriptManifestJson =
+        serde_json::from_str(&text).map_err(|error| format!("invalid project script metadata: {error}"))?;
     if document.schema != SCRIPT_MANIFEST_JSON_SCHEMA {
         return Err(format!(
             "project script metadata has schema {}, expected {SCRIPT_MANIFEST_JSON_SCHEMA}; rebuild native scripts",

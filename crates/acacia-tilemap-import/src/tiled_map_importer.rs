@@ -30,14 +30,12 @@ use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
-    ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
+    ImportStage, Importer, ImporterMetadata,
 };
 use acacia_core::AssetId;
 use acacia_node::NodeDimension;
-use acacia_node::file::{
-    COMPONENT_FIELDS_FIELD, NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D,
-};
+use acacia_node::file::{COMPONENT_FIELDS_FIELD, NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D};
 use acacia_tilemap::tilemap::Projection;
 use uuid::Uuid;
 
@@ -51,7 +49,8 @@ use tile_layers::{emit_tile_layer_data, projection_for_orientation};
 use validation::validate_supported_map;
 
 /// Importer algorithm identity for binary Tiled sidecar payloads.
-pub const TILED_MAP_IMPORTER_ALGORITHM: &str = "typed-payload-tile-cell-transforms-acaciadata-record-mask-tile-animation-cell-bounds-navigation";
+pub const TILED_MAP_IMPORTER_ALGORITHM: &str =
+    "typed-payload-tile-cell-transforms-acaciadata-record-mask-tile-animation-cell-bounds-navigation";
 
 /// Half a pixel — well below sub-pixel rounding noise in Tiled's JSON/XML output,
 /// but tight enough to reject genuine non-circular ellipses.
@@ -74,17 +73,11 @@ impl Importer for TiledMapImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let source = Path::new(request.source_path());
         let text = fs::read_to_string(source)?;
         let map = crate::tiled_map::from_str(&text).map_err(|error| {
-            AssetRegistryError::Import(format!(
-                "failed to analyze Tiled map '{}': {error}",
-                source.display()
-            ))
+            AssetRegistryError::Import(format!("failed to analyze Tiled map '{}': {error}", source.display()))
         })?;
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
             .with_source_inputs(tilesets::source_inputs(source, &map))?)
@@ -106,10 +99,7 @@ impl Importer for TiledMapImporter {
         let text = fs::read_to_string(&source_path)?;
 
         let map = parse_tiled_map(&text, &ext).map_err(|err| {
-            AssetRegistryError::Import(format!(
-                "failed to parse Tiled map '{}': {err}",
-                source_path.display()
-            ))
+            AssetRegistryError::Import(format!("failed to parse Tiled map '{}': {err}", source_path.display()))
         })?;
 
         if map.infinite {
@@ -121,22 +111,18 @@ impl Importer for TiledMapImporter {
         validate_supported_map(&map)?;
         let projection = projection_for_orientation(map.orientation)?;
 
-        let source_stem = source_path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("map");
+        let source_stem = source_path.file_stem().and_then(|s| s.to_str()).unwrap_or("map");
 
         let staging_path = ctx.output_path(ctx.asset_id());
-        let output_dir = Path::new(&staging_path).parent().ok_or_else(|| {
-            AssetRegistryError::Import("map cache path has no parent".to_string())
-        })?;
+        let output_dir = Path::new(&staging_path)
+            .parent()
+            .ok_or_else(|| AssetRegistryError::Import("map cache path has no parent".to_string()))?;
         fs::create_dir_all(output_dir)?;
         let node_output_path = output_dir.join(format!("{}.acacia", ctx.asset_id()));
 
         let (mut all_outputs, tileset_infos) = tilesets::emit(ctx, &source_path, &map)?;
 
-        let tile_layer_node_infos =
-            emit_tile_layer_data(ctx, &map, projection, &tileset_infos, &mut all_outputs)?;
+        let tile_layer_node_infos = emit_tile_layer_data(ctx, &map, projection, &tileset_infos, &mut all_outputs)?;
         // Step 5: Build the .node file.
         let root_uuid = stable_node_uuid(ctx.asset_id(), "root");
         let mut nodes: Vec<NodeData> = vec![NodeData {
@@ -165,19 +151,10 @@ impl Importer for TiledMapImporter {
             let (tilemap_key, tilemap_payload) = stable_component_payload(
                 "acacia.render2d.Tilemap2D",
                 &[
-                    (
-                        "Tileset",
-                        acacia_binary::Value::String(info.tileset_id.to_string()),
-                    ),
-                    (
-                        "TileData",
-                        acacia_binary::Value::String(info.tile_data_id.to_string()),
-                    ),
+                    ("Tileset", acacia_binary::Value::String(info.tileset_id.to_string())),
+                    ("TileData", acacia_binary::Value::String(info.tile_data_id.to_string())),
                     ("SortLayer", acacia_binary::Value::Integer(0)),
-                    (
-                        "SortOrder",
-                        acacia_binary::Value::Integer(info.sort_order as i64),
-                    ),
+                    ("SortOrder", acacia_binary::Value::Integer(info.sort_order as i64)),
                     (
                         "Projection",
                         acacia_binary::Value::String(
@@ -238,9 +215,7 @@ impl Importer for TiledMapImporter {
                             ]),
                         ),
                     ]),
-                    ObjectShape::Ellipse
-                        if (obj.width - obj.height).abs() < ELLIPSE_CIRCULARITY_TOLERANCE =>
-                    {
+                    ObjectShape::Ellipse if (obj.width - obj.height).abs() < ELLIPSE_CIRCULARITY_TOLERANCE => {
                         Some(vec![
                             ("shape", acacia_binary::Value::String("circle".to_string())),
                             ("radius", acacia_binary::Value::Float(obj.width / 2.0)),
@@ -340,9 +315,8 @@ impl Importer for TiledMapImporter {
             },
             nodes,
         };
-        let node_bytes = acacia_node::binary::write_binary(&node_file).map_err(|err| {
-            AssetRegistryError::Import(format!("node file packing failed: {err}"))
-        })?;
+        let node_bytes = acacia_node::binary::write_binary(&node_file)
+            .map_err(|err| AssetRegistryError::Import(format!("node file packing failed: {err}")))?;
         fs::write(&node_output_path, &node_bytes)?;
 
         let primary = ImportOutput {
@@ -384,10 +358,7 @@ fn point_list_value(points: &[[f64; 2]]) -> acacia_binary::Value {
         points
             .iter()
             .map(|[px, py]| {
-                acacia_binary::Value::Array(vec![
-                    acacia_binary::Value::Float(*px),
-                    acacia_binary::Value::Float(*py),
-                ])
+                acacia_binary::Value::Array(vec![acacia_binary::Value::Float(*px), acacia_binary::Value::Float(*py)])
             })
             .collect(),
     )
@@ -414,10 +385,7 @@ fn stable_component_payload(
         COMPONENT_FIELDS_FIELD.to_string(),
         acacia_binary::Value::Table(encoded_fields),
     );
-    Ok((
-        key.descriptor_id().to_string(),
-        acacia_binary::Value::Table(payload),
-    ))
+    Ok((key.descriptor_id().to_string(), acacia_binary::Value::Table(payload)))
 }
 
 // ---------------------------------------------------------------------------

@@ -68,11 +68,7 @@ struct Variety {
     wide: i128,
 }
 
-bridged_object!(
-    Variety,
-    "Bridge.Variety",
-    [by_id, by_mood, letter, mood, shapes, wide]
-);
+bridged_object!(Variety, "Bridge.Variety", [by_id, by_mood, letter, mood, shapes, wide]);
 
 fn tree(entries: &[(&str, Value)]) -> Value {
     Value::Table(
@@ -92,10 +88,7 @@ fn text(value: &str) -> Value {
 }
 
 /// Reads `fields` into a default `T` under the one field `key`.
-fn read_fields<T: acacia_tree::TreeObject>(
-    fields: &[(&str, Value)],
-    mode: LoadMode,
-) -> Result<T, TreeError> {
+fn read_fields<T: acacia_tree::TreeObject>(fields: &[(&str, Value)], mode: LoadMode) -> Result<T, TreeError> {
     let Value::Table(table) = tree(fields) else {
         unreachable!("a table");
     };
@@ -164,10 +157,7 @@ fn a_map_a_list_and_null_replace_the_value_whole() {
 #[test]
 fn an_unknown_key_fails_strict_after_the_nested_tables() {
     let nested = tree(&[("bogus", int(1)), ("inner", tree(&[("zzz", int(1))]))]);
-    assert_eq!(
-        strict_error(nested.clone()),
-        "settings.inner.zzz: unknown key."
-    );
+    assert_eq!(strict_error(nested.clone()), "settings.inner.zzz: unknown key.");
     assert_eq!(
         strict_error(tree(&[("bogus", int(1)), ("name", text("x"))])),
         "settings.bogus: unknown key."
@@ -216,10 +206,7 @@ fn errors_carry_the_managed_paths_and_messages() {
     let mut broken = Holder::default();
     broken.settings.volume = f32::NAN;
     let error = acacia_tree::write_table(&mut broken).expect_err("NaN");
-    assert_eq!(
-        error.to_string(),
-        "settings.volume: NaN is not a finite number."
-    );
+    assert_eq!(error.to_string(), "settings.volume: NaN is not a finite number.");
 }
 
 #[test]
@@ -238,10 +225,7 @@ fn enums_write_names_and_read_names_snake_case_or_index() {
         wide: 0,
     };
     let error = acacia_tree::write_table(&mut variety).expect_err("i128");
-    assert_eq!(
-        error.to_string(),
-        "wide: 128-bit integers have no stored form."
-    );
+    assert_eq!(error.to_string(), "wide: 128-bit integers have no stored form.");
 
     let fields = [
         ("by_id", tree(&[("-1", text("minus"))])),
@@ -262,20 +246,16 @@ fn enums_write_names_and_read_names_snake_case_or_index() {
     variety.wide = 0;
     assert_eq!(read, variety);
 
-    let error =
-        read_fields::<Variety>(&[("mood", text("Purple"))], LoadMode::Strict).expect_err("member");
+    let error = read_fields::<Variety>(&[("mood", text("Purple"))], LoadMode::Strict).expect_err("member");
     assert_eq!(error.to_string(), "mood: 'Purple' is not a Mood member.");
-    let error = read_fields::<Variety>(&[("by_id", tree(&[("+1", text("x"))]))], LoadMode::Strict)
-        .expect_err("canonical");
+    let error =
+        read_fields::<Variety>(&[("by_id", tree(&[("+1", text("x"))]))], LoadMode::Strict).expect_err("canonical");
     assert_eq!(
         error.to_string(),
         "by_id[\"+1\"]: Dictionary key '+1' is not an integer in canonical decimal form."
     );
-    let error = read_fields::<Variety>(
-        &[("shapes", Value::Array(vec![text("Tag")]))],
-        LoadMode::Strict,
-    )
-    .expect_err("payload");
+    let error =
+        read_fields::<Variety>(&[("shapes", Value::Array(vec![text("Tag")]))], LoadMode::Strict).expect_err("payload");
     assert_eq!(
         error.to_string(),
         "shapes[0]: Variant 'Tag' holds a value, stored as {\"Tag\": value}."
@@ -331,14 +311,7 @@ impl acacia_tree::TreeObject for Upgraded {
         _: usize,
     ) -> Result<(), TreeError> {
         let mut found = 0;
-        acacia_tree::via_serde::read_upgradable_field(
-            reader,
-            table,
-            &mut found,
-            "mood",
-            &[],
-            &mut self.mood,
-        )
+        acacia_tree::via_serde::read_upgradable_field(reader, table, &mut found, "mood", &[], &mut self.mood)
     }
 }
 
@@ -346,7 +319,6 @@ impl acacia_tree::TreeObject for Upgraded {
 fn an_upgradable_field_skips_a_name_that_is_not_a_member() {
     let read: Upgraded = read_fields(&[("mood", text("Purple"))], LoadMode::Strict).expect("skips");
     assert_eq!(read.mood, Mood::Calm);
-    let read: Upgraded =
-        read_fields(&[("mood", text("BrightRed"))], LoadMode::Strict).expect("reads");
+    let read: Upgraded = read_fields(&[("mood", text("BrightRed"))], LoadMode::Strict).expect("reads");
     assert_eq!(read.mood, Mood::BrightRed);
 }

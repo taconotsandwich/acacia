@@ -292,8 +292,7 @@ impl MountedUiInstance {
         // A popup that owned itself, directly or around a cycle, could never
         // be closed: closing it would close it again. An anchor inside the
         // popup it opens is an authoring mistake rather than an ownership.
-        let owner =
-            owner.filter(|&owner| owner != node && !self.popups.owned_by(node).contains(&owner));
+        let owner = owner.filter(|&owner| owner != node && !self.popups.owned_by(node).contains(&owner));
         if let Some(popup) = self.popups.open.iter_mut().find(|open| open.node == node) {
             let moved = popup.anchor != anchor || popup.placement != placement;
             let changed = moved || popup.behavior != behavior || popup.owner != owner;
@@ -341,11 +340,7 @@ impl MountedUiInstance {
         };
         self.popups.open.remove(index);
         self.set_value_at(node, authored::OPEN, "false");
-        if let Some(hover) = self
-            .tooltip_hover
-            .as_mut()
-            .filter(|hover| hover.tooltip == node)
-        {
+        if let Some(hover) = self.tooltip_hover.as_mut().filter(|hover| hover.tooltip == node) {
             hover.dismissed = true;
         }
         self.mark_dirty(node, DirtyFlags::all());

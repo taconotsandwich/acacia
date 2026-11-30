@@ -46,10 +46,7 @@ fn trail_geometry_is_a_connected_strip() {
         let seg = &indices[j * 6..j * 6 + 6];
         let next = &indices[(j + 1) * 6..(j + 1) * 6 + 6];
         assert_eq!(seg[2], next[0], "segment {j} far edge != next near edge");
-        assert_eq!(
-            seg[4], next[1],
-            "segment {j} far edge pair != next near pair"
-        );
+        assert_eq!(seg[4], next[1], "segment {j} far edge pair != next near pair");
         assert!(
             seg.iter().all(|i| (*i as usize) < vertices.len()),
             "segment {j} indexes past the vertex list"
@@ -75,10 +72,7 @@ fn trail_ribbon_is_widened_across_the_view_axis() {
     let across = right - left;
     assert!(across.length() > 0.0, "ribbon must have width");
     assert!(across.x.abs() < 1e-5, "width must not run along travel");
-    assert!(
-        across.z.abs() < 1e-5,
-        "width must not run along the view axis"
-    );
+    assert!(across.z.abs() < 1e-5, "width must not run along the view axis");
 }
 
 #[test]
@@ -110,10 +104,7 @@ fn trail_width_follows_the_style_along_the_ribbon() {
     build_trail_ribbons(&buf, &style, &mut vertices, &mut indices);
     let tail = TRAIL_VERTICES_PER_PARTICLE - 2;
     assert!((edge_width(&vertices, 0) - 1.0).abs() < 1e-5);
-    assert!(
-        edge_width(&vertices, tail) < 1e-6,
-        "tail width reaches zero"
-    );
+    assert!(edge_width(&vertices, tail) < 1e-6, "tail width reaches zero");
 }
 
 #[test]
@@ -198,8 +189,5 @@ fn trail_geometry_widens_a_motionless_particle() {
     build_trail_geometry(&buf, Vec3::Z, &mut vertices, &mut indices);
     assert_eq!(vertices.len(), TRAIL_VERTICES_PER_PARTICLE);
     let width = (Vec3::from(vertices[1].position) - Vec3::from(vertices[0].position)).length();
-    assert!(
-        width > 0.0,
-        "a motionless particle still needs ribbon width"
-    );
+    assert!(width > 0.0, "a motionless particle still needs ribbon width");
 }

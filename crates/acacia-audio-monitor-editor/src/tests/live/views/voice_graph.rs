@@ -4,8 +4,8 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
-    AudioReflectSettings, BusHdrInspection, BusId, HdrConfig, HdrReleaseMode, MixInspection,
-    ReflectInspection, VoiceContributionInspection, VoiceId, VoicePathInspection,
+    AudioReflectSettings, BusHdrInspection, BusId, HdrConfig, HdrReleaseMode, MixInspection, ReflectInspection,
+    VoiceContributionInspection, VoiceId, VoicePathInspection,
 };
 use serde_json::json;
 
@@ -24,10 +24,7 @@ const WINDOW: HdrConfig = HdrConfig {
 };
 
 fn close(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < 1e-5,
-        "{actual} against {expected}"
-    );
+    assert!((actual - expected).abs() < 1e-5, "{actual} against {expected}");
 }
 
 #[test]
@@ -37,18 +34,11 @@ fn a_voice_under_a_window_reads_what_the_mix_proves() {
     game.state.set_bus_hdr(MASTER, Some(WINDOW)).unwrap();
     let voice = game.hold(0.5);
     let mut view = VoiceGraphView::default();
-    let expected_voice = format!(
-        "Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB",
-        voice.0
-    );
-    game.drive(
-        &mut client,
-        "the window to hold and the peak to fall",
-        |client| {
-            view.update(&*client);
-            view.text().voices.contains(&expected_voice)
-        },
-    );
+    let expected_voice = format!("Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB", voice.0);
+    game.drive(&mut client, "the window to hold and the peak to fall", |client| {
+        view.update(&*client);
+        view.text().voices.contains(&expected_voice)
+    });
 
     // As `an_hdr_window_lands_in_the_gain_and_the_meter` has them.
     let seen = client.observation().unwrap();
@@ -62,10 +52,7 @@ fn a_voice_under_a_window_reads_what_the_mix_proves() {
 
     let text = view.text();
     assert_eq!(text.status, "Live.");
-    assert_eq!(
-        text.windows,
-        "Master: window at -12.0 dB, 4.0:1, lowering 9.0 dB"
-    );
+    assert_eq!(text.windows, "Master: window at -12.0 dB, 4.0:1, lowering 9.0 dB");
     assert_eq!(
         text.voices,
         format!("{expected_voice}\n  Through Master: window at -12.0 dB, 4.0:1, lowering 9.0 dB")
@@ -194,10 +181,7 @@ fn no_game_reads_as_nothing_and_a_quiet_one_says_so() {
     link.status = Some(LiveStatus::Connected { runtime: 1 });
     link.observation = Some(observation(1, 1, inspection()));
     view.update(&link);
-    assert_eq!(
-        view.text().voices,
-        "No voice is putting sound into the mix."
-    );
+    assert_eq!(view.text().voices, "No voice is putting sound into the mix.");
     assert_eq!(view.text().windows, "No bus has a window.");
 
     // The last game's values do not pass for the next one's.

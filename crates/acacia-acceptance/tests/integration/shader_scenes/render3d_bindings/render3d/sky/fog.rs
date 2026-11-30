@@ -50,13 +50,8 @@ pub fn qualify(gpu: &GpuDevice) {
                 };
                 let clear = render(0.0);
                 let fog = render(0.2);
-                eprintln!(
-                    "fog frame {path:?} {samples}x scale={scale}: clear={clear:?} fog={fog:?}"
-                );
-                assert!(
-                    fog[0] > clear[0] + 8,
-                    "fog must scatter light over the black surface"
-                );
+                eprintln!("fog frame {path:?} {samples}x scale={scale}: clear={clear:?} fog={fog:?}");
+                assert!(fog[0] > clear[0] + 8, "fog must scatter light over the black surface");
                 assert!(fog[0] > fog[2], "the atmosphere tints sunlight in the fog");
                 path_colors.push(fog);
             }
@@ -124,8 +119,7 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                             renderer.render_pixels(&scene, false, |app| {
                                 if !atmosphere {
                                     let mut entities = Vec::new();
-                                    app.world
-                                    .query_each::<(Entity, &Atmosphere), acacia_ecs::Active, ()>(
+                                    app.world.query_each::<(Entity, &Atmosphere), acacia_ecs::Active, ()>(
                                         |(entity, _)| entities.push(entity),
                                     );
                                     for entity in entities {
@@ -133,15 +127,13 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                                     }
                                 }
                                 app.world
-                                    .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(
-                                        |(camera,)| {
-                                            camera.clear_mode = if sky_clear {
-                                                CameraClearMode::Sky
-                                            } else {
-                                                CameraClearMode::SolidColor
-                                            };
-                                        },
-                                    );
+                                    .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
+                                        camera.clear_mode = if sky_clear {
+                                            CameraClearMode::Sky
+                                        } else {
+                                            CameraClearMode::SolidColor
+                                        };
+                                    });
                                 let entity = app.world.spawn();
                                 app.world.add_component(
                                     entity,
@@ -185,16 +177,12 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                             &fog[center..center + 3]
                         );
                         assert!(
-                            fog[center]
-                                > clear[center].saturating_add(if transparent { 10 } else { 8 }),
+                            fog[center] > clear[center].saturating_add(if transparent { 10 } else { 8 }),
                             "fog must also reach the opaque surface"
                         );
                         backgrounds.push(background);
                     }
-                    assert_eq!(
-                        backgrounds[0], backgrounds[1],
-                        "both rendering paths fog the same sky"
-                    );
+                    assert_eq!(backgrounds[0], backgrounds[1], "both rendering paths fog the same sky");
                 }
             }
         }

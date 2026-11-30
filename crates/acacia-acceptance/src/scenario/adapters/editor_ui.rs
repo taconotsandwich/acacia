@@ -7,12 +7,12 @@ use std::{
 };
 
 use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources, prepare_command_environment, set_controlled_command_path,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
+    prepare_command_environment, set_controlled_command_path,
 };
 use crate::{
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability,
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl, ScenarioAdapter,
+    ScenarioCapability,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::ScenarioScope,
 };
@@ -69,16 +69,13 @@ pub struct EditorUiAdapter {
 
 impl fmt::Debug for EditorUiAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, driver, import_worker) =
-            self.state
-                .try_borrow()
-                .map_or((false, None, None), |state| {
-                    (
-                        !state.closed,
-                        Some(state.hosted_driver.canonical_path().to_path_buf()),
-                        Some(state.hosted_import_worker.canonical_path().to_path_buf()),
-                    )
-                });
+        let (open, driver, import_worker) = self.state.try_borrow().map_or((false, None, None), |state| {
+            (
+                !state.closed,
+                Some(state.hosted_driver.canonical_path().to_path_buf()),
+                Some(state.hosted_import_worker.canonical_path().to_path_buf()),
+            )
+        });
         formatter
             .debug_struct("EditorUiAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -137,9 +134,9 @@ impl EditorUiAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario editor-ui executable state is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario editor-ui executable state is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -161,9 +158,10 @@ impl EditorUiAdapter {
 
     pub fn hierarchy_command(&self) -> Result<Command, String> {
         let (driver, import_worker) = {
-            let state = self.state.try_borrow().map_err(|_| {
-                "scenario editor-ui executable state is mutably borrowed".to_owned()
-            })?;
+            let state = self
+                .state
+                .try_borrow()
+                .map_err(|_| "scenario editor-ui executable state is mutably borrowed".to_owned())?;
             if state.closed {
                 return Err("scenario editor-ui adapter is closed".to_owned());
             }
@@ -177,10 +175,7 @@ impl EditorUiAdapter {
         command.arg(HIERARCHY_DRIVER_ARGUMENT);
         prepare_command_environment(&mut command, &self.filesystem_root)?;
         set_controlled_command_path(&mut command, &[])?;
-        command.env(
-            ExecutableRole::ImportWorker.environment_variable(),
-            import_worker,
-        );
+        command.env(ExecutableRole::ImportWorker.environment_variable(), import_worker);
         Ok(command)
     }
 
@@ -228,8 +223,7 @@ fn exact_leases(
     for lease in decision.available_leases() {
         match lease.capability() {
             ScenarioCapability::UnixEditorHost if unix_host.replace(lease).is_none() => {}
-            ScenarioCapability::CompleteDescendantContainment
-                if containment.replace(lease).is_none() => {}
+            ScenarioCapability::CompleteDescendantContainment if containment.replace(lease).is_none() => {}
             capability => unexpected.push(capability.as_str()),
         }
     }
@@ -258,9 +252,9 @@ impl ScenarioScope {
             )
         };
         if !declared.contains(&ScenarioAdapter::EditorUi) {
-            return Err(self.installed_adapters.reject(
-                "adapter `editor-ui` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `editor-ui` was installed but is not declared by the reviewed scenario"));
         }
         if self.editor_ui.is_some() {
             return Err(self
@@ -289,8 +283,7 @@ impl ScenarioScope {
                 return Err(error);
             }
         };
-        self.installed_adapters
-            .record(&declared, ScenarioAdapter::EditorUi)?;
+        self.installed_adapters.record(&declared, ScenarioAdapter::EditorUi)?;
         self.editor_ui = Some(adapter);
         Ok(())
     }

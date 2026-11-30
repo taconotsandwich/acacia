@@ -44,10 +44,7 @@ pub fn record(work: Work) {
 
 pub fn record_layout(state: &crate::MountedUiInstance) {
     for (index, node) in state.nodes.iter().enumerate() {
-        if node
-            .dirty
-            .contains(acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY)
-        {
+        if node.dirty.contains(acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY) {
             record(Work::Layout(index as u32));
         }
     }
@@ -85,8 +82,8 @@ pub fn take_counters() -> BTreeMap<&'static str, u64> {
 
 /// Compile `markup` against the engine's authoring surface.
 pub fn compile(markup: &str) -> acacia_ui_core::CompiledUiDocument {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
-        .expect("the engine's own authoring surface merges");
+    let manifest =
+        acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     acacia_ui_compiler::compile_ui_document("tests/document.html", markup, &manifest)
         .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
 }
@@ -107,9 +104,9 @@ pub fn document(markup: &str) -> crate::CompiledUiDocument {
 
 /// The canonical value of the keyword `spelling`.
 pub fn keyword_value(spelling: &str) -> crate::UiPropertyValue {
-    crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(
-        acacia_ui_style::keyword_identity(spelling),
-    ))
+    crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(acacia_ui_style::keyword_identity(
+        spelling,
+    )))
 }
 
 /// A canonical integer value.

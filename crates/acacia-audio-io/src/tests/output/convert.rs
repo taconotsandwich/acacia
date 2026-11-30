@@ -82,12 +82,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                         start: VoiceStart {
                             mix_matrix: Some(
                                 acacia_audio_core::PreparedMixMatrix::new(
-                                    ChannelMixMatrix::new(
-                                        1,
-                                        layout.channels() as u16,
-                                        gains.clone(),
-                                    )
-                                    .unwrap(),
+                                    ChannelMixMatrix::new(1, layout.channels() as u16, gains.clone()).unwrap(),
                                     &acacia_audio_core::AudioMemory::default(),
                                 )
                                 .unwrap(),
@@ -112,9 +107,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 &acacia_audio_core::AudioMemory::default(),
             )
             .unwrap();
-            let mut cursor =
-                OutputCursor::new(source.channels, &acacia_audio_core::AudioMemory::default())
-                    .unwrap();
+            let mut cursor = OutputCursor::new(source.channels, &acacia_audio_core::AudioMemory::default()).unwrap();
             let mut output = [0.0; 600];
             let memory = measure_memory_operations(|| {
                 assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut output), 0);
@@ -128,10 +121,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                     );
                 }
             }
-            assert_eq!(
-                clock.current_samples(),
-                (300.0 * 48_000.0 / device_rate as f64) as u64
-            );
+            assert_eq!(clock.current_samples(), (300.0 * 48_000.0 / device_rate as f64) as u64);
         }
     }
 }
@@ -155,8 +145,7 @@ fn bridge(
     };
     let (sender, receiver) = acacia_audio_clock::transport::runtime_channel(32);
     let control = AudioRuntimeControl::new(Default::default());
-    let (reclaim_tx, reclaim_rx) =
-        acacia_audio_mixer::mixer::reclaim::reclaim_channel(2, &control.memory).unwrap();
+    let (reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(2, &control.memory).unwrap();
     let generation = control.begin_generation();
     let mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_realtime(
         &config,
@@ -191,10 +180,7 @@ fn bridge(
                 voice_id: VoiceId(1),
                 source: VoiceSource::Buffer,
                 clip_data: (0..32_768)
-                    .map(|frame| {
-                        (std::f64::consts::TAU * frequency * frame as f64 / rate as f64).sin()
-                            as f32
-                    })
+                    .map(|frame| (std::f64::consts::TAU * frequency * frame as f64 / rate as f64).sin() as f32)
                     .collect(),
                 clip_sample_rate: rate,
                 clip_channels: 1,
@@ -211,12 +197,7 @@ fn bridge(
 
 #[test]
 fn rate_conversion_preserves_frequency_clock_and_publications_without_callback_allocation() {
-    for (source_rate, device_rate) in [
-        (48_000, 44_100),
-        (44_100, 48_000),
-        (48_000, 96_000),
-        (96_000, 16_000),
-    ] {
+    for (source_rate, device_rate) in [(48_000, 44_100), (44_100, 48_000), (48_000, 96_000), (96_000, 16_000)] {
         let (mut producer, mut consumer, clock, monitor, _) = bridge(source_rate, 1, 1000.0);
         let source = AudioPcmFormat {
             sample_rate: source_rate,
@@ -238,27 +219,22 @@ fn rate_conversion_preserves_frequency_clock_and_publications_without_callback_a
         let mut count = 0;
         for block in 0..12 {
             producer.pump();
-            let operations = measure_memory_operations(|| {
-                assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut output), 0)
-            });
+            let operations =
+                measure_memory_operations(|| assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut output), 0));
             assert_eq!((operations.allocations, operations.deallocations), (0, 0));
             let consumed = ((block + 1) * 127 * source_rate as usize / device_rate as usize) as u64;
             assert_eq!(clock.current_samples(), consumed);
             assert!((monitor.played_seconds() - consumed as f64 / source_rate as f64).abs() < 1e-9);
             if consumed <= 500 {
-                assert!(
-                    monitor.poll_marker().is_none(),
-                    "lookahead published a marker early"
-                );
+                assert!(monitor.poll_marker().is_none(), "lookahead published a marker early");
             }
             for (frame, pair) in output.as_chunks::<2>().0.iter().enumerate() {
                 assert_eq!(pair[0], pair[1]);
                 if block == 0 {
                     continue;
                 }
-                let expected = (std::f64::consts::TAU * 1000.0 * (block * 127 + frame) as f64
-                    / device_rate as f64)
-                    .sin();
+                let expected =
+                    (std::f64::consts::TAU * 1000.0 * (block * 127 + frame) as f64 / device_rate as f64).sin();
                 error += (pair[0] as f64 - expected).powi(2);
                 count += 1;
             }
@@ -388,9 +364,8 @@ fn downsampling_filters_aliases_and_handles_more_than_eight_mixer_channels() {
     let mut output = [0.0; 512];
     assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut output), 0);
     producer.pump();
-    let operations = measure_memory_operations(|| {
-        assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut output), 0)
-    });
+    let operations =
+        measure_memory_operations(|| assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut output), 0));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert!(output.iter().all(|sample| sample.abs() < 0.001));
 }
@@ -418,10 +393,7 @@ fn starved_conversion_inserts_silence_and_continues_on_the_device_timeline() {
     assert_eq!(clock.current_samples(), 12_288);
     assert!(output[7000..].iter().all(|sample| *sample == 0.0));
     producer.prepare_callback(&mut consumer, 4096).unwrap();
-    assert_eq!(
-        adapter.render(&mut consumer, &mut cursor, &mut output[..512]),
-        0
-    );
+    assert_eq!(adapter.render(&mut consumer, &mut cursor, &mut output[..512]), 0);
     assert_eq!(clock.current_samples(), 13_056);
     assert!(output[..512].iter().any(|sample| sample.abs() > 0.5));
 }
@@ -452,10 +424,8 @@ fn different_callback_partitions_produce_the_same_pcm_and_playback_position() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let mut first_cursor =
-        OutputCursor::new(2, &acacia_audio_core::AudioMemory::default()).unwrap();
-    let mut second_cursor =
-        OutputCursor::new(2, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut first_cursor = OutputCursor::new(2, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut second_cursor = OutputCursor::new(2, &acacia_audio_core::AudioMemory::default()).unwrap();
     let mut expected = [0.0; 3600];
     let mut actual = [0.0; 3600];
     first.render(&mut whole, &mut first_cursor, &mut expected);
@@ -473,13 +443,7 @@ fn different_callback_partitions_produce_the_same_pcm_and_playback_position() {
     }
     assert_eq!(whole_clock.current_samples(), split_clock.current_samples());
     assert!((first_cursor.phase - second_cursor.phase).abs() < 1e-9);
-    assert!(
-        actual
-            .as_chunks::<6>()
-            .0
-            .iter()
-            .all(|frame| frame[2..] == [0.0; 4])
-    );
+    assert!(actual.as_chunks::<6>().0.iter().all(|frame| frame[2..] == [0.0; 4]));
 }
 
 #[test]

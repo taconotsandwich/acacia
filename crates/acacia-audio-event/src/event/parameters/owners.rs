@@ -68,10 +68,7 @@ impl AudioEvents {
         let id = AudioOwnerId(self.syncs.owners.next);
         self.syncs.owners.next += 1;
         self.syncs.owners.rows.commit_growth(growth);
-        self.syncs
-            .owners
-            .rows
-            .insert_reserved(id, OwnerRow::default());
+        self.syncs.owners.rows.insert_reserved(id, OwnerRow::default());
         Ok(id)
     }
 
@@ -109,23 +106,14 @@ impl AudioEvents {
 
     /// Binds an instance to a live owner. The owner also scopes concurrency, so
     /// the rules of `set_concurrency_owner` apply.
-    pub fn set_audio_owner(
-        &mut self,
-        id: AudioEventId,
-        owner: AudioOwnerId,
-    ) -> Result<(), AudioError> {
+    pub fn set_audio_owner(&mut self, id: AudioEventId, owner: AudioOwnerId) -> Result<(), AudioError> {
         if !self.audio_owner_live(owner) {
             return Err(unknown_owner());
         }
         self.set_concurrency_owner(id, owner.0)
     }
 
-    pub fn set_owner_parameter(
-        &mut self,
-        owner: AudioOwnerId,
-        name: &str,
-        value: f32,
-    ) -> Result<(), AudioError> {
+    pub fn set_owner_parameter(&mut self, owner: AudioOwnerId, name: &str, value: f32) -> Result<(), AudioError> {
         let (definition, mut next) = self.owner_write(owner, name)?;
         next.set(&definition.definition, value)?;
         self.store_owner_value(owner, name, next)
@@ -145,11 +133,7 @@ impl AudioEvents {
     }
 
     /// Drops this owner's value, so it follows the global fallback again.
-    pub fn clear_owner_parameter(
-        &mut self,
-        owner: AudioOwnerId,
-        name: &str,
-    ) -> Result<(), AudioError> {
+    pub fn clear_owner_parameter(&mut self, owner: AudioOwnerId, name: &str) -> Result<(), AudioError> {
         self.syncs
             .owners
             .rows
@@ -251,47 +235,22 @@ impl AudioEvents {
             .collect()
     }
 
-    fn owner_write(
-        &self,
-        owner: AudioOwnerId,
-        name: &str,
-    ) -> Result<(&GlobalParameter, ParameterValue), AudioError> {
-        let global = owner_global(self.globals.get(name))
-            .ok_or_else(|| invalid("unknown owner parameter"))?;
-        let row = self
-            .syncs
-            .owners
-            .rows
-            .get(&owner)
-            .ok_or_else(unknown_owner)?;
+    fn owner_write(&self, owner: AudioOwnerId, name: &str) -> Result<(&GlobalParameter, ParameterValue), AudioError> {
+        let global = owner_global(self.globals.get(name)).ok_or_else(|| invalid("unknown owner parameter"))?;
+        let row = self.syncs.owners.rows.get(&owner).ok_or_else(unknown_owner)?;
         // A velocity parameter ramps from what this object was already hearing.
-        let current = row
-            .values
-            .get(name)
-            .map_or(&global.value, |entry| &entry.value);
+        let current = row.values.get(name).map_or(&global.value, |entry| &entry.value);
         Ok((global, current.clone()))
     }
 
-    fn store_owner_value(
-        &mut self,
-        owner: AudioOwnerId,
-        name: &str,
-        value: ParameterValue,
-    ) -> Result<(), AudioError> {
-        let row = self
-            .syncs
-            .owners
-            .rows
-            .get_mut(&owner)
-            .ok_or_else(unknown_owner)?;
+    fn store_owner_value(&mut self, owner: AudioOwnerId, name: &str, value: ParameterValue) -> Result<(), AudioError> {
+        let row = self.syncs.owners.rows.get_mut(&owner).ok_or_else(unknown_owner)?;
         if let Some(entry) = row.values.get_mut(name) {
             entry.value = value;
             return Ok(());
         }
         let growth = row.values.prepare_growth(1, &self.memory)?;
-        let storage = self
-            .memory
-            .reserve(AudioMemoryCategory::Dsp, name.len() as u64)?;
+        let storage = self.memory.reserve(AudioMemoryCategory::Dsp, name.len() as u64)?;
         row.values.commit_growth(growth);
         row.values.insert_reserved(
             name.to_owned(),

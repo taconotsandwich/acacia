@@ -1,15 +1,13 @@
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingCapabilities,
-    input::processing::AudioInputProcessingMode, input::processing::AudioInputProcessingOptions,
-    input::processing::AudioInputProcessingState, input::processing::AudioInputProcessingStatus,
+    input::processing::AudioInputProcessingCapabilities, input::processing::AudioInputProcessingMode,
+    input::processing::AudioInputProcessingOptions, input::processing::AudioInputProcessingState,
+    input::processing::AudioInputProcessingStatus,
 };
 
 pub(crate) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioError> {
     let media = web_sys::window()
-        .ok_or_else(|| {
-            AudioError::Device("input processing needs the browser main thread".to_string())
-        })?
+        .ok_or_else(|| AudioError::Device("input processing needs the browser main thread".to_string()))?
         .navigator()
         .media_devices()
         .map_err(|error| AudioError::Device(super::describe(&error)))?;
@@ -33,13 +31,9 @@ fn constraint(mode: AudioInputProcessingMode) -> web_sys::ConstrainBooleanParame
 }
 
 pub(super) fn apply(audio: &web_sys::MediaTrackConstraints, options: AudioInputProcessingOptions) {
-    audio
-        .set_echo_cancellation_constrain_boolean_parameters(&constraint(options.echo_cancellation));
-    audio
-        .set_noise_suppression_constrain_boolean_parameters(&constraint(options.noise_suppression));
-    audio.set_auto_gain_control_constrain_boolean_parameters(&constraint(
-        options.automatic_gain_control,
-    ));
+    audio.set_echo_cancellation_constrain_boolean_parameters(&constraint(options.echo_cancellation));
+    audio.set_noise_suppression_constrain_boolean_parameters(&constraint(options.noise_suppression));
+    audio.set_auto_gain_control_constrain_boolean_parameters(&constraint(options.automatic_gain_control));
 }
 fn state(enabled: Option<bool>) -> AudioInputProcessingState {
     match enabled {

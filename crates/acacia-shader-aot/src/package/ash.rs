@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use acacia_rhi::{ShaderAbi, ShaderAbiEntry};
 use acacia_rhi_ash::{
-    AshBackendAbi, VulkanBindingMap, VulkanBufferBindingRequirement, VulkanEntryPointExtension,
-    VulkanSizedBinding, VulkanTarget, encode_ash_backend_abi,
+    AshBackendAbi, VulkanBindingMap, VulkanBufferBindingRequirement, VulkanEntryPointExtension, VulkanSizedBinding,
+    VulkanTarget, encode_ash_backend_abi,
 };
 
 use crate::emit::backends::emit_spirv;
@@ -80,8 +80,7 @@ pub(super) fn compile_ash_variant(variant: &PreparedVariant) -> Result<AshVarian
                 minimum_size: requirement.minimum_size,
             })
             .collect::<Vec<_>>();
-        buffer_binding_requirements
-            .sort_by_key(|requirement| (requirement.group, requirement.binding));
+        buffer_binding_requirements.sort_by_key(|requirement| (requirement.group, requirement.binding));
         entry_points.push(ShaderAbiEntry {
             id: logical.id,
             stage: logical.stage,
@@ -89,9 +88,7 @@ pub(super) fn compile_ash_variant(variant: &PreparedVariant) -> Result<AshVarian
             extension: VulkanEntryPointExtension {
                 workgroup_size: metadata.workgroup_size,
                 workgroup_memory_size: metadata.workgroup_memory_size,
-                push_constant_size: metadata
-                    .uses_immediate
-                    .then_some(variant.immediate_data_size),
+                push_constant_size: metadata.uses_immediate.then_some(variant.immediate_data_size),
                 bindings,
                 sized_bindings,
                 buffer_binding_requirements,
@@ -116,8 +113,8 @@ pub(super) fn compile_ash_variant(variant: &PreparedVariant) -> Result<AshVarian
     };
     acacia_rhi_ash::bake_ash_shader_reflection(&mut abi, &payload, &emitted.reflection_module)
         .map_err(|error| format!("failed to bake Vulkan reflection: {error}"))?;
-    let backend_abi = encode_ash_backend_abi(&abi)
-        .map_err(|error| format!("failed to encode Vulkan backend ABI: {error}"))?;
+    let backend_abi =
+        encode_ash_backend_abi(&abi).map_err(|error| format!("failed to encode Vulkan backend ABI: {error}"))?;
     Ok(AshVariantArtifact {
         payload: payload.into(),
         backend_abi: backend_abi.into(),

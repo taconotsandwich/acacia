@@ -78,9 +78,7 @@ impl PreparedText {
     /// The source byte offset a prepared byte offset stands for.
     pub fn source_offset(&self, prepared: usize) -> usize {
         let prepared = prepared.min(self.prepared.len());
-        let index = self
-            .runs
-            .partition_point(|run| run.prepared.end <= prepared);
+        let index = self.runs.partition_point(|run| run.prepared.end <= prepared);
         let Some(run) = self.runs.get(index) else {
             // Past the last run: the end of the prepared text maps to the end
             // of the source it consumed.
@@ -93,9 +91,7 @@ impl PreparedText {
             return run.source.start + (prepared - run.prepared.start);
         }
         let prepared = floor_boundary(&self.prepared, prepared);
-        let graphemes = self.prepared[run.prepared.start..prepared]
-            .graphemes(true)
-            .count();
+        let graphemes = self.prepared[run.prepared.start..prepared].graphemes(true).count();
         run.source.start + grapheme_boundary(&self.source[run.source.clone()], graphemes)
     }
 
@@ -120,9 +116,7 @@ impl PreparedText {
     /// stands for no source bytes at all, which is what text preparation
     /// inserted does.
     fn enclosing_grapheme(&self, prepared: usize, source: usize) -> Range<usize> {
-        let index = self
-            .runs
-            .partition_point(|run| run.prepared.end <= prepared);
+        let index = self.runs.partition_point(|run| run.prepared.end <= prepared);
         let Some(run) = self.runs.get(index).filter(|run| !run.source.is_empty()) else {
             return source..source;
         };
@@ -151,9 +145,7 @@ impl PreparedText {
             return run.prepared.start + (source - run.source.start);
         }
         let source = floor_boundary(&self.source, source);
-        let graphemes = self.source[run.source.start..source]
-            .graphemes(true)
-            .count();
+        let graphemes = self.source[run.source.start..source].graphemes(true).count();
         run.prepared.start + grapheme_boundary(&self.prepared[run.prepared.clone()], graphemes)
     }
 }

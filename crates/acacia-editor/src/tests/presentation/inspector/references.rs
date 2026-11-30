@@ -2,10 +2,7 @@ use super::*;
 
 #[test]
 fn entity_row_resolves_name_and_carries_raw_value() {
-    let nodes = vec![
-        node("node-1", "Camera", None, 0),
-        node("node-2", "Light", None, 1),
-    ];
+    let nodes = vec![node("node-1", "Camera", None, 0), node("node-2", "Light", None, 1)];
     let field = ref_field("node", "node-2");
     let row = inspector_row(&field, &options(&[], &nodes));
 

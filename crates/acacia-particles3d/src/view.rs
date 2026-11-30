@@ -3,19 +3,14 @@ use acacia_render3d::{Camera3D, main_camera3d};
 use glam::Vec3;
 
 use crate::{CpuParticleSystem3D, GpuParticleSystem3D};
-use acacia_vfx::unstable::component_kit::{
-    VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view,
-};
+use acacia_vfx::unstable::component_kit::{VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view};
 
 pub(crate) fn register(world: &mut World) {
     register_vfx_view::<CpuParticleSystem3D, GpuParticleSystem3D>(
         world,
         VfxViewDescriptor {
             camera,
-            uniform: |world| {
-                main_camera3d(world)
-                    .map(|(_, camera, transform)| build_view_uniform(&camera, &transform))
-            },
+            uniform: |world| main_camera3d(world).map(|(_, camera, transform)| build_view_uniform(&camera, &transform)),
             output_rect: |_, native, _, _| Some(native),
             emitter_position: |world, entity| {
                 world
@@ -51,17 +46,12 @@ fn camera(world: &World) -> VfxViewCamera {
             position: transform.position,
             facing: (transform.rotation * Vec3::Z).normalize_or_zero(),
             mask,
-            depth_view_projection: Some(
-                camera.projection_matrix() * camera.view_matrix(&transform),
-            ),
+            depth_view_projection: Some(camera.projection_matrix() * camera.view_matrix(&transform)),
         },
     )
 }
 
-pub(crate) fn build_view_uniform(
-    camera: &Camera3D,
-    transform: &GlobalTransform3D,
-) -> VfxViewUniform {
+pub(crate) fn build_view_uniform(camera: &Camera3D, transform: &GlobalTransform3D) -> VfxViewUniform {
     let vp = camera.projection_matrix() * camera.view_matrix(transform);
     let right = (transform.rotation * Vec3::X).normalize_or_zero();
     let up = (transform.rotation * Vec3::Y).normalize_or_zero();

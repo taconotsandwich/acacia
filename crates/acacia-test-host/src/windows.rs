@@ -43,9 +43,7 @@ pub(crate) fn find(world: &World, selector: &TestWindow) -> Result<Option<Window
     match ids.as_slice() {
         [] => Ok(None),
         [id] => Ok(Some(*id)),
-        _ => Err(format!(
-            "test window {selector:?} is ambiguous; use a window id"
-        )),
+        _ => Err(format!("test window {selector:?} is ambiguous; use a window id")),
     }
 }
 
@@ -190,19 +188,13 @@ pub(crate) fn apply_commands(world: &mut World) {
                     .push(id, WindowEventKind::Resized { width, height });
             }
             WindowCommand::SetTitle { id, title } => update(world, id, |state| state.title = title),
-            WindowCommand::SetFullscreen { id, mode } => {
-                update(world, id, |state| state.fullscreen = mode)
-            }
-            WindowCommand::SetResizable { id, resizable } => {
-                update(world, id, |state| state.resizable = resizable)
-            }
+            WindowCommand::SetFullscreen { id, mode } => update(world, id, |state| state.fullscreen = mode),
+            WindowCommand::SetResizable { id, resizable } => update(world, id, |state| state.resizable = resizable),
             WindowCommand::SetVsync { id, vsync } => update(world, id, |state| state.vsync = vsync),
             WindowCommand::SetCursorVisible { id, visible } => {
                 update(world, id, |state| state.cursor_visible = visible)
             }
-            WindowCommand::SetCursorGrab { id, mode } => {
-                update(world, id, |state| state.cursor_grab = mode)
-            }
+            WindowCommand::SetCursorGrab { id, mode } => update(world, id, |state| state.cursor_grab = mode),
             WindowCommand::SetCursorIcon { id, icon } => update(world, id, |state| {
                 state.cursor_icon = icon;
                 state.cursor_image = None;

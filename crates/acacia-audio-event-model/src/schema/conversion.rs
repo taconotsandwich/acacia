@@ -78,12 +78,10 @@ impl AudioConversionSettings {
         }
         match (self.codec, self.sample_rate) {
             (_, Some(0)) => Err(invalid("sample_rate: must be nonzero")),
-            (AudioCodec::Opus, Some(rate)) if !Self::OPUS_SAMPLE_RATES.contains(&rate) => {
-                Err(invalid(format!(
-                    "sample_rate: opus cannot encode {rate} Hz, only {:?}",
-                    Self::OPUS_SAMPLE_RATES
-                )))
-            }
+            (AudioCodec::Opus, Some(rate)) if !Self::OPUS_SAMPLE_RATES.contains(&rate) => Err(invalid(format!(
+                "sample_rate: opus cannot encode {rate} Hz, only {:?}",
+                Self::OPUS_SAMPLE_RATES
+            ))),
             (AudioCodec::Qoa, Some(rate)) if rate > MAX_QOA_SAMPLE_RATE => Err(invalid(format!(
                 "sample_rate: qoa holds at most {MAX_QOA_SAMPLE_RATE} Hz, not {rate}"
             ))),
@@ -123,8 +121,7 @@ impl Asset for AudioConversionProfile {
 impl AudioConversionProfile {
     /// Decode the binary value form and validate it.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let profile: Self =
-            acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
+        let profile: Self = acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
         profile.validate()?;
         Ok(profile)
     }
@@ -149,19 +146,13 @@ impl AudioConversionProfile {
                     CONVERSION_TARGETS.join(", ")
                 )));
             }
-            if self.targets[..index]
-                .iter()
-                .any(|other| other.target == target.target)
-            {
+            if self.targets[..index].iter().any(|other| other.target == target.target) {
                 return Err(invalid(format!(
                     "targets[{index}].target: duplicate target '{}'",
                     target.target
                 )));
             }
-            nested_field(
-                &format!("targets[{index}].settings"),
-                target.settings.validate(),
-            )?;
+            nested_field(&format!("targets[{index}].settings"), target.settings.validate())?;
         }
         Ok(())
     }

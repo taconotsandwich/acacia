@@ -18,9 +18,7 @@ pub(super) fn build_coreclr_project(
     std::fs::create_dir_all(output_dir)?;
     reset_metadata_assembly_list(metadata_assembly_list)?;
     let metadata_assembly_list = msbuild_absolute_path(metadata_assembly_list)?;
-    let directory_build_props = directory_build_props
-        .map(msbuild_absolute_path)
-        .transpose()?;
+    let directory_build_props = directory_build_props.map(msbuild_absolute_path).transpose()?;
 
     // The script csproj only needs to reference Acacia.Engine -- we silently
     // attach the source generator here so the user's project doesn't have
@@ -48,10 +46,7 @@ pub(super) fn build_coreclr_project(
         ));
     }
     if !package_defines.is_empty() {
-        command.arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            package_defines,
-        ));
+        command.arg(msbuild_property_arg("AcaciaEnginePackageDefines", package_defines));
     }
     let build_status = ctx.run_command(&mut command, "managed CoreCLR build");
 
@@ -74,14 +69,12 @@ pub(super) fn build_coreclr_project(
         "{}.runtimeconfig.json",
         acacia_project::scaffold::csproj_assembly_name(csproj)
     ));
-    dotnet
-        .write_hostfxr_marker(&runtime_config)
-        .map_err(|error| {
-            CliError::Other(format!(
-                "record pinned hostfxr for {}: {error}",
-                runtime_config.display()
-            ))
-        })?;
+    dotnet.write_hostfxr_marker(&runtime_config).map_err(|error| {
+        CliError::Other(format!(
+            "record pinned hostfxr for {}: {error}",
+            runtime_config.display()
+        ))
+    })?;
 
     Ok(())
 }
@@ -131,9 +124,7 @@ pub(super) fn publish_coreclr_self_contained(
     std::fs::create_dir_all(output_dir)?;
     reset_metadata_assembly_list(metadata_assembly_list)?;
     let metadata_assembly_list = msbuild_absolute_path(metadata_assembly_list)?;
-    let directory_build_props = directory_build_props
-        .map(msbuild_absolute_path)
-        .transpose()?;
+    let directory_build_props = directory_build_props.map(msbuild_absolute_path).transpose()?;
 
     // Attach the Acacia source generator (GeneratedRuntimeBootstrap + the ECS
     // field manifest the metadata extractor needs), exactly as the dev CoreCLR build
@@ -173,10 +164,7 @@ pub(super) fn publish_coreclr_self_contained(
         ));
     }
     if !package_defines.is_empty() {
-        command.arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            package_defines,
-        ));
+        command.arg(msbuild_property_arg("AcaciaEnginePackageDefines", package_defines));
     }
     let publish_status = ctx.run_command(&mut command, "managed CoreCLR build");
 
@@ -203,10 +191,5 @@ fn managed_project_directory(csproj: &Path) -> Result<&Path, CliError> {
     csproj
         .parent()
         .filter(|directory| !directory.as_os_str().is_empty())
-        .ok_or_else(|| {
-            CliError::Other(format!(
-                "managed project has no owning directory: {}",
-                csproj.display()
-            ))
-        })
+        .ok_or_else(|| CliError::Other(format!("managed project has no owning directory: {}", csproj.display())))
 }

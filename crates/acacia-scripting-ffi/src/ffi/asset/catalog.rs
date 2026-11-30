@@ -1,18 +1,13 @@
 use acacia_loader::binary_catalog::BinaryCatalog;
-use acacia_scripting_core::abi::{
-    ArgError, IdIn, IdOut, copy_truncating, query_out_slice, slice, utf8,
-};
+use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, copy_truncating, query_out_slice, slice, utf8};
 use acacia_scripting_core::assets::{
-    add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
-    id_for_key, resident_count, type_name_for_id, unload_label,
+    add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count, id_for_key,
+    resident_count, type_name_for_id, unload_label,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 
-use super::{
-    FFI_ERROR_I32, asset_op, asset_op_mut, asset_sentinel, asset_status, non_blank,
-    required_asset_id,
-};
+use super::{FFI_ERROR_I32, asset_op, asset_op_mut, asset_sentinel, asset_status, non_blank, required_asset_id};
 
 /// The one request that is not a catalog id.
 ///
@@ -137,11 +132,7 @@ pub unsafe extern "C" fn acacia_asset_resolve_key(
 /// `out_ptr` is null or points to `out_len` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_type_name_ref(
-    asset_id_ptr: IdIn<'_>,
-    out_ptr: *mut u8,
-    out_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_asset_type_name_ref(asset_id_ptr: IdIn<'_>, out_ptr: *mut u8, out_len: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_ptr, out_len) } {
         Ok(out) => out,
@@ -220,10 +211,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
 /// `type_name_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_resident_count(
-    type_name_ptr: *const u8,
-    type_name_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_asset_resident_count(type_name_ptr: *const u8, type_name_len: i32) -> i32 {
     // SAFETY: C# passes `type_name_ptr` as `type_name_len` readable UTF-8 bytes.
     let requested_type = match unsafe { utf8(type_name_ptr, type_name_len) } {
         Ok(text) => text,
@@ -253,11 +241,7 @@ pub unsafe extern "C" fn acacia_asset_resident_count(
 /// `out_ptr` is null or points to `out_len` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_path_ref(
-    asset_id_ptr: IdIn<'_>,
-    out_ptr: *mut u8,
-    out_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_asset_path_ref(asset_id_ptr: IdIn<'_>, out_ptr: *mut u8, out_len: i32) -> i32 {
     let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
         return FFI_ERROR_I32;
     };
@@ -367,10 +351,7 @@ pub extern "C" fn acacia_asset_dependent_ref(
 /// `data_ptr` points to `data_len` readable bytes, or `data_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_add_catalog(
-    data_ptr: *const u8,
-    data_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_asset_add_catalog(data_ptr: *const u8, data_len: i32) -> StatusCode {
     // SAFETY: C# passes `data_ptr` as `data_len` readable catalog bytes.
     let data = match unsafe { slice(data_ptr, data_len) } {
         Ok(data) => data,

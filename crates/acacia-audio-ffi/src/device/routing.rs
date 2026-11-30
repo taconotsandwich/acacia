@@ -20,35 +20,19 @@ pub fn tap(value: u8) -> Result<SendTap, AudioError> {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_send(
-    voice: u32,
-    target: u32,
-    level: f32,
-    pre_fader: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_set_send(voice: u32, target: u32, level: f32, pre_fader: u8) -> StatusCode {
     super::voice::with_audio_state_mut(|state| {
-        state.set_send(
-            acacia_audio_core::VoiceId(voice),
-            BusId(target),
-            level,
-            tap(pre_fader)?,
-        )
+        state.set_send(acacia_audio_core::VoiceId(voice), BusId(target), level, tap(pre_fader)?)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader: u8) -> f32 {
-    let result = acacia_scripting_core::ffi::access::read_resource_optional::<
-        acacia_audio_device::AudioState,
-        _,
-    >(|state| {
-        state.send_level(
-            acacia_audio_core::VoiceId(voice),
-            BusId(target),
-            tap(pre_fader)?,
-        )
-    });
+    let result =
+        acacia_scripting_core::ffi::access::read_resource_optional::<acacia_audio_device::AudioState, _>(|state| {
+            state.send_level(acacia_audio_core::VoiceId(voice), BusId(target), tap(pre_fader)?)
+        });
     match result {
         Some(Some(Ok(level))) => level,
         Some(Some(Err(error))) => {
@@ -56,9 +40,7 @@ pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader
             f32::NAN
         }
         _ => {
-            acacia_scripting_core::error_buffer::set_last_error(
-                "AudioState resource or world not found",
-            );
+            acacia_scripting_core::error_buffer::set_last_error("AudioState resource or world not found");
             f32::NAN
         }
     }
@@ -66,28 +48,15 @@ pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_remove_send(
-    voice: u32,
-    target: u32,
-    pre_fader: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_remove_send(voice: u32, target: u32, pre_fader: u8) -> StatusCode {
     super::voice::with_audio_state_mut(|state| {
-        state.remove_send(
-            acacia_audio_core::VoiceId(voice),
-            BusId(target),
-            tap(pre_fader)?,
-        )
+        state.remove_send(acacia_audio_core::VoiceId(voice), BusId(target), tap(pre_fader)?)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_set_send(
-    source: u32,
-    target: u32,
-    level: f32,
-    pre_fader: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_bus_set_send(source: u32, target: u32, level: f32, pre_fader: u8) -> StatusCode {
     mixer::mutate(|mixer| mixer.set_send(BusId(source), BusId(target), level, tap(pre_fader)?))
 }
 
@@ -101,20 +70,14 @@ pub extern "C" fn acacia_audio_bus_get_send(source: u32, target: u32, pre_fader:
                 return Err(AudioError::InvalidBus(id.to_string()));
             }
         }
-        Ok(mixer
-            .send_level(BusId(source), BusId(target), tap)
-            .unwrap_or(0.0))
+        Ok(mixer.send_level(BusId(source), BusId(target), tap).unwrap_or(0.0))
     })
     .unwrap_or(f32::NAN)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_bus_remove_send(
-    source: u32,
-    target: u32,
-    pre_fader: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_bus_remove_send(source: u32, target: u32, pre_fader: u8) -> StatusCode {
     mixer::mutate(|mixer| mixer.remove_send(BusId(source), BusId(target), tap(pre_fader)?))
 }
 

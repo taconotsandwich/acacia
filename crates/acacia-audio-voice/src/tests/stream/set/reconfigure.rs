@@ -29,12 +29,7 @@ fn read_exact(source: &mut crate::voice::stream::StreamingVoiceSource, start: us
 #[test]
 fn shrinking_a_live_encoded_stream_waits_for_unread_pcm_and_preserves_every_frame() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(
-        1,
-        diagnostics.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut set = StreamSet::new(1, diagnostics.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let consumer = enqueue(&mut set, &count, 2048, 1000, false, 0);
     let monitor = consumer.monitor();
@@ -77,10 +72,7 @@ fn shrinking_a_live_encoded_stream_waits_for_unread_pcm_and_preserves_every_fram
     let finished = diagnostics.stream_buffers();
     assert_eq!(finished.decoded_frames, 2048);
     assert!(finished.refill_count > 1);
-    assert_eq!(
-        (finished.buffered_frames, finished.pending_decoders),
-        (0, 0)
-    );
+    assert_eq!((finished.buffered_frames, finished.pending_decoders), (0, 0));
     drop(stream);
     drop(monitor);
     set.pump_round(false);
@@ -100,12 +92,7 @@ fn shrinking_a_live_encoded_stream_waits_for_unread_pcm_and_preserves_every_fram
 #[test]
 fn superseding_an_unacknowledged_grow_with_a_shrink_does_not_deadlock_priming() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(
-        1,
-        diagnostics.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut set = StreamSet::new(1, diagnostics.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let consumer = enqueue(&mut set, &count, 2048, 1000, false, 0);
     let mut stream = consumer.claim();
@@ -135,12 +122,7 @@ fn superseding_an_unacknowledged_grow_with_a_shrink_does_not_deadlock_priming() 
 #[test]
 fn invalid_live_policy_leaves_all_decoders_and_their_pcm_unchanged() {
     let diagnostics = AudioDiagnostics::default();
-    let mut set = StreamSet::new(
-        2,
-        diagnostics.clone(),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut set = StreamSet::new(2, diagnostics.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
     let first = super::configured_stream(&mut set, &count, 128, 1000);
     let second = super::configured_stream(&mut set, &count, 256, 1000);
@@ -157,10 +139,7 @@ fn invalid_live_policy_leaves_all_decoders_and_their_pcm_unchanged() {
     assert_eq!(first.monitor().buffered_frames(), 128);
     assert_eq!(second.monitor().buffered_frames(), 256);
     assert_eq!(
-        (
-            first.monitor().capacity_frames(),
-            second.monitor().capacity_frames()
-        ),
+        (first.monitor().capacity_frames(), second.monitor().capacity_frames()),
         (1000, 1000)
     );
 }

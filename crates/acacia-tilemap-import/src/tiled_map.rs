@@ -48,14 +48,8 @@ pub enum RenderOrder {
 /// A tileset can be external (referenced by file path) or embedded inline.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TilesetRef {
-    External {
-        first_gid: u32,
-        source: String,
-    },
-    Embedded {
-        first_gid: u32,
-        tileset: EmbeddedTileset,
-    },
+    External { first_gid: u32, source: String },
+    Embedded { first_gid: u32, tileset: EmbeddedTileset },
 }
 
 #[derive(Debug, Clone, PartialEq)]

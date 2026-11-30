@@ -33,10 +33,7 @@ fn a_class_takes_colour_weight_and_decoration_from_its_rule() {
         Some(ColorOrCurrent::Color(rgb(0.0, 1.0, 0.0)))
     );
     assert_eq!(class.text_decoration_style, Some(TextDecorationStyle::Wavy));
-    assert_eq!(
-        class.text_decoration_thickness,
-        Some(TextDecorationThickness::Px(2.0))
-    );
+    assert_eq!(class.text_decoration_thickness, Some(TextDecorationThickness::Px(2.0)));
 }
 
 #[test]

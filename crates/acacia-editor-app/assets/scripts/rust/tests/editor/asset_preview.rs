@@ -47,17 +47,8 @@ pub(super) fn project_session(root: &std::path::Path) -> EditorSession {
 }
 
 pub(super) fn show(app: &mut App, old: &str, panel: &str) {
-    let frame = app
-        .world
-        .resource_mut::<EditorDock>()
-        .frames
-        .get_mut(&0)
-        .unwrap();
-    let leaf = frame
-        .leaves
-        .iter_mut()
-        .find(|leaf| leaf.selected_panel == old)
-        .unwrap();
+    let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
+    let leaf = frame.leaves.iter_mut().find(|leaf| leaf.selected_panel == old).unwrap();
     leaf.selected_panel = panel.into();
     run_until_idle(app);
 }
@@ -86,21 +77,13 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
             )
             .unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, item).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(&mut app, point);
     let snapshot = thread.handle().read().snapshot;
     assert_eq!(snapshot.presentation.structure_selection.element_id, row.id);
     assert_eq!(
-        snapshot
-            .presentation
-            .inspector
-            .asset_detail
-            .selection
-            .element_id,
+        snapshot.presentation.inspector.asset_detail.selection.element_id,
         row.id
     );
     // Slint's mode row is four buttons, one per preview mode.
@@ -153,13 +136,9 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let reset = document.element_handle("preview-scale").unwrap();
-        assert_eq!(
-            acacia_ui_mount::presentation_text(document, reset).unwrap(),
-            "112%"
-        );
+        assert_eq!(acacia_ui_mount::presentation_text(document, reset).unwrap(), "112%");
         let surface = document.element_handle("asset-preview-surface").unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, surface).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, surface).unwrap();
         (rect.width.get(), rect.height.get())
     };
     assert!(width > target.width && height > target.height);
@@ -170,10 +149,7 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
         .iter()
         .find(|target| target.kind == SurfaceKind::AssetPreview)
         .unwrap();
-    assert_eq!(
-        (current.width, current.height),
-        (target.width, target.height)
-    );
+    assert_eq!((current.width, current.height), (target.width, target.height));
     thread
         .handle()
         .with_session(|session| {
@@ -194,11 +170,7 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
-        acacia_ui_mount::presentation_text(
-            document,
-            document.element_handle("preview-scale").unwrap()
-        )
-        .unwrap(),
+        acacia_ui_mount::presentation_text(document, document.element_handle("preview-scale").unwrap()).unwrap(),
         "100%"
     );
     drop(store);
@@ -236,11 +208,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
     let scale = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::presentation_text(
-            document,
-            document.element_handle("preview-scale").unwrap(),
-        )
-        .unwrap()
+        acacia_ui_mount::presentation_text(document, document.element_handle("preview-scale").unwrap()).unwrap()
     };
     wheel(&mut app, acacia_window::WindowId(9));
     assert_eq!(scale(&app), "100%");
@@ -294,20 +262,14 @@ fn stylesheet_preview_displays_read_only_source_without_a_render_surface() {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let field = document.element_handle("preview-source").unwrap();
-    assert_eq!(
-        acacia_ui_mount::presentation_text(document, field).unwrap(),
-        source
-    );
+    assert_eq!(acacia_ui_mount::presentation_text(document, field).unwrap(), source);
     assert_eq!(std::fs::read_to_string(&stylesheet).unwrap(), source);
     assert!(
         !app.world
             .resource::<EditorSurfaces>()
             .targets
             .iter()
-            .any(|target| matches!(
-                target.kind,
-                SurfaceKind::AssetPreview | SurfaceKind::AssetOverlay
-            ))
+            .any(|target| matches!(target.kind, SurfaceKind::AssetPreview | SurfaceKind::AssetOverlay))
     );
     drop(store);
     app.shutdown().unwrap();

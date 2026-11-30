@@ -3,9 +3,7 @@
 //! easing, and tight loops of one-line starts. The distinct variants add what a
 //! shared target hides, the cost of reaching one entity per tween.
 #![cfg(feature = "dimension-3d")]
-use acacia_benchmark_support::{
-    ThreadCountingAllocator, counting_alloc::measure_memory_operations,
-};
+use acacia_benchmark_support::{ThreadCountingAllocator, counting_alloc::measure_memory_operations};
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::*;
@@ -127,12 +125,7 @@ fn delay(world: &mut World) -> TweenHandle {
 fn one_shot_sequence(world: &mut World, target: Entity) -> TweenHandle {
     Tween::sequence(world)
         .unwrap()
-        .join(
-            TweenTarget::local_position_3d(target).unwrap(),
-            END,
-            LONG,
-            coexisting(),
-        )
+        .join(TweenTarget::local_position_3d(target).unwrap(), END, LONG, coexisting())
         .unwrap()
         .join(
             TweenTarget::local_scale_3d(target).unwrap(),
@@ -216,12 +209,7 @@ struct Record {
     bytes_per_root: u64,
 }
 
-fn ticking(
-    count: usize,
-    shared: bool,
-    tick: fn(&mut World),
-    mut start: impl FnMut(&mut World, Entity),
-) -> Record {
+fn ticking(count: usize, shared: bool, tick: fn(&mut World), mut start: impl FnMut(&mut World, Entity)) -> Record {
     let (mut world, targets) = world(count, shared);
     let before = resident_bytes();
     for &target in &targets {
@@ -315,18 +303,13 @@ fn eased_curve() -> TweenCurve {
         in_tangent: 0.,
         out_tangent: 0.,
     };
-    TweenCurve::create(
-        &[key(0., 0.), key(1., 1.)],
-        TweenCurveInterpolation::CubicHermite,
-    )
-    .unwrap()
+    TweenCurve::create(&[key(0., 0.), key(1., 1.)], TweenCurveInterpolation::CubicHermite).unwrap()
 }
 
 fn measure(case: &str, count: usize) -> Option<Record> {
     let play = |clip: TweenClip, world: &mut World| clip.play(world).unwrap();
-    let one_line = |world: &mut World, target: Entity| {
-        Tween::position(world, target, END, SHORT, coexisting()).unwrap()
-    };
+    let one_line =
+        |world: &mut World, target: Entity| Tween::position(world, target, END, SHORT, coexisting()).unwrap();
     Some(match case {
         "start" => starting(count, true, false, one_line),
         "start_tick" => starting(count, true, true, one_line),

@@ -14,9 +14,7 @@ use acacia_audio_core::{AudioClip, BusId, VoiceId};
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{Instrument, StealingMode};
-use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
-};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions};
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 use acacia_audio_spatial::{spatial::ListenerState, spatial::listeners::AudioListener};
 
@@ -163,24 +161,15 @@ fn a_listener_hears_through_an_open_portal_and_closing_it_drops_the_level() {
     };
     assert_eq!(route(&app), Some(1.0));
 
-    app.world
-        .get_component_mut::<AudioPortal>(portal)
-        .unwrap()
-        .openness = 0.5;
+    app.world.get_component_mut::<AudioPortal>(portal).unwrap().openness = 0.5;
     close(level(&mut app), direct * 0.5);
     assert_eq!(route(&app), Some(0.5));
 
-    app.world
-        .get_component_mut::<AudioPortal>(portal)
-        .unwrap()
-        .openness = 0.0;
+    app.world.get_component_mut::<AudioPortal>(portal).unwrap().openness = 0.0;
     assert_eq!(level(&mut app), 0.0);
     assert_eq!(route(&app), Some(0.0));
 
-    app.world
-        .get_component_mut::<AudioPortal>(portal)
-        .unwrap()
-        .openness = 1.0;
+    app.world.get_component_mut::<AudioPortal>(portal).unwrap().openness = 1.0;
     close(level(&mut app), direct);
 }
 
@@ -278,10 +267,7 @@ fn route_commands_are_sent_only_when_a_route_changes() {
     drain();
     audio.update_room_paths(&graph);
     assert_eq!(drain(), 1, "the route appears");
-    assert_eq!(
-        audio.voice_paths(voice).0[0].map(|path| path.gain),
-        Some(0.5)
-    );
+    assert_eq!(audio.voice_paths(voice).0[0].map(|path| path.gain), Some(0.5));
     audio.update_room_paths(&graph);
     assert_eq!(drain(), 0, "the route is unchanged");
 
@@ -338,13 +324,9 @@ fn a_room_owns_one_reverb_zone_that_follows_it() {
     assert_eq!(zone.bounds, sphere(HALL, 4.0));
     assert_eq!(zone.blend_distance, 0.0);
 
-    app.world
-        .get_component_mut::<AudioRoom>(entity)
-        .unwrap()
-        .reverb_level = 0.25;
+    app.world.get_component_mut::<AudioRoom>(entity).unwrap().reverb_level = 0.25;
     let moved = Vec3::new(3.0, 0.0, 0.0);
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     app.world.add_component(
         entity,
         GlobalTransform3D {
@@ -454,13 +436,7 @@ fn tone(app: &App, name: &str, amplitude: f32) -> String {
 }
 
 fn playing(app: &App) -> Vec<String> {
-    let mut playing: Vec<_> = app
-        .world
-        .resource::<RoomTones>()
-        .playing
-        .keys()
-        .cloned()
-        .collect();
+    let mut playing: Vec<_> = app.world.resource::<RoomTones>().playing.keys().cloned().collect();
     playing.sort();
     playing
 }
@@ -545,10 +521,7 @@ fn a_room_tone_plays_at_the_room_volume_and_rooms_sharing_it_do_not_restart_it()
         .room_tone_volume = 0.5;
     set_listener(&app, KITCHEN);
     close(settled_level(&mut app), full * 0.5);
-    assert_eq!(
-        app.world.resource::<RoomTones>().playing[&shared].event,
-        event
-    );
+    assert_eq!(app.world.resource::<RoomTones>().playing[&shared].event, event);
 }
 
 /// A voice around a corner: straight to a door, then a right angle to the

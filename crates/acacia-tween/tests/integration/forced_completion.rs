@@ -2,8 +2,7 @@ use super::outcomes::settled;
 
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget,
-    TweenUpdatePhase, runtime,
+    TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
 use std::sync::{
@@ -40,13 +39,7 @@ fn infinite_completion_finishes_the_current_directional_leg() {
         .unwrap()
         .play(&mut world)
         .unwrap();
-        runtime::advance(
-            &mut world,
-            1.25,
-            TweenClock::Scaled,
-            TweenUpdatePhase::Update,
-        )
-        .unwrap();
+        runtime::advance(&mut world, 1.25, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
         handle.pause(&mut world).unwrap();
         let mut wait = handle.wait_async(&mut world, None).unwrap();
         handle.complete(&mut world).unwrap();
@@ -55,11 +48,7 @@ fn infinite_completion_finishes_the_current_directional_leg() {
         assert_eq!(result.completed_cycles, 2);
         assert_eq!(result.elapsed, 2.0);
         assert_eq!(
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-                .x,
+            world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
             expected
         );
     }
@@ -96,11 +85,7 @@ fn forced_completion_activates_frozen_children_and_delivers_crossed_markers_once
     let handle = clip.play(&mut world).unwrap();
     handle.complete(&mut world).unwrap();
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
         20.0
     );
     assert_eq!(calls.load(Ordering::Relaxed), 0);
@@ -142,11 +127,7 @@ fn finite_duration_overflow_is_rejected_in_settings_and_composition() {
 #[test]
 fn turning_around_does_not_deliver_an_endpoint_marker_twice() {
     use std::sync::Mutex;
-    for mode in [
-        TweenCycleMode::Yoyo,
-        TweenCycleMode::Rewind,
-        TweenCycleMode::Restart,
-    ] {
+    for mode in [TweenCycleMode::Yoyo, TweenCycleMode::Rewind, TweenCycleMode::Restart] {
         for steps in [vec![2.0], vec![0.25; 8]] {
             let (mut world, _) = world();
             let calls = Arc::new(Mutex::new(Vec::new()));
@@ -169,13 +150,7 @@ fn turning_around_does_not_deliver_an_endpoint_marker_twice() {
                 .play(&mut world)
                 .unwrap();
             for step in steps {
-                runtime::advance(
-                    &mut world,
-                    step,
-                    TweenClock::Scaled,
-                    TweenUpdatePhase::Update,
-                )
-                .unwrap();
+                runtime::advance(&mut world, step, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
                 assert!(runtime::dispatch(&mut world).is_empty());
             }
             assert_eq!(

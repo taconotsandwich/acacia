@@ -9,10 +9,7 @@ impl ArrayActions {
         Self {
             structure: index >= 0 && !fixed,
             move_up: editable && index > 0 && !fixed,
-            count_label: format!(
-                "{value} {}",
-                if value == "1" { "element" } else { "elements" }
-            ),
+            count_label: format!("{value} {}", if value == "1" { "element" } else { "elements" }),
         }
     }
 }

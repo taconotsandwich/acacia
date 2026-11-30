@@ -7,8 +7,7 @@ use acacia_paths::install::Tool;
 
 use crate::{
     dev_install::{
-        LinkState, create_symlink, path_entry_exists, read_link_state, sibling_transaction_path,
-        transaction_token,
+        LinkState, create_symlink, path_entry_exists, read_link_state, sibling_transaction_path, transaction_token,
     },
     install_copy::copy_path_following_file_links,
 };
@@ -24,15 +23,10 @@ pub(super) fn install(
     layout.installed()?;
     let launcher = layout.bundle_at(source).tool(Tool::Launcher);
     if !launcher.is_file() {
-        return Err(format!(
-            "application bundle is missing {}",
-            launcher.display()
-        ));
+        return Err(format!("application bundle is missing {}", launcher.display()));
     }
     let mut transaction = Transaction::new(layout)?;
-    let staged = transaction
-        .directory
-        .join(layout.payload.file_name().unwrap());
+    let staged = transaction.directory.join(layout.payload.file_name().unwrap());
     copy_path_following_file_links(source, &staged)?;
     sign(&staged)?;
     let desktop = layout.desktop_contents();
@@ -58,8 +52,7 @@ fn link_command(layout: &Layout, transaction: &mut Transaction) -> Result<Option
     match read_link_state(path)? {
         LinkState::Missing => {
             let parent = path.parent().unwrap();
-            fs::create_dir_all(parent)
-                .map_err(|err| format!("create {}: {err}", parent.display()))?;
+            fs::create_dir_all(parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
             transaction.link(path, &target);
         }
         LinkState::Symlink(actual) if actual == target => {}
@@ -91,10 +84,7 @@ pub(super) fn uninstall(layout: &Layout) -> Result<bool, String> {
         match read_link_state(path)? {
             LinkState::Symlink(actual) if actual == target => transaction.unlink(path, &target),
             LinkState::Missing => {}
-            _ => eprintln!(
-                "left {} as it is; it no longer links to this install",
-                path.display()
-            ),
+            _ => eprintln!("left {} as it is; it no longer links to this install", path.display()),
         }
     }
     transaction.replace(&layout.receipt, None);
@@ -129,10 +119,8 @@ pub(super) struct Transaction {
 impl Transaction {
     fn new(layout: &Layout) -> Result<Self, String> {
         layout.validate()?;
-        let directory =
-            sibling_transaction_path(&layout.payload, "transaction", &transaction_token())?;
-        fs::create_dir(&directory)
-            .map_err(|err| format!("create {}: {err}", directory.display()))?;
+        let directory = sibling_transaction_path(&layout.payload, "transaction", &transaction_token())?;
+        fs::create_dir(&directory).map_err(|err| format!("create {}: {err}", directory.display()))?;
         Ok(Self {
             directory,
             changes: Vec::new(),
@@ -164,9 +152,7 @@ impl Transaction {
     fn write(&mut self, destination: &Path, contents: &str) -> Result<(), String> {
         fs::create_dir_all(destination.parent().unwrap())
             .map_err(|err| format!("create application metadata directory: {err}"))?;
-        let staged = self
-            .directory
-            .join(format!("metadata-{}", self.changes.len()));
+        let staged = self.directory.join(format!("metadata-{}", self.changes.len()));
         fs::write(&staged, contents).map_err(|err| format!("write {}: {err}", staged.display()))?;
         self.replace(destination, Some(staged));
         Ok(())
@@ -225,8 +211,7 @@ impl Transaction {
                         destination.display()
                     ));
                 }
-                fs::remove_file(destination)
-                    .map_err(|err| format!("remove {}: {err}", destination.display()))?;
+                fs::remove_file(destination).map_err(|err| format!("remove {}: {err}", destination.display()))?;
                 change.applied = true;
             }
         }
@@ -256,8 +241,7 @@ impl Transaction {
 }
 
 fn remove_entry(path: &Path) -> Result<(), String> {
-    let metadata =
-        fs::symlink_metadata(path).map_err(|err| format!("inspect {}: {err}", path.display()))?;
+    let metadata = fs::symlink_metadata(path).map_err(|err| format!("inspect {}: {err}", path.display()))?;
     let result = if metadata.is_dir() && !metadata.file_type().is_symlink() {
         fs::remove_dir_all(path)
     } else {

@@ -2,8 +2,7 @@ use super::*;
 
 use acacia_video::{VideoAudioCodec, VideoAudioMetadata, VideoCodec, VideoContainer};
 
-const WEBM: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
+const WEBM: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 
 fn pixel_width_value(bytes: &[u8]) -> usize {
     let cluster = bytes
@@ -15,11 +14,7 @@ fn pixel_width_value(bytes: &[u8]) -> usize {
         .enumerate()
         .filter_map(|(offset, window)| (window == [0xb0, 0x81, 64]).then_some(offset + 2))
         .collect::<Vec<_>>();
-    assert_eq!(
-        values.len(),
-        1,
-        "the video track has one one-byte PixelWidth element"
-    );
+    assert_eq!(values.len(), 1, "the video track has one one-byte PixelWidth element");
     values[0]
 }
 
@@ -70,9 +65,7 @@ fn a_picture_wider_than_the_limit_is_refused_by_name() {
 fn a_picture_taller_than_the_limit_is_refused() {
     let mut inspection = ordinary();
     inspection.height = 8000;
-    let error = VideoLimits::default()
-        .check(&inspection)
-        .expect_err("too tall");
+    let error = VideoLimits::default().check(&inspection).expect_err("too tall");
     assert_eq!(error.limit, VideoLimit::Height);
 }
 
@@ -89,9 +82,7 @@ fn a_shape_that_clears_both_dimensions_is_still_judged_on_its_area() {
     inspection.width = 30_000;
     inspection.height = 1200;
 
-    let error = limits
-        .check(&inspection)
-        .expect_err("36 megapixels is too many");
+    let error = limits.check(&inspection).expect_err("36 megapixels is too many");
     assert_eq!(error.limit, VideoLimit::Pixels);
     assert_eq!(error.stated, 36_000_000.0);
 }
@@ -110,9 +101,7 @@ fn a_clip_longer_than_the_limit_is_refused() {
 fn a_rate_over_the_limit_is_refused() {
     let mut inspection = ordinary();
     inspection.frame_rate = 1000.0;
-    let error = VideoLimits::default()
-        .check(&inspection)
-        .expect_err("too fast");
+    let error = VideoLimits::default().check(&inspection).expect_err("too fast");
     assert_eq!(error.limit, VideoLimit::FrameRate);
 }
 
@@ -192,9 +181,7 @@ fn the_product_is_refused_even_when_no_single_number_is() {
         "every individual limit is cleared, which is what makes the product the only one left"
     );
 
-    let error = limits
-        .check(&inspection)
-        .expect_err("the product is too large");
+    let error = limits.check(&inspection).expect_err("the product is too large");
     assert_eq!(error.limit, VideoLimit::DecodeWork);
     assert_eq!(error.stated, work);
 }
@@ -231,18 +218,13 @@ fn a_container_that_misstates_its_size_is_judged_on_the_size_it_carries() {
     bytes[pixel_width_value(WEBM)] = 200;
 
     let inspection = acacia_video_ffmpeg::inspect(&bytes).expect("the container still reads");
-    assert_eq!(
-        inspection.width, 64,
-        "the coded size is what reaches the limits"
-    );
+    assert_eq!(inspection.width, 64, "the coded size is what reaches the limits");
 
     let limits = VideoLimits {
         max_width: 32,
         ..VideoLimits::default()
     };
-    let error = limits
-        .check(&inspection)
-        .expect_err("64 is over a limit of 32");
+    let error = limits.check(&inspection).expect_err("64 is over a limit of 32");
     assert_eq!(error.limit, VideoLimit::Width);
     assert_eq!(error.stated, 64.0);
 }

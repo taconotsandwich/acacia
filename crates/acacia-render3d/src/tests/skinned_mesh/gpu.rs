@@ -71,20 +71,14 @@ fn influence_packing_preserves_joint_and_weight_bits() {
 #[test]
 fn short_morph_inputs_are_zero_padded() {
     let words = pack_deltas(&[[1.0, 2.0, 3.0]], 2);
-    assert_eq!(
-        &words[..3],
-        &[1.0f32.to_bits(), 2.0f32.to_bits(), 3.0f32.to_bits()]
-    );
+    assert_eq!(&words[..3], &[1.0f32.to_bits(), 2.0f32.to_bits(), 3.0f32.to_bits()]);
     assert_eq!(&words[3..], &[0, 0, 0]);
 }
 
 #[test]
 fn packed_inputs_preserve_morphs_and_column_major_skin_matrices() {
     let mut renderer = test_renderer();
-    renderer.set_morph_deltas(
-        vec![[0.25, 0.0, 0.0], [0.0, 0.5, 0.0]],
-        vec![[0.0, 0.0, 1.0]],
-    );
+    renderer.set_morph_deltas(vec![[0.25, 0.0, 0.0], [0.0, 0.5, 0.0]], vec![[0.0, 0.0, 1.0]]);
     let layout = DeformationInputLayout::new(3, 1);
     let words = pack_deformation_inputs(&renderer, 3, layout);
 
@@ -104,10 +98,7 @@ fn deformation_params_match_packed_word_offsets() {
     assert_eq!(params.vertex_count, 3);
     assert_eq!(params.vertex_words as u64 * 4, SURFACE_VERTEX_STRIDE);
     assert_eq!(params.matrix_count, 1);
-    assert_eq!(
-        params.morph_position_offset,
-        layout.morph_position_words as u32
-    );
+    assert_eq!(params.morph_position_offset, layout.morph_position_words as u32);
     assert_eq!(params.morph_normal_offset, layout.morph_normal_words as u32);
     assert_eq!(params.matrix_offset, layout.matrix_words as u32);
 }

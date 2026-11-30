@@ -18,11 +18,7 @@ fn a_word_step_skips_the_punctuation_and_spaces_between_words() {
 fn a_word_step_stops_at_the_ends_of_the_text() {
     assert_eq!(previous_word_start(SENTENCE, 0), 0);
     assert_eq!(next_word_end(SENTENCE, SENTENCE.len()), SENTENCE.len());
-    assert_eq!(
-        previous_word_start("   ", 3),
-        0,
-        "a text with no words at all"
-    );
+    assert_eq!(previous_word_start("   ", 3), 0, "a text with no words at all");
     assert_eq!(next_word_end("   ", 0), 3);
 }
 

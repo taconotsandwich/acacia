@@ -78,11 +78,7 @@ pub struct TweenPreview<'world> {
 }
 
 impl<'world> TweenPreview<'world> {
-    pub fn begin(
-        world: &'world mut World,
-        clip: &TweenClip,
-        bindings: &TweenBindings,
-    ) -> Result<Self, TweenError> {
+    pub fn begin(world: &'world mut World, clip: &TweenClip, bindings: &TweenBindings) -> Result<Self, TweenError> {
         let lease = begin(world, clip, bindings)?;
         Ok(Self { world, lease })
     }
@@ -110,11 +106,7 @@ impl Drop for TweenPreview<'_> {
     }
 }
 
-pub fn begin(
-    world: &mut World,
-    clip: &TweenClip,
-    bindings: &TweenBindings,
-) -> Result<Arc<PreviewLease>, TweenError> {
+pub fn begin(world: &mut World, clip: &TweenClip, bindings: &TweenBindings) -> Result<Arc<PreviewLease>, TweenError> {
     super::session::ensure_creation_allowed(world)?;
     collect_abandoned(world);
     crate::TweenPlugin::ensure_initialized(world)?;
@@ -125,12 +117,7 @@ pub fn begin(
     check_conflicts(world, &playback)?;
     if world
         .get_resource_mut::<TweenRuntime>()
-        .is_some_and(|runtime| {
-            runtime
-                .playbacks
-                .iter_mut()
-                .any(|(_, other)| playback.conflicts(other))
-        })
+        .is_some_and(|runtime| runtime.playbacks.iter_mut().any(|(_, other)| playback.conflicts(other)))
     {
         return Err(TweenError::ConflictingTarget);
     }
@@ -146,9 +133,7 @@ pub fn begin(
     }
     let outputs = playback.output_count();
     if outputs != 0 {
-        let runtime = world
-            .get_resource::<TweenRuntime>()
-            .expect("initialized runtime");
+        let runtime = world.get_resource::<TweenRuntime>().expect("initialized runtime");
         if runtime.marker_budget(world) < outputs * 3 {
             return Err(TweenError::CapacityExceeded);
         }
@@ -192,12 +177,7 @@ fn sync_open(world: &mut World) {
 pub(super) fn check_conflicts(world: &mut World, playback: &Playback) -> Result<(), TweenError> {
     if world
         .get_resource_mut::<Previews>()
-        .is_some_and(|previews| {
-            previews
-                .0
-                .iter()
-                .any(|entry| playback.conflicts(&entry.playback))
-        })
+        .is_some_and(|previews| previews.0.iter().any(|entry| playback.conflicts(&entry.playback)))
     {
         Err(TweenError::ConflictingTarget)
     } else {
@@ -211,12 +191,7 @@ pub(super) fn check_target_conflicts(
 ) -> Result<(), TweenError> {
     if world
         .get_resource_mut::<Previews>()
-        .is_some_and(|previews| {
-            previews
-                .0
-                .iter()
-                .any(|entry| entry.playback.writes_over(target))
-        })
+        .is_some_and(|previews| previews.0.iter().any(|entry| entry.playback.writes_over(target)))
     {
         Err(TweenError::ConflictingTarget)
     } else {
@@ -234,8 +209,7 @@ pub fn seek(world: &mut World, lease: &Arc<PreviewLease>, time: f64) -> Result<(
                 .find(|entry| Arc::ptr_eq(lease, &entry.lease))
                 .ok_or(TweenError::InvalidHandle)?;
             if let Some(runtime) = world.get_resource::<TweenRuntime>() {
-                runtime
-                    .require_output_space(world, entry.playback.new_outputs(&runtime.outputs))?;
+                runtime.require_output_space(world, entry.playback.new_outputs(&runtime.outputs))?;
             }
             entry.restore_values(world);
             let evaluated = super::with_outputs(world, |world, outputs| {

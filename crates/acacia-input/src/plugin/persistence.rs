@@ -4,10 +4,7 @@ use crate::rebind::codec::{self, InputOverrideIssue};
 use crate::rebind::{BindingError, BindingOverrides};
 
 impl InputResource {
-    pub fn save_binding_overrides(
-        &self,
-        user: InputUser,
-    ) -> Result<BindingOverrides, BindingError> {
+    pub fn save_binding_overrides(&self, user: InputUser) -> Result<BindingOverrides, BindingError> {
         let mut snapshot = self.user(user)?.binding_overrides.saved_snapshot();
         let slots = self.binding_slots(user)?;
         let ambiguous = snapshot
@@ -17,9 +14,8 @@ impl InputResource {
                 let count = slots
                     .iter()
                     .filter(|slot| {
-                        self.action_key(slot.action()).is_some_and(|action| {
-                            crate::rebind::overrides::saved_key(&slot.key, action) == text
-                        })
+                        self.action_key(slot.action())
+                            .is_some_and(|action| crate::rebind::overrides::saved_key(&slot.key, action) == text)
                     })
                     .count();
                 (count > 1).then(|| (key.clone(), text))
@@ -46,15 +42,12 @@ impl InputResource {
             let matches = slots
                 .iter()
                 .filter(|slot| {
-                    self.action_key(slot.action()).is_some_and(|action| {
-                        crate::rebind::overrides::saved_key(&slot.key, action) == key
-                    })
+                    self.action_key(slot.action())
+                        .is_some_and(|action| crate::rebind::overrides::saved_key(&slot.key, action) == key)
                 })
                 .collect::<Vec<_>>();
             if let [slot] = matches.as_slice() {
-                let action_key = self
-                    .action_key(slot.action())
-                    .expect("slot action is known");
+                let action_key = self.action_key(slot.action()).expect("slot action is known");
                 overrides.insert(slot.key.clone(), action_key.to_owned(), path);
             } else {
                 let known_action = self
@@ -87,13 +80,8 @@ impl InputResource {
         self.user(user)?;
         let mut issues = overrides.issues().to_vec();
         for (key, entry) in overrides.entries() {
-            let slot = crate::InputBindingSlot {
-                user,
-                key: key.clone(),
-            };
-            if self.action_key(key.action) != Some(entry.action_key.as_str())
-                || !self.binding_is_valid(&slot)
-            {
+            let slot = crate::InputBindingSlot { user, key: key.clone() };
+            if self.action_key(key.action) != Some(entry.action_key.as_str()) || !self.binding_is_valid(&slot) {
                 issues.push(InputOverrideIssue {
                     key: crate::rebind::overrides::saved_key(key, &entry.action_key),
                     reason: "slot is no longer available".into(),

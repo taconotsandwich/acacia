@@ -127,11 +127,7 @@ fn a_value_with_no_pixel_form_is_not_animatable() {
 
 #[test]
 fn a_segment_runs_from_its_start_to_its_end_and_stops_there() {
-    let moving = segment(
-        "width",
-        AnimatableValue::Float(0.0),
-        AnimatableValue::Float(100.0),
-    );
+    let moving = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
     assert_eq!(moving.value_at(0.0), AnimatableValue::Float(0.0));
     assert_eq!(moving.value_at(0.25), AnimatableValue::Float(25.0));
     assert_eq!(moving.value_at(1.0), AnimatableValue::Float(100.0));
@@ -144,11 +140,7 @@ fn a_segment_runs_from_its_start_to_its_end_and_stops_there() {
 /// dividing by zero.
 #[test]
 fn a_segment_with_no_duration_is_already_finished() {
-    let mut instant = segment(
-        "width",
-        AnimatableValue::Float(0.0),
-        AnimatableValue::Float(100.0),
-    );
+    let mut instant = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
     for duration in [0.0, -0.0, -1.0, f32::NEG_INFINITY, f32::NAN] {
         instant.duration_secs = duration;
         assert_eq!(instant.progress(0.0), 1.0, "duration {duration}");
@@ -158,11 +150,7 @@ fn a_segment_with_no_duration_is_already_finished() {
 
 #[test]
 fn a_segment_with_infinite_duration_stays_at_its_start() {
-    let mut endless = segment(
-        "width",
-        AnimatableValue::Float(0.0),
-        AnimatableValue::Float(100.0),
-    );
+    let mut endless = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
     endless.duration_secs = f32::INFINITY;
     assert_eq!(endless.progress(f32::MAX), 0.0);
     assert_eq!(endless.value_at(f32::MAX), AnimatableValue::Float(0.0));
@@ -170,11 +158,7 @@ fn a_segment_with_infinite_duration_stays_at_its_start() {
 
 #[test]
 fn a_segment_is_paced_by_its_own_timing_function() {
-    let mut eased = segment(
-        "width",
-        AnimatableValue::Float(0.0),
-        AnimatableValue::Float(100.0),
-    );
+    let mut eased = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
     eased.timing = TimingFunction::EaseIn;
     let AnimatableValue::Float(value) = eased.value_at(0.5) else {
         panic!("a length segment holds a float");
@@ -187,19 +171,12 @@ fn a_segment_is_paced_by_its_own_timing_function() {
 #[test]
 fn sampling_writes_the_value_onto_the_style() {
     let mut style = ComputedStyle::default();
-    let moving = segment(
-        "width",
-        AnimatableValue::Float(0.0),
-        AnimatableValue::Float(100.0),
-    );
+    let moving = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
 
     let sample = sample(&mut style, &moving, 0.5);
 
     assert_eq!(style.width, LengthPercentageAuto::Px(50.0));
-    assert!(
-        sample.running,
-        "half a second into a second is still moving"
-    );
+    assert!(sample.running, "half a second into a second is still moving");
     assert_eq!(sample.composited, Composited::No);
 }
 
@@ -210,11 +187,7 @@ fn a_sampled_value_costs_what_its_row_declares() {
 
     let width = sample(
         &mut style,
-        &segment(
-            "width",
-            AnimatableValue::Float(0.0),
-            AnimatableValue::Float(100.0),
-        ),
+        &segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0)),
         0.5,
     );
     let row = registry::descriptor(longhand("width")).expect("width has a row");
@@ -238,11 +211,7 @@ fn a_sampled_value_costs_what_its_row_declares() {
 #[test]
 fn a_promoted_property_costs_nothing_until_it_stops() {
     let mut style = ComputedStyle::default();
-    let fade = segment(
-        "opacity",
-        AnimatableValue::Float(1.0),
-        AnimatableValue::Float(0.0),
-    );
+    let fade = segment("opacity", AnimatableValue::Float(1.0), AnimatableValue::Float(0.0));
 
     let moving = sample(&mut style, &fade, 0.25);
     assert_eq!(moving.damage, UiDamage::NONE);

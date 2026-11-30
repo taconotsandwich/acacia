@@ -16,11 +16,7 @@ use crate::types::FfiEntity;
 /// `out_buf` must point to at least `buf_len` writable bytes, or be null.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_name(
-    entity: FfiEntity,
-    out_buf: *mut u8,
-    buf_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_entity_get_name(entity: FfiEntity, out_buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_buf, buf_len) } {
         Ok(out) => out,
@@ -65,11 +61,7 @@ pub unsafe extern "C" fn acacia_entity_get_name(
 /// `name_ptr` must point to `name_len` bytes of valid UTF-8.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_set_name(
-    entity: FfiEntity,
-    name_ptr: *const u8,
-    name_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_entity_set_name(entity: FfiEntity, name_ptr: *const u8, name_len: i32) -> StatusCode {
     // SAFETY: C# passes `name_ptr` as `name_len` bytes of UTF-8, unchanged for
     // the call.
     let name_str = match unsafe { utf8(name_ptr, name_len) } {

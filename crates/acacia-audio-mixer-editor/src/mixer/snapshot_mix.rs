@@ -6,9 +6,7 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::f32::consts::TAU;
 
 use acacia_app::App;
-use acacia_audio::{
-    AudioClip, AudioMixer, AudioPlugin, AudioState, Fade, PlayOptions, SnapshotData, SpeakerLayout,
-};
+use acacia_audio::{AudioClip, AudioMixer, AudioPlugin, AudioState, Fade, PlayOptions, SnapshotData, SpeakerLayout};
 use acacia_loader::AssetLoaderPlugin;
 
 use acacia_audio_session_editor::document::{document_table, merge_document};
@@ -29,21 +27,12 @@ fn edited(text: &str, edit: impl FnOnce(&mut SnapshotData)) -> Result<String, St
 
 /// Offset `bus` by `volume_db`, replacing what the snapshot gave it. The mixer
 /// must declare the bus.
-pub fn plan_set_bus_volume(
-    text: &str,
-    mixer: &str,
-    bus: &str,
-    volume_db: f32,
-) -> Result<String, String> {
+pub fn plan_set_bus_volume(text: &str, mixer: &str, bus: &str, volume_db: f32) -> Result<String, String> {
     if bus != MASTER_BUS {
         bus_chain(mixer, bus)?;
     }
     edited(text, |snapshot| {
-        match snapshot
-            .bus_volumes
-            .iter_mut()
-            .find(|(name, _)| name == bus)
-        {
+        match snapshot.bus_volumes.iter_mut().find(|(name, _)| name == bus) {
             Some(entry) => entry.1 = volume_db,
             None => snapshot.bus_volumes.push((bus.to_string(), volume_db)),
         }
@@ -95,9 +84,7 @@ pub fn plan_set_effect_value(
             .find(|entry| entry.0 == bus && entry.1 == slot && entry.2 == index)
         {
             Some(entry) => entry.3 = number,
-            None => snapshot
-                .effect_params
-                .push((bus.to_string(), slot, index, number)),
+            None => snapshot.effect_params.push((bus.to_string(), slot, index, number)),
         }
     })
 }
@@ -156,9 +143,7 @@ pub fn entries_text(text: &str, mixer: &str) -> Result<String, String> {
     }
     for (position, (bus, slot, index, value)) in snapshot.effect_params.iter().enumerate() {
         let name = effect_entry_name(mixer, bus, *slot, *index);
-        lines.push(format!(
-            "Effect {position}: {bus} effect {slot}, {name} = {value}"
-        ));
+        lines.push(format!("Effect {position}: {bus} effect {slot}, {name} = {value}"));
     }
     Ok(lines.join("\n"))
 }
@@ -190,13 +175,7 @@ fn tone() -> AudioClip {
     let samples: Vec<f32> = (0..BLOCK)
         .map(|frame| (TAU * frame as f32 / BLOCK as f32).sin())
         .collect();
-    AudioClip::buffered(
-        samples.into(),
-        RATE,
-        1,
-        BLOCK as u64,
-        BLOCK as f64 / f64::from(RATE),
-    )
+    AudioClip::buffered(samples.into(), RATE, 1, BLOCK as u64, BLOCK as f64 / f64::from(RATE))
 }
 
 /// The level leaving the mixer with the tone on `bus` and `layers` held at
@@ -232,11 +211,7 @@ fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, String> {
             .resource_mut::<AudioMixer>()
             .update_snapshots()
             .map_err(message)?;
-        block = app
-            .world
-            .resource::<AudioState>()
-            .render(BLOCK)
-            .map_err(message)?;
+        block = app.world.resource::<AudioState>().render(BLOCK).map_err(message)?;
     }
     let energy: f32 = block.iter().map(|sample| sample * sample).sum();
     Ok((energy / BLOCK as f32).sqrt())
@@ -260,10 +235,7 @@ fn level(mixer: &str, bus: &str, layers: &[Layer]) -> Result<f32, String> {
 /// Each bus an entry of `layers` names, in the order they name it, measured
 /// through the mixer with and without them.
 pub fn audition(mixer: &str, layers: &[Layer]) -> Result<Vec<BusChange>, String> {
-    if let Some(layer) = layers
-        .iter()
-        .find(|layer| !(layer.weight > 0.0 && layer.weight <= 1.0))
-    {
+    if let Some(layer) = layers.iter().find(|layer| !(layer.weight > 0.0 && layer.weight <= 1.0)) {
         return Err(format!(
             "A weight runs above 0 up to 1, and {} is outside it.",
             layer.weight

@@ -17,10 +17,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
         .with_debug_readback()
         .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
         app.add_resource(window.clone());
-        app.world
-            .get_component_mut::<Camera3D>(camera3d)
-            .unwrap()
-            .culling_mask = 0;
+        app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = 0;
         let mut textures = acacia_gpu::RenderTextureRegistry::new();
         let target = textures
             .create_with_gpu(
@@ -43,18 +40,11 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
                 ..Default::default()
             },
         );
-        app.world
-            .add_component(camera2d, GlobalTransform2D::default());
+        app.world.add_component(camera2d, GlobalTransform2D::default());
         if in_world {
             let node = app.world.spawn();
             app.world.add_component(node, GlobalTransform2D::default());
-            show(
-                &mut app,
-                Canvas::World(node),
-                [16.0; 2],
-                [0.0; 2],
-                [16.0; 2],
-            );
+            show(&mut app, Canvas::World(node), [16.0; 2], [0.0; 2], [16.0; 2]);
         } else {
             show(
                 &mut app,

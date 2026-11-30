@@ -57,19 +57,13 @@ impl MaterialTarget {
             (u128::from(hi) << 64) | u128::from(lo),
         )));
         binding(id, parameter)?;
-        let builtin = world
-            .get_resource::<MaterialStore>()
-            .is_some_and(|s| s.contains(id));
+        let builtin = world.get_resource::<MaterialStore>().is_some_and(|s| s.contains(id));
         let authored = world
             .get_resource::<AuthoredMaterialStore>()
             .is_some_and(|s| s.contains(id));
         let access = match (builtin, authored) {
-            (true, false) => {
-                Access::Builtin(builtin::BuiltinTarget::resolve(world, id, parameter, kind)?)
-            }
-            (false, true) => Access::Authored(authored::AuthoredTarget::resolve(
-                world, id, parameter, kind,
-            )?),
+            (true, false) => Access::Builtin(builtin::BuiltinTarget::resolve(world, id, parameter, kind)?),
+            (false, true) => Access::Authored(authored::AuthoredTarget::resolve(world, id, parameter, kind)?),
             (true, true) => return Err(TweenError::InvalidComposition),
             _ => return Err(TweenError::MissingBinding),
         };

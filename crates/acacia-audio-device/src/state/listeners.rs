@@ -3,8 +3,7 @@ use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::ListenerSelectionInternal;
 use acacia_audio_spatial::{
-    spatial::listeners::AudioListener, spatial::listeners::ListenerSelection,
-    spatial::listeners::ListenerSet,
+    spatial::listeners::AudioListener, spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet,
 };
 
 impl AudioState {
@@ -20,11 +19,7 @@ impl AudioState {
     }
 
     /// Set one stable listener slot, or remove it with `None`.
-    pub fn set_listener(
-        &self,
-        index: usize,
-        listener: Option<AudioListener>,
-    ) -> Result<(), AudioError> {
+    pub fn set_listener(&self, index: usize, listener: Option<AudioListener>) -> Result<(), AudioError> {
         validate_index(index)?;
         if let Some(listener) = listener {
             listener.validate()?;
@@ -44,17 +39,10 @@ impl AudioState {
         ))
     }
 
-    pub fn set_voice_listeners(
-        &self,
-        voice_id: VoiceId,
-        selection: ListenerSelection,
-    ) -> Result<(), AudioError> {
+    pub fn set_voice_listeners(&self, voice_id: VoiceId, selection: ListenerSelection) -> Result<(), AudioError> {
         self.voice_listeners(voice_id)?;
-        self.try_send(AudioCommand::SetVoiceListeners {
-            voice_id,
-            selection,
-        })
-        .map_err(|_| AudioError::CommandQueueFull)
+        self.try_send(AudioCommand::SetVoiceListeners { voice_id, selection })
+            .map_err(|_| AudioError::CommandQueueFull)
     }
 }
 

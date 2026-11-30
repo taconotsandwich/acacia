@@ -44,11 +44,7 @@ fn finished_reads_do_not_cache_an_old_group() {
     let groups = GroupReads::default();
     for expected in [b"old".as_slice(), b"replacement".as_slice()] {
         let actual = groups
-            .with_bytes(
-                file.path(),
-                || Ok(expected.to_vec()),
-                |bytes| Ok(bytes.to_vec()),
-            )
+            .with_bytes(file.path(), || Ok(expected.to_vec()), |bytes| Ok(bytes.to_vec()))
             .unwrap();
         assert_eq!(actual, expected);
     }
@@ -71,11 +67,7 @@ fn different_groups_read_and_consume_independently() {
             let reads = Arc::clone(&reads);
             let paths = Arc::clone(&paths);
             std::thread::spawn(move || {
-                let name = if index % 2 == 0 {
-                    "first.bin"
-                } else {
-                    "second.bin"
-                };
+                let name = if index % 2 == 0 { "first.bin" } else { "second.bin" };
                 groups
                     .with_bytes(
                         &paths[index % 2],
@@ -108,9 +100,7 @@ fn failed_reads_can_be_retried() {
         || Err(Error::new(ErrorKind::NotFound, "group unavailable")),
         |_| Ok(()),
     );
-    assert!(
-        matches!(failed, Err(crate::AssetError::Io(error)) if error.kind() == ErrorKind::NotFound)
-    );
+    assert!(matches!(failed, Err(crate::AssetError::Io(error)) if error.kind() == ErrorKind::NotFound));
     let retried = groups
         .with_bytes(
             file.path(),

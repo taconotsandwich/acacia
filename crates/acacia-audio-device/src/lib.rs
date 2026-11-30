@@ -14,8 +14,8 @@ pub use command_capture::RecordedMixerState;
 pub use command_capture::RecordedMixerVoice;
 
 pub use command_capture::{
-    AudioCommandCapture, AudioCommandCaptureLog, AudioCommandRecord, AudioCommandReplay,
-    RecordedAudioCommand, RecordedPlayback, RecordedSource,
+    AudioCommandCapture, AudioCommandCaptureLog, AudioCommandRecord, AudioCommandReplay, RecordedAudioCommand,
+    RecordedPlayback, RecordedSource,
 };
 pub use command_capture::{RecordedGraph, RecordedGraphReplacement, RecordedGraphReplacementState};
 
@@ -50,8 +50,8 @@ pub use state::{AudioSourceDomain, AudioSourceKey, AudioSourceTracking, AudioSta
 pub(crate) mod reverb_zone_render_tests;
 
 pub use event::{
-    AudioNotice, ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics,
-    ConcurrencyPlayback, ConcurrencyReason, ConcurrencyScope, concurrency, ducking, notices,
+    AudioNotice, ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyPlayback,
+    ConcurrencyReason, ConcurrencyScope, concurrency, ducking, notices,
 };
 
 pub mod pcm;

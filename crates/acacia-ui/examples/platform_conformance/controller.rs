@@ -21,9 +21,7 @@ pub fn conformance(fixture: &mut Fixture) {
     fixture.frame(&[]);
     assert_eq!(
         fixture.platform().focus,
-        Some(acacia_window::WindowAccessibilityNodeId(
-            fixture.handle("first").slot
-        ))
+        Some(acacia_window::WindowAccessibilityNodeId(fixture.handle("first").slot))
     );
 }
 
@@ -64,10 +62,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
         })
         .expect("input context should fit");
 
-    assert_eq!(
-        poll_and_route(fixture, Some(true)),
-        Some(ActionPhase::Started)
-    );
+    assert_eq!(poll_and_route(fixture, Some(true)), Some(ActionPhase::Started));
     let first = fixture.handle("first");
     assert_eq!(
         fixture.state().focused_node,
@@ -78,8 +73,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
             .actions()
             .iter()
             .filter(
-                |record| record.event.what() == (UiEventId::Focus, UiEventPhase::Start)
-                    && record.event.source == first
+                |record| record.event.what() == (UiEventId::Focus, UiEventPhase::Start) && record.event.source == first
             )
             .count(),
         1
@@ -96,10 +90,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
             .iter()
             .any(|record| record.event.what() == (UiEventId::Focus, UiEventPhase::Start))
     );
-    assert_eq!(
-        poll_and_route(fixture, Some(false)),
-        Some(ActionPhase::Canceled)
-    );
+    assert_eq!(poll_and_route(fixture, Some(false)), Some(ActionPhase::Canceled));
     assert_eq!(
         fixture.state().focused_node,
         Some(fixture.state().resolve(first).unwrap())
@@ -146,28 +137,16 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
         .iter()
         .find(|event| event.action_id == NAVIGATE_UP)?;
     let phase = action.phase;
-    assert_eq!(
-        action.value,
-        ActionValue::Bool(phase != ActionPhase::Canceled)
-    );
+    assert_eq!(action.value, ActionValue::Bool(phase != ActionPhase::Canceled));
     if phase == ActionPhase::Started {
-        let mut stream = fixture
-            .app
-            .world
-            .remove_resource::<UiActionStream>()
-            .unwrap();
+        let mut stream = fixture.app.world.remove_resource::<UiActionStream>().unwrap();
         let state = fixture
             .app
             .world
             .resource_mut::<UiDocumentStore>()
             .get_mut(fixture.secondary)
             .unwrap();
-        let moved = move_presentation_focus(
-            state,
-            Some(&mut stream),
-            fixture.secondary,
-            UiFocusDirection::Up,
-        );
+        let moved = move_presentation_focus(state, Some(&mut stream), fixture.secondary, UiFocusDirection::Up);
         assert_eq!(moved, Some(state.element_handle("first").unwrap()));
         fixture.app.world.insert_resource(stream);
     }

@@ -55,16 +55,11 @@ fn unknown_compiler_contexts_and_repeated_execution_keep_real_reads() {
     for first_unknown in [false, true] {
         let mut steps = consumer_steps(false);
         if first_unknown {
-            steps[0]
-                .lines
-                .insert(0, vec!["target/debug/tool".to_owned()]);
+            steps[0].lines.insert(0, vec!["target/debug/tool".to_owned()]);
         } else {
             steps[0].lines.push(vec!["target/debug/tool".to_owned()]);
         }
-        assert_eq!(
-            fixture.findings(&steps, true),
-            ["read and remove: target/other/tool"]
-        );
+        assert_eq!(fixture.findings(&steps, true), ["read and remove: target/other/tool"]);
     }
     let mut configured = consumer_steps(false);
     configured[0].env.insert(
@@ -159,17 +154,10 @@ fn main() {
     for main in [
         main.to_owned(),
         main.replace("feature = \"gated\"", "target_os = \"other\""),
-        main.replace(
-            "feature = \"gated\"",
-            "all(feature = \"gated\", target_os = \"other\")",
-        ),
+        main.replace("feature = \"gated\"", "all(feature = \"gated\", target_os = \"other\")"),
     ] {
         let fixture = fixture(LIBRARY, &main, &[], None);
-        let read = step(
-            "read",
-            LINUX,
-            &["cargo", "run", "-p", "fixture", "--", "inspect"],
-        );
+        let read = step("read", LINUX, &["cargo", "run", "-p", "fixture", "--", "inspect"]);
         let remove = consumer_steps(false)[1].clone();
         assert_eq!(
             fixture.findings(&[read.clone(), remove.clone()], true),
@@ -209,11 +197,7 @@ fn with_bridge(fixture: Fixture, backedge: bool) -> Fixture {
         } else {
             BTreeMap::new()
         },
-        normal: if backedge {
-            BTreeSet::from([0])
-        } else {
-            BTreeSet::new()
-        },
+        normal: if backedge { BTreeSet::from([0]) } else { BTreeSet::new() },
         external_dependencies: BTreeMap::new(),
     });
     members.insert(
@@ -226,10 +210,7 @@ fn with_bridge(fixture: Fixture, backedge: bool) -> Fixture {
     let target = fixture_target("bridge", "lib", InventoryKind::Library);
     inventory.packages.insert(
         "bridge".to_owned(),
-        fixture_inventory(vec![target])
-            .packages
-            .remove("fixture")
-            .unwrap(),
+        fixture_inventory(vec![target]).packages.remove("fixture").unwrap(),
     );
     Fixture {
         analysis: Analysis::new(Workspace::new(crates, members, &[]).unwrap()),
@@ -256,9 +237,7 @@ fn a_multiple_root_command_does_not_invent_singleton_compiler_proof() {
     let read = step(
         "read",
         LINUX,
-        &[
-            "cargo", "test", "-p", "fixture", "-p", "bridge", "--test", "model",
-        ],
+        &["cargo", "test", "-p", "fixture", "-p", "bridge", "--test", "model"],
     );
     let effects = fixture.reader().step(&read);
     assert!(
@@ -322,15 +301,10 @@ fn inactive_optional_links_keep_enabled_unknown_and_alternate_paths() {
             }
         }
         fixture.analysis.workspace.program = super::super::program::Program::new(crates);
-        fixture
-            .analysis
-            .workspace
-            .program
-            .optional_dependencies
-            .insert(
-                ("fixture".to_owned(), "optional".to_owned()),
-                BTreeSet::from(["gated".to_owned()]),
-            );
+        fixture.analysis.workspace.program.optional_dependencies.insert(
+            ("fixture".to_owned(), "optional".to_owned()),
+            BTreeSet::from(["gated".to_owned()]),
+        );
         fixture
     }
     let fixture = linked(false);
@@ -344,10 +318,7 @@ fn inactive_optional_links_keep_enabled_unknown_and_alternate_paths() {
         "CARGO_HOME".to_owned(),
         crate::step_catalog::EnvValue::Literal("other".to_owned()),
     );
-    assert_eq!(
-        fixture.findings(&unknown, true),
-        ["read and remove: target/other/tool"]
-    );
+    assert_eq!(fixture.findings(&unknown, true), ["read and remove: target/other/tool"]);
     assert_eq!(
         linked(true).findings(&consumer_steps(false), true),
         ["read and remove: target/other/tool"]

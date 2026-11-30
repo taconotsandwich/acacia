@@ -38,25 +38,11 @@ impl Violation<'_> {
     /// would permit it, e.g. `("write component `Velocity`", "write(Velocity)")`.
     pub(super) fn describe(&self) -> (String, String) {
         match *self {
-            Violation::ComponentRead(name) => {
-                (format!("read component `{name}`"), format!("read({name})"))
-            }
-            Violation::ComponentWrite(name) => (
-                format!("write component `{name}`"),
-                format!("write({name})"),
-            ),
-            Violation::ResourceRead(name) => (
-                format!("read resource `{name}`"),
-                format!("resource_read({name})"),
-            ),
-            Violation::ResourceWrite(name) => (
-                format!("write resource `{name}`"),
-                format!("resource_write({name})"),
-            ),
-            Violation::EventRead(name) => (
-                format!("read event `{name}`"),
-                format!("event_read({name})"),
-            ),
+            Violation::ComponentRead(name) => (format!("read component `{name}`"), format!("read({name})")),
+            Violation::ComponentWrite(name) => (format!("write component `{name}`"), format!("write({name})")),
+            Violation::ResourceRead(name) => (format!("read resource `{name}`"), format!("resource_read({name})")),
+            Violation::ResourceWrite(name) => (format!("write resource `{name}`"), format!("resource_write({name})")),
+            Violation::EventRead(name) => (format!("read event `{name}`"), format!("event_read({name})")),
         }
     }
 }

@@ -72,9 +72,7 @@ pub fn registration<T: NodeComponent>() -> NodeComponentDescriptor {
 
 /// Attach the saving half of a derived registration.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub fn with_authoring_codecs<T: NodeComponent>(
-    registration: NodeComponentDescriptor,
-) -> NodeComponentDescriptor {
+pub fn with_authoring_codecs<T: NodeComponent>(registration: NodeComponentDescriptor) -> NodeComponentDescriptor {
     let serialize_fn: SerializeFn = Arc::new(|world, entity| {
         Ok(world
             .get_component::<T>(entity)

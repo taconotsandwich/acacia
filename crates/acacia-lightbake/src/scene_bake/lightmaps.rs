@@ -44,16 +44,10 @@ pub(super) fn bake(
         let filter = world
             .get_component::<MeshFilter3D>(entity)
             .ok_or_else(|| error("requires a mesh"))?;
-        let mesh = filter
-            .mesh
-            .get()
-            .ok_or_else(|| error("requires an imported mesh"))?;
+        let mesh = filter.mesh.get().ok_or_else(|| error("requires an imported mesh"))?;
         let transform = gather::global(world, entity);
-        let transform = Affine3A::from_scale_rotation_translation(
-            transform.scale,
-            transform.rotation,
-            transform.position,
-        );
+        let transform =
+            Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
         let side = lightmap_raster::resolution(
             &mesh,
             transform,
@@ -65,10 +59,7 @@ pub(super) fn bake(
         let positions: Vec<Vec3> = surface
             .iter()
             .flatten()
-            .map(|surface| {
-                surface.position
-                    + surface.normal * (surface.position.abs().max_element() * 1e-5).max(1e-4)
-            })
+            .map(|surface| surface.position + surface.normal * (surface.position.abs().max_element() * 1e-5).max(1e-4))
             .collect();
         let irradiance = bake_probes(
             &static_scene,

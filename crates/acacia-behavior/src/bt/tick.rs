@@ -8,12 +8,8 @@ impl BtRegionRuntime {
     pub(super) fn drive_tick_action(&mut self, action: Action) -> Option<Yielded> {
         match action {
             Action::Tick { node, delta_time } => self.tick_node(node, delta_time),
-            Action::SequenceContinue { node, delta_time } => {
-                self.sequence_continue(node, delta_time)
-            }
-            Action::SequenceAfterChild { node, delta_time } => {
-                self.sequence_after_child(node, delta_time)
-            }
+            Action::SequenceContinue { node, delta_time } => self.sequence_continue(node, delta_time),
+            Action::SequenceAfterChild { node, delta_time } => self.sequence_after_child(node, delta_time),
             Action::SelectorPrecheck {
                 node,
                 delta_time,
@@ -34,12 +30,8 @@ impl BtRegionRuntime {
                 self.push(Action::SelectorContinue { node, delta_time });
                 None
             }
-            Action::SelectorContinue { node, delta_time } => {
-                self.selector_continue(node, delta_time)
-            }
-            Action::SelectorAfterChild { node, delta_time } => {
-                self.selector_after_child(node, delta_time)
-            }
+            Action::SelectorContinue { node, delta_time } => self.selector_continue(node, delta_time),
+            Action::SelectorAfterChild { node, delta_time } => self.selector_after_child(node, delta_time),
             Action::ParallelVisit {
                 node,
                 delta_time,
@@ -51,9 +43,7 @@ impl BtRegionRuntime {
                 index,
             } => self.parallel_after_child(node, delta_time, index),
             Action::ParallelResolve { node } => self.parallel_resolve(node),
-            Action::ParallelAbortUnfinished { node, index } => {
-                self.parallel_abort_unfinished(node, index)
-            }
+            Action::ParallelAbortUnfinished { node, index } => self.parallel_abort_unfinished(node, index),
             Action::ParallelFinish { node, status } => {
                 self.node_mut(node).active = false;
                 self.finish_status(node, status);
@@ -76,9 +66,7 @@ impl BtRegionRuntime {
                 self.finish_status(node, LayerStatus::Failure);
                 None
             }
-            Action::GuardAfterCondition { node, delta_time } => {
-                self.guard_after_condition(node, delta_time)
-            }
+            Action::GuardAfterCondition { node, delta_time } => self.guard_after_condition(node, delta_time),
             Action::GuardAfterChild { node } => {
                 let status = self.take_status();
                 self.finish_status(node, status);
@@ -121,10 +109,7 @@ impl BtRegionRuntime {
                 if self.take_bool() {
                     self.put_bool(true);
                 } else {
-                    self.push(Action::ShouldAbortChildren {
-                        node,
-                        index: index + 1,
-                    });
+                    self.push(Action::ShouldAbortChildren { node, index: index + 1 });
                 }
                 None
             }
@@ -360,10 +345,7 @@ impl BtRegionRuntime {
                 node: child,
                 delta_time,
             });
-        } else if matches!(
-            self.node(node).abort_policy,
-            AbortPolicy::SelfOnly | AbortPolicy::Both
-        ) {
+        } else if matches!(self.node(node).abort_policy, AbortPolicy::SelfOnly | AbortPolicy::Both) {
             let child = self.child(node);
             self.push(Action::GuardAfterAbort { node });
             self.push(Action::Abort { node: child });
@@ -421,10 +403,7 @@ impl BtRegionRuntime {
                 self.push(Action::ShouldAbortChildren { node, index: 0 });
                 None
             }
-            BtNodeKind::Invert
-            | BtNodeKind::Repeat
-            | BtNodeKind::Cooldown
-            | BtNodeKind::Timeout => {
+            BtNodeKind::Invert | BtNodeKind::Repeat | BtNodeKind::Cooldown | BtNodeKind::Timeout => {
                 let child = self.child(node);
                 self.push(Action::ShouldAbort { node: child });
                 None

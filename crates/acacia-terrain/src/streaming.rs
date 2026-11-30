@@ -358,8 +358,7 @@ pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]
         else {
             continue;
         };
-        let source_index =
-            TerrainStreamingSourceIndex::new(sources, terrain.streaming_config.unload_distance());
+        let source_index = TerrainStreamingSourceIndex::new(sources, terrain.streaming_config.unload_distance());
         apply_transitions_for_terrain(world, terrain_entity, &terrain, &source_index);
         enforce_memory_budget(world, terrain_entity, &terrain, &source_index);
     }
@@ -469,16 +468,10 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
 /// Returned as `u64` so a 16-tile grid at 1025 vertices per edge with
 /// 4 splatmaps cannot overflow a `u32` accumulator
 /// (1025² × (2 + 4·4 + 1) ≈ 20 MiB per tile × 1024 tiles = 20 GiB).
-pub fn estimated_tile_memory_bytes(
-    resolution: u32,
-    heightmap_format: HeightmapFormat,
-    splatmap_count: usize,
-) -> u64 {
+pub fn estimated_tile_memory_bytes(resolution: u32, heightmap_format: HeightmapFormat, splatmap_count: usize) -> u64 {
     let texels = (resolution as u64).saturating_mul(resolution as u64);
     let heightmap = texels.saturating_mul(heightmap_format.bytes_per_texel() as u64);
-    let splatmaps = texels
-        .saturating_mul(4)
-        .saturating_mul(splatmap_count as u64);
+    let splatmaps = texels.saturating_mul(4).saturating_mul(splatmap_count as u64);
     let detail = texels; // R8.
     heightmap.saturating_add(splatmaps).saturating_add(detail)
 }
@@ -508,8 +501,7 @@ fn enforce_memory_budget(
     // estimate derived from the parent `TerrainData` once it's
     // available; otherwise we fall back to a 1-splatmap default
     // (matches the spec's "Splatmap Format" Tier 1).
-    let (heightmap_resolution, heightmap_format, splatmap_count) = match terrain.terrain_data.get()
-    {
+    let (heightmap_resolution, heightmap_format, splatmap_count) = match terrain.terrain_data.get() {
         Some(data) => (
             data.heightmap_resolution,
             data.heightmap_format,
@@ -517,8 +509,7 @@ fn enforce_memory_budget(
         ),
         None => return,
     };
-    let per_tile =
-        estimated_tile_memory_bytes(heightmap_resolution, heightmap_format, splatmap_count);
+    let per_tile = estimated_tile_memory_bytes(heightmap_resolution, heightmap_format, splatmap_count);
     if per_tile == 0 {
         return;
     }
@@ -554,9 +545,7 @@ fn enforce_memory_budget(
     for (entity, _) in active.into_iter().take(to_evict) {
         // Active -> Loaded keeps the asset in CPU memory; the next
         // tick can re-promote when a source moves closer.
-        if let Some(mut tile) = world
-            .get_component::<TerrainTile>(entity)
-            .map(|tile| tile.clone())
+        if let Some(mut tile) = world.get_component::<TerrainTile>(entity).map(|tile| tile.clone())
             && tile.state.can_transition_to(TileState::Loaded)
         {
             tile.state = TileState::Loaded;

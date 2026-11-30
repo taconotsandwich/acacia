@@ -76,21 +76,13 @@ old_level = 9
         script_fields: &script_fields,
     };
     let (expanded, _) =
-        acacia_node::expand_all_instances_with_schemas(world, &mut PrefabSource(prefab), schemas)
-            .unwrap();
+        acacia_node::expand_all_instances_with_schemas(world, &mut PrefabSource(prefab), schemas).unwrap();
     acacia_node::load_node_file_into_world(&mut app.world, &expanded).unwrap();
     super::run_native_boot_attach(&mut app).unwrap();
 
     let entity = app.world.lookup_by_id(instance).unwrap();
     let seams = ScriptSeams::default();
-    let cx = ScriptCtx::new(
-        entity,
-        0.0,
-        0.0,
-        0.0,
-        WorldAccess::from_shared(&app.world),
-        &seams,
-    );
+    let cx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&app.world), &seams);
     let observed = {
         let probe = cx.get::<RenamedPrefabProbe>().unwrap();
         (probe.level, probe.title.clone())

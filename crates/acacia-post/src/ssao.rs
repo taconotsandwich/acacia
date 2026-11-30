@@ -11,15 +11,12 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType, ComputePass,
-    ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess, TextureSampleType,
-    TextureView, TextureViewDescriptor, TextureViewDimension,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, BufferBindingType, ComputePass, ComputePipeline, ComputePipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess,
+    TextureSampleType, TextureView, TextureViewDescriptor, TextureViewDimension,
 };
-use acacia_gpu::{
-    BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
-};
+use acacia_gpu::{BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
@@ -112,8 +109,7 @@ impl RenderFeature for SsaoFeature {
             .temporal
             .as_ref()
             .ok_or_else(|| "baked SSAO temporal shader package is missing".to_string())?;
-        ssao_temporal_pipeline(&self.temporal_pipeline, &gpu, temporal)
-            .map_err(|error| error.to_string())?;
+        ssao_temporal_pipeline(&self.temporal_pipeline, &gpu, temporal).map_err(|error| error.to_string())?;
         let history_copy = packages
             .history_copy
             .as_ref()
@@ -225,11 +221,9 @@ impl RenderFeature for SsaoFeature {
                     viewport_size: [vp_width as f32, vp_height as f32].into(),
                     _padding: glam::Vec2::ZERO,
                 };
-                let Ok(uniform_buffer) =
-                    params_stream.write(device, &params.encode(), |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes);
-                    })
-                else {
+                let Ok(uniform_buffer) = params_stream.write(device, &params.encode(), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                }) else {
                     return;
                 };
 
@@ -324,9 +318,7 @@ impl RenderFeature for SsaoFeature {
                     };
 
                     let device = res.gpu;
-                    let Ok((ao_history, prev_depth)) =
-                        state.ensure_size(device, vp_width, vp_height)
-                    else {
+                    let Ok((ao_history, prev_depth)) = state.ensure_size(device, vp_width, vp_height) else {
                         return;
                     };
                     let history_view = ao_history.create_view(&TextureViewDescriptor::default());
@@ -348,10 +340,9 @@ impl RenderFeature for SsaoFeature {
                         history_weight,
                         depth_reject: DISOCCLUSION_TOLERANCE,
                     };
-                    let written =
-                        temporal_stream.write(device, &params.encode(), |buffer, bytes| {
-                            ctx.write_buffer(buffer, 0, bytes);
-                        });
+                    let written = temporal_stream.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    });
                     let Ok(uniform_buffer) = written else {
                         return;
                     };
@@ -359,9 +350,7 @@ impl RenderFeature for SsaoFeature {
                     let Some(temporal_package) = temporal_shaders.temporal.as_ref() else {
                         return;
                     };
-                    let Ok(pipeline) =
-                        ssao_temporal_pipeline(&temporal_cell, device, temporal_package)
-                    else {
+                    let Ok(pipeline) = ssao_temporal_pipeline(&temporal_cell, device, temporal_package) else {
                         return;
                     };
 
@@ -512,20 +501,16 @@ impl RenderFeature for SsaoFeature {
                 // Both copies write only the persistent textures, never the blur
                 // output `ao_blurred`, so single-frame output stays byte-identical.
                 if let Some(state) = &temporal_state {
-                    let Ok((ao_history, prev_depth)) =
-                        state.ensure_size(device, vp_width, vp_height)
-                    else {
+                    let Ok((ao_history, prev_depth)) = state.ensure_size(device, vp_width, vp_height) else {
                         return;
                     };
                     let history_view = ao_history.create_view(&TextureViewDescriptor::default());
                     let Some(history_copy_package) = blur_shaders.history_copy.as_ref() else {
                         return;
                     };
-                    let Ok(copy_pipeline) = ssao_history_copy_pipeline(
-                        &history_copy_cell,
-                        device,
-                        history_copy_package,
-                    ) else {
+                    let Ok(copy_pipeline) =
+                        ssao_history_copy_pipeline(&history_copy_cell, device, history_copy_package)
+                    else {
                         return;
                     };
                     if run_r32_copy(
@@ -547,8 +532,7 @@ impl RenderFeature for SsaoFeature {
                         && let Some(depth_handle) = res.allocations.texture_handle(depth_id)
                         && let Ok(depth_view) = res.textures.view(depth_handle)
                     {
-                        let prev_depth_view =
-                            prev_depth.create_view(&TextureViewDescriptor::default());
+                        let prev_depth_view = prev_depth.create_view(&TextureViewDescriptor::default());
                         if run_r32_copy(
                             device,
                             ctx.pass(),

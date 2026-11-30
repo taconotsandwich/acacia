@@ -9,9 +9,7 @@ fn editor_node_asset_expansion_matches_engine() {
 
     // Editor expansion (in-memory node_asset source, no filesystem).
     let mut state = EditorState::default();
-    state
-        .node_asset_sources
-        .insert(path.to_string(), node_asset.clone());
+    state.node_asset_sources.insert(path.to_string(), node_asset.clone());
     state.set_nodes(vec![instance.clone()]);
     let editor_nodes = state.expanded_nodes().to_vec();
 
@@ -25,8 +23,7 @@ fn editor_node_asset_expansion_matches_engine() {
         },
         nodes: vec![instance.to_node_data().unwrap()],
     };
-    let (engine_file, _metas) =
-        acacia_node::expand_all_instances(file, &mut CloneResolver(node_asset)).unwrap();
+    let (engine_file, _metas) = acacia_node::expand_all_instances(file, &mut CloneResolver(node_asset)).unwrap();
 
     assert_eq!(editor_nodes.len(), engine_file.nodes.len());
     for engine_node in &engine_file.nodes {
@@ -50,9 +47,7 @@ fn instance_override_marks_field_overridden_with_revert_value() {
 
     let mut state = EditorState::default();
     state.set_component_manifest(typed_component_manifest());
-    state
-        .node_asset_sources
-        .insert(path.to_string(), node_asset);
+    state.node_asset_sources.insert(path.to_string(), node_asset);
     attach_world_document(&mut state);
     state.set_nodes(vec![instance]);
     state.select_node(&instance_id);
@@ -63,10 +58,7 @@ fn instance_override_marks_field_overridden_with_revert_value() {
         .iter()
         .find(|field| field.field_key == "gain")
         .expect("gain row present");
-    assert!(
-        gain_row.is_overridden,
-        "gain differs from the node_asset baseline"
-    );
+    assert!(gain_row.is_overridden, "gain differs from the node_asset baseline");
     assert!(gain_row.revert_value.is_some());
     assert_ne!(
         gain_row.revert_value.as_deref(),
@@ -79,10 +71,7 @@ fn instance_override_marks_field_overridden_with_revert_value() {
         .iter()
         .find(|field| field.field_key == "enabled")
         .expect("enabled row present");
-    assert!(
-        !enabled_row.is_overridden,
-        "enabled matches the node_asset baseline"
-    );
+    assert!(!enabled_row.is_overridden, "enabled matches the node_asset baseline");
     assert!(enabled_row.revert_value.is_none());
 }
 
@@ -112,14 +101,9 @@ fn instance_override_edit_revert_and_undo() {
         .set_selected_node_component_field("TypedSample", "gain", "50")
         .unwrap();
     let authored = state.nodes.iter().find(|n| n.id == id).unwrap();
-    let overrides = authored
-        .overrides
-        .as_ref()
-        .expect("override delta recorded");
+    let overrides = authored.overrides.as_ref().expect("override delta recorded");
     assert_eq!(
-        overrides
-            .get("schema")
-            .and_then(acacia_binary::Value::as_integer),
+        overrides.get("schema").and_then(acacia_binary::Value::as_integer),
         Some(acacia_node::node_instance::OVERRIDE_SCHEMA),
         "new override deltas use the sole V1 schema"
     );
@@ -133,9 +117,7 @@ fn instance_override_edit_revert_and_undo() {
     assert_eq!(gain.value, "50.000");
 
     // Reverting removes the delta and prunes the now-empty overrides table.
-    state
-        .revert_instance_property(&id, "TypedSample", "gain")
-        .unwrap();
+    state.revert_instance_property(&id, "TypedSample", "gain").unwrap();
     let authored = state.nodes.iter().find(|n| n.id == id).unwrap();
     assert!(authored.overrides.is_none(), "delta pruned on revert");
     let reverted = state.snapshot();
@@ -173,29 +155,13 @@ fn editing_instance_field_to_baseline_clears_the_override() {
     state
         .set_selected_node_component_field("TypedSample", "gain", "50")
         .unwrap();
-    assert!(
-        state
-            .nodes
-            .iter()
-            .find(|n| n.id == id)
-            .unwrap()
-            .overrides
-            .is_some()
-    );
+    assert!(state.nodes.iter().find(|n| n.id == id).unwrap().overrides.is_some());
 
     // Setting it back to the node_asset value auto-clears the delta.
     state
         .set_selected_node_component_field("TypedSample", "gain", "100")
         .unwrap();
-    assert!(
-        state
-            .nodes
-            .iter()
-            .find(|n| n.id == id)
-            .unwrap()
-            .overrides
-            .is_none()
-    );
+    assert!(state.nodes.iter().find(|n| n.id == id).unwrap().overrides.is_none());
 }
 
 #[test]
@@ -213,15 +179,7 @@ fn revert_all_drops_every_override() {
         .set_selected_node_component_field("TypedSample", "gain", "50")
         .unwrap();
     state.revert_all_instance_overrides(&id).unwrap();
-    assert!(
-        state
-            .nodes
-            .iter()
-            .find(|n| n.id == id)
-            .unwrap()
-            .overrides
-            .is_none()
-    );
+    assert!(state.nodes.iter().find(|n| n.id == id).unwrap().overrides.is_none());
 }
 
 #[test]
@@ -234,12 +192,7 @@ fn instance_override_writer_rejects_unversioned_existing_delta_without_mutation(
         .insert(path.to_string(), typed_node_asset_file(100.0));
     attach_world_document(&mut state);
     let id = state.instantiate_node_asset(path, None).unwrap();
-    state
-        .nodes
-        .iter_mut()
-        .find(|node| node.id == id)
-        .unwrap()
-        .overrides = Some(acacia_binary::Table::from_iter([(
+    state.nodes.iter_mut().find(|node| node.id == id).unwrap().overrides = Some(acacia_binary::Table::from_iter([(
         "components".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     )]));
@@ -281,11 +234,12 @@ fn instance_override_writer_rejects_unversioned_existing_delta_without_mutation(
         state.expanded_nodes().is_empty(),
         "malformed instance data is rejected instead of exposed as an authored fallback"
     );
-    assert!(state.console_entries.last().is_some_and(|entry| {
-        entry
-            .message
-            .contains("instance override delta: version is missing")
-    }));
+    assert!(
+        state
+            .console_entries
+            .last()
+            .is_some_and(|entry| { entry.message.contains("instance override delta: version is missing") })
+    );
 }
 
 #[test]
@@ -312,9 +266,7 @@ fn unresolved_instance_stays_as_failed_stub_and_reports_once_across_rebuilds() {
     let failures = state
         .console_entries
         .iter()
-        .filter(|entry| {
-            entry.level == ConsoleLevel::Error && entry.source.as_str() == "node-instance"
-        })
+        .filter(|entry| entry.level == ConsoleLevel::Error && entry.source.as_str() == "node-instance")
         .collect::<Vec<_>>();
     assert_eq!(failures.len(), 1);
     assert!(failures[0].message.contains(&instance_id));
@@ -326,9 +278,7 @@ fn unresolved_instance_stays_as_failed_stub_and_reports_once_across_rebuilds() {
         state
             .console_entries
             .iter()
-            .filter(|entry| {
-                entry.level == ConsoleLevel::Error && entry.source.as_str() == "node-instance"
-            })
+            .filter(|entry| { entry.level == ConsoleLevel::Error && entry.source.as_str() == "node-instance" })
             .count(),
         2,
         "a distinct resolution failure on the same node uses a different key"

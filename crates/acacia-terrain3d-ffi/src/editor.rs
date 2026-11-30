@@ -3,8 +3,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::authoring::{
-    BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool,
-    SmoothTool, TerrainBrush, TerrainTool,
+    BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool, SmoothTool,
+    TerrainBrush, TerrainTool,
 };
 use acacia_terrain::{MAX_LAYERS, Terrain3D, TerrainTile, TexelRect, TileState};
 use glam::{UVec2, Vec3};
@@ -265,11 +265,7 @@ pub extern "C" fn acacia_terrain_editor_set_hole(
     brush_radius: f32,
     punch: u8,
 ) -> StatusCode {
-    if !world_x.is_finite()
-        || !world_z.is_finite()
-        || !brush_radius.is_finite()
-        || brush_radius <= 0.0
-    {
+    if !world_x.is_finite() || !world_z.is_finite() || !brush_radius.is_finite() || brush_radius <= 0.0 {
         set_last_error("non-finite or non-positive editor parameter");
         return StatusCode::InvalidArgument;
     }
@@ -289,11 +285,7 @@ pub extern "C" fn acacia_terrain_editor_set_hole(
         |tile_data, terrain, local_x, local_z| {
             let hit = Vec3::new(local_x, 0.0, local_z);
             let tool = HoleTool {
-                action: if punch != 0 {
-                    HoleAction::Set
-                } else {
-                    HoleAction::Clear
-                },
+                action: if punch != 0 { HoleAction::Set } else { HoleAction::Clear },
                 threshold: 0.0,
             };
             tool.apply(&brush, hit, tile_data, terrain, 1.0)
@@ -341,12 +333,7 @@ fn apply_tool_to_overlapping_tiles(
     world_x: f32,
     world_z: f32,
     brush_radius: f32,
-    mut apply: impl FnMut(
-        &mut acacia_terrain::TileData,
-        &acacia_terrain::TerrainData,
-        f32,
-        f32,
-    ) -> Option<TexelRect>,
+    mut apply: impl FnMut(&mut acacia_terrain::TileData, &acacia_terrain::TerrainData, f32, f32) -> Option<TexelRect>,
 ) -> StatusCode {
     let Some(status) = with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -354,10 +341,7 @@ fn apply_tool_to_overlapping_tiles(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world
-            .get_component::<Terrain3D>(e)
-            .map(|terrain| terrain.clone())
-        else {
+        let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
             set_last_error("entity has no Terrain3D component");
             return StatusCode::EntityDead;
         };
@@ -393,13 +377,7 @@ fn apply_tool_to_overlapping_tiles(
                 let Some(handle) = tile.tile_data.clone() else {
                     continue;
                 };
-                if !tile_overlaps_brush(
-                    tile.coord,
-                    terrain.tile_world_size,
-                    local_x,
-                    local_z,
-                    brush_radius,
-                ) {
+                if !tile_overlaps_brush(tile.coord, terrain.tile_world_size, local_x, local_z, brush_radius) {
                     continue;
                 }
                 candidates.push(TileEditCandidate {
@@ -459,13 +437,7 @@ fn apply_tool_to_overlapping_tiles(
 /// brush couldn't possibly touch before we go to the cost of
 /// cloning the asset bytes and running the tool. Coordinates are
 /// already in the terrain's local frame.
-fn tile_overlaps_brush(
-    coord: UVec2,
-    tile_world_size: f32,
-    local_x: f32,
-    local_z: f32,
-    brush_radius: f32,
-) -> bool {
+fn tile_overlaps_brush(coord: UVec2, tile_world_size: f32, local_x: f32, local_z: f32, brush_radius: f32) -> bool {
     if tile_world_size <= 0.0 || !tile_world_size.is_finite() {
         return false;
     }

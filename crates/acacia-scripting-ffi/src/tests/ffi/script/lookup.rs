@@ -8,10 +8,7 @@ fn collect_handles_finds_script_immediately_after_attach() {
         let entity = acacia_entity_create();
         // The exact seam: attach has just returned, no dispatch tick has run, yet the
         // slot -- and therefore the managed handle -- is already findable.
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
 
         let (status, handles) = collect_handles(entity);
         assert_eq!(status, StatusCode::Ok);
@@ -36,10 +33,7 @@ fn collect_handles_orders_multiple_scripts_by_execution_order() {
         assert_eq!(register_named_type(TYPE_A, "ScriptA"), StatusCode::Ok);
         assert_eq!(register_named_type(TYPE_B, "ScriptB"), StatusCode::Ok);
         // B runs before A; the lookup must observe them in that same dispatch order.
-        assert_eq!(
-            acacia_script_set_execution_order(TYPE_A, 10),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_set_execution_order(TYPE_A, 10), StatusCode::Ok);
         assert_eq!(acacia_script_set_execution_order(TYPE_B, 5), StatusCode::Ok);
 
         let entity = acacia_entity_create();
@@ -68,10 +62,7 @@ fn collect_handles_two_call_contract_reports_total_and_truncates() {
 
         assert_eq!(register_named_type(TYPE_A, "ScriptA"), StatusCode::Ok);
         assert_eq!(register_named_type(TYPE_B, "ScriptB"), StatusCode::Ok);
-        assert_eq!(
-            acacia_script_set_execution_order(TYPE_A, 10),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_set_execution_order(TYPE_A, 10), StatusCode::Ok);
         assert_eq!(acacia_script_set_execution_order(TYPE_B, 5), StatusCode::Ok);
 
         let entity = acacia_entity_create();
@@ -98,10 +89,7 @@ fn collect_handles_two_call_contract_reports_total_and_truncates() {
             unsafe { acacia_script_collect_handles(entity, buf.as_mut_ptr(), 1, &mut filled) },
             StatusCode::Ok
         );
-        assert_eq!(
-            filled, 2,
-            "out_count is the total even when capacity is smaller"
-        );
+        assert_eq!(filled, 2, "out_count is the total even when capacity is smaller");
         assert_eq!(
             buf[0], GC_B.0,
             "the first dispatch-order handle is the one written into the short buffer"
@@ -179,10 +167,7 @@ fn collect_handles_after_despawn_reports_entity_dead() {
             // export zeroes before the dead-entity check.
             unsafe { acacia_script_collect_handles(entity, std::ptr::null_mut(), 0, &mut count) };
         assert_eq!(status, StatusCode::EntityDead);
-        assert_eq!(
-            count, 0,
-            "a dead entity yields no handles and a zeroed count"
-        );
+        assert_eq!(count, 0, "a dead entity yields no handles and a zeroed count");
     })
     .expect("no world is bound");
 }
@@ -208,14 +193,8 @@ fn collect_handles_null_out_count_reports_invalid_argument() {
         // SAFETY: the `# Safety` contract explicitly allows a null `out_count` (and a null
         // `out_handles`); the export rejects the null count with `InvalidArgument` before touching
         // any memory.
-        let status = unsafe {
-            acacia_script_collect_handles(
-                FfiEntity(1),
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-            )
-        };
+        let status =
+            unsafe { acacia_script_collect_handles(FfiEntity(1), std::ptr::null_mut(), 0, std::ptr::null_mut()) };
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -269,12 +248,7 @@ fn collect_handles_skips_raw_removed_script_before_phase_refresh() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
         scope.with_mut(|world| crate::systems::script_update(world, 0.0));
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .resource::<crate::systems::ScriptDispatchIndex>()
-                    .len(),
-                1
-            );
+            assert_eq!(world.resource::<crate::systems::ScriptDispatchIndex>().len(), 1);
         });
 
         scope.with_mut(|world| {

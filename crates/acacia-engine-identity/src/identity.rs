@@ -21,8 +21,7 @@ struct Fields {
 
 impl EngineBuildIdentity {
     pub fn new(version: String, commit: String, dirty: bool) -> Result<Self, &'static str> {
-        if version.is_empty() || version.trim() != version || version.chars().any(char::is_control)
-        {
+        if version.is_empty() || version.trim() != version || version.chars().any(char::is_control) {
             return Err("engine version must be a nonempty, single-line version");
         }
         if !matches!(commit.len(), 40 | 64)
@@ -32,11 +31,7 @@ impl EngineBuildIdentity {
         {
             return Err("engine commit must be a full lowercase Git object ID");
         }
-        Ok(Self {
-            version,
-            commit,
-            dirty,
-        })
+        Ok(Self { version, commit, dirty })
     }
 
     pub fn version(&self) -> &str {

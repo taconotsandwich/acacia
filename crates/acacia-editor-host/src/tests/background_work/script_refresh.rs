@@ -1,9 +1,7 @@
 use super::*;
 use crate::builds::ScriptBuilder;
 use crate::test_support::world_view::TestWorldView;
-use acacia_editor::project::{
-    BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError,
-};
+use acacia_editor::project::{BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError};
 use acacia_editor::session::{EditorJobStatus, ScriptReloadState};
 use acacia_editor::test_play_backend::Backend;
 use std::sync::{Arc, Mutex};
@@ -35,10 +33,9 @@ impl ScriptBuilder for Builder {
         Ok(BuildOutcome {
             output_dir: "/tmp/auto-refresh-output".into(),
             behaviors: Vec::new(),
-            reference_metadata:
-                acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
-                    &Default::default(),
-                ),
+            reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
+                &Default::default(),
+            ),
             info_message: "Built scripts".into(),
             descriptor_warning: None,
             descriptor_level: None,
@@ -87,11 +84,7 @@ impl Fixture {
             "<Project Sdk=\"Microsoft.NET.Sdk\" />",
         )
         .unwrap();
-        std::fs::write(
-            root.join("assets/scripts/csharp/Game.cs"),
-            "class Game {}\n",
-        )
-        .unwrap();
+        std::fs::write(root.join("assets/scripts/csharp/Game.cs"), "class Game {}\n").unwrap();
         if native {
             let editor = if editor { ", editor = true" } else { "" };
             std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n[native_plugins]\ngame = {{ path = \"gameplay\", importers = false{editor} }}\n")).unwrap();
@@ -106,9 +99,8 @@ impl Fixture {
         let mut state = acacia_editor::state::EditorState::default();
         state.set_project("Refresh", root.to_str().unwrap(), "Loaded");
         state.new_world("assets/worlds/main.acacia");
-        let mut state = EditorSession::from_state(state).with_launcher(
-            LauncherService::with_recents_path(root.join("recents.toml")),
-        );
+        let mut state = EditorSession::from_state(state)
+            .with_launcher(LauncherService::with_recents_path(root.join("recents.toml")));
         state.install_play_backend(Backend::default()).unwrap();
         let session = Rc::new(RefCell::new(state));
         let (_, logs) = LogCollector::channel();
@@ -144,9 +136,7 @@ impl Fixture {
         let play = crate::play_presentation::PlayPresentation::new(
             &session,
             &render,
-            &Rc::new(RefCell::new(
-                acacia_editor::dock::controller::DockState::new(),
-            )),
+            &Rc::new(RefCell::new(acacia_editor::dock::controller::DockState::new())),
             &events,
         );
         Self {
@@ -170,20 +160,15 @@ impl Fixture {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, format!("saved {}\n", self.saves)).unwrap();
         let file = std::fs::File::options().write(true).open(path).unwrap();
-        file.set_modified(
-            std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1000 + u64::from(self.saves)),
-        )
-        .unwrap();
+        file.set_modified(std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1000 + u64::from(self.saves)))
+            .unwrap();
     }
 
     fn tick(&mut self, elapsed: Duration) {
         self.now += elapsed;
-        let mut update = self.background.tick(
-            &mut self.session.borrow_mut(),
-            &self.render,
-            &self.thumbnails,
-            self.now,
-        );
+        let mut update = self
+            .background
+            .tick(&mut self.session.borrow_mut(), &self.render, &self.thumbnails, self.now);
         self.background
             .complete_script_builds(&mut update, &self.session, &self.play);
         self.play.complete_build_update(&mut update.builds, None);
@@ -304,9 +289,7 @@ fn non_script_saves_and_build_outputs_start_no_builds() {
 fn failed_auto_build_keeps_play_running_and_the_next_save_retries() {
     let mut f = Fixture::new();
     f.session.borrow_mut().enter_play_mode().unwrap();
-    *f.builder.failure.lock().unwrap() = Some(EditorProjectError::DotnetBuildFailed(
-        "fixture compile error".into(),
-    ));
+    *f.builder.failure.lock().unwrap() = Some(EditorProjectError::DotnetBuildFailed("fixture compile error".into()));
     f.save_script();
     f.tick(QUIET);
     assert_eq!(f.builds(), 1);
@@ -329,10 +312,7 @@ fn failed_auto_build_keeps_play_running_and_the_next_save_retries() {
     f.tick(QUIET);
     assert_eq!(f.builds(), 2);
     f.finish();
-    assert_eq!(
-        f.session.borrow().jobs()[1].status,
-        EditorJobStatus::Succeeded
-    );
+    assert_eq!(f.session.borrow().jobs()[1].status, EditorJobStatus::Succeeded);
     assert!(f.session.borrow().play_backend_active());
 }
 
@@ -354,10 +334,7 @@ fn csharp_save_reloads_the_play_child_without_losing_live_field_values() {
         ..Default::default()
     };
     let reloads = backend.reloads.clone();
-    f.session
-        .borrow_mut()
-        .install_play_backend(backend)
-        .unwrap();
+    f.session.borrow_mut().install_play_backend(backend).unwrap();
     f.session.borrow_mut().enter_play_mode().unwrap();
     f.save_script();
     f.tick(QUIET);

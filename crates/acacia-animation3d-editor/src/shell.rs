@@ -6,8 +6,7 @@ use acacia_ui_script::UiActionEvent;
 use acacia_editor_ui::panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider};
 
 use crate::{
-    montage_authoring::MontageEditorSnapshot,
-    motion_database_authoring::MotionDatabaseEditorSnapshot,
+    montage_authoring::MontageEditorSnapshot, motion_database_authoring::MotionDatabaseEditorSnapshot,
     presentation::clip_preview::selected_clip_preview, retarget_authoring::RetargetEditorSnapshot,
 };
 
@@ -51,8 +50,7 @@ impl ShellPanel for SkeletonPreview {
             "preview-skeleton-overlay" => SkeletonPreviewMode::Overlay,
             _ => return None,
         };
-        session
-            .with_session(move |session| session.presentation_mut().skeleton_preview_mode = mode)?;
+        session.with_session(move |session| session.presentation_mut().skeleton_preview_mode = mode)?;
         session.with_services(|services| services.render().request_asset_preview(3));
         Some(Ok(()))
     }

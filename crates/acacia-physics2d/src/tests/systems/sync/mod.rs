@@ -51,10 +51,7 @@ fn sync_scratch_collectors_reuse_capacity() {
     assert_eq!(scratch.body_world_map.capacity(), capacities.3);
     assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
 
-    world
-        .get_component_mut::<GlobalTransform2D>(body)
-        .unwrap()
-        .position = Vec2::new(2.0, 3.0);
+    world.get_component_mut::<GlobalTransform2D>(body).unwrap().position = Vec2::new(2.0, 3.0);
     collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
     collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
     collect_parent_map_into(&world, &mut scratch.parent_map);

@@ -21,8 +21,7 @@ impl InputResource {
             &mut self.interner,
         );
         #[cfg(feature = "action-maps")]
-        self.providers
-            .poll_actions(&mut self.scratch.provider_actions);
+        self.providers.poll_actions(&mut self.scratch.provider_actions);
         self.rejected_events.clear();
         #[cfg(feature = "action-maps")]
         let action_maps = &self.action_maps;
@@ -108,13 +107,12 @@ impl InputResource {
             if devices.iter().any(|device| device.id == *device_id) {
                 return true;
             }
-            self.pending_device_disconnected
-                .push(DeviceDisconnectedEvent {
-                    device_id: *device_id,
-                    device_type: known.layout.to_string(),
-                    device_name: known.name.clone(),
-                    platform_user: known.platform_user,
-                });
+            self.pending_device_disconnected.push(DeviceDisconnectedEvent {
+                device_id: *device_id,
+                device_type: known.layout.to_string(),
+                device_name: known.name.clone(),
+                platform_user: known.platform_user,
+            });
             false
         });
         self.physical.sync(devices, &self.layouts);
@@ -137,11 +135,8 @@ impl InputResource {
                 }),
             );
             if self.layouts.is(&device.layout, "Gamepad") {
-                self.physical.connect_gamepad(
-                    device.id,
-                    device.name.clone(),
-                    self.providers.gamepad_model(device.id),
-                );
+                self.physical
+                    .connect_gamepad(device.id, device.name.clone(), self.providers.gamepad_model(device.id));
             }
             self.pending_device_connected.push(DeviceConnectedEvent {
                 device_id: device.id,
@@ -166,8 +161,7 @@ impl InputResource {
             self.scratch
                 .current_device_ids
                 .extend(devices.iter().map(|device| device.id));
-            self.users
-                .retain_connected(&self.scratch.current_device_ids);
+            self.users.retain_connected(&self.scratch.current_device_ids);
             self.pair_platform_user_devices();
             self.rebind_suppression
                 .consumed
@@ -186,9 +180,7 @@ impl InputResource {
                 .scratch
                 .events
                 .iter()
-                .filter(|event| {
-                    self.users.eligible(handle, event.device_id) && self.binds(event.device_id)
-                })
+                .filter(|event| self.users.eligible(handle, event.device_id) && self.binds(event.device_id))
                 .cloned()
                 .collect::<Vec<_>>();
             let mut devices = self.scheme_devices(handle);
@@ -247,9 +239,7 @@ impl InputResource {
                 .physical
                 .iter()
                 .filter(|(id, _)| self.users.eligible(handle, *id) && self.binds(*id))
-                .filter(|(_, state)| {
-                    !(self.gameplay_keys_blocked && state.layouts.contains("Keyboard"))
-                })
+                .filter(|(_, state)| !(self.gameplay_keys_blocked && state.layouts.contains("Keyboard")))
                 .map(|(id, state)| DeviceView {
                     key: crate::devices::SourceDevice {
                         id,

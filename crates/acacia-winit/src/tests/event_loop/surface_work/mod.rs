@@ -148,10 +148,7 @@ fn a_resized_surface_presents_only_after_the_update_that_reflows_it() {
             windows.get_mut(&PRIMARY_WINDOW_ID).unwrap().presented();
         }
     }
-    assert_eq!(
-        presented, 0,
-        "presented stale layout before the resize update"
-    );
+    assert_eq!(presented, 0, "presented stale layout before the resize update");
     assert_eq!(
         select_work(
             FrameWork {
@@ -189,10 +186,7 @@ fn prepared_content_consumes_retained_demand_without_another_request() {
     assert_eq!(select_work(RENDER, &mut windows), None);
     assert!(windows[&secondary].requested);
     windows.get_mut(&secondary).unwrap().content_ready = true;
-    assert_eq!(
-        select_work(IDLE, &mut windows),
-        Some(FrameExecution::RenderOnly)
-    );
+    assert_eq!(select_work(IDLE, &mut windows), Some(FrameExecution::RenderOnly));
     windows.get_mut(&secondary).unwrap().presented();
     assert_eq!(select_work(IDLE, &mut windows), None);
 }
@@ -209,10 +203,7 @@ fn an_unregistered_hidden_secondary_can_paint_its_first_frame() {
         },
     )]);
     refresh_content_readiness(&world, &mut windows);
-    assert_eq!(
-        select_work(RENDER, &mut windows),
-        Some(FrameExecution::RenderOnly)
-    );
+    assert_eq!(select_work(RENDER, &mut windows), Some(FrameExecution::RenderOnly));
     assert!(windows[&secondary].runnable());
     let state = windows.get_mut(&secondary).unwrap();
     state.presented();
@@ -243,14 +234,9 @@ fn deferred_content_keeps_hidden_acquisition_idle_until_ready() {
     )]);
     refresh_content_readiness(&world, &mut windows);
     assert_eq!(select_work(RENDER, &mut windows), None);
-    world
-        .resource_mut::<WindowPreparation>()
-        .defer(secondary, |_, _| true);
+    world.resource_mut::<WindowPreparation>().defer(secondary, |_, _| true);
     refresh_content_readiness(&world, &mut windows);
-    assert_eq!(
-        select_work(IDLE, &mut windows),
-        Some(FrameExecution::RenderOnly)
-    );
+    assert_eq!(select_work(IDLE, &mut windows), Some(FrameExecution::RenderOnly));
 }
 
 /// Runs one loop pass in which every window that draws fails to acquire
@@ -274,10 +260,7 @@ fn an_out_of_date_surface_is_reconfigured_and_draws_on_the_next_frame() {
     let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
     assert!(failing_pass(RENDER, &mut windows));
     // No input arrives: the next pass draws every window again.
-    assert_eq!(
-        select_work(IDLE, &mut windows),
-        Some(FrameExecution::RenderOnly)
-    );
+    assert_eq!(select_work(IDLE, &mut windows), Some(FrameExecution::RenderOnly));
     for state in windows.values_mut() {
         state.presented();
     }
@@ -295,10 +278,7 @@ fn a_lost_surface_is_recreated_and_draws_on_the_next_frame() {
     );
     let mut windows = windows(&[PRIMARY_WINDOW_ID]);
     assert!(failing_pass(RENDER, &mut windows));
-    assert_eq!(
-        select_work(IDLE, &mut windows),
-        Some(FrameExecution::RenderOnly)
-    );
+    assert_eq!(select_work(IDLE, &mut windows), Some(FrameExecution::RenderOnly));
     windows.get_mut(&PRIMARY_WINDOW_ID).unwrap().presented();
     assert_eq!(select_work(IDLE, &mut windows), None);
     // A surface that cannot be created again asks for no retry frame.
@@ -309,47 +289,33 @@ fn a_lost_surface_is_recreated_and_draws_on_the_next_frame() {
 
 #[test]
 fn a_timed_out_surface_is_kept_and_retried_on_a_later_frame() {
-    for issue in [
-        Some(SurfaceIssue::Timeout),
-        Some(SurfaceIssue::OutOfMemory),
-        None,
-    ] {
+    for issue in [Some(SurfaceIssue::Timeout), Some(SurfaceIssue::OutOfMemory), None] {
         assert_eq!(SurfaceRecovery::for_issue(issue), SurfaceRecovery::Retry);
     }
     let mut windows = windows(&[PRIMARY_WINDOW_ID]);
     assert!(failing_pass(RENDER, &mut windows));
-    assert_eq!(
-        select_work(IDLE, &mut windows),
-        Some(FrameExecution::RenderOnly)
-    );
+    assert_eq!(select_work(IDLE, &mut windows), Some(FrameExecution::RenderOnly));
 }
 
 #[test]
 fn a_persistent_acquire_error_asks_for_no_endless_frames() {
     let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
     let mut drawn = usize::from(failing_pass(RENDER, &mut windows));
-    drawn += (0..100)
-        .filter(|_| failing_pass(IDLE, &mut windows))
-        .count();
+    drawn += (0..100).filter(|_| failing_pass(IDLE, &mut windows)).count();
     // The frame the app asked for and its one retry, then nothing.
     assert_eq!(drawn, 2);
     assert!(!windows.values().any(SurfaceWork::runnable));
     assert_eq!(windows[&PRIMARY_WINDOW_ID].wait_seconds(), 0.0);
     // New work tries again, and stops again.
     let mut drawn = usize::from(failing_pass(RENDER, &mut windows));
-    drawn += (0..100)
-        .filter(|_| failing_pass(IDLE, &mut windows))
-        .count();
+    drawn += (0..100).filter(|_| failing_pass(IDLE, &mut windows)).count();
     assert_eq!(drawn, 2);
 }
 
 #[test]
 fn a_frame_that_acquires_normally_draws_once() {
     let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
-    assert_eq!(
-        select_work(RENDER, &mut windows),
-        Some(FrameExecution::RenderOnly)
-    );
+    assert_eq!(select_work(RENDER, &mut windows), Some(FrameExecution::RenderOnly));
     for state in windows.values_mut() {
         assert!(state.runnable());
         state.presented();

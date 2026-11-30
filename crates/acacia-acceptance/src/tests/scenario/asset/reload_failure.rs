@@ -1,8 +1,8 @@
 use acacia_loader::{AssetError, AssetEvent, HandleState, Text};
 
 use super::reload_support::{
-    INCOMPATIBLE_ASSET_TYPE, IncompatibleLoader, PrefixLoader, REVIEWED_REJECTION, asset_scope,
-    reload_catalog, reload_id,
+    INCOMPATIBLE_ASSET_TYPE, IncompatibleLoader, PrefixLoader, REVIEWED_REJECTION, asset_scope, reload_catalog,
+    reload_id,
 };
 
 #[test]
@@ -17,11 +17,7 @@ fn incompatible_reload_names_both_types_and_preserves_the_loaded_asset() {
     assert_eq!(handle.get().unwrap().text, "b:old");
     server.drain_events();
 
-    server.add_catalog(reload_catalog(
-        id,
-        "asset.incompatible",
-        INCOMPATIBLE_ASSET_TYPE,
-    ));
+    server.add_catalog(reload_catalog(id, "asset.incompatible", INCOMPATIBLE_ASSET_TYPE));
     let error = server.perform_reload(id, b"new").unwrap_err();
 
     assert!(matches!(
@@ -37,11 +33,7 @@ fn incompatible_reload_names_both_types_and_preserves_the_loaded_asset() {
     assert_eq!(handle.state(), HandleState::Loaded);
     assert_eq!(handle.get().unwrap().text, "b:old");
     let events = server.drain_events();
-    assert_eq!(
-        events.len(),
-        1,
-        "the rejected replacement emits one terminal event"
-    );
+    assert_eq!(events.len(), 1, "the rejected replacement emits one terminal event");
     assert!(matches!(
         &events[0],
         AssetEvent::ReloadFailed {
@@ -60,9 +52,7 @@ fn incompatible_reload_names_both_types_and_preserves_the_loaded_asset() {
             )
     ));
     assert!(
-        events
-            .iter()
-            .all(|event| !matches!(event, AssetEvent::Reloaded { .. })),
+        events.iter().all(|event| !matches!(event, AssetEvent::Reloaded { .. })),
         "a rejected replacement must not also report Reloaded"
     );
 

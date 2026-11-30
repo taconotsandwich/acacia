@@ -74,25 +74,16 @@ pub(super) fn descriptor_value_to_toml(value: &serde_json::Value) -> Option<acac
 
 /// What a field of an enum holds for its member at `index`: the value the enum
 /// declares for it, or else the member's name.
-pub(super) fn enum_member_value(
-    variants: &[String],
-    values: &[DescriptorValue],
-    index: usize,
-) -> acacia_binary::Value {
+pub(super) fn enum_member_value(variants: &[String], values: &[DescriptorValue], index: usize) -> acacia_binary::Value {
     values
         .get(index)
         .and_then(|value| descriptor_value_to_toml(&value.0))
-        .unwrap_or_else(|| {
-            acacia_binary::Value::String(variants.get(index).cloned().unwrap_or_default())
-        })
+        .unwrap_or_else(|| acacia_binary::Value::String(variants.get(index).cloned().unwrap_or_default()))
 }
 
 /// The member of the enum `ty` a field holding `value` stands for, when the
 /// enum declares values.
-pub(super) fn enum_member_name<'a>(
-    ty: &'a FieldType,
-    value: &acacia_binary::Value,
-) -> Option<&'a str> {
+pub(super) fn enum_member_name<'a>(ty: &'a FieldType, value: &acacia_binary::Value) -> Option<&'a str> {
     let FieldType::Enum { variants, values } = ty else {
         return None;
     };
@@ -125,17 +116,13 @@ fn descriptor_value_to_toml_inner(
         serde_json::Value::Array(values) => Some(acacia_binary::Value::Array(
             values
                 .iter()
-                .filter_map(|value| {
-                    descriptor_value_to_toml_inner(value, true, preserve_nested_nulls)
-                })
+                .filter_map(|value| descriptor_value_to_toml_inner(value, true, preserve_nested_nulls))
                 .collect(),
         )),
         serde_json::Value::Object(values) => {
             let mut table = acacia_binary::Table::new();
             for (key, value) in values {
-                if let Some(value) =
-                    descriptor_value_to_toml_inner(value, true, preserve_nested_nulls)
-                {
+                if let Some(value) = descriptor_value_to_toml_inner(value, true, preserve_nested_nulls) {
                     table.insert(key.clone(), value);
                 }
             }
@@ -146,19 +133,14 @@ fn descriptor_value_to_toml_inner(
 
 fn toml_null_marker() -> acacia_binary::Value {
     let mut marker = acacia_binary::Table::new();
-    marker.insert(
-        "__acacia_null".to_owned(),
-        acacia_binary::Value::Boolean(true),
-    );
+    marker.insert("__acacia_null".to_owned(), acacia_binary::Value::Boolean(true));
     acacia_binary::Value::Table(marker)
 }
 
 fn field_type_default_value(ty: &FieldType) -> Option<acacia_binary::Value> {
     match ty {
         FieldType::Bool => Some(acacia_binary::Value::Boolean(false)),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
-            Some(acacia_binary::Value::Integer(0))
-        }
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => Some(acacia_binary::Value::Integer(0)),
         FieldType::F32 | FieldType::F64 => Some(acacia_binary::Value::Float(0.0)),
         FieldType::String => Some(acacia_binary::Value::String(String::new())),
         FieldType::Vec2 => Some(acacia_binary::Value::Array(vec![

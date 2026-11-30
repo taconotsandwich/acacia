@@ -64,8 +64,7 @@ impl EditorServices {
     /// The viewports whose overlays should be alive: each mounted viewport
     /// panel, while the managed session declares overlays.
     fn wanted_overlay_viewports(&self) -> BTreeSet<String> {
-        let declared =
-            self.extensions_active.get() && !self.managed_editor.borrow().overlays.is_empty();
+        let declared = self.extensions_active.get() && !self.managed_editor.borrow().overlays.is_empty();
         if declared && self.dock.borrow().is_panel_mounted(VIEWPORT) {
             BTreeSet::from([VIEWPORT.to_string()])
         } else {
@@ -77,8 +76,7 @@ impl EditorServices {
     pub(crate) fn viewport_overlays_settled(&self) -> bool {
         let wanted = self.wanted_overlay_viewports();
         let overlays = self.viewport_overlays.borrow();
-        overlays.opened.len() == wanted.len()
-            && wanted.iter().all(|id| overlays.opened.contains_key(id))
+        overlays.opened.len() == wanted.len() && wanted.iter().all(|id| overlays.opened.contains_key(id))
     }
 
     /// Create the overlays of each viewport that opened and destroy those of
@@ -104,9 +102,7 @@ impl EditorServices {
             if previous.is_some() {
                 let _scope = self.extension_scope();
                 if let Err(error) = self.overlay_operation(&id, false) {
-                    self.report_overlay_error(format!(
-                        "Overlays of viewport '{id}' failed while destroyed: {error}"
-                    ));
+                    self.report_overlay_error(format!("Overlays of viewport '{id}' failed while destroyed: {error}"));
                 }
             }
         }
@@ -119,14 +115,9 @@ impl EditorServices {
                 self.overlay_operation(&id, true)
             };
             if let Err(error) = &result {
-                self.report_overlay_error(format!(
-                    "Overlays of viewport '{id}' could not be created: {error}"
-                ));
+                self.report_overlay_error(format!("Overlays of viewport '{id}' could not be created: {error}"));
             }
-            self.viewport_overlays
-                .borrow_mut()
-                .opened
-                .insert(id, result);
+            self.viewport_overlays.borrow_mut().opened.insert(id, result);
         }
         self.refresh_viewport_overlays();
     }
@@ -212,9 +203,7 @@ impl EditorServices {
             .iter()
             .any(|overlay| overlay.id == id)
         {
-            return Err(format!(
-                "Editor overlay '{id}' is not registered in this session."
-            ));
+            return Err(format!("Editor overlay '{id}' is not registered in this session."));
         }
         let choices = {
             let mut overlays = self.viewport_overlays.borrow_mut();
@@ -227,16 +216,12 @@ impl EditorServices {
         ) else {
             return Ok(());
         };
-        display::save(&paths, &root, &choices)
-            .map_err(|error| format!("The overlay choice was not saved: {error}"))
+        display::save(&paths, &root, &choices).map_err(|error| format!("The overlay choice was not saved: {error}"))
     }
 
     fn report_overlay_error(&self, error: String) {
         self.session
             .borrow_mut()
-            .push_console_entry(acacia_editor::state::ConsoleEntry::error(
-                error,
-                "editor overlays",
-            ));
+            .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor overlays"));
     }
 }

@@ -12,8 +12,8 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_event_model::{
-    SelectionMode, playlist::MusicPlaylist, playlist::PlaylistItem, stinger::MusicSync,
-    stinger::Stinger, stinger::StingerTable, tempo::SegmentCues, tempo::TimelineTempo,
+    SelectionMode, playlist::MusicPlaylist, playlist::PlaylistItem, stinger::MusicSync, stinger::Stinger,
+    stinger::StingerTable, tempo::SegmentCues, tempo::TimelineTempo,
 };
 use acacia_audio_mixer::event::TransitionLatePolicy;
 
@@ -29,9 +29,7 @@ fn stinger(sync: MusicSync, dont_repeat_seconds: f32) -> Stinger {
 }
 
 fn table(stinger: Stinger) -> StingerTable {
-    StingerTable {
-        entries: vec![stinger],
-    }
+    StingerTable { entries: vec![stinger] }
 }
 
 /// A stinger of `frames` constant frames, so its first frame shows in the output.
@@ -96,13 +94,7 @@ fn onsets(output: &[f32]) -> Vec<usize> {
 }
 
 /// Post `hit` at each frame given, then render on to `end`.
-fn post_at(
-    h: &mut Harness,
-    id: AudioEventId,
-    frames: &[usize],
-    end: usize,
-    block: usize,
-) -> Vec<f32> {
+fn post_at(h: &mut Harness, id: AudioEventId, frames: &[usize], end: usize, block: usize) -> Vec<f32> {
     let mut output: Vec<f32> = Vec::new();
     for frame in frames {
         output.extend(render_for(h, frame - output.len() / 2, block));
@@ -175,10 +167,7 @@ fn a_stinger_follows_the_grid_and_cues_of_the_segment_playing() {
                 position_seconds: 0.5,
             }];
             define(&mut h, "b", b);
-            let id = begin(
-                &mut h,
-                playlist_with(table(stinger(sync.clone(), 0.0)), &["a", "b"]),
-            );
+            let id = begin(&mut h, playlist_with(table(stinger(sync.clone(), 0.0)), &["a", "b"]));
             let output = post_at(&mut h, id, &[14_000], 3 * 48_000, block);
             assert_eq!(onsets(&output), [expected], "{sync:?} block {block}");
         }
@@ -192,10 +181,7 @@ fn a_table_on_the_segment_playing_goes_before_the_one_above_it() {
     let mut a = quiet(&mut h, "a", 2 * 48_000);
     a.timeline.stingers = table(stinger(MusicSync::NextBeat, 0.0));
     define(&mut h, "a", a);
-    let id = begin(
-        &mut h,
-        playlist_with(table(stinger(MusicSync::NextBar, 0.0)), &["a"]),
-    );
+    let id = begin(&mut h, playlist_with(table(stinger(MusicSync::NextBar, 0.0)), &["a"]));
     let output = post_at(&mut h, id, &[480], 48_000 + 480, 480);
     assert_eq!(onsets(&output), [BEAT]);
 }
@@ -210,19 +196,10 @@ fn a_stinger_will_not_repeat_inside_its_dont_repeat_time() {
         let id = begin(&mut h, music);
         // The second post would land half a second after the first start, and
         // the third exactly a second after it.
-        let output = post_at(
-            &mut h,
-            id,
-            &[1024, BEAT + 1024, 2 * BEAT + 1024],
-            5 * BEAT,
-            block,
-        );
+        let output = post_at(&mut h, id, &[1024, BEAT + 1024, 2 * BEAT + 1024], 5 * BEAT, block);
         assert_eq!(onsets(&output), [BEAT, 3 * BEAT], "block {block}");
         assert_eq!(
-            h.events
-                .trigger_status(id, "hit")
-                .unwrap()
-                .last_start_sample,
+            h.events.trigger_status(id, "hit").unwrap().last_start_sample,
             Some(3 * BEAT as u64),
             "block {block}"
         );
@@ -261,10 +238,7 @@ fn the_last_start_outlives_the_segment_it_played_over() {
             } else {
                 rule.clone()
             };
-            let id = begin(
-                &mut h,
-                playlist_with(root, &["a", "b", "c", "d", "e", "f", "g", "h"]),
-            );
+            let id = begin(&mut h, playlist_with(root, &["a", "b", "c", "d", "e", "f", "g", "h"]));
             let output = post_at(
                 &mut h,
                 id,
@@ -295,10 +269,7 @@ fn a_trigger_nothing_answers_is_refused() {
     h.tick();
     let error = h.events.post_trigger(id, "nope").unwrap_err().to_string();
     assert!(error.contains("no stinger for trigger 'nope'"), "{error}");
-    assert_eq!(
-        h.events.trigger_status(id, "nope").unwrap(),
-        TriggerStatus::default()
-    );
+    assert_eq!(h.events.trigger_status(id, "nope").unwrap(), TriggerStatus::default());
 
     h.events.stop(id, Fade::NONE).unwrap();
     let error = h.events.post_trigger(id, "hit").unwrap_err().to_string();
@@ -344,10 +315,7 @@ fn a_stinger_of_its_own_music_is_refused_as_a_cycle() {
     rule.event = "music".into();
     music.timeline.stingers = table(rule);
     define(&mut h, "music", music);
-    let id = h
-        .events
-        .create(h.definitions["music"].get().unwrap())
-        .unwrap();
+    let id = h.events.create(h.definitions["music"].get().unwrap()).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.events.post_trigger(id, "hit").unwrap();
@@ -522,24 +490,14 @@ fn an_idle_table_ticks_without_allocating() {
     h.events.post_trigger(id, "late").unwrap();
     advance(&mut h, 48_000, block);
     assert!(h.events.trigger_status(id, "late").unwrap().pending);
-    assert!(
-        h.events
-            .trigger_status(id, "hit")
-            .unwrap()
-            .last_start_sample
-            .is_some()
-    );
+    assert!(h.events.trigger_status(id, "hit").unwrap().last_start_sample.is_some());
     let mut worst = 0;
     while h.beat.clock_sample() < samples {
         h.render(block);
-        let measured =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         worst = worst.max(measured.allocations);
     }
-    assert!(
-        worst <= idle,
-        "a tick made {worst} allocations, idle {idle}"
-    );
+    assert!(worst <= idle, "a tick made {worst} allocations, idle {idle}");
 }
 
 #[test]
@@ -549,13 +507,7 @@ fn a_bank_keeps_a_stinger_resident_for_the_music_that_may_play_it() {
     let bank = banks.create("music").unwrap();
     let clip = Handle::new(AssetId::new());
     clip.set_loading();
-    clip.set_loaded(AudioClip::buffered(
-        vec![0.5; 480].into(),
-        48_000,
-        1,
-        480,
-        0.01,
-    ));
+    clip.set_loaded(AudioClip::buffered(vec![0.5; 480].into(), 48_000, 1, 480, 0.01));
     banks
         .insert(bank, "hit.clip", AudioBankAsset::try_from(&clip).unwrap())
         .unwrap();

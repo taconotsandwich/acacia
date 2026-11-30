@@ -77,10 +77,7 @@ fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
             StatusCode::Ok
         );
         assert_eq!(state, 0);
-        assert_eq!(
-            acacia_audio_graph_replace(voice, new, 3, 0.0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_graph_replace(voice, new, 3, 0.0, 0), StatusCode::Ok);
         assert_eq!(acacia_audio_source_graph_release(old), StatusCode::Ok);
         assert_eq!(acacia_audio_source_graph_release(new), StatusCode::Ok);
         assert_eq!(
@@ -105,9 +102,7 @@ fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
             acacia_audio_graph_replacement_state(voice, Out::null()),
             StatusCode::InvalidArgument
         );
-        let (status, kept) = super::support::kept(99, |out| {
-            acacia_audio_graph_replacement_state(u32::MAX, out)
-        });
+        let (status, kept) = super::support::kept(99, |out| acacia_audio_graph_replacement_state(u32::MAX, out));
         assert_ne!(status, StatusCode::Ok);
         assert_eq!(kept, 99);
     })

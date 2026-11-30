@@ -15,10 +15,7 @@ struct Sensor {
 }
 
 impl DeserializeFields for Sensor {
-    fn acacia_deserialize_fields(
-        &mut self,
-        fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         if let Some(v) = <f32 as FieldValue>::read_authored(fields, "speed")? {
             self.speed = v;
         }
@@ -97,11 +94,7 @@ fn unknown_and_csharp_names_are_left_untouched() {
 
     // Entity A: a native script the router owns.
     let native = world.spawn();
-    stage(
-        &mut world,
-        native,
-        &[("test_game::Counter", b"n = 1\n", true)],
-    );
+    stage(&mut world, native, &[("test_game::Counter", b"n = 1\n", true)]);
 
     // Entity B: a name not in the native registry (a C# script, say). The router
     // must not touch it.
@@ -132,10 +125,7 @@ static GATE_LOG: Mutex<Vec<(Entity, char)>> = Mutex::new(Vec::new());
 struct Gate;
 
 impl DeserializeFields for Gate {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -186,17 +176,9 @@ fn on_enable_is_gated_by_enabled_and_active_but_awake_is_not() {
             .map(|(_, ev)| *ev)
             .collect()
     };
-    assert_eq!(
-        events(live),
-        vec!['A', 'E'],
-        "enabled+active: Awake then OnEnable"
-    );
+    assert_eq!(events(live), vec!['A', 'E'], "enabled+active: Awake then OnEnable");
     assert_eq!(events(disabled), vec!['A'], "authored-disabled: Awake only");
-    assert_eq!(
-        events(inactive),
-        vec!['A'],
-        "inactive-in-hierarchy: Awake only"
-    );
+    assert_eq!(events(inactive), vec!['A'], "inactive-in-hierarchy: Awake only");
 }
 
 // ---- Fixture 4: many scripts across many entities --------------------------
@@ -207,10 +189,7 @@ struct Counter {
 }
 
 impl DeserializeFields for Counter {
-    fn acacia_deserialize_fields(
-        &mut self,
-        fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         if let Some(v) = <i32 as FieldValue>::read_authored(fields, "n")? {
             self.n = v;
         }
@@ -224,10 +203,7 @@ struct Label {
 }
 
 impl DeserializeFields for Label {
-    fn acacia_deserialize_fields(
-        &mut self,
-        fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         if let Some(v) = <String as FieldValue>::read_authored(fields, "text")? {
             self.text = v;
         }
@@ -268,11 +244,7 @@ fn multiple_scripts_across_multiple_entities_all_attach() {
     let e1 = world.spawn();
     stage(&mut world, e1, &[("test_game::Counter", b"n = 11\n", true)]);
     let e2 = world.spawn();
-    stage(
-        &mut world,
-        e2,
-        &[("test_game::Label", b"text = \"two\"\n", true)],
-    );
+    stage(&mut world, e2, &[("test_game::Label", b"text = \"two\"\n", true)]);
 
     let report = attach_pending_native_scripts(&mut world, &registry);
     assert_eq!(report.attached, 4);
@@ -288,10 +260,7 @@ fn multiple_scripts_across_multiple_entities_all_attach() {
 
     // Every native name was consumed on every entity.
     for e in [e0, e1, e2] {
-        assert!(
-            pending_names(&world, e, pending_id).is_empty(),
-            "{e:?} drained"
-        );
+        assert!(pending_names(&world, e, pending_id).is_empty(), "{e:?} drained");
     }
 }
 
@@ -303,10 +272,7 @@ struct Orphan {
 }
 
 impl DeserializeFields for Orphan {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -331,10 +297,7 @@ fn missing_column_is_reported_and_leaves_name_pending() {
     assert_eq!(report.failed(), 1);
     assert_eq!(report.failures[0].entity, entity);
     assert_eq!(report.failures[0].script, "test_game::Orphan");
-    assert_eq!(
-        report.failures[0].error,
-        NativeAttachError::ColumnNotRegistered
-    );
+    assert_eq!(report.failures[0].error, NativeAttachError::ColumnNotRegistered);
 
     // Left pending: a later pass (once the column exists) can still attach it.
     assert_eq!(
@@ -358,11 +321,7 @@ fn deserialize_failure_consumes_name_and_reports_error() {
 
     let entity = world.spawn();
     // `n` is an i32 field; a string value is a hard type mismatch.
-    stage(
-        &mut world,
-        entity,
-        &[("test_game::Counter", b"n = \"nope\"\n", true)],
-    );
+    stage(&mut world, entity, &[("test_game::Counter", b"n = \"nope\"\n", true)]);
 
     let report = attach_pending_native_scripts(&mut world, &registry);
 
@@ -376,10 +335,7 @@ fn deserialize_failure_consumes_name_and_reports_error() {
 
     // Nothing was inserted, and the name is consumed anyway (single-owner: the
     // managed pass must never re-attempt a name a native script claimed).
-    assert!(
-        !world.has_component_by_id(entity, cid),
-        "no instance inserted"
-    );
+    assert!(!world.has_component_by_id(entity, cid), "no instance inserted");
     assert!(
         pending_names(&world, entity, pending_id).is_empty(),
         "the claimed name is consumed even on failure"
@@ -392,10 +348,7 @@ fn deserialize_failure_consumes_name_and_reports_error() {
 struct Bare;
 
 impl DeserializeFields for Bare {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -418,10 +371,7 @@ fn zero_field_zero_callback_script_attaches_cleanly() {
 
     assert_eq!(report.attached, 1);
     assert!(report.failures.is_empty());
-    assert!(
-        world.has_component_by_id(entity, cid),
-        "the holder is attached"
-    );
+    assert!(world.has_component_by_id(entity, cid), "the holder is attached");
     assert!(pending_names(&world, entity, pending_id).is_empty());
 }
 
@@ -451,10 +401,7 @@ static RECLUSE_LOG: Mutex<Vec<char>> = Mutex::new(Vec::new());
 struct Recluse;
 
 impl DeserializeFields for Recluse {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -492,10 +439,7 @@ fn an_awake_that_disables_itself_suppresses_the_attach_on_enable() {
     let entity = world.spawn();
     // Authored *enabled*: only the Awake-time toggle can gate the OnEnable.
     stage(&mut world, entity, &[("test_game::Recluse", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
 
     assert_eq!(
         *RECLUSE_LOG.lock().unwrap(),

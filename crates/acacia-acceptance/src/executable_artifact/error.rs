@@ -172,19 +172,13 @@ impl fmt::Display for ExecutableHostError {
                 "isolated host directory `{}` changed while it was retained",
                 directory.display()
             ),
-            Self::DestinationOutsideDirectory {
-                directory,
-                destination,
-            } => write!(
+            Self::DestinationOutsideDirectory { directory, destination } => write!(
                 formatter,
                 "isolated destination `{}` is not directly under host directory `{}`",
                 destination.display(),
                 directory.display()
             ),
-            Self::DestinationMetadata {
-                destination,
-                source,
-            } => write!(
+            Self::DestinationMetadata { destination, source } => write!(
                 formatter,
                 "cannot inspect isolated destination `{}`: {source}",
                 destination.display()
@@ -194,10 +188,7 @@ impl fmt::Display for ExecutableHostError {
                 "isolated destination `{}` already exists",
                 destination.display()
             ),
-            Self::HostedPathResolve {
-                destination,
-                source,
-            } => write!(
+            Self::HostedPathResolve { destination, source } => write!(
                 formatter,
                 "cannot resolve hosted executable `{}`: {source}",
                 destination.display()
@@ -226,17 +217,10 @@ impl fmt::Display for ExecutableArtifactError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EnvironmentMissing { role, variable } => {
-                write!(
-                    formatter,
-                    "{role:?} requires environment variable `{variable}`"
-                )
+                write!(formatter, "{role:?} requires environment variable `{variable}`")
             }
             Self::NotAbsolute { role, candidate } => {
-                write!(
-                    formatter,
-                    "{role:?} path `{}` is not absolute",
-                    candidate.display()
-                )
+                write!(formatter, "{role:?} path `{}` is not absolute", candidate.display())
             }
             Self::Resolve {
                 role,
@@ -275,18 +259,12 @@ impl fmt::Display for ExecutableArtifactError {
                 "cannot inspect {role:?} path `{}`: {source}",
                 canonical_path.display()
             ),
-            Self::NotRegularFile {
-                role,
-                canonical_path,
-            } => write!(
+            Self::NotRegularFile { role, canonical_path } => write!(
                 formatter,
                 "{role:?} path `{}` is not a regular file",
                 canonical_path.display()
             ),
-            Self::NotExecutable {
-                role,
-                canonical_path,
-            } => write!(
+            Self::NotExecutable { role, canonical_path } => write!(
                 formatter,
                 "{role:?} path `{}` is not executable",
                 canonical_path.display()
@@ -300,14 +278,9 @@ impl fmt::Display for ExecutableArtifactError {
                 "cannot read {role:?} path `{}`: {source}",
                 canonical_path.display()
             ),
-            Self::Empty {
-                role,
-                canonical_path,
-            } => write!(
-                formatter,
-                "{role:?} path `{}` is empty",
-                canonical_path.display()
-            ),
+            Self::Empty { role, canonical_path } => {
+                write!(formatter, "{role:?} path `{}` is empty", canonical_path.display())
+            }
             Self::TooLarge {
                 role,
                 canonical_path,
@@ -319,10 +292,7 @@ impl fmt::Display for ExecutableArtifactError {
                  limit",
                 canonical_path.display()
             ),
-            Self::ChangedDuringRead {
-                role,
-                canonical_path,
-            } => write!(
+            Self::ChangedDuringRead { role, canonical_path } => write!(
                 formatter,
                 "{role:?} path `{}` changed while its bytes were read",
                 canonical_path.display()
@@ -343,10 +313,7 @@ impl fmt::Display for ExecutableArtifactError {
                 observed.identity.permission_identity
             ),
             Self::HostIsolation { role, source } => {
-                write!(
-                    formatter,
-                    "{role:?} executable host isolation failed: {source}"
-                )
+                write!(formatter, "{role:?} executable host isolation failed: {source}")
             }
             Self::Copy {
                 role,

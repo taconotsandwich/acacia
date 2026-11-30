@@ -69,9 +69,7 @@ impl SessionFrame {
             world_frame: self.world_frame.or(older.world_frame),
             asset_preview: self.asset_preview.or(older.asset_preview),
             game_view_frame: self.game_view_frame.or(older.game_view_frame),
-            game_view_camera_status: self
-                .game_view_camera_status
-                .or(older.game_view_camera_status),
+            game_view_camera_status: self.game_view_camera_status.or(older.game_view_camera_status),
             profiler: self.profiler.or(older.profiler),
             rebuild_prompt: self.rebuild_prompt.or(older.rebuild_prompt),
             window_close_prompts: older
@@ -79,11 +77,7 @@ impl SessionFrame {
                 .into_iter()
                 .chain(self.window_close_prompts)
                 .collect(),
-            presentation: older
-                .presentation
-                .into_iter()
-                .chain(self.presentation)
-                .collect(),
+            presentation: older.presentation.into_iter().chain(self.presentation).collect(),
             ..self
         }
     }
@@ -124,8 +118,7 @@ impl FrameFacts {
     /// Whether every panel but the profiler would show the same of both.
     pub(super) fn same_besides_profiler(&self, other: &Self) -> bool {
         self.viewport_view == other.viewport_view
-            && self.viewport_follows_game_camera_effects
-                == other.viewport_follows_game_camera_effects
+            && self.viewport_follows_game_camera_effects == other.viewport_follows_game_camera_effects
             && self.declarations == other.declarations
             && self.is_building == other.is_building
     }
@@ -148,11 +141,7 @@ impl ProfilerView {
             enabled: update.enabled,
             follow_live: update.follow_live,
             frames: update.snapshot.summaries.len(),
-            newest: update
-                .snapshot
-                .summaries
-                .last()
-                .map(|summary| summary.frame_number),
+            newest: update.snapshot.summaries.last().map(|summary| summary.frame_number),
             detail: update
                 .snapshot
                 .selected_detail
@@ -194,11 +183,7 @@ impl SessionState {
         self.tick_at(published, Instant::now())
     }
 
-    pub(super) fn tick_at(
-        &mut self,
-        published: &EditorPanelSnapshot,
-        now: Instant,
-    ) -> Option<Tick> {
+    pub(super) fn tick_at(&mut self, published: &EditorPanelSnapshot, now: Instant) -> Option<Tick> {
         let Self::Live {
             services,
             metrics,
@@ -220,12 +205,13 @@ impl SessionState {
             if services.sync_extension_windows()
                 && let Err(error) = services.dock().borrow().save()
             {
-                services.session().borrow_mut().push_console_entry(
-                    acacia_editor::state::ConsoleEntry::error(
+                services
+                    .session()
+                    .borrow_mut()
+                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(
                         format!("Failed to save dock layout: {error}"),
                         "dock",
-                    ),
-                );
+                    ));
             }
         }
         let windows_updated = services.update_extension_windows(now);
@@ -266,17 +252,13 @@ impl SessionState {
         // A dead play backend has already stopped. Finish its hooks while the
         // old editor code is still loaded, before any background reload.
         changed |= services.play_presentation().restore_tab_after_play();
-        let mut background = services.background().tick(
-            &mut services.session().borrow_mut(),
-            services.render(),
-            thumbnails,
-            now,
-        );
-        services.background().complete_script_builds(
-            &mut background,
-            services.session(),
-            services.play_presentation(),
-        );
+        let mut background =
+            services
+                .background()
+                .tick(&mut services.session().borrow_mut(), services.render(), thumbnails, now);
+        services
+            .background()
+            .complete_script_builds(&mut background, services.session(), services.play_presentation());
         background.builds.complete_player_builds(services);
         services.deliver_editor_events();
         background.builds.complete_extensions(services);
@@ -297,17 +279,11 @@ impl SessionState {
         // build check that moved on has entered play or started a build.
         changed |= !background.refresh_hints.is_empty()
             || !background.builds.refresh_hints.is_empty()
-            || !matches!(
-                play_build,
-                Ok(PlayBuildProgress::Waiting | PlayBuildProgress::Idle)
-            );
+            || !matches!(play_build, Ok(PlayBuildProgress::Waiting | PlayBuildProgress::Idle));
         for (error, source) in [
             (render.surfaces.play_error.as_deref(), "play"),
             (render.surfaces.viewport_error.as_deref(), "viewport"),
-            (
-                render.surfaces.asset_preview_error.as_deref(),
-                "asset preview",
-            ),
+            (render.surfaces.asset_preview_error.as_deref(), "asset preview"),
             (play_build.as_ref().err().map(String::as_str), "play"),
         ] {
             if let Some(error) = error {
@@ -355,9 +331,7 @@ impl SessionState {
             windows_updated,
             frame: SessionFrame {
                 viewport_view: services.render().viewport_view_state(),
-                viewport_follows_game_camera_effects: services
-                    .render()
-                    .follows_game_camera_effects(),
+                viewport_follows_game_camera_effects: services.render().follows_game_camera_effects(),
                 declarations: EditorDeclarationSnapshot::from_services(services),
                 world_frame: surfaces.world_frame,
                 asset_preview,

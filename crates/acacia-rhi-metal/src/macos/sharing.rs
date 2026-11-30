@@ -8,14 +8,12 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    AddressSpace, MachSendRight, RhiError, RhiResult, SharedMemoryHandle, SharedTextureMemory,
-    TextureAspect, TextureDescriptor, TextureHandle, validate_shared_texture_descriptor,
-    validation::validate_texture_descriptor,
+    AddressSpace, MachSendRight, RhiError, RhiResult, SharedMemoryHandle, SharedTextureMemory, TextureAspect,
+    TextureDescriptor, TextureHandle, validate_shared_texture_descriptor, validation::validate_texture_descriptor,
 };
 use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained};
 use objc2_io_surface::{
-    IOSurfaceRef, kIOSurfaceBytesPerElement, kIOSurfaceBytesPerRow, kIOSurfaceHeight,
-    kIOSurfaceWidth,
+    IOSurfaceRef, kIOSurfaceBytesPerElement, kIOSurfaceBytesPerRow, kIOSurfaceHeight, kIOSurfaceWidth,
 };
 use objc2_metal::{MTLDevice, MTLStorageMode, MTLTextureDescriptor};
 
@@ -146,13 +144,9 @@ impl MetalDevice {
             .format
             .block_copy_size(TextureAspect::All)
             .ok_or_else(|| invalid("the format has no single texel size"))?;
-        let alignment = self
-            .native
-            .minimumLinearTextureAlignmentForPixelFormat(format)
-            .max(1) as u64;
-        let bytes_per_row = (u64::from(descriptor.size.width) * u64::from(bytes_per_element))
-            .div_ceil(alignment)
-            * alignment;
+        let alignment = self.native.minimumLinearTextureAlignmentForPixelFormat(format).max(1) as u64;
+        let bytes_per_row =
+            (u64::from(descriptor.size.width) * u64::from(bytes_per_element)).div_ceil(alignment) * alignment;
         let surface = create_surface(
             descriptor.size.width,
             descriptor.size.height,
@@ -195,10 +189,7 @@ impl MetalDevice {
         let surface = IOSurfaceRef::lookup_from_mach_port(port.as_raw())
             .ok_or_else(|| invalid("the Mach port names no IOSurface"))?;
         drop(port);
-        let size = (
-            descriptor.size.width as usize,
-            descriptor.size.height as usize,
-        );
+        let size = (descriptor.size.width as usize, descriptor.size.height as usize);
         if (surface.width(), surface.height()) != size {
             return Err(invalid("the IOSurface differs in size from the descriptor"));
         }
@@ -206,11 +197,7 @@ impl MetalDevice {
         Ok(self.insert_shared_texture(descriptor, value))
     }
 
-    fn texture_on_surface(
-        &self,
-        descriptor: &TextureDescriptor,
-        surface: &IOSurfaceRef,
-    ) -> RhiResult<MetalTexture> {
+    fn texture_on_surface(&self, descriptor: &TextureDescriptor, surface: &IOSurfaceRef) -> RhiResult<MetalTexture> {
         let native = MTLTextureDescriptor::new();
         native.setPixelFormat(metal_pixel_format(descriptor.format));
         native.setTextureType(texture_type(descriptor));
@@ -235,11 +222,7 @@ impl MetalDevice {
         Ok(MetalTexture::new(value, descriptor.label.as_deref()))
     }
 
-    fn insert_shared_texture(
-        &self,
-        descriptor: &TextureDescriptor,
-        value: MetalTexture,
-    ) -> TextureHandle {
+    fn insert_shared_texture(&self, descriptor: &TextureDescriptor, value: MetalTexture) -> TextureHandle {
         self.textures.lock().insert(NativeTexture {
             value,
             descriptor: Arc::new(descriptor.clone()),

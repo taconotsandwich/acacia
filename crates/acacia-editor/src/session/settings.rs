@@ -13,9 +13,7 @@ impl EditorSession {
     /// keeps the page.
     pub fn shown_settings_page(&self) -> Option<&str> {
         let state = &self.workspace.state;
-        let page = state
-            .settings_page()
-            .filter(|_| state.project_settings_target())?;
+        let page = state.settings_page().filter(|_| state.project_settings_target())?;
         let search = self.presentation.inspector.settings_search.trim();
         (search.is_empty() || page.matches(search)).then_some(page.path.as_str())
     }
@@ -43,13 +41,8 @@ impl EditorSession {
     /// and the edit is journaled so undo restores the prior bytes (or deletes a
     /// file the edit created).
     pub fn set_project_setting(&mut self, field_key: &str, value: &str) -> EditorCommandResult {
-        let edit =
-            project::set_project_setting_journaled(&mut self.workspace.state, field_key, value);
-        self.record_setting_edit(
-            edit,
-            field_key,
-            format!("Setting {field_key} already has that value."),
-        )
+        let edit = project::set_project_setting_journaled(&mut self.workspace.state, field_key, value);
+        self.record_setting_edit(edit, field_key, format!("Setting {field_key} already has that value."))
     }
 
     /// Insert, remove or move an element of the settings list at the
@@ -60,13 +53,8 @@ impl EditorSession {
         field_key: &str,
         op: crate::state::ComponentArrayOp,
     ) -> EditorCommandResult {
-        let edit =
-            project::edit_project_setting_list_journaled(&mut self.workspace.state, field_key, op);
-        self.record_setting_edit(
-            edit,
-            field_key,
-            format!("Setting {field_key} did not change."),
-        )
+        let edit = project::edit_project_setting_list_journaled(&mut self.workspace.state, field_key, op);
+        self.record_setting_edit(edit, field_key, format!("Setting {field_key} did not change."))
     }
 
     /// The revision of the settings file of category `category_key`, to pass to
@@ -88,18 +76,9 @@ impl EditorSession {
         label: &str,
         edits: &[project::DataFieldEdit<'_>],
     ) -> EditorCommandResult {
-        let edit = project::edit_project_settings_journaled(
-            &mut self.workspace.state,
-            category_key,
-            expected,
-            label,
-            edits,
-        );
-        self.record_setting_edit(
-            edit,
-            category_key,
-            format!("Settings {category_key} did not change."),
-        )
+        let edit =
+            project::edit_project_settings_journaled(&mut self.workspace.state, category_key, expected, label, edits);
+        self.record_setting_edit(edit, category_key, format!("Settings {category_key} did not change."))
     }
 
     /// Journal a settings edit of `key`, a qualified field key or a category
@@ -129,9 +108,7 @@ impl EditorSession {
             .state
             .settings_categories()
             .iter()
-            .any(|category| {
-                category.key == category_key && category.scope == acacia_app::SettingsScope::User
-            });
+            .any(|category| category.key == category_key && category.scope == acacia_app::SettingsScope::User);
         if self.play_session_state().is_active() && !user_preference {
             self.push_console_entry(crate::state::ConsoleEntry::info(
                 "Settings change applies on next play.",

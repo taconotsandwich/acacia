@@ -17,9 +17,7 @@ fn import_navigation(descriptor: &str, metadata: Option<(&str, &str)>) -> acacia
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = TilesetImporter
-        .execute(&ctx, &mut ())
-        .expect("import navigation");
+    let result = TilesetImporter.execute(&ctx, &mut ()).expect("import navigation");
     let output = result
         .outputs
         .iter()
@@ -64,11 +62,7 @@ fn tiled_json_navigation_objects_keep_collision_and_apply_offsets_and_rotation()
         Some(TileNavigation {
             area: 0,
             shape: TileNavigationShape::Polygons(vec![
-                vec![
-                    Vec2::new(8.0, 1.0),
-                    Vec2::new(8.0, 5.0),
-                    Vec2::new(4.0, 1.0)
-                ],
+                vec![Vec2::new(8.0, 1.0), Vec2::new(8.0, 5.0), Vec2::new(4.0, 1.0)],
                 vec![
                     Vec2::new(1.0, 2.0),
                     Vec2::new(4.0, 2.0),

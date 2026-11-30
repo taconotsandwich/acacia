@@ -15,15 +15,14 @@ use std::sync::{Mutex, MutexGuard};
 use crate::dispatch::ScriptDispatcher;
 use crate::script_mutation::advance_or_join_script_storage_mutation_publication;
 use crate::script_packet::{
-    DispatchAttachmentEntry, DispatchContactPoint2D, DispatchContactPoint3D,
-    DispatchLifecycleEntry, DispatchTriggerEntry, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES,
-    MAX_TEXT_BYTES, PACKET_HEADER_BYTES, RetirementIdentity, RevisionExhausted,
-    ScriptDispatchControl, WireRecord,
+    DispatchAttachmentEntry, DispatchContactPoint2D, DispatchContactPoint3D, DispatchLifecycleEntry,
+    DispatchTriggerEntry, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES, MAX_TEXT_BYTES, PACKET_HEADER_BYTES, RetirementIdentity,
+    RevisionExhausted, ScriptDispatchControl, WireRecord,
 };
 
 pub use control::{
-    abort_deferred_controls, dispatch_controls, dispatch_controls_then,
-    dispatch_controls_unflushed, dispatch_or_defer_controls, flush_deferred_controls,
+    abort_deferred_controls, dispatch_controls, dispatch_controls_then, dispatch_controls_unflushed,
+    dispatch_or_defer_controls, flush_deferred_controls,
 };
 pub use phase::{dispatch_phase, dispatch_phase_unflushed};
 
@@ -211,9 +210,7 @@ pub fn is_managed_dispatch_poisoned(world: &World) -> bool {
 
 pub fn reset_managed_dispatch_after_play_exit(world: &mut World) {
     assert!(
-        world
-            .get_resource::<ActiveManagedDispatchSerial>()
-            .is_none(),
+        world.get_resource::<ActiveManagedDispatchSerial>().is_none(),
         "cannot reset managed dispatch during an active crossing"
     );
     control::clear_deferred_control_calls(world);
@@ -225,10 +222,7 @@ pub fn bail_if_managed_dispatch_failed(world: &mut World) {
     if let Some(fatal) = crate::script_fatal::take() {
         poison_managed_dispatch(
             world,
-            format!(
-                "managed callback reported an engine-access fatal: {}",
-                fatal.message
-            ),
+            format!("managed callback reported an engine-access fatal: {}", fatal.message),
         );
         crate::script_fatal::report(fatal);
     }
@@ -283,11 +277,7 @@ pub struct ActiveManagedDispatchSerial(u64);
 
 impl ActiveManagedDispatchSerial {
     pub const fn new(serial: u64) -> Option<Self> {
-        if serial == 0 {
-            None
-        } else {
-            Some(Self(serial))
-        }
+        if serial == 0 { None } else { Some(Self(serial)) }
     }
 
     pub const fn get(self) -> u64 {
@@ -322,9 +312,7 @@ impl ActiveDispatchScope {
     fn enter(world: &mut World, serial: u64) -> Self {
         assert_ne!(serial, 0, "managed dispatch serial zero is reserved");
         assert!(
-            world
-                .get_resource::<ActiveManagedDispatchSerial>()
-                .is_none(),
+            world.get_resource::<ActiveManagedDispatchSerial>().is_none(),
             "managed dispatch cannot nest"
         );
         let cleanup = world

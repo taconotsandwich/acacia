@@ -27,20 +27,13 @@ pub(super) fn finish_report(
 }
 
 pub(super) fn prepare_report_path(path: &Path) -> Result<(), io::Error> {
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
+    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)?;
     }
     Ok(())
 }
 
-pub(super) fn report_failure(
-    output: &mut impl Write,
-    format: OutputFormat,
-    failure: TestFailure,
-) -> CliError {
+pub(super) fn report_failure(output: &mut impl Write, format: OutputFormat, failure: TestFailure) -> CliError {
     match output::failure(output, format, &failure) {
         Ok(()) => CliError::Other(failure.to_string()),
         Err(error) => error.into(),
@@ -58,11 +51,7 @@ pub(super) fn require_success(report: &TestRunReport) -> Result<(), CliError> {
     } else {
         Err(CliError::Other(format!(
             "project tests failed: {} of {} passed (run {})",
-            report
-                .results
-                .iter()
-                .filter(|result| result.passed())
-                .count(),
+            report.results.iter().filter(|result| result.passed()).count(),
             report.results.len(),
             report.run_id
         )))

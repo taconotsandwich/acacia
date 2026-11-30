@@ -74,8 +74,7 @@ pub fn exercise(
     app.add_plugin(acacia_material::UnlitPlugin);
     app.add_plugin(acacia_material::LitPlugin);
     app.add_plugin(acacia_material::PbrPlugin);
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
         .with_debug_readback()
         .create(&gpu, app.world.resource_mut::<TextureStore>());
@@ -95,8 +94,7 @@ pub fn exercise(
             ..Default::default()
         },
     );
-    app.world
-        .add_component(camera, GlobalTransform3D::default());
+    app.world.add_component(camera, GlobalTransform3D::default());
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,
@@ -139,16 +137,12 @@ pub fn exercise(
     let warm_elapsed = app.world.resource::<ScenePipelineWarmup>().elapsed;
     assert!(warmed.render_builds > before.render_builds);
     assert_eq!(
-        app.world
-            .resource::<ScenePipelineWarmup>()
-            .pipelines_created,
+        app.world.resource::<ScenePipelineWarmup>().pipelines_created,
         warmed.render_builds + warmed.compute_builds - before.render_builds - before.compute_builds
     );
     acacia_material::warm_scene(&mut app.world).expect("repeated scene warm-up succeeds");
     assert_eq!(
-        app.world
-            .resource::<ScenePipelineWarmup>()
-            .pipelines_created,
+        app.world.resource::<ScenePipelineWarmup>().pipelines_created,
         0,
         "repeated scene warm-up reuses its compiled pipelines"
     );
@@ -184,18 +178,14 @@ pub fn exercise(
         let center = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
         let pixel = &pixels[center..center + 4];
         assert!(
-            pixel[0] > 128
-                && pixel[0] > pixel[1].saturating_add(32)
-                && pixel[0] > pixel[2].saturating_add(32),
+            pixel[0] > 128 && pixel[0] > pixel[1].saturating_add(32) && pixel[0] > pixel[2].saturating_add(32),
             "frame {frame}: the PBR emissive cube must render red, got {pixel:?}"
         );
     }
 
     let mut changed = false;
-    app.schedule.add_exclusive_system_to_set(
-        acacia_ecs::Phase::PreRender,
-        "InjectPipelineMiss",
-        move |world| {
+    app.schedule
+        .add_exclusive_system_to_set(acacia_ecs::Phase::PreRender, "InjectPipelineMiss", move |world| {
             if !changed {
                 world
                     .resource_mut::<MaterialStore>()
@@ -204,18 +194,14 @@ pub fn exercise(
                     .double_sided = true;
                 changed = true;
             }
-        },
-    );
+        });
     app.schedule.configure_set_order(
         acacia_ecs::Phase::PreRender,
         "WarmMaterialPipelines",
         "InjectPipelineMiss",
     );
-    app.schedule.configure_set_order(
-        acacia_ecs::Phase::PreRender,
-        "InjectPipelineMiss",
-        "CollectDrawLists",
-    );
+    app.schedule
+        .configure_set_order(acacia_ecs::Phase::PreRender, "InjectPipelineMiss", "CollectDrawLists");
     observed(SceneEvent::Begin(ScenePhase::MissFrame));
     app.run_frame(FrameExecution::UpdateAndRender);
     target
@@ -227,33 +213,18 @@ pub fn exercise(
         "the late variant is queued without waiting"
     );
     observed(SceneEvent::End(ScenePhase::MissFrame));
-    complete_gpu_frame(
-        &mut app,
-        &gpu,
-        timestamps,
-        ScenePhase::MissFrame,
-        &mut observed,
-    );
+    complete_gpu_frame(&mut app, &gpu, timestamps, ScenePhase::MissFrame, &mut observed);
     acacia_material::warm_scene(&mut app.world).expect("wait for the missed scene variants");
     let ready = gpu.pipeline_cache().statistics();
     assert_eq!(ready.render_builds, warmed.render_builds + 2);
     assert_eq!(ready.queued, 0);
     for _ in 0..4 {
         app.run_frame(FrameExecution::UpdateAndRender);
-        complete_gpu_frame(
-            &mut app,
-            &gpu,
-            timestamps,
-            ScenePhase::RecoveryFrame,
-            &mut observed,
-        );
+        complete_gpu_frame(&mut app, &gpu, timestamps, ScenePhase::RecoveryFrame, &mut observed);
     }
     let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
         &gpu,
-        app.world
-            .resource::<TextureStore>()
-            .texture(target.texture)
-            .unwrap(),
+        app.world.resource::<TextureStore>().texture(target.texture).unwrap(),
         SIZE,
         SIZE,
     ));
@@ -264,9 +235,7 @@ pub fn exercise(
     );
     #[cfg(feature = "gpu-timings")]
     let dropped_gpu_frames = if timestamps {
-        app.world
-            .resource::<acacia_render::GpuProfiler>()
-            .dropped_frames()
+        app.world.resource::<acacia_render::GpuProfiler>().dropped_frames()
     } else {
         0
     };
@@ -275,9 +244,7 @@ pub fn exercise(
     app.shutdown().expect("shut down the warmed scene");
     SceneCounts {
         warm_elapsed,
-        warm_pipelines: warmed.render_builds + warmed.compute_builds
-            - before.render_builds
-            - before.compute_builds,
+        warm_pipelines: warmed.render_builds + warmed.compute_builds - before.render_builds - before.compute_builds,
         misses: missed.draw_misses - warmed.draw_misses,
         miss_stall_nanoseconds: missed.draw_stall_nanoseconds - warmed.draw_stall_nanoseconds,
         compile_nanoseconds: missed.compile_nanoseconds,
@@ -320,10 +287,7 @@ fn complete_gpu_frame(
             .flat_map(|frame| frame.passes)
             .map(|pass| pass.duration_us * 1e3)
             .sum();
-        assert!(
-            nanoseconds > 0.0,
-            "the timestamped passes must execute work"
-        );
+        assert!(nanoseconds > 0.0, "the timestamped passes must execute work");
         observed(SceneEvent::GpuFrame { phase, nanoseconds });
     }
     #[cfg(not(feature = "gpu-timings"))]

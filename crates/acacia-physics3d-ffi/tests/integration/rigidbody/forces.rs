@@ -1,8 +1,6 @@
 use super::*;
 
-use acacia_scripting_core::script_commands::{
-    clear_commands, enter_deferred, exit_deferred, flush_core_commands,
-};
+use acacia_scripting_core::script_commands::{clear_commands, enter_deferred, exit_deferred, flush_core_commands};
 
 #[test]
 fn add_force_null_pointer_returns_invalid_argument() {
@@ -54,11 +52,7 @@ fn add_force_at_point_null_force_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let point = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
+        let point = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         let status = acacia_rigidbody3d_add_force_at_point(entity, None, Some(&point));
         assert_eq!(status, StatusCode::InvalidArgument);
     })
@@ -70,11 +64,7 @@ fn add_force_at_point_null_point_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let force = FfiVec3 {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        };
+        let force = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
         let status = acacia_rigidbody3d_add_force_at_point(entity, Some(&force), None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
@@ -86,11 +76,7 @@ fn add_impulse_at_point_null_impulse_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let point = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
+        let point = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         let status = acacia_rigidbody3d_add_impulse_at_point(entity, None, Some(&point));
         assert_eq!(status, StatusCode::InvalidArgument);
     })
@@ -102,11 +88,7 @@ fn add_impulse_at_point_null_point_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let impulse = FfiVec3 {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        };
+        let impulse = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
         let status = acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
@@ -121,11 +103,7 @@ fn add_force_at_point_non_finite_force_returns_invalid_argument() {
         y: 0.0,
         z: 0.0,
     };
-    let point = FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
+    let point = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
     assert_eq!(
         acacia_rigidbody3d_add_force_at_point(entity, Some(&nan_force), Some(&point)),
         StatusCode::InvalidArgument
@@ -135,11 +113,7 @@ fn add_force_at_point_non_finite_force_returns_invalid_argument() {
 #[test]
 fn add_force_at_point_non_finite_point_returns_invalid_argument() {
     let entity = FfiEntity(1);
-    let force = FfiVec3 {
-        x: 1.0,
-        y: 0.0,
-        z: 0.0,
-    };
+    let force = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
     let nan_point = FfiVec3 {
         x: f32::INFINITY,
         y: 0.0,
@@ -159,11 +133,7 @@ fn add_impulse_at_point_non_finite_impulse_returns_invalid_argument() {
         y: f32::NAN,
         z: 0.0,
     };
-    let point = FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
+    let point = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
     assert_eq!(
         acacia_rigidbody3d_add_impulse_at_point(entity, Some(&nan_impulse), Some(&point)),
         StatusCode::InvalidArgument
@@ -173,11 +143,7 @@ fn add_impulse_at_point_non_finite_impulse_returns_invalid_argument() {
 #[test]
 fn add_impulse_at_point_non_finite_point_returns_invalid_argument() {
     let entity = FfiEntity(1);
-    let impulse = FfiVec3 {
-        x: 1.0,
-        y: 0.0,
-        z: 0.0,
-    };
+    let impulse = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
     let nan_point = FfiVec3 {
         x: 0.0,
         y: f32::NAN,
@@ -197,16 +163,8 @@ fn add_force_at_point_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let force = FfiVec3 {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let point = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
+        let force = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
+        let point = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(
             acacia_rigidbody3d_add_force_at_point(entity, Some(&force), Some(&point)),
             StatusCode::EntityDead
@@ -223,16 +181,8 @@ fn add_impulse_at_point_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let impulse = FfiVec3 {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let point = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
+        let impulse = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
+        let point = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(
             acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), Some(&point)),
             StatusCode::EntityDead
@@ -247,23 +197,13 @@ fn add_force_at_point_immediate_writes_to_buffer() {
     world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
-        let force = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
-        let point = FfiVec3 {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        };
+        let force = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
+        let point = FfiVec3 { x: 4.0, y: 5.0, z: 6.0 };
         let status = acacia_rigidbody3d_add_force_at_point(entity, Some(&force), Some(&point));
         assert_eq!(status, StatusCode::Ok);
 
         scope.with_mut(|world| {
-            let buf = world
-                .get_resource::<acacia_physics3d::ForceBuffer3D>()
-                .unwrap();
+            let buf = world.get_resource::<acacia_physics3d::ForceBuffer3D>().unwrap();
             assert_eq!(buf.len(), 1);
         });
     })
@@ -276,23 +216,13 @@ fn add_impulse_at_point_immediate_writes_to_buffer() {
     world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
-        let impulse = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
-        let point = FfiVec3 {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        };
+        let impulse = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
+        let point = FfiVec3 { x: 4.0, y: 5.0, z: 6.0 };
         let status = acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), Some(&point));
         assert_eq!(status, StatusCode::Ok);
 
         scope.with_mut(|world| {
-            let buf = world
-                .get_resource::<acacia_physics3d::ForceBuffer3D>()
-                .unwrap();
+            let buf = world.get_resource::<acacia_physics3d::ForceBuffer3D>().unwrap();
             assert_eq!(buf.len(), 1);
         });
     })
@@ -308,16 +238,8 @@ fn deferred_add_force_at_point_enqueues_command() {
         clear_commands();
 
         let entity = acacia_entity_create();
-        let force = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
-        let point = FfiVec3 {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        };
+        let force = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
+        let point = FfiVec3 { x: 4.0, y: 5.0, z: 6.0 };
 
         enter_deferred();
         let status = acacia_rigidbody3d_add_force_at_point(entity, Some(&force), Some(&point));
@@ -327,10 +249,7 @@ fn deferred_add_force_at_point_enqueues_command() {
         // Nothing in the buffer yet.
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .get_resource::<acacia_physics3d::ForceBuffer3D>()
-                    .unwrap()
-                    .len(),
+                world.get_resource::<acacia_physics3d::ForceBuffer3D>().unwrap().len(),
                 0
             );
         });
@@ -338,10 +257,7 @@ fn deferred_add_force_at_point_enqueues_command() {
         scope.with_mut(flush_core_commands);
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .get_resource::<acacia_physics3d::ForceBuffer3D>()
-                    .unwrap()
-                    .len(),
+                world.get_resource::<acacia_physics3d::ForceBuffer3D>().unwrap().len(),
                 1
             );
         });
@@ -358,16 +274,8 @@ fn deferred_add_impulse_at_point_enqueues_command() {
         clear_commands();
 
         let entity = acacia_entity_create();
-        let impulse = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
-        let point = FfiVec3 {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        };
+        let impulse = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
+        let point = FfiVec3 { x: 4.0, y: 5.0, z: 6.0 };
 
         enter_deferred();
         let status = acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), Some(&point));
@@ -377,10 +285,7 @@ fn deferred_add_impulse_at_point_enqueues_command() {
         // Nothing in the buffer yet.
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .get_resource::<acacia_physics3d::ForceBuffer3D>()
-                    .unwrap()
-                    .len(),
+                world.get_resource::<acacia_physics3d::ForceBuffer3D>().unwrap().len(),
                 0
             );
         });
@@ -388,10 +293,7 @@ fn deferred_add_impulse_at_point_enqueues_command() {
         scope.with_mut(flush_core_commands);
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .get_resource::<acacia_physics3d::ForceBuffer3D>()
-                    .unwrap()
-                    .len(),
+                world.get_resource::<acacia_physics3d::ForceBuffer3D>().unwrap().len(),
                 1
             );
         });
@@ -451,11 +353,7 @@ fn add_force_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let force = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
+        let force = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
         let status = acacia_rigidbody3d_add_force(entity, Some(&force));
         assert_eq!(status, StatusCode::EntityDead);
     })
@@ -482,11 +380,7 @@ fn set_velocity_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let vel = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
+        let vel = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
         let status = acacia_rigidbody3d_set_velocity(entity, Some(&vel));
         assert_eq!(status, StatusCode::EntityDead);
     })
@@ -495,19 +389,13 @@ fn set_velocity_dead_entity_returns_entity_dead() {
 
 #[test]
 fn add_force_no_world_returns_internal_error() {
-    let force = FfiVec3 {
-        x: 1.0,
-        y: 0.0,
-        z: 0.0,
-    };
+    let force = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
     let status = acacia_rigidbody3d_add_force(FfiEntity(1), Some(&force));
     assert_eq!(status, StatusCode::InternalError);
 }
 
 #[test]
 fn get_velocity_no_world_returns_internal_error() {
-    let status = written(ZERO, |out| {
-        acacia_rigidbody3d_get_velocity(FfiEntity(1), out)
-    });
+    let status = written(ZERO, |out| acacia_rigidbody3d_get_velocity(FfiEntity(1), out));
     assert_eq!(status, Err(StatusCode::InternalError));
 }

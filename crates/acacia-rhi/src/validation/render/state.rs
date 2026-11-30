@@ -53,14 +53,8 @@ impl RenderState {
         dynamic_offsets: &[u32],
         resolver: &dyn ValidationResolver,
     ) -> RhiResult<()> {
-        self.bind_groups.set(
-            operation,
-            command,
-            index,
-            bind_group,
-            dynamic_offsets,
-            resolver,
-        )
+        self.bind_groups
+            .set(operation, command, index, bind_group, dynamic_offsets, resolver)
     }
 
     pub(super) fn set_vertex_buffer(&mut self, slot: u32) {
@@ -98,12 +92,7 @@ impl RenderState {
         )
     }
 
-    pub(super) fn validate_draw(
-        &self,
-        operation: usize,
-        command: Option<usize>,
-        indexed: bool,
-    ) -> RhiResult<()> {
+    pub(super) fn validate_draw(&self, operation: usize, command: Option<usize>, indexed: bool) -> RhiResult<()> {
         self.validate_draw_prerequisites(operation, command, indexed)?;
         let pipeline = self
             .pipeline
@@ -121,9 +110,7 @@ impl RenderState {
             &pipeline.binding_requirements,
         )?;
         for (slot, layout) in pipeline.descriptor.vertex.buffers.iter().enumerate() {
-            if !layout.attributes.is_empty()
-                && !self.vertex_buffers.get(slot).copied().unwrap_or(false)
-            {
+            if !layout.attributes.is_empty() && !self.vertex_buffers.get(slot).copied().unwrap_or(false) {
                 return Err(invalid(
                     operation,
                     command,
@@ -154,18 +141,10 @@ impl RenderState {
         indexed: bool,
     ) -> RhiResult<()> {
         if self.pipeline.is_none() {
-            return Err(invalid(
-                operation,
-                command,
-                "draw or dispatch has no pipeline",
-            ));
+            return Err(invalid(operation, command, "draw or dispatch has no pipeline"));
         }
         if indexed && self.index_binding.is_none() {
-            return Err(invalid(
-                operation,
-                command,
-                "indexed draw has no index buffer",
-            ));
+            return Err(invalid(operation, command, "indexed draw has no index buffer"));
         }
         Ok(())
     }

@@ -2,8 +2,7 @@ use super::*;
 
 #[test]
 fn pcm_checkpoint_saturates_restored_capture_counters() {
-    let (mut writer, mut reader) =
-        pcm_ring(4, 4, 1, 48000, Arc::new(DspClock::new(48000)), None).unwrap();
+    let (mut writer, mut reader) = pcm_ring(4, 4, 1, 48000, Arc::new(DspClock::new(48000)), None).unwrap();
     let mut saved = writer.pcm_checkpoint().unwrap();
     saved.device_frames = u64::MAX;
     saved.captured = u64::MAX;

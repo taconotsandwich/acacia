@@ -356,12 +356,9 @@ fn local_group_per_body_local_and_aggregate_limits_are_exact() {
     preflight_core_module(&locals_module, exact).unwrap();
     let too_many_locals = local_body(&[(3, 0x7f)], &[0x0b]);
     assert!(
-        preflight_core_module(
-            &core_module([(10, code_section(&[too_many_locals]))]),
-            exact,
-        )
-        .unwrap_err()
-        .contains("function locals 3")
+        preflight_core_module(&core_module([(10, code_section(&[too_many_locals]))]), exact,)
+            .unwrap_err()
+            .contains("function locals 3")
     );
 
     let aggregate = core_module([(10, code_section(&[locals.clone(), locals]))]);

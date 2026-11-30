@@ -4,13 +4,9 @@ use super::*;
 fn invalid_managed_discovery_is_rejected_before_case_execution() {
     let valid = serde_json::json!({"id":"Cases.Move", "name":"Move", "language":"csharp",
         "source":{"file":"Cases.cs", "line":12}, "options":{"max_frames":60}});
-    let parsed =
-        parse_discovery(&serde_json::json!({"tests":[valid.clone()]}).to_string()).unwrap();
+    let parsed = parse_discovery(&serde_json::json!({"tests":[valid.clone()]}).to_string()).unwrap();
     assert_eq!(parsed[0].options.max_frames, 60);
-    assert!(
-        parse_discovery(&serde_json::json!({"tests":[valid.clone(), valid.clone()]}).to_string())
-            .is_err()
-    );
+    assert!(parse_discovery(&serde_json::json!({"tests":[valid.clone(), valid.clone()]}).to_string()).is_err());
     let mut invalid = valid.clone();
     invalid["options"]["max_frames"] = 0.into();
     assert!(parse_discovery(&serde_json::json!({"tests":[invalid]}).to_string()).is_err());
@@ -75,10 +71,7 @@ fn managed_session_preserves_commands_clocks_and_cleanup_errors() {
     let mut backend = Backend {
         requests: Vec::new(),
         replies: [
-            Ok(
-                r#"{"status":"running","commands":[{"op":"observe","name":"score","value":42}]}"#
-                    .into(),
-            ),
+            Ok(r#"{"status":"running","commands":[{"op":"observe","name":"score","value":42}]}"#.into()),
             Ok(r#"{"status":"passed"}"#.into()),
             Err("managed cleanup dispatcher failed".into()),
         ]
@@ -93,9 +86,7 @@ fn managed_session_preserves_commands_clocks_and_cleanup_errors() {
     )
     .unwrap();
     assert_eq!(progress.status, TestStatus::Running);
-    assert!(
-        matches!(&progress.commands[0], TestCommand::Observe { name, value } if name == "score" && value == 42)
-    );
+    assert!(matches!(&progress.commands[0], TestCommand::Observe { name, value } if name == "score" && value == 42));
     let completed = poll(&mut backend, 4, 2).unwrap();
     assert_eq!((completed.frames, completed.fixed_ticks), (4, 2));
     assert_eq!(completed.status, TestStatus::Passed);

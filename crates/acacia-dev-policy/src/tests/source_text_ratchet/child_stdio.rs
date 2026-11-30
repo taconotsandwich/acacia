@@ -13,9 +13,8 @@ use self::{
     source_location::{FunctionLocation, function_locations, terminal_line},
 };
 use super::{
-    FunctionFacts, FunctionId, ParsedSource, for_each_source_scope, function_index,
-    functions_with_declared_modules, owned_modules, repository_modules, repository_sources,
-    resolve_call, source_scope, test_inventory::DeclaredModules,
+    FunctionFacts, FunctionId, ParsedSource, for_each_source_scope, function_index, functions_with_declared_modules,
+    owned_modules, repository_modules, repository_sources, resolve_call, source_scope, test_inventory::DeclaredModules,
 };
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -48,11 +47,7 @@ fn repository_current_exe_children_choose_all_stdio() {
         violations.is_empty(),
         "test-reachable current-executable children driven by spawn/status must explicitly choose \
          stdin, stdout, and stderr:\n{}",
-        violations
-            .iter()
-            .map(violation_label)
-            .collect::<Vec<_>>()
-            .join("\n")
+        violations.iter().map(violation_label).collect::<Vec<_>>().join("\n")
     );
 }
 
@@ -206,8 +201,7 @@ fn launch_fixture() {{
 }}
 "#
     );
-    violations_from_sources(&[("crates/example/src/lib.rs", source.as_str())])
-        .expect("scan synthetic source")
+    violations_from_sources(&[("crates/example/src/lib.rs", source.as_str())]).expect("scan synthetic source")
 }
 
 fn repository_violations(root: &Path) -> Result<Vec<ChildStdioViolation>, String> {
@@ -243,16 +237,12 @@ fn child_stdio_violations(
 ) -> Vec<ChildStdioViolation> {
     let functions = functions_with_module_overrides(sources, overrides);
     let imports = module_imports(sources, overrides);
-    let local_functions =
-        local_functions_with_module_overrides(sources, source_texts, overrides, &imports);
+    let local_functions = local_functions_with_module_overrides(sources, source_texts, overrides, &imports);
     let index = function_index(&functions);
     let local_index = local_functions.into_iter().fold(
         BTreeMap::<FunctionId, Vec<ChildStdioViolation>>::new(),
         |mut index, function| {
-            index
-                .entry(function.id)
-                .or_default()
-                .extend(function.violations);
+            index.entry(function.id).or_default().extend(function.violations);
             index
         },
     );
@@ -272,14 +262,10 @@ fn child_stdio_violations(
     violations.into_iter().collect()
 }
 
-fn functions_with_module_overrides(
-    sources: &[ParsedSource],
-    overrides: &DeclaredModules,
-) -> Vec<FunctionFacts> {
+fn functions_with_module_overrides(sources: &[ParsedSource], overrides: &DeclaredModules) -> Vec<FunctionFacts> {
     let mut functions = Vec::new();
     for source in sources {
-        let source_functions =
-            functions_with_declared_modules(std::slice::from_ref(source), &DeclaredModules::new());
+        let source_functions = functions_with_declared_modules(std::slice::from_ref(source), &DeclaredModules::new());
         let (_, default_module) = source_scope(&source.path);
         for module in source_modules(&source.path, &default_module, overrides) {
             for function in &source_functions {
@@ -319,18 +305,14 @@ fn local_functions_with_module_overrides(
     functions
 }
 
-fn module_imports(
-    sources: &[ParsedSource],
-    overrides: &DeclaredModules,
-) -> BTreeMap<ModuleId, ImportFacts> {
+fn module_imports(sources: &[ParsedSource], overrides: &DeclaredModules) -> BTreeMap<ModuleId, ImportFacts> {
     let mut imports = BTreeMap::new();
     loop {
         let mut changed = false;
         for source in sources {
             let (scope, default_module) = source_scope(&source.path);
             for module in source_modules(&source.path, &default_module, overrides) {
-                changed |=
-                    collect_module_imports(&scope, &module, &source.syntax.items, &mut imports);
+                changed |= collect_module_imports(&scope, &module, &source.syntax.items, &mut imports);
             }
         }
         if !changed {
@@ -381,11 +363,7 @@ fn collect_module_imports(
     changed
 }
 
-fn source_modules(
-    path: &Path,
-    default_module: &[String],
-    overrides: &DeclaredModules,
-) -> Vec<Vec<String>> {
+fn source_modules(path: &Path, default_module: &[String], overrides: &DeclaredModules) -> Vec<Vec<String>> {
     overrides
         .get(path)
         .cloned()
@@ -417,14 +395,7 @@ fn collect_reachable_violations(
     };
     for reference in &function.references {
         if let Some(called) = resolve_call(id, reference, index) {
-            collect_reachable_violations(
-                &called,
-                index,
-                functions,
-                local_index,
-                visiting,
-                violations,
-            );
+            collect_reachable_violations(&called, index, functions, local_index, visiting, violations);
         }
     }
 }

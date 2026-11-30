@@ -60,17 +60,13 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     initialize_editor_registry();
     acacia_editor::project::EnvOverrides::read(|name| std::env::var_os(name)).install();
     let arguments = arguments::EditorArguments::parse(std::env::args_os().skip(1))?;
-    let project = paths::startup_project_path_from(
-        arguments.project,
-        std::env::var_os("ACACIA_EDITOR_PROJECT"),
-        || {
+    let project =
+        paths::startup_project_path_from(arguments.project, std::env::var_os("ACACIA_EDITOR_PROJECT"), || {
             paths::resolve_default_project_path_from_executable(
                 std::env::current_exe().ok().as_deref(),
-                &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../samples/sample-3d-minimal"),
+                &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/sample-3d-minimal"),
             )
-        },
-    );
+        });
     // The viewports render on the device the window presents with, so the UI
     // can sample what they render without the frame leaving the GPU.
     let gpu = app
@@ -86,20 +82,17 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     // them.
     let sources = surfaces::SurfaceSources::default();
     let published = sources.clone();
-    let thread = SessionThread::spawn_services(move || {
-        services::create(&project, receiver, &startup, gpu, published)
-    })
-    .map_err(|error| error.to_string())?;
+    let thread = SessionThread::spawn_services(move || services::create(&project, receiver, &startup, gpu, published))
+        .map_err(|error| error.to_string())?;
     thread
         .handle()
         .with_services(|services| services.initialize_extensions(false))
         .ok_or("Editor session stopped during extension startup")??;
     // The editor draws only when something changed; the session thread says
     // when that was.
-    thread.handle().run_frames(
-        SESSION_FRAME_INTERVAL,
-        app.world.resource::<FrameDemand>().waker(),
-    );
+    thread
+        .handle()
+        .run_frames(SESSION_FRAME_INTERVAL, app.world.resource::<FrameDemand>().waker());
     app.add_resource(thread.handle());
     app.add_resource(thread);
     app.add_shutdown_hook("editor session", |world| {

@@ -65,8 +65,8 @@ pub use depth_copy::DepthCopyFeature;
 pub use dof::{DepthOfFieldConfig, DepthOfFieldFeature};
 #[cfg(feature = "post3d")]
 pub use exposure::{
-    ExposureMeterFeature, ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter,
-    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance, view_luminance,
+    ExposureMeterFeature, ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter, adapt_camera_exposure,
+    install_exposure_meter, read_back_view_luminance, view_luminance,
 };
 pub use fullscreen::{FullscreenPipelineRes, install_fullscreen_pipelines};
 #[cfg(feature = "post3d")]
@@ -78,9 +78,7 @@ pub use ssao::SsaoFeature;
 #[cfg(feature = "post3d")]
 pub use ssao_config::SsaoConfig;
 #[cfg(feature = "post3d")]
-pub use ssao_temporal::{
-    Reprojection, SsaoTemporalState, reproject_to_prev_uv, unproject_to_world,
-};
+pub use ssao_temporal::{Reprojection, SsaoTemporalState, reproject_to_prev_uv, unproject_to_world};
 #[cfg(feature = "post3d")]
 pub use ssr::SsrFeature;
 #[cfg(feature = "post3d")]
@@ -88,9 +86,7 @@ pub use ssr_config::SsrConfig;
 #[cfg(feature = "post3d")]
 pub use ssr_temporal::SsrTemporalState;
 #[cfg(feature = "post3d")]
-pub use temporal_aa::{
-    TEMPORAL_AA, TEMPORAL_HDR, TemporalAaConfig, TemporalAaFeature, TemporalAaQuality,
-};
+pub use temporal_aa::{TEMPORAL_AA, TEMPORAL_HDR, TemporalAaConfig, TemporalAaFeature, TemporalAaQuality};
 pub use tonemap::{TonemapConfig, TonemapFeature};
 #[cfg(feature = "post3d")]
 pub use volumetric::VolumetricFeature;

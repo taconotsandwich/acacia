@@ -33,13 +33,7 @@ fn reference(lamp: &Lamp, finish: &Finish, width: u32, height: u32) -> Vec<DVec3
     probes(width, height)
         .map(|(x, y)| {
             let point = wall_point(x, y, width, height).as_dvec3();
-            reflected(
-                &emitter,
-                &surface,
-                point,
-                DVec3::Z,
-                (eye - point).normalize(),
-            )
+            reflected(&emitter, &surface, point, DVec3::Z, (eye - point).normalize())
         })
         .collect()
 }
@@ -74,14 +68,7 @@ fn rect_and_disc_lights_shade_pbr_surfaces_as_their_integrated_area() {
                 let want = references
                     .entry((width, index, finish.name))
                     .or_insert_with(|| reference(lamp, finish, width, height));
-                tally.check(
-                    (lamp.name, finish.name),
-                    config,
-                    &lit,
-                    &unlit,
-                    want,
-                    ALLOWANCE,
-                );
+                tally.check((lamp.name, finish.name), config, &lit, &unlit, want, ALLOWANCE);
             }
             let light = away.spawn(&mut scene);
             let lit = scene.render();
@@ -100,11 +87,7 @@ fn rect_and_disc_lights_shade_pbr_surfaces_as_their_integrated_area() {
     tally.conclude();
 }
 
-fn iris_material(
-    model: acacia_material::ShadingModel,
-    tilted: bool,
-    black: bool,
-) -> acacia_material::PbrMaterial {
+fn iris_material(model: acacia_material::ShadingModel, tilted: bool, black: bool) -> acacia_material::PbrMaterial {
     use acacia_image::{ImageFormat, Texture};
     use acacia_shader_test_support::loaded;
 
@@ -128,11 +111,7 @@ fn iris_material(
 
 /// The light alone at the wall's centre, in physical luminance. Subtracting
 /// the unlit frame removes ambient lighting from the iris comparison.
-fn centre_light(
-    scene: &mut LitScene,
-    lamp: &Lamp,
-    material: acacia_material::PbrMaterial,
-) -> glam::Vec3 {
+fn centre_light(scene: &mut LitScene, lamp: &Lamp, material: acacia_material::PbrMaterial) -> glam::Vec3 {
     scene.paint(material);
     let unlit = scene.render();
     let entity = lamp.spawn(scene);
@@ -168,14 +147,7 @@ fn eye_iris_normal_changes_area_diffuse_without_changing_cornea() {
                 centre_light(&mut scene, lamp, iris_material(Standard, false, false)),
                 centre_light(&mut scene, lamp, iris_material(Standard, true, false)),
             ];
-            let [
-                plain,
-                tilted,
-                cornea,
-                tilted_cornea,
-                standard,
-                tilted_standard,
-            ] = values;
+            let [plain, tilted, cornea, tilted_cornea, standard, tilted_standard] = values;
             let plain_diffuse = plain.y - cornea.y;
             let tilted_diffuse = tilted.y - tilted_cornea.y;
             let reduction = (plain_diffuse - tilted_diffuse) / plain_diffuse;
@@ -319,16 +291,10 @@ fn coat_hair_and_eye_area_lights_add_their_individual_hdr_contributions() {
                     assert!(value.is_finite(), "{config} {label}: finite light");
                     peak = peak.max(value.max_element());
                 }
-                assert!(
-                    peak > 0.01,
-                    "{config} {label}: each real emitter must contribute"
-                );
+                assert!(peak > 0.01, "{config} {label}: each real emitter must contribute");
             }
             for (x, y) in probes(combined.width, combined.height) {
-                let expected = individual
-                    .iter()
-                    .map(|frame| direct(frame, &unlit, x, y))
-                    .sum::<Vec3>();
+                let expected = individual.iter().map(|frame| direct(frame, &unlit, x, y)).sum::<Vec3>();
                 let actual = direct(&combined, &unlit, x, y);
                 let tolerance = Vec3::splat(0.002) + expected.abs() * 0.005;
                 assert!(
@@ -360,9 +326,7 @@ fn rotated_diffuse_reference(lamp: &Lamp, rotation: glam::Quat) -> DVec3 {
     let emitter = lamp.emitter();
     let ratio = (emitter.position - point).length() / f64::from(lamp.range());
     let window = (1.0 - ratio.powi(4)).clamp(0.0, 1.0).powi(2);
-    (reflected(&emitter, &white, point, normal, view)
-        - reflected(&emitter, &black, point, normal, view))
-        * window
+    (reflected(&emitter, &white, point, normal, view) - reflected(&emitter, &black, point, normal, view)) * window
 }
 
 #[test]
@@ -378,18 +342,12 @@ fn diffuse_area_integral_preserves_rotated_front_and_horizon_receivers() {
         let Some(gpu) = gpu else { continue };
         let shaders = shader_library(&gpu);
         for config in configs().filter(|c| c.samples == 1 && c.scale == 1.0) {
-            assert!(matches!(
-                config.path,
-                RenderingPath::Forward | RenderingPath::Deferred
-            ));
+            assert!(matches!(config.path, RenderingPath::Forward | RenderingPath::Deferred));
             for (shape, source) in lamps()[..2].iter().enumerate() {
                 let radius_y = if shape == 0 { 0.25 } else { 0.4 };
                 let edge = radius_y * 0.7_f32.sin();
                 let mut unrotated = Vec::new();
-                for rotation in [
-                    Quat::IDENTITY,
-                    Quat::from_euler(EulerRot::XYZ, 0.4, -0.6, 0.2),
-                ] {
+                for rotation in [Quat::IDENTITY, Quat::from_euler(EulerRot::XYZ, 0.4, -0.6, 0.2)] {
                     let mut scene = LitScene::new(&gpu, &shaders, config);
                     scene.without_temporal_accumulation();
                     scene.orient_receiver(rotation, u32::MAX);
@@ -399,12 +357,9 @@ fn diffuse_area_integral_preserves_rotated_front_and_horizon_receivers() {
                     {
                         let mut lamp = *source;
                         lamp.transform.position = rotation * Vec3::new(0.0, 1.0, z);
-                        lamp.transform.rotation =
-                            rotation * Quat::from_rotation_x(std::f32::consts::PI - 0.7);
-                        let white =
-                            centre_light(&mut scene, &lamp, iris_material(Standard, false, false));
-                        let black =
-                            centre_light(&mut scene, &lamp, iris_material(Standard, false, true));
+                        lamp.transform.rotation = rotation * Quat::from_rotation_x(std::f32::consts::PI - 0.7);
+                        let white = centre_light(&mut scene, &lamp, iris_material(Standard, false, false));
+                        let black = centre_light(&mut scene, &lamp, iris_material(Standard, false, true));
                         scene
                             .world_mut()
                             .resource::<FrameTarget>()
@@ -414,9 +369,7 @@ fn diffuse_area_integral_preserves_rotated_front_and_horizon_receivers() {
                         let expected = rotated_diffuse_reference(&lamp, rotation);
                         assert!(actual.is_finite() && expected.is_finite());
                         let tolerance = expected.abs() * ALLOWANCE.relative
-                            + DVec3::splat(
-                                expected.max_element() * ALLOWANCE.of_peak + ALLOWANCE.floor,
-                            );
+                            + DVec3::splat(expected.max_element() * ALLOWANCE.of_peak + ALLOWANCE.floor);
                         if case != 3 {
                             assert!(
                                 (actual - expected).abs().cmple(tolerance).all(),

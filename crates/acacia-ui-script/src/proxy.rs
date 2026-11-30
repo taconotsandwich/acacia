@@ -38,9 +38,9 @@ use std::rc::Rc;
 
 use acacia_core::Entity;
 use acacia_ui_api::{
-    AbiError, UiActionCursor, UiCommandError, UiCommandFindElement, UiCommandResult,
-    UiCommandResultValue, UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiMessage,
-    UiPresentationCommandData, UiPresentationCommandKind,
+    AbiError, UiActionCursor, UiCommandError, UiCommandFindElement, UiCommandResult, UiCommandResultValue,
+    UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiMessage, UiPresentationCommandData,
+    UiPresentationCommandKind,
 };
 
 pub use forward::{UiPresentationForward, UiPresentationForwarder};
@@ -180,19 +180,12 @@ impl UiPresentationProxy {
         if writes {
             proxy.recorded.push(input.to_vec());
         }
-        Ok(super::direct::direct_result(
-            results,
-            &UiMessageArena::new(),
-        )?)
+        Ok(super::direct::direct_result(results, &UiMessageArena::new())?)
     }
 
     /// Read the forwarded actions of `canvas` from `cursor` as one
     /// `ActionBatch` message, as the owning world's stream would answer it.
-    pub fn read_actions(
-        &self,
-        cursor: UiActionCursor,
-        canvas: Option<Entity>,
-    ) -> Result<Vec<u8>, AbiError> {
+    pub fn read_actions(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiError> {
         self.0.borrow().actions.read(cursor, canvas)
     }
 
@@ -218,13 +211,9 @@ impl Proxy {
     fn answer(&self, arena: &[u8], data: UiPresentationCommandData) -> Reach {
         use UiPresentationCommandData as Command;
         match data {
-            Command::TryGetDocumentInstance(args) => {
-                Reach::Answered(self.document_instance(args.canvas))
-            }
+            Command::TryGetDocumentInstance(args) => Reach::Answered(self.document_instance(args.canvas)),
             Command::TryFindElement(args) => Reach::Answered(self.find_element(args, arena)),
-            Command::ResolveState(args) => {
-                Reach::Answered(super::query::resolve_state(arena, args))
-            }
+            Command::ResolveState(args) => Reach::Answered(super::query::resolve_state(arena, args)),
             Command::TrySet(_)
             | Command::TryClear(_)
             | Command::TrySetState(_)
@@ -264,19 +253,13 @@ impl Proxy {
 
     fn document_instance(&self, canvas: u64) -> Result<UiCommandResultValue, UiCommandError> {
         let canvas = Entity::new(canvas as u32, (canvas >> 32) as u32);
-        let document = self
-            .document(canvas)
-            .ok_or(UiCommandError::UnknownElement)?;
-        Ok(UiCommandResultValue::new(
-            UiCommandResultValueData::DocumentInstance(document.instance),
-        ))
+        let document = self.document(canvas).ok_or(UiCommandError::UnknownElement)?;
+        Ok(UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(
+            document.instance,
+        )))
     }
 
-    fn find_element(
-        &self,
-        args: UiCommandFindElement,
-        arena: &[u8],
-    ) -> Result<UiCommandResultValue, UiCommandError> {
+    fn find_element(&self, args: UiCommandFindElement, arena: &[u8]) -> Result<UiCommandResultValue, UiCommandError> {
         let document = self
             .canvases
             .iter()
@@ -284,13 +267,8 @@ impl Proxy {
             .find(|document| document.instance == args.document_instance)
             .ok_or(UiCommandError::UnknownElement)?;
         let id = arena_text(arena, args.authored_id)?;
-        let element = document
-            .elements
-            .get(id)
-            .ok_or(UiCommandError::UnknownElement)?;
-        Ok(UiCommandResultValue::new(
-            UiCommandResultValueData::Element(*element),
-        ))
+        let element = document.elements.get(id).ok_or(UiCommandError::UnknownElement)?;
+        Ok(UiCommandResultValue::new(UiCommandResultValueData::Element(*element)))
     }
 }
 

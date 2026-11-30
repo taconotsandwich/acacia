@@ -5,8 +5,7 @@ fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
     let root = tempfile::tempdir().unwrap();
     let manifest = "[project]\nname = \"profile\"\n[engine.packages]\nenabled = []\n[build]\nstartup_world = \"assets/old.acacia\"\n";
     std::fs::write(root.path().join("acacia.toml"), manifest).unwrap();
-    let mut ctx =
-        BuildContext::new(root.path(), BuildProfile::Release, TargetPlatform::Linux).unwrap();
+    let mut ctx = BuildContext::new(root.path(), BuildProfile::Release, TargetPlatform::Linux).unwrap();
     let options = BuildOptions {
         bundle_dir: Some("artifacts/player".into()),
         startup_node_asset: Some("assets/start.acacia".into()),
@@ -17,14 +16,9 @@ fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
         apply(&mut ctx, &options).unwrap(),
         Some(ManagedRuntimeRequest::NativeAot)
     );
-    let expected_bundle = dunce::canonicalize(root.path())
-        .unwrap()
-        .join("artifacts/player");
+    let expected_bundle = dunce::canonicalize(root.path()).unwrap().join("artifacts/player");
     assert_eq!(ctx.bundle_dir, Some(expected_bundle));
-    assert_eq!(
-        ctx.manifest.build.startup_world.as_deref(),
-        Some("assets/start.acacia")
-    );
+    assert_eq!(ctx.manifest.build.startup_world.as_deref(), Some("assets/start.acacia"));
     assert_eq!(
         std::fs::read_to_string(root.path().join("acacia.toml")).unwrap(),
         manifest

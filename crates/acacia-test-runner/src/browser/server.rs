@@ -61,8 +61,7 @@ impl BrowserServer {
             return Err("browser test bundle has no index.html".into());
         }
         let control_listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(error)?;
-        let client =
-            TcpStream::connect(control_listener.local_addr().map_err(error)?).map_err(error)?;
+        let client = TcpStream::connect(control_listener.local_addr().map_err(error)?).map_err(error)?;
         let (control, _) = control_listener.accept().map_err(error)?;
         let handle = control.try_clone().map_err(error)?;
         let http = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(error)?;
@@ -71,17 +70,14 @@ impl BrowserServer {
         control
             .set_read_timeout(Some(Duration::from_millis(200)))
             .map_err(error)?;
-        control
-            .set_write_timeout(Some(Duration::from_secs(1)))
-            .map_err(error)?;
+        control.set_write_timeout(Some(Duration::from_secs(1))).map_err(error)?;
         let canceled = Arc::new(AtomicBool::new(false));
         let signal = Arc::clone(&canceled);
         let connection = Arc::new(Mutex::new(None));
         let active = Arc::clone(&connection);
         let console = Arc::default();
         let written = Arc::clone(&console);
-        let thread =
-            std::thread::spawn(move || serve(http, control, root, signal, active, written));
+        let thread = std::thread::spawn(move || serve(http, control, root, signal, active, written));
         Ok((
             Self {
                 canceled,
@@ -147,9 +143,7 @@ fn serve(
         stream
             .set_read_timeout(Some(Duration::from_millis(25)))
             .map_err(error)?;
-        stream
-            .set_write_timeout(Some(Duration::from_secs(1)))
-            .map_err(error)?;
+        stream.set_write_timeout(Some(Duration::from_secs(1))).map_err(error)?;
         {
             let mut active = connection.lock().map_err(error)?;
             *active = Some(stream.try_clone().map_err(error)?);
@@ -190,31 +184,20 @@ fn serve(
                     Err(_) => response(&mut stream, 400, "text/plain", b"invalid console lines"),
                 }
             }
-            Ok(request)
-                if request.path == "/__acacia_test/console.js" && request.method == "GET" =>
-            {
+            Ok(request) if request.path == "/__acacia_test/console.js" && request.method == "GET" => {
                 response(&mut stream, 200, "text/javascript", CONSOLE.as_bytes())
             }
-            Ok(request)
-                if request.path == "/__acacia_test/bridge.js" && request.method == "GET" =>
-            {
+            Ok(request) if request.path == "/__acacia_test/bridge.js" && request.method == "GET" => {
                 response(&mut stream, 200, "text/javascript", BRIDGE.as_bytes())
             }
             Ok(request) if matches!(request.method.as_str(), "GET" | "HEAD") => {
                 let head = request.method == "HEAD";
                 match asset(&root, &request.path) {
                     Ok((mime, bytes)) => asset_response(&mut stream, 200, mime, &bytes, head),
-                    Err(_) => {
-                        asset_response(&mut stream, 404, "text/plain", b"asset not found", head)
-                    }
+                    Err(_) => asset_response(&mut stream, 404, "text/plain", b"asset not found", head),
                 }
             }
-            _ => response(
-                &mut stream,
-                400,
-                "text/plain",
-                b"invalid test bridge request",
-            ),
+            _ => response(&mut stream, 400, "text/plain", b"invalid test bridge request"),
         };
         connection.lock().map_err(error)?.take();
     }
@@ -245,10 +228,7 @@ fn read_request(stream: &TcpStream, canceled: &AtomicBool) -> Result<Request, St
     }
     let text = std::str::from_utf8(&headers).map_err(error)?;
     let mut lines = text.lines();
-    let mut first = lines
-        .next()
-        .ok_or("missing HTTP request line")?
-        .split_whitespace();
+    let mut first = lines.next().ok_or("missing HTTP request line")?.split_whitespace();
     let method = first.next().ok_or("missing HTTP method")?.to_owned();
     let path = first.next().ok_or("missing HTTP path")?.to_owned();
     let mut length = 0;
@@ -294,10 +274,7 @@ impl Read for RequestReader<'_> {
     }
 }
 
-fn next_frame(
-    reader: &mut BufReader<TcpStream>,
-    pending: &mut Vec<u8>,
-) -> Result<Option<Vec<u8>>, String> {
+fn next_frame(reader: &mut BufReader<TcpStream>, pending: &mut Vec<u8>) -> Result<Option<Vec<u8>>, String> {
     loop {
         let available = match reader.fill_buf() {
             Ok(bytes) => bytes,
@@ -331,13 +308,7 @@ fn response(stream: &mut TcpStream, status: u16, mime: &str, bytes: &[u8]) -> Re
     asset_response(stream, status, mime, bytes, false)
 }
 
-fn asset_response(
-    stream: &mut TcpStream,
-    status: u16,
-    mime: &str,
-    bytes: &[u8],
-    head: bool,
-) -> Result<(), String> {
+fn asset_response(stream: &mut TcpStream, status: u16, mime: &str, bytes: &[u8], head: bool) -> Result<(), String> {
     write!(stream, "HTTP/1.1 {status} response\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n\r\n", bytes.len()).map_err(error)?;
     if head {
         Ok(())
@@ -354,10 +325,7 @@ fn asset(root: &Path, request: &str) -> Result<(&'static str, Vec<u8>), String> 
     } else {
         Path::new(path.trim_start_matches('/'))
     };
-    if relative
-        .components()
-        .any(|part| !matches!(part, Component::Normal(_)))
-    {
+    if relative.components().any(|part| !matches!(part, Component::Normal(_))) {
         return Err("asset path escapes bundle".into());
     }
     let path = root.join(relative).canonicalize().map_err(error)?;

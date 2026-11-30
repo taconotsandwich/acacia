@@ -1,7 +1,7 @@
 use crate::{TestImage, TestTarget, worker::WorkerClient};
 use acacia_test::{
-    FailureKind, TestDescriptor, TestEvent, TestFailure, TestResult, TestSessionRequest,
-    TestSessionResponse, TestStatus,
+    FailureKind, TestDescriptor, TestEvent, TestFailure, TestResult, TestSessionRequest, TestSessionResponse,
+    TestStatus,
 };
 use std::{
     path::Path,
@@ -111,11 +111,7 @@ pub(super) fn run_case(
             let remote = backend.is_remote();
             let mut response = backend
                 .test_session(TestSessionRequest::Start {
-                    project_root: if remote {
-                        "/project".into()
-                    } else {
-                        project.to_owned()
-                    },
+                    project_root: if remote { "/project".into() } else { project.to_owned() },
                     id: descriptor.id.clone(),
                     options: descriptor.options.clone(),
                     artifact_root: if remote {
@@ -153,9 +149,7 @@ pub(super) fn run_case(
                     }
                     TestSessionResponse::Rejected { failure } => return Err(failure),
                     _ => {
-                        return Err(infrastructure(
-                            "test worker returned an unexpected case response",
-                        ));
+                        return Err(infrastructure("test worker returned an unexpected case response"));
                     }
                 }
                 if canceled.load(Ordering::Acquire) {
@@ -170,9 +164,7 @@ pub(super) fn run_case(
             }
             backend.begin_cleanup();
             match backend
-                .test_session(TestSessionRequest::Finish {
-                    cancel: cancel_case,
-                })
+                .test_session(TestSessionRequest::Finish { cancel: cancel_case })
                 .map_err(|mut failure| {
                     if failure.kind == FailureKind::Infrastructure {
                         failure.kind = FailureKind::Teardown;
@@ -180,9 +172,7 @@ pub(super) fn run_case(
                     failure
                 })? {
                 TestSessionResponse::Finished { result: finished } => {
-                    if finished.descriptor.id != descriptor.id
-                        || finished.status == TestStatus::Running
-                    {
+                    if finished.descriptor.id != descriptor.id || finished.status == TestStatus::Running {
                         return Err(infrastructure(
                             "worker returned a nonterminal result or the wrong case identity",
                         ));

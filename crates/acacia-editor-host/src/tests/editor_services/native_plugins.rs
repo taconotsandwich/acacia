@@ -69,11 +69,7 @@ fn fixture_library() -> &'static Path {
             .env_remove("CARGO_BUILD_TARGET")
             .output()
             .expect("run cargo build");
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         target
             .join("debug")
             .join(acacia_dylib::dylib_filename("native-editor-plugin"))
@@ -325,13 +321,10 @@ fn a_plugin_registers_during_load_and_calls_the_editor_from_its_command() {
             .borrow()
             .menu_items
             .iter()
-            .any(|item| item.path == "Fixture/Native Ping"
-                && item.command_id == "fixture.native.ping")
+            .any(|item| item.path == "Fixture/Native Ping" && item.command_id == "fixture.native.ping")
     );
 
-    services
-        .execute_extension_command("fixture.native.ping")
-        .unwrap();
+    services.execute_extension_command("fixture.native.ping").unwrap();
 
     let reports = fixture.reports();
     assert_eq!(reports.len(), 5, "{reports:?}");
@@ -410,10 +403,7 @@ fn a_command_that_clashes_with_editor_code_is_reported_and_left_out() {
         .unwrap();
 
     assert_eq!(
-        services
-            .extension_invocations
-            .borrow()
-            .command("fixture.native.ping"),
+        services.extension_invocations.borrow().command("fixture.native.ping"),
         Ok(ExtensionProvider::Rust)
     );
     let console = native_plugin_console(&services);
@@ -436,9 +426,7 @@ fn a_reload_keeps_what_an_unchanged_plugin_registered() {
     }
 
     assert_eq!(fixture.events(), ["load"]);
-    services
-        .execute_extension_command("fixture.native.ping")
-        .unwrap();
+    services.execute_extension_command("fixture.native.ping").unwrap();
     assert_eq!(
         services
             .managed_editor
@@ -458,21 +446,11 @@ fn rebuild(library: &Path) {
     #[cfg(target_os = "macos")]
     {
         let output = std::process::Command::new("codesign")
-            .args([
-                "--force",
-                "--sign",
-                "-",
-                "--identifier",
-                "acacia.another-build",
-            ])
+            .args(["--force", "--sign", "-", "--identifier", "acacia.another-build"])
             .arg(library)
             .output()
             .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -516,10 +494,7 @@ fn a_built_library_runs_in_the_editor_until_it_is_replaced() {
     assert_ne!(first, library, "the editor runs a snapshot of the library");
     assert_eq!(
         services.replace_native_plugins(),
-        std::collections::BTreeMap::from([(
-            "native-editor-plugin".to_owned(),
-            first.display().to_string()
-        )])
+        std::collections::BTreeMap::from([("native-editor-plugin".to_owned(), first.display().to_string())])
     );
     assert_eq!(fixture.events(), ["load"]);
 

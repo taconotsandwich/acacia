@@ -4,8 +4,8 @@
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioBankId, AudioBankInfo, AudioEventId, AudioEventInspection, AudioEventsInspection,
-    AudioInspection, BusId, CpuCost, DspEffectConfig, EventState, VoiceId,
+    AudioBankId, AudioBankInfo, AudioEventId, AudioEventInspection, AudioEventsInspection, AudioInspection, BusId,
+    CpuCost, DspEffectConfig, EventState, VoiceId,
 };
 
 use super::*;
@@ -66,10 +66,10 @@ fn what_it_shows_is_what_the_game_reported() {
     assert!(budget.is_some());
 
     assert!(text.status.contains("Live."), "{text:?}");
-    assert!(text.summary.starts_with(&format!(
-        "3 voices, 0 events, {} buses",
-        snapshot.buses.len()
-    )));
+    assert!(
+        text.summary
+            .starts_with(&format!("3 voices, 0 events, {} buses", snapshot.buses.len()))
+    );
     assert!(text.render.contains(&format!(
         "Render {:.1}% of the block on average, {:.1}% at most ({} us, {} us)",
         snapshot.diagnostics.render_avg_percent,
@@ -190,42 +190,19 @@ fn figures_set_by_hand_read_as_set() {
         "Samples 2.5 MiB of 8.0 MiB (31.2%) (PCM 2.0 MiB, encoded 512.0 KiB). Highest 3.0 MiB. Refused 1 allocations."
     );
     assert!(text.trouble.contains("Output starved: 2, 0 while watching"));
-    assert!(
-        text.trouble
-            .contains("Output frames missed: 480, 0 while watching")
-    );
-    assert!(
-        text.trouble
-            .contains("Streams starved: 3, 0 while watching")
-    );
-    assert!(
-        text.trouble
-            .contains("Stream frames missed: 960, 0 while watching")
-    );
-    assert!(
-        text.trouble
-            .contains("Deadlines missed: 4, 0 while watching")
-    );
+    assert!(text.trouble.contains("Output frames missed: 480, 0 while watching"));
+    assert!(text.trouble.contains("Streams starved: 3, 0 while watching"));
+    assert!(text.trouble.contains("Stream frames missed: 960, 0 while watching"));
+    assert!(text.trouble.contains("Deadlines missed: 4, 0 while watching"));
     assert!(text.trouble.contains("Voices refused: 5, 0 while watching"));
-    assert!(
-        text.trouble
-            .contains("Commands dropped: 6, 0 while watching")
-    );
+    assert!(text.trouble.contains("Commands dropped: 6, 0 while watching"));
     assert_eq!(text.banks, "Forest: 12 assets, 2 leases, pinned");
     assert_eq!(
         text.events,
         "Event 9 Footstep on Master: Playing, at 1.50 s, 1 voices, 0 leaving, 0 parameters"
     );
-    assert!(
-        text.voices.starts_with("Voice 7 on Master: "),
-        "{}",
-        text.voices
-    );
-    assert!(
-        text.summary.starts_with("1 voices, 1 events, "),
-        "{}",
-        text.summary
-    );
+    assert!(text.voices.starts_with("Voice 7 on Master: "), "{}", text.voices);
+    assert!(text.summary.starts_with("1 voices, 1 events, "), "{}", text.summary);
 }
 
 #[test]
@@ -248,30 +225,18 @@ fn trouble_counts_what_happened_while_watching() {
     let mut snapshot = inspection();
     snapshot.diagnostics.output_starvations = 10;
     let (mut view, mut link, now) = watching(snapshot.clone());
-    assert!(
-        view.text(now)
-            .trouble
-            .contains("Output starved: 10, 0 while watching")
-    );
+    assert!(view.text(now).trouble.contains("Output starved: 10, 0 while watching"));
 
     snapshot.diagnostics.output_starvations = 13;
     link.observation = Some(observation(2, 1, snapshot.clone()));
     view.update(&link);
-    assert!(
-        view.text(now)
-            .trouble
-            .contains("Output starved: 13, 3 while watching")
-    );
+    assert!(view.text(now).trouble.contains("Output starved: 13, 3 while watching"));
 
     // An older look replaces nothing.
     snapshot.diagnostics.output_starvations = 11;
     link.observation = Some(observation(1, 1, snapshot));
     view.update(&link);
-    assert!(
-        view.text(now)
-            .trouble
-            .contains("Output starved: 13, 3 while watching")
-    );
+    assert!(view.text(now).trouble.contains("Output starved: 13, 3 while watching"));
 }
 
 #[test]
@@ -287,10 +252,7 @@ fn a_restart_begins_the_counts_again_and_says_so() {
     let text = view.text(now);
     assert_eq!(view.restarts(), 1);
     assert!(text.status.contains("restarted 1 times"), "{text:?}");
-    assert!(
-        text.trouble.contains("Output starved: 1, 1 while watching"),
-        "{text:?}"
-    );
+    assert!(text.trouble.contains("Output starved: 1, 1 while watching"), "{text:?}");
 }
 
 #[test]
@@ -399,11 +361,7 @@ fn the_costliest_voices_come_first() {
     let (view, _, now) = watching(snapshot);
     let text = view.text(now);
     assert!(text.voices.starts_with("Voice 2 on "), "{}", text.voices);
-    assert!(
-        text.effects.starts_with("Voice 2 Gain: 300 us"),
-        "{}",
-        text.effects
-    );
+    assert!(text.effects.starts_with("Voice 2 Gain: 300 us"), "{}", text.effects);
 }
 
 #[test]

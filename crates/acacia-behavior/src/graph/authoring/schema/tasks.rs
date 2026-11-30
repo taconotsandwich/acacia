@@ -5,14 +5,13 @@
 use std::collections::HashSet;
 
 use acacia_graph::{
-    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphValue,
-    NodeKindDescriptor, PropertyChoice, PropertyChoiceSource, PropertyDescriptor, descriptor,
+    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphValue, NodeKindDescriptor, PropertyChoice,
+    PropertyChoiceSource, PropertyDescriptor, descriptor,
 };
 
 use super::super::catalog::{
-    BehaviorLeafEntry, BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskField,
-    BehaviorTaskFieldKind, BehaviorTaskManifestStatus, BehaviorTaskType, blank_asset,
-    enum_choice_key,
+    BehaviorLeafEntry, BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskField, BehaviorTaskFieldKind,
+    BehaviorTaskManifestStatus, BehaviorTaskType, blank_asset, enum_choice_key,
 };
 use super::super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
 use super::claims;
@@ -46,17 +45,9 @@ fn field_property(field: &BehaviorTaskField) -> PropertyDescriptor {
         BehaviorTaskFieldKind::Bool => (Keys::TYPE_BOOL, Vec::new(), GraphValue::Bool(false)),
         BehaviorTaskFieldKind::Int => (Keys::TYPE_INT, Vec::new(), GraphValue::I64(0)),
         BehaviorTaskFieldKind::Float => (Keys::TYPE_FLOAT, Vec::new(), GraphValue::F64(0.0)),
-        BehaviorTaskFieldKind::String => (
-            Keys::TYPE_STRING,
-            Vec::new(),
-            GraphValue::String(String::new()),
-        ),
-        BehaviorTaskFieldKind::Identifier => {
-            (Keys::TYPE_IDENTIFIER, Vec::new(), GraphValue::U64(0))
-        }
-        BehaviorTaskFieldKind::AssetRef { expected } => {
-            (Keys::TYPE_ASSET, Vec::new(), blank_asset(expected))
-        }
+        BehaviorTaskFieldKind::String => (Keys::TYPE_STRING, Vec::new(), GraphValue::String(String::new())),
+        BehaviorTaskFieldKind::Identifier => (Keys::TYPE_IDENTIFIER, Vec::new(), GraphValue::U64(0)),
+        BehaviorTaskFieldKind::AssetRef { expected } => (Keys::TYPE_ASSET, Vec::new(), blank_asset(expected)),
         BehaviorTaskFieldKind::Enum { enum_type, members } => {
             let choices = members
                 .iter()
@@ -87,16 +78,9 @@ fn choice_source(choices: &BehaviorTaskChoices) -> PropertyChoiceSource {
     PropertyChoiceSource {
         domain: choices.domain.clone(),
         source: choices.source.clone(),
-        from: choices
-            .from
-            .iter()
-            .map(|name| key_ref(&field_key(name)).key)
-            .collect(),
+        from: choices.from.iter().map(|name| key_ref(&field_key(name)).key).collect(),
         filter: choices.filter.clone(),
-        filter_from: choices
-            .filter_from
-            .as_ref()
-            .map(|name| key_ref(&field_key(name)).key),
+        filter_from: choices.filter_from.as_ref().map(|name| key_ref(&field_key(name)).key),
     }
 }
 
@@ -126,12 +110,7 @@ pub(super) fn leaf_presets(catalog: &BehaviorTaskCatalog) -> Vec<NodeKindDescrip
         .collect()
 }
 
-fn leaf_preset(
-    leaf: &BehaviorLeafEntry,
-    key: &str,
-    kind: &str,
-    category: &str,
-) -> NodeKindDescriptor {
+fn leaf_preset(leaf: &BehaviorLeafEntry, key: &str, kind: &str, category: &str) -> NodeKindDescriptor {
     NodeKindDescriptor {
         search_terms: vec![leaf.owner.clone()],
         documentation: leaf.tooltip.clone(),
@@ -149,11 +128,7 @@ fn leaf_preset(
 /// Typed nodes against the catalog. A node whose task is gone stays in the
 /// document with its values, so restoring the task restores the graph, and says
 /// here why it cannot run rather than disappearing from the palette silently.
-pub(super) fn check_tasks(
-    catalog: &BehaviorTaskCatalog,
-    graph: &GraphDocument,
-    out: &mut GraphDiagnostics,
-) {
+pub(super) fn check_tasks(catalog: &BehaviorTaskCatalog, graph: &GraphDocument, out: &mut GraphDiagnostics) {
     if let BehaviorTaskManifestStatus::Broken(path, reason) = catalog.status() {
         out.push(GraphDiagnostic::error(
             "behavior.task_manifest_broken",

@@ -50,10 +50,7 @@ fn validate_mesh(mesh: &Mesh) {
     );
     let max_index = mesh.positions.len() as u32;
     for &idx in &mesh.indices {
-        assert!(
-            idx < max_index,
-            "index {idx} out of bounds (vertex count {max_index})"
-        );
+        assert!(idx < max_index, "index {idx} out of bounds (vertex count {max_index})");
     }
     assert_eq!(
         mesh.vertex_format,
@@ -110,14 +107,8 @@ fn primitive_winding_is_outward() {
     let capsule_volume = signed_volume(&capsule);
 
     assert!(cube_volume > 0.0, "cube signed volume was {cube_volume}");
-    assert!(
-        sphere_volume > 0.0,
-        "sphere signed volume was {sphere_volume}"
-    );
-    assert!(
-        capsule_volume > 0.0,
-        "capsule signed volume was {capsule_volume}"
-    );
+    assert!(sphere_volume > 0.0, "sphere signed volume was {sphere_volume}");
+    assert!(capsule_volume > 0.0, "capsule signed volume was {capsule_volume}");
 
     let plane = plane_mesh();
     let plane_triangles = plane.indices.as_chunks::<3>().0;

@@ -79,13 +79,25 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             // with zero lengths, and the preset's arrays point at the locals
             // above for their counts.
             unsafe {
-                acacia_audio_play(make_audio_handle(), None, std::ptr::null(), 0, Some(&preset), std::ptr::null(), 0, None, None, None, std::ptr::null(), 0, out)
+                acacia_audio_play(
+                    make_audio_handle(),
+                    None,
+                    std::ptr::null(),
+                    0,
+                    Some(&preset),
+                    std::ptr::null(),
+                    0,
+                    None,
+                    None,
+                    None,
+                    std::ptr::null(),
+                    0,
+                    out,
+                )
             }
         })
         .unwrap();
-        assert!(
-            matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { voice_id, .. } if voice_id.0 == voice)
-        );
+        assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayVoice { voice_id, .. } if voice_id.0 == voice));
         assert!(rx.is_empty());
         let blank = FfiAudioEffectHandle {
             generation: 0,
@@ -111,13 +123,9 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             kind: 0,
             slot: 0,
         };
-        let (status, modulator_handle) = kept(empty_handle, |out| {
-            acacia_audio_voice_get_modulator(voice, 0, out)
-        });
+        let (status, modulator_handle) = kept(empty_handle, |out| acacia_audio_voice_get_modulator(voice, 0, out));
         assert_eq!(status, StatusCode::Ok);
-        let (status, copied) = kept(empty, |out| {
-            acacia_audio_modulator_get(Some(&modulator_handle), out)
-        });
+        let (status, copied) = kept(empty, |out| acacia_audio_modulator_get(Some(&modulator_handle), out));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!((copied.kind, copied.min, copied.seed), (3, 0.25, 123));
         preset.modulator_count = 9;
@@ -156,10 +164,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) },
             StatusCode::Ok
         );
-        let AudioCommand::SetVoicePreset {
-            modulators, ..
-        } = rx.recv().unwrap()
-        else {
+        let AudioCommand::SetVoicePreset { modulators, .. } = rx.recv().unwrap() else {
             panic!("preset command");
         };
         assert_eq!(modulators[0], None);
@@ -176,15 +181,10 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
             unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) },
             StatusCode::Ok
         );
-        assert!(
-            matches!(rx.recv().unwrap(), AudioCommand::SetVoicePreset { voice_id, .. } if voice_id.0 == voice)
-        );
+        assert!(matches!(rx.recv().unwrap(), AudioCommand::SetVoicePreset { voice_id, .. } if voice_id.0 == voice));
         assert_eq!(acacia_audio_voice_get_effect_count(voice), 0);
         assert_eq!(acacia_audio_voice_get_send(voice, 0, 1), 0.0);
-        assert_eq!(
-            acacia_audio_effect_remove(handle),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_effect_remove(handle), StatusCode::InvalidArgument);
         assert_eq!(
             // SAFETY: a null preset is refused before anything is read.
             unsafe { acacia_audio_voice_apply_preset(voice, None) },
@@ -289,11 +289,7 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
             assert_eq!(load_state(target), 2);
             assert!(rx.is_empty());
             assert_eq!(acacia_audio_effect_get_param(handle, 0), 0.0);
-            let missing = |_: &str| {
-                Err(acacia_audio::AudioError::Decode(
-                    "preset impulse missing".into(),
-                ))
-            };
+            let missing = |_: &str| Err(acacia_audio::AudioError::Decode("preset impulse missing".into()));
             scope.with_mut(|world| {
                 if bus {
                     world
@@ -315,11 +311,7 @@ fn ffi_preset_loading_reports_failure_without_replacing_the_active_chain() {
             // SAFETY: `text` is writable for `required` bytes.
             let result = unsafe { error(target, text.as_mut_ptr(), required) };
             assert_eq!(result, required);
-            assert!(
-                std::str::from_utf8(&text)
-                    .unwrap()
-                    .contains("preset impulse missing")
-            );
+            assert!(std::str::from_utf8(&text).unwrap().contains("preset impulse missing"));
             preset.effect_count = 0;
             // SAFETY: every count is zero, so no array is read.
             let result = unsafe { apply(target, Some(&preset)) };

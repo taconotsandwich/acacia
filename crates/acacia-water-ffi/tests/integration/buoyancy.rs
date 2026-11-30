@@ -42,11 +42,7 @@ fn hull() -> FfiBuoyancy {
             y: -0.25,
             z: 0.5,
         },
-        size: FfiVec3 {
-            x: 3.0,
-            y: 1.0,
-            z: 8.0,
-        },
+        size: FfiVec3 { x: 3.0, y: 1.0, z: 8.0 },
         resolution: 4,
         water_density: 1025.0,
         drag: 0.5,
@@ -54,9 +50,7 @@ fn hull() -> FfiBuoyancy {
 }
 
 fn stored(world: &World, entity: Entity) -> Option<Buoyancy> {
-    world
-        .get_component::<Buoyancy>(entity)
-        .map(|buoyancy| buoyancy.clone())
+    world.get_component::<Buoyancy>(entity).map(|buoyancy| buoyancy.clone())
 }
 
 #[test]
@@ -65,21 +59,11 @@ fn buoyancy_ffi_rejects_invalid_values_before_world_access() {
     let base = FfiBuoyancy::from(&Buoyancy::default());
     for invalid in [
         FfiBuoyancy {
-            size: FfiVec3 {
-                x: 1.0,
-                y: 0.0,
-                z: 1.0,
-            },
+            size: FfiVec3 { x: 1.0, y: 0.0, z: 1.0 },
             ..base
         },
-        FfiBuoyancy {
-            resolution: 0,
-            ..base
-        },
-        FfiBuoyancy {
-            resolution: 9,
-            ..base
-        },
+        FfiBuoyancy { resolution: 0, ..base },
+        FfiBuoyancy { resolution: 9, ..base },
         FfiBuoyancy {
             water_density: f32::NAN,
             ..base
@@ -91,10 +75,7 @@ fn buoyancy_ffi_rejects_invalid_values_before_world_access() {
             StatusCode::InvalidArgument
         );
     }
-    assert_eq!(
-        acacia_water_buoyancy_set(entity, None),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_water_buoyancy_set(entity, None), StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
         acacia_water_buoyancy_get(entity, Out::null()),
@@ -112,10 +93,7 @@ fn buoyancy_round_trips_through_the_ffi() {
         assert_eq!(get(entity), Ok(hull()));
     })
     .expect("no world is bound");
-    assert_eq!(
-        stored(&world, entity),
-        Some(Buoyancy::try_from(hull()).unwrap())
-    );
+    assert_eq!(stored(&world, entity), Some(Buoyancy::try_from(hull()).unwrap()));
 }
 
 #[test]
@@ -169,10 +147,7 @@ fn a_deferred_buoyancy_write_reads_through_and_flushes() {
         scope.with_mut(flush_core_commands);
 
         scope.with_mut(|world| {
-            assert_eq!(
-                stored(world, entity),
-                Some(Buoyancy::try_from(hull()).unwrap())
-            );
+            assert_eq!(stored(world, entity), Some(Buoyancy::try_from(hull()).unwrap()));
         });
     })
     .expect("no world is bound");

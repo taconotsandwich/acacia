@@ -23,8 +23,7 @@ pub(crate) fn collect(
                 .ok()
                 .and_then(|payload| registry.get_by_descriptor_id(payload.descriptor_id))
                 .is_some_and(|descriptor| {
-                    descriptor.type_id
-                        == acacia_core::ComponentTypeId::of::<acacia_ui_mount::TextRenderer>()
+                    descriptor.type_id == acacia_core::ComponentTypeId::of::<acacia_ui_mount::TextRenderer>()
                 })
         })
     });
@@ -38,15 +37,12 @@ pub(crate) fn collect(
                 for href in document.stylesheet_links() {
                     references.push(
                         acacia_ui_mount::systems::canvas_sync::resolve_css_href(&key, href)
-                            .unwrap_or_else(|| {
-                                format!("invalid stylesheet link '{href}' from '{key}'")
-                            }),
+                            .unwrap_or_else(|| format!("invalid stylesheet link '{href}' from '{key}'")),
                     );
                 }
             }
             for node in document.nodes() {
-                let acacia_ui_core::compiled::CompiledNodeKind::Element(element) = &node.kind
-                else {
+                let acacia_ui_core::compiled::CompiledNodeKind::Element(element) = &node.kind else {
                     continue;
                 };
                 if matches!(document.string(element.tag), "img" | "video" | "source") {
@@ -89,9 +85,7 @@ pub(crate) fn collect(
         // affect family selection, glyph fallback and the first layout.
         references.extend(
             server
-                .entry_ids_matching(|entry| {
-                    entry.type_name == <acacia_ui_text::Font as acacia_core::Asset>::TYPE_NAME
-                })
+                .entry_ids_matching(|entry| entry.type_name == <acacia_ui_text::Font as acacia_core::Asset>::TYPE_NAME)
                 .into_iter()
                 .map(|id| id.to_string()),
         );
@@ -111,21 +105,16 @@ fn urls(parser: &mut Parser<'_>, references: &mut Vec<String>) {
         match token {
             Token::UnquotedUrl(url) => references.push(url.to_string()),
             Token::Function(name) if name.eq_ignore_ascii_case("url") => {
-                let _: Result<(), cssparser::ParseError<()>> =
-                    parser.parse_nested_block(|parser| {
-                        references.push(parser.expect_string()?.to_string());
-                        Ok(())
-                    });
+                let _: Result<(), cssparser::ParseError<()>> = parser.parse_nested_block(|parser| {
+                    references.push(parser.expect_string()?.to_string());
+                    Ok(())
+                });
             }
-            Token::Function(_)
-            | Token::ParenthesisBlock
-            | Token::SquareBracketBlock
-            | Token::CurlyBracketBlock => {
-                let _: Result<(), cssparser::ParseError<()>> =
-                    parser.parse_nested_block(|parser| {
-                        urls(parser, references);
-                        Ok(())
-                    });
+            Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock | Token::CurlyBracketBlock => {
+                let _: Result<(), cssparser::ParseError<()>> = parser.parse_nested_block(|parser| {
+                    urls(parser, references);
+                    Ok(())
+                });
             }
             _ => {}
         }

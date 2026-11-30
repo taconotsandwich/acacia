@@ -27,10 +27,7 @@ impl EditorServices {
             panel,
             result,
         );
-        if failed
-            && !self.dock.borrow().is_panel_mounted(panel)
-            && self.extension_window_content(panel).is_some()
-        {
+        if failed && !self.dock.borrow().is_panel_mounted(panel) && self.extension_window_content(panel).is_some() {
             let _scope = self.extension_scope();
             if let Err(error) = self.window_operation(panel, "retire") {
                 self.report_window_error(error);
@@ -102,10 +99,7 @@ impl EditorServices {
         result.and(refreshed).map(|()| true)
     }
 
-    pub(crate) fn window_opening_asset(
-        &self,
-        asset: &acacia_editor::state::AssetEntry,
-    ) -> Option<String> {
+    pub(crate) fn window_opening_asset(&self, asset: &acacia_editor::state::AssetEntry) -> Option<String> {
         let data_type = asset.data_type_name.as_deref()?;
         let extension = std::path::Path::new(&asset.path).extension()?.to_str()?;
         self.managed_editor
@@ -158,12 +152,7 @@ impl EditorServices {
     /// What the open extension window `id` presents, as of the last time the
     /// managed host was asked; `None` while the window is not open.
     pub fn extension_window_content(&self, id: &str) -> Option<ManagedWindowContent> {
-        self.extension_windows
-            .borrow()
-            .managed_open
-            .as_ref()?
-            .get(id)
-            .cloned()
+        self.extension_windows.borrow().managed_open.as_ref()?.get(id).cloned()
     }
 
     pub fn extension_window_error(&self, id: &str) -> Option<String> {
@@ -207,9 +196,7 @@ impl EditorServices {
             .iter()
             .any(|window| window.id == declaration_id)
         {
-            return Err(format!(
-                "Editor window '{id}' is not registered in this session."
-            ));
+            return Err(format!("Editor window '{id}' is not registered in this session."));
         }
         self.extension_invocations.borrow().window(&declaration_id)
     }
@@ -270,14 +257,10 @@ impl EditorServices {
         let mut invoked = false;
         for id in removed {
             let previous = self.extension_windows.borrow_mut().attempted.remove(&id);
-            if previous.is_some_and(|result| result.is_ok())
-                && self.extension_window_provider(&id).is_ok()
-            {
+            if previous.is_some_and(|result| result.is_ok()) && self.extension_window_provider(&id).is_ok() {
                 let _scope = self.extension_scope();
                 if let Err(error) = self.window_operation(&id, "close") {
-                    self.report_window_error(format!(
-                        "Editor window '{id}' could not close: {error}"
-                    ));
+                    self.report_window_error(format!("Editor window '{id}' could not close: {error}"));
                 }
                 invoked = true;
             }
@@ -303,10 +286,7 @@ impl EditorServices {
                     .entry(id.clone())
                     .or_default();
             }
-            self.extension_windows
-                .borrow_mut()
-                .attempted
-                .insert(id, result);
+            self.extension_windows.borrow_mut().attempted.insert(id, result);
         }
         if invoked && let Err(error) = self.refresh_managed_windows() {
             self.report_window_error(error);
@@ -329,9 +309,6 @@ impl EditorServices {
     pub(super) fn report_window_error(&self, error: String) {
         self.session
             .borrow_mut()
-            .push_console_entry(acacia_editor::state::ConsoleEntry::error(
-                error,
-                "editor windows",
-            ));
+            .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor windows"));
     }
 }

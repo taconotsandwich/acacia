@@ -1,8 +1,6 @@
 //! 3D obstacle collection for the shared carving coordinator.
 
-use crate::obstacle::{
-    ObservedNavigationObstacle, ObstacleShape3D, ObstacleVolume, obstacle_footprint,
-};
+use crate::obstacle::{ObservedNavigationObstacle, ObstacleShape3D, ObstacleVolume, obstacle_footprint};
 use crate::{Avoidance3D, NavigationObstacleObservations};
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
@@ -12,15 +10,7 @@ use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshObstacle3D;
 
-pub type ObstacleQuery3D<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static NavMeshObstacle3D,
-        &'static GlobalTransform3D,
-    ),
-    Active,
->;
+pub type ObstacleQuery3D<'w> = Query<'w, (Entity, &'static NavMeshObstacle3D, &'static GlobalTransform3D), Active>;
 
 /// Owned 3D obstacle observation passed to the shared carving coordinator.
 pub struct ObservedObstacle3D {
@@ -51,12 +41,7 @@ impl ObservedNavigationObstacle for ObservedObstacle3D {
         if !self.obstacle.carve {
             return Vec::new();
         }
-        obstacle_footprint(
-            &self.obstacle.shape,
-            self.position,
-            self.rotation,
-            agent_radius,
-        )
+        obstacle_footprint(&self.obstacle.shape, self.position, self.rotation, agent_radius)
     }
 }
 

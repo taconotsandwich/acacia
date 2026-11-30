@@ -42,9 +42,7 @@ pub enum EcsIrClientApplyError {
     PeerLimit { limit: usize },
     #[error("ECS IR client network-reference entity count exceeds the per-peer limit {limit}")]
     ReferenceEntityLimit { limit: usize },
-    #[error(
-        "ECS IR client network-reference mappings would use {actual}, exceeding the aggregate limit {limit}"
-    )]
+    #[error("ECS IR client network-reference mappings would use {actual}, exceeding the aggregate limit {limit}")]
     ReferenceMappingLimit { limit: usize, actual: usize },
     #[error("the installed script dispatch scope rejected the ECS IR operation")]
     DispatchScopeRejected,
@@ -73,15 +71,11 @@ pub enum EcsIrClientApplyError {
         compiled_field_map: u64,
         active_field_map: u64,
     },
-    #[error(
-        "script registration changed after catalog discovery: catalog {catalog}, active {active}"
-    )]
+    #[error("script registration changed after catalog discovery: catalog {catalog}, active {active}")]
     RegistrationRevisionMismatch { catalog: u64, active: u64 },
     #[error("script snapshots are not strictly sorted at index {index}")]
     NonCanonicalScriptOrder { index: usize },
-    #[error(
-        "script {script_type_id:#018x} on network entity {entity:?} is both updated and removed"
-    )]
+    #[error("script {script_type_id:#018x} on network entity {entity:?} is both updated and removed")]
     ConflictingScriptMutation {
         entity: NetworkEntityId,
         script_type_id: u64,
@@ -99,29 +93,21 @@ pub enum EcsIrClientApplyError {
     },
     #[error("network entity {0:?} carries script state while being despawned")]
     StateForDespawn(NetworkEntityId),
-    #[error(
-        "network script {script_type_id:#018x} collides with local script state on entity {entity:?}"
-    )]
+    #[error("network script {script_type_id:#018x} collides with local script state on entity {entity:?}")]
     LocalScriptCollision {
         entity: NetworkEntityId,
         script_type_id: u64,
     },
-    #[error(
-        "script {script_type_id:#018x} on network entity {entity:?} is not directly owned by ECS IR"
-    )]
+    #[error("script {script_type_id:#018x} on network entity {entity:?} is not directly owned by ECS IR")]
     UnownedScriptRemoval {
         entity: NetworkEntityId,
         script_type_id: u64,
     },
     #[error("network entity {0:?} has no ECS IR script ownership state")]
     MissingScriptOwnership(NetworkEntityId),
-    #[error(
-        "ECS IR client owned-script count would use {actual}, exceeding the aggregate limit {limit}"
-    )]
+    #[error("ECS IR client owned-script count would use {actual}, exceeding the aggregate limit {limit}")]
     OwnedScriptLimit { limit: usize, actual: usize },
-    #[error(
-        "network entity {entity:?} owns {actual} scripts, exceeding the per-entity limit {limit}"
-    )]
+    #[error("network entity {entity:?} owns {actual} scripts, exceeding the per-entity limit {limit}")]
     EntityOwnedScriptLimit {
         entity: NetworkEntityId,
         limit: usize,
@@ -143,24 +129,13 @@ pub enum EcsIrClientApplyError {
         script_type_id: u64,
     },
     #[error("script type {script_type_id:#018x} dynamic field {field_name:?} has no default")]
-    MissingDynamicDefault {
-        script_type_id: u64,
-        field_name: String,
-    },
+    MissingDynamicDefault { script_type_id: u64, field_name: String },
     #[error("script {script_type_id:#018x} requires unknown script {required_type_id:#018x}")]
-    UnknownRequiredScript {
-        script_type_id: u64,
-        required_type_id: u64,
-    },
+    UnknownRequiredScript { script_type_id: u64, required_type_id: u64 },
     #[error("required script graph contains a cycle at {script_type_id:#018x}")]
     RequiredScriptCycle { script_type_id: u64 },
-    #[error(
-        "script {script_type_id:#018x} requires missing script {required_type_id:#018x} after this batch"
-    )]
-    MissingRequiredScript {
-        script_type_id: u64,
-        required_type_id: u64,
-    },
+    #[error("script {script_type_id:#018x} requires missing script {required_type_id:#018x} after this batch")]
+    MissingRequiredScript { script_type_id: u64, required_type_id: u64 },
     #[error("script reference storage is missing for entity {0:?}")]
     MissingReferenceTable(NetworkEntityId),
     #[error("script reference retirement requires a managed dispatcher")]

@@ -7,14 +7,14 @@ use std::{
 };
 
 use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources, fixed_timestep_seconds,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
+    fixed_timestep_seconds,
 };
 use crate::executable_artifact::ExecutableFileIdentity;
 use crate::scenario::reviewed_platform_build::PlatformBuildWorkerOwnership;
 use crate::{
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, PlatformTarget,
-    ScenarioAdapter, ScenarioCapability, contract::runner_capability, scenario::ScenarioScope,
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, PlatformTarget, ScenarioAdapter,
+    ScenarioCapability, contract::runner_capability, scenario::ScenarioScope,
 };
 
 #[path = "platform_build/environment.rs"]
@@ -27,14 +27,12 @@ pub use target_device::TargetDeviceConfiguration;
 use target_device::configuration_from_lease;
 #[cfg(test)]
 use target_device::{
-    TARGET_DEVICE_ID_ENV, TARGET_DEVICE_PROBE_ENV, TARGET_DEVICE_TARGET_ENV,
-    TARGET_DEVICE_TIMESTEP_BITS_ENV,
+    TARGET_DEVICE_ID_ENV, TARGET_DEVICE_PROBE_ENV, TARGET_DEVICE_TARGET_ENV, TARGET_DEVICE_TIMESTEP_BITS_ENV,
 };
 
 const RESOURCE_NAME: &str = "platform-build";
 pub(crate) const PLATFORM_TOOLCHAIN_PROBE_ENV: &str = "ACACIA_ACCEPTANCE_TOOLCHAIN_PROBE_ID";
-pub(crate) const PLATFORM_EXECUTABLE_IDENTITY_ENV: &str =
-    "ACACIA_ACCEPTANCE_TOOLCHAIN_EXECUTABLE_IDENTITY";
+pub(crate) const PLATFORM_EXECUTABLE_IDENTITY_ENV: &str = "ACACIA_ACCEPTANCE_TOOLCHAIN_EXECUTABLE_IDENTITY";
 pub(crate) const PLATFORM_ANDROID_NDK_BIN_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_NDK_BIN";
 pub(crate) const PLATFORM_WEB_RUST_LLD_ENV: &str = "ACACIA_ACCEPTANCE_WEB_RUST_LLD";
 
@@ -63,12 +61,8 @@ impl PlatformBuildState {
         let (functional, containment) = self.leases()?;
         containment.validate_complete_descendant_containment()?;
         match self.target {
-            PlatformTarget::AndroidArm64 => functional
-                .android_toolchain()?
-                .validate_executables_unchanged(),
-            PlatformTarget::WebWasm32 => {
-                functional.web_toolchain()?.validate_executables_unchanged()
-            }
+            PlatformTarget::AndroidArm64 => functional.android_toolchain()?.validate_executables_unchanged(),
+            PlatformTarget::WebWasm32 => functional.web_toolchain()?.validate_executables_unchanged(),
             PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
                 let InstalledClockControl::FixedSeconds { seconds_bits } = self.clock else {
                     return Err(format!(
@@ -82,10 +76,7 @@ impl PlatformBuildState {
     }
 
     fn close(&mut self) -> Result<(), String> {
-        match (
-            self.functional_lease.is_some(),
-            self.containment_lease.is_some(),
-        ) {
+        match (self.functional_lease.is_some(), self.containment_lease.is_some()) {
             (false, false) => {
                 return Err("scenario platform-build leases were already closed".to_owned());
             }
@@ -128,9 +119,10 @@ pub struct PlatformBuildAdapter {
 
 impl fmt::Debug for PlatformBuildAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let open = self.state.try_borrow().is_ok_and(|state| {
-            state.functional_lease.is_some() && state.containment_lease.is_some()
-        });
+        let open = self
+            .state
+            .try_borrow()
+            .is_ok_and(|state| state.functional_lease.is_some() && state.containment_lease.is_some());
         formatter
             .debug_struct("PlatformBuildAdapter")
             .field("target", &self.target)
@@ -179,9 +171,9 @@ impl PlatformBuildAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario platform-build leases are still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario platform-build leases are still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -226,11 +218,8 @@ impl PlatformBuildAdapter {
         containment.validate_complete_descendant_containment()?;
         let target_device = match self.target {
             PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
-                let configuration = configuration_from_lease(
-                    self.target,
-                    functional,
-                    self.target_device_timestep_bits()?,
-                )?;
+                let configuration =
+                    configuration_from_lease(self.target, functional, self.target_device_timestep_bits()?)?;
                 configuration.require_exact_runner(command)?;
                 Some(configuration)
             }
@@ -256,22 +245,14 @@ impl PlatformBuildAdapter {
                         "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER",
                         owner.target_clang_wrapper_path(),
                     )
-                    .env(
-                        "CC_aarch64_linux_android",
-                        owner.target_clang_wrapper_path(),
-                    )
-                    .env(
-                        "CXX_aarch64_linux_android",
-                        owner.target_clangxx_wrapper_path(),
-                    )
+                    .env("CC_aarch64_linux_android", owner.target_clang_wrapper_path())
+                    .env("CXX_aarch64_linux_android", owner.target_clangxx_wrapper_path())
                     .env("AR_aarch64_linux_android", owner.llvm_ar_path());
-                let cargo_directory = owner.cargo_path().parent().ok_or_else(|| {
-                    "retained Android Cargo executable has no parent directory".to_owned()
-                })?;
-                set_controlled_command_path(
-                    command,
-                    &[owner.ndk_bin().to_path_buf(), cargo_directory.to_path_buf()],
-                )?;
+                let cargo_directory = owner
+                    .cargo_path()
+                    .parent()
+                    .ok_or_else(|| "retained Android Cargo executable has no parent directory".to_owned())?;
+                set_controlled_command_path(command, &[owner.ndk_bin().to_path_buf(), cargo_directory.to_path_buf()])?;
             }
             PlatformTarget::WebWasm32 => {
                 let owner = functional.web_toolchain()?;
@@ -283,9 +264,10 @@ impl PlatformBuildAdapter {
                     .env("RUSTC", owner.rustc_path())
                     .env("CARGO", owner.cargo_path())
                     .env(PLATFORM_WEB_RUST_LLD_ENV, owner.rust_lld_path());
-                let cargo_directory = owner.cargo_path().parent().ok_or_else(|| {
-                    "retained Web Cargo executable has no parent directory".to_owned()
-                })?;
+                let cargo_directory = owner
+                    .cargo_path()
+                    .parent()
+                    .ok_or_else(|| "retained Web Cargo executable has no parent directory".to_owned())?;
                 set_controlled_command_path(command, &[cargo_directory.to_path_buf()])?;
             }
             PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
@@ -295,10 +277,7 @@ impl PlatformBuildAdapter {
                     .apply_environment(command)?;
             }
         }
-        if matches!(
-            self.target,
-            PlatformTarget::AndroidArm64 | PlatformTarget::WebWasm32
-        ) {
+        if matches!(self.target, PlatformTarget::AndroidArm64 | PlatformTarget::WebWasm32) {
             command.env(PLATFORM_TOOLCHAIN_PROBE_ENV, functional.probe_id());
         }
         let requirement = runner_capability(required_capability(self.target));
@@ -388,16 +367,12 @@ impl PlatformBuildAdapter {
         let (functional, containment) = state.leases()?;
         containment.validate_complete_descendant_containment()?;
         match self.target {
-            PlatformTarget::AndroidArm64 => Ok(Some(
-                functional.android_toolchain()?.sdk_root().to_path_buf(),
-            )),
+            PlatformTarget::AndroidArm64 => Ok(Some(functional.android_toolchain()?.sdk_root().to_path_buf())),
             PlatformTarget::WebWasm32 => Ok(None),
-            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
-                Err(format!(
-                    "platform-build toolchain adapter does not qualify target `{}`",
-                    self.target
-                ))
-            }
+            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => Err(format!(
+                "platform-build toolchain adapter does not qualify target `{}`",
+                self.target
+            )),
         }
     }
 
@@ -413,17 +388,13 @@ impl PlatformBuildAdapter {
     }
 }
 
-fn installed_clock_for_target(
-    target: PlatformTarget,
-    clock: ClockControl,
-) -> Result<InstalledClockControl, String> {
+fn installed_clock_for_target(target: PlatformTarget, clock: ClockControl) -> Result<InstalledClockControl, String> {
     match (target, clock) {
-        (
-            PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android,
-            ClockControl::Fixed(timestep),
-        ) => Ok(InstalledClockControl::FixedSeconds {
-            seconds_bits: fixed_timestep_seconds(timestep)?.to_bits(),
-        }),
+        (PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android, ClockControl::Fixed(timestep)) => {
+            Ok(InstalledClockControl::FixedSeconds {
+                seconds_bits: fixed_timestep_seconds(timestep)?.to_bits(),
+            })
+        }
         (
             PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android,
             ClockControl::None | ClockControl::Wall,
@@ -433,12 +404,9 @@ fn installed_clock_for_target(
         (PlatformTarget::AndroidArm64 | PlatformTarget::WebWasm32, ClockControl::None) => {
             Ok(InstalledClockControl::None)
         }
-        (
-            PlatformTarget::AndroidArm64 | PlatformTarget::WebWasm32,
-            ClockControl::Fixed(_) | ClockControl::Wall,
-        ) => Err(format!(
-            "platform-build artifact target `{target}` requires `@clock:none`"
-        )),
+        (PlatformTarget::AndroidArm64 | PlatformTarget::WebWasm32, ClockControl::Fixed(_) | ClockControl::Wall) => Err(
+            format!("platform-build artifact target `{target}` requires `@clock:none`"),
+        ),
     }
 }
 
@@ -494,9 +462,7 @@ const fn required_capability(target: PlatformTarget) -> ScenarioCapability {
     match target {
         PlatformTarget::AndroidArm64 => ScenarioCapability::AndroidToolchain,
         PlatformTarget::WebWasm32 => ScenarioCapability::WebToolchain,
-        PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => {
-            ScenarioCapability::TargetDevice
-        }
+        PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android => ScenarioCapability::TargetDevice,
     }
 }
 
@@ -519,10 +485,7 @@ fn validate_lease_for_target(
     }
 }
 
-fn toolchain_executable_identity_token(
-    target: PlatformTarget,
-    lease: &CapabilityProbeLease,
-) -> Result<String, String> {
+fn toolchain_executable_identity_token(target: PlatformTarget, lease: &CapabilityProbeLease) -> Result<String, String> {
     match target {
         PlatformTarget::AndroidArm64 => lease.android_toolchain()?.executable_identity_token(),
         PlatformTarget::WebWasm32 => lease.web_toolchain()?.executable_identity_token(),
@@ -539,9 +502,10 @@ impl ScenarioScope {
                 .plan
                 .as_ref()
                 .ok_or_else(|| "platform-build installation requires a scenario plan".to_owned())?;
-            let target = plan.metadata().platform_target.ok_or_else(|| {
-                "platform-build installation requires an exact platform target".to_owned()
-            })?;
+            let target = plan
+                .metadata()
+                .platform_target
+                .ok_or_else(|| "platform-build installation requires an exact platform target".to_owned())?;
             (
                 plan.metadata().adapters.clone(),
                 target,

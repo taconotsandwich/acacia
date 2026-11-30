@@ -1,13 +1,7 @@
 use super::*;
 use acacia_editor::presentation::asset_structure::AssetStructurePanel;
 
-fn point(
-    app: &App,
-    entity: acacia_core::Entity,
-    tree: &str,
-    key: &str,
-    disclosure: bool,
-) -> [f32; 2] {
+fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, disclosure: bool) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let local = match (tree, disclosure) {
@@ -23,10 +17,7 @@ fn point(
         )
         .unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 fn key(app: &mut App, name: &str) {
@@ -139,15 +130,7 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
     key(&mut app, "Delete");
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
     key(&mut app, "Escape");
-    assert!(
-        thread
-            .handle()
-            .read()
-            .snapshot
-            .presentation
-            .rename
-            .is_none()
-    );
+    assert!(thread.handle().read().snapshot.presentation.rename.is_none());
     assert_eq!(thread.handle().read().snapshot.selected_node_id, selected);
     click_at(&mut app, row);
     app.world
@@ -209,10 +192,7 @@ fn structure_rows_take_no_keys_and_the_edit_menu_keeps_to_world_nodes() {
     }
     let snapshot = thread.handle().read().snapshot;
     assert!(snapshot.presentation.rename.is_none(), "F2 renames nothing");
-    assert_eq!(
-        AssetStructurePanel::from_snapshot(&snapshot).rows.len(),
-        count
-    );
+    assert_eq!(AssetStructurePanel::from_snapshot(&snapshot).rows.len(), count);
     assert_eq!(selection(&thread), target, "Escape keeps the selection");
     assert!(snapshot.selected_node_ids.is_empty());
     for id in ["rename", "duplicate", "delete"] {

@@ -54,9 +54,8 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
             let mut tap = take_analyzer(&receiver, BusId(0)).unwrap();
             let samples: Vec<f32> = (0..4)
                 .flat_map(|frame| {
-                    (0..channels).map(move |channel| {
-                        (channel + 1) as f32 / 128.0 * if frame % 2 == 0 { 1.0 } else { -1.0 }
-                    })
+                    (0..channels)
+                        .map(move |channel| (channel + 1) as f32 / 128.0 * if frame % 2 == 0 { 1.0 } else { -1.0 })
                 })
                 .collect();
             let operations = measure_memory_operations(|| tap.analyze(&samples, channels, RATE, 0));
@@ -73,18 +72,12 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
             } else {
                 layout.clone()
             };
-            assert_eq!(
-                metadata.speaker_layout,
-                layout.speakers().map(|_| expected_layout)
-            );
+            assert_eq!(metadata.speaker_layout, layout.speakers().map(|_| expected_layout));
             if layout.speakers().is_none() {
                 assert_eq!(&bytes[40..44], &[0; 4]);
             }
             let (spec, actual) = read_back(&file.0);
-            assert_eq!(
-                (usize::from(spec.channels), spec.sample_rate),
-                (channels, RATE)
-            );
+            assert_eq!((usize::from(spec.channels), spec.sample_rate), (channels, RATE));
             let expected: Vec<f32> = samples
                 .chunks_exact(channels)
                 .flat_map(|frame| order.iter().map(move |index| frame[*index]))
@@ -110,10 +103,7 @@ fn controls() -> (AudioMixer, crossbeam_channel::Receiver<AudioCommand>) {
     let config = config();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(sender, &config);
-    (
-        AudioMixer::new(audio.mixer_parts(), &config).unwrap(),
-        receiver,
-    )
+    (AudioMixer::new(audio.mixer_parts(), &config).unwrap(), receiver)
 }
 
 fn take_analyzer(
@@ -121,11 +111,7 @@ fn take_analyzer(
     expected_bus: BusId,
 ) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
-        AudioCommand::SetBusAnalyzer {
-            bus,
-            slot,
-            analyzer,
-        } => {
+        AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => {
             assert_eq!(bus, expected_bus);
             assert_eq!(slot, SLOT);
             analyzer
@@ -135,11 +121,7 @@ fn take_analyzer(
 }
 
 /// The mixer side started a capture and handed its tap to `engine`.
-fn tapped(
-    receiver: &crossbeam_channel::Receiver<AudioCommand>,
-    bus: BusId,
-    engine: &mut MixerEngine,
-) {
+fn tapped(receiver: &crossbeam_channel::Receiver<AudioCommand>, bus: BusId, engine: &mut MixerEngine) {
     let analyzer = take_analyzer(receiver, bus).expect("a tap to install");
     engine
         .apply_command(AudioCommand::SetBusAnalyzer {
@@ -216,10 +198,7 @@ fn read_back(path: &Path) -> (hound::WavSpec, Vec<f32>) {
     let mut reader = hound::WavReader::open(path).expect("a finished file");
     let spec = reader.spec();
     let samples = match spec.sample_format {
-        hound::SampleFormat::Float => reader
-            .samples::<f32>()
-            .map(|sample| sample.unwrap())
-            .collect(),
+        hound::SampleFormat::Float => reader.samples::<f32>().map(|sample| sample.unwrap()).collect(),
         hound::SampleFormat::Int => reader
             .samples::<i16>()
             .map(|sample| f32::from(sample.unwrap()) / 32_768.0)
@@ -366,10 +345,7 @@ fn pausing_requires_an_active_capture_on_a_valid_bus() {
     ));
     assert!(matches!(
         mixer.set_capture_paused(BusId(0), true),
-        Err(AudioError::InvalidParameter {
-            name: "capture",
-            ..
-        })
+        Err(AudioError::InvalidParameter { name: "capture", .. })
     ));
     assert!(receiver.is_empty());
 }
@@ -451,12 +427,8 @@ fn a_block_of_another_shape_is_dropped() {
 fn an_unwritable_path_is_refused() {
     let (mut mixer, receiver) = controls();
     let bus = mixer.find_bus("Voice").unwrap();
-    let path = std::env::temp_dir()
-        .join("acacia-capture-no-such-dir")
-        .join("take.wav");
-    let error = mixer
-        .start_capture(bus, &path, &float_options())
-        .unwrap_err();
+    let path = std::env::temp_dir().join("acacia-capture-no-such-dir").join("take.wav");
+    let error = mixer.start_capture(bus, &path, &float_options()).unwrap_err();
     assert!(matches!(error, AudioError::Io(_)), "{error}");
     assert!(receiver.is_empty());
     assert!(!mixer.capture_running(bus));
@@ -471,20 +443,14 @@ fn unknown_buses_and_bad_options_are_refused_before_the_file_exists() {
         mixer.start_capture(BusId(99), &file.0, &float_options()),
         Err(AudioError::InvalidBus(_))
     ));
-    assert!(matches!(
-        mixer.stop_capture(BusId(99)),
-        Err(AudioError::InvalidBus(_))
-    ));
+    assert!(matches!(mixer.stop_capture(BusId(99)), Err(AudioError::InvalidBus(_))));
     let options = AudioCaptureOptions {
         buffer_ms: 0,
         ..Default::default()
     };
     assert!(matches!(
         mixer.start_capture(bus, &file.0, &options),
-        Err(AudioError::InvalidParameter {
-            name: "buffer_ms",
-            ..
-        })
+        Err(AudioError::InvalidParameter { name: "buffer_ms", .. })
     ));
     assert!(!file.0.exists());
     assert_eq!(mixer.stop_capture(bus).unwrap(), None);
@@ -498,15 +464,11 @@ fn a_second_start_closes_the_first_file_and_the_mixer_closes_the_last() {
     let bus = mixer.find_bus("Voice").unwrap();
     let first = Scratch::new("first");
     let second = Scratch::new("second");
-    mixer
-        .start_capture(bus, &first.0, &float_options())
-        .unwrap();
+    mixer.start_capture(bus, &first.0, &float_options()).unwrap();
     let mut first_tap = take_analyzer(&receiver, bus).unwrap();
     first_tap.analyze(&clip(BLOCK), 2, RATE, 0);
 
-    mixer
-        .start_capture(bus, &second.0, &float_options())
-        .unwrap();
+    mixer.start_capture(bus, &second.0, &float_options()).unwrap();
     let (_, samples) = read_back(&first.0);
     assert_eq!(samples.len(), BLOCK * 2, "the first file is complete");
     drop(first_tap);

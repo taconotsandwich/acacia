@@ -21,26 +21,19 @@ pub(super) fn place<'a>(
 ) {
     let mut separated = BTreeSet::new();
     for entry in declared {
-        let segments: Vec<&str> = entry
-            .title
-            .split('/')
-            .filter(|segment| !segment.is_empty())
-            .collect();
+        let segments: Vec<&str> = entry.title.split('/').filter(|segment| !segment.is_empty()).collect();
         let Some((label, [top, path @ ..])) = segments.split_last() else {
             managed.entries.push(managed_item(entry));
             continue;
         };
-        let index = menus
-            .iter()
-            .position(|menu| menu.label == *top)
-            .unwrap_or_else(|| {
-                let window = menus
-                    .iter()
-                    .position(|menu| menu.id == "menu-window")
-                    .unwrap_or(menus.len());
-                menus.insert(window, declared_menu(top, top));
-                window
-            });
+        let index = menus.iter().position(|menu| menu.label == *top).unwrap_or_else(|| {
+            let window = menus
+                .iter()
+                .position(|menu| menu.id == "menu-window")
+                .unwrap_or(menus.len());
+            menus.insert(window, declared_menu(top, top));
+            window
+        });
         let mut menu = &mut menus[index];
         let mut prefix = (*top).to_owned();
         for segment in path {
@@ -85,11 +78,7 @@ pub(super) fn slot(menus: &mut Vec<WindowMenu>, managed: &mut WindowMenu) {
     });
 }
 
-fn slot_entries(
-    entries: &mut Vec<Entry>,
-    slots: &mut impl Iterator<Item = &'static str>,
-    managed: &mut WindowMenu,
-) {
+fn slot_entries(entries: &mut Vec<Entry>, slots: &mut impl Iterator<Item = &'static str>, managed: &mut WindowMenu) {
     entries.retain_mut(|entry| {
         let Entry::Menu(menu) = entry else {
             return true;
@@ -104,11 +93,7 @@ fn slot_entries(
 
 /// Gives a declared `menu` the next slot; false when none is left and its
 /// items went to Managed. A built-in menu keeps its own popup.
-fn take_slot(
-    menu: &mut WindowMenu,
-    slots: &mut impl Iterator<Item = &'static str>,
-    managed: &mut WindowMenu,
-) -> bool {
+fn take_slot(menu: &mut WindowMenu, slots: &mut impl Iterator<Item = &'static str>, managed: &mut WindowMenu) -> bool {
     let Some(path) = menu.id.strip_prefix(DECLARED).map(str::to_owned) else {
         return true;
     };
@@ -241,11 +226,7 @@ mod tests {
 
     #[test]
     fn middle_segments_nest_and_join_existing_submenus() {
-        let (menus, _) = placed(&[
-            "Tools/Bake/Lights",
-            "Tools/Bake/Probes",
-            "Assets/Create/Noise",
-        ]);
+        let (menus, _) = placed(&["Tools/Bake/Lights", "Tools/Bake/Probes", "Assets/Create/Noise"]);
 
         assert_eq!(
             outline(&menus[2].entries),
@@ -322,10 +303,7 @@ mod tests {
         let Entry::Menu(last) = menus[2].entries.last().unwrap() else {
             panic!("A ends with a submenu");
         };
-        assert_eq!(
-            (last.label.as_str(), last.id.as_str()),
-            ("S7", "menu-declared-sub-7")
-        );
+        assert_eq!((last.label.as_str(), last.id.as_str()), ("S7", "menu-declared-sub-7"));
         assert_eq!(
             outline(&managed.entries),
             [

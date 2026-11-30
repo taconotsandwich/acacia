@@ -2,9 +2,7 @@ use std::collections::HashMap;
 
 use acacia_animation3d::{AnimationCurve, InterpolationMode, Keyframe};
 use acacia_editor::project::{is_timeline_type, open_project_dir_from_state, read_data_document};
-use acacia_editor::state::{
-    EditorState, TimelineSampleEdit, TimelineSampleValue, normalize_active_components,
-};
+use acacia_editor::state::{EditorState, TimelineSampleEdit, TimelineSampleValue, normalize_active_components};
 use acacia_node::NodeFile;
 use glam::{Quat, Vec3};
 
@@ -27,11 +25,7 @@ where
 /// Local time inside a clip after its speed multiplier (C# `ClipLocalTime`).
 /// Zero-duration event clips report local time 0.
 fn timeline_clip_local_time(start: f32, duration: f32, speed: f32, time: f32) -> f32 {
-    if duration <= 0.0 {
-        0.0
-    } else {
-        (time - start) * speed
-    }
+    if duration <= 0.0 { 0.0 } else { (time - start) * speed }
 }
 
 /// Equality within the C# runtime's relative tolerance (`AcaciaMath.Approximately`:
@@ -57,19 +51,9 @@ fn timeline_clip_is_active(start: f32, duration: f32, time: f32) -> bool {
 /// clip, lifted/dropped by linear in/out ramps. The editor cannot yet author
 /// non-linear blend-curve ramps, so ramps are sampled linearly here; once a clip
 /// has no ramps (the default) the weight is exactly 1 and this is moot.
-fn timeline_clip_blend_weight(
-    start: f32,
-    duration: f32,
-    blend_in: f32,
-    blend_out: f32,
-    time: f32,
-) -> f32 {
+fn timeline_clip_blend_weight(start: f32, duration: f32, blend_in: f32, blend_out: f32, time: f32) -> f32 {
     if duration <= 0.0 {
-        return if timeline_approximately(time, start) {
-            1.0
-        } else {
-            0.0
-        };
+        return if timeline_approximately(time, start) { 1.0 } else { 0.0 };
     }
     let end = start + duration;
     if time < start || time >= end {
@@ -94,10 +78,7 @@ fn timeline_clip_blend_weight(
 /// Parse a clip's `interpolation` key into a curve interpolation mode, defaulting
 /// to `Linear` (the C# loader's default).
 fn timeline_interpolation_mode(clip: &acacia_binary::Table) -> InterpolationMode {
-    match clip
-        .get("interpolation")
-        .and_then(acacia_binary::Value::as_str)
-    {
+    match clip.get("interpolation").and_then(acacia_binary::Value::as_str) {
         Some("Step") => InterpolationMode::Step,
         Some("CubicSpline") => InterpolationMode::CubicSpline,
         _ => InterpolationMode::Linear,
@@ -105,10 +86,7 @@ fn timeline_interpolation_mode(clip: &acacia_binary::Table) -> InterpolationMode
 }
 
 /// Read a fixed-length float vector from a keyframe `value` array.
-fn timeline_value_components(
-    value: Option<&acacia_binary::Value>,
-    expected: usize,
-) -> Option<Vec<f32>> {
+fn timeline_value_components(value: Option<&acacia_binary::Value>, expected: usize) -> Option<Vec<f32>> {
     if expected == 1 && value?.as_array().is_none() {
         return Some(vec![timeline_number(value)]);
     }
@@ -116,12 +94,7 @@ fn timeline_value_components(
     if array.len() != expected {
         return None;
     }
-    Some(
-        array
-            .iter()
-            .map(|item| timeline_number(Some(item)))
-            .collect(),
-    )
+    Some(array.iter().map(|item| timeline_number(Some(item))).collect())
 }
 
 /// Shared placement fields for a sample clip (everything but the typed curve).
@@ -139,10 +112,7 @@ fn timeline_sample_clip_timing(clip: &acacia_binary::Table) -> (f32, f32, f32, f
 
 /// Parse a position or scale clip into a Vec3 sample clip. A 2D clip's keys
 /// hold fewer than three components, and the rest stay zero.
-fn timeline_parse_vec3_clip(
-    clip: &acacia_binary::Table,
-    components: usize,
-) -> Option<TimelineSampleClip<Vec3>> {
+fn timeline_parse_vec3_clip(clip: &acacia_binary::Table, components: usize) -> Option<TimelineSampleClip<Vec3>> {
     let keyframes_array = clip.get("keyframes")?.as_array()?;
     let mut keyframes = Vec::new();
     for keyframe in keyframes_array {
@@ -219,13 +189,7 @@ where
         if !timeline_clip_is_active(clip.start, clip.duration, time) {
             continue;
         }
-        let weight = timeline_clip_blend_weight(
-            clip.start,
-            clip.duration,
-            clip.blend_in,
-            clip.blend_out,
-            time,
-        );
+        let weight = timeline_clip_blend_weight(clip.start, clip.duration, clip.blend_in, clip.blend_out, time);
         // A clip ramped to weight 0 contributes nothing at runtime (the C#
         // blend pool early-returns on `weight <= 0`, leaving the prior pose), so
         // it must not emit a preview sample either. Dropping it here also keeps
@@ -245,20 +209,14 @@ where
 /// track posts at `time`: one per active clip (<=2), mirroring how the C# runtime
 /// posts each clip to the per-`(entity, property)` blend pool. Empty when no clip
 /// is active, so the node keeps its authored value.
-fn timeline_vec3_contributions(
-    clips: &[acacia_binary::Value],
-    time: f32,
-    components: usize,
-) -> Vec<(Vec3, f32)> {
-    timeline_active_clips(clips, time, |clip| {
-        timeline_parse_vec3_clip(clip, components)
-    })
-    .into_iter()
-    .map(|(clip, weight)| {
-        let local = timeline_clip_local_time(clip.start, clip.duration, clip.speed, time);
-        (clip.curve.sample(local), weight)
-    })
-    .collect()
+fn timeline_vec3_contributions(clips: &[acacia_binary::Value], time: f32, components: usize) -> Vec<(Vec3, f32)> {
+    timeline_active_clips(clips, time, |clip| timeline_parse_vec3_clip(clip, components))
+        .into_iter()
+        .map(|(clip, weight)| {
+            let local = timeline_clip_local_time(clip.start, clip.duration, clip.speed, time);
+            (clip.curve.sample(local), weight)
+        })
+        .collect()
 }
 
 /// The `(sampled value, blend weight)` contributions a quaternion (rotation)
@@ -322,10 +280,7 @@ impl TimelineQuatPool {
 }
 
 /// The clips of a track active at `time`, read for what entering them does.
-fn timeline_entered_clips(
-    clips: &[acacia_binary::Value],
-    time: f32,
-) -> impl Iterator<Item = &acacia_binary::Table> {
+fn timeline_entered_clips(clips: &[acacia_binary::Value], time: f32) -> impl Iterator<Item = &acacia_binary::Table> {
     clips
         .iter()
         .filter_map(acacia_binary::Value::as_table)
@@ -336,10 +291,7 @@ fn timeline_entered_clips(
 }
 
 /// Find (or create, preserving first-seen order) the per-node pool for `node`.
-fn timeline_pool_for<'pools, P: Default>(
-    pools: &'pools mut Vec<(String, P)>,
-    node: &str,
-) -> &'pools mut P {
+fn timeline_pool_for<'pools, P: Default>(pools: &'pools mut Vec<(String, P)>, node: &str) -> &'pools mut P {
     if let Some(index) = pools.iter().position(|(name, _)| name == node) {
         &mut pools[index].1
     } else {
@@ -427,10 +379,7 @@ fn timeline_descriptor_samples(
 /// node's enabled state while a clip of theirs is entered; of several, the last in
 /// the document wins, as at runtime. Every other built-in track type drives what
 /// only the running game has, so scrubbing does not show it.
-pub(in crate::project) fn sample_timeline_table(
-    table: &acacia_binary::Table,
-    time: f32,
-) -> Vec<TimelineSampleEdit> {
+pub(in crate::project) fn sample_timeline_table(table: &acacia_binary::Table, time: f32) -> Vec<TimelineSampleEdit> {
     let mut edits = Vec::new();
     let Some(tracks) = table.get("tracks").and_then(acacia_binary::Value::as_array) else {
         return edits;
@@ -462,12 +411,7 @@ pub(in crate::project) fn sample_timeline_table(
             .and_then(acacia_binary::Value::as_str)
             .unwrap_or_default();
         if let Some(descriptor) = timeline_track_descriptor(type_name) {
-            registered.extend(timeline_descriptor_samples(
-                descriptor.as_ref(),
-                track,
-                clips,
-                time,
-            ));
+            registered.extend(timeline_descriptor_samples(descriptor.as_ref(), track, clips, time));
         }
         let Some(node) = track.get("binding").and_then(acacia_binary::Value::as_str) else {
             continue;
@@ -508,9 +452,7 @@ pub(in crate::project) fn sample_timeline_table(
     timeline_push_vec3_edits(&mut edits, positions, |value| {
         TimelineSampleValue::Position(value.to_array())
     });
-    timeline_push_vec3_edits(&mut edits, scales, |value| {
-        TimelineSampleValue::Scale(value.to_array())
-    });
+    timeline_push_vec3_edits(&mut edits, scales, |value| TimelineSampleValue::Scale(value.to_array()));
     timeline_push_vec3_edits(&mut edits, positions_2d, |value| {
         TimelineSampleValue::Position2D([value.x, value.y])
     });
@@ -520,14 +462,10 @@ pub(in crate::project) fn sample_timeline_table(
     timeline_push_vec3_edits(&mut edits, scales_2d, |value| {
         TimelineSampleValue::Scale2D([value.x, value.y])
     });
-    edits.extend(
-        enabled
-            .into_iter()
-            .map(|(node, enabled)| TimelineSampleEdit {
-                node,
-                value: TimelineSampleValue::Enabled(enabled),
-            }),
-    );
+    edits.extend(enabled.into_iter().map(|(node, enabled)| TimelineSampleEdit {
+        node,
+        value: TimelineSampleValue::Enabled(enabled),
+    }));
     for (node, pool) in rotations {
         if let Some(value) = pool.value() {
             edits.push(TimelineSampleEdit {

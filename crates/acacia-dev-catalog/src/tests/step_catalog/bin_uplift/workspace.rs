@@ -88,11 +88,7 @@ fn units(files: &[&Path]) -> Result<Vec<Arc<source::Unit>>, String> {
             .collect::<Vec<_>>();
         let mut units = Vec::new();
         for worker in workers {
-            units.extend(
-                worker
-                    .join()
-                    .map_err(|_| "a parsing thread panicked".to_owned())??,
-            );
+            units.extend(worker.join().map_err(|_| "a parsing thread panicked".to_owned())??);
         }
         Ok(units)
     })
@@ -115,12 +111,7 @@ impl Workspace {
         let locked = locked_packages(root)?;
         let incoming = packages
             .iter()
-            .flat_map(|owner| {
-                owner
-                    .dependencies
-                    .iter()
-                    .map(|dependency| dependency.name.as_str())
-            })
+            .flat_map(|owner| owner.dependencies.iter().map(|dependency| dependency.name.as_str()))
             .collect::<BTreeSet<_>>();
         let sources_known = packages
             .iter()
@@ -130,12 +121,7 @@ impl Workspace {
                     package.name.as_str() == dependency.name
                         && dependency.source.is_none()
                         && dependency.path.as_deref() == package.manifest_path.parent()
-                }) || (dependency
-                    .source
-                    .as_ref()
-                    .map(ToString::to_string)
-                    .as_deref()
-                    == Some(CRATES_IO)
+                }) || (dependency.source.as_ref().map(ToString::to_string).as_deref() == Some(CRATES_IO)
                     && locked.registry.contains(&dependency.name))
             });
         let mut members = BTreeMap::new();
@@ -145,28 +131,22 @@ impl Workspace {
         let mut targets = Vec::new();
         let mut scripts = Vec::new();
         for package in &packages {
-            let member = members
-                .entry(package.name.to_string())
-                .or_insert_with(|| Member {
-                    manifest: package
-                        .manifest_path
-                        .as_std_path()
-                        .strip_prefix(root)
-                        .map_or_else(
-                            |_| package.manifest_path.to_string(),
-                            |path| path.to_string_lossy().into_owned(),
-                        ),
-                    bins: Vec::new(),
-                    default_run: package.default_run.clone(),
-                    build_script: package
-                        .targets
-                        .iter()
-                        .any(|target| target.kind.contains(&TargetKind::CustomBuild)),
-                    feature_absence: sources_known
-                        && locked.unique.contains(package.name.as_str())
-                        && !incoming.contains(package.name.as_str())
-                        && !locked.incoming.contains(package.name.as_str()),
-                });
+            let member = members.entry(package.name.to_string()).or_insert_with(|| Member {
+                manifest: package.manifest_path.as_std_path().strip_prefix(root).map_or_else(
+                    |_| package.manifest_path.to_string(),
+                    |path| path.to_string_lossy().into_owned(),
+                ),
+                bins: Vec::new(),
+                default_run: package.default_run.clone(),
+                build_script: package
+                    .targets
+                    .iter()
+                    .any(|target| target.kind.contains(&TargetKind::CustomBuild)),
+                feature_absence: sources_known
+                    && locked.unique.contains(package.name.as_str())
+                    && !incoming.contains(package.name.as_str())
+                    && !locked.incoming.contains(package.name.as_str()),
+            });
             for target in &package.targets {
                 if target.kind.contains(&TargetKind::CustomBuild) {
                     scripts.push(target.src_path.as_std_path());
@@ -176,10 +156,7 @@ impl Workspace {
                     member.bins.push(target.name.clone());
                 }
                 if library(&target.kind) {
-                    libraries.insert(
-                        package.name.to_string(),
-                        (targets.len(), target.name.replace('-', "_")),
-                    );
+                    libraries.insert(package.name.to_string(), (targets.len(), target.name.replace('-', "_")));
                 }
                 targets.push((package, target));
             }
@@ -194,8 +171,7 @@ impl Workspace {
         for (file, unit) in scripts.iter().zip(&script_units) {
             let Some(package) = packages.iter().find(|package| {
                 package.targets.iter().any(|target| {
-                    target.kind.contains(&TargetKind::CustomBuild)
-                        && target.src_path.as_std_path() == *file
+                    target.kind.contains(&TargetKind::CustomBuild) && target.src_path.as_std_path() == *file
                 })
             }) else {
                 continue;
@@ -210,10 +186,7 @@ impl Workspace {
                 .dependencies
                 .iter()
                 .any(|dependency| dependency.kind == DependencyKind::Build);
-            if one_script
-                && no_build_dependencies
-                && unit.feature_neutral_build_script == Some(true)
-            {
+            if one_script && no_build_dependencies && unit.feature_neutral_build_script == Some(true) {
                 members.get_mut(package.name.as_str()).unwrap().build_script = false;
             }
         }
@@ -221,11 +194,7 @@ impl Workspace {
             .iter()
             .zip(parsed)
             .map(|((package, target), unit)| {
-                let mut kinds = target
-                    .kind
-                    .iter()
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>();
+                let mut kinds = target.kind.iter().map(ToString::to_string).collect::<Vec<_>>();
                 kinds.sort();
                 kinds.dedup();
                 Crate {
@@ -265,13 +234,15 @@ impl Workspace {
                             .unwrap_or(&dependency.name)
                             .replace('-', "_");
                         let source = dependency.source.as_ref().map(ToString::to_string);
-                        krate.external_dependencies.entry(name).or_default().insert(
-                            ExternalDependency::from_metadata(
+                        krate
+                            .external_dependencies
+                            .entry(name)
+                            .or_default()
+                            .insert(ExternalDependency::from_metadata(
                                 &dependency.name,
                                 source.as_deref(),
                                 locked.registry.contains(&dependency.name),
-                            ),
-                        );
+                            ));
                         continue;
                     };
                     let ident = dependency
@@ -298,9 +269,10 @@ impl Workspace {
                 .map(|dependency| dependency.rename.as_deref().unwrap_or(&dependency.name))
                 .collect::<BTreeSet<_>>();
             for alias in aliases {
-                let mut declarations = package.dependencies.iter().filter(|dependency| {
-                    dependency.rename.as_deref().unwrap_or(&dependency.name) == alias
-                });
+                let mut declarations = package
+                    .dependencies
+                    .iter()
+                    .filter(|dependency| dependency.rename.as_deref().unwrap_or(&dependency.name) == alias);
                 if !declarations.all(|dependency| dependency.optional) {
                     continue;
                 }
@@ -317,10 +289,10 @@ impl Workspace {
                     .map(|(feature, _)| feature.clone())
                     .collect::<BTreeSet<_>>();
                 if !activators.is_empty() {
-                    workspace.program.optional_dependencies.insert(
-                        (package.name.to_string(), alias.replace('-', "_")),
-                        activators,
-                    );
+                    workspace
+                        .program
+                        .optional_dependencies
+                        .insert((package.name.to_string(), alias.replace('-', "_")), activators);
                 }
             }
         }
@@ -347,12 +319,7 @@ impl Workspace {
         }
         let bins = members
             .iter()
-            .flat_map(|(package, member)| {
-                member
-                    .bins
-                    .iter()
-                    .map(move |bin| (bin.clone(), package.clone()))
-            })
+            .flat_map(|(package, member)| member.bins.iter().map(move |bin| (bin.clone(), package.clone())))
             .collect();
         let mut watched = BTreeSet::new();
         for (script, unit) in scripts {
@@ -392,11 +359,7 @@ fn rerun_variables(unit: &source::Unit) -> Result<BTreeSet<String>, String> {
             .iter()
             .filter(|item| item.kind == source::Kind::Value && item.name == name)
             .find_map(|item| item.names.literals.first().cloned())
-            .or_else(|| {
-                selected
-                    .iter()
-                    .find_map(|names| names.consts.get(name).cloned())
-            })
+            .or_else(|| selected.iter().find_map(|names| names.consts.get(name).cloned()))
     };
     let mut found = BTreeSet::new();
     for literal in selected.iter().flat_map(|names| &names.literals) {
@@ -438,8 +401,8 @@ fn locked_packages(root: &Path) -> Result<LockedPackages, String> {
         }
         Err(error) => return Err(format!("read Cargo.lock for API ownership: {error}")),
     };
-    let lock: toml::Value = toml::from_str(&text)
-        .map_err(|error| format!("parse Cargo.lock for API ownership: {error}"))?;
+    let lock: toml::Value =
+        toml::from_str(&text).map_err(|error| format!("parse Cargo.lock for API ownership: {error}"))?;
     let packages = lock
         .get("package")
         .and_then(toml::Value::as_array)
@@ -468,9 +431,7 @@ fn locked_packages(root: &Path) -> Result<LockedPackages, String> {
         let checksum = package
             .get("checksum")
             .and_then(toml::Value::as_str)
-            .is_some_and(|value| {
-                value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
-            });
+            .is_some_and(|value| value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()));
         *names.entry(name.to_owned()).or_insert(true) &= registry && checksum;
     }
     Ok(LockedPackages {

@@ -6,16 +6,9 @@ use crate::{DomAccess, Stylesheet};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StructuralMatches(Vec<[usize; 3]>);
 
-pub fn structural_matches(
-    dom: &dyn DomAccess,
-    stylesheets: &[Stylesheet],
-    node: u32,
-) -> StructuralMatches {
+pub fn structural_matches(dom: &dyn DomAccess, stylesheets: &[Stylesheet], node: u32) -> StructuralMatches {
     let mut matched = Vec::new();
-    for (sheet, stylesheet) in std::iter::once(&*super::UA_STYLESHEET)
-        .chain(stylesheets)
-        .enumerate()
-    {
+    for (sheet, stylesheet) in std::iter::once(&*super::UA_STYLESHEET).chain(stylesheets).enumerate() {
         for (rule, selector) in stylesheet.rules.structural_candidates(dom, node) {
             let candidate = &stylesheet.rules[rule].selectors[selector];
             if candidate.matches_pseudo(dom, node, candidate.pseudo_element()) {

@@ -80,27 +80,16 @@ fn preset(names: &[&str]) -> AudioPreset {
 fn impulse() -> Handle<AudioClip> {
     let handle = Handle::new(acacia_core::AssetId::new());
     handle.set_loading();
-    handle.set_loaded(AudioClip::buffered(
-        std::sync::Arc::from([0.25]),
-        1_000,
-        1,
-        1,
-        0.001,
-    ));
+    handle.set_loaded(AudioClip::buffered(std::sync::Arc::from([0.25]), 1_000, 1, 1, 0.001));
     handle
 }
 
 #[test]
 fn missing_preset_assets_preserve_the_existing_chain_and_rendered_audio() {
     let mut h = Harness::new();
-    h.audio
-        .apply_preset(h.voice, &preset(&["missing"]))
-        .unwrap();
+    h.audio.apply_preset(h.voice, &preset(&["missing"])).unwrap();
     assert!(h.commands.is_empty());
-    assert_eq!(
-        h.audio.preset_load_state(h.voice),
-        Some(&EffectLoadState::Loading)
-    );
+    assert_eq!(h.audio.preset_load_state(h.voice), Some(&EffectLoadState::Loading));
     h.assert_original();
     h.audio
         .update_impulse_responses(|_| Err(AudioError::Decode("missing asset".into())));
@@ -117,16 +106,9 @@ fn partial_preset_loading_installs_nothing_and_failure_releases_prepared_effects
     let first = impulse();
     let second = Handle::new(acacia_core::AssetId::new());
     second.set_loading();
+    h.audio.apply_preset(h.voice, &preset(&["first", "second"])).unwrap();
     h.audio
-        .apply_preset(h.voice, &preset(&["first", "second"]))
-        .unwrap();
-    h.audio.update_impulse_responses(|name| {
-        Ok(if name == "first" {
-            first.clone()
-        } else {
-            second.clone()
-        })
-    });
+        .update_impulse_responses(|name| Ok(if name == "first" { first.clone() } else { second.clone() }));
     assert!(h.commands.is_empty());
     h.assert_original();
     second.set_failed(std::sync::Arc::new(acacia_loader::AssetError::Deserialize(
@@ -149,23 +131,15 @@ fn prepared_preset_survives_queue_pressure_and_installs_in_one_command() {
     h.audio.set_volume(h.voice, 1.0, Fade::NONE).unwrap();
     let room = impulse();
     h.audio.update_impulse_responses(|_| Ok(room.clone()));
-    assert_eq!(
-        h.audio.preset_load_state(h.voice),
-        Some(&EffectLoadState::Loading)
-    );
+    assert_eq!(h.audio.preset_load_state(h.voice), Some(&EffectLoadState::Loading));
     h.assert_original();
     h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
     h.audio
         .update_impulse_responses(|_| panic!("prepared effect must be retained for retry"));
-    assert_eq!(
-        h.audio.preset_load_state(h.voice),
-        Some(&EffectLoadState::Ready)
-    );
+    assert_eq!(h.audio.preset_load_state(h.voice), Some(&EffectLoadState::Ready));
     assert!(h.audio.effect(h.old).is_none());
     let command = h.commands.recv().unwrap();
-    assert!(
-        matches!(&command, AudioCommand::SetVoicePreset { effects, .. } if effects.slots[0].is_some())
-    );
+    assert!(matches!(&command, AudioCommand::SetVoicePreset { effects, .. } if effects.slots[0].is_some()));
     assert!(h.commands.is_empty());
     let mut output = [0.0; 64];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -186,9 +160,7 @@ fn prepared_preset_survives_queue_pressure_and_installs_in_one_command() {
 fn newer_presets_and_changed_effect_targets_cannot_install_stale_requests() {
     let mut h = Harness::new();
     h.audio.apply_preset(h.voice, &preset(&["old"])).unwrap();
-    h.audio
-        .apply_preset(h.voice, &AudioPreset::default())
-        .unwrap();
+    h.audio.apply_preset(h.voice, &AudioPreset::default()).unwrap();
     h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
     h.audio
         .update_impulse_responses(|_| panic!("new preset cancels the old request"));

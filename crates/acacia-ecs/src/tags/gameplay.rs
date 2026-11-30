@@ -44,10 +44,7 @@ impl TagRegistry {
     }
 
     // Retained names keep their IDs; retired IDs are never reused in this world.
-    pub fn reconfigured(
-        &self,
-        names: impl IntoIterator<Item = impl AsRef<str>>,
-    ) -> Result<Self, String> {
+    pub fn reconfigured(&self, names: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Self, String> {
         let mut declared = BTreeSet::new();
         let mut all = BTreeSet::new();
         for name in names {
@@ -78,9 +75,7 @@ impl TagRegistry {
         }
         for name in &all {
             let id = registry.names[name];
-            let ancestors = ancestor_names(name)
-                .map(|ancestor| registry.names[ancestor])
-                .collect();
+            let ancestors = ancestor_names(name).map(|ancestor| registry.names[ancestor]).collect();
             registry.entries[id.0 as usize].as_mut().unwrap().ancestors = ancestors;
         }
         Ok(registry)
@@ -244,11 +239,7 @@ impl TagQuery {
 }
 
 impl World {
-    pub fn set_tags(
-        &mut self,
-        entity: Entity,
-        names: impl IntoIterator<Item = impl AsRef<str>>,
-    ) -> Result<(), String> {
+    pub fn set_tags(&mut self, entity: Entity, names: impl IntoIterator<Item = impl AsRef<str>>) -> Result<(), String> {
         if !self.is_alive(entity) {
             return Err("entity is not alive".to_string());
         }

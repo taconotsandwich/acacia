@@ -35,10 +35,7 @@ struct Parameter<T> {
     name: &'static str,
     blend: ZoneBlend,
     // Only an evaluation applies a zone, and evaluation needs a dimension.
-    #[cfg_attr(
-        not(any(feature = "dimension-2d", feature = "dimension-3d")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(any(feature = "dimension-2d", feature = "dimension-3d")), allow(dead_code))]
     apply: ApplyFn<T>,
     #[cfg(any(feature = "authoring", test))]
     encode: EncodeFn<T>,
@@ -53,9 +50,7 @@ pub struct ZoneParameters<T> {
 
 impl<T: 'static> ZoneParameters<T> {
     fn new() -> Self {
-        Self {
-            parameters: Vec::new(),
-        }
+        Self { parameters: Vec::new() }
     }
 
     /// A parameter that interpolates from the running value toward the
@@ -119,10 +114,7 @@ impl<T: 'static> ZoneParameters<T> {
     }
 
     /// Blend every overridden parameter of `zone` into `running`.
-    #[cfg_attr(
-        not(any(feature = "dimension-2d", feature = "dimension-3d")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(any(feature = "dimension-2d", feature = "dimension-3d")), allow(dead_code))]
     pub(crate) fn apply(&self, running: &mut T, zone: &T, factor: f32) {
         for parameter in &self.parameters {
             (parameter.apply)(running, zone, factor);
@@ -153,8 +145,8 @@ impl<T: ZoneOverride> ZoneParameters<T> {
     pub(crate) fn encode(&self, value: &T) -> Result<Table, ZoneProfileError> {
         let mut table = Table::new();
         for parameter in &self.parameters {
-            let encoded = (parameter.encode)(value)
-                .map_err(|error| ZoneProfileError::parameter::<T>(parameter.name, &error))?;
+            let encoded =
+                (parameter.encode)(value).map_err(|error| ZoneProfileError::parameter::<T>(parameter.name, &error))?;
             table.insert(parameter.name.to_string(), encoded);
         }
         Ok(table)
@@ -170,10 +162,7 @@ impl<T: ZoneOverride> ZoneParameters<T> {
                 .iter()
                 .find(|parameter| parameter.name == name)
                 .ok_or_else(|| {
-                    ZoneProfileError::new(format!(
-                        "override '{}' has no parameter '{name}'",
-                        T::TYPE_NAME
-                    ))
+                    ZoneProfileError::new(format!("override '{}' has no parameter '{name}'", T::TYPE_NAME))
                 })?;
             (parameter.decode)(&mut value, encoded.clone())
                 .map_err(|error| ZoneProfileError::parameter::<T>(name, &error))?;
@@ -187,9 +176,7 @@ fn encoder<T: 'static, P: Serialize + 'static>(get: fn(&T) -> &ZoneValue<P>) -> 
     Box::new(move |value| acacia_binary::to_value(get(value)).map_err(|error| error.to_string()))
 }
 
-fn decoder<T: 'static, P: DeserializeOwned + 'static>(
-    get_mut: fn(&mut T) -> &mut ZoneValue<P>,
-) -> DecodeFn<T> {
+fn decoder<T: 'static, P: DeserializeOwned + 'static>(get_mut: fn(&mut T) -> &mut ZoneValue<P>) -> DecodeFn<T> {
     Box::new(move |value, encoded| {
         *get_mut(value) = acacia_binary::from_value(encoded).map_err(|error| error.to_string())?;
         Ok(())
@@ -200,9 +187,7 @@ fn decoder<T: 'static, P: DeserializeOwned + 'static>(
 type DecodeOverrideFn = fn(&Table) -> Result<Entry, ZoneProfileError>;
 
 fn decode_override<T: ZoneOverride>(table: &Table) -> Result<Entry, ZoneProfileError> {
-    ZoneParameters::<T>::declared()
-        .decode(table)
-        .map(Entry::typed)
+    ZoneParameters::<T>::declared().decode(table).map(Entry::typed)
 }
 
 /// The override decoders by type name, shared between the registry and the
@@ -278,9 +263,7 @@ impl ZoneOverrideRegistry {
 
     /// The registered override type names.
     pub fn type_names(&self) -> impl Iterator<Item = &'static str> + '_ {
-        self.registrations
-            .values()
-            .map(|registration| registration.type_name)
+        self.registrations.values().map(|registration| registration.type_name)
     }
 
     /// A loader for profile assets that decodes every override type this

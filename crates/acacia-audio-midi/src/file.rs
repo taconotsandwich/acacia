@@ -131,11 +131,7 @@ impl<T> std::ops::Deref for Storage<T> {
 impl MidiFile {
     /// Parse Standard MIDI File formats 0, 1 and 2 with bounded allocation.
     /// Header extensions and unknown chunks/metadata are forward-readable.
-    pub fn parse(
-        memory: &AudioMemory,
-        bytes: &[u8],
-        options: MidiFileOptions,
-    ) -> Result<Self, AudioError> {
+    pub fn parse(memory: &AudioMemory, bytes: &[u8], options: MidiFileOptions) -> Result<Self, AudioError> {
         read::parse(memory, bytes, options)
     }
 
@@ -162,11 +158,7 @@ impl MidiFile {
     /// Produce sample offsets relative to the chosen sequence's start.
     /// Format 1 uses track zero's conductor tempo; format 2 selects one
     /// independent track. SMPTE offsets remain metadata for external sync.
-    pub fn timeline(
-        &self,
-        sequence: u16,
-        sample_rate: u32,
-    ) -> Result<MidiFileTimeline, AudioError> {
+    pub fn timeline(&self, sequence: u16, sample_rate: u32) -> Result<MidiFileTimeline, AudioError> {
         timeline::build(self, sequence, sample_rate)
     }
 }

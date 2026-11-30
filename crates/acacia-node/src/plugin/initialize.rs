@@ -33,9 +33,7 @@ pub fn validate_node_initialization(
     if !world.is_alive(entity) {
         return Err(NodeInitializationError::EntityDead);
     }
-    let existing = world
-        .get_component::<NodeDimension>(entity)
-        .map(|value| *value);
+    let existing = world.get_component::<NodeDimension>(entity).map(|value| *value);
     if existing.is_some_and(|existing| existing != dimension)
         || (existing.is_none() && world.get_component::<NodeMarker>(entity).is_some())
     {

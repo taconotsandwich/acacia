@@ -14,8 +14,8 @@ fn longhand(css_name: &str) -> UiPropertyId {
 /// `style` with one authored declaration applied to it the way the cascade
 /// would: shorthands expanded first, every longhand they write applied.
 fn declaring(mut style: ComputedStyle, name: &str, value: &str) -> ComputedStyle {
-    let declarations = presentation_declarations(name, value)
-        .unwrap_or_else(|_| panic!("`{name}: {value}` must parse"));
+    let declarations =
+        presentation_declarations(name, value).unwrap_or_else(|_| panic!("`{name}: {value}` must parse"));
     for declaration in declarations {
         let computed = declaration
             .value
@@ -50,10 +50,7 @@ fn the_four_lists_are_read_at_one_index() {
 
     assert_eq!(
         declared(&style),
-        [
-            (1.0, 0.01, TimingFunction::Linear),
-            (2.0, 0.02, TimingFunction::EaseIn),
-        ]
+        [(1.0, 0.01, TimingFunction::Linear), (2.0, 0.02, TimingFunction::EaseIn),]
     );
 }
 
@@ -145,10 +142,7 @@ fn the_initial_style_declares_no_movement() {
     let style = ComputedStyle::default();
     assert!(!declares_movement(&style));
     let all = transition_for(&style, longhand("opacity")).expect("`all` is the initial target");
-    assert!(
-        !all.is_movement(),
-        "with no duration there is nothing to see"
-    );
+    assert!(!all.is_movement(), "with no duration there is nothing to see");
 }
 
 /// The duration and the delay together are what decide whether there is a
@@ -165,11 +159,7 @@ fn an_entry_is_a_movement_only_while_there_is_time_left_in_it() {
         ("opacity 0s 1s", true),
     ] {
         let style = declaring(ComputedStyle::default(), "transition", value);
-        assert_eq!(
-            declares_movement(&style),
-            is_movement,
-            "`transition: {value}`"
-        );
+        assert_eq!(declares_movement(&style), is_movement, "`transition: {value}`");
     }
 }
 

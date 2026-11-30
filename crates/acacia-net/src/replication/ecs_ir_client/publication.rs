@@ -66,11 +66,7 @@ impl StoragePublicationPlan {
         Ok(publication)
     }
 
-    pub(super) fn finish(
-        self,
-        world: &mut World,
-        publication: Option<ScriptStorageMutationPublication>,
-    ) {
+    pub(super) fn finish(self, world: &mut World, publication: Option<ScriptStorageMutationPublication>) {
         match publication {
             Some(publication) => {
                 advance_script_storage_mutation_publication(world)
@@ -79,10 +75,7 @@ impl StoragePublicationPlan {
                 publication.invalidate(world, &mutations);
                 publication.finish(world, &mutations);
             }
-            None => assert!(
-                !self.changed,
-                "changed storage plan has no active publication"
-            ),
+            None => assert!(!self.changed, "changed storage plan has no active publication"),
         }
     }
 
@@ -141,34 +134,22 @@ pub(super) fn prepare_storage_publication<'a>(
                 EntityTarget::Existing(entity) => Some(*entity),
                 EntityTarget::Spawn { existing, .. } => *existing,
             };
-            owner_resyncs.extend(entity_plan.touched_scripts.iter().map(|script| {
-                ScriptOwnerResyncPlan {
-                    peer,
-                    network_id: entity_plan.network_id,
-                    entity,
-                    script: *script,
-                }
+            owner_resyncs.extend(entity_plan.touched_scripts.iter().map(|script| ScriptOwnerResyncPlan {
+                peer,
+                network_id: entity_plan.network_id,
+                entity,
+                script: *script,
             }));
         }
-        for despawn in plan
-            .despawns
-            .iter()
-            .filter(|despawn| despawn.physical_removed)
-        {
+        for despawn in plan.despawns.iter().filter(|despawn| despawn.physical_removed) {
             let scripts = active_script_storage_on_entity(world, despawn.entity)?;
-            changed |= world
-                .get_resource::<ScriptTeardownObserverInstalled>()
-                .is_some()
+            changed |= world.get_resource::<ScriptTeardownObserverInstalled>().is_some()
                 || !scripts.is_empty()
                 || world
                     .get_resource::<ManagedScriptStore>()
                     .is_some_and(|store| store.scripts_for_entity(despawn.entity).next().is_some())
-                || world
-                    .get_component::<PendingScriptFields>(despawn.entity)
-                    .is_some()
-                || world
-                    .get_component::<ScriptReferenceTable>(despawn.entity)
-                    .is_some();
+                || world.get_component::<PendingScriptFields>(despawn.entity).is_some()
+                || world.get_component::<ScriptReferenceTable>(despawn.entity).is_some();
             owner_resyncs.extend(scripts.into_iter().map(|script| ScriptOwnerResyncPlan {
                 peer,
                 network_id: despawn.network_id,
@@ -190,9 +171,7 @@ pub(super) fn prepare_storage_publication<'a>(
             owner.script.packet_layout_id,
             attachment_identity,
         )
-        .map_err(|_| {
-            EcsIrClientApplyError::CommitInvariant("script owner resync identity is invalid")
-        })?;
+        .map_err(|_| EcsIrClientApplyError::CommitInvariant("script owner resync identity is invalid"))?;
     }
     Ok(StoragePublicationPlan {
         changed,
@@ -215,10 +194,7 @@ fn entity_plan_mutates_script_storage(plan: &EntityPlan) -> bool {
         || plan.references.is_some()
 }
 
-fn active_script_storage_on_entity(
-    world: &World,
-    entity: Entity,
-) -> Result<Vec<TouchedScript>, EcsIrClientApplyError> {
+fn active_script_storage_on_entity(world: &World, entity: Entity) -> Result<Vec<TouchedScript>, EcsIrClientApplyError> {
     let Some(store) = world.get_resource::<ManagedScriptStore>() else {
         return Ok(Vec::new());
     };

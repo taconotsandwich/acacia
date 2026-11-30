@@ -31,9 +31,7 @@ struct ProviderFixture {
 impl ProviderFixture {
     fn new(backend: Backend) -> Self {
         crate::initialize_editor_registry();
-        let lock = MANAGED_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
         // Loading a project runs the managed declaration producer on either
         // backend, so both need the managed editor.
         let managed_editor = managed_editor_dir();
@@ -41,8 +39,7 @@ impl ProviderFixture {
         let build = tempfile::tempdir().unwrap();
         let log = project.path().join("calls.txt");
         let log_path = format!("{log:?}");
-        let mut manifest =
-            "[project]\nname = \"previews\"\n[engine.packages]\nenabled = []\n".to_owned();
+        let mut manifest = "[project]\nname = \"previews\"\n[engine.packages]\nenabled = []\n".to_owned();
         let assembly = match backend {
             Backend::CoreClr => {
                 let source = include_str!("provider_fixture.cs").replace("__LOG_PATH__", &log_path);
@@ -61,8 +58,7 @@ impl ProviderFixture {
                     "[package]\nname = \"rust-preview-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\nacacia-editor-rs = {{ path = {:?} }}\n",
                     crates.join("acacia-script-rs"), crates.join("acacia-editor-rs"),
                 )).unwrap();
-                acacia_project::cargo_workspace::write_default(project.path(), &["editor"])
-                    .unwrap();
+                acacia_project::cargo_workspace::write_default(project.path(), &["editor"]).unwrap();
                 std::fs::write(
                     plugin.join("src/lib.rs"),
                     include_str!("provider_fixture.rs").replace("__LOG_PATH__", &log_path),
@@ -96,8 +92,7 @@ impl ProviderFixture {
             AssetEntry::new("wave", "wave", "acacia.audio", "assets/wave.wavefixture"),
             AssetEntry::new("plain", "plain", "acacia.audio", "assets/plain.other"),
         ]);
-        let services =
-            crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
+        let services = crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
         services.dock().borrow_mut().select_panel(ASSET_PREVIEW);
         let fixture = Self {
             services,
@@ -175,8 +170,7 @@ impl Drop for ProviderFixture {
 }
 
 fn data_asset(id: &str, data_type: &str) -> AssetEntry {
-    AssetEntry::new(id, id, "acacia.data", format!("assets/{id}.acaciadata"))
-        .with_data_type_name(data_type)
+    AssetEntry::new(id, id, "acacia.data", format!("assets/{id}.acaciadata")).with_data_type_name(data_type)
 }
 
 /// A preview that finishes after the asset changed must not replace the current
@@ -195,10 +189,7 @@ fn late_completion_cannot_replace_the_current_preview(fixture: &ProviderFixture)
     );
 
     assert!(!fixture.sync("second"));
-    assert_eq!(
-        fixture.take(),
-        [format!("poll:{second}"), format!("release:{first}")]
-    );
+    assert_eq!(fixture.take(), [format!("poll:{second}"), format!("release:{first}")]);
     assert_eq!(fixture.outcome(), Some(AssetPreviewOutcome::Pending));
     assert!(!fixture.panel_detail().contains("preview of first"));
 
@@ -219,10 +210,7 @@ fn a_failure_appears_in_the_panel(fixture: &ProviderFixture) {
         "{detail}"
     );
     assert!(!detail.contains(" at "), "A stack trace showed: {detail}");
-    assert!(
-        !fixture.sync("broken"),
-        "A failed preview is not asked about again"
-    );
+    assert!(!fixture.sync("broken"), "A failed preview is not asked about again");
     assert_eq!(fixture.take(), Vec::<String>::new());
 
     let next = fixture.open("wave", "none");
@@ -236,10 +224,7 @@ fn a_failure_appears_in_the_panel(fixture: &ProviderFixture) {
 fn only_declared_data_types_are_offered(fixture: &ProviderFixture) {
     let declared = fixture.services.managed_editor.borrow();
     assert_eq!(declared.asset_preview_providers.len(), 1);
-    assert_eq!(
-        declared.asset_preview_providers[0].data_types,
-        ["PaletteSwatch"]
-    );
+    assert_eq!(declared.asset_preview_providers[0].data_types, ["PaletteSwatch"]);
     drop(declared);
 
     let swatch = fixture.open("swatch", "PaletteSwatch");
@@ -280,10 +265,7 @@ fn a_project_close_releases_the_preview(fixture: &ProviderFixture) {
 fn a_reload_releases_the_preview(fixture: &ProviderFixture) {
     let held = fixture.open("swatch", "PaletteSwatch");
     fixture.reload();
-    assert_eq!(
-        fixture.take(),
-        [format!("release:{held}"), "unloading".to_owned()]
-    );
+    assert_eq!(fixture.take(), [format!("release:{held}"), "unloading".to_owned()]);
     assert_eq!(fixture.open("swatch", "PaletteSwatch"), held + 1);
 }
 
@@ -293,10 +275,7 @@ fn a_shutdown_releases_the_preview(fixture: &ProviderFixture) {
     let opened = calls.last().unwrap();
     let held: u64 = opened.split(':').nth(1).unwrap().parse().unwrap();
     fixture.services.shutdown_with_host();
-    assert_eq!(
-        fixture.take(),
-        [format!("release:{held}"), "unloading".to_owned()]
-    );
+    assert_eq!(fixture.take(), [format!("release:{held}"), "unloading".to_owned()]);
 }
 
 /// The provider's id reaches the backend that declared it, and an unknown id

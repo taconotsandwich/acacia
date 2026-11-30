@@ -52,10 +52,8 @@ fn with(mut recipe: Value, key: &str, value: Value) -> Value {
 }
 
 fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, String> {
-    let dump = serde_json::from_value::<dump::Dump>(
-        json!({ "modules": { "verify": verify }, "recipes": {} }),
-    )
-    .expect("a dump");
+    let dump = serde_json::from_value::<dump::Dump>(json!({ "modules": { "verify": verify }, "recipes": {} }))
+        .expect("a dump");
     // Only a rows recipe reads the workspace, and none of these has one.
     let fixtures = BTreeMap::from([(
         "import-worker".to_owned(),
@@ -127,14 +125,8 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 packages: owned(&["acacia-audio", "acacia-ui"]),
                 env: BTreeMap::from([
                     ("FROM_HOST".to_owned(), EnvValue::Literal("this".to_owned())),
-                    (
-                        "NOT_FROM_HOST".to_owned(),
-                        EnvValue::Literal("other".to_owned()),
-                    ),
-                    (
-                        "OUTPUT".to_owned(),
-                        EnvValue::Workspace("target/out.json".to_owned()),
-                    ),
+                    ("NOT_FROM_HOST".to_owned(), EnvValue::Literal("other".to_owned()),),
+                    ("OUTPUT".to_owned(), EnvValue::Workspace("target/out.json".to_owned()),),
                     ("THREADS".to_owned(), EnvValue::Literal("1".to_owned())),
                 ]),
                 unset: owned(&["CARGO_BUILD_TARGET", "OTHER"]),
@@ -160,11 +152,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
             },
             CatalogStep {
                 tiers: owned(&["fast", "any"]),
-                ..catalog_step(
-                    "fixture.producer",
-                    None,
-                    &["cargo", "build", "-p", "fixture"]
-                )
+                ..catalog_step("fixture.producer", None, &["cargo", "build", "-p", "fixture"])
             },
         ]
     );
@@ -383,9 +371,7 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         assert!(error.contains(expected), "{expected}: {error}");
     }
     assert_eq!(
-        load_recipes(
-            json!({ "a": build_groups_recipe(json!([{ "metadata": ["groups=build"] }])) })
-        ),
+        load_recipes(json!({ "a": build_groups_recipe(json!([{ "metadata": ["groups=build"] }])) })),
         Ok(Vec::new())
     );
 
@@ -410,10 +396,7 @@ fn a_step_needs_its_probe_session_else_its_host() {
     assert_eq!(step.required_environment(), "headless");
     step.host = "per-host".to_owned();
     assert_eq!(step.required_environment(), "headless");
-    for host in HOSTS
-        .iter()
-        .filter(|host| !matches!(**host, "any" | "per-host"))
-    {
+    for host in HOSTS.iter().filter(|host| !matches!(**host, "any" | "per-host")) {
         step.host = (*host).to_owned();
         assert_eq!(step.required_environment(), *host);
     }
@@ -449,10 +432,7 @@ fn a_step_bears_tests_when_it_runs_them() {
         assert!(step.is_test_bearing(), "{command:?}");
         if command[0] == "cargo" {
             let mut locked = command.to_vec();
-            let separator = locked
-                .iter()
-                .position(|word| *word == "--")
-                .unwrap_or(locked.len());
+            let separator = locked.iter().position(|word| *word == "--").unwrap_or(locked.len());
             locked.insert(separator, "--locked");
             assert!(
                 catalog_step("fixture.locked", None, &locked).is_test_bearing(),
@@ -466,24 +446,13 @@ fn a_step_bears_tests_when_it_runs_them() {
         &["cargo", "build", "-p", "fixture"],
         &["cargo", "run", "-p", "acacia-dev-formal", "--", "miri"],
         &["dotnet", "build"],
-        &[
-            "cargo",
-            "run",
-            "-p",
-            "acacia-dev-formal",
-            "--",
-            "--locked",
-            "kani",
-        ],
+        &["cargo", "run", "-p", "acacia-dev-formal", "--", "--locked", "kani"],
     ] {
         let step = catalog_step("fixture.step", None, command);
         assert!(!step.is_test_bearing(), "{command:?}");
         if command[0] == "cargo" {
             let mut locked = command.to_vec();
-            let separator = locked
-                .iter()
-                .position(|word| *word == "--")
-                .unwrap_or(locked.len());
+            let separator = locked.iter().position(|word| *word == "--").unwrap_or(locked.len());
             locked.insert(separator, "--locked");
             assert!(
                 !catalog_step("fixture.locked", None, &locked).is_test_bearing(),
@@ -517,11 +486,7 @@ fn each_rows_family_runs_in_the_tiers_of_its_rows() {
             .flat_map(|row| row.tiers)
             .map(|tier| (*tier).to_owned())
             .collect::<BTreeSet<_>>();
-        assert_eq!(
-            families.remove(family),
-            Some(tiers.into_iter().collect()),
-            "{family}"
-        );
+        assert_eq!(families.remove(family), Some(tiers.into_iter().collect()), "{family}");
     }
     assert!(families.is_empty(), "{families:?}");
 }
@@ -534,13 +499,7 @@ fn the_step_runner_reads_the_build_groups_from_one_recipe() {
     let sources = module
         .recipes
         .iter()
-        .filter_map(|(name, recipe)| {
-            dump::attributes(name, recipe)
-                .unwrap()
-                .metadata
-                .get("groups")
-                .cloned()
-        })
+        .filter_map(|(name, recipe)| dump::attributes(name, recipe).unwrap().metadata.get("groups").cloned())
         .collect::<Vec<_>>();
     assert_eq!(sources, ["build"]);
 }
@@ -577,14 +536,6 @@ fn shared_fixture_environment_is_resolved_and_validated() {
         steps[0].env["ACACIA_IMPORT_FIXTURE_WORKER_PATH"],
         EnvValue::Workspace("target/fixture-worker".to_owned())
     );
-    assert!(
-        make("missing")
-            .unwrap_err()
-            .contains("unknown fixture environment")
-    );
-    assert!(
-        make("import-worker,import-worker")
-            .unwrap_err()
-            .contains("named twice")
-    );
+    assert!(make("missing").unwrap_err().contains("unknown fixture environment"));
+    assert!(make("import-worker,import-worker").unwrap_err().contains("named twice"));
 }

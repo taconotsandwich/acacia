@@ -97,12 +97,7 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
                 assert_eq!((target.width, target.height), (96, 64));
             }
             let registry = world.resource::<NodeComponentRegistry>();
-            let serialize = registry
-                .get_by_name(camera)
-                .unwrap()
-                .serialize_fn
-                .as_ref()
-                .unwrap();
+            let serialize = registry.get_by_name(camera).unwrap().serialize_fn.as_ref().unwrap();
             let saved = serialize(world, entity).unwrap().unwrap();
             let expected = if selected.is_empty() {
                 AssetId::NIL.to_string()

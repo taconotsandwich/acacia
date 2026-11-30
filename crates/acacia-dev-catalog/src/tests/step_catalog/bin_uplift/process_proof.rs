@@ -13,10 +13,7 @@ impl Program {
             return false;
         };
         let all = item.names.selected(&[], &BTreeSet::new(), None);
-        let spawns = all
-            .iter()
-            .flat_map(|names| &names.spawns)
-            .collect::<Vec<_>>();
+        let spawns = all.iter().flat_map(|names| &names.spawns).collect::<Vec<_>>();
         !spawns.is_empty()
             && spawns.len() == function.inspections.len()
             && spawns.iter().all(|program| program.as_str() == "just")

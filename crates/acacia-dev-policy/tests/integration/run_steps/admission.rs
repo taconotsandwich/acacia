@@ -20,10 +20,7 @@ rows:
     .unwrap();
     fs::write(
         catalog.root().join("rows.jsonl"),
-        rows.iter()
-            .map(Value::to_string)
-            .collect::<Vec<_>>()
-            .join("\n"),
+        rows.iter().map(Value::to_string).collect::<Vec<_>>().join("\n"),
     )
     .unwrap();
     catalog
@@ -62,11 +59,7 @@ sleep 2
 "#,
                 30,
             ),
-            step(
-                "admission.last",
-                "test -f \"$RUN_STEPS_STATE/finished\"",
-                30,
-            ),
+            step("admission.last", "test -f \"$RUN_STEPS_STATE/finished\"", 30),
         ]);
         let output = catalog
             .command(&["check", "admission", "--jobs", "1"])
@@ -153,11 +146,7 @@ done
         30,
     );
     blocked["resource"] = json!(["shared"]);
-    let mut shared = step(
-        "admission.shared",
-        "test -f \"$RUN_STEPS_STATE/finished\"",
-        30,
-    );
+    let mut shared = step("admission.shared", "test -f \"$RUN_STEPS_STATE/finished\"", 30);
     shared["resource"] = json!(["shared"]);
     let catalog = admission_catalog(&[
         blocked,

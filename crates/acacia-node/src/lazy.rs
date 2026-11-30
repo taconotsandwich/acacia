@@ -172,10 +172,7 @@ impl LazyNodeFile {
         }
 
         // Parse on demand from byte range.
-        let range = self
-            .byte_index
-            .get(&id)
-            .ok_or(NodeError::MissingParent(id))?;
+        let range = self.byte_index.get(&id).ok_or(NodeError::MissingParent(id))?;
 
         let slice = &self.source[range.start..range.end];
         let node = parse_single_node(slice)?;
@@ -197,9 +194,7 @@ impl LazyNodeFile {
 
 /// Scan the TOML source for `[[node]]` entries, building skeleton data and
 /// a byte-offset index.
-fn build_skeleton_index(
-    source: &str,
-) -> Result<(Vec<NodeSkeleton>, HashMap<Uuid, ByteRange>), NodeError> {
+fn build_skeleton_index(source: &str) -> Result<(Vec<NodeSkeleton>, HashMap<Uuid, ByteRange>), NodeError> {
     let mut skeletons = Vec::new();
     let mut byte_index = HashMap::new();
 
@@ -251,27 +246,25 @@ fn parse_skeleton(block: &str) -> Result<NodeSkeleton, NodeError> {
     // We parse the block as a document with a single [[node]] entry.
     let doc: acacia_binary::Value = toml::from_str(block).map_err(NodeError::TomlParse)?;
 
-    let nodes = doc.get("node").and_then(|v| v.as_array()).ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
-    })?;
+    let nodes = doc
+        .get("node")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err()))?;
 
-    let node = nodes.first().ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
-    })?;
+    let node = nodes
+        .first()
+        .ok_or_else(|| NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err()))?;
 
-    let id_str = node.get("id").and_then(|v| v.as_str()).ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
-    })?;
-
-    let id: Uuid = id_str.parse().map_err(|_| {
-        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
-    })?;
-
-    let name = node
-        .get("name")
+    let id_str = node
+        .get("id")
         .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_owned();
+        .ok_or_else(|| NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err()))?;
+
+    let id: Uuid = id_str
+        .parse()
+        .map_err(|_| NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err()))?;
+
+    let name = node.get("name").and_then(|v| v.as_str()).unwrap_or("").to_owned();
 
     let parent = node
         .get("parent")
@@ -293,13 +286,14 @@ fn parse_single_node(block: &str) -> Result<NodeData, NodeError> {
     // Parse the block as a document containing a single [[node]] array entry.
     let doc: acacia_binary::Value = toml::from_str(block).map_err(NodeError::TomlParse)?;
 
-    let nodes = doc.get("node").and_then(|v| v.as_array()).ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
-    })?;
+    let nodes = doc
+        .get("node")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err()))?;
 
-    let node_value = nodes.first().ok_or_else(|| {
-        NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err())
-    })?;
+    let node_value = nodes
+        .first()
+        .ok_or_else(|| NodeError::TomlParse(toml::from_str::<acacia_binary::Value>("[[missing]]").unwrap_err()))?;
 
     // Deserialize the node table into NodeData.
     let node: NodeData = acacia_binary::from_value(node_value.clone())

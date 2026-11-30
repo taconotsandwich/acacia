@@ -44,8 +44,7 @@ fn node_world_at(y: f32) -> NodeFile {
     if let Some(transform) = app.world.get_component_mut::<LocalTransform3D>(entity) {
         transform.position.y = y;
     }
-    save_world_node(&app.world, Uuid::new_v4(), "NodeWorld", &[entity])
-        .expect("world should serialize")
+    save_world_node(&app.world, Uuid::new_v4(), "NodeWorld", &[entity]).expect("world should serialize")
 }
 
 fn authored_script_world() -> NodeFile {
@@ -116,11 +115,7 @@ fn build_fixture(name: &str) -> std::path::PathBuf {
     let workspace_target = match std::env::var_os("CARGO_TARGET_DIR") {
         Some(value) => {
             let path = std::path::PathBuf::from(value);
-            if path.is_absolute() {
-                path
-            } else {
-                workspace.join(path)
-            }
+            if path.is_absolute() { path } else { workspace.join(path) }
         }
         None => workspace.join("target"),
     };
@@ -189,11 +184,7 @@ fn stage_fixture_manifest(name: &str, staged_dir: &Path) {
         }
     }
     std::fs::create_dir_all(staged_dir).unwrap();
-    std::fs::write(
-        staged_dir.join("Cargo.toml"),
-        toml::to_string(&manifest).unwrap(),
-    )
-    .unwrap();
+    std::fs::write(staged_dir.join("Cargo.toml"), toml::to_string(&manifest).unwrap()).unwrap();
 }
 
 /// Build the sibling `acacia-dylib` cdylib fixture `<name>` and stage a
@@ -210,9 +201,7 @@ fn build_dylib_fixture(project: &Path, name: &str) -> std::path::PathBuf {
         .expect("create staged fixture target");
     stage_fixture_manifest(name, &staged_dir);
     std::fs::copy(
-        shared_target
-            .join("debug")
-            .join(acacia_dylib::dylib_filename(name)),
+        shared_target.join("debug").join(acacia_dylib::dylib_filename(name)),
         &staged_dylib,
     )
     .expect("stage fixture dylib");

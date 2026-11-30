@@ -25,11 +25,7 @@ struct RootCounts {
     outputs: usize,
 }
 
-pub(crate) fn play(
-    world: &mut World,
-    clip: &TweenClip,
-    bindings: &TweenBindings,
-) -> Result<TweenHandle, TweenError> {
+pub(crate) fn play(world: &mut World, clip: &TweenClip, bindings: &TweenBindings) -> Result<TweenHandle, TweenError> {
     let live = match ready(world) {
         Some(live) => live,
         None => prepare_admission(world)?,
@@ -93,10 +89,7 @@ pub(super) fn begin_sequence(world: &mut World) -> Result<Vec<Node>, TweenError>
 
 /// Plays a sequence whose nodes were resolved as they were added. The root takes
 /// over that list as it is, so nothing is compiled or copied per node here.
-pub(super) fn play_sequence(
-    world: &mut World,
-    mut nodes: Vec<Node>,
-) -> Result<TweenHandle, TweenError> {
+pub(super) fn play_sequence(world: &mut World, mut nodes: Vec<Node>) -> Result<TweenHandle, TweenError> {
     let facts = TargetFacts::of_nodes(&nodes);
     let epoch = world.structural_epoch();
     let mut live = runtime(world);
@@ -338,10 +331,7 @@ fn enter_root(
 ) -> TweenHandle {
     let tween_id = TweenId::new(live.session, id);
     let field_epoch = live.field_epoch;
-    let playback = live
-        .playbacks
-        .get_mut(id)
-        .expect("the root was just placed");
+    let playback = live.playbacks.get_mut(id).expect("the root was just placed");
     playback.id = tween_id;
     // Compiling it just checked its targets.
     playback.mark_checked(epoch, field_epoch);
@@ -398,10 +388,7 @@ fn claim_budget(world: &mut World, counts: RootCounts) -> Result<&mut TweenRunti
 }
 
 #[inline(always)]
-fn reserve_root(
-    live: &mut TweenRuntime,
-    counts: RootCounts,
-) -> Result<Option<CallbackReservation>, TweenError> {
+fn reserve_root(live: &mut TweenRuntime, counts: RootCounts) -> Result<Option<CallbackReservation>, TweenError> {
     let RootCounts {
         is_sequence,
         markers,
@@ -410,10 +397,7 @@ fn reserve_root(
     let (roots, limit) = if is_sequence {
         (live.live_sequences, live.limits.sequences)
     } else {
-        (
-            live.active_count() as u32 - live.live_sequences,
-            live.limits.tweens,
-        )
+        (live.active_count() as u32 - live.live_sequences, live.limits.tweens)
     };
     if roots >= limit || live.sequence == u64::MAX {
         return Err(TweenError::CapacityExceeded);
@@ -421,16 +405,11 @@ fn reserve_root(
     if markers + outputs == 0 {
         return Ok(None);
     }
-    live.callback_budget
-        .reserve((markers + outputs) as u32)
-        .map(Some)
+    live.callback_budget.reserve((markers + outputs) as u32).map(Some)
 }
 
 #[inline]
-fn claim_capacity(
-    world: &mut World,
-    counts: RootCounts,
-) -> Result<Option<CallbackReservation>, TweenError> {
+fn claim_capacity(world: &mut World, counts: RootCounts) -> Result<Option<CallbackReservation>, TweenError> {
     let live = runtime(world);
     let live = if take_headroom(live, counts) {
         live

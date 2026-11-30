@@ -1,7 +1,5 @@
 use acacia_ecs::World;
-use acacia_tween::{
-    TweenClip, TweenCompleted, TweenHandle, TweenId, TweenPlugin, TweenTerminated, runtime,
-};
+use acacia_tween::{TweenClip, TweenCompleted, TweenHandle, TweenId, TweenPlugin, TweenTerminated, runtime};
 use std::{
     collections::HashSet,
     future::Future,
@@ -36,9 +34,7 @@ fn identities_survive_retirement_and_do_not_repeat_across_reuse_reset_or_worlds(
         }
     }
     for (handle, mut wait) in retained {
-        let Poll::Ready(Some(result)) =
-            Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop()))
-        else {
+        let Poll::Ready(Some(result)) = Pin::new(&mut wait).poll(&mut Context::from_waker(Waker::noop())) else {
             panic!("every retained playback has retired");
         };
         assert_eq!(result.id, handle.id());
@@ -52,20 +48,12 @@ fn completion_events_and_observers_report_the_same_public_identity() {
     let reported = Arc::new(Mutex::new(None));
     let observer = reported.clone();
     handle
-        .on_terminated(&mut world, move |_, result| {
-            *observer.lock().unwrap() = Some(result.id)
-        })
+        .on_terminated(&mut world, move |_, result| *observer.lock().unwrap() = Some(result.id))
         .unwrap();
     handle.complete(&mut world).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     world.swap_events();
     assert_eq!(*reported.lock().unwrap(), Some(handle.id()));
-    assert_eq!(
-        world.read_events::<TweenCompleted>().unwrap()[0].tween_id,
-        handle.id()
-    );
-    assert_eq!(
-        world.read_events::<TweenTerminated>().unwrap()[0].tween_id,
-        handle.id()
-    );
+    assert_eq!(world.read_events::<TweenCompleted>().unwrap()[0].tween_id, handle.id());
+    assert_eq!(world.read_events::<TweenTerminated>().unwrap()[0].tween_id, handle.id());
 }

@@ -48,9 +48,7 @@ fn corrupt_blob_is_invalid_payload() {
 fn truncated_blob_is_invalid_payload() {
     // A well-formed payload with its tail lopped off must be rejected, never
     // read partially.
-    let mut good =
-        encode_table(&toml::from_str::<acacia_binary::Table>("a = 1\nb = \"hi\"\n").unwrap())
-            .unwrap();
+    let mut good = encode_table(&toml::from_str::<acacia_binary::Table>("a = 1\nb = \"hi\"\n").unwrap()).unwrap();
     good.pop();
     let err = AuthoredScriptFields::parse(&good).unwrap_err();
     assert!(matches!(err, AuthoredFieldError::InvalidPayload(_)));
@@ -86,23 +84,14 @@ fn u64_decimal_string_padding_is_ascii_whitespace_only() {
     assert_eq!(f.read_u64("spaced").unwrap(), Some(42));
     // A no-break space stays in the string, so it is not a decimal u64.
     let err = f.read_u64("nbsp").unwrap_err();
-    assert!(matches!(
-        err,
-        AuthoredFieldError::TypeMismatch {
-            expected: "u64",
-            ..
-        }
-    ));
+    assert!(matches!(err, AuthoredFieldError::TypeMismatch { expected: "u64", .. }));
 }
 
 #[test]
 fn integer_out_of_range_is_a_hard_error() {
     let f = fields("a = 200\n");
     let err = f.read_i8("a").unwrap_err();
-    assert!(matches!(
-        err,
-        AuthoredFieldError::TypeMismatch { expected: "i8", .. }
-    ));
+    assert!(matches!(err, AuthoredFieldError::TypeMismatch { expected: "i8", .. }));
 
     let negative = fields("a = -1\n");
     assert!(negative.read_u8("a").is_err(), "negative into unsigned");
@@ -113,9 +102,7 @@ fn wrong_kind_is_a_hard_error() {
     let f = fields("a = \"not an int\"\n");
     let err = f.read_i32("a").unwrap_err();
     match err {
-        AuthoredFieldError::TypeMismatch {
-            field, expected, ..
-        } => {
+        AuthoredFieldError::TypeMismatch { field, expected, .. } => {
             assert_eq!(field, "a");
             assert_eq!(expected, "i32");
         }
@@ -160,19 +147,11 @@ fn chars_from_single_char_string_or_code_point() {
 
 #[test]
 fn vectors_require_exact_arity_of_finite_numbers() {
-    let f = fields(
-        "v2 = [1.0, 2.0]\nv3 = [1, 2, 3]\nv4 = [0.5, 1.5, 2.5, 3.5]\nq = [0.0, 0.0, 0.0, 1.0]\n",
-    );
+    let f = fields("v2 = [1.0, 2.0]\nv3 = [1, 2, 3]\nv4 = [0.5, 1.5, 2.5, 3.5]\nq = [0.0, 0.0, 0.0, 1.0]\n");
     assert_eq!(f.read_vec2("v2").unwrap(), Some(Vec2::new(1.0, 2.0)));
     assert_eq!(f.read_vec3("v3").unwrap(), Some(Vec3::new(1.0, 2.0, 3.0)));
-    assert_eq!(
-        f.read_vec4("v4").unwrap(),
-        Some(Vec4::new(0.5, 1.5, 2.5, 3.5))
-    );
-    assert_eq!(
-        f.read_quat("q").unwrap(),
-        Some(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0))
-    );
+    assert_eq!(f.read_vec4("v4").unwrap(), Some(Vec4::new(0.5, 1.5, 2.5, 3.5)));
+    assert_eq!(f.read_quat("q").unwrap(), Some(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0)));
 }
 
 #[test]
@@ -228,28 +207,16 @@ fn lists_read_every_supported_element_kind() {
         "waypoints = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]\n",
         "spins = [[0.0, 0.0, 0.0, 1.0]]\n",
     ));
-    assert_eq!(
-        f.read_list::<bool>("flags").unwrap(),
-        Some(vec![true, false])
-    );
+    assert_eq!(f.read_list::<bool>("flags").unwrap(), Some(vec![true, false]));
     assert_eq!(f.read_list::<i32>("counts").unwrap(), Some(vec![1, 2, 3]));
     assert_eq!(f.read_list::<u8>("counts").unwrap(), Some(vec![1, 2, 3]));
-    assert_eq!(
-        f.read_list::<f32>("speeds").unwrap(),
-        Some(vec![1.5, 2.0, -0.25])
-    );
-    assert_eq!(
-        f.read_list::<f64>("speeds").unwrap(),
-        Some(vec![1.5, 2.0, -0.25])
-    );
+    assert_eq!(f.read_list::<f32>("speeds").unwrap(), Some(vec![1.5, 2.0, -0.25]));
+    assert_eq!(f.read_list::<f64>("speeds").unwrap(), Some(vec![1.5, 2.0, -0.25]));
     assert_eq!(
         f.read_list::<String>("names").unwrap(),
         Some(vec!["alpha".to_owned(), "beta".to_owned()])
     );
-    assert_eq!(
-        f.read_list::<char>("initials").unwrap(),
-        Some(vec!['a', 'b'])
-    );
+    assert_eq!(f.read_list::<char>("initials").unwrap(), Some(vec!['a', 'b']));
     // The large-`u64` decimal-string escape hatch works per element too.
     assert_eq!(f.read_list::<u64>("big").unwrap(), Some(vec![u64::MAX, 7]));
     assert_eq!(

@@ -73,11 +73,7 @@ impl Queue {
             .slots
             .iter_mut()
             .filter(|slot| !slot.pending)
-            .max_by_key(|slot| {
-                slot.packet
-                    .as_ref()
-                    .map_or(0, |packet| packet.message.as_bytes().len())
-            });
+            .max_by_key(|slot| slot.packet.as_ref().map_or(0, |packet| packet.message.as_bytes().len()));
         let Some(slot) = slot else {
             self.rejected = self.rejected.saturating_add(1);
             return Err(packet);
@@ -103,11 +99,7 @@ impl Queue {
             .map(|(index, slot)| {
                 (
                     index,
-                    slot.packet
-                        .as_ref()
-                        .expect("pending packet")
-                        .at
-                        .dsp_sample(),
+                    slot.packet.as_ref().expect("pending packet").at.dsp_sample(),
                     self.next_serial.wrapping_sub(slot.serial),
                 )
             })
@@ -116,20 +108,8 @@ impl Queue {
         {
             let slot = &mut self.slots[index];
             slot.packet.as_ref().expect("pending packet").at.trigger();
-            apply(
-                slot.packet
-                    .as_ref()
-                    .expect("pending packet")
-                    .message
-                    .as_bytes(),
-            );
-            self.pending_bytes -= slot
-                .packet
-                .as_ref()
-                .expect("pending packet")
-                .message
-                .as_bytes()
-                .len() as u64;
+            apply(slot.packet.as_ref().expect("pending packet").message.as_bytes());
+            self.pending_bytes -= slot.packet.as_ref().expect("pending packet").message.as_bytes().len() as u64;
             slot.pending = false;
             self.pending -= 1;
             self.late = self.late.saturating_add(u64::from(sample < now));

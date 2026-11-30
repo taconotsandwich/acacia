@@ -26,9 +26,7 @@ pub(super) fn engine_path_candidates(workspace_root: &Path) -> Vec<PathBuf> {
     ]
 }
 
-pub(super) fn resolve_engine_paths(
-    exact_engine_dll: Option<PathBuf>,
-) -> Option<acacia_project::scaffold::EnginePaths> {
+pub(super) fn resolve_engine_paths(exact_engine_dll: Option<PathBuf>) -> Option<acacia_project::scaffold::EnginePaths> {
     use acacia_project::scaffold::EnginePaths;
 
     let mut candidates: Vec<PathBuf> = Vec::new();
@@ -40,10 +38,7 @@ pub(super) fn resolve_engine_paths(
     candidates.extend(engine_path_candidates(&workspace_root()));
 
     if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe
-            .parent()
-            .and_then(|p| p.parent())
-            .map(|p| p.join("lib/dotnet"))
+        && let Some(dir) = exe.parent().and_then(|p| p.parent()).map(|p| p.join("lib/dotnet"))
     {
         candidates.push(dir);
     }
@@ -63,10 +58,7 @@ pub(super) fn resolve_engine_paths(
 
     let mut source_generator_dll: Option<PathBuf> = None;
     for candidate in &candidates {
-        for sub in &[
-            "Acacia.SourceGenerator.dll",
-            "analyzers/Acacia.SourceGenerator.dll",
-        ] {
+        for sub in &["Acacia.SourceGenerator.dll", "analyzers/Acacia.SourceGenerator.dll"] {
             let path = candidate.join(sub);
             if path.exists() {
                 source_generator_dll = Some(path);
@@ -79,9 +71,7 @@ pub(super) fn resolve_engine_paths(
     }
 
     if source_generator_dll.is_none() {
-        eprintln!(
-            "warning: Acacia.SourceGenerator.dll not found; source generator will not be available."
-        );
+        eprintln!("warning: Acacia.SourceGenerator.dll not found; source generator will not be available.");
     }
 
     let mut weaver_dll: Option<PathBuf> = None;

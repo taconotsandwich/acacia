@@ -28,9 +28,7 @@ fn clock_ffi_reports_availability_and_authoritative_fixed_time() {
         assert_eq!(sample.valid, 1);
         assert_eq!(sample.server_tick, u64::MAX);
         assert_eq!(sample.server_elapsed, 12.5);
-        bridge
-            .transition(ReplicationBridgeRole::Offline, 2)
-            .unwrap();
+        bridge.transition(ReplicationBridgeRole::Offline, 2).unwrap();
         let sample = time_sample();
         assert_eq!(sample.valid, 0);
         assert_eq!(sample.server_tick, 0);

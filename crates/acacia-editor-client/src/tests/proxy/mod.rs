@@ -51,10 +51,7 @@ fn stub_socket(dir: &tempfile::TempDir) -> (PathBuf, UnixListener) {
 async fn a_dead_connection_reconnects_and_retries_the_request_once() {
     let dir = tempfile::tempdir().unwrap();
     let (socket, listener) = stub_socket(&dir);
-    let shell = tokio::spawn(serve(
-        listener,
-        vec![None, Some(success_line("second connection"))],
-    ));
+    let shell = tokio::spawn(serve(listener, vec![None, Some(success_line("second connection"))]));
 
     let mut proxy = EditorClient::new(socket);
     let response = proxy
@@ -101,10 +98,7 @@ async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
         .unwrap_err();
 
     assert!(
-        error.starts_with(&format!(
-            "cannot connect to editor control socket {}",
-            socket.display()
-        )),
+        error.starts_with(&format!("cannot connect to editor control socket {}", socket.display())),
         "{error}"
     );
 }
@@ -120,20 +114,14 @@ async fn unacknowledged_mutations_are_not_replayed() {
     ] {
         let dir = tempfile::tempdir().unwrap();
         let (socket, listener) = stub_socket(&dir);
-        let shell = tokio::spawn(serve(
-            listener,
-            vec![None, Some(success_line("next request"))],
-        ));
+        let shell = tokio::spawn(serve(listener, vec![None, Some(success_line("next request"))]));
         let mut proxy = EditorClient::new(socket);
         let error = proxy
             .request(&EditorHostRequest::new(route))
             .await
             .expect_err("an edit with a lost reply must not be replayed");
         assert!(error.contains("execution of"), "{error}");
-        assert!(
-            error.contains("is uncertain; request was not replayed"),
-            "{error}"
-        );
+        assert!(error.contains("is uncertain; request was not replayed"), "{error}");
         let response = proxy
             .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
             .await
@@ -158,22 +146,16 @@ async fn waiting_reconnects_by_job_id_and_returns_retained_failures_without_even
             assert_eq!(request["arguments"]["jobId"], "session:1");
             let job = json!({"jobId":"session:1","status":status,"cancellationRequested":false,"result":{"error":{"code":"fixture","message":"Expected"}}});
             let reply = json!({"value":{"events":[],"cursor":"session:2","gap":false,"job":job},"error":null,"message":"","refreshHints":[]});
-            conn.get_mut()
-                .write_all(format!("{reply}\n").as_bytes())
-                .await
-                .unwrap();
+            conn.get_mut().write_all(format!("{reply}\n").as_bytes()).await.unwrap();
             // Closing the connection forces a query reconnect. A submission
             // here would duplicate work and fail the request assertion above.
         }
     });
     let mut client = EditorClient::new(socket);
-    let response = tokio::time::timeout(
-        std::time::Duration::from_secs(3),
-        client.wait_for_job("session:1"),
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let response = tokio::time::timeout(std::time::Duration::from_secs(3), client.wait_for_job("session:1"))
+        .await
+        .unwrap()
+        .unwrap();
     assert!(!response.is_success());
     let job = serde_json::to_value(response.value).unwrap();
     assert_eq!(job["result"]["error"]["code"], "fixture");
@@ -182,13 +164,7 @@ async fn waiting_reconnects_by_job_id_and_returns_retained_failures_without_even
 
 #[tokio::test]
 async fn a_wait_ends_at_every_terminal_status() {
-    for status in [
-        "succeeded",
-        "failed",
-        "cancelled",
-        "abandoned",
-        "interrupted",
-    ] {
+    for status in ["succeeded", "failed", "cancelled", "abandoned", "interrupted"] {
         let dir = tempfile::tempdir().unwrap();
         let (socket, listener) = stub_socket(&dir);
         let job = json!({"jobId":"session:1","status":status,"cancellationRequested":false});
@@ -198,10 +174,7 @@ async fn a_wait_ends_at_every_terminal_status() {
         // No event to report, so only the status can end this wait early.
         let response = tokio::time::timeout(
             std::time::Duration::from_secs(3),
-            client.invoke(
-                "agentic.observe",
-                json!({"jobId":"session:1","waitMs":30000}),
-            ),
+            client.invoke("agentic.observe", json!({"jobId":"session:1","waitMs":30000})),
         )
         .await
         .unwrap_or_else(|_| panic!("a {status} job left the wait running"))
@@ -221,10 +194,7 @@ async fn malformed_mutation_replies_are_not_replayed() {
         .request(&EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE))
         .await
         .unwrap_err();
-    assert!(
-        error.starts_with("invalid response JSON from editor:"),
-        "{error}"
-    );
+    assert!(error.starts_with("invalid response JSON from editor:"), "{error}");
     assert!(error.contains("request was not replayed"), "{error}");
     shell.await.unwrap();
 }
@@ -268,15 +238,9 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
             let mut conn = BufReader::new(stream);
             let mut line = String::new();
             conn.read_line(&mut line).await.unwrap();
-            assert_eq!(
-                serde_json::from_str::<Value>(&line).unwrap()["api"],
-                "agentic.session"
-            );
+            assert_eq!(serde_json::from_str::<Value>(&line).unwrap()["api"], "agentic.session");
             let reply = json!({"value":{"session":session,"mode":"live","project":project},"error":null,"message":"","refreshHints":[]});
-            conn.get_mut()
-                .write_all(format!("{reply}\n").as_bytes())
-                .await
-                .unwrap();
+            conn.get_mut().write_all(format!("{reply}\n").as_bytes()).await.unwrap();
             if session == "first" {
                 line.clear();
                 conn.read_line(&mut line).await.unwrap();
@@ -303,11 +267,7 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
         .await
         .unwrap_err();
     assert!(error.contains("uncertain"), "{error}");
-    let error = client
-        .fork()
-        .invoke("agentic.list", json!({}))
-        .await
-        .unwrap_err();
+    let error = client.fork().invoke("agentic.list", json!({})).await.unwrap_err();
     assert!(error.contains("session changed"), "{error}");
     server.await.unwrap();
 }
@@ -315,8 +275,6 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
 fn initialize_editor_registry() {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        acacia_editor_protocol::install_editor_registry(
-            acacia_editor_protocol::EditorRegistry::default(),
-        );
+        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
     });
 }

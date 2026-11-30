@@ -65,23 +65,11 @@ fn assert_indices(effect: &dyn DspEffect, indices: &[usize]) {
 #[test]
 fn associated_indices_cover_each_parameter_table_in_order() {
     assert_indices(&LowPass::new(SAMPLE_RATE), &[LowPass::CUTOFF, LowPass::Q]);
-    assert_indices(
-        &HighPass::new(SAMPLE_RATE),
-        &[HighPass::CUTOFF, HighPass::Q],
-    );
-    assert_indices(
-        &BandPass::new(SAMPLE_RATE),
-        &[BandPass::CUTOFF, BandPass::Q],
-    );
+    assert_indices(&HighPass::new(SAMPLE_RATE), &[HighPass::CUTOFF, HighPass::Q]);
+    assert_indices(&BandPass::new(SAMPLE_RATE), &[BandPass::CUTOFF, BandPass::Q]);
     assert_indices(&Notch::new(SAMPLE_RATE), &[Notch::CUTOFF, Notch::Q]);
-    assert_indices(
-        &LowShelf::new(SAMPLE_RATE),
-        &[LowShelf::CUTOFF, LowShelf::GAIN_DB],
-    );
-    assert_indices(
-        &HighShelf::new(SAMPLE_RATE),
-        &[HighShelf::CUTOFF, HighShelf::GAIN_DB],
-    );
+    assert_indices(&LowShelf::new(SAMPLE_RATE), &[LowShelf::CUTOFF, LowShelf::GAIN_DB]);
+    assert_indices(&HighShelf::new(SAMPLE_RATE), &[HighShelf::CUTOFF, HighShelf::GAIN_DB]);
     assert_indices(
         &Peaking::new(SAMPLE_RATE),
         &[Peaking::CUTOFF, Peaking::Q, Peaking::GAIN_DB],
@@ -89,12 +77,7 @@ fn associated_indices_cover_each_parameter_table_in_order() {
     assert_indices(&Gain::new(), &[Gain::GAIN_DB]);
     assert_indices(&Pan::new(), &[Pan::PAN]);
     assert_indices(
-        &Delay::new(
-            CHANNELS,
-            SAMPLE_RATE,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap(),
+        &Delay::new(CHANNELS, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap(),
         &[Delay::TIME_MS, Delay::FEEDBACK, Delay::MIX],
     );
     assert_indices(
@@ -108,34 +91,15 @@ fn associated_indices_cover_each_parameter_table_in_order() {
         ],
     );
     assert_indices(
-        &Limiter::new(
-            CHANNELS,
-            SAMPLE_RATE,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap(),
-        &[
-            Limiter::CEILING_DB,
-            Limiter::LOOKAHEAD_MS,
-            Limiter::RELEASE_MS,
-        ],
+        &Limiter::new(CHANNELS, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap(),
+        &[Limiter::CEILING_DB, Limiter::LOOKAHEAD_MS, Limiter::RELEASE_MS],
     );
     assert_indices(
         &Gate::new(SAMPLE_RATE),
-        &[
-            Gate::THRESHOLD_DB,
-            Gate::ATTACK_MS,
-            Gate::RELEASE_MS,
-            Gate::HOLD_MS,
-        ],
+        &[Gate::THRESHOLD_DB, Gate::ATTACK_MS, Gate::RELEASE_MS, Gate::HOLD_MS],
     );
     assert_indices(
-        &Reverb::new(
-            CHANNELS,
-            SAMPLE_RATE,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap(),
+        &Reverb::new(CHANNELS, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default()).unwrap(),
         &[
             Reverb::ROOM_SIZE,
             Reverb::DAMPING,
@@ -146,16 +110,11 @@ fn associated_indices_cover_each_parameter_table_in_order() {
     );
     assert_indices(
         &Normalize::new(SAMPLE_RATE),
-        &[
-            Normalize::FADE_MS,
-            Normalize::THRESHOLD,
-            Normalize::MAX_GAIN,
-        ],
+        &[Normalize::FADE_MS, Normalize::THRESHOLD, Normalize::MAX_GAIN],
     );
     #[cfg(feature = "convolution")]
     assert_indices(
-        &ConvolutionReverb::new(FRAMES, CHANNELS, &acacia_audio_core::AudioMemory::default())
-            .unwrap(),
+        &ConvolutionReverb::new(FRAMES, CHANNELS, &acacia_audio_core::AudioMemory::default()).unwrap(),
         &[ConvolutionReverb::MIX, ConvolutionReverb::GAIN_DB],
     );
 }

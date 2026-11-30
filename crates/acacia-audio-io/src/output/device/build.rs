@@ -72,20 +72,15 @@ pub(in crate::output) fn build_stream(
     };
     #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
     let stream = {
-        let mut pcm = crate::device_pcm::DevicePcm::new(
-            config.channels,
-            sample_format,
-            Some(&consumer.memory),
-        )
-        .map_err(preparation_error)?;
+        let mut pcm = crate::device_pcm::DevicePcm::new(config.channels, sample_format, Some(&consumer.memory))
+            .map_err(preparation_error)?;
         device.build_output_stream_raw(
             config,
             sample_format,
             move |data: &mut cpal::Data, info: &cpal::OutputCallbackInfo| {
                 let stopwatch = Stopwatch::start();
                 let frames = data.len() / channels;
-                let missing =
-                    consumer.render_pcm(port, &mut adapter, &mut pcm, data, info.timestamp());
+                let missing = consumer.render_pcm(port, &mut adapter, &mut pcm, data, info.timestamp());
                 finish(frames, missing, stopwatch);
             },
             on_error,
@@ -117,10 +112,7 @@ pub(in crate::output) fn build_stream(
 }
 
 pub(super) fn preparation_error(error: acacia_audio_core::AudioError) -> cpal::Error {
-    let kind = if matches!(
-        error,
-        acacia_audio_core::AudioError::InvalidParameter { .. }
-    ) {
+    let kind = if matches!(error, acacia_audio_core::AudioError::InvalidParameter { .. }) {
         cpal::ErrorKind::UnsupportedConfig
     } else {
         cpal::ErrorKind::BackendError

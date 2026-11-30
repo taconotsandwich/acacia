@@ -95,13 +95,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub(super) fn snapshot_effect_value(
-        &self,
-        bus: BusId,
-        slot: usize,
-        index: usize,
-        base: f32,
-    ) -> f32 {
+    pub(super) fn snapshot_effect_value(&self, bus: BusId, slot: usize, index: usize, base: f32) -> f32 {
         self.bus(bus)
             .and_then(|bus| {
                 self.snapshots
@@ -128,12 +122,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .ok_or_else(|| invalid("snapshot", "requires a float parameter"))
     }
 
-    fn snapshot_base_param(
-        &self,
-        bus: BusId,
-        slot: usize,
-        index: usize,
-    ) -> Result<f32, AudioError> {
+    fn snapshot_base_param(&self, bus: BusId, slot: usize, index: usize) -> Result<f32, AudioError> {
         self.bus(bus)
             .and_then(|bus| bus.effects.get(slot))
             .and_then(Option::as_ref)
@@ -142,8 +131,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .ok_or_else(|| invalid("snapshot", "unknown effect parameter"))
     }
     fn snapshot_bus(&self, path: &str) -> Result<BusId, AudioError> {
-        self.find_bus(path)
-            .ok_or_else(|| AudioError::InvalidBus(path.into()))
+        self.find_bus(path).ok_or_else(|| AudioError::InvalidBus(path.into()))
     }
 }
 
@@ -171,8 +159,7 @@ impl<H: ControlHost> AudioMixer<H> {
         fade: Fade,
     ) -> Result<u64, AudioError> {
         fade.validate()?;
-        self.snapshots
-            .release(name, owner, sample, self.sample_rate(), fade)
+        self.snapshots.release(name, owner, sample, self.sample_rate(), fade)
     }
 
     pub(crate) fn set_snapshot_event_intensity(

@@ -162,12 +162,10 @@ impl AudioState {
                 reason: "a secondary output with this name is already open",
             });
         }
-        let bus = mixer
-            .find_bus(&config.bus)
-            .ok_or(AudioError::InvalidParameter {
-                name: "bus",
-                reason: "no bus has this name",
-            })?;
+        let bus = mixer.find_bus(&config.bus).ok_or(AudioError::InvalidParameter {
+            name: "bus",
+            reason: "no bus has this name",
+        })?;
         let subscription = mixer.subscribe_pcm(
             bus,
             AudioPcmOptions {
@@ -175,10 +173,9 @@ impl AudioState {
             },
         )?;
         let format = subscription.format();
-        let layout = self.mix_layout().unwrap_or_else(|| {
-            self.runtime_config
-                .resolved_mix_layout(usize::from(format.channels))
-        });
+        let layout = self
+            .mix_layout()
+            .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(usize::from(format.channels)));
         let shared = Arc::new(SecondaryShared::new(config.volume_db));
         let renderer = SecondaryRenderer::new(subscription, Arc::clone(&shared), format);
         let (sink, device) = match kind {
@@ -209,11 +206,7 @@ impl AudioState {
     }
 
     pub fn secondary_output_names(&self) -> impl Iterator<Item = &str> {
-        self.lanes
-            .output
-            .secondaries
-            .iter()
-            .map(SecondaryOutput::name)
+        self.lanes.output.secondaries.iter().map(SecondaryOutput::name)
     }
 
     /// The config an open output runs on, with its current volume.
@@ -223,11 +216,7 @@ impl AudioState {
 
     /// Move the output's volume over a short ramp. The bus and the main
     /// output are not affected.
-    pub fn set_secondary_output_volume(
-        &mut self,
-        name: &str,
-        volume_db: f32,
-    ) -> Result<(), AudioError> {
+    pub fn set_secondary_output_volume(&mut self, name: &str, volume_db: f32) -> Result<(), AudioError> {
         if !volume_db.is_finite() {
             return Err(AudioError::InvalidParameter {
                 name: "volume_db",
@@ -266,18 +255,13 @@ impl AudioState {
 
     /// Frames a device stream asked for and the bus had not produced yet.
     pub fn secondary_output_underruns(&self, name: &str) -> Option<u64> {
-        self.secondary_output(name)
-            .map(SecondaryOutput::underrun_frames)
+        self.secondary_output(name).map(SecondaryOutput::underrun_frames)
     }
 
     /// Fill whole interleaved frames at `mix_format` with what the bus
     /// rendered since the last read, and return how many frames were filled.
     /// Only a manual output's secondaries are read this way.
-    pub fn read_secondary_output(
-        &self,
-        name: &str,
-        output: &mut [f32],
-    ) -> Result<usize, AudioError> {
+    pub fn read_secondary_output(&self, name: &str, output: &mut [f32]) -> Result<usize, AudioError> {
         let secondary = self.secondary_output(name).ok_or(UNKNOWN)?;
         match &secondary.sink {
             Sink::Caller(renderer) => renderer
@@ -286,9 +270,7 @@ impl AudioState {
                 .read_checked(output),
             Sink::Stopped => Ok(0),
             #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
-            Sink::Device { .. } => Err(AudioError::Device(
-                "this secondary output feeds a device".into(),
-            )),
+            Sink::Device { .. } => Err(AudioError::Device("this secondary output feeds a device".into())),
         }
     }
 

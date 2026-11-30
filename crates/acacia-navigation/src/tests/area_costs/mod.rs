@@ -57,10 +57,7 @@ fn set_rejects_areas_from_max_areas_up_and_bad_costs() {
     assert_eq!(costs.set(0, 255, 1.0), Err(AreaCostError::AreaOutOfRange));
     assert_eq!(costs.set(0, 3, -1.0), Err(AreaCostError::InvalidCost));
     assert_eq!(costs.set(0, 3, f32::NAN), Err(AreaCostError::InvalidCost));
-    assert_eq!(
-        costs.set(0, 3, f32::INFINITY),
-        Err(AreaCostError::InvalidCost)
-    );
+    assert_eq!(costs.set(0, 3, f32::INFINITY), Err(AreaCostError::InvalidCost));
     assert_eq!(costs.generation(), 0);
 }
 

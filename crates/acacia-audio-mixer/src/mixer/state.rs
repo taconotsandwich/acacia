@@ -15,9 +15,7 @@ use crate::mixer::graph::BusGraph;
 
 use acacia_audio_core::RenderLimits;
 
-use crate::mixer::reclaim::{
-    Reclaim, ReclaimReceiver, ReclaimSender, Reclaimer, drain_reclaims, reclaim_channel,
-};
+use crate::mixer::reclaim::{Reclaim, ReclaimReceiver, ReclaimSender, Reclaimer, drain_reclaims, reclaim_channel};
 
 use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 
@@ -51,8 +49,7 @@ pub use render::reflections::RecordedReflections;
 #[derive(Debug)]
 pub struct ActiveVoice {
     pub reverb: reverb_zones::ReverbSends,
-    pub listener_occlusion:
-        [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
+    pub listener_occlusion: [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
     pub paths: acacia_audio_spatial::spatial::paths::VoicePaths,
     pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
@@ -66,12 +63,10 @@ pub struct ActiveVoice {
     pub key_off: bool,
     pub modulators: [Option<acacia_audio_voice::voice::modulation::ModulatorState>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
-    pub pcm: [Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>;
-        acacia_audio_pcm::MAX_SUBSCRIPTIONS],
-    pub send_automation:
-        [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-    pub sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
-        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub pcm: [Option<Box<dyn acacia_audio_analysis::AudioAnalyzer>>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
+    pub send_automation: [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub sends:
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub effects: crate::dsp::chain::EffectChain,
     pub tail_remaining: Option<usize>,
     pub routing_epoch: u64,
@@ -136,11 +131,7 @@ impl ActiveVoice {
             usize::from(self.clip_channels)
         }
     }
-    pub(crate) fn report(
-        &self,
-        state: acacia_audio_voice::voice::monitor::PlaybackState,
-        sample: u64,
-    ) {
+    pub(crate) fn report(&self, state: acacia_audio_voice::voice::monitor::PlaybackState, sample: u64) {
         if state.is_terminal() {
             if let Some(group) = &self.group_start {
                 if state == acacia_audio_voice::voice::monitor::PlaybackState::Rejected {
@@ -187,8 +178,7 @@ pub struct MixerEngine {
     pub output_sample_rate: u32,
     pub mix_layout: Arc<crate::state::prepared_layout::PreparedLayout>,
     pub render_scratch: RenderScratch,
-    pub spatial_voices:
-        acacia_audio_core::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
+    pub spatial_voices: acacia_audio_core::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
     pub reflections: Option<Box<ReflectionStorage>>,
     voice_ranking: Vec<(usize, f32)>,
     pub spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
@@ -209,12 +199,8 @@ impl MixerEngine {
     #[cfg(any(test, feature = "test-support"))]
     pub fn new_from_config(config: &AudioConfig) -> Self {
         let diagnostics = AudioDiagnostics::default();
-        Self::new_with_diagnostics(
-            config,
-            diagnostics,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .expect("standalone mixer storage")
+        Self::new_with_diagnostics(config, diagnostics, &acacia_audio_core::AudioMemory::default())
+            .expect("standalone mixer storage")
     }
     pub fn new_with_diagnostics(
         config: &AudioConfig,
@@ -232,8 +218,7 @@ impl MixerEngine {
         local_reclaim_rx: Option<ReclaimReceiver>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let mix_layout =
-            crate::state::prepared_layout::PreparedLayout::from_config(config, memory)?;
+        let mix_layout = crate::state::prepared_layout::PreparedLayout::from_config(config, memory)?;
         let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
         let render_scratch = RenderScratch::new(limits, memory)?;
         let master_id = BusId(0);
@@ -245,9 +230,7 @@ impl MixerEngine {
         let mut state = Self {
             command_position: Default::default(),
             reverb_zones: Box::default(),
-            transitions: std::iter::repeat_with(|| None)
-                .take(virtual_voices)
-                .collect(),
+            transitions: std::iter::repeat_with(|| None).take(virtual_voices).collect(),
             graph,
             compensation: None,
             master_id,
@@ -266,13 +249,7 @@ impl MixerEngine {
             spatial_voices: acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
                 physical_voices.clamp(1, 256),
                 memory,
-                |_| {
-                    crate::spatial::voice::SpatialVoiceState::new(
-                        config.spatializer,
-                        config.sample_rate,
-                        memory,
-                    )
-                },
+                |_| crate::spatial::voice::SpatialVoiceState::new(config.spatializer, config.sample_rate, memory),
             )?,
             spatializer: config.spatializer,
             diagnostics: diagnostics.clone(),
@@ -307,12 +284,10 @@ impl MixerEngine {
             Arc::clone(&self.mix_layout)
         };
         let speaker_output = if change_layout || self.render_scratch.speaker_output.is_none() {
-            Some(
-                acacia_audio_spatial::spatial::speaker_output::SpeakerOutput::new(
-                    &mix_layout,
-                    self.render_scratch.memory(),
-                )?,
-            )
+            Some(acacia_audio_spatial::spatial::speaker_output::SpeakerOutput::new(
+                &mix_layout,
+                self.render_scratch.memory(),
+            )?)
         } else {
             None
         };
@@ -381,19 +356,14 @@ pub mod stop;
 pub trait MixerEngineInternal: Sized {
     fn apply_runtime_update(
         &mut self,
-        receiver: &mut acacia_audio_clock::transport::RuntimeReceiver<
-            crate::state::RuntimeAudioCommand,
-        >,
+        receiver: &mut acacia_audio_clock::transport::RuntimeReceiver<crate::state::RuntimeAudioCommand>,
         update: Box<crate::mixer::runtime_update::RuntimeUpdate>,
         generation: u64,
     );
 
     fn can_accept_command(&mut self) -> bool;
 
-    fn defer_publications(
-        &mut self,
-        queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue,
-    );
+    fn defer_publications(&mut self, queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue);
 
     fn new_realtime(
         config: &AudioConfig,
@@ -405,9 +375,7 @@ pub trait MixerEngineInternal: Sized {
     #[allow(clippy::result_large_err)] // Return ownership without allocating on the callback.
     fn reclaim_command(&mut self, command: crate::AudioCommand) -> Result<(), crate::AudioCommand>;
 
-    fn render_resources(
-        &self,
-    ) -> Result<crate::mixer::control::RenderResources, acacia_audio_core::AudioError>;
+    fn render_resources(&self) -> Result<crate::mixer::control::RenderResources, acacia_audio_core::AudioError>;
 
     fn reset_runtime_generation(&mut self);
 }

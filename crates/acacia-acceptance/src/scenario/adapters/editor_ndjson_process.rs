@@ -15,13 +15,12 @@ use std::{
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
 use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources, prepare_command_environment, set_controlled_command_path,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
+    prepare_command_environment, set_controlled_command_path,
 };
 use crate::{
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, FixtureIdentity,
-    FixtureWorkspace, RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioProcessId,
-    ScenarioProcessRegistry,
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, FixtureIdentity, FixtureWorkspace,
+    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioProcessId, ScenarioProcessRegistry,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::{ScenarioScope, read_bounded_regular_file},
 };
@@ -103,12 +102,9 @@ impl EditorNdjsonProcessState {
         let Some(reader) = self.reader.take() else {
             return Ok(());
         };
-        reader.join().map_err(|payload| {
-            format!(
-                "join editor NDJSON response reader: {}",
-                panic_text(payload)
-            )
-        })
+        reader
+            .join()
+            .map_err(|payload| format!("join editor NDJSON response reader: {}", panic_text(payload)))
     }
 
     fn close(&mut self) -> Result<(), String> {
@@ -147,12 +143,9 @@ pub struct EditorNdjsonProcessAdapter {
 
 impl fmt::Debug for EditorNdjsonProcessAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, finished, process) = self
-            .state
-            .try_borrow()
-            .map_or((false, false, None), |state| {
-                (!state.closed, state.finished, Some(state.process))
-            });
+        let (open, finished, process) = self.state.try_borrow().map_or((false, false, None), |state| {
+            (!state.closed, state.finished, Some(state.process))
+        });
         formatter
             .debug_struct("EditorNdjsonProcessAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -241,15 +234,12 @@ impl EditorNdjsonProcessAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario editor NDJSON process is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario editor NDJSON process is still borrowed during close".to_owned())?;
             state.close()
         })?;
-        Ok(Self {
-            state,
-            filesystem_root,
-        })
+        Ok(Self { state, filesystem_root })
     }
 
     #[must_use]
@@ -373,20 +363,10 @@ fn create_stderr_capture(path: &Path) -> Result<File, String> {
         .create_new(true)
         .custom_flags(libc::O_NOFOLLOW)
         .open(path)
-        .map_err(|error| {
-            format!(
-                "create editor NDJSON stderr capture `{}`: {error}",
-                path.display()
-            )
-        })
+        .map_err(|error| format!("create editor NDJSON stderr capture `{}`: {error}", path.display()))
 }
 
-fn editor_command(
-    cli: &Path,
-    import_worker: &Path,
-    filesystem_root: &Path,
-    stderr: File,
-) -> Result<Command, String> {
+fn editor_command(cli: &Path, import_worker: &Path, filesystem_root: &Path, stderr: File) -> Result<Command, String> {
     let mut command = Command::new(cli);
     command
         .arg("internal")
@@ -397,10 +377,7 @@ fn editor_command(
     prepare_command_environment(&mut command, filesystem_root)?;
     set_controlled_command_path(&mut command, &[])?;
     command
-        .env(
-            ExecutableRole::ImportWorker.environment_variable(),
-            import_worker,
-        )
+        .env(ExecutableRole::ImportWorker.environment_variable(), import_worker)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::from(stderr));
@@ -419,9 +396,9 @@ fn spawn_response_reader(
                 let response = read_response_line(&mut reader);
                 let finished = response.is_err();
                 let response = match response {
-                    Err(error) if error.is_empty() => Err(
-                        "editor NDJSON process closed stdout before another response".to_owned(),
-                    ),
+                    Err(error) if error.is_empty() => {
+                        Err("editor NDJSON process closed stdout before another response".to_owned())
+                    }
                     other => other,
                 };
                 if sender.send(response).is_err() || finished {
@@ -457,8 +434,7 @@ fn read_response_line(reader: &mut impl BufRead) -> Result<String, String> {
     if bytes.is_empty() {
         return Err("editor NDJSON process emitted an empty response line".to_owned());
     }
-    String::from_utf8(bytes)
-        .map_err(|error| format!("editor NDJSON response is not UTF-8: {error}"))
+    String::from_utf8(bytes).map_err(|error| format!("editor NDJSON response is not UTF-8: {error}"))
 }
 
 fn wait_for_containment_empty(
@@ -498,8 +474,7 @@ fn exact_leases(
     for lease in decision.available_leases() {
         match lease.capability() {
             ScenarioCapability::UnixEditorHost if unix_host.replace(lease).is_none() => {}
-            ScenarioCapability::CompleteDescendantContainment
-                if containment.replace(lease).is_none() => {}
+            ScenarioCapability::CompleteDescendantContainment if containment.replace(lease).is_none() => {}
             capability => unexpected.push(capability.as_str()),
         }
     }
@@ -526,9 +501,10 @@ fn panic_text(payload: Box<dyn std::any::Any + Send>) -> String {
 impl ScenarioScope {
     pub fn install_editor_ndjson_process(&mut self) -> Result<(), String> {
         let (declared, clock, randomness, fixture_identity, decision) = {
-            let plan = self.plan.as_ref().ok_or_else(|| {
-                "editor-ndjson-process installation requires a scenario plan".to_owned()
-            })?;
+            let plan = self
+                .plan
+                .as_ref()
+                .ok_or_else(|| "editor-ndjson-process installation requires a scenario plan".to_owned())?;
             (
                 plan.metadata().adapters.clone(),
                 plan.metadata().clock,
@@ -579,10 +555,7 @@ impl ScenarioScope {
             .ok_or_else(|| "editor-ndjson-process adapter is not installed".to_owned())
     }
 
-    pub fn request_editor_ndjson(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> Result<EditorHostResponse, String> {
+    pub fn request_editor_ndjson(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, String> {
         let adapter = self
             .editor_ndjson_process
             .as_ref()

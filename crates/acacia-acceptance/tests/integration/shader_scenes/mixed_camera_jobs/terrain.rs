@@ -9,9 +9,7 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::hierarchy::Parent;
-use acacia_gpu::{
-    GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TextureStore,
-};
+use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TextureStore};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -20,14 +18,13 @@ use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, MAX_BASE_RESOLUTION, StreamingConfig, Terrain3D, TerrainData,
-    TerrainDebugSettings, TerrainRenderPlugin3D, TerrainTile, TileData, TileState,
+    HeightmapFormat, HoleMask, MAX_BASE_RESOLUTION, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
+    TerrainRenderPlugin3D, TerrainTile, TileData, TileState,
 };
 use glam::{Quat, UVec2, Vec2, Vec3};
 
 use super::{
-    Extra, Pixel, SIZE, check_same_under_4x, fill_green, glowing_blue, loaded, pixel, render,
-    world_space_app,
+    Extra, Pixel, SIZE, check_same_under_4x, fill_green, glowing_blue, loaded, pixel, render, world_space_app,
 };
 
 /// The width of the terrain's one tile, which is also how far its one
@@ -54,11 +51,7 @@ const OVERSIZED_TERRAIN: Extra = Extra {
 pub(super) const TERRAIN_REGISTRIES: &[(&str, &[ShaderVariantSet])] =
     &[("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS)];
 
-pub(super) fn add_terrain(
-    app: &mut App,
-    clipmap_base_resolution: u32,
-    patches: &[(Vec2, (f32, f32))],
-) {
+pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: &[(Vec2, (f32, f32))]) {
     app.add_plugin(TerrainRenderPlugin3D);
     app.world.register_component::<Terrain3D>("Terrain3D");
     app.world.register_component::<TerrainTile>("TerrainTile");
@@ -299,16 +292,9 @@ fn lit_below_middle(gpu: &GpuDevice, extra: Extra, rotation: Quat) -> [u8; 4] {
     lit_below_middle_on_path(gpu, extra, rotation, 2, 1)
 }
 
-fn lit_below_middle_on_path(
-    gpu: &GpuDevice,
-    extra: Extra,
-    rotation: Quat,
-    path: i64,
-    sample_count: u32,
-) -> [u8; 4] {
+fn lit_below_middle_on_path(gpu: &GpuDevice, extra: Extra, rotation: Quat, path: i64, sample_count: u32) -> [u8; 4] {
     lit_below_middle_with(gpu, extra, path, sample_count, |app, _| {
-        app.world
-            .register_component::<DirectionalLight3D>("DirectionalLight3D");
+        app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let sun = app.world.spawn();
         app.world.add_component(sun, DirectionalLight3D::default());
         app.world.add_component(

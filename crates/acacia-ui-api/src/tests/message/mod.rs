@@ -5,9 +5,7 @@ use crate::action::UiActionBatch;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::UiDirectResult;
 use crate::ids::UiActionCursor;
-use crate::message::{
-    UI_ABI_MESSAGE_ALIGN, UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter,
-};
+use crate::message::{UI_ABI_MESSAGE_ALIGN, UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter};
 use crate::option::UiOptionActionReadError;
 use crate::value::{UiCollectionKey, UiCollectionKeyKind};
 
@@ -32,10 +30,7 @@ fn a_header_describes_a_back_to_back_root_and_arena() {
     assert_eq!(header.root_offset, UiAbiMessageHeader::BYTE_LEN);
     assert_eq!(header.root_byte_len, <UiDirectResult as AbiType>::ABI_SIZE);
     assert_eq!(header.arena_offset % UI_ABI_MESSAGE_ALIGN, 0);
-    assert_eq!(
-        header.total_byte_len,
-        header.arena_offset + header.arena_byte_len
-    );
+    assert_eq!(header.total_byte_len, header.arena_offset + header.arena_byte_len);
     assert!(header.validate(header.total_byte_len as usize).is_ok());
 }
 
@@ -166,10 +161,7 @@ fn invalid_utf8_is_rejected() {
         offset: view.header().arena_offset,
         byte_len: 2,
     };
-    assert_eq!(
-        view.string(text),
-        Err(AbiError::InvalidUtf8 { what: "string" })
-    );
+    assert_eq!(view.string(text), Err(AbiError::InvalidUtf8 { what: "string" }));
 }
 
 #[test]
@@ -181,10 +173,7 @@ fn a_misaligned_list_is_rejected() {
     let aligned = UiSliceRef::<UiCollectionKey>::new(view.header().arena_offset, 1);
     assert_eq!(view.element(aligned, 0), Ok(UiCollectionKey::integer(4)));
     let misaligned = UiSliceRef::<UiCollectionKey>::new(view.header().arena_offset + 4, 1);
-    assert!(matches!(
-        view.element(misaligned, 0),
-        Err(AbiError::Misaligned { .. })
-    ));
+    assert!(matches!(view.element(misaligned, 0), Err(AbiError::Misaligned { .. })));
 }
 
 #[test]
@@ -194,10 +183,7 @@ fn reading_past_a_list_is_rejected() {
     let bytes = message(&arena);
     let view = UiMessage::parse(&bytes).expect("the message should validate");
     let list = UiSliceRef::<UiCollectionKey>::new(view.header().arena_offset, 1);
-    assert!(matches!(
-        view.element(list, 1),
-        Err(AbiError::ArenaOutOfBounds { .. })
-    ));
+    assert!(matches!(view.element(list, 1), Err(AbiError::ArenaOutOfBounds { .. })));
     assert_eq!(view.list(list), Ok(vec![UiCollectionKey::integer(4)]));
 }
 
@@ -244,10 +230,7 @@ fn a_written_message_reads_back_the_text_and_lists_it_was_given() {
         "a list is aligned even when it follows text of an odd length"
     );
     let keys = message.list(keys).expect("the list resolves");
-    assert_eq!(
-        keys.iter().map(|key| key.integer).collect::<Vec<_>>(),
-        [7, 9]
-    );
+    assert_eq!(keys.iter().map(|key| key.integer).collect::<Vec<_>>(), [7, 9]);
 }
 
 #[test]
@@ -255,10 +238,7 @@ fn an_empty_push_is_the_canonical_empty_reference_and_leaves_no_arena() {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
     assert_eq!(writer.push_str("").expect("empty text"), UiStringRef::EMPTY);
     assert_eq!(
-        writer
-            .push_list::<UiCollectionKey>(&[])
-            .expect("empty list")
-            .offset(),
+        writer.push_list::<UiCollectionKey>(&[]).expect("empty list").offset(),
         0
     );
     let bytes = writer

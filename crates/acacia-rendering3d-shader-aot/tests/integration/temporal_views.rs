@@ -9,21 +9,20 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, ColorTargetState, DepthStencilState,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    VertexState,
 };
 use acacia_gpu::{
-    Color, ColorWrites, CompareFunction, GpuDevice, Handle, MultisampleState, PrimitiveState,
-    RenderTexture, RenderTextureFormat, RenderTextureRegistry, ShaderStages, StencilState,
-    TextureFormat, TexturePool, TextureSampleType, TextureStore, TextureViewDimension,
+    Color, ColorWrites, CompareFunction, GpuDevice, Handle, MultisampleState, PrimitiveState, RenderTexture,
+    RenderTextureFormat, RenderTextureRegistry, ShaderStages, StencilState, TextureFormat, TexturePool,
+    TextureSampleType, TextureStore, TextureViewDimension,
 };
 use acacia_render::{
     CameraSourceKind, CameraViewport, CurrentViewHistory, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
-    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
-    RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderTargetSettings,
-    drive_render_pipeline,
+    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph,
+    RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -161,12 +160,8 @@ impl RenderFeature for CounterFeature {
                 let pass = context.pass();
                 match previous {
                     Some(previous) => {
-                        let bind_group = texture_bind_group(
-                            resources.gpu,
-                            &count.texture_layout,
-                            resources.textures,
-                            previous,
-                        );
+                        let bind_group =
+                            texture_bind_group(resources.gpu, &count.texture_layout, resources.textures, previous);
                         pass.set_pipeline(&count.next);
                         pass.set_bind_group(0, &bind_group, &[]);
                     }
@@ -185,12 +180,8 @@ impl RenderFeature for CounterFeature {
                     .allocations
                     .texture_handle(resources.resource_names[COUNTER])
                     .expect("the counter");
-                let bind_group = texture_bind_group(
-                    resources.gpu,
-                    &pipelines.texture_layout,
-                    resources.textures,
-                    counter,
-                );
+                let bind_group =
+                    texture_bind_group(resources.gpu, &pipelines.texture_layout, resources.textures, counter);
                 let pass = context.pass();
                 pass.set_viewport(x as f32, y as f32, width as f32, height as f32, 0.0, 1.0);
                 pass.set_scissor_rect(x, y, width, height);
@@ -265,12 +256,7 @@ struct TemporalApp {
 }
 
 impl TemporalApp {
-    fn new(
-        gpu: &GpuDevice,
-        shaders: &Arc<ShaderLibrary>,
-        sample_count: u32,
-        render_scale: f32,
-    ) -> Self {
+    fn new(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, sample_count: u32, render_scale: f32) -> Self {
         let mut app = App::new();
         app.add_resource(ShaderVariantCache::new(shaders.clone()));
         acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
@@ -303,8 +289,7 @@ impl TemporalApp {
 
     fn resize(&mut self, (width, height): (u32, u32)) {
         if let Some(old) = self.app.world.remove_resource::<FrameTarget>() {
-            old.destroy(self.app.world.resource_mut::<TextureStore>())
-                .unwrap();
+            old.destroy(self.app.world.resource_mut::<TextureStore>()).unwrap();
         }
         let target = FrameTargetDescriptor::new(
             FrameTargetKind::GameView,
@@ -354,11 +339,7 @@ impl TemporalApp {
             width,
             height,
         ));
-        Image {
-            width,
-            height,
-            pixels,
-        }
+        Image { width, height, pixels }
     }
 
     fn pooled_textures_in_use(&self) -> usize {
@@ -412,10 +393,7 @@ fn each_camera_view_carries_its_kept_texture_to_its_next_frame() {
         return;
     };
     let registries = [
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ("temporal-views-test", TEST_SHADERS),
     ];
     let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(&gpu)]).unwrap());
@@ -464,11 +442,7 @@ fn each_camera_view_carries_its_kept_texture_to_its_next_frame() {
     }
 }
 
-fn counter_pipelines(
-    gpu: &GpuDevice,
-    shaders: &ShaderLibrary,
-    sample_count: u32,
-) -> CounterPipelines {
+fn counter_pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, sample_count: u32) -> CounterPipelines {
     let texture_layout = gpu
         .create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("temporal_views_texture"),
@@ -530,17 +504,13 @@ fn pipeline(
     let shader = gpu
         .create_shader_module(&ShaderModuleDescriptor {
             label: Some(name),
-            package: shaders
-                .package(&VariantKey::new(name, BTreeSet::new()))
-                .unwrap(),
+            package: shaders.package(&VariantKey::new(name, BTreeSet::new())).unwrap(),
         })
         .unwrap();
     let layout = gpu
         .create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some(name),
-            bind_group_layouts: &texture_layout
-                .map(|layout| vec![Some(layout)])
-                .unwrap_or_default(),
+            bind_group_layouts: &texture_layout.map(|layout| vec![Some(layout)]).unwrap_or_default(),
             immediate_size: 0,
         })
         .unwrap();

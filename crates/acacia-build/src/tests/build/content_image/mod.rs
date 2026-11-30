@@ -14,11 +14,7 @@ fn content_image_collects_runtime_settings_and_worlds_only() {
     let data_dir = temp.path().join("data");
     write_fixture_file(&data_dir, "runtime.bin", b"runtime");
     write_fixture_file(&data_dir, "settings/project/render.acaciadata", b"render");
-    write_fixture_file(
-        &data_dir,
-        "settings/project/nested/gameplay.acaciadata",
-        b"gameplay",
-    );
+    write_fixture_file(&data_dir, "settings/project/nested/gameplay.acaciadata", b"gameplay");
     write_fixture_file(&data_dir, "settings/player/input.acaciadata", b"input");
     write_fixture_file(&data_dir, "settings/user/editor.acaciadata", b"editor");
     write_fixture_file(&data_dir, "worlds/z.bin", b"z-world");
@@ -59,11 +55,7 @@ fn content_image_round_trips_through_the_loader_reader() {
     let data_dir = temp.path().join("data");
     let out = data_dir.join("content.image");
     write_fixture_file(&data_dir, "runtime.bin", b"runtime-manifest");
-    write_fixture_file(
-        &data_dir,
-        "settings/project/render.acaciadata",
-        b"render-settings",
-    );
+    write_fixture_file(&data_dir, "settings/project/render.acaciadata", b"render-settings");
     write_fixture_file(&data_dir, "worlds/main.bin", b"main-world");
 
     let summary = write_content_image(&data_dir, &out).unwrap();
@@ -77,10 +69,7 @@ fn content_image_round_trips_through_the_loader_reader() {
         image.setting("settings/project/render.acaciadata"),
         Some(b"render-settings".as_slice())
     );
-    assert_eq!(
-        image.node("worlds/main.bin"),
-        Some(b"main-world".as_slice())
-    );
+    assert_eq!(image.node("worlds/main.bin"), Some(b"main-world".as_slice()));
 }
 
 #[test]

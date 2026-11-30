@@ -9,9 +9,7 @@ use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
 use acacia_script_fields::{ScriptReferenceFieldShape, ScriptReferenceValueShape};
 use acacia_script_manifest::FieldContainer;
-use acacia_script_rs::__private::{
-    AuthoredFieldError, AuthoredScriptFields, CaptureScriptFields, DeserializeFields,
-};
+use acacia_script_rs::__private::{AuthoredFieldError, AuthoredScriptFields, CaptureScriptFields, DeserializeFields};
 use acacia_script_rs::{NodeRef, script, serializable};
 
 use super::{derived, load};
@@ -105,16 +103,10 @@ fn maps_read_rows_and_sets_read_elements() {
         ),
         (
             "slots",
-            Value::Array(vec![row(
-                Value::Integer(3),
-                table(&[("count", Value::Integer(2))]),
-            )]),
+            Value::Array(vec![row(Value::Integer(3), table(&[("count", Value::Integer(2))]))]),
         ),
         ("tags", Value::Array(vec![text("b"), text("a"), text("b")])),
-        (
-            "rarities",
-            Value::Array(vec![text("Rare"), Value::Integer(0)]),
-        ),
+        ("rarities", Value::Array(vec![text("Rare"), Value::Integer(0)])),
         (
             "cells",
             Value::Array(vec![row(
@@ -140,14 +132,8 @@ fn maps_read_rows_and_sets_read_elements() {
         )])
     );
     assert_eq!(inventory.tags, HashSet::from(["a".into(), "b".into()]));
-    assert_eq!(
-        inventory.rarities,
-        BTreeSet::from([Rarity::Common, Rarity::Rare])
-    );
-    assert_eq!(
-        inventory.cells,
-        BTreeMap::from([(Cell { x: 1, y: 2 }, "door".into())])
-    );
+    assert_eq!(inventory.rarities, BTreeSet::from([Rarity::Common, Rarity::Rare]));
+    assert_eq!(inventory.cells, BTreeMap::from([(Cell { x: 1, y: 2 }, "door".into())]));
 }
 
 #[test]
@@ -181,10 +167,7 @@ fn a_bad_row_reports_its_slot() {
         (
             (
                 "counts",
-                Value::Array(vec![
-                    row(text("a"), Value::Integer(1)),
-                    table(&[("Key", text("b"))]),
-                ]),
+                Value::Array(vec![row(text("a"), Value::Integer(1)), table(&[("Key", text("b"))])]),
             ),
             "counts[1]",
         ),
@@ -206,17 +189,11 @@ fn a_bad_row_reports_its_slot() {
         (
             (
                 "slots",
-                Value::Array(vec![row(
-                    Value::Integer(1),
-                    table(&[("count", Value::Boolean(true))]),
-                )]),
+                Value::Array(vec![row(Value::Integer(1), table(&[("count", Value::Boolean(true))]))]),
             ),
             "slots[0].Value.count",
         ),
-        (
-            ("rarities", Value::Array(vec![text("Epic")])),
-            "rarities[0]",
-        ),
+        (("rarities", Value::Array(vec![text("Epic")])), "rarities[0]"),
     ];
     for ((key, value), slot) in cases {
         let error = read(&[(key, value.clone())]).unwrap_err();
@@ -265,14 +242,8 @@ fn capture_writes_rows_and_elements_in_set_order() {
         .map(|row| row.as_table().unwrap().get("Key").unwrap())
         .collect();
     assert_eq!(slot_keys, [&Value::Integer(2), &Value::Integer(10)]);
-    assert_eq!(
-        field("tags"),
-        &Value::Array(vec![text("a"), text("b"), text("c")])
-    );
-    assert_eq!(
-        field("rarities"),
-        &Value::Array(vec![text("Common"), text("Rare")])
-    );
+    assert_eq!(field("tags"), &Value::Array(vec![text("a"), text("b"), text("c")]));
+    assert_eq!(field("rarities"), &Value::Array(vec![text("Common"), text("Rare")]));
 
     let entries: Vec<(&str, Value)> = captured
         .iter()
@@ -293,13 +264,7 @@ fn the_manifest_marks_sets_and_dictionaries() {
         .iter()
         .find(|script| script.name == derived("Inventory"))
         .unwrap();
-    let field = |name: &str| {
-        script
-            .fields
-            .iter()
-            .find(|field| field.name == name)
-            .unwrap()
-    };
+    let field = |name: &str| script.fields.iter().find(|field| field.name == name).unwrap();
     let shape = |name: &str| {
         let field = field(name);
         (field.kind.as_str(), field.container)
@@ -341,10 +306,7 @@ fn a_dictionary_of_node_references_remaps_each_value() {
     let registered = load().script_reference_fields().unwrap();
     let fields = registered.fields(&derived("Inventory")).unwrap();
     assert_eq!(fields.len(), 1);
-    assert_eq!(
-        (fields[0].name.as_str(), &fields[0].shape),
-        ("doors", &shape)
-    );
+    assert_eq!((fields[0].name.as_str(), &fields[0].shape), ("doors", &shape));
 
     let manifest = acacia_script_rs::render_manifest_from_registry().unwrap();
     let documented = acacia_script_rs::document_script_reference_fields(&manifest).unwrap();
@@ -355,13 +317,9 @@ fn a_dictionary_of_node_references_remaps_each_value() {
 #[test]
 fn collections_map_to_dynamic_fields_and_round_trip_through_the_codec() {
     use acacia_ecs::World;
-    use acacia_script_fields::field_map::{
-        DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DynamicFieldKind,
-    };
+    use acacia_script_fields::field_map::{DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DynamicFieldKind};
     use acacia_script_rs::register_script_components;
-    use acacia_script_rs::replication::{
-        capture_script_fields, prepare_script_fields, script_field_metadata,
-    };
+    use acacia_script_rs::replication::{capture_script_fields, prepare_script_fields, script_field_metadata};
 
     use super::id_of;
 
@@ -371,13 +329,7 @@ fn collections_map_to_dynamic_fields_and_round_trip_through_the_codec() {
     let entry = registry.get(id_of(&derived("Inventory"))).unwrap();
     let metadata = script_field_metadata(entry).unwrap();
     assert!(metadata.fields.is_empty());
-    let dynamic = |name: &str| {
-        metadata
-            .dynamic_fields
-            .iter()
-            .find(|field| field.name == name)
-            .unwrap()
-    };
+    let dynamic = |name: &str| metadata.dynamic_fields.iter().find(|field| field.name == name).unwrap();
     let counts = dynamic("counts");
     assert_eq!(
         (counts.kind, counts.key_tag, counts.value_tag),

@@ -7,19 +7,10 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let mut args = args.iter();
     let name = crate::editor::string_value(
         "tool name",
-        args.next().ok_or_else(|| {
-            syn::Error::new(
-                proc_macro2::Span::call_site(),
-                "agentic_tool requires a name",
-            )
-        })?,
+        args.next()
+            .ok_or_else(|| syn::Error::new(proc_macro2::Span::call_site(), "agentic_tool requires a name"))?,
     )?;
-    if name.is_empty()
-        || name.len() > 160
-        || !name
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
-    {
+    if name.is_empty() || name.len() > 160 || !name.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c)) {
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
             "Invalid agentic tool name",
@@ -65,28 +56,16 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let mut names = Vec::new();
     for arg in &sig.inputs {
         let FnArg::Typed(arg) = arg else {
-            return Err(syn::Error::new_spanned(
-                arg,
-                "Agentic tools cannot take self",
-            ));
+            return Err(syn::Error::new_spanned(arg, "Agentic tools cannot take self"));
         };
         let Pat::Ident(pat) = arg.pat.as_ref() else {
-            return Err(syn::Error::new_spanned(
-                arg,
-                "Tool arguments need simple names",
-            ));
+            return Err(syn::Error::new_spanned(arg, "Tool arguments need simple names"));
         };
         if pat.by_ref.is_some()
             || pat.subpat.is_some()
-            || matches!(
-                arg.ty.as_ref(),
-                Type::Reference(_) | Type::Ptr(_) | Type::ImplTrait(_)
-            )
+            || matches!(arg.ty.as_ref(), Type::Reference(_) | Type::Ptr(_) | Type::ImplTrait(_))
         {
-            return Err(syn::Error::new_spanned(
-                arg,
-                "Tool arguments must be owned JSON values",
-            ));
+            return Err(syn::Error::new_spanned(arg, "Tool arguments must be owned JSON values"));
         }
         let ident = &pat.ident;
         let ty = &arg.ty;
@@ -107,11 +86,7 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     if fallible {
         call = quote!(#call?);
     }
-    let kind = if query {
-        quote!(Query)
-    } else {
-        quote!(Mutation)
-    };
+    let kind = if query { quote!(Query) } else { quote!(Mutation) };
     Ok(quote! {
         #function
         const _: () = {

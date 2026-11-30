@@ -19,10 +19,7 @@ fn corner(x: f32, y: f32, portal: Option<usize>) -> FunnelCorner {
 #[test]
 fn no_portals_walk_straight_to_the_goal() {
     let corners = walk(Vec2::ZERO, Vec2::new(3.0, 4.0), &[]);
-    assert_eq!(
-        corners,
-        vec![corner(0.0, 0.0, None), corner(3.0, 4.0, None)]
-    );
+    assert_eq!(corners, vec![corner(0.0, 0.0, None), corner(3.0, 4.0, None)]);
 }
 
 #[test]
@@ -30,10 +27,7 @@ fn straight_corridor_has_no_corners() {
     // Travelling +Y, so each portal's left end is at -X.
     let portals = [1.0, 2.0, 3.0].map(|y| [Vec2::new(-1.0, y), Vec2::new(1.0, y)]);
     let corners = walk(Vec2::ZERO, Vec2::new(0.0, 4.0), &portals);
-    assert_eq!(
-        corners,
-        vec![corner(0.0, 0.0, None), corner(0.0, 4.0, None)]
-    );
+    assert_eq!(corners, vec![corner(0.0, 0.0, None), corner(0.0, 4.0, None)]);
 }
 
 #[test]

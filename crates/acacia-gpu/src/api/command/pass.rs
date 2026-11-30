@@ -46,65 +46,47 @@ impl RenderPass<'_> {
             .into()
             .expect("Acacia does not use null bind-group unbinding");
         self.encoder.resources.retain_bind_group(bind_group);
-        self.commands()
-            .push(acacia_rhi::RenderCommand::SetBindGroup {
-                index,
-                bind_group: bind_group.raw(),
-                dynamic_offsets: dynamic_offsets.to_vec(),
-            });
+        self.commands().push(acacia_rhi::RenderCommand::SetBindGroup {
+            index,
+            bind_group: bind_group.raw(),
+            dynamic_offsets: dynamic_offsets.to_vec(),
+        });
     }
 
     pub fn set_vertex_buffer(&mut self, slot: u32, slice: BufferSlice<'_>) {
         self.encoder.resources.retain_buffer(slice.buffer);
-        self.commands()
-            .push(acacia_rhi::RenderCommand::SetVertexBuffer {
-                slot,
-                slice: slice.raw(),
-            });
+        self.commands().push(acacia_rhi::RenderCommand::SetVertexBuffer {
+            slot,
+            slice: slice.raw(),
+        });
     }
 
     pub fn set_index_buffer(&mut self, slice: BufferSlice<'_>, format: IndexFormat) {
         self.encoder.resources.retain_buffer(slice.buffer);
-        self.commands()
-            .push(acacia_rhi::RenderCommand::SetIndexBuffer {
-                slice: slice.raw(),
-                format,
-            });
+        self.commands().push(acacia_rhi::RenderCommand::SetIndexBuffer {
+            slice: slice.raw(),
+            format,
+        });
     }
 
-    pub fn set_viewport(
-        &mut self,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-        min_depth: f32,
-        max_depth: f32,
-    ) {
-        self.commands()
-            .push(acacia_rhi::RenderCommand::SetViewport {
-                x,
-                y,
-                width,
-                height,
-                min_depth,
-                max_depth,
-            });
+    pub fn set_viewport(&mut self, x: f32, y: f32, width: f32, height: f32, min_depth: f32, max_depth: f32) {
+        self.commands().push(acacia_rhi::RenderCommand::SetViewport {
+            x,
+            y,
+            width,
+            height,
+            min_depth,
+            max_depth,
+        });
     }
 
     pub fn set_scissor_rect(&mut self, x: u32, y: u32, width: u32, height: u32) {
         self.commands()
-            .push(acacia_rhi::RenderCommand::SetScissorRect {
-                x,
-                y,
-                width,
-                height,
-            });
+            .push(acacia_rhi::RenderCommand::SetScissorRect { x, y, width, height });
     }
 
     pub fn set_blend_constant(&mut self, color: Color) {
-        self.commands()
-            .push(acacia_rhi::RenderCommand::SetBlendConstant(color));
+        self.commands().push(acacia_rhi::RenderCommand::SetBlendConstant(color));
     }
 
     pub fn set_stencil_reference(&mut self, reference: u32) {
@@ -113,47 +95,41 @@ impl RenderPass<'_> {
     }
 
     pub fn draw(&mut self, vertices: Range<u32>, instances: Range<u32>) {
-        self.commands().push(acacia_rhi::RenderCommand::Draw {
-            vertices,
+        self.commands()
+            .push(acacia_rhi::RenderCommand::Draw { vertices, instances });
+    }
+
+    pub fn draw_indexed(&mut self, indices: Range<u32>, base_vertex: i32, instances: Range<u32>) {
+        self.commands().push(acacia_rhi::RenderCommand::DrawIndexed {
+            indices,
+            base_vertex,
             instances,
         });
     }
 
-    pub fn draw_indexed(&mut self, indices: Range<u32>, base_vertex: i32, instances: Range<u32>) {
-        self.commands()
-            .push(acacia_rhi::RenderCommand::DrawIndexed {
-                indices,
-                base_vertex,
-                instances,
-            });
-    }
-
     pub fn draw_indirect(&mut self, buffer: &Buffer, offset: u64) {
         self.encoder.resources.retain_buffer(buffer);
-        self.commands()
-            .push(acacia_rhi::RenderCommand::DrawIndirect {
-                buffer: buffer.raw(),
-                offset,
-            });
+        self.commands().push(acacia_rhi::RenderCommand::DrawIndirect {
+            buffer: buffer.raw(),
+            offset,
+        });
     }
 
     pub fn draw_indexed_indirect(&mut self, buffer: &Buffer, offset: u64) {
         self.encoder.resources.retain_buffer(buffer);
-        self.commands()
-            .push(acacia_rhi::RenderCommand::DrawIndexedIndirect {
-                buffer: buffer.raw(),
-                offset,
-            });
+        self.commands().push(acacia_rhi::RenderCommand::DrawIndexedIndirect {
+            buffer: buffer.raw(),
+            offset,
+        });
     }
 
     pub fn multi_draw_indirect(&mut self, buffer: &Buffer, offset: u64, count: u32) {
         self.encoder.resources.retain_buffer(buffer);
-        self.commands()
-            .push(acacia_rhi::RenderCommand::MultiDrawIndirect {
-                buffer: buffer.raw(),
-                offset,
-                count,
-            });
+        self.commands().push(acacia_rhi::RenderCommand::MultiDrawIndirect {
+            buffer: buffer.raw(),
+            offset,
+            count,
+        });
     }
 
     pub fn multi_draw_indexed_indirect(&mut self, buffer: &Buffer, offset: u64, count: u32) {
@@ -218,12 +194,11 @@ impl ComputePass<'_> {
             .into()
             .expect("Acacia does not use null bind-group unbinding");
         self.encoder.resources.retain_bind_group(bind_group);
-        self.commands()
-            .push(acacia_rhi::ComputeCommand::SetBindGroup {
-                index,
-                bind_group: bind_group.raw(),
-                dynamic_offsets: dynamic_offsets.to_vec(),
-            });
+        self.commands().push(acacia_rhi::ComputeCommand::SetBindGroup {
+            index,
+            bind_group: bind_group.raw(),
+            dynamic_offsets: dynamic_offsets.to_vec(),
+        });
     }
 
     pub fn dispatch_workgroups(&mut self, x: u32, y: u32, z: u32) {

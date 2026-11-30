@@ -77,14 +77,8 @@ fn a_delayed_animation_has_not_started_when_it_is_mounted() {
         animation.timeline.running_at(animation.elapsed(10.0)),
         "an animation waiting out its delay has everything still to run"
     );
-    assert_eq!(
-        animation.timeline.progress_at(animation.elapsed(10.25)),
-        None
-    );
-    assert_eq!(
-        animation.timeline.progress_at(animation.elapsed(10.75)),
-        Some(0.25)
-    );
+    assert_eq!(animation.timeline.progress_at(animation.elapsed(10.25)), None);
+    assert_eq!(animation.timeline.progress_at(animation.elapsed(10.75)), Some(0.25));
 }
 
 #[test]

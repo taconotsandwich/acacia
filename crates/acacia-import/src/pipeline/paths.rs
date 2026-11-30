@@ -9,10 +9,7 @@ use acacia_core::AssetId;
 use super::ImportPipeline;
 
 impl ImportPipeline {
-    pub(super) fn canonical_import_source(
-        &self,
-        path: &Path,
-    ) -> Result<PathBuf, AssetRegistryError> {
+    pub(super) fn canonical_import_source(&self, path: &Path) -> Result<PathBuf, AssetRegistryError> {
         if !path.is_absolute() || !path_is_normalized(path) {
             return Err(self.invalid_import_source(path));
         }
@@ -68,8 +65,8 @@ impl ImportPipeline {
         source_path: &Path,
         settings: ImporterSettings,
     ) -> Result<ImportAnalyzeRequest, AssetRegistryError> {
-        let source_key = AssetKey::project(registry_path)
-            .map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
+        let source_key =
+            AssetKey::project(registry_path).map_err(|error| AssetRegistryError::InvalidAssetKey(error.to_string()))?;
         Ok(ImportAnalyzeRequest::new(
             asset_id,
             source_key,
@@ -108,12 +105,9 @@ pub(super) fn canonical_project_relative_path(
             full_path.display()
         )));
     }
-    let relative = relative.to_str().ok_or_else(|| {
-        AssetRegistryError::Import(format!(
-            "{kind} path `{}` is not UTF-8",
-            full_path.display()
-        ))
-    })?;
+    let relative = relative
+        .to_str()
+        .ok_or_else(|| AssetRegistryError::Import(format!("{kind} path `{}` is not UTF-8", full_path.display())))?;
     #[cfg(not(windows))]
     if relative.contains('\\') {
         return Err(AssetRegistryError::Import(format!(

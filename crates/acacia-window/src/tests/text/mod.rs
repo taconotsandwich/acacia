@@ -37,10 +37,7 @@ fn commits_accumulate_in_arrival_order_within_a_frame() {
 
 #[test]
 fn composition_retains_preedit_and_selection() {
-    let input = folded(&[
-        WindowTextEvent::CompositionStarted,
-        updated("にほ", Some((3, 6))),
-    ]);
+    let input = folded(&[WindowTextEvent::CompositionStarted, updated("にほ", Some((3, 6)))]);
 
     assert!(input.composition().is_active());
     assert_eq!(input.composition().preedit(), "にほ");
@@ -147,9 +144,6 @@ fn a_second_focus_loss_reports_no_further_end() {
 
     assert_eq!(
         input.events(),
-        [
-            WindowTextEvent::CompositionStarted,
-            WindowTextEvent::CompositionEnded,
-        ]
+        [WindowTextEvent::CompositionStarted, WindowTextEvent::CompositionEnded,]
     );
 }

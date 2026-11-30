@@ -60,49 +60,27 @@ pub(super) fn encode(status: AudioRecordingStatus) -> FfiAudioRecordingStatus {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_start_recording(
-    bus: u32,
-    max_frames: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_mixer_start_recording(bus: u32, max_frames: u32, out: Out<'_, u64>) -> StatusCode {
     pcm::register::<acacia_audio_device::AudioMixer, _>(
         out,
-        |source| {
-            source.start_recording(
-                acacia_audio_core::BusId(bus),
-                AudioRecordingOptions { max_frames },
-            )
-        },
+        |source| source.start_recording(acacia_audio_core::BusId(bus), AudioRecordingOptions { max_frames }),
         ManagedSubscriptions::insert_recording,
     )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_start_recording(
-    voice: u32,
-    max_frames: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_start_recording(voice: u32, max_frames: u32, out: Out<'_, u64>) -> StatusCode {
     pcm::register::<acacia_audio_device::AudioState, _>(
         out,
-        |source| {
-            source.start_voice_recording(
-                acacia_audio_core::VoiceId(voice),
-                AudioRecordingOptions { max_frames },
-            )
-        },
+        |source| source.start_voice_recording(acacia_audio_core::VoiceId(voice), AudioRecordingOptions { max_frames }),
         ManagedSubscriptions::insert_recording,
     )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_input_start_recording(
-    session: u64,
-    max_frames: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_input_start_recording(session: u64, max_frames: u32, out: Out<'_, u64>) -> StatusCode {
     pcm::register::<acacia_audio_io::AudioInput, _>(
         out,
         |source| {
@@ -116,10 +94,7 @@ pub extern "C" fn acacia_audio_input_start_recording(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_recording_get_format(
-    id: u64,
-    out: Out<'_, FfiAudioPcmFormat>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_recording_get_format(id: u64, out: Out<'_, FfiAudioPcmFormat>) -> StatusCode {
     let result = with_recording(id, |recording| {
         let format = recording.format();
         Ok(FfiAudioPcmFormat {
@@ -132,14 +107,8 @@ pub extern "C" fn acacia_audio_recording_get_format(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_recording_get_status(
-    id: u64,
-    out: Out<'_, FfiAudioRecordingStatus>,
-) -> StatusCode {
-    value::write(
-        out,
-        with_recording(id, |recording| Ok(encode(recording.status()))),
-    )
+pub extern "C" fn acacia_audio_recording_get_status(id: u64, out: Out<'_, FfiAudioRecordingStatus>) -> StatusCode {
+    value::write(out, with_recording(id, |recording| Ok(encode(recording.status()))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -207,15 +176,9 @@ pub extern "C" fn acacia_audio_recording_finish(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_release(id: u64) -> StatusCode {
-    change_recordings(|registry| {
-        registry
-            .recordings
-            .remove(&id)
-            .ok_or_else(unknown)
-            .map(drop)
-    })
-    .err()
-    .unwrap_or(StatusCode::Ok)
+    change_recordings(|registry| registry.recordings.remove(&id).ok_or_else(unknown).map(drop))
+        .err()
+        .unwrap_or(StatusCode::Ok)
 }
 
 #[cfg(test)]

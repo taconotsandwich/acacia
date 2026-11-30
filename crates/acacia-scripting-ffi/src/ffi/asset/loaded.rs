@@ -5,9 +5,7 @@ use acacia_scripting_core::assets::{binary_asset, binary_asset_len, text_asset};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 pub mod info;
-use info::{
-    AnimationClipInfo, AudioClipInfo, DiffusionProfileInfo, MaterialInfo, MeshInfo, TextureInfo,
-};
+use info::{AnimationClipInfo, AudioClipInfo, DiffusionProfileInfo, MaterialInfo, MeshInfo, TextureInfo};
 
 static QUERIES: crate::package_hooks::TypedRegistry = crate::package_hooks::TypedRegistry::new();
 
@@ -42,11 +40,7 @@ pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
 /// `out_ptr` is null or points to `out_len` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_binary_asset_bytes(
-    handle: u64,
-    out_ptr: *mut u8,
-    out_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_binary_asset_bytes(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out_ptr, out_len) } {
         Ok(out) => out,
@@ -74,11 +68,7 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(
 /// `out_ptr` is null or points to `out_len` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_text_asset_text(
-    handle: u64,
-    out_ptr: *mut u8,
-    out_len: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_text_asset_text(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
     let asset = match text_asset(handle) {
         Ok(asset) => asset,
         Err(error) => {
@@ -234,10 +224,7 @@ pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
 /// Copy loaded material base color as rgba floats.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_asset_base_color(
-    handle: u64,
-    out_ptr: Out<'_, [f32; 4]>,
-) -> StatusCode {
+pub extern "C" fn acacia_material_asset_base_color(handle: u64, out_ptr: Out<'_, [f32; 4]>) -> StatusCode {
     if out_ptr.is_null() {
         return report("out_ptr", ArgError::Null { len: None });
     }
@@ -278,10 +265,7 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
 /// range's min and max.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_material_diffusion_profile_values(
-    handle: u64,
-    out_ptr: Out<'_, [f32; 10]>,
-) -> StatusCode {
+pub extern "C" fn acacia_material_diffusion_profile_values(handle: u64, out_ptr: Out<'_, [f32; 10]>) -> StatusCode {
     if out_ptr.is_null() {
         return report("out_ptr", ArgError::Null { len: None });
     }

@@ -14,10 +14,7 @@ fn publication_never_replaces_an_existing_result() {
 fn decoder_rejects_noncanonical_and_wrong_case_results() {
     let artifact = fixture_artifact();
     let canonical = serde_json::to_vec(&artifact).unwrap();
-    assert_eq!(
-        decode(&canonical, GpuWorkerCase::QuadrantReadback).unwrap(),
-        artifact
-    );
+    assert_eq!(decode(&canonical, GpuWorkerCase::QuadrantReadback).unwrap(), artifact);
 
     let mut noncanonical = canonical.clone();
     noncanonical.push(b'\n');

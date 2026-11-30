@@ -2,8 +2,8 @@ use super::*;
 
 use acacia_physics3d_ffi::conversions::rigidbody_from_ffi;
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_core_commands, take_commands,
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
+    take_commands,
 };
 
 fn reset_dispatch_state() {
@@ -13,10 +13,7 @@ fn reset_dispatch_state() {
 }
 
 fn get_rb(entity: FfiEntity) -> FfiRigidbody3D {
-    written(live_rigidbody(0.0), |out| {
-        acacia_rigidbody3d_get(entity, out)
-    })
-    .expect("the body is readable")
+    written(live_rigidbody(0.0), |out| acacia_rigidbody3d_get(entity, out)).expect("the body is readable")
 }
 
 /// Read-your-writes: in deferred mode, `acacia_rigidbody3d_set` then
@@ -29,9 +26,7 @@ fn deferred_read_your_writes_gravity_scale() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        scope.with_mut(|world| {
-            world.add_component(e, rigidbody_from_ffi(live_rigidbody(1.0)).unwrap())
-        });
+        scope.with_mut(|world| world.add_component(e, rigidbody_from_ffi(live_rigidbody(1.0)).unwrap()));
 
         enter_deferred();
         begin_script_overlay();
@@ -42,9 +37,7 @@ fn deferred_read_your_writes_gravity_scale() {
 
         // Live component is untouched (write was only deferred + overlaid).
         scope.with_mut(|world| {
-            let live = world
-                .get_component::<acacia_physics3d::Rigidbody3D>(e)
-                .unwrap();
+            let live = world.get_component::<acacia_physics3d::Rigidbody3D>(e).unwrap();
             assert_eq!(live.gravity_scale, 1.0, "live world must not be mutated");
         });
 
@@ -81,10 +74,7 @@ fn deferred_rigidbody_write_merges_over_live() {
 
         let read = get_rb(entity);
         assert_eq!(read.gravity_scale, 5.0, "changed field must read through");
-        assert_eq!(
-            read.linear_damping, 0.75,
-            "untouched field must still match live"
-        );
+        assert_eq!(read.linear_damping, 0.75, "untouched field must still match live");
 
         end_script_overlay();
         exit_deferred();
@@ -102,9 +92,7 @@ fn deferred_cross_script_rigidbody_sees_snapshot() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        scope.with_mut(|world| {
-            world.add_component(e, rigidbody_from_ffi(live_rigidbody(1.0)).unwrap())
-        });
+        scope.with_mut(|world| world.add_component(e, rigidbody_from_ffi(live_rigidbody(1.0)).unwrap()));
 
         enter_deferred();
 
@@ -139,9 +127,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        scope.with_mut(|world| {
-            world.add_component(e, rigidbody_from_ffi(live_rigidbody(1.0)).unwrap())
-        });
+        scope.with_mut(|world| world.add_component(e, rigidbody_from_ffi(live_rigidbody(1.0)).unwrap()));
 
         enter_deferred();
 
@@ -202,10 +188,7 @@ fn non_deferred_rigidbody_writes_are_immediate() {
             let live = world
                 .get_component::<acacia_physics3d::Rigidbody3D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(
-                live.gravity_scale, 6.0,
-                "live world reflects write immediately"
-            );
+            assert_eq!(live.gravity_scale, 6.0, "live world reflects write immediately");
         });
         assert!(take_commands().is_empty(), "immediate path must not defer");
     })

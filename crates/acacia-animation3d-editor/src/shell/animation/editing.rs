@@ -44,20 +44,12 @@ impl Kind {
             },
             Self::Duration => Field {
                 stamp: selection.duration_stamp.clone(),
-                value: selection
-                    .selected
-                    .as_ref()
-                    .map_or(0.0, |key| key.duration)
-                    .to_string(),
+                value: selection.selected.as_ref().map_or(0.0, |key| key.duration).to_string(),
                 editable: selection.key_duration_editable,
             },
             Self::KeyTime => Field {
                 stamp: selection.duration_stamp.clone(),
-                value: selection
-                    .selected
-                    .as_ref()
-                    .map_or(0.0, |key| key.time)
-                    .to_string(),
+                value: selection.selected.as_ref().map_or(0.0, |key| key.time).to_string(),
                 editable: selection.keys_editable,
             },
             Self::KeyValue => Field {
@@ -133,8 +125,7 @@ impl Editing {
         let Some(draft) = self.draft.take() else {
             return false;
         };
-        self.replacements
-            .push((draft.source, draft.kind.field(snapshot).value));
+        self.replacements.push((draft.source, draft.kind.field(snapshot).value));
         true
     }
 
@@ -165,12 +156,7 @@ impl Editing {
                 .filter(|draft| draft.kind == kind)
                 .map_or(field.value.as_str(), |draft| draft.value.as_str());
             text(commands, document, id, value);
-            flag(
-                commands,
-                document,
-                &format!("{id}-editable"),
-                field.editable,
-            );
+            flag(commands, document, &format!("{id}-editable"), field.editable);
         }
         for (element, value) in self.replacements.drain(..) {
             commands.declare_access(element);
@@ -182,16 +168,10 @@ impl Editing {
         }
     }
 
-    pub(super) fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let kind = Kind::from_id(event.authored_id())?;
         let field = kind.field(&session.read().snapshot);
-        if event.what() == (UiEventId::Focus, UiEventPhase::Start)
-            || event.changed() == Some(UiPropertyId::TEXT)
-        {
+        if event.what() == (UiEventId::Focus, UiEventPhase::Start) || event.changed() == Some(UiPropertyId::TEXT) {
             if !field.editable {
                 return Some(Ok(()));
             }
@@ -215,11 +195,7 @@ impl Editing {
             draft.transition(next);
             return Some(Ok(()));
         }
-        if !self
-            .draft
-            .as_ref()
-            .is_some_and(|draft| draft.source == event.source())
-        {
+        if !self.draft.as_ref().is_some_and(|draft| draft.source == event.source()) {
             return None;
         }
         let transition = match event.what() {

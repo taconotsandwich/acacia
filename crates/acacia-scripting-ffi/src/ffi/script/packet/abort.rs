@@ -3,9 +3,7 @@ use acacia_scripting_core::script_packet::revision::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::wire::{PacketView, PrepareReceipt};
 
 use super::decode::{PacketResult, ResponseEncoder};
-use super::transaction::{
-    PreparedTransactionRegistry, require_active_serial, require_entry_serial,
-};
+use super::transaction::{PreparedTransactionRegistry, require_active_serial, require_entry_serial};
 
 pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<Vec<u8>> {
     view.validate_empty_body()?;

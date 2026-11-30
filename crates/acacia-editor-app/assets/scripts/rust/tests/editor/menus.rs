@@ -2,12 +2,7 @@ use super::*;
 use acacia_ui_mount::UiSelectionKey;
 use acacia_window::WindowMenus;
 
-pub(super) fn point(
-    app: &App,
-    entity: acacia_core::Entity,
-    popup: &str,
-    item: Option<&str>,
-) -> [f32; 2] {
+pub(super) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document.element_handle(popup).unwrap();
@@ -19,10 +14,7 @@ pub(super) fn point(
         })
         .unwrap_or(element);
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 pub(super) fn open(app: &mut App, entity: acacia_core::Entity, name: &str) {
@@ -36,9 +28,7 @@ fn file_menu_opens_and_exit_uses_the_native_document_workflow() {
     open(&mut app, entity, "menu-file");
     let exit = point(&app, entity, "menu-file", Some("quit"));
     click_at(&mut app, exit);
-    let platform = app
-        .world
-        .resource::<acacia_editor_ui::platform::EditorPlatform>();
+    let platform = app.world.resource::<acacia_editor_ui::platform::EditorPlatform>();
     assert!(matches!(
         platform.requests.as_slice(),
         [acacia_editor_ui::platform::PlatformRequest::Document(
@@ -48,9 +38,7 @@ fn file_menu_opens_and_exit_uses_the_native_document_workflow() {
     drop(platform);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let popup = document
-        .resolve(document.element_handle("menu-file").unwrap())
-        .unwrap();
+    let popup = document.resolve(document.element_handle("menu-file").unwrap()).unwrap();
     assert!(!document.view().is_open_popup(popup));
     drop(store);
     app.shutdown().unwrap();
@@ -89,9 +77,7 @@ fn quick_click(leave: bool) {
     run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let popup = document
-        .resolve(document.element_handle("menu-file").unwrap())
-        .unwrap();
+    let popup = document.resolve(document.element_handle("menu-file").unwrap()).unwrap();
     assert!(document.view().is_open_popup(popup), "leave {leave}");
     drop(store);
     app.shutdown().unwrap();
@@ -116,9 +102,7 @@ fn leaving_the_window_keeps_the_menu_open() {
     run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    let popup = document
-        .resolve(document.element_handle("menu-file").unwrap())
-        .unwrap();
+    let popup = document.resolve(document.element_handle("menu-file").unwrap()).unwrap();
     assert!(document.view().is_open_popup(popup));
     drop(store);
     app.shutdown().unwrap();
@@ -135,11 +119,7 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let popup = document.element_handle("menu-world").unwrap();
-        assert!(
-            document
-                .view()
-                .is_open_popup(document.resolve(popup).unwrap())
-        );
+        assert!(document.view().is_open_popup(document.resolve(popup).unwrap()));
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, popup).unwrap();
         assert!(rect.x > source[0]);
     }
@@ -150,11 +130,9 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
         let document = store.get(entity).unwrap();
         for name in ["menu-file", "menu-world"] {
             assert!(
-                !document.view().is_open_popup(
-                    document
-                        .resolve(document.element_handle(name).unwrap())
-                        .unwrap()
-                )
+                !document
+                    .view()
+                    .is_open_popup(document.resolve(document.element_handle(name).unwrap()).unwrap())
             );
         }
     }
@@ -165,14 +143,8 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
 #[test]
 fn native_and_authored_menu_actions_share_undo_history() {
     let (mut app, thread, entity) = fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     run_until_idle(&mut app);
     let count = thread.handle().read().snapshot.nodes.len();
     open(&mut app, entity, "menu-edit");
@@ -199,14 +171,8 @@ fn native_and_authored_menu_actions_share_undo_history() {
 #[test]
 fn opening_a_menu_keeps_text_commands_out_of_document_history() {
     let (mut app, thread, entity) = fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
-    thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
+    thread.handle().command(|session| session.create_node()).unwrap();
     run_until_idle(&mut app);
     let count = thread.handle().read().snapshot.nodes.len();
     let filter = point(&app, entity, "hierarchy-filter", None);
@@ -258,29 +224,16 @@ fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
             ..Default::default()
         },
     );
-    app.world
-        .get_component_mut::<UICanvas>(entity)
-        .unwrap()
-        .target_window = window;
-    let mut frame = app
-        .world
-        .resource_mut::<EditorDock>()
-        .frames
-        .remove(&0)
-        .unwrap();
+    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
+    let mut frame = app.world.resource_mut::<EditorDock>().frames.remove(&0).unwrap();
     frame.owner = DockWindow::Floating("inspector".into());
     frame
         .leaves
         .retain(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == "inspector"));
-    frame.leaves[0]
-        .tabs
-        .retain(|tab| tab.panel_id == "inspector");
+    frame.leaves[0].tabs.retain(|tab| tab.panel_id == "inspector");
     frame.leaves[0].selected_panel = "inspector".into();
     frame.splitters.clear();
-    app.world
-        .resource_mut::<EditorDock>()
-        .frames
-        .insert(window.0, frame);
+    app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
     run_until_idle(&mut app);
     run_until_idle(&mut app);
 

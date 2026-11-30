@@ -39,10 +39,7 @@ fn package(target: InventoryTarget) -> InventoryPackage {
         features: BTreeMap::from([
             ("default".to_owned(), vec!["gated".to_owned()]),
             ("gated".to_owned(), Vec::new()),
-            (
-                "optional-dep".to_owned(),
-                vec!["dep:optional-dep".to_owned()],
-            ),
+            ("optional-dep".to_owned(), vec!["dep:optional-dep".to_owned()]),
         ]),
         dependency_features: BTreeMap::from([("optional-dep".to_owned(), true)]),
         dependency_available_features: BTreeMap::from([(
@@ -113,16 +110,8 @@ fn dependency_scoped_cli_features_are_unreachable_without_dependency_metadata() 
 fn cargo_tests_share_exact_metadata_selector_semantics() {
     let mut binary = target(InventoryKind::Binary);
     binary.tested_by_default = false;
-    let tests = cargo_command_selection(
-        CargoSelectionCommand::Test,
-        &["test", "-p", "fixture", "--tests"],
-    )
-    .unwrap();
-    assert!(!selection_reaches_target(
-        CargoSelectionCommand::Test,
-        &tests,
-        &binary
-    ));
+    let tests = cargo_command_selection(CargoSelectionCommand::Test, &["test", "-p", "fixture", "--tests"]).unwrap();
+    assert!(!selection_reaches_target(CargoSelectionCommand::Test, &tests, &binary));
 
     let mut benchmark = target(InventoryKind::Bench);
     benchmark.benched_by_default = true;
@@ -131,10 +120,7 @@ fn cargo_tests_share_exact_metadata_selector_semantics() {
             CargoSelectionCommand::Test,
             &["test", "-p", "fixture", "--bench", "fixture-target"],
         ),
-        cargo_command_selection(
-            CargoSelectionCommand::Test,
-            &["test", "-p", "fixture", "--benches"],
-        ),
+        cargo_command_selection(CargoSelectionCommand::Test, &["test", "-p", "fixture", "--benches"]),
     ] {
         assert!(selection_reaches_target(
             CargoSelectionCommand::Test,
@@ -145,22 +131,14 @@ fn cargo_tests_share_exact_metadata_selector_semantics() {
 
     let mut example = target(InventoryKind::Example);
     example.tested_by_default = true;
-    assert!(selection_reaches_target(
-        CargoSelectionCommand::Test,
-        &tests,
-        &example
-    ));
+    assert!(selection_reaches_target(CargoSelectionCommand::Test, &tests, &example));
 }
 
 #[test]
 fn doctest_selection_requires_live_doctest_metadata() {
     let mut library = target(InventoryKind::Library);
     library.doctest = false;
-    let selection = cargo_command_selection(
-        CargoSelectionCommand::Test,
-        &["test", "-p", "fixture", "--doc"],
-    )
-    .unwrap();
+    let selection = cargo_command_selection(CargoSelectionCommand::Test, &["test", "-p", "fixture", "--doc"]).unwrap();
     assert!(!selection_reaches_target(
         CargoSelectionCommand::Test,
         &selection,
@@ -179,22 +157,8 @@ fn source_overrides_cannot_claim_feature_reachability() {
         &target
     ));
     for command in [
-        &[
-            "cargo",
-            "check",
-            "-p",
-            "fixture",
-            "--manifest-path",
-            "other/Cargo.toml",
-        ][..],
-        &[
-            "cargo",
-            "check",
-            "-p",
-            "fixture",
-            "--config",
-            "build.jobs=1",
-        ],
+        &["cargo", "check", "-p", "fixture", "--manifest-path", "other/Cargo.toml"][..],
+        &["cargo", "check", "-p", "fixture", "--config", "build.jobs=1"],
     ] {
         assert!(
             !step_reaches_target(command, &inventory, "fixture", &target),
@@ -217,30 +181,13 @@ fn command_specific_grammar_rejects_wrong_and_unknown_options() {
             "gated",
             "--not-a-cargo-option",
         ][..],
-        &[
-            "cargo",
-            "build",
-            "-p",
-            "fixture",
-            "--features",
-            "gated",
-            "--no-run",
-        ],
+        &["cargo", "build", "-p", "fixture", "--features", "gated", "--no-run"],
     ] {
-        assert!(!step_reaches_target(
-            command, &inventory, "fixture", &target
-        ));
+        assert!(!step_reaches_target(command, &inventory, "fixture", &target));
     }
 
     assert!(step_reaches_target(
-        &[
-            "cargo",
-            "clippy",
-            "--no-deps",
-            "-p",
-            "fixture",
-            "--all-targets"
-        ],
+        &["cargo", "clippy", "--no-deps", "-p", "fixture", "--all-targets"],
         &inventory,
         "fixture",
         &target
@@ -264,24 +211,16 @@ fn malformed_harness_arguments_cannot_claim_feature_reachability() {
         "--not-a-libtest-option",
     ];
 
-    assert!(!step_reaches_target(
-        &command, &inventory, "fixture", &target
-    ));
+    assert!(!step_reaches_target(&command, &inventory, "fixture", &target));
 }
 
 #[test]
 fn live_source_feature_configurations_are_distinct_and_canonical() {
-    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap())
-        .expect("live inventory");
+    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).expect("live inventory");
     let configurations = feature_configurations(&[], &inventory).unwrap();
     let source = configurations
         .iter()
-        .filter(|configuration| {
-            configuration
-                .identity()
-                .configuration()
-                .starts_with("source=")
-        })
+        .filter(|configuration| configuration.identity().configuration().starts_with("source="))
         .collect::<Vec<_>>();
     let identities = source
         .iter()
@@ -318,8 +257,7 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
 
 #[test]
 fn live_inverse_module_gate_controls_formal_reachability() {
-    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap())
-        .expect("live inventory");
+    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).expect("live inventory");
     let headless_reachable = |command: &[&str]| {
         feature_configurations(&[catalog_step("fixture.step", None, command)], &inventory)
             .unwrap()
@@ -328,8 +266,7 @@ fn live_inverse_module_gate_controls_formal_reachability() {
                 let identity = configuration.identity();
                 identity.package() == "acacia-tilemap"
                     && identity.target() == "integration-test:test:integration"
-                    && identity.configuration()
-                        == "module=headless_asset_server;source=all(+physics-2d,-render)"
+                    && identity.configuration() == "module=headless_asset_server;source=all(+physics-2d,-render)"
             })
             .expect("headless tilemap module configuration")
             .is_reachable()
@@ -366,10 +303,7 @@ fn module_gates_are_reachable_through_their_features_and_filters() {
     suite.required_features.clear();
     let gated = FeaturePredicate::Feature("gated".to_owned());
     suite.module_feature_gates = BTreeMap::from([
-        (
-            "gated_module".to_owned(),
-            gated_module("gated_module", gated.clone()),
-        ),
+        ("gated_module".to_owned(), gated_module("gated_module", gated.clone())),
         (
             "inverse_module".to_owned(),
             gated_module("inverse_module", FeaturePredicate::Not(Box::new(gated))),
@@ -380,12 +314,7 @@ fn module_gates_are_reachable_through_their_features_and_filters() {
         feature_configurations(&[catalog_step("fixture.step", None, command)], &inventory)
             .unwrap()
             .into_iter()
-            .filter(|configuration| {
-                configuration
-                    .identity()
-                    .configuration()
-                    .starts_with("module=")
-            })
+            .filter(|configuration| configuration.identity().configuration().starts_with("module="))
             .map(|configuration| {
                 (
                     configuration.identity().configuration().to_owned(),
@@ -411,23 +340,13 @@ fn module_gates_are_reachable_through_their_features_and_filters() {
             true,
         ),
         // A filter selects the tests whose names contain it.
-        (
-            &["cargo", "test", "-p", "fixture", "--", "gated_module"],
-            true,
-            false,
-        ),
+        (&["cargo", "test", "-p", "fixture", "--", "gated_module"], true, false),
     ] {
         assert_eq!(
             modules(command),
             [
-                (
-                    "module=gated_module;source=+gated".to_owned(),
-                    gated_reachable
-                ),
-                (
-                    "module=inverse_module;source=-gated".to_owned(),
-                    inverse_reachable
-                ),
+                ("module=gated_module;source=+gated".to_owned(), gated_reachable),
+                ("module=inverse_module;source=-gated".to_owned(), inverse_reachable),
             ],
             "{command:?}"
         );
@@ -442,13 +361,8 @@ fn each_gate_of_a_suites_tests_is_a_configuration() {
         ignored: false,
     };
     let mut suite = target(InventoryKind::IntegrationTest);
-    let mut module = gated_module(
-        "gated_module",
-        FeaturePredicate::Feature("gated".to_owned()),
-    );
-    module
-        .tests
-        .push(gated_test("gated_module::with_dep", "optional-dep"));
+    let mut module = gated_module("gated_module", FeaturePredicate::Feature("gated".to_owned()));
+    module.tests.push(gated_test("gated_module::with_dep", "optional-dep"));
     suite.module_feature_gates = BTreeMap::from([("gated_module".to_owned(), module)]);
     suite.ungated_tests = vec![
         gated_test("root_gated", "gated"),
@@ -508,22 +422,14 @@ fn only_a_step_that_runs_a_module_test_reaches_the_module() {
     suite.required_features.clear();
     suite.module_feature_gates = BTreeMap::from([(
         "gated_module".to_owned(),
-        gated_module(
-            "gated_module",
-            FeaturePredicate::Feature("gated".to_owned()),
-        ),
+        gated_module("gated_module", FeaturePredicate::Feature("gated".to_owned())),
     )]);
     let inventory = workspace(package(suite));
     let reachable = |command: &[&str]| {
         feature_configurations(&[catalog_step("fixture.step", None, command)], &inventory)
             .unwrap()
             .into_iter()
-            .find(|configuration| {
-                configuration
-                    .identity()
-                    .configuration()
-                    .starts_with("module=")
-            })
+            .find(|configuration| configuration.identity().configuration().starts_with("module="))
             .expect("the module configuration")
             .is_reachable()
     };
@@ -532,30 +438,14 @@ fn only_a_step_that_runs_a_module_test_reaches_the_module() {
         &["cargo", "build", "-p", "fixture", "--all-targets"],
         &["cargo", "clippy", "-p", "fixture", "--all-targets"],
         &["cargo", "test", "-p", "fixture", "--no-run"],
-        &[
-            "cargo",
-            "test",
-            "-p",
-            "fixture",
-            "--",
-            "--exact",
-            "gated_module::",
-        ],
+        &["cargo", "test", "-p", "fixture", "--", "--exact", "gated_module::"],
         &["cargo", "test", "-p", "fixture", "--", "--ignored"],
         &["cargo", "test", "-p", "fixture", "--", "--skip", "case"],
     ] {
         assert!(!reachable(command), "{command:?}");
     }
     for command in [
-        &[
-            "cargo",
-            "test",
-            "-p",
-            "fixture",
-            "--",
-            "--exact",
-            "gated_module::case",
-        ][..],
+        &["cargo", "test", "-p", "fixture", "--", "--exact", "gated_module::case"][..],
         &["cargo", "test", "-p", "fixture", "--", "--include-ignored"],
         &["cargo", "nextest", "run", "-p", "fixture"],
     ] {
@@ -569,10 +459,7 @@ fn module_gates_the_required_features_imply_are_not_configurations() {
     let mut suite = target(InventoryKind::IntegrationTest);
     suite.module_feature_gates = BTreeMap::from([(
         "gated_module".to_owned(),
-        gated_module(
-            "gated_module",
-            FeaturePredicate::Feature("gated".to_owned()),
-        ),
+        gated_module("gated_module", FeaturePredicate::Feature("gated".to_owned())),
     )]);
     let inventory = workspace(package(suite));
     let configurations = feature_configurations(&[], &inventory).unwrap();

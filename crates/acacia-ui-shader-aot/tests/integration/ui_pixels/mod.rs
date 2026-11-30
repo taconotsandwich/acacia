@@ -51,10 +51,7 @@ fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     Arc::clone(cache.get_or_init(|| {
         Arc::new(
             build_shader_library(
-                &[(
-                    "acacia-ui-paint",
-                    acacia_ui_paint::shader_registry::VARIANT_SETS,
-                )],
+                &[("acacia-ui-paint", acacia_ui_paint::shader_registry::VARIANT_SETS)],
                 &[backend],
             )
             .expect("compile production UI shader packages"),
@@ -64,11 +61,8 @@ fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
 
 pub fn scene(effects: &[Vec<UiEffect>]) -> UiDrawList {
     let mut list = UiDrawList::new();
-    list.rect_instances.push(UiRectInstance::solid(
-        [16.0, 16.0],
-        [24.0, 24.0],
-        [1.0, 0.0, 0.0, 1.0],
-    ));
+    list.rect_instances
+        .push(UiRectInstance::solid([16.0, 16.0], [24.0, 24.0], [1.0, 0.0, 0.0, 1.0]));
     list.batches.push(UiBatch {
         kind: BatchKind::Rect,
         instance_start: 0,
@@ -100,12 +94,7 @@ pub fn render(gpu: &GpuDevice, list: UiDrawList, format: TextureFormat) -> Vec<u
     render_in(gpu, list, format, CanvasMode::Overlay)
 }
 
-pub fn render_in(
-    gpu: &GpuDevice,
-    list: UiDrawList,
-    format: TextureFormat,
-    mode: CanvasMode,
-) -> Vec<u8> {
+pub fn render_in(gpu: &GpuDevice, list: UiDrawList, format: TextureFormat, mode: CanvasMode) -> Vec<u8> {
     render_configured(gpu, list, format, mode, |_| {})
 }
 
@@ -164,19 +153,9 @@ fn configured_world(
     world.insert_resource(list);
     configure(&mut world);
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
-    assert!(
-        world
-            .get_resource::<acacia_ui_paint::UiPipelines>()
-            .is_some()
-    );
+    assert!(world.get_resource::<acacia_ui_paint::UiPipelines>().is_some());
     if !world.resource::<UiDrawList>().batches.is_empty() {
-        assert!(
-            world
-                .resource::<UiGpuBuffers>()
-                .frame()
-                .view_buffer
-                .is_some()
-        );
+        assert!(world.resource::<UiGpuBuffers>().frame().view_buffer.is_some());
     }
     (world, feature)
 }
@@ -224,10 +203,7 @@ fn render_prepared(
         }
     );
     if depth_attachment {
-        graph.import_texture(
-            "depth",
-            modes::scene_depth(gpu, &mut textures, [width, height]),
-        );
+        graph.import_texture("depth", modes::scene_depth(gpu, &mut textures, [width, height]));
     }
     graph.add_pass("scene", |pass| {
         pass.write_color("ldr", format);

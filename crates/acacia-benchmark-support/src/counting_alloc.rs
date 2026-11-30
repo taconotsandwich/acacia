@@ -16,8 +16,7 @@ fn record_allocation(bytes: usize) {
     let enabled = COUNT_CURRENT_THREAD.try_with(Cell::get).unwrap_or(false);
     if enabled {
         let _ = ALLOCATION_COUNT.try_with(|count| count.set(count.get().saturating_add(1)));
-        let _ =
-            ALLOCATION_BYTES.try_with(|count| count.set(count.get().saturating_add(bytes as u64)));
+        let _ = ALLOCATION_BYTES.try_with(|count| count.set(count.get().saturating_add(bytes as u64)));
         let allocated = ALLOCATION_BYTES.with(Cell::get);
         let released = DEALLOCATION_BYTES.with(Cell::get);
         PEAK_LIVE_BYTES.with(|peak| peak.set(peak.get().max(allocated.saturating_sub(released))));
@@ -28,8 +27,7 @@ fn record_deallocation(bytes: usize) {
     let enabled = COUNT_CURRENT_THREAD.try_with(Cell::get).unwrap_or(false);
     if enabled {
         let _ = DEALLOCATION_COUNT.try_with(|count| count.set(count.get().saturating_add(1)));
-        let _ = DEALLOCATION_BYTES
-            .try_with(|count| count.set(count.get().saturating_add(bytes as u64)));
+        let _ = DEALLOCATION_BYTES.try_with(|count| count.set(count.get().saturating_add(bytes as u64)));
     }
 }
 
@@ -85,10 +83,7 @@ pub struct MemoryOperations {
 
 fn measured_during<T>(run: impl FnOnce() -> T) -> (T, MemoryOperations) {
     COUNT_CURRENT_THREAD.with(|enabled| {
-        assert!(
-            !enabled.replace(true),
-            "allocation measurements cannot be nested"
-        );
+        assert!(!enabled.replace(true), "allocation measurements cannot be nested");
     });
     ALLOCATION_COUNT.with(|count| count.set(0));
     DEALLOCATION_COUNT.with(|count| count.set(0));

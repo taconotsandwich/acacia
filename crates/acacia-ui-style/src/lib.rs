@@ -30,8 +30,8 @@ pub use authoring::{
     style_authoring_fragment,
 };
 pub use cascade::{
-    StructuralMatches, StyleContext, StyleResolver, any_rule_targets, condition_flip_readers,
-    container_flip_readers, state_flip_reach, structural_matches,
+    StructuralMatches, StyleContext, StyleResolver, any_rule_targets, condition_flip_readers, container_flip_readers,
+    state_flip_reach, structural_matches,
 };
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
@@ -42,52 +42,44 @@ pub use keyframes::{Animation, KeyframeBlock, KeyframesRule, animations};
 pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
 pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerKind};
 pub use parser::{
-    CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet,
-    parse_container_condition, parse_inline_style, parse_inline_style_with_diagnostics,
-    parse_media_condition, parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics,
+    CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet, parse_container_condition,
+    parse_inline_style, parse_inline_style_with_diagnostics, parse_media_condition, parse_style_rule, parse_stylesheet,
+    parse_stylesheet_with_diagnostics,
 };
 pub use property::registry::{
-    UI_PROPERTY_BLOCKS, UiDamage, UiEditorControl, UiInterpolation, UiProperty, UiPropertyBlock,
-    UiPropertyDescriptor, UiPropertyParseError, damage_between, descriptor, descriptor_by_name,
-    descriptor_of, is_shorthand, longhand_css_name, longhand_id, longhands, shorthand_css_names,
-    shorthand_longhands,
+    UI_PROPERTY_BLOCKS, UiDamage, UiEditorControl, UiInterpolation, UiProperty, UiPropertyBlock, UiPropertyDescriptor,
+    UiPropertyParseError, damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand,
+    longhand_css_name, longhand_id, longhands, shorthand_css_names, shorthand_longhands,
 };
 pub use property::{
-    AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
-    BackgroundPositionAxis, BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize,
-    BackgroundSizeValue, BlendMode, BorderImage, BorderImageSliceValue, BorderImageWidthValue,
-    BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, CssProperty,
-    CubicBezier, Cursor, CursorImage, Direction, Display, DropShadow, FillMode, FillRule,
-    FilterList, FilterOp, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent,
-    Gradient, GradientGeometry, GradientStop, GridAutoFlow, GridLine, ImageRendering,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    LinearDirection, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap,
-    Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
-    RadialGradientShape, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion,
-    ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ShapeRadius,
-    Sides, StepPosition, Steps, TextAlign, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextShadow, TextSpacing, TextTransform, TimingFunction,
-    TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
-    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis,
+    BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BlendMode, BorderImage,
+    BorderImageSliceValue, BorderImageWidthValue, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType,
+    Corners, CssProperty, CubicBezier, Cursor, CursorImage, Direction, Display, DropShadow, FillMode, FillRule,
+    FilterList, FilterOp, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent, Gradient,
+    GradientGeometry, GradientStop, GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, MaskMode, ObjectFit, OutlineStyle, Overflow,
+    OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
+    RadialGradientShape, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion, ScrollbarStyle,
+    ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ShapeRadius, Sides, StepPosition, Steps, TextAlign,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextShadow, TextSpacing,
+    TextTransform, TimingFunction, TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat,
+    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};
 pub use selector::{
-    CanonicalSelector, DomAccess, PseudoElement, SelectorMatch, SelectorMatchError, StateReach,
-    match_selector_text, parse_selector_list,
+    CanonicalSelector, DomAccess, PseudoElement, SelectorMatch, SelectorMatchError, StateReach, match_selector_text,
+    parse_selector_list,
 };
 pub use specified::{
-    ComputedValue, Declaration, DeclarationTarget, PresentationRefusal, SpecifiedOrigin,
-    SpecifiedValue, StyleDiagnostic, StyleRefusal, presentation_declaration,
-    presentation_declarations,
+    ComputedValue, Declaration, DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue,
+    StyleDiagnostic, StyleRefusal, presentation_declaration, presentation_declarations,
 };
 pub use transform::{
-    BackfaceVisibility, Perspective, Scale, Transform, TransformList, TransformOp, TransformOrigin,
-    Translate,
+    BackfaceVisibility, Perspective, Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate,
 };
-pub use transition::{
-    Transition, TransitionTarget, declares_movement, transition_for, transitions,
-};
+pub use transition::{Transition, TransitionTarget, declares_movement, transition_for, transitions};
 pub use units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE, SafeArea, Side, Viewport};
 
 #[cfg(test)]

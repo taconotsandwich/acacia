@@ -44,10 +44,7 @@ fn test_bundle_bare() {
         std::fs::read_to_string(bundle.join("acacia-runtime-linkcheck")).unwrap(),
         "linkcheck"
     );
-    assert_eq!(
-        std::fs::read_to_string(bundle.join("acacia_host.h")).unwrap(),
-        "header"
-    );
+    assert_eq!(std::fs::read_to_string(bundle.join("acacia_host.h")).unwrap(), "header");
     assert_eq!(
         std::fs::read_to_string(bundle.join("data/content.image")).unwrap(),
         "image"
@@ -66,10 +63,7 @@ fn test_bundle_bare_requires_the_staticlib() {
     let error = bundle_bare(&dir.path().join("bundle"), "BareGame", &linked).unwrap_err();
 
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
-    assert_eq!(
-        error.to_string(),
-        "missing bare bundle artifact: libacacia_host.a"
-    );
+    assert_eq!(error.to_string(), "missing bare bundle artifact: libacacia_host.a");
 }
 
 #[test]
@@ -78,16 +72,11 @@ fn test_bundle_macos() {
     let exe = dir.path().join("test_exe");
     std::fs::write(&exe, "fake").unwrap();
     bundle_macos(dir.path(), "TestGame", &exe, None, None, None, &|| false).unwrap();
-    assert!(
-        dir.path()
-            .join("TestGame.app/Contents/MacOS/TestGame")
-            .exists()
-    );
+    assert!(dir.path().join("TestGame.app/Contents/MacOS/TestGame").exists());
     assert!(dir.path().join("TestGame.app/Contents/Info.plist").exists());
     assert!(dir.path().join("TestGame.app/Contents/Resources").exists());
 
-    let plist =
-        std::fs::read_to_string(dir.path().join("TestGame.app/Contents/Info.plist")).unwrap();
+    let plist = std::fs::read_to_string(dir.path().join("TestGame.app/Contents/Info.plist")).unwrap();
     assert!(plist.contains("<string>TestGame</string>"));
     assert!(plist.contains("com.acacia.testgame"));
 }
@@ -148,8 +137,7 @@ fn test_bundle_ios() {
     // (the macOS layout MobileInstallation rejects).
     assert!(project.join("data/catalog.bin").exists());
 
-    let pbxproj =
-        std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+    let pbxproj = std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
     // Device target links against the device SDK.
     assert!(pbxproj.contains("SDKROOT = iphoneos;"));
     assert!(!pbxproj.contains("iphonesimulator"));
@@ -186,14 +174,14 @@ fn test_bundle_ios() {
     // OTHER_LDFLAGS is emitted in pbxproj array form (one quoted flag each);
     // the objc runtime and iconv arrive as dylibs, not frameworks. With no
     // managed archive staged, only the base flags appear.
-    assert!(pbxproj.contains(
-        "\"-force_load\",\n                    \"$(PROJECT_DIR)/Libraries/libacacia_runtime.a\","
-    ));
+    assert!(
+        pbxproj.contains("\"-force_load\",\n                    \"$(PROJECT_DIR)/Libraries/libacacia_runtime.a\",")
+    );
     assert!(pbxproj.contains("\"-lobjc\","));
     assert!(pbxproj.contains("\"-liconv\","));
-    assert!(pbxproj.contains(
-        "\"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)\","
-    ));
+    assert!(
+        pbxproj.contains("\"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)\",")
+    );
 }
 
 #[test]
@@ -209,10 +197,7 @@ fn test_bundle_ios_merges_declared_info_plist_keys_without_clobbering_required_k
                     "NSCameraUsageDescription".to_string(),
                     toml::Value::String("Face tracking".to_string()),
                 ),
-                (
-                    "CFBundleName".to_string(),
-                    toml::Value::String("WrongName".to_string()),
-                ),
+                ("CFBundleName".to_string(), toml::Value::String("WrongName".to_string())),
             ]),
         },
         ..BundleSection::default()
@@ -246,8 +231,7 @@ fn test_bundle_ios_simulator() {
     std::fs::write(linked.join("libacacia_runtime.a"), "fake").unwrap();
 
     let out = dir.path().join("out");
-    bundle_ios_without_declarations(&out, "TestGame", &linked, TargetPlatform::IosSimulator)
-        .unwrap();
+    bundle_ios_without_declarations(&out, "TestGame", &linked, TargetPlatform::IosSimulator).unwrap();
 
     let project = out.join("TestGame-ios");
     // The simulator bundle is byte-identical to the device bundle except for
@@ -255,8 +239,7 @@ fn test_bundle_ios_simulator() {
     assert!(project.join("Libraries/libacacia_runtime.a").exists());
     assert!(project.join("Sources/main.m").exists());
 
-    let pbxproj =
-        std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+    let pbxproj = std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
     assert!(pbxproj.contains("SDKROOT = iphonesimulator;"));
     assert!(pbxproj.contains("SUPPORTED_PLATFORMS = iphonesimulator;"));
     assert!(!pbxproj.contains("iphoneos"));
@@ -295,8 +278,7 @@ fn test_bundle_ios_statically_links_managed_archive() {
     .unwrap();
 
     let out = dir.path().join("out");
-    bundle_ios_without_declarations(&out, "TestGame", &linked, TargetPlatform::IosSimulator)
-        .unwrap();
+    bundle_ios_without_declarations(&out, "TestGame", &linked, TargetPlatform::IosSimulator).unwrap();
 
     let project = out.join("TestGame-ios");
     // The managed archive and the runtime-pack library are staged for linking.
@@ -307,8 +289,7 @@ fn test_bundle_ios_statically_links_managed_archive() {
     assert!(!project.join("scripts/aot-ios-link.manifest").exists());
     assert!(project.join("scripts/field_map.bin").exists());
 
-    let pbxproj =
-        std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+    let pbxproj = std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
     assert!(pbxproj.contains("\"-force_load\","));
     assert!(pbxproj.contains("\"$(PROJECT_DIR)/Libraries/GameAssembly.a\","));
     assert!(pbxproj.contains("\"$(PROJECT_DIR)/Libraries/libSystem.Native.a\","));
@@ -352,8 +333,7 @@ fn test_bundle_ios_force_loads_declared_static_archives() {
         std::fs::read_to_string(project.join("Libraries/libVision.a")).unwrap(),
         "vision"
     );
-    let pbxproj =
-        std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+    let pbxproj = std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
     assert!(pbxproj.contains("\"-force_load\","));
     assert!(pbxproj.contains("\"$(PROJECT_DIR)/Libraries/libVision.a\","));
 }
@@ -447,14 +427,10 @@ fn test_bundle_ios_stages_declared_resources_at_the_app_root() {
 
     let project = out.join("TestGame-ios");
     assert_eq!(
-        std::fs::read_to_string(
-            project.join("BundleResources/Models/yolo/face.mlmodelc/model.mil")
-        )
-        .unwrap(),
+        std::fs::read_to_string(project.join("BundleResources/Models/yolo/face.mlmodelc/model.mil")).unwrap(),
         "model"
     );
-    let pbxproj =
-        std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+    let pbxproj = std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
     assert!(pbxproj.contains("name = \"Models\";"));
     assert!(pbxproj.contains("path = \"BundleResources/Models\";"));
     assert!(pbxproj.contains("bundled resource in Resources"));
@@ -468,12 +444,7 @@ fn test_bundle_ios_rejects_resources_that_collide_with_generated_payloads() {
     std::fs::create_dir_all(&linked).unwrap();
     std::fs::write(linked.join("libacacia_runtime.a"), "runtime").unwrap();
     std::fs::write(dir.path().join("settings.bin"), "settings").unwrap();
-    for destination in [
-        "data/settings.bin",
-        "DATA/settings.bin",
-        "info.plist",
-        "testgame",
-    ] {
+    for destination in ["data/settings.bin", "DATA/settings.bin", "info.plist", "testgame"] {
         let bundle = BundleSection {
             resources: vec![BundleResource {
                 source: "settings.bin".to_string(),
@@ -496,11 +467,7 @@ fn test_bundle_ios_rejects_resources_that_collide_with_generated_payloads() {
 
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
         assert!(error.to_string().contains("generated app payload"));
-        assert!(
-            error
-                .to_string()
-                .contains(destination.split('/').next().unwrap())
-        );
+        assert!(error.to_string().contains(destination.split('/').next().unwrap()));
     }
 }
 

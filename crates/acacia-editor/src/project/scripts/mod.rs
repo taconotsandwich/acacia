@@ -20,9 +20,7 @@ pub(crate) use behavior_manifest::load_native_script_behaviors;
 pub(super) use behavior_manifest::parse_native_script_behaviors;
 pub(super) use behavior_manifest::{load_script_behavior_manifest, script_manifest_console_level};
 #[cfg(test)]
-pub(super) use field_descriptors::{
-    DescriptorManifestStatus, load_script_descriptors, parse_script_descriptors,
-};
+pub(super) use field_descriptors::{DescriptorManifestStatus, load_script_descriptors, parse_script_descriptors};
 pub(super) use field_descriptors::{descriptor_status_console, report_descriptor_manifest_status};
 
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "builds/editor/debug/scripts-native";
@@ -61,9 +59,7 @@ pub(super) fn load_optional_script_field_map(
     project_dir: &Path,
 ) -> Result<Option<FieldMapResource>, EditorProjectError> {
     let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
-    if !scripts_dir.join("field_map.bin").exists()
-        && !scripts_dir.join(BEHAVIOR_MANIFEST_FILE).exists()
-    {
+    if !scripts_dir.join("field_map.bin").exists() && !scripts_dir.join(BEHAVIOR_MANIFEST_FILE).exists() {
         return Ok(None);
     }
     load_named_field_map(&scripts_dir).map(Some).map_err(|err| {
@@ -78,9 +74,7 @@ pub(super) fn load_reference_editor_metadata(
     project_dir: &Path,
 ) -> Result<SerializedReferenceEditorMetadata, EditorProjectError> {
     let Some(field_map) = load_optional_script_field_map(project_dir)? else {
-        return Ok(reference_editor_metadata_from_field_map(
-            &FieldMapResource::new(),
-        ));
+        return Ok(reference_editor_metadata_from_field_map(&FieldMapResource::new()));
     };
     Ok(reference_editor_metadata_from_field_map(&field_map))
 }

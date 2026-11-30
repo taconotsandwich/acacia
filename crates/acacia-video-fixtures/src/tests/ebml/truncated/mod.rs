@@ -10,9 +10,7 @@ pub(crate) fn video_packet_payload(bytes: &[u8]) -> Result<std::ops::Range<usize
         let element = declared_element(bytes, cursor)?;
         if element.id == CLUSTER {
             let available_end = element.data_end.unwrap_or(bytes.len()).min(bytes.len());
-            if let Some(payload) =
-                incomplete_video_block(bytes, element.data_start..available_end, video_track)?
-            {
+            if let Some(payload) = incomplete_video_block(bytes, element.data_start..available_end, video_track)? {
                 return Ok(payload);
             }
         }
@@ -36,28 +34,19 @@ fn incomplete_video_block(
         let available_end = element.data_end.unwrap_or(range.end).min(range.end);
         let incomplete = element.data_end.is_some_and(|end| end > range.end);
         if incomplete && matches!(element.id, SIMPLE_BLOCK | BLOCK) {
-            let declared_end = element
-                .data_end
-                .expect("incomplete element has a declared end");
+            let declared_end = element.data_end.expect("incomplete element has a declared end");
             return declared_block_payload(bytes, element.data_start, declared_end, video_track);
         }
         if element.id == BLOCK_GROUP
-            && let Some(payload) =
-                incomplete_video_block(bytes, element.data_start..available_end, video_track)?
+            && let Some(payload) = incomplete_video_block(bytes, element.data_start..available_end, video_track)?
         {
             return Ok(Some(payload));
         }
         if incomplete {
-            return Err(format!(
-                "WebM EOF lies inside non-packet element {:#x}",
-                element.id
-            ));
+            return Err(format!("WebM EOF lies inside non-packet element {:#x}", element.id));
         }
         let Some(end) = element.data_end else {
-            return Err(format!(
-                "WebM Cluster child {:#x} has unknown size",
-                element.id
-            ));
+            return Err(format!("WebM Cluster child {:#x} has unknown size", element.id));
         };
         cursor = end;
     }
@@ -96,13 +85,12 @@ struct DeclaredElement {
 }
 
 fn declared_element(bytes: &[u8], start: usize) -> Result<DeclaredElement, String> {
-    let (id, id_len) = read_vint(bytes, start, true)
-        .ok_or_else(|| "WebM ends inside an EBML element ID".to_owned())?;
+    let (id, id_len) = read_vint(bytes, start, true).ok_or_else(|| "WebM ends inside an EBML element ID".to_owned())?;
     let size_start = start
         .checked_add(id_len)
         .ok_or_else(|| "EBML element header offset overflows".to_owned())?;
-    let (encoded_size, size_len) = read_vint(bytes, size_start, false)
-        .ok_or_else(|| "WebM ends inside an EBML element size".to_owned())?;
+    let (encoded_size, size_len) =
+        read_vint(bytes, size_start, false).ok_or_else(|| "WebM ends inside an EBML element size".to_owned())?;
     let data_start = size_start
         .checked_add(size_len)
         .ok_or_else(|| "EBML element data offset overflows".to_owned())?;
@@ -110,8 +98,7 @@ fn declared_element(bytes: &[u8], start: usize) -> Result<DeclaredElement, Strin
     let data_end = if unknown_size {
         None
     } else {
-        let size = usize::try_from(encoded_size)
-            .map_err(|_| "EBML element size does not fit usize".to_owned())?;
+        let size = usize::try_from(encoded_size).map_err(|_| "EBML element size does not fit usize".to_owned())?;
         Some(
             data_start
                 .checked_add(size)

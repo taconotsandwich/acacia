@@ -22,10 +22,7 @@ use crate::systems::focus::{focus_target, push_focus_change, seat_focus};
 use crate::{MountedUiInstance, UiDocumentStore};
 
 /// Whether `element` contains UI focus, including canvases mounted inside it.
-pub fn presentation_focus_within(
-    store: &UiDocumentStore,
-    element: UiElementId,
-) -> Result<bool, UiCommandError> {
+pub fn presentation_focus_within(store: &UiDocumentStore, element: UiElementId) -> Result<bool, UiCommandError> {
     element_owner(store, element)?;
     Ok(focus_paths(store).iter().any(|path| path.contains(element)))
 }
@@ -37,9 +34,7 @@ pub struct FocusPath {
 
 impl FocusPath {
     pub fn contains(&self, element: UiElementId) -> bool {
-        self.ancestors
-            .iter()
-            .any(|(_, ancestor)| *ancestor == element)
+        self.ancestors.iter().any(|(_, ancestor)| *ancestor == element)
     }
 
     pub fn contains_canvas(&self, canvas: Entity) -> bool {
@@ -143,9 +138,7 @@ pub fn move_presentation_focus(
     direction: UiFocusDirection,
 ) -> Option<UiElementId> {
     crate::systems::style::settle_pending_styles(state);
-    let previous = state
-        .focused_node
-        .map(|node| UiActionSource::new(state, node));
+    let previous = state.focused_node.map(|node| UiActionSource::new(state, node));
     let target = crate::systems::focus::order::collection_focus_step(state, direction)
         .unwrap_or_else(|| focus_step(state, direction))?;
     seat_focus(state, Some(target), UiFocusModality::Programmatic);

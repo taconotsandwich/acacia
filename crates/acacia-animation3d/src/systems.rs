@@ -16,20 +16,17 @@ use acacia_loader::{AssetEvent, AssetServer, HandleState};
 use acacia_mesh::Mesh;
 #[cfg(feature = "runtime-render")]
 use acacia_render3d::{
-    MeshFilter3D, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence,
-    SkinnedMeshRenderer3D,
+    MeshFilter3D, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence, SkinnedMeshRenderer3D,
 };
 use glam::{Mat4, Vec3};
 
 use crate::clip::{AnimationClip3D, LoopMode};
 use crate::components::{
-    Animator3D, MontageAssetState, PoseOutput, SkeletonRef, SkinRef, SocketAttachment,
-    TransformAnimationTarget3D,
+    Animator3D, MontageAssetState, PoseOutput, SkeletonRef, SkinRef, SocketAttachment, TransformAnimationTarget3D,
 };
 use crate::debug::AnimatorDebug3D;
 use crate::graph::eval::{
-    ActiveMontageSample, EvalContext, PhysicsWorld3D, SampledClipRange,
-    evaluate_recorded_with_instance,
+    ActiveMontageSample, EvalContext, PhysicsWorld3D, SampledClipRange, evaluate_recorded_with_instance,
 };
 use crate::graph::node::AnimationGraph;
 use crate::lod_mode::AnimationLodMode;

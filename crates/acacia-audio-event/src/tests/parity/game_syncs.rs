@@ -52,12 +52,7 @@ fn footsteps(h: &mut Harness) -> Arc<AudioEventDefinition> {
     let mut data = named("footsteps", Instrument::Switch(switch));
     data.bus = "SFX".into();
     data.parameters = vec![surface(), continuous("effort", ParameterFlags::OWNER)];
-    let mut effort = Automation::new(
-        "effort",
-        AutomationTarget::Volume,
-        vec![(0.0, 0.0), (1.0, 1.0)],
-    )
-    .unwrap();
+    let mut effort = Automation::new("effort", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap();
     effort.shape = CurveShape::SCurve;
     data.automation = vec![effort];
     asset(h, "footsteps", data)
@@ -114,10 +109,7 @@ fn two_game_objects_keep_their_own_switch_and_rtpc_while_a_global_rtpc_drives_th
 
     // The bus RTPC scales both objects together.
     h.events.set_global_parameter("intensity", 0.5).unwrap();
-    level(
-        &settled(&mut h),
-        (hero_level + gain(0.5) * s_curve(0.5)) * 0.5,
-    );
+    level(&settled(&mut h), (hero_level + gain(0.5) * s_curve(0.5)) * 0.5);
 
     // Setting the guard's Switch moves the guard alone.
     h.events.set_owner_parameter(guard, "surface", 1.0).unwrap();

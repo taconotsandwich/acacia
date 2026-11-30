@@ -4,9 +4,9 @@ use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
 use crate::mixer::plans::plan_remove_bus;
 use crate::mixer::routing::{
-    BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain,
-    plan_remove_send, plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain,
-    plan_set_vca_member, removal_consequences, routing_problems,
+    BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain, plan_remove_send,
+    plan_remove_vca, plan_set_parent, plan_set_send, plan_set_sidechain, plan_set_vca_member, removal_consequences,
+    routing_problems,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
@@ -77,16 +77,8 @@ fn a_parent_must_exist_and_may_not_close_a_cycle() {
             .unwrap_err()
             .contains("Nowhere")
     );
-    assert!(
-        plan_set_parent(MIXER, "Music", "Stems")
-            .unwrap_err()
-            .contains("cycle")
-    );
-    assert!(
-        plan_set_parent(MIXER, "Music", "Music")
-            .unwrap_err()
-            .contains("cycle")
-    );
+    assert!(plan_set_parent(MIXER, "Music", "Stems").unwrap_err().contains("cycle"));
+    assert!(plan_set_parent(MIXER, "Music", "Music").unwrap_err().contains("cycle"));
     assert!(
         plan_set_parent(MIXER, "Ghost", "Music")
             .unwrap_err()
@@ -99,9 +91,7 @@ fn a_new_send_writes_every_field_and_the_mixer_refuses_a_bad_one() {
     assert_eq!(
         plan_add_send(MIXER, &send("Music", "Return", 0.25, SendTap::PreFader)).unwrap(),
         vec![
-            FieldEdit::Add {
-                path: "sends".into()
-            },
+            FieldEdit::Add { path: "sends".into() },
             set("sends[1].source", "Music"),
             set("sends[1].target", "Return"),
             set("sends[1].level", "0.25"),
@@ -198,23 +188,13 @@ fn a_vca_with_members_stays_and_membership_clears_by_a_blank() {
     assert_eq!(
         plan_add_vca(MIXER, "Duck", -6.0).unwrap(),
         vec![
-            FieldEdit::Add {
-                path: "vcas".into()
-            },
+            FieldEdit::Add { path: "vcas".into() },
             set("vcas[1].name", "Duck"),
             set("vcas[1].volume_db", "-6"),
         ]
     );
-    assert!(
-        plan_add_vca(MIXER, "Group", 0.0)
-            .unwrap_err()
-            .contains("duplicate VCA")
-    );
-    assert!(
-        plan_remove_vca(MIXER, "Group")
-            .unwrap_err()
-            .contains("'Stems'")
-    );
+    assert!(plan_add_vca(MIXER, "Group", 0.0).unwrap_err().contains("duplicate VCA"));
+    assert!(plan_remove_vca(MIXER, "Group").unwrap_err().contains("'Stems'"));
     assert_eq!(
         plan_set_vca_member(MIXER, "Stems", "").unwrap(),
         vec![set("buses[1].vca", "")]
@@ -298,19 +278,13 @@ fn a_cycle_is_a_problem_the_rules_report_and_the_tree_still_shows_it() {
     let cycle = "[[buses]]\nname = \"A\"\nid = 1\nparent = \"B\"\n\n[[buses]]\nname = \"B\"\nid = 2\nparent = \"A\"\n";
     assert!(routing_problems(cycle).join("\n").contains("cycle"));
     let tree = Routing::of(cycle).unwrap().tree();
-    assert!(
-        tree.contains("A (does not reach Master, feeds B)"),
-        "{tree}"
-    );
+    assert!(tree.contains("A (does not reach Master, feeds B)"), "{tree}");
 }
 
 #[test]
 fn the_page_lists_the_tree_sends_and_vcas_it_reads() {
     let routing = Routing::of(MIXER).unwrap();
-    assert_eq!(
-        routing.tree(),
-        "Master\n  Music\n    Stems [VCA Group]\n  Return"
-    );
+    assert_eq!(routing.tree(), "Master\n  Music\n    Stems [VCA Group]\n  Return");
     assert_eq!(routing.sends_text(), "0: Stems -> Return at 0.5 PostFader");
     assert_eq!(routing.vcas_text(), "Group -3 dB: Stems");
     assert_eq!(routing.sidechains_text(), "None");

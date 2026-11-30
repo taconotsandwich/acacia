@@ -27,10 +27,7 @@ pub(in crate::project) enum DescriptorManifestStatus {
 
 pub(in crate::project) fn load_script_descriptors(
     project_dir: &Path,
-) -> (
-    HashMap<String, ComponentDescriptor>,
-    DescriptorManifestStatus,
-) {
+) -> (HashMap<String, ComponentDescriptor>, DescriptorManifestStatus) {
     let manifest_path = project_dir
         .join(EDITOR_SCRIPT_OUTPUT_DIR)
         .join(DESCRIPTOR_MANIFEST_FILE);
@@ -49,10 +46,7 @@ pub(in crate::project) fn load_script_descriptors(
     let descriptors = match parse_validated_script_descriptors(&text) {
         Ok(descriptors) => descriptors,
         Err(reason) => {
-            return (
-                HashMap::new(),
-                DescriptorManifestStatus::Broken(manifest_path, reason),
-            );
+            return (HashMap::new(), DescriptorManifestStatus::Broken(manifest_path, reason));
         }
     };
     (descriptors, DescriptorManifestStatus::Loaded)
@@ -63,17 +57,12 @@ pub(in crate::project) fn load_script_descriptors(
 /// exercised without a filesystem fixture. Invalid or non-V1 manifests produce
 /// no descriptors.
 #[cfg(test)]
-pub(in crate::project) fn parse_script_descriptors(
-    text: &str,
-) -> HashMap<String, ComponentDescriptor> {
+pub(in crate::project) fn parse_script_descriptors(text: &str) -> HashMap<String, ComponentDescriptor> {
     parse_validated_script_descriptors(text).unwrap_or_default()
 }
 
-fn parse_validated_script_descriptors(
-    text: &str,
-) -> Result<HashMap<String, ComponentDescriptor>, String> {
-    let manifest = serde_json::from_str::<DescriptorManifest>(text)
-        .map_err(|error| format!("parse error: {error}"))?;
+fn parse_validated_script_descriptors(text: &str) -> Result<HashMap<String, ComponentDescriptor>, String> {
+    let manifest = serde_json::from_str::<DescriptorManifest>(text).map_err(|error| format!("parse error: {error}"))?;
     manifest
         .validate()
         .map_err(|error| format!("validation error: {error}"))?;
@@ -100,9 +89,7 @@ pub(in crate::project) fn report_descriptor_manifest_status(
     if let Some((level, message)) = descriptor_status_console(status, has_behaviors) {
         match level {
             ConsoleLevel::Warn => state.report_warn(message, "scripting"),
-            ConsoleLevel::Error => {
-                state.report_error_once("descriptor-manifest-broken", message, "scripting")
-            }
+            ConsoleLevel::Error => state.report_error_once("descriptor-manifest-broken", message, "scripting"),
             ConsoleLevel::Info => state.report_info(message, "scripting"),
         }
     }

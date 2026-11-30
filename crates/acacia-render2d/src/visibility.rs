@@ -25,10 +25,7 @@ impl VisibilityBitset2D {
     pub fn test(&self, i: usize) -> bool {
         let word = i / 64;
         let bit = i % 64;
-        self.bits
-            .get(word)
-            .map(|w| (w >> bit) & 1 != 0)
-            .unwrap_or(false)
+        self.bits.get(word).map(|w| (w >> bit) & 1 != 0).unwrap_or(false)
     }
 
     /// Set entity index `i` to visible.

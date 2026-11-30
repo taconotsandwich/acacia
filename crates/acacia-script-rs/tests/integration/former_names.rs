@@ -38,10 +38,7 @@ fn a_renamed_field_reads_its_former_key_and_captures_its_own() {
             ("title", Value::String("kept".into())),
         ]))
         .unwrap();
-    assert_eq!(
-        value.level, 7,
-        "the first former key in declaration order fills it"
-    );
+    assert_eq!(value.level, 7, "the first former key in declaration order fills it");
     assert_eq!(value.score, 3, "its own key wins over a former one");
     assert_eq!(value.title, "kept");
 

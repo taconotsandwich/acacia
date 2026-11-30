@@ -24,9 +24,7 @@ impl Transport {
         let worker = std::thread::spawn(move || {
             let mut reader = BufReader::new(answers);
             while let Ok(Outgoing { frame, answered }) = incoming.recv() {
-                let written = requests
-                    .write_all(frame.as_bytes())
-                    .and_then(|_| requests.flush());
+                let written = requests.write_all(frame.as_bytes()).and_then(|_| requests.flush());
                 // A frame nobody answers has nothing to read back. A failed
                 // write ends the worker, so the next exchange reports it.
                 if !answered {
@@ -36,8 +34,7 @@ impl Transport {
                     continue;
                 }
                 let outcome = written.and_then(|_| read_one(&mut reader));
-                let failed =
-                    outcome.is_err() || outcome.as_ref().is_ok_and(|(line, _)| line.is_empty());
+                let failed = outcome.is_err() || outcome.as_ref().is_ok_and(|(line, _)| line.is_empty());
                 if reply.send(outcome).is_err() || failed {
                     break;
                 }

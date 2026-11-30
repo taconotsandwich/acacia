@@ -18,8 +18,7 @@ use acacia_ecs::{Active, Resource, With};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::BoundingBox;
 use acacia_render3d::{
-    InstanceData, InstanceRange, MaterialId, StaticInstanceBatch, StaticInstanceBatches,
-    StaticInstanceOwner,
+    InstanceData, InstanceRange, MaterialId, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
 };
 use bytemuck::Zeroable;
 use glam::{Affine3A, IVec3, Mat4, Vec3};
@@ -93,11 +92,7 @@ impl Tilemap3DRenderCache {
 }
 
 enum Change {
-    Insert(
-        StaticInstanceOwner,
-        Vec<InstanceData>,
-        Vec<StaticInstanceBatch>,
-    ),
+    Insert(StaticInstanceOwner, Vec<InstanceData>, Vec<StaticInstanceBatch>),
     Remove(StaticInstanceOwner),
 }
 
@@ -107,9 +102,7 @@ pub fn build_tilemap3d_batches_system(world: &mut World) {
     if world.get_resource::<StaticInstanceBatches>().is_none() {
         return;
     }
-    let mut cache = world
-        .remove_resource::<Tilemap3DRenderCache>()
-        .unwrap_or_default();
+    let mut cache = world.remove_resource::<Tilemap3DRenderCache>().unwrap_or_default();
 
     let mut live = Vec::new();
     world.query_each::<Entity, Active, With<Tilemap3D>>(|entity| live.push(entity));
@@ -123,18 +116,12 @@ pub fn build_tilemap3d_batches_system(world: &mut World) {
         if live.contains(entity) {
             return true;
         }
-        changes.extend(
-            state
-                .chunks
-                .values()
-                .filter(|chunk| chunk.drawn)
-                .map(|chunk| {
-                    Change::Remove(StaticInstanceOwner {
-                        entity: *entity,
-                        key: chunk.key,
-                    })
-                }),
-        );
+        changes.extend(state.chunks.values().filter(|chunk| chunk.drawn).map(|chunk| {
+            Change::Remove(StaticInstanceOwner {
+                entity: *entity,
+                key: chunk.key,
+            })
+        }));
         false
     });
 
@@ -151,12 +138,7 @@ pub fn build_tilemap3d_batches_system(world: &mut World) {
     world.insert_resource(cache);
 }
 
-fn update_tilemap(
-    world: &World,
-    entity: Entity,
-    state: &mut TilemapBatches,
-    changes: &mut Vec<Change>,
-) {
+fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, changes: &mut Vec<Change>) {
     let Some(tilemap) = world.get_component::<Tilemap3D>(entity) else {
         return;
     };
@@ -179,10 +161,7 @@ fn update_tilemap(
         tile_anchor: tilemap.tile_anchor(),
         cast_shadows: tilemap.cast_shadows(),
     };
-    let rebuild_all = !state
-        .placement
-        .as_ref()
-        .is_some_and(|built| built.same_as(&placement));
+    let rebuild_all = !state.placement.as_ref().is_some_and(|built| built.same_as(&placement));
 
     let cells = tilemap.cells();
     let keys = cells.chunk_keys();
@@ -193,8 +172,7 @@ fn update_tilemap(
         if !rebuild_all && built.is_some_and(|built| built.revision == chunk.revision()) {
             continue;
         }
-        let Some((instances, batches)) =
-            build_chunk(entity, &tilemap, &placement, key, chunk, server.as_deref())
+        let Some((instances, batches)) = build_chunk(entity, &tilemap, &placement, key, chunk, server.as_deref())
         else {
             all_built = false;
             continue;
@@ -229,10 +207,7 @@ fn update_tilemap(
     state.chunks.retain(|key, built| {
         let keep = current.contains(key);
         if !keep && built.drawn {
-            changes.push(Change::Remove(StaticInstanceOwner {
-                entity,
-                key: built.key,
-            }));
+            changes.push(Change::Remove(StaticInstanceOwner { entity, key: built.key }));
         }
         keep
     });
@@ -259,8 +234,8 @@ fn build_chunk(
         let Some(tile) = cell.tile_id().and_then(|id| placement.tileset.tile(id)) else {
             continue;
         };
-        let cell_from_tile = placement.world_from_local
-            * tilemap.tile_placement(chunk_cell(key, local), cell.orientation());
+        let cell_from_tile =
+            placement.world_from_local * tilemap.tile_placement(chunk_cell(key, local), cell.orientation());
         for (index, part) in tile.parts.iter().enumerate() {
             groups
                 .entry((tile.id, index))
@@ -272,17 +247,11 @@ fn build_chunk(
     let mut instances = Vec::new();
     let mut batches = Vec::new();
     for ((tile_id, index), transforms) in groups {
-        let tile = placement
-            .tileset
-            .tile(tile_id)
-            .expect("grouped tiles exist");
+        let tile = placement.tileset.tile(tile_id).expect("grouped tiles exist");
         let part = &tile.parts[index];
         let mesh_handle = mesh_handle(server, part.mesh);
         let Some(mesh) = mesh_handle.get() else {
-            if matches!(
-                mesh_handle.state(),
-                HandleState::Failed | HandleState::Missing
-            ) {
+            if matches!(mesh_handle.state(), HandleState::Failed | HandleState::Missing) {
                 continue;
             }
             return None;

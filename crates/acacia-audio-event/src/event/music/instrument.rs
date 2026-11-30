@@ -30,10 +30,7 @@ pub(super) fn destination_start(request: &PendingTransition, rate: u32) -> Sched
 
 /// Whether the request's instrument has loaded, when it has one. A clip that
 /// cannot load refuses the transition with the source still playing.
-pub(super) fn instrument_ready(
-    instance: &mut EventInstance,
-    tick: &mut EventTick<'_>,
-) -> Result<bool, AudioError> {
+pub(super) fn instrument_ready(instance: &mut EventInstance, tick: &mut EventTick<'_>) -> Result<bool, AudioError> {
     let request = instance.transition.as_mut().expect("pending transition");
     let Some(instrument) = &request.instrument else {
         return Ok(true);
@@ -41,10 +38,7 @@ pub(super) fn instrument_ready(
     if request.pending_instrument.is_none() {
         request.pending_instrument = Some((tick.resolve_clip)(&instrument.clip)?);
     }
-    let handle = request
-        .pending_instrument
-        .as_ref()
-        .expect("requested instrument");
+    let handle = request.pending_instrument.as_ref().expect("requested instrument");
     if matches!(handle.state(), HandleState::Missing | HandleState::Failed) {
         return Err(AudioError::InvalidEvent(
             "transition instrument clip is unavailable".into(),
@@ -133,10 +127,7 @@ impl AudioEvents {
             sends: instance.sends,
             modulators: instance.modulators,
             id,
-            monitor: tick
-                .audio
-                .voice_monitor(id)
-                .expect("accepted voice has a monitor"),
+            monitor: tick.audio.voice_monitor(id).expect("accepted voice has a monitor"),
             volume: options.volume,
             playback_rate: options.playback_rate,
             paused: false,
@@ -166,11 +157,7 @@ impl AudioEvents {
             return Ok(());
         }
         let (start, fade) = (destination_start(request, rate), request.fade);
-        if let Some(voice) = request
-            .instrument_voice
-            .as_mut()
-            .filter(|voice| !voice.stop_sent)
-        {
+        if let Some(voice) = request.instrument_voice.as_mut().filter(|voice| !voice.stop_sent) {
             tick.audio.stop_at(voice.id, start, fade)?;
             voice.stop_sent = true;
         }
@@ -219,8 +206,7 @@ impl AudioEvents {
                 let moved = clock.max(at) - from.max(at);
                 let at = at.saturating_add(moved);
                 if let Some(voice) = &request.instrument_voice {
-                    tick.audio
-                        .stop_at(voice.id, at.saturating_add(frames).into(), fade)?;
+                    tick.audio.stop_at(voice.id, at.saturating_add(frames).into(), fade)?;
                 }
                 jump.paused_at = None;
                 if moved > 0 {
@@ -257,10 +243,7 @@ impl AudioEvents {
         }
         if instance.definition.instrument.timeline_follows_output() {
             // `refresh_nested` leaves these alone for an event with its own timeline.
-            let child = self
-                .instances
-                .get(&child)
-                .expect("parent retains its child");
+            let child = self.instances.get(&child).expect("parent retains its child");
             instance.timeline = child.timeline_position();
             instance.played_seconds = child.played_seconds;
         }
@@ -270,8 +253,7 @@ impl AudioEvents {
     /// Whether `id` is an earlier hop of a chain, still playing its own tail.
     fn playing_tail(&self, id: AudioEventId) -> bool {
         self.instances.get(&id).is_some_and(|instance| {
-            instance.music.shell
-                && !matches!(instance.state, EventState::Stopping | EventState::Stopped)
+            instance.music.shell && !matches!(instance.state, EventState::Stopping | EventState::Stopped)
         })
     }
 
@@ -287,11 +269,7 @@ impl AudioEvents {
 
     /// Keep a shell's own tail following the event's live controls, as the voice
     /// loop does until the hand-over.
-    fn control_tail(
-        &mut self,
-        instance: &mut EventInstance,
-        tick: &mut EventTick<'_>,
-    ) -> Result<(), AudioError> {
+    fn control_tail(&mut self, instance: &mut EventInstance, tick: &mut EventTick<'_>) -> Result<(), AudioError> {
         let (volume, playback_rate) = self.apply_automation(instance, tick.mixer)?;
         let sample = tick.beat.clock_sample();
         let ducking = instance
@@ -331,14 +309,13 @@ impl AudioEvents {
                 voice.paused = paused;
             }
             let control = LayerControl::NONE;
-            let volume = (f64::from(volume * control.gain) * f64::from(voice.layer_volume))
-                .min(f64::from(f32::MAX)) as f32;
+            let volume =
+                (f64::from(volume * control.gain) * f64::from(voice.layer_volume)).min(f64::from(f32::MAX)) as f32;
             if voice.volume != volume {
                 audio.set_volume(voice.id, volume, Fade::NONE)?;
                 voice.volume = volume;
             }
-            let playback_rate =
-                (playback_rate * control.rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);
+            let playback_rate = (playback_rate * control.rate * voice.layer_playback_rate).clamp(1.0 / 16.0, 4.0);
             if voice.playback_rate != playback_rate {
                 audio.set_playback_rate(voice.id, playback_rate)?;
                 voice.playback_rate = playback_rate;

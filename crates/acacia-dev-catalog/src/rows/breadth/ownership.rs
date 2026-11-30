@@ -6,12 +6,8 @@ use std::{
 use acacia_dev_support::cargo_target::CargoTestTarget;
 
 use crate::{
-    cargo_inventory::{
-        CargoInventory, InventoryKind, InventoryTarget, MacroLibraries, possibly_contains_test,
-    },
-    cargo_selection::{
-        CommandSelection, ExecutingTarget, command_selection, enabled_features, runs_test,
-    },
+    cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget, MacroLibraries, possibly_contains_test},
+    cargo_selection::{CommandSelection, ExecutingTarget, command_selection, enabled_features, runs_test},
     gpu_sources::SourceTest,
     rows::{Host, Row, RowKind},
     source_modules::ModuleTree,
@@ -64,11 +60,7 @@ pub(super) fn partition(
             continue;
         };
         let selection = command_selection(&row.args)?;
-        let package = libtest
-            .suites
-            .first()
-            .ok_or("breadth row has no suites")?
-            .package;
+        let package = libtest.suites.first().ok_or("breadth row has no suites")?.package;
         let enabled = enabled_features(package, &inventory.packages[package], &selection.cargo)?;
         let mut exclusions = BTreeMap::<ExecutingTarget, BTreeSet<String>>::new();
         let mut claims = BTreeSet::new();
@@ -105,11 +97,7 @@ pub(super) fn partition(
             result.push(row);
             continue;
         }
-        let names = exclusions
-            .values()
-            .flatten()
-            .cloned()
-            .collect::<BTreeSet<_>>();
+        let names = exclusions.values().flatten().cloned().collect::<BTreeSet<_>>();
         for suite in &libtest.suites {
             let target = identity(suite.target);
             // Rustdoc labels contain a source location, rather than a Rust
@@ -120,15 +108,10 @@ pub(super) fn partition(
             let built = inventory.packages[package]
                 .targets
                 .iter()
-                .find(|built| {
-                    crate::cargo_selection::target_identity(built).as_ref() == Some(&target)
-                })
+                .find(|built| crate::cargo_selection::target_identity(built).as_ref() == Some(&target))
                 .ok_or_else(|| format!("breadth target {target:?} is absent from {package}"))?;
             for name in &names {
-                if exclusions
-                    .get(&target)
-                    .is_some_and(|excluded| excluded.contains(name))
-                {
+                if exclusions.get(&target).is_some_and(|excluded| excluded.contains(name)) {
                     continue;
                 }
                 let possible = if built.kind == InventoryKind::IntegrationTest {
@@ -154,9 +137,7 @@ pub(super) fn partition(
                                     .join("+")
                                     == built.target_kind
                         })
-                        .ok_or_else(|| {
-                            format!("Cargo metadata omits breadth target {package}/{target:?}")
-                        })?;
+                        .ok_or_else(|| format!("Cargo metadata omits breadth target {package}/{target:?}"))?;
                     possibly_contains_test(source.src_path.as_std_path(), name, &libraries)?
                 };
                 if possible {
@@ -185,11 +166,7 @@ fn covered(owners: &BTreeSet<&str>, row: Host, source: &str) -> bool {
 }
 
 fn case(source: &SourceTest) -> Case {
-    (
-        source.package.clone(),
-        source.target.clone(),
-        source.test.name.clone(),
-    )
+    (source.package.clone(), source.target.clone(), source.test.name.clone())
 }
 
 /// Each GPU case a named step runs, with the hosts of the steps that run it.
@@ -206,11 +183,7 @@ fn named_ownership<'a>(
         };
         let args = step.args();
         let selection = command_selection(&args)?;
-        let enabled = enabled_features(
-            &run.package,
-            &inventory.packages[&run.package],
-            &selection.cargo,
-        )?;
+        let enabled = enabled_features(&run.package, &inventory.packages[&run.package], &selection.cargo)?;
         for source in sources
             .iter()
             .filter(|source| source.package == run.package && run.targets.contains(&source.target))

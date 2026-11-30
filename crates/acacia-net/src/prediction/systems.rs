@@ -353,16 +353,14 @@ where
     I: Send + Sync + 'static,
 {
     let lost_server: bool = {
-        let server_conn = world
-            .get_resource::<PredictionConfig>()
-            .and_then(|c| c.server_conn);
+        let server_conn = world.get_resource::<PredictionConfig>().and_then(|c| c.server_conn);
         let Some(server_conn) = server_conn else {
             return;
         };
         match world.read_events::<crate::core::net::NetEvent>() {
-            Some(events) => events.iter().any(|ev| {
-                matches!(ev, crate::core::net::NetEvent::Disconnected { conn, .. } if *conn == server_conn)
-            }),
+            Some(events) => events
+                .iter()
+                .any(|ev| matches!(ev, crate::core::net::NetEvent::Disconnected { conn, .. } if *conn == server_conn)),
             None => false,
         }
     };

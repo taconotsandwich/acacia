@@ -12,8 +12,8 @@ use acacia_ui_controls::ProgressDisplay;
 use acacia_ui_style::{Display, Visibility};
 
 use super::{
-    DESCRIPTION_ATTRIBUTE, LABEL_ATTRIBUTE, ROLE_ATTRIBUTE, UiSemanticActions, UiSemanticNode,
-    UiSemanticRole, UiSemanticState, UiSemanticTree, UiSemanticValue, VALUE_ATTRIBUTE,
+    DESCRIPTION_ATTRIBUTE, LABEL_ATTRIBUTE, ROLE_ATTRIBUTE, UiSemanticActions, UiSemanticNode, UiSemanticRole,
+    UiSemanticState, UiSemanticTree, UiSemanticValue, VALUE_ATTRIBUTE,
 };
 use crate::mounted::{MountedDom, MountedUiInstance};
 use crate::systems::controls::{
@@ -45,12 +45,7 @@ impl MountedUiInstance {
 /// element hidden by `visibility` contributes nothing itself but keeps that
 /// ancestor for its children, so a descendant that resolves back to visible
 /// reappears in the tree exactly where a reader would expect it.
-fn visit(
-    instance: &MountedUiInstance,
-    index: u32,
-    parent: Option<usize>,
-    out: &mut Vec<UiSemanticNode>,
-) {
+fn visit(instance: &MountedUiInstance, index: u32, parent: Option<usize>, out: &mut Vec<UiSemanticNode>) {
     let view = instance.view();
     if !view.node(index).is_element() {
         return;
@@ -78,19 +73,13 @@ fn visit(
 }
 
 /// One included element.
-fn node_for(
-    instance: &MountedUiInstance,
-    index: u32,
-    parent: Option<UiElementId>,
-) -> UiSemanticNode {
+fn node_for(instance: &MountedUiInstance, index: u32, parent: Option<UiElementId>) -> UiSemanticNode {
     let view = instance.view();
     let role = role_of(instance, index);
     let state = state_of(instance, index, role);
     UiSemanticNode {
         table: super::table::info(instance, index),
-        level: instance.nodes[index as usize]
-            .item_depth
-            .map(|depth| depth + 1),
+        level: instance.nodes[index as usize].item_depth.map(|depth| depth + 1),
         id: instance.identify(index),
         node: index,
         role,
@@ -211,10 +200,7 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
     }
     // Text an element carries itself is what a reader announces; a box that
     // only arranges other elements is announced as the group it is.
-    let carries_text = view
-        .children(index)
-        .iter()
-        .all(|child| !view.node(*child).is_element())
+    let carries_text = view.children(index).iter().all(|child| !view.node(*child).is_element())
         && view
             .direct_text_content(index)
             .is_some_and(|text| !text.trim().is_empty());
@@ -243,8 +229,7 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
     if role == UiSemanticRole::TextInput {
         return None;
     }
-    view.direct_text_content(index)
-        .filter(|text| !text.trim().is_empty())
+    view.direct_text_content(index).filter(|text| !text.trim().is_empty())
 }
 
 /// The value the element holds.
@@ -262,13 +247,9 @@ fn value_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
         return UiSemanticValue::Text(authored);
     }
     match role {
-        UiSemanticRole::CheckBox | UiSemanticRole::Radio => {
-            UiSemanticValue::Toggle(view.is_checked(index))
-        }
+        UiSemanticRole::CheckBox | UiSemanticRole::Radio => UiSemanticValue::Toggle(view.is_checked(index)),
         UiSemanticRole::Slider => number(view, index),
-        UiSemanticRole::ComboBox => {
-            UiSemanticValue::Text(crate::systems::controls::select::display(view, index))
-        }
+        UiSemanticRole::ComboBox => UiSemanticValue::Text(crate::systems::controls::select::display(view, index)),
         UiSemanticRole::Splitter => {
             let (min, max) = crate::systems::controls::split::range(instance, index);
             UiSemanticValue::Number {
@@ -277,9 +258,7 @@ fn value_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
                 max,
             }
         }
-        UiSemanticRole::TextInput => {
-            UiSemanticValue::Text(view.direct_text_content(index).unwrap_or_default())
-        }
+        UiSemanticRole::TextInput => UiSemanticValue::Text(view.direct_text_content(index).unwrap_or_default()),
         // Work that cannot say how far along it is holds no number to report.
         // The state says so; a number nobody believes would not.
         UiSemanticRole::Progress => match progress::display(view, index) {
@@ -309,15 +288,13 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
         read_only: control_kind(view, index) == Some(ControlKind::TextInput)
             && crate::systems::controls::text_field_policy(instance, index).read_only,
         selected: view.is_selected(index),
-        orientation: matches!(role, UiSemanticRole::Splitter | UiSemanticRole::TabList).then(
-            || {
-                if view.value(index, "orientation") == Some("vertical") {
-                    acacia_window::WindowAccessibilityOrientation::Vertical
-                } else {
-                    acacia_window::WindowAccessibilityOrientation::Horizontal
-                }
-            },
-        ),
+        orientation: matches!(role, UiSemanticRole::Splitter | UiSemanticRole::TabList).then(|| {
+            if view.value(index, "orientation") == Some("vertical") {
+                acacia_window::WindowAccessibilityOrientation::Vertical
+            } else {
+                acacia_window::WindowAccessibilityOrientation::Horizontal
+            }
+        }),
         expanded: view.nodes[index as usize]
             .item_expanded
             .or_else(|| {
@@ -327,18 +304,15 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
             })
             .or_else(|| {
                 (role == UiSemanticRole::ComboBox).then(|| {
-                    crate::systems::controls::select::popup(view, index)
-                        .is_some_and(|popup| view.is_open_popup(popup))
+                    crate::systems::controls::select::popup(view, index).is_some_and(|popup| view.is_open_popup(popup))
                 })
             })
             .or_else(|| {
-                (role == UiSemanticRole::Splitter)
-                    .then(|| crate::systems::controls::split::expanded(view, index))
+                (role == UiSemanticRole::Splitter).then(|| crate::systems::controls::split::expanded(view, index))
             }),
         focused: instance.focused_node == Some(index),
         checked: two_state && view.is_checked(index),
-        indeterminate: (two_state || role == UiSemanticRole::Progress)
-            && view.is_indeterminate(index),
+        indeterminate: (two_state || role == UiSemanticRole::Progress) && view.is_indeterminate(index),
     }
 }
 

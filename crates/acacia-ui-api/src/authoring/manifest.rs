@@ -7,9 +7,7 @@ use acacia_api_desc::DescriptorKey;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::authoring::entry::{
-    UiAuthoringEntry, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringObligation,
-};
+use crate::authoring::entry::{UiAuthoringEntry, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringObligation};
 use crate::authoring::fragment::UiAuthoringFragment;
 
 /// Namespace of the composite manifest digest.
@@ -27,10 +25,7 @@ pub enum UiAuthoringMergeError {
         id: UiAuthoringEntryId,
     },
     #[error("authoring entry '{key}' is not owned by its fragment '{owner}'")]
-    OwnerMismatch {
-        key: DescriptorKey,
-        owner: DescriptorKey,
-    },
+    OwnerMismatch { key: DescriptorKey, owner: DescriptorKey },
     #[error("owner '{owner}' declares schema versions {first} and {second}")]
     SchemaVersionConflict {
         owner: DescriptorKey,
@@ -139,9 +134,7 @@ impl UiAuthoringManifest {
 
     /// The owner record for `owner`, when it contributed.
     pub fn package(&self, owner: &DescriptorKey) -> Option<&UiAuthoringPackage> {
-        self.packages
-            .iter()
-            .find(|package| package.owner() == owner)
+        self.packages.iter().find(|package| package.owner() == owner)
     }
 
     /// One line per entry and owner, in manifest order.
@@ -152,10 +145,7 @@ impl UiAuthoringManifest {
     pub fn describe(&self) -> String {
         let mut text = String::new();
         for package in &self.packages {
-            let extension = package
-                .runtime_extension()
-                .map(DescriptorKey::as_str)
-                .unwrap_or("-");
+            let extension = package.runtime_extension().map(DescriptorKey::as_str).unwrap_or("-");
             text.push_str(&format!(
                 "owner {} schema={} extension={extension}\n",
                 package.owner(),
@@ -255,17 +245,13 @@ pub fn merge_authoring_fragments(
 }
 
 /// An entry belongs to its fragment's owner and names a coverage owner.
-fn validate_entry(
-    entry: &UiAuthoringEntry,
-    owner: &DescriptorKey,
-) -> Result<(), UiAuthoringMergeError> {
+fn validate_entry(entry: &UiAuthoringEntry, owner: &DescriptorKey) -> Result<(), UiAuthoringMergeError> {
     let expected = format!("{}.{}.{}", owner.as_str(), entry.kind(), entry.name());
     let owned = entry.key().as_str() == expected
         && match entry.obligation() {
             UiAuthoringObligation::Core { .. } => true,
             UiAuthoringObligation::Package {
-                owner: coverage_owner,
-                ..
+                owner: coverage_owner, ..
             } => coverage_owner == owner,
         };
     if !owned {

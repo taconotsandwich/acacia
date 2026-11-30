@@ -13,9 +13,5 @@ fn configuration_keeps_usage_separate_from_allocation_policy() {
         desired_maximum_frame_latency: 2,
         view_formats: Vec::new(),
     };
-    assert!(
-        configuration
-            .usage
-            .contains(TextureUsages::RENDER_ATTACHMENT)
-    );
+    assert!(configuration.usage.contains(TextureUsages::RENDER_ATTACHMENT));
 }

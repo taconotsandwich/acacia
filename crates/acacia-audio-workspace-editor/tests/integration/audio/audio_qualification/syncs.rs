@@ -5,8 +5,8 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use acacia_audio::{
-    AttenuationModel, AudioBankAsset, AudioListener3D, AudioRoom, AudioSource3D,
-    AudioSourceSettings, AudioSurfaceMaterial, ReverbZoneBounds,
+    AttenuationModel, AudioBankAsset, AudioListener3D, AudioRoom, AudioSource3D, AudioSourceSettings,
+    AudioSurfaceMaterial, ReverbZoneBounds,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
@@ -45,25 +45,19 @@ pub(super) fn game_syncs(flow: &mut Flow) {
     }
     editor.click("sync-parameter-set");
     editor.settle("the parameter is listed", |editor| {
-        editor
-            .shown("sync-parameter-list")
-            .contains("gain: continuous")
+        editor.shown("sync-parameter-list").contains("gain: continuous")
     });
     editor.choose_panel("Automation");
     editor.type_into("sync-automation-parameter", "gain");
     editor.type_into("sync-automation-target", "volume");
     editor.click("sync-automation-add");
     editor.settle("the curve is listed", |editor| {
-        editor
-            .shown("sync-automation-list")
-            .contains("0: gain -> volume")
+        editor.shown("sync-automation-list").contains("0: gain -> volume")
     });
     editor.type_into("sync-automation-points", "0:0, 1:1");
     editor.click("sync-automation-set");
     editor.settle("the curve has its points", |editor| {
-        editor
-            .shown("sync-automation-list")
-            .contains("linear, 2 points")
+        editor.shown("sync-automation-list").contains("linear, 2 points")
     });
     // These panels save each change as they make it.
     editor.settle_status("Saved");
@@ -72,9 +66,7 @@ pub(super) fn game_syncs(flow: &mut Flow) {
     flow.visit(GAME_SYNCS_WINDOW, "sync-manager-list");
     let editor = &mut flow.editor;
     editor.settle("the window lists the parameter", |editor| {
-        editor
-            .shown("sync-manager-list")
-            .contains("rtpc gain (global)")
+        editor.shown("sync-manager-list").contains("rtpc gain (global)")
     });
     editor.type_into("sync-manager-name", "gain");
     editor.type_into("sync-manager-value", "");
@@ -94,11 +86,7 @@ fn hear_the_sync(flow: &Flow, name: &str) {
     stage.start(&saved.replace(SOUND_REFERENCE, &reference), 1);
     assert_near(stage.rest(REST), LEVEL * EFFECT, "the parameter's default");
     stage.events().set_global_parameter(name, 0.5).unwrap();
-    assert_near(
-        stage.rest(REST),
-        LEVEL * EFFECT * 0.5,
-        "the parameter at a half",
-    );
+    assert_near(stage.rest(REST), LEVEL * EFFECT * 0.5, "the parameter at a half");
 }
 
 /// A loop and a marker typed on the event, played where their rows say. The one
@@ -171,12 +159,7 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
         world.add_component(entity, transform);
         entity
     };
-    let (voice, ear, hall, yard) = (
-        place(VOICE_AT),
-        place(EAR_AT),
-        place([0.0; 3]),
-        place(EAR_AT),
-    );
+    let (voice, ear, hall, yard) = (place(VOICE_AT), place(EAR_AT), place([0.0; 3]), place(EAR_AT));
     world.add_component(voice, AudioSource3D { settings });
     world.add_component(ear, AudioListener3D::default());
     if wall_material.is_some() {
@@ -223,9 +206,7 @@ pub(super) fn spatial(flow: &mut Flow) {
     let editor = &mut flow.editor;
     editor.open_asset(MATERIAL_PATH);
     editor.choose_panel("Material");
-    editor.settle("the material shows", |editor| {
-        editor.shown("material-name") == "brick"
-    });
+    editor.settle("the material shows", |editor| editor.shown("material-name") == "brick");
     editor.type_into("material-occlusion", "0.6");
     editor.settle_status("Unsaved changes");
     editor.type_into("material-obstruction", "0.25");

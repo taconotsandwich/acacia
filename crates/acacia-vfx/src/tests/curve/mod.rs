@@ -85,10 +85,7 @@ fn binary_search_path_many_keys() {
 
 #[test]
 fn vector_curve_interpolates_componentwise() {
-    let c = Curve::from_pairs([
-        (0.0, Vec3::new(0.0, 0.0, 0.0)),
-        (1.0, Vec3::new(2.0, 4.0, 6.0)),
-    ]);
+    let c = Curve::from_pairs([(0.0, Vec3::new(0.0, 0.0, 0.0)), (1.0, Vec3::new(2.0, 4.0, 6.0))]);
     let mid = c.sample(0.5);
     assert!(mid.abs_diff_eq(Vec3::new(1.0, 2.0, 3.0), 1e-6));
 }

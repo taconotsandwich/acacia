@@ -25,9 +25,7 @@ fn byte_budget_counts_all_vectors_and_rejects_oversized_histories() {
 
 #[test]
 fn reset_trims_spare_storage_without_erasing_settled_waits() {
-    use crate::{
-        TweenClip, TweenOutcome, TweenPlugin, handle::tests::settled, runtime::TweenRuntime,
-    };
+    use crate::{TweenClip, TweenOutcome, TweenPlugin, handle::tests::settled, runtime::TweenRuntime};
     let mut world = acacia_ecs::World::new();
     let clip = TweenClip::delay(1.)
         .unwrap()
@@ -37,40 +35,16 @@ fn reset_trims_spare_storage_without_erasing_settled_waits() {
     let mut old_wait = old.wait_async(&mut world, None).unwrap();
     old.kill(&mut world).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
-    assert!(
-        world
-            .get_resource::<TweenRuntime>()
-            .unwrap()
-            .storage
-            .retained_bytes
-            > 0
-    );
+    assert!(world.get_resource::<TweenRuntime>().unwrap().storage.retained_bytes > 0);
     let active = clip.play(&mut world).unwrap();
     let mut active_wait = active.wait_async(&mut world, None).unwrap();
     TweenPlugin::reset(&mut world);
-    assert_eq!(
-        world
-            .get_resource::<TweenRuntime>()
-            .unwrap()
-            .storage
-            .retained_bytes,
-        0
-    );
+    assert_eq!(world.get_resource::<TweenRuntime>().unwrap().storage.retained_bytes, 0);
     assert_eq!(settled(&mut old_wait).outcome, TweenOutcome::Killed);
-    assert_eq!(
-        settled(&mut active_wait).outcome,
-        TweenOutcome::SessionReset
-    );
+    assert_eq!(settled(&mut active_wait).outcome, TweenOutcome::SessionReset);
     clip.play(&mut world).unwrap().complete(&mut world).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
-    assert!(
-        world
-            .get_resource::<TweenRuntime>()
-            .unwrap()
-            .storage
-            .retained_bytes
-            > 0
-    );
+    assert!(world.get_resource::<TweenRuntime>().unwrap().storage.retained_bytes > 0);
 }
 
 #[test]

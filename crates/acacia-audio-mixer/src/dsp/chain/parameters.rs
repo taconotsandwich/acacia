@@ -47,9 +47,7 @@ impl PreparedEffect {
         self.processor.as_ref()
     }
 
-    pub fn parameter_states(
-        &self,
-    ) -> impl Iterator<Item = (Option<f32>, bool, &acacia_audio_clock::AutomationCurve)> {
+    pub fn parameter_states(&self) -> impl Iterator<Item = (Option<f32>, bool, &acacia_audio_clock::AutomationCurve)> {
         self.parameters
             .iter()
             .map(|parameter| (parameter.base, parameter.modulated, &parameter.curve))
@@ -88,11 +86,7 @@ impl PreparedEffect {
         }
         self.reload = false;
     }
-    pub fn replace_automation(
-        &mut self,
-        index: usize,
-        curve: &mut acacia_audio_clock::AutomationCurve,
-    ) {
+    pub fn replace_automation(&mut self, index: usize, curve: &mut acacia_audio_clock::AutomationCurve) {
         if let Some(parameter) = self.parameters.get_mut(index) {
             std::mem::swap(&mut parameter.curve, curve);
             if parameter.curve.bounds().is_none()
@@ -135,17 +129,11 @@ impl PreparedEffect {
         }
     }
 
-    pub fn set_param(
-        &mut self,
-        index: usize,
-        value: acacia_audio_effects::dsp::DspValue<'_>,
-    ) -> bool {
+    pub fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
         let Some(parameter) = self.parameters.get_mut(index) else {
             return false;
         };
-        if let Some(base) =
-            acacia_audio_effects::dsp::clamp_param(self.processor.params(), index, value.borrowed())
-        {
+        if let Some(base) = acacia_audio_effects::dsp::clamp_param(self.processor.params(), index, value.borrowed()) {
             parameter.base = Some(base);
             if parameter.modulated || parameter.curve.bounds().is_some() {
                 return true;
@@ -172,14 +160,10 @@ impl PreparedEffect {
             .iter()
             .any(|p| p.curve.bounds().is_some() || (modulation.is_some() && p.modulated))
         {
-            self.processor
-                .process(buffer, frames, channels, rate, sidechain);
+            self.processor.process(buffer, frames, channels, rate, sidechain);
             return;
         }
-        for (frame, samples) in buffer[..frames * channels]
-            .chunks_exact_mut(channels)
-            .enumerate()
-        {
+        for (frame, samples) in buffer[..frames * channels].chunks_exact_mut(channels).enumerate() {
             for (index, parameter) in self
                 .parameters
                 .iter()
@@ -203,13 +187,8 @@ impl PreparedEffect {
                     self.processor.set_param(index, value.into());
                 }
             }
-            self.processor.process(
-                samples,
-                1,
-                channels,
-                rate,
-                sidechain.map(|input| input.at(frame)),
-            );
+            self.processor
+                .process(samples, 1, channels, rate, sidechain.map(|input| input.at(frame)));
         }
     }
 

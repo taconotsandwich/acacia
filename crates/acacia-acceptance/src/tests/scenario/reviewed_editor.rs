@@ -7,9 +7,9 @@ use std::{
 
 use super::*;
 use crate::{
-    AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
-    CapabilityProbeLease, ProcessContainmentGuarantee, ReviewedEditorAssertion, ScenarioCaseId,
-    ScenarioCaseMetadata, contract::runner_capability,
+    AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
+    ProcessContainmentGuarantee, ReviewedEditorAssertion, ScenarioCaseId, ScenarioCaseMetadata,
+    contract::runner_capability,
 };
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
@@ -38,16 +38,10 @@ fn reviewed_authoring_outline_executes_all_five_independent_actions() {
             "enabled authored root",
         ),
     ] {
-        let (mut world, drafts) = reviewed_editor_world(
-            "editor-authoring-action-001",
-            Some((case_id, ordinal)),
-            false,
-        );
+        let (mut world, drafts) = reviewed_editor_world("editor-authoring-action-001", Some((case_id, ordinal)), false);
         world.prepare_reviewed_editor_authoring().unwrap();
         world.execute_reviewed_editor_action(action).unwrap();
-        world
-            .record_reviewed_editor_action_projection(projection)
-            .unwrap();
+        world.record_reviewed_editor_action_projection(projection).unwrap();
         assert!(world.scope.complete().unwrap().is_success());
         assert_text(
             &observations(&drafts),
@@ -59,8 +53,7 @@ fn reviewed_authoring_outline_executes_all_five_independent_actions() {
 
 #[test]
 fn reviewed_history_and_save_reopen_execute_through_the_owned_session() {
-    let (mut history, history_drafts) =
-        reviewed_editor_world("editor-history-undo-redo-001", None, false);
+    let (mut history, history_drafts) = reviewed_editor_world("editor-history-undo-redo-001", None, false);
     history.prepare_reviewed_editor_history().unwrap();
     history.execute_reviewed_editor_history().unwrap();
     history
@@ -148,12 +141,9 @@ fn reviewed_process_routes_execute_parity_and_malformed_rollback() {
         "direct and NDJSON response sequences and final projections are identical",
     );
 
-    let (mut malformed, malformed_drafts) =
-        reviewed_editor_world("editor-malformed-route-rollback-001", None, true);
+    let (mut malformed, malformed_drafts) = reviewed_editor_world("editor-malformed-route-rollback-001", None, true);
     malformed.prepare_reviewed_editor_rollback().unwrap();
-    malformed
-        .execute_reviewed_editor_malformed_request()
-        .unwrap();
+    malformed.execute_reviewed_editor_malformed_request().unwrap();
     malformed
         .record_reviewed_editor(ReviewedEditorAssertion::MalformedResponse)
         .unwrap();
@@ -174,16 +164,9 @@ fn reviewed_process_routes_execute_parity_and_malformed_rollback() {
     );
 }
 
-fn reviewed_editor_world(
-    scenario_id: &str,
-    case: Option<(&str, usize)>,
-    contained: bool,
-) -> (AcceptanceWorld, Drafts) {
+fn reviewed_editor_world(scenario_id: &str, case: Option<(&str, usize)>, contained: bool) -> (AcceptanceWorld, Drafts) {
     let adapters = if contained {
-        BTreeSet::from([
-            ScenarioAdapter::EditorSession,
-            ScenarioAdapter::EditorNdjsonProcess,
-        ])
+        BTreeSet::from([ScenarioAdapter::EditorSession, ScenarioAdapter::EditorNdjsonProcess])
     } else {
         BTreeSet::from([ScenarioAdapter::EditorSession])
     };
@@ -201,8 +184,7 @@ fn reviewed_editor_world(
     let execution_id = match case {
         Some((case_id, ordinal)) => {
             let case_id = ScenarioCaseId::parse(case_id).unwrap();
-            metadata.cases =
-                vec![ScenarioCaseMetadata::reviewed(case_id.clone(), ordinal).unwrap()];
+            metadata.cases = vec![ScenarioCaseMetadata::reviewed(case_id.clone(), ordinal).unwrap()];
             ScenarioExecutionId::outline(metadata.scenario_id.clone(), case_id)
         }
         None => ScenarioExecutionId::ordinary(metadata.scenario_id.clone()),
@@ -247,15 +229,7 @@ fn reviewed_editor_world(
         sink_drafts.borrow_mut().push(draft);
         Ok(())
     });
-    let plan = ScenarioPlan::new(
-        execution_id,
-        metadata,
-        authority,
-        Some(fixture),
-        decision,
-        sink,
-    )
-    .unwrap();
+    let plan = ScenarioPlan::new(execution_id, metadata, authority, Some(fixture), decision, sink).unwrap();
     crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.install(plan).unwrap();
@@ -268,18 +242,10 @@ fn observations(drafts: &Drafts) -> BTreeMap<String, ObservationValue> {
     drafts[0]
         .observations
         .iter()
-        .map(|observation| {
-            (
-                observation.id().as_str().to_owned(),
-                observation.value().clone(),
-            )
-        })
+        .map(|observation| (observation.id().as_str().to_owned(), observation.value().clone()))
         .collect()
 }
 
 fn assert_text(observations: &BTreeMap<String, ObservationValue>, id: &str, expected: &str) {
-    assert_eq!(
-        observations.get(id),
-        Some(&ObservationValue::Text(expected.to_owned()))
-    );
+    assert_eq!(observations.get(id), Some(&ObservationValue::Text(expected.to_owned())));
 }

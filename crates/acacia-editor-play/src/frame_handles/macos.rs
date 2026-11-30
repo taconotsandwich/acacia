@@ -21,11 +21,11 @@ use mach2::kern_return::KERN_SUCCESS;
 use mach2::mach_port::{mach_port_allocate, mach_port_mod_refs};
 use mach2::message::{
     MACH_MSG_PORT_DESCRIPTOR, MACH_MSG_SUCCESS, MACH_MSG_TRAILER_FORMAT_0, MACH_MSG_TYPE_COPY_SEND,
-    MACH_MSG_TYPE_MAKE_SEND, MACH_MSG_TYPE_MOVE_SEND, MACH_MSGH_BITS, MACH_MSGH_BITS_COMPLEX,
-    MACH_RCV_MSG, MACH_RCV_TIMED_OUT, MACH_RCV_TIMEOUT, MACH_RCV_TOO_LARGE, MACH_RCV_TRAILER_AUDIT,
-    MACH_SEND_INVALID_DEST, MACH_SEND_MSG, MACH_SEND_TIMED_OUT, MACH_SEND_TIMEOUT, audit_token_t,
-    mach_msg, mach_msg_audit_trailer_t, mach_msg_body_t, mach_msg_destroy, mach_msg_header_t,
-    mach_msg_option_t, mach_msg_port_descriptor_t, mach_msg_return_t,
+    MACH_MSG_TYPE_MAKE_SEND, MACH_MSG_TYPE_MOVE_SEND, MACH_MSGH_BITS, MACH_MSGH_BITS_COMPLEX, MACH_RCV_MSG,
+    MACH_RCV_TIMED_OUT, MACH_RCV_TIMEOUT, MACH_RCV_TOO_LARGE, MACH_RCV_TRAILER_AUDIT, MACH_SEND_INVALID_DEST,
+    MACH_SEND_MSG, MACH_SEND_TIMED_OUT, MACH_SEND_TIMEOUT, audit_token_t, mach_msg, mach_msg_audit_trailer_t,
+    mach_msg_body_t, mach_msg_destroy, mach_msg_header_t, mach_msg_option_t, mach_msg_port_descriptor_t,
+    mach_msg_return_t,
 };
 use mach2::port::{MACH_PORT_NULL, MACH_PORT_RIGHT_RECEIVE, mach_port_t};
 use mach2::traps::mach_task_self;
@@ -85,8 +85,7 @@ impl Slots {
         Box::new(Self {
             header: mach_msg_header_t::default(),
             body: mach_msg_body_t::default(),
-            ports: [mach_msg_port_descriptor_t::new(MACH_PORT_NULL, MACH_MSG_TYPE_COPY_SEND);
-                MAX_MEMORIES],
+            ports: [mach_msg_port_descriptor_t::new(MACH_PORT_NULL, MACH_MSG_TYPE_COPY_SEND); MAX_MEMORIES],
             length: 0,
             payload: [0; MAX_PAYLOAD],
         })
@@ -187,10 +186,7 @@ impl Sender {
             )),
             MACH_SEND_INVALID_DEST => {
                 self.child_port = None;
-                Err(io::Error::new(
-                    io::ErrorKind::BrokenPipe,
-                    "the play child is gone",
-                ))
+                Err(io::Error::new(io::ErrorKind::BrokenPipe, "the play child is gone"))
             }
             status => Err(mach_error("mach_msg send", status)),
         }
@@ -200,9 +196,7 @@ impl Sender {
     /// sends before `deadline`. A hello from any other process is dropped.
     fn await_hello(&self, deadline: Instant) -> io::Result<MachSendRight> {
         let Some(child) = self.child else {
-            return Err(io::Error::other(
-                "the frame handle channel was never given its child",
-            ));
+            return Err(io::Error::other("the frame handle channel was never given its child"));
         };
         loop {
             if Instant::now() >= deadline {
@@ -239,11 +233,9 @@ impl Sender {
                 && hello.body.msgh_descriptor_count == 1
                 && hello.port.type_ == MACH_MSG_PORT_DESCRIPTOR as u8
                 && hello.port.disposition == PORT_SEND
-                && message.trailer.msgh_trailer_size as usize
-                    >= size_of::<mach_msg_audit_trailer_t>();
+                && message.trailer.msgh_trailer_size as usize >= size_of::<mach_msg_audit_trailer_t>();
             // SAFETY: a token the kernel wrote into the trailer.
-            let sender =
-                well_formed.then(|| unsafe { audit_token_to_pid(message.trailer.msgh_audit) });
+            let sender = well_formed.then(|| unsafe { audit_token_to_pid(message.trailer.msgh_audit) });
             if sender.is_some_and(|pid| u32::try_from(pid).ok() == Some(child)) {
                 // SAFETY: the kernel moved one reference to this send right
                 // into this task with the hello.
@@ -280,8 +272,7 @@ impl Receiver {
         let mut port = MACH_PORT_NULL;
         // SAFETY: allocates a receive right into `port`, which outlives the
         // call.
-        let status =
-            unsafe { mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &mut port) };
+        let status = unsafe { mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &mut port) };
         if status != KERN_SUCCESS {
             return Err(mach_error("mach_port_allocate", status));
         }
@@ -373,9 +364,7 @@ impl Receiver {
 
 /// The descriptor and memories of a slots message just received. The rights
 /// of a malformed message are released.
-fn take_slots(
-    message: &mut Slots,
-) -> io::Result<(crate::FrameDescriptor, Vec<SharedTextureMemory>)> {
+fn take_slots(message: &mut Slots) -> io::Result<(crate::FrameDescriptor, Vec<SharedTextureMemory>)> {
     let size = message.header.msgh_size as usize;
     let length = message.length as usize;
     let well_formed = message.header.msgh_id == SLOTS_ID
@@ -390,9 +379,7 @@ fn take_slots(
     if !well_formed {
         // SAFETY: a message just received, whose rights are released.
         unsafe { mach_msg_destroy(&mut message.header) };
-        return Err(invalid(
-            "a malformed frame slot message arrived".to_string(),
-        ));
+        return Err(invalid("a malformed frame slot message arrived".to_string()));
     }
     let rights = message
         .ports

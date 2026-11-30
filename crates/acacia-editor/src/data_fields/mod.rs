@@ -82,9 +82,7 @@ impl DataAssetManifest {
     /// Find the schema whose real authored header, short name, or qualified
     /// language name matches `type_header`.
     pub fn lookup(&self, type_header: &str) -> Option<&DataTypeSchema> {
-        self.types
-            .iter()
-            .find(|schema| schema.matches_header(type_header))
+        self.types.iter().find(|schema| schema.matches_header(type_header))
     }
 
     /// Whether neither source manifest contributed a data type.
@@ -95,10 +93,7 @@ impl DataAssetManifest {
     /// The headers written by the "New Data Asset" picker, each of which
     /// resolves through [`Self::lookup`].
     pub fn type_names(&self) -> Vec<String> {
-        self.types
-            .iter()
-            .map(|schema| schema.name.clone())
-            .collect()
+        self.types.iter().map(|schema| schema.name.clone()).collect()
     }
 
     /// Parse the managed C# `data_manifest.json` body.
@@ -123,10 +118,7 @@ pub enum DataManifestError {
     Io { path: String, message: String },
 
     #[error("data manifest `{manifest}` is invalid: {message}")]
-    Parse {
-        manifest: &'static str,
-        message: String,
-    },
+    Parse { manifest: &'static str, message: String },
 
     #[error("data manifest `{manifest}`: unsupported version {found}; expected {expected}")]
     UnsupportedVersion {

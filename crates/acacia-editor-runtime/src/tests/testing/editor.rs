@@ -44,12 +44,7 @@ fn authoring_routes_mutate_undo_and_save_only_the_copied_project() {
     let copied = PathBuf::from(host.session.borrow().project_path());
     assert_ne!(copied, root.path().join("fixture"));
     assert_eq!(
-        EditorSession::open_project(&copied)
-            .unwrap()
-            .0
-            .snapshot()
-            .nodes[0]
-            .name,
+        EditorSession::open_project(&copied).unwrap().0.snapshot().nodes[0].name,
         "Edited by test"
     );
     assert_eq!(
@@ -76,14 +71,7 @@ fn cached_managed_transport_response_does_not_repeat_the_mutation() {
     .unwrap();
     // SAFETY: request stays readable for its full length. The null output
     // has zero capacity and only queries the response length.
-    let required = unsafe {
-        dispatch_managed(
-            request.as_ptr(),
-            request.len() as i32,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
+    let required = unsafe { dispatch_managed(request.as_ptr(), request.len() as i32, std::ptr::null_mut(), 0) };
     assert!(required > 0);
     for _ in 0..2 {
         let mut bytes = vec![0; required as usize];
@@ -110,8 +98,7 @@ fn folder_validation_and_shell_capabilities_fail_explicitly() {
     let failure = host.native_callback()(api::BUILD_BUILD_SCRIPTS, json!({})).unwrap_err();
     assert_eq!(failure.kind, FailureKind::Capability);
     assert!(host.session.borrow().jobs().is_empty());
-    let failure =
-        host.native_callback()(api::EDITOR_APPLICATION_ENTER_PLAY_MODE, json!({})).unwrap_err();
+    let failure = host.native_callback()(api::EDITOR_APPLICATION_ENTER_PLAY_MODE, json!({})).unwrap_err();
     assert_eq!(failure.kind, FailureKind::Capability);
 }
 
@@ -127,11 +114,7 @@ fn authoring_host_installs_typed_component_metadata_for_real_inspector_mutations
         json!({"node":id, "componentType":"acacia.core.Disabled"}),
     )
     .unwrap();
-    let schemas = invoke(
-        api::INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS,
-        json!({"node":id}),
-    )
-    .unwrap();
+    let schemas = invoke(api::INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS, json!({"node":id})).unwrap();
     assert!(
         schemas
             .as_array()
@@ -140,11 +123,7 @@ fn authoring_host_installs_typed_component_metadata_for_real_inspector_mutations
             .any(|schema| schema["componentType"]["stableId"] == "acacia.core.Disabled")
     );
     invoke(api::UNDO_EDITOR_UNDO_UNDO, json!({})).unwrap();
-    let restored = invoke(
-        api::INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS,
-        json!({"node":id}),
-    )
-    .unwrap();
+    let restored = invoke(api::INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS, json!({"node":id})).unwrap();
     assert!(
         !restored
             .as_array()
@@ -161,10 +140,7 @@ fn missing_authoring_viewport_and_gameplay_capabilities_reject_before_start() {
     for (presentation, requires) in [
         (acacia_test::TestPresentation::Offscreen, Vec::new()),
         (acacia_test::TestPresentation::Windowed, Vec::new()),
-        (
-            acacia_test::TestPresentation::Headless,
-            vec!["input".into()],
-        ),
+        (acacia_test::TestPresentation::Headless, vec!["input".into()]),
         (acacia_test::TestPresentation::Headless, vec!["ui".into()]),
     ] {
         let mut backend = crate::RuntimePlayBackend::new(&[]);

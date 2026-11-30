@@ -30,12 +30,7 @@ pub struct FrameRenderViews(pub Vec<PlannedRenderView>);
 impl Resource for FrameRenderViews {}
 
 /// Unproject one clip-space box, shared by shadow fitting and frame receivers.
-pub fn frustum_corners_world(
-    inverse: Mat4,
-    near_ndc: f32,
-    far_ndc: f32,
-    margin: Vec2,
-) -> [Vec3; 8] {
+pub fn frustum_corners_world(inverse: Mat4, near_ndc: f32, far_ndc: f32, margin: Vec2) -> [Vec3; 8] {
     let extent = Vec2::ONE + margin;
     [
         Vec3::new(-extent.x, -extent.y, near_ndc),

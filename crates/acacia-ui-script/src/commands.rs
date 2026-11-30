@@ -4,14 +4,13 @@ use core::time::Duration;
 
 use acacia_ecs::Resource;
 use acacia_ui_api::{
-    UiBindingId, UiBindingUpdate, UiBool, UiCollectionChange, UiCollectionFieldValue,
-    UiCollectionId, UiCollectionKey, UiCollectionRecord, UiCommandBinding, UiCommandBindingUpdates,
-    UiCommandBindingValue, UiCommandCollectionChanges, UiCommandCollectionRecords,
-    UiCommandHitTest, UiCommandId, UiCommandPopupAnchor, UiCommandTarget, UiCommandTargetClass,
-    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandWindow,
-    UiCommandWindowDirection, UiDocumentInstanceId, UiElementId, UiFocusDirection,
-    UiOptionCollectionKey, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData as Data, UiScrollAlignment, UiStateId, UiValue,
+    UiBindingId, UiBindingUpdate, UiBool, UiCollectionChange, UiCollectionFieldValue, UiCollectionId, UiCollectionKey,
+    UiCollectionRecord, UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
+    UiCommandCollectionRecords, UiCommandHitTest, UiCommandId, UiCommandPopupAnchor, UiCommandTarget,
+    UiCommandTargetClass, UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandWindow,
+    UiCommandWindowDirection, UiDocumentInstanceId, UiElementId, UiFocusDirection, UiOptionCollectionKey,
+    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiPropertyValue, UiPropertyValueData as Data,
+    UiScrollAlignment, UiStateId, UiValue,
 };
 
 use super::arena::UiMessageArena;
@@ -146,10 +145,7 @@ impl UiPresentationCommands {
     /// unique for the life of the queue, so a result can never be matched to
     /// the wrong request.
     pub fn take(&mut self) -> (Vec<UiPresentationCommand>, UiMessageArena) {
-        (
-            core::mem::take(&mut self.commands),
-            core::mem::take(&mut self.arena),
-        )
+        (core::mem::take(&mut self.commands), core::mem::take(&mut self.arena))
     }
 
     /// Ask for a frame once `delay` has passed, for presentation that changes
@@ -172,21 +168,13 @@ impl UiPresentationCommands {
     }
 
     /// Queue `data` and answer the identity its result will carry.
-    pub(super) fn push(
-        &mut self,
-        command: UiCommandId,
-        data: UiPresentationCommandData,
-    ) -> UiCommandId {
+    pub(super) fn push(&mut self, command: UiCommandId, data: UiPresentationCommandData) -> UiCommandId {
         self.commands.push(UiPresentationCommand::new(data));
         command
     }
 
     /// Queue a command that names only its target.
-    fn target(
-        &mut self,
-        element: UiElementId,
-        wrap: fn(UiCommandTarget) -> UiPresentationCommandData,
-    ) -> UiCommandId {
+    fn target(&mut self, element: UiElementId, wrap: fn(UiCommandTarget) -> UiPresentationCommandData) -> UiCommandId {
         let command = self.claim();
         self.push(command, wrap(UiCommandTarget { command, element }))
     }
@@ -209,11 +197,7 @@ impl UiPresentationCommands {
 
     /// Write an element's number.
     pub fn set_number(&mut self, element: UiElementId, number: f64) -> UiCommandId {
-        self.set(
-            element,
-            UiPropertyId::VALUE,
-            UiPropertyValue::new(Data::Number(number)),
-        )
+        self.set(element, UiPropertyId::VALUE, UiPropertyValue::new(Data::Number(number)))
     }
 
     /// Read whether an element is checked.
@@ -274,11 +258,7 @@ impl UiPresentationCommands {
     }
 
     /// Write an element's selected key, or clear it with `None`.
-    pub fn set_selected_key(
-        &mut self,
-        element: UiElementId,
-        key: Option<UiCollectionKey>,
-    ) -> UiCommandId {
+    pub fn set_selected_key(&mut self, element: UiElementId, key: Option<UiCollectionKey>) -> UiCommandId {
         match key {
             Some(key) => self.set(
                 element,
@@ -295,11 +275,7 @@ impl UiPresentationCommands {
     }
 
     /// Write an element's selected keys.
-    pub fn set_selected_keys(
-        &mut self,
-        element: UiElementId,
-        keys: &[UiCollectionKey],
-    ) -> UiCommandId {
+    pub fn set_selected_keys(&mut self, element: UiElementId, keys: &[UiCollectionKey]) -> UiCommandId {
         let keys = self.arena.push_slice(keys);
         self.set(
             element,
@@ -322,12 +298,7 @@ impl UiPresentationCommands {
     }
 
     /// Set or clear a custom presentation state on an element.
-    pub fn set_state(
-        &mut self,
-        element: UiElementId,
-        state: UiStateId,
-        enabled: bool,
-    ) -> UiCommandId {
+    pub fn set_state(&mut self, element: UiElementId, state: UiStateId, enabled: bool) -> UiCommandId {
         let command = self.claim();
         self.push(
             command,
@@ -426,11 +397,7 @@ impl UiPresentationCommands {
     }
 
     /// Read one binding slot.
-    pub fn get_binding(
-        &mut self,
-        document_instance: UiDocumentInstanceId,
-        binding: UiBindingId,
-    ) -> UiCommandId {
+    pub fn get_binding(&mut self, document_instance: UiDocumentInstanceId, binding: UiBindingId) -> UiCommandId {
         let command = self.claim();
         self.push(
             command,
@@ -466,11 +433,7 @@ impl UiPresentationCommands {
     /// A record names its field values rather than carrying them, so it is
     /// built here for the same reason a text key is: the reference it holds
     /// names this queue's own arena.
-    pub fn record(
-        &mut self,
-        key: UiCollectionKey,
-        fields: &[UiCollectionFieldValue],
-    ) -> UiCollectionRecord {
+    pub fn record(&mut self, key: UiCollectionKey, fields: &[UiCollectionFieldValue]) -> UiCollectionRecord {
         UiCollectionRecord {
             key,
             parent: UiOptionCollectionKey::none(),

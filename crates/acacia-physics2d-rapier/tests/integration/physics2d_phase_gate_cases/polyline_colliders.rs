@@ -36,11 +36,7 @@ fn drop_ball_onto(shape: Collider2D, start: Vec2, ticks: u32) -> (Vec2, bool) {
 fn edge_polyline_stops_a_ball_on_its_second_segment() {
     // The first segment slopes down from (-4, 3) to the origin and covers
     // only x <= 0; the second runs flat along y = 0 out to x = 4.
-    let edge = Collider2D::edge(vec![
-        Vec2::new(-4.0, 3.0),
-        Vec2::new(0.0, 0.0),
-        Vec2::new(4.0, 0.0),
-    ]);
+    let edge = Collider2D::edge(vec![Vec2::new(-4.0, 3.0), Vec2::new(0.0, 0.0), Vec2::new(4.0, 0.0)]);
     let (rest, touched) = drop_ball_onto(edge, Vec2::new(2.0, 5.0), 240);
 
     assert!(touched, "the ball should Enter contact with the polyline");
@@ -78,13 +74,9 @@ fn ball_falls_into_the_notch_of_a_concave_polygon() {
     let cw: Vec<Vec2> = ccw.iter().rev().copied().collect();
 
     for (winding, vertices) in [("counter-clockwise", ccw), ("clockwise", cw)] {
-        let (rest, touched) =
-            drop_ball_onto(Collider2D::polygon(vertices), Vec2::new(0.0, 5.0), 240);
+        let (rest, touched) = drop_ball_onto(Collider2D::polygon(vertices), Vec2::new(0.0, 5.0), 240);
 
-        assert!(
-            touched,
-            "{winding}: the ball should Enter contact with the polygon"
-        );
+        assert!(touched, "{winding}: the ball should Enter contact with the polygon");
         assert!(
             rest.y > 1.1 && rest.y < 1.6,
             "{winding}: the ball should rest on the notch floor at y ~ 1.3, got {rest:?}"

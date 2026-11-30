@@ -90,11 +90,7 @@ impl CaptureShared {
             dropped_frames: self.dropped_frames.load(Ordering::Relaxed),
             paused: self.paused.load(Ordering::Acquire) && !finished,
             finished,
-            error: self
-                .error
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone(),
+            error: self.error.lock().unwrap_or_else(PoisonError::into_inner).clone(),
         }
     }
 }
@@ -143,9 +139,7 @@ impl AudioAnalyzer for CaptureTap {
                 write.stopped |= self.shared.stop.load(Ordering::Acquire);
                 write.finished |= self.shared.finished.load(Ordering::Acquire);
                 self.shared.stop.store(write.stopped, Ordering::Release);
-                self.shared
-                    .finished
-                    .store(write.finished, Ordering::Release);
+                self.shared.finished.store(write.finished, Ordering::Release);
                 self.shared.paused.store(write.paused, Ordering::Release);
             }
             if write.stopped || write.finished || write.paused {
@@ -154,17 +148,14 @@ impl AudioAnalyzer for CaptureTap {
             if channels == self.channels && sample_rate == self.sample_rate {
                 let target = expected.map_or(frames, |expected| expected.accepted.min(frames));
                 let samples = &samples[..target * channels];
-                write.accepted =
-                    if let Some(wait) = self.manual.as_ref().filter(|wait| wait.active()) {
-                        wait.push(&mut self.producer, &self.shared, samples, channels)
-                    } else {
-                        let room = target.min(self.producer.slots() / channels);
-                        let (_, remainder) = self
-                            .producer
-                            .push_partial_slice(&samples[..room * channels]);
-                        debug_assert!(remainder.is_empty());
-                        room
-                    };
+                write.accepted = if let Some(wait) = self.manual.as_ref().filter(|wait| wait.active()) {
+                    wait.push(&mut self.producer, &self.shared, samples, channels)
+                } else {
+                    let room = target.min(self.producer.slots() / channels);
+                    let (_, remainder) = self.producer.push_partial_slice(&samples[..room * channels]);
+                    debug_assert!(remainder.is_empty());
+                    room
+                };
             }
             if write.accepted < frames {
                 self.shared
@@ -188,24 +179,16 @@ impl AudioAnalyzer for CaptureTap {
     fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(
-        &mut self,
-    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
+    fn recording_mut(&mut self) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(
-        &mut self,
-        input: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
 }
@@ -219,8 +202,7 @@ pub struct CaptureHandle {
 
 impl CaptureHandle {
     pub fn set_paused(&self, paused: bool) -> Result<(), AudioError> {
-        if self.shared.stop.load(Ordering::Acquire) || self.shared.finished.load(Ordering::Acquire)
-        {
+        if self.shared.stop.load(Ordering::Acquire) || self.shared.finished.load(Ordering::Acquire) {
             return Err(AudioError::InvalidParameter {
                 name: "capture",
                 reason: "capture has ended",
@@ -266,8 +248,8 @@ pub fn start(
     let sample_rate = clock.sample_rate();
     validate(options, sample_rate)?;
     wave::byte_rate(layout, sample_rate, options.format)?;
-    let capacity = usize::try_from(u64::from(options.buffer_ms) * u64::from(sample_rate) / 1000)
-        .map_err(|_| storage_error())?;
+    let capacity =
+        usize::try_from(u64::from(options.buffer_ms) * u64::from(sample_rate) / 1000).map_err(|_| storage_error())?;
     let samples = capacity
         .max(1)
         .checked_mul(layout.channels())
@@ -295,11 +277,7 @@ pub fn start(
     let writer = std::thread::Builder::new()
         .name("acacia-audio-capture".into())
         .spawn(move || write_all(writer, consumer, &thread_shared, format, buffers, progress))?;
-    tap.manual = Some(manual::WriterWait::new(
-        clock,
-        writer.thread().clone(),
-        ready,
-    ));
+    tap.manual = Some(manual::WriterWait::new(clock, writer.thread().clone(), ready));
     Ok((
         tap,
         CaptureHandle {

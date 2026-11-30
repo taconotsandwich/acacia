@@ -13,15 +13,13 @@ use acacia_core::{Asset, AssetId};
 use acacia_import::ProjectImportService;
 use acacia_loader::AssetServer;
 
-use crate::montage_authoring::{
-    MontageAuthoringError, MontageDocument, MontagePlayer, preview_server,
-};
+use crate::montage_authoring::{MontageAuthoringError, MontageDocument, MontagePlayer, preview_server};
 use acacia_editor::state::EditorState;
 
 use super::retarget::{load_imported, read_imported_bytes};
 use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset,
-    normalize_asset_stem, open_project_dir_from_state, resolve_asset_source_file,
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
+    open_project_dir_from_state, resolve_asset_source_file,
 };
 
 const DEFAULT_SLOT: &str = "default";
@@ -47,9 +45,7 @@ pub(crate) fn open_montage_source(
 }
 
 fn editable_source_path(project: &Path, source: &str) -> Result<PathBuf, MontageAuthoringError> {
-    if source.contains('#')
-        || Path::new(source).extension().and_then(|ext| ext.to_str()) != Some("acaciadata")
-    {
+    if source.contains('#') || Path::new(source).extension().and_then(|ext| ext.to_str()) != Some("acaciadata") {
         return Err(MontageAuthoringError::Source(
             "only authored .acaciadata montages are editable".into(),
         ));
@@ -122,8 +118,7 @@ pub(crate) fn read_montage_player(
         let bound_to = |error: MontageAuthoringError| {
             MontageAuthoringError::Source(format!("section {:?}: {error}", section.name))
         };
-        let clip: AnimationClip3D =
-            read_imported(&store, target, source.clip_id).map_err(bound_to)?;
+        let clip: AnimationClip3D = read_imported(&store, target, source.clip_id).map_err(bound_to)?;
         if let ClipTrackStorage::Segmented(index) = &clip.tracks {
             for segment in index.segments() {
                 load::<ClipSegment>(&mut server, &store, target, segment.id).map_err(bound_to)?;
@@ -161,9 +156,8 @@ fn read_imported<T: Asset + serde::de::DeserializeOwned>(
     id: AssetId,
 ) -> Result<T, MontageAuthoringError> {
     let bytes = read_imported_bytes::<T, _>(store, target, id, MontageAuthoringError::Source)?;
-    acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
-        MontageAuthoringError::Source(format!("cannot decode asset {id}: {error}"))
-    })
+    acacia_animation3d::asset_codec::decode(&bytes)
+        .map_err(|error| MontageAuthoringError::Source(format!("cannot decode asset {id}: {error}")))
 }
 
 fn load<T: Asset>(
@@ -200,15 +194,9 @@ pub(crate) fn commit_montage_edit(
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_else(|| asset_id.to_string());
     let saved = acacia_asset::hash_bytes(saved_bytes);
-    let operation = document.edit(
-        service,
-        state,
-        format!("Edit montage {stem}"),
-        Some(&saved),
-        |source| {
-            *source = text;
-            Ok(())
-        },
-    )?;
+    let operation = document.edit(service, state, format!("Edit montage {stem}"), Some(&saved), |source| {
+        *source = text;
+        Ok(())
+    })?;
     Ok(operation)
 }

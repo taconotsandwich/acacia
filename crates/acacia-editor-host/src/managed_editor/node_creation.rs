@@ -1,7 +1,5 @@
 use super::ManagedEditorDeclarations;
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::{ConsoleEntry, NodeDimension};
 
 pub fn create_node_from_declaration(

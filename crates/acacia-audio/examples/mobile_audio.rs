@@ -10,8 +10,7 @@ fn device_lock(destination: &Path, preparing: bool, ios: bool) -> acacia_file_lo
         .expect("select an explicitly owned simulator or emulator")
     } else {
         let metadata: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(destination.join("device.json")).unwrap())
-                .unwrap();
+            serde_json::from_slice(&std::fs::read(destination.join("device.json")).unwrap()).unwrap();
         metadata["device"]
             .as_str()
             .expect("prepared device identity")

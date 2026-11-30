@@ -4,12 +4,7 @@ use acacia_core::{Asset, Resource};
 /// Construction-time node configuration. Pin names and types are available
 /// through `input_pins` and `output_pins`; DSP parameter pins are `param_N`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(
-    tag = "type",
-    rename_all = "snake_case",
-    deny_unknown_fields,
-    bound = ""
-)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields, bound = "")]
 pub enum SourceGraphNodeKind<H: ControlHost> {
     Input {
         name: String,
@@ -105,9 +100,8 @@ impl<'de, H: ControlHost> Deserialize<'de> for SourceGraphNode<H> {
             kind: acacia_binary::Value,
         }
         let node = Node::deserialize(deserializer)?;
-        let kind = acacia_binary::from_value(node.kind).map_err(|error| {
-            serde::de::Error::custom(format!("source graph node {}: {error}", node.id))
-        })?;
+        let kind = acacia_binary::from_value(node.kind)
+            .map_err(|error| serde::de::Error::custom(format!("source graph node {}: {error}", node.id)))?;
         Ok(Self { id: node.id, kind })
     }
 }
@@ -157,15 +151,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
 impl<H: ControlHost> SourceGraphNodeKind<H> {
     pub fn rehost<T: ControlHost>(self) -> SourceGraphNodeKind<T> {
         match self {
-            Self::Input {
-                name,
-                signal,
-                default,
-            } => SourceGraphNodeKind::<T>::Input {
-                name,
-                signal,
-                default,
-            },
+            Self::Input { name, signal, default } => SourceGraphNodeKind::<T>::Input { name, signal, default },
             Self::Constant { value } => SourceGraphNodeKind::<T>::Constant { value },
             Self::Oscillator { options } => SourceGraphNodeKind::<T>::Oscillator { options },
             Self::Clip {
@@ -188,9 +174,7 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
                 options,
                 autoplay,
             },
-            Self::Effect { effect, channels } => {
-                SourceGraphNodeKind::<T>::Effect { effect, channels }
-            }
+            Self::Effect { effect, channels } => SourceGraphNodeKind::<T>::Effect { effect, channels },
             Self::Gain { channels, gain } => SourceGraphNodeKind::<T>::Gain { channels, gain },
             Self::Mix { channels, inputs } => SourceGraphNodeKind::<T>::Mix { channels, inputs },
             Self::Math { operation } => SourceGraphNodeKind::<T>::Math { operation },
@@ -220,11 +204,7 @@ impl<H: ControlHost> SourceGraphNode<H> {
 impl<H: ControlHost> SourceGraphDefinition<H> {
     pub fn rehost<T: ControlHost>(self) -> SourceGraphDefinition<T> {
         SourceGraphDefinition {
-            nodes: self
-                .nodes
-                .into_iter()
-                .map(SourceGraphNode::rehost)
-                .collect(),
+            nodes: self.nodes.into_iter().map(SourceGraphNode::rehost).collect(),
             connections: self.connections,
             outputs: self.outputs,
         }

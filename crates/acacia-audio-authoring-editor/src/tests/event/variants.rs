@@ -7,13 +7,11 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use acacia_audio::{
-    AudioConfig, AudioEventDefinition, EventCommand, Fade, FadeShape, Instrument, TimelineAction,
-};
+use acacia_audio::{AudioConfig, AudioEventDefinition, EventCommand, Fade, FadeShape, Instrument, TimelineAction};
 
 use super::super::instrument_edit::{
-    KIND_COMMAND, KIND_MULTI, KIND_NESTED, KIND_PROGRAMMER, KIND_SINGLE, KIND_SNAPSHOT, SENDS,
-    apply_click, apply_text, dependency_rows, instrument_kind,
+    KIND_COMMAND, KIND_MULTI, KIND_NESTED, KIND_PROGRAMMER, KIND_SINGLE, KIND_SNAPSHOT, SENDS, apply_click, apply_text,
+    dependency_rows, instrument_kind,
 };
 use super::super::programmer::{Audition, AuditionPlan, AuditionState, AuditionWorker};
 use super::super::variants::*;
@@ -56,10 +54,7 @@ fn a_nested_instrument_persists_through_the_document_and_validates() {
             inherit_bus: true,
         }
     );
-    assert_eq!(
-        overrides_text(&parse_overrides("f", "b=2\na=1").unwrap()),
-        "a=1, b=2"
-    );
+    assert_eq!(overrides_text(&parse_overrides("f", "b=2\na=1").unwrap()), "a=1, b=2");
     assert!(parse_overrides("f", "pitch").is_err());
 }
 
@@ -201,10 +196,7 @@ fn what_the_runtime_refuses_of_these_instruments_stays_refused() {
         snapshot: "muffled".to_owned(),
         duration_seconds: Some(0.0),
     });
-    assert!(
-        held_for_nothing.validate().is_err(),
-        "a duration above zero"
-    );
+    assert!(held_for_nothing.validate().is_err(), "a duration above zero");
 }
 
 #[test]
@@ -263,13 +255,7 @@ fn pump_until(audition: &mut Audition, done: impl Fn(&AuditionState) -> bool) ->
 }
 
 fn audition(clip: Option<&Path>) -> Audition {
-    Audition::start(
-        programmer(),
-        AudioConfig::default(),
-        clip,
-        PreviewOutput::Manual,
-    )
-    .unwrap()
+    Audition::start(programmer(), AudioConfig::default(), clip, PreviewOutput::Manual).unwrap()
 }
 
 fn sound_file(folder: &tempfile::TempDir, frames: u32) -> std::path::PathBuf {
@@ -287,11 +273,7 @@ fn a_request_nothing_answers_stays_silent_until_stopped_and_leaves_nothing() {
     for _ in 0..16 {
         assert_eq!(unanswered.pump(), AuditionState::Unanswered);
     }
-    assert_eq!(
-        unanswered.holds(),
-        (0, true),
-        "no voice, and the event waits"
-    );
+    assert_eq!(unanswered.holds(), (0, true), "no voice, and the event waits");
 
     unanswered.stop().unwrap();
     pump_until(&mut unanswered, |state| *state == AuditionState::Ended);
@@ -362,11 +344,9 @@ fn plan(clip: Option<std::path::PathBuf>) -> AuditionPlan {
 }
 
 fn hear(worker: &AuditionWorker, wanted: &AuditionState) {
-    acacia_benchmark_support::wait_until(
-        &format!("audition worker did not report {wanted:?}"),
-        None,
-        || (worker.report().as_ref() == Some(wanted)).then_some(()),
-    );
+    acacia_benchmark_support::wait_until(&format!("audition worker did not report {wanted:?}"), None, || {
+        (worker.report().as_ref() == Some(wanted)).then_some(())
+    });
 }
 
 #[test]

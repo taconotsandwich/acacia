@@ -11,9 +11,9 @@ use std::path::Path;
 
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
-    PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog, PlayModeBackend,
+    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
+    ScriptReloadMode, ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
 
@@ -48,11 +48,7 @@ impl PlayModeBackend for RecordingBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.record(format!(
             "enter({}, {} node(s), {})",
             world.header.name,
@@ -126,11 +122,7 @@ impl PlayModeBackend for RecordingBackend {
             PlayInput::Scroll { x, y } => format!("send_scroll({x}, {y})"),
             PlayInput::MouseMotion { x, y } => format!("send_mouse_motion({x}, {y})"),
             PlayInput::Composition(step) => format!("send_composition({step:?})"),
-            PlayInput::Gamepad {
-                pad,
-                control,
-                value,
-            } => format!("send_gamepad({pad}, {control}, {value:?})"),
+            PlayInput::Gamepad { pad, control, value } => format!("send_gamepad({pad}, {control}, {value:?})"),
             PlayInput::FreeCursor => "free_cursor()".to_owned(),
         });
         if self.refuse_input {
@@ -249,11 +241,7 @@ impl PlayModeBackend for DefaultOnlyBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        _world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         Err(PlayError::NotActive)
     }
 

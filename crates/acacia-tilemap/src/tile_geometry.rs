@@ -3,12 +3,7 @@ use glam::Vec2;
 use crate::TileCell;
 use crate::tilemap::{Projection, iso_grid_to_local};
 
-pub(crate) fn rectangle_points(
-    projection: Projection,
-    min: Vec2,
-    size: Vec2,
-    tile_world_size: Vec2,
-) -> Vec<Vec2> {
+pub(crate) fn rectangle_points(projection: Projection, min: Vec2, size: Vec2, tile_world_size: Vec2) -> Vec<Vec2> {
     match projection {
         Projection::Orthogonal => {
             let min = min * tile_world_size;
@@ -33,19 +28,11 @@ pub(crate) fn shape_origin(projection: Projection, cell: Vec2, tile_world_size: 
     }
 }
 
-pub(crate) fn shape_points(
-    cell: TileCell,
-    points: &[Vec2],
-    tile_size: Vec2,
-    ppu: f32,
-) -> Vec<Vec2> {
+pub(crate) fn shape_points(cell: TileCell, points: &[Vec2], tile_size: Vec2, ppu: f32) -> Vec<Vec2> {
     points
         .iter()
         .map(|point| {
-            let normalized = [
-                point.x / tile_size.x.max(1.0),
-                point.y / tile_size.y.max(1.0),
-            ];
+            let normalized = [point.x / tile_size.x.max(1.0), point.y / tile_size.y.max(1.0)];
             let [x, y] = cell.transform_point(normalized);
             Vec2::new(x * tile_size.x / ppu, y * tile_size.y / ppu)
         })

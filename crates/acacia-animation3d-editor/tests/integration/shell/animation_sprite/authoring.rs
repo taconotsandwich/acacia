@@ -6,9 +6,8 @@ use super::*;
 fn frames_reorder_and_are_added_and_removed_with_undo_and_redo() {
     let mut project = fixture();
     let frames = project.frames();
-    let order = |indices: &[usize]| -> Vec<(String, f64)> {
-        indices.iter().map(|index| frames[*index].clone()).collect()
-    };
+    let order =
+        |indices: &[usize]| -> Vec<(String, f64)> { indices.iter().map(|index| frames[*index].clone()).collect() };
     let original = project.source();
 
     project.select_frame(1);
@@ -94,12 +93,8 @@ fn durations_repeat_and_direction_feed_the_total_and_the_preview() {
         let store = project.app.world.resource::<UiDocumentStore>();
         let document = store.get(project.entity).unwrap();
         (
-            document
-                .element_handle("animation-direction-forward")
-                .unwrap(),
-            document
-                .element_handle("animation-direction-reverse")
-                .unwrap(),
+            document.element_handle("animation-direction-forward").unwrap(),
+            document.element_handle("animation-direction-reverse").unwrap(),
         )
     };
     assert!(project.has_class(forward, "active"));
@@ -160,11 +155,7 @@ fn edits_survive_saving_and_reopening_the_project() {
     assert_eq!(panel.problems, Vec::<String>::new());
     assert_eq!(
         project.frames(),
-        vec![
-            authored[0].clone(),
-            authored[2].clone(),
-            (authored[1].0.clone(), 0.5),
-        ]
+        vec![authored[0].clone(), authored[2].clone(), (authored[1].0.clone(), 0.5),]
     );
     assert_eq!(project.text("animation-repeat-count"), "3");
     assert_eq!(project.text("animation-preview-total"), "Total 2.7s");
@@ -223,11 +214,7 @@ fn a_new_sprite_clip_comes_from_the_assets_menu_and_is_built_up_in_the_panel() {
     project.click("animation-frame-sprite");
     assert!(pickers::is_open(&project.app, project.entity));
     pickers::filter(&mut project.app, project.entity, "hero1");
-    pickers::choose(
-        &mut project.app,
-        project.entity,
-        &format!("value\n{}", sprites[1].0),
-    );
+    pickers::choose(&mut project.app, project.entity, &format!("value\n{}", sprites[1].0));
     assert_eq!(project.panel().problems, Vec::<String>::new());
     assert_eq!(project.preview().frame_asset, sprites[1].0);
 
@@ -259,17 +246,10 @@ fn an_edit_can_be_undone_after_the_watcher_reimports_it_but_not_after_a_manual_r
 
     // A manual reimport clears the history, so undo has nothing to replay.
     assert!(project.reimport_clip());
-    let undone = project
-        .thread
-        .handle()
-        .command(|session| session.undo())
-        .unwrap();
+    let undone = project.thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(
         (undone.status, undone.message.as_str()),
-        (
-            acacia_editor::session::EditorCommandStatus::NoOp,
-            "Nothing to undo."
-        )
+        (acacia_editor::session::EditorCommandStatus::NoOp, "Nothing to undo.")
     );
     run_until_idle(&mut project.app);
     assert_eq!(project.source(), edited);
@@ -299,11 +279,7 @@ fn the_sprite_picker_assigns_a_frame_a_sprite_the_importer_accepts() {
     project.click("animation-frame-sprite");
     assert!(pickers::is_open(&project.app, project.entity));
     pickers::filter(&mut project.app, project.entity, "hero2");
-    pickers::choose(
-        &mut project.app,
-        project.entity,
-        &format!("value\n{}", sprites[2].0),
-    );
+    pickers::choose(&mut project.app, project.entity, &format!("value\n{}", sprites[2].0));
     assert!(!pickers::is_open(&project.app, project.entity));
     assert_eq!(project.frames()[0].0, sprites[2].0);
     assert_eq!(project.panel().problems, Vec::<String>::new());
@@ -313,10 +289,7 @@ fn the_sprite_picker_assigns_a_frame_a_sprite_the_importer_accepts() {
     assert_eq!(project.frames()[0], authored[0]);
     project.redo();
     assert_eq!(project.frames()[0].0, sprites[2].0);
-    assert!(
-        project.reimport_clip(),
-        "the importer resolves what was picked"
-    );
+    assert!(project.reimport_clip(), "the importer resolves what was picked");
 
     // None is no sprite, which a frame cannot have.
     let saved = project.source();

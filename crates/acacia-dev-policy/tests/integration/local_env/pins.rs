@@ -33,10 +33,7 @@ fn bootstrap_cmake() -> Tool {
         .find_map(|line| line.strip_prefix("executable="))
         .expect("bootstrap's executable layout")
         .to_owned();
-    Tool {
-        version,
-        executable,
-    }
+    Tool { version, executable }
 }
 
 /// Expand the real receipt check without downloading or installing anything.
@@ -61,10 +58,7 @@ fn install_call(host: &str, tool: &str) -> Option<Tool> {
         .filter(|row| row["cmd"] == "acacia_local_ready")
         .collect::<Vec<_>>();
     if calls.is_empty() {
-        assert!(
-            output.status.success(),
-            "{host}: {tool} failed before installation"
-        );
+        assert!(output.status.success(), "{host}: {tool} failed before installation");
         return None;
     }
     assert_eq!(calls.len(), 1, "{host}: {tool}");
@@ -170,10 +164,7 @@ fn local_paths_match_every_installed_tools_pin_and_executable_folder() {
             .copied()
             .filter(|tool| !matches!(*tool, "chrome-for-testing" | "valgrind"))
         {
-            assert!(
-                on_path.contains(tool),
-                ".env PATH must expose {tool} on {host}"
-            );
+            assert!(on_path.contains(tool), ".env PATH must expose {tool} on {host}");
         }
     }
 }

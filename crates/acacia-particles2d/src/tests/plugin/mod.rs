@@ -39,14 +39,8 @@ fn plugin_registers_emitter_node_descriptors() {
         assert_eq!(descriptor.name, name);
     };
     {
-        resolves(
-            "acacia.particles2d.CpuParticleSystem2D",
-            "CpuParticleSystem2D",
-        );
-        resolves(
-            "acacia.particles2d.GpuParticleSystem2D",
-            "GpuParticleSystem2D",
-        );
+        resolves("acacia.particles2d.CpuParticleSystem2D", "CpuParticleSystem2D");
+        resolves("acacia.particles2d.GpuParticleSystem2D", "GpuParticleSystem2D");
     }
 }
 
@@ -58,9 +52,7 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     // shadow (mirrors acacia-render's node round-trip test).
     use acacia_core::{AssetId, AssetRef};
     use acacia_ecs::transform2d::LocalTransform2D;
-    use acacia_node::{
-        NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,
-    };
+    use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
     use uuid::Uuid;
 
     use acacia_vfx::EmitterState;
@@ -73,37 +65,23 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D2);
-    app.world
-        .add_component(entity, LocalTransform2D::identity());
+    app.world.add_component(entity, LocalTransform2D::identity());
     let mut emitter = GpuParticleSystem2D::from_ref(AssetRef::new(effect));
     emitter.seed = 1234;
     emitter.max_particles = 777;
     emitter.auto_play = false;
     app.world.add_component(entity, emitter);
 
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let node_file = save_node(
-        &app.world,
-        &registry,
-        Uuid::new_v4(),
-        "EmitterNode",
-        &[entity],
-    )
-    .expect("emitter component should save");
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "EmitterNode", &[entity])
+        .expect("emitter component should save");
     let toml = to_toml_string(&node_file).expect("node file should serialize");
 
     let mut loaded_app = App::new();
     loaded_app.add_plugin(NodePlugin);
     loaded_app.add_plugin(ParticlePlugin2D);
-    let loaded_registry = loaded_app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let load = load_node(&mut loaded_app.world, &loaded_registry, &toml)
-        .expect("emitter component should load");
+    let loaded_registry = loaded_app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let load = load_node(&mut loaded_app.world, &loaded_registry, &toml).expect("emitter component should load");
     let loaded = load.root_entities[0];
 
     let parsed = loaded_app

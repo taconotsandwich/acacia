@@ -19,23 +19,12 @@ fn a_new_bake_profile_starts_at_the_runtime_defaults() {
     assert_eq!(
         defaults,
         [
-            (
-                "samples",
-                Some(&toml::Value::Integer(i64::from(profile.samples)))
-            ),
-            (
-                "bounces",
-                Some(&toml::Value::Integer(i64::from(profile.bounces)))
-            ),
-            (
-                "seed",
-                Some(&toml::Value::Integer(profile.seed.try_into().unwrap()))
-            ),
+            ("samples", Some(&toml::Value::Integer(i64::from(profile.samples)))),
+            ("bounces", Some(&toml::Value::Integer(i64::from(profile.bounces)))),
+            ("seed", Some(&toml::Value::Integer(profile.seed.try_into().unwrap()))),
             (
                 "lightmap_texels_per_unit",
-                Some(&toml::Value::Integer(i64::from(
-                    profile.lightmap_texels_per_unit
-                )))
+                Some(&toml::Value::Integer(i64::from(profile.lightmap_texels_per_unit)))
             ),
             (
                 "lightmap_max_size",

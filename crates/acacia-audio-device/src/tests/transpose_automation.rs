@@ -7,9 +7,8 @@ use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions,
-    voice::preset::AudioPreset, voice::time_stretch::TimeStretchOptions,
-    voice::time_stretch::TimeStretchQuality,
+    voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions, voice::preset::AudioPreset,
+    voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
 };
 use std::sync::Arc;
 
@@ -36,12 +35,7 @@ impl Fixture {
         Self::with_preset(capacity, start, length, None)
     }
 
-    fn with_preset(
-        capacity: usize,
-        start: u64,
-        length: usize,
-        preset: Option<AudioPreset>,
-    ) -> Self {
+    fn with_preset(capacity: usize, start: u64, length: usize, preset: Option<AudioPreset>) -> Self {
         let config = AudioConfig {
             sample_rate: RATE,
             buffer_size: 64,
@@ -53,8 +47,7 @@ impl Fixture {
         engine
             .prepare_render(acacia_audio_core::RenderLimits::new(64, 1), RATE)
             .unwrap();
-        let runtime =
-            acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
+        let runtime = acacia_audio_io::runtime_control::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(engine.render_resources().unwrap());
         audio.runtime_control = Some(runtime);
         engine.clock = audio.clock_handle();
@@ -65,13 +58,7 @@ impl Fixture {
             .into();
         let voice = audio
             .play(
-                &AudioClip::buffered(
-                    samples,
-                    RATE,
-                    1,
-                    length as u64,
-                    length as f64 / f64::from(RATE),
-                ),
+                &AudioClip::buffered(samples, RATE, 1, length as u64, length as f64 / f64::from(RATE)),
                 &PlayOptions {
                     preset,
                     start_at: Some((ORIGIN + start).into()),
@@ -92,10 +79,8 @@ impl Fixture {
     }
 
     fn schedule(&mut self, points: &[AutomationPoint]) -> Result<AutomationHandle, AudioError> {
-        self.audio.schedule_automation(
-            ClockAutomationTarget::VoiceTransposition(self.voice),
-            points,
-        )
+        self.audio
+            .schedule_automation(ClockAutomationTarget::VoiceTransposition(self.voice), points)
     }
 
     fn drain(&mut self) {
@@ -147,10 +132,7 @@ fn transpose_curves_are_callback_independent_and_preserve_source_duration() {
         let mut f = Fixture::new(4, 31, 24_000);
         let handle = f.schedule(&points).unwrap();
         assert_eq!(f.audio.automation_points(handle).unwrap(), points);
-        assert_eq!(
-            f.audio.time_stretch(f.voice).unwrap().transpose_semitones,
-            0.0
-        );
+        assert_eq!(f.audio.time_stretch(f.voice).unwrap().transpose_semitones, 0.0);
         assert!(f.audio.time_stretch_lookahead_frames(f.voice).unwrap() > 0);
         let monitor = f.audio.voice_monitor(f.voice).unwrap();
         let mut output = vec![0.0; 25_000];
@@ -159,16 +141,9 @@ fn transpose_curves_are_callback_independent_and_preserve_source_duration() {
         assert!(output[24_032..].iter().all(|sample| *sample == 0.0));
         assert_eq!(monitor.read().state, PlaybackState::Finished);
         assert!((monitor.position_seconds() - 0.5).abs() < 1e-8);
-        for (range, expected) in [
-            (2_000..6_000, 375.0),
-            (11_000..14_000, 750.0),
-            (20_000..23_500, 187.5),
-        ] {
+        for (range, expected) in [(2_000..6_000, 375.0), (11_000..14_000, 750.0), (20_000..23_500, 187.5)] {
             let hz = frequency(&output[range]);
-            assert!(
-                (hz / expected - 1.0).abs() < 0.03,
-                "{chunk}: {hz} != {expected}"
-            );
+            assert!((hz / expected - 1.0).abs() < 0.03, "{chunk}: {hz} != {expected}");
         }
         if reference.is_empty() {
             reference = output;
@@ -186,10 +161,7 @@ fn transpose_cancel_reveals_latest_base_and_keeps_tempo() {
     let mut output = vec![0.0; 8_000];
     f.render(&mut output, 127);
     assert!((frequency(&output[4_000..]) / 750.0 - 1.0).abs() < 0.03);
-    assert_eq!(
-        f.audio.time_stretch(f.voice).unwrap().transpose_semitones,
-        -12.0
-    );
+    assert_eq!(f.audio.time_stretch(f.voice).unwrap().transpose_semitones, -12.0);
     f.audio.cancel_automation(handle).unwrap();
     f.render(&mut output, 131);
     assert!((frequency(&output[4_000..]) / 187.5 - 1.0).abs() < 0.03);
@@ -214,9 +186,7 @@ fn transpose_preparation_and_curve_installation_are_one_queue_transaction() {
     let empty = f.schedule(&[]).unwrap();
     assert_eq!(f.audio.time_stretch_lookahead_frames(f.voice).unwrap(), 0);
     f.drain();
-    f.audio
-        .replace_automation(empty, &[point(0, 12.0)])
-        .unwrap();
+    f.audio.replace_automation(empty, &[point(0, 12.0)]).unwrap();
     assert!(f.audio.time_stretch_lookahead_frames(f.voice).unwrap() > 0);
     assert!(matches!(
         f.audio.cancel_automation(empty),
@@ -236,16 +206,9 @@ fn scheduled_transposition_does_not_change_earlier_audio_and_responds_within_loo
     baseline.schedule(&[point(0, 0.0)]).unwrap();
     let mut automated = Fixture::new(4, 0, 8_192);
     automated
-        .schedule(&[
-            point(0, 0.0),
-            point(boundary, 0.0),
-            point(boundary + 1, 12.0),
-        ])
+        .schedule(&[point(0, 0.0), point(boundary, 0.0), point(boundary + 1, 12.0)])
         .unwrap();
-    let lookahead = automated
-        .audio
-        .time_stretch_lookahead_frames(automated.voice)
-        .unwrap();
+    let lookahead = automated.audio.time_stretch_lookahead_frames(automated.voice).unwrap();
     let mut plain = vec![0.0; 8_192];
     let mut changed = vec![0.0; 8_192];
     baseline.render(&mut plain, 257);
@@ -303,10 +266,7 @@ fn transpose_curves_reject_generators_and_unknown_voices_before_queueing() {
     for voice in [oscillator, VoiceId(u32::MAX)] {
         assert!(
             f.audio
-                .schedule_automation(
-                    ClockAutomationTarget::VoiceTransposition(voice),
-                    &[point(0, 12.0)]
-                )
+                .schedule_automation(ClockAutomationTarget::VoiceTransposition(voice), &[point(0, 12.0)])
                 .is_err()
         );
         assert_eq!(f.commands.len(), queued);

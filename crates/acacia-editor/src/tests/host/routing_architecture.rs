@@ -128,11 +128,7 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
             "inspection route dispatch must not own script helper `{helper}`"
         );
     }
-    for helper in [
-        "node_targets_arg",
-        "component_type_arg",
-        "property_path_arg",
-    ] {
+    for helper in ["node_targets_arg", "component_type_arg", "property_path_arg"] {
         assert!(
             args_src.contains(&format!("pub(super) fn {helper}(")),
             "inspection args module must own `{helper}`"
@@ -343,10 +339,7 @@ fn application_backend_routes_report_missing_backend() {
 #[test]
 fn host_selection_routes_round_trip_multi_selection() {
     let mut state = EditorState::default();
-    state.set_nodes(vec![
-        Node::new("node-a", "Node A"),
-        Node::new("node-b", "Node B"),
-    ]);
+    state.set_nodes(vec![Node::new("node-a", "Node A"), Node::new("node-b", "Node B")]);
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
 
     let set = host.dispatch(
@@ -360,14 +353,10 @@ fn host_selection_routes_round_trip_multi_selection() {
     );
     assert!(set.is_success(), "selection set failed: {set:?}");
 
-    let active = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.World.Selection.Active",
-    ));
+    let active = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.Selection.Active"));
     assert_eq!(active.value.as_ref().unwrap().as_str(), Some("node-a"));
 
-    let selected = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.World.Selection.Nodes",
-    ));
+    let selected = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.Selection.Nodes"));
     assert_eq!(
         selected.value.unwrap(),
         EditorHostValue::List(vec![
@@ -376,12 +365,8 @@ fn host_selection_routes_round_trip_multi_selection() {
         ])
     );
 
-    let clear = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.World.Selection.Clear",
-    ));
+    let clear = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.Selection.Clear"));
     assert!(clear.is_success(), "selection clear failed: {clear:?}");
-    let active = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.World.Selection.Active",
-    ));
+    let active = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.Selection.Active"));
     assert_eq!(active.value, Some(EditorHostValue::Null));
 }

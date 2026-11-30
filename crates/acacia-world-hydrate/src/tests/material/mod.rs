@@ -75,10 +75,7 @@ fn base_texture_loaded(world: &World, material_id: AssetId) -> bool {
     let MaterialTextureSources::Pbr(textures) = material.texture_sources() else {
         return false;
     };
-    textures
-        .base
-        .asset
-        .is_some_and(|handle| handle.get().is_some())
+    textures.base.asset.is_some_and(|handle| handle.get().is_some())
 }
 
 #[test]
@@ -274,9 +271,8 @@ fn missing_texture_leaves_the_handle_unloaded() {
 #[test]
 fn untextured_material_hydrates_without_textures() {
     let material_id = AssetId::new();
-    let material_bytes = material_artifact(
-        "type = \"acacia.material.unlitmaterial\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n",
-    );
+    let material_bytes =
+        material_artifact("type = \"acacia.material.unlitmaterial\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n");
     let mut world = world_with_material_renderer(material_id);
 
     let loaded = hydrate_material_assets(

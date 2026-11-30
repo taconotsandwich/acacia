@@ -133,17 +133,12 @@ fn optional_object_fields_accept_absence_and_validate_present_values() {
                     ),
                 ]),
             },
-            Value::Table(BTreeMap::from([(
-                "enabled".to_owned(),
-                Value::Boolean(true),
-            )])),
+            Value::Table(BTreeMap::from([("enabled".to_owned(), Value::Boolean(true))])),
         ),
     )])
     .expect("valid optional field schema");
 
-    schema
-        .validate(&schema.defaults())
-        .expect("absence is valid");
+    schema.validate(&schema.defaults()).expect("absence is valid");
 
     let present = ImporterSettings::new([(
         "material",
@@ -170,8 +165,7 @@ fn optional_object_fields_accept_absence_and_validate_present_values() {
     ));
 
     let encoded = serde_json::to_vec(&schema).expect("serialize optional schema");
-    let decoded: ImporterSettingsSchema =
-        serde_json::from_slice(&encoded).expect("deserialize optional schema");
+    let decoded: ImporterSettingsSchema = serde_json::from_slice(&encoded).expect("deserialize optional schema");
     assert_eq!(decoded, schema);
 
     let root_schema = ImporterSettingsSchema::new([(
@@ -248,10 +242,7 @@ fn materializing_optional_defaults_is_recursive_canonical_and_idempotent() {
             "materials",
             Value::Table(BTreeMap::from([(
                 "body".to_owned(),
-                Value::Table(BTreeMap::from([(
-                    "name".to_owned(),
-                    Value::String("Body".to_owned()),
-                )])),
+                Value::Table(BTreeMap::from([("name".to_owned(), Value::String("Body".to_owned()))])),
             )])),
         ),
         (
@@ -302,17 +293,10 @@ fn materializing_optional_defaults_is_recursive_canonical_and_idempotent() {
 fn materializing_defaults_still_rejects_required_and_unknown_fields() {
     let schema = schema();
     let missing = ImporterSettings::new([
-        (
-            "mode",
-            schema.defaults().get("mode").expect("mode default").clone(),
-        ),
+        ("mode", schema.defaults().get("mode").expect("mode default").clone()),
         (
             "options",
-            schema
-                .defaults()
-                .get("options")
-                .expect("options default")
-                .clone(),
+            schema.defaults().get("options").expect("options default").clone(),
         ),
     ])
     .expect("canonical incomplete settings");
@@ -337,11 +321,7 @@ fn schema_rejects_missing_unknown_and_invalid_values() {
         ("mode", Value::String("quality".to_owned())),
         (
             "options",
-            schema
-                .defaults()
-                .get("options")
-                .expect("options default")
-                .clone(),
+            schema.defaults().get("options").expect("options default").clone(),
         ),
     ])
     .expect("canonical settings");
@@ -408,29 +388,21 @@ fn serde_round_trip_preserves_the_canonical_object() {
     let decoded: ImporterSettings = serde_json::from_slice(&encoded).expect("deserialize settings");
 
     assert_eq!(decoded, settings);
-    let error = serde_json::from_str::<ImporterSettings>(r#"["not","an","object"]"#)
-        .expect_err("root array must fail");
-    assert!(
-        error
-            .to_string()
-            .contains("importer settings root must be an object")
-    );
+    let error = serde_json::from_str::<ImporterSettings>(r#"["not","an","object"]"#).expect_err("root array must fail");
+    assert!(error.to_string().contains("importer settings root must be an object"));
 }
 
 #[test]
 fn schema_serde_is_strict_and_round_trips_the_same_types() {
     let schema = schema();
     let encoded = serde_json::to_vec(&schema).expect("serialize schema");
-    let decoded: ImporterSettingsSchema =
-        serde_json::from_slice(&encoded).expect("deserialize schema");
+    let decoded: ImporterSettingsSchema = serde_json::from_slice(&encoded).expect("deserialize schema");
     assert_eq!(decoded, schema);
 
-    let unknown =
-        r#"{"field":{"setting_type":{"type":"boolean","unexpected":true},"default":true}}"#;
+    let unknown = r#"{"field":{"setting_type":{"type":"boolean","unexpected":true},"default":true}}"#;
     assert!(serde_json::from_str::<ImporterSettingsSchema>(unknown).is_err());
 
-    let invalid_bound =
-        r#"{"field":{"setting_type":{"type":"integer","maximum":"ten"},"default":5}}"#;
+    let invalid_bound = r#"{"field":{"setting_type":{"type":"integer","maximum":"ten"},"default":5}}"#;
     assert!(serde_json::from_str::<ImporterSettingsSchema>(invalid_bound).is_err());
 
     let duplicate = r#"{"field":{"setting_type":{"type":"boolean"},"default":true},"field":{"setting_type":{"type":"boolean"},"default":false}}"#;
@@ -448,8 +420,7 @@ fn homogeneous_map_accepts_user_keys_and_validates_every_value() {
         },
         Value::Table(BTreeMap::new()),
     );
-    let schema =
-        ImporterSettingsSchema::new([("material_overrides", overrides)]).expect("valid schema");
+    let schema = ImporterSettingsSchema::new([("material_overrides", overrides)]).expect("valid schema");
     let settings = ImporterSettings::new([(
         "material_overrides",
         Value::Table(BTreeMap::from([
@@ -462,10 +433,7 @@ fn homogeneous_map_accepts_user_keys_and_validates_every_value() {
 
     let invalid = ImporterSettings::new([(
         "material_overrides",
-        Value::Table(BTreeMap::from([(
-            "Material.001".to_owned(),
-            Value::Integer(11),
-        )])),
+        Value::Table(BTreeMap::from([("Material.001".to_owned(), Value::Integer(11))])),
     )])
     .expect("canonical map settings");
     assert!(matches!(
@@ -501,8 +469,7 @@ fn a_versioned_schema_persists_v1_but_does_not_offer_it_for_editing() {
     schema.validate(&defaults).expect("v1 validates");
 
     let encoded = serde_json::to_vec(&schema).expect("serialize versioned schema");
-    let decoded: ImporterSettingsSchema =
-        serde_json::from_slice(&encoded).expect("deserialize versioned schema");
+    let decoded: ImporterSettingsSchema = serde_json::from_slice(&encoded).expect("deserialize versioned schema");
     assert_eq!(decoded, schema);
 }
 
@@ -530,9 +497,6 @@ fn settings_version_is_checked_before_future_fields() {
     );
     assert_eq!(
         error.to_string(),
-        format!(
-            "importer settings: unsupported version {}; expected 1",
-            i64::MAX
-        )
+        format!("importer settings: unsupported version {}; expected 1", i64::MAX)
     );
 }

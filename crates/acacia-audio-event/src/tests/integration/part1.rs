@@ -23,21 +23,8 @@ fn default_config() -> AudioConfig {
     AudioConfig::default()
 }
 
-fn start_spatial_voice(
-    mixer: &mut MixerEngine,
-    id: u32,
-    position: Vec3,
-    priority: u8,
-    volume: f32,
-) -> VoiceMonitor {
-    let monitor = VoiceMonitor::new(
-        &[],
-        48_000,
-        0.0,
-        0.0,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+fn start_spatial_voice(mixer: &mut MixerEngine, id: u32, position: Vec3, priority: u8, volume: f32) -> VoiceMonitor {
+    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     mixer
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(id),
@@ -51,8 +38,7 @@ fn start_spatial_voice(
                 priority,
                 spatial: Some(SpatialParams {
                     position,
-                    attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::default(
-                    ),
+                    attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::default(),
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -72,10 +58,7 @@ fn mixer_builds_from_default_config() {
     assert!(mixer.graph.buses[0].parent.is_none());
     assert_eq!(mixer.graph.buses[0].children.len(), 4);
 
-    let names: Vec<&str> = mixer.graph.buses[1..]
-        .iter()
-        .map(|b| b.name.as_str())
-        .collect();
+    let names: Vec<&str> = mixer.graph.buses[1..].iter().map(|b| b.name.as_str()).collect();
     assert_eq!(names, vec!["Music", "SFX", "Voice", "UI"]);
 
     for bus in &mixer.graph.buses[1..] {
@@ -95,15 +78,7 @@ fn command_pipeline_mute_unmute_bus() {
             muted: true,
         })
         .unwrap();
-    assert!(
-        mixer
-            .graph
-            .buses
-            .iter()
-            .find(|b| b.id == sfx_id)
-            .unwrap()
-            .muted
-    );
+    assert!(mixer.graph.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 
     mixer
         .apply_command(AudioCommand::SetBusMute {
@@ -111,15 +86,7 @@ fn command_pipeline_mute_unmute_bus() {
             muted: false,
         })
         .unwrap();
-    assert!(
-        !mixer
-            .graph
-            .buses
-            .iter()
-            .find(|b| b.id == sfx_id)
-            .unwrap()
-            .muted
-    );
+    assert!(!mixer.graph.buses.iter().find(|b| b.id == sfx_id).unwrap().muted);
 }
 
 #[test]
@@ -164,13 +131,7 @@ fn voice_scoring_and_stealing_8_voices_4_slots() {
         .iter()
         .enumerate()
         .map(|(id, &(x, priority, volume))| {
-            start_spatial_voice(
-                &mut mixer,
-                id as u32,
-                Vec3::new(x, 0.0, 0.0),
-                priority,
-                volume,
-            )
+            start_spatial_voice(&mut mixer, id as u32, Vec3::new(x, 0.0, 0.0), priority, volume)
         })
         .collect();
     mixer.render(&mut [0.0; 32], 16, 2, 48_000);
@@ -220,10 +181,7 @@ fn spatial_attenuation_and_pan_end_to_end() {
 
     // Verify constant power property
     let power = left * left + right * right;
-    assert!(
-        (power - 1.0).abs() < 0.01,
-        "sum of squares should be ~1.0, got {power}"
-    );
+    assert!((power - 1.0).abs() < 0.01, "sum of squares should be ~1.0, got {power}");
 }
 
 // Gated with the decoder it drives: `wav` and `vorbis` are opt-in features
@@ -422,15 +380,8 @@ fn hot_reload_audio_clip_data_swap() {
     clip.duration = 0.5;
 
     if let AudioClipData::Buffer(ref buf) = clip.data {
-        assert_eq!(
-            buf.len(),
-            22050,
-            "clip buffer should reflect new data length"
-        );
-        assert!(
-            buf.iter().any(|&s| s != 0.0),
-            "new clip should have non-zero samples"
-        );
+        assert_eq!(buf.len(), 22050, "clip buffer should reflect new data length");
+        assert!(buf.iter().any(|&s| s != 0.0), "new clip should have non-zero samples");
     } else {
         panic!("expected Buffer variant after swap");
     }
@@ -606,24 +557,15 @@ fn audio_error_flag_readable() {
         s.contains("99999"),
         "SeekOutOfRange display should contain requested frame: {s}"
     );
-    assert!(
-        s.contains("1024"),
-        "SeekOutOfRange display should contain total: {s}"
-    );
+    assert!(s.contains("1024"), "SeekOutOfRange display should contain total: {s}");
 
     let e = AudioError::NoVoiceSlot;
     let s = e.to_string();
-    assert!(
-        !s.is_empty(),
-        "NoVoiceSlot display should be non-empty: {s}"
-    );
+    assert!(!s.is_empty(), "NoVoiceSlot display should be non-empty: {s}");
 
     let e = AudioError::InvalidBus("bus_99".into());
     let s = e.to_string();
-    assert!(
-        s.contains("bus_99"),
-        "InvalidBus display should contain bus name: {s}"
-    );
+    assert!(s.contains("bus_99"), "InvalidBus display should contain bus name: {s}");
 }
 
 // Test 16: stop_voice_applies_fade

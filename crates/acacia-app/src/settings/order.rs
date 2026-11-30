@@ -35,9 +35,9 @@ pub fn settings_table_key_order(root: &Table, path: &[&str]) -> Result<Vec<Strin
     let mut seen_paths = Vec::new();
     let mut selected = None;
     for entry in entries {
-        let entry = entry.as_table().ok_or_else(|| {
-            "settings table declaration order contains a non-table entry".to_string()
-        })?;
+        let entry = entry
+            .as_table()
+            .ok_or_else(|| "settings table declaration order contains a non-table entry".to_string())?;
         let entry_path = entry
             .get("path")
             .and_then(Value::as_array)
@@ -60,9 +60,7 @@ pub fn settings_table_key_order(root: &Table, path: &[&str]) -> Result<Vec<Strin
             .iter()
             .map(|key| key.as_str().map(ToString::to_string))
             .collect::<Option<Vec<_>>>()
-            .ok_or_else(|| {
-                "settings table declaration order contains a non-string key".to_string()
-            })?;
+            .ok_or_else(|| "settings table declaration order contains a non-string key".to_string())?;
         let mut sorted = keys.clone();
         sorted.sort();
         if sorted.windows(2).any(|pair| pair[0] == pair[1]) {

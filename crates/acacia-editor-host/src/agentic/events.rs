@@ -86,7 +86,14 @@ impl Events {
             json!({"count":snapshot.assets.len(),"revision":self.assets_revision}),
         );
         self.changed("jobs.changed", json!(snapshot.jobs.iter().map(|job| json!({"id":job.id.as_u64(),"kind":format!("{:?}",job.kind),"status":format!("{:?}",job.status),"label":job.label,"progressPercent":job.progress_percent,"message":job.message})).collect::<Vec<_>>()));
-        let entries: Vec<_> = snapshot.console_entries.iter().rev().take(32).rev().map(|entry| json!({"level":entry.level.label(),"message":entry.message,"source":entry.source})).collect();
+        let entries: Vec<_> = snapshot
+            .console_entries
+            .iter()
+            .rev()
+            .take(32)
+            .rev()
+            .map(|entry| json!({"level":entry.level.label(),"message":entry.message,"source":entry.source}))
+            .collect();
         self.changed("console.changed", json!({"entries":entries,"total":snapshot.console_entries.len(),"truncated":snapshot.console_entries.len()>32}));
     }
 
@@ -101,9 +108,9 @@ impl Events {
         let cursor = match args.cursor {
             None => 0,
             Some(cursor) => {
-                let (id, sequence) = cursor.rsplit_once(':').ok_or_else(|| {
-                    AgenticError::new("invalid_cursor", "Use a cursor returned by this session")
-                })?;
+                let (id, sequence) = cursor
+                    .rsplit_once(':')
+                    .ok_or_else(|| AgenticError::new("invalid_cursor", "Use a cursor returned by this session"))?;
                 if id != self.id {
                     return Err(AgenticError::new(
                         "session_changed",
@@ -114,12 +121,7 @@ impl Events {
                     .parse::<u64>()
                     .ok()
                     .filter(|value| *value <= self.sequence)
-                    .ok_or_else(|| {
-                        AgenticError::new(
-                            "invalid_cursor",
-                            "Cursor is beyond the current event sequence",
-                        )
-                    })?
+                    .ok_or_else(|| AgenticError::new("invalid_cursor", "Cursor is beyond the current event sequence"))?
             }
         };
         let oldest = self
@@ -129,11 +131,11 @@ impl Events {
             .unwrap_or(self.sequence + 1);
         let mut next = cursor;
         let mut page = Vec::new();
-        for event in self.events.iter().filter(|event| {
-            event["sequence"]
-                .as_u64()
-                .is_some_and(|sequence| sequence > cursor)
-        }) {
+        for event in self
+            .events
+            .iter()
+            .filter(|event| event["sequence"].as_u64().is_some_and(|sequence| sequence > cursor))
+        {
             next = event["sequence"].as_u64().unwrap_or(next);
             if args.topic.as_ref().is_none_or(|topic| {
                 event["topic"]

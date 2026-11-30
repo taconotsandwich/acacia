@@ -17,9 +17,7 @@ fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
 
 #[test]
 fn package_filtered_manifest_separates_2d_and_3d_rendering() {
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-rendering2d", "acacia-ui"])
-            .unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering2d", "acacia-ui"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera2D");
@@ -36,9 +34,7 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     component(&manifest, "SpriteRenderer");
     component(&manifest, "Animator2D");
 
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d", "acacia-ui"])
-            .unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d", "acacia-ui"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera3D");
@@ -115,8 +111,7 @@ fn package_filtered_manifest_requires_explicit_environment_package() {
     assert!(component_opt(&manifest, "SkyCubemap").is_none());
     assert!(component_opt(&manifest, "VolumetricFog").is_none());
 
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-environment3d"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-environment3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Atmosphere");
@@ -125,23 +120,18 @@ fn package_filtered_manifest_requires_explicit_environment_package() {
     component(&manifest, "DirectionalLight3D");
     assert_eq!(component_package_id("Atmosphere"), "acacia-environment3d");
     assert_eq!(component_package_id("SkyCubemap"), "acacia-environment3d");
-    assert_eq!(
-        component_package_id("VolumetricFog"),
-        "acacia-environment3d"
-    );
+    assert_eq!(component_package_id("VolumetricFog"), "acacia-environment3d");
 }
 
 #[test]
 fn package_filtered_manifest_separates_navigation_dimensions() {
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-navigation2d"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-navigation2d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "NavMeshAgent2D");
     assert!(component_opt(&manifest, "NavMeshAgent3D").is_none());
 
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "NavMeshAgent3D");

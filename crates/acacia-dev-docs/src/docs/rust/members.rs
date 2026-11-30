@@ -68,8 +68,7 @@ pub(super) fn plan_sections(krate: &Crate, item: &Item) -> Vec<PlannedSection> {
             (section, &body.impls)
         }
         Inner::Enum(body) => {
-            let section =
-                planned_section(&mut anchors, krate, "Variants", "variant", &body.variants);
+            let section = planned_section(&mut anchors, krate, "Variants", "variant", &body.variants);
             (section, &body.impls)
         }
         Inner::Trait(body) => return trait_sections(&mut anchors, krate, &body.items),
@@ -124,12 +123,7 @@ fn trait_sections(anchors: &mut Anchors, krate: &Crate, items: &[u32]) -> Vec<Pl
         items
             .iter()
             .copied()
-            .filter(|id| {
-                krate
-                    .index
-                    .get(id)
-                    .is_some_and(|item| matches_kind(&item.inner))
-            })
+            .filter(|id| krate.index.get(id).is_some_and(|item| matches_kind(&item.inner)))
             .collect()
     };
     let types = of_kind(&|inner| matches!(inner, Inner::AssocType { .. }));
@@ -138,13 +132,7 @@ fn trait_sections(anchors: &mut Anchors, krate: &Crate, items: &[u32]) -> Vec<Pl
     let provided = of_kind(&|inner| matches!(inner, Inner::Function(body) if body.has_body));
     vec![
         planned_section(anchors, krate, "Associated types", "assoc_type", &types),
-        planned_section(
-            anchors,
-            krate,
-            "Associated constants",
-            "assoc_const",
-            &constants,
-        ),
+        planned_section(anchors, krate, "Associated constants", "assoc_const", &constants),
         planned_section(anchors, krate, "Required methods", "method", &required),
         planned_section(anchors, krate, "Provided methods", "method", &provided),
     ]
@@ -178,9 +166,7 @@ fn doc_text(item: &Item, links: &Links) -> String {
     let docs = normalize_rust_fences(item.docs.as_deref().unwrap_or_default());
     rewrite_links(&docs, &|key| match item.links.get(key) {
         Some(id) => Some(links.target(*id)),
-        None if rustdoc_gave_up_on(key) && !docs.contains(&format!("[{key}]:")) => {
-            Some(LinkTarget::Plain)
-        }
+        None if rustdoc_gave_up_on(key) && !docs.contains(&format!("[{key}]:")) => Some(LinkTarget::Plain),
         None => None,
     })
 }
@@ -192,12 +178,7 @@ fn rustdoc_gave_up_on(key: &str) -> bool {
     !key.contains("://") && (key.starts_with('`') || key.contains("::") || key.contains(".html"))
 }
 
-pub(super) fn content(
-    krate: &Crate,
-    item: &Item,
-    sections: &[PlannedSection],
-    links: &Links,
-) -> Content {
+pub(super) fn content(krate: &Crate, item: &Item, sections: &[PlannedSection], links: &Links) -> Content {
     Content {
         signature: item_signature(krate, item),
         docs: doc_text(item, links),

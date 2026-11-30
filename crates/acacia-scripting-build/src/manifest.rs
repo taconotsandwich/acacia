@@ -63,8 +63,8 @@ impl CSharpManifest {
     fn load_cached(&self) -> io::Result<Option<ManifestData>> {
         match std::fs::read_to_string(&self.cache_path) {
             Ok(text) => {
-                let data: ManifestData = serde_json::from_str(&text)
-                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+                let data: ManifestData =
+                    serde_json::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
                 Ok(Some(data))
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),

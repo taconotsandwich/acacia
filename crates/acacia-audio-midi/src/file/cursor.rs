@@ -17,9 +17,7 @@ pub struct Due {
 }
 
 impl Cursor {
-    pub(crate) fn recorded(
-        &self,
-    ) -> RecordedCursor<super::timeline::recording::BorrowedTimeline<'_>> {
+    pub(crate) fn recorded(&self) -> RecordedCursor<super::timeline::recording::BorrowedTimeline<'_>> {
         RecordedCursor {
             timeline: super::timeline::recording::BorrowedTimeline::capture(&self.timeline),
             offset: self.offset,
@@ -66,18 +64,13 @@ impl Cursor {
         } else {
             (self.next, self.iteration)
         };
-        let event = self
-            .timeline
-            .event(index)
-            .expect("file has an end-of-track event");
-        let offset = u128::from(iteration) * u128::from(self.timeline.duration_frames())
-            + u128::from(event.sample)
+        let event = self.timeline.event(index).expect("file has an end-of-track event");
+        let offset = u128::from(iteration) * u128::from(self.timeline.duration_frames()) + u128::from(event.sample)
             - u128::from(self.offset);
         Ok(Some(Due {
             index,
             iteration,
-            offset: u64::try_from(offset)
-                .map_err(|_| invalid("loop duration exceeds the DSP sample range"))?,
+            offset: u64::try_from(offset).map_err(|_| invalid("loop duration exceeds the DSP sample range"))?,
         }))
     }
 
@@ -118,12 +111,7 @@ pub(crate) struct RecordedCursor<T = super::timeline::recording::RecordedTimelin
 }
 
 impl RecordedCursor {
-    pub(crate) fn prepare(
-        self,
-        elapsed: u64,
-        keyed_off: bool,
-        memory: &AudioMemory,
-    ) -> Result<Cursor, AudioError> {
+    pub(crate) fn prepare(self, elapsed: u64, keyed_off: bool, memory: &AudioMemory) -> Result<Cursor, AudioError> {
         let timeline = self.timeline.prepare(memory)?;
         if self.next > timeline.event_count()
             || self.offset > timeline.duration_frames()
@@ -144,29 +132,15 @@ impl RecordedCursor {
         }
         let previous = cursor.next.checked_sub(1).map(|index| {
             u128::from(cursor.iteration) * u128::from(cursor.timeline.duration_frames())
-                + u128::from(
-                    cursor
-                        .timeline
-                        .event(index)
-                        .expect("validated cursor")
-                        .sample,
-                )
+                + u128::from(cursor.timeline.event(index).expect("validated cursor").sample)
         });
         if (cursor.next == 0 && cursor.iteration != 0)
             || previous.is_some_and(|sample| {
-                sample > u128::from(elapsed)
-                    || (sample == u128::from(elapsed) && elapsed != u64::MAX)
+                sample > u128::from(elapsed) || (sample == u128::from(elapsed) && elapsed != u64::MAX)
             })
-            || (!keyed_off
-                && cursor
-                    .peek()
-                    .ok()
-                    .flatten()
-                    .is_some_and(|due| due.offset < elapsed))
+            || (!keyed_off && cursor.peek().ok().flatten().is_some_and(|due| due.offset < elapsed))
         {
-            return Err(invalid(
-                "recorded MIDI cursor disagrees with elapsed frames",
-            ));
+            return Err(invalid("recorded MIDI cursor disagrees with elapsed frames"));
         }
         Ok(cursor)
     }

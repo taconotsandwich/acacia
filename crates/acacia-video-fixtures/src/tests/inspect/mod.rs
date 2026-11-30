@@ -81,8 +81,8 @@ pub(super) struct AudioInspection {
 
 /// Inspect the container header and EBML geometry without requiring codec decoders.
 pub(super) fn inspect_header(path: &Path) -> Result<MediaHeaderInspection, String> {
-    let input = ff::format::input(path)
-        .map_err(|error| format!("open {} for header inspection: {error}", path.display()))?;
+    let input =
+        ff::format::input(path).map_err(|error| format!("open {} for header inspection: {error}", path.display()))?;
     let names = input.format().name().to_ascii_lowercase();
     let container = names
         .split(',')
@@ -105,8 +105,8 @@ pub(super) fn inspect_header(path: &Path) -> Result<MediaHeaderInspection, Strin
         .or_else(|| metadata.get("comment"))
         .map(str::len)
         .unwrap_or(0);
-    let container_bytes = fs::read(path)
-        .map_err(|error| format!("read {} for geometry inspection: {error}", path.display()))?;
+    let container_bytes =
+        fs::read(path).map_err(|error| format!("read {} for geometry inspection: {error}", path.display()))?;
     let pixel_aspect_ratio = ebml::video_pixel_aspect_ratio(&container_bytes)
         .map_err(|error| format!("inspect {} pixel aspect ratio: {error}", path.display()))?;
     Ok(MediaHeaderInspection {
@@ -121,8 +121,8 @@ pub(super) fn inspect_header(path: &Path) -> Result<MediaHeaderInspection, Strin
 
 /// Inspect encoded video timing and frame-header facts without opening a decoder.
 pub(super) fn inspect_video_packets(path: &Path) -> Result<Vec<PacketInspection>, String> {
-    let mut input = ff::format::input(path)
-        .map_err(|error| format!("open {} for packet inspection: {error}", path.display()))?;
+    let mut input =
+        ff::format::input(path).map_err(|error| format!("open {} for packet inspection: {error}", path.display()))?;
     let video_stream = input
         .streams()
         .best(ff::media::Type::Video)
@@ -154,8 +154,8 @@ pub(super) fn inspect(path: &Path) -> Result<MediaInspection, String> {
 
 /// Decode only the video stream so an unavailable audio decoder loses no evidence.
 pub(super) fn inspect_video(path: &Path) -> Result<MediaInspection, String> {
-    let mut input = ff::format::input(path)
-        .map_err(|error| format!("open {} for property inspection: {error}", path.display()))?;
+    let mut input =
+        ff::format::input(path).map_err(|error| format!("open {} for property inspection: {error}", path.display()))?;
     let video_stream = input
         .streams()
         .best(ff::media::Type::Video)
@@ -190,8 +190,8 @@ pub(super) fn inspect_video(path: &Path) -> Result<MediaInspection, String> {
         .send_eof()
         .map_err(|error| format!("finish {} AV1 decoder: {error}", path.display()))?;
     receive_video_frames(&mut video_decoder, video_time_base, &mut video_frames, path)?;
-    let container_bytes = fs::read(path)
-        .map_err(|error| format!("read {} for geometry inspection: {error}", path.display()))?;
+    let container_bytes =
+        fs::read(path).map_err(|error| format!("read {} for geometry inspection: {error}", path.display()))?;
     let pixel_aspect_ratio = ebml::video_pixel_aspect_ratio(&container_bytes)
         .map_err(|error| format!("inspect {} pixel aspect ratio: {error}", path.display()))?;
 
@@ -208,8 +208,8 @@ pub(super) fn inspect_video(path: &Path) -> Result<MediaInspection, String> {
 
 /// Decode only the audio stream so an unavailable video decoder loses no evidence.
 pub(super) fn inspect_audio(path: &Path) -> Result<Option<AudioInspection>, String> {
-    let mut input = ff::format::input(path)
-        .map_err(|error| format!("open {} for audio inspection: {error}", path.display()))?;
+    let mut input =
+        ff::format::input(path).map_err(|error| format!("open {} for audio inspection: {error}", path.display()))?;
     let Some(mut audio) = AudioDecoderInspection::open(&input)? else {
         return Ok(None);
     };
@@ -219,11 +219,7 @@ pub(super) fn inspect_audio(path: &Path) -> Result<Option<AudioInspection>, Stri
     audio.finish(path).map(Some)
 }
 
-fn inspect_video_packet(
-    packet: &ff::Packet,
-    time_base: ff::Rational,
-    path: &Path,
-) -> Result<PacketInspection, String> {
+fn inspect_video_packet(packet: &ff::Packet, time_base: ff::Rational, path: &Path) -> Result<PacketInspection, String> {
     let payload = packet.data().unwrap_or_default();
     let shows_existing_frame = av1::parse(payload)
         .map_err(|error| format!("inspect {} AV1 packet: {error}", path.display()))?
@@ -272,19 +268,12 @@ impl AudioDecoderInspection {
         }))
     }
 
-    fn send_packet(
-        &mut self,
-        stream_index: usize,
-        packet: &ff::Packet,
-        path: &Path,
-    ) -> Result<(), String> {
+    fn send_packet(&mut self, stream_index: usize, packet: &ff::Packet, path: &Path) -> Result<(), String> {
         if stream_index != self.stream_index {
             return Ok(());
         }
         if self.first_packet_ms.is_none() {
-            self.first_packet_ms = packet
-                .pts()
-                .and_then(|pts| timestamp_ms(pts, self.time_base));
+            self.first_packet_ms = packet.pts().and_then(|pts| timestamp_ms(pts, self.time_base));
         }
         self.decoder
             .send_packet(packet)
@@ -312,9 +301,7 @@ impl AudioDecoderInspection {
             match self.decoder.receive_frame(&mut frame) {
                 Ok(()) => {
                     if self.first_sample_ms.is_none() {
-                        self.first_sample_ms = frame
-                            .pts()
-                            .and_then(|pts| timestamp_ms(pts, self.time_base));
+                        self.first_sample_ms = frame.pts().and_then(|pts| timestamp_ms(pts, self.time_base));
                     }
                 }
                 Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => {
@@ -322,10 +309,7 @@ impl AudioDecoderInspection {
                 }
                 Err(ff::Error::Eof) => return Ok(()),
                 Err(error) => {
-                    return Err(format!(
-                        "receive decoded audio frame from {}: {error}",
-                        path.display()
-                    ));
+                    return Err(format!("receive decoded audio frame from {}: {error}", path.display()));
                 }
             }
         }
@@ -353,10 +337,7 @@ fn receive_video_frames(
             Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => return Ok(()),
             Err(ff::Error::Eof) => return Ok(()),
             Err(error) => {
-                return Err(format!(
-                    "receive decoded frame from {}: {error}",
-                    path.display()
-                ));
+                return Err(format!("receive decoded frame from {}: {error}", path.display()));
             }
         }
     }
@@ -401,6 +382,5 @@ fn scaled_ms(value: i64, time_base: ff::Rational) -> Result<i64, String> {
             "timestamp {value} in time base {time_base} is not an exact millisecond"
         ));
     }
-    i64::try_from(numerator / denominator)
-        .map_err(|_| "timestamp does not fit milliseconds".to_owned())
+    i64::try_from(numerator / denominator).map_err(|_| "timestamp does not fit milliseconds".to_owned())
 }

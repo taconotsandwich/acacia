@@ -35,9 +35,7 @@ impl InputUser {
     /// The handle of the user at `index`; it names a live user only while
     /// that user exists.
     pub fn from_index(index: u32) -> Option<Self> {
-        index
-            .checked_add(1)
-            .map(|index_plus_one| Self { index_plus_one })
+        index.checked_add(1).map(|index_plus_one| Self { index_plus_one })
     }
 
     pub fn index(self) -> Option<u32> {

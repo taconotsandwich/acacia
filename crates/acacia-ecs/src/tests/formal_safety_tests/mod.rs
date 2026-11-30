@@ -73,15 +73,8 @@ enum OwnershipMismatch {
 }
 
 fn qualify_ownership(observation: &OwnershipObservation) -> Result<(), OwnershipMismatch> {
-    let expected_handles: Vec<_> = (0..TOTAL_SPAWNS as u32)
-        .map(|index| Entity::new(index, 1))
-        .collect();
-    let expected_survivors: Vec<_> = expected_handles
-        .iter()
-        .copied()
-        .skip(1)
-        .step_by(2)
-        .collect();
+    let expected_handles: Vec<_> = (0..TOTAL_SPAWNS as u32).map(|index| Entity::new(index, 1)).collect();
+    let expected_survivors: Vec<_> = expected_handles.iter().copied().skip(1).step_by(2).collect();
 
     if observation.scheduled_alive != TOTAL_SPAWNS as u32 {
         return Err(OwnershipMismatch::SpawnCount);
@@ -192,14 +185,8 @@ fn parallel_spawn_and_zst_transfer_have_exact_ownership_semantics() {
         .install(|| schedule.run_once(&mut world));
 
     let scheduled_alive = world.alive_count();
-    let first_handles = first_handles
-        .lock()
-        .expect("first spawn handle log")
-        .clone();
-    let second_handles = second_handles
-        .lock()
-        .expect("second spawn handle log")
-        .clone();
+    let first_handles = first_handles.lock().expect("first spawn handle log").clone();
+    let second_handles = second_handles.lock().expect("second spawn handle log").clone();
     let spawn_counts = [first_handles.len(), second_handles.len()];
     let mut scheduled_handles = first_handles;
     scheduled_handles.extend(second_handles);
@@ -232,11 +219,9 @@ fn parallel_spawn_and_zst_transfer_have_exact_ownership_semantics() {
     let mut survivor_handles = Vec::new();
     world.query_each::<Entity, Active, With<OwnershipZst>>(|entity| survivor_handles.push(entity));
     survivor_handles.sort_unstable();
-    let drops_after_partial_despawn =
-        byte_drops.load(Ordering::SeqCst) + OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
+    let drops_after_partial_despawn = byte_drops.load(Ordering::SeqCst) + OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
     drop(world);
-    let final_drops =
-        byte_drops.load(Ordering::SeqCst) + OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
+    let final_drops = byte_drops.load(Ordering::SeqCst) + OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
 
     let observation = OwnershipObservation {
         scheduled_alive,

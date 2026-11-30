@@ -27,11 +27,7 @@ impl From<FfiEntity> for Entity {
 
 impl From<Vec3> for FfiVec3 {
     fn from(v: Vec3) -> Self {
-        FfiVec3 {
-            x: v.x,
-            y: v.y,
-            z: v.z,
-        }
+        FfiVec3 { x: v.x, y: v.y, z: v.z }
     }
 }
 

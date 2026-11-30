@@ -72,18 +72,13 @@ fn device_kinds_read_only_their_target_variable() {
         (TargetDevice::Windows, WINDOWS_DEVICE_ID_ENV),
     ] {
         let mut lookups = Vec::new();
-        let CapabilityPreflight::Unavailable(reason) =
-            preflight_target_device(target, &mut |name| {
-                lookups.push(name);
-                None
-            })
-        else {
+        let CapabilityPreflight::Unavailable(reason) = preflight_target_device(target, &mut |name| {
+            lookups.push(name);
+            None
+        }) else {
             panic!("an unset {variable} must be unavailable");
         };
-        assert!(
-            reason.contains(&format!("{variable} is not set")),
-            "{reason}"
-        );
+        assert!(reason.contains(&format!("{variable} is not set")), "{reason}");
         assert_eq!(lookups, [variable]);
         assert_eq!(
             preflight_target_device(target, &mut |_| Some(OsString::new())),
@@ -115,8 +110,7 @@ fn chrome_for_testing_is_unavailable_unset_and_failed_when_misconfigured() {
     let directory = tempfile::tempdir().unwrap();
     let nonexistent = directory.path().join("no-such-browser").into_os_string();
     for value in [OsString::new(), nonexistent] {
-        let CapabilityPreflight::Failed(reason) = classify_chrome_for_testing(locate(Some(value)))
-        else {
+        let CapabilityPreflight::Failed(reason) = classify_chrome_for_testing(locate(Some(value))) else {
             panic!("a misconfigured {PATH_ENV} must fail");
         };
         assert!(
@@ -175,17 +169,13 @@ fn packed_player_claimed_hosts_are_ready() {
         "x86_64-pc-windows-gnu",
         "x86_64-pc-windows-msvc",
     ] {
-        assert_eq!(
-            packed_player_host_preflight_for(Some(host)),
-            CapabilityPreflight::Ready
-        );
+        assert_eq!(packed_player_host_preflight_for(Some(host)), CapabilityPreflight::Ready);
     }
 }
 
 #[test]
 fn packed_player_unclaimed_host_is_unavailable_with_wanted_rows() {
-    let CapabilityPreflight::Unavailable(reason) =
-        packed_player_host_preflight_for(Some("aarch64-linux-android"))
+    let CapabilityPreflight::Unavailable(reason) = packed_player_host_preflight_for(Some("aarch64-linux-android"))
     else {
         panic!("an unclaimed packed-player host must be unavailable");
     };
@@ -214,10 +204,7 @@ fn successful_gpu_probe_runs_the_child_test() {
 
 #[test]
 fn audio_output_probe_controls_capability_availability() {
-    assert_eq!(
-        classify_audio_output_device(Ok(())),
-        CapabilityPreflight::Ready
-    );
+    assert_eq!(classify_audio_output_device(Ok(())), CapabilityPreflight::Ready);
 
     let CapabilityPreflight::Unavailable(reason) =
         classify_audio_output_device(Err("injected missing output device".to_owned()))
@@ -255,12 +242,8 @@ fn a_tool_is_unavailable_only_when_it_is_not_on_path() {
         (ProbeKind::Kubectl, KUBECTL),
     ] {
         let name = kind.name();
-        assert_eq!(
-            classify_tool(kind, tool, Ok(exited(0, ""))),
-            CapabilityPreflight::Ready
-        );
-        let CapabilityPreflight::Unavailable(reason) =
-            classify_tool(kind, tool, Err(Error::from(ErrorKind::NotFound)))
+        assert_eq!(classify_tool(kind, tool, Ok(exited(0, ""))), CapabilityPreflight::Ready);
+        let CapabilityPreflight::Unavailable(reason) = classify_tool(kind, tool, Err(Error::from(ErrorKind::NotFound)))
         else {
             panic!("a missing {} must be unavailable", tool.program);
         };
@@ -339,8 +322,7 @@ fn no_running_oci_engine_is_unavailable_with_what_each_said() {
 
 #[test]
 fn network_isolation_probe_failure_is_unavailable() {
-    let CapabilityPreflight::Unavailable(reason) =
-        classify_network_isolation(Err("injected netem denial".to_owned()))
+    let CapabilityPreflight::Unavailable(reason) = classify_network_isolation(Err("injected netem denial".to_owned()))
     else {
         panic!("network isolation probe failure must be unavailable");
     };
@@ -350,10 +332,7 @@ fn network_isolation_probe_failure_is_unavailable() {
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 #[test]
 fn vulkan_av1_decoder_capability_is_ready_when_the_decoder_accepts_the_adapter() {
-    assert_eq!(
-        classify_vulkan_av1_decoder(Ok(true)),
-        CapabilityPreflight::Ready
-    );
+    assert_eq!(classify_vulkan_av1_decoder(Ok(true)), CapabilityPreflight::Ready);
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -378,9 +357,9 @@ fn vulkan_av1_decoder_capability_is_unavailable_with_the_decoders_device_reason(
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 #[test]
 fn vulkan_av1_decoder_preflight_fails_when_the_probe_asks_wrongly_or_the_adapter_breaks() {
-    let CapabilityPreflight::Failed(reason) = classify_vulkan_av1_decoder(Err(
-        GpuProbeFailure::new("initialization-failed", "invalid profile"),
-    )) else {
+    let CapabilityPreflight::Failed(reason) =
+        classify_vulkan_av1_decoder(Err(GpuProbeFailure::new("initialization-failed", "invalid profile")))
+    else {
         panic!("a request the decoder refuses for its codec is the probe's defect");
     };
     assert!(
@@ -429,9 +408,7 @@ fn an_unreadable_av1_decode_requirement_fails_whatever_the_probe_found() {
         CapabilityPreflight::Ready,
         CapabilityPreflight::Unavailable("injected decline".to_owned()),
     ] {
-        let CapabilityPreflight::Failed(reason) =
-            require_av1_decode(Some(OsStr::new("yes")), preflight)
-        else {
+        let CapabilityPreflight::Failed(reason) = require_av1_decode(Some(OsStr::new("yes")), preflight) else {
             panic!("a requirement that is not unset, 0 or 1 must fail");
         };
         assert_eq!(
@@ -452,8 +429,7 @@ fn apple_hardware_av1_decoder_capability_is_ready_when_videotoolbox_reports_it()
 #[test]
 fn apple_hardware_av1_decoder_capability_is_unavailable_without_decoder_or_apple_host() {
     for support in [Some(false), None] {
-        let CapabilityPreflight::Unavailable(reason) = classify_apple_av1_hardware_decoder(support)
-        else {
+        let CapabilityPreflight::Unavailable(reason) = classify_apple_av1_hardware_decoder(support) else {
             panic!("an absent Apple hardware AV1 decoder must be unavailable");
         };
 
@@ -480,9 +456,7 @@ fn unset_target_device_is_unavailable_with_one_fixed_hint_per_target() {
              ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID is not set",
         ),
     ] {
-        let CapabilityPreflight::Unavailable(reason) =
-            preflight_target_device(target, &mut |_| None)
-        else {
+        let CapabilityPreflight::Unavailable(reason) = preflight_target_device(target, &mut |_| None) else {
             panic!("an unset {target:?} device must be unavailable");
         };
         assert_eq!(reason, expected);

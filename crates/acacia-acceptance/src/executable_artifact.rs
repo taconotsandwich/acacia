@@ -12,10 +12,7 @@ mod error;
 mod host_destination;
 mod locations;
 
-use capture::{
-    CapturedExecutable, permission_identity, platform_file_identity, same_file_identity,
-    stable_metadata,
-};
+use capture::{CapturedExecutable, permission_identity, platform_file_identity, same_file_identity, stable_metadata};
 use capture::{MAX_EXECUTABLE_BYTES, PermissionIdentity, PlatformFileIdentity, capture_executable};
 pub(crate) use error::ExecutableArtifactError;
 use host_destination::{prepare_host_destination, validate_hosted_path};
@@ -74,10 +71,7 @@ impl ExecutableRole {
             }
             Self::WasmBindgen => format!("wasm-bindgen{}", std::env::consts::EXE_SUFFIX),
             Self::TargetDeviceRunner => {
-                format!(
-                    "acacia-target-device-runner{}",
-                    std::env::consts::EXE_SUFFIX
-                )
+                format!("acacia-target-device-runner{}", std::env::consts::EXE_SUFFIX)
             }
         }
     }
@@ -93,10 +87,7 @@ pub(crate) struct ExecutableFileIdentity {
 }
 
 impl ExecutableFileIdentity {
-    pub(crate) fn from_observed_bytes(
-        canonical_path: PathBuf,
-        bytes: &[u8],
-    ) -> Result<Self, String> {
+    pub(crate) fn from_observed_bytes(canonical_path: PathBuf, bytes: &[u8]) -> Result<Self, String> {
         if !canonical_path.is_absolute() {
             return Err(format!(
                 "executable identity path `{}` is not absolute",
@@ -201,13 +192,12 @@ impl ExecutableFileIdentity {
             )
         })?;
         pending.identity().validate_same_artifact(self)?;
-        let canonical_path =
-            validate_hosted_path(&pending.prepared, &pending.hosted).map_err(|error| {
-                format!(
-                    "validate isolated host for executable `{}`: {error}",
-                    self.canonical_path.display(),
-                )
-            })?;
+        let canonical_path = validate_hosted_path(&pending.prepared, &pending.hosted).map_err(|error| {
+            format!(
+                "validate isolated host for executable `{}`: {error}",
+                self.canonical_path.display(),
+            )
+        })?;
         let hosted = pending.identity_with_path(canonical_path);
         hosted.validate_same_artifact(self)?;
         pending.commit();
@@ -257,9 +247,7 @@ impl ExecutableFileIdentity {
     }
 }
 
-pub(crate) fn executable_identity_token(
-    executables: &[(&str, &ExecutableFileIdentity)],
-) -> Result<String, String> {
+pub(crate) fn executable_identity_token(executables: &[(&str, &ExecutableFileIdentity)]) -> Result<String, String> {
     let mut projection = Vec::new();
     for (label, executable) in executables {
         let path = executable.canonical_path.to_str().ok_or_else(|| {
@@ -298,15 +286,10 @@ pub(crate) struct RequiredExecutableArtifact {
 }
 
 impl RequiredExecutableArtifact {
-    pub(crate) fn capture(
-        role: ExecutableRole,
-        candidate: PathBuf,
-    ) -> Result<Self, ExecutableArtifactError> {
+    pub(crate) fn capture(role: ExecutableRole, candidate: PathBuf) -> Result<Self, ExecutableArtifactError> {
         let captured = capture_executable(candidate).map_err(|error| error.with_role(role))?;
         let canonical_path = captured.identity.canonical_path.clone();
-        if canonical_path.file_name().and_then(|name| name.to_str())
-            != Some(role.file_name().as_str())
-        {
+        if canonical_path.file_name().and_then(|name| name.to_str()) != Some(role.file_name().as_str()) {
             return Err(ExecutableArtifactError::WrongFileName {
                 role,
                 canonical_path,
@@ -343,13 +326,10 @@ impl RequiredExecutableArtifact {
         self.identity.byte_length
     }
 
-    pub(crate) fn copy_into(
-        &self,
-        directory: &Path,
-    ) -> Result<HostedExecutableArtifact, ExecutableArtifactError> {
+    pub(crate) fn copy_into(&self, directory: &Path) -> Result<HostedExecutableArtifact, ExecutableArtifactError> {
         let destination = directory.join(self.role.file_name());
-        let mut source = capture_executable(self.identity.canonical_path.clone())
-            .map_err(|error| error.with_role(self.role))?;
+        let mut source =
+            capture_executable(self.identity.canonical_path.clone()).map_err(|error| error.with_role(self.role))?;
         if source.identity != self.identity {
             return Err(ExecutableArtifactError::Changed {
                 expected: Box::new(self.clone()),
@@ -365,13 +345,11 @@ impl RequiredExecutableArtifact {
                 source,
             }
         })?;
-        let pending = copy_file_create_new(&mut source, prepared).map_err(|source| {
-            ExecutableArtifactError::Copy {
-                role: self.role,
-                source_path: self.identity.canonical_path.clone(),
-                destination: destination.clone(),
-                source,
-            }
+        let pending = copy_file_create_new(&mut source, prepared).map_err(|source| ExecutableArtifactError::Copy {
+            role: self.role,
+            source_path: self.identity.canonical_path.clone(),
+            destination: destination.clone(),
+            source,
         })?;
         let readback = pending.required_artifact(self.role);
         if !readback.identity.same_artifact_content(&self.identity) {
@@ -380,13 +358,12 @@ impl RequiredExecutableArtifact {
                 observed: Box::new(readback),
             });
         }
-        let canonical_path =
-            validate_hosted_path(&pending.prepared, &pending.hosted).map_err(|source| {
-                ExecutableArtifactError::HostIsolation {
-                    role: self.role,
-                    source,
-                }
-            })?;
+        let canonical_path = validate_hosted_path(&pending.prepared, &pending.hosted).map_err(|source| {
+            ExecutableArtifactError::HostIsolation {
+                role: self.role,
+                source,
+            }
+        })?;
         let hosted = Self {
             role: self.role,
             identity: pending.identity_with_path(canonical_path),
@@ -411,9 +388,7 @@ struct PendingHostedCopy {
 
 impl PendingHostedCopy {
     fn identity(&self) -> &ExecutableFileIdentity {
-        self.identity
-            .as_ref()
-            .expect("pending hosted copy was fully read back")
+        self.identity.as_ref().expect("pending hosted copy was fully read back")
     }
 
     fn identity_with_path(&self, canonical_path: PathBuf) -> ExecutableFileIdentity {
@@ -516,10 +491,7 @@ fn hash_bounded(reader: &mut impl Read) -> io::Result<StreamedIdentity> {
     copy_and_hash_bounded(reader, &mut sink)
 }
 
-fn copy_and_hash_bounded(
-    reader: &mut impl Read,
-    writer: &mut impl Write,
-) -> io::Result<StreamedIdentity> {
+fn copy_and_hash_bounded(reader: &mut impl Read, writer: &mut impl Write) -> io::Result<StreamedIdentity> {
     let mut hasher = Sha256::new();
     let mut byte_length = 0_u64;
     let mut chunk = [0_u8; 64 * 1024];
@@ -568,11 +540,7 @@ impl HostedExecutableArtifact {
         retained: &RequiredExecutableArtifact,
     ) -> Result<(), ExecutableArtifactError> {
         self.artifact.validate_unchanged()?;
-        if self
-            .artifact
-            .identity
-            .same_artifact_content(&retained.identity)
-        {
+        if self.artifact.identity.same_artifact_content(&retained.identity) {
             Ok(())
         } else {
             Err(ExecutableArtifactError::CopyMismatch {

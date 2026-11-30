@@ -32,9 +32,13 @@ fn one_surface_costs_its_own_loss() {
 #[test]
 fn two_surfaces_accumulate() {
     let [thin, thick] = entities();
-    let total = through_surfaces(vec![thin, thick], None, |entity| {
-        if entity == thin { THIN } else { THICK }
-    });
+    let total = through_surfaces(
+        vec![thin, thick],
+        None,
+        |entity| {
+            if entity == thin { THIN } else { THICK }
+        },
+    );
     assert_eq!(
         total,
         Some(OcclusionParams {

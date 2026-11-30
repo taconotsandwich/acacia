@@ -4,9 +4,8 @@ use std::{hint::black_box, sync::Arc, time::Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioInspection, AudioLiveCommand, AudioLiveContext, AudioLiveEdit,
-    AudioLiveOutcome, AudioLiveRequest, AudioLiveResponse, AudioLiveSession, AudioMixer,
-    AudioPlugin, AudioState, PlayOptions,
+    AudioClip, AudioInspection, AudioLiveCommand, AudioLiveContext, AudioLiveEdit, AudioLiveOutcome, AudioLiveRequest,
+    AudioLiveResponse, AudioLiveSession, AudioMixer, AudioPlugin, AudioState, PlayOptions,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -14,9 +13,7 @@ use crate::live::views::{
     LiveSource,
     profiler::{MAX_ROWS, ProfilerText, ProfilerView},
 };
-use acacia_audio_session_editor::live::{
-    LiveCommandId, LiveCommandState, LiveObservation, LiveStatus,
-};
+use acacia_audio_session_editor::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
 
 pub const VOICES: usize = 256;
 pub const LOOKS: usize = 50;
@@ -50,18 +47,10 @@ impl ProfilerWorkload {
         for voice in 0..VOICES {
             let hz = 200.0 + voice as f32;
             let samples: Arc<[f32]> = (0..RATE / 5)
-                .map(|frame| {
-                    0.001 * (2.0 * std::f32::consts::PI * hz * frame as f32 / RATE as f32).sin()
-                })
+                .map(|frame| 0.001 * (2.0 * std::f32::consts::PI * hz * frame as f32 / RATE as f32).sin())
                 .collect();
             let frames = samples.len();
-            let clip = AudioClip::buffered(
-                samples,
-                RATE as u32,
-                1,
-                frames as u64,
-                frames as f64 / RATE as f64,
-            );
+            let clip = AudioClip::buffered(samples, RATE as u32, 1, frames as u64, frames as f64 / RATE as f64);
             state
                 .play(
                     &clip,
@@ -104,11 +93,7 @@ impl ProfilerWorkload {
                 processors: None,
                 capture: None,
             };
-            answer = black_box(
-                self.session
-                    .process(black_box(&self.request), &mut context)
-                    .unwrap(),
-            );
+            answer = black_box(self.session.process(black_box(&self.request), &mut context).unwrap());
         }
         answer
     }

@@ -80,13 +80,11 @@ impl PlayPresentation {
             dock: Rc::clone(dock),
             replaced_tab: Rc::default(),
             events: Rc::clone(events),
-            hooks: Rc::new(Cell::new(
-                if session.borrow().play_session_state().can_enter() {
-                    PlayHooks::Edit
-                } else {
-                    PlayHooks::Active
-                },
-            )),
+            hooks: Rc::new(Cell::new(if session.borrow().play_session_state().can_enter() {
+                PlayHooks::Edit
+            } else {
+                PlayHooks::Active
+            })),
         }
     }
 
@@ -209,20 +207,15 @@ impl PlayPresentation {
     ) -> Result<Option<ScriptBuildStart>, PlayActionError> {
         match self.apply(surface, PlayAction::Enter) {
             Ok(_) => Ok(None),
-            Err(error)
-                if crate::play_runtime::play_error_requires_native_plugin_build(
-                    error.play_error(),
-                ) =>
-            {
-                self.build_then_play(
+            Err(error) if crate::play_runtime::play_error_requires_native_plugin_build(error.play_error()) => self
+                .build_then_play(
                     background,
                     PendingPlayBuilds {
                         native_plugins: true,
                         scripts: false,
                     },
                     surface,
-                )
-            }
+                ),
             Err(error) => Err(error),
         }
     }
@@ -290,10 +283,7 @@ impl PlayPresentation {
             }
             PlayAction::Step => {
                 if !self.can_step_once() {
-                    return Err(PlayError::backend(
-                        "play session must be Paused before it can step",
-                    )
-                    .into());
+                    return Err(PlayError::backend("play session must be Paused before it can step").into());
                 }
                 self.step(surface, 1).map_err(PlayError::backend)?;
             }
@@ -305,17 +295,13 @@ impl PlayPresentation {
     /// Enter through the canonical session command and apply its visible side
     /// effects. The returned command is unchanged, including its message and
     /// refresh hints, so a visible host-route adapter can encode it directly.
-    pub fn enter(
-        &self,
-        surface: Option<RenderBufferMetrics>,
-    ) -> Result<EditorCommandResult, PlayActionError> {
+    pub fn enter(&self, surface: Option<RenderBufferMetrics>) -> Result<EditorCommandResult, PlayActionError> {
         self.cancel_build_check();
         let entering = self.session.borrow().play_session_state().can_enter();
         if entering {
             self.render.clear_timeline_scrub();
             self.hooks.set(PlayHooks::Active);
-            self.events
-                .run_hooks(PlayModeHook::ExitingEditMode, &self.session);
+            self.events.run_hooks(PlayModeHook::ExitingEditMode, &self.session);
         }
         let current = self.session.borrow().play_viewport();
         let viewport = surface.map_or(
@@ -369,8 +355,7 @@ impl PlayPresentation {
             let panel = self.replaced_tab.borrow_mut().take();
             panel.is_some_and(|panel| {
                 let mut dock = self.dock.borrow_mut();
-                let restored =
-                    dock.select_panel_in_place_of(&panel, acacia_editor::panels::GAME_VIEW);
+                let restored = dock.select_panel_in_place_of(&panel, acacia_editor::panels::GAME_VIEW);
                 if restored {
                     self.save_dock(&dock);
                 }
@@ -383,31 +368,27 @@ impl PlayPresentation {
 
     fn begin_stop(&self) {
         let stopping = self.session.borrow().play_session_state().can_stop();
-        if self.hooks.get() != PlayHooks::Exiting
-            && (self.hooks.get() == PlayHooks::Active || stopping)
-        {
+        if self.hooks.get() != PlayHooks::Exiting && (self.hooks.get() == PlayHooks::Active || stopping) {
             self.hooks.set(PlayHooks::Exiting);
-            self.events
-                .run_hooks(PlayModeHook::ExitingPlayMode, &self.session);
+            self.events.run_hooks(PlayModeHook::ExitingPlayMode, &self.session);
         }
     }
 
     fn entered_edit(&self) {
         if self.hooks.replace(PlayHooks::Edit) != PlayHooks::Edit {
-            self.events
-                .run_hooks(PlayModeHook::EnteringEditMode, &self.session);
+            self.events.run_hooks(PlayModeHook::EnteringEditMode, &self.session);
         }
     }
 
     fn save_dock(&self, dock: &DockState) {
         if let Err(error) = dock.save() {
             tracing::error!("failed to save dock layout: {error}");
-            self.session.borrow_mut().push_console_entry(
-                acacia_editor::state::ConsoleEntry::error(
+            self.session
+                .borrow_mut()
+                .push_console_entry(acacia_editor::state::ConsoleEntry::error(
                     format!("Failed to save dock layout: {error}"),
                     "dock",
-                ),
-            );
+                ));
         }
     }
 
@@ -452,11 +433,7 @@ impl PlayPresentation {
     /// View shows the frame the session drew. Unlike the toolbar/live
     /// adapters, this accepts both Playing and Paused, matching
     /// `EditorApplication.StepFrame` exactly.
-    pub fn step(
-        &self,
-        surface: Option<RenderBufferMetrics>,
-        frames: u32,
-    ) -> Result<EditorCommandResult, String> {
+    pub fn step(&self, surface: Option<RenderBufferMetrics>, frames: u32) -> Result<EditorCommandResult, String> {
         let stepped = {
             let mut session = self.session.borrow_mut();
             let viewport = surface.map(|surface| surface.play_viewport(session.play_viewport()));

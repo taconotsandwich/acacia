@@ -1,6 +1,6 @@
 use crate::{
-    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, RhiResult,
-    TextureFormatFeatures, TextureUsages, first_graphics_feature_name,
+    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, RhiResult, TextureFormatFeatures, TextureUsages,
+    first_graphics_feature_name,
 };
 
 use super::{GraphicsLimitRequirements, GraphicsRequirements};
@@ -34,14 +34,9 @@ impl GraphicsRequirements {
             return Err(RhiError::RequiredFormatUnsupported {
                 format: required.format,
                 required_usages: required.required_usages,
-                supported_usages: advertised.map_or(TextureUsages::empty(), |advertised| {
-                    advertised.allowed_usages
-                }),
+                supported_usages: advertised.map_or(TextureUsages::empty(), |advertised| advertised.allowed_usages),
                 required_features: required.required_features,
-                supported_features: advertised
-                    .map_or(TextureFormatFeatures::empty(), |advertised| {
-                        advertised.features
-                    }),
+                supported_features: advertised.map_or(TextureFormatFeatures::empty(), |advertised| advertised.features),
             });
         }
 
@@ -62,10 +57,7 @@ impl GraphicsRequirements {
             PREFERRED_MAX_BIND_GROUPS,
             supported.limits.max_bind_groups,
         );
-        if normalized
-            .features
-            .contains(GraphicsFeatures::TEXTURE_BINDING_ARRAY)
-        {
+        if normalized.features.contains(GraphicsFeatures::TEXTURE_BINDING_ARRAY) {
             normalized.limits.max_sampled_textures_per_shader_stage = with_preference(
                 normalized.limits.max_sampled_textures_per_shader_stage,
                 PREFERRED_BINDING_ARRAY_ELEMENTS_PER_SHADER_STAGE,
@@ -94,14 +86,10 @@ fn required_feature_missing(feature: GraphicsFeatures) -> RhiError {
 }
 
 fn validate_feature_limit_coherence(required: &GraphicsRequirements) -> RhiResult<()> {
-    if required.limits.max_immediate_data_size > 0
-        && !required.features.contains(GraphicsFeatures::IMMEDIATE_DATA)
-    {
+    if required.limits.max_immediate_data_size > 0 && !required.features.contains(GraphicsFeatures::IMMEDIATE_DATA) {
         return Err(required_feature_missing(GraphicsFeatures::IMMEDIATE_DATA));
     }
-    if required.limits.max_multiview_view_count > 1
-        && !required.features.contains(GraphicsFeatures::MULTIVIEW)
-    {
+    if required.limits.max_multiview_view_count > 1 && !required.features.contains(GraphicsFeatures::MULTIVIEW) {
         return Err(required_feature_missing(GraphicsFeatures::MULTIVIEW));
     }
     Ok(())
@@ -122,10 +110,7 @@ fn with_preference(hard_requirement: u32, preference: u32, support: u32) -> u32 
     hard_requirement.max(preference.min(support))
 }
 
-pub(super) fn validate_limits(
-    required: &GraphicsLimitRequirements,
-    supported: &GraphicsLimits,
-) -> RhiResult<()> {
+pub(super) fn validate_limits(required: &GraphicsLimitRequirements, supported: &GraphicsLimits) -> RhiResult<()> {
     macro_rules! maximum_limits {
         ($($field:ident),+ $(,)?) => {
             $(

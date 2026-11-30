@@ -1,13 +1,12 @@
 use std::{collections::BTreeSet, fmt};
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, MutationId, MutationSource, NegativeControl,
-    NegativeControlId, OracleId,
+    EvidenceDefinitionId, EvidenceDigest, MutationId, MutationSource, NegativeControl, NegativeControlId, OracleId,
 };
 
 use crate::evidence::{
-    ExpectedValueAuthorityKind, ObservationContract, ObservationExpectation, ObservationId,
-    ObservationRequirement, ObservationSetContract, ObservationValue,
+    ExpectedValueAuthorityKind, ObservationContract, ObservationExpectation, ObservationId, ObservationRequirement,
+    ObservationSetContract, ObservationValue,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -18,10 +17,7 @@ pub(crate) struct ScenarioNegativeControlBinding {
 
 impl ScenarioNegativeControlBinding {
     #[must_use]
-    pub(crate) const fn new(
-        negative_control: NegativeControl,
-        oracle_observation_id: ObservationId,
-    ) -> Self {
+    pub(crate) const fn new(negative_control: NegativeControl, oracle_observation_id: ObservationId) -> Self {
         Self {
             negative_control,
             oracle_observation_id,
@@ -105,12 +101,10 @@ impl ScenarioEvidencePolicy {
                 });
             }
             if !oracle_observations.contains(binding.oracle_observation_id()) {
-                return Err(
-                    ScenarioEvidencePolicyError::UnknownNegativeControlObservation {
-                        control_id: control.id.clone(),
-                        observation_id: binding.oracle_observation_id().clone(),
-                    },
-                );
+                return Err(ScenarioEvidencePolicyError::UnknownNegativeControlObservation {
+                    control_id: control.id.clone(),
+                    observation_id: binding.oracle_observation_id().clone(),
+                });
             }
             if control.mutation.trim().is_empty() {
                 return Err(ScenarioEvidencePolicyError::BlankNegativeControlField {
@@ -125,8 +119,7 @@ impl ScenarioEvidencePolicy {
                 });
             }
         }
-        negative_control_bindings
-            .sort_by(|left, right| left.negative_control().id.cmp(&right.negative_control().id));
+        negative_control_bindings.sort_by(|left, right| left.negative_control().id.cmp(&right.negative_control().id));
         Ok(Self {
             evidence_id,
             oracle_id,
@@ -173,10 +166,7 @@ impl ScenarioEvidencePolicy {
     }
 
     #[must_use]
-    pub(crate) fn negative_control_source(
-        &self,
-        control_id: &NegativeControlId,
-    ) -> Option<MutationSource> {
+    pub(crate) fn negative_control_source(&self, control_id: &NegativeControlId) -> Option<MutationSource> {
         let binding = self.negative_control_binding(control_id)?;
         let control = binding.negative_control();
         let mut encoded = Vec::new();
@@ -188,10 +178,7 @@ impl ScenarioEvidencePolicy {
         push_text(&mut encoded, control.mutation_id.as_str());
         push_text(&mut encoded, &control.mutation);
         push_text(&mut encoded, &control.expected_detection);
-        Some(MutationSource::control_stimulus(
-            control.id.clone(),
-            encoded,
-        ))
+        Some(MutationSource::control_stimulus(control.id.clone(), encoded))
     }
 
     #[must_use]
@@ -270,10 +257,9 @@ impl fmt::Display for ScenarioEvidencePolicyError {
                 formatter,
                 "oracle observation `{observation_id}` is absent from the observation contract"
             ),
-            Self::OptionalOracleObservation { observation_id } => write!(
-                formatter,
-                "oracle observation `{observation_id}` must be required"
-            ),
+            Self::OptionalOracleObservation { observation_id } => {
+                write!(formatter, "oracle observation `{observation_id}` must be required")
+            }
             Self::DuplicateNegativeControlId { control_id } => write!(
                 formatter,
                 "scenario evidence policy repeats negative-control ID `{control_id}`"
@@ -282,10 +268,7 @@ impl fmt::Display for ScenarioEvidencePolicyError {
                 formatter,
                 "scenario evidence policy repeats mutation ID `{mutation_id}`"
             ),
-            Self::UnknownNegativeControlOracle {
-                control_id,
-                oracle_id,
-            } => write!(
+            Self::UnknownNegativeControlOracle { control_id, oracle_id } => write!(
                 formatter,
                 "negative control `{control_id}` references undeclared oracle `{oracle_id}`"
             ),
@@ -297,10 +280,9 @@ impl fmt::Display for ScenarioEvidencePolicyError {
                 "negative control `{control_id}` references observation `{observation_id}` outside \
                  the exact oracle observation set"
             ),
-            Self::BlankNegativeControlField { control_id, field } => write!(
-                formatter,
-                "negative control `{control_id}` has blank {field}"
-            ),
+            Self::BlankNegativeControlField { control_id, field } => {
+                write!(formatter, "negative control `{control_id}` has blank {field}")
+            }
         }
     }
 }
@@ -323,10 +305,7 @@ fn push_contract(encoded: &mut Vec<u8>, contract: &ObservationContract) {
             push_text(encoded, "exact");
             push_value(encoded, expected);
         }
-        ObservationExpectation::WithinAbsolute {
-            expected,
-            tolerance,
-        } => {
+        ObservationExpectation::WithinAbsolute { expected, tolerance } => {
             push_text(encoded, "within-absolute");
             push_value(encoded, expected);
             push_value(encoded, tolerance);
@@ -365,9 +344,7 @@ fn push_contract(encoded: &mut Vec<u8>, contract: &ObservationContract) {
     );
     push_text(
         encoded,
-        authority
-            .artifact_id()
-            .map_or("", |artifact_id| artifact_id.as_str()),
+        authority.artifact_id().map_or("", |artifact_id| artifact_id.as_str()),
     );
     push_text(
         encoded,

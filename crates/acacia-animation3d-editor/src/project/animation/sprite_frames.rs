@@ -65,15 +65,9 @@ fn out_of_range(index: usize) -> EditorProjectError {
 /// A frame's fields. Frames trade these rather than swapping tables: `toml_edit`
 /// prints a parsed table at the position it was read from, so a table moved within
 /// the array would print where it started.
-fn frame_fields(
-    frames: &ArrayOfTables,
-    index: usize,
-) -> Result<Vec<(String, Item)>, EditorProjectError> {
+fn frame_fields(frames: &ArrayOfTables, index: usize) -> Result<Vec<(String, Item)>, EditorProjectError> {
     let frame = frames.get(index).ok_or_else(|| out_of_range(index))?;
-    Ok(frame
-        .iter()
-        .map(|(key, item)| (key.to_owned(), item.clone()))
-        .collect())
+    Ok(frame.iter().map(|(key, item)| (key.to_owned(), item.clone())).collect())
 }
 
 fn set_frame_fields(
@@ -238,9 +232,7 @@ pub(crate) fn sprite_animation_clip_set_direction(
     direction: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     if !SPRITE_CLIP_DIRECTIONS.contains(&direction) {
-        return Err(invalid(format!(
-            "{direction:?} is not a playback direction"
-        )));
+        return Err(invalid(format!("{direction:?} is not a playback direction")));
     }
     edit_clip(
         service,

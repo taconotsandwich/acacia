@@ -58,16 +58,15 @@ impl Fixture {
 
     fn render(&mut self, frames: usize, chunk: usize) -> Vec<f32> {
         let mut output = vec![0.0; frames];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                for command in self.receiver.try_iter() {
-                    self.engine.apply_command(command).unwrap();
-                }
-                for block in output.chunks_mut(chunk) {
-                    self.engine.render(block, block.len(), 1, 1000);
-                    self.engine.advance_clock(block.len() as u64);
-                }
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            for command in self.receiver.try_iter() {
+                self.engine.apply_command(command).unwrap();
+            }
+            for block in output.chunks_mut(chunk) {
+                self.engine.render(block, block.len(), 1, 1000);
+                self.engine.advance_clock(block.len() as u64);
+            }
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         output
     }
@@ -107,10 +106,7 @@ fn modulator_restart_replays_phase_and_seed_without_changing_handle_or_transport
             let before = f.audio.voice_monitor(f.voice).unwrap().position_seconds();
             f.audio.restart_modulator(f.handle).unwrap();
             assert_eq!(f.render(64, chunk), expected);
-            assert_eq!(
-                f.audio.modulator_handle(f.voice, 0).unwrap(),
-                Some(f.handle)
-            );
+            assert_eq!(f.audio.modulator_handle(f.voice, 0).unwrap(), Some(f.handle));
             let after = f.audio.voice_monitor(f.voice).unwrap().position_seconds();
             assert!((after - before - 0.064).abs() < 1e-6);
         }
@@ -171,9 +167,7 @@ fn modulator_restart_clears_sidechain_history() {
     let mut state = acacia_audio_voice::voice::modulation::ModulatorState::new(definition);
     assert!(state.next(1000, 1.0) > 0.9);
     assert!(state.next(1000, 0.0) > 0.9);
-    state.control(
-        acacia_audio_voice::voice::modulation::ModulatorAction::Restart { release: false },
-    );
+    state.control(acacia_audio_voice::voice::modulation::ModulatorAction::Restart { release: false });
     assert_eq!(state.next(1000, 0.0), 0.0);
 }
 
@@ -185,10 +179,7 @@ fn modulator_controls_preserve_pause_and_fail_without_changing_queue_or_identity
     f.audio.restart_modulator(f.handle).unwrap();
     let before = f.audio.voice_monitor(f.voice).unwrap().position_seconds();
     assert_eq!(f.render(64, 64), vec![0.0; 64]);
-    assert_eq!(
-        f.audio.voice_monitor(f.voice).unwrap().position_seconds(),
-        before
-    );
+    assert_eq!(f.audio.voice_monitor(f.voice).unwrap().position_seconds(), before);
     f.audio.resume(f.voice).unwrap();
     assert_eq!(f.render(1, 1), vec![0.0]);
     for _ in 0..8 {
@@ -202,17 +193,10 @@ fn modulator_controls_preserve_pause_and_fail_without_changing_queue_or_identity
         f.audio.release_modulator(f.handle),
         Err(AudioError::CommandQueueFull)
     ));
-    assert_eq!(
-        f.audio.modulator_handle(f.voice, 0).unwrap(),
-        Some(f.handle)
-    );
+    assert_eq!(f.audio.modulator_handle(f.voice, 0).unwrap(), Some(f.handle));
     assert!((f.render(1, 1)[0] - 0.1).abs() < 1e-5);
     let stale = f.handle;
-    let random = f
-        .audio
-        .set_modulator(f.voice, 0, Some(definition()))
-        .unwrap()
-        .unwrap();
+    let random = f.audio.set_modulator(f.voice, 0, Some(definition())).unwrap().unwrap();
     assert!(f.audio.restart_modulator(stale).is_err());
     assert!(f.audio.release_modulator(stale).is_err());
     assert!(f.audio.release_modulator(random).is_err());

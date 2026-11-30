@@ -1,8 +1,6 @@
 use std::ptr;
 
-use acacia_rhi::{
-    AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult, take_direct_writes,
-};
+use acacia_rhi::{AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult, take_direct_writes};
 use objc2_metal::MTLStorageMode;
 
 use super::{device::MetalDevice, submission::submission_completed};
@@ -46,11 +44,7 @@ impl MetalDevice {
             // submission touches the range, and api_gate keeps any other submission from using
             // the buffer before this one is committed.
             unsafe {
-                ptr::copy_nonoverlapping(
-                    write.data.as_ptr(),
-                    bytes.as_ptr().cast::<u8>(),
-                    write.data.len(),
-                );
+                ptr::copy_nonoverlapping(write.data.as_ptr(), bytes.as_ptr().cast::<u8>(), write.data.len());
             }
             if buffer.value.storage_mode() == MTLStorageMode::Managed {
                 buffer.value.did_modify_range(start..end);

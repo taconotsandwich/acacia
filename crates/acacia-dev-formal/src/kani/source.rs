@@ -40,8 +40,8 @@ fn update_source_path(hasher: &mut Sha256, path: &Path) -> Result<(), String> {
     let file_type = metadata.file_type();
     if file_type.is_symlink() {
         update_digest_field(hasher, b"symlink");
-        let target = std::fs::read_link(path)
-            .map_err(|error| format!("read source symlink {}: {error}", path.display()))?;
+        let target =
+            std::fs::read_link(path).map_err(|error| format!("read source symlink {}: {error}", path.display()))?;
         update_digest_field(hasher, target.as_os_str().as_encoded_bytes());
         return Ok(());
     }
@@ -72,8 +72,8 @@ fn source_file_mode(_metadata: &std::fs::Metadata) -> u32 {
 }
 
 fn file_sha256(path: &Path) -> Result<[u8; 32], String> {
-    let mut file = std::fs::File::open(path)
-        .map_err(|error| format!("read source input {}: {error}", path.display()))?;
+    let mut file =
+        std::fs::File::open(path).map_err(|error| format!("read source input {}: {error}", path.display()))?;
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
     loop {

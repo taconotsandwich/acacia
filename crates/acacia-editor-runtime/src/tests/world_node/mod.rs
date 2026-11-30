@@ -9,31 +9,27 @@ use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
 use acacia_editor_play::LiveNodeEdit;
 use acacia_node::file::{SerializedReferenceEntry, SerializedReferenceTable};
 use acacia_node::{
-    DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeError, NodeFile,
-    NodeHeader, NodeSettings, SerializeFn, TransformData2D, TransformData3D,
+    DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeError, NodeFile, NodeHeader,
+    NodeSettings, SerializeFn, TransformData2D, TransformData3D,
 };
 use acacia_script_fields::field_map::FieldMapResource;
 use acacia_script_fields::field_map::{
-    DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
-    dynamic_binary_to_value, seal_script_layout_fingerprint,
+    DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, dynamic_binary_to_value,
+    seal_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus,
-    PacketView, ScriptDispatchControl, ScriptStorageEpoch,
+    DispatchControlRecord, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
+    ScriptDispatchControl, ScriptStorageEpoch,
 };
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 use {
     acacia_script_fields::PendingScriptFields,
     acacia_scripting_core::{
-        FfiEntity, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot,
-        ScriptTypeId, ScriptTypeMap,
+        FfiEntity, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot, ScriptTypeId, ScriptTypeMap,
     },
 };
-use {
-    acacia_script_fields::reference_table::GCHandle,
-    acacia_scripting_core::script_host::CallbackMask,
-};
+use {acacia_script_fields::reference_table::GCHandle, acacia_scripting_core::script_host::CallbackMask};
 
 use super::{apply_to_live_world as apply_to_world, canonicalize_file};
 
@@ -105,9 +101,9 @@ fn late_failure_descriptor() -> NodeComponentDescriptor {
             .map(|component| Value::Integer(component.value)))
     });
     let deserialize: DeserializeFn = Arc::new(|world, entity, value| {
-        let value = value.as_integer().ok_or_else(|| {
-            atomic_component_error("AtomicLateFailureComponent", "expected integer")
-        })?;
+        let value = value
+            .as_integer()
+            .ok_or_else(|| atomic_component_error("AtomicLateFailureComponent", "expected integer"))?;
         let component = AtomicLateFailureComponent { value };
         world.add_component(entity, component);
         if component.value == 99 {
@@ -127,10 +123,7 @@ fn late_failure_descriptor() -> NodeComponentDescriptor {
     .with_authoring(serialize, None)
 }
 
-unsafe extern "C" fn capture_live_apply_dispatch_epoch(
-    packet_ptr: *mut u8,
-    packet_len: u32,
-) -> u32 {
+unsafe extern "C" fn capture_live_apply_dispatch_epoch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     // SAFETY: This function is installed only as `ScriptDispatcher::dispatch_packet`, so it is
     // called under the `ManagedScriptDispatchPacketFn` contract: `packet_ptr` addresses one packet
     // buffer and `packet_len` is its full writable capacity. The dispatcher owns that buffer and
@@ -146,11 +139,9 @@ unsafe extern "C" fn capture_live_apply_dispatch_epoch(
         )
         .unwrap();
     LIVE_APPLY_DISPATCH_EPOCHS.with(|captured| {
-        captured.borrow_mut().extend(
-            controls
-                .iter()
-                .map(|control| (control.control, request.storage_epoch)),
-        );
+        captured
+            .borrow_mut()
+            .extend(controls.iter().map(|control| (control.control, request.storage_epoch)));
     });
     let _interleaved_world = ScriptStorageEpoch::default();
     packet.fill(0);

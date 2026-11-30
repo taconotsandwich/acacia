@@ -1,13 +1,10 @@
 use acacia_input::{InputContextDescriptor, InputResource, config::InputConfig};
 
-use crate::scenario::reviewed_input::{
-    ROUTING_CONFIG, action_id, drive_and_project, reviewed_routing_projection,
-};
+use crate::scenario::reviewed_input::{ROUTING_CONFIG, action_id, drive_and_project, reviewed_routing_projection};
 
 #[test]
 fn space_to_jump_has_exact_neutral_press_held_release_frame_projection() {
-    let config =
-        InputConfig::from_asset_toml(ROUTING_CONFIG).expect("reviewed input map must parse");
+    let config = InputConfig::from_asset_toml(ROUTING_CONFIG).expect("reviewed input map must parse");
     let mut input = InputResource::new();
     let prepared = input
         .prepare_asset_maps("reviewed", &config)

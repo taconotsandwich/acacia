@@ -19,11 +19,7 @@ use super::{parse_node_id, require_non_blank};
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_find_by_name(
-    name_ptr: *const u8,
-    name_len: i32,
-    activity: u8,
-) -> FfiEntity {
+pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len: i32, activity: u8) -> FfiEntity {
     // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
     let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
@@ -64,10 +60,7 @@ pub unsafe extern "C" fn acacia_node_find_by_name(
 /// Find a live user-facing Node by stable UUID.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_node_find_by_id(
-    node_id_ptr: IdIn<'_>,
-    out_entity: Out<'_, FfiEntity>,
-) -> StatusCode {
+pub extern "C" fn acacia_node_find_by_id(node_id_ptr: IdIn<'_>, out_entity: Out<'_, FfiEntity>) -> StatusCode {
     let node_id_ptr = match required(node_id_ptr) {
         Ok(bytes) => bytes,
         Err(err) => return report("node_id_ptr", err),
@@ -109,8 +102,7 @@ pub extern "C" fn acacia_node_get_root_count() -> i32 {
         world
             .entities()
             .filter(|&entity| {
-                acacia_node::is_node_entity(world, entity)
-                    && world.get_component::<Parent>(entity).is_none()
+                acacia_node::is_node_entity(world, entity) && world.get_component::<Parent>(entity).is_none()
             })
             .count() as i32
     })
@@ -140,9 +132,7 @@ pub unsafe extern "C" fn acacia_node_get_roots(out_buf: *mut FfiEntity, buf_len:
     with_world(|world| {
         let mut count = 0usize;
         for entity in world.entities() {
-            if !acacia_node::is_node_entity(world, entity)
-                || world.get_component::<Parent>(entity).is_some()
-            {
+            if !acacia_node::is_node_entity(world, entity) || world.get_component::<Parent>(entity).is_some() {
                 continue;
             }
 

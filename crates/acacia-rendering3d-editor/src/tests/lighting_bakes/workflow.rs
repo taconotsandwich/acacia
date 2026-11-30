@@ -78,10 +78,7 @@ fn saved_scene_worker_reports_progress_and_publishes_canonical_source_without_wo
     let (job, progress) = settle(&mut work, &mut session, &render, id);
     assert_eq!(job.status, EditorJobStatus::Succeeded, "{job:?}");
     assert_eq!(job.progress_percent, 100);
-    assert!(
-        progress,
-        "the real worker reaches the publishing progress boundary"
-    );
+    assert!(progress, "the real worker reaches the publishing progress boundary");
     assert!(job.message.contains("1 baked lighting"), "{job:?}");
     let path = output(project.path());
     assert_eq!(path.extension().unwrap(), "acaciadata");
@@ -91,11 +88,7 @@ fn saved_scene_worker_reports_progress_and_publishes_canonical_source_without_wo
     for index in 0..data.probe_count() {
         let sample = data.sample(index).unwrap();
         assert!(sample.validity > 0.0);
-        assert_eq!(
-            sample.l0,
-            glam::Vec3::ZERO,
-            "no surface emits static radiance"
-        );
+        assert_eq!(sample.l0, glam::Vec3::ZERO, "no surface emits static radiance");
         assert_eq!(sample.l1, [glam::Vec3::ZERO; 3]);
         assert_eq!(
             sample.sky_visibility,
@@ -152,10 +145,7 @@ fn occupied_destination_reports_real_publication_failure_and_preserves_saved_wor
     let (job, _) = settle(&mut work, &mut session, &render, id);
     assert_eq!(job.status, EditorJobStatus::Failed, "{job:?}");
     assert!(job.message.contains("publication failed"), "{job:?}");
-    assert_eq!(
-        std::fs::read(sentinel).unwrap(),
-        b"preserve unrelated bytes"
-    );
+    assert_eq!(std::fs::read(sentinel).unwrap(), b"preserve unrelated bytes");
     assert!(path.is_dir());
     assert_eq!(
         std::fs::read(project.path().join("assets/scene.acacia")).unwrap(),

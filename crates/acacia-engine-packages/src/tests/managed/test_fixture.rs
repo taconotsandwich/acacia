@@ -3,8 +3,7 @@ pub fn editor_managed_engine_fixture() -> Vec<u8> {
 }
 
 pub fn managed_pe_fixture(assembly_name: &str, type_name: Option<(&str, &str)>) -> Vec<u8> {
-    let (strings, module_index, namespace_index, type_index, assembly_index) =
-        strings_heap(assembly_name, type_name);
+    let (strings, module_index, namespace_index, type_index, assembly_index) = strings_heap(assembly_name, type_name);
     let tables = tables_stream(
         module_index,
         namespace_index,
@@ -45,20 +44,12 @@ pub fn managed_pe_fixture(assembly_name: &str, type_name: Option<(&str, &str)>) 
     bytes
 }
 
-fn strings_heap(
-    assembly_name: &str,
-    type_name: Option<(&str, &str)>,
-) -> (Vec<u8>, u16, u16, u16, u16) {
+fn strings_heap(assembly_name: &str, type_name: Option<(&str, &str)>) -> (Vec<u8>, u16, u16, u16, u16) {
     let mut heap = vec![0];
     let module = push_string(&mut heap, "fixture.dll");
     let assembly = push_string(&mut heap, assembly_name);
     let (namespace, name) = type_name
-        .map(|(namespace, name)| {
-            (
-                push_string(&mut heap, namespace),
-                push_string(&mut heap, name),
-            )
-        })
+        .map(|(namespace, name)| (push_string(&mut heap, namespace), push_string(&mut heap, name)))
         .unwrap_or((0, 0));
     (heap, module, namespace, name, assembly)
 }

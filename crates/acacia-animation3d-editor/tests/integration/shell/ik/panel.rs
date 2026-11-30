@@ -4,15 +4,13 @@
 use super::super::skeletal_clip::rig;
 use super::super::*;
 use acacia_animation3d::graph::authoring::{
-    ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema,
-    animation_graph_domain,
+    ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema, animation_graph_domain,
 };
 use acacia_animation3d_editor::ik_authoring::IkPanelView;
 use acacia_editor::session::EditorSession;
 use acacia_graph::{
-    ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphId,
-    GraphSchemaProvider, GraphSourceDocument, GraphValue, GraphVariable, NodeId, OpaqueTable,
-    VariableScope, descriptor,
+    ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphId, GraphSchemaProvider,
+    GraphSourceDocument, GraphValue, GraphVariable, NodeId, OpaqueTable, VariableScope, descriptor,
 };
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
@@ -40,11 +38,7 @@ impl GraphSchemaHooks for AnimationHooks {
             .collect())
     }
 
-    fn validate(
-        &self,
-        _domain: &str,
-        graph: &GraphDocument,
-    ) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
         let mut diagnostics = GraphDiagnostics::new();
         AnimationGraphSchema::new().validate(graph, &mut diagnostics);
         Ok(diagnostics.as_slice().to_vec())
@@ -71,10 +65,7 @@ impl Panel {
         crate::initialize_editor_registry();
         let schema = AnimationGraphSchema::new().schema();
         let node = |key: &str| {
-            let kind = schema
-                .nodes
-                .iter()
-                .find(|kind| kind.reference.key.as_str() == key);
+            let kind = schema.nodes.iter().find(|kind| kind.reference.key.as_str() == key);
             kind.unwrap().instantiate([0.0, 0.0], None).unwrap()
         };
         let (chain, body, foot) = (
@@ -93,11 +84,7 @@ impl Panel {
             extensions: OpaqueTable::new(),
         };
         let weight_id = weight.id;
-        let mut document = GraphDocument::new(
-            GraphId::new(),
-            animation_graph_domain(),
-            ANIMATION_GRAPH_DOMAIN_VERSION,
-        );
+        let mut document = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
         document.nodes.extend([chain, body, foot]);
         document.variables.push(weight);
         let saved = GraphSourceDocument::from_graph(document).unwrap();
@@ -204,9 +191,7 @@ impl Panel {
     pub fn element(&self, id: &str) -> UiElementId {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        document
-            .element_handle(id)
-            .unwrap_or_else(|| panic!("no element {id}"))
+        document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
     pub fn item(&self, view: &str, key: &str, local: &str) -> Option<UiElementId> {
@@ -302,9 +287,7 @@ impl Panel {
 
     /// Choose a row of the open picker.
     pub fn choose(&mut self, value: &str) {
-        let option = self
-            .option(value)
-            .unwrap_or_else(|| panic!("no option {value}"));
+        let option = self.option(value).unwrap_or_else(|| panic!("no option {value}"));
         let point = self.center(option);
         click_at(&mut self.app, point);
         pointer_frame(&mut self.app, [0.0, 0.0], false);
@@ -352,11 +335,9 @@ impl Panel {
         self.thread
             .handle()
             .with_session(move |session| {
-                let (set, _) = session.graphs_mut().set_graph_setting_by_text(
-                    Keys::PROPERTY_SKELETON,
-                    None,
-                    &skeleton,
-                );
+                let (set, _) = session
+                    .graphs_mut()
+                    .set_graph_setting_by_text(Keys::PROPERTY_SKELETON, None, &skeleton);
                 assert!(set.is_success(), "{}", set.message);
             })
             .unwrap();
@@ -381,9 +362,7 @@ impl Panel {
     }
 
     pub fn finish(self) {
-        let Self {
-            mut app, thread, ..
-        } = self;
+        let Self { mut app, thread, .. } = self;
         app.shutdown().unwrap();
         thread.stop().unwrap();
     }

@@ -58,8 +58,7 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
 
 #[test]
 fn each_package_builds_at_most_one_libtest_integration_binary() {
-    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap())
-        .expect("live inventory");
+    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).expect("live inventory");
     let mut separate = BTreeSet::new();
     let mut crowded = Vec::new();
     let mut misnamed = Vec::new();
@@ -230,8 +229,7 @@ fn is_default_package_root(root: &Path, path: &Path) -> bool {
     let Some(package) = path.parent().and_then(Path::parent) else {
         return false;
     };
-    (path.ends_with("src/lib.rs") || path.ends_with("src/main.rs"))
-        && root.join(package).join("Cargo.toml").is_file()
+    (path.ends_with("src/lib.rs") || path.ends_with("src/main.rs")) && root.join(package).join("Cargo.toml").is_file()
 }
 
 // Whether a file lies under some crate's `src/tests/`.
@@ -274,8 +272,7 @@ impl<'ast> syn::visit::Visit<'ast> for TestItems {
     }
 
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
-        self.found |=
-            item.content.is_some() && item.attrs.iter().any(source_modules::requires_test);
+        self.found |= item.content.is_some() && item.attrs.iter().any(source_modules::requires_test);
         syn::visit::visit_item_mod(self, item);
     }
 

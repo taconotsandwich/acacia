@@ -3,9 +3,7 @@ use acacia_api_desc::ComponentDescriptor;
 use super::diagnostics::{component_descriptor_matches_name, editor_diagnostics_for_nodes};
 use super::inspector::{InspectorSection, SectionKind, group_fields_into_sections};
 use super::snapshot::{EditorDirtyState, EditorPanelSnapshot};
-use super::value_format::{
-    format_f32_lossless, format_quat_lossless, format_vec2_lossless, format_vec3_lossless,
-};
+use super::value_format::{format_f32_lossless, format_quat_lossless, format_vec2_lossless, format_vec3_lossless};
 use super::{EditorState, Node, NodeDimension, SelectionState, transform_section_title};
 
 impl EditorState {
@@ -55,10 +53,15 @@ impl EditorState {
             .unwrap_or_default();
         let mut data_asset_types = self.data_asset_type_names.clone();
         let render_texture_type = "RenderTextureAsset";
-        if component_descriptors.iter().flat_map(|component| &component.fields).any(|field| {
-            matches!(&field.ty, acacia_api_desc::FieldType::AssetRef { asset_type: Some(asset_type) }
+        if component_descriptors
+            .iter()
+            .flat_map(|component| &component.fields)
+            .any(|field| {
+                matches!(&field.ty, acacia_api_desc::FieldType::AssetRef { asset_type: Some(asset_type) }
                 if asset_type.key.as_str() == render_texture_type)
-        }) && !data_asset_types.iter().any(|name| name == render_texture_type) {
+            })
+            && !data_asset_types.iter().any(|name| name == render_texture_type)
+        {
             data_asset_types.push(render_texture_type.to_string());
         }
         let mut diagnostics = editor_diagnostics_for_nodes(
@@ -112,9 +115,7 @@ impl EditorState {
                 .find(|node| node.id == self.selected_node_id)
                 .map(|node| match node.dimension {
                     NodeDimension::General => String::new(),
-                    NodeDimension::D2 => {
-                        format_vec2_lossless(node.transform_2d.clone().unwrap_or_default().position)
-                    }
+                    NodeDimension::D2 => format_vec2_lossless(node.transform_2d.clone().unwrap_or_default().position),
                     NodeDimension::D3 => format_vec3_lossless(node.position),
                 })
                 .unwrap_or_default(),
@@ -124,9 +125,7 @@ impl EditorState {
                 .find(|node| node.id == self.selected_node_id)
                 .map(|node| match node.dimension {
                     NodeDimension::General => String::new(),
-                    NodeDimension::D2 => {
-                        format_f32_lossless(node.transform_2d.clone().unwrap_or_default().rotation)
-                    }
+                    NodeDimension::D2 => format_f32_lossless(node.transform_2d.clone().unwrap_or_default().rotation),
                     NodeDimension::D3 => format_quat_lossless(node.rotation),
                 })
                 .unwrap_or_default(),
@@ -136,9 +135,7 @@ impl EditorState {
                 .find(|node| node.id == self.selected_node_id)
                 .map(|node| match node.dimension {
                     NodeDimension::General => String::new(),
-                    NodeDimension::D2 => {
-                        format_vec2_lossless(node.transform_2d.clone().unwrap_or_default().scale)
-                    }
+                    NodeDimension::D2 => format_vec2_lossless(node.transform_2d.clone().unwrap_or_default().scale),
                     NodeDimension::D3 => format_vec3_lossless(node.scale),
                 })
                 .unwrap_or_default(),
@@ -150,9 +147,7 @@ impl EditorState {
             inspector_debug: self.inspector_debug,
             asset_browser_folder: self.asset_browser_folder.clone(),
             active_tool: self.active_tool.clone(),
-            tools: self
-                .tools
-                .for_selection(|target| self.selection_holds(target)),
+            tools: self.tools.for_selection(|target| self.selection_holds(target)),
             viewport_status: self.viewport_status.clone(),
             is_world_dirty: dirty_state.world,
             is_asset_registry_dirty: dirty_state.asset_registry,
@@ -239,19 +234,12 @@ impl EditorState {
             return self.settings_inspector_sections();
         }
 
-        if let Some(node) = self
-            .expanded_nodes
-            .iter()
-            .find(|node| node.id == target.node_id)
-        {
+        if let Some(node) = self.expanded_nodes.iter().find(|node| node.id == target.node_id) {
             return self.node_inspector_sections(node);
         }
 
         if let Some(asset) = self.assets.iter().find(|asset| asset.id == target.asset_id) {
-            return group_fields_into_sections(
-                asset.inspector_fields.clone(),
-                &self.collapsed_sections,
-            );
+            return group_fields_into_sections(asset.inspector_fields.clone(), &self.collapsed_sections);
         }
 
         Vec::new()
@@ -271,8 +259,7 @@ impl EditorState {
     /// A world node's rows grouped into its Node, Transform, component and
     /// script sections.
     fn node_inspector_sections(&self, node: &Node) -> Vec<InspectorSection> {
-        let mut sections =
-            group_fields_into_sections(node.inspector_fields.clone(), &self.collapsed_sections);
+        let mut sections = group_fields_into_sections(node.inspector_fields.clone(), &self.collapsed_sections);
         sections.extend(self.component_inspector_sections(node));
         sections.extend(group_fields_into_sections(
             self.script_inspector_fields(node),
@@ -329,8 +316,7 @@ impl EditorState {
                     }
                     SectionKind::Intrinsic | SectionKind::Transform => None,
                 };
-                section.is_modified |=
-                    baseline_enabled.is_some_and(|enabled| enabled != section.enabled);
+                section.is_modified |= baseline_enabled.is_some_and(|enabled| enabled != section.enabled);
             }
         }
         sections

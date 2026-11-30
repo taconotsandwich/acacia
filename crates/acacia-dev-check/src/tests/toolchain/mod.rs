@@ -40,35 +40,24 @@ fn pin_formats_deserialize_expected_fields() {
     assert_eq!(rust.toolchain.components, ["clippy"]);
     assert_eq!(rust.toolchain.targets, ["wasm32-unknown-unknown"]);
 
-    let dotnet: GlobalJson = serde_json::from_str(
-        r#"{"sdk":{"version":"10.0.401","rollForward":"disable","allowPrerelease":false}}"#,
-    )
-    .unwrap();
+    let dotnet: GlobalJson =
+        serde_json::from_str(r#"{"sdk":{"version":"10.0.401","rollForward":"disable","allowPrerelease":false}}"#)
+            .unwrap();
     assert_eq!(dotnet.sdk.version, "10.0.401");
     assert_eq!(dotnet.sdk.roll_forward, "disable");
     assert!(!dotnet.sdk.allow_prerelease);
 
     let path = Path::new("rust-toolchain.toml");
-    let missing_target = require_pinned_entries(
-        path,
-        "targets",
-        REQUIRED_RUST_TARGETS,
-        &rust.toolchain.targets,
-    )
-    .unwrap_err();
+    let missing_target =
+        require_pinned_entries(path, "targets", REQUIRED_RUST_TARGETS, &rust.toolchain.targets).unwrap_err();
     assert!(
         missing_target.contains("x86_64-pc-windows-gnu")
             && missing_target.contains("aarch64-linux-android")
             && !missing_target.contains("wasm32-unknown-unknown"),
         "missing-target failure must name exactly the absent triples: {missing_target}"
     );
-    let missing_component = require_pinned_entries(
-        path,
-        "components",
-        REQUIRED_RUST_COMPONENTS,
-        &rust.toolchain.components,
-    )
-    .unwrap_err();
+    let missing_component =
+        require_pinned_entries(path, "components", REQUIRED_RUST_COMPONENTS, &rust.toolchain.components).unwrap_err();
     assert!(
         missing_component.contains("llvm-tools-preview")
             && missing_component.contains("rustfmt")
@@ -101,10 +90,8 @@ fn repo_root() -> std::path::PathBuf {
 
 fn platform_rust_targets() -> Vec<String> {
     let path = repo_root().join("crates/acacia-build/src/platform.rs");
-    let source = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-    let syntax = syn::parse_file(&source)
-        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
+    let source = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    let syntax = syn::parse_file(&source).unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
     let mut visitor = RustTargetLiterals {
         in_rust_target: false,
         targets: Vec::new(),
@@ -176,10 +163,7 @@ fn committed_tool_pins_are_non_empty() {
         miri_toolchain,
         sccache,
     ] {
-        assert!(
-            !pin.is_empty(),
-            "every pin in .config/dev-tools.toml must be non-empty"
-        );
+        assert!(!pin.is_empty(), "every pin in .config/dev-tools.toml must be non-empty");
     }
 }
 
@@ -203,11 +187,7 @@ fn tools_must_name_their_pin_as_a_whole_word() {
         );
     }
     assert_eq!(
-        check_tool(
-            "cargo-deny",
-            "0.20.2",
-            Ok("cargo-deny 0.20.1\n".to_string())
-        ),
+        check_tool("cargo-deny", "0.20.2", Ok("cargo-deny 0.20.1\n".to_string())),
         Err("cargo-deny 0.20.2: found \"cargo-deny 0.20.1\"".to_string())
     );
     assert_eq!(
@@ -257,10 +237,7 @@ fn standalone_cargo_tools_report_the_pin_and_exact_install_command() {
 fn a_tool_that_cannot_start_is_reported_by_name() {
     let error = io::Error::from(io::ErrorKind::NotFound);
     let expected = format!("node: could not run `node --version`: {error}");
-    assert_eq!(
-        check_node(captured_stdout("node --version", Err(error))),
-        Err(expected)
-    );
+    assert_eq!(check_node(captured_stdout("node --version", Err(error))), Err(expected));
 }
 
 #[cfg(unix)]
@@ -306,9 +283,7 @@ fn kani_requires_the_pinned_plugin_and_its_cbmc() {
     assert_eq!(
         check_kani(
             "0.68.0",
-            Ok(format!(
-                "Kani Rust Verifier 0.68.0 (cargo plugin)\nCBMC {cbmc}\n"
-            ))
+            Ok(format!("Kani Rust Verifier 0.68.0 (cargo plugin)\nCBMC {cbmc}\n"))
         ),
         Ok("cargo-kani 0.68.0".to_string())
     );
@@ -340,9 +315,7 @@ fn miri_needs_its_component_and_rust_src() {
     );
     assert_eq!(
         check_miri(toolchain, Ok("rustc-aarch64-apple-darwin\n".to_string())),
-        Err(format!(
-            "miri toolchain {toolchain}: missing miri, rust-src"
-        ))
+        Err(format!("miri toolchain {toolchain}: missing miri, rust-src"))
     );
     assert_eq!(
         check_miri(toolchain, Ok("miri-aarch64-apple-darwin\n".to_string())),
@@ -390,9 +363,7 @@ fn chrome_for_testing_must_be_the_pinned_build_its_variable_names() {
         ))
     );
     assert_eq!(
-        check_chrome_for_testing(Err(Missing::Misconfigured(
-            "/opt/chrome is not a file".into()
-        ))),
+        check_chrome_for_testing(Err(Missing::Misconfigured("/opt/chrome is not a file".into()))),
         Err(format!(
             "ACACIA_CHROME_FOR_TESTING_PATH does not name Chrome for Testing {version}: \
              /opt/chrome is not a file"
@@ -452,10 +423,7 @@ fn every_failure_is_reported_before_the_hint_appears_once() {
         ))
     );
     assert_eq!(
-        report(vec![
-            Ok("rustc 1.94.1".to_string()),
-            Ok("node v26.10.0".to_string()),
-        ]),
+        report(vec![Ok("rustc 1.94.1".to_string()), Ok("node v26.10.0".to_string()),]),
         Ok("active toolchains and tools satisfy pins: rustc 1.94.1, node v26.10.0".to_string())
     );
 }

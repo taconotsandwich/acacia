@@ -1,6 +1,4 @@
-use acacia_asset::{
-    ImporterSettingType, ImporterSettingValue, ImporterSettings, ImporterSettingsSchema,
-};
+use acacia_asset::{ImporterSettingType, ImporterSettingValue, ImporterSettings, ImporterSettingsSchema};
 
 use crate::state::InspectorField;
 
@@ -9,23 +7,16 @@ use super::value::format_editor_value;
 
 const IMPORT_GROUP: &str = "Import";
 
-pub(super) fn render_import_settings(
-    binding: &ResolvedImportSettings<'_>,
-) -> Result<Vec<InspectorField>, String> {
-    binding.schema.validate(binding.settings).map_err(|error| {
-        format!(
-            "invalid settings bound to importer '{}': {error}",
-            binding.importer_id
-        )
-    })?;
+pub(super) fn render_import_settings(binding: &ResolvedImportSettings<'_>) -> Result<Vec<InspectorField>, String> {
+    binding
+        .schema
+        .validate(binding.settings)
+        .map_err(|error| format!("invalid settings bound to importer '{}': {error}", binding.importer_id))?;
 
     render_schema(binding.schema, binding.settings)
 }
 
-fn render_schema(
-    schema: &ImporterSettingsSchema,
-    settings: &ImporterSettings,
-) -> Result<Vec<InspectorField>, String> {
+fn render_schema(schema: &ImporterSettingsSchema, settings: &ImporterSettings) -> Result<Vec<InspectorField>, String> {
     let mut rows = Vec::new();
     for (key, field) in schema.editable_fields() {
         let value = settings
@@ -33,13 +24,7 @@ fn render_schema(
             .or_else(|| field.setting_type().optional_default())
             .ok_or_else(|| format!("complete importer settings are missing '/{key}'"))?;
         let path = vec![key.as_str()];
-        render_setting(
-            &mut rows,
-            &path,
-            &json_pointer(&path),
-            field.setting_type(),
-            value,
-        )?;
+        render_setting(&mut rows, &path, &json_pointer(&path), field.setting_type(), value)?;
     }
     Ok(rows)
 }
@@ -52,35 +37,24 @@ fn render_setting(
     value: &ImporterSettingValue,
 ) -> Result<(), String> {
     if let ImporterSettingType::Optional {
-        value: setting_type,
-        ..
+        value: setting_type, ..
     } = setting_type
     {
         return render_setting(rows, label_path, pointer, setting_type, value);
     }
     if let ImporterSettingType::Object { fields } = setting_type {
         let ImporterSettingValue::Table(values) = value else {
-            return Err(format!(
-                "importer setting '{pointer}' does not match its object schema"
-            ));
+            return Err(format!("importer setting '{pointer}' does not match its object schema"));
         };
         for (key, nested_type) in fields {
             let nested_value = values
                 .get(key)
                 .or_else(|| nested_type.optional_default())
-                .ok_or_else(|| {
-                    format!("complete importer settings are missing '{pointer}/{key}'")
-                })?;
+                .ok_or_else(|| format!("complete importer settings are missing '{pointer}/{key}'"))?;
             let mut nested_label_path = label_path.to_vec();
             nested_label_path.push(key);
             let nested_pointer = format!("{pointer}/{}", escape_pointer_segment(key));
-            render_setting(
-                rows,
-                &nested_label_path,
-                &nested_pointer,
-                nested_type,
-                nested_value,
-            )?;
+            render_setting(rows, &nested_label_path, &nested_pointer, nested_type, nested_value)?;
         }
         return Ok(());
     }
@@ -111,8 +85,7 @@ fn editor_contract(setting_type: &ImporterSettingType) -> (&'static str, Vec<Str
         ImporterSettingType::Boolean => ("bool", Vec::new()),
         ImporterSettingType::Choice { values } => ("enum", values.clone()),
         ImporterSettingType::Integer {
-            minimum: Some(minimum),
-            ..
+            minimum: Some(minimum), ..
         } if *minimum >= 0 => ("int", Vec::new()),
         ImporterSettingType::Integer { .. }
         | ImporterSettingType::Float { .. }

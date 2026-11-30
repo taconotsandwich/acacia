@@ -9,8 +9,7 @@ struct TempProject(PathBuf);
 
 impl TempProject {
     fn new(tag: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("acacia-dock-bind-{}-{tag}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("acacia-dock-bind-{}-{tag}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         Self(dir)

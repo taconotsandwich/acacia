@@ -29,11 +29,7 @@ impl SavedWindow {
         acacia_binary::binary_value::decode_table(&self.fields)
             .map_err(|error| format!("Invalid saved Rust window fields: {error}"))?;
         if !self.min_size.iter().all(|value| value.is_finite())
-            || self
-                .max_size
-                .iter()
-                .flatten()
-                .any(|value| !value.is_finite())
+            || self.max_size.iter().flatten().any(|value| !value.is_finite())
             || self.update_interval.is_zero()
         {
             return Err("Invalid saved Rust window properties".into());

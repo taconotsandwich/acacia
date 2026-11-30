@@ -10,16 +10,11 @@ fn main() -> ExitCode {
     if let [command, arguments @ ..] = args.as_slice()
         && command == "with-benchmark-features"
     {
-        return feature_command::run(arguments)
-            .unwrap_or_else(|error| acacia_dev_support::task_exit(Err(error)));
+        return feature_command::run(arguments).unwrap_or_else(|error| acacia_dev_support::task_exit(Err(error)));
     }
     acacia_dev_support::task_exit(match args.as_slice() {
-        [command] if command == "build-groups" => {
-            acacia_dev_catalog::step_catalog::print_build_groups()
-        }
-        [command] if command == "package-steps" => {
-            acacia_dev_catalog::package_steps::package_steps()
-        }
+        [command] if command == "build-groups" => acacia_dev_catalog::step_catalog::print_build_groups(),
+        [command] if command == "package-steps" => acacia_dev_catalog::package_steps::package_steps(),
         _ => acacia_dev_catalog::rows::rows(args),
     })
 }
@@ -33,21 +28,14 @@ fn benchmark_features(packages: &[String]) -> Result<BTreeSet<String>, String> {
         if let Some(package) = &target.package
             && packages.contains(package)
         {
-            features.extend(
-                target
-                    .features
-                    .iter()
-                    .map(|feature| format!("{package}/{feature}")),
-            );
+            features.extend(target.features.iter().map(|feature| format!("{package}/{feature}")));
         }
     }
     for experiment in &registry.manual_experiments {
         if packages.contains(&experiment.package) {
-            let (_, target) = registry.cargo.resolve(
-                &experiment.package,
-                &experiment.bench,
-                TargetKind::Bench,
-            )?;
+            let (_, target) = registry
+                .cargo
+                .resolve(&experiment.package, &experiment.bench, TargetKind::Bench)?;
             features.extend(
                 target
                     .required_features
@@ -56,9 +44,7 @@ fn benchmark_features(packages: &[String]) -> Result<BTreeSet<String>, String> {
             );
         }
     }
-    if packages
-        .iter()
-        .any(|package| package == acacia_bench::PACKAGE_NAME)
+    if packages.iter().any(|package| package == acacia_bench::PACKAGE_NAME)
         && let Some(package) = registry.cargo.packages.get(acacia_bench::PACKAGE_NAME)
     {
         for target in &package.targets {

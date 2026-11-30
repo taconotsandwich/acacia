@@ -17,13 +17,7 @@ pub(crate) fn read_bounded_nofollow_regular_file(
     max_bytes: u64,
     expected_length: Option<u64>,
 ) -> io::Result<Vec<u8>> {
-    read_bounded_nofollow_regular_file_after_open(
-        path,
-        label,
-        max_bytes,
-        expected_length,
-        || Ok(()),
-    )
+    read_bounded_nofollow_regular_file_after_open(path, label, max_bytes, expected_length, || Ok(()))
 }
 
 fn read_bounded_nofollow_regular_file_after_open(
@@ -33,9 +27,7 @@ fn read_bounded_nofollow_regular_file_after_open(
     expected_length: Option<u64>,
     after_open: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<Vec<u8>> {
-    if let Some(expected_length) =
-        expected_length.filter(|expected_length| *expected_length > max_bytes)
-    {
+    if let Some(expected_length) = expected_length.filter(|expected_length| *expected_length > max_bytes) {
         return Err(invalid_data(format!(
             "{label} `{}` expected length {expected_length} exceeds the {max_bytes}-byte limit",
             path.display()
@@ -45,10 +37,7 @@ fn read_bounded_nofollow_regular_file_after_open(
     let file = open_readonly_no_follow(path).map_err(|error| {
         io::Error::new(
             error.kind(),
-            format!(
-                "open {label} `{}` without following links: {error}",
-                path.display()
-            ),
+            format!("open {label} `{}` without following links: {error}", path.display()),
         )
     })?;
     let before = file.metadata().map_err(|error| {
@@ -58,9 +47,7 @@ fn read_bounded_nofollow_regular_file_after_open(
         )
     })?;
     validate_open_metadata(path, label, max_bytes, &before)?;
-    if let Some(expected_length) =
-        expected_length.filter(|expected_length| before.len() != *expected_length)
-    {
+    if let Some(expected_length) = expected_length.filter(|expected_length| before.len() != *expected_length) {
         return Err(invalid_data(format!(
             "{label} `{}` length {} differs from expected {expected_length}",
             path.display(),
@@ -69,12 +56,10 @@ fn read_bounded_nofollow_regular_file_after_open(
     }
 
     after_open()?;
-    let read_limit = before.len().checked_add(1).ok_or_else(|| {
-        invalid_data(format!(
-            "{label} `{}` read limit overflowed",
-            path.display()
-        ))
-    })?;
+    let read_limit = before
+        .len()
+        .checked_add(1)
+        .ok_or_else(|| invalid_data(format!("{label} `{}` read limit overflowed", path.display())))?;
     let capacity = usize::try_from(read_limit).map_err(|_| {
         invalid_data(format!(
             "{label} `{}` read limit does not fit this host",
@@ -91,18 +76,9 @@ fn read_bounded_nofollow_regular_file_after_open(
     (&file)
         .take(read_limit)
         .read_to_end(&mut bytes)
-        .map_err(|error| {
-            io::Error::new(
-                error.kind(),
-                format!("read {label} `{}`: {error}", path.display()),
-            )
-        })?;
-    let byte_length = u64::try_from(bytes.len()).map_err(|_| {
-        invalid_data(format!(
-            "{label} `{}` length overflowed u64",
-            path.display()
-        ))
-    })?;
+        .map_err(|error| io::Error::new(error.kind(), format!("read {label} `{}`: {error}", path.display())))?;
+    let byte_length = u64::try_from(bytes.len())
+        .map_err(|_| invalid_data(format!("{label} `{}` length overflowed u64", path.display())))?;
     if byte_length > max_bytes {
         return Err(invalid_data(format!(
             "{label} `{}` exceeded the {max_bytes}-byte limit while reading",
@@ -113,10 +89,7 @@ fn read_bounded_nofollow_regular_file_after_open(
     let after = file.metadata().map_err(|error| {
         io::Error::new(
             error.kind(),
-            format!(
-                "reinspect open {label} `{}` after reading: {error}",
-                path.display()
-            ),
+            format!("reinspect open {label} `{}` after reading: {error}", path.display()),
         )
     })?;
     validate_open_metadata(path, label, max_bytes, &after)?;
@@ -131,12 +104,7 @@ fn read_bounded_nofollow_regular_file_after_open(
     Ok(bytes)
 }
 
-fn validate_open_metadata(
-    path: &Path,
-    label: &str,
-    max_bytes: u64,
-    metadata: &std::fs::Metadata,
-) -> io::Result<()> {
+fn validate_open_metadata(path: &Path, label: &str, max_bytes: u64, metadata: &std::fs::Metadata) -> io::Result<()> {
     if metadata.file_type().is_symlink() || !metadata.is_file() {
         return Err(invalid_data(format!(
             "open {label} `{}` is not a regular file",

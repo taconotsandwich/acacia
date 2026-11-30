@@ -38,12 +38,7 @@ fn fatal_report_halts_dispatch_before_next_callback() {
     let mut world = setup_world_with_dispatcher();
     HOOK_UPDATE.with(|h| h.set(Some(hook_update_reports_fatal)));
     let tid = ScriptTypeId(1);
-    register_script_type(
-        &mut world,
-        tid,
-        "FatalTest",
-        CallbackMask(CallbackMask::CB_UPDATE),
-    );
+    register_script_type(&mut world, tid, "FatalTest", CallbackMask(CallbackMask::CB_UPDATE));
     let a = world.spawn();
     let b = world.spawn();
     add_script(
@@ -69,10 +64,7 @@ fn fatal_report_halts_dispatch_before_next_callback() {
         script_update(&mut world, 0.016);
     }));
 
-    assert!(
-        result.is_err(),
-        "a reported fatal must panic out of the dispatch loop"
-    );
+    assert!(result.is_err(), "a reported fatal must panic out of the dispatch loop");
     assert_eq!(
         FATAL_UPDATE_COUNT.with(|c| c.get()),
         1,

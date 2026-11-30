@@ -82,9 +82,7 @@ impl InputProvider for ManagedDevice {
                 return;
             }
         } else {
-            session
-                .reported
-                .insert(user, (devices.to_vec(), maps.to_vec()));
+            session.reported.insert(user, (devices.to_vec(), maps.to_vec()));
         }
         session.maps.push_back((user, maps.to_vec()));
     }
@@ -118,9 +116,7 @@ impl InputProvider for ManagedDevice {
             // the callback, which may end that same context.
             callback(
                 context,
-                user.index()
-                    .and_then(|index| i32::try_from(index).ok())
-                    .unwrap_or(-1),
+                user.index().and_then(|index| i32::try_from(index).ok()).unwrap_or(-1),
             ) != 0
         }))
     }
@@ -140,14 +136,12 @@ impl InputProvider for ManagedDevice {
         self.metadata.usages.get(usage).map(String::as_str)
     }
     fn set_haptics(&mut self, device: DeviceId, low: f32, high: f32, duration_secs: f32) {
-        lock(&self.stream)
-            .rumbles
-            .push_back(FfiInputProviderRumble {
-                device_id: device.0,
-                low,
-                high,
-                duration: duration_secs as f64,
-            });
+        lock(&self.stream).rumbles.push_back(FfiInputProviderRumble {
+            device_id: device.0,
+            low,
+            high,
+            duration: duration_secs as f64,
+        });
     }
     fn stop_haptics(&mut self, device: DeviceId) {
         self.set_haptics(device, 0.0, 0.0, 0.0);

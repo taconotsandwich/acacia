@@ -9,8 +9,7 @@ fn live_catalog_digest() -> EvidenceDigest {
 
 #[test]
 fn live_doctest_subjects_match_doctest_enabled_cargo_libraries() {
-    let targets =
-        CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).unwrap();
+    let targets = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).unwrap();
     let expected = targets
         .packages
         .iter()
@@ -35,21 +34,17 @@ fn live_doctest_subjects_match_doctest_enabled_cargo_libraries() {
     assert!(actual.iter().all(|subject| {
         subject.target_kind() == Some("doc")
             && subject.target_name().is_some()
-            && targets.packages[subject.package()]
-                .targets
-                .iter()
-                .any(|target| {
-                    target.kind == InventoryKind::Library
-                        && target.doctest
-                        && Some(target.name.as_str()) == subject.target_name()
-                })
+            && targets.packages[subject.package()].targets.iter().any(|target| {
+                target.kind == InventoryKind::Library
+                    && target.doctest
+                    && Some(target.name.as_str()) == subject.target_name()
+            })
     }));
 }
 
 #[test]
 fn live_inventory_contains_exact_custom_and_standard_harness_classes() {
-    let targets =
-        CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).unwrap();
+    let targets = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).unwrap();
     let acceptance = targets.packages["acacia-acceptance"]
         .targets
         .iter()
@@ -75,8 +70,7 @@ fn standalone_inventory_rejects_a_gated_suite_without_its_required_feature() {
     );
 
     let projection = crate::formal::live_projection().unwrap();
-    let error =
-        build_inventory(&targets, &projection, &live_catalog_digest(), &[step]).unwrap_err();
+    let error = build_inventory(&targets, &projection, &live_catalog_digest(), &[step]).unwrap_err();
     assert!(error.contains("requires features"), "{error}");
 }
 
@@ -95,9 +89,7 @@ fn live_report_does_not_call_exactly_excluded_custom_build_targets_unmapped() {
         .exclusions()
         .iter()
         .filter_map(|exclusion| match exclusion.subject() {
-            CompletenessSubject::Workspace(subject)
-                if subject.target_class() == Some("custom-build") =>
-            {
+            CompletenessSubject::Workspace(subject) if subject.target_class() == Some("custom-build") => {
                 Some(subject.clone())
             }
             CompletenessSubject::Workspace(_) | CompletenessSubject::Configuration(_) => None,

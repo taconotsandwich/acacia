@@ -6,9 +6,8 @@ use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_win
 use super::*;
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 use acacia_ui_mount::{
-    UiBindingValue, UiSelectionKey, presentation_binding, presentation_checked,
-    presentation_collection, presentation_enabled, presentation_number, presentation_state,
-    presentation_text, presentation_visible,
+    UiBindingValue, UiSelectionKey, presentation_binding, presentation_checked, presentation_collection,
+    presentation_enabled, presentation_number, presentation_state, presentation_text, presentation_visible,
 };
 
 const PLUGIN: WindowPlugin<'static> = WindowPlugin {
@@ -71,17 +70,11 @@ fn presentation_helpers(backend: Backend) {
     let authored = editor.rect("probe-note");
     assert_eq!((authored.width.get(), authored.height.get()), (180.0, 24.0));
     assert_eq!(
-        editor
-            .read(|document| presentation_text(document, title))
-            .as_deref(),
+        editor.read(|document| presentation_text(document, title)).as_deref(),
         Ok("authored title")
     );
     assert_eq!(rows(&editor), []);
-    assert!(
-        editor
-            .read(|document| presentation_enabled(document, mute))
-            .unwrap()
-    );
+    assert!(editor.read(|document| presentation_enabled(document, mute)).unwrap());
 
     editor.click("probe-apply");
     assert_eq!(
@@ -97,19 +90,13 @@ fn presentation_helpers(backend: Backend) {
         137.0,
         "the style write overrides the authored width"
     );
-    assert_eq!(
-        styled.height.get(),
-        48.0,
-        "the class write matches the authored rule"
-    );
+    assert_eq!(styled.height.get(), 48.0, "the class write matches the authored rule");
     assert_eq!(
         editor.read(|document| presentation_state(document, note, "armed")),
         Ok(true)
     );
     assert_eq!(
-        editor
-            .read(|document| presentation_text(document, title))
-            .as_deref(),
+        editor.read(|document| presentation_text(document, title)).as_deref(),
         Ok("managed title")
     );
     assert_eq!(
@@ -117,9 +104,7 @@ fn presentation_helpers(backend: Backend) {
         Ok(Some(UiBindingValue::Text("managed title".into())))
     );
     assert_eq!(
-        editor
-            .read(|document| presentation_text(document, detail))
-            .as_deref(),
+        editor.read(|document| presentation_text(document, detail)).as_deref(),
         Ok("managed detail")
     );
     assert_eq!(
@@ -131,22 +116,10 @@ fn presentation_helpers(backend: Backend) {
         ],
         "the diff applied after the replacement, in order"
     );
-    assert_eq!(
-        editor.read(|document| presentation_number(document, gain)),
-        Ok(0.25)
-    );
-    assert_eq!(
-        editor.read(|document| presentation_checked(document, mute)),
-        Ok(true)
-    );
-    assert_eq!(
-        editor.read(|document| presentation_enabled(document, mute)),
-        Ok(false)
-    );
-    assert_eq!(
-        editor.read(|document| presentation_visible(document, gain)),
-        Ok(true)
-    );
+    assert_eq!(editor.read(|document| presentation_number(document, gain)), Ok(0.25));
+    assert_eq!(editor.read(|document| presentation_checked(document, mute)), Ok(true));
+    assert_eq!(editor.read(|document| presentation_enabled(document, mute)), Ok(false));
+    assert_eq!(editor.read(|document| presentation_visible(document, gain)), Ok(true));
 
     editor.click("probe-restore");
     let restored = editor.rect("probe-note");
@@ -159,10 +132,7 @@ fn presentation_helpers(backend: Backend) {
         editor.read(|document| presentation_state(document, note, "armed")),
         Ok(false)
     );
-    assert_eq!(
-        editor.read(|document| presentation_visible(document, gain)),
-        Ok(false)
-    );
+    assert_eq!(editor.read(|document| presentation_visible(document, gain)), Ok(false));
     assert_eq!(rows(&editor), [], "Clear empties the collection");
 
     editor.click("probe-refused");

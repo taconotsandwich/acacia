@@ -148,34 +148,27 @@ fn view_radius(atmosphere: &Atmosphere, y: f32) -> Option<f32> {
 /// values, the lowest entity of each atmosphere role, the primary first,
 /// each with its disc. A role no light takes stays dark.
 pub(crate) fn atmosphere_lights(world: &World, pre_exposure: f32) -> [GpuSkyLight; 2] {
-    atmosphere_light_slots(world, pre_exposure)
-        .map(|slot| slot.map(|(_, light)| light).unwrap_or_default())
+    atmosphere_light_slots(world, pre_exposure).map(|slot| slot.map(|(_, light)| light).unwrap_or_default())
 }
 
-pub(crate) fn atmosphere_light_slots(
-    world: &World,
-    pre_exposure: f32,
-) -> [Option<(Entity, GpuSkyLight)>; 2] {
+pub(crate) fn atmosphere_light_slots(world: &World, pre_exposure: f32) -> [Option<(Entity, GpuSkyLight)>; 2] {
     let mut slots: [Option<(Entity, GpuSkyLight)>; 2] = [None, None];
-    world.query_each::<(Entity, &DirectionalLight3D, &GlobalTransform3D), Active, ()>(
-        |(entity, light, transform)| {
-            let slot = match light.atmosphere_light {
-                AtmosphereLight::None => return,
-                AtmosphereLight::Primary => &mut slots[0],
-                AtmosphereLight::Secondary => &mut slots[1],
-            };
-            // The light travels along its +Z.
-            let direction = -(transform.rotation * Vec3::Z).normalize();
-            let illuminance = light.color.max(Vec3::ZERO) * light.intensity.max(0.0) * pre_exposure;
-            if !direction.is_finite() || !illuminance.is_finite() {
-                return;
-            }
-            if slot.is_none_or(|(lowest, _)| entity < lowest) {
-                let light =
-                    GpuSkyLight::new(direction, illuminance).with_disc(light.angular_diameter);
-                *slot = Some((entity, light));
-            }
-        },
-    );
+    world.query_each::<(Entity, &DirectionalLight3D, &GlobalTransform3D), Active, ()>(|(entity, light, transform)| {
+        let slot = match light.atmosphere_light {
+            AtmosphereLight::None => return,
+            AtmosphereLight::Primary => &mut slots[0],
+            AtmosphereLight::Secondary => &mut slots[1],
+        };
+        // The light travels along its +Z.
+        let direction = -(transform.rotation * Vec3::Z).normalize();
+        let illuminance = light.color.max(Vec3::ZERO) * light.intensity.max(0.0) * pre_exposure;
+        if !direction.is_finite() || !illuminance.is_finite() {
+            return;
+        }
+        if slot.is_none_or(|(lowest, _)| entity < lowest) {
+            let light = GpuSkyLight::new(direction, illuminance).with_disc(light.angular_diameter);
+            *slot = Some((entity, light));
+        }
+    });
     slots
 }

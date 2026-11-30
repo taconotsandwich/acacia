@@ -104,8 +104,7 @@ impl Frames {
                     depth_or_array_layers: 1,
                 },
                 format,
-                usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
-                    | acacia_gpu::TextureUsages::TEXTURE_BINDING,
+                usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT | acacia_gpu::TextureUsages::TEXTURE_BINDING,
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: acacia_gpu::TextureDimension::D2,

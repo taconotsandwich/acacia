@@ -157,9 +157,7 @@ impl ShapedLine {
         let caret = caret.min(source.len());
 
         for glyph in &self.glyphs {
-            if caret == glyph.source_start
-                || (caret > glyph.source_start && caret < glyph.source_end)
-            {
+            if caret == glyph.source_start || (caret > glyph.source_start && caret < glyph.source_end) {
                 return cluster_edge_x(glyph, source, caret);
             }
         }
@@ -198,21 +196,13 @@ pub(crate) fn cluster_edge_x(glyph: &ShapedGlyph, source: &str, caret: usize) ->
         }
         total += 1;
     }
-    glyph_caret_x(
-        glyph,
-        glyph.advance_width * before as f32 / total.max(1) as f32,
-    )
+    glyph_caret_x(glyph, glyph.advance_width * before as f32 / total.max(1) as f32)
 }
 
 /// Every source offset a caret can occupy inside one cluster: its leading edge,
 /// each grapheme boundary preparation left inside it, and its trailing edge.
-pub(crate) fn cluster_edges<'a>(
-    glyph: &'a ShapedGlyph,
-    source: &'a str,
-) -> impl Iterator<Item = usize> + 'a {
-    let interior = source
-        .get(glyph.source_start..glyph.source_end)
-        .unwrap_or_default();
+pub(crate) fn cluster_edges<'a>(glyph: &'a ShapedGlyph, source: &'a str) -> impl Iterator<Item = usize> + 'a {
+    let interior = source.get(glyph.source_start..glyph.source_end).unwrap_or_default();
     std::iter::once(glyph.source_start)
         .chain(
             interior

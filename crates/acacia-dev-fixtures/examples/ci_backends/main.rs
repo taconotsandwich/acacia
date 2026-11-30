@@ -51,9 +51,7 @@ fn execute(arguments: &[String]) -> Result<(), String> {
         }
         [operation, destination, cases] if operation == "run" => {
             let cases = parse_cases(cases)?;
-            let output = PathBuf::from(
-                env::var_os("ACACIA_BENCH_OUTPUT").ok_or("ACACIA_BENCH_OUTPUT is unset")?,
-            );
+            let output = PathBuf::from(env::var_os("ACACIA_BENCH_OUTPUT").ok_or("ACACIA_BENCH_OUTPUT is unset")?);
             let raw = output
                 .parent()
                 .ok_or_else(|| format!("measurement output has no parent: {}", output.display()))?
@@ -66,8 +64,8 @@ fn execute(arguments: &[String]) -> Result<(), String> {
 }
 
 fn parse_cases(text: &str) -> Result<BTreeMap<String, CiCase>, String> {
-    let cases: BTreeMap<String, CiCase> = serde_json::from_str(text)
-        .map_err(|error| format!("invalid CI workload cases: {error}"))?;
+    let cases: BTreeMap<String, CiCase> =
+        serde_json::from_str(text).map_err(|error| format!("invalid CI workload cases: {error}"))?;
     if cases.is_empty()
         || cases
             .iter()
@@ -115,8 +113,8 @@ fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
     fs::create_dir_all(destination)
         .map_err(|error| format!("create CI preparation {}: {error}", destination.display()))?;
     let marker = destination.join("ci.json");
-    let source = env::var_os("ACACIA_BENCH_CI_SOURCE")
-        .ok_or("ACACIA_BENCH_CI_SOURCE is unset for CI fixture preparation")?;
+    let source =
+        env::var_os("ACACIA_BENCH_CI_SOURCE").ok_or("ACACIA_BENCH_CI_SOURCE is unset for CI fixture preparation")?;
     let output = Command::new("just")
         .current_dir(root)
         .args(["--justfile"])
@@ -141,8 +139,7 @@ fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
 
 fn collect(prepared: &Path, cases: &BTreeMap<String, CiCase>, raw: &Path) -> Result<Batch, String> {
     let selected = cases.keys().map(String::as_str).collect::<Vec<_>>();
-    fs::create_dir_all(raw)
-        .map_err(|error| format!("create CI raw output {}: {error}", raw.display()))?;
+    fs::create_dir_all(raw).map_err(|error| format!("create CI raw output {}: {error}", raw.display()))?;
     let metadata = read(prepared)?;
     if metadata["schema"].as_u64() != Some(1) {
         return Err("unsupported CI benchmark preparation".into());
@@ -178,10 +175,7 @@ fn collect(prepared: &Path, cases: &BTreeMap<String, CiCase>, raw: &Path) -> Res
             ));
         }
         Err(TryLockError::Error(error)) => {
-            return Err(format!(
-                "reserve CI workers {}: {error}",
-                lock_path.display()
-            ));
+            return Err(format!("reserve CI workers {}: {error}", lock_path.display()));
         }
     };
     let token = identity()?;
@@ -190,19 +184,11 @@ fn collect(prepared: &Path, cases: &BTreeMap<String, CiCase>, raw: &Path) -> Res
         token: token.clone(),
         _lock: lock,
     };
-    let reserved = invoke(
-        prepared,
-        "_benchmark-reserve",
-        &[&token, &reason],
-        raw,
-        "reservation",
-    )?;
+    let reserved = invoke(prepared, "_benchmark-reserve", &[&token, &reason], raw, "reservation")?;
     if reserved["available"].as_bool() != Some(true) {
         return Ok(inconclusive(
             &selected,
-            reserved["reason"]
-                .as_str()
-                .unwrap_or("CI workers are already in use"),
+            reserved["reason"].as_str().unwrap_or("CI workers are already in use"),
         ));
     }
     let mut batch = Batch::default();
@@ -210,9 +196,8 @@ fn collect(prepared: &Path, cases: &BTreeMap<String, CiCase>, raw: &Path) -> Res
         let workload = &cases[id];
         let backend = workload.backend.as_str();
         let case_raw = raw.join(id.replace('.', "-"));
-        fs::create_dir_all(&case_raw).map_err(|error| {
-            format!("create CI case {id} output {}: {error}", case_raw.display())
-        })?;
+        fs::create_dir_all(&case_raw)
+            .map_err(|error| format!("create CI case {id} output {}: {error}", case_raw.display()))?;
         let before = invoke(
             prepared,
             "_benchmark-telemetry",
@@ -222,24 +207,15 @@ fn collect(prepared: &Path, cases: &BTreeMap<String, CiCase>, raw: &Path) -> Res
         );
         let (before, initial_reason) = match before {
             Ok(before) => {
-                let reason =
-                    quiet_reason(&before, metadata["spec"]["cpus"].as_f64().unwrap_or(0.0));
+                let reason = quiet_reason(&before, metadata["spec"]["cpus"].as_f64().unwrap_or(0.0));
                 (before, reason)
             }
-            Err(error) => (
-                Value::Null,
-                Some(format!("worker telemetry unavailable: {error}")),
-            ),
+            Err(error) => (Value::Null, Some(format!("worker telemetry unavailable: {error}"))),
         };
         let measured = match invoke(
             prepared,
             "_benchmark-execute",
-            &[
-                id,
-                &token,
-                backend,
-                if workload.warmup { "true" } else { "false" },
-            ],
+            &[id, &token, backend, if workload.warmup { "true" } else { "false" }],
             &case_raw,
             &id.replace('.', "-"),
         ) {
@@ -279,23 +255,17 @@ fn collect(prepared: &Path, cases: &BTreeMap<String, CiCase>, raw: &Path) -> Res
         let reservation_reason = match owned {
             Ok(owned) if owned["available"].as_bool() == Some(true) => None,
             Ok(_) => Some("CI worker reservation changed during measurement".into()),
-            Err(error) => Some(format!(
-                "CI worker reservation evidence unavailable: {error}"
-            )),
+            Err(error) => Some(format!("CI worker reservation evidence unavailable: {error}")),
         };
         let mut inconclusive_reason = initial_reason.or(reservation_reason);
         match after {
             Ok(after) => {
-                if let Some(reason) =
-                    measurement_reason(&before, &after, &measured, &metadata, workload.warmup)
-                {
+                if let Some(reason) = measurement_reason(&before, &after, &measured, &metadata, workload.warmup) {
                     inconclusive_reason.get_or_insert(reason);
                 }
             }
             Err(error) => {
-                inconclusive_reason.get_or_insert_with(|| {
-                    format!("CI worker post-run telemetry unavailable: {error}")
-                });
+                inconclusive_reason.get_or_insert_with(|| format!("CI worker post-run telemetry unavailable: {error}"));
             }
         }
         if boot.is_none() {
@@ -305,9 +275,9 @@ fn collect(prepared: &Path, cases: &BTreeMap<String, CiCase>, raw: &Path) -> Res
             .as_f64()
             .filter(|value| value.is_finite() && *value > 0.0)
         else {
-            batch.samples.extend(
-                inconclusive(&[id], "CI backend emitted no valid elapsed measurement").samples,
-            );
+            batch
+                .samples
+                .extend(inconclusive(&[id], "CI backend emitted no valid elapsed measurement").samples);
             continue;
         };
         batch.samples.push(Sample {
@@ -354,10 +324,8 @@ fn inconclusive(cases: &[&str], reason: &str) -> Batch {
 }
 
 fn read(path: &Path) -> Result<Value, String> {
-    serde_json::from_slice(
-        &fs::read(path).map_err(|error| format!("read CI input {}: {error}", path.display()))?,
-    )
-    .map_err(|error| format!("parse CI input {}: {error}", path.display()))
+    serde_json::from_slice(&fs::read(path).map_err(|error| format!("read CI input {}: {error}", path.display()))?)
+        .map_err(|error| format!("parse CI input {}: {error}", path.display()))
 }
 
 fn write(path: PathBuf, bytes: &[u8]) -> Result<(), String> {
@@ -375,13 +343,7 @@ fn identity() -> Result<String, String> {
     ))
 }
 
-fn invoke(
-    prepared: &Path,
-    recipe: &str,
-    arguments: &[&str],
-    raw: &Path,
-    label: &str,
-) -> Result<Value, String> {
+fn invoke(prepared: &Path, recipe: &str, arguments: &[&str], raw: &Path, label: &str) -> Result<Value, String> {
     let directory = prepared
         .parent()
         .ok_or_else(|| format!("CI marker has no parent: {}", prepared.display()))?;

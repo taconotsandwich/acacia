@@ -59,31 +59,20 @@ pub(super) async fn load_web_boot_data(
         (Some(field_map), Some(behavior_manifest)) => Some((field_map, behavior_manifest)),
         (Some(_), None) => {
             return Err(RuntimeError::Web(
-                "scripts/field_map.bin exists without paired scripts/behavior_manifest.json"
-                    .to_string(),
+                "scripts/field_map.bin exists without paired scripts/behavior_manifest.json".to_string(),
             ));
         }
         (None, Some(_)) => {
             return Err(RuntimeError::Web(
-                "scripts/behavior_manifest.json exists without paired scripts/field_map.bin"
-                    .to_string(),
+                "scripts/behavior_manifest.json exists without paired scripts/field_map.bin".to_string(),
             ));
         }
     };
 
-    Ok((
-        config,
-        catalog,
-        provider,
-        settings,
-        script_metadata,
-        startup_node,
-    ))
+    Ok((config, catalog, provider, settings, script_metadata, startup_node))
 }
 
-fn catalog_groups(
-    catalog: &acacia_loader::BinaryCatalog,
-) -> Result<Vec<acacia_loader::GroupDescriptor>, RuntimeError> {
+fn catalog_groups(catalog: &acacia_loader::BinaryCatalog) -> Result<Vec<acacia_loader::GroupDescriptor>, RuntimeError> {
     use acacia_loader::Catalog;
 
     let mut ids = std::collections::HashSet::new();
@@ -92,14 +81,12 @@ fn catalog_groups(
         if !ids.insert(entry.content_group) {
             continue;
         }
-        let group = catalog
-            .group_descriptor(entry.content_group)
-            .ok_or_else(|| {
-                RuntimeError::Web(format!(
-                    "catalog entry {} references missing group {:?}",
-                    entry.asset_id, entry.content_group
-                ))
-            })?;
+        let group = catalog.group_descriptor(entry.content_group).ok_or_else(|| {
+            RuntimeError::Web(format!(
+                "catalog entry {} references missing group {:?}",
+                entry.asset_id, entry.content_group
+            ))
+        })?;
         groups.push(group.clone());
     }
     groups.sort_by(|a, b| a.file.cmp(&b.file));
@@ -125,9 +112,7 @@ fn validate_web_data_path(path: &str) -> Result<(), RuntimeError> {
     }
     let rel = std::path::Path::new(path);
     if rel.is_absolute() {
-        return Err(RuntimeError::Web(format!(
-            "web data path '{path}' must be relative"
-        )));
+        return Err(RuntimeError::Web(format!("web data path '{path}' must be relative")));
     }
     for component in rel.components() {
         if !matches!(component, std::path::Component::Normal(_)) {

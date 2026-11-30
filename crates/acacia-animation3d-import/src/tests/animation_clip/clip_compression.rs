@@ -2,9 +2,8 @@ use super::*;
 use acacia_animation3d::AnimationClip3D;
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency,
-    ImportExecuteRequest, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
-    ImporterImplementation, ImporterSettings, hash_file,
+    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency, ImportExecuteRequest,
+    ImportPrimaryInput, ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
 };
 use acacia_core::AssetId;
 use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
@@ -64,11 +63,7 @@ fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<Animat
         vec![glam::Mat4::IDENTITY; bones],
     );
     let object = root.join("skeleton-object");
-    fs::write(
-        &object,
-        acacia_animation3d::asset_codec::encode(&skeleton).unwrap(),
-    )
-    .unwrap();
+    fs::write(&object, acacia_animation3d::asset_codec::encode(&skeleton).unwrap()).unwrap();
     let key = AssetKey::project("assets/clip.acaciadata").unwrap();
     let request = ImportAnalyzeRequest::new(
         clip_id,
@@ -129,27 +124,18 @@ fn import_with_skeleton(bone_names: &[&str], compression: &str) -> Result<Animat
 #[test]
 fn authored_clip_bakes_compression_and_explicit_lossless_track_overrides() {
     let mut decoded = Vec::new();
-    for (compression, expected) in [
-        ("", true),
-        ("[compression.bone_tracks.hips]\ntranslation = 0.0", false),
-    ] {
+    for (compression, expected) in [("", true), ("[compression.bone_tracks.hips]\ntranslation = 0.0", false)] {
         let clip = import_with_skeleton(&["hips", "spine"], compression).unwrap();
         assert_eq!(
-            clip.tracks.resident().unwrap().bones[0]
-                .translations
-                .is_compressed(),
+            clip.tracks.resident().unwrap().bones[0].translations.is_compressed(),
             expected
         );
         decoded.push(clip);
     }
     for index in 0..1024 {
         let time = index as f32 / 1023.0;
-        let error = (decoded[0].tracks.resident().unwrap().bones[0]
-            .translations
-            .sample(time)
-            - decoded[1].tracks.resident().unwrap().bones[0]
-                .translations
-                .sample(time))
+        let error = (decoded[0].tracks.resident().unwrap().bones[0].translations.sample(time)
+            - decoded[1].tracks.resident().unwrap().bones[0].translations.sample(time))
         .length();
         assert!(error <= 0.001, "{time}: {error}");
     }
@@ -185,18 +171,13 @@ fn authored_overrides_naming_unknown_bones_or_absent_tracks_fail_on_the_field() 
         ),
     ] {
         let error = import_with_skeleton(bone_names, compression).unwrap_err();
-        assert!(
-            error.contains("compression: ") && error.contains(expected),
-            "{error}"
-        );
+        assert!(error.contains("compression: ") && error.contains(expected), "{error}");
     }
 
     // A key the document cannot parse has no field yet: parsing names the source.
-    let error =
-        import_with_skeleton(&["hips"], "[compression.morph_tracks]\n\"a/b/c\" = 0.0").unwrap_err();
+    let error = import_with_skeleton(&["hips"], "[compression.morph_tracks]\n\"a/b/c\" = 0.0").unwrap_err();
     assert!(
-        error.contains("clip.acaciadata")
-            && error.contains(r#"invalid morph compression key "a/b/c""#),
+        error.contains("clip.acaciadata") && error.contains(r#"invalid morph compression key "a/b/c""#),
         "{error}"
     );
 }
@@ -226,15 +207,10 @@ fn authored_clips_without_a_skeleton_accept_only_clip_level_morph_overrides() {
         let result = execute(&request).map_err(|error| error.to_string())?;
         let bytes = fs::read(&result.outputs[0].output_path).unwrap();
         let clip: AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
-        Ok(clip.tracks.resident().unwrap().morphs[0]
-            .weights
-            .is_compressed())
+        Ok(clip.tracks.resident().unwrap().morphs[0].weights.is_compressed())
     };
     assert_eq!(import("default", ""), Ok(true));
-    assert_eq!(
-        import("unscoped", "[compression.morph_tracks]\nsmile = 0.0"),
-        Ok(false)
-    );
+    assert_eq!(import("unscoped", "[compression.morph_tracks]\nsmile = 0.0"), Ok(false));
     for (name, compression) in [
         ("bone", "[compression.bone_tracks.hips]\ntranslation = 0.0"),
         ("scoped", "[compression.morph_tracks]\n\"hips/smile\" = 0.0"),
@@ -267,11 +243,7 @@ fn invalid_authored_compression_reports_the_field_and_setting() {
 fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("streamed.acaciadata");
-    fs::write(
-        &path,
-        source("[streaming]\nenabled = true\nsegment_seconds = 0.25"),
-    )
-    .unwrap();
+    fs::write(&path, source("[streaming]\nenabled = true\nsegment_seconds = 0.25")).unwrap();
     let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         path.to_string_lossy().into_owned(),
@@ -282,8 +254,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
     assert_eq!(result.outputs.len(), 5);
     let primary = &result.outputs[0];
     let bytes = fs::read(&primary.output_path).unwrap();
-    let clip: acacia_animation3d::AnimationClip3D =
-        acacia_animation3d::asset_codec::decode(&bytes).unwrap();
+    let clip: acacia_animation3d::AnimationClip3D = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
     let acacia_animation3d::ClipTrackStorage::Segmented(index) = &clip.tracks else {
         panic!("segmented")
     };
@@ -294,9 +265,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
             .find(|output| output.asset_id == reference.id)
             .unwrap();
         assert_eq!(
-            request
-                .subasset_id(output.subasset.as_ref().unwrap())
-                .unwrap(),
+            request.subasset_id(output.subasset.as_ref().unwrap()).unwrap(),
             reference.id
         );
         assert!(
@@ -305,8 +274,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
         );
         assert!(output.dependencies.is_empty());
         let _: acacia_animation3d::clip::streaming::ClipSegment =
-            acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap())
-                .unwrap();
+            acacia_animation3d::asset_codec::decode(&fs::read(&output.output_path).unwrap()).unwrap();
     }
 }
 
@@ -314,11 +282,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
 fn invalid_authored_streaming_names_the_field_and_setting() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("invalid-stream.acaciadata");
-    fs::write(
-        &path,
-        source("[streaming]\nenabled = true\nsegment_seconds = -0.25"),
-    )
-    .unwrap();
+    fs::write(&path, source("[streaming]\nenabled = true\nsegment_seconds = -0.25")).unwrap();
     let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         path.to_string_lossy().into_owned(),
@@ -361,10 +325,7 @@ time = 0.5
         &clip.tags[0].payload,
         acacia_animation3d::TagPayload::Map(values) if values.contains_key("strength")
     ));
-    assert!(matches!(
-        clip.tags[1].payload,
-        acacia_animation3d::TagPayload::None
-    ));
+    assert!(matches!(clip.tags[1].payload, acacia_animation3d::TagPayload::None));
     assert_eq!(clip.sync_markers.len(), 1);
     assert_eq!(clip.sync_markers[0].name, "foot");
     assert_eq!(clip.sync_markers[0].time, 0.5);
@@ -381,10 +342,7 @@ fn invalid_authored_events_name_the_field() {
             "[[tags]]\nname = \"swing\"\nstart_time = 0.5\nend_time = 0.25\n",
             "tags[0].end_time",
         ),
-        (
-            "[[sync_markers]]\nname = \"\"\ntime = 0.5\n",
-            "sync_markers[0].name",
-        ),
+        ("[[sync_markers]]\nname = \"\"\ntime = 0.5\n", "sync_markers[0].name"),
     ] {
         let error = import_with_skeleton(&["root"], document).unwrap_err();
         assert!(error.contains(field), "{field}: {error}");

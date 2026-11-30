@@ -116,11 +116,7 @@ fn effect_order_reuses_storage_by_appending_and_rejects_stale_or_invalid_moves()
         let third = add(&mut h, DspEffectConfig::Gain { gain_db: 0.0 });
         move_to(&mut h, third, 0).unwrap();
         assert_eq!(
-            [
-                position(&h, first),
-                position(&h, second),
-                position(&h, third)
-            ],
+            [position(&h, first), position(&h, second), position(&h, third)],
             [Some(1), Some(2), Some(0)]
         );
         assert!(move_to(&mut h, first, 3).is_err());
@@ -132,11 +128,7 @@ fn effect_order_reuses_storage_by_appending_and_rejects_stale_or_invalid_moves()
         assert_eq!(position(&h, first), None);
         assert!(move_to(&mut h, first, 0).is_err());
         assert_eq!(
-            [
-                position(&h, third),
-                position(&h, second),
-                position(&h, replacement)
-            ],
+            [position(&h, third), position(&h, second), position(&h, replacement)],
             [Some(0), Some(1), Some(2)]
         );
         assert!((h.sample() - 0.1).abs() < 1e-6);
@@ -150,10 +142,7 @@ fn effect_order_queue_rejection_preserves_the_accepted_processing_order() {
         let first = h.effect;
         let second = add(&mut h, DspEffectConfig::Gain { gain_db: 0.0 });
         while h.audio.set_volume(h.voice, 1.0, Fade::NONE).is_ok() {}
-        assert!(matches!(
-            move_to(&mut h, first, 1),
-            Err(AudioError::CommandQueueFull)
-        ));
+        assert!(matches!(move_to(&mut h, first, 1), Err(AudioError::CommandQueueFull)));
         assert_eq!(position(&h, first), Some(0));
         assert_eq!(position(&h, second), Some(1));
         h.sample();
@@ -236,11 +225,7 @@ fn effect_order_preserves_snapshot_restore_and_replacement_position() {
     h.mixer.update_snapshots().unwrap();
     assert!((h.sample() - 0.1 * db(-3.0)).abs() < 1e-6);
     h.mixer
-        .set_effect(
-            BusId(0),
-            gain.slot,
-            Some(&DspEffectConfig::Gain { gain_db: -6.0 }),
-        )
+        .set_effect(BusId(0), gain.slot, Some(&DspEffectConfig::Gain { gain_db: -6.0 }))
         .unwrap();
     let replacement = h.mixer.effect_handle(BusId(0), gain.slot).unwrap();
     assert_eq!(position(&h, replacement), Some(1));

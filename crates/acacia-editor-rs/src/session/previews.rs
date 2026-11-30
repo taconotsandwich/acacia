@@ -123,15 +123,8 @@ type Provider = Rc<RefCell<Box<dyn AssetPreviewProvider>>>;
 pub(super) struct Previews(RefCell<BTreeMap<&'static str, Provider>>);
 
 impl Previews {
-    pub(super) fn call(
-        &self,
-        plugins: &PluginScope,
-        operation: &str,
-        arguments: &Value,
-    ) -> Result<Value, String> {
-        let id = arguments["provider"]
-            .as_str()
-            .ok_or("Missing asset preview provider")?;
+    pub(super) fn call(&self, plugins: &PluginScope, operation: &str, arguments: &Value) -> Result<Value, String> {
+        let id = arguments["provider"].as_str().ok_or("Missing asset preview provider")?;
         let provider = self.provider(plugins, id)?;
         catch_callback(|| {
             let mut provider = provider

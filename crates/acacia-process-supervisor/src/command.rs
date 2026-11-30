@@ -9,8 +9,8 @@ use std::{
 use acacia_file_lock::{FileLock, TryLockError};
 
 use crate::{
-    BoundedPipeCapture, BoundedPipeOutput, ProcessContainment, abort_attached_child,
-    bounded_containment_empty, display_output,
+    BoundedPipeCapture, BoundedPipeOutput, ProcessContainment, abort_attached_child, bounded_containment_empty,
+    display_output,
 };
 
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
@@ -34,13 +34,7 @@ pub fn lock_file(
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<FileLock, ProcessRunError> {
-    wait_for_lock(
-        file,
-        FileLock::try_lock,
-        description,
-        deadline,
-        should_cancel,
-    )
+    wait_for_lock(file, FileLock::try_lock, description, deadline, should_cancel)
 }
 
 /// Acquire a lock that other shared holders keep at the same time, within the
@@ -51,13 +45,7 @@ pub fn lock_file_shared(
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<FileLock, ProcessRunError> {
-    wait_for_lock(
-        file,
-        FileLock::try_lock_shared,
-        description,
-        deadline,
-        should_cancel,
-    )
+    wait_for_lock(file, FileLock::try_lock_shared, description, deadline, should_cancel)
 }
 
 fn wait_for_lock(
@@ -189,10 +177,7 @@ pub fn run_captured(
                 let descendants = loop {
                     match containment.is_empty() {
                         Ok(true) => break None,
-                        Ok(false)
-                            if Instant::now() < grace
-                                && interrupted(deadline, should_cancel).is_none() =>
-                        {
+                        Ok(false) if Instant::now() < grace && interrupted(deadline, should_cancel).is_none() => {
                             thread::sleep(POLL_INTERVAL);
                         }
                         result => break Some(result),

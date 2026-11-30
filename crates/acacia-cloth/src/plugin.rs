@@ -3,8 +3,7 @@ use acacia_ecs::Phase;
 use acacia_render3d::MeshVertexOverrideStore;
 
 use crate::mesh_output::{
-    ClothMeshGpuStore, ClothMeshOutput, cloth_mesh_output_sync_system,
-    cloth_mesh_output_upload_system,
+    ClothMeshGpuStore, ClothMeshOutput, cloth_mesh_output_sync_system, cloth_mesh_output_upload_system,
 };
 use crate::mesh_source::{ClothGeometryCache, cloth_geometry_system};
 use crate::simulation_plugin::ClothSimulationPlugin;
@@ -15,8 +14,7 @@ pub struct ClothPlugin;
 impl Plugin for ClothPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugin(ClothSimulationPlugin);
-        app.world
-            .register_component::<ClothMeshOutput>("ClothMeshOutput");
+        app.world.register_component::<ClothMeshOutput>("ClothMeshOutput");
         if app.world.get_resource::<ClothGeometryCache>().is_none() {
             app.add_resource(ClothGeometryCache::new());
         }
@@ -26,33 +24,20 @@ impl Plugin for ClothPlugin {
         if app.world.get_resource::<ClothMeshGpuStore>().is_none() {
             app.add_resource(ClothMeshGpuStore::new());
         }
-        if app
-            .world
-            .get_resource::<MeshVertexOverrideStore>()
-            .is_none()
-        {
+        if app.world.get_resource::<MeshVertexOverrideStore>().is_none() {
             app.add_resource(MeshVertexOverrideStore::new());
         }
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "ClothMeshOutputSync",
-            cloth_mesh_output_sync_system,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "ClothMeshOutputSync", cloth_mesh_output_sync_system);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "ClothMeshOutputUpload",
             cloth_mesh_output_upload_system,
         );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "ClothMeshOutputSync",
-            "ClothMeshOutputUpload",
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "ClothMeshOutputUpload",
-            "CollectDrawLists",
-        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "ClothMeshOutputSync", "ClothMeshOutputUpload");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "ClothMeshOutputUpload", "CollectDrawLists");
     }
 }
 

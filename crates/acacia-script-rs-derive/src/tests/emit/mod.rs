@@ -14,14 +14,8 @@ use quote::quote;
 #[test]
 fn no_unsafe_emitted() {
     let expansions = [
-        (
-            "#[script] with the full attribute grammar",
-            script(&full_script()),
-        ),
-        (
-            "#[script] with no attributes and no fields",
-            script(&bare_script()),
-        ),
+        ("#[script] with the full attribute grammar", script(&full_script())),
+        ("#[script] with no attributes and no fields", script(&bare_script())),
         ("#[data]", data(&data_record())),
     ];
 
@@ -62,10 +56,7 @@ fn default_value_capture_survives() {
     let idents = all_idents(&expansion);
 
     assert!(
-        contains_run(
-            &idents,
-            &["Adventurer", "as", "core", "default", "Default", "default"],
-        ),
+        contains_run(&idents, &["Adventurer", "as", "core", "default", "Default", "default"],),
         "the script builder must run the author's `Default::default()` to \
          capture field defaults:\n{expansion}"
     );
@@ -109,14 +100,7 @@ fn requires_publishes_the_component_name_of_each_required_type() {
     let idents = all_idents(&expansion);
 
     for run in [
-        &[
-            "Armor",
-            "as",
-            "acacia_script_rs",
-            "__private",
-            "Component",
-            "name",
-        ][..],
+        &["Armor", "as", "acacia_script_rs", "__private", "Component", "name"][..],
         &[
             "game",
             "Stamina",
@@ -133,10 +117,7 @@ fn requires_publishes_the_component_name_of_each_required_type() {
         );
     }
     assert!(
-        contains_run(
-            &idents,
-            &["__acacia_record", "requires", "__ACACIA_REQUIRES"]
-        ),
+        contains_run(&idents, &["__acacia_record", "requires", "__ACACIA_REQUIRES"]),
         "the requirements must reach the record:\n{expansion}"
     );
 

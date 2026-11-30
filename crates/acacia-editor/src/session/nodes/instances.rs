@@ -7,17 +7,8 @@ use crate::{
 };
 
 impl EditorSession {
-    pub fn revert_instance_property(
-        &mut self,
-        entity: &str,
-        component: &str,
-        field: &str,
-    ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .revert_instance_property(entity, component, field)
-        {
+    pub fn revert_instance_property(&mut self, entity: &str, component: &str, field: &str) -> EditorCommandResult {
+        match self.workspace.state.revert_instance_property(entity, component, field) {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Reverted {component}.{field}."),
                 "inspector",
@@ -67,11 +58,7 @@ impl EditorSession {
     }
 
     pub fn apply_node_asset_overrides(&mut self, entity: &str) -> EditorCommandResult {
-        let (path, node_asset) = match self
-            .workspace
-            .state
-            .applied_node_asset_file_for_instance(entity)
-        {
+        let (path, node_asset) = match self.workspace.state.applied_node_asset_file_for_instance(entity) {
             Ok(value) => value,
             Err(err) => {
                 let message = format!("Apply node asset blocked: {err}");
@@ -91,24 +78,20 @@ impl EditorSession {
                 return self.report_project_error("Apply node asset write failed", "assets", error);
             }
         };
-        let normalized_path = match project::write_existing_node_asset(
-            &service,
-            &mut self.workspace.state,
-            &path,
-            &node_asset,
-        ) {
-            Ok(path) => path,
-            Err(err) => {
-                let message = format!("Apply node asset write failed: {err}");
-                self.workspace.state.report_error(&message, "assets");
-                return EditorCommandResult::failed(
-                    message,
-                    "assets",
-                    EditorCommandErrorKind::Project,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Assets],
-                );
-            }
-        };
+        let normalized_path =
+            match project::write_existing_node_asset(&service, &mut self.workspace.state, &path, &node_asset) {
+                Ok(path) => path,
+                Err(err) => {
+                    let message = format!("Apply node asset write failed: {err}");
+                    self.workspace.state.report_error(&message, "assets");
+                    return EditorCommandResult::failed(
+                        message,
+                        "assets",
+                        EditorCommandErrorKind::Project,
+                        vec![EditorRefreshHint::Console, EditorRefreshHint::Assets],
+                    );
+                }
+            };
 
         match self
             .workspace
@@ -168,11 +151,7 @@ impl EditorSession {
         node_asset_path: &str,
         parent_id: Option<String>,
     ) -> Result<String, EditorCommandResult> {
-        match self
-            .workspace
-            .state
-            .instantiate_node_asset(node_asset_path, parent_id)
-        {
+        match self.workspace.state.instantiate_node_asset(node_asset_path, parent_id) {
             Ok(id) => Ok(id),
             Err(err) => {
                 let message = format!("Instantiate node asset blocked: {err}");

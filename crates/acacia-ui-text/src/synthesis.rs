@@ -5,17 +5,9 @@ use crate::FontSystem;
 /// Total stem and advance growth, matching FreeType's ppem / 24 strength.
 /// Outline expansion takes half this value on each edge and translates by
 /// that half-strength, preserving the horizontal bearing.
-pub(crate) fn bold_strength(
-    face: swash::FontRef<'_>,
-    face_weight: u16,
-    requested_weight: u16,
-    size: f32,
-) -> f32 {
+pub(crate) fn bold_strength(face: swash::FontRef<'_>, face_weight: u16, requested_weight: u16, size: f32) -> f32 {
     let weight_axis = swash::Tag::from_be_bytes(*b"wght");
-    if requested_weight >= 600
-        && face_weight < 600
-        && face.variations().find_by_tag(weight_axis).is_none()
-    {
+    if requested_weight >= 600 && face_weight < 600 && face.variations().find_by_tag(weight_axis).is_none() {
         size / 24.0
     } else {
         0.0
@@ -62,8 +54,7 @@ pub(crate) fn layout_buffer(buffer: &mut Buffer, fonts: &mut FontSystem) -> Vec<
                     continue;
                 };
                 // Shaped advances are in em; layout applies each span's size.
-                glyph.x_advance +=
-                    bold_strength(font.as_swash(), face_weight, glyph.font_weight.0, 1.0);
+                glyph.x_advance += bold_strength(font.as_swash(), face_weight, glyph.font_weight.0, 1.0);
             }
             let mut lines = Vec::new();
             shape.layout_to_buffer(
@@ -77,10 +68,7 @@ pub(crate) fn layout_buffer(buffer: &mut Buffer, fonts: &mut FontSystem) -> Vec<
                 None,
                 hinting,
             );
-            ParagraphLayout {
-                rtl: shape.rtl,
-                lines,
-            }
+            ParagraphLayout { rtl: shape.rtl, lines }
         })
         .collect()
 }

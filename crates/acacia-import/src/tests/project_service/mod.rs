@@ -11,17 +11,14 @@ use crate::project_catalog::HostPluginRole;
 use crate::test_support::fixture_worker_path;
 use crate::worker::WorkerPoolConfig;
 use crate::{
-    ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion,
-    ImportBatchProgress, ImportOptions, RegistryValidationMode,
+    ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
+    RegistryValidationMode,
 };
 
 #[test]
 fn concurrent_service_clones_publish_complete_persistent_generations() {
     let project = tempfile::tempdir().expect("project tempdir");
-    let project_root = project
-        .path()
-        .canonicalize()
-        .expect("canonical project root");
+    let project_root = project.path().canonicalize().expect("canonical project root");
     let asset_dir = project_root.join("assets");
     std::fs::create_dir(&asset_dir).expect("create asset directory");
     let first_source = asset_dir.join("first.txt");
@@ -67,15 +64,11 @@ fn concurrent_service_clones_publish_complete_persistent_generations() {
             .map(|entry| entry.id()),
         Some(second_id)
     );
-    let manifest = snapshot
-        .manifest(&target)
-        .expect("committed target manifest");
+    let manifest = snapshot.manifest(&target).expect("committed target manifest");
     assert!(manifest.output(first_id).is_some());
     assert!(manifest.output(second_id).is_some());
 
-    let transaction = service
-        .begin()
-        .expect("writer lease released after imports");
+    let transaction = service.begin().expect("writer lease released after imports");
     assert!(transaction.output_path(first_id).unwrap().is_some());
     assert!(transaction.output_path(second_id).unwrap().is_some());
 }
@@ -83,14 +76,10 @@ fn concurrent_service_clones_publish_complete_persistent_generations() {
 #[test]
 fn pipeline_validation_mode_controls_unbound_importer_bindings() {
     let project = tempfile::tempdir().expect("project tempdir");
-    let project_root = project
-        .path()
-        .canonicalize()
-        .expect("canonical project root");
+    let project_root = project.path().canonicalize().expect("canonical project root");
     let asset_dir = project_root.join("assets");
     std::fs::create_dir(&asset_dir).expect("create asset directory");
-    std::fs::write(asset_dir.join("hero.png"), b"disabled importer source")
-        .expect("write disabled importer source");
+    std::fs::write(asset_dir.join("hero.png"), b"disabled importer source").expect("write disabled importer source");
     let mut write = ProjectImportStore::begin_write(&project_root).expect("begin import store");
     *write.registry_mut() = AssetRegistry::from_toml(
         r#"schema = 1
@@ -140,19 +129,13 @@ importer_id = "image"
     )
     .expect("start tolerant import service");
     assert!(tolerant.import_all().unwrap().is_empty());
-    assert_eq!(
-        tolerant.skipped_unbound_asset_paths().unwrap(),
-        ["assets/hero.png"]
-    );
+    assert_eq!(tolerant.skipped_unbound_asset_paths().unwrap(), ["assets/hero.png"]);
 }
 
 #[test]
 fn failed_catalog_reload_blocks_execution_until_explicit_recovery() {
     let project = tempfile::tempdir().expect("project tempdir");
-    let project_root = project
-        .path()
-        .canonicalize()
-        .expect("canonical project root");
+    let project_root = project.path().canonicalize().expect("canonical project root");
     let asset_dir = project_root.join("assets");
     std::fs::create_dir(&asset_dir).expect("create asset directory");
     let source = asset_dir.join("reload.txt");
@@ -160,18 +143,11 @@ fn failed_catalog_reload_blocks_execution_until_explicit_recovery() {
     write_project_manifest(&project_root, &[]);
 
     let target = ImportTarget::default();
-    let service = ProjectImportService::open_with_worker(
-        &project_root,
-        HostPluginRole::Client,
-        &target,
-        &fixture_worker_path(),
-    )
-    .expect("start manifest-backed import service");
+    let service =
+        ProjectImportService::open_with_worker(&project_root, HostPluginRole::Client, &target, &fixture_worker_path())
+            .expect("start manifest-backed import service");
     let first = service.import_file(&source).expect("initial import");
-    assert_eq!(
-        std::fs::read(&first.artifacts[0].output_path).unwrap(),
-        b"before"
-    );
+    assert_eq!(std::fs::read(&first.artifacts[0].output_path).unwrap(), b"before");
 
     std::fs::write(&source, b"after").expect("modify source");
     std::fs::write(project_root.join("acacia.toml"), "[project").expect("corrupt project manifest");
@@ -181,10 +157,7 @@ fn failed_catalog_reload_blocks_execution_until_explicit_recovery() {
         acacia_import_protocol::ImportFailureKind::InvalidInput
     );
     let blocked = service.import_file(&source).unwrap_err();
-    assert_eq!(
-        blocked.kind(),
-        acacia_import_protocol::ImportFailureKind::InvalidInput
-    );
+    assert_eq!(blocked.kind(), acacia_import_protocol::ImportFailureKind::InvalidInput);
     assert_eq!(
         ProjectImportStore::open(&project_root)
             .unwrap()
@@ -195,24 +168,16 @@ fn failed_catalog_reload_blocks_execution_until_explicit_recovery() {
     );
 
     write_project_manifest(&project_root, &[]);
-    service
-        .reload_importers()
-        .expect("recover importer catalog");
+    service.reload_importers().expect("recover importer catalog");
     let recovered = service.import_file(&source).expect("import after recovery");
     assert!(recovered.executed);
-    assert_eq!(
-        std::fs::read(&recovered.artifacts[0].output_path).unwrap(),
-        b"after"
-    );
+    assert_eq!(std::fs::read(&recovered.artifacts[0].output_path).unwrap(), b"after");
 }
 
 #[test]
 fn reload_rejects_a_catalog_that_invalidates_the_persisted_registry() {
     let project = tempfile::tempdir().expect("project tempdir");
-    let project_root = project
-        .path()
-        .canonicalize()
-        .expect("canonical project root");
+    let project_root = project.path().canonicalize().expect("canonical project root");
     let asset_dir = project_root.join("assets");
     std::fs::create_dir(&asset_dir).expect("create asset directory");
     let source = asset_dir.join("image.png");
@@ -224,21 +189,14 @@ fn reload_rejects_a_catalog_that_invalidates_the_persisted_registry() {
     write_project_manifest(&project_root, &["acacia-rendering"]);
 
     let target = ImportTarget::default();
-    let service = ProjectImportService::open_with_worker(
-        &project_root,
-        HostPluginRole::Client,
-        &target,
-        &fixture_worker_path(),
-    )
-    .expect("start manifest-backed import service");
+    let service =
+        ProjectImportService::open_with_worker(&project_root, HostPluginRole::Client, &target, &fixture_worker_path())
+            .expect("start manifest-backed import service");
     service.import_file(&source).expect("import image");
 
     write_project_manifest(&project_root, &[]);
     let failure = service.reload_importers().unwrap_err();
-    assert_eq!(
-        failure.kind(),
-        acacia_import_protocol::ImportFailureKind::StoreRejected
-    );
+    assert_eq!(failure.kind(), acacia_import_protocol::ImportFailureKind::StoreRejected);
     assert_eq!(
         service.import_file(&source).unwrap_err().kind(),
         acacia_import_protocol::ImportFailureKind::StoreRejected
@@ -251,10 +209,7 @@ fn reload_rejects_a_catalog_that_invalidates_the_persisted_registry() {
 #[test]
 fn dependency_query_reads_only_the_published_registry() {
     let project = tempfile::tempdir().expect("project tempdir");
-    let project_root = project
-        .path()
-        .canonicalize()
-        .expect("canonical project root");
+    let project_root = project.path().canonicalize().expect("canonical project root");
     let asset_dir = project_root.join("assets");
     std::fs::create_dir(&asset_dir).expect("create asset directory");
     std::fs::write(asset_dir.join("query-only.txt"), b"source").expect("write source");
@@ -284,12 +239,7 @@ fn dependency_query_reads_only_the_published_registry() {
 
     let snapshot = ProjectImportStore::open(&project_root).expect("open import store");
     assert!(snapshot.generation_sha256().is_none());
-    assert!(
-        snapshot
-            .registry()
-            .lookup_by_path("assets/query-only.txt")
-            .is_none()
-    );
+    assert!(snapshot.registry().lookup_by_path("assets/query-only.txt").is_none());
 }
 
 #[test]
@@ -314,8 +264,7 @@ fn generation_activation_switches_exact_head_without_importing_changed_source() 
         first_generation
     );
 
-    let snapshot =
-        ProjectImportStore::open(&fixture.project_root).expect("open activated generation");
+    let snapshot = ProjectImportStore::open(&fixture.project_root).expect("open activated generation");
     assert_eq!(snapshot.head_path(), head_path);
     assert_eq!(snapshot.generation_sha256(), Some(&first_generation));
     assert_eq!(
@@ -370,11 +319,9 @@ fn generation_activation_rejects_catalog_incompatible_candidate_without_changing
         1,
     );
     assert_ne!(incompatible_source, registry_source);
-    let incompatible_registry =
-        AssetRegistry::from_toml(&incompatible_source).expect("parse incompatible registry");
+    let incompatible_registry = AssetRegistry::from_toml(&incompatible_source).expect("parse incompatible registry");
 
-    let mut write =
-        ProjectImportStore::begin_write(&fixture.project_root).expect("begin incompatible write");
+    let mut write = ProjectImportStore::begin_write(&fixture.project_root).expect("begin incompatible write");
     *write.registry_mut() = incompatible_registry;
     let incompatible = write.commit().expect("publish incompatible candidate");
     let incompatible_generation = incompatible
@@ -382,12 +329,9 @@ fn generation_activation_rejects_catalog_incompatible_candidate_without_changing
         .cloned()
         .expect("candidate generation digest");
 
-    let mut restore =
-        ProjectImportStore::begin_write(&fixture.project_root).expect("begin current restore");
+    let mut restore = ProjectImportStore::begin_write(&fixture.project_root).expect("begin current restore");
     *restore.registry_mut() = compatible_registry;
-    let restored = restore
-        .commit()
-        .expect("restore compatible current generation");
+    let restored = restore.commit().expect("restore compatible current generation");
     assert_eq!(
         restored.generation_sha256(),
         Some(&current_generation),
@@ -429,10 +373,7 @@ struct ActivationFixture {
 impl ActivationFixture {
     fn new() -> Self {
         let project = tempfile::tempdir().expect("project tempdir");
-        let project_root = project
-            .path()
-            .canonicalize()
-            .expect("canonical project root");
+        let project_root = project.path().canonicalize().expect("canonical project root");
         let asset_dir = project_root.join("assets");
         std::fs::create_dir(&asset_dir).expect("create asset directory");
         let source = asset_dir.join("activation.txt");
@@ -483,10 +424,7 @@ fn spawn_import(
 ) -> std::thread::JoinHandle<acacia_core::AssetId> {
     std::thread::spawn(move || {
         barrier.wait();
-        service
-            .import_file(&source)
-            .expect("concurrent import")
-            .asset_id
+        service.import_file(&source).expect("concurrent import").asset_id
     })
 }
 

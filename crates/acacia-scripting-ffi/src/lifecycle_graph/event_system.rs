@@ -19,10 +19,7 @@ pub(crate) struct ManagedDeclaredEventSystem {
 }
 
 impl ManagedDeclaredEventSystem {
-    pub(crate) fn new(
-        node: ManagedLifecycleEventNode,
-        descriptor: &ManagedLifecycleDescriptor,
-    ) -> Self {
+    pub(crate) fn new(node: ManagedLifecycleEventNode, descriptor: &ManagedLifecycleDescriptor) -> Self {
         let mut access = Access::new();
         access.add_resource_read(TypeId::of::<ManagedLifecycleEventFrame>());
         for key in descriptor.reads() {
@@ -32,10 +29,7 @@ impl ManagedDeclaredEventSystem {
             access.add_logical_write(*key);
         }
         Self {
-            name: format!(
-                "managed::event::{:?}::{:#018x}",
-                node.control, node.script_type_id.0
-            ),
+            name: format!("managed::event::{:?}::{:#018x}", node.control, node.script_type_id.0),
             node,
             access,
             packet: ManagedControlPacket::default(),
@@ -64,12 +58,8 @@ impl System for ManagedDeclaredEventSystem {
         };
         let result = catch_unwind(AssertUnwindSafe(|| {
             world_ptr::with_world_access_blocked(|| {
-                self.packet.dispatch(
-                    frame.callback(),
-                    frame.storage_epoch(),
-                    self.node.control,
-                    entries,
-                )
+                self.packet
+                    .dispatch(frame.callback(), frame.storage_epoch(), self.node.control, entries)
             })
             .expect("declared lifecycle event could not block direct world access")
         }));

@@ -295,9 +295,8 @@ fn expand_body(
                     merge_scripts_section(&mut root_node.scripts, s);
                 }
                 if let Some(refs) = delta.value_for(is_root, node.id, "refs") {
-                    root_node.refs = acacia_binary::from_value(refs.clone()).map_err(|error| {
-                        NodeError::BinaryDe(format!("instance reference override: {error}"))
-                    })?;
+                    root_node.refs = acacia_binary::from_value(refs.clone())
+                        .map_err(|error| NodeError::BinaryDe(format!("instance reference override: {error}")))?;
                 }
                 for removed_comp in delta.removed_components(&node_key) {
                     root_node.components.remove(&removed_comp);
@@ -344,10 +343,7 @@ fn expand_body(
                 expanded.transform_3d = Some(t);
             }
             #[cfg(feature = "dimension-2d")]
-            if let (Some(t2), Some(d)) = (
-                expanded.transform_2d.as_mut(),
-                delta.transform_2d_for(false, node.id),
-            ) {
+            if let (Some(t2), Some(d)) = (expanded.transform_2d.as_mut(), delta.transform_2d_for(false, node.id)) {
                 apply_transform_2d_delta(t2, d);
             }
         }
@@ -359,9 +355,8 @@ fn expand_body(
             merge_scripts_section(&mut expanded.scripts, s);
         }
         if let Some(refs) = delta.value_for(is_root, node.id, "refs") {
-            expanded.refs = acacia_binary::from_value(refs.clone()).map_err(|error| {
-                NodeError::BinaryDe(format!("instance reference override: {error}"))
-            })?;
+            expanded.refs = acacia_binary::from_value(refs.clone())
+                .map_err(|error| NodeError::BinaryDe(format!("instance reference override: {error}")))?;
         }
         for removed_comp in delta.removed_components(&node_key) {
             expanded.components.remove(&removed_comp);
@@ -398,9 +393,7 @@ fn expand_body(
                 let attaches_to_root = added.parent.is_none();
                 if attaches_to_root {
                     if let Some(parent_dim) = root_dim {
-                        crate::load::validate_dimension_edge(
-                            added.id, added_dim, root_id, parent_dim,
-                        )?;
+                        crate::load::validate_dimension_edge(added.id, added_dim, root_id, parent_dim)?;
                     }
                     added.parent = Some(root_id);
                 }
@@ -408,9 +401,9 @@ fn expand_body(
                 added.overrides = None;
                 out.nodes.push(added);
             }
-            Err(err) => out.warnings.push(format!(
-                "instance '{source_path}' has an invalid added_node: {err}"
-            )),
+            Err(err) => out
+                .warnings
+                .push(format!("instance '{source_path}' has an invalid added_node: {err}")),
         }
     }
 
@@ -438,12 +431,7 @@ fn removed_node_closure(source: &NodeFile, seeds: &[Uuid]) -> HashSet<Uuid> {
     removed
 }
 
-fn warn_orphan_node_overrides(
-    delta: &OverrideDelta,
-    source: &NodeFile,
-    source_path: &str,
-    out: &mut ExpandedSubtree,
-) {
+fn warn_orphan_node_overrides(delta: &OverrideDelta, source: &NodeFile, source_path: &str, out: &mut ExpandedSubtree) {
     let Some(nodes) = delta
         .table
         .and_then(|t| t.get("nodes"))
@@ -466,10 +454,7 @@ fn warn_orphan_node_overrides(
 fn deep_merge(base: &mut acacia_binary::Table, overlay: &acacia_binary::Table) {
     for (key, value) in overlay {
         match (base.get_mut(key), value) {
-            (
-                Some(acacia_binary::Value::Table(base_child)),
-                acacia_binary::Value::Table(overlay_child),
-            ) => {
+            (Some(acacia_binary::Value::Table(base_child)), acacia_binary::Value::Table(overlay_child)) => {
                 deep_merge(base_child, overlay_child);
             }
             _ => {
@@ -497,27 +482,15 @@ fn deep_merge(base: &mut acacia_binary::Table, overlay: &acacia_binary::Table) {
 /// `deep_merge`.
 fn merge_scripts_section(base: &mut acacia_binary::Table, overlay: &acacia_binary::Table) {
     for (name, overlay_value) in overlay {
-        match (
-            is_native_script_name(name),
-            base.get_mut(name),
-            overlay_value,
-        ) {
+        match (is_native_script_name(name), base.get_mut(name), overlay_value) {
             // Native script present on both sides: shallow, top-level key-wise merge.
-            (
-                true,
-                Some(acacia_binary::Value::Table(base_fields)),
-                acacia_binary::Value::Table(overlay_fields),
-            ) => {
+            (true, Some(acacia_binary::Value::Table(base_fields)), acacia_binary::Value::Table(overlay_fields)) => {
                 for (key, value) in overlay_fields {
                     base_fields.insert(key.clone(), value.clone());
                 }
             }
             // Managed script present on both sides: recursive overlay (unchanged).
-            (
-                false,
-                Some(acacia_binary::Value::Table(base_child)),
-                acacia_binary::Value::Table(overlay_child),
-            ) => {
+            (false, Some(acacia_binary::Value::Table(base_child)), acacia_binary::Value::Table(overlay_child)) => {
                 deep_merge(base_child, overlay_child);
             }
             // New entry, or a non-table on either side: replace wholesale.
@@ -546,10 +519,7 @@ fn apply_transform_2d_delta(base: &mut TransformData2D, delta: &acacia_binary::T
     if let Some(p) = delta.get("position").and_then(toml_f32_array::<2>) {
         base.position = p;
     }
-    if let Some(r) = delta
-        .get("rotation")
-        .and_then(acacia_binary::Value::as_float)
-    {
+    if let Some(r) = delta.get("rotation").and_then(acacia_binary::Value::as_float) {
         base.rotation = r as f32;
     }
     if let Some(s) = delta.get("scale").and_then(toml_f32_array::<2>) {

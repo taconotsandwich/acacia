@@ -33,20 +33,15 @@ impl EditorServices {
                     "retire" => "windowRetire",
                     _ => return Err("Unknown editor window operation".into()),
                 };
-                self.call_rust_editor(provider, operation, id.into())
-                    .map(|_| ())
+                self.call_rust_editor(provider, operation, id.into()).map(|_| ())
             }
         }
     }
-    pub(super) fn provider_window_asset_opened(
-        &self,
-        id: &str,
-        asset: &str,
-        path: &str,
-    ) -> Result<(), String> {
+    pub(super) fn provider_window_asset_opened(&self, id: &str, asset: &str, path: &str) -> Result<(), String> {
         match self.extension_window_provider(id)? {
-            ExtensionProvider::CoreClr => managed_editor::window_asset_opened(id, asset, path)
-                .map_err(|error| error.to_string()),
+            ExtensionProvider::CoreClr => {
+                managed_editor::window_asset_opened(id, asset, path).map_err(|error| error.to_string())
+            }
             provider => self
                 .call_rust_editor(
                     provider,
@@ -62,8 +57,9 @@ impl EditorServices {
         decision: crate::document_workflow::SaveDecision,
     ) -> Result<(), String> {
         match self.extension_window_provider(&prompt.id)? {
-            ExtensionProvider::CoreClr => managed_editor::complete_window_close(prompt, decision)
-                .map_err(|error| error.to_string()),
+            ExtensionProvider::CoreClr => {
+                managed_editor::complete_window_close(prompt, decision).map_err(|error| error.to_string())
+            }
             provider => {
                 use crate::document_workflow::SaveDecision;
                 let decision = match decision {
@@ -79,9 +75,7 @@ impl EditorServices {
         let mut updated = false;
         for provider in self.window_providers() {
             updated |= match provider {
-                ExtensionProvider::CoreClr => {
-                    managed_editor::update_windows(now).map_err(|error| error.to_string())?
-                }
+                ExtensionProvider::CoreClr => managed_editor::update_windows(now).map_err(|error| error.to_string())?,
                 provider => self
                     .call_rust_editor(provider, "windowUpdate", json!(now))?
                     .as_bool()
@@ -90,18 +84,15 @@ impl EditorServices {
         }
         Ok(updated)
     }
-    pub(super) fn focus_provider_windows(
-        &self,
-        previous: Option<&str>,
-        current: Option<&str>,
-    ) -> Result<(), String> {
+    pub(super) fn focus_provider_windows(&self, previous: Option<&str>, current: Option<&str>) -> Result<(), String> {
         for provider in self.window_providers() {
             let owns = |id: &&str| self.extension_window_provider(id) == Ok(provider);
             let previous = previous.filter(owns);
             let current = current.filter(owns);
             match provider {
-                ExtensionProvider::CoreClr => managed_editor::focus_window(previous, current)
-                    .map_err(|error| error.to_string())?,
+                ExtensionProvider::CoreClr => {
+                    managed_editor::focus_window(previous, current).map_err(|error| error.to_string())?
+                }
                 provider => {
                     self.call_rust_editor(
                         provider,
@@ -121,8 +112,9 @@ impl EditorServices {
                 .cloned()
                 .collect();
             match provider {
-                ExtensionProvider::CoreClr => managed_editor::set_window_visibility(&ids)
-                    .map_err(|error| error.to_string())?,
+                ExtensionProvider::CoreClr => {
+                    managed_editor::set_window_visibility(&ids).map_err(|error| error.to_string())?
+                }
                 provider => {
                     self.call_rust_editor(provider, "windowVisibility", json!(ids))?;
                 }
@@ -167,14 +159,9 @@ impl EditorServices {
                     self.call_rust_editor(
                         provider,
                         "inspectorPresent",
-                        serde_json::to_value(inspector_canvases)
-                            .map_err(|error| error.to_string())?,
+                        serde_json::to_value(inspector_canvases).map_err(|error| error.to_string())?,
                     )?;
-                    self.report_rust_result(self.call_rust_editor(
-                        provider,
-                        "inspectorFailures",
-                        Value::Null,
-                    ));
+                    self.report_rust_result(self.call_rust_editor(provider, "inspectorFailures", Value::Null));
                 }
             }
         }
@@ -182,19 +169,17 @@ impl EditorServices {
         self.refresh_managed_windows()
     }
 
-    pub(super) fn provider_window_snapshot(
-        &self,
-    ) -> Result<(ManagedWindowSnapshot, ExtensionInvocations), String> {
+    pub(super) fn provider_window_snapshot(&self) -> Result<(ManagedWindowSnapshot, ExtensionInvocations), String> {
         let mut merged = ManagedWindowSnapshot::default();
         let mut invocations = self.extension_invocations.borrow().clone();
         for provider in self.window_providers() {
             let snapshot = match provider {
-                ExtensionProvider::CoreClr => {
-                    managed_editor::window_snapshot().map_err(|error| error.to_string())?
-                }
-                provider => serde_json::from_value::<ManagedWindowSnapshot>(
-                    self.call_rust_editor(provider, "windowSnapshot", Value::Null)?,
-                )
+                ExtensionProvider::CoreClr => managed_editor::window_snapshot().map_err(|error| error.to_string())?,
+                provider => serde_json::from_value::<ManagedWindowSnapshot>(self.call_rust_editor(
+                    provider,
+                    "windowSnapshot",
+                    Value::Null,
+                )?)
                 .map_err(|error| error.to_string())?,
             };
             invocations.register_windows(&snapshot.registered, provider)?;

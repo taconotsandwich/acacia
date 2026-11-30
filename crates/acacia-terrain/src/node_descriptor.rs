@@ -130,21 +130,9 @@ impl DescriptorFieldGroup for StreamingConfigTable {
             desc::FieldType::Table {
                 fields: vec![
                     desc::field_descriptor!("LoadDistance", "Load Distance", desc::FieldType::F32),
-                    desc::field_descriptor!(
-                        "HysteresisMargin",
-                        "Hysteresis Margin",
-                        desc::FieldType::F32,
-                    ),
-                    desc::field_descriptor!(
-                        "MemoryBudgetMb",
-                        "Memory Budget (MB)",
-                        desc::FieldType::U32,
-                    ),
-                    desc::field_descriptor!(
-                        "MaxConcurrentLoads",
-                        "Max Concurrent Loads",
-                        desc::FieldType::U32,
-                    ),
+                    desc::field_descriptor!("HysteresisMargin", "Hysteresis Margin", desc::FieldType::F32,),
+                    desc::field_descriptor!("MemoryBudgetMb", "Memory Budget (MB)", desc::FieldType::U32,),
+                    desc::field_descriptor!("MaxConcurrentLoads", "Max Concurrent Loads", desc::FieldType::U32,),
                     desc::field_descriptor!("MipStreaming", "Mip Streaming", desc::FieldType::Bool),
                 ],
             },
@@ -153,26 +141,14 @@ impl DescriptorFieldGroup for StreamingConfigTable {
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
         let mut streaming = Table::new();
-        streaming.insert(
-            "LoadDistance".to_string(),
-            value.load_distance.encode_field(),
-        );
-        streaming.insert(
-            "HysteresisMargin".to_string(),
-            value.hysteresis_margin.encode_field(),
-        );
-        streaming.insert(
-            "MemoryBudgetMb".to_string(),
-            value.memory_budget_mb.encode_field(),
-        );
+        streaming.insert("LoadDistance".to_string(), value.load_distance.encode_field());
+        streaming.insert("HysteresisMargin".to_string(), value.hysteresis_margin.encode_field());
+        streaming.insert("MemoryBudgetMb".to_string(), value.memory_budget_mb.encode_field());
         streaming.insert(
             "MaxConcurrentLoads".to_string(),
             value.max_concurrent_loads.encode_field(),
         );
-        streaming.insert(
-            "MipStreaming".to_string(),
-            value.mip_streaming.encode_field(),
-        );
+        streaming.insert("MipStreaming".to_string(), value.mip_streaming.encode_field());
         table.insert(field.to_string(), Value::Table(streaming));
     }
 
@@ -181,9 +157,9 @@ impl DescriptorFieldGroup for StreamingConfigTable {
         let Some(value) = table.get(field) else {
             return Ok(defaults);
         };
-        let streaming = value.as_table().ok_or_else(|| {
-            acacia_node::node_component::field_error(component, field, "must be a value table")
-        })?;
+        let streaming = value
+            .as_table()
+            .ok_or_else(|| acacia_node::node_component::field_error(component, field, "must be a value table"))?;
         let max_concurrent_loads = group_key(
             component,
             "MaxConcurrentLoads",
@@ -200,18 +176,8 @@ impl DescriptorFieldGroup for StreamingConfigTable {
 
         Ok(StreamingConfig {
             load_distance: group_key(component, "LoadDistance", streaming, defaults.load_distance)?,
-            hysteresis_margin: group_key(
-                component,
-                "HysteresisMargin",
-                streaming,
-                defaults.hysteresis_margin,
-            )?,
-            memory_budget_mb: group_key(
-                component,
-                "MemoryBudgetMb",
-                streaming,
-                defaults.memory_budget_mb,
-            )?,
+            hysteresis_margin: group_key(component, "HysteresisMargin", streaming, defaults.hysteresis_margin)?,
+            memory_budget_mb: group_key(component, "MemoryBudgetMb", streaming, defaults.memory_budget_mb)?,
             max_concurrent_loads,
             mip_streaming: group_key(component, "MipStreaming", streaming, defaults.mip_streaming)?,
             auto_save: group_key(component, "AutoSave", streaming, defaults.auto_save)?,
@@ -250,8 +216,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         Vec::new(),
     );
     #[cfg(any(feature = "authoring", test))]
-    let registration =
-        acacia_node::node_component::with_authoring_codecs::<Terrain3D>(registration);
+    let registration = acacia_node::node_component::with_authoring_codecs::<Terrain3D>(registration);
     registry.register_custom(registration);
 }
 

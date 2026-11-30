@@ -79,16 +79,10 @@ impl EditorState {
     }
 
     pub fn report_error(&mut self, message: impl Into<String>, source: impl Into<String>) {
-        self.console_entries
-            .push(ConsoleEntry::error(message, source));
+        self.console_entries.push(ConsoleEntry::error(message, source));
     }
 
-    pub fn report_error_once(
-        &mut self,
-        key: impl Into<String>,
-        message: impl Into<String>,
-        source: impl Into<String>,
-    ) {
+    pub fn report_error_once(&mut self, key: impl Into<String>, message: impl Into<String>, source: impl Into<String>) {
         let key = format!("{REPORTED_ERROR_KEY_PREFIX}{}", key.into());
         if self.collapsed_sections.insert(key) {
             self.report_error(message, source);
@@ -101,13 +95,11 @@ impl EditorState {
     }
 
     pub fn report_info(&mut self, message: impl Into<String>, source: impl Into<String>) {
-        self.console_entries
-            .push(ConsoleEntry::info(message, source));
+        self.console_entries.push(ConsoleEntry::info(message, source));
     }
 
     pub fn report_warn(&mut self, message: impl Into<String>, source: impl Into<String>) {
-        self.console_entries
-            .push(ConsoleEntry::warn(message, source));
+        self.console_entries.push(ConsoleEntry::warn(message, source));
     }
 }
 
@@ -213,9 +205,7 @@ impl EditorDiagnostic {
                 "Node \"{}\" has missing component descriptor \"{}\".",
                 node.name, component
             ),
-            remedy: Some(
-                "Restore the package or component that defines this descriptor.".to_string(),
-            ),
+            remedy: Some("Restore the package or component that defines this descriptor.".to_string()),
         }
     }
 
@@ -229,10 +219,7 @@ impl EditorDiagnostic {
             },
             source: "validation".to_string(),
             subject: script.to_string(),
-            message: format!(
-                "Node \"{}\" has missing script behavior \"{}\".",
-                node.name, script
-            ),
+            message: format!("Node \"{}\" has missing script behavior \"{}\".", node.name, script),
             remedy: Some("Run Build Scripts or restore the script.".to_string()),
         }
     }
@@ -310,12 +297,7 @@ impl EditorDiagnostic {
 
 pub fn console_entries_with_diagnostics(snapshot: &EditorPanelSnapshot) -> Vec<ConsoleEntry> {
     let mut entries = snapshot.console_entries.clone();
-    entries.extend(
-        snapshot
-            .diagnostics
-            .iter()
-            .map(EditorDiagnostic::console_entry),
-    );
+    entries.extend(snapshot.diagnostics.iter().map(EditorDiagnostic::console_entry));
     entries
 }
 

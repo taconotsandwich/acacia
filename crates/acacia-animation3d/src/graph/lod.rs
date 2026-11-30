@@ -40,10 +40,7 @@ impl LodDependency {
                 .get_handle::<MirrorMapping>(id)?
                 .get()
                 .map(LodAsset::MirrorMapping),
-            Self::RetargetMap(id) => server
-                .get_handle::<RetargetMap>(id)?
-                .get()
-                .map(LodAsset::RetargetMap),
+            Self::RetargetMap(id) => server.get_handle::<RetargetMap>(id)?.get().map(LodAsset::RetargetMap),
         }
     }
 
@@ -189,11 +186,7 @@ impl<'a> Kept<'a> {
             }
             *kept = true;
             added = true;
-            let Some(Ok(parent)) = self
-                .parents
-                .get(bone)
-                .map(|&parent| usize::try_from(parent))
-            else {
+            let Some(Ok(parent)) = self.parents.get(bone).map(|&parent| usize::try_from(parent)) else {
                 break;
             };
             bone = parent;
@@ -215,11 +208,7 @@ impl<'a> Kept<'a> {
             GraphNode::IKChain { config, .. } => self.keep_all(&config.bone_chain),
             GraphNode::LookAt { config, .. } => self.keep_all(&config.bone_chain),
             GraphNode::FootPlacement { config, .. } => {
-                self.keep_all(&[
-                    config.left_foot_bone,
-                    config.right_foot_bone,
-                    config.hip_bone,
-                ]);
+                self.keep_all(&[config.left_foot_bone, config.right_foot_bone, config.hip_bone]);
                 self.keep_all(&config.left_ik_chain);
                 self.keep_all(&config.right_ik_chain);
             }

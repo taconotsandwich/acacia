@@ -5,8 +5,8 @@ use acacia_loader::Handle;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_video::{
-    BackendId, PlaybackSession, PlaybackState, Readiness, SourceRequest, VideoError,
-    VideoErrorCategory, VideoFit, VideoSurfaceId,
+    BackendId, PlaybackSession, PlaybackState, Readiness, SourceRequest, VideoError, VideoErrorCategory, VideoFit,
+    VideoSurfaceId,
 };
 
 fn blank_snapshot() -> FfiVideoSnapshot {
@@ -48,11 +48,7 @@ fn world_with_surface() -> (World, VideoSurfaceId) {
     let mut state = VideoState::new();
     state.open(
         id.clone(),
-        PlaybackSession::new(
-            Handle::new(AssetId::new()),
-            "clip.webm".into(),
-            state.budget(),
-        ),
+        PlaybackSession::new(Handle::new(AssetId::new()), "clip.webm".into(), state.budget()),
     );
     world.insert_resource(state);
     (world, id)
@@ -108,16 +104,10 @@ fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
 
     let status = acacia_video_read_snapshot(u32::MAX, 1, Out::from(&mut snapshot));
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(
-        snapshot, before,
-        "ABI rejection must not write the output record"
-    );
+    assert_eq!(snapshot, before, "ABI rejection must not write the output record");
     assert_eq!(
         acacia_scripting_core::error_buffer::peek_last_error(),
-        format!(
-            "video managed ABI: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("video managed ABI: unsupported version {}; expected 1", u32::MAX)
     );
 }
 
@@ -189,10 +179,7 @@ fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
     let failed = VideoSurfaceId::authored(id.entity(), "outro");
     world.get_resource_mut::<VideoState>().unwrap().fail(
         &failed,
-        PlaybackError::decode(
-            &VideoError::Decode("bad packet".into()),
-            Some(BackendId::Av1Software),
-        ),
+        PlaybackError::decode(&VideoError::Decode("bad packet".into()), Some(BackendId::Av1Software)),
     );
     let snapshot = enter_world(&mut world, |_| {
         let (_, snapshot) = read(failed.token().get());
@@ -200,10 +187,7 @@ fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
     })
     .expect("no world is bound");
 
-    assert_eq!(
-        snapshot.error_backend,
-        FfiVideoBackend(BackendId::Av1Software.code())
-    );
+    assert_eq!(snapshot.error_backend, FfiVideoBackend(BackendId::Av1Software.code()));
     assert_eq!(
         snapshot.backend,
         FfiVideoBackend(0),
@@ -216,14 +200,8 @@ fn the_transport_commands_reach_the_session() {
     let (mut world, id) = world_with_surface();
     let (paused, playing) = enter_world(&mut world, |_| {
         assert_eq!(acacia_video_play(id.token().get()), StatusCode::Ok);
-        assert_eq!(
-            acacia_video_set_looping(id.token().get(), 1),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_video_set_speed(id.token().get(), 2.0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_video_set_looping(id.token().get(), 1), StatusCode::Ok);
+        assert_eq!(acacia_video_set_speed(id.token().get(), 2.0), StatusCode::Ok);
         let (_, playing) = read(id.token().get());
 
         assert_eq!(acacia_video_pause(id.token().get()), StatusCode::Ok);
@@ -306,14 +284,8 @@ fn the_presentation_crosses_the_abi_and_reads_back() {
         assert_eq!(before.align_x, 0.5);
         assert_eq!(before.align_y, 0.5);
 
-        assert_eq!(
-            acacia_video_set_fit(surface, VideoFit::Cover.code()),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_video_set_alignment(surface, 0.0, 1.0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_video_set_fit(surface, VideoFit::Cover.code()), StatusCode::Ok);
+        assert_eq!(acacia_video_set_alignment(surface, 0.0, 1.0), StatusCode::Ok);
 
         let (_, after) = read(surface);
         after
@@ -370,10 +342,7 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
         assert_eq!(status, StatusCode::Ok);
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .get_resource::<VideoState>()
-                    .unwrap()
-                    .source_request(&id),
+                world.get_resource::<VideoState>().unwrap().source_request(&id),
                 Some(&SourceRequest::Set(src.into()))
             );
         });
@@ -382,10 +351,7 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
     })
     .expect("no world is bound");
     assert_eq!(
-        world
-            .get_resource::<VideoState>()
-            .unwrap()
-            .source_request(&id),
+        world.get_resource::<VideoState>().unwrap().source_request(&id),
         Some(&SourceRequest::Clear)
     );
 }
@@ -427,18 +393,9 @@ fn the_generated_constants_match_the_engine_codes() {
     assert_eq!(FfiVideoReadiness::LOADING.0, Readiness::Loading.code());
     assert_eq!(FfiVideoReadiness::READY.0, Readiness::Ready.code());
     assert_eq!(FfiVideoReadiness::FAILED.0, Readiness::Failed.code());
-    assert_eq!(
-        FfiVideoPlaybackState::STOPPED.0,
-        PlaybackState::Stopped.code()
-    );
-    assert_eq!(
-        FfiVideoPlaybackState::PLAYING.0,
-        PlaybackState::Playing.code()
-    );
-    assert_eq!(
-        FfiVideoPlaybackState::PAUSED.0,
-        PlaybackState::Paused.code()
-    );
+    assert_eq!(FfiVideoPlaybackState::STOPPED.0, PlaybackState::Stopped.code());
+    assert_eq!(FfiVideoPlaybackState::PLAYING.0, PlaybackState::Playing.code());
+    assert_eq!(FfiVideoPlaybackState::PAUSED.0, PlaybackState::Paused.code());
     assert_eq!(FfiVideoFit::CONTAIN.0, VideoFit::Contain.code());
     assert_eq!(FfiVideoFit::COVER.0, VideoFit::Cover.code());
     assert_eq!(FfiVideoFit::STRETCH.0, VideoFit::Stretch.code());
@@ -468,10 +425,7 @@ fn the_stills_cross_the_abi_and_the_flag_reads_back() {
             unsafe { acacia_video_set_error_poster(surface, error.as_ptr(), error.len() as i32) },
             StatusCode::Ok
         );
-        assert_eq!(
-            acacia_video_set_poster_when_stopped(surface, 1),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_video_set_poster_when_stopped(surface, 1), StatusCode::Ok);
 
         let (_, after) = read(surface);
         (after, error, poster)
@@ -562,27 +516,17 @@ fn bad_buffers_name_the_parameter() {
         assert_eq!(last_error(), "path: invalid UTF-8 at byte 0");
         // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
         let null = unsafe { acacia_video_set_poster(surface, std::ptr::null(), 4) };
-        assert_eq!(
-            null,
-            StatusCode::Ok,
-            "a null path names no still whatever its length"
-        );
+        assert_eq!(null, StatusCode::Ok, "a null path names no still whatever its length");
 
         // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
         let expected = unsafe { acacia_video_snapshot_message(std::ptr::null_mut(), 0) };
         let mut buf = [0xABu8; 4];
         // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
         let required = unsafe { acacia_video_snapshot_message(buf.as_mut_ptr(), -1) };
-        assert_eq!(
-            required, expected,
-            "a negative length still answers the size"
-        );
+        assert_eq!(required, expected, "a negative length still answers the size");
         assert_eq!(last_error(), "buf: negative length -1");
         assert_eq!(buf, [0xAB; 4]);
     })
     .expect("no world is bound");
-    assert_eq!(
-        world.get_resource::<VideoState>().unwrap().poster(&id),
-        None
-    );
+    assert_eq!(world.get_resource::<VideoState>().unwrap().poster(&id), None);
 }

@@ -15,12 +15,7 @@ fn failed_window_creation_restores_and_persists_the_panel() {
     dock.bind_project(project.clone()).unwrap();
     let mut session = EditorSession::new();
     assert!(dock.float_panel(INSPECTOR));
-    complete_floating_window(
-        &mut dock,
-        &mut session,
-        INSPECTOR,
-        Err("window unavailable".into()),
-    );
+    complete_floating_window(&mut dock, &mut session, INSPECTOR, Err("window unavailable".into()));
     assert!(!dock.is_floating(INSPECTOR));
     assert!(dock.is_panel_mounted(INSPECTOR));
     assert!(
@@ -40,25 +35,18 @@ fn failed_window_creation_restores_and_persists_the_panel() {
 fn failed_extension_window_is_closed_and_can_be_opened_again() {
     crate::initialize_editor_registry();
     let mut dock = DockState::new();
-    dock.set_managed_panels(vec![
-        acacia_editor::dock::controller::ManagedPanelDescriptor {
-            id: "extension".into(),
-            title: "Extension".into(),
-            closable: true,
-            role: acacia_editor::panels::PanelRole::Tool,
-            default_region: acacia_editor::dock::registry::Region::Bottom,
-            default_floating: true,
-        },
-    ]);
+    dock.set_managed_panels(vec![acacia_editor::dock::controller::ManagedPanelDescriptor {
+        id: "extension".into(),
+        title: "Extension".into(),
+        closable: true,
+        role: acacia_editor::panels::PanelRole::Tool,
+        default_region: acacia_editor::dock::registry::Region::Bottom,
+        default_floating: true,
+    }]);
     let mut session = EditorSession::new();
     dock.toggle_panel("extension");
     assert!(dock.is_floating("extension"));
-    complete_floating_window(
-        &mut dock,
-        &mut session,
-        "extension",
-        Err("creation failed".into()),
-    );
+    complete_floating_window(&mut dock, &mut session, "extension", Err("creation failed".into()));
     assert!(!dock.is_panel_mounted("extension"));
     dock.toggle_panel("extension");
     assert!(dock.is_floating("extension"));
@@ -66,16 +54,14 @@ fn failed_extension_window_is_closed_and_can_be_opened_again() {
 
 fn extension_dock(floating: bool) -> DockState {
     let mut dock = DockState::new();
-    dock.set_managed_panels(vec![
-        acacia_editor::dock::controller::ManagedPanelDescriptor {
-            id: "extension".into(),
-            title: "Extension".into(),
-            closable: true,
-            role: acacia_editor::panels::PanelRole::Tool,
-            default_region: acacia_editor::dock::registry::Region::Bottom,
-            default_floating: floating,
-        },
-    ]);
+    dock.set_managed_panels(vec![acacia_editor::dock::controller::ManagedPanelDescriptor {
+        id: "extension".into(),
+        title: "Extension".into(),
+        closable: true,
+        role: acacia_editor::panels::PanelRole::Tool,
+        default_region: acacia_editor::dock::registry::Region::Bottom,
+        default_floating: floating,
+    }]);
     dock
 }
 
@@ -87,10 +73,7 @@ fn initial_mount_opens_restored_extensions_once() {
     assert_eq!(initial.open_extensions, vec!["extension"]);
     assert_eq!(initial.create_windows, vec!["extension"]);
     assert!(initial.close_extensions.is_empty());
-    assert_eq!(
-        DockSnapshot::capture(&dock).effects(&dock),
-        DockEffects::default()
-    );
+    assert_eq!(DockSnapshot::capture(&dock).effects(&dock), DockEffects::default());
 }
 
 #[test]

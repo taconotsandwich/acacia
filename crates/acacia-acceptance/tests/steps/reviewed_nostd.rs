@@ -38,9 +38,7 @@ fn desktop_host_graph(world: &mut AcceptanceWorld) {
     require_reviewed_step(world.record_reviewed_nostd(ReviewedNostdAssertion::DesktopGraph));
 }
 
-#[then(
-    "the linked tree is exactly libacacia_host.a, acacia_host.h, acacia-runtime-linkcheck, and data/content.image"
-)]
+#[then("the linked tree is exactly libacacia_host.a, acacia_host.h, acacia-runtime-linkcheck, and data/content.image")]
 fn bare_linked_tree(world: &mut AcceptanceWorld) {
     require_reviewed_step(world.record_reviewed_nostd(ReviewedNostdAssertion::BareTree));
 }

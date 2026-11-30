@@ -1,16 +1,10 @@
 //! Picking the World View's 3D tilemaps along a ray.
 
 use acacia_ecs::GlobalTransform3D;
-use acacia_editor_host::world_view::extensions::{
-    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider,
-};
+use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewExtension, WorldViewExtensionProvider};
 use glam::Vec3;
 
-fn nearest_tilemap3d_hit(
-    world: &acacia_ecs::World,
-    origin: Vec3,
-    dir: Vec3,
-) -> Option<(f32, acacia_core::Entity)> {
+fn nearest_tilemap3d_hit(world: &acacia_ecs::World, origin: Vec3, dir: Vec3) -> Option<(f32, acacia_core::Entity)> {
     use acacia_tilemap::tilemap3d::Tilemap3D;
 
     let mut nearest: Option<(f32, acacia_core::Entity)> = None;

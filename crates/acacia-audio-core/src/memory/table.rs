@@ -23,8 +23,7 @@ impl<K, V> Table<K, V> {
     where
         K: Borrow<Q>,
     {
-        self.0
-            .binary_search_by(|(candidate, _)| candidate.borrow().cmp(key))
+        self.0.binary_search_by(|(candidate, _)| candidate.borrow().cmp(key))
     }
 
     pub fn get<Q: Ord + ?Sized>(&self, key: &Q) -> Option<&V>
@@ -67,11 +66,7 @@ impl<K, V> Table<K, V> {
         self.position(key).ok().map(|index| self.0.remove(index).1)
     }
 
-    pub fn prepare_growth(
-        &self,
-        count: usize,
-        memory: &AudioMemory,
-    ) -> Result<Growth<(K, V)>, AudioError> {
+    pub fn prepare_growth(&self, count: usize, memory: &AudioMemory) -> Result<Growth<(K, V)>, AudioError> {
         self.0.prepare_growth(count, memory)
     }
 
@@ -135,10 +130,7 @@ impl<K, V> Table<K, V> {
         self.0.iter().map(|(key, _)| key)
     }
 
-    pub fn range_before<Q: Ord + ?Sized>(
-        &self,
-        key: &Q,
-    ) -> impl DoubleEndedIterator<Item = (&K, &V)>
+    pub fn range_before<Q: Ord + ?Sized>(&self, key: &Q) -> impl DoubleEndedIterator<Item = (&K, &V)>
     where
         K: Borrow<Q>,
     {

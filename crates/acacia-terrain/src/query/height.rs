@@ -96,13 +96,7 @@ pub fn try_sample_height_with_holes(
     hole_mask: Option<&HoleMask>,
 ) -> Option<f32> {
     let Some(mask) = hole_mask else {
-        return Some(sample_height_bilinear(
-            heightmap,
-            format,
-            resolution,
-            height_range,
-            uv,
-        ));
+        return Some(sample_height_bilinear(heightmap, format, resolution, height_range, uv));
     };
     if mask.resolution() != resolution {
         return None;
@@ -125,10 +119,7 @@ pub fn try_sample_height_with_holes(
     // this function), so `is_hole` cannot fail. `expect` makes the
     // contract explicit — a future refactor that violates it should
     // panic, not silently report "hole".
-    let probe = |x: u32, y: u32| -> bool {
-        mask.is_hole(x, y)
-            .expect("hole-mask index is bounded by resolution")
-    };
+    let probe = |x: u32, y: u32| -> bool { mask.is_hole(x, y).expect("hole-mask index is bounded by resolution") };
     // Any corner hole makes the filtered sample unavailable so
     // gameplay queries cannot interpolate onto a missing surface.
     let any_hole = probe(x0, y0) || probe(x1, y0) || probe(x0, y1) || probe(x1, y1);
@@ -136,11 +127,5 @@ pub fn try_sample_height_with_holes(
         return None;
     }
 
-    Some(sample_height_bilinear(
-        heightmap,
-        format,
-        resolution,
-        height_range,
-        uv,
-    ))
+    Some(sample_height_bilinear(heightmap, format, resolution, height_range, uv))
 }

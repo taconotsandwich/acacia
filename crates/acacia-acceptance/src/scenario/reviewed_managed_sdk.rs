@@ -5,22 +5,21 @@ mod process;
 use std::collections::BTreeSet;
 
 use crate::{
-    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit,
-    ObservationValue, ObservedObservation,
+    AcceptanceWorld, FixtureSourceKind, FixtureWorkspace, ObservationId, ObservationUnit, ObservationValue,
+    ObservedObservation,
 };
 
 use fixture::{ArchiveMutation, DotnetInvocation, ManagedSdkFixture, SDK_VERSION};
 use process::ManagedSdkExecution;
 
 const FIXTURE_NAME: &str = "managed_sdk";
-const PACKAGE_PIN_PROJECTION: &str = "the C# package global.json selects SDK 10.0.403 with rollForward disable and stable-only resolution";
+const PACKAGE_PIN_PROJECTION: &str =
+    "the C# package global.json selects SDK 10.0.403 with rollForward disable and stable-only resolution";
 const RUST_PIN_PROJECTION: &str = "the Rust-only project has no global.json SDK pin";
-const REJECTION_PROJECTION: &str =
-    "the reviewed untrusted SDK input is rejected by its typed provisioner boundary";
+const REJECTION_PROJECTION: &str = "the reviewed untrusted SDK input is rejected by its typed provisioner boundary";
 const EXECUTABLE_PROJECTION: &str =
     "both managed builds invoke the same canonical executable in the published SDK root";
-const DOTNET_ROOT_PROJECTION: &str =
-    "both managed builds set DOTNET_ROOT to the canonical published SDK root";
+const DOTNET_ROOT_PROJECTION: &str = "both managed builds set DOTNET_ROOT to the canonical published SDK root";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ReviewedManagedSdkScenario {
@@ -37,9 +36,7 @@ impl ReviewedManagedSdkScenario {
             "managed-sdk-provision-001" => Ok(Self::Provision),
             "managed-sdk-rejection-001" => Ok(Self::Rejection),
             "managed-sdk-rust-inert-001" => Ok(Self::RustInert),
-            other => Err(format!(
-                "reviewed managed SDK binding does not own scenario `{other}`"
-            )),
+            other => Err(format!("reviewed managed SDK binding does not own scenario `{other}`")),
         }
     }
 }
@@ -80,8 +77,7 @@ impl AcceptanceWorld {
             .scope
             .fixture_identity(FixtureSourceKind::Local, FIXTURE_NAME)?
             .clone();
-        let workspace =
-            FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
+        let workspace = FixtureWorkspace::copy_from_identity(&identity).map_err(|error| error.to_string())?;
         self.scope.install_fixture(workspace)?;
         self.reviewed_managed_sdk.fixture = Some(ManagedSdkFixture::new(&self.scope)?);
         self.reviewed_managed_sdk.scenario = Some(scenario);
@@ -111,9 +107,7 @@ impl AcceptanceWorld {
 
     pub fn configure_valid_managed_sdk_archive(&mut self, version: &str) -> Result<(), String> {
         if version != SDK_VERSION {
-            return Err(format!(
-                "reviewed SDK version `{version}` differs from `{SDK_VERSION}`"
-            ));
+            return Err(format!("reviewed SDK version `{version}` differs from `{SDK_VERSION}`"));
         }
         self.start_managed_sdk_distribution(ArchiveMutation::Valid)
     }
@@ -147,9 +141,7 @@ impl AcceptanceWorld {
 
     pub fn execute_second_managed_sdk_build(&mut self) -> Result<(), String> {
         if self.require_managed_sdk_scenario()? != ReviewedManagedSdkScenario::Provision {
-            return Err(
-                "offline managed SDK reuse belongs only to the provision scenario".to_owned(),
-            );
+            return Err("offline managed SDK reuse belongs only to the provision scenario".to_owned());
         }
         if self.reviewed_managed_sdk.execution.is_some() {
             return Err("reviewed managed SDK execution completed more than once".to_owned());
@@ -189,10 +181,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_managed_sdk(
-        &mut self,
-        assertion: ReviewedManagedSdkAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_managed_sdk(&mut self, assertion: ReviewedManagedSdkAssertion) -> Result<(), String> {
         let scenario = self.require_managed_sdk_scenario()?;
         let execution = self
             .reviewed_managed_sdk
@@ -216,26 +205,17 @@ impl AcceptanceWorld {
                 ObservationUnit::Count,
                 exact_count(expected, fixture.published_installations()),
             ),
-            (
-                ReviewedManagedSdkScenario::Provision,
-                ReviewedManagedSdkAssertion::ArchiveRequestedOnce,
-            ) => (
+            (ReviewedManagedSdkScenario::Provision, ReviewedManagedSdkAssertion::ArchiveRequestedOnce) => (
                 "distribution-request.count",
                 ObservationUnit::Count,
                 exact_count(1, fixture.request_count()),
             ),
-            (
-                ReviewedManagedSdkScenario::Provision,
-                ReviewedManagedSdkAssertion::CanonicalExecutable,
-            ) => (
+            (ReviewedManagedSdkScenario::Provision, ReviewedManagedSdkAssertion::CanonicalExecutable) => (
                 "managed-host.executable",
                 ObservationUnit::Unitless,
                 invocation_projection(fixture, execution, false),
             ),
-            (
-                ReviewedManagedSdkScenario::Provision,
-                ReviewedManagedSdkAssertion::ExactDotnetRoot,
-            ) => (
+            (ReviewedManagedSdkScenario::Provision, ReviewedManagedSdkAssertion::ExactDotnetRoot) => (
                 "managed-host.dotnet-root",
                 ObservationUnit::Unitless,
                 invocation_projection(fixture, execution, true),
@@ -245,10 +225,7 @@ impl AcceptanceWorld {
                 ObservationUnit::Count,
                 exact_count(expected, fixture.poison_invocations()),
             ),
-            (
-                ReviewedManagedSdkScenario::Rejection,
-                ReviewedManagedSdkAssertion::Rejection(class),
-            ) => (
+            (ReviewedManagedSdkScenario::Rejection, ReviewedManagedSdkAssertion::Rejection(class)) => (
                 "provisioning.rejection",
                 ObservationUnit::Unitless,
                 rejection_value(execution, self.reviewed_managed_sdk.mutation, &class),
@@ -311,19 +288,14 @@ impl AcceptanceWorld {
             .ok_or_else(|| "reviewed managed SDK step ran before Background".to_owned())
     }
 
-    fn require_new_managed_sdk_execution(
-        &self,
-        expected: ReviewedManagedSdkScenario,
-    ) -> Result<(), String> {
+    fn require_new_managed_sdk_execution(&self, expected: ReviewedManagedSdkScenario) -> Result<(), String> {
         let observed = self.require_managed_sdk_scenario()?;
         if observed != expected {
             return Err(format!(
                 "reviewed managed SDK execution expected {expected:?}, observed {observed:?}"
             ));
         }
-        if self.reviewed_managed_sdk.execution.is_some()
-            || self.reviewed_managed_sdk.first_build.is_some()
-        {
+        if self.reviewed_managed_sdk.execution.is_some() || self.reviewed_managed_sdk.first_build.is_some() {
             return Err("reviewed managed SDK execution ran more than once".to_owned());
         }
         Ok(())
@@ -377,18 +349,12 @@ fn exact_count(expected: u64, actual: Result<u64, String>) -> ObservationValue {
     }
 }
 
-fn package_pin_value(
-    fixture: &ManagedSdkFixture,
-    execution: &ManagedSdkExecution,
-) -> ObservationValue {
+fn package_pin_value(fixture: &ManagedSdkFixture, execution: &ManagedSdkExecution) -> ObservationValue {
     let ManagedSdkExecution::PackagePin { scaffold } = execution else {
         return ObservationValue::Text("package pin observed the wrong execution".to_owned());
     };
     if scaffold.exit_code != Some(0) {
-        return ObservationValue::Text(format!(
-            "C# package scaffold exited {:?}",
-            scaffold.exit_code
-        ));
+        return ObservationValue::Text(format!("C# package scaffold exited {:?}", scaffold.exit_code));
     }
     let path = fixture.csharp_package().join("global.json");
     let observed = std::fs::read_to_string(&path)
@@ -405,18 +371,13 @@ fn package_pin_value(
         }
     });
     match observed {
-        Ok(observed) if observed == expected => {
-            ObservationValue::Text(PACKAGE_PIN_PROJECTION.to_owned())
-        }
+        Ok(observed) if observed == expected => ObservationValue::Text(PACKAGE_PIN_PROJECTION.to_owned()),
         Ok(observed) => ObservationValue::Text(format!("unexpected global.json: {observed}")),
         Err(error) => ObservationValue::Text(error),
     }
 }
 
-fn rust_pin_value(
-    fixture: &ManagedSdkFixture,
-    execution: &ManagedSdkExecution,
-) -> ObservationValue {
+fn rust_pin_value(fixture: &ManagedSdkFixture, execution: &ManagedSdkExecution) -> ObservationValue {
     let ManagedSdkExecution::RustInert { scaffold, build } = execution else {
         return ObservationValue::Text("Rust pin observed the wrong execution".to_owned());
     };
@@ -491,9 +452,9 @@ fn qualify_executables(
         (Ok(executables), Ok(roots))
             if executables.len() == 2
                 && roots.len() == 2
-                && invocations.iter().all(|invocation| {
-                    invocation.executable.is_absolute() && invocation.dotnet_root.is_absolute()
-                })
+                && invocations
+                    .iter()
+                    .all(|invocation| invocation.executable.is_absolute() && invocation.dotnet_root.is_absolute())
                 && executables[0] == executables[1]
                 && roots[0] == roots[1]
                 && fixture.is_published_root(&roots[0], cache_root)
@@ -555,17 +516,12 @@ fn rejection_projection(
     let expected = match mutation {
         Some(ArchiveMutation::Sha512Mismatch) => ("checksum-mismatch", "SHA-512 mismatch"),
         Some(ArchiveMutation::ParentTraversal) => ("archive", "invalid .NET SDK archive"),
-        Some(ArchiveMutation::ReportedVersionMismatch) => {
-            ("invalid-install", "invalid provisioned .NET SDK")
-        }
+        Some(ArchiveMutation::ReportedVersionMismatch) => ("invalid-install", "invalid provisioned .NET SDK"),
         Some(ArchiveMutation::Valid) | None => {
             return ObservationValue::Text("rejection has no reviewed mutation".to_owned());
         }
     };
-    if declared_class == expected.0
-        && exit_code.is_some_and(|code| code != 0)
-        && output.contains(expected.1)
-    {
+    if declared_class == expected.0 && exit_code.is_some_and(|code| code != 0) && output.contains(expected.1) {
         ObservationValue::Text(REJECTION_PROJECTION.to_owned())
     } else {
         ObservationValue::Text(format!(

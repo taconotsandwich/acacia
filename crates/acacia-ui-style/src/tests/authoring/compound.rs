@@ -11,10 +11,7 @@ fn list<T: AbiType>(arena: &mut Vec<u8>, values: &[T]) -> UiSliceRef<T> {
     let align = T::ABI_ALIGN as usize;
     let start = arena.len().div_ceil(align) * align;
     arena.resize(start + values.len() * T::ABI_SIZE as usize, 0);
-    for (value, bytes) in values
-        .iter()
-        .zip(arena[start..].chunks_exact_mut(T::ABI_SIZE as usize))
-    {
+    for (value, bytes) in values.iter().zip(arena[start..].chunks_exact_mut(T::ABI_SIZE as usize)) {
         value.abi_write(bytes);
     }
     UiSliceRef::new(start as u32, values.len() as u32)
@@ -22,9 +19,7 @@ fn list<T: AbiType>(arena: &mut Vec<u8>, values: &[T]) -> UiSliceRef<T> {
 
 fn equivalent(name: &str, data: UiPropertyValueData, arena: &[u8], authored: &str) {
     let row = descriptor_by_name(name).unwrap();
-    let declaration = row
-        .declaration_from_value(&UiPropertyValue::new(data), arena)
-        .unwrap();
+    let declaration = row.declaration_from_value(&UiPropertyValue::new(data), arena).unwrap();
     let parsed = row.parse_value(authored).unwrap();
     assert_eq!(declaration, parsed, "{name}");
     let mut typed_style = crate::ComputedStyle::default();
@@ -44,10 +39,7 @@ fn transforms_and_filters_preserve_order() {
                 x: UiLengthPercentage::px(10.0),
                 y: UiLengthPercentage::percent(20.0),
             })),
-            UiTransformOp::new(UiTransformOpData::Scale(UiTransformScale {
-                x: 2.0,
-                y: 3.0,
-            })),
+            UiTransformOp::new(UiTransformOpData::Scale(UiTransformScale { x: 2.0, y: 3.0 })),
             UiTransformOp::new(UiTransformOpData::Rotate(0.5)),
         ],
     );
@@ -139,10 +131,7 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
     );
     let properties = list(
         &mut arena,
-        &[
-            longhand_id("opacity").unwrap(),
-            longhand_id("width").unwrap(),
-        ],
+        &[longhand_id("opacity").unwrap(), longhand_id("width").unwrap()],
     );
     equivalent(
         "transition-property",
@@ -158,14 +147,10 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
             "0.25s",
         );
         assert_eq!(
-            descriptor_by_name(property)
-                .unwrap()
-                .declaration_from_value(
-                    &UiPropertyValue::new(UiPropertyValueData::Duration(UiDuration {
-                        seconds: -1.0
-                    })),
-                    &[]
-                ),
+            descriptor_by_name(property).unwrap().declaration_from_value(
+                &UiPropertyValue::new(UiPropertyValueData::Duration(UiDuration { seconds: -1.0 })),
+                &[]
+            ),
             Err(UiValueRefusal::UnsupportedValue)
         );
     }
@@ -180,13 +165,7 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
     let mut names_arena = b"fade".to_vec();
     let names = list(
         &mut names_arena,
-        &[
-            UiStringRef {
-                offset: 0,
-                byte_len: 4,
-            },
-            UiStringRef::EMPTY,
-        ],
+        &[UiStringRef { offset: 0, byte_len: 4 }, UiStringRef::EMPTY],
     );
     equivalent(
         "animation-name",
@@ -232,9 +211,7 @@ fn shadows_gradients_and_clip_shapes_resolve_nested_arena_data() {
     equivalent(
         "background-image",
         UiPropertyValueData::Gradient(UiGradient {
-            geometry: UiGradientGeometry::new(UiGradientGeometryData::Linear(UiAngle {
-                radians: 0.5,
-            })),
+            geometry: UiGradientGeometry::new(UiGradientGeometryData::Linear(UiAngle { radians: 0.5 })),
             stops,
         }),
         &arena,
@@ -313,10 +290,7 @@ fn a_typed_text_shadow_is_one_unspread_shadow_or_none() {
         let mut arena = Vec::new();
         let shadows = list(&mut arena, &refused);
         assert_eq!(
-            row.declaration_from_value(
-                &UiPropertyValue::new(UiPropertyValueData::ShadowList(shadows)),
-                &arena
-            ),
+            row.declaration_from_value(&UiPropertyValue::new(UiPropertyValueData::ShadowList(shadows)), &arena),
             Err(UiValueRefusal::UnsupportedValue),
             "{refused:?}"
         );
@@ -358,12 +332,10 @@ fn malformed_compound_payloads_are_refused_before_writing() {
         }],
     );
     assert_eq!(
-        descriptor_by_name("animation-name")
-            .unwrap()
-            .declaration_from_value(
-                &UiPropertyValue::new(UiPropertyValueData::AnimationNameList(names)),
-                &arena
-            ),
+        descriptor_by_name("animation-name").unwrap().declaration_from_value(
+            &UiPropertyValue::new(UiPropertyValueData::AnimationNameList(names)),
+            &arena
+        ),
         Err(UiValueRefusal::UnsupportedValue)
     );
     let timing = list(

@@ -18,11 +18,7 @@ pub(super) fn load_recent_projects_from_path(path: &Path) -> Vec<RecentProjectEn
         .unwrap_or_default()
 }
 
-pub(super) fn record_recent_project_at_path(
-    path: &Path,
-    name: &str,
-    project_dir: &Path,
-) -> std::io::Result<()> {
+pub(super) fn record_recent_project_at_path(path: &Path, name: &str, project_dir: &Path) -> std::io::Result<()> {
     let canonical_dir = project_dir.canonicalize()?;
     let project_path = canonical_dir.display().to_string();
     let mut projects = load_recent_projects_from_path(path)
@@ -41,10 +37,7 @@ pub(super) fn record_recent_project_at_path(
     write_recent_projects_to_path(path, projects)
 }
 
-pub(super) fn remove_recent_project_at_path(
-    path: &Path,
-    project_dir: &Path,
-) -> std::io::Result<bool> {
+pub(super) fn remove_recent_project_at_path(path: &Path, project_dir: &Path) -> std::io::Result<bool> {
     let target_paths = removable_project_paths(project_dir);
     let mut removed = false;
     let projects = load_recent_projects_from_path(path)
@@ -63,23 +56,16 @@ pub(super) fn remove_recent_project_at_path(
     Ok(removed)
 }
 
-pub(super) fn prune_unavailable_recent_projects_at_path(
-    path: &Path,
-) -> std::io::Result<Vec<RecentProjectEntry>> {
+pub(super) fn prune_unavailable_recent_projects_at_path(path: &Path) -> std::io::Result<Vec<RecentProjectEntry>> {
     let projects = load_recent_projects_from_path(path)
         .into_iter()
-        .filter(|entry| {
-            validate_recent_project_at_path(Path::new(&entry.path)) == RecentProjectStatus::Valid
-        })
+        .filter(|entry| validate_recent_project_at_path(Path::new(&entry.path)) == RecentProjectStatus::Valid)
         .collect::<Vec<_>>();
     write_recent_projects_to_path(path, projects.clone())?;
     Ok(projects)
 }
 
-pub(super) fn write_recent_projects_to_path(
-    path: &Path,
-    projects: Vec<RecentProjectEntry>,
-) -> std::io::Result<()> {
+pub(super) fn write_recent_projects_to_path(path: &Path, projects: Vec<RecentProjectEntry>) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }

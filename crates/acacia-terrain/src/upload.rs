@@ -22,8 +22,7 @@
 
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    Extent3d, Texture, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
-    TextureViewDimension,
+    Extent3d, Texture, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDimension,
 };
 
 use crate::components::TexelRect;
@@ -326,9 +325,7 @@ pub fn upload_tile_heightmap_mip(
     }
     let bpt = textures.heightmap_format.bytes_per_texel();
     let mip_res = crate::tile_loader::mip_resolution(textures.heightmap_resolution, mip_level);
-    let expected = (mip_res as usize)
-        .saturating_mul(mip_res as usize)
-        .saturating_mul(bpt);
+    let expected = (mip_res as usize).saturating_mul(mip_res as usize).saturating_mul(bpt);
     if bytes.len() != expected {
         return Err(UploadError::ByteCountMismatch {
             label: "heightmap",
@@ -340,11 +337,7 @@ pub fn upload_tile_heightmap_mip(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.heightmap,
             mip_level,
-            origin: acacia_gpu::api::Origin3d {
-                x: 0,
-                y: 0,
-                z: slot,
-            },
+            origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: slot },
             aspect: acacia_gpu::api::TextureAspect::All,
         },
         bytes,
@@ -390,9 +383,7 @@ pub fn upload_tile_heightmap_rect(
     }
     let res = textures.heightmap_resolution;
     let bpt = textures.heightmap_format.bytes_per_texel();
-    let expected = (res as usize)
-        .saturating_mul(res as usize)
-        .saturating_mul(bpt);
+    let expected = (res as usize).saturating_mul(res as usize).saturating_mul(bpt);
     if full_bytes.len() != expected {
         return Err(UploadError::ByteCountMismatch {
             label: "heightmap",
@@ -457,9 +448,7 @@ pub fn upload_tile_splatmap_chunk_rect(
         });
     }
     let res = textures.splatmap_resolution;
-    let expected = (res as usize)
-        .saturating_mul(res as usize)
-        .saturating_mul(4);
+    let expected = (res as usize).saturating_mul(res as usize).saturating_mul(4);
     if full_bytes.len() != expected {
         return Err(UploadError::ByteCountMismatch {
             label: "splatmap",
@@ -504,18 +493,12 @@ pub fn upload_tile_splatmap_chunk_rect(
 /// contiguously (`rect.width * bytes_per_texel` per row). Used by
 /// the rect-bounded upload helpers to produce a `write_texture`
 /// payload that exactly matches the partial-region extent.
-fn pack_rect_rows(
-    full_bytes: &[u8],
-    full_resolution: u32,
-    bytes_per_texel: u32,
-    rect: TexelRect,
-) -> Vec<u8> {
+fn pack_rect_rows(full_bytes: &[u8], full_resolution: u32, bytes_per_texel: u32, rect: TexelRect) -> Vec<u8> {
     let src_row_bytes = (full_resolution as usize) * (bytes_per_texel as usize);
     let dst_row_bytes = (rect.width as usize) * (bytes_per_texel as usize);
     let mut packed = Vec::with_capacity(dst_row_bytes * (rect.height as usize));
     for y in rect.y..rect.y_end() {
-        let row_start =
-            (y as usize) * src_row_bytes + (rect.x as usize) * (bytes_per_texel as usize);
+        let row_start = (y as usize) * src_row_bytes + (rect.x as usize) * (bytes_per_texel as usize);
         let row_end = row_start + dst_row_bytes;
         packed.extend_from_slice(&full_bytes[row_start..row_end]);
     }
@@ -545,9 +528,7 @@ pub fn upload_tile_splatmap_chunk(
         });
     }
     let res = textures.splatmap_resolution;
-    let expected = (res as usize)
-        .saturating_mul(res as usize)
-        .saturating_mul(4);
+    let expected = (res as usize).saturating_mul(res as usize).saturating_mul(4);
     if bytes.len() != expected {
         return Err(UploadError::ByteCountMismatch {
             label: "splatmap",
@@ -560,11 +541,7 @@ pub fn upload_tile_splatmap_chunk(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.splatmap,
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d {
-                x: 0,
-                y: 0,
-                z: layer,
-            },
+            origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: layer },
             aspect: acacia_gpu::api::TextureAspect::All,
         },
         bytes,

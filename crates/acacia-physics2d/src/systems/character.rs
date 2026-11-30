@@ -70,10 +70,7 @@ fn aggregate_character_motions_2d(buffer: &mut CharacterMotionBuffer2D) {
 #[doc(hidden)]
 pub fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {
     match shape {
-        CharacterShape2D::Capsule {
-            half_height,
-            radius,
-        } => QueryShape2D::Capsule {
+        CharacterShape2D::Capsule { half_height, radius } => QueryShape2D::Capsule {
             half_height: *half_height,
             radius: *radius,
         },
@@ -131,8 +128,7 @@ pub fn resolve_motion(
     // few frames; an overlap within the skin width is left untouched (no jitter).
     // 2D mirror of the 3D depenetration in
     // `crates/acacia-physics3d/src/systems/character.rs`.
-    let push =
-        physics_world.depenetration(query_shape, position, 0.0, controller.skin_width, query);
+    let push = physics_world.depenetration(query_shape, position, 0.0, controller.skin_width, query);
     if push != Vec2::ZERO {
         let push_dist = push.length();
         let capped = push_dist.min(MAX_DEPENETRATION_PER_FRAME);
@@ -147,14 +143,8 @@ pub fn resolve_motion(
         let dir = remaining.normalize_or_zero();
         let dist = remaining.length();
 
-        if let Some(hit) = physics_world.shapecast(
-            query_shape,
-            position,
-            0.0,
-            dir,
-            dist + controller.skin_width,
-            query,
-        ) {
+        if let Some(hit) = physics_world.shapecast(query_shape, position, 0.0, dir, dist + controller.skin_width, query)
+        {
             let safe_dist = (hit.distance - controller.skin_width).max(0.0);
             position += dir * safe_dist;
 
@@ -180,13 +170,8 @@ pub fn resolve_motion(
 
             if flags.contains(CollisionFlags2D::SIDES) && controller.step_height > 0.0 {
                 let step_up = Vec2::Y * controller.step_height;
-                let step_hit =
-                    physics_world.shapecast(query_shape, position + step_up, 0.0, dir, dist, query);
-                if step_hit.is_none()
-                    || step_hit
-                        .as_ref()
-                        .is_some_and(|h| h.distance > safe_dist + 0.01)
-                {
+                let step_hit = physics_world.shapecast(query_shape, position + step_up, 0.0, dir, dist, query);
+                if step_hit.is_none() || step_hit.as_ref().is_some_and(|h| h.distance > safe_dist + 0.01) {
                     let step_forward = position + step_up + dir * dist.min(0.5);
                     let ground_check = physics_world.shapecast(
                         query_shape,
@@ -216,14 +201,8 @@ pub fn resolve_motion(
 
     if controller.snap_to_ground > 0.0
         && !flags.contains(CollisionFlags2D::BELOW)
-        && let Some(ground_hit) = physics_world.shapecast(
-            query_shape,
-            position,
-            0.0,
-            -Vec2::Y,
-            controller.snap_to_ground,
-            query,
-        )
+        && let Some(ground_hit) =
+            physics_world.shapecast(query_shape, position, 0.0, -Vec2::Y, controller.snap_to_ground, query)
     {
         let snap_dist = ground_hit.distance - controller.skin_width;
         if snap_dist > 0.0 {
@@ -265,10 +244,7 @@ pub fn character_move_2d(
     aggregate_character_motions_2d(&mut motion_buffer);
 
     for (entity, controller, transform, rb) in query.iter_mut() {
-        let motion = motion_buffer
-            .motion_map
-            .remove(&entity)
-            .unwrap_or(Vec2::ZERO);
+        let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec2::ZERO);
 
         // Route to the body's world. Default world 0 if no Rigidbody2D
         // (the controller can still resolve against an empty world).
@@ -285,13 +261,8 @@ pub fn character_move_2d(
             continue;
         };
 
-        let (new_position, flags, ground_entity, ground_normal) = resolve_motion(
-            controller,
-            transform.position,
-            motion,
-            physics_world,
-            Some(entity),
-        );
+        let (new_position, flags, ground_entity, ground_normal) =
+            resolve_motion(controller, transform.position, motion, physics_world, Some(entity));
 
         controller.is_grounded = flags.contains(CollisionFlags2D::BELOW);
         if controller.is_grounded {
@@ -316,12 +287,7 @@ pub fn character_move_2d(
 /// reading a disabled controller see no motion and no ground instead of the
 /// last resolved frame.
 pub fn character_clear_deactivated_2d(
-    mut controllers: Query<
-        '_,
-        &'static mut CharacterController2D,
-        IncludeInactive,
-        Deactivated<CharacterController2D>,
-    >,
+    mut controllers: Query<'_, &'static mut CharacterController2D, IncludeInactive, Deactivated<CharacterController2D>>,
 ) {
     for (_, controller) in controllers.iter_mut() {
         controller.is_grounded = false;

@@ -84,21 +84,14 @@ fn reference_fixture() -> SerializedReferenceTable {
     .unwrap();
     refs.insert(
         2,
-        SerializedReferenceEntry::new(0x1234, 1u64.to_le_bytes().to_vec(), BTreeMap::new())
-            .unwrap(),
+        SerializedReferenceEntry::new(0x1234, 1u64.to_le_bytes().to_vec(), BTreeMap::new()).unwrap(),
     )
     .unwrap();
     refs
 }
 
 #[cfg(feature = "node-references")]
-fn append_raw_reference_entry(
-    data: &mut Vec<u8>,
-    rid: u64,
-    type_id: u64,
-    fixed: &[u8],
-    dynamic: &[(&str, &[u8])],
-) {
+fn append_raw_reference_entry(data: &mut Vec<u8>, rid: u64, type_id: u64, fixed: &[u8], dynamic: &[(&str, &[u8])]) {
     data.extend_from_slice(&rid.to_le_bytes());
     data.extend_from_slice(&type_id.to_le_bytes());
     data.extend_from_slice(&(fixed.len() as u32).to_le_bytes());
@@ -152,13 +145,7 @@ fn reference_blob_rejects_duplicate_unsorted_invalid_and_trailing_records() {
     }
 
     let mut duplicate_dynamic = 1u32.to_le_bytes().to_vec();
-    append_raw_reference_entry(
-        &mut duplicate_dynamic,
-        1,
-        10,
-        &[],
-        &[("Same", &[1]), ("Same", &[2])],
-    );
+    append_raw_reference_entry(&mut duplicate_dynamic, 1, 10, &[], &[("Same", &[1]), ("Same", &[2])]);
     assert!(decode_reference_table(&duplicate_dynamic).is_err());
 
     let mut trailing = 1u32.to_le_bytes().to_vec();
@@ -171,17 +158,13 @@ fn reference_blob_rejects_duplicate_unsorted_invalid_and_trailing_records() {
 
     let mut truncated_type = 1u32.to_le_bytes().to_vec();
     truncated_type.extend_from_slice(&7u64.to_le_bytes());
-    let error = decode_reference_table(&truncated_type)
-        .unwrap_err()
-        .to_string();
+    let error = decode_reference_table(&truncated_type).unwrap_err().to_string();
     assert!(error.contains("byte 12: truncated reference RID 7 type ID"));
 
     let mut truncated_dynamic = 1u32.to_le_bytes().to_vec();
     append_raw_reference_entry(&mut truncated_dynamic, 7, 10, &[], &[("x", &[])]);
     truncated_dynamic.truncate(28);
-    let error = decode_reference_table(&truncated_dynamic)
-        .unwrap_err()
-        .to_string();
+    let error = decode_reference_table(&truncated_dynamic).unwrap_err().to_string();
     assert!(error.contains("byte 28: truncated reference RID 7 dynamic field 0 name length"));
 }
 
@@ -222,15 +205,9 @@ fn scripts_use_one_binary_representation_and_round_trip() {
     let mut native_fields = acacia_binary::Table::new();
     native_fields.insert("hp".to_string(), acacia_binary::Value::Integer(3));
     let mut managed_fields = acacia_binary::Table::new();
-    managed_fields.insert(
-        "color".to_string(),
-        acacia_binary::Value::String("red".to_string()),
-    );
+    managed_fields.insert("color".to_string(), acacia_binary::Value::String("red".to_string()));
     let mut scripts = acacia_binary::Table::new();
-    scripts.insert(
-        "game::Enemy".to_string(),
-        acacia_binary::Value::Table(native_fields),
-    );
+    scripts.insert("game::Enemy".to_string(), acacia_binary::Value::Table(native_fields));
     scripts.insert(
         "MyGame.Boss".to_string(),
         acacia_binary::Value::Table(managed_fields.clone()),
@@ -275,10 +252,7 @@ fn node_with_instance_and_overrides_round_trip() {
         "schema".to_string(),
         acacia_binary::Value::Integer(crate::node_instance::OVERRIDE_SCHEMA),
     );
-    overrides.insert(
-        "color".to_string(),
-        acacia_binary::Value::String("red".to_string()),
-    );
+    overrides.insert("color".to_string(), acacia_binary::Value::String("red".to_string()));
 
     let tree = NodeFile {
         header: NodeHeader {

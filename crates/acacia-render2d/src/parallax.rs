@@ -21,9 +21,7 @@ use crate::sort::ParallaxLayer;
 
 /// World-space offset applied to a parallax-tagged sprite at instance-emit
 /// time. Written each tick by `parallax_offset_system`; consumed at collect.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize, Component,
-)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct ParallaxOffset(pub Vec2);
 
 #[derive(Default)]

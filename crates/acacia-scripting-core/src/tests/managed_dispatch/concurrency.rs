@@ -25,12 +25,7 @@ fn concurrent_world_callbacks_observe_strictly_increasing_epochs() {
                 });
                 world.insert_resource(ScriptStorageEpoch::default());
                 world.insert_resource(ManagedDispatchState::default());
-                dispatch_phase(
-                    &mut world,
-                    ScriptDispatchPhase::Update,
-                    0.0,
-                    &[phase_entry(0)],
-                );
+                dispatch_phase(&mut world, ScriptDispatchPhase::Update, 0.0, &[phase_entry(0)]);
             })
         })
         .collect::<Vec<_>>();
@@ -50,10 +45,9 @@ fn concurrent_world_callbacks_observe_strictly_increasing_epochs() {
 #[test]
 fn active_publication_refreshes_after_an_interleaved_world_dispatch() {
     let mut active_world = world();
-    let publication =
-        crate::script_mutation::begin_script_storage_mutation_publication(&mut active_world, true)
-            .unwrap()
-            .unwrap();
+    let publication = crate::script_mutation::begin_script_storage_mutation_publication(&mut active_world, true)
+        .unwrap()
+        .unwrap();
     let publication_epoch = publication.revision().get();
     let mut other_world = world();
 
@@ -75,8 +69,5 @@ fn active_publication_refreshes_after_an_interleaved_world_dispatch() {
     let refreshed_epoch = CAPTURE.with(|capture| capture.borrow().headers[1].storage_epoch);
     assert!(refreshed_epoch > other_epoch);
     assert_eq!(publication.revision().get(), refreshed_epoch);
-    assert_eq!(
-        publication.finish(&mut active_world, &[]).get(),
-        refreshed_epoch
-    );
+    assert_eq!(publication.finish(&mut active_world, &[]).get(), refreshed_epoch);
 }

@@ -28,14 +28,8 @@ fn database(frames: &[[f32; 6]], tags: &[TagMask]) -> MotionDatabase {
         vec![BoneTransform::IDENTITY],
         vec![Mat4::IDENTITY],
     );
-    let schema = MotionFeatureSchema::new(
-        AssetId::NIL,
-        &skeleton,
-        vec![0],
-        Vec::new(),
-        FeatureWeights::default(),
-    )
-    .unwrap();
+    let schema =
+        MotionFeatureSchema::new(AssetId::NIL, &skeleton, vec![0], Vec::new(), FeatureWeights::default()).unwrap();
     let mut db = MotionDatabase::new(schema, 30.0);
     db.clips = frames.iter().map(|_| AssetId::new().into()).collect();
     db.features = frames.as_flattened().to_vec();
@@ -87,10 +81,7 @@ fn queries_of_another_dimension_match_nothing() {
 
 #[test]
 fn frame_cost_and_nearest_frame_use_the_query_metric() {
-    let mut db = database(
-        &[[4.0; 6], [2.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0; 6]],
-        &[0, 0, 0],
-    );
+    let mut db = database(&[[4.0; 6], [2.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0; 6]], &[0, 0, 0]);
     db.clip_indices = vec![0, 0, 1];
     db.clip_times = vec![0.0, 0.5, 0.0];
     let config = make_config();
@@ -141,12 +132,7 @@ fn results_name_the_frame_that_produced_their_cost() {
 
 /// `rank_database` into a vector holding a stale result, as the frame and cost
 /// of each ranked result; each result names its frame's clip and time.
-fn ranked(
-    db: &MotionDatabase,
-    query: &[f32],
-    tag_mask: TagMask,
-    limit: usize,
-) -> Vec<(usize, f32)> {
+fn ranked(db: &MotionDatabase, query: &[f32], tag_mask: TagMask, limit: usize) -> Vec<(usize, f32)> {
     let mut out = vec![MotionMatchResult {
         frame: 99,
         clip_index: 99,
@@ -160,17 +146,12 @@ fn ranked(
             (db.clip_indices[result.frame], db.clip_times[result.frame])
         );
     }
-    out.iter()
-        .map(|result| (result.frame, result.cost))
-        .collect()
+    out.iter().map(|result| (result.frame, result.cost)).collect()
 }
 
 /// Frames apart from the origin by each of `offsets` along the first dimension.
 fn along_x(offsets: &[f32]) -> Vec<[f32; 6]> {
-    offsets
-        .iter()
-        .map(|&x| [x, 0.0, 0.0, 0.0, 0.0, 0.0])
-        .collect()
+    offsets.iter().map(|&x| [x, 0.0, 0.0, 0.0, 0.0, 0.0]).collect()
 }
 
 #[test]
@@ -187,24 +168,15 @@ fn ranking_is_by_cost_with_ties_to_the_earlier_frame_up_to_the_limit() {
 
 #[test]
 fn ranking_considers_the_frames_query_database_does() {
-    let db = database(
-        &along_x(&[2.0, 1.0, 0.0, -1.0, -2.0]),
-        &[0b01, 0b10, 0b11, 0b01, 0b11],
-    );
+    let db = database(&along_x(&[2.0, 1.0, 0.0, -1.0, -2.0]), &[0b01, 0b10, 0b11, 0b01, 0b11]);
     let config = make_config();
-    assert_eq!(
-        ranked(&db, &[0.0; 6], 0b10, 8),
-        [(2, 0.0), (1, 1.0), (4, 4.0)]
-    );
+    assert_eq!(ranked(&db, &[0.0; 6], 0b10, 8), [(2, 0.0), (1, 1.0), (4, 4.0)]);
     assert_eq!(ranked(&db, &[0.0; 6], 0b11, 8), [(2, 0.0), (4, 4.0)]);
     for (query, tag_mask) in [(0.0, 0), (1.6, 0), (1.6, 0b10), (-3.0, 0b01), (0.4, 0b11)] {
         let query = along_x(&[query])[0];
         let best = query_database(&db, &query, tag_mask, &config).unwrap();
         let first = ranked(&db, &query, tag_mask, 3)[0];
-        assert_eq!(
-            (first.0, first.1.to_bits()),
-            (best.frame, best.cost.to_bits())
-        );
+        assert_eq!((first.0, first.1.to_bits()), (best.frame, best.cost.to_bits()));
     }
 }
 

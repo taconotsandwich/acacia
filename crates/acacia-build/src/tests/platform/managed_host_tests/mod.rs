@@ -2,8 +2,8 @@
 //! `platform.rs` to keep that file under the module size budget.
 
 use super::{
-    BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, TargetPlatform,
-    resolve_managed_host_mode, resolve_requested_runtime, validate_managed_mode_override,
+    BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, TargetPlatform, resolve_managed_host_mode,
+    resolve_requested_runtime, validate_managed_mode_override,
 };
 
 const DEVICE_TARGETS: [TargetPlatform; 3] = [
@@ -36,10 +36,9 @@ const REQUESTS: [Option<ManagedRuntimeRequest>; 3] = [
 fn same_os_host(target: TargetPlatform) -> TargetPlatform {
     match target {
         TargetPlatform::Windows => TargetPlatform::Windows,
-        TargetPlatform::Linux
-        | TargetPlatform::SteamOS
-        | TargetPlatform::Fedora
-        | TargetPlatform::Ubuntu => TargetPlatform::Linux,
+        TargetPlatform::Linux | TargetPlatform::SteamOS | TargetPlatform::Fedora | TargetPlatform::Ubuntu => {
+            TargetPlatform::Linux
+        }
         TargetPlatform::MacOS => TargetPlatform::MacOS,
         other => panic!("no same-OS desktop host for {other:?}"),
     }
@@ -63,14 +62,7 @@ fn runtime_request_parsing_requires_v1_tokens() {
         "nativeaot".parse::<ManagedRuntimeRequest>().unwrap(),
         ManagedRuntimeRequest::NativeAot
     );
-    for value in [
-        "CoreCLR",
-        "core-clr",
-        "clr",
-        "NativeAOT",
-        "native-aot",
-        "aot",
-    ] {
+    for value in ["CoreCLR", "core-clr", "clr", "NativeAOT", "native-aot", "aot"] {
         assert!(value.parse::<ManagedRuntimeRequest>().is_err(), "{value}");
     }
 }
@@ -92,13 +84,8 @@ fn unknown_runtime_request_names_the_offender() {
 fn web_target_is_never_routed_through_the_resolver() {
     for profile in PROFILES {
         for requested in REQUESTS {
-            for host in [
-                TargetPlatform::MacOS,
-                TargetPlatform::Linux,
-                TargetPlatform::Windows,
-            ] {
-                let result =
-                    resolve_managed_host_mode(TargetPlatform::Web, profile, requested, host);
+            for host in [TargetPlatform::MacOS, TargetPlatform::Linux, TargetPlatform::Windows] {
+                let result = resolve_managed_host_mode(TargetPlatform::Web, profile, requested, host);
                 assert!(
                     matches!(result, Err(PlatformError::WebHasNoHostMode)),
                     "web/{profile:?}/{requested:?}/{host:?} = {result:?}"
@@ -136,11 +123,7 @@ fn desktop_dev_is_always_coreclr_regardless_of_request() {
         for requested in REQUESTS {
             let mode = resolve_managed_host_mode(target, BuildProfile::Dev, requested, host)
                 .expect("desktop dev always resolves");
-            assert_eq!(
-                mode,
-                ManagedHostMode::CoreClr,
-                "{target:?}/dev/{requested:?}"
-            );
+            assert_eq!(mode, ManagedHostMode::CoreClr, "{target:?}/dev/{requested:?}");
         }
         // Even a foreign host stays CoreCLR in dev (CoreCLR cross-builds are
         // allowed) — the NativeAOT cross-OS rule never triggers for dev.
@@ -201,13 +184,8 @@ fn desktop_release_nativeaot_rejects_foreign_host() {
     for target in DESKTOP_TARGETS {
         for profile in SHIPPING_PROFILES {
             let host = foreign_os_host(target);
-            let err = resolve_managed_host_mode(
-                target,
-                profile,
-                Some(ManagedRuntimeRequest::NativeAot),
-                host,
-            )
-            .expect_err("cross-OS AOT must fail fast");
+            let err = resolve_managed_host_mode(target, profile, Some(ManagedRuntimeRequest::NativeAot), host)
+                .expect_err("cross-OS AOT must fail fast");
             match err {
                 PlatformError::CrossOsNativeAot {
                     host: host_token,
@@ -243,10 +221,7 @@ fn linux_family_hosts_are_treated_as_one_os_for_aot() {
     }
 }
 
-const OVERRIDES: [ManagedRuntimeRequest; 2] = [
-    ManagedRuntimeRequest::CoreClr,
-    ManagedRuntimeRequest::NativeAot,
-];
+const OVERRIDES: [ManagedRuntimeRequest; 2] = [ManagedRuntimeRequest::CoreClr, ManagedRuntimeRequest::NativeAot];
 
 #[test]
 fn managed_mode_override_accepted_only_on_desktop_shipping_profiles() {
@@ -282,9 +257,9 @@ fn managed_mode_override_rejected_on_web_and_device_targets() {
                     PlatformError::ManagedModeTargetFixed { target: token } => {
                         assert_eq!(token, target.package_token());
                     }
-                    other => panic!(
-                        "{target:?}/{profile:?}/{requested:?}: expected ManagedModeTargetFixed, got {other:?}"
-                    ),
+                    other => {
+                        panic!("{target:?}/{profile:?}/{requested:?}: expected ManagedModeTargetFixed, got {other:?}")
+                    }
                 }
                 assert!(err.to_string().contains("--managed-mode"));
             }
@@ -304,9 +279,7 @@ fn managed_mode_override_rejected_on_dev_profile_for_both_values() {
                 PlatformError::ManagedModeDevProfile { requested: echoed } => {
                     assert_eq!(echoed, requested.as_str());
                 }
-                other => panic!(
-                    "{target:?}/{requested:?}: expected ManagedModeDevProfile, got {other:?}"
-                ),
+                other => panic!("{target:?}/{requested:?}: expected ManagedModeDevProfile, got {other:?}"),
             }
             let message = err.to_string();
             assert!(message.contains("--profile release"), "{message}");
@@ -360,10 +333,7 @@ fn requested_runtime_falls_back_to_manifest_then_default() {
 #[test]
 fn managed_runtime_request_as_str_roundtrips() {
     for requested in OVERRIDES {
-        assert_eq!(
-            requested.as_str().parse::<ManagedRuntimeRequest>().unwrap(),
-            requested
-        );
+        assert_eq!(requested.as_str().parse::<ManagedRuntimeRequest>().unwrap(), requested);
     }
     assert_eq!(ManagedRuntimeRequest::CoreClr.as_str(), "coreclr");
     assert_eq!(ManagedRuntimeRequest::NativeAot.as_str(), "nativeaot");

@@ -165,9 +165,7 @@ pub fn ui_layer_plans(
         let chain = layers.chain(layer);
         let backdrop = matches!(chain.first(), Some(UiEffect::Backdrop));
         let Some((canvas, canvas_grid)) = canvases.iter().find(|(entry, _)| {
-            layers
-                .canvas(layer)
-                .is_none_or(|canvas| canvas == entry.id())
+            layers.canvas(layer).is_none_or(|canvas| canvas == entry.id())
                 && batches.start >= entry.batch_start
                 && batches.end <= entry.batch_start.saturating_add(entry.batch_count)
         }) else {
@@ -176,9 +174,7 @@ pub fn ui_layer_plans(
         let parent_plan = plans.iter().find(|plan| plan.layer == parent);
         let grid = parent_plan.map_or(*canvas_grid, UiLayerPlan::surface_grid);
         let clip_stop = parent_plan.map_or(crate::ClipId::ROOT, |plan| plan.boundary_clip);
-        let clip = draw_list
-            .clips
-            .rect_since(layers.boundary_clip(layer), clip_stop);
+        let clip = draw_list.clips.rect_since(layers.boundary_clip(layer), clip_stop);
         let Some(fit) = super::surface::fit(
             bounds,
             super::surface::visible_region(parent_plan, canvas),
@@ -239,10 +235,7 @@ pub fn ui_layer_view_end(plans: &[UiLayerPlan], first_view_slot: usize) -> usize
 
 /// The plan for `layer`, if it has one.
 pub fn ui_layer_plan(plans: &[UiLayerPlan], layer: UiLayerId) -> Option<(usize, &UiLayerPlan)> {
-    plans
-        .iter()
-        .enumerate()
-        .find(|(_, plan)| plan.layer == layer)
+    plans.iter().enumerate().find(|(_, plan)| plan.layer == layer)
 }
 
 /// How a canvas's own span of batches is drawn: its batches in order, with a
@@ -258,30 +251,20 @@ pub fn ui_canvas_steps(
         .into_iter()
         .filter(|step| match step {
             UiLayerStep::Batches(_) => true,
-            UiLayerStep::Composite(layer) => {
-                layers.canvas(*layer).is_none_or(|owner| owner == canvas)
-            }
+            UiLayerStep::Composite(layer) => layers.canvas(*layer).is_none_or(|owner| owner == canvas),
         })
         .collect();
     expand(layers, plans, steps)
 }
 
 /// The same, for what one planned layer holds.
-pub fn ui_layer_steps(
-    layers: &UiLayerTree,
-    plans: &[UiLayerPlan],
-    layer: UiLayerId,
-) -> Vec<UiLayerStep> {
+pub fn ui_layer_steps(layers: &UiLayerTree, plans: &[UiLayerPlan], layer: UiLayerId) -> Vec<UiLayerStep> {
     expand(layers, plans, layers.steps(layer))
 }
 
 /// Replace the composite of every unplanned layer with what that layer holds,
 /// so a layer that went unplanned is drawn in place instead of being skipped.
-fn expand(
-    layers: &UiLayerTree,
-    plans: &[UiLayerPlan],
-    steps: Vec<UiLayerStep>,
-) -> Vec<UiLayerStep> {
+fn expand(layers: &UiLayerTree, plans: &[UiLayerPlan], steps: Vec<UiLayerStep>) -> Vec<UiLayerStep> {
     let mut out: Vec<UiLayerStep> = Vec::with_capacity(steps.len());
     for step in steps {
         match step {

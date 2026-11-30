@@ -59,10 +59,8 @@ fn loaded(data: SnapshotData) -> Handle<SnapshotData> {
 fn harness() -> Harness {
     let mut h = Harness::new();
     for (name, priority, db) in [("calm", 1, -24.0), ("fight", 2, -6.0), ("boss", 3, -12.0)] {
-        h.snapshots.insert(
-            format!("audio://{name}"),
-            loaded(snapshot(name, priority, db)),
-        );
+        h.snapshots
+            .insert(format!("audio://{name}"), loaded(snapshot(name, priority, db)));
     }
     h.events.register_audio_state_group(group()).unwrap();
     h.tick();
@@ -270,9 +268,7 @@ fn a_conflicting_definition_is_reported_and_clears_with_the_conflict() {
     h.tick();
     assert!(h.events.audio_state_error("music").is_some());
     assert_eq!(
-        h.events.audio_state_group_inspection()[0]
-            .applied_state
-            .as_deref(),
+        h.events.audio_state_group_inspection()[0].applied_state.as_deref(),
         Some("calm")
     );
 
@@ -282,9 +278,7 @@ fn a_conflicting_definition_is_reported_and_clears_with_the_conflict() {
     h.tick();
     assert_eq!(h.events.audio_state_error("music"), None);
     assert_eq!(
-        h.events.audio_state_group_inspection()[0]
-            .applied_state
-            .as_deref(),
+        h.events.audio_state_group_inspection()[0].applied_state.as_deref(),
         Some("fight")
     );
 }
@@ -351,9 +345,7 @@ fn states_sharing_a_snapshot_change_nothing() {
     let sample = now(&h);
     close_db(sampled_db(&mut h, sample), -24.0);
     assert_eq!(
-        h.events.audio_state_group_inspection()[0]
-            .applied_state
-            .as_deref(),
+        h.events.audio_state_group_inspection()[0].applied_state.as_deref(),
         Some("fight")
     );
 }
@@ -439,10 +431,8 @@ fn replay_matches_the_state_crossfade() {
         .unwrap();
     let capture = h.audio.capture_commands(Default::default()).unwrap();
     for (name, priority, db) in [("calm", 1, -24.0), ("fight", 2, -6.0)] {
-        h.snapshots.insert(
-            format!("audio://{name}"),
-            loaded(snapshot(name, priority, db)),
-        );
+        h.snapshots
+            .insert(format!("audio://{name}"), loaded(snapshot(name, priority, db)));
     }
     let mut two = group();
     two.states.truncate(2);
@@ -573,9 +563,7 @@ fn the_plugin_applies_requested_states_each_frame() {
     plain.states[1].snapshot = None;
     plain.states[2].snapshot = Some("no/such/snapshot".into());
     let applied = |app: &acacia_app::App| {
-        app.world
-            .resource::<AudioEvents>()
-            .audio_state_group_inspection()[0]
+        app.world.resource::<AudioEvents>().audio_state_group_inspection()[0]
             .applied_state
             .clone()
     };
@@ -595,10 +583,5 @@ fn the_plugin_applies_requested_states_each_frame() {
     events.set_audio_state("music", "boss").unwrap();
     app.update();
     assert_eq!(applied(&app).as_deref(), Some("fight"));
-    assert!(
-        app.world
-            .resource::<AudioEvents>()
-            .audio_state_error("music")
-            .is_some()
-    );
+    assert!(app.world.resource::<AudioEvents>().audio_state_error("music").is_some());
 }

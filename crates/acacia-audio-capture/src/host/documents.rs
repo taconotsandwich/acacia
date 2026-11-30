@@ -191,13 +191,7 @@ impl<H: ControlHost> Rehost
         SpeakerLayout,
         Vec<u8>,
         Vec<crate::RecordedGroupCheckpoint>,
-        Vec<
-            Option<
-                crate::RecordedTransition<
-                    Vec<RecordedPreparedVoice<RecordedPlayback<SourceGraphDefinition<H>>>>,
-                >,
-            >,
-        >,
+        Vec<Option<crate::RecordedTransition<Vec<RecordedPreparedVoice<RecordedPlayback<SourceGraphDefinition<H>>>>>>>,
     >
 {
     type Projected<T: ControlHost> = RecordedMixerState<
@@ -221,13 +215,7 @@ impl<H: ControlHost> Rehost
         SpeakerLayout,
         Vec<u8>,
         Vec<crate::RecordedGroupCheckpoint>,
-        Vec<
-            Option<
-                crate::RecordedTransition<
-                    Vec<RecordedPreparedVoice<RecordedPlayback<SourceGraphDefinition<T>>>>,
-                >,
-            >,
-        >,
+        Vec<Option<crate::RecordedTransition<Vec<RecordedPreparedVoice<RecordedPlayback<SourceGraphDefinition<T>>>>>>>,
     >;
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
         let Self {
@@ -275,9 +263,7 @@ impl<H: ControlHost> Rehost
             Vec<crate::RecordedGroupCheckpoint>,
             Vec<
                 Option<
-                    crate::RecordedTransition<
-                        Vec<RecordedPreparedVoice<RecordedPlayback<SourceGraphDefinition<T>>>>,
-                    >,
+                    crate::RecordedTransition<Vec<RecordedPreparedVoice<RecordedPlayback<SourceGraphDefinition<T>>>>>,
                 >,
             >,
         > {
@@ -367,8 +353,7 @@ impl<H: ControlHost> Rehost for RecordedPlayback<SourceGraphDefinition<H>> {
 }
 
 impl<H: ControlHost> Rehost for RecordedPreparedVoice<RecordedPlayback<SourceGraphDefinition<H>>> {
-    type Projected<T: ControlHost> =
-        RecordedPreparedVoice<RecordedPlayback<SourceGraphDefinition<T>>>;
+    type Projected<T: ControlHost> = RecordedPreparedVoice<RecordedPlayback<SourceGraphDefinition<T>>>;
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
         let Self {
             playback,
@@ -430,15 +415,11 @@ impl<H: ControlHost> Rehost for RecordedSource<SourceGraphDefinition<H>> {
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
         match self {
             Self::Midi { sampler } => RecordedSource::<SourceGraphDefinition<T>>::Midi { sampler },
-            Self::Stream { stream, release } => {
-                RecordedSource::<SourceGraphDefinition<T>>::Stream { stream, release }
-            }
-            Self::Graph { graph, replacement } => {
-                RecordedSource::<SourceGraphDefinition<T>>::Graph {
-                    graph: graph.rehost::<T>(),
-                    replacement: replacement.rehost::<T>(),
-                }
-            }
+            Self::Stream { stream, release } => RecordedSource::<SourceGraphDefinition<T>>::Stream { stream, release },
+            Self::Graph { graph, replacement } => RecordedSource::<SourceGraphDefinition<T>>::Graph {
+                graph: graph.rehost::<T>(),
+                replacement: replacement.rehost::<T>(),
+            },
             Self::Buffer {
                 source,
                 samples,
@@ -450,9 +431,7 @@ impl<H: ControlHost> Rehost for RecordedSource<SourceGraphDefinition<H>> {
                 sample_rate,
                 channels,
             },
-            Self::Oscillator { options } => {
-                RecordedSource::<SourceGraphDefinition<T>>::Oscillator { options }
-            }
+            Self::Oscillator { options } => RecordedSource::<SourceGraphDefinition<T>>::Oscillator { options },
             Self::Granular {
                 samples,
                 sample_rate,
@@ -505,11 +484,8 @@ impl<H: ControlHost> Rehost
     }
 }
 
-impl<H: ControlHost> Rehost
-    for RecordedVoiceGroup<Vec<RecordedPlayback<SourceGraphDefinition<H>>>>
-{
-    type Projected<T: ControlHost> =
-        RecordedVoiceGroup<Vec<RecordedPlayback<SourceGraphDefinition<T>>>>;
+impl<H: ControlHost> Rehost for RecordedVoiceGroup<Vec<RecordedPlayback<SourceGraphDefinition<H>>>> {
+    type Projected<T: ControlHost> = RecordedVoiceGroup<Vec<RecordedPlayback<SourceGraphDefinition<T>>>>;
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
         let Self { voices, gate } = self;
         RecordedVoiceGroup::<Vec<RecordedPlayback<SourceGraphDefinition<T>>>> {

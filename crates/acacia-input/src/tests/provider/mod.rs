@@ -9,11 +9,7 @@ fn null_provider_poll_returns_empty() {
     let mut provider = NullProvider;
     let mut events: Vec<RawInputEvent> = Vec::new();
     let mut text_events = Vec::new();
-    provider.poll(
-        &mut events,
-        &mut text_events,
-        &mut ControlPathInterner::new(),
-    );
+    provider.poll(&mut events, &mut text_events, &mut ControlPathInterner::new());
     assert!(events.is_empty());
     assert!(text_events.is_empty());
 }
@@ -43,14 +39,8 @@ fn mock_provider_enqueue_and_poll_drains() {
     let mut controls = ControlPathInterner::new();
     provider.poll(&mut events, &mut text_events, &mut controls);
     assert_eq!(events.len(), 2);
-    assert_eq!(
-        controls.resolve(events[0].control.0),
-        Some("Keyboard/Space")
-    );
-    assert_eq!(
-        controls.resolve(events[1].control.0),
-        Some("Keyboard/Enter")
-    );
+    assert_eq!(controls.resolve(events[0].control.0), Some("Keyboard/Space"));
+    assert_eq!(controls.resolve(events[1].control.0), Some("Keyboard/Enter"));
 
     let mut second_drain: Vec<RawInputEvent> = Vec::new();
     provider.poll(&mut second_drain, &mut text_events, &mut controls);
@@ -166,11 +156,7 @@ fn registry_refreshes_when_provider_descriptors_change() {
 
     let mut events = Vec::new();
     let mut text_events = Vec::new();
-    registry.poll(
-        &mut events,
-        &mut text_events,
-        &mut ControlPathInterner::new(),
-    );
+    registry.poll(&mut events, &mut text_events, &mut ControlPathInterner::new());
 
     assert_eq!(registry.devices().len(), 2);
     assert_eq!(registry.devices()[1].layout, "Mouse");
@@ -332,9 +318,7 @@ actuation = { field = "Value", mode = "non_default" }
     let mut interner = ControlPathInterner::new();
     let (action_maps, _, _) = config.build(&mut interner).unwrap();
 
-    let marker = action_maps
-        .custom_value_schema(custom_value_type_id("Marker"))
-        .unwrap();
+    let marker = action_maps.custom_value_schema(custom_value_type_id("Marker")).unwrap();
     assert!(marker.value([]).as_bool());
     assert_eq!(marker.value([]).as_f32(), 1.0);
 
@@ -350,9 +334,7 @@ actuation = { field = "Value", mode = "non_default" }
     assert!(tracked.value([1]).as_bool());
     assert!(!tracked.value([0]).as_bool());
 
-    let grip = action_maps
-        .custom_value_schema(custom_value_type_id("Grip"))
-        .unwrap();
+    let grip = action_maps.custom_value_schema(custom_value_type_id("Grip")).unwrap();
     assert!(!grip.value(0.49f32.to_le_bytes()).as_bool());
     assert!(grip.value(0.5f32.to_le_bytes()).as_bool());
     assert_eq!(grip.value(0.75f32.to_le_bytes()).as_f32(), 0.75);
@@ -416,8 +398,7 @@ fn descriptor_conformance_reports_invalid_paths_and_missing_scheme_devices() {
         vec![
             "invalid layout name for device 4: ''".to_string(),
             "invalid control name for device 4: 'Left//Trigger'".to_string(),
-            "scheme 'XR' references layout 'XRController' that no provider device declares"
-                .to_string(),
+            "scheme 'XR' references layout 'XRController' that no provider device declares".to_string(),
         ]
     );
 }
@@ -452,8 +433,7 @@ fn event_conformance_reports_undeclared_controls_and_wrong_value_kinds() {
     assert_eq!(
         errors,
         vec![
-            "event path 'Mouse/Delta' value Axis(1.0) does not match declared value type Vector2"
-                .to_string(),
+            "event path 'Mouse/Delta' value Axis(1.0) does not match declared value type Vector2".to_string(),
             "event path 'Mouse/Wheel' references undeclared control".to_string(),
         ]
     );

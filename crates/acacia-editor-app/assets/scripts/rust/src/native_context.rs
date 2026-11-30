@@ -12,11 +12,7 @@ pub(super) struct NativeContext {
 }
 
 impl crate::EditorShell {
-    pub(super) fn native_context_event(
-        &mut self,
-        event: &UiActionEvent,
-        cx: &mut ScriptCtx,
-    ) -> bool {
+    pub(super) fn native_context_event(&mut self, event: &UiActionEvent, cx: &mut ScriptCtx) -> bool {
         if event.what() == (UiEventId::Popup, UiEventPhase::End)
             && self
                 .pending_native_context
@@ -36,9 +32,7 @@ impl crate::EditorShell {
             return true;
         }
         if event.what() != (UiEventId::Popup, UiEventPhase::Start)
-            || !cx
-                .resource::<WindowMenus>()
-                .is_some_and(|menus| menus.native())
+            || !cx.resource::<WindowMenus>().is_some_and(|menus| menus.native())
         {
             return false;
         }
@@ -62,11 +56,7 @@ impl crate::EditorShell {
         true
     }
 
-    pub(super) fn open_native_context(
-        &mut self,
-        cx: &mut ScriptCtx,
-        session: &SessionHandle,
-    ) -> bool {
+    pub(super) fn open_native_context(&mut self, cx: &mut ScriptCtx, session: &SessionHandle) -> bool {
         let Some(event) = self.pending_native_context.take() else {
             return false;
         };
@@ -77,13 +67,11 @@ impl crate::EditorShell {
             "inspector-component-menu" => "inspector-component-menu",
             "inspector-overrides-menu" => "inspector-overrides-menu",
             authored => {
-                let Some(popup) = self.panels.iter().find_map(|panel| {
-                    panel
-                        .context_popups()
-                        .iter()
-                        .copied()
-                        .find(|popup| *popup == authored)
-                }) else {
+                let Some(popup) = self
+                    .panels
+                    .iter()
+                    .find_map(|panel| panel.context_popups().iter().copied().find(|popup| *popup == authored))
+                else {
                     return false;
                 };
                 popup
@@ -94,9 +82,7 @@ impl crate::EditorShell {
             "hierarchy-menu" => Some(self.hierarchy.menu(&snapshot, &self.authoring)),
             "structure-menu" => Some(self.structure_authoring.menu(&snapshot)),
             "asset-context" => Some(self.asset_actions.menu(&snapshot)),
-            "inspector-component-menu" | "inspector-overrides-menu" => {
-                self.inspector.menus.menu(&snapshot, popup)
-            }
+            "inspector-component-menu" | "inspector-overrides-menu" => self.inspector.menus.menu(&snapshot, popup),
             _ => {
                 let Some(panel) = self
                     .panels
@@ -178,9 +164,7 @@ impl crate::EditorShell {
                         "hierarchy-menu" => self.hierarchy.cancel(),
                         "structure-menu" => self.structure_authoring.cancel(),
                         "asset-context" => self.asset_actions.cancel(),
-                        "inspector-component-menu" | "inspector-overrides-menu" => {
-                            self.inspector.menus.cancel()
-                        }
+                        "inspector-component-menu" | "inspector-overrides-menu" => self.inspector.menus.cancel(),
                         popup => {
                             for panel in self.panels.iter_mut() {
                                 panel.cancel_context(popup, session);
@@ -217,9 +201,7 @@ impl crate::EditorShell {
                 .structure_authoring
                 .choose(command, session)
                 .unwrap_or_else(|| Err("Unknown asset structure command.".into())),
-            "inspector-component-menu" | "inspector-overrides-menu" => {
-                self.inspector.menus.choose(command, session)
-            }
+            "inspector-component-menu" | "inspector-overrides-menu" => self.inspector.menus.choose(command, session),
             "asset-context" => self.asset_actions.choose(command, session).map(|request| {
                 if let Some(request) = request
                     && let Some(mut platform) = cx.resource_mut::<crate::platform::EditorPlatform>()

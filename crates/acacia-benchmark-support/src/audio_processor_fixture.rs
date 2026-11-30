@@ -32,11 +32,7 @@ struct Processor {
     cursor: usize,
 }
 
-unsafe extern "C" fn create(
-    context: *mut u8,
-    format: *const sdk::FfiAudioProcessorFormat,
-    out: *mut *mut u8,
-) -> u8 {
+unsafe extern "C" fn create(context: *mut u8, format: *const sdk::FfiAudioProcessorFormat, out: *mut *mut u8) -> u8 {
     // SAFETY: the host passes the registration context, a `Context`.
     let counters = unsafe { &*context.cast::<Context>() }.0.clone();
     counters.created.fetch_add(1, Ordering::Relaxed);
@@ -78,13 +74,11 @@ unsafe extern "C" fn process(instance: *mut u8, samples: *mut f32, frames: u32) 
         return 0;
     }
     // SAFETY: the host passes `frames * channels` writable samples.
-    let samples =
-        unsafe { std::slice::from_raw_parts_mut(samples, frames as usize * processor.channels) };
+    let samples = unsafe { std::slice::from_raw_parts_mut(samples, frames as usize * processor.channels) };
     if processor.spatial {
         for frame in samples.as_chunks_mut::<2>().0 {
             let output = processor.delay[processor.cursor];
-            processor.delay[processor.cursor] =
-                [frame[0] * processor.gain, frame[1] * processor.gain];
+            processor.delay[processor.cursor] = [frame[0] * processor.gain, frame[1] * processor.gain];
             frame.copy_from_slice(&output);
             processor.cursor = (processor.cursor + 1) % 3;
         }
@@ -116,11 +110,7 @@ unsafe extern "C" fn reset(instance: *mut u8) -> u8 {
     }
 }
 
-unsafe extern "C" fn set_param(
-    instance: *mut u8,
-    index: u32,
-    value: *const sdk::FfiAudioProcessorValue,
-) -> u8 {
+unsafe extern "C" fn set_param(instance: *mut u8, index: u32, value: *const sdk::FfiAudioProcessorValue) -> u8 {
     // SAFETY: the host passes a live instance, accessed serially.
     let processor = unsafe { &mut *instance.cast::<Processor>() };
     // SAFETY: the host passes a live value for this call.
@@ -136,9 +126,8 @@ unsafe extern "C" fn set_param(
             processor.data_len = value.data_len as usize;
             if processor.data_len != 0 {
                 // SAFETY: the host passes data readable for `data_len` bytes.
-                processor.data[..processor.data_len].copy_from_slice(unsafe {
-                    std::slice::from_raw_parts(value.data, processor.data_len)
-                });
+                processor.data[..processor.data_len]
+                    .copy_from_slice(unsafe { std::slice::from_raw_parts(value.data, processor.data_len) });
             }
         }
         _ => return 0,

@@ -6,8 +6,8 @@ use acacia_import::ProjectImportService;
 use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
 use crate::material_fields::{MaterialFieldDescriptor, material_fields};
 use crate::state::{
-    ComponentArrayOp, EditorState, default_value_for_type, parse_component_field_value,
-    parse_field_path, resolve_leaf_type,
+    ComponentArrayOp, EditorState, default_value_for_type, parse_component_field_value, parse_field_path,
+    resolve_leaf_type,
 };
 
 use super::asset_document::AssetDocument;
@@ -111,15 +111,7 @@ pub fn edit_project_data_fields_journaled(
         .ok_or_else(|| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
     let schema = data_type_schema(&document.project_dir, &type_header)
         .ok_or_else(|| not_editable_data_asset(asset_id, &type_header))?;
-    edit_data_document(
-        service,
-        state,
-        document,
-        &schema,
-        expected,
-        label.to_string(),
-        edits,
-    )
+    edit_data_document(service, state, document, &schema, expected, label.to_string(), edits)
 }
 
 /// Apply `edits` to the opened data asset `document` of type `schema`: every
@@ -138,9 +130,7 @@ pub(super) fn edit_data_document(
         .map(|edit| PlannedEdit::of(schema, *edit))
         .collect::<Result<Vec<_>, _>>()?;
     document.edit(service, state, label, expected, |document| {
-        planned
-            .into_iter()
-            .try_for_each(|edit| edit.apply(document))
+        planned.into_iter().try_for_each(|edit| edit.apply(document))
     })
 }
 
@@ -173,15 +163,10 @@ impl<'a> PlannedEdit<'a> {
                 FieldType::Reference { .. } if path.contains(['.', '[']) => {
                     Err(EditorProjectError::InvalidDataFieldValue {
                         field: path.to_string(),
-                        message: "only a top-level reference field picks its implementation"
-                            .to_string(),
+                        message: "only a top-level reference field picks its implementation".to_string(),
                     })
                 }
-                FieldType::Reference { contract } => Ok(Self::Reference {
-                    path,
-                    contract,
-                    value,
-                }),
+                FieldType::Reference { contract } => Ok(Self::Reference { path, contract, value }),
                 leaf => Ok(Self::Set {
                     path,
                     edit: data_field_edit(leaf, path, value)?,
@@ -203,10 +188,7 @@ impl<'a> PlannedEdit<'a> {
 
     fn apply(self, document: &mut toml_edit::DocumentMut) -> Result<(), EditorProjectError> {
         match self {
-            Self::Set {
-                path,
-                edit: Some(edit),
-            } => apply_data_edit(document, path, &edit),
+            Self::Set { path, edit: Some(edit) } => apply_data_edit(document, path, &edit),
             Self::Set { path, edit: None } => {
                 document.as_table_mut().remove(path);
                 Ok(())
@@ -222,9 +204,7 @@ impl<'a> PlannedEdit<'a> {
                         DocumentEditOp::Set(acacia_binary::Value::Array(vec![element]))
                     }
                     (ComponentArrayOp::Remove(index), Some(_)) => DocumentEditOp::Remove { index },
-                    (ComponentArrayOp::Move { from, to }, Some(_)) => {
-                        DocumentEditOp::Move { from, to }
-                    }
+                    (ComponentArrayOp::Move { from, to }, Some(_)) => DocumentEditOp::Move { from, to },
                     _ => {
                         return Err(EditorProjectError::InvalidDataFieldValue {
                             field: path.to_string(),
@@ -234,28 +214,19 @@ impl<'a> PlannedEdit<'a> {
                 };
                 apply_data_edit(document, path, &edit)
             }
-            Self::Reference {
-                path,
-                contract,
-                value,
-            } => apply_data_reference_type(document, path, contract, value),
+            Self::Reference { path, contract, value } => apply_data_reference_type(document, path, contract, value),
         }
     }
 }
 
 /// The declared type of the value at `field_path` in a `schema` data asset.
-fn data_field_type<'a>(
-    schema: &'a DataTypeSchema,
-    field_path: &str,
-) -> Result<&'a FieldType, EditorProjectError> {
+fn data_field_type<'a>(schema: &'a DataTypeSchema, field_path: &str) -> Result<&'a FieldType, EditorProjectError> {
     let unknown = || EditorProjectError::UnknownDataField {
         data_type: schema.name.clone(),
         field: field_path.to_string(),
     };
     let segments = parse_field_path(field_path).ok_or_else(unknown)?;
-    let (crate::state::FieldPathSeg::Key(root), rest) =
-        segments.split_first().ok_or_else(unknown)?
-    else {
+    let (crate::state::FieldPathSeg::Key(root), rest) = segments.split_first().ok_or_else(unknown)? else {
         return Err(unknown());
     };
     let descriptor = schema
@@ -280,9 +251,7 @@ fn data_field_edit(
         message,
     };
     match leaf {
-        FieldType::Array { .. } => {
-            Err(invalid("an array changes through its elements".to_string()))
-        }
+        FieldType::Array { .. } => Err(invalid("an array changes through its elements".to_string())),
         FieldType::AssetRef { .. } | FieldType::String => {
             let trimmed = value.trim();
             let top_level = !field_path.contains(['.', '[']);
@@ -300,11 +269,9 @@ fn apply_data_edit(
     field_path: &str,
     edit: &DocumentEditOp,
 ) -> Result<(), EditorProjectError> {
-    apply_document_edit(document, field_path, edit).map_err(|message| {
-        EditorProjectError::InvalidDataFieldValue {
-            field: field_path.to_string(),
-            message,
-        }
+    apply_document_edit(document, field_path, edit).map_err(|message| EditorProjectError::InvalidDataFieldValue {
+        field: field_path.to_string(),
+        message,
     })
 }
 
@@ -349,10 +316,7 @@ fn apply_data_reference_type(
         return Ok(());
     }
     let mut table = toml_edit::Table::new();
-    table.insert(
-        "type",
-        toml_edit::value(short_type_name(&implementer.full_name)),
-    );
+    table.insert("type", toml_edit::value(short_type_name(&implementer.full_name)));
     document[key] = toml_edit::Item::Table(table);
     Ok(())
 }
@@ -371,21 +335,16 @@ fn apply_material_field_edit(
     // `alpha_mode` is a free-form string with a restricted grammar.
     if key == "alpha_mode" {
         let trimmed = value.trim();
-        validate_alpha_mode(trimmed).map_err(|message| {
-            EditorProjectError::InvalidMaterialFieldValue {
-                field: key.to_string(),
-                message,
-            }
+        validate_alpha_mode(trimmed).map_err(|message| EditorProjectError::InvalidMaterialFieldValue {
+            field: key.to_string(),
+            message,
         })?;
         document[key] = toml_edit::value(trimmed.to_string());
         return Ok(());
     }
 
     // Texture references (and any other string field) clear the key when empty.
-    if matches!(
-        descriptor.ty,
-        FieldType::AssetRef { .. } | FieldType::String
-    ) {
+    if matches!(descriptor.ty, FieldType::AssetRef { .. } | FieldType::String) {
         let trimmed = value.trim();
         if trimmed.is_empty() {
             document.as_table_mut().remove(key);
@@ -395,13 +354,12 @@ fn apply_material_field_edit(
         return Ok(());
     }
 
-    let parsed =
-        parse_component_field_value(&descriptor.ty, value, "material", key).map_err(|err| {
-            EditorProjectError::InvalidMaterialFieldValue {
-                field: key.to_string(),
-                message: err.to_string(),
-            }
-        })?;
+    let parsed = parse_component_field_value(&descriptor.ty, value, "material", key).map_err(|err| {
+        EditorProjectError::InvalidMaterialFieldValue {
+            field: key.to_string(),
+            message: err.to_string(),
+        }
+    })?;
     document[key] = toml_edit::Item::Value(toml_value(&parsed));
     Ok(())
 }

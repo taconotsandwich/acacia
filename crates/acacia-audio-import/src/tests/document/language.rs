@@ -2,9 +2,7 @@
 
 use std::fs;
 
-use acacia_asset::{
-    ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest, ImporterSettings,
-};
+use acacia_asset::{ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest, ImporterSettings};
 use acacia_audio_event_model::schema::AudioLanguageVariantsLoader;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetLoader, LoadContext};
@@ -50,9 +48,7 @@ fn a_document_bakes_its_references_to_ids_for_the_runtime_loader() {
         (german, "project://assets/line_de.wav"),
         (french, "project://assets/line_fr.wav"),
     ]
-    .map(|(id, reference)| {
-        ImportAssetDependency::new(id, None, vec![reference.to_string()]).unwrap()
-    })
+    .map(|(id, reference)| ImportAssetDependency::new(id, None, vec![reference.to_string()]).unwrap())
     .to_vec();
     let identity = ImportActionIdentity::new(
         base.identity().primary().clone(),
@@ -63,13 +59,8 @@ fn a_document_bakes_its_references_to_ids_for_the_runtime_loader() {
         base.importer().clone(),
     )
     .unwrap();
-    let request = ImportExecuteRequest::new(
-        identity,
-        base.source_path(),
-        base.output_dir(),
-        base.asset_root(),
-    )
-    .unwrap();
+    let request =
+        ImportExecuteRequest::new(identity, base.source_path(), base.output_dir(), base.asset_root()).unwrap();
 
     let result = importer.execute(&request, parse()).unwrap();
     let output = &result.outputs[0];
@@ -80,10 +71,7 @@ fn a_document_bakes_its_references_to_ids_for_the_runtime_loader() {
     }
 
     let baked = AudioLanguageVariantsLoader
-        .load(
-            &fs::read(&output.output_path).unwrap(),
-            &mut LoadContext::new(asset),
-        )
+        .load(&fs::read(&output.output_path).unwrap(), &mut LoadContext::new(asset))
         .unwrap();
     assert_eq!(baked.reference_for(None), english.to_string());
     assert_eq!(baked.reference_for(Some("de")), german.to_string());
@@ -94,16 +82,11 @@ fn a_document_bakes_its_references_to_ids_for_the_runtime_loader() {
 fn a_duplicate_language_names_its_field() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("line.acaciadata");
-    let text = format!(
-        "{DOCUMENT}\n[[variants]]\nlanguage = \"de\"\nreference = \"project://assets/x.wav\"\n"
-    );
+    let text = format!("{DOCUMENT}\n[[variants]]\nlanguage = \"de\"\nreference = \"project://assets/x.wav\"\n");
     fs::write(&source, &text).unwrap();
     let parsed = AcaciaDataSource::parse(source.to_str().unwrap(), &text).unwrap();
     let Err(error) = DocumentImporter::<AudioLanguageVariants>::new().references(parsed) else {
         panic!("a duplicate language must be rejected");
     };
-    assert!(
-        error.to_string().contains("duplicate language 'de'"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("duplicate language 'de'"), "{error}");
 }

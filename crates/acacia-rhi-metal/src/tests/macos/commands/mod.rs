@@ -1,6 +1,4 @@
-use acacia_rhi::{
-    CommandPacket, ComputeCommand, ComputePassPacket, FrameOperation, OrderedSubmission,
-};
+use acacia_rhi::{CommandPacket, ComputeCommand, ComputePassPacket, FrameOperation, OrderedSubmission};
 
 use super::validate_submission;
 

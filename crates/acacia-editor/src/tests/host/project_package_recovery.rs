@@ -5,8 +5,7 @@ fn opening_a_project_recovers_pending_manifest_and_import_head_together() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-recovery-open");
     let (session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
-    let original_manifest =
-        std::fs::read(project_dir.join("acacia.toml")).expect("original manifest");
+    let original_manifest = std::fs::read(project_dir.join("acacia.toml")).expect("original manifest");
     let original_head = acacia_asset::ProjectImportStore::open(&project_dir)
         .expect("original import store")
         .generation_sha256()
@@ -17,9 +16,7 @@ fn opening_a_project_recovers_pending_manifest_and_import_head_together() {
     })
     .expect("begin WAL");
     refresh.publish_candidate().expect("publish candidate");
-    let mut write = refresh
-        .begin_import_write()
-        .expect("candidate fenced import write");
+    let mut write = refresh.begin_import_write().expect("candidate fenced import write");
     write
         .registry_mut()
         .register_authored_source("assets/candidate.bin", "TestAsset")
@@ -70,16 +67,14 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-recovery-conflict");
     let (session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
-    let original_manifest =
-        std::fs::read(project_dir.join("acacia.toml")).expect("original manifest");
+    let original_manifest = std::fs::read(project_dir.join("acacia.toml")).expect("original manifest");
     let refresh = crate::project::PackageManifestRefresh::begin(&project_dir, |original| {
         engine_packages_manifest_bytes(&project_dir, original, &["acacia-import-obj".to_string()])
     })
     .expect("begin WAL");
     refresh.publish_candidate().expect("publish candidate");
     let external_manifest = b"[project]\nname = \"external-edit\"\n";
-    std::fs::write(project_dir.join("acacia.toml"), external_manifest)
-        .expect("write external manifest");
+    std::fs::write(project_dir.join("acacia.toml"), external_manifest).expect("write external manifest");
     drop(refresh);
     let mut host = EditorFixture::with_session(session);
 
@@ -136,17 +131,14 @@ fn edit_manifest_and_reject(project_root: &Path) -> Result<DescriptorManifest, S
 fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-early-rollback-gate");
-    let (mut session, _) =
-        EditorSession::create_project(&project_dir, None).expect("create project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
     session.set_component_manifest_resolver(edit_manifest_and_reject);
     let original_snapshot = session.snapshot();
     let mut host = EditorFixture::with_session(session);
 
     let refresh = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
     let error = refresh

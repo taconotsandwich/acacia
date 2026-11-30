@@ -77,16 +77,13 @@ impl CapturePort {
 
     pub(super) fn retire(&self, id: u64) {
         let _writer = self.writer.lock().unwrap_or_else(PoisonError::into_inner);
-        let _ = self
-            .active
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |active| {
-                (active >> 2 == id).then_some(0)
-            });
+        let _ = self.active.try_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+            (active >> 2 == id).then_some(0)
+        });
     }
 
     pub(super) fn invalidated(&self) -> bool {
-        self.active.load(Ordering::Acquire) & 1 != 0
-            || self.device_epoch() != self.session.device_epoch()
+        self.active.load(Ordering::Acquire) & 1 != 0 || self.device_epoch() != self.session.device_epoch()
     }
 
     pub(super) fn device_epoch(&self) -> u64 {
@@ -122,18 +119,14 @@ impl CapturePort {
     }
 
     pub(super) fn write(&self, id: u64, samples: &[f32], timestamp: CaptureTimestamp) {
-        if self.active.load(Ordering::Acquire) != id << 2
-            || self.device_epoch() != self.session.device_epoch()
-        {
+        if self.active.load(Ordering::Acquire) != id << 2 || self.device_epoch() != self.session.device_epoch() {
             return;
         }
         let Ok(mut writer) = self.writer.try_lock() else {
             self.shared.report_discontinuity(true);
             return;
         };
-        if self.active.load(Ordering::Acquire) != id << 2
-            || self.device_epoch() != self.session.device_epoch()
-        {
+        if self.active.load(Ordering::Acquire) != id << 2 || self.device_epoch() != self.session.device_epoch() {
             return;
         }
         let (writer, epoch) = &mut *writer;
@@ -141,18 +134,15 @@ impl CapturePort {
     }
 
     pub(super) fn error(&self, id: u64, error: cpal::Error) {
-        if self.active.load(Ordering::Acquire) >> 2 != id
-            || self.device_epoch() != self.session.device_epoch()
-        {
+        if self.active.load(Ordering::Acquire) >> 2 != id || self.device_epoch() != self.session.device_epoch() {
             return;
         }
         if crate::output::requires_rebuild(error.kind()) {
-            let flag =
-                if error.kind() == cpal::ErrorKind::StreamInvalidated || self.session.suspended() {
-                    1
-                } else {
-                    2
-                };
+            let flag = if error.kind() == cpal::ErrorKind::StreamInvalidated || self.session.suspended() {
+                1
+            } else {
+                2
+            };
             // Compare both identity and failure bits. Only the first failure
             // from the active stream wakes recovery; later old errors are inert.
             if self

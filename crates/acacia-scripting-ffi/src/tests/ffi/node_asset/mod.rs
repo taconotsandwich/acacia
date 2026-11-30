@@ -49,22 +49,14 @@ dimension = "general"
 
 fn identity_transform() -> FfiTransform3D {
     FfiTransform3D {
-        position: FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        position: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
         rotation: FfiQuat {
             x: 0.0,
             y: 0.0,
             z: 0.0,
             w: 1.0,
         },
-        scale: FfiVec3 {
-            x: 1.0,
-            y: 1.0,
-            z: 1.0,
-        },
+        scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
     }
 }
 
@@ -75,8 +67,7 @@ fn load_handle(world: &mut World, toml: &str) -> u64 {
     let mut server = AssetServer::new();
     server.register_loader(acacia_node::NodeAssetLoader);
     let id = AssetId::new();
-    let payload =
-        acacia_node::binary::write_binary(&acacia_node::parse_node_file(toml).unwrap()).unwrap();
+    let payload = acacia_node::binary::write_binary(&acacia_node::parse_node_file(toml).unwrap()).unwrap();
     let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
     assert_eq!(loaded.state(), HandleState::Loaded);
     world.insert_resource(server);
@@ -143,8 +134,7 @@ fn node_asset_load_ref_uses_asset_server_handle() {
     let asset_id = uuid::Uuid::new_v4();
     let node_id = uuid::Uuid::new_v4();
     let toml = one_node_toml(asset_id, node_id);
-    let payload =
-        acacia_node::binary::write_binary(&acacia_node::parse_node_file(&toml).unwrap()).unwrap();
+    let payload = acacia_node::binary::write_binary(&acacia_node::parse_node_file(&toml).unwrap()).unwrap();
     let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
     assert_eq!(loaded.state(), HandleState::Loaded);
 
@@ -175,8 +165,7 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
     let asset_id = uuid::Uuid::new_v4();
     let node_id = uuid::Uuid::new_v4();
     let toml = one_node_toml(asset_id, node_id);
-    let payload =
-        acacia_node::binary::write_binary(&acacia_node::parse_node_file(&toml).unwrap()).unwrap();
+    let payload = acacia_node::binary::write_binary(&acacia_node::parse_node_file(&toml).unwrap()).unwrap();
     let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
     assert_eq!(loaded.state(), HandleState::Loaded);
 
@@ -186,22 +175,14 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
         assert_ne!(handle, 0);
 
         let transform = FfiTransform3D {
-            position: FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            },
+            position: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
             rotation: FfiQuat {
                 x: 0.0,
                 y: 0.0,
                 z: 0.0,
                 w: 1.0,
             },
-            scale: FfiVec3 {
-                x: 1.0,
-                y: 1.0,
-                z: 1.0,
-            },
+            scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
         };
         let entity = acacia_node_asset_instantiate(handle, spawn_options(transform, 2));
         assert_ne!(entity, FfiEntity(0));
@@ -210,9 +191,7 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
     })
     .expect("no world is bound");
     let entity = acacia_core::Entity::from(entity);
-    let source = world
-        .get_component::<acacia_node::NodeInstanceSource>(entity)
-        .unwrap();
+    let source = world.get_component::<acacia_node::NodeInstanceSource>(entity).unwrap();
     assert_eq!(source.asset_id, Some(id));
     assert_ne!(id.uuid(), asset_id);
     assert_eq!(source.source_node, node_id);
@@ -236,11 +215,7 @@ fn node_asset_instantiate_general_root_without_transform_succeeds() {
     })
     .expect("no world is bound");
 
-    assert_ne!(
-        entity,
-        FfiEntity(0),
-        "general root spawns without placement"
-    );
+    assert_ne!(entity, FfiEntity(0), "general root spawns without placement");
     let root = acacia_core::Entity::from(entity);
     assert_eq!(
         acacia_node::node_dimension(&world, root),
@@ -268,19 +243,10 @@ fn node_asset_instantiate_general_root_with_transform_rejected() {
     })
     .expect("no world is bound");
 
-    assert_eq!(
-        entity,
-        FfiEntity(0),
-        "root placement on a general root is rejected"
-    );
+    assert_eq!(entity, FfiEntity(0), "root placement on a general root is rejected");
     let mut buf = [0u8; 256];
     // SAFETY: `buf` is `buf.len()` writable bytes.
-    let len = unsafe {
-        acacia_scripting_core::error_buffer::acacia_get_last_error(
-            buf.as_mut_ptr(),
-            buf.len() as i32,
-        )
-    };
+    let len = unsafe { acacia_scripting_core::error_buffer::acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
     assert!(len > 0, "a descriptive error is set on rejection");
     let detail = std::str::from_utf8(&buf[..len as usize]).expect("error is valid utf8");
     assert!(
@@ -292,31 +258,20 @@ fn node_asset_instantiate_general_root_with_transform_rejected() {
 #[test]
 fn node_asset_instantiate_no_world_returns_null_entity() {
     let transform = FfiTransform3D {
-        position: FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        position: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
         rotation: FfiQuat {
             x: 0.0,
             y: 0.0,
             z: 0.0,
             w: 1.0,
         },
-        scale: FfiVec3 {
-            x: 1.0,
-            y: 1.0,
-            z: 1.0,
-        },
+        scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
     };
     let entity = acacia_node_asset_instantiate(0, spawn_options(transform, 2));
     assert_eq!(entity, FfiEntity(0), "returns null entity without world");
 }
 
-fn spawn_options(
-    pose_3d: FfiTransform3D,
-    placement: u8,
-) -> acacia_scripting_core::FfiNodeSpawnOptions {
+fn spawn_options(pose_3d: FfiTransform3D, placement: u8) -> acacia_scripting_core::FfiNodeSpawnOptions {
     acacia_scripting_core::FfiNodeSpawnOptions {
         parent: FfiEntity(0),
         placement,

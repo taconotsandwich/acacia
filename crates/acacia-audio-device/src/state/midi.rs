@@ -3,9 +3,8 @@ use acacia_audio_clock::ScheduledTime;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_midi::{
-    bank::MidiSampleBank, file::MidiFileTimeline, message::MidiMessage,
-    sampler::MidiSamplerMonitor, sampler::MidiSamplerOptions, sampler::SamplerInternal,
-    sampler::queue::PacketInternal,
+    bank::MidiSampleBank, file::MidiFileTimeline, message::MidiMessage, sampler::MidiSamplerMonitor,
+    sampler::MidiSamplerOptions, sampler::SamplerInternal, sampler::queue::PacketInternal,
 };
 use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
 
@@ -49,17 +48,10 @@ impl AudioState {
         message: MidiMessage,
         at: impl Into<ScheduledTime>,
     ) -> Result<(), AudioError> {
-        self.send_midi_with(voice_id, message.as_bytes().len(), at.into(), || {
-            Ok(message)
-        })
+        self.send_midi_with(voice_id, message.as_bytes().len(), at.into(), || Ok(message))
     }
     #[cfg(feature = "script-bridge")]
-    pub fn send_midi_bytes(
-        &self,
-        voice_id: VoiceId,
-        bytes: &[u8],
-        at: ScheduledTime,
-    ) -> Result<(), AudioError> {
+    pub fn send_midi_bytes(&self, voice_id: VoiceId, bytes: &[u8], at: ScheduledTime) -> Result<(), AudioError> {
         acacia_audio_midi::message::validate(bytes)?;
         self.send_midi_with(voice_id, bytes.len(), at, || MidiMessage::new(bytes))
     }
@@ -72,22 +64,13 @@ impl AudioState {
         build: impl FnOnce() -> Result<MidiMessage, AudioError>,
     ) -> Result<(), AudioError> {
         let source = self.tracked_midi(voice_id)?;
-        if bytes > source.options.max_message_bytes as usize
-            || bytes > source.options.queue.max_bytes as usize
-        {
-            return Err(invalid(
-                "message exceeds the sampler's decoder or queue byte budget",
-            ));
+        if bytes > source.options.max_message_bytes as usize || bytes > source.options.queue.max_bytes as usize {
+            return Err(invalid("message exceeds the sampler's decoder or queue byte budget"));
         }
         at.validate(self)?;
         self.send_control(AudioCommand::SendMidi {
             voice_id,
-            packet: acacia_audio_midi::sampler::queue::Packet::prepare(
-                bytes,
-                at,
-                &self.memory(),
-                build,
-            )?,
+            packet: acacia_audio_midi::sampler::queue::Packet::prepare(bytes, at, &self.memory(), build)?,
         })
     }
 
@@ -131,9 +114,7 @@ impl AudioState {
                 .as_ref()
                 .is_some_and(|value| value.duration_frames() == 0)
         {
-            return Err(invalid(
-                "looping requires a MIDI file with positive duration",
-            ));
+            return Err(invalid("looping requires a MIDI file with positive duration"));
         }
         self.send_control(AudioCommand::SetMidiLooping { voice_id, looping })?;
         self.tracked_voices

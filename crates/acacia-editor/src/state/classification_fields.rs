@@ -16,22 +16,13 @@ pub(super) fn registered_tags(project: &Path) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub(super) fn validate_tags(
-    project: &Path,
-    component: &str,
-    value: &Value,
-) -> Result<(), super::EditorStateError> {
+pub(super) fn validate_tags(project: &Path, component: &str, value: &Value) -> Result<(), super::EditorStateError> {
     if !matches!(component, "Tags" | "acacia.core.Tags") {
         return Ok(());
     }
     let registered = registered_tags(project);
     let mut used = std::collections::BTreeSet::new();
-    for value in value
-        .get("names")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
+    for value in value.get("names").and_then(Value::as_array).into_iter().flatten() {
         let Some(name) = value.as_str() else {
             return Err(super::field_values::invalid_component_input(
                 component,
@@ -71,11 +62,7 @@ fn rewrite_tag_value(
     Ok(())
 }
 
-fn rewrite_tags(
-    components: &mut acacia_binary::Table,
-    old: &str,
-    new: &str,
-) -> Result<(), super::EditorStateError> {
+fn rewrite_tags(components: &mut acacia_binary::Table, old: &str, new: &str) -> Result<(), super::EditorStateError> {
     let key = acacia_api_desc::DescriptorKey::new("acacia.core.Tags").unwrap();
     let id = key.descriptor_id().to_string();
     let field_id = acacia_api_desc::FieldId::from_component_field(&key, "names").to_string();
@@ -97,9 +84,7 @@ fn rewrite_tag_table(
                 .and_then(Value::as_table_mut)
                 .and_then(|fields| fields.get_mut(field_id))
         } else if matches!(component.as_str(), "Tags" | "acacia.core.Tags") {
-            value
-                .as_table_mut()
-                .and_then(|table| table.get_mut("names"))
+            value.as_table_mut().and_then(|table| table.get_mut("names"))
         } else {
             None
         };
@@ -120,19 +105,14 @@ fn rewrite_tag_names(
 ) -> Result<(), super::EditorStateError> {
     let mut used = Vec::new();
     for value in names {
-        let name = renamed_membership(value.as_str(), &mut used, old, new).map_err(|message| {
-            super::field_values::invalid_component_input(component, "names", old, message)
-        })?;
+        let name = renamed_membership(value.as_str(), &mut used, old, new)
+            .map_err(|message| super::field_values::invalid_component_input(component, "names", old, message))?;
         *value = Value::String(name);
     }
     Ok(())
 }
 
-fn rewrite_source(
-    file: &mut acacia_node::NodeFile,
-    old: &str,
-    new: &str,
-) -> Result<(), super::EditorStateError> {
+fn rewrite_source(file: &mut acacia_node::NodeFile, old: &str, new: &str) -> Result<(), super::EditorStateError> {
     for node in &mut file.nodes {
         rewrite_tags(&mut node.components, old, new)?;
         if let Some(overrides) = &mut node.overrides {
@@ -195,10 +175,7 @@ pub(super) fn collision_presets(project: &Path) -> acacia_binary::Table {
 pub(super) fn collider_component(component: &str) -> bool {
     matches!(
         component,
-        "ColliderProps2D"
-            | "ColliderProps3D"
-            | "acacia.physics2d.ColliderProps2D"
-            | "acacia.physics3d.ColliderProps3D"
+        "ColliderProps2D" | "ColliderProps3D" | "acacia.physics2d.ColliderProps2D" | "acacia.physics3d.ColliderProps3D"
     )
 }
 impl super::EditorState {
@@ -214,14 +191,7 @@ impl super::EditorState {
             .and_then(|node| node.components.get(component))
             .and_then(Value::as_table)
             .cloned()
-            .ok_or_else(|| {
-                super::field_values::invalid_component_input(
-                    component,
-                    "",
-                    "",
-                    "component is missing",
-                )
-            })
+            .ok_or_else(|| super::field_values::invalid_component_input(component, "", "", "component is missing"))
     }
     fn set_classification_value(
         &mut self,
@@ -268,49 +238,20 @@ impl super::EditorState {
                     .and_then(|tail| tail.strip_suffix(']'))
                     .and_then(|index| index.parse::<usize>().ok())
                     .ok_or_else(|| {
-                        super::field_values::invalid_component_input(
-                            component,
-                            field,
-                            input,
-                            "invalid tag slot",
-                        )
+                        super::field_values::invalid_component_input(component, field, input, "invalid tag slot")
                     })?;
-                let array = table
-                    .get_mut("names")
-                    .and_then(Value::as_array_mut)
-                    .ok_or_else(|| {
-                        super::field_values::invalid_component_input(
-                            component,
-                            field,
-                            input,
-                            "missing tag list",
-                        )
-                    })?;
+                let array = table.get_mut("names").and_then(Value::as_array_mut).ok_or_else(|| {
+                    super::field_values::invalid_component_input(component, field, input, "missing tag list")
+                })?;
                 let slot = array.get_mut(index).ok_or_else(|| {
-                    super::field_values::invalid_component_input(
-                        component,
-                        field,
-                        input,
-                        "tag slot is out of bounds",
-                    )
+                    super::field_values::invalid_component_input(component, field, input, "tag slot is out of bounds")
                 })?;
                 *slot = Value::String(input.to_string());
-                validate_tags(
-                    Path::new(&self.project_path),
-                    component,
-                    &Value::Table(table.clone()),
-                )?;
-                self.set_classification_value(
-                    node_id,
-                    component,
-                    "names",
-                    table.remove("names").unwrap(),
-                )
+                validate_tags(Path::new(&self.project_path), component, &Value::Table(table.clone()))?;
+                self.set_classification_value(node_id, component, "names", table.remove("names").unwrap())
             })());
         }
-        if !collider_component(component)
-            || !(field == "__collision_preset" || field.starts_with("filter."))
-        {
+        if !collider_component(component) || !(field == "__collision_preset" || field.starts_with("filter.")) {
             return None;
         }
         Some((|| {
@@ -378,22 +319,13 @@ impl super::EditorState {
             .entry("names".to_string())
             .or_insert_with(|| Value::Array(Vec::new()));
         let array = values.as_array_mut().ok_or_else(|| {
-            super::field_values::invalid_component_input(
-                component,
-                "names",
-                "",
-                "expected a tag list",
-            )
+            super::field_values::invalid_component_input(component, "names", "", "expected a tag list")
         })?;
         match op {
             ComponentArrayOp::Insert => {
                 let name = registered_tags(Path::new(&self.project_path))
                     .into_iter()
-                    .find(|name| {
-                        !array
-                            .iter()
-                            .any(|value| value.as_str() == Some(name.as_str()))
-                    })
+                    .find(|name| !array.iter().any(|value| value.as_str() == Some(name.as_str())))
                     .ok_or_else(|| {
                         super::field_values::invalid_component_input(
                             component,

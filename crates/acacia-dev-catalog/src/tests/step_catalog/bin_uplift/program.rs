@@ -42,8 +42,7 @@ pub(super) struct Crate {
     /// development dependencies among them.
     pub(super) deps: BTreeMap<String, usize>,
     /// Canonical Cargo metadata for non-workspace dependencies, by Rust name.
-    pub(super) external_dependencies:
-        BTreeMap<String, BTreeSet<super::workspace::ExternalDependency>>,
+    pub(super) external_dependencies: BTreeMap<String, BTreeSet<super::workspace::ExternalDependency>>,
     /// The crates it links into whatever links it: its normal dependencies.
     pub(super) normal: BTreeSet<usize>,
 }
@@ -126,24 +125,15 @@ impl Program {
                         methods.entry(item.name.clone()).or_default().push(id);
                     }
                     for owner in &item.owners {
-                        owned
-                            .entry((owner.clone(), item.name.clone()))
-                            .or_default()
-                            .push(id);
+                        owned.entry((owner.clone(), item.name.clone())).or_default().push(id);
                     }
                     if let [implementing, _] = item.owners.as_slice() {
-                        implemented
-                            .entry(implementing.clone())
-                            .or_default()
-                            .push(id);
+                        implemented.entry(implementing.clone()).or_default().push(id);
                     }
                 } else if item.kind == Kind::Macro {
                     macros.entry(item.name.clone()).or_default().push(id);
                 } else {
-                    declared[krate]
-                        .entry(item.name.clone())
-                        .or_default()
-                        .push(at);
+                    declared[krate].entry(item.name.clone()).or_default().push(at);
                 }
             }
             for module in compiled.unit.uses.keys() {
@@ -181,13 +171,7 @@ impl Program {
                     .unit
                     .items
                     .iter()
-                    .map(|item| {
-                        item_types(
-                            &types,
-                            item,
-                            &item.names.selected(&[], &BTreeSet::new(), None),
-                        )
-                    })
+                    .map(|item| item_types(&types, item, &item.names.selected(&[], &BTreeSet::new(), None)))
                     .collect()
             })
             .collect();
@@ -245,23 +229,13 @@ impl Program {
     }
 
     /// The workspace types `id` names when `words` selects its arms.
-    fn item_types(
-        &self,
-        id: Id,
-        words: &[String],
-        test: Option<usize>,
-        features: Option<&Features>,
-    ) -> Vec<usize> {
+    fn item_types(&self, id: Id, words: &[String], test: Option<usize>, features: Option<&Features>) -> Vec<usize> {
         let chosen = self.choosing(id, words);
         if chosen.is_empty() && self.feature_values(id, features).is_none() {
             return self.typed[id.0][id.1].clone();
         }
         let item = self.item(id);
-        item_types(
-            &self.types,
-            item,
-            &self.selected(id, &chosen, test, features),
-        )
+        item_types(&self.types, item, &self.selected(id, &chosen, test, features))
     }
 
     /// The workspace type whose value a call of `id` needs: its own, for an
@@ -326,9 +300,7 @@ impl Program {
             }
         }
         let links = &self.links[id.0];
-        found.retain(|callee| {
-            links.contains(&callee.0) && self.item(*callee).kind != Kind::Anonymous
-        });
+        found.retain(|callee| links.contains(&callee.0) && self.item(*callee).kind != Kind::Anonymous);
         found
     }
 
@@ -387,10 +359,7 @@ impl Program {
             for compiled in &self.crates {
                 for (local, full) in compiled.unit.uses.values().flatten() {
                     if let Some(last) = full.last().filter(|last| *last != local) {
-                        renamed
-                            .entry(local.as_str())
-                            .or_default()
-                            .insert(last.as_str());
+                        renamed.entry(local.as_str()).or_default().insert(last.as_str());
                     }
                 }
             }
@@ -407,13 +376,7 @@ impl Program {
                         }
                     }
                     words.extend(names.methods.keys().map(String::as_str));
-                    words.extend(
-                        names
-                            .macros
-                            .iter()
-                            .filter_map(|path| path.last())
-                            .map(String::as_str),
-                    );
+                    words.extend(names.macros.iter().filter_map(|path| path.last()).map(String::as_str));
                 }
                 let originals = words
                     .iter()
@@ -495,20 +458,13 @@ impl Program {
             return Rc::clone(found);
         }
         // A cycle of `use` declarations finds nothing more the second time.
-        self.scope_cache
-            .borrow_mut()
-            .insert(key.clone(), Rc::new(Vec::new()));
+        self.scope_cache.borrow_mut().insert(key.clone(), Rc::new(Vec::new()));
         let found = Rc::new(self.resolve_scopes(krate, module, qualifier));
         self.scope_cache.borrow_mut().insert(key, Rc::clone(&found));
         found
     }
 
-    fn resolve_scopes(
-        &self,
-        krate: usize,
-        module: &[String],
-        qualifier: &[String],
-    ) -> Vec<(usize, Vec<String>)> {
+    fn resolve_scopes(&self, krate: usize, module: &[String], qualifier: &[String]) -> Vec<(usize, Vec<String>)> {
         let Some((first, rest)) = qualifier.split_first() else {
             return vec![(krate, module.to_vec())];
         };
@@ -528,13 +484,7 @@ impl Program {
         if self.modules[krate].contains(&child) {
             heads.push((krate, child));
         }
-        for (local, full) in self.crates[krate]
-            .unit
-            .uses
-            .get(module)
-            .into_iter()
-            .flatten()
-        {
+        for (local, full) in self.crates[krate].unit.uses.get(module).into_iter().flatten() {
             if local == first {
                 heads.extend(self.scopes(krate, module, full).iter().cloned());
             } else if local == "*" {
@@ -561,22 +511,14 @@ impl Program {
             return Rc::clone(found);
         }
         // A cycle of `use` declarations finds nothing more the second time.
-        self.lookups
-            .borrow_mut()
-            .insert(key.clone(), Rc::new(BTreeSet::new()));
+        self.lookups.borrow_mut().insert(key.clone(), Rc::new(BTreeSet::new()));
         let mut found = BTreeSet::new();
         for &at in self.declared[krate].get(name).into_iter().flatten() {
             if self.crates[krate].unit.items[at].module == module {
                 found.insert((krate, at));
             }
         }
-        for (local, full) in self.crates[krate]
-            .unit
-            .uses
-            .get(module)
-            .into_iter()
-            .flatten()
-        {
+        for (local, full) in self.crates[krate].unit.uses.get(module).into_iter().flatten() {
             let (qualifier, imported) = if local == "*" {
                 (&full[..], name)
             } else if local == name {

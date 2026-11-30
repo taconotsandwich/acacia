@@ -15,12 +15,9 @@ fn reflection_derives_checked_per_entry_workgroup_storage_size() {
              fn uses_both() { first[0] = second.x; }",
     )
     .expect("test WGSL parses");
-    let info = naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    )
-    .validate(&module)
-    .expect("test WGSL validates");
+    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&module)
+        .expect("test WGSL validates");
     let abi = WgpuBackendAbi {
         shader: ShaderAbiCore {
             interface_digest: [1; 32],

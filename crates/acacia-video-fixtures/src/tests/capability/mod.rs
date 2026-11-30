@@ -22,8 +22,7 @@ impl FfmpegCapabilities for KnownCapabilities {
 
 #[test]
 fn missing_capabilities_name_each_kind() {
-    let requirements =
-        FfmpegRequirements::new(&[DecoderCapability::H264], &["libx264", "aac"], &["mp4"]);
+    let requirements = FfmpegRequirements::new(&[DecoderCapability::H264], &["libx264", "aac"], &["mp4"]);
     let capabilities = KnownCapabilities {
         decoders: Vec::new(),
         encoders: vec!["aac"],
@@ -70,8 +69,7 @@ fn absent_x264_and_x265_decline_only_their_author_fixtures() {
         .into_iter()
         .filter_map(|spec| {
             let missing = spec.ffmpeg_requirements.missing(&capabilities);
-            (!missing.is_empty())
-                .then(|| format!("{} ({})", spec.file, missing_capabilities_reason(&missing)))
+            (!missing.is_empty()).then(|| format!("{} ({})", spec.file, missing_capabilities_reason(&missing)))
         })
         .collect::<Vec<_>>();
 

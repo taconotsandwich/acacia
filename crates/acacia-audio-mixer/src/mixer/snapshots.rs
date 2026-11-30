@@ -31,9 +31,7 @@ pub struct SnapshotActivation {
 
 impl SnapshotActivation {
     fn claims(&self) -> impl Iterator<Item = &SnapshotClaim> {
-        self.manual
-            .iter()
-            .chain(self.owners.iter().map(|(_, claim)| claim))
+        self.manual.iter().chain(self.owners.iter().map(|(_, claim)| claim))
     }
     pub fn weight(&self, sample: u64) -> f32 {
         self.claims()
@@ -51,13 +49,7 @@ pub struct SnapshotClaim {
 }
 
 impl SnapshotClaim {
-    fn new(
-        from: f32,
-        target: f32,
-        start_at: acacia_audio_clock::ScheduledTime,
-        rate: u32,
-        fade: Fade,
-    ) -> Self {
+    fn new(from: f32, target: f32, start_at: acacia_audio_clock::ScheduledTime, rate: u32, fade: Fade) -> Self {
         Self {
             held: true,
             ramp: SnapshotRamp {
@@ -111,13 +103,7 @@ impl Snapshots {
         }
     }
 
-    pub fn deactivate(
-        &mut self,
-        name: &str,
-        sample: u64,
-        rate: u32,
-        fade: Fade,
-    ) -> Result<(), AudioError> {
+    pub fn deactivate(&mut self, name: &str, sample: u64, rate: u32, fade: Fade) -> Result<(), AudioError> {
         let active = self
             .active
             .iter_mut()
@@ -177,13 +163,7 @@ impl Snapshots {
     /// How the layers that set one effect parameter cover its base, laid as in
     /// `SnapshotMix::gain_at`. A layer that does not set the parameter takes
     /// nothing, and `None` means no layer sets it.
-    pub fn effect_value(
-        &self,
-        bus: &str,
-        slot: usize,
-        index: usize,
-        sample: u64,
-    ) -> Option<SnapshotCover> {
+    pub fn effect_value(&self, bus: &str, slot: usize, index: usize, sample: u64) -> Option<SnapshotCover> {
         let mut above = None;
         let mut cover: Option<SnapshotCover> = None;
         loop {
@@ -199,13 +179,15 @@ impl Snapshots {
                     if weight <= 0.0 {
                         return None;
                     }
-                    let (_, _, _, value) = active.data.effect_params.iter().rev().find(
-                        |(path, effect, parameter, _)| {
-                            path == bus
-                                && usize::from(*effect) == slot
-                                && usize::from(*parameter) == index
-                        },
-                    )?;
+                    let (_, _, _, value) =
+                        active
+                            .data
+                            .effect_params
+                            .iter()
+                            .rev()
+                            .find(|(path, effect, parameter, _)| {
+                                path == bus && usize::from(*effect) == slot && usize::from(*parameter) == index
+                            })?;
                     Some((key, *value, weight.min(1.0)))
                 })
                 .max_by_key(|(key, _, _)| *key);
@@ -241,33 +223,22 @@ impl Snapshots {
                 })
         };
         let mut entries = matching();
-        let mut ordered = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            matching().count(),
-            memory,
-            |_| Ok(entries.next().expect("matching layer count")),
-        )?;
-        ordered.sort_unstable_by_key(|(active, index, _)| {
-            (
-                active.data.priority,
-                active.order,
-                &active.data.name,
-                *index,
-            )
-        });
+        let mut ordered =
+            acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(matching().count(), memory, |_| {
+                Ok(entries.next().expect("matching layer count"))
+            })?;
+        ordered
+            .sort_unstable_by_key(|(active, index, _)| (active.data.priority, active.order, &active.data.name, *index));
         if ordered.is_empty() {
             return Ok(SnapshotMix::default());
         }
         SnapshotMix::new(
             ordered.iter().map(|(active, _, db)| {
                 let mut claims = active.claims().filter(|claim| claim.audible(sample));
-                let count = active
-                    .claims()
-                    .filter(|claim| claim.audible(sample))
-                    .count();
+                let count = active.claims().filter(|claim| claim.audible(sample)).count();
                 SnapshotLayer::new(
                     *db,
-                    (0..count)
-                        .map(|_| Ok(claims.next().expect("audible claim count").ramp.clone())),
+                    (0..count).map(|_| Ok(claims.next().expect("audible claim count").ramp.clone())),
                     memory,
                 )
             }),
@@ -284,9 +255,7 @@ impl Snapshots {
             {
                 active.manual = None;
             }
-            active
-                .owners
-                .retain(|(_, claim)| claim.held || claim.audible(sample));
+            active.owners.retain(|(_, claim)| claim.held || claim.audible(sample));
             active.manual.is_some() || !active.owners.is_empty()
         });
     }

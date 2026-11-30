@@ -20,8 +20,7 @@ fn file_and_memory_streams_decode_incrementally_and_seek_exactly() {
     assert_eq!(memory.total_frames(), Some(22_050));
     let mut expected = vec![0.0; 44_100];
     assert_eq!(memory.decode(&mut expected, 22_050).unwrap(), 22_050);
-    let path =
-        std::env::temp_dir().join(format!("acacia-vorbis-{}.ogg", acacia_core::AssetId::new()));
+    let path = std::env::temp_dir().join(format!("acacia-vorbis-{}.ogg", acacia_core::AssetId::new()));
     std::fs::write(&path, bytes).unwrap();
     let mut file = VorbisDecoder::from_source(StreamSource::Path(path.clone().into())).unwrap();
     let mut actual = Vec::new();
@@ -40,10 +39,7 @@ fn file_and_memory_streams_decode_incrementally_and_seek_exactly() {
     for position in [15_001, 0, 2049] {
         assert_eq!(file.seek(position).unwrap(), position);
         assert_eq!(file.decode(&mut chunk, 97).unwrap(), 97);
-        assert_eq!(
-            &chunk,
-            &expected[position as usize * 2..position as usize * 2 + 194]
-        );
+        assert_eq!(&chunk, &expected[position as usize * 2..position as usize * 2 + 194]);
     }
     drop(file);
     std::fs::remove_file(path).unwrap();

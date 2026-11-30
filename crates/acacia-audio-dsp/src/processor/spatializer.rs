@@ -90,9 +90,8 @@ impl HrtfSpatializer for NativeSpatializer {
         }
         // SAFETY: `set_direction` was checked non-null at registration and
         // `state` is a live instance, accessed serially.
-        let success = unsafe {
-            self.definition.set_direction.unwrap()(self.instance.state.as_ptr(), azimuth, elevation)
-        };
+        let success =
+            unsafe { self.definition.set_direction.unwrap()(self.instance.state.as_ptr(), azimuth, elevation) };
         if success == 1
             && self
                 .instance
@@ -114,15 +113,10 @@ impl HrtfSpatializer for NativeSpatializer {
         self.set_direction(self.direction[0], self.direction[1]);
     }
     fn tail_frames(&self) -> usize {
-        self.instance
-            .frames(self.instance.registration.callbacks.tail_frames)
+        self.instance.frames(self.instance.registration.callbacks.tail_frames)
     }
     fn latency_frames(&self) -> usize {
-        if self.instance.faulted.get() {
-            0
-        } else {
-            self.latency
-        }
+        if self.instance.faulted.get() { 0 } else { self.latency }
     }
 }
 
@@ -154,9 +148,7 @@ impl NativeSpatializerFactoryInternal for NativeSpatializerFactory {
             return Err(invalid("spatializer direction callback is required"));
         }
         if descriptor.processor.set_param.is_some() {
-            return Err(invalid(
-                "spatializers use direction controls, not DSP parameters",
-            ));
+            return Err(invalid("spatializers use direction controls, not DSP parameters"));
         }
         let bytes = acacia_audio_core::memory::arc_storage_bytes::<Definition>() + name.len();
         let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;

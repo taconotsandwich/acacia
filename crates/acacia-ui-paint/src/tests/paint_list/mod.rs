@@ -11,11 +11,8 @@ fn new_paint_list_is_empty() {
 #[test]
 fn clear_removes_all_entries() {
     let mut list = PaintList::new();
-    list.rects.push(UiRectInstance::solid(
-        [0.0, 0.0],
-        [100.0, 50.0],
-        [1.0, 0.0, 0.0, 1.0],
-    ));
+    list.rects
+        .push(UiRectInstance::solid([0.0, 0.0], [100.0, 50.0], [1.0, 0.0, 0.0, 1.0]));
     list.text.push(UiTextInstance {
         position: [10.0, 10.0],
         size: [8.0, 12.0],

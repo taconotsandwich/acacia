@@ -15,11 +15,11 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 
 fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
     let mut input: syn::ItemImpl = syn::parse2(item.clone())?;
-    if !input.trait_.as_ref().is_some_and(|(path, _)| {
-        path.segments
-            .last()
-            .is_some_and(|part| part.ident == "EditorWindow")
-    }) {
+    if !input
+        .trait_
+        .as_ref()
+        .is_some_and(|(path, _)| path.segments.last().is_some_and(|part| part.ident == "EditorWindow"))
+    {
         return Err(syn::Error::new_spanned(
             &input.self_ty,
             "This attribute belongs on an impl EditorWindow for Type",
@@ -43,23 +43,15 @@ fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStrea
                 let mut members = Vec::new();
                 for value in &array.elems {
                     let Expr::Path(path) = value else {
-                        return Err(syn::Error::new_spanned(
-                            value,
-                            "Window fields must be named members",
-                        ));
+                        return Err(syn::Error::new_spanned(value, "Window fields must be named members"));
                     };
                     let member = path
                         .path
                         .get_ident()
-                        .ok_or_else(|| {
-                            syn::Error::new_spanned(value, "Window fields must be named members")
-                        })?
+                        .ok_or_else(|| syn::Error::new_spanned(value, "Window fields must be named members"))?
                         .clone();
                     if members.contains(&member) {
-                        return Err(syn::Error::new_spanned(
-                            value,
-                            "A window field is listed twice",
-                        ));
+                        return Err(syn::Error::new_spanned(value, "A window field is listed twice"));
                     }
                     members.push(member);
                 }
@@ -99,10 +91,7 @@ fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStrea
     let updating = update.map_or_else(
         || quote!(false),
         |method| {
-            let conditions = method
-                .attrs
-                .iter()
-                .filter(|attr| attr.path().is_ident("cfg"));
+            let conditions = method.attrs.iter().filter(|attr| attr.path().is_ident("cfg"));
             quote!({ let callbacks: &[()] = &[#(#conditions)* ()]; !callbacks.is_empty() })
         },
     );

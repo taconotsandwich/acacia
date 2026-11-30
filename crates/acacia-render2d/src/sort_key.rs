@@ -61,11 +61,7 @@ pub fn bias_order(order: i16) -> u16 {
 fn depth_bits(depth: f32) -> u32 {
     let depth = if depth.is_nan() { 0.0 } else { depth + 0.0 };
     let bits = depth.to_bits();
-    if bits & SIGN_BIT != 0 {
-        !bits
-    } else {
-        bits | SIGN_BIT
-    }
+    if bits & SIGN_BIT != 0 { !bits } else { bits | SIGN_BIT }
 }
 
 /// Encode a sort key.
@@ -74,14 +70,7 @@ fn depth_bits(depth: f32) -> u32 {
 /// impossible in practice (sort keys are built from a per-frame dense map),
 /// but clamping avoids surprises if a future bug pushes a larger value.
 #[inline]
-pub fn encode(
-    layer: u8,
-    translucent: bool,
-    order: i16,
-    depth: f32,
-    atlas_index: u32,
-    tag: u16,
-) -> u128 {
+pub fn encode(layer: u8, translucent: bool, order: i16, depth: f32, atlas_index: u32, tag: u16) -> u128 {
     let layer_bits = (layer as u128 & LAYER_MASK) << LAYER_SHIFT;
     let order_bits = (bias_order(order) as u128 & ORDER_MASK) << ORDER_SHIFT;
     let depth_field = (depth_bits(depth) as u128 & DEPTH_MASK) << DEPTH_SHIFT;

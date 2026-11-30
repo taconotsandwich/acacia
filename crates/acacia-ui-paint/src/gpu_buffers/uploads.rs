@@ -25,11 +25,7 @@ impl UiGpuBuffers {
         let Some(buffer) = &self.frame().composite_buffer else {
             return;
         };
-        pass.write_buffer_before(
-            buffer,
-            self.composite_offset(index),
-            bytemuck::bytes_of(uniform),
-        );
+        pass.write_buffer_before(buffer, self.composite_offset(index), bytemuck::bytes_of(uniform));
     }
 
     /// The group one step of resolving a layer draws through: its own slice of
@@ -61,13 +57,11 @@ impl UiGpuBuffers {
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 0,
-                    resource: acacia_gpu::api::BindingResource::Buffer(
-                        acacia_gpu::api::BufferBinding {
-                            buffer,
-                            offset: self.composite_offset(index),
-                            size: acacia_gpu::api::BufferSize::new(COMPOSITE_UNIFORM_SIZE),
-                        },
-                    ),
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer,
+                        offset: self.composite_offset(index),
+                        size: acacia_gpu::api::BufferSize::new(COMPOSITE_UNIFORM_SIZE),
+                    }),
                 },
                 acacia_gpu::api::BindGroupEntry {
                     binding: 1,
@@ -96,15 +90,9 @@ impl UiGpuBuffers {
     /// A shape is stated in canvas pixels and holds still for the whole frame,
     /// so this happens once, ahead of every pass: the mask draws that follow
     /// pick a shape out of it by the slot the clip tree gave it.
-    pub fn upload_clip_masks(
-        &self,
-        gpu: &acacia_gpu::GpuDevice,
-        clips: &ClipTree,
-    ) -> Result<(), acacia_gpu::GpuError> {
+    pub fn upload_clip_masks(&self, gpu: &acacia_gpu::GpuDevice, clips: &ClipTree) -> Result<(), acacia_gpu::GpuError> {
         let frame = self.frame();
-        let (Some(buffer), Some(point_buffer)) =
-            (&frame.clip_mask_buffer, &frame.clip_point_buffer)
-        else {
+        let (Some(buffer), Some(point_buffer)) = (&frame.clip_mask_buffer, &frame.clip_point_buffer) else {
             return Ok(());
         };
         let mut masks = Vec::new();
@@ -112,10 +100,7 @@ impl UiGpuBuffers {
         for (slot, shape) in clips.mask_shapes() {
             if let Some(mask) = UiClipMaskUniform::of(shape, points.len() as u32) {
                 masks.push((slot, mask));
-                if let crate::clip::ClipShape::Polygon {
-                    points: outline, ..
-                } = shape
-                {
+                if let crate::clip::ClipShape::Polygon { points: outline, .. } = shape {
                     points.extend_from_slice(outline);
                 }
             }
@@ -190,12 +175,7 @@ impl UiGpuBuffers {
         self.upload_view_matrix_at(gpu, index, &mat)
     }
 
-    pub fn record_view_matrix_at(
-        &self,
-        pass: &mut acacia_gpu::api::RenderPass<'_>,
-        index: usize,
-        matrix: &[f32; 16],
-    ) {
+    pub fn record_view_matrix_at(&self, pass: &mut acacia_gpu::api::RenderPass<'_>, index: usize, matrix: &[f32; 16]) {
         let frame = self.frame();
         let Some(buffer) = &frame.view_buffer else {
             return;

@@ -9,18 +9,12 @@ pub(crate) struct Record {
 }
 
 impl Record {
-    pub(super) fn new(
-        value: Option<Allocation>,
-        budget: &MemoryBudget,
-    ) -> Result<Box<Self>, AudioError> {
+    pub(super) fn new(value: Option<Allocation>, budget: &MemoryBudget) -> Result<Box<Self>, AudioError> {
         let storage = budget.reserve(AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
         Ok(Self::from_reservation(value, storage))
     }
 
-    pub(super) fn from_reservation(
-        value: Option<Allocation>,
-        storage: MemoryReservation,
-    ) -> Box<Self> {
+    pub(super) fn from_reservation(value: Option<Allocation>, storage: MemoryReservation) -> Box<Self> {
         Box::new(Self {
             value,
             next: None,
@@ -36,8 +30,7 @@ pub(super) struct Records {
 
 impl Records {
     pub(super) fn contains(&self, payload: &Payload) -> bool {
-        self.iter()
-            .any(|allocation| allocation.payload.key() == payload.key())
+        self.iter().any(|allocation| allocation.payload.key() == payload.key())
     }
 
     pub(super) fn push(&mut self, mut record: Box<Record>) {
@@ -74,13 +67,7 @@ impl Records {
     pub(super) fn collect(&mut self) {
         let mut next = &mut self.head;
         while let Some(record) = next.as_ref() {
-            if record
-                .value
-                .as_ref()
-                .expect("sample record")
-                .payload
-                .alive()
-            {
+            if record.value.as_ref().expect("sample record").payload.alive() {
                 next = &mut next.as_mut().expect("sample record").next;
             } else {
                 let mut record = next.take().expect("sample record");

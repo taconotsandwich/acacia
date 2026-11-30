@@ -48,8 +48,8 @@ impl ResolvedEnginePackages {
                     if package == id {
                         return Some(root.as_str());
                     }
-                    let spec = package_spec(package)
-                        .expect("resolved engine package requirements come from the catalog");
+                    let spec =
+                        package_spec(package).expect("resolved engine package requirements come from the catalog");
                     pending.extend(spec.requires.iter().copied());
                 }
                 None
@@ -73,9 +73,7 @@ pub enum EnginePackageError {
     Cycle(String),
 }
 
-pub fn resolve_engine_packages<I, S>(
-    enabled: I,
-) -> Result<ResolvedEnginePackages, EnginePackageError>
+pub fn resolve_engine_packages<I, S>(enabled: I) -> Result<ResolvedEnginePackages, EnginePackageError>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
@@ -83,9 +81,7 @@ where
     resolve_engine_packages_for_context(PackageResolutionContext::Project, enabled)
 }
 
-pub fn resolve_editor_engine_packages<I, S>(
-    enabled: I,
-) -> Result<ResolvedEnginePackages, EnginePackageError>
+pub fn resolve_editor_engine_packages<I, S>(enabled: I) -> Result<ResolvedEnginePackages, EnginePackageError>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
@@ -143,11 +139,7 @@ impl PackageResolutionContext {
     }
 }
 
-fn enable_package(
-    id: &str,
-    enabled: &mut BTreeSet<String>,
-    stack: &mut Vec<String>,
-) -> Result<(), EnginePackageError> {
+fn enable_package(id: &str, enabled: &mut BTreeSet<String>, stack: &mut Vec<String>) -> Result<(), EnginePackageError> {
     let Some(spec) = package_spec(id) else {
         return Err(EnginePackageError::Unknown(id.to_string()));
     };

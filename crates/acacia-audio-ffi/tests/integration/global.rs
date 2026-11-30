@@ -2,9 +2,9 @@
 
 use acacia_audio::AudioCommand;
 use acacia_audio_ffi::{
-    FFI_ERROR_BOOL, acacia_audio_get_dsp_time, acacia_audio_get_master_volume,
-    acacia_audio_get_paused, acacia_audio_get_speed_of_sound, acacia_audio_set_master_volume,
-    acacia_audio_set_paused, acacia_audio_set_speed_of_sound,
+    FFI_ERROR_BOOL, acacia_audio_get_dsp_time, acacia_audio_get_master_volume, acacia_audio_get_paused,
+    acacia_audio_get_speed_of_sound, acacia_audio_set_master_volume, acacia_audio_set_paused,
+    acacia_audio_set_speed_of_sound,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -76,10 +76,7 @@ fn speed_of_sound_set_and_get() {
                 saw_command = true;
             }
         }
-        assert!(
-            saw_command,
-            "set_speed_of_sound should send a mixer command"
-        );
+        assert!(saw_command, "set_speed_of_sound should send a mixer command");
     })
     .expect("no world is bound");
 }
@@ -103,15 +100,9 @@ fn no_world_getters_return_error_sentinels() {
 
 #[test]
 fn no_world_set_returns_error() {
-    assert_eq!(
-        acacia_audio_set_master_volume(0.5),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_audio_set_master_volume(0.5), StatusCode::InternalError);
     assert_eq!(acacia_audio_set_paused(1), StatusCode::InternalError);
-    assert_eq!(
-        acacia_audio_set_speed_of_sound(330.0),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_audio_set_speed_of_sound(330.0), StatusCode::InternalError);
 }
 
 #[test]

@@ -76,11 +76,7 @@ impl ResolvedTarget {
     /// Inlined so a plain transform reaches its node part by part rather than
     /// being read back whole out of a returned `Result`.
     #[inline(always)]
-    pub fn new(
-        world: &World,
-        binding: TargetBinding,
-        kind: TweenValueKind,
-    ) -> Result<Self, crate::TweenError> {
+    pub fn new(world: &World, binding: TargetBinding, kind: TweenValueKind) -> Result<Self, crate::TweenError> {
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         if matches!(binding, TargetBinding::Transform { property, .. } if property.is_local()) {
             return Ok(Self {
@@ -93,11 +89,7 @@ impl ResolvedTarget {
         Self::resolve(world, binding, kind)
     }
 
-    fn resolve(
-        world: &World,
-        binding: TargetBinding,
-        kind: TweenValueKind,
-    ) -> Result<Self, crate::TweenError> {
+    fn resolve(world: &World, binding: TargetBinding, kind: TweenValueKind) -> Result<Self, crate::TweenError> {
         let access = match &binding {
             TargetBinding::Output(output) => {
                 if output.state.read().kind() != kind {
@@ -124,46 +116,33 @@ impl ResolvedTarget {
                 {
                     return Err(crate::TweenError::TypeMismatch);
                 }
-                TargetAccess::Source(Box::new(Self::new(
-                    world,
-                    (**source).clone(),
-                    *source_kind,
-                )?))
+                TargetAccess::Source(Box::new(Self::new(world, (**source).clone(), *source_kind)?))
             }
             TargetBinding::Component {
-                component,
-                field_path,
-                ..
-            } => TargetAccess::Field(crate::typed_binding::resolve(
-                world, *component, field_path, kind,
-            )?),
+                component, field_path, ..
+            } => TargetAccess::Field(crate::typed_binding::resolve(world, *component, field_path, kind)?),
             TargetBinding::Field {
-                component,
-                byte_offset,
-                ..
+                component, byte_offset, ..
             } => TargetAccess::Field(crate::typed_binding::resolve_offset(
                 world,
                 *component,
                 *byte_offset,
                 kind,
             )?),
-            TargetBinding::Adapter(target) => {
-                TargetAccess::Adapter(Box::new(crate::adapters::ResolvedAdapter::new(
-                    world,
-                    target,
-                    if kind == TweenValueKind::Color {
-                        TweenValueKind::Vector4
-                    } else {
-                        kind
-                    },
-                )?))
-            }
+            TargetBinding::Adapter(target) => TargetAccess::Adapter(Box::new(crate::adapters::ResolvedAdapter::new(
+                world,
+                target,
+                if kind == TweenValueKind::Color {
+                    TweenValueKind::Vector4
+                } else {
+                    kind
+                },
+            )?)),
             _ => TargetAccess::Direct,
         };
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         let ancestors =
-            matches!(binding, TargetBinding::Transform { property, .. } if !property.is_local())
-                .then(Box::default);
+            matches!(binding, TargetBinding::Transform { property, .. } if !property.is_local()).then(Box::default);
         Ok(Self {
             binding,
             kind,
@@ -176,10 +155,7 @@ impl ResolvedTarget {
     /// Whether `prepare` has anything to do.
     #[inline(always)]
     pub(super) fn needs_preparing(&self) -> bool {
-        matches!(
-            self.access,
-            TargetAccess::Source(_) | TargetAccess::Adapter(_)
-        )
+        matches!(self.access, TargetAccess::Source(_) | TargetAccess::Adapter(_))
     }
 
     #[inline(always)]
@@ -235,14 +211,9 @@ impl ResolvedTarget {
     pub(super) fn restoration_target(&self, world: &World) -> Result<Self, crate::TweenError> {
         use crate::target::TransformProperty::*;
         if let TargetBinding::Channels { mask, .. } = &self.binding
-            && (self.is_world()
-                || mask.count_ones() > 1
-                || self.source().is_some_and(|s| s.adapter().is_some()))
+            && (self.is_world() || mask.count_ones() > 1 || self.source().is_some_and(|s| s.adapter().is_some()))
         {
-            return self
-                .source()
-                .expect("resolved source")
-                .restoration_target(world);
+            return self.source().expect("resolved source").restoration_target(world);
         }
         let binding = match self.binding {
             TargetBinding::Transform { entity, property } => TargetBinding::Transform {
@@ -292,9 +263,7 @@ impl ResolvedTarget {
             && self.adapter().is_none()
             && matches!(
                 self.binding,
-                TargetBinding::Transform { .. }
-                    | TargetBinding::Field { .. }
-                    | TargetBinding::Component { .. }
+                TargetBinding::Transform { .. } | TargetBinding::Field { .. } | TargetBinding::Component { .. }
             )
     }
 
@@ -302,10 +271,7 @@ impl ResolvedTarget {
     /// writing only part of it can break: a rotation's length, a color's range.
     #[inline(always)]
     pub(super) fn is_value_sensitive(&self) -> bool {
-        matches!(
-            self.kind,
-            TweenValueKind::Quaternion | TweenValueKind::Color
-        )
+        matches!(self.kind, TweenValueKind::Quaternion | TweenValueKind::Color)
     }
 
     /// Whether this target writes a named field, which may be part of another
@@ -337,12 +303,8 @@ impl ResolvedTarget {
             | TargetBinding::Field { entity, .. }
             | TargetBinding::Component { entity, .. } => *entity,
             TargetBinding::Named(_) | TargetBinding::Output(_) => Entity::PLACEHOLDER,
-            TargetBinding::Adapter(_) => self
-                .adapter()
-                .map_or(Entity::PLACEHOLDER, |adapter| adapter.entity()),
-            TargetBinding::Channels { .. } => {
-                self.source().map_or(Entity::PLACEHOLDER, |s| s.entity())
-            }
+            TargetBinding::Adapter(_) => self.adapter().map_or(Entity::PLACEHOLDER, |adapter| adapter.entity()),
+            TargetBinding::Channels { .. } => self.source().map_or(Entity::PLACEHOLDER, |s| s.entity()),
         }
     }
 
@@ -400,10 +362,7 @@ impl ResolvedTarget {
             }
         } else if let TargetBinding::Channels { mask, .. } = self.binding {
             Some(TweenValue::F32(
-                self.source()
-                    .expect("resolved source")
-                    .read(world)?
-                    .components()[mask.trailing_zeros() as usize],
+                self.source().expect("resolved source").read(world)?.components()[mask.trailing_zeros() as usize],
             ))
         } else {
             if !world.is_alive(self.entity()) {
@@ -484,9 +443,7 @@ impl ResolvedTarget {
         if value.kind() != self.kind {
             return Err(TweenOutcome::BindingInvalidated);
         }
-        if let (TargetBinding::Output(output), TargetAccess::Output(hint)) =
-            (&self.binding, &self.access)
-        {
+        if let (TargetBinding::Output(output), TargetAccess::Output(hint)) = (&self.binding, &self.access) {
             return outputs.write(output, hint, value, owner);
         }
         self.write_to_world(world, outputs, owner, value)
@@ -517,8 +474,7 @@ impl ResolvedTarget {
                 world,
                 outputs,
                 owner,
-                &TweenValue::from_components(source.kind as u8, parts)
-                    .ok_or(TweenOutcome::BindingInvalidated)?,
+                &TweenValue::from_components(source.kind as u8, parts).ok_or(TweenOutcome::BindingInvalidated)?,
             );
         }
         if self.write_value(world, value).is_some() {
@@ -541,15 +497,11 @@ impl ResolvedTarget {
                 match (*property, value) {
                     #[cfg(feature = "dimension-2d")]
                     (TransformProperty::LocalPosition2D, &TweenValue::Vec2(v)) => {
-                        world
-                            .get_component_mut::<LocalTransform2D>(*entity)?
-                            .position = v
+                        world.get_component_mut::<LocalTransform2D>(*entity)?.position = v
                     }
                     #[cfg(feature = "dimension-2d")]
                     (TransformProperty::LocalRotation2D, &TweenValue::F32(v)) => {
-                        world
-                            .get_component_mut::<LocalTransform2D>(*entity)?
-                            .rotation = v
+                        world.get_component_mut::<LocalTransform2D>(*entity)?.rotation = v
                     }
                     #[cfg(feature = "dimension-2d")]
                     (TransformProperty::LocalScale2D, &TweenValue::Vec2(v)) => {
@@ -557,15 +509,11 @@ impl ResolvedTarget {
                     }
                     #[cfg(feature = "dimension-3d")]
                     (TransformProperty::LocalPosition3D, &TweenValue::Vec3(v)) => {
-                        world
-                            .get_component_mut::<LocalTransform3D>(*entity)?
-                            .position = v
+                        world.get_component_mut::<LocalTransform3D>(*entity)?.position = v
                     }
                     #[cfg(feature = "dimension-3d")]
                     (TransformProperty::LocalRotation3D, &TweenValue::Quat(v)) => {
-                        world
-                            .get_component_mut::<LocalTransform3D>(*entity)?
-                            .rotation = v
+                        world.get_component_mut::<LocalTransform3D>(*entity)?.rotation = v
                     }
                     #[cfg(feature = "dimension-3d")]
                     (TransformProperty::LocalScale3D, &TweenValue::Vec3(v)) => {

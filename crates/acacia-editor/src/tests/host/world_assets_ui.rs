@@ -7,9 +7,7 @@ fn host_routes_world_document_surface() {
     let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let mut host = EditorFixture::with_session(session);
 
-    let current = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.World.WorldDocument.Current",
-    ));
+    let current = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Current"));
 
     assert!(current.is_success());
     let document = current.value.unwrap();
@@ -54,8 +52,7 @@ fn host_routes_world_document_surface() {
 
     let new_document_path = "assets/worlds/new.acacia";
     let created = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.New")
-            .with_argument("path", new_document_path.into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.New").with_argument("path", new_document_path.into()),
     );
     assert!(created.is_success());
     let created_document = created.value.unwrap();
@@ -63,32 +60,24 @@ fn host_routes_world_document_surface() {
     assert_eq!(string_field(&created_document, "name"), "new");
 
     let stale_save = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Save")
-            .with_argument("id", document_id.into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Save").with_argument("id", document_id.into()),
     );
     let error = stale_save.error.unwrap();
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(error.message.contains("is not the active world document"));
 
     let closed = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Close")
-            .with_argument("id", new_document_path.into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Close").with_argument("id", new_document_path.into()),
     );
     assert!(closed.is_success());
 
-    let current_after_close = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.World.WorldDocument.Current",
-    ));
+    let current_after_close = host.dispatch(EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Current"));
     assert_eq!(current_after_close.value, Some(EditorHostValue::Null));
 
     let roots_after_close = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Roots")
-            .with_argument("id", new_document_path.into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldDocument.Roots").with_argument("id", new_document_path.into()),
     );
-    assert_eq!(
-        roots_after_close.error.unwrap().kind,
-        EditorHostErrorKind::State
-    );
+    assert_eq!(roots_after_close.error.unwrap().kind, EditorHostErrorKind::State);
 }
 
 #[test]
@@ -106,9 +95,8 @@ fn host_routes_import_asset_job_into_service() {
             .with_argument("path", "assets/custom/route.txt".into()),
     );
     let job_id = enqueue.value.unwrap().as_u64().unwrap();
-    let run = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.into()),
-    );
+    let run =
+        host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.into()));
 
     assert!(run.is_success());
     assert!(
@@ -116,8 +104,7 @@ fn host_routes_import_asset_job_into_service() {
             .snapshot()
             .assets
             .iter()
-            .any(|asset| asset.path == "assets/custom/route.txt"
-                && asset.lifecycle_state.label() == "Imported")
+            .any(|asset| asset.path == "assets/custom/route.txt" && asset.lifecycle_state.label() == "Imported")
     );
 }
 
@@ -150,15 +137,12 @@ fn host_refresh_route_scan_only_then_import_stale() {
             .snapshot()
             .assets
             .iter()
-            .any(|asset| asset.path == "assets/custom/refresh.txt"
-                && asset.lifecycle_state.label() == "Import Stale")
+            .any(|asset| asset.path == "assets/custom/refresh.txt" && asset.lifecycle_state.label() == "Import Stale")
     );
 
     let import = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
-            "options",
-            object([("mode", "ImportStale".to_string().into())]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
+            .with_argument("options", object([("mode", "ImportStale".to_string().into())])),
     );
 
     assert!(import.is_success());
@@ -170,8 +154,7 @@ fn host_refresh_route_scan_only_then_import_stale() {
             .snapshot()
             .assets
             .iter()
-            .any(|asset| asset.path == "assets/custom/refresh.txt"
-                && asset.lifecycle_state.label() == "Imported")
+            .any(|asset| asset.path == "assets/custom/refresh.txt" && asset.lifecycle_state.label() == "Imported")
     );
 }
 
@@ -179,19 +162,15 @@ fn host_refresh_route_scan_only_then_import_stale() {
 fn host_refresh_route_rejects_missing_or_unknown_mode() {
     let mut host = EditorFixture::new();
 
-    let missing = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Assets.EditorAssets.Refresh",
-    ));
+    let missing = host.dispatch(EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh"));
     assert_eq!(
         missing.error.expect("missing options fails").kind,
         EditorHostErrorKind::InvalidArguments
     );
 
     let unknown = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
-            "options",
-            object([("mode", "AutoImport".to_string().into())]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh")
+            .with_argument("options", object([("mode", "AutoImport".to_string().into())])),
     );
     let error = unknown.error.expect("unknown mode fails");
     assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments);
@@ -230,8 +209,7 @@ fn host_routes_asset_rename_delete_and_undo() {
     assert!(project_dir.join("assets/custom/player.txt").exists());
 
     let deleted = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Delete")
-            .with_argument("id", asset_id.into()),
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Delete").with_argument("id", asset_id.into()),
     );
     assert!(deleted.is_success());
     assert!(!project_dir.join("assets/custom/player.txt").exists());
@@ -270,10 +248,7 @@ fn host_routes_asset_preview_reports_image_dimensions() {
     assert_eq!(string_field(&value, "asset"), asset_id);
     assert_eq!(u64_field(&value, "width"), 17);
     assert_eq!(u64_field(&value, "height"), 9);
-    assert_eq!(
-        object_field_value(&value, "texture"),
-        &EditorHostValue::Null
-    );
+    assert_eq!(object_field_value(&value, "texture"), &EditorHostValue::Null);
 }
 
 #[test]
@@ -293,8 +268,7 @@ fn host_routes_asset_preview_fails_for_missing_image_source() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetPreview")
-            .with_argument("id", asset_id.into()),
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetPreview").with_argument("id", asset_id.into()),
     );
 
     let error = response.error.expect("missing source should be explicit");

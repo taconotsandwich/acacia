@@ -18,14 +18,8 @@ pub struct DependencyGraph {
 
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum DependencyGraphError {
-    #[error(
-        "dependency edge {from} -> {to} references a node outside graph with {node_count} nodes"
-    )]
-    NodeOutOfBounds {
-        from: usize,
-        to: usize,
-        node_count: usize,
-    },
+    #[error("dependency edge {from} -> {to} references a node outside graph with {node_count} nodes")]
+    NodeOutOfBounds { from: usize, to: usize, node_count: usize },
     #[error("dependency graph cannot be ordered; unresolved nodes: {unresolved_nodes:?}")]
     Cycle { unresolved_nodes: Vec<usize> },
 }
@@ -41,11 +35,7 @@ impl DependencyGraph {
 
         for (from, to) in edges {
             if from >= node_count || to >= node_count {
-                return Err(DependencyGraphError::NodeOutOfBounds {
-                    from,
-                    to,
-                    node_count,
-                });
+                return Err(DependencyGraphError::NodeOutOfBounds { from, to, node_count });
             }
 
             if dependencies[to].insert(from) {

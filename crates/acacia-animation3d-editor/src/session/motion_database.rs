@@ -3,15 +3,13 @@ use std::path::Path;
 use acacia_core::AssetId;
 
 use crate::motion_database_authoring::{
-    MotionDatabaseAuthoringError, MotionDatabaseCheck, MotionDatabaseClip, MotionDatabaseDocument,
-    MotionDatabaseEdit, MotionDatabaseEditorSession, MotionDatabaseEditorSnapshot,
-    MotionSearchSettings,
+    MotionDatabaseAuthoringError, MotionDatabaseCheck, MotionDatabaseClip, MotionDatabaseDocument, MotionDatabaseEdit,
+    MotionDatabaseEditorSession, MotionDatabaseEditorSnapshot, MotionSearchSettings,
 };
 use crate::project;
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-    PreviewDisposition, PreviewEvent, PreviewHooks, PreviewPrompt, PreviewSubject,
-    project_error_kind,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent,
+    PreviewHooks, PreviewPrompt, PreviewSubject, project_error_kind,
 };
 use acacia_editor::state::EditorPanelSnapshot;
 
@@ -109,15 +107,8 @@ fn read_draft_check(
     draft: &MotionDatabaseEditorSession,
 ) -> Result<MotionDatabaseCheck, MotionDatabaseAuthoringError> {
     let service = session.project_import_service()?;
-    MotionDatabaseDocument::check_saved_source(
-        draft.saved_bytes(),
-        &std::fs::read(draft.source_path())?,
-    )?;
-    project::check_motion_database(
-        Path::new(session.project_path()),
-        service.target(),
-        draft.document(),
-    )
+    MotionDatabaseDocument::check_saved_source(draft.saved_bytes(), &std::fs::read(draft.source_path())?)?;
+    project::check_motion_database(Path::new(session.project_path()), service.target(), draft.document())
 }
 
 /// The motion database editor: its draft, the draft's preview, and applying it to the source.
@@ -136,11 +127,7 @@ pub trait MotionDatabaseEditing {
 
     /// Point a clip row at a map, or back at none. The map says which skeleton it
     /// converts from, so the source names that one.
-    fn set_motion_database_clip_map(
-        &mut self,
-        index: usize,
-        map: Option<AssetId>,
-    ) -> EditorCommandResult;
+    fn set_motion_database_clip_map(&mut self, index: usize, map: Option<AssetId>) -> EditorCommandResult;
 
     fn undo_motion_database_draft(&mut self) -> EditorCommandResult;
 
@@ -156,10 +143,7 @@ pub trait MotionDatabaseEditing {
 
     fn scrub_motion_database_preview(&mut self, time: f32) -> EditorCommandResult;
 
-    fn set_motion_database_settings(
-        &mut self,
-        settings: MotionSearchSettings,
-    ) -> EditorCommandResult;
+    fn set_motion_database_settings(&mut self, settings: MotionSearchSettings) -> EditorCommandResult;
 }
 
 impl MotionDatabaseEditing for EditorSession {
@@ -197,9 +181,9 @@ impl MotionDatabaseEditing for EditorSession {
         if self.has_unsaved_motion_database() {
             return report_motion_database_error(self, MotionDatabaseAuthoringError::UnsavedDraft);
         }
-        let outcome = self.edit_context().project(|service, state| {
-            project::create_motion_database_asset(service, state, name, clip)
-        });
+        let outcome = self
+            .edit_context()
+            .project(|service, state| project::create_motion_database_asset(service, state, name, clip));
         match outcome {
             Ok(asset_id) => {
                 self.set_asset_browser_folder("animations");
@@ -212,10 +196,7 @@ impl MotionDatabaseEditing for EditorSession {
 
     fn edit_motion_database(&mut self, edit: MotionDatabaseEdit) -> EditorCommandResult {
         let Some(draft) = motion_database_draft_mut(self) else {
-            return report_motion_database_error(
-                self,
-                MotionDatabaseAuthoringError::NoOpenDatabase,
-            );
+            return report_motion_database_error(self, MotionDatabaseAuthoringError::NoOpenDatabase);
         };
         match draft.document().edited(edit) {
             Ok(document) => {
@@ -227,22 +208,12 @@ impl MotionDatabaseEditing for EditorSession {
         }
     }
 
-    fn set_motion_database_clip_map(
-        &mut self,
-        index: usize,
-        map: Option<AssetId>,
-    ) -> EditorCommandResult {
+    fn set_motion_database_clip_map(&mut self, index: usize, map: Option<AssetId>) -> EditorCommandResult {
         let Some(draft) = motion_database_draft(self) else {
-            return report_motion_database_error(
-                self,
-                MotionDatabaseAuthoringError::NoOpenDatabase,
-            );
+            return report_motion_database_error(self, MotionDatabaseAuthoringError::NoOpenDatabase);
         };
         let Some(entry) = draft.document().source().clips.get(index).copied() else {
-            return report_motion_database_error(
-                self,
-                MotionDatabaseAuthoringError::ClipIndex(index),
-            );
+            return report_motion_database_error(self, MotionDatabaseAuthoringError::ClipIndex(index));
         };
         let retarget = match map {
             Some(map) => match read_motion_database_retarget(self, map) {
@@ -258,15 +229,13 @@ impl MotionDatabaseEditing for EditorSession {
     }
 
     fn undo_motion_database_draft(&mut self) -> EditorCommandResult {
-        let changed =
-            motion_database_draft_mut(self).is_some_and(MotionDatabaseEditorSession::undo);
+        let changed = motion_database_draft_mut(self).is_some_and(MotionDatabaseEditorSession::undo);
         check_motion_database_draft(self);
         motion_database_success("Undid motion database draft edit.", changed)
     }
 
     fn redo_motion_database_draft(&mut self) -> EditorCommandResult {
-        let changed =
-            motion_database_draft_mut(self).is_some_and(MotionDatabaseEditorSession::redo);
+        let changed = motion_database_draft_mut(self).is_some_and(MotionDatabaseEditorSession::redo);
         check_motion_database_draft(self);
         motion_database_success("Redid motion database draft edit.", changed)
     }
@@ -276,10 +245,7 @@ impl MotionDatabaseEditing for EditorSession {
             return report_motion_database_error(self, MotionDatabaseAuthoringError::UnsavedDraft);
         }
         let Some(draft) = motion_database_draft(self) else {
-            return report_motion_database_error(
-                self,
-                MotionDatabaseAuthoringError::NoOpenDatabase,
-            );
+            return report_motion_database_error(self, MotionDatabaseAuthoringError::NoOpenDatabase);
         };
         let asset_id = draft.asset_id();
         match project::open_motion_database_source(self.editor_state(), asset_id) {
@@ -307,20 +273,14 @@ impl MotionDatabaseEditing for EditorSession {
 
     fn apply_motion_database(&mut self) -> EditorCommandResult {
         let Some((owner, _)) = self.preview::<MotionDatabaseEditorSession>() else {
-            return report_motion_database_error(
-                self,
-                MotionDatabaseAuthoringError::NoOpenDatabase,
-            );
+            return report_motion_database_error(self, MotionDatabaseAuthoringError::NoOpenDatabase);
         };
         self.apply_preview(owner)
     }
 
     fn scrub_motion_database_preview(&mut self, time: f32) -> EditorCommandResult {
         let Some(draft) = motion_database_draft_mut(self) else {
-            return report_motion_database_error(
-                self,
-                MotionDatabaseAuthoringError::NoOpenDatabase,
-            );
+            return report_motion_database_error(self, MotionDatabaseAuthoringError::NoOpenDatabase);
         };
         match draft.scrub_preview(time) {
             Ok(()) => motion_database_success("Scrubbed motion database preview.", true),
@@ -328,15 +288,9 @@ impl MotionDatabaseEditing for EditorSession {
         }
     }
 
-    fn set_motion_database_settings(
-        &mut self,
-        settings: MotionSearchSettings,
-    ) -> EditorCommandResult {
+    fn set_motion_database_settings(&mut self, settings: MotionSearchSettings) -> EditorCommandResult {
         let Some(draft) = motion_database_draft_mut(self) else {
-            return report_motion_database_error(
-                self,
-                MotionDatabaseAuthoringError::NoOpenDatabase,
-            );
+            return report_motion_database_error(self, MotionDatabaseAuthoringError::NoOpenDatabase);
         };
         match draft.set_settings(settings) {
             Ok(changed) => motion_database_success("Updated motion search.", changed),
@@ -348,8 +302,7 @@ impl MotionDatabaseEditing for EditorSession {
 fn read_motion_database_retarget(
     session: &EditorSession,
     map: AssetId,
-) -> Result<crate::motion_database_authoring::MotionDatabaseRetarget, MotionDatabaseAuthoringError>
-{
+) -> Result<crate::motion_database_authoring::MotionDatabaseRetarget, MotionDatabaseAuthoringError> {
     let service = session.project_import_service()?;
     project::read_motion_database_retarget(Path::new(session.project_path()), service.target(), map)
 }
@@ -359,9 +312,7 @@ fn motion_database_draft(session: &EditorSession) -> Option<&MotionDatabaseEdito
     Some(draft)
 }
 
-fn motion_database_draft_mut(
-    session: &mut EditorSession,
-) -> Option<&mut MotionDatabaseEditorSession> {
+fn motion_database_draft_mut(session: &mut EditorSession) -> Option<&mut MotionDatabaseEditorSession> {
     let (_, draft) = session.preview_mut::<MotionDatabaseEditorSession>()?;
     Some(draft)
 }
@@ -391,14 +342,13 @@ fn report_motion_database_error(
     let kind = match &error {
         MotionDatabaseAuthoringError::Project(error) => project_error_kind(error),
         MotionDatabaseAuthoringError::Io(_) => EditorCommandErrorKind::Io,
-        MotionDatabaseAuthoringError::NoOpenDatabase
-        | MotionDatabaseAuthoringError::UnsavedDraft => EditorCommandErrorKind::State,
+        MotionDatabaseAuthoringError::NoOpenDatabase | MotionDatabaseAuthoringError::UnsavedDraft => {
+            EditorCommandErrorKind::State
+        }
         MotionDatabaseAuthoringError::ExternalSourceChange => EditorCommandErrorKind::Asset,
         _ => EditorCommandErrorKind::Validation,
     };
     let message = error.to_string();
-    session
-        .edit_context()
-        .report_error(&message, "motion-database");
+    session.edit_context().report_error(&message, "motion-database");
     EditorCommandResult::failed(message, "motion-database", kind, REFRESH.to_vec())
 }

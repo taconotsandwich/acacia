@@ -18,8 +18,8 @@
 use std::time::Instant;
 
 use acacia_asset::{
-    AssetRegistryError, ImporterSettingField, ImporterSettingType, ImporterSettingValue,
-    ImporterSettings, ImporterSettingsSchema,
+    AssetRegistryError, ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
+    ImporterSettingsSchema,
 };
 use acacia_video_ffmpeg::TranscodeOptions;
 use serde::Deserialize;
@@ -138,15 +138,10 @@ impl VideoImportSettings {
     }
 
     /// The artifact choices passed to the canonical-profile transcoder.
-    pub(crate) fn transcode_options<'progress>(
-        &self,
-        deadline: Option<Instant>,
-    ) -> TranscodeOptions<'progress> {
+    pub(crate) fn transcode_options<'progress>(&self, deadline: Option<Instant>) -> TranscodeOptions<'progress> {
         TranscodeOptions {
-            max_width: u32::try_from(self.max_output_width)
-                .expect("video output width is schema-validated"),
-            max_height: u32::try_from(self.max_output_height)
-                .expect("video output height is schema-validated"),
+            max_width: u32::try_from(self.max_output_width).expect("video output width is schema-validated"),
+            max_height: u32::try_from(self.max_output_height).expect("video output height is schema-validated"),
             keep_audio: self.keep_audio,
             deadline,
             interrupt: None,
@@ -220,19 +215,13 @@ pub fn video_import_settings_schema() -> ImporterSettingsSchema {
         ),
         (
             "reject_unsupported_profile",
-            ImporterSettingField::new(
-                ImporterSettingType::Boolean,
-                ImporterSettingValue::Boolean(true),
-            )
-            .expect("video profile-refusal setting must be valid"),
+            ImporterSettingField::new(ImporterSettingType::Boolean, ImporterSettingValue::Boolean(true))
+                .expect("video profile-refusal setting must be valid"),
         ),
         (
             "keep_audio",
-            ImporterSettingField::new(
-                ImporterSettingType::Boolean,
-                ImporterSettingValue::Boolean(true),
-            )
-            .expect("video keep-audio setting must be valid"),
+            ImporterSettingField::new(ImporterSettingType::Boolean, ImporterSettingValue::Boolean(true))
+                .expect("video keep-audio setting must be valid"),
         ),
         (
             "max_width",
@@ -294,17 +283,12 @@ pub fn video_import_settings_schema() -> ImporterSettingsSchema {
 }
 
 /// Validate a project's settings and read them into the typed shape.
-pub fn decode_video_settings(
-    settings: &ImporterSettings,
-) -> Result<VideoImportSettings, AssetRegistryError> {
+pub fn decode_video_settings(settings: &ImporterSettings) -> Result<VideoImportSettings, AssetRegistryError> {
     video_import_settings_schema()
         .validate(settings)
-        .map_err(|error| {
-            AssetRegistryError::Import(format!("invalid video importer settings: {error}"))
-        })?;
-    acacia_binary::from_value(settings.clone().into()).map_err(|error| {
-        AssetRegistryError::Import(format!("invalid video importer settings: {error}"))
-    })
+        .map_err(|error| AssetRegistryError::Import(format!("invalid video importer settings: {error}")))?;
+    acacia_binary::from_value(settings.clone().into())
+        .map_err(|error| AssetRegistryError::Import(format!("invalid video importer settings: {error}")))
 }
 
 #[cfg(test)]

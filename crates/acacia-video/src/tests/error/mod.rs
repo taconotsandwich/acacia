@@ -69,10 +69,7 @@ fn a_load_failure_is_a_retryable_source_error_with_no_backend() {
 
 #[test]
 fn the_chosen_backend_is_named_in_the_text() {
-    let error = PlaybackError::decode(
-        &VideoError::Decode("bad packet".into()),
-        Some(BackendId::Av1Software),
-    );
+    let error = PlaybackError::decode(&VideoError::Decode("bad packet".into()), Some(BackendId::Av1Software));
     assert_eq!(error.backend(), Some(BackendId::Av1Software));
     assert!(error.to_string().ends_with("[av1-software]"));
 }

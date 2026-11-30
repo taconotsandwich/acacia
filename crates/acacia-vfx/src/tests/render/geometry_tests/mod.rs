@@ -48,10 +48,7 @@ fn mesh_mode_instances_the_authored_mesh() {
 fn mesh_mode_without_an_authored_mesh_stays_visible() {
     // Nothing to instance: the emitter keeps drawing (billboards) and the
     // prep warns once, rather than silently dropping the authored data.
-    assert_eq!(
-        emitter_draw_for_mode(RenderMode::Mesh, None),
-        EmitterDraw::Billboard
-    );
+    assert_eq!(emitter_draw_for_mode(RenderMode::Mesh, None), EmitterDraw::Billboard);
 }
 
 #[test]

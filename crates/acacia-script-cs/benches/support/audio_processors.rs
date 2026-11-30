@@ -50,8 +50,7 @@ impl Drop for Cleanup {
 fn step_fn(runtime: &CoreClrRuntime, assembly: &Path) -> Step {
     // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
     // signature, takes only plain values, and the shared runtime stays loaded.
-    unsafe { runtime.get_function_pointer(assembly, PROBE, "Step") }
-        .expect("Step must be resolvable")
+    unsafe { runtime.get_function_pointer(assembly, PROBE, "Step") }.expect("Step must be resolvable")
 }
 
 pub(crate) fn dsp(
@@ -65,8 +64,7 @@ pub(crate) fn dsp(
     // SAFETY: `Begin` is an `[UnmanagedCallersOnly]` method with exactly this
     // signature, takes only plain values, and the shared runtime stays loaded.
     let begin: extern "C" fn(u32, u8) -> u64 =
-        unsafe { runtime.get_function_pointer(assembly, PROBE, "Begin") }
-            .expect("Begin must be resolvable");
+        unsafe { runtime.get_function_pointer(assembly, PROBE, "Begin") }.expect("Begin must be resolvable");
     let step = step_fn(runtime, assembly);
     let config = AudioConfig {
         buffer_size: 512,
@@ -164,18 +162,12 @@ pub(crate) fn dsp(
     measurement
 }
 
-pub(crate) fn spatializer(
-    runtime: &CoreClrRuntime,
-    assembly: &Path,
-    pressure: bool,
-    batch: BatchHook,
-) -> Measurement {
+pub(crate) fn spatializer(runtime: &CoreClrRuntime, assembly: &Path, pressure: bool, batch: BatchHook) -> Measurement {
     let mut measurement = Measurement::default();
     // SAFETY: `BeginSpatial` is an `[UnmanagedCallersOnly]` method with exactly
     // this signature, takes no arguments, and the shared runtime stays loaded.
-    let begin: extern "C" fn() -> u64 =
-        unsafe { runtime.get_function_pointer(assembly, PROBE, "BeginSpatial") }
-            .expect("BeginSpatial must be resolvable");
+    let begin: extern "C" fn() -> u64 = unsafe { runtime.get_function_pointer(assembly, PROBE, "BeginSpatial") }
+        .expect("BeginSpatial must be resolvable");
     let step = step_fn(runtime, assembly);
     let config = AudioConfig {
         buffer_size: 512,
@@ -239,12 +231,8 @@ pub(crate) fn spatializer(
             measurement.allocated_bytes += allocated as u64;
             measurement.observe(observed);
             assert!(step(12) > 0);
-            host.with_mut(|world| {
-                world
-                    .resource_mut::<AudioState>()
-                    .stop(voice, acacia_audio::Fade::NONE)
-            })
-            .unwrap();
+            host.with_mut(|world| world.resource_mut::<AudioState>().stop(voice, acacia_audio::Fade::NONE))
+                .unwrap();
             for command in receiver.try_iter() {
                 engine.apply_command(command).unwrap();
             }

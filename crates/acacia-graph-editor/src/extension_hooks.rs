@@ -53,9 +53,8 @@ fn install_graph_schemas(
         match read_schemas(editor) {
             Ok((read, reported)) => {
                 schemas.extend(
-                    read.into_iter().filter(|schema| {
-                        providers.get(schema.domain.key.as_str()) == Some(&provider)
-                    }),
+                    read.into_iter()
+                        .filter(|schema| providers.get(schema.domain.key.as_str()) == Some(&provider)),
                 );
                 failures.extend(reported);
                 bound.insert(provider, BoundRustEditor::bind(editor));
@@ -63,22 +62,16 @@ fn install_graph_schemas(
             Err(error) => failures.push(format!("The graph schemas are unavailable: {error}")),
         }
     }
-    let hooks = (!schemas.is_empty()).then(|| {
-        Box::new(ExtensionGraphSchemas {
-            providers,
-            rust: bound,
-        }) as Box<dyn GraphSchemaHooks + Send>
-    });
+    let hooks = (!schemas.is_empty())
+        .then(|| Box::new(ExtensionGraphSchemas { providers, rust: bound }) as Box<dyn GraphSchemaHooks + Send>);
     session.graphs_mut().replace_graph_schemas(schemas, hooks);
     failures
 }
 
 fn read_schemas(editor: &RustEditor) -> Result<(Vec<GraphSchema>, Vec<String>), String> {
     let reply = editor.call("graphSchemas", Value::Null)?;
-    let schemas =
-        serde_json::from_value(reply["schemas"].clone()).map_err(|error| error.to_string())?;
-    let failures =
-        serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
+    let schemas = serde_json::from_value(reply["schemas"].clone()).map_err(|error| error.to_string())?;
+    let failures = serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
     Ok((schemas, failures))
 }
 
@@ -115,11 +108,7 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
         serde_json::from_value(reply).map_err(|error| error.to_string())
     }
 
-    fn validate(
-        &self,
-        domain: &str,
-        graph: &GraphDocument,
-    ) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
         let reply = self
             .editor(domain)?
             .call("graphValidate", json!({"domain": domain, "graph": graph}))?;

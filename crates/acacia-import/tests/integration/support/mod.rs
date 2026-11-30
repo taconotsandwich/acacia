@@ -3,9 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::ImportTarget;
-use acacia_import::{
-    HostPluginRole, ProjectImportService, WorkerPoolConfig, start_project_import_service_fixture,
-};
+use acacia_import::{HostPluginRole, ProjectImportService, WorkerPoolConfig, start_project_import_service_fixture};
 use acacia_import_protocol::WorkerInitialization;
 
 const TEST_ENGINE_IDENTITY: &str = "acacia-test-engine";
@@ -15,12 +13,7 @@ pub(crate) fn import_service(
     target: ImportTarget,
     engine_packages: &[&str],
 ) -> ProjectImportService {
-    import_service_with_config(
-        project_root,
-        target,
-        engine_packages,
-        WorkerPoolConfig::default(),
-    )
+    import_service_with_config(project_root, target, engine_packages, WorkerPoolConfig::default())
 }
 
 pub(crate) fn import_service_with_config(
@@ -36,9 +29,8 @@ pub(crate) fn import_service_with_config(
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect();
-    let initialization =
-        WorkerInitialization::new(TEST_ENGINE_IDENTITY, target, engine_packages, Vec::new())
-            .expect("valid fixture worker initialization");
+    let initialization = WorkerInitialization::new(TEST_ENGINE_IDENTITY, target, engine_packages, Vec::new())
+        .expect("valid fixture worker initialization");
     start_project_import_service_fixture(project_root, &executable, &initialization, config)
         .expect("start fixture project import service")
 }

@@ -10,9 +10,7 @@ pub(super) fn disclosure(state: &MountedUiInstance, target: u32, point: [f32; 2]
     let (view, item) = state.tree_item(target)?;
     let projection = state.collections.projection(view).expect("projected tree");
     let root = projection.items[item].root;
-    if super::nearest_interactive_control(state.view(), target)
-        .is_some_and(|control| control != root)
-    {
+    if super::nearest_interactive_control(state.view(), target).is_some_and(|control| control != root) {
         return None;
     }
     state.nodes[root as usize].item_expanded?;
@@ -26,11 +24,7 @@ pub(super) fn disclosure(state: &MountedUiInstance, target: u32, point: [f32; 2]
     let rect = coordinates.border_box;
     // Only the disclosure gutter folds a row. Its label selects the record,
     // and keyboard invocation keeps selection separate from left/right folding.
-    if point[0] < rect.x
-        || point[0] >= rect.x + 16.0
-        || point[1] < rect.y
-        || point[1] >= rect.y + rect.height
-    {
+    if point[0] < rect.x || point[0] >= rect.x + 16.0 || point[1] < rect.y || point[1] >= rect.y + rect.height {
         return None;
     }
     Some(root)
@@ -39,10 +33,7 @@ pub(super) fn disclosure(state: &MountedUiInstance, target: u32, point: [f32; 2]
 pub(super) fn invoke(state: &mut MountedUiInstance, root: u32) -> Option<bool> {
     let (view, _) = state.tree_item(root)?;
     let expanded = state.nodes[root as usize].item_expanded?;
-    let key = state.nodes[root as usize]
-        .item_key
-        .clone()
-        .expect("projected row");
+    let key = state.nodes[root as usize].item_key.clone().expect("projected row");
     let element = state.collection_views[view].element;
     acacia_ui_mount::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded)
         .unwrap_or(false)
@@ -50,10 +41,7 @@ pub(super) fn invoke(state: &mut MountedUiInstance, root: u32) -> Option<bool> {
 }
 
 /// Tree left/right keys expand a branch or move between child and parent.
-pub(super) fn navigate(
-    state: &mut MountedUiInstance,
-    direction: UiFocusDirection,
-) -> Option<Navigation> {
+pub(super) fn navigate(state: &mut MountedUiInstance, direction: UiFocusDirection) -> Option<Navigation> {
     if !matches!(direction, UiFocusDirection::Left | UiFocusDirection::Right) {
         return None;
     }
@@ -76,12 +64,7 @@ pub(super) fn navigate(
     if (direction == UiFocusDirection::Right && !expanded && child.is_some())
         || (direction == UiFocusDirection::Left && expanded)
     {
-        let _ = acacia_ui_mount::set_presentation_tree_expanded(
-            state,
-            state.identify(element),
-            &key,
-            !expanded,
-        );
+        let _ = acacia_ui_mount::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded);
         return Some(Navigation::Expanded(root, !expanded));
     }
     let target = if direction == UiFocusDirection::Right {
@@ -89,7 +72,7 @@ pub(super) fn navigate(
     } else {
         parent
     };
-    Some(Navigation::Focus(target.and_then(|key| {
-        state.materialize_collection_target(view, &key, 0).ok()
-    })))
+    Some(Navigation::Focus(
+        target.and_then(|key| state.materialize_collection_target(view, &key, 0).ok()),
+    ))
 }

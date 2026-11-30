@@ -3,9 +3,9 @@ use std::sync::{Arc, Mutex};
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_graph::{
-    ConnectionDecision, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostic,
-    GraphSchema, GraphTemplate, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor,
-    PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor,
+    ConnectionDecision, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostic, GraphSchema,
+    GraphTemplate, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags, PortOrientation,
+    PropertyChoice, PropertyDescriptor,
 };
 
 use super::*;
@@ -125,9 +125,7 @@ fn schema() -> GraphSchema {
                 reference: descriptor(MODE).unwrap(),
                 display_name: "Mode".to_string(),
                 value_type: descriptor("test.editor.graph.type.mode").unwrap(),
-                default_value: Some(GraphValue::Enum(
-                    descriptor("test.editor.graph.mode.add").unwrap().key,
-                )),
+                default_value: Some(GraphValue::Enum(descriptor("test.editor.graph.mode.add").unwrap().key)),
                 required: true,
                 choices: vec![
                     choice("test.editor.graph.mode.add", "Add"),
@@ -140,9 +138,7 @@ fn schema() -> GraphSchema {
         ),
     ];
     let mut document = GraphDocument::new(GraphId::new(), descriptor(DOMAIN).unwrap(), 1);
-    document
-        .nodes
-        .push(nodes[0].instantiate([0.0, 0.0], None).unwrap());
+    document.nodes.push(nodes[0].instantiate([0.0, 0.0], None).unwrap());
     GraphSchema {
         settings: Vec::new(),
         variable_types: Vec::new(),
@@ -203,15 +199,8 @@ impl GraphSchemaHooks for Wires {
             .collect())
     }
 
-    fn validate(
-        &self,
-        _domain: &str,
-        graph: &GraphDocument,
-    ) -> Result<Vec<GraphDiagnostic>, String> {
-        let prints = graph
-            .nodes
-            .iter()
-            .any(|node| node.kind.key.as_str() == PRINT);
+    fn validate(&self, _domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
+        let prints = graph.nodes.iter().any(|node| node.kind.key.as_str() == PRINT);
         Ok((!prints)
             .then(|| GraphDiagnostic::warning("wires.no_print", "nothing prints"))
             .into_iter()
@@ -232,11 +221,7 @@ impl GraphSchemaHooks for Unloaded {
         Err("its code has unloaded".into())
     }
 
-    fn validate(
-        &self,
-        _domain: &str,
-        _graph: &GraphDocument,
-    ) -> Result<Vec<GraphDiagnostic>, String> {
+    fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String> {
         Err("its code has unloaded".into())
     }
 }
@@ -248,9 +233,7 @@ fn project(hooks: Box<dyn GraphSchemaHooks + Send>) -> (tempfile::TempDir, Edito
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    session
-        .graphs_mut()
-        .replace_graph_schemas(vec![schema()], Some(hooks));
+    session.graphs_mut().replace_graph_schemas(vec![schema()], Some(hooks));
     let source_file = project_dir.join("assets/graphs/counter.acaciadata");
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
     let document = schema().templates[0].instantiate("counter");
@@ -323,11 +306,7 @@ fn a_schema_gives_its_domain_a_palette_nodes_templates_and_diagnostics() {
     assert_eq!(palette.len(), 4);
     assert_eq!(
         palette[0],
-        (
-            NUMBER.to_string(),
-            "Number".to_string(),
-            "Wires".to_string()
-        )
+        (NUMBER.to_string(), "Number".to_string(), "Wires".to_string())
     );
 
     let print = created_node(&mut session, PRINT);
@@ -342,16 +321,11 @@ fn a_schema_gives_its_domain_a_palette_nodes_templates_and_diagnostics() {
             .iter()
             .all(|diagnostic| diagnostic.code != "wires.no_print")
     );
-    let (unknown, _) =
-        session
-            .graphs_mut()
-            .create_graph_node("test.editor.graph.node.missing", 0.0, 0.0);
+    let (unknown, _) = session
+        .graphs_mut()
+        .create_graph_node("test.editor.graph.node.missing", 0.0, 0.0);
     assert!(!unknown.is_success());
-    assert!(
-        unknown.message.contains("is not a node kind"),
-        "{}",
-        unknown.message
-    );
+    assert!(unknown.message.contains("is not a node kind"), "{}", unknown.message);
     let missing = session.create_and_select_asset(AssetCreation::Template {
         kind: "graph",
         template: "test.editor.graph.template.none",
@@ -377,9 +351,7 @@ fn the_domain_decides_connections_and_the_schema_names_their_edge_kind() {
     let candidates = [port_id(&print), port_id(&blend), port_id(&text)];
     batches.lock().unwrap().clear();
     assert_eq!(
-        session
-            .graphs()
-            .graph_connectable_ports(&port_id(&text), &candidates),
+        session.graphs().graph_connectable_ports(&port_id(&text), &candidates),
         [port_id(&print)]
     );
     assert_eq!(*batches.lock().unwrap(), [2]);
@@ -397,11 +369,7 @@ fn the_domain_decides_connections_and_the_schema_names_their_edge_kind() {
         .graphs_mut()
         .connect_graph_ports(&port_id(&text), &port_id(&blend));
     assert!(!refused.is_success());
-    assert!(
-        refused.message.contains("not compatible"),
-        "{}",
-        refused.message
-    );
+    assert!(refused.message.contains("not compatible"), "{}", refused.message);
     let (number_edge, _) = session
         .graphs_mut()
         .connect_graph_ports(&port_id(&number), &port_id(&blend));
@@ -415,13 +383,7 @@ fn the_domain_decides_connections_and_the_schema_names_their_edge_kind() {
         .iter()
         .map(|edge| edge.kind.key.to_string())
         .collect();
-    assert_eq!(
-        edges,
-        [
-            "test.editor.graph.edge.text",
-            "test.editor.graph.edge.value"
-        ]
-    );
+    assert_eq!(edges, ["test.editor.graph.edge.text", "test.editor.graph.edge.value"]);
 }
 
 #[test]
@@ -436,10 +398,7 @@ fn an_enum_property_offers_the_choices_its_schema_declares() {
         .map(|option| (option.label, option.selected))
         .collect();
 
-    assert_eq!(
-        options,
-        [("Add".to_string(), true), ("Multiply".to_string(), false)]
-    );
+    assert_eq!(options, [("Add".to_string(), true), ("Multiply".to_string(), false)]);
 }
 
 #[test]
@@ -460,11 +419,7 @@ fn an_unloaded_domain_editor_refuses_connections_and_says_why() {
     let (refused, _) = session
         .graphs_mut()
         .connect_graph_ports(&port_id(&text), &port_id(&print));
-    assert!(
-        refused.message.contains("its code has unloaded"),
-        "{}",
-        refused.message
-    );
+    assert!(refused.message.contains("its code has unloaded"), "{}", refused.message);
     assert!(
         session
             .graphs()

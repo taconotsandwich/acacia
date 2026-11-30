@@ -32,13 +32,7 @@ fn processor() -> SourceGraphDefinition {
                 default: Some(GraphValue::Float(1.0)),
             },
         )
-        .node(
-            3,
-            Kind::Gain {
-                channels: 1,
-                gain: 1.0,
-            },
-        )
+        .node(3, Kind::Gain { channels: 1, gain: 1.0 })
         .node(
             4,
             Kind::Delay {
@@ -81,13 +75,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
         outputs.push(inserted.outputs["audio"].clone());
     }
     parent
-        .node(
-            30,
-            Kind::Mix {
-                channels: 1,
-                inputs: 2,
-            },
-        )
+        .node(30, Kind::Mix { channels: 1, inputs: 2 })
         .connect(outputs[0].clone(), GraphPin::new(30, "in_0"))
         .connect(outputs[1].clone(), GraphPin::new(30, "in_1"))
         .output("audio", GraphPin::new(30, "audio"));
@@ -131,10 +119,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
         mixer.render(&mut output, 10, 1, 48_000);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert_eq!(
-        output,
-        [0.0, 0.0, 0.75, 0.75, 0.75, 0.75, 0.5, 0.5, 0.5, 0.5]
-    );
+    assert_eq!(output, [0.0, 0.0, 0.75, 0.75, 0.75, 0.75, 0.5, 0.5, 0.5, 0.5]);
 }
 
 #[test]
@@ -227,21 +212,12 @@ fn composition_errors_are_transactional_and_presets_are_typed() {
         assert_eq!(parent, original);
     }
     let bindings = BTreeMap::from([("audio".into(), GraphPin::new(1, "audio"))]);
-    parent
-        .compose("test", &child, &bindings, &BTreeMap::new())
-        .unwrap();
+    parent.compose("test", &child, &bindings, &BTreeMap::new()).unwrap();
     let original = parent.clone();
-    assert!(
-        parent
-            .compose("test", &child, &bindings, &BTreeMap::new())
-            .is_err()
-    );
+    assert!(parent.compose("test", &child, &bindings, &BTreeMap::new()).is_err());
     assert_eq!(parent, original);
     let preset = parent
-        .with_preset(&BTreeMap::from([(
-            "test.gain".into(),
-            GraphValue::Float(0.5),
-        )]))
+        .with_preset(&BTreeMap::from([("test.gain".into(), GraphValue::Float(0.5))]))
         .unwrap();
     assert_ne!(preset, parent);
     assert_eq!(parent, original);

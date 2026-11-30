@@ -30,11 +30,7 @@ fn keyboard_and_mouse_are_declared_by_their_layouts() {
     let queue = std::sync::Arc::new(std::sync::Mutex::new(WinitInputQueue::default()));
     let provider = WinitInputProvider::new(queue);
 
-    let layouts: Vec<&str> = provider
-        .devices()
-        .iter()
-        .map(|device| device.layout.as_ref())
-        .collect();
+    let layouts: Vec<&str> = provider.devices().iter().map(|device| device.layout.as_ref()).collect();
     assert_eq!(layouts, ["Keyboard", "Mouse"]);
     for device in provider.devices() {
         let layout = table.get(&device.layout).expect("a built-in layout");

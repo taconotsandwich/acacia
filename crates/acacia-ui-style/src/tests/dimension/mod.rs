@@ -133,11 +133,7 @@ fn a_math_function_of_another_dimension_is_no_angle_and_no_time() {
 
 #[test]
 fn a_reading_takes_the_whole_value_and_nothing_more() {
-    assert_eq!(
-        degrees(" 45deg "),
-        45.0,
-        "the space around it is not part of it"
-    );
+    assert_eq!(degrees(" 45deg "), 45.0, "the space around it is not part of it");
     assert_eq!(parse_angle("45deg 90deg"), None);
     assert_eq!(parse_angle("45deg banana"), None);
     assert_eq!(parse_time("1s 2s"), None);

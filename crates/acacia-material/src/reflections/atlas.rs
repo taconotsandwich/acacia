@@ -13,11 +13,7 @@ pub(crate) struct ReflectionAtlas {
 }
 
 impl ReflectionAtlas {
-    pub fn new(
-        gpu: &GpuDevice,
-        count: usize,
-        copy: Arc<ReflectionCopy>,
-    ) -> Result<Self, acacia_gpu::GpuError> {
+    pub fn new(gpu: &GpuDevice, count: usize, copy: Arc<ReflectionCopy>) -> Result<Self, acacia_gpu::GpuError> {
         let texture = gpu.create_texture(&api::TextureDescriptor {
             label: Some("reflection_probe_array"),
             size: api::Extent3d {
@@ -84,12 +80,7 @@ impl ReflectionAtlas {
         })
     }
 
-    pub fn upload(
-        &self,
-        gpu: &GpuDevice,
-        layer: u32,
-        data: &ReflectionProbeData,
-    ) -> Result<(), acacia_gpu::GpuError> {
+    pub fn upload(&self, gpu: &GpuDevice, layer: u32, data: &ReflectionProbeData) -> Result<(), acacia_gpu::GpuError> {
         upload(gpu, &self.texture, layer, data)
     }
 
@@ -101,15 +92,13 @@ impl ReflectionAtlas {
     ) -> Result<Vec<api::BindGroup>, acacia_gpu::GpuError> {
         (0..PREFILTER_MIP_COUNT)
             .map(|mip| {
-                let source = sky
-                    .unwrap_or(&self.blank)
-                    .create_view(&api::TextureViewDescriptor {
-                        dimension: Some(api::TextureViewDimension::D2Array),
-                        base_mip_level: if sky.is_some() { mip } else { 0 },
-                        mip_level_count: Some(1),
-                        array_layer_count: Some(6),
-                        ..Default::default()
-                    });
+                let source = sky.unwrap_or(&self.blank).create_view(&api::TextureViewDescriptor {
+                    dimension: Some(api::TextureViewDimension::D2Array),
+                    base_mip_level: if sky.is_some() { mip } else { 0 },
+                    mip_level_count: Some(1),
+                    array_layer_count: Some(6),
+                    ..Default::default()
+                });
                 let destination = self.texture.create_view(&api::TextureViewDescriptor {
                     dimension: Some(api::TextureViewDimension::D2Array),
                     base_mip_level: mip,
@@ -141,19 +130,10 @@ fn upload(
         for face in 0..6 {
             for y in 0..edge {
                 for x in 0..edge {
-                    let uv = [
-                        (x as f32 + 0.5) / edge as f32,
-                        (y as f32 + 0.5) / edge as f32,
-                    ];
-                    let value =
-                        sample(data, low, face, uv).lerp(sample(data, high, face, uv), lod.fract());
+                    let uv = [(x as f32 + 0.5) / edge as f32, (y as f32 + 0.5) / edge as f32];
+                    let value = sample(data, low, face, uv).lerp(sample(data, high, face, uv), lod.fract());
                     pixels.extend(value.to_array().map(|v| {
-                        half::f16::from_f32(if v.is_finite() {
-                            v.clamp(0.0, 65504.0)
-                        } else {
-                            0.0
-                        })
-                        .to_bits()
+                        half::f16::from_f32(if v.is_finite() { v.clamp(0.0, 65504.0) } else { 0.0 }).to_bits()
                     }));
                 }
             }
@@ -187,9 +167,7 @@ fn upload(
 
 fn sample(data: &ReflectionProbeData, mip: u32, face: u32, uv: [f32; 2]) -> Vec4 {
     let edge = data.face_size() >> mip;
-    let offset: u32 = (0..mip)
-        .map(|level| (data.face_size() >> level).pow(2) * 24)
-        .sum();
+    let offset: u32 = (0..mip).map(|level| (data.face_size() >> level).pow(2) * 24).sum();
     let xy = [uv[0] * edge as f32 - 0.5, uv[1] * edge as f32 - 0.5];
     let texel = |x: i32, y: i32| {
         let x = x.clamp(0, edge as i32 - 1) as u32;
@@ -201,10 +179,8 @@ fn sample(data: &ReflectionProbeData, mip: u32, face: u32, uv: [f32; 2]) -> Vec4
     };
     let x = xy[0].floor() as i32;
     let y = xy[1].floor() as i32;
-    texel(x, y)
-        .lerp(texel(x + 1, y), xy[0] - xy[0].floor())
-        .lerp(
-            texel(x, y + 1).lerp(texel(x + 1, y + 1), xy[0] - xy[0].floor()),
-            xy[1] - xy[1].floor(),
-        )
+    texel(x, y).lerp(texel(x + 1, y), xy[0] - xy[0].floor()).lerp(
+        texel(x, y + 1).lerp(texel(x + 1, y + 1), xy[0] - xy[0].floor()),
+        xy[1] - xy[1].floor(),
+    )
 }

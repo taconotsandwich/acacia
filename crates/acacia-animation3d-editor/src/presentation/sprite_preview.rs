@@ -61,11 +61,7 @@ impl ClipTiming {
         Ok(SpriteAnimationClip {
             // The animator picks a frame from the offsets and never loads these;
             // the panel maps the frame it picks to the sprite the frame references.
-            frames: self
-                .durations
-                .iter()
-                .map(|_| Handle::new(AssetId::new()))
-                .collect(),
+            frames: self.durations.iter().map(|_| Handle::new(AssetId::new())).collect(),
             frame_offsets,
             repeat_count: self
                 .repeat_count
@@ -97,9 +93,7 @@ fn traversal_time(clip: &SpriteAnimationClip, position: f32) -> f32 {
     let position = position.clamp(0.0, end - margin);
     match clip.direction {
         PlaybackDirection::Forward | PlaybackDirection::PingPong => position,
-        PlaybackDirection::Reverse | PlaybackDirection::PingPongReverse => {
-            (end - position - margin).max(0.0)
-        }
+        PlaybackDirection::Reverse | PlaybackDirection::PingPongReverse => (end - position - margin).max(0.0),
     }
 }
 
@@ -208,10 +202,9 @@ impl Player {
         let (clip, time, running) = {
             let animator = self.run.animator();
             let clip = animator.animation().clone();
-            let played_out = clip.get().is_some_and(|clip| {
-                clip.playback_duration()
-                    .is_some_and(|end| animator.time() >= end)
-            });
+            let played_out = clip
+                .get()
+                .is_some_and(|clip| clip.playback_duration().is_some_and(|end| animator.time() >= end));
             let time = if played_out { 0.0 } else { animator.time() };
             let running = animator.playbacks().is_running(animator.current_playback());
             (clip, time, running)
@@ -254,10 +247,7 @@ impl Player {
         }
         let animator = self.run.animator_mut();
         animator.pause();
-        let time = animator
-            .animation()
-            .get()
-            .map(|clip| traversal_time(&clip, position));
+        let time = animator.animation().get().map(|clip| traversal_time(&clip, position));
         if let Some(time) = time {
             animator.seek(time);
         }
@@ -354,11 +344,7 @@ impl FollowingPlayer {
         }
     }
 
-    pub(crate) fn project(
-        &self,
-        asset_id: &str,
-        panel: &AnimationPanelView,
-    ) -> AnimationPreviewView {
+    pub(crate) fn project(&self, asset_id: &str, panel: &AnimationPanelView) -> AnimationPreviewView {
         let mut player = self.player.borrow_mut();
         player.follow(panel);
         player.view(asset_id, panel)

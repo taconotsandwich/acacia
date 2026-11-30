@@ -7,9 +7,7 @@ use crate::draw::{DrawLists, GpuDrivenDraw};
 use crate::gpu_driven_lit::LitGpuDrivenDraw;
 
 pub(super) fn reads(builder: &mut PassBuilder<'_>, world: &World) -> bool {
-    let enabled = world
-        .get_resource::<GpuDrivenDraw>()
-        .is_some_and(|draw| draw.enabled)
+    let enabled = world.get_resource::<GpuDrivenDraw>().is_some_and(|draw| draw.enabled)
         || world
             .get_resource::<LitGpuDrivenDraw>()
             .is_some_and(|draw| draw.enabled);
@@ -70,10 +68,7 @@ pub(super) fn draw(
     let Some((vertices, indices, count)) = geometry else {
         return;
     };
-    let (Ok(vertices), Ok(indices)) = (
-        resources.buffers.get(vertices),
-        resources.buffers.get(indices),
-    ) else {
+    let (Ok(vertices), Ok(indices)) = (resources.buffers.get(vertices), resources.buffers.get(indices)) else {
         return;
     };
     let Ok(group) = resources.gpu.create_bind_group(&api::BindGroupDescriptor {
@@ -99,10 +94,5 @@ pub(super) fn draw(
     pass.set_vertex_buffer(0, vertices.slice(..));
     pass.set_index_buffer(indices.slice(..), api::IndexFormat::Uint32);
     let mut dispatcher = acacia_render3d::RenderPassDispatcher::new(pass, arguments);
-    acacia_render3d::dispatch_indirect_draws(
-        &mut dispatcher,
-        resources.gpu.supports_multi_draw_indirect(),
-        0,
-        count,
-    );
+    acacia_render3d::dispatch_indirect_draws(&mut dispatcher, resources.gpu.supports_multi_draw_indirect(), 0, count);
 }

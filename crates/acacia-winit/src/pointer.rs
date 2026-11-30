@@ -33,10 +33,7 @@ pub(crate) fn apply(
     operation: PointerOperation,
     native: impl FnOnce() -> Result<(), winit::error::ExternalError>,
 ) -> Result<(), String> {
-    match capabilities
-        .action(operation)
-        .map_err(|error| error.to_string())?
-    {
+    match capabilities.action(operation).map_err(|error| error.to_string())? {
         PointerAction::Unchanged => Ok(()),
         PointerAction::Apply => native().map_err(|error| error.to_string()),
     }

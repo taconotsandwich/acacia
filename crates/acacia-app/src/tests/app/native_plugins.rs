@@ -30,8 +30,7 @@ unsafe extern "C" fn unregister(name: *const u8, len: i32) {
 
 fn fixture() -> (tempfile::TempDir, PathBuf) {
     let dependency = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-dylib");
-    let source =
-        std::fs::read_to_string(dependency.join("tests/fixtures/error-plugin/src/lib.rs")).unwrap();
+    let source = std::fs::read_to_string(dependency.join("tests/fixtures/error-plugin/src/lib.rs")).unwrap();
     build_plugin(&format!(
         "{source}\n{}",
         r#"
@@ -70,11 +69,7 @@ fn build_plugin(source: &str) -> (tempfile::TempDir, PathBuf) {
         .arg(dir.path().join("target"))
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let path = dir
         .path()
         .join("target/debug")
@@ -99,10 +94,7 @@ fn native_plugin_import_identity_survives_load_unload_and_embedding() {
     assert!(app.load_dylib_plugin("math_adapter", &path).is_err());
     app.unload_native_plugin(&name).unwrap();
     REMOVALS.with_borrow(|log| assert_eq!(log.last().unwrap(), "math_adapter"));
-    assert!(
-        initial_path.is_file(),
-        "published image must survive unload"
-    );
+    assert!(initial_path.is_file(), "published image must survive unload");
     let name = app.load_dylib_plugin("math_adapter", &path).unwrap();
     assert_eq!(name, "error_plugin");
     let replacement_path = REGISTRATIONS.with_borrow(|log| PathBuf::from(&log.last().unwrap().1));
@@ -111,20 +103,12 @@ fn native_plugin_import_identity_survives_load_unload_and_embedding() {
     #[cfg(feature = "hot-reload")]
     assert_ne!(replacement_path, initial_path);
     assert!(replacement_path.is_file());
-    assert!(
-        initial_path.is_file(),
-        "prior image must survive registration"
-    );
+    assert!(initial_path.is_file(), "prior image must survive registration");
     app.unload_native_plugin(&name).unwrap();
     #[cfg(feature = "native-plugin-embedded")]
     {
         app.register_embedded_native_plugin("math_adapter");
-        REGISTRATIONS.with_borrow(|log| {
-            assert_eq!(
-                log.last().unwrap(),
-                &("math_adapter".into(), "@main".into())
-            )
-        });
+        REGISTRATIONS.with_borrow(|log| assert_eq!(log.last().unwrap(), &("math_adapter".into(), "@main".into())));
     }
 }
 
@@ -267,10 +251,7 @@ fn managed_plugin_without_reload_loads_from_read_only_directory() {
         );
     }
     REGISTRATIONS.with_borrow(|log| {
-        assert_eq!(
-            PathBuf::from(&log.last().unwrap().1),
-            path.canonicalize().unwrap()
-        );
+        assert_eq!(PathBuf::from(&log.last().unwrap().1), path.canonicalize().unwrap());
     });
 }
 

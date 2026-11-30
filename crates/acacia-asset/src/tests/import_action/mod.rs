@@ -28,10 +28,7 @@ fn analyze_request(
     .unwrap()
 }
 
-fn action_identity(
-    source_id: AssetId,
-    dependencies: Vec<ImportAssetDependency>,
-) -> ImportActionIdentity {
+fn action_identity(source_id: AssetId, dependencies: Vec<ImportAssetDependency>) -> ImportActionIdentity {
     ImportActionIdentity::new(
         ImportPrimaryInput::new(source_id, source_key(), crate::hash_bytes(b"source")).unwrap(),
         Vec::new(),
@@ -76,10 +73,7 @@ fn analyze_request_carries_the_complete_canonical_project_context() {
     assert_eq!(request.source_key().as_str(), "project://assets/source.bin");
     assert_eq!(request.source_path(), "/project/assets/source.bin");
     assert_eq!(request.asset_root(), "/project/assets");
-    assert_eq!(
-        request.resolve_asset_reference(&reference),
-        Some(dependency)
-    );
+    assert_eq!(request.resolve_asset_reference(&reference), Some(dependency));
 }
 
 #[test]
@@ -126,11 +120,7 @@ fn analysis_resolves_subassets_from_their_canonical_source_identity() {
     let texture_id = AssetId::new();
     let texture = "project://assets/textures/sheet.png".to_owned();
     let sprite = format!("{texture}#sprite/idle.sprite");
-    let request = analyze_request(
-        source_id,
-        "/project/assets/source.bin",
-        Some((texture, texture_id)),
-    );
+    let request = analyze_request(source_id, "/project/assets/source.bin", Some((texture, texture_id)));
     let sprite_id = AssetId::subasset(texture_id, "sprite/idle.sprite");
     let analysis = ImportAnalysis::new("algorithm")
         .unwrap()
@@ -139,10 +129,7 @@ fn analysis_resolves_subassets_from_their_canonical_source_identity() {
 
     analysis.validate_for(&request).unwrap();
     assert_eq!(analysis.asset_dependencies(), &[sprite_id]);
-    assert_eq!(
-        analysis.resolved_asset_references().get(&sprite),
-        Some(&sprite_id)
-    );
+    assert_eq!(analysis.resolved_asset_references().get(&sprite), Some(&sprite_id));
 }
 
 #[test]
@@ -162,22 +149,11 @@ fn execute_request_resolves_only_identity_declared_references() {
             .unwrap(),
         ],
     );
-    let execute = ImportExecuteRequest::new(
-        identity,
-        "/project/assets/source.bin",
-        "/tmp/output",
-        "/project/assets",
-    )
-    .unwrap();
+    let execute =
+        ImportExecuteRequest::new(identity, "/project/assets/source.bin", "/tmp/output", "/project/assets").unwrap();
 
-    assert_eq!(
-        execute.resolve_asset_reference(&reference),
-        Some(dependency)
-    );
-    assert_eq!(
-        execute.resolve_asset_reference(&undeclared.to_string()),
-        None
-    );
+    assert_eq!(execute.resolve_asset_reference(&reference), Some(dependency));
+    assert_eq!(execute.resolve_asset_reference(&undeclared.to_string()), None);
     assert_eq!(execute.asset_dependencies()[0].asset_id(), dependency);
 }
 
@@ -194,10 +170,7 @@ fn execute_request_derives_subasset_id_from_primary_identity() {
 
 #[test]
 fn action_roundtrip_preserves_execute_request() {
-    let request = ImporterRequest::Execute(execute_request(
-        AssetId::new(),
-        "/project/assets/source.bin",
-    ));
+    let request = ImporterRequest::Execute(execute_request(AssetId::new(), "/project/assets/source.bin"));
     let encoded = serde_json::to_vec(&request).unwrap();
     let decoded: ImporterRequest = serde_json::from_slice(&encoded).unwrap();
     assert_eq!(decoded, request);
@@ -257,10 +230,7 @@ fn strict_import_input_paths_reject_source_outside_asset_root() {
             BTreeMap::from([(source_key.clone(), source_id)]),
         )
         .unwrap_err();
-        assert!(matches!(
-            error,
-            ImportAnalyzeRequestError::InvalidSourcePath { .. }
-        ));
+        assert!(matches!(error, ImportAnalyzeRequestError::InvalidSourcePath { .. }));
     }
 }
 

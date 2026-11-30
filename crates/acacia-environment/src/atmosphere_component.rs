@@ -88,26 +88,16 @@ impl Atmosphere {
         if !self.sea_level.is_finite() {
             return fail("sea_level", "finite");
         }
-        for (field, value) in [
-            ("planet_radius", self.planet_radius),
-            ("thickness", self.thickness),
-        ] {
+        for (field, value) in [("planet_radius", self.planet_radius), ("thickness", self.thickness)] {
             if !value.is_finite() || value <= 0.0 {
                 return fail(field, "finite and greater than zero");
             }
         }
         let top_radius = self.planet_radius + self.thickness;
         if top_radius <= self.planet_radius || !(top_radius * top_radius).is_finite() {
-            return fail(
-                "thickness",
-                "representable above the surface with finite ray geometry",
-            );
+            return fail("thickness", "representable above the surface with finite ray geometry");
         }
-        for (field, value) in [
-            ("rayleigh", self.rayleigh),
-            ("mie", self.mie),
-            ("ozone", self.ozone),
-        ] {
+        for (field, value) in [("rayleigh", self.rayleigh), ("mie", self.mie), ("ozone", self.ozone)] {
             if !value.is_finite() || value.min_element() < 0.0 {
                 return fail(field, "finite and non-negative");
             }
@@ -116,8 +106,7 @@ impl Atmosphere {
             return fail("haze", "finite and non-negative");
         }
         let aerosols = self.mie * self.haze;
-        let extinction =
-            self.rayleigh + aerosols + aerosols * MIE_ABSORPTION_PER_SCATTERING + self.ozone;
+        let extinction = self.rayleigh + aerosols + aerosols * MIE_ABSORPTION_PER_SCATTERING + self.ozone;
         if !extinction.is_finite() {
             return fail("haze", "small enough to keep the derived extinction finite");
         }

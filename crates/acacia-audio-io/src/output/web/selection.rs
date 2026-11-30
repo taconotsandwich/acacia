@@ -64,9 +64,7 @@ impl Selection {
 
     pub(super) fn refresh_support(&self) {
         self.control.output_selection_supported.store(
-            !self.is_retired()
-                && self.context.state() != web_sys::AudioContextState::Closed
-                && self.method().is_some(),
+            !self.is_retired() && self.context.state() != web_sys::AudioContextState::Closed && self.method().is_some(),
             Ordering::Release,
         );
     }
@@ -84,22 +82,12 @@ impl Selection {
 
     pub(super) fn recovery_target(&self) -> (Option<String>, String) {
         self.recovery.borrow().as_ref().map_or_else(
-            || {
-                (
-                    self.device.borrow().clone(),
-                    self.format.borrow().device_name.clone(),
-                )
-            },
+            || (self.device.borrow().clone(), self.format.borrow().device_name.clone()),
             |request| (request.device.clone(), request.name.clone()),
         )
     }
 
-    pub(super) fn begin_recovery(
-        self: &Rc<Self>,
-        generation: u64,
-        device: Option<String>,
-        name: String,
-    ) {
+    pub(super) fn begin_recovery(self: &Rc<Self>, generation: u64, device: Option<String>, name: String) {
         *self.recovery.borrow_mut() = Some(Request {
             generation,
             device: device.clone(),
@@ -120,16 +108,12 @@ impl Selection {
             return false;
         }
         let request = self.recovery.borrow_mut().take().expect("pending recovery");
-        let completion = self
-            .deferred
-            .borrow_mut()
-            .take()
-            .unwrap_or_else(|| WebOutputChange {
-                generation: request.generation,
-                format: Some(self.format.borrow().clone()),
-                device: self.device.borrow().clone(),
-                error: None,
-            });
+        let completion = self.deferred.borrow_mut().take().unwrap_or_else(|| WebOutputChange {
+            generation: request.generation,
+            format: Some(self.format.borrow().clone()),
+            device: self.device.borrow().clone(),
+            error: None,
+        });
         *self.completed.lock().expect("browser output completion") = Some(completion);
         true
     }
@@ -196,10 +180,7 @@ impl Selection {
                 if selection.recovery.borrow().is_some() {
                     *selection.deferred.borrow_mut() = Some(completion);
                 } else {
-                    *selection
-                        .completed
-                        .lock()
-                        .expect("browser output selection") = Some(completion);
+                    *selection.completed.lock().expect("browser output selection") = Some(completion);
                 }
                 selection.refresh_support();
             }

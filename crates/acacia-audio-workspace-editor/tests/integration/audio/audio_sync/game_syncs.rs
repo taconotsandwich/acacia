@@ -20,9 +20,9 @@ const USES: &str = "sync-manager-uses";
 const PROBLEMS: &str = "sync-manager-problems";
 pub(super) const STATUS: &str = "sync-manager-status";
 
-const HEADER: &str = "type = \"acacia.audio.audioevent\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n";
-const STEP: &str =
-    "\n[instrument]\n# The step itself.\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
+const HEADER: &str =
+    "type = \"acacia.audio.audioevent\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n";
+const STEP: &str = "\n[instrument]\n# The step itself.\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 const CURVE: &str = "target = \"volume\"\npoints = [[0.0, 0.0], [1.0, 1.0]]\n";
 const STOPPED: &str = "kind = { type = \"continuous\", min = 0.0, max = 1.0, default = 0.0 }\n";
 const WIDER: &str = "kind = { type = \"continuous\", min = 0.0, max = 2.0, default = 0.0 }\n";
@@ -137,21 +137,12 @@ fn a_rename_reaches_every_document_and_undoes_as_one_step() {
     // Where it is used, in every document.
     manager.type_into(NAME, "speed");
     manager.settle_shown(USES, "assets/audio/runner.acaciadata: parameters[0].name");
-    manager.settle_shown(
-        USES,
-        "assets/audio/runner.acaciadata: automation[0].parameter",
-    );
+    manager.settle_shown(USES, "assets/audio/runner.acaciadata: automation[0].parameter");
     manager.settle_shown(USES, "assets/audio/walker.acaciadata: parameters[0].name");
-    manager.settle_shown(
-        USES,
-        "assets/audio/walker.acaciadata: automation[0].parameter",
-    );
+    manager.settle_shown(USES, "assets/audio/walker.acaciadata: automation[0].parameter");
 
     // What would merge two names or touch a built-in reaches no file.
-    let opened = [
-        (RUNNER_PATH, runner.as_str()),
-        (WALKER_PATH, walker.as_str()),
-    ];
+    let opened = [(RUNNER_PATH, runner.as_str()), (WALKER_PATH, walker.as_str())];
     rename(&mut manager, "speed", "", "surface");
     settle_files(&mut manager, "already names a parameter", &opened);
     rename(&mut manager, "speed", "", "Distance");
@@ -181,10 +172,7 @@ fn a_rename_reaches_every_document_and_undoes_as_one_step() {
     manager.settle_absent(LIST, "rtpc speed");
     assert_eq!(manager.shown(NAME), "pace");
     assert_eq!(manager.shown(NEW_NAME), "");
-    manager.settle_shown(
-        USES,
-        "assets/audio/walker.acaciadata: automation[0].parameter",
-    );
+    manager.settle_shown(USES, "assets/audio/walker.acaciadata: automation[0].parameter");
 
     // One undo step brings back every byte of both, and one redo returns them.
     manager.click(UNDO_STEP);
@@ -192,10 +180,7 @@ fn a_rename_reaches_every_document_and_undoes_as_one_step() {
     settle_files(
         &mut manager,
         "Undone.",
-        &[
-            (RUNNER_PATH, runner.as_str()),
-            (WALKER_PATH, walker.as_str()),
-        ],
+        &[(RUNNER_PATH, runner.as_str()), (WALKER_PATH, walker.as_str())],
     );
     manager.click(REDO_STEP);
     manager.settle_shown(LIST, "rtpc pace (global), 4 uses");
@@ -254,11 +239,7 @@ fn a_rename_reaches_every_document_and_undoes_as_one_step() {
     // A trigger follows into its stinger table.
     rename(&mut manager, "hit", "", "impact");
     manager.settle_shown(STATUS, "Renamed 'hit' to 'impact' in 1 document.");
-    assert_quotes(
-        &manager,
-        RUNNER_PATH,
-        &[("hit", 0), ("impact", 1), ("pace", 2)],
-    );
+    assert_quotes(&manager, RUNNER_PATH, &[("hit", 0), ("impact", 1), ("pace", 2)]);
     manager.settle_shown(LIST, "trigger impact, 1 use");
 
     manager.stop();
@@ -318,9 +299,7 @@ fn a_document_that_refuses_changes_nothing_and_makes_no_step() {
     const ACCEPTS: &str = "assets/audio/aa_accepts.acaciadata";
     const REFUSES: &str = "assets/audio/zz_refuses.acaciadata";
     let declared = |name: &str, rest: &str| {
-        format!(
-            "name = \"{name}\"\n{HEADER}{STEP}\n[[parameters]]\nname = \"shared\"\n{STOPPED}{rest}"
-        )
+        format!("name = \"{name}\"\n{HEADER}{STEP}\n[[parameters]]\nname = \"shared\"\n{STOPPED}{rest}")
     };
     // A registered document can become invalid through an external edit.
     let accepts = declared("accepts", "");
@@ -328,10 +307,7 @@ fn a_document_that_refuses_changes_nothing_and_makes_no_step() {
         "refuses",
         "\n[[automation]]\nparameter = \"shared\"\ntarget = { effect_param = { slot = 8, index = 0 } }\npoints = [[0.0, 0.0], [1.0, 1.0]]\n",
     );
-    let documents = [
-        (ACCEPTS, accepts.clone()),
-        (REFUSES, declared("refuses", "")),
-    ];
+    let documents = [(ACCEPTS, accepts.clone()), (REFUSES, declared("refuses", ""))];
     let invalid = refuses.clone();
     let mut manager = EventDocument {
         editor: Documents::package_window(WINDOW, move |session| {
@@ -372,18 +348,10 @@ fn a_document_that_refuses_changes_nothing_and_makes_no_step() {
 
     // No step was made, so undo and redo still walk the one before it.
     manager.click(UNDO_STEP);
-    settle_files(
-        &mut manager,
-        "Undone.",
-        &[(STATE_GROUP_PATH, group.as_str())],
-    );
+    settle_files(&mut manager, "Undone.", &[(STATE_GROUP_PATH, group.as_str())]);
     manager.settle_shown(LIST, "state combat");
     manager.click(REDO_STEP);
-    settle_files(
-        &mut manager,
-        "Redone.",
-        &[(STATE_GROUP_PATH, renamed_group.as_str())],
-    );
+    settle_files(&mut manager, "Redone.", &[(STATE_GROUP_PATH, renamed_group.as_str())]);
     for (path, text) in untouched {
         assert_eq!(file(&manager, path), text, "{path}");
     }
@@ -403,8 +371,7 @@ fn a_rename_reaches_the_mixers_bus_bindings_and_undoes_with_the_events() {
     let event = runner.clone();
     let mut manager = EventDocument {
         editor: Documents::package_window(WINDOW, move |session| {
-            let (result, _) =
-                session.write_asset_bytes(RUNNER_PATH, event.as_bytes(), "Add runner");
+            let (result, _) = session.write_asset_bytes(RUNNER_PATH, event.as_bytes(), "Add runner");
             assert!(result.is_success(), "{result:?}");
             let mixer = std::path::Path::new(session.project_path()).join(MIXER_PATH);
             std::fs::write(mixer, MIXER).unwrap();
@@ -431,21 +398,15 @@ fn a_rename_reaches_the_mixers_bus_bindings_and_undoes_with_the_events() {
     assert_eq!(mixer.bus_bindings.meters[0].parameter, "pace");
     assert_quotes(&manager, RUNNER_PATH, &[("speed", 0)]);
 
-    let on_disk = |editor: &Documents, path: &str| {
-        std::fs::read_to_string(editor.project.path().join(path)).unwrap()
-    };
+    let on_disk = |editor: &Documents, path: &str| std::fs::read_to_string(editor.project.path().join(path)).unwrap();
     manager.click(UNDO_STEP);
-    manager
-        .editor
-        .settle("the rename is undone everywhere", |editor| {
-            on_disk(editor, MIXER_PATH) == MIXER && on_disk(editor, RUNNER_PATH) == runner
-        });
+    manager.editor.settle("the rename is undone everywhere", |editor| {
+        on_disk(editor, MIXER_PATH) == MIXER && on_disk(editor, RUNNER_PATH) == runner
+    });
     manager.click(REDO_STEP);
-    manager
-        .editor
-        .settle("the rename is back everywhere", |editor| {
-            on_disk(editor, MIXER_PATH) == written
-        });
+    manager.editor.settle("the rename is back everywhere", |editor| {
+        on_disk(editor, MIXER_PATH) == written
+    });
 
     manager.stop();
 }

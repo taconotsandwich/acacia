@@ -22,7 +22,7 @@ pub use mesh_gen::{RibbonOptions, RibbonVertex, generate_ribbon, generate_ribbon
 pub use plugin::LinePlugin;
 pub use render_feature::{LINE_RENDER_FEATURE_ID, LineRenderFeature};
 pub use trail_renderer::{
-    TrailPoint, TrailRendererData, TrailRingBuffer, TrailSamplingState,
-    trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes, trail_renderer_update,
+    TrailPoint, TrailRendererData, TrailRingBuffer, TrailSamplingState, trail_renderer_clear_deactivated,
+    trail_renderer_rebuild_meshes, trail_renderer_update,
 };
 pub use types::{LineAlignment, TextureMode};

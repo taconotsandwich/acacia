@@ -40,9 +40,7 @@ pub unsafe extern "C" fn acacia_input_drain_events(
         let actions = frame_events(snapshot);
         let count = actions.clone().count() as i32;
         for (slot, (action_state, is_actuated)) in out.iter_mut().zip(actions) {
-            slot.write(action_event(snapshot, action_state, is_actuated, |len| {
-                (-1, len)
-            }));
+            slot.write(action_event(snapshot, action_state, is_actuated, |len| (-1, len)));
         }
         count
     })
@@ -87,8 +85,7 @@ pub unsafe extern "C" fn acacia_input_drain_events_with_payloads(
         let Some(snapshot) = user.last_snapshot() else {
             return 0;
         };
-        let payload_required =
-            custom_payload_required(frame_events(snapshot).map(|(state, _)| &state.value));
+        let payload_required = custom_payload_required(frame_events(snapshot).map(|(state, _)| &state.value));
         out_payload_required.write(payload_required);
 
         let actions = frame_events(snapshot);

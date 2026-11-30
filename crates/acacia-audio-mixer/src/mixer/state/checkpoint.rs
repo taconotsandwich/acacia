@@ -7,13 +7,7 @@ impl MixerEngine {
             .slots()
             .iter()
             .flatten()
-            .chain(
-                self.scheduled_voices
-                    .slots()
-                    .iter()
-                    .flatten()
-                    .map(|entry| &entry.voice),
-            )
+            .chain(self.scheduled_voices.slots().iter().flatten().map(|entry| &entry.voice))
             .chain(
                 self.transitions
                     .iter()
@@ -46,9 +40,7 @@ impl MixerEngine {
         &self.transitions
     }
 
-    pub fn checkpoint_compensation(
-        &self,
-    ) -> Option<&crate::mixer::compensation::LatencyCompensation> {
+    pub fn checkpoint_compensation(&self) -> Option<&crate::mixer::compensation::LatencyCompensation> {
         self.compensation.as_deref()
     }
 
@@ -57,16 +49,11 @@ impl MixerEngine {
             .buses
             .iter()
             .flat_map(|bus| bus.analyzers.iter().flatten())
-            .chain(
-                self.checkpoint_voices()
-                    .flat_map(|voice| voice.pcm.iter().flatten()),
-            )
+            .chain(self.checkpoint_voices().flat_map(|voice| voice.pcm.iter().flatten()))
             .map(Box::as_ref)
     }
 
-    pub fn checkpoint_analyzers_mut(
-        &mut self,
-    ) -> impl Iterator<Item = &mut (dyn AudioAnalyzer + 'static)> {
+    pub fn checkpoint_analyzers_mut(&mut self) -> impl Iterator<Item = &mut (dyn AudioAnalyzer + 'static)> {
         self.graph
             .buses
             .iter_mut()

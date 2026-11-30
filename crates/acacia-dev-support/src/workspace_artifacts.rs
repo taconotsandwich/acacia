@@ -8,11 +8,7 @@ pub enum ArtifactKind {
 
 /// A producing step passes only if each output it declares is a nonempty
 /// regular file beneath `root`, executable when declared as an executable.
-pub fn require_produced(
-    root: &Path,
-    relative_path: &str,
-    kind: ArtifactKind,
-) -> Result<(), String> {
+pub fn require_produced(root: &Path, relative_path: &str, kind: ArtifactKind) -> Result<(), String> {
     validate_produced(root, relative_path, kind)
         .map_err(|reason| format!("declared artifact was not produced: {reason}"))
 }
@@ -69,9 +65,7 @@ fn validate_workspace_relative_path(relative_path: &str) -> Result<(), String> {
         || relative
             .components()
             .any(|component| !matches!(component, Component::Normal(_)))
-        || relative_path
-            .split('/')
-            .any(|part| part.is_empty() || part == ".")
+        || relative_path.split('/').any(|part| part.is_empty() || part == ".")
     {
         return Err(format!(
             "workspace artifact path must be nonempty, canonical, and workspace-relative: {relative_path:?}"
@@ -116,19 +110,13 @@ fn ensure_existing_ancestor_within_root(root: &Path, path: &Path) -> Result<(), 
         .map_err(|error| format!("canonicalize workspace {}: {error}", root.display()))?;
     let mut ancestor = path;
     while !ancestor.exists() {
-        ancestor = ancestor.parent().ok_or_else(|| {
-            format!(
-                "workspace artifact has no existing ancestor: {}",
-                path.display()
-            )
-        })?;
+        ancestor = ancestor
+            .parent()
+            .ok_or_else(|| format!("workspace artifact has no existing ancestor: {}", path.display()))?;
     }
-    let canonical_ancestor = ancestor.canonicalize().map_err(|error| {
-        format!(
-            "canonicalize artifact ancestor {}: {error}",
-            ancestor.display()
-        )
-    })?;
+    let canonical_ancestor = ancestor
+        .canonicalize()
+        .map_err(|error| format!("canonicalize artifact ancestor {}: {error}", ancestor.display()))?;
     if canonical_ancestor.starts_with(&canonical_root) {
         Ok(())
     } else {

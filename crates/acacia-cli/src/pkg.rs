@@ -55,8 +55,7 @@ pub fn cmd_pkg_install(project_dir: &Path) -> Result<(), CliError> {
             continue;
         }
         // Security: warn about untrusted sources
-        if let Some(warning) = acacia_pkg::registry::check_trust_warning(&entry.name, &entry.source)
-        {
+        if let Some(warning) = acacia_pkg::registry::check_trust_warning(&entry.name, &entry.source) {
             eprintln!("  {warning}");
         }
 
@@ -305,23 +304,18 @@ pub fn cmd_pkg_list(project_dir: &Path) -> Result<(), CliError> {
 pub fn cmd_pkg_new(name: &str) -> Result<(), CliError> {
     let dir = Path::new(name);
     if dir.exists() {
-        return Err(CliError::Other(format!(
-            "directory '{}' already exists",
-            dir.display()
-        )));
+        return Err(CliError::Other(format!("directory '{}' already exists", dir.display())));
     }
 
     let pkg_name = dir.file_name().and_then(|n| n.to_str()).unwrap_or(name);
-    acacia_pkg::manifest::validate_package_name(pkg_name).map_err(|reason| {
-        CliError::Other(format!("invalid package name '{pkg_name}': {reason}"))
-    })?;
+    acacia_pkg::manifest::validate_package_name(pkg_name)
+        .map_err(|reason| CliError::Other(format!("invalid package name '{pkg_name}': {reason}")))?;
     let pascal_name = to_pascal_case(pkg_name);
 
     std::fs::create_dir_all(dir.join("assets"))?;
     std::fs::create_dir_all(dir.join("node_assets"))?;
     std::fs::create_dir_all(dir.join(format!("dotnet/{pascal_name}")))?;
-    acacia_project::scaffold::write_dotnet_global_json(dir)
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    acacia_project::scaffold::write_dotnet_global_json(dir).map_err(|error| CliError::Other(error.to_string()))?;
 
     std::fs::write(
         dir.join("package.toml"),
@@ -402,14 +396,10 @@ pub fn cmd_pkg_publish(package_dir: &Path, version: &str) -> Result<(), CliError
     );
 
     // Validate version is valid semver
-    let _ver = Version::parse(version)
-        .map_err(|e| CliError::Other(format!("invalid version '{version}': {e}")))?;
+    let _ver = Version::parse(version).map_err(|e| CliError::Other(format!("invalid version '{version}': {e}")))?;
 
     // Validate exports exist
-    if manifest.exports.assets.is_empty()
-        && manifest.exports.worlds.is_empty()
-        && manifest.exports.scripts.is_empty()
-    {
+    if manifest.exports.assets.is_empty() && manifest.exports.worlds.is_empty() && manifest.exports.scripts.is_empty() {
         eprintln!(
             "WARNING: package has no exports defined. \
              Consider adding [exports] to package.toml."
@@ -445,11 +435,7 @@ pub fn cmd_pkg_publish(package_dir: &Path, version: &str) -> Result<(), CliError
     }
 
     // 5. Push commit + tag to origin
-    if !run_git(
-        package_dir,
-        &["push", "origin", "HEAD", "--tags"],
-        "git push",
-    )? {
+    if !run_git(package_dir, &["push", "origin", "HEAD", "--tags"], "git push")? {
         eprintln!("WARNING: git push failed. Tag {tag_name} created locally but not pushed.");
     }
 
@@ -462,11 +448,8 @@ fn convert_raw_deps(
 ) -> Result<HashMap<String, PackageDependency>, CliError> {
     let mut deps = HashMap::new();
     for (name, raw_dep) in raw {
-        acacia_pkg::manifest::validate_package_name(name).map_err(|reason| {
-            CliError::Other(format!(
-                "invalid package dependency name '{name}': {reason}"
-            ))
-        })?;
+        acacia_pkg::manifest::validate_package_name(name)
+            .map_err(|reason| CliError::Other(format!("invalid package dependency name '{name}': {reason}")))?;
         let source_count = usize::from(raw_dep.path.is_some())
             + usize::from(raw_dep.registry.is_some())
             + usize::from(raw_dep.git.is_some());
@@ -478,19 +461,9 @@ fn convert_raw_deps(
 
         let dep = if let Some(path) = &raw_dep.path {
             reject_dep_field(name, raw_dep.tag.as_deref(), "`tag`", "path dependency")?;
-            reject_dep_field(
-                name,
-                raw_dep.branch.as_deref(),
-                "`branch`",
-                "path dependency",
-            )?;
+            reject_dep_field(name, raw_dep.branch.as_deref(), "`branch`", "path dependency")?;
             reject_dep_field(name, raw_dep.rev.as_deref(), "`rev`", "path dependency")?;
-            reject_dep_field(
-                name,
-                raw_dep.version.as_deref(),
-                "`version`",
-                "path dependency",
-            )?;
+            reject_dep_field(name, raw_dep.version.as_deref(), "`version`", "path dependency")?;
             require_dep_value(name, path, "`path`")?;
             PackageDependency::Path {
                 path: PathBuf::from(path),
@@ -502,37 +475,20 @@ fn convert_raw_deps(
                 )));
             }
             reject_dep_field(name, raw_dep.tag.as_deref(), "`tag`", "registry dependency")?;
-            reject_dep_field(
-                name,
-                raw_dep.branch.as_deref(),
-                "`branch`",
-                "registry dependency",
-            )?;
+            reject_dep_field(name, raw_dep.branch.as_deref(), "`branch`", "registry dependency")?;
             reject_dep_field(name, raw_dep.rev.as_deref(), "`rev`", "registry dependency")?;
             let version = raw_dep
                 .version
                 .as_deref()
-                .ok_or_else(|| {
-                    CliError::Other(format!(
-                        "registry dependency '{name}' requires a `version` field"
-                    ))
-                })?
+                .ok_or_else(|| CliError::Other(format!("registry dependency '{name}' requires a `version` field")))?
                 .to_string();
             require_dep_value(name, &version, "`version`")?;
-            semver::VersionReq::parse(&version).map_err(|e| {
-                CliError::Other(format!(
-                    "registry dependency '{name}' has invalid `version`: {e}"
-                ))
-            })?;
+            semver::VersionReq::parse(&version)
+                .map_err(|e| CliError::Other(format!("registry dependency '{name}' has invalid `version`: {e}")))?;
             PackageDependency::Registry { version }
         } else if let Some(git) = &raw_dep.git {
             require_dep_value(name, git, "`git`")?;
-            reject_dep_field(
-                name,
-                raw_dep.version.as_deref(),
-                "`version`",
-                "git dependency",
-            )?;
+            reject_dep_field(name, raw_dep.version.as_deref(), "`version`", "git dependency")?;
             let selector_count = usize::from(raw_dep.tag.is_some())
                 + usize::from(raw_dep.branch.is_some())
                 + usize::from(raw_dep.rev.is_some());
@@ -583,12 +539,7 @@ fn require_dep_value(name: &str, value: &str, field: &str) -> Result<(), CliErro
     Ok(())
 }
 
-fn reject_dep_field(
-    name: &str,
-    value: Option<&str>,
-    field: &str,
-    owner: &str,
-) -> Result<(), CliError> {
+fn reject_dep_field(name: &str, value: Option<&str>, field: &str, owner: &str) -> Result<(), CliError> {
     if value.is_some() {
         return Err(CliError::Other(format!(
             "dependency '{name}' {owner} cannot include {field}"

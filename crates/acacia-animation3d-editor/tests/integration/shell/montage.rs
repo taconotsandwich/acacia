@@ -73,18 +73,13 @@ impl Panel {
     }
 
     fn source(&self) -> std::path::PathBuf {
-        self.temp
-            .path()
-            .join("project")
-            .join(self.view().source_path)
+        self.temp.path().join("project").join(self.view().source_path)
     }
 
     fn element(&self, id: &str) -> UiElementId {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        document
-            .element_handle(id)
-            .unwrap_or_else(|| panic!("no element {id}"))
+        document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
     fn row(&self, collection: &str, key: &str, id: &str) -> UiElementId {
@@ -119,10 +114,7 @@ impl Panel {
         let offset = self.rect(element).y - self.rect(panel).y - 8.0;
         self.scroll(panel, offset.max(0.0));
         let rect = self.rect(element);
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     fn scroll(&mut self, panel: UiElementId, offset: f32) {
@@ -165,16 +157,11 @@ impl Panel {
                 ("ShiftLeft", false),
             ],
         );
-        let frames = self
-            .app
-            .world
-            .resource_mut::<acacia_window::WindowInputFrames>();
+        let frames = self.app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-                value.into(),
-            )),
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(value.into())),
         });
         self.app.update();
         self.app
@@ -219,10 +206,7 @@ impl Panel {
         self.fill_row(SECTIONS, "1", "montage-section-end", "1");
         self.press_row(SECTIONS, "0", "montage-section-next");
         self.press_row(SECTIONS, "0", "montage-section-next");
-        assert_eq!(
-            self.row_text(SECTIONS, "0", "montage-section-next"),
-            "Then: B"
-        );
+        assert_eq!(self.row_text(SECTIONS, "0", "montage-section-next"), "Then: B");
     }
 }
 
@@ -232,10 +216,7 @@ fn every_montage_setting_is_authored_in_the_panel_and_saved_only_by_apply() {
     panel.create("Attack");
     let source = panel.source();
     assert!(panel.text("montage-name").ends_with("Attack.acaciadata"));
-    assert_eq!(
-        panel.row_text(SECTIONS, "0", "montage-section-name"),
-        "Main"
-    );
+    assert_eq!(panel.row_text(SECTIONS, "0", "montage-section-name"), "Main");
     let saved = std::fs::read(&source).unwrap();
 
     // A field only visited edits nothing.
@@ -262,14 +243,8 @@ fn every_montage_setting_is_authored_in_the_panel_and_saved_only_by_apply() {
     assert_eq!(panel.text("montage-blend-in-curve"), "Ease in");
     assert_eq!(panel.text("montage-blend-out-curve"), "Ease out");
     assert_eq!(panel.text("montage-trigger"), "0.125");
-    assert_eq!(
-        panel.text("montage-replacement"),
-        "When the slot is held: cut it"
-    );
-    assert_eq!(
-        panel.text("montage-owner-exit"),
-        "When the owner ends: stop at once"
-    );
+    assert_eq!(panel.text("montage-replacement"), "When the slot is held: cut it");
+    assert_eq!(panel.text("montage-owner-exit"), "When the owner ends: stop at once");
     let descriptor = panel.view().descriptor;
     assert_eq!(descriptor.slot, "upper");
     assert!(descriptor.root_motion);
@@ -279,23 +254,14 @@ fn every_montage_setting_is_authored_in_the_panel_and_saved_only_by_apply() {
     assert_eq!(descriptor.blend_out.curve, BlendCurve::EaseOut);
     assert_eq!(descriptor.blend_out_trigger, 0.125);
     assert_eq!(descriptor.interruption.replacement, SlotReplacement::Cut);
-    assert_eq!(
-        descriptor.interruption.on_owner_exit,
-        PlaybackStop::Immediate
-    );
+    assert_eq!(descriptor.interruption.on_owner_exit, PlaybackStop::Immediate);
 
     panel.split();
     panel.fill_row(SECTIONS, "1", "montage-section-rate", "2");
     let sections = panel.view().descriptor.sections;
-    assert_eq!(
-        (sections[0].name.as_str(), sections[0].clip_end),
-        ("A", 0.5)
-    );
+    assert_eq!((sections[0].name.as_str(), sections[0].clip_end), ("A", 0.5));
     assert_eq!(sections[0].next_section.as_deref(), Some("B"));
-    assert_eq!(
-        (sections[1].name.as_str(), sections[1].clip_start),
-        ("B", 0.5)
-    );
+    assert_eq!((sections[1].name.as_str(), sections[1].clip_start), ("B", 0.5));
     assert_eq!((sections[1].clip_end, sections[1].speed), (1.0, 2.0));
     assert_eq!(sections[1].clip.clip_id, sections[0].clip.clip_id);
 
@@ -313,15 +279,9 @@ fn every_montage_setting_is_authored_in_the_panel_and_saved_only_by_apply() {
     panel.fill_row(EVENTS, "1:0", "montage-event-name", "Step");
     let sections = panel.view().descriptor.sections;
     let hit = &sections[0].events[0];
-    assert_eq!(
-        (hit.name.as_str(), hit.start, hit.end),
-        ("Hit", 0.125, 0.25)
-    );
+    assert_eq!((hit.name.as_str(), hit.start, hit.end), ("Hit", 0.125, 0.25));
     let step = &sections[1].events[0];
-    assert_eq!(
-        (step.name.as_str(), step.start, step.end),
-        ("Step", 0.0, 0.0)
-    );
+    assert_eq!((step.name.as_str(), step.start, step.end), ("Step", 0.0, 0.0));
 
     assert_eq!(std::fs::read(&source).unwrap(), saved);
     assert!(panel.view().dirty);
@@ -373,10 +333,7 @@ fn removing_a_section_or_an_event_in_the_panel_takes_its_links_with_it() {
     let sections = panel.view().descriptor.sections;
     assert_eq!(sections.len(), 1);
     assert_eq!(sections[0].next_section, None);
-    assert_eq!(
-        panel.row_text(SECTIONS, "0", "montage-section-next"),
-        "Then: end"
-    );
+    assert_eq!(panel.row_text(SECTIONS, "0", "montage-section-next"), "Then: end");
 }
 
 #[test]
@@ -391,11 +348,7 @@ fn the_preview_shows_the_runtime_section_queue_weight_and_outgoing_blends() {
         "Current: A. Queued: B. Weight: 0.50, blending in."
     );
     assert_eq!(panel.text("montage-preview-outgoing"), "Outgoing: none");
-    assert!(
-        panel
-            .text("montage-preview-status")
-            .starts_with("0.100 / 1.200 s.")
-    );
+    assert!(panel.text("montage-preview-status").starts_with("0.100 / 1.200 s."));
     assert_eq!(
         panel.text("preview-detail"),
         "0.100 / 1.200 s. Rest pose: blue. Montage: orange."
@@ -416,9 +369,7 @@ fn the_preview_shows_the_runtime_section_queue_weight_and_outgoing_blends() {
     panel.fill("montage-time", "0.1");
     panel.press_row(SECTIONS, "1", "montage-preview-jump");
     assert!(
-        panel
-            .text("montage-preview-active")
-            .starts_with("Current: B."),
+        panel.text("montage-preview-active").starts_with("Current: B."),
         "{}",
         panel.text("montage-preview-active")
     );
@@ -439,11 +390,7 @@ fn the_preview_shows_the_runtime_section_queue_weight_and_outgoing_blends() {
         panel.text("montage-preview-outgoing"),
         "Outgoing: B at weight 0.50, blending out"
     );
-    assert!(
-        panel
-            .text("montage-preview-active")
-            .ends_with("blending in.")
-    );
+    assert!(panel.text("montage-preview-active").ends_with("blending in."));
 
     // Scrubbing back to before the interruption takes it back.
     panel.fill("montage-time", "0.3");
@@ -508,10 +455,7 @@ fn an_invalid_draft_is_reported_and_cannot_be_applied_until_undone() {
 
     panel.fill_row(SECTIONS, "0", "montage-section-end", "-1");
     assert!(panel.view().validation.is_err());
-    assert_eq!(
-        panel.text("montage-status"),
-        panel.view().validation.unwrap_err()
-    );
+    assert_eq!(panel.text("montage-status"), panel.view().validation.unwrap_err());
 
     panel.press("montage-apply");
     assert!(panel.view().dirty);

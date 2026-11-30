@@ -21,19 +21,13 @@ impl AudioEvents {
         let Some(request) = &mut instance.transition else {
             return Ok(false);
         };
-        if request
-            .event
-            .as_ref()
-            .is_some_and(super::music::EventJump::stop_sent)
-        {
+        if request.event.as_ref().is_some_and(super::music::EventJump::stop_sent) {
             return Ok(false);
         }
         if request.progress.as_ref().is_some_and(|progress| {
             !matches!(
                 progress.read().0,
-                TransitionPhase::Preparing
-                    | TransitionPhase::WaitingForData
-                    | TransitionPhase::Scheduled
+                TransitionPhase::Preparing | TransitionPhase::WaitingForData | TransitionPhase::Scheduled
             )
         }) {
             return Ok(false);
@@ -44,18 +38,11 @@ impl AudioEvents {
 
     /// Returns true when a queued predecessor must install before cancellation
     /// can arbitrate with its renderer. Defer preparing another replacement then.
-    pub(super) fn apply_transition_cancellation(
-        instance: &mut EventInstance,
-        audio: &mut AudioState,
-    ) -> bool {
+    pub(super) fn apply_transition_cancellation(instance: &mut EventInstance, audio: &mut AudioState) -> bool {
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
             return false;
         }
-        let Some(request) = instance
-            .transition
-            .as_mut()
-            .filter(|request| request.cancel_requested)
-        else {
+        let Some(request) = instance.transition.as_mut().filter(|request| request.cancel_requested) else {
             return false;
         };
         let superseding = request.previous.is_some();
@@ -114,8 +101,7 @@ impl AudioEvents {
         }
         if let Some(observation) = &mut instance.last_transition {
             observation.status.phase = TransitionPhase::Cancelled;
-            observation.status.start_sample =
-                request.planned_destination(audio.clock_handle().sample_rate());
+            observation.status.start_sample = request.planned_destination(audio.clock_handle().sample_rate());
         }
         instance.transition = None;
         instance.seek = None;
@@ -123,22 +109,14 @@ impl AudioEvents {
     }
 }
 
-fn request_is_committed(
-    progress: &acacia_audio_mixer::event::transition_status::TransitionProgress,
-) -> bool {
-    matches!(
-        progress.read().0,
-        TransitionPhase::Fading | TransitionPhase::Started
-    )
+fn request_is_committed(progress: &acacia_audio_mixer::event::transition_status::TransitionProgress) -> bool {
+    matches!(progress.read().0, TransitionPhase::Fading | TransitionPhase::Started)
 }
 
 /// A crossfade needs actual source ownership before reserving additional voices.
 /// Cancel an uncommitted predecessor first; a committed jump must reach the
 /// output clock before a later authored transition can replace its destination.
-pub(super) fn cancel_predecessor(
-    instance: &mut EventInstance,
-    audio: &mut AudioState,
-) -> Result<bool, AudioError> {
+pub(super) fn cancel_predecessor(instance: &mut EventInstance, audio: &mut AudioState) -> Result<bool, AudioError> {
     let request = instance.transition.as_mut().expect("pending transition");
     let Some(previous) = &mut request.previous else {
         return Ok(true);

@@ -1,7 +1,5 @@
 use acacia_asset::{ImportTarget, ImporterRequest};
-use acacia_import_protocol::{
-    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
-};
+use acacia_import_protocol::{ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase};
 
 pub(super) fn unavailable(
     target: &ImportTarget,
@@ -24,13 +22,7 @@ pub(super) fn timed_out(
     request: &ImporterRequest,
     message: impl std::fmt::Display,
 ) -> ImportFailure {
-    request_failure(
-        target,
-        importer_id,
-        request,
-        ImportFailureKind::TimedOut,
-        message,
-    )
+    request_failure(target, importer_id, request, ImportFailureKind::TimedOut, message)
 }
 
 fn request_failure(
@@ -101,12 +93,6 @@ pub(super) fn invalid_invocation(
             },
         ),
     };
-    ImportFailure::new(
-        phase,
-        ImportFailureKind::InvalidAction,
-        target,
-        context,
-        message,
-    )
-    .expect("invalid worker invocation must form a structured import failure")
+    ImportFailure::new(phase, ImportFailureKind::InvalidAction, target, context, message)
+        .expect("invalid worker invocation must form a structured import failure")
 }

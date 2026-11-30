@@ -1,7 +1,5 @@
 use crate::session::EditorSession;
-use acacia_editor_protocol::{
-    EditorHostRequest, EditorHostResponse, EditorHostValue, routes::ApplicationRoute,
-};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue, routes::ApplicationRoute};
 
 #[path = "application/inspection.rs"]
 mod inspection_routes;
@@ -19,21 +17,11 @@ pub(in crate::host) fn dispatch(
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        ApplicationRoute::EditorApplicationSession => {
-            snapshot_queries::session_summary(&session.snapshot())
-        }
-        ApplicationRoute::EditorApplicationPlayModeState => {
-            snapshot_queries::play_mode_state(&session.snapshot())
-        }
-        ApplicationRoute::EditorApplicationPlayInspectionSession => {
-            inspection_routes::running_session(session)
-        }
-        ApplicationRoute::EditorApplicationPlayInspect => {
-            inspection_routes::inspect(session, request)
-        }
-        ApplicationRoute::EditorApplicationPlayInspectionCommand => {
-            inspection_routes::command(session, request)
-        }
+        ApplicationRoute::EditorApplicationSession => snapshot_queries::session_summary(&session.snapshot()),
+        ApplicationRoute::EditorApplicationPlayModeState => snapshot_queries::play_mode_state(&session.snapshot()),
+        ApplicationRoute::EditorApplicationPlayInspectionSession => inspection_routes::running_session(session),
+        ApplicationRoute::EditorApplicationPlayInspect => inspection_routes::inspect(session, request),
+        ApplicationRoute::EditorApplicationPlayInspectionCommand => inspection_routes::command(session, request),
         ApplicationRoute::EditorApplicationEnterPlayMode => play_routes::enter(session),
         ApplicationRoute::EditorApplicationPausePlayMode => play_routes::pause(session),
         ApplicationRoute::EditorApplicationStepFrame => {
@@ -47,18 +35,11 @@ pub(in crate::host) fn dispatch(
         }
         ApplicationRoute::EditorApplicationExitPlayMode => play_routes::exit(session),
         ApplicationRoute::EditorApplicationPlayStateSnapshot => play_routes::snapshot(session),
-        ApplicationRoute::EditorApplicationSendCommand => {
-            play_routes::send_command(session, request)
-        }
+        ApplicationRoute::EditorApplicationSendCommand => play_routes::send_command(session, request),
         ApplicationRoute::EditorApplicationSendInput => play_routes::send_input(session, request),
-        ApplicationRoute::EditorApplicationSendPointer => {
-            play_routes::send_pointer(session, request)
-        }
-        ApplicationRoute::EditorApplicationRenderFrame => {
-            play_routes::render_frame(session, request)
-        }
-        ApplicationRoute::EditorApplicationSaveCurrentWorld
-        | ApplicationRoute::EditorApplicationSaveAll => {
+        ApplicationRoute::EditorApplicationSendPointer => play_routes::send_pointer(session, request),
+        ApplicationRoute::EditorApplicationRenderFrame => play_routes::render_frame(session, request),
+        ApplicationRoute::EditorApplicationSaveCurrentWorld | ApplicationRoute::EditorApplicationSaveAll => {
             command_response(session.save_world(), None)
         }
         ApplicationRoute::EditorApplicationRepaintAll => command_response(

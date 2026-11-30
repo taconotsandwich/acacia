@@ -6,9 +6,7 @@ mod feature;
 mod gpu;
 mod pipeline;
 
-pub use feature::{
-    SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, depend_on_skinned_deformation,
-};
+pub use feature::{SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, depend_on_skinned_deformation};
 pub use gpu::SkinnedMeshGpuStore;
 pub use pipeline::SkinnedMeshDeformerGpu;
 
@@ -103,8 +101,8 @@ impl SkinnedMeshRenderer3D {
     pub fn set_skinning(&mut self, skin_matrices: Vec<Mat4>, influences: Vec<SkinInfluence>) {
         let skin_matrices_changed = self.skin_matrices != skin_matrices;
         let influences_changed = self.influences != influences;
-        let output_changed = influences_changed
-            || used_skin_matrices_changed(&self.skin_matrices, &skin_matrices, &self.used_joints);
+        let output_changed =
+            influences_changed || used_skin_matrices_changed(&self.skin_matrices, &skin_matrices, &self.used_joints);
         self.skin_matrices = skin_matrices;
         if skin_matrices_changed {
             advance_revision(&mut self.skin_matrices_revision);
@@ -121,8 +119,7 @@ impl SkinnedMeshRenderer3D {
 
     pub fn set_skin_matrices(&mut self, skin_matrices: Vec<Mat4>) {
         let skin_matrices_changed = self.skin_matrices != skin_matrices;
-        let output_changed =
-            used_skin_matrices_changed(&self.skin_matrices, &skin_matrices, &self.used_joints);
+        let output_changed = used_skin_matrices_changed(&self.skin_matrices, &skin_matrices, &self.used_joints);
         self.skin_matrices = skin_matrices;
         if skin_matrices_changed {
             advance_revision(&mut self.skin_matrices_revision);
@@ -158,14 +155,8 @@ impl SkinnedMeshRenderer3D {
         self.advance_geometry_revision();
     }
 
-    pub fn set_morph_deltas(
-        &mut self,
-        position_deltas: Vec<[f32; 3]>,
-        normal_deltas: Vec<[f32; 3]>,
-    ) {
-        if self.morph_position_deltas == position_deltas
-            && self.morph_normal_deltas == normal_deltas
-        {
+    pub fn set_morph_deltas(&mut self, position_deltas: Vec<[f32; 3]>, normal_deltas: Vec<[f32; 3]>) {
+        if self.morph_position_deltas == position_deltas && self.morph_normal_deltas == normal_deltas {
             return;
         }
         self.morph_position_bounds = bounds::morph_bounds(&position_deltas);

@@ -98,9 +98,7 @@ pub enum ShaderAbiValidationError {
     ZeroInterfaceDigest,
     #[error("shader ABI must contain at least one entry point")]
     NoEntryPoints,
-    #[error(
-        "shader ABI entry point ids are not strictly increasing: {previous:?} precedes {current:?}"
-    )]
+    #[error("shader ABI entry point ids are not strictly increasing: {previous:?} precedes {current:?}")]
     EntryPointIdsNotStrictlyIncreasing {
         previous: ShaderEntryPointId,
         current: ShaderEntryPointId,
@@ -123,12 +121,10 @@ impl<E> ShaderAbi<E> {
         }
         for entries in self.entry_points.windows(2) {
             if entries[0].id >= entries[1].id {
-                return Err(
-                    ShaderAbiValidationError::EntryPointIdsNotStrictlyIncreasing {
-                        previous: entries[0].id,
-                        current: entries[1].id,
-                    },
-                );
+                return Err(ShaderAbiValidationError::EntryPointIdsNotStrictlyIncreasing {
+                    previous: entries[0].id,
+                    current: entries[1].id,
+                });
             }
         }
 

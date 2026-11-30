@@ -2,9 +2,7 @@
 //! editor.
 
 use acacia_editor_play::PlayTextInput;
-use acacia_window::{
-    PRIMARY_WINDOW_ID, TextInputClaim, TextInputOwner, WindowCandidateArea, claim_text_input,
-};
+use acacia_window::{PRIMARY_WINDOW_ID, TextInputClaim, TextInputOwner, WindowCandidateArea, claim_text_input};
 
 use super::*;
 
@@ -19,11 +17,7 @@ fn claim(backend: &mut RuntimePlayBackend, claim: Option<TextInputClaim>) {
 #[test]
 fn the_text_input_is_the_one_the_game_asks_its_window_for() {
     let mut backend = backend();
-    assert_eq!(
-        backend.text_input(),
-        PlayTextInput::default(),
-        "no game asks for text"
-    );
+    assert_eq!(backend.text_input(), PlayTextInput::default(), "no game asks for text");
     backend
         .set_viewport(PlayViewport {
             width: 640,

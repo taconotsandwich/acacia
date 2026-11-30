@@ -1,7 +1,6 @@
 use super::{
-    AddressMode, BufferUsages, CompareFunction, Extent3d, FilterMode, MemoryIntent,
-    MipmapFilterMode, SamplerBorderColor, TextureAspect, TextureDimension, TextureFormat,
-    TextureUsages, TextureViewDimension,
+    AddressMode, BufferUsages, CompareFunction, Extent3d, FilterMode, MemoryIntent, MipmapFilterMode,
+    SamplerBorderColor, TextureAspect, TextureDimension, TextureFormat, TextureUsages, TextureViewDimension,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

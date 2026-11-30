@@ -9,9 +9,7 @@ fn collider_sphere() {
 #[test]
 fn collider_cuboid() {
     let c = Collider3D::cuboid(Vec3::new(1.0, 2.0, 3.0));
-    assert!(
-        matches!(c, Collider3D::Box { half_extents } if half_extents == Vec3::new(1.0, 2.0, 3.0))
-    );
+    assert!(matches!(c, Collider3D::Box { half_extents } if half_extents == Vec3::new(1.0, 2.0, 3.0)));
 }
 
 #[test]

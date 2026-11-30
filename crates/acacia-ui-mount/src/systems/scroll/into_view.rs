@@ -47,9 +47,7 @@ pub(crate) fn into_view(
             if !overflow.x.scrolls() && !overflow.y.scrolls() {
                 continue;
             }
-            let (Some(area), Some(rect)) =
-                (area(view, container), rect_within(view, container, target))
-            else {
+            let (Some(area), Some(rect)) = (area(view, container), rect_within(view, container, target)) else {
                 continue;
             };
             AXES.map(|axis| align(&area, axis, [rect[axis], rect[2 + axis]], alignment[axis]))

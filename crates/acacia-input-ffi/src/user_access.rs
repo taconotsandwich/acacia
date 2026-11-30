@@ -13,10 +13,7 @@ fn user_handle(input: &InputResource, index: i32) -> Result<InputUser, StatusCod
         })
 }
 
-pub(super) fn read_user<R>(
-    index: i32,
-    read: impl FnOnce(&InputResource, &UserState) -> R,
-) -> Result<R, StatusCode> {
+pub(super) fn read_user<R>(index: i32, read: impl FnOnce(&InputResource, &UserState) -> R) -> Result<R, StatusCode> {
     read_resource::<InputResource, _>(|input| {
         let user = user_handle(input, index)?;
         let state = input.user(user).expect("user was validated");

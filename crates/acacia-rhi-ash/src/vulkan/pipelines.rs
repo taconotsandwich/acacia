@@ -1,8 +1,8 @@
 use std::{ffi::CString, sync::Arc};
 
 use acacia_rhi::{
-    BindGroupLayoutHandle, ComputePipelineDescriptor, ComputePipelineHandle,
-    RenderPipelineDescriptor, RhiError, RhiResult, ShaderStage, ShaderStages,
+    BindGroupLayoutHandle, ComputePipelineDescriptor, ComputePipelineHandle, RenderPipelineDescriptor, RhiError,
+    RhiResult, ShaderStage, ShaderStages,
     validation::{ShaderBindingRequirement, validate_compute_workgroup, validate_pipeline_layouts},
 };
 use ash::vk;
@@ -12,8 +12,7 @@ use super::{
     device::{DeviceOwner, VulkanDevice, lock},
     error::{resource_error, shader_error},
     pipeline_validation::{
-        prepare_shader_stage, validate_immediate_size, validate_shader_bindings,
-        validate_vulkan_descriptor_limits,
+        prepare_shader_stage, validate_immediate_size, validate_shader_bindings, validate_vulkan_descriptor_limits,
     },
     shader_reflection::NativeShaderEntry,
 };
@@ -94,18 +93,16 @@ impl VulkanDevice {
             0,
             &[(&entry, ShaderStages::COMPUTE)],
         )?;
-        let entry_name = CString::new(entry.abi.emitted_symbol.as_str()).map_err(|_| {
-            RhiError::ShaderRejected {
-                reason: "Vulkan entry point contains a NUL byte".to_string(),
-            }
+        let entry_name = CString::new(entry.abi.emitted_symbol.as_str()).map_err(|_| RhiError::ShaderRejected {
+            reason: "Vulkan entry point contains a NUL byte".to_string(),
         })?;
         let stage = vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::COMPUTE)
             .module(module.value)
             .name(&entry_name);
         let mut feedback = vk::PipelineCreationFeedback::default();
-        let mut feedback_info = vk::PipelineCreationFeedbackCreateInfo::default()
-            .pipeline_creation_feedback(&mut feedback);
+        let mut feedback_info =
+            vk::PipelineCreationFeedbackCreateInfo::default().pipeline_creation_feedback(&mut feedback);
         let mut create_info = vk::ComputePipelineCreateInfo::default()
             .stage(stage)
             .layout(layout.value);
@@ -120,9 +117,7 @@ impl VulkanDevice {
                 .raw()
                 .create_compute_pipelines(pipeline_cache.handle, &create_infos, None)
         } {
-            Ok(mut pipelines) => pipelines
-                .pop()
-                .expect("one compute create info returns one pipeline"),
+            Ok(mut pipelines) => pipelines.pop().expect("one compute create info returns one pipeline"),
             Err((pipelines, error)) => {
                 for pipeline in pipelines {
                     // SAFETY: On failure `vkCreateComputePipelines` hands every returned handle to
@@ -131,10 +126,7 @@ impl VulkanDevice {
                     // a no-op for `vkDestroyPipeline`.
                     unsafe { self.owner.raw().destroy_pipeline(pipeline, None) };
                 }
-                return Err(shader_error(
-                    "failed to create a Vulkan compute pipeline",
-                    error,
-                ));
+                return Err(shader_error("failed to create a Vulkan compute pipeline", error));
             }
         };
         pipeline_cache.checkpoint(self.owner.raw());
@@ -142,14 +134,12 @@ impl VulkanDevice {
         if self.owner.pipeline_feedback {
             super::pipeline_feedback::record_compute(descriptor, &feedback);
         }
-        Ok(
-            lock(&self.compute_pipelines).insert(Arc::new(NativeComputePipeline {
-                value,
-                descriptor: Arc::new(descriptor.clone()),
-                layout,
-                owner: Arc::clone(&self.owner),
-            })),
-        )
+        Ok(lock(&self.compute_pipelines).insert(Arc::new(NativeComputePipeline {
+            value,
+            descriptor: Arc::new(descriptor.clone()),
+            layout,
+            owner: Arc::clone(&self.owner),
+        })))
     }
 
     pub(super) fn create_pipeline_layout(
@@ -167,11 +157,7 @@ impl VulkanDevice {
             .collect::<RhiResult<Vec<_>>>()?;
         let descriptors = handles
             .iter()
-            .map(|handle| {
-                layouts
-                    .get(*handle)
-                    .map(|layout| Arc::clone(&layout.descriptor))
-            })
+            .map(|handle| layouts.get(*handle).map(|layout| Arc::clone(&layout.descriptor)))
             .collect::<RhiResult<Vec<_>>>()?;
         let descriptor_refs = descriptors.iter().map(Arc::as_ref).collect::<Vec<_>>();
         validate_pipeline_layouts(object, &descriptor_refs, &self.adapter().capabilities)?;
@@ -181,12 +167,8 @@ impl VulkanDevice {
             fragment_color_attachments,
         )?;
         let binding_requirements = validate_shader_bindings(object, &descriptor_refs, stages)?;
-        let immediate_stages = validate_immediate_size(
-            object,
-            immediate_data_size,
-            &self.adapter().capabilities,
-            stages,
-        )?;
+        let immediate_stages =
+            validate_immediate_size(object, immediate_data_size, &self.adapter().capabilities, stages)?;
         let immediate_stages = shader_stages(immediate_stages);
         let push_constant_ranges = (!immediate_stages.is_empty())
             .then_some(vk::PushConstantRange {

@@ -11,10 +11,7 @@ const ABI_CASES: usize = 3;
 #[test]
 #[ignore = "compiles C# and reads audio ABI results back in the production script host"]
 fn managed_audio_abi_reads_back_through_the_production_runtime() {
-    let directory = project_support::QualificationDirectory::new(
-        "ACACIA_AUDIO_ABI_TEST_PROJECT",
-        "audio-acceptance",
-    );
+    let directory = project_support::QualificationDirectory::new("ACACIA_AUDIO_ABI_TEST_PROJECT", "audio-acceptance");
     let project = &directory.project;
     super::super::write_project(project);
     super::add_to_project(project);
@@ -30,9 +27,7 @@ fn managed_audio_abi_reads_back_through_the_production_runtime() {
     request.host = Some(TestHost::App);
     request.runtime = TestRuntime::Default;
     request.tags = vec!["audio".into(), "abi".into()];
-    let report = runner
-        .run(&request, |_| {})
-        .expect("run the managed audio ABI cases");
+    let report = runner.run(&request, |_| {}).expect("run the managed audio ABI cases");
     assert_eq!(report.results.len(), ABI_CASES, "{report:#?}");
     for result in &report.results {
         assert_eq!(result.descriptor.language, TestLanguage::Csharp);
@@ -70,10 +65,7 @@ fn add_abi_to_project(project: &Path) {
     let source = fs::read_to_string(&manifest).unwrap();
     fs::write(
         &manifest,
-        source.replace(
-            "\"acacia-script-cs\"",
-            "\"acacia-script-cs\", \"acacia-input\"",
-        ),
+        source.replace("\"acacia-script-cs\"", "\"acacia-script-cs\", \"acacia-input\""),
     )
     .unwrap();
     fs::write(

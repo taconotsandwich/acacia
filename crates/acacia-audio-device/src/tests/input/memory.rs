@@ -27,20 +27,17 @@ fn input_ring_and_subscription_queue_admission_roll_back_before_allocating() {
         + size_of::<CaptureShared>();
     for limit in [0, initial as u64] {
         let memory = AudioMemory::default();
-        memory
-            .set_limit(Some(AudioMemoryCategory::Streams), limit)
-            .unwrap();
+        memory.set_limit(Some(AudioMemoryCategory::Streams), limit).unwrap();
         let clock = clock(48_000);
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                assert!(matches!(
-                    capture_ring(16, 1, 48_000, clock.clone(), &memory),
-                    Err(AudioError::MemoryBudget {
-                        category: Some(AudioMemoryCategory::Streams),
-                        ..
-                    })
-                ));
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            assert!(matches!(
+                capture_ring(16, 1, 48_000, clock.clone(), &memory),
+                Err(AudioError::MemoryBudget {
+                    category: Some(AudioMemoryCategory::Streams),
+                    ..
+                })
+            ));
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(memory.usage(None).reserved_bytes, 0);
         assert_eq!(memory.usage(None).rejected_allocations, 1);
@@ -102,12 +99,8 @@ fn input_subscriptions_and_recordings_use_the_capture_memory_owner() {
         })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, initial);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), u64::MAX)
-        .unwrap();
-    let recording = input
-        .start_recording(AudioRecordingOptions { max_frames: 8 })
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Samples), u64::MAX).unwrap();
+    let recording = input.start_recording(AudioRecordingOptions { max_frames: 8 }).unwrap();
     writer.write(&[0.25; 4]);
     let clip = recording.finish();
     assert_eq!(clip.status.frames, 4);
@@ -129,9 +122,7 @@ fn retained_input_pcm_keeps_its_budget_after_the_capture_closes() {
     let memory = AudioMemory::default();
     let (mut writer, reader) = capture(&memory);
     let mut input = AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
-    let mut subscription = input
-        .subscribe_pcm(AudioPcmOptions { capacity_frames: 8 })
-        .unwrap();
+    let mut subscription = input.subscribe_pcm(AudioPcmOptions { capacity_frames: 8 }).unwrap();
     writer.write(&[1.0, 2.0, 3.0, 4.0]);
     input.stop();
     drop(input);

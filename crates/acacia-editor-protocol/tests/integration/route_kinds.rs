@@ -6,9 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use acacia_editor_protocol::routes::{
-    LiveRoute, RouteBinding, RouteKind, RouteSurface, route_specs,
-};
+use acacia_editor_protocol::routes::{LiveRoute, RouteBinding, RouteKind, RouteSurface, route_specs};
 
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
 const LIVE_BOUND_ROUTES: usize = 15;
@@ -62,10 +60,7 @@ fn every_route_declares_a_kind_a_surface_and_a_binding() {
             api.starts_with("Acacia.Editor."),
             "route '{api}' is outside the Acacia.Editor namespace"
         );
-        assert!(
-            !spec.description.is_empty(),
-            "route '{api}' has no description"
-        );
+        assert!(!spec.description.is_empty(), "route '{api}' has no description");
         assert!(!spec.result.is_empty(), "route '{api}' has no result shape");
         assert_eq!(
             spec.kind.as_str(),
@@ -109,10 +104,7 @@ fn every_route_argument_is_fully_declared() {
         let api = spec.api;
         let mut names = BTreeSet::new();
         for argument in spec.arguments {
-            assert!(
-                !argument.name.is_empty(),
-                "route '{api}' has an unnamed argument"
-            );
+            assert!(!argument.name.is_empty(), "route '{api}' has an unnamed argument");
             assert!(
                 !argument.ty.is_empty(),
                 "argument '{}' of route '{api}' has no type",
@@ -137,9 +129,7 @@ fn every_live_route_variant_is_bound_exactly_once() {
     crate::initialize_editor_registry();
     let mut bound = 0;
     for live in LIVE_ROUTES {
-        let matches = route_specs()
-            .filter(|spec| spec.binding.live() == Some(live))
-            .count();
+        let matches = route_specs().filter(|spec| spec.binding.live() == Some(live)).count();
         assert_eq!(matches, 1, "live route {live:?} is not bound exactly once");
         bound += matches;
     }

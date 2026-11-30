@@ -28,8 +28,7 @@ impl Asset for AudioLanguageVariants {
 impl AudioLanguageVariants {
     /// Build a document from its decoded `.acaciadata` value.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
-        let document: Self =
-            acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
+        let document: Self = acacia_binary::from_value(value).map_err(|error| invalid(error.to_string()))?;
         document.validate()?;
         Ok(document)
     }
@@ -37,29 +36,17 @@ impl AudioLanguageVariants {
     /// The asset this document means in `language`.
     pub fn reference_for(&self, language: Option<&str>) -> &str {
         language
-            .and_then(|language| {
-                self.variants
-                    .iter()
-                    .find(|variant| variant.language == language)
-            })
+            .and_then(|language| self.variants.iter().find(|variant| variant.language == language))
             .map_or(&self.reference, |variant| &variant.reference)
     }
 
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
-        std::iter::once(self.reference.as_str()).chain(
-            self.variants
-                .iter()
-                .map(|variant| variant.reference.as_str()),
-        )
+        std::iter::once(self.reference.as_str()).chain(self.variants.iter().map(|variant| variant.reference.as_str()))
     }
 
     pub fn asset_references_mut(&mut self) -> Vec<&mut String> {
         std::iter::once(&mut self.reference)
-            .chain(
-                self.variants
-                    .iter_mut()
-                    .map(|variant| &mut variant.reference),
-            )
+            .chain(self.variants.iter_mut().map(|variant| &mut variant.reference))
             .collect()
     }
 

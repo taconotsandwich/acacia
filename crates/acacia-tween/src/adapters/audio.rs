@@ -21,11 +21,7 @@ pub(crate) struct AudioTarget {
 }
 
 impl AudioTarget {
-    pub(super) fn resolve(
-        world: &World,
-        target: &AdapterTarget,
-        kind: TweenValueKind,
-    ) -> Result<Self, TweenError> {
+    pub(super) fn resolve(world: &World, target: &AdapterTarget, kind: TweenValueKind) -> Result<Self, TweenError> {
         if kind != TweenValueKind::Scalar {
             return Err(TweenError::TypeMismatch);
         }
@@ -34,20 +30,10 @@ impl AudioTarget {
             AdapterTarget::AudioPitch { voice } => (VoiceId(voice), true),
             _ => return Err(TweenError::TypeMismatch),
         };
-        let state = world
-            .get_resource::<AudioState>()
-            .ok_or(TweenError::MissingBinding)?;
-        let monitor = state
-            .voice_monitor(voice)
-            .ok_or(TweenError::MissingBinding)?;
-        let target = Self {
-            voice,
-            pitch,
-            monitor,
-        };
-        target
-            .validate(&state)
-            .map_err(|_| TweenError::MissingBinding)?;
+        let state = world.get_resource::<AudioState>().ok_or(TweenError::MissingBinding)?;
+        let monitor = state.voice_monitor(voice).ok_or(TweenError::MissingBinding)?;
+        let target = Self { voice, pitch, monitor };
+        target.validate(&state).map_err(|_| TweenError::MissingBinding)?;
         Ok(target)
     }
 
@@ -75,9 +61,7 @@ impl AudioTarget {
         } else {
             state.voice_volume(self.voice)
         };
-        value
-            .map(TweenValue::F32)
-            .ok_or(TweenOutcome::TargetDestroyed)
+        value.map(TweenValue::F32).ok_or(TweenOutcome::TargetDestroyed)
     }
 
     pub(super) fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {

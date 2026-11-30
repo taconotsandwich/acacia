@@ -14,9 +14,8 @@ use acacia_render::config::settings::{
 };
 
 use crate::{
-    AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode, BloomConfig, BloomFeature,
-    ColorGradingConfig, ColorGradingFeature, ColorGradingMode, CompositeFeature, TonemapConfig,
-    TonemapFeature,
+    AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode, BloomConfig, BloomFeature, ColorGradingConfig,
+    ColorGradingFeature, ColorGradingMode, CompositeFeature, TonemapConfig, TonemapFeature,
 };
 
 /// Register every `acacia-post` catalog feature's constructor into `registry`.
@@ -24,62 +23,35 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry.register("acacia::bloom", |settings, _context| {
         Ok(Box::new(BloomFeature::with_config(BloomConfig {
             enabled: true,
-            threshold: setting_non_negative_f32(
-                settings,
-                "threshold",
-                BloomConfig::default().threshold,
-            )?,
-            intensity: setting_non_negative_f32(
-                settings,
-                "intensity",
-                BloomConfig::default().intensity,
-            )?,
-            scatter: setting_f32_in_range(
-                settings,
-                "scatter",
-                BloomConfig::default().scatter,
-                0.0,
-                1.0,
-            )?,
-            max_iterations: setting_u32_at_least(
-                settings,
-                "max_iterations",
-                BloomConfig::default().max_iterations,
-                1,
-            )?,
+            threshold: setting_non_negative_f32(settings, "threshold", BloomConfig::default().threshold)?,
+            intensity: setting_non_negative_f32(settings, "intensity", BloomConfig::default().intensity)?,
+            scatter: setting_f32_in_range(settings, "scatter", BloomConfig::default().scatter, 0.0, 1.0)?,
+            max_iterations: setting_u32_at_least(settings, "max_iterations", BloomConfig::default().max_iterations, 1)?,
         })))
     });
     registry.register("acacia::color_grading", |settings, _context| {
         let defaults = ColorGradingConfig::default();
-        Ok(Box::new(ColorGradingFeature::with_config(
-            ColorGradingConfig {
-                mode: color_grading_mode_from_settings(settings)?,
-                post_exposure: setting_f32(settings, "post_exposure", defaults.post_exposure)?,
-                contrast: setting_f32(settings, "contrast", defaults.contrast)?,
-                saturation: setting_f32(settings, "saturation", defaults.saturation)?,
-                temperature: setting_f32(settings, "temperature", defaults.temperature)?,
-                tint: setting_f32(settings, "tint", defaults.tint)?,
-            },
-        )))
+        Ok(Box::new(ColorGradingFeature::with_config(ColorGradingConfig {
+            mode: color_grading_mode_from_settings(settings)?,
+            post_exposure: setting_f32(settings, "post_exposure", defaults.post_exposure)?,
+            contrast: setting_f32(settings, "contrast", defaults.contrast)?,
+            saturation: setting_f32(settings, "saturation", defaults.saturation)?,
+            temperature: setting_f32(settings, "temperature", defaults.temperature)?,
+            tint: setting_f32(settings, "tint", defaults.tint)?,
+        })))
     });
     registry.register("acacia::tonemap", |settings, _context| {
         Ok(Box::new(TonemapFeature::with_config(TonemapConfig {
-            contrast: setting_non_negative_f32(
-                settings,
-                "contrast",
-                TonemapConfig::default().contrast,
-            )?,
+            contrast: setting_non_negative_f32(settings, "contrast", TonemapConfig::default().contrast)?,
         })))
     });
     registry.register("acacia::anti_aliasing", |settings, _context| {
         let defaults = AntiAliasingConfig::default();
-        Ok(Box::new(AntiAliasingFeature::with_config(
-            AntiAliasingConfig {
-                mode: anti_aliasing_mode_from_settings(settings)?,
-                quality: setting_u32(settings, "quality", defaults.quality)?,
-                sharpness: setting_non_negative_f32(settings, "sharpness", defaults.sharpness)?,
-            },
-        )))
+        Ok(Box::new(AntiAliasingFeature::with_config(AntiAliasingConfig {
+            mode: anti_aliasing_mode_from_settings(settings)?,
+            quality: setting_u32(settings, "quality", defaults.quality)?,
+            sharpness: setting_non_negative_f32(settings, "sharpness", defaults.sharpness)?,
+        })))
     });
     registry.register("acacia::composite", |_settings, _context| {
         Ok(Box::new(CompositeFeature))

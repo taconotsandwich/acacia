@@ -229,16 +229,12 @@ impl VisibleTarget {
             },
         );
         let submission = gpu.submit(encoder.finish()).unwrap();
-        let bytes =
-            pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(submission)))
-                .unwrap();
+        let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(submission))).unwrap();
         let rgba: [f32; 4] = match self.format {
             api::TextureFormat::Rgba16Float => {
                 std::array::from_fn(|channel| half_to_float(&bytes[channel * 2..channel * 2 + 2]))
             }
-            api::TextureFormat::Rgba8Unorm => {
-                std::array::from_fn(|channel| f32::from(bytes[channel]) / 255.0)
-            }
+            api::TextureFormat::Rgba8Unorm => std::array::from_fn(|channel| f32::from(bytes[channel]) / 255.0),
             format => panic!("the visible sky target does not read {format:?}"),
         };
         assert_eq!(rgba[3], 1.0);
@@ -282,10 +278,7 @@ pub(super) fn camera_group(
             usage: api::BufferUsages::UNIFORM,
         })
         .unwrap();
-    let layout = fixture
-        .groups
-        .get_layout(fixture.init.camera_ub.layout)
-        .unwrap();
+    let layout = fixture.groups.get_layout(fixture.init.camera_ub.layout).unwrap();
     let group = fixture
         .gpu
         .create_bind_group(&api::BindGroupDescriptor {
@@ -314,10 +307,7 @@ pub(super) fn cubemap_sky_turns_with_its_rotation(fixture: &Fixture) {
         array_layer_count: Some(6),
         ..Default::default()
     });
-    let camera_layout = fixture
-        .groups
-        .get_layout(fixture.init.camera_ub.layout)
-        .unwrap();
+    let camera_layout = fixture.groups.get_layout(fixture.init.camera_ub.layout).unwrap();
     let (_camera_buffer, camera) = camera_group(fixture, Vec3::ZERO, Vec3::NEG_Z, 1.0);
     let forward = Vec3::NEG_Z;
     let initial_face = cube_face(forward);
@@ -332,16 +322,8 @@ pub(super) fn cubemap_sky_turns_with_its_rotation(fixture: &Fixture) {
                 ..Default::default()
             };
             let target = VisibleTarget::new(gpu, &settings);
-            let initial = SkyboxPipelineRes::new(
-                gpu,
-                &fixture.shaders,
-                camera_layout,
-                &cube,
-                1.0,
-                0.0,
-                &settings,
-            )
-            .unwrap();
+            let initial =
+                SkyboxPipelineRes::new(gpu, &fixture.shaders, camera_layout, &cube, 1.0, 0.0, &settings).unwrap();
             let context = format!("visible sky samples={samples}, scale={scale}");
             assert_rgb(
                 target.draw(gpu, &initial, &camera),
@@ -350,16 +332,8 @@ pub(super) fn cubemap_sky_turns_with_its_rotation(fixture: &Fixture) {
                 &context,
             );
 
-            let rotated = SkyboxPipelineRes::new(
-                gpu,
-                &fixture.shaders,
-                camera_layout,
-                &cube,
-                1.0,
-                90.0,
-                &settings,
-            )
-            .unwrap();
+            let rotated =
+                SkyboxPipelineRes::new(gpu, &fixture.shaders, camera_layout, &cube, 1.0, 90.0, &settings).unwrap();
             assert_rgb(
                 target.draw(gpu, &rotated, &camera),
                 face_rgb(rotated_face, 1.0),
@@ -396,10 +370,7 @@ pub(super) fn sky_is_drawn_in_pre_exposed_luminance(fixture: &Fixture) {
         array_layer_count: Some(6),
         ..Default::default()
     });
-    let camera_layout = fixture
-        .groups
-        .get_layout(fixture.init.camera_ub.layout)
-        .unwrap();
+    let camera_layout = fixture.groups.get_layout(fixture.init.camera_ub.layout).unwrap();
     let (_camera_buffer, camera) = camera_group(fixture, Vec3::ZERO, Vec3::NEG_Z, 0.25);
     let face = cube_face(Vec3::NEG_Z);
     for samples in [1, 4] {
@@ -411,16 +382,8 @@ pub(super) fn sky_is_drawn_in_pre_exposed_luminance(fixture: &Fixture) {
                 ..Default::default()
             };
             let target = VisibleTarget::new(gpu, &settings);
-            let sky = SkyboxPipelineRes::new(
-                gpu,
-                &fixture.shaders,
-                camera_layout,
-                &cube,
-                3000.0,
-                0.0,
-                &settings,
-            )
-            .unwrap();
+            let sky =
+                SkyboxPipelineRes::new(gpu, &fixture.shaders, camera_layout, &cube, 3000.0, 0.0, &settings).unwrap();
             let context = format!("pre-exposed sky samples={samples}, scale={scale}");
             assert_rgb(
                 target.draw(gpu, &sky, &camera),

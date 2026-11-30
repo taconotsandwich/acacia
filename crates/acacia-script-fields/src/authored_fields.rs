@@ -62,8 +62,8 @@ mod values;
 
 pub use values::AuthoredElement;
 use values::{
-    Slot, bool_value, bounded_int_value, char_value, f32_value, finite_float_value, kind_of,
-    mismatch, number_array_value, string_value, u64_value,
+    Slot, bool_value, bounded_int_value, char_value, f32_value, finite_float_value, kind_of, mismatch,
+    number_array_value, string_value, u64_value,
 };
 
 /// Why reading an authored script field failed.
@@ -87,10 +87,7 @@ impl fmt::Display for AuthoredFieldError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidPayload(reason) => {
-                write!(
-                    f,
-                    "authored script fields are not a valid payload: {reason}"
-                )
+                write!(f, "authored script fields are not a valid payload: {reason}")
             }
             Self::TypeMismatch {
                 field,
@@ -118,8 +115,7 @@ pub struct AuthoredScriptFields {
 impl AuthoredScriptFields {
     /// Parse a staged AVAL payload whose root value is the field table.
     pub fn parse(bytes: &[u8]) -> Result<Self, AuthoredFieldError> {
-        let fields =
-            decode_table(bytes).map_err(|e| AuthoredFieldError::InvalidPayload(e.to_string()))?;
+        let fields = decode_table(bytes).map_err(|e| AuthoredFieldError::InvalidPayload(e.to_string()))?;
         Ok(Self { fields })
     }
 
@@ -178,10 +174,7 @@ impl AuthoredScriptFields {
     /// deliberately distinct from an absent field's `None`. A non-array value is
     /// a hard mismatch; so is any single element the reader rejects, reported
     /// against `key[index]`.
-    pub fn read_list<T: AuthoredElement>(
-        &self,
-        key: &str,
-    ) -> Result<Option<Vec<T>>, AuthoredFieldError> {
+    pub fn read_list<T: AuthoredElement>(&self, key: &str) -> Result<Option<Vec<T>>, AuthoredFieldError> {
         let items = match self.get(key) {
             None => return Ok(None),
             Some(Value::Array(items)) => items,
@@ -189,11 +182,7 @@ impl AuthoredScriptFields {
                 return Err(mismatch(
                     Slot::Field(key),
                     T::LIST_TYPE,
-                    format!(
-                        "expected an array of {}, found {}",
-                        T::ELEMENT_TYPE,
-                        kind_of(other)
-                    ),
+                    format!("expected an array of {}, found {}", T::ELEMENT_TYPE, kind_of(other)),
                 ));
             }
         };
@@ -253,23 +242,17 @@ impl AuthoredScriptFields {
 
     /// Read a `u8` field.
     pub fn read_u8(&self, key: &str) -> Result<Option<u8>, AuthoredFieldError> {
-        Ok(self
-            .read_bounded_int(key, "u8", 0, u8::MAX as i64)?
-            .map(|n| n as u8))
+        Ok(self.read_bounded_int(key, "u8", 0, u8::MAX as i64)?.map(|n| n as u8))
     }
 
     /// Read a `u16` field.
     pub fn read_u16(&self, key: &str) -> Result<Option<u16>, AuthoredFieldError> {
-        Ok(self
-            .read_bounded_int(key, "u16", 0, u16::MAX as i64)?
-            .map(|n| n as u16))
+        Ok(self.read_bounded_int(key, "u16", 0, u16::MAX as i64)?.map(|n| n as u16))
     }
 
     /// Read a `u32` field.
     pub fn read_u32(&self, key: &str) -> Result<Option<u32>, AuthoredFieldError> {
-        Ok(self
-            .read_bounded_int(key, "u32", 0, u32::MAX as i64)?
-            .map(|n| n as u32))
+        Ok(self.read_bounded_int(key, "u32", 0, u32::MAX as i64)?.map(|n| n as u32))
     }
 
     /// Read a `u64` field: a non-negative integer, or - for values above
@@ -295,23 +278,17 @@ impl AuthoredScriptFields {
 
     /// Read a `Vec2` field: an array of exactly 2 finite numbers.
     pub fn read_vec2(&self, key: &str) -> Result<Option<Vec2>, AuthoredFieldError> {
-        Ok(self
-            .read_number_array::<2>(key, "Vec2")?
-            .map(Vec2::from_array))
+        Ok(self.read_number_array::<2>(key, "Vec2")?.map(Vec2::from_array))
     }
 
     /// Read a `Vec3` field: an array of exactly 3 finite numbers.
     pub fn read_vec3(&self, key: &str) -> Result<Option<Vec3>, AuthoredFieldError> {
-        Ok(self
-            .read_number_array::<3>(key, "Vec3")?
-            .map(Vec3::from_array))
+        Ok(self.read_number_array::<3>(key, "Vec3")?.map(Vec3::from_array))
     }
 
     /// Read a `Vec4` field: an array of exactly 4 finite numbers.
     pub fn read_vec4(&self, key: &str) -> Result<Option<Vec4>, AuthoredFieldError> {
-        Ok(self
-            .read_number_array::<4>(key, "Vec4")?
-            .map(Vec4::from_array))
+        Ok(self.read_number_array::<4>(key, "Vec4")?.map(Vec4::from_array))
     }
 
     /// Read a `Quat` field: an array of exactly 4 finite numbers `[x,y,z,w]`.
@@ -331,9 +308,7 @@ impl AuthoredScriptFields {
         min: i64,
         max: i64,
     ) -> Result<Option<i64>, AuthoredFieldError> {
-        self.read_with(key, |value, slot| {
-            bounded_int_value(value, slot, expected, min, max)
-        })
+        self.read_with(key, |value, slot| bounded_int_value(value, slot, expected, min, max))
     }
 
     /// An array of exactly `N` finite numbers, narrowed to `f32`.
@@ -342,9 +317,7 @@ impl AuthoredScriptFields {
         key: &str,
         expected: &'static str,
     ) -> Result<Option<[f32; N]>, AuthoredFieldError> {
-        self.read_with(key, |value, slot| {
-            number_array_value::<N>(value, slot, expected)
-        })
+        self.read_with(key, |value, slot| number_array_value::<N>(value, slot, expected))
     }
 }
 

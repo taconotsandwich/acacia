@@ -3,8 +3,7 @@ use crate::builds::{PlayerBuild, PlayerBuildReport, PlayerBuildResult};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     build::{
-        BuildConfiguration, BuildProfile, BuildReport, BuildRequest, BuildResultKind,
-        BuildSelection, BuildTarget,
+        BuildConfiguration, BuildProfile, BuildReport, BuildRequest, BuildResultKind, BuildSelection, BuildTarget,
     },
 };
 use std::{cell::Cell, time::Duration};
@@ -22,10 +21,7 @@ impl EditorServices {
     /// runs, a background build runs, or a build's events are still to be
     /// delivered.
     pub(super) fn claim_player_build(&self) -> Option<BuildClaim<'_>> {
-        if self.build_request.get()
-            || self.background.is_building()
-            || self.editor_events.build_pending()
-        {
+        if self.build_request.get() || self.background.is_building() || self.editor_events.build_pending() {
             return None;
         }
         self.build_request.set(true);
@@ -37,9 +33,7 @@ impl EditorServices {
         let mut response = match result {
             Ok(report) => match serde_json::to_value(report) {
                 Ok(value) => EditorHostResponse::success(Some(EditorHostValue::from_json(value))),
-                Err(error) => {
-                    EditorHostResponse::error(EditorHostErrorKind::State, error.to_string())
-                }
+                Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()),
             },
             Err((kind, message)) => EditorHostResponse::error(kind, message),
         };
@@ -47,24 +41,16 @@ impl EditorServices {
         response
     }
 
-    fn execute_build_request(
-        &self,
-        request: BuildRequest,
-    ) -> Result<BuildReport, (EditorHostErrorKind, String)> {
+    fn execute_build_request(&self, request: BuildRequest) -> Result<BuildReport, (EditorHostErrorKind, String)> {
         if self.project_root().is_none() {
             return Err((EditorHostErrorKind::State, "No project is open.".into()));
         }
         if self.shut_down.get() {
-            return Err((
-                EditorHostErrorKind::State,
-                "The editor has shut down.".into(),
-            ));
+            return Err((EditorHostErrorKind::State, "The editor has shut down.".into()));
         }
         let (build, profile) = resolve_profile(request.selection).map_err(invalid)?;
         if request.options.clean {
-            return Err(invalid(
-                "Clean builds are not supported by this build service.",
-            ));
+            return Err(invalid("Clean builds are not supported by this build service."));
         }
         if !request.options.wait_for_completion {
             return Err(invalid(
@@ -72,14 +58,10 @@ impl EditorServices {
             ));
         }
         if request.options.run_after_build && !build.target.run_supported {
-            return Err(invalid(
-                "This build target does not support running after the build.",
-            ));
+            return Err(invalid("This build target does not support running after the build."));
         }
         if request.options.run_after_build
-            && (build.output_path.is_some()
-                || build.startup_node_asset.is_some()
-                || build.aot.is_some())
+            && (build.output_path.is_some() || build.startup_node_asset.is_some() || build.aot.is_some())
         {
             return Err(invalid(
                 "Run does not accept player profile overrides; build the profile separately.",
@@ -149,16 +131,11 @@ fn resolve_profile(selection: BuildSelection) -> Result<(PlayerBuild, BuildProfi
             };
             (token, configuration, None)
         }
-        BuildSelection::Profile(profile) => (
-            profile.target.token().to_owned(),
-            profile.configuration,
-            Some(profile),
-        ),
+        BuildSelection::Profile(profile) => (profile.target.token().to_owned(), profile.configuration, Some(profile)),
     };
     let target = acacia_engine_packages::platform_build_target(&token)
         .ok_or_else(|| format!("Unknown build target '{token}'."))?;
-    let kind = BuildTarget::from_token(&token)
-        .ok_or_else(|| format!("Unknown build target '{token}'."))?;
+    let kind = BuildTarget::from_token(&token).ok_or_else(|| format!("Unknown build target '{token}'."))?;
     let platform = BuildProfile::platform(kind, configuration, target.label.to_owned());
     let mut build = PlayerBuild::new(target, configuration.profile());
     let Some(profile) = supplied else {
@@ -173,10 +150,8 @@ fn resolve_profile(selection: BuildSelection) -> Result<(PlayerBuild, BuildProfi
     if profile != overridden {
         return Err("A build profile may override only the output path, startup node and AOT choice of its target's platform profile.".into());
     }
-    build.output_path =
-        (!profile.output_path.is_empty()).then(|| profile.output_path.clone().into());
-    build.startup_node_asset =
-        (!profile.startup_node_asset.is_empty()).then(|| profile.startup_node_asset.clone());
+    build.output_path = (!profile.output_path.is_empty()).then(|| profile.output_path.clone().into());
+    build.startup_node_asset = (!profile.startup_node_asset.is_empty()).then(|| profile.startup_node_asset.clone());
     build.aot = profile.aot;
     Ok((build, profile))
 }

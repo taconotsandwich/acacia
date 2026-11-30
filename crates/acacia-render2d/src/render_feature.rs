@@ -36,16 +36,10 @@ use glam::Vec2;
 
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera_jobs::camera2d_clears_color;
-use crate::camera_selection::{
-    Render2DView, active_render_camera2d, current_camera2d_job, render2d_view,
-};
+use crate::camera_selection::{Render2DView, active_render_camera2d, current_camera2d_job, render2d_view};
 use crate::camera2d::{PixelsPerUnit, camera2d_clear_color, camera2d_target_size, viewport_rect};
-use crate::effective_sprite::{
-    EffectiveSpriteContributor, resolve_effective_sprite, snapshot_into,
-};
-use crate::instance::{
-    SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16,
-};
+use crate::effective_sprite::{EffectiveSpriteContributor, resolve_effective_sprite, snapshot_into};
+use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::parallax::ParallaxOffset;
 use crate::pipeline::SpriteTargetSpace;
 use crate::rect2::Rect2;
@@ -60,8 +54,8 @@ pub(crate) mod motion;
 #[cfg(feature = "lighting-2d")]
 pub(crate) mod world_lighting;
 pub use contributor::{
-    CollectRenderDraws2D, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D,
-    RenderDrawRegistry2D, RenderPassTarget2D, SubmitRenderDraw2D,
+    CollectRenderDraws2D, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,
+    RenderPassTarget2D, SubmitRenderDraw2D,
 };
 
 /// One sprite ready to be drawn this frame. Carries enough atlas metadata
@@ -325,18 +319,8 @@ pub(crate) fn collect_sprites_into(
             continue;
         };
 
-        let atlas_index = *scratch
-            .atlas_index_by_id
-            .get(&sprite.atlas.id())
-            .unwrap_or(&0);
-        let sort_key = sprite_sort_key(
-            world,
-            c.entity,
-            &c.renderer,
-            c.sort_position,
-            &atlas,
-            atlas_index,
-        );
+        let atlas_index = *scratch.atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
+        let sort_key = sprite_sort_key(world, c.entity, &c.renderer, c.sort_position, &atlas, atlas_index);
 
         let instance = build_instance(
             &c.renderer,
@@ -351,11 +335,9 @@ pub(crate) fn collect_sprites_into(
         // Fall back to the side-table cache populated by
         // `upload_sprite_atlas_textures_system` so runtime-loaded atlases
         // resolve through the asset → Texture → GPU bridge.
-        let atlas_texture = atlas.gpu_texture.or_else(|| {
-            atlas_textures
-                .as_ref()
-                .and_then(|cache| cache.get(sprite.atlas.id()))
-        });
+        let atlas_texture = atlas
+            .gpu_texture
+            .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(sprite.atlas.id())));
         scratch.sprites_with_entity.push((
             c.entity,
             CollectedSprite {
@@ -401,8 +383,7 @@ fn build_instance(
     atlas_index: u32,
 ) -> SpriteInstance {
     let pivot = effective_pivot(renderer, sprite);
-    let (affine_row0, affine_row1) =
-        compose_affine(position, rotation, scale, sprite_size_world(sprite));
+    let (affine_row0, affine_row1) = compose_affine(position, rotation, scale, sprite_size_world(sprite));
 
     // Region UV in atlas-normalized coords. `sprite.rect` is in atlas pixels;
     // divide by atlas dimensions to get [0, 1] UVs.

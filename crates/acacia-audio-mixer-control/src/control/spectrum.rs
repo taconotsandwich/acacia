@@ -8,14 +8,9 @@ impl<H: ControlHost> AudioMixer<H> {
     /// Start analyzing the bus's post-fader output; a tap already running
     /// on the bus is replaced. The first snapshot arrives once a whole hop
     /// has been rendered.
-    pub fn start_spectrum(
-        &mut self,
-        bus: BusId,
-        options: &SpectrumOptions,
-    ) -> Result<(), AudioError> {
+    pub fn start_spectrum(&mut self, bus: BusId, options: &SpectrumOptions) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
-        let analyzer =
-            SpectrumAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
+        let analyzer = SpectrumAnalyzer::new(options, self.resources.sample_rate, Some(&self.memory))?;
         let shared = analyzer.shared();
         self.sender.send(AudioCommand::SetBusAnalyzer {
             bus,

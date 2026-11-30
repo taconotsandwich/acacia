@@ -1,10 +1,9 @@
 use std::collections::BTreeSet;
 
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, DynamicPortPolicy, GraphCapabilities, GraphDiagnostic,
-    GraphDiagnostics, GraphDocument, GraphNode, GraphSchema, GraphSchemaProvider, NodeCapabilities,
-    NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation,
-    descriptor, exact_type_connection,
+    ConnectionDecision, ConnectionEnd, DynamicPortPolicy, GraphCapabilities, GraphDiagnostic, GraphDiagnostics,
+    GraphDocument, GraphNode, GraphSchema, GraphSchemaProvider, NodeCapabilities, NodeKindDescriptor, PortCapacity,
+    PortDescriptor, PortDirection, PortFlags, PortOrientation, descriptor, exact_type_connection,
 };
 
 use crate::{EditorPluginSession, Value, graph_schema, json, plugins::PluginScope};
@@ -60,27 +59,15 @@ fn wire_schema(domain: &str) -> GraphSchema {
         nodes: vec![
             node_kind(
                 "test.editor.rs.graph.node.number",
-                vec![port(
-                    "test.editor.rs.graph.port.number",
-                    PortDirection::Output,
-                    FLOAT,
-                )],
+                vec![port("test.editor.rs.graph.port.number", PortDirection::Output, FLOAT)],
             ),
             node_kind(
                 "test.editor.rs.graph.node.label",
-                vec![port(
-                    "test.editor.rs.graph.port.label",
-                    PortDirection::Output,
-                    TEXT,
-                )],
+                vec![port("test.editor.rs.graph.port.label", PortDirection::Output, TEXT)],
             ),
             node_kind(
                 "test.editor.rs.graph.node.print",
-                vec![port(
-                    "test.editor.rs.graph.port.print",
-                    PortDirection::Input,
-                    ANY,
-                )],
+                vec![port("test.editor.rs.graph.port.print", PortDirection::Input, ANY)],
             ),
         ],
         templates: Vec::new(),
@@ -110,11 +97,7 @@ impl GraphSchemaProvider for Wires {
         output: ConnectionEnd<'_>,
         input: ConnectionEnd<'_>,
     ) -> ConnectionDecision {
-        if graph
-            .edges
-            .iter()
-            .any(|edge| edge.to.port == Some(input.port.id))
-        {
+        if graph.edges.iter().any(|edge| edge.to.port == Some(input.port.id)) {
             ConnectionDecision::Rejected {
                 code: "wires.occupied".to_string(),
                 message: "the input already has a wire".to_string(),
@@ -174,8 +157,7 @@ fn a_session_reads_each_declared_schema_and_reports_a_mislabelled_one() {
     assert_eq!(failures.len(), 1);
     let failure = failures[0].as_str().unwrap();
     assert!(
-        failure.contains("test.editor.rs.mislabelled")
-            && failure.contains("test.editor.rs.elsewhere"),
+        failure.contains("test.editor.rs.mislabelled") && failure.contains("test.editor.rs.elsewhere"),
         "{failure}"
     );
 }

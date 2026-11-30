@@ -49,9 +49,7 @@ fn curve_shapes_and_targets_round_trip() {
 fn owner_scope_round_trips_and_excludes_global() {
     round_trip(&ParameterFlags::OWNER);
     round_trip(&continuous("level", ParameterFlags::OWNER));
-    continuous("level", ParameterFlags::OWNER)
-        .validate()
-        .unwrap();
+    continuous("level", ParameterFlags::OWNER).validate().unwrap();
     assert_invalid(
         continuous("level", ParameterFlags::OWNER | ParameterFlags::GLOBAL).validate(),
         "flags",
@@ -85,11 +83,7 @@ fn layer_targets_must_name_a_layer() {
 #[test]
 fn events_refuse_bus_targets_for_good() {
     for target in bus_targets() {
-        for flags in [
-            ParameterFlags::GLOBAL,
-            ParameterFlags::OWNER,
-            ParameterFlags::empty(),
-        ] {
+        for flags in [ParameterFlags::GLOBAL, ParameterFlags::OWNER, ParameterFlags::empty()] {
             let mut definition = single();
             definition.parameters = vec![continuous("level", flags)];
             definition.automation = vec![automation("level", target.clone())];

@@ -23,17 +23,12 @@ impl GpuClouds {
         atmosphere: Option<&Atmosphere>,
         pre_exposure: f32,
     ) -> Self {
-        let time = world
-            .get_resource::<Time>()
-            .map_or(0.0, |time| time.total_secs());
+        let time = world.get_resource::<Time>().map_or(0.0, |time| time.total_secs());
         let sea_level = atmosphere.map_or(0.0, |atmosphere| atmosphere.sea_level);
         let lights = atmosphere_lights(world, pre_exposure).map(|light| {
             let transmission = atmosphere.map_or(Vec3::ONE, |atmosphere| {
-                let radius = atmosphere.planet_radius
-                    + (clouds.bottom_altitude + clouds.thickness * 0.5) * 0.001;
-                atmosphere
-                    .medium()
-                    .transmittance_to_top(radius, light.direction().y)
+                let radius = atmosphere.planet_radius + (clouds.bottom_altitude + clouds.thickness * 0.5) * 0.001;
+                atmosphere.medium().transmittance_to_top(radius, light.direction().y)
             });
             GpuSkyLight::new(light.direction(), light.illuminance() * transmission)
         });

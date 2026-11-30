@@ -30,8 +30,7 @@ impl ViewportRenderer {
             }
         }
         for point in &self.extension_gizmo_points {
-            let Some((x, y)) = self.project_to_screen(Vec3::from_array(point.position), view_proj)
-            else {
+            let Some((x, y)) = self.project_to_screen(Vec3::from_array(point.position), view_proj) else {
                 continue;
             };
             for row in -POINT_HALF_SIZE..=POINT_HALF_SIZE {

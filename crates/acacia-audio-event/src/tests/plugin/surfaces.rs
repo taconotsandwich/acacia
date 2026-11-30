@@ -13,10 +13,7 @@ use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 fn material(occlusion: f32, obstruction: f32) -> AudioSurfaceMaterial {
     AudioSurfaceMaterial {
         name: "Material".into(),
-        transmission: acacia_audio_spatial::spatial::occlusion::OcclusionParams {
-            occlusion,
-            obstruction,
-        },
+        transmission: acacia_audio_spatial::spatial::occlusion::OcclusionParams { occlusion, obstruction },
         absorption: [0.0; 3],
     }
 }
@@ -100,19 +97,13 @@ fn a_material_nothing_resolves_is_an_issue_and_the_wall_stays_opaque() {
     let audio = app.world.resource::<AudioState>();
     let issues = audio.room_issues();
     assert_eq!(issues.len(), 1, "{issues:?}");
-    assert!(
-        issues[0].starts_with("surface material 'missing':"),
-        "{issues:?}"
-    );
+    assert!(issues[0].starts_with("surface material 'missing':"), "{issues:?}");
 }
 
 #[test]
 fn a_material_with_no_asset_server_is_an_issue() {
     let mut materials = SurfaceMaterials::default();
-    assert_eq!(
-        materials.transmission("wall", &AudioBanks::default(), None),
-        None
-    );
+    assert_eq!(materials.transmission("wall", &AudioBanks::default(), None), None);
     assert_eq!(
         materials.issues().collect::<Vec<_>>(),
         ["surface material 'wall': no asset server resolves this reference"]
@@ -135,10 +126,7 @@ fn a_material_that_fails_to_load_is_an_issue() {
 #[test]
 fn a_surface_with_no_material_resolves_nothing() {
     let mut materials = SurfaceMaterials::default();
-    assert_eq!(
-        materials.transmission("", &AudioBanks::default(), None),
-        None
-    );
+    assert_eq!(materials.transmission("", &AudioBanks::default(), None), None);
     assert!(materials.issues().next().is_none());
 }
 
@@ -179,9 +167,7 @@ fn the_same_wall_without_the_bank_is_an_issue_and_stays_opaque() {
     let audio = app.world.resource::<AudioState>();
     assert_eq!(
         audio.room_issues(),
-        [format!(
-            "surface material '{reference}': it could not be loaded"
-        )]
+        [format!("surface material '{reference}': it could not be loaded")]
     );
 }
 
@@ -226,10 +212,7 @@ fn a_bank_holds_its_material_until_no_wall_names_it() {
         assert!(issues.is_empty(), "{issues:?}");
 
         // Once no wall names it, the unload finishes and nothing retains it.
-        app.world
-            .get_component_mut::<AudioRoom>(hall)
-            .unwrap()
-            .wall_material = None;
+        app.world.get_component_mut::<AudioRoom>(hall).unwrap().wall_material = None;
         level(&mut app);
         assert!(banks.info(bank).is_err(), "the bank unloaded");
         assert!(version.upgrade().is_none(), "nothing retains the material");
@@ -246,10 +229,7 @@ fn a_bank_no_wall_names_any_more_trims_as_any_other() {
     assert!(level(&mut app) > 0.0);
 
     // The wall names another material, and the scene lets this one go.
-    app.world
-        .get_component_mut::<AudioRoom>(hall)
-        .unwrap()
-        .wall_material = Some("missing".into());
+    app.world.get_component_mut::<AudioRoom>(hall).unwrap().wall_material = Some("missing".into());
     level(&mut app);
     assert_eq!(banks.info(bank).unwrap().residency_leases, 0);
     banks.trim(0);

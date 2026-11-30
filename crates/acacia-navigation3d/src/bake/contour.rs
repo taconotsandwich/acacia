@@ -59,10 +59,7 @@ pub(crate) struct ContourSet {
 /// produce multiple boundary loops; this routine stitches inner loops into
 /// the outer loop with a "bridge" (a doubled edge) so the resulting outline
 /// is a single simple polygon that ear-clipping can triangulate.
-pub(crate) fn trace_contours(
-    chf: &CompactHeightfield,
-    settings: &NavMeshBakeSettings3D,
-) -> ContourSet {
+pub(crate) fn trace_contours(chf: &CompactHeightfield, settings: &NavMeshBakeSettings3D) -> ContourSet {
     let mut contours: Vec<Contour> = Vec::new();
 
     // Precompute per-cell "is boundary" flags so we don't re-evaluate during
@@ -78,12 +75,11 @@ pub(crate) fn trace_contours(
         }
         for dir in 0..4 {
             let n_idx = chf.spans[idx].neighbors[dir];
-            let nr =
-                if n_idx == NEIGHBOR_NONE || chf.spans[n_idx as usize].area == AREA_NOT_WALKABLE {
-                    OUTSIDE_REGION
-                } else {
-                    chf.spans[n_idx as usize].region_id
-                };
+            let nr = if n_idx == NEIGHBOR_NONE || chf.spans[n_idx as usize].area == AREA_NOT_WALKABLE {
+                OUTSIDE_REGION
+            } else {
+                chf.spans[n_idx as usize].region_id
+            };
             if nr != r {
                 *boundary_flag |= 1u8 << dir;
             }
@@ -97,8 +93,7 @@ pub(crate) fn trace_contours(
     let mut edge_visited = vec![[false; 4]; n_cells];
 
     // Group loops by region id.
-    let mut loops_per_region: hashbrown::HashMap<u16, Vec<Vec<ContourVertex>>> =
-        hashbrown::HashMap::new();
+    let mut loops_per_region: hashbrown::HashMap<u16, Vec<Vec<ContourVertex>>> = hashbrown::HashMap::new();
     let mut area_per_region: hashbrown::HashMap<u16, u8> = hashbrown::HashMap::new();
 
     for start_idx in 0..n_cells {
@@ -121,9 +116,7 @@ pub(crate) fn trace_contours(
             if raw.len() < 3 {
                 continue;
             }
-            area_per_region
-                .entry(region)
-                .or_insert(chf.spans[start_idx].area);
+            area_per_region.entry(region).or_insert(chf.spans[start_idx].area);
             loops_per_region.entry(region).or_default().push(raw);
         }
     }
@@ -135,16 +128,8 @@ pub(crate) fn trace_contours(
         let raws = loops_per_region.remove(&region).unwrap();
         let area_id = area_per_region.get(&region).copied().unwrap_or(0);
         // Identify the outer loop (largest signed area, CCW positive).
-        let mut areas: Vec<(usize, f32)> = raws
-            .iter()
-            .enumerate()
-            .map(|(i, l)| (i, signed_area(l)))
-            .collect();
-        areas.sort_by(|a, b| {
-            b.1.abs()
-                .partial_cmp(&a.1.abs())
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
+        let mut areas: Vec<(usize, f32)> = raws.iter().enumerate().map(|(i, l)| (i, signed_area(l))).collect();
+        areas.sort_by(|a, b| b.1.abs().partial_cmp(&a.1.abs()).unwrap_or(std::cmp::Ordering::Equal));
         let outer_idx = areas[0].0;
         let outer_loop = &raws[outer_idx];
 
@@ -456,13 +441,7 @@ fn simplify_contour(raw: &[ContourVertex], max_error_world: f32, cs: f32) -> Vec
     dedupe_consecutive(&simplified)
 }
 
-fn douglas_peucker(
-    pts: &[ContourVertex],
-    start: usize,
-    end: usize,
-    epsilon_cells: f32,
-    keep: &mut [bool],
-) {
+fn douglas_peucker(pts: &[ContourVertex], start: usize, end: usize, epsilon_cells: f32, keep: &mut [bool]) {
     if end <= start + 1 {
         return;
     }
@@ -532,11 +511,7 @@ fn dedupe_consecutive(verts: &[ContourVertex]) -> Vec<ContourVertex> {
 // Edge subdivision (max_edge_length)
 // ---------------------------------------------------------------------------
 
-fn enforce_max_edge_length(
-    verts: &[ContourVertex],
-    max_edge_length_world: f32,
-    cs: f32,
-) -> Vec<ContourVertex> {
+fn enforce_max_edge_length(verts: &[ContourVertex], max_edge_length_world: f32, cs: f32) -> Vec<ContourVertex> {
     if verts.len() < 2 || max_edge_length_world <= 0.0 {
         return verts.to_vec();
     }

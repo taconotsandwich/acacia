@@ -36,9 +36,9 @@ pub(super) fn qualify_context(
             storage::environment_difference(&candidate, &expected, &target.id, true)
         })
         .or_else(|| {
-            previous.as_ref().and_then(|batch| {
-                storage::environment_difference(&candidate, &observed(batch), &target.id, true)
-            })
+            previous
+                .as_ref()
+                .and_then(|batch| storage::environment_difference(&candidate, &observed(batch), &target.id, true))
         });
     if let Some(reason) = &reason {
         for batch in std::iter::once(current).chain(previous) {

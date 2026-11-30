@@ -16,8 +16,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_video::{
-    DecodeInterrupt, FileSource, MemorySource, VideoDecoder, VideoError, VideoFrame, VideoMetadata,
-    VideoSource,
+    DecodeInterrupt, FileSource, MemorySource, VideoDecoder, VideoError, VideoFrame, VideoMetadata, VideoSource,
 };
 use ffmpeg_next as ff;
 
@@ -30,8 +29,7 @@ use decoder::FfmpegSource;
 mod transcode;
 
 pub use transcode::{
-    PROFILE_VERSION, SerializedVideoEncoder, TranscodeOptions, TranscodeReport, transcode,
-    transcode_path,
+    PROFILE_VERSION, SerializedVideoEncoder, TranscodeOptions, TranscodeReport, transcode, transcode_path,
 };
 
 pub(crate) fn check_deadline(
@@ -49,12 +47,8 @@ pub(crate) fn check_deadline(
 
 pub(crate) fn stream_error(kind: &str, index: usize, error: VideoError) -> VideoError {
     match error {
-        VideoError::Decode(message) => {
-            VideoError::Decode(format!("{kind} stream {index}: {message}"))
-        }
-        VideoError::Unsupported(message) => {
-            VideoError::Unsupported(format!("{kind} stream {index}: {message}"))
-        }
+        VideoError::Decode(message) => VideoError::Decode(format!("{kind} stream {index}: {message}")),
+        VideoError::Unsupported(message) => VideoError::Unsupported(format!("{kind} stream {index}: {message}")),
         error => error,
     }
 }
@@ -77,18 +71,12 @@ pub(crate) fn input_decoder_open_error(
 
 /// Read a container's metadata without decoding all of it.
 pub fn probe(bytes: &[u8]) -> Result<VideoMetadata, VideoError> {
-    Ok(VideoMetadata::from_decoder(&open(
-        MemorySource::new(bytes),
-        false,
-    )?))
+    Ok(VideoMetadata::from_decoder(&open(MemorySource::new(bytes), false)?))
 }
 
 /// Probe a filesystem source without copying the complete container.
 pub fn probe_path(path: &Path) -> Result<VideoMetadata, VideoError> {
-    Ok(VideoMetadata::from_decoder(&open(
-        FileSource::open(path)?,
-        false,
-    )?))
+    Ok(VideoMetadata::from_decoder(&open(FileSource::open(path)?, false)?))
 }
 
 /// Read what a container states about itself, opening no codec at all.
@@ -123,10 +111,7 @@ pub fn validate(bytes: &[u8]) -> Result<VideoMetadata, VideoError> {
 }
 
 /// Validate raw container bytes, stopping between packets once `deadline` has passed.
-pub fn validate_with_deadline(
-    bytes: &[u8],
-    deadline: Option<Instant>,
-) -> Result<VideoMetadata, VideoError> {
+pub fn validate_with_deadline(bytes: &[u8], deadline: Option<Instant>) -> Result<VideoMetadata, VideoError> {
     validate_source(MemorySource::new(bytes), deadline)
 }
 
@@ -136,10 +121,7 @@ pub fn validate_path(path: &Path) -> Result<VideoMetadata, VideoError> {
 }
 
 /// Validate a filesystem source, stopping between packets once `deadline` has passed.
-pub fn validate_path_with_deadline(
-    path: &Path,
-    deadline: Option<Instant>,
-) -> Result<VideoMetadata, VideoError> {
+pub fn validate_path_with_deadline(path: &Path, deadline: Option<Instant>) -> Result<VideoMetadata, VideoError> {
     validate_source(FileSource::open(path)?, deadline)
 }
 
@@ -161,19 +143,14 @@ fn inspect_source(source: Arc<dyn VideoSource>) -> Result<SourceInspection, Vide
     decoder::inspect(FfmpegSource::new(source)?)
 }
 
-fn inspect_video_profile_source(
-    source: Arc<dyn VideoSource>,
-) -> Result<SourceVideoProfile, VideoError> {
+fn inspect_video_profile_source(source: Arc<dyn VideoSource>) -> Result<SourceVideoProfile, VideoError> {
     if source.size() == 0 {
         return Err(VideoError::Empty);
     }
     decoder::inspect_profile(FfmpegSource::new(source)?)
 }
 
-fn validate_source(
-    source: Arc<dyn VideoSource>,
-    deadline: Option<Instant>,
-) -> Result<VideoMetadata, VideoError> {
+fn validate_source(source: Arc<dyn VideoSource>, deadline: Option<Instant>) -> Result<VideoMetadata, VideoError> {
     let mut decoder = open_with_deadline(source, true, deadline)?;
     let mut metadata = VideoMetadata::from_decoder(&decoder);
     let mut frame_count = 0;

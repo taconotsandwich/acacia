@@ -1,9 +1,7 @@
 //! Inspector node actions during play: each part of a node an action changes
 //! reaches the running game, the way a field edit's one part does.
 
-use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-};
+use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
 
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 
@@ -29,29 +27,17 @@ pub(super) fn lamp_and_fan_state() -> crate::state::EditorState {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    fan.fields.push(acacia_api_desc::field_descriptor!(
-        "speed",
-        "Speed",
-        FieldType::F32
-    ));
+    fan.fields
+        .push(acacia_api_desc::field_descriptor!("speed", "Speed", FieldType::F32));
     let mut manifest = state.component_manifest().cloned().expect("lamp manifest");
     manifest.components.push(fan);
     state.set_component_manifest(manifest);
-    let mut spin = crate::state::ScriptBehaviorEntry::managed(
-        "Game.Spin",
-        "Spin",
-        1,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
+    let mut spin =
+        crate::state::ScriptBehaviorEntry::managed("Game.Spin", "Spin", 1, 0, crate::state::ScriptDimension::General)
+            .unwrap();
     spin.descriptor
         .fields
-        .push(acacia_api_desc::field_descriptor!(
-            "speed",
-            "Speed",
-            FieldType::F32
-        ));
+        .push(acacia_api_desc::field_descriptor!("speed", "Speed", FieldType::F32));
     state.set_script_behavior_manifest(vec![spin], None);
     state
 }
@@ -117,8 +103,7 @@ fn reverting_an_instance_during_play_reaches_each_member_it_changed() {
 fn route(session: &mut EditorSession, api: &str, arguments: Vec<(&str, EditorHostValue)>) {
     let node = session.snapshot().nodes[0].id.clone();
     let request = arguments.into_iter().fold(
-        EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}"))
-            .with_argument("node", node.into()),
+        EditorHostRequest::new(format!("Acacia.Editor.Inspection.Inspector.{api}")).with_argument("node", node.into()),
         |request, (name, value)| request.with_argument(name, value),
     );
     let response = EditorHost::new().dispatch(session, request);
@@ -142,10 +127,7 @@ fn world_inspector_component_field_route_during_play_reaches_the_running_game() 
     assert!(component.is_success(), "component field: {component:?}");
     assert_eq!(
         *live_edits.lock().unwrap(),
-        [(
-            "Lamp".to_string(),
-            LiveNodeEdit::ComponentFields("Light".to_string())
-        )]
+        [("Lamp".to_string(), LiveNodeEdit::ComponentFields("Light".to_string()))]
     );
     session.exit_play_mode().unwrap();
 }
@@ -153,11 +135,7 @@ fn world_inspector_component_field_route_during_play_reaches_the_running_game() 
 #[test]
 fn world_inspector_script_field_route_during_play_reaches_the_running_game() {
     let mut session = lamp_and_fan_session();
-    route(
-        &mut session,
-        "AttachScript",
-        vec![("script", "Game.Spin".into())],
-    );
+    route(&mut session, "AttachScript", vec![("script", "Game.Spin".into())]);
     let (mut session, live_edits) = playing(session);
     let node = session.snapshot().nodes[0].id.clone();
     let response = EditorHost::new().dispatch(
@@ -183,11 +161,7 @@ fn world_inspector_script_field_route_during_play_reaches_the_running_game() {
 fn host_inspector_routes_during_play_reach_the_running_game() {
     let (mut session, live_edits) = playing(lamp_and_fan_session());
 
-    route(
-        &mut session,
-        "AttachComponent",
-        vec![("componentType", "Fan".into())],
-    );
+    route(&mut session, "AttachComponent", vec![("componentType", "Fan".into())]);
     route(
         &mut session,
         "SetValue",
@@ -196,41 +170,19 @@ fn host_inspector_routes_during_play_reach_the_running_game() {
             ("path", "speed".into()),
             (
                 "value",
-                object([
-                    ("kind", "Double".into()),
-                    ("doubleValue", EditorHostValue::F64(3.0)),
-                ]),
+                object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(3.0))]),
             ),
         ],
     );
-    route(
-        &mut session,
-        "ResetComponent",
-        vec![("componentType", "Light".into())],
-    );
+    route(&mut session, "ResetComponent", vec![("componentType", "Light".into())]);
     route(
         &mut session,
         "SetSectionEnabled",
-        vec![
-            ("section", "Light".into()),
-            ("enabled", EditorHostValue::Bool(false)),
-        ],
+        vec![("section", "Light".into()), ("enabled", EditorHostValue::Bool(false))],
     );
-    route(
-        &mut session,
-        "RemoveComponent",
-        vec![("componentType", "Fan".into())],
-    );
-    route(
-        &mut session,
-        "AttachScript",
-        vec![("script", "Game.Spin".into())],
-    );
-    route(
-        &mut session,
-        "DetachScript",
-        vec![("script", "Game.Spin".into())],
-    );
+    route(&mut session, "RemoveComponent", vec![("componentType", "Fan".into())]);
+    route(&mut session, "AttachScript", vec![("script", "Game.Spin".into())]);
+    route(&mut session, "DetachScript", vec![("script", "Game.Spin".into())]);
 
     let sent = |edit| ("Lamp".to_string(), edit);
     assert_eq!(

@@ -26,16 +26,10 @@ pub(super) struct DeferredEffects {
     effects: Mutex<Vec<Effect>>,
 }
 impl DeferredEffects {
-    pub fn commands(
-        &mut self,
-        commands: Vec<CoreCommand>,
-        states: Vec<DeferredStateWrite>,
-    ) -> bool {
+    pub fn commands(&mut self, commands: Vec<CoreCommand>, states: Vec<DeferredStateWrite>) -> bool {
         let barrier = !commands.is_empty() || !states.is_empty();
         if barrier {
-            self.effects
-                .get_mut()
-                .push(Effect::Commands(commands, states));
+            self.effects.get_mut().push(Effect::Commands(commands, states));
         }
         barrier
     }
@@ -99,13 +93,7 @@ impl DeferredInstantiation {
         });
         if outcome.is_err() {
             self.handle.fault(BehaviorFault::Panicked);
-            record_fault(
-                registry,
-                self.entity,
-                self.owner,
-                BehaviorFault::Panicked,
-                report,
-            );
+            record_fault(registry, self.entity, self.owner, BehaviorFault::Panicked, report);
         }
     }
 }

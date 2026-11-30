@@ -3,13 +3,10 @@ use super::*;
 #[test]
 fn asset_references_include_texture_and_material_slots_without_empty_defaults() {
     let mut settings = ModelImportSettings::default();
-    settings.textures.insert(
-        "albedo.png".to_owned(),
-        " project://assets/albedo.png ".to_owned(),
-    );
     settings
         .textures
-        .insert("unused.png".to_owned(), " ".to_owned());
+        .insert("albedo.png".to_owned(), " project://assets/albedo.png ".to_owned());
+    settings.textures.insert("unused.png".to_owned(), " ".to_owned());
     settings.materials.insert(
         "Body".to_owned(),
         MaterialSettingsFile {

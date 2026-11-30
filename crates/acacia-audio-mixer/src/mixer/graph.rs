@@ -86,20 +86,13 @@ impl BusGraph {
     ) -> Result<Box<Self>, AudioError> {
         let limits = limits.normalized();
         let layout = GraphLayout::from_config(config, memory)?;
-        let storage = memory.reserve(
-            acacia_audio_core::AudioMemoryCategory::Dsp,
-            size_of::<Self>() as u64,
-        )?;
+        let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
         let preparation = PreparedConfig::new(config, memory)?;
         let scratch = GraphScratch::new(limits, memory)?;
         let buses = DspBuffer::try_from_fn(layout.routes.len(), memory, |index| {
             let route = &layout.routes[index];
             let (name, volume_db, effects) = if index == 0 {
-                (
-                    "Master",
-                    config.master.volume_db,
-                    config.master.effects.as_slice(),
-                )
+                ("Master", config.master.volume_db, config.master.effects.as_slice())
             } else {
                 let bus = &config.buses[index - 1];
                 (bus.name.as_str(), bus.volume_db, bus.effects.as_slice())
@@ -129,10 +122,7 @@ impl BusGraph {
         let vcas = DspBuffer::try_from_fn(config.vcas.len(), memory, |index| {
             let vca = &config.vcas[index];
             let volume = db_to_linear(vca.volume_db);
-            let name_storage = memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Dsp,
-                vca.name.len() as u64,
-            )?;
+            let name_storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, vca.name.len() as u64)?;
             Ok(Vca {
                 name: vca.name.clone(),
                 volume,
@@ -149,12 +139,8 @@ impl BusGraph {
             limits,
             sample_rate: config.sample_rate,
             defaults: DspBuffer::try_from_fn(buses.len(), memory, |index| Ok(buses[index].volume))?,
-            vca_defaults: DspBuffer::try_from_fn(vcas.len(), memory, |index| {
-                Ok(vcas[index].volume)
-            })?,
-            send_automation: DspBuffer::try_from_fn(layout.sends.len(), memory, |_| {
-                Ok(Default::default())
-            })?,
+            vca_defaults: DspBuffer::try_from_fn(vcas.len(), memory, |index| Ok(vcas[index].volume))?,
+            send_automation: DspBuffer::try_from_fn(layout.sends.len(), memory, |_| Ok(Default::default()))?,
             hdr: HdrWindows::new(buses.len(), limits, memory)?,
             default_layout: layout.copy(memory)?,
             layout,
@@ -198,9 +184,7 @@ impl BusGraph {
         analyzer: Option<Box<dyn AudioAnalyzer>>,
     ) -> Option<Box<dyn AudioAnalyzer>> {
         match self.find_bus_mut(bus) {
-            Some(bus) if slot < MAX_BUS_ANALYZERS => {
-                std::mem::replace(&mut bus.analyzers[slot], analyzer)
-            }
+            Some(bus) if slot < MAX_BUS_ANALYZERS => std::mem::replace(&mut bus.analyzers[slot], analyzer),
             _ => analyzer,
         }
     }
@@ -241,21 +225,14 @@ impl BusGraph {
                 self.buses[index].mix_buffer[..samples].fill(0.0);
                 self.buses[index].observe(samples, channels, rate, start_sample);
                 if let Some(compensation) = compensation.as_deref_mut() {
-                    compensation.record_key(
-                        index,
-                        &self.buses[index].mix_buffer[..samples],
-                        start_sample,
-                    );
+                    compensation.record_key(index, &self.buses[index].mix_buffer[..samples], start_sample);
                 }
                 self.profile.bus(index, stopwatch.elapsed());
                 continue;
             }
-            self.scratch.modulation_inputs.prepare(
-                &self.buses[index].modulators,
-                &self.buses,
-                start_sample,
-                frames,
-            );
+            self.scratch
+                .modulation_inputs
+                .prepare(&self.buses[index].modulators, &self.buses, start_sample, frames);
             self.scratch.modulation.prepare(
                 &mut self.buses[index].modulators,
                 frames,
@@ -264,10 +241,7 @@ impl BusGraph {
             );
             let modulates_gain = self.scratch.modulation.has(ModulationTarget::Volume);
             if let Some(duck) = route.sidechain {
-                let key = self
-                    .layout
-                    .index(duck.key_bus)
-                    .expect("validated sidechain key");
+                let key = self.layout.index(duck.key_bus).expect("validated sidechain key");
                 let mut previous = self.buses[index].duck_gain;
                 super::ducking::gains(
                     &self.buses[key].mix_buffer[..samples],
@@ -323,13 +297,8 @@ impl BusGraph {
             );
             {
                 let bus = &mut self.buses[index];
-                for (frame_index, frame) in bus.mix_buffer[..samples]
-                    .chunks_exact_mut(channels)
-                    .enumerate()
-                {
-                    let vca_gain = route
-                        .vca
-                        .map_or(1.0, |vca| self.vcas[vca as usize].gains[frame_index]);
+                for (frame_index, frame) in bus.mix_buffer[..samples].chunks_exact_mut(channels).enumerate() {
+                    let vca_gain = route.vca.map_or(1.0, |vca| self.vcas[vca as usize].gains[frame_index]);
                     let gain = bus.fade.advance()
                         * bus
                             .gain_automation
@@ -344,9 +313,7 @@ impl BusGraph {
                         gain
                     };
                     let gain = gain
-                        * bus
-                            .snapshot
-                            .gain_at(start_sample.saturating_add(frame_index as u64))
+                        * bus.snapshot.gain_at(start_sample.saturating_add(frame_index as u64))
                         * vca_gain
                         * self.scratch.duck_gains[frame_index]
                         * if bus.muted { 0.0 } else { 1.0 };
@@ -417,8 +384,7 @@ impl BusGraph {
                 tap,
             };
             let modulated = self.scratch.modulation.has(target);
-            if send.source as usize == source && send.tap == tap && (send.level > 0.0 || modulated)
-            {
+            if send.source as usize == source && send.tap == tap && (send.level > 0.0 || modulated) {
                 if !self.solo.bus_route(source, send.target as usize) {
                     if let Some(compensation) = compensation.as_deref_mut() {
                         compensation.skip_bus(self.layout.routes.len() + slot);
@@ -437,13 +403,11 @@ impl BusGraph {
                         route: self.layout.routes.len() + slot,
                         tap: if tap == SendTap::PreFader { 1 } else { 2 },
                     },
-                    (self.send_automation[slot].bounds().is_some() || modulated).then_some(
-                        SendControl {
-                            curve: &self.send_automation[slot],
-                            modulation: modulated.then_some((&self.scratch.modulation, target)),
-                            buffer: &mut self.scratch.send_buffer,
-                        },
-                    ),
+                    (self.send_automation[slot].bounds().is_some() || modulated).then_some(SendControl {
+                        curve: &self.send_automation[slot],
+                        modulation: modulated.then_some((&self.scratch.modulation, target)),
+                        buffer: &mut self.scratch.send_buffer,
+                    }),
                     compensation.as_deref_mut(),
                 );
             }
@@ -456,12 +420,8 @@ impl BusGraph {
             curve.disable();
         }
         self.solo = Default::default();
-        self.layout
-            .routes
-            .copy_from_slice(&self.default_layout.routes);
-        self.layout
-            .sends
-            .copy_from_slice(&self.default_layout.sends);
+        self.layout.routes.copy_from_slice(&self.default_layout.routes);
+        self.layout.sends.copy_from_slice(&self.default_layout.sends);
         self.layout.order = self.default_layout.order;
         for (bus, volume) in self.buses.iter_mut().zip(&self.defaults) {
             bus.volume = *volume;
@@ -474,11 +434,7 @@ impl BusGraph {
             bus.duck_gain = 1.0;
             bus.sidechain_levels.reset();
             for modulator in bus.modulators.iter_mut().flatten() {
-                modulator.control(
-                    acacia_audio_voice::voice::modulation::ModulatorAction::Restart {
-                        release: false,
-                    },
-                );
+                modulator.control(acacia_audio_voice::voice::modulation::ModulatorAction::Restart { release: false });
             }
             bus.effects.reset();
             bus.effects.disable_automation();
@@ -550,9 +506,7 @@ fn add_bus(
                 * curve
                     .value_at(mix.start_sample.saturating_add(frame as u64))
                     .unwrap_or(1.0);
-            let gain = modulation.map_or(gain, |(block, target)| {
-                block.apply(target, frame, gain).max(0.0) as f32
-            });
+            let gain = modulation.map_or(gain, |(block, target)| block.apply(target, frame, gain).max(0.0) as f32);
             for (output, input) in output.iter_mut().zip(input) {
                 *output = input * gain;
             }

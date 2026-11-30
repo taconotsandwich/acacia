@@ -15,11 +15,7 @@ fn main() {
     }
 }
 
-#[cfg(all(
-    not(target_arch = "wasm32"),
-    not(feature = "server"),
-    feature = "internal-window"
-))]
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "server"), feature = "internal-window"))]
 fn main() {
     #[cfg(feature = "scripting")]
     {
@@ -61,9 +57,7 @@ fn main() {
 /// Boot with the user overrides this process was started with.
 #[cfg(not(target_arch = "wasm32"))]
 fn boot() -> acacia_runtime::AppBoot<'static> {
-    acacia_runtime::AppBoot::default().overrides(acacia_runtime::EnvOverrides::read(|name| {
-        std::env::var_os(name)
-    }))
+    acacia_runtime::AppBoot::default().overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)))
 }
 
 // The bin target has no browser boot path (the wasm build ships the cdylib's

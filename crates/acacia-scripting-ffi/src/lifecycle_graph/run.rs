@@ -23,11 +23,7 @@ pub(crate) fn prepare_late_update(world: &mut World) {
     prepare_lifecycle_frame(world, Phase::LateUpdate);
 }
 
-pub(crate) fn run_fallback_stage(
-    world: &mut World,
-    stage: ManagedLifecycleStage,
-    script_type_id: ScriptTypeId,
-) {
+pub(crate) fn run_fallback_stage(world: &mut World, stage: ManagedLifecycleStage, script_type_id: ScriptTypeId) {
     let (cancelled, entries, delta_seconds) = {
         let frame = world.resource::<ManagedLifecycleFrame>();
         (

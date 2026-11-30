@@ -18,9 +18,7 @@
 
 use acacia_app::App;
 use acacia_gpu::TextureHandle;
-use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature,
-};
+use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature};
 use acacia_post::{CompositeFeature, SsaoConfig, SsrConfig, TonemapFeature};
 use acacia_render::RenderPipeline;
 use acacia_render::debug::compiled_pass_names;
@@ -63,19 +61,15 @@ fn build_full_advanced_graph(app: &App) -> RenderGraph {
 fn full_advanced_pipeline_pass_order_snapshot() {
     let mut app = App::new();
     app.add_resource(base_pipeline());
-    app.add_plugin(AdvancedRenderingPlugin::with_config(
-        AdvancedRenderingConfig {
-            ssao: Some(SsaoConfig::default()),
-            ssr: Some(SsrConfig::default()),
-            decals: true,
-            ..Default::default()
-        },
-    ));
+    app.add_plugin(AdvancedRenderingPlugin::with_config(AdvancedRenderingConfig {
+        ssao: Some(SsaoConfig::default()),
+        ssr: Some(SsrConfig::default()),
+        decals: true,
+        ..Default::default()
+    }));
 
     let graph = build_full_advanced_graph(&app);
-    let compiled = graph
-        .compile()
-        .expect("advanced render graph should compile cleanly");
+    let compiled = graph.compile().expect("advanced render graph should compile cleanly");
     let names: Vec<String> = compiled_pass_names(&graph, &compiled)
         .into_iter()
         .map(|s| s.to_string())

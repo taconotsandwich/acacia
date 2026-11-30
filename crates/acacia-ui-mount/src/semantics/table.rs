@@ -40,12 +40,7 @@ pub fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityT
         let projection = state.collections.projection(view)?;
         if node == table.view {
             return Some(WindowAccessibilityTableInfo {
-                row_count: Some(
-                    state
-                        .collection_records(state.collection_views[view].collection)?
-                        .len() as u32
-                        + 1,
-                ),
+                row_count: Some(state.collection_records(state.collection_views[view].collection)?.len() as u32 + 1),
                 column_count: Some(table.columns.len() as u32),
                 ..Default::default()
             });
@@ -56,11 +51,7 @@ pub fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityT
                 ..Default::default()
             });
         }
-        if let Some(column) = table
-            .columns
-            .iter()
-            .position(|column| column.header == node)
-        {
+        if let Some(column) = table.columns.iter().position(|column| column.header == node) {
             let field = table.columns[column].field;
             return Some(WindowAccessibilityTableInfo {
                 row_index: Some(0),
@@ -74,10 +65,7 @@ pub fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityT
         }
         for ((_, item), &logical) in projection.mounted.iter().zip(&projection.rows.indices) {
             let root = projection.items[*item].root;
-            let column = table
-                .columns
-                .iter()
-                .position(|column| root + column.cell == node);
+            let column = table.columns.iter().position(|column| root + column.cell == node);
             if node == root || column.is_some() {
                 return Some(WindowAccessibilityTableInfo {
                     row_index: Some(logical as u32 + 1),

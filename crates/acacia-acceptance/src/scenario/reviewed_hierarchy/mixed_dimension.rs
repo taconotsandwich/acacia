@@ -1,8 +1,8 @@
 use super::{
     contract::{
-        CallbackCommandProjection, CallbackDropZone, CallbackErrorKind, CallbackRefreshHint,
-        CallbackStatus, HierarchyCallbackObservation, HierarchyUiOracleError,
-        UiDiagnosticProjection, finish, qualify_callback_identity, require_equal,
+        CallbackCommandProjection, CallbackDropZone, CallbackErrorKind, CallbackRefreshHint, CallbackStatus,
+        HierarchyCallbackObservation, HierarchyUiOracleError, UiDiagnosticProjection, finish,
+        qualify_callback_identity, require_equal,
     },
     expected::{initial_rows, selected_sprite_state},
     fixture::{SPRITE_ID, WORLD_ROOT_ID},
@@ -116,9 +116,7 @@ fn reviewed_command() -> CallbackCommandProjection {
 #[must_use]
 fn reviewed_diagnostics() -> Vec<UiDiagnosticProjection> {
     let error = mixed_dimension_error();
-    let warning = format!(
-        "Cannot reparent 2D node 'Sprite' under 3D node '{WORLD_ROOT_ID}': {DIMENSION_RULE}."
-    );
+    let warning = format!("Cannot reparent 2D node 'Sprite' under 3D node '{WORLD_ROOT_ID}': {DIMENSION_RULE}.");
     vec![
         UiDiagnosticProjection {
             level: "Warn".to_owned(),
@@ -166,21 +164,11 @@ fn qualify_failed_command(violations: &mut Vec<String>, command: &CallbackComman
         &command.has_history_replay,
         &false,
     );
-    require_semantic_dimension_text(
-        violations,
-        "failed command message",
-        &command.message,
-        SPRITE_ID,
-    );
+    require_semantic_dimension_text(violations, "failed command message", &command.message, SPRITE_ID);
 }
 
 fn qualify_diagnostics(violations: &mut Vec<String>, diagnostics: &[UiDiagnosticProjection]) {
-    require_equal(
-        violations,
-        "appended UI diagnostic count",
-        &diagnostics.len(),
-        &2,
-    );
+    require_equal(violations, "appended UI diagnostic count", &diagnostics.len(), &2);
     let Some(warning) = diagnostics.first() else {
         return;
     };
@@ -193,15 +181,8 @@ fn qualify_diagnostics(violations: &mut Vec<String>, diagnostics: &[UiDiagnostic
         &warning.level,
         &"Warn".to_owned(),
     );
-    require_equal(
-        violations,
-        "error diagnostic level",
-        &error.level,
-        &"Error".to_owned(),
-    );
-    for (label, diagnostic, source_identity) in
-        [("warning", warning, "Sprite"), ("error", error, SPRITE_ID)]
-    {
+    require_equal(violations, "error diagnostic level", &error.level, &"Error".to_owned());
+    for (label, diagnostic, source_identity) in [("warning", warning, "Sprite"), ("error", error, SPRITE_ID)] {
         require_equal(
             violations,
             &format!("{label} diagnostic source"),
@@ -223,12 +204,7 @@ fn qualify_diagnostics(violations: &mut Vec<String>, diagnostics: &[UiDiagnostic
     }
 }
 
-fn require_semantic_dimension_text(
-    violations: &mut Vec<String>,
-    label: &str,
-    text: &str,
-    source_identity: &str,
-) {
+fn require_semantic_dimension_text(violations: &mut Vec<String>, label: &str, text: &str, source_identity: &str) {
     for required in [source_identity, WORLD_ROOT_ID, "2D", "3D"] {
         if !text.contains(required) {
             violations.push(format!("{label} does not identify `{required}`"));

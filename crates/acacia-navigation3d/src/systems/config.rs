@@ -10,10 +10,7 @@ use crate::resources::NavigationWorld3D;
 
 /// Copy the shared area costs into every [`crate::query::NavMeshQuery3D`]
 /// managed by [`NavigationWorld3D`] when their generation changed.
-pub fn sync_area_costs_system_3d(
-    costs: Res<NavAreaCosts>,
-    mut nav_world: ResMut<NavigationWorld3D>,
-) {
+pub fn sync_area_costs_system_3d(costs: Res<NavAreaCosts>, mut nav_world: ResMut<NavigationWorld3D>) {
     if nav_world.area_costs.generation() != costs.generation() {
         nav_world.sync_area_costs(&costs);
     }

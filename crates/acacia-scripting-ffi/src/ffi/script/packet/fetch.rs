@@ -4,29 +4,23 @@ use acacia_ecs::World;
 use acacia_script_fields::field_map::{
     DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource, SerializedTypeOwnerKind,
 };
-use acacia_script_fields::reference_table::{
-    ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferencePayload,
-};
+use acacia_script_fields::reference_table::{ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferencePayload};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::wire::{
-    DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES, DYNAMIC_FIELD_FLAG_IS_NULL, DynamicEncoding,
-    DynamicFieldRecord, FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB,
-    FETCH_FLAG_METADATA_ONLY, FETCH_FLAG_RESOLVE_REFERENCES, FetchQuery, OwnerKey, OwnerKind,
-    OwnerSnapshot, PACKET_FLAG_UNCHANGED, PacketStatus, PacketView,
-    RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT, RESOLVED_REFERENCE_FLAG_NAME_PRESENT,
-    RESOLVED_REFERENCE_FLAG_NULL, ReferenceRole, ResolvedReferenceRecord, WireRange, read_u32,
+    DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES, DYNAMIC_FIELD_FLAG_IS_NULL, DynamicEncoding, DynamicFieldRecord,
+    FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB, FETCH_FLAG_METADATA_ONLY, FETCH_FLAG_RESOLVE_REFERENCES,
+    FetchQuery, OwnerKey, OwnerKind, OwnerSnapshot, PACKET_FLAG_UNCHANGED, PacketStatus, PacketView,
+    RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT, RESOLVED_REFERENCE_FLAG_NAME_PRESENT, RESOLVED_REFERENCE_FLAG_NULL,
+    ReferenceRole, ResolvedReferenceRecord, WireRange, read_u32,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use {acacia_script_fields::ScriptReferenceTable, acacia_scripting_core::ManagedScriptStore};
 use {
-    acacia_script_fields::field_map::FieldStorage,
-    acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
+    acacia_script_fields::field_map::FieldStorage, acacia_scripting_core::script_packet::revision::ScriptStorageEpoch,
 };
 
 use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
-use super::owner::{
-    ScriptOwnerIdentity, ScriptPacketRevisionStore, entity_from_bits, validate_script_attachment,
-};
+use super::owner::{ScriptOwnerIdentity, ScriptPacketRevisionStore, entity_from_bits, validate_script_attachment};
 
 struct DynamicValue {
     field_id: u32,
@@ -71,15 +65,10 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
 
     let storage_epoch = world
         .get_resource::<ScriptStorageEpoch>()
-        .ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "script storage epoch is absent")
-        })?
+        .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "script storage epoch is absent"))?
         .get();
-    if query.known_owner_revision == data.owner_revision
-        && query.flags & FETCH_FLAG_RESOLVE_REFERENCES == 0
-    {
-        let mut response =
-            ResponseEncoder::new::<OwnerSnapshot>(view.header(), 0, storage_epoch, 0)?;
+    if query.known_owner_revision == data.owner_revision && query.flags & FETCH_FLAG_RESOLVE_REFERENCES == 0 {
+        let mut response = ResponseEncoder::new::<OwnerSnapshot>(view.header(), 0, storage_epoch, 0)?;
         response.header_mut().flags |= PACKET_FLAG_UNCHANGED;
         return response.finish();
     }
@@ -91,9 +80,7 @@ fn decode_field_ids(view: &PacketView<'_>, query: FetchQuery) -> PacketResult<Ve
     let expected_length = u32::from(query.field_count)
         .checked_mul(4)
         .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "field IDs overflow"))?;
-    if view.header().payload_offset != query.field_ids_offset
-        || view.header().payload_length != expected_length
-    {
+    if view.header().payload_offset != query.field_ids_offset || view.header().payload_length != expected_length {
         return Err(PacketFailure::new(
             PacketStatus::InvalidPacket,
             "FETCH field IDs do not exactly span the request payload",
@@ -113,11 +100,7 @@ fn decode_field_ids(view: &PacketView<'_>, query: FetchQuery) -> PacketResult<Ve
     for chunk in bytes.as_chunks::<4>().0 {
         result.push(read_u32(chunk, 0)?);
     }
-    if result
-        .windows(2)
-        .any(|pair| pair[0] == 0 || pair[0] >= pair[1])
-        || result.last() == Some(&0)
-    {
+    if result.windows(2).any(|pair| pair[0] == 0 || pair[0] >= pair[1]) || result.last() == Some(&0) {
         return Err(PacketFailure::new(
             PacketStatus::InvalidPacket,
             "FETCH field IDs must be nonzero, unique, and ascending",
@@ -136,11 +119,7 @@ fn validate_selection(query: FetchQuery, field_ids: &[u32]) -> PacketResult<()> 
     Ok(())
 }
 
-fn collect_script(
-    world: &mut World,
-    query: FetchQuery,
-    requested_ids: &[u32],
-) -> PacketResult<OwnerData> {
+fn collect_script(world: &mut World, query: FetchQuery, requested_ids: &[u32]) -> PacketResult<OwnerData> {
     let entity = entity_from_bits(query.owner.entity_bits);
     if !world.is_alive(entity) {
         return Err(PacketFailure::new(
@@ -150,9 +129,9 @@ fn collect_script(
     }
 
     let (blob, field_ids, expected_layout) = {
-        let fields = world.get_resource::<FieldMapResource>().ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "field-map resource is absent")
-        })?;
+        let fields = world
+            .get_resource::<FieldMapResource>()
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "field-map resource is absent"))?;
         let blob = fields
             .get_by_id(query.owner.concrete_type_id)
             .cloned()
@@ -174,24 +153,20 @@ fn collect_script(
     }
 
     let (blob_bytes, canonical_name) = {
-        let types = world.get_resource::<ScriptTypeMap>().ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "script type map is absent")
-        })?;
+        let types = world
+            .get_resource::<ScriptTypeMap>()
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "script type map is absent"))?;
         let info = types
             .get(ScriptTypeId(query.owner.concrete_type_id))
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::NotFound, "script type is not registered")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script type is not registered"))?;
         (info.field_blob_size, info.name.clone())
     };
     let script_type_id = ScriptTypeId(query.owner.concrete_type_id);
-    let attached = world
-        .get_resource::<ManagedScriptStore>()
-        .is_some_and(|store| {
-            store
-                .get(entity, script_type_id)
-                .is_some_and(|entry| entry.slot().gc_handle != 0)
-        });
+    let attached = world.get_resource::<ManagedScriptStore>().is_some_and(|store| {
+        store
+            .get(entity, script_type_id)
+            .is_some_and(|entry| entry.slot().gc_handle != 0)
+    });
     if !attached {
         return Err(PacketFailure::new(
             PacketStatus::NotFound,
@@ -207,21 +182,16 @@ fn collect_script(
 
     let fixed = copy_fixed(world, entity, script_type_id, blob_bytes)?;
     let selected = selected_dynamic_fields(&blob, &field_ids, requested_ids, query.flags)?;
-    let dynamic_component = world
-        .get_resource::<ManagedScriptStore>()
-        .and_then(|store| {
-            store
-                .dynamic_fields(entity)
-                .map(|fields| fields.clone_script(blob.type_id))
-        });
+    let dynamic_component = world.get_resource::<ManagedScriptStore>().and_then(|store| {
+        store
+            .dynamic_fields(entity)
+            .map(|fields| fields.clone_script(blob.type_id))
+    });
     let mut dynamic = Vec::with_capacity(selected.len());
     let mut observed_versions = Vec::with_capacity(blob.dynamic_fields.len());
     for metadata in &blob.dynamic_fields {
         let field_id = field_ids.id_for_name(&metadata.name).ok_or_else(|| {
-            PacketFailure::new(
-                PacketStatus::Internal,
-                "dynamic metadata has no deterministic field ID",
-            )
+            PacketFailure::new(PacketStatus::Internal, "dynamic metadata has no deterministic field ID")
         })?;
         let source_version = dynamic_component
             .as_ref()
@@ -243,10 +213,7 @@ fn collect_script(
                     .ok_or_else(|| {
                         PacketFailure::new(
                             PacketStatus::Internal,
-                            format!(
-                                "dynamic field {:?} has no authoritative value",
-                                metadata.name
-                            ),
+                            format!("dynamic field {:?} has no authoritative value", metadata.name),
                         )
                     })?;
                 default.bytes.clone()
@@ -269,12 +236,7 @@ fn collect_script(
         value.revision = world
             .resource::<ScriptPacketRevisionStore>()
             .field_revision(identity, value.field_id)
-            .ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::Internal,
-                    "dynamic revision was not initialized",
-                )
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "dynamic revision was not initialized"))?;
     }
     if observed.changed {
         super::advance_storage_epoch(world)
@@ -286,14 +248,7 @@ fn collect_script(
         .map_or(1, |table| table.graph_revision());
     let resolved = if query.flags & FETCH_FLAG_RESOLVE_REFERENCES != 0 {
         let payload = script_payload(world, entity, &blob, fixed.clone())?;
-        resolve_references(
-            world,
-            query.owner,
-            &field_ids,
-            &payload,
-            requested_ids,
-            query.flags,
-        )?
+        resolve_references(world, query.owner, &field_ids, &payload, requested_ids, query.flags)?
     } else {
         Vec::new()
     };
@@ -314,32 +269,25 @@ fn collect_script(
     })
 }
 
-fn collect_reference(
-    world: &mut World,
-    query: FetchQuery,
-    requested_ids: &[u32],
-) -> PacketResult<OwnerData> {
+fn collect_reference(world: &mut World, query: FetchQuery, requested_ids: &[u32]) -> PacketResult<OwnerData> {
     let entity = entity_from_bits(query.owner.entity_bits);
     let (entry, graph_revision, canonical_name, field_ids, blob) = {
         let table = world
             .get_component::<ScriptReferenceTable>(entity)
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::NotFound, "reference table is absent")
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent"))?;
         if table.owner().get() != query.owner.table_owner_id {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,
                 "reference table owner identity changed",
             ));
         }
-        let reference_id = ReferenceId::new(query.owner.reference_id).map_err(|error| {
-            PacketFailure::new(PacketStatus::IdentityMismatch, error.to_string())
-        })?;
-        let entry = table.get(reference_id).cloned().ok_or_else(|| {
-            PacketFailure::new(PacketStatus::NotFound, "reference owner is absent")
-        })?;
-        if entry.concrete_type_id() != query.owner.concrete_type_id
-            || entry.layout_id().get() != query.owner.layout_id
+        let reference_id = ReferenceId::new(query.owner.reference_id)
+            .map_err(|error| PacketFailure::new(PacketStatus::IdentityMismatch, error.to_string()))?;
+        let entry = table
+            .get(reference_id)
+            .cloned()
+            .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference owner is absent"))?;
+        if entry.concrete_type_id() != query.owner.concrete_type_id || entry.layout_id().get() != query.owner.layout_id
         {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,
@@ -348,9 +296,7 @@ fn collect_reference(
         }
         let canonical_name = table
             .canonical_reference_type_name(entry.concrete_type_id())
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::Internal, "reference type name is absent")
-            })?
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reference type name is absent"))?
             .to_owned();
         let fields = world.resource::<FieldMapResource>();
         let field_ids = fields
@@ -359,39 +305,24 @@ fn collect_reference(
             .clone();
         let blob = fields
             .reference_type_by_id(entry.concrete_type_id())
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::Internal, "reference metadata is absent")
-            })?
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reference metadata is absent"))?
             .field_blob
             .clone();
-        (
-            entry,
-            table.graph_revision(),
-            canonical_name,
-            field_ids,
-            blob,
-        )
+        (entry, table.graph_revision(), canonical_name, field_ids, blob)
     };
 
     let selected = selected_dynamic_fields(&blob, &field_ids, requested_ids, query.flags)?;
     let mut dynamic = Vec::with_capacity(selected.len());
     for (field_id, metadata) in selected {
-        let bytes = entry
-            .dynamic()
-            .get(&metadata.name)
-            .cloned()
-            .ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::Internal,
-                    format!("reference dynamic field {:?} is absent", metadata.name),
-                )
-            })?;
-        let revision = entry.dynamic_revision(&metadata.name).ok_or_else(|| {
+        let bytes = entry.dynamic().get(&metadata.name).cloned().ok_or_else(|| {
             PacketFailure::new(
                 PacketStatus::Internal,
-                "reference dynamic revision is absent",
+                format!("reference dynamic field {:?} is absent", metadata.name),
             )
         })?;
+        let revision = entry
+            .dynamic_revision(&metadata.name)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reference dynamic revision is absent"))?;
         dynamic.push(DynamicValue {
             field_id,
             metadata: metadata.clone(),
@@ -454,12 +385,7 @@ fn selected_dynamic_fields<'a>(
             .dynamic_fields
             .iter()
             .find(|field| field.name == assignment.canonical_name)
-            .ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::Internal,
-                    "packet field metadata is inconsistent",
-                )
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "packet field metadata is inconsistent"))?;
         result.push((assignment.id, metadata));
     }
     if !all && result.len() != requested.len() {
@@ -500,13 +426,11 @@ pub(super) fn script_payload(
     blob: &FieldBlobEntry,
     fixed: Vec<u8>,
 ) -> PacketResult<ReferencePayload> {
-    let fields = world
-        .get_resource::<ManagedScriptStore>()
-        .and_then(|store| {
-            store
-                .dynamic_fields(entity)
-                .map(|fields| fields.clone_script(blob.type_id))
-        });
+    let fields = world.get_resource::<ManagedScriptStore>().and_then(|store| {
+        store
+            .dynamic_fields(entity)
+            .map(|fields| fields.clone_script(blob.type_id))
+    });
     let mut dynamic = BTreeMap::new();
     for metadata in &blob.dynamic_fields {
         let bytes = fields
@@ -519,12 +443,7 @@ pub(super) fn script_payload(
                     .find(|default| default.name == metadata.name)
                     .map(|default| default.bytes.clone())
             })
-            .ok_or_else(|| {
-                PacketFailure::new(
-                    PacketStatus::Internal,
-                    "script dynamic payload is incomplete",
-                )
-            })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "script dynamic payload is incomplete"))?;
         dynamic.insert(metadata.name.clone(), bytes);
     }
     Ok(ReferencePayload::new(fixed, dynamic))

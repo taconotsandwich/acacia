@@ -23,9 +23,7 @@ fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
                 "game-profile-option",
             )
             .unwrap_or_else(|| {
-                let snapshot = app
-                    .world
-                    .resource::<acacia_ui_script::UiPresentationSnapshot>();
+                let snapshot = app.world.resource::<acacia_ui_script::UiPresentationSnapshot>();
                 panic!(
                     "missing {key}; list {:?}; rows {:?}",
                     snapshot.element(list),
@@ -56,19 +54,13 @@ fn custom_size_controls_refuse_bad_values_then_add_edit_and_remove() {
     edit(&mut app, entity, "game-custom-width", "512");
     press(&mut app, entity, "game-custom-save");
     assert_eq!(profile_index(&thread), 12);
-    assert_eq!(
-        text(&app, entity, "game-profile-value"),
-        "Square (512 x 512)"
-    );
+    assert_eq!(text(&app, entity, "game-profile-value"), "Square (512 x 512)");
     choose(&mut app, entity, "edit");
     edit(&mut app, entity, "game-custom-label", "Square edited");
     edit(&mut app, entity, "game-custom-width", "1024");
     edit(&mut app, entity, "game-custom-height", "1024");
     press(&mut app, entity, "game-custom-save");
-    assert_eq!(
-        text(&app, entity, "game-profile-value"),
-        "Square edited (1024 x 1024)"
-    );
+    assert_eq!(text(&app, entity, "game-profile-value"), "Square edited (1024 x 1024)");
     choose(&mut app, entity, "remove");
     assert_eq!(profile_index(&thread), 0);
     assert_eq!(text(&app, entity, "game-profile-value"), "Free");
@@ -99,9 +91,7 @@ fn scale_uses_physical_pixels_while_surface_measurement_stays_at_the_stage_size(
                     },
                 )
                 .unwrap();
-            session
-                .set_game_view_scale(GameViewScale::Pixels(1.0))
-                .unwrap();
+            session.set_game_view_scale(GameViewScale::Pixels(1.0)).unwrap();
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -120,10 +110,7 @@ fn scale_uses_physical_pixels_while_surface_measurement_stays_at_the_stage_size(
             .iter()
             .find(|target| target.kind == acacia_editor_ui::surfaces::SurfaceKind::GameView)
             .unwrap();
-        assert_eq!(
-            [target.width, target.height],
-            [stage.width.get(), stage.height.get()]
-        );
+        assert_eq!([target.width, target.height], [stage.width.get(), stage.height.get()]);
     }
     press(&mut app, entity, "game-scale-fit");
     assert_eq!(

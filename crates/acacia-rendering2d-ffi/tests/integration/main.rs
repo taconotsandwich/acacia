@@ -29,8 +29,7 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
-    take_commands,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::types::FfiColor;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
@@ -154,14 +153,8 @@ fn set_flip_x_toggles_renderer_flag() {
 
         let status = acacia_render2d_sprite_renderer_set_flip_x(entity, FfiBool::TRUE);
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_flip_x(entity),
-            FfiBool::TRUE
-        );
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_flip_y(entity),
-            FfiBool::FALSE
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_flip_x(entity), FfiBool::TRUE);
+        assert_eq!(acacia_render2d_sprite_renderer_get_flip_y(entity), FfiBool::FALSE);
         with_world_mut(|w| {
             let r = w
                 .get_component::<SpriteRenderer>(acacia_core::Entity::from(entity))
@@ -172,10 +165,7 @@ fn set_flip_x_toggles_renderer_flag() {
 
         let status = acacia_render2d_sprite_renderer_set_flip_x(entity, FfiBool::FALSE);
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_flip_x(entity),
-            FfiBool::FALSE
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_flip_x(entity), FfiBool::FALSE);
         with_world_mut(|w| {
             let r = w
                 .get_component::<SpriteRenderer>(acacia_core::Entity::from(entity))
@@ -196,14 +186,8 @@ fn set_flip_y_toggles_renderer_flag() {
 
         let status = acacia_render2d_sprite_renderer_set_flip_y(entity, FfiBool::TRUE);
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_flip_y(entity),
-            FfiBool::TRUE
-        );
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_flip_x(entity),
-            FfiBool::FALSE
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_flip_y(entity), FfiBool::TRUE);
+        assert_eq!(acacia_render2d_sprite_renderer_get_flip_x(entity), FfiBool::FALSE);
         with_world_mut(|w| {
             let r = w
                 .get_component::<SpriteRenderer>(acacia_core::Entity::from(entity))
@@ -222,10 +206,7 @@ fn set_flip_x_returns_component_not_found_for_entity_without_renderer() {
         let entity = acacia_entity_create();
         let status = acacia_render2d_sprite_renderer_set_flip_x(entity, FfiBool::TRUE);
         assert_eq!(status, StatusCode::ComponentNotFound);
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_flip_x(entity),
-            FFI_ERROR_BOOL
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_flip_x(entity), FFI_ERROR_BOOL);
     })
     .expect("no world is bound");
 }
@@ -237,10 +218,7 @@ fn set_flip_y_returns_component_not_found_for_entity_without_renderer() {
         let entity = acacia_entity_create();
         let status = acacia_render2d_sprite_renderer_set_flip_y(entity, FfiBool::FALSE);
         assert_eq!(status, StatusCode::ComponentNotFound);
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_flip_y(entity),
-            FFI_ERROR_BOOL
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_flip_y(entity), FFI_ERROR_BOOL);
     })
     .expect("no world is bound");
 }
@@ -276,17 +254,11 @@ fn set_visible_toggles_renderer_flag() {
         let initial = SpriteRenderer::new(acacia_loader::Handle::<Sprite>::new(AssetId::new()));
         with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), initial));
 
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_visible(entity),
-            FfiBool::TRUE
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_visible(entity), FfiBool::TRUE);
 
         let status = acacia_render2d_sprite_renderer_set_visible(entity, FfiBool::FALSE);
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_visible(entity),
-            FfiBool::FALSE
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_visible(entity), FfiBool::FALSE);
         with_world_mut(|w| {
             let r = w
                 .get_component::<SpriteRenderer>(acacia_core::Entity::from(entity))
@@ -296,10 +268,7 @@ fn set_visible_toggles_renderer_flag() {
 
         let status = acacia_render2d_sprite_renderer_set_visible(entity, FfiBool::TRUE);
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_visible(entity),
-            FfiBool::TRUE
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_visible(entity), FfiBool::TRUE);
         with_world_mut(|w| {
             let r = w
                 .get_component::<SpriteRenderer>(acacia_core::Entity::from(entity))
@@ -324,10 +293,7 @@ fn sorting_order_rejects_out_of_range_and_getter_reports_missing_component() {
             acacia_render2d_sprite_renderer_set_sorting_order(entity, i16::MIN as i32 - 1),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_sorting_order(entity),
-            FFI_ERROR_I32
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_sorting_order(entity), FFI_ERROR_I32);
     })
     .expect("no world is bound");
 }
@@ -346,10 +312,7 @@ fn sorting_order_round_trips_to_renderer_component() {
             acacia_render2d_sprite_renderer_set_sorting_order(entity, 25),
             StatusCode::Ok
         );
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_sorting_order(entity),
-            25
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_sorting_order(entity), 25);
         scope.with_mut(|world| {
             assert_eq!(
                 world
@@ -398,23 +361,12 @@ fn deferred_sprite_renderer_read_through_and_flush() {
         );
 
         assert_eq!(sprite_of(entity), Ok(next_bytes));
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_flip_x(entity),
-            FfiBool::TRUE
-        );
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_visible(entity),
-            FfiBool::FALSE
-        );
-        assert_eq!(
-            acacia_render2d_sprite_renderer_get_sorting_order(entity),
-            12
-        );
+        assert_eq!(acacia_render2d_sprite_renderer_get_flip_x(entity), FfiBool::TRUE);
+        assert_eq!(acacia_render2d_sprite_renderer_get_visible(entity), FfiBool::FALSE);
+        assert_eq!(acacia_render2d_sprite_renderer_get_sorting_order(entity), 12);
 
         scope.with_mut(|world| {
-            let live = world
-                .get_component::<SpriteRenderer>(e)
-                .expect("renderer present");
+            let live = world.get_component::<SpriteRenderer>(e).expect("renderer present");
             assert_eq!(live.sprite.id(), initial_id);
             assert!(!live.flip_x());
             assert!(live.is_visible());
@@ -431,9 +383,7 @@ fn deferred_sprite_renderer_read_through_and_flush() {
         scope.with_mut(flush_core_commands);
 
         scope.with_mut(|world| {
-            let live = world
-                .get_component::<SpriteRenderer>(e)
-                .expect("renderer present");
+            let live = world.get_component::<SpriteRenderer>(e).expect("renderer present");
             assert_eq!(live.sprite.id(), next_id);
             assert!(live.flip_x());
             assert!(!live.is_visible());

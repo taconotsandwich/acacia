@@ -21,10 +21,7 @@ fn global_zone_applies_everywhere() {
     let mut world = world();
     spawn(&mut world, global(1.0), None);
 
-    assert_eq!(
-        evaluate(&world, Vec3::ZERO),
-        fog_result(1.0, Vec3::ONE, true)
-    );
+    assert_eq!(evaluate(&world, Vec3::ZERO), fog_result(1.0, Vec3::ONE, true));
     assert_eq!(density_at(&world, Vec3::new(1.0e4, -3.0, 7.0)), 1.0);
 }
 
@@ -38,11 +35,7 @@ fn box_zone_applies_inside_and_not_outside() {
     );
 
     assert_eq!(density_at(&world, Vec3::new(10.5, 0.9, -0.9)), 1.0);
-    assert_eq!(
-        density_at(&world, Vec3::new(11.0, 0.0, 0.0)),
-        1.0,
-        "on the face"
-    );
+    assert_eq!(density_at(&world, Vec3::new(11.0, 0.0, 0.0)), 1.0, "on the face");
     assert_eq!(density_at(&world, Vec3::new(11.5, 0.0, 0.0)), 0.0);
     assert_eq!(density_at(&world, Vec3::ZERO), 0.0);
 }
@@ -89,21 +82,13 @@ fn sphere_zone_applies_inside_and_not_outside_scaled_by_largest_axis() {
 #[test]
 fn blend_distance_fades_the_zone_out_to_its_edge() {
     let mut world = world();
-    spawn(
-        &mut world,
-        sphere(1.0, 2.0, 1.0),
-        Some(transform(Vec3::ZERO)),
-    );
+    spawn(&mut world, sphere(1.0, 2.0, 1.0), Some(transform(Vec3::ZERO)));
 
     assert_eq!(density_at(&world, Vec3::new(0.5, 0.0, 0.0)), 1.0, "inside");
     assert_eq!(density_at(&world, Vec3::new(1.0, 0.0, 0.0)), 1.0, "surface");
     assert_eq!(density_at(&world, Vec3::new(2.0, 0.0, 0.0)), 0.5, "halfway");
     assert_eq!(density_at(&world, Vec3::new(2.5, 0.0, 0.0)), 0.25);
-    assert_eq!(
-        density_at(&world, Vec3::new(3.0, 0.0, 0.0)),
-        0.0,
-        "blend edge"
-    );
+    assert_eq!(density_at(&world, Vec3::new(3.0, 0.0, 0.0)), 0.0, "blend edge");
     assert_eq!(density_at(&world, Vec3::new(9.0, 0.0, 0.0)), 0.0, "beyond");
 }
 
@@ -125,11 +110,7 @@ fn box_blend_measures_distance_to_the_nearest_point_of_the_box() {
 #[test]
 fn zero_blend_distance_is_a_hard_edge() {
     let mut world = world();
-    spawn(
-        &mut world,
-        sphere(1.0, 0.0, 1.0),
-        Some(transform(Vec3::ZERO)),
-    );
+    spawn(&mut world, sphere(1.0, 0.0, 1.0), Some(transform(Vec3::ZERO)));
 
     assert_eq!(density_at(&world, Vec3::new(1.0, 0.0, 0.0)), 1.0);
     assert_eq!(density_at(&world, Vec3::new(1.001, 0.0, 0.0)), 0.0);
@@ -155,11 +136,7 @@ fn zones_apply_in_ascending_priority() {
         None,
     );
 
-    assert_eq!(
-        density_at(&world, Vec3::ZERO),
-        0.25,
-        "the higher priority applies last"
-    );
+    assert_eq!(density_at(&world, Vec3::ZERO), 0.25, "the higher priority applies last");
 
     // A half-weight zone on top lerps halfway from what is below it.
     spawn(
@@ -219,11 +196,7 @@ fn zones_on_other_layers_are_skipped() {
         None,
     );
 
-    let at = |layers| {
-        Zones::evaluate(&world, Vec3::ZERO, layers, base())
-            .density
-            .value
-    };
+    let at = |layers| Zones::evaluate(&world, Vec3::ZERO, layers, base()).density.value;
     assert_eq!(at(0b10), 1.0);
     assert_eq!(at(0b11), 1.0);
     assert_eq!(at(0b01), 0.0);
@@ -241,10 +214,7 @@ fn weight_scales_the_zone_and_zero_weight_has_no_effect() {
         },
         None,
     );
-    assert_eq!(
-        evaluate(&world, Vec3::ZERO),
-        fog_result(0.25, Vec3::splat(0.25), false)
-    );
+    assert_eq!(evaluate(&world, Vec3::ZERO), fog_result(0.25, Vec3::splat(0.25), false));
 
     world.add_component(
         quarter,
@@ -279,10 +249,7 @@ fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
     let below = evaluate(&world, Vec3::ZERO);
     assert_eq!(below.density.value, 0.49);
     assert_eq!(below.color.value, Vec3::splat(0.49));
-    assert!(
-        !below.enabled.value,
-        "a step parameter waits for half strength"
-    );
+    assert!(!below.enabled.value, "a step parameter waits for half strength");
 
     world.add_component(
         entity,
@@ -304,15 +271,8 @@ fn lerp_parameters_interpolate_and_step_parameters_switch_at_half() {
         enabled: ZoneValue::set(false),
         ..fog(1.0)
     };
-    world.add_component(
-        entity,
-        zone(ZoneShape3D::Global, ZoneProfile::new().with(off)),
-    );
-    assert!(
-        !Zones::evaluate(&world, Vec3::ZERO, u32::MAX, on)
-            .enabled
-            .value
-    );
+    world.add_component(entity, zone(ZoneShape3D::Global, ZoneProfile::new().with(off)));
+    assert!(!Zones::evaluate(&world, Vec3::ZERO, u32::MAX, on).enabled.value);
 }
 
 #[test]
@@ -337,10 +297,7 @@ fn parameters_a_zone_does_not_override_keep_the_running_value() {
     assert_eq!(value.density.value, 0.7);
     assert_eq!(value.color.value, Vec3::X);
     assert!(value.enabled.value);
-    assert!(
-        !value.density.overrides,
-        "the result keeps the base's flags"
-    );
+    assert!(!value.density.overrides, "the result keeps the base's flags");
 }
 
 #[test]

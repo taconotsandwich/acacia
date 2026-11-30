@@ -44,11 +44,7 @@ fn dummy_mesh(format: VertexFormat) -> GpuMesh {
 
 #[test]
 fn eligible_format_requires_position_normal_uv() {
-    assert!(is_eligible_format(&dummy_mesh(
-        VertexFormat::PositionNormalUv
-    )));
+    assert!(is_eligible_format(&dummy_mesh(VertexFormat::PositionNormalUv)));
     assert!(!is_eligible_format(&dummy_mesh(VertexFormat::Position)));
-    assert!(!is_eligible_format(&dummy_mesh(
-        VertexFormat::PositionNormal
-    )));
+    assert!(!is_eligible_format(&dummy_mesh(VertexFormat::PositionNormal)));
 }

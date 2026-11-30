@@ -16,10 +16,7 @@ fn serves_files_and_errors_with_isolation_headers() {
     fs::write(temp.path().join("app.wasm"), b"\0asm").unwrap();
     let root = temp.path().canonicalize().unwrap();
 
-    let index = request_once(
-        &root,
-        b"GET /index.html HTTP/1.1\r\nHost: localhost\r\n\r\n",
-    );
+    let index = request_once(&root, b"GET /index.html HTTP/1.1\r\nHost: localhost\r\n\r\n");
     assert_response(&index, 200, "text/html; charset=utf-8", Some(b"home"));
 
     let directory = request_once(&root, b"GET   /   HTTP/1.1\nHeader without a colon\n\n");
@@ -31,10 +28,7 @@ fn serves_files_and_errors_with_isolation_headers() {
     let missing = request_once(&root, b"GET /missing HTTP/1.1\r\nHost: localhost\r\n\r\n");
     assert_response(&missing, 404, TEXT_CONTENT_TYPE, None);
 
-    let traversal = request_once(
-        &root,
-        b"GET /../etc/passwd HTTP/1.1\r\nHost: localhost\r\n\r\n",
-    );
+    let traversal = request_once(&root, b"GET /../etc/passwd HTTP/1.1\r\nHost: localhost\r\n\r\n");
     assert_response(&traversal, 400, TEXT_CONTENT_TYPE, None);
 }
 
@@ -44,10 +38,7 @@ fn head_returns_the_get_headers_without_a_body() {
     fs::write(temp.path().join("index.html"), b"player").unwrap();
     let root = temp.path().canonicalize().unwrap();
 
-    let response = request_once(
-        &root,
-        b"HEAD /index.html HTTP/1.1\r\nHost: localhost\r\n\r\n",
-    );
+    let response = request_once(&root, b"HEAD /index.html HTTP/1.1\r\nHost: localhost\r\n\r\n");
 
     assert_response(&response, 200, "text/html; charset=utf-8", Some(b""));
     assert_eq!(response.header("content-length"), Some("6"));
@@ -75,10 +66,7 @@ fn mime_table_covers_every_web_bundle_extension() {
     ] {
         assert_eq!(content_type(Path::new(file)), expected, "{file}");
     }
-    assert_eq!(
-        content_type(Path::new("asset.acaciapack")),
-        "application/octet-stream"
-    );
+    assert_eq!(content_type(Path::new("asset.acaciapack")), "application/octet-stream");
     assert_eq!(content_type(Path::new("RUNTIME.WASM")), "application/wasm");
 }
 
@@ -107,15 +95,9 @@ fn serve_isolated_answers_on_its_url_until_dropped() {
     fs::write(temp.path().join("index.html"), b"home").unwrap();
     let server = serve_isolated(temp.path());
     let address = server.address;
-    assert_eq!(
-        server.url(),
-        format!("http://127.0.0.1:{}/", address.port())
-    );
+    assert_eq!(server.url(), format!("http://127.0.0.1:{}/", address.port()));
 
-    let response = parse_response(send_request(
-        address,
-        b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n",
-    ));
+    let response = parse_response(send_request(address, b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"));
     assert_response(&response, 200, "text/html; charset=utf-8", Some(b"home"));
 
     drop(server);
@@ -197,14 +179,8 @@ fn parse_response(response: Vec<u8>) -> Response {
 fn assert_response(response: &Response, status: u16, content_type: &str, body: Option<&[u8]>) {
     assert_eq!(response.status, status);
     assert_eq!(response.header("content-type"), Some(content_type));
-    assert_eq!(
-        response.header("cross-origin-opener-policy"),
-        Some("same-origin")
-    );
-    assert_eq!(
-        response.header("cross-origin-embedder-policy"),
-        Some("require-corp")
-    );
+    assert_eq!(response.header("cross-origin-opener-policy"), Some("same-origin"));
+    assert_eq!(response.header("cross-origin-embedder-policy"), Some("require-corp"));
     assert_eq!(response.header("cache-control"), Some("no-store"));
     assert_eq!(response.header("connection"), Some("close"));
     if let Some(body) = body {

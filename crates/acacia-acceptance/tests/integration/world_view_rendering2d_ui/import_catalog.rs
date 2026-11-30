@@ -13,21 +13,10 @@ use uuid::Uuid;
 fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_player_build() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
-    let (texture_id, atlas_id, sprite_id, document_id) = (
-        AssetId::new(),
-        AssetId::new(),
-        AssetId::new(),
-        AssetId::new(),
-    );
+    let (texture_id, atlas_id, sprite_id, document_id) =
+        (AssetId::new(), AssetId::new(), AssetId::new(), AssetId::new());
     let mut image = b"ATEX".to_vec();
-    for value in [
-        1u32,
-        1,
-        1,
-        acacia_image::ImageFormat::Rgba8.stable_id(),
-        1,
-        4,
-    ] {
+    for value in [1u32, 1, 1, acacia_image::ImageFormat::Rgba8.stable_id(), 1, 4] {
         image.extend_from_slice(&value.to_le_bytes());
     }
     image.extend_from_slice(&[255, 0, 0, 255]);
@@ -47,9 +36,8 @@ fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_
         &acacia_binary::binary_value::encode(&acacia_binary::to_value(atlas).unwrap()).unwrap(),
     );
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 1.0));
-    let original = acacia_editor_test_support::ui_documents::compiled_bytes(
-        "<html><body><panel>first</panel></body></html>",
-    );
+    let original =
+        acacia_editor_test_support::ui_documents::compiled_bytes("<html><body><panel>first</panel></body></html>");
     publish::<acacia_ui_core::CompiledUiDocument>(project.path(), document_id, &original);
 
     let mut sprite = node_2d(Uuid::new_v4(), [0.0; 2]);
@@ -84,14 +72,8 @@ FaceCamera = false
     );
     let mut renderer = ViewportRenderer::new(64, 64);
     assert!(renderer.gpu_ready());
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut renderer,
-        project.path(),
-    )
-    .unwrap();
-    renderer
-        .set_world(&test_world(vec![sprite, canvas]))
-        .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    renderer.set_world(&test_world(vec![sprite, canvas])).unwrap();
     let capture = |renderer: &mut ViewportRenderer| {
         let pixels = renderer
             .capture_frame(
@@ -130,9 +112,8 @@ FaceCamera = false
             .is_none()
     );
 
-    let revised = acacia_editor_test_support::ui_documents::compiled_bytes(
-        "<html><body><panel>second</panel></body></html>",
-    );
+    let revised =
+        acacia_editor_test_support::ui_documents::compiled_bytes("<html><body><panel>second</panel></body></html>");
     publish::<acacia_ui_core::CompiledUiDocument>(project.path(), document_id, &revised);
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 2.0));
     renderer
@@ -155,9 +136,7 @@ FaceCamera = false
 
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
     for id in [sprite_id, document_id] {
-        write.remove_source_records(
-            &acacia_asset::AssetKey::project(format!("assets/{id}.source")).unwrap(),
-        );
+        write.remove_source_records(&acacia_asset::AssetKey::project(format!("assets/{id}.source")).unwrap());
     }
     write.commit().unwrap();
     renderer

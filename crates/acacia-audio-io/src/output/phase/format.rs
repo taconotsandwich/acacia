@@ -10,14 +10,8 @@ fn layouts() -> [(AudioChannelLayoutTag, SpeakerLayout); 6] {
         (kAudioChannelLayoutTag_Mono, SpeakerLayout::mono()),
         (kAudioChannelLayoutTag_Stereo, SpeakerLayout::stereo()),
         (kAudioChannelLayoutTag_WAVE_4_0_B, SpeakerLayout::quad()),
-        (
-            kAudioChannelLayoutTag_MPEG_5_1_A,
-            SpeakerLayout::surround_5_1(),
-        ),
-        (
-            kAudioChannelLayoutTag_WAVE_7_1,
-            SpeakerLayout::surround_7_1(),
-        ),
+        (kAudioChannelLayoutTag_MPEG_5_1_A, SpeakerLayout::surround_5_1()),
+        (kAudioChannelLayoutTag_WAVE_7_1, SpeakerLayout::surround_7_1()),
         (
             kAudioChannelLayoutTag_Atmos_7_1_4,
             SpeakerLayout::new(vec![
@@ -54,15 +48,10 @@ pub(crate) fn output_layout(source: &SpeakerLayout) -> Result<SpeakerLayout, Str
                 .all(|speaker| layout.speakers().unwrap().contains(speaker))
                 .then_some(layout)
         })
-        .ok_or_else(|| {
-            "PHASE output supports mono, stereo, quad, 5.1, 7.1 and 7.1.4 speaker layouts".into()
-        })
+        .ok_or_else(|| "PHASE output supports mono, stereo, quad, 5.1, 7.1 and 7.1.4 speaker layouts".into())
 }
 
-pub(crate) fn audio_format(
-    sample_rate: u32,
-    speakers: &SpeakerLayout,
-) -> Result<Retained<AVAudioFormat>, String> {
+pub(crate) fn audio_format(sample_rate: u32, speakers: &SpeakerLayout) -> Result<Retained<AVAudioFormat>, String> {
     if sample_rate == 0 {
         return Err("PHASE requires a nonzero sample rate".into());
     }

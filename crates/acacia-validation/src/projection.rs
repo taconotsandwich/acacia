@@ -126,15 +126,11 @@ impl CatalogProjection {
     }
 
     pub fn verifier_step(&self, step_id: &str) -> Option<&ProjectedVerifierStep> {
-        self.verifier_steps
-            .iter()
-            .find(|step| step.step_id == step_id)
+        self.verifier_steps.iter().find(|step| step.step_id == step_id)
     }
 
     pub fn action(&self, action_id: &str) -> Option<&ProjectedAction> {
-        self.actions
-            .iter()
-            .find(|action| action.action_id == action_id)
+        self.actions.iter().find(|action| action.action_id == action_id)
     }
 
     pub fn catalog_digest(&self) -> &str {
@@ -240,11 +236,7 @@ fn project_verifier_steps(
     let mut executions = BTreeMap::<(VerifierCommand, Vec<ProjectionInput>), String>::new();
     let mut projected = Vec::with_capacity(bindings.len());
     for binding in bindings {
-        validate_binding_id(
-            ProjectionBindingKind::VerifierStep,
-            &binding.step_id,
-            &mut ids,
-        )?;
+        validate_binding_id(ProjectionBindingKind::VerifierStep, &binding.step_id, &mut ids)?;
         validate_command(&binding)?;
         let evidence_ids = validate_evidence_references(
             ProjectionBindingKind::VerifierStep,
@@ -258,10 +250,9 @@ fn project_verifier_steps(
             .filter(|input| input.kind == ProjectionInputKind::Execution)
             .cloned()
             .collect::<Vec<_>>();
-        if let Some(first_step_id) = executions.insert(
-            (binding.command.clone(), execution_inputs),
-            binding.step_id.clone(),
-        ) {
+        if let Some(first_step_id) =
+            executions.insert((binding.command.clone(), execution_inputs), binding.step_id.clone())
+        {
             return Err(ProjectionBuildError::DuplicateCommand {
                 first_step_id,
                 duplicate_step_id: binding.step_id,
@@ -388,8 +379,7 @@ fn validate_command(binding: &VerifierStepBinding) -> Result<(), ProjectionBuild
         ),
         (
             "working directory",
-            !binding.command.working_directory.trim().is_empty()
-                && !binding.command.working_directory.contains('\0'),
+            !binding.command.working_directory.trim().is_empty() && !binding.command.working_directory.contains('\0'),
         ),
     ] {
         if !valid {
@@ -399,9 +389,12 @@ fn validate_command(binding: &VerifierStepBinding) -> Result<(), ProjectionBuild
             });
         }
     }
-    if binding.command.environment.iter().any(|(key, value)| {
-        key.trim().is_empty() || key.contains('\0') || key.contains('=') || value.contains('\0')
-    }) {
+    if binding
+        .command
+        .environment
+        .iter()
+        .any(|(key, value)| key.trim().is_empty() || key.contains('\0') || key.contains('=') || value.contains('\0'))
+    {
         return Err(ProjectionBuildError::InvalidCommand {
             step_id: binding.step_id.clone(),
             field: "environment",
@@ -469,8 +462,7 @@ fn validate_inputs(
 ) -> Result<Vec<ProjectionInput>, ProjectionBuildError> {
     inputs.sort_by(|left, right| left.name.cmp(&right.name));
     for (index, input) in inputs.iter().enumerate() {
-        if input.name.trim().is_empty() || input.name.contains('\0') || !valid_digest(&input.digest)
-        {
+        if input.name.trim().is_empty() || input.name.contains('\0') || !valid_digest(&input.digest) {
             return Err(ProjectionBuildError::InvalidInput {
                 step_id: step_id.to_owned(),
                 input_name: input.name.clone(),
@@ -498,9 +490,7 @@ fn require_all_required_evidence_bound(
         .values()
         .find(|definition| definition.required && !bound.contains(&definition.id))
     {
-        return Err(ProjectionBuildError::UnboundRequiredEvidence(
-            unbound.id.clone(),
-        ));
+        return Err(ProjectionBuildError::UnboundRequiredEvidence(unbound.id.clone()));
     }
     Ok(())
 }
@@ -534,8 +524,7 @@ struct StepFingerprint<'a> {
 }
 
 fn digest_serialized(domain: &str, value: &impl Serialize) -> Result<String, ProjectionBuildError> {
-    let encoded = serde_json::to_vec(value)
-        .map_err(|error| ProjectionBuildError::Serialization(error.to_string()))?;
+    let encoded = serde_json::to_vec(value).map_err(|error| ProjectionBuildError::Serialization(error.to_string()))?;
     let mut hasher = Sha256::new();
     hasher.update((domain.len() as u64).to_be_bytes());
     hasher.update(domain.as_bytes());

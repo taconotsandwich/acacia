@@ -152,16 +152,14 @@ pub(crate) fn build_node_file(
         },
         nodes,
     };
-    let bytes = acacia_node::binary::write_binary(&file).map_err(|err| {
-        AssetRegistryError::Import(format!("node binary serialization failed: {err}"))
-    })?;
+    let bytes = acacia_node::binary::write_binary(&file)
+        .map_err(|err| AssetRegistryError::Import(format!("node binary serialization failed: {err}")))?;
     Ok(Some(bytes))
 }
 
 pub(crate) fn node_dependencies(bytes: &[u8]) -> Result<Vec<AssetId>, AssetRegistryError> {
-    let file = acacia_node::binary::read_binary(bytes).map_err(|err| {
-        AssetRegistryError::Import(format!("node binary dependency scan failed: {err}"))
-    })?;
+    let file = acacia_node::binary::read_binary(bytes)
+        .map_err(|err| AssetRegistryError::Import(format!("node binary dependency scan failed: {err}")))?;
     let mut dependencies = Vec::new();
     for node in file.nodes {
         collect_asset_ids_from_table(&node.components, &mut dependencies);
@@ -215,10 +213,7 @@ fn add_render_components(
     let (renderer_component, renderer_payload) = stable_component_payload(
         "acacia.render3d.MeshRenderer3D",
         &[
-            (
-                "Material",
-                acacia_binary::Value::String(material_id.to_string()),
-            ),
+            ("Material", acacia_binary::Value::String(material_id.to_string())),
             ("SortLayer", acacia_binary::Value::Integer(0)),
             ("SortOrder", acacia_binary::Value::Integer(0)),
             ("CastsShadows", acacia_binary::Value::Boolean(true)),
@@ -251,9 +246,7 @@ fn default_morph_weights(doc: &ModelDocument, mesh_index: usize) -> Vec<(String,
     mesh.morph_targets
         .iter()
         .filter_map(|index| doc.morphs.get(*index))
-        .filter(|morph| {
-            morph.default_weight.is_finite() && morph.default_weight.abs() > f32::EPSILON
-        })
+        .filter(|morph| morph.default_weight.is_finite() && morph.default_weight.abs() > f32::EPSILON)
         .map(|morph| (morph.name.clone(), morph.default_weight))
         .collect()
 }
@@ -264,24 +257,15 @@ fn morph_weights_value(weights: &[(String, f32)]) -> acacia_binary::Value {
             .iter()
             .map(|(name, weight)| {
                 let mut entry = acacia_binary::Table::new();
-                entry.insert(
-                    "Name".to_string(),
-                    acacia_binary::Value::String(name.clone()),
-                );
-                entry.insert(
-                    "Weight".to_string(),
-                    acacia_binary::Value::Float(*weight as f64),
-                );
+                entry.insert("Name".to_string(), acacia_binary::Value::String(name.clone()));
+                entry.insert("Weight".to_string(), acacia_binary::Value::Float(*weight as f64));
                 acacia_binary::Value::Table(entry)
             })
             .collect(),
     )
 }
 
-fn add_camera_component(
-    components: &mut acacia_binary::Table,
-    camera: &ModelCamera,
-) -> Result<(), AssetRegistryError> {
+fn add_camera_component(components: &mut acacia_binary::Table, camera: &ModelCamera) -> Result<(), AssetRegistryError> {
     let mut fields = vec![
         (
             "ProjectionType",
@@ -305,10 +289,7 @@ fn add_camera_component(
         ("Far", acacia_binary::Value::Float(camera.far as f64)),
         ("Priority", acacia_binary::Value::Integer(0)),
         ("ClearMode", acacia_binary::Value::String("Sky".to_string())),
-        (
-            "RenderType",
-            acacia_binary::Value::String("Base".to_string()),
-        ),
+        ("RenderType", acacia_binary::Value::String("Base".to_string())),
         ("ClearColorR", acacia_binary::Value::Float(0.0)),
         ("ClearColorG", acacia_binary::Value::Float(0.0)),
         ("ClearColorB", acacia_binary::Value::Float(0.0)),
@@ -317,22 +298,15 @@ fn add_camera_component(
         ("ViewportY", acacia_binary::Value::Float(0.0)),
         ("ViewportWidth", acacia_binary::Value::Float(1.0)),
         ("ViewportHeight", acacia_binary::Value::Float(1.0)),
-        (
-            "CullingMask",
-            acacia_binary::Value::Integer(u32::MAX as i64),
-        ),
+        ("CullingMask", acacia_binary::Value::Integer(u32::MAX as i64)),
         ("TargetTexture", acacia_binary::Value::Integer(0)),
     ]);
-    let (camera_component, camera_payload) =
-        stable_component_payload("acacia.render3d.Camera3D", &fields)?;
+    let (camera_component, camera_payload) = stable_component_payload("acacia.render3d.Camera3D", &fields)?;
     components.insert(camera_component, camera_payload);
     Ok(())
 }
 
-fn add_light_component(
-    components: &mut acacia_binary::Table,
-    light: &ModelLight,
-) -> Result<(), AssetRegistryError> {
+fn add_light_component(components: &mut acacia_binary::Table, light: &ModelLight) -> Result<(), AssetRegistryError> {
     match light {
         ModelLight::Directional { color, intensity } => {
             let (component, payload) = stable_component_payload(
@@ -372,19 +346,10 @@ fn add_light_component(
                 "acacia.render3d.SpotLight3D",
                 &[
                     ("color", vec3_value(*color)),
-                    (
-                        "intensity",
-                        local_light_power(*intensity, outer_angle.cos())?,
-                    ),
+                    ("intensity", local_light_power(*intensity, outer_angle.cos())?),
                     ("range", acacia_binary::Value::Float(*range as f64)),
-                    (
-                        "inner_angle",
-                        acacia_binary::Value::Float(*inner_angle as f64),
-                    ),
-                    (
-                        "outer_angle",
-                        acacia_binary::Value::Float(*outer_angle as f64),
-                    ),
+                    ("inner_angle", acacia_binary::Value::Float(*inner_angle as f64)),
+                    ("outer_angle", acacia_binary::Value::Float(*outer_angle as f64)),
                 ],
             )?;
             components.insert(component, payload);
@@ -396,22 +361,17 @@ fn add_light_component(
 /// A point or spot light's luminous power in lumens, from its intensity in
 /// candela.
 #[cfg(feature = "lights")]
-fn local_light_power(
-    intensity_cd: f32,
-    cos_outer: f32,
-) -> Result<acacia_binary::Value, AssetRegistryError> {
+fn local_light_power(intensity_cd: f32, cos_outer: f32) -> Result<acacia_binary::Value, AssetRegistryError> {
     Ok(acacia_binary::Value::Float(
-        luminous_power(intensity_cd, cos_outer) as f64,
+        luminous_power(intensity_cd, cos_outer) as f64
     ))
 }
 
 #[cfg(not(feature = "lights"))]
-fn local_light_power(
-    _intensity_cd: f32,
-    _cos_outer: f32,
-) -> Result<acacia_binary::Value, AssetRegistryError> {
+fn local_light_power(_intensity_cd: f32, _cos_outer: f32) -> Result<acacia_binary::Value, AssetRegistryError> {
     Err(AssetRegistryError::Import(
-        "point and spot lights need the acacia-model-import lights feature, which this build does not compile".to_string(),
+        "point and spot lights need the acacia-model-import lights feature, which this build does not compile"
+            .to_string(),
     ))
 }
 
@@ -439,10 +399,7 @@ fn add_animation_controller_components(
     let (animator_component, animator_payload) = stable_component_payload(
         "acacia.animation.Animator3D",
         &[
-            (
-                "Graph",
-                acacia_binary::Value::String(AssetId::NIL.to_string()),
-            ),
+            ("Graph", acacia_binary::Value::String(AssetId::NIL.to_string())),
             ("Speed", acacia_binary::Value::Float(1.0)),
             ("LodLevel", acacia_binary::Value::Integer(0)),
         ],
@@ -450,20 +407,15 @@ fn add_animation_controller_components(
     components.insert(animator_component, animator_payload);
 
     let bone_count = acacia_binary::Value::Integer(animation.bone_count as i64);
-    let (pose_component, pose_payload) = stable_component_payload(
-        "acacia.animation.PoseOutput",
-        &[("BoneCount", bone_count.clone())],
-    )?;
+    let (pose_component, pose_payload) =
+        stable_component_payload("acacia.animation.PoseOutput", &[("BoneCount", bone_count.clone())])?;
     components.insert(pose_component, pose_payload);
 
-    let (skinning_component, skinning_payload) = stable_component_payload(
-        "acacia.animation.SkinningData",
-        &[("BoneCount", bone_count)],
-    )?;
+    let (skinning_component, skinning_payload) =
+        stable_component_payload("acacia.animation.SkinningData", &[("BoneCount", bone_count)])?;
     components.insert(skinning_component, skinning_payload);
 
-    let (weights_component, weights_payload) =
-        stable_component_payload("acacia.animation.MorphWeights", &[])?;
+    let (weights_component, weights_payload) = stable_component_payload("acacia.animation.MorphWeights", &[])?;
     components.insert(weights_component, weights_payload);
 
     Ok(())
@@ -475,10 +427,8 @@ fn add_skin_animation_components(
     animation: AnimationNodeBinding,
 ) -> Result<(), AssetRegistryError> {
     let bone_count = acacia_binary::Value::Integer(animation.bone_count as i64);
-    let (skinning_component, skinning_payload) = stable_component_payload(
-        "acacia.animation.SkinningData",
-        &[("BoneCount", bone_count)],
-    )?;
+    let (skinning_component, skinning_payload) =
+        stable_component_payload("acacia.animation.SkinningData", &[("BoneCount", bone_count)])?;
     components.insert(skinning_component, skinning_payload);
 
     let (skin_ref_component, skin_ref_payload) = stable_component_payload(
@@ -501,14 +451,8 @@ fn add_transform_animation_target(
     let (component, payload) = stable_component_payload(
         "acacia.animation.TransformAnimationTarget3D",
         &[
-            (
-                "BoneIndex",
-                acacia_binary::Value::Integer(bone_index as i64),
-            ),
-            (
-                "ImportScale",
-                acacia_binary::Value::Float(import_scale as f64),
-            ),
+            ("BoneIndex", acacia_binary::Value::Integer(bone_index as i64)),
+            ("ImportScale", acacia_binary::Value::Float(import_scale as f64)),
         ],
     )?;
     components.insert(component, payload);
@@ -533,10 +477,7 @@ fn stable_component_payload(
         acacia_node::file::COMPONENT_FIELDS_FIELD.to_string(),
         acacia_binary::Value::Table(encoded_fields),
     );
-    Ok((
-        key.descriptor_id().to_string(),
-        acacia_binary::Value::Table(payload),
-    ))
+    Ok((key.descriptor_id().to_string(), acacia_binary::Value::Table(payload)))
 }
 
 fn transform_data(transform: ModelTransform) -> TransformData3D {

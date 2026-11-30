@@ -10,9 +10,7 @@ fn cloning_inherited_disabled_child_as_root_resets_derived_state() {
     world.set_active(parent, false);
     assert!(!world.is_active_in_hierarchy(child));
 
-    let cloned = world
-        .clone_entity_recursive(child, None)
-        .expect("live child clones");
+    let cloned = world.clone_entity_recursive(child, None).expect("live child clones");
 
     assert!(world.get_component::<Parent>(cloned).is_none());
     assert!(!world.is_disabled_by_parent(cloned));

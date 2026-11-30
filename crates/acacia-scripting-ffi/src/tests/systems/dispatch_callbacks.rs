@@ -8,12 +8,7 @@ fn first_dispatch_bootstraps_preexisting_slots_once() {
     let mut world = setup_world_with_dispatcher();
     let entity = world.spawn();
     let tid = ScriptTypeId(43);
-    register_script_type(
-        &mut world,
-        tid,
-        "Bootstrap",
-        CallbackMask(CallbackMask::CB_UPDATE),
-    );
+    register_script_type(&mut world, tid, "Bootstrap", CallbackMask(CallbackMask::CB_UPDATE));
     add_script(
         &mut world,
         entity,
@@ -49,11 +44,7 @@ fn script_update_start_only_fires_once() {
     script_update(&mut world, 0.016);
     script_update(&mut world, 0.016);
 
-    assert_eq!(
-        start_count(),
-        1,
-        "on_start must fire only once across two frames"
-    );
+    assert_eq!(start_count(), 1, "on_start must fire only once across two frames");
     assert_eq!(update_count(), 2, "on_update must fire each frame");
 }
 
@@ -65,15 +56,7 @@ fn script_update_skips_disabled_scripts() {
     let entity = world.spawn();
     let tid = ScriptTypeId(3);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
-    add_script(
-        &mut world,
-        entity,
-        tid,
-        300,
-        CallbackMask::ALL,
-        false,
-        false,
-    );
+    add_script(&mut world, entity, tid, 300, CallbackMask::ALL, false, false);
 
     script_update(&mut world, 0.016);
 

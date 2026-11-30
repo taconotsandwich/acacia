@@ -47,11 +47,7 @@ fn a_transcode_produces_the_profile_the_engine_plays() {
 fn a_source_no_backend_can_play_becomes_one_every_backend_can() {
     let source = inspect(MP4).expect("the source reads");
     assert!(
-        !source
-            .audio
-            .expect("the source has audio")
-            .codec
-            .is_playable(),
+        !source.audio.expect("the source has audio").codec.is_playable(),
         "the fixture is chosen because its soundtrack is unplayable"
     );
 
@@ -127,8 +123,7 @@ fn the_report_names_the_encoder_that_ran() {
 fn an_empty_source_is_refused_by_name() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut options = TranscodeOptions::default();
-    let error = transcode(&[], &dir.path().join("out.webm"), &mut options)
-        .expect_err("nothing to transcode");
+    let error = transcode(&[], &dir.path().join("out.webm"), &mut options).expect_err("nothing to transcode");
     assert!(matches!(error, acacia_video::VideoError::Empty), "{error}");
 }
 
@@ -143,10 +138,7 @@ fn a_past_deadline_interrupts_before_an_artifact_is_opened() {
 
     let error = transcode(MP4, &output, &mut options).expect_err("the budget already expired");
 
-    assert!(
-        matches!(error, acacia_video::VideoError::Interrupted),
-        "{error}"
-    );
+    assert!(matches!(error, acacia_video::VideoError::Interrupted), "{error}");
     assert!(!output.exists(), "no finished artifact was written");
 }
 
@@ -162,8 +154,8 @@ fn a_cancelled_transcode_reports_the_same_interrupted_error_as_an_expired_deadli
         ..TranscodeOptions::default()
     };
 
-    let error = transcode(WEBM, &output, &mut options)
-        .expect_err("the interrupt requested during transcoding stops the run");
+    let error =
+        transcode(WEBM, &output, &mut options).expect_err("the interrupt requested during transcoding stops the run");
 
     assert!(matches!(error, acacia_video::VideoError::Interrupted));
 }
@@ -171,13 +163,9 @@ fn a_cancelled_transcode_reports_the_same_interrupted_error_as_an_expired_deadli
 #[test]
 fn a_past_deadline_interrupts_validation() {
     let deadline = Some(Instant::now() - Duration::from_secs(1));
-    let error =
-        validate_with_deadline(MP4, deadline).expect_err("the validation budget already expired");
+    let error = validate_with_deadline(MP4, deadline).expect_err("the validation budget already expired");
 
-    assert!(
-        matches!(error, acacia_video::VideoError::Interrupted),
-        "{error}"
-    );
+    assert!(matches!(error, acacia_video::VideoError::Interrupted), "{error}");
 }
 
 /// A ceiling on one axis moves the other with it. A picture that came out

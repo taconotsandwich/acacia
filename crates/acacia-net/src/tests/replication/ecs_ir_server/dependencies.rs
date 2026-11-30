@@ -128,21 +128,12 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
         elapsed_nanos: 123_456_789,
     };
     let mut pending = PendingChunk::new(time);
-    pending.encoded_bytes =
-        MAX_APPLICATION_PAYLOAD_BYTES - 4 - chunk_snapshot(&catalog, prerequisite).len();
-    let mut report = PeerEmission {
-        chunks: 0,
-        bytes: 0,
-    };
+    pending.encoded_bytes = MAX_APPLICATION_PAYLOAD_BYTES - 4 - chunk_snapshot(&catalog, prerequisite).len();
+    let mut report = PeerEmission { chunks: 0, bytes: 0 };
     for key in order {
         let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(
-                key,
-                ScriptSnapshotFingerprint::from_encoded(&bytes),
-                bytes,
-                None,
-            ),
+            Change::Script(key, ScriptSnapshotFingerprint::from_encoded(&bytes), bytes, None),
             peer,
             &mut baseline,
             &mut pending,
@@ -155,11 +146,7 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
 
     assert_eq!(report.chunks, 1);
     assert_eq!(
-        baseline
-            .script_fingerprints
-            .keys()
-            .copied()
-            .collect::<Vec<_>>(),
+        baseline.script_fingerprints.keys().copied().collect::<Vec<_>>(),
         vec![prerequisite]
     );
     let (_, EcsIrMessage::Snapshot(first)) = take_message(&bridge) else {
@@ -168,15 +155,7 @@ fn byte_boundary_splits_transitive_replicated_prerequisite_before_inverse_id_dep
     assert_eq!(snapshot_keys(&first), [prerequisite]);
     assert_eq!(first.time(), time);
 
-    flush_chunk(
-        peer,
-        &mut baseline,
-        &mut pending,
-        &bridge,
-        &mut report,
-        &catalog,
-    )
-    .unwrap();
+    flush_chunk(peer, &mut baseline, &mut pending, &bridge, &mut report, &catalog).unwrap();
     let (_, EcsIrMessage::Snapshot(second)) = take_message(&bridge) else {
         panic!("expected dependent snapshot")
     };
@@ -227,10 +206,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
     };
     let mut pending = PendingChunk::new(Default::default());
     pending.encoded_bytes = MAX_APPLICATION_PAYLOAD_BYTES - 16;
-    let mut report = PeerEmission {
-        chunks: 0,
-        bytes: 0,
-    };
+    let mut report = PeerEmission { chunks: 0, bytes: 0 };
     for key in order {
         push_change(
             Change::Remove(key),
@@ -246,11 +222,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
 
     assert_eq!(report.chunks, 1);
     assert_eq!(
-        baseline
-            .script_fingerprints
-            .keys()
-            .copied()
-            .collect::<Vec<_>>(),
+        baseline.script_fingerprints.keys().copied().collect::<Vec<_>>(),
         vec![prerequisite]
     );
     let (_, EcsIrMessage::Snapshot(first)) = take_message(&bridge) else {
@@ -258,15 +230,7 @@ fn byte_boundary_splits_inverse_id_dependent_removal_before_transitive_prerequis
     };
     assert_eq!(first.removed_scripts(), &[dependent]);
 
-    flush_chunk(
-        peer,
-        &mut baseline,
-        &mut pending,
-        &bridge,
-        &mut report,
-        &catalog,
-    )
-    .unwrap();
+    flush_chunk(peer, &mut baseline, &mut pending, &bridge, &mut report, &catalog).unwrap();
     let (_, EcsIrMessage::Snapshot(second)) = take_message(&bridge) else {
         panic!("expected prerequisite removal")
     };
@@ -291,19 +255,11 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
     let add_bridge = bridge_with(&[peer]);
     let mut add_baseline = PeerBaseline::default();
     let mut add_pending = PendingChunk::new(Default::default());
-    let mut add_report = PeerEmission {
-        chunks: 0,
-        bytes: 0,
-    };
+    let mut add_report = PeerEmission { chunks: 0, bytes: 0 };
     for key in add_order {
         let bytes = chunk_snapshot(&catalog, key);
         push_change(
-            Change::Script(
-                key,
-                ScriptSnapshotFingerprint::from_encoded(&bytes),
-                bytes,
-                None,
-            ),
+            Change::Script(key, ScriptSnapshotFingerprint::from_encoded(&bytes), bytes, None),
             peer,
             &mut add_baseline,
             &mut add_pending,
@@ -362,10 +318,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
         ..PeerBaseline::default()
     };
     let mut remove_pending = PendingChunk::new(Default::default());
-    let mut remove_report = PeerEmission {
-        chunks: 0,
-        bytes: 0,
-    };
+    let mut remove_report = PeerEmission { chunks: 0, bytes: 0 };
     for key in remove_order {
         push_change(
             Change::Remove(key),
@@ -391,10 +344,7 @@ fn inverse_id_dependency_pairs_are_canonicalized_within_atomic_batches() {
     let (_, EcsIrMessage::Snapshot(remove_batch)) = take_message(&remove_bridge) else {
         panic!("expected atomic removal batch")
     };
-    assert_eq!(
-        remove_batch.removed_scripts(),
-        &[remove_prerequisite, remove_dependent]
-    );
+    assert_eq!(remove_batch.removed_scripts(), &[remove_prerequisite, remove_dependent]);
 }
 
 pub(super) fn removal_baseline(count: usize) -> (PeerBaseline, Vec<EcsIrScriptKey>) {
@@ -455,10 +405,7 @@ fn membership_revision_advances_only_on_exact_change_and_checks_exhaustion() {
     assert_eq!(work.membership_rebuilds, 1);
 
     let mut unchanged_work = ServerEmitWork::default();
-    assert_eq!(
-        membership.reconcile(&current, &mut unchanged_work),
-        Ok(initial)
-    );
+    assert_eq!(membership.reconcile(&current, &mut unchanged_work), Ok(initial));
     assert_eq!(unchanged_work.membership_rebuilds, 0);
 
     membership.revision = NonZeroU64::new(u64::MAX);
@@ -517,24 +464,9 @@ fn live_required_storage_validation_follows_nonreplicated_transitive_requirement
     const LEAF: u64 = 0x1003;
 
     let mut script_types = ScriptTypeMap::new();
-    script_types.register(
-        ScriptTypeId(ROOT),
-        "Game.Root".to_owned(),
-        1,
-        CallbackMask::NONE,
-    );
-    script_types.register(
-        ScriptTypeId(HELPER),
-        "Game.Helper".to_owned(),
-        2,
-        CallbackMask::NONE,
-    );
-    script_types.register(
-        ScriptTypeId(LEAF),
-        "Game.Leaf".to_owned(),
-        3,
-        CallbackMask::NONE,
-    );
+    script_types.register(ScriptTypeId(ROOT), "Game.Root".to_owned(), 1, CallbackMask::NONE);
+    script_types.register(ScriptTypeId(HELPER), "Game.Helper".to_owned(), 2, CallbackMask::NONE);
+    script_types.register(ScriptTypeId(LEAF), "Game.Leaf".to_owned(), 3, CallbackMask::NONE);
     script_types.set_required_components(ScriptTypeId(ROOT), vec![ScriptTypeId(HELPER)]);
     script_types.set_required_components(ScriptTypeId(HELPER), vec![ScriptTypeId(LEAF)]);
 
@@ -545,12 +477,7 @@ fn live_required_storage_validation_follows_nonreplicated_transitive_requirement
     let helper = ScriptSlot::new(GCHandle(2), entity_bits(entity), CallbackMask::NONE);
     let scripts = world.resource_mut::<ManagedScriptStore>();
     scripts
-        .insert(
-            entity,
-            ScriptTypeId(ROOT),
-            ManagedScriptEntry::new(root, Vec::new()),
-            0,
-        )
+        .insert(entity, ScriptTypeId(ROOT), ManagedScriptEntry::new(root, Vec::new()), 0)
         .unwrap();
     scripts
         .insert(

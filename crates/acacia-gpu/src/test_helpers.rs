@@ -29,9 +29,7 @@ pub struct GpuRequirementParseError {
     value: String,
 }
 
-pub fn parse_gpu_requirement(
-    value: Option<&OsStr>,
-) -> Result<GpuRequirement, GpuRequirementParseError> {
+pub fn parse_gpu_requirement(value: Option<&OsStr>) -> Result<GpuRequirement, GpuRequirementParseError> {
     match value {
         None => Ok(GpuRequirement::Optional),
         Some(value) if value == OsStr::new("0") => Ok(GpuRequirement::Optional),
@@ -44,20 +42,16 @@ pub fn parse_gpu_requirement(
 
 #[must_use]
 pub fn gpu_requirement() -> GpuRequirement {
-    parse_gpu_requirement(std::env::var_os(REQUIRE_GPU_ENV).as_deref())
-        .unwrap_or_else(|error| panic!("{error}"))
+    parse_gpu_requirement(std::env::var_os(REQUIRE_GPU_ENV).as_deref()).unwrap_or_else(|error| panic!("{error}"))
 }
 
-pub fn parse_gpu_test_adapter(
-    value: Option<&OsStr>,
-) -> Result<SoftwareAdapterPolicy, GpuTestAdapterParseError> {
+pub fn parse_gpu_test_adapter(value: Option<&OsStr>) -> Result<SoftwareAdapterPolicy, GpuTestAdapterParseError> {
     adapter::parse_gpu_adapter_policy(value)
 }
 
 #[must_use]
 pub fn gpu_test_adapter_policy() -> SoftwareAdapterPolicy {
-    parse_gpu_test_adapter(std::env::var_os(GPU_TEST_ADAPTER_ENV).as_deref())
-        .unwrap_or_else(|error| panic!("{error}"))
+    parse_gpu_test_adapter(std::env::var_os(GPU_TEST_ADAPTER_ENV).as_deref()).unwrap_or_else(|error| panic!("{error}"))
 }
 
 #[must_use]
@@ -117,13 +111,8 @@ impl GpuProbeFailure {
             GpuError::InvalidBackend(_) | GpuError::UnlinkedBackend(_) => {
                 Self::new(GpuProbeFailureClass::BackendUnavailable, error.to_string())
             }
-            GpuError::Rhi(_) => {
-                Self::new(GpuProbeFailureClass::DeviceRequestFailed, error.to_string())
-            }
-            _ => Self::new(
-                GpuProbeFailureClass::InitializationFailed,
-                error.to_string(),
-            ),
+            GpuError::Rhi(_) => Self::new(GpuProbeFailureClass::DeviceRequestFailed, error.to_string()),
+            _ => Self::new(GpuProbeFailureClass::InitializationFailed, error.to_string()),
         }
     }
 
@@ -241,10 +230,7 @@ pub enum GpuProbeDisposition {
 }
 
 #[must_use]
-pub fn classify_probe<T>(
-    requirement: GpuRequirement,
-    result: &Result<T, GpuProbeFailure>,
-) -> GpuProbeDisposition {
+pub fn classify_probe<T>(requirement: GpuRequirement, result: &Result<T, GpuProbeFailure>) -> GpuProbeDisposition {
     match (requirement, result) {
         (_, Ok(_)) => GpuProbeDisposition::Run,
         (GpuRequirement::Optional, Err(_)) => GpuProbeDisposition::Skip,
@@ -312,10 +298,7 @@ pub fn try_init_gpu() -> Option<GpuDevice> {
             let Err(failure) = result else {
                 unreachable!("a successful probe cannot have a fail disposition");
             };
-            panic!(
-                "{REQUIRE_GPU_ENV}=1 requires a usable GPU: {}",
-                failure.evidence_line()
-            )
+            panic!("{REQUIRE_GPU_ENV}=1 requires a usable GPU: {}", failure.evidence_line())
         }
     }
 }

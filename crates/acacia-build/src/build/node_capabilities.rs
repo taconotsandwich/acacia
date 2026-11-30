@@ -83,7 +83,6 @@ pub(super) fn node_reference_cargo_feature(
             world.display()
         )));
     }
-    let enabled = profile != BuildProfile::Release
-        || declared.unwrap_or_else(|| packed.references().is_some());
+    let enabled = profile != BuildProfile::Release || declared.unwrap_or_else(|| packed.references().is_some());
     Ok(enabled.then(|| "node-references".to_string()))
 }

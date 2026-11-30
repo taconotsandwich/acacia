@@ -20,10 +20,7 @@ fn insert_element_before_inline_target_stays_in_parent_and_order() {
         edited,
         r#"<html><body><panel data-acacia-id="parent"><label data-acacia-id="first">First</label><label data-acacia-id="inserted">Inserted</label><button data-acacia-id="target">Target</button></panel></body></html>"#
     );
-    assert_eq!(
-        child_ids(&edited, "parent"),
-        vec!["first", "inserted", "target"]
-    );
+    assert_eq!(child_ids(&edited, "parent"), vec!["first", "inserted", "target"]);
 }
 
 #[test]
@@ -75,9 +72,7 @@ fn insert_into_body_appends_top_level_element() {
     let edited = insert_into_body(None, SMALL, fragment).unwrap();
     // The new panel lands as the body's last child at the body-child indent, and
     // the prolog + inline style survive byte-for-byte.
-    assert!(
-        edited.contains("    </panel>\n    <panel data-acacia-id=\"footer\"></panel>\n  </body>")
-    );
+    assert!(edited.contains("    </panel>\n    <panel data-acacia-id=\"footer\"></panel>\n  </body>"));
     assert!(edited.starts_with("<!doctype html>\n<!-- small hud fixture -->\n"));
     assert!(edited.contains("#panel { padding: 8px; }"));
     check(None, &edited).unwrap();

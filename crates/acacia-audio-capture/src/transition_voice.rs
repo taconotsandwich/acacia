@@ -33,8 +33,7 @@ pub struct RecordedPreparedVoice<
     pub virtual_away: bool,
     pub transport: RecordedVoiceTransport<S, M>,
     pub reverb: RecordedReverbSends,
-    pub listener_occlusion:
-        [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
+    pub listener_occlusion: [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
     pub paths: acacia_audio_spatial::spatial::paths::VoicePaths,
     pub fade: RecordedFade,
     pub ducking: RecordedFade,
@@ -80,8 +79,7 @@ pub use transport::{RecordedPendingStop, RecordedReverbSends, RecordedVoiceTrans
 impl<'a> BorrowedPreparedVoice<'a> {
     pub(crate) fn without_checkpoint_payloads(mut self) -> Self {
         for analyzer in self.analyzers.iter_mut().flatten() {
-            analyzer.history =
-                Some(acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::empty());
+            analyzer.history = Some(acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::empty());
         }
         if let Some(RecordedPendingSeek::Midi { sampler, .. }) = &mut self.transport.seek {
             sampler.without_pcm();
@@ -103,21 +101,15 @@ impl<'a> BorrowedPreparedVoice<'a> {
     }
     pub fn capture(voice: &'a ActiveVoice) -> Option<Self> {
         let source = match &voice.sample_source {
-            VoiceSampleSource::Midi(sampler) if voice.release_source.is_none() => {
-                BorrowedSource::Midi {
-                    sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(
-                        sampler,
-                    ),
-                }
-            }
-            VoiceSampleSource::Buffer(samples) if voice.release_source.is_none() => {
-                BorrowedSource::Buffer {
-                    source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
-                    samples,
-                    sample_rate: voice.clip_sample_rate,
-                    channels: voice.clip_channels,
-                }
-            }
+            VoiceSampleSource::Midi(sampler) if voice.release_source.is_none() => BorrowedSource::Midi {
+                sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
+            },
+            VoiceSampleSource::Buffer(samples) if voice.release_source.is_none() => BorrowedSource::Buffer {
+                source: acacia_audio_voice::voice::source::VoiceSource::Buffer,
+                samples,
+                sample_rate: voice.clip_sample_rate,
+                channels: voice.clip_channels,
+            },
             VoiceSampleSource::Stream(stream) => BorrowedSource::Stream {
                 stream: stream.recorded_stream()?,
                 release: match &voice.release_source {
@@ -125,11 +117,9 @@ impl<'a> BorrowedPreparedVoice<'a> {
                     None => None,
                 },
             },
-            VoiceSampleSource::Oscillator(oscillator) if voice.release_source.is_none() => {
-                BorrowedSource::Oscillator {
-                    options: oscillator.options(),
-                }
-            }
+            VoiceSampleSource::Oscillator(oscillator) if voice.release_source.is_none() => BorrowedSource::Oscillator {
+                options: oscillator.options(),
+            },
             VoiceSampleSource::Granular(granular) if voice.release_source.is_none() => {
                 let (samples, sample_rate, channels) = granular.capture_samples();
                 BorrowedSource::Granular {
@@ -139,38 +129,31 @@ impl<'a> BorrowedPreparedVoice<'a> {
                     options: granular.options(),
                 }
             }
-            VoiceSampleSource::Graph(graph) if voice.release_source.is_none() => {
-                BorrowedSource::Graph {
-                    graph: super::graph::BorrowedGraph::checkpoint(graph.recording_renderer())?,
-                    replacement: super::graph_replacement::capture(graph)?,
-                }
-            }
+            VoiceSampleSource::Graph(graph) if voice.release_source.is_none() => BorrowedSource::Graph {
+                graph: super::graph::BorrowedGraph::checkpoint(graph.recording_renderer())?,
+                replacement: super::graph_replacement::capture(graph)?,
+            },
             _ => return None,
         };
         let source_snapshot = match &voice.sample_source {
-            VoiceSampleSource::Oscillator(source) => Some(
-                acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::oscillator(source)
-                    .ok()?,
-            ),
-            VoiceSampleSource::Granular(source) => Some(
-                acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::granular(source).ok()?,
-            ),
-            VoiceSampleSource::Stream(source) => Some(
-                acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::stream(source).ok()?,
-            ),
+            VoiceSampleSource::Oscillator(source) => {
+                Some(acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::oscillator(source).ok()?)
+            }
+            VoiceSampleSource::Granular(source) => {
+                Some(acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::granular(source).ok()?)
+            }
+            VoiceSampleSource::Stream(source) => {
+                Some(acacia_audio_mixer::processor_snapshot::BorrowedSnapshot::stream(source).ok()?)
+            }
             _ => None,
         };
         if voice.clip_channels == 0 || voice.state == VoiceState::Inactive {
             return None;
         }
-        let modulators = voice
-            .modulators
-            .map(|state| state.map(|state| state.snapshot()));
+        let modulators = voice.modulators.map(|state| state.map(|state| state.snapshot()));
         let start = RecordedVoiceStart {
             spatializer: match &voice.spatializer {
-                Some(prepared) => Some(super::spatializers::BorrowedSpatializers::capture(
-                    prepared,
-                )?),
+                Some(prepared) => Some(super::spatializers::BorrowedSpatializers::capture(prepared)?),
                 None => None,
             },
             effects: BorrowedEffectChain::capture(&voice.effects)?,
@@ -261,9 +244,7 @@ impl RecordedPreparedVoice {
                 self.source_snapshot.is_some()
                     && self.release_snapshot.is_some() == release.is_some()
                     && stream.claimed_cursor.is_some()
-                    && release
-                        .as_ref()
-                        .is_none_or(|release| release.claimed_cursor.is_some())
+                    && release.as_ref().is_none_or(|release| release.claimed_cursor.is_some())
             }
             super::RecordedSource::Oscillator { .. } | super::RecordedSource::Granular { .. } => {
                 self.source_snapshot.is_some() && self.release_snapshot.is_none()
@@ -285,9 +266,7 @@ impl RecordedPreparedVoice {
         self.playback.validate(rate)?;
         if let Some(RecordedPendingSeek::Midi { sampler, .. }) = &self.transport.seek {
             if !matches!(self.playback.source, super::RecordedSource::Midi { .. }) {
-                return Err(super::replay::invalid(
-                    "pending MIDI seek requires a MIDI source",
-                ));
+                return Err(super::replay::invalid("pending MIDI seek requires a MIDI source"));
             }
             sampler.validate(rate)?;
         }
@@ -302,45 +281,29 @@ impl RecordedPreparedVoice {
         };
         if let Some(RecordedPendingSeek::Stream { stream, .. }) = &self.transport.seek
             && (stream.channels != channels
-                || self
-                    .playback
-                    .start
-                    .time_stretch
-                    .as_ref()
-                    .is_some_and(|processor| {
-                        processor.channels != stream.channels
-                            || processor.sample_rate != stream.sample_rate
-                    }))
+                || self.playback.start.time_stretch.as_ref().is_some_and(|processor| {
+                    processor.channels != stream.channels || processor.sample_rate != stream.sample_rate
+                }))
         {
             return Err(super::replay::invalid(
                 "pending stream changes the prepared voice format",
             ));
         }
-        acacia_audio_core::resample::ResampleHistory::validate_recorded(
-            &self.resample_history_bits,
-            channels,
-        )?;
+        acacia_audio_core::resample::ResampleHistory::validate_recorded(&self.resample_history_bits, channels)?;
         if !matches!(self.playback.source, super::RecordedSource::Stream { .. })
             && self
                 .resample_history_bits
                 .iter()
                 .any(|bits| !f32::from_bits(*bits).is_finite())
         {
-            return Err(super::replay::invalid(
-                "non-finite buffered resampling history",
-            ));
+            return Err(super::replay::invalid("non-finite buffered resampling history"));
         }
         let phase = f64::from_bits(self.resample_phase_bits);
         if !phase.is_finite()
             || phase < 0.0
-            || self
-                .modulators
-                .map(|state| state.map(|state| state.definition))
-                != self.playback.start.modulators
+            || self.modulators.map(|state| state.map(|state| state.definition)) != self.playback.start.modulators
         {
-            return Err(super::replay::invalid(
-                "invalid recorded voice playback history",
-            ));
+            return Err(super::replay::invalid("invalid recorded voice playback history"));
         }
         for modulator in self.modulators.iter().flatten() {
             modulator.validate()?;
@@ -385,9 +348,7 @@ impl RecordedPreparedVoice {
             | acacia_audio_mixer::AudioCommand::PlayOscillator { start, .. }
             | acacia_audio_mixer::AudioCommand::PlayGranular { start, .. }
             | acacia_audio_mixer::AudioCommand::PlayMidi { start, .. }
-            | acacia_audio_mixer::AudioCommand::PlaySourceGraph { start, .. } => {
-                start.time_stretch.take()
-            }
+            | acacia_audio_mixer::AudioCommand::PlaySourceGraph { start, .. } => start.time_stretch.take(),
             _ => unreachable!("validated source"),
         };
         let mut voice = ActiveVoice::from_prepared(command, rate)?;
@@ -436,11 +397,9 @@ impl RecordedPreparedVoice {
         voice.volume_fade = self.volume_fade.prepare();
         voice.tape = self.tape.prepare();
         voice.seek_ramp = self.seek_ramp.prepare();
-        voice.gain_automation =
-            AutomationCurve::new(&self.gain_automation, &context.graphs.memory)?;
+        voice.gain_automation = AutomationCurve::new(&self.gain_automation, &context.graphs.memory)?;
         voice.pan_automation = AutomationCurve::new(&self.pan_automation, &context.graphs.memory)?;
-        voice.transpose_automation =
-            AutomationCurve::new(&self.transpose_automation, &context.graphs.memory)?;
+        voice.transpose_automation = AutomationCurve::new(&self.transpose_automation, &context.graphs.memory)?;
         for (curve, points) in voice.send_automation.iter_mut().zip(self.send_automation) {
             *curve = AutomationCurve::new(&points, &context.graphs.memory)?;
         }

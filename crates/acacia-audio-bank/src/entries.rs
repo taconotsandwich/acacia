@@ -3,9 +3,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 
-use super::{
-    AudioBankAsset, AudioBankAssetKind, AudioBankId, AudioBanks, Registry, invalid, validate_name,
-};
+use super::{AudioBankAsset, AudioBankAssetKind, AudioBankId, AudioBanks, Registry, invalid, validate_name};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_event_model::schema::AudioLanguageVariants;
@@ -26,12 +24,7 @@ impl<H: ControlHost> AudioBanks<H> {
     /// Retain an immutable loaded asset version under its original identity.
     /// Banks may share that version, but cannot publish conflicting versions
     /// of one identity or use multiple entry names for the same identity.
-    pub fn insert(
-        &self,
-        id: AudioBankId,
-        name: &str,
-        asset: AudioBankAsset<H>,
-    ) -> Result<(), AudioError> {
+    pub fn insert(&self, id: AudioBankId, name: &str, asset: AudioBankAsset<H>) -> Result<(), AudioError> {
         validate_name(name)?;
         asset.validate()?;
         self.lock().insert_asset(id, name, asset)
@@ -43,11 +36,7 @@ impl<H: ControlHost> AudioBanks<H> {
         self.lookup(id, name)?.typed()
     }
 
-    pub fn asset_kind(
-        &self,
-        id: AudioBankId,
-        name: &str,
-    ) -> Result<AudioBankAssetKind, AudioError> {
+    pub fn asset_kind(&self, id: AudioBankId, name: &str) -> Result<AudioBankAssetKind, AudioError> {
         Ok(self.lookup(id, name)?.kind())
     }
 
@@ -96,27 +85,17 @@ impl<H: ControlHost> AudioBanks<H> {
 
     pub fn remove_asset(&self, id: AudioBankId, name: &str) -> Result<(), AudioError> {
         let mut registry = self.lock();
-        let bank = registry
-            .banks
-            .get_mut(&id)
-            .ok_or_else(|| invalid("unknown bank"))?;
+        let bank = registry.banks.get_mut(&id).ok_or_else(|| invalid("unknown bank"))?;
         if bank.residency_leases != 0 {
             return Err(invalid("bank entries are retained by residency leases"));
         }
-        let asset = bank
-            .entries
-            .remove(name)
-            .ok_or_else(|| invalid("unknown bank asset"))?;
+        let asset = bank.entries.remove(name).ok_or_else(|| invalid("unknown bank asset"))?;
         registry.release_asset(id, asset.id);
         registry.memory.samples();
         Ok(())
     }
 
-    pub(super) fn lookup(
-        &self,
-        id: AudioBankId,
-        name: &str,
-    ) -> Result<AudioBankAsset<H>, AudioError> {
+    pub(super) fn lookup(&self, id: AudioBankId, name: &str) -> Result<AudioBankAsset<H>, AudioError> {
         let mut registry = self.lock();
         let asset = registry
             .bank(id)?
@@ -126,11 +105,7 @@ impl<H: ControlHost> AudioBanks<H> {
             .id;
         let value = registry.assets[asset.uuid().as_bytes()].value.clone();
         let used = registry.touch();
-        registry
-            .banks
-            .get_mut(&id)
-            .expect("validated bank")
-            .last_used = used;
+        registry.banks.get_mut(&id).expect("validated bank").last_used = used;
         Ok(value)
     }
 }
@@ -147,19 +122,14 @@ impl<H: ControlHost> Registry<H> {
         let key = *identity.uuid().as_bytes();
         if let Some(resident) = self.assets.get(&key) {
             if !resident.value.same_version(&asset) {
-                return Err(invalid(
-                    "another version of this asset identity is resident",
-                ));
+                return Err(invalid("another version of this asset identity is resident"));
             }
             if resident.owners.contains_key(&id) {
                 return Err(invalid("bank already contains this asset identity"));
             }
         }
         let memory = self.memory.clone();
-        let name_storage = memory.reserve(
-            acacia_audio_core::AudioMemoryCategory::Dsp,
-            name.len() as u64,
-        )?;
+        let name_storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, name.len() as u64)?;
         let used = self.touch();
         let bank = self.banks.get_mut(&id).expect("validated bank");
         let entry = bank.entries.prepare_insert(name, &memory)?;
@@ -174,13 +144,7 @@ impl<H: ControlHost> Registry<H> {
             let owner = owners.prepare_insert(&id, &memory)?;
             memory.admit(asset.clip())?;
             owner.commit(std::iter::once((id, ())));
-            resident.commit(std::iter::once((
-                key,
-                ResidentAsset {
-                    value: asset,
-                    owners,
-                },
-            )));
+            resident.commit(std::iter::once((key, ResidentAsset { value: asset, owners })));
         }
         entry.commit(std::iter::once((
             name,
@@ -223,19 +187,13 @@ impl<H: ControlHost> Registry<H> {
         }
     }
 
-    pub(super) fn reference(
-        &self,
-        reference: &str,
-    ) -> Option<Result<(AssetId, Option<AudioBankId>), AudioError>> {
+    pub(super) fn reference(&self, reference: &str) -> Option<Result<(AssetId, Option<AudioBankId>), AudioError>> {
         if let Some(reference) = reference.strip_prefix("bank:") {
             return Some((|| {
                 let (id, name) = reference
                     .split_once('/')
                     .ok_or_else(|| invalid("invalid bank asset reference"))?;
-                let id = AudioBankId(
-                    id.parse()
-                        .map_err(|_| invalid("invalid bank asset identity"))?,
-                );
+                let id = AudioBankId(id.parse().map_err(|_| invalid("invalid bank asset identity"))?);
                 let asset = self
                     .bank(id)?
                     .entries
@@ -246,8 +204,6 @@ impl<H: ControlHost> Registry<H> {
             })());
         }
         let id = reference.parse::<AssetId>().ok()?;
-        self.assets
-            .contains_key(id.uuid().as_bytes())
-            .then_some(Ok((id, None)))
+        self.assets.contains_key(id.uuid().as_bytes()).then_some(Ok((id, None)))
     }
 }

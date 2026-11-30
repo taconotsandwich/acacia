@@ -2,9 +2,7 @@ use super::*;
 
 #[test]
 fn window_output_requires_the_explicit_window_package() {
-    assert!(
-        !runtime_config_with_packages(&["acacia-core", "acacia-rendering"]).has_window_output()
-    );
+    assert!(!runtime_config_with_packages(&["acacia-core", "acacia-rendering"]).has_window_output());
     assert!(runtime_config_with_packages(&["acacia-core", "acacia-window"]).has_window_output());
 }
 
@@ -23,15 +21,9 @@ fn physics_2d_project_boots_without_the_3d_physics_plugin() {
     app.run_once();
     app.update();
 
+    assert!(app.world.get_resource::<acacia_physics2d::PhysicsWorlds2D>().is_some());
     assert!(
-        app.world
-            .get_resource::<acacia_physics2d::PhysicsWorlds2D>()
-            .is_some()
-    );
-    assert!(
-        app.world
-            .get_resource::<acacia_physics3d::PhysicsWorld3D>()
-            .is_none(),
+        app.world.get_resource::<acacia_physics3d::PhysicsWorld3D>().is_none(),
         "a 2D-only physics project installed PhysicsPlugin3D"
     );
     app.shutdown().expect("2D physics project shutdown");
@@ -59,14 +51,8 @@ fn data_dir_candidates_cover_platform_layouts() {
         Some(Path::new("/opt/acacia/bin/acacia-launcher-app")),
         Some(Path::new("/wrong-app")),
     );
-    assert_eq!(
-        editor[0],
-        Path::new("/opt/acacia/share/acacia-editor-app/data")
-    );
-    assert_eq!(
-        launcher[0],
-        Path::new("/opt/acacia/share/acacia-launcher-app/data")
-    );
+    assert_eq!(editor[0], Path::new("/opt/acacia/share/acacia-editor-app/data"));
+    assert_eq!(launcher[0], Path::new("/opt/acacia/share/acacia-launcher-app/data"));
 
     // The working directory is always probed when provided.
     let cwd = data_dir_candidates(None, Some(Path::new("/work")));
@@ -76,10 +62,7 @@ fn data_dir_candidates_cover_platform_layouts() {
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 #[test]
 fn shared_coreclr_engine_bridge_prefers_owner_engine_identity() {
-    let root = std::env::temp_dir().join(format!(
-        "acacia-runtime-engine-bridge-{}",
-        std::process::id()
-    ));
+    let root = std::env::temp_dir().join(format!("acacia-runtime-engine-bridge-{}", std::process::id()));
     let owner_dir = root.join("owner");
     let requested_dir = root.join("requested");
     std::fs::create_dir_all(&owner_dir).expect("create owner dir");
@@ -103,17 +86,10 @@ fn shared_coreclr_engine_bridge_prefers_owner_engine_identity() {
 
 #[test]
 fn env_overrides_read_the_data_dir_through_the_given_lookup() {
-    let overrides = crate::EnvOverrides::read(|name| {
-        (name == crate::EnvOverrides::DATA_DIR).then(|| "/packed/data".into())
-    });
-    assert_eq!(
-        overrides.data_dir,
-        Some(std::path::PathBuf::from("/packed/data"))
-    );
-    assert_eq!(
-        crate::EnvOverrides::read(|_| None),
-        crate::EnvOverrides::default()
-    );
+    let overrides =
+        crate::EnvOverrides::read(|name| (name == crate::EnvOverrides::DATA_DIR).then(|| "/packed/data".into()));
+    assert_eq!(overrides.data_dir, Some(std::path::PathBuf::from("/packed/data")));
+    assert_eq!(crate::EnvOverrides::read(|_| None), crate::EnvOverrides::default());
 }
 
 #[test]
@@ -124,8 +100,5 @@ fn data_discovery_prefers_an_override_only_when_it_exists() {
         Some(existing.path().to_path_buf())
     );
     let missing = existing.path().join("missing");
-    assert_ne!(
-        crate::asset_data::discover_data_dir(Some(&missing)),
-        Some(missing)
-    );
+    assert_ne!(crate::asset_data::discover_data_dir(Some(&missing)), Some(missing));
 }

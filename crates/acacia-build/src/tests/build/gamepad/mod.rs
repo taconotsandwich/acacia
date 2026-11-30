@@ -49,10 +49,7 @@ fn supported_targets_preserve_gamepad_profile_and_knob_selection() {
                     ..Default::default()
                 };
                 let enabled = profile == BuildProfile::Dev || gamepad;
-                assert_eq!(
-                    select(&features, profile, target) == GamepadBackend::Gilrs,
-                    enabled
-                );
+                assert_eq!(select(&features, profile, target) == GamepadBackend::Gilrs, enabled);
                 assert_eq!(
                     build_features_cargo_features(&features, profile, target)
                         .iter()

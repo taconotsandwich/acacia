@@ -1,6 +1,4 @@
-use acacia_audio::{
-    AudioLiveCommand, AudioLiveEdit, AudioLiveRequest, AudioLiveResponse, AudioState,
-};
+use acacia_audio::{AudioLiveCommand, AudioLiveEdit, AudioLiveRequest, AudioLiveResponse, AudioState};
 use acacia_audio_ffi::*;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
@@ -89,10 +87,7 @@ fn live_update_ffi_reads_do_not_repeat_edits_and_sessions_are_world_owned() {
         assert_eq!(required(handle), -1);
         scope.with_mut(|world| world.insert_resource(audio));
         assert_eq!(acacia_audio_live_release(handle), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_live_release(handle),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_live_release(handle), StatusCode::InvalidArgument);
         assert_eq!(create(TOKEN, Out::from(&mut handle)), StatusCode::Ok);
     })
     .expect("no world is bound");
@@ -115,10 +110,7 @@ fn live_update_ffi_bounds_handle_retention_and_reuses_released_capacity() {
         let mut handle = 0;
         assert_eq!(create(TOKEN, Out::from(&mut handle)), StatusCode::PoolFull);
         assert_eq!(handle, 0);
-        assert_eq!(
-            acacia_audio_live_release(handles.pop().unwrap()),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_live_release(handles.pop().unwrap()), StatusCode::Ok);
         assert_eq!(create(TOKEN, Out::from(&mut handle)), StatusCode::Ok);
         handles.push(handle);
         for handle in handles {
@@ -138,20 +130,14 @@ fn live_update_ffi_server_closes_on_release_and_world_drop() {
         let (address, client) = enter_world(&mut world, |_| {
             let mut handle = 0;
             // SAFETY: `options` is readable for its length.
-            let bound = unsafe {
-                acacia_audio_live_bind(
-                    options.as_ptr(),
-                    options.len() as u32,
-                    Out::from(&mut handle),
-                )
-            };
+            let bound =
+                unsafe { acacia_audio_live_bind(options.as_ptr(), options.len() as u32, Out::from(&mut handle)) };
             assert_eq!(bound, StatusCode::Ok);
             // SAFETY: a null `out` is a size query; nothing is written.
             let length = unsafe { acacia_audio_live_status(handle, std::ptr::null_mut(), 0) };
             let mut buffer = vec![0; length as usize];
             // SAFETY: `buffer` is writable for `length` bytes.
-            let written =
-                unsafe { acacia_audio_live_status(handle, buffer.as_mut_ptr(), length as u32) };
+            let written = unsafe { acacia_audio_live_status(handle, buffer.as_mut_ptr(), length as u32) };
             assert_eq!(written, length);
             let address = serde_json::from_slice::<acacia_audio::AudioLiveUpdateStatus>(&buffer)
                 .unwrap()

@@ -67,19 +67,13 @@ impl TweenStartFfi {
             if entity.generation() == 0 {
                 return Err(TweenError::MissingBinding);
             }
-            let to = TweenValue::from_components(
-                self.value_kind,
-                [self.to_x, self.to_y, self.to_z, self.to_w],
-            )
-            .ok_or(TweenError::InvalidValue)?;
+            let to = TweenValue::from_components(self.value_kind, [self.to_x, self.to_y, self.to_z, self.to_w])
+                .ok_or(TweenError::InvalidValue)?;
             Some((entity, to))
         };
         let settings = TweenSettings {
             ease: wire::ease::built_in(self.ease)?,
-            repeat: acacia_tween::TweenRepeat::from_legs(
-                self.cycles,
-                wire::cycle_mode(self.cycle_mode)?,
-            )?,
+            repeat: acacia_tween::TweenRepeat::from_legs(self.cycles, wire::cycle_mode(self.cycle_mode)?)?,
             delay: self.delay,
             time_scale: self.time_scale,
             clock: wire::clock(self.clock)?,
@@ -91,11 +85,7 @@ impl TweenStartFfi {
         let start = match (self.target, destination) {
             (0, Some((entity, to))) => {
                 let property = wire::transform_property(self.property)?;
-                TweenStart::Transform {
-                    entity,
-                    property,
-                    to,
-                }
+                TweenStart::Transform { entity, property, to }
             }
             (1, Some((entity, to))) => TweenStart::Field {
                 entity,
@@ -114,10 +104,7 @@ impl TweenStartFfi {
 /// identity to `output`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tween_start(
-    request: In<'_, TweenStartFfi>,
-    mut output: Out<'_, TweenIdFfi>,
-) -> StatusCode {
+pub extern "C" fn acacia_tween_start(request: In<'_, TweenStartFfi>, mut output: Out<'_, TweenIdFfi>) -> StatusCode {
     boundary(|| {
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
@@ -132,15 +119,13 @@ pub extern "C" fn acacia_tween_start(
             Ok(parts) => parts,
             Err(error) => return status(error),
         };
-        write_world(
-            |world| match start.play(world, settings, request.duration) {
-                Ok(handle) => {
-                    output.write(handle.id().into());
-                    StatusCode::Ok
-                }
-                Err(error) => status(error),
-            },
-        )
+        write_world(|world| match start.play(world, settings, request.duration) {
+            Ok(handle) => {
+                output.write(handle.id().into());
+                StatusCode::Ok
+            }
+            Err(error) => status(error),
+        })
         .unwrap_or(StatusCode::InternalError)
     })
 }
@@ -202,10 +187,7 @@ impl From<acacia_tween::TweenSnapshot> for TweenSnapshotFfi {
 /// `bytes` points to `length` readable bytes for this call.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_clip_validate_definition(
-    bytes: *const u8,
-    length: u32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_tween_clip_validate_definition(bytes: *const u8, length: u32) -> StatusCode {
     boundary(|| {
         if length == 0 || length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
@@ -327,10 +309,8 @@ pub extern "C" fn acacia_tween_playback_control(
             _ => return StatusCode::InvalidArgument,
         };
         let handle = TweenHandle::new(identity(session, index, generation));
-        write_world(|world| {
-            runtime::control(world, &handle, control).map_or_else(status, |()| StatusCode::Ok)
-        })
-        .unwrap_or(StatusCode::InternalError)
+        write_world(|world| runtime::control(world, &handle, control).map_or_else(status, |()| StatusCode::Ok))
+            .unwrap_or(StatusCode::InternalError)
     })
 }
 
@@ -468,10 +448,8 @@ pub extern "C" fn acacia_tween_advance(delta: f64, clock: u8, phase: u8) -> Stat
             Ok(v) => v,
             Err(e) => return status(e),
         };
-        write_world(|world| {
-            runtime::advance(world, delta, clock, phase).map_or_else(status, |()| StatusCode::Ok)
-        })
-        .unwrap_or(StatusCode::InternalError)
+        write_world(|world| runtime::advance(world, delta, clock, phase).map_or_else(status, |()| StatusCode::Ok))
+            .unwrap_or(StatusCode::InternalError)
     })
 }
 
@@ -497,8 +475,7 @@ pub extern "C" fn acacia_tween_dispatch() -> StatusCode {
 pub extern "C" fn acacia_tween_advance_manual(delta: f64) -> StatusCode {
     boundary(|| {
         write_world(|world| {
-            acacia_tween::TweenPlugin::advance_manual(world, delta)
-                .map_or_else(status, |()| StatusCode::Ok)
+            acacia_tween::TweenPlugin::advance_manual(world, delta).map_or_else(status, |()| StatusCode::Ok)
         })
         .unwrap_or(StatusCode::InternalError)
     })

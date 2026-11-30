@@ -133,8 +133,5 @@ fn obstacle_carving_marks_spans_non_walkable() {
     let cz = ((2.0 - bmin.z) / settings.cell_size) as i32;
     let col_idx = hf.col_index(cx, cz);
     let center_walkable = hf.spans[col_idx].iter().any(|s| s.walkable);
-    assert!(
-        !center_walkable,
-        "expected center column to be carved by obstacle"
-    );
+    assert!(!center_walkable, "expected center column to be carved by obstacle");
 }

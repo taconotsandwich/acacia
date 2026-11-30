@@ -156,8 +156,5 @@ fn point_behind_previous_camera_is_rejected() {
     // Previous camera looked along +Z (opposite), so the point is behind it.
     let view_prev = look_at_mat4(Vec3::ZERO, Vec3::Z, Vec3::Y);
     let reproj = reproject_to_prev_uv(world, proj * view_prev);
-    assert!(
-        reproj.rejected(),
-        "point behind previous camera must reject"
-    );
+    assert!(reproj.rejected(), "point behind previous camera must reject");
 }

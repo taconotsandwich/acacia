@@ -10,10 +10,7 @@ impl EditorSession {
 
     /// An unoccupied tile data source path for `stem` beside the saved
     /// active world, which must hold a Tilemap3D component.
-    pub fn resolve_tilemap3d_data_path(
-        &self,
-        stem: &str,
-    ) -> Result<String, project::EditorProjectError> {
+    pub fn resolve_tilemap3d_data_path(&self, stem: &str) -> Result<String, project::EditorProjectError> {
         project::resolve_tilemap3d_data_path(&self.workspace.state, stem)
     }
 
@@ -30,10 +27,7 @@ impl EditorSession {
         let service = match self.project_import_service() {
             Ok(service) => service,
             Err(error) => {
-                return (
-                    self.report_project_error("Asset write failed", "assets", error),
-                    None,
-                );
+                return (self.report_project_error("Asset write failed", "assets", error), None);
             }
         };
         let (operation, asset_id) = match project::write_project_asset_bytes_journaled(
@@ -45,10 +39,7 @@ impl EditorSession {
         ) {
             Ok(written) => written,
             Err(error) => {
-                return (
-                    self.report_project_error("Asset write failed", "assets", error),
-                    None,
-                );
+                return (self.report_project_error("Asset write failed", "assets", error), None);
             }
         };
         let refresh_hints = vec![
@@ -62,11 +53,7 @@ impl EditorSession {
             self.record_asset_operation(operation);
             EditorCommandResult::succeeded(format!("Wrote {path}."), "assets", refresh_hints)
         } else {
-            EditorCommandResult::no_op(
-                format!("{path} already holds those bytes."),
-                "assets",
-                refresh_hints,
-            )
+            EditorCommandResult::no_op(format!("{path} already holds those bytes."), "assets", refresh_hints)
         };
         (result, Some(asset_id))
     }

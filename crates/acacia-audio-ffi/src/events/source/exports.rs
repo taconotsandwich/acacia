@@ -1,7 +1,6 @@
 use crate::ffi_types::FfiAudioPreset;
 use crate::ffi_types::{
-    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioMixMatrix, FfiAudioSource,
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioSource,
 };
 use acacia_audio_device::AudioState;
 use acacia_scripting_core::abi::{self, In, Out};
@@ -16,9 +15,8 @@ use super::AudioSource2DDomain;
 #[cfg(feature = "dimension-3d")]
 use super::AudioSource3DDomain;
 use super::{
-    audio_source_add, audio_source_clear_sound, audio_source_get, audio_source_has_sound,
-    audio_source_play, audio_source_set, audio_source_set_sound, audio_source_stop_all,
-    update_all_source_voices,
+    audio_source_add, audio_source_clear_sound, audio_source_get, audio_source_has_sound, audio_source_play,
+    audio_source_set, audio_source_set_sound, audio_source_stop_all, update_all_source_voices,
 };
 
 #[cfg(feature = "dimension-3d")]
@@ -73,11 +71,10 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
     };
     // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
     // zero length.
-    let markers =
-        match unsafe { crate::device::options::marker_positions(markers_ptr, markers_len) } {
-            Ok(markers) => markers,
-            Err(status) => return status,
-        };
+    let markers = match unsafe { crate::device::options::marker_positions(markers_ptr, markers_len) } {
+        Ok(markers) => markers,
+        Err(status) => return status,
+    };
     // SAFETY: C# passes the concurrency groups as this export's contract
     // states.
     let concurrency = match unsafe { crate::device::concurrency::resolve_options(concurrency) } {
@@ -113,10 +110,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_source3d_set_sound(
-    entity: FfiEntity,
-    asset_handle: u64,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_source3d_set_sound(entity: FfiEntity, asset_handle: u64) -> StatusCode {
     audio_source_set_sound::<AudioSource3DDomain>(entity, asset_handle)
 }
 
@@ -165,20 +159,14 @@ pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusC
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_source3d_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiAudioSource>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_source3d_get(entity: FfiEntity, out: Out<'_, FfiAudioSource>) -> StatusCode {
     audio_source_get::<AudioSource3DDomain>(entity, out)
 }
 
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_source3d_set(
-    entity: FfiEntity,
-    data: In<'_, FfiAudioSource>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_source3d_set(entity: FfiEntity, data: In<'_, FfiAudioSource>) -> StatusCode {
     audio_source_set::<AudioSource3DDomain>(entity, data)
 }
 
@@ -241,11 +229,10 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
     };
     // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
     // zero length.
-    let markers =
-        match unsafe { crate::device::options::marker_positions(markers_ptr, markers_len) } {
-            Ok(markers) => markers,
-            Err(status) => return status,
-        };
+    let markers = match unsafe { crate::device::options::marker_positions(markers_ptr, markers_len) } {
+        Ok(markers) => markers,
+        Err(status) => return status,
+    };
     // SAFETY: C# passes the concurrency groups as this export's contract
     // states.
     let concurrency = match unsafe { crate::device::concurrency::resolve_options(concurrency) } {
@@ -281,10 +268,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_source2d_set_sound(
-    entity: FfiEntity,
-    asset_handle: u64,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_source2d_set_sound(entity: FfiEntity, asset_handle: u64) -> StatusCode {
     audio_source_set_sound::<AudioSource2DDomain>(entity, asset_handle)
 }
 
@@ -333,20 +317,14 @@ pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusC
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_source2d_get(
-    entity: FfiEntity,
-    out: Out<'_, FfiAudioSource>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_source2d_get(entity: FfiEntity, out: Out<'_, FfiAudioSource>) -> StatusCode {
     audio_source_get::<AudioSource2DDomain>(entity, out)
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_source2d_set(
-    entity: FfiEntity,
-    data: In<'_, FfiAudioSource>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_source2d_set(entity: FfiEntity, data: In<'_, FfiAudioSource>) -> StatusCode {
     audio_source_set::<AudioSource2DDomain>(entity, data)
 }
 

@@ -1,8 +1,8 @@
 use acacia_validation::{EvidenceDigest, OracleIndependence, RequirementCriticality};
 
 use super::{
-    WireDeclaredClock, WireDeclaredControls, WireDeclaredRandomness, WireReviewStatus,
-    WireScenarioAuthority, WireScenarioBody, WireScenarioMetadata, platform::adapter_to_domain,
+    WireDeclaredClock, WireDeclaredControls, WireDeclaredRandomness, WireReviewStatus, WireScenarioAuthority,
+    WireScenarioBody, WireScenarioMetadata, platform::adapter_to_domain,
 };
 
 pub(super) fn validate(value: &WireScenarioBody) -> Result<(), String> {
@@ -29,26 +29,18 @@ pub(super) fn expected_digest(
     let mut encoded = Vec::new();
     push_text(&mut encoded, "acacia-scenario-evidence-authority");
     push_text(&mut encoded, &metadata.execution.scenario_id);
-    push_text(
-        &mut encoded,
-        metadata.execution.case_id.as_deref().unwrap_or_default(),
-    );
+    push_text(&mut encoded, metadata.execution.case_id.as_deref().unwrap_or_default());
     push_text(&mut encoded, metadata.requirement_id.as_str());
     push_text(&mut encoded, criticality_name(metadata.criticality));
     push_text(&mut encoded, metadata.oracle_class.as_str());
-    push_text(
-        &mut encoded,
-        independence_name(metadata.oracle_independence),
-    );
+    push_text(&mut encoded, independence_name(metadata.oracle_independence));
     push_text(&mut encoded, metadata.automation.as_str());
     push_text(&mut encoded, &clock_field(controls.clock));
     push_text(&mut encoded, &randomness_field(controls.randomness));
     push_text(&mut encoded, metadata.environment.as_str());
     push_text(
         &mut encoded,
-        metadata
-            .platform_target
-            .map_or("", |target| target.as_str()),
+        metadata.platform_target.map_or("", |target| target.as_str()),
     );
     push_count(&mut encoded, controls.adapters.len());
     for adapter in &controls.adapters {
@@ -75,10 +67,7 @@ pub(super) fn expected_digest(
 fn clock_field(value: WireDeclaredClock) -> String {
     match value {
         WireDeclaredClock::None => "none".to_owned(),
-        WireDeclaredClock::Fixed {
-            numerator,
-            denominator,
-        } => format!("timestep:{numerator}/{denominator}"),
+        WireDeclaredClock::Fixed { numerator, denominator } => format!("timestep:{numerator}/{denominator}"),
         WireDeclaredClock::Wall => "wall".to_owned(),
     }
 }

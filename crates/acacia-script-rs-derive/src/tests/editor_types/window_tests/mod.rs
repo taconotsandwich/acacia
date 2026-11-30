@@ -12,10 +12,7 @@ fn invalid_window_declarations_report_compile_errors() {
         quote!(id = "acme.palette", opens = ["PaletteData"]),
         quote!(id = "acme.palette", opens = [("PaletteData", "acaciadata")]),
         quote!(id = "acme.palette", opens = [(" ", "acaciadata", 0)]),
-        quote!(
-            id = "acme.palette",
-            opens = [("PaletteData", ".acaciadata", 0)]
-        ),
+        quote!(id = "acme.palette", opens = [("PaletteData", ".acaciadata", 0)]),
         quote!(id = "acme.palette", opens = [], opens = []),
         quote!(id = "acme.palette", fields = []),
     ] {

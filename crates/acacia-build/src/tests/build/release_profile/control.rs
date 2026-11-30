@@ -25,19 +25,11 @@ fn release_toolchain_probes_observe_build_cancellation_and_deadline() {
         ..Default::default()
     };
     for kind in [ProcessRunErrorKind::Canceled, ProcessRunErrorKind::Deadline] {
-        context.process_cancellation = Some(Arc::new(AtomicBool::new(
-            kind == ProcessRunErrorKind::Canceled,
-        )));
+        context.process_cancellation = Some(Arc::new(AtomicBool::new(kind == ProcessRunErrorKind::Canceled)));
         context.process_deadline = (kind == ProcessRunErrorKind::Deadline).then(Instant::now);
         for worklet in [false, true] {
-            let error = validate_release_build_config(
-                &context,
-                &release,
-                worklet,
-                BuildHostKind::Std,
-                "std",
-            )
-            .unwrap_err();
+            let error =
+                validate_release_build_config(&context, &release, worklet, BuildHostKind::Std, "std").unwrap_err();
             let CliError::Process(error) = error else {
                 panic!("toolchain probe lost its build control failure: {error}");
             };
@@ -54,15 +46,13 @@ fn failed_probe_cleanup_is_preserved_instead_of_a_configuration_error() {
         toolchain: Some("nightly".to_owned()),
         ..Default::default()
     };
-    let mut failure =
-        acacia_process_supervisor::check_cancellation("probe cleanup", None, &|| true).unwrap_err();
+    let mut failure = acacia_process_supervisor::check_cancellation("probe cleanup", None, &|| true).unwrap_err();
     failure.cleanup_complete = false;
     failure.stderr = b"descendant cleanup failed".to_vec();
     for worklet in [false, true] {
-        let error = validate_release_build_config_with_probe(&release, worklet, |_| {
-            Err(CliError::Process(failure.clone()))
-        })
-        .unwrap_err();
+        let error =
+            validate_release_build_config_with_probe(&release, worklet, |_| Err(CliError::Process(failure.clone())))
+                .unwrap_err();
         let CliError::Process(error) = error else {
             panic!("cleanup failure was replaced: {error}");
         };

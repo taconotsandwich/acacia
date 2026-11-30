@@ -28,12 +28,7 @@ pub fn qualify(gpu: &GpuDevice, transparent: bool) {
     }
 }
 
-fn qualify_material(
-    renderer: &mut SurfaceRenderer,
-    transparent: bool,
-    kind: MaterialPipelineKind,
-    transmission: f32,
-) {
+fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: MaterialPipelineKind, transmission: f32) {
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             let scene = SurfaceScene {
@@ -57,12 +52,11 @@ fn qualify_material(
                         renderer.render_pixels(&scene, false, |app| {
                             let mut cameras = Vec::new();
                             app.world
-                                .query_each::<(Entity, &Camera3D), acacia_ecs::Active, ()>(
-                                    |(entity, _)| cameras.push(entity),
-                                );
+                                .query_each::<(Entity, &Camera3D), acacia_ecs::Active, ()>(|(entity, _)| {
+                                    cameras.push(entity)
+                                });
                             for entity in cameras {
-                                let camera =
-                                    app.world.get_component_mut::<Camera3D>(entity).unwrap();
+                                let camera = app.world.get_component_mut::<Camera3D>(entity).unwrap();
                                 camera.clear_mode = if sky {
                                     CameraClearMode::Sky
                                 } else {
@@ -87,20 +81,15 @@ fn qualify_material(
                             }
                             let mut meshes = Vec::new();
                             app.world
-                                .query_each::<(Entity, &MeshRenderer3D), acacia_ecs::Active, ()>(
-                                    |(entity, _)| meshes.push(entity),
-                                );
+                                .query_each::<(Entity, &MeshRenderer3D), acacia_ecs::Active, ()>(|(entity, _)| {
+                                    meshes.push(entity)
+                                });
                             for entity in meshes {
-                                let transform = app
-                                    .world
-                                    .get_component_mut::<GlobalTransform3D>(entity)
-                                    .unwrap();
+                                let transform = app.world.get_component_mut::<GlobalTransform3D>(entity).unwrap();
                                 transform.position.z = distance;
                                 transform.scale = Vec3::splat(distance * 0.5);
                             }
-                            app.world
-                                .resource_mut::<RenderPipeline>()
-                                .shape_for(Some(path));
+                            app.world.resource_mut::<RenderPipeline>().shape_for(Some(path));
                         })
                     };
                     let clear = render(false, 10_000.0, 1.0);
@@ -129,11 +118,7 @@ fn qualify_material(
                             .any(|(a, b)| *a > b.saturating_add(if transparent { 2 } else { 8 })),
                         "transport must follow surface distance"
                     );
-                    assert_eq!(
-                        &clear[..4],
-                        &distant[..4],
-                        "far-depth background is not fogged twice"
-                    );
+                    assert_eq!(&clear[..4], &distant[..4], "far-depth background is not fogged twice");
                     if transparent && transmission == 0.0 {
                         let invisible = render(true, 10_000.0, 0.0);
                         let background = render(false, 10_000.0, 0.0);

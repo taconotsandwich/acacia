@@ -185,8 +185,5 @@ fn a_saved_meter_reads_its_bus_into_its_parameter() {
 
     stage.events().stop(id, Fade::NONE).unwrap();
     stage.rest(24_000);
-    assert!(
-        reading(&mut stage) < expected - 30.0,
-        "it falls with the bus"
-    );
+    assert!(reading(&mut stage) < expected - 30.0, "it falls with the bus");
 }

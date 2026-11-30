@@ -32,26 +32,14 @@ fn camera_renderer_defaults_are_displayed_without_writing_the_reference() {
         state.set_project("Renderer", project.path().to_str().unwrap(), "Loaded");
         state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         state.set_assets(vec![
-            AssetEntry::new(
-                &project_id,
-                "Project Renderer",
-                "Data",
-                "assets/project.acaciadata",
-            )
-            .with_data_type_name(format!("AcaciaRendererAsset{family}")),
-            AssetEntry::new(
-                &camera_id,
-                "Camera Renderer",
-                "Data",
-                "assets/camera.acaciadata",
-            )
-            .with_data_type_name(format!("AcaciaRendererAsset{family}")),
+            AssetEntry::new(&project_id, "Project Renderer", "Data", "assets/project.acaciadata")
+                .with_data_type_name(format!("AcaciaRendererAsset{family}")),
+            AssetEntry::new(&camera_id, "Camera Renderer", "Data", "assets/camera.acaciadata")
+                .with_data_type_name(format!("AcaciaRendererAsset{family}")),
         ]);
         let mut node = Node::new_with_dimension("camera", "Camera", dimension);
-        node.components.insert(
-            camera.into(),
-            acacia_binary::Value::Table(acacia_binary::Table::new()),
-        );
+        node.components
+            .insert(camera.into(), acacia_binary::Value::Table(acacia_binary::Table::new()));
         state.set_nodes(vec![node]);
         state.select_node("camera");
         let mut session = EditorSession::from_state(state);
@@ -82,10 +70,7 @@ fn camera_renderer_defaults_are_displayed_without_writing_the_reference() {
                 .edit_inspector_field(&picked.stamp, InspectorFieldEdit::Value(""))
                 .is_success()
         );
-        assert_eq!(
-            renderer_row(&session).value,
-            "Default (project: Project Renderer)"
-        );
+        assert_eq!(renderer_row(&session).value, "Default (project: Project Renderer)");
         session.undo();
         assert_eq!(renderer_row(&session).raw_value, camera_id);
         session.undo();

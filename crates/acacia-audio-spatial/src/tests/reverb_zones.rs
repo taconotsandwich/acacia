@@ -83,15 +83,8 @@ fn reverb_zones_respect_rotated_boxes_listener_masks_and_disabled_zones() {
     moved.state.position = Vec3::new(6.0, 0.0, 0.0);
     listeners.set(7, Some(moved)).unwrap();
     assert!((level(&prepared.mix(&listeners), 2, 7) - 0.5).abs() < 1e-6);
-    let disabled = PreparedReverbZones::prepare(
-        [ReverbZone {
-            enabled: false,
-            ..zone
-        }]
-        .into_iter(),
-        &prepared,
-    )
-    .unwrap();
+    let disabled =
+        PreparedReverbZones::prepare([ReverbZone { enabled: false, ..zone }].into_iter(), &prepared).unwrap();
     assert_eq!(level(&disabled.mix(&listeners), 2, 7), 0.0);
 }
 
@@ -99,9 +92,7 @@ fn reverb_zones_respect_rotated_boxes_listener_masks_and_disabled_zones() {
 fn reverb_zones_bound_storage_and_reject_invalid_values() {
     let previous = PreparedReverbZones::default();
     assert!(PreparedReverbZones::prepare((0..65).map(|_| sphere(1, 1.0, 0)), &previous).is_err());
-    assert!(
-        PreparedReverbZones::prepare((0..9).map(|bus| sphere(bus, 1.0, 0)), &previous).is_err()
-    );
+    assert!(PreparedReverbZones::prepare((0..9).map(|bus| sphere(bus, 1.0, 0)), &previous).is_err());
     for zone in [
         ReverbZone {
             level: f32::NAN,
@@ -133,19 +124,12 @@ fn reverb_zones_bound_storage_and_reject_invalid_values() {
     ] {
         assert!(PreparedReverbZones::prepare([zone].into_iter(), &previous).is_err());
     }
-    let full =
-        PreparedReverbZones::prepare((0..8).map(|bus| sphere(bus, 1.0, 0)), &previous).unwrap();
-    let replacement =
-        PreparedReverbZones::prepare((1..9).map(|bus| sphere(bus, 1.0, 0)), &full).unwrap();
+    let full = PreparedReverbZones::prepare((0..8).map(|bus| sphere(bus, 1.0, 0)), &previous).unwrap();
+    let replacement = PreparedReverbZones::prepare((1..9).map(|bus| sphere(bus, 1.0, 0)), &full).unwrap();
     for bus in 1..8 {
         assert_eq!(
-            full.buses
-                .iter()
-                .position(|value| *value == Some(BusId(bus))),
-            replacement
-                .buses
-                .iter()
-                .position(|value| *value == Some(BusId(bus)))
+            full.buses.iter().position(|value| *value == Some(BusId(bus))),
+            replacement.buses.iter().position(|value| *value == Some(BusId(bus)))
         );
     }
     assert!(replacement.buses.contains(&Some(BusId(8))));

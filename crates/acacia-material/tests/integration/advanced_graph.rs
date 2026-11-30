@@ -3,18 +3,14 @@
 use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
 use acacia_material::{DecalFeature, DeferredLightingFeature, GBufferFeature};
-use acacia_post::{
-    CompositeFeature, DepthCopyFeature, SsaoFeature, SsrFeature, TonemapFeature, VolumetricFeature,
-};
+use acacia_post::{CompositeFeature, DepthCopyFeature, SsaoFeature, SsrFeature, TonemapFeature, VolumetricFeature};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 
 fn fog_world() -> World {
     let mut world = World::new();
-    world.insert_resource(acacia_light3d::SceneLightBuffer(
-        acacia_gpu::BufferHandle::PLACEHOLDER,
-    ));
+    world.insert_resource(acacia_light3d::SceneLightBuffer(acacia_gpu::BufferHandle::PLACEHOLDER));
     world.insert_resource(acacia_render3d::VolumetricMedium {
         density: 0.02,
         scattering: 0.5,
@@ -44,9 +40,7 @@ fn full_advanced_pipeline_compiles() {
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
-    let compiled = graph
-        .compile()
-        .expect("full advanced pipeline should compile");
+    let compiled = graph.compile().expect("full advanced pipeline should compile");
     let names = compiled_pass_names(&graph, &compiled);
 
     // Verify key ordering constraints
@@ -56,10 +50,7 @@ fn full_advanced_pipeline_compiles() {
     let ssao_blur_pos = names.iter().position(|&n| n == "ssao_blur").unwrap();
     let decals_pos = names.iter().position(|&n| n == "decals").unwrap();
     let ssr_pos = names.iter().position(|&n| n == "ssr").unwrap();
-    let lighting_pos = names
-        .iter()
-        .position(|&n| n == "deferred_lighting")
-        .unwrap();
+    let lighting_pos = names.iter().position(|&n| n == "deferred_lighting").unwrap();
     let fog_pos = names.iter().position(|&n| n == "atmosphere_apply").unwrap();
     let tonemap_pos = names.iter().position(|&n| n == "tonemap").unwrap();
     let composite_pos = names.iter().position(|&n| n == "composite").unwrap();
@@ -67,15 +58,9 @@ fn full_advanced_pipeline_compiles() {
     assert!(gbuffer_pos < depth_copy_pos, "gbuffer before depth_copy");
     assert!(depth_copy_pos < ssao_pos, "depth_copy before ssao");
     assert!(ssao_pos < ssao_blur_pos, "ssao before ssao_blur");
-    assert!(
-        ssao_blur_pos < lighting_pos,
-        "ssao_blur before deferred_lighting"
-    );
+    assert!(ssao_blur_pos < lighting_pos, "ssao_blur before deferred_lighting");
     assert!(decals_pos < lighting_pos, "decals before deferred_lighting");
-    assert!(
-        ssr_pos < lighting_pos,
-        "SSR radiance before deferred_lighting"
-    );
+    assert!(ssr_pos < lighting_pos, "SSR radiance before deferred_lighting");
     let ssr_id = compiled.pass_order[ssr_pos].index();
     let lighting_id = compiled.pass_order[lighting_pos].index();
     let edge = format!("p{ssr_id} -> p{lighting_id} [label=\"ssr_result\"];");
@@ -84,10 +69,7 @@ fn full_advanced_pipeline_compiles() {
         dot.lines().any(|line| line.trim() == edge),
         "opaque lighting must read SSR result: {dot}"
     );
-    assert!(
-        lighting_pos < fog_pos,
-        "deferred_lighting before atmosphere_apply"
-    );
+    assert!(lighting_pos < fog_pos, "deferred_lighting before atmosphere_apply");
     assert!(fog_pos < tonemap_pos, "atmosphere_apply before tonemap");
     assert!(tonemap_pos < composite_pos, "tonemap before composite");
 }
@@ -107,16 +89,11 @@ fn pipeline_without_ssao_eliminates_ssao_passes() {
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
-    let compiled = graph
-        .compile()
-        .expect("pipeline should compile without SSAO");
+    let compiled = graph.compile().expect("pipeline should compile without SSAO");
     let names = compiled_pass_names(&graph, &compiled);
 
     assert!(!names.contains(&"ssao"), "ssao should not be present");
-    assert!(
-        !names.contains(&"ssao_blur"),
-        "ssao_blur should not be present"
-    );
+    assert!(!names.contains(&"ssao_blur"), "ssao_blur should not be present");
 }
 
 #[test]
@@ -133,9 +110,7 @@ fn pipeline_without_volumetrics_eliminates_volumetric_passes() {
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
-    let compiled = graph
-        .compile()
-        .expect("pipeline should compile without volumetrics");
+    let compiled = graph.compile().expect("pipeline should compile without volumetrics");
     let names = compiled_pass_names(&graph, &compiled);
 
     assert!(!names.contains(&"volumetric_scatter"));
@@ -166,10 +141,7 @@ fn render_graph_pass_order_snapshot() {
     let names = compiled_pass_names(&graph, &compiled);
 
     // Snapshot the pass order for regression detection
-    assert!(
-        names.len() >= 8,
-        "should have at least 8 passes, got: {names:?}"
-    );
+    assert!(names.len() >= 8, "should have at least 8 passes, got: {names:?}");
 }
 
 #[test]
@@ -206,18 +178,12 @@ fn media_composition_follows_the_scene_color_snapshot() {
             let names = compiled_pass_names(&graph, &compiled);
             let at = |name| names.iter().position(|&value| value == name).unwrap();
             assert_eq!(
-                names
-                    .iter()
-                    .filter(|&&name| name == "atmosphere_apply")
-                    .count(),
+                names.iter().filter(|&&name| name == "atmosphere_apply").count(),
                 1,
                 "{names:?}"
             );
             if sky {
-                assert!(
-                    at("sky") < at("atmosphere_apply"),
-                    "sky must be fogged: {names:?}"
-                );
+                assert!(at("sky") < at("atmosphere_apply"), "sky must be fogged: {names:?}");
             }
             if snapshot {
                 assert!(

@@ -16,8 +16,7 @@ use glam::{Quat, Vec3};
 use super::{execute, read_table, reference, render, worst_error};
 use crate::Atmosphere;
 use crate::atmosphere_luts::{
-    AtmosphereLuts, GpuSkyLight, GpuSkyView, MULTISCATTERING_SIZE, SKY_VIEW_LUT, SKY_VIEW_SIZE,
-    prepare_sky_view,
+    AtmosphereLuts, GpuSkyLight, GpuSkyView, MULTISCATTERING_SIZE, SKY_VIEW_LUT, SKY_VIEW_SIZE, prepare_sky_view,
 };
 
 /// The columns and rows compared: the longitudes on both sides of the wrap
@@ -62,11 +61,7 @@ pub(super) fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec
     entity
 }
 
-pub(super) fn sun(
-    atmosphere_light: AtmosphereLight,
-    color: Vec3,
-    intensity: f32,
-) -> DirectionalLight3D {
+pub(super) fn sun(atmosphere_light: AtmosphereLight, color: Vec3, intensity: f32) -> DirectionalLight3D {
     DirectionalLight3D {
         atmosphere_light,
         color,
@@ -141,10 +136,9 @@ fn assert_view(app: &App, radius: f32, lights: [GpuSkyLight; 2]) -> GpuSkyView {
     for (actual, expected) in view.lights.iter().zip(lights) {
         assert!(
             actual.direction().abs_diff_eq(expected.direction(), 1e-5)
-                && actual.illuminance().abs_diff_eq(
-                    expected.illuminance(),
-                    1e-5 * expected.illuminance().max_element()
-                ),
+                && actual
+                    .illuminance()
+                    .abs_diff_eq(expected.illuminance(), 1e-5 * expected.illuminance().max_element()),
             "light {actual:?} is not {expected:?}"
         );
     }
@@ -168,15 +162,7 @@ fn check_table(app: &App, gpu: &GpuDevice, table: &[Vec3], view: &GpuSkyView, sc
             .flat_map(|&y| COLUMNS.map(|x| [x, y]))
             .collect();
         let (error, at) = worst_error(table, size[0], &texels, |x, y| {
-            reference::sky_view(
-                &medium,
-                view,
-                &multiscattering,
-                multiscattering_size,
-                x,
-                y,
-                size,
-            )
+            reference::sky_view(&medium, view, &multiscattering, multiscattering_size, x, y, size)
         });
         eprintln!("sky view ({scene}, grazing {grazing}): worst error {error} at {at}");
         assert!(
@@ -211,8 +197,7 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
         sun(AtmosphereLight::Primary, Vec3::ONE, 1.0e6),
         towards(70.0, 0.0),
     );
-    app.world
-        .set_component_enabled::<DirectionalLight3D>(disabled, false);
+    app.world.set_component_enabled::<DirectionalLight3D>(disabled, false);
     let sun_color = Vec3::new(1.0, 0.96, 0.9);
     let sun_towards = towards(20.0, 30.0);
     let primary = spawn_light(
@@ -326,12 +311,10 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     let clear = render_view(&mut app, gpu).unwrap();
     let profile = Handle::new(AssetId::new());
     assert!(profile.set_loading());
-    assert!(
-        profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
-            haze: ZoneValue::set(4.0),
-            ..Default::default()
-        }))
-    );
+    assert!(profile.set_loaded(ZoneProfile::new().with(AtmosphereOverride {
+        haze: ZoneValue::set(4.0),
+        ..Default::default()
+    })));
     let zone = app.world.spawn();
     app.world.insert(
         zone,
@@ -367,10 +350,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
             .map(|(a, b)| ((a - b).abs() / b.max(Vec3::splat(0.001))).max_element())
             .fold(0.0_f32, f32::max);
         eprintln!("zoned sky layers={layers}: error={worst}");
-        assert!(
-            worst == 0.0,
-            "each view must use its zone medium, error {worst}"
-        );
+        assert!(worst == 0.0, "each view must use its zone medium, error {worst}");
         assert_eq!(
             app.world
                 .resource::<crate::environment_capture::EnvironmentCapture>()
@@ -379,10 +359,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
             "view zones must not recapture the origin sky"
         );
     }
-    app.world
-        .get_component_mut::<GlobalTransform3D>(zone)
-        .unwrap()
-        .position = Vec3::ZERO;
+    app.world.get_component_mut::<GlobalTransform3D>(zone).unwrap().position = Vec3::ZERO;
     render(&mut app, gpu);
     assert_eq!(
         app.world

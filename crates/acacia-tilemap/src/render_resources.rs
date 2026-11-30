@@ -17,14 +17,12 @@ use acacia_gpu::GpuDevice;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot, RenderPipeline};
 use acacia_render2d::{
-    RenderPassTarget2D, SPRITES_FEATURE_ID, SpriteRenderResources, SpriteTargetSpace,
-    atlas_bind_group_layout,
+    RenderPassTarget2D, SPRITES_FEATURE_ID, SpriteRenderResources, SpriteTargetSpace, atlas_bind_group_layout,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::pipeline::{
-    TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline,
-    info_tiles_bind_group_layout,
+    TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
 };
 
 /// GPU resources shared across all tilemap draws this frame.
@@ -178,10 +176,7 @@ impl TilemapRenderResources {
 /// swapchain in standalone 2D or `RenderTargetSettings.ldr_format` when the
 /// feature is inserted before UI/composite in the LDR chain.
 pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::World) {
-    let Some(settings) = world
-        .get_resource::<RenderTargetSettings>()
-        .map(|settings| *settings)
-    else {
+    let Some(settings) = world.get_resource::<RenderTargetSettings>().map(|settings| *settings) else {
         return;
     };
     let target_format = tilemap_target_format(world, &settings);
@@ -210,8 +205,7 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
     else {
         return;
     };
-    let result =
-        TilemapRenderResources::with_color_format(&gpu, &shaders, target_format, &view_bgl);
+    let result = TilemapRenderResources::with_color_format(&gpu, &shaders, target_format, &view_bgl);
     drop(gpu);
     match result {
         Ok(resources) => {
@@ -245,9 +239,11 @@ fn tilemap_target_format(
         {
             return settings.hdr_format;
         }
-        if feature.produces.iter().any(
-            |slot| matches!(slot, PipelineSlot::Color(name) if name == FRAME_TARGET_GRAPH_OUTPUT),
-        ) {
+        if feature
+            .produces
+            .iter()
+            .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == FRAME_TARGET_GRAPH_OUTPUT))
+        {
             return world
                 .get_resource::<FrameTarget>()
                 .map(|ft| ft.format)

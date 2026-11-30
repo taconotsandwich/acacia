@@ -6,9 +6,7 @@ use std::path::Path;
 /// Build the real project metadata in a child process with no play backend.
 pub fn build_rust_project_metadata(project: &Path) -> Result<(), String> {
     let manifest = acacia_project::manifest::ProjectManifest::load(project).unwrap();
-    let plugins =
-        acacia_project::native_plugins::resolve_native_plugins(project, &manifest, None, &|| false)
-            .unwrap();
+    let plugins = acacia_project::native_plugins::resolve_native_plugins(project, &manifest, None, &|| false).unwrap();
     let build = ProjectImageBuild::generate(
         project,
         &plugins,
@@ -27,11 +25,8 @@ pub fn build_rust_project_metadata(project: &Path) -> Result<(), String> {
     // render backend is needed to export declarations from a rebuilt plugin.
     let source = image_root(project).join("source");
     let cargo_file = source.join("Cargo.toml");
-    let mut cargo: toml::Value =
-        toml::from_str(&std::fs::read_to_string(&cargo_file).unwrap()).unwrap();
-    let child = cargo["dependencies"]["acacia-play-child"]
-        .as_table_mut()
-        .unwrap();
+    let mut cargo: toml::Value = toml::from_str(&std::fs::read_to_string(&cargo_file).unwrap()).unwrap();
+    let child = cargo["dependencies"]["acacia-play-child"].as_table_mut().unwrap();
     child.insert("default-features".to_owned(), false.into());
     child.remove("features");
     std::fs::write(cargo_file, toml::to_string(&cargo).unwrap()).unwrap();
@@ -50,11 +45,7 @@ fn main() {
 "#,
     )
     .unwrap();
-    let output = build
-        .command()
-        .map_err(|error| error.to_string())?
-        .output()
-        .unwrap();
+    let output = build.command().map_err(|error| error.to_string())?.output().unwrap();
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).into_owned());
     }

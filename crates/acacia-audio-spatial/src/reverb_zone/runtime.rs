@@ -30,10 +30,7 @@ impl PreparedReverbZones {}
 
 pub trait PreparedReverbZonesInternal: Sized {
     fn recorded(&self) -> super::RecordedReverbZones<&[ReverbZone]>;
-    fn prepare(
-        zones: impl Iterator<Item = ReverbZone>,
-        previous: &Self,
-    ) -> Result<Self, AudioError>;
+    fn prepare(zones: impl Iterator<Item = ReverbZone>, previous: &Self) -> Result<Self, AudioError>;
 
     fn clear(&mut self);
 
@@ -48,10 +45,7 @@ impl PreparedReverbZonesInternal for PreparedReverbZones {
             fades: self.fades,
         }
     }
-    fn prepare(
-        zones: impl Iterator<Item = ReverbZone>,
-        previous: &Self,
-    ) -> Result<Self, AudioError> {
+    fn prepare(zones: impl Iterator<Item = ReverbZone>, previous: &Self) -> Result<Self, AudioError> {
         let mut zones: Vec<_> = zones.collect();
         if zones.len() > MAX_REVERB_ZONES {
             return Err(invalid("at most 64 reverb zones are supported"));
@@ -73,9 +67,7 @@ impl PreparedReverbZonesInternal for PreparedReverbZones {
                         .iter()
                         .position(|bus| !zones.iter().any(|zone| Some(zone.bus) == *bus))
                 })
-                .ok_or_else(|| {
-                    invalid("reverb zones support at most eight distinct return buses")
-                })?;
+                .ok_or_else(|| invalid("reverb zones support at most eight distinct return buses"))?;
             buses[slot] = Some(zone.bus);
         }
         let fades = std::array::from_fn(|slot| {
@@ -86,11 +78,7 @@ impl PreparedReverbZonesInternal for PreparedReverbZones {
                 .reduce(f32::max)
                 .unwrap_or(previous.fades[slot])
         });
-        Ok(Self {
-            zones,
-            buses,
-            fades,
-        })
+        Ok(Self { zones, buses, fades })
     }
 
     fn clear(&mut self) {

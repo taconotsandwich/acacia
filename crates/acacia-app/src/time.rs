@@ -70,10 +70,7 @@ struct Clock {
 impl Clock {
     fn start() -> Self {
         let now = clock_now();
-        Self {
-            first: now,
-            last: now,
-        }
+        Self { first: now, last: now }
     }
 
     fn touch(&mut self) {

@@ -4,17 +4,15 @@ use acacia_editor::state::{AssetEntry, ToolEntry};
 fn has_tool(app: &App, entity: acacia_core::Entity, key: &str) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    document
-        .element_handle("viewport-declared-tools")
-        .is_some_and(|tools| {
-            document
-                .collection_item_handle(
-                    tools,
-                    &acacia_ui_mount::UiSelectionKey::Text(key.into()),
-                    "declared-tool",
-                )
-                .is_some()
-        })
+    document.element_handle("viewport-declared-tools").is_some_and(|tools| {
+        document
+            .collection_item_handle(
+                tools,
+                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                "declared-tool",
+            )
+            .is_some()
+    })
 }
 
 #[test]
@@ -32,9 +30,7 @@ fn declared_tools_follow_dimensions_and_component_selection() {
         {"id":"space", "displayName":"Space", "icon":"assets/icons/space.png", "order":0, "dimensions":["3d"]},
         {"id":"health", "displayName":"Health", "icon":"assets/icons/health.png", "order":0, "dimensions":["3d"], "componentTarget":"test.Health"}
     ]})).unwrap();
-    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| {
-        None
-    });
+    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| None);
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components.push(
         acacia_api_desc::ComponentDescriptor::new(
@@ -80,10 +76,7 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
     manifest(temp.path(), &[]);
     std::fs::create_dir_all(temp.path().join("assets/icons")).unwrap();
     std::fs::copy(
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../ui/icons/cursor-arrow-rays.png"
-        ),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/icons/cursor-arrow-rays.png"),
         temp.path().join("assets/icons/paint.png"),
     )
     .unwrap();
@@ -121,8 +114,7 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
             )
             .unwrap()
     };
-    let rect =
-        |handle| acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
+    let rect = |handle| acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
     let scale = rect(document.element_handle("viewport-tool-scale").unwrap());
     let early = rect(button("early"));
     let late = rect(button("late"));
@@ -150,8 +142,7 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
         assert!(
             targets
                 .iter()
-                .any(|target| target.asset == "assets/icons/loose.png"
-                    && target.container == containers[1])
+                .any(|target| target.asset == "assets/icons/loose.png" && target.container == containers[1])
         );
         assert!(
             targets
@@ -163,9 +154,12 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
     click_at(&mut app, point);
     let snapshot = thread.handle().read().snapshot;
     assert_eq!(snapshot.active_tool.as_str(), "select");
-    assert!(snapshot.console_entries.iter().any(
-        |entry| entry.message.contains("early") && entry.message.contains("could not activate")
-    ));
+    assert!(
+        snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("early") && entry.message.contains("could not activate"))
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -182,9 +176,7 @@ fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
     let declarations = serde_json::from_str(
         r#"{"tools":[{"id":"acacia.shape","displayName":"Shape","icon":"builtin:shape-edit","order":0,"engine":true}]}"#,
     ).unwrap();
-    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| {
-        None
-    });
+    acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| None);
     let (mut app, thread, entity) = service_fixture_with(session);
     run_until_idle(&mut app);
     let store = app.world.resource::<UiDocumentStore>();

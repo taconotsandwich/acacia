@@ -5,9 +5,8 @@ use std::time::Instant;
 
 use acacia_rhi::{ShaderAbi, ShaderAbiEntry};
 use acacia_rhi_metal::{
-    MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement, MetalEntryPointExtension,
-    MetalSizedBinding, MetalTarget, MetalTargetEnvironment, MetalTargetPlatform,
-    encode_metal_backend_abi,
+    MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement, MetalEntryPointExtension, MetalSizedBinding,
+    MetalTarget, MetalTargetEnvironment, MetalTargetPlatform, encode_metal_backend_abi,
 };
 
 use crate::emit::backends::{assign_msl_resource_slots, emit_msl};
@@ -31,20 +30,19 @@ pub(super) fn compile_metal_variants(
     if variants.iter().any(|variant| !variant.overrides.is_empty()) {
         return Err(
             "direct Metal packages require every pipeline override to be expanded into a build-time shader variant"
-                .to_string().into(),
+                .to_string()
+                .into(),
         );
     }
 
-    let temporary = tempfile::tempdir()
-        .map_err(|error| format!("failed to create Metal build directory: {error}"))?;
+    let temporary = tempfile::tempdir().map_err(|error| format!("failed to create Metal build directory: {error}"))?;
     let mut air_paths = Vec::with_capacity(variants.len());
     let mut encoded_abis = Vec::with_capacity(variants.len());
     for (index, variant) in variants.iter().enumerate() {
         let source_path = temporary.path().join(format!("variant-{index}.metal"));
         let air_path = temporary.path().join(format!("variant-{index}.air"));
         let (source, abi) = emit_variant(variant)?;
-        std::fs::write(&source_path, source)
-            .map_err(|error| format!("failed to stage Metal source: {error}"))?;
+        std::fs::write(&source_path, source).map_err(|error| format!("failed to stage Metal source: {error}"))?;
         compile_air(
             &mut Command::new("xcrun"),
             &source_path,
@@ -54,8 +52,7 @@ pub(super) fn compile_metal_variants(
         )?;
         air_paths.push(air_path);
         encoded_abis.push(
-            encode_metal_backend_abi(&abi)
-                .map_err(|error| format!("failed to encode Metal backend ABI: {error}"))?,
+            encode_metal_backend_abi(&abi).map_err(|error| format!("failed to encode Metal backend ABI: {error}"))?,
         );
     }
 
@@ -71,9 +68,7 @@ pub(super) fn compile_metal_variants(
         .map_err(|error| format!("failed to read linked Metal library: {error}"))?
         .into();
     if payload.is_empty() {
-        return Err("Metal compiler produced an empty metallib"
-            .to_string()
-            .into());
+        return Err("Metal compiler produced an empty metallib".to_string().into());
     }
     Ok(encoded_abis
         .into_iter()
@@ -107,11 +102,7 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
         prefix_name(&mut global.name, &symbol_prefix);
     }
     for (entry, logical) in module.entry_points.iter_mut().zip(&variant.entries) {
-        entry.name = format!(
-            "ac_{:016x}_{:016x}",
-            logical.id.namespace(),
-            logical.id.local()
-        );
+        entry.name = format!("ac_{:016x}_{:016x}", logical.id.namespace(), logical.id.local());
     }
     let resources = assign_msl_resource_slots(&module)?;
     let (source, emitted_entries) = emit_msl(&module, &variant.info)?;
@@ -139,12 +130,7 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
                     group: binding.group,
                     binding: binding.binding,
                 })
-                .ok_or_else(|| {
-                    format!(
-                        "Metal emission for '{}' sizes an unbound array",
-                        variant.key.shader
-                    )
-                })
+                .ok_or_else(|| format!("Metal emission for '{}' sizes an unbound array", variant.key.shader))
         })
         .collect::<Result<Vec<_>, _>>()?;
 
@@ -207,9 +193,7 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
                 workgroup_size: metadata.workgroup_size,
                 workgroup_memory_size,
                 threadgroup_memory_lengths,
-                immediate_data_size: metadata
-                    .uses_immediate
-                    .then_some(variant.immediate_data_size),
+                immediate_data_size: metadata.uses_immediate.then_some(variant.immediate_data_size),
                 sizes_buffer_slot: (!sized_bindings.is_empty())
                     .then_some(resources.sizes_buffer)
                     .flatten()
@@ -255,9 +239,7 @@ fn threadgroup_allocations(
     module
         .global_variables
         .iter()
-        .filter(|(handle, global)| {
-            global.space == naga::AddressSpace::WorkGroup && !entry_info[*handle].is_empty()
-        })
+        .filter(|(handle, global)| global.space == naga::AddressSpace::WorkGroup && !entry_info[*handle].is_empty())
         .map(|(_, global)| {
             let size = module.types[global.ty].inner.size(module.to_ctx());
             // Native threadgroup allocation lengths must be multiples of 16.
@@ -318,12 +300,7 @@ fn compile_air(
         .arg(source)
         .arg("-o")
         .arg(output);
-    let result = acacia_process_supervisor::run_captured(
-        command,
-        "compile Metal shader",
-        deadline,
-        should_cancel,
-    )?;
+    let result = acacia_process_supervisor::run_captured(command, "compile Metal shader", deadline, should_cancel)?;
     require_success("Metal compiler", result).map_err(Into::into)
 }
 
@@ -339,12 +316,8 @@ fn link_metallib(
         command.arg(input);
     }
     command.arg("-o").arg(output);
-    let result = acacia_process_supervisor::run_captured(
-        command,
-        "link Metal shader library",
-        deadline,
-        should_cancel,
-    )?;
+    let result =
+        acacia_process_supervisor::run_captured(command, "link Metal shader library", deadline, should_cancel)?;
     require_success("metallib", result).map_err(Into::into)
 }
 

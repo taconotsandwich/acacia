@@ -3,12 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{
-    AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind,
-};
-use acacia_audio_event_model::{
-    dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent,
-};
+use acacia_audio::{AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
@@ -60,8 +56,7 @@ pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, String> {
     let text = format!(
         "type = \"{EVENT_DATA_TYPE}\"\nname = {name}\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"oldest\"\n\n[[parameters]]\nname = \"speaker\"\n\n[parameters.kind]\ntype = \"labeled\"\nlabels = [\"anyone\"]\ndefault = 0\n\n[instrument]\ntype = \"dialogue\"\narguments = [\"speaker\"]\nentries = []\nfallback = {fallback}\n"
     );
-    let event = parse_valid(&text, AudioEventDefinition::validate)
-        .map_err(|diagnostic| diagnostic.message)?;
+    let event = parse_valid(&text, AudioEventDefinition::validate).map_err(|diagnostic| diagnostic.message)?;
     match asset_reference_diagnostics(event.asset_references()).first() {
         Some(diagnostic) => Err(diagnostic.message.clone()),
         None => target_problem(&event).map_or(Ok(text), Err),
@@ -197,11 +192,7 @@ fn set_arguments(
 }
 
 /// Give the parameter `name` these labels, keeping its default label if it stays.
-fn set_labels(
-    parameters: &mut Vec<ParameterDefinition>,
-    name: &str,
-    labels: Vec<String>,
-) -> Result<(), String> {
+fn set_labels(parameters: &mut Vec<ParameterDefinition>, name: &str, labels: Vec<String>) -> Result<(), String> {
     let Some(parameter) = parameters.iter_mut().find(|p| p.name == name) else {
         parameters.push(ParameterDefinition {
             name: name.to_owned(),
@@ -210,11 +201,7 @@ fn set_labels(
         });
         return Ok(());
     };
-    let ParameterKind::Labeled {
-        labels: held,
-        default,
-    } = &mut parameter.kind
-    else {
+    let ParameterKind::Labeled { labels: held, default } = &mut parameter.kind else {
         return Err(format!("'{name}' is a parameter without labels."));
     };
     let kept = held
@@ -227,11 +214,7 @@ fn set_labels(
 
 /// The event with the field `id` set from `text`. What could never import stops
 /// here, before it reaches the document.
-fn edited(
-    event: &AudioEventDefinition,
-    id: &str,
-    text: &str,
-) -> Result<AudioEventDefinition, String> {
+fn edited(event: &AudioEventDefinition, id: &str, text: &str) -> Result<AudioEventDefinition, String> {
     let mut event = event.clone();
     let Instrument::Dialogue(dialogue) = &mut event.instrument else {
         return Err(NOT_DIALOGUE.to_owned());
@@ -325,9 +308,7 @@ fn test_labels(event: &AudioEventDefinition, labels: &str, seed: &str) -> Result
     }
     let seed = match seed.trim() {
         "" => DEFAULT_SEED,
-        seed => seed
-            .parse()
-            .map_err(|_| format!("'{seed}' is not a seed."))?,
+        seed => seed.parse().map_err(|_| format!("'{seed}' is not a seed."))?,
     };
     let picks = resolver::rehearse(event, dialogue, &labels, seed, TEST_STARTS)?;
     Ok(summary(&picks))
@@ -351,12 +332,7 @@ impl AudioPanel for DialoguePanel {
                 dialogue.fallback.clone().unwrap_or_default(),
                 format_tree(dialogue),
             ),
-            _ => (
-                String::new(),
-                String::new(),
-                String::new(),
-                NOT_DIALOGUE.to_owned(),
-            ),
+            _ => (String::new(), String::new(), String::new(), NOT_DIALOGUE.to_owned()),
         };
         host.set_text(ARGUMENTS, &arguments)?;
         host.set_text(ENTRIES, &entries)?;
@@ -372,8 +348,7 @@ impl AudioPanel for DialoguePanel {
         if id == TEST {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 let event: AudioEventDefinition = host.document.read()?;
-                self.result =
-                    test_labels(&event, &self.labels, &self.seed).unwrap_or_else(|message| message);
+                self.result = test_labels(&event, &self.labels, &self.seed).unwrap_or_else(|message| message);
                 host.set_text(RESULT, &self.result)?;
             }
             return Ok(());
@@ -388,8 +363,7 @@ impl AudioPanel for DialoguePanel {
                 let event: AudioEventDefinition = host.document.read()?;
                 match edited(&event, id, &text) {
                     Ok(event) => {
-                        host.document
-                            .stage(|draft: &mut AudioEventDefinition| *draft = event)?;
+                        host.document.stage(|draft: &mut AudioEventDefinition| *draft = event)?;
                         return self.present(host);
                     }
                     Err(message) => host.document.report(Diagnostic::error(Some(id), message)),

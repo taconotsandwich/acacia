@@ -36,9 +36,7 @@ impl Duplex {
         if let cpal::BufferSize::Fixed(frames) = config.buffer_size {
             // SAFETY: the preference is set on the shared session by its I/O owner.
             let _ = unsafe {
-                session.setPreferredIOBufferDuration_error(
-                    f64::from(frames) / f64::from(config.sample_rate),
-                )
+                session.setPreferredIOBufferDuration_error(f64::from(frames) / f64::from(config.sample_rate))
             };
         }
         let kind = match processor {
@@ -112,9 +110,8 @@ impl Duplex {
             )?);
         }
         let unit = duplex.unit.as_mut().unwrap();
-        unit.initialize().map_err(|error| {
-            device_error(format!("Apple {processor:?} initialization: {error}"))
-        })?;
+        unit.initialize()
+            .map_err(|error| device_error(format!("Apple {processor:?} initialization: {error}")))?;
         if let Processor::Voice { gain } = processor {
             let _ = unit.set_property(
                 kAUVoiceIOProperty_BypassVoiceProcessing,
@@ -137,19 +134,13 @@ impl Duplex {
         ready.store(true, Ordering::Release);
         Ok(duplex)
     }
-    pub(super) fn status(
-        &self,
-    ) -> acacia_audio_mixer::input::processing::AudioInputProcessingStatus {
+    pub(super) fn status(&self) -> acacia_audio_mixer::input::processing::AudioInputProcessingStatus {
         if self.processor == Processor::Remote {
             return crate::input::ios::processing::status();
         }
         let unit = self.unit.as_ref().unwrap();
         let bypass = unit
-            .get_property::<u32>(
-                kAUVoiceIOProperty_BypassVoiceProcessing,
-                Scope::Global,
-                Element::Input,
-            )
+            .get_property::<u32>(kAUVoiceIOProperty_BypassVoiceProcessing, Scope::Global, Element::Input)
             .ok();
         let gain = unit
             .get_property::<u32>(

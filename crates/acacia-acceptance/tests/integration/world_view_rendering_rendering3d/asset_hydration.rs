@@ -37,24 +37,13 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     let mesh_id = AssetId::new();
     let sphere = sphere_mesh(32, 16);
     let expected = sphere.positions.len();
-    record_import_output(
-        dir.path(),
-        mesh_id,
-        &encode_mesh(&sphere).unwrap(),
-        "acacia.mesh.mesh",
-    );
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&sphere).unwrap(), "acacia.mesh.mesh");
 
     // Author one node with a MeshFilter3D pointing at that asset.
     let mut mesh_fields = acacia_binary::Table::new();
-    mesh_fields.insert(
-        "Mesh".to_string(),
-        acacia_binary::Value::String(mesh_id.to_string()),
-    );
+    mesh_fields.insert("Mesh".to_string(), acacia_binary::Value::String(mesh_id.to_string()));
     let mut components = acacia_binary::Table::new();
-    components.insert(
-        "MeshFilter3D".to_string(),
-        acacia_binary::Value::Table(mesh_fields),
-    );
+    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
     let world = NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
@@ -104,23 +93,12 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     let mesh_id = AssetId::new();
     let first = cube_mesh();
     let second = sphere_mesh(32, 16);
-    record_import_output(
-        dir.path(),
-        mesh_id,
-        &encode_mesh(&first).unwrap(),
-        "acacia.mesh.mesh",
-    );
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&first).unwrap(), "acacia.mesh.mesh");
 
     let mut mesh_fields = acacia_binary::Table::new();
-    mesh_fields.insert(
-        "Mesh".to_string(),
-        acacia_binary::Value::String(mesh_id.to_string()),
-    );
+    mesh_fields.insert("Mesh".to_string(), acacia_binary::Value::String(mesh_id.to_string()));
     let mut components = acacia_binary::Table::new();
-    components.insert(
-        "MeshFilter3D".to_string(),
-        acacia_binary::Value::Table(mesh_fields),
-    );
+    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
     let world = test_world(vec![NodeData {
         id: Uuid::new_v4(),
         name: "Mesh".into(),
@@ -155,12 +133,7 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     };
     assert_eq!(vertex_counts(&renderer), vec![first.vertex_count()]);
 
-    record_import_output(
-        dir.path(),
-        mesh_id,
-        &encode_mesh(&second).unwrap(),
-        "acacia.mesh.mesh",
-    );
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&second).unwrap(), "acacia.mesh.mesh");
     let refreshed = renderer.refresh_imported_assets(&[mesh_id], &[]).unwrap();
 
     assert_eq!(refreshed.meshes, 1);
@@ -192,23 +165,12 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
         mesh: second_lod.clone(),
         screen_threshold: 0.5,
     }];
-    record_import_output(
-        dir.path(),
-        mesh_id,
-        &encode_mesh(&first).unwrap(),
-        "acacia.mesh.mesh",
-    );
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&first).unwrap(), "acacia.mesh.mesh");
 
     let mut mesh_fields = acacia_binary::Table::new();
-    mesh_fields.insert(
-        "Mesh".to_string(),
-        acacia_binary::Value::String(mesh_id.to_string()),
-    );
+    mesh_fields.insert("Mesh".to_string(), acacia_binary::Value::String(mesh_id.to_string()));
     let mut components = acacia_binary::Table::new();
-    components.insert(
-        "MeshFilter3D".to_string(),
-        acacia_binary::Value::Table(mesh_fields),
-    );
+    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
     let world = test_world(vec![NodeData {
         id: Uuid::new_v4(),
         name: "Mesh".into(),
@@ -248,12 +210,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     };
     assert_eq!(lod_vertex_count(&renderer), first_lod.vertex_count());
 
-    record_import_output(
-        dir.path(),
-        mesh_id,
-        &encode_mesh(&second).unwrap(),
-        "acacia.mesh.mesh",
-    );
+    record_import_output(dir.path(), mesh_id, &encode_mesh(&second).unwrap(), "acacia.mesh.mesh");
     renderer.refresh_imported_assets(&[mesh_id], &[]).unwrap();
     assert_eq!(lod_vertex_count(&renderer), second_lod.vertex_count());
 
@@ -305,17 +262,13 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     record_import_output(
         dir.path(),
         material_id,
-        &material_artifact(
-            "type = \"acacia.material.unlitmaterial\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n",
-        ),
+        &material_artifact("type = \"acacia.material.unlitmaterial\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n"),
         "Material",
     );
 
     let mut renderer = ViewportRenderer::new(64, 64);
     configure_import_store(&mut renderer, dir.path());
-    renderer
-        .set_world(&world_with_material_renderer(material_id))
-        .unwrap();
+    renderer.set_world(&world_with_material_renderer(material_id)).unwrap();
     let grid_material = renderer
         .app
         .world
@@ -337,14 +290,10 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     record_import_output(
         dir.path(),
         material_id,
-        &material_artifact(
-            "type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n",
-        ),
+        &material_artifact("type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
         "Material",
     );
-    let refreshed = renderer
-        .refresh_imported_assets(&[material_id], &[])
-        .unwrap();
+    let refreshed = renderer.refresh_imported_assets(&[material_id], &[]).unwrap();
 
     assert_eq!(refreshed.materials, 1);
     assert_eq!(color(&renderer), [1.0, 0.0, 0.0, 1.0]);
@@ -377,33 +326,19 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
 
     let mut renderer = ViewportRenderer::new(64, 64);
     configure_import_store(&mut renderer, dir.path());
-    renderer
-        .set_world(&world_with_material_renderer(material_id))
-        .unwrap();
+    renderer.set_world(&world_with_material_renderer(material_id)).unwrap();
     let texture_loaded = |renderer: &ViewportRenderer| {
         let store = renderer.app.world.get_resource::<MaterialStore>().unwrap();
         let material = store.material(MaterialId(material_id)).unwrap();
-        let acacia_material::material::MaterialTextureSources::Pbr(textures) =
-            material.texture_sources()
-        else {
+        let acacia_material::material::MaterialTextureSources::Pbr(textures) = material.texture_sources() else {
             return false;
         };
-        textures
-            .base
-            .asset
-            .is_some_and(|handle| handle.get().is_some())
+        textures.base.asset.is_some_and(|handle| handle.get().is_some())
     };
     assert!(texture_loaded(&renderer));
 
-    record_import_output(
-        dir.path(),
-        texture_id,
-        b"not an image",
-        "acacia.image.texture",
-    );
-    renderer
-        .refresh_imported_assets(&[texture_id], &[])
-        .unwrap();
+    record_import_output(dir.path(), texture_id, b"not an image", "acacia.image.texture");
+    renderer.refresh_imported_assets(&[texture_id], &[]).unwrap();
 
     assert!(
         !texture_loaded(&renderer),
@@ -419,9 +354,7 @@ fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload(
     record_import_output(
         dir.path(),
         material_id,
-        &material_artifact(
-            "type = \"acacia.material.unlitmaterial\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n",
-        ),
+        &material_artifact("type = \"acacia.material.unlitmaterial\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n"),
         "Material",
     );
     let material_world = world_with_material_renderer(material_id);
@@ -445,14 +378,10 @@ fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload(
     record_import_output(
         dir.path(),
         material_id,
-        &material_artifact(
-            "type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n",
-        ),
+        &material_artifact("type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
         "Material",
     );
-    renderer
-        .refresh_imported_assets(&[material_id], &[])
-        .unwrap();
+    renderer.refresh_imported_assets(&[material_id], &[]).unwrap();
     assert!(
         !renderer
             .app
@@ -491,9 +420,7 @@ fn exact_import_output_wins_over_the_acaciadata_source() {
     record_import_output(
         project.path(),
         material_id,
-        &material_artifact(
-            "type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n",
-        ),
+        &material_artifact("type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
         "Material",
     );
 

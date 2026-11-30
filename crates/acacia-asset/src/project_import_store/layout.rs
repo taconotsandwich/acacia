@@ -56,24 +56,22 @@ pub(super) struct StoreLayout {
 
 impl StoreLayout {
     pub(super) fn resolve(project_root: &Path) -> Result<Self, AssetRegistryError> {
-        let metadata = std::fs::symlink_metadata(project_root).map_err(|source| {
-            AssetRegistryError::ImportWriterLeaseResolve {
+        let metadata =
+            std::fs::symlink_metadata(project_root).map_err(|source| AssetRegistryError::ImportWriterLeaseResolve {
                 project_root: project_root.to_path_buf(),
                 source,
-            }
-        })?;
+            })?;
         if !metadata.file_type().is_dir() {
             return Err(AssetRegistryError::Import(format!(
                 "project root {} is not a regular directory",
                 project_root.display()
             )));
         }
-        let project_root = std::fs::canonicalize(project_root).map_err(|source| {
-            AssetRegistryError::ImportWriterLeaseResolve {
+        let project_root =
+            std::fs::canonicalize(project_root).map_err(|source| AssetRegistryError::ImportWriterLeaseResolve {
                 project_root: project_root.to_path_buf(),
                 source,
-            }
-        })?;
+            })?;
         let live_root = project_root.join(MACHINE_LOCAL_DIR).join(STORE_DIR);
         let baseline_root = project_root.join(STORE_DIR);
         validate_optional_directory(&live_root, "project import store")?;
@@ -154,10 +152,7 @@ pub(super) fn object_path(root: &Path, sha256: &Sha256Digest) -> PathBuf {
         .join(sha256.as_str())
 }
 
-pub(super) fn validate_optional_directory(
-    path: &Path,
-    name: &str,
-) -> Result<(), AssetRegistryError> {
+pub(super) fn validate_optional_directory(path: &Path, name: &str) -> Result<(), AssetRegistryError> {
     match std::fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_dir() => Ok(()),
         Ok(_) => Err(AssetRegistryError::Import(format!(
@@ -169,9 +164,7 @@ pub(super) fn validate_optional_directory(
     }
 }
 
-pub(super) fn optional_metadata(
-    path: &Path,
-) -> Result<Option<std::fs::Metadata>, AssetRegistryError> {
+pub(super) fn optional_metadata(path: &Path) -> Result<Option<std::fs::Metadata>, AssetRegistryError> {
     match std::fs::symlink_metadata(path) {
         Ok(metadata) => Ok(Some(metadata)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -201,10 +194,7 @@ pub(super) fn require_file(path: &Path, name: &str) -> Result<(), AssetRegistryE
     Ok(())
 }
 
-pub(super) fn create_confined_directory(
-    root: &Path,
-    path: &Path,
-) -> Result<(), AssetRegistryError> {
+pub(super) fn create_confined_directory(root: &Path, path: &Path) -> Result<(), AssetRegistryError> {
     if path == root {
         require_directory(root, "confinement root")?;
         return Ok(());
@@ -233,31 +223,26 @@ pub(super) fn create_confined_directory(
                     current.display()
                 )));
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                match std::fs::create_dir(&current) {
-                    Ok(()) => {}
-                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                        let metadata = std::fs::symlink_metadata(&current)?;
-                        if !metadata.file_type().is_dir() {
-                            return Err(AssetRegistryError::Import(format!(
-                                "directory {} is not a regular directory",
-                                current.display()
-                            )));
-                        }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => match std::fs::create_dir(&current) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let metadata = std::fs::symlink_metadata(&current)?;
+                    if !metadata.file_type().is_dir() {
+                        return Err(AssetRegistryError::Import(format!(
+                            "directory {} is not a regular directory",
+                            current.display()
+                        )));
                     }
-                    Err(error) => return Err(error.into()),
                 }
-            }
+                Err(error) => return Err(error.into()),
+            },
             Err(error) => return Err(error.into()),
         }
     }
     Ok(())
 }
 
-pub(super) fn require_confined_directory(
-    root: &Path,
-    path: &Path,
-) -> Result<(), AssetRegistryError> {
+pub(super) fn require_confined_directory(root: &Path, path: &Path) -> Result<(), AssetRegistryError> {
     if path == root {
         return require_directory(root, "confinement root");
     }

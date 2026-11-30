@@ -10,11 +10,7 @@ use super::source_scope;
 // root reaches keeps its path-derived module.
 pub(super) type DeclaredModules = BTreeMap<PathBuf, Vec<Vec<String>>>;
 
-pub(super) fn source_modules(
-    path: &Path,
-    default_module: &[String],
-    overrides: &DeclaredModules,
-) -> Vec<Vec<String>> {
+pub(super) fn source_modules(path: &Path, default_module: &[String], overrides: &DeclaredModules) -> Vec<Vec<String>> {
     overrides
         .get(path)
         .cloned()
@@ -179,8 +175,7 @@ mod second;"#,
             .map(|(path, source)| (PathBuf::from(path), (*source).to_string()))
             .collect::<std::collections::BTreeMap<_, _>>();
         let roots = conventional_roots(sources.keys().map(PathBuf::as_path));
-        declared_modules(&roots, |path| sources.get(path).cloned())
-            .expect("place synthetic Rust sources")
+        declared_modules(&roots, |path| sources.get(path).cloned()).expect("place synthetic Rust sources")
     }
 
     fn modules_at(path: &str, overrides: &DeclaredModules) -> Vec<Vec<String>> {
@@ -190,9 +185,6 @@ mod second;"#,
     }
 
     fn module(segments: &[&str]) -> Vec<String> {
-        segments
-            .iter()
-            .map(|segment| (*segment).to_string())
-            .collect()
+        segments.iter().map(|segment| (*segment).to_string()).collect()
     }
 }

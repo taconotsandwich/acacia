@@ -37,18 +37,7 @@ use crate::data::{TerrainData, TileData};
 ///
 /// This module only compiles on the `runtime` feature, which is what brings
 /// `acacia-node` into the graph, so the derive needs no condition of its own.
-#[derive(
-    Debug,
-    Default,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-    Component,
-    acacia_node::NodeComponent,
-)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.terrain.TerrainStreamingSource",
     icon = acacia_node::EditorIcons::SIGNAL,
@@ -440,12 +429,7 @@ impl TexelRect {
     /// Construct a rectangle from corner + size. `width` or `height`
     /// of zero produces an empty rectangle.
     pub const fn new(x: u32, y: u32, width: u32, height: u32) -> Self {
-        Self {
-            x,
-            y,
-            width,
-            height,
-        }
+        Self { x, y, width, height }
     }
 
     /// Construct a rectangle covering the cell `(x, y)` only (1×1).

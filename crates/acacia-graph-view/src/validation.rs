@@ -3,14 +3,13 @@ use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 use crate::{
-    GraphView, GraphViewDecodeError, GraphViewDescriptor, GraphViewEdge, GraphViewEdgeId,
-    GraphViewElementId, GraphViewEndpoint, GraphViewGraphId, GraphViewGroup, GraphViewGroupId,
-    GraphViewNode, GraphViewNodeId, GraphViewNote, GraphViewNoteId, GraphViewPort,
-    GraphViewPortDirection, GraphViewPortId, GraphViewVariable, GraphViewVariableId,
+    GraphView, GraphViewDecodeError, GraphViewDescriptor, GraphViewEdge, GraphViewEdgeId, GraphViewElementId,
+    GraphViewEndpoint, GraphViewGraphId, GraphViewGroup, GraphViewGroupId, GraphViewNode, GraphViewNodeId,
+    GraphViewNote, GraphViewNoteId, GraphViewPort, GraphViewPortDirection, GraphViewPortId, GraphViewVariable,
+    GraphViewVariableId,
     payload::{
-        RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
-        RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort,
-        RawGraphViewVariable,
+        RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint, RawGraphViewGroup,
+        RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
     },
 };
 
@@ -29,16 +28,8 @@ impl TryFrom<RawGraphView> for GraphView {
         let title = raw.title;
         let nodes = raw.nodes.into_iter().map(node_from_raw).collect::<Vec<_>>();
         let edges = raw.edges.into_iter().map(edge_from_raw).collect::<Vec<_>>();
-        let variables = raw
-            .variables
-            .into_iter()
-            .map(variable_from_raw)
-            .collect::<Vec<_>>();
-        let groups = raw
-            .groups
-            .into_iter()
-            .map(group_from_raw)
-            .collect::<Vec<_>>();
+        let variables = raw.variables.into_iter().map(variable_from_raw).collect::<Vec<_>>();
+        let groups = raw.groups.into_iter().map(group_from_raw).collect::<Vec<_>>();
         let notes = raw.notes.into_iter().map(note_from_raw).collect::<Vec<_>>();
         let element_ids = validate_topology(&nodes, &edges, &variables, &groups, &notes)?;
 
@@ -148,10 +139,7 @@ fn validate_note(note: &RawGraphViewNote) -> Result<(), GraphViewDecodeError> {
     validate_size(note.size, "note size")
 }
 
-fn validate_endpoint_id(
-    endpoint: &RawGraphViewEndpoint,
-    field: &'static str,
-) -> Result<(), GraphViewDecodeError> {
+fn validate_endpoint_id(endpoint: &RawGraphViewEndpoint, field: &'static str) -> Result<(), GraphViewDecodeError> {
     validate_id(endpoint.node, field)?;
     if let Some(port) = endpoint.port {
         validate_id(port, field)?;
@@ -159,10 +147,7 @@ fn validate_endpoint_id(
     Ok(())
 }
 
-fn validate_descriptor(
-    descriptor: &RawGraphViewDescriptor,
-    field: &'static str,
-) -> Result<(), GraphViewDecodeError> {
+fn validate_descriptor(descriptor: &RawGraphViewDescriptor, field: &'static str) -> Result<(), GraphViewDecodeError> {
     validate_string(&descriptor.key, field)?;
     if descriptor.key.is_empty()
         || descriptor.key.trim() != descriptor.key
@@ -195,10 +180,7 @@ fn validate_string(value: &str, field: &'static str) -> Result<(), GraphViewDeco
     }
 }
 
-fn validate_optional_string(
-    value: Option<&str>,
-    field: &'static str,
-) -> Result<(), GraphViewDecodeError> {
+fn validate_optional_string(value: Option<&str>, field: &'static str) -> Result<(), GraphViewDecodeError> {
     value.map_or(Ok(()), |value| validate_string(value, field))
 }
 
@@ -231,10 +213,7 @@ fn validate_position(value: [f32; 2], field: &'static str) -> Result<(), GraphVi
 }
 
 fn validate_size(value: [f32; 2], field: &'static str) -> Result<(), GraphViewDecodeError> {
-    if value
-        .iter()
-        .all(|component| component.is_finite() && *component >= 0.0)
-    {
+    if value.iter().all(|component| component.is_finite() && *component >= 0.0) {
         Ok(())
     } else {
         Err(GraphViewDecodeError::InvalidGeometry { field })
@@ -278,10 +257,7 @@ fn node_from_raw(raw: RawGraphViewNode) -> GraphViewNode {
         summary: raw.summary,
         position: raw.position,
         size: raw.size,
-        parent: raw
-            .parent
-            .map(Uuid::from_bytes)
-            .map(GraphViewNodeId::from_uuid),
+        parent: raw.parent.map(Uuid::from_bytes).map(GraphViewNodeId::from_uuid),
         ports: raw.ports.into_iter().map(port_from_raw).collect(),
     }
 }
@@ -289,10 +265,7 @@ fn node_from_raw(raw: RawGraphViewNode) -> GraphViewNode {
 fn endpoint_from_raw(raw: RawGraphViewEndpoint) -> GraphViewEndpoint {
     GraphViewEndpoint {
         node: GraphViewNodeId::from_uuid(Uuid::from_bytes(raw.node)),
-        port: raw
-            .port
-            .map(Uuid::from_bytes)
-            .map(GraphViewPortId::from_uuid),
+        port: raw.port.map(Uuid::from_bytes).map(GraphViewPortId::from_uuid),
     }
 }
 
@@ -449,10 +422,7 @@ fn validate_endpoint(
     if let Some(port) = endpoint.port
         && port_owners.get(&port) != Some(&endpoint.node)
     {
-        return Err(GraphViewDecodeError::InvalidReference {
-            field,
-            id: port.uuid(),
-        });
+        return Err(GraphViewDecodeError::InvalidReference { field, id: port.uuid() });
     }
     Ok(())
 }

@@ -168,12 +168,10 @@ impl DecodeBudget {
                     self.threads_per_decoder.get()
                 )));
             }
-            match self.live.compare_exchange_weak(
-                live,
-                live + 1,
-                Ordering::AcqRel,
-                Ordering::Relaxed,
-            ) {
+            match self
+                .live
+                .compare_exchange_weak(live, live + 1, Ordering::AcqRel, Ordering::Relaxed)
+            {
                 Ok(_) => {
                     return Ok(DecodeLease {
                         budget: Arc::clone(self),

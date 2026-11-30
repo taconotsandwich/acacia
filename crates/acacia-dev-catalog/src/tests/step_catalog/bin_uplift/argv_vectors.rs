@@ -37,20 +37,12 @@ fn collected_process_arguments_reach_only_the_proven_helper_arm() {
         step("inspect", LINUX, &["target/private/debug/tool", "inspect"]),
         step("stage", LINUX, &["target/private/debug/tool", "stage"]),
         step("unknown", LINUX, &["target/private/debug/tool"]),
-        step(
-            "later",
-            LINUX,
-            &["target/private/debug/tool", "other", "inspect"],
-        ),
+        step("later", LINUX, &["target/private/debug/tool", "other", "inspect"]),
     ];
     let effects = known.effects(&steps);
     assert!(!writes_vector_bin(&effects[0]), "{:?}", effects[0].writes);
     assert!(effects[1..].iter().all(writes_vector_bin));
-    let consumer = step(
-        "consumer",
-        LINUX,
-        &["target/vector-writer/debug/tool", "inspect"],
-    );
+    let consumer = step("consumer", LINUX, &["target/vector-writer/debug/tool", "inspect"]);
     assert!(
         known
             .findings(&[steps[1].clone(), consumer], true)
@@ -58,15 +50,16 @@ fn collected_process_arguments_reach_only_the_proven_helper_arm() {
     );
 
     let changed = DISPATCH.replace("let Some(command)", "args.remove(0); let Some(command)");
-    let shadowed = DISPATCH.replace("let Some(command)", "let args = std::iter::once(String::from(\"stage\")).collect::<Vec<_>>(); let Some(command)");
+    let shadowed = DISPATCH.replace(
+        "let Some(command)",
+        "let args = std::iter::once(String::from(\"stage\")).collect::<Vec<_>>(); let Some(command)",
+    );
     let guarded = DISPATCH.replace(
         "\"inspect\" =>",
         "\"inspect\" if std::env::var_os(\"ALLOW\").is_some() =>",
     );
-    let configured_main = MAIN.replace(
-        "dispatch(args);",
-        "dispatch(args); dispatch(configuration());",
-    ) + "fn configuration() -> Vec<String> { std::env::args().skip(2).collect() }";
+    let configured_main = MAIN.replace("dispatch(args);", "dispatch(args); dispatch(configuration());")
+        + "fn configuration() -> Vec<String> { std::env::args().skip(2).collect() }";
     let unknown_main = MAIN.replace(
         "env::args().skip(1)",
         "std::iter::once(std::env::var(\"MODE\").unwrap_or_default())",
@@ -85,17 +78,9 @@ fn collected_process_arguments_reach_only_the_proven_helper_arm() {
     ];
     for (name, main) in cases {
         let fixture = fixture("", &main, &[], None);
-        let step = step(
-            name,
-            LINUX,
-            &["target/private/debug/tool", "inspect", "stage"],
-        );
+        let step = step(name, LINUX, &["target/private/debug/tool", "inspect", "stage"]);
         let effects = fixture.effects(&[step]);
-        assert!(
-            writes_vector_bin(&effects[0]),
-            "{name}: {:?}",
-            effects[0].writes
-        );
+        assert!(writes_vector_bin(&effects[0]), "{name}: {:?}", effects[0].writes);
     }
 }
 
@@ -121,19 +106,13 @@ fn main() {
         &[],
         None,
     );
-    let mapped_effects = mapped.effects(&[step(
-        "mapped",
-        LINUX,
-        &["target/private/debug/tool", "inspect"],
-    )]);
+    let mapped_effects = mapped.effects(&[step("mapped", LINUX, &["target/private/debug/tool", "inspect"])]);
     assert!(
         writes_vector_bin(&mapped_effects[0]),
         "custom String mapping must remain conservative"
     );
-    let main = MAIN.replace(
-        "dispatch(args);",
-        "dispatch(args); #[cfg(test)] configured();",
-    ) + DISPATCH
+    let main = MAIN.replace("dispatch(args);", "dispatch(args); #[cfg(test)] configured();")
+        + DISPATCH
         + r#"
 #[cfg(test)]
 fn configured() { dispatch(std::iter::once(String::from("stage")).collect()); }
@@ -155,10 +134,7 @@ fn configured() { dispatch(std::iter::once(String::from("stage")).collect()); }
     assert!(!writes_vector_bin(&effects[0]), "{:?}", effects[0].writes);
     let krate = fixture
         .analysis
-        .krate(
-            "fixture",
-            super::super::super::reach::Target::Test("custom"),
-        )
+        .krate("fixture", super::super::super::reach::Target::Test("custom"))
         .unwrap();
     let custom_sites = fixture.analysis.main(krate, &owned(&["inspect"]), None);
     assert!(custom_sites.iter().any(|site| matches!(site,
@@ -213,25 +189,13 @@ fn canonical_string_maps_select_only_the_proven_argument_arm() {
             step(name, LINUX, &["target/private/debug/tool", "inspect"]),
             step("writer", LINUX, &["target/private/debug/tool", "build"]),
             step("unknown", LINUX, &["target/private/debug/tool"]),
-            step(
-                "later",
-                LINUX,
-                &["target/private/debug/tool", "other", "inspect"],
-            ),
+            step("later", LINUX, &["target/private/debug/tool", "other", "inspect"]),
         ];
         let effects = fixture.effects(&steps);
-        assert!(
-            !mapped_writes(&effects[0]),
-            "{name}: {:?}",
-            effects[0].writes
-        );
+        assert!(!mapped_writes(&effects[0]), "{name}: {:?}", effects[0].writes);
         assert!(effects[1..].iter().all(mapped_writes), "{name}");
         assert!(!mapped_writes(&fixture.effects(&steps[..1])[0]), "{name}");
-        let consumer = step(
-            "consumer",
-            LINUX,
-            &["target/mapped-writer/debug/tool", "inspect"],
-        );
+        let consumer = step("consumer", LINUX, &["target/mapped-writer/debug/tool", "inspect"]);
         assert!(
             fixture
                 .findings(&[steps[1].clone(), consumer], true)
@@ -247,23 +211,13 @@ impl String {
 "#;
     let negatives = [
         ("custom", "", custom.to_owned(), "String"),
-        (
-            "imported",
-            custom,
-            "use fixture::String as Text;".to_owned(),
-            "Text",
-        ),
+        ("imported", custom, "use fixture::String as Text;".to_owned(), "Text"),
         ("glob", custom, "use fixture::*;".to_owned(), "String"),
     ];
     for (name, lib, import, converter) in negatives {
         let fixture = fixture(lib, &mapped_main(&import, converter), &[], None);
-        let effects =
-            fixture.effects(&[step(name, LINUX, &["target/private/debug/tool", "inspect"])]);
-        assert!(
-            mapped_writes(&effects[0]),
-            "{name}: {:?}",
-            effects[0].writes
-        );
+        let effects = fixture.effects(&[step(name, LINUX, &["target/private/debug/tool", "inspect"])]);
+        assert!(mapped_writes(&effects[0]), "{name}: {:?}", effects[0].writes);
     }
     let external_shadow = r#"
 pub mod env { pub use std::env::args; }
@@ -309,13 +263,8 @@ pub mod string {
         ("unknown", unknown),
     ] {
         let fixture = fixture("", &main, &[], None);
-        let effects =
-            fixture.effects(&[step(name, LINUX, &["target/private/debug/tool", "inspect"])]);
-        assert!(
-            mapped_writes(&effects[0]),
-            "{name}: {:?}",
-            effects[0].writes
-        );
+        let effects = fixture.effects(&[step(name, LINUX, &["target/private/debug/tool", "inspect"])]);
+        assert!(mapped_writes(&effects[0]), "{name}: {:?}", effects[0].writes);
     }
 }
 
@@ -352,15 +301,10 @@ fn configured() {{ dispatch(std::iter::once(String::from("build")).collect()); }
     target.kind = InventoryKind::CustomHarness;
     target.uses_libtest_harness = false;
     let runtime = step("runtime", LINUX, &["target/private/debug/tool", "inspect"]);
-    assert!(!mapped_writes(
-        &fixture.effects(std::slice::from_ref(&runtime))[0]
-    ));
+    assert!(!mapped_writes(&fixture.effects(std::slice::from_ref(&runtime))[0]));
     let krate = fixture
         .analysis
-        .krate(
-            "fixture",
-            super::super::super::reach::Target::Test("custom"),
-        )
+        .krate("fixture", super::super::super::reach::Target::Test("custom"))
         .unwrap();
     let sites = fixture.analysis.main(krate, &owned(&["inspect"]), None);
     assert!(sites.iter().any(|site| matches!(site,
@@ -395,11 +339,7 @@ impl Wrapper<std::string::String> {
         mapped_writes(&effects[0]),
         "custom FromIterator replaces inspect with build"
     );
-    let writer = step(
-        "writer",
-        LINUX,
-        &["target/mapped-writer/debug/tool", "inspect"],
-    );
+    let writer = step("writer", LINUX, &["target/mapped-writer/debug/tool", "inspect"]);
     assert!(
         custom
             .findings(&[reader.clone(), writer], true)
@@ -421,22 +361,13 @@ impl Wrapper<std::string::String> {
             .findings(
                 &[
                     reader.clone(),
-                    step(
-                        "raw-writer",
-                        LINUX,
-                        &["target/mapped-writer/debug/tool", "inspect"]
-                    )
+                    step("raw-writer", LINUX, &["target/mapped-writer/debug/tool", "inspect"])
                 ],
                 true
             )
             .iter()
             .any(|finding| finding.ends_with(": target/mapped-writer/debug/tool"))
     );
-    let standard = fixture(
-        library,
-        &mapped_main("use std::vec::Vec;", "String"),
-        &[],
-        None,
-    );
+    let standard = fixture(library, &mapped_main("use std::vec::Vec;", "String"), &[], None);
     assert!(!mapped_writes(&standard.effects(&[reader])[0]));
 }

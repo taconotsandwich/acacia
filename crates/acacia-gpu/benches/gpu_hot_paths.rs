@@ -2,14 +2,13 @@ use std::{collections::HashSet, time::Duration};
 
 use acacia_benchmark_support::{criterion_case, record_measurement};
 use acacia_gpu::api::{
-    Buffer, BufferDescriptor as DeviceBufferDescriptor, CommandEncoderDescriptor,
-    RenderPassColorAttachment, RenderPassDescriptor, Texture,
-    TextureDescriptor as DeviceTextureDescriptor, TextureView, TextureViewDescriptor,
+    Buffer, BufferDescriptor as DeviceBufferDescriptor, CommandEncoderDescriptor, RenderPassColorAttachment,
+    RenderPassDescriptor, Texture, TextureDescriptor as DeviceTextureDescriptor, TextureView, TextureViewDescriptor,
 };
 use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Color, Extent3d,
-    FrameUploadBatch, GpuDevice, GpuError, LoadOp, Operations, StoreOp, SubmissionId,
-    TextureDimension, TextureFormat, TextureUsages, TimestampQueryPool,
+    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Color, Extent3d, FrameUploadBatch,
+    GpuDevice, GpuError, LoadOp, Operations, StoreOp, SubmissionId, TextureDimension, TextureFormat, TextureUsages,
+    TimestampQueryPool,
 };
 use criterion::measurement::{Measurement, ValueFormatter};
 use criterion::{Bencher, Criterion, SamplingMode, Throughput, criterion_group, criterion_main};
@@ -107,15 +106,10 @@ impl FrameFixture {
             });
         }
         timestamps.write_timestamp(&mut encoder, 1);
-        gpu.submit(encoder.finish())
-            .expect("submit benchmark clear")
+        gpu.submit(encoder.finish()).expect("submit benchmark clear")
     }
 
-    fn submit_ordered_transfer(
-        &self,
-        gpu: &GpuDevice,
-        timestamps: &TimestampQueryPool,
-    ) -> SubmissionId {
+    fn submit_ordered_transfer(&self, gpu: &GpuDevice, timestamps: &TimestampQueryPool) -> SubmissionId {
         let mut first = gpu.create_command_encoder(&CommandEncoderDescriptor {
             label: Some("benchmark ordered transfer first"),
         });
@@ -214,8 +208,7 @@ fn gpu_time(
         let mut nanoseconds = 0.0;
         for _ in 0..iterations {
             let submitted = workload();
-            gpu.wait_for(submitted)
-                .expect("wait for timestamped workload");
+            gpu.wait_for(submitted).expect("wait for timestamped workload");
             let deadline = std::time::Instant::now() + Duration::from_secs(10);
             let result = loop {
                 if let Some(result) = timestamps
@@ -231,24 +224,13 @@ fn gpu_time(
                 std::thread::yield_now();
             };
             assert_eq!(result.values.len(), query_count as usize);
-            let ticks = result
-                .values
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .fold(0_u64, |total, pair| {
-                    let interval =
-                        acacia_profiler::gpu::timestamp_delta(pair[0], pair[1], result.valid_bits)
-                            .expect("benchmark timestamps advance without an ambiguous reset");
-                    total
-                        .checked_add(interval)
-                        .expect("benchmark GPU tick overflow")
-                });
+            let ticks = result.values.as_chunks::<2>().0.iter().fold(0_u64, |total, pair| {
+                let interval = acacia_profiler::gpu::timestamp_delta(pair[0], pair[1], result.valid_bits)
+                    .expect("benchmark timestamps advance without an ambiguous reset");
+                total.checked_add(interval).expect("benchmark GPU tick overflow")
+            });
             let elapsed = ticks as f64 * f64::from(period);
-            assert!(
-                elapsed > 0.0,
-                "benchmark GPU work must advance its timestamp clock"
-            );
+            assert!(elapsed > 0.0, "benchmark GPU work must advance its timestamp clock");
             record_measurement("gpu-nanoseconds", elapsed);
             nanoseconds += elapsed;
         }
@@ -257,8 +239,7 @@ fn gpu_time(
 }
 
 fn transfer_metrics(gpu: &GpuDevice, mut workload: impl FnMut()) -> u64 {
-    gpu.poll_wait()
-        .expect("complete earlier benchmark transfers");
+    gpu.poll_wait().expect("complete earlier benchmark transfers");
     let before = gpu.transfer_statistics();
     workload();
     gpu.poll_wait().expect("complete benchmark transfers");
@@ -314,12 +295,7 @@ impl ValueFormatter for OperationCount {
 fn allocation_metrics(store: &BufferStore, handles: &[BufferHandle]) -> u64 {
     let bytes = handles
         .iter()
-        .map(|handle| {
-            store
-                .get(*handle)
-                .expect("newly allocated benchmark buffer")
-                .size()
-        })
+        .map(|handle| store.get(*handle).expect("newly allocated benchmark buffer").size())
         .sum::<u64>();
     record_measurement("count", handles.len() as f64);
     record_measurement("bytes", bytes as f64);
@@ -338,12 +314,7 @@ fn benchmark_suite(c: &mut Criterion) {
     let mut unpooled_store = BufferStore::new();
     let mut pooled_store = BufferStore::new();
     let mut buffer_pool = BufferPool::new();
-    let warm = acquire_buffers(
-        &mut pooled_store,
-        Some(&mut buffer_pool),
-        &gpu,
-        sample_rotation,
-    );
+    let warm = acquire_buffers(&mut pooled_store, Some(&mut buffer_pool), &gpu, sample_rotation);
     let mut known_pool_handles = warm.iter().copied().collect::<HashSet<_>>();
     for handle in warm {
         buffer_pool.release(handle);
@@ -357,9 +328,7 @@ fn benchmark_suite(c: &mut Criterion) {
     group.measurement_time(Duration::from_millis(50));
     criterion_case!(group, "gpu.render-clear-loop", |bencher| {
         let timestamps = timestamp_pool(&gpu);
-        gpu_time(bencher, &gpu, &timestamps, 2, || {
-            frames.submit_clear(&gpu, &timestamps)
-        });
+        gpu_time(bencher, &gpu, &timestamps, 2, || frames.submit_clear(&gpu, &timestamps));
     });
     criterion_case!(group, "gpu.ordered-transfer-loop", |bencher| {
         let timestamps = timestamp_pool(&gpu);
@@ -410,12 +379,7 @@ fn benchmark_suite(c: &mut Criterion) {
         bencher.iter_custom(|iterations| {
             let mut allocations = 0;
             for _ in 0..iterations {
-                let handles = acquire_buffers(
-                    &mut pooled_store,
-                    Some(&mut buffer_pool),
-                    &gpu,
-                    sample_rotation,
-                );
+                let handles = acquire_buffers(&mut pooled_store, Some(&mut buffer_pool), &gpu, sample_rotation);
                 let created = handles
                     .iter()
                     .copied()
@@ -437,8 +401,7 @@ fn benchmark_suite(c: &mut Criterion) {
     drop(pooled_store);
     drop(unpooled_store);
     drop(frames);
-    gpu.poll_and_destroy()
-        .expect("destroy benchmark GPU after completion");
+    gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");
 }
 
 criterion_group!(benches, benchmark_suite);

@@ -11,10 +11,7 @@ fn pack_rect_rows_extracts_contiguous_payload() {
 fn pack_rect_rows_respects_bytes_per_texel() {
     let source: Vec<u8> = (0..18).collect();
     let rect = TexelRect::new(1, 0, 2, 2);
-    assert_eq!(
-        pack_rect_rows(&source, 3, 2, rect),
-        vec![2, 3, 4, 5, 8, 9, 10, 11]
-    );
+    assert_eq!(pack_rect_rows(&source, 3, 2, rect), vec![2, 3, 4, 5, 8, 9, 10, 11]);
 }
 
 #[test]

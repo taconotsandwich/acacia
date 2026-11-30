@@ -31,10 +31,7 @@ fn canonical_prepared_pose_admits_jitter_without_associativity_comparison() {
     let admitted = SsrCamera::of(&world, &actual).expect("same canonical pose is admissible");
     let camera = world.get_component::<Camera3D>(entity).unwrap();
     let pose = world.get_component::<GlobalTransform3D>(entity).unwrap();
-    assert_eq!(
-        admitted.proj,
-        actual.jitter_projection(camera.projection_matrix())
-    );
+    assert_eq!(admitted.proj, actual.jitter_projection(camera.projection_matrix()));
     assert_eq!(admitted.view, camera.view_matrix(&pose));
     assert!(admitted.inv_proj.is_finite() && admitted.inv_view.is_finite());
 }
@@ -45,15 +42,9 @@ fn entityless_output_rejects_different_missing_and_invalid_canonical_pose() {
     let original = *world.get_component::<GlobalTransform3D>(entity).unwrap();
     // A magnitude-scaled matrix epsilon could admit this representable metre
     // at a large world translation. Identical canonical construction cannot.
-    world
-        .get_component_mut::<GlobalTransform3D>(entity)
-        .unwrap()
-        .position
-        .x += 1.0;
+    world.get_component_mut::<GlobalTransform3D>(entity).unwrap().position.x += 1.0;
     assert!(SsrCamera::of(&world, &actual).is_none());
-    *world
-        .get_component_mut::<GlobalTransform3D>(entity)
-        .unwrap() = original;
+    *world.get_component_mut::<GlobalTransform3D>(entity).unwrap() = original;
     assert!(world.set_component_enabled::<Camera3D>(entity, false));
     assert!(SsrCamera::of(&world, &actual).is_none());
     assert!(world.set_component_enabled::<Camera3D>(entity, true));

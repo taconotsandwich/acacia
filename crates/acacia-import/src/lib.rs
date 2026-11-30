@@ -42,11 +42,7 @@ pub fn start_importer_registry_fixture(
     executable: &std::path::Path,
     initialization: &acacia_import_protocol::WorkerInitialization,
 ) -> Result<ImporterRegistry, WorkerStartupError> {
-    start_importer_registry_fixture_with_config(
-        executable,
-        initialization,
-        WorkerPoolConfig::default(),
-    )
+    start_importer_registry_fixture_with_config(executable, initialization, WorkerPoolConfig::default())
 }
 
 #[cfg(feature = "import-worker-fixtures")]
@@ -55,33 +51,26 @@ pub fn start_importer_registry_fixture_with_config(
     initialization: &acacia_import_protocol::WorkerInitialization,
     config: WorkerPoolConfig,
 ) -> Result<ImporterRegistry, WorkerStartupError> {
-    ImporterRegistry::start_worker_with_config(
-        executable,
-        initialization,
-        config,
-        ImportPreparationControl::default(),
-    )
+    ImporterRegistry::start_worker_with_config(executable, initialization, config, ImportPreparationControl::default())
 }
 
 pub use acacia_asset::ImporterCatalogError;
 pub use acacia_asset::ImporterMetadata;
 pub use acacia_import_protocol::{
-    ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
-    ImportFailurePhase, ManagedImporterAssembly, ManagedImporterRuntime,
+    ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind, ImportFailurePhase,
+    ManagedImporterAssembly, ManagedImporterRuntime,
 };
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{
-    ArtifactChange, ArtifactChangeKind, ImportBatchAction, ImportBatchActionCompletion,
-    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
-    ImportOutcome, RegistryValidationMode,
+    ArtifactChange, ArtifactChangeKind, ImportBatchAction, ImportBatchActionCompletion, ImportBatchCancellation,
+    ImportBatchCompletion, ImportBatchProgress, ImportOptions, ImportOutcome, RegistryValidationMode,
 };
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::HostPluginRole;
 pub use project_service::{
-    ImportPreparationControl, ProjectGenerationActivation, ProjectImportService,
-    ProjectImportTransaction,
+    ImportPreparationControl, ProjectGenerationActivation, ProjectImportService, ProjectImportTransaction,
 };
 pub use systems::poll_watcher_system;
 pub use watcher::{AssetWatcher, WatchBatch, watch_notify};

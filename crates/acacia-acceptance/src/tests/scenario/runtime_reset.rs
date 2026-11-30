@@ -21,15 +21,8 @@ fn fresh_play_restores_only_the_reviewed_authored_node_projection() {
     // Capture the authored oracle from the isolated fixture before either play
     // session exists, rather than deriving it from a runtime snapshot.
     let authored = project_named_3d_node(&authored_world, FALLING_BODY_NODE).unwrap();
-    let first_enter = scope
-        .runtime_play_mut()
-        .unwrap()
-        .enter(&authored_world)
-        .unwrap();
-    assert_eq!(
-        first_enter.frame, 0,
-        "the first play session must enter at frame 0"
-    );
+    let first_enter = scope.runtime_play_mut().unwrap().enter(&authored_world).unwrap();
+    assert_eq!(first_enter.frame, 0, "the first play session must enter at frame 0");
 
     let stepped = scope.runtime_play_mut().unwrap().step(60).unwrap();
     assert_eq!(
@@ -49,15 +42,8 @@ fn fresh_play_restores_only_the_reviewed_authored_node_projection() {
         scope.runtime_play().unwrap().snapshot(),
         Err(PlayError::NotActive)
     ));
-    let fresh_enter = scope
-        .runtime_play_mut()
-        .unwrap()
-        .enter(&authored_world)
-        .unwrap();
-    assert_eq!(
-        fresh_enter.frame, 0,
-        "a fresh play session must report frame 0"
-    );
+    let fresh_enter = scope.runtime_play_mut().unwrap().enter(&authored_world).unwrap();
+    assert_eq!(fresh_enter.frame, 0, "a fresh play session must report frame 0");
     let fresh_world = scope.runtime_play().unwrap().snapshot().unwrap();
     let fresh = project_named_3d_node(&fresh_world, FALLING_BODY_NODE).unwrap();
 
@@ -66,18 +52,9 @@ fn fresh_play_restores_only_the_reviewed_authored_node_projection() {
     // claim to restore.
     assert_eq!(fresh.name(), authored.name());
     assert_eq!(fresh.dimension(), authored.dimension());
-    assert_eq!(
-        fresh.transform().position_bits(),
-        authored.transform().position_bits()
-    );
-    assert_eq!(
-        fresh.transform().rotation_bits(),
-        authored.transform().rotation_bits()
-    );
-    assert_eq!(
-        fresh.transform().scale_bits(),
-        authored.transform().scale_bits()
-    );
+    assert_eq!(fresh.transform().position_bits(), authored.transform().position_bits());
+    assert_eq!(fresh.transform().rotation_bits(), authored.transform().rotation_bits());
+    assert_eq!(fresh.transform().scale_bits(), authored.transform().scale_bits());
 
     let report = scope.complete().unwrap();
     assert!(report.is_success(), "{report}");

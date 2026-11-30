@@ -89,9 +89,7 @@ fn spawn_2d(world: &mut World, zone: Zone2D, transform: Option<GlobalTransform2D
 }
 
 fn density_at_2d(world: &World, point: Vec2) -> f32 {
-    Zones::evaluate_2d(world, point, u32::MAX, base())
-        .density
-        .value
+    Zones::evaluate_2d(world, point, u32::MAX, base()).density.value
 }
 
 fn assert_same(actual: &Zone2D, expected: &Zone2D) {
@@ -131,11 +129,7 @@ fn a_rect_zone_applies_inside_and_not_outside() {
     );
 
     assert_eq!(density_at_2d(&world, Vec2::new(10.5, 0.9)), 1.0);
-    assert_eq!(
-        density_at_2d(&world, Vec2::new(11.0, 0.0)),
-        1.0,
-        "on the edge"
-    );
+    assert_eq!(density_at_2d(&world, Vec2::new(11.0, 0.0)), 1.0, "on the edge");
     assert_eq!(density_at_2d(&world, Vec2::new(11.5, 0.0)), 0.0);
     assert_eq!(density_at_2d(&world, Vec2::ZERO), 0.0);
 }
@@ -184,27 +178,15 @@ fn a_2d_blend_distance_fades_the_zone_out_to_its_edge() {
     let mut world = world();
     spawn_2d(&mut world, circle(1.0, 2.0, 1.0), Some(at(Vec2::ZERO)));
 
-    assert_eq!(
-        density_at_2d(&world, Vec2::new(1.0, 0.0)),
-        1.0,
-        "shape edge"
-    );
+    assert_eq!(density_at_2d(&world, Vec2::new(1.0, 0.0)), 1.0, "shape edge");
     assert_eq!(density_at_2d(&world, Vec2::new(2.0, 0.0)), 0.5, "halfway");
-    assert_eq!(
-        density_at_2d(&world, Vec2::new(3.0, 0.0)),
-        0.0,
-        "blend edge"
-    );
+    assert_eq!(density_at_2d(&world, Vec2::new(3.0, 0.0)), 0.0, "blend edge");
 }
 
 #[test]
 fn a_rect_blend_measures_distance_to_the_nearest_point_of_the_rect() {
     let mut world = world();
-    spawn_2d(
-        &mut world,
-        rect(Vec2::splat(2.0), 1.0, 1.0),
-        Some(at(Vec2::ZERO)),
-    );
+    spawn_2d(&mut world, rect(Vec2::splat(2.0), 1.0, 1.0), Some(at(Vec2::ZERO)));
 
     assert_eq!(density_at_2d(&world, Vec2::new(1.5, 0.0)), 0.5);
     assert_eq!(density_at_2d(&world, Vec2::new(0.0, -1.25)), 0.75);
@@ -215,11 +197,7 @@ fn a_rect_blend_measures_distance_to_the_nearest_point_of_the_rect() {
 #[test]
 fn zone2d_priority_weight_layers_and_enablement_work_as_for_zone3d() {
     let mut world = world();
-    spawn_2d(
-        &mut world,
-        rect(Vec2::splat(2.0), 0.0, 0.25),
-        Some(at(Vec2::ZERO)),
-    );
+    spawn_2d(&mut world, rect(Vec2::splat(2.0), 0.0, 0.25), Some(at(Vec2::ZERO)));
     spawn_2d(&mut world, global_2d(0.875), None);
     assert_eq!(
         density_at_2d(&world, Vec2::ZERO),
@@ -239,9 +217,7 @@ fn zone2d_priority_weight_layers_and_enablement_work_as_for_zone3d() {
     );
     assert_eq!(density_at_2d(&world, Vec2::ZERO), 0.5, "half weight on top");
     assert_eq!(
-        Zones::evaluate_2d(&world, Vec2::ZERO, 0b01, base())
-            .density
-            .value,
+        Zones::evaluate_2d(&world, Vec2::ZERO, 0b01, base()).density.value,
         0.25,
         "a query on other layers skips the zone"
     );
@@ -274,14 +250,8 @@ fn a_2d_point_sees_only_2d_zones_and_a_3d_point_only_3d_zones() {
 
 #[test]
 fn zone2d_descriptor_pins_its_ids_keys_and_defaults() {
-    assert_eq!(
-        descriptor_id_report(&Zone2D::component_descriptor()),
-        DESCRIPTOR_PIN
-    );
-    assert_eq!(
-        value_report(&Zone2D::default_component_value()),
-        DEFAULT_VALUE_PIN
-    );
+    assert_eq!(descriptor_id_report(&Zone2D::component_descriptor()), DESCRIPTOR_PIN);
+    assert_eq!(value_report(&Zone2D::default_component_value()), DEFAULT_VALUE_PIN);
 }
 
 #[test]
@@ -296,10 +266,7 @@ fn the_inspector_adds_a_zone2d_at_its_authored_default_on_2d_nodes() {
     );
     let added = (registration.default_fn.as_ref().unwrap())().unwrap();
     assert_eq!(value_report(&added), DEFAULT_VALUE_PIN);
-    assert_same(
-        &Zone2D::decode_component(&added).unwrap(),
-        &Zone2D::default(),
-    );
+    assert_same(&Zone2D::decode_component(&added).unwrap(), &Zone2D::default());
 
     let empty = Zone2D::decode_component(&Value::Table(Table::new())).unwrap();
     assert_same(&empty, &Zone2D::default());
@@ -334,10 +301,7 @@ fn zone2d_saves_and_loads_through_its_node_registration() {
     let mut target = node_world();
     let loaded_entity = target.spawn();
     deserialize(&mut target, loaded_entity, &saved).unwrap();
-    assert_same(
-        &target.get_component::<Zone2D>(loaded_entity).unwrap(),
-        &zone,
-    );
+    assert_same(&target.get_component::<Zone2D>(loaded_entity).unwrap(), &zone);
 }
 
 #[test]

@@ -144,21 +144,14 @@ impl Transport for WebSocketTransport {
         }
     }
 
-    fn send(
-        &mut self,
-        conn: u64,
-        channel: ChannelKind,
-        payload: Bytes,
-    ) -> Result<(), TransportError> {
+    fn send(&mut self, conn: u64, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError> {
         if channel != ChannelKind::ReliableOrdered {
             return Err(TransportError::Other(
                 "WebSocket requires reliable ordered channels".into(),
             ));
         }
         if payload.len() > MAX_TRANSPORT_FRAME_BYTES {
-            return Err(TransportError::Other(
-                "WebSocket frame exceeds transport limit".into(),
-            ));
+            return Err(TransportError::Other("WebSocket frame exceeds transport limit".into()));
         }
         let peer = self
             .peers
@@ -197,10 +190,7 @@ impl Drop for WebSocketTransport {
         self.shutdown.send_replace(true);
         self.peers.clear();
         if let Some(runtime) = self.runtime.take() {
-            super::budget::shutdown_runtime_until(
-                runtime,
-                std::time::Instant::now() + Duration::from_millis(500),
-            );
+            super::budget::shutdown_runtime_until(runtime, std::time::Instant::now() + Duration::from_millis(500));
         }
     }
 }

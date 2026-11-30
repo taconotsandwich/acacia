@@ -13,8 +13,8 @@ pub(in crate::agentic) fn cancel_call(
     struct Cancel {
         job_id: String,
     }
-    let args: Cancel = serde_json::from_value(args)
-        .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+    let args: Cancel =
+        serde_json::from_value(args).map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
     board.cancel(&args.job_id, project)
 }
 

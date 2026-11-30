@@ -9,9 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
-    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
-    ImporterSettingsSchema, Sha256Digest, hash_bytes,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportProgressSink,
+    ImportResult, ImportStage, Importer, ImporterMetadata, ImporterSettingsSchema, Sha256Digest, hash_bytes,
 };
 use acacia_import_protocol::ManagedImporterRuntime;
 use acacia_script_cs::hosting::abi::ManagedHostKind;
@@ -22,8 +21,7 @@ use serde::Deserialize;
 const BOOTSTRAP_TYPE: &str = "Acacia.Editor.Assets.AssetImportWorkerBootstrap, Acacia.Editor";
 const MAX_ERROR_BYTES: i32 = 16 * 1024 * 1024;
 
-type LoadAssemblyFn =
-    unsafe extern "C" fn(*const u8, i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
+type LoadAssemblyFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
 type ImportFn = unsafe extern "C" fn(i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
 type FreeResultFn = extern "C" fn();
 type ReadErrorFn = unsafe extern "C" fn(*mut u8, i32) -> i32;
@@ -60,12 +58,13 @@ pub(crate) fn load_managed_importers(
                 actual,
             });
         }
-        let declarations = bootstrap.load_assembly(&path, &image).map_err(|detail| {
-            ManagedImporterLoadError::LoadAssembly {
-                path: path.clone(),
-                detail,
-            }
-        })?;
+        let declarations =
+            bootstrap
+                .load_assembly(&path, &image)
+                .map_err(|detail| ManagedImporterLoadError::LoadAssembly {
+                    path: path.clone(),
+                    detail,
+                })?;
         for declaration in declarations {
             loaded.push(LoadedManagedImporter {
                 assembly_path: path.clone(),
@@ -94,10 +93,7 @@ pub(crate) enum ManagedImporterLoadError {
     #[error("managed importer assembly path `{path}` is not its canonical path")]
     NonCanonicalAssemblyPath { path: PathBuf },
     #[error("failed to read managed importer assembly `{path}`: {source}")]
-    ReadAssembly {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    ReadAssembly { path: PathBuf, source: std::io::Error },
     #[error("managed importer assembly `{path}` has digest {actual}, not the declared {expected}")]
     AssemblyDigest {
         path: PathBuf,
@@ -124,13 +120,8 @@ impl Importer for ManagedImporter {
         ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        _request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
-        Ok(ImportAnalysis::new(
-            self.metadata.algorithm_version.clone(),
-        )?)
+    fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
+        Ok(ImportAnalysis::new(self.metadata.algorithm_version.clone())?)
     }
 
     fn execute(
@@ -139,15 +130,9 @@ impl Importer for ManagedImporter {
         _progress: &mut dyn ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
         let failed = |detail: String| {
-            AssetRegistryError::Import(format!(
-                "managed importer `{}` failed: {detail}",
-                self.metadata.id
-            ))
+            AssetRegistryError::Import(format!("managed importer `{}` failed: {detail}", self.metadata.id))
         };
-        let result = self
-            .bootstrap
-            .import(self.handle, ctx.source_path())
-            .map_err(failed)?;
+        let result = self.bootstrap.import(self.handle, ctx.source_path()).map_err(failed)?;
         let mut outputs = Vec::new();
         for (output, data) in decode_outputs(&result).map_err(failed)? {
             let (asset_id, subasset) = match output.name {
@@ -218,29 +203,15 @@ impl Bootstrap {
         }
     }
 
-    fn load_assembly(
-        &self,
-        path: &Path,
-        image: &[u8],
-    ) -> Result<Vec<ManagedImporterDeclaration>, String> {
+    fn load_assembly(&self, path: &Path, image: &[u8]) -> Result<Vec<ManagedImporterDeclaration>, String> {
         let path = path.to_string_lossy();
         let path_len = buffer_len(path.as_bytes())?;
         let image_len = buffer_len(image)?;
         let json = self.call(|result, result_len| {
             // SAFETY: both buffers outlive the call; the managed side copies them.
-            unsafe {
-                (self.load_assembly)(
-                    path.as_ptr(),
-                    path_len,
-                    image.as_ptr(),
-                    image_len,
-                    result,
-                    result_len,
-                )
-            }
+            unsafe { (self.load_assembly)(path.as_ptr(), path_len, image.as_ptr(), image_len, result, result_len) }
         })?;
-        serde_json::from_slice(&json)
-            .map_err(|error| format!("managed importer declarations are malformed: {error}"))
+        serde_json::from_slice(&json).map_err(|error| format!("managed importer declarations are malformed: {error}"))
     }
 
     fn import(&self, handle: i32, source_path: &str) -> Result<Vec<u8>, String> {
@@ -278,9 +249,7 @@ impl Bootstrap {
         let mut bytes = vec![0; size as usize];
         // SAFETY: `bytes` holds exactly `size` writable bytes.
         if unsafe { (self.read_error)(bytes.as_mut_ptr(), size) } != size {
-            return format!(
-                "the managed bootstrap failed with code {code}; its message changed while it was read"
-            );
+            return format!("the managed bootstrap failed with code {code}; its message changed while it was read");
         }
         String::from_utf8_lossy(&bytes).into_owned()
     }
@@ -341,8 +310,7 @@ fn decode_outputs(result: &[u8]) -> Result<Vec<(ImportOutputHeader, &[u8])>, Str
     let (header, mut data) = rest
         .split_at_checked(u32::from_le_bytes(*header_len) as usize)
         .ok_or_else(|| malformed("its header is truncated"))?;
-    let header: ImportOutputsHeader =
-        serde_json::from_slice(header).map_err(|error| malformed(&error.to_string()))?;
+    let header: ImportOutputsHeader = serde_json::from_slice(header).map_err(|error| malformed(&error.to_string()))?;
     let mut outputs = Vec::with_capacity(header.outputs.len());
     for (index, output) in header.outputs.into_iter().enumerate() {
         if (index == 0) != output.name.is_none() {

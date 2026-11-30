@@ -1,9 +1,8 @@
 use super::outcomes::reported_outcome;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenCurve, TweenCurveInterpolation, TweenCurveKey, TweenEase,
-    TweenEffects, TweenOutcome, TweenPunchSettings, TweenSettings, TweenShakeSettings, TweenTarget,
-    TweenUpdatePhase, runtime,
+    TweenClip, TweenClock, TweenCurve, TweenCurveInterpolation, TweenCurveKey, TweenEase, TweenEffects, TweenOutcome,
+    TweenPunchSettings, TweenSettings, TweenShakeSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
 
@@ -51,10 +50,7 @@ fn punch_captures_at_activation_and_returns_to_that_baseline() {
     assert_eq!(value(&world, e).x, 11.5);
     handle.complete(&mut world).unwrap();
     assert_eq!(value(&world, e).x, 10.);
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::Completed
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
 }
 
 fn shake(steps: &[f64], seed: u32) -> Vec3 {
@@ -140,22 +136,8 @@ fn custom_ease_endpoints_cannot_prevent_effect_baseline_restoration() {
 fn effects_reject_invalid_parameters_before_playback() {
     let (_, e) = world();
     let target = TweenTarget::local_position_3d(e).unwrap();
-    for (frequency, damping) in [
-        (0., 0.),
-        (-1., 0.),
-        (f32::NAN, 0.),
-        (1., -1.),
-        (1., f32::INFINITY),
-    ] {
-        assert!(
-            TweenEffects::punch(
-                target.clone(),
-                Vec3::ONE,
-                1.,
-                TweenPunchSettings { frequency, damping }
-            )
-            .is_err()
-        );
+    for (frequency, damping) in [(0., 0.), (-1., 0.), (f32::NAN, 0.), (1., -1.), (1., f32::INFINITY)] {
+        assert!(TweenEffects::punch(target.clone(), Vec3::ONE, 1., TweenPunchSettings { frequency, damping }).is_err());
     }
     assert!(
         TweenEffects::shake(

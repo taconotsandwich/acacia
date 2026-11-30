@@ -4,34 +4,16 @@ use acacia_scripting_core::dispatch::ScriptDispatcher;
 
 #[test]
 fn collision_event_kind_2d_encoding() {
-    assert_eq!(
-        super::collision_event_kind_2d_to_u8(CollisionEventKind2D::Enter),
-        0
-    );
-    assert_eq!(
-        super::collision_event_kind_2d_to_u8(CollisionEventKind2D::Stay),
-        1
-    );
-    assert_eq!(
-        super::collision_event_kind_2d_to_u8(CollisionEventKind2D::Exit),
-        2
-    );
+    assert_eq!(super::collision_event_kind_2d_to_u8(CollisionEventKind2D::Enter), 0);
+    assert_eq!(super::collision_event_kind_2d_to_u8(CollisionEventKind2D::Stay), 1);
+    assert_eq!(super::collision_event_kind_2d_to_u8(CollisionEventKind2D::Exit), 2);
 }
 
 #[test]
 fn trigger_event_kind_2d_encoding() {
-    assert_eq!(
-        super::trigger_event_kind_2d_to_u8(TriggerEventKind2D::Enter),
-        0
-    );
-    assert_eq!(
-        super::trigger_event_kind_2d_to_u8(TriggerEventKind2D::Stay),
-        1
-    );
-    assert_eq!(
-        super::trigger_event_kind_2d_to_u8(TriggerEventKind2D::Exit),
-        2
-    );
+    assert_eq!(super::trigger_event_kind_2d_to_u8(TriggerEventKind2D::Enter), 0);
+    assert_eq!(super::trigger_event_kind_2d_to_u8(TriggerEventKind2D::Stay), 1);
+    assert_eq!(super::trigger_event_kind_2d_to_u8(TriggerEventKind2D::Exit), 2);
 }
 
 extern "C" fn unexpected_dispatch(_packet: *mut u8, _packet_len: u32) -> u32 {

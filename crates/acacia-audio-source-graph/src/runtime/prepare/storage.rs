@@ -7,9 +7,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::collections::BTreeSet;
 
 use super::{PreparedNode, Program, Sample};
-use crate::{
-    GraphConnection, GraphInterfacePin, GraphNodeLayout, GraphNodePin, GraphOutput, SourceGraphNode,
-};
+use crate::{GraphConnection, GraphInterfacePin, GraphNodeLayout, GraphNodePin, GraphOutput, SourceGraphNode};
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory};
 
@@ -44,37 +42,28 @@ fn array<T>(count: u64) -> u64 {
 }
 
 fn growing_array<T>(count: u64) -> u64 {
-    array::<T>(if count == 0 {
-        0
-    } else {
-        count.saturating_mul(2).max(4)
-    })
+    array::<T>(if count == 0 { 0 } else { count.saturating_mul(2).max(4) })
 }
 
 fn kind_bytes<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> u64 {
     match kind {
         SourceGraphNodeKind::Input { name, .. } => name.len() as u64,
-        SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
-            clip.len() as u64
+        SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => clip.len() as u64,
+        SourceGraphNodeKind::Effect { effect, .. } => {
+            array::<(usize, acacia_audio_effects::DspValue<'static>)>(effect.parameters.len() as u64)
+                .saturating_add(effect.effect.owned_bytes() as u64)
+                .saturating_add(
+                    effect
+                        .parameters
+                        .iter()
+                        .map(|(_, value)| match value {
+                            acacia_audio_effects::DspValue::Data(data) => data.len() as u64,
+                            _ => 0,
+                        })
+                        .fold(0u64, u64::saturating_add),
+                )
         }
-        SourceGraphNodeKind::Effect { effect, .. } => array::<(
-            usize,
-            acacia_audio_effects::DspValue<'static>,
-        )>(effect.parameters.len() as u64)
-        .saturating_add(effect.effect.owned_bytes() as u64)
-        .saturating_add(
-            effect
-                .parameters
-                .iter()
-                .map(|(_, value)| match value {
-                    acacia_audio_effects::DspValue::Data(data) => data.len() as u64,
-                    _ => 0,
-                })
-                .fold(0u64, u64::saturating_add),
-        ),
-        SourceGraphNodeKind::Modal { options } => {
-            array::<crate::ModalMode>(options.modes.len() as u64)
-        }
+        SourceGraphNodeKind::Modal { options } => array::<crate::ModalMode>(options.modes.len() as u64),
         _ => 0,
     }
 }
@@ -124,10 +113,7 @@ pub struct Storage {
 }
 
 impl Storage {
-    pub fn admit<H: ControlHost>(
-        definition: &ControlDefinition<H>,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn admit<H: ControlHost>(definition: &ControlDefinition<H>, memory: &AudioMemory) -> Result<Self, AudioError> {
         let n = definition.nodes.len() as u64;
         let e = definition.connections.len() as u64;
         let o = definition.outputs.len() as u64;
@@ -149,8 +135,7 @@ impl Storage {
                     // Layout name and source pin, plus the input-name lookup.
                     add((name.len() as u64).saturating_mul(2).saturating_add(3));
                 }
-                SourceGraphNodeKind::Clip { clip, .. }
-                | SourceGraphNodeKind::Granular { clip, .. } => {
+                SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
                     clips += 1;
                     add(clip.len() as u64);
                 }
@@ -208,16 +193,13 @@ impl Storage {
         add(forest_nodes.saturating_mul(tree_node_bytes::<usize, ()>()));
         add(array::<BTreeSet<usize>>(n.saturating_mul(2)));
         add(array::<Vec<usize>>(n.saturating_mul(2)));
-        add(array::<usize>(
-            e.saturating_mul(2).saturating_add(n.saturating_mul(6)),
-        ));
+        add(array::<usize>(e.saturating_mul(2).saturating_add(n.saturating_mul(6))));
         // Ready-set bulk construction, sorting and temporary split paths. One
         // full node per graph node also covers all possible tree heights.
         add(n.saturating_mul(tree_node_bytes::<usize, ()>()));
         // Effect validation's parameter vector is shorter than its pin table.
         add(growing_array::<f32>(pin_inputs));
-        let mut storage =
-            memory.reserve(AudioMemoryCategory::Dsp, retained.saturating_add(temporary))?;
+        let mut storage = memory.reserve(AudioMemoryCategory::Dsp, retained.saturating_add(temporary))?;
         Ok(Self {
             retained: storage.split(retained),
             _preparation: storage,

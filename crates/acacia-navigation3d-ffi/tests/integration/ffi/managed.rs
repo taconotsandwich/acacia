@@ -7,9 +7,8 @@ use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use acacia_navigation3d_ffi::FfiNavMeshHit3D;
 use acacia_navigation3d_ffi::{
-    acacia_nav3d_find_path, acacia_nav3d_find_path_async, acacia_nav3d_is_reachable,
-    acacia_nav3d_path_handle_destroy, acacia_nav3d_path_handle_is_complete,
-    acacia_nav3d_path_handle_try_take, acacia_nav3d_sample_position,
+    acacia_nav3d_find_path, acacia_nav3d_find_path_async, acacia_nav3d_is_reachable, acacia_nav3d_path_handle_destroy,
+    acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take, acacia_nav3d_sample_position,
 };
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::{Out, out_value};
@@ -28,8 +27,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let triangle_idx =
-        |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
+    let triangle_idx = |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
 
     let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
@@ -106,11 +104,7 @@ fn ffi_vec3(x: f32, y: f32, z: f32) -> FfiVec3 {
 fn ffi_find_path_writes_waypoints() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
-        let mut waypoints = [FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        }; 32];
+        let mut waypoints = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 32];
         let mut count = 0_u32;
         let mut is_complete = 0_u8;
         let mut total_length = 0.0_f32;
@@ -127,11 +121,7 @@ fn ffi_find_path_writes_waypoints() {
                 Out::from(&mut total_length),
             )
         };
-        assert!(
-            written >= 2,
-            "expected at least two waypoints, got {}",
-            written
-        );
+        assert!(written >= 2, "expected at least two waypoints, got {}", written);
         assert_eq!(count, written as u32);
         assert_ne!(is_complete, 0);
         assert!(total_length > 0.0);
@@ -146,11 +136,7 @@ fn ffi_find_path_writes_waypoints() {
 fn ffi_find_path_with_small_buffer_returns_truncation_code() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
-        let mut waypoints = [FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        }; 1];
+        let mut waypoints = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 1];
         let mut count = 0_u32;
         // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
         let written = unsafe {
@@ -166,11 +152,7 @@ fn ffi_find_path_with_small_buffer_returns_truncation_code() {
             )
         };
         assert_eq!(written, TRUNCATED);
-        assert!(
-            count >= 2,
-            "expected total waypoint count >= 2, got {}",
-            count
-        );
+        assert!(count >= 2, "expected total waypoint count >= 2, got {}", count);
     })
     .expect("no world is bound");
 }
@@ -197,8 +179,7 @@ fn ffi_find_path_no_world_returns_error() {
 fn ffi_find_path_async_handle_resolves() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
-        let handle =
-            acacia_nav3d_find_path_async(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
+        let handle = acacia_nav3d_find_path_async(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
         assert_ne!(handle, 0);
 
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -213,11 +194,7 @@ fn ffi_find_path_async_handle_resolves() {
             std::thread::sleep(Duration::from_millis(5));
         }
 
-        let mut waypoints = [FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        }; 32];
+        let mut waypoints = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 32];
         let mut count = 0_u32;
         let mut is_complete = 0_u8;
         let mut total_length = 0.0_f32;
@@ -245,14 +222,7 @@ fn ffi_find_path_async_handle_resolves() {
         // the same data with TRUNCATED for a zero-capacity probe.
         // SAFETY: a null buffer with capacity 0 is an empty buffer.
         let (probe, probe_count) = out_value(|out| unsafe {
-            acacia_nav3d_path_handle_try_take(
-                handle,
-                std::ptr::null_mut(),
-                0,
-                out,
-                Out::null(),
-                Out::null(),
-            )
+            acacia_nav3d_path_handle_try_take(handle, std::ptr::null_mut(), 0, out, Out::null(), Out::null())
         });
         // probe.= TRUNCATED if count > capacity (which it is: count > 0, cap=0)
         assert_eq!(probe, TRUNCATED);
@@ -267,16 +237,8 @@ fn ffi_find_path_async_handle_resolves() {
 fn ffi_path_handle_invalid_id_returns_error() {
     assert!(!acacia_nav3d_path_handle_is_complete(0));
     // SAFETY: a null buffer with capacity 0 is an empty buffer.
-    let r = unsafe {
-        acacia_nav3d_path_handle_try_take(
-            0,
-            std::ptr::null_mut(),
-            0,
-            Out::null(),
-            Out::null(),
-            Out::null(),
-        )
-    };
+    let r =
+        unsafe { acacia_nav3d_path_handle_try_take(0, std::ptr::null_mut(), 0, Out::null(), Out::null(), Out::null()) };
     assert_eq!(r, ERROR_INVALID_HANDLE);
     // Destroy on unknown id is a no-op.
     acacia_nav3d_path_handle_destroy(99_999_999);
@@ -314,8 +276,7 @@ fn ffi_sample_position_null_returns_false() {
 fn ffi_is_reachable_within_navmesh_returns_true() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
-        let reachable =
-            acacia_nav3d_is_reachable(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
+        let reachable = acacia_nav3d_is_reachable(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
         assert_eq!(reachable, FFI_TRUE);
     })
     .expect("no world is bound");

@@ -78,10 +78,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             DspEffectKind::MultibandDynamics,
             DspEffectKind::Harmonizer,
         ])
-        .chain(
-            std::iter::once(DspEffectKind::ConvolutionReverb)
-                .filter(|_| cfg!(feature = "convolution")),
-        )
+        .chain(std::iter::once(DspEffectKind::ConvolutionReverb).filter(|_| cfg!(feature = "convolution")))
     {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         let mut run = Run::new();
@@ -107,15 +104,8 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
             })
             .unwrap();
         run.render(371);
-        for target in [
-            EffectTarget::Voice(VoiceId(19)),
-            EffectTarget::Bus(BusId(0)),
-        ] {
-            let slot = if matches!(target, EffectTarget::Voice(_)) {
-                3
-            } else {
-                1
-            };
+        for target in [EffectTarget::Voice(VoiceId(19)), EffectTarget::Bus(BusId(0))] {
+            let slot = if matches!(target, EffectTarget::Voice(_)) { 3 } else { 1 };
             run.audio
                 .try_send(AudioCommand::SetAutomation {
                     target: ClockAutomationTarget::EffectParameter {
@@ -139,13 +129,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
         let RecordedAudioCommand::Playback { playback } = &log.commands[0].command else {
             panic!()
         };
-        assert!(
-            playback.start.effects.slots[3]
-                .as_ref()
-                .unwrap()
-                .snapshot
-                .is_some()
-        );
+        assert!(playback.start.effects.slots[3].as_ref().unwrap().snapshot.is_some());
         assert_eq!(replay(log, &[1, 37, 211]), run.samples, "{kind:?}");
     }
 }
@@ -198,8 +182,7 @@ fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
         panic!()
     };
     let RecordedPreparedCommand::SetEffect {
-        effect: Some(effect),
-        ..
+        effect: Some(effect), ..
     } = command.as_mut()
     else {
         panic!()
@@ -212,8 +195,7 @@ fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
             panic!()
         };
         let RecordedPreparedCommand::SetEffect {
-            effect: Some(effect),
-            ..
+            effect: Some(effect), ..
         } = command.as_mut()
         else {
             panic!()
@@ -228,8 +210,7 @@ fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
             4 => effect.parameters[0] = 2.0,
             _ => unreachable!(),
         }
-        let mut replay =
-            AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let mut replay = AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
         let mut output = [99.0; 64];
         assert!(replay.render(&mut output).is_err(), "fault {fault}");
         assert!(output.iter().all(|sample| *sample == 0.0));
@@ -308,10 +289,7 @@ fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_cha
     )
     .unwrap();
     for (frames, semitones) in [(2179, 7.13f32), (173, -19.1), (137, 0.0)] {
-        effect.set_param(
-            acacia_audio_effects::dsp::PitchShift::SEMITONES,
-            semitones.into(),
-        );
+        effect.set_param(acacia_audio_effects::dsp::PitchShift::SEMITONES, semitones.into());
         effect.process(
             &mut streams::pcm(frames, 2),
             ProcessBlock {
@@ -348,8 +326,7 @@ fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_cha
         panic!()
     };
     let RecordedPreparedCommand::SetEffect {
-        effect: Some(effect),
-        ..
+        effect: Some(effect), ..
     } = command.as_mut()
     else {
         panic!()
@@ -422,8 +399,7 @@ fn command_capture_keeps_loaded_convolution_history_and_partial_partitions() {
         panic!()
     };
     let RecordedPreparedCommand::SetEffect {
-        effect: Some(effect),
-        ..
+        effect: Some(effect), ..
     } = command.as_mut()
     else {
         panic!()

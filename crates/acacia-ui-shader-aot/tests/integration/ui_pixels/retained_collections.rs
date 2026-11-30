@@ -3,16 +3,14 @@ use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_ui_mount::canvas_state::UiFontAssets;
 use acacia_ui_mount::test_support::{Work, take};
-use acacia_ui_paint::{
-    UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
-};
+use acacia_ui_paint::{UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
     acacia_ui_api::{UiCollectionFieldId, UiCollectionId},
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiBindingValue, UiCollectionRecord,
-        UiDocumentStore, UiSelectionKey, replace_presentation_collection,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiBindingValue, UiCollectionRecord, UiDocumentStore,
+        UiSelectionKey, replace_presentation_collection,
     },
 };
 use {
@@ -20,12 +18,9 @@ use {
     acacia_ui_mount::systems::animation::ui_animation_system,
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
-    acacia_ui_mount::systems::layout::ui_layout_system,
-    acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_font_asset_sync_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::transitions::ui_transition_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_font_asset_sync_system, acacia_ui_mount::systems::text::ui_text_shaping_system,
+    acacia_ui_mount::systems::transitions::ui_transition_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 use super::{CanvasMode, SIZE, render_configured};
@@ -61,9 +56,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     }
 
     fn initial(&self) -> Vec<UiCollectionRecord> {
-        (0..if self.virtual_list { 20 } else { 3 })
-            .map(record)
-            .collect()
+        (0..if self.virtual_list { 20 } else { 3 }).map(record).collect()
     }
 
     fn final_records(&self) -> Vec<UiCollectionRecord> {
@@ -87,12 +80,8 @@ struct Fixture {
 impl Fixture {
     fn new(case: &Case, font_loaded: bool) -> Self {
         let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-        let compiled = acacia_ui_compiler::compile_ui_document(
-            "retained-collections.html",
-            &case.markup(),
-            &manifest,
-        )
-        .unwrap();
+        let compiled =
+            acacia_ui_compiler::compile_ui_document("retained-collections.html", &case.markup(), &manifest).unwrap();
         let state = build_canvas_state_from_doc(
             &compiled,
             None,
@@ -128,9 +117,7 @@ impl Fixture {
         world.insert_resource(UiScreenCameraDrawList::new());
         world.insert_resource(UiWorldSpaceDrawList::new());
         let entity = world.spawn();
-        world
-            .resource_mut::<UiDocumentStore>()
-            .insert(entity, state);
+        world.resource_mut::<UiDocumentStore>().insert(entity, state);
         let mut fixture = Self { world, entity };
         if font_loaded {
             fixture.load_font();
@@ -164,14 +151,8 @@ impl Fixture {
             .get_mut(self.entity)
             .unwrap();
         let list = state.element_handle("list").unwrap();
-        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
-            state,
-            None,
-            self.entity,
-            list,
-            [0.0, 24.0],
-        )
-        .unwrap();
+        acacia_ui_mount::presentation::try_presentation_set_scroll_offset(state, None, self.entity, list, [0.0, 24.0])
+            .unwrap();
         self.settle();
     }
 
@@ -202,16 +183,10 @@ impl Fixture {
         assert!(!list.text_instances.is_empty());
         let entries = self.world.remove_resource::<UiOverlayDrawList>().unwrap();
         let atlas = self.world.remove_resource::<GlyphAtlas>().unwrap();
-        render_configured(
-            gpu,
-            list,
-            TextureFormat::Rgba8Unorm,
-            CanvasMode::Overlay,
-            |world| {
-                world.insert_resource(entries);
-                world.insert_resource(atlas);
-            },
-        )
+        render_configured(gpu, list, TextureFormat::Rgba8Unorm, CanvasMode::Overlay, |world| {
+            world.insert_resource(entries);
+            world.insert_resource(atlas);
+        })
     }
 }
 
@@ -268,10 +243,7 @@ fn retained_collection_layout_preserves_streamed_pixels_without_rebuilding_the_c
         if case.virtual_list {
             streamed.scroll();
         }
-        let rebuilds = take()
-            .into_iter()
-            .filter(|work| matches!(work, Work::Scaffold))
-            .count();
+        let rebuilds = take().into_iter().filter(|work| matches!(work, Work::Scaffold)).count();
         scaffold_rebuilds.push((case.name, rebuilds));
         let actual = streamed.pixels(&gpu);
 
@@ -296,11 +268,7 @@ fn retained_collection_layout_preserves_streamed_pixels_without_rebuilding_the_c
             .zip(expected.as_chunks::<4>().0)
             .filter(|(actual, expected)| actual != expected)
             .count();
-        assert!(
-            actual == expected,
-            "{}: {changed} changed pixels",
-            case.name
-        );
+        assert!(actual == expected, "{}: {changed} changed pixels", case.name);
     }
     assert!(
         scaffold_rebuilds.iter().all(|(_, count)| *count == 0),

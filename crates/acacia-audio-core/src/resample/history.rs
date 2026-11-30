@@ -11,12 +11,7 @@ impl PreparedResampleHistory {
     pub fn new(channels: u16, memory: &crate::AudioMemory) -> Result<Self, crate::AudioError> {
         validate_channels(channels)?;
         let reservation = (channels > 8)
-            .then(|| {
-                memory.reserve(
-                    crate::AudioMemoryCategory::Dsp,
-                    Self::storage_bytes(channels) as u64,
-                )
-            })
+            .then(|| memory.reserve(crate::AudioMemoryCategory::Dsp, Self::storage_bytes(channels) as u64))
             .transpose()?;
         Self::from_admitted(channels, reservation)
     }
@@ -66,29 +61,19 @@ impl ResampleHistory {
             || samples.len() > super::filter::HALF * channels
             || !samples.len().is_multiple_of(channels)
         {
-            return Err(crate::channels::invalid(
-                "invalid recorded resampling history",
-            ));
+            return Err(crate::channels::invalid("invalid recorded resampling history"));
         }
         Ok(())
     }
 
-    pub fn restore_recorded(
-        &mut self,
-        samples: &[u32],
-        channels: u16,
-    ) -> Result<(), crate::AudioError> {
+    pub fn restore_recorded(&mut self, samples: &[u32], channels: u16) -> Result<(), crate::AudioError> {
         Self::validate_recorded(samples, channels)?;
         if !self.supports(usize::from(channels)) {
             return Err(crate::channels::invalid(
                 "recorded resampling history exceeds prepared capacity",
             ));
         }
-        let storage = self
-            .prepared
-            .samples
-            .as_deref_mut()
-            .unwrap_or(&mut self.samples);
+        let storage = self.prepared.samples.as_deref_mut().unwrap_or(&mut self.samples);
         for (destination, bits) in storage.iter_mut().zip(samples) {
             *destination = f32::from_bits(*bits);
         }
@@ -100,24 +85,14 @@ impl ResampleHistory {
         self.advance_channels(input, consumed, channels, 0..channels);
     }
 
-    pub fn advance_channels(
-        &mut self,
-        input: &[f32],
-        consumed: usize,
-        stride: usize,
-        range: std::ops::Range<usize>,
-    ) {
+    pub fn advance_channels(&mut self, input: &[f32], consumed: usize, stride: usize, range: std::ops::Range<usize>) {
         let channels = range.len();
         assert!(self.supports(channels));
         let count = consumed.min(input.len() / stride) * channels;
         let keep = super::filter::HALF * channels;
         let new_count = count.min(keep);
         let old_count = self.len.min(keep - new_count);
-        let samples = self
-            .prepared
-            .samples
-            .as_deref_mut()
-            .unwrap_or(&mut self.samples);
+        let samples = self.prepared.samples.as_deref_mut().unwrap_or(&mut self.samples);
         samples.copy_within(self.len - old_count..self.len, 0);
         for (frame, destination) in samples[old_count..old_count + new_count]
             .chunks_exact_mut(channels)
@@ -132,9 +107,7 @@ impl ResampleHistory {
 
 fn validate_channels(channels: u16) -> Result<(), crate::AudioError> {
     if channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {
-        return Err(crate::channels::invalid(
-            "resampling requires 1..=64 source channels",
-        ));
+        return Err(crate::channels::invalid("resampling requires 1..=64 source channels"));
     }
     Ok(())
 }
@@ -163,8 +136,7 @@ impl PreparedResampleHistoryInternal for PreparedResampleHistory {
     ) -> Result<Self, crate::AudioError> {
         validate_channels(channels)?;
         Ok(Self {
-            samples: (channels > 8)
-                .then(|| vec![0.0; super::filter::HALF * usize::from(channels)].into_boxed_slice()),
+            samples: (channels > 8).then(|| vec![0.0; super::filter::HALF * usize::from(channels)].into_boxed_slice()),
             _reservation: reservation,
         })
     }

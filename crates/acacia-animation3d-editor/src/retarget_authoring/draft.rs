@@ -4,9 +4,7 @@ use acacia_animation3d::retarget::RetargetMapDescriptor;
 use acacia_core::AssetId;
 
 use super::preview::RetargetPreviewState;
-use super::{
-    RetargetAuthoringError, RetargetMapDocument, RetargetMotionPreview, RetargetPreviewSnapshot,
-};
+use super::{RetargetAuthoringError, RetargetMapDocument, RetargetMotionPreview, RetargetPreviewSnapshot};
 use acacia_editor::state::SkeletonPoseView;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -115,10 +113,7 @@ impl RetargetEditorSession {
             validation: self.validation.clone(),
             source_skeleton: self.source_skeleton.clone(),
             target_skeleton: self.target_skeleton.clone(),
-            preview: self
-                .preview
-                .as_ref()
-                .map(|preview| preview.snapshot.clone()),
+            preview: self.preview.as_ref().map(|preview| preview.snapshot.clone()),
         }
     }
 
@@ -126,8 +121,7 @@ impl RetargetEditorSession {
         if document.source_bytes() == self.document.source_bytes() {
             return false;
         }
-        self.undo
-            .push(std::mem::replace(&mut self.document, document));
+        self.undo.push(std::mem::replace(&mut self.document, document));
         self.redo.clear();
         self.invalidate();
         true
@@ -137,8 +131,7 @@ impl RetargetEditorSession {
         let Some(previous) = self.undo.pop() else {
             return false;
         };
-        self.redo
-            .push(std::mem::replace(&mut self.document, previous));
+        self.redo.push(std::mem::replace(&mut self.document, previous));
         self.invalidate();
         true
     }
@@ -178,9 +171,7 @@ impl RetargetEditorSession {
     }
 
     pub fn preview_clip(&self) -> Option<AssetId> {
-        self.preview
-            .as_ref()
-            .map(|preview| preview.snapshot.clip_id)
+        self.preview.as_ref().map(|preview| preview.snapshot.clip_id)
     }
 
     pub fn set_preview(
@@ -214,8 +205,7 @@ impl RetargetEditorSession {
 
     fn invalidate(&mut self) {
         self.revision = self.revision.saturating_add(1);
-        self.validation =
-            Err("The draft changed; validate it against the current skeletons.".into());
+        self.validation = Err("The draft changed; validate it against the current skeletons.".into());
         self.source_skeleton = None;
         self.target_skeleton = None;
         if let Some(preview) = self.preview.as_mut() {

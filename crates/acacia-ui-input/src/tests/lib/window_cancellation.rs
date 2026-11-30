@@ -7,8 +7,7 @@
 use super::*;
 use acacia_ui_style::PseudoState;
 use acacia_window::{
-    WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId,
-    WindowPointerKind,
+    WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind,
 };
 
 fn begin(world: &mut World) {
@@ -29,12 +28,7 @@ fn pointer_id(kind: WindowPointerKind) -> WindowPointerId {
     }
 }
 
-fn pointer(
-    world: &mut World,
-    window: acacia_window::WindowId,
-    kind: WindowPointerKind,
-    pressed: bool,
-) {
+fn pointer(world: &mut World, window: acacia_window::WindowId, kind: WindowPointerKind, pressed: bool) {
     let pointer = pointer_id(kind);
     report(
         world,
@@ -78,10 +72,7 @@ fn button_doc() -> String {
 }
 
 fn bound(world: &World, window: acacia_window::WindowId) -> usize {
-    world
-        .resource::<crate::UiPointerCapture>()
-        .bound_on(window)
-        .count()
+    world.resource::<crate::UiPointerCapture>().bound_on(window).count()
 }
 
 /// The commands this frame published, by the canvas each came from.
@@ -180,14 +171,8 @@ fn a_drag_held_through_focus_loss_drops_on_its_release() {
     ));
 
     drag_frame(&mut world, [130.0, 30.0], false);
-    assert_eq!(
-        drag_action(&world, (UiEventId::DragOver, UiEventPhase::End)).0,
-        target
-    );
-    assert_eq!(
-        drag_action(&world, (UiEventId::Drag, UiEventPhase::End)).0,
-        source
-    );
+    assert_eq!(drag_action(&world, (UiEventId::DragOver, UiEventPhase::End)).0, target);
+    assert_eq!(drag_action(&world, (UiEventId::Drag, UiEventPhase::End)).0, source);
 }
 
 #[test]
@@ -270,12 +255,7 @@ fn a_press_outside_a_window_that_lost_focus_ends_over_nothing() {
         let case = format!("left before losing focus: {leaves_first}");
         let (mut world, entity) = input_canvas(&button_doc(), 200, 200);
         let target = node_index(&world, entity, "#target");
-        pointer(
-            &mut world,
-            PRIMARY_WINDOW_ID,
-            WindowPointerKind::Mouse,
-            true,
-        );
+        pointer(&mut world, PRIMARY_WINDOW_ID, WindowPointerKind::Mouse, true);
         route_frame(&mut world);
 
         let leave = WindowEventKind::PointerLeft {
@@ -305,29 +285,14 @@ fn a_press_outside_a_window_that_lost_focus_ends_over_nothing() {
         // A release the platform reports late changes nothing, and the next
         // press is a press like any other.
         begin(&mut world);
-        pointer(
-            &mut world,
-            PRIMARY_WINDOW_ID,
-            WindowPointerKind::Mouse,
-            false,
-        );
+        pointer(&mut world, PRIMARY_WINDOW_ID, WindowPointerKind::Mouse, false);
         route_frame(&mut world);
         assert!(commands(&world).is_empty(), "{case}");
         begin(&mut world);
-        pointer(
-            &mut world,
-            PRIMARY_WINDOW_ID,
-            WindowPointerKind::Mouse,
-            true,
-        );
+        pointer(&mut world, PRIMARY_WINDOW_ID, WindowPointerKind::Mouse, true);
         route_frame(&mut world);
         begin(&mut world);
-        pointer(
-            &mut world,
-            PRIMARY_WINDOW_ID,
-            WindowPointerKind::Mouse,
-            false,
-        );
+        pointer(&mut world, PRIMARY_WINDOW_ID, WindowPointerKind::Mouse, false);
         route_frame(&mut world);
         assert_eq!(commands(&world), vec![entity], "{case}");
     }

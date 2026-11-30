@@ -67,10 +67,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "saved-world.bytes",
                     "byte-identical to independently reviewed canonical Main Camera world bytes",
                 ),
-                text(
-                    "reopened.semantic-projection",
-                    "exact reviewed Main Camera projection",
-                ),
+                text("reopened.semantic-projection", "exact reviewed Main Camera projection"),
                 text("reopened.dirty-state", "clear"),
             ],
             controls: &[],
@@ -84,10 +81,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             clock: ClockSpec::None,
             environment: AcceptanceEnvironment::Editor,
             platform_target: None,
-            adapters: &[
-                ScenarioAdapter::EditorSession,
-                ScenarioAdapter::EditorNdjsonProcess,
-            ],
+            adapters: &[ScenarioAdapter::EditorSession, ScenarioAdapter::EditorNdjsonProcess],
             capabilities: UNIX_CONTAINED,
             observations: &[
                 text(
@@ -98,14 +92,8 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "ndjson.response-sequence",
                     "exact reviewed select Camera, rename Main Camera, enable disabled root responses",
                 ),
-                text(
-                    "direct.final-projection",
-                    "exact reviewed edited project projection",
-                ),
-                text(
-                    "ndjson.final-projection",
-                    "exact reviewed edited project projection",
-                ),
+                text("direct.final-projection", "exact reviewed edited project projection"),
+                text("ndjson.final-projection", "exact reviewed edited project projection"),
                 text(
                     "route-parity",
                     "direct and NDJSON response sequences and final projections are identical",
@@ -122,16 +110,10 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             clock: ClockSpec::None,
             environment: AcceptanceEnvironment::Editor,
             platform_target: None,
-            adapters: &[
-                ScenarioAdapter::EditorSession,
-                ScenarioAdapter::EditorNdjsonProcess,
-            ],
+            adapters: &[ScenarioAdapter::EditorSession, ScenarioAdapter::EditorNdjsonProcess],
             capabilities: UNIX_CONTAINED,
             observations: &[
-                text(
-                    "route.response",
-                    "InvalidArguments naming the missing name argument",
-                ),
+                text("route.response", "InvalidArguments naming the missing name argument"),
                 text(
                     "editor.projection-digests",
                     "world, selection, undo, redo, dirty-state, and disk projections equal their recorded pre-request values",
@@ -178,10 +160,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "editor-state.projection-digest",
                     "hierarchy, selection, undo, redo, and world equal their recorded pre-drop projection",
                 ),
-                text(
-                    "ui.diagnostic",
-                    "exact reviewed public mixed-dimension diagnostic",
-                ),
+                text("ui.diagnostic", "exact reviewed public mixed-dimension diagnostic"),
             ],
             controls: &[],
         }),
@@ -261,10 +240,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             adapters: &[ScenarioAdapter::ImportProcess],
             capabilities: UNIX_CONTAINED,
             observations: &[
-                text(
-                    "source-asset.id",
-                    "equals the recorded pre-reimport source asset ID",
-                ),
+                text("source-asset.id", "equals the recorded pre-reimport source asset ID"),
                 world_units("terrain.tile-world-size", 8),
                 text(
                     "action.digest",
@@ -291,10 +267,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             capabilities: UNIX_CONTAINED,
             observations: &[
                 text("import.result", "Skipped"),
-                text(
-                    "generation.sha",
-                    "equals the recorded pre-reimport generation SHA",
-                ),
+                text("generation.sha", "equals the recorded pre-reimport generation SHA"),
                 text(
                     "project-import-head.bytes",
                     "byte-identical to the recorded pre-reimport HEAD bytes",

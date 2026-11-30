@@ -6,8 +6,8 @@ use std::{
 
 use libloading::Library;
 use raw_window_handle::{
-    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle,
-    RawWindowHandle, WindowHandle, XlibDisplayHandle, XlibWindowHandle,
+    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle, WindowHandle,
+    XlibDisplayHandle, XlibWindowHandle,
 };
 
 type Display = c_void;
@@ -17,17 +17,8 @@ struct Xlib {
     _library: Library,
     open_display: unsafe extern "C" fn(*const c_char) -> *mut Display,
     default_root: unsafe extern "C" fn(*mut Display) -> Window,
-    create_window: unsafe extern "C" fn(
-        *mut Display,
-        Window,
-        c_int,
-        c_int,
-        c_uint,
-        c_uint,
-        c_uint,
-        c_ulong,
-        c_ulong,
-    ) -> Window,
+    create_window:
+        unsafe extern "C" fn(*mut Display, Window, c_int, c_int, c_uint, c_uint, c_uint, c_ulong, c_ulong) -> Window,
     map_window: unsafe extern "C" fn(*mut Display, Window) -> c_int,
     sync: unsafe extern "C" fn(*mut Display, c_int) -> c_int,
     destroy_window: unsafe extern "C" fn(*mut Display, Window) -> c_int,
@@ -40,8 +31,7 @@ impl Xlib {
         // Function pointers cannot outlive the library retained in this value.
         unsafe {
             let library = Library::new("libX11.so.6")?;
-            let init_threads =
-                *library.get::<unsafe extern "C" fn() -> c_int>(b"XInitThreads\0")?;
+            let init_threads = *library.get::<unsafe extern "C" fn() -> c_int>(b"XInitThreads\0")?;
             assert_ne!(init_threads(), 0, "Xlib supports threaded calls");
             Ok(Self {
                 open_display: *library.get(b"XOpenDisplay\0")?,
@@ -103,11 +93,7 @@ impl XWindow {
             assert_ne!(window, 0, "a real X11 window is created");
             (xlib.map_window)(display.as_ptr(), window);
             (xlib.sync)(display.as_ptr(), 0);
-            Some(Self {
-                xlib,
-                display,
-                window,
-            })
+            Some(Self { xlib, display, window })
         }
     }
 }
@@ -115,21 +101,14 @@ impl XWindow {
 impl HasDisplayHandle for XWindow {
     fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
         // SAFETY: this display remains open throughout the borrowed handle's lifetime.
-        Ok(unsafe {
-            DisplayHandle::borrow_raw(RawDisplayHandle::Xlib(XlibDisplayHandle::new(
-                Some(self.display),
-                0,
-            )))
-        })
+        Ok(unsafe { DisplayHandle::borrow_raw(RawDisplayHandle::Xlib(XlibDisplayHandle::new(Some(self.display), 0))) })
     }
 }
 
 impl HasWindowHandle for XWindow {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
         // SAFETY: the mapped window remains alive throughout the borrowed handle's lifetime.
-        Ok(unsafe {
-            WindowHandle::borrow_raw(RawWindowHandle::Xlib(XlibWindowHandle::new(self.window)))
-        })
+        Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Xlib(XlibWindowHandle::new(self.window))) })
     }
 }
 

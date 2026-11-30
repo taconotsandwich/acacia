@@ -76,11 +76,7 @@ pub extern "C" fn acacia_cursor_set_custom(
 /// Ask the primary window for the picture `texture_handle` names, or for the
 /// platform's own cursor when it names none.
 #[cfg(feature = "window")]
-fn queue_cursor(
-    world: &mut acacia_ecs::World,
-    texture_handle: u64,
-    hotspot: [f32; 2],
-) -> Result<(), StatusCode> {
+fn queue_cursor(world: &mut acacia_ecs::World, texture_handle: u64, hotspot: [f32; 2]) -> Result<(), StatusCode> {
     use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon};
     let command = if texture_handle == 0 {
         WindowCommand::SetCursorIcon {

@@ -7,21 +7,17 @@ fn registered_managed_panels_round_trip_without_requiring_closed_panels() {
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
     let descriptors = || {
-        [
-            "managed",
-            "managed:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "closed",
-        ]
-        .into_iter()
-        .map(|id| ManagedPanelDescriptor {
-            id: id.into(),
-            title: id.into(),
-            closable: true,
-            role: PanelRole::Tool,
-            default_region: Region::Right,
-            default_floating: false,
-        })
-        .collect()
+        ["managed", "managed:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "closed"]
+            .into_iter()
+            .map(|id| ManagedPanelDescriptor {
+                id: id.into(),
+                title: id.into(),
+                closable: true,
+                role: PanelRole::Tool,
+                default_region: Region::Right,
+                default_floating: false,
+            })
+            .collect()
     };
     let mut first = DockState::with_paths(paths.clone());
     first.set_managed_panels(descriptors());
@@ -73,8 +69,7 @@ fn bind_project_persists_and_restores_across_sessions() {
 
 #[test]
 fn bind_project_restores_a_floating_panel_as_floating_not_docked() {
-    let root =
-        std::env::temp_dir().join(format!("acacia-dock-float-restore-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("acacia-dock-float-restore-{}", std::process::id()));
     let project = root.join("project");
     let paths = AcaciaPaths::from_root(root.join("user"));
     let _ = std::fs::remove_dir_all(&root);
@@ -109,10 +104,7 @@ fn bind_project_restores_a_floating_panel_as_floating_not_docked() {
     // it is floating the startup path will recreate its window — no ghost.
     let menu = second.window_menu_entries();
     let inspector = menu.iter().find(|entry| entry.id == INSPECTOR).unwrap();
-    assert!(
-        inspector.open,
-        "a restored float shows open in the Window menu"
-    );
+    assert!(inspector.open, "a restored float shows open in the Window menu");
 
     assert!(!project.join(".editor").exists());
     let _ = std::fs::remove_dir_all(&root);
@@ -152,10 +144,7 @@ fn dock_floating_panel_restores_its_original_tab_index_not_the_end() {
     // own original slot, not appended after every other tab (finding E26).
     let mut state = DockState::new();
     let (home_path, home_index) = state.tree.find_panel(LOG).expect("log mounted");
-    assert_ne!(
-        home_index, 0,
-        "test needs LOG to start mid-stack, not first"
-    );
+    assert_ne!(home_index, 0, "test needs LOG to start mid-stack, not first");
 
     assert!(state.float_panel(LOG));
     assert!(state.dock_floating_panel(LOG));

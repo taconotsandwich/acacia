@@ -5,11 +5,7 @@ use crate::{TestCommand, TestStatus, acacia_test};
 #[derive(Default)]
 struct InputCase;
 impl ScriptTest for InputCase {
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         test.input.press("Space");
         test.observe("checkpoint", 1)?;
         test.input.move_pointer(12.0, 24.0);
@@ -20,11 +16,7 @@ impl ScriptTest for InputCase {
         test.input.set_gamepad_axis(2, 1, -0.25);
         Ok(TestStep::WaitFrames(10))
     }
-    fn after_each(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.input.release("Space");
         test.input.release_mouse("Left");
         test.input.release_all();

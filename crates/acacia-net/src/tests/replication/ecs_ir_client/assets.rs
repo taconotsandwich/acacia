@@ -15,9 +15,7 @@ fn fixture(
     let mut fixture = RequiredFixture::new();
     let mut references = acacia_script_fields::ScriptReferenceFieldRegistry::new();
     references.register_script("Game.Required", vec![]).unwrap();
-    references
-        .register_script("Game.Dependent", vec![])
-        .unwrap();
+    references.register_script("Game.Dependent", vec![]).unwrap();
     fixture.world.insert_resource(references);
     let mut file = node_assets::file();
     let root_source = file.nodes[0].id;
@@ -94,11 +92,7 @@ fn client_materializes_asset_hierarchy_and_private_defaults_before_hooks() {
                     managed_fixed_fields(world, entity, REQUIRED_SCRIPT_TYPE_ID),
                     92_i32.to_le_bytes()
                 );
-                assert!(
-                    world
-                        .get_component::<acacia_ecs::hierarchy::Parent>(entity)
-                        .is_some()
-                );
+                assert!(world.get_component::<acacia_ecs::hierarchy::Parent>(entity).is_some());
                 assert!(!acacia_scripting_core::managed_component::is_enabled(
                     world,
                     entity,
@@ -125,18 +119,9 @@ fn client_materializes_asset_hierarchy_and_private_defaults_before_hooks() {
         .resolve_inbound(fixture.peer, fixture.network_id)
         .unwrap()
         .unwrap();
-    let source = fixture
-        .world
-        .get_component::<NodeInstanceSource>(child)
-        .unwrap();
-    assert_eq!(
-        source.asset_id,
-        Some(batch.nodes()[1].source.unwrap().asset)
-    );
-    assert_eq!(
-        source.source_node,
-        batch.nodes()[1].source.unwrap().source_node
-    );
+    let source = fixture.world.get_component::<NodeInstanceSource>(child).unwrap();
+    assert_eq!(source.asset_id, Some(batch.nodes()[1].source.unwrap().asset));
+    assert_eq!(source.source_node, batch.nodes()[1].source.unwrap().source_node);
     assert_ne!(source.instance_root, child);
     drop(source);
     let store = fixture.world.resource::<ManagedScriptStore>();
@@ -239,12 +224,7 @@ fn late_join_does_not_recreate_an_authored_child_removed_by_the_server() {
     .unwrap();
     fixture
         .client
-        .apply_snapshot(
-            &mut fixture.world,
-            fixture.peer,
-            &fixture.catalog,
-            &surviving,
-        )
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &surviving)
         .unwrap();
     assert_eq!(fixture.world.alive_count(), 1);
     let root = fixture

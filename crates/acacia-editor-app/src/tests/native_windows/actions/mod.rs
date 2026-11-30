@@ -81,8 +81,7 @@ fn floating_tab_drop_translates_displays_and_redocks_once() {
             .find_map(|(index, leaf)| {
                 let x = leaf.rect.x + leaf.rect.w / 2.0;
                 let y = leaf.rect.y + leaf.rect.h / 2.0;
-                dock.hover_zone_for_panel(index, "assets", x, y)
-                    .map(|_| [x, y + 60.0])
+                dock.hover_zone_for_panel(index, "assets", x, y).map(|_| [x, y + 60.0])
             })
             .expect("compatible assets drop target")
     };
@@ -90,11 +89,7 @@ fn floating_tab_drop_translates_displays_and_redocks_once() {
     let mut finish = DockAction::FinishPanelDrag(source_point);
     translate(&mut finish, 7, &windows);
     assert!(apply(&services, &owner, finish));
-    assert!(!apply(
-        &services,
-        &owner,
-        DockAction::FinishPanelDrag(target)
-    ));
+    assert!(!apply(&services, &owner, DockAction::FinishPanelDrag(target)));
     let dock = services.dock().borrow();
     assert!(dock.panel_drag().is_none());
     assert!(!dock.is_floating("assets"));
@@ -105,12 +100,7 @@ fn floating_tab_drop_translates_displays_and_redocks_once() {
 fn a_missing_window_origin_cancels_instead_of_docking_at_a_wrong_position() {
     let services = services();
     let owner = DockWindow::Floating("assets".into());
-    assert!(
-        services
-            .dock()
-            .borrow_mut()
-            .begin_panel_drag(owner.clone(), "assets")
-    );
+    assert!(services.dock().borrow_mut().begin_panel_drag(owner.clone(), "assets"));
     let mut windows = windows();
     windows.get_mut(&WindowId(7)).unwrap().desktop_origin = None;
     let mut finish = DockAction::FinishPanelDrag([320.0, 240.0]);

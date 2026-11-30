@@ -4,12 +4,11 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
-    UiLengthPercentage, UiPropertyValue, UiPropertyValueData, UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
+    UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
-    UiPresentationSnapshot,
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
 
 use crate::{
@@ -54,21 +53,14 @@ impl GameView {
             return Some(result);
         }
         match (event.authored_id(), event.what(), event.payload()) {
-            ("game-profile", (UiEventId::Command, UiEventPhase::End), _) => {
-                self.list.ask(event, Some(snapshot))
-            }
+            ("game-profile", (UiEventId::Command, UiEventPhase::End), _) => self.list.ask(event, Some(snapshot)),
             ("game-profile-popup", (UiEventId::Popup, UiEventPhase::End), _) => self.list.close(),
             ("game-profile-option", (UiEventId::Command, UiEventPhase::End), _) => {
                 self.list.close();
-                if let Some(result) = event
-                    .item_text_key()
-                    .and_then(|key| self.custom.menu(key, session))
-                {
+                if let Some(result) = event.item_text_key().and_then(|key| self.custom.menu(key, session)) {
                     return Some(result);
                 }
-                let index = event
-                    .item_text_key()
-                    .and_then(|key| key.parse::<i32>().ok());
+                let index = event.item_text_key().and_then(|key| key.parse::<i32>().ok());
                 let Some(index) = index else {
                     return Some(Ok(()));
                 };
@@ -128,18 +120,13 @@ impl GameView {
                 Some(shape) => commands.set(
                     frame,
                     property,
-                    UiPropertyValue::new(UiPropertyValueData::Keyword(
-                        acacia_ui_style::keyword_identity(shape),
-                    )),
+                    UiPropertyValue::new(UiPropertyValueData::Keyword(acacia_ui_style::keyword_identity(shape))),
                 ),
                 None => commands.clear(frame, property),
             };
         }
         let index = snapshot.presentation.game_view.profile_index;
-        let labels = snapshot
-            .presentation
-            .game_view
-            .labels(snapshot.player_window_size);
+        let labels = snapshot.presentation.game_view.labels(snapshot.player_window_size);
         let mut options: Vec<_> = labels
             .iter()
             .enumerate()
@@ -153,9 +140,7 @@ impl GameView {
             .collect();
         options.extend(custom::menu_rows(&snapshot.presentation.game_view));
         rows.publish(commands, document, "game-profiles", options);
-        let label = usize::try_from(index)
-            .ok()
-            .and_then(|index| labels.get(index));
+        let label = usize::try_from(index).ok().and_then(|index| labels.get(index));
         text(
             commands,
             document,
@@ -163,12 +148,7 @@ impl GameView {
             label.map_or("", String::as_str),
         );
         let playing = snapshot.play_session_state.is_active();
-        text(
-            commands,
-            document,
-            "game-key-claims",
-            if playing { "*" } else { "" },
-        );
+        text(commands, document, "game-key-claims", if playing { "*" } else { "" });
         let status = match (camera.is_empty(), playing) {
             (false, _) => camera,
             (true, true) => "Play preview waiting for a frame",
@@ -284,17 +264,12 @@ impl GameView {
         elements: &Elements,
     ) {
         self.stage = stage;
-        self.scale
-            .publish(commands, document, snapshot, stage, elements);
+        self.scale.publish(commands, document, snapshot, stage, elements);
         let Some(frame) = elements.get("game-input") else {
             return;
         };
         let rect = stage.map(|stage| {
-            let geometry = scale::geometry(
-                &snapshot.presentation.game_view,
-                snapshot.player_window_size,
-                stage,
-            );
+            let geometry = scale::geometry(&snapshot.presentation.game_view, snapshot.player_window_size, stage);
             let size = geometry.size.map(|value| value.round() / stage[2]);
             [
                 (stage[0] - size[0]) / 2.0 + geometry.pan[0] / stage[2],
@@ -309,9 +284,9 @@ impl GameView {
                 commands.set(
                     frame,
                     property,
-                    UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-                        UiLengthPercentage::px(rect[axis]),
-                    )),
+                    UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(
+                        rect[axis],
+                    ))),
                 );
             } else {
                 commands.clear(frame, property);

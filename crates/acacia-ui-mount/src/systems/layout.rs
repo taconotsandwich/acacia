@@ -16,10 +16,7 @@ mod collections;
 pub mod geometry;
 mod text;
 pub(in crate::systems) use text::{font_style, line_overflow};
-use text::{
-    measure_text_node, reshape_control_display_text, reshape_generated_content,
-    reshape_text_at_final_widths,
-};
+use text::{measure_text_node, reshape_control_display_text, reshape_generated_content, reshape_text_at_final_widths};
 pub use text::{text_direction, text_measure_key, width_bucket};
 mod tables;
 mod viewport;
@@ -27,10 +24,9 @@ mod visual_order;
 
 pub(crate) use viewport::canvas_size;
 pub use viewport::{
-    authoring_screen_camera_target, canvas_layout_size, canvas_screen_rect,
-    canvas_window_placement, screen_camera_viewport_for_state, screen_camera_viewports_into,
-    window_logical_sizes_into, window_physical_size_scales_into, window_safe_areas_into,
-    window_scale_factors_into,
+    authoring_screen_camera_target, canvas_layout_size, canvas_screen_rect, canvas_window_placement,
+    screen_camera_viewport_for_state, screen_camera_viewports_into, window_logical_sizes_into,
+    window_physical_size_scales_into, window_safe_areas_into, window_scale_factors_into,
 };
 // The layout size is what this crate asks for; the viewport the canvas sits in
 // is a step on the way to it, and only the tests read that step, or the screen
@@ -101,19 +97,14 @@ pub fn ui_layout_system(world: &mut World) {
         let media = media_for_canvas(state, &frame_context, preferences);
         let mut history = Vec::new();
         loop {
-            super::inline_layout::prepare_inline_layout_styles(
-                state,
-                font_system.as_deref_mut(),
-                canvas_w,
-            );
+            super::inline_layout::prepare_inline_layout_styles(state, font_system.as_deref_mut(), canvas_w);
             visual_order::refresh_visual_order(state);
             collections::prepare(state);
             compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
             if let Some(font_system) = font_system.as_deref_mut() {
                 let max_passes = state.inline_layout.contexts.len() + 1;
                 for _ in 0..max_passes {
-                    let changed =
-                        super::inline_layout::format_inline_layout(state, font_system, canvas_w);
+                    let changed = super::inline_layout::format_inline_layout(state, font_system, canvas_w);
                     if !changed {
                         break;
                     }
@@ -170,11 +161,7 @@ pub fn ui_layout_system(world: &mut World) {
 /// The record is addressed to the listener alone: it reports that the
 /// listener's own layout was resolved, so it neither bubbles nor reaches an
 /// element that did not ask. A canvas no element listens on publishes nothing.
-fn publish_layout_end(
-    state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
-    canvas: Entity,
-) {
+fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActionStream>, canvas: Entity) {
     if stream.is_none() {
         return;
     }

@@ -37,10 +37,7 @@ impl Scene {
         self.set_optics(Vec3::ZERO, Vec3::ZERO);
         let red = count(&self.render(), reddish);
         self.set_optics_default();
-        assert!(
-            red > 20,
-            "{case}: only {red} pixels of the box 30 m under clear water"
-        );
+        assert!(red > 20, "{case}: only {red} pixels of the box 30 m under clear water");
     }
 
     /// Under calm, clear water a box shows higher in the view than it does
@@ -75,14 +72,8 @@ impl Scene {
         self.set_rest_height(0.0);
         self.restore_box(floor);
         // The floor's top, above the rows its near side takes.
-        let top: Vec<usize> = (0..32 * WIDTH as usize)
-            .filter(|&index| reddish(dry[index]))
-            .collect();
-        assert!(
-            top.len() > 20,
-            "{case}: only {} pixels of the floor",
-            top.len()
-        );
+        let top: Vec<usize> = (0..32 * WIDTH as usize).filter(|&index| reddish(dry[index])).collect();
+        assert!(top.len() > 20, "{case}: only {} pixels of the floor", top.len());
         let difference = top
             .iter()
             .map(|&index| {
@@ -130,11 +121,7 @@ impl Scene {
     }
 
     pub(super) fn set_optics(&mut self, absorption: Vec3, scattering: Vec3) {
-        let water = self
-            .app
-            .world
-            .get_component_mut::<WaterSurface>(self.water)
-            .unwrap();
+        let water = self.app.world.get_component_mut::<WaterSurface>(self.water).unwrap();
         water.absorption = absorption;
         water.scattering = scattering;
     }

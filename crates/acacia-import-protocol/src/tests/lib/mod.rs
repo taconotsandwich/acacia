@@ -1,8 +1,7 @@
 use super::*;
 use acacia_asset::{
-    ImportAnalysis, ImportAnalyzeRequest, ImportStage, ImportValidateSettingsRequest,
-    ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation, ImporterMetadata,
-    ImporterSettings, ImporterSettingsSchema,
+    ImportAnalysis, ImportAnalyzeRequest, ImportStage, ImportValidateSettingsRequest, ImporterCatalogEntry,
+    ImporterDeclaration, ImporterImplementation, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
 };
 
 fn token(byte: u8) -> SessionToken {
@@ -31,9 +30,7 @@ fn catalog_entry(
 #[test]
 fn hello_requires_exact_identity_token_and_pid() {
     let expected = token(7);
-    WorkerHello::new(expected.clone(), 42)
-        .validate(&expected, 42)
-        .unwrap();
+    WorkerHello::new(expected.clone(), 42).validate(&expected, 42).unwrap();
 
     let mut wrong_identity = WorkerHello::new(expected.clone(), 42);
     wrong_identity.protocol_identity.push_str(".other");
@@ -68,10 +65,7 @@ fn frames_after_hello_roundtrip_without_negotiation() {
     ));
     let mut encoded = Vec::new();
     write_coordinator_frame(&mut encoded, &frame).unwrap();
-    assert_eq!(
-        read_coordinator_frame(&mut encoded.as_slice()).unwrap(),
-        frame
-    );
+    assert_eq!(read_coordinator_frame(&mut encoded.as_slice()).unwrap(), frame);
 }
 
 #[test]
@@ -81,10 +75,7 @@ fn a_cancel_frame_roundtrips_with_its_request_id() {
 
     write_coordinator_frame(&mut encoded, &frame).unwrap();
 
-    assert_eq!(
-        read_coordinator_frame(&mut encoded.as_slice()).unwrap(),
-        frame
-    );
+    assert_eq!(read_coordinator_frame(&mut encoded.as_slice()).unwrap(), frame);
 }
 
 #[test]
@@ -109,10 +100,7 @@ fn invocation_requires_nonzero_id_and_canonical_importer_id() {
     let invocation = ImporterInvocation::new(9, "image", request()).unwrap();
     assert_eq!(invocation.request_id(), 9);
     assert_eq!(invocation.importer_id(), "image");
-    assert!(matches!(
-        invocation.request(),
-        ImporterRequest::ValidateSettings(_)
-    ));
+    assert!(matches!(invocation.request(), ImporterRequest::ValidateSettings(_)));
 }
 
 #[test]
@@ -396,14 +384,9 @@ fn ready_catalog_provenance_matches_exact_worker_initialization() {
 #[test]
 fn ready_catalog_keeps_out_the_script_crates_the_host_named() {
     let crates = vec![AssetKey::project("assets/scripts/rust").unwrap()];
-    let initialization = WorkerInitialization::new(
-        "engine-build-42",
-        ImportTarget::default(),
-        Vec::new(),
-        Vec::new(),
-    )
-    .unwrap()
-    .with_script_crates(crates.clone());
+    let initialization = WorkerInitialization::new("engine-build-42", ImportTarget::default(), Vec::new(), Vec::new())
+        .unwrap()
+        .with_script_crates(crates.clone());
     let initialization: WorkerInitialization =
         serde_json::from_slice(&serde_json::to_vec(&initialization).unwrap()).unwrap();
     assert_eq!(initialization.script_crates(), crates);
@@ -474,14 +457,8 @@ fn ready_catalog_provenance_rejects_wrong_engine_package_and_native_artifact() {
             "artifact provenance",
         ),
     ] {
-        let ready = WorkerReady::new(
-            ImporterCatalog::new(vec![entry]).unwrap(),
-            "worker-build-42",
-        )
-        .unwrap();
-        let error = ready
-            .validate_catalog_provenance(&initialization)
-            .unwrap_err();
+        let ready = WorkerReady::new(ImporterCatalog::new(vec![entry]).unwrap(), "worker-build-42").unwrap();
+        let error = ready.validate_catalog_provenance(&initialization).unwrap_err();
         assert!(error.to_string().contains(expected), "{error}");
     }
 
@@ -503,17 +480,11 @@ fn action_payload_codecs_are_unframed_and_strict() {
 
     let response = ImporterResponse::SettingsValidated;
     let encoded_response = encode_importer_response(&response).unwrap();
-    assert_eq!(
-        decode_importer_response(&encoded_response).unwrap(),
-        response
-    );
+    assert_eq!(decode_importer_response(&encoded_response).unwrap(), response);
 
     let mut trailing = encoded_request;
     trailing.extend_from_slice(b"{}");
-    assert!(matches!(
-        decode_importer_request(&trailing),
-        Err(FrameError::Decode(_))
-    ));
+    assert!(matches!(decode_importer_request(&trailing), Err(FrameError::Decode(_))));
 }
 
 #[test]

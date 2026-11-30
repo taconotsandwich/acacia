@@ -57,13 +57,7 @@ fn line_extent(line: &ShapedLine) -> (f32, f32) {
 fn a_line_that_fits_its_box_is_left_alone() {
     let mut fs = FontSystem::new();
     let clipped = shape_overflowing(&mut fs, "abc", nowrap(), LineOverflow::Clip, 500.0);
-    let elided = shape_overflowing(
-        &mut fs,
-        "abc",
-        nowrap(),
-        LineOverflow::Ellipsis { width: 500.0 },
-        500.0,
-    );
+    let elided = shape_overflowing(&mut fs, "abc", nowrap(), LineOverflow::Ellipsis { width: 500.0 }, 500.0);
 
     assert_eq!(elided.lines[0].glyphs.len(), clipped.lines[0].glyphs.len());
     assert!((elided.width - clipped.width).abs() <= 0.01);
@@ -78,10 +72,7 @@ fn clip_leaves_the_overflowing_clusters_where_they_shaped() {
     let clipped = shape_overflowing(&mut fs, text, nowrap(), LineOverflow::Clip, 500.0);
 
     let (_, end) = line_extent(&clipped.lines[0]);
-    assert!(
-        end > 60.0,
-        "the text should overflow a 60px box, reached {end}"
-    );
+    assert!(end > 60.0, "the text should overflow a 60px box, reached {end}");
     assert_eq!(clipped.lines[0].glyphs.len(), text.len());
 }
 
@@ -92,13 +83,7 @@ fn an_overflowing_line_ends_with_an_ellipsis_inside_the_box() {
     assert_ne!(ellipsis, 0, "the shaping font should draw an ellipsis");
 
     let text = "aaaaaaaaaaaaaaaaaaaa";
-    let elided = shape_overflowing(
-        &mut fs,
-        text,
-        nowrap(),
-        LineOverflow::Ellipsis { width: 60.0 },
-        500.0,
-    );
+    let elided = shape_overflowing(&mut fs, text, nowrap(), LineOverflow::Ellipsis { width: 60.0 }, 500.0);
 
     let line = &elided.lines[0];
     assert_eq!(
@@ -129,13 +114,7 @@ fn an_overflowing_line_ends_with_an_ellipsis_inside_the_box() {
 fn the_ellipsis_stands_for_the_source_it_replaced() {
     let mut fs = FontSystem::new();
     let text = "aaaaaaaaaaaaaaaaaaaa";
-    let elided = shape_overflowing(
-        &mut fs,
-        text,
-        nowrap(),
-        LineOverflow::Ellipsis { width: 60.0 },
-        500.0,
-    );
+    let elided = shape_overflowing(&mut fs, text, nowrap(), LineOverflow::Ellipsis { width: 60.0 }, 500.0);
 
     let line = &elided.lines[0];
     let ellipsis = *line.glyphs.last().expect("the line keeps glyphs");
@@ -193,13 +172,7 @@ fn a_right_to_left_line_is_cut_at_its_left_edge() {
     let mut fs = FontSystem::new();
     let ellipsis = ellipsis_glyph_id(&mut fs);
     let text = "אבגדהוזחטיכלמנסעפצקרשת";
-    let elided = shape_overflowing(
-        &mut fs,
-        text,
-        nowrap(),
-        LineOverflow::Ellipsis { width: 60.0 },
-        500.0,
-    );
+    let elided = shape_overflowing(&mut fs, text, nowrap(), LineOverflow::Ellipsis { width: 60.0 }, 500.0);
 
     let line = &elided.lines[0];
     assert!(line.rtl, "the text should shape as a right-to-left line");
@@ -209,10 +182,7 @@ fn a_right_to_left_line_is_cut_at_its_left_edge() {
         "the ellipsis should sit at the visual end, which is the left edge"
     );
     assert!(
-        line.glyphs
-            .iter()
-            .skip(1)
-            .all(|glyph| glyph.layout_x >= first.layout_x),
+        line.glyphs.iter().skip(1).all(|glyph| glyph.layout_x >= first.layout_x),
         "the ellipsis should be the leftmost glyph on the line"
     );
     let (start, end) = line_extent(line);

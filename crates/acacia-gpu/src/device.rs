@@ -21,23 +21,20 @@ use acacia_ecs::Resource;
 #[cfg(any(feature = "editor-backend", test))]
 use acacia_rhi::RhiBackendFactory;
 use acacia_rhi::{
-    AdapterInfo, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryIntent, PollMode,
-    RhiDevice, SharedSurfaceTarget, SubmissionId, SubmissionProgress, TextureFormat,
-    TextureFormatCapabilities, VideoDecodeProfile, WindowSurfaceTarget,
+    AdapterInfo, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryIntent, PollMode, RhiDevice,
+    SharedSurfaceTarget, SubmissionId, SubmissionProgress, TextureFormat, TextureFormatCapabilities,
+    VideoDecodeProfile, WindowSurfaceTarget,
 };
 
 use crate::api::{
-    BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor, Buffer,
-    BufferDescriptor, BufferInitDescriptor, CommandBuffer, CommandEncoder,
-    CommandEncoderDescriptor, CommandResources, ComputePipeline, ComputePipelineDescriptor,
-    PipelineLayout, PipelineLayoutDescriptor, QuerySet, QuerySetDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor,
-    TexelCopyBufferLayout, TexelCopyTextureInfo, Texture, TextureDescriptor,
+    BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor, Buffer, BufferDescriptor,
+    BufferInitDescriptor, CommandBuffer, CommandEncoder, CommandEncoderDescriptor, CommandResources, ComputePipeline,
+    ComputePipelineDescriptor, PipelineLayout, PipelineLayoutDescriptor, QuerySet, QuerySetDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TexelCopyBufferLayout,
+    TexelCopyTextureInfo, Texture, TextureDescriptor,
 };
 use crate::error::GpuError;
-use crate::selection::{
-    BackendProvider, GraphicsConfig, LinkedBackend, SelectedDevice, SelectionDiagnostics,
-};
+use crate::selection::{BackendProvider, GraphicsConfig, LinkedBackend, SelectedDevice, SelectionDiagnostics};
 use crate::surface::{Surface, SurfaceAlpha, SurfacePresentationRegistry};
 
 pub const BINDLESS_TEXTURE_ARRAY_SIZE: u32 = 64;
@@ -153,19 +150,13 @@ impl GpuDevice {
         self.adapter.capabilities.features
     }
 
-    pub fn video_decode_profile_support(
-        &self,
-        profile: VideoDecodeProfile,
-    ) -> Result<Option<bool>, GpuError> {
+    pub fn video_decode_profile_support(&self, profile: VideoDecodeProfile) -> Result<Option<bool>, GpuError> {
         self.checked(self.raw.video_decode_profile_support(profile))
             .map(|support| support.value().copied())
     }
 
     #[must_use]
-    pub fn texture_format_capabilities(
-        &self,
-        format: TextureFormat,
-    ) -> Option<&TextureFormatCapabilities> {
+    pub fn texture_format_capabilities(&self, format: TextureFormat) -> Option<&TextureFormatCapabilities> {
         self.adapter
             .capabilities
             .formats
@@ -192,10 +183,7 @@ impl GpuDevice {
         ))
     }
 
-    pub fn create_buffer_init(
-        &self,
-        descriptor: &BufferInitDescriptor<'_>,
-    ) -> Result<Buffer, GpuError> {
+    pub fn create_buffer_init(&self, descriptor: &BufferInitDescriptor<'_>) -> Result<Buffer, GpuError> {
         let size = u64::try_from(descriptor.contents.len())
             .map_err(|_| GpuError::Command("buffer contents exceed u64::MAX".to_string()))?
             .max(4);
@@ -205,8 +193,7 @@ impl GpuDevice {
             size,
             usage: descriptor.usage | acacia_rhi::BufferUsages::COPY_DST,
         };
-        let buffer =
-            self.create_buffer_with_memory(&descriptor, Some(MemoryIntent::CpuWriteOnce))?;
+        let buffer = self.create_buffer_with_memory(&descriptor, Some(MemoryIntent::CpuWriteOnce))?;
         if !contents.is_empty() {
             self.write_buffer(&buffer, 0, contents)?;
         }
@@ -241,10 +228,7 @@ impl GpuDevice {
         Ok(Sampler::new(raw, self.raw.clone()))
     }
 
-    pub fn create_shader_module(
-        &self,
-        descriptor: &ShaderModuleDescriptor<'_>,
-    ) -> Result<ShaderModule, GpuError> {
+    pub fn create_shader_module(&self, descriptor: &ShaderModuleDescriptor<'_>) -> Result<ShaderModule, GpuError> {
         self.pipelines.create_shader(self, descriptor)
     }
 
@@ -255,10 +239,7 @@ impl GpuDevice {
         self.pipelines.create_layout(self, descriptor)
     }
 
-    pub fn create_bind_group(
-        &self,
-        descriptor: &BindGroupDescriptor<'_>,
-    ) -> Result<BindGroup, GpuError> {
+    pub fn create_bind_group(&self, descriptor: &BindGroupDescriptor<'_>) -> Result<BindGroup, GpuError> {
         let raw = self.checked(self.raw.create_bind_group(&descriptor.to_rhi()))?;
         Ok(BindGroup::new(
             raw,
@@ -279,9 +260,8 @@ impl GpuDevice {
         &self,
         descriptor: &RenderPipelineDescriptor<'_>,
     ) -> Result<RenderPipeline, GpuError> {
-        self.pipelines.initialize(|| {
-            crate::pipeline_cache::RenderPipelineRequest::new(descriptor)?.resolve(self)
-        })
+        self.pipelines
+            .initialize(|| crate::pipeline_cache::RenderPipelineRequest::new(descriptor)?.resolve(self))
     }
 
     pub fn create_compute_pipeline(
@@ -292,10 +272,7 @@ impl GpuDevice {
             .initialize(|| self.pipelines.resolve_compute(self, descriptor))
     }
 
-    pub fn create_query_set(
-        &self,
-        descriptor: &QuerySetDescriptor<'_>,
-    ) -> Result<QuerySet, GpuError> {
+    pub fn create_query_set(&self, descriptor: &QuerySetDescriptor<'_>) -> Result<QuerySet, GpuError> {
         let descriptor = acacia_rhi::QuerySetDescriptor {
             label: descriptor.label.map(str::to_string),
             ty: descriptor.ty,
@@ -306,31 +283,21 @@ impl GpuDevice {
     }
 
     #[must_use]
-    pub fn create_command_encoder(
-        &self,
-        descriptor: &CommandEncoderDescriptor<'_>,
-    ) -> CommandEncoder {
+    pub fn create_command_encoder(&self, descriptor: &CommandEncoderDescriptor<'_>) -> CommandEncoder {
         CommandEncoder::new(descriptor)
     }
 
-    pub fn write_buffer(
-        &self,
-        buffer: &Buffer,
-        offset: u64,
-        data: &[u8],
-    ) -> Result<SubmissionId, GpuError> {
+    pub fn write_buffer(&self, buffer: &Buffer, offset: u64, data: &[u8]) -> Result<SubmissionId, GpuError> {
         let packet = acacia_rhi::CommandPacket {
             label: Some("write buffer".to_string()),
-            operations: vec![acacia_rhi::FrameOperation::Transfer(
-                acacia_rhi::TransferPacket {
-                    label: None,
-                    commands: vec![acacia_rhi::TransferCommand::WriteBuffer {
-                        buffer: buffer.raw(),
-                        offset,
-                        data: Cow::Borrowed(data),
-                    }],
-                },
-            )],
+            operations: vec![acacia_rhi::FrameOperation::Transfer(acacia_rhi::TransferPacket {
+                label: None,
+                commands: vec![acacia_rhi::TransferCommand::WriteBuffer {
+                    buffer: buffer.raw(),
+                    offset,
+                    data: Cow::Borrowed(data),
+                }],
+            })],
         };
         self.submit_packet(packet)
     }
@@ -344,17 +311,15 @@ impl GpuDevice {
     ) -> Result<SubmissionId, GpuError> {
         let packet = acacia_rhi::CommandPacket {
             label: Some("write texture".to_string()),
-            operations: vec![acacia_rhi::FrameOperation::Transfer(
-                acacia_rhi::TransferPacket {
-                    label: None,
-                    commands: vec![acacia_rhi::TransferCommand::WriteTexture {
-                        destination: destination.to_rhi(),
-                        layout: layout.to_rhi(),
-                        size,
-                        data: Cow::Borrowed(data),
-                    }],
-                },
-            )],
+            operations: vec![acacia_rhi::FrameOperation::Transfer(acacia_rhi::TransferPacket {
+                label: None,
+                commands: vec![acacia_rhi::TransferCommand::WriteTexture {
+                    destination: destination.to_rhi(),
+                    layout: layout.to_rhi(),
+                    size,
+                    data: Cow::Borrowed(data),
+                }],
+            })],
         };
         self.submit_packet(packet)
     }
@@ -440,8 +405,7 @@ impl GpuDevice {
 
     #[must_use]
     pub fn supports_multi_draw_indirect(&self) -> bool {
-        self.features()
-            .contains(GraphicsFeatures::MULTI_DRAW_INDIRECT)
+        self.features().contains(GraphicsFeatures::MULTI_DRAW_INDIRECT)
     }
 
     #[must_use]
@@ -452,8 +416,7 @@ impl GpuDevice {
 
     #[must_use]
     pub fn supports_multi_draw_indirect_count(&self) -> bool {
-        self.features()
-            .contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT)
+        self.features().contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT)
     }
 
     #[must_use]
@@ -479,10 +442,7 @@ impl GpuDevice {
         self.surface_presentations.clone()
     }
 
-    fn take_surface_presentations(
-        &self,
-        resources: &[CommandResources],
-    ) -> Vec<acacia_rhi::SurfaceFrameHandle> {
+    fn take_surface_presentations(&self, resources: &[CommandResources]) -> Vec<acacia_rhi::SurfaceFrameHandle> {
         let mut registry = self.surface_presentations.lock().unwrap();
         let mut matched = registry
             .iter()
@@ -500,10 +460,7 @@ impl GpuDevice {
         matched.into_iter().map(|(_, frame)| frame).collect()
     }
 
-    fn submit_packet(
-        &self,
-        packet: acacia_rhi::CommandPacket<'_>,
-    ) -> Result<SubmissionId, GpuError> {
+    fn submit_packet(&self, packet: acacia_rhi::CommandPacket<'_>) -> Result<SubmissionId, GpuError> {
         let label = packet.label.clone();
         self.submit_submission(acacia_rhi::OrderedSubmission {
             label,
@@ -511,10 +468,7 @@ impl GpuDevice {
         })
     }
 
-    fn submit_submission(
-        &self,
-        submission: acacia_rhi::OrderedSubmission<'_>,
-    ) -> Result<SubmissionId, GpuError> {
+    fn submit_submission(&self, submission: acacia_rhi::OrderedSubmission<'_>) -> Result<SubmissionId, GpuError> {
         let submission = self.checked(self.raw.submit(submission))?;
         let mut latest = self.latest_submission.lock().unwrap();
         if latest.is_none_or(|current| submission > current) {

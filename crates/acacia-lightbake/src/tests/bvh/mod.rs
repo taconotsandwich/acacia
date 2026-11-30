@@ -12,9 +12,7 @@ fn random_point(rng: &mut Pcg32, scale: f32) -> Vec3 {
 /// `count` random triangles of about a unit across, scattered over a 20 m box.
 fn soup(count: usize, seed: u64) -> BakeScene {
     let mut scene = BakeScene::new();
-    let material = scene
-        .add_material(BakeMaterial::diffuse(Vec3::splat(0.5)))
-        .unwrap();
+    let material = scene.add_material(BakeMaterial::diffuse(Vec3::splat(0.5))).unwrap();
     let mut rng = Pcg32::new(seed, 0);
     let mut positions = Vec::new();
     for _ in 0..count {
@@ -48,11 +46,7 @@ fn random_ray(rng: &mut Pcg32) -> Ray {
 fn brute_force_closest(bvh: &Bvh, ray: &Ray) -> Option<(f32, u32)> {
     bvh.triangles
         .iter()
-        .filter_map(|triangle| {
-            triangle
-                .intersect(ray, ray.t_max)
-                .map(|(t, _, _)| (t, triangle.index))
-        })
+        .filter_map(|triangle| triangle.intersect(ray, ray.t_max).map(|(t, _, _)| (t, triangle.index)))
         .min_by(|a, b| a.0.total_cmp(&b.0))
 }
 
@@ -82,10 +76,7 @@ fn closest_hits_and_occlusion_match_brute_force() {
             let [a, b, c] = scene.triangles()[hit.triangle as usize].vertices;
             let on_triangle = a + (b - a) * hit.u + (c - a) * hit.v;
             let on_ray = ray.origin + ray.direction * hit.t;
-            assert!(
-                on_triangle.abs_diff_eq(on_ray, 1e-3),
-                "{on_triangle} against {on_ray}"
-            );
+            assert!(on_triangle.abs_diff_eq(on_ray, 1e-3), "{on_triangle} against {on_ray}");
             hit_count += 1;
         }
     }
@@ -115,9 +106,7 @@ fn the_cpu_backend_traces_batches_like_single_rays() {
 #[test]
 fn identical_triangles_that_no_plane_separates_still_trace() {
     let mut scene = BakeScene::new();
-    let material = scene
-        .add_material(BakeMaterial::diffuse(Vec3::ONE))
-        .unwrap();
+    let material = scene.add_material(BakeMaterial::diffuse(Vec3::ONE)).unwrap();
     let positions = [
         Vec3::new(-1.0, -1.0, 0.0),
         Vec3::new(1.0, -1.0, 0.0),

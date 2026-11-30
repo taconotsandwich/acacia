@@ -6,9 +6,7 @@ use crate::{
 };
 
 use crate::validation::{
-    common::{
-        invalid, validate_buffer_slice, validate_indirect_buffer_range, validate_indirect_offset,
-    },
+    common::{invalid, validate_buffer_slice, validate_indirect_buffer_range, validate_indirect_offset},
     resolver::ValidationResolver,
 };
 
@@ -48,11 +46,7 @@ pub(super) fn validate_index_buffer(
     let size = validate_buffer_slice(operation, command, slice, BufferUsages::INDEX, resolver)?;
     let alignment = index_size(format);
     if !slice.offset.is_multiple_of(alignment) || !size.is_multiple_of(alignment) {
-        return Err(invalid(
-            operation,
-            command,
-            "index buffer range is not index-aligned",
-        ));
+        return Err(invalid(operation, command, "index buffer range is not index-aligned"));
     }
     Ok(size)
 }
@@ -97,8 +91,7 @@ pub(super) fn validate_scissor(
     extent: [u32; 2],
 ) -> RhiResult<()> {
     let [x, y, width, height] = rect;
-    if x.checked_add(width).is_none_or(|end| end > extent[0])
-        || y.checked_add(height).is_none_or(|end| end > extent[1])
+    if x.checked_add(width).is_none_or(|end| end > extent[0]) || y.checked_add(height).is_none_or(|end| end > extent[1])
     {
         return Err(invalid(
             operation,
@@ -109,29 +102,14 @@ pub(super) fn validate_scissor(
     Ok(())
 }
 
-pub(super) fn validate_blend_constant(
-    operation: usize,
-    command: Option<usize>,
-    color: Color,
-) -> RhiResult<()> {
-    if ![color.r, color.g, color.b, color.a]
-        .into_iter()
-        .all(f64::is_finite)
-    {
-        return Err(invalid(
-            operation,
-            command,
-            "blend constant components must be finite",
-        ));
+pub(super) fn validate_blend_constant(operation: usize, command: Option<usize>, color: Color) -> RhiResult<()> {
+    if ![color.r, color.g, color.b, color.a].into_iter().all(f64::is_finite) {
+        return Err(invalid(operation, command, "blend constant components must be finite"));
     }
     Ok(())
 }
 
-pub(super) fn validate_draw_ranges(
-    operation: usize,
-    command: Option<usize>,
-    ranges: &[Range<u32>],
-) -> RhiResult<()> {
+pub(super) fn validate_draw_ranges(operation: usize, command: Option<usize>, ranges: &[Range<u32>]) -> RhiResult<()> {
     if ranges.iter().any(|range| range.start > range.end) {
         return Err(invalid(operation, command, "draw range is reversed"));
     }
@@ -153,11 +131,7 @@ pub(super) fn validate_index_range(
         .checked_mul(size)
         .ok_or_else(|| invalid(operation, command, "index count overflows"))?;
     if offset.checked_add(count).is_none_or(|end| end > bound_size) {
-        return Err(invalid(
-            operation,
-            command,
-            "index range exceeds the bound slice",
-        ));
+        return Err(invalid(operation, command, "index range exceeds the bound slice"));
     }
     Ok(())
 }
@@ -208,28 +182,12 @@ pub(super) fn validate_counted_draw(
     validate_indirect_offset(operation, command, count_buffer, count_buffer_offset)?;
     let bytes = indirect_bytes(operation, command, max_count, stride)?;
     validate_indirect_buffer_range(operation, command, buffer, offset, bytes, resolver)?;
-    validate_indirect_buffer_range(
-        operation,
-        command,
-        count_buffer,
-        count_buffer_offset,
-        4,
-        resolver,
-    )
+    validate_indirect_buffer_range(operation, command, count_buffer, count_buffer_offset, 4, resolver)
 }
 
-fn indirect_bytes(
-    operation: usize,
-    command: Option<usize>,
-    count: u32,
-    stride: u64,
-) -> RhiResult<u64> {
+fn indirect_bytes(operation: usize, command: Option<usize>, count: u32, stride: u64) -> RhiResult<u64> {
     if count == 0 {
-        return Err(invalid(
-            operation,
-            command,
-            "multi-draw count must be nonzero",
-        ));
+        return Err(invalid(operation, command, "multi-draw count must be nonzero"));
     }
     u64::from(count)
         .checked_mul(stride)

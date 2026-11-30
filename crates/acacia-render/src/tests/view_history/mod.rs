@@ -73,12 +73,7 @@ fn each_camera_and_render_texture_keeps_its_own_history() {
     ];
 
     for (index, &view) in views.iter().enumerate() {
-        store.begin(
-            view,
-            shape(64, 64),
-            view_projection(index as f32),
-            &mut pool,
-        );
+        store.begin(view, shape(64, 64), view_projection(index as f32), &mut pool);
         store.keep(view, kept("history", texture(index as u64 + 1)), &mut pool);
     }
     store.end_frame(&mut pool);
@@ -91,11 +86,7 @@ fn each_camera_and_render_texture_keeps_its_own_history() {
             view_projection(index as f32),
             "{view:?}"
         );
-        assert_eq!(
-            history.texture("history"),
-            Some(texture(index as u64 + 1)),
-            "{view:?}"
-        );
+        assert_eq!(history.texture("history"), Some(texture(index as u64 + 1)), "{view:?}");
     }
 }
 
@@ -208,10 +199,7 @@ fn a_views_state_outlasts_a_change_of_shape_and_goes_with_the_view() {
     assert_eq!(count(store.state(&view)), Some(2));
     store.end_frame(&mut pool);
     assert_eq!(store.state(&other), None);
-    let held: Vec<_> = store
-        .states()
-        .map(|(&key, state)| (key, count(Some(state))))
-        .collect();
+    let held: Vec<_> = store.states().map(|(&key, state)| (key, count(Some(state)))).collect();
     assert_eq!(held, vec![(view, Some(2))]);
 
     store.end_frame(&mut pool);
@@ -249,11 +237,7 @@ fn animation_keeps_interactive_views_live_without_extending_finite_capture_work(
     store.end_frame(&mut pool);
 
     store.begin(key, shape(64, 64), view_projection(1.0), &mut pool);
-    assert_eq!(
-        demand.remaining_frames(),
-        0,
-        "each rendered frame expires old demand"
-    );
+    assert_eq!(demand.remaining_frames(), 0, "each rendered frame expires old demand");
     demand.request_animation_frame();
     assert!(!store.needs_more_convergence_frames());
     assert!(store.needs_more_frames());

@@ -44,11 +44,7 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
 
     match with_world(|world| {
         let input = world.resource::<InputResource>();
-        let value = acacia_input::raw_control::resolve_control_value(
-            path,
-            &input.raw_state,
-            &input.interner,
-        );
+        let value = acacia_input::raw_control::resolve_control_value(path, &input.raw_state, &input.interner);
         let value = input.action_maps.normalize_action_value(value);
         let ActionValue::Custom {
             type_id: value_type_id,
@@ -111,11 +107,7 @@ pub unsafe extern "C" fn acacia_input_read_control(
 
     let value = with_world(|world| {
         let input = world.resource::<InputResource>();
-        let value = acacia_input::raw_control::resolve_control_value(
-            path,
-            &input.raw_state,
-            &input.interner,
-        );
+        let value = acacia_input::raw_control::resolve_control_value(path, &input.raw_state, &input.interner);
         validated_control_value(&input, value)
     })
     .unwrap_or_default();

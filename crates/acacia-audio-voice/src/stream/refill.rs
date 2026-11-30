@@ -53,18 +53,16 @@ impl DecodedStream {
     ) -> Self {
         producer.set_prebuffer_percent(buffers.prebuffer_percent);
         let read_limit = prepared.read_limit();
-        let result = prepared
-            .open(buffers.read_chunk_bytes)
-            .and_then(|mut decoder| {
-                if decoder.sample_rate() != source_rate
-                    || producer.sample_rate() != source_rate
-                    || decoder.channels() != producer.channels()
-                {
-                    return Err(AudioError::InvalidClipMetadata);
-                }
-                decoder.seek(start_frame)?;
-                Ok(decoder)
-            });
+        let result = prepared.open(buffers.read_chunk_bytes).and_then(|mut decoder| {
+            if decoder.sample_rate() != source_rate
+                || producer.sample_rate() != source_rate
+                || decoder.channels() != producer.channels()
+            {
+                return Err(AudioError::InvalidClipMetadata);
+            }
+            decoder.seek(start_frame)?;
+            Ok(decoder)
+        });
         let decoder = match result {
             Ok(decoder) => Some(decoder),
             Err(_) => {
@@ -96,9 +94,7 @@ impl DecodedStream {
     }
 
     pub(super) fn ready(&self) -> bool {
-        self.decoder.is_none()
-            || self.ended
-            || self.producer.buffered_frames() >= self.prebuffer_frames()
+        self.decoder.is_none() || self.ended || self.producer.buffered_frames() >= self.prebuffer_frames()
     }
 
     pub(super) fn finish(&mut self) {
@@ -110,11 +106,7 @@ impl DecodedStream {
         self.input.samples.clear();
     }
 
-    pub(super) fn set_restart(
-        &mut self,
-        signal: Option<std::sync::Arc<super::restart::RestartSignal>>,
-        frame: u64,
-    ) {
+    pub(super) fn set_restart(&mut self, signal: Option<std::sync::Arc<super::restart::RestartSignal>>, frame: u64) {
         self.restart = signal.map(|signal| {
             let request = signal.requested();
             signal.publish(request, self.producer.generation());
@@ -173,20 +165,15 @@ impl DecodedStream {
             .min(budget);
         let mut decoded = 0;
         let mut restarted = false;
-        self.input
-            .samples
-            .resize((old_frames + requested) * channels, 0.0);
+        self.input.samples.resize((old_frames + requested) * channels, 0.0);
         while decoded < requested && !self.ended {
-            let count = self
-                .loop_region
-                .as_ref()
-                .map_or(requested - decoded, |region| {
-                    // The cap is a `usize`, so the capped count fits one.
-                    region
-                        .end
-                        .saturating_sub(self.source_position)
-                        .min((requested - decoded) as u64) as usize
-                });
+            let count = self.loop_region.as_ref().map_or(requested - decoded, |region| {
+                // The cap is a `usize`, so the capped count fits one.
+                region
+                    .end
+                    .saturating_sub(self.source_position)
+                    .min((requested - decoded) as u64) as usize
+            });
             let start = (old_frames + decoded) * channels;
             let frames = if count == 0 {
                 0
@@ -217,9 +204,7 @@ impl DecodedStream {
             restarted = false;
             decoded += frames;
         }
-        self.input
-            .samples
-            .truncate((old_frames + decoded) * channels);
+        self.input.samples.truncate((old_frames + decoded) * channels);
         let available = self.input.samples.len() / channels;
         for sample in &mut self.input.samples {
             if !sample.is_finite() {
@@ -232,9 +217,7 @@ impl DecodedStream {
         self.decoded_frames = self.decoded_frames.saturating_add(decoded as u64);
         self.refill_count = self.refill_count.saturating_add(u64::from(written > 0));
         self.input.samples.copy_within(written * channels.., 0);
-        self.input
-            .samples
-            .truncate((available - written) * channels);
+        self.input.samples.truncate((available - written) * channels);
         if self.ended && self.input.samples.is_empty() {
             self.finish();
         }

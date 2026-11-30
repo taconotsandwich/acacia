@@ -1,15 +1,11 @@
 use acacia_animation3d::{AnimationClip3D, LoopMode, Skeleton};
 use acacia_core::{Asset, AssetId};
 
-use crate::clip_preview::{
-    ClipPreviewFacts, ClipPreviewFrame, ClipPreviewPlayer, ClipPreviewSnapshot,
-};
+use crate::clip_preview::{ClipPreviewFacts, ClipPreviewFrame, ClipPreviewPlayer, ClipPreviewSnapshot};
 use crate::presentation::clip_preview::selected_clip_bone;
 use crate::presentation::skeleton::selected_bone;
 use crate::project;
-use acacia_editor::session::{
-    EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject,
-};
+use acacia_editor::session::{EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject};
 use acacia_editor::state::{AnimationPanelView, EditorPanelSnapshot};
 
 /// An open clip: its runtime player, and the frame the clock last asked for.
@@ -30,12 +26,7 @@ struct ClipPreview {
 }
 
 impl ClipPreview {
-    fn open(
-        session: &EditorSession,
-        asset_id: String,
-        clip_id: AssetId,
-        skeleton_choice: Option<AssetId>,
-    ) -> Self {
+    fn open(session: &EditorSession, asset_id: String, clip_id: AssetId, skeleton_choice: Option<AssetId>) -> Self {
         let empty = "The clip has not been read.";
         let mut preview = Self {
             asset_id,
@@ -72,22 +63,14 @@ impl ClipPreview {
             .project_import_service()
             .map_err(|error| error.to_string())
             .and_then(|service| {
-                project::read_clip_preview(
-                    state,
-                    service.target(),
-                    self.clip_id,
-                    self.skeleton_choice,
-                )
+                project::read_clip_preview(state, service.target(), self.clip_id, self.skeleton_choice)
             });
         self.player = read;
         self.facts = match &self.player {
             Ok(player) => player.facts(),
             Err(error) => ClipPreviewFacts::unreadable(error),
         };
-        let asset = state
-            .assets()
-            .iter()
-            .find(|asset| asset.id == self.asset_id);
+        let asset = state.assets().iter().find(|asset| asset.id == self.asset_id);
         self.panel = match (&self.player, asset) {
             (Ok(player), Some(asset)) => Some(project::imported_clip_view(asset, player)),
             _ => None,
@@ -164,9 +147,7 @@ impl ClipPreview {
         match after.bones.iter().find(|bone| bone.path == *path) {
             Some(bone) => {
                 let element = format!("bone:{}", bone.index);
-                session
-                    .presentation_mut()
-                    .select_structure(&self.asset_id, &element);
+                session.presentation_mut().select_structure(&self.asset_id, &element);
             }
             None => {
                 session.presentation_mut().structure_selection = Default::default();
@@ -201,10 +182,7 @@ impl PreviewHooks for ClipPreview {
         let preview = self.snapshot();
         if snapshot.animation_panel.is_none() && snapshot.selected_asset_id == self.asset_id {
             let bone = selected_clip_bone(snapshot, &preview);
-            snapshot.animation_panel = self
-                .panel
-                .as_ref()
-                .map(|panel| project::focused_clip_view(panel, bone));
+            snapshot.animation_panel = self.panel.as_ref().map(|panel| project::focused_clip_view(panel, bone));
         }
         snapshot.extensions.insert(preview);
     }
@@ -245,10 +223,7 @@ impl ClipPreviewing for EditorSession {
             .filter(|_| !self.play_session_state().is_active())
             .and_then(|asset| Some((asset.id.clone(), asset.id.parse::<AssetId>().ok()?)));
         if let Some((owner, preview)) = self.preview::<ClipPreview>() {
-            if wanted
-                .as_ref()
-                .is_some_and(|(id, _)| *id == preview.asset_id)
-            {
+            if wanted.as_ref().is_some_and(|(id, _)| *id == preview.asset_id) {
                 return;
             }
             self.close_preview(owner);
@@ -257,11 +232,7 @@ impl ClipPreviewing for EditorSession {
             return;
         };
         let preview = ClipPreview::open(self, asset_id, clip_id, None);
-        self.open_preview(
-            "animation-clip",
-            PreviewSubject::Asset(clip_id),
-            Box::new(preview),
-        );
+        self.open_preview("animation-clip", PreviewSubject::Asset(clip_id), Box::new(preview));
         let playhead = self.snapshot().animation_selection.playhead;
         seek_clip_preview(self, playhead);
     }
@@ -320,11 +291,7 @@ impl ClipPreviewing for EditorSession {
         let mut preview = ClipPreview::open(self, asset_id, clip_id, next);
         preview.seek(cursor);
         preview.rebind_selected_bone(self, &before);
-        self.open_preview(
-            "animation-clip",
-            PreviewSubject::Asset(clip_id),
-            Box::new(preview),
-        );
+        self.open_preview("animation-clip", PreviewSubject::Asset(clip_id), Box::new(preview));
     }
 }
 

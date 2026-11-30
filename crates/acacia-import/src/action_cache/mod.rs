@@ -21,11 +21,7 @@ pub(crate) trait ActionCacheTransport: Send + Sync {
         output_dir: &Path,
     ) -> Result<Option<CachedImport>, ActionCacheError>;
 
-    fn store(
-        &self,
-        record: &ImportRecord,
-        output_paths: &[PathBuf],
-    ) -> Result<(), ActionCacheError>;
+    fn store(&self, record: &ImportRecord, output_paths: &[PathBuf]) -> Result<(), ActionCacheError>;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -45,40 +41,28 @@ pub(crate) enum ActionCacheError {
         source: ureq::Error,
     },
     #[error("action cache {operation} returned unexpected HTTP status {status}")]
-    UnexpectedStatus {
-        operation: &'static str,
-        status: u16,
-    },
-    #[error(
-        "action cache {operation} returned unexpected Content-Type `{actual}`; expected `{expected}`"
-    )]
+    UnexpectedStatus { operation: &'static str, status: u16 },
+    #[error("action cache {operation} returned unexpected Content-Type `{actual}`; expected `{expected}`")]
     UnexpectedContentType {
         operation: &'static str,
         expected: &'static str,
         actual: String,
     },
     #[error("action cache {operation} returned unsupported Content-Encoding `{actual}`")]
-    UnexpectedContentEncoding {
-        operation: &'static str,
-        actual: String,
-    },
+    UnexpectedContentEncoding { operation: &'static str, actual: String },
     #[error("action cache descriptor exceeds the {limit_bytes}-byte limit")]
     DescriptorTooLarge { limit_bytes: u64 },
     #[error("action cache descriptor is invalid: {0}")]
     InvalidDescriptor(String),
     #[error("action cache import record is invalid: {0}")]
     InvalidRecord(String),
-    #[error(
-        "action cache object {sha256} declares {size_bytes} bytes, above the {limit_bytes}-byte limit"
-    )]
+    #[error("action cache object {sha256} declares {size_bytes} bytes, above the {limit_bytes}-byte limit")]
     ObjectTooLarge {
         sha256: acacia_asset::Sha256Digest,
         size_bytes: u64,
         limit_bytes: u64,
     },
-    #[error(
-        "action cache object {sha256} size mismatch: expected {expected_bytes} bytes, received {actual_bytes}"
-    )]
+    #[error("action cache object {sha256} size mismatch: expected {expected_bytes} bytes, received {actual_bytes}")]
     ObjectSizeMismatch {
         sha256: acacia_asset::Sha256Digest,
         expected_bytes: u64,

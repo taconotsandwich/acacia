@@ -3,10 +3,9 @@
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
-    GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode,
-    GraphSchemaProvider, GraphSourceDocument, GraphTargetProfile, GraphValue, PortDirection,
-    descriptor,
+    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphDiagnostics,
+    GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphSchemaProvider, GraphSourceDocument,
+    GraphTargetProfile, GraphValue, PortDirection, descriptor,
 };
 
 use super::{AudioGraphSchema, Keys};
@@ -102,10 +101,7 @@ fn the_palette_holds_every_domain_kind_and_each_entry_makes_one() {
     assert_eq!(domain.nodes.len(), 20);
     for kind in &domain.nodes {
         assert!(
-            palette
-                .nodes
-                .iter()
-                .any(|entry| entry.reference == kind.reference),
+            palette.nodes.iter().any(|entry| entry.reference == kind.reference),
             "the palette lost {}",
             kind.reference.key
         );
@@ -125,11 +121,8 @@ fn the_palette_holds_every_domain_kind_and_each_entry_makes_one() {
     // The two newest sources are there, with their options to edit.
     let wind = entry("Wind");
     assert!(
-        wind.properties.contains_key(
-            &descriptor(&Keys::property("options.turbulence"))
-                .unwrap()
-                .key
-        )
+        wind.properties
+            .contains_key(&descriptor(&Keys::property("options.turbulence")).unwrap().key)
     );
     let modal = entry("Modal Impact");
     assert!(
@@ -207,10 +200,7 @@ fn an_empty_graph_warns_and_prepares_as_silence() {
         .unwrap()
         .instantiate("Blank");
     assert!(graph.nodes.is_empty());
-    assert_eq!(
-        schema.templates[0].reference.key.as_str(),
-        Keys::TEMPLATE_TONE
-    );
+    assert_eq!(schema.templates[0].reference.key.as_str(), Keys::TEMPLATE_TONE);
 
     let mut diagnostics = GraphDiagnostics::new();
     AudioGraphSchema.validate(&graph, &mut diagnostics);
@@ -237,10 +227,7 @@ fn a_node_with_no_asset_chosen_says_so_on_the_node() {
         let node = entry(title);
         let error = lowered(&node).unwrap_err();
         assert_eq!(error.code, "audio.asset_unset");
-        assert_eq!(
-            error.element,
-            Some(acacia_graph::GraphElementId::Node(node.id))
-        );
+        assert_eq!(error.element, Some(acacia_graph::GraphElementId::Node(node.id)));
     }
 }
 
@@ -254,11 +241,7 @@ fn table_properties_lower_from_what_their_rows_edit() {
     let mut modal = entry("Modal Impact");
     let typed = "value = [{ frequency = 220.0, decay = 0.5, gain = 0.25 }]";
     let typed: toml::Table = toml::from_str(typed).unwrap();
-    set(
-        &mut modal,
-        "options.modes",
-        GraphValue::Opaque(typed["value"].clone()),
-    );
+    set(&mut modal, "options.modes", GraphValue::Opaque(typed["value"].clone()));
     let SourceGraphNodeKind::Modal { options } = lowered(&modal).unwrap() else {
         panic!("a modal entry makes a modal node");
     };
@@ -293,9 +276,7 @@ fn table_properties_survive_the_source_file() {
     let modal = entry("Modal Impact");
     let graph = graph_of(vec![effect, modal]);
     let source = GraphSourceDocument::from_graph(graph.clone()).unwrap();
-    let read = GraphSourceDocument::parse(source.source_bytes())
-        .unwrap()
-        .into_graph();
+    let read = GraphSourceDocument::parse(source.source_bytes()).unwrap().into_graph();
     assert_eq!(read.nodes, graph.nodes);
 }
 
@@ -305,14 +286,9 @@ fn an_impulse_response_typed_into_an_effect_is_a_dependency() {
     let impulse = AssetId::new();
     let oscillator = entry("Oscillator");
     let mut effect = entry("Effect");
-    let typed =
-        format!("value = {{ effect = {{ type = \"ConvolutionReverb\", ir = \"{impulse}\" }} }}");
+    let typed = format!("value = {{ effect = {{ type = \"ConvolutionReverb\", ir = \"{impulse}\" }} }}");
     let typed: toml::Table = toml::from_str(&typed).unwrap();
-    set(
-        &mut effect,
-        "effect",
-        GraphValue::Opaque(typed["value"].clone()),
-    );
+    set(&mut effect, "effect", GraphValue::Opaque(typed["value"].clone()));
     let output = entry("Output (Audio)");
     let wet = connect_pins(&oscillator, "audio", &effect, "audio");
     let out = connect_pins(&effect, "audio", &output, Keys::OUTPUT_PIN);
@@ -330,15 +306,8 @@ fn an_impulse_response_typed_into_an_effect_is_a_dependency() {
         "effect",
         GraphValue::Opaque(typed["value"].clone()),
     );
-    let failure = AudioGraphCompiler::new()
-        .compile_any_asset(&named)
-        .unwrap_err();
-    assert!(
-        failure
-            .diagnostics
-            .iter()
-            .any(|found| found.code == "audio.asset")
-    );
+    let failure = AudioGraphCompiler::new().compile_any_asset(&named).unwrap_err();
+    assert!(failure.diagnostics.iter().any(|found| found.code == "audio.asset"));
 }
 
 #[cfg(feature = "convolution")]

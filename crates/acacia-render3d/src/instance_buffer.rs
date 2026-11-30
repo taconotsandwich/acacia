@@ -128,10 +128,7 @@ impl InstanceBuffer {
     }
 
     /// Fill previous matrices from the renderables' shared frame history.
-    pub fn set_previous_models(
-        &mut self,
-        previous: &std::collections::HashMap<u32, [[f32; 4]; 4]>,
-    ) {
+    pub fn set_previous_models(&mut self, previous: &std::collections::HashMap<u32, [[f32; 4]; 4]>) {
         for instance in &mut self.data {
             instance.previous_model_matrix = previous
                 .get(&instance.entity_index)
@@ -232,11 +229,8 @@ pub fn extract_instance_buffer_system(
         };
 
         let (center, radius) = crate::render_bounding_sphere(&mesh.bounds, transform, skinned);
-        let model_matrix = Mat4::from_scale_rotation_translation(
-            transform.scale,
-            transform.rotation,
-            transform.position,
-        );
+        let model_matrix =
+            Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
         let material_id = renderer.map(|r| hash_material_id(&r.material)).unwrap_or(0);
 
         buffer.push(InstanceData {

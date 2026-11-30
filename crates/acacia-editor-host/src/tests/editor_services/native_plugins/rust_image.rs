@@ -70,9 +70,7 @@ fn rust_editor_code_calls_the_plugins_running_for_it() {
     )
     .unwrap();
     let manifest = ProjectManifest::load(&project).unwrap();
-    editor_image::build(&project, &manifest, &|| false)
-        .unwrap()
-        .unwrap();
+    editor_image::build(&project, &manifest, &|| false).unwrap().unwrap();
     publish(&project, &fixture.generation("only"));
 
     {
@@ -90,9 +88,7 @@ fn rust_editor_code_calls_the_plugins_running_for_it() {
         services.install_extensions(loaded).unwrap();
     }
 
-    services
-        .execute_extension_command("menu:Fixture/Native Value")
-        .unwrap();
+    services.execute_extension_command("menu:Fixture/Native Value").unwrap();
     assert_eq!(std::fs::read_to_string(&log).unwrap(), "7");
     services
         .execute_extension_command("menu:Fixture/Refused Calls")

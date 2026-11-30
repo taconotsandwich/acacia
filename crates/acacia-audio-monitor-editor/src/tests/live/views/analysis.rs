@@ -4,8 +4,8 @@
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioInspection, BusAnalysisInspection, BusId, LoudnessInspection, MixInspection,
-    SpectrumInspection, SpectrumOptions, SpectrumWindow,
+    AudioInspection, BusAnalysisInspection, BusId, LoudnessInspection, MixInspection, SpectrumInspection,
+    SpectrumOptions, SpectrumWindow,
 };
 
 use super::*;
@@ -48,10 +48,7 @@ fn with_rows(rows: Vec<BusAnalysisInspection>) -> AudioInspection {
     snapshot
 }
 
-fn row(
-    loudness: Option<LoudnessInspection>,
-    spectrum: Option<SpectrumInspection>,
-) -> BusAnalysisInspection {
+fn row(loudness: Option<LoudnessInspection>, spectrum: Option<SpectrumInspection>) -> BusAnalysisInspection {
     BusAnalysisInspection {
         bus: MASTER,
         loudness_running: true,
@@ -106,9 +103,7 @@ fn tone_on_master(hz: f32, level: f32, fields: SpectrumFields) -> (Game, LiveCli
     let mut game = Game::start();
     let mut client = game.client();
     game.tone(hz, level);
-    game.drive(&mut client, "a first look", |client| {
-        client.observation().is_some()
-    });
+    game.drive(&mut client, "a first look", |client| client.observation().is_some());
     let mut view = view_of(fields, "");
     view.analyze_bus(&mut client);
     (game, client, view)
@@ -140,9 +135,7 @@ fn rectangular() -> SpectrumFields {
 
 /// The number after `label` in a text.
 fn value_after(text: &str, label: &str) -> f32 {
-    let (_, rest) = text
-        .split_once(label)
-        .unwrap_or_else(|| panic!("no {label} in {text}"));
+    let (_, rest) = text.split_once(label).unwrap_or_else(|| panic!("no {label} in {text}"));
     rest.split_whitespace()
         .next()
         .unwrap()
@@ -154,30 +147,23 @@ fn value_after(text: &str, label: &str) -> f32 {
 #[test]
 fn a_known_tone_on_a_bus_reads_its_frequency_and_level_in_either_unit() {
     let (mut game, mut client, mut view) = tone_on_master(1500.0, 0.5, rectangular());
-    let text = until(
-        &mut game,
-        &mut client,
-        &mut view,
-        "the tone's spectrum",
-        |text| text.spectrum.contains("Strongest") && text.levels.contains("Channel 2"),
-    );
+    let text = until(&mut game, &mut client, &mut view, "the tone's spectrum", |text| {
+        text.spectrum.contains("Strongest") && text.levels.contains("Channel 2")
+    });
     assert!(text.status.contains("Live."), "{text:?}");
     assert!(text.status.contains("Reading Master."), "{text:?}");
     assert!(text.buses.contains("Master"), "{text:?}");
     // A centered mono voice reads 0.7071 of its level in each channel.
     assert!(
-        text.spectrum
-            .contains("Strongest 1500 Hz at -9.0 dB, RMS -12.0 dB"),
+        text.spectrum.contains("Strongest 1500 Hz at -9.0 dB, RMS -12.0 dB"),
         "{text:?}"
     );
     assert!(
-        text.levels
-            .contains("Channel 1: peak -9.0 dB, RMS -12.0 dB"),
+        text.levels.contains("Channel 1: peak -9.0 dB, RMS -12.0 dB"),
         "{text:?}"
     );
     assert!(
-        text.levels
-            .contains("Channel 2: peak -9.0 dB, RMS -12.0 dB"),
+        text.levels.contains("Channel 2: peak -9.0 dB, RMS -12.0 dB"),
         "{text:?}"
     );
     assert!(text.graph.starts_with("M "), "{text:?}");
@@ -186,26 +172,18 @@ fn a_known_tone_on_a_bus_reads_its_frequency_and_level_in_either_unit() {
     view.units = view.units.toggled();
     let text = view.text(Instant::now());
     assert!(
-        text.spectrum
-            .contains("Strongest 1500 Hz at 0.3536, RMS 0.2500"),
+        text.spectrum.contains("Strongest 1500 Hz at 0.3536, RMS 0.2500"),
         "{text:?}"
     );
-    assert!(
-        text.levels.contains("Channel 1: peak 0.3536, RMS 0.2500"),
-        "{text:?}"
-    );
+    assert!(text.levels.contains("Channel 1: peak 0.3536, RMS 0.2500"), "{text:?}");
 }
 
 #[test]
 fn a_known_tone_on_a_bus_reads_its_loudness_and_reset_forgets_it() {
     let (mut game, mut client, mut view) = tone_on_master(1000.0, 0.5, SpectrumFields::default());
-    let text = until(
-        &mut game,
-        &mut client,
-        &mut view,
-        "the tone's loudness",
-        |text| text.loudness.contains("Momentary -") && text.loudness.contains("True peak -"),
-    );
+    let text = until(&mut game, &mut client, &mut view, "the tone's loudness", |text| {
+        text.loudness.contains("Momentary -") && text.loudness.contains("True peak -")
+    });
     for label in ["Momentary ", "True peak "] {
         let value = value_after(&text.loudness, label);
         assert!((value + 9.03).abs() < 0.3, "{label}{value}: {text:?}");
@@ -217,17 +195,14 @@ fn a_known_tone_on_a_bus_reads_its_loudness_and_reset_forgets_it() {
     });
     view.reset(&mut client);
     let text = until(&mut game, &mut client, &mut view, "the reset", |text| {
-        text.loudness
-            .contains("Momentary not measured, loudest not measured")
+        text.loudness.contains("Momentary not measured, loudest not measured")
             && text.loudness.contains("True peak not measured")
     });
     assert!(text.status.contains("Live."), "{text:?}");
 
     view.stop(&mut client);
     game.drive(&mut client, "the analyzers to stop", |client| {
-        client
-            .observation()
-            .is_some_and(|seen| seen.snapshot.mix.is_none())
+        client.observation().is_some_and(|seen| seen.snapshot.mix.is_none())
     });
 }
 
@@ -238,8 +213,8 @@ fn read_clip(view: &mut AnalysisView<u64>, project: &std::path::Path) -> Analysi
         let (mut link, now) = (Scripted::default(), Instant::now());
         view.update(&mut link, now);
         let text = view.text(now);
-        let settled = text.status.starts_with("Read ")
-            || text.status.contains(": ") && !text.status.starts_with("Reading ");
+        let settled =
+            text.status.starts_with("Read ") || text.status.contains(": ") && !text.status.starts_with("Reading ");
         if settled {
             return Some(text);
         }
@@ -252,30 +227,18 @@ fn read_clip(view: &mut AnalysisView<u64>, project: &std::path::Path) -> Analysi
 fn a_known_tone_in_a_clip_reads_its_frequency_peak_rms_and_loudness() {
     let project = tempfile::tempdir().unwrap();
     write_wav(&project.path().join("high.wav"), &sine(1500.0, 0.5, RATE));
-    write_wav(
-        &project.path().join("mid.wav"),
-        &sine(1000.0, 0.5, 2 * RATE),
-    );
+    write_wav(&project.path().join("mid.wav"), &sine(1000.0, 0.5, 2 * RATE));
     let mut view = view_of(rectangular(), "high.wav");
     let text = read_clip(&mut view, project.path());
     assert!(text.status.contains("1.00 s of 1.00 s"), "{text:?}");
     assert_eq!(text.levels, "Peak -6.0 dB, RMS -9.0 dB", "{text:?}");
-    assert!(
-        text.spectrum.contains("The most each band read."),
-        "{text:?}"
-    );
-    assert!(
-        text.spectrum.contains("Strongest 1500 Hz at -6.0 dB"),
-        "{text:?}"
-    );
+    assert!(text.spectrum.contains("The most each band read."), "{text:?}");
+    assert!(text.spectrum.contains("Strongest 1500 Hz at -6.0 dB"), "{text:?}");
 
     view.units = Units::Linear;
     let text = view.text(Instant::now());
     assert_eq!(text.levels, "Peak 0.5000, RMS 0.3535", "{text:?}");
-    assert!(
-        text.spectrum.contains("Strongest 1500 Hz at 0.5000"),
-        "{text:?}"
-    );
+    assert!(text.spectrum.contains("Strongest 1500 Hz at 0.5000"), "{text:?}");
 
     view.units = Units::Decibels;
     view.clip_field = "mid.wav".to_owned();
@@ -295,11 +258,7 @@ fn reset_reads_a_clip_again_from_its_start() {
     read_clip(&mut view, project.path());
     view.reset(&mut link);
     assert!(view.text(Instant::now()).status.starts_with("Opening "));
-    assert!(
-        read_clip_again(&mut view)
-            .status
-            .contains("1.00 s of 1.00 s")
-    );
+    assert!(read_clip_again(&mut view).status.contains("1.00 s of 1.00 s"));
 }
 
 fn read_clip_again(view: &mut AnalysisView<u64>) -> AnalysisText {
@@ -332,17 +291,12 @@ fn a_clip_that_cannot_be_read_says_why() {
     }
     let mut view: AnalysisView = AnalysisView::default();
     view.analyze_clip(Some(project.path()));
-    assert!(
-        view.text(Instant::now())
-            .status
-            .contains("Name a clip file")
-    );
+    assert!(view.text(Instant::now()).status.contains("Name a clip file"));
 }
 
 #[test]
 fn a_bus_the_game_does_not_have_says_what_it_has() {
-    let (mut view, mut link, start) =
-        (AnalysisView::default(), Scripted::default(), Instant::now());
+    let (mut view, mut link, start) = (AnalysisView::default(), Scripted::default(), Instant::now());
     view.analyze_bus(&mut link);
     view.update(&mut link, start);
     assert!(view.text(start).status.contains("Play the game"));
@@ -353,10 +307,7 @@ fn a_bus_the_game_does_not_have_says_what_it_has() {
     view.bus_field = "Nope".to_owned();
     view.analyze_bus(&mut link);
     let status = view.text(start).status;
-    assert!(
-        status.contains("no bus 'Nope'. It has Master, Music, "),
-        "{status}"
-    );
+    assert!(status.contains("no bus 'Nope'. It has Master, Music, "), "{status}");
     assert!(link.sent.is_empty());
 }
 
@@ -366,12 +317,7 @@ fn stopping_stops_what_it_costs_the_game() {
     view.stop(&mut link);
     assert_eq!(
         link.operations(),
-        [
-            "start_spectrum",
-            "start_loudness",
-            "stop_spectrum",
-            "stop_loudness"
-        ]
+        ["start_spectrum", "start_loudness", "stop_spectrum", "stop_loudness"]
     );
     assert!(link.sent[2]["edit"]["bus"] == 0);
     assert!(view.text(start).spectrum.is_empty());
@@ -394,10 +340,7 @@ fn stopping_stops_what_it_costs_the_game() {
 
 #[test]
 fn the_boxes_set_how_it_analyzes() {
-    assert_eq!(
-        SpectrumFields::default().parse(),
-        Ok(SpectrumOptions::default())
-    );
+    assert_eq!(SpectrumFields::default().parse(), Ok(SpectrumOptions::default()));
     let fields = SpectrumFields {
         window_size: " 4096 ".to_owned(),
         window: "Blackman".to_owned(),
@@ -421,15 +364,8 @@ fn the_boxes_set_how_it_analyzes() {
     view.fields.hop_size = "soon".to_owned();
     view.analyze_bus(&mut link);
     let status = view.text(start).status;
-    assert!(
-        status.contains("Hop must be a number, not 'soon'."),
-        "{status}"
-    );
-    assert_eq!(
-        link.sent.len(),
-        sent,
-        "A box that does not read sends nothing"
-    );
+    assert!(status.contains("Hop must be a number, not 'soon'."), "{status}");
+    assert_eq!(link.sent.len(), sent, "A box that does not read sends nothing");
 
     view.fields = SpectrumFields {
         window: "triangle".to_owned(),
@@ -450,10 +386,7 @@ fn what_the_game_refuses_says_so_and_the_rest_still_reads() {
         text.status.contains("The game refused") && text.loudness.contains("Momentary -")
     });
     assert!(text.status.contains("window"), "{text:?}");
-    assert!(
-        text.spectrum.contains("not running this spectrum"),
-        "{text:?}"
-    );
+    assert!(text.spectrum.contains("not running this spectrum"), "{text:?}");
 }
 
 #[test]
@@ -466,13 +399,9 @@ fn the_options_reach_the_game() {
         max_hz: "2000".to_owned(),
     };
     let (mut game, mut client, mut view) = tone_on_master(1500.0, 0.5, fields);
-    until(
-        &mut game,
-        &mut client,
-        &mut view,
-        "the narrow spectrum",
-        |text| text.spectrum.contains("Strongest 1500 Hz"),
-    );
+    until(&mut game, &mut client, &mut view, "the narrow spectrum", |text| {
+        text.spectrum.contains("Strongest 1500 Hz")
+    });
     let seen = client.observation().unwrap();
     let row = &seen.snapshot.mix.as_ref().unwrap().analysis[0];
     let spectrum = row.spectrum.as_ref().unwrap();

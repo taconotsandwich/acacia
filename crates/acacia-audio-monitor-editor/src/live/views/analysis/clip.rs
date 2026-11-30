@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipAnalysis, AudioClipAnalysisOptions,
-    AudioClipAnalysisState, AudioClipLoadType, AudioPlugin, AudioState, LoudnessInspection,
-    SpectrumInspection, SpectrumOptions, SpectrumSnapshot,
+    AudioBankLoadOptions, AudioClip, AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState,
+    AudioClipLoadType, AudioPlugin, AudioState, LoudnessInspection, SpectrumInspection, SpectrumOptions,
+    SpectrumSnapshot,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::AssetLoaderPlugin;

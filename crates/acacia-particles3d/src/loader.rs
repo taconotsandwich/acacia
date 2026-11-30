@@ -10,10 +10,7 @@ impl AssetLoader for ParticleEffectLoader3D {
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ParticleEffect, AssetError> {
         let effect = ParticleEffectLoader.load(bytes, ctx)?;
-        for mesh in [Some(effect.render.mesh), effect.shape.mesh()]
-            .into_iter()
-            .flatten()
-        {
+        for mesh in [Some(effect.render.mesh), effect.shape.mesh()].into_iter().flatten() {
             if !mesh.is_nil() {
                 ctx.add_dependency(mesh.id());
             }

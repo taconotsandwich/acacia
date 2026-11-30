@@ -1,6 +1,5 @@
 use super::materials::{
-    MATERIAL_INSTANCE_ACTION, MATERIAL_INSTANCE_TYPE_NAME, MATERIAL_SHADER_ACTION,
-    MATERIAL_SHADER_TYPE_NAME,
+    MATERIAL_INSTANCE_ACTION, MATERIAL_INSTANCE_TYPE_NAME, MATERIAL_SHADER_ACTION, MATERIAL_SHADER_TYPE_NAME,
 };
 use super::tilesets3d::{TILESET_3D_ACTION, TILESET_3D_TYPE_NAME};
 use super::*;
@@ -40,10 +39,7 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
     let importer = AcaciaDataImporter::test_default();
     for (type_name, package) in [
-        (
-            "acacia.animation2d.spriteanimationclip",
-            "acacia-animation2d",
-        ),
+        ("acacia.animation2d.spriteanimationclip", "acacia-animation2d"),
         ("acacia.animation3d.animationclip3d", "acacia-animation3d"),
         ("acacia.animation3d.montage", "acacia-animation3d"),
         ("acacia.animation3d.motiondatabase", "acacia-animation3d"),
@@ -90,10 +86,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
     assert_eq!(&bytes[..4], b"AVAL");
     let expected: acacia_binary::Value = toml::from_str(contents).unwrap();
-    assert_eq!(
-        acacia_binary::binary_value::decode(&bytes).unwrap(),
-        expected
-    );
+    assert_eq!(acacia_binary::binary_value::decode(&bytes).unwrap(), expected);
 }
 
 #[test]
@@ -128,10 +121,7 @@ fn material_shader_import_resolves_and_bakes_asset_dependencies() {
         std::collections::BTreeMap::from([
             (material_key.clone(), material_id),
             (shader_key, shader_id),
-            (
-                acacia_asset::AssetKey::parse(texture_reference).unwrap(),
-                texture_id,
-            ),
+            (acacia_asset::AssetKey::parse(texture_reference).unwrap(), texture_id),
         ]),
     )
     .unwrap();
@@ -156,21 +146,13 @@ fn material_shader_import_resolves_and_bakes_asset_dependencies() {
     );
     assert!(analysis.action_variant().contains(MATERIAL_SHADER_ACTION));
 
-    let primary = acacia_asset::ImportPrimaryInput::new(
-        material_id,
-        material_key,
-        acacia_asset::hash_file(&source).unwrap(),
-    )
-    .unwrap();
-    let dependencies = [
-        (shader_id, shader_reference),
-        (texture_id, texture_reference),
-    ]
-    .into_iter()
-    .map(|(id, reference)| {
-        acacia_asset::ImportAssetDependency::new(id, None, vec![reference.to_string()]).unwrap()
-    })
-    .collect();
+    let primary =
+        acacia_asset::ImportPrimaryInput::new(material_id, material_key, acacia_asset::hash_file(&source).unwrap())
+            .unwrap();
+    let dependencies = [(shader_id, shader_reference), (texture_id, texture_reference)]
+        .into_iter()
+        .map(|(id, reference)| acacia_asset::ImportAssetDependency::new(id, None, vec![reference.to_string()]).unwrap())
+        .collect();
     let identity = acacia_asset::ImportActionIdentity::new(
         primary,
         Vec::new(),
@@ -214,9 +196,7 @@ fn material_shader_import_resolves_and_bakes_asset_dependencies() {
     );
     let property = &value["properties"][0];
     assert_eq!(
-        property
-            .get("default")
-            .and_then(acacia_binary::Value::as_str),
+        property.get("default").and_then(acacia_binary::Value::as_str),
         Some(texture_id.to_string().as_str())
     );
 }
@@ -251,14 +231,8 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
         acacia_asset::ImportTarget::default(),
         std::collections::BTreeMap::from([
             (instance_key.clone(), instance_id),
-            (
-                acacia_asset::AssetKey::parse(shader_reference).unwrap(),
-                shader_id,
-            ),
-            (
-                acacia_asset::AssetKey::parse(texture_reference).unwrap(),
-                texture_id,
-            ),
+            (acacia_asset::AssetKey::parse(shader_reference).unwrap(), shader_id),
+            (acacia_asset::AssetKey::parse(texture_reference).unwrap(), texture_id),
         ]),
     )
     .unwrap();
@@ -283,21 +257,13 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
     );
     assert!(analysis.action_variant().contains(MATERIAL_INSTANCE_ACTION));
 
-    let primary = acacia_asset::ImportPrimaryInput::new(
-        instance_id,
-        instance_key,
-        acacia_asset::hash_file(&source).unwrap(),
-    )
-    .unwrap();
-    let dependencies = [
-        (shader_id, shader_reference),
-        (texture_id, texture_reference),
-    ]
-    .into_iter()
-    .map(|(id, reference)| {
-        acacia_asset::ImportAssetDependency::new(id, None, vec![reference.to_string()]).unwrap()
-    })
-    .collect();
+    let primary =
+        acacia_asset::ImportPrimaryInput::new(instance_id, instance_key, acacia_asset::hash_file(&source).unwrap())
+            .unwrap();
+    let dependencies = [(shader_id, shader_reference), (texture_id, texture_reference)]
+        .into_iter()
+        .map(|(id, reference)| acacia_asset::ImportAssetDependency::new(id, None, vec![reference.to_string()]).unwrap())
+        .collect();
     let identity = acacia_asset::ImportActionIdentity::new(
         primary,
         Vec::new(),
@@ -328,10 +294,7 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
     let properties = value["properties"].as_table().unwrap();
 
     assert_eq!(result.outputs[0].type_name, MATERIAL_INSTANCE_TYPE_NAME);
-    assert_eq!(
-        value["shader"].as_str(),
-        Some(shader_id.to_string().as_str())
-    );
+    assert_eq!(value["shader"].as_str(), Some(shader_id.to_string().as_str()));
     assert_eq!(
         properties["albedo_texture"].as_str(),
         Some(texture_id.to_string().as_str())
@@ -355,10 +318,7 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
         .execute(&context, &mut ())
         .expect_err("Graph source must never copy through")
         .to_string();
-    assert!(
-        error.contains("requires engine package acacia-graph"),
-        "{error}"
-    );
+    assert!(error.contains("requires engine package acacia-graph"), "{error}");
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
 }
 
@@ -396,9 +356,7 @@ fn typed_importers_name_the_field_of_a_reference_to_no_asset() {
         ),
     );
 
-    let error = AcaciaDataImporter::test_default()
-        .analyze(&request)
-        .unwrap_err();
+    let error = AcaciaDataImporter::test_default().analyze(&request).unwrap_err();
 
     assert_eq!(error.import_field(), Some("shader"), "{error}");
     assert!(error.to_string().contains("names no asset"), "{error}");

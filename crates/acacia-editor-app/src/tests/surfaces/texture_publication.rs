@@ -1,8 +1,8 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::PublishedSurface;
 use acacia_gpu::{
-    Extent3d, MAX_TEXTURE_EXCHANGE_SLOTS, Origin3d, TexelCopyBufferLayout, TextureAspect,
-    TextureExchangeDescriptor, TextureFormat, TextureUsages, texture_exchange,
+    Extent3d, MAX_TEXTURE_EXCHANGE_SLOTS, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureExchangeDescriptor,
+    TextureFormat, TextureUsages, texture_exchange,
 };
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -59,17 +59,11 @@ fn replace_preview(generation: u64) {
         },
     );
     renderer
-        .capture_frame(
-            ViewportSurfaceKind::RuntimeGameView,
-            std::time::Duration::from_secs(5),
-        )
+        .capture_frame(ViewportSurfaceKind::RuntimeGameView, std::time::Duration::from_secs(5))
         .unwrap();
     let world = &mut renderer.app_mut().world;
     let source = {
-        let document = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(canvas)
-            .unwrap();
+        let document = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
         let element = document.element_handle("game").unwrap();
         let source = acacia_ui_paint::UiDynamicSourceId::new(PRIMARY_WINDOW_ID, element);
         document.set_dynamic_image_at(document.resolve(element).unwrap(), Some(source));
@@ -103,27 +97,20 @@ fn replace_preview(generation: u64) {
             publish(&gpu, &mut producer, color);
         }
         assert_eq!(consumer.latest().unwrap().generation, generation);
-        renderer
-            .app_mut()
-            .world
-            .resource_mut::<SurfaceFrames>()
-            .show(
-                SurfaceKind::GameView,
-                None,
-                PublishedSurface {
-                    kind: ViewportSurfaceKind::RuntimeGameView,
-                    width: 16,
-                    height: 16,
-                    overlay: None,
-                },
-                consumer,
-            );
+        renderer.app_mut().world.resource_mut::<SurfaceFrames>().show(
+            SurfaceKind::GameView,
+            None,
+            PublishedSurface {
+                kind: ViewportSurfaceKind::RuntimeGameView,
+                width: 16,
+                height: 16,
+                overlay: None,
+            },
+            consumer,
+        );
         offered += 1;
         let pixels = renderer
-            .capture_frame(
-                ViewportSurfaceKind::RuntimeGameView,
-                std::time::Duration::from_secs(5),
-            )
+            .capture_frame(ViewportSurfaceKind::RuntimeGameView, std::time::Duration::from_secs(5))
             .unwrap();
         assert_eq!(
             &pixels[(8 * 16 + 8) * 4..][..4],
@@ -136,25 +123,15 @@ fn replace_preview(generation: u64) {
             let blue = [0, 0, 255, 255];
             publish(&gpu, &mut producer, blue);
             let pixels = renderer
-                .capture_frame(
-                    ViewportSurfaceKind::RuntimeGameView,
-                    std::time::Duration::from_secs(5),
-                )
+                .capture_frame(ViewportSurfaceKind::RuntimeGameView, std::time::Duration::from_secs(5))
                 .unwrap();
             assert_eq!(&pixels[(8 * 16 + 8) * 4..][..4], &blue);
         }
     }
-    assert_eq!(
-        offered, 2,
-        "one edit frame and one game frame, with no tab switch"
-    );
+    assert_eq!(offered, 2, "one edit frame and one game frame, with no tab switch");
 }
 
-fn publish(
-    gpu: &acacia_gpu::GpuDevice,
-    producer: &mut acacia_gpu::TextureProducer,
-    color: [u8; 4],
-) {
+fn publish(gpu: &acacia_gpu::GpuDevice, producer: &mut acacia_gpu::TextureProducer, color: [u8; 4]) {
     let slot = producer.acquire(16, 16).unwrap().unwrap();
     gpu.write_texture(
         acacia_gpu::api::TexelCopyTextureInfo {

@@ -7,14 +7,8 @@ use acacia_http::{HttpError, HttpServer};
 
 use super::http_status;
 
-pub(super) fn with_server<R>(
-    operation: impl FnOnce(&HttpServer) -> Result<R, HttpError>,
-) -> Result<R, u32> {
-    match read_world(|world| {
-        world
-            .get_resource::<HttpServer>()
-            .map(|server| operation(&server))
-    }) {
+pub(super) fn with_server<R>(operation: impl FnOnce(&HttpServer) -> Result<R, HttpError>) -> Result<R, u32> {
+    match read_world(|world| world.get_resource::<HttpServer>().map(|server| operation(&server))) {
         Some(Some(Ok(value))) => Ok(value),
         Some(Some(Err(error))) => Err(map_error(error)),
         Some(None) => {
@@ -32,9 +26,7 @@ pub(super) fn map_error(error: HttpError) -> u32 {
     let code = match &error {
         HttpError::AlreadyRunning => http_status::AlreadyRunning,
         HttpError::NotRunning => http_status::NotRunning,
-        HttpError::InvalidConfig(_) | HttpError::InvalidRoute(_) => {
-            EngineStatusCode::InvalidArgument as u32
-        }
+        HttpError::InvalidConfig(_) | HttpError::InvalidRoute(_) => EngineStatusCode::InvalidArgument as u32,
         HttpError::DuplicateRoute | HttpError::ReservedRoute => http_status::RouteConflict,
         HttpError::Bind(_) => http_status::BindFailed,
         HttpError::Runtime(_) => http_status::Runtime,
@@ -54,8 +46,7 @@ pub(super) fn map_error(error: HttpError) -> u32 {
 /// It runs before the buffer is read, so an oversized length is rejected
 /// without its pointer being touched.
 pub(super) fn bounded_len(name: &str, len: u64, max_len: usize) -> Result<usize, u32> {
-    let len = usize::try_from(len)
-        .map_err(|_| invalid(&format!("{name} length does not fit the current platform")))?;
+    let len = usize::try_from(len).map_err(|_| invalid(&format!("{name} length does not fit the current platform")))?;
     if len > max_len {
         return Err(invalid(&format!("{name} length exceeds its bound")));
     }

@@ -53,14 +53,10 @@ pub(crate) fn find_corridor(
     // pass yet (e.g. raw `NavMesh3D::new(0)` with polygons inserted directly).
     // Fall back to flat A* so we still return a sensible corridor.
     if navmesh.cluster_count() == 0 || navmesh.cluster_ids().is_empty() {
-        return astar::find_corridor(
-            navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
-        );
+        return astar::find_corridor(navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos);
     }
     if has_uniform_traversal_cost(polygons, area_costs) {
-        return astar::find_corridor(
-            navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
-        );
+        return astar::find_corridor(navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos);
     }
 
     let start_cluster = navmesh.polygon_cluster(start_poly);
@@ -70,9 +66,7 @@ pub(crate) fn find_corridor(
     // to flat A* even if `goal_cluster == CLUSTER_NONE` because we have no
     // hierarchical information to exploit.
     if start_cluster == goal_cluster {
-        return astar::find_corridor(
-            navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
-        );
+        return astar::find_corridor(navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos);
     }
 
     // Abstract A* over cluster portals.
@@ -99,10 +93,7 @@ pub(crate) fn find_corridor(
     )
 }
 
-fn has_uniform_traversal_cost(
-    polygons: &[NavMeshPolygon3D],
-    area_costs: &[f32; MAX_AREAS],
-) -> bool {
+fn has_uniform_traversal_cost(polygons: &[NavMeshPolygon3D], area_costs: &[f32; MAX_AREAS]) -> bool {
     let mut costs = polygons
         .iter()
         .filter_map(|polygon| area_costs.get(polygon.area as usize))
@@ -143,9 +134,7 @@ fn refine_corridor(
         // The abstract pathfinder reached the goal cluster directly. Fall
         // back to flat A* across the whole mesh (rare; usually means there
         // are no portals on the path).
-        return astar::find_corridor(
-            navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
-        );
+        return astar::find_corridor(navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos);
     }
 
     let portals = navmesh.cluster_portals();
@@ -159,9 +148,7 @@ fn refine_corridor(
         let portal = &portals[portal_idx as usize];
         let from_poly = portal.from_polygon;
         let cluster = navmesh.polygon_cluster(seg_start_poly);
-        let from_pos = polygon_anchor(
-            navmesh, from_poly, start_poly, start_pos, goal_poly, goal_pos,
-        );
+        let from_pos = polygon_anchor(navmesh, from_poly, start_poly, start_pos, goal_poly, goal_pos);
 
         let segment = restricted_a_star(
             navmesh,
@@ -183,14 +170,7 @@ fn refine_corridor(
         // Add it as the next polygon in the corridor.
         let _ = i;
         combined.push(portal.to_polygon);
-        let to_pos = polygon_anchor(
-            navmesh,
-            portal.to_polygon,
-            start_poly,
-            start_pos,
-            goal_poly,
-            goal_pos,
-        );
+        let to_pos = polygon_anchor(navmesh, portal.to_polygon, start_poly, start_pos, goal_poly, goal_pos);
         let to_area = navmesh.polygons()[portal.to_polygon as usize].area as usize;
         total_cost += from_pos.distance(to_pos) * area_costs[to_area];
 

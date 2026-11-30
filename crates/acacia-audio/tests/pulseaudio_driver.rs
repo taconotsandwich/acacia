@@ -27,10 +27,7 @@ fn assert_available() {
     let output = host.default_output_device().unwrap();
     assert_eq!(output.id().unwrap().to_string(), "pulseaudio:acacia_sink");
     let input = host.default_input_device().unwrap();
-    assert_eq!(
-        input.id().unwrap().to_string(),
-        "pulseaudio:acacia_sink.monitor"
-    );
+    assert_eq!(input.id().unwrap().to_string(), "pulseaudio:acacia_sink.monitor");
     for format in [
         output.default_output_config().unwrap(),
         input.default_input_config().unwrap(),
@@ -110,9 +107,7 @@ fn server_probe() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn discovery_follows_server_lifecycle_and_explicit_socket() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let original = std::env::var("PULSE_SERVER").unwrap();
     control(json!({"action": "stop"}));
     assert!(!cpal::available_hosts().contains(&cpal::HostId::PulseAudio));
@@ -134,13 +129,8 @@ fn discovery_follows_server_lifecycle_and_explicit_socket() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn stalled_authentication_times_out_without_retaining_workers() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
-    let endpoint = format!(
-        "{}/acacia-silent",
-        std::env::var("PULSE_RUNTIME_PATH").unwrap()
-    );
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
+    let endpoint = format!("{}/acacia-silent", std::env::var("PULSE_RUNTIME_PATH").unwrap());
     let listener = UnixListener::bind(&endpoint).unwrap();
     probe(&format!("unix:{endpoint}"), "silent");
     drop(listener);
@@ -149,30 +139,19 @@ fn stalled_authentication_times_out_without_retaining_workers() {
 #[test]
 #[ignore = "requires the isolated PulseAudio fixture"]
 fn successful_connections_release_workers_and_descriptors() {
-    let _test = SERVER_TEST
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
-    let resources = || {
-        (
-            threads(),
-            std::fs::read_dir("/proc/self/fd").unwrap().count(),
-        )
-    };
+    let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
+    let resources = || (threads(), std::fs::read_dir("/proc/self/fd").unwrap().count());
     let before = resources();
     for _ in 0..8 {
         drop(cpal::host_from_id(cpal::HostId::PulseAudio).unwrap());
     }
 
-    crate::workloads::wait_until(
-        "successful discovery retained workers/descriptors",
-        None,
-        || {
-            let after = resources();
-            if after.0 <= before.0 && after.1 <= before.1 {
-                return Some(());
-            }
+    crate::workloads::wait_until("successful discovery retained workers/descriptors", None, || {
+        let after = resources();
+        if after.0 <= before.0 && after.1 <= before.1 {
+            return Some(());
+        }
 
-            None
-        },
-    );
+        None
+    });
 }

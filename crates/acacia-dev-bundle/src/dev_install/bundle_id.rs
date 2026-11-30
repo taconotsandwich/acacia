@@ -9,9 +9,10 @@ impl BundleId {
         let valid_first = bytes
             .first()
             .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
-        let valid_rest = bytes.iter().skip(1).all(|byte| {
-            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'_' | b'-')
-        });
+        let valid_rest = bytes
+            .iter()
+            .skip(1)
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'_' | b'-'));
         if bytes.len() > 64 || !valid_first || !valid_rest {
             return Err(format!(
                 "invalid bundle id '{value}'; expected [a-z0-9][a-z0-9_-]{{0,63}}"

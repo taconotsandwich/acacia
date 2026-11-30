@@ -26,11 +26,7 @@ fn c_library(directory: &Path) -> PathBuf {
         .arg(&library)
         .output()
         .expect("prebuilt library tests require cc");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     library
 }
 
@@ -84,11 +80,7 @@ fn a_library_without_the_entry_fails() {
 fn a_universal_library_is_refused() {
     let directory = tempfile::tempdir().unwrap();
     let library = directory.path().join("libc_plugin.dylib");
-    std::fs::write(
-        &library,
-        [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    )
-    .unwrap();
+    std::fs::write(&library, [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).unwrap();
     assert!(matches!(
         validate_prebuilt_library(&library, "aarch64-apple-darwin", LIBRARY),
         Err(PrebuiltLibraryError::Universal { .. })

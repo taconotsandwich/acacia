@@ -34,19 +34,10 @@ impl<H: ControlHost> AudioMixer<H> {
             .map(|send| send.level)
     }
 
-    pub fn set_send(
-        &mut self,
-        source: BusId,
-        target: BusId,
-        level: f32,
-        tap: SendTap,
-    ) -> Result<(), AudioError> {
+    pub fn set_send(&mut self, source: BusId, target: BusId, level: f32, tap: SendTap) -> Result<(), AudioError> {
         let mut proposed = self.layout.copy(&self.memory)?;
         if !proposed.set_send(source, target, level, tap) {
-            return Err(invalid(
-                "send",
-                "invalid send, cycle, or send capacity exhausted",
-            ));
+            return Err(invalid("send", "invalid send, cycle, or send capacity exhausted"));
         }
         self.sender.send(AudioCommand::SetBusSend {
             source,
@@ -63,21 +54,11 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn remove_send(
-        &mut self,
-        source: BusId,
-        target: BusId,
-        tap: SendTap,
-    ) -> Result<(), AudioError> {
+    pub fn remove_send(&mut self, source: BusId, target: BusId, tap: SendTap) -> Result<(), AudioError> {
         self.set_send(source, target, 0.0, tap)
     }
 
-    pub fn set_sidechain(
-        &mut self,
-        bus: BusId,
-        key: BusId,
-        settings: Sidechain,
-    ) -> Result<(), AudioError> {
+    pub fn set_sidechain(&mut self, bus: BusId, key: BusId, settings: Sidechain) -> Result<(), AudioError> {
         self.change_sidechain(
             bus,
             Some(SidechainDuck {
@@ -94,20 +75,12 @@ impl<H: ControlHost> AudioMixer<H> {
         self.change_sidechain(bus, None)
     }
 
-    fn change_sidechain(
-        &mut self,
-        bus: BusId,
-        sidechain: Option<SidechainDuck>,
-    ) -> Result<(), AudioError> {
+    fn change_sidechain(&mut self, bus: BusId, sidechain: Option<SidechainDuck>) -> Result<(), AudioError> {
         let mut proposed = self.layout.copy(&self.memory)?;
         if !proposed.set_sidechain(bus, sidechain) {
-            return Err(invalid(
-                "sidechain",
-                "invalid key, parameters, or routing cycle",
-            ));
+            return Err(invalid("sidechain", "invalid key, parameters, or routing cycle"));
         }
-        self.sender
-            .send(AudioCommand::SetBusSidechain { bus, sidechain })?;
+        self.sender.send(AudioCommand::SetBusSidechain { bus, sidechain })?;
         self.layout = proposed;
         Ok(())
     }

@@ -4,9 +4,8 @@ use acacia_ecs::Phase;
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::systems::{
     SkinnedMorphSyncCache, animation_transform_propagate, apply_transform_animation_targets,
-    collect_animation_controller_outputs, collect_socket_attachment_sources,
-    root_motion_clear_deactivated, sync_morph_targets_to_render, sync_skinned_mesh_renderers,
-    update_socket_attachments,
+    collect_animation_controller_outputs, collect_socket_attachment_sources, root_motion_clear_deactivated,
+    sync_morph_targets_to_render, sync_skinned_mesh_renderers, update_socket_attachments,
 };
 
 pub struct AnimationPlugin3D;
@@ -18,11 +17,8 @@ impl Plugin for AnimationPlugin3D {
             app.add_resource(SkinnedMorphSyncCache::default());
         }
 
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "AnimEvaluate",
-            root_motion_clear_deactivated,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "AnimEvaluate", root_motion_clear_deactivated);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "AnimationControllerOutputs",
@@ -53,16 +49,10 @@ impl Plugin for AnimationPlugin3D {
             "SocketAttachmentSources",
             collect_socket_attachment_sources,
         );
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "SocketAttachments",
-            update_socket_attachments,
-        );
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "SocketChildTransforms",
-            animation_transform_propagate,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "SocketAttachments", update_socket_attachments);
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "SocketChildTransforms", animation_transform_propagate);
 
         for (before, after) in [
             ("AnimationControllerOutputs", "AnimationTransformTargets"),
@@ -78,8 +68,7 @@ impl Plugin for AnimationPlugin3D {
             ("SocketAttachmentSources", "SocketAttachments"),
             ("SocketAttachments", "SocketChildTransforms"),
         ] {
-            app.schedule
-                .configure_set_order(Phase::PreRender, before, after);
+            app.schedule.configure_set_order(Phase::PreRender, before, after);
         }
         for consumer in [
             "FrustumCull",

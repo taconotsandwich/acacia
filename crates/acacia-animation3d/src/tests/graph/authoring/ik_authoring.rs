@@ -8,8 +8,8 @@ use glam::{Mat4, Quat, Vec3};
 
 use crate::graph::authoring::schema::node_kind;
 use crate::graph::authoring::{
-    AnimationGraphDescriptorKeys as Keys, IkEdit, IkRowKind, ik_edit, ik_issues, ik_rows,
-    ik_skeleton, ik_solve, is_ik_node,
+    AnimationGraphDescriptorKeys as Keys, IkEdit, IkRowKind, ik_edit, ik_issues, ik_rows, ik_skeleton, ik_solve,
+    is_ik_node,
 };
 use crate::skeleton::{BoneTransform, Skeleton};
 
@@ -89,16 +89,8 @@ struct Vars {
 
 fn variables() -> Vars {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    let target = builder.variable(
-        "target",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([1.0, 1.0, 0.0])),
-    );
-    let pole = builder.variable(
-        "pole",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([0.0, 1.0, 2.0])),
-    );
+    let target = builder.variable("target", Keys::TYPE_VEC3, Some(GraphValue::Vec3([1.0, 1.0, 0.0])));
+    let pole = builder.variable("pole", Keys::TYPE_VEC3, Some(GraphValue::Vec3([0.0, 1.0, 2.0])));
     let weight = builder.variable("weight", Keys::TYPE_FLOAT, Some(GraphValue::F64(1.0)));
     Vars {
         builder,
@@ -113,17 +105,9 @@ fn two_bone(vars: &Vars) -> GraphNode {
     set(&mut node, Keys::PROPERTY_ROOT_BONE, "0");
     set(&mut node, Keys::PROPERTY_MID_BONE, "1");
     set(&mut node, Keys::PROPERTY_TIP_BONE, "2");
-    set(
-        &mut node,
-        Keys::PROPERTY_TARGET_PARAM,
-        &vars.target.to_string(),
-    );
+    set(&mut node, Keys::PROPERTY_TARGET_PARAM, &vars.target.to_string());
     set(&mut node, Keys::PROPERTY_POLE_PARAM, &vars.pole.to_string());
-    set(
-        &mut node,
-        Keys::PROPERTY_BLEND_WEIGHT,
-        &vars.weight.to_string(),
-    );
+    set(&mut node, Keys::PROPERTY_BLEND_WEIGHT, &vars.weight.to_string());
     node
 }
 
@@ -165,10 +149,7 @@ fn rows_read_the_defaults_lowering_assumes() {
     let chain = node(Keys::NODE_IK_CHAIN);
     assert_eq!(value_of(&chain, Keys::PROPERTY_SOLVER), "FABRIK");
     assert_eq!(value_of(&chain, Keys::PROPERTY_MAX_ITERATIONS), "10");
-    assert_eq!(
-        value_of(&chain, Keys::PROPERTY_CONVERGENCE_THRESHOLD),
-        "0.001"
-    );
+    assert_eq!(value_of(&chain, Keys::PROPERTY_CONVERGENCE_THRESHOLD), "0.001");
     assert_eq!(value_of(&chain, Keys::PROPERTY_POLE_PARAM), "");
     let pole = ik_rows(&chain)
         .into_iter()
@@ -192,9 +173,7 @@ fn rows_read_the_defaults_lowering_assumes() {
 fn an_edit_refuses_what_its_field_cannot_hold() {
     let mut chain = node(Keys::NODE_IK_CHAIN);
     let solver = Keys::PROPERTY_SOLVER;
-    let refused = |node: &GraphNode, path, value| {
-        ik_edit(node, IkEdit::Set { path, value }).expect_err(value)
-    };
+    let refused = |node: &GraphNode, path, value| ik_edit(node, IkEdit::Set { path, value }).expect_err(value);
     assert!(refused(&chain, solver, "Newton").contains("FABRIK"));
     assert!(refused(&chain, Keys::PROPERTY_SOFT_REACH, "fast").contains("number"));
     assert!(refused(&chain, Keys::PROPERTY_SOFT_REACH, "NaN").contains("number"));
@@ -279,26 +258,15 @@ fn a_chain_authored_through_edits_solves_with_either_solver() {
     for _ in 0..3 {
         add(&mut chain, Keys::PROPERTY_BONE_CHAIN);
     }
-    set(
-        &mut chain,
-        Keys::PROPERTY_TARGET_PARAM,
-        &vars.target.to_string(),
-    );
-    set(
-        &mut chain,
-        Keys::PROPERTY_BLEND_WEIGHT,
-        &vars.weight.to_string(),
-    );
+    set(&mut chain, Keys::PROPERTY_TARGET_PARAM, &vars.target.to_string());
+    set(&mut chain, Keys::PROPERTY_BLEND_WEIGHT, &vars.weight.to_string());
     assert_eq!(messages(&vars, &chain), Vec::<String>::new());
     for solver in ["FABRIK", "CCD"] {
         set(&mut chain, Keys::PROPERTY_SOLVER, solver);
         let solved = ik_solve(&vars.builder.graph, &chain, &skeleton, &BTreeMap::new())
             .unwrap_or_else(|error| panic!("{solver}: {error}"));
         let tip = model_position(&skeleton, &solved.pose, TIP);
-        assert!(
-            (tip - Vec3::new(1.0, 1.0, 0.0)).length() < 0.02,
-            "{solver}: {tip}"
-        );
+        assert!((tip - Vec3::new(1.0, 1.0, 0.0)).length() < 0.02, "{solver}: {tip}");
     }
 }
 
@@ -309,11 +277,7 @@ fn a_look_at_arrives_in_one_solve_and_an_invalid_one_says_why() {
     let mut look = node(Keys::NODE_LOOK_AT);
     add(&mut look, Keys::PROPERTY_BONE_CHAIN);
     set(&mut look, &format!("{}/0", Keys::PROPERTY_BONE_CHAIN), "1");
-    set(
-        &mut look,
-        Keys::PROPERTY_TARGET_PARAM,
-        &vars.target.to_string(),
-    );
+    set(&mut look, Keys::PROPERTY_TARGET_PARAM, &vars.target.to_string());
     assert_eq!(messages(&vars, &look), Vec::<String>::new());
     let solved = ik_solve(&vars.builder.graph, &look, &skeleton, &BTreeMap::new()).expect("solve");
     assert!(solved.pose[MID].rotation.angle_between(Quat::IDENTITY) > 0.1);
@@ -325,11 +289,7 @@ fn a_look_at_arrives_in_one_solve_and_an_invalid_one_says_why() {
     add(&mut look, Keys::PROPERTY_CHAIN_WEIGHTS);
     add(&mut look, Keys::PROPERTY_CHAIN_WEIGHTS);
     assert_issue(&vars, &look, "2 weights for 1 bones");
-    set(
-        &mut look,
-        &format!("{}/1", Keys::PROPERTY_CHAIN_WEIGHTS),
-        "2",
-    );
+    set(&mut look, &format!("{}/1", Keys::PROPERTY_CHAIN_WEIGHTS), "2");
     assert_issue(&vars, &look, "Weight 2 must be from 0 to 1");
 }
 
@@ -342,10 +302,7 @@ fn foot_placement_authors_without_a_world_and_leaves_the_rest_pose() {
     assert_issue(&vars, &foot, "Right Leg Chain Tip needs a bone");
     for (side_foot, side_chain) in [
         (Keys::PROPERTY_LEFT_FOOT_BONE, Keys::PROPERTY_LEFT_IK_CHAIN),
-        (
-            Keys::PROPERTY_RIGHT_FOOT_BONE,
-            Keys::PROPERTY_RIGHT_IK_CHAIN,
-        ),
+        (Keys::PROPERTY_RIGHT_FOOT_BONE, Keys::PROPERTY_RIGHT_IK_CHAIN),
     ] {
         set(&mut foot, side_foot, "2");
         // Choosing one bone of a leg holds the others' place.
@@ -363,11 +320,7 @@ fn foot_placement_authors_without_a_world_and_leaves_the_rest_pose() {
     assert_issue(&vars, &foot, "Left Foot Bone is not at the end");
     set(&mut foot, Keys::PROPERTY_HIP_BONE, "3");
     assert_issue(&vars, &foot, "Hip Bone is not above the left leg");
-    set(
-        &mut foot,
-        &format!("{}/1", Keys::PROPERTY_RIGHT_IK_CHAIN),
-        "3",
-    );
+    set(&mut foot, &format!("{}/1", Keys::PROPERTY_RIGHT_IK_CHAIN), "3");
     assert_issue(&vars, &foot, "'tip' does not hang below 'side'");
 }
 
@@ -383,11 +336,7 @@ fn full_body_records_author_what_lowering_reads() {
     assert_issue(&vars, &body, "Effector 1 Position Target needs a variable");
     set(&mut body, &format!("{effector}/bone_index"), "2");
     let target = vars.target.to_string();
-    set(
-        &mut body,
-        &format!("{effector}/target_position_param"),
-        &target,
-    );
+    set(&mut body, &format!("{effector}/target_position_param"), &target);
     set(
         &mut body,
         &format!("{effector}/target_rotation_param"),
@@ -401,24 +350,10 @@ fn full_body_records_author_what_lowering_reads() {
     set(&mut body, &z_limit, "limited");
     assert_eq!(value_of(&body, &format!("{z_limit}/min")), "-45");
     assert_eq!(value_of(&body, &format!("{z_limit}/max")), "45");
-    set(
-        &mut body,
-        &format!("{settings}/0/preferred_angles"),
-        "1, 2, 3",
-    );
-    assert_eq!(
-        value_of(&body, &format!("{settings}/0/preferred_angles")),
-        "1, 2, 3"
-    );
-    set(
-        &mut body,
-        &format!("{settings}/0/use_preferred_angles"),
-        "true",
-    );
-    assert_eq!(
-        value_of(&body, &format!("{settings}/0/use_preferred_angles")),
-        "true"
-    );
+    set(&mut body, &format!("{settings}/0/preferred_angles"), "1, 2, 3");
+    assert_eq!(value_of(&body, &format!("{settings}/0/preferred_angles")), "1, 2, 3");
+    set(&mut body, &format!("{settings}/0/use_preferred_angles"), "true");
+    assert_eq!(value_of(&body, &format!("{settings}/0/use_preferred_angles")), "true");
     set(&mut body, Keys::PROPERTY_ROOT_BEHAVIOR, "Pinned");
     assert_eq!(messages(&vars, &body), Vec::<String>::new());
 
@@ -431,22 +366,13 @@ fn full_body_records_author_what_lowering_reads() {
 
     set(&mut body, &format!("{z_limit}/min"), "10");
     set(&mut body, &format!("{z_limit}/max"), "5");
-    assert_issue(
-        &vars,
-        &body,
-        "Bone Setting 1 Z Limit minimum 10 is above its maximum 5",
-    );
-    let error =
-        ik_solve(&vars.builder.graph, &body, &skeleton, &BTreeMap::new()).expect_err("bad limit");
+    assert_issue(&vars, &body, "Bone Setting 1 Z Limit minimum 10 is above its maximum 5");
+    let error = ik_solve(&vars.builder.graph, &body, &skeleton, &BTreeMap::new()).expect_err("bad limit");
     assert!(error.contains("greater than max"), "{error}");
     // Freeing the axis drops the limit, as an absent field means.
     set(&mut body, &z_limit, "free");
     assert_eq!(value_of(&body, &z_limit), "free");
-    assert!(
-        ik_rows(&body)
-            .iter()
-            .all(|row| row.path != format!("{z_limit}/min"))
-    );
+    assert!(ik_rows(&body).iter().all(|row| row.path != format!("{z_limit}/min")));
 
     set(&mut body, &format!("{effector}/strength"), "2");
     assert_issue(&vars, &body, "Effector 1 Strength must be from 0 to 1");
@@ -483,26 +409,10 @@ fn issues_name_what_the_skeleton_rules_out() {
     assert_eq!(unloaded[0].path, Keys::PROPERTY_TARGET_PARAM);
 
     set(&mut node, Keys::PROPERTY_TIP_BONE, "2");
-    set(
-        &mut node,
-        Keys::PROPERTY_TARGET_PARAM,
-        &vars.weight.to_string(),
-    );
-    assert_issue(
-        &vars,
-        &node,
-        "Target needs a vector variable, but 'weight' is not one",
-    );
-    set(
-        &mut node,
-        Keys::PROPERTY_TARGET_PARAM,
-        &VariableId::new().to_string(),
-    );
-    assert_issue(
-        &vars,
-        &node,
-        "Target names a variable that no longer exists",
-    );
+    set(&mut node, Keys::PROPERTY_TARGET_PARAM, &vars.weight.to_string());
+    assert_issue(&vars, &node, "Target needs a vector variable, but 'weight' is not one");
+    set(&mut node, Keys::PROPERTY_TARGET_PARAM, &VariableId::new().to_string());
+    assert_issue(&vars, &node, "Target names a variable that no longer exists");
 }
 
 #[test]
@@ -540,9 +450,8 @@ fn a_chain_needs_two_bones_in_order_and_a_sane_solver() {
     set(&mut chain, Keys::PROPERTY_SOFT_REACH, "1.5");
     assert_issue(&vars, &chain, "Soft Reach Fraction must be from 0 to 1");
     // A solver string from a hand-edited source is reported, not lost.
-    chain.properties.insert(
-        key(Keys::PROPERTY_SOLVER),
-        GraphValue::String("Newton".to_owned()),
-    );
+    chain
+        .properties
+        .insert(key(Keys::PROPERTY_SOLVER), GraphValue::String("Newton".to_owned()));
     assert_issue(&vars, &chain, "Solver is 'Newton'");
 }

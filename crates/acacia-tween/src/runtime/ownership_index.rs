@@ -56,10 +56,8 @@ impl OwnershipIndex {
         }
         playback.ownership_keys = keys;
         self.reserved += keys;
-        self.entries
-            .reserve(self.reserved.saturating_sub(self.entries.len()));
-        self.heads
-            .reserve(self.reserved.saturating_sub(self.heads.len()));
+        self.entries.reserve(self.reserved.saturating_sub(self.entries.len()));
+        self.heads.reserve(self.reserved.saturating_sub(self.heads.len()));
     }
 
     pub(super) fn remove(&mut self, playback: &mut Playback) {
@@ -67,13 +65,7 @@ impl OwnershipIndex {
         self.reserved -= playback.ownership_keys;
     }
 
-    pub(super) fn activate(
-        &mut self,
-        id: SlotId,
-        node: usize,
-        target: &ResolvedTarget,
-        owned: &mut OwnedEntries,
-    ) {
+    pub(super) fn activate(&mut self, id: SlotId, node: usize, target: &ResolvedTarget, owned: &mut OwnedEntries) {
         for key in target.ownership_keys() {
             let head = self.heads.entry(key).or_insert(NONE);
             let next = *head;
@@ -104,10 +96,7 @@ impl OwnershipIndex {
         for node in &mut playback.nodes {
             for index in node.owned_entries.drain(..) {
                 let Entry {
-                    key,
-                    previous,
-                    next,
-                    ..
+                    key, previous, next, ..
                 } = self.entries[index as usize];
                 if previous != NONE {
                     self.entries[previous as usize].next = next;
@@ -125,10 +114,7 @@ impl OwnershipIndex {
         }
     }
 
-    pub(super) fn candidates<'a>(
-        &'a self,
-        target: &ResolvedTarget,
-    ) -> impl Iterator<Item = Writer> + 'a {
+    pub(super) fn candidates<'a>(&'a self, target: &ResolvedTarget) -> impl Iterator<Item = Writer> + 'a {
         target.ownership_keys().flat_map(move |key| {
             let mut index = self.heads.get(&key).copied().unwrap_or(NONE);
             core::iter::from_fn(move || {

@@ -9,12 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_video::{BackendId, default_registry};
 
 use crate::conformance::{
-    BACKEND_TOLERANCES, BackendTolerance, ConformanceVerdict, RAV1D_BACKEND_NAME,
-    committed_fixtures, run_every_backend,
+    BACKEND_TOLERANCES, BackendTolerance, ConformanceVerdict, RAV1D_BACKEND_NAME, committed_fixtures, run_every_backend,
 };
 
-const MANIFEST: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/manifest.json");
+const MANIFEST: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/manifest.json");
 
 #[test]
 fn every_backend_the_decode_contract_names_produces_a_row_and_none_of_them_is_a_silent_pass() {
@@ -59,12 +57,7 @@ fn every_backend_the_decode_contract_names_produces_a_row_and_none_of_them_is_a_
                 "backend {} was not run for no stated reason",
                 run.backend
             );
-            assert_eq!(
-                run.passed(),
-                0,
-                "backend {} was not run yet claims passes",
-                run.backend
-            );
+            assert_eq!(run.passed(), 0, "backend {} was not run yet claims passes", run.backend);
         }
     }
 }
@@ -194,19 +187,14 @@ fn manifest_expectations() -> BTreeMap<String, bool> {
         if let Some(value) = quoted_value(line, "      \"file\": ") {
             current = Some(value.to_owned());
         } else if line == "      \"reference\": {" {
-            let file = current
-                .take()
-                .expect("a reference follows its fixture file");
+            let file = current.take().expect("a reference follows its fixture file");
             expectations.insert(file, false);
         } else if line == "      \"reference\": null," {
             let file = current.take().expect("a null reference follows its file");
             expectations.insert(file, true);
         }
     }
-    assert!(
-        !expectations.is_empty(),
-        "the manifest lists at least one fixture"
-    );
+    assert!(!expectations.is_empty(), "the manifest lists at least one fixture");
     assert!(
         current.is_none(),
         "every manifest fixture states whether it has a reference"

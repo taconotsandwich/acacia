@@ -24,10 +24,7 @@ impl RetargetBinding<'_> {
         scratch: &mut RetargetScratch,
     ) -> Result<(), RetargetError> {
         let goals = || self.map.goals.iter().filter(|goal| goal.weight > 0.0);
-        let Some(last_source) = goals()
-            .map(|goal| goal.source_root.max(goal.source_tip))
-            .max()
-        else {
+        let Some(last_source) = goals().map(|goal| goal.source_root.max(goal.source_tip)).max() else {
             return Ok(());
         };
         model_pass(
@@ -73,11 +70,9 @@ impl RetargetBinding<'_> {
             });
         }
         scratch.chain.clear();
-        scratch.chain.extend(
-            goal.chain
-                .iter()
-                .map(|&bone| pose.transforms[bone as usize]),
-        );
+        scratch
+            .chain
+            .extend(goal.chain.iter().map(|&bone| pose.transforms[bone as usize]));
         match goal.chain[..] {
             [root, mid, tip] => {
                 let Some(pole) = self.pole(&scratch.target_models, root, mid, tip, target) else {
@@ -108,11 +103,7 @@ impl RetargetBinding<'_> {
         pose.transforms[tip as usize].rotation =
             (parent.conjugate() * scratch.target_rotations[tip as usize]).normalize();
         for &bone in &goal.chain {
-            validate_pose(
-                &pose.transforms[bone as usize],
-                SkeletonSide::Target,
-                bone as usize,
-            )?;
+            validate_pose(&pose.transforms[bone as usize], SkeletonSide::Target, bone as usize)?;
         }
         Ok(())
     }
@@ -125,8 +116,7 @@ impl RetargetBinding<'_> {
     /// nothing bends, a segment or the goal distance is too short for the
     /// solver, or the bend runs along the goal direction.
     fn pole(&self, models: &[Mat4], root: u16, mid: u16, tip: u16, goal: Vec3) -> Option<Vec3> {
-        let [root_position, mid_position, tip_position] =
-            [root, mid, tip].map(|bone| position(models, bone));
+        let [root_position, mid_position, tip_position] = [root, mid, tip].map(|bone| position(models, bone));
         let solvable = |to: Vec3, from: Vec3| {
             let length = to.distance(from);
             length.is_finite() && length >= MIN_LENGTH
@@ -137,16 +127,13 @@ impl RetargetBinding<'_> {
         {
             return None;
         }
-        let bend =
-            off_axis(mid_position - root_position, tip_position - root_position).or_else(|| {
-                let rest = &self.target.rest_pose;
-                let rest_mid = rest[mid as usize];
-                let rest_tip = rest_mid
-                    .to_mat4()
-                    .transform_point3(rest[tip as usize].translation);
-                let bend = off_axis(rest_mid.translation, rest_tip)?;
-                Some(models[root as usize].transform_vector3(bend))
-            })?;
+        let bend = off_axis(mid_position - root_position, tip_position - root_position).or_else(|| {
+            let rest = &self.target.rest_pose;
+            let rest_mid = rest[mid as usize];
+            let rest_tip = rest_mid.to_mat4().transform_point3(rest[tip as usize].translation);
+            let bend = off_axis(rest_mid.translation, rest_tip)?;
+            Some(models[root as usize].transform_vector3(bend))
+        })?;
         off_axis(bend, goal - root_position)?;
         Some(root_position + bend)
     }

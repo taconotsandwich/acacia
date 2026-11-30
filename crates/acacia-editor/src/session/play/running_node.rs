@@ -8,9 +8,7 @@ use std::sync::Arc;
 
 use super::live_edits::live_edits;
 use crate::play::LiveNodeEdit;
-use crate::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-};
+use crate::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use crate::state::{EditorState, EditorStateError, Node};
 
 impl EditorSession {
@@ -22,13 +20,7 @@ impl EditorSession {
     /// Whether an edit to `id` must resolve through the running world. The
     /// backend checks existence even before a panel has fetched its nodes.
     pub(crate) fn is_running_only_node(&self, id: &str) -> bool {
-        self.play_session_state().is_active()
-            && !self
-                .workspace
-                .state
-                .expanded_nodes()
-                .iter()
-                .any(|node| node.id == id)
+        self.play_session_state().is_active() && !self.workspace.state.expanded_nodes().iter().any(|node| node.id == id)
     }
 
     /// Edit `id`, a node only the running game holds, with `write`, and send
@@ -41,11 +33,9 @@ impl EditorSession {
         write: impl FnOnce(&mut EditorState) -> Result<(), EditorStateError>,
     ) -> EditorCommandResult {
         match self.write_running_node(id, named, write) {
-            Ok(()) => EditorCommandResult::succeeded(
-                "Edited the running node.",
-                "play",
-                vec![EditorRefreshHint::Inspector],
-            ),
+            Ok(()) => {
+                EditorCommandResult::succeeded("Edited the running node.", "play", vec![EditorRefreshHint::Inspector])
+            }
             Err(error) => {
                 let message = format!("Running node edit blocked: {error}");
                 self.workspace.state.report_error(&message, "play");
@@ -70,13 +60,9 @@ impl EditorSession {
         }
         let node = self.play.node_for_edit(id)?;
         let mut state = self.workspace.state.for_running_node(node);
-        let before = state
-            .node_data_for_live_edit(id)
-            .map_err(|error| error.to_string())?;
+        let before = state.node_data_for_live_edit(id).map_err(|error| error.to_string())?;
         write(&mut state).map_err(|error| error.to_string())?;
-        let after = state
-            .node_data_for_live_edit(id)
-            .map_err(|error| error.to_string())?;
+        let after = state.node_data_for_live_edit(id).map_err(|error| error.to_string())?;
         for edit in live_edits(named, &before, &after) {
             self.play.apply_node(&after, &edit)?;
         }

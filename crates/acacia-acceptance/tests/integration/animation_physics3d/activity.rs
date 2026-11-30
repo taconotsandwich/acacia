@@ -19,25 +19,13 @@ fn disabled_animator_releases_ownership_and_resumes_control_when_enabled() {
             .enter(0.4)
             .unwrap();
         tick(&mut app);
-        let weight = app
-            .world
-            .get::<RagdollControl>(controller)
-            .unwrap()
-            .weight();
-        assert!(
-            app.world
-                .get::<RagdollControl>(controller)
-                .unwrap()
-                .owns_root_motion()
-        );
+        let weight = app.world.get::<RagdollControl>(controller).unwrap().weight();
+        assert!(app.world.get::<RagdollControl>(controller).unwrap().owns_root_motion());
 
         if disable_parent {
             app.world.set_active(parent, false);
         } else {
-            assert!(
-                app.world
-                    .set_component_enabled::<Animator3D>(controller, false)
-            );
+            assert!(app.world.set_component_enabled::<Animator3D>(controller, false));
         }
         tick(&mut app);
         {
@@ -49,10 +37,7 @@ fn disabled_animator_releases_ownership_and_resumes_control_when_enabled() {
         if disable_parent {
             app.world.set_active(parent, true);
         } else {
-            assert!(
-                app.world
-                    .set_component_enabled::<Animator3D>(controller, true)
-            );
+            assert!(app.world.set_component_enabled::<Animator3D>(controller, true));
         }
         tick(&mut app);
         tick(&mut app);
@@ -91,11 +76,7 @@ fn disabled_controller_does_not_compete_for_a_body() {
     let (controller, body) = scene(&mut app, BodyType3D::Kinematic, 1.0);
     app.world.insert(controller, RagdollControl::new(1));
     let (other, _) = scene(&mut app, BodyType3D::Kinematic, 1.0);
-    app.world
-        .get_component_mut::<RagdollMapping>(other)
-        .unwrap()
-        .bones[0]
-        .body = body;
+    app.world.get_component_mut::<RagdollMapping>(other).unwrap().bones[0].body = body;
     app.world.insert(other, RagdollControl::new(1));
     assert!(app.world.set_component_enabled::<Animator3D>(other, false));
     tick(&mut app);
@@ -106,12 +87,7 @@ fn disabled_controller_does_not_compete_for_a_body() {
         .enter(0.0)
         .unwrap();
     tick(&mut app);
-    assert!(
-        app.world
-            .get::<RagdollControl>(controller)
-            .unwrap()
-            .owns_root_motion()
-    );
+    assert!(app.world.get::<RagdollControl>(controller).unwrap().owns_root_motion());
     assert_eq!(
         app.world.get::<Rigidbody3D>(body).unwrap().body_type,
         BodyType3D::Dynamic

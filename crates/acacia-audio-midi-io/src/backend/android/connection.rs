@@ -37,9 +37,7 @@ impl Connection {
                     .call_static_method(
                         class,
                         jni::jni_str!("open"),
-                        jni::jni_sig!(
-                            "(Landroid/content/Context;IIZJ)Lcom/acacia/audio/MidiConnection;"
-                        ),
+                        jni::jni_sig!("(Landroid/content/Context;IIZJ)Lcom/acacia/audio/MidiConnection;"),
                         &[
                             activity.into(),
                             JValue::Int(device),
@@ -53,12 +51,7 @@ impl Connection {
                     Ok(object) => Ok((object, vm)),
                     Err(error) => {
                         env.exception_clear();
-                        let _ = env.call_method(
-                            object,
-                            jni::jni_str!("close"),
-                            jni::jni_sig!("()V"),
-                            &[],
-                        );
+                        let _ = env.call_method(object, jni::jni_str!("close"), jni::jni_sig!("()V"), &[]);
                         env.exception_clear();
                         Err(error)
                     }

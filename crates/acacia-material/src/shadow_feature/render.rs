@@ -67,8 +67,7 @@ impl RenderFeature for ShadowFeature {
                     let Some(shadow_state) = world.get_resource::<ShadowState>() else {
                         return;
                     };
-                    let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>()
-                    else {
+                    let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                         return;
                     };
                     let Some(casters) = world.get_resource::<ShadowCasters>() else {
@@ -81,21 +80,17 @@ impl RenderFeature for ShadowFeature {
                         return;
                     }
 
-                    let Ok(cascade_vp_buf) = res.buffers.get(shadow_pipeline.cascade_vp_buffer)
-                    else {
+                    let Ok(cascade_vp_buf) = res.buffers.get(shadow_pipeline.cascade_vp_buffer) else {
                         return;
                     };
-                    let Ok(cascade_vp_bg) =
-                        res.gpu
-                            .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                                label: Some("shadow_cascade_vp_array"),
-                                layout: &shadow_pipeline.cascade_vp_bg_layout,
-                                entries: &[acacia_gpu::api::BindGroupEntry {
-                                    binding: 0,
-                                    resource: cascade_vp_buf.as_entire_binding(),
-                                }],
-                            })
-                    else {
+                    let Ok(cascade_vp_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("shadow_cascade_vp_array"),
+                        layout: &shadow_pipeline.cascade_vp_bg_layout,
+                        entries: &[acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: cascade_vp_buf.as_entire_binding(),
+                        }],
+                    }) else {
                         tracing::warn!("failed to create cascade shadow bind group");
                         return;
                     };
@@ -116,10 +111,7 @@ impl RenderFeature for ShadowFeature {
                             cascade_pipeline,
                             shadow_pipeline.static_cascade_pipeline.as_ref().unwrap(),
                         ),
-                        shadow_state
-                            .cascades
-                            .iter()
-                            .map(|cascade| cascade.view_proj),
+                        shadow_state.cascades.iter().map(|cascade| cascade.view_proj),
                     );
                 });
             });
@@ -152,11 +144,7 @@ impl RenderFeature for ShadowFeature {
 
                 // Cascades only tile the atlas in the fallback (non-multiview)
                 // path; otherwise they live in the `shadow_cascades` array.
-                let cascade_tiles: &[CascadeData] = if use_multiview {
-                    &[]
-                } else {
-                    &shadow_state.cascades
-                };
+                let cascade_tiles: &[CascadeData] = if use_multiview { &[] } else { &shadow_state.cascades };
 
                 if cascade_tiles.is_empty() || casters.is_empty() {
                     return;
@@ -186,17 +174,14 @@ impl RenderFeature for ShadowFeature {
                         continue;
                     };
 
-                    let Ok(light_vp_bg) =
-                        res.gpu
-                            .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                                label: Some("shadow_light_vp"),
-                                layout: &shadow_pipeline.light_vp_bg_layout,
-                                entries: &[acacia_gpu::api::BindGroupEntry {
-                                    binding: 0,
-                                    resource: vp_buffer.as_entire_binding(),
-                                }],
-                            })
-                    else {
+                    let Ok(light_vp_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("shadow_light_vp"),
+                        layout: &shadow_pipeline.light_vp_bg_layout,
+                        entries: &[acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: vp_buffer.as_entire_binding(),
+                        }],
+                    }) else {
                         tracing::warn!("failed to create shadow view-projection bind group");
                         continue;
                     };

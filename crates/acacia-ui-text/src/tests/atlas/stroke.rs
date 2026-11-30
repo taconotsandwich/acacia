@@ -7,18 +7,11 @@ use super::*;
 fn a_stroke_is_its_own_entry_and_a_zero_stroke_is_the_fill() {
     let fill = upright(cosmic_text::fontdb::ID::dummy(), 42, 16.0, 2.0);
     let stroked = fill.stroked(3.0);
-    assert_ne!(
-        fill, stroked,
-        "a stroke is a different bitmap from the fill"
-    );
+    assert_ne!(fill, stroked, "a stroke is a different bitmap from the fill");
     assert_eq!(stroked.stroke_width(), 3.0);
     assert_eq!(fill.stroke_width(), 0.0);
     assert_eq!(fill.stroked(0.0), fill, "a zero-width pen is no stroke");
-    assert_ne!(
-        stroked,
-        fill.stroked(3.5),
-        "each pen width keeps its own entry"
-    );
+    assert_ne!(stroked, fill.stroked(3.5), "each pen width keeps its own entry");
 }
 
 /// The pen is centred on the outline, so the stroke bitmap reaches half the
@@ -70,8 +63,5 @@ fn a_stroke_rasterizes_the_band_along_the_outline() {
         "a 2px pen leaves the middle of a {}px stem empty",
         fill.width
     );
-    assert!(
-        stroke_pixels.contains(&u8::MAX),
-        "the band along the outline is solid"
-    );
+    assert!(stroke_pixels.contains(&u8::MAX), "the band along the outline is solid");
 }

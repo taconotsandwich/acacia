@@ -22,11 +22,7 @@ mod samples;
 use samples::*;
 use std::{collections::BTreeMap, path::Path};
 
-pub(super) fn run(
-    root: &Path,
-    selection: &BenchmarkSelection,
-    options: &BenchOptions,
-) -> Result<bool, String> {
+pub(super) fn run(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions) -> Result<bool, String> {
     run_at(
         root,
         selection,
@@ -35,12 +31,7 @@ pub(super) fn run(
     )
 }
 
-fn run_at(
-    root: &Path,
-    selection: &BenchmarkSelection,
-    options: &BenchOptions,
-    home: &Path,
-) -> Result<bool, String> {
+fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, home: &Path) -> Result<bool, String> {
     let _storage = storage::retention::reserve(home)?;
     let key = &options.set;
     let mut artifact = super::prepare::build_at(root, selection, &options.set, home)?;
@@ -61,12 +52,7 @@ fn run_at(
     let mut quiet_session = selection
         .targets
         .iter()
-        .any(|target| {
-            needs_quiet(
-                target,
-                &target.cases.iter().map(String::as_str).collect::<Vec<_>>(),
-            )
-        })
+        .any(|target| needs_quiet(target, &target.cases.iter().map(String::as_str).collect::<Vec<_>>()))
         .then(|| super::quiet::Session::begin(options.quiet));
     let raw = home.join("raw").join(&attempt_id);
     let mut samples = Vec::new();
@@ -86,9 +72,7 @@ fn run_at(
                     .iter()
                     .any(|sample| run.sample_targets.get(&sample.id) == Some(&target.id))
             })
-            .and_then(|run| {
-                storage::environment_difference(&artifact, &run.artifact, &target.id, false)
-            });
+            .and_then(|run| storage::environment_difference(&artifact, &run.artifact, &target.id, false));
         let reference = reference_programs
             .iter()
             .find(|program| program.target == target.id && comparison_reason.is_none());
@@ -97,11 +81,7 @@ fn run_at(
         let groups = if grouped {
             vec![None]
         } else {
-            target
-                .cases
-                .iter()
-                .map(|case| Some(case.as_str()))
-                .collect()
+            target.cases.iter().map(|case| Some(case.as_str())).collect()
         };
         for case in groups {
             let cases = case.map_or_else(
@@ -109,11 +89,9 @@ fn run_at(
                 |case| vec![case],
             );
             let reference = reference.filter(|_| {
-                baseline.as_ref().is_some_and(|run| {
-                    run.samples
-                        .iter()
-                        .any(|sample| within_cases(&sample.id, &cases))
-                })
+                baseline
+                    .as_ref()
+                    .is_some_and(|run| run.samples.iter().any(|sample| within_cases(&sample.id, &cases)))
             });
             let timed = needs_quiet(target, &cases);
             for sample in unqualified(target, &cases, "").samples {
@@ -128,12 +106,7 @@ fn run_at(
                     .get("ACACIA_BENCH_UNAVAILABLE")
                     .map(|value| format!("UNAVAILABLE {value}"));
                 if let Some(reason) = program.environment.get("ACACIA_BENCH_PREPARATION_FAILED") {
-                    mark_failed(
-                        target,
-                        &cases,
-                        &format!("preparation: {reason}"),
-                        &mut samples,
-                    );
+                    mark_failed(target, &cases, &format!("preparation: {reason}"), &mut samples);
                     break 'repeats;
                 }
                 if let Some(reason) = reason {
@@ -158,12 +131,7 @@ fn run_at(
                             } else {
                                 &reference_target
                             };
-                            let mut batch = execute::collect(
-                                measured_target,
-                                executable,
-                                case,
-                                &folder.join(kind),
-                            )?;
+                            let mut batch = execute::collect(measured_target, executable, case, &folder.join(kind))?;
                             for sample in &batch.samples {
                                 sample_targets.insert(sample.id.clone(), target.id.clone());
                             }
@@ -176,10 +144,9 @@ fn run_at(
                                     baseline
                                         .as_ref()
                                         .filter(|run| {
-                                            run.samples.iter().any(|sample| {
-                                                run.sample_targets.get(&sample.id)
-                                                    == Some(&target.id)
-                                            })
+                                            run.samples
+                                                .iter()
+                                                .any(|sample| run.sample_targets.get(&sample.id) == Some(&target.id))
                                         })
                                         .map(|run| &run.artifact)
                                         .or(context_seen.then_some(&artifact)),
@@ -198,11 +165,7 @@ fn run_at(
                                         } else {
                                             "REFERENCE"
                                         },
-                                        if sample.failed.is_some() {
-                                            "FAILED"
-                                        } else {
-                                            "LIMIT"
-                                        },
+                                        if sample.failed.is_some() { "FAILED" } else { "LIMIT" },
                                         sample.id,
                                         sample.metric,
                                         sample.failed
@@ -235,11 +198,7 @@ fn run_at(
                 }
                 let mut current = None;
                 let mut previous = None;
-                for candidate in if repeat % 2 == 0 {
-                    [true, false]
-                } else {
-                    [false, true]
-                } {
+                for candidate in if repeat % 2 == 0 { [true, false] } else { [false, true] } {
                     let executable = if candidate {
                         Some(&program)
                     } else {
@@ -267,11 +226,7 @@ fn run_at(
                                 target,
                                 &cases,
                                 &error,
-                                if candidate {
-                                    &mut samples
-                                } else {
-                                    &mut references
-                                },
+                                if candidate { &mut samples } else { &mut references },
                             );
                             println!(
                                 "{} FAILED {label}: {error}; raw: {}",
@@ -291,9 +246,9 @@ fn run_at(
                                 baseline
                                     .as_ref()
                                     .filter(|run| {
-                                        run.samples.iter().any(|sample| {
-                                            run.sample_targets.get(&sample.id) == Some(&target.id)
-                                        })
+                                        run.samples
+                                            .iter()
+                                            .any(|sample| run.sample_targets.get(&sample.id) == Some(&target.id))
                                     })
                                     .map(|run| &run.artifact)
                                     .or(context_seen.then_some(&artifact)),
@@ -313,13 +268,7 @@ fn run_at(
                     }
                     continue 'repeats;
                 };
-                if let Some(reason) = timing_reason(
-                    target,
-                    timed,
-                    &current,
-                    previous.as_ref(),
-                    &mut quiet_session,
-                ) {
+                if let Some(reason) = timing_reason(target, timed, &current, previous.as_ref(), &mut quiet_session) {
                     for sample in &mut current.samples {
                         if sample.metric.quiet() {
                             sample.inconclusive = Some(reason.clone());
@@ -335,9 +284,7 @@ fn run_at(
                 }
                 if let Some(reason) = &comparison_reason {
                     previous = None;
-                    references.retain(|sample: &Sample| {
-                        sample_targets.get(&sample.id) != Some(&target.id)
-                    });
+                    references.retain(|sample: &Sample| sample_targets.get(&sample.id) != Some(&target.id));
                     for sample in &mut samples {
                         if sample_targets.get(&sample.id) == Some(&target.id) {
                             storage::disqualify_environment(sample, reason);
@@ -349,14 +296,10 @@ fn run_at(
                     let expected: &mut Vec<(String, String, Option<usize>)> = expected;
                     if expected.len() != signature.len()
                         || expected.iter().zip(&signature).any(|(old, new)| {
-                            old.0 != new.0
-                                || old.1 != new.1
-                                || matches!((old.2, new.2), (Some(a), Some(b)) if a != b)
+                            old.0 != new.0 || old.1 != new.1 || matches!((old.2, new.2), (Some(a), Some(b)) if a != b)
                         })
                     {
-                        let error = format!(
-                            "{label}: measurement identities or counts changed between repeats"
-                        );
+                        let error = format!("{label}: measurement identities or counts changed between repeats");
                         mark_failed(target, &cases, &error, &mut samples);
                         println!("FAILED {label}: {error}; raw: {}", folder.display());
                     } else {
@@ -384,10 +327,7 @@ fn run_at(
                             .iter()
                             .any(|old| old.id == sample.id && old.metric == sample.metric)
                         {
-                            storage::disqualify_environment(
-                                sample,
-                                &storage::missing_reason(baseline, sample),
-                            );
+                            storage::disqualify_environment(sample, &storage::missing_reason(baseline, sample));
                         }
                     }
                 }
@@ -432,10 +372,7 @@ fn run_at(
         if super::metrics::absolute(sample)?.is_some() {
             inconclusive = true;
             if let Some(reason) = &sample.failed {
-                println!(
-                    "REFERENCE FAILED {} ({:?}): {reason}",
-                    sample.id, sample.metric
-                );
+                println!("REFERENCE FAILED {} ({:?}): {reason}", sample.id, sample.metric);
             } else {
                 println!("REFERENCE LIMIT {} ({:?})", sample.id, sample.metric);
             }
@@ -456,8 +393,7 @@ fn repeat_signature(batch: &Batch) -> Vec<(String, String, Option<usize>)> {
             (
                 sample.id.clone(),
                 format!("{:?}", sample.metric),
-                (sample.inconclusive.is_none() && sample.failed.is_none())
-                    .then_some(sample.values.len()),
+                (sample.inconclusive.is_none() && sample.failed.is_none()).then_some(sample.values.len()),
             )
         })
         .collect::<Vec<_>>();

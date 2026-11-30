@@ -25,7 +25,8 @@ const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\
 const SNAPSHOT: &str = "type = \"acacia.audio.audiosnapshot\"\nname = \"top\"\npriority = 2\nfuture_key = \"kept\"\nfade_in_seconds = 0.25\nfade_out_seconds = 0.5\n";
 // The project's fixture has one snapshot, and this page blends two: an imported
 // document it does not use otherwise becomes the other, before anything reads it.
-const OTHER: &str = "type = \"acacia.audio.audiosnapshot\"\nname = \"low\"\npriority = 1\nbus_volumes = [[\"Music\", -12.0]]\n";
+const OTHER: &str =
+    "type = \"acacia.audio.audiosnapshot\"\nname = \"low\"\npriority = 1\nbus_volumes = [[\"Music\", -12.0]]\n";
 
 fn snapshot_page(text: &'static str) -> Documents {
     let write = move |session: &mut acacia_editor::session::EditorSession| {
@@ -181,9 +182,7 @@ fn an_audition_shows_what_the_runtime_makes_of_the_blend() {
     // What it said is of the text it heard, and an edit retires it.
     editor.type_into(VOLUME, "-9");
     editor.click(SET_VOLUME);
-    editor.settle("the old reading goes", |editor| {
-        editor.shown(RESULT).is_empty()
-    });
+    editor.settle("the old reading goes", |editor| editor.shown(RESULT).is_empty());
 
     editor.type_into(LAYERS, "assets/audio/nothing.acaciadata=1");
     editor.click(AUDITION);

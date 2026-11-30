@@ -18,8 +18,7 @@ pub(super) fn clear(color: Color, kind: PackedColorKind) -> Color {
             a: 0.0,
         },
         PackedColorKind::Normal => {
-            let half =
-                [color.r, color.g, color.b].map(|value| half::f16::from_f64(value).to_bits());
+            let half = [color.r, color.g, color.b].map(|value| half::f16::from_f64(value).to_bits());
             if half.iter().all(|bits| bits & 0x7fff == 0) {
                 return Color::TRANSPARENT;
             }

@@ -54,16 +54,11 @@ pub trait QueryFilter<P: ActivityPolicy> {
 /// The enable track of `component` that filters under `P` consult: only
 /// [`Active`] treats a disabled component as absent. `None` under
 /// [`IncludeInactive`] or when the table lacks the column.
-fn enable_track<P: ActivityPolicy>(
-    table: &ArchetypeTable,
-    component: ComponentTypeId,
-) -> Option<&ActivityBits> {
+fn enable_track<P: ActivityPolicy>(table: &ArchetypeTable, component: ComponentTypeId) -> Option<&ActivityBits> {
     if P::KIND != ActivityPolicyKind::Active {
         return None;
     }
-    table
-        .change_trackers(component)
-        .map(ComponentChangeTrackers::activity)
+    table.change_trackers(component).map(ComponentChangeTrackers::activity)
 }
 
 /// Filter: the row has component T. Under [`Active`], T must also be
@@ -202,11 +197,7 @@ impl<'w> ChangeFilterFetch<'w> {
     }
 
     fn activated_chunk_may_match<P: ActivityPolicy>(&self, chunk: usize, read: ChangeRead) -> bool {
-        P::KIND == ActivityPolicyKind::Active
-            && self
-                .trackers
-                .activity()
-                .activated_chunk_may_match(chunk, read)
+        P::KIND == ActivityPolicyKind::Active && self.trackers.activity().activated_chunk_may_match(chunk, read)
     }
 
     /// Whether `P` sees the row's T at all: under [`Active`], T is enabled.
@@ -215,8 +206,7 @@ impl<'w> ChangeFilterFetch<'w> {
     }
 
     fn activated<P: ActivityPolicy>(&self, row: usize, read: ChangeRead) -> bool {
-        P::KIND == ActivityPolicyKind::Active
-            && read.contains(self.trackers.activity().activation(row).activated)
+        P::KIND == ActivityPolicyKind::Active && read.contains(self.trackers.activity().activation(row).activated)
     }
 }
 
@@ -240,13 +230,11 @@ impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Changed<T> {
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
-        fetch.trackers.changed_chunk_may_match(chunk, read)
-            || fetch.activated_chunk_may_match::<P>(chunk, read)
+        fetch.trackers.changed_chunk_may_match(chunk, read) || fetch.activated_chunk_may_match::<P>(chunk, read)
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
-        fetch.visible::<P>(row)
-            && (read.contains(fetch.trackers.get(row).changed) || fetch.activated::<P>(row, read))
+        fetch.visible::<P>(row) && (read.contains(fetch.trackers.get(row).changed) || fetch.activated::<P>(row, read))
     }
 }
 
@@ -286,13 +274,11 @@ impl<P: ActivityPolicy, T: Component + 'static> QueryFilter<P> for Added<T> {
     }
 
     fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
-        fetch.trackers.added_chunk_may_match(chunk, read)
-            || fetch.activated_chunk_may_match::<P>(chunk, read)
+        fetch.trackers.added_chunk_may_match(chunk, read) || fetch.activated_chunk_may_match::<P>(chunk, read)
     }
 
     fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
-        fetch.visible::<P>(row)
-            && (read.contains(fetch.trackers.get(row).added) || fetch.activated::<P>(row, read))
+        fetch.visible::<P>(row) && (read.contains(fetch.trackers.get(row).added) || fetch.activated::<P>(row, read))
     }
 }
 

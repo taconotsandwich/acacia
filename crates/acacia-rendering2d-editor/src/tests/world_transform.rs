@@ -57,8 +57,8 @@ fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents()
                 scale: parent_transform.scale.to_array(),
             });
         }
-        let mut child = Node::new_with_dimension("child", "Child", NodeDimension::D2)
-            .with_transform_2d(TransformData2D {
+        let mut child =
+            Node::new_with_dimension("child", "Child", NodeDimension::D2).with_transform_2d(TransformData2D {
                 position: child_transform.position.to_array(),
                 rotation: child_transform.rotation,
                 scale: child_transform.scale.to_array(),
@@ -77,9 +77,7 @@ fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents()
         let expected = if general {
             child_transform.to_global()
         } else {
-            parent_transform
-                .to_global()
-                .combined_with_local(&child_transform)
+            parent_transform.to_global().combined_with_local(&child_transform)
         };
         for (actual, expected) in f64_vec(&value, "position")
             .into_iter()
@@ -87,10 +85,7 @@ fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents()
         {
             assert!((actual - f64::from(expected)).abs() < 0.0001);
         }
-        for (actual, expected) in f64_vec(&value, "scale")
-            .into_iter()
-            .zip(expected.scale.to_array())
-        {
+        for (actual, expected) in f64_vec(&value, "scale").into_iter().zip(expected.scale.to_array()) {
             assert!((actual - f64::from(expected)).abs() < 0.0001);
         }
         assert!((f64_field(&value, "rotation") - f64::from(expected.rotation)).abs() < 0.0001);

@@ -28,10 +28,7 @@ fn canonical_component_entry(
         acacia_node::file::COMPONENT_FIELDS_FIELD.to_string(),
         acacia_binary::Value::Table(encoded),
     );
-    (
-        key.descriptor_id().to_string(),
-        acacia_binary::Value::Table(payload),
-    )
+    (key.descriptor_id().to_string(), acacia_binary::Value::Table(payload))
 }
 
 /// The MeshFilter3D/MeshRenderer3D descriptors exactly as the render package
@@ -61,34 +58,26 @@ fn render3d_component_manifest() -> DescriptorManifest {
         ComponentDimension::Requires3D,
     );
     mesh_renderer.enableable = true;
-    mesh_renderer
-        .fields
-        .push(acacia_api_desc::field_descriptor!(
-            "Material",
-            "Material",
-            FieldType::AssetRef { asset_type: None },
-        ));
-    mesh_renderer
-        .fields
-        .push(acacia_api_desc::field_descriptor!(
-            "SortLayer",
-            "Sort Layer",
-            FieldType::U32,
-        ));
-    mesh_renderer
-        .fields
-        .push(acacia_api_desc::field_descriptor!(
-            "SortOrder",
-            "Sort Order",
-            FieldType::U32,
-        ));
-    mesh_renderer
-        .fields
-        .push(acacia_api_desc::field_descriptor!(
-            "CastsShadows",
-            "Casts Shadows",
-            FieldType::Bool,
-        ));
+    mesh_renderer.fields.push(acacia_api_desc::field_descriptor!(
+        "Material",
+        "Material",
+        FieldType::AssetRef { asset_type: None },
+    ));
+    mesh_renderer.fields.push(acacia_api_desc::field_descriptor!(
+        "SortLayer",
+        "Sort Layer",
+        FieldType::U32,
+    ));
+    mesh_renderer.fields.push(acacia_api_desc::field_descriptor!(
+        "SortOrder",
+        "Sort Order",
+        FieldType::U32,
+    ));
+    mesh_renderer.fields.push(acacia_api_desc::field_descriptor!(
+        "CastsShadows",
+        "Casts Shadows",
+        FieldType::Bool,
+    ));
 
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(mesh_filter);
@@ -106,10 +95,7 @@ fn canonical_mesh_components(mesh_id: &str, material_id: &str) -> acacia_binary:
     let (renderer_key, renderer_payload) = canonical_component_entry(
         "acacia.render3d.MeshRenderer3D",
         &[
-            (
-                "Material",
-                acacia_binary::Value::String(material_id.to_string()),
-            ),
+            ("Material", acacia_binary::Value::String(material_id.to_string())),
             ("SortLayer", acacia_binary::Value::Integer(0)),
             ("SortOrder", acacia_binary::Value::Integer(0)),
             ("CastsShadows", acacia_binary::Value::Boolean(true)),
@@ -123,21 +109,20 @@ fn canonical_mesh_components(mesh_id: &str, material_id: &str) -> acacia_binary:
 /// root node plus mesh-bearing descendants whose components are stored in
 /// canonical form. Mirrors crate.glb (Crate cube with a Knob sphere child).
 fn imported_fragment_node_file() -> NodeFile {
-    let node_3d =
-        |id: u128, name: &str, parent: Option<u128>, components: acacia_binary::Table| NodeData {
-            id: Uuid::from_u128(id),
-            name: name.into(),
-            order: 0,
-            parent: parent.map(Uuid::from_u128),
-            dimension: Some("3d".into()),
-            transform_3d: Some(TransformData3D::default()),
-            transform_2d: None,
-            components,
-            scripts: acacia_binary::Table::new(),
-            refs: Default::default(),
-            instance: None,
-            overrides: None,
-        };
+    let node_3d = |id: u128, name: &str, parent: Option<u128>, components: acacia_binary::Table| NodeData {
+        id: Uuid::from_u128(id),
+        name: name.into(),
+        order: 0,
+        parent: parent.map(Uuid::from_u128),
+        dimension: Some("3d".into()),
+        transform_3d: Some(TransformData3D::default()),
+        transform_2d: None,
+        components,
+        scripts: acacia_binary::Table::new(),
+        refs: Default::default(),
+        instance: None,
+        overrides: None,
+    };
     let mut knob = node_3d(
         0x802,
         "Knob",
@@ -209,10 +194,7 @@ fn imported_fragment_canonical_components_show_field_values_in_inspector() {
             mesh_row.value, mesh_id,
             "{name} Mesh shows the fragment's mesh id, not a default"
         );
-        assert!(
-            !mesh_row.is_overridden,
-            "{name} Mesh matches the fragment baseline"
-        );
+        assert!(!mesh_row.is_overridden, "{name} Mesh matches the fragment baseline");
         let material_row = snapshot
             .inspector_fields
             .iter()
@@ -237,9 +219,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
 
     let mut state = EditorState::default();
     state.set_component_manifest(render3d_component_manifest());
-    state
-        .node_asset_sources
-        .insert(path.to_string(), fragment.clone());
+    state.node_asset_sources.insert(path.to_string(), fragment.clone());
     attach_world_document(&mut state);
     state.set_nodes(vec![imported_fragment_instance(&instance_id, path)]);
 
@@ -271,10 +251,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
     // merge lands it inside the canonical payload, not next to it.
     let renderer_key = DescriptorKey::new("acacia.render3d.MeshRenderer3D").unwrap();
     let material_field_id = FieldId::from_component_field(&renderer_key, "Material").to_string();
-    let overrides = state.nodes[0]
-        .overrides
-        .as_ref()
-        .expect("override delta recorded");
+    let overrides = state.nodes[0].overrides.as_ref().expect("override delta recorded");
     let delta_fields = overrides
         .get("nodes")
         .and_then(acacia_binary::Value::as_table)
@@ -306,8 +283,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
         },
         nodes: vec![state.nodes[0].to_node_data().unwrap()],
     };
-    let (expanded, _metas) =
-        acacia_node::expand_all_instances(world, &mut CloneResolver(fragment)).unwrap();
+    let (expanded, _metas) = acacia_node::expand_all_instances(world, &mut CloneResolver(fragment)).unwrap();
     let knob = expanded
         .nodes
         .iter()
@@ -328,9 +304,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
     let decoded = acacia_node::file::decode_component_fields(&renderer_descriptor, &payload.fields)
         .expect("merged field ids stay manifest-mappable");
     assert_eq!(
-        decoded
-            .get("Material")
-            .and_then(acacia_binary::Value::as_str),
+        decoded.get("Material").and_then(acacia_binary::Value::as_str),
         Some(new_material),
         "engine expansion carries the overridden material"
     );
@@ -339,10 +313,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
     state
         .revert_instance_property(&knob_id, "MeshRenderer3D", "Material")
         .unwrap();
-    assert!(
-        state.nodes[0].overrides.is_none(),
-        "revert prunes the canonical delta"
-    );
+    assert!(state.nodes[0].overrides.is_none(), "revert prunes the canonical delta");
 }
 
 #[test]
@@ -399,12 +370,7 @@ fn set_transform_on_node_asset_child_records_transform_override() {
     state.select_node(&child_id);
 
     state
-        .set_node_transform(
-            &child_id,
-            [2.0, 3.0, 4.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [1.0, 1.0, 1.0],
-        )
+        .set_node_transform(&child_id, [2.0, 3.0, 4.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])
         .unwrap();
 
     let child = state
@@ -413,10 +379,7 @@ fn set_transform_on_node_asset_child_records_transform_override() {
         .find(|node| node.id == child_id)
         .expect("expanded child");
     assert_eq!(child.position, [2.0, 3.0, 4.0]);
-    let overrides = state.nodes[0]
-        .overrides
-        .as_ref()
-        .expect("transform override delta");
+    let overrides = state.nodes[0].overrides.as_ref().expect("transform override delta");
     let transform = overrides["nodes"][child_source_id.to_string().as_str()]["transform_3d"]
         .as_table()
         .expect("child transform override");

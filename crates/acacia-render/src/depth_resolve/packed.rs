@@ -19,19 +19,12 @@ impl PackedResolveGpu {
         }
     }
 
-    pub(super) fn new(
-        gpu: &GpuDevice,
-        library: &acacia_shader::ShaderLibrary,
-    ) -> Result<Self, GpuError> {
+    pub(super) fn new(gpu: &GpuDevice, library: &acacia_shader::ShaderLibrary) -> Result<Self, GpuError> {
         let shader = |define: &str| -> Result<ResolveShader, GpuError> {
             let package = library
-                .package(&VariantKey::new(
-                    SHADER,
-                    [define.to_owned()].into_iter().collect(),
-                ))
+                .package(&VariantKey::new(SHADER, [define.to_owned()].into_iter().collect()))
                 .map_err(|error| GpuError::Command(error.to_string()))?;
-            let mut resolved =
-                ResolveShader::new(gpu, package, Some(TextureSampleType::Uint), false)?;
+            let mut resolved = ResolveShader::new(gpu, package, Some(TextureSampleType::Uint), false)?;
             if define == "NORMAL_FLOAT" {
                 let texture = |binding, sample_type| BindGroupLayoutEntry {
                     binding,
@@ -43,21 +36,19 @@ impl PackedResolveGpu {
                     },
                     count: None,
                 };
-                resolved.bind_group_layout =
-                    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                        label: Some("packed_normal_resolve"),
-                        entries: &[
-                            texture(0, TextureSampleType::Depth),
-                            texture(1, TextureSampleType::Uint),
-                            texture(2, TextureSampleType::Float { filterable: false }),
-                        ],
-                    })?;
-                resolved.pipeline_layout =
-                    gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-                        label: Some("packed_normal_resolve"),
-                        bind_group_layouts: &[Some(&resolved.bind_group_layout)],
-                        immediate_size: 0,
-                    })?;
+                resolved.bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                    label: Some("packed_normal_resolve"),
+                    entries: &[
+                        texture(0, TextureSampleType::Depth),
+                        texture(1, TextureSampleType::Uint),
+                        texture(2, TextureSampleType::Float { filterable: false }),
+                    ],
+                })?;
+                resolved.pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+                    label: Some("packed_normal_resolve"),
+                    bind_group_layouts: &[Some(&resolved.bind_group_layout)],
+                    immediate_size: 0,
+                })?;
             }
             Ok(resolved)
         };

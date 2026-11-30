@@ -1,9 +1,8 @@
 use std::collections::{BTreeSet, HashSet};
 
 use acacia_gpu::{
-    ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeTextureLayout,
-    ComputeTextureSampleType, ComputeUniformField, ComputeUniformLayout, ShaderEntryPoint,
-    ShaderOverride,
+    ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeTextureLayout, ComputeTextureSampleType,
+    ComputeUniformField, ComputeUniformLayout, ShaderEntryPoint, ShaderOverride,
 };
 use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage, ShaderStages};
 use acacia_shader::{ComputeShaderMetadata, Shader};
@@ -39,14 +38,12 @@ pub(crate) struct EntryBufferBindingRequirement {
     pub minimum_size: u64,
 }
 
-pub(super) fn prepare_variants(
-    registries: &[CrateRegistry],
-) -> Result<Vec<PreparedVariant>, String> {
+pub(super) fn prepare_variants(registries: &[CrateRegistry]) -> Result<Vec<PreparedVariant>, String> {
     let mut prepared = Vec::new();
     for (crate_name, sets) in registries {
         for set in *sets {
-            let variants = acacia_shader::validate_variant_set(set)
-                .map_err(|error| format!("crate '{crate_name}': {error}"))?;
+            let variants =
+                acacia_shader::validate_variant_set(set).map_err(|error| format!("crate '{crate_name}': {error}"))?;
             for variant in variants {
                 prepared.push(prepare_variant(variant)?);
             }
@@ -167,8 +164,7 @@ pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<Prepar
             }
         }
         used_bindings.sort_by_key(|binding| (binding.group, binding.binding));
-        buffer_binding_requirements
-            .sort_by_key(|requirement| (requirement.binding.group, requirement.binding.binding));
+        buffer_binding_requirements.sort_by_key(|requirement| (requirement.binding.group, requirement.binding.binding));
         entry_metadata.push(EntryMetadata {
             used_bindings,
             sized_bindings,
@@ -202,9 +198,7 @@ pub(super) fn shader_asset(variant: &PreparedVariant) -> Result<Shader, String> 
     })
 }
 
-fn reflect_compute_metadata(
-    variant: &PreparedVariant,
-) -> Result<Option<ComputeShaderMetadata>, String> {
+fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeShaderMetadata>, String> {
     let mut kernels = Vec::new();
     let mut used_bindings = BTreeSet::new();
     for (entry, metadata) in variant.entries.iter().zip(&variant.entry_metadata) {
@@ -350,9 +344,10 @@ fn reflect_uniform_fields(
     match inner {
         naga::TypeInner::Struct { members, .. } => {
             for member in members {
-                let name = member.name.clone().ok_or_else(|| {
-                    format!("uniform block '{global_name}' contains an unnamed field")
-                })?;
+                let name = member
+                    .name
+                    .clone()
+                    .ok_or_else(|| format!("uniform block '{global_name}' contains an unnamed field"))?;
                 output.push(ComputeUniformField {
                     name,
                     offset: usize::try_from(member.offset)
@@ -393,9 +388,7 @@ fn overrides(module: &naga::Module) -> Result<Vec<ShaderOverride>, String> {
             }
         };
         if !used_ids.insert(id) {
-            return Err(format!(
-                "shader contains duplicate pipeline override ID {id}"
-            ));
+            return Err(format!("shader contains duplicate pipeline override ID {id}"));
         }
         result.push(ShaderOverride {
             name,
@@ -438,10 +431,7 @@ fn stage_bits(value: ShaderStage) -> ShaderStages {
     }
 }
 
-pub(super) fn needs_array_length(
-    ty: naga::Handle<naga::Type>,
-    arena: &naga::UniqueArena<naga::Type>,
-) -> bool {
+pub(super) fn needs_array_length(ty: naga::Handle<naga::Type>, arena: &naga::UniqueArena<naga::Type>) -> bool {
     match &arena[ty].inner {
         naga::TypeInner::Struct { members, .. } => members.last().is_some_and(|member| {
             matches!(

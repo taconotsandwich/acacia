@@ -24,16 +24,12 @@ pub(crate) fn exists(
         73 => component_exists!(
             73,
             acacia_environment::Atmosphere,
-            world
-                .get_component::<acacia_environment::Atmosphere>(entity)
-                .is_some()
+            world.get_component::<acacia_environment::Atmosphere>(entity).is_some()
         ),
         74 => component_exists!(
             74,
             acacia_environment::SkyCubemap,
-            world
-                .get_component::<acacia_environment::SkyCubemap>(entity)
-                .is_some()
+            world.get_component::<acacia_environment::SkyCubemap>(entity).is_some()
         ),
         75 => component_exists!(
             75,

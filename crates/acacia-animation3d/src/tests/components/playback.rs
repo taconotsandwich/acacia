@@ -45,19 +45,11 @@ fn animator() -> Animator3D {
     Animator3D::new(ID, 0, &ParameterLayout::default())
 }
 
-fn play(
-    animator: &mut Animator3D,
-    montage: &Montage,
-    replacement: SlotReplacement,
-) -> PlaybackHandle {
+fn play(animator: &mut Animator3D, montage: &Montage, replacement: SlotReplacement) -> PlaybackHandle {
     animator.play_montage(montage, ID, MontagePlayOptions::new(replacement))
 }
 
-fn advance(
-    animator: &mut Animator3D,
-    montage: &Montage,
-    dt: f32,
-) -> HashMap<String, Vec<ActiveMontageSample>> {
+fn advance(animator: &mut Animator3D, montage: &Montage, dt: f32) -> HashMap<String, Vec<ActiveMontageSample>> {
     let shared = Arc::new(montage.clone());
     let mut samples = HashMap::new();
     let mut ended = Vec::new();
@@ -71,10 +63,7 @@ fn advance(
 }
 
 fn state(result: PlaybackResult, contribution: PlaybackContribution) -> PlaybackStatus {
-    PlaybackStatus {
-        result,
-        contribution,
-    }
+    PlaybackStatus { result, contribution }
 }
 
 #[test]
@@ -88,10 +77,7 @@ fn normal_completion_ends_the_result_before_the_fade_ends_the_contribution() {
     );
 
     advance(&mut animator, &montage, 1.0);
-    assert_eq!(
-        animator.playback_status(handle).result,
-        PlaybackResult::Active
-    );
+    assert_eq!(animator.playback_status(handle).result, PlaybackResult::Active);
 
     let samples = advance(&mut animator, &montage, 1.0);
     assert_eq!(
@@ -213,10 +199,7 @@ fn blend_out_replacement_keeps_the_old_pose_under_the_new_one_without_authority(
         Err(MontageSectionError::NotActive)
     );
     animator.stop_playback(old, PlaybackStop::BlendOut);
-    assert_eq!(
-        animator.playback_status(old).result,
-        PlaybackResult::Interrupted
-    );
+    assert_eq!(animator.playback_status(old).result, PlaybackResult::Interrupted);
     assert_eq!(animator.montage_instances()["slot"].handle, new);
     assert_eq!(animator.outgoing_montages().len(), 1);
 }
@@ -261,10 +244,7 @@ fn a_slot_keeps_a_bounded_number_of_fades() {
     for _ in 0..MAX_OUTGOING_MONTAGES_PER_SLOT + 1 {
         last = play(&mut animator, &montage, SlotReplacement::BlendOut);
     }
-    assert_eq!(
-        animator.outgoing_montages().len(),
-        MAX_OUTGOING_MONTAGES_PER_SLOT
-    );
+    assert_eq!(animator.outgoing_montages().len(), MAX_OUTGOING_MONTAGES_PER_SLOT);
     assert_eq!(
         animator.playback_status(first),
         state(PlaybackResult::Interrupted, PlaybackContribution::None)
@@ -279,13 +259,8 @@ fn a_jump_keeps_the_playback_active_and_moves_its_completion() {
     let handle = play(&mut animator, &montage, SlotReplacement::Reject);
     advance(&mut animator, &montage, 0.5);
 
-    animator
-        .montage_jump_to_section(handle, &montage, "last")
-        .unwrap();
-    assert_eq!(
-        animator.playback_status(handle).result,
-        PlaybackResult::Active
-    );
+    animator.montage_jump_to_section(handle, &montage, "last").unwrap();
+    assert_eq!(animator.playback_status(handle).result, PlaybackResult::Active);
     assert_eq!(animator.montage_instances()["slot"].current_section, 1);
     assert_eq!(
         animator.montage_jump_to_section(handle, &montage, "missing"),
@@ -293,18 +268,12 @@ fn a_jump_keeps_the_playback_active_and_moves_its_completion() {
     );
 
     advance(&mut animator, &montage, 1.0);
-    assert_eq!(
-        animator.playback_status(handle).result,
-        PlaybackResult::Completed
-    );
+    assert_eq!(animator.playback_status(handle).result, PlaybackResult::Completed);
     assert_eq!(
         animator.montage_jump_to_section(handle, &montage, "first"),
         Err(MontageSectionError::NotActive)
     );
-    assert_eq!(
-        animator.playback_status(handle).result,
-        PlaybackResult::Completed
-    );
+    assert_eq!(animator.playback_status(handle).result, PlaybackResult::Completed);
 }
 
 #[test]
@@ -318,10 +287,7 @@ fn a_relink_extends_a_playback_and_reports_unknown_sections() {
     for _ in 0..8 {
         advance(&mut animator, &montage, 0.5);
     }
-    assert_eq!(
-        animator.playback_status(handle).result,
-        PlaybackResult::Active
-    );
+    assert_eq!(animator.playback_status(handle).result, PlaybackResult::Active);
     assert_eq!(
         animator.montage_set_next_section(handle, &montage, "last", "missing"),
         Err(MontageSectionError::UnknownSection)
@@ -342,10 +308,7 @@ fn results_outlive_many_updates_and_release_reclaims_them() {
     for _ in 0..1000 {
         advance(&mut animator, &montage, 0.1);
     }
-    assert_eq!(
-        animator.playback_status(handle).result,
-        PlaybackResult::Cancelled
-    );
+    assert_eq!(animator.playback_status(handle).result, PlaybackResult::Cancelled);
 
     animator.release_playback(handle);
     assert_eq!(animator.playback_status(handle), PlaybackStatus::UNKNOWN);
@@ -359,10 +322,7 @@ fn old_results_are_evicted_past_the_retention_bound() {
     for _ in 0..PLAYBACK_RESULT_RETENTION {
         play(&mut animator, &montage, SlotReplacement::Cut);
     }
-    assert_eq!(
-        animator.playback_status(oldest).result,
-        PlaybackResult::Interrupted
-    );
+    assert_eq!(animator.playback_status(oldest).result, PlaybackResult::Interrupted);
     play(&mut animator, &montage, SlotReplacement::Cut);
     assert_eq!(animator.playback_status(oldest), PlaybackStatus::UNKNOWN);
 }
@@ -389,18 +349,10 @@ fn a_lost_asset_ends_playback_as_target_lost_and_a_loading_one_waits() {
     let handle = play(&mut animator, &montage, SlotReplacement::Reject);
     let (mut samples, mut ended) = (HashMap::new(), Vec::new());
 
-    animator.advance_montages(
-        0.5,
-        |_| MontageAssetState::Loading,
-        &mut samples,
-        &mut ended,
-    );
+    animator.advance_montages(0.5, |_| MontageAssetState::Loading, &mut samples, &mut ended);
     assert_eq!(animator.montage_instances()["slot"].cursor, 0.0);
     assert!(samples.is_empty());
-    assert_eq!(
-        animator.playback_status(handle).result,
-        PlaybackResult::Active
-    );
+    assert_eq!(animator.playback_status(handle).result, PlaybackResult::Active);
 
     animator.advance_montages(0.5, |_| MontageAssetState::Lost, &mut samples, &mut ended);
     assert_eq!(
@@ -417,9 +369,7 @@ fn a_reloaded_asset_without_the_current_section_loses_the_target() {
     shrunk.sections.truncate(1);
     let mut animator = animator();
     let handle = play(&mut animator, &full, SlotReplacement::Reject);
-    animator
-        .montage_jump_to_section(handle, &full, "last")
-        .unwrap();
+    animator.montage_jump_to_section(handle, &full, "last").unwrap();
     advance(&mut animator, &shrunk, 0.1);
     assert_eq!(
         animator.playback_status(handle),
@@ -433,10 +383,7 @@ fn a_montage_with_no_sections_is_rejected() {
     empty.sections.clear();
     let mut animator = animator();
     let handle = play(&mut animator, &empty, SlotReplacement::Cut);
-    assert_eq!(
-        animator.playback_status(handle).result,
-        PlaybackResult::Rejected
-    );
+    assert_eq!(animator.playback_status(handle).result, PlaybackResult::Rejected);
     assert!(!animator.is_montage_active("slot"));
 }
 
@@ -450,12 +397,7 @@ fn an_issued_handle_reads_active_until_its_request_applies() {
         animator.playback_status(handle),
         state(PlaybackResult::Active, PlaybackContribution::None)
     );
-    animator.play_montage_as(
-        handle,
-        &montage,
-        ID,
-        MontagePlayOptions::new(SlotReplacement::Reject),
-    );
+    animator.play_montage_as(handle, &montage, ID, MontagePlayOptions::new(SlotReplacement::Reject));
     assert_eq!(
         animator.playback_status(handle),
         state(PlaybackResult::Active, PlaybackContribution::Active)
@@ -463,10 +405,7 @@ fn an_issued_handle_reads_active_until_its_request_applies() {
 
     let refused = animator.issue_playback();
     animator.reject_playback(refused, PlaybackOwner::NONE);
-    assert_eq!(
-        animator.playback_status(refused).result,
-        PlaybackResult::Rejected
-    );
+    assert_eq!(animator.playback_status(refused).result, PlaybackResult::Rejected);
 }
 
 #[test]
@@ -501,10 +440,7 @@ fn releasing_an_owner_stops_its_playbacks_its_way_and_reclaims_its_results() {
     assert!(!animator.is_montage_active("fading"));
     assert!(!animator.is_montage_active("cut"));
     assert!(animator.is_montage_active("other"));
-    assert_eq!(
-        animator.playback_status(other_handle).result,
-        PlaybackResult::Active
-    );
+    assert_eq!(animator.playback_status(other_handle).result, PlaybackResult::Active);
     let outgoing = animator.outgoing_montages();
     assert_eq!(outgoing.len(), 1);
     assert_eq!(outgoing[0].instance.handle, fading_handle);
@@ -518,19 +454,13 @@ fn releasing_no_owner_stops_nothing() {
     let mut animator = animator();
     let handle = play(&mut animator, &montage, SlotReplacement::Reject);
     animator.release_owner(PlaybackOwner::NONE);
-    assert_eq!(
-        animator.playback_status(handle).result,
-        PlaybackResult::Active
-    );
+    assert_eq!(animator.playback_status(handle).result, PlaybackResult::Active);
 }
 
 #[test]
 fn playbacks_ending_on_one_update_record_results_in_slot_order() {
     let slots = ["a", "b", "c", "d", "e", "f", "g", "h"];
-    let montages: Vec<_> = slots
-        .iter()
-        .map(|slot| montage_on(slot, 0.0, 0.0))
-        .collect();
+    let montages: Vec<_> = slots.iter().map(|slot| montage_on(slot, 0.0, 0.0)).collect();
     let run = || {
         let mut animator = animator();
         for montage in &montages {

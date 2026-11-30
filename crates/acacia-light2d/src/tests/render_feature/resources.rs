@@ -62,12 +62,7 @@ impl Fixture {
     ) -> LightDrawResources2D {
         let key = acacia_shader::VariantKey::new("light2d", light2d_defines(encoded));
         let background_uniform = background.map_or([0.0; 4], |color| {
-            [
-                color.r as f32,
-                color.g as f32,
-                color.b as f32,
-                color.a as f32,
-            ]
+            [color.r as f32, color.g as f32, color.b as f32, color.a as f32]
         });
         let view_buffer = self
             .gpu
@@ -87,19 +82,13 @@ impl Fixture {
             &view_buffer,
             background,
             format,
-            &mut feature
-                .resources
-                .lock()
-                .expect("light pipeline cache poisoned"),
+            &mut feature.resources.lock().expect("light pipeline cache poisoned"),
         )
         .unwrap()
     }
 }
 
-fn light_layout(
-    gpu: &acacia_gpu::GpuDevice,
-    visibility: gpu::ShaderStages,
-) -> gpu::BindGroupLayout {
+fn light_layout(gpu: &acacia_gpu::GpuDevice, visibility: gpu::ShaderStages) -> gpu::BindGroupLayout {
     gpu.create_bind_group_layout(&gpu::BindGroupLayoutDescriptor {
         label: Some("light draw fixture storage"),
         entries: &[gpu::BindGroupLayoutEntry {
@@ -158,27 +147,16 @@ fn light_pipeline_reuse_respects_format_blending_package_and_light_layout() {
     };
     let mut fixture = Fixture::new(gpu);
     let feature = LightRenderFeature2D::new();
-    let draw = |fixture: &Fixture, encoded, background, format| {
-        fixture.draw(&feature, encoded, background, format, [0.0; 4])
-    };
+    let draw =
+        |fixture: &Fixture, encoded, background, format| fixture.draw(&feature, encoded, background, format, [0.0; 4]);
     let first = draw(
         &fixture,
         false,
         Some(gpu::Color::BLACK),
         gpu::TextureFormat::Rgba8UnormSrgb,
     );
-    let plain = draw(
-        &fixture,
-        false,
-        Some(gpu::Color::BLACK),
-        gpu::TextureFormat::Rgba8Unorm,
-    );
-    let encoded = draw(
-        &fixture,
-        true,
-        Some(gpu::Color::BLACK),
-        gpu::TextureFormat::Rgba8Unorm,
-    );
+    let plain = draw(&fixture, false, Some(gpu::Color::BLACK), gpu::TextureFormat::Rgba8Unorm);
+    let encoded = draw(&fixture, true, Some(gpu::Color::BLACK), gpu::TextureFormat::Rgba8Unorm);
     let loading = draw(&fixture, false, None, gpu::TextureFormat::Rgba8UnormSrgb);
     assert!(first.pipeline != plain.pipeline);
     assert!(plain.pipeline != encoded.pipeline);
@@ -204,10 +182,7 @@ fn light_pipeline_reuse_respects_format_blending_package_and_light_layout() {
         first.pipeline == rebound.pipeline,
         "structurally identical light layouts share the cached pipeline"
     );
-    fixture.light_layout = light_layout(
-        &fixture.gpu,
-        gpu::ShaderStages::VERTEX | gpu::ShaderStages::FRAGMENT,
-    );
+    fixture.light_layout = light_layout(&fixture.gpu, gpu::ShaderStages::VERTEX | gpu::ShaderStages::FRAGMENT);
     let changed = draw(
         &fixture,
         false,

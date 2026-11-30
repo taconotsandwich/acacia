@@ -2,9 +2,7 @@ use acacia_core::AssetId;
 
 use crate::error::AssetRegistryError;
 
-use super::{
-    AssetRegistry, RegistryEntry, asset_key_err, canonical_path_for_key, project_key_for_path,
-};
+use super::{AssetRegistry, RegistryEntry, asset_key_err, canonical_path_for_key, project_key_for_path};
 
 impl AssetRegistry {
     pub(crate) fn apply_independent_changes(&self, before: &Self, after: &Self) -> Option<Self> {
@@ -22,14 +20,8 @@ impl AssetRegistry {
             }
             merged.remove(*id);
         }
-        for entry in after
-            .entries
-            .iter()
-            .filter(|entry| changed.contains(&entry.id))
-        {
-            if merged.lookup_by_path(&entry.path).is_some()
-                || merged.lookup_by_key(&entry.key).is_some()
-            {
+        for entry in after.entries.iter().filter(|entry| changed.contains(&entry.id)) {
+            if merged.lookup_by_path(&entry.path).is_some() || merged.lookup_by_key(&entry.key).is_some() {
                 return None;
             }
             merged.entries.push(entry.clone());
@@ -40,11 +32,7 @@ impl AssetRegistry {
         Some(merged)
     }
 
-    pub fn retarget_project_source(
-        &mut self,
-        id: AssetId,
-        target_path: &str,
-    ) -> Result<(), AssetRegistryError> {
+    pub fn retarget_project_source(&mut self, id: AssetId, target_path: &str) -> Result<(), AssetRegistryError> {
         let selected = self
             .lookup(id)
             .ok_or_else(|| AssetRegistryError::NotFound(id.to_string()))?;
@@ -68,8 +56,7 @@ impl AssetRegistry {
             .iter()
             .enumerate()
             .filter_map(|(index, entry)| {
-                (entry.key.scheme() == "project" && entry.key.path_without_scheme() == source_path)
-                    .then_some(index)
+                (entry.key.scheme() == "project" && entry.key.path_without_scheme() == source_path).then_some(index)
             })
             .collect::<Vec<_>>();
         let updates = affected_indices
@@ -84,15 +71,13 @@ impl AssetRegistry {
             .collect::<Result<Vec<_>, AssetRegistryError>>()?;
 
         for (position, (_, path, key)) in updates.iter().enumerate() {
-            let duplicates_update =
-                updates[..position]
-                    .iter()
-                    .any(|(_, existing_path, existing_key)| {
-                        existing_path == path || existing_key == key
-                    });
-            let duplicates_unaffected = self.entries.iter().enumerate().any(|(index, entry)| {
-                !affected_indices.contains(&index) && (entry.path == *path || entry.key == *key)
-            });
+            let duplicates_update = updates[..position]
+                .iter()
+                .any(|(_, existing_path, existing_key)| existing_path == path || existing_key == key);
+            let duplicates_unaffected =
+                self.entries.iter().enumerate().any(|(index, entry)| {
+                    !affected_indices.contains(&index) && (entry.path == *path || entry.key == *key)
+                });
             if duplicates_update || duplicates_unaffected {
                 return Err(AssetRegistryError::Duplicate(path.clone()));
             }
@@ -106,11 +91,7 @@ impl AssetRegistry {
         Ok(())
     }
 
-    pub fn replace_labels(
-        &mut self,
-        id: AssetId,
-        mut labels: Vec<String>,
-    ) -> Result<(), AssetRegistryError> {
+    pub fn replace_labels(&mut self, id: AssetId, mut labels: Vec<String>) -> Result<(), AssetRegistryError> {
         let index = self
             .by_id
             .get(&id)
@@ -126,9 +107,8 @@ impl AssetRegistry {
         if selected.key.fragment().is_none() {
             let scheme = selected.key.scheme();
             let source_path = selected.key.path_without_scheme().to_owned();
-            self.entries.retain(|entry| {
-                entry.key.scheme() != scheme || entry.key.path_without_scheme() != source_path
-            });
+            self.entries
+                .retain(|entry| entry.key.scheme() != scheme || entry.key.path_without_scheme() != source_path);
         } else {
             self.entries.retain(|entry| entry.id != id);
         }

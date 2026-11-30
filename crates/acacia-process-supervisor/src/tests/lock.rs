@@ -136,10 +136,6 @@ fn lock_holder() {
     let path = std::env::var_os("ACACIA_TEST_BUILD_LOCK").expect("parent supplies lock");
     let lock = FileLock::lock(open(Path::new(&path))).unwrap();
     lock.file().write_all(b"holder data").unwrap();
-    std::fs::write(
-        std::env::var_os("ACACIA_TEST_BUILD_LOCK_READY").unwrap(),
-        b"ready",
-    )
-    .unwrap();
+    std::fs::write(std::env::var_os("ACACIA_TEST_BUILD_LOCK_READY").unwrap(), b"ready").unwrap();
     std::thread::sleep(Duration::from_secs(30));
 }

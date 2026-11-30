@@ -8,9 +8,7 @@ struct ResetState {
 impl Resource for ResetState {}
 
 pub(crate) fn is_resetting(world: &mut World) -> bool {
-    world
-        .get_resource_mut::<ResetState>()
-        .is_some_and(|state| state.active)
+    world.get_resource_mut::<ResetState>().is_some_and(|state| state.active)
 }
 
 pub(crate) fn ensure_creation_allowed(world: &mut World) -> Result<(), TweenError> {
@@ -25,9 +23,7 @@ pub fn begin_reset(world: &mut World) -> bool {
     if world.get_resource::<ResetState>().is_none() {
         world.insert_resource(ResetState::default());
     }
-    let state = world
-        .get_resource_mut::<ResetState>()
-        .expect("reset state installed");
+    let state = world.get_resource_mut::<ResetState>().expect("reset state installed");
     if state.active {
         return false;
     }
@@ -59,10 +55,7 @@ pub fn end_reset(world: &mut World) {
 
 pub fn drain_reset(world: &mut World) -> TweenDispatchReport {
     let mut report = TweenDispatchReport::default();
-    if world
-        .get_resource::<ResetState>()
-        .is_some_and(|state| state.active)
-    {
+    if world.get_resource::<ResetState>().is_some_and(|state| state.active) {
         super::dispatch_mode(world, &mut report, true);
     }
     report

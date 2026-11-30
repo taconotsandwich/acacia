@@ -41,8 +41,7 @@ impl ValidationBaseline {
     {
         let map = self.inner.lock().expect("ValidationBaseline poisoned");
         let key = (entity, ComponentTypeId::of::<T>());
-        map.get(&key)
-            .and_then(|cell| cell.downcast_ref::<T>().cloned())
+        map.get(&key).and_then(|cell| cell.downcast_ref::<T>().cloned())
     }
 
     /// Write a baseline value for `T` on `entity`.
@@ -65,10 +64,7 @@ impl ValidationBaseline {
 
     /// Number of stored baseline cells. Useful in tests.
     pub fn len(&self) -> usize {
-        self.inner
-            .lock()
-            .expect("ValidationBaseline poisoned")
-            .len()
+        self.inner.lock().expect("ValidationBaseline poisoned").len()
     }
 
     /// True when no baselines are stored.

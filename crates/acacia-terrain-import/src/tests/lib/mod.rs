@@ -2,27 +2,15 @@ use super::*;
 use image::{GrayImage, ImageBuffer, Luma, Rgba, RgbaImage};
 
 fn solid_grayscale(value: u8, resolution: u32) -> DynamicImage {
-    DynamicImage::ImageLuma8(ImageBuffer::from_pixel(
-        resolution,
-        resolution,
-        Luma([value]),
-    ))
+    DynamicImage::ImageLuma8(ImageBuffer::from_pixel(resolution, resolution, Luma([value])))
 }
 
 fn solid_grayscale16(value: u16, resolution: u32) -> DynamicImage {
-    DynamicImage::ImageLuma16(ImageBuffer::from_pixel(
-        resolution,
-        resolution,
-        Luma([value]),
-    ))
+    DynamicImage::ImageLuma16(ImageBuffer::from_pixel(resolution, resolution, Luma([value])))
 }
 
 fn solid_rgba(r: u8, g: u8, b: u8, a: u8, resolution: u32) -> DynamicImage {
-    DynamicImage::ImageRgba8(ImageBuffer::from_pixel(
-        resolution,
-        resolution,
-        Rgba([r, g, b, a]),
-    ))
+    DynamicImage::ImageRgba8(ImageBuffer::from_pixel(resolution, resolution, Rgba([r, g, b, a])))
 }
 
 fn checker_grayscale(resolution: u32) -> DynamicImage {
@@ -77,14 +65,8 @@ fn typed_image_settings_builder_validates_the_complete_contract() {
 
 #[test]
 fn import_settings_limits_match_the_runtime_loader() {
-    assert_eq!(
-        acacia_import_support::terrain_settings::MAX_RESOLUTION,
-        MAX_RESOLUTION
-    );
-    assert_eq!(
-        acacia_import_support::terrain_settings::MAX_GRID_AXIS,
-        MAX_GRID_AXIS
-    );
+    assert_eq!(acacia_import_support::terrain_settings::MAX_RESOLUTION, MAX_RESOLUTION);
+    assert_eq!(acacia_import_support::terrain_settings::MAX_GRID_AXIS, MAX_GRID_AXIS);
 }
 
 #[test]
@@ -149,13 +131,7 @@ fn encode_heightmap_r32float_writes_absolute_source_values() {
 #[test]
 fn encode_heightmap_r32float_maps_normalized_source_to_absolute_range() {
     let img = solid_grayscale16(0xFFFF, 4);
-    let bytes = encode_heightmap_image_with_r32_range(
-        &img,
-        4,
-        HeightmapFormat::R32Float,
-        Some((-10.0, 90.0)),
-    )
-    .unwrap();
+    let bytes = encode_heightmap_image_with_r32_range(&img, 4, HeightmapFormat::R32Float, Some((-10.0, 90.0))).unwrap();
     for chunk in bytes.as_chunks::<4>().0 {
         let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         assert!((v - 90.0).abs() < 1e-5, "expected 90.0 got {v}");
@@ -167,9 +143,7 @@ fn encode_heightmap_rejects_resolution_mismatch() {
     let img = solid_grayscale(0, 4);
     let err = encode_heightmap_image(&img, 5, HeightmapFormat::R16Unorm).unwrap_err();
     match err {
-        ImportError::ResolutionMismatch {
-            actual, expected, ..
-        } => {
+        ImportError::ResolutionMismatch { actual, expected, .. } => {
             assert_eq!(actual, 4);
             assert_eq!(expected, 5);
         }
@@ -371,10 +345,7 @@ fn split_master_image_rejects_size_mismatch() {
     // 1 + 2*(5-1) = 9 pixels per side; mismatch.
     let img = solid_grayscale(0, 5);
     let err = split_master_image(&img, 2, 5).unwrap_err();
-    assert!(matches!(
-        err,
-        ImportError::SplitDimensionMismatch { expected: 9, .. }
-    ));
+    assert!(matches!(err, ImportError::SplitDimensionMismatch { expected: 9, .. }));
 }
 
 #[test]

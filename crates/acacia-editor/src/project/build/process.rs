@@ -127,9 +127,10 @@ pub(in crate::project) fn run_cancellable_command(
 
     let status = loop {
         let exited = {
-            let mut guard = cancel.child.lock().map_err(|_| {
-                EditorProjectError::DotnetUnavailable("cancel handle poisoned".into())
-            })?;
+            let mut guard = cancel
+                .child
+                .lock()
+                .map_err(|_| EditorProjectError::DotnetUnavailable("cancel handle poisoned".into()))?;
             match guard.as_mut() {
                 Some(child) => child.try_wait().map_err(&spawn_err)?,
                 None => None,
@@ -144,9 +145,7 @@ pub(in crate::project) fn run_cancellable_command(
     let _ = cancel.unpark();
     let reader_deadline = std::time::Duration::from_secs(2);
     let reader_start = std::time::Instant::now();
-    while (!stdout_reader.is_finished() || !stderr_reader.is_finished())
-        && reader_start.elapsed() < reader_deadline
-    {
+    while (!stdout_reader.is_finished() || !stderr_reader.is_finished()) && reader_start.elapsed() < reader_deadline {
         std::thread::sleep(std::time::Duration::from_millis(15));
     }
     if stdout_reader.is_finished() {
@@ -162,11 +161,7 @@ pub(in crate::project) fn run_cancellable_command(
         return Err(EditorProjectError::BuildCancelled);
     }
 
-    Ok(Output {
-        status,
-        stdout,
-        stderr,
-    })
+    Ok(Output { status, stdout, stderr })
 }
 
 fn drain_pipe_into<R: std::io::Read>(pipe: Option<R>, sink: Arc<Mutex<Vec<u8>>>) {

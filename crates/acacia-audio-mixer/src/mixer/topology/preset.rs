@@ -1,22 +1,14 @@
 use super::*;
 
 pub trait GraphLayoutPresetInternal {
-    fn replace_sends(
-        &mut self,
-        source: BusId,
-        sends: &[acacia_audio_voice::voice::routing::VoiceSend],
-    ) -> bool;
+    fn replace_sends(&mut self, source: BusId, sends: &[acacia_audio_voice::voice::routing::VoiceSend]) -> bool;
 }
 impl<R, S> GraphLayoutPresetInternal for GraphLayout<R, S>
 where
     R: DerefMut<Target = [BusRoute]>,
     S: DerefMut<Target = [Option<BusSend>]>,
 {
-    fn replace_sends(
-        &mut self,
-        source: BusId,
-        sends: &[acacia_audio_voice::voice::routing::VoiceSend],
-    ) -> bool {
+    fn replace_sends(&mut self, source: BusId, sends: &[acacia_audio_voice::voice::routing::VoiceSend]) -> bool {
         let Some(source_index) = self.index(source) else {
             return false;
         };
@@ -38,9 +30,7 @@ where
             if slot.is_some_and(|old| {
                 old.source as usize == source_index
                     && !sends.iter().any(|next| {
-                        next.level > 0.0
-                            && next.bus == self.routes[old.target as usize].id
-                            && next.tap == old.tap
+                        next.level > 0.0 && next.bus == self.routes[old.target as usize].id && next.tap == old.tap
                     })
             }) {
                 *slot = None;

@@ -40,13 +40,8 @@ pub(super) fn managed_server(
     handle: u64,
 ) {
     let (entity, replica) = entities;
-    let id = server
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(entity)
-        .unwrap();
-    acacia_net::rpc::queue_script_rpc(&mut client.world, replica, TARGET, None, &arguments(id))
-        .unwrap();
+    let id = server.world.resource::<NetworkEntityRegistry>().id_for(entity).unwrap();
+    acacia_net::rpc::queue_script_rpc(&mut client.world, replica, TARGET, None, &arguments(id)).unwrap();
     pump(server, client, registry);
     let plain = server.world.spawn();
     enter_world(&mut server.world, |_| {
@@ -58,10 +53,7 @@ pub(super) fn managed_server(
     server.world.despawn(plain);
     pump(server, client, registry);
     assert_eq!(network_entity(&client.world, id), Some(replica));
-    assert_eq!(
-        RECEIVED.lock().unwrap().take(),
-        Some(EntityRef(Some(replica)))
-    );
+    assert_eq!(RECEIVED.lock().unwrap().take(), Some(EntityRef(Some(replica))));
 }
 
 /// A Rust server names the replicated entity; the C# client receives the
@@ -74,11 +66,7 @@ pub(super) fn managed_client(
     handle: u64,
 ) {
     let (entity, replica) = entities;
-    let id = server
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(entity)
-        .unwrap();
+    let id = server.world.resource::<NetworkEntityRegistry>().id_for(entity).unwrap();
     acacia_net::rpc::queue_script_rpc(
         &mut server.world,
         entity,

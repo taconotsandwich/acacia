@@ -178,13 +178,7 @@ fn build_open_sections(
     corner_vertices: u32,
 ) {
     let segment_count = points.len() - 1;
-    let first_side = side_for(
-        tangents[0],
-        points[0],
-        camera_pos,
-        transform_z_axis,
-        alignment,
-    );
+    let first_side = side_for(tangents[0], points[0], camera_pos, transform_z_axis, alignment);
     sections.push(section_at(
         points[0],
         first_side,
@@ -201,13 +195,7 @@ fn build_open_sections(
             transform_z_axis,
             alignment,
         );
-        let outgoing = side_for(
-            tangents[index],
-            points[index],
-            camera_pos,
-            transform_z_axis,
-            alignment,
-        );
+        let outgoing = side_for(tangents[index], points[index], camera_pos, transform_z_axis, alignment);
         append_corner_sections(
             sections,
             points[index],
@@ -215,13 +203,7 @@ fn build_open_sections(
             outgoing,
             widths[index],
             colors[index],
-            texture_u(
-                texture_mode,
-                cumulative[index],
-                total_length,
-                index,
-                segment_count,
-            ),
+            texture_u(texture_mode, cumulative[index], total_length, index, segment_count),
             corner_vertices,
         );
     }
@@ -239,13 +221,7 @@ fn build_open_sections(
         last_side,
         widths[last],
         colors[last],
-        texture_u(
-            texture_mode,
-            cumulative[last],
-            total_length,
-            last,
-            segment_count,
-        ),
+        texture_u(texture_mode, cumulative[last], total_length, last, segment_count),
     ));
 }
 
@@ -272,13 +248,7 @@ fn build_closed_sections(
         transform_z_axis,
         alignment,
     );
-    let first_outgoing = side_for(
-        tangents[0],
-        points[0],
-        camera_pos,
-        transform_z_axis,
-        alignment,
-    );
+    let first_outgoing = side_for(tangents[0], points[0], camera_pos, transform_z_axis, alignment);
     let initial_side = if corner_vertices == 0 {
         interpolate_side(first_incoming, first_outgoing, 0.5)
     } else {
@@ -300,13 +270,7 @@ fn build_closed_sections(
             transform_z_axis,
             alignment,
         );
-        let outgoing = side_for(
-            tangents[index],
-            points[index],
-            camera_pos,
-            transform_z_axis,
-            alignment,
-        );
+        let outgoing = side_for(tangents[index], points[index], camera_pos, transform_z_axis, alignment);
         append_corner_sections(
             sections,
             points[index],
@@ -314,13 +278,7 @@ fn build_closed_sections(
             outgoing,
             widths[index],
             colors[index],
-            texture_u(
-                texture_mode,
-                cumulative[index],
-                total_length,
-                index,
-                segment_count,
-            ),
+            texture_u(texture_mode, cumulative[index], total_length, index, segment_count),
             corner_vertices,
         );
     }
@@ -332,13 +290,7 @@ fn build_closed_sections(
         first_outgoing,
         widths[0],
         colors[0],
-        texture_u(
-            texture_mode,
-            total_length,
-            total_length,
-            segment_count,
-            segment_count,
-        ),
+        texture_u(texture_mode, total_length, total_length, segment_count, segment_count),
         corner_vertices,
     );
 }
@@ -455,11 +407,7 @@ fn append_round_cap(
 }
 
 fn segment_tangents(points: &[Vec3], closed: bool) -> Vec<Vec3> {
-    let segment_count = if closed {
-        points.len()
-    } else {
-        points.len() - 1
-    };
+    let segment_count = if closed { points.len() } else { points.len() - 1 };
     (0..segment_count)
         .map(|index| {
             let next = (index + 1) % points.len();
@@ -480,13 +428,7 @@ fn cumulative_lengths(points: &[Vec3], closed: bool) -> (Vec<f32>, f32) {
     (cumulative, total)
 }
 
-fn texture_u(
-    mode: TextureMode,
-    distance: f32,
-    total_length: f32,
-    point_index: usize,
-    segment_count: usize,
-) -> f32 {
+fn texture_u(mode: TextureMode, distance: f32, total_length: f32, point_index: usize, segment_count: usize) -> f32 {
     match mode {
         TextureMode::Stretch => {
             if total_length > 0.0 {
@@ -500,13 +442,7 @@ fn texture_u(
     }
 }
 
-fn side_for(
-    tangent: Vec3,
-    point: Vec3,
-    camera_pos: Vec3,
-    transform_z_axis: Vec3,
-    alignment: LineAlignment,
-) -> Vec3 {
+fn side_for(tangent: Vec3, point: Vec3, camera_pos: Vec3, transform_z_axis: Vec3, alignment: LineAlignment) -> Vec3 {
     let tangent = safe_tangent(tangent);
     let reference = match alignment {
         LineAlignment::View => (camera_pos - point).normalize_or_zero(),
@@ -522,11 +458,7 @@ fn side_for(
 
 fn safe_tangent(tangent: Vec3) -> Vec3 {
     let normalized = tangent.normalize_or_zero();
-    if normalized == Vec3::ZERO {
-        Vec3::X
-    } else {
-        normalized
-    }
+    if normalized == Vec3::ZERO { Vec3::X } else { normalized }
 }
 
 fn fallback_side(tangent: Vec3) -> Vec3 {
@@ -577,11 +509,7 @@ pub fn interpolate_widths(points: &[Vec3], start_width: f32, end_width: f32) -> 
 
     (0..n)
         .map(|i| {
-            let t = if total > 0.0 {
-                cumulative[i] / total
-            } else {
-                0.0
-            };
+            let t = if total > 0.0 { cumulative[i] / total } else { 0.0 };
             start_width + (end_width - start_width) * t
         })
         .collect()
@@ -589,11 +517,7 @@ pub fn interpolate_widths(points: &[Vec3], start_width: f32, end_width: f32) -> 
 
 /// Build per-point colors by interpolating from start_color to end_color
 /// along the cumulative length of the polyline.
-pub fn interpolate_colors(
-    points: &[Vec3],
-    start_color: &[f32; 4],
-    end_color: &[f32; 4],
-) -> Vec<[f32; 4]> {
+pub fn interpolate_colors(points: &[Vec3], start_color: &[f32; 4], end_color: &[f32; 4]) -> Vec<[f32; 4]> {
     let n = points.len();
     if n == 0 {
         return Vec::new();
@@ -610,11 +534,7 @@ pub fn interpolate_colors(
 
     (0..n)
         .map(|i| {
-            let t = if total > 0.0 {
-                cumulative[i] / total
-            } else {
-                0.0
-            };
+            let t = if total > 0.0 { cumulative[i] / total } else { 0.0 };
             lerp_color(start_color, end_color, t)
         })
         .collect()

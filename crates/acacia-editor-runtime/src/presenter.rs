@@ -30,19 +30,11 @@ pub enum PlayAdapter {
 /// The device, Game View and frame capture of a session that draws.
 pub trait PlayPresenter: Sync {
     /// The camera renderers the project's build bakes for `packages`.
-    fn renderers(
-        &self,
-        project_root: &Path,
-        packages: &[String],
-    ) -> Result<RendererManifest, PlayError>;
+    fn renderers(&self, project_root: &Path, packages: &[String]) -> Result<RendererManifest, PlayError>;
 
     /// A device of its own on `adapter`, with the editor's shaders, for an
     /// app built on the player's assembly.
-    fn device(
-        &self,
-        project_root: &Path,
-        adapter: PlayAdapter,
-    ) -> Result<PlayerGraphics, PlayError>;
+    fn device(&self, project_root: &Path, adapter: PlayAdapter) -> Result<PlayerGraphics, PlayError>;
 
     /// Open a device on `adapter` in `app`, which runs the minimal plugins,
     /// keeping one it already holds, and the graphics the player's assembly
@@ -84,13 +76,7 @@ pub trait PlayPresenter: Sync {
 
     /// Draw `app`'s world at `width` by `height` once every asset it names is
     /// in, and write the frame to `output`.
-    fn capture(
-        &self,
-        app: &mut App,
-        width: u32,
-        height: u32,
-        output: &Path,
-    ) -> Result<RenderedFrame, PlayError>;
+    fn capture(&self, app: &mut App, width: u32, height: u32, output: &Path) -> Result<RenderedFrame, PlayError>;
 }
 
 /// The presenter that draws Play, if one is linked.
@@ -141,9 +127,7 @@ pub(super) fn build_player_app(
     app.add_plugins(acacia_app::DefaultPlugins);
     composition
         .add_plugins(&mut app, graphics)
-        .map_err(|error| {
-            PlayError::backend(format!("failed to assemble the player's plugins: {error}"))
-        })?;
+        .map_err(|error| PlayError::backend(format!("failed to assemble the player's plugins: {error}")))?;
     if managed {
         app_stack::install_scripting(&mut app);
     }
@@ -184,10 +168,7 @@ impl RuntimePlayBackend {
         };
         let frame = session.frame;
         if let Err(panic) = session.app.run_frame_guarded(FrameExecution::RenderOnly) {
-            return Err(self.end_panicked_session(format!(
-                "panic redrawing frame {frame}: {}",
-                panic.message
-            )));
+            return Err(self.end_panicked_session(format!("panic redrawing frame {frame}: {}", panic.message)));
         }
         presenter.present(&mut session.app.world)?;
         // The editor reads the new ring once this answers, so the redrawn

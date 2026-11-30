@@ -2,12 +2,9 @@ mod capture;
 mod command;
 mod line_channel;
 
-pub use capture::{
-    BoundedPipeCapture, BoundedPipeOutput, MAX_CAPTURE_BYTES_PER_STREAM, display_output,
-};
+pub use capture::{BoundedPipeCapture, BoundedPipeOutput, MAX_CAPTURE_BYTES_PER_STREAM, display_output};
 pub use command::{
-    ProcessRunError, ProcessRunErrorKind, check_cancellation, lock_file, lock_file_shared,
-    run_captured,
+    ProcessRunError, ProcessRunErrorKind, check_cancellation, lock_file, lock_file_shared, run_captured,
 };
 pub use line_channel::{LineChannel, MAX_LINE_FRAME_BYTES};
 
@@ -340,8 +337,7 @@ fn bounded_reap(child: &mut Child) -> AbortReport {
         match child_has_exited(child) {
             Ok(true) => {
                 let result = child.wait();
-                let complete =
-                    result.is_ok() || result.as_ref().is_err_and(wait_error_means_reaped);
+                let complete = result.is_ok() || result.as_ref().is_err_and(wait_error_means_reaped);
                 return AbortReport {
                     complete,
                     detail: format!("{result:?}"),

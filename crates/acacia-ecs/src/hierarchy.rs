@@ -58,11 +58,7 @@ impl core::error::Error for SetParentError {}
 
 impl World {
     /// Validate a parent assignment without mutating the hierarchy.
-    pub fn validate_parent_assignment(
-        &self,
-        child: Entity,
-        parent: Entity,
-    ) -> Result<(), SetParentError> {
+    pub fn validate_parent_assignment(&self, child: Entity, parent: Entity) -> Result<(), SetParentError> {
         if !self.is_alive(child) || self.is_despawning(child) {
             return Err(SetParentError::ChildNotAlive);
         }
@@ -113,8 +109,7 @@ impl World {
             }
         }
 
-        let parent_disabled =
-            self.get::<Disabled>(parent).is_some() || self.is_disabled_by_parent(parent);
+        let parent_disabled = self.get::<Disabled>(parent).is_some() || self.is_disabled_by_parent(parent);
 
         // Reparenting overwrites `Parent` in place without moving the child.
         self.insert(child, Parent(parent));
@@ -197,9 +192,7 @@ impl World {
             .map(|children| children.0.clone())
             .unwrap_or_default();
         for child in children {
-            if !self.is_alive(child)
-                || self.get_component::<Parent>(child).map(|parent| parent.0) != Some(entity)
-            {
+            if !self.is_alive(child) || self.get_component::<Parent>(child).map(|parent| parent.0) != Some(entity) {
                 continue;
             }
             let removed = self
@@ -241,15 +234,7 @@ impl World {
         visited.insert(source);
         let mut stack: Vec<(Entity, usize)> = self
             .get_component::<Children>(source)
-            .map(|children| {
-                children
-                    .0
-                    .iter()
-                    .rev()
-                    .copied()
-                    .map(|child| (child, 0))
-                    .collect()
-            })
+            .map(|children| children.0.iter().rev().copied().map(|child| (child, 0)).collect())
             .unwrap_or_default();
 
         while let Some((entity, parent_index)) = stack.pop() {
@@ -264,25 +249,14 @@ impl World {
                 component_type_ids: self.cloned_component_type_ids(entity),
             });
             if let Some(children) = self.get_component::<Children>(entity) {
-                stack.extend(
-                    children
-                        .0
-                        .iter()
-                        .rev()
-                        .copied()
-                        .map(|child| (child, entity_index)),
-                );
+                stack.extend(children.0.iter().rev().copied().map(|child| (child, entity_index)));
             }
         }
 
         Some(plan)
     }
 
-    fn clone_recursive_descendants_from_plan(
-        &mut self,
-        plan: &[RecursiveClonePlanEntry],
-        cloned_root: Entity,
-    ) {
+    fn clone_recursive_descendants_from_plan(&mut self, plan: &[RecursiveClonePlanEntry], cloned_root: Entity) {
         let mut cloned_entities = Vec::with_capacity(plan.len());
         cloned_entities.push(Some(cloned_root));
 
@@ -292,8 +266,7 @@ impl World {
                 .and_then(|parent_index| cloned_entities[parent_index])
                 .filter(|_| self.is_alive(entry.source))
                 .map(|cloned_parent| {
-                    let cloned_child =
-                        self.clone_single_entity(entry.source, &entry.component_type_ids);
+                    let cloned_child = self.clone_single_entity(entry.source, &entry.component_type_ids);
                     self.set_parent(cloned_child, cloned_parent);
                     cloned_child
                 });
@@ -305,15 +278,13 @@ impl World {
     /// subtree, or `None` when every copied component has registered clone glue.
     /// Dead source entities also return `None` because cloning them is a no-op.
     pub fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
-        self.recursive_clone_plan(source)?
-            .into_iter()
-            .find_map(|entry| {
-                self.unclonable_component_name(&entry.component_type_ids)
-                    .map(|component_name| RecursiveCloneBlocker {
-                        entity: entry.source,
-                        component_name,
-                    })
-            })
+        self.recursive_clone_plan(source)?.into_iter().find_map(|entry| {
+            self.unclonable_component_name(&entry.component_type_ids)
+                .map(|component_name| RecursiveCloneBlocker {
+                    entity: entry.source,
+                    component_name,
+                })
+        })
     }
 
     /// Deep-clone an entity and its entire subtree. Returns the root of the
@@ -325,11 +296,7 @@ impl World {
     /// if a copied component lacks clone glue. The `Parent` and `Children`
     /// components are NOT copied from the source — they are rebuilt to reflect
     /// the cloned hierarchy.
-    pub fn clone_entity_recursive(
-        &mut self,
-        source: Entity,
-        parent: Option<Entity>,
-    ) -> Option<Entity> {
+    pub fn clone_entity_recursive(&mut self, source: Entity, parent: Option<Entity>) -> Option<Entity> {
         self.clone_entity_recursive_with(source, parent, |_, _| {})
     }
 

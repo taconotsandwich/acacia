@@ -1,21 +1,14 @@
 use crate::{
-    AssessmentError, EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId, EvidenceDigest,
-    EvidenceIssue, EvidenceMapping, EvidenceSubject, MutationEvidence, MutationId, MutationOutcome,
-    MutationSource, NegativeControlId, ObservationKind, OracleId, RequirementId, RunIdentity,
-    TargetCardinality, ValidationOutcome,
+    AssessmentError, EvidenceArtifact, EvidenceBundle, EvidenceDefinitionId, EvidenceDigest, EvidenceIssue,
+    EvidenceMapping, EvidenceSubject, MutationEvidence, MutationId, MutationOutcome, MutationSource, NegativeControlId,
+    ObservationKind, OracleId, RequirementId, RunIdentity, TargetCardinality, ValidationOutcome,
 };
 
 #[test]
 fn valid_evidence_is_content_addressed_and_run_bound() {
     let run = run("valid");
     let mapping = mapping(&run, "independent-model");
-    let mutation = mutation(
-        &run,
-        &mapping,
-        "known-bad",
-        "known-bad",
-        MutationOutcome::Caught,
-    );
+    let mutation = mutation(&run, &mapping, "known-bad", "known-bad", MutationOutcome::Caught);
     let mapping = mapping
         .with_negative_control(
             &run,
@@ -230,9 +223,7 @@ fn target_cardinality_cannot_be_zero_duplicate_incomplete_or_forged() {
         EvidenceIssue::ZeroExpectedTargetCount { .. }
     )));
 
-    let duplicate =
-        TargetCardinality::new("scenario", 2, vec!["same".to_owned(), "same".to_owned()])
-            .unwrap_err();
+    let duplicate = TargetCardinality::new("scenario", 2, vec!["same".to_owned(), "same".to_owned()]).unwrap_err();
     assert!(has_issue(&duplicate, |issue| matches!(
         issue,
         EvidenceIssue::DuplicateObservedTarget { target, .. } if target == "same"
@@ -275,8 +266,7 @@ fn negative_control_must_bind_to_same_evidence_run_requirement_and_oracle() {
     let base = controlled_mapping(&run, "independent-model");
 
     let mut wrong_evidence = base.clone();
-    wrong_evidence.negative_controls[0].evidence_id =
-        EvidenceDigest::from_bytes(b"another mapping");
+    wrong_evidence.negative_controls[0].evidence_id = EvidenceDigest::from_bytes(b"another mapping");
     assert_control_binding_issue(&run, wrong_evidence, "evidence_id");
 
     let mut wrong_run = base.clone();
@@ -339,13 +329,7 @@ fn control_stolen_from_a_coupled_mapping_cannot_qualify_an_independent_mapping()
 fn control_must_cover_the_same_target_set_as_its_primary_observation() {
     let run = run("control-targets");
     let mapping = mapping(&run, "independent-model");
-    let mutation = mutation(
-        &run,
-        &mapping,
-        "known-bad",
-        "known-bad",
-        MutationOutcome::Caught,
-    );
+    let mutation = mutation(&run, &mapping, "known-bad", "known-bad", MutationOutcome::Caught);
     let error = mapping
         .with_negative_control(
             &run,
@@ -367,9 +351,7 @@ fn mutation_evidence_from_a_plausible_neighboring_source_cannot_be_substituted()
     let mapping = mapping(&run, "independent-model");
     let substituted = MutationEvidence::new(
         mutation_id("known-bad"),
-        MutationSource::code_under_test(EvidenceDigest::from_bytes(
-            b"neighboring repository snapshot",
-        )),
+        MutationSource::code_under_test(EvidenceDigest::from_bytes(b"neighboring repository snapshot")),
         mapping.observation_digest().clone(),
         MutationOutcome::Caught,
     )
@@ -403,10 +385,7 @@ fn duplicate_evidence_records_are_rejected() {
     .unwrap_err();
     assert!(has_issue(&error, |issue| matches!(
         issue,
-        EvidenceIssue::DuplicateEvidenceId {
-            mapping_index: 1,
-            ..
-        }
+        EvidenceIssue::DuplicateEvidenceId { mapping_index: 1, .. }
     )));
 }
 
@@ -421,18 +400,14 @@ fn assessment_refuses_a_forged_bundle_before_interpreting_outcomes() {
         mappings: vec![forged],
     };
 
-    assert!(matches!(
-        catalog.assess(&bundle),
-        Err(AssessmentError::Evidence(_))
-    ));
+    assert!(matches!(catalog.assess(&bundle), Err(AssessmentError::Evidence(_))));
 }
 
 #[test]
 fn assessment_rejects_evidence_bound_to_a_different_catalog() {
     let catalog = super::tests::complete_catalog_for_evidence_tests();
     let run = run("wrong-catalog");
-    let bundle =
-        EvidenceBundle::new(run.clone(), vec![mapping(&run, "independent-model")]).unwrap();
+    let bundle = EvidenceBundle::new(run.clone(), vec![mapping(&run, "independent-model")]).unwrap();
 
     assert!(matches!(
         catalog.assess(&bundle),
@@ -476,13 +451,7 @@ fn subject(oracle: &str) -> EvidenceSubject {
 
 fn controlled_mapping(run: &RunIdentity, oracle: &str) -> EvidenceMapping {
     let mapping = mapping(run, oracle);
-    let mutation = mutation(
-        run,
-        &mapping,
-        "known-bad",
-        "known-bad",
-        MutationOutcome::Caught,
-    );
+    let mutation = mutation(run, &mapping, "known-bad", "known-bad", MutationOutcome::Caught);
     mapping
         .with_negative_control(
             run,
@@ -503,10 +472,7 @@ fn mutation(
 ) -> MutationEvidence {
     MutationEvidence::new(
         mutation_id(mutation),
-        MutationSource::control_stimulus(
-            control_id(control),
-            format!("canonical stimulus for {control}"),
-        ),
+        MutationSource::control_stimulus(control_id(control), format!("canonical stimulus for {control}")),
         mapping.observation_digest().clone(),
         outcome,
     )
@@ -523,12 +489,7 @@ fn artifact(locator: &str, content: &[u8]) -> EvidenceArtifact {
 }
 
 fn targets() -> TargetCardinality {
-    TargetCardinality::new(
-        "scenario",
-        2,
-        vec!["case-a".to_owned(), "case-b".to_owned()],
-    )
-    .unwrap()
+    TargetCardinality::new("scenario", 2, vec!["case-a".to_owned(), "case-b".to_owned()]).unwrap()
 }
 
 fn requirement_id() -> RequirementId {
@@ -547,10 +508,7 @@ fn mutation_id(value: &str) -> MutationId {
     MutationId::parse(value).unwrap()
 }
 
-fn invalid_mapping_bundle(
-    run: &RunIdentity,
-    mapping: EvidenceMapping,
-) -> crate::EvidenceValidationError {
+fn invalid_mapping_bundle(run: &RunIdentity, mapping: EvidenceMapping) -> crate::EvidenceValidationError {
     EvidenceBundle {
         run: run.clone(),
         mappings: vec![mapping],
@@ -570,9 +528,6 @@ fn assert_control_binding_issue(run: &RunIdentity, mapping: EvidenceMapping, fie
     )));
 }
 
-fn has_issue(
-    error: &crate::EvidenceValidationError,
-    predicate: impl Fn(&EvidenceIssue) -> bool,
-) -> bool {
+fn has_issue(error: &crate::EvidenceValidationError, predicate: impl Fn(&EvidenceIssue) -> bool) -> bool {
     error.issues().iter().any(predicate)
 }

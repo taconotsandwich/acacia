@@ -170,10 +170,7 @@ impl NavDebugDrawBuffer {
 
     /// Whether the buffer contains no primitives.
     pub fn is_empty(&self) -> bool {
-        self.triangles.is_empty()
-            && self.lines.is_empty()
-            && self.points.is_empty()
-            && self.arcs.is_empty()
+        self.triangles.is_empty() && self.lines.is_empty() && self.points.is_empty() && self.arcs.is_empty()
     }
 }
 

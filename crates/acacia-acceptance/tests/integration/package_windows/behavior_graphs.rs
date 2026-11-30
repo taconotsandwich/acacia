@@ -14,8 +14,8 @@ use acacia_binary::{binary_value, value::Value};
 use acacia_core::AssetId;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{
-    DescriptorKey, DiagnosticSeverity, EdgeId, GraphAssetValue, GraphDocument, GraphElementId,
-    GraphNode, GraphSourceDocument, GraphValue, NodeId,
+    DescriptorKey, DiagnosticSeverity, EdgeId, GraphAssetValue, GraphDocument, GraphElementId, GraphNode,
+    GraphSourceDocument, GraphValue, NodeId,
 };
 use acacia_graph_editor::graph_authoring::GraphImportState;
 use base64::Engine;
@@ -99,8 +99,7 @@ pub(super) fn named(document: &GraphDocument, name: &str) -> GraphNode {
         .nodes
         .iter()
         .find(|node| {
-            node.properties.get(&property_key(Keys::PROPERTY_NAME))
-                == Some(&GraphValue::String(name.to_string()))
+            node.properties.get(&property_key(Keys::PROPERTY_NAME)) == Some(&GraphValue::String(name.to_string()))
         })
         .unwrap_or_else(|| panic!("a node named {name}"))
         .clone()
@@ -133,10 +132,9 @@ pub(super) fn set_text(session: &mut EditorSession, node: NodeId, property: &str
 }
 
 pub(super) fn connect(session: &mut EditorSession, from: &GraphNode, to: &GraphNode) -> EdgeId {
-    let (connected, outcome) = session.graphs_mut().connect_graph_ports(
-        &port(from, Keys::PORT_STATE_OUT),
-        &port(to, Keys::PORT_STATE_IN),
-    );
+    let (connected, outcome) = session
+        .graphs_mut()
+        .connect_graph_ports(&port(from, Keys::PORT_STATE_OUT), &port(to, Keys::PORT_STATE_IN));
     assert!(connected.is_success(), "{}", connected.message);
     outcome
         .unwrap()
@@ -157,8 +155,7 @@ fn missing_rows(session: &EditorSession, node: NodeId) -> Vec<String> {
         .diagnostics
         .iter()
         .filter(|diagnostic| {
-            diagnostic.code == "graph.required_property"
-                && diagnostic.element == Some(GraphElementId::Node(node))
+            diagnostic.code == "graph.required_property" && diagnostic.element == Some(GraphElementId::Node(node))
         })
         .map(|diagnostic| diagnostic.property.as_ref().unwrap().key.to_string())
         .collect()
@@ -177,9 +174,7 @@ pub(super) fn imported_runtime_bytes(project: &Path, asset: AssetId) -> Vec<u8> 
     let Some(Value::String(encoded)) = fields.get("runtime_bytes_base64") else {
         panic!("the output carries its runtime bytes");
     };
-    base64::engine::general_purpose::STANDARD
-        .decode(encoded)
-        .unwrap()
+    base64::engine::general_purpose::STANDARD.decode(encoded).unwrap()
 }
 
 /// Ticks `vm` once, with `pressed` conditions true and every task still running.
@@ -249,10 +244,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         imported(&session);
         assert_eq!(errors(&session), Vec::<String>::new());
         let snapshot = session.graphs().graph_snapshot().unwrap();
-        assert_eq!(
-            snapshot.document.domain.key.as_str(),
-            BEHAVIOR_GRAPH_DOMAIN_KEY
-        );
+        assert_eq!(snapshot.document.domain.key.as_str(), BEHAVIOR_GRAPH_DOMAIN_KEY);
         assert_eq!(palette(&session), [Keys::NODE_ROOT]);
 
         // A state machine's region offers states, and no tree nodes.
@@ -261,11 +253,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         let offered = palette(&session);
         assert!(offered.iter().any(|kind| kind == Keys::NODE_STATE));
         assert!(offered.iter().any(|kind| kind == Keys::NODE_ANY_STATE));
-        assert!(
-            !offered
-                .iter()
-                .any(|kind| kind == STRIKE || kind == Keys::NODE_TASK)
-        );
+        assert!(!offered.iter().any(|kind| kind == STRIKE || kind == Keys::NODE_TASK));
 
         // States and two transitions, one each way.
         let attacking = create(&mut session, Keys::NODE_STATE);
@@ -300,10 +288,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         let options = session.graphs().graph_node_create_options();
         let strike_option = options.iter().find(|option| option.kind == STRIKE).unwrap();
         assert_eq!(
-            (
-                strike_option.label.as_str(),
-                strike_option.category.as_str()
-            ),
+            (strike_option.label.as_str(), strike_option.category.as_str()),
             ("Strike", "Combat")
         );
         assert!(options.iter().any(|option| option.kind == PATROL));
@@ -312,10 +297,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
             strike.properties.get(&property_key(&field("Speed"))),
             Some(&GraphValue::F64(1.5))
         );
-        assert_eq!(
-            missing_rows(&session, strike.id),
-            [field("Graph"), field("Label")]
-        );
+        assert_eq!(missing_rows(&session, strike.id), [field("Graph"), field("Label")]);
         let enum_values: Vec<_> = session
             .graphs()
             .graph_node_property_options(&strike.id.to_string(), &field("Mode"))
@@ -330,11 +312,10 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
         assert_eq!(patrol.order, Some(1));
 
         set_text(&mut session, strike.id, &field("Label"), "hit");
-        let (edited, _) = session.graphs_mut().set_graph_node_property_by_text(
-            &strike.id.to_string(),
-            &field("Slot"),
-            "7",
-        );
+        let (edited, _) =
+            session
+                .graphs_mut()
+                .set_graph_node_property_by_text(&strike.id.to_string(), &field("Slot"), "7");
         assert!(edited.is_success(), "{}", edited.message);
         assert_eq!(
             session
@@ -413,8 +394,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
 
     // What the real import compiled runs: both machines, then the authored
     // transition into the state whose tree holds the typed task and its config.
-    let graph =
-        BehaviorGraph::from_runtime_bytes(&imported_runtime_bytes(&project, asset)).unwrap();
+    let graph = BehaviorGraph::from_runtime_bytes(&imported_runtime_bytes(&project, asset)).unwrap();
     let mut vm = BehaviorVm::new(graph);
     tick(&mut vm, &[]);
     assert_eq!(
@@ -424,25 +404,13 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
     tick(&mut vm, &["AttackPressed"]);
     assert_eq!(
         vm.capture_snapshot().active_path(),
-        [
-            "Root:bt",
-            "Gameplay:Attacking",
-            "AttackTree:bt",
-            "Body:Idle"
-        ]
+        ["Root:bt", "Gameplay:Attacking", "AttackTree:bt", "Body:Idle"]
     );
     let tasks = tick(&mut vm, &[]);
     assert_eq!(tasks[0].0, "game.strike");
-    let config = tasks[0]
-        .1
-        .as_deref()
-        .expect("a typed task carries its config");
+    let config = tasks[0].1.as_deref().expect("a typed task carries its config");
     assert!(config.windows(3).any(|window| window == b"hit"));
-    assert!(
-        config
-            .windows(16)
-            .any(|window| window == linked.uuid().as_bytes())
-    );
+    assert!(config.windows(16).any(|window| window == linked.uuid().as_bytes()));
     // The method task keeps its place behind it, without a config.
     let method = vm
         .graph()

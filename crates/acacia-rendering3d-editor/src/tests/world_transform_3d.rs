@@ -38,12 +38,7 @@ fn get_transform_3d_world_space_composes_the_parent_chain() {
     let mut session = EditorSession::from_state(state);
 
     for (world_space, position, scale, rotation) in [
-        (
-            false,
-            [1.0, 2.0, 3.0],
-            [5.0, 6.0, 7.0],
-            [0.0, 0.0, 0.0, 1.0],
-        ),
+        (false, [1.0, 2.0, 3.0], [5.0, 6.0, 7.0], [0.0, 0.0, 0.0, 1.0]),
         (true, [4.0, 22.0, 42.0], [10.0, 18.0, 28.0], turned),
     ] {
         let response = EditorHost::new().dispatch(
@@ -56,10 +51,7 @@ fn get_transform_3d_world_space_composes_the_parent_chain() {
         let value = response.value.expect("3D transform");
         for (field, expected) in [("position", position), ("scale", scale)] {
             for (actual, expected) in f64_vec(&value, field).into_iter().zip(expected) {
-                assert!(
-                    (actual - expected).abs() < 1.0e-4,
-                    "{field}: {actual} != {expected}"
-                );
+                assert!((actual - expected).abs() < 1.0e-4, "{field}: {actual} != {expected}");
             }
         }
         let dot: f64 = f64_vec(&value, "rotation")

@@ -7,8 +7,8 @@ use super::{
 use crate::contract::{
     ScenarioCapability,
     execution::{
-        COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, CapabilityPreflightOutcome,
-        CapabilityPreflightReason, preflight::preflight_runner_capability_values,
+        COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, CapabilityPreflightOutcome, CapabilityPreflightReason,
+        preflight::preflight_runner_capability_values,
     },
 };
 
@@ -26,11 +26,7 @@ enum SubprocessProbeGate {
 pub(super) fn collect_host_capability_probes_with(
     requirements: &[RunnerCapability],
     execution_target: ExecutionTarget,
-    mut probe: impl FnMut(
-        ScenarioCapability,
-        ExecutionTarget,
-        &mut CapabilityProbeRegistry,
-    ) -> Result<(), String>,
+    mut probe: impl FnMut(ScenarioCapability, ExecutionTarget, &mut CapabilityProbeRegistry) -> Result<(), String>,
 ) -> Result<CapabilityProbeRegistry, HostCapabilityProbeCollectionError> {
     let mut requested = requirements
         .iter()
@@ -42,11 +38,9 @@ pub(super) fn collect_host_capability_probes_with(
         .filter(|capability| !is_supported_host_capability(*capability))
         .collect::<Vec<_>>();
     if !unsupported.is_empty() {
-        return Err(
-            HostCapabilityProbeCollectionError::UnsupportedCapabilities {
-                capabilities: unsupported,
-            },
-        );
+        return Err(HostCapabilityProbeCollectionError::UnsupportedCapabilities {
+            capabilities: unsupported,
+        });
     }
 
     let mut registry = CapabilityProbeRegistry::default();
@@ -75,17 +69,9 @@ pub(super) fn collect_host_capability_probes_with(
                 .register_unavailable(
                     capability,
                     probe_id,
-                    format!(
-                        "{} probe was not dispatched because {reason}",
-                        capability.as_str()
-                    ),
+                    format!("{} probe was not dispatched because {reason}", capability.as_str()),
                 )
-                .map_err(
-                    |reason| HostCapabilityProbeCollectionError::ProbeRegistration {
-                        capability,
-                        reason,
-                    },
-                )?;
+                .map_err(|reason| HostCapabilityProbeCollectionError::ProbeRegistration { capability, reason })?;
             continue;
         }
         dispatch_probe(capability, execution_target, &mut registry, &mut probe)?;
@@ -97,20 +83,13 @@ fn dispatch_probe(
     capability: ScenarioCapability,
     execution_target: ExecutionTarget,
     registry: &mut CapabilityProbeRegistry,
-    probe: &mut impl FnMut(
-        ScenarioCapability,
-        ExecutionTarget,
-        &mut CapabilityProbeRegistry,
-    ) -> Result<(), String>,
+    probe: &mut impl FnMut(ScenarioCapability, ExecutionTarget, &mut CapabilityProbeRegistry) -> Result<(), String>,
 ) -> Result<(), HostCapabilityProbeCollectionError> {
-    probe(capability, execution_target, registry).map_err(|reason| {
-        HostCapabilityProbeCollectionError::ProbeRegistration { capability, reason }
-    })
+    probe(capability, execution_target, registry)
+        .map_err(|reason| HostCapabilityProbeCollectionError::ProbeRegistration { capability, reason })
 }
 
-fn qualify_subprocess_probe_gate(
-    registry: &CapabilityProbeRegistry,
-) -> Result<SubprocessProbeGate, String> {
+fn qualify_subprocess_probe_gate(registry: &CapabilityProbeRegistry) -> Result<SubprocessProbeGate, String> {
     let summary = preflight_runner_capability_values(&[CONTAINMENT_REQUIREMENT], registry, |_| {
         Some(OsString::from(CONTAINMENT_REQUIREMENT.required_value))
     });
@@ -119,11 +98,9 @@ fn qualify_subprocess_probe_gate(
             .validate_complete_descendant_containment()
             .map(|()| SubprocessProbeGate::Available)
             .map_err(|reason| format!("containment lease qualification failed: {reason}")),
-        CapabilityPreflightOutcome::Unavailable { reason, .. } => {
-            Ok(SubprocessProbeGate::Blocked {
-                reason: unavailable_containment_reason(reason)?,
-            })
-        }
+        CapabilityPreflightOutcome::Unavailable { reason, .. } => Ok(SubprocessProbeGate::Blocked {
+            reason: unavailable_containment_reason(reason)?,
+        }),
         CapabilityPreflightOutcome::Failed { reason, .. } => Ok(SubprocessProbeGate::Blocked {
             reason: failed_containment_reason(reason)?,
         }),
@@ -132,9 +109,9 @@ fn qualify_subprocess_probe_gate(
 
 fn unavailable_containment_reason(reason: &CapabilityPreflightReason) -> Result<String, String> {
     match reason {
-        CapabilityPreflightReason::ProbeUnavailable { probe_id, reason } => Ok(format!(
-            "containment probe `{probe_id}` was unavailable: {reason}"
-        )),
+        CapabilityPreflightReason::ProbeUnavailable { probe_id, reason } => {
+            Ok(format!("containment probe `{probe_id}` was unavailable: {reason}"))
+        }
         CapabilityPreflightReason::InsufficientGuarantee { probe_id, facts } => Ok(format!(
             "containment probe `{probe_id}` retained an insufficient guarantee: expected {:?}, \
              observed {:?}, backend `{}`",

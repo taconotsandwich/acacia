@@ -11,9 +11,7 @@ use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::AnimationGraph;
 use acacia_animation3d::montage::{BlendCurve, BlendParams, Montage, MontageSection};
 use acacia_animation3d::skinning::SkinningData;
-use acacia_animation3d::{
-    AnimationRuntimePlugin, AnimationTag, BoneTransform, ParameterLayout, Skeleton, TagPayload,
-};
+use acacia_animation3d::{AnimationRuntimePlugin, AnimationTag, BoneTransform, ParameterLayout, Skeleton, TagPayload};
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
@@ -66,15 +64,11 @@ impl AssetLoader for FixtureClipLoader {
     type Asset = SpriteAnimationClip;
 
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<SpriteAnimationClip, AssetError> {
-        let field = |range: std::ops::Range<usize>| -> [u8; 4] {
-            bytes[range].try_into().expect("four bytes")
-        };
+        let field = |range: std::ops::Range<usize>| -> [u8; 4] { bytes[range].try_into().expect("four bytes") };
         let frames = u32::from_le_bytes(field(0..4));
         let seconds = f32::from_le_bytes(field(4..8));
         Ok(SpriteAnimationClip {
-            frames: (0..frames)
-                .map(|_| Handle::<Sprite>::new(AssetId::new()))
-                .collect(),
+            frames: (0..frames).map(|_| Handle::<Sprite>::new(AssetId::new())).collect(),
             frame_offsets: (0..=frames).map(|index| index as f32 * seconds).collect(),
             repeat_count: 1,
             direction: PlaybackDirection::Forward,
@@ -88,10 +82,7 @@ impl AssetLoader for FixtureClipLoader {
 
 /// Pin a fresh animation app's world on this thread and return the app's
 /// handle, or zero when a world is already pinned here.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_world_install() -> u64 {
     acacia_animation3d_ffi::register();
@@ -115,10 +106,7 @@ pub extern "C" fn acacia_test_animation_world_install() -> u64 {
 
 /// Unpin and free an app from [`acacia_test_animation_world_install`]. Returns
 /// `false`, and frees nothing, for any other handle.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_world_uninstall(handle: u64) -> bool {
     let removed = FIXTURE_APP.with(|slot| {
@@ -136,10 +124,7 @@ pub extern "C" fn acacia_test_animation_world_uninstall(handle: u64) -> bool {
 
 /// Run one frame of the app's systems, `seconds` after the last. Returns
 /// `false` for a handle other than the pinned app's.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool {
     FIXTURE_APP
@@ -158,20 +143,14 @@ pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool 
 
 /// Queue what script calls write until [`acacia_test_animation_end_script`], as
 /// a host does while its scripts run.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_begin_script() {
     enter_deferred();
 }
 
 /// Stop queueing and apply what the script queued.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_end_script() {
     exit_deferred();
@@ -220,10 +199,7 @@ fn load_payload<T: Asset + Serialize>(value: &T, out_id: IdOut<'_>) -> bool {
 /// # Safety
 ///
 /// `type_name_ptr` must point to `type_name_len` readable bytes.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
     type_name_ptr: *const u8,
@@ -243,12 +219,7 @@ pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
     }
     let id = AssetId::new();
     let cataloged = with_world_mut(|world| {
-        catalog_asset(
-            world.get_resource_mut::<AssetServer>()?,
-            id,
-            name,
-            "acaciadata",
-        );
+        catalog_asset(world.get_resource_mut::<AssetServer>()?, id, name, "acaciadata");
         Some(())
     });
     if cataloged.flatten().is_none() {
@@ -259,16 +230,9 @@ pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
 }
 
 /// Load a one-shot forward clip and write its id to `out_id`.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_test_animation_load_sprite_clip(
-    frames: u32,
-    seconds: f32,
-    out_id: IdOut<'_>,
-) -> bool {
+pub extern "C" fn acacia_test_animation_load_sprite_clip(frames: u32, seconds: f32, out_id: IdOut<'_>) -> bool {
     let mut bytes = frames.to_le_bytes().to_vec();
     bytes.extend_from_slice(&seconds.to_le_bytes());
     load_asset::<SpriteAnimationClip>(FIXTURE_CLIP_EXTENSION, &bytes, out_id)
@@ -280,10 +244,7 @@ pub extern "C" fn acacia_test_animation_load_sprite_clip(
 /// # Safety
 ///
 /// `tag_ptr` must point to `tag_len` readable bytes.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
     seconds: f32,
@@ -315,10 +276,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
 /// # Safety
 ///
 /// `slot_ptr` must point to `slot_len` readable bytes.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_load_montage(
     clip_id: IdIn<'_>,
@@ -369,16 +327,9 @@ pub unsafe extern "C" fn acacia_test_animation_load_montage(
 /// # Safety
 ///
 /// `bytes` must point to `len` readable bytes.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_test_animation_load_graph(
-    bytes: *const u8,
-    len: i32,
-    out_id: IdOut<'_>,
-) -> bool {
+pub unsafe extern "C" fn acacia_test_animation_load_graph(bytes: *const u8, len: i32, out_id: IdOut<'_>) -> bool {
     // SAFETY: the caller guarantees the graph's bytes.
     match unsafe { slice(bytes, len) } {
         Ok(bytes) => load_asset::<AnimationGraph>("acaciadata", bytes, out_id),
@@ -391,10 +342,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_graph(
 
 /// Give `entity` a pose animator on the graph `graph_id`, with a two-bone
 /// skeleton. The animator meets its graph on the next frame, as a spawned one does.
-#[cfg_attr(
-    all(windows, target_env = "msvc"),
-    acacia_scripting_core::abi::native_export
-)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animator3d_attach(entity: FfiEntity, graph_id: IdIn<'_>) -> bool {
     let Some(graph_id) = required_asset_id(graph_id, "graph_id") else {
@@ -416,17 +364,9 @@ pub extern "C" fn acacia_test_animator3d_attach(entity: FfiEntity, graph_id: IdI
     with_world_mut(|world| {
         let entity = entity.into();
         world.add_component(entity, SkeletonRef { skeleton });
-        world.add_component(
-            entity,
-            Animator3D::new(graph_id, 0, &ParameterLayout::default()),
-        );
+        world.add_component(entity, Animator3D::new(graph_id, 0, &ParameterLayout::default()));
         world.add_component(entity, PoseOutput::new(2));
-        world.add_component(
-            entity,
-            SkinningData {
-                matrices: Vec::new(),
-            },
-        );
+        world.add_component(entity, SkinningData { matrices: Vec::new() });
     })
     .is_some()
 }

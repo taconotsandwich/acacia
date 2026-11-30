@@ -1,15 +1,14 @@
 use super::{
-    validate_bind_group_layout, validate_bind_group_shape, validate_buffer_binding,
-    validate_buffer_descriptor, validate_sampler_binding, validate_texture_binding,
+    validate_bind_group_layout, validate_bind_group_shape, validate_buffer_binding, validate_buffer_descriptor,
+    validate_sampler_binding, validate_texture_binding,
 };
 use crate::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindGroupLayoutHandle, BindingResource, BindingType, BufferBindingType, BufferDescriptor,
-    BufferUsages, Extent3d, Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
-    MemoryIntent, RhiError, SamplerBindingType, SamplerDescriptor, SamplerHandle, ShaderStages,
-    StorageTextureAccess, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType, TextureUsages,
-    TextureViewDimension,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLayoutHandle,
+    BindingResource, BindingType, BufferBindingType, BufferDescriptor, BufferUsages, Extent3d, Fact,
+    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryIntent, RhiError, SamplerBindingType,
+    SamplerDescriptor, SamplerHandle, ShaderStages, StorageTextureAccess, TextureAspect, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType,
+    TextureUsages, TextureViewDimension,
 };
 
 fn capabilities() -> GraphicsCapabilities {
@@ -34,8 +33,7 @@ fn capabilities() -> GraphicsCapabilities {
             TextureFormatCapabilities {
                 format: TextureFormat::Rgba8Unorm,
                 allowed_usages: TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING,
-                features: TextureFormatFeatures::FILTERABLE
-                    | TextureFormatFeatures::STORAGE_WRITE_ONLY,
+                features: TextureFormatFeatures::FILTERABLE | TextureFormatFeatures::STORAGE_WRITE_ONLY,
             },
             TextureFormatCapabilities {
                 format: TextureFormat::Depth32Float,
@@ -57,10 +55,7 @@ fn entry(binding: u32, ty: BindingType) -> BindGroupLayoutEntry {
 }
 
 fn layout(entries: Vec<BindGroupLayoutEntry>) -> BindGroupLayoutDescriptor {
-    BindGroupLayoutDescriptor {
-        label: None,
-        entries,
-    }
+    BindGroupLayoutDescriptor { label: None, entries }
 }
 
 fn uniform(dynamic: bool, minimum: Option<u64>) -> BindingType {
@@ -154,10 +149,7 @@ fn layout_descriptor_count_limit_is_typed() {
 fn layout_binding_index_limit_is_typed() {
     let mut caps = capabilities();
     caps.limits.max_bindings_per_bind_group = 4;
-    let descriptor = layout(vec![entry(
-        4,
-        BindingType::Sampler(SamplerBindingType::Filtering),
-    )]);
+    let descriptor = layout(vec![entry(4, BindingType::Sampler(SamplerBindingType::Filtering))]);
     assert!(matches!(
         validate_bind_group_layout(&descriptor, &caps),
         Err(RhiError::LimitExceeded {
@@ -172,10 +164,7 @@ fn layout_binding_index_limit_is_typed() {
 fn layout_unknown_shader_stages_are_rejected() {
     let mut value = entry(0, BindingType::Sampler(SamplerBindingType::Filtering));
     value.visibility = ShaderStages::from_bits_retain(0x80);
-    assert_invalid_descriptor(validate_bind_group_layout(
-        &layout(vec![value]),
-        &capabilities(),
-    ));
+    assert_invalid_descriptor(validate_bind_group_layout(&layout(vec![value]), &capabilities()));
 }
 
 #[test]
@@ -244,10 +233,7 @@ fn binding_arrays_and_dynamic_offsets_cannot_mix() {
     let mut dynamic_array = entry(0, uniform(true, None));
     dynamic_array.count = Some(1);
     caps.features = GraphicsFeatures::BUFFER_BINDING_ARRAY;
-    assert_invalid_descriptor(validate_bind_group_layout(
-        &layout(vec![dynamic_array]),
-        &caps,
-    ));
+    assert_invalid_descriptor(validate_bind_group_layout(&layout(vec![dynamic_array]), &caps));
 }
 
 #[test]
@@ -265,10 +251,7 @@ fn minimum_binding_size_limit_is_typed() {
 
 #[test]
 fn comparison_sampler_uses_feature_error() {
-    let descriptor = layout(vec![entry(
-        0,
-        BindingType::Sampler(SamplerBindingType::Comparison),
-    )]);
+    let descriptor = layout(vec![entry(0, BindingType::Sampler(SamplerBindingType::Comparison))]);
     assert!(matches!(
         validate_bind_group_layout(&descriptor, &capabilities()),
         Err(RhiError::RequiredFeatureMissing {
@@ -291,10 +274,7 @@ fn storage_texture_layout_uses_descriptor_error() {
 fn layout_dynamic_buffer_limits_are_typed() {
     let mut caps = capabilities();
     caps.limits.max_dynamic_uniform_buffers_per_pipeline_layout = 1;
-    let uniforms = layout(vec![
-        entry(0, uniform(true, None)),
-        entry(1, uniform(true, None)),
-    ]);
+    let uniforms = layout(vec![entry(0, uniform(true, None)), entry(1, uniform(true, None))]);
     assert!(matches!(
         validate_bind_group_layout(&uniforms, &caps),
         Err(RhiError::LimitExceeded {
@@ -303,10 +283,7 @@ fn layout_dynamic_buffer_limits_are_typed() {
         })
     ));
     caps.limits.max_dynamic_storage_buffers_per_pipeline_layout = 1;
-    let storage_buffers = layout(vec![
-        entry(0, storage(true, None)),
-        entry(1, storage(true, None)),
-    ]);
+    let storage_buffers = layout(vec![entry(0, storage(true, None)), entry(1, storage(true, None))]);
     assert!(matches!(
         validate_bind_group_layout(&storage_buffers, &caps),
         Err(RhiError::LimitExceeded {
@@ -341,38 +318,23 @@ fn binding_array_shape_is_validated() {
         }],
         ..wrong_count.clone()
     };
-    assert_invalid_descriptor(validate_bind_group_shape(
-        &empty,
-        &layout(vec![array_entry.clone()]),
-    ));
+    assert_invalid_descriptor(validate_bind_group_shape(&empty, &layout(vec![array_entry.clone()])));
 
     let too_many = BindGroupDescriptor {
         entries: vec![BindGroupEntry {
             binding: 0,
-            resource: BindingResource::SamplerArray(vec![
-                SamplerHandle::from_parts(1, 1).unwrap();
-                3
-            ]),
+            resource: BindingResource::SamplerArray(vec![SamplerHandle::from_parts(1, 1).unwrap(); 3]),
         }],
         ..wrong_count
     };
-    assert_invalid_descriptor(validate_bind_group_shape(
-        &too_many,
-        &layout(vec![array_entry]),
-    ));
+    assert_invalid_descriptor(validate_bind_group_shape(&too_many, &layout(vec![array_entry])));
 }
 
 #[test]
 fn buffer_binding_size_limit_is_typed() {
     let layout_entry = entry(0, uniform(false, None));
     assert!(matches!(
-        validate_buffer_binding(
-            &layout_entry,
-            &buffer(BufferUsages::UNIFORM),
-            0,
-            65,
-            &capabilities(),
-        ),
+        validate_buffer_binding(&layout_entry, &buffer(BufferUsages::UNIFORM), 0, 65, &capabilities(),),
         Err(RhiError::LimitExceeded {
             name: "max_uniform_buffer_binding_size",
             required: 65,
@@ -419,10 +381,7 @@ fn storage_buffer_binding_size_is_four_byte_aligned() {
 #[test]
 fn sampler_binding_mismatch_is_descriptor_error() {
     let layout_entry = entry(0, BindingType::Sampler(SamplerBindingType::Comparison));
-    assert_invalid_descriptor(validate_sampler_binding(
-        &layout_entry,
-        &SamplerDescriptor::default(),
-    ));
+    assert_invalid_descriptor(validate_sampler_binding(&layout_entry, &SamplerDescriptor::default()));
 }
 
 #[test]
@@ -528,10 +487,8 @@ fn private_mapped_buffer_is_rejected() {
 fn binding_arrays_preserve_descriptor_class_capacity_and_stage_totals() {
     let mut caps = capabilities();
     caps.features = GraphicsFeatures::all();
-    caps.limits
-        .max_binding_array_sampled_image_elements_per_shader_stage = 200;
-    caps.limits
-        .max_binding_array_storage_image_elements_per_shader_stage = 16;
+    caps.limits.max_binding_array_sampled_image_elements_per_shader_stage = 200;
+    caps.limits.max_binding_array_storage_image_elements_per_shader_stage = 16;
     let mut image = sampled(TextureSampleType::Float { filterable: true });
     image.count = Some(64);
     let large_sampled = layout(vec![image.clone()]);

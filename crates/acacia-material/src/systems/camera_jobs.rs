@@ -67,11 +67,7 @@ fn pre_exposure(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) ->
     acacia_render3d::camera3d_exposure(world, entity, camera).pre_exposure
 }
 
-pub(super) fn camera_settings(
-    world: &acacia_ecs::World,
-    entity: Entity,
-    camera: &Camera3D,
-) -> ActiveCameraSettings {
+pub(super) fn camera_settings(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) -> ActiveCameraSettings {
     let (color_clear, clear_depth, draws_sky) = match camera.clear_mode {
         CameraClearMode::Sky => (Some(acacia_gpu::api::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (
@@ -128,70 +124,59 @@ pub(super) fn overlay_camera_settings(
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
     let exclusive = ExclusiveCamera3D::of(world);
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
-        |(entity, camera, _)| {
-            if camera.render_type == CameraRenderType::Base
-                && ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-                && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
-                    world, entity,
-                )
-                && best
-                    .as_ref()
-                    .is_none_or(|(priority, _)| camera.priority > *priority)
-            {
-                best = Some((camera.priority, camera_settings(world, entity, camera)));
-            }
-        },
-    );
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(|(entity, camera, _)| {
+        if camera.render_type == CameraRenderType::Base
+            && ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+            && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
+            && best.as_ref().is_none_or(|(priority, _)| camera.priority > *priority)
+        {
+            best = Some((camera.priority, camera_settings(world, entity, camera)));
+        }
+    });
 
-    best.map(|(_, output)| output)
-        .unwrap_or(ActiveCameraSettings {
-            viewport: CameraViewport::FULL,
-            clear_mode: CameraClearMode::SolidColor,
-            color_clear: Some(acacia_gpu::api::Color::BLACK),
-            clear_depth: true,
-            draws_sky: false,
-            environment_effects: acacia_render::camera::EnvironmentEffects::ALL,
-            pre_exposure: 1.0,
-            target_texture: None,
-            renderer: None,
-            culling_mask: u32::MAX,
-        })
+    best.map(|(_, output)| output).unwrap_or(ActiveCameraSettings {
+        viewport: CameraViewport::FULL,
+        clear_mode: CameraClearMode::SolidColor,
+        color_clear: Some(acacia_gpu::api::Color::BLACK),
+        clear_depth: true,
+        draws_sky: false,
+        environment_effects: acacia_render::camera::EnvironmentEffects::ALL,
+        pre_exposure: 1.0,
+        target_texture: None,
+        renderer: None,
+        culling_mask: u32::MAX,
+    })
 }
 
 pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJob> {
     let exclusive = ExclusiveCamera3D::of(world);
     let mut base_cameras = Vec::new();
     let mut overlay_cameras = Vec::new();
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(
-        |(entity, camera, transform)| {
-            if !ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-                || !acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(
-                    world, entity,
-                )
-            {
-                return;
-            }
-            let job = CameraRenderJob {
-                entity,
-                camera: camera.clone(),
-                transform: *transform,
-                settings: camera_settings(world, entity, camera),
-                is_main: false,
-            };
+    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(|(entity, camera, transform)| {
+        if !ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+            || !acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
+        {
+            return;
+        }
+        let job = CameraRenderJob {
+            entity,
+            camera: camera.clone(),
+            transform: *transform,
+            settings: camera_settings(world, entity, camera),
+            is_main: false,
+        };
 
-            match camera.render_type {
-                CameraRenderType::Base => base_cameras.push(job),
-                CameraRenderType::Overlay => overlay_cameras.push((
-                    entity,
-                    CameraRenderJob {
-                        settings: overlay_camera_settings(world, entity, camera),
-                        ..job
-                    },
-                )),
-            }
-        },
-    );
+        match camera.render_type {
+            CameraRenderType::Base => base_cameras.push(job),
+            CameraRenderType::Overlay => overlay_cameras.push((
+                entity,
+                CameraRenderJob {
+                    settings: overlay_camera_settings(world, entity, camera),
+                    ..job
+                },
+            )),
+        }
+    });
 
     base_cameras.sort_by_key(|job| job.camera.priority);
     let main_base = base_cameras.last().map(|job| job.entity);
@@ -205,10 +190,7 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
 
         if let Some(stack) = overlay_stack.as_deref() {
             for overlay_entity in stack.overlays(base_entity) {
-                if let Some((_, overlay_job)) = overlay_cameras
-                    .iter()
-                    .find(|(entity, _)| entity == overlay_entity)
-                {
+                if let Some((_, overlay_job)) = overlay_cameras.iter().find(|(entity, _)| entity == overlay_entity) {
                     jobs.push(overlay_job.clone());
                 }
             }
@@ -228,17 +210,12 @@ pub(super) enum FrameJob {
 /// priorities, among the Camera3D jobs: each renders before the first base
 /// camera of higher priority, so a base camera of equal priority and its
 /// overlays render first.
-pub(super) fn frame_jobs(
-    jobs: Vec<CameraRenderJob>,
-    interleaved: Vec<(Entity, i32)>,
-) -> Vec<FrameJob> {
+pub(super) fn frame_jobs(jobs: Vec<CameraRenderJob>, interleaved: Vec<(Entity, i32)>) -> Vec<FrameJob> {
     let mut interleaved = interleaved.into_iter().peekable();
     let mut frame = Vec::new();
     for job in jobs {
         if job.camera.render_type == CameraRenderType::Base {
-            while let Some((entity, _)) =
-                interleaved.next_if(|(_, priority)| *priority < job.camera.priority)
-            {
+            while let Some((entity, _)) = interleaved.next_if(|(_, priority)| *priority < job.camera.priority) {
                 frame.push(FrameJob::Interleaved(entity));
             }
         }
@@ -250,10 +227,7 @@ pub(super) fn frame_jobs(
 
 /// Queue `uniforms` into the camera uniform buffer, or report that the
 /// world has no buffer to queue them into.
-pub(super) fn queue_camera_uniforms(
-    world: &mut acacia_ecs::World,
-    uniforms: &CameraUniforms,
-) -> bool {
+pub(super) fn queue_camera_uniforms(world: &mut acacia_ecs::World, uniforms: &CameraUniforms) -> bool {
     if world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<FrameUploadBatch>().is_none()
         || world.get_resource::<CameraUniformBuffer>().is_none()
@@ -273,9 +247,7 @@ pub(super) fn queue_camera_uniforms(
 }
 
 pub(super) fn flush_camera_uploads_for_job(world: &mut acacia_ecs::World) -> bool {
-    if world.get_resource::<GpuDevice>().is_none()
-        || world.get_resource::<FrameUploadBatch>().is_none()
-    {
+    if world.get_resource::<GpuDevice>().is_none() || world.get_resource::<FrameUploadBatch>().is_none() {
         if let Some(camera) = world.get_resource_mut::<CameraUniformBuffer>() {
             camera.invalidate_snapshot();
         }
@@ -304,9 +276,7 @@ pub(super) fn flush_camera_uploads_for_job(world: &mut acacia_ecs::World) -> boo
 
 pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: &CameraRenderJob) {
     let frustum = job.camera.frustum(&job.transform);
-    let mut visibility = world
-        .remove_resource::<VisibilityBitset3D>()
-        .unwrap_or_default();
+    let mut visibility = world.remove_resource::<VisibilityBitset3D>().unwrap_or_default();
     visibility.clear();
 
     world.query_each::<(
@@ -316,11 +286,7 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         Option<&RenderLayers>,
         Option<&SkinnedMeshRenderer3D>,
     ), Active, ()>(|(entity, transform, mesh_filter, layers, skinned)| {
-        if !layers
-            .copied()
-            .unwrap_or_default()
-            .intersects(job.camera.culling_mask)
-        {
+        if !layers.copied().unwrap_or_default().intersects(job.camera.culling_mask) {
             return;
         }
         let Some(mesh) = mesh_filter.mesh.get() else {
@@ -341,9 +307,7 @@ impl CameraRenderJob {
         acacia_render::RenderOutputDescriptor {
             zone_point: Some(acacia_render::ZonePoint::Point3D(self.transform.position)),
             zone_layers: self.camera.zone_layers,
-            ..self
-                .settings
-                .render_output(Some(self.entity), self.is_main, view)
+            ..self.settings.render_output(Some(self.entity), self.is_main, view)
         }
     }
 }

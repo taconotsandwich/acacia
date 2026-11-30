@@ -23,10 +23,7 @@ fn despawn_without_destroy_callback_still_releases_script_and_notifies_managed_o
             StatusCode::Ok
         );
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         reset_lifecycle_counts();
 
         assert_eq!(acacia_entity_destroy(entity), StatusCode::Ok);
@@ -112,10 +109,8 @@ fn node_destroy_fires_teardown_for_whole_subtree() {
     let mut world = setup_world_with_lifecycle();
     enter_world(&mut world, |scope| {
         register_type(TYPE_ID);
-        let parent =
-            scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
-        let child =
-            scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
+        let parent = scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
+        let child = scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
         scope.with_mut(|world| world.set_parent(child, parent));
 
         assert_eq!(
@@ -262,18 +257,14 @@ fn timer_delayed_node_destroy_fires_teardown_once() {
     let mut world = setup_world_with_lifecycle();
     let node = enter_world(&mut world, |scope| {
         register_type(TYPE_ID);
-        let node =
-            scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
+        let node = scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
         assert_eq!(
             acacia_script_attach(FfiEntity::from(node), TYPE_ID, GC_HANDLE),
             StatusCode::Ok
         );
         reset_lifecycle_counts();
 
-        assert_eq!(
-            acacia_node_destroy_deferred(FfiEntity::from(node), 1.0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_node_destroy_deferred(FfiEntity::from(node), 1.0), StatusCode::Ok);
         assert_eq!(DESTROY_COUNT.with(|c| c.get()), 0);
         scope.with_mut(|world| assert!(world.is_alive(node)));
 
@@ -298,10 +289,8 @@ fn timer_delayed_node_destroy_fires_teardown_for_subtree() {
     let mut world = setup_world_with_lifecycle();
     let (child, parent) = enter_world(&mut world, |scope| {
         register_type(TYPE_ID);
-        let parent =
-            scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
-        let child =
-            scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
+        let parent = scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
+        let child = scope.with_mut(|world| acacia_node::create_node(world, acacia_node::NodeDimension::D3));
         scope.with_mut(|world| world.set_parent(child, parent));
         assert_eq!(
             acacia_script_attach(FfiEntity::from(parent), TYPE_ID, GC_HANDLE),

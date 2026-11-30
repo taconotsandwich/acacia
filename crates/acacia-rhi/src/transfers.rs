@@ -31,8 +31,7 @@ impl TransferStatistics {
             staged_texture_writes: self.staged_texture_writes - earlier.staged_texture_writes,
             staged_texture_bytes: self.staged_texture_bytes - earlier.staged_texture_bytes,
             staging_allocations: self.staging_allocations - earlier.staging_allocations,
-            staging_allocation_bytes: self.staging_allocation_bytes
-                - earlier.staging_allocation_bytes,
+            staging_allocation_bytes: self.staging_allocation_bytes - earlier.staging_allocation_bytes,
         }
     }
 }
@@ -64,14 +63,12 @@ impl TransferCounters {
 
     pub fn staged_texture_write(&self, bytes: u64) {
         self.staged_texture_writes.fetch_add(1, Ordering::Relaxed);
-        self.staged_texture_bytes
-            .fetch_add(bytes, Ordering::Relaxed);
+        self.staged_texture_bytes.fetch_add(bytes, Ordering::Relaxed);
     }
 
     pub fn staging_allocation(&self, bytes: u64) {
         self.staging_allocations.fetch_add(1, Ordering::Relaxed);
-        self.staging_allocation_bytes
-            .fetch_add(bytes, Ordering::Relaxed);
+        self.staging_allocation_bytes.fetch_add(bytes, Ordering::Relaxed);
     }
 
     #[must_use]

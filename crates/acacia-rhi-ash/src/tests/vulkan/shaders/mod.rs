@@ -73,10 +73,7 @@ fn spirv_capability_declarations_follow_the_enabled_device() {
         None,
     );
     let mut words = vec![SPIRV_MAGIC, 0x0001_0300, 0, 1, 0];
-    words.extend([
-        0x0002_0011,
-        spirv::Capability::StorageImageExtendedFormats as u32,
-    ]);
+    words.extend([0x0002_0011, spirv::Capability::StorageImageExtendedFormats as u32]);
 
     assert!(matches!(
         validate_spirv_declarations(&words, &basic),
@@ -154,9 +151,7 @@ fn live_validated_spirv_creates_a_shader_module() {
     let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
         return;
     };
-    let shader = device
-        .create_shader(&test_compute_shader_descriptor())
-        .unwrap();
+    let shader = device.create_shader(&test_compute_shader_descriptor()).unwrap();
 
     device.destroy(ObjectHandle::Shader(shader)).unwrap();
 }

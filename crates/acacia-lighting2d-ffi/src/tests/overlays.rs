@@ -65,11 +65,7 @@ fn overlay_shadow_caster2d_record_get_round_trips() {
     begin_script_overlay();
     let entity = Entity::new(36, 1);
     assert!(overlay_get_shadow_caster2d(entity).is_none());
-    let shape = vec![
-        Vec2::new(0.0, 0.0),
-        Vec2::new(1.0, 0.0),
-        Vec2::new(0.5, 1.0),
-    ];
+    let shape = vec![Vec2::new(0.0, 0.0), Vec2::new(1.0, 0.0), Vec2::new(0.5, 1.0)];
     overlay_record_shadow_caster2d(entity, shape.clone());
 
     assert_eq!(overlay_get_shadow_caster2d(entity), Some(shape));

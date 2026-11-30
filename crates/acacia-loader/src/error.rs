@@ -41,22 +41,16 @@ impl AssetError {
             AssetError::Deserialize(msg) => AssetError::Deserialize(msg.clone()),
             AssetError::NotFound(msg) => AssetError::NotFound(msg.clone()),
             AssetError::NoLoader(msg) => AssetError::NoLoader(msg.clone()),
-            AssetError::TypeMismatch {
-                id,
-                requested,
-                actual,
-            } => AssetError::TypeMismatch {
+            AssetError::TypeMismatch { id, requested, actual } => AssetError::TypeMismatch {
                 id: *id,
                 requested: requested.clone(),
                 actual: actual.clone(),
             },
             AssetError::Provider(msg) => AssetError::Provider(msg.clone()),
-            AssetError::UnsupportedManifestVersion { found, expected } => {
-                AssetError::UnsupportedManifestVersion {
-                    found: *found,
-                    expected: *expected,
-                }
-            }
+            AssetError::UnsupportedManifestVersion { found, expected } => AssetError::UnsupportedManifestVersion {
+                found: *found,
+                expected: *expected,
+            },
         }
     }
 }

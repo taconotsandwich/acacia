@@ -38,10 +38,7 @@ fn midi_bank_creation_rejects_ranges_flags_budgets_and_stale_handles_transaction
         assert_eq!(out, 99);
     }
     for bad in [
-        FfiMidiRegion {
-            sample: 1,
-            ..region()
-        },
+        FfiMidiRegion { sample: 1, ..region() },
         FfiMidiRegion {
             has_articulation: 2,
             ..region()
@@ -71,14 +68,7 @@ fn midi_bank_creation_rejects_ranges_flags_budgets_and_stale_handles_transaction
         },
     ] {
         assert_eq!(
-            create(
-                &[sample.0],
-                &[instrument()],
-                &[bad],
-                &[],
-                &limits(),
-                &mut out
-            ),
+            create(&[sample.0], &[instrument()], &[bad], &[], &limits(), &mut out),
             StatusCode::InvalidArgument
         );
         assert_eq!(out, 99);
@@ -119,27 +109,13 @@ fn midi_bank_creation_rejects_ranges_flags_budgets_and_stale_handles_transaction
     options = limits();
     options.max_decoded_bytes = 31;
     assert_eq!(
-        create(
-            &[sample.0],
-            &[instrument()],
-            &[region()],
-            &[],
-            &options,
-            &mut out
-        ),
+        create(&[sample.0], &[instrument()], &[region()], &[], &options, &mut out),
         StatusCode::InvalidArgument
     );
     let stale = sample.0;
     drop(sample);
     assert_eq!(
-        create(
-            &[stale],
-            &[instrument()],
-            &[region()],
-            &[],
-            &limits(),
-            &mut out
-        ),
+        create(&[stale], &[instrument()], &[region()], &[], &limits(), &mut out),
         StatusCode::InvalidArgument
     );
     assert_eq!(out, 99);
@@ -172,13 +148,7 @@ fn midi_bank_bad_pointers_counts_and_import_limits_leave_handle_unmodified() {
         // SAFETY: `data` is null or `bytes`, with a length no larger than
         // `bytes`.
         let code = unsafe {
-            acacia_audio_midi_bank_from_dls(
-                independent_memory().0,
-                data,
-                length,
-                Some(&limits),
-                Out::from(&mut out),
-            )
+            acacia_audio_midi_bank_from_dls(independent_memory().0, data, length, Some(&limits), Out::from(&mut out))
         };
         assert_ne!(code, StatusCode::Ok);
         assert_eq!(out, 99);
@@ -186,15 +156,8 @@ fn midi_bank_bad_pointers_counts_and_import_limits_leave_handle_unmodified() {
     let sample = sample();
     let definitions = [instrument()];
     let regions = [region()];
-    let misaligned = (&sample.0 as *const u64)
-        .cast::<u8>()
-        .wrapping_add(1)
-        .cast::<u64>();
-    for (samples, count) in [
-        (ptr::null(), 1),
-        (misaligned, 1),
-        (&sample.0 as *const _, u32::MAX),
-    ] {
+    let misaligned = (&sample.0 as *const u64).cast::<u8>().wrapping_add(1).cast::<u64>();
+    for (samples, count) in [(ptr::null(), 1), (misaligned, 1), (&sample.0 as *const _, u32::MAX)] {
         // SAFETY: each sample array is refused before it is read; the other
         // arrays hold the counts passed.
         let code = unsafe {
@@ -268,13 +231,9 @@ fn midi_bank_read_errors_keep_outputs_and_released_handles_fail() {
     );
     let id = bank.0;
     drop(bank);
-    let (code, info) = kept(
-        FfiMidiBankInfo {
-            samples: 99,
-            ..NO_INFO
-        },
-        |out| acacia_audio_midi_bank_info(id, out),
-    );
+    let (code, info) = kept(FfiMidiBankInfo { samples: 99, ..NO_INFO }, |out| {
+        acacia_audio_midi_bank_info(id, out)
+    });
     assert_eq!((code, info.samples), (StatusCode::InvalidArgument, 99));
     // SAFETY: a null destination with zero capacity is a size query.
     let required = unsafe { acacia_audio_midi_bank_instrument_name(id, 0, ptr::null_mut(), 0) };

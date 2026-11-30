@@ -4,9 +4,7 @@ use acacia_scripting_core::abi::Out;
 
 use super::FfiJoinTicketValidator;
 use super::support::{map_net_error, status_invalid, status_ok, with_net};
-use super::validator::{
-    ManagedValidatorLease, register_managed_validator_lease, remove_managed_validator_lease,
-};
+use super::validator::{ManagedValidatorLease, register_managed_validator_lease, remove_managed_validator_lease};
 use crate::{AuthHandler, TransportConfig};
 
 // Writes the validator lease id to `output` on success. The lease owns

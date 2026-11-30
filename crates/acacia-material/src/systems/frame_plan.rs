@@ -1,7 +1,7 @@
 use super::*;
 use acacia_render::{
-    FrameRenderViews, InterleavedCameraJobs, PlannedOutput, PlannedRenderView,
-    RenderOutputDescriptor, RenderPipelineFrame,
+    FrameRenderViews, InterleavedCameraJobs, PlannedOutput, PlannedRenderView, RenderOutputDescriptor,
+    RenderPipelineFrame,
 };
 
 pub(super) struct FramePlan {
@@ -13,18 +13,13 @@ pub(super) struct FramePlan {
 }
 
 fn zones(output: &RenderOutputDescriptor) -> Option<acacia_render::CurrentRenderZones> {
-    output
-        .zone_point
-        .map(|point| acacia_render::CurrentRenderZones {
-            point,
-            layers: output.zone_layers,
-        })
+    output.zone_point.map(|point| acacia_render::CurrentRenderZones {
+        point,
+        layers: output.zone_layers,
+    })
 }
 
-fn retained_receiver(
-    uniforms: &CameraUniforms,
-    output: &RenderOutputDescriptor,
-) -> PlannedRenderView {
+fn retained_receiver(uniforms: &CameraUniforms, output: &RenderOutputDescriptor) -> PlannedRenderView {
     PlannedRenderView {
         camera_entity: output.camera_entity,
         inverse_view_projection: Mat4::from_cols_array_2d(&uniforms.inv_view_proj),
@@ -36,16 +31,12 @@ fn retained_receiver(
 }
 
 pub(super) fn prepare(world: &mut acacia_ecs::World) -> Result<FramePlan, String> {
-    let interleaved = world
-        .get_resource::<InterleavedCameraJobs>()
-        .map(|jobs| *jobs);
+    let interleaved = world.get_resource::<InterleavedCameraJobs>().map(|jobs| *jobs);
     let cameras = camera_render_jobs(world);
     let default_output = cameras
         .is_empty()
         .then(|| active_camera_settings(world).render_output(None, true, None));
-    let others = interleaved
-        .map(|jobs| (jobs.cameras)(world))
-        .unwrap_or_default();
+    let others = interleaved.map(|jobs| (jobs.cameras)(world)).unwrap_or_default();
     let selected = frame_jobs(cameras, others);
     let mut outputs: Vec<_> = default_output.iter().map(PlannedOutput::from).collect();
     let mut receivers = Vec::new();
@@ -61,11 +52,7 @@ pub(super) fn prepare(world: &mut acacia_ecs::World) -> Result<FramePlan, String
     for job in selected {
         let output = match (&job, interleaved) {
             (FrameJob::Camera3D(job), _) => {
-                let view = acacia_render3d::current_render_view_from_camera3d(
-                    job.entity,
-                    &job.camera,
-                    &job.transform,
-                );
+                let view = acacia_render3d::current_render_view_from_camera3d(job.entity, &job.camera, &job.transform);
                 let output = job.render_output(Some(view));
                 let (width, height) = acacia_render::output_render_extent(world, &output)
                     .ok_or("planned camera render target is unavailable")?;
@@ -108,11 +95,7 @@ pub(super) fn prepare(world: &mut acacia_ecs::World) -> Result<FramePlan, String
     })
 }
 
-pub(super) fn render(
-    world: &mut acacia_ecs::World,
-    frame: &mut RenderPipelineFrame<'_>,
-    plan: FramePlan,
-) {
+pub(super) fn render(world: &mut acacia_ecs::World, frame: &mut RenderPipelineFrame<'_>, plan: FramePlan) {
     frame.plan(world, plan.outputs);
     crate::reflections::realtime::capture(world, frame, plan.captures);
     if let Some(output) = plan.default_output {

@@ -67,12 +67,8 @@ fn faulty_loopback_drops_every_nth_send() {
         .unwrap();
     a.send(id, ChannelKind::ReliableOrdered, Bytes::from_static(b"two"))
         .unwrap();
-    a.send(
-        id,
-        ChannelKind::ReliableOrdered,
-        Bytes::from_static(b"three"),
-    )
-    .unwrap();
+    a.send(id, ChannelKind::ReliableOrdered, Bytes::from_static(b"three"))
+        .unwrap();
 
     let mut events = Vec::new();
     let mut ctx = TransportContext::new(&mut events, Duration::from_millis(0));
@@ -84,10 +80,7 @@ fn faulty_loopback_drops_every_nth_send() {
             _ => None,
         })
         .collect();
-    assert_eq!(
-        payloads,
-        vec![Bytes::from_static(b"one"), Bytes::from_static(b"three")]
-    );
+    assert_eq!(payloads, vec![Bytes::from_static(b"one"), Bytes::from_static(b"three")]);
 }
 
 #[test]
@@ -118,10 +111,7 @@ fn faulty_loopback_reorders_adjacent_pairs() {
             _ => None,
         })
         .collect();
-    assert_eq!(
-        payloads,
-        vec![Bytes::from_static(b"two"), Bytes::from_static(b"one")]
-    );
+    assert_eq!(payloads, vec![Bytes::from_static(b"two"), Bytes::from_static(b"one")]);
 }
 
 #[test]
@@ -175,21 +165,13 @@ fn faulty_loopback_delays_by_local_polls() {
     let mut ctx = TransportContext::new(&mut connected, Duration::from_millis(0));
     b.poll(&mut ctx);
 
-    a.send(
-        id,
-        ChannelKind::ReliableOrdered,
-        Bytes::from_static(b"late"),
-    )
-    .unwrap();
+    a.send(id, ChannelKind::ReliableOrdered, Bytes::from_static(b"late"))
+        .unwrap();
 
     let mut events = Vec::new();
     let mut ctx = TransportContext::new(&mut events, Duration::from_millis(0));
     b.poll(&mut ctx);
-    assert!(
-        events
-            .iter()
-            .all(|ev| !matches!(ev, TransportEvent::Received { .. }))
-    );
+    assert!(events.iter().all(|ev| !matches!(ev, TransportEvent::Received { .. })));
 
     let mut ignored = Vec::new();
     let mut ctx = TransportContext::new(&mut ignored, Duration::from_millis(0));
@@ -239,18 +221,10 @@ fn multi_connection_routes_correctly() {
     assert_eq!(peer_conns.len(), 2);
 
     // Send distinguishable payloads on each connection.
-    a.send(
-        id1,
-        ChannelKind::ReliableOrdered,
-        Bytes::from_static(b"one"),
-    )
-    .unwrap();
-    a.send(
-        id2,
-        ChannelKind::ReliableOrdered,
-        Bytes::from_static(b"two"),
-    )
-    .unwrap();
+    a.send(id1, ChannelKind::ReliableOrdered, Bytes::from_static(b"one"))
+        .unwrap();
+    a.send(id2, ChannelKind::ReliableOrdered, Bytes::from_static(b"two"))
+        .unwrap();
 
     let mut events_b = Vec::new();
     let mut ctx = TransportContext::new(&mut events_b, Duration::from_millis(0));
@@ -272,8 +246,5 @@ fn multi_connection_routes_correctly() {
     // of which is which.
     let mut payloads: Vec<Bytes> = received.values().cloned().collect();
     payloads.sort();
-    assert_eq!(
-        payloads,
-        vec![Bytes::from_static(b"one"), Bytes::from_static(b"two")]
-    );
+    assert_eq!(payloads, vec![Bytes::from_static(b"one"), Bytes::from_static(b"two")]);
 }

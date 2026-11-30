@@ -1,8 +1,7 @@
 use acacia_benchmark_support::criterion_case;
 use acacia_core::Entity;
 use acacia_ecs::{
-    Children, GlobalTransform2D, GlobalTransform3D, IncludeInactive, LocalTransform2D,
-    LocalTransform3D, Parent, World,
+    Children, GlobalTransform2D, GlobalTransform3D, IncludeInactive, LocalTransform2D, LocalTransform3D, Parent, World,
 };
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec2, Vec3};
@@ -36,9 +35,7 @@ fn fixture_2d(sample_offset: f32) -> Fixture2D {
     link_chain(&mut world, &entities);
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.propagate_transforms_2d();
-    world.query_each_mut::<&mut LocalTransform2D, IncludeInactive, ()>(|(_, local)| {
-        local.position.x += 1.0
-    });
+    world.query_each_mut::<&mut LocalTransform2D, IncludeInactive, ()>(|(_, local)| local.position.x += 1.0);
     Fixture2D {
         world,
         leaf: entities[NODE_COUNT - 1],
@@ -61,9 +58,7 @@ fn fixture_3d(sample_offset: f32) -> Fixture3D {
     link_chain(&mut world, &entities);
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.propagate_transforms_3d();
-    world.query_each_mut::<&mut LocalTransform3D, IncludeInactive, ()>(|(_, local)| {
-        local.position.x += 1.0
-    });
+    world.query_each_mut::<&mut LocalTransform3D, IncludeInactive, ()>(|(_, local)| local.position.x += 1.0);
     Fixture3D {
         world,
         leaf: entities[NODE_COUNT - 1],
@@ -152,11 +147,8 @@ fn link_chain(world: &mut World, entities: &[Entity]) {
 }
 
 fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
-    let samples = acacia_benchmark_support::BenchmarkSamples::require(&[
-        "sample-2d-minimal",
-        "sample-3d-minimal",
-    ])
-    .expect("minimal transform samples must be valid before benchmarks run");
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-2d-minimal", "sample-3d-minimal"])
+        .expect("minimal transform samples must be valid before benchmarks run");
     let offset_2d = (samples.workload_seed("sample-2d-minimal").unwrap() % 31) as f32 / 31.0;
     let offset_3d = (samples.workload_seed("sample-3d-minimal").unwrap() % 31) as f32 / 31.0;
     let mut group = c.benchmark_group("transform_deep_chain_8192");

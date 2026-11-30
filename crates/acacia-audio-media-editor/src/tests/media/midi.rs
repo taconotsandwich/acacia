@@ -37,9 +37,7 @@ name = "SFX"
 
 /// A format-zero file of one track: the note on at the start, off at `ticks`.
 fn midi_file(key: u8, ticks: u8) -> Vec<u8> {
-    let track = [
-        0, NOTE_ON, key, 100, ticks, NOTE_OFF, key, 0, 0, 0xff, 0x2f, 0,
-    ];
+    let track = [0, NOTE_ON, key, 100, ticks, NOTE_OFF, key, 0, 0, 0xff, 0x2f, 0];
     let mut bytes = b"MThd\0\0\0\x06\0\0\0\x01\0\x32MTrk".to_vec();
     bytes.extend_from_slice(&(track.len() as u32).to_be_bytes());
     bytes.extend_from_slice(&track);
@@ -101,19 +99,12 @@ impl Bench {
     }
 
     fn sounding(&self) -> u32 {
-        self.rig
-            .status()
-            .audition
-            .expect("an audition")
-            .sampler
-            .active_notes
+        self.rig.status().audition.expect("an audition").sampler.active_notes
     }
 }
 
 fn peak(samples: &[f32]) -> f32 {
-    samples
-        .iter()
-        .fold(0.0, |loudest, one| loudest.max(one.abs()))
+    samples.iter().fold(0.0, |loudest, one| loudest.max(one.abs()))
 }
 
 #[test]
@@ -166,10 +157,7 @@ fn each_channel_plays_the_program_it_was_sent_and_drums_follow_the_mask() {
     bench.send(&[NOTE_OFF, 60, 0]);
     let second = bench.send(&[NOTE_ON | 1, 60, 127]);
     bench.send(&[NOTE_OFF | 1, 60, 0]);
-    assert!(
-        second > first * 3.0 && second < first * 5.0,
-        "{first} {second}"
-    );
+    assert!(second > first * 3.0 && second < first * 5.0, "{first} {second}");
 
     // Channel ten is a drum channel by default: its notes take the drums.
     let drum = bench.send(&[NOTE_ON | 9, 60, 127]);
@@ -251,9 +239,7 @@ fn a_sample_reference_must_lead_to_something_the_bank_can_play() {
 
     // The loop runs past the end of the real sample.
     load.document.instruments = vec![held(0, 0)];
-    load.document.instruments[0].regions[0]
-        .sample_options
-        .loop_region = Some(MidiSampleLoop {
+    load.document.instruments[0].regions[0].sample_options.loop_region = Some(MidiSampleLoop {
         start_frame: 0,
         length_frames: u64::from(FRAMES) * 2,
     });
@@ -264,10 +250,7 @@ fn a_sample_reference_must_lead_to_something_the_bank_can_play() {
 fn note_for(seconds: f64) -> RenderPlan {
     RenderPlan {
         seconds: seconds * 2.0,
-        messages: vec![
-            (0.0, vec![NOTE_ON, 60, 100]),
-            (seconds, vec![NOTE_OFF, 60, 0]),
-        ],
+        messages: vec![(0.0, vec![NOTE_ON, 60, 100]), (seconds, vec![NOTE_OFF, 60, 0])],
     }
 }
 
@@ -285,9 +268,7 @@ fn an_offline_render_comes_out_the_same_every_time() {
     assert_eq!(peak(&first[28_000..]), 0.0, "the note ended on time");
 
     // A change to the configuration reaches the render.
-    load.document.instruments[0].regions[0]
-        .sample_options
-        .gain_db = -6.0;
+    load.document.instruments[0].regions[0].sample_options.gain_db = -6.0;
     let (_, quieter) = render_offline(&load, &plan).unwrap();
     assert_ne!(quieter, first);
     assert!(peak(&quieter) < peak(&first) * 0.6);
@@ -378,16 +359,12 @@ fn the_game_starting_closes_the_audition_and_refuses_another() {
 #[test]
 fn a_port_that_is_not_there_is_named_and_nothing_breaks() {
     let mut bench = Bench::new();
-    bench
-        .rig
-        .handle(MidiCommand::Route("no-such-port".to_owned()));
+    bench.rig.handle(MidiCommand::Route("no-such-port".to_owned()));
     assert!(bench.rig.status().message.contains("Load the sampler"));
 
     let load = bench.document(&[0.5], vec![held(0, 0)]);
     bench.load(&load);
-    bench
-        .rig
-        .handle(MidiCommand::Route("no-such-port".to_owned()));
+    bench.rig.handle(MidiCommand::Route("no-such-port".to_owned()));
     let status = bench.rig.status();
     assert!(status.message.contains("no-such-port"), "{status:?}");
     assert_eq!(status.audition.unwrap().routed, None);
@@ -426,9 +403,7 @@ fn the_document_shows_how_the_sampler_stands() {
     bench.load(&load);
     bench.send(&[NOTE_ON, 60, 127]);
     let status = bench.rig.status();
-    assert!(
-        shown(&status, "midi-state").starts_with("Playing on Master: 1 samples, 1 instruments")
-    );
+    assert!(shown(&status, "midi-state").starts_with("Playing on Master: 1 samples, 1 instruments"));
     assert!(shown(&status, "midi-notes").starts_with("1 notes sounding"));
     assert!(shown(&status, "midi-counters").contains("Messages: 1."));
     bench.rig.handle(MidiCommand::Render {

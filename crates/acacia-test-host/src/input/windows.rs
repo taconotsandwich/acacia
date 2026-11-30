@@ -2,8 +2,8 @@ use super::{PendingInput, TestCommand, queue_pending, window_id};
 use acacia_ecs::{Resource, World};
 use acacia_input::injection::PendingInputEvent;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowEvents, WindowId, WindowInputFrames,
-    WindowPointerId, Windows, injection::window_events,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowEvents, WindowId, WindowInputFrames, WindowPointerId,
+    Windows, injection::window_events,
 };
 use std::collections::BTreeMap;
 
@@ -42,12 +42,9 @@ impl WindowInput {
         // would land on what the pointer is over and finish its click. The
         // press ends outside instead, as the window ends one the platform may
         // never release, and the pointer then reports where it still is.
-        let ends_press = released.iter().any(|event| {
-            matches!(
-                event.kind,
-                WindowEventKind::PointerButton { pressed: false, .. }
-            )
-        });
+        let ends_press = released
+            .iter()
+            .any(|event| matches!(event.kind, WindowEventKind::PointerButton { pressed: false, .. }));
         if ends_press {
             self.events.push(WindowEvent {
                 id,
@@ -65,11 +62,7 @@ impl WindowInput {
     }
 }
 
-pub(super) fn queue(
-    world: &mut World,
-    primary: &mut PendingInput,
-    command: &TestCommand,
-) -> Result<(), String> {
+pub(super) fn queue(world: &mut World, primary: &mut PendingInput, command: &TestCommand) -> Result<(), String> {
     if window_id(command) == 0
         && !matches!(command, TestCommand::Window { .. })
         && world.get_resource::<WindowInputFrames>().is_none()
@@ -132,9 +125,7 @@ fn queue_inner(
         let pending = input.pending.entry(id).or_default();
         let start = pending.events().len();
         queue_pending(world, pending, command)?;
-        input
-            .events
-            .extend(window_events(id, &pending.events()[start..]));
+        input.events.extend(window_events(id, &pending.events()[start..]));
     }
     Ok(())
 }

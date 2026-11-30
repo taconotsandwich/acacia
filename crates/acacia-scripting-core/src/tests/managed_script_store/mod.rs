@@ -13,12 +13,7 @@ fn entry(entity: Entity, handle: u64, fixed: &[u8]) -> ManagedScriptEntry {
     )
 }
 
-fn set_dynamic(
-    store: &mut ManagedScriptStore,
-    entity: Entity,
-    script_type_id: ScriptTypeId,
-    value: u8,
-) {
+fn set_dynamic(store: &mut ManagedScriptStore, entity: Entity, script_type_id: ScriptTypeId, value: u8) {
     store
         .dynamic_fields_mut(entity)
         .expect("script entity has dynamic storage")
@@ -45,12 +40,8 @@ fn insert_remove_and_iteration_preserve_entity_membership() {
     let second = ScriptTypeId(20);
     let mut store = ManagedScriptStore::new();
 
-    store
-        .insert(entity, first, entry(entity, 1, &[1, 2]), 2)
-        .unwrap();
-    store
-        .insert(entity, second, entry(entity, 2, &[]), 0)
-        .unwrap();
+    store.insert(entity, first, entry(entity, 1, &[1, 2]), 2).unwrap();
+    store.insert(entity, second, entry(entity, 2, &[]), 0).unwrap();
 
     assert_eq!(store.len(), 2);
     assert_eq!(
@@ -74,15 +65,10 @@ fn duplicate_and_size_mismatch_do_not_mutate_store() {
     let mut store = ManagedScriptStore::new();
     assert_eq!(
         store.insert(entity, type_id, entry(entity, 1, &[1]), 2),
-        Err(ManagedScriptStoreError::FixedFieldSizeMismatch {
-            expected: 2,
-            actual: 1,
-        })
+        Err(ManagedScriptStoreError::FixedFieldSizeMismatch { expected: 2, actual: 1 })
     );
     assert!(store.is_empty());
-    store
-        .insert(entity, type_id, entry(entity, 1, &[]), 0)
-        .unwrap();
+    store.insert(entity, type_id, entry(entity, 1, &[]), 0).unwrap();
     assert_eq!(
         store.insert(entity, type_id, entry(entity, 2, &[]), 0),
         Err(ManagedScriptStoreError::AlreadyAttached)
@@ -161,55 +147,27 @@ fn attachment_identity_changes_for_each_live_attachment_and_clears_for_placehold
     store
         .insert(source, script_type_id, entry(source, 1, &[1, 2]), 2)
         .unwrap();
-    let insertion_sequence = store
-        .get(source, script_type_id)
-        .unwrap()
-        .insertion_sequence();
-    let first_identity = store
-        .get(source, script_type_id)
-        .unwrap()
-        .attachment_identity();
+    let insertion_sequence = store.get(source, script_type_id).unwrap().insertion_sequence();
+    let first_identity = store.get(source, script_type_id).unwrap().attachment_identity();
     assert_ne!(first_identity, 0);
 
     store.neutralize(source, script_type_id).unwrap();
-    assert_eq!(
-        store
-            .get(source, script_type_id)
-            .unwrap()
-            .attachment_identity(),
-        0
-    );
+    assert_eq!(store.get(source, script_type_id).unwrap().attachment_identity(), 0);
 
     let placeholder = ScriptSlot::new(GCHandle(0), 0, CallbackMask::ALL);
     assert_eq!(
         store.adopt_neutralized(source, script_type_id, placeholder, 2),
         Err(ManagedScriptStoreError::ZeroHandle)
     );
-    assert_eq!(
-        store
-            .get(source, script_type_id)
-            .unwrap()
-            .attachment_identity(),
-        0
-    );
+    assert_eq!(store.get(source, script_type_id).unwrap().attachment_identity(), 0);
 
     let replacement = ScriptSlot::new(GCHandle(2), 0, CallbackMask::ALL);
-    assert!(
-        store
-            .adopt_neutralized(source, script_type_id, replacement, 2)
-            .unwrap()
-    );
+    assert!(store.adopt_neutralized(source, script_type_id, replacement, 2).unwrap());
     assert_eq!(
-        store
-            .get(source, script_type_id)
-            .unwrap()
-            .insertion_sequence(),
+        store.get(source, script_type_id).unwrap().insertion_sequence(),
         insertion_sequence
     );
-    let second_identity = store
-        .get(source, script_type_id)
-        .unwrap()
-        .attachment_identity();
+    let second_identity = store.get(source, script_type_id).unwrap().attachment_identity();
     assert_ne!(second_identity, 0);
     assert_ne!(second_identity, first_identity);
 
@@ -219,24 +177,14 @@ fn attachment_identity_changes_for_each_live_attachment_and_clears_for_placehold
     assert_eq!(cloned_entry.attachment_identity(), 0);
 
     let cloned_slot = ScriptSlot::new(GCHandle(3), 0, CallbackMask::ALL);
-    assert!(
-        store
-            .adopt_neutralized(cloned, script_type_id, cloned_slot, 2)
-            .unwrap()
-    );
-    let cloned_identity = store
-        .get(cloned, script_type_id)
-        .unwrap()
-        .attachment_identity();
+    assert!(store.adopt_neutralized(cloned, script_type_id, cloned_slot, 2).unwrap());
+    let cloned_identity = store.get(cloned, script_type_id).unwrap().attachment_identity();
     assert_ne!(cloned_identity, 0);
     assert_ne!(cloned_identity, second_identity);
 
     let removed = store.remove(source, script_type_id).unwrap();
     store.insert(source, script_type_id, removed, 2).unwrap();
-    let reattached_identity = store
-        .get(source, script_type_id)
-        .unwrap()
-        .attachment_identity();
+    let reattached_identity = store.get(source, script_type_id).unwrap().attachment_identity();
     assert_ne!(reattached_identity, 0);
     assert_ne!(reattached_identity, second_identity);
     assert_ne!(reattached_identity, cloned_identity);
@@ -255,23 +203,12 @@ fn reload_reconciliation_preserves_original_mutations_and_drops_new_storage() {
     set_dynamic(&mut store, entity, script_type_id, 1);
     let snapshot = store.clone();
 
-    store
-        .get_mut(entity, script_type_id)
-        .unwrap()
-        .fixed_fields_mut()[0] = 2;
+    store.get_mut(entity, script_type_id).unwrap().fixed_fields_mut()[0] = 2;
     set_dynamic(&mut store, entity, script_type_id, 2);
     store
-        .insert(
-            added_entity,
-            added_type_id,
-            entry(added_entity, 22, &[9]),
-            1,
-        )
+        .insert(added_entity, added_type_id, entry(added_entity, 22, &[9]), 1)
         .unwrap();
-    let added_identity = store
-        .get(added_entity, added_type_id)
-        .unwrap()
-        .attachment_identity();
+    let added_identity = store.get(added_entity, added_type_id).unwrap().attachment_identity();
     let revisions_before = store.revisions();
 
     store.reconcile_reload_snapshot(&snapshot);
@@ -285,10 +222,7 @@ fn reload_reconciliation_preserves_original_mutations_and_drops_new_storage() {
     let revisions_after = store.revisions();
     assert_eq!(revisions_after.instance(), revisions_before.instance());
     assert_ne!(revisions_after.topology(), revisions_before.topology());
-    assert_eq!(
-        revisions_after.dispatch_state(),
-        revisions_before.dispatch_state()
-    );
+    assert_eq!(revisions_after.dispatch_state(), revisions_before.dispatch_state());
 
     assert!(
         store
@@ -301,10 +235,7 @@ fn reload_reconciliation_preserves_original_mutations_and_drops_new_storage() {
             .unwrap()
     );
     assert_ne!(
-        store
-            .get(entity, script_type_id)
-            .unwrap()
-            .attachment_identity(),
+        store.get(entity, script_type_id).unwrap().attachment_identity(),
         added_identity
     );
 }
@@ -317,12 +248,7 @@ fn reload_reconciliation_restores_missing_and_replaced_originals() {
     let mut store = ManagedScriptStore::new();
     for (entity, fixed, dynamic) in [(replaced_entity, 1, 3), (missing_entity, 2, 4)] {
         store
-            .insert(
-                entity,
-                script_type_id,
-                entry(entity, u64::from(fixed), &[fixed]),
-                1,
-            )
+            .insert(entity, script_type_id, entry(entity, u64::from(fixed), &[fixed]), 1)
             .unwrap();
         set_dynamic(&mut store, entity, script_type_id, dynamic);
     }
@@ -330,12 +256,7 @@ fn reload_reconciliation_restores_missing_and_replaced_originals() {
 
     store.remove(replaced_entity, script_type_id).unwrap();
     store
-        .insert(
-            replaced_entity,
-            script_type_id,
-            entry(replaced_entity, 99, &[9]),
-            1,
-        )
+        .insert(replaced_entity, script_type_id, entry(replaced_entity, 99, &[9]), 1)
         .unwrap();
     set_dynamic(&mut store, replaced_entity, script_type_id, 9);
     let replacement_identity = store
@@ -376,15 +297,11 @@ fn reload_reconciliation_rejects_same_key_placeholder_replacement() {
     let entity = Entity::new(1, 1);
     let script_type_id = ScriptTypeId(10);
     let mut store = ManagedScriptStore::new();
-    store
-        .insert(entity, script_type_id, entry(entity, 0, &[1]), 1)
-        .unwrap();
+    store.insert(entity, script_type_id, entry(entity, 0, &[1]), 1).unwrap();
     let snapshot = store.clone();
 
     store.remove(entity, script_type_id).unwrap();
-    store
-        .insert(entity, script_type_id, entry(entity, 0, &[9]), 1)
-        .unwrap();
+    store.insert(entity, script_type_id, entry(entity, 0, &[9]), 1).unwrap();
     store.reconcile_reload_snapshot(&snapshot);
 
     let original = store.get(entity, script_type_id).unwrap();
@@ -412,22 +329,13 @@ fn removing_16384_entries_keeps_stable_order_and_bounded_bookkeeping() {
     for index in 0..ENTRY_COUNT {
         let script_type_id = ScriptTypeId(index as u64 + 1);
         store
-            .insert(
-                entity,
-                script_type_id,
-                entry(entity, index as u64 + 1, &[]),
-                0,
-            )
+            .insert(entity, script_type_id, entry(entity, index as u64 + 1, &[]), 0)
             .unwrap();
     }
     assert_bounded(&store, entity);
 
     for index in (0..ENTRY_COUNT).step_by(2) {
-        assert!(
-            store
-                .remove(entity, ScriptTypeId(index as u64 + 1))
-                .is_some()
-        );
+        assert!(store.remove(entity, ScriptTypeId(index as u64 + 1)).is_some());
         assert_bounded(&store, entity);
     }
 
@@ -446,23 +354,14 @@ fn removing_16384_entries_keeps_stable_order_and_bounded_bookkeeping() {
     for index in (0..ENTRY_COUNT).step_by(2) {
         let script_type_id = ScriptTypeId(index as u64 + 1);
         store
-            .insert(
-                entity,
-                script_type_id,
-                entry(entity, index as u64 + 1, &[]),
-                0,
-            )
+            .insert(entity, script_type_id, entry(entity, index as u64 + 1, &[]), 0)
             .unwrap();
         assert_bounded(&store, entity);
     }
 
     let expected = retained
         .into_iter()
-        .chain(
-            (0..ENTRY_COUNT)
-                .step_by(2)
-                .map(|index| ScriptTypeId(index as u64 + 1)),
-        )
+        .chain((0..ENTRY_COUNT).step_by(2).map(|index| ScriptTypeId(index as u64 + 1)))
         .collect::<Vec<_>>();
     assert_eq!(
         store
@@ -496,16 +395,10 @@ fn dispatch_state_revision_tracks_only_cached_lifecycle_state_changes() {
         .insert(entity, script_type_id, entry(entity, 90, &[1]), 1)
         .unwrap();
     let topology_revision = store.topology_revision();
-    let attachment_identity = store
-        .get(entity, script_type_id)
-        .unwrap()
-        .attachment_identity();
+    let attachment_identity = store.get(entity, script_type_id).unwrap().attachment_identity();
     assert_eq!(store.dispatch_state_revision(), 0);
 
-    store
-        .get_mut(entity, script_type_id)
-        .unwrap()
-        .fixed_fields_mut()[0] = 2;
+    store.get_mut(entity, script_type_id).unwrap().fixed_fields_mut()[0] = 2;
     store.set_lifecycle_active(entity, script_type_id, false);
     assert_eq!(store.topology_revision(), topology_revision);
     assert_eq!(store.dispatch_state_revision(), 0);
@@ -528,10 +421,7 @@ fn attachment_replacement_advances_topology_without_aliasing_identity() {
     store
         .insert(entity, script_type_id, entry(entity, 100, &[]), 0)
         .unwrap();
-    let original_identity = store
-        .get(entity, script_type_id)
-        .unwrap()
-        .attachment_identity();
+    let original_identity = store.get(entity, script_type_id).unwrap().attachment_identity();
     let inserted_revision = store.topology_revision();
 
     store.neutralize(entity, script_type_id).unwrap();

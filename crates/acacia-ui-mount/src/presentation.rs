@@ -25,25 +25,17 @@ mod text_selection;
 mod tree;
 mod value;
 
-use acacia_ui_api::{
-    UiActionId, UiCommandError, UiElementId, UiPropertyId, UiPropertyValue, UiStateId,
-};
+use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiPropertyId, UiPropertyValue, UiStateId};
 
 use crate::mounted::UiHandleRefusal;
 use crate::{DomTree, MountedUiInstance, UiDocumentStore};
 
 pub use binding::{
-    UiBindingValue, UiBindingWrite, apply_presentation_bindings, presentation_binding,
-    set_presentation_binding,
+    UiBindingValue, UiBindingWrite, apply_presentation_bindings, presentation_binding, set_presentation_binding,
 };
-pub use collection::{
-    apply_presentation_collection_diff, presentation_collection, replace_presentation_collection,
-};
+pub use collection::{apply_presentation_collection_diff, presentation_collection, replace_presentation_collection};
 pub use focus::{FocusPath, focus_paths};
-pub use focus::{
-    clear_presentation_focus, move_presentation_focus, presentation_focus_within,
-    try_presentation_focus,
-};
+pub use focus::{clear_presentation_focus, move_presentation_focus, presentation_focus_within, try_presentation_focus};
 pub use geometry::{presentation_element_rect, presentation_hit_test};
 pub use popup::{try_presentation_close_popup, try_presentation_open_popup};
 pub use scroll::{try_presentation_scroll_into_view, try_presentation_set_scroll_offset};
@@ -53,14 +45,12 @@ pub use selection::{
 };
 pub use text_ranges::set_presentation_text_ranges;
 pub use text_selection::{
-    presentation_text_selection, set_presentation_text_selection,
-    try_presentation_replace_selection,
+    presentation_text_selection, set_presentation_text_selection, try_presentation_replace_selection,
 };
 pub use tree::{presentation_tree_expanded, set_presentation_tree_expanded};
 pub use value::{
-    presentation_checked, presentation_enabled, presentation_number, presentation_visible,
-    set_presentation_checked, set_presentation_enabled, set_presentation_number,
-    set_presentation_visible,
+    presentation_checked, presentation_enabled, presentation_number, presentation_visible, set_presentation_checked,
+    set_presentation_enabled, set_presentation_number, set_presentation_visible,
 };
 
 impl From<UiHandleRefusal> for UiCommandError {
@@ -83,10 +73,7 @@ impl From<UiHandleRefusal> for UiCommandError {
 
 /// The canvas whose mount answers for `element`.
 /// Slot ranges are unique, and a known slot at another generation is stale.
-pub fn element_owner(
-    store: &UiDocumentStore,
-    element: UiElementId,
-) -> Result<acacia_core::Entity, UiCommandError> {
+pub fn element_owner(store: &UiDocumentStore, element: UiElementId) -> Result<acacia_core::Entity, UiCommandError> {
     let mut stale = false;
     for (&canvas, state) in store.iter() {
         match state.resolve(element) {
@@ -111,10 +98,7 @@ pub fn element_of(state: &MountedUiInstance, element: UiElementId) -> Result<u32
 /// An element holds one when the document holds a single run for it, or none
 /// at all; one with element children or several runs holds no slot and has no
 /// text to answer with.
-pub fn presentation_text(
-    state: &MountedUiInstance,
-    element: UiElementId,
-) -> Result<String, UiCommandError> {
+pub fn presentation_text(state: &MountedUiInstance, element: UiElementId) -> Result<String, UiCommandError> {
     let node = element_of(state, element)?;
     if state.text_slot_of(node).is_none() {
         return Err(UiCommandError::WrongValueKind);
@@ -153,9 +137,7 @@ pub fn set_presentation_style(
     arena: &[u8],
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    state
-        .write_style_at(node, property, value, arena)
-        .map_err(Into::into)
+    state.write_style_at(node, property, value, arena).map_err(Into::into)
 }
 
 /// Clear one canonical longhand's runtime override on an element, handing that

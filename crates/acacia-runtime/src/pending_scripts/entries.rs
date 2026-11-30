@@ -21,29 +21,24 @@ pub(super) struct PendingScriptRecordKey {
 pub(super) fn collect_pending_managed_script_entries(
     world: &acacia_ecs::World,
     excluded: &[PendingRequirementFailure],
-) -> (
-    Vec<PendingManagedScriptEntry>,
-    Vec<PendingScriptOrderingFailure>,
-) {
+) -> (Vec<PendingManagedScriptEntry>, Vec<PendingScriptOrderingFailure>) {
     let mut entries = Vec::new();
-    world.for_each_component::<acacia_script_fields::PendingScriptFields>(
-        IncludeInactive,
-        |entity, pending| {
-            let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-            for (script_name, field_payload) in &pending.scripts {
-                if excluded.iter().any(|failure| {
-                    failure.entity_bits == entity_bits && failure.script_name == *script_name
-                }) {
-                    continue;
-                }
-                entries.push(PendingManagedScriptEntry {
-                    entity_bits,
-                    script_name: script_name.clone(),
-                    field_payload: field_payload.clone(),
-                });
+    world.for_each_component::<acacia_script_fields::PendingScriptFields>(IncludeInactive, |entity, pending| {
+        let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+        for (script_name, field_payload) in &pending.scripts {
+            if excluded
+                .iter()
+                .any(|failure| failure.entity_bits == entity_bits && failure.script_name == *script_name)
+            {
+                continue;
             }
-        },
-    );
+            entries.push(PendingManagedScriptEntry {
+                entity_bits,
+                script_name: script_name.clone(),
+                field_payload: field_payload.clone(),
+            });
+        }
+    });
 
     entries.sort_by(|a, b| {
         a.entity_bits
@@ -91,10 +86,7 @@ pub(super) fn consume_pending_script_records(
 ) -> Vec<acacia_core::Entity> {
     let mut grouped = std::collections::BTreeMap::<u64, Vec<&str>>::new();
     for record in records {
-        grouped
-            .entry(record.entity_bits)
-            .or_default()
-            .push(&record.script_name);
+        grouped.entry(record.entity_bits).or_default().push(&record.script_name);
     }
 
     let mut finalized = Vec::new();
@@ -111,9 +103,7 @@ pub(super) fn consume_pending_script_records(
                 }
                 pending.is_empty()
             });
-        if remove_component
-            && world.remove_component::<acacia_script_fields::PendingScriptFields>(entity)
-        {
+        if remove_component && world.remove_component::<acacia_script_fields::PendingScriptFields>(entity) {
             finalized.push(entity);
         }
     }
@@ -126,10 +116,7 @@ pub(super) fn collect_finalized_script_references(
     report: &mut ManagedScriptAttachReport,
 ) {
     for entity in entities {
-        if let Err(error) =
-            acacia_script_cs::ffi::script::collect_deferred_script_references_from_world(
-                world, entity,
-            )
+        if let Err(error) = acacia_script_cs::ffi::script::collect_deferred_script_references_from_world(world, entity)
         {
             let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
             report.failed += 1;
@@ -140,17 +127,12 @@ pub(super) fn collect_finalized_script_references(
     }
 }
 
-pub(super) fn encode_pending_managed_script_entries(
-    entries: &[PendingManagedScriptEntry],
-) -> Vec<u8> {
+pub(super) fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) -> Vec<u8> {
     let mut buffer = Vec::new();
     for entry in entries {
         let name_bytes = entry.script_name.as_bytes();
         if name_bytes.len() > u16::MAX as usize {
-            tracing::warn!(
-                "skipping managed script with overlong type name: {}",
-                entry.script_name
-            );
+            tracing::warn!("skipping managed script with overlong type name: {}", entry.script_name);
             continue;
         }
         if entry.field_payload.len() > u32::MAX as usize {

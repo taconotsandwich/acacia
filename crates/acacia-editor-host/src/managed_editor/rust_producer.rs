@@ -22,23 +22,15 @@ impl RustDeclarationProducer {
     pub fn for_project(project_root: &Path) -> Result<Option<Self>, ManagedEditorLoadError> {
         let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
             .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
-        if manifest.native_plugins.is_empty()
-            || !image_root(project_root).join("current.json").exists()
-        {
+        if manifest.native_plugins.is_empty() || !image_root(project_root).join("current.json").exists() {
             return Ok(None);
         }
-        let plugins = acacia_project::native_plugins::resolve_native_plugins(
-            project_root,
-            &manifest,
-            None,
-            &|| false,
-        )
-        .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
+        let plugins = acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest, None, &|| false)
+            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
         if !plugins.iter().any(|plugin| plugin.links_script_api) {
             return Ok(None);
         }
-        let image =
-            ProjectPlayImage::load(project_root).map_err(ManagedEditorLoadError::Project)?;
+        let image = ProjectPlayImage::load(project_root).map_err(ManagedEditorLoadError::Project)?;
         Ok(Some(Self::new(image.editor_declarations)))
     }
 }
@@ -52,9 +44,8 @@ impl DeclarationProducer for RustDeclarationProducer {
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         _replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-        let json = std::fs::read_to_string(&self.artifact).map_err(|error| {
-            ManagedEditorLoadError::Project(format!("read {}: {error}", self.artifact.display()))
-        })?;
+        let json = std::fs::read_to_string(&self.artifact)
+            .map_err(|error| ManagedEditorLoadError::Project(format!("read {}: {error}", self.artifact.display())))?;
         let declarations = parse_declarations(&json)?;
         validate(&declarations)?;
         Ok(declarations)

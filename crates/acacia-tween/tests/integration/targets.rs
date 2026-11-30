@@ -1,10 +1,7 @@
 use super::outcomes::reported_outcome;
-use acacia_ecs::{
-    World, hierarchy::Parent, transform2d::LocalTransform2D, transform3d::LocalTransform3D,
-};
+use acacia_ecs::{World, hierarchy::Parent, transform2d::LocalTransform2D, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenConflictPolicy, TweenOutcome, TweenSettings, TweenTarget,
-    TweenUpdatePhase, runtime,
+    TweenClip, TweenClock, TweenConflictPolicy, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::{Quat, Vec2, Vec3};
 
@@ -58,10 +55,7 @@ fn world_position_tracks_parent_writes_in_the_same_tick_without_propagation() {
     assert!(local.position.abs_diff_eq(Vec3::new(3.0, 0.0, 0.0), 1e-5));
     drop(local);
     handle.complete(&mut world).unwrap();
-    let parent = world
-        .get_component::<LocalTransform3D>(parent)
-        .unwrap()
-        .to_global();
+    let parent = world.get_component::<LocalTransform3D>(parent).unwrap().to_global();
     let child = world.get_component::<LocalTransform3D>(child).unwrap();
     assert!(
         parent
@@ -99,15 +93,7 @@ fn world_2d_rotation_uses_radians_and_scale_converts_through_parent() {
     .unwrap()
     .complete(&mut world)
     .unwrap();
-    assert!(
-        (world
-            .get_component::<LocalTransform2D>(child)
-            .unwrap()
-            .rotation
-            - 1.0)
-            .abs()
-            < 1e-5
-    );
+    assert!((world.get_component::<LocalTransform2D>(child).unwrap().rotation - 1.0).abs() < 1e-5);
     TweenClip::to(
         TweenTarget::world_scale_2d(child).unwrap(),
         Vec2::splat(6.0),
@@ -159,10 +145,7 @@ fn local_and_world_targets_share_ownership_independent_of_slot_reuse() {
         .play(&mut world)
         .unwrap();
     runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
-    assert_eq!(
-        reported_outcome(&mut world, &rejected),
-        TweenOutcome::ConflictRejected
-    );
+    assert_eq!(reported_outcome(&mut world, &rejected), TweenOutcome::ConflictRejected);
     assert!(first.is_active(&world));
     second.play(&mut world).unwrap();
     runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
@@ -188,10 +171,7 @@ fn extreme_finite_endpoints_interpolate_without_an_overflowing_difference() {
     tick(&mut world, 0.5);
     assert!(handle.is_active(&world));
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position,
+        world.get_component::<LocalTransform3D>(entity).unwrap().position,
         Vec3::ZERO
     );
 }

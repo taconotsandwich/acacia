@@ -10,12 +10,7 @@ use super::status_from_audio_error;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_tape_speed(
-    voice: u32,
-    speed: f32,
-    seconds: f32,
-    shape: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_set_tape_speed(voice: u32, speed: f32, seconds: f32, shape: u8) -> StatusCode {
     with_audio_state_mut(|state| {
         state.set_tape_speed(
             VoiceId(voice),
@@ -66,12 +61,7 @@ pub extern "C" fn acacia_audio_voice_key_off(voice_id: u32) -> StatusCode {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_volume(
-    voice_id: u32,
-    volume: f32,
-    fade_ms: u32,
-    shape: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_set_volume(voice_id: u32, volume: f32, fade_ms: u32, shape: u8) -> StatusCode {
     with_audio_state_mut(|state| {
         state.set_volume(
             VoiceId(voice_id),
@@ -83,10 +73,7 @@ pub extern "C" fn acacia_audio_voice_set_volume(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_playback_rate(
-    voice_id: u32,
-    playback_rate: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_set_playback_rate(voice_id: u32, playback_rate: f32) -> StatusCode {
     with_audio_state_mut(|state| state.set_playback_rate(VoiceId(voice_id), playback_rate))
 }
 
@@ -122,11 +109,7 @@ pub extern "C" fn acacia_audio_voice_get_volume(voice_id: u32) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_playback_rate(voice_id: u32) -> f32 {
-    read_voice_value(
-        voice_id,
-        AudioState::voice_playback_rate,
-        "audio voice not found",
-    )
+    read_voice_value(voice_id, AudioState::voice_playback_rate, "audio voice not found")
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -186,11 +169,7 @@ pub fn with_audio_state_mut(
     }
 }
 
-fn read_voice_value(
-    voice_id: u32,
-    read: impl FnOnce(&AudioState, VoiceId) -> Option<f32>,
-    missing_error: &str,
-) -> f32 {
+fn read_voice_value(voice_id: u32, read: impl FnOnce(&AudioState, VoiceId) -> Option<f32>, missing_error: &str) -> f32 {
     match with_world(|world| read(&world.resource::<AudioState>(), VoiceId(voice_id))) {
         Some(Some(value)) => value,
         Some(None) => {

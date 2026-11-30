@@ -21,18 +21,10 @@ const EDITED_VOLUME: f32 = 0.25;
 
 /// Let the game run on its own loop until the client shows what is asked for.
 /// A game that stops on the way fails here, with the reason it gave.
-fn run_until(
-    play: &mut IpcPlayBackend,
-    client: &mut LiveClient,
-    what: &str,
-    done: impl Fn(&LiveClient) -> bool,
-) {
+fn run_until(play: &mut IpcPlayBackend, client: &mut LiveClient, what: &str, done: impl Fn(&LiveClient) -> bool) {
     acacia_benchmark_support::wait_until(what, Some(PATIENCE), || {
         let progress = play.poll(None).expect("a running play child answers polls");
-        assert_eq!(
-            progress.runtime_error, None,
-            "The game stopped before {what}"
-        );
+        assert_eq!(progress.runtime_error, None, "The game stopped before {what}");
         client.update();
         if done(client) {
             return Some(());
@@ -64,9 +56,7 @@ fn a_live_edit_reaches_the_audio_of_a_real_play_child() {
     assert_eq!(before.snapshot.master_volume, AUTHORED_VOLUME);
 
     let edit = client
-        .send(AudioLiveEdit::MasterVolume {
-            volume: EDITED_VOLUME,
-        })
+        .send(AudioLiveEdit::MasterVolume { volume: EDITED_VOLUME })
         .unwrap();
     run_until(&mut play, &mut client, "the edit settling", |client| {
         !matches!(
@@ -85,21 +75,15 @@ fn a_live_edit_reaches_the_audio_of_a_real_play_child() {
     // A client that sent nothing reads the same volume, so the edit lives in
     // the game and not in the connection that made it.
     let mut witness = LiveClient::follow_project(project.path(), LiveOptions::default()).unwrap();
-    run_until(
-        &mut play,
-        &mut witness,
-        "a second client's view",
-        |client| client.observation().is_some(),
-    );
+    run_until(&mut play, &mut witness, "a second client's view", |client| {
+        client.observation().is_some()
+    });
     let seen = witness.observation().unwrap();
     assert_eq!(seen.runtime, before.runtime);
     assert_eq!(seen.snapshot.master_volume, EDITED_VOLUME);
 
     play.exit().expect("the play child must stop");
-    assert!(
-        !endpoint_path(project.path()).exists(),
-        "Stop takes the endpoint away"
-    );
+    assert!(!endpoint_path(project.path()).exists(), "Stop takes the endpoint away");
     let status = play
         .shutdown()
         .expect("play child cleanup must succeed")

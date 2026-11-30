@@ -5,12 +5,11 @@ use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::snapshot::GraphSnapshot;
 
 use crate::pose_layers::{
-    PoseMaskEditor, mask_weights, pose_layer_stack, read_pose_skeleton, swap_pose_layers,
-    takes_mask,
+    PoseMaskEditor, mask_weights, pose_layer_stack, read_pose_skeleton, swap_pose_layers, takes_mask,
 };
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-    PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent,
+    PreviewHooks, PreviewSubject,
 };
 use acacia_editor::state::EditorPanelSnapshot;
 
@@ -98,19 +97,13 @@ impl PoseMaskEditing for EditorSession {
             index
         };
         match swap_pose_layers(&graph.document, &stack, upper) {
-            Ok(commands) => {
-                self.graphs_mut()
-                    .apply_graph_commands("Move Layer", commands)
-                    .0
-            }
+            Ok(commands) => self.graphs_mut().apply_graph_commands("Move Layer", commands).0,
             Err(message) => failed(message),
         }
     }
 
     fn open_pose_mask(&mut self, node: &str) -> EditorCommandResult {
-        let (Some(graph), Some((root, target))) =
-            (self.graphs().graph_snapshot(), pose_preview_source(self))
-        else {
+        let (Some(graph), Some((root, target))) = (self.graphs().graph_snapshot(), pose_preview_source(self)) else {
             return failed("Open an animation graph to edit a mask.");
         };
         let Some(model) = node
@@ -156,9 +149,7 @@ impl PoseMaskEditing for EditorSession {
             _ => return failed("A bone's weight is a number from 0 to 1."),
         };
         edit_pose_mask(self, "Set Bone Weight", |_, weights| {
-            *weights
-                .get_mut(bone)
-                .ok_or("The skeleton has no such bone.")? = weight;
+            *weights.get_mut(bone).ok_or("The skeleton has no such bone.")? = weight;
             Ok(())
         })
     }
@@ -190,9 +181,7 @@ impl PoseMaskEditing for EditorSession {
                 .expect("the mask property's key is a descriptor key"),
             value: None,
         };
-        self.graphs_mut()
-            .apply_graph_commands("Remove Mask", vec![command])
-            .0
+        self.graphs_mut().apply_graph_commands("Remove Mask", vec![command]).0
     }
 }
 
@@ -232,10 +221,7 @@ fn edit_pose_mask(
         property,
         value: Some(GraphValue::List(list)),
     };
-    session
-        .graphs_mut()
-        .apply_graph_commands(label, vec![command])
-        .0
+    session.graphs_mut().apply_graph_commands(label, vec![command]).0
 }
 
 fn done(message: &str) -> EditorCommandResult {

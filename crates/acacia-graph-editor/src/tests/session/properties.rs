@@ -22,8 +22,7 @@ fn graph_fixture() -> GraphFixture {
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
 
     let node_id = NodeId::new();
-    let mut document =
-        GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+    let mut document = GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
     let mut node = GraphNode {
         id: node_id,
         kind: descriptor("test.editor.node").unwrap(),
@@ -36,19 +35,15 @@ fn graph_fixture() -> GraphFixture {
         ports: Vec::new(),
         extensions: Default::default(),
     };
-    node.properties.insert(
-        descriptor("test.editor.property").unwrap().key,
-        GraphValue::F64(0.25),
-    );
+    node.properties
+        .insert(descriptor("test.editor.property").unwrap().key, GraphValue::F64(0.25));
     document.nodes.push(node);
     let canonical = GraphSourceDocument::from_graph(document).unwrap();
-    let source = String::from_utf8(canonical.source_bytes().to_vec())
-        .unwrap()
-        .replacen(
-            "type = \"Graph\"\n",
-            "type = \"Graph\"\n# editor session sentinel: preserve exactly\n",
-            1,
-        );
+    let source = String::from_utf8(canonical.source_bytes().to_vec()).unwrap().replacen(
+        "type = \"Graph\"\n",
+        "type = \"Graph\"\n# editor session sentinel: preserve exactly\n",
+        1,
+    );
     std::fs::write(&source_file, source.as_bytes()).unwrap();
     let original_bytes = std::fs::read(&source_file).unwrap();
     GraphSourceDocument::parse(&original_bytes).unwrap();
@@ -89,8 +84,7 @@ fn graph_component_fixture() -> GraphFixture {
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
 
     let node_id = NodeId::new();
-    let mut document =
-        GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+    let mut document = GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
     let mut node = GraphNode {
         id: node_id,
         kind: descriptor("test.editor.node").unwrap(),
@@ -108,10 +102,7 @@ fn graph_component_fixture() -> GraphFixture {
         ("test.editor.vec3", GraphValue::Vec3([1.0, 2.0, 3.0])),
         ("test.editor.vec4", GraphValue::Vec4([1.0, 2.0, 3.0, 4.0])),
         ("test.editor.color", GraphValue::Color([0.1, 0.2, 0.3, 0.4])),
-        (
-            "test.editor.rect",
-            GraphValue::Rect([10.0, 20.0, 30.0, 40.0]),
-        ),
+        ("test.editor.rect", GraphValue::Rect([10.0, 20.0, 30.0, 40.0])),
         ("test.editor.scalar", GraphValue::F64(0.5)),
     ] {
         node.properties.insert(descriptor(key).unwrap().key, value);
@@ -159,8 +150,7 @@ fn graph_enum_fixture() -> GraphFixture {
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
 
     let node_id = NodeId::new();
-    let mut document =
-        GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+    let mut document = GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
     let mut primary = GraphNode {
         id: node_id,
         kind: descriptor("test.editor.node").unwrap(),
@@ -177,10 +167,9 @@ fn graph_enum_fixture() -> GraphFixture {
         descriptor("test.editor.mode").unwrap().key,
         GraphValue::Enum(descriptor("test.editor.mode.linear").unwrap().key),
     );
-    primary.properties.insert(
-        descriptor("test.editor.scalar").unwrap().key,
-        GraphValue::F64(0.5),
-    );
+    primary
+        .properties
+        .insert(descriptor("test.editor.scalar").unwrap().key, GraphValue::F64(0.5));
     let mut secondary = GraphNode {
         id: NodeId::new(),
         kind: descriptor("test.editor.node").unwrap(),
@@ -237,10 +226,7 @@ fn enum_property_options_collect_distinct_variants_with_current_selected() {
         .graph_node_property_options(&fixture.node_id.to_string(), "test.editor.mode");
     // Both authored variants surface, sorted by descriptor key ("linear" < "nearest").
     let values: Vec<&str> = options.iter().map(|option| option.value.as_str()).collect();
-    assert_eq!(
-        values,
-        vec!["test.editor.mode.linear", "test.editor.mode.nearest"]
-    );
+    assert_eq!(values, vec!["test.editor.mode.linear", "test.editor.mode.nearest"]);
     // The label is the title-cased leaf segment (matching the create palette).
     assert_eq!(options[0].label, "Linear");
     assert_eq!(options[1].label, "Nearest");
@@ -333,10 +319,7 @@ fn graph_edit_journals_exact_bytes_and_reloads_undo_redo_session() {
         .service
         .graphs_mut()
         .select_graph_element(Some(GraphElementId::Node(fixture.node_id)), false);
-    fixture
-        .service
-        .graphs_mut()
-        .set_graph_viewport([80.0, -32.0], 1.5);
+    fixture.service.graphs_mut().set_graph_viewport([80.0, -32.0], 1.5);
 
     let mut positions = BTreeMap::new();
     positions.insert(fixture.node_id, [300.0, 140.0]);
@@ -350,56 +333,28 @@ fn graph_edit_journals_exact_bytes_and_reloads_undo_redo_session() {
     assert!(matches!(outcome.import_state, GraphImportState::Failed(_)));
     let edited_bytes = std::fs::read(&fixture.source_file).unwrap();
     assert_ne!(edited_bytes, fixture.original_bytes);
-    assert!(
-        String::from_utf8_lossy(&edited_bytes)
-            .contains("# editor session sentinel: preserve exactly")
-    );
+    assert!(String::from_utf8_lossy(&edited_bytes).contains("# editor session sentinel: preserve exactly"));
     let edited = fixture.service.graphs().graph_snapshot().unwrap();
-    assert_eq!(
-        edited.document.node(fixture.node_id).unwrap().position,
-        [300.0, 140.0]
-    );
+    assert_eq!(edited.document.node(fixture.node_id).unwrap().position, [300.0, 140.0]);
     assert_eq!(edited.view.pan, [80.0, -32.0]);
     assert_eq!(edited.view.zoom, 1.5);
-    assert!(
-        edited
-            .view
-            .selection
-            .contains(&GraphElementId::Node(fixture.node_id))
-    );
+    assert!(edited.view.selection.contains(&GraphElementId::Node(fixture.node_id)));
 
     let undone = fixture.service.undo();
     assert_eq!(undone.status, EditorCommandStatus::Succeeded);
     let replay = undone.history_replay.unwrap();
     assert_eq!(replay.transaction_id, outcome.transaction_id);
-    assert_eq!(
-        replay.affected_asset_ids,
-        vec![fixture.asset_id.parse().unwrap()]
-    );
+    assert_eq!(replay.affected_asset_ids, vec![fixture.asset_id.parse().unwrap()]);
     assert!(replay.affected_paths.contains(&fixture.source_file));
-    assert_eq!(
-        std::fs::read(&fixture.source_file).unwrap(),
-        fixture.original_bytes
-    );
+    assert_eq!(std::fs::read(&fixture.source_file).unwrap(), fixture.original_bytes);
     let restored = fixture.service.graphs().graph_snapshot().unwrap();
-    assert_eq!(
-        restored.document.node(fixture.node_id).unwrap().position,
-        [12.0, 24.0]
-    );
+    assert_eq!(restored.document.node(fixture.node_id).unwrap().position, [12.0, 24.0]);
     assert_eq!(restored.view.pan, [80.0, -32.0]);
-    assert!(
-        restored
-            .view
-            .selection
-            .contains(&GraphElementId::Node(fixture.node_id))
-    );
+    assert!(restored.view.selection.contains(&GraphElementId::Node(fixture.node_id)));
 
     let redone = fixture.service.redo();
     assert_eq!(redone.status, EditorCommandStatus::Succeeded);
-    assert_eq!(
-        redone.history_replay.unwrap().transaction_id,
-        outcome.transaction_id
-    );
+    assert_eq!(redone.history_replay.unwrap().transaction_id, outcome.transaction_id);
     assert_eq!(std::fs::read(&fixture.source_file).unwrap(), edited_bytes);
     assert_eq!(
         fixture
@@ -422,10 +377,7 @@ fn graph_edit_detects_external_source_change_and_reload_preserves_view() {
         .service
         .graphs_mut()
         .select_graph_element(Some(GraphElementId::Node(fixture.node_id)), false);
-    fixture
-        .service
-        .graphs_mut()
-        .set_graph_viewport([16.0, 48.0], 0.75);
+    fixture.service.graphs_mut().set_graph_viewport([16.0, 48.0], 0.75);
     let old_snapshot = fixture.service.graphs().graph_snapshot().unwrap();
 
     let mut externally_changed = fixture.original_bytes.clone();
@@ -440,41 +392,21 @@ fn graph_edit_detects_external_source_change_and_reload_preserves_view() {
         .move_graph_nodes("Move after conflict", positions);
     assert_eq!(result.status, EditorCommandStatus::Failed);
     assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Asset));
-    assert!(
-        result
-            .message
-            .contains("changed outside this editor session")
-    );
+    assert!(result.message.contains("changed outside this editor session"));
     assert!(outcome.is_none());
+    assert_eq!(std::fs::read(&fixture.source_file).unwrap(), externally_changed);
     assert_eq!(
-        std::fs::read(&fixture.source_file).unwrap(),
-        externally_changed
-    );
-    assert_eq!(
-        fixture
-            .service
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .source_hash,
+        fixture.service.graphs().graph_snapshot().unwrap().source_hash,
         old_snapshot.source_hash
     );
 
     let reloaded = fixture.service.graphs_mut().reload_graph_asset();
     assert_eq!(reloaded.status, EditorCommandStatus::Succeeded);
     let snapshot = fixture.service.graphs().graph_snapshot().unwrap();
-    assert_eq!(
-        snapshot.source_hash,
-        acacia_asset::hash_bytes(&externally_changed)
-    );
+    assert_eq!(snapshot.source_hash, acacia_asset::hash_bytes(&externally_changed));
     assert_eq!(snapshot.view.pan, [16.0, 48.0]);
     assert_eq!(snapshot.view.zoom, 0.75);
-    assert!(
-        snapshot
-            .view
-            .selection
-            .contains(&GraphElementId::Node(fixture.node_id))
-    );
+    assert!(snapshot.view.selection.contains(&GraphElementId::Node(fixture.node_id)));
 }
 
 #[test]
@@ -501,14 +433,11 @@ fn deleting_selected_graph_element_prunes_transient_selection() {
 fn html_control_property_text_is_typed_and_transactional() {
     let mut fixture = graph_fixture();
 
-    let (result, outcome) = fixture
-        .service
-        .graphs_mut()
-        .set_graph_node_property_by_text(
-            &fixture.node_id.to_string(),
-            "test.editor.property",
-            "0.75",
-        );
+    let (result, outcome) = fixture.service.graphs_mut().set_graph_node_property_by_text(
+        &fixture.node_id.to_string(),
+        "test.editor.property",
+        "0.75",
+    );
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     assert!(outcome.is_some());
@@ -526,14 +455,11 @@ fn html_control_property_text_is_typed_and_transactional() {
         Some(&GraphValue::F64(0.75))
     );
 
-    let invalid = fixture
-        .service
-        .graphs_mut()
-        .set_graph_node_property_by_text(
-            &fixture.node_id.to_string(),
-            "test.editor.property",
-            "NaN",
-        );
+    let invalid = fixture.service.graphs_mut().set_graph_node_property_by_text(
+        &fixture.node_id.to_string(),
+        "test.editor.property",
+        "NaN",
+    );
     assert_eq!(invalid.0.status, EditorCommandStatus::Failed);
     assert_eq!(
         fixture

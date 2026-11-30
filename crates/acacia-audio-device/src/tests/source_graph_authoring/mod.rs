@@ -5,17 +5,14 @@ use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue,
-    GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostics,
-    GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphMapValue, GraphPort,
-    GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue as Authored,
-    NodeKindDescriptor, PortCapacity, PortDirection, PortId, descriptor,
+    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue, GraphCompileContext,
+    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostics, GraphDocument, GraphEdge, GraphElementId,
+    GraphEndpoint, GraphId, GraphMapValue, GraphPort, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
+    GraphValue as Authored, NodeKindDescriptor, PortCapacity, PortDirection, PortId, descriptor,
 };
 
 use crate::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind as Kind};
-use acacia_audio_source_graph::authoring::keys::{
-    AudioGraphDescriptorKeys as Keys, audio_graph_domain,
-};
+use acacia_audio_source_graph::authoring::keys::{AudioGraphDescriptorKeys as Keys, audio_graph_domain};
 use acacia_audio_source_graph::authoring::lower::edge_kind_for;
 use acacia_audio_source_graph::authoring::{AudioGraphCompiler, AudioGraphSchema};
 use acacia_audio_source_graph::{GraphMath, GraphPin, GraphSignal, GraphValue};
@@ -55,23 +52,15 @@ impl Document {
             .instantiate([0.0, 0.0], None)
             .expect("Audio Graph node kinds sit at the top level");
         for (field, value) in properties {
-            node.properties.insert(
-                descriptor(&Keys::property(field)).unwrap().key,
-                value.clone(),
-            );
+            node.properties
+                .insert(descriptor(&Keys::property(field)).unwrap().key, value.clone());
         }
         self.graph.nodes.push(node);
         self.graph.nodes.len() - 1
     }
 
     /// Adds an input node of `signal`, with its port following the signal.
-    fn input(
-        &mut self,
-        name: &str,
-        signal: &str,
-        data_type: &str,
-        default: Option<Authored>,
-    ) -> usize {
+    fn input(&mut self, name: &str, signal: &str, data_type: &str, default: Option<Authored>) -> usize {
         let mut properties = vec![
             ("name", Authored::String(name.to_string())),
             ("signal", signal_value(signal)),
@@ -85,10 +74,7 @@ impl Document {
     }
 
     fn output(&mut self, name: &str) -> usize {
-        self.node(
-            Keys::OUTPUT_KIND,
-            &[("name", Authored::String(name.to_string()))],
-        )
+        self.node(Keys::OUTPUT_KIND, &[("name", Authored::String(name.to_string()))])
     }
 
     fn kind_name(&self, node: usize) -> String {
@@ -101,12 +87,7 @@ impl Document {
             .to_string()
     }
 
-    fn port_mut(
-        &mut self,
-        node: usize,
-        direction: PortDirection,
-        pin: &str,
-    ) -> Option<&mut GraphPort> {
+    fn port_mut(&mut self, node: usize, direction: PortDirection, pin: &str) -> Option<&mut GraphPort> {
         let definition = Keys::port(&self.kind_name(node), direction, pin);
         self.graph.nodes[node]
             .ports
@@ -128,12 +109,7 @@ impl Document {
 
     /// Adds the port a dynamic node's run grows by.
     fn dynamic_port(&mut self, node: usize, pin: &str, data_type: &str) {
-        let definition = descriptor(&Keys::port(
-            &self.kind_name(node),
-            PortDirection::Input,
-            pin,
-        ))
-        .unwrap();
+        let definition = descriptor(&Keys::port(&self.kind_name(node), PortDirection::Input, pin)).unwrap();
         let ports = &mut self.graph.nodes[node].ports;
         let order = ports.len() as i32;
         ports.push(GraphPort {
@@ -151,15 +127,11 @@ impl Document {
     /// Joins two pins by the edge kind of the source's type. An output node's
     /// port follows the signal it publishes.
     fn connect(&mut self, from: (usize, &str), to: (usize, &str)) -> EdgeId {
-        let source = self
-            .port_mut(from.0, PortDirection::Output, from.1)
-            .unwrap();
+        let source = self.port_mut(from.0, PortDirection::Output, from.1).unwrap();
         let data_type = source.data_type.clone();
         let from_port = source.id;
         if self.kind_name(to.0) == Keys::OUTPUT_KIND {
-            self.port_mut(to.0, PortDirection::Input, to.1)
-                .unwrap()
-                .data_type = data_type.clone();
+            self.port_mut(to.0, PortDirection::Input, to.1).unwrap().data_type = data_type.clone();
         }
         let to_port = self.port_mut(to.0, PortDirection::Input, to.1).unwrap().id;
         let edge = GraphEdge {
@@ -261,29 +233,13 @@ fn pin(node: u32, name: &str) -> GraphPin {
 fn authored_tour(clip: AssetId) -> GraphDocument {
     let mut doc = Document::new();
     let start = doc.node("on_start", &[]);
-    let rate = doc.input(
-        "rate",
-        Keys::SIGNAL_FLOAT,
-        Keys::TYPE_FLOAT,
-        Some(float(1.0)),
-    );
-    let boost = doc.input(
-        "boost",
-        Keys::SIGNAL_FLOAT,
-        Keys::TYPE_FLOAT,
-        Some(float(2.0)),
-    );
+    let rate = doc.input("rate", Keys::SIGNAL_FLOAT, Keys::TYPE_FLOAT, Some(float(1.0)));
+    let boost = doc.input("boost", Keys::SIGNAL_FLOAT, Keys::TYPE_FLOAT, Some(float(2.0)));
     let base = doc.node("constant", &[("value", float(110.0))]);
-    let scaled = doc.node(
-        "math",
-        &[("operation", enum_value("acacia.audio.math.multiply"))],
-    );
+    let scaled = doc.node("math", &[("operation", enum_value("acacia.audio.math.multiply"))]);
     let tone = doc.node(
         "oscillator",
-        &[(
-            "options.waveform",
-            enum_value("acacia.audio.waveform.square"),
-        )],
+        &[("options.waveform", enum_value("acacia.audio.waveform.square"))],
     );
     let limit = doc.node("constant", &[("value", float(300.0))]);
     let above = doc.node("greater", &[]);
@@ -323,10 +279,7 @@ fn authored_tour(clip: AssetId) -> GraphDocument {
                 "effect",
                 table(&[(
                     "effect",
-                    table(&[
-                        ("type", Authored::String("Gain".to_string())),
-                        ("gain_db", float(-6.0)),
-                    ]),
+                    table(&[("type", Authored::String("Gain".to_string())), ("gain_db", float(-6.0))]),
                 )]),
             ),
         ],
@@ -436,13 +389,7 @@ fn programmatic_tour(clip: &str) -> SourceGraphDefinition {
                 signal: GraphSignal::Float,
             },
         )
-        .node(
-            15,
-            Kind::Gain {
-                channels: 1,
-                gain: 0.5,
-            },
-        )
+        .node(15, Kind::Gain { channels: 1, gain: 0.5 })
         .node(
             16,
             Kind::Delay {
@@ -457,13 +404,7 @@ fn programmatic_tour(clip: &str) -> SourceGraphDefinition {
                 gain: 0.25,
             },
         )
-        .node(
-            18,
-            Kind::Mix {
-                channels: 1,
-                inputs: 3,
-            },
-        )
+        .node(18, Kind::Mix { channels: 1, inputs: 3 })
         .node(
             19,
             Kind::Effect {
@@ -531,17 +472,12 @@ fn has(diagnostics: &GraphDiagnostics, code: &str, message: &str) -> bool {
 fn an_authored_graph_compiles_to_the_programmatic_definition() {
     let clip = clip_id();
 
-    assert_eq!(
-        compiled(&authored_tour(clip)),
-        programmatic_tour(&clip.to_string())
-    );
+    assert_eq!(compiled(&authored_tour(clip)), programmatic_tour(&clip.to_string()));
 }
 
 #[test]
 fn named_inputs_and_outputs_keep_their_names_and_types() {
-    let layout = compiled(&authored_tour(clip_id()))
-        .structure_layout()
-        .unwrap();
+    let layout = compiled(&authored_tour(clip_id())).structure_layout().unwrap();
 
     let inputs = layout
         .inputs
@@ -605,10 +541,7 @@ fn a_reference_that_resolves_to_no_asset_names_its_node() {
         }
     }
     let mut doc = Document::new();
-    let source = doc.node(
-        "clip",
-        &[("clip", asset(clip_id())), ("channels", count(1))],
-    );
+    let source = doc.node("clip", &[("clip", asset(clip_id())), ("channels", count(1))]);
     let audio = doc.output("audio");
     doc.connect((source, "audio"), (audio, Keys::OUTPUT_PIN));
     let target = GraphTargetProfile::default();
@@ -622,8 +555,5 @@ fn a_reference_that_resolves_to_no_asset_names_its_node() {
         .find(|diagnostic| diagnostic.code == "audio.asset")
         .expect("an audio.asset diagnostic");
     assert!(found.message.contains("not in the project"));
-    assert_eq!(
-        found.element,
-        Some(GraphElementId::Node(doc.graph.nodes[source].id))
-    );
+    assert_eq!(found.element, Some(GraphElementId::Node(doc.graph.nodes[source].id)));
 }

@@ -12,10 +12,7 @@ pub(super) struct PreparedLayer {
 }
 
 impl PreparedLayer {
-    pub fn copy(
-        layer: Option<&EventLayer>,
-        memory: &AudioMemory,
-    ) -> Result<Option<Arc<Self>>, AudioError> {
+    pub fn copy(layer: Option<&EventLayer>, memory: &AudioMemory) -> Result<Option<Arc<Self>>, AudioError> {
         layer
             .map(|layer| {
                 let bytes = layer

@@ -40,12 +40,7 @@ pub fn load_skybox_cubemap(world: &mut World) {
 
     let selected = world
         .get_resource::<SkyboxLoadState>()
-        .is_some_and(|state| {
-            state
-                .pending
-                .as_ref()
-                .is_some_and(|(selected, _)| *selected == sky)
-        });
+        .is_some_and(|state| state.pending.as_ref().is_some_and(|(selected, _)| *selected == sky));
     if !selected {
         clear_owned_sky(world);
         {
@@ -65,12 +60,9 @@ pub fn load_skybox_cubemap(world: &mut World) {
         let state = world.resource::<SkyboxLoadState>();
         let (_, handles) = state.pending.as_ref().expect("selected sky has handles");
         let images = handles.iter().map(Handle::get).collect::<Option<Vec<_>>>();
-        let failed_faces = handles
-            .iter()
-            .enumerate()
-            .fold(0_u8, |mask, (index, handle)| {
-                mask | (u8::from(handle.state() == HandleState::Failed) << index)
-            });
+        let failed_faces = handles.iter().enumerate().fold(0_u8, |mask, (index, handle)| {
+            mask | (u8::from(handle.state() == HandleState::Failed) << index)
+        });
         (images, failed_faces)
     };
     let previous_failures = state_mut(world).failed_faces;
@@ -86,17 +78,15 @@ pub fn load_skybox_cubemap(world: &mut World) {
         return;
     };
     let images: [Arc<Texture>; 6] = images.try_into().expect("six face images");
-    let unchanged = world
-        .get_resource::<SkyboxLoadState>()
-        .is_some_and(|state| {
-            state.applied_for == Some(sky)
-                && state.applied_images.as_ref().is_some_and(|previous| {
-                    previous
-                        .iter()
-                        .zip(&images)
-                        .all(|(previous, image)| Arc::ptr_eq(previous, image))
-                })
-        });
+    let unchanged = world.get_resource::<SkyboxLoadState>().is_some_and(|state| {
+        state.applied_for == Some(sky)
+            && state.applied_images.as_ref().is_some_and(|previous| {
+                previous
+                    .iter()
+                    .zip(&images)
+                    .all(|(previous, image)| Arc::ptr_eq(previous, image))
+            })
+    });
     if unchanged {
         return;
     }
@@ -138,29 +128,26 @@ pub fn load_skybox_cubemap(world: &mut World) {
             .unwrap_or_default();
         let bind_groups = world.resource::<BindGroupStore>();
         let camera_ub = world.resource::<CameraUniformBuffer>();
-        bind_groups
-            .get_layout(camera_ub.layout)
-            .ok()
-            .map(|camera_layout| {
-                let cube_view = textures
-                    .texture(cubemap)
-                    .expect("cubemap texture just created")
-                    .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                        label: Some("skybox_cube_view"),
-                        dimension: Some(acacia_gpu::api::TextureViewDimension::Cube),
-                        array_layer_count: Some(6),
-                        ..Default::default()
-                    });
-                SkyboxPipelineRes::new(
-                    &gpu,
-                    &shaders,
-                    camera_layout,
-                    &cube_view,
-                    sky.luminance,
-                    sky.rotation,
-                    &target_settings,
-                )
-            })
+        bind_groups.get_layout(camera_ub.layout).ok().map(|camera_layout| {
+            let cube_view = textures
+                .texture(cubemap)
+                .expect("cubemap texture just created")
+                .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                    label: Some("skybox_cube_view"),
+                    dimension: Some(acacia_gpu::api::TextureViewDimension::Cube),
+                    array_layer_count: Some(6),
+                    ..Default::default()
+                });
+            SkyboxPipelineRes::new(
+                &gpu,
+                &shaders,
+                camera_layout,
+                &cube_view,
+                sky.luminance,
+                sky.rotation,
+                &target_settings,
+            )
+        })
     };
     let Some(pipeline_res) = pipeline_res else {
         let _ = textures.destroy(cubemap);
@@ -202,9 +189,7 @@ fn record_payload(world: &mut World, sky: SkyCubemapSource, images: [Arc<Texture
 fn clear_owned_sky(world: &mut World) {
     let owned = world
         .get_resource::<SkyboxLoadState>()
-        .is_some_and(|state| {
-            state.pending.is_some() || state.applied_for.is_some() || state.built_cubemap.is_some()
-        });
+        .is_some_and(|state| state.pending.is_some() || state.applied_for.is_some() || state.built_cubemap.is_some());
     if !owned {
         return;
     }
@@ -251,9 +236,7 @@ fn validate_cubemap_faces<I: std::ops::Deref<Target = Texture>>(faces: &[I]) -> 
             return Err(format!("face {index} has incomplete image data"));
         }
         if face.mip_count() > face.width.ilog2() + 1 {
-            return Err(format!(
-                "face {index} has more mips than its extent supports"
-            ));
+            return Err(format!("face {index} has more mips than its extent supports"));
         }
         if face.width != face.height {
             return Err(format!(
@@ -287,15 +270,10 @@ fn validate_cubemap_faces<I: std::ops::Deref<Target = Texture>>(faces: &[I]) -> 
 /// Create a 6-layer cube texture from validated face images and upload every
 /// face's mip chain. Returns `None` when the device lacks the compressed
 /// format the faces use.
-fn build_cubemap_texture(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    faces: &[&Texture; 6],
-) -> Option<TextureHandle> {
+fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[&Texture; 6]) -> Option<TextureHandle> {
     let first = faces[0];
     let format = image_wgpu_format(first.format, UploadColorSpace::Srgb);
-    let required_usages =
-        acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+    let required_usages = acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(format)
         .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))

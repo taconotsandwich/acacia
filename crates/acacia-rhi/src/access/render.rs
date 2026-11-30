@@ -1,13 +1,12 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    BufferHandle, BufferSlice, LoadOp, RenderCommand, RenderPassDescriptor, RenderPassPacket,
-    RenderPipelineHandle, RhiResult, TextureAspect,
+    BufferHandle, BufferSlice, LoadOp, RenderCommand, RenderPassDescriptor, RenderPassPacket, RenderPipelineHandle,
+    RhiResult, TextureAspect,
 };
 
 use super::{
-    AccessPlan, BufferRange, BufferUse, CommandPosition, CommandSite, SubmissionCatalog,
-    TextureAccess, TextureUse,
+    AccessPlan, BufferRange, BufferUse, CommandPosition, CommandSite, SubmissionCatalog, TextureAccess, TextureUse,
     bindings::{BoundBindGroups, collect_bind_group_accesses, set_bind_group},
 };
 
@@ -113,11 +112,7 @@ pub(super) fn collect_render_accesses(
                     catalog,
                 )?;
             }
-            RenderCommand::MultiDrawIndirect {
-                buffer,
-                offset,
-                count,
-            } => {
+            RenderCommand::MultiDrawIndirect { buffer, offset, count } => {
                 state.collect_draw(position, false, catalog, plan)?;
                 plan.push_buffer(
                     position,
@@ -130,11 +125,7 @@ pub(super) fn collect_render_accesses(
                     catalog,
                 )?;
             }
-            RenderCommand::MultiDrawIndexedIndirect {
-                buffer,
-                offset,
-                count,
-            } => {
+            RenderCommand::MultiDrawIndexedIndirect { buffer, offset, count } => {
                 state.collect_draw(position, true, catalog, plan)?;
                 plan.push_buffer(
                     position,
@@ -320,10 +311,8 @@ fn collect_primary_attachment_accesses(
     }
     if let Some(attachment) = descriptor.depth_stencil_attachment {
         let view = catalog.resolve_texture_view(attachment.view)?;
-        let selected_depth =
-            view.format.has_depth_aspect() && view.aspect != TextureAspect::StencilOnly;
-        let selected_stencil =
-            view.format.has_stencil_aspect() && view.aspect != TextureAspect::DepthOnly;
+        let selected_depth = view.format.has_depth_aspect() && view.aspect != TextureAspect::StencilOnly;
+        let selected_stencil = view.format.has_stencil_aspect() && view.aspect != TextureAspect::DepthOnly;
         if selected_depth {
             let usage = match attachment.depth_ops {
                 Some(_ops) => TextureUse::DepthStencilAttachmentWrite,

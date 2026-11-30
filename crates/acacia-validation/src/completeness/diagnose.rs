@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
-    EvidenceDefinitionId, OracleClass, Requirement, RequirementCriticality, RequirementId,
-    SourceDisposition, SourceUse, ValidationCatalog, VerificationBoundary,
+    EvidenceDefinitionId, OracleClass, Requirement, RequirementCriticality, RequirementId, SourceDisposition,
+    SourceUse, ValidationCatalog, VerificationBoundary,
 };
 
 use super::{CompletenessFinding, CompletenessInventory, CompletenessReport, CompletenessSubject};
@@ -12,10 +12,7 @@ pub struct CompletenessRatchet;
 
 impl CompletenessRatchet {
     #[must_use]
-    pub fn diagnose(
-        catalog: &ValidationCatalog,
-        inventory: &CompletenessInventory,
-    ) -> CompletenessReport {
+    pub fn diagnose(catalog: &ValidationCatalog, inventory: &CompletenessInventory) -> CompletenessReport {
         let mut findings = BTreeSet::new();
         match catalog.digest() {
             Ok(actual_catalog_digest) if &actual_catalog_digest != inventory.catalog_digest() => {
@@ -43,10 +40,7 @@ impl CompletenessRatchet {
     }
 }
 
-fn diagnose_exclusions(
-    inventory: &CompletenessInventory,
-    findings: &mut BTreeSet<CompletenessFinding>,
-) {
+fn diagnose_exclusions(inventory: &CompletenessInventory, findings: &mut BTreeSet<CompletenessFinding>) {
     for exclusion in &inventory.exclusions {
         if exclusion.rationale.trim().is_empty() {
             findings.insert(CompletenessFinding::ExclusionWithoutRationale {
@@ -56,10 +50,7 @@ fn diagnose_exclusions(
     }
 }
 
-fn diagnose_workspace_coverage(
-    inventory: &CompletenessInventory,
-    findings: &mut BTreeSet<CompletenessFinding>,
-) {
+fn diagnose_workspace_coverage(inventory: &CompletenessInventory, findings: &mut BTreeSet<CompletenessFinding>) {
     let mapped = inventory
         .coverage
         .iter()
@@ -85,10 +76,7 @@ fn diagnose_workspace_coverage(
     }
 }
 
-fn diagnose_configurations(
-    inventory: &CompletenessInventory,
-    findings: &mut BTreeSet<CompletenessFinding>,
-) {
+fn diagnose_configurations(inventory: &CompletenessInventory, findings: &mut BTreeSet<CompletenessFinding>) {
     for configuration in &inventory.configurations {
         if !configuration.reachable {
             findings.insert(CompletenessFinding::UnreachableConfiguration {
@@ -106,10 +94,7 @@ fn diagnose_evidence(
     let mut declarations = BTreeMap::<&EvidenceDefinitionId, BTreeSet<&RequirementId>>::new();
     for requirement in &catalog.requirements {
         for evidence in &requirement.evidence {
-            declarations
-                .entry(&evidence.id)
-                .or_default()
-                .insert(&requirement.id);
+            declarations.entry(&evidence.id).or_default().insert(&requirement.id);
         }
     }
     let registered = inventory
@@ -144,8 +129,7 @@ fn diagnose_evidence(
             .evidence
             .iter()
             .filter(|registration| {
-                &registration.id == *evidence_id
-                    && registration.requirement_id.as_ref() == Some(&requirement_id)
+                &registration.id == *evidence_id && registration.requirement_id.as_ref() == Some(&requirement_id)
             })
             .count();
         if exact_registration_count != 1 {
@@ -167,10 +151,7 @@ fn diagnose_evidence(
     }
 }
 
-fn diagnose_requirements(
-    catalog: &ValidationCatalog,
-    findings: &mut BTreeSet<CompletenessFinding>,
-) {
+fn diagnose_requirements(catalog: &ValidationCatalog, findings: &mut BTreeSet<CompletenessFinding>) {
     for requirement in &catalog.requirements {
         if requirement_is_accepted(requirement) {
             if !requirement
@@ -207,8 +188,8 @@ fn diagnose_requirements(
 }
 
 fn requirement_is_accepted(requirement: &Requirement) -> bool {
-    requirement.sources.iter().any(|source| {
-        source.source_use == SourceUse::Normative
-            && source.disposition == SourceDisposition::Accepted
-    })
+    requirement
+        .sources
+        .iter()
+        .any(|source| source.source_use == SourceUse::Normative && source.disposition == SourceDisposition::Accepted)
 }

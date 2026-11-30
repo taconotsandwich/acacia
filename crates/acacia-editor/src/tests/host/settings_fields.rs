@@ -31,12 +31,7 @@ fn bus_category(key: &str) -> SettingsCategory {
             sections: vec![SettingsSection {
                 title: "Mixer".to_string(),
                 fields: vec![
-                    field(
-                        "buses",
-                        SettingsFieldType::List {
-                            element: Box::new(bus),
-                        },
-                    ),
+                    field("buses", SettingsFieldType::List { element: Box::new(bus) }),
                     field("master_db", SettingsFieldType::Float),
                 ],
             }],
@@ -101,13 +96,9 @@ fn revision(host: &mut EditorFixture) -> String {
 }
 
 fn next_undo_label(host: &mut EditorFixture) -> Option<String> {
-    let response = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Undo.EditorUndo.NextUndoLabel",
-    ));
+    let response = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"));
     assert!(response.is_success(), "{response:?}");
-    response
-        .value
-        .and_then(|label| label.as_str().map(str::to_string))
+    response.value.and_then(|label| label.as_str().map(str::to_string))
 }
 
 fn source(path: &Path) -> String {
@@ -123,12 +114,7 @@ fn bus_names(path: &Path) -> Vec<String> {
         .as_array()
         .unwrap()
         .iter()
-        .map(|bus| {
-            bus.as_table().unwrap()["name"]
-                .as_str()
-                .unwrap()
-                .to_string()
-        })
+        .map(|bus| bus.as_table().unwrap()["name"].as_str().unwrap().to_string())
         .collect()
 }
 
@@ -196,10 +182,7 @@ fn a_route_edit_that_cannot_apply_in_full_writes_nothing() {
             BUSES,
             None,
             "Bad value",
-            vec![
-                set("buses[0].name", "sfx"),
-                set("buses[0].volume_db", "loud"),
-            ],
+            vec![set("buses[0].name", "sfx"), set("buses[0].volume_db", "loud")],
         ),
         edit_fields(
             &mut host,
@@ -284,12 +267,8 @@ fn a_route_edit_during_play_reports_next_play_only_for_project_settings() {
         bus_category(BUSES),
         bus_category("mixer_view").with_scope(acacia_app::SettingsScope::User),
     ]);
-    session.set_user_paths(Some(acacia_paths::AcaciaPaths::from_root(
-        temp.path().join("user"),
-    )));
-    session
-        .install_play_backend(LogPlayBackend::new(Vec::new()))
-        .unwrap();
+    session.set_user_paths(Some(acacia_paths::AcaciaPaths::from_root(temp.path().join("user"))));
+    session.install_play_backend(LogPlayBackend::new(Vec::new())).unwrap();
     session.enter_play_mode().unwrap();
     let mut host = EditorFixture::with_session(session);
     let notices = |host: &EditorFixture| {
@@ -311,13 +290,7 @@ fn a_route_edit_during_play_reports_next_play_only_for_project_settings() {
     assert!(user.is_success(), "{user:?}");
     assert_eq!(notices(&host), 0);
 
-    let project = edit_fields(
-        &mut host,
-        BUSES,
-        None,
-        "Set the master",
-        vec![set("master_db", "-3")],
-    );
+    let project = edit_fields(&mut host, BUSES, None, "Set the master", vec![set("master_db", "-3")]);
     assert!(project.is_success(), "{project:?}");
     assert_eq!(notices(&host), 1);
 

@@ -4,11 +4,7 @@ use acacia_fs::copy_dir_recursive;
 
 use super::replace_bundle_dir;
 
-pub fn bundle_bare(
-    output_dir: &Path,
-    product_name: &str,
-    linked_dir: &Path,
-) -> Result<(), std::io::Error> {
+pub fn bundle_bare(output_dir: &Path, product_name: &str, linked_dir: &Path) -> Result<(), std::io::Error> {
     for artifact in [
         "libacacia_host.a",
         "acacia-runtime-linkcheck",

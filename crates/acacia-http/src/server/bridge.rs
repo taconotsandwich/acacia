@@ -148,10 +148,7 @@ impl IngressReservation {
     }
 
     pub(super) fn shrink_to(&mut self, bytes: usize) {
-        assert!(
-            bytes <= self.bytes,
-            "ingress reservation cannot grow via shrink"
-        );
+        assert!(bytes <= self.bytes, "ingress reservation cannot grow via shrink");
         let released = self.bytes - bytes;
         let mut reserved = lock(&self.budget.reserved);
         *reserved = reserved
@@ -255,9 +252,7 @@ impl RunShared {
 
         let request_id = self.next_request_id.fetch_add(1, Ordering::Relaxed);
         if request_id == u64::MAX {
-            return Err(HttpError::Runtime(
-                "request identifier space exhausted".to_owned(),
-            ));
+            return Err(HttpError::Runtime("request identifier space exhausted".to_owned()));
         }
         let request = HttpRequest {
             generation: self.generation,
@@ -274,13 +269,9 @@ impl RunShared {
         };
         let (sender, receiver) = oneshot::channel();
         let mut bridge = lock(&self.bridge);
-        bridge.responders.insert(
-            request_id,
-            ResponderEntry {
-                sender,
-                claimed: false,
-            },
-        );
+        bridge
+            .responders
+            .insert(request_id, ResponderEntry { sender, claimed: false });
         bridge.queue.push_back(PendingRequest { request, cost });
 
         admission.pending += 1;
@@ -290,15 +281,9 @@ impl RunShared {
         drop(admission);
 
         self.stats.accepted_requests.fetch_add(1, Ordering::Relaxed);
-        self.stats
-            .request_bytes
-            .fetch_add(cost as u64, Ordering::Relaxed);
-        self.stats
-            .pending_requests
-            .store(pending, Ordering::Relaxed);
-        self.stats
-            .pending_bytes
-            .store(pending_bytes, Ordering::Relaxed);
+        self.stats.request_bytes.fetch_add(cost as u64, Ordering::Relaxed);
+        self.stats.pending_requests.store(pending, Ordering::Relaxed);
+        self.stats.pending_bytes.store(pending_bytes, Ordering::Relaxed);
         self.stats.queued_requests.fetch_add(1, Ordering::Relaxed);
         update_peak(&self.stats.peak_pending_requests, pending);
         update_peak(&self.stats.peak_pending_bytes, pending_bytes);
@@ -345,9 +330,7 @@ impl RunShared {
         let mut bridge = lock(&self.bridge);
         let queued = bridge.queue.len() as u64;
         bridge.queue.clear();
-        self.stats
-            .queued_requests
-            .fetch_sub(queued, Ordering::Relaxed);
+        self.stats.queued_requests.fetch_sub(queued, Ordering::Relaxed);
 
         let responders = std::mem::take(&mut bridge.responders);
         let aborted = responders.len() as u64;
@@ -357,16 +340,10 @@ impl RunShared {
             }
             let _ = responder.sender.send(service_unavailable_response());
         }
-        self.stats
-            .aborted_requests
-            .fetch_add(aborted, Ordering::Relaxed);
+        self.stats.aborted_requests.fetch_add(aborted, Ordering::Relaxed);
     }
 
-    pub(super) fn complete(
-        &self,
-        request_id: u64,
-        response: HttpResponse,
-    ) -> Result<(), HttpError> {
+    pub(super) fn complete(&self, request_id: u64, response: HttpResponse) -> Result<(), HttpError> {
         validate_response(&self.limits, &response)?;
         let mut bridge = lock(&self.bridge);
         let Some(responder) = bridge.responders.get(&request_id) else {
@@ -393,11 +370,7 @@ impl RunShared {
 
     pub(super) fn try_next(&self) -> Result<Option<HttpRequest>, HttpError> {
         let mut bridge = lock(&self.bridge);
-        let Some(request_id) = bridge
-            .queue
-            .front()
-            .map(|pending| pending.request.request_id)
-        else {
+        let Some(request_id) = bridge.queue.front().map(|pending| pending.request.request_id) else {
             return Ok(None);
         };
         self.claim(&mut bridge, request_id)?;
@@ -419,12 +392,7 @@ impl RunShared {
         })
     }
 
-    pub(super) fn copy_next(
-        &self,
-        generation: u64,
-        request_id: u64,
-        output: &mut [u8],
-    ) -> Result<usize, HttpError> {
+    pub(super) fn copy_next(&self, generation: u64, request_id: u64, output: &mut [u8]) -> Result<usize, HttpError> {
         let mut bridge = lock(&self.bridge);
         let Some(pending) = bridge.queue.front() else {
             return Err(HttpError::NoRequest);
@@ -437,10 +405,7 @@ impl RunShared {
             return Err(HttpError::BufferTooSmall { required });
         }
         self.claim(&mut bridge, request_id)?;
-        let pending = bridge
-            .queue
-            .front()
-            .expect("claimed queue head must remain present");
+        let pending = bridge.queue.front().expect("claimed queue head must remain present");
         let written = crate::wire::encode_request(&pending.request, output);
         bridge.queue.pop_front();
         self.stats.queued_requests.fetch_sub(1, Ordering::Relaxed);
@@ -460,10 +425,7 @@ impl RunShared {
             .responders
             .get_mut(&request_id)
             .expect("queued request must have a responder");
-        assert!(
-            !responder.claimed,
-            "queued request cannot already be claimed"
-        );
+        assert!(!responder.claimed, "queued request cannot already be claimed");
         responder.claimed = true;
         bridge.abort_reservations += 1;
         Ok(())

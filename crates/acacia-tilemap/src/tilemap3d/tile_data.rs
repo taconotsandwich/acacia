@@ -81,9 +81,7 @@ impl From<&TileData3D> for RawTileData3D {
                 let cells: Vec<(u16, u32, u8)> = chunk
                     .cells()
                     .iter()
-                    .filter_map(|&(local, cell)| {
-                        Some((local, cell.tile_id()?, cell.orientation().index()))
-                    })
+                    .filter_map(|&(local, cell)| Some((local, cell.tile_id()?, cell.orientation().index())))
                     .collect();
                 (!cells.is_empty()).then(|| RawChunk3D {
                     key: key.to_array(),
@@ -118,11 +116,8 @@ impl TryFrom<RawTileData3D> for TileData3D {
     fn try_from(raw: RawTileData3D) -> Result<Self, Self::Error> {
         let min = IVec3::from_array(raw.bounds_min);
         let size = IVec3::from_array(raw.bounds_size);
-        let bounds = BoundsInt::try_new(min, size).ok_or_else(|| {
-            decode_error(format!(
-                "cell bounds at {min} with size {size} are not representable"
-            ))
-        })?;
+        let bounds = BoundsInt::try_new(min, size)
+            .ok_or_else(|| decode_error(format!("cell bounds at {min} with size {size} are not representable")))?;
         let mut data = TileData3D::new();
         data.resize_bounds(bounds);
         let mut previous_key: Option<[i32; 3]> = None;
@@ -187,8 +182,7 @@ impl TileData3D {
     /// Parse authored AcaciaData using the same cell validation as runtime.
     #[cfg(any(feature = "authoring", feature = "tilemap3d-authoring", test))]
     pub fn from_source(source: &str) -> Result<Self, TileData3DDecodeError> {
-        let source: TileData3DSource =
-            toml::from_str(source).map_err(|error| decode_error(error.to_string()))?;
+        let source: TileData3DSource = toml::from_str(source).map_err(|error| decode_error(error.to_string()))?;
         if source.type_name != Self::TYPE_NAME {
             return Err(decode_error(format!("type must be {}", Self::TYPE_NAME)));
         }
@@ -202,8 +196,8 @@ impl TileData3D {
 
     /// Decode a canonical typed payload.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, TileData3DDecodeError> {
-        let raw: RawTileData3D = typed_payload::decode(Self::TYPE_NAME, bytes)
-            .map_err(|error| decode_error(error.to_string()))?;
+        let raw: RawTileData3D =
+            typed_payload::decode(Self::TYPE_NAME, bytes).map_err(|error| decode_error(error.to_string()))?;
         raw.try_into()
     }
 }
@@ -235,11 +229,7 @@ pub(super) type RawChunkCells3D = ([i32; 3], Vec<(u16, u32, u8)>);
 
 /// Encode a raw payload for tests that build non-canonical bytes.
 #[cfg(test)]
-pub(super) fn encode_raw(
-    bounds_min: [i32; 3],
-    bounds_size: [i32; 3],
-    chunks: Vec<RawChunkCells3D>,
-) -> Vec<u8> {
+pub(super) fn encode_raw(bounds_min: [i32; 3], bounds_size: [i32; 3], chunks: Vec<RawChunkCells3D>) -> Vec<u8> {
     let raw = RawTileData3D {
         bounds_min,
         bounds_size,

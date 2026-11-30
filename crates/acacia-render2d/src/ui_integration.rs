@@ -13,10 +13,7 @@ pub fn register_ui_integration(app: &mut App) {
 }
 
 pub fn resolve_sprite_ui_image(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
-    let handle = context
-        .asset_server
-        .load_key::<Sprite>(context.key())
-        .ok()?;
+    let handle = context.asset_server.load_key::<Sprite>(context.key()).ok()?;
     let sprite = handle.get()?;
     let (atlas, image) = resolve_sprite_dependencies(context.asset_server, &sprite)?;
     if !context.is_uploaded() && !context.upload_texture(&image) {
@@ -28,10 +25,7 @@ pub fn resolve_sprite_ui_image(context: &mut UiImageResolveContext<'_>) -> Optio
 fn resolve_sprite_dependencies(
     server: &acacia_loader::AssetServer,
     sprite: &Sprite,
-) -> Option<(
-    std::sync::Arc<TextureAtlas>,
-    std::sync::Arc<acacia_image::Texture>,
-)> {
+) -> Option<(std::sync::Arc<TextureAtlas>, std::sync::Arc<acacia_image::Texture>)> {
     let atlas = server.load::<TextureAtlas>(sprite.atlas.id()).get()?;
     let texture = atlas.texture.as_ref()?;
     let image = server.load::<acacia_image::Texture>(texture.id()).get()?;
@@ -42,14 +36,8 @@ fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUiImage 
     let atlas_width = atlas.width.max(1) as f32;
     let atlas_height = atlas.height.max(1) as f32;
     ResolvedUiImage {
-        uv_min: [
-            sprite.rect.min.x / atlas_width,
-            sprite.rect.min.y / atlas_height,
-        ],
-        uv_max: [
-            sprite.rect.max.x / atlas_width,
-            sprite.rect.max.y / atlas_height,
-        ],
+        uv_min: [sprite.rect.min.x / atlas_width, sprite.rect.min.y / atlas_height],
+        uv_max: [sprite.rect.max.x / atlas_width, sprite.rect.max.y / atlas_height],
         // Natural (unpacked) source size in pixels, from the sprite's atlas rect.
         // Nine-slice batches use this to turn pixel `border-image-slice` insets
         // into source UV fractions.

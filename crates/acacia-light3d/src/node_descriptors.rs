@@ -42,11 +42,7 @@ fn area_fields(shape: desc::FieldDescriptor) -> Vec<desc::FieldDescriptor> {
         shape,
         field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
         field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
-        field(
-            "shadow_resolution",
-            "Shadow Resolution",
-            desc::FieldType::U32,
-        ),
+        field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
     ]
 }
 
@@ -61,26 +57,14 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
                 field(
                     "atmosphere_light",
                     "Atmosphere Light",
-                    desc::enum_field_type!(vec![
-                        "None".into(),
-                        "Primary".into(),
-                        "Secondary".into()
-                    ]),
+                    desc::enum_field_type!(vec!["None".into(), "Primary".into(), "Secondary".into()]),
                 ),
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lx)", desc::FieldType::F32),
                 field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
                 field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
-                field(
-                    "angular_diameter",
-                    "Angular Diameter (deg)",
-                    desc::FieldType::F32,
-                ),
-                field(
-                    "shadow_resolution",
-                    "Shadow Resolution",
-                    desc::FieldType::U32,
-                ),
+                field("angular_diameter", "Angular Diameter (deg)", desc::FieldType::F32),
+                field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
             ],
         ),
     );
@@ -100,11 +84,7 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
                 field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
                 field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
                 field("source_radius", "Source Radius (m)", desc::FieldType::F32),
-                field(
-                    "shadow_resolution",
-                    "Shadow Resolution",
-                    desc::FieldType::U32,
-                ),
+                field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
             ],
         ),
     );
@@ -126,11 +106,7 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
                 field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
                 field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
                 field("source_radius", "Source Radius (m)", desc::FieldType::F32),
-                field(
-                    "shadow_resolution",
-                    "Shadow Resolution",
-                    desc::FieldType::U32,
-                ),
+                field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
             ],
         ),
     );
@@ -159,10 +135,7 @@ fn render_descriptor(
 }
 
 #[cfg(feature = "authoring")]
-fn dimensioned_component_display_name(
-    name: &'static str,
-    display_name: &'static str,
-) -> &'static str {
+fn dimensioned_component_display_name(name: &'static str, display_name: &'static str) -> &'static str {
     if name.ends_with("2D") || name.ends_with("3D") {
         name
     } else {
@@ -170,11 +143,7 @@ fn dimensioned_component_display_name(
     }
 }
 
-fn field(
-    name: &'static str,
-    _display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
+fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
 }
 

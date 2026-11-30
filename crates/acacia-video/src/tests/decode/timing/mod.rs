@@ -6,10 +6,7 @@ fn timeline() -> FrameTimeline {
 }
 
 fn place(line: &mut FrameTimeline, stamps: &[Option<f64>]) -> Vec<f64> {
-    stamps
-        .iter()
-        .map(|pts| line.place(*pts, None).pts)
-        .collect()
+    stamps.iter().map(|pts| line.place(*pts, None).pts).collect()
 }
 
 /// Subtracting an origin is exact in decimal and not in binary, so a sequence
@@ -131,13 +128,7 @@ fn stated_durations_survive_a_variable_frame_rate() {
 fn an_unusable_duration_becomes_the_nominal_one() {
     let mut line = timeline();
     let nominal = line.nominal_duration();
-    for stated in [
-        None,
-        Some(0.0),
-        Some(-1.0),
-        Some(f64::NAN),
-        Some(f64::INFINITY),
-    ] {
+    for stated in [None, Some(0.0), Some(-1.0), Some(f64::NAN), Some(f64::INFINITY)] {
         let placed = line.place(Some(0.0), stated);
         assert_eq!(placed.duration, nominal, "{stated:?}");
     }

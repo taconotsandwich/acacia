@@ -53,10 +53,7 @@ const DYNAMICALLY_RESOLVED_EXPORTS: &[(&str, &str)] = &[
         "acacia_ffi_main_program_marker",
         "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
     ),
-    (
-        "acacia_http_abi_v1",
-        "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
-    ),
+    ("acacia_http_abi_v1", "dotnet/Acacia/Engine/NativeLibraryResolver.cs"),
     (
         "acacia_http_server_status",
         "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
@@ -97,18 +94,20 @@ pub(super) fn validate_managed_export_inventory(
             return errors;
         }
     };
-    let supplemental = match parse_supplemental_retention(&supplemental_source, &|module| {
-        domain_table_exports(root, module)
-    }) {
-        Ok(symbols) => symbols,
-        Err(error) => {
-            errors.push(format!("supplemental retention parser failed: {error}"));
-            return errors;
-        }
-    };
+    let supplemental =
+        match parse_supplemental_retention(&supplemental_source, &|module| domain_table_exports(root, module)) {
+            Ok(symbols) => symbols,
+            Err(error) => {
+                errors.push(format!("supplemental retention parser failed: {error}"));
+                return errors;
+            }
+        };
     for (path, lines) in &supplemental.rust_entry_points {
         if lines.len() != 1 {
-            errors.push(format!("supplemental retention references Rust entry point {path} {} times on lines {lines:?}", lines.len()));
+            errors.push(format!(
+                "supplemental retention references Rust entry point {path} {} times on lines {lines:?}",
+                lines.len()
+            ));
         }
     }
 
@@ -136,31 +135,20 @@ fn validate_generated_retention(
     references: &BTreeMap<String, usize>,
     errors: &mut Vec<String>,
 ) {
-    let symbols = declarations
-        .keys()
-        .chain(references.keys())
-        .collect::<BTreeSet<_>>();
+    let symbols = declarations.keys().chain(references.keys()).collect::<BTreeSet<_>>();
     if symbols.is_empty() {
         errors.push("generated retention parser found no symbols".to_owned());
     }
     for symbol in symbols {
         match declarations.get(symbol) {
             Some(1) => {}
-            Some(count) => errors.push(format!(
-                "generated retention declares {symbol} {count} times"
-            )),
-            None => errors.push(format!(
-                "generated retention references undeclared symbol {symbol}"
-            )),
+            Some(count) => errors.push(format!("generated retention declares {symbol} {count} times")),
+            None => errors.push(format!("generated retention references undeclared symbol {symbol}")),
         }
         match references.get(symbol) {
             Some(1) => {}
-            Some(count) => errors.push(format!(
-                "generated retention references {symbol} {count} times"
-            )),
-            None => errors.push(format!(
-                "generated retention declares unreferenced symbol {symbol}"
-            )),
+            Some(count) => errors.push(format!("generated retention references {symbol} {count} times")),
+            None => errors.push(format!("generated retention declares unreferenced symbol {symbol}")),
         }
     }
 }
@@ -175,9 +163,7 @@ fn select_runtime_imports<'a>(
     for import in imports {
         let source = relative_source(root, &import.source);
         let excluded = NON_RUNTIME_IMPORTS.iter().position(|expected| {
-            source == expected.path
-                && import.library == expected.library
-                && import.symbol == expected.symbol
+            source == expected.path && import.library == expected.library && import.symbol == expected.symbol
         });
         if let Some(index) = excluded {
             exclusion_counts[index] += 1;
@@ -260,11 +246,7 @@ fn validate_library_constants(root: &Path, errors: &mut Vec<String>) {
     }
 }
 
-fn validate_managed_duplicates(
-    root: &Path,
-    imports: &[&ManagedImport],
-    errors: &mut Vec<String>,
-) -> BTreeSet<String> {
+fn validate_managed_duplicates(root: &Path, imports: &[&ManagedImport], errors: &mut Vec<String>) -> BTreeSet<String> {
     let mut occurrences = BTreeMap::<String, Vec<String>>::new();
     for import in imports {
         if !import.cdecl {
@@ -292,14 +274,11 @@ fn validate_managed_duplicates(
                 import.symbol
             ));
         }
-        occurrences
-            .entry(import.symbol.clone())
-            .or_default()
-            .push(format!(
-                "{}|{}",
-                relative_source(root, &import.source),
-                import.library
-            ));
+        occurrences.entry(import.symbol.clone()).or_default().push(format!(
+            "{}|{}",
+            relative_source(root, &import.source),
+            import.library
+        ));
     }
     for (symbol, locations) in &mut occurrences {
         locations.sort();
@@ -327,9 +306,7 @@ fn validate_dynamic_exports(root: &Path, managed: &BTreeSet<String>, errors: &mu
         let resolver = match fs::read_to_string(root.join(path)) {
             Ok(source) => source,
             Err(error) => {
-                errors.push(format!(
-                    "cannot read dynamic export resolver {path}: {error}"
-                ));
+                errors.push(format!("cannot read dynamic export resolver {path}: {error}"));
                 continue;
             }
         };

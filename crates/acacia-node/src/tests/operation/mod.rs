@@ -28,9 +28,7 @@ fn make_failed_handle() -> (AssetId, UntypedHandle) {
     let id = AssetId::new();
     let handle = Handle::<DummyAsset>::new(id);
     handle.set_loading();
-    handle.set_failed(alloc::sync::Arc::new(AssetError::NotFound(
-        "test".to_string(),
-    )));
+    handle.set_failed(alloc::sync::Arc::new(AssetError::NotFound("test".to_string())));
     (id, UntypedHandle::from_typed(&handle))
 }
 

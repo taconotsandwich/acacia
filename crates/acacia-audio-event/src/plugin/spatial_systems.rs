@@ -12,8 +12,7 @@ use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With};
 
 use acacia_audio_device::state::CachedVoiceUpdate;
 use acacia_audio_device::{
-    AudioSourceDomain, AudioSourceKey, AudioState, state::AudioSourceVelocityCache,
-    state::velocity_from_delta,
+    AudioSourceDomain, AudioSourceKey, AudioState, state::AudioSourceVelocityCache, state::velocity_from_delta,
 };
 use acacia_audio_mixer::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
@@ -33,11 +32,7 @@ pub(super) struct AudioCleanupScratch {
 impl acacia_ecs::Resource for AudioCleanupScratch {}
 
 pub(super) fn ensure_resources(app: &mut App) {
-    if app
-        .world
-        .get_resource::<AudioSourceVelocityCache>()
-        .is_none()
-    {
+    if app.world.get_resource::<AudioSourceVelocityCache>().is_none() {
         app.add_resource(AudioSourceVelocityCache::default());
     }
 
@@ -56,10 +51,7 @@ pub(super) fn install_systems(app: &mut App) {
     app.add_system(Phase::LateUpdate, audio_source_cleanup);
 }
 
-pub(super) fn remove_source_instances(
-    world: &mut acacia_ecs::World,
-    stopped: &HashSet<acacia_audio_core::VoiceId>,
-) {
+pub(super) fn remove_source_instances(world: &mut acacia_ecs::World, stopped: &HashSet<acacia_audio_core::VoiceId>) {
     #[cfg(feature = "dimension-3d")]
     retain_component_instances::<AudioSource3D>(world, |voice_id| !stopped.contains(voice_id));
     #[cfg(feature = "dimension-2d")]
@@ -167,9 +159,7 @@ pub(super) fn update_source_spatial(
     let velocity = velocity_from_delta(prev, position, dt);
     velocity_cache.positions.insert(entity, position);
 
-    let Ok(mut spatial) =
-        source.spatial_params_at_with_velocity(position, velocity, &state.memory())
-    else {
+    let Ok(mut spatial) = source.spatial_params_at_with_velocity(position, velocity, &state.memory()) else {
         return;
     };
     if let Some(cone) = &mut spatial.cone {
@@ -216,18 +206,8 @@ fn send_voice_update(
 }
 
 pub(super) fn audio_source_cleanup(
-    #[cfg(feature = "dimension-3d")] alive_sources_3d: Query<
-        '_,
-        Entity,
-        Active,
-        With<AudioSource3D>,
-    >,
-    #[cfg(feature = "dimension-2d")] alive_sources_2d: Query<
-        '_,
-        Entity,
-        Active,
-        With<AudioSource2D>,
-    >,
+    #[cfg(feature = "dimension-3d")] alive_sources_3d: Query<'_, Entity, Active, With<AudioSource3D>>,
+    #[cfg(feature = "dimension-2d")] alive_sources_2d: Query<'_, Entity, Active, With<AudioSource2D>>,
     mut scratch: ResMut<'_, AudioCleanupScratch>,
     state: Option<ResMut<'_, AudioState>>,
     velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
@@ -282,9 +262,7 @@ pub(super) fn audio_source_cleanup(
                 .voice_pool
                 .virtual_voices
                 .iter()
-                .filter(|voice| {
-                    voice.state != acacia_audio_voice::voice::source::VoiceState::Inactive
-                })
+                .filter(|voice| voice.state != acacia_audio_voice::voice::source::VoiceState::Inactive)
                 .map(|voice| voice.id),
         );
         velocity_cache

@@ -6,9 +6,7 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::EditorState;
 
 use super::super::paths::open_project_dir_from_state;
-use super::super::{
-    EditorProjectError, register_project_asset, write_directory_build_props_if_available,
-};
+use super::super::{EditorProjectError, register_project_asset, write_directory_build_props_if_available};
 
 pub fn create_project_script_asset(
     service: &ProjectImportService,
@@ -26,17 +24,11 @@ pub fn create_project_script_asset(
         .join("assets/scripts/csharp")
         .join(format!("{class_name}.cs"));
     if script_path.exists() {
-        return Err(EditorProjectError::ScriptExists(
-            script_path.display().to_string(),
-        ));
+        return Err(EditorProjectError::ScriptExists(script_path.display().to_string()));
     }
 
     std::fs::write(&script_path, script_template(&namespace, &class_name))?;
-    if let Err(err) = register_project_asset(
-        service,
-        state,
-        &format!("assets/scripts/csharp/{class_name}.cs"),
-    ) {
+    if let Err(err) = register_project_asset(service, state, &format!("assets/scripts/csharp/{class_name}.cs")) {
         let _ = std::fs::remove_file(&script_path);
         return Err(err);
     }
@@ -46,36 +38,25 @@ pub fn create_project_script_asset(
 }
 
 /// What the editor reports when a project has no C# scripting to build.
-pub const NO_SCRIPT_BUILD_MESSAGE: &str =
-    "C# scripting is not enabled for this project; there is nothing to build.";
+pub const NO_SCRIPT_BUILD_MESSAGE: &str = "C# scripting is not enabled for this project; there is nothing to build.";
 
 /// Whether Build Scripts has managed scripts or Rust editor plugins to build.
 pub fn project_builds_scripts(project_path: &Path) -> Result<bool, EditorProjectError> {
     let manifest = ProjectManifest::load(project_path)?;
-    Ok(!manifest.editor_plugins.is_empty()
-        || manifest
-            .resolve_engine_packages()?
-            .contains("acacia-script-cs"))
+    Ok(!manifest.editor_plugins.is_empty() || manifest.resolve_engine_packages()?.contains("acacia-script-cs"))
 }
 
 pub(in crate::project) fn require_csharp_scripting_package(
     manifest: &ProjectManifest,
 ) -> Result<(), EditorProjectError> {
-    if manifest
-        .resolve_engine_packages()?
-        .contains("acacia-script-cs")
-    {
+    if manifest.resolve_engine_packages()?.contains("acacia-script-cs") {
         Ok(())
     } else {
-        Err(EditorProjectError::EnginePackageDisabled(
-            "acacia-script-cs",
-        ))
+        Err(EditorProjectError::EnginePackageDisabled("acacia-script-cs"))
     }
 }
 
-pub(in crate::project) fn normalize_script_class_name(
-    value: &str,
-) -> Result<String, EditorProjectError> {
+pub(in crate::project) fn normalize_script_class_name(value: &str) -> Result<String, EditorProjectError> {
     let value = value.trim();
     let value = value.strip_suffix(".cs").unwrap_or(value);
     if !is_valid_csharp_identifier(value) {

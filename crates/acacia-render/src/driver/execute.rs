@@ -6,9 +6,7 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
         || world.get_resource::<BufferPool>().is_none()
         || world.get_resource::<TexturePool>().is_none()
     {
-        return Err(
-            "rendering requires TextureStore, BufferStore, BufferPool and TexturePool".to_string(),
-        );
+        return Err("rendering requires TextureStore, BufferStore, BufferPool and TexturePool".to_string());
     }
 
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
@@ -17,18 +15,16 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
     let pipelines = world.remove_resource::<PipelineCache>().unwrap_or_default();
-    let bind_groups = world
-        .remove_resource::<BindGroupStore>()
-        .unwrap_or_default();
+    let bind_groups = world.remove_resource::<BindGroupStore>().unwrap_or_default();
     let samplers = world.remove_resource::<SamplerCache>().unwrap_or_default();
 
     #[cfg(feature = "profiler-gpu")]
     let result = {
         let frame_number = acacia_app::profiler_frame_number(world);
         let config = world.get_resource::<acacia_app::ProfilerConfigRes>();
-        let configured = config.as_ref().is_some_and(|config| {
-            config.0.enabled && config.0.gpu_profiling && frame_number.is_some()
-        });
+        let configured = config
+            .as_ref()
+            .is_some_and(|config| config.0.enabled && config.0.gpu_profiling && frame_number.is_some());
         let enabled = config.is_none() || configured;
         drop(config);
         crate::gpu_profiler::prepare_gpu_profiler(world, &gpu, configured);
@@ -36,9 +32,7 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
             Some(mut profiler) => {
                 match profiler.resolve(&gpu) {
                     Ok(completed) => {
-                        if let Some(pending) =
-                            world.get_resource_mut::<acacia_app::PendingGpuPassTimings>()
-                        {
+                        if let Some(pending) = world.get_resource_mut::<acacia_app::PendingGpuPassTimings>() {
                             pending.0.extend(completed);
                         }
                     }

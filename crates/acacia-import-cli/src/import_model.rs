@@ -7,9 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
-use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportTarget, ImporterSettingValue, ImporterSettings,
-};
+use acacia_asset::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettingValue, ImporterSettings};
 use acacia_core::AssetId;
 use acacia_import::{HostPluginRole, ImportOptions, ProjectImportService};
 
@@ -65,12 +63,9 @@ pub fn cmd_import_source(
     role: acacia_asset::ImportRole,
     publish_baseline: bool,
 ) -> Result<ImportModelReport, CliError> {
-    let target = ImportTarget::for_role(platform, role)
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    let target = ImportTarget::for_role(platform, role).map_err(|error| CliError::Other(error.to_string()))?;
     let host_role = match role {
-        acacia_asset::ImportRole::Editor | acacia_asset::ImportRole::Client => {
-            HostPluginRole::Client
-        }
+        acacia_asset::ImportRole::Editor | acacia_asset::ImportRole::Client => HostPluginRole::Client,
         acacia_asset::ImportRole::Server => HostPluginRole::Server,
     };
     let report = import_model_for_target(project_dir, source_path, &target, host_role)?;
@@ -103,10 +98,7 @@ pub fn cmd_import_model_with_service(
 }
 
 #[cfg(feature = "import-worker-fixtures")]
-fn validate_import_service(
-    project_dir: &Path,
-    import_service: &ProjectImportService,
-) -> Result<(), CliError> {
+fn validate_import_service(project_dir: &Path, import_service: &ProjectImportService) -> Result<(), CliError> {
     let project_root = project_dir.canonicalize()?;
     if import_service.project_root() != project_root.as_path() {
         return Err(CliError::Other(format!(
@@ -175,8 +167,7 @@ fn import_staged_model(
             continue;
         }
 
-        let outcome = transaction
-            .import_file_with_options(&dependency.staged_path, ImportOptions { force: true })?;
+        let outcome = transaction.import_file_with_options(&dependency.staged_path, ImportOptions { force: true })?;
         imported_texture_ids.push(outcome.asset_id);
         let staged_key = staged_asset_key(&asset_dir, &dependency.staged_path)?;
         if imported_textures
@@ -213,12 +204,9 @@ fn staged_asset_key(asset_dir: &Path, staged_path: &Path) -> Result<AssetKey, Cl
             staged_path.display()
         ))
     })?;
-    let reference = relative.to_str().ok_or_else(|| {
-        CliError::Other(format!(
-            "staged model path is not UTF-8: {}",
-            staged_path.display()
-        ))
-    })?;
+    let reference = relative
+        .to_str()
+        .ok_or_else(|| CliError::Other(format!("staged model path is not UTF-8: {}", staged_path.display())))?;
     #[cfg(not(windows))]
     if reference.contains('\\') {
         return Err(CliError::Other(format!(
@@ -230,17 +218,11 @@ fn staged_asset_key(asset_dir: &Path, staged_path: &Path) -> Result<AssetKey, Cl
     let normalized = reference.replace('\\', "/");
     #[cfg(windows)]
     let reference = normalized.as_str();
-    AssetKey::project(reference).map_err(|error| {
-        CliError::Other(format!(
-            "failed to author staged asset key '{reference}': {error}"
-        ))
-    })
+    AssetKey::project(reference)
+        .map_err(|error| CliError::Other(format!("failed to author staged asset key '{reference}': {error}")))
 }
 
-pub fn stage_external_model(
-    project_dir: &Path,
-    source_path: &Path,
-) -> Result<StagedModel, CliError> {
+pub fn stage_external_model(project_dir: &Path, source_path: &Path) -> Result<StagedModel, CliError> {
     if !source_path.try_exists()? {
         return Err(CliError::Other(format!(
             "model source does not exist: {}",
@@ -292,28 +274,19 @@ fn stage_external_model_with_dependencies(
     source_path: &Path,
     dependencies: &[ModelDependency],
 ) -> Result<StagedModel, CliError> {
-    let source_name = source_path.file_name().ok_or_else(|| {
-        CliError::Other(format!(
-            "model source has no file name: {}",
-            source_path.display()
-        ))
-    })?;
-    let stem = source_path.file_stem().ok_or_else(|| {
-        CliError::Other(format!(
-            "model source has no file stem: {}",
-            source_path.display()
-        ))
-    })?;
+    let source_name = source_path
+        .file_name()
+        .ok_or_else(|| CliError::Other(format!("model source has no file name: {}", source_path.display())))?;
+    let stem = source_path
+        .file_stem()
+        .ok_or_else(|| CliError::Other(format!("model source has no file stem: {}", source_path.display())))?;
     let stage_dir = project_dir
         .join("assets")
         .join("imported")
         .join(sanitize_import_folder(&stem.to_string_lossy()));
     let staged_path = stage_dir.join(source_name);
     let mut staged_dependencies = Vec::new();
-    let mut destinations = BTreeMap::from([(
-        staged_collision_key(&staged_path),
-        source_path.display().to_string(),
-    )]);
+    let mut destinations = BTreeMap::from([(staged_collision_key(&staged_path), source_path.display().to_string())]);
     let source_dir = source_path.parent().ok_or_else(|| {
         CliError::Other(format!(
             "model source has no parent directory: {}",
@@ -332,8 +305,7 @@ fn stage_external_model_with_dependencies(
 
         let canonical_source = dependency.source_path.canonicalize()?;
         let actual_relative = source_relative_path(source_dir, &canonical_source)?;
-        let authored_relative =
-            safe_relative_dependency_path(&dependency.source_relative_path.to_string_lossy())?;
+        let authored_relative = safe_relative_dependency_path(&dependency.source_relative_path.to_string_lossy())?;
         if actual_relative != authored_relative {
             return Err(CliError::Other(format!(
                 "model dependency '{}' does not match its source-relative path '{}'",
@@ -342,10 +314,7 @@ fn stage_external_model_with_dependencies(
             )));
         }
         let destination = dependency_destination_path(&stage_dir, &authored_relative);
-        if let Some(existing) = destinations.insert(
-            staged_collision_key(&destination),
-            dependency.reference.clone(),
-        ) {
+        if let Some(existing) = destinations.insert(staged_collision_key(&destination), dependency.reference.clone()) {
             return Err(CliError::Other(format!(
                 "model dependencies '{existing}' and '{}' map to the same staged path: {}",
                 dependency.reference,
@@ -486,9 +455,7 @@ fn copy_if_different(source: &Path, destination: &Path) -> Result<(), CliError> 
 }
 
 fn staged_collision_key(path: &Path) -> String {
-    path.to_string_lossy()
-        .replace('\\', "/")
-        .to_ascii_lowercase()
+    path.to_string_lossy().replace('\\', "/").to_ascii_lowercase()
 }
 
 fn reject_symlinked_staging_path(root: &Path, path: &Path) -> Result<(), CliError> {
@@ -529,12 +496,7 @@ fn model_import_settings(
         ImporterSettingValue::Table(
             textures
                 .iter()
-                .map(|(reference, asset_key)| {
-                    (
-                        reference.clone(),
-                        ImporterSettingValue::String(asset_key.clone()),
-                    )
-                })
+                .map(|(reference, asset_key)| (reference.clone(), ImporterSettingValue::String(asset_key.clone())))
                 .collect(),
         ),
     );

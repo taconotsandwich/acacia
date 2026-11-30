@@ -82,8 +82,8 @@ pub fn written(ty: &Type) -> String {
     while let Some(character) = characters.next() {
         let previous = text.chars().last();
         let next = characters.peek().copied();
-        let tight = matches!(previous, Some('<' | ':' | '[' | '&'))
-            || matches!(next, Some('<' | '>' | ':' | ',' | ']' | ';'));
+        let tight =
+            matches!(previous, Some('<' | ':' | '[' | '&')) || matches!(next, Some('<' | '>' | ':' | ',' | ']' | ';'));
         if character != ' ' || !tight {
             text.push(character);
         }

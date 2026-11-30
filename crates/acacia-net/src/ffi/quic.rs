@@ -3,8 +3,7 @@ use std::net::SocketAddr;
 use acacia_scripting_core::abi::{self, ArgError, Len, Out};
 
 use crate::core::transport::quic::{
-    MAX_CERTIFICATE_CHAIN_LENGTH, MAX_CERTIFICATE_DER_BYTES, MAX_PRIVATE_KEY_DER_BYTES,
-    MAX_SERVER_NAME_BYTES,
+    MAX_CERTIFICATE_CHAIN_LENGTH, MAX_CERTIFICATE_DER_BYTES, MAX_PRIVATE_KEY_DER_BYTES, MAX_SERVER_NAME_BYTES,
 };
 use crate::{QuicLocalDevelopmentIdentity, QuicServerIdentity, TransportConfig};
 
@@ -15,8 +14,7 @@ use super::{FfiByteSlice, FfiJoinTicketValidator};
 mod client;
 
 pub use client::{
-    acacia_net_quic_connect_custom_roots_authenticated_v1,
-    acacia_net_quic_connect_pinned_certificate_authenticated_v1,
+    acacia_net_quic_connect_custom_roots_authenticated_v1, acacia_net_quic_connect_pinned_certificate_authenticated_v1,
     acacia_net_quic_connect_webpki_authenticated_v1,
 };
 
@@ -47,26 +45,20 @@ pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
     validator_context: usize,
     out_validator_lease: Out<'_, u64>,
 ) -> u32 {
-    start_quic_authority(
-        false,
-        validator,
-        validator_context,
-        out_validator_lease,
-        || {
-            // SAFETY: C# passes the address, certificate records, certificate
-            // bytes and private key readable during the call.
-            unsafe {
-                quic_server_from_ffi(
-                    addr_ptr,
-                    addr_len,
-                    certificates,
-                    certificate_count,
-                    private_key_ptr,
-                    private_key_len,
-                )
-            }
-        },
-    )
+    start_quic_authority(false, validator, validator_context, out_validator_lease, || {
+        // SAFETY: C# passes the address, certificate records, certificate
+        // bytes and private key readable during the call.
+        unsafe {
+            quic_server_from_ffi(
+                addr_ptr,
+                addr_len,
+                certificates,
+                certificate_count,
+                private_key_ptr,
+                private_key_len,
+            )
+        }
+    })
 }
 
 /// Start a QUIC listen-host with a local gameplay participant and no
@@ -96,26 +88,20 @@ pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
     validator_context: usize,
     out_validator_lease: Out<'_, u64>,
 ) -> u32 {
-    start_quic_authority(
-        true,
-        validator,
-        validator_context,
-        out_validator_lease,
-        || {
-            // SAFETY: C# passes the address, certificate records, certificate
-            // bytes and private key readable during the call.
-            unsafe {
-                quic_server_from_ffi(
-                    addr_ptr,
-                    addr_len,
-                    certificates,
-                    certificate_count,
-                    private_key_ptr,
-                    private_key_len,
-                )
-            }
-        },
-    )
+    start_quic_authority(true, validator, validator_context, out_validator_lease, || {
+        // SAFETY: C# passes the address, certificate records, certificate
+        // bytes and private key readable during the call.
+        unsafe {
+            quic_server_from_ffi(
+                addr_ptr,
+                addr_len,
+                certificates,
+                certificate_count,
+                private_key_ptr,
+                private_key_len,
+            )
+        }
+    })
 }
 
 /// Generate matching local-development server credentials. Both outputs are
@@ -266,8 +252,7 @@ unsafe fn quic_server_from_ffi(
             "private_key",
         )
     }?;
-    let identity =
-        QuicServerIdentity::from_der(certificates, private_key).map_err(map_quic_config_error)?;
+    let identity = QuicServerIdentity::from_der(certificates, private_key).map_err(map_quic_config_error)?;
     Ok((addr, identity))
 }
 
@@ -300,12 +285,7 @@ unsafe fn socket_addr_from_ffi(ptr: *const u8, len: i32) -> Result<SocketAddr, u
 /// When `ptr` is non-null and `len` is within `1..=max_len`, `ptr` must point
 /// to `len` initialized bytes readable during the call.
 #[cfg(feature = "quic")]
-unsafe fn bounded_bytes_from_ffi(
-    ptr: *const u8,
-    len: i32,
-    max_len: usize,
-    label: &str,
-) -> Result<Vec<u8>, u32> {
+unsafe fn bounded_bytes_from_ffi(ptr: *const u8, len: i32, max_len: usize, label: &str) -> Result<Vec<u8>, u32> {
     let len = bounded_arg_len(ptr, len, max_len, label)?;
     // SAFETY: `bounded_arg_len` returned `len` only for a non-null `ptr` with a length in
     // `1..=max_len`, where this function's contract makes `ptr` point to `len` readable bytes.
@@ -341,10 +321,7 @@ unsafe fn server_name_from_ffi(ptr: *const u8, len: i32) -> Result<String, u32> 
 /// during the call, and each record's bytes follow
 /// `bounded_bytes_from_ffi`.
 #[cfg(feature = "quic")]
-unsafe fn certificate_chain_from_ffi(
-    certificates: *const FfiByteSlice,
-    count: i32,
-) -> Result<Vec<Vec<u8>>, u32> {
+unsafe fn certificate_chain_from_ffi(certificates: *const FfiByteSlice, count: i32) -> Result<Vec<Vec<u8>>, u32> {
     if certificates.is_null() || count <= 0 {
         return Err(status_invalid("certificate chain pointer/count is invalid"));
     }
@@ -355,8 +332,7 @@ unsafe fn certificate_chain_from_ffi(
     // SAFETY: `certificates` is non-null and `count` is in `1..=MAX_CERTIFICATE_CHAIN_LENGTH`,
     // both checked above, so this function's contract makes it point to `count` initialized
     // `FfiByteSlice` records readable for the call.
-    let records =
-        unsafe { abi::slice(certificates, count) }.map_err(|err| bad_arg("certificates", err))?;
+    let records = unsafe { abi::slice(certificates, count) }.map_err(|err| bad_arg("certificates", err))?;
     let mut copied = Vec::with_capacity(count);
     for (index, certificate) in records.iter().enumerate() {
         // SAFETY: this function's contract makes every record's `ptr`/`len` meet
@@ -376,15 +352,11 @@ unsafe fn certificate_chain_from_ffi(
 #[cfg(feature = "quic")]
 fn bounded_arg_len(ptr: *const u8, len: i32, max_len: usize, label: &str) -> Result<usize, u32> {
     if ptr.is_null() || len <= 0 {
-        return Err(status_invalid(&format!(
-            "{label} pointer/length is invalid"
-        )));
+        return Err(status_invalid(&format!("{label} pointer/length is invalid")));
     }
     let len = len as usize;
     if len > max_len {
-        return Err(status_invalid(&format!(
-            "{label} exceeds {max_len}-byte cap"
-        )));
+        return Err(status_invalid(&format!("{label} exceeds {max_len}-byte cap")));
     }
     Ok(len)
 }

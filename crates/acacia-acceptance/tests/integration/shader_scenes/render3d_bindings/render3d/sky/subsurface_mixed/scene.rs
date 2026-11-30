@@ -7,8 +7,8 @@ use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
 use acacia_material::{
-    DiffusionProfile, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MaterialPipelineKind,
-    MaterialStore, PbrMaterial, ShadingModel, SubsurfaceFeature,
+    DiffusionProfile, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MaterialPipelineKind, MaterialStore, PbrMaterial,
+    ShadingModel, SubsurfaceFeature,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{RenderPipeline, RenderingPath};
@@ -116,21 +116,13 @@ fn setup(app: &mut App, row: Row, state: u32) {
     app.world
         .resource_mut::<MaterialStore>()
         .insert(ordinary_id, ordinary(row.ordinary));
-    app.world
-        .resource_mut::<MaterialStore>()
-        .insert(linked_id, linked);
+    app.world.resource_mut::<MaterialStore>().insert(linked_id, linked);
     let (front, back) = if row.linked_near {
         (linked_id, ordinary_id)
     } else {
         (ordinary_id, linked_id)
     };
-    spawn(
-        app,
-        front,
-        Vec3::new(-0.2, -0.1, 3.5),
-        Vec3::new(1.45, 1.7, 0.2),
-        0.23,
-    );
+    spawn(app, front, Vec3::new(-0.2, -0.1, 3.5), Vec3::new(1.45, 1.7, 0.2), 0.23);
     if row.linked_near {
         // An explicit ordinary-nearest edge inside the linked foreground:
         // do not depend on the background ending at a fractional pixel.
@@ -145,39 +137,18 @@ fn setup(app: &mut App, row: Row, state: u32) {
     if row.clear {
         // Separate visible linked island activates SSS without covering the
         // ordinary surface's fractional boundary with another surface.
-        spawn(
-            app,
-            linked_id,
-            Vec3::new(1.2, 1.0, 4.0),
-            Vec3::splat(0.5),
-            -0.17,
-        );
+        spawn(app, linked_id, Vec3::new(1.2, 1.0, 4.0), Vec3::splat(0.5), -0.17);
     } else {
-        spawn(
-            app,
-            back,
-            Vec3::new(0.0, 0.0, 4.5),
-            Vec3::new(3.5, 3.5, 0.2),
-            0.0,
-        );
+        spawn(app, back, Vec3::new(0.0, 0.0, 4.5), Vec3::new(3.5, 3.5, 0.2), 0.0);
     }
     let pipeline = app.world.resource_mut::<RenderPipeline>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     if state == 2 {
-        acacia_render::config::insert_feature_in_canonical_order(
-            pipeline,
-            Box::new(SubsurfaceFeature::new()),
-        );
+        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
     }
 }
 
-pub(super) fn render(
-    gpu: &GpuDevice,
-    shaders: &Arc<ShaderLibrary>,
-    probe: &Arc<Probe>,
-    row: Row,
-    state: u32,
-) -> Frame {
+pub(super) fn render(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, probe: &Arc<Probe>, row: Row, state: u32) -> Frame {
     super::super::surface::SurfaceScene {
         samples: 4,
         scale: 1.0,
@@ -197,11 +168,7 @@ pub(super) fn render(
             probe.install(app, gpu)
         },
         |app, rgb, capture| {
-            assert_eq!(
-                rgb.len(),
-                (SIZE * SIZE * 4) as usize,
-                "scene readback extent"
-            );
+            assert_eq!(rgb.len(), (SIZE * SIZE * 4) as usize, "scene readback extent");
             let (records, source) = capture.read(app, gpu);
             assert_eq!(
                 source,

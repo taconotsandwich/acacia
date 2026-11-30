@@ -39,14 +39,10 @@ impl PreparedDecoder {
         memory: Option<&AudioMemory>,
     ) -> Result<Self, AudioError> {
         if !super::codec_enabled(codec) {
-            return Err(AudioError::UnsupportedFormat(format!(
-                "{codec:?} decoder is disabled"
-            )));
+            return Err(AudioError::UnsupportedFormat(format!("{codec:?} decoder is disabled")));
         }
         if let Some((sample_rate, channels)) = format
-            && (sample_rate == 0
-                || channels == 0
-                || usize::from(channels) > acacia_audio_core::MAX_AUDIO_CHANNELS)
+            && (sample_rate == 0 || channels == 0 || usize::from(channels) > acacia_audio_core::MAX_AUDIO_CHANNELS)
         {
             return Err(AudioError::InvalidClipMetadata);
         }
@@ -71,9 +67,7 @@ impl PreparedDecoder {
             .transpose()?;
         let limit = ReadLimit::new(super::super::buffers::default_read_chunk_bytes(), memory)?;
         if let Some(path) = path {
-            memory
-                .expect("path admission has a memory owner")
-                .finish_path(path);
+            memory.expect("path admission has a memory owner").finish_path(path);
         }
         let mut source = DecoderSource::new(source, limit);
         if let Some((sample_rate, channels)) = format {
@@ -105,14 +99,10 @@ fn working_bytes(codec: AudioCodec, source: &StreamSource, channels: usize) -> u
     let payload = match codec {
         AudioCodec::Wav => reader,
         // A seek or the end-granule scan can open a second file reader.
-        AudioCodec::Vorbis => {
-            2 * reader + OGG_TAIL_BYTES + 2 * VORBIS_BLOCK_FRAMES * channels * size_of::<i16>()
-        }
+        AudioCodec::Vorbis => 2 * reader + OGG_TAIL_BYTES + 2 * VORBIS_BLOCK_FRAMES * channels * size_of::<i16>(),
         #[cfg(feature = "opus")]
         AudioCodec::Opus => {
-            2 * reader
-                + OGG_TAIL_BYTES
-                + super::super::opus::MAX_FRAME_SAMPLES * channels * size_of::<f32>()
+            2 * reader + OGG_TAIL_BYTES + super::super::opus::MAX_FRAME_SAMPLES * channels * size_of::<f32>()
         }
         #[cfg(feature = "qoa")]
         AudioCodec::Qoa => {

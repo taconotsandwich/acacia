@@ -25,18 +25,9 @@ fn parse(toml_text: &str) -> AuthoredScriptFields {
 #[test]
 fn field_value_impls_delegate_to_strict_readers() {
     let f = parse("s = 2.5\ni = -7\nb = true\nt = \"hi\"\nv = [1.0, 2.0, 3.0]\n");
-    assert_eq!(
-        <f32 as FieldValue>::read_authored(&f, "s").unwrap(),
-        Some(2.5)
-    );
-    assert_eq!(
-        <i32 as FieldValue>::read_authored(&f, "i").unwrap(),
-        Some(-7)
-    );
-    assert_eq!(
-        <bool as FieldValue>::read_authored(&f, "b").unwrap(),
-        Some(true)
-    );
+    assert_eq!(<f32 as FieldValue>::read_authored(&f, "s").unwrap(), Some(2.5));
+    assert_eq!(<i32 as FieldValue>::read_authored(&f, "i").unwrap(), Some(-7));
+    assert_eq!(<bool as FieldValue>::read_authored(&f, "b").unwrap(), Some(true));
     assert_eq!(
         <String as FieldValue>::read_authored(&f, "t").unwrap(),
         Some("hi".to_owned())
@@ -46,10 +37,7 @@ fn field_value_impls_delegate_to_strict_readers() {
         Some(Vec3::new(1.0, 2.0, 3.0))
     );
     // Absent -> None (keep default); wrong-typed -> Err.
-    assert_eq!(
-        <f32 as FieldValue>::read_authored(&f, "absent").unwrap(),
-        None
-    );
+    assert_eq!(<f32 as FieldValue>::read_authored(&f, "absent").unwrap(), None);
     assert!(<i32 as FieldValue>::read_authored(&f, "t").is_err());
 }
 
@@ -64,10 +52,7 @@ struct Demo {
 }
 
 impl DeserializeFields for Demo {
-    fn acacia_deserialize_fields(
-        &mut self,
-        fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         if let Some(v) = <f32 as FieldValue>::read_authored(fields, "speed")? {
             self.speed = v;
         }
@@ -167,10 +152,7 @@ fn field_kinds_match_their_types() {
     assert_eq!(<Vec3 as FieldValue>::KIND, FieldKind::Vec3);
     assert_eq!(<Quat as FieldValue>::KIND, FieldKind::Quat);
     assert_eq!(<NodeRef as FieldValue>::KIND, FieldKind::NodeRef);
-    assert_eq!(
-        <AssetRef<TestAsset> as FieldValue>::KIND,
-        FieldKind::AssetRef
-    );
+    assert_eq!(<AssetRef<TestAsset> as FieldValue>::KIND, FieldKind::AssetRef);
 }
 
 #[test]
@@ -182,10 +164,7 @@ fn a_u64_beyond_i64_reads_from_its_canonical_decimal_string() {
     )]))
     .unwrap();
     let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
-    assert_eq!(
-        <u64 as FieldValue>::read_authored(&fields, "k").unwrap(),
-        Some(big)
-    );
+    assert_eq!(<u64 as FieldValue>::read_authored(&fields, "k").unwrap(), Some(big));
 }
 
 // ---- Reference fields: NodeRef and AssetRef --------------------------------
@@ -219,9 +198,7 @@ fn node_ref_reads_an_authored_uuid() {
     )]))
     .unwrap();
     let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
-    let read = <NodeRef as FieldValue>::read_authored(&fields, "k")
-        .unwrap()
-        .unwrap();
+    let read = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
     assert_eq!(read.uuid(), id);
     assert!(!read.is_unset());
 }
@@ -229,9 +206,7 @@ fn node_ref_reads_an_authored_uuid() {
 #[test]
 fn an_empty_node_ref_reads_as_explicitly_unset() {
     let fields = parse("k = \"\"\n");
-    let read = <NodeRef as FieldValue>::read_authored(&fields, "k")
-        .unwrap()
-        .unwrap();
+    let read = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
     assert!(read.is_unset());
 }
 
@@ -240,10 +215,7 @@ fn an_absent_reference_is_none_not_unset() {
     // Absent -> None (keep the member's Default); an empty string -> an explicit
     // unset. The two are deliberately distinct.
     let fields = parse("other = 1\n");
-    assert_eq!(
-        <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap(),
-        None
-    );
+    assert_eq!(<NodeRef as FieldValue>::read_authored(&fields, "k").unwrap(), None);
     assert_eq!(
         <AssetRef<TestAsset> as FieldValue>::read_authored(&fields, "k").unwrap(),
         None
@@ -264,9 +236,7 @@ fn a_malformed_reference_uuid_is_a_type_mismatch() {
 fn a_reference_tolerates_ascii_padding_only() {
     let uuid = "0b7ff2b4-3d2f-4c62-9e3a-6f5f2c1a9d84";
     let fields = parse(&format!("k = \" {uuid} \"\n"));
-    let read = <NodeRef as FieldValue>::read_authored(&fields, "k")
-        .unwrap()
-        .unwrap();
+    let read = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
     assert_eq!(read.uuid().to_string(), uuid);
 
     // A no-break space rides into `Uuid::parse_str`, which rejects it - the
@@ -315,10 +285,7 @@ fn a_vec_field_carries_its_element_kind_and_the_list_arity() {
     assert_eq!(<Vec<u64> as FieldValue>::KIND, FieldKind::U64);
     assert_eq!(<Vec<char> as FieldValue>::KIND, FieldKind::Char);
     assert_eq!(<Vec<NodeRef> as FieldValue>::KIND, FieldKind::NodeRef);
-    assert_eq!(
-        <Vec<AssetRef<TestAsset>> as FieldValue>::KIND,
-        FieldKind::AssetRef
-    );
+    assert_eq!(<Vec<AssetRef<TestAsset>> as FieldValue>::KIND, FieldKind::AssetRef);
 }
 
 #[test]
@@ -376,10 +343,7 @@ fn an_empty_vec_field_is_authored_and_an_absent_one_is_not() {
         <Vec<String> as FieldValue>::read_authored(&f, "empty").unwrap(),
         Some(Vec::new())
     );
-    assert_eq!(
-        <Vec<String> as FieldValue>::read_authored(&f, "absent").unwrap(),
-        None
-    );
+    assert_eq!(<Vec<String> as FieldValue>::read_authored(&f, "absent").unwrap(), None);
 }
 
 #[test]
@@ -415,10 +379,7 @@ fn reference_lists_read_and_report_like_their_scalars() {
                 Value::String(String::new()),
             ]),
         ),
-        (
-            "assets".to_owned(),
-            Value::Array(vec![Value::String(b.to_string())]),
-        ),
+        ("assets".to_owned(), Value::Array(vec![Value::String(b.to_string())])),
         (
             "broken".to_owned(),
             Value::Array(vec![Value::String("not-a-uuid".to_owned())]),
@@ -458,10 +419,7 @@ struct ListDemo {
 }
 
 impl DeserializeFields for ListDemo {
-    fn acacia_deserialize_fields(
-        &mut self,
-        fields: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         if let Some(v) = <Vec<f32> as FieldValue>::read_authored(fields, "weights")? {
             self.weights = v;
         }

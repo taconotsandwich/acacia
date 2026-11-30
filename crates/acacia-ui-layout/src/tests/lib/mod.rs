@@ -1,8 +1,7 @@
 use super::*;
 use acacia_ui_style::{
-    AlignContent, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow,
-    GridLine, LengthPercentage, LengthPercentageAuto, Overflow, Position, Sides, TrackBreadth,
-    TrackComponent, TrackSize,
+    AlignContent, BoxSizing, ComputedStyle, Display, FlexDirection, FlexWrap, GridAutoFlow, GridLine, LengthPercentage,
+    LengthPercentageAuto, Overflow, Position, Sides, TrackBreadth, TrackComponent, TrackSize,
 };
 
 include!("auto_placement.rs");
@@ -285,11 +284,7 @@ fn flex_wrap_line_count() {
     assert!((l0.y - 0.0).abs() < 0.01, "child 0 on first line");
     assert!((l1.y - 0.0).abs() < 0.01, "child 1 on first line");
     // align-content defaults to stretch, so 2 lines split the 200px container evenly
-    assert!(
-        l2.y > l0.y + 0.01,
-        "child 2 should wrap to second line, got y={}",
-        l2.y
-    );
+    assert!(l2.y > l0.y + 0.01, "child 2 should wrap to second line, got y={}", l2.y);
     assert!(
         (l0.x - 0.0).abs() < 0.01 && (l1.x - 100.0).abs() < 0.01,
         "first line: child 0 at x=0, child 1 at x=100"

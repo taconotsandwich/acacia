@@ -87,10 +87,7 @@ pub(super) fn format_field_path(segments: &[FieldPathSeg]) -> String {
 /// Walk a field's declared [`FieldType`] alongside the trailing path segments to
 /// find the leaf value's type, so nested edits parse against the right type.
 /// `None` if the path does not match the type's shape.
-pub(crate) fn resolve_leaf_type<'a>(
-    mut ty: &'a FieldType,
-    segs: &[FieldPathSeg],
-) -> Option<&'a FieldType> {
+pub(crate) fn resolve_leaf_type<'a>(mut ty: &'a FieldType, segs: &[FieldPathSeg]) -> Option<&'a FieldType> {
     for seg in segs {
         match (seg, ty) {
             (FieldPathSeg::Key(key), FieldType::Table { fields }) => {
@@ -191,14 +188,11 @@ pub enum ComponentArrayOp {
 pub(crate) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
     match ty {
         FieldType::Bool => acacia_binary::Value::Boolean(false),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
-            acacia_binary::Value::Integer(0)
-        }
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => acacia_binary::Value::Integer(0),
         FieldType::F32 | FieldType::F64 => acacia_binary::Value::Float(0.0),
-        FieldType::String
-        | FieldType::AssetRef { .. }
-        | FieldType::EntityRef
-        | FieldType::ComponentRef { .. } => acacia_binary::Value::String(String::new()),
+        FieldType::String | FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
+            acacia_binary::Value::String(String::new())
+        }
         FieldType::Reference { .. } => acacia_binary::Value::Integer(0),
         FieldType::Enum { variants, values } => enum_member_value(variants, values, 0),
         FieldType::Vec2 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 2]),

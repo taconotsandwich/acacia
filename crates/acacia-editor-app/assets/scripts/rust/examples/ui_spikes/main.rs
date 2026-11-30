@@ -31,9 +31,7 @@ use acacia_app::App;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_host::{render_coordinator::tick::ProfilerPanelUpdate, viewport_input::DragMode};
 use acacia_editor_ui::{dock::EditorDock, profiler::EditorProfiler};
-use acacia_profiler::{
-    FrameDetail, FrameSummary, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming,
-};
+use acacia_profiler::{FrameDetail, FrameSummary, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames};
 use std::time::Instant;
 use support::{host_frame, run_until_idle, service_fixture_with};
@@ -127,18 +125,13 @@ struct Session {
 impl Session {
     fn point(&self, target: Target, frame: usize) -> [f32; 2] {
         let store = self.app.world.resource::<UiDocumentStore>();
-        let document = store
-            .get(self.canvas)
-            .expect("the editor document is mounted");
+        let document = store.get(self.canvas).expect("the editor document is mounted");
         let element = document
             .element_handle(target.element())
             .expect("the interaction target exists");
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .expect("the interaction target has a layout");
-        let [x, y] = [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ];
+        let [x, y] = [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0];
         // The release harness's motion: +-3 px around the point, one step a frame.
         [x + (frame % 7) as f32 - 3.0, y]
     }
@@ -158,17 +151,8 @@ impl Session {
 
     /// Run one frame with the pointer at `position` holding `buttons`, after
     /// the key edges `keys`, and return how long the host took for it.
-    fn frame(
-        &mut self,
-        position: [f32; 2],
-        buttons: &[&str],
-        keys: &[(&str, bool)],
-        measured: bool,
-    ) -> f64 {
-        self.app
-            .world
-            .resource_mut::<WindowInputFrames>()
-            .begin_frame();
+    fn frame(&mut self, position: [f32; 2], buttons: &[&str], keys: &[(&str, bool)], measured: bool) -> f64 {
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
         self.keys(keys);
         self.app
             .world
@@ -216,13 +200,7 @@ impl Session {
     }
 
     fn show_profiler(&mut self, shown: bool) {
-        let frame = self
-            .app
-            .world
-            .resource_mut::<EditorDock>()
-            .frames
-            .get_mut(&0)
-            .unwrap();
+        let frame = self.app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
         let leaf = frame
             .leaves
             .iter_mut()
@@ -294,8 +272,7 @@ fn detail(frame_number: u64, total_us: f64) -> FrameDetail {
 
 fn fixture_session(project: &std::path::Path) -> acacia_editor::session::EditorSession {
     crate::initialize_editor_registry();
-    let (mut session, _) =
-        acacia_editor::session::EditorSession::create_project(project, None).unwrap();
+    let (mut session, _) = acacia_editor::session::EditorSession::create_project(project, None).unwrap();
     assert!(session.new_world(None).is_success());
     for _ in 0..4 {
         assert!(session.create_node().is_success());
@@ -305,10 +282,7 @@ fn fixture_session(project: &std::path::Path) -> acacia_editor::session::EditorS
 
 #[cfg(not(test))]
 fn prepare(destination: &std::path::Path) -> Result<(), String> {
-    if std::env::var_os("ACACIA_BENCH_RUN").is_some()
-        || !destination.is_absolute()
-        || destination.exists()
-    {
+    if std::env::var_os("ACACIA_BENCH_RUN").is_some() || !destination.is_absolute() || destination.exists() {
         return Err("ui-spikes preparation requires a fresh absolute directory".into());
     }
     std::fs::create_dir_all(destination).map_err(|error| error.to_string())?;
@@ -342,9 +316,7 @@ fn open(project: Option<&std::path::Path>, temp: &std::path::Path, measured: boo
             if measured {
                 fixture::require_project(root).expect("the benchmark project was prepared");
             }
-            acacia_editor_host::project_init::open_project(root)
-                .unwrap()
-                .1
+            acacia_editor_host::project_init::open_project(root).unwrap().1
         }
         None => fixture_session(&temp.join("spikes")),
     };
@@ -422,11 +394,7 @@ fn run(session: &mut Session, measured: bool) -> Vec<WindowReport> {
             );
         }
         if transition {
-            assert_eq!(
-                session.drag_mode(),
-                None,
-                "the transition releases the orbit"
-            );
+            assert_eq!(session.drag_mode(), None, "the transition releases the orbit");
         }
         let settle = if transition { 0 } else { SETTLE };
         reports.push(WindowReport::of(name, &frames_ms[settle..]));
@@ -440,14 +408,9 @@ fn exercise(project: Option<&std::path::Path>, measured: bool) -> Vec<WindowRepo
     let reports = run(&mut session, measured);
     {
         let store = session.app.world.resource::<UiDocumentStore>();
-        let document = store
-            .get(session.canvas)
-            .expect("the editor document is mounted");
-        let rows = acacia_ui_mount::presentation_collection(
-            document,
-            UiCollectionId::from_name("profiler-frames"),
-        )
-        .expect("the Profiler frame collection exists");
+        let document = store.get(session.canvas).expect("the editor document is mounted");
+        let rows = acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("profiler-frames"))
+            .expect("the Profiler frame collection exists");
         assert!(!rows.is_empty(), "the Profiler shows the captured frames");
     }
     let names: Vec<_> = reports.iter().map(|report| report.window).collect();
@@ -470,8 +433,7 @@ fn main() -> Result<(), String> {
     let action = arguments.next().ok_or("missing action")?;
     if action == "prepare" {
         let root = std::path::PathBuf::from(arguments.next().ok_or("missing engine root")?);
-        let destination =
-            std::path::PathBuf::from(arguments.next().ok_or("missing fixture directory")?);
+        let destination = std::path::PathBuf::from(arguments.next().ok_or("missing fixture directory")?);
         if !root.is_dir() || arguments.next().is_some() {
             return Err("prepare requires the engine root and fixture directory".into());
         }
@@ -480,11 +442,7 @@ fn main() -> Result<(), String> {
     if action != "run" {
         return Err("usage: ui-spikes prepare ROOT DEST | run DEST".into());
     }
-    let directory = std::path::PathBuf::from(
-        arguments
-            .next()
-            .ok_or("missing prepared fixture directory")?,
-    );
+    let directory = std::path::PathBuf::from(arguments.next().ok_or("missing prepared fixture directory")?);
     let configured = std::env::var_os("ACACIA_BENCH_FIXTURE")
         .map(std::path::PathBuf::from)
         .ok_or("the benchmark registry must provide ACACIA_BENCH_FIXTURE")?;
@@ -493,9 +451,7 @@ fn main() -> Result<(), String> {
         || std::env::var_os("ACACIA_BENCH_RUN").is_none()
         || !directory.join("editor.acaciaui").is_file()
     {
-        return Err(
-            "run requires the registry's prepared fixture and execution environment".into(),
-        );
+        return Err("run requires the registry's prepared fixture and execution environment".into());
     }
     let project = directory.join("project");
     fixture::require_project(&project)?;
@@ -520,11 +476,7 @@ fn main() -> Result<(), String> {
         let case = format!("editor.spikes.{}", report.window);
         set_case(&case);
         record_measurement("nanoseconds", report.p95_ms * 1_000_000.0);
-        for (statistic, milliseconds) in [
-            ("mean", report.mean_ms),
-            ("p99", report.p99_ms),
-            ("max", report.max_ms),
-        ] {
+        for (statistic, milliseconds) in [("mean", report.mean_ms), ("p99", report.p99_ms), ("max", report.max_ms)] {
             set_case(&format!("{case}.{statistic}"));
             record_measurement("nanoseconds", milliseconds * 1_000_000.0);
         }

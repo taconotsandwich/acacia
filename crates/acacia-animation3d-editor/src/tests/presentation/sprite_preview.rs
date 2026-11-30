@@ -159,11 +159,7 @@ fn a_changed_clip_plays_under_the_running_playback_and_keeps_its_place() {
 
     let after = panel(&[0.1, 0.1, 0.1], "0", "reverse");
     player.follow(&after);
-    assert_eq!(
-        current(&player),
-        playback,
-        "a hot reload, not a new playback"
-    );
+    assert_eq!(current(&player), playback, "a hot reload, not a new playback");
     let animator = player.run.animator();
     assert_eq!(animator.time(), time);
     assert_eq!(animator.speed(), 2.0);
@@ -180,10 +176,7 @@ fn a_clip_that_cannot_play_says_why_and_recovers_when_fixed() {
     player.play();
 
     for (bad, expected) in [
-        (
-            panel(&[], "0", "forward"),
-            "The clip has no frames to play.",
-        ),
+        (panel(&[], "0", "forward"), "The clip has no frames to play."),
         (
             panel(&[0.0], "0", "forward"),
             "Frame 0 has no positive duration to play.",

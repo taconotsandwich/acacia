@@ -15,8 +15,8 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::session::{EditorJobId, EditorJobKind, EditorJobStatus, EditorRefreshHint};
 use acacia_editor::state::ConsoleEntry;
 use acacia_import::{
-    AssetWatcher, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress,
-    ImportOptions, ProjectImportService,
+    AssetWatcher, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
+    ProjectImportService,
 };
 
 mod build;
@@ -29,16 +29,11 @@ mod asset_changes;
 use asset_changes::import_outcome_changes;
 #[cfg(test)]
 use asset_changes::imported_asset_changes;
-pub use asset_changes::{
-    AssetChangeEvent, AssetChangeKind, ImportedAssetActionTracker, ImportedAssetChanges,
-};
+pub use asset_changes::{AssetChangeEvent, AssetChangeKind, ImportedAssetActionTracker, ImportedAssetChanges};
 mod flight;
 use flight::ImportFlight;
 mod progress;
-use progress::{
-    PendingJobProgress, flush_pending_progress, import_progress_update, job_progress_percent,
-    job_status,
-};
+use progress::{PendingJobProgress, flush_pending_progress, import_progress_update, job_progress_percent, job_status};
 mod queue;
 use queue::{apply_direct_import_event, note_importable_target, retain_importable_queued_paths};
 mod requested;
@@ -52,14 +47,10 @@ mod script_refresh;
 pub(crate) use script_refresh::ScriptRefresh;
 mod terminal;
 use terminal::{
-    BackgroundImportResult, BackgroundWorkerFailure, apply_background_import_failure,
-    apply_background_import_terminal,
+    BackgroundImportResult, BackgroundWorkerFailure, apply_background_import_failure, apply_background_import_terminal,
 };
 mod workers;
-use workers::{
-    cancel_and_join_threads, reap_finished_threads, spawn_dependency_index_refresh,
-    spawn_import_worker,
-};
+use workers::{cancel_and_join_threads, reap_finished_threads, spawn_dependency_index_refresh, spawn_import_worker};
 
 /// Owns the OS watch, the pending source set, the single in-flight slot, and the
 /// worker channel. The background-work coordinator drives it once per UI tick
@@ -147,16 +138,12 @@ impl ImportWatcher {
         self.drain_fs_events(session);
         self.reconcile_filesystem(session);
         self.retain_claimed_paths();
-        let busy = self.in_flight.is_some()
-            || self.dependency_index_retry_in_flight
-            || self.reconciliation.is_pending();
+        let busy =
+            self.in_flight.is_some() || self.dependency_index_retry_in_flight || self.reconciliation.is_pending();
         if !busy {
             self.spawn_requested_import();
         }
-        if let Some(batch) = self
-            .pending_imports
-            .next_batch(busy || self.in_flight.is_some())
-        {
+        if let Some(batch) = self.pending_imports.next_batch(busy || self.in_flight.is_some()) {
             let batch = self.held_retries.merge_if_intersects(batch);
             if !batch.is_empty() {
                 self.spawn_batch(session, batch);
@@ -204,11 +191,7 @@ impl ImportWatcher {
         // The session lists the importers of this same service.
         record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Assets]);
         self.importable_exts = importable_exts;
-        retain_importable_queued_paths(
-            &mut self.pending_imports,
-            &mut self.held_retries,
-            &self.importable_exts,
-        );
+        retain_importable_queued_paths(&mut self.pending_imports, &mut self.held_retries, &self.importable_exts);
         self.retain_claimed_paths();
         match project::project_import_dependency_index(&self.import_service) {
             Ok(index) => self.dependency_index = index,
@@ -245,9 +228,7 @@ impl ImportWatcher {
     }
 
     fn owns_flight(&self, job_id: EditorJobId) -> bool {
-        self.in_flight
-            .as_ref()
-            .is_some_and(|flight| flight.matches(job_id))
+        self.in_flight.as_ref().is_some_and(|flight| flight.matches(job_id))
     }
 
     fn flight_cancelled(&self, job_id: EditorJobId) -> bool {
@@ -275,8 +256,7 @@ impl ImportWatcher {
         };
         let effect = apply_background_import_failure(session, flight, failure);
         if let Some(batch) = effect.retry_batch {
-            self.held_retries
-                .hold_with_unavailable(batch.paths, batch.unavailable);
+            self.held_retries.hold_with_unavailable(batch.paths, batch.unavailable);
         }
         record_refresh(&mut self.refresh_hints, &effect.refresh_hints);
         true
@@ -301,11 +281,7 @@ impl ImportWatcher {
                         session.start_job(job_id);
                     }
                     jobs_dirty = true;
-                    let verb = if self
-                        .in_flight
-                        .as_ref()
-                        .is_some_and(|flight| flight.requested.is_some())
-                    {
+                    let verb = if self.in_flight.as_ref().is_some_and(|flight| flight.requested.is_some()) {
                         "Importing"
                     } else {
                         "Auto-importing"
@@ -313,18 +289,12 @@ impl ImportWatcher {
                     record_console(
                         session,
                         &mut self.refresh_hints,
-                        ConsoleEntry::info(
-                            format!("{verb} {count} asset(s) in the background."),
-                            "assets",
-                        ),
+                        ConsoleEntry::info(format!("{verb} {count} asset(s) in the background."), "assets"),
                     );
                 }
                 ImportWorkerMessage::Progress { job_id, progress } => {
                     if let ImportBatchProgress::PlanExpanded { source_paths } = &progress
-                        && let Some(flight) = self
-                            .in_flight
-                            .as_mut()
-                            .filter(|flight| flight.matches(job_id))
+                        && let Some(flight) = self.in_flight.as_mut().filter(|flight| flight.matches(job_id))
                     {
                         flight.retain_expanded_sources(source_paths);
                     }
@@ -339,8 +309,7 @@ impl ImportWatcher {
                         .filter(|pending| pending.job_id == job_id)
                         .map(|pending| pending.progress_percent)
                         .unwrap_or_else(|| job_progress_percent(session, job_id));
-                    pending_progress =
-                        Some(import_progress_update(job_id, progress, current_percent));
+                    pending_progress = Some(import_progress_update(job_id, progress, current_percent));
                 }
                 ImportWorkerMessage::Completed {
                     job_id,
@@ -380,9 +349,7 @@ impl ImportWatcher {
                                         session,
                                         &mut self.refresh_hints,
                                         ConsoleEntry::warn(
-                                            format!(
-                                                "Auto-import dependency tracking refresh failed: {error}"
-                                            ),
+                                            format!("Auto-import dependency tracking refresh failed: {error}"),
                                             "assets",
                                         ),
                                     );
@@ -391,8 +358,7 @@ impl ImportWatcher {
                             }
                             let apply = {
                                 let session = &mut *session;
-                                let apply =
-                                    session.apply_background_import(&outcomes, &generation_sha256);
+                                let apply = session.apply_background_import(&outcomes, &generation_sha256);
                                 if apply.is_success() {
                                     session.clear_import_diagnostics_for_sources(&flight.batch);
                                 }
@@ -408,49 +374,36 @@ impl ImportWatcher {
                             );
                             changes.extend(effect.changes);
                             if let Some(batch) = effect.retry_batch {
-                                self.held_retries
-                                    .hold_with_unavailable(batch.paths, batch.unavailable);
+                                self.held_retries.hold_with_unavailable(batch.paths, batch.unavailable);
                             }
                             record_refresh(&mut self.refresh_hints, &effect.refresh_hints);
                             jobs_dirty = true;
                             jobs_synced = true;
                         }
                         (ImportBatchCompletion::Cancelled, None) => {
-                            let effect = apply_background_import_terminal(
-                                session,
-                                flight,
-                                BackgroundImportResult::Cancelled,
-                            );
+                            let effect =
+                                apply_background_import_terminal(session, flight, BackgroundImportResult::Cancelled);
                             if let Some(batch) = effect.retry_batch {
-                                self.held_retries
-                                    .hold_with_unavailable(batch.paths, batch.unavailable);
+                                self.held_retries.hold_with_unavailable(batch.paths, batch.unavailable);
                             }
                             jobs_dirty = true;
                             record_refresh(&mut self.refresh_hints, &effect.refresh_hints);
                             jobs_synced = true;
                         }
-                        _ => unreachable!(
-                            "atomic import completion and dependency refresh must agree"
-                        ),
+                        _ => unreachable!("atomic import completion and dependency refresh must agree"),
                     }
                 }
                 ImportWorkerMessage::ImportFailed { job_id, failure } => {
                     jobs_dirty |= flush_pending_progress(session, &mut pending_progress);
-                    let completed = self.finish_failed_import(
-                        session,
-                        job_id,
-                        BackgroundWorkerFailure::Import(failure),
-                    );
+                    let completed =
+                        self.finish_failed_import(session, job_id, BackgroundWorkerFailure::Import(failure));
                     jobs_dirty |= completed;
                     jobs_synced |= completed;
                 }
                 ImportWorkerMessage::WorkerFailed { job_id, error } => {
                     jobs_dirty |= flush_pending_progress(session, &mut pending_progress);
-                    let completed = self.finish_failed_import(
-                        session,
-                        job_id,
-                        BackgroundWorkerFailure::Infrastructure(error),
-                    );
+                    let completed =
+                        self.finish_failed_import(session, job_id, BackgroundWorkerFailure::Infrastructure(error));
                     jobs_dirty |= completed;
                     jobs_synced |= completed;
                 }
@@ -464,11 +417,7 @@ impl ImportWatcher {
                         Ok(targets) => {
                             for target in targets {
                                 if self.project_dir.join(&target).is_file() {
-                                    note_importable_target(
-                                        &mut self.pending_imports,
-                                        &target,
-                                        &self.importable_exts,
-                                    );
+                                    note_importable_target(&mut self.pending_imports, &target, &self.importable_exts);
                                 }
                             }
                         }
@@ -477,9 +426,7 @@ impl ImportWatcher {
                                 session,
                                 &mut self.refresh_hints,
                                 ConsoleEntry::warn(
-                                    format!(
-                                        "Auto-import dependency tracking retry failed: {error}"
-                                    ),
+                                    format!("Auto-import dependency tracking retry failed: {error}"),
                                     "assets",
                                 ),
                             );
@@ -543,11 +490,7 @@ pub struct ImportWatchUpdate {
     pub packages_changed: bool,
 }
 
-fn record_console(
-    session: &mut EditorSession,
-    hints: &mut Vec<EditorRefreshHint>,
-    entry: ConsoleEntry,
-) {
+fn record_console(session: &mut EditorSession, hints: &mut Vec<EditorRefreshHint>, entry: ConsoleEntry) {
     session.push_console_entry(entry);
     record_refresh(hints, &[EditorRefreshHint::Console]);
 }

@@ -42,9 +42,7 @@ pub struct MemorySource {
 
 impl MemorySource {
     pub fn new(bytes: impl Into<Arc<[u8]>>) -> Arc<Self> {
-        Arc::new(Self {
-            bytes: bytes.into(),
-        })
+        Arc::new(Self { bytes: bytes.into() })
     }
 }
 
@@ -82,8 +80,7 @@ impl FileSource {
         if let Ok(metadata) = std::fs::metadata(path) {
             require_regular_file(&metadata)?;
         }
-        let file = File::open(path)
-            .map_err(|error| VideoError::Decode(format!("open video source: {error}")))?;
+        let file = File::open(path).map_err(|error| VideoError::Decode(format!("open video source: {error}")))?;
         let metadata = file
             .metadata()
             .map_err(|error| VideoError::Decode(format!("video source metadata: {error}")))?;
@@ -103,9 +100,7 @@ fn require_regular_file(metadata: &std::fs::Metadata) -> Result<(), VideoError> 
     if metadata.is_file() {
         Ok(())
     } else {
-        Err(VideoError::Unsupported(
-            "video source is not a regular file".into(),
-        ))
+        Err(VideoError::Unsupported("video source is not a regular file".into()))
     }
 }
 

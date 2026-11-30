@@ -13,9 +13,7 @@
 use bytemuck::{Pod, Zeroable};
 use glam::{Quat, Vec3, Vec4};
 
-use crate::compiled::{
-    CompiledColor, CompiledEffect, CompiledShape, CompiledValue, LUT_WIDTH, Op, ShapeForm,
-};
+use crate::compiled::{CompiledColor, CompiledEffect, CompiledShape, CompiledValue, LUT_WIDTH, Op, ShapeForm};
 use crate::effect::{EmitFrom, SortMode};
 use crate::value::ValueType;
 
@@ -345,13 +343,7 @@ impl Encoder {
                 multiplier,
                 per_component,
             } => GpuValue {
-                head: head(
-                    VALUE_RANGE_CURVE,
-                    per_component,
-                    min_row,
-                    max_row,
-                    multiplier,
-                ),
+                head: head(VALUE_RANGE_CURVE, per_component, min_row, max_row, multiplier),
                 ..GpuValue::default()
             },
             CompiledValue::Parameter { slot, multiplier } => GpuValue {
@@ -416,9 +408,7 @@ fn shape(shape: &CompiledShape) -> GpuShape {
         ShapeForm::MeshSurface => (SHAPE_MESH_SURFACE, [0.0; 4]),
         ShapeForm::Circle { radius } => (SHAPE_CIRCLE, [radius, 0.0, 0.0, 0.0]),
         ShapeForm::Edge { length } => (SHAPE_EDGE, [length, 0.0, 0.0, 0.0]),
-        ShapeForm::Rectangle { half_extents } => {
-            (SHAPE_RECTANGLE, [half_extents.x, half_extents.y, 0.0, 0.0])
-        }
+        ShapeForm::Rectangle { half_extents } => (SHAPE_RECTANGLE, [half_extents.x, half_extents.y, 0.0, 0.0]),
         ShapeForm::Point => (SHAPE_POINT, [0.0; 4]),
     };
     let emit_from = match shape.emit_from {
@@ -429,12 +419,7 @@ fn shape(shape: &CompiledShape) -> GpuShape {
     GpuShape {
         head: [form, emit_from, u32::from(shape.placed), 0],
         size,
-        options: [
-            shape.arc,
-            shape.randomize,
-            shape.spherize,
-            shape.rotation_2d,
-        ],
+        options: [shape.arc, shape.randomize, shape.spherize, shape.rotation_2d],
         rotation: shape.rotation.to_array(),
         offset: shape.offset.extend(0.0).to_array(),
         scale: shape.scale.extend(0.0).to_array(),
@@ -492,12 +477,7 @@ impl GpuProgram {
                     f: [0.0; 4],
                 },
                 Op::VelocityOffset { velocity, local } => GpuOp {
-                    head: [
-                        OP_VELOCITY_OFFSET,
-                        channel,
-                        encoder.value(velocity),
-                        local_flag(*local),
-                    ],
+                    head: [OP_VELOCITY_OFFSET, channel, encoder.value(velocity), local_flag(*local)],
                     f: [0.0; 4],
                 },
                 Op::Noise {
@@ -544,11 +524,7 @@ impl GpuProgram {
                     head: [OP_ROTATION, channel, encoder.value(rotation), 0],
                     f: [0.0; 4],
                 },
-                Op::TextureSheet {
-                    grid,
-                    frame,
-                    cycles,
-                } => {
+                Op::TextureSheet { grid, frame, cycles } => {
                     let cells = grid.x.saturating_mul(grid.y).clamp(1, MAX_PACKED);
                     GpuOp {
                         head: [

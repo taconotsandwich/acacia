@@ -51,8 +51,7 @@ impl AudioState {
             .iter()
             .filter_map(|voice| {
                 let monitor = &self.tracked_voices.get(&voice.id)?.monitor;
-                (!monitor.read().state.is_terminal())
-                    .then(|| (voice.id, voice.bus, monitor.contribution()))
+                (!monitor.read().state.is_terminal()).then(|| (voice.id, voice.bus, monitor.contribution()))
             })
             .collect();
         voices.sort_by_key(|voice| voice.0);

@@ -46,10 +46,7 @@ fn banks_unload_preserves_queued_and_playing_samples_and_render_is_allocation_fr
         .insert(
             id,
             "tone",
-            crate::AudioBankAsset::Clip(
-                acacia_core::AssetId::new(),
-                std::sync::Arc::new(clip(256).clone()),
-            ),
+            crate::AudioBankAsset::Clip(acacia_core::AssetId::new(), std::sync::Arc::new(clip(256).clone())),
         )
         .unwrap();
     let handle = banks.asset::<AudioClip>(id, "tone").unwrap();
@@ -130,10 +127,7 @@ fn banks_sample_budget_covers_granular_and_graph_playback_before_voice_admission
         .unwrap();
     audio.play(&graph, &PlayOptions::default()).unwrap();
     assert_eq!(audio.banks().memory().samples().pcm_bytes, 512);
-    assert!(matches!(
-        rx.recv().unwrap(),
-        AudioCommand::PlaySourceGraph { .. }
-    ));
+    assert!(matches!(rx.recv().unwrap(), AudioCommand::PlaySourceGraph { .. }));
 }
 
 #[test]
@@ -172,11 +166,7 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
         .insert(bank, "graph", AudioBankAsset::try_from(&graph).unwrap())
         .unwrap();
     banks
-        .insert(
-            bank,
-            "snapshot",
-            AudioBankAsset::try_from(&snapshot).unwrap(),
-        )
+        .insert(bank, "snapshot", AudioBankAsset::try_from(&snapshot).unwrap())
         .unwrap();
     assert_eq!(banks.info(bank).unwrap().asset_count, 3);
     assert_eq!(
@@ -184,22 +174,13 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
         AudioBankAssetKind::Snapshot
     );
     assert_eq!(
-        banks
-            .asset::<SourceGraphDefinition>(bank, "graph")
-            .unwrap()
-            .id(),
+        banks.asset::<SourceGraphDefinition>(bank, "graph").unwrap().id(),
         graph.id()
     );
     let retained = banks.asset::<SnapshotData>(bank, "snapshot").unwrap();
-    assert!(Arc::ptr_eq(
-        &retained.get().unwrap(),
-        &snapshot.get().unwrap()
-    ));
+    assert!(Arc::ptr_eq(&retained.get().unwrap(), &snapshot.get().unwrap()));
     let exported_graph = banks.asset::<SourceGraphDefinition>(bank, "graph").unwrap();
-    assert!(Arc::ptr_eq(
-        &exported_graph.get().unwrap(),
-        &graph.get().unwrap()
-    ));
+    assert!(Arc::ptr_eq(&exported_graph.get().unwrap(), &graph.get().unwrap()));
     drop(exported_graph);
     let graph = banks
         .asset::<SourceGraphDefinition>(bank, "graph")

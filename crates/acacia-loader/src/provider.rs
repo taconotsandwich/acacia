@@ -26,9 +26,8 @@ fn extract_group_entry_bytes(
     data: &[u8],
     source: &str,
 ) -> Result<Vec<u8>, AssetError> {
-    let asset_group = AssetGroupV1::from_bytes(data).map_err(|error| {
-        AssetError::Provider(format!("invalid asset group V1 {source}: {error}"))
-    })?;
+    let asset_group = AssetGroupV1::from_bytes(data)
+        .map_err(|error| AssetError::Provider(format!("invalid asset group V1 {source}: {error}")))?;
     let expected_compression = group_compression_v1(group.compression);
     if asset_group.compression() != expected_compression {
         return Err(AssetError::Provider(format!(
@@ -38,12 +37,9 @@ fn extract_group_entry_bytes(
         )));
     }
 
-    let record = asset_group.record(entry.asset_id).ok_or_else(|| {
-        AssetError::Provider(format!(
-            "asset group V1 {source} has no record for {}",
-            entry.asset_id
-        ))
-    })?;
+    let record = asset_group
+        .record(entry.asset_id)
+        .ok_or_else(|| AssetError::Provider(format!("asset group V1 {source} has no record for {}", entry.asset_id)))?;
     if record.offset != entry.offset {
         return Err(AssetError::Provider(format!(
             "record for {} in {source} has offset {}, catalog says {}",
@@ -102,9 +98,7 @@ pub struct MemoryProvider {
 
 impl MemoryProvider {
     pub fn new() -> MemoryProvider {
-        MemoryProvider {
-            data: HashMap::new(),
-        }
+        MemoryProvider { data: HashMap::new() }
     }
 
     pub fn insert(&mut self, id: AssetId, bytes: Vec<u8>) {
@@ -145,9 +139,7 @@ pub struct PackedMemoryProvider {
 
 impl PackedMemoryProvider {
     pub fn new() -> Self {
-        Self {
-            groups: HashMap::new(),
-        }
+        Self { groups: HashMap::new() }
     }
 
     pub fn insert_group(&mut self, file: impl Into<String>, bytes: Vec<u8>) {
@@ -171,9 +163,10 @@ impl AssetProvider for PackedMemoryProvider {
     }
 
     fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
-        let data = self.groups.get(&group.file).ok_or_else(|| {
-            AssetError::NotFound(format!("packed group {} not in memory", group.file))
-        })?;
+        let data = self
+            .groups
+            .get(&group.file)
+            .ok_or_else(|| AssetError::NotFound(format!("packed group {} not in memory", group.file)))?;
         extract_group_entry_bytes(group, entry, data, &group.file)
     }
 }
@@ -269,11 +262,7 @@ pub trait AsyncAssetProvider: Send + Sync + 'static {
     fn can_serve(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> bool;
 
     /// Fetch raw bytes for a single asset entry asynchronously.
-    async fn fetch_async(
-        &self,
-        group: &GroupDescriptor,
-        entry: &CatalogEntry,
-    ) -> Result<Vec<u8>, AssetError>;
+    async fn fetch_async(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError>;
 
     /// Fetch an entire content group's raw data at once. This is more
     /// efficient than individual fetches for network providers.
@@ -301,8 +290,7 @@ pub struct HttpProvider {
 #[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 fn build_async_http_client() -> reqwest::Client {
     let roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().map(|cert| {
-        reqwest::Certificate::from_der(cert.as_ref())
-            .expect("bundled Mozilla root certificate must be valid DER")
+        reqwest::Certificate::from_der(cert.as_ref()).expect("bundled Mozilla root certificate must be valid DER")
     });
     reqwest::Client::builder()
         .tls_certs_only(roots)
@@ -353,9 +341,10 @@ impl AssetProvider for HttpProvider {
             .get(&url)
             .call()
             .map_err(|e| AssetError::Provider(format!("HTTP GET {url} failed: {e}")))?;
-        let data = response.into_body().read_to_vec().map_err(|e| {
-            AssetError::Provider(format!("failed to read response body from {url}: {e}"))
-        })?;
+        let data = response
+            .into_body()
+            .read_to_vec()
+            .map_err(|e| AssetError::Provider(format!("failed to read response body from {url}: {e}")))?;
         extract_group_entry_bytes(group, entry, &data, &url)
     }
 }
@@ -366,11 +355,7 @@ impl AsyncAssetProvider for HttpProvider {
         true
     }
 
-    async fn fetch_async(
-        &self,
-        group: &GroupDescriptor,
-        entry: &CatalogEntry,
-    ) -> Result<Vec<u8>, AssetError> {
+    async fn fetch_async(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
         let url = self.group_url(group);
         let data = self
             .async_client
@@ -381,9 +366,7 @@ impl AsyncAssetProvider for HttpProvider {
             .map_err(|e| AssetError::Provider(format!("HTTP GET {url} failed: {e}")))?
             .bytes()
             .await
-            .map_err(|e| {
-                AssetError::Provider(format!("failed to read response body from {url}: {e}"))
-            })?;
+            .map_err(|e| AssetError::Provider(format!("failed to read response body from {url}: {e}")))?;
         extract_group_entry_bytes(group, entry, &data, &url)
     }
 
@@ -398,9 +381,7 @@ impl AsyncAssetProvider for HttpProvider {
             .map_err(|e| AssetError::Provider(format!("HTTP GET {url} failed: {e}")))?
             .bytes()
             .await
-            .map_err(|e| {
-                AssetError::Provider(format!("failed to read response body from {url}: {e}"))
-            })?;
+            .map_err(|e| AssetError::Provider(format!("failed to read response body from {url}: {e}")))?;
         Ok(data.to_vec())
     }
 }
@@ -412,11 +393,7 @@ impl AsyncAssetProvider for LocalProvider {
         AssetProvider::can_serve(self, group, entry)
     }
 
-    async fn fetch_async(
-        &self,
-        group: &GroupDescriptor,
-        entry: &CatalogEntry,
-    ) -> Result<Vec<u8>, AssetError> {
+    async fn fetch_async(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
         let path = self.group_path(group)?;
         #[cfg(feature = "async-loading")]
         {

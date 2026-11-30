@@ -75,10 +75,7 @@ fn check(frame: &Frame, mode: Mode) -> (usize, usize, usize) {
             } else {
                 for c in 0..3 {
                     let incident = frame.value(x, y, 4 + c) / alpha;
-                    assert!(
-                        incident.is_finite() && incident > 0.01,
-                        "lit eligible gradient"
-                    );
+                    assert!(incident.is_finite() && incident > 0.01, "lit eligible gradient");
                     minimum = minimum.min(incident);
                     maximum = maximum.max(incident);
                     diffuse += usize::from(!frame.preserves(x, y, c));
@@ -87,14 +84,8 @@ fn check(frame: &Frame, mode: Mode) -> (usize, usize, usize) {
             full += usize::from(expected == 1.0);
         }
     }
-    assert!(
-        zero >= n && full >= n,
-        "measured zero/full endpoints ({zero}/{full})"
-    );
-    assert!(
-        maximum - minimum > 0.02,
-        "actual normal-induced incident contrast"
-    );
+    assert!(zero >= n && full >= n, "measured zero/full endpoints ({zero}/{full})");
+    assert!(maximum - minimum > 0.02, "actual normal-induced incident contrast");
     if !matches!(mode, Mode::Metal) {
         assert!(levels.len() >= n / 4, "rendered smooth mask levels");
     }
@@ -122,18 +113,14 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     Mode::Mask => {
                         material.transmission_texture = Some(scene::texture(
                             n,
-                            (0..n * n)
-                                .flat_map(|i| [0, 128, ramp(i % n, i / n, n), 255])
-                                .collect(),
+                            (0..n * n).flat_map(|i| [0, 128, ramp(i % n, i / n, n), 255]).collect(),
                         ))
                     }
                     Mode::Eye => {
                         material.shading_model = ShadingModel::Eye;
                         material.clearcoat_texture = Some(scene::texture(
                             n,
-                            (0..n * n)
-                                .flat_map(|i| [ramp(i % n, i / n, n), 128, 0, 255])
-                                .collect(),
+                            (0..n * n).flat_map(|i| [ramp(i % n, i / n, n), 128, 0, 255]).collect(),
                         ));
                     }
                     Mode::Metal => {
@@ -141,14 +128,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                         material.metallic_roughness_texture = Some(scene::texture(
                             n,
                             (0..n * n)
-                                .flat_map(|i| {
-                                    [
-                                        0,
-                                        255,
-                                        if ramp(i % n, i / n, n) == 255 { 255 } else { 0 },
-                                        255,
-                                    ]
-                                })
+                                .flat_map(|i| [0, 255, if ramp(i % n, i / n, n) == 255 { 255 } else { 0 }, 255])
                                 .collect(),
                         ));
                     }
@@ -164,11 +144,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 let active = scene.render(gpu);
                 let observations = scene.trace.take();
                 assert_eq!(observations.len(), 1);
-                assert!(
-                    observations[0].split
-                        && observations[0].source == "sss_hdr"
-                        && !observations[0].jitter
-                );
+                assert!(observations[0].split && observations[0].source == "sss_hdr" && !observations[0].jitter);
                 let first = Frame::new(capture.read(&scene.app, gpu), n);
                 check(&first, mode);
                 let witness = if matches!(mode, Mode::Mask) {
@@ -199,9 +175,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     }
                 }
                 rows += 1;
-                eprintln!(
-                    "SSS gradient completed row{rows}: {mode:?},samples{samples},scale{scale},real_frames3"
-                );
+                eprintln!("SSS gradient completed row{rows}: {mode:?},samples{samples},scale{scale},real_frames3");
             }
         }
     }

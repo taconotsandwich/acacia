@@ -24,10 +24,7 @@ fn a_selector_asked_again_is_read_back_without_parsing() {
 
     let (found, allocations) = allocations_during(|| state.find_local_selector(root, "span.row"));
     assert_eq!(found, Some(first));
-    assert_eq!(
-        allocations, 0,
-        "a cached selector is neither parsed nor copied"
-    );
+    assert_eq!(allocations, 0, "a cached selector is neither parsed nor copied");
     assert!(Arc::ptr_eq(
         &state.selectors.parse("span.row").unwrap(),
         &state.selectors.parse("span.row").unwrap()

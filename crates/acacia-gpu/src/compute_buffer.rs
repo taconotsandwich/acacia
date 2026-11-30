@@ -60,12 +60,7 @@ impl ComputeBufferRegistry {
 
     /// Create a new compute buffer with `count` elements of `stride` bytes each.
     /// Returns `None` if count or stride is zero.
-    pub fn create(
-        &mut self,
-        count: u32,
-        stride: u32,
-        buffer_type: ComputeBufferType,
-    ) -> Option<ComputeBufferHandle> {
+    pub fn create(&mut self, count: u32, stride: u32, buffer_type: ComputeBufferType) -> Option<ComputeBufferHandle> {
         if count == 0 || stride == 0 {
             return None;
         }
@@ -87,11 +82,7 @@ impl ComputeBufferRegistry {
     }
 
     /// Destroy a compute buffer and its lazy GPU backing allocation, if any.
-    pub fn destroy_with_gpu_buffer(
-        &mut self,
-        handle: ComputeBufferHandle,
-        buffers: &mut BufferStore,
-    ) -> bool {
+    pub fn destroy_with_gpu_buffer(&mut self, handle: ComputeBufferHandle, buffers: &mut BufferStore) -> bool {
         let Ok(entry) = self.buffers.remove(handle) else {
             return false;
         };
@@ -138,10 +129,7 @@ impl ComputeBufferRegistry {
         gpu: &GpuDevice,
         buffers: &BufferStore,
     ) -> Result<bool, String> {
-        let entry = self
-            .buffers
-            .get_mut(handle)
-            .map_err(|err| err.to_string())?;
+        let entry = self.buffers.get_mut(handle).map_err(|err| err.to_string())?;
         if entry.dirty {
             return Ok(false);
         }
@@ -150,8 +138,7 @@ impl ComputeBufferRegistry {
         };
         let source = buffers.get(gpu_buffer).map_err(|err| err.to_string())?;
         let size = entry.data.len() as u64;
-        let data = pollster::block_on(gpu.read_buffer(source, 0..size, None))
-            .map_err(|error| error.to_string())?;
+        let data = pollster::block_on(gpu.read_buffer(source, 0..size, None)).map_err(|error| error.to_string())?;
         entry.data.copy_from_slice(&data);
         entry.dirty = false;
         Ok(true)
@@ -198,9 +185,7 @@ impl Default for ComputeBufferRegistry {
 }
 
 fn compute_buffer_usage(buffer_type: ComputeBufferType) -> crate::BufferUsages {
-    let mut usage = crate::BufferUsages::STORAGE
-        | crate::BufferUsages::COPY_DST
-        | crate::BufferUsages::COPY_SRC;
+    let mut usage = crate::BufferUsages::STORAGE | crate::BufferUsages::COPY_DST | crate::BufferUsages::COPY_SRC;
     if buffer_type == ComputeBufferType::IndirectArguments {
         usage |= crate::BufferUsages::INDIRECT;
     }

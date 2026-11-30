@@ -20,10 +20,8 @@ impl RemovalState {
     }
 
     pub(super) fn forget_entity(&mut self, entity: Entity) {
-        self.sent_membership
-            .retain(|(sent_entity, _)| *sent_entity != entity);
-        self.pending
-            .retain(|(removed_entity, _)| *removed_entity != entity);
+        self.sent_membership.retain(|(sent_entity, _)| *sent_entity != entity);
+        self.pending.retain(|(removed_entity, _)| *removed_entity != entity);
     }
 }
 
@@ -48,10 +46,7 @@ impl ConnectionAckState {
         self.removals.sent_membership.insert(key);
     }
 
-    pub(crate) fn commit_component_removals(
-        &mut self,
-        keys: impl IntoIterator<Item = MembershipKey>,
-    ) {
+    pub(crate) fn commit_component_removals(&mut self, keys: impl IntoIterator<Item = MembershipKey>) {
         for key in keys {
             self.removals.pending.remove(&key);
             self.removals.sent_membership.remove(&key);

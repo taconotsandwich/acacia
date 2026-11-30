@@ -26,25 +26,10 @@ fn rejects_empty_and_invalid_frames() {
         AnimationClip::new(Vec::new(), Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
         AnimationClipError::Empty
     );
-    let error = AnimationClip::new(
-        vec![frame(AssetId::new())],
-        vec![0.0],
-        0,
-        PlaybackDirection::Forward,
-    )
-    .unwrap_err();
-    assert!(matches!(
-        error,
-        AnimationClipError::InvalidDuration { frame: 0, .. }
-    ));
+    let error = AnimationClip::new(vec![frame(AssetId::new())], vec![0.0], 0, PlaybackDirection::Forward).unwrap_err();
+    assert!(matches!(error, AnimationClipError::InvalidDuration { frame: 0, .. }));
     assert_eq!(
-        AnimationClip::new(
-            vec![frame(AssetId::new())],
-            Vec::new(),
-            0,
-            PlaybackDirection::Forward,
-        )
-        .unwrap_err(),
+        AnimationClip::new(vec![frame(AssetId::new())], Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
         AnimationClipError::DurationCountMismatch {
             frames: 1,
             durations: 0,
@@ -72,30 +57,21 @@ fn reverse_and_ping_pong_reverse_start_at_last_frame() {
 #[test]
 fn ping_pong_repeat_counts_are_directional_traversals() {
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
-    let ping_pong =
-        AnimationClip::new(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
-    let sequence = (0..4)
-        .map(|time| ping_pong.frame_at(time as f32))
-        .collect::<Vec<_>>();
+    let ping_pong = AnimationClip::new(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
+    let sequence = (0..4).map(|time| ping_pong.frame_at(time as f32)).collect::<Vec<_>>();
     assert_eq!(sequence, [0, 1, 2, 3]);
     assert_eq!(ping_pong.playback_duration(), Some(4.0));
     assert_eq!(ping_pong.frame_at(4.0), 3);
 
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
-    let ping_pong =
-        AnimationClip::new(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
-    let sequence = (0..7)
-        .map(|time| ping_pong.frame_at(time as f32))
-        .collect::<Vec<_>>();
+    let ping_pong = AnimationClip::new(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
+    let sequence = (0..7).map(|time| ping_pong.frame_at(time as f32)).collect::<Vec<_>>();
     assert_eq!(sequence, [0, 1, 2, 3, 2, 1, 0]);
     assert_eq!(ping_pong.playback_duration(), Some(7.0));
 
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
-    let reverse =
-        AnimationClip::new(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse).unwrap();
-    let sequence = (0..10)
-        .map(|time| reverse.frame_at(time as f32))
-        .collect::<Vec<_>>();
+    let reverse = AnimationClip::new(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse).unwrap();
+    let sequence = (0..10).map(|time| reverse.frame_at(time as f32)).collect::<Vec<_>>();
     assert_eq!(sequence, [3, 2, 1, 0, 1, 2, 3, 2, 1, 0]);
     assert_eq!(reverse.playback_duration(), Some(10.0));
     assert_eq!(reverse.frame_at(10.0), 0);
@@ -132,9 +108,7 @@ fn selection_replaces_the_tile_data_and_clears_the_cells() {
         0,
         0,
     );
-    tilemap
-        .set_tile(IVec2::new(-1, 3), TileCell::new(5))
-        .unwrap();
+    tilemap.set_tile(IVec2::new(-1, 3), TileCell::new(5)).unwrap();
 
     apply_selected_frame(&animator, &clip, &mut tilemap);
 

@@ -87,9 +87,7 @@ impl FixtureIdentity {
         }
         let mut current_files = Vec::new();
         collect_fixture_identity(&source_path, &source_path, &mut current_files)?;
-        if current_files != self.files
-            || fixture_content_digest(&current_files) != self.content_digest
-        {
+        if current_files != self.files || fixture_content_digest(&current_files) != self.content_digest {
             return Err(FixtureIsolationError::new(format!(
                 "fixture source `{}` changed after its identity was captured",
                 self.name
@@ -122,10 +120,7 @@ impl ConstructedWorkspace {
                 working_root.display()
             ))
         })?;
-        Ok(Self {
-            working_root,
-            temp_dir,
-        })
+        Ok(Self { working_root, temp_dir })
     }
 
     pub(crate) fn working_root(&self) -> &Path {
@@ -163,14 +158,8 @@ impl FixtureWorkspace {
     pub fn copy_from_identity(identity: &FixtureIdentity) -> Result<Self, FixtureIsolationError> {
         let workspace = Self::copy_from(&identity.source_path)?;
         let mut copied_files = Vec::new();
-        collect_fixture_identity(
-            &workspace.working_root,
-            &workspace.working_root,
-            &mut copied_files,
-        )?;
-        if copied_files != identity.files
-            || fixture_content_digest(&copied_files) != identity.content_digest
-        {
+        collect_fixture_identity(&workspace.working_root, &workspace.working_root, &mut copied_files)?;
+        if copied_files != identity.files || fixture_content_digest(&copied_files) != identity.content_digest {
             return Err(FixtureIsolationError::new(format!(
                 "isolated fixture `{}` does not match its resolved source identity",
                 identity.name
@@ -297,9 +286,7 @@ fn collect_scenario_fixture_selections(
                         .background
                         .as_ref()
                         .map(|background| background.steps.as_slice()),
-                    rule.background
-                        .as_ref()
-                        .map(|background| background.steps.as_slice()),
+                    rule.background.as_ref().map(|background| background.steps.as_slice()),
                     &mut selections,
                 )?;
             }
@@ -343,10 +330,7 @@ fn collect_scenario_fixture_selection(
             )));
         }
     };
-    if selections
-        .insert((*scenario_id).to_owned(), selection)
-        .is_some()
-    {
+    if selections.insert((*scenario_id).to_owned(), selection).is_some() {
         return Err(FixtureIsolationError::new(format!(
             "duplicate scenario ID while resolving fixture authority: `{scenario_id}`"
         )));
@@ -382,10 +366,7 @@ fn validate_project_source(path: &Path) -> Result<PathBuf, FixtureIsolationError
     require_directory(path, "fixture project root")?;
     require_regular_file(&path.join(PROJECT_MANIFEST), "fixture project manifest")?;
     fs::canonicalize(path).map_err(|error| {
-        FixtureIsolationError::new(format!(
-            "canonicalize fixture project {}: {error}",
-            path.display()
-        ))
+        FixtureIsolationError::new(format!("canonicalize fixture project {}: {error}", path.display()))
     })
 }
 
@@ -426,9 +407,8 @@ fn require_regular_file(path: &Path, label: &str) -> Result<(), FixtureIsolation
 }
 
 fn symlink_metadata(path: &Path, label: &str) -> Result<fs::Metadata, FixtureIsolationError> {
-    fs::symlink_metadata(path).map_err(|error| {
-        FixtureIsolationError::new(format!("inspect {label} {}: {error}", path.display()))
-    })
+    fs::symlink_metadata(path)
+        .map_err(|error| FixtureIsolationError::new(format!("inspect {label} {}: {error}", path.display())))
 }
 
 fn copy_directory(source: &Path, destination: &Path) -> Result<(), FixtureIsolationError> {
@@ -441,18 +421,10 @@ fn copy_directory(source: &Path, destination: &Path) -> Result<(), FixtureIsolat
     })?;
 
     let mut entries = fs::read_dir(source)
-        .map_err(|error| {
-            FixtureIsolationError::new(format!(
-                "read fixture directory {}: {error}",
-                source.display()
-            ))
-        })?
+        .map_err(|error| FixtureIsolationError::new(format!("read fixture directory {}: {error}", source.display())))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| {
-            FixtureIsolationError::new(format!(
-                "enumerate fixture directory {}: {error}",
-                source.display()
-            ))
+            FixtureIsolationError::new(format!("enumerate fixture directory {}: {error}", source.display()))
         })?;
     entries.sort_by_key(fs::DirEntry::file_name);
 
@@ -460,10 +432,7 @@ fn copy_directory(source: &Path, destination: &Path) -> Result<(), FixtureIsolat
         let source_entry = entry.path();
         let destination_entry = destination.join(entry.file_name());
         let metadata = fs::symlink_metadata(&source_entry).map_err(|error| {
-            FixtureIsolationError::new(format!(
-                "inspect fixture entry {}: {error}",
-                source_entry.display()
-            ))
+            FixtureIsolationError::new(format!("inspect fixture entry {}: {error}", source_entry.display()))
         })?;
         let file_type = metadata.file_type();
         if file_type.is_symlink() {
@@ -486,11 +455,7 @@ fn copy_directory(source: &Path, destination: &Path) -> Result<(), FixtureIsolat
     Ok(())
 }
 
-fn copy_regular_file(
-    source: &Path,
-    destination: &Path,
-    metadata: &fs::Metadata,
-) -> Result<(), FixtureIsolationError> {
+fn copy_regular_file(source: &Path, destination: &Path, metadata: &fs::Metadata) -> Result<(), FixtureIsolationError> {
     let copied = fs::copy(source, destination).map_err(|error| {
         FixtureIsolationError::new(format!(
             "copy fixture file {} to {}: {error}",
@@ -526,10 +491,7 @@ impl ScenarioTempDir {
     fn create_under(parent: &Path) -> Result<Self, FixtureIsolationError> {
         for _ in 0..TEMP_ATTEMPTS {
             let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-            let path = parent.join(format!(
-                "acacia-acceptance-fixture-{}-{sequence}",
-                std::process::id()
-            ));
+            let path = parent.join(format!("acacia-acceptance-fixture-{}-{sequence}", std::process::id()));
             match fs::create_dir(&path) {
                 Ok(()) => {
                     let canonical = match fs::canonicalize(&path) {
@@ -542,9 +504,7 @@ impl ScenarioTempDir {
                             )));
                         }
                     };
-                    return Ok(Self {
-                        path: Some(canonical),
-                    });
+                    return Ok(Self { path: Some(canonical) });
                 }
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(error) => {

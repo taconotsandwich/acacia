@@ -20,10 +20,7 @@ fn source_tree() -> tempfile::TempDir {
         &directory.path().join("Cargo.toml"),
         "[workspace]\nresolver='3'\nmembers=[]\n",
     );
-    write(
-        &directory.path().join(".gitignore"),
-        "target/\nfixture.txt\n",
-    );
+    write(&directory.path().join(".gitignore"), "target/\nfixture.txt\n");
     directory
 }
 
@@ -74,11 +71,7 @@ fn fixture_tools(root: &Path) {
     );
 }
 
-fn collect(
-    target: &BenchmarkTarget,
-    program: &Program,
-    raw: &Path,
-) -> Result<super::super::execute::Batch, String> {
+fn collect(target: &BenchmarkTarget, program: &Program, raw: &Path) -> Result<super::super::execute::Batch, String> {
     super::super::execute::collect(target, program, Some(&target.cases[0]), raw)
 }
 
@@ -95,12 +88,7 @@ fn command_directories_receive_copied_samples_and_built_fixtures() {
         .unwrap()
         .clone();
     let sample_source = super::super::registry::sample_path(&workspace_root, &sample_id).unwrap();
-    copy_fixture(
-        &sample_source,
-        &root.path().join("samples").join(&sample_id),
-        true,
-    )
-    .unwrap();
+    copy_fixture(&sample_source, &root.path().join("samples").join(&sample_id), true).unwrap();
     let mut target = target();
     target.samples = vec![sample_id.clone()];
     target.fixtures = vec!["input".into()];
@@ -118,14 +106,8 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
 "#,
     );
     write(&root.path().join("workload/inputs/value"), "17\n");
-    write(
-        &root.path().join("workload/target/input"),
-        "target is a workload input",
-    );
-    write(
-        &root.path().join("workload/.git/input"),
-        "git is a workload input",
-    );
+    write(&root.path().join("workload/target/input"), "target is a workload input");
+    write(&root.path().join("workload/.git/input"), "git is a workload input");
     let selection = BenchmarkSelection {
         targets: vec![target.clone()],
         fixtures: BTreeMap::from([(
@@ -144,23 +126,13 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     build_at(root.path(), &selection, "fixture-set", &home).unwrap();
     let artifact = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
     let program = &artifact.programs[0];
-    assert!(
-        !program
-            .environment
-            .contains_key("ACACIA_BENCH_PREPARATION_FAILED")
-    );
+    assert!(!program.environment.contains_key("ACACIA_BENCH_PREPARATION_FAILED"));
     assert_eq!(
         fs::read(program.working_directory.join("workload/inputs/value")).unwrap(),
         b"17\n"
     );
     for input in ["target/input", ".git/input"] {
-        assert!(
-            !program
-                .working_directory
-                .join("workload")
-                .join(input)
-                .exists()
-        );
+        assert!(!program.working_directory.join("workload").join(input).exists());
     }
     let samples: BTreeMap<String, std::path::PathBuf> = serde_json::from_str(
         program.environment["ACACIA_BENCH_SAMPLES"]
@@ -178,10 +150,7 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     let batch = collect(&target, program, &home.join("raw/directory-workload")).unwrap();
     assert_eq!(batch.samples[0].id, target.cases[0]);
     assert_eq!(batch.samples[0].values, [17.0]);
-    write(
-        &root.path().join("workload/target/input"),
-        "changed ignored input",
-    );
+    write(&root.path().join("workload/target/input"), "changed ignored input");
     let refreshed = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
     assert_eq!(refreshed.provenance, artifact.provenance);
     assert!(
@@ -234,7 +203,8 @@ fn command_output_protocol_is_enforced_when_the_program_runs() {
 #[test]
 fn a_failed_preparation_keeps_successful_target_caches_for_the_retry() {
     let root = source_tree();
-    let script = "printf '%s\\n' '{\"case\":\"fixture.shell\",\"metric\":\"count\",\"value\":1}' > \"$ACACIA_BENCH_OUTPUT\"\n";
+    let script =
+        "printf '%s\\n' '{\"case\":\"fixture.shell\",\"metric\":\"count\",\"value\":1}' > \"$ACACIA_BENCH_OUTPUT\"\n";
     write(&root.path().join("workload/main.sh"), script);
     write(
         &root.path().join("broken/main.sh"),
@@ -279,10 +249,7 @@ fn a_failed_preparation_keeps_successful_target_caches_for_the_retry() {
         .find(|program| program.target == complete.id)
         .unwrap();
     assert_eq!(
-        collect(&complete, successful, &home.join("raw/first"))
-            .unwrap()
-            .samples[0]
-            .values,
+        collect(&complete, successful, &home.join("raw/first")).unwrap().samples[0].values,
         [1.0]
     );
     let cache_path = cache::path(&home, &format!("target-{}", complete.id));
@@ -300,11 +267,7 @@ fn a_failed_preparation_keeps_successful_target_caches_for_the_retry() {
             .iter()
             .find(|program| program.target == target.id)
             .unwrap();
-        assert!(
-            !program
-                .environment
-                .contains_key("ACACIA_BENCH_PREPARATION_FAILED")
-        );
+        assert!(!program.environment.contains_key("ACACIA_BENCH_PREPARATION_FAILED"));
         assert_eq!(
             collect(target, program, &home.join("raw").join(&target.id))
                 .unwrap()
@@ -360,11 +323,7 @@ cases = ["core.criterion"]
         cargo_features(&target)
     };
     for id in ["instructions", "callgrind"] {
-        assert_eq!(
-            features(id),
-            ["required", "acacia-benchmark-support/callgrind"],
-            "{id}"
-        );
+        assert_eq!(features(id), ["required", "acacia-benchmark-support/callgrind"], "{id}");
     }
     assert_eq!(features("criterion"), ["required"]);
 }

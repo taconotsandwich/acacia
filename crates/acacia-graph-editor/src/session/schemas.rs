@@ -8,8 +8,8 @@
 use std::sync::Arc;
 
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, GraphChoice, GraphDiagnostic, GraphDocument, GraphEdge,
-    GraphSchema, PropertyDescriptor, exact_type_connection,
+    ConnectionDecision, ConnectionEnd, GraphChoice, GraphDiagnostic, GraphDocument, GraphEdge, GraphSchema,
+    PropertyDescriptor, exact_type_connection,
 };
 
 use super::*;
@@ -28,8 +28,7 @@ pub trait GraphSchemaHooks: std::fmt::Debug {
     ) -> Result<Vec<ConnectionDecision>, String>;
 
     /// What the domain finds wrong with `graph`.
-    fn validate(&self, domain: &str, graph: &GraphDocument)
-    -> Result<Vec<GraphDiagnostic>, String>;
+    fn validate(&self, domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, String>;
 
     /// What a domain's editor reads from assets for a sourced property.
     fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, String> {
@@ -72,9 +71,7 @@ impl GraphSchemas {
 
     /// The schema as a snapshot carries it off the session.
     pub(super) fn shared(&self, domain: &DescriptorKey) -> Option<&Arc<GraphSchema>> {
-        self.schemas
-            .iter()
-            .find(|schema| &schema.domain.key == domain)
+        self.schemas.iter().find(|schema| &schema.domain.key == domain)
     }
 
     /// What the schema of `graph` declares for `property` on `node`.
@@ -127,10 +124,10 @@ impl GraphSchemas {
         edge: &GraphEdge,
         property: &DescriptorKey,
     ) -> Option<GraphValue> {
-        edge.properties.get(property).cloned().or_else(|| {
-            self.declared_edge_property(graph, edge, property)?
-                .field_value()
-        })
+        edge.properties
+            .get(property)
+            .cloned()
+            .or_else(|| self.declared_edge_property(graph, edge, property)?.field_value())
     }
 
     /// Decide each proposal in `graph`. A domain whose editor runs decides
@@ -173,10 +170,7 @@ impl GraphSchemas {
     }
 
     /// What the editor of the asked domain reads, when one is installed.
-    pub(super) fn property_choices(
-        &self,
-        request: &GraphChoiceRequest,
-    ) -> Option<Result<Vec<GraphChoice>, String>> {
+    pub(super) fn property_choices(&self, request: &GraphChoiceRequest) -> Option<Result<Vec<GraphChoice>, String>> {
         let domain = DescriptorKey::new(&request.domain).ok()?;
         self.get(&domain)?;
         Some(self.hooks.as_ref()?.property_choices(request))
@@ -208,10 +202,7 @@ impl GraphSchemas {
 
 /// One error per required property a node or edge of `graph` holds no value
 /// for. A reference that names nothing is no value; compilers reject it.
-fn missing_required_properties(
-    schema: &GraphSchema,
-    graph: &GraphDocument,
-) -> Vec<GraphDiagnostic> {
+fn missing_required_properties(schema: &GraphSchema, graph: &GraphDocument) -> Vec<GraphDiagnostic> {
     let mut missing = Vec::new();
     for node in &graph.nodes {
         let Some(kind) = schema.node_kind(&node.kind.key) else {
@@ -241,10 +232,7 @@ fn missing_required_properties(
                 missing.push(
                     GraphDiagnostic::error(
                         acacia_graph::GRAPH_REQUIRED_PROPERTY,
-                        format!(
-                            "{} needs a value for {}",
-                            kind.display_name, declared.display_name
-                        ),
+                        format!("{} needs a value for {}", kind.display_name, declared.display_name),
                     )
                     .with_element(GraphElementId::Edge(edge.id))
                     .with_property(declared.reference.clone()),
@@ -283,21 +271,13 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
 impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Install the graph domains the loaded editors declare and the hooks
     /// that run them, replacing what an earlier extension load installed.
-    pub fn replace_graph_schemas(
-        &mut self,
-        schemas: Vec<GraphSchema>,
-        hooks: Option<Hooks>,
-    ) -> EditorCommandResult {
+    pub fn replace_graph_schemas(&mut self, schemas: Vec<GraphSchema>, hooks: Option<Hooks>) -> EditorCommandResult {
         self.graph_mut().schemas = GraphSchemas {
             schemas: schemas.into_iter().map(Arc::new).collect(),
             hooks,
         };
         self.refresh_graph_diagnostics();
-        EditorCommandResult::succeeded(
-            "Graph schemas refreshed.",
-            "extensions",
-            GRAPH_REFRESH_HINTS.to_vec(),
-        )
+        EditorCommandResult::succeeded("Graph schemas refreshed.", "extensions", GRAPH_REFRESH_HINTS.to_vec())
     }
 
     /// Ask the open Graph's domain what it finds wrong with the current

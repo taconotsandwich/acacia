@@ -39,10 +39,7 @@ fn registration_error(message: impl Into<String>) -> StatusCode {
     StatusCode::InvalidArgument
 }
 
-fn validate_and_commit_registration_set(
-    world: &mut acacia_ecs::World,
-    field_map: &FieldMapResource,
-) -> StatusCode {
+fn validate_and_commit_registration_set(world: &mut acacia_ecs::World, field_map: &FieldMapResource) -> StatusCode {
     let registrations = world
         .get_resource::<ScriptTypeMap>()
         .map(|types| types.registration_snapshot())
@@ -155,9 +152,7 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
     // for this call. u8 needs no alignment, the non-negative i32 converts to usize losslessly, and
     // the borrowed slice and the `&str`/`Path` views of it are only used inside this call; the
     // loaded resource owns its own data.
-    let path_str = match std::str::from_utf8(unsafe {
-        std::slice::from_raw_parts(path_ptr, path_len as usize)
-    }) {
+    let path_str = match std::str::from_utf8(unsafe { std::slice::from_raw_parts(path_ptr, path_len as usize) }) {
         Ok(s) => s,
         Err(_) => {
             abort_registration_set();
@@ -192,10 +187,7 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
             return StatusCode::InternalError;
         }
     };
-    let fmr = match acacia_script_fields::field_map::parse_named_field_map(
-        &field_map_bytes,
-        &behavior_manifest_bytes,
-    ) {
+    let fmr = match acacia_script_fields::field_map::parse_named_field_map(&field_map_bytes, &behavior_manifest_bytes) {
         Ok(resource) => resource,
         Err(e) => {
             abort_registration_set();
@@ -220,17 +212,11 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
             .map(|fields| fields.clone())
             .unwrap_or_default();
         let active_field_map = world.get_resource::<FieldMapResource>();
-        let replace_result = replace_script_reference_fields(
-            &mut reference_fields,
-            active_field_map.as_deref(),
-            &fmr,
-        );
+        let replace_result = replace_script_reference_fields(&mut reference_fields, active_field_map.as_deref(), &fmr);
         drop(active_field_map);
         if let Err(error) = replace_result {
             abort_registration_set_in_world(world);
-            return registration_error(format!(
-                "paired script reference metadata cannot be installed: {error}"
-            ));
+            return registration_error(format!("paired script reference metadata cannot be installed: {error}"));
         }
 
         let status = validate_and_commit_registration_set(world, &fmr);

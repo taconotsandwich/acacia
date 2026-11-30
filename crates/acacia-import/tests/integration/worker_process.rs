@@ -28,9 +28,6 @@ enabled = []
     let import_service = support::import_service(project.path(), target.clone(), &[]);
     let outcome = import_service.import_file(&source).unwrap();
     let store = ProjectImportStore::open(project.path()).unwrap();
-    let output = store
-        .output_path(&target, outcome.asset_id)
-        .unwrap()
-        .unwrap();
+    let output = store.output_path(&target, outcome.asset_id).unwrap().unwrap();
     assert_eq!(std::fs::read(output).unwrap(), b"process-backed import");
 }

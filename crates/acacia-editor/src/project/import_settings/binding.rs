@@ -1,6 +1,6 @@
 use acacia_asset::{
-    ImporterBinding, ImporterCatalog, ImporterCatalogEntry, ImporterSettings,
-    ImporterSettingsSchema, RegistryEntry, error::AssetRegistryError,
+    ImporterBinding, ImporterCatalog, ImporterCatalogEntry, ImporterSettings, ImporterSettingsSchema, RegistryEntry,
+    error::AssetRegistryError,
 };
 
 pub(in crate::project) struct ResolvedImporterBinding<'a> {
@@ -66,20 +66,14 @@ pub(in crate::project) fn resolve_validated_binding<'a>(
     Some(resolved(binding, catalog_entry))
 }
 
-fn catalog_entry_for<'a>(
-    catalog: &'a ImporterCatalog,
-    importer_id: &str,
-) -> Option<&'a ImporterCatalogEntry> {
+fn catalog_entry_for<'a>(catalog: &'a ImporterCatalog, importer_id: &str) -> Option<&'a ImporterCatalogEntry> {
     catalog
         .importers()
         .iter()
         .find(|candidate| candidate.metadata().id == importer_id)
 }
 
-fn resolved<'a>(
-    binding: &'a ImporterBinding,
-    catalog_entry: &'a ImporterCatalogEntry,
-) -> ResolvedImporterBinding<'a> {
+fn resolved<'a>(binding: &'a ImporterBinding, catalog_entry: &'a ImporterCatalogEntry) -> ResolvedImporterBinding<'a> {
     ResolvedImporterBinding {
         importer_id: binding.importer_id(),
         catalog_entry,

@@ -34,13 +34,8 @@ impl RetainedOuterProcessOwner {
                     std::io::Error::last_os_error()
                 ));
             }
-            let marker_owner_pid = validate_unix_observation(
-                boundary,
-                token.as_deref(),
-                process_pid,
-                process_group,
-                parent_pid,
-            )?;
+            let marker_owner_pid =
+                validate_unix_observation(boundary, token.as_deref(), process_pid, process_group, parent_pid)?;
             Ok(Self {
                 boundary,
                 token,
@@ -84,13 +79,8 @@ impl RetainedOuterProcessOwner {
                     std::io::Error::last_os_error()
                 ));
             }
-            let marker_owner_pid = validate_unix_observation(
-                self.boundary,
-                token.as_deref(),
-                process_pid,
-                process_group,
-                parent_pid,
-            )?;
+            let marker_owner_pid =
+                validate_unix_observation(self.boundary, token.as_deref(), process_pid, process_group, parent_pid)?;
             if process_pid != self.process_pid
                 || process_group != self.process_group
                 || marker_owner_pid != self.marker_owner_pid
@@ -196,9 +186,7 @@ fn validate_unix_observation(
             .position(|pid| *pid == process_group)
             .map(|position| position + 1)
             .ok_or_else(|| {
-                format!(
-                    "{boundary} group leader PID {process_group} is not a live ancestor of process {process_pid}"
-                )
+                format!("{boundary} group leader PID {process_group} is not a live ancestor of process {process_pid}")
             })?
     };
     if group_rank >= owner_rank {
@@ -216,9 +204,7 @@ fn parse_marker_owner(boundary: &str, token: Option<&OsStr>) -> Result<i32, Stri
         .ok_or_else(|| format!("{boundary} requires the Unix verifier process marker"))?;
     let fields = token.split('-').collect::<Vec<_>>();
     let ["acacia", "verify", owner, sequence, timestamp] = fields.as_slice() else {
-        return Err(format!(
-            "{boundary} received a malformed Unix verifier process marker"
-        ));
+        return Err(format!("{boundary} received a malformed Unix verifier process marker"));
     };
     let owner = owner
         .parse::<i32>()
@@ -235,8 +221,7 @@ fn parse_marker_owner(boundary: &str, token: Option<&OsStr>) -> Result<i32, Stri
 #[cfg(target_os = "linux")]
 fn parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
     let path = format!("/proc/{pid}/stat");
-    let stat = std::fs::read_to_string(&path)
-        .map_err(|error| format!("read verifier ancestry `{path}`: {error}"))?;
+    let stat = std::fs::read_to_string(&path).map_err(|error| format!("read verifier ancestry `{path}`: {error}"))?;
     let (_, fields) = stat
         .rsplit_once(") ")
         .ok_or_else(|| format!("verifier ancestry `{path}` has malformed stat data"))?;
@@ -278,9 +263,8 @@ fn parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
     // SAFETY: proc_pidinfo reported writing all `process_size` bytes of the
     // slot, so every field of the `proc_bsdinfo` is initialized.
     let parent = unsafe { process.assume_init() }.pbi_ppid;
-    libc::pid_t::try_from(parent).map_err(|_| {
-        format!("inspect verifier ancestry for process {pid}: parent {parent} is out of range")
-    })
+    libc::pid_t::try_from(parent)
+        .map_err(|_| format!("inspect verifier ancestry for process {pid}: parent {parent} is out of range"))
 }
 
 #[cfg(test)]

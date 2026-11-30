@@ -28,8 +28,7 @@ impl AudioState {
                         Some(effect_snapshot(
                             handle,
                             effect,
-                            self.effect_latency_frames(handle)
-                                .unwrap_or(effect.latency_frames),
+                            self.effect_latency_frames(handle).unwrap_or(effect.latency_frames),
                             self.effect_cost(handle).unwrap_or_default(),
                         ))
                     })
@@ -48,10 +47,9 @@ impl AudioState {
                     dropped_markers: tracked.monitor.dropped_markers(),
                     looping: tracked.looping,
                     loop_region: tracked.loop_region.clone(),
-                    listeners:
-                        acacia_audio_spatial::spatial::listeners::ListenerSelection::from_bits(
-                            tracked.listeners.load(std::sync::atomic::Ordering::Relaxed),
-                        ),
+                    listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection::from_bits(
+                        tracked.listeners.load(std::sync::atomic::Ordering::Relaxed),
+                    ),
                     sends: tracked.sends.iter().flatten().copied().collect(),
                     effects,
                     graph_inputs: graph.map(|(_, inputs)| inputs.to_vec()),

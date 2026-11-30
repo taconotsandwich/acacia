@@ -20,11 +20,7 @@ pub enum GraphAssetResolveError {
 }
 
 pub trait GraphAssetResolver {
-    fn resolve(
-        &mut self,
-        asset: AssetId,
-        expected: Option<&DescriptorRef>,
-    ) -> Result<AssetId, GraphAssetResolveError>;
+    fn resolve(&mut self, asset: AssetId, expected: Option<&DescriptorRef>) -> Result<AssetId, GraphAssetResolveError>;
 }
 
 pub struct GraphCompileContext<'a> {
@@ -154,10 +150,7 @@ impl GraphCompilerRegistry {
         Self::default()
     }
 
-    pub fn register(
-        &mut self,
-        compiler: Arc<dyn GraphCompiler>,
-    ) -> Result<(), GraphCompilerRegistryError> {
+    pub fn register(&mut self, compiler: Arc<dyn GraphCompiler>) -> Result<(), GraphCompilerRegistryError> {
         let domain = compiler.domain();
         validate_descriptor_ref(&domain)?;
         if self.compilers.contains_key(&domain.key) {

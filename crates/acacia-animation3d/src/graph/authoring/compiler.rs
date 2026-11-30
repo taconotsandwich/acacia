@@ -1,22 +1,21 @@
 use std::collections::HashMap;
 
 use acacia_graph::{
-    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
-    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, NodeId, descriptor,
-    validate_core,
+    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic,
+    GraphDiagnostics, GraphDocument, GraphElementId, NodeId, descriptor, validate_core,
 };
 
 use crate::graph::ANIMATION_GRAPH_DOMAIN_KEY;
 use crate::graph::descriptor::{
-    AnimationNodeId, AnimationParameterId, AnimationSlotId, DescriptorCompileError,
-    compile_descriptor, encode_animation_graph_descriptor, referenced_assets,
+    AnimationNodeId, AnimationParameterId, AnimationSlotId, DescriptorCompileError, compile_descriptor,
+    encode_animation_graph_descriptor, referenced_assets,
 };
 use crate::graph::node::AnimationGraph;
 
 use super::document;
 use super::keys::{
-    ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_VERSION,
-    AnimationGraphDescriptorKeys as Keys, animation_graph_domain,
+    ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys,
+    animation_graph_domain,
 };
 use super::lower::{LoweredAnimationGraph, lower};
 
@@ -77,8 +76,7 @@ pub fn compile_authored_animation_graph(
     document: &GraphDocument,
 ) -> Result<AuthoredAnimationGraph, GraphCompileFailure> {
     let lowered = check(document, &mut GraphDiagnostics::new())?;
-    let graph = compile_descriptor(&lowered.descriptor)
-        .map_err(|error| GraphCompileFailure::new(error.to_string()))?;
+    let graph = compile_descriptor(&lowered.descriptor).map_err(|error| GraphCompileFailure::new(error.to_string()))?;
     Ok(AuthoredAnimationGraph {
         graph,
         source_nodes: lowered
@@ -151,9 +149,7 @@ pub(super) fn descriptor_failure(
         DescriptorCompileError::UnknownNodeId(_) => "animation3d.unknown_node",
         DescriptorCompileError::UnknownParameterId(_) => "animation3d.unknown_parameter",
         DescriptorCompileError::UnknownSlotId(_) => "animation3d.unknown_slot",
-        DescriptorCompileError::ParameterKindMismatch { .. } => {
-            "animation3d.parameter_kind_mismatch"
-        }
+        DescriptorCompileError::ParameterKindMismatch { .. } => "animation3d.parameter_kind_mismatch",
         DescriptorCompileError::CycleDetected => "animation3d.cycle",
         DescriptorCompileError::InvalidNodeInput { .. } => "animation3d.node_input_invalid",
         DescriptorCompileError::InvalidState { .. } => "animation3d.state_invalid",
@@ -210,9 +206,7 @@ fn locate(
             .map(|node| GraphElementId::Node(*node)),
         DescriptorCompileError::DuplicateParameterId(id)
         | DescriptorCompileError::UnknownParameterId(id)
-        | DescriptorCompileError::ParameterKindMismatch { id, .. } => {
-            variable(AnimationParameterId(*id))
-        }
+        | DescriptorCompileError::ParameterKindMismatch { id, .. } => variable(AnimationParameterId(*id)),
         DescriptorCompileError::DuplicateParameterName(name) => offending(
             lowered
                 .descriptor

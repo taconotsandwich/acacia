@@ -25,8 +25,8 @@ use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit};
 use crate::compiled::{CompiledEffect, CompiledEffectCache, EvalContext, Op, sheet_frame};
 use crate::effect::ParticleEffect;
 use crate::emitter::{
-    EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent,
-    ParticleSystemExt, PlanInputs, RunState, StepScratch,
+    EmitParams, EmitterCore, FinishedAction, ParticleBackend, ParticleSystemComponent, ParticleSystemExt, PlanInputs,
+    RunState, StepScratch,
 };
 use crate::events::kit::ParticleEvents;
 use crate::events::{CollisionConfig, CollisionHit, CollisionProvider, ParticleDimension};

@@ -9,9 +9,7 @@ use super::*;
 /// helper so the test exercises the same math the renderer uses, then
 /// round-trips cell → centre → cell.
 fn iso_center(origin: Vec2, tw: f32, th: f32, gx: i32, gy: i32) -> Vec2 {
-    origin
-        + acacia_tilemap::Projection::Isometric
-            .cell_centre_local(glam::IVec2::new(gx, gy), Vec2::new(tw, th))
+    origin + acacia_tilemap::Projection::Isometric.cell_centre_local(glam::IVec2::new(gx, gy), Vec2::new(tw, th))
 }
 
 /// Cell bounds of a `size` grid whose min cell is cell `(0, 0)`.

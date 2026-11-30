@@ -12,9 +12,8 @@ use acacia_audio_mixer::{
     state::options::PlayOptions,
 };
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS,
-    voice::modulation::ModulationCombination, voice::modulation::Modulator,
-    voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
+    voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS, voice::modulation::ModulationCombination,
+    voice::modulation::Modulator, voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
     voice::modulation::ModulatorSource,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -302,10 +301,7 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
     let curve = h
         .mixer
         .schedule_automation(
-            ClockAutomationTarget::EffectParameter {
-                effect: gain,
-                index: 0,
-            },
+            ClockAutomationTarget::EffectParameter { effect: gain, index: 0 },
             &[point(-6.0)],
         )
         .unwrap();
@@ -317,10 +313,7 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
         if frame == 2 {
             h.mixer.move_effect(gain, 1).unwrap();
         }
-        close(
-            h.samples::<1>()[0],
-            10.0_f32.powf((-6.0 + (frame % 4) as f32) / 20.0),
-        );
+        close(h.samples::<1>()[0], 10.0_f32.powf((-6.0 + (frame % 4) as f32) / 20.0));
     }
     h.mixer.set_effect_bypass(gain, true).unwrap();
     assert_eq!(h.samples::<2>(), [1.0; 2]);
@@ -342,13 +335,11 @@ fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
     }
     h.install(
         0,
-        Modulator::send(BusId(2), SendTap::PreFader, constant(0.2))
-            .with_combination(ModulationCombination::Replace),
+        Modulator::send(BusId(2), SendTap::PreFader, constant(0.2)).with_combination(ModulationCombination::Replace),
     );
     h.install(
         1,
-        Modulator::send(BusId(2), SendTap::PostFader, constant(0.3))
-            .with_combination(ModulationCombination::Add),
+        Modulator::send(BusId(2), SendTap::PostFader, constant(0.3)).with_combination(ModulationCombination::Add),
     );
     let curve = h
         .mixer
@@ -373,9 +364,7 @@ fn bus_modulation_absent_sends_keep_advancing_without_creating_routes() {
         h.mixer.set_bus_muted(BusId(1), true).unwrap();
         h.install(0, Modulator::send(BusId(2), SendTap::PreFader, saw()));
         assert_eq!(h.samples::<3>(), [0.0; 3]);
-        h.mixer
-            .set_send(BusId(1), BusId(2), 1.0, SendTap::PreFader)
-            .unwrap();
+        h.mixer.set_send(BusId(1), BusId(2), 1.0, SendTap::PreFader).unwrap();
         let mut output = [0.0; 9];
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -383,13 +372,9 @@ fn bus_modulation_absent_sends_keep_advancing_without_creating_routes() {
         for (i, value) in output.iter().enumerate() {
             close(*value, ((i + 3) % 4) as f32 / 4.0);
         }
-        h.mixer
-            .remove_send(BusId(1), BusId(2), SendTap::PreFader)
-            .unwrap();
+        h.mixer.remove_send(BusId(1), BusId(2), SendTap::PreFader).unwrap();
         assert_eq!(h.samples::<5>(), [0.0; 5]);
-        h.mixer
-            .set_send(BusId(1), BusId(2), 1.0, SendTap::PreFader)
-            .unwrap();
+        h.mixer.set_send(BusId(1), BusId(2), 1.0, SendTap::PreFader).unwrap();
         assert_eq!(h.samples::<1>(), [0.25]);
     }
 }
@@ -416,18 +401,10 @@ fn bus_modulation_queue_failure_stale_handles_and_unsupported_targets_are_reject
         Modulator::send(BusId(1), SendTap::PreFader, saw()),
         Modulator::send(BusId(999), SendTap::PreFader, saw()),
     ] {
-        assert!(
-            h.mixer
-                .set_modulator(BusId(1), 0, Some(definition))
-                .is_err()
-        );
+        assert!(h.mixer.set_modulator(BusId(1), 0, Some(definition)).is_err());
     }
     assert!(h.rx.is_empty());
-    assert!(
-        h.mixer
-            .set_modulator(BusId(1), MAX_MODULATORS, None)
-            .is_err()
-    );
+    assert!(h.mixer.set_modulator(BusId(1), MAX_MODULATORS, None).is_err());
     assert!(h.audio.modulator(handle).is_err());
     let replacement = h.install(0, Modulator::volume(saw()));
     assert_ne!(handle, replacement);

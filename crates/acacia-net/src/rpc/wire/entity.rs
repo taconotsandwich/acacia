@@ -142,11 +142,7 @@ fn twice<K, V, R, E>(
     Ok(within(slot, Some(mapped), pass).0)
 }
 
-fn within<K, V, R>(
-    slot: &'static Slot<K, V>,
-    mapped: Option<VecDeque<V>>,
-    pass: impl FnOnce() -> R,
-) -> (R, Vec<K>) {
+fn within<K, V, R>(slot: &'static Slot<K, V>, mapped: Option<VecDeque<V>>, pass: impl FnOnce() -> R) -> (R, Vec<K>) {
     /// Ends the pass even if it unwinds.
     struct End<K: 'static, V: 'static>(&'static Slot<K, V>);
     impl<K, V> Drop for End<K, V> {

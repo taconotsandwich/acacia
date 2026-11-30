@@ -80,20 +80,15 @@ pub(super) fn render_ui_batches(
         if let Some(target_rect) = target_rect {
             match scissor {
                 Some(scissor) => {
-                    let Some([x, y, w, h]) = scale_scissor_to_target_rect(
-                        scissor,
-                        target_rect,
-                        render_target,
-                        layout_size,
-                    ) else {
+                    let Some([x, y, w, h]) =
+                        scale_scissor_to_target_rect(scissor, target_rect, render_target, layout_size)
+                    else {
                         continue;
                     };
                     pass.set_scissor_rect(x, y, w, h);
                 }
                 None => {
-                    let Some([x, y, w, h]) =
-                        clamp_screen_rect_to_render_target(target_rect, render_target)
-                    else {
+                    let Some([x, y, w, h]) = clamp_screen_rect_to_render_target(target_rect, render_target) else {
                         continue;
                     };
                     pass.set_scissor_rect(x, y, w, h);
@@ -102,12 +97,9 @@ pub(super) fn render_ui_batches(
         } else {
             match scissor {
                 Some(scissor) => {
-                    let Some([x, y, w, h]) = clamp_scissor_to_render_target(
-                        scissor,
-                        clip_origin,
-                        clip_scale,
-                        render_target,
-                    ) else {
+                    let Some([x, y, w, h]) =
+                        clamp_scissor_to_render_target(scissor, clip_origin, clip_scale, render_target)
+                    else {
                         continue;
                     };
                     pass.set_scissor_rect(x, y, w, h);
@@ -128,14 +120,7 @@ pub(super) fn render_ui_batches(
         // the whole of how a transform reaches the GPU: the instances are the
         // same untransformed quads either way.
         let view_offset = gpu_buffers.view_dynamic_offset(view_base + batch.view_slot as usize);
-        cut.enter(
-            pass,
-            pipeline_res,
-            gpu_buffers,
-            clips,
-            batch.clip,
-            mask_view_offset,
-        );
+        cut.enter(pass, pipeline_res, gpu_buffers, clips, batch.clip, mask_view_offset);
 
         match batch.kind {
             BatchKind::Shadow => {
@@ -205,22 +190,13 @@ pub(super) fn render_ui_batches(
                 let Some(image_source) = batch.image_source.as_ref() else {
                     continue;
                 };
-                let Some(bg1) = gpu_buffers.image_bind_group(image_source, batch.image_sampler)
-                else {
+                let Some(bg1) = gpu_buffers.image_bind_group(image_source, batch.image_sampler) else {
                     continue;
                 };
                 pass.set_pipeline(if gpu_buffers.is_planar_source(image_source) {
-                    pipeline_res
-                        .planar
-                        .select(depth_test, depth_attachment, stencil)
+                    pipeline_res.planar.select(depth_test, depth_attachment, stencil)
                 } else {
-                    batch_pipeline(
-                        pipeline_res,
-                        BatchKind::Image,
-                        depth_test,
-                        depth_attachment,
-                        stencil,
-                    )
+                    batch_pipeline(pipeline_res, BatchKind::Image, depth_test, depth_attachment, stencil)
                 });
                 pass.set_bind_group(0, bg0, &[view_offset]);
                 pass.set_bind_group(1, bg1, &[]);
@@ -235,8 +211,7 @@ pub(super) fn render_ui_batches(
                 // all of them and is looked up rather than carried. It is
                 // sampled smooth because a ramp is a colour line to interpolate
                 // along, not pixels an element asked to keep sharp.
-                let Some(bg1) = gpu_buffers
-                    .image_bind_group(&UiImageSource::GradientRamps, UiImageSampler::Smooth)
+                let Some(bg1) = gpu_buffers.image_bind_group(&UiImageSource::GradientRamps, UiImageSampler::Smooth)
                 else {
                     continue;
                 };
@@ -264,14 +239,7 @@ pub(super) fn render_ui_entries(
     input: UiEntryRenderInput<'_>,
     include_entry: impl Fn(&UiCanvasDrawEntry) -> bool,
     depth_test: impl Fn(&UiCanvasDrawEntry) -> bool,
-    mut composite: impl FnMut(
-        &mut acacia_gpu::api::RenderPass<'_>,
-        UiLayerId,
-        &[f32; 16],
-        bool,
-        usize,
-        [u32; 4],
-    ),
+    mut composite: impl FnMut(&mut acacia_gpu::api::RenderPass<'_>, UiLayerId, &[f32; 16], bool, usize, [u32; 4]),
 ) {
     let UiEntryRenderInput {
         draw_list,
@@ -288,8 +256,7 @@ pub(super) fn render_ui_entries(
             continue;
         }
         let view_index = entry.view_index as usize;
-        if let (Some(rect), Some((target_width, target_height))) = (entry.screen_rect, target_size)
-        {
+        if let (Some(rect), Some((target_width, target_height))) = (entry.screen_rect, target_size) {
             if clamp_screen_rect_to_render_target(rect, render_target).is_none() {
                 continue;
             }
@@ -303,17 +270,9 @@ pub(super) fn render_ui_entries(
             );
         }
         let start = entry.batch_start.min(draw_list.batches.len());
-        let end = start
-            .saturating_add(entry.batch_count)
-            .min(draw_list.batches.len());
+        let end = start.saturating_add(entry.batch_count).min(draw_list.batches.len());
         let base = entry_base_view_matrix(entry, target_size);
-        record_transform_views(
-            pass,
-            gpu_buffers,
-            &draw_list.batches[start..end],
-            view_index,
-            &base,
-        );
+        record_transform_views(pass, gpu_buffers, &draw_list.batches[start..end], view_index, &base);
         for step in ui_canvas_steps(&draw_list.layers, plans, start..end, entry.id()) {
             match step {
                 UiLayerStep::Batches(range) => render_ui_batches(
@@ -370,14 +329,9 @@ pub(super) fn render_ui_entries(
 /// This is the matrix the upload pass already put in the entry's view slot,
 /// worked out again rather than read back, because a transformed batch has to
 /// be composed on top of exactly the same one.
-pub(super) fn entry_base_view_matrix(
-    entry: &UiCanvasDrawEntry,
-    target_size: Option<(u32, u32)>,
-) -> [f32; 16] {
+pub(super) fn entry_base_view_matrix(entry: &UiCanvasDrawEntry, target_size: Option<(u32, u32)>) -> [f32; 16] {
     match (entry.screen_rect, target_size) {
-        (Some(rect), Some((width, height))) => {
-            screen_rect_orthographic_2d(rect, width, height, entry.layout_size)
-        }
+        (Some(rect), Some((width, height))) => screen_rect_orthographic_2d(rect, width, height, entry.layout_size),
         _ => orthographic_2d(entry.layout_size[0].max(1.0), entry.layout_size[1].max(1.0)),
     }
 }
@@ -419,9 +373,7 @@ pub(super) fn record_transform_views(
 }
 
 pub(super) fn full_render_target_scissor(render_target: Option<[u32; 4]>) -> Option<[u32; 4]> {
-    render_target.and_then(|[x, y, width, height]| {
-        (width > 0 && height > 0).then_some([x, y, width, height])
-    })
+    render_target.and_then(|[x, y, width, height]| (width > 0 && height > 0).then_some([x, y, width, height]))
 }
 
 /// The pixels the pass will actually draw into. Window metrics may still name
@@ -443,10 +395,7 @@ pub(super) fn current_render_window(world: &World) -> acacia_window::WindowId {
         .unwrap_or(PRIMARY_WINDOW_ID)
 }
 
-pub(super) fn entry_targets_render_window(
-    entry: &UiCanvasDrawEntry,
-    render_window: acacia_window::WindowId,
-) -> bool {
+pub(super) fn entry_targets_render_window(entry: &UiCanvasDrawEntry, render_window: acacia_window::WindowId) -> bool {
     entry.target_window == render_window
 }
 
@@ -461,8 +410,7 @@ pub(super) fn screen_camera_entry_targets_current_camera(
     };
     current_camera.is_some_and(|camera| Some(target_camera) == camera.entity)
         || current_view.is_some_and(|view| view.entity == Some(target_camera))
-        || (authoring_preview
-            && (entry.screen_rect.is_some() || current_camera.is_some_and(|camera| camera.is_main)))
+        || (authoring_preview && (entry.screen_rect.is_some() || current_camera.is_some_and(|camera| camera.is_main)))
 }
 
 fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
@@ -489,11 +437,7 @@ fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
     ])
 }
 
-pub(crate) fn world_canvas_matrix(
-    entry: &UiCanvasDrawEntry,
-    world: &World,
-    view: &CurrentRenderView,
-) -> Option<Mat4> {
+pub(crate) fn world_canvas_matrix(entry: &UiCanvasDrawEntry, world: &World, view: &CurrentRenderView) -> Option<Mat4> {
     let canvas_world = crate::renderer::ui_canvas_world_transform(
         world,
         entry.world_placement?,
@@ -503,11 +447,7 @@ pub(crate) fn world_canvas_matrix(
     Some(view.view_projection * canvas_world * local_from_canvas_pixels(entry))
 }
 
-pub(super) fn projected_canvas_is_stable(
-    entry: &UiCanvasDrawEntry,
-    matrix: Mat4,
-    view: &CurrentRenderView,
-) -> bool {
+pub(super) fn projected_canvas_is_stable(entry: &UiCanvasDrawEntry, matrix: Mat4, view: &CurrentRenderView) -> bool {
     if view.space != RenderViewSpace::World3D {
         return true;
     }

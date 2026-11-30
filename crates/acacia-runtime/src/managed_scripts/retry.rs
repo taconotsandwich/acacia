@@ -27,11 +27,7 @@ impl ManagedScriptRetrySnapshot {
                         (
                             entity,
                             script_type,
-                            acacia_scripting_core::managed_component::is_enabled(
-                                world,
-                                entity,
-                                script_type,
-                            ),
+                            acacia_scripting_core::managed_component::is_enabled(world, entity, script_type),
                         )
                     })
                     .collect()
@@ -39,19 +35,12 @@ impl ManagedScriptRetrySnapshot {
             .unwrap_or_default();
         Self {
             enabled,
-            store: world
-                .get_resource::<ManagedScriptStore>()
-                .map(|store| store.clone()),
+            store: world.get_resource::<ManagedScriptStore>().map(|store| store.clone()),
             pending,
         }
     }
 
-    pub(super) fn stage_existing_native(
-        &mut self,
-        entity: Entity,
-        script_name: String,
-        enabled: bool,
-    ) {
+    pub(super) fn stage_existing_native(&mut self, entity: Entity, script_name: String, enabled: bool) {
         let fields = match self
             .pending
             .iter_mut()
@@ -78,20 +67,17 @@ impl ManagedScriptRetrySnapshot {
             })
             .unwrap_or_default();
         for (entity, script_type) in current {
-            if !self.enabled.iter().any(|&(saved_entity, saved_type, _)| {
-                saved_entity == entity && saved_type == script_type
-            }) {
+            if !self
+                .enabled
+                .iter()
+                .any(|&(saved_entity, saved_type, _)| saved_entity == entity && saved_type == script_type)
+            {
                 acacia_scripting_core::managed_component::remove(world, entity, script_type);
             }
         }
         for &(entity, script_type, enabled) in &self.enabled {
             if world.is_alive(entity) {
-                acacia_scripting_core::managed_component::attach(
-                    world,
-                    entity,
-                    script_type,
-                    enabled,
-                );
+                acacia_scripting_core::managed_component::attach(world, entity, script_type, enabled);
             }
         }
         match self.store.clone() {
@@ -113,11 +99,7 @@ impl ManagedScriptRetrySnapshot {
             }
         }
 
-        if self
-            .pending
-            .iter()
-            .any(|(entity, _)| world.is_alive(*entity))
-        {
+        if self.pending.iter().any(|(entity, _)| world.is_alive(*entity)) {
             PendingScriptFields::register(world);
         }
         for (entity, saved) in &self.pending {
@@ -161,9 +143,7 @@ fn merge_pending_fields(current: &mut PendingScriptFields, saved: &PendingScript
             (
                 name.clone(),
                 bytes.clone(),
-                saved
-                    .origin(name)
-                    .unwrap_or(PendingScriptFieldOrigin::AuthoredFields),
+                saved.origin(name).unwrap_or(PendingScriptFieldOrigin::AuthoredFields),
                 saved.is_enabled(name).unwrap_or(true),
             )
         })

@@ -31,11 +31,9 @@ pub fn resolve_cloth_geometry(server: &AssetServer, mesh_id: AssetId) -> Option<
     if mesh_id == AssetId::NIL {
         return None;
     }
-    let handle = server.get_handle::<Mesh>(mesh_id).or_else(|| {
-        server
-            .has_catalog_entry(mesh_id)
-            .then(|| server.load::<Mesh>(mesh_id))
-    })?;
+    let handle = server
+        .get_handle::<Mesh>(mesh_id)
+        .or_else(|| server.has_catalog_entry(mesh_id).then(|| server.load::<Mesh>(mesh_id)))?;
     if handle.state() != HandleState::Loaded {
         return None;
     }
@@ -61,11 +59,7 @@ impl ClothGeometryCache {
     }
 
     /// Cached geometry for `mesh_id`, resolving and building it on a miss.
-    pub fn get_or_build(
-        &mut self,
-        server: &AssetServer,
-        mesh_id: AssetId,
-    ) -> Option<&ClothGeometry> {
+    pub fn get_or_build(&mut self, server: &AssetServer, mesh_id: AssetId) -> Option<&ClothGeometry> {
         if let Entry::Vacant(entry) = self.entries.entry(mesh_id) {
             entry.insert(resolve_cloth_geometry(server, mesh_id)?);
         }

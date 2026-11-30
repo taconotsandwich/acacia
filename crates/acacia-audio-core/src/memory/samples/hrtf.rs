@@ -17,8 +17,7 @@ pub(crate) struct Cache {
 
 impl Cache {
     pub(crate) fn collect(&mut self) {
-        self.datasets
-            .retain(|(_, dataset)| Arc::strong_count(dataset) > 1);
+        self.datasets.retain(|(_, dataset)| Arc::strong_count(dataset) > 1);
         if self.datasets.is_empty() {
             self.datasets = Vec::new();
             self.storage = None;

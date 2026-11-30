@@ -1,8 +1,7 @@
 use super::*;
 use crate::material::{
-    AssetTextureSource, BaseTextureSource, LitTextureBindings, MaterialTextureBindings,
-    MaterialTextureSources, PbrTextureBindings, ResolvedTextureBinding, StylizedTextureBindings,
-    UnlitTextureBindings,
+    AssetTextureSource, BaseTextureSource, LitTextureBindings, MaterialTextureBindings, MaterialTextureSources,
+    PbrTextureBindings, ResolvedTextureBinding, StylizedTextureBindings, UnlitTextureBindings,
 };
 
 const BASE_TEXTURE_COLOR_SPACES: [UploadColorSpace; 1] = [UploadColorSpace::Srgb];
@@ -35,9 +34,7 @@ struct BaseTextureRequest<'a> {
     color_space: UploadColorSpace,
 }
 
-pub(super) fn pipeline_texture_color_spaces(
-    pipeline: MaterialPipelineKind,
-) -> &'static [UploadColorSpace] {
+pub(super) fn pipeline_texture_color_spaces(pipeline: MaterialPipelineKind) -> &'static [UploadColorSpace] {
     match pipeline {
         MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit => &BASE_TEXTURE_COLOR_SPACES,
         MaterialPipelineKind::Pbr => &PBR_TEXTURE_COLOR_SPACES,
@@ -168,10 +165,7 @@ impl MaterialBindGroupStore {
         samplers: &mut SamplerCache,
         white_texture: TextureHandle,
     ) -> ResolvedTextureBinding {
-        let BaseTextureRequest {
-            source,
-            color_space,
-        } = request;
+        let BaseTextureRequest { source, color_space } = request;
         let (texture, ready) = if let Some(runtime) = source.runtime {
             self.texture_for_runtime_source(runtime, gpu, textures, runtime_textures, white_texture)
         } else {
@@ -193,8 +187,7 @@ impl MaterialBindGroupStore {
         samplers: &mut SamplerCache,
         white_texture: TextureHandle,
     ) -> ResolvedTextureBinding {
-        let (texture, ready) =
-            self.texture_for_asset_source(source.asset, color_space, gpu, textures, white_texture);
+        let (texture, ready) = self.texture_for_asset_source(source.asset, color_space, gpu, textures, white_texture);
         ResolvedTextureBinding {
             texture,
             sampler: samplers.get_or_create(gpu, &source.sampler.descriptor()),
@@ -225,12 +218,9 @@ impl MaterialBindGroupStore {
             return (entry.texture, true);
         }
 
-        let Some(texture) = super::super::material_texture_upload::upload_image_texture(
-            gpu,
-            textures,
-            &image,
-            color_space,
-        ) else {
+        let Some(texture) =
+            super::super::material_texture_upload::upload_image_texture(gpu, textures, &image, color_space)
+        else {
             return (white_texture, false);
         };
         self.textures.insert(
@@ -251,8 +241,7 @@ impl MaterialBindGroupStore {
         runtime_textures: &mut Tex2DRegistry,
         white_texture: TextureHandle,
     ) -> (TextureHandle, bool) {
-        let Some(texture) = runtime_textures.ensure_gpu_texture(texture_source, gpu, textures)
-        else {
+        let Some(texture) = runtime_textures.ensure_gpu_texture(texture_source, gpu, textures) else {
             return (white_texture, false);
         };
         (texture, true)

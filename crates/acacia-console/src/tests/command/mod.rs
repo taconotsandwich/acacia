@@ -10,9 +10,7 @@ fn execute_unknown_command() {
 #[test]
 fn execute_registered_command() {
     let mut reg = CommandRegistry::new();
-    reg.register("ping", "Pong!", |_args| {
-        CommandResult::Ok(Some("pong".to_string()))
-    });
+    reg.register("ping", "Pong!", |_args| CommandResult::Ok(Some("pong".to_string())));
 
     let result = reg.execute("ping");
     assert!(matches!(result, CommandResult::Ok(Some(ref msg)) if msg == "pong"));
@@ -21,9 +19,7 @@ fn execute_registered_command() {
 #[test]
 fn command_receives_args() {
     let mut reg = CommandRegistry::new();
-    reg.register("echo", "Echo args", |args| {
-        CommandResult::Ok(Some(args.join(" ")))
-    });
+    reg.register("echo", "Echo args", |args| CommandResult::Ok(Some(args.join(" "))));
 
     let result = reg.execute("echo hello world");
     assert!(matches!(result, CommandResult::Ok(Some(ref msg)) if msg == "hello world"));
@@ -47,10 +43,7 @@ fn set_get_roundtrip_bool() {
     reg.register_var("render.vsync", "VSync", ConsoleVarType::Bool(true));
 
     reg.execute("set render.vsync false");
-    assert_eq!(
-        reg.get_var("render.vsync"),
-        Some(&ConsoleVarType::Bool(false))
-    );
+    assert_eq!(reg.get_var("render.vsync"), Some(&ConsoleVarType::Bool(false)));
 }
 
 #[test]
@@ -130,9 +123,7 @@ fn command_panic_caught_and_registry_remains_usable() {
     reg.register("boom", "Explode", |_| {
         panic!("kaboom");
     });
-    reg.register("ping", "Pong!", |_| {
-        CommandResult::Ok(Some("pong".to_string()))
-    });
+    reg.register("ping", "Pong!", |_| CommandResult::Ok(Some("pong".to_string())));
 
     let result = reg.execute("boom");
     assert!(matches!(result, CommandResult::Error(ref msg) if msg == "command 'boom' panicked"));

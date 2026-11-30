@@ -36,9 +36,7 @@ pub fn report_runtime(content_identity: &EngineBuildIdentity) {
     let runtime_identity = compiled();
     tracing::info!("Acacia engine: {runtime_identity}");
     if content_identity != &runtime_identity {
-        tracing::warn!(
-            "game content engine {content_identity} differs from runtime engine {runtime_identity}"
-        );
+        tracing::warn!("game content engine {content_identity} differs from runtime engine {runtime_identity}");
     }
 }
 

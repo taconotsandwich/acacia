@@ -1,13 +1,9 @@
 use acacia_ecs::world::World;
-use acacia_render2d::{
-    Camera2D, PixelsPerUnit, ScreenSize, active_camera2d_with_transform, build_view_projection,
-};
+use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize, active_camera2d_with_transform, build_view_projection};
 use glam::{Vec2, Vec3};
 
 use super::{CpuParticleSystem2D, GpuParticleSystem2D};
-use acacia_vfx::unstable::component_kit::{
-    VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view,
-};
+use acacia_vfx::unstable::component_kit::{VfxViewCamera, VfxViewDescriptor, VfxViewUniform, register_vfx_view};
 
 pub(crate) fn register(world: &mut World) {
     register_vfx_view::<CpuParticleSystem2D, GpuParticleSystem2D>(
@@ -21,14 +17,9 @@ pub(crate) fn register(world: &mut World) {
             },
             uniform: output_view_uniform,
             output_rect: |world, native, width, height| {
-                let camera = active_camera(world).map_or(native, |(camera, _)| {
-                    camera.viewport().pixel_rect(width, height)
-                });
-                acacia_render::camera_pass_rect(
-                    camera,
-                    (native.x, native.y, native.width, native.height),
-                    None,
-                )
+                let camera =
+                    active_camera(world).map_or(native, |(camera, _)| camera.viewport().pixel_rect(width, height));
+                acacia_render::camera_pass_rect(camera, (native.x, native.y, native.width, native.height), None)
             },
             emitter_position: |world, entity| {
                 world
@@ -53,23 +44,14 @@ pub(crate) fn register(world: &mut World) {
 pub(crate) fn camera_mask(world: &World) -> u32 {
     active_camera(world)
         .map(|(camera, _)| camera.culling_mask)
-        .or_else(|| {
-            world
-                .get_resource::<acacia_render::CurrentRenderCamera>()
-                .map(|_| 0)
-        })
+        .or_else(|| world.get_resource::<acacia_render::CurrentRenderCamera>().map(|_| 0))
         .unwrap_or(u32::MAX)
 }
 
 fn active_camera(world: &World) -> Option<(Camera2D, Vec2)> {
-    if world
-        .get_resource::<acacia_render::CurrentRenderCamera>()
-        .is_some()
-    {
+    if world.get_resource::<acacia_render::CurrentRenderCamera>().is_some() {
         return match acacia_render2d::render2d_view(world) {
-            Some(acacia_render2d::Render2DView::Camera2D(camera)) => {
-                Some((camera.camera, camera.transform.position))
-            }
+            Some(acacia_render2d::Render2DView::Camera2D(camera)) => Some((camera.camera, camera.transform.position)),
             _ => None,
         };
     }

@@ -58,8 +58,7 @@ impl VoicePool {
     /// voice has higher priority than the weakest existing voice. Returns `AudioError::NoVoiceSlot` if
     /// the pool is full and the incoming voice would not outrank any existing voice.
     pub fn allocate(&mut self, voice: VirtualVoice) -> Result<VoiceId, AudioError> {
-        self.allocate_reversible(voice)
-            .map(|allocation| allocation.id)
+        self.allocate_reversible(voice).map(|allocation| allocation.id)
     }
 
     /// Free a voice by ID, removing it from the pool.
@@ -92,10 +91,7 @@ pub trait VoicePoolInternal: Sized {
 }
 
 impl VoicePoolInternal for VoicePool {
-    fn allocate_reversible(
-        &mut self,
-        mut voice: VirtualVoice,
-    ) -> Result<VoiceAllocation, AudioError> {
+    fn allocate_reversible(&mut self, mut voice: VirtualVoice) -> Result<VoiceAllocation, AudioError> {
         let active_count = self.virtual_count();
         let mut evicted = None;
         if active_count >= self.max_virtual_voices {
@@ -128,11 +124,7 @@ impl VoicePoolInternal for VoicePool {
         self.next_id += 1;
         voice.id = id;
         self.virtual_voices.push_reserved(voice);
-        Ok(VoiceAllocation {
-            id,
-            evicted,
-            previous,
-        })
+        Ok(VoiceAllocation { id, evicted, previous })
     }
 
     fn checkpoint(&mut self) -> Result<DspVec<VirtualVoice>, AudioError> {

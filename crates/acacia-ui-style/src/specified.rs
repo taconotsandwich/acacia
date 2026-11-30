@@ -115,12 +115,7 @@ enum Reading {
 
 impl SpecifiedValue {
     /// A value the style parser read where it was written.
-    fn read_here(
-        css: &str,
-        origin: SpecifiedOrigin,
-        shorthand: Option<&str>,
-        parsed: CssProperty,
-    ) -> Self {
+    fn read_here(css: &str, origin: SpecifiedOrigin, shorthand: Option<&str>, parsed: CssProperty) -> Self {
         Self {
             target: DeclarationTarget::Longhand(parsed.id()),
             shorthand: shorthand.map(str::to_owned),
@@ -194,8 +189,9 @@ impl SpecifiedValue {
         match (&self.shorthand, &self.target) {
             (Some(shorthand), _) => shorthand,
             (None, DeclarationTarget::Custom(name)) => name,
-            (None, DeclarationTarget::Longhand(property)) => registry::longhand_css_name(*property)
-                .expect("a specified value sets a canonical longhand"),
+            (None, DeclarationTarget::Longhand(property)) => {
+                registry::longhand_css_name(*property).expect("a specified value sets a canonical longhand")
+            }
         }
     }
 
@@ -210,23 +206,16 @@ impl SpecifiedValue {
 
     /// The component values with every `var()` replaced by the token stream
     /// its custom property stands for.
-    pub fn substituted(
-        &self,
-        environment: &CustomProperties,
-    ) -> Result<Cow<'_, str>, StyleDiagnostic> {
+    pub fn substituted(&self, environment: &CustomProperties) -> Result<Cow<'_, str>, StyleDiagnostic> {
         if self.references.is_empty() {
             return Ok(Cow::Borrowed(&self.css));
         }
-        custom::substitute(&self.css, &mut |name| {
-            environment.get(name).map(str::to_owned)
-        })
-        .map(Cow::Owned)
-        .map_err(|error| match error {
-            SubstitutionError::Unresolved(name) => {
-                self.refused(StyleRefusal::UnresolvedReference(name))
-            }
-            SubstitutionError::Malformed => self.refused(StyleRefusal::UnsupportedValue),
-        })
+        custom::substitute(&self.css, &mut |name| environment.get(name).map(str::to_owned))
+            .map(Cow::Owned)
+            .map_err(|error| match error {
+                SubstitutionError::Unresolved(name) => self.refused(StyleRefusal::UnresolvedReference(name)),
+                SubstitutionError::Malformed => self.refused(StyleRefusal::UnsupportedValue),
+            })
     }
 
     /// The typed value this declaration gives its longhand.
@@ -254,15 +243,13 @@ impl SpecifiedValue {
             }),
             Reading::Deferred => {
                 let substituted = self.substituted(environment)?;
-                let (answered, read_safe_area) = env::substitute(&substituted, context.safe_area)
-                    .map_err(|error| match error {
-                    EnvError::Unknown(name) => {
-                        self.refused(StyleRefusal::UnknownEnvironmentValue(name))
-                    }
-                    EnvError::Malformed => self.refused(StyleRefusal::UnsupportedValue),
-                })?;
-                let (css, dependencies) = units::resolve(&answered, context)
-                    .map_err(|_| self.refused(StyleRefusal::UnsupportedValue))?;
+                let (answered, read_safe_area) =
+                    env::substitute(&substituted, context.safe_area).map_err(|error| match error {
+                        EnvError::Unknown(name) => self.refused(StyleRefusal::UnknownEnvironmentValue(name)),
+                        EnvError::Malformed => self.refused(StyleRefusal::UnsupportedValue),
+                    })?;
+                let (css, dependencies) =
+                    units::resolve(&answered, context).map_err(|_| self.refused(StyleRefusal::UnsupportedValue))?;
                 self.read(&css)
                     .map(|value| ComputedValue {
                         value: Cow::Owned(value),
@@ -382,10 +369,7 @@ pub enum PresentationRefusal {
 /// drop. One that reads a custom property or an element-dependent unit is read
 /// when it wins its longhand, against the element it applies to, and what the
 /// cascade cannot read then is reported as a diagnostic.
-pub fn presentation_declarations(
-    name: &str,
-    value: &str,
-) -> Result<Vec<Declaration>, PresentationRefusal> {
+pub fn presentation_declarations(name: &str, value: &str) -> Result<Vec<Declaration>, PresentationRefusal> {
     let (css, important) = split_important(value);
     declarations(name, css, SpecifiedOrigin::Presentation, important).map_err(|error| match error {
         PropertyError::Unknown => PresentationRefusal::UnknownProperty,
@@ -443,11 +427,9 @@ pub struct StyleDiagnostic {
 impl fmt::Display for StyleDiagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.refusal {
-            StyleRefusal::UnsupportedValue => write!(
-                f,
-                "unsupported value for `{}`: `{}`",
-                self.written_as, self.value
-            )?,
+            StyleRefusal::UnsupportedValue => {
+                write!(f, "unsupported value for `{}`: `{}`", self.written_as, self.value)?
+            }
             StyleRefusal::UnresolvedReference(name) => write!(
                 f,
                 "unresolved `var({name})` for `{}`: `{}`",

@@ -31,8 +31,7 @@ use crate::test_prelude::*;
 use alloc::sync::Arc;
 
 use acacia_ecs::{
-    Children, Component, ComponentTypeId, Disabled, Entity, FixedTimestep, Name, Parent, Schedule,
-    World,
+    Children, Component, ComponentTypeId, Disabled, Entity, FixedTimestep, Name, Parent, Schedule, World,
 };
 use acacia_script_time::time::TimeResource;
 
@@ -248,12 +247,7 @@ fn run_both(
     records: &[ScriptRecord],
     populate: impl Fn(&mut World, &NativeScriptRegistry),
     frames: usize,
-) -> (
-    World,
-    Arc<NativeScriptRegistry>,
-    World,
-    Arc<NativeScriptRegistry>,
-) {
+) -> (World, Arc<NativeScriptRegistry>, World, Arc<NativeScriptRegistry>) {
     let (dw, dr) = run_mode(records, true, &populate, frames);
     let (ew, er) = run_mode(records, false, &populate, frames);
     (dw, dr, ew, er)
@@ -269,10 +263,7 @@ pub(super) fn spawn_scripted(world: &mut World, name: &str) -> Entity {
 /// Attach every staged script, asserting `expected` instances attached (parity
 /// with the runner suite's helper).
 fn attach_all(world: &mut World, registry: &NativeScriptRegistry, expected: usize) {
-    assert_eq!(
-        attach_pending_native_scripts(world, registry).attached,
-        expected,
-    );
+    assert_eq!(attach_pending_native_scripts(world, registry).attached, expected,);
 }
 
 // ---- Observable-state capture -----------------------------------------------
@@ -345,9 +336,7 @@ pub(super) fn scripts<T: Clone + 'static>(world: &World, cid: ComponentTypeId) -
     entities.sort_by_key(|e| e.index());
     let mut out = Vec::new();
     for e in entities {
-        if let Some(value) =
-            crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), e, cid)
-        {
+        if let Some(value) = crate::access::read_component::<T>(acacia_ecs::WorldAccess::from_shared(world), e, cid) {
             out.push((e.index(), value.clone()));
         }
     }

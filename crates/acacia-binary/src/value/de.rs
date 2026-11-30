@@ -6,8 +6,8 @@ use alloc::vec::{self, Vec};
 use core::fmt;
 
 use serde::de::{
-    self, DeserializeSeed, Deserializer, EnumAccess, Error as _, IntoDeserializer, MapAccess,
-    SeqAccess, VariantAccess, Visitor,
+    self, DeserializeSeed, Deserializer, EnumAccess, Error as _, IntoDeserializer, MapAccess, SeqAccess, VariantAccess,
+    Visitor,
 };
 use serde::{Deserialize, forward_to_deserialize_any};
 
@@ -118,9 +118,7 @@ impl<'de> Deserializer<'de> for Value {
             Self::String(value) | Self::Datetime(value) => visitor.visit_string(value),
             Self::Integer(value) => visitor.visit_i64(value),
             Self::Float(value) if value.is_finite() => visitor.visit_f64(value),
-            Self::Float(_) => Err(ValueError::message(
-                "non-finite float cannot be deserialized",
-            )),
+            Self::Float(_) => Err(ValueError::message("non-finite float cannot be deserialized")),
             Self::Boolean(value) => visitor.visit_bool(value),
             Self::Array(values) => visitor.visit_seq(ValueSeqAccess {
                 values: values.into_iter(),
@@ -143,27 +141,17 @@ impl<'de> Deserializer<'de> for Value {
     where
         V: Visitor<'de>,
     {
-        Err(ValueError::message(
-            "unit has no Acacia value representation",
-        ))
+        Err(ValueError::message("unit has no Acacia value representation"))
     }
 
-    fn deserialize_unit_struct<V>(
-        self,
-        _name: &'static str,
-        visitor: V,
-    ) -> Result<V::Value, Self::Error>
+    fn deserialize_unit_struct<V>(self, _name: &'static str, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de>,
     {
         self.deserialize_unit(visitor)
     }
 
-    fn deserialize_newtype_struct<V>(
-        self,
-        _name: &'static str,
-        visitor: V,
-    ) -> Result<V::Value, Self::Error>
+    fn deserialize_newtype_struct<V>(self, _name: &'static str, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de>,
     {
@@ -181,10 +169,7 @@ impl<'de> Deserializer<'de> for Value {
     {
         match self {
             Self::String(variant) | Self::Datetime(variant) => {
-                visitor.visit_enum(ValueEnumAccess {
-                    variant,
-                    value: None,
-                })
+                visitor.visit_enum(ValueEnumAccess { variant, value: None })
             }
             Self::Table(mut values) if values.len() == 1 => {
                 let (variant, value) = values.pop_first().expect("table length checked");
@@ -223,10 +208,7 @@ impl<'de> SeqAccess<'de> for ValueSeqAccess {
     where
         T: DeserializeSeed<'de>,
     {
-        self.values
-            .next()
-            .map(|value| seed.deserialize(value))
-            .transpose()
+        self.values.next().map(|value| seed.deserialize(value)).transpose()
     }
 
     fn size_hint(&self) -> Option<usize> {
@@ -324,11 +306,7 @@ impl<'de> VariantAccess<'de> for ValueVariantAccess {
         self.value("tuple")?.deserialize_seq(visitor)
     }
 
-    fn struct_variant<V>(
-        self,
-        _fields: &'static [&'static str],
-        visitor: V,
-    ) -> Result<V::Value, Self::Error>
+    fn struct_variant<V>(self, _fields: &'static [&'static str], visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'de>,
     {

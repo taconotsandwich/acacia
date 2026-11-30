@@ -40,11 +40,9 @@ fn force_buffer_impulse_produces_analytical_delta_v() {
     app.update();
 
     // Apply the impulse exactly once, then integrate `ticks` further steps.
-    app.world.resource_mut::<ForceBuffer2D>().add(
-        e,
-        Vec2::new(impulse_x, 0.0),
-        ForceMode2D::Impulse,
-    );
+    app.world
+        .resource_mut::<ForceBuffer2D>()
+        .add(e, Vec2::new(impulse_x, 0.0), ForceMode2D::Impulse);
     for _ in 0..ticks {
         app.update();
     }
@@ -178,11 +176,7 @@ fn multi_world_bodies_are_isolated() {
     let p1 = app.world.get::<GlobalTransform2D>(e1).unwrap().position;
 
     // World-0 body must have fallen (gravity at -9.81).
-    assert!(
-        p0.y < 5.0,
-        "world-0 body should fall under gravity, y was {}",
-        p0.y
-    );
+    assert!(p0.y < 5.0, "world-0 body should fall under gravity, y was {}", p0.y);
     // World-1 body must NOT move — its world's gravity is zero, and the
     // world-0 body's collider must not exist in world 1 (so no contact force
     // from coincident spawn position).

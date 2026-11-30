@@ -33,10 +33,7 @@ pub(super) fn restyle_custom_property_readers(
     while slot < dom.nodes[node as usize].children.len() {
         let child = dom.nodes[node as usize].children[slot];
         slot += 1;
-        let dependencies = nodes[child as usize]
-            .computed_style
-            .custom_dependencies
-            .clone();
+        let dependencies = nodes[child as usize].computed_style.custom_dependencies.clone();
         let inherited: Cow<'_, [&str]> = if changed.iter().any(|name| dependencies.declares(name)) {
             Cow::Owned(
                 changed
@@ -56,8 +53,7 @@ pub(super) fn restyle_custom_property_readers(
             continue;
         }
         let current = &nodes[child as usize].computed_style.custom_properties;
-        let environment =
-            acacia_ui_style::CustomProperties::inherit_changes(current, environment, &inherited);
+        let environment = acacia_ui_style::CustomProperties::inherit_changes(current, environment, &inherited);
         nodes[child as usize].computed_style.custom_properties = environment.clone();
         restyle_custom_property_readers(dom, nodes, child, &inherited, &environment);
     }
@@ -127,16 +123,9 @@ pub(super) fn restyle_surface_readers(
 /// pass over the document rather than a walk down it, and each axis is asked
 /// separately: a window that grew only wider leaves the `vh` lengths alone.
 /// A canvas that had no viewport yet has both axes to answer for.
-fn restyle_viewport_readers(
-    nodes: &mut [MountedNode],
-    previous: Option<Viewport>,
-    viewport: Viewport,
-) {
+fn restyle_viewport_readers(nodes: &mut [MountedNode], previous: Option<Viewport>, viewport: Viewport) {
     let (width_changed, height_changed) = match previous {
-        Some(previous) => (
-            previous.width != viewport.width,
-            previous.height != viewport.height,
-        ),
+        Some(previous) => (previous.width != viewport.width, previous.height != viewport.height),
         None => (true, true),
     };
     if !width_changed && !height_changed {
@@ -144,9 +133,7 @@ fn restyle_viewport_readers(
     }
     for node in nodes.iter_mut() {
         let dependencies = node.computed_style.unit_dependencies;
-        if (width_changed && dependencies.viewport_width())
-            || (height_changed && dependencies.viewport_height())
-        {
+        if (width_changed && dependencies.viewport_width()) || (height_changed && dependencies.viewport_height()) {
             node.mark(DirtyFlags::STYLE_DIRTY);
         }
     }
@@ -159,11 +146,7 @@ fn restyle_viewport_readers(
 /// about together: an element that read any of them is read again when any of
 /// them moves, which is a single pass over the document rather than a walk down
 /// it, because an `env()` says nothing about where its element sits.
-fn restyle_safe_area_readers(
-    nodes: &mut [MountedNode],
-    previous: Option<SafeArea>,
-    safe_area: SafeArea,
-) {
+fn restyle_safe_area_readers(nodes: &mut [MountedNode], previous: Option<SafeArea>, safe_area: SafeArea) {
     if previous == Some(safe_area) {
         return;
     }
@@ -180,12 +163,7 @@ fn restyle_safe_area_readers(
 /// The root's font size is document-wide: an element holds it to resolve the
 /// `rem` lengths written on it, so the value is carried down to all of them
 /// while only the elements that used it are read again.
-pub(super) fn restyle_root_font_size_readers(
-    dom: &DomTree,
-    nodes: &mut [MountedNode],
-    node: u32,
-    root_font_size: f32,
-) {
+pub(super) fn restyle_root_font_size_readers(dom: &DomTree, nodes: &mut [MountedNode], node: u32, root_font_size: f32) {
     let mut slot = 0;
     while slot < dom.nodes[node as usize].children.len() {
         let child = dom.nodes[node as usize].children[slot];

@@ -14,8 +14,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer,
-    AudioOutputMode, AudioState, PlayOptions, TimeStretchOptions, VoiceId, VoiceState,
+    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode,
+    AudioState, PlayOptions, TimeStretchOptions, VoiceId, VoiceState,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -68,9 +68,7 @@ pub struct AuditionClip {
 impl AuditionClip {
     /// The source frames of these seconds, cut off at the end of the clip.
     fn frames_of(&self, seconds: &Range<f32>) -> Range<u64> {
-        let frame = |seconds: f32| {
-            ((f64::from(seconds) * f64::from(self.sample_rate)).round() as u64).min(self.frames)
-        };
+        let frame = |seconds: f32| ((f64::from(seconds) * f64::from(self.sample_rate)).round() as u64).min(self.frames);
         frame(seconds.start)..frame(seconds.end)
     }
 
@@ -143,11 +141,7 @@ impl Selected {
 
     /// Change what the voice does, when there is one, and what the next starts
     /// with, in that order, so that a refused change is not remembered.
-    pub(super) fn change(
-        &mut self,
-        change: Audition,
-        mut engine: Option<&mut Engine>,
-    ) -> Result<(), String> {
+    pub(super) fn change(&mut self, change: Audition, mut engine: Option<&mut Engine>) -> Result<(), String> {
         match change {
             Audition::Pause => {
                 if let Some(engine) = engine {
@@ -293,8 +287,8 @@ impl Engine {
     /// Play the clip as `selected` says, if there is an output to play it on.
     pub(super) fn start(selected: &Selected) -> Result<Started, String> {
         let file = &selected.clip.file;
-        let (mut app, clip) = Self::load(file, selected.output)
-            .map_err(|error| format!("{}: {error}", file.display()))?;
+        let (mut app, clip) =
+            Self::load(file, selected.output).map_err(|error| format!("{}: {error}", file.display()))?;
         let manual = selected.output == PreviewOutput::Manual;
         if let Err(error) = selected.output.open(&mut app) {
             return Ok(Started::Silent {
@@ -310,10 +304,7 @@ impl Engine {
                 &PlayOptions {
                     start_seconds: settings.start,
                     looping: settings.looped.is_some(),
-                    loop_region: settings
-                        .looped
-                        .as_ref()
-                        .map(|seconds| selected.clip.frames_of(seconds)),
+                    loop_region: settings.looped.as_ref().map(|seconds| selected.clip.frames_of(seconds)),
                     playback_rate: settings.rate,
                     time_stretch: settings.stretch,
                     ..PlayOptions::default()
@@ -337,8 +328,7 @@ impl Engine {
             let buffer_size = self.app.world.resource::<AudioConfig>().buffer_size as usize;
             // Manual output discards PCM. Keep catch-up work to one buffer so
             // a slow renderer still returns to the preview's control queue.
-            let frames =
-                ((self.rendered_at.elapsed().as_secs_f64() * rate) as usize).min(buffer_size);
+            let frames = ((self.rendered_at.elapsed().as_secs_f64() * rate) as usize).min(buffer_size);
             self.rendered_at = Instant::now();
             if state.render(frames).is_err() {
                 return false;
@@ -346,11 +336,7 @@ impl Engine {
             drop(state);
         }
         self.app.update();
-        self.app
-            .world
-            .resource::<AudioState>()
-            .voice_state(self.voice)
-            != VoiceState::Inactive
+        self.app.world.resource::<AudioState>().voice_state(self.voice) != VoiceState::Inactive
     }
 
     pub(super) fn holds(&self) -> Held {
@@ -366,12 +352,7 @@ impl Engine {
     }
 
     pub(super) fn transport(&self) -> Transport {
-        match self
-            .app
-            .world
-            .resource::<AudioState>()
-            .voice_state(self.voice)
-        {
+        match self.app.world.resource::<AudioState>().voice_state(self.voice) {
             VoiceState::Paused => Transport::Paused,
             VoiceState::Inactive => Transport::Stopped,
             _ => Transport::Playing,
@@ -424,28 +405,15 @@ impl Engine {
     /// reads what comes out.
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
-        acacia_benchmark_support::wait_until(
-            "stream did not supply the next render block",
-            None,
-            || {
-                let buffers = self
-                    .app
-                    .world
-                    .resource::<AudioState>()
-                    .stream_buffer_status();
-                if buffers.active_decoders == 0 || buffers.buffered_frames >= frames as u64 {
-                    return Some(());
-                }
+        acacia_benchmark_support::wait_until("stream did not supply the next render block", None, || {
+            let buffers = self.app.world.resource::<AudioState>().stream_buffer_status();
+            if buffers.active_decoders == 0 || buffers.buffered_frames >= frames as u64 {
+                return Some(());
+            }
 
-                None
-            },
-        );
-        let output = self
-            .app
-            .world
-            .resource::<AudioState>()
-            .render(frames)
-            .unwrap();
+            None
+        });
+        let output = self.app.world.resource::<AudioState>().render(frames).unwrap();
         self.app.update();
         output
     }

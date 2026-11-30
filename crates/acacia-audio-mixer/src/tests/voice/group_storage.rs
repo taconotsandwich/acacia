@@ -16,9 +16,7 @@ fn gate_admission_retains_its_charge_until_the_last_owner_releases_it() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let gate = Arc::new(GroupStart::new(std::iter::empty(), &memory).unwrap());
     let bytes = memory.usage(None).reserved_bytes;
     assert_eq!(
@@ -37,18 +35,14 @@ fn progress_admission_preserves_its_gate_on_refusal_and_retains_shared_ownership
     let memory = AudioMemory::default();
     let gate = Arc::new(GroupStart::new(std::iter::empty(), &memory).unwrap());
     let baseline = memory.usage(None).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), baseline)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), baseline).unwrap();
     assert!(matches!(
         TransitionProgress::new(Arc::clone(&gate), 100, &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     assert_eq!(Arc::strong_count(&gate), 1);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let progress = Arc::new(TransitionProgress::new(Arc::clone(&gate), 100, &memory).unwrap());
     let bytes = memory.usage(None).reserved_bytes;
     assert_eq!(

@@ -20,10 +20,9 @@ fn ui_document_style_route_validation_snapshot() {
         "#panel-root {\n  padding: 10px;\n  color: white;\n}\n",
     )
     .unwrap();
-    let markup = std::fs::read_to_string(&document_file).unwrap().replace(
-        "<head>",
-        "<head>\n<link rel=\"stylesheet\" href=\"theme.css\" />",
-    );
+    let markup = std::fs::read_to_string(&document_file)
+        .unwrap()
+        .replace("<head>", "<head>\n<link rel=\"stylesheet\" href=\"theme.css\" />");
     std::fs::write(&document_file, markup).unwrap();
     dispatch_ok(&mut host, refresh_scan_only_request());
     let asset_id = asset_id_for_path(&host, &document_path);
@@ -58,16 +57,10 @@ fn ui_document_style_route_validation_snapshot() {
         &mut host,
         EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.NextUndoLabel"),
     );
-    let undo = dispatch_json(
-        &mut host,
-        EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"),
-    );
+    let undo = dispatch_json(&mut host, EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
     assert!(undo["error"].is_null(), "undo failed: {undo:?}");
     let css_after_undo = std::fs::read_to_string(&stylesheet_file).unwrap();
-    let redo = dispatch_json(
-        &mut host,
-        EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Redo"),
-    );
+    let redo = dispatch_json(&mut host, EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Redo"));
     assert!(redo["error"].is_null(), "redo failed: {redo:?}");
     let css_after_redo = std::fs::read_to_string(&stylesheet_file).unwrap();
 

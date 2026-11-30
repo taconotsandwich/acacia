@@ -18,17 +18,11 @@ pub struct EnvironmentPlugin;
 impl Plugin for EnvironmentPlugin {
     fn build(&self, app: &mut App) {
         app.world.register_component::<Atmosphere>("Atmosphere");
-        acacia_zone::register_zone_override::<crate::atmosphere_zone::AtmosphereOverride>(
-            &mut app.world,
-        );
-        app.world
-            .register_component::<VolumetricFog>("VolumetricFog");
+        acacia_zone::register_zone_override::<crate::atmosphere_zone::AtmosphereOverride>(&mut app.world);
+        app.world.register_component::<VolumetricFog>("VolumetricFog");
         app.world.register_component::<SkyCubemap>("SkyCubemap");
-        app.world
-            .register_component::<VolumetricClouds>("VolumetricClouds");
-        acacia_zone::register_zone_override::<crate::cloud_zone::CloudCoverageOverride>(
-            &mut app.world,
-        );
+        app.world.register_component::<VolumetricClouds>("VolumetricClouds");
+        acacia_zone::register_zone_override::<crate::cloud_zone::CloudCoverageOverride>(&mut app.world);
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_atmosphere_descriptor(registry);
             register_sky_cubemap_descriptor(registry);
@@ -42,9 +36,7 @@ impl Plugin for EnvironmentPlugin {
             use acacia_render::RenderOutputPreparers;
             use acacia_render3d::{AuthoredSkyCubemap, EnvironmentPasses};
 
-            use crate::atmosphere_luts::{
-                AtmosphereLuts, AtmospherePasses, prepare_atmosphere_luts, prepare_sky_view,
-            };
+            use crate::atmosphere_luts::{AtmosphereLuts, AtmospherePasses, prepare_atmosphere_luts, prepare_sky_view};
             use crate::environment_capture::{EnvironmentCapture, prepare_environment_capture};
 
             app.add_resource(AtmosphereLuts::default());
@@ -60,11 +52,8 @@ impl Plugin for EnvironmentPlugin {
                 "PrepareCloudSun",
                 crate::cloud_shadows::prepare_sun,
             );
-            app.schedule.configure_set_order(
-                acacia_ecs::Phase::PreRender,
-                "PrepareCloudSun",
-                "PrepareLights",
-            );
+            app.schedule
+                .configure_set_order(acacia_ecs::Phase::PreRender, "PrepareCloudSun", "PrepareLights");
             app.add_system(
                 acacia_ecs::Phase::PreRender,
                 crate::cloud_noise_upload::prepare_cloud_noise,
@@ -73,10 +62,7 @@ impl Plugin for EnvironmentPlugin {
             // Exclusive, so it runs after the tables' system in the phase.
             app.add_resource(EnvironmentCapture::default());
             app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_environment_capture);
-            let mut preparers = app
-                .world
-                .remove_resource::<RenderOutputPreparers>()
-                .unwrap_or_default();
+            let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();
             preparers.register(&[], crate::atmosphere_luts::prepare_atmosphere_lighting);
             preparers.register(&[], crate::cloud_shadows::prepare_view);
             preparers.register(&["acacia::sky"], prepare_sky_view);

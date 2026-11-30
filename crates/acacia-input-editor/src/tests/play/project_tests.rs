@@ -6,8 +6,7 @@ use acacia_editor_runtime::test_support::write_test_manifest;
 use acacia_script_rs::ScriptCtx;
 use acacia_test::native::{self, ScriptTest, TestContext, TestStep};
 use acacia_test::{
-    ProjectTestWorker, TestFailure, TestOptions, TestResult, TestSessionRequest,
-    TestSessionResponse, acacia_test,
+    ProjectTestWorker, TestFailure, TestOptions, TestResult, TestSessionRequest, TestSessionResponse, acacia_test,
 };
 use acacia_ui_mount::{UiDocumentStore, presentation_checked};
 
@@ -15,28 +14,16 @@ use acacia_ui_mount::{UiDocumentStore, presentation_checked};
 #[derive(Default)]
 struct WaitingCase;
 impl ScriptTest for WaitingCase {
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        _: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, _: &mut TestContext) -> Result<TestStep, TestFailure> {
         Ok(TestStep::WaitFrames(10))
     }
-    fn after_each(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.attach_text("cleanup.txt", "canceled");
         Ok(())
     }
 }
 
-fn start(
-    name: &str,
-    max_frames: u64,
-    packages: &[&str],
-) -> (tempfile::TempDir, RuntimePlayBackend) {
+fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile::TempDir, RuntimePlayBackend) {
     let directory = tempfile::tempdir().unwrap();
     write_test_manifest(directory.path(), packages, "");
     let descriptor = native::discover()
@@ -58,10 +45,7 @@ fn start(
             update_baselines: false,
         })
         .unwrap();
-    assert!(
-        matches!(response, TestSessionResponse::Progress { .. }),
-        "{response:?}"
-    );
+    assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");
     (directory, backend)
 }
 
@@ -116,11 +100,8 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
                 face_camera: false,
             },
         );
-        app.world
-            .resource_mut::<UiDocumentStore>()
-            .insert(canvas, mounted);
-        app.world
-            .insert_resource(acacia_window::WindowInputFrames::default());
+        app.world.resource_mut::<UiDocumentStore>().insert(canvas, mounted);
+        app.world.insert_resource(acacia_window::WindowInputFrames::default());
         acacia_ui_mount::systems::ui_frame_context_system(&mut app.world);
         acacia_ui_mount::systems::style::ui_style_resolution_system(&mut app.world);
         acacia_ui_mount::systems::layout::ui_layout_system(&mut app.world);
@@ -133,16 +114,8 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
             action,
         )
     };
-    perform(
-        &mut backend,
-        acacia_test::UiTestAction::ExpectChecked { value: false },
-    )
-    .unwrap();
-    let failure = perform(
-        &mut backend,
-        acacia_test::UiTestAction::ExpectChecked { value: true },
-    )
-    .unwrap_err();
+    perform(&mut backend, acacia_test::UiTestAction::ExpectChecked { value: false }).unwrap();
+    let failure = perform(&mut backend, acacia_test::UiTestAction::ExpectChecked { value: true }).unwrap_err();
     assert_eq!(failure.expected.as_deref(), Some(&serde_json::json!(true)));
     assert_eq!(failure.actual.as_deref(), Some(&serde_json::json!(false)));
     perform(&mut backend, acacia_test::UiTestAction::Click).unwrap();
@@ -156,11 +129,7 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         let mounted = store.get(canvas).unwrap();
         assert!(presentation_checked(mounted, mounted.element_handle("choice").unwrap()).unwrap());
     }
-    perform(
-        &mut backend,
-        acacia_test::UiTestAction::ExpectChecked { value: true },
-    )
-    .unwrap();
+    perform(&mut backend, acacia_test::UiTestAction::ExpectChecked { value: true }).unwrap();
     assert!(
         acacia_test_host::Host::execute_ui(
             &mut backend,

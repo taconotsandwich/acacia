@@ -42,11 +42,7 @@ impl ChannelNode<'_> {
     /// Starts a transition to `target`, blending from state `previous`.
     fn begin(&self, blob: &mut [u8], previous: usize, target: u16, duration: f32) {
         let offset = self.offset;
-        write_u16(
-            blob,
-            offset + PLAYBACK_CHANNEL_PREVIOUS_OFFSET,
-            previous as u16,
-        );
+        write_u16(blob, offset + PLAYBACK_CHANNEL_PREVIOUS_OFFSET, previous as u16);
         write_u16(blob, offset + PLAYBACK_CHANNEL_TARGET_OFFSET, target);
         write_f32(blob, offset + PLAYBACK_CHANNEL_ELAPSED_OFFSET, 0.0);
         write_f32(blob, offset + PLAYBACK_CHANNEL_DURATION_OFFSET, duration);
@@ -130,21 +126,19 @@ impl Evaluation<'_, '_, '_, '_> {
     fn heaviest_clip(&self, node: &ChannelNode<'_>, index: usize) -> Option<&SampledClipRange> {
         let slot = state_output_slot(self.nodes, &node.states[index])?;
         let clips = self.slot_sampled_clips.get(usize::from(slot))?;
-        clips.iter().fold(
-            None,
-            |heaviest: Option<&SampledClipRange>, clip| match heaviest {
+        clips
+            .iter()
+            .fold(None, |heaviest: Option<&SampledClipRange>, clip| match heaviest {
                 Some(heaviest) if heaviest.weight >= clip.weight => Some(heaviest),
                 _ => Some(clip),
-            },
-        )
+            })
     }
 
     /// The cursor of the heaviest clip state `index` sampled, over that clip's
     /// duration.
     fn normalized_time(&self, node: &ChannelNode<'_>, index: usize) -> Option<f32> {
         let heaviest = self.heaviest_clip(node, index)?;
-        let clip = resolve_clip_asset(self.ctx.asset_server, heaviest.clip_id)
-            .filter(|clip| clip.duration > 0.0)?;
+        let clip = resolve_clip_asset(self.ctx.asset_server, heaviest.clip_id).filter(|clip| clip.duration > 0.0)?;
         let time = heaviest.cursor / clip.duration;
         Some(if clip.loop_mode == crate::clip::LoopMode::Once {
             time.clamp(0.0, 1.0)
@@ -238,9 +232,7 @@ impl Evaluation<'_, '_, '_, '_> {
         let target_slot = state_output_slot(self.nodes, &node.states[target]);
 
         // The slot is taken out while the sides are read from the arena.
-        let empty = PoseBuffer {
-            transforms: Vec::new(),
-        };
+        let empty = PoseBuffer { transforms: Vec::new() };
         let mut shown = std::mem::replace(self.arena.slot_mut(out), empty);
         let (from, to) = self.sides(node);
         let blended = blend_sides(from, to, alpha, &mut shown);
@@ -253,10 +245,7 @@ impl Evaluation<'_, '_, '_, '_> {
                         .unwrap_or_default()
                 };
                 let samples = combine_weighted_sampled_clips(
-                    &[
-                        (clips(previous_slot), 1.0 - weight),
-                        (clips(target_slot), weight),
-                    ],
+                    &[(clips(previous_slot), 1.0 - weight), (clips(target_slot), weight)],
                     false,
                 );
                 set_slot_sampled_clips(&mut self.slot_sampled_clips, out, samples);
@@ -356,11 +345,7 @@ impl Evaluation<'_, '_, '_, '_> {
     }
 
     /// A copy of the pose state `index` shows.
-    fn state_pose(
-        &self,
-        node: &ChannelNode<'_>,
-        index: usize,
-    ) -> Option<(PoseBuffer, RootMotionDelta)> {
+    fn state_pose(&self, node: &ChannelNode<'_>, index: usize) -> Option<(PoseBuffer, RootMotionDelta)> {
         let (pose, delta) = self.state_side(node, index)?;
         Some((pose.clone(), delta))
     }
@@ -370,9 +355,7 @@ impl Evaluation<'_, '_, '_, '_> {
     fn sides(&self, node: &ChannelNode<'_>) -> (Option<Side<'_>>, Option<Side<'_>>) {
         let previous = node.read(self.state, PLAYBACK_CHANNEL_PREVIOUS_OFFSET);
         let target = node.read(self.state, PLAYBACK_CHANNEL_TARGET_OFFSET);
-        let from = self
-            .frozen(node)
-            .or_else(|| self.state_side(node, previous));
+        let from = self.frozen(node).or_else(|| self.state_side(node, previous));
         (from, self.state_side(node, target))
     }
 

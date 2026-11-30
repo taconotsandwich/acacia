@@ -33,10 +33,7 @@ impl EditorSession {
             let selected = match property_value_to_reference_type(requested) {
                 Ok(selected) => selected,
                 Err(message) => {
-                    return EditorHostResponse::error(
-                        EditorHostErrorKind::InvalidArguments,
-                        message,
-                    );
+                    return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message);
                 }
             };
             if running {

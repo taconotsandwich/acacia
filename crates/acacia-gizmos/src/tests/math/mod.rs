@@ -8,10 +8,7 @@ const WIDTH: u32 = 800;
 const HEIGHT: u32 = 600;
 
 fn assert_f32_near(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < EPSILON,
-        "expected {expected}, got {actual}"
-    );
+    assert!((actual - expected).abs() < EPSILON, "expected {expected}, got {actual}");
 }
 
 fn assert_f64_near(actual: f64, expected: f64) {
@@ -40,12 +37,7 @@ fn test_view_projection() -> Mat4 {
         CAMERA_TARGET[2] as f32,
     ]);
     let view = look_at_mat4(eye, target, Vec3::Y);
-    let projection = perspective(
-        CAMERA_FOV_Y as f32,
-        WIDTH as f32 / HEIGHT as f32,
-        0.1,
-        1000.0,
-    );
+    let projection = perspective(CAMERA_FOV_Y as f32, WIDTH as f32 / HEIGHT as f32, 0.1, 1000.0);
     projection * view
 }
 
@@ -75,18 +67,9 @@ fn tool_and_axis_string_mappings_are_closed() {
 #[test]
 fn screen_scale_tracks_distance_and_enforces_its_minimum() {
     assert_f32_near(gizmo_screen_scale(Vec3::ZERO, Vec3::ZERO), 0.1);
-    assert_f32_near(
-        gizmo_screen_scale(Vec3::new(0.0, 0.0, 0.5), Vec3::ZERO),
-        0.1,
-    );
-    assert_f32_near(
-        gizmo_screen_scale(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO),
-        0.3,
-    );
-    assert_f32_near(
-        gizmo_screen_scale(Vec3::new(0.0, 3.0, 4.0), Vec3::ZERO),
-        0.75,
-    );
+    assert_f32_near(gizmo_screen_scale(Vec3::new(0.0, 0.0, 0.5), Vec3::ZERO), 0.1);
+    assert_f32_near(gizmo_screen_scale(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO), 0.3);
+    assert_f32_near(gizmo_screen_scale(Vec3::new(0.0, 3.0, 4.0), Vec3::ZERO), 0.75);
 }
 
 #[test]
@@ -95,12 +78,7 @@ fn distance_scaled_handles_keep_the_same_projected_length() {
     let height = 600;
     let eye = Vec3::ZERO;
     let view = look_at_mat4(eye, -Vec3::Z, Vec3::Y);
-    let projection = perspective(
-        std::f32::consts::FRAC_PI_3,
-        width as f32 / height as f32,
-        0.1,
-        1000.0,
-    );
+    let projection = perspective(std::f32::consts::FRAC_PI_3, width as f32 / height as f32, 0.1, 1000.0);
     let view_projection = projection * view;
 
     let projected_lengths: Vec<f64> = [5.0_f32, 20.0]
@@ -108,10 +86,8 @@ fn distance_scaled_handles_keep_the_same_projected_length() {
         .map(|distance| {
             let origin = Vec3::new(0.0, 0.0, -distance);
             let tip = origin + Vec3::X * gizmo_screen_scale(origin, eye);
-            let origin_screen =
-                world_to_screen(origin, &view_projection, width, height).expect("visible origin");
-            let tip_screen =
-                world_to_screen(tip, &view_projection, width, height).expect("visible tip");
+            let origin_screen = world_to_screen(origin, &view_projection, width, height).expect("visible origin");
+            let tip_screen = world_to_screen(tip, &view_projection, width, height).expect("visible tip");
             (tip_screen.0 - origin_screen.0).hypot(tip_screen.1 - origin_screen.1)
         })
         .collect();
@@ -126,13 +102,11 @@ fn world_to_screen_projects_known_points_and_rejects_points_behind_camera() {
     let projection = perspective(std::f32::consts::FRAC_PI_2, 2.0, 0.1, 1000.0);
     let view_projection = projection * view;
 
-    let center =
-        world_to_screen(Vec3::ZERO, &view_projection, 200, 100).expect("origin is visible");
+    let center = world_to_screen(Vec3::ZERO, &view_projection, 200, 100).expect("origin is visible");
     assert_f64_near(center.0, 100.0);
     assert_f64_near(center.1, 50.0);
 
-    let upper_right = world_to_screen(Vec3::new(10.0, 5.0, 0.0), &view_projection, 200, 100)
-        .expect("point is visible");
+    let upper_right = world_to_screen(Vec3::new(10.0, 5.0, 0.0), &view_projection, 200, 100).expect("point is visible");
     assert_f64_near(upper_right.0, 150.0);
     assert_f64_near(upper_right.1, 25.0);
 
@@ -232,8 +206,7 @@ fn linear_gizmo_hit_test_selects_every_axis_for_move_and_scale() {
             (Vec3::Z, GizmoAxis::Z),
         ] {
             let handle_point = entity_position + direction * scale * 0.85;
-            let click = world_to_screen(handle_point, &view_projection, WIDTH, HEIGHT)
-                .expect("handle is visible");
+            let click = world_to_screen(handle_point, &view_projection, WIDTH, HEIGHT).expect("handle is visible");
 
             assert_eq!(
                 gizmo_hit_test(
@@ -286,8 +259,7 @@ fn rotate_gizmo_hit_test_selects_each_colored_ring() {
 
     for (u_axis, v_axis, expected_axis) in rings {
         let ring_point = entity_position + (u_axis + v_axis).normalize() * scale;
-        let click =
-            world_to_screen(ring_point, &view_projection, WIDTH, HEIGHT).expect("ring is visible");
+        let click = world_to_screen(ring_point, &view_projection, WIDTH, HEIGHT).expect("ring is visible");
 
         assert_eq!(
             gizmo_hit_test(

@@ -42,10 +42,7 @@ thread_local! {
 struct Instantiator;
 
 impl DeserializeFields for Instantiator {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _f: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _f: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -65,10 +62,7 @@ impl Awake for Instantiator {
 struct PanickingAttachHook;
 
 impl DeserializeFields for PanickingAttachHook {
-    fn acacia_deserialize_fields(
-        &mut self,
-        _f: &AuthoredScriptFields,
-    ) -> Result<(), AuthoredFieldError> {
+    fn acacia_deserialize_fields(&mut self, _f: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
         Ok(())
     }
 }
@@ -89,14 +83,8 @@ fn reserved_root() -> Entity {
 /// closed, no command survived, and the entity set is what it was before.
 fn assert_rolled_back(world: &World, before: &[Entity]) {
     let root = reserved_root();
-    assert!(
-        !world.is_alive(root),
-        "the rollback releases the reserved clone root"
-    );
-    assert!(
-        !script_commands::is_deferred(),
-        "the window closes on the way out"
-    );
+    assert!(!world.is_alive(root), "the rollback releases the reserved clone root");
+    assert!(!script_commands::is_deferred(), "the window closes on the way out");
     assert!(
         script_commands::take_commands().is_empty(),
         "the clone command is discarded"
@@ -121,14 +109,7 @@ fn unwinding_dispatch_releases_the_clone_root_the_callback_reserved() {
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         let mut scope = DeferredWorldScope::enter(&mut world);
-        let mut cx = ScriptCtx::new(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&*scope.world()),
-            &seams,
-        );
+        let mut cx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&*scope.world()), &seams);
         let mut script = Instantiator;
         script.awake(&mut cx);
     }));

@@ -24,10 +24,7 @@ fn corners_of(geometry: DisplayGeometry, coded: [f32; 2]) -> [[f32; 2]; 4] {
 fn the_identity_shows_the_coded_picture_as_it_is() {
     let geometry = DisplayGeometry::default();
     assert!(geometry.is_identity());
-    assert_eq!(
-        geometry.sample_transform([1920.0, 1080.0]),
-        IDENTITY_TRANSFORM
-    );
+    assert_eq!(geometry.sample_transform([1920.0, 1080.0]), IDENTITY_TRANSFORM);
     assert_eq!(geometry.display_size([1920.0, 1080.0]), [1920.0, 1080.0]);
 }
 
@@ -39,10 +36,7 @@ fn a_quarter_turn_clockwise_lifts_the_coded_bottom_left_to_the_top_left() {
         rotation: Rotation::Cw90,
         ..Default::default()
     };
-    assert_eq!(
-        corners(geometry),
-        [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]
-    );
+    assert_eq!(corners(geometry), [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]);
     assert_eq!(geometry.display_size([1920.0, 1080.0]), [1080.0, 1920.0]);
 }
 
@@ -57,11 +51,7 @@ fn the_three_turns_agree_with_turning_three_times() {
     // Each turn is the one before it with its corners shifted round by one,
     // which is what "the same turn again" means for a square's corners.
     let none = turn(Rotation::None);
-    for (rotation, shift) in [
-        (Rotation::Cw90, 1),
-        (Rotation::Cw180, 2),
-        (Rotation::Cw270, 3),
-    ] {
+    for (rotation, shift) in [(Rotation::Cw90, 1), (Rotation::Cw180, 2), (Rotation::Cw270, 3)] {
         let turned = turn(rotation);
         for corner in 0..4 {
             assert_eq!(
@@ -79,10 +69,7 @@ fn a_mirror_exchanges_the_left_and_right_edges() {
         mirrored: true,
         ..Default::default()
     };
-    assert_eq!(
-        corners(geometry),
-        [[1.0, 0.0], [0.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
-    );
+    assert_eq!(corners(geometry), [[1.0, 0.0], [0.0, 0.0], [0.0, 1.0], [1.0, 1.0]]);
 }
 
 /// The mirror is applied in coded space, before the rotation. Applying it
@@ -96,10 +83,7 @@ fn a_mirror_under_a_quarter_turn_flips_the_coded_axis_not_the_displayed_one() {
         mirrored: true,
         ..Default::default()
     };
-    assert_eq!(
-        corners(geometry),
-        [[1.0, 1.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]]
-    );
+    assert_eq!(corners(geometry), [[1.0, 1.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]]);
 }
 
 #[test]
@@ -124,10 +108,7 @@ fn a_crop_maps_the_displayed_corners_onto_the_visible_rectangle() {
     // The same rectangle stated against a picture that is already exactly that
     // size trims nothing, which is what a container repeating the coded size
     // as a display size means.
-    assert_eq!(
-        geometry.sample_transform([1920.0, 1080.0]),
-        IDENTITY_TRANSFORM
-    );
+    assert_eq!(geometry.sample_transform([1920.0, 1080.0]), IDENTITY_TRANSFORM);
 }
 
 /// A crop reaching outside the coded picture would sample past a plane's own
@@ -146,10 +127,7 @@ fn a_crop_outside_the_coded_picture_is_clamped_rather_than_trusted() {
     let m = geometry.sample_transform([640.0, 480.0]);
     assert!(m.iter().all(|value| value.is_finite()), "{m:?}");
     for [x, y] in corners_of(geometry, [640.0, 480.0]) {
-        assert!(
-            (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y),
-            "{x} {y}"
-        );
+        assert!((0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y), "{x} {y}");
     }
     // A crop with no area at all falls back to the whole picture rather than
     // to a degenerate transform that samples one texel across the quad.
@@ -179,10 +157,7 @@ fn the_pixel_aspect_ratio_changes_the_display_size_and_not_the_sampling() {
         ..Default::default()
     };
     assert_eq!(geometry.display_size([720.0, 480.0]), [960.0, 480.0]);
-    assert_eq!(
-        geometry.sample_transform([720.0, 480.0]),
-        IDENTITY_TRANSFORM
-    );
+    assert_eq!(geometry.sample_transform([720.0, 480.0]), IDENTITY_TRANSFORM);
     assert!(!geometry.is_identity());
 }
 
@@ -223,11 +198,7 @@ fn only_quarter_turns_are_accepted() {
         (45.0, None),
         (-135.0, None),
     ] {
-        assert_eq!(
-            Rotation::from_degrees_clockwise(degrees),
-            expected,
-            "{degrees}"
-        );
+        assert_eq!(Rotation::from_degrees_clockwise(degrees), expected, "{degrees}");
     }
 }
 
@@ -243,8 +214,7 @@ fn composition_applies_the_right_transform_first() {
     }
     .sample_transform([64.0, 64.0]);
     let both = compose(turn, half);
-    let apply =
-        |m: [f32; 6], [x, y]: [f32; 2]| [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    let apply = |m: [f32; 6], [x, y]: [f32; 2]| [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
     for point in [[0.0, 0.0], [1.0, 0.0], [0.5, 0.25], [1.0, 1.0]] {
         let stepwise = apply(turn, apply(half, point));
         let composed = apply(both, point);

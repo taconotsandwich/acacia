@@ -105,9 +105,7 @@ pub(crate) fn angle<'i>(input: &mut Parser<'i>) -> Result<Angle, ()> {
     }
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension {
-            value, ref unit, ..
-        } => in_angle_unit(value, unit).ok_or(()),
+        Token::Dimension { value, ref unit, .. } => in_angle_unit(value, unit).ok_or(()),
         _ => Err(()),
     }
 }
@@ -124,9 +122,7 @@ pub(crate) fn time<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     }
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension {
-            value, ref unit, ..
-        } => in_time_unit(value, unit).ok_or(()),
+        Token::Dimension { value, ref unit, .. } => in_time_unit(value, unit).ok_or(()),
         _ => Err(()),
     }
 }

@@ -48,10 +48,7 @@ fn missing_output_cycle_and_missing_node_error() {
 
     let mut missing = ShaderGraph::new();
     missing.set_output(7);
-    assert_eq!(
-        missing.compile_wgsl(),
-        Err(ShaderGraphError::MissingNode(7))
-    );
+    assert_eq!(missing.compile_wgsl(), Err(ShaderGraphError::MissingNode(7)));
 
     // A node that references itself is a cycle.
     let mut cyclic = ShaderGraph::new();

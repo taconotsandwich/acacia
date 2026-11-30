@@ -65,9 +65,7 @@ fn edits_nested_graphs_without_losing_settings_curves_effects_or_join_cursor() {
     doc.insert(
         0,
         2.,
-        &TweenClip::sequence()
-            .append(TweenClip::delay(0.5).unwrap())
-            .unwrap(),
+        &TweenClip::sequence().append(TweenClip::delay(0.5).unwrap()).unwrap(),
     )
     .unwrap();
     doc.move_to(1, 4, 0.25).unwrap();
@@ -105,18 +103,11 @@ fn invalid_cycles_concrete_targets_values_and_depth_are_rejected_by_runtime_vali
     let mut doc = document(&nested);
     assert!(doc.move_to(1, 1, 0.).is_err());
     assert!(doc.move_to(0, 1, 0.).is_err());
-    assert!(
-        doc.insert(1, f64::NAN, &TweenClip::delay(1.).unwrap())
-            .is_err()
-    );
+    assert!(doc.insert(1, f64::NAN, &TweenClip::delay(1.).unwrap()).is_err());
     let target = TweenTarget::output(0f32, |_, _| {}).unwrap();
     assert!(
-        doc.insert(
-            1,
-            0.,
-            &TweenClip::to(target, 1., 1., Default::default()).unwrap()
-        )
-        .is_err()
+        doc.insert(1, 0., &TweenClip::to(target, 1., 1., Default::default()).unwrap())
+            .is_err()
     );
     doc.insert(1, 0., &scalar("x", 1., 1.)).unwrap();
     assert!(doc.set_field(2, "/parent", 2.into()).is_err());
@@ -146,11 +137,7 @@ fn edited_capture_graph_plays_through_the_native_evaluator() {
     let output = TweenTarget::output(0f32, move |_, v| capture.lock().unwrap().push(v)).unwrap();
     let mut bindings = TweenBindings::new();
     bindings.bind_target("x", output).unwrap();
-    let handle = doc
-        .clip()
-        .unwrap()
-        .play_with(&mut world, &bindings)
-        .unwrap();
+    let handle = doc.clip().unwrap().play_with(&mut world, &bindings).unwrap();
     TweenPlugin::advance_manual(&mut world, 2.).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     assert_eq!(*values.lock().unwrap(), [20.]);
@@ -173,8 +160,7 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
         "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();
-    let (_, service) =
-        acacia_editor::project::open_project_into_state(&mut state, &project_dir).unwrap();
+    let (_, service) = acacia_editor::project::open_project_into_state(&mut state, &project_dir).unwrap();
     let path = create_tween_asset(&service, &mut state, "Move").unwrap();
     let asset = state
         .snapshot()
@@ -195,8 +181,7 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
     assert_eq!(std::fs::read(&file).unwrap(), before);
     insert.redo(&service).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), inserted);
-    let noop =
-        tween_set_field(&service, &mut state, &asset.id, 2, "/duration", 1.0.into()).unwrap();
+    let noop = tween_set_field(&service, &mut state, &asset.id, 2, "/duration", 1.0.into()).unwrap();
     assert!(!noop.has_effect());
     assert_eq!(std::fs::read(&file).unwrap(), inserted);
     assert!(tween_set_field(&service, &mut state, &asset.id, 2, "/duration", (-1).into()).is_err());
@@ -206,18 +191,12 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
             .iter()
             .any(|row| row.editable && row.field_key == "tween:2:/to")
     );
-    let edit = acacia_editor::project::set_project_asset_field_journaled(
-        &service,
-        &mut state,
-        &asset.id,
-        "tween:2:/to",
-        "15",
-    )
-    .unwrap();
+    let edit =
+        acacia_editor::project::set_project_asset_field_journaled(&service, &mut state, &asset.id, "tween:2:/to", "15")
+            .unwrap();
     assert!(edit.has_effect());
     assert_eq!(
-        document(&TweenClip::deserialize(&std::fs::read(&file).unwrap()).unwrap()).nodes()[2]["to"]
-            [0],
+        document(&TweenClip::deserialize(&std::fs::read(&file).unwrap()).unwrap()).nodes()[2]["to"][0],
         15.
     );
     edit.undo(&service).unwrap();

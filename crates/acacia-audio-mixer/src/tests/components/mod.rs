@@ -18,10 +18,7 @@ fn component_default_has_playback_properties() {
     assert_eq!(e.pan, 0.0);
     assert_eq!(e.min_distance, 1.0);
     assert_eq!(e.max_distance, 100.0);
-    assert!(matches!(
-        e.attenuation_model,
-        AttenuationModel::InverseSquared
-    ));
+    assert!(matches!(e.attenuation_model, AttenuationModel::InverseSquared));
     assert!(!e.loop_enabled);
 }
 
@@ -36,18 +33,12 @@ fn component_spatial_params_use_stored_properties() {
         },
     };
     let spatial = e
-        .spatial_params_at(
-            Vec3::new(1.0, 2.0, 3.0),
-            &acacia_audio_core::AudioMemory::default(),
-        )
+        .spatial_params_at(Vec3::new(1.0, 2.0, 3.0), &acacia_audio_core::AudioMemory::default())
         .unwrap();
     assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
     assert_eq!(spatial.min_distance, 2.0);
     assert_eq!(spatial.max_distance, 30.0);
-    assert!(matches!(
-        *spatial.attenuation_model,
-        AttenuationModel::Logarithmic
-    ));
+    assert!(matches!(*spatial.attenuation_model, AttenuationModel::Logarithmic));
 }
 
 #[test]

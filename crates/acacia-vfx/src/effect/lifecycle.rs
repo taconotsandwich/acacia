@@ -73,7 +73,6 @@ impl LifecycleConfig {
     /// The cycle length, when the effect has a usable one (finite and
     /// positive).
     pub fn cycle_length(&self) -> Option<f32> {
-        self.duration
-            .filter(|duration| duration.is_finite() && *duration > 0.0)
+        self.duration.filter(|duration| duration.is_finite() && *duration > 0.0)
     }
 }

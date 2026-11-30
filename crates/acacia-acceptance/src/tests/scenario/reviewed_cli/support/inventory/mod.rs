@@ -31,10 +31,7 @@ fn inventory_rejects_depth_beyond_the_injected_root_relative_limit() {
     fs::write(root.path().join("one/two/runtime.wasm"), b"wasm").unwrap();
 
     let error = capture_tree_with_limits(root.path(), root.path(), limits(1, 8, 32)).unwrap_err();
-    assert!(
-        error.contains("inventory depth 2 exceeds reviewed limit 1"),
-        "{error}"
-    );
+    assert!(error.contains("inventory depth 2 exceeds reviewed limit 1"), "{error}");
 }
 
 #[test]

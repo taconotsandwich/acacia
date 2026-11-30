@@ -37,11 +37,7 @@ fn skeleton() -> Skeleton {
 }
 
 fn descriptor() -> RetargetMapDescriptor {
-    let paths = [
-        vec!["root"],
-        vec!["root", "arm"],
-        vec!["root", "arm", "finger"],
-    ];
+    let paths = [vec!["root"], vec!["root", "arm"], vec!["root", "arm", "finger"]];
     RetargetMapDescriptor {
         source_skeleton: AssetId::from_stable_name("test://retarget/source"),
         target_skeleton: AssetId::from_stable_name("test://retarget/target"),
@@ -75,10 +71,7 @@ fn compiler_resolves_sorted_indices_and_bakes_rest_corrections() {
     descriptor.rest_alignment = Quat::from_rotation_z(0.2);
     let map = descriptor.compile(&source, &target).unwrap();
     assert_eq!(
-        map.bindings()
-            .iter()
-            .map(RetargetBone::target_bone)
-            .collect::<Vec<_>>(),
+        map.bindings().iter().map(RetargetBone::target_bone).collect::<Vec<_>>(),
         [0, 1, 2]
     );
     assert!(
@@ -86,10 +79,7 @@ fn compiler_resolves_sorted_indices_and_bakes_rest_corrections() {
             .rotation_offset
             .abs_diff_eq(Quat::from_rotation_z(0.5), 1e-5)
     );
-    assert!(
-        (map.bones[1].translation_basis * Vec3::X)
-            .abs_diff_eq(Quat::from_rotation_z(-0.5) * Vec3::X * 2.0, 1e-5)
-    );
+    assert!((map.bones[1].translation_basis * Vec3::X).abs_diff_eq(Quat::from_rotation_z(-0.5) * Vec3::X * 2.0, 1e-5));
     map.validate_skeletons(&source, &target).unwrap();
 }
 
@@ -222,10 +212,7 @@ fn each_skeleton_reference_must_be_nonempty() {
         }
         assert!(matches!(
             descriptor.compile(&skeleton, &skeleton),
-            Err(RetargetError::InvalidSetting {
-                field: "skeletons",
-                ..
-            })
+            Err(RetargetError::InvalidSetting { field: "skeletons", .. })
         ));
     }
 }
@@ -243,17 +230,9 @@ fn root_motion_composes_source_alignment_and_target_frames() {
         source: BonePath::new(["root"]),
         target: BonePath::new(["root"]),
     });
-    let transfer = descriptor
-        .compile(&source, &target)
-        .unwrap()
-        .root_motion
-        .unwrap();
+    let transfer = descriptor.compile(&source, &target).unwrap().root_motion.unwrap();
     // Source local -> source model -> aligned model -> target local.
-    for (source_axis, target_axis) in [
-        (Vec3::X, -Vec3::Z),
-        (Vec3::Y, -Vec3::Y),
-        (Vec3::Z, -Vec3::X),
-    ] {
+    for (source_axis, target_axis) in [(Vec3::X, -Vec3::Z), (Vec3::Y, -Vec3::Y), (Vec3::Z, -Vec3::X)] {
         assert!(
             (transfer.basis * source_axis).abs_diff_eq(target_axis, 1e-5),
             "{source_axis} did not become {target_axis}"
@@ -329,11 +308,7 @@ fn loader_round_trips_the_compiled_map_and_declares_both_dependencies() {
     assert_eq!(decoded.bindings().len(), 3);
     assert_eq!(crate::asset_codec::encode(&decoded).unwrap(), bytes);
     decoded.validate_skeletons(&skeleton, &skeleton).unwrap();
-    assert!(
-        RetargetMapLoader
-            .load(&bytes[..bytes.len() / 2], &mut context)
-            .is_err()
-    );
+    assert!(RetargetMapLoader.load(&bytes[..bytes.len() / 2], &mut context).is_err());
 }
 
 #[test]

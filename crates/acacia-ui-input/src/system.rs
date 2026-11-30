@@ -65,12 +65,7 @@ pub fn ui_input_system(world: &mut World) {
     }
 
     for answer in answers {
-        text_edit::sync_window_text_input(
-            world,
-            answer.window,
-            answer.any_focused_input,
-            answer.candidate_area,
-        );
+        text_edit::sync_window_text_input(world, answer.window, answer.any_focused_input, answer.candidate_area);
         window::sync_window_cursor(world, answer.window, &answer.cursor);
     }
     request_tooltip_frame(world, now);

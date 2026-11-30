@@ -26,11 +26,7 @@ fn reparent_moves_child_and_updates_order() {
 
     state.reparent_node(&child_id, Some(&parent_b)).unwrap();
     let snapshot = state.snapshot();
-    let child = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == child_id)
-        .unwrap();
+    let child = snapshot.nodes.iter().find(|node| node.id == child_id).unwrap();
 
     assert_eq!(child.parent_id.as_deref(), Some(parent_b.as_str()));
     assert_eq!(child.order, 8);
@@ -62,21 +58,13 @@ fn reparent_undo_restores_prior_parent_and_order_then_redo() {
     state.reparent_node(&child_id, Some(&parent_b)).unwrap();
     state.undo();
     let restored = state.snapshot();
-    let child = restored
-        .nodes
-        .iter()
-        .find(|node| node.id == child_id)
-        .unwrap();
+    let child = restored.nodes.iter().find(|node| node.id == child_id).unwrap();
     assert_eq!(child.parent_id.as_deref(), Some(parent_a.as_str()));
     assert_eq!(child.order, 3);
 
     state.redo();
     let redone = state.snapshot();
-    let child = redone
-        .nodes
-        .iter()
-        .find(|node| node.id == child_id)
-        .unwrap();
+    let child = redone.nodes.iter().find(|node| node.id == child_id).unwrap();
     assert_eq!(child.parent_id.as_deref(), Some(parent_b.as_str()));
     assert_eq!(child.order, 0);
 }
@@ -240,11 +228,7 @@ fn delete_nodes_removes_multiple_subtrees_in_one_command() {
     assert!(result.is_ok());
 
     let snapshot = state.snapshot();
-    let ids = snapshot
-        .nodes
-        .iter()
-        .map(|node| node.id.clone())
-        .collect::<Vec<_>>();
+    let ids = snapshot.nodes.iter().map(|node| node.id.clone()).collect::<Vec<_>>();
     assert_eq!(ids, vec![root], "only the root should remain");
     // The whole batch collapses into a single undoable command.
     assert!(snapshot.can_undo);
@@ -405,10 +389,7 @@ fn move_node_before_reorders_within_parent() {
         .filter(|node| node.parent_id.as_deref() == Some(root.as_str()))
         .collect::<Vec<_>>();
     children.sort_by_key(|node| node.order);
-    let order = children
-        .iter()
-        .map(|node| node.id.clone())
-        .collect::<Vec<_>>();
+    let order = children.iter().map(|node| node.id.clone()).collect::<Vec<_>>();
     assert_eq!(order, vec![c, a, b]);
 }
 
@@ -462,31 +443,15 @@ fn renumbering_keeps_tied_sibling_order_stable() {
             .with_order(1),
     ]);
 
-    state
-        .move_node(&moved, &parent, DropPosition::Inside)
-        .unwrap();
+    state.move_node(&moved, &parent, DropPosition::Inside).unwrap();
     let snapshot = state.snapshot();
-    let order = |id: &str| {
-        snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == id)
-            .unwrap()
-            .order
-    };
+    let order = |id: &str| snapshot.nodes.iter().find(|node| node.id == id).unwrap().order;
     assert!(order(&a) < order(&b));
     assert!(order(&b) < order(&moved));
 
     state.reorder_node(&moved, 0).unwrap();
     let snapshot = state.snapshot();
-    let order = |id: &str| {
-        snapshot
-            .nodes
-            .iter()
-            .find(|node| node.id == id)
-            .unwrap()
-            .order
-    };
+    let order = |id: &str| snapshot.nodes.iter().find(|node| node.id == id).unwrap().order;
     assert!(order(&moved) < order(&a));
     assert!(order(&a) < order(&b));
 }
@@ -548,10 +513,7 @@ fn move_node_after_reorders_within_parent() {
         .filter(|node| node.parent_id.as_deref() == Some(root.as_str()))
         .collect::<Vec<_>>();
     children.sort_by_key(|node| node.order);
-    let order = children
-        .iter()
-        .map(|node| node.id.clone())
-        .collect::<Vec<_>>();
+    let order = children.iter().map(|node| node.id.clone()).collect::<Vec<_>>();
     assert_eq!(order, vec![b, c, a]);
 }
 
@@ -573,15 +535,9 @@ fn move_node_across_parents_before_reparents_and_repacks() {
         Node::new(q.clone(), "Q")
             .with_parent_id(Some(root.clone()))
             .with_order(1),
-        Node::new(x.clone(), "X")
-            .with_parent_id(Some(p.clone()))
-            .with_order(0),
-        Node::new(y.clone(), "Y")
-            .with_parent_id(Some(p.clone()))
-            .with_order(1),
-        Node::new(z.clone(), "Z")
-            .with_parent_id(Some(q.clone()))
-            .with_order(0),
+        Node::new(x.clone(), "X").with_parent_id(Some(p.clone())).with_order(0),
+        Node::new(y.clone(), "Y").with_parent_id(Some(p.clone())).with_order(1),
+        Node::new(z.clone(), "Z").with_parent_id(Some(q.clone())).with_order(0),
     ]);
 
     // Move Z (child of Q) before Y (child of P): Z reparents into P at Y's slot.
@@ -597,10 +553,7 @@ fn move_node_across_parents_before_reparents_and_repacks() {
         .filter(|node| node.parent_id.as_deref() == Some(p.as_str()))
         .collect::<Vec<_>>();
     p_children.sort_by_key(|node| node.order);
-    let order = p_children
-        .iter()
-        .map(|node| node.id.clone())
-        .collect::<Vec<_>>();
+    let order = p_children.iter().map(|node| node.id.clone()).collect::<Vec<_>>();
     assert_eq!(order, vec![x, z, y]);
 }
 

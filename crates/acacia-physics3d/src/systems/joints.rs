@@ -48,26 +48,23 @@ pub fn joint_break_check(
             continue;
         }
 
-        let Some((force_mag, torque_mag)) = physics_world.joint_break_magnitudes(entity, inv_dt)
-        else {
+        let Some((force_mag, torque_mag)) = physics_world.joint_break_magnitudes(entity, inv_dt) else {
             continue;
         };
 
-        let exceeded = joint.break_force.is_some_and(|bf| force_mag > bf)
-            || joint.break_torque.is_some_and(|bt| torque_mag > bt);
+        let exceeded =
+            joint.break_force.is_some_and(|bf| force_mag > bf) || joint.break_torque.is_some_and(|bt| torque_mag > bt);
 
         if exceeded {
             physics_world.remove_joint(entity);
             joint.broken = true;
-            physics_world
-                .pending_joint_broken_events
-                .push(JointBrokenEvent3D {
-                    joint_entity: entity,
-                    body_a: joint.body_a,
-                    body_b: joint.body_b,
-                    breaking_force: force_mag,
-                    breaking_torque: torque_mag,
-                });
+            physics_world.pending_joint_broken_events.push(JointBrokenEvent3D {
+                joint_entity: entity,
+                body_a: joint.body_a,
+                body_b: joint.body_b,
+                breaking_force: force_mag,
+                breaking_torque: torque_mag,
+            });
         }
     }
 }

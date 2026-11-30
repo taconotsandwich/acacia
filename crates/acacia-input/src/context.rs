@@ -46,10 +46,7 @@ impl ContextStack {
         }
     }
 
-    pub fn push(
-        &mut self,
-        descriptor: InputContextDescriptor,
-    ) -> Result<InputContext, InputContextError> {
+    pub fn push(&mut self, descriptor: InputContextDescriptor) -> Result<InputContext, InputContextError> {
         self.insert(descriptor, None)
     }
 
@@ -75,19 +72,16 @@ impl ContextStack {
             return Err(InputContextError::Capacity);
         }
         let id = self.next_id;
-        self.next_id = self
-            .next_id
-            .checked_add(1)
-            .ok_or(InputContextError::IdExhausted)?;
+        self.next_id = self.next_id.checked_add(1).ok_or(InputContextError::IdExhausted)?;
         let context = InputContext {
             id,
             descriptor,
             session,
         };
         let priority = context.descriptor.priority;
-        let pos = self.contexts.partition_point(|c| {
-            c.descriptor.priority > priority || (c.descriptor.priority == priority && c.id > id)
-        });
+        let pos = self
+            .contexts
+            .partition_point(|c| c.descriptor.priority > priority || (c.descriptor.priority == priority && c.id > id));
         self.contexts.insert(pos, context.clone());
         Ok(context)
     }
@@ -100,8 +94,7 @@ impl ContextStack {
     /// Pops every context pushed for `session` and returns how many were popped.
     pub fn pop_session(&mut self, session: u64) -> usize {
         let before = self.contexts.len();
-        self.contexts
-            .retain(|context| context.session != Some(session));
+        self.contexts.retain(|context| context.session != Some(session));
         before - self.contexts.len()
     }
 

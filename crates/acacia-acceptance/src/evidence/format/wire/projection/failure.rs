@@ -4,19 +4,18 @@ use acacia_validation::{EvidenceDigest, MutationId, MutationOutcome, NegativeCon
 
 use crate::{
     FixtureSourceKind, ObservationId, ObservationUnit, ObservationValueKind, ScenarioAdapter,
-    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioArtifactId,
-    ScenarioHookErrorKind, ScenarioHookPhase, ScenarioStepErrorKind, ScenarioStepKind,
-    ScenarioStepPhase, ScenarioTeardownPhase,
+    ScenarioAdapterFailurePhase, ScenarioArtifactFailureKind, ScenarioArtifactId, ScenarioHookErrorKind,
+    ScenarioHookPhase, ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase, ScenarioTeardownPhase,
 };
 
 use super::super::failure::{
-    WireAdapterFailurePhase, WireArtifactFailureKind, WireAuthorityBindingProblem,
-    WireHookErrorKind, WireHookPhase, WireObservationEvaluationProblem, WireObservationSetProblem,
-    WireProcessTerminal, WireScenarioFailure, WireStepErrorKind, WireStepKind, WireStepPhase,
+    WireAdapterFailurePhase, WireArtifactFailureKind, WireAuthorityBindingProblem, WireHookErrorKind, WireHookPhase,
+    WireObservationEvaluationProblem, WireObservationSetProblem, WireProcessTerminal, WireScenarioFailure,
+    WireStepErrorKind, WireStepKind, WireStepPhase,
 };
 use super::{
-    QualificationCapabilityDecision, QualificationFixture, QualificationValidatedObservation,
-    adapter, capability, control, fixture, fixture_source, observation, teardown_phase,
+    QualificationCapabilityDecision, QualificationFixture, QualificationValidatedObservation, adapter, capability,
+    control, fixture, fixture_source, observation, teardown_phase,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -177,9 +176,7 @@ pub(crate) enum QualificationScenarioFailure {
     },
 }
 
-pub(super) fn scenario_failure(
-    value: &WireScenarioFailure,
-) -> Result<QualificationScenarioFailure, String> {
+pub(super) fn scenario_failure(value: &WireScenarioFailure) -> Result<QualificationScenarioFailure, String> {
     Ok(match value {
         WireScenarioFailure::Hook {
             phase,
@@ -216,11 +213,9 @@ pub(super) fn scenario_failure(
             observed_name: observed_name.clone(),
             observed_digest: observed_digest.clone(),
         },
-        WireScenarioFailure::ObservationSet { problem } => {
-            QualificationScenarioFailure::ObservationSet {
-                problem: observation_problem(problem)?,
-            }
-        }
+        WireScenarioFailure::ObservationSet { problem } => QualificationScenarioFailure::ObservationSet {
+            problem: observation_problem(problem)?,
+        },
         WireScenarioFailure::ObservationMismatch { observation: value } => {
             QualificationScenarioFailure::ObservationMismatch {
                 observation: observation::validated(value)?,
@@ -254,10 +249,7 @@ pub(super) fn scenario_failure(
         WireScenarioFailure::Capability { decision } => QualificationScenarioFailure::Capability {
             decision: capability::decision(decision),
         },
-        WireScenarioFailure::Process {
-            process_name,
-            terminal,
-        } => QualificationScenarioFailure::Process {
+        WireScenarioFailure::Process { process_name, terminal } => QualificationScenarioFailure::Process {
             process_name: process_name.clone(),
             terminal: process_terminal(terminal),
         },
@@ -283,27 +275,21 @@ pub(super) fn scenario_failure(
             resource: resource.clone(),
             message: message.clone(),
         },
-        WireScenarioFailure::HarnessContract { code, diagnostic } => {
-            QualificationScenarioFailure::HarnessContract {
-                code: crate::HarnessContractCode::parse(code).map_err(|error| error.to_string())?,
-                diagnostic: diagnostic.clone(),
-            }
-        }
+        WireScenarioFailure::HarnessContract { code, diagnostic } => QualificationScenarioFailure::HarnessContract {
+            code: crate::HarnessContractCode::parse(code).map_err(|error| error.to_string())?,
+            diagnostic: diagnostic.clone(),
+        },
     })
 }
 
-fn observation_problem(
-    value: &WireObservationSetProblem,
-) -> Result<QualificationObservationSetProblem, String> {
+fn observation_problem(value: &WireObservationSetProblem) -> Result<QualificationObservationSetProblem, String> {
     Ok(match value {
-        WireObservationSetProblem::EmptyContract => {
-            QualificationObservationSetProblem::EmptyContract
+        WireObservationSetProblem::EmptyContract => QualificationObservationSetProblem::EmptyContract,
+        WireObservationSetProblem::DuplicateContractIds { observation_ids: ids } => {
+            QualificationObservationSetProblem::DuplicateContractIds {
+                observation_ids: observation_ids(ids)?,
+            }
         }
-        WireObservationSetProblem::DuplicateContractIds {
-            observation_ids: ids,
-        } => QualificationObservationSetProblem::DuplicateContractIds {
-            observation_ids: observation_ids(ids)?,
-        },
         WireObservationSetProblem::Inventory {
             missing,
             unexpected,
@@ -370,11 +356,11 @@ fn observation_problem(
             observation_id: observation::observation_id(observation_id)?,
             reference_observation_id: observation::observation_id(reference_observation_id)?,
         },
-        WireObservationSetProblem::RelationalCycle {
-            observation_ids: ids,
-        } => QualificationObservationSetProblem::RelationalCycle {
-            observation_ids: observation_ids(ids)?,
-        },
+        WireObservationSetProblem::RelationalCycle { observation_ids: ids } => {
+            QualificationObservationSetProblem::RelationalCycle {
+                observation_ids: observation_ids(ids)?,
+            }
+        }
     })
 }
 
@@ -415,9 +401,7 @@ fn evaluation_problem(
     })
 }
 
-fn authority_problem(
-    value: &WireAuthorityBindingProblem,
-) -> Result<QualificationAuthorityBindingProblem, String> {
+fn authority_problem(value: &WireAuthorityBindingProblem) -> Result<QualificationAuthorityBindingProblem, String> {
     Ok(match value {
         WireAuthorityBindingProblem::ArtifactMissing { artifact_id } => {
             QualificationAuthorityBindingProblem::ArtifactMissing {
@@ -437,10 +421,7 @@ fn authority_problem(
 }
 
 fn observation_ids(values: &[String]) -> Result<Vec<ObservationId>, String> {
-    values
-        .iter()
-        .map(|value| observation::observation_id(value))
-        .collect()
+    values.iter().map(|value| observation::observation_id(value)).collect()
 }
 
 fn parse_artifact_id(value: &str) -> Result<ScenarioArtifactId, String> {
@@ -452,9 +433,9 @@ fn process_terminal(value: &WireProcessTerminal) -> QualificationProcessTerminal
         WireProcessTerminal::ExitCode { code } => QualificationProcessTerminal::ExitCode(*code),
         WireProcessTerminal::Signal { signal } => QualificationProcessTerminal::Signal(*signal),
         WireProcessTerminal::Unknown => QualificationProcessTerminal::Unknown,
-        WireProcessTerminal::TimedOut { timeout } => QualificationProcessTerminal::TimedOut(
-            Duration::new(timeout.seconds, timeout.nanoseconds),
-        ),
+        WireProcessTerminal::TimedOut { timeout } => {
+            QualificationProcessTerminal::TimedOut(Duration::new(timeout.seconds, timeout.nanoseconds))
+        }
     }
 }
 

@@ -4,28 +4,16 @@ use std::{cell::RefCell, rc::Rc};
 
 struct EditorCase;
 impl ScriptTest for EditorCase {
-    fn before_each(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn before_each(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.editor_route("prepare", 0.into())?;
         Ok(())
     }
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let response = test.editor_route("body", 1.into())?;
         assert_eq!(response, 2);
         Ok(TestStep::WaitFrames(10))
     }
-    fn after_each(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         assert!(cx.is_alive(cx.entity()));
         test.editor_route("cleanup", 2.into())?;
         Ok(())

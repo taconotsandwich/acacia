@@ -2,8 +2,7 @@ use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_zone::{
-    Zone3D, ZoneBlend, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneValue,
-    register_zone_override,
+    Zone3D, ZoneBlend, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneValue, register_zone_override,
 };
 use glam::{Quat, Vec3};
 
@@ -75,14 +74,8 @@ fn zones_blend_the_exposure_of_the_cameras_in_them_by_weight() {
     let exposure = exposure_of(&world, inside);
     assert_eq!(exposure.ev100, 9.0);
     assert_eq!(exposure.settings.compensation, 0.5);
-    assert_eq!(
-        exposure.settings.min_ev100, -4.0,
-        "a parameter it leaves alone"
-    );
-    assert!(close(
-        exposure.pre_exposure,
-        2f32.powf(0.5) / (1.2 * 2f32.powf(9.0))
-    ));
+    assert_eq!(exposure.settings.min_ev100, -4.0, "a parameter it leaves alone");
+    assert!(close(exposure.pre_exposure, 2f32.powf(0.5) / (1.2 * 2f32.powf(9.0))));
 
     let outside = spawn_camera(&mut world, fixed.clone(), Some(Vec3::new(20.0, 0.0, 0.0)));
     assert_eq!(exposure_of(&world, outside).ev100, 12.0);

@@ -4,12 +4,7 @@ use acacia_mesh::{BoundingBox, VertexFormat};
 fn quad_mesh() -> Mesh {
     // Two triangles forming a unit quad in the XZ plane, normal +Y.
     Mesh {
-        positions: vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [1.0, 0.0, 1.0],
-            [0.0, 0.0, 1.0],
-        ],
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
         normals: vec![[0.0, 1.0, 0.0]; 4],
         uvs: Vec::new(),
         uv_sets: Vec::new(),

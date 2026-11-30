@@ -191,8 +191,7 @@ fn pending_snapshot_can_be_cancelled_and_invalid_assets_report_errors() {
     let mut h = Harness::new(8);
     let pending = Handle::new(AssetId::new());
     pending.set_loading();
-    h.snapshots
-        .insert("duck.acaciadata".into(), pending.clone());
+    h.snapshots.insert("duck.acaciadata".into(), pending.clone());
     let id = begin(&mut h, None);
     h.tick();
     h.events.stop(id, Fade::NONE).unwrap();
@@ -219,14 +218,7 @@ fn pending_snapshot_can_be_cancelled_and_invalid_assets_report_errors() {
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.tick();
-    assert!(
-        h.events
-            .instance(id)
-            .unwrap()
-            .error()
-            .unwrap()
-            .contains("missing")
-    );
+    assert!(h.events.instance(id).unwrap().error().unwrap().contains("missing"));
     assert!(!h.mixer.snapshot_active("duck"));
 }
 
@@ -261,8 +253,7 @@ fn snapshot_assets_roundtrip_validate_references_and_work_as_nested_children() {
         snapshot: "duck.acaciadata".into(),
         duration_seconds: None,
     });
-    let roundtrip =
-        AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap();
+    let roundtrip = AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap();
     assert_eq!(data, roundtrip);
     assert_eq!(
         data.asset_references_mut()

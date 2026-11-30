@@ -4,20 +4,20 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, ColorTargetState, ComputePipeline,
-    ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, ColorTargetState, ComputePipeline, ComputePipelineDescriptor, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
+    ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    ColorWrites, Extent3d, GpuDevice, MultisampleState, PrimitiveState, ShaderStages,
-    StorageTextureAccess, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
-    TexturePool, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
+    ColorWrites, Extent3d, GpuDevice, MultisampleState, PrimitiveState, ShaderStages, StorageTextureAccess,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TexturePool, TextureSampleType, TextureStore,
+    TextureUsages, TextureViewDimension,
 };
 use acacia_render::{
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
-    RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
-    RenderResources, RenderTargetSettings, ResourceSizing, drive_render_pipeline,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
+    RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderResources, RenderTargetSettings,
+    ResourceSizing, drive_render_pipeline,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -88,27 +88,16 @@ impl RenderFeature for VolumeFeature {
             builder.write_volume(
                 "volume",
                 TextureFormat::Rgba8Unorm,
-                ResourceSizing::Fixed {
-                    width: 8,
-                    height: 8,
-                },
+                ResourceSizing::Fixed { width: 8, height: 8 },
                 4,
             );
             builder.set_compute_execute(move |context, resources| {
                 let handle = volume_handle(resources);
                 assert_ne!(handle, fill.array, "a volume cannot reuse a pooled array");
                 let texture = resources.textures.texture(handle).unwrap();
-                assert_eq!(
-                    texture.dimension(),
-                    TextureDimension::D3,
-                    "volume dimensionality"
-                );
+                assert_eq!(texture.dimension(), TextureDimension::D3, "volume dimensionality");
                 assert_eq!(texture.size(), extent());
-                assert_eq!(
-                    texture.sample_count(),
-                    1,
-                    "compute volumes stay single sampled"
-                );
+                assert_eq!(texture.sample_count(), 1, "compute volumes stay single sampled");
                 let group = resources
                     .gpu
                     .create_bind_group(&BindGroupDescriptor {
@@ -116,9 +105,7 @@ impl RenderFeature for VolumeFeature {
                         layout: &fill.storage_layout,
                         entries: &[BindGroupEntry {
                             binding: 0,
-                            resource: BindingResource::TextureView(
-                                resources.textures.view(handle).unwrap(),
-                            ),
+                            resource: BindingResource::TextureView(resources.textures.view(handle).unwrap()),
                         }],
                     })
                     .unwrap();
@@ -196,9 +183,7 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32) 
             label: "graph_volumes_array",
             size: extent(),
             format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::STORAGE_BINDING
-                | TextureUsages::TEXTURE_BINDING
-                | TextureUsages::COPY_SRC,
+            usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
             mip_level_count: 1,
             sample_count: 1,
             dimension: TextureDimension::D2,
@@ -233,10 +218,7 @@ fn graph_volumes_compute_and_sample_each_slice_without_reusing_arrays() {
     let shaders = Arc::new(
         build_shader_library(
             &[
-                (
-                    "acacia-render",
-                    acacia_render::shader_registry::VARIANT_SETS,
-                ),
+                ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
                 ("graph-volumes-test", TEST_SHADERS),
             ],
             &[shader_backend(&gpu)],
@@ -268,11 +250,7 @@ fn graph_volumes_compute_and_sample_each_slice_without_reusing_arrays() {
                 }
                 let pool = app.world.resource::<TexturePool>();
                 assert_eq!(pool.in_use_count(), 0);
-                assert_eq!(
-                    pool.available_count(),
-                    2,
-                    "reuse the volume on subsequent frames"
-                );
+                assert_eq!(pool.available_count(), 2, "reuse the volume on subsequent frames");
             }
         }
     }
@@ -374,9 +352,7 @@ fn pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, array: TextureHandle) -> 
 fn module(gpu: &GpuDevice, shaders: &ShaderLibrary, name: &str) -> acacia_gpu::api::ShaderModule {
     gpu.create_shader_module(&ShaderModuleDescriptor {
         label: Some(name),
-        package: shaders
-            .package(&VariantKey::new(name, BTreeSet::new()))
-            .unwrap(),
+        package: shaders.package(&VariantKey::new(name, BTreeSet::new())).unwrap(),
     })
     .unwrap()
 }

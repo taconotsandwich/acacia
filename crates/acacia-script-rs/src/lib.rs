@@ -181,34 +181,26 @@ pub mod rpc;
 // declares a field attribute; `#[serializable]` gives a type a value-tree
 // codec through `tree`. The others' generated paths go through `__private`.
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs_derive::{
-    data, inspector_attribute, script, script_methods, serializable,
-};
+pub use acacia_script_rs_derive::{data, inspector_attribute, script, script_methods, serializable};
 
 // The value-tree codecs `#[serializable]` generates code against.
 pub use acacia_tree as tree;
 
 pub use access::{
-    AccessAxis, AccessResolveError, EventAccessRegistry, EventAccessor, ResourceAccessRegistry,
-    ResourceAccessor, event_name, read_component, read_event_stream, read_resource,
-    resolve_script_access, resource_name, write_resource,
+    AccessAxis, AccessResolveError, EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor,
+    event_name, read_component, read_event_stream, read_resource, resolve_script_access, resource_name, write_resource,
 };
 pub use application::run_native_application_signal;
-pub use attach::{
-    NativeAttachError, NativeAttachFailure, NativeAttachReport, attach_pending_native_scripts,
-};
-pub use behavior::{
-    Behavior, BehaviorFault, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep,
-};
+pub use attach::{NativeAttachError, NativeAttachFailure, NativeAttachReport, attach_pending_native_scripts};
+pub use behavior::{Behavior, BehaviorFault, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep};
 pub use callbacks::{
-    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost,
-    OnApplicationQuit, OnDestroy, OnDisable, OnEnable, Start, Update,
+    Awake, FixedUpdate, LateUpdate, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
+    OnDisable, OnEnable, Start, Update,
 };
 pub use ctx::{
-    AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, DataError, EventIds,
-    EventStream, NodeAsset, OptionsStore, PersistenceError, PersistenceSeam, ResourceIds,
-    SaveMetadata, SaveSlot, Saves, ScriptCtx, ScriptSeams, SpawnOptions, SpawnPlacement,
-    StoreError, StoredSave,
+    AssetError, AssetHandle, AssetSeam, AssetState, CommandSeam, ComponentIds, DataError, EventIds, EventStream,
+    NodeAsset, OptionsStore, PersistenceError, PersistenceSeam, ResourceIds, SaveMetadata, SaveSlot, Saves, ScriptCtx,
+    ScriptSeams, SpawnOptions, SpawnPlacement, StoreError, StoredSave,
 };
 pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
 pub use identity::{CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR, ScriptName, ScriptNameError};
@@ -224,37 +216,30 @@ pub use mask::{Callback, combine};
 pub use parallel::{DeclaredScriptNode, install_declared_script_nodes};
 pub use reference::NodeRef;
 pub use registry::records::{
-    AccessList, AccessName, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE,
-    CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
-    CallbackStatus, CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk,
-    FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument, InspectorAttribute,
-    InspectorValue, LayoutClaim, OptCallbackThunk, SCRIPT_ABI_REVISION, ScriptPresentation,
-    ScriptRecord,
+    AccessList, AccessName, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
+    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, CallbackStatus, CallbackThunk,
+    ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk, FieldAttribute, FieldContainer, FieldKind,
+    FieldMeta, InspectorArgument, InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk,
+    SCRIPT_ABI_REVISION, ScriptPresentation, ScriptRecord,
 };
 pub use registry::{
-    DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims,
-    NativeDataRegistry, NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptTypeEntry,
-    register_native_records,
+    DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims, NativeDataRegistry,
+    NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptTypeEntry, register_native_records,
 };
 // The self-serving registration entry point, which reads the record slices the
 // `plugin` feature compiles rather than records handed in by a caller.
 #[cfg(feature = "plugin")]
 pub use registry::register_linked_native;
-pub use runners::{
-    NativeStageReport, run_native_fixed_update, run_native_late_update, run_native_update,
-};
+pub use runners::{NativeStageReport, run_native_fixed_update, run_native_late_update, run_native_update};
 pub use schedule::{
     NATIVE_SCRIPT_APPLICATION_SIGNAL_NODE_VALUE, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
-    NATIVE_SCRIPT_FIXED_UPDATE_NODE_VALUE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
-    NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-    NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_UPDATE_NODE_VALUE, NATIVE_SCRIPT_UPDATE_PHASE,
-    native_script_application_signal_key, native_script_fixed_update_key,
+    NATIVE_SCRIPT_FIXED_UPDATE_NODE_VALUE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE,
+    NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_UPDATE_NODE_VALUE,
+    NATIVE_SCRIPT_UPDATE_PHASE, native_script_application_signal_key, native_script_fixed_update_key,
     native_script_late_update_key, native_script_update_key,
 };
 pub use storage::{ScriptStorageError, register_script_components};
-pub use teardown::{
-    detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown,
-};
+pub use teardown::{detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown};
 pub use transitions::install_native_script_activity_observer;
 
 // Re-exported so downstream scripts refer to the one shared identity type,

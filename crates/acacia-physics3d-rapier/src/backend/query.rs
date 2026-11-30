@@ -2,9 +2,7 @@ use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
 
 use crate::conversions::{isometry_to_rapier, vec3_from_rapier};
-use acacia_physics3d::queries::{
-    OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D,
-};
+use acacia_physics3d::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D};
 
 use super::RapierBackend3D;
 
@@ -79,13 +77,8 @@ impl RapierBackend3D {
     fn query_shape_to_rapier(shape: &QueryShape3D) -> SharedShape {
         match shape {
             QueryShape3D::Sphere { radius } => SharedShape::ball(*radius),
-            QueryShape3D::Box { half_extents } => {
-                SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z)
-            }
-            QueryShape3D::Capsule {
-                half_height,
-                radius,
-            } => SharedShape::capsule_y(*half_height, *radius),
+            QueryShape3D::Box { half_extents } => SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z),
+            QueryShape3D::Capsule { half_height, radius } => SharedShape::capsule_y(*half_height, *radius),
         }
     }
 
@@ -93,13 +86,7 @@ impl RapierBackend3D {
     ///
     /// The direction does not need to be normalized; the returned distance and
     /// hit point are always in world-space units regardless of direction length.
-    pub fn raycast(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Option<PhysicsHit3D> {
+    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Option<PhysicsHit3D> {
         self.raycast_query(
             origin,
             direction,
@@ -167,13 +154,7 @@ impl RapierBackend3D {
     ///
     /// The direction does not need to be normalized; the returned distances and
     /// hit points are always in world-space units regardless of direction length.
-    pub fn raycast_all(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Vec<PhysicsHit3D> {
+    pub fn raycast_all(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Vec<PhysicsHit3D> {
         self.raycast_all_query(
             origin,
             direction,
@@ -190,11 +171,7 @@ impl RapierBackend3D {
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D> {
         let mut hits = self.raycast_all_unsorted_query(origin, direction, max_distance, query);
-        hits.sort_by(|a, b| {
-            a.distance
-                .partial_cmp(&b.distance)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
+        hits.sort_by(|a, b| a.distance.partial_cmp(&b.distance).unwrap_or(std::cmp::Ordering::Equal));
         hits
     }
 
@@ -296,10 +273,7 @@ impl RapierBackend3D {
         use rapier3d::parry::query::contact;
 
         let membership = Self::query_membership_predicate(layer_mask);
-        let filter = self.make_query_filter(
-            PhysicsQueryFilter3D::from_layer_mask(layer_mask),
-            &membership,
-        );
+        let filter = self.make_query_filter(PhysicsQueryFilter3D::from_layer_mask(layer_mask), &membership);
         let query_pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.rigid_body_set,
@@ -323,17 +297,12 @@ impl RapierBackend3D {
         let mut push = Vec3::ZERO;
         let leaves = query_pipeline
             .bvh
-            .leaves(|node: &rapier3d::parry::partitioning::BvhNode| {
-                node.aabb().intersects(&shape_aabb)
-            });
+            .leaves(|node: &rapier3d::parry::partitioning::BvhNode| node.aabb().intersects(&shape_aabb));
         for leaf in leaves {
             let Some((collider, handle)) = query_pipeline.colliders.get_unknown_gen(leaf) else {
                 continue;
             };
-            if !query_pipeline
-                .filter
-                .test(query_pipeline.bodies, handle, collider)
-            {
+            if !query_pipeline.filter.test(query_pipeline.bodies, handle, collider) {
                 continue;
             }
 
@@ -412,19 +381,10 @@ impl RapierBackend3D {
 
     /// Find all colliders overlapping a sphere.
     pub fn overlap_sphere(&self, center: Vec3, radius: f32, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.overlap_sphere_query(
-            center,
-            radius,
-            PhysicsQueryFilter3D::from_layer_mask(layer_mask),
-        )
+        self.overlap_sphere_query(center, radius, PhysicsQueryFilter3D::from_layer_mask(layer_mask))
     }
 
-    pub fn overlap_sphere_query(
-        &self,
-        center: Vec3,
-        radius: f32,
-        query: PhysicsQueryFilter3D,
-    ) -> Vec<OverlapHit3D> {
+    pub fn overlap_sphere_query(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
         let membership = Self::query_membership_predicate(query.layer_mask);
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.broad_phase.as_query_pipeline(
@@ -445,13 +405,7 @@ impl RapierBackend3D {
     }
 
     /// Find all colliders overlapping a box.
-    pub fn overlap_box(
-        &self,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
-        layer_mask: u32,
-    ) -> Vec<OverlapHit3D> {
+    pub fn overlap_box(&self, center: Vec3, half_extents: Vec3, rotation: Quat, layer_mask: u32) -> Vec<OverlapHit3D> {
         self.overlap_box_query(
             center,
             half_extents,

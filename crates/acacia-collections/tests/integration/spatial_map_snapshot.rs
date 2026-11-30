@@ -27,10 +27,7 @@ fn aabb_query_snapshot_for_seeded_200_elements_20_queries() {
     let entities = random_aabbs(&mut rng, 200, 100.0, 6.0);
     let queries = random_aabbs(&mut rng, 20, 100.0, 30.0);
 
-    let map: SpatialMap<usize> = SpatialMap::from_iter(
-        SpatialMapConfig::default(),
-        entities.iter().copied().zip(0..),
-    );
+    let map: SpatialMap<usize> = SpatialMap::from_iter(SpatialMapConfig::default(), entities.iter().copied().zip(0..));
 
     let results: Vec<Vec<usize>> = queries
         .iter()

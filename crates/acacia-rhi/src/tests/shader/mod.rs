@@ -1,8 +1,8 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use crate::{
-    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry,
-    ShaderAbiValidationError, ShaderArtifact, ShaderEntryPointId, ShaderStage,
+    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry, ShaderAbiValidationError, ShaderArtifact,
+    ShaderEntryPointId, ShaderStage,
 };
 
 #[test]
@@ -27,10 +27,7 @@ fn declared_artifact_formats_are_distinct_and_nonzero() {
     for format in formats {
         assert!(ArtifactFormatId::new(format.get()).is_some());
     }
-    let distinct = formats
-        .iter()
-        .map(|format| format.get())
-        .collect::<BTreeSet<_>>();
+    let distinct = formats.iter().map(|format| format.get()).collect::<BTreeSet<_>>();
     assert_eq!(distinct.len(), formats.len());
 }
 
@@ -81,12 +78,10 @@ fn shader_abi_validate_common_rejects_the_shared_failures() {
     };
     assert_eq!(
         non_increasing.validate_common(),
-        Err(
-            ShaderAbiValidationError::EntryPointIdsNotStrictlyIncreasing {
-                previous: id(1),
-                current: id(1),
-            }
-        )
+        Err(ShaderAbiValidationError::EntryPointIdsNotStrictlyIncreasing {
+            previous: id(1),
+            current: id(1),
+        })
     );
 
     let empty_symbol = ShaderAbi {

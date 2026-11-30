@@ -8,28 +8,24 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_physics2d::components::{CharacterController2D, Joint2D, JointType2D};
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
-use acacia_physics2d::{
-    Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D,
-};
+use acacia_physics2d::{Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
 use acacia_physics2d_ffi::colliders::{
-    acacia_box_collider_2d_get, acacia_box_collider_2d_set, acacia_circle_collider_2d_set,
-    acacia_collider_2d_get_type, acacia_collider_props_2d_get, acacia_collider_props_2d_set,
+    acacia_box_collider_2d_get, acacia_box_collider_2d_set, acacia_circle_collider_2d_set, acacia_collider_2d_get_type,
+    acacia_collider_props_2d_get, acacia_collider_props_2d_set,
 };
 use acacia_physics2d_ffi::joints::{FfiJoint2D, acacia_joint_2d_get, acacia_joint_2d_set};
 use acacia_physics2d_ffi::queries::{
     acacia_physics_2d_overlap_box, acacia_physics_2d_raycast, acacia_physics_2d_shapecast_circle,
 };
 use acacia_physics2d_ffi::types::{
-    COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE, FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D,
-    FfiColliderProps2D, FfiPhysicsQuery2D, FfiRaycastHit2D, FfiRigidbody2D, JOINT_TYPE_2D_DISTANCE,
-    JOINT_TYPE_2D_PRISMATIC,
+    COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE, FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D, FfiColliderProps2D,
+    FfiPhysicsQuery2D, FfiRaycastHit2D, FfiRigidbody2D, JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_PRISMATIC,
 };
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
-    flush_core_commands,
+    begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
@@ -118,10 +114,7 @@ fn collider_props_2d_null_arguments_report_their_name() {
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out: null pointer");
-    assert_eq!(
-        acacia_collider_props_2d_set(entity, None),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_collider_props_2d_set(entity, None), StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "data: null pointer");
 }
 
@@ -152,16 +145,7 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
     assert!(peek_last_error().contains("not supported"));
 
     acacia_scripting_core::error_buffer::acacia_clear_error();
-    let result = acacia_physics_2d_shapecast_circle(
-        0,
-        zero,
-        0.0,
-        0.0,
-        dir,
-        1.0,
-        query_2d(),
-        Out::from(&mut hit),
-    );
+    let result = acacia_physics_2d_shapecast_circle(0, zero, 0.0, 0.0, dir, 1.0, query_2d(), Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("circlecast radius"));
 
@@ -172,10 +156,7 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
             0,
             zero,
             0.0,
-            FfiVec2 {
-                x: 1.0,
-                y: f32::NAN,
-            },
+            FfiVec2 { x: 1.0, y: f32::NAN },
             query_2d(),
             std::ptr::null_mut(),
             0,
@@ -192,10 +173,7 @@ fn collider_2d_set_then_get_type() {
         let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
 
         let circle = FfiCircleCollider2D { radius: 2.0 };
-        assert_eq!(
-            acacia_circle_collider_2d_set(e, Some(&circle)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_circle_collider_2d_set(e, Some(&circle)), StatusCode::Ok);
         assert_eq!(
             written(|out| acacia_collider_2d_get_type(e, out)),
             Ok(COLLIDER_2D_TYPE_CIRCLE)
@@ -230,10 +208,7 @@ fn collider_props_2d_round_trip() {
         };
         assert_eq!(acacia_collider_props_2d_set(e, Some(&p)), StatusCode::Ok);
         let mut out = FfiColliderProps2D { density: 0.0, ..p };
-        assert_eq!(
-            acacia_collider_props_2d_get(e, Out::from(&mut out)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_collider_props_2d_get(e, Out::from(&mut out)), StatusCode::Ok);
         assert_eq!(out.offset.x, 1.0);
         assert_eq!(out.offset.y, -2.0);
         assert_eq!(out.density, 3.0);
@@ -260,10 +235,7 @@ fn deferred_box_collider_2d_reads_through_and_flushes() {
         let bx = FfiBoxCollider2D {
             half_extents: FfiVec2 { x: 3.0, y: 4.0 },
         };
-        assert_eq!(
-            acacia_box_collider_2d_set(entity, Some(&bx)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_box_collider_2d_set(entity, Some(&bx)), StatusCode::Ok);
 
         assert_eq!(
             written(|out| acacia_collider_2d_get_type(entity, out)),
@@ -273,10 +245,7 @@ fn deferred_box_collider_2d_reads_through_and_flushes() {
         let mut out = FfiBoxCollider2D {
             half_extents: FfiVec2 { x: 0.0, y: 0.0 },
         };
-        assert_eq!(
-            acacia_box_collider_2d_get(entity, Out::from(&mut out)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_box_collider_2d_get(entity, Out::from(&mut out)), StatusCode::Ok);
         assert_eq!(out.half_extents.x, 3.0);
 
         scope.with_mut(|world| {
@@ -293,12 +262,10 @@ fn deferred_box_collider_2d_reads_through_and_flushes() {
         exit_deferred();
         scope.with_mut(flush_core_commands);
 
-        scope.with_mut(
-            |world| match world.get_component::<Collider2D>(e).as_deref() {
-                Some(Collider2D::Box { half_extents }) => assert_eq!(half_extents.x, 3.0),
-                other => panic!("expected flushed 2D box collider, got {other:?}"),
-            },
-        );
+        scope.with_mut(|world| match world.get_component::<Collider2D>(e).as_deref() {
+            Some(Collider2D::Box { half_extents }) => assert_eq!(half_extents.x, 3.0),
+            other => panic!("expected flushed 2D box collider, got {other:?}"),
+        });
 
         reset_dispatch_state();
     })
@@ -325,10 +292,7 @@ fn deferred_collider_filter_2d_reads_through_and_flushes() {
             contact_skin: 0.0,
             is_trigger: 0,
         };
-        assert_eq!(
-            acacia_collider_props_2d_set(entity, Some(&layers)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_collider_props_2d_set(entity, Some(&layers)), StatusCode::Ok);
 
         let mut out = FfiColliderProps2D {
             collision_membership: 0,
@@ -341,14 +305,7 @@ fn deferred_collider_filter_2d_reads_through_and_flushes() {
         assert_eq!(out.collision_membership, 0x10);
         assert_eq!(out.collision_mask, 0x20);
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .get_component::<ColliderProps2D>(e)
-                    .unwrap()
-                    .filter
-                    .membership,
-                1
-            );
+            assert_eq!(world.get_component::<ColliderProps2D>(e).unwrap().filter.membership, 1);
         });
 
         end_script_overlay();
@@ -357,11 +314,7 @@ fn deferred_collider_filter_2d_reads_through_and_flushes() {
 
         scope.with_mut(|world| {
             assert_eq!(
-                world
-                    .get_component::<ColliderProps2D>(e)
-                    .unwrap()
-                    .filter
-                    .membership,
+                world.get_component::<ColliderProps2D>(e).unwrap().filter.membership,
                 0x10
             );
         });
@@ -424,10 +377,7 @@ fn deferred_joint_2d_reads_through_and_flushes() {
             max_limit: 0.0,
             ..joint
         };
-        assert_eq!(
-            acacia_joint_2d_get(entity, Out::from(&mut out)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_joint_2d_get(entity, Out::from(&mut out)), StatusCode::Ok);
         assert_eq!(out.max_limit, 7.0);
 
         scope.with_mut(|world| match world.get_component::<Joint2D>(e).as_deref() {
@@ -484,16 +434,10 @@ fn joint_2d_set_rejects_invalid_ffi_values_before_world_lookup() {
     };
 
     joint.joint_type = 255;
-    assert_eq!(
-        acacia_joint_2d_set(entity, Some(&joint)),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_joint_2d_set(entity, Some(&joint)), StatusCode::InvalidArgument);
 
     joint.joint_type = JOINT_TYPE_2D_PRISMATIC;
     joint.axis_x = 0.0;
     joint.axis_y = 0.0;
-    assert_eq!(
-        acacia_joint_2d_set(entity, Some(&joint)),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_joint_2d_set(entity, Some(&joint)), StatusCode::InvalidArgument);
 }

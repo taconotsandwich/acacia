@@ -43,9 +43,7 @@ pub(super) fn resolve_articulation(
     Ok(value)
 }
 
-pub(super) fn articulation_info(
-    value: acacia_audio_midi::bank::MidiArticulation,
-) -> FfiMidiArticulation {
+pub(super) fn articulation_info(value: acacia_audio_midi::bank::MidiArticulation) -> FfiMidiArticulation {
     FfiMidiArticulation {
         amplitude: envelope_info(value.amplitude),
         pitch: envelope_info(value.pitch),
@@ -64,9 +62,7 @@ pub(super) fn articulation_info(
 /// Checks that `value` is a valid articulation.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_articulation_validate(
-    value: In<'_, FfiMidiArticulation>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_articulation_validate(value: In<'_, FfiMidiArticulation>) -> StatusCode {
     match abi::required(value) {
         Ok(value) => resolve_articulation(*value).err().unwrap_or(StatusCode::Ok),
         Err(err) => report("value", err),

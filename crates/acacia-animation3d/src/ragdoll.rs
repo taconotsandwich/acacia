@@ -77,12 +77,10 @@ impl RagdollMapping {
             if !bodies.insert(binding.body) {
                 return Err(RagdollError::DuplicateBody(binding.body));
             }
-            if !binding.physics_weight.is_finite() || !(0.0..=1.0).contains(&binding.physics_weight)
-            {
+            if !binding.physics_weight.is_finite() || !(0.0..=1.0).contains(&binding.physics_weight) {
                 return Err(RagdollError::Weight(binding.bone_index));
             }
-            if !valid_transform(binding.body_from_bone) || binding.body_from_bone.scale != Vec3::ONE
-            {
+            if !valid_transform(binding.body_from_bone) || binding.body_from_bone.scale != Vec3::ONE {
                 return Err(RagdollError::Offset(binding.bone_index));
             }
         }
@@ -114,8 +112,7 @@ impl RagdollMapping {
         decompose(global, "controller")?;
         crate::skinning::compute_model_space_into(skeleton, pose, model);
         for &binding in &self.bones {
-            let world =
-                global * model[binding.bone_index as usize] * binding.body_from_bone.to_mat4();
+            let world = global * model[binding.bone_index as usize] * binding.body_from_bone.to_mat4();
             let world_from_body = decompose(world, &format!("bone {} body", binding.bone_index))?;
             targets.push(RagdollBodyTarget {
                 binding,
@@ -165,16 +162,9 @@ pub(crate) fn blend_physics_pose_into(
     model.clear();
     for (bone, &animated) in animated.iter().enumerate() {
         let parent = skeleton.parent_indices[bone];
-        let parent_world = if parent < 0 {
-            global
-        } else {
-            model[parent as usize]
-        };
+        let parent_world = if parent < 0 { global } else { model[parent as usize] };
         let local = if let Some((world, weight)) = simulated[bone] {
-            let local = decompose(
-                parent_world.inverse() * world,
-                &format!("bone {bone} local"),
-            )?;
+            let local = decompose(parent_world.inverse() * world, &format!("bone {bone} local"))?;
             BoneTransform {
                 translation: animated.translation.lerp(local.translation, weight),
                 rotation: animated.rotation.slerp(local.rotation, weight).normalize(),

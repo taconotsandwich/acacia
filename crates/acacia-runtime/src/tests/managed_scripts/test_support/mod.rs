@@ -1,8 +1,7 @@
 use std::sync::{Mutex, MutexGuard};
 
 use acacia_scripting_core::script_packet::{
-    PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus,
-    PacketView,
+    PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
 };
 
 static MANAGED_PLAY_TEST_SERIAL: Mutex<()> = Mutex::new(());
@@ -32,10 +31,7 @@ pub(crate) fn enter_managed_play_test() -> ManagedPlayTestGuard {
 ///
 /// `packet_ptr` must point to `packet_len` writable bytes that hold a valid
 /// request packet.
-pub(crate) unsafe extern "C" fn accept_dispatch_packet(
-    packet_ptr: *mut u8,
-    packet_len: u32,
-) -> u32 {
+pub(crate) unsafe extern "C" fn accept_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     // SAFETY: the caller passes `packet_len` writable bytes at `packet_ptr`.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet)
@@ -56,8 +52,7 @@ pub(crate) fn write_test_dispatch_response(
     packet.fill(0);
     let detail_bytes = detail.as_bytes();
     if !detail_bytes.is_empty() {
-        packet[PACKET_HEADER_BYTES..PACKET_HEADER_BYTES + detail_bytes.len()]
-            .copy_from_slice(detail_bytes);
+        packet[PACKET_HEADER_BYTES..PACKET_HEADER_BYTES + detail_bytes.len()].copy_from_slice(detail_bytes);
     }
     let used_bytes = u32::try_from(PACKET_HEADER_BYTES + detail_bytes.len()).unwrap();
     PacketHeader {

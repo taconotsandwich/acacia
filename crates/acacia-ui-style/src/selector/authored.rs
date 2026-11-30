@@ -114,11 +114,7 @@ pub enum PseudoElement {
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 3] = [
-        PseudoElement::Before,
-        PseudoElement::After,
-        PseudoElement::Selection,
-    ];
+    pub const ALL: [PseudoElement; 3] = [PseudoElement::Before, PseudoElement::After, PseudoElement::Selection];
 
     /// The pseudo-elements that are derived boxes, in the order their boxes
     /// paint.
@@ -159,10 +155,7 @@ impl<'i> parser::Parser<'i> for SelectorParser {
     type Impl = AcaciaSelector;
     type Error = selectors::parser::SelectorParseErrorKind;
 
-    fn parse_non_ts_pseudo_class(
-        &self,
-        name: &str,
-    ) -> Result<PseudoClass, cssparser::ParseError<Self::Error>> {
+    fn parse_non_ts_pseudo_class(&self, name: &str) -> Result<PseudoClass, cssparser::ParseError<Self::Error>> {
         match name {
             "hover" => Ok(PseudoClass::Hover),
             "active" => Ok(PseudoClass::Active),
@@ -210,10 +203,7 @@ impl<'i> parser::Parser<'i> for SelectorParser {
     /// `::placeholder` and the rest -- is refused here, so a rule written
     /// against one is dropped with a diagnostic naming the selector instead of
     /// parsing into a rule that could never take effect.
-    fn parse_pseudo_element(
-        &self,
-        name: &str,
-    ) -> Result<PseudoElement, cssparser::ParseError<Self::Error>> {
+    fn parse_pseudo_element(&self, name: &str) -> Result<PseudoElement, cssparser::ParseError<Self::Error>> {
         match name {
             "before" => Ok(PseudoElement::Before),
             "after" => Ok(PseudoElement::After),

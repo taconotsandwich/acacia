@@ -98,11 +98,7 @@ impl AudioState {
 
     /// Stop driving from `bus`. The next drive stops the device. Returns whether
     /// a row was removed; a command queue that refuses the stop changes nothing.
-    pub fn stop_haptic_bus(
-        &mut self,
-        mixer: &mut AudioMixer,
-        bus: &str,
-    ) -> Result<bool, AudioError> {
+    pub fn stop_haptic_bus(&mut self, mixer: &mut AudioMixer, bus: &str) -> Result<bool, AudioError> {
         let haptics = &mut self.lanes.output.haptics;
         let Some(index) = haptics.rows.iter().position(|row| row.name == bus) else {
             return Ok(false);
@@ -116,12 +112,7 @@ impl AudioState {
     }
 
     pub fn haptic_buses(&self) -> impl Iterator<Item = &str> {
-        self.lanes
-            .output
-            .haptics
-            .rows
-            .iter()
-            .map(|row| row.name.as_str())
+        self.lanes.output.haptics.rows.iter().map(|row| row.name.as_str())
     }
 
     /// The device a bus drives, and the level and gains it last used.

@@ -4,12 +4,10 @@
 //! which. One that outlived its source is refused, and so is going from a node of
 //! a graph revision to a document that has since moved on.
 
-use acacia_animation3d::graph::authoring::{
-    AuthoredAnimationGraph, compile_authored_animation_graph,
-};
+use acacia_animation3d::graph::authoring::{AuthoredAnimationGraph, compile_authored_animation_graph};
 use acacia_animation3d::inspection::{
-    ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimationEntryTarget,
-    AnimationPreviewError, AnimatorInspection,
+    ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimationEntryTarget, AnimationPreviewError,
+    AnimatorInspection,
 };
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
@@ -24,12 +22,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
-use acacia_editor::play::{
-    InspectionRequest, InspectionSnapshot, InspectionUnavailable, PlaySessionId,
-};
-use acacia_editor::session::{
-    EditorCommandResult, EditorCommandStatus, EditorSession, PreviewOwnerId,
-};
+use acacia_editor::play::{InspectionRequest, InspectionSnapshot, InspectionUnavailable, PlaySessionId};
+use acacia_editor::session::{EditorCommandResult, EditorCommandStatus, EditorSession, PreviewOwnerId};
 
 use super::preview::{AnimationPreviewSession, inspect_animator_preview};
 #[cfg(feature = "animation2d")]
@@ -77,9 +71,7 @@ pub struct InspectedSprite {
 pub enum AnimationInspectionError {
     #[error("the session this reading came from has ended")]
     StaleSession,
-    #[error(
-        "graph {graph} ran as revision {inspected}, but is now authored as revision {authored}"
-    )]
+    #[error("graph {graph} ran as revision {inspected}, but is now authored as revision {authored}")]
     StaleGraph {
         graph: AssetId,
         inspected: u64,
@@ -116,8 +108,7 @@ fn read_records(
     for record in &snapshot.records {
         let entity = record.identity.entity;
         if entity.is_nil() {
-            let history: Vec<PlaybackHistoryEntry> =
-                decode_payload(domain, PLAYBACK_HISTORY_PAYLOAD, &record.payload)?;
+            let history: Vec<PlaybackHistoryEntry> = decode_payload(domain, PLAYBACK_HISTORY_PAYLOAD, &record.payload)?;
             reading.history.extend(history);
         } else if domain == ANIMATION3D_INSPECTION_DOMAIN {
             reading.animators.push(InspectedAnimator {
@@ -154,11 +145,8 @@ fn selected(result: EditorCommandResult) -> Result<(), AnimationInspectionError>
     }
 }
 
-fn compile_authored(
-    document: &GraphDocument,
-) -> Result<AuthoredAnimationGraph, AnimationInspectionError> {
-    compile_authored_animation_graph(document)
-        .map_err(|failure| AnimationInspectionError::Graph(failure.to_string()))
+fn compile_authored(document: &GraphDocument) -> Result<AuthoredAnimationGraph, AnimationInspectionError> {
+    compile_authored_animation_graph(document).map_err(|failure| AnimationInspectionError::Graph(failure.to_string()))
 }
 
 /// What is animating, read from Play or from the open preview, and where its entries were authored.
@@ -208,11 +196,7 @@ impl AnimationInspecting for EditorSession {
         ensure_animation_source(self, source)?;
         match target {
             AnimationEntryTarget::Asset(asset) => selected(self.select_asset(&asset.to_string())),
-            AnimationEntryTarget::Node {
-                graph,
-                revision,
-                node,
-            } => {
+            AnimationEntryTarget::Node { graph, revision, node } => {
                 let (document, authored) = authored_animation_graph(self, graph, revision)?;
                 let element = authored
                     .source_node(node)
@@ -244,9 +228,7 @@ fn ensure_animation_source(
     source: AnimationInspectionSource,
 ) -> Result<(), AnimationInspectionError> {
     let running = match source {
-        AnimationInspectionSource::Playing(session) => {
-            editor.play_inspection_session() == Some(session)
-        }
+        AnimationInspectionSource::Playing(session) => editor.play_inspection_session() == Some(session),
         AnimationInspectionSource::Preview(owner) => open_animation_preview(editor) == Some(owner),
     };
     if running {
@@ -268,10 +250,7 @@ fn inspect_animation_in_play(
         history: Vec::new(),
     };
     let mut unknown = None;
-    let domains = [
-        ANIMATION3D_INSPECTION_DOMAIN,
-        SPRITE_PLAYBACK_INSPECTION_DOMAIN,
-    ];
+    let domains = [ANIMATION3D_INSPECTION_DOMAIN, SPRITE_PLAYBACK_INSPECTION_DOMAIN];
     let mut answered = false;
     for domain in domains {
         let request = InspectionRequest {
@@ -313,11 +292,9 @@ pub(super) fn authored_animation_graph(
     let (document, authored) = match graphs.open_graph_document(graph) {
         Some(document) => (document.id, compile_authored(document)?),
         None => {
-            let (_, _, source) = acacia_graph_editor::project::open_graph_asset_source(
-                session.editor_state(),
-                &graph.to_string(),
-            )
-            .map_err(|error| AnimationInspectionError::Graph(error.to_string()))?;
+            let (_, _, source) =
+                acacia_graph_editor::project::open_graph_asset_source(session.editor_state(), &graph.to_string())
+                    .map_err(|error| AnimationInspectionError::Graph(error.to_string()))?;
             (source.graph().id, compile_authored(source.graph())?)
         }
     };

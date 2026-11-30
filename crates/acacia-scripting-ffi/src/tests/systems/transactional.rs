@@ -32,18 +32,10 @@ fn hook_update_toggles_script(_gc: u64, _entity: u64, _dt: f32) {
     })
     .flatten()
     .expect("toggle target attachment identity");
-    let disabled = crate::ffi::script::acacia_script_set_enabled(
-        target,
-        script_type,
-        attachment_identity,
-        FfiBool::FALSE,
-    );
-    let enabled = crate::ffi::script::acacia_script_set_enabled(
-        target,
-        script_type,
-        attachment_identity,
-        FfiBool::TRUE,
-    );
+    let disabled =
+        crate::ffi::script::acacia_script_set_enabled(target, script_type, attachment_identity, FfiBool::FALSE);
+    let enabled =
+        crate::ffi::script::acacia_script_set_enabled(target, script_type, attachment_identity, FfiBool::TRUE);
     UPDATE_TOGGLE_STATUSES.with(|statuses| {
         statuses.borrow_mut().extend([disabled, enabled]);
     });
@@ -133,10 +125,7 @@ fn update_enabled_transitions_queue_fifo_without_nested_reverse_dispatch() {
         true,
     );
     UPDATE_TOGGLE_TARGET.with(|value| {
-        value.set(Some((
-            FfiEntity::from(target),
-            FfiScriptTypeId(target_type.0),
-        )));
+        value.set(Some((FfiEntity::from(target), FfiScriptTypeId(target_type.0))));
     });
     HOOK_UPDATE.with(|hook| hook.set(Some(hook_update_toggles_script)));
 
@@ -148,10 +137,7 @@ fn update_enabled_transitions_queue_fifo_without_nested_reverse_dispatch() {
     );
     assert_eq!(
         CONTROL_ORDER.with(|order| order.borrow().clone()),
-        vec![
-            ScriptDispatchControl::Disable,
-            ScriptDispatchControl::Enable
-        ]
+        vec![ScriptDispatchControl::Disable, ScriptDispatchControl::Enable]
     );
     assert_eq!(disable_count(), 1);
     assert_eq!(enable_count(), 1);
@@ -206,9 +192,7 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
     assert_eq!(outer_world.resource::<WorldCommandCount>().0, 1);
     {
         assert_eq!(
-            outer_world
-                .resource::<RecordedDomainEffects>()
-                .effects(base_camera),
+            outer_world.resource::<RecordedDomainEffects>().effects(base_camera),
             [overlay_camera]
         );
         assert!(crate::domain_commands::take_domain_commands().is_empty());
@@ -230,10 +214,7 @@ fn nested_dispatch_effects_follow_the_outer_transaction() {
         let mut outer = DeferredWorldScope::enter(&mut world);
         assert!(run_script_dispatch_scope(outer.world(), |world| {
             script_commands::push_command(script_commands::CoreCommand::Despawn(target));
-            crate::domain_commands::push_domain_command(RecordDomainEffect {
-                entity: base,
-                overlay,
-            });
+            crate::domain_commands::push_domain_command(RecordDomainEffect { entity: base, overlay });
             assert!(world.is_alive(target));
         }));
         assert!(outer.world().is_alive(target));
@@ -274,24 +255,11 @@ fn hook_update_queues_history_before_teleport(_gc: u64, _entity: u64, _dt: f32) 
         ..Default::default()
     }
     .into();
-    let status = acacia_scripting_core::ffi::transform3d::acacia_entity_teleport_transform_3d(
-        entity.into(),
-        Some(&destination),
-    );
+    let status =
+        acacia_scripting_core::ffi::transform3d::acacia_entity_teleport_transform_3d(entity.into(), Some(&destination));
     SEALED_TELEPORT_STATUS.with(|value| value.set(Some(status)));
-    assert_eq!(
-        status,
-        StatusCode::Ok,
-        "the snapshot is still open during dispatch"
-    );
-    assert_eq!(
-        script_commands::overlay_get(entity)
-            .unwrap()
-            .position
-            .unwrap()
-            .x,
-        10.0
-    );
+    assert_eq!(status, StatusCode::Ok, "the snapshot is still open during dispatch");
+    assert_eq!(script_commands::overlay_get(entity).unwrap().position.unwrap().x, 10.0);
     crate::domain_commands::push_domain_command(RecordDomainEffect { entity, overlay });
 }
 
@@ -333,7 +301,9 @@ fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
         result.is_err(),
         "an accepted but refused teleport must not disappear at flush"
     );
-    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
+    assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(
+        &world
+    ));
     assert_eq!(
         world
             .get_component::<acacia_ecs::LocalTransform3D>(entity)
@@ -380,15 +350,12 @@ fn dispatch_window_panic_releases_a_pending_recursive_clone_root() {
     let source = world.spawn();
     let mut root = None;
     let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut window = crate::systems::guards::ScriptDispatchWindow::open(&mut world)
-            .expect("no script world is bound");
+        let mut window =
+            crate::systems::guards::ScriptDispatchWindow::open(&mut world).expect("no script world is bound");
         window.dispatch(|world| {
             let reserved = world.reserve_entity();
             root = Some(reserved);
-            push_command(CoreCommand::CloneRecursiveInto {
-                source,
-                root: reserved,
-            });
+            push_command(CoreCommand::CloneRecursiveInto { source, root: reserved });
         });
         panic!("dispatch pass failed before its commit");
     }));

@@ -22,10 +22,8 @@ pub fn builtin_layouts() -> LayoutTable {
                 let files = FILES
                     .iter()
                     .map(|bytes| {
-                        let source =
-                            std::str::from_utf8(bytes).expect("built-in layout files are UTF-8");
-                        crate::layout::LayoutFile::parse(source)
-                            .expect("built-in layout files parse")
+                        let source = std::str::from_utf8(bytes).expect("built-in layout files are UTF-8");
+                        crate::layout::LayoutFile::parse(source).expect("built-in layout files parse")
                     })
                     .collect();
                 LayoutTable::new(files).expect("built-in layouts resolve")

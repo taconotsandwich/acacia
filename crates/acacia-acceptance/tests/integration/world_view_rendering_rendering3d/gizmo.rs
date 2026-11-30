@@ -41,10 +41,7 @@ fn gizmo_hidden_until_selection_then_follows_the_node() {
         .get_component::<GlobalTransform3D>(overlays(&r).gizmo_axes[0])
         .unwrap()
         .position;
-    assert!(
-        x_pos.x > 2.0,
-        "X handle should sit past the node, got {x_pos:?}"
-    );
+    assert!(x_pos.x > 2.0, "X handle should sit past the node, got {x_pos:?}");
 }
 
 /// A selected general node carries no transform of any kind, so the gizmo
@@ -170,19 +167,11 @@ fn ground_grid_is_built_and_always_visible() {
     assert_eq!(grid.indices.len(), bar_count * unit.indices.len());
     assert_eq!(
         grid.bounds.min,
-        [
-            -EDITOR_GRID_HALF_EXTENT,
-            -axis_thickness,
-            -EDITOR_GRID_HALF_EXTENT
-        ]
+        [-EDITOR_GRID_HALF_EXTENT, -axis_thickness, -EDITOR_GRID_HALF_EXTENT]
     );
     assert_eq!(
         grid.bounds.max,
-        [
-            EDITOR_GRID_HALF_EXTENT,
-            axis_thickness,
-            EDITOR_GRID_HALF_EXTENT
-        ]
+        [EDITOR_GRID_HALF_EXTENT, axis_thickness, EDITOR_GRID_HALF_EXTENT]
     );
     assert!(grid.colors.contains(&EDITOR_GRID_MINOR_COLOR));
     assert!(grid.colors.contains(&EDITOR_GRID_X_AXIS_COLOR));

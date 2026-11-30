@@ -29,9 +29,7 @@ fn configure(h: &mut Harness, group: &str, mode: DuckingMode, recover: bool) {
 }
 
 fn create(h: &mut Harness, name: &str, groups: &[&str], priority: u8) -> AudioEventId {
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.name = name.into();
     definition.concurrency = groups.iter().map(|group| (*group).into()).collect();
     definition.priority = priority;
@@ -142,9 +140,7 @@ fn distance_ranking_updates_when_sources_move() {
     configure(&mut h, "shared", DuckingMode::Distance, true);
     let near = create(&mut h, "near", &["shared"], 128);
     let far = create(&mut h, "far", &["shared"], 128);
-    h.events
-        .set_placement(near, Placement::At3D(glam::Vec3::X))
-        .unwrap();
+    h.events.set_placement(near, Placement::At3D(glam::Vec3::X)).unwrap();
     h.events
         .set_placement(far, Placement::At3D(glam::Vec3::X * 2.0))
         .unwrap();
@@ -220,10 +216,7 @@ fn scheduled_and_paused_voices_use_the_current_clock_gain_on_the_first_audible_f
             h.tick();
             h.render(1)
         };
-        close(
-            *output.last().unwrap(),
-            0.25 * std::f32::consts::FRAC_1_SQRT_2,
-        );
+        close(*output.last().unwrap(), 0.25 * std::f32::consts::FRAC_1_SQRT_2);
         close(voice(&h, a).ducking_fade.current, 0.5);
     }
 }
@@ -281,9 +274,7 @@ fn nested_ducking_controls_the_child_without_overwriting_parent_or_child_volume(
     configure(&mut h, "shared", DuckingMode::Age, true);
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(definition(Instrument::Single {
-        clip: "tone".into(),
-    }));
+    handle.set_loaded(definition(Instrument::Single { clip: "tone".into() }));
     h.definitions.insert("child".into(), handle);
     let mut parent = definition(Instrument::Nested {
         inherit_bus: false,
@@ -306,10 +297,7 @@ fn nested_ducking_controls_the_child_without_overwriting_parent_or_child_volume(
     h.events.start(other, Quantization::Immediate).unwrap();
     h.tick();
     let output = h.render(480);
-    close(
-        *output.last().unwrap(),
-        0.0625 * std::f32::consts::FRAC_1_SQRT_2,
-    );
+    close(*output.last().unwrap(), 0.0625 * std::f32::consts::FRAC_1_SQRT_2);
     close(voice(&h, child).ducking_fade.current, 0.5);
     assert_eq!(h.events.instance(parent).unwrap().volume(), 0.5);
     assert_eq!(h.events.instance(child).unwrap().volume(), 0.5);
@@ -364,8 +352,5 @@ fn seeking_during_a_duck_preserves_the_clocked_gain_on_replacement_voices() {
     assert_ne!(voice(&h, a).id, original);
     close(voice(&h, a).ducking_fade.current, 0.55);
     let output = h.render(48);
-    close(
-        *output.last().unwrap(),
-        0.25 * std::f32::consts::FRAC_1_SQRT_2,
-    );
+    close(*output.last().unwrap(), 0.25 * std::f32::consts::FRAC_1_SQRT_2);
 }

@@ -11,11 +11,7 @@ fn terrain_forward_keeps_shared_shadow_and_cluster_inputs_live() {
         builder.write_depth("depth", TextureFormat::Depth32Float);
     });
     graph.add_compute_pass("clusters", |builder| {
-        for name in [
-            "light_cluster_params",
-            "light_clusters",
-            "light_cluster_indices",
-        ] {
+        for name in ["light_cluster_params", "light_clusters", "light_cluster_indices"] {
             builder.write_buffer(name, BufferUsages::STORAGE, 64);
         }
     });
@@ -36,10 +32,7 @@ fn terrain_forward_keeps_shared_shadow_and_cluster_inputs_live() {
         .expect("terrain reads the actual shared lighting graph inputs");
     let names = acacia_render::debug::compiled_pass_names(&graph, &compiled);
     assert_eq!(names.len(), 7);
-    let terrain = names
-        .iter()
-        .position(|name| *name == "terrain_forward")
-        .unwrap();
+    let terrain = names.iter().position(|name| *name == "terrain_forward").unwrap();
     for producer in [
         "scene",
         "clusters",
@@ -55,9 +48,5 @@ fn terrain_forward_keeps_shared_shadow_and_cluster_inputs_live() {
     deferred.import_texture("albedo", acacia_gpu::TextureHandle::PLACEHOLDER);
     deferred.import_texture("hdr", acacia_gpu::TextureHandle::PLACEHOLDER);
     TerrainForwardFeature.build(&mut deferred, &world);
-    assert_eq!(
-        deferred.pass_count(),
-        0,
-        "deferred terrain remains in the G-buffer"
-    );
+    assert_eq!(deferred.pass_count(), 0, "deferred terrain remains in the G-buffer");
 }

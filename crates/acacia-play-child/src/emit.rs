@@ -99,10 +99,7 @@ fn scratch_path(path: &Path) -> Result<PathBuf, EmitError> {
     let Some(name) = path.file_name() else {
         return Err(EmitError::Write {
             path: path.to_path_buf(),
-            source: io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "the manifest path names no file",
-            ),
+            source: io::Error::new(io::ErrorKind::InvalidInput, "the manifest path names no file"),
         });
     };
     let mut scratch = name.to_os_string();
@@ -118,11 +115,7 @@ impl fmt::Display for EmitError {
             }
             Self::Render(error) => write!(f, "the manifest document did not render: {error}"),
             Self::Directory { path, source } => {
-                write!(
-                    f,
-                    "creating the directory {} failed: {source}",
-                    path.display()
-                )
+                write!(f, "creating the directory {} failed: {source}", path.display())
             }
             Self::Write { path, source } => {
                 write!(f, "writing {} failed: {source}", path.display())

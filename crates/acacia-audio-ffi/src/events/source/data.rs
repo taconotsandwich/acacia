@@ -11,10 +11,7 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, script_commands};
 
-pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
-    entity: FfiEntity,
-    out: Out<'_, FfiAudioSource>,
-) -> StatusCode {
+pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(entity: FfiEntity, out: Out<'_, FfiAudioSource>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -49,10 +46,7 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
     }
 }
 
-pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
-    entity: FfiEntity,
-    data: In<'_, FfiAudioSource>,
-) -> StatusCode {
+pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(entity: FfiEntity, data: In<'_, FfiAudioSource>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => *data,
         Err(err) => return report("data", err),
@@ -60,8 +54,7 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
     if data.falloff_model > 4 {
         return crate::value::invalid("source attenuation model must be in 0..=4");
     }
-    if let Err(error) = crate::device::listeners::selection(data.listener_mask, data.listener_blend)
-    {
+    if let Err(error) = crate::device::listeners::selection(data.listener_mask, data.listener_blend) {
         return crate::events::status_from_audio_error(error);
     }
     if data.cone_enabled > 1 {
@@ -71,10 +64,7 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
         return crate::events::status_from_audio_error(error);
     }
     if let Err(error) = source_cone(data)
-        .map_or(
-            Ok(()),
-            acacia_audio_spatial::spatial::cone::DirectionalCone::validate,
-        )
+        .map_or(Ok(()), acacia_audio_spatial::spatial::cone::DirectionalCone::validate)
         .and_then(|()| {
             acacia_audio_spatial::spatial::occlusion::OcclusionParams {
                 occlusion: data.occlusion,
@@ -97,9 +87,7 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
                 set_last_error(&format!("entity has no {}", D::COMPONENT_NAME));
                 return StatusCode::ComponentNotFound;
             }
-            let component = world
-                .get_component::<D::Component>(e)
-                .expect("checked component");
+            let component = world.get_component::<D::Component>(e).expect("checked component");
             let previous = script_commands::overlay_get_value::<FfiAudioSource>(e, D::OVERLAY_KEY)
                 .unwrap_or_else(|| source_data(component.settings()));
             if data.falloff_model != 4 || previous.falloff_model != 4 {

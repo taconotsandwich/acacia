@@ -168,18 +168,13 @@ impl NavigationWorld2D {
                 .map(|&vertex| base.vertices()[vertex as usize])
                 .collect();
             let free = acacia_navigation::geometry::subtract(
-                &[acacia_navigation::geometry::PolygonWithHoles::simple(
-                    points,
-                )],
+                &[acacia_navigation::geometry::PolygonWithHoles::simple(points)],
                 &blocked,
             );
             polygons.extend(
-                acacia_navigation::geometry::convex_partition(
-                    &free,
-                    usize::from(base.max_verts_per_poly),
-                )
-                .into_iter()
-                .map(|points| (points, polygon.area)),
+                acacia_navigation::geometry::convex_partition(&free, usize::from(base.max_verts_per_poly))
+                    .into_iter()
+                    .map(|points| (points, polygon.area)),
             );
         }
         match crate::bake_mesh::build_mesh(agent_type_id, polygons, base.max_verts_per_poly) {
@@ -196,8 +191,7 @@ impl NavigationWorld2D {
                 return;
             }
         }
-        self.carved_footprints
-            .insert(agent_type_id, footprints.to_vec());
+        self.carved_footprints.insert(agent_type_id, footprints.to_vec());
         self.bump_generation(agent_type_id);
     }
 
@@ -231,24 +225,13 @@ impl NavigationWorld2D {
     }
 
     /// [`NavMeshQuery2D::sample_position`] for `agent_type_id`.
-    pub fn sample_position(
-        &self,
-        pos: Vec2,
-        max_distance: f32,
-        agent_type_id: u32,
-    ) -> Option<NavMeshHit2D> {
-        self.get_query(agent_type_id)?
-            .sample_position(pos, max_distance)
+    pub fn sample_position(&self, pos: Vec2, max_distance: f32, agent_type_id: u32) -> Option<NavMeshHit2D> {
+        self.get_query(agent_type_id)?.sample_position(pos, max_distance)
     }
 
     /// [`NavMeshQuery2D::raycast`] for `agent_type_id`; `None` when no
     /// navmesh is loaded for it.
-    pub fn raycast(
-        &self,
-        start: Vec2,
-        end: Vec2,
-        agent_type_id: u32,
-    ) -> Option<NavMeshRaycastResult2D> {
+    pub fn raycast(&self, start: Vec2, end: Vec2, agent_type_id: u32) -> Option<NavMeshRaycastResult2D> {
         Some(self.get_query(agent_type_id)?.raycast(start, end))
     }
 
@@ -307,9 +290,7 @@ impl PathHandle2D {
         }
         match std::mem::replace(&mut self.state, PathState::Ready(None)) {
             PathState::Ready(path) => path,
-            PathState::Pending(worker) => {
-                Some(worker.join().unwrap_or_else(|_| NavPath2D::empty()))
-            }
+            PathState::Pending(worker) => Some(worker.join().unwrap_or_else(|_| NavPath2D::empty())),
         }
     }
 

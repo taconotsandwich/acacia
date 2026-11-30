@@ -7,9 +7,7 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::StealingMode;
 use acacia_audio_event_model::selection::Random;
-use acacia_audio_event_model::{
-    SelectionMode, playlist::MusicPlaylist, playlist::PlaylistItem, tempo::SegmentCues,
-};
+use acacia_audio_event_model::{SelectionMode, playlist::MusicPlaylist, playlist::PlaylistItem, tempo::SegmentCues};
 
 #[path = "playlist_control.rs"]
 mod control;
@@ -114,24 +112,13 @@ fn sequences_follow_their_loop_counts() {
         SelectionMode::Sequential,
         vec![
             segment("a", 2),
-            group(
-                SelectionMode::Sequential,
-                vec![segment("b", 1), segment("c", 1)],
-                2,
-            ),
+            group(SelectionMode::Sequential, vec![segment("b", 1), segment("c", 1)], 2),
             segment("d", 1),
         ],
         1,
     );
-    assert_eq!(
-        walk(&root, 7, 100),
-        names(&["a", "a", "b", "c", "b", "c", "d"])
-    );
-    let root = group(
-        SelectionMode::Sequential,
-        vec![segment("a", 1), segment("b", 1)],
-        3,
-    );
+    assert_eq!(walk(&root, 7, 100), names(&["a", "a", "b", "c", "b", "c", "d"]));
+    let root = group(SelectionMode::Sequential, vec![segment("a", 1), segment("b", 1)], 3);
     assert_eq!(walk(&root, 7, 100), names(&["a", "b", "a", "b", "a", "b"]));
     assert_eq!(walk(&segment("a", 3), 7, 100), names(&["a", "a", "a"]));
 }
@@ -147,11 +134,7 @@ fn a_loop_count_of_zero_repeats_and_keeps_what_follows_waiting() {
     assert_eq!(order.len(), 1000);
     assert_eq!(order[0], "a");
     assert!(order[1..].iter().all(|name| name == "b"));
-    let root = group(
-        SelectionMode::Sequential,
-        vec![segment("a", 1), segment("b", 1)],
-        0,
-    );
+    let root = group(SelectionMode::Sequential, vec![segment("a", 1), segment("b", 1)], 0);
     let order = walk(&root, 7, 1001);
     assert_eq!(order.len(), 1001);
     assert_eq!(order[1000], "a");
@@ -185,11 +168,7 @@ fn a_shuffled_group_plays_every_child_once_per_pass() {
             ),
             group(
                 SelectionMode::Sequential,
-                vec![group(
-                    SelectionMode::Shuffle,
-                    vec![segment("d", 1), segment("e", 1)],
-                    1,
-                )],
+                vec![group(SelectionMode::Shuffle, vec![segment("d", 1), segment("e", 1)], 1)],
                 1,
             ),
         ],
@@ -216,11 +195,7 @@ fn random_groups_pick_by_weight_once_per_pass() {
     let inner = group(
         SelectionMode::Random,
         vec![
-            group(
-                SelectionMode::Sequential,
-                vec![segment("a", 1), segment("b", 1)],
-                1,
-            ),
+            group(SelectionMode::Sequential, vec![segment("a", 1), segment("b", 1)], 1),
             segment("c", 1),
         ],
         200,
@@ -261,11 +236,7 @@ fn mixed_tree() -> PlaylistItem {
                 vec![
                     weighted_segment("a", 1, 1.0),
                     weighted_segment("b", 2, 2.0),
-                    group(
-                        SelectionMode::Shuffle,
-                        vec![segment("c", 1), segment("d", 1)],
-                        1,
-                    ),
+                    group(SelectionMode::Shuffle, vec![segment("c", 1), segment("d", 1)], 1),
                 ],
                 6,
             ),
@@ -331,11 +302,7 @@ fn segments_meet_on_their_sample_at_any_block_size() {
         assert_frames(
             &output,
             gain,
-            &[
-                (0, 0, SEGMENT),
-                (SEGMENT, 0, SEGMENT),
-                (2 * SEGMENT, 0, SEGMENT),
-            ],
+            &[(0, 0, SEGMENT), (SEGMENT, 0, SEGMENT), (2 * SEGMENT, 0, SEGMENT)],
             &format!("block {block}"),
         );
         assert!(
@@ -363,11 +330,7 @@ fn segments_leave_at_their_exit_cue_and_enter_at_their_entry_cue() {
         define(&mut h, "a", cued(a, 0.025, Some(0.075)));
         let b = ramp_segment(&mut h, "b", SEGMENT);
         define(&mut h, "b", cued(b, 0.025, None));
-        let root = group(
-            SelectionMode::Sequential,
-            vec![segment("a", 1), segment("b", 1)],
-            1,
-        );
+        let root = group(SelectionMode::Sequential, vec![segment("a", 1), segment("b", 1)], 1);
         begin(&mut h, playlist_of(root));
         let output = render_for(&mut h, 2 * SEGMENT, block);
         let gain = output[1200 * 2] / (2400.0 / SEGMENT as f32);
@@ -395,11 +358,7 @@ fn a_looped_segment_replays_gapless_under_its_own_instance_limit() {
         assert_frames(
             &output,
             gain,
-            &[
-                (0, 0, SEGMENT),
-                (SEGMENT, 0, SEGMENT),
-                (2 * SEGMENT, 0, SEGMENT),
-            ],
+            &[(0, 0, SEGMENT), (SEGMENT, 0, SEGMENT), (2 * SEGMENT, 0, SEGMENT)],
             &format!("block {block}"),
         );
         assert!(h.events.instance(id).unwrap().error().is_none());
@@ -418,11 +377,7 @@ fn a_segment_loop_region_ends_a_pass_of_the_playlist() {
     });
     define(&mut h, "a", a);
     ramp_segment(&mut h, "b", SEGMENT);
-    let root = group(
-        SelectionMode::Sequential,
-        vec![segment("a", 2), segment("b", 1)],
-        1,
-    );
+    let root = group(SelectionMode::Sequential, vec![segment("a", 2), segment("b", 1)], 1);
     begin(&mut h, playlist_of(root));
     let output = render_for(&mut h, 3 * 2400 + 480, 480);
     // Frame 1200 of a 4800 frame ramp holds a quarter.
@@ -442,8 +397,7 @@ fn worst_quiet_tick(h: &mut Harness, id: AudioEventId, block: usize, samples: u6
     while h.beat.clock_sample() < samples {
         h.render(block);
         let before = (h.events.next_id, h.events.child(id).unwrap());
-        let measured =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         let quiet = before == (h.events.next_id, h.events.child(id).unwrap());
         settled = if quiet { settled + 1 } else { 0 };
         // The tick after a hop may resolve the next segment.
@@ -468,21 +422,14 @@ fn a_playing_playlist_ticks_without_allocating() {
         data.name = name.into();
         define(&mut h, name, data);
     }
-    let root = group(
-        SelectionMode::Shuffle,
-        vec![segment("a", 1), segment("b", 1)],
-        0,
-    );
+    let root = group(SelectionMode::Shuffle, vec![segment("a", 1), segment("b", 1)], 0);
     let id = begin(&mut h, playlist_of(root));
     for _ in 0..4 {
         h.render(block);
         h.tick();
     }
     let worst = worst_quiet_tick(&mut h, id, block, samples);
-    assert!(
-        worst <= idle,
-        "a tick made {worst} allocations, idle {idle}"
-    );
+    assert!(worst <= idle, "a tick made {worst} allocations, idle {idle}");
 }
 
 #[test]
@@ -491,11 +438,7 @@ fn an_endless_playlist_stays_flat_and_keeps_its_memory() {
     let mut h = Harness::new(1024);
     ramp_segment(&mut h, "a", SEGMENT);
     ramp_segment(&mut h, "b", SEGMENT);
-    let root = group(
-        SelectionMode::Sequential,
-        vec![segment("a", 1), segment("b", 1)],
-        0,
-    );
+    let root = group(SelectionMode::Sequential, vec![segment("a", 1), segment("b", 1)], 0);
     let id = begin(&mut h, playlist_of(root));
     let memory = h.audio.memory();
     render_for(&mut h, 8 * SEGMENT, block);

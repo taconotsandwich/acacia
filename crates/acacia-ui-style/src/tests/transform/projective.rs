@@ -103,8 +103,7 @@ fn the_pointer_ray_meets_a_flattened_plane_where_it_is_drawn() {
     for point in [[0.0, 0.0], [100.0, 0.0], [30.0, 40.0], [99.0, 49.0]] {
         let drawn = card.project(point).expect("every corner is in front");
         assert_at(
-            undo.project(drawn)
-                .expect("the ray meets the plane in front"),
+            undo.project(drawn).expect("the ray meets the plane in front"),
             point,
             "the ray through a drawn point meets the plane at that point",
         );
@@ -162,17 +161,10 @@ fn only_a_plane_turned_away_shows_its_back() {
 fn a_projected_box_is_bounded_by_its_corners() {
     let card = tilted_card();
     let [x, y, width, height] = card.map_rect([0.0, 0.0, 100.0, 50.0]);
-    let corners =
-        [[0.0, 0.0], [100.0, 0.0], [0.0, 50.0], [100.0, 50.0]].map(|corner| card.apply(corner));
+    let corners = [[0.0, 0.0], [100.0, 0.0], [0.0, 50.0], [100.0, 50.0]].map(|corner| card.apply(corner));
 
-    let min_x = corners
-        .iter()
-        .map(|corner| corner[0])
-        .fold(f32::INFINITY, f32::min);
-    let max_y = corners
-        .iter()
-        .map(|corner| corner[1])
-        .fold(f32::NEG_INFINITY, f32::max);
+    let min_x = corners.iter().map(|corner| corner[0]).fold(f32::INFINITY, f32::min);
+    let max_y = corners.iter().map(|corner| corner[1]).fold(f32::NEG_INFINITY, f32::max);
     assert!((x - min_x).abs() < 1.0e-3, "left edge {x} vs {min_x}");
     assert!(
         (y + height - max_y).abs() < 1.0e-3,

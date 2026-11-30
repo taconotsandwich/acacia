@@ -21,13 +21,8 @@ pub(crate) fn install(handler: fn(&mut [u8]) -> u32) {
 ///
 /// When `packet_len` is above zero, `packet_ptr` points to `packet_len`
 /// initialized bytes the dispatcher grants exclusively for the call.
-pub(crate) unsafe extern "C" fn dispatch_packet_adapter(
-    packet_ptr: *mut u8,
-    packet_len: u32,
-) -> u32 {
-    let handler = *HANDLER
-        .get()
-        .expect("test dispatch handler is not installed");
+pub(crate) unsafe extern "C" fn dispatch_packet_adapter(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    let handler = *HANDLER.get().expect("test dispatch handler is not installed");
     // SAFETY: the dispatcher passes its initialized packet buffer, exclusive for
     // exactly `packet_len` bytes during this synchronous call.
     let packet = unsafe { acacia_scripting_core::abi::slice_mut(packet_ptr, packet_len) }

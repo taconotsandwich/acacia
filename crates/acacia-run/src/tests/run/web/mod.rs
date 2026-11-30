@@ -7,10 +7,7 @@ fn resolves_root_and_rejects_traversal() {
     fs::write(temp.path().join("index.html"), "ok").unwrap();
     let root = temp.path().canonicalize().unwrap();
 
-    assert_eq!(
-        resolve_request_path(&root, "/").unwrap(),
-        root.join("index.html")
-    );
+    assert_eq!(resolve_request_path(&root, "/").unwrap(), root.join("index.html"));
     assert_eq!(
         resolve_request_path(&root, "/%2e%2e/secret"),
         Err(PathResolutionError::Forbidden)
@@ -24,14 +21,8 @@ fn resolves_root_and_rejects_traversal() {
 #[test]
 fn reports_browser_asset_content_types() {
     assert_eq!(content_type(Path::new("runtime.wasm")), "application/wasm");
-    assert_eq!(
-        content_type(Path::new("main.js")),
-        "text/javascript; charset=utf-8"
-    );
-    assert_eq!(
-        content_type(Path::new("data.acaciapack")),
-        "application/octet-stream"
-    );
+    assert_eq!(content_type(Path::new("main.js")), "text/javascript; charset=utf-8");
+    assert_eq!(content_type(Path::new("data.acaciapack")), "application/octet-stream");
 }
 
 #[test]
@@ -73,12 +64,7 @@ fn builds_default_browser_commands_for_desktop_hosts() {
         browser_launch_command("windows", url).unwrap(),
         BrowserLaunchCommand {
             program: "cmd",
-            args: vec![
-                "/C".to_string(),
-                "start".to_string(),
-                String::new(),
-                url.to_string(),
-            ],
+            args: vec!["/C".to_string(), "start".to_string(), String::new(), url.to_string(),],
         }
     );
     assert_eq!(

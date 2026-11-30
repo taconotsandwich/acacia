@@ -13,8 +13,8 @@ fn defines(names: &[&str]) -> BTreeSet<String> {
 fn compose_all() -> Vec<ComposedVariant> {
     let mut variants = Vec::new();
     for set in VARIANT_SETS {
-        let composed = validate_variant_set(set)
-            .unwrap_or_else(|e| panic!("registry set '{}' failed validation:\n{e}", set.name));
+        let composed =
+            validate_variant_set(set).unwrap_or_else(|e| panic!("registry set '{}' failed validation:\n{e}", set.name));
         assert_eq!(
             composed.len(),
             set.define_sets.len(),
@@ -31,11 +31,7 @@ fn every_registered_variant_validates() {
     let variants = compose_all();
     // Six gpu_cull variants plus the fixed skinned deformation shader.
     assert_eq!(variants.len(), 7);
-    assert!(
-        variants
-            .iter()
-            .any(|variant| variant.set_name == "skinned_deform")
-    );
+    assert!(variants.iter().any(|variant| variant.set_name == "skinned_deform"));
 }
 
 #[test]
@@ -57,10 +53,7 @@ fn content_keys_are_unique_across_variants() {
 #[test]
 fn gpu_cull_define_sets_select_expected_entry_points() {
     let variants = compose_all();
-    let cull: Vec<&ComposedVariant> = variants
-        .iter()
-        .filter(|v| v.set_name == "gpu_cull")
-        .collect();
+    let cull: Vec<&ComposedVariant> = variants.iter().filter(|v| v.set_name == "gpu_cull").collect();
     assert_eq!(cull.len(), 6);
 
     let find = |names: &[&str]| {

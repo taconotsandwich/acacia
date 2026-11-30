@@ -1,8 +1,8 @@
 use super::outcomes::reported_outcome;
 use acacia_ecs::{World, hierarchy::Parent, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenAxis, TweenBindings, TweenClip, TweenClock, TweenOutcome, TweenSettings, TweenTarget,
-    TweenUpdatePhase, runtime,
+    TweenAxis, TweenBindings, TweenClip, TweenClock, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase,
+    runtime,
 };
 use glam::{Quat, Vec3};
 
@@ -26,11 +26,7 @@ fn two_dimensional_channels_keep_the_other_axis_and_support_uniform_scale() {
     let entity = world.spawn();
     world.add_component(entity, LocalTransform2D::identity());
     TweenClip::to(
-        TweenTarget::axis(
-            TweenTarget::local_position_2d(entity).unwrap(),
-            TweenAxis::Y,
-        )
-        .unwrap(),
+        TweenTarget::axis(TweenTarget::local_position_2d(entity).unwrap(), TweenAxis::Y).unwrap(),
         6.0,
         1.0,
         TweenSettings::default(),
@@ -79,10 +75,7 @@ fn disjoint_axes_coexist_but_whole_scale_replaces_every_overlapping_axis() {
     .unwrap();
     tick(&mut world, 0.5);
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .scale,
+        world.get_component::<LocalTransform3D>(entity).unwrap().scale,
         Vec3::new(2.0, 3.0, 1.0)
     );
     assert!(x.is_active(&world) && y.is_active(&world));
@@ -100,18 +93,12 @@ fn disjoint_axes_coexist_but_whole_scale_replaces_every_overlapping_axis() {
     assert_eq!(reported_outcome(&mut world, &y), TweenOutcome::Replaced);
     tick(&mut world, 0.5);
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .scale,
+        world.get_component::<LocalTransform3D>(entity).unwrap().scale,
         Vec3::splat(3.0)
     );
     uniform.complete(&mut world).unwrap();
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .scale,
+        world.get_component::<LocalTransform3D>(entity).unwrap().scale,
         Vec3::splat(4.0)
     );
 }
@@ -121,11 +108,7 @@ fn named_vector_axes_resolve_before_playback_and_reject_invalid_dimensions() {
     let mut world = world();
     let entity = world.spawn();
     world.add_component(entity, LocalTransform3D::identity());
-    let target = TweenTarget::axis(
-        TweenTarget::<Vec3>::named("position").unwrap(),
-        TweenAxis::Z,
-    )
-    .unwrap();
+    let target = TweenTarget::axis(TweenTarget::<Vec3>::named("position").unwrap(), TweenAxis::Z).unwrap();
     let mut bindings = TweenBindings::new();
     bindings
         .bind_target("position", TweenTarget::local_position_3d(entity).unwrap())
@@ -136,19 +119,10 @@ fn named_vector_axes_resolve_before_playback_and_reject_invalid_dimensions() {
         .unwrap();
     tick(&mut world, 0.5);
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position,
+        world.get_component::<LocalTransform3D>(entity).unwrap().position,
         Vec3::new(0.0, 0.0, 4.0)
     );
-    assert!(
-        TweenTarget::axis(
-            TweenTarget::<glam::Vec2>::named("two").unwrap(),
-            TweenAxis::Z
-        )
-        .is_err()
-    );
+    assert!(TweenTarget::axis(TweenTarget::<glam::Vec2>::named("two").unwrap(), TweenAxis::Z).is_err());
 }
 
 #[test]
@@ -181,14 +155,8 @@ fn world_axes_preserve_each_other_and_conflict_with_affected_local_fields() {
     .play(&mut world)
     .unwrap();
     tick(&mut world, 0.5);
-    let local = world
-        .get_component::<LocalTransform3D>(child)
-        .unwrap()
-        .position;
-    assert!(
-        (local - Vec3::new(10.0, -5.0, 0.0)).length() < 1e-4,
-        "{local:?}"
-    );
+    let local = world.get_component::<LocalTransform3D>(child).unwrap().position;
+    assert!((local - Vec3::new(10.0, -5.0, 0.0)).length() < 1e-4, "{local:?}");
     assert!(x.is_active(&world) && y.is_active(&world));
     TweenClip::to(
         TweenTarget::axis(TweenTarget::local_position_3d(child).unwrap(), TweenAxis::Y).unwrap(),

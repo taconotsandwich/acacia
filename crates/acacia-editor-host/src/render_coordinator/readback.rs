@@ -16,8 +16,7 @@ impl super::RenderCoordinator {
         width: Option<u32>,
         height: Option<u32>,
     ) -> Result<(Vec<u8>, u32, u32), String> {
-        let (capture_width, capture_height) =
-            capture_size(width, height, self.game_view_frame_size(session));
+        let (capture_width, capture_height) = capture_size(width, height, self.game_view_frame_size(session));
         if session.play_session_state().is_active() {
             session.set_play_viewport(acacia_editor::play::PlayViewport {
                 width: capture_width,
@@ -44,9 +43,7 @@ impl super::RenderCoordinator {
         width: u32,
         height: u32,
     ) -> Result<(Vec<u8>, u32, u32), String> {
-        let at_size = |ring: &FrameRing| {
-            (ring.width(), ring.height()) == (width, height) && ring.newest_sequence() > 0
-        };
+        let at_size = |ring: &FrameRing| (ring.width(), ring.height()) == (width, height) && ring.newest_sequence() > 0;
         // A new target repaints without an update. Only a running session
         // still at frame zero advances, to draw its first frame; a paused one
         // stays on its frame while the repaint completes, and a later frame

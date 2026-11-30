@@ -37,11 +37,7 @@ fn direct_events_respect_editor_folder_claims_and_preserve_dependency_events() {
             service.clone(),
         )
         .unwrap();
-        let observed = if dependency_only {
-            &sources[..1]
-        } else {
-            &sources[..]
-        };
+        let observed = if dependency_only { &sources[..1] } else { &sources[..] };
         watcher.absorb_paths(
             observed
                 .iter()

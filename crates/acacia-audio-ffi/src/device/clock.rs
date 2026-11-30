@@ -35,9 +35,7 @@ pub fn quantization(kind: u8, multiple: u8) -> Result<Quantization, StatusCode> 
         22 => Ok(Quantization::NextThirtySecondNoteTriplet),
         23 => Ok(Quantization::NextTick),
         24 if multiple > 0 => Ok(Quantization::NextNoteDivision(multiple)),
-        _ => Err(crate::value::invalid(
-            "invalid quantization or zero beat multiple",
-        )),
+        _ => Err(crate::value::invalid("invalid quantization or zero beat multiple")),
     }
 }
 
@@ -189,11 +187,7 @@ pub extern "C" fn acacia_audio_clock_subscribe_subdivision(kind: u8, multiple: u
         Ok(value) => value,
         Err(status) => return status,
     };
-    change(|clock| {
-        clock
-            .subscribe_subdivision(value)
-            .expect("validated musical grid")
-    })
+    change(|clock| clock.subscribe_subdivision(value).expect("validated musical grid"))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -211,10 +205,7 @@ pub extern "C" fn acacia_audio_clock_unsubscribe_subdivision(kind: u8, multiple:
 /// `out` must be null or point to at least `capacity` writable elements.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(
-    out: *mut FfiAudioQuantization,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(out: *mut FfiAudioQuantization, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // elements, as this export's contract states.
     let out = match unsafe { abi::query_out_slice(out, capacity) } {
@@ -225,12 +216,7 @@ pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(
         }
     };
     read(|clock| {
-        let values: Vec<_> = clock
-            .subdivisions()
-            .iter()
-            .copied()
-            .map(ffi_quantization)
-            .collect();
+        let values: Vec<_> = clock.subdivisions().iter().copied().map(ffi_quantization).collect();
         abi::copy_exact(out, &values).required as i32
     })
     .unwrap_or(-1)

@@ -77,10 +77,7 @@ fn equal_content_candidates_are_returned_in_path_component_order() -> std::io::R
     let id = registry
         .register_authored_source("assets/original.txt", "acacia.loader.text")
         .unwrap();
-    let known_hashes = HashMap::from([(
-        "assets/original.txt".to_owned(),
-        acacia_asset::hash_bytes(content),
-    )]);
+    let known_hashes = HashMap::from([("assets/original.txt".to_owned(), acacia_asset::hash_bytes(content))]);
     for name in ["z/last.txt", "a-b/file.txt", "a/file.txt"] {
         let path = asset_dir.join(name);
         fs::create_dir_all(path.parent().unwrap())?;
@@ -92,9 +89,6 @@ fn equal_content_candidates_are_returned_in_path_component_order() -> std::io::R
         .map(|name| (id, "assets/original.txt".to_owned(), asset_dir.join(name)))
         .collect();
     assert_eq!(detector.detect_renames(asset_dir)?, expected);
-    assert_eq!(
-        detector.detect_renames(asset_dir)?.first(),
-        expected.first()
-    );
+    assert_eq!(detector.detect_renames(asset_dir)?.first(), expected.first());
     Ok(())
 }

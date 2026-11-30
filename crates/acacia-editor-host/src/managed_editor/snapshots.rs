@@ -87,12 +87,8 @@ pub fn settings_page() -> Result<Option<SettingsPageState>, ManagedEditorInvokeE
     read_snapshot("ReadStartupSettingsPage", "settings page")
 }
 
-fn read_snapshot<T: DeserializeOwned>(
-    entry_point: &str,
-    what: &str,
-) -> Result<T, ManagedEditorInvokeError> {
-    let directory =
-        super::paths::resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
+fn read_snapshot<T: DeserializeOwned>(entry_point: &str, what: &str) -> Result<T, ManagedEditorInvokeError> {
+    let directory = super::paths::resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
     let config = required_file_for_invoke(directory.join("Acacia.Editor.runtimeconfig.json"))?;
     let assembly = required_file_for_invoke(directory.join("Acacia.Editor.dll"))?;
     let host = shared_managed_editor_host(&config)?;
@@ -100,11 +96,8 @@ fn read_snapshot<T: DeserializeOwned>(
     // SAFETY: every `entry_point` passed here is an `EditorPluginBootstrap`
     // snapshot reader taking a byte buffer and its capacity.
     let read: unsafe extern "C" fn(*mut u8, i32) -> i32 = unsafe {
-        host.runtime().get_function_pointer(
-            &assembly,
-            super::bootstrap::BOOTSTRAP_TYPE,
-            entry_point,
-        )
+        host.runtime()
+            .get_function_pointer(&assembly, super::bootstrap::BOOTSTRAP_TYPE, entry_point)
     }?;
     // SAFETY: with a null buffer and no capacity the reader writes nothing.
     let size = unsafe { read(std::ptr::null_mut(), 0) };

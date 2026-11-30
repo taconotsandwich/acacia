@@ -46,17 +46,12 @@ impl super::Evidence {
                 baseline.display()
             )));
         }
-        let expected =
-            image::load_from_memory(&self.store.read(&baseline).map_err(infrastructure)?)
-                .map_err(infrastructure)?
-                .into_rgba8();
-        let expected_path = self
-            .root
-            .join("images")
-            .join(format!("{name}.expected.png"));
+        let expected = image::load_from_memory(&self.store.read(&baseline).map_err(infrastructure)?)
+            .map_err(infrastructure)?
+            .into_rgba8();
+        let expected_path = self.root.join("images").join(format!("{name}.expected.png"));
         write_image(self.store.as_ref(), &expected_path, &expected)?;
-        self.artifacts
-            .push(expected_path.to_string_lossy().into_owned());
+        self.artifacts.push(expected_path.to_string_lossy().into_owned());
         let (ratio, diff) = difference(&expected, pixels, tolerance.channel_delta)?;
         if ratio <= tolerance.changed_pixel_ratio {
             return Ok(());
@@ -76,11 +71,7 @@ impl super::Evidence {
     }
 }
 
-fn write_image(
-    store: &dyn super::EvidenceStore,
-    path: &Path,
-    pixels: &RgbaImage,
-) -> Result<(), TestFailure> {
+fn write_image(store: &dyn super::EvidenceStore, path: &Path, pixels: &RgbaImage) -> Result<(), TestFailure> {
     store
         .create_dir_all(path.parent().expect("image has a parent"))
         .map_err(infrastructure)?;
@@ -91,11 +82,7 @@ fn write_image(
     store.write(path, bytes.get_ref()).map_err(infrastructure)
 }
 
-fn difference(
-    expected: &RgbaImage,
-    actual: &RgbaImage,
-    channel_delta: u8,
-) -> Result<(f64, RgbaImage), TestFailure> {
+fn difference(expected: &RgbaImage, actual: &RgbaImage, channel_delta: u8) -> Result<(f64, RgbaImage), TestFailure> {
     if expected.dimensions() != actual.dimensions() || actual.is_empty() {
         return Err(TestFailure::assertion(format!(
             "image dimensions differ: expected {:?}, actual {:?}",
@@ -105,13 +92,8 @@ fn difference(
     }
     let mut changed = 0_u64;
     let mut diff = RgbaImage::new(actual.width(), actual.height());
-    for ((before, after), output) in expected
-        .pixels()
-        .zip(actual.pixels())
-        .zip(diff.pixels_mut())
-    {
-        let delta =
-            std::array::from_fn::<_, 4, _>(|channel| before[channel].abs_diff(after[channel]));
+    for ((before, after), output) in expected.pixels().zip(actual.pixels()).zip(diff.pixels_mut()) {
+        let delta = std::array::from_fn::<_, 4, _>(|channel| before[channel].abs_diff(after[channel]));
         if delta.iter().any(|delta| *delta > channel_delta) {
             changed += 1;
         }

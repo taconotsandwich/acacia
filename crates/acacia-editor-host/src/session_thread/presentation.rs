@@ -67,8 +67,7 @@ pub struct EditorWindowCanvases(pub std::collections::BTreeMap<String, acacia_co
 impl acacia_ecs::Resource for EditorWindowCanvases {}
 
 /// Overlay panel canvases by viewport id, then overlay id.
-pub type OverlayCanvasMap =
-    std::collections::BTreeMap<String, std::collections::BTreeMap<String, acacia_core::Entity>>;
+pub type OverlayCanvasMap = std::collections::BTreeMap<String, std::collections::BTreeMap<String, acacia_core::Entity>>;
 
 /// The canvases the shell mounted in the viewports' overlay panels.
 #[derive(Default)]

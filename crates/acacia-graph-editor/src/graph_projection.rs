@@ -13,8 +13,8 @@ use std::ops::Range;
 #[cfg(test)]
 use acacia_graph::GraphValue;
 use acacia_graph::{
-    DescriptorKey, EdgeId, GraphDocument, GraphElementId, GraphNode, GraphSchema, GroupId, NodeId,
-    NoteId, PortDirection, PortId,
+    DescriptorKey, EdgeId, GraphDocument, GraphElementId, GraphNode, GraphSchema, GroupId, NodeId, NoteId,
+    PortDirection, PortId,
 };
 use uuid::Uuid;
 
@@ -26,12 +26,12 @@ mod wires;
 
 pub use bounds::{MinimapTransform, graph_bounds, minimap_fit_region, minimap_transform};
 pub use document::{
-    GraphPlanePoint, GraphPointPlane, GraphVariableTypeProjection, VARIABLE_NAME,
-    graph_point_plane, graph_variable_types,
+    GraphPlanePoint, GraphPointPlane, GraphVariableTypeProjection, VARIABLE_NAME, graph_point_plane,
+    graph_variable_types,
 };
 pub use interaction::{
-    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap,
-    graph_drag_snap, graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
+    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap, graph_drag_snap,
+    graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
 };
 #[cfg(test)]
 use interaction::{cubic_point, graph_wire_at};
@@ -295,12 +295,7 @@ impl<'a> GraphProjector<'a> {
             );
             let port_count = port_views.len() - port_start;
             let prop_start = property_views.len();
-            property_views.extend(node_property_rows(
-                node,
-                layout,
-                self.schema,
-                &graph.variables,
-            ));
+            property_views.extend(node_property_rows(node, layout, self.schema, &graph.variables));
             let prop_count = property_views.len() - prop_start;
             node_views.push(GraphNodeProjection {
                 id: node.id,
@@ -323,12 +318,7 @@ impl<'a> GraphProjector<'a> {
             let y = group.bounds[1] + origin[1];
             let width = group.bounds[2];
             let height = group.bounds[3];
-            let rect = GraphRect {
-                x,
-                y,
-                width,
-                height,
-            };
+            let rect = GraphRect { x, y, width, height };
             let group_selected = selected.contains(&GraphElementId::Group(group.id));
             element_rects.insert(GraphElementId::Group(group.id), rect);
             group_views.push(GraphGroupProjection {
@@ -400,12 +390,9 @@ impl<'a> GraphProjector<'a> {
 /// A node reads by its kind and, when it stands among ordered children, its rank.
 fn node_title(graph: &GraphDocument, node: &GraphNode) -> String {
     let label = descriptor_label(&node.kind.key);
-    let rank = node.order.and_then(|_| {
-        graph
-            .children(node.parent)
-            .iter()
-            .position(|child| child.id == node.id)
-    });
+    let rank = node
+        .order
+        .and_then(|_| graph.children(node.parent).iter().position(|child| child.id == node.id));
     match rank {
         Some(rank) => format!("{}. {label}", rank + 1),
         None => label.to_string(),
@@ -414,9 +401,7 @@ fn node_title(graph: &GraphDocument, node: &GraphNode) -> String {
 
 fn node_layout(node: &GraphNode, origin: [f32; 2], schema: Option<&GraphSchema>) -> GraphRect {
     let height = node.authored_size.map(|size| size[1]).unwrap_or_else(|| {
-        properties::property_panel_top(node)
-            + property_row_count(node, schema) as f32 * PROPERTY_ROW_HEIGHT
-            + 8.0
+        properties::property_panel_top(node) + property_row_count(node, schema) as f32 * PROPERTY_ROW_HEIGHT + 8.0
     });
     GraphRect {
         x: node.position[0] + origin[0],
@@ -507,10 +492,7 @@ fn port_tint(key: &DescriptorKey) -> [u8; 3] {
 }
 
 fn descriptor_label(key: &DescriptorKey) -> &str {
-    key.as_str()
-        .rsplit(['.', '/', ':'])
-        .next()
-        .unwrap_or(key.as_str())
+    key.as_str().rsplit(['.', '/', ':']).next().unwrap_or(key.as_str())
 }
 
 fn css_number(value: f32) -> String {

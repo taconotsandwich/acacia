@@ -3,8 +3,8 @@ use std::collections::HashMap;
 
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
-    Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
+    BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice, Handle as GpuHandle,
+    RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -18,10 +18,9 @@ mod textures;
 
 pub use store::{MaterialIdentity, MaterialStore};
 pub use textures::{
-    AssetTextureSource, BaseTextureSource, LitTextureBindings, LitTextureSources,
-    MaterialTextureBindings, MaterialTextureSources, PbrTextureBindings, PbrTextureSources,
-    ResolvedTextureBinding, SamplerFilter, SamplerWrap, StylizedTextureBindings,
-    StylizedTextureSources, TextureSampler, UnlitTextureBindings, UnlitTextureSources,
+    AssetTextureSource, BaseTextureSource, LitTextureBindings, LitTextureSources, MaterialTextureBindings,
+    MaterialTextureSources, PbrTextureBindings, PbrTextureSources, ResolvedTextureBinding, SamplerFilter, SamplerWrap,
+    StylizedTextureBindings, StylizedTextureSources, TextureSampler, UnlitTextureBindings, UnlitTextureSources,
 };
 
 /// The bind-group layout handles every lit pipeline binds: camera (group
@@ -67,8 +66,7 @@ pub const PBR_TEXTURE_ANISOTROPY: u32 = 1 << 9;
 /// sheen, specular, volume and anisotropy.
 pub const PBR_TEXTURE_SLOT_COUNT: usize = 10;
 /// Four shared sampler bindings, selected by texture slot.
-pub(crate) const PBR_SAMPLER_SLOTS: [usize; PBR_TEXTURE_SLOT_COUNT] =
-    [0, 1, 2, 3, 2, 1, 0, 0, 2, 2];
+pub(crate) const PBR_SAMPLER_SLOTS: [usize; PBR_TEXTURE_SLOT_COUNT] = [0, 1, 2, 3, 2, 1, 0, 0, 2, 2];
 
 /// Material flag bits packed into the `texture_flags.y` word (the shader's
 /// material_flags slot). Bit 0 marks a double-sided material so the geometry
@@ -179,16 +177,14 @@ impl MaterialPassInfo {
             | (MaterialPipelineKind::Stylized, AlphaMode::Blend) => {
                 MaterialPassMask::FORWARD.union(MaterialPassMask::TRANSPARENT)
             }
-            (MaterialPipelineKind::Unlit, _)
-            | (MaterialPipelineKind::Lit, _)
-            | (MaterialPipelineKind::Stylized, _) => opaque_depth.union(MaterialPassMask::FORWARD),
+            (MaterialPipelineKind::Unlit, _) | (MaterialPipelineKind::Lit, _) | (MaterialPipelineKind::Stylized, _) => {
+                opaque_depth.union(MaterialPassMask::FORWARD)
+            }
             (MaterialPipelineKind::Pbr, AlphaMode::Blend) => MaterialPassMask::TRANSPARENT,
             (MaterialPipelineKind::Pbr, _) if has_transmission => {
                 opaque_depth.union(MaterialPassMask::FORWARD_TRANSMISSIVE)
             }
-            (MaterialPipelineKind::Pbr, _) if has_forward_lobes => {
-                opaque_depth.union(MaterialPassMask::FORWARD_PBR)
-            }
+            (MaterialPipelineKind::Pbr, _) if has_forward_lobes => opaque_depth.union(MaterialPassMask::FORWARD_PBR),
             (MaterialPipelineKind::Pbr, _) => opaque_depth.union(MaterialPassMask::GBUFFER),
         };
 
@@ -247,9 +243,7 @@ enum MaterialTextureSignature {
 impl MaterialTextureSignature {
     fn from_bindings(bindings: MaterialTextureBindings) -> Self {
         match bindings {
-            MaterialTextureBindings::Unlit(bindings) => {
-                Self::Unlit(bindings.slots().map(Into::into))
-            }
+            MaterialTextureBindings::Unlit(bindings) => Self::Unlit(bindings.slots().map(Into::into)),
             MaterialTextureBindings::Lit(bindings) => Self::Lit(bindings.slots().map(Into::into)),
             MaterialTextureBindings::Pbr(bindings) => {
                 let mut signatures: [TextureBindingSignature; PBR_TEXTURE_SLOT_COUNT] =
@@ -259,9 +253,7 @@ impl MaterialTextureSignature {
                 }
                 Self::Pbr(signatures)
             }
-            MaterialTextureBindings::Stylized(bindings) => {
-                Self::Stylized(bindings.slots().map(Into::into))
-            }
+            MaterialTextureBindings::Stylized(bindings) => Self::Stylized(bindings.slots().map(Into::into)),
         }
     }
 }
@@ -324,14 +316,10 @@ pub trait Material: Send + Sync + 'static {
     fn set_base_runtime_texture(&mut self, _texture: Option<GpuHandle<RuntimeTexture>>) {}
     fn texture_sources(&self) -> MaterialTextureSources<'_> {
         match self.pipeline_kind() {
-            MaterialPipelineKind::Unlit => {
-                MaterialTextureSources::Unlit(UnlitTextureSources::default())
-            }
+            MaterialPipelineKind::Unlit => MaterialTextureSources::Unlit(UnlitTextureSources::default()),
             MaterialPipelineKind::Lit => MaterialTextureSources::Lit(LitTextureSources::default()),
             MaterialPipelineKind::Pbr => MaterialTextureSources::Pbr(PbrTextureSources::default()),
-            MaterialPipelineKind::Stylized => {
-                MaterialTextureSources::Stylized(StylizedTextureSources::default())
-            }
+            MaterialPipelineKind::Stylized => MaterialTextureSources::Stylized(StylizedTextureSources::default()),
         }
     }
 
@@ -368,12 +356,7 @@ pub trait Material: Send + Sync + 'static {
         texture_bindings: &MaterialTextureBindings,
         _profiles: Option<&crate::DiffusionProfileTable>,
     ) -> MaterialGpuSignature {
-        MaterialGpuSignature::new(
-            self.pipeline_kind(),
-            self.alpha_mode(),
-            texture_bindings,
-            &[],
-        )
+        MaterialGpuSignature::new(self.pipeline_kind(), self.alpha_mode(), texture_bindings, &[])
     }
 
     #[allow(clippy::too_many_arguments)]

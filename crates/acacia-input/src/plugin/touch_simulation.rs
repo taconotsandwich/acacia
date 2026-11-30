@@ -7,14 +7,12 @@ impl InputResource {
             for event in &self.scratch.events {
                 let path = self.interner.resolve(event.control.0).unwrap_or_default();
                 let touches = match (path, &event.value) {
-                    ("Mouse/Position", ActionValue::Vector2(v)) => [
-                        Some(("TouchScreen/Finger0/Position", ActionValue::Vector2(*v))),
-                        None,
-                    ],
-                    ("Mouse/Delta", ActionValue::Vector2(v)) => [
-                        Some(("TouchScreen/Finger0/Delta", ActionValue::Vector2(*v))),
-                        None,
-                    ],
+                    ("Mouse/Position", ActionValue::Vector2(v)) => {
+                        [Some(("TouchScreen/Finger0/Position", ActionValue::Vector2(*v))), None]
+                    }
+                    ("Mouse/Delta", ActionValue::Vector2(v)) => {
+                        [Some(("TouchScreen/Finger0/Delta", ActionValue::Vector2(*v))), None]
+                    }
                     ("Mouse/LeftButton", ActionValue::Bool(true)) => [
                         // Began
                         Some(("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0))),
@@ -35,9 +33,7 @@ impl InputResource {
                     });
                 }
             }
-            self.scratch
-                .events
-                .append(&mut self.scratch.synthetic_events);
+            self.scratch.events.append(&mut self.scratch.synthetic_events);
         }
     }
 }

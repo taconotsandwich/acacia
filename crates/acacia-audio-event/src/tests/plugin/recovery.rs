@@ -25,11 +25,7 @@ fn recovery_is_nonblocking_deduplicated_and_backs_off_until_a_device_returns() {
         Some(RecoveryEvent::Lost)
     ));
     for _ in 0..100 {
-        assert!(
-            recovery
-                .poll(now, true, || panic!("duplicate request"))
-                .is_none()
-        );
+        assert!(recovery.poll(now, true, || panic!("duplicate request")).is_none());
     }
     reply.send(Err("disconnected".into())).unwrap();
     assert!(
@@ -38,9 +34,7 @@ fn recovery_is_nonblocking_deduplicated_and_backs_off_until_a_device_returns() {
     for delay in [0, 1, 100, 249] {
         assert!(
             recovery
-                .poll(now + Duration::from_millis(delay), true, || panic!(
-                    "retry too early"
-                ))
+                .poll(now + Duration::from_millis(delay), true, || panic!("retry too early"))
                 .is_none()
         );
     }
@@ -98,23 +92,14 @@ fn backoff_is_bounded_and_a_manual_switch_discards_stale_automatic_results() {
 #[test]
 fn recovery_events_update_hardware_format_without_replacing_the_mixer_or_spamming_failures() {
     let mut app = crate::plugin::output::tests::offline_app();
-    let mix = app
-        .world
-        .resource::<acacia_audio_device::AudioState>()
-        .mix_format();
-    let clock = app
-        .world
-        .resource::<acacia_audio_device::AudioState>()
-        .clock_handle();
+    let mix = app.world.resource::<acacia_audio_device::AudioState>().mix_format();
+    let clock = app.world.resource::<acacia_audio_device::AudioState>().clock_handle();
     apply_event(&mut app.world, RecoveryEvent::Lost);
     apply_event(&mut app.world, RecoveryEvent::Failed("no device".into()));
     apply_event(&mut app.world, RecoveryEvent::Failed("no device".into()));
     apply_event(&mut app.world, RecoveryEvent::Restored(output()));
     app.world.swap_events();
-    let notices = app
-        .world
-        .read_events::<acacia_audio_device::AudioNotice>()
-        .unwrap();
+    let notices = app.world.read_events::<acacia_audio_device::AudioNotice>().unwrap();
     assert_eq!(
         notices
             .iter()

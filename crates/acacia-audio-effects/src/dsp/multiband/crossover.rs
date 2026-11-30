@@ -35,11 +35,7 @@ impl Crossover {
         self.coefficients = [a1, g * a1, g * g * a1];
     }
 
-    pub(super) fn split(
-        &mut self,
-        input: &[f32],
-        rate: u32,
-    ) -> ([f32; MAX_CHANNELS], [f32; MAX_CHANNELS]) {
+    pub(super) fn split(&mut self, input: &[f32], rate: u32) -> ([f32; MAX_CHANNELS], [f32; MAX_CHANNELS]) {
         if self.sample_rate != rate {
             self.sample_rate = rate;
             self.set_cutoff(self.cutoff);
@@ -53,10 +49,7 @@ impl Crossover {
             let (lo, hi) = Self::stage(self.coefficients, sample, first);
             low[channel] = Self::stage(self.coefficients, lo, lower).0;
             high[channel] = Self::stage(self.coefficients, hi, upper).1;
-            if !low[channel].is_finite()
-                || !high[channel].is_finite()
-                || !state.iter().all(|value| value.is_finite())
-            {
+            if !low[channel].is_finite() || !high[channel].is_finite() || !state.iter().all(|value| value.is_finite()) {
                 state.fill(0.0);
                 low[channel] = 0.0;
                 high[channel] = 0.0;
@@ -89,20 +82,13 @@ impl Crossover {
         }
     }
 
-    pub(super) fn from_snapshot_state(
-        saved: CrossoverState<Vec<[f32; 6]>>,
-    ) -> Result<Self, DspSnapshotError> {
-        if !(10.0..=20_000.0).contains(&saved.cutoff)
-            || !saved.state.iter().flatten().all(|value| value.is_finite())
-        {
+    pub(super) fn from_snapshot_state(saved: CrossoverState<Vec<[f32; 6]>>) -> Result<Self, DspSnapshotError> {
+        if !(10.0..=20_000.0).contains(&saved.cutoff) || !saved.state.iter().flatten().all(|value| value.is_finite()) {
             return Err(DspSnapshotError::InvalidState);
         }
         let mut filter = Self::new(saved.sample_rate);
         filter.set_cutoff(saved.cutoff);
-        filter.state = saved
-            .state
-            .try_into()
-            .map_err(|_| DspSnapshotError::InvalidState)?;
+        filter.state = saved.state.try_into().map_err(|_| DspSnapshotError::InvalidState)?;
         Ok(filter)
     }
 }

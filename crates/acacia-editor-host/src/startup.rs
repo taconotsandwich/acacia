@@ -1,8 +1,6 @@
 use std::path::Path;
 
-use acacia_editor::{
-    host::EditorHost, recent::LauncherService, session::EditorSession, state::ConsoleEntry,
-};
+use acacia_editor::{host::EditorHost, recent::LauncherService, session::EditorSession, state::ConsoleEntry};
 use acacia_paths::AcaciaPaths;
 
 use crate::project_init::{empty_editor, open_project};
@@ -54,10 +52,7 @@ pub fn prepare_editor(
     }
 }
 
-fn prepare_project(
-    project: &Path,
-    launcher: LauncherService,
-) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
+fn prepare_project(project: &Path, launcher: LauncherService) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
     validate_startup_editor_package_support(project).map_err(std::io::Error::other)?;
     let (host, session) = open_project(project)?;
     let mut session = session.with_launcher(launcher);
@@ -75,9 +70,7 @@ fn prepare_project(
     })
 }
 
-pub fn initial_panel_availability(
-    project: Option<&Path>,
-) -> acacia_editor::panels::PanelAvailability {
+pub fn initial_panel_availability(project: Option<&Path>) -> acacia_editor::panels::PanelAvailability {
     if let Some(project) = project {
         match acacia_editor::project_capabilities::panel_availability_for_project(project) {
             Ok(available) => return available,
@@ -99,20 +92,13 @@ pub fn create_dock() -> acacia_editor::dock::controller::DockState {
         })
 }
 
-pub fn initialize_dock(
-    session: &mut EditorSession,
-    dock: &mut acacia_editor::dock::controller::DockState,
-) {
-    let project = (!session.project_path().is_empty())
-        .then(|| std::path::PathBuf::from(session.project_path()));
+pub fn initialize_dock(session: &mut EditorSession, dock: &mut acacia_editor::dock::controller::DockState) {
+    let project = (!session.project_path().is_empty()).then(|| std::path::PathBuf::from(session.project_path()));
     dock.set_panel_availability(initial_panel_availability(project.as_deref()));
     if let Some(project) = project
         && let Err(error) = dock.bind_project(project)
     {
-        session.push_console_entry(ConsoleEntry::error(
-            format!("Rejected dock layout: {error}"),
-            "editor",
-        ));
+        session.push_console_entry(ConsoleEntry::error(format!("Rejected dock layout: {error}"), "editor"));
     }
 }
 

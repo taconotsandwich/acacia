@@ -3,10 +3,9 @@
 use crate::abi::{AbiError, AbiType, AbiUnion, UiBool};
 use crate::arena::UiStringRef;
 use crate::command::{
-    UiCommandError, UiCommandResult, UiCommandResultValue, UiCommandResultValueData,
-    UiCommandResultValueKind, UiCommandTarget, UiCommandTargetClass, UiCommandTargetValue,
-    UiCommandWindowDirection, UiPresentationCommand, UiPresentationCommandData,
-    UiPresentationCommandKind,
+    UiCommandError, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind,
+    UiCommandTarget, UiCommandTargetClass, UiCommandTargetValue, UiCommandWindowDirection, UiPresentationCommand,
+    UiPresentationCommandData, UiPresentationCommandKind,
 };
 use crate::geometry::UiHitTestResult;
 use crate::ids::{UiCommandId, UiElementId, UiPropertyId};
@@ -40,34 +39,28 @@ fn the_command_union_covers_the_method_manifest_without_read_actions() {
 
 #[test]
 fn a_command_exposes_its_identity_without_decoding_its_arguments() {
-    let command = UiPresentationCommand::new(UiPresentationCommandData::TrySetClass(
-        UiCommandTargetClass {
-            command: UiCommandId::new(41),
-            element: UiElementId::new(2, 1),
-            class: UiStringRef {
-                offset: 64,
-                byte_len: 3,
-            },
-            enabled: UiBool::TRUE,
+    let command = UiPresentationCommand::new(UiPresentationCommandData::TrySetClass(UiCommandTargetClass {
+        command: UiCommandId::new(41),
+        element: UiElementId::new(2, 1),
+        class: UiStringRef {
+            offset: 64,
+            byte_len: 3,
         },
-    ));
+        enabled: UiBool::TRUE,
+    }));
     assert_eq!(command.command(), Ok(UiCommandId::new(41)));
     assert_eq!(command.kind(), UiPresentationCommandKind::TrySetClass);
-    assert_eq!(
-        UiPresentationCommand::abi_read(&encoded(&command)),
-        Ok(command)
-    );
+    assert_eq!(UiPresentationCommand::abi_read(&encoded(&command)), Ok(command));
 }
 
 #[test]
 fn the_widest_command_fits_the_payload_block() {
-    let command =
-        UiPresentationCommand::new(UiPresentationCommandData::TrySet(UiCommandTargetValue {
-            command: UiCommandId::new(1),
-            element: UiElementId::new(9, 2),
-            property: UiPropertyId::new(7),
-            value: UiPropertyValue::new(UiPropertyValueData::Integer(-3)),
-        }));
+    let command = UiPresentationCommand::new(UiPresentationCommandData::TrySet(UiCommandTargetValue {
+        command: UiCommandId::new(1),
+        element: UiElementId::new(9, 2),
+        property: UiPropertyId::new(7),
+        value: UiPropertyValue::new(UiPropertyValueData::Integer(-3)),
+    }));
     assert_eq!(
         command.active_payload_len(),
         <UiCommandTargetValue as AbiType>::ABI_SIZE as usize
@@ -76,10 +69,7 @@ fn the_widest_command_fits_the_payload_block() {
         <UiPresentationCommand as AbiUnion>::ABI_PAYLOAD_SIZE,
         <UiCommandTargetValue as AbiType>::ABI_SIZE
     );
-    assert_eq!(
-        UiPresentationCommand::abi_read(&encoded(&command)),
-        Ok(command)
-    );
+    assert_eq!(UiPresentationCommand::abi_read(&encoded(&command)), Ok(command));
 }
 
 #[test]
@@ -100,13 +90,11 @@ fn commands_sharing_an_argument_shape_share_one_payload_record() {
 
 #[test]
 fn a_command_argument_rejects_an_unknown_enum_value() {
-    let command = UiPresentationCommand::new(UiPresentationCommandData::MoveFocus(
-        UiCommandWindowDirection {
-            command: UiCommandId::new(2),
-            window: 1,
-            direction: UiFocusDirection::Next,
-        },
-    ));
+    let command = UiPresentationCommand::new(UiPresentationCommandData::MoveFocus(UiCommandWindowDirection {
+        command: UiCommandId::new(2),
+        window: 1,
+        direction: UiFocusDirection::Next,
+    }));
     let mut bytes = encoded(&command);
     let direction = <UiPresentationCommand as AbiUnion>::ABI_PAYLOAD_OFFSET as usize + 16;
     bytes[direction] = 200;

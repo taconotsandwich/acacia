@@ -4,12 +4,7 @@ use crate::{ModelInfluence, ModelMesh, ModelMorph, ModelSkin};
 #[test]
 fn split_vertices_preserve_shared_skin_influences_and_morph_deltas() {
     let mesh = ModelMesh {
-        positions: vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-        ],
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         indices: vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3],
         skin: Some(0),
         morph_targets: vec![0],
@@ -45,27 +40,14 @@ fn split_vertices_preserve_shared_skin_influences_and_morph_deltas() {
         assert_eq!(skin.influences.len(), mesh.positions.len());
         assert_eq!(morph.position_deltas.len(), mesh.positions.len());
         for (i, position) in mesh.positions.iter().enumerate() {
-            let original = document.meshes[0]
-                .positions
-                .iter()
-                .position(|p| p == position)
-                .unwrap();
-            assert_eq!(
-                skin.influences[i].joints,
-                document.skins[0].influences[original].joints
-            );
+            let original = document.meshes[0].positions.iter().position(|p| p == position).unwrap();
+            assert_eq!(skin.influences[i].joints, document.skins[0].influences[original].joints);
             assert_eq!(
                 skin.influences[i].weights,
                 document.skins[0].influences[original].weights
             );
-            assert_eq!(
-                morph.position_deltas[i],
-                document.morphs[0].position_deltas[original]
-            );
-            assert_eq!(
-                morph.normal_deltas[i],
-                document.morphs[0].normal_deltas[original]
-            );
+            assert_eq!(morph.position_deltas[i], document.morphs[0].position_deltas[original]);
+            assert_eq!(morph.normal_deltas[i], document.morphs[0].normal_deltas[original]);
         }
     }
     assert_eq!(document.meshes[0].positions.len(), 4);

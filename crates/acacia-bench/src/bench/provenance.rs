@@ -9,13 +9,9 @@ use std::{
 
 pub(super) fn inventory(root: &Path, source: Option<&Path>) -> Result<Vec<PathBuf>, String> {
     let mut command = Command::new("git");
-    command.current_dir(root).args([
-        "ls-files",
-        "-z",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-    ]);
+    command
+        .current_dir(root)
+        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
     if let Some(source) = source {
         let source = command_source(root, source)?;
         let repository = root
@@ -30,12 +26,9 @@ pub(super) fn inventory(root: &Path, source: Option<&Path>) -> Result<Vec<PathBu
         })?;
         command.arg("--").arg(relative);
     }
-    let output = command.output().map_err(|error| {
-        format!(
-            "inventory source in {}: program git ls-files: {error}",
-            root.display()
-        )
-    })?;
+    let output = command
+        .output()
+        .map_err(|error| format!("inventory source in {}: program git ls-files: {error}", root.display()))?;
     if !output.status.success() {
         return Err(format!(
             "inventory source in {}: program git ls-files failed with {}: {}",
@@ -54,15 +47,13 @@ pub(super) fn inventory(root: &Path, source: Option<&Path>) -> Result<Vec<PathBu
     paths
         .into_iter()
         .map(|path| {
-            std::str::from_utf8(path)
-                .map(PathBuf::from)
-                .map_err(|error| {
-                    format!(
-                        "decode source path {} in {}: {error}",
-                        String::from_utf8_lossy(path),
-                        root.display()
-                    )
-                })
+            std::str::from_utf8(path).map(PathBuf::from).map_err(|error| {
+                format!(
+                    "decode source path {} in {}: {error}",
+                    String::from_utf8_lossy(path),
+                    root.display()
+                )
+            })
         })
         .collect()
 }
@@ -105,16 +96,13 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
                 use std::os::unix::fs::PermissionsExt;
                 digest.update(
                     fs::metadata(&file)
-                        .map_err(|error| {
-                            format!("read source permissions {}: {error}", file.display())
-                        })?
+                        .map_err(|error| format!("read source permissions {}: {error}", file.display()))?
                         .permissions()
                         .mode()
                         .to_le_bytes(),
                 );
             }
-            let bytes = fs::read(&file)
-                .map_err(|error| format!("read source input {}: {error}", file.display()))?;
+            let bytes = fs::read(&file).map_err(|error| format!("read source input {}: {error}", file.display()))?;
             digest.update((bytes.len() as u64).to_le_bytes());
             digest.update(bytes);
         }
@@ -122,10 +110,7 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
     Ok(hex(&digest.finalize()))
 }
 
-pub(super) fn environment(
-    root: &Path,
-    selection: &BenchmarkSelection,
-) -> Result<BTreeMap<String, String>, String> {
+pub(super) fn environment(root: &Path, selection: &BenchmarkSelection) -> Result<BTreeMap<String, String>, String> {
     let targets = selection
         .targets
         .iter()
@@ -166,19 +151,14 @@ pub(super) fn environment(
         ) {
             fields.insert(
                 format!("{}rustc", target_prefix("tool", &target.id)),
-                version(root, "rustc", &["-vV"])
-                    .map_err(|error| format!("{}: {error}", target.id))?,
+                version(root, "rustc", &["-vV"]).map_err(|error| format!("{}: {error}", target.id))?,
             );
         }
         for (program, arguments) in &target.tools {
             fields.insert(
                 format!("{}{program}", target_prefix("tool", &target.id)),
-                version(
-                    root,
-                    program,
-                    &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
-                )
-                .map_err(|error| format!("{}: program {program}: {error}", target.id))?,
+                version(root, program, &arguments.iter().map(String::as_str).collect::<Vec<_>>())
+                    .map_err(|error| format!("{}: program {program}: {error}", target.id))?,
             );
         }
     }
@@ -191,22 +171,15 @@ pub(super) fn environment(
                         target_prefix("capability", &target.id)
                     ),
                     std::env::var(variable).map_err(|error| {
-                        format!(
-                            "{}: capability {capability} environment {variable}: {error}",
-                            target.id
-                        )
+                        format!("{}: capability {capability} environment {variable}: {error}", target.id)
                     })?,
                 );
             }
             for (program, arguments) in &selection.capabilities[capability].tools {
                 fields.insert(
                     format!("{}{program}", target_prefix("tool", &target.id)),
-                    version(
-                        root,
-                        program,
-                        &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
-                    )
-                    .map_err(|error| format!("{}: program {program}: {error}", target.id))?,
+                    version(root, program, &arguments.iter().map(String::as_str).collect::<Vec<_>>())
+                        .map_err(|error| format!("{}: program {program}: {error}", target.id))?,
                 );
             }
         }
@@ -218,19 +191,9 @@ pub(super) fn environment(
             .unwrap_or(&cpu)
             .lines()
             .filter(|line| {
-                [
-                    "vendor_id",
-                    "model name",
-                    "cpu family",
-                    "model",
-                    "stepping",
-                    "flags",
-                ]
-                .iter()
-                .any(|field| {
-                    line.split_once(':')
-                        .is_some_and(|(name, _)| name.trim() == *field)
-                })
+                ["vendor_id", "model name", "cpu family", "model", "stepping", "flags"]
+                    .iter()
+                    .any(|field| line.split_once(':').is_some_and(|(name, _)| name.trim() == *field))
             })
             .collect::<Vec<_>>()
             .join("\n");

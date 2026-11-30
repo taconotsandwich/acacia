@@ -183,8 +183,7 @@ fn apply(world: &mut World, entity: Entity, plan: Plan) {
         if let Some(child) = state.chunks.get(&key).and_then(|built| built.child) {
             world.despawn_recursive(child);
         }
-        let child = (!mesh.is_empty())
-            .then(|| spawn_child(world, entity, key, mesh, &plan.placement, plan.transform));
+        let child = (!mesh.is_empty()).then(|| spawn_child(world, entity, key, mesh, &plan.placement, plan.transform));
         state.chunks.insert(key, BuiltCollider { revision, child });
     }
     // Until every chunk is built under the new placement, keep comparing
@@ -219,13 +218,7 @@ fn spawn_child(
 fn clear(world: &mut World, entity: Entity) {
     let children: Vec<Entity> = world
         .get_component::<ChunkColliderState>(entity)
-        .map(|state| {
-            state
-                .chunks
-                .values()
-                .filter_map(|built| built.child)
-                .collect()
-        })
+        .map(|state| state.chunks.values().filter_map(|built| built.child).collect())
         .unwrap_or_default();
     for child in children {
         world.despawn_recursive(child);

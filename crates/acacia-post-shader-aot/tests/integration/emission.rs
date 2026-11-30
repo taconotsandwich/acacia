@@ -1,8 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_shader_aot::{
-    BindingType, EmitTarget, EntryPointStage, TextureSampleType, TextureViewDimension,
-    emit_registries,
+    BindingType, EmitTarget, EntryPointStage, TextureSampleType, TextureViewDimension, emit_registries,
 };
 use acacia_shader_groups::CrateRegistry;
 use acacia_shader_test_support::{binding_at, find_reflection};
@@ -19,11 +18,7 @@ fn color_grading_msl_contains_its_entry_points() {
         .expect("color_grading must be in the corpus");
     assert_eq!(artifact.crate_name, "acacia-post");
 
-    let names: BTreeSet<&str> = artifact
-        .entry_points
-        .iter()
-        .map(|ep| ep.name.as_str())
-        .collect();
+    let names: BTreeSet<&str> = artifact.entry_points.iter().map(|ep| ep.name.as_str()).collect();
     assert_eq!(
         names,
         BTreeSet::from(["vs_main", "fs_grade", "fs_copy"]),
@@ -38,11 +33,7 @@ fn color_grading_msl_contains_its_entry_points() {
 
     let source = std::str::from_utf8(&artifact.bytes).expect("MSL must be UTF-8");
     for ep in &artifact.entry_points {
-        assert!(
-            source.contains(&ep.emitted_name),
-            "MSL missing '{}'",
-            ep.emitted_name
-        );
+        assert!(source.contains(&ep.emitted_name), "MSL missing '{}'", ep.emitted_name);
     }
 }
 

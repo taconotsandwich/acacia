@@ -8,8 +8,7 @@ use acacia_ecs::World;
 use super::layout::{canvas_size, layout_size_changed};
 use super::style::{UiMediaPreferences, media_for_canvas};
 use super::{
-    ui_frame_context, ui_layout_system, ui_popup_placement_system, ui_style_resolution_system,
-    ui_text_shaping_system,
+    ui_frame_context, ui_layout_system, ui_popup_placement_system, ui_style_resolution_system, ui_text_shaping_system,
 };
 use crate::mounted::UiDocumentStore;
 
@@ -38,8 +37,7 @@ fn surface_changed(world: &World) -> bool {
     };
     store.iter().any(|(_, state)| {
         state.last_style_environment != Some(media_for_canvas(state, &frame_context, preferences))
-            || canvas_size(state, &frame_context).is_some_and(|(width, height)| {
-                layout_size_changed(state.last_layout_size, width, height)
-            })
+            || canvas_size(state, &frame_context)
+                .is_some_and(|(width, height)| layout_size_changed(state.last_layout_size, width, height))
     })
 }

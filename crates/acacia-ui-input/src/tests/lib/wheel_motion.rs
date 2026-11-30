@@ -131,10 +131,7 @@ fn a_notch_that_arrives_mid_glide_adds_what_the_glide_had_left() {
 
     assert!(tick(&mut world, &demand, 0.09));
     let halfway = offset_of(&world, entity, "#viewport")[1];
-    assert!(
-        near(halfway, 45.0 + 75.0 * 0.75),
-        "the second glide is at {halfway}"
-    );
+    assert!(near(halfway, 45.0 + 75.0 * 0.75), "the second glide is at {halfway}");
     assert!(!tick(&mut world, &demand, 0.1));
     let end = offset_of(&world, entity, "#viewport")[1];
     assert!(near(end, 120.0), "two notches end two lines down, at {end}");
@@ -188,10 +185,7 @@ fn a_trackpad_is_followed_while_it_moves_and_flung_when_the_fingers_lift() {
     assert!(asks, "a flung box asks for the frame that moves it");
     assert!(tick(&mut world, &demand, 0.16));
     let halfway = offset_of(&world, entity, "#viewport")[1];
-    assert!(
-        near(halfway, 30.0 + 76.8),
-        "halfway through the fling: {halfway}"
-    );
+    assert!(near(halfway, 30.0 + 76.8), "halfway through the fling: {halfway}");
     assert!(!tick(&mut world, &demand, 0.2));
     let end = offset_of(&world, entity, "#viewport")[1];
     assert!(near(end, 30.0 + 102.4), "the fling comes to rest at {end}");
@@ -301,14 +295,7 @@ fn a_pointer_that_strays_two_pixels_frees_the_wheel_for_the_box_under_it() {
     let (mut world, entity) = input_canvas(OUTER_FIRST, 200, 200);
     let demand = clocked(&mut world);
 
-    frame(
-        &mut world,
-        &demand,
-        0.125,
-        [20.0, 60.0],
-        &[],
-        &[jump(-60.0)],
-    );
+    frame(&mut world, &demand, 0.125, [20.0, 60.0], &[], &[jump(-60.0)]);
     // A pixel's stray keeps the wheel with the box that moved for it.
     frame(&mut world, &demand, 0.1, [21.0, 60.0], &[], &[jump(-10.0)]);
     assert_eq!(offset_of(&world, entity, "#outer"), [0.0, 70.0]);
@@ -348,26 +335,12 @@ fn a_wheel_over_a_bar_moves_its_box_along_the_bar_at_once() {
     let on_bar = [94.0, 12.0];
 
     // The bar takes the part of a notch along it, at once, and none across.
-    let asks = frame(
-        &mut world,
-        &demand,
-        0.125,
-        on_bar,
-        &[],
-        &[notch([-1.0, -1.0])],
-    );
+    let asks = frame(&mut world, &demand, 0.125, on_bar, &[], &[notch([-1.0, -1.0])]);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 60.0]);
     assert!(!asks, "a jump asks for no frame");
 
     // A notch with nothing along the bar falls to the box, which glides it.
-    let asks = frame(
-        &mut world,
-        &demand,
-        0.125,
-        on_bar,
-        &[],
-        &[notch([-1.0, 0.0])],
-    );
+    let asks = frame(&mut world, &demand, 0.125, on_bar, &[], &[notch([-1.0, 0.0])]);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 60.0]);
     assert!(asks);
     tick(&mut world, &demand, 0.2);
@@ -414,10 +387,7 @@ fn hover_follows_the_content_in_every_frame_the_wheel_moves_it() {
     // A jump of 40 more puts row d under it in the frame it jumps.
     let asks = frame(&mut world, &demand, 0.125, at, &[], &[jump(-40.0)]);
     assert_eq!(canvas(&world, entity).hovered_node, Some(d));
-    assert!(
-        !asks,
-        "hover caught up in that frame, so it asks for none after"
-    );
+    assert!(!asks, "hover caught up in that frame, so it asks for none after");
 }
 
 #[test]

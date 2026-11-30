@@ -10,8 +10,7 @@ mod session;
 mod worker;
 
 pub use descriptor::{
-    SourceLocation, TestDescriptor, TestGpuAdapter, TestHost, TestLanguage, TestOptions,
-    TestPresentation,
+    SourceLocation, TestDescriptor, TestGpuAdapter, TestHost, TestLanguage, TestOptions, TestPresentation,
 };
 pub use observation::Observation;
 pub use recording::{InputRecording, RecordedInput};
@@ -27,9 +26,8 @@ mod ui;
 pub use session::{TestProgress, TestSessionRequest, TestSessionResponse};
 pub use ui::{TestWindow, UiTestCanvas, UiTestItem, UiTestKey, UiTestTarget, WindowTestAction};
 pub use worker::{
-    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceFile,
-    EvidenceRequest, EvidenceResponse, ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope,
-    WorkerResponse, WorkerResponseEnvelope,
+    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceFile, EvidenceRequest,
+    EvidenceResponse, ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,
 };
 
 #[cfg(test)]

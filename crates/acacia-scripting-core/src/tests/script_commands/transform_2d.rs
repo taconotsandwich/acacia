@@ -70,21 +70,14 @@ fn flush_set_rotation_2d_preserves_other_fields() {
         },
     );
 
-    push_command(CoreCommand::SetRotation2D {
-        entity,
-        rotation: 1.5,
-    });
+    push_command(CoreCommand::SetRotation2D { entity, rotation: 1.5 });
     flush_core_commands(&mut world);
 
     let lt = world
         .get_component::<acacia_ecs::transform2d::LocalTransform2D>(entity)
         .unwrap();
     assert_eq!(lt.rotation, 1.5);
-    assert_eq!(
-        lt.position,
-        Vec2::new(1.0, 2.0),
-        "position must be unchanged"
-    );
+    assert_eq!(lt.position, Vec2::new(1.0, 2.0), "position must be unchanged");
     assert_eq!(lt.scale, Vec2::new(2.0, 2.0), "scale must be unchanged");
 }
 
@@ -161,10 +154,7 @@ fn overlay_2d_isolates_entities() {
     let b = Entity::new(25, 1);
     overlay_record_position_2d(a, Vec2::new(9.0, 0.0));
 
-    assert_eq!(
-        overlay_get_2d(a).unwrap().position,
-        Some(Vec2::new(9.0, 0.0))
-    );
+    assert_eq!(overlay_get_2d(a).unwrap().position, Some(Vec2::new(9.0, 0.0)));
     assert!(
         overlay_get_2d(b).is_none(),
         "writing entity A must not create a pending entry for B"

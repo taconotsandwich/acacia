@@ -30,12 +30,7 @@ impl Elements {
         found
     }
 
-    pub fn mount(
-        &mut self,
-        document: UiDocumentInstanceId,
-        generation: u32,
-        commands: &mut UiPresentationCommands,
-    ) {
+    pub fn mount(&mut self, document: UiDocumentInstanceId, generation: u32, commands: &mut UiPresentationCommands) {
         if self.document == Some((document, generation)) {
             return;
         }
@@ -166,13 +161,9 @@ impl Elements {
         .into_iter()
         .chain(crate::menus::model::BAR_SLOTS)
         .chain(crate::menus::model::SUBMENU_SLOTS)
-        .chain(
-            crate::dock::PANEL_ELEMENTS
-                .into_iter()
-                .map(|(_, element)| element),
-        ) {
-            self.pending
-                .push((name, commands.find_element(document, name)));
+        .chain(crate::dock::PANEL_ELEMENTS.into_iter().map(|(_, element)| element))
+        {
+            self.pending.push((name, commands.find_element(document, name)));
         }
     }
 }

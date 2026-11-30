@@ -43,8 +43,7 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
             .begin_resume()
             .unwrap()
             .unwrap();
-        acacia_audio_io::session::Session::for_clock(&clock)
-            .complete_resume(revision, Err("session denied".into()));
+        acacia_audio_io::session::Session::for_clock(&clock).complete_resume(revision, Err("session denied".into()));
         // SAFETY: `message` is writable for the 64 bytes passed with it.
         let count = unsafe { acacia_audio_get_session_error(message.as_mut_ptr(), 64) };
         assert_eq!(&message[..count as usize], b"session denied");

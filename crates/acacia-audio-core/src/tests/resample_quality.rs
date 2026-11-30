@@ -5,8 +5,7 @@ fn wide_resampling_matches_independent_mono_channels_at_edges_and_fractional_pha
     for channels in [12, crate::MAX_AUDIO_CHANNELS] {
         let input: Vec<_> = (0..1024)
             .flat_map(|frame| {
-                (0..channels)
-                    .map(move |channel| (frame as f32 * 0.03 + channel as f32 * 0.1).sin() * 0.5)
+                (0..channels).map(move |channel| (frame as f32 * 0.03 + channel as f32 * 0.1).sin() * 0.5)
             })
             .collect();
         let history: Vec<_> = input[..128 * channels].iter().map(|value| -value).collect();
@@ -14,36 +13,29 @@ fn wide_resampling_matches_independent_mono_channels_at_edges_and_fractional_pha
             for phase in [0.0, 0.37, 950.5] {
                 let mut scratch = ResampleScratch::default();
                 let mut actual = Vec::with_capacity(97 * channels);
-                let memory =
-                    acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                        convert_source_format_into(
-                            &input,
-                            ResampleSpec {
-                                mix_matrix: None,
-                                render_samples: true,
-                                history: &history,
-                                input_channels: channels,
-                                output_channels: channels,
-                                source_rate: (48_000.0 * ratio).into(),
-                                output_rate: 48_000,
-                                source_phase: phase,
-                                max_output_frames: 97,
-                            },
-                            &mut actual,
-                            &mut scratch,
-                        );
-                    });
+                let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                    convert_source_format_into(
+                        &input,
+                        ResampleSpec {
+                            mix_matrix: None,
+                            render_samples: true,
+                            history: &history,
+                            input_channels: channels,
+                            output_channels: channels,
+                            source_rate: (48_000.0 * ratio).into(),
+                            output_rate: 48_000,
+                            source_phase: phase,
+                            max_output_frames: 97,
+                        },
+                        &mut actual,
+                        &mut scratch,
+                    );
+                });
                 assert_eq!((memory.allocations, memory.deallocations), (0, 0));
                 assert!(!actual.is_empty());
                 for channel in 0..channels {
-                    let input: Vec<_> = input
-                        .chunks_exact(channels)
-                        .map(|frame| frame[channel])
-                        .collect();
-                    let history: Vec<_> = history
-                        .chunks_exact(channels)
-                        .map(|frame| frame[channel])
-                        .collect();
+                    let input: Vec<_> = input.chunks_exact(channels).map(|frame| frame[channel]).collect();
+                    let history: Vec<_> = history.chunks_exact(channels).map(|frame| frame[channel]).collect();
                     let mut reference = Vec::with_capacity(97);
                     convert_source_format_into(
                         &input,
@@ -89,9 +81,7 @@ fn rapidly_changing_rates_and_phases_match_fresh_filter_state() {
     let input = tone(48_000, 3210.0, 1024);
     let history = tone(48_000, 777.0, 256);
     let mut reused = ResampleScratch::default();
-    for ratio in [
-        0.5, 1.0, 1.001, 3.99, 4.01, 7.99, 8.01, 16.0, 24.0, 4.01, 1.001,
-    ] {
+    for ratio in [0.5, 1.0, 1.001, 3.99, 4.01, 7.99, 8.01, 16.0, 24.0, 4.01, 1.001] {
         for phase in [0.0, 0.125, 0.99, 0.5, 0.125] {
             let convert = |scratch: &mut ResampleScratch| {
                 let mut output = Vec::with_capacity(8);
@@ -113,10 +103,7 @@ fn rapidly_changing_rates_and_phases_match_fresh_filter_state() {
                 );
                 output
             };
-            assert_eq!(
-                convert(&mut reused),
-                convert(&mut ResampleScratch::default())
-            );
+            assert_eq!(convert(&mut reused), convert(&mut ResampleScratch::default()));
         }
     }
 }
@@ -167,20 +154,12 @@ fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
         } else {
             tone(output_rate, frequency, frames)
         };
-        let margin = 128
-            + (filter::HALF as f64 * f64::from(output_rate) / f64::from(source_rate)).ceil()
-                as usize;
+        let margin = 128 + (filter::HALF as f64 * f64::from(output_rate) / f64::from(source_rate)).ceil() as usize;
         let measured = &actual[margin..frames - margin];
         let reference = &expected[margin..frames - margin];
         let error: Vec<_> = measured.iter().zip(reference).map(|(a, b)| a - b).collect();
-        let gain_db = 20.0
-            * (rms(measured) / std::f64::consts::FRAC_1_SQRT_2)
-                .max(1e-12)
-                .log10();
-        let error_db = 20.0
-            * (rms(&error) / std::f64::consts::FRAC_1_SQRT_2)
-                .max(1e-12)
-                .log10();
+        let gain_db = 20.0 * (rms(measured) / std::f64::consts::FRAC_1_SQRT_2).max(1e-12).log10();
+        let error_db = 20.0 * (rms(&error) / std::f64::consts::FRAC_1_SQRT_2).max(1e-12).log10();
         println!(
             "RESAMPLE source={source_rate} output={output_rate} tone_hz={frequency} stopband={rejected} gain_db={gain_db:.2} error_db={error_db:.2}"
         );
@@ -198,8 +177,7 @@ fn sixty_four_stereo_conversions_per_callback_never_allocate() {
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
     let mut scratch = ResampleScratch::default();
     for source_rate in [44_100, 96_000, 192_000, 763_200, 765_017, 768_000] {
-        let input =
-            vec![0.25; streaming_input_frames(512, 0.37, f64::from(source_rate), 48_000) * 2];
+        let input = vec![0.25; streaming_input_frames(512, 0.37, f64::from(source_rate), 48_000) * 2];
         let mut output = Vec::with_capacity(1024);
         let operations = measure_memory_operations(|| {
             for _ in 0..8 {
@@ -237,9 +215,7 @@ fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
         let input: Vec<_> = (0..32_000)
             .flat_map(|frame| {
                 (0..channels).map(move |channel| {
-                    (std::f64::consts::TAU * (700.0 + channel as f64 * 113.0) * frame as f64
-                        / 48_000.0)
-                        .sin() as f32
+                    (std::f64::consts::TAU * (700.0 + channel as f64 * 113.0) * frame as f64 / 48_000.0).sin() as f32
                         * 0.25
                 })
             })

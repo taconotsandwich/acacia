@@ -37,11 +37,10 @@ pub(super) fn prepare(
     config.validate().map_err(|error| error.to_string())?;
     let channels = config.resolved_mix_layout(device_channels).channels();
     let (commands, receiver) = runtime_channel(config.command_queue_capacity);
-    let (reclaim, reclaims) = reclaim_channel(config.virtual_voices as usize, &control.memory)
+    let (reclaim, reclaims) =
+        reclaim_channel(config.virtual_voices as usize, &control.memory).map_err(|error| error.to_string())?;
+    let mut mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim, &control.memory)
         .map_err(|error| error.to_string())?;
-    let mut mixer =
-        MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim, &control.memory)
-            .map_err(|error| error.to_string())?;
     if let Some(clock) = clock {
         mixer.clock = clock;
     }
@@ -52,11 +51,7 @@ pub(super) fn prepare(
             // transport uses mixer frames, including when the device resamples.
             let burst_frames = (config.sample_rate as usize).div_ceil(100);
             let lookahead = match device_rate {
-                Some(rate) => acacia_audio_core::resample::filter_lookahead(
-                    f64::from(config.sample_rate),
-                    rate,
-                    0.0,
-                ),
+                Some(rate) => acacia_audio_core::resample::filter_lookahead(f64::from(config.sample_rate), rate, 0.0),
                 // A manual output may later open a device at another rate.
                 None => acacia_audio_core::resample::filter_lookahead(
                     f64::from(config.sample_rate),

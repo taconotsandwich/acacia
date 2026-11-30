@@ -84,9 +84,7 @@ fn layered_seek_restarts_finished_layers_at_full_voice_capacity_and_rearms_marke
         .events
         .drain_notices()
         .filter_map(|notice| match notice {
-            AudioNotice::Marker {
-                marker, dsp_sample, ..
-            } => Some((marker, dsp_sample)),
+            AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
             _ => None,
         })
         .collect();
@@ -117,9 +115,7 @@ fn failed_seek_submission_preserves_old_voices_then_retries_as_one_transition() 
         .iter()
         .map(|voice| voice.id)
         .collect();
-    h.audio
-        .try_send(AudioCommand::SetMasterVolume { volume: 1.0 })
-        .unwrap();
+    h.audio.try_send(AudioCommand::SetMasterVolume { volume: 1.0 }).unwrap();
     h.events.set_timeline_position(id, 0.01).unwrap();
     h.tick();
     assert_eq!(

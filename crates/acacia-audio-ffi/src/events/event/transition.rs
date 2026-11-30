@@ -12,10 +12,7 @@ pub extern "C" fn acacia_audio_event_cancel_transition(id: u32) -> i32 {
 /// Returns 1 for a status, 0 if no request has been accepted, or -1 on error.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_get_transition_status(
-    id: u32,
-    out: Out<'_, FfiAudioTransitionStatus>,
-) -> i32 {
+pub extern "C" fn acacia_audio_event_get_transition_status(id: u32, out: Out<'_, FfiAudioTransitionStatus>) -> i32 {
     value::write_optional(
         out,
         read(|events| {

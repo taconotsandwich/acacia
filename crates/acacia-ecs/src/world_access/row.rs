@@ -96,11 +96,7 @@ impl<'w> WorldAccess<'w> {
     /// it lives raises the cell's designed panic.
     ///
     /// The caller must have declared read access to `type_id`.
-    pub fn component_row_by_id(
-        &self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<ComponentRow<'w>> {
+    pub fn component_row_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> Option<ComponentRow<'w>> {
         #[cfg(debug_assertions)]
         assert_component_read(type_id);
         let (archetype_id, row) = self.world.entity_location(entity)?;
@@ -118,11 +114,7 @@ impl<'w> WorldAccess<'w> {
     /// the guard is taken so a refused borrow marks nothing.
     ///
     /// The caller must have declared write access to `type_id`.
-    pub fn component_row_mut_by_id(
-        &self,
-        entity: Entity,
-        type_id: ComponentTypeId,
-    ) -> Option<ComponentRowMut<'w>> {
+    pub fn component_row_mut_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> Option<ComponentRowMut<'w>> {
         #[cfg(debug_assertions)]
         assert_component_write(type_id);
         self.component_row_mut_by_id_unasserted(entity, type_id)

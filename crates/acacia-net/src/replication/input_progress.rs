@@ -1,7 +1,5 @@
 use super::ecs_ir_wire::{EcsIrInputAck, EcsIrScriptKey, EcsIrSnapshotBatch};
-use super::{
-    EcsIrReplicationStatus, ReplicationBridgeRole, ReplicationBridgeSession, network_identity,
-};
+use super::{EcsIrReplicationStatus, ReplicationBridgeRole, ReplicationBridgeSession, network_identity};
 use crate::core::net::ConnectionId;
 use crate::prediction::InputSeq;
 use acacia_core::{Entity, Resource};
@@ -58,19 +56,13 @@ impl ScriptInputProgress {
         self.server.clear();
     }
 
-    pub(crate) fn publish(
-        &mut self,
-        world: &World,
-        generation: u64,
-        peer: ConnectionId,
-        batch: &EcsIrSnapshotBatch,
-    ) {
+    pub(crate) fn publish(&mut self, world: &World, generation: u64, peer: ConnectionId, batch: &EcsIrSnapshotBatch) {
         let replaced = batch
             .scripts()
             .iter()
             .map(|bytes| {
-                let snapshot = super::script::decode_script_snapshot(bytes)
-                    .expect("published script snapshot was validated");
+                let snapshot =
+                    super::script::decode_script_snapshot(bytes).expect("published script snapshot was validated");
                 EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id())
                     .expect("published script identity was validated")
             })
@@ -81,26 +73,18 @@ impl ScriptInputProgress {
                     && input.generation == generation
                     && batch.despawns().binary_search(&key.entity()).is_err()
                     && batch.removed_scripts().binary_search(key).is_err()
-                    && batch.owners().iter().all(|owner| {
-                        owner.entity() != key.entity() || owner.owner() == Some(input.ack.owner())
-                    }))
+                    && batch
+                        .owners()
+                        .iter()
+                        .all(|owner| owner.entity() != key.entity() || owner.owner() == Some(input.ack.owner())))
         });
         for ack in batch.input_acks() {
             let attachment = world
                 .get_resource::<super::NetworkEntityMappings>()
-                .and_then(|mappings| {
-                    mappings
-                        .resolve_inbound(peer, ack.key().entity())
-                        .ok()
-                        .flatten()
-                })
+                .and_then(|mappings| mappings.resolve_inbound(peer, ack.key().entity()).ok().flatten())
                 .and_then(|entity| {
-                    crate::rpc::dispatch::attachment_identity(
-                        world,
-                        entity,
-                        ack.key().script_type_id(),
-                    )
-                    .map(|attachment| (entity, attachment))
+                    crate::rpc::dispatch::attachment_identity(world, entity, ack.key().script_type_id())
+                        .map(|attachment| (entity, attachment))
                 });
             let Some(attachment) = attachment else {
                 continue;
@@ -145,20 +129,13 @@ impl ScriptInputProgress {
     }
 }
 
-pub fn network_input_ack(
-    world: &World,
-    entity: Entity,
-    script_type: u64,
-) -> Option<NetworkInputAck> {
+pub fn network_input_ack(world: &World, entity: Entity, script_type: u64) -> Option<NetworkInputAck> {
     world.get_resource::<ScriptInputProgress>()?.read(
-        world
-            .get_resource::<ReplicationBridgeSession>()
-            .as_deref()?,
+        world.get_resource::<ReplicationBridgeSession>().as_deref()?,
         world.get_resource::<EcsIrReplicationStatus>().as_deref()?,
         network_identity(world, entity)?,
         script_type,
-        crate::rpc::dispatch::attachment_identity(world, entity, script_type)
-            .map(|attachment| (entity, attachment)),
+        crate::rpc::dispatch::attachment_identity(world, entity, script_type).map(|attachment| (entity, attachment)),
     )
 }
 
@@ -175,20 +152,15 @@ pub(crate) fn synchronize_server(world: &mut World, bridge: &ReplicationBridgeSe
                 ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
             )
             && peers.contains(&input.owner)
-            && network_identity(world, input.entity).is_some_and(|identity| {
-                identity.network_id == key.entity() && identity.owner == Some(input.owner)
-            })
+            && network_identity(world, input.entity)
+                .is_some_and(|identity| identity.network_id == key.entity() && identity.owner == Some(input.owner))
             && crate::rpc::dispatch::attachment_identity(world, input.entity, key.script_type_id())
                 == Some(input.attachment)
     });
     world.insert_resource(progress);
 }
 
-pub(crate) fn server_ack(
-    world: &World,
-    key: EcsIrScriptKey,
-    peer: ConnectionId,
-) -> Option<EcsIrInputAck> {
+pub(crate) fn server_ack(world: &World, key: EcsIrScriptKey, peer: ConnectionId) -> Option<EcsIrInputAck> {
     let progress = world.get_resource::<ScriptInputProgress>()?;
     let input = progress.server.get(&key)?;
     if input.owner != peer {
@@ -206,24 +178,18 @@ pub(crate) fn validate_client(
     let mut field_counts = BTreeMap::new();
     for bytes in batch.scripts() {
         let snapshot = super::script::decode_script_snapshot(bytes)?;
-        if catalog
-            .record(snapshot.script_type_id())
-            .is_some_and(|record| {
-                record
-                    .fields()
-                    .iter()
-                    .any(|field| field.policy().predict || field.policy().interpolate)
-                    && record.fields().len() != snapshot.fields().len()
-            })
-        {
+        if catalog.record(snapshot.script_type_id()).is_some_and(|record| {
+            record
+                .fields()
+                .iter()
+                .any(|field| field.policy().predict || field.policy().interpolate)
+                && record.fields().len() != snapshot.fields().len()
+        }) {
             return Err(super::EcsIrClientApplyError::CommitInvariant(
                 "predicted or interpolated scripts require complete authoritative state",
             ));
         }
-        field_counts.insert(
-            (snapshot.entity(), snapshot.script_type_id()),
-            snapshot.fields().len(),
-        );
+        field_counts.insert((snapshot.entity(), snapshot.script_type_id()), snapshot.fields().len());
     }
     for ack in batch.input_acks() {
         let owner = batch

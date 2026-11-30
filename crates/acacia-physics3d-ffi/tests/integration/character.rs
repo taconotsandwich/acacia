@@ -68,10 +68,9 @@ fn get_is_grounded_default_false() {
         scope.with_mut(|world| world.add_component(e, CharacterController3D::default()));
 
         assert_eq!(
-            written(
-                u8::MAX,
-                |out| acacia_character_controller3d_get_is_grounded(entity, out)
-            ),
+            written(u8::MAX, |out| acacia_character_controller3d_get_is_grounded(
+                entity, out
+            )),
             Ok(0)
         );
     })
@@ -91,10 +90,9 @@ fn get_is_grounded_returns_1_when_grounded() {
         scope.with_mut(|world| world.add_component(e, cc));
 
         assert_eq!(
-            written(
-                u8::MAX,
-                |out| acacia_character_controller3d_get_is_grounded(entity, out)
-            ),
+            written(u8::MAX, |out| acacia_character_controller3d_get_is_grounded(
+                entity, out
+            )),
             Ok(1)
         );
     })
@@ -138,10 +136,8 @@ fn get_ground_normal_round_trip() {
         };
         scope.with_mut(|world| world.add_component(e, cc));
 
-        let out = written(ZERO, |out| {
-            acacia_character_controller3d_get_ground_normal(entity, out)
-        })
-        .expect("the controller has a ground normal");
+        let out = written(ZERO, |out| acacia_character_controller3d_get_ground_normal(entity, out))
+            .expect("the controller has a ground normal");
         assert_eq!(out.y, 1.0);
     })
     .expect("no world is bound");
@@ -170,10 +166,8 @@ fn get_velocity_round_trip() {
         };
         scope.with_mut(|world| world.add_component(e, cc));
 
-        let out = written(ZERO, |out| {
-            acacia_character_controller3d_get_velocity(entity, out)
-        })
-        .expect("the controller has a velocity");
+        let out = written(ZERO, |out| acacia_character_controller3d_get_velocity(entity, out))
+            .expect("the controller has a velocity");
         assert_eq!(out.x, 1.0);
         assert_eq!(out.y, 2.0);
         assert_eq!(out.z, 3.0);

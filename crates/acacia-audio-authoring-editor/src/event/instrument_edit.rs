@@ -8,13 +8,11 @@ use acacia_audio::{AudioEventDefinition, EventLayer, Instrument, SelectionMode, 
 
 use acacia_audio_session_editor::document::Diagnostic;
 
-use super::fields::{
-    apply_effect_rows, error, number, parse_fade, parse_layer, parse_send, rows, whole,
-};
+use super::fields::{apply_effect_rows, error, number, parse_fade, parse_layer, parse_send, rows, whole};
 use super::switch::new_switch;
 use super::variants::{
-    COMMAND_SET, COMMAND_SET_GLOBAL, COMMAND_START, COMMAND_STOP, NESTED_INHERIT_BUS,
-    NESTED_INHERIT_PARAMETERS, apply_variant_click, apply_variant_text, new_variant,
+    COMMAND_SET, COMMAND_SET_GLOBAL, COMMAND_START, COMMAND_STOP, NESTED_INHERIT_BUS, NESTED_INHERIT_PARAMETERS,
+    apply_variant_click, apply_variant_text, new_variant,
 };
 
 pub(super) const KIND_SINGLE: &str = "instrument-kind-single";
@@ -202,9 +200,7 @@ fn convert(event: &mut AudioEventDefinition, target: &str) -> Result<(), Diagnos
 
 fn set_selection(event: &mut AudioEventDefinition, mode: SelectionMode) -> Result<(), Diagnostic> {
     let Instrument::Multi {
-        selection,
-        sequence,
-        ..
+        selection, sequence, ..
     } = &mut event.instrument
     else {
         return Err(error("selection", "Only a multi instrument selects."));
@@ -219,8 +215,8 @@ fn set_selection(event: &mut AudioEventDefinition, mode: SelectionMode) -> Resul
 /// The press of a button.
 pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
     match id {
-        KIND_SINGLE | KIND_MULTI | KIND_SCATTERER | KIND_LAYERED | KIND_NESTED | KIND_COMMAND
-        | KIND_SNAPSHOT | KIND_PROGRAMMER | KIND_SWITCH => convert(event, id),
+        KIND_SINGLE | KIND_MULTI | KIND_SCATTERER | KIND_LAYERED | KIND_NESTED | KIND_COMMAND | KIND_SNAPSHOT
+        | KIND_PROGRAMMER | KIND_SWITCH => convert(event, id),
         SELECT_RANDOM => set_selection(event, SelectionMode::Random),
         SELECT_SEQUENTIAL => set_selection(event, SelectionMode::Sequential),
         SELECT_SHUFFLE => set_selection(event, SelectionMode::Shuffle),
@@ -265,8 +261,7 @@ fn set_layers(layers: &mut Vec<EventLayer>, text: &str) -> Result<(), Diagnostic
     let mut taken = HashSet::new();
     let mut settled = HashSet::new();
     for (row, layer) in next.iter_mut().enumerate() {
-        let same = (0..layers.len())
-            .find(|index| !taken.contains(index) && same_source(&layers[*index], layer));
+        let same = (0..layers.len()).find(|index| !taken.contains(index) && same_source(&layers[*index], layer));
         if let Some(index) = same {
             layer.crossfade.clone_from(&layers[index].crossfade);
             taken.insert(index);
@@ -299,11 +294,7 @@ fn scatterer_field(
 }
 
 /// The text of a field.
-pub(super) fn apply_text(
-    event: &mut AudioEventDefinition,
-    id: &str,
-    text: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
     match id {
         CLIPS => set_clips(&mut event.instrument, text),
         SCATTER_MIN => scatterer_field(&mut event.instrument, |interval, _, _| {

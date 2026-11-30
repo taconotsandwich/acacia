@@ -14,9 +14,7 @@ pub(in crate::host) fn dispatch(
 ) -> EditorHostResponse {
     if matches!(
         route,
-        UndoRoute::UndoEditorUndoExecute
-            | UndoRoute::UndoEditorUndoRecord
-            | UndoRoute::UndoEditorUndoClear
+        UndoRoute::UndoEditorUndoExecute | UndoRoute::UndoEditorUndoRecord | UndoRoute::UndoEditorUndoClear
     ) && (host.play_session_state().is_active() || host.play_backend_active())
     {
         return EditorHostResponse::error(
@@ -30,12 +28,8 @@ pub(in crate::host) fn dispatch(
         UndoRoute::UndoEditorUndoClear => command_response(host.clear_undo_history(), None),
         UndoRoute::UndoEditorUndoCanUndo => snapshot_queries::can_undo(&host.snapshot()),
         UndoRoute::UndoEditorUndoCanRedo => snapshot_queries::can_redo(&host.snapshot()),
-        UndoRoute::UndoEditorUndoNextUndoLabel => {
-            snapshot_queries::next_undo_label(&host.snapshot())
-        }
-        UndoRoute::UndoEditorUndoNextRedoLabel => {
-            snapshot_queries::next_redo_label(&host.snapshot())
-        }
+        UndoRoute::UndoEditorUndoNextUndoLabel => snapshot_queries::next_undo_label(&host.snapshot()),
+        UndoRoute::UndoEditorUndoNextRedoLabel => snapshot_queries::next_redo_label(&host.snapshot()),
         UndoRoute::UndoEditorUndoUndo => command_response(host.undo(), None),
         UndoRoute::UndoEditorUndoRedo => command_response(host.redo(), None),
         UndoRoute::UndoEditorUndoBeginOperationScope => match string_arg(request, "label") {

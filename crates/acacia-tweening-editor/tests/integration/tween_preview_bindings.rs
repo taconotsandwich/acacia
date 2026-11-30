@@ -11,13 +11,7 @@ fn binding(name: &str, target: TweenPreviewTarget) -> TweenPreviewBinding {
     }
 }
 fn scalar(name: &str, end: f32) -> TweenClip {
-    TweenClip::to(
-        TweenTarget::named(name).unwrap(),
-        end,
-        1.,
-        Default::default(),
-    )
-    .unwrap()
+    TweenClip::to(TweenTarget::named(name).unwrap(), end, 1., Default::default()).unwrap()
 }
 
 #[test]
@@ -25,9 +19,7 @@ fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
     use acacia_app::App;
     use acacia_loader::Handle;
     use acacia_ui::UiPlugin;
-    use acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
-    };
+    use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore};
     let mut app = App::new();
     app.add_plugin(UiPlugin);
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
@@ -78,8 +70,7 @@ fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
     };
     let original = read(&app.world);
     {
-        let mut preview =
-            TweenPreview::begin(&mut app.world, &scalar("opacity", 0.2), &bindings).unwrap();
+        let mut preview = TweenPreview::begin(&mut app.world, &scalar("opacity", 0.2), &bindings).unwrap();
         preview.seek(0.5).unwrap();
         acacia_ui_mount::systems::style::ui_style_resolution_system(preview.world_mut());
         assert!((read(preview.world()) - 0.5).abs() < 0.001);
@@ -99,9 +90,7 @@ fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
     )
     .unwrap();
     frame.render(&mut app).unwrap();
-    assert!(
-        (f32::from_bits(rendered.load(std::sync::atomic::Ordering::Relaxed)) - 0.5).abs() < 0.001
-    );
+    assert!((f32::from_bits(rendered.load(std::sync::atomic::Ordering::Relaxed)) - 0.5).abs() < 0.001);
     assert_eq!(read(&app.world), original);
     assert!(
         resolve_bindings(

@@ -1,8 +1,7 @@
 use crate::{TweenError, TweenOutcome, TweenValue, TweenValueKind};
 use acacia_ecs::World;
 use acacia_material::{
-    AlphaMode, LitMaterial, Material, MaterialIdentity, MaterialStore, PbrMaterial,
-    StylizedMaterial, UnlitMaterial,
+    AlphaMode, LitMaterial, Material, MaterialIdentity, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial,
 };
 use acacia_render3d::MaterialId;
 
@@ -35,11 +34,7 @@ impl FieldValue for f32 {
         TweenValue::F32(self)
     }
     fn decode(value: TweenValue) -> Option<Self> {
-        if let TweenValue::F32(v) = value {
-            Some(v)
-        } else {
-            None
-        }
+        if let TweenValue::F32(v) = value { Some(v) } else { None }
     }
 }
 impl FieldValue for [f32; 4] {
@@ -110,12 +105,7 @@ macro_rules! fields {
 }
 
 impl BuiltinTarget {
-    pub(super) fn resolve(
-        world: &World,
-        id: MaterialId,
-        name: &str,
-        kind: TweenValueKind,
-    ) -> Result<Self, TweenError> {
+    pub(super) fn resolve(world: &World, id: MaterialId, name: &str, kind: TweenValueKind) -> Result<Self, TweenError> {
         let store = world
             .get_resource::<MaterialStore>()
             .ok_or(TweenError::MissingBinding)?;
@@ -140,10 +130,7 @@ impl BuiltinTarget {
         if field.kind != kind {
             return Err(TweenError::TypeMismatch);
         }
-        if (field.read)(material)
-            .and_then(TweenValue::validated)
-            .is_none()
-        {
+        if (field.read)(material).and_then(TweenValue::validated).is_none() {
             return Err(TweenError::MissingBinding);
         }
         Ok(Self {
@@ -187,19 +174,12 @@ impl BuiltinTarget {
             .and_then(TweenValue::validated)
             .ok_or(TweenOutcome::BindingInvalidated)
     }
-    pub(super) fn write(
-        &self,
-        world: &mut World,
-        id: MaterialId,
-        value: TweenValue,
-    ) -> Result<(), TweenOutcome> {
+    pub(super) fn write(&self, world: &mut World, id: MaterialId, value: TweenValue) -> Result<(), TweenOutcome> {
         let store = world
             .get_resource_mut::<MaterialStore>()
             .ok_or(TweenOutcome::TargetDestroyed)?;
         self.validate(store, id)?;
-        let material = store
-            .material_mut(id)
-            .ok_or(TweenOutcome::TargetDestroyed)?;
+        let material = store.material_mut(id).ok_or(TweenOutcome::TargetDestroyed)?;
         // Alpha-mode changes invalidate an alpha-cutoff binding instead of
         // silently switching an opaque or blended material to cutoff mode.
         (self.field.read)(material)
@@ -220,8 +200,8 @@ impl BuiltinTarget {
 
 fn update_lobes(m: &mut PbrMaterial) {
     use acacia_material::material::{
-        MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN,
-        MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS,
+        MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR,
+        MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS,
     };
     let flags = [
         (
@@ -233,10 +213,7 @@ fn update_lobes(m: &mut PbrMaterial) {
             MATERIAL_FLAG_SHEEN,
         ),
         (
-            m.ior != 1.5
-                || m.specular != 1.
-                || m.specular_color != [1.; 3]
-                || m.specular_texture.is_some(),
+            m.ior != 1.5 || m.specular != 1. || m.specular_color != [1.; 3] || m.specular_texture.is_some(),
             MATERIAL_FLAG_SPECULAR,
         ),
         (
@@ -249,8 +226,6 @@ fn update_lobes(m: &mut PbrMaterial) {
         ),
     ]
     .into_iter()
-    .fold(0, |flags, (enabled, bit)| {
-        flags | if enabled { bit } else { 0 }
-    });
+    .fold(0, |flags, (enabled, bit)| flags | if enabled { bit } else { 0 });
     m.lobe_flags = (m.lobe_flags & !MATERIAL_LOBE_FLAGS) | flags;
 }

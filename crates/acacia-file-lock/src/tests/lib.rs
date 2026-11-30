@@ -20,8 +20,7 @@ fn a_held_lock_hands_the_file_back_for_a_retry() {
     let path = directory.path().join("build.lock");
     let held = FileLock::lock_shared(File::create(&path).unwrap()).unwrap();
     let shared = FileLock::try_lock_shared(File::open(&path).unwrap()).unwrap();
-    let Err(TryLockError::WouldBlock(waiting)) = FileLock::try_lock(File::open(&path).unwrap())
-    else {
+    let Err(TryLockError::WouldBlock(waiting)) = FileLock::try_lock(File::open(&path).unwrap()) else {
         panic!("a shared holder must block an exclusive lock");
     };
     drop((held, shared));

@@ -22,9 +22,7 @@ fn authored_activity_and_layers_control_rendered_geometry() {
     let project = scratch_project(RENDER_3D);
     let mut baseline: NodeFile = toml::from_str(CUBE_SCENE).expect("cube fixture");
     let mut parent = baseline.nodes[0].clone();
-    parent.id = "00000000-0000-0000-0000-0000000000d3"
-        .parse()
-        .expect("parent id");
+    parent.id = "00000000-0000-0000-0000-0000000000d3".parse().expect("parent id");
     parent.name = "BoxParent".into();
     parent.parent = Some(baseline.nodes[0].id);
     baseline
@@ -34,10 +32,8 @@ fn authored_activity_and_layers_control_rendered_geometry() {
         .expect("box node")
         .parent = Some(parent.id);
     baseline.nodes.push(parent);
-    component(&mut baseline, "Camera", "Camera3D")
-        .insert("CullingMask".to_owned(), Value::Integer(1 << 31));
-    component(&mut baseline, "Box", "RenderLayers")
-        .insert("mask".to_owned(), Value::Integer(1 << 31));
+    component(&mut baseline, "Camera", "Camera3D").insert("CullingMask".to_owned(), Value::Integer(1 << 31));
+    component(&mut baseline, "Box", "RenderLayers").insert("mask".to_owned(), Value::Integer(1 << 31));
 
     let mut cases = vec![("matching-high-bit", baseline.clone(), true)];
     for (label, mask, visible) in [
@@ -46,8 +42,7 @@ fn authored_activity_and_layers_control_rendered_geometry() {
         ("all-memberships", u32::MAX, true),
     ] {
         let mut world = baseline.clone();
-        component(&mut world, "Box", "RenderLayers")
-            .insert("mask".to_owned(), Value::Integer(i64::from(mask)));
+        component(&mut world, "Box", "RenderLayers").insert("mask".to_owned(), Value::Integer(i64::from(mask)));
         cases.push((label, world, visible));
     }
     for node in ["Box", "BoxParent", "World", "Camera"] {
@@ -71,9 +66,6 @@ fn authored_activity_and_layers_control_rendered_geometry() {
             Err(err) if skip_if_no_gpu(&err) => return,
             Err(err) => panic!("{label}: {err}"),
         };
-        assert_eq!(
-            frame.non_blank, visible,
-            "{label}: rendered geometry visibility"
-        );
+        assert_eq!(frame.non_blank, visible, "{label}: rendered geometry visibility");
     }
 }

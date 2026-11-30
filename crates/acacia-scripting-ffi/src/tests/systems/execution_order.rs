@@ -34,14 +34,10 @@ fn script_update_respects_execution_order() {
     let type_b = ScriptTypeId(201);
 
     register_script_type(&mut world, type_a, "TypeA", CallbackMask::ALL);
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .set_execution_order(type_a, 100);
+    world.resource_mut::<ScriptTypeMap>().set_execution_order(type_a, 100);
 
     register_script_type(&mut world, type_b, "TypeB", CallbackMask::ALL);
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .set_execution_order(type_b, -50);
+    world.resource_mut::<ScriptTypeMap>().set_execution_order(type_b, -50);
 
     let e1 = world.spawn();
     add_script(&mut world, e1, type_a, 1000, CallbackMask::ALL, false, true);
@@ -53,14 +49,8 @@ fn script_update_respects_execution_order() {
 
     let order = get_update_order();
     assert_eq!(order.len(), 2, "both scripts must get on_update");
-    assert_eq!(
-        order[0], 2000,
-        "TypeB (order=-50) must fire before TypeA (order=100)"
-    );
-    assert_eq!(
-        order[1], 1000,
-        "TypeA (order=100) must fire after TypeB (order=-50)"
-    );
+    assert_eq!(order[0], 2000, "TypeB (order=-50) must fire before TypeA (order=100)");
+    assert_eq!(order[1], 1000, "TypeA (order=100) must fire after TypeB (order=-50)");
 }
 
 #[test]
@@ -76,9 +66,7 @@ fn script_update_respects_global_execution_order_across_entities() {
     let order_50 = ScriptTypeId(212);
 
     register_script_type(&mut world, order_0, "Order0", CallbackMask::ALL);
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .set_execution_order(order_0, 0);
+    world.resource_mut::<ScriptTypeMap>().set_execution_order(order_0, 0);
 
     register_script_type(&mut world, order_100, "Order100", CallbackMask::ALL);
     world
@@ -86,40 +74,14 @@ fn script_update_respects_global_execution_order_across_entities() {
         .set_execution_order(order_100, 100);
 
     register_script_type(&mut world, order_50, "Order50", CallbackMask::ALL);
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .set_execution_order(order_50, 50);
+    world.resource_mut::<ScriptTypeMap>().set_execution_order(order_50, 50);
 
     let e1 = world.spawn();
-    add_script(
-        &mut world,
-        e1,
-        order_0,
-        1000,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
-    add_script(
-        &mut world,
-        e1,
-        order_100,
-        1100,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
+    add_script(&mut world, e1, order_0, 1000, CallbackMask::ALL, false, true);
+    add_script(&mut world, e1, order_100, 1100, CallbackMask::ALL, false, true);
 
     let e2 = world.spawn();
-    add_script(
-        &mut world,
-        e2,
-        order_50,
-        2000,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
+    add_script(&mut world, e2, order_50, 2000, CallbackMask::ALL, false, true);
 
     script_update(&mut world, 0.016);
 
@@ -138,15 +100,7 @@ fn script_all_callbacks_fire_with_all_mask() {
     let entity = world.spawn();
     let tid = ScriptTypeId(103);
     register_script_type(&mut world, tid, "AllCallbacks", CallbackMask::ALL);
-    add_script(
-        &mut world,
-        entity,
-        tid,
-        1030,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
+    add_script(&mut world, entity, tid, 1030, CallbackMask::ALL, false, true);
 
     script_update(&mut world, 0.016);
     assert_eq!(start_count(), 1, "Start must fire with ALL mask");

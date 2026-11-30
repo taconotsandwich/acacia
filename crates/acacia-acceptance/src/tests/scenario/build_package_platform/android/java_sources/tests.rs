@@ -24,11 +24,7 @@ fn java_helpers_reject_missing_and_changed_source_bytes() {
         });
     }
     validate(root.path(), &files).unwrap();
-    assert!(
-        validate(root.path(), &files[1..])
-            .unwrap_err()
-            .contains("missing")
-    );
+    assert!(validate(root.path(), &files[1..]).unwrap_err().contains("missing"));
 
     let changed = b"package com.acacia.audio; class AudioFocus {}";
     std::fs::write(root.path().join(&files[0].path), changed).unwrap();

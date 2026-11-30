@@ -57,13 +57,7 @@ impl TimeWarp {
         }
     }
 
-    pub fn inverse(
-        ease: &TweenEase,
-        value: f64,
-        mirror: bool,
-        mut left: f64,
-        mut right: f64,
-    ) -> f64 {
+    pub fn inverse(ease: &TweenEase, value: f64, mirror: bool, mut left: f64, mut right: f64) -> f64 {
         let low = Self::sample(ease, left, mirror);
         let high = Self::sample(ease, right, mirror);
         if value == low || low == high {
@@ -111,8 +105,7 @@ fn critical_points(ease: &TweenEase, points: &mut Vec<f64>) -> Result<(), TweenE
                     let mut root = |time: f64| {
                         if time > 0. && time < 1. {
                             points.push(
-                                f64::from(pair[0].time)
-                                    + time * (f64::from(pair[1].time) - f64::from(pair[0].time)),
+                                f64::from(pair[0].time) + time * (f64::from(pair[1].time) - f64::from(pair[0].time)),
                             );
                         }
                     };
@@ -126,15 +119,10 @@ fn critical_points(ease: &TweenEase, points: &mut Vec<f64>) -> Result<(), TweenE
                 }
             }
         }
-        EaseDefinition::Back(direction, overshoot) => {
-            back(*direction, f64::from(*overshoot), points)
+        EaseDefinition::Back(direction, overshoot) => back(*direction, f64::from(*overshoot), points),
+        EaseDefinition::Elastic(direction, amplitude, period) => {
+            elastic(*direction, f64::from(*amplitude), f64::from(*period), points)?
         }
-        EaseDefinition::Elastic(direction, amplitude, period) => elastic(
-            *direction,
-            f64::from(*amplitude),
-            f64::from(*period),
-            points,
-        )?,
         EaseDefinition::BuiltIn(kind) => match kind {
             EaseKind::InBack => back(In, 1.70158, points),
             EaseKind::OutBack => back(Out, 1.70158, points),
@@ -185,12 +173,7 @@ fn back(direction: Direction, mut overshoot: f64, points: &mut Vec<f64>) {
     directional(direction, 2. * overshoot / (3. * (overshoot + 1.)), points);
 }
 
-fn elastic(
-    direction: Direction,
-    amplitude: f64,
-    period: f64,
-    points: &mut Vec<f64>,
-) -> Result<(), TweenError> {
+fn elastic(direction: Direction, amplitude: f64, period: f64, points: &mut Vec<f64>) -> Result<(), TweenError> {
     let w = core::f64::consts::TAU / period;
     let phase = (1. / amplitude.max(1.)).asin();
     let theta = (-w).atan2(10. * core::f64::consts::LN_2);

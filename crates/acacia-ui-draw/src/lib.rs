@@ -5,15 +5,15 @@ use std::collections::HashMap;
 use acacia_ecs::World;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
-    BatchKind, ClipId, ClipShape, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiColorMatrix,
-    UiDrawList, UiEffect, UiGradientDrawInstance, UiGradientQuad, UiGradientRamps, UiImageInstance,
-    UiImagePlacement, UiImageSampler, UiImageSource, UiLayerId, UiMaskMode, UiOverlayDrawList,
-    UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    BatchKind, ClipId, ClipShape, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiColorMatrix, UiDrawList, UiEffect,
+    UiGradientDrawInstance, UiGradientQuad, UiGradientRamps, UiImageInstance, UiImagePlacement, UiImageSampler,
+    UiImageSource, UiLayerId, UiMaskMode, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance,
+    UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
-    BackgroundImage, BackgroundPositionAxis, BorderImage, BorderImageSliceValue,
-    BorderImageWidthValue, Color, ComputedStyle, Display, FilterOp, LengthPercentage, MaskMode,
-    OutlineStyle, PseudoElement, TextAlign, TextDecorationStyle, Visibility,
+    BackgroundImage, BackgroundPositionAxis, BorderImage, BorderImageSliceValue, BorderImageWidthValue, Color,
+    ComputedStyle, Display, FilterOp, LengthPercentage, MaskMode, OutlineStyle, PseudoElement, TextAlign,
+    TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 use acacia_ui_text::{TextFieldState, TextSelection};
@@ -53,8 +53,8 @@ use builder::DrawListBuilder;
 use cache::paint_node_cached;
 use generated_text::paint_generated_box;
 use geometry::{
-    ReplacedImage, SelectedRun, TextPositioning, constrain_corner_radii,
-    emit_node_geometry_with_opacity, replay_geometry_with_opacity, replay_outline_with_opacity,
+    ReplacedImage, SelectedRun, TextPositioning, constrain_corner_radii, emit_node_geometry_with_opacity,
+    replay_geometry_with_opacity, replay_outline_with_opacity,
 };
 #[cfg(test)]
 use geometry::{constrained_corner_radii, emit_borders_to_geo};

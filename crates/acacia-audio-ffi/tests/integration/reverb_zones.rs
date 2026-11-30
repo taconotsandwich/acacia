@@ -41,10 +41,7 @@ fn reverb_zones_ffi_round_trip_list_and_preserve_values_on_failed_edits() {
         );
         assert_ne!(id, 0);
         let mut copy = IntoFfi::into_ffi(acacia_audio::ReverbZone::default());
-        assert_eq!(
-            acacia_audio_reverb_zone_get(id, Out::from(&mut copy)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_reverb_zone_get(id, Out::from(&mut copy)), StatusCode::Ok);
         assert_eq!(copy, zone());
         let mut refused = 123;
         assert_eq!(
@@ -53,26 +50,15 @@ fn reverb_zones_ffi_round_trip_list_and_preserve_values_on_failed_edits() {
         );
         assert_eq!(refused, 123);
         assert_eq!(
-            acacia_audio_reverb_zone_set(
-                id,
-                Some(&FfiAudioReverbZone {
-                    level: 0.2,
-                    ..zone()
-                })
-            ),
+            acacia_audio_reverb_zone_set(id, Some(&FfiAudioReverbZone { level: 0.2, ..zone() })),
             StatusCode::PoolFull
         );
         assert_eq!(acacia_audio_reverb_zone_remove(id), StatusCode::PoolFull);
-        assert_eq!(
-            acacia_audio_reverb_zone_get(id, Out::from(&mut copy)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_reverb_zone_get(id, Out::from(&mut copy)), StatusCode::Ok);
         assert_eq!(copy, zone());
         let mut count = 0;
         // SAFETY: capacity 0 makes this a count query; nothing is written to `ids`.
-        let status = unsafe {
-            acacia_audio_reverb_zone_list(std::ptr::null_mut(), 0, Out::from(&mut count))
-        };
+        let status = unsafe { acacia_audio_reverb_zone_list(std::ptr::null_mut(), 0, Out::from(&mut count)) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(count, 1);
         let mut ids = [999; 2];
@@ -109,14 +95,8 @@ fn reverb_zones_ffi_validate_shapes_pointers_and_voice_levels() {
         let mut id = 345;
         for invalid in [
             FfiAudioReverbZone { shape: 2, ..zone() },
-            FfiAudioReverbZone {
-                enabled: 2,
-                ..zone()
-            },
-            FfiAudioReverbZone {
-                size_y: 0.0,
-                ..zone()
-            },
+            FfiAudioReverbZone { enabled: 2, ..zone() },
+            FfiAudioReverbZone { size_y: 0.0, ..zone() },
             FfiAudioReverbZone {
                 center_x: f32::NAN,
                 ..zone()
@@ -136,13 +116,9 @@ fn reverb_zones_ffi_validate_shapes_pointers_and_voice_levels() {
             acacia_audio_reverb_zone_create(Some(&zone()), Out::null()),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_reverb_zone_set(1, None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_reverb_zone_set(1, None), StatusCode::InvalidArgument);
         // SAFETY: a null `ids` with capacity 1 is refused before any write.
-        let status =
-            unsafe { acacia_audio_reverb_zone_list(std::ptr::null_mut(), 1, Out::from(&mut 0)) };
+        let status = unsafe { acacia_audio_reverb_zone_list(std::ptr::null_mut(), 1, Out::from(&mut 0)) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert!(rx.is_empty());
         let voice = play(asset, None).unwrap();
@@ -153,10 +129,7 @@ fn reverb_zones_ffi_validate_shapes_pointers_and_voice_levels() {
             StatusCode::Ok
         );
         assert_eq!(level, 1.0);
-        assert_eq!(
-            acacia_audio_voice_set_reverb_level(voice, 0.25),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_set_reverb_level(voice, 0.25), StatusCode::Ok);
         assert_eq!(
             acacia_audio_voice_get_reverb_level(voice, Out::from(&mut level)),
             StatusCode::Ok

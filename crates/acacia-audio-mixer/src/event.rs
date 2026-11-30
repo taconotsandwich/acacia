@@ -5,14 +5,12 @@ pub mod snapshot;
 pub mod transition_status;
 pub mod virtual_behavior;
 pub use concurrency::{
-    ConcurrencyRule, ConcurrencySettings, MAX_CONCURRENCY_GROUPS, invalid, validate_group,
-    validate_name,
+    ConcurrencyRule, ConcurrencySettings, MAX_CONCURRENCY_GROUPS, invalid, validate_group, validate_name,
 };
 pub use ducking::{ConcurrencyDucking, DuckingMode};
 pub use late::TransitionLatePolicy;
 pub use snapshot::{
-    ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix, SnapshotData,
-    blend,
+    ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix, SnapshotData, blend,
 };
 pub use virtual_behavior::{VirtualBehavior, VirtualSettings, VirtualSettingsInternal};
 pub mod automation;
@@ -21,6 +19,4 @@ pub mod bus_meters;
 pub mod parameter;
 pub use automation::{Automation, AutomationTarget};
 pub use bus_bindings::AudioBusBindings;
-pub use parameter::{
-    BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind, labeled_parameter,
-};
+pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind, labeled_parameter};

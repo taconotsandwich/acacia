@@ -208,21 +208,14 @@ fn a_disabled_character_controller_2d_reports_no_motion_or_contact() {
     queue_motion(&mut app, cc, Vec2::new(0.5, 0.0));
     app.update();
     {
-        let controller = app
-            .world
-            .get_component::<CharacterController2D>(cc)
-            .unwrap();
+        let controller = app.world.get_component::<CharacterController2D>(cc).unwrap();
         assert!(controller.is_grounded);
         assert!(controller.velocity.x > 0.4, "{:?}", controller.velocity);
     }
 
-    app.world
-        .set_component_enabled::<CharacterController2D>(cc, false);
+    app.world.set_component_enabled::<CharacterController2D>(cc, false);
     app.update();
-    let controller = app
-        .world
-        .get_component::<CharacterController2D>(cc)
-        .unwrap();
+    let controller = app.world.get_component::<CharacterController2D>(cc).unwrap();
     assert_eq!(controller.velocity, Vec2::ZERO);
     assert!(!controller.is_grounded);
     assert_eq!(controller.ground_normal, Vec2::ZERO);

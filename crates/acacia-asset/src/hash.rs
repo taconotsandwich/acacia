@@ -108,10 +108,7 @@ pub(crate) fn hash_reader(mut reader: impl Read) -> Result<Sha256Digest, std::io
 }
 
 fn encode_digest(digest: impl AsRef<[u8]>) -> Sha256Digest {
-    let bytes: [u8; 32] = digest
-        .as_ref()
-        .try_into()
-        .expect("SHA-256 always produces 32 bytes");
+    let bytes: [u8; 32] = digest.as_ref().try_into().expect("SHA-256 always produces 32 bytes");
     Sha256Digest::from_bytes(bytes)
 }
 

@@ -7,8 +7,7 @@ use acacia_scripting_core::report;
 
 use crate::managed::{FfiNavMeshHit3D, vec3_from_ffi, write_path_into_buffer};
 use crate::status::{
-    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE,
-    FFI_TRUE, ffi_bool,
+    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, ffi_bool,
 };
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::Out;
@@ -121,11 +120,7 @@ pub unsafe extern "C" fn acacia_nav3d_find_path(
 /// Safe to call from any thread that has the world pointer set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_find_path_async(
-    start: FfiVec3,
-    goal: FfiVec3,
-    agent_type_id: u32,
-) -> u64 {
+pub extern "C" fn acacia_nav3d_find_path_async(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u64 {
     let handle = match write_resource_optional::<NavigationWorld3D, _>(|nav| {
         nav.find_path_async(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
     }) {
@@ -329,11 +324,7 @@ pub extern "C" fn acacia_nav3d_raycast(
 /// Safe to call from any thread that has the world pointer set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_is_reachable(
-    start: FfiVec3,
-    goal: FfiVec3,
-    agent_type_id: u32,
-) -> u8 {
+pub extern "C" fn acacia_nav3d_is_reachable(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u8 {
     match read_resource_optional::<NavigationWorld3D, _>(|nav| {
         nav.is_reachable(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
     }) {

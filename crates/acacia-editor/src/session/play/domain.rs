@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use crate::play::frame_ring::FrameRing;
 use crate::play::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend,
-    PlayRunMode, PlaySessionState, PlayViewport, RenderedFrame, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayRunMode,
+    PlaySessionState, PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
@@ -30,9 +30,7 @@ impl PlayDomain {
     }
 
     pub(super) fn is_runtime_active(&self) -> bool {
-        self.backend
-            .as_ref()
-            .is_some_and(|backend| backend.is_active())
+        self.backend.as_ref().is_some_and(|backend| backend.is_active())
     }
 
     pub(super) fn backend(&self) -> Result<&(dyn PlayModeBackend + Send), String> {
@@ -52,10 +50,7 @@ impl PlayDomain {
         PlayStatus {
             state: self.session_state,
             backend_active: self.is_runtime_active(),
-            scripts_loaded: self
-                .backend
-                .as_ref()
-                .is_some_and(|backend| backend.scripts_loaded()),
+            scripts_loaded: self.backend.as_ref().is_some_and(|backend| backend.scripts_loaded()),
             frame: self.frame,
         }
     }
@@ -114,12 +109,7 @@ impl PlayDomain {
         // already reaches the Game View. The Game View shows Play only as the
         // session draws it, so without a ring it stays empty.
         let mut logs = Vec::new();
-        self.frames = present_frames(
-            &mut self.sharing,
-            backend.as_mut(),
-            self.viewport,
-            &mut logs,
-        );
+        self.frames = present_frames(&mut self.sharing, backend.as_mut(), self.viewport, &mut logs);
         let mut outcome = backend.enter(world, project_root);
         // A session that cannot use the textures shared with it enters once
         // more, presenting through memory.
@@ -127,12 +117,7 @@ impl PlayDomain {
             && self.frames.as_ref().is_some_and(PlayFrames::on_gpu)
         {
             self.sharing.refuse(reason.clone());
-            self.frames = present_frames(
-                &mut self.sharing,
-                backend.as_mut(),
-                self.viewport,
-                &mut logs,
-            );
+            self.frames = present_frames(&mut self.sharing, backend.as_mut(), self.viewport, &mut logs);
             outcome = backend.enter(world, project_root);
         }
         let outcome = outcome.and_then(|result| {
@@ -170,8 +155,7 @@ impl PlayDomain {
             return Err("Play mode can only be paused while it is playing.".to_string());
         }
         self.session_state = PlaySessionState::Paused;
-        self.sync_loop()
-            .map_err(|error| format!("Pause failed: {error}"))
+        self.sync_loop().map_err(|error| format!("Pause failed: {error}"))
     }
 
     pub(super) fn resume(&mut self) -> Result<(), String> {
@@ -182,8 +166,7 @@ impl PlayDomain {
             return Err("Play mode can only resume while it is paused.".to_string());
         }
         self.session_state = PlaySessionState::Playing;
-        self.sync_loop()
-            .map_err(|error| format!("Resume failed: {error}"))
+        self.sync_loop().map_err(|error| format!("Resume failed: {error}"))
     }
 
     pub(super) fn viewport(&self) -> PlayViewport {
@@ -208,11 +191,7 @@ impl PlayDomain {
     fn send_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
         let backend = self.backend.as_mut().expect("backend checked above");
         backend.set_viewport(viewport)?;
-        if self
-            .frames
-            .as_ref()
-            .is_some_and(|frames| !frames.fits(viewport))
-        {
+        if self.frames.as_ref().is_some_and(|frames| !frames.fits(viewport)) {
             self.present_new_ring(viewport)?;
             // The session mapped the new ring before it answered.
             self.unlink_ring();
@@ -301,12 +280,7 @@ impl PlayDomain {
                     let outcome = progress
                         .runtime_error
                         .map_or(Ok(()), |error| Err(PlayError::backend(error)));
-                    (
-                        progress.logs,
-                        outcome,
-                        progress.world,
-                        progress.camera_status,
-                    )
+                    (progress.logs, outcome, progress.world, progress.camera_status)
                 }
                 Err(error) => (Vec::new(), Err(error), None, None),
             }
@@ -319,11 +293,7 @@ impl PlayDomain {
                     if self.own_loop.is_none() {
                         self.game_window.read(&**backend);
                     }
-                    let world = query.map(|query| {
-                        backend
-                            .snapshot_since(query)
-                            .map_err(|error| error.to_string())
-                    });
+                    let world = query.map(|query| backend.snapshot_since(query).map_err(|error| error.to_string()));
                     let camera_status = backend.camera_status();
                     (result.logs, Ok(()), world, camera_status)
                 }
@@ -337,8 +307,7 @@ impl PlayDomain {
             .finish_step(outcome, resume_state)
             .map_err(|error| format!("Play failed: {error}"));
         let world = if outcome.is_ok() {
-            self.accept_stepped_world(query, world, camera_status)
-                .map(|_| ())
+            self.accept_stepped_world(query, world, camera_status).map(|_| ())
         } else {
             Ok(())
         };
@@ -413,12 +382,7 @@ impl PlayDomain {
             .map_err(|error| format!("Play snapshot failed: {error}"))
     }
 
-    pub(super) fn send_command(
-        &mut self,
-        script: &str,
-        field: &str,
-        value: &str,
-    ) -> Result<(), String> {
+    pub(super) fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), String> {
         let backend = self.backend_mut()?;
         backend
             .send_command(script, field, value)
@@ -466,11 +430,7 @@ impl PlayDomain {
             .map_err(|error| format!("Navmesh bake failed: {error}"))
     }
 
-    pub(super) fn apply_node(
-        &mut self,
-        node: &acacia_node::NodeData,
-        edit: &LiveNodeEdit,
-    ) -> Result<(), String> {
+    pub(super) fn apply_node(&mut self, node: &acacia_node::NodeData, edit: &LiveNodeEdit) -> Result<(), String> {
         self.backend
             .as_mut()
             .expect("active backend checked above")
@@ -486,10 +446,7 @@ impl PlayDomain {
             .is_some_and(|backend| backend.is_active() && backend.scripts_loaded())
     }
 
-    pub(super) fn reload_active_scripts(
-        &mut self,
-        project_root: &Path,
-    ) -> Result<ScriptReloadResult, String> {
+    pub(super) fn reload_active_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, String> {
         let backend = self
             .backend
             .as_mut()
@@ -577,10 +534,7 @@ impl PlayDomain {
     }
 
     pub(super) fn accept_logs(&mut self, contains_error: bool) {
-        if contains_error
-            && self.console_error_pause_enabled
-            && self.session_state == PlaySessionState::Playing
-        {
+        if contains_error && self.console_error_pause_enabled && self.session_state == PlaySessionState::Playing {
             self.session_state = PlaySessionState::Paused;
             // Only a backend that lost its process fails to take a run
             // mode, and its next answer reports that loss on its own.

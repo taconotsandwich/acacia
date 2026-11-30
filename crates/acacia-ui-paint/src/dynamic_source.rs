@@ -82,16 +82,12 @@ impl UiDynamicSourceFormat {
     /// stays on the device and occupies none.
     pub fn frame_bytes(self, width: u32, height: u32) -> usize {
         match self {
-            Self::Rgba8 => (width as usize)
-                .saturating_mul(height as usize)
-                .saturating_mul(4),
-            Self::Yuv420Planar => (width as usize)
-                .saturating_mul(height as usize)
-                .saturating_add(
-                    (width.div_ceil(2) as usize)
-                        .saturating_mul(height.div_ceil(2) as usize)
-                        .saturating_mul(2),
-                ),
+            Self::Rgba8 => (width as usize).saturating_mul(height as usize).saturating_mul(4),
+            Self::Yuv420Planar => (width as usize).saturating_mul(height as usize).saturating_add(
+                (width.div_ceil(2) as usize)
+                    .saturating_mul(height.div_ceil(2) as usize)
+                    .saturating_mul(2),
+            ),
             Self::Texture => 0,
         }
     }
@@ -332,8 +328,7 @@ impl UiDynamicImageSources {
                 let format = texture.format();
                 if !matches!(
                     format,
-                    acacia_gpu::TextureFormat::Rgba8UnormSrgb
-                        | acacia_gpu::TextureFormat::Bgra8UnormSrgb
+                    acacia_gpu::TextureFormat::Rgba8UnormSrgb | acacia_gpu::TextureFormat::Bgra8UnormSrgb
                 ) {
                     return Err(UiDynamicSourceRefusal::UnsupportedFormat(format));
                 }

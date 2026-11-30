@@ -39,9 +39,7 @@ fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEventDefinit
 }
 
 fn single() -> Instrument {
-    Instrument::Single {
-        clip: "tone".into(),
-    }
+    Instrument::Single { clip: "tone".into() }
 }
 
 #[test]
@@ -63,34 +61,18 @@ fn parameter_mapping_prepares_live_pitch_atomically_and_preserves_base_and_tempo
     assert_eq!(h.audio.time_stretch_lookahead_frames(voice).unwrap(), 0);
     h.events.set_parameter(id, "semitones", 1.0).unwrap();
     h.tick();
-    assert_eq!(
-        h.audio.time_stretch(voice).unwrap().transpose_semitones,
-        0.0
-    );
+    assert_eq!(h.audio.time_stretch(voice).unwrap().transpose_semitones, 0.0);
     assert_eq!(h.audio.time_stretch_lookahead_frames(voice).unwrap(), 0);
     h.render(64);
     h.tick();
-    assert_eq!(
-        h.audio.time_stretch(voice).unwrap().transpose_semitones,
-        12.0
-    );
+    assert_eq!(h.audio.time_stretch(voice).unwrap().transpose_semitones, 12.0);
     assert!(h.audio.time_stretch_lookahead_frames(voice).unwrap() > 0);
-    assert_eq!(
-        h.events
-            .instance(id)
-            .unwrap()
-            .time_stretch()
-            .transpose_semitones,
-        0.0
-    );
+    assert_eq!(h.events.instance(id).unwrap().time_stretch().transpose_semitones, 0.0);
     h.render(64);
     h.events.set_transpose_semitones(id, 5.0).unwrap();
     h.events.set_parameter(id, "semitones", 0.0).unwrap();
     h.tick();
-    assert_eq!(
-        h.audio.time_stretch(voice).unwrap().transpose_semitones,
-        5.0
-    );
+    assert_eq!(h.audio.time_stretch(voice).unwrap().transpose_semitones, 5.0);
     assert_eq!(h.audio.time_stretch(voice).unwrap().tempo, 1.0);
     assert_eq!(h.events.instance(id).unwrap().voices[0].playback_rate, 1.0);
 }
@@ -105,16 +87,10 @@ fn builtin_speed_maps_motion_to_pitch_and_named_parameters_can_shadow_it() {
         if !shadow {
             data.parameters.clear();
         }
-        data.automation[0] = Automation::new(
-            "Speed",
-            AutomationTarget::Transposition,
-            vec![(0.0, 0.0), (10.0, 12.0)],
-        )
-        .unwrap();
+        data.automation[0] =
+            Automation::new("Speed", AutomationTarget::Transposition, vec![(0.0, 0.0), (10.0, 12.0)]).unwrap();
         let id = h.events.create(Arc::new(data)).unwrap();
-        h.events
-            .set_placement(id, Placement::At3D(glam::Vec3::ZERO))
-            .unwrap();
+        h.events.set_placement(id, Placement::At3D(glam::Vec3::ZERO)).unwrap();
         h.events.update_spatial(0.1, |_| Some(glam::Vec3::ZERO));
         h.events.start(id, Quantization::Immediate).unwrap();
         h.tick();
@@ -158,34 +134,21 @@ fn nested_global_and_local_pitch_curves_compose_before_start_and_react_live() {
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
     let voice = h.events.instance(child).unwrap().voices[0].id;
-    assert_eq!(
-        h.audio.time_stretch(voice).unwrap().transpose_semitones,
-        19.0
-    );
+    assert_eq!(h.audio.time_stretch(voice).unwrap().transpose_semitones, 19.0);
     h.render(64);
     h.events.set_global_parameter("global_pitch", 1.0).unwrap();
     h.tick();
-    assert_eq!(
-        h.audio.time_stretch(voice).unwrap().transpose_semitones,
-        24.0
-    );
+    assert_eq!(h.audio.time_stretch(voice).unwrap().transpose_semitones, 24.0);
     h.render(64);
     h.events.set_parameter(root, "local_pitch", -1.0).unwrap();
     h.tick();
-    assert_eq!(
-        h.audio.time_stretch(voice).unwrap().transpose_semitones,
-        7.0
-    );
+    assert_eq!(h.audio.time_stretch(voice).unwrap().transpose_semitones, 7.0);
     assert_eq!(
         h.audio.time_stretch(voice).unwrap().quality,
         TimeStretchQuality::LowLatency
     );
     assert_eq!(
-        h.events
-            .instance(child)
-            .unwrap()
-            .time_stretch()
-            .transpose_semitones,
+        h.events.instance(child).unwrap().time_stretch().transpose_semitones,
         5.0
     );
 }
@@ -218,19 +181,9 @@ fn layered_starts_and_transition_replacements_use_current_parameter_mapping() {
     h.events.set_parameter(id, "pitch", 1.0).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
-    let old: Vec<_> = h
-        .events
-        .instance(id)
-        .unwrap()
-        .voices
-        .iter()
-        .map(|v| v.id)
-        .collect();
+    let old: Vec<_> = h.events.instance(id).unwrap().voices.iter().map(|v| v.id).collect();
     for &voice in &old {
-        assert_eq!(
-            h.audio.time_stretch(voice).unwrap().transpose_semitones,
-            12.0
-        );
+        assert_eq!(h.audio.time_stretch(voice).unwrap().transpose_semitones, 12.0);
     }
     h.render(64);
     h.events.set_parameter(id, "pitch", -1.0).unwrap();
@@ -242,10 +195,7 @@ fn layered_starts_and_transition_replacements_use_current_parameter_mapping() {
     assert_eq!(current.len(), 2);
     for voice in current {
         assert!(!old.contains(&voice.id));
-        assert_eq!(
-            h.audio.time_stretch(voice.id).unwrap().transpose_semitones,
-            -12.0
-        );
+        assert_eq!(h.audio.time_stretch(voice.id).unwrap().transpose_semitones, -12.0);
         assert_eq!(h.audio.time_stretch(voice.id).unwrap().tempo, 1.0);
     }
 }

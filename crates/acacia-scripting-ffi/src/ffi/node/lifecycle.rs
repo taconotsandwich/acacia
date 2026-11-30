@@ -5,10 +5,7 @@ use acacia_scripting_core::report;
 use acacia_scripting_core::script_commands::{self, CommandStatusScope, CoreCommand};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-fn validate_runtime_destroy_node(
-    world: &acacia_ecs::World,
-    entity: acacia_core::Entity,
-) -> StatusCode {
+fn validate_runtime_destroy_node(world: &acacia_ecs::World, entity: acacia_core::Entity) -> StatusCode {
     if !world.is_alive(entity) {
         set_last_error("entity is not alive");
         return StatusCode::EntityDead;
@@ -144,10 +141,7 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
 /// applies at the flush, not at this call.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_node_destroy_deferred(
-    entity: FfiEntity,
-    delay_seconds: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_node_destroy_deferred(entity: FfiEntity, delay_seconds: f32) -> StatusCode {
     if !delay_seconds.is_finite() || delay_seconds < 0.0 {
         set_last_error("destroy delay must be finite and non-negative");
         return StatusCode::InvalidArgument;

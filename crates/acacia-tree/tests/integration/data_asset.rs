@@ -24,11 +24,7 @@ impl Default for AtlasGrid {
     }
 }
 
-tree_object!(
-    AtlasGrid,
-    "Acacia.Engine.Tests.AtlasGrid",
-    [columns, rows, uv_inset]
-);
+tree_object!(AtlasGrid, "Acacia.Engine.Tests.AtlasGrid", [columns, rows, uv_inset]);
 
 /// The managed `BlockRecord`.
 #[derive(Debug, Default, PartialEq)]
@@ -103,8 +99,5 @@ fn a_data_asset_rejects_an_unknown_key() {
     let (type_name, fields) = payload("data_asset_unknown_key.invalid.aval");
     assert_eq!(type_name, "NestedDataAsset");
     let error = acacia_tree::read_data_asset::<NestedDataAsset>(&fields).expect_err("unknown key");
-    assert_eq!(
-        (error.path(), error.detail()),
-        ("native_only", "unknown key.")
-    );
+    assert_eq!((error.path(), error.detail()), ("native_only", "unknown key."));
 }

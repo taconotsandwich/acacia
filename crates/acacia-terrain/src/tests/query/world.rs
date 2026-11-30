@@ -9,13 +9,7 @@ fn world_xz_outside_grid_returns_none() {
     // 2x2 grid of 256m tiles. World position (-100, -100) is below
     // the grid origin and must return no height rather than panicking
     // on the negative-coord branch.
-    let h = try_sample_terrain_height_world_xz(
-        UVec2::new(2, 2),
-        256.0,
-        (-50.0, 500.0),
-        (-100.0, -100.0),
-        noop_lookup,
-    );
+    let h = try_sample_terrain_height_world_xz(UVec2::new(2, 2), 256.0, (-50.0, 500.0), (-100.0, -100.0), noop_lookup);
     assert_eq!(h, None);
 }
 
@@ -45,13 +39,7 @@ fn world_xz_exactly_on_upper_edge_is_treated_as_oob() {
         noop_lookup,
     );
     assert_eq!(h, None);
-    let h = try_sample_terrain_height_world_xz(
-        UVec2::new(2, 2),
-        256.0,
-        (-50.0, 500.0),
-        (0.0, 512.0),
-        noop_lookup,
-    );
+    let h = try_sample_terrain_height_world_xz(UVec2::new(2, 2), 256.0, (-50.0, 500.0), (0.0, 512.0), noop_lookup);
     assert_eq!(h, None);
 }
 
@@ -61,43 +49,26 @@ fn world_xz_just_inside_upper_edge_is_in_bounds() {
     // (grid.x - 1, grid.y - 1) and consult `tile_lookup`.
     let map = build_r16_heightmap(8, u16::MAX);
     let mut visited = false;
-    let h = try_sample_terrain_height_world_xz(
-        UVec2::new(2, 2),
-        256.0,
-        (-50.0, 500.0),
-        (511.999, 511.999),
-        |coord| {
-            visited = true;
-            assert_eq!(coord, UVec2::new(1, 1));
-            Some(TileSampleData {
-                heightmap: &map,
-                format: HeightmapFormat::R16Unorm,
-                hole_mask: None,
-                resolution: 8,
-            })
-        },
-    );
+    let h = try_sample_terrain_height_world_xz(UVec2::new(2, 2), 256.0, (-50.0, 500.0), (511.999, 511.999), |coord| {
+        visited = true;
+        assert_eq!(coord, UVec2::new(1, 1));
+        Some(TileSampleData {
+            heightmap: &map,
+            format: HeightmapFormat::R16Unorm,
+            hole_mask: None,
+            resolution: 8,
+        })
+    });
     assert!(visited, "tile_lookup must run for in-bounds query");
     assert!((h.unwrap() - 500.0).abs() < 0.01);
 }
 
 #[test]
 fn world_xz_with_non_finite_inputs_returns_none() {
-    let h = try_sample_terrain_height_world_xz(
-        UVec2::new(2, 2),
-        256.0,
-        (-50.0, 500.0),
-        (f32::NAN, 0.0),
-        noop_lookup,
-    );
+    let h = try_sample_terrain_height_world_xz(UVec2::new(2, 2), 256.0, (-50.0, 500.0), (f32::NAN, 0.0), noop_lookup);
     assert_eq!(h, None);
-    let h = try_sample_terrain_height_world_xz(
-        UVec2::new(2, 2),
-        f32::INFINITY,
-        (-50.0, 500.0),
-        (0.0, 0.0),
-        noop_lookup,
-    );
+    let h =
+        try_sample_terrain_height_world_xz(UVec2::new(2, 2), f32::INFINITY, (-50.0, 500.0), (0.0, 0.0), noop_lookup);
     assert_eq!(h, None);
 }
 
@@ -123,32 +94,20 @@ fn world_xz_with_invalid_height_range_returns_none() {
     );
     assert_eq!(h, None);
     // Non-finite range -> no height.
-    let h = try_sample_terrain_height_world_xz(
-        UVec2::new(2, 2),
-        256.0,
-        (f32::NAN, 500.0),
-        (128.0, 128.0),
-        |_| {
-            Some(TileSampleData {
-                heightmap: &map,
-                format: HeightmapFormat::R16Unorm,
-                hole_mask: None,
-                resolution: 8,
-            })
-        },
-    );
+    let h = try_sample_terrain_height_world_xz(UVec2::new(2, 2), 256.0, (f32::NAN, 500.0), (128.0, 128.0), |_| {
+        Some(TileSampleData {
+            heightmap: &map,
+            format: HeightmapFormat::R16Unorm,
+            hole_mask: None,
+            resolution: 8,
+        })
+    });
     assert_eq!(h, None);
 }
 
 #[test]
 fn world_xz_with_zero_grid_returns_none() {
-    let h = try_sample_terrain_height_world_xz(
-        UVec2::new(0, 0),
-        256.0,
-        (-50.0, 500.0),
-        (50.0, 50.0),
-        noop_lookup,
-    );
+    let h = try_sample_terrain_height_world_xz(UVec2::new(0, 0), 256.0, (-50.0, 500.0), (50.0, 50.0), noop_lookup);
     assert_eq!(h, None);
 }
 
@@ -185,21 +144,15 @@ fn world_xz_tile_with_hole_at_sample_returns_none() {
             mask.set_hole(x, y, true).unwrap();
         }
     }
-    let h = try_sample_terrain_height_world_xz(
-        UVec2::new(2, 2),
-        256.0,
-        (-50.0, 500.0),
-        (128.0, 128.0),
-        |coord| {
-            assert_eq!(coord, UVec2::new(0, 0));
-            Some(TileSampleData {
-                heightmap: &map,
-                format: HeightmapFormat::R16Unorm,
-                hole_mask: Some(&mask),
-                resolution: 8,
-            })
-        },
-    );
+    let h = try_sample_terrain_height_world_xz(UVec2::new(2, 2), 256.0, (-50.0, 500.0), (128.0, 128.0), |coord| {
+        assert_eq!(coord, UVec2::new(0, 0));
+        Some(TileSampleData {
+            heightmap: &map,
+            format: HeightmapFormat::R16Unorm,
+            hole_mask: Some(&mask),
+            resolution: 8,
+        })
+    });
     assert_eq!(h, None);
 }
 
@@ -247,15 +200,8 @@ fn normal_central_difference_snapshot_on_sinusoidal_9x9() {
     let mut normals: Vec<(u32, u32, [f32; 3])> = Vec::new();
     for y in 0..RES {
         for x in 0..RES {
-            let n = sample_normal_central_difference(
-                &map,
-                HeightmapFormat::R16Unorm,
-                RES,
-                (MIN_H, MAX_H),
-                TILE_SIZE,
-                x,
-                y,
-            );
+            let n =
+                sample_normal_central_difference(&map, HeightmapFormat::R16Unorm, RES, (MIN_H, MAX_H), TILE_SIZE, x, y);
             // Round to 4 decimal places so FP noise doesn't churn
             // the snapshot between runs.
             let r = |v: f32| (v * 10_000.0).round() / 10_000.0;

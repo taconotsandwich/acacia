@@ -24,10 +24,7 @@ fn runtime_name_policy_rejects_private_libraries_and_path_aliases() {
         },
         "/usr/lib/../local/lib/private.dylib"
     ));
-    assert!(!allowed_dependency(
-        Platform::Pe,
-        "C:\\private\\kernel32.dll"
-    ));
+    assert!(!allowed_dependency(Platform::Pe, "C:\\private\\kernel32.dll"));
 }
 
 #[test]
@@ -39,11 +36,7 @@ fn malformed_and_universal_images_fail_closed() {
         validate_importer_dependencies(&path),
         Err(ImporterDependencyError::InvalidImage { .. })
     ));
-    std::fs::write(
-        &path,
-        [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    )
-    .unwrap();
+    std::fs::write(&path, [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).unwrap();
     assert!(matches!(
         validate_importer_dependencies(&path),
         Err(ImporterDependencyError::UnsupportedFormat { .. })
@@ -70,11 +63,7 @@ fn pe_accepts_the_system_synchronization_contract_without_trusting_api_set_prefi
     let path = directory.path().join("importer.dll");
     for is_64 in [false, true] {
         for delayed in [false, true] {
-            std::fs::write(
-                &path,
-                pe_image(is_64, delayed, "API-MS-WIN-CORE-SYNCH-L1-2-0.DLL"),
-            )
-            .unwrap();
+            std::fs::write(&path, pe_image(is_64, delayed, "API-MS-WIN-CORE-SYNCH-L1-2-0.DLL")).unwrap();
             validate_importer_dependencies(&path).unwrap();
             for rejected in [
                 "api-ms-win-core-synch-l9-9-9.dll",
@@ -93,11 +82,7 @@ fn pe_rejects_forwarded_exports_without_import_descriptors() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("importer.dll");
     for is_64 in [false, true] {
-        for target in [
-            "private_helper.manifest",
-            "private_helper.#1",
-            "kernel32.GetLastError",
-        ] {
+        for target in ["private_helper.manifest", "private_helper.#1", "kernel32.GetLastError"] {
             std::fs::write(&path, pe_forwarded_image(is_64, target)).unwrap();
             let error = validate_importer_dependencies(&path).unwrap_err();
             assert!(
@@ -166,10 +151,7 @@ fn macho_accepts_legacy_library_and_loader_environment_commands() {
         for (command, name) in [
             (macho::LC_LOADFVMLIB, "/usr/lib/libfvm.dylib"),
             (macho::LC_PREBOUND_DYLIB, "/usr/lib/libprebound.dylib"),
-            (
-                macho::LC_DYLD_ENVIRONMENT,
-                "DYLD_LIBRARY_PATH=@loader_path/private",
-            ),
+            (macho::LC_DYLD_ENVIRONMENT, "DYLD_LIBRARY_PATH=@loader_path/private"),
         ] {
             std::fs::write(&path, macho_image(is_64, command, name)).unwrap();
             validate_importer_dependencies(&path).unwrap();
@@ -234,13 +216,10 @@ fn sibling_dependency_is_rejected_when_present_changed_or_missing() {
         let digest = acacia_asset::hash_file(&importer).unwrap();
         // SAFETY: `importer` is the plain C shared object compiled above, with no user
         // constructors, and the dependency check refuses it before it is mapped.
-        let error = unsafe { crate::FunctionRegistry::new().load_verified(&importer, &digest) }
-            .unwrap_err();
+        let error = unsafe { crate::FunctionRegistry::new().load_verified(&importer, &digest) }.unwrap_err();
         assert!(matches!(
             error,
-            crate::DylibError::ImporterDependencies(
-                ImporterDependencyError::UnsupportedDependency { .. }
-            )
+            crate::DylibError::ImporterDependencies(ImporterDependencyError::UnsupportedDependency { .. })
         ));
     }
     std::fs::write(&helper_source, "int acacia_helper(void) { return 99; }\n").unwrap();
@@ -317,11 +296,7 @@ fn compile_shared(source: &Path, output: &Path, arguments: &[&str]) {
         .arg(output)
         .output()
         .expect("Linux importer dependency tests require cc");
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
 }
 
 fn u16_at(data: &mut [u8], offset: usize, value: u16) {

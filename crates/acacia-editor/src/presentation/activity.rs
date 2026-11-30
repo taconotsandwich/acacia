@@ -6,9 +6,7 @@ pub use log_view::{LogPanel, LogView};
 use std::collections::HashSet;
 
 use crate::session::{EditorJobSnapshot, EditorJobStatus, ScriptChangePolicy, ScriptReloadState};
-use crate::state::{
-    ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, console_entries_with_diagnostics,
-};
+use crate::state::{ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, console_entries_with_diagnostics};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LogRow {
     pub index: i32,
@@ -47,16 +45,10 @@ pub struct LogOptions {
     pub collapse_duplicates: bool,
 }
 
-pub fn visible_log_entries(
-    snapshot: &EditorPanelSnapshot,
-    options: LogOptions,
-) -> Vec<(usize, ConsoleEntry)> {
+pub fn visible_log_entries(snapshot: &EditorPanelSnapshot, options: LogOptions) -> Vec<(usize, ConsoleEntry)> {
     let mut rows = Vec::new();
     let mut seen = HashSet::<(&'static str, String, String)>::new();
-    for (index, entry) in console_entries_with_diagnostics(snapshot)
-        .into_iter()
-        .enumerate()
-    {
+    for (index, entry) in console_entries_with_diagnostics(snapshot).into_iter().enumerate() {
         if !log_level_visible(&entry.level, options) {
             continue;
         }
@@ -179,13 +171,7 @@ pub fn debugger_rows(snapshot: &EditorPanelSnapshot) -> Vec<DebuggerRow> {
     rows
 }
 
-fn debugger_row(
-    section: &str,
-    label: &str,
-    value: &str,
-    detail: &str,
-    severity: &str,
-) -> DebuggerRow {
+fn debugger_row(section: &str, label: &str, value: &str, detail: &str, severity: &str) -> DebuggerRow {
     DebuggerRow {
         section: String::from(section),
         label: String::from(label),
@@ -196,10 +182,7 @@ fn debugger_row(
 }
 
 fn debugger_source(source: &str) -> bool {
-    matches!(
-        source,
-        "play" | "runtime" | "scripting" | "script-reload" | "viewport"
-    )
+    matches!(source, "play" | "runtime" | "scripting" | "script-reload" | "viewport")
 }
 
 /// Short display strings for log levels. The Slint side matches on these exact
@@ -244,13 +227,9 @@ fn script_change_policy_label(policy: ScriptChangePolicy) -> &'static str {
 
 fn script_change_policy_detail(policy: ScriptChangePolicy) -> &'static str {
     match policy {
-        ScriptChangePolicy::ReloadAndContinue => {
-            "Apply supported script changes while play mode is active."
-        }
+        ScriptChangePolicy::ReloadAndContinue => "Apply supported script changes while play mode is active.",
         ScriptChangePolicy::ReloadAfterPlay => "Queue script reload until the play session exits.",
-        ScriptChangePolicy::StopPlayAndReload => {
-            "Stop the active play session before applying script changes."
-        }
+        ScriptChangePolicy::StopPlayAndReload => "Stop the active play session before applying script changes.",
     }
 }
 

@@ -7,30 +7,16 @@ fn clip() -> crate::AudioClip {
 #[test]
 fn copied_decode_headroom_transfers_to_pcm_and_failed_builds_release_it() {
     let memory = AudioMemory::default();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), 100)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Samples), 100).unwrap();
     let copy = memory.reserve(AudioMemoryCategory::Samples, 20).unwrap();
-    let result = memory.allocate_clip(100, Some(copy), || {
-        Err(AudioError::Decode("fixture failed".into()))
-    });
+    let result = memory.allocate_clip(100, Some(copy), || Err(AudioError::Decode("fixture failed".into())));
     assert!(matches!(result, Err(AudioError::Decode(_))));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     let copy = memory.reserve(AudioMemoryCategory::Samples, 20).unwrap();
-    let samples = memory
-        .allocate_clip(100, Some(copy), || Ok(clip()))
-        .unwrap();
-    assert_eq!(
-        memory
-            .usage(Some(AudioMemoryCategory::Samples))
-            .reserved_bytes,
-        64
-    );
+    let samples = memory.allocate_clip(100, Some(copy), || Ok(clip())).unwrap();
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes, 64);
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
-    assert_eq!(
-        memory.usage(Some(AudioMemoryCategory::Samples)).peak_bytes,
-        100
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Samples)).peak_bytes, 100);
     drop(samples);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -39,9 +25,7 @@ fn copied_decode_headroom_transfers_to_pcm_and_failed_builds_release_it() {
 fn total_and_category_limits_reject_without_consuming_headroom() {
     let budget = MemoryBudget::default();
     budget.set_limit(None, 100).unwrap();
-    budget
-        .set_limit(Some(AudioMemoryCategory::Streams), 60)
-        .unwrap();
+    budget.set_limit(Some(AudioMemoryCategory::Streams), 60).unwrap();
     let streams = budget.reserve(AudioMemoryCategory::Streams, 60).unwrap();
     assert!(matches!(
         budget.reserve(AudioMemoryCategory::Streams, 1),
@@ -61,12 +45,7 @@ fn total_and_category_limits_reject_without_consuming_headroom() {
     ));
     assert_eq!(budget.usage(None).reserved_bytes, 60);
     assert_eq!(budget.usage(None).rejected_allocations, 2);
-    assert_eq!(
-        budget
-            .usage(Some(AudioMemoryCategory::Streams))
-            .rejected_allocations,
-        1
-    );
+    assert_eq!(budget.usage(Some(AudioMemoryCategory::Streams)).rejected_allocations, 1);
     let samples = budget.reserve(AudioMemoryCategory::Samples, 40).unwrap();
     assert_eq!(budget.usage(None).peak_bytes, 100);
     drop(streams);
@@ -127,9 +106,7 @@ fn growing_decode_headroom_preserves_the_original_reservation_on_failure() {
 #[test]
 fn requests_cannot_wrap_counters_at_the_unlimited_boundary() {
     let budget = MemoryBudget::default();
-    let reserved = budget
-        .reserve(AudioMemoryCategory::Samples, u64::MAX)
-        .unwrap();
+    let reserved = budget.reserve(AudioMemoryCategory::Samples, u64::MAX).unwrap();
     assert!(budget.reserve(AudioMemoryCategory::Samples, 1).is_err());
     assert!(budget.reserve(AudioMemoryCategory::Streams, 1).is_err());
     assert_eq!(budget.usage(None).reserved_bytes, u64::MAX);

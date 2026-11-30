@@ -23,9 +23,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 #[test]
 fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
     let source = AudioClip::buffered([0.2, 0.4].repeat(128).into(), 48_000, 2, 128, 0.0)
-        .with_speaker_layout(
-            SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
-        )
+        .with_speaker_layout(SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
         .unwrap();
     let run = |inside_graph: bool| {
         let (mut audio, mut mixer, rx) = engine(8);
@@ -136,12 +134,7 @@ fn reordered_clip_layouts_survive_resampling_and_time_stretch() {
             let reference = run(false);
             let reordered = run(true);
             assert!(reference.iter().any(|sample| sample.abs() > 0.01));
-            for (original, swapped) in reference
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .zip(reordered.as_chunks::<2>().0)
-            {
+            for (original, swapped) in reference.as_chunks::<2>().0.iter().zip(reordered.as_chunks::<2>().0) {
                 assert!((original[0] - swapped[1]).abs() < 1e-6);
                 assert!((original[1] - swapped[0]).abs() < 1e-6);
             }
@@ -163,9 +156,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
         let mut writer = None;
         match kind {
             0 => {
-                audio
-                    .play(&clip(1, 48_000), &PlayOptions::default())
-                    .unwrap();
+                audio.play(&clip(1, 48_000), &PlayOptions::default()).unwrap();
             }
             1 => {
                 let mut pcm = audio
@@ -214,11 +205,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         assert!(
-            output
-                .as_chunks::<6>()
-                .0
-                .iter()
-                .any(|frame| frame[2].abs() > 0.01),
+            output.as_chunks::<6>().0.iter().any(|frame| frame[2].abs() > 0.01),
             "source {kind}"
         );
         assert!(output.as_chunks::<6>().0.iter().all(|frame| {

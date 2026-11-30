@@ -30,10 +30,7 @@ fn spatial_params_default_max_distance_is_100() {
 #[test]
 fn spatial_params_default_attenuation_model() {
     let params: SpatialParams = SpatialParams::default();
-    assert!(matches!(
-        params.attenuation_model,
-        AttenuationModel::InverseSquared
-    ));
+    assert!(matches!(params.attenuation_model, AttenuationModel::InverseSquared));
 }
 
 #[test]
@@ -116,24 +113,10 @@ fn audio_command_set_listener_state_fields() {
 
 #[test]
 fn audio_command_pause_resume_voice_fields() {
-    let pause = AudioCommand::PauseVoice {
-        voice_id: VoiceId(5),
-    };
-    let resume = AudioCommand::ResumeVoice {
-        voice_id: VoiceId(5),
-    };
-    assert!(matches!(
-        pause,
-        AudioCommand::PauseVoice {
-            voice_id: VoiceId(5)
-        }
-    ));
-    assert!(matches!(
-        resume,
-        AudioCommand::ResumeVoice {
-            voice_id: VoiceId(5)
-        }
-    ));
+    let pause = AudioCommand::PauseVoice { voice_id: VoiceId(5) };
+    let resume = AudioCommand::ResumeVoice { voice_id: VoiceId(5) };
+    assert!(matches!(pause, AudioCommand::PauseVoice { voice_id: VoiceId(5) }));
+    assert!(matches!(resume, AudioCommand::ResumeVoice { voice_id: VoiceId(5) }));
 }
 
 #[test]

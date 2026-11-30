@@ -22,13 +22,7 @@ const DT: f32 = 0.125;
 
 /// A clip whose only bone moves along +X by one unit per second from the origin
 /// and sits at `height` on Y, so a pose tells which clip it shows and when.
-fn ramp(
-    server: &mut AssetServer,
-    skeleton_id: AssetId,
-    duration: f32,
-    loop_mode: LoopMode,
-    height: f32,
-) -> AssetId {
+fn ramp(server: &mut AssetServer, skeleton_id: AssetId, duration: f32, loop_mode: LoopMode, height: f32) -> AssetId {
     let id = AssetId::new();
     let mut clip = AnimationClip3D::new(skeleton_id, duration, 30.0);
     clip.loop_mode = loop_mode;
@@ -81,10 +75,7 @@ fn state(name: &str, pose: u32) -> AnimationStateDescriptor {
 }
 
 fn channel(id: u32, states: Vec<AnimationStateDescriptor>) -> AnimationNodeDescriptor {
-    AnimationNodeDescriptor::PlaybackChannel {
-        id: node(id),
-        states,
-    }
+    AnimationNodeDescriptor::PlaybackChannel { id: node(id), states }
 }
 
 /// Bool parameters with ids from 1, in order.
@@ -139,9 +130,7 @@ fn channel_offset(graph: &AnimationGraph, first: &str) -> u32 {
         .iter()
         .find_map(|node| match node {
             GraphNode::PlaybackChannel {
-                states,
-                state_offset,
-                ..
+                states, state_offset, ..
             } if states[0].name == first => Some(*state_offset),
             _ => None,
         })
@@ -211,10 +200,7 @@ impl Player {
     }
 
     fn set(&mut self, name: &str, value: bool) {
-        assert!(
-            self.params
-                .set_bool(&self.graph.parameter_layout, name, value)
-        );
+        assert!(self.params.set_bool(&self.graph.parameter_layout, name, value));
     }
 
     /// Queues a play of `state` on channel `id` for the next step.
@@ -300,8 +286,5 @@ fn run(
 }
 
 fn close(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < 1e-5,
-        "expected {expected}, found {actual}"
-    );
+    assert!((actual - expected).abs() < 1e-5, "expected {expected}, found {actual}");
 }

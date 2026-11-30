@@ -43,12 +43,7 @@ fn granular_storage_refuses_before_allocation_and_monitor_retains_its_reservatio
     let generator = Granulator::new(&clip, options, &memory).unwrap();
     assert_eq!(memory.usage(dsp).reserved_bytes, bytes);
     drop(clip);
-    assert!(
-        memory
-            .usage(Some(AudioMemoryCategory::Samples))
-            .reserved_bytes
-            > 0
-    );
+    assert!(memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes > 0);
     drop(generator);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

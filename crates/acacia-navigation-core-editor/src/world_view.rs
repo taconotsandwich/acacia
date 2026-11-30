@@ -22,25 +22,16 @@ fn add_plugin(app: &mut App) {
 
 impl Plugin for NavigationEditorOverlayPlugin {
     fn build(&self, app: &mut App) {
-        if !app
-            .schedule
-            .insert_marker::<NavigationEditorOverlayRegistered>()
-        {
+        if !app.schedule.insert_marker::<NavigationEditorOverlayRegistered>() {
             return;
         }
 
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "NavigationEditorOverlay",
-            queue_navigation_overlay,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "NavigationEditorOverlay", queue_navigation_overlay);
         app.schedule
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "NavDebugDraw");
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "NavDebugDraw",
-            "NavigationEditorOverlay",
-        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "NavDebugDraw", "NavigationEditorOverlay");
     }
 }
 
@@ -105,25 +96,13 @@ fn append_arc(arc: &DebugArc, queue: &mut ImmediateDrawQueue) {
     }
 
     let arrow_size = (distance * 0.08).clamp(MIN_ARROW_SIZE, MAX_ARROW_SIZE);
-    append_arrowhead(
-        points[ARC_SEGMENTS - 1],
-        arc.end,
-        arrow_size,
-        arc.color,
-        queue,
-    );
+    append_arrowhead(points[ARC_SEGMENTS - 1], arc.end, arrow_size, arc.color, queue);
     if arc.bidirectional {
         append_arrowhead(points[1], arc.start, arrow_size, arc.color, queue);
     }
 }
 
-fn append_arrowhead(
-    from: Vec3,
-    tip: Vec3,
-    size: f32,
-    color: [f32; 4],
-    queue: &mut ImmediateDrawQueue,
-) {
+fn append_arrowhead(from: Vec3, tip: Vec3, size: f32, color: [f32; 4], queue: &mut ImmediateDrawQueue) {
     let direction = (tip - from).normalize_or_zero();
     if direction == Vec3::ZERO {
         return;

@@ -19,10 +19,7 @@ fn probe_operands_name_one_probe_and_the_staged_cli_and_worker() {
         parse_probe_operands(&operands("android")),
         Ok(TargetRuntimeProbe::Android)
     );
-    assert_eq!(
-        parse_probe_operands(&operands("ios")),
-        Ok(TargetRuntimeProbe::Ios)
-    );
+    assert_eq!(parse_probe_operands(&operands("ios")), Ok(TargetRuntimeProbe::Ios));
     let mut extra = operands("ios");
     extra.push("extra".to_owned());
     for rejected in [
@@ -89,10 +86,8 @@ fn copied_manifest_resolves_the_fixture_path_dependencies() {
 
     assert!(relocate_path_dependencies("[dependencies]\nserde = \"1\"\n").is_err());
     assert!(
-        relocate_path_dependencies(
-            "[dependencies]\na = { path = \"../../../../../a\" }\nb = { path = \"../b\" }\n"
-        )
-        .is_err()
+        relocate_path_dependencies("[dependencies]\na = { path = \"../../../../../a\" }\nb = { path = \"../b\" }\n")
+            .is_err()
     );
 }
 
@@ -129,10 +124,7 @@ fn probe_build_result_must_be_the_probe_bundle_for_the_target() {
         )
     };
     assert_eq!(
-        probe_artifact(
-            result("ios-simulator", PROBE_BUNDLE_ID).as_bytes(),
-            "ios-simulator"
-        ),
+        probe_artifact(result("ios-simulator", PROBE_BUNDLE_ID).as_bytes(), "ios-simulator"),
         Ok(PathBuf::from("/project/builds/probe.app"))
     );
     for (stdout, expected) in [
@@ -143,10 +135,7 @@ fn probe_build_result_must_be_the_probe_bundle_for_the_target() {
             "no simulator SDK",
         ),
         (
-            format!(
-                "Compiling probe\n{}",
-                result("ios-simulator", PROBE_BUNDLE_ID)
-            ),
+            format!("Compiling probe\n{}", result("ios-simulator", PROBE_BUNDLE_ID)),
             "one JSON result",
         ),
         (String::new(), "one JSON result"),
@@ -166,12 +155,8 @@ fn probe_outputs_are_the_files_the_runner_reads() {
     }
     // The runner reads the iOS executable by name inside the app bundle, which
     // names it after the project.
-    let fixture = acacia_dev_support::workspace_root()
-        .unwrap()
-        .join(PROBE_FIXTURE);
-    let project =
-        toml::from_str::<toml::Value>(&fs::read_to_string(fixture.join("acacia.toml")).unwrap())
-            .unwrap();
+    let fixture = acacia_dev_support::workspace_root().unwrap().join(PROBE_FIXTURE);
+    let project = toml::from_str::<toml::Value>(&fs::read_to_string(fixture.join("acacia.toml")).unwrap()).unwrap();
     assert_eq!(
         project["project"]["name"].as_str(),
         Some(file_name(TargetRuntimeProbe::Ios.executable()))

@@ -90,9 +90,7 @@ impl Graph {
             "graph-marquee",
             self.input.preview.marquee.is_some(),
         );
-        if let (Some(element), Some(rect)) =
-            (elements.get("graph-marquee"), self.input.preview.marquee)
-        {
+        if let (Some(element), Some(rect)) = (elements.get("graph-marquee"), self.input.preview.marquee) {
             geometry::rect(commands, element, rect);
         }
         let panel = self.panel.as_ref();
@@ -101,10 +99,7 @@ impl Graph {
             ("graph-empty", panel.is_none()),
             ("graph-snap", self.view.snap_enabled),
             ("graph-map", self.view.minimap_visible),
-            (
-                "graph-map-visible",
-                panel.is_some() && self.view.minimap_visible,
-            ),
+            ("graph-map-visible", panel.is_some() && self.view.minimap_visible),
             ("graph-nested", panel.is_some_and(regions::nested)),
         ]
         .into_iter()
@@ -117,10 +112,7 @@ impl Graph {
                 "graph-name",
                 panel.map_or("No Graph selected", |panel| panel.name.as_str()),
             ),
-            (
-                "graph-domain",
-                panel.map_or("", |panel| panel.domain.as_str()),
-            ),
+            ("graph-domain", panel.map_or("", |panel| panel.domain.as_str())),
             ("graph-plane-class", panel.map_or("", side::plane_class)),
             (
                 "graph-status-class",
@@ -147,10 +139,7 @@ impl Graph {
             commands,
             document,
             "graph-zoom",
-            &format!(
-                "{}%",
-                (panel.map_or(1.0, |panel| panel.zoom) * 100.0).round()
-            ),
+            &format!("{}%", (panel.map_or(1.0, |panel| panel.zoom) * 100.0).round()),
         );
 
         let mut keep = BTreeSet::new();
@@ -202,18 +191,8 @@ impl Graph {
         );
         let pan = self.input.preview.pan.unwrap_or(panel.pan);
         if let Some(surface) = elements.get("graph-surface") {
-            geometry::length(
-                frame.commands,
-                surface,
-                "width",
-                projection.surface_size[0] as f32,
-            );
-            geometry::length(
-                frame.commands,
-                surface,
-                "height",
-                projection.surface_size[1] as f32,
-            );
+            geometry::length(frame.commands, surface, "width", projection.surface_size[0] as f32);
+            geometry::length(frame.commands, surface, "height", projection.surface_size[1] as f32);
             geometry::transform(frame.commands, surface, pan, panel.zoom);
         }
 
@@ -282,10 +261,7 @@ impl Graph {
                 // surface.
                 UiCollectionRow::new(wire.id.to_string())
                     .text("path", &wire.path)
-                    .number(
-                        "stroke",
-                        (if wire.selected { 2.5 } else { 1.75 }) / panel.zoom as f64,
-                    )
+                    .number("stroke", (if wire.selected { 2.5 } else { 1.75 }) / panel.zoom as f64)
             })
             .collect::<Vec<_>>();
         let mut wire_paints = projection
@@ -313,10 +289,7 @@ impl Graph {
             };
             wires.push(
                 UiCollectionRow::new("preview")
-                    .text(
-                        "path",
-                        crate::graph_projection::graph_wire_segment(start, end),
-                    )
+                    .text("path", crate::graph_projection::graph_wire_segment(start, end))
                     .number("stroke", 2.0 / panel.zoom as f64),
             );
             let mut paint = Paint::new("preview", "graph-wire");
@@ -337,10 +310,7 @@ impl Graph {
             };
             guides.push(
                 UiCollectionRow::new(index.to_string())
-                    .text(
-                        "path",
-                        format!("M {} {} L {} {}", start[0], start[1], end[0], end[1]),
-                    )
+                    .text("path", format!("M {} {} L {} {}", start[0], start[1], end[0], end[1]))
                     .number("stroke", 1.0 / panel.zoom as f64),
             );
             let mut paint = Paint::new(index.to_string(), "graph-wire");
@@ -377,8 +347,7 @@ impl Graph {
                 .is_some_and(|(id, _)| item.key == format!("node:{id}"));
             let mut paint = Paint::new(&item.key, "graph-item");
             paint.rect = Some(item.rect);
-            paint.selected = item.selected
-                || item.key.strip_prefix("port:") == Some(self.view.pending_port.as_str());
+            paint.selected = item.selected || item.key.strip_prefix("port:") == Some(self.view.pending_port.as_str());
             paint.dragged = dragged;
             paint.output = item.output;
             paint.dim = item.port.is_some()
@@ -397,8 +366,7 @@ impl Graph {
                 let edge = if item.selected || dragged { 2.0 } else { 1.0 } * hairline;
                 let mut body = Paint::new(&item.key, "graph-node");
                 body.lengths.extend(BORDER_WIDTHS.map(|name| (name, edge)));
-                body.lengths
-                    .extend(BORDER_RADII.map(|name| (name, 2.0 * hairline)));
+                body.lengths.extend(BORDER_RADII.map(|name| (name, 2.0 * hairline)));
                 paints.push(body);
                 // The header sits over the edge, and its top inset balances
                 // the rule so the title stays centred.
@@ -419,19 +387,10 @@ impl Graph {
             if let Some(([r, g, b], connected)) = item.port {
                 let mut paint = Paint::new(&item.key, "graph-port-dot");
                 let id = item.key.strip_prefix("port:").unwrap();
-                let source = self
-                    .input
-                    .preview
-                    .wire
-                    .as_ref()
-                    .is_some_and(|wire| wire.source == id);
+                let source = self.input.preview.wire.as_ref().is_some_and(|wire| wire.source == id);
                 let compatible = self.compatible_ports.iter().any(|port| port == id);
                 let hovered = self.input.hovered_port.as_deref() == Some(id);
-                let rejected = self
-                    .input
-                    .rejected_port
-                    .as_ref()
-                    .is_some_and(|(port, _)| port == id);
+                let rejected = self.input.rejected_port.as_ref().is_some_and(|(port, _)| port == id);
                 let armed = self.view.pending_port == id || source;
                 let selected = item.selected || armed || compatible || hovered;
                 let border = if rejected {
@@ -441,9 +400,7 @@ impl Graph {
                 } else {
                     1.5
                 } / panel.zoom;
-                paint
-                    .lengths
-                    .extend(BORDER_WIDTHS.map(|edge| (edge, border)));
+                paint.lengths.extend(BORDER_WIDTHS.map(|edge| (edge, border)));
                 paint.colors.push((
                     "border-top-color",
                     if rejected {
@@ -454,11 +411,7 @@ impl Graph {
                         [r, g, b, 255]
                     },
                 ));
-                for edge in [
-                    "border-right-color",
-                    "border-bottom-color",
-                    "border-left-color",
-                ] {
+                for edge in ["border-right-color", "border-bottom-color", "border-left-color"] {
                     paint.colors.push((edge, paint.colors[0].1));
                 }
                 paint.colors.push((
@@ -512,8 +465,7 @@ impl Graph {
             height: self.bounds[3] / panel.zoom,
         };
         // Blips sit inside the frame's 1 px border.
-        let mut transform =
-            geometry::minimap_fit(minimap_fit_region(panel.content, viewport), [160.0, 108.0]);
+        let mut transform = geometry::minimap_fit(minimap_fit_region(panel.content, viewport), [160.0, 108.0]);
         transform.offset = transform.offset.map(|offset| offset - 1.0);
         frame.publish(
             "graph-minimap-nodes",
@@ -521,8 +473,7 @@ impl Graph {
                 .nodes
                 .iter()
                 .map(|node| {
-                    UiCollectionRow::new(node.id.to_string())
-                        .text("class", if node.selected { "selected" } else { "" })
+                    UiCollectionRow::new(node.id.to_string()).text("class", if node.selected { "selected" } else { "" })
                 })
                 .collect(),
             projection
@@ -540,14 +491,9 @@ impl Graph {
                 .collect(),
         );
         if let Some(element) = elements.get("graph-minimap-viewport") {
-            geometry::rect(
-                frame.commands,
-                element,
-                geometry::minimap_rect(transform, viewport),
-            );
+            geometry::rect(frame.commands, element, geometry::minimap_rect(transform, viewport));
         }
-        self.items
-            .retain(commands, |slot, _, _| keep.contains(slot));
+        self.items.retain(commands, |slot, _, _| keep.contains(slot));
     }
 }
 
@@ -562,8 +508,7 @@ struct Frame<'a> {
 
 impl Frame<'_> {
     fn publish(&mut self, name: &'static str, rows: Vec<UiCollectionRow>, paints: Vec<Paint>) {
-        self.collections
-            .publish(self.commands, self.document, name, rows);
+        self.collections.publish(self.commands, self.document, name, rows);
         let Some(view) = self.elements.get(name) else {
             return;
         };
@@ -572,14 +517,8 @@ impl Frame<'_> {
             self.keep.insert(slot.clone());
             // These keyed views keep every row mounted. Value changes must not
             // release handles that an in-progress control gesture still owns.
-            self.graph.request(
-                self.commands,
-                view,
-                slot.clone(),
-                &paint.key,
-                paint.local,
-                false,
-            );
+            self.graph
+                .request(self.commands, view, slot.clone(), &paint.key, paint.local, false);
             let Some(element) = self.graph.get(&slot) else {
                 continue;
             };

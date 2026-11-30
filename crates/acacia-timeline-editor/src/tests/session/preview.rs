@@ -26,11 +26,7 @@ fn a_timeline_preview_gives_way_to_play_and_none_opens_during_it() {
     assert!(session.preview_owners().is_empty(), "Play owns the world");
 
     session.exit_play_mode().unwrap();
-    assert_eq!(
-        session.snapshot().timeline_preview,
-        None,
-        "it needs a new scrub"
-    );
+    assert_eq!(session.snapshot().timeline_preview, None, "it needs a new scrub");
     session.scrub_timeline(3.0);
     assert_eq!(session.snapshot().timeline_preview.unwrap().time, 3.0);
 }

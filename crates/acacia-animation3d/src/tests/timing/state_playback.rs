@@ -8,10 +8,7 @@ use crate::tags::TagEventType;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult};
 
 /// Tagged: range "range" over [0.5, 0.75) and point "point" at 0.25.
-const TAGGED: StateTarget = StateTarget {
-    channel: 10,
-    state: 1,
-};
+const TAGGED: StateTarget = StateTarget { channel: 10, state: 1 };
 
 fn clip_with(skeleton: AssetId, tags: Vec<AnimationTag>) -> AnimationClip3D {
     let mut clip = AnimationClip3D::new(skeleton, 1.0, 30.0);
@@ -81,10 +78,7 @@ fn channel_scene() -> (App, Entity) {
     crate::test_assets::load(
         app.world.resource_mut::<AssetServer>(),
         tagged,
-        &clip_with(
-            skeleton_id,
-            vec![tag("range", 0.5, 0.75), tag("point", 0.25, 0.25)],
-        ),
+        &clip_with(skeleton_id, vec![tag("range", 0.5, 0.75), tag("point", 0.25, 0.25)]),
     );
     let state = |name: &str, pose: u32| AnimationStateDescriptor {
         name: name.into(),
@@ -122,12 +116,7 @@ fn channel_scene() -> (App, Entity) {
     app.world.insert(entity, animator);
     app.world.insert(entity, PoseOutput::new(1));
     app.world.insert(entity, MorphWeights::new());
-    app.world.insert(
-        entity,
-        SkinningData {
-            matrices: Vec::new(),
-        },
-    );
+    app.world.insert(entity, SkinningData { matrices: Vec::new() });
     app.world.insert(entity, LocalTransform3D::default());
     (app, entity)
 }
@@ -163,8 +152,7 @@ fn a_render_frame_applies_no_request_and_advances_nothing() {
     let before = animator(&mut app, entity).graph_instance.state.clone();
 
     for _ in 0..4 {
-        app.schedule
-            .run_frame(&mut app.world, FrameExecution::RenderOnly);
+        app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
     }
     let shown = animator(&mut app, entity).playback_status(handle);
     assert_eq!(shown.result, PlaybackResult::Active);
@@ -185,9 +173,7 @@ fn a_request_wakes_an_animator_with_nothing_left_to_advance() {
         skeleton_id: graph.unwrap().skeleton_id,
         parameters: Vec::new(),
         slots: Vec::new(),
-        nodes: vec![AnimationNodeDescriptor::RestPose {
-            id: AnimationNodeId(1),
-        }],
+        nodes: vec![AnimationNodeDescriptor::RestPose { id: AnimationNodeId(1) }],
         output: AnimationNodeId(1),
     })
     .expect("compile graph");
@@ -225,10 +211,7 @@ fn a_silent_seek_fires_nothing_and_a_range_it_lands_in_still_ends() {
     assert!(animator(&mut app, entity).is_tag_active("range"));
 
     // Playback after the seek fires again: the range ends.
-    assert_eq!(
-        update(&mut app, 0.25),
-        vec![("range".to_string(), TagEventType::Exit)]
-    );
+    assert_eq!(update(&mut app, 0.25), vec![("range".to_string(), TagEventType::Exit)]);
 }
 
 #[test]
@@ -315,10 +298,7 @@ fn reverse_playback_fires_what_it_crosses() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("rate".into(), 0);
     assert!(animator(&mut app, entity).set_float(&layout, "rate", -1.0));
-    assert_eq!(
-        update(&mut app, 0.125),
-        vec![("range".to_string(), TagEventType::Exit)]
-    );
+    assert_eq!(update(&mut app, 0.125), vec![("range".to_string(), TagEventType::Exit)]);
     assert_eq!(
         update(&mut app, 0.25),
         vec![

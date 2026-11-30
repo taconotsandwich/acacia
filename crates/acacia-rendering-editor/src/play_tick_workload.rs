@@ -15,16 +15,11 @@ use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor::play::{FrameDescriptor, PlayError, SharedFrameSlots};
 use acacia_editor::{
     dock::controller::DockState,
-    play::{
-        PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget,
-        RenderedFrame,
-    },
+    play::{PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget, RenderedFrame},
     session::EditorSession,
 };
 use acacia_gpu::api::{TexelCopyTextureInfo, Texture, TextureDescriptor};
-use acacia_gpu::{
-    Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension,
-};
+use acacia_gpu::{Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension};
 use acacia_node::NodeFile;
 
 use crate::viewport_world::shared_test_gpu;
@@ -156,9 +151,7 @@ pub(crate) fn shares_textures() -> bool {
 
 /// A session that takes the Game View's textures, presenting into them where
 /// the device shares textures.
-pub(crate) fn sharing_session(
-    exporter: Option<Arc<dyn FrameSlotExporter>>,
-) -> acacia_editor::session::EditorSession {
+pub(crate) fn sharing_session(exporter: Option<Arc<dyn FrameSlotExporter>>) -> acacia_editor::session::EditorSession {
     let mut session = session(PresentingBackend {
         gpu: Some(SessionGpu::new()),
         ..PresentingBackend::default()
@@ -203,17 +196,9 @@ pub(crate) fn drawn(width: u32, height: u32, frame: u8) -> Vec<u8> {
 
 impl PresentingBackend {
     fn repaint(&self) -> Result<(), PlayError> {
-        if let Some(ring) = self
-            .ring
-            .as_ref()
-            .filter(|_| self.world.is_some() && !self.hold_frames)
-        {
+        if let Some(ring) = self.ring.as_ref().filter(|_| self.world.is_some() && !self.hold_frames) {
             let frame = drawn(ring.width(), ring.height(), self.frame);
-            match self
-                .gpu
-                .as_ref()
-                .filter(|_| ring.storage() == FrameStorage::Gpu)
-            {
+            match self.gpu.as_ref().filter(|_| ring.storage() == FrameStorage::Gpu) {
                 Some(gpu) => gpu.present(ring, &frame)?,
                 None => {
                     if let Some(mut slot) = ring.begin_write() {
@@ -246,9 +231,10 @@ impl PlayModeBackend for PresentingBackend {
     }
 
     fn share_frame_slots(&mut self, slots: SharedFrameSlots) -> Result<(), PlayError> {
-        let gpu = self.gpu.as_mut().ok_or_else(|| {
-            PlayError::FramesNotShared("this session presents through memory".to_owned())
-        })?;
+        let gpu = self
+            .gpu
+            .as_mut()
+            .ok_or_else(|| PlayError::FramesNotShared("this session presents through memory".to_owned()))?;
         gpu.share(slots);
         Ok(())
     }
@@ -472,14 +458,8 @@ impl PlayTickWorkload {
     pub fn sample_presented_frame(&mut self) {
         let update = self.presented.take().expect("tick before sampling");
         assert_eq!(update.surfaces.play_error, None);
-        assert!(
-            update.surfaces.game_view_frame.is_some(),
-            "a new frame is shown"
-        );
-        let frames = self
-            .frames
-            .consumer()
-            .expect("the Game View published its frames");
+        assert!(update.surfaces.game_view_frame.is_some(), "a new frame is shown");
+        let frames = self.frames.consumer().expect("the Game View published its frames");
         let frame = frames.latest().unwrap();
         let submitted = self
             .gpu

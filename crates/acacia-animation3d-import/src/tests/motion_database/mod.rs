@@ -2,27 +2,20 @@ use super::*;
 use acacia_animation3d::asset_codec;
 use acacia_animation3d::clip::{AnimationClip3D, LoopMode, RootMotionTrack};
 use acacia_animation3d::graph::node::{DEFAULT_STEERING_HALF_LIFE, MotionMatchConfig};
-use acacia_animation3d::motion_matching::builder::{
-    BUILDER_VERSION, MotionDatabaseBuildConfig, build_database,
-};
+use acacia_animation3d::motion_matching::builder::{BUILDER_VERSION, MotionDatabaseBuildConfig, build_database};
 use acacia_animation3d::motion_matching::database::{MotionDatabase, MotionDatabaseLoader};
 use acacia_animation3d::motion_matching::features::FeatureWeights;
 use acacia_animation3d::motion_matching::query::query_database;
-use acacia_animation3d::motion_matching::source::{
-    MotionDatabaseClip, MotionDatabaseRetarget, MotionDatabaseSource,
-};
+use acacia_animation3d::motion_matching::source::{MotionDatabaseClip, MotionDatabaseRetarget, MotionDatabaseSource};
 use acacia_animation3d::retarget::{
-    BonePath, RetargetBoneMapping, RetargetMap, RetargetMapDescriptor, RetargetTranslation,
-    UnmappedBonePolicy,
+    BonePath, RetargetBoneMapping, RetargetMap, RetargetMapDescriptor, RetargetTranslation, UnmappedBonePolicy,
 };
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
-use acacia_animation3d::{
-    AnimationCurve, BoneTrack, ClipSource, InterpolationMode, Keyframe, LoadedClipSource,
-};
+use acacia_animation3d::{AnimationCurve, BoneTrack, ClipSource, InterpolationMode, Keyframe, LoadedClipSource};
 use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportAssetDependency, ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
+    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
+    ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, hash_file,
 };
 use acacia_core::{Asset, AssetId};
 use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
@@ -59,10 +52,7 @@ fn skeleton(leg: f32) -> Skeleton {
 fn curve<T: serde::Serialize>(from: T, to: T, duration: f32) -> AnimationCurve<T> {
     AnimationCurve::new(
         vec![
-            Keyframe {
-                time: 0.0,
-                value: from,
-            },
+            Keyframe { time: 0.0, value: from },
             Keyframe {
                 time: duration,
                 value: to,
@@ -117,10 +107,7 @@ impl Fixture {
         let [database, target, from, walk, run, map] = std::array::from_fn(|_| AssetId::new());
         let mut fixture = Self {
             _dir: dir,
-            path: root
-                .join("locomotion.acaciadata")
-                .to_string_lossy()
-                .into_owned(),
+            path: root.join("locomotion.acaciadata").to_string_lossy().into_owned(),
             root,
             database,
             target,
@@ -234,12 +221,7 @@ impl Fixture {
     /// An execute request pinning the objects of `declared` only.
     fn request(&self, declared: &[AssetId], action_variant: &str) -> ImportExecuteRequest {
         let identity = ImportActionIdentity::new(
-            ImportPrimaryInput::new(
-                self.database,
-                Self::key(),
-                hash_file(Path::new(&self.path)).unwrap(),
-            )
-            .unwrap(),
+            ImportPrimaryInput::new(self.database, Self::key(), hash_file(Path::new(&self.path)).unwrap()).unwrap(),
             Vec::new(),
             declared
                 .iter()
@@ -268,12 +250,7 @@ impl Fixture {
             self.root.to_string_lossy().into_owned(),
         )
         .unwrap()
-        .with_dependency_objects(
-            declared
-                .iter()
-                .map(|id| (*id, self.objects[id].clone()))
-                .collect(),
-        )
+        .with_dependency_objects(declared.iter().map(|id| (*id, self.objects[id].clone())).collect())
         .unwrap()
     }
 
@@ -326,13 +303,9 @@ fn imported_database_equals_a_direct_build_of_the_same_assets() {
     );
     let clips = [
         (ClipSource::from(fixture.walk), walk.unwrap()),
-        (
-            ClipSource::retargeted(fixture.run, fixture.map),
-            run.unwrap(),
-        ),
+        (ClipSource::retargeted(fixture.run, fixture.map), run.unwrap()),
     ];
-    let direct =
-        build_database(fixture.target, &skeleton(1.0), &clips, &config(&["foot"])).unwrap();
+    let direct = build_database(fixture.target, &skeleton(1.0), &clips, &config(&["foot"])).unwrap();
     assert_eq!(imported, direct);
     assert_eq!(imported.frame_count, 15);
 
@@ -372,9 +345,7 @@ fn authoring_errors_name_the_source_and_the_problem() {
     fixture.write(&source);
     let error = fixture.import_error();
     assert!(
-        error.contains(&format!(
-            "{path}: pose bone 'absent' is not in the skeleton"
-        )),
+        error.contains(&format!("{path}: pose bone 'absent' is not in the skeleton")),
         "{error}"
     );
 
@@ -383,10 +354,8 @@ fn authoring_errors_name_the_source_and_the_problem() {
     fixture.write(&source);
     let error = fixture.import_error();
     assert!(
-        error.contains(&format!(
-            "{path}: clip {}: clip skeleton {}",
-            fixture.run, fixture.from
-        )) && error.contains("assign an explicit retarget map"),
+        error.contains(&format!("{path}: clip {}: clip skeleton {}", fixture.run, fixture.from))
+            && error.contains("assign an explicit retarget map"),
         "{error}"
     );
 
@@ -405,11 +374,7 @@ fn authoring_errors_name_the_source_and_the_problem() {
     );
 
     let text = toml::to_string(&fixture.source()).unwrap();
-    fs::write(
-        path,
-        text.replace("motion_database.v1", "motion_database.v0"),
-    )
-    .unwrap();
+    fs::write(path, text.replace("motion_database.v1", "motion_database.v0")).unwrap();
     let error = fixture.import_error();
     assert!(
         error.contains(&format!("{path}: authored source must declare"))
@@ -425,9 +390,7 @@ fn missing_or_undeclared_dependencies_fail_the_import() {
     fixture.project.retain(|_, id| *id != map);
     let error = fixture.import_error();
     assert!(
-        error.contains(&format!(
-            "clips[1].retarget.map: '{map}' names no asset in the project"
-        )),
+        error.contains(&format!("clips[1].retarget.map: '{map}' names no asset in the project")),
         "{error}"
     );
 
@@ -439,17 +402,10 @@ fn missing_or_undeclared_dependencies_fail_the_import() {
             .ends_with(&format!("{MOTION_DATABASE_ACTION}-v{BUILDER_VERSION}"))
     );
     let declared = analysis.asset_dependencies();
-    assert_eq!(
-        declared.iter().copied().collect::<HashSet<_>>(),
-        fixture.assets()
-    );
+    assert_eq!(declared.iter().copied().collect::<HashSet<_>>(), fixture.assets());
     // Execute reads every declared asset: without any one of them it fails.
     for omitted in declared {
-        let rest: Vec<_> = declared
-            .iter()
-            .copied()
-            .filter(|id| id != omitted)
-            .collect();
+        let rest: Vec<_> = declared.iter().copied().filter(|id| id != omitted).collect();
         let request = fixture.request(&rest, analysis.action_variant());
         let error = match execute_import(&request) {
             Ok(_) => panic!("an undeclared {omitted} must fail the import"),
@@ -466,11 +422,7 @@ fn missing_or_undeclared_dependencies_fail_the_import() {
 #[test]
 fn streamed_clips_are_rejected() {
     let fixture = Fixture::new();
-    let segmented = fixture
-        .walk_clip()
-        .segmented(fixture.walk, "", 0.5)
-        .unwrap()
-        .clip;
+    let segmented = fixture.walk_clip().segmented(fixture.walk, "", 0.5).unwrap().clip;
     fs::write(
         &fixture.objects[&fixture.walk],
         asset_codec::encode(&segmented).unwrap(),

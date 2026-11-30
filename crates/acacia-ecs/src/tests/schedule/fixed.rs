@@ -135,9 +135,7 @@ fn fixed_update_in_fixed_update_flag() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
     let mut fs = FixedTimestep::new();
     fs.fixed_delta_secs = 0.02;
     fs.delta_secs = 0.02;
@@ -262,9 +260,7 @@ fn fixed_update_interleaved_with_other_phases() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
     let mut fs = FixedTimestep::new();
     fs.fixed_delta_secs = 0.02;
     fs.delta_secs = 0.05; // 2 iterations

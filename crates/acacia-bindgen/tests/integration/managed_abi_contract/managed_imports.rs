@@ -96,12 +96,9 @@ impl ImportKind {
     fn marker_count(self, source: &str) -> usize {
         match self {
             Self::Library => {
-                source.matches("LibraryImport(").count()
-                    + source.matches("LibraryImportAttribute(").count()
+                source.matches("LibraryImport(").count() + source.matches("LibraryImportAttribute(").count()
             }
-            Self::Dll => {
-                source.matches("DllImport(").count() + source.matches("DllImportAttribute(").count()
-            }
+            Self::Dll => source.matches("DllImport(").count() + source.matches("DllImportAttribute(").count(),
         }
     }
 }
@@ -157,13 +154,8 @@ fn collect_csharp_paths(root: &Path, paths: &mut Vec<PathBuf>) -> std::io::Resul
     Ok(())
 }
 
-pub(crate) fn parse_managed_imports(
-    path: &Path,
-    source: &str,
-    imports: &mut Vec<ManagedImport>,
-) -> Result<(), String> {
-    let source = csharp_source::SourceViews::new(source)
-        .map_err(|error| format!("{}: {error}", path.display()))?;
+pub(crate) fn parse_managed_imports(path: &Path, source: &str, imports: &mut Vec<ManagedImport>) -> Result<(), String> {
+    let source = csharp_source::SourceViews::new(source).map_err(|error| format!("{}: {error}", path.display()))?;
     let expected_imports = ImportKind::ALL
         .iter()
         .map(|kind| kind.marker_count(&source.code))
@@ -174,12 +166,7 @@ pub(crate) fn parse_managed_imports(
     let mut declaration_attribute = false;
     let mut declaration = String::new();
 
-    for (line_index, (line, code)) in source
-        .without_comments
-        .lines()
-        .zip(source.code.lines())
-        .enumerate()
-    {
+    for (line_index, (line, code)) in source.without_comments.lines().zip(source.code.lines()).enumerate() {
         let trimmed = line.trim();
         let code = code.trim();
         if let Some(attribute) = pending_attribute.as_mut() {
@@ -188,9 +175,7 @@ pub(crate) fn parse_managed_imports(
             if !code.ends_with(")]") {
                 continue;
             }
-            let attribute = pending_attribute
-                .take()
-                .expect("pending attribute checked above");
+            let attribute = pending_attribute.take().expect("pending attribute checked above");
             pending_import = Some(
                 parse_pending_import(&attribute.source, attribute.kind, attribute.line)
                     .map_err(|error| format!("{}:{}: {error}", path.display(), attribute.line))?,
@@ -231,9 +216,8 @@ pub(crate) fn parse_managed_imports(
                     pending.cdecl = true;
                 }
                 if code.contains("MarshalAs") {
-                    let value = parse_return_marshal_as(trimmed).map_err(|error| {
-                        format!("{}:{}: {error}", path.display(), line_index + 1)
-                    })?;
+                    let value = parse_return_marshal_as(trimmed)
+                        .map_err(|error| format!("{}:{}: {error}", path.display(), line_index + 1))?;
                     if pending.return_marshal_as.replace(value).is_some() {
                         return Err(format!(
                             "{}:{}: declares [return: MarshalAs] more than once",
@@ -303,16 +287,9 @@ pub(crate) fn parse_managed_imports(
     Ok(())
 }
 
-fn parse_pending_import(
-    attribute: &str,
-    kind: ImportKind,
-    line: usize,
-) -> Result<PendingImport, String> {
+fn parse_pending_import(attribute: &str, kind: ImportKind, line: usize) -> Result<PendingImport, String> {
     if ImportKind::from_attribute(attribute) != Some(kind) {
-        return Err(format!(
-            "malformed {} attribute: `{attribute}`",
-            kind.attribute()
-        ));
+        return Err(format!("malformed {} attribute: `{attribute}`", kind.attribute()));
     }
     let arguments = attribute
         .split_once('(')
@@ -339,18 +316,13 @@ fn parse_pending_import(
         match name {
             "EntryPoint" => {
                 if entrypoint.is_some() {
-                    return Err(format!(
-                        "{} declares EntryPoint more than once",
-                        kind.attribute()
-                    ));
+                    return Err(format!("{} declares EntryPoint more than once", kind.attribute()));
                 }
                 let symbol = value
                     .strip_prefix('"')
                     .and_then(|tail| tail.strip_suffix('"'))
                     .filter(|symbol| !symbol.is_empty())
-                    .ok_or_else(|| {
-                        format!("malformed {} EntryPoint: `{value}`", kind.attribute())
-                    })?;
+                    .ok_or_else(|| format!("malformed {} EntryPoint: `{value}`", kind.attribute()))?;
                 entrypoint = Some(symbol.to_owned());
             }
             "CallingConvention" if kind == ImportKind::Dll => {
@@ -360,16 +332,11 @@ fn parse_pending_import(
             }
             "StringMarshalling" if kind == ImportKind::Library => {
                 if string_marshalling.replace(value.to_owned()).is_some() {
-                    return Err(
-                        "LibraryImport declares StringMarshalling more than once".to_owned()
-                    );
+                    return Err("LibraryImport declares StringMarshalling more than once".to_owned());
                 }
             }
             _ => {
-                return Err(format!(
-                    "{} declares unmodelled option `{name}`",
-                    kind.attribute()
-                ));
+                return Err(format!("{} declares unmodelled option `{name}`", kind.attribute()));
             }
         }
     }
@@ -434,9 +401,7 @@ fn parse_managed_declaration(
         ));
     }
     if prefix.len() < 2 {
-        return Err(format!(
-            "unexpected native declaration prefix: `{normalized}`"
-        ));
+        return Err(format!("unexpected native declaration prefix: `{normalized}`"));
     }
 
     let returns = ManagedSlot {
@@ -486,16 +451,12 @@ fn split_managed_slot(param: &str) -> Option<(&str, &str)> {
 /// The calling convention and the parameter then return types of a function
 /// pointer type such as `delegate* unmanaged[Cdecl]<ulong, int, byte>`.
 pub(crate) fn split_function_pointer(ty: &str) -> Option<(&str, Vec<&str>)> {
-    let (convention, types) = ty
-        .strip_prefix("delegate* ")?
-        .strip_suffix('>')?
-        .split_once('<')?;
+    let (convention, types) = ty.strip_prefix("delegate* ")?.strip_suffix('>')?.split_once('<')?;
     Some((convention, types.split(',').map(str::trim).collect()))
 }
 
 fn parse_managed_slot(param: &str) -> Result<ManagedSlot, String> {
-    let (modifiers, ty) = split_managed_slot(param)
-        .ok_or_else(|| format!("unexpected managed parameter `{param}`"))?;
+    let (modifiers, ty) = split_managed_slot(param).ok_or_else(|| format!("unexpected managed parameter `{param}`"))?;
     let mut by_reference = false;
     let mut marshal_as = None;
     for token in modifiers.split_whitespace() {
@@ -529,10 +490,7 @@ fn parse_managed_type(ty: &str, by_reference: bool) -> AbiType {
     {
         return AbiType::FnPointer(Box::new(AbiSignature {
             returns: parse_managed_type(returns, false),
-            params: params
-                .iter()
-                .map(|param| parse_managed_type(param, false))
-                .collect(),
+            params: params.iter().map(|param| parse_managed_type(param, false)).collect(),
         }));
     }
     match ty {

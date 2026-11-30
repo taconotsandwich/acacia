@@ -40,10 +40,7 @@ fn pending_availability_is_frozen_and_cancellation_ignores_late_completion() {
         Err(ClipSampleError::Unavailable { .. })
     ));
     let segment = ClipSegmentLoader
-        .load(
-            &baked.segments[0].bytes,
-            &mut LoadContext::new(reference.id),
-        )
+        .load(&baked.segments[0].bytes, &mut LoadContext::new(reference.id))
         .unwrap();
     assert!(pending.set_loaded(segment));
     assert!(
@@ -80,10 +77,7 @@ fn pending_availability_is_frozen_and_cancellation_ignores_late_completion() {
     );
     cache.cancel();
     let segment = ClipSegmentLoader
-        .load(
-            &baked.segments[0].bytes,
-            &mut LoadContext::new(reference.id),
-        )
+        .load(&baked.segments[0].bytes, &mut LoadContext::new(reference.id))
         .unwrap();
     late.set_loaded(segment);
     assert!(
@@ -116,10 +110,7 @@ fn segment_handles_pin_active_consumers_then_release_to_existing_eviction_pool()
     drop(second.resolve(&server, reference).unwrap());
     first.cancel();
     server.update_eviction_pool();
-    assert!(
-        server.run_eviction(0).is_empty(),
-        "other active consumer still pins it"
-    );
+    assert!(server.run_eviction(0).is_empty(), "other active consumer still pins it");
     second.begin_frame();
     second.finish_frame();
     server.update_eviction_pool();
@@ -203,11 +194,7 @@ fn moving_server(id: AssetId, baked: &crate::clip::streaming::SegmentedClip) -> 
     let first = &baked.segments[0];
     crate::test_assets::add_asset_catalog(
         &mut server,
-        &[(
-            "project://first.acaciadata",
-            first.id,
-            ClipSegment::TYPE_NAME,
-        )],
+        &[("project://first.acaciadata", first.id, ClipSegment::TYPE_NAME)],
     );
     assert!(
         server
@@ -227,16 +214,7 @@ fn morph_weights_come_from_the_segment_the_time_falls_in() {
     clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "smile".into(),
         weights: AnimationCurve::new(
-            vec![
-                Keyframe {
-                    time: 0.0,
-                    value: 0.0,
-                },
-                Keyframe {
-                    time: 2.0,
-                    value: 1.0,
-                },
-            ],
+            vec![Keyframe { time: 0.0, value: 0.0 }, Keyframe { time: 2.0, value: 1.0 }],
             InterpolationMode::Linear,
         ),
     });
@@ -317,9 +295,7 @@ fn pending_segment_keeps_root_motion_and_range_and_holds_each_samplers_pose() {
         );
         (delta, output.transforms[0].translation.x)
     };
-    let next = |context: ClipSamplingContext| {
-        ClipSamplingContext::new(AssetId::NIL, context.into_scratch())
-    };
+    let next = |context: ClipSamplingContext| ClipSamplingContext::new(AssetId::NIL, context.into_scratch());
 
     let context = ClipSamplingContext::default();
     let (delta, x) = sample(&context, 0, 0.0, 0.5);
@@ -338,10 +314,7 @@ fn pending_segment_keeps_root_motion_and_range_and_holds_each_samplers_pose() {
     close(x, 0.5);
     let (delta, x) = sample(&context, 8, 1.0, 1.25);
     assert!(delta.is_some());
-    assert_eq!(
-        x, 0.0,
-        "a sampler without a previous pose shows the rest pose"
-    );
+    assert_eq!(x, 0.0, "a sampler without a previous pose shows the rest pose");
     let diagnostics = context.take_diagnostics();
     assert_eq!(diagnostics.len(), 2);
     for diagnostic in &diagnostics {
@@ -444,11 +417,7 @@ fn cancelling_an_in_flight_provider_load_does_not_reactivate_the_consumer() {
         fn can_serve(&self, _: &GroupDescriptor, _: &CatalogEntry) -> bool {
             true
         }
-        fn fetch(
-            &self,
-            _: &GroupDescriptor,
-            _: &CatalogEntry,
-        ) -> Result<Vec<u8>, acacia_loader::AssetError> {
+        fn fetch(&self, _: &GroupDescriptor, _: &CatalogEntry) -> Result<Vec<u8>, acacia_loader::AssetError> {
             self.started.send(()).unwrap();
             self.release
                 .lock()
@@ -476,11 +445,7 @@ fn cancelling_an_in_flight_provider_load_does_not_reactivate_the_consumer() {
     server.register_loader(ClipSegmentLoader);
     crate::test_assets::add_asset_catalog(
         &mut server,
-        &[(
-            "project://segment.acaciadata",
-            reference.id,
-            ClipSegment::TYPE_NAME,
-        )],
+        &[("project://segment.acaciadata", reference.id, ClipSegment::TYPE_NAME)],
     );
     server.add_provider(GatedProvider {
         started: started_tx,

@@ -21,9 +21,7 @@ impl StreamReplayRegistry {
             stream.validate()?;
             let index = match formats.binary_search_by_key(&stream.id, |(id, _)| *id) {
                 Ok(_) => {
-                    return Err(super::super::replay::invalid(
-                        "duplicate recorded stream identity",
-                    ));
+                    return Err(super::super::replay::invalid("duplicate recorded stream identity"));
                 }
                 Err(index) => index,
             };
@@ -42,9 +40,7 @@ impl StreamReplayRegistry {
             .filter(|record| record.disposition == AudioCommandDisposition::Dispatched)
         {
             match &command.command {
-                RecordedAudioCommand::Playback { playback } => {
-                    register_source(&playback.source, &mut register)?
-                }
+                RecordedAudioCommand::Playback { playback } => register_source(&playback.source, &mut register)?,
                 RecordedAudioCommand::Group { group } => {
                     for voice in &group.voices {
                         register_source(&voice.source, &mut register)?;
@@ -75,11 +71,7 @@ impl StreamReplayRegistry {
         for observation in &observations {
             let index = formats
                 .binary_search_by_key(&observation.stream, |(id, _)| *id)
-                .map_err(|_| {
-                    super::super::replay::invalid(
-                        "stream observation requires an unrecorded source",
-                    )
-                })?;
+                .map_err(|_| super::super::replay::invalid("stream observation requires an unrecorded source"))?;
             validate(&observation.event, formats[index].1)?;
         }
         let failed = acacia_audio_capture_api::ReplayFailure::new(memory)?;
@@ -89,9 +81,7 @@ impl StreamReplayRegistry {
                 acacia_audio_core::AudioMemoryCategory::Dsp,
                 arc_storage_bytes::<StreamReplay>() as u64,
             )?;
-            let mut selected = observations
-                .iter()
-                .filter(|observation| observation.stream == id);
+            let mut selected = observations.iter().filter(|observation| observation.stream == id);
             let count = selected.clone().count();
             let pcm_bytes = selected.try_fold(0u64, |bytes, observation| {
                 let count = match &observation.event {
@@ -103,25 +93,18 @@ impl StreamReplayRegistry {
                     .ok_or_else(|| super::super::replay::invalid("stream replay PCM size overflow"))
             })?;
             let pcm = memory.reserve(acacia_audio_core::AudioMemoryCategory::Streams, pcm_bytes)?;
-            let mut observations = observations
-                .iter_mut()
-                .filter(|observation| observation.stream == id);
+            let mut observations = observations.iter_mut().filter(|observation| observation.stream == id);
             // Prepared voices claimed their streams before recording began.
             // Rebuild that initial state through the same claim path.
-            let initial = format
-                .claimed_cursor
-                .map(|cursor| RecordedStreamEvent::Claim {
-                    generation: cursor.generation,
-                    consumed: cursor.consumed_frames,
-                });
+            let initial = format.claimed_cursor.map(|cursor| RecordedStreamEvent::Claim {
+                generation: cursor.generation,
+                consumed: cursor.consumed_frames,
+            });
             let mut initial = initial.into_iter();
             let events = DspBuffer::try_from_fn(count + initial.len(), memory, |_| {
                 Ok(initial.next().unwrap_or_else(|| {
                     std::mem::replace(
-                        &mut observations
-                            .next()
-                            .expect("counted stream observations")
-                            .event,
+                        &mut observations.next().expect("counted stream observations").event,
                         RecordedStreamEvent::Primed { value: false },
                     )
                 }))
@@ -149,19 +132,14 @@ impl StreamReplayRegistry {
         self.traces.iter().all(|(_, trace)| trace.complete())
     }
 
-    pub(crate) fn prepare(
-        &mut self,
-        recorded: RecordedStream,
-    ) -> Result<StreamingVoiceConsumer, AudioError> {
+    pub(crate) fn prepare(&mut self, recorded: RecordedStream) -> Result<StreamingVoiceConsumer, AudioError> {
         let (format, trace) = self
             .traces
             .iter_mut()
             .find(|(format, _)| format.is_some_and(|format| format.id == recorded.id))
             .ok_or_else(|| super::super::replay::invalid("stream identity already consumed"))?;
         if *format != Some(recorded) {
-            return Err(super::super::replay::invalid(
-                "stream recipe changed its format",
-            ));
+            return Err(super::super::replay::invalid("stream recipe changed its format"));
         }
         let (_, mut consumer) = acacia_audio_voice::voice::stream::streaming_voice_with_capacity(
             recorded.sample_rate,
@@ -186,10 +164,7 @@ fn register_voice(
     register: &mut impl FnMut(&RecordedStream) -> Result<(), AudioError>,
 ) -> Result<(), AudioError> {
     register_source(&voice.playback.source, register)?;
-    if let Some(crate::RecordedPendingSeek::Stream {
-        stream, release, ..
-    }) = &voice.transport.seek
-    {
+    if let Some(crate::RecordedPendingSeek::Stream { stream, release, .. }) = &voice.transport.seek {
         register(stream)?;
         if let Some(release) = release {
             register(release)?;
@@ -269,8 +244,6 @@ fn validate(event: &RecordedStreamEvent, format: RecordedStream) -> Result<(), A
     if valid {
         Ok(())
     } else {
-        Err(super::super::replay::invalid(
-            "invalid recorded stream observation",
-        ))
+        Err(super::super::replay::invalid("invalid recorded stream observation"))
     }
 }

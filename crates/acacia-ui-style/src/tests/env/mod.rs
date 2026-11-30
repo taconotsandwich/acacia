@@ -32,12 +32,9 @@ fn each_inset_is_answered_by_its_own_edge() {
 fn an_answer_is_written_where_the_function_stood() {
     let surface = insets(44.0, 0.0, 0.0, 16.0);
     assert_eq!(
-        answered(
-            "env(safe-area-inset-top) 12px env(safe-area-inset-left)",
-            surface
-        )
-        .unwrap()
-        .0,
+        answered("env(safe-area-inset-top) 12px env(safe-area-inset-left)", surface)
+            .unwrap()
+            .0,
         "44px 12px 16px",
         "the rest of the stream is left exactly as it was written"
     );
@@ -47,9 +44,7 @@ fn an_answer_is_written_where_the_function_stood() {
 fn an_inset_is_answered_at_any_depth() {
     let surface = insets(44.0, 0.0, 0.0, 0.0);
     assert_eq!(
-        answered("calc(env(safe-area-inset-top) + 8px)", surface)
-            .unwrap()
-            .0,
+        answered("calc(env(safe-area-inset-top) + 8px)", surface).unwrap().0,
         "calc(44px + 8px)"
     );
 }
@@ -68,11 +63,7 @@ fn a_name_this_runtime_does_not_report_takes_its_fallback() {
 #[test]
 fn a_fallback_is_answered_in_its_turn() {
     let surface = insets(44.0, 0.0, 0.0, 0.0);
-    let (css, read) = answered(
-        "env(titlebar-area-height, env(safe-area-inset-top))",
-        surface,
-    )
-    .unwrap();
+    let (css, read) = answered("env(titlebar-area-height, env(safe-area-inset-top))", surface).unwrap();
     assert_eq!(css, "44px");
     assert!(read, "the inset the fallback named is still an inset read");
 }

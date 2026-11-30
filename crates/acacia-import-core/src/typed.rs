@@ -32,16 +32,13 @@ fn require_finite_numbers(
     source_path: &str,
 ) -> Result<(), AssetRegistryError> {
     match value {
-        acacia_binary::Value::Float(number) if !number.is_finite() => {
-            Err(AssetRegistryError::Import(format!(
-                "{source_path} `{path}` must be a finite number, got {number}"
-            )))
-        }
-        acacia_binary::Value::Array(items) => {
-            items.iter().enumerate().try_for_each(|(index, item)| {
-                require_finite_numbers(item, &format!("{path}[{index}]"), source_path)
-            })
-        }
+        acacia_binary::Value::Float(number) if !number.is_finite() => Err(AssetRegistryError::Import(format!(
+            "{source_path} `{path}` must be a finite number, got {number}"
+        ))),
+        acacia_binary::Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .try_for_each(|(index, item)| require_finite_numbers(item, &format!("{path}[{index}]"), source_path)),
         acacia_binary::Value::Table(table) => table.iter().try_for_each(|(key, item)| {
             let path = if path.is_empty() {
                 key.clone()
@@ -83,9 +80,9 @@ pub fn write_single_output(
     dependencies: Vec<acacia_core::AssetId>,
 ) -> Result<ImportResult, AssetRegistryError> {
     let output_path = ctx.output_path(ctx.asset_id());
-    let output_dir = Path::new(&output_path).parent().ok_or_else(|| {
-        AssetRegistryError::Import("acaciadata cache path has no parent".to_string())
-    })?;
+    let output_dir = Path::new(&output_path)
+        .parent()
+        .ok_or_else(|| AssetRegistryError::Import("acaciadata cache path has no parent".to_string()))?;
     fs::create_dir_all(output_dir)?;
     fs::write(&output_path, bytes)?;
     Ok(ImportResult {

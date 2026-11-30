@@ -81,9 +81,7 @@ fn bounds(component: &'static str, fields: &Fields, pose: Pose, color: Color) ->
     });
     match authored_bounds(fields) {
         ReverbZoneBounds::Box {
-            half_extents,
-            rotation,
-            ..
+            half_extents, rotation, ..
         } => {
             let rotation = pose.rotation * rotation;
             wire_box(center, half_extents, rotation, color, &mut gizmo.segments);

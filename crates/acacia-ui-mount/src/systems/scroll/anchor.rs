@@ -71,8 +71,7 @@ pub fn restore(state: &mut MountedUiInstance, anchors: &[ScrollAnchor]) {
     {
         let view = state.scroll_view();
         for anchor in anchors {
-            if state.resolve(anchor.container_id).is_err() || state.resolve(anchor.node_id).is_err()
-            {
+            if state.resolve(anchor.container_id).is_err() || state.resolve(anchor.node_id).is_err() {
                 continue;
             }
             let (Some(rect), Some(area)) = (
@@ -81,8 +80,7 @@ pub fn restore(state: &mut MountedUiInstance, anchors: &[ScrollAnchor]) {
             ) else {
                 continue;
             };
-            let wanted = area
-                .clamped(AXES.map(|axis| area.offset[axis] + rect[axis] - anchor.position[axis]));
+            let wanted = area.clamped(AXES.map(|axis| area.offset[axis] + rect[axis] - anchor.position[axis]));
             if wanted != area.offset {
                 moved.push((anchor.container, wanted));
             }

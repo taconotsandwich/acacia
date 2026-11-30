@@ -12,8 +12,8 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::{Affine3A, Quat, Vec3};
 
 use super::tileset::{
-    StoredTileBox3D, StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D,
-    TileBox3D, TileCollision3D, TileDef3D, TilePart3D, Tileset3D,
+    StoredTileBox3D, StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D, TileBox3D,
+    TileCollision3D, TileDef3D, TilePart3D, Tileset3D,
 };
 
 /// Loads baked `.acaciadata` tileset records into [`Tileset3D`].
@@ -23,10 +23,10 @@ impl AssetLoader for Tileset3DLoader {
     type Asset = Tileset3D;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Tileset3D, AssetError> {
-        let value = acacia_binary::binary_value::decode(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        let stored: StoredTileset3D = acacia_binary::from_value(value)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let value =
+            acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let stored: StoredTileset3D =
+            acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let tileset = tileset_from_stored(stored).map_err(AssetError::Deserialize)?;
 
         let mut seen = HashSet::new();
@@ -82,9 +82,7 @@ fn tile_from_stored(stored: StoredTileDef3D) -> Result<TileDef3D, String> {
         .parts
         .iter()
         .enumerate()
-        .map(|(index, part)| {
-            part_from_stored(part).map_err(|error| format!("tile {id} part {index} {error}"))
-        })
+        .map(|(index, part)| part_from_stored(part).map_err(|error| format!("tile {id} part {index} {error}")))
         .collect::<Result<Vec<_>, _>>()?;
     let collision = collision_from_stored(&stored).map_err(|error| format!("tile {id} {error}"))?;
     Ok(TileDef3D {
@@ -110,10 +108,7 @@ fn part_from_stored(part: &StoredTilePart3D) -> Result<TilePart3D, String> {
     let rotation = Quat::from_array(part.rotation);
     let length = rotation.length();
     if !length.is_finite() || length <= f32::EPSILON {
-        return Err(format!(
-            "rotation {:?} is not a usable quaternion",
-            part.rotation
-        ));
+        return Err(format!("rotation {:?} is not a usable quaternion", part.rotation));
     }
     let transform = Affine3A::from_scale_rotation_translation(
         Vec3::from_array(part.scale),

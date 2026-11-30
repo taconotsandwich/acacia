@@ -11,8 +11,7 @@ use uuid::Uuid;
 
 use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
-    ProjectImportStore,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore,
 };
 use acacia_core::AssetId;
 
@@ -24,8 +23,8 @@ const HUD_PATH: &str = "assets/ui/hud.html";
 /// The bytes an import writes for `markup`. Play mounts the compiled document
 /// the importer staged, so the fixture stages exactly that.
 pub(super) fn compiled_ui_document(markup: &str) -> Vec<u8> {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
-        .expect("the engine's own authoring surface merges");
+    let manifest =
+        acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     acacia_ui_compiler::compile_ui_document(HUD_PATH, markup, &manifest)
         .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
         .to_bytes()
@@ -100,10 +99,8 @@ fn shown(backend: &RuntimePlayBackend, elements: &[&str]) -> Vec<String> {
     };
     let mut mirrored = acacia_ui_mount::MountedUiInstance::new(
         Arc::new(
-            acacia_ui_core::CompiledUiDocument::from_bytes(&compiled_ui_document(
-                "<html><body></body></html>",
-            ))
-            .unwrap(),
+            acacia_ui_core::CompiledUiDocument::from_bytes(&compiled_ui_document("<html><body></body></html>"))
+                .unwrap(),
         ),
         None,
     );
@@ -181,8 +178,7 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
             face_camera: false,
         },
     );
-    save_world_node(&app.world, Uuid::new_v4(), "UiWorld", &[entity])
-        .expect("world should serialize")
+    save_world_node(&app.world, Uuid::new_v4(), "UiWorld", &[entity]).expect("world should serialize")
 }
 
 #[test]
@@ -208,10 +204,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
         assert_eq!(imported.id(), asset_id);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while imported.state() == acacia_loader::HandleState::Loading {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "imported document load timed out"
-            );
+            assert!(std::time::Instant::now() < deadline, "imported document load timed out");
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert!(
@@ -224,10 +217,8 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     assert_eq!(snapshots.len(), 1);
     let mut mirrored = acacia_ui_mount::MountedUiInstance::new(
         std::sync::Arc::new(
-            acacia_ui_core::CompiledUiDocument::from_bytes(&compiled_ui_document(
-                "<html><body></body></html>",
-            ))
-            .unwrap(),
+            acacia_ui_core::CompiledUiDocument::from_bytes(&compiled_ui_document("<html><body></body></html>"))
+                .unwrap(),
         ),
         None,
     );

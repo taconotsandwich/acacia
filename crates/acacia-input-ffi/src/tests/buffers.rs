@@ -4,23 +4,19 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 
 /// A world whose primary user holds one custom-valued intent for the returned action.
 fn world_with_one_intent() -> (World, u64) {
-    let (mut world, action_id) =
-        setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
+    let (mut world, action_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     let type_id = acacia_input::custom_value_type_id("HandJoint");
     let input = world.resource_mut::<InputResource>();
     let schema_hash = input.action_maps.custom_value_schema_hash(type_id);
     input.time = 0.1;
-    input
-        .primary_mut()
-        .intent_log
-        .push(acacia_input::ActionIntent {
-            action_id: ActionId(action_id),
-            phase: ActionPhase::Performed,
-            value: ActionValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
-            timestamp: 0.1,
-            frame: 1,
-            ..Default::default()
-        });
+    input.primary_mut().intent_log.push(acacia_input::ActionIntent {
+        action_id: ActionId(action_id),
+        phase: ActionPhase::Performed,
+        value: ActionValue::custom(type_id, schema_hash, [9, 8, 7, 6]),
+        timestamp: 0.1,
+        frame: 1,
+        ..Default::default()
+    });
     (world, action_id)
 }
 
@@ -99,14 +95,7 @@ fn drain_events_and_fixed_sample_reject_negative_capacities() {
 
         // SAFETY: null buffers are never written.
         let count = unsafe {
-            acacia_input_drain_events_with_payloads(
-                0,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                -1,
-                Out::null(),
-            )
+            acacia_input_drain_events_with_payloads(0, std::ptr::null_mut(), 0, std::ptr::null_mut(), -1, Out::null())
         };
         assert_eq!(count, 0);
         assert_eq!(peek_last_error(), "payload_ptr: negative length -1");
@@ -148,8 +137,7 @@ fn strings_name_a_null_pointer_with_a_length() {
 
     let name = b"Menu";
     // SAFETY: `name` is four readable bytes; the null map is rejected before it is read.
-    let id =
-        unsafe { acacia_input_push_context(0, name.as_ptr(), 4, 0, std::ptr::null(), 3, 0, 1) };
+    let id = unsafe { acacia_input_push_context(0, name.as_ptr(), 4, 0, std::ptr::null(), 3, 0, 1) };
     assert_eq!(id, u32::MAX);
     assert_eq!(peek_last_error(), "map_ptr: null pointer with length 3");
 
@@ -173,10 +161,7 @@ fn size_queries_reject_negative_capacities() {
         assert_eq!(peek_last_error(), negative);
         assert_eq!(acacia_input_device_name(1, std::ptr::null_mut(), -1), 0);
         assert_eq!(peek_last_error(), negative);
-        assert_eq!(
-            acacia_input_interned_name(1, 0, std::ptr::null_mut(), -1),
-            0
-        );
+        assert_eq!(acacia_input_interned_name(1, 0, std::ptr::null_mut(), -1), 0);
         assert_eq!(peek_last_error(), negative);
         assert_eq!(acacia_input_keyboard_text(std::ptr::null_mut(), -1), 0);
         assert_eq!(peek_last_error(), negative);
@@ -184,45 +169,23 @@ fn size_queries_reject_negative_capacities() {
         assert_eq!(peek_last_error(), negative);
         assert_eq!(acacia_input_paired_devices(0, std::ptr::null_mut(), -1), 0);
         assert_eq!(peek_last_error(), negative);
-        assert_eq!(
-            acacia_input_device_control_usages(1, 0, std::ptr::null_mut(), -1),
-            0
-        );
+        assert_eq!(acacia_input_device_control_usages(1, 0, std::ptr::null_mut(), -1), 0);
         assert_eq!(peek_last_error(), negative);
-        assert_eq!(
-            acacia_input_text_composition(std::ptr::null_mut(), -1, Out::null()),
-            0
-        );
+        assert_eq!(acacia_input_text_composition(std::ptr::null_mut(), -1, Out::null()), 0);
         assert_eq!(peek_last_error(), negative);
         assert_eq!(acacia_input_test_world_haptics(std::ptr::null_mut(), -1), 0);
         assert_eq!(peek_last_error(), negative);
         assert_eq!(
-            acacia_input_drain_device_events(
-                std::ptr::null_mut(),
-                -1,
-                std::ptr::null_mut(),
-                0,
-                Out::null()
-            ),
+            acacia_input_drain_device_events(std::ptr::null_mut(), -1, std::ptr::null_mut(), 0, Out::null()),
             0
         );
         assert_eq!(peek_last_error(), negative);
         assert_eq!(
-            acacia_input_drain_scheme_changes(
-                0,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                -1,
-                Out::null()
-            ),
+            acacia_input_drain_scheme_changes(0, std::ptr::null_mut(), 0, std::ptr::null_mut(), -1, Out::null()),
             0
         );
         assert_eq!(peek_last_error(), "utf8_ptr: negative length -1");
-        assert_eq!(
-            acacia_input_provider_map_name(1, std::ptr::null_mut(), -1),
-            0
-        );
+        assert_eq!(acacia_input_provider_map_name(1, std::ptr::null_mut(), -1), 0);
         assert_eq!(peek_last_error(), "buffer: negative length -1");
     }
 }
@@ -231,17 +194,8 @@ fn size_queries_reject_negative_capacities() {
 fn custom_reads_and_override_issues_name_negative_capacities() {
     let mut required = -1;
     // SAFETY: the null buffer is rejected by length before it is touched.
-    let status = unsafe {
-        acacia_input_get_value_custom(
-            0,
-            1,
-            0,
-            0,
-            std::ptr::null_mut(),
-            -1,
-            Out::from(&mut required),
-        )
-    };
+    let status =
+        unsafe { acacia_input_get_value_custom(0, 1, 0, 0, std::ptr::null_mut(), -1, Out::from(&mut required)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_ptr: negative length -1");
 
@@ -254,13 +208,7 @@ fn custom_reads_and_override_issues_name_negative_capacities() {
         };
         // SAFETY: the empty text is never read; the null issue buffer is rejected by length.
         unsafe {
-            acacia_input_binding_overrides_parse(
-                std::ptr::null(),
-                0,
-                Out::from(&mut summary),
-                std::ptr::null_mut(),
-                -1,
-            )
+            acacia_input_binding_overrides_parse(std::ptr::null(), 0, Out::from(&mut summary), std::ptr::null_mut(), -1)
         }
     })
     .expect("no world is bound");
@@ -271,8 +219,7 @@ fn custom_reads_and_override_issues_name_negative_capacities() {
 #[test]
 fn null_empty_strings_read_as_empty() {
     // SAFETY: both strings are null with length 0, which reads as "".
-    let id =
-        unsafe { acacia_input_push_context(0, std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 1) };
+    let id = unsafe { acacia_input_push_context(0, std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 1) };
     assert_eq!(id, u32::MAX);
     assert_eq!(peek_last_error(), "input context requires one map");
 
@@ -283,8 +230,5 @@ fn null_empty_strings_read_as_empty() {
     })
     .expect("no world is bound");
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(
-        world.resource::<InputResource>().action_maps.schemes[0].name,
-        ""
-    );
+    assert_eq!(world.resource::<InputResource>().action_maps.schemes[0].name, "");
 }

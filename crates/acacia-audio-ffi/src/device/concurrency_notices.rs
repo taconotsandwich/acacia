@@ -1,7 +1,5 @@
 use super::status;
-use crate::ffi_types::{
-    FfiAudioConcurrencyDecision, FfiAudioConcurrencyDiagnostics, FfiAudioNotice,
-};
+use crate::ffi_types::{FfiAudioConcurrencyDecision, FfiAudioConcurrencyDiagnostics, FfiAudioNotice};
 use crate::value;
 use acacia_audio_device::event::concurrency::SharedConcurrency;
 use acacia_audio_device::{AudioNotice, AudioState, ConcurrencyDecision, ConcurrencyPlayback};
@@ -25,9 +23,7 @@ pub fn retain(
 ) -> u32 {
     let mut concurrency = shared.lock();
     let index = concurrency.polled_decisions.len() as u32;
-    concurrency
-        .polled_decisions
-        .push_reserved((decision, storage));
+    concurrency.polled_decisions.push_reserved((decision, storage));
     index
 }
 
@@ -56,9 +52,7 @@ pub fn append(out: &mut [MaybeUninit<FfiAudioNotice>], count: usize) -> usize {
                 beat: 0.0,
                 position: 0.0,
             });
-            concurrency
-                .polled_decisions
-                .push_reserved((decision, storage));
+            concurrency.polled_decisions.push_reserved((decision, storage));
             count += 1;
         }
         count
@@ -95,8 +89,7 @@ pub extern "C" fn acacia_audio_concurrency_decision_get(
 ) -> StatusCode {
     let result = decision(index, |decision| {
         let (playback_kind, playback_id) = playback(decision.playback);
-        let (replacement_kind, replacement_id) =
-            decision.replacement.map(playback).unwrap_or((255, 0));
+        let (replacement_kind, replacement_id) = decision.replacement.map(playback).unwrap_or((255, 0));
         FfiAudioConcurrencyDecision {
             owner: decision.owner,
             dsp_sample: decision.dsp_sample,
@@ -118,11 +111,7 @@ pub extern "C" fn acacia_audio_concurrency_decision_get(
 /// `out` must be null or point to at least `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_concurrency_decision_get_name(
-    index: u32,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_concurrency_decision_get_name(index: u32, out: *mut u8, capacity: i32) -> i32 {
     decision(index, |decision| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
@@ -136,9 +125,7 @@ pub unsafe extern "C" fn acacia_audio_concurrency_decision_get_name(
 /// `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_concurrency_get_diagnostics(
-    out: Out<'_, FfiAudioConcurrencyDiagnostics>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_concurrency_get_diagnostics(out: Out<'_, FfiAudioConcurrencyDiagnostics>) -> StatusCode {
     let result = status::read(|audio| {
         let diagnostics = audio.concurrency_diagnostics();
         FfiAudioConcurrencyDiagnostics {

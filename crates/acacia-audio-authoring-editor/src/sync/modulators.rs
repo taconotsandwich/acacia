@@ -14,9 +14,8 @@ use acacia_audio_session_editor::document::{
 use acacia_audio_session_editor::{audio_panel, document_check};
 
 use super::modulator_form::{
-    ATTACK, CEILING, COMBINATIONS, DECAY, FLOOR, FREQUENCY, HOLD, INVERT, KEY_BUS, MASTER_ID, MAX,
-    MIN, ModulatorForm, PHASE, RATE, RELEASE, SEED, SETTINGS, SOURCES, SUSTAIN, TAPS, WAVEFORM,
-    WAVEFORMS, bus_text, name_of, target_text,
+    ATTACK, CEILING, COMBINATIONS, DECAY, FLOOR, FREQUENCY, HOLD, INVERT, KEY_BUS, MASTER_ID, MAX, MIN, ModulatorForm,
+    PHASE, RATE, RELEASE, SEED, SETTINGS, SOURCES, SUSTAIN, TAPS, WAVEFORM, WAVEFORMS, bus_text, name_of, target_text,
 };
 use super::write_event;
 
@@ -52,10 +51,7 @@ document_check!(EVENT_DATA_TYPE, check_modulators);
 /// What saves and plays but does nothing: a key bus that is missing behaves as
 /// silence, and a target with nothing to bind to keeps running unbound. A send or
 /// effect may still be added while the event plays, so these are warnings.
-pub(super) fn modulator_problems(
-    event: &AudioEventDefinition,
-    buses: &[AudioBusEntry],
-) -> Vec<Diagnostic> {
+pub(super) fn modulator_problems(event: &AudioEventDefinition, buses: &[AudioBusEntry]) -> Vec<Diagnostic> {
     let declared = |bus: BusId| bus == MASTER_ID || buses.iter().any(|known| known.id == bus.0);
     let mut problems = Vec::new();
     for (index, modulator) in event.modulators.iter().enumerate() {
@@ -82,11 +78,7 @@ pub(super) fn modulator_problems(
                 ));
             }
             ModulationTarget::SendLevel { bus, tap } => {
-                if !event
-                    .sends
-                    .iter()
-                    .any(|send| send.bus == bus && send.tap == tap)
-                {
+                if !event.sends.iter().any(|send| send.bus == bus && send.tap == tap) {
                     problems.push(Diagnostic::warning(
                         Some(&field),
                         format!(
@@ -149,21 +141,14 @@ fn source_summary(source: &ModulatorSource, buses: &[AudioBusEntry]) -> String {
             rate_hz,
             seed,
         } => format!("random {rate_hz} Hz, {min} to {max}, seed {seed}"),
-        ModulatorSource::Sidechain {
-            key_bus, min, max, ..
-        } => format!(
-            "sidechain from {}, {min} to {max}",
-            bus_text(key_bus, buses)
-        ),
+        ModulatorSource::Sidechain { key_bus, min, max, .. } => {
+            format!("sidechain from {}, {min} to {max}", bus_text(key_bus, buses))
+        }
     }
 }
 
 /// One line of the panel's list.
-pub(super) fn modulator_line(
-    index: usize,
-    modulator: &Modulator,
-    buses: &[AudioBusEntry],
-) -> String {
+pub(super) fn modulator_line(index: usize, modulator: &Modulator, buses: &[AudioBusEntry]) -> String {
     format!(
         "{index}: {} -> {}, {}",
         source_summary(&modulator.source, buses),
@@ -194,9 +179,7 @@ impl ModulatorPanel {
         self.form = event
             .modulators
             .get(self.row)
-            .map_or_else(ModulatorForm::fresh, |modulator| {
-                ModulatorForm::of(modulator, known)
-            });
+            .map_or_else(ModulatorForm::fresh, |modulator| ModulatorForm::of(modulator, known));
         host.set_text(ROW, &self.row.to_string())?;
         host.set_text(TARGET, &self.form.target)?;
         host.set_text(COMBINATION, &self.form.combination)?;
@@ -228,8 +211,7 @@ impl ModulatorPanel {
                 .presentation
                 .find_element(&field)?
                 .ok_or_else(|| format!("The panel document has no element '{field}'"))?;
-            host.presentation
-                .set_visible(element, taken.contains(&id))?;
+            host.presentation.set_visible(element, taken.contains(&id))?;
         }
         host.set_text(LIMITS, &self.form.limits())
     }
@@ -241,10 +223,9 @@ impl ModulatorPanel {
                     self.row = row;
                     return self.show(host);
                 }
-                Err(_) => host.document.report(Diagnostic::error(
-                    None,
-                    format!("'{text}' is not a row of the list."),
-                )),
+                Err(_) => host
+                    .document
+                    .report(Diagnostic::error(None, format!("'{text}' is not a row of the list."))),
             },
             ROW => {}
             TARGET => {
@@ -284,10 +265,7 @@ impl ModulatorPanel {
         let modulator = self.form.modulator(&project_buses()?)?;
         let row = self.row;
         let saved = write_event(host.document, "Edit Modulator", |event| {
-            *event
-                .modulators
-                .get_mut(row)
-                .ok_or("There is no modulator to edit.")? = modulator;
+            *event.modulators.get_mut(row).ok_or("There is no modulator to edit.")? = modulator;
             Ok(())
         })?;
         if saved {

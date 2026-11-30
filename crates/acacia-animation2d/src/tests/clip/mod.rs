@@ -21,10 +21,8 @@ fn stored_sprite_animation_clip_toml_round_trip() {
 #[test]
 fn stored_animation_requires_repeat_count_and_direction() {
     let frame = AssetId::new();
-    let missing_repeat =
-        format!("frames = [\"{frame}\"]\nframe_durations = [0.1]\ndirection = \"forward\"\n");
-    let missing_direction =
-        format!("frames = [\"{frame}\"]\nframe_durations = [0.1]\nrepeat_count = 0\n");
+    let missing_repeat = format!("frames = [\"{frame}\"]\nframe_durations = [0.1]\ndirection = \"forward\"\n");
+    let missing_direction = format!("frames = [\"{frame}\"]\nframe_durations = [0.1]\nrepeat_count = 0\n");
     assert!(toml::from_str::<StoredSpriteAnimationClip>(&missing_repeat).is_err());
     assert!(toml::from_str::<StoredSpriteAnimationClip>(&missing_direction).is_err());
 }
@@ -183,10 +181,8 @@ fn non_uniform_ping_pong_keeps_each_endpoint_duration() {
         Some(2)
     );
 
-    let ping_pong_duration =
-        playback_repeat_duration(&offsets, 2, PlaybackDirection::PingPong).unwrap();
-    let reverse_duration =
-        playback_repeat_duration(&offsets, 2, PlaybackDirection::PingPongReverse).unwrap();
+    let ping_pong_duration = playback_repeat_duration(&offsets, 2, PlaybackDirection::PingPong).unwrap();
+    let reverse_duration = playback_repeat_duration(&offsets, 2, PlaybackDirection::PingPongReverse).unwrap();
     assert!((ping_pong_duration - 0.9).abs() < 1e-6);
     assert!((reverse_duration - 1.1).abs() < 1e-6);
     assert_eq!(
@@ -210,12 +206,7 @@ fn non_uniform_ping_pong_keeps_each_endpoint_duration() {
         Some(0)
     );
     assert_eq!(
-        playback_frame_at(
-            reverse_duration,
-            &offsets,
-            2,
-            PlaybackDirection::PingPongReverse
-        ),
+        playback_frame_at(reverse_duration, &offsets, 2, PlaybackDirection::PingPongReverse),
         Some(2)
     );
 }
@@ -231,10 +222,7 @@ fn playback_helpers_reject_invalid_time_and_offsets() {
         playback_cycle_duration(&[0.0, 0.2, 0.1], PlaybackDirection::Forward),
         None
     );
-    assert_eq!(
-        playback_repeat_duration(&offsets, 0, PlaybackDirection::Forward),
-        None
-    );
+    assert_eq!(playback_repeat_duration(&offsets, 0, PlaybackDirection::Forward), None);
 }
 
 #[test]
@@ -245,21 +233,11 @@ fn empty_animation_frame_at_returns_zero() {
 }
 
 fn sprite_handles(count: usize) -> Vec<Handle<Sprite>> {
-    (0..count)
-        .map(|_| Handle::<Sprite>::new(AssetId::new()))
-        .collect()
+    (0..count).map(|_| Handle::<Sprite>::new(AssetId::new())).collect()
 }
 
-fn sample_whole_seconds(
-    offsets: &[f32],
-    repeat_count: u32,
-    direction: PlaybackDirection,
-    count: usize,
-) -> Vec<usize> {
+fn sample_whole_seconds(offsets: &[f32], repeat_count: u32, direction: PlaybackDirection, count: usize) -> Vec<usize> {
     (0..count)
-        .map(|time| {
-            playback_frame_at(time as f32, offsets, repeat_count, direction)
-                .expect("valid playback sample")
-        })
+        .map(|time| playback_frame_at(time as f32, offsets, repeat_count, direction).expect("valid playback sample"))
         .collect()
 }

@@ -8,8 +8,7 @@ pub use processing::{
 const MAX_CHANNELS: u16 = acacia_audio_core::MAX_AUDIO_CHANNELS as u16;
 pub mod types;
 pub use types::{
-    AudioInputDiagnostics, AudioInputFormat, AudioInputOptions, AudioInputOptionsInternal,
-    AudioInputPosition,
+    AudioInputDiagnostics, AudioInputFormat, AudioInputOptions, AudioInputOptionsInternal, AudioInputPosition,
 };
 mod device_format;
 pub use device_format::DeviceFormat;

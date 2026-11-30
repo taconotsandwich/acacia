@@ -74,20 +74,12 @@ fn test_fbik_no_effectors() {
     solve_full_body_ik(&skeleton, &mut pose, &config, &params);
 
     // Pose should be completely unchanged.
-    for (i, (a, b)) in pose
-        .transforms
-        .iter()
-        .zip(original_transforms.iter())
-        .enumerate()
-    {
+    for (i, (a, b)) in pose.transforms.iter().zip(original_transforms.iter()).enumerate() {
         assert!(
             (a.translation - b.translation).length() < 1e-5,
             "bone {i} translation changed"
         );
-        assert!(
-            a.rotation.dot(b.rotation).abs() > 0.9999,
-            "bone {i} rotation changed"
-        );
+        assert!(a.rotation.dot(b.rotation).abs() > 0.9999, "bone {i} rotation changed");
     }
 }
 
@@ -180,10 +172,7 @@ fn test_clamp_rotation() {
 
     // Extract the angle of the clamped rotation.
     let (axis, angle) = clamped.to_axis_angle();
-    assert!(
-        angle <= FRAC_PI_4 + 1e-4,
-        "clamped angle {angle} should be <= PI/4"
-    );
+    assert!(angle <= FRAC_PI_4 + 1e-4, "clamped angle {angle} should be <= PI/4");
     // The axis should still be Y.
     assert!(axis.y.abs() > 0.99, "rotation axis should be Y, got {axis}");
 
@@ -196,12 +185,7 @@ fn test_clamp_rotation() {
 fn test_apply_axis_limits() {
     // A rotation with components on all axes, lock X and Z.
     let rot = Quat::from_euler(glam::EulerRot::XYZ, 0.5, 0.3, 0.4);
-    let limited = apply_axis_limits(
-        rot,
-        &AxisLimit::Locked,
-        &AxisLimit::Free,
-        &AxisLimit::Locked,
-    );
+    let limited = apply_axis_limits(rot, &AxisLimit::Locked, &AxisLimit::Free, &AxisLimit::Locked);
 
     // Decompose result: X and Z should be zero.
     let (x, y, z) = limited.to_euler(glam::EulerRot::XYZ);

@@ -8,20 +8,8 @@ fn project_target(
     entity: acacia_core::Entity,
     key: &str,
 ) -> acacia_ui_api::UiElementId {
-    let image = item(
-        app,
-        entity,
-        "component-options",
-        key,
-        "component-option-icon-image",
-    );
-    let container = item(
-        app,
-        entity,
-        "component-options",
-        key,
-        "component-option-icon",
-    );
+    let image = item(app, entity, "component-options", key, "component-option-icon-image");
+    let container = item(app, entity, "component-options", key, "component-option-icon");
     let snapshot = thread.handle().read().snapshot;
     let asset = snapshot
         .assets
@@ -152,9 +140,7 @@ fn component_picker_refreshes_project_icon_handles_after_virtual_scrolling() {
                     let mut descriptor = template.clone();
                     descriptor.name = format!("Icon{index:02}");
                     descriptor.display_name = format!("Scroll Icon {index:02}");
-                    descriptor.key =
-                        acacia_api_desc::DescriptorKey::new(format!("game.Icon{index:02}"))
-                            .unwrap();
+                    descriptor.key = acacia_api_desc::DescriptorKey::new(format!("game.Icon{index:02}")).unwrap();
                     descriptor.id = acacia_api_desc::DescriptorId::from_key(&descriptor.key);
                     descriptor
                 })
@@ -173,11 +159,9 @@ fn component_picker_refreshes_project_icon_handles_after_virtual_scrolling() {
             .write_style(
                 view,
                 acacia_ui_style::longhand_id("height").unwrap(),
-                &acacia_ui_api::UiPropertyValue::new(
-                    acacia_ui_api::UiPropertyValueData::LengthPercentage(
-                        acacia_ui_api::UiLengthPercentage::px(60.0),
-                    ),
-                ),
+                &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::LengthPercentage(
+                    acacia_ui_api::UiLengthPercentage::px(60.0),
+                )),
                 &[],
             )
             .unwrap();

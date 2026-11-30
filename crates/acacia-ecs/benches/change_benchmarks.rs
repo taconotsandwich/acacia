@@ -3,14 +3,9 @@ use acacia_ecs::world::World;
 use acacia_ecs::{ChangeReader, IncludeInactive};
 use criterion::{BatchSize, Criterion};
 
-use super::helpers::{
-    Position, Velocity, world_with_positions, world_with_positions_and_velocities,
-};
+use super::helpers::{Position, Velocity, world_with_positions, world_with_positions_and_velocities};
 
-fn bench_archetype_iteration(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_archetype_iteration(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let world = world_with_positions_and_velocities(10_000, sample_bias);
 
     criterion_case!(c, "ecs.iterate-10k-position-velocity", |b| {
@@ -22,10 +17,7 @@ fn bench_archetype_iteration(
     });
 }
 
-fn bench_change_reader_count(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_change_reader_count(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("change_journal_reader_count");
     criterion_parameterized_cases!(
         group,
@@ -49,10 +41,7 @@ fn bench_change_reader_count(
     group.finish();
 }
 
-fn bench_change_mutable_rows(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_change_mutable_rows(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("change_journal_mutable_rows");
     criterion_parameterized_cases!(
         group,
@@ -74,10 +63,7 @@ fn bench_change_mutable_rows(
     group.finish();
 }
 
-fn bench_change_high_water_churn(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_change_high_water_churn(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("change_journal_high_water_churn");
     criterion_parameterized_cases!(
         group,

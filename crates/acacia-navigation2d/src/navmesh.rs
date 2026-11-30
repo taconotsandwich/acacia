@@ -51,10 +51,7 @@ impl NavMesh2D {
     /// indices. Polygons that share an edge are linked across it; vertices are
     /// shared by exact position, so neighbouring polygons must use the same
     /// coordinates for the edge they share.
-    pub fn from_convex_polygons(
-        agent_type_id: u32,
-        polygons: &[(Vec<Vec2>, u8)],
-    ) -> Result<Self, BakeError2D> {
+    pub fn from_convex_polygons(agent_type_id: u32, polygons: &[(Vec<Vec2>, u8)]) -> Result<Self, BakeError2D> {
         if polygons.is_empty() {
             return Err(BakeError2D::NoWalkableArea);
         }
@@ -77,8 +74,7 @@ impl NavMesh2D {
                     })
                 })
                 .collect();
-            let repeats = (0..vertex_indices.len())
-                .any(|i| vertex_indices[i + 1..].contains(&vertex_indices[i]));
+            let repeats = (0..vertex_indices.len()).any(|i| vertex_indices[i + 1..].contains(&vertex_indices[i]));
             if repeats {
                 return Err(BakeError2D::InvalidPolygon { index });
             }
@@ -115,9 +111,9 @@ impl NavMesh2D {
                 )
             })
             .collect();
-        let bounds = boxes.iter().fold(boxes[0], |(min, max), &(low, high)| {
-            (min.min(low), max.max(high))
-        });
+        let bounds = boxes
+            .iter()
+            .fold(boxes[0], |(min, max), &(low, high)| (min.min(low), max.max(high)));
         let grid = PointGrid::new(bounds, &boxes);
         Ok(Self {
             agent_type_id,
@@ -187,18 +183,13 @@ impl NavMesh2D {
         let max_distance = max_distance.max(0.0);
         let reach = Vec2::splat(max_distance);
         let mut candidates = Vec::new();
-        self.grid
-            .polygons_in(point - reach, point + reach, &mut candidates);
+        self.grid.polygons_in(point - reach, point + reach, &mut candidates);
         let mut best: Option<(u32, Vec2, f32)> = None;
         for polygon in candidates {
             let closest = self
                 .edges(polygon)
                 .map(|(a, b)| closest_on_segment(a, b, point))
-                .min_by(|a, b| {
-                    point
-                        .distance_squared(*a)
-                        .total_cmp(&point.distance_squared(*b))
-                })
+                .min_by(|a, b| point.distance_squared(*a).total_cmp(&point.distance_squared(*b)))
                 .expect("a polygon has at least three edges");
             let distance = point.distance(closest);
             if distance <= max_distance && best.is_none_or(|(_, _, nearest)| distance < nearest) {
@@ -247,9 +238,7 @@ fn is_convex_ccw(points: &[Vec2]) -> bool {
     if count < 3 || !points.iter().all(|point| point.is_finite()) {
         return false;
     }
-    let twice_area: f32 = (0..count)
-        .map(|i| points[i].perp_dot(points[(i + 1) % count]))
-        .sum();
+    let twice_area: f32 = (0..count).map(|i| points[i].perp_dot(points[(i + 1) % count])).sum();
     if twice_area <= 0.0 {
         return false;
     }
@@ -257,9 +246,7 @@ fn is_convex_ccw(points: &[Vec2]) -> bool {
         let a = points[i];
         let edge = points[(i + 1) % count] - a;
         let tolerance = -EDGE_EPSILON * edge.length();
-        points
-            .iter()
-            .all(|&point| edge.perp_dot(point - a) >= tolerance)
+        points.iter().all(|&point| edge.perp_dot(point - a) >= tolerance)
     })
 }
 
@@ -279,10 +266,7 @@ fn link_neighbors(polygons: &mut [NavMeshPolygon2D]) -> Result<(), BakeError2D> 
     for polygon in polygons.iter_mut() {
         let count = polygon.vertex_indices.len();
         for i in 0..count {
-            let reversed = (
-                polygon.vertex_indices[(i + 1) % count],
-                polygon.vertex_indices[i],
-            );
+            let reversed = (polygon.vertex_indices[(i + 1) % count], polygon.vertex_indices[i]);
             if let Some(&neighbor) = edges.get(&reversed) {
                 polygon.neighbors[i] = neighbor;
             }
@@ -305,9 +289,7 @@ fn label_components(polygons: &[NavMeshPolygon2D]) -> Vec<u32> {
         stack.push(seed as u32);
         while let Some(polygon) = stack.pop() {
             for &neighbor in &polygons[polygon as usize].neighbors {
-                if neighbor != NavMeshPolygon2D::SENTINEL
-                    && labels[neighbor as usize] == NavMeshPolygon2D::SENTINEL
-                {
+                if neighbor != NavMeshPolygon2D::SENTINEL && labels[neighbor as usize] == NavMeshPolygon2D::SENTINEL {
                     labels[neighbor as usize] = next;
                     stack.push(neighbor);
                 }
@@ -376,21 +358,13 @@ impl PointGrid {
     fn cell(&self, point: Vec2) -> (usize, usize) {
         let cell = ((point - self.origin) * self.cells_per_unit).floor();
         let last = (self.side - 1) as f32;
-        (
-            cell.x.clamp(0.0, last) as usize,
-            cell.y.clamp(0.0, last) as usize,
-        )
+        (cell.x.clamp(0.0, last) as usize, cell.y.clamp(0.0, last) as usize)
     }
 
     /// Cell indices of the block from `low` to `high`, both included.
-    fn cells(
-        &self,
-        low: (usize, usize),
-        high: (usize, usize),
-    ) -> impl Iterator<Item = usize> + use<> {
+    fn cells(&self, low: (usize, usize), high: (usize, usize)) -> impl Iterator<Item = usize> + use<> {
         let side = self.side;
-        (low.1..=high.1)
-            .flat_map(move |row| (low.0..=high.0).map(move |column| row * side + column))
+        (low.1..=high.1).flat_map(move |row| (low.0..=high.0).map(move |column| row * side + column))
     }
 
     fn slot(&self, cell: usize) -> &[u32] {

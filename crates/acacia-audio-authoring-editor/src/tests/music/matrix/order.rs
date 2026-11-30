@@ -44,31 +44,18 @@ fn the_panel_gives_the_runtimes_order_for_every_move_of_every_list() {
                 let order = applicable(&switch, from, to);
                 assert_eq!(order.first().copied(), switch.rule_for(from, to), "{what}");
                 let mut worked_out: Vec<usize> = (0..switch.rules.len())
-                    .filter(|at| {
-                        fits(&switch.rules[*at].from, from) && fits(&switch.rules[*at].to, to)
-                    })
+                    .filter(|at| fits(&switch.rules[*at].from, from) && fits(&switch.rules[*at].to, to))
                     .collect();
                 worked_out.sort_by_key(|at| (Reverse(rank(&switch.rules[*at])), *at));
                 assert_eq!(order, worked_out, "{what}");
 
-                let said = answer(
-                    &labels,
-                    &switch,
-                    from.unwrap_or("(default)"),
-                    to.unwrap_or("nothing"),
-                );
+                let said = answer(&labels, &switch, from.unwrap_or("(default)"), to.unwrap_or("nothing"));
                 if from == to {
-                    assert!(
-                        said.contains("nothing moves and no rule fires"),
-                        "{what}\n{said}"
-                    );
+                    assert!(said.contains("nothing moves and no rule fires"), "{what}\n{said}");
                     continue;
                 }
                 let Some(winner) = switch.rule_for(from, to) else {
-                    assert!(
-                        said.contains("moves at once with no fades"),
-                        "{what}\n{said}"
-                    );
+                    assert!(said.contains("moves at once with no fades"), "{what}\n{said}");
                     assert!(!said.contains("Rule "), "{what}\n{said}");
                     continue;
                 };
@@ -88,11 +75,7 @@ fn the_panel_gives_the_runtimes_order_for_every_move_of_every_list() {
                     .get(1)
                     .is_some_and(|next| rank(&switch.rules[*next]) == rank(&switch.rules[winner]));
                 assert_eq!(said.contains("ranks the same"), tied, "{what}\n{said}");
-                assert_eq!(
-                    said.contains("Passed over"),
-                    order.len() > 1,
-                    "{what}\n{said}"
-                );
+                assert_eq!(said.contains("Passed over"), order.len() > 1, "{what}\n{said}");
             }
         }
     }
@@ -138,10 +121,7 @@ fn the_panel_names_the_rule_and_why_in_each_kind_of_move() {
         moved("grass", "(default)"),
         "From grass to (default):\nNo rule applies: the music moves at once with no fades."
     );
-    assert_eq!(
-        moved("grass", " stone "),
-        answer(&labels, &strict, "grass", "stone")
-    );
+    assert_eq!(moved("grass", " stone "), answer(&labels, &strict, "grass", "stone"));
 }
 
 #[test]

@@ -9,11 +9,7 @@ fn properties(css: &str) -> Vec<CssProperty> {
     sheet.rules[0]
         .declarations
         .iter()
-        .map(|d| {
-            d.parsed()
-                .expect("authored CSS is read where it is written")
-                .clone()
-        })
+        .map(|d| d.parsed().expect("authored CSS is read where it is written").clone())
         .collect()
 }
 
@@ -25,8 +21,7 @@ fn single_property(css: &str) -> CssProperty {
 
 /// The one longhand a `name: value` runtime override writes.
 fn inline_longhand(name: &str, value: &str) -> CssProperty {
-    let declarations =
-        presentation_declarations(name, value).expect("the grammar accepts this override");
+    let declarations = presentation_declarations(name, value).expect("the grammar accepts this override");
     let [declaration] = declarations.as_slice() else {
         panic!("expected one longhand from `{name}: {value}`");
     };

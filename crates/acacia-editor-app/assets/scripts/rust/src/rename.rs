@@ -16,27 +16,17 @@ pub struct Rename {
 }
 
 impl Rename {
-    pub fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
-        if !matches!(
-            event.authored_id(),
-            "hierarchy-rename-input" | "structure-rename-input"
-        ) {
+    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+        if !matches!(event.authored_id(), "hierarchy-rename-input" | "structure-rename-input") {
             return None;
         }
         let edit = self.active.clone()?;
         let snapshot = session.read().snapshot;
-        if current(&snapshot) != Some(&edit) || event.item_text_key() != Some(edit.target.as_str())
-        {
+        if current(&snapshot) != Some(&edit) || event.item_text_key() != Some(edit.target.as_str()) {
             return Some(Ok(()));
         }
         match event.what() {
-            (UiEventId::Change, UiEventPhase::End)
-                if event.changed() == Some(UiPropertyId::TEXT) =>
-            {
+            (UiEventId::Change, UiEventPhase::End) if event.changed() == Some(UiPropertyId::TEXT) => {
                 self.draft = Some(event.text()?.to_owned());
             }
             (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {
@@ -46,22 +36,19 @@ impl Rename {
                     self.clear_focus = Some(event.window());
                 }
                 let text = self.draft.take().unwrap_or_else(|| edit.text.clone());
-                return Some(actions::result(session.command(
-                    move |session| match edit.kind {
-                        RenameKind::Node => session.finish_node_rename(&edit.target, &text),
-                        RenameKind::AssetElement => {
-                            session.finish_asset_element_rename(&edit.document, &edit.target, &text)
-                        }
-                    },
-                )?));
+                return Some(actions::result(session.command(move |session| match edit.kind {
+                    RenameKind::Node => session.finish_node_rename(&edit.target, &text),
+                    RenameKind::AssetElement => {
+                        session.finish_asset_element_rename(&edit.document, &edit.target, &text)
+                    }
+                })?));
             }
             // Escape keeps the old name and lets go of the keyboard, as
             // Slint's FlatField does once the field closes.
             (UiEventId::Submit, UiEventPhase::Cancel) => {
                 self.draft = None;
                 self.clear_focus = Some(event.window());
-                session
-                    .with_session(move |session| session.cancel_rename(edit.kind, &edit.target))?;
+                session.with_session(move |session| session.cancel_rename(edit.kind, &edit.target))?;
             }
             _ => return None,
         }
@@ -100,6 +87,5 @@ impl Rename {
 }
 
 fn current(snapshot: &EditorPanelSnapshot) -> Option<&RenameSession> {
-    RenameSession::world(snapshot)
-        .or_else(|| RenameSession::asset_element(snapshot, &snapshot.selected_asset_id))
+    RenameSession::world(snapshot).or_else(|| RenameSession::asset_element(snapshot, &snapshot.selected_asset_id))
 }

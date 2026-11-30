@@ -12,11 +12,7 @@ pub(crate) struct PlanarBuffer {
 }
 
 impl PlanarBuffer {
-    pub(crate) fn new(
-        channels: u16,
-        chunk_frames: usize,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub(crate) fn new(channels: u16, chunk_frames: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
         let invalid = || AudioError::InvalidParameter {
             name: "PHASE conversion capacity",
             reason: "requires 1..=64 channels and a nonzero representable buffer size",
@@ -71,9 +67,7 @@ impl PlanarBuffer {
             )
         };
         if buffers.iter().any(|buffer| {
-            buffer.mNumberChannels != 1
-                || buffer.mDataByteSize < bytes
-                || (frames != 0 && buffer.mData.is_null())
+            buffer.mNumberChannels != 1 || buffer.mDataByteSize < bytes || (frames != 0 && buffer.mData.is_null())
         }) {
             return Err(());
         }
@@ -87,13 +81,9 @@ impl PlanarBuffer {
             for (channel, buffer) in buffers.iter_mut().enumerate() {
                 // SAFETY: each buffer holds at least `frames` writable samples
                 // (checked above) and `offset + count <= frames`.
-                let destination = unsafe {
-                    std::slice::from_raw_parts_mut(buffer.mData.cast::<f32>().add(offset), count)
-                };
-                for (sample, frame) in destination
-                    .iter_mut()
-                    .zip(interleaved.chunks_exact(self.channels))
-                {
+                let destination =
+                    unsafe { std::slice::from_raw_parts_mut(buffer.mData.cast::<f32>().add(offset), count) };
+                for (sample, frame) in destination.iter_mut().zip(interleaved.chunks_exact(self.channels)) {
                     *sample = frame[channel];
                 }
             }

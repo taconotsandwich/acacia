@@ -1,6 +1,4 @@
-use super::{
-    AcaciaApp, AcaciaWindowId, WindowClipboardOutcome, WindowClipboardResult, WindowEventKind,
-};
+use super::{AcaciaApp, AcaciaWindowId, WindowClipboardOutcome, WindowClipboardResult, WindowEventKind};
 use acacia_window::WindowClipboardRequestId;
 
 impl AcaciaApp {
@@ -150,11 +148,8 @@ mod desktop {
             {
                 // SAFETY: the handle comes from a live winit window. The
                 // worker retains that window and is joined before shutdown.
-                let (_, clipboard) = unsafe {
-                    copypasta::wayland_clipboard::create_clipboards_from_external(
-                        display.display.as_ptr(),
-                    )
-                };
+                let (_, clipboard) =
+                    unsafe { copypasta::wayland_clipboard::create_clipboards_from_external(display.display.as_ptr()) };
                 return Some(Box::new(clipboard));
             }
         }
@@ -175,9 +170,6 @@ mod desktop {
     }
 }
 
-#[cfg(all(
-    test,
-    any(target_os = "macos", target_os = "windows", target_os = "linux")
-))]
+#[cfg(all(test, any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 #[path = "../tests/event_loop/clipboard/mod.rs"]
 mod tests;

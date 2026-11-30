@@ -65,9 +65,8 @@ fn a_range_without_a_weight_shapes_as_the_text_does_without_it() {
         let plain = shape_ranges("one two", &[], spacing);
         let ranged = shape_ranges("one two", &[range(2..5, None)], spacing);
         assert_eq!(ranged.width, plain.width, "letter spacing {spacing}");
-        let positions = |shaped: &ShapedText| -> Vec<f32> {
-            shaped.lines[0].glyphs.iter().map(|g| g.layout_x).collect()
-        };
+        let positions =
+            |shaped: &ShapedText| -> Vec<f32> { shaped.lines[0].glyphs.iter().map(|g| g.layout_x).collect() };
         assert_eq!(positions(&ranged), positions(&plain));
         assert!(plain.ranges.is_empty());
     }
@@ -76,11 +75,7 @@ fn a_range_without_a_weight_shapes_as_the_text_does_without_it() {
 #[test]
 fn a_range_weight_shapes_its_glyphs_in_that_weight() {
     let shaped = shape_ranges("iWm", &[range(1..2, Some(700))], 0.0);
-    let weights: Vec<u16> = shaped.lines[0]
-        .glyphs
-        .iter()
-        .map(|glyph| glyph.font_weight.0)
-        .collect();
+    let weights: Vec<u16> = shaped.lines[0].glyphs.iter().map(|glyph| glyph.font_weight.0).collect();
     assert_eq!(weights, vec![400, 700, 400]);
     let plain = shape_ranges("iWm", &[], 0.0);
     assert!(
@@ -94,11 +89,7 @@ fn a_range_weight_shapes_its_glyphs_in_that_weight() {
 #[test]
 fn a_range_splits_the_decoration_runs_it_covers() {
     let shaped = shape_ranges("abcdef", &[range(2..4, None)], 0.0);
-    let runs: Vec<usize> = shaped.lines[0]
-        .decorations
-        .iter()
-        .map(|run| run.metadata)
-        .collect();
+    let runs: Vec<usize> = shaped.lines[0].decorations.iter().map(|run| run.metadata).collect();
     assert_eq!(runs, vec![0, 1, 0]);
 }
 
@@ -111,10 +102,7 @@ fn ranges_keep_the_lines_line_endings_open() {
     let plain = shape_ranges("ab\ncd\n", &[], 0.0);
     assert_eq!(shaped.lines.len(), plain.lines.len());
     assert_eq!(shaped.lines.len(), 3);
-    assert_eq!(
-        marks(&shaped),
-        vec![vec![(0, 0), (1, 1)], vec![(3, 1), (4, 0)], vec![]]
-    );
+    assert_eq!(marks(&shaped), vec![vec![(0, 0), (1, 1)], vec![(3, 1), (4, 0)], vec![]]);
 }
 
 /// A range is kept against the text it was put on, which may have changed

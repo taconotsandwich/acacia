@@ -45,13 +45,9 @@ fn component_value(source: &str) -> acacia_binary::Value {
 fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     let mut data = TileData3D::new();
     let turned = CellOrientation::new(5).unwrap();
-    data.set_tile(IVec3::new(2, -1, 5), TileCell3D::new(3, turned))
+    data.set_tile(IVec3::new(2, -1, 5), TileCell3D::new(3, turned)).unwrap();
+    data.set_tile(IVec3::new(-20, 0, 0), TileCell3D::new(1, CellOrientation::IDENTITY))
         .unwrap();
-    data.set_tile(
-        IVec3::new(-20, 0, 0),
-        TileCell3D::new(1, CellOrientation::IDENTITY),
-    )
-    .unwrap();
     let data_id = AssetId::new();
     let bytes = data.to_bytes().unwrap();
 
@@ -102,10 +98,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     {
         let tilemap = app.world.get_component::<Tilemap3D>(entity).unwrap();
         assert_eq!(tilemap.cells(), &data);
-        assert_eq!(
-            tilemap.get_tile(IVec3::new(2, -1, 5)),
-            TileCell3D::new(3, turned)
-        );
+        assert_eq!(tilemap.get_tile(IVec3::new(2, -1, 5)), TileCell3D::new(3, turned));
         assert!(tilemap.revision() > 0);
     }
     assert_eq!(
@@ -116,24 +109,13 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     );
 
     // A runtime edit stays: hydration applies an asset once per id.
-    let mut edited = app
-        .world
-        .get_component::<Tilemap3D>(entity)
-        .unwrap()
-        .clone();
+    let mut edited = app.world.get_component::<Tilemap3D>(entity).unwrap().clone();
     edited
-        .set_tile(
-            IVec3::new(0, 7, 0),
-            TileCell3D::new(9, CellOrientation::IDENTITY),
-        )
+        .set_tile(IVec3::new(0, 7, 0), TileCell3D::new(9, CellOrientation::IDENTITY))
         .unwrap();
     app.world.add_component(entity, edited);
     app.run_once();
-    let tilemap = app
-        .world
-        .get_component::<Tilemap3D>(entity)
-        .unwrap()
-        .clone();
+    let tilemap = app.world.get_component::<Tilemap3D>(entity).unwrap().clone();
     assert_eq!(tilemap.used_cell_count(), 3);
 
     // The descriptor writes back the handles and settings, not the cells.

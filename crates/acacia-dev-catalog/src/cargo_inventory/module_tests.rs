@@ -67,10 +67,7 @@ pub(super) fn root_tests(
 }
 
 /// The tests of the top-level module `module`, as [`root_tests`] reads them.
-pub(super) fn module_tests(
-    module: &TopModule,
-    macros: &ItemMacros<'_>,
-) -> Result<Vec<ModuleTest>, String> {
+pub(super) fn module_tests(module: &TopModule, macros: &ItemMacros<'_>) -> Result<Vec<ModuleTest>, String> {
     let mut walk = TestWalk {
         tests: Vec::new(),
         top: None,
@@ -84,11 +81,7 @@ pub(super) fn module_tests(
 /// production module. A matching module namespace remains unknown; root
 /// macros and attributes use the same fail-closed reader as the inventory,
 /// resolving workspace macros through `libraries`.
-pub fn possibly_contains_test(
-    root: &Path,
-    name: &str,
-    libraries: &MacroLibraries,
-) -> Result<bool, String> {
+pub fn possibly_contains_test(root: &Path, name: &str, libraries: &MacroLibraries) -> Result<bool, String> {
     let source = parse_source(root)?;
     let macros = ItemMacros::new(root, libraries);
     let (tests, modules) = root_tests(root, &source.items, &macros)?;
@@ -198,9 +191,7 @@ impl TestWalk<'_> {
         if let Some(generator) = attributes.iter().find_map(test_generator) {
             return Err(source_error(
                 file,
-                &format!(
-                    "{scope} attribute `{generator}` may generate tests, which cannot be modeled"
-                ),
+                &format!("{scope} attribute `{generator}` may generate tests, which cannot be modeled"),
             ));
         }
         if !attributes.iter().any(is_test_attribute) {
@@ -209,9 +200,7 @@ impl TestWalk<'_> {
         let gate = attribute_gate(attributes, file, &scope)?;
         self.tests.push(ModuleTest {
             gate: normalize_all(gates.iter().cloned().chain(gate).collect()),
-            ignored: attributes
-                .iter()
-                .any(|attribute| is_ident(attribute.path(), "ignore")),
+            ignored: attributes.iter().any(|attribute| is_ident(attribute.path(), "ignore")),
             name,
         });
         Ok(())
@@ -259,8 +248,8 @@ impl TestWalk<'_> {
             "macro_rules" | "prop_compose" => Ok(()),
             "proptest" => {
                 let gates = gated(gates)?;
-                let functions = proptest_functions(mac)
-                    .map_err(|error| source_error(file, &format!("{scope}: {error}")))?;
+                let functions =
+                    proptest_functions(mac).map_err(|error| source_error(file, &format!("{scope}: {error}")))?;
                 for (attributes, name) in functions {
                     self.function(file, &attributes, &name, path, &gates)?;
                 }
@@ -274,9 +263,7 @@ impl TestWalk<'_> {
                 )),
                 Err(Refusal::Holds(found)) => Err(source_error(
                     file,
-                    &format!(
-                        "{scope} may expand to tests or modules, which cannot be modeled: {found}"
-                    ),
+                    &format!("{scope} may expand to tests or modules, which cannot be modeled: {found}"),
                 )),
             },
         }
@@ -285,20 +272,12 @@ impl TestWalk<'_> {
 
 /// The feature predicate of an item's `cfg`s, rejecting a `cfg_attr` that
 /// could make an item a test or ignore it.
-fn item_gate(
-    attributes: &[Attribute],
-    file: &Path,
-    scope: &str,
-) -> Result<Option<FeaturePredicate>, String> {
+fn item_gate(attributes: &[Attribute], file: &Path, scope: &str) -> Result<Option<FeaturePredicate>, String> {
     reject_conditional_test(attributes, file, scope)?;
     attribute_gate(attributes, file, scope)
 }
 
-fn reject_conditional_test(
-    attributes: &[Attribute],
-    file: &Path,
-    scope: &str,
-) -> Result<(), String> {
+fn reject_conditional_test(attributes: &[Attribute], file: &Path, scope: &str) -> Result<(), String> {
     match attributes
         .iter()
         .find_map(|attribute| conditional_test_attribute(&attribute.meta))

@@ -37,17 +37,12 @@ fn publishes_only_the_plugins_opted_in() {
     let project = tempfile::tempdir().unwrap();
     let manifest = write_project(project.path(), true, "cdylib");
 
-    let image = build(project.path(), &manifest, &|| false)
-        .unwrap()
-        .unwrap();
+    let image = build(project.path(), &manifest, &|| false).unwrap().unwrap();
 
     assert_eq!(image.plugins.len(), 1);
     assert_eq!(image.plugins[0].key, "sample");
     assert!(image.plugins[0].library.is_file());
-    assert_eq!(
-        EditorNativeImage::load(project.path()).unwrap(),
-        Some(image)
-    );
+    assert_eq!(EditorNativeImage::load(project.path()).unwrap(), Some(image));
 }
 
 #[test]
@@ -55,12 +50,8 @@ fn an_unchanged_plugin_keeps_its_library_path() {
     let project = tempfile::tempdir().unwrap();
     let manifest = write_project(project.path(), true, "cdylib");
 
-    let first = build(project.path(), &manifest, &|| false)
-        .unwrap()
-        .unwrap();
-    let second = build(project.path(), &manifest, &|| false)
-        .unwrap()
-        .unwrap();
+    let first = build(project.path(), &manifest, &|| false).unwrap().unwrap();
+    let second = build(project.path(), &manifest, &|| false).unwrap().unwrap();
 
     assert_eq!(first.plugins, second.plugins);
 }
@@ -108,11 +99,7 @@ fn an_image_of_other_plugins_asks_for_a_rebuild() {
     )
     .unwrap();
 
-    assert!(
-        EditorNativeImage::load(project.path())
-            .unwrap_err()
-            .contains("rebuild")
-    );
+    assert!(EditorNativeImage::load(project.path()).unwrap_err().contains("rebuild"));
 }
 
 #[test]

@@ -61,11 +61,9 @@ impl ProbeVolume {
     /// spacing rounded to fit, between 2 and [`MAX_PROBES_PER_AXIS`].
     pub fn probe_counts(&self) -> [u32; 3] {
         // `as` saturates, and maps NaN to zero.
-        (self.size / self.spacing).to_array().map(|cells| {
-            (cells.round() as u32)
-                .saturating_add(1)
-                .clamp(2, MAX_PROBES_PER_AXIS)
-        })
+        (self.size / self.spacing)
+            .to_array()
+            .map(|cells| (cells.round() as u32).saturating_add(1).clamp(2, MAX_PROBES_PER_AXIS))
     }
 
     /// The position of every probe in the volume's frame, x fastest, then

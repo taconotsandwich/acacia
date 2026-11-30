@@ -17,11 +17,7 @@ fn at(position: Vec3) -> GlobalTransform3D {
 }
 
 fn sphere_of(entity: Entity, center: Vec3, radius: f32) -> ClothSphereCollider {
-    ClothSphereCollider {
-        entity,
-        center,
-        radius,
-    }
+    ClothSphereCollider { entity, center, radius }
 }
 
 fn spawn_cloth(world: &mut World, cloth: ClothData) -> Entity {
@@ -114,10 +110,7 @@ fn a_collider_follows_the_entity_it_references() {
     world.add_component(body, at(Vec3::new(0.0, 3.0, 0.0)));
     cloth_collider_sync_system(&mut world);
 
-    assert_eq!(
-        resolved_spheres(&world, cloth)[0].center,
-        Vec3::new(0.0, 3.0, 0.0)
-    );
+    assert_eq!(resolved_spheres(&world, cloth)[0].center, Vec3::new(0.0, 3.0, 0.0));
 }
 
 #[test]
@@ -147,10 +140,8 @@ fn replacing_a_collider_resets_its_resolved_history() {
         Vec3::ZERO
     );
 
-    world
-        .get_component_mut::<ClothData>(cloth)
-        .unwrap()
-        .sphere_colliders[0] = sphere_of(replacement_body, Vec3::ZERO, 1.0);
+    world.get_component_mut::<ClothData>(cloth).unwrap().sphere_colliders[0] =
+        sphere_of(replacement_body, Vec3::ZERO, 1.0);
     cloth_collider_sync_system(&mut world);
 
     let cloth = world.get_component::<ClothData>(cloth).unwrap();

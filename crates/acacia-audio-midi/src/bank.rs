@@ -72,9 +72,7 @@ impl MidiKeyRange {
     }
     fn validate(self) -> Result<(), AudioError> {
         if self.low > self.high || self.high > 127 {
-            return Err(invalid(
-                "key and velocity ranges must be ordered within 0..=127",
-            ));
+            return Err(invalid("key and velocity ranges must be ordered within 0..=127"));
         }
         Ok(())
     }
@@ -121,9 +119,7 @@ impl MidiSampleOptions {
                     .checked_add(region.length_frames)
                     .is_none_or(|end| end > frames)
         }) {
-            return Err(invalid(
-                "sample loop must be nonempty and contained in the PCM",
-            ));
+            return Err(invalid("sample loop must be nonempty and contained in the PCM"));
         }
         Ok(())
     }
@@ -179,11 +175,7 @@ impl MidiSampleBank {
     /// builds without the `wav` feature return UnsupportedFormat. Unknown
     /// extension chunks and Level 2 paths in hybrid banks are skipped;
     /// instruments without any Level 1 region are rejected.
-    pub fn from_dls(
-        memory: &AudioMemory,
-        bytes: &[u8],
-        options: MidiBankOptions,
-    ) -> Result<Self, AudioError> {
+    pub fn from_dls(memory: &AudioMemory, bytes: &[u8], options: MidiBankOptions) -> Result<Self, AudioError> {
         options.validate()?;
         #[cfg(feature = "wav")]
         {
@@ -239,28 +231,22 @@ fn definitions_storage_bytes(
     capacity: usize,
     instruments: &[MidiInstrument],
 ) -> Result<u64, AudioError> {
-    let (regions, names) =
-        instruments
-            .iter()
-            .try_fold((0usize, 0usize), |(regions, names), instrument| {
-                Ok::<_, AudioError>((
-                    regions
-                        .checked_add(instrument.regions.capacity())
-                        .ok_or_else(|| invalid("sample-bank region capacity overflow"))?,
-                    names
-                        .checked_add(instrument.name.capacity())
-                        .ok_or_else(|| invalid("sample-bank name capacity overflow"))?,
-                ))
-            })?;
+    let (regions, names) = instruments
+        .iter()
+        .try_fold((0usize, 0usize), |(regions, names), instrument| {
+            Ok::<_, AudioError>((
+                regions
+                    .checked_add(instrument.regions.capacity())
+                    .ok_or_else(|| invalid("sample-bank region capacity overflow"))?,
+                names
+                    .checked_add(instrument.name.capacity())
+                    .ok_or_else(|| invalid("sample-bank name capacity overflow"))?,
+            ))
+        })?;
     storage_bytes(samples, capacity, regions, names)
 }
 
-pub fn storage_bytes(
-    samples: usize,
-    instruments: usize,
-    regions: usize,
-    names: usize,
-) -> Result<u64, AudioError> {
+pub fn storage_bytes(samples: usize, instruments: usize, regions: usize, names: usize) -> Result<u64, AudioError> {
     [
         (samples, size_of::<AudioClip>() + size_of::<usize>()),
         (instruments, size_of::<MidiInstrument>()),
@@ -268,15 +254,12 @@ pub fn storage_bytes(
         (names, 1),
     ]
     .into_iter()
-    .try_fold(
-        arc_storage_bytes::<Data>() as u64,
-        |total, (count, width)| {
-            (count as u64)
-                .checked_mul(width as u64)
-                .and_then(|bytes| total.checked_add(bytes))
-                .ok_or_else(|| invalid("sample-bank metadata size overflow"))
-        },
-    )
+    .try_fold(arc_storage_bytes::<Data>() as u64, |total, (count, width)| {
+        (count as u64)
+            .checked_mul(width as u64)
+            .and_then(|bytes| total.checked_add(bytes))
+            .ok_or_else(|| invalid("sample-bank metadata size overflow"))
+    })
 }
 
 fn validate_sample(clip: &AudioClip) -> Result<(), AudioError> {
@@ -292,9 +275,7 @@ fn validate_sample(clip: &AudioClip) -> Result<(), AudioError> {
         || !clip.duration.is_finite()
         || clip.duration < 0.0
     {
-        return Err(invalid(
-            "sample PCM must have a consistent mono or stereo format",
-        ));
+        return Err(invalid("sample PCM must have a consistent mono or stereo format"));
     }
     Ok(())
 }
@@ -341,9 +322,7 @@ impl MidiSampleBankInternal for MidiSampleBank {
             || instruments.is_empty()
             || instruments.len() > options.max_instruments as usize
         {
-            return Err(invalid(
-                "sample or instrument count is empty or exceeds its budget",
-            ));
+            return Err(invalid("sample or instrument count is empty or exceeds its budget"));
         }
         storage.grow_to(definitions_storage_bytes(
             samples.capacity(),
@@ -390,9 +369,7 @@ impl MidiSampleBankInternal for MidiSampleBank {
                 || instrument.name.len() > 4096
                 || instrument.regions.is_empty()
             {
-                return Err(invalid(
-                    "invalid instrument locale, name or empty region list",
-                ));
+                return Err(invalid("invalid instrument locale, name or empty region list"));
             }
             region_count = region_count
                 .checked_add(instrument.regions.len())
@@ -412,10 +389,7 @@ impl MidiSampleBankInternal for MidiSampleBank {
             }
         }
         instruments.sort_unstable_by_key(locale);
-        if instruments
-            .windows(2)
-            .any(|pair| locale(&pair[0]) == locale(&pair[1]))
-        {
+        if instruments.windows(2).any(|pair| locale(&pair[0]) == locale(&pair[1])) {
             return Err(invalid("instrument bank/program locales must be unique"));
         }
         memory.admit(&samples)?;

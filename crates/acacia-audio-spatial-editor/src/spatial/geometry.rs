@@ -43,8 +43,7 @@ impl Ray {
         let between = self.origin - origin;
         let cosine = self.direction.dot(axis);
         let denominator = 1.0 - cosine * cosine;
-        (denominator > 1e-6)
-            .then(|| (between.dot(axis) - cosine * between.dot(self.direction)) / denominator)
+        (denominator > 1e-6).then(|| (between.dot(axis) - cosine * between.dot(self.direction)) / denominator)
     }
 
     /// Where the ray crosses the plane through `origin` facing `normal`.
@@ -113,14 +112,7 @@ pub(crate) struct Segment {
 
 /// The circle of `radius` around `center` in the plane of the unit vectors
 /// `u` and `v`.
-pub(crate) fn circle(
-    center: Vec3,
-    u: Vec3,
-    v: Vec3,
-    radius: f32,
-    color: Color,
-    out: &mut Vec<Segment>,
-) {
+pub(crate) fn circle(center: Vec3, u: Vec3, v: Vec3, radius: f32, color: Color, out: &mut Vec<Segment>) {
     let point = |step: usize| {
         let angle = step as f32 / CIRCLE_SEGMENTS as f32 * std::f32::consts::TAU;
         center + (u * angle.cos() + v * angle.sin()) * radius
@@ -133,13 +125,7 @@ pub(crate) fn circle(
 }
 
 /// Three circles of `radius` around `center`, across the pose's axes.
-pub(crate) fn wire_sphere(
-    center: Vec3,
-    pose: Pose,
-    radius: f32,
-    color: Color,
-    out: &mut Vec<Segment>,
-) {
+pub(crate) fn wire_sphere(center: Vec3, pose: Pose, radius: f32, color: Color, out: &mut Vec<Segment>) {
     let [x, y, z] = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| pose.direction(axis));
     for (u, v) in [(x, y), (x, z), (y, z)] {
         circle(center, u, v, radius, color, out);
@@ -148,13 +134,7 @@ pub(crate) fn wire_sphere(
 
 /// The twelve edges of a box of `half_extents` around `center`, turned by
 /// `rotation`.
-pub(crate) fn wire_box(
-    center: Vec3,
-    half_extents: Vec3,
-    rotation: Quat,
-    color: Color,
-    out: &mut Vec<Segment>,
-) {
+pub(crate) fn wire_box(center: Vec3, half_extents: Vec3, rotation: Quat, color: Color, out: &mut Vec<Segment>) {
     let corner = |index: usize| {
         let sign = |bit: usize| if index & bit == 0 { -1.0 } else { 1.0 };
         center + rotation * (half_extents * Vec3::new(sign(1), sign(2), sign(4)))

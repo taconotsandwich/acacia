@@ -3,9 +3,7 @@ use std::path::PathBuf;
 use super::dotnet_command::{build_failure, build_project};
 use super::managed_coreclr::{build_coreclr_project, publish_coreclr_self_contained};
 use super::managed_metadata::{emit_script_metadata, reset_metadata_assembly_list};
-use super::managed_packages::{
-    ensure_web_has_no_package_script_exports, resolve_package_script_projects,
-};
+use super::managed_packages::{ensure_web_has_no_package_script_exports, resolve_package_script_projects};
 use super::managed_source_generator::{
     ensure_source_generator_dll, inject_source_generator_targets, msbuild_absolute_path,
 };
@@ -15,8 +13,7 @@ use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
 use super::{BuildContext, CliError, resolve_engine_paths, workspace_root};
 use crate::platform::{
-    BuildProfile, ManagedHostMode, TargetPlatform, resolve_managed_host_mode,
-    resolve_requested_runtime,
+    BuildProfile, ManagedHostMode, TargetPlatform, resolve_managed_host_mode, resolve_requested_runtime,
 };
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 
@@ -27,8 +24,7 @@ pub(super) struct ManagedBuildOutput {
 }
 
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
-    let mut defines =
-        managed_engine_package_defines_for_build(&ctx.engine_packages, ctx.is_server());
+    let mut defines = managed_engine_package_defines_for_build(&ctx.engine_packages, ctx.is_server());
     if ctx.is_server() {
         defines.push_str(";ACACIA_SERVER");
     }
@@ -80,12 +76,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
 
     if ctx.target == TargetPlatform::Web {
         if let Some(csproj) = csproj {
-            let paths = refresh_project_directory_build_props(
-                ctx,
-                Some(&csproj),
-                &package_script_projects,
-                None,
-            )?;
+            let paths = refresh_project_directory_build_props(ctx, Some(&csproj), &package_script_projects, None)?;
             let metadata_assembly_list = ctx.cache_dir.join("script-metadata/web-assemblies.txt");
             build_web_csharp_project(
                 ctx,
@@ -142,19 +133,11 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         &package_defines,
         ctx.test_host == Some(super::context::TestBuildHost::App),
     )?;
-    let engine_paths = refresh_project_directory_build_props(
-        ctx,
-        Some(&csproj),
-        &package_script_projects,
-        Some(player_engine_dll),
-    )?;
+    let engine_paths =
+        refresh_project_directory_build_props(ctx, Some(&csproj), &package_script_projects, Some(player_engine_dll))?;
     let metadata_assembly_list = ctx.cache_dir.join("script-metadata/game-assemblies.txt");
     let build_props = if project_tests {
-        super::managed_testing::prepare_test_build_props(
-            ctx,
-            &engine_paths.engine_dll,
-            &package_defines,
-        )?
+        super::managed_testing::prepare_test_build_props(ctx, &engine_paths.engine_dll, &package_defines)?
     } else {
         ctx.project_dir.join("Directory.Build.props")
     };
@@ -168,11 +151,9 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     // can opt into a single NativeAOT shared library. Device targets that cannot
     // JIT (Android has no CoreCLR, iOS forbids JIT) always AOT-compile. Web
     // returned earlier and never reaches the resolver.
-    let requested_runtime = resolve_requested_runtime(
-        ctx.managed_mode_override,
-        ctx.manifest.scripting.runtime.as_deref(),
-    )
-    .map_err(|err| CliError::Other(err.to_string()))?;
+    let requested_runtime =
+        resolve_requested_runtime(ctx.managed_mode_override, ctx.manifest.scripting.runtime.as_deref())
+            .map_err(|err| CliError::Other(err.to_string()))?;
     let host_mode = resolve_managed_host_mode(
         ctx.target,
         ctx.profile,
@@ -240,9 +221,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
             )
             .msbuild_property(
                 "DirectoryBuildPropsPath",
-                msbuild_absolute_path(&build_props)?
-                    .to_string_lossy()
-                    .into_owned(),
+                msbuild_absolute_path(&build_props)?.to_string_lossy().into_owned(),
             )
             .prepend_path(nativeaot_path_prepends.clone());
         let result = builder.build();
@@ -271,8 +250,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     Ok(ManagedBuildOutput {
         scripts_dir: output_dir,
         host_mode: Some(host_mode),
-        coreclr_entry_assembly: (!use_aot)
-            .then(|| acacia_project::scaffold::csproj_assembly_name(&csproj)),
+        coreclr_entry_assembly: (!use_aot).then(|| acacia_project::scaffold::csproj_assembly_name(&csproj)),
     })
 }
 
@@ -348,8 +326,7 @@ fn refresh_project_directory_build_props(
             ensure_engine_dll_for_scripts(ctx)?;
             resolve_engine_paths(exact_engine_dll).ok_or_else(|| {
                 CliError::Other(
-                    "Acacia.Engine.dll not found; build dotnet/Acacia/Engine or set ACACIA_ENGINE_DIR"
-                        .to_string(),
+                    "Acacia.Engine.dll not found; build dotnet/Acacia/Engine or set ACACIA_ENGINE_DIR".to_string(),
                 )
             })?
         }
@@ -425,12 +402,11 @@ fn build_managed_engine_dll(
     Ok(dll)
 }
 
-fn require_weaver_dll(
-    paths: &acacia_project::scaffold::EnginePaths,
-) -> Result<&std::path::Path, CliError> {
-    paths.weaver_dll.as_deref().ok_or_else(|| {
-        CliError::Other("Acacia.Weaver.dll is required for shipped metadata extraction".to_string())
-    })
+fn require_weaver_dll(paths: &acacia_project::scaffold::EnginePaths) -> Result<&std::path::Path, CliError> {
+    paths
+        .weaver_dll
+        .as_deref()
+        .ok_or_else(|| CliError::Other("Acacia.Weaver.dll is required for shipped metadata extraction".to_string()))
 }
 
 fn ensure_engine_dll_for_scripts(ctx: &BuildContext) -> Result<(), CliError> {

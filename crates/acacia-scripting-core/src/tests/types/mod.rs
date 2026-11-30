@@ -33,10 +33,7 @@ fn ffi_transform_size() {
 
 #[test]
 fn ffi_component_type_id_size() {
-    assert_eq!(
-        mem::size_of::<FfiComponentTypeId>(),
-        mem::size_of::<usize>()
-    );
+    assert_eq!(mem::size_of::<FfiComponentTypeId>(), mem::size_of::<usize>());
 }
 
 #[test]

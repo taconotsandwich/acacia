@@ -19,22 +19,19 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
-    take_commands,
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 use acacia_tilemap::BoundsInt;
 use acacia_tilemap::tilemap3d::{
-    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, Tilemap3D,
-    Tileset3D,
+    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, Tilemap3D, Tileset3D,
 };
 use acacia_tilemap3d_ffi::{
-    DOMAIN_FFI_EXPORTS, acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells,
-    acacia_tilemap3d_compress_bounds, acacia_tilemap3d_get_cast_shadows,
-    acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile,
-    acacia_tilemap3d_get_used_cell_count, acacia_tilemap3d_get_used_cells,
-    acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds,
-    acacia_tilemap3d_set_cast_shadows, acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile,
+    DOMAIN_FFI_EXPORTS, acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells, acacia_tilemap3d_compress_bounds,
+    acacia_tilemap3d_get_cast_shadows, acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_cell_size,
+    acacia_tilemap3d_get_tile, acacia_tilemap3d_get_used_cell_count, acacia_tilemap3d_get_used_cells,
+    acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds, acacia_tilemap3d_set_cast_shadows,
+    acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile,
 };
 use glam::{IVec3, Vec3};
 
@@ -113,11 +110,7 @@ fn orientation(index: u8) -> CellOrientation {
 }
 
 fn ffi(v: Vec3) -> FfiVec3 {
-    FfiVec3 {
-        x: v.x,
-        y: v.y,
-        z: v.z,
-    }
+    FfiVec3 { x: v.x, y: v.y, z: v.z }
 }
 
 fn vec3(v: FfiVec3) -> Vec3 {
@@ -135,10 +128,7 @@ fn tile_at(entity: FfiEntity, cell: IVec3) -> (i32, u8) {
 
 fn cell_bounds(entity: FfiEntity) -> BoundsInt {
     let mut out = Slot::new([i32::MIN; 6]);
-    assert_eq!(
-        acacia_tilemap3d_get_cell_bounds(entity, out.out()),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_tilemap3d_get_cell_bounds(entity, out.out()), StatusCode::Ok);
     let [x, y, z, width, height, depth] = out.get();
     BoundsInt::new(IVec3::new(x, y, z), IVec3::new(width, height, depth))
 }
@@ -178,9 +168,7 @@ unsafe fn read_used_cells(
     // SAFETY: the caller upholds this function's contract.
     let status = unsafe {
         match tile_id {
-            Some(id) => {
-                acacia_tilemap3d_get_used_cells_by_tile(entity, id, out, capacity, count.out())
-            }
+            Some(id) => acacia_tilemap3d_get_used_cells_by_tile(entity, id, out, capacity, count.out()),
             None => acacia_tilemap3d_get_used_cells(entity, out, capacity, count.out()),
         }
     };
@@ -217,10 +205,7 @@ fn ffi_set_tile_grows_cell_bounds() {
         assert_eq!(cell_bounds(entity), bounds([-1, -1, 0], [4, 3, 6]));
 
         // Clearing a cell outside the bounds leaves them alone.
-        assert_eq!(
-            set_tile(entity, IVec3::new(40, 0, 0), -1, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(set_tile(entity, IVec3::new(40, 0, 0), -1, 0), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), bounds([-1, -1, 0], [4, 3, 6]));
 
         // A tile the bounds cannot grow to hold is refused, not wrapped.
@@ -264,10 +249,7 @@ fn ffi_cell_writes_reject_bad_ids_orientations_and_pointers() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let cell = IVec3::ZERO;
-        let entity = spawn_tilemap(
-            loaded_tileset(),
-            &[(cell, TileCell3D::new(1, orientation(2)))],
-        );
+        let entity = spawn_tilemap(loaded_tileset(), &[(cell, TileCell3D::new(1, orientation(2)))]);
 
         assert_eq!(set_tile(entity, cell, 2, 0), StatusCode::InvalidArgument);
         assert_eq!(set_tile(entity, cell, -2, 0), StatusCode::InvalidArgument);
@@ -331,10 +313,7 @@ fn ffi_missing_component_and_dead_entity_report_their_status() {
             acacia_tilemap3d_get_tile(bare, 0, 0, 0, tile.out(), turn.out()),
             StatusCode::ComponentNotFound
         );
-        assert_eq!(
-            set_tile(bare, IVec3::ZERO, -1, 0),
-            StatusCode::ComponentNotFound
-        );
+        assert_eq!(set_tile(bare, IVec3::ZERO, -1, 0), StatusCode::ComponentNotFound);
         assert_eq!(
             acacia_tilemap3d_set_cast_shadows(bare, 1),
             StatusCode::ComponentNotFound
@@ -346,10 +325,7 @@ fn ffi_missing_component_and_dead_entity_report_their_status() {
             acacia_tilemap3d_get_tile(entity, 0, 0, 0, tile.out(), turn.out()),
             StatusCode::EntityDead
         );
-        assert_eq!(
-            acacia_tilemap3d_clear_all_cells(entity),
-            StatusCode::EntityDead
-        );
+        assert_eq!(acacia_tilemap3d_clear_all_cells(entity), StatusCode::EntityDead);
     })
     .expect("no world is bound");
 }
@@ -360,10 +336,7 @@ fn ffi_set_tile_requires_a_loaded_tileset_only_for_real_ids() {
     enter_world(&mut world, |_| {
         let bare = Handle::<Tileset3D>::new(AssetId::new());
         let cell = IVec3::new(1, 1, 1);
-        let entity = spawn_tilemap(
-            bare,
-            &[(cell, TileCell3D::new(0, CellOrientation::IDENTITY))],
-        );
+        let entity = spawn_tilemap(bare, &[(cell, TileCell3D::new(0, CellOrientation::IDENTITY))]);
 
         assert_eq!(set_tile(entity, cell, 0, 0), StatusCode::InvalidArgument);
         assert_eq!(
@@ -409,14 +382,8 @@ fn ffi_box_fill_and_used_cells_cover_the_box() {
         assert!(used_cells(entity, Some(7)).is_empty());
 
         // Filling with -1 clears the box; the bounds stay.
-        assert_eq!(
-            box_fill(entity, bounds([0, 0, 0], [2, 1, 2]), -1, 0),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            used_cells(entity, None),
-            vec![IVec3::new(0, 0, 2), IVec3::new(1, 0, 2)]
-        );
+        assert_eq!(box_fill(entity, bounds([0, 0, 0], [2, 1, 2]), -1, 0), StatusCode::Ok);
+        assert_eq!(used_cells(entity, None), vec![IVec3::new(0, 0, 2), IVec3::new(1, 0, 2)]);
         assert_eq!(cell_bounds(entity), area);
     })
     .expect("no world is bound");
@@ -427,16 +394,10 @@ fn ffi_clear_resize_and_compress_bounds() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let one = TileCell3D::new(1, CellOrientation::IDENTITY);
-        let entity = spawn_tilemap(
-            loaded_tileset(),
-            &[(IVec3::ZERO, one), (IVec3::new(3, 2, 1), one)],
-        );
+        let entity = spawn_tilemap(loaded_tileset(), &[(IVec3::ZERO, one), (IVec3::new(3, 2, 1), one)]);
         assert_eq!(cell_bounds(entity), bounds([0, 0, 0], [4, 3, 2]));
 
-        assert_eq!(
-            resize_bounds(entity, bounds([1, 1, 1], [4, 4, 4])),
-            StatusCode::Ok
-        );
+        assert_eq!(resize_bounds(entity, bounds([1, 1, 1], [4, 4, 4])), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), bounds([1, 1, 1], [4, 4, 4]));
         assert_eq!(tile_at(entity, IVec3::ZERO), (-1, 0));
         assert_eq!(tile_at(entity, IVec3::new(3, 2, 1)), (1, 0));
@@ -466,41 +427,26 @@ fn ffi_deferred_edits_read_through_then_flush() {
 
         assert_eq!(set_tile(entity, IVec3::ZERO, 0, 5), StatusCode::Ok);
         assert_eq!(tile_at(entity, IVec3::ZERO), (0, 5));
-        assert_eq!(
-            box_fill(entity, bounds([0, 0, 0], [2, 1, 1]), 1, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(box_fill(entity, bounds([0, 0, 0], [2, 1, 1]), 1, 0), StatusCode::Ok);
         assert_eq!(tile_at(entity, IVec3::ZERO), (1, 0));
         assert_eq!(tile_at(entity, next), (1, 0));
         assert_eq!(acacia_tilemap3d_clear_all_cells(entity), StatusCode::Ok);
         assert_eq!(tile_at(entity, IVec3::ZERO), (-1, 0));
         assert_eq!(set_tile(entity, next, 0, 3), StatusCode::Ok);
         assert_eq!(tile_at(entity, next), (0, 3));
-        assert_eq!(
-            resize_bounds(entity, bounds([1, 0, 0], [1, 1, 1])),
-            StatusCode::Ok
-        );
+        assert_eq!(resize_bounds(entity, bounds([1, 0, 0], [1, 1, 1])), StatusCode::Ok);
         assert_eq!(tile_at(entity, next), (0, 3));
         assert_eq!(tile_at(entity, IVec3::ZERO), (-1, 0));
         assert_eq!(acacia_tilemap3d_compress_bounds(entity), StatusCode::Ok);
 
         let size = Vec3::splat(2.0);
-        assert_eq!(
-            acacia_tilemap3d_set_cell_size(entity, ffi(size)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tilemap3d_set_cell_size(entity, ffi(size)), StatusCode::Ok);
         assert_eq!(acacia_tilemap3d_set_cast_shadows(entity, 0), StatusCode::Ok);
         let mut out = Slot::new(ffi(Vec3::NAN));
-        assert_eq!(
-            acacia_tilemap3d_get_cell_size(entity, out.out()),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tilemap3d_get_cell_size(entity, out.out()), StatusCode::Ok);
         assert_eq!(vec3(out.get()), size);
         let mut cast = Slot::new(u8::MAX);
-        assert_eq!(
-            acacia_tilemap3d_get_cast_shadows(entity, cast.out()),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tilemap3d_get_cast_shadows(entity, cast.out()), StatusCode::Ok);
         assert_eq!(cast.get(), 0);
 
         // Bad writes are still refused at call time.
@@ -550,8 +496,8 @@ fn ffi_deferred_edits_read_through_then_flush() {
 #[test]
 fn ffi_domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
-        .expect("the tilemap3d sources are readable");
+    let unregistered =
+        unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS).expect("the tilemap3d sources are readable");
     assert!(
         unregistered.is_empty(),
         "unregistered tilemap3d FFI exports: {unregistered:?}"

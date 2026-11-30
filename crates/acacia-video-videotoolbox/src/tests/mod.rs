@@ -1,6 +1,4 @@
-use acacia_video::{
-    DecodeBackend, DecodeRequest, Unsupported, VideoAudioCodec, VideoCodec, VideoContainer,
-};
+use acacia_video::{DecodeBackend, DecodeRequest, Unsupported, VideoAudioCodec, VideoCodec, VideoContainer};
 
 use super::backend;
 use crate::hardware::VideoToolboxBackend;
@@ -26,27 +24,16 @@ fn constructor_matches_supported_target() {
 fn probe_matches_software_media_answers_and_is_not_terminal() {
     let backend = VideoToolboxBackend;
     assert_eq!(
-        backend.probe(&DecodeRequest::new(
-            VideoCodec::Vp9,
-            VideoContainer::Mp4,
-            64,
-            64,
-        )),
+        backend.probe(&DecodeRequest::new(VideoCodec::Vp9, VideoContainer::Mp4, 64, 64,)),
         Err(Unsupported::Codec(VideoCodec::Vp9))
     );
     assert_eq!(
-        backend.probe(&DecodeRequest::new(
-            VideoCodec::Av1,
-            VideoContainer::Ogg,
-            64,
-            64,
-        )),
+        backend.probe(&DecodeRequest::new(VideoCodec::Av1, VideoContainer::Ogg, 64, 64,)),
         Err(Unsupported::Container(VideoContainer::Ogg))
     );
     assert_eq!(
         backend.probe(
-            &DecodeRequest::new(VideoCodec::Av1, VideoContainer::Mp4, 64, 64)
-                .with_audio(Some(VideoAudioCodec::Aac))
+            &DecodeRequest::new(VideoCodec::Av1, VideoContainer::Mp4, 64, 64).with_audio(Some(VideoAudioCodec::Aac))
         ),
         Err(Unsupported::AudioCodec(VideoAudioCodec::Aac))
     );
@@ -64,9 +51,9 @@ mod apple {
 
     use acacia_video::decode::av1::Av1Backend;
     use acacia_video::{
-        BackendId, BackendPolicy, BackendRegistry, DeclineReason, DecodeBackend, DecodeOptions,
-        DecodeRequest, FileSource, FramePayload, SelectionError, Unsupported, VideoCodec,
-        VideoContainer, VideoDecoder, VideoFrame, VideoSource, Yuv420Planes,
+        BackendId, BackendPolicy, BackendRegistry, DeclineReason, DecodeBackend, DecodeOptions, DecodeRequest,
+        FileSource, FramePayload, SelectionError, Unsupported, VideoCodec, VideoContainer, VideoDecoder, VideoFrame,
+        VideoSource, Yuv420Planes,
     };
 
     use super::backend;
@@ -80,10 +67,7 @@ mod apple {
         let backend = backend().expect("Apple targets carry the VideoToolbox backend");
         let result = backend.probe(&request());
         eprintln!("VideoToolbox AV1 hardware probe: {result:?}");
-        assert!(matches!(
-            result,
-            Ok(()) | Err(Unsupported::NoDeviceSupport(_))
-        ));
+        assert!(matches!(result, Ok(()) | Err(Unsupported::NoDeviceSupport(_))));
     }
 
     #[test]
@@ -104,12 +88,7 @@ mod apple {
                 .iter()
                 .all(|frame| (frame.width, frame.height) == (WIDTH, HEIGHT))
         );
-        assert!(
-            decoder
-                .next_frame()
-                .expect("stable end of stream")
-                .is_none()
-        );
+        assert!(decoder.next_frame().expect("stable end of stream").is_none());
     }
 
     #[test]
@@ -126,8 +105,7 @@ mod apple {
 
         match probe {
             Ok(()) => {
-                let (mut decoder, selection) =
-                    opened.expect("a positive probe must not fall through or fail to open");
+                let (mut decoder, selection) = opened.expect("a positive probe must not fall through or fail to open");
                 assert_eq!(selection.chosen, BackendId::VideoToolbox);
                 assert!(selection.declined.is_empty());
                 assert!(decoder.next_frame().expect("hardware decode").is_some());
@@ -135,9 +113,7 @@ mod apple {
             Err(Unsupported::NoDeviceSupport(detail)) => {
                 eprintln!("VideoToolbox AV1 hardware unavailable: {detail}");
                 let SelectionError::NoBackend(declined) = (match opened {
-                    Ok(_) => panic!(
-                        "forcing an unavailable backend selected a decoder instead of failing"
-                    ),
+                    Ok(_) => panic!("forcing an unavailable backend selected a decoder instead of failing"),
                     Err(error) => error,
                 }) else {
                     panic!("forcing the registered backend returned an unexpected error")
@@ -145,10 +121,7 @@ mod apple {
                 assert_eq!(declined.len(), 2);
                 assert_eq!(declined[0].backend, BackendId::VideoToolbox);
                 assert_eq!(declined[1].backend, BackendId::Av1Software);
-                assert_eq!(
-                    declined[1].reason,
-                    DeclineReason::Probe(Unsupported::Disabled)
-                );
+                assert_eq!(declined[1].reason, DeclineReason::Probe(Unsupported::Disabled));
             }
             other => panic!("valid AV1 fixture request was declined unexpectedly: {other:?}"),
         }
@@ -241,8 +214,7 @@ mod apple {
     }
 
     fn fixture_path() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4")
     }
 
     fn decode_all(decoder: &mut dyn VideoDecoder) -> Vec<VideoFrame> {

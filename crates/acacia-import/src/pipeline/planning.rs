@@ -1,17 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-};
+use acacia_asset::{AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest};
 use acacia_core::{AssetId, DependencyGraph};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::failure::{FailingSource, action_failure, project_failure, source_failure};
 use super::selection::expanded_source_paths;
 use super::{
-    ImportBatchAction, ImportBatchProgress, ImportBatchProgressReporter, ImportPipeline,
-    PublishedImportGraph, current_source_key,
+    ImportBatchAction, ImportBatchProgress, ImportBatchProgressReporter, ImportPipeline, PublishedImportGraph,
+    current_source_key,
 };
 
 mod batch_graph;
@@ -62,9 +60,7 @@ impl ImportBatchPlan {
         self.actions
             .iter()
             .enumerate()
-            .filter_map(|(index, action)| {
-                action.as_ref().map(|action| action.progress_action(index))
-            })
+            .filter_map(|(index, action)| action.as_ref().map(|action| action.progress_action(index)))
             .collect()
     }
 
@@ -133,8 +129,7 @@ impl ImportPipeline {
                 let registry_path = self
                     .registry_asset_path(path)
                     .expect("discovered import sources are canonical asset paths");
-                AssetKey::project(&registry_path)
-                    .expect("discovered import sources form canonical project keys")
+                AssetKey::project(&registry_path).expect("discovered import sources form canonical project keys")
             })
             .collect::<BTreeSet<_>>();
         reporter.emit(ImportBatchProgress::PlanExpanded {
@@ -161,10 +156,7 @@ impl ImportPipeline {
                 .collect::<Vec<_>>();
             let candidates = self.analyze_import_files(&files)?;
             let prerequisites = self.current_prerequisite_sources(&candidates);
-            let additions = prerequisites
-                .difference(&source_keys)
-                .cloned()
-                .collect::<Vec<_>>();
+            let additions = prerequisites.difference(&source_keys).cloned().collect::<Vec<_>>();
             if additions.is_empty() {
                 return self.finish_import_candidates(candidates);
             }
@@ -186,10 +178,7 @@ impl ImportPipeline {
             .collect()
     }
 
-    fn finish_import_candidates(
-        &mut self,
-        mut candidates: Vec<Candidate>,
-    ) -> Result<ImportBatchPlan, ImportFailure> {
+    fn finish_import_candidates(&mut self, mut candidates: Vec<Candidate>) -> Result<ImportBatchPlan, ImportFailure> {
         candidates.sort_by(|left, right| left.planned.source_key().cmp(right.planned.source_key()));
         validate_unique_candidates(&candidates, &self.project_root, &self.target)?;
 
@@ -210,16 +199,14 @@ impl ImportPipeline {
                     .collect::<Vec<_>>()
             })
             .collect::<Vec<_>>();
-        let retained =
-            retained_claim_roots(&source_keys, &claims, &self.project_root, &self.target)?;
+        let retained = retained_claim_roots(&source_keys, &claims, &self.project_root, &self.target)?;
         let mut claimed_owner_by_source = BTreeMap::new();
         for (index, retained) in retained.iter().copied().enumerate() {
             if !retained {
                 continue;
             }
             for claimed in &claims[index] {
-                let previous =
-                    claimed_owner_by_source.insert(claimed.clone(), source_keys[index].clone());
+                let previous = claimed_owner_by_source.insert(claimed.clone(), source_keys[index].clone());
                 assert!(
                     previous.is_none(),
                     "validated retained claim roots assign one owner per claimed source"
@@ -232,10 +219,7 @@ impl ImportPipeline {
             if retained[index] {
                 retained_candidates.push(candidate);
             } else {
-                claimed_candidates.insert(
-                    candidate.planned.source_key().clone(),
-                    candidate.planned.asset_id,
-                );
+                claimed_candidates.insert(candidate.planned.source_key().clone(), candidate.planned.asset_id);
                 self.manifest.remove_source(candidate.planned.source_key());
             }
         }
@@ -255,17 +239,9 @@ impl ImportPipeline {
         let published_graph = PublishedImportGraph::from_manifest(&self.manifest, &self.registry);
         let candidate_sources_by_id = candidates
             .iter()
-            .map(|candidate| {
-                (
-                    candidate.planned.asset_id,
-                    candidate.planned.source_key().clone(),
-                )
-            })
+            .map(|candidate| (candidate.planned.asset_id, candidate.planned.source_key().clone()))
             .collect::<HashMap<_, _>>();
-        let candidate_sources = candidate_sources_by_id
-            .values()
-            .cloned()
-            .collect::<BTreeSet<_>>();
+        let candidate_sources = candidate_sources_by_id.values().cloned().collect::<BTreeSet<_>>();
         let current_claim_owners = candidates
             .iter()
             .flat_map(|candidate| {
@@ -275,12 +251,7 @@ impl ImportPipeline {
                     .source_inputs()
                     .iter()
                     .filter(|input| input.is_claimed())
-                    .map(|input| {
-                        (
-                            input.source_key().clone(),
-                            candidate.planned.source_key().clone(),
-                        )
-                    })
+                    .map(|input| (input.source_key().clone(), candidate.planned.source_key().clone()))
             })
             .fold(
                 BTreeMap::<AssetKey, BTreeSet<AssetKey>>::new(),
@@ -314,9 +285,7 @@ impl ImportPipeline {
                     && let Some(source) = project_source_key(entry.key().as_str())
                     && (candidate_sources.contains(&source)
                         || self.manifest.get(&source).is_some()
-                        || !published_graph
-                            .claimed_owners_for_source(&source)
-                            .is_empty()
+                        || !published_graph.claimed_owners_for_source(&source).is_empty()
                         || self
                             .registry
                             .lookup_by_key(&source)
@@ -336,9 +305,7 @@ impl ImportPipeline {
                     };
                     if candidate_sources.contains(&source)
                         || self.manifest.get(&source).is_some()
-                        || !published_graph
-                            .claimed_owners_for_source(&source)
-                            .is_empty()
+                        || !published_graph.claimed_owners_for_source(&source).is_empty()
                         || self
                             .registry
                             .lookup_by_key(&source)
@@ -403,20 +370,18 @@ impl ImportPipeline {
                 AssetRegistryError::InvalidAssetKey(error.to_string()),
             )
         })?;
-        let binding = self
-            .register_imported_source(path, &registry_path)
-            .map_err(|error| {
-                source_failure(
-                    FailingSource {
-                        key: Some(&source_key),
-                        ..FailingSource::at(path)
-                    },
-                    &self.target,
-                    ImportFailurePhase::Preparation,
-                    ImportFailureKind::InvalidInput,
-                    error,
-                )
-            })?;
+        let binding = self.register_imported_source(path, &registry_path).map_err(|error| {
+            source_failure(
+                FailingSource {
+                    key: Some(&source_key),
+                    ..FailingSource::at(path)
+                },
+                &self.target,
+                ImportFailurePhase::Preparation,
+                ImportFailureKind::InvalidInput,
+                error,
+            )
+        })?;
         let asset_id = self
             .registry
             .lookup_by_path(&registry_path)
@@ -434,10 +399,7 @@ impl ImportPipeline {
         })
     }
 
-    fn analyze_registered_import(
-        &self,
-        registered: RegisteredImport,
-    ) -> Result<Candidate, ImportFailure> {
+    fn analyze_registered_import(&self, registered: RegisteredImport) -> Result<Candidate, ImportFailure> {
         let RegisteredImport {
             path,
             relative_path,
@@ -463,21 +425,11 @@ impl ImportPipeline {
                     error,
                 )
             })?;
-        let analysis = self
-            .importer_registry
-            .analyze_action(&importer_id, &request)?;
-        let planning_action = self.importer_registry.materialize_analyzed_action(
-            &importer_id,
-            &request,
-            &analysis,
-            &self.manifest,
-        )?;
-        validate_no_same_source_dependencies(
-            &path,
-            &planning_action,
-            &self.registry,
-            &self.manifest,
-        )?;
+        let analysis = self.importer_registry.analyze_action(&importer_id, &request)?;
+        let planning_action =
+            self.importer_registry
+                .materialize_analyzed_action(&importer_id, &request, &analysis, &self.manifest)?;
+        validate_no_same_source_dependencies(&path, &planning_action, &self.registry, &self.manifest)?;
 
         Ok(Candidate {
             planned: PlannedImport {
@@ -502,10 +454,7 @@ fn retain_prerequisite_source(
     prerequisites: &mut BTreeSet<AssetKey>,
 ) {
     let published_owners = published_graph.claimed_owners_for_source(&source);
-    if published_owners
-        .iter()
-        .any(|owner| !candidate_sources.contains(owner))
-    {
+    if published_owners.iter().any(|owner| !candidate_sources.contains(owner)) {
         prerequisites.extend(published_owners);
         return;
     }

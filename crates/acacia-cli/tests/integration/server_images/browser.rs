@@ -39,19 +39,14 @@ impl Browser {
         let evidence = self.browser.evaluate(
             "({result:globalThis.acaciaGameplayResult,errors:globalThis.acaciaGameplayErrors,secure:globalThis.isSecureContext,webgpu:!!navigator.gpu,userAgent:navigator.userAgent})",
         );
-        self.browser
-            .screenshot(&self.directory.join("completed.png"));
+        self.browser.screenshot(&self.directory.join("completed.png"));
         fs::write(
             self.directory.join("evidence.json"),
             serde_json::to_vec_pretty(&evidence).unwrap(),
         )
         .unwrap();
         assert_eq!(evidence["errors"], json!([]), "{evidence}");
-        assert_eq!(
-            self.browser.errors(),
-            Vec::<String>::new(),
-            "browser exceptions"
-        );
+        assert_eq!(self.browser.errors(), Vec::<String>::new(), "browser exceptions");
         assert_eq!(evidence["secure"], true, "{evidence}");
         assert_eq!(evidence["webgpu"], true, "{evidence}");
         assert_eq!(evidence["result"]["Succeeded"], true, "{evidence}");

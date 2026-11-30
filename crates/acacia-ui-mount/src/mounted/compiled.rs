@@ -148,10 +148,7 @@ impl super::MountedUiInstance {
     /// The writable text slot of `element`, or `None` when its content is not
     /// a slot a consumer may replace.
     pub fn text_slot(&self, element: u32) -> Option<UiTextSlot> {
-        self.text_slots
-            .iter()
-            .find(|slot| slot.element == element)
-            .copied()
+        self.text_slots.iter().find(|slot| slot.element == element).copied()
     }
 
     /// The binding slot `id` names, and where it stands in the slot table.
@@ -173,13 +170,8 @@ impl super::MountedUiInstance {
     }
 
     /// Every element that projects the collection `id`, in document order.
-    pub(crate) fn collection_views_of(
-        &self,
-        id: UiCollectionId,
-    ) -> impl Iterator<Item = &UiCollectionView> {
-        self.collection_views
-            .iter()
-            .filter(move |view| view.collection == id)
+    pub(crate) fn collection_views_of(&self, id: UiCollectionId) -> impl Iterator<Item = &UiCollectionView> {
+        self.collection_views.iter().filter(move |view| view.collection == id)
     }
 
     /// Whether this document projects the collection `id` anywhere.
@@ -192,9 +184,7 @@ impl super::MountedUiInstance {
     /// A name bound by several elements is one slot: one write drives every
     /// element that carries it.
     pub fn bindings_of(&self, slot: u32) -> impl Iterator<Item = &UiBinding> {
-        self.bound_elements
-            .iter()
-            .filter(move |binding| binding.slot == slot)
+        self.bound_elements.iter().filter(move |binding| binding.slot == slot)
     }
 }
 
@@ -235,9 +225,7 @@ pub(crate) fn push_compiled_node(
         let node = compiled.node(id).expect("validated compiled node");
         mounted[id.index() as usize] = Some(index);
         let mut dom = match &node.kind {
-            CompiledNodeKind::Text(text) => {
-                DomNode::new_text(compiled.strings().get(*text).unwrap_or_default())
-            }
+            CompiledNodeKind::Text(text) => DomNode::new_text(compiled.strings().get(*text).unwrap_or_default()),
             CompiledNodeKind::Element(element) => {
                 let mut dom = DomNode::new(compiled.string(element.tag));
                 dom.id = element.dom_id.map(|id| compiled.string(id).to_owned());
@@ -272,13 +260,7 @@ pub(crate) fn push_compiled_node(
             nodes[parent as usize].children.push(index);
         }
         if let CompiledNodeKind::Element(element) = &node.kind {
-            pending.extend(
-                element
-                    .children
-                    .iter()
-                    .rev()
-                    .map(|child| (*child, Some(index))),
-            );
+            pending.extend(element.children.iter().rev().map(|child| (*child, Some(index))));
         }
     }
     root

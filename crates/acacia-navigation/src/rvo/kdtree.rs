@@ -10,8 +10,7 @@ impl KdTree2D {
     pub(crate) fn build(positions: &[(Vec2, usize)]) -> Self {
         let points: Vec<_> = positions.iter().map(|(p, _)| p.to_array()).collect();
         Self {
-            tree: ImmutableKdTree::new_from_slice(&points)
-                .expect("agent count fits generated item indices"),
+            tree: ImmutableKdTree::new_from_slice(&points).expect("agent count fits generated item indices"),
             positions: positions.to_vec(),
         }
     }

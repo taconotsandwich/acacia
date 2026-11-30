@@ -1,8 +1,7 @@
 use acacia_graph::GraphValue;
 
 use super::super::{
-    BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskClaim, BehaviorTaskFieldKind,
-    BehaviorTaskManifestStatus,
+    BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskClaim, BehaviorTaskFieldKind, BehaviorTaskManifestStatus,
 };
 use super::{MANIFEST, load_manifest};
 
@@ -60,15 +59,11 @@ fn no_manifest_is_absent_rather_than_broken() {
 #[test]
 fn a_manifest_that_cannot_be_used_is_broken_with_its_reason() {
     assert!(!broken_reason("{ not json").is_empty());
-    assert!(
-        broken_reason(r#"{"schemaVersion":2,"tasks":[],"leaves":[]}"#).contains("schema version")
-    );
+    assert!(broken_reason(r#"{"schemaVersion":2,"tasks":[],"leaves":[]}"#).contains("schema version"));
     let task = r#"{"id":"a","fullName":"A","name":"A","category":null,"tooltip":null,"fields":[]}"#;
     assert!(
-        broken_reason(&format!(
-            r#"{{"schemaVersion":1,"leaves":[],"tasks":[{task},{task}]}}"#
-        ))
-        .contains("declared twice")
+        broken_reason(&format!(r#"{{"schemaVersion":1,"leaves":[],"tasks":[{task},{task}]}}"#))
+            .contains("declared twice")
     );
     assert!(
         broken_reason(
@@ -94,18 +89,9 @@ fn a_field_the_runtime_could_not_take_breaks_the_manifest() {
             r#"{"name":"A","kind":"bool","required":true,"default":true}"#,
             "required",
         ),
-        (
-            r#"{"name":"A","kind":"curve","required":true}"#,
-            "unknown kind",
-        ),
-        (
-            r#"{"name":"A","kind":"assetRef","required":true}"#,
-            "asset type",
-        ),
-        (
-            r#"{"name":"A","kind":"enum","values":[],"required":true}"#,
-            "enum type",
-        ),
+        (r#"{"name":"A","kind":"curve","required":true}"#, "unknown kind"),
+        (r#"{"name":"A","kind":"assetRef","required":true}"#, "asset type"),
+        (r#"{"name":"A","kind":"enum","values":[],"required":true}"#, "enum type"),
         (r#"{"name":"é","kind":"bool","required":true}"#, "property"),
     ] {
         let reason = broken_reason(&task_with_field(field));
@@ -120,10 +106,7 @@ fn an_optional_field_defaulting_to_null_starts_unset() {
     ));
 
     assert_eq!(catalog.status(), &BehaviorTaskManifestStatus::Loaded);
-    let field = catalog
-        .task("a")
-        .and_then(|task| task.field("Clip"))
-        .expect("Clip");
+    let field = catalog.task("a").and_then(|task| task.field("Clip")).expect("Clip");
     assert!(!field.required);
     assert_eq!(field.default, None);
 }
@@ -134,10 +117,7 @@ fn an_asset_field_expects_the_catalog_key_the_manifest_names() {
         r#"{"name":"Clip","kind":"assetRef","assetType":"acacia.game.clip","required":false}"#,
     ));
 
-    let field = catalog
-        .task("a")
-        .and_then(|task| task.field("Clip"))
-        .expect("Clip");
+    let field = catalog.task("a").and_then(|task| task.field("Clip")).expect("Clip");
     let BehaviorTaskFieldKind::AssetRef { expected } = &field.kind else {
         panic!("Clip is an asset field");
     };
@@ -157,10 +137,7 @@ fn a_field_declares_where_its_choices_come_from_and_what_it_claims() {
     ));
 
     assert_eq!(catalog.status(), &BehaviorTaskManifestStatus::Loaded);
-    let name = catalog
-        .task("a")
-        .and_then(|task| task.field("Name"))
-        .expect("Name");
+    let name = catalog.task("a").and_then(|task| task.field("Name")).expect("Name");
     assert_eq!(
         name.choices,
         Some(BehaviorTaskChoices {
@@ -188,10 +165,7 @@ fn a_choice_or_claim_naming_what_its_task_lacks_breaks_the_manifest() {
     let asset = r#"{"name":"Source","kind":"assetRef","assetType":"t","required":false},
         {"name":"Mode","kind":"enum","enumType":"M","values":["A"],"required":false},"#;
     for (declared, expected) in [
-        (
-            r#""choices":{"domain":"d","source":"s","from":[]}"#,
-            "no field",
-        ),
+        (r#""choices":{"domain":"d","source":"s","from":[]}"#, "no field"),
         (
             r#""choices":{"domain":"d","source":"s","from":["Mode"]}"#,
             "no asset field",
@@ -205,10 +179,7 @@ fn a_choice_or_claim_naming_what_its_task_lacks_breaks_the_manifest() {
             "filters by",
         ),
         (r#""claim":{"group":"g","with":["Absent"]}"#, "claims with"),
-        (
-            r#""claim":{"group":"g","heldWhile":"Mode"}"#,
-            "holds its claim",
-        ),
+        (r#""claim":{"group":"g","heldWhile":"Mode"}"#, "holds its claim"),
         (
             r#""claim":{"group":"g","heldWhile":"Mode","heldValue":"Absent"}"#,
             "holds its claim",
@@ -219,8 +190,7 @@ fn a_choice_or_claim_naming_what_its_task_lacks_breaks_the_manifest() {
         ),
         (r#""claim":{"group":"g","nonsense":true}"#, "nonsense"),
     ] {
-        let fields =
-            format!(r#"{asset}{{"name":"Name","kind":"string","required":false,{declared}}}"#);
+        let fields = format!(r#"{asset}{{"name":"Name","kind":"string","required":false,{declared}}}"#);
         let reason = broken_reason(&task_with_fields(&fields));
         assert!(reason.contains(expected), "{declared}: {reason}");
     }

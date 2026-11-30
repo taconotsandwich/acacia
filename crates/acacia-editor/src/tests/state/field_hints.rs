@@ -35,14 +35,8 @@ fn hinted_state(fields: Vec<FieldDescriptor>) -> EditorState {
     descriptor.fields.clone_from(&fields);
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
-    let mut mover = ScriptBehaviorEntry::managed(
-        "Game.Mover",
-        "Mover",
-        1,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
+    let mut mover =
+        ScriptBehaviorEntry::managed("Game.Mover", "Mover", 1, 0, crate::state::ScriptDimension::General).unwrap();
     mover.descriptor.fields = fields;
     let mut state = EditorState::default();
     attach_world_document(&mut state);
@@ -50,10 +44,7 @@ fn hinted_state(fields: Vec<FieldDescriptor>) -> EditorState {
     state.set_script_behavior_manifest(vec![mover], None);
     let id = Uuid::from_u128(0x7).to_string();
     let mut node = Node::new(&id, "Hinted");
-    for (owner, tables) in [
-        ("Health", &mut node.components),
-        ("Game.Mover", &mut node.scripts),
-    ] {
+    for (owner, tables) in [("Health", &mut node.components), ("Game.Mover", &mut node.scripts)] {
         tables.insert(
             owner.to_string(),
             acacia_binary::Value::Table(acacia_binary::Table::new()),
@@ -85,10 +76,7 @@ fn inspector_name_labels_the_row() {
         field(
             "hp",
             FieldType::I64,
-            &[(
-                "InspectorName",
-                serde_json::json!({ "displayName": "Hit Points" }),
-            )],
+            &[("InspectorName", serde_json::json!({ "displayName": "Hit Points" }))],
         ),
         field(
             "speed",
@@ -98,11 +86,7 @@ fn inspector_name_labels_the_row() {
         field("armor", FieldType::F32, &[]),
     ]);
     for owner in OWNERS {
-        assert_eq!(
-            labels(&state, owner),
-            ["Hit Points", "SPEED", "ARMOR"],
-            "{owner}"
-        );
+        assert_eq!(labels(&state, owner), ["Hit Points", "SPEED", "ARMOR"], "{owner}");
     }
 }
 
@@ -118,11 +102,7 @@ fn inspector_order_sorts_the_rows() {
         field("tied", FieldType::F32, &order(0)),
     ]);
     for owner in OWNERS {
-        assert_eq!(
-            labels(&state, owner),
-            ["EARLY", "PLAIN", "TIED", "LATE"],
-            "{owner}"
-        );
+        assert_eq!(labels(&state, owner), ["EARLY", "PLAIN", "TIED", "LATE"], "{owner}");
     }
 }
 
@@ -176,12 +156,8 @@ fn range_bounds_the_row_and_clamps_its_values() {
         ("speed", "-3", acacia_binary::Value::Float(0.5)),
         ("speed", "1.25", acacia_binary::Value::Float(1.25)),
     ] {
-        state
-            .set_node_component_field(&id, "Health", field, value)
-            .unwrap();
-        state
-            .set_node_script_field(&id, "Game.Mover", field, value)
-            .unwrap();
+        state.set_node_component_field(&id, "Health", field, value).unwrap();
+        state.set_node_script_field(&id, "Game.Mover", field, value).unwrap();
         let node = &state.nodes[0];
         assert_eq!(node.components["Health"][field], clamped, "Health {value}");
         assert_eq!(node.scripts["Game.Mover"][field], clamped, "Mover {value}");
@@ -206,14 +182,8 @@ fn range_on_an_array_bounds_and_clamps_its_elements() {
     for tables in [&mut node.components, &mut node.scripts] {
         for table in tables.values_mut() {
             let table = table.as_table_mut().unwrap();
-            table.insert(
-                "weights".into(),
-                values(vec![acacia_binary::Value::Float(0.5); 2]),
-            );
-            table.insert(
-                "counts".into(),
-                values(vec![acacia_binary::Value::Integer(3)]),
-            );
+            table.insert("weights".into(), values(vec![acacia_binary::Value::Float(0.5); 2]));
+            table.insert("counts".into(), values(vec![acacia_binary::Value::Integer(3)]));
         }
     }
     state.set_nodes(vec![node]);
@@ -239,12 +209,8 @@ fn range_on_an_array_bounds_and_clamps_its_elements() {
         ("weights[1]", "4", acacia_binary::Value::Float(1.0)),
         ("counts[0]", "-3", acacia_binary::Value::Integer(0)),
     ] {
-        state
-            .set_node_component_field(&id, "Health", field, value)
-            .unwrap();
-        state
-            .set_node_script_field(&id, "Game.Mover", field, value)
-            .unwrap();
+        state.set_node_component_field(&id, "Health", field, value).unwrap();
+        state.set_node_script_field(&id, "Game.Mover", field, value).unwrap();
         let (root, index) = field.trim_end_matches(']').split_once('[').unwrap();
         let index = index.parse::<usize>().unwrap();
         let node = &state.nodes[0];
@@ -268,19 +234,14 @@ fn shown(state: &EditorState, owner: &str) -> Vec<String> {
         .collect()
 }
 
-fn section_rows(
-    state: &EditorState,
-    owner: &str,
-) -> Vec<crate::presentation::inspector::InspectorRow> {
+fn section_rows(state: &EditorState, owner: &str) -> Vec<crate::presentation::inspector::InspectorRow> {
     let snapshot = state.snapshot();
     let options = crate::presentation::inspector::InspectorOptions::from_snapshot(&snapshot);
     snapshot
         .inspector_sections
         .iter()
         .filter(|section| section.component == owner)
-        .flat_map(|section| {
-            crate::presentation::inspector::inspector_section_rows(section, &options)
-        })
+        .flat_map(|section| crate::presentation::inspector::inspector_section_rows(section, &options))
         .collect()
 }
 
@@ -293,11 +254,7 @@ fn group_folds_its_rows_under_a_header() {
     let mut state = hinted_state(vec![
         field("hp", FieldType::I64, &[]),
         field("speed", FieldType::F32, &group("Motion")),
-        field(
-            "drag",
-            FieldType::F32,
-            &[("EndGroup", serde_json::Value::Null)],
-        ),
+        field("drag", FieldType::F32, &[("EndGroup", serde_json::Value::Null)]),
         field("armor", FieldType::F32, &[]),
         field("tint", FieldType::F32, &group("Look")),
         field("glow", FieldType::F32, &group("Glow")),
@@ -310,11 +267,7 @@ fn group_folds_its_rows_under_a_header() {
             .into_iter()
             .map(|row| row.hints.foldout.join("/"))
             .collect::<Vec<_>>();
-        assert_eq!(
-            foldouts,
-            ["", "Motion", "Motion", "", "Look", "Glow"],
-            "{owner}"
-        );
+        assert_eq!(foldouts, ["", "Motion", "Motion", "", "Look", "Glow"], "{owner}");
         assert_eq!(shown(&state, owner), open, "{owner}");
     }
     let motion = section_rows(&state, "Health")
@@ -325,9 +278,7 @@ fn group_folds_its_rows_under_a_header() {
     state.toggle_section_fold(&motion.field_key);
     assert_eq!(
         shown(&state, "Health"),
-        [
-            "HP", "[Motion]", "ARMOR", "[Look]", "TINT", "[Glow]", "GLOW"
-        ]
+        ["HP", "[Motion]", "ARMOR", "[Look]", "TINT", "[Glow]", "GLOW"]
     );
     assert!(
         section_rows(&state, "Health")
@@ -380,10 +331,7 @@ fn a_group_inside_a_table_folds_under_the_tables_foldout() {
     state.toggle_section_fold(&upper.field_key);
     assert!(header(&state, "Upper").collapsed);
     assert!(!header(&state, "Bounds").collapsed);
-    assert_eq!(
-        shown(&state, "Health"),
-        ["HP", "[Bounds]", "LOW", "[Upper]", "ARMOR"]
-    );
+    assert_eq!(shown(&state, "Health"), ["HP", "[Bounds]", "LOW", "[Upper]", "ARMOR"]);
     state.toggle_section_fold(&bounds.field_key);
     assert_eq!(shown(&state, "Health"), ["HP", "[Bounds]", "ARMOR"]);
     state.toggle_section_fold(&upper.field_key);
@@ -444,8 +392,7 @@ fn a_number_row_carries_its_raw_value() {
             .map(|row| (row.field_key, row.value, row.raw_value))
             .collect::<Vec<_>>()
     };
-    let row =
-        |key: &str, value: &str, raw: &str| (key.to_owned(), value.to_owned(), raw.to_owned());
+    let row = |key: &str, value: &str, raw: &str| (key.to_owned(), value.to_owned(), raw.to_owned());
     assert_eq!(
         raw("Health"),
         [

@@ -151,10 +151,7 @@ fn a_circle_is_an_ellipse_that_agrees_with_itself() {
         },
     );
     assert!(tree.contains(circle, [50.0, 20.0]));
-    assert!(
-        tree.contains(circle, [71.0, 71.0]),
-        "inside on the diagonal"
-    );
+    assert!(tree.contains(circle, [71.0, 71.0]), "inside on the diagonal");
     assert!(
         !tree.contains(circle, [72.0, 72.0]),
         "past the radius on the diagonal, though still inside the scissor"
@@ -168,10 +165,7 @@ fn a_rounded_rectangle_cuts_only_its_corners() {
     let mut tree = ClipTree::new();
     let rounded = tree.push_shape(
         ClipId::ROOT,
-        ClipShape::rounded_rect(
-            [0.0, 0.0, 100.0, 100.0],
-            [[20.0; 2], [0.0; 2], [0.0; 2], [0.0; 2]],
-        ),
+        ClipShape::rounded_rect([0.0, 0.0, 100.0, 100.0], [[20.0; 2], [0.0; 2], [0.0; 2], [0.0; 2]]),
     );
 
     assert_eq!(tree.scissor(rounded), Some([0, 0, 100, 100]));
@@ -190,10 +184,7 @@ fn a_rounded_rectangle_cuts_only_its_corners() {
 #[test]
 fn rounding_nothing_leaves_a_plain_rectangle() {
     let rect = [0.0, 0.0, 10.0, 10.0];
-    assert_eq!(
-        ClipShape::rounded_rect(rect, [[0.0; 2]; 4]),
-        ClipShape::Rect(rect)
-    );
+    assert_eq!(ClipShape::rounded_rect(rect, [[0.0; 2]; 4]), ClipShape::Rect(rect));
 
     let mut tree = ClipTree::new();
     let clip = tree.push_shape(ClipId::ROOT, ClipShape::rounded_rect(rect, [[0.0; 2]; 4]));
@@ -207,10 +198,7 @@ fn rounding_nothing_leaves_a_plain_rectangle() {
 
 #[test]
 fn corner_overlap_scales_both_axes_without_capping_individual_corners() {
-    let shape = ClipShape::rounded_rect(
-        [0.0, 0.0, 100.0, 50.0],
-        [[80.0, 10.0], [0.0; 2], [0.0; 2], [0.0; 2]],
-    );
+    let shape = ClipShape::rounded_rect([0.0, 0.0, 100.0, 50.0], [[80.0, 10.0], [0.0; 2], [0.0; 2], [0.0; 2]]);
     assert!(!shape.contains([20.0, 1.0]));
     assert!(shape.contains([2.0, 9.0]));
     assert_eq!(
@@ -352,10 +340,7 @@ fn isolated_content_keeps_only_clips_inside_its_boundary() {
             radii: [[3.0; 2]; 4],
         },
     );
-    assert_eq!(
-        tree.rect_since(inner, boundary),
-        Some([-8.0, -4.0, 50.0, 40.0])
-    );
+    assert_eq!(tree.rect_since(inner, boundary), Some([-8.0, -4.0, 50.0, 40.0]));
     assert_eq!(tree.stencil_chain_since(inner, boundary).len(), 1);
     assert_eq!(tree.stencil_chain(inner).len(), 2);
     assert_eq!(tree.rect_since(boundary, boundary), None);

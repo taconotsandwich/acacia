@@ -55,14 +55,10 @@ fn note_grid_crosses_a_tempo_change_without_resetting_its_phase() {
     let dsp = Arc::new(DspClock::new(48_000));
     let clock = BeatClock::with_tempo_map(
         dsp.clone(),
-        TempoMap::from_segments(vec![
-            TempoSegment::new(0.0, 137.0),
-            TempoSegment::new(3.25, 61.0),
-        ]),
+        TempoMap::from_segments(vec![TempoSegment::new(0.0, 137.0), TempoSegment::new(3.25, 61.0)]),
     );
     let transition = (3.25_f64 * 48_000.0 * 60.0 / 137.0).floor() as u64;
-    let expected =
-        (3.25_f64 * 48_000.0 * 60.0 / 137.0 + 0.5 * 48_000.0 * 60.0 / 61.0).floor() as u64;
+    let expected = (3.25_f64 * 48_000.0 * 60.0 / 137.0 + 0.5 * 48_000.0 * 60.0 / 61.0).floor() as u64;
     dsp.advance(transition + 1);
     assert_eq!(clock.quantize(Quantization::NextDottedEighthNote), expected);
     dsp.advance(expected - dsp.current_samples());
@@ -74,10 +70,7 @@ fn tiny_grids_at_large_clock_values_still_make_forward_progress() {
     let (dsp, mut clock) = test_clock();
     clock.set_bpm(1_440_000.0).unwrap();
     dsp.advance(u64::MAX - 4096);
-    for quantization in [
-        Quantization::NextTick,
-        Quantization::NextThirtySecondNoteTriplet,
-    ] {
+    for quantization in [Quantization::NextTick, Quantization::NextThirtySecondNoteTriplet] {
         assert!(clock.quantize(quantization) >= dsp.current_samples());
     }
 }

@@ -36,10 +36,7 @@ fn editor_viewport_pipeline_routing_is_split_from_app_bootstrap() {
         "{}{}",
         "pipeline::route_editor_viewport_features", "_through_composite,"
     );
-    let route_fn = format!(
-        "{}{}",
-        "route_editor_viewport_features", "_through_composite("
-    );
+    let route_fn = format!("{}{}", "route_editor_viewport_features", "_through_composite(");
 
     assert!(
         app_src.contains(&route_call),

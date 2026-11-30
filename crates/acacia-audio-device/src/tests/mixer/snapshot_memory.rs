@@ -79,9 +79,7 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
         })
         .unwrap();
     let baseline = memory.usage(None).reserved_bytes;
-    mixer
-        .activate_snapshot("Room", acacia_audio_clock::Fade::NONE)
-        .unwrap();
+    mixer.activate_snapshot("Room", acacia_audio_clock::Fade::NONE).unwrap();
     let activation_bytes = memory.usage(None).reserved_bytes - baseline;
     mixer.update_snapshots().unwrap();
     let command = receiver.try_recv().unwrap();
@@ -94,10 +92,7 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
     assert!((expected - acacia_audio_mixer::config::db_to_linear(-12.0)).abs() < 1e-6);
     memory.set_limit(None, retained).unwrap();
     let operations = measure_memory_operations(|| {
-        assert!(matches!(
-            mixer.update_snapshots(),
-            Err(AudioError::MemoryBudget { .. })
-        ));
+        assert!(matches!(mixer.update_snapshots(), Err(AudioError::MemoryBudget { .. })));
     });
     assert_eq!(operations.allocations, 0);
     assert!(receiver.is_empty());
@@ -110,10 +105,7 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
     let command = receiver.try_recv().unwrap();
     let operations = measure_memory_operations(|| engine.apply_command(command).unwrap());
     assert_eq!(operations, MemoryOperations::default());
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        retained - activation_bytes
-    );
+    assert_eq!(memory.usage(None).reserved_bytes, retained - activation_bytes);
     assert_eq!(engine.graph.buses[0].snapshot.gain_at(0), 1.0);
     engine.drain_reclaims();
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
@@ -127,8 +119,7 @@ fn shared_snapshot_serialization_preserves_layers_and_disabled_state_without_all
     let mut bytes = Vec::with_capacity(2048);
     let operations = measure_memory_operations(|| serde_json::to_writer(&mut bytes, &mix).unwrap());
     assert_eq!(operations, MemoryOperations::default());
-    let recorded: acacia_audio_capture::RecordedSnapshotMix =
-        serde_json::from_slice(&bytes).unwrap();
+    let recorded: acacia_audio_capture::RecordedSnapshotMix = serde_json::from_slice(&bytes).unwrap();
     assert!(!recorded.enabled);
     assert_eq!(recorded.layers.len(), 1);
     assert_eq!(recorded.layers[0].volume_db, -12.0);
@@ -153,17 +144,12 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
                 name: name.into(),
                 priority,
                 bus_volumes: vec![],
-                effect_params: values
-                    .iter()
-                    .map(|value| ("Master".into(), 0, 0, *value))
-                    .collect(),
+                effect_params: values.iter().map(|value| ("Master".into(), 0, 0, *value)).collect(),
                 fade_in_seconds: 0.0,
                 fade_out_seconds: 0.0,
             })
             .unwrap();
-        mixer
-            .activate_snapshot(name, acacia_audio_clock::Fade::NONE)
-            .unwrap();
+        mixer.activate_snapshot(name, acacia_audio_clock::Fade::NONE).unwrap();
     }
     mixer.update_snapshots().unwrap();
     while let Ok(command) = receiver.try_recv() {
@@ -178,15 +164,11 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
         (Some("Low"), -1.0, -1.0),
     ] {
         if let Some(name) = release {
-            mixer
-                .deactivate_snapshot(name, acacia_audio_clock::Fade::NONE)
-                .unwrap();
+            mixer.deactivate_snapshot(name, acacia_audio_clock::Fade::NONE).unwrap();
         }
-        let operations =
-            measure_memory_operations(|| mixer.set_effect_param(handle, 0, base).unwrap());
+        let operations = measure_memory_operations(|| mixer.set_effect_param(handle, 0, base).unwrap());
         assert_eq!(operations, MemoryOperations::default());
-        let acacia_audio_mixer::command::AudioCommand::SetBusEffectParam { value, .. } =
-            receiver.try_recv().unwrap()
+        let acacia_audio_mixer::command::AudioCommand::SetBusEffectParam { value, .. } = receiver.try_recv().unwrap()
         else {
             panic!("effect parameter update")
         };
@@ -219,13 +201,8 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
             fade_out_seconds: 0.0,
         })
         .unwrap();
-    mixer
-        .activate_snapshot("Room", acacia_audio_clock::Fade::NONE)
-        .unwrap();
-    assert!(matches!(
-        mixer.update_snapshots(),
-        Err(AudioError::CommandQueueFull)
-    ));
+    mixer.activate_snapshot("Room", acacia_audio_clock::Fade::NONE).unwrap();
+    assert!(matches!(mixer.update_snapshots(), Err(AudioError::CommandQueueFull)));
     engine.apply_command(receiver.try_recv().unwrap()).unwrap();
     mixer.update_snapshots().unwrap();
     assert!(matches!(

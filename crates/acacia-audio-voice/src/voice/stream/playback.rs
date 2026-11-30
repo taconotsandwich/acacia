@@ -50,13 +50,10 @@ impl StreamPlayback {
         if until <= start.max(self.sample) {
             return;
         }
-        let frames = acacia_audio_core::resample::snap_source_frame(
-            self.start + (until - self.sample) as f64 * self.step,
-        )
-        .floor() as u64;
-        self.ring
-            .playback
-            .publish(self.generation, frames.min(self.end));
+        let frames =
+            acacia_audio_core::resample::snap_source_frame(self.start + (until - self.sample) as f64 * self.step)
+                .floor() as u64;
+        self.ring.playback.publish(self.generation, frames.min(self.end));
     }
 }
 
@@ -83,10 +80,9 @@ impl StreamingVoiceSource {
 
     pub fn playback_route(&self) -> StreamPlaybackRoute {
         if !self.ring.deferred_playback.load(Ordering::Acquire) {
-            self.ring.playback.publish(
-                self.generation,
-                self.ring.consumed_frames.load(Ordering::Acquire),
-            );
+            self.ring
+                .playback
+                .publish(self.generation, self.ring.consumed_frames.load(Ordering::Acquire));
             self.ring.deferred_playback.store(true, Ordering::Release);
         }
         StreamPlaybackRoute {
@@ -98,14 +94,7 @@ impl StreamingVoiceSource {
         self.ring.deferred_playback.store(true, Ordering::Release);
         self.delivery = Some(queue);
     }
-    pub fn stage_playback(
-        &self,
-        sample: u64,
-        frames: usize,
-        phase: f64,
-        step: f64,
-        consumed: usize,
-    ) {
+    pub fn stage_playback(&self, sample: u64, frames: usize, phase: f64, step: f64, consumed: usize) {
         let Some(queue) = &self.delivery else {
             return;
         };
@@ -135,8 +124,7 @@ pub struct StreamPlaybackRoute {
 
 impl std::fmt::Debug for StreamPlaybackRoute {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("StreamPlaybackRoute")
-            .finish_non_exhaustive()
+        f.debug_struct("StreamPlaybackRoute").finish_non_exhaustive()
     }
 }
 

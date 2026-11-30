@@ -16,8 +16,7 @@ use acacia_gpu::{GpuDevice, GpuError};
 /// It is this crate's own rather than the engine's configured depth format,
 /// which is not required to have a stencil at all, and it is a format every
 /// WebGPU device is required to support.
-pub const UI_STENCIL_FORMAT: acacia_gpu::api::TextureFormat =
-    acacia_gpu::api::TextureFormat::Depth24PlusStencil8;
+pub const UI_STENCIL_FORMAT: acacia_gpu::api::TextureFormat = acacia_gpu::api::TextureFormat::Depth24PlusStencil8;
 
 /// Everything a pass with a stencil attachment draws with.
 pub struct UiStencilPipelines {
@@ -38,38 +37,14 @@ pub struct UiStencilPipelines {
 /// plain flavours use, since the only thing that differs is the state.
 pub(super) struct UiStencilInputs<'a> {
     pub target_format: acacia_gpu::api::TextureFormat,
-    pub rect: (
-        &'a acacia_gpu::api::PipelineLayout,
-        &'a acacia_gpu::api::ShaderModule,
-    ),
-    pub text: (
-        &'a acacia_gpu::api::PipelineLayout,
-        &'a acacia_gpu::api::ShaderModule,
-    ),
-    pub shadow: (
-        &'a acacia_gpu::api::PipelineLayout,
-        &'a acacia_gpu::api::ShaderModule,
-    ),
-    pub image: (
-        &'a acacia_gpu::api::PipelineLayout,
-        &'a acacia_gpu::api::ShaderModule,
-    ),
-    pub gradient: (
-        &'a acacia_gpu::api::PipelineLayout,
-        &'a acacia_gpu::api::ShaderModule,
-    ),
-    pub composite: (
-        &'a acacia_gpu::api::PipelineLayout,
-        &'a acacia_gpu::api::ShaderModule,
-    ),
-    pub layer_clear: (
-        &'a acacia_gpu::api::PipelineLayout,
-        &'a acacia_gpu::api::ShaderModule,
-    ),
-    pub mask: (
-        &'a acacia_gpu::api::PipelineLayout,
-        &'a acacia_gpu::api::ShaderModule,
-    ),
+    pub rect: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
+    pub text: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
+    pub shadow: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
+    pub image: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
+    pub gradient: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
+    pub composite: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
+    pub layer_clear: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
+    pub mask: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
 }
 
 impl UiStencilPipelines {
@@ -84,22 +59,8 @@ impl UiStencilPipelines {
             0x00,
         );
         Ok(Self {
-            rect: super::create_ui_pipeline(
-                gpu,
-                "ui_rect_stencil",
-                inputs.rect.0,
-                inputs.rect.1,
-                format,
-                Some(test),
-            )?,
-            text: super::create_ui_pipeline(
-                gpu,
-                "ui_text_stencil",
-                inputs.text.0,
-                inputs.text.1,
-                format,
-                Some(test),
-            )?,
+            rect: super::create_ui_pipeline(gpu, "ui_rect_stencil", inputs.rect.0, inputs.rect.1, format, Some(test))?,
+            text: super::create_ui_pipeline(gpu, "ui_text_stencil", inputs.text.0, inputs.text.1, format, Some(test))?,
             shadow: super::create_ui_pipeline(
                 gpu,
                 "ui_shadow_stencil",
@@ -196,10 +157,7 @@ fn face(
 /// The attachment state a stencil pipeline carries. The depth half is along for
 /// the ride -- a stencil has nowhere else to live -- so it is read as always
 /// passing and never written.
-fn state(
-    front: acacia_gpu::api::StencilFaceState,
-    write_mask: u32,
-) -> acacia_gpu::api::DepthStencilState {
+fn state(front: acacia_gpu::api::StencilFaceState, write_mask: u32) -> acacia_gpu::api::DepthStencilState {
     acacia_gpu::api::DepthStencilState {
         format: UI_STENCIL_FORMAT,
         depth_write_enabled: Some(false),

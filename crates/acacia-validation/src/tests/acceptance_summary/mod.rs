@@ -12,10 +12,7 @@ fn summary() -> AcceptanceSummary {
 #[test]
 fn summary_round_trips_through_json() {
     let encoded = serde_json::to_string(&summary()).unwrap();
-    assert_eq!(
-        serde_json::from_str::<AcceptanceSummary>(&encoded).unwrap(),
-        summary()
-    );
+    assert_eq!(serde_json::from_str::<AcceptanceSummary>(&encoded).unwrap(), summary());
 }
 
 #[test]

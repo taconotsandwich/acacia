@@ -5,9 +5,7 @@ use acacia_project::manifest::ProjectManifest;
 
 use acacia_editor::host::command_response;
 use acacia_editor::host::route_args::{optional_string_arg, string_arg};
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 const UI_PACKAGE: &str = "acacia-ui";
 
@@ -43,11 +41,7 @@ const HANDLER: PackageRouteHandler = PackageRouteHandler {
     dispatch,
     query: |_, _, _| None,
 };
-fn dispatch(
-    session: &mut EditorSession,
-    route: PackageRoute,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(route) = UiRoute::from_operation(route.operation) else {
         return EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,
@@ -65,54 +59,27 @@ fn dispatch(
         UiRoute::SetElementField => session.set_ui_document_element_field_route(request),
         UiRoute::SetStylesheetField => session.set_ui_document_stylesheet_field_route(request),
         UiRoute::SetStyleProperty => session.set_ui_document_style_property_route(request),
-        UiRoute::InsertElementTemplate => {
-            session.insert_ui_document_element_template_route(request)
-        }
+        UiRoute::InsertElementTemplate => session.insert_ui_document_element_template_route(request),
         UiRoute::PrepareAuthoringIds => session.prepare_ui_document_authoring_ids_route(request),
     }
 }
-pub(crate) fn create_route(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(crate) fn create_route(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     if let Err(response) = require_ui_package(session) {
         return response;
     }
     session.assets_create_ui_document_route(request)
 }
 trait UiRoutes {
-    fn assets_create_ui_document_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse;
-    fn set_ui_document_element_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse;
-    fn set_ui_document_stylesheet_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse;
-    fn set_ui_document_style_property_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse;
-    fn insert_ui_document_element_template_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse;
-    fn prepare_ui_document_authoring_ids_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse;
-    fn set_css_stylesheet_field_route(&mut self, request: &EditorHostRequest)
-    -> EditorHostResponse;
+    fn assets_create_ui_document_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+    fn set_ui_document_element_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+    fn set_ui_document_stylesheet_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+    fn set_ui_document_style_property_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+    fn insert_ui_document_element_template_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+    fn prepare_ui_document_authoring_ids_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
+    fn set_css_stylesheet_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
 }
 impl UiRoutes for EditorSession {
-    fn assets_create_ui_document_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn assets_create_ui_document_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let name = match string_arg(request, "name") {
             Ok(name) => name,
             Err(response) => return response,
@@ -121,10 +88,7 @@ impl UiRoutes for EditorSession {
         command_response(result, path.map(EditorHostValue::String))
     }
 
-    fn set_ui_document_element_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn set_ui_document_element_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let asset = match string_arg(request, "asset") {
             Ok(asset) => asset,
             Err(response) => return response,
@@ -147,10 +111,7 @@ impl UiRoutes for EditorSession {
         )
     }
 
-    fn set_ui_document_stylesheet_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn set_ui_document_stylesheet_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let asset = match string_arg(request, "asset") {
             Ok(asset) => asset,
             Err(response) => return response,
@@ -173,10 +134,7 @@ impl UiRoutes for EditorSession {
         )
     }
 
-    fn set_ui_document_style_property_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn set_ui_document_style_property_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let asset = match string_arg(request, "asset") {
             Ok(asset) => asset,
             Err(response) => return response,
@@ -199,10 +157,7 @@ impl UiRoutes for EditorSession {
         )
     }
 
-    fn insert_ui_document_element_template_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn insert_ui_document_element_template_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let asset = match string_arg(request, "asset") {
             Ok(asset) => asset,
             Err(response) => return response,
@@ -216,20 +171,14 @@ impl UiRoutes for EditorSession {
         command_response(result, inserted_id.map(EditorHostValue::String))
     }
 
-    fn prepare_ui_document_authoring_ids_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn prepare_ui_document_authoring_ids_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let asset = match string_arg(request, "asset") {
             Ok(asset) => asset,
             Err(response) => return response,
         };
         command_response(self.prepare_ui_document_authoring_ids(&asset), None)
     }
-    fn set_css_stylesheet_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn set_css_stylesheet_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let asset = match string_arg(request, "asset") {
             Ok(asset) => asset,
             Err(response) => return response,

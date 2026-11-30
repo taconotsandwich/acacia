@@ -104,26 +104,24 @@ pub(crate) fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item 
 mod spatial_map;
 pub use spatial_map::{
     acacia_collections_spatial_map_clear, acacia_collections_spatial_map_dispose,
-    acacia_collections_spatial_map_insert, acacia_collections_spatial_map_len,
-    acacia_collections_spatial_map_new, acacia_collections_spatial_map_query_aabb,
-    acacia_collections_spatial_map_query_sphere, acacia_collections_spatial_map_rebuild,
-    acacia_collections_spatial_map_remove, acacia_collections_spatial_map_update,
+    acacia_collections_spatial_map_insert, acacia_collections_spatial_map_len, acacia_collections_spatial_map_new,
+    acacia_collections_spatial_map_query_aabb, acacia_collections_spatial_map_query_sphere,
+    acacia_collections_spatial_map_rebuild, acacia_collections_spatial_map_remove,
+    acacia_collections_spatial_map_update,
 };
 
 mod kd_tree;
 pub use kd_tree::{
-    acacia_collections_kd_tree_build, acacia_collections_kd_tree_dispose,
-    acacia_collections_kd_tree_k_nearest, acacia_collections_kd_tree_len,
-    acacia_collections_kd_tree_nearest, acacia_collections_kd_tree_within_radius,
+    acacia_collections_kd_tree_build, acacia_collections_kd_tree_dispose, acacia_collections_kd_tree_k_nearest,
+    acacia_collections_kd_tree_len, acacia_collections_kd_tree_nearest, acacia_collections_kd_tree_within_radius,
 };
 
 mod bvh_tree;
 pub use bvh_tree::{
-    acacia_collections_bvh_tree_build, acacia_collections_bvh_tree_clear,
-    acacia_collections_bvh_tree_dispose, acacia_collections_bvh_tree_insert,
-    acacia_collections_bvh_tree_len, acacia_collections_bvh_tree_query_aabb,
-    acacia_collections_bvh_tree_raycast, acacia_collections_bvh_tree_rebuild,
-    acacia_collections_bvh_tree_remove, acacia_collections_bvh_tree_update,
+    acacia_collections_bvh_tree_build, acacia_collections_bvh_tree_clear, acacia_collections_bvh_tree_dispose,
+    acacia_collections_bvh_tree_insert, acacia_collections_bvh_tree_len, acacia_collections_bvh_tree_query_aabb,
+    acacia_collections_bvh_tree_raycast, acacia_collections_bvh_tree_rebuild, acacia_collections_bvh_tree_remove,
+    acacia_collections_bvh_tree_update,
 };
 
 acacia_scripting_core::domain_ffi_exports! {

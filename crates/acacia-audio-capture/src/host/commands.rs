@@ -5,10 +5,7 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
         match self {
             Self::SetVoiceSpatial { voice_id, spatial } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceSpatial {
-                    voice_id,
-                    spatial,
-                }
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceSpatial { voice_id, spatial }
             }
             Self::UpdateVoice {
                 source_rotation,
@@ -28,10 +25,7 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
                 spatial,
             },
             Self::SetVoiceMixMatrix { voice_id, matrix } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceMixMatrix {
-                    voice_id,
-                    matrix,
-                }
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceMixMatrix { voice_id, matrix }
             }
             Self::SetVoiceEffectParam {
                 voice_id,
@@ -59,16 +53,10 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::ClearMidiMessages { voice_id }
             }
             Self::SetMidiLooping { voice_id, looping } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetMidiLooping {
-                    voice_id,
-                    looping,
-                }
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetMidiLooping { voice_id, looping }
             }
             Self::SetAmbisonicRotation { voice_id, rotation } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetAmbisonicRotation {
-                    voice_id,
-                    rotation,
-                }
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetAmbisonicRotation { voice_id, rotation }
             }
             Self::SetGranular { voice_id, options } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::SetGranular { voice_id, options }
@@ -82,18 +70,11 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
                 seconds,
                 interpolation_seconds,
             },
-            Self::SetOscillator {
-                voice_id,
-                oscillator,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::SetOscillator {
-                voice_id,
-                oscillator,
-            },
+            Self::SetOscillator { voice_id, oscillator } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetOscillator { voice_id, oscillator }
+            }
             Self::ResetOscillatorPhase { voice_id, phase } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::ResetOscillatorPhase {
-                    voice_id,
-                    phase,
-                }
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::ResetOscillatorPhase { voice_id, phase }
             }
             Self::KeyOffVoice { voice_id } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::KeyOffVoice { voice_id }
@@ -101,21 +82,13 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
             Self::StopVoice { voice_id, fade } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::StopVoice { voice_id, fade }
             }
-            Self::PauseVoice { voice_id } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::PauseVoice { voice_id }
-            }
+            Self::PauseVoice { voice_id } => RecordedAudioCommand::<SourceGraphDefinition<T>>::PauseVoice { voice_id },
             Self::ResumeVoice { voice_id } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::ResumeVoice { voice_id }
             }
-            Self::SetVoiceVolume {
-                voice_id,
-                volume,
-                fade,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceVolume {
-                voice_id,
-                volume,
-                fade,
-            },
+            Self::SetVoiceVolume { voice_id, volume, fade } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceVolume { voice_id, volume, fade }
+            }
             Self::SetVoiceDucking {
                 voice_id,
                 gain,
@@ -127,43 +100,21 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
                 fade,
                 dsp_sample,
             },
-            Self::SetBusModulator {
-                bus,
-                slot,
-                modulator,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::SetBusModulator {
-                bus,
-                slot,
-                modulator,
-            },
-            Self::ControlBusModulator { bus, slot, action } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::ControlBusModulator {
-                    bus,
-                    slot,
-                    action,
-                }
+            Self::SetBusModulator { bus, slot, modulator } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetBusModulator { bus, slot, modulator }
             }
-            Self::ControlVoiceModulator {
-                voice_id,
-                slot,
-                action,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::ControlVoiceModulator {
-                voice_id,
-                slot,
-                action,
-            },
+            Self::ControlBusModulator { bus, slot, action } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::ControlBusModulator { bus, slot, action }
+            }
+            Self::ControlVoiceModulator { voice_id, slot, action } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::ControlVoiceModulator { voice_id, slot, action }
+            }
             Self::SetBusSidechain { bus, sidechain } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::SetBusSidechain { bus, sidechain }
             }
-            Self::SetVoiceTapeSpeed {
-                voice_id,
-                speed,
-                ramp,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceTapeSpeed {
-                voice_id,
-                speed,
-                ramp,
-            },
+            Self::SetVoiceTapeSpeed { voice_id, speed, ramp } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceTapeSpeed { voice_id, speed, ramp }
+            }
             Self::SetVoicePlaybackRate {
                 voice_id,
                 playback_rate,
@@ -186,13 +137,9 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
             Self::SetVoiceCone { voice_id, cone } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceCone { voice_id, cone }
             }
-            Self::SetVoiceOcclusion {
-                voice_id,
-                occlusion,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceOcclusion {
-                voice_id,
-                occlusion,
-            },
+            Self::SetVoiceOcclusion { voice_id, occlusion } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceOcclusion { voice_id, occlusion }
+            }
             Self::SetVoiceListenerOcclusion {
                 voice_id,
                 listener,
@@ -202,13 +149,9 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
                 listener,
                 occlusion,
             },
-            Self::SetVoiceListenerOcclusions {
-                voice_id,
-                occlusion,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceListenerOcclusions {
-                voice_id,
-                occlusion,
-            },
+            Self::SetVoiceListenerOcclusions { voice_id, occlusion } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceListenerOcclusions { voice_id, occlusion }
+            }
             Self::SetBusVolume { bus, volume, fade } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::SetBusVolume { bus, volume, fade }
             }
@@ -216,42 +159,19 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceSend { voice_id, send }
             }
             Self::SetVoiceReverbLevel { voice_id, level } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceReverbLevel {
-                    voice_id,
-                    level,
-                }
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceReverbLevel { voice_id, level }
             }
             Self::SetEffectSidechain { target, slot, key } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetEffectSidechain {
-                    target,
-                    slot,
-                    key,
-                }
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetEffectSidechain { target, slot, key }
             }
-            Self::MoveEffect {
-                target,
-                slot,
-                position,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::MoveEffect {
-                target,
-                slot,
-                position,
-            },
-            Self::SetVoiceEffectBypass {
-                voice_id,
-                slot,
-                bypass,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceEffectBypass {
-                voice_id,
-                slot,
-                bypass,
-            },
+            Self::MoveEffect { target, slot, position } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::MoveEffect { target, slot, position }
+            }
+            Self::SetVoiceEffectBypass { voice_id, slot, bypass } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceEffectBypass { voice_id, slot, bypass }
+            }
             Self::SetBusEffectBypass { bus, slot, bypass } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetBusEffectBypass {
-                    bus,
-                    slot,
-                    bypass,
-                }
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetBusEffectBypass { bus, slot, bypass }
             }
             Self::SetBusSend {
                 source,
@@ -279,13 +199,9 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
             Self::SetListener { index, listener } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::SetListener { index, listener }
             }
-            Self::SetVoiceListeners {
-                voice_id,
-                selection,
-            } => RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceListeners {
-                voice_id,
-                selection,
-            },
+            Self::SetVoiceListeners { voice_id, selection } => {
+                RecordedAudioCommand::<SourceGraphDefinition<T>>::SetVoiceListeners { voice_id, selection }
+            }
             Self::SetMasterVolume { volume } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::SetMasterVolume { volume }
             }
@@ -307,17 +223,11 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
                 looping,
                 loop_region,
             },
-            Self::Playback { playback } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Playback {
-                    playback: playback.rehost::<T>(),
-                }
-            }
-            Self::Prepared { command } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Prepared { command }
-            }
-            Self::Timed { command } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Timed { command }
-            }
+            Self::Playback { playback } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Playback {
+                playback: playback.rehost::<T>(),
+            },
+            Self::Prepared { command } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Prepared { command },
+            Self::Timed { command } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Timed { command },
             Self::Group { group } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Group {
                 group: group.rehost::<T>(),
             },
@@ -326,35 +236,19 @@ impl<H: ControlHost> Rehost for RecordedAudioCommand<SourceGraphDefinition<H>> {
                     replacement: replacement.rehost::<T>(),
                 }
             }
-            Self::Transition { transition } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Transition {
-                    transition: transition.rehost::<T>(),
-                }
-            }
-            Self::Mixer { command } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Mixer { command }
-            }
+            Self::Transition { transition } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Transition {
+                transition: transition.rehost::<T>(),
+            },
+            Self::Mixer { command } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Mixer { command },
             Self::StreamReplacement { replacement } => {
                 RecordedAudioCommand::<SourceGraphDefinition<T>>::StreamReplacement { replacement }
             }
-            Self::Analyzer { command } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Analyzer { command }
-            }
-            Self::Mix { command } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Mix { command }
-            }
-            Self::Spatial { command } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Spatial { command }
-            }
-            Self::Reflect { command } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Reflect { command }
-            }
-            Self::Output { command } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Output { command }
-            }
-            Self::Unavailable { command } => {
-                RecordedAudioCommand::<SourceGraphDefinition<T>>::Unavailable { command }
-            }
+            Self::Analyzer { command } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Analyzer { command },
+            Self::Mix { command } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Mix { command },
+            Self::Spatial { command } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Spatial { command },
+            Self::Reflect { command } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Reflect { command },
+            Self::Output { command } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Output { command },
+            Self::Unavailable { command } => RecordedAudioCommand::<SourceGraphDefinition<T>>::Unavailable { command },
         }
     }
 }

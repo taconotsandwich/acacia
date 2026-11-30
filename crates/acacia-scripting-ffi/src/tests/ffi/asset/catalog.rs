@@ -6,8 +6,8 @@ use acacia_scripting_core::abi::IdOut;
 
 use super::support::with_bound_world;
 use crate::ffi::asset::{
-    acacia_asset_add_catalog, acacia_asset_resident_count, acacia_asset_resolve_key,
-    acacia_asset_type_compatible_ref, acacia_asset_type_name_ref, acacia_asset_unload_label,
+    acacia_asset_add_catalog, acacia_asset_resident_count, acacia_asset_resolve_key, acacia_asset_type_compatible_ref,
+    acacia_asset_type_name_ref, acacia_asset_unload_label,
 };
 use acacia_scripting_core::abi::Out;
 
@@ -47,9 +47,7 @@ fn asset_type_name_ref_no_world_returns_negative() {
     let bytes = [0u8; 16];
     let mut buffer = [0u8; 16];
     // SAFETY: `buffer` is `buffer.len()` writable bytes.
-    let len = unsafe {
-        acacia_asset_type_name_ref(Some(&bytes), buffer.as_mut_ptr(), buffer.len() as i32)
-    };
+    let len = unsafe { acacia_asset_type_name_ref(Some(&bytes), buffer.as_mut_ptr(), buffer.len() as i32) };
     assert_eq!(len, i32::MIN);
 }
 
@@ -59,11 +57,7 @@ fn asset_type_compatible_rejects_blank_requested_type() {
     let type_name = " ";
     // SAFETY: `type_name` is a live UTF-8 string of `type_name.len()` bytes.
     let result = unsafe {
-        acacia_asset_type_compatible_ref(
-            Some(id.uuid().as_bytes()),
-            type_name.as_ptr(),
-            type_name.len() as i32,
-        )
+        acacia_asset_type_compatible_ref(Some(id.uuid().as_bytes()), type_name.as_ptr(), type_name.len() as i32)
     };
     assert_eq!(result, -1);
 }
@@ -168,8 +162,7 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
         compression: Compression::None,
         always_loaded: false,
     };
-    let catalog =
-        BinaryCatalog::from_bytes(&BinaryCatalog::encode(&[entry], &[group]).unwrap()).unwrap();
+    let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&[entry], &[group]).unwrap()).unwrap();
     let mut world = World::new();
     let mut server = AssetServer::new();
     server.add_catalog(catalog);
@@ -188,12 +181,10 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
         );
         assert_eq!(untouched, [0xA5; 16]);
         // SAFETY: a null pointer with length 0 is the empty buffer.
-        let status =
-            unsafe { acacia_asset_resolve_key(std::ptr::null(), 0, Out::from(&mut untouched)) };
+        let status = unsafe { acacia_asset_resolve_key(std::ptr::null(), 0, Out::from(&mut untouched)) };
         assert_eq!(status, StatusCode::InvalidArgument);
         // SAFETY: the export rejects the negative length before reading `key`.
-        let status =
-            unsafe { acacia_asset_resolve_key(key.as_ptr(), -1, Out::from(&mut untouched)) };
+        let status = unsafe { acacia_asset_resolve_key(key.as_ptr(), -1, Out::from(&mut untouched)) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(resolve_key(key, Out::null()), StatusCode::InvalidArgument);
         assert_eq!(untouched, [0xA5; 16]);
@@ -207,10 +198,7 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
 fn packaged_catalog_answers_audio_graph_and_language_requests() {
     use acacia_loader::binary_catalog::BinaryCatalog;
     use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
-    let requested = [
-        "acacia.audio.sourcegraph",
-        "acacia.audio.audiolanguagevariants",
-    ];
+    let requested = ["acacia.audio.sourcegraph", "acacia.audio.audiolanguagevariants"];
     let entries: Vec<CatalogEntry> = requested
         .iter()
         .map(|type_name| CatalogEntry {
@@ -231,8 +219,7 @@ fn packaged_catalog_answers_audio_graph_and_language_requests() {
         compression: Compression::None,
         always_loaded: false,
     };
-    let catalog =
-        BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &[group]).unwrap()).unwrap();
+    let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &[group]).unwrap()).unwrap();
     let mut world = World::new();
     let mut server = AssetServer::new();
     server.add_catalog(catalog);

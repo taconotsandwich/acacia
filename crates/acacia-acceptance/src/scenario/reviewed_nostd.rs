@@ -15,9 +15,7 @@ impl ReviewedNostdScenario {
         match world.scope.plan().scenario_id().as_str() {
             "build-nostd-desktop-001" => Ok(Self::Desktop),
             "build-nostd-bare-001" => Ok(Self::Bare),
-            other => Err(format!(
-                "reviewed no-std binding does not own scenario `{other}`"
-            )),
+            other => Err(format!("reviewed no-std binding does not own scenario `{other}`")),
         }
     }
 }
@@ -62,10 +60,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_nostd(
-        &mut self,
-        assertion: ReviewedNostdAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_nostd(&mut self, assertion: ReviewedNostdAssertion) -> Result<(), String> {
         let scenario = self
             .reviewed_nostd
             .scenario

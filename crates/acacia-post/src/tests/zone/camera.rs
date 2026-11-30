@@ -2,9 +2,7 @@ use super::*;
 use crate::{DepthOfFieldFeature, MotionBlurFeature};
 use acacia_gpu::TexturePool;
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
-use acacia_render::{
-    CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
-};
+use acacia_render::{CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
 use acacia_render3d::{Camera3D, CameraEffects};
 
 fn camera_world(effects: CameraEffects) -> World {
@@ -60,10 +58,7 @@ fn effect_passes(world: &World) -> (bool, bool) {
     DepthOfFieldFeature::new().build(&mut graph, world);
     MotionBlurFeature::new().build(&mut graph, world);
     let names = acacia_render::debug::pass_names(&graph);
-    (
-        names.contains(&"dof_setup"),
-        names.contains(&"motion_blur_color"),
-    )
+    (names.contains(&"dof_setup"), names.contains(&"motion_blur_color"))
 }
 
 fn profile(enabled: bool) -> ZoneProfile {
@@ -133,9 +128,7 @@ fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
     assert!((blur.max_radius - 0.03).abs() < 1e-6);
     assert_eq!(blur.sample_count, 32);
     assert_eq!(
-        crate::dof::current_lens_params(&world, 0.001)
-            .unwrap()
-            .max_radius,
+        crate::dof::current_lens_params(&world, 0.001).unwrap().max_radius,
         0.001
     );
     assert!(crate::dof::current_lens_params(&world, 0.0).is_none());
@@ -165,9 +158,7 @@ fn camera_motion_blur_requests_one_settling_frame_after_a_scene_edit() {
     use acacia_render::{CurrentViewHistory, RenderConvergence};
     let mut world = camera_world(CameraEffects::MOTION_BLUR);
     let key = world.resource::<CurrentViewHistory>().key();
-    let projection = world
-        .resource::<CurrentRenderView>()
-        .unjittered_view_projection;
+    let projection = world.resource::<CurrentRenderView>().unjittered_view_projection;
     let shape = ViewShape {
         render_size: (64, 64),
         output_size: (64, 64),
@@ -197,10 +188,7 @@ fn camera_motion_blur_requests_one_settling_frame_after_a_scene_edit() {
     let convergence = history.state().get_or_default::<RenderConvergence>();
     world.insert_resource(history);
     effect_passes(&world);
-    assert!(
-        convergence.is_converged(),
-        "disabled blur leaves no request"
-    );
+    assert!(convergence.is_converged(), "disabled blur leaves no request");
 }
 
 #[test]
@@ -228,9 +216,7 @@ fn view_camera_effects_stay_suppressed_when_zones_enable_them() {
         "another output in the same world retains normal zone evaluation"
     );
     world.resource_mut::<CurrentRenderCamera>().entity = Some(editor);
-    world
-        .resource_mut::<crate::CameraEffectAvailability>()
-        .enabled = true;
+    world.resource_mut::<crate::CameraEffectAvailability>().enabled = true;
     assert_eq!(effect_passes(&world), (true, true));
     assert_eq!(
         world.get_component::<Camera3D>(editor).unwrap().effects,

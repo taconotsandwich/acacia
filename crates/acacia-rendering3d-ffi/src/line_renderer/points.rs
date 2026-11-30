@@ -34,16 +34,12 @@ fn decode_vec3_list(bytes: &[u8]) -> Vec<glam::Vec3> {
 }
 
 fn overlay_points(entity: acacia_core::Entity) -> Option<Vec<glam::Vec3>> {
-    script_commands::overlay_get_bytes(entity, LINE_POINTS_KEY)
-        .map(|bytes| decode_vec3_list(&bytes))
+    script_commands::overlay_get_bytes(entity, LINE_POINTS_KEY).map(|bytes| decode_vec3_list(&bytes))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_point_count(
-    entity: FfiEntity,
-    count: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_line_renderer3d_set_point_count(entity: FfiEntity, count: i32) -> StatusCode {
     if count < 0 {
         set_last_error("point count cannot be negative");
         return StatusCode::InvalidArgument;

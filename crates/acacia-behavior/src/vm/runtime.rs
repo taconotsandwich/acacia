@@ -3,9 +3,7 @@ use std::sync::Arc;
 
 use crate::bt::{BtResponse, BtRuntimeNodeId};
 use crate::fsm::FsmResponse;
-use crate::{
-    BehaviorGraph, ExecutionPhase, ExitCause, LayerStatus, RegionBody, RootCompletion, StateId,
-};
+use crate::{BehaviorGraph, ExecutionPhase, ExitCause, LayerStatus, RegionBody, RootCompletion, StateId};
 
 use super::arena::{RegionCompletion, RegionMachine, RegionRequest, RuntimeArena, RuntimeId};
 use super::clock::ClockState;
@@ -162,12 +160,10 @@ impl BehaviorVm {
         let RegionBody::Fsm(definition) = self.graph.region(region_id).body() else {
             return Err(VmError::RegionNotFsm(region.to_owned()));
         };
-        let state_id = definition
-            .state_id(state)
-            .ok_or_else(|| VmError::UnknownState {
-                region: region.to_owned(),
-                state: state.to_owned(),
-            })?;
+        let state_id = definition.state_id(state).ok_or_else(|| VmError::UnknownState {
+            region: region.to_owned(),
+            state: state.to_owned(),
+        })?;
         let runtime = match self.arena.active_runtimes(region_id).as_slice() {
             [] => return Err(VmError::InactiveRegion(region.to_owned())),
             [runtime] => *runtime,
@@ -182,11 +178,7 @@ impl BehaviorVm {
         self.drive(request)
     }
 
-    pub fn begin_swap(
-        &mut self,
-        graph: BehaviorGraph,
-        preserve_state: bool,
-    ) -> Result<VmYield, VmError> {
+    pub fn begin_swap(&mut self, graph: BehaviorGraph, preserve_state: bool) -> Result<VmYield, VmError> {
         self.require_idle()?;
         let preserve_state = preserve_state
             .then(|| self.root_state_name().map(str::to_owned))
@@ -211,31 +203,20 @@ impl BehaviorVm {
     pub fn submit(&mut self, result: LeafResult) -> Result<VmYield, VmError> {
         let pending = self.pending.ok_or(VmError::NotWaitingForLeaf)?;
         let request = match (pending, result) {
-            (ExternalPending::FsmCondition(runtime), LeafResult::Condition(value)) => self
-                .arena
-                .resume_fsm(runtime, FsmResponse::Condition(value))?,
-            (ExternalPending::FsmAction(runtime), LeafResult::Action) => self
-                .arena
-                .resume_fsm(runtime, FsmResponse::ActionComplete)?,
-            (ExternalPending::BtCondition(runtime), LeafResult::Condition(value)) => self
-                .arena
-                .resume_bt(runtime, BtResponse::Condition(value))?,
-            (
-                ExternalPending::BtTask { runtime, node, .. },
-                LeafResult::Task(LayerStatus::Running),
-            ) => {
-                debug_assert!(self.arena.bt_task(runtime, node).is_some());
-                self.arena
-                    .resume_bt(runtime, BtResponse::Task(LayerStatus::Running))?
+            (ExternalPending::FsmCondition(runtime), LeafResult::Condition(value)) => {
+                self.arena.resume_fsm(runtime, FsmResponse::Condition(value))?
             }
-            (
-                ExternalPending::BtTask {
-                    runtime,
-                    node,
-                    leaf,
-                },
-                LeafResult::Task(status),
-            ) => {
+            (ExternalPending::FsmAction(runtime), LeafResult::Action) => {
+                self.arena.resume_fsm(runtime, FsmResponse::ActionComplete)?
+            }
+            (ExternalPending::BtCondition(runtime), LeafResult::Condition(value)) => {
+                self.arena.resume_bt(runtime, BtResponse::Condition(value))?
+            }
+            (ExternalPending::BtTask { runtime, node, .. }, LeafResult::Task(LayerStatus::Running)) => {
+                debug_assert!(self.arena.bt_task(runtime, node).is_some());
+                self.arena.resume_bt(runtime, BtResponse::Task(LayerStatus::Running))?
+            }
+            (ExternalPending::BtTask { runtime, node, leaf }, LeafResult::Task(status)) => {
                 let execution = self
                     .arena
                     .end_bt_task(runtime, node)
@@ -272,12 +253,10 @@ impl BehaviorVm {
     pub fn continue_event(&mut self) -> Result<VmYield, VmError> {
         let pending = self.pending.ok_or(VmError::NotWaitingForEvent)?;
         let request = match pending {
-            ExternalPending::FsmStateChange(runtime) => self
-                .arena
-                .resume_fsm(runtime, FsmResponse::StateChangeDelivered)?,
-            ExternalPending::BtLeafAbort(runtime) => self
-                .arena
-                .resume_bt(runtime, BtResponse::LeafAbortDelivered)?,
+            ExternalPending::FsmStateChange(runtime) => {
+                self.arena.resume_fsm(runtime, FsmResponse::StateChangeDelivered)?
+            }
+            ExternalPending::BtLeafAbort(runtime) => self.arena.resume_bt(runtime, BtResponse::LeafAbortDelivered)?,
             ExternalPending::BtTaskExit { runtime, status } => {
                 self.arena.resume_bt(runtime, BtResponse::Task(status))?
             }
@@ -312,14 +291,8 @@ impl BehaviorVm {
         }
     }
 
-    pub(super) fn finish_top(
-        &mut self,
-        completion: RegionCompletion,
-    ) -> Result<TopCompletion, VmError> {
-        let operation = self
-            .operation
-            .take()
-            .expect("behavior operation disappeared");
+    pub(super) fn finish_top(&mut self, completion: RegionCompletion) -> Result<TopCompletion, VmError> {
+        let operation = self.operation.take().expect("behavior operation disappeared");
         match operation.top {
             TopOperation::Feedback { .. } => Err(VmError::RuntimeInvariant(
                 "feedback delivery completed a region operation",
@@ -335,9 +308,7 @@ impl BehaviorVm {
                 if status != LayerStatus::Running {
                     self.record(HistoryEvent::RootCompleted(status));
                 }
-                if status != LayerStatus::Running
-                    && self.graph.root_completion() == RootCompletion::Finish
-                {
+                if status != LayerStatus::Running && self.graph.root_completion() == RootCompletion::Finish {
                     let root = self.arena.root();
                     let request = self.arena.begin_abort(root)?;
                     self.operation = Some(Operation {
@@ -379,10 +350,7 @@ impl BehaviorVm {
                 self.record(HistoryEvent::Reset);
                 Ok(TopCompletion::Yield(VmYield::Complete(self.status)))
             }
-            TopOperation::Swap {
-                graph,
-                preserve_state,
-            } => {
+            TopOperation::Swap { graph, preserve_state } => {
                 if completion != RegionCompletion::Abort {
                     return Err(VmError::RuntimeInvariant(
                         "graph swap teardown completed with the wrong operation",
@@ -421,11 +389,7 @@ impl BehaviorVm {
         }
     }
 
-    fn finish_teardown(
-        &mut self,
-        completion: RegionCompletion,
-        phase: ExecutionPhase,
-    ) -> Result<(), VmError> {
+    fn finish_teardown(&mut self, completion: RegionCompletion, phase: ExecutionPhase) -> Result<(), VmError> {
         if completion != RegionCompletion::Abort {
             return Err(VmError::RuntimeInvariant(
                 "execution teardown completed with the wrong operation",
@@ -472,11 +436,9 @@ impl TopOperation {
             Self::Stop(cause) => *cause,
             Self::Release => ExitCause::OwnerLost,
             Self::Swap { .. } => ExitCause::Replaced,
-            Self::Feedback { .. }
-            | Self::Tick
-            | Self::ForceState
-            | Self::Finish(_)
-            | Self::SwapForce => ExitCause::Preempted,
+            Self::Feedback { .. } | Self::Tick | Self::ForceState | Self::Finish(_) | Self::SwapForce => {
+                ExitCause::Preempted
+            }
         }
     }
 }

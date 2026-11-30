@@ -12,12 +12,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 fn quantize(kind: u8, multiple: u8) -> Result<(u64, f64), StatusCode> {
     let mut sample = 0_u64;
     let mut seconds = 0.0_f64;
-    match acacia_audio_clock_quantize(
-        kind,
-        multiple,
-        Out::from(&mut sample),
-        Out::from(&mut seconds),
-    ) {
+    match acacia_audio_clock_quantize(kind, multiple, Out::from(&mut sample), Out::from(&mut seconds)) {
         StatusCode::Ok => Ok((sample, seconds)),
         status => Err(status),
     }
@@ -30,10 +25,7 @@ fn tick_resolution_crosses_ffi_and_invalid_changes_preserve_the_grid() {
     world.insert_resource(BeatClock::new(dsp.clone()));
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_clock_get_ticks_per_quarter_note(), 480);
-        assert_eq!(
-            acacia_audio_clock_set_ticks_per_quarter_note(24),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_clock_set_ticks_per_quarter_note(24), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_get_ticks_per_quarter_note(), 24);
         dsp.advance(1);
         assert_eq!(quantize(23, 1), Ok((1_000, 1_000.0 / 48_000.0)));
@@ -42,10 +34,7 @@ fn tick_resolution_crosses_ffi_and_invalid_changes_preserve_the_grid() {
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_clock_get_ticks_per_quarter_note(), 24);
-        assert_eq!(
-            acacia_audio_clock_set_ticks_per_quarter_note(u16::MAX),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_clock_set_ticks_per_quarter_note(u16::MAX), StatusCode::Ok);
         assert_eq!(quantize(23, 1).map(|(sample, _)| sample), Ok(1));
     })
     .expect("no world is bound");
@@ -64,8 +53,8 @@ fn note_grids_cross_ffi_at_exact_sample_boundaries() {
     enter_world(&mut world, |_| {
         dsp.advance(1);
         let periods = [
-            96_000, 48_000, 24_000, 12_000, 6_000, 3_000, 144_000, 72_000, 36_000, 18_000, 9_000,
-            4_500, 64_000, 32_000, 16_000, 8_000, 4_000, 2_000, 50,
+            96_000, 48_000, 24_000, 12_000, 6_000, 3_000, 144_000, 72_000, 36_000, 18_000, 9_000, 4_500, 64_000,
+            32_000, 16_000, 8_000, 4_000, 2_000, 50,
         ];
         for (kind, expected) in (5..=23).zip(periods) {
             assert_eq!(
@@ -94,10 +83,7 @@ fn musical_subscriptions_and_catchup_loss_cross_ffi_with_their_grid_identity() {
     world.insert_resource(BeatClock::new(dsp.clone()));
     enter_world(&mut world, |_| {
         for (kind, multiple) in [(23, 1), (14, 1), (4, 3), (24, 5)] {
-            assert_eq!(
-                acacia_audio_clock_subscribe_subdivision(kind, multiple),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_audio_clock_subscribe_subdivision(kind, multiple), StatusCode::Ok);
         }
         assert_eq!(
             acacia_audio_clock_subscribe_subdivision(0, 1),
@@ -107,10 +93,7 @@ fn musical_subscriptions_and_catchup_loss_cross_ffi_with_their_grid_identity() {
             acacia_audio_clock_subscribe_subdivision(24, 0),
             StatusCode::InvalidArgument
         );
-        let mut values = [FfiAudioQuantization {
-            kind: 0,
-            multiple: 0,
-        }; 4];
+        let mut values = [FfiAudioQuantization { kind: 0, multiple: 0 }; 4];
         assert_eq!(
             // SAFETY: `values` is writable for the capacity passed with it.
             unsafe { acacia_audio_clock_get_subdivisions(values.as_mut_ptr(), 4) },
@@ -188,10 +171,7 @@ fn managed_clock_controls_preserve_tempo_continuity_and_quantize_to_exact_sample
             (3, 1, 168_000),
             (4, 3, 120_000),
         ] {
-            assert_eq!(
-                quantize(kind, multiple),
-                Ok((expected, expected as f64 / 48_000.0))
-            );
+            assert_eq!(quantize(kind, multiple), Ok((expected, expected as f64 / 48_000.0)));
         }
         assert_eq!(acacia_audio_clock_set_signature(3, 8), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_get_signature(), 0x0803);
@@ -209,10 +189,7 @@ fn managed_clock_controls_preserve_tempo_continuity_and_quantize_to_exact_sample
             assert_eq!(acacia_audio_clock_set_bpm(bpm), StatusCode::InvalidArgument);
         }
         assert_eq!(acacia_audio_clock_get_bpm(), 60.0);
-        assert_eq!(
-            acacia_audio_clock_set_signature(0, 4),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_clock_set_signature(0, 4), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_clock_get_signature(), 0x0803);
     })
     .expect("no world is bound");
@@ -256,25 +233,13 @@ fn subdivisions_and_output_latency_cross_ffi() {
     let (mut world, _rx) = audio_world();
     let dsp = world.resource::<AudioClock>().0.clone();
     world.insert_resource(BeatClock::new(dsp));
-    let empty = FfiAudioQuantization {
-        kind: 0,
-        multiple: 0,
-    };
+    let empty = FfiAudioQuantization { kind: 0, multiple: 0 };
     let mut divisions = [empty; 4];
     let mut frames = u64::MAX;
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_audio_clock_subscribe_subdivision(24, 16),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_clock_subscribe_subdivision(24, 8),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_clock_subscribe_subdivision(24, 16),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_clock_subscribe_subdivision(24, 16), StatusCode::Ok);
+        assert_eq!(acacia_audio_clock_subscribe_subdivision(24, 8), StatusCode::Ok);
+        assert_eq!(acacia_audio_clock_subscribe_subdivision(24, 16), StatusCode::Ok);
         assert_eq!(
             acacia_audio_clock_subscribe_subdivision(24, 0),
             StatusCode::InvalidArgument
@@ -283,60 +248,30 @@ fn subdivisions_and_output_latency_cross_ffi() {
         // for the capacity passed with it; a negative capacity is refused before
         // any write.
         unsafe {
-            assert_eq!(
-                acacia_audio_clock_get_subdivisions(std::ptr::null_mut(), 0),
-                2
-            );
+            assert_eq!(acacia_audio_clock_get_subdivisions(std::ptr::null_mut(), 0), 2);
             // A buffer short of the count is left alone.
-            assert_eq!(
-                acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), 1),
-                2
-            );
+            assert_eq!(acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), 1), 2);
             assert_eq!(divisions, [empty; 4]);
-            assert_eq!(
-                acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), 4),
-                2
-            );
+            assert_eq!(acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), 4), 2);
             assert_eq!(
                 divisions,
                 [
-                    FfiAudioQuantization {
-                        kind: 24,
-                        multiple: 8
-                    },
-                    FfiAudioQuantization {
-                        kind: 24,
-                        multiple: 16
-                    },
+                    FfiAudioQuantization { kind: 24, multiple: 8 },
+                    FfiAudioQuantization { kind: 24, multiple: 16 },
                     empty,
                     empty
                 ]
             );
-            assert_eq!(
-                acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), -1),
-                -1
-            );
+            assert_eq!(acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), -1), -1);
         }
-        assert_eq!(
-            acacia_audio_clock_unsubscribe_subdivision(24, 8),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_clock_unsubscribe_subdivision(24, 12),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_clock_unsubscribe_subdivision(24, 8), StatusCode::Ok);
+        assert_eq!(acacia_audio_clock_unsubscribe_subdivision(24, 12), StatusCode::Ok);
         assert_eq!(
             // SAFETY: `divisions` is writable for the capacity passed with it.
             unsafe { acacia_audio_clock_get_subdivisions(divisions.as_mut_ptr(), 4) },
             1
         );
-        assert_eq!(
-            divisions[0],
-            FfiAudioQuantization {
-                kind: 24,
-                multiple: 16
-            }
-        );
+        assert_eq!(divisions[0], FfiAudioQuantization { kind: 24, multiple: 16 });
 
         // No output stream runs, so nothing is queued ahead of a device.
         assert_eq!(

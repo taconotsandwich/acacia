@@ -76,11 +76,7 @@ impl LoopbackFabric {
     /// It lets integration tests exercise drop, duplicate, delay, and
     /// reordering behavior without relying on wall-clock timing or a real
     /// network.
-    pub fn faulty_endpoint(
-        &self,
-        addr: SocketAddr,
-        faults: LoopbackFaults,
-    ) -> FaultyLoopbackTransport {
+    pub fn faulty_endpoint(&self, addr: SocketAddr, faults: LoopbackFaults) -> FaultyLoopbackTransport {
         FaultyLoopbackTransport::new(self.endpoint(addr), faults)
     }
 }
@@ -117,9 +113,7 @@ impl LoopbackTransport {
     fn do_connect(&mut self, peer: SocketAddr) -> Result<LoopbackConnId, TransportError> {
         let mut inner = self.fabric.0.lock().unwrap_or_else(|e| e.into_inner());
         if !inner.inboxes.contains_key(&peer) {
-            return Err(TransportError::Other(format!(
-                "no loopback endpoint at {peer}"
-            )));
+            return Err(TransportError::Other(format!("no loopback endpoint at {peer}")));
         }
 
         let local_id = {
@@ -136,10 +130,7 @@ impl LoopbackTransport {
         // pick up its authoritative mapping (instead of guessing by addr,
         // which aliases when one local endpoint has multiple concurrent
         // connections to the same remote).
-        let local = inner
-            .inboxes
-            .get_mut(&self.local_addr)
-            .expect("our endpoint missing");
+        let local = inner.inboxes.get_mut(&self.local_addr).expect("our endpoint missing");
         local.conns.insert(local_id, peer);
         local.peer_conn_for.insert(local_id, peer_id);
         local.pending.push(TransportEvent::Connected {
@@ -147,10 +138,7 @@ impl LoopbackTransport {
             addr: peer,
         });
 
-        let remote = inner
-            .inboxes
-            .get_mut(&peer)
-            .expect("peer endpoint just-checked");
+        let remote = inner.inboxes.get_mut(&peer).expect("peer endpoint just-checked");
         remote.conns.insert(peer_id, self.local_addr);
         remote.peer_conn_for.insert(peer_id, local_id);
         remote.pending.push(TransportEvent::Connected {
@@ -181,8 +169,7 @@ impl Transport for LoopbackTransport {
             let mut inner = self.fabric.0.lock().unwrap_or_else(|e| e.into_inner());
             match inner.inboxes.get_mut(&self.local_addr) {
                 Some(inbox) => {
-                    let events: Vec<TransportEvent<LoopbackConnId>> =
-                        std::mem::take(&mut inbox.pending);
+                    let events: Vec<TransportEvent<LoopbackConnId>> = std::mem::take(&mut inbox.pending);
                     let snapshot: Vec<(LoopbackConnId, SocketAddr)> =
                         inbox.conns.iter().map(|(c, a)| (*c, *a)).collect();
                     let peer_conn_snapshot: Vec<(LoopbackConnId, LoopbackConnId)> =
@@ -203,29 +190,24 @@ impl Transport for LoopbackTransport {
         }
     }
 
-    fn send(
-        &mut self,
-        conn: Self::ConnectionId,
-        channel: ChannelKind,
-        payload: Bytes,
-    ) -> Result<(), TransportError> {
-        let peer = *self.local_conn_to_peer.get(&conn).ok_or_else(|| {
-            TransportError::UnknownConnection(format!("loopback conn {conn} not found"))
-        })?;
+    fn send(&mut self, conn: Self::ConnectionId, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError> {
+        let peer = *self
+            .local_conn_to_peer
+            .get(&conn)
+            .ok_or_else(|| TransportError::UnknownConnection(format!("loopback conn {conn} not found")))?;
         // Authoritative pair mapping. Established at do_connect on both
         // endpoints; we look up directly so that multiple concurrent
         // connections between the same address pair (or self-loop) route to
         // the correct remote conn id.
         let peer_conn = *self.peer_conn_for.get(&conn).ok_or_else(|| {
-            TransportError::UnknownConnection(format!(
-                "loopback peer-conn mapping missing for {conn}"
-            ))
+            TransportError::UnknownConnection(format!("loopback peer-conn mapping missing for {conn}"))
         })?;
 
         let mut inner = self.fabric.0.lock().unwrap_or_else(|e| e.into_inner());
-        let remote = inner.inboxes.get_mut(&peer).ok_or_else(|| {
-            TransportError::UnknownConnection(format!("peer endpoint {peer} gone"))
-        })?;
+        let remote = inner
+            .inboxes
+            .get_mut(&peer)
+            .ok_or_else(|| TransportError::UnknownConnection(format!("peer endpoint {peer} gone")))?;
         remote.pending.push(TransportEvent::Received {
             conn: peer_conn,
             channel,
@@ -364,12 +346,7 @@ impl FaultyLoopbackTransport {
         self.inner.local_addr()
     }
 
-    fn deliver(
-        &mut self,
-        conn: LoopbackConnId,
-        channel: ChannelKind,
-        payload: Bytes,
-    ) -> Result<(), TransportError> {
+    fn deliver(&mut self, conn: LoopbackConnId, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError> {
         if self.faults.delay_polls == 0 {
             return self.inner.send(conn, channel, payload);
         }
@@ -392,14 +369,8 @@ impl FaultyLoopbackTransport {
             if !ready {
                 break;
             }
-            let pending = self
-                .delayed
-                .pop_front()
-                .expect("front was checked as ready");
-            if let Err(e) = self
-                .inner
-                .send(pending.conn, pending.channel, pending.payload)
-            {
+            let pending = self.delayed.pop_front().expect("front was checked as ready");
+            if let Err(e) = self.inner.send(pending.conn, pending.channel, pending.payload) {
                 tracing::warn!(
                     target: "acacia_net::loopback",
                     "dropping delayed loopback send after transport error: {e}"
@@ -426,12 +397,7 @@ impl Transport for FaultyLoopbackTransport {
         self.inner.poll(ctx);
     }
 
-    fn send(
-        &mut self,
-        conn: Self::ConnectionId,
-        channel: ChannelKind,
-        payload: Bytes,
-    ) -> Result<(), TransportError> {
+    fn send(&mut self, conn: Self::ConnectionId, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError> {
         self.send_count = self.send_count.saturating_add(1);
         if self
             .faults

@@ -76,11 +76,7 @@ impl ClipSource {
         };
         // Asset loaders validate payloads once; runtime resolution only checks
         // the source/target binding, not every curve and segment each sample.
-        validate_clip_identity(
-            &clip,
-            target_id,
-            retarget.as_ref().map(|(map, _)| map.as_ref()),
-        )?;
+        validate_clip_identity(&clip, target_id, retarget.as_ref().map(|(map, _)| map.as_ref()))?;
         Ok(LoadedClipSource {
             clip,
             retarget,
@@ -108,8 +104,7 @@ pub struct ClipSamplingScratch {
     /// Whether each map binds its source to a target skeleton.
     bindings: IdentityCache<BindingKey<Skeleton>, Result<(), RetargetError>>,
     /// Each map projected onto the bones a target LOD retains.
-    lod_bindings:
-        IdentityCache<BindingKey<SkeletonLod>, Result<lod::RetargetLodBinding, RetargetError>>,
+    lod_bindings: IdentityCache<BindingKey<SkeletonLod>, Result<lod::RetargetLodBinding, RetargetError>>,
     /// Whether each motion database was baked for a full target skeleton.
     motion_schemas: IdentityCache<(Arc<MotionDatabase>, Arc<Skeleton>), bool>,
 }
@@ -126,20 +121,14 @@ struct IdentityCache<K, V> {
 
 impl<K, V> Default for IdentityCache<K, V> {
     fn default() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
+        Self { entries: Vec::new() }
     }
 }
 
 impl<K, V> IdentityCache<K, V> {
     const CAPACITY: usize = 4;
 
-    fn get_or_insert_with(
-        &mut self,
-        matches: impl Fn(&K) -> bool,
-        insert: impl FnOnce() -> (K, V),
-    ) -> &V {
+    fn get_or_insert_with(&mut self, matches: impl Fn(&K) -> bool, insert: impl FnOnce() -> (K, V)) -> &V {
         let index = match self.entries.iter().position(|(key, _)| matches(key)) {
             Some(index) => index,
             None => {
@@ -164,9 +153,7 @@ impl<T, V> IdentityCache<BindingKey<T>, V> {
     ) -> &V {
         self.get_or_insert_with(
             |(cached_map, cached_source, cached_target)| {
-                Arc::ptr_eq(cached_map, map)
-                    && Arc::ptr_eq(cached_source, source)
-                    && Arc::ptr_eq(cached_target, target)
+                Arc::ptr_eq(cached_map, map) && Arc::ptr_eq(cached_source, source) && Arc::ptr_eq(cached_target, target)
             },
             || ((map.clone(), source.clone(), target.clone()), compute()),
         )
@@ -182,11 +169,7 @@ impl LoadedClipSource<'_> {
         retarget: Option<(Arc<RetargetMap>, Arc<Skeleton>)>,
     ) -> Result<Self, ClipSampleError> {
         clip.validate_tracks()?;
-        validate_clip_identity(
-            &clip,
-            target_id,
-            retarget.as_ref().map(|(map, _)| map.as_ref()),
-        )?;
+        validate_clip_identity(&clip, target_id, retarget.as_ref().map(|(map, _)| map.as_ref()))?;
         Ok(Self {
             clip,
             retarget,
@@ -212,16 +195,12 @@ impl LoadedClipSource<'_> {
         output: &mut PoseBuffer,
         scratch: &mut ClipSamplingScratch,
     ) -> Result<(), ClipSampleError> {
-        let tracks = self
-            .clip
-            .resolve_tracks(self.server, time, &mut scratch.streams)?;
+        let tracks = self.clip.resolve_tracks(self.server, time, &mut scratch.streams)?;
         let time = self.clip.wrap_time(time);
         if let Some((map, source)) = &self.retarget {
             scratch
                 .bindings
-                .binding(map, source, target, || {
-                    map.validate_skeletons(source, target)
-                })
+                .binding(map, source, target, || map.validate_skeletons(source, target))
                 .clone()?;
             let binding = map.bind_validated(source, target);
             scratch.source_pose.clone_from(&source.rest_pose);
@@ -247,9 +226,7 @@ impl LoadedClipSource<'_> {
         scratch: &mut ClipSamplingScratch,
         mut visit: impl FnMut(&str, f32),
     ) -> Result<(), ClipSampleError> {
-        let tracks = self
-            .clip
-            .resolve_tracks(self.server, time, &mut scratch.streams)?;
+        let tracks = self.clip.resolve_tracks(self.server, time, &mut scratch.streams)?;
         let time = self.clip.wrap_time(time);
         for track in &tracks.tracks().morphs {
             visit(&track.target_name, track.weights.sample(time));
@@ -257,11 +234,7 @@ impl LoadedClipSource<'_> {
         Ok(())
     }
 
-    pub fn root_motion_delta(
-        &self,
-        previous: f32,
-        cursor: f32,
-    ) -> Result<RootMotionDelta, ClipSampleError> {
+    pub fn root_motion_delta(&self, previous: f32, cursor: f32) -> Result<RootMotionDelta, ClipSampleError> {
         let delta = self.clip.root_motion_delta(previous, cursor);
         match &self.retarget {
             Some((map, _)) => Ok(map.transfer_root_motion(delta)?),
@@ -288,10 +261,7 @@ fn validate_clip_identity(
                 map: map.target_skeleton(),
             });
         }
-    } else if clip.skeleton_id != AssetId::NIL
-        && target_id != AssetId::NIL
-        && clip.skeleton_id != target_id
-    {
+    } else if clip.skeleton_id != AssetId::NIL && target_id != AssetId::NIL && clip.skeleton_id != target_id {
         return Err(ClipSampleError::MapRequired {
             source_skeleton: clip.skeleton_id,
             target: target_id,
@@ -300,10 +270,7 @@ fn validate_clip_identity(
     Ok(())
 }
 
-pub(crate) fn resolve_asset<T: Asset>(
-    server: &AssetServer,
-    id: AssetId,
-) -> Result<Arc<T>, ClipSampleError> {
+pub(crate) fn resolve_asset<T: Asset>(server: &AssetServer, id: AssetId) -> Result<Arc<T>, ClipSampleError> {
     if id == AssetId::NIL {
         return Err(ClipSampleError::InvalidAssetReference);
     }
@@ -317,9 +284,7 @@ pub(crate) fn resolve_asset<T: Asset>(
             reason: error.to_string(),
         });
     }
-    handle
-        .get()
-        .ok_or(ClipSampleError::Unavailable { asset: id })
+    handle.get().ok_or(ClipSampleError::Unavailable { asset: id })
 }
 
 #[derive(Debug, Clone, Error)]
@@ -328,21 +293,14 @@ pub enum ClipSampleError {
     InvalidAssetReference,
     #[error("animation dependency {asset} is not loaded")]
     Unavailable { asset: AssetId },
-    #[error(
-        "pose segment {segment} of clip {clip} is still loading; its sampler holds the last pose it produced"
-    )]
+    #[error("pose segment {segment} of clip {clip} is still loading; its sampler holds the last pose it produced")]
     SegmentPending { clip: AssetId, segment: AssetId },
     #[error("animation dependency {asset} is absent from the loaded assets and catalogs")]
     Missing { asset: AssetId },
     #[error("animation dependency {asset} failed to load: {reason}")]
     LoadFailed { asset: AssetId, reason: String },
-    #[error(
-        "clip skeleton {source_skeleton} differs from target {target}; assign an explicit retarget map"
-    )]
-    MapRequired {
-        source_skeleton: AssetId,
-        target: AssetId,
-    },
+    #[error("clip skeleton {source_skeleton} differs from target {target}; assign an explicit retarget map")]
+    MapRequired { source_skeleton: AssetId, target: AssetId },
     #[error("clip skeleton {clip} differs from the retarget map source {map}")]
     SourceMismatch { clip: AssetId, map: AssetId },
     #[error("target skeleton {target} differs from the retarget map target {map}")]
@@ -350,10 +308,7 @@ pub enum ClipSampleError {
     #[error(
         "motion database {database} was baked for another hierarchy (skeleton {skeleton}) than the animator's skeleton; re-bake the motion database"
     )]
-    MotionDatabaseSkeleton {
-        database: AssetId,
-        skeleton: AssetId,
-    },
+    MotionDatabaseSkeleton { database: AssetId, skeleton: AssetId },
     #[error(
         "pending motion query for database {database} has {found} features, the database expects {expected}; the query was dropped"
     )]

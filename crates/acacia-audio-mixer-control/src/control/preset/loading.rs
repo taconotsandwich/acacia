@@ -48,10 +48,7 @@ impl PresetLoad {
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
         let assets = PendingAssets::new(preset, banks, memory)?;
-        let storage = memory.reserve(
-            AudioMemoryCategory::Dsp,
-            size_of::<Mutex<PendingPreset>>() as u64,
-        )?;
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Mutex<PendingPreset>>() as u64)?;
         Ok(Self {
             state: EffectLoadState::Loading,
             pending: Some(Box::new(Mutex::new(PendingPreset {
@@ -83,13 +80,9 @@ impl<H: ControlHost> AudioMixer<H> {
             };
             let request = pending.get_mut().expect("game-thread owned preset");
             let bus = &self.buses[index];
-            let result = if request.generations != generations(bus)
-                || request.order.slots() != bus.effect_order.slots()
+            let result = if request.generations != generations(bus) || request.order.slots() != bus.effect_order.slots()
             {
-                Err(invalid(
-                    "bus preset",
-                    "preset target changed while assets were loading",
-                ))
+                Err(invalid("bus preset", "preset target changed while assets were loading"))
             } else {
                 request
                     .assets
@@ -110,9 +103,7 @@ impl<H: ControlHost> AudioMixer<H> {
             };
             match result {
                 Ok(true) => self.complete_preset(index),
-                Ok(false) | Err(AudioError::CommandQueueFull) => {
-                    self.buses[index].preset_load.pending = Some(pending)
-                }
+                Ok(false) | Err(AudioError::CommandQueueFull) => self.buses[index].preset_load.pending = Some(pending),
                 Err(error) => {
                     drop(pending);
                     self.buses[index].preset_load.fail(&error, &self.memory);

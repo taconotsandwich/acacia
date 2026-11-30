@@ -2,9 +2,7 @@ use std::{collections::BTreeMap, path::Path};
 
 use serde::Serialize;
 
-use acacia_dev_support::{
-    cargo_target::CargoTestTarget, workspace_artifacts::resolve_workspace_path,
-};
+use acacia_dev_support::{cargo_target::CargoTestTarget, workspace_artifacts::resolve_workspace_path};
 
 use crate::cargo_inventory::CargoInventory;
 
@@ -16,14 +14,11 @@ pub use self::breadth::{BUILD_IMPORT_WORKER_FIXTURE, breadth_packages};
 #[cfg(test)]
 pub use self::feature_coverage::feature_row;
 pub use self::{
-    breadth::{
-        Capability, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, breadth_rows, coverage_partition,
-    },
+    breadth::{Capability, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, breadth_rows, coverage_partition},
     feature_coverage::feature_coverage_rows,
 };
 
-const USAGE: &str =
-    "usage: acacia-dev-catalog <breadth|feature-coverage|build-groups|package-steps>";
+const USAGE: &str = "usage: acacia-dev-catalog <breadth|feature-coverage|build-groups|package-steps>";
 
 /// The lanes of the bins steps run, by the package whose rows build one: a
 /// step that runs a bin holds its lane, and so does every step that can
@@ -47,10 +42,7 @@ const INTEGRATION_TARGET_BIN_LANE_PACKAGES: &[&str] = &["acacia-acceptance"];
 
 /// Rows whose tests run a bin that starts another package's bin from beside
 /// itself, by row: they hold that bin's lane as well as their own.
-pub const ROW_BIN_LANES: &[(&str, &str)] = &[(
-    "breadth.acacia-cli.editor-sessions",
-    "acacia-play-child-bin",
-)];
+pub const ROW_BIN_LANES: &[(&str, &str)] = &[("breadth.acacia-cli.editor-sessions", "acacia-play-child-bin")];
 
 /// One generated verifier step, which `acacia-dev-catalog` prints as the line
 /// the step runner expands.
@@ -180,12 +172,11 @@ impl Row {
                 if libtest.capability == Capability::DotnetToolchain {
                     needs.push("dotnet");
                 }
-                if libtest.suites.iter().any(|suite| {
-                    matches!(
-                        suite.package,
-                        "acacia-browser-test-support" | "acacia-video-fixtures"
-                    )
-                }) {
+                if libtest
+                    .suites
+                    .iter()
+                    .any(|suite| matches!(suite.package, "acacia-browser-test-support" | "acacia-video-fixtures"))
+                {
                     needs.push("chrome-for-testing");
                 }
                 if matches!(
@@ -194,10 +185,7 @@ impl Row {
                 ) {
                     needs.push("node");
                 }
-                if matches!(
-                    self.id,
-                    "breadth.acacia-import" | "breadth.acacia-editor-host"
-                ) {
+                if matches!(self.id, "breadth.acacia-import" | "breadth.acacia-editor-host") {
                     needs.push("dotnet");
                 }
                 needs
@@ -226,8 +214,7 @@ impl Row {
         command.extend(&self.args[..separator]);
         // Feature checks prune dev-dependencies in their source copy; the
         // lockfile guard permits pruning without changing dependency identities.
-        if matches!(self.kind, RowKind::Libtest(_)) && !self.args[..separator].contains(&"--locked")
-        {
+        if matches!(self.kind, RowKind::Libtest(_)) && !self.args[..separator].contains(&"--locked") {
             command.push("--locked");
         }
         command.extend(&self.args[separator..]);
@@ -257,10 +244,7 @@ impl Row {
                             libtest.suites.iter().any(|suite| {
                                 suite.package == *package
                                     && (!INTEGRATION_TARGET_BIN_LANE_PACKAGES.contains(package)
-                                        || matches!(
-                                            suite.target,
-                                            CargoTestTarget::IntegrationTest(_)
-                                        ))
+                                        || matches!(suite.target, CargoTestTarget::IntegrationTest(_)))
                             })
                         })
                         .map(|&(_, lane)| lane),
@@ -364,13 +348,10 @@ fn json_line(root: &Path, row: &Row) -> Result<String, String> {
 /// letters, digits, `.`, `-` and `_`.
 pub fn valid_step_id(value: &str) -> bool {
     !value.is_empty()
-        && value.bytes().all(|byte| {
-            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-_".contains(&byte)
-        })
         && value
             .bytes()
-            .next()
-            .is_some_and(|byte| byte.is_ascii_lowercase())
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-_".contains(&byte))
+        && value.bytes().next().is_some_and(|byte| byte.is_ascii_lowercase())
 }
 
 #[cfg(test)]

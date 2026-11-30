@@ -99,9 +99,7 @@ fn route_names_name_an_area_a_service_and_an_operation() {
     }
     for api in UNCONFORMING {
         if !route_ids().any(|route| route.api == *api) {
-            violations.push(format!(
-                "{api}: names no route; remove it from UNCONFORMING"
-            ));
+            violations.push(format!("{api}: names no route; remove it from UNCONFORMING"));
         }
     }
 
@@ -130,16 +128,12 @@ fn naming_problem(api: &str) -> Option<String> {
         return Some(format!("service `{service}` repeats its area"));
     }
     if !AREAS.contains(&area) {
-        return Some(format!(
-            "`{area}` is not one of the areas: {}",
-            AREAS.join(", ")
-        ));
+        return Some(format!("`{area}` is not one of the areas: {}", AREAS.join(", ")));
     }
     None
 }
 
 fn is_pascal_case(part: &str) -> bool {
     let mut chars = part.chars();
-    chars.next().is_some_and(|first| first.is_ascii_uppercase())
-        && chars.all(|rest| rest.is_ascii_alphanumeric())
+    chars.next().is_some_and(|first| first.is_ascii_uppercase()) && chars.all(|rest| rest.is_ascii_alphanumeric())
 }

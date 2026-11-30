@@ -109,8 +109,7 @@ fn musical_stops_follow_tempo_and_can_cross_a_pending_absolute_start() {
     assert_eq!(
         h.render::<20>(),
         [
-            1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-            0.0, 0.0, 0.0
+            1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
         ]
     );
     for id in [playing, waiting] {
@@ -126,10 +125,7 @@ fn queue_failure_preserves_tempo_and_retry_publishes_all_deadlines_together() {
     let first = h.at(0.02);
     let second = h.at(0.04);
     h.play(first.clone(), 1.0);
-    assert!(matches!(
-        h.clock.set_bpm(60.0),
-        Err(AudioError::CommandQueueFull)
-    ));
+    assert!(matches!(h.clock.set_bpm(60.0), Err(AudioError::CommandQueueFull)));
     assert_eq!(h.clock.bpm(), 120.0);
     assert_eq!((first.dsp_sample(), second.dsp_sample()), (10, 20));
     h.drain();
@@ -217,15 +213,10 @@ fn future_stop_before_musical_start_waits_for_tempo_edits_before_cancelling() {
     let mut h = Harness::new(16);
     let start = h.at(0.02);
     let voice = h.play(start, 1.0);
-    h.audio
-        .stop_at(voice, ScheduledTime::DspSample(8), Fade::NONE)
-        .unwrap();
+    h.audio.stop_at(voice, ScheduledTime::DspSample(8), Fade::NONE).unwrap();
     h.drain();
     h.clock.set_bpm(240.0).unwrap();
-    assert_eq!(
-        h.render::<10>(),
-        [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0]
-    );
+    assert_eq!(h.render::<10>(), [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0]);
 
     let mut h = Harness::new(16);
     let stop = h.at(0.01);
@@ -244,16 +235,11 @@ fn several_absolute_starts_and_stops_keep_every_boundary_inside_one_block() {
     let mut h = Harness::new(16);
     let first = h.play(ScheduledTime::DspSample(2), 1.0);
     let second = h.play(ScheduledTime::DspSample(4), 2.0);
-    h.audio
-        .stop_at(first, ScheduledTime::DspSample(6), Fade::NONE)
-        .unwrap();
+    h.audio.stop_at(first, ScheduledTime::DspSample(6), Fade::NONE).unwrap();
     h.audio
         .stop_at(second, ScheduledTime::DspSample(8), Fade::NONE)
         .unwrap();
-    assert_eq!(
-        h.render::<10>(),
-        [0.0, 0.0, 1.0, 1.0, 3.0, 3.0, 2.0, 2.0, 0.0, 0.0]
-    );
+    assert_eq!(h.render::<10>(), [0.0, 0.0, 1.0, 1.0, 3.0, 3.0, 2.0, 2.0, 0.0, 0.0]);
 }
 
 #[test]
@@ -301,10 +287,7 @@ fn quantized_playback_follows_tempo_but_keeps_its_selected_tick() {
     let mut h = Harness::new(16);
     h.clock.set_ticks_per_quarter_note(10).unwrap();
     h.render::<5>();
-    let time = h
-        .clock
-        .schedule_quantized(&h.audio, Quantization::NextTick)
-        .unwrap();
+    let time = h.clock.schedule_quantized(&h.audio, Quantization::NextTick).unwrap();
     assert_eq!(time.dsp_sample(), 50);
     let voice = h.play(time.clone(), 1.0);
     h.clock.set_ticks_per_quarter_note(20).unwrap();
@@ -354,13 +337,7 @@ fn retained_quantization_matches_every_grid_and_rejects_non_grids() {
         Quantization::NextNoteDivision(7),
     ] {
         let sample = h.clock.quantize(grid);
-        assert_eq!(
-            h.clock
-                .schedule_quantized(&h.audio, grid)
-                .unwrap()
-                .dsp_sample(),
-            sample
-        );
+        assert_eq!(h.clock.schedule_quantized(&h.audio, grid).unwrap().dsp_sample(), sample);
     }
     for grid in [
         Quantization::Immediate,
@@ -395,8 +372,7 @@ fn musical_deadline_budget_follows_the_last_retained_owner() {
     drop(h.clock);
     assert_eq!(
         memory.usage(None).reserved_bytes - baseline,
-        acacia_audio_core::memory::arc_storage_bytes::<acacia_audio_clock::clock::deadline::Deadline>(
-        ) as u64
+        acacia_audio_core::memory::arc_storage_bytes::<acacia_audio_clock::clock::deadline::Deadline>() as u64
     );
     assert_eq!(held.dsp_sample(), 500);
     drop(held);
@@ -416,17 +392,12 @@ fn rejected_tempo_budget_preserves_map_and_deadlines_until_retry() {
             memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
         )
         .unwrap();
-    assert!(matches!(
-        h.clock.set_bpm(60.0),
-        Err(AudioError::MemoryBudget { .. })
-    ));
+    assert!(matches!(h.clock.set_bpm(60.0), Err(AudioError::MemoryBudget { .. })));
     assert_eq!(h.clock.bpm(), 120.0);
     assert_eq!((first.dsp_sample(), second.dsp_sample()), (500, 1_000));
     assert!(h.receiver.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     h.clock.set_bpm(60.0).unwrap();
     let command = h.receiver.try_recv().unwrap();
     let AudioCommand::UpdateMusicalDeadlines(update) = command else {

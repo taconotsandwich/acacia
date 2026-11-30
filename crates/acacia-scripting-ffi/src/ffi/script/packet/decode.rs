@@ -1,6 +1,6 @@
 use acacia_scripting_core::script_packet::wire::{
-    Opcode, PACKET_ALIGNMENT, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
-    PacketHeader, PacketStatus, PacketView, WireError, WireRecord,
+    Opcode, PACKET_ALIGNMENT, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus,
+    PacketView, WireError, WireRecord,
 };
 
 #[derive(Debug)]
@@ -60,23 +60,22 @@ impl ResponseEncoder {
         storage_epoch: u64,
         top_record_count: usize,
     ) -> PacketResult<Self> {
-        let top_bytes = R::SIZE.checked_mul(top_record_count).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "record size overflow")
-        })?;
-        let payload_start =
-            align(PACKET_HEADER_BYTES.checked_add(top_bytes).ok_or_else(|| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "packet size overflow")
-            })?)?;
-        acacia_scripting_core::script_packet::limits::ensure_packet_bytes(payload_start)
-            .map_err(WireError::from)?;
+        let top_bytes = R::SIZE
+            .checked_mul(top_record_count)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "record size overflow"))?;
+        let payload_start = align(
+            PACKET_HEADER_BYTES
+                .checked_add(top_bytes)
+                .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "packet size overflow"))?,
+        )?;
+        acacia_scripting_core::script_packet::limits::ensure_packet_bytes(payload_start).map_err(WireError::from)?;
         let mut bytes = vec![0; payload_start];
         let mut header = PacketHeader::request(request.opcode, request.request_id);
         header.flags = PACKET_FLAG_RESPONSE;
         header.transaction_id = transaction_id;
         header.storage_epoch = storage_epoch;
-        header.record_count = u32::try_from(top_record_count).map_err(|_| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "record count overflow")
-        })?;
+        header.record_count = u32::try_from(top_record_count)
+            .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "record count overflow"))?;
         header.records_offset = if top_record_count == 0 {
             0
         } else {
@@ -103,28 +102,22 @@ impl ResponseEncoder {
         if offset > self.bytes.len() {
             self.bytes.resize(offset, 0);
         }
-        let end = offset.checked_add(value.len()).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "packet size overflow")
-        })?;
-        acacia_scripting_core::script_packet::limits::ensure_packet_bytes(end)
-            .map_err(WireError::from)?;
+        let end = offset
+            .checked_add(value.len())
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "packet size overflow"))?;
+        acacia_scripting_core::script_packet::limits::ensure_packet_bytes(end).map_err(WireError::from)?;
         self.bytes.resize(end, 0);
         self.bytes[offset..end].copy_from_slice(value);
         self.cursor = end;
         Ok((
-            u32::try_from(offset).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow")
-            })?,
-            u32::try_from(value.len()).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "packet length overflow")
-            })?,
+            u32::try_from(offset)
+                .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow"))?,
+            u32::try_from(value.len())
+                .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "packet length overflow"))?,
         ))
     }
 
-    pub(super) fn append_records<R: WireRecord>(
-        &mut self,
-        records: &[R],
-    ) -> PacketResult<(u32, u32)> {
+    pub(super) fn append_records<R: WireRecord>(&mut self, records: &[R]) -> PacketResult<(u32, u32)> {
         if records.is_empty() {
             return Ok((0, 0));
         }
@@ -132,14 +125,13 @@ impl ResponseEncoder {
         if offset > self.bytes.len() {
             self.bytes.resize(offset, 0);
         }
-        let length = R::SIZE.checked_mul(records.len()).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "record bytes overflow")
-        })?;
-        let end = offset.checked_add(length).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "packet size overflow")
-        })?;
-        acacia_scripting_core::script_packet::limits::ensure_packet_bytes(end)
-            .map_err(WireError::from)?;
+        let length = R::SIZE
+            .checked_mul(records.len())
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "record bytes overflow"))?;
+        let end = offset
+            .checked_add(length)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "packet size overflow"))?;
+        acacia_scripting_core::script_packet::limits::ensure_packet_bytes(end).map_err(WireError::from)?;
         self.bytes.resize(end, 0);
         for (index, record) in records.iter().enumerate() {
             let start = offset + index * R::SIZE;
@@ -147,19 +139,14 @@ impl ResponseEncoder {
         }
         self.cursor = end;
         Ok((
-            u32::try_from(offset).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow")
-            })?,
-            u32::try_from(records.len()).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "record count overflow")
-            })?,
+            u32::try_from(offset)
+                .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow"))?,
+            u32::try_from(records.len())
+                .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "record count overflow"))?,
         ))
     }
 
-    pub(super) fn reserve_records<R: WireRecord>(
-        &mut self,
-        count: usize,
-    ) -> PacketResult<(u32, u32)> {
+    pub(super) fn reserve_records<R: WireRecord>(&mut self, count: usize) -> PacketResult<(u32, u32)> {
         if count == 0 {
             return Ok((0, 0));
         }
@@ -167,30 +154,26 @@ impl ResponseEncoder {
         if offset > self.bytes.len() {
             self.bytes.resize(offset, 0);
         }
-        let length = R::SIZE.checked_mul(count).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "record bytes overflow")
-        })?;
-        let end = offset.checked_add(length).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::LimitExceeded, "packet size overflow")
-        })?;
-        acacia_scripting_core::script_packet::limits::ensure_packet_bytes(end)
-            .map_err(WireError::from)?;
+        let length = R::SIZE
+            .checked_mul(count)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "record bytes overflow"))?;
+        let end = offset
+            .checked_add(length)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::LimitExceeded, "packet size overflow"))?;
+        acacia_scripting_core::script_packet::limits::ensure_packet_bytes(end).map_err(WireError::from)?;
         self.bytes.resize(end, 0);
         self.cursor = end;
         self.reserved.push(ReservedRecords {
-            offset: u32::try_from(offset).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow")
-            })?,
+            offset: u32::try_from(offset)
+                .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow"))?,
             record_size: R::SIZE,
             written: vec![false; count],
         });
         Ok((
-            u32::try_from(offset).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow")
-            })?,
-            u32::try_from(count).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "record count overflow")
-            })?,
+            u32::try_from(offset)
+                .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow"))?,
+            u32::try_from(count)
+                .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "record count overflow"))?,
         ))
     }
 
@@ -203,38 +186,29 @@ impl ResponseEncoder {
         let start = usize::try_from(offset)
             .ok()
             .and_then(|offset| offset.checked_add(index.checked_mul(R::SIZE)?))
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::Internal, "reserved record offset overflow")
-            })?;
-        let end = start.checked_add(R::SIZE).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "reserved record range overflow")
-        })?;
-        let bytes = self.bytes.get_mut(start..end).ok_or_else(|| {
-            PacketFailure::new(
-                PacketStatus::Internal,
-                "reserved record lies outside packet",
-            )
-        })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reserved record offset overflow"))?;
+        let end = start
+            .checked_add(R::SIZE)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reserved record range overflow"))?;
+        let bytes = self
+            .bytes
+            .get_mut(start..end)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reserved record lies outside packet"))?;
         record.encode(bytes)?;
         let reservation = self
             .reserved
             .iter_mut()
             .find(|reservation| reservation.offset == offset && reservation.record_size == R::SIZE)
-            .ok_or_else(|| {
-                PacketFailure::new(PacketStatus::Internal, "record range was not reserved")
-            })?;
-        let written = reservation.written.get_mut(index).ok_or_else(|| {
-            PacketFailure::new(PacketStatus::Internal, "reserved record index is invalid")
-        })?;
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "record range was not reserved"))?;
+        let written = reservation
+            .written
+            .get_mut(index)
+            .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "reserved record index is invalid"))?;
         *written = true;
         Ok(())
     }
 
-    pub(super) fn set_top_record<R: WireRecord>(
-        &mut self,
-        index: usize,
-        record: &R,
-    ) -> PacketResult<()> {
+    pub(super) fn set_top_record<R: WireRecord>(&mut self, index: usize, record: &R) -> PacketResult<()> {
         if R::SIZE != self.top_record_size || index >= self.top_record_count {
             return Err(PacketFailure::new(
                 PacketStatus::Internal,
@@ -268,13 +242,10 @@ impl ResponseEncoder {
             .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "packet size overflow"))?;
         self.header.required_bytes = self.header.used_bytes;
         if self.cursor > self.payload_start {
-            self.header.payload_offset = u32::try_from(self.payload_start).map_err(|_| {
-                PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow")
-            })?;
-            self.header.payload_length =
-                u32::try_from(self.cursor - self.payload_start).map_err(|_| {
-                    PacketFailure::new(PacketStatus::LimitExceeded, "packet length overflow")
-                })?;
+            self.header.payload_offset = u32::try_from(self.payload_start)
+                .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "packet offset overflow"))?;
+            self.header.payload_length = u32::try_from(self.cursor - self.payload_start)
+                .map_err(|_| PacketFailure::new(PacketStatus::LimitExceeded, "packet length overflow"))?;
         }
         self.header.encode(&mut self.bytes)?;
         Ok(self.bytes)
@@ -336,11 +307,7 @@ pub(super) fn error_response(
 pub(super) fn validate_top_level<R: WireRecord>(view: &PacketView<'_>) -> PacketResult<Vec<R>> {
     view.validate_top_level::<R>()?;
     let header = view.header();
-    Ok(view.records::<R>(
-        header.records_offset,
-        header.record_count,
-        "top-level records",
-    )?)
+    Ok(view.records::<R>(header.records_offset, header.record_count, "top-level records")?)
 }
 
 fn align(value: usize) -> PacketResult<usize> {

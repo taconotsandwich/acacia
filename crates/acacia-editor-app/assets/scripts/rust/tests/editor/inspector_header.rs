@@ -17,16 +17,10 @@ pub(super) const HELP: &str = "https://docs.example.com/health";
 /// component names that icon and a help page.
 pub(super) fn header_session(root: &std::path::Path) -> acacia_editor::session::EditorSession {
     crate::initialize_editor_registry();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     acacia_editor::session::EditorSession::create_project(root, None).unwrap();
     std::fs::create_dir_all(root.join("assets/icons")).unwrap();
-    std::fs::write(
-        root.join(ICON),
-        include_bytes!("../../../../ui/icons/flag.png"),
-    )
-    .unwrap();
+    std::fs::write(root.join(ICON), include_bytes!("../../../../ui/icons/flag.png")).unwrap();
     let (_, mut session) = acacia_editor_host::project_init::open_project(root).unwrap();
     let mut descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.test.Health").unwrap(),
@@ -36,11 +30,9 @@ pub(super) fn header_session(root: &std::path::Path) -> acacia_editor::session::
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "amount",
-        "amount",
-        FieldType::I64
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("amount", "amount", FieldType::I64));
     descriptor.icon = Some(ICON.into());
     descriptor.help_url = Some(HELP.into());
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
@@ -49,11 +41,7 @@ pub(super) fn header_session(root: &std::path::Path) -> acacia_editor::session::
     assert!(session.new_world(None).is_success());
     assert!(session.create_node().is_success());
     let node = session.snapshot().selected_node_id;
-    assert!(
-        session
-            .attach_component_to_node(&node, "Health")
-            .is_success()
-    );
+    assert!(session.attach_component_to_node(&node, "Health").is_success());
     session
 }
 
@@ -80,20 +68,12 @@ pub(super) fn headers(thread: &SessionThread) -> (InspectorRow, InspectorRow) {
 fn hidden(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    document
-        .style(document.resolve(element).unwrap())
-        .visibility
-        == acacia_ui_style::Visibility::Hidden
+    document.style(document.resolve(element).unwrap()).visibility == acacia_ui_style::Visibility::Hidden
 }
 
-fn rect(
-    app: &App,
-    entity: acacia_core::Entity,
-    element: UiElementId,
-) -> acacia_ui_api::UiElementRect {
+fn rect(app: &App, entity: acacia_core::Entity, element: UiElementId) -> acacia_ui_api::UiElementRect {
     let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
-        .unwrap()
+    acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
 
 /// A component's icon is a project image the thumbnail pipeline draws in its
@@ -134,30 +114,15 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
         let image = fields::element(&app, entity, row, "field-icon-image");
         assert!(!hidden(&app, entity, default), "{}", row.group);
         assert!(hidden(&app, entity, image), "{}", row.group);
-        let shown = rect(
-            &app,
-            entity,
-            fields::element(&app, entity, row, "field-icon"),
-        );
-        let header = rect(
-            &app,
-            entity,
-            fields::element(&app, entity, row, "field-header"),
-        );
-        let title = rect(
-            &app,
-            entity,
-            fields::element(&app, entity, row, "field-title"),
-        );
+        let shown = rect(&app, entity, fields::element(&app, entity, row, "field-icon"));
+        let header = rect(&app, entity, fields::element(&app, entity, row, "field-header"));
+        let title = rect(&app, entity, fields::element(&app, entity, row, "field-title"));
         assert_eq!([shown.width.get(), shown.height.get()], [16.0, 16.0]);
         assert!(
             (shown.y + 8.0 - (header.y + header.height.get() / 2.0)).abs() < 1.0,
             "the icon is centred in the header"
         );
-        assert!(
-            shown.x + shown.width.get() < title.x,
-            "the icon sits before the title"
-        );
+        assert!(shown.x + shown.width.get() < title.x, "the icon sits before the title");
     }
     // The image the pipeline attaches takes the default's place.
     app.world
@@ -190,9 +155,7 @@ fn section_headers_stay_inside_the_fields_list() {
         .unwrap()
         .element_handle("inspector-fields")
         .unwrap();
-    let snapshot = app
-        .world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>();
+    let snapshot = app.world.resource::<acacia_ui_script::UiPresentationSnapshot>();
     assert_eq!(
         snapshot.element(fields).unwrap().scroll_extent_x.get(),
         0.0,
@@ -214,11 +177,9 @@ fn the_bottom_of_a_section_header_receives_clicks() {
             .write_style(
                 fields,
                 acacia_ui_style::longhand_id("max-height").unwrap(),
-                &acacia_ui_api::UiPropertyValue::new(
-                    acacia_ui_api::UiPropertyValueData::LengthPercentage(
-                        acacia_ui_api::UiLengthPercentage::px(26.0),
-                    ),
-                ),
+                &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::LengthPercentage(
+                    acacia_ui_api::UiLengthPercentage::px(26.0),
+                )),
                 &[],
             )
             .unwrap();
@@ -231,11 +192,7 @@ fn the_bottom_of_a_section_header_receives_clicks() {
         .position(|row| row.key == header.key)
         .unwrap();
     fields::scroll(&mut app, entity, index as f32 * 26.0);
-    let fold = rect(
-        &app,
-        entity,
-        fields::element(&app, entity, &header, "field-fold"),
-    );
+    let fold = rect(&app, entity, fields::element(&app, entity, &header, "field-fold"));
     click_at(&mut app, [fold.x + 30.0, fold.y + fold.height.get() - 2.0]);
     let (_, after) = headers(&thread);
     assert_ne!(after.collapsed, header.collapsed);
@@ -260,11 +217,7 @@ fn a_section_header_opens_its_components_help_page() {
     );
     let button = rect(&app, entity, help);
     assert_eq!([button.width.get(), button.height.get()], [22.0, 22.0]);
-    let header = rect(
-        &app,
-        entity,
-        fields::element(&app, entity, &health, "field-header"),
-    );
+    let header = rect(&app, entity, fields::element(&app, entity, &health, "field-header"));
     assert!(button.x + button.width.get() <= header.x + header.width.get());
     for id in ["field-menu", "field-section-enabled", "field-fold"] {
         let element = fields::element(&app, entity, &health, id);
@@ -297,10 +250,7 @@ fn a_section_header_opens_its_components_help_page() {
         "pressing help asks to open the component's page"
     );
     let (health, _) = headers(&thread);
-    assert_eq!(
-        health.collapsed, collapsed,
-        "help leaves the section folded as it was"
-    );
+    assert_eq!(health.collapsed, collapsed, "help leaves the section folded as it was");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

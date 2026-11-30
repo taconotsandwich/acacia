@@ -61,10 +61,7 @@ async fn initialize_status_line(address: &str, authorization: Option<&str>) -> S
         let mut connection = TcpStream::connect(address).await.unwrap();
         connection.write_all(request.as_bytes()).await.unwrap();
         let mut status = String::new();
-        BufReader::new(connection)
-            .read_line(&mut status)
-            .await
-            .unwrap();
+        BufReader::new(connection).read_line(&mut status).await.unwrap();
         status
     })
     .await
@@ -83,10 +80,7 @@ async fn http_process_off_loopback_requires_the_token_it_wrote() {
     let (uri, token_path) = http_announcement(&mut process).await;
     let token_path = token_path.expect("an off-loopback listener writes a token file");
     let mode = std::fs::metadata(&token_path).unwrap().permissions().mode() & 0o777;
-    assert_eq!(
-        mode, 0o600,
-        "the token file must be readable by its user alone"
-    );
+    assert_eq!(mode, 0o600, "the token file must be readable by its user alone");
     let token = std::fs::read_to_string(&token_path).unwrap();
     let port = uri
         .strip_prefix("http://0.0.0.0:")
@@ -126,11 +120,7 @@ async fn http_process_with_a_supplied_token_requires_it_on_loopback_too() {
         .unwrap()
         .to_owned();
 
-    assert!(
-        initialize_status_line(&address, None)
-            .await
-            .starts_with("HTTP/1.1 401")
-    );
+    assert!(initialize_status_line(&address, None).await.starts_with("HTTP/1.1 401"));
     assert!(
         initialize_status_line(&address, Some("Bearer supplied-secret"))
             .await
@@ -143,10 +133,7 @@ async fn http_process_with_a_supplied_token_requires_it_on_loopback_too() {
 async fn http_process_off_loopback_without_tls_refuses_to_start() {
     let dir = tempfile::tempdir().unwrap();
     let mut process = McpProcess::start(&dir.path().join("unused.sock"), &["--http=0.0.0.0:0"]);
-    let status = timeout(DEADLINE, process.child.wait())
-        .await
-        .unwrap()
-        .unwrap();
+    let status = timeout(DEADLINE, process.child.wait()).await.unwrap().unwrap();
     assert!(!status.success());
     let mut stderr = String::new();
     process
@@ -198,13 +185,12 @@ async fn a_tls_listener_answers_over_tls_and_nothing_else() {
 
     let mut roots = rustls::RootCertStore::empty();
     roots.add(certified.cert.der().clone()).unwrap();
-    let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap()
-    .with_root_certificates(roots)
-    .with_no_client_auth();
+    let config =
+        rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
     let connector = tokio_rustls::TlsConnector::from(std::sync::Arc::new(config));
     let status = timeout(DEADLINE, async {
         let stream = TcpStream::connect(&address).await.unwrap();
@@ -228,12 +214,8 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
     let _editor = EditorSocket::start(&path);
-    let mut process = McpProcess::start_with_tokens(
-        &path,
-        &["--http=127.0.0.1:0"],
-        Some("full-secret"),
-        Some("read-secret"),
-    );
+    let mut process =
+        McpProcess::start_with_tokens(&path, &["--http=127.0.0.1:0"], Some("full-secret"), Some("read-secret"));
     let (uri, token_path) = http_announcement(&mut process).await;
     assert_eq!(token_path, None, "both tokens were supplied");
     let address = uri
@@ -261,8 +243,7 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
                 .with_protocol_version(ProtocolVersion::V_2025_06_18)
                 .serve_with_lifecycle(
                     StreamableHttpClientTransport::from_config(
-                        StreamableHttpClientTransportConfig::with_uri(uri.clone())
-                            .auth_header(token),
+                        StreamableHttpClientTransportConfig::with_uri(uri.clone()).auth_header(token),
                     ),
                     ClientLifecycleMode::Initialize,
                 ),
@@ -273,8 +254,7 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
         let reply = timeout(
             DEADLINE,
             client.call_tool(
-                CallToolRequestParams::new("editor.run")
-                    .with_arguments(arguments.as_object().unwrap().clone()),
+                CallToolRequestParams::new("editor.run").with_arguments(arguments.as_object().unwrap().clone()),
             ),
         )
         .await
@@ -284,10 +264,7 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
         tool_value(&reply)["request"]["arguments"].clone()
     };
     let run = json!({"operation":api::HEADLESS_SNAPSHOT});
-    assert_eq!(
-        asked_with("read-secret", run.clone()).await["readOnly"],
-        true
-    );
+    assert_eq!(asked_with("read-secret", run.clone()).await["readOnly"], true);
     assert_eq!(
         asked_with(
             "read-secret",
@@ -297,11 +274,6 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
         true,
         "a caller cannot talk its way out of it"
     );
-    assert!(
-        asked_with("full-secret", run)
-            .await
-            .get("readOnly")
-            .is_none()
-    );
+    assert!(asked_with("full-secret", run).await.get("readOnly").is_none());
     process.stop().await;
 }

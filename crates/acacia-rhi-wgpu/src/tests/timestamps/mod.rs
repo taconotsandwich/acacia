@@ -4,17 +4,14 @@ use std::{
 };
 
 use acacia_rhi::{
-    AdapterRequest, CommandPacket, ComputePassPacket, DeviceClass, DeviceDescriptor,
-    FrameOperation, GraphicsFeatures, GraphicsRequirements, ObjectHandle, OrderedSubmission,
-    QuerySetDescriptor, QueryType, RhiBackendFactory, RhiDevice, RhiError, SubmissionId,
-    TimestampReadback, TimestampWrites, TransferCommand, TransferPacket,
+    AdapterRequest, CommandPacket, ComputePassPacket, DeviceClass, DeviceDescriptor, FrameOperation, GraphicsFeatures,
+    GraphicsRequirements, ObjectHandle, OrderedSubmission, QuerySetDescriptor, QueryType, RhiBackendFactory, RhiDevice,
+    RhiError, SubmissionId, TimestampReadback, TimestampWrites, TransferCommand, TransferPacket,
 };
 
 use crate::{
     device::WgpuDevice,
-    headless_tests::{
-        block_on, gpu_is_required, required_software_adapter, reserve_native_device, test_factory,
-    },
+    headless_tests::{block_on, gpu_is_required, required_software_adapter, reserve_native_device, test_factory},
 };
 
 #[test]
@@ -63,9 +60,7 @@ fn timestamps_schedule_once_then_poll_to_ready_and_release_resources() {
     assert_eq!(results.values, reference);
     assert_eq!(results.valid_bits, None);
     assert!(native.timestamp_readbacks.lock().is_empty());
-    device
-        .destroy(ObjectHandle::QuerySet(request.query_set))
-        .unwrap();
+    device.destroy(ObjectHandle::QuerySet(request.query_set)).unwrap();
     assert!(matches!(
         device.read_timestamps(&request),
         Err(RhiError::InvalidHandle { .. })
@@ -175,9 +170,7 @@ fn timestamp_validation_does_not_schedule_invalid_requests() {
     ));
     assert!(native.timestamp_readbacks.lock().is_empty());
     device.destroy(ObjectHandle::QuerySet(occlusion)).unwrap();
-    device
-        .destroy(ObjectHandle::QuerySet(request.query_set))
-        .unwrap();
+    device.destroy(ObjectHandle::QuerySet(request.query_set)).unwrap();
 }
 
 #[test]
@@ -209,11 +202,8 @@ fn timestamp_mapping_errors_and_query_destruction_clean_pending_requests() {
     }
     assert!(native.timestamp_readbacks.lock().is_empty());
     assert_eq!(device.read_timestamps(&request).unwrap(), None);
-    let completion =
-        Arc::clone(&native.timestamp_readbacks.lock()[&request.query_set.to_bits()].completion);
-    device
-        .destroy(ObjectHandle::QuerySet(request.query_set))
-        .unwrap();
+    let completion = Arc::clone(&native.timestamp_readbacks.lock()[&request.query_set.to_bits()].completion);
+    device.destroy(ObjectHandle::QuerySet(request.query_set)).unwrap();
     assert!(native.timestamp_readbacks.lock().is_empty());
     assert!(completion.lock().as_ref().is_some_and(Result::is_err));
 }
@@ -227,8 +217,7 @@ fn dropping_device_cancels_pending_timestamp_mapping() {
     let request = write_timestamps(device.as_ref());
     assert_eq!(device.read_timestamps(&request).unwrap(), None);
     let native = device.as_any().downcast_ref::<WgpuDevice>().unwrap();
-    let completion =
-        Arc::clone(&native.timestamp_readbacks.lock()[&request.query_set.to_bits()].completion);
+    let completion = Arc::clone(&native.timestamp_readbacks.lock()[&request.query_set.to_bits()].completion);
     drop(device);
     assert!(completion.lock().as_ref().is_some_and(Result::is_err));
 }
@@ -293,11 +282,7 @@ fn timestamp_device() -> Option<Arc<dyn RhiDevice>> {
         (adapter.device_class == DeviceClass::Software) == require_software
             && adapter.capabilities.features.contains(required)
     }) else {
-        let expected = if require_software {
-            "software"
-        } else {
-            "hardware"
-        };
+        let expected = if require_software { "software" } else { "hardware" };
         assert!(!gpu_is_required(), "{expected} timestamp adapter required");
         eprintln!("skip: no {expected} adapter with timestamp support");
         return None;

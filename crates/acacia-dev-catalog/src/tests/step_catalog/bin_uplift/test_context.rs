@@ -91,21 +91,13 @@ fn runtime_and_integration_dependencies_do_not_compile_test_trait_stubs() {
     ];
     let effects = fixture.effects(&steps);
     for effect in &effects[..2] {
-        assert!(
-            !uses(effect, "target/test-only/debug/tool"),
-            "{:?}",
-            effect.uses
-        );
+        assert!(!uses(effect, "target/test-only/debug/tool"), "{:?}", effect.uses);
         assert!(uses(effect, "target/ordinary/debug/tool"));
     }
     assert!(uses(&effects[2], "target/test-only/debug/tool"));
     let again = fixture.effects(&steps[..1]);
     assert!(!uses(&again[0], "target/test-only/debug/tool"));
-    let replace = step(
-        "replace",
-        LINUX,
-        &["rm", "-f", "target/ordinary/debug/tool"],
-    );
+    let replace = step("replace", LINUX, &["rm", "-f", "target/ordinary/debug/tool"]);
     assert!(
         fixture
             .findings(&[steps[0].clone(), replace], true)
@@ -159,11 +151,7 @@ mod possible {
         assert!(uses(effect, "target/ordinary/debug/tool"));
         assert!(uses(effect, "target/possible/debug/tool"));
     }
-    let replace = step(
-        "replace",
-        LINUX,
-        &["rm", "-f", "target/possible/debug/tool"],
-    );
+    let replace = step("replace", LINUX, &["rm", "-f", "target/possible/debug/tool"]);
     assert!(
         fixture
             .findings(&[steps[0].clone(), replace], true)
@@ -212,11 +200,7 @@ fn main() { std::process::Command::new("target/example-main/debug/tool").status(
                 "--exact",
             ],
         ),
-        step(
-            "all",
-            LINUX,
-            &["cargo", "test", "-p", "fixture", "--all-targets"],
-        ),
+        step("all", LINUX, &["cargo", "test", "-p", "fixture", "--all-targets"]),
     ]);
     assert!(uses(&effects[0], "target/example-test/debug/tool"));
     for path in [

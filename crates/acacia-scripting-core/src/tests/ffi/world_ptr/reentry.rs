@@ -7,13 +7,10 @@ use acacia_ecs::{Resource, World};
 
 use super::*;
 use crate::dispatch::ScriptDispatcher;
-use crate::managed_dispatch::{
-    DispatchControlBatch, ManagedDispatchState, dispatch_controls, dispatch_phase,
-};
+use crate::managed_dispatch::{DispatchControlBatch, ManagedDispatchState, dispatch_controls, dispatch_phase};
 use crate::script_packet::{
-    DispatchPhaseEntry, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PHASE_ENTRY_FLAG_INVOKE,
-    PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptDispatchPhase,
-    ScriptStorageEpoch,
+    DispatchPhaseEntry, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PHASE_ENTRY_FLAG_INVOKE, PacketHeader, PacketStatus,
+    PacketView, ScriptDispatchControl, ScriptDispatchPhase, ScriptStorageEpoch,
 };
 
 #[derive(Default)]
@@ -29,11 +26,7 @@ unsafe extern "C" fn reentrant_dispatch(packet_ptr: *mut u8, packet_len: u32) ->
         .expect("valid reverse request")
         .header();
     let reentered = with_world_mut(|world| world.resource_mut::<Reentries>().0 += 1);
-    assert_eq!(
-        reentered,
-        Some(()),
-        "the callback must reach the dispatching world"
-    );
+    assert_eq!(reentered, Some(()), "the callback must reach the dispatching world");
     packet.fill(0);
     PacketHeader {
         opcode: request.opcode,
@@ -98,12 +91,7 @@ fn control_dispatch_callback_reenters_the_world() {
 
     let dispatched = enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
-            dispatch_controls(
-                world,
-                &[DispatchControlBatch::Empty(
-                    ScriptDispatchControl::PumpEvents,
-                )],
-            )
+            dispatch_controls(world, &[DispatchControlBatch::Empty(ScriptDispatchControl::PumpEvents)])
         })
     });
     assert_eq!(dispatched, Some(true));

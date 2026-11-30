@@ -29,14 +29,12 @@ fn server_image_projects_stage_with_resolvable_native_dependencies() {
         stage_project(&workspace, &project, variant);
         {
             let mut transaction = acacia_asset::ProjectImportStore::begin_write(&project).unwrap();
-            let mut registry: toml::Value =
-                toml::from_str(&transaction.registry().to_toml().unwrap()).unwrap();
+            let mut registry: toml::Value = toml::from_str(&transaction.registry().to_toml().unwrap()).unwrap();
             for entry in registry["assets"].as_array_mut().unwrap() {
                 entry.as_table_mut().unwrap().remove("importer");
             }
             *transaction.registry_mut() =
-                acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap())
-                    .unwrap();
+                acacia_asset::AssetRegistry::from_toml(&toml::to_string(&registry).unwrap()).unwrap();
             transaction.commit().unwrap();
         }
         stage_project(&workspace, &project, variant);
@@ -71,10 +69,7 @@ fn server_image_projects_stage_with_resolvable_native_dependencies() {
 #[test]
 #[ignore = "builds release Rust, CoreCLR, and mixed Linux server images"]
 fn server_images() {
-    assert_eq!(
-        (std::env::consts::OS, std::env::consts::ARCH),
-        ("linux", "x86_64")
-    );
+    assert_eq!((std::env::consts::OS, std::env::consts::ARCH), ("linux", "x86_64"));
     let workspace = workspace_root();
     let revision = output(&workspace, "git", &["rev-parse", "HEAD"]);
     let engine = ["docker", "podman"]
@@ -95,12 +90,9 @@ fn server_images() {
         .write(true)
         .open(staged.join("build.lock"))
         .expect("server image build lock");
-    let _stage_lock =
-        acacia_file_lock::FileLock::lock(stage_lock).expect("lock staged server builds");
+    let _stage_lock = acacia_file_lock::FileLock::lock(stage_lock).expect("lock staged server builds");
     let run_id = format!("{}-{}", &revision[..12], std::process::id());
-    let logs = workspace
-        .join("target/acacia-dev/server-images")
-        .join(&run_id);
+    let logs = workspace.join("target/acacia-dev/server-images").join(&run_id);
     fs::create_dir_all(&logs).expect("image evidence directory");
     run(
         &workspace,
@@ -113,8 +105,7 @@ fn server_images() {
     );
     let bases_path = workspace.join("target/acacia-dev/server-base-images/receipt.json");
     let runtime_bases: serde_json::Value =
-        serde_json::from_slice(&fs::read(&bases_path).expect("runtime base receipt"))
-            .expect("valid base receipt");
+        serde_json::from_slice(&fs::read(&bases_path).expect("runtime base receipt")).expect("valid base receipt");
     assert_eq!(runtime_bases["revision"], revision);
     assert_eq!(runtime_bases["complete"], true);
     let mut images = ImageCleanup {
@@ -148,14 +139,8 @@ fn server_images() {
             &[("ACACIA_RUNTIME_IMAGE", runtime_image.to_owned())],
             None,
         );
-        let inspected_id = output(
-            &workspace,
-            engine,
-            &["image", "inspect", "--format", "{{.Id}}", &tag],
-        );
-        let digest = inspected_id
-            .strip_prefix("sha256:")
-            .unwrap_or(&inspected_id);
+        let inspected_id = output(&workspace, engine, &["image", "inspect", "--format", "{{.Id}}", &tag]);
+        let digest = inspected_id.strip_prefix("sha256:").unwrap_or(&inspected_id);
         assert!(
             digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()),
             "immutable image ID: {inspected_id}"
@@ -180,11 +165,7 @@ fn server_images() {
                 &logs,
                 &name,
                 "containers/server/image-smoke-test",
-                &[
-                    image_id.into(),
-                    (*variant).into(),
-                    (*client_language).into(),
-                ],
+                &[image_id.into(), (*variant).into(), (*client_language).into()],
                 &[],
                 Some(Duration::from_secs(240)),
             );
@@ -222,9 +203,7 @@ fn server_images() {
             && previous.trim_start_matches("sha256:") != image_id.trim_start_matches("sha256:")
         {
             // Never force removal: another tag or running container may still own it.
-            let _ = Command::new(engine)
-                .args(["image", "rm", &previous])
-                .output();
+            let _ = Command::new(engine).args(["image", "rm", &previous]).output();
         }
     }
     fs::write(
@@ -238,10 +217,7 @@ fn server_images() {
     )
     .expect("write verified image receipt");
     registry::publish_receipt(&workspace, &logs, engine, &logs.join("receipt.json"));
-    println!(
-        "server image evidence: {}",
-        logs.join("receipt.json").display()
-    );
+    println!("server image evidence: {}", logs.join("receipt.json").display());
 }
 
 struct ImageCleanup<'a> {
@@ -252,10 +228,7 @@ struct ImageCleanup<'a> {
 #[test]
 #[ignore = "builds the pinned builder and runtime base images"]
 fn server_base_images() {
-    assert_eq!(
-        (std::env::consts::OS, std::env::consts::ARCH),
-        ("linux", "x86_64")
-    );
+    assert_eq!((std::env::consts::OS, std::env::consts::ARCH), ("linux", "x86_64"));
     let workspace = workspace_root();
     let logs = workspace.join("target/acacia-dev/server-base-images/evidence");
     fs::create_dir_all(&logs).unwrap();
@@ -278,10 +251,7 @@ fn server_base_images() {
 #[test]
 #[ignore = "builds release products and verifies their Kubernetes lifecycle"]
 fn server_kubernetes() {
-    assert_eq!(
-        (std::env::consts::OS, std::env::consts::ARCH),
-        ("linux", "x86_64")
-    );
+    assert_eq!((std::env::consts::OS, std::env::consts::ARCH), ("linux", "x86_64"));
     let workspace = workspace_root();
     let logs = workspace
         .join("target/acacia-dev/kubernetes")
@@ -301,10 +271,7 @@ fn server_kubernetes() {
 impl Drop for ImageCleanup<'_> {
     fn drop(&mut self) {
         for tag in &self.tags {
-            match Command::new(self.engine)
-                .args(["image", "rm", tag])
-                .output()
-            {
+            match Command::new(self.engine).args(["image", "rm", tag]).output() {
                 Ok(result) if result.status.success() => {}
                 Ok(result) => eprintln!(
                     "could not clean test image {tag}: {}",

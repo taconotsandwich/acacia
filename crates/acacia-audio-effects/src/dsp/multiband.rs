@@ -5,8 +5,8 @@
 //! band stays out of the signal path until `TOP_MIX` rises above zero.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain,
-    defaults, flush_non_finite, gain_to_db, input_samples, smoothing_coefficient, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
+    flush_non_finite, gain_to_db, input_samples, smoothing_coefficient, snapshot,
 };
 
 mod config;
@@ -231,10 +231,9 @@ impl DspEffect for MultibandDynamics {
         }
         let count = channels.min(self.lookahead.channels());
         let detector_delay = if self.sidechain.is_some() {
-            self.lookahead.key_delay().saturating_sub(sidechain.map_or(
-                self.lookahead.key_delay(),
-                super::DspSidechain::delay_frames,
-            ))
+            self.lookahead
+                .key_delay()
+                .saturating_sub(sidechain.map_or(self.lookahead.key_delay(), super::DspSidechain::delay_frames))
         } else {
             0
         };
@@ -267,9 +266,7 @@ impl DspEffect for MultibandDynamics {
                     sample_rate,
                 );
                 if top.is_some() {
-                    let line = self
-                        .top
-                        .split_detector(&mut bands, input.len(), sample_rate);
+                    let line = self.top.split_detector(&mut bands, input.len(), sample_rate);
                     top_peak = peak(&line[..input.len()]);
                 }
                 bands.map(|band| peak(&band[..input.len()]))
@@ -288,9 +285,7 @@ impl DspEffect for MultibandDynamics {
             ];
             self.lookahead.mix(gains, &mut frame[..count]);
             if let Some(line) = top {
-                let top_peak = self
-                    .lookahead
-                    .record_top(&line[..count], top_peak, detector_delay);
+                let top_peak = self.lookahead.record_top(&line[..count], top_peak, detector_delay);
                 let gain = self.top.gain(top_peak);
                 self.lookahead.add_top(gain, &mut frame[..count]);
                 if self.top.finish_frame(self.lookahead.capacity()) {
@@ -409,9 +404,7 @@ impl DspEffect for MultibandDynamics {
 }
 
 fn peak(samples: &[f32]) -> f32 {
-    samples
-        .iter()
-        .fold(0.0f32, |peak, sample| peak.max(sample.abs()))
+    samples.iter().fold(0.0f32, |peak, sample| peak.max(sample.abs()))
 }
 
 /// One band's linked gain for a detector peak. `band` holds its seven

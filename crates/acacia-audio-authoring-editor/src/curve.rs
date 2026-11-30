@@ -6,8 +6,7 @@ use acacia_audio::{AudioEventDefinition, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_editor_rs::{
-    CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, UiAction,
-    UiPresentation,
+    CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, UiAction, UiPresentation,
 };
 
 /// How far a built-in without an upper bound shows until a point lies further.
@@ -42,26 +41,16 @@ fn whole_axis(low: f64, high: f64) -> CurveAxis {
 pub(crate) fn parameter_axis(event: &AudioEventDefinition, name: &str) -> CurveAxis {
     if let Some(parameter) = event.parameters.iter().find(|known| known.name == name) {
         return match &parameter.kind {
-            ParameterKind::Continuous { min, max, .. } => {
-                smooth_axis(f64::from(*min), f64::from(*max), "")
-            }
-            ParameterKind::Discrete { min, max, .. } => {
-                whole_axis(f64::from(*min), f64::from(*max))
-            }
-            ParameterKind::Labeled { labels, .. } => {
-                whole_axis(0.0, labels.len().saturating_sub(1) as f64)
-            }
+            ParameterKind::Continuous { min, max, .. } => smooth_axis(f64::from(*min), f64::from(*max), ""),
+            ParameterKind::Discrete { min, max, .. } => whole_axis(f64::from(*min), f64::from(*max)),
+            ParameterKind::Labeled { labels, .. } => whole_axis(0.0, labels.len().saturating_sub(1) as f64),
         };
     }
     let Ok(builtin) = BuiltinParameter::from_name(name) else {
         return smooth_axis(0.0, 1.0, "");
     };
     let (low, high) = builtin.range();
-    let high = if high.is_finite() {
-        f64::from(high)
-    } else {
-        OPEN_RANGE
-    };
+    let high = if high.is_finite() { f64::from(high) } else { OPEN_RANGE };
     let unit = match builtin {
         BuiltinParameter::Distance => "m",
         BuiltinParameter::Direction | BuiltinParameter::Elevation => "deg",
@@ -72,9 +61,7 @@ pub(crate) fn parameter_axis(event: &AudioEventDefinition, name: &str) -> CurveA
 
 /// A curve's place in its panel's document, whose handles and tools take their
 /// ids from `ID`.
-pub(crate) trait PanelCurveDomain:
-    CurveDomain<Interpolation = CurveShape> + PartialEq
-{
+pub(crate) trait PanelCurveDomain: CurveDomain<Interpolation = CurveShape> + PartialEq {
     const ID: &'static str;
     /// The surface's authored size, in pixels.
     const SIZE: [f32; 2];
@@ -83,9 +70,7 @@ pub(crate) trait PanelCurveDomain:
 }
 
 pub(crate) fn curve_surface<D: PanelCurveDomain>() -> Result<CurveSurface, String> {
-    let property = |name: &str| {
-        acacia_ui_style::longhand_id(name).ok_or_else(|| format!("No style property '{name}'"))
-    };
+    let property = |name: &str| acacia_ui_style::longhand_id(name).ok_or_else(|| format!("No style property '{name}'"));
     Ok(CurveSurface {
         id: D::ID.to_string(),
         size: D::SIZE,
@@ -123,18 +108,13 @@ impl<D: PanelCurveDomain> Default for PanelCurve<D> {
 impl<D: PanelCurveDomain> PanelCurve<D> {
     /// Take up a curve, keeping the view and the selection while its axes stand.
     /// A curve the control cannot hold stays off it, and the reason is returned.
-    pub(crate) fn show(
-        &mut self,
-        curve: Option<(D, Vec<CurvePoint<CurveShape>>)>,
-    ) -> Result<Option<String>, String> {
+    pub(crate) fn show(&mut self, curve: Option<(D, Vec<CurvePoint<CurveShape>>)>) -> Result<Option<String>, String> {
         let Some((domain, points)) = curve else {
             self.editor = None;
             return Ok(None);
         };
         let taken = match self.editor.take() {
-            Some(mut editor) if editor.domain() == &domain => {
-                editor.set_points(points).map(|()| editor)
-            }
+            Some(mut editor) if editor.domain() == &domain => editor.set_points(points).map(|()| editor),
             _ => CurveEditor::new(curve_surface::<D>()?, domain, points),
         };
         match taken {
@@ -155,10 +135,7 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
     }
 
     /// Change the whole curve's shape, which the control asks a selection for.
-    pub(crate) fn set_shape(
-        &mut self,
-        shape: CurveShape,
-    ) -> Result<Option<CurveEdit<CurveShape>>, String> {
+    pub(crate) fn set_shape(&mut self, shape: CurveShape) -> Result<Option<CurveEdit<CurveShape>>, String> {
         let Some(editor) = &mut self.editor else {
             return Ok(None);
         };
@@ -181,11 +158,7 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
     }
 
     /// Answer the action of the element `id`, as the window-bound control would.
-    pub(crate) fn action(
-        &mut self,
-        id: &str,
-        action: &UiAction<'_>,
-    ) -> Result<CurveOutcome, String> {
+    pub(crate) fn action(&mut self, id: &str, action: &UiAction<'_>) -> Result<CurveOutcome, String> {
         let (Some(part), Some(editor)) = (
             id.strip_prefix(D::ID).and_then(|id| id.strip_prefix('-')),
             self.editor.as_mut(),
@@ -194,18 +167,12 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
         };
         let what = action.event.what();
         let outcome = match part {
-            "cancel" if what == (UiEventId::Command, UiEventPhase::End) && editor.cancel() => {
-                CurveOutcome::Redraw
-            }
+            "cancel" if what == (UiEventId::Command, UiEventPhase::End) && editor.cancel() => CurveOutcome::Redraw,
             "delete" if what == (UiEventId::Command, UiEventPhase::End) => editor
                 .delete_selected()
                 .map_or(CurveOutcome::Unrelated, CurveOutcome::Edit),
             "zoom-in" | "zoom-out" if what == (UiEventId::Click, UiEventPhase::End) => {
-                editor.zoom(if part == "zoom-in" {
-                    ZOOM_STEP
-                } else {
-                    1.0 / ZOOM_STEP
-                })?;
+                editor.zoom(if part == "zoom-in" { ZOOM_STEP } else { 1.0 / ZOOM_STEP })?;
                 CurveOutcome::Redraw
             }
             "surface" => pan(editor, &mut self.panning, action),
@@ -248,36 +215,23 @@ fn gesture<D: PanelCurveDomain>(
     };
     let at = [pointer.window_x, pointer.window_y];
     match what {
-        (UiEventId::Press, UiEventPhase::Start)
-            if pointer.button == UiPointerButton::Primary && press(editor, at) =>
-        {
+        (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary && press(editor, at) => {
             CurveOutcome::Redraw
         }
-        (UiEventId::Hover, UiEventPhase::Update) if editor.is_dragging() && editor.drag_to(at) => {
-            CurveOutcome::Redraw
-        }
-        (UiEventId::Press, UiEventPhase::End)
-            if pointer.button == UiPointerButton::Primary && editor.is_dragging() =>
-        {
+        (UiEventId::Hover, UiEventPhase::Update) if editor.is_dragging() && editor.drag_to(at) => CurveOutcome::Redraw,
+        (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary && editor.is_dragging() => {
             editor.drag_to(at);
-            editor
-                .release()
-                .map_or(CurveOutcome::Redraw, CurveOutcome::Edit)
+            editor.release().map_or(CurveOutcome::Redraw, CurveOutcome::Edit)
         }
         _ => CurveOutcome::Unrelated,
     }
 }
 
 /// Follow a press on the surface itself: its travel slides the view.
-fn pan<D: PanelCurveDomain>(
-    editor: &mut CurveEditor<D>,
-    panning: &mut bool,
-    action: &UiAction<'_>,
-) -> CurveOutcome {
+fn pan<D: PanelCurveDomain>(editor: &mut CurveEditor<D>, panning: &mut bool, action: &UiAction<'_>) -> CurveOutcome {
     match action.event.what() {
         (UiEventId::Press, UiEventPhase::Start) => *panning = true,
-        (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel)
-        | (UiEventId::Mount, UiEventPhase::End) => {
+        (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End) => {
             *panning = false;
         }
         (UiEventId::Hover, UiEventPhase::Update) if *panning => {

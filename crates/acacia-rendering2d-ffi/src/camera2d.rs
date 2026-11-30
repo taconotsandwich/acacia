@@ -12,13 +12,9 @@ use acacia_scripting_core::types::FfiEntity;
 use acacia_scripting_ffi::domain_commands::{push_domain_command, register_domain_command};
 
 mod layout;
-use layout::{
-    camera_from_ffi, camera_to_ffi, ffi_from_pending, pending_from_ffi, validate_camera_2d,
-};
+use layout::{camera_from_ffi, camera_to_ffi, ffi_from_pending, pending_from_ffi, validate_camera_2d};
 mod projection;
-pub use projection::{
-    acacia_camera2d_fit_zoom, acacia_camera2d_screen_to_world, acacia_camera2d_world_to_screen,
-};
+pub use projection::{acacia_camera2d_fit_zoom, acacia_camera2d_screen_to_world, acacia_camera2d_world_to_screen};
 
 struct SetCamera2D {
     entity: Entity,
@@ -67,9 +63,7 @@ fn camera_2d(entity: FfiEntity) -> Result<FfiCamera2D, StatusCode> {
         let entity = Entity::from(entity);
         require_alive(world, entity)?;
         require_camera_2d(world, entity, "entity has no Camera2D")?;
-        let live = world
-            .get_component::<Camera2D>(entity)
-            .ok_or_else(missing_camera_2d)?;
+        let live = world.get_component::<Camera2D>(entity).ok_or_else(missing_camera_2d)?;
         if is_deferred()
             && let Some(pending) = overlay_get_camera_2d(entity)
         {

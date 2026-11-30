@@ -26,10 +26,7 @@ fn session_with(draft: RetargetEditorSession) -> EditorSession {
 
 fn session_with_draft() -> EditorSession {
     let mut draft = RetargetEditorSession::new(AssetId::new(), "map.acaciadata".into(), document());
-    let changed = draft
-        .document()
-        .edited(RetargetMapEdit::TranslationScale(2.0))
-        .unwrap();
+    let changed = draft.document().edited(RetargetMapEdit::TranslationScale(2.0)).unwrap();
     draft.replace_draft(changed);
     session_with(draft)
 }
@@ -44,10 +41,7 @@ fn selection_and_failed_reload_cannot_drop_unsaved_mapping_work() {
     assert!(!session.reload_retarget_map(false).is_success());
     assert!(!session.reload_retarget_map(true).is_success());
     assert!(!session.close_retarget_map(false).is_success());
-    assert_eq!(
-        session.retarget_snapshot().unwrap().source_sha256,
-        saved_draft
-    );
+    assert_eq!(session.retarget_snapshot().unwrap().source_sha256, saved_draft);
     assert!(session.close_retarget_map(true).is_success());
     assert!(!session.has_unsaved_retarget());
     assert!(session.preview_owners().is_empty());
@@ -74,11 +68,7 @@ fn replacement_preflight_preserves_draft_and_apply_failure_keeps_undo_available(
 fn missing_preview_dependencies_report_failure_without_discarding_the_draft() {
     let mut session = session_with_draft();
     let before = session.retarget_snapshot().unwrap();
-    assert!(
-        !session
-            .set_retarget_preview_clip(AssetId::new())
-            .is_success()
-    );
+    assert!(!session.set_retarget_preview_clip(AssetId::new()).is_success());
     let after = session.retarget_snapshot().unwrap();
     assert!(after.preview.unwrap().pose.is_err());
     assert_eq!(after.descriptor, before.descriptor);
@@ -91,11 +81,7 @@ fn undoing_creation_closes_a_clean_map_but_retains_an_unsaved_draft() {
     let directory = tempfile::tempdir().unwrap();
     let missing_path = directory.path().join("created.acaciadata");
     let asset_id = AssetId::new();
-    let mut session = session_with(RetargetEditorSession::new(
-        asset_id,
-        missing_path.clone(),
-        document(),
-    ));
+    let mut session = session_with(RetargetEditorSession::new(asset_id, missing_path.clone(), document()));
     // Undoing the creation replays it: the map's asset and its source go.
     session.replace_previewed_assets(&[asset_id], std::slice::from_ref(&missing_path));
     assert!(session.retarget_snapshot().is_none());
@@ -178,11 +164,7 @@ fn applying_through_the_preview_reports_failure_and_stays_open() {
 fn the_panel_shows_the_draft_only_while_it_is_open() {
     let mut session = session_with_draft();
     assert_eq!(
-        session
-            .snapshot()
-            .extensions
-            .get::<RetargetEditorSnapshot>()
-            .cloned(),
+        session.snapshot().extensions.get::<RetargetEditorSnapshot>().cloned(),
         session.retarget_snapshot()
     );
     assert!(session.retarget_snapshot().is_some());
@@ -190,11 +172,7 @@ fn the_panel_shows_the_draft_only_while_it_is_open() {
 
     assert!(session.close_retarget_map(true).is_success());
     assert_eq!(
-        session
-            .snapshot()
-            .extensions
-            .get::<RetargetEditorSnapshot>()
-            .cloned(),
+        session.snapshot().extensions.get::<RetargetEditorSnapshot>().cloned(),
         None
     );
 }
@@ -203,8 +181,7 @@ fn the_panel_shows_the_draft_only_while_it_is_open() {
 fn replacing_the_project_ends_a_clean_draft() {
     crate::initialize_editor_registry();
     let directory = tempfile::tempdir().unwrap();
-    let (mut session, _) =
-        EditorSession::create_project(directory.path().join("first"), None).unwrap();
+    let (mut session, _) = EditorSession::create_project(directory.path().join("first"), None).unwrap();
     open_retarget_preview(
         &mut session,
         RetargetEditorSession::new(AssetId::new(), "map.acaciadata".into(), document()),
@@ -216,11 +193,7 @@ fn replacing_the_project_ends_a_clean_draft() {
 
     assert!(session.preview_owners().is_empty());
     assert_eq!(
-        session
-            .snapshot()
-            .extensions
-            .get::<RetargetEditorSnapshot>()
-            .cloned(),
+        session.snapshot().extensions.get::<RetargetEditorSnapshot>().cloned(),
         None
     );
 }

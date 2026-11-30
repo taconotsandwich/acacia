@@ -1,31 +1,30 @@
 use super::*;
-use acacia_editor_host::managed_editor::{
-    NodeCreationDeclaration, presentation::EditorDeclarationSnapshot,
-};
+use acacia_editor_host::managed_editor::{NodeCreationDeclaration, presentation::EditorDeclarationSnapshot};
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_window::WindowMenus;
 
 pub(super) fn install_node(app: &mut App, thread: &SessionThread) {
-    let declarations =
-        thread
-            .handle()
-            .with_services(|services| {
-                services.managed_editor().borrow_mut().node_creations.push(
-                    NodeCreationDeclaration {
-                        id: "test-node".into(),
-                        menu_path: "Create/Test Node".into(),
-                        display_name: "Test Node".into(),
-                        dimension: "general".into(),
-                        components: Vec::new(),
-                        icon_id: String::new(),
-                        order: 0,
-                        placement: String::new(),
-                        command_id: None,
-                    },
-                );
-                EditorDeclarationSnapshot::from_services(services)
-            })
-            .unwrap();
+    let declarations = thread
+        .handle()
+        .with_services(|services| {
+            services
+                .managed_editor()
+                .borrow_mut()
+                .node_creations
+                .push(NodeCreationDeclaration {
+                    id: "test-node".into(),
+                    menu_path: "Create/Test Node".into(),
+                    display_name: "Test Node".into(),
+                    dimension: "general".into(),
+                    components: Vec::new(),
+                    icon_id: String::new(),
+                    order: 0,
+                    placement: String::new(),
+                    command_id: None,
+                });
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
     run_until_idle(app);
 }
@@ -33,10 +32,7 @@ pub(super) fn install_node(app: &mut App, thread: &SessionThread) {
 #[test]
 fn node_create_submenu_creates_the_declared_node_and_preserves_undo() {
     let (mut app, thread, entity) = service_fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
     install_node(&mut app, &thread);
     let before = thread.handle().read().snapshot.nodes.clone();
     menus::open(&mut app, entity, "menu-node");
@@ -55,12 +51,7 @@ fn node_create_submenu_creates_the_declared_node_and_preserves_undo() {
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     menus::open(&mut app, entity, "menu-assets");
-    let create = menus::point(
-        &app,
-        entity,
-        "menu-assets",
-        Some("submenu:menu-asset-create"),
-    );
+    let create = menus::point(&app, entity, "menu-assets", Some("submenu:menu-asset-create"));
     click_at(&mut app, create);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
@@ -86,27 +77,24 @@ fn node_create_submenu_creates_the_declared_node_and_preserves_undo() {
 #[test]
 fn an_open_native_dialog_blocks_an_already_queued_creation() {
     let (mut app, thread, _) = service_fixture();
-    thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap();
+    thread.handle().command(|session| session.new_world(None)).unwrap();
     install_node(&mut app, &thread);
     let before = thread.handle().read().snapshot.nodes.clone();
-    assert!(app.world.resource_mut::<WindowMenus>().activate(
-        PRIMARY_WINDOW_ID,
-        "node:test-node",
-        false
-    ));
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "node:test-node", false)
+    );
     app.world
         .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
         .dialog_open = true;
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
-    assert!(!app.world.resource_mut::<WindowMenus>().activate(
-        PRIMARY_WINDOW_ID,
-        "node:test-node",
-        false
-    ));
+    assert!(
+        !app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "node:test-node", false)
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -114,8 +102,7 @@ fn an_open_native_dialog_blocks_an_already_queued_creation() {
 #[test]
 fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
     use acacia_editor_host::managed_editor::{
-        CommandDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
-        MenuItemDeclaration,
+        CommandDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations, MenuItemDeclaration,
     };
     let (mut app, thread, entity) = service_fixture();
     let declarations = thread
@@ -147,11 +134,11 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
     run_until_idle(&mut app);
     // Slint's Managed items have no enabled binding: a command without a
     // handler stays enabled and reports why it cannot run.
-    assert!(app.world.resource_mut::<WindowMenus>().activate(
-        PRIMARY_WINDOW_ID,
-        "managed:fixture.command",
-        false
-    ));
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "managed:fixture.command", false)
+    );
     run_until_idle(&mut app);
     // The item opens a Test menu on the bar, titled with the last segment of
     // its path and no reason appended; the bar shows no other declared menu.
@@ -160,40 +147,22 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
         let document = store.get(entity).unwrap();
         let width = |name: &str| {
             let title = document.element_handle(name).unwrap();
-            acacia_ui_mount::presentation_element_rect(&app.world, document, title)
-                .map_or(0.0, |rect| rect.width.get())
+            acacia_ui_mount::presentation_element_rect(&app.world, document, title).map_or(0.0, |rect| rect.width.get())
         };
-        assert!(
-            width("menu-declared-bar-0-open") > 0.0,
-            "the Test title shows"
-        );
+        assert!(width("menu-declared-bar-0-open") > 0.0, "the Test title shows");
         assert_eq!(width("menu-declared-bar-1-open"), 0.0);
     }
     menus::open(&mut app, entity, "menu-declared-bar-0");
     assert_eq!(
-        menu_items::row_text(
-            &app,
-            entity,
-            "menu-declared-bar-0",
-            "managed:fixture.command",
-            "label"
-        ),
+        menu_items::row_text(&app, entity, "menu-declared-bar-0", "managed:fixture.command", "label"),
         "Fixture"
     );
-    let point = menus::point(
-        &app,
-        entity,
-        "menu-declared-bar-0",
-        Some("managed:fixture.command"),
-    );
+    let point = menus::point(&app, entity, "menu-declared-bar-0", Some("managed:fixture.command"));
     click_at(&mut app, point);
     let error = acacia_editor_ui::authoring::execute("managed:fixture.command", &thread.handle())
         .unwrap()
         .unwrap_err();
-    assert!(
-        error.contains("no executable Rust command handler"),
-        "{error}"
-    );
+    assert!(error.contains("no executable Rust command handler"), "{error}");
     thread
         .handle()
         .with_services(|services| {

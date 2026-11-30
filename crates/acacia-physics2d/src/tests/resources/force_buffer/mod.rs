@@ -21,10 +21,7 @@ fn add_force_via_mode_dispatch() {
 #[test]
 fn entity_extractor() {
     let e = Entity::new(7, 1);
-    let entry = ForceEntry2D::Torque {
-        entity: e,
-        torque: 1.0,
-    };
+    let entry = ForceEntry2D::Torque { entity: e, torque: 1.0 };
     assert_eq!(entry.entity(), e);
 }
 

@@ -13,12 +13,7 @@ fn pick_node_at_selects_world_space_canvas3d() {
         .app
         .world
         .add_component(entity, world_space_canvas(entity, [2.0, 2.0], 0));
-    renderer
-        .entity_to_node
-        .insert(entity, "canvas-node".to_string());
+    renderer.entity_to_node.insert(entity, "canvas-node".to_string());
 
-    assert_eq!(
-        renderer.pick_node_at(128.0, 128.0).as_deref(),
-        Some("canvas-node")
-    );
+    assert_eq!(renderer.pick_node_at(128.0, 128.0).as_deref(), Some("canvas-node"));
 }

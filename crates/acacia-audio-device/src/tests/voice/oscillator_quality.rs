@@ -14,18 +14,13 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
         (Waveform::Square, 2.0 / PI),
         (Waveform::Triangle, 4.0 / (PI * PI)),
     ] {
-        for (sample_rate, playback_rate) in
-            [(44_100, 2.0), (48_000, 1.0), (96_000, 4.0), (48_000, 0.5)]
-        {
+        for (sample_rate, playback_rate) in [(44_100, 2.0), (48_000, 1.0), (96_000, 4.0), (48_000, 0.5)] {
             // Coherent tones, including bass, table boundaries, the old folded
             // third-harmonic failure, and pitches immediately below Nyquist.
             for fundamental in [
-                7, 13, 17, 29, 31, 33, 63, 65, 127, 129, 521, 1361, 4093, 8191, 12289, 16381,
-                24571, 30011, 32609,
+                7, 13, 17, 29, 31, 33, 63, 65, 127, 129, 521, 1361, 4093, 8191, 12289, 16381, 24571, 30011, 32609,
             ] {
-                let frequency = fundamental as f64 * f64::from(sample_rate)
-                    / FRAMES as f64
-                    / f64::from(playback_rate);
+                let frequency = fundamental as f64 * f64::from(sample_rate) / FRAMES as f64 / f64::from(playback_rate);
                 if frequency >= f64::from(sample_rate) * 0.5 {
                     continue;
                 }
@@ -39,8 +34,7 @@ fn steady_tones_preserve_fundamental_gain_and_keep_aliases_below_minus_96_db() {
                 for sample in &mut input {
                     *sample = f64::from(oscillator.sample(sample_rate, playback_rate));
                 }
-                fft.process_with_scratch(&mut input, &mut output, &mut scratch)
-                    .unwrap();
+                fft.process_with_scratch(&mut input, &mut output, &mut scratch).unwrap();
                 let fundamental_power = output[fundamental].norm_sqr();
                 let actual_peak = 2.0 * fundamental_power.sqrt() / FRAMES as f64;
                 assert!(
@@ -79,9 +73,7 @@ fn mixer_block_boundaries_do_not_change_bandlimited_waveforms() {
             frequency: 9000.0,
             ..Default::default()
         };
-        audio
-            .play_oscillator(options, &PlayOptions::default())
-            .unwrap();
+        audio.play_oscillator(options, &PlayOptions::default()).unwrap();
         apply(&mut mixer, &rx);
         let mut reference = Oscillator::new(options);
         for frames in [1, 17, 256, 31, 13, 512] {

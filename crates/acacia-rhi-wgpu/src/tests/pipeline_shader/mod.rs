@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, PipelineConstantType,
-    ShaderAbiCore, ShaderAbiEntry, ShaderEntryPointId,
+    Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, PipelineConstantType, ShaderAbiCore, ShaderAbiEntry,
+    ShaderEntryPointId,
 };
 
 use super::*;
@@ -69,9 +69,7 @@ fn resolves_logical_entry_and_override_ids() {
 fn rejects_unknown_duplicate_and_mistyped_constants() {
     let metadata = metadata();
     let id = ShaderEntryPointId::new(2, 3).unwrap();
-    assert!(
-        prepare_shader_stage("compute pipeline", &metadata, id, ShaderStage::Vertex, &[]).is_err()
-    );
+    assert!(prepare_shader_stage("compute pipeline", &metadata, id, ShaderStage::Vertex, &[]).is_err());
     assert!(
         prepare_shader_stage(
             "compute pipeline",
@@ -138,13 +136,7 @@ fn immediate_size_is_derived_from_selected_stages() {
         .is_err()
     );
     assert_eq!(
-        validate_immediate_size(
-            "render pipeline",
-            0,
-            &capabilities,
-            &[(&metadata, ShaderStage::Vertex)]
-        )
-        .unwrap(),
+        validate_immediate_size("render pipeline", 0, &capabilities, &[(&metadata, ShaderStage::Vertex)]).unwrap(),
         0
     );
 }

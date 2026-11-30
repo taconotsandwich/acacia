@@ -31,9 +31,7 @@ fn the_in_process_and_ipc_backends_answer_the_contract_identically() {
         !in_process.steps.is_empty(),
         "the contract suite must record what it drove"
     );
-    if let Some(difference) =
-        backend_contract::difference(("in-process", &in_process), ("over IPC", &over_ipc))
-    {
+    if let Some(difference) = backend_contract::difference(("in-process", &in_process), ("over IPC", &over_ipc)) {
         panic!("{difference}");
     }
 }

@@ -1,15 +1,14 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBindingType,
-    ColorTargetState, FilterMode, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
-    SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType,
-    TextureView, TextureViewDimension, VertexState,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBindingType, ColorTargetState, FilterMode, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
+    SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType, TextureView,
+    TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState, PrimitiveState,
-    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureFormat,
+    ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState, PrimitiveState, PrimitiveTopology,
+    ShaderArtifactPackage, ShaderStages, TextureFormat,
 };
 
 pub(super) struct BloomShaderPackages {
@@ -179,8 +178,7 @@ impl BloomPipelines {
             label: Some("bloom_shader"),
             package: shader_package,
         })?;
-        let texture_params_layout =
-            texture_params_layout(gpu, "bloom_prefilter_bgl", ShaderStages::FRAGMENT)?;
+        let texture_params_layout = texture_params_layout(gpu, "bloom_prefilter_bgl", ShaderStages::FRAGMENT)?;
         let combine_layout = combine_layout(gpu, "bloom_combine_bgl")?;
         let prefilter_pipeline = render_pipeline(
             gpu,

@@ -8,9 +8,7 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Wi
 use {
     acacia_ui::UiPlugin,
     acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiSelectionKey,
-    },
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiSelectionKey},
 };
 
 const MARKUP: &str = r#"<html><head><style>
@@ -84,18 +82,9 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
     app.add_resource(windows);
     app.add_resource(WindowCommands::default());
     app.add_resource(acacia_input::InputResource::new());
-    let canvases = [
-        canvas(&mut app, PRIMARY_WINDOW_ID),
-        canvas(&mut app, secondary),
-    ];
+    let canvases = [canvas(&mut app, PRIMARY_WINDOW_ID), canvas(&mut app, secondary)];
     app.run_once();
-    assert_eq!(
-        app.world
-            .resource::<UiPresentationSnapshot>()
-            .documents()
-            .len(),
-        2
-    );
+    assert_eq!(app.world.resource::<UiPresentationSnapshot>().documents().len(), 2);
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
     author_on_new(&mut app, "acacia_runtime::MountedDriver");
@@ -113,17 +102,11 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
             let changed = state.document_instance().get() == instance;
             assert_eq!(
                 acacia_ui_mount::presentation_text(state, title).unwrap(),
-                if changed {
-                    "bound in the plugin"
-                } else {
-                    "authored"
-                }
+                if changed { "bound in the plugin" } else { "authored" }
             );
-            let records = acacia_ui_mount::presentation_collection(
-                state,
-                acacia_ui_api::UiCollectionId::from_name("rows"),
-            )
-            .unwrap();
+            let records =
+                acacia_ui_mount::presentation_collection(state, acacia_ui_api::UiCollectionId::from_name("rows"))
+                    .unwrap();
             assert_eq!(records.len(), usize::from(changed));
             if changed {
                 let label = state
@@ -144,10 +127,5 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
         app.world.despawn(entity);
     }
     app.update();
-    assert!(
-        app.world
-            .resource::<UiPresentationSnapshot>()
-            .documents()
-            .is_empty()
-    );
+    assert!(app.world.resource::<UiPresentationSnapshot>().documents().is_empty());
 }

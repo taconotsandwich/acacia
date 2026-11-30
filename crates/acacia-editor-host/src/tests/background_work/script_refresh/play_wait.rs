@@ -82,23 +82,14 @@ fn rebuild_and_play_waits_for_the_automatic_script_build_and_enters_once() {
         ..Default::default()
     };
     let entered_images = backend.entered_images.clone();
-    f.session
-        .borrow_mut()
-        .install_play_backend(backend)
-        .unwrap();
+    f.session.borrow_mut().install_play_backend(backend).unwrap();
     let code = crate::test_support::editor_events::Recorder::new(&f.session);
     f.events.connect(code.clone(), &f.session.borrow());
     rebuild_and_play(&f);
     f.finish();
     assert!(f.play.status().backend_active);
-    assert_eq!(
-        f.session.borrow().jobs()[0].status,
-        EditorJobStatus::Succeeded
-    );
-    assert_eq!(
-        f.session.borrow().script_reload_state(),
-        ScriptReloadState::Idle
-    );
+    assert_eq!(f.session.borrow().jobs()[0].status, EditorJobStatus::Succeeded);
+    assert_eq!(f.session.borrow().script_reload_state(), ScriptReloadState::Idle);
     assert_eq!(code.take(), ["hook exitingEditMode in Edit"]);
     f.tick(Duration::ZERO);
     assert!(code.take().is_empty());
@@ -122,9 +113,7 @@ fn play_during_compilation_waits_without_another_rebuild_prompt() {
 #[test]
 fn failed_automatic_script_build_reports_one_error_and_never_enters_play() {
     let mut f = compiling();
-    *f.builder.failure.lock().unwrap() = Some(EditorProjectError::DotnetBuildFailed(
-        "fixture compile error".into(),
-    ));
+    *f.builder.failure.lock().unwrap() = Some(EditorProjectError::DotnetBuildFailed("fixture compile error".into()));
     rebuild_and_play(&f);
     f.finish();
     f.tick(Duration::ZERO);
@@ -133,10 +122,7 @@ fn failed_automatic_script_build_reports_one_error_and_never_enters_play() {
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("Script build failed"), "{errors:?}");
     assert!(errors[0].contains("fixture compile error"));
-    assert!(
-        f.play.begin_build_check().unwrap(),
-        "failure clears the wait"
-    );
+    assert!(f.play.begin_build_check().unwrap(), "failure clears the wait");
 }
 
 #[test]
@@ -144,11 +130,7 @@ fn cancelling_the_build_reports_one_error_and_never_enters_play() {
     let mut f = compiling();
     rebuild_and_play(&f);
     let job = f.session.borrow().jobs()[0].id;
-    assert!(
-        !f.background
-            .cancel_job(&mut f.session.borrow_mut(), job)
-            .is_empty()
-    );
+    assert!(!f.background.cancel_job(&mut f.session.borrow_mut(), job).is_empty());
     f.finish();
     f.tick(Duration::ZERO);
     assert!(!f.play.status().backend_active);
@@ -174,15 +156,9 @@ fn play_again_or_stop_cancels_entry_without_cancelling_compilation() {
             }
         }
         assert!(f.background.is_building());
-        assert_eq!(
-            f.session.borrow().jobs()[0].status,
-            EditorJobStatus::Running
-        );
+        assert_eq!(f.session.borrow().jobs()[0].status, EditorJobStatus::Running);
         f.finish();
-        assert_eq!(
-            f.session.borrow().jobs()[0].status,
-            EditorJobStatus::Succeeded
-        );
+        assert_eq!(f.session.borrow().jobs()[0].status, EditorJobStatus::Succeeded);
         assert!(!f.play.status().backend_active);
         assert_eq!(f.builds(), 1);
         assert!(errors(&f).is_empty());
@@ -222,10 +198,7 @@ impl crate::builds::PlatformBuilder for Builder {
         target: &str,
         profile: &str,
         run: bool,
-    ) -> Result<
-        acacia_editor::project::PlatformBuildParams,
-        acacia_editor::project::PlatformBuildError,
-    > {
+    ) -> Result<acacia_editor::project::PlatformBuildParams, acacia_editor::project::PlatformBuildError> {
         Ok(acacia_editor::project::PlatformBuildParams {
             project_dir: project.into(),
             acacia_bin: std::env::current_exe().unwrap(),
@@ -243,10 +216,7 @@ impl crate::builds::PlatformBuilder for Builder {
         _: &acacia_editor::project::PlatformBuildParams,
         _: &BuildCancelHandle,
         _: &mut dyn FnMut(String),
-    ) -> Result<
-        acacia_editor::project::PlatformBuildSummary,
-        acacia_editor::project::PlatformBuildError,
-    > {
+    ) -> Result<acacia_editor::project::PlatformBuildSummary, acacia_editor::project::PlatformBuildError> {
         self.release.lock().unwrap().recv().unwrap();
         Ok(acacia_editor::project::PlatformBuildSummary {
             label: "Build Web (dev)".into(),
@@ -303,10 +273,7 @@ fn play_waits_through_a_new_save_and_can_be_requested_again_after_cancel() {
     f.save_script();
     f.tick(QUIET);
     f.finish();
-    assert!(
-        !f.play.status().backend_active,
-        "newer sources still need their build"
-    );
+    assert!(!f.play.status().backend_active, "newer sources still need their build");
     assert_eq!(f.builds(), 2);
     f.finish();
     assert!(f.play.status().backend_active);
@@ -321,9 +288,8 @@ fn a_build_that_settles_before_the_play_check_returns_is_not_rebuilt() {
         f.play.wait_for_build_check();
         match outcome {
             "failure" => {
-                *f.builder.failure.lock().unwrap() = Some(EditorProjectError::DotnetBuildFailed(
-                    "fixture compile error".into(),
-                ));
+                *f.builder.failure.lock().unwrap() =
+                    Some(EditorProjectError::DotnetBuildFailed("fixture compile error".into()));
             }
             "cancelled" => {
                 let job = f.session.borrow().jobs()[0].id;
@@ -345,10 +311,7 @@ fn a_build_that_settles_before_the_play_check_returns_is_not_rebuilt() {
             assert!(errors(&f).is_empty());
         } else {
             assert!(
-                matches!(
-                    progress,
-                    PlayBuildProgress::Idle | PlayBuildProgress::Started(None)
-                ),
+                matches!(progress, PlayBuildProgress::Idle | PlayBuildProgress::Started(None)),
                 "failed build prompted again"
             );
             assert!(!f.play.status().backend_active);

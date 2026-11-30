@@ -16,11 +16,7 @@ pub(super) struct ImportFlight {
 }
 
 impl ImportFlight {
-    pub(super) fn new(
-        job_id: EditorJobId,
-        cancel: ImportBatchCancellation,
-        mut batch: Vec<String>,
-    ) -> Self {
+    pub(super) fn new(job_id: EditorJobId, cancel: ImportBatchCancellation, mut batch: Vec<String>) -> Self {
         batch.sort();
         batch.dedup();
         Self {

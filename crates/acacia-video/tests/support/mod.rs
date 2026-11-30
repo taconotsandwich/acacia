@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use acacia_video::{
-    BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported, VideoAudioMetadata,
-    VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame, VideoSource,
+    BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported, VideoAudioMetadata, VideoCodec,
+    VideoContainer, VideoDecoder, VideoError, VideoFrame, VideoSource,
 };
 
 pub struct AcceptingBackend {

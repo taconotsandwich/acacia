@@ -202,13 +202,7 @@ fn another_graph_forgets_the_motion_queries_of_the_previous_one() {
     }
     assert!(step(&mut app, entity).query.is_some());
     let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
-    let graph = animator
-        .graph_instance
-        .graph
-        .get()
-        .unwrap()
-        .as_ref()
-        .clone();
+    let graph = animator.graph_instance.graph.get().unwrap().as_ref().clone();
     animator.set_graph_handle(loaded(graph));
     // The same node over the same database starts over in the new graph.
     assert_eq!(step(&mut app, entity).query, None);
@@ -227,9 +221,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
             default_value: AnimationParameterDefault::Float(0.5),
         }],
         slots: Vec::new(),
-        nodes: vec![AnimationNodeDescriptor::RestPose {
-            id: AnimationNodeId(1),
-        }],
+        nodes: vec![AnimationNodeDescriptor::RestPose { id: AnimationNodeId(1) }],
         output: AnimationNodeId(1),
     })
     .unwrap();
@@ -271,10 +263,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
     assert!(held(&app) == before);
     let record = recorded(&app, entity);
     assert_eq!(record.graph, ids.graph);
-    let parameters = format!(
-        "{:?}",
-        app.world.get::<Animator3D>(entity).unwrap().parameters
-    );
+    let parameters = format!("{:?}", app.world.get::<Animator3D>(entity).unwrap().parameters);
     assert_eq!(format!("{:?}", record.parameters), parameters);
     assert!(record.playback_channels.is_empty());
     assert!(record.clips.is_empty());
@@ -296,13 +285,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
 /// has only a `late` tag. The motion database is loaded as `database`.
 fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) -> (App, Entity) {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
-    let skeleton = app
-        .world
-        .get::<SkeletonRef>(entity)
-        .unwrap()
-        .skeleton
-        .get()
-        .unwrap();
+    let skeleton = app.world.get::<SkeletonRef>(entity).unwrap().skeleton.get().unwrap();
     let server = app.world.resource_mut::<AssetServer>();
     let source = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
     let mut clip = source.get().unwrap().as_ref().clone();
@@ -313,14 +296,8 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
         payload: TagPayload::None,
     }];
     crate::test_assets::load(server, late, &clip);
-    let schema = MotionFeatureSchema::new(
-        ids.skeleton,
-        &skeleton,
-        vec![0],
-        vec![0.5],
-        FeatureWeights::default(),
-    )
-    .unwrap();
+    let schema =
+        MotionFeatureSchema::new(ids.skeleton, &skeleton, vec![0], vec![0.5], FeatureWeights::default()).unwrap();
     let dimension = schema.dimension();
     let mut frames = MotionDatabase::new(schema, 30.0);
     frames.clips = vec![ids.clip.into()];
@@ -390,9 +367,7 @@ fn replay_scene(ids: SceneIds, late: AssetId, database: AssetId, debug: bool) ->
     })
     .unwrap();
     play(&mut app, entity, ids, graph);
-    app.world
-        .resource_mut::<MotionMatchLodConfig>()
-        .lod0_query_rate = 2;
+    app.world.resource_mut::<MotionMatchLodConfig>().lod0_query_rate = 2;
     if debug {
         app.world.insert(entity, AnimatorDebug3D::default());
     }
@@ -443,9 +418,7 @@ fn a_recorded_animator_simulates_as_an_unrecorded_one_across_a_restore() {
         assert!(!runtime.channel_fade_poses.is_empty());
         assert!(!runtime.pending_motion_queries.is_empty());
     }
-    let saved = runs
-        .each_ref()
-        .map(|(app, entity)| state_bytes(app, *entity));
+    let saved = runs.each_ref().map(|(app, entity)| state_bytes(app, *entity));
     ticks(&mut runs, 4);
     for ((app, _), bytes) in runs.iter_mut().zip(&saved) {
         restore(app, bytes);
@@ -458,10 +431,7 @@ fn a_recorded_animator_simulates_as_an_unrecorded_one_across_a_restore() {
         .filter_map(|channel| channel.transition.as_ref())
         .map(|transition| transition.frozen)
         .collect();
-    assert!(
-        frozen.contains(&false) && frozen.contains(&true),
-        "{frozen:?}"
-    );
+    assert!(frozen.contains(&false) && frozen.contains(&true), "{frozen:?}");
     assert!(records.iter().any(|record| {
         let entries = &record.motion_matches;
         entries.len() == 2 && entries.iter().all(|entry| entry.query.is_some())

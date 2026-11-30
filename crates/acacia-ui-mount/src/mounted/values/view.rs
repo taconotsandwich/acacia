@@ -108,9 +108,7 @@ impl<'a> MountedDom<'a> {
         };
         selection.keys.iter().any(|key| match key {
             UiSelectionKey::Text(text) => text == value,
-            UiSelectionKey::Integer(number) => {
-                value.parse::<i64>().is_ok_and(|parsed| parsed == *number)
-            }
+            UiSelectionKey::Integer(number) => value.parse::<i64>().is_ok_and(|parsed| parsed == *number),
         })
     }
 
@@ -123,10 +121,7 @@ impl<'a> MountedDom<'a> {
     /// slot of an element authored empty. Neither form changes DOM topology.
     pub fn text(self, idx: u32) -> Option<&'a str> {
         let node = &self.dom.nodes[idx as usize];
-        self.nodes[idx as usize]
-            .text
-            .as_deref()
-            .or_else(|| node.text())
+        self.nodes[idx as usize].text.as_deref().or_else(|| node.text())
     }
 
     /// The element's own text, across its direct text runs.
@@ -173,10 +168,7 @@ impl<'a> MountedDom<'a> {
 
     /// Whether one custom presentation state is set on this element.
     pub fn has_custom_state(self, idx: u32, state: UiStateId) -> bool {
-        self.nodes[idx as usize]
-            .custom_states
-            .binary_search(&state)
-            .is_ok()
+        self.nodes[idx as usize].custom_states.binary_search(&state).is_ok()
     }
 
     /// The style overrides written onto this element at runtime.

@@ -27,8 +27,7 @@ pub use input::{
 use native::Store;
 pub use output::{
     acacia_audio_midi_output_cancel, acacia_audio_midi_output_clear, acacia_audio_midi_output_open,
-    acacia_audio_midi_output_schedule, acacia_audio_midi_output_send,
-    acacia_audio_midi_output_status,
+    acacia_audio_midi_output_schedule, acacia_audio_midi_output_send, acacia_audio_midi_output_status,
 };
 pub(crate) use snapshot::Snapshot;
 pub use snapshot::{
@@ -75,9 +74,7 @@ fn register(
             .ok_or_else(|| value::invalid("MIDI device registry not found"))?;
         store.with(|devices| {
             if devices.len() >= 4096 {
-                return Err(value::invalid(
-                    "release unused MIDI device handles before opening more",
-                ));
+                return Err(value::invalid("release unused MIDI device handles before opening more"));
             }
             let device = create(&audio).map_err(status_from_audio_error)?;
             let id = alloc_handle();
@@ -87,9 +84,7 @@ fn register(
     })
     .ok_or_else(|| value::invalid("audio world not found"))?
 }
-pub(crate) fn registry<T>(
-    f: impl FnOnce(&mut Devices) -> Result<T, StatusCode>,
-) -> Result<T, StatusCode> {
+pub(crate) fn registry<T>(f: impl FnOnce(&mut Devices) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     write_world(|world| {
         world
             .get_resource_mut::<Store>()
@@ -98,10 +93,7 @@ pub(crate) fn registry<T>(
     })
     .ok_or_else(|| value::invalid("audio world not found"))?
 }
-pub(crate) fn device<T>(
-    id: u64,
-    f: impl FnOnce(&mut Device) -> Result<T, StatusCode>,
-) -> Result<T, StatusCode> {
+pub(crate) fn device<T>(id: u64, f: impl FnOnce(&mut Device) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     registry(|devices| {
         f(devices
             .get_mut(&id)
@@ -118,12 +110,7 @@ pub(crate) fn device<T>(
 /// A non-null `out` must hold `capacity` writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_midi_device_text(
-    id: u64,
-    field: u8,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_midi_device_text(id: u64, field: u8, out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = unsafe { abi::query_out_slice(out, capacity) };

@@ -7,19 +7,19 @@ use std::{
 };
 
 use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources, prepare_command_environment, set_controlled_command_path,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
+    prepare_command_environment, set_controlled_command_path,
 };
 use crate::{
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, GPU_CAPABILITY_ENV,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability,
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, GPU_CAPABILITY_ENV, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability,
     bounded_file::read_bounded_nofollow_regular_file,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::{
         ScenarioScope,
         reviewed_gpu::{
-            GPU_CAPABILITY_ENV_VALUE, GpuIdentityArtifact, GpuWorkerArtifact, GpuWorkerCase,
-            RESULT_FILE, WORKER_CASE_ENV, WORKER_RESULT_ENV, read_strict_result,
+            GPU_CAPABILITY_ENV_VALUE, GpuIdentityArtifact, GpuWorkerArtifact, GpuWorkerCase, RESULT_FILE,
+            WORKER_CASE_ENV, WORKER_RESULT_ENV, read_strict_result,
         },
     },
 };
@@ -81,16 +81,13 @@ pub struct GpuReadbackAdapter {
 
 impl std::fmt::Debug for GpuReadbackAdapter {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (open, worker, completed_case) =
-            self.state
-                .try_borrow()
-                .map_or((false, None, None), |state| {
-                    (
-                        !state.closed,
-                        Some(state.hosted_worker.canonical_path().to_owned()),
-                        state.completed_case,
-                    )
-                });
+        let (open, worker, completed_case) = self.state.try_borrow().map_or((false, None, None), |state| {
+            (
+                !state.closed,
+                Some(state.hosted_worker.canonical_path().to_owned()),
+                state.completed_case,
+            )
+        });
         formatter
             .debug_struct("GpuReadbackAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -150,9 +147,9 @@ impl GpuReadbackAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario gpu-readback state is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario gpu-readback state is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -172,10 +169,7 @@ impl GpuReadbackAdapter {
         )
     }
 
-    pub(in crate::scenario) fn worker_invocation(
-        &self,
-        case: GpuWorkerCase,
-    ) -> Result<GpuWorkerInvocation, String> {
+    pub(in crate::scenario) fn worker_invocation(&self, case: GpuWorkerCase) -> Result<GpuWorkerInvocation, String> {
         let (worker, result_path) = {
             let state = self
                 .state
@@ -194,10 +188,7 @@ impl GpuReadbackAdapter {
             )
         };
         if result_path.exists() {
-            return Err(format!(
-                "GPU worker result already exists at {}",
-                result_path.display()
-            ));
+            return Err(format!("GPU worker result already exists at {}", result_path.display()));
         }
         let scenario_root = self
             .filesystem_root
@@ -268,11 +259,7 @@ impl GpuReadbackAdapter {
             return Err("GPU worker invocation result path changed".to_owned());
         }
         state.validate()?;
-        let artifact = read_strict_result(
-            &invocation.result_path,
-            &state.filesystem_root,
-            invocation.case,
-        )?;
+        let artifact = read_strict_result(&invocation.result_path, &state.filesystem_root, invocation.case)?;
         artifact.validate_parent_lease(&state.gpu)?;
         state.completed_case = Some(invocation.case);
         Ok(artifact)
@@ -294,8 +281,7 @@ fn create_capture(path: &Path, stream: &str) -> Result<File, String> {
 }
 
 fn read_output(path: &Path, label: &str) -> Result<Vec<u8>, String> {
-    read_bounded_nofollow_regular_file(path, label, OUTPUT_LIMIT, None)
-        .map_err(|error| error.to_string())
+    read_bounded_nofollow_regular_file(path, label, OUTPUT_LIMIT, None).map_err(|error| error.to_string())
 }
 
 fn validate_workspace(filesystem_root: &Path, scenario_root: &Path) -> Result<(), String> {
@@ -330,8 +316,7 @@ fn exact_leases(
     for lease in decision.available_leases() {
         match lease.capability() {
             ScenarioCapability::Gpu if gpu.replace(lease).is_none() => {}
-            ScenarioCapability::CompleteDescendantContainment
-                if containment.replace(lease).is_none() => {}
+            ScenarioCapability::CompleteDescendantContainment if containment.replace(lease).is_none() => {}
             capability => unexpected.push(capability.as_str()),
         }
     }
@@ -359,9 +344,9 @@ impl ScenarioScope {
             )
         };
         if !declared.contains(&ScenarioAdapter::GpuReadback) {
-            return Err(self.installed_adapters.reject(
-                "adapter `gpu-readback` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `gpu-readback` was installed but is not declared by the reviewed scenario"));
         }
         if self.gpu_readback.is_some() {
             return Err(self

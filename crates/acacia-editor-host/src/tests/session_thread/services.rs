@@ -55,9 +55,7 @@ fn service_initialization_failure_is_returned_without_an_orphan_thread() {
     let error = SessionThread::spawn_services(|| Err("cannot open project".to_owned()))
         .err()
         .expect("the constructor failed");
-    assert!(
-        matches!(error, SessionThreadError::Initialization(message) if message == "cannot open project")
-    );
+    assert!(matches!(error, SessionThreadError::Initialization(message) if message == "cannot open project"));
 }
 
 #[test]
@@ -89,25 +87,12 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
         .unwrap();
     assert_eq!(handle.read().snapshot.active_tool.as_str(), "move");
     assert_ne!(owner, std::thread::current().id());
-    assert_eq!(
-        handle.with_session(|_| std::thread::current().id()),
-        Some(owner)
-    );
+    assert_eq!(handle.with_session(|_| std::thread::current().id()), Some(owner));
     let undo = handle.dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO));
     assert!(undo.is_success(), "{undo:?}");
     assert_eq!(handle.read().snapshot.active_tool.as_str(), "select");
-    assert!(
-        handle
-            .command(|session| session.new_world(None))
-            .unwrap()
-            .is_success()
-    );
-    assert!(
-        handle
-            .command(|session| session.create_node())
-            .unwrap()
-            .is_success()
-    );
+    assert!(handle.command(|session| session.new_world(None)).unwrap().is_success());
+    assert!(handle.command(|session| session.create_node()).unwrap().is_success());
     let selected_node = handle.read().snapshot.selected_node_id.clone();
     assert!(!selected_node.is_empty());
     assert_eq!(

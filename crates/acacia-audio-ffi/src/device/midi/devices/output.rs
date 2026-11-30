@@ -25,24 +25,14 @@ pub unsafe extern "C" fn acacia_audio_midi_output_open(
     let port = unsafe { abi::utf8(port, length) };
     let result = value::name("port", port).and_then(|port| {
         register(|audio| {
-            MidiOutput::open(
-                audio,
-                port,
-                MidiQueueOptions {
-                    capacity,
-                    max_bytes,
-                },
-            )
-            .map(|output| Device::Output(output, None))
+            MidiOutput::open(audio, port, MidiQueueOptions { capacity, max_bytes })
+                .map(|output| Device::Output(output, None))
         })
     });
     value::write(out, result)
 }
 
-pub fn output<T>(
-    id: u64,
-    f: impl FnOnce(&MidiOutput) -> Result<T, StatusCode>,
-) -> Result<T, StatusCode> {
+pub fn output<T>(id: u64, f: impl FnOnce(&MidiOutput) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     device(id, |device| {
         let Device::Output(output, _) = device else {
             return Err(value::invalid("MIDI device is not an output"));
@@ -55,10 +45,7 @@ pub fn output<T>(
 /// for midi_device_text field 2.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_output_status(
-    id: u64,
-    out: Out<'_, FfiMidiOutputStatus>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_output_status(id: u64, out: Out<'_, FfiMidiOutputStatus>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -101,8 +88,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_schedule(
     // this export's contract states.
     let data = unsafe { abi::slice(data, length) };
     let result = super::super::message_bytes(data).and_then(|bytes| {
-        let at = super::super::super::schedule::resolve(time_kind, time)
-            .map_err(status_from_audio_error)?;
+        let at = super::super::super::schedule::resolve(time_kind, time).map_err(status_from_audio_error)?;
         output(id, |output| {
             output
                 .schedule_bytes(at, bytes)

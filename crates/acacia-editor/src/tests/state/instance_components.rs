@@ -9,16 +9,14 @@ const SOURCE: &str = "node_asset://typed-child";
 /// The typed node asset's manifest, with a Marker component its nodes lack.
 fn marker_manifest() -> DescriptorManifest {
     let mut manifest = typed_component_manifest();
-    manifest
-        .components
-        .push(acacia_api_desc::component_descriptor!(
-            DescriptorKey::new("acacia.test.Marker").unwrap(),
-            "Marker",
-            "Marker",
-            ComponentCategory::Custom("test".to_string()),
-            ComponentClassification::authoring(),
-            ComponentDimension::Any,
-        ));
+    manifest.components.push(acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Marker").unwrap(),
+        "Marker",
+        "Marker",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    ));
     manifest
 }
 
@@ -75,10 +73,7 @@ fn a_component_attached_to_an_instance_node_is_an_override_that_reloads() {
         state.attach_component_to_node(&node, "Marker").unwrap();
 
         assert!(holds_marker(&state, &node), "{node}");
-        let overrides = state.nodes[0]
-            .overrides
-            .as_ref()
-            .expect("instance overrides");
+        let overrides = state.nodes[0].overrides.as_ref().expect("instance overrides");
         let components = match &member {
             None => &overrides["components"],
             Some(member) => &overrides["nodes"][member.as_str()]["components"],
@@ -105,10 +100,7 @@ fn a_script_attached_to_an_instance_node_is_an_override_that_reloads() {
         state.attach_script_to_node(&node, "Game.Mover").unwrap();
 
         assert!(holds_mover(&state, &node), "{node}");
-        let overrides = state.nodes[0]
-            .overrides
-            .as_ref()
-            .expect("instance overrides");
+        let overrides = state.nodes[0].overrides.as_ref().expect("instance overrides");
         let scripts = match &member {
             None => &overrides["scripts"],
             Some(member) => &overrides["nodes"][member.as_str()]["scripts"],

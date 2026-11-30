@@ -18,10 +18,7 @@ fn capable_adapter() -> wgpu::Limits {
 #[test]
 fn devices_open_at_the_limits_their_adapter_reports() {
     let supported = capable_adapter();
-    let requested = requested_limits(
-        &supported,
-        wgpu::Features::MULTIVIEW | wgpu::Features::IMMEDIATES,
-    );
+    let requested = requested_limits(&supported, wgpu::Features::MULTIVIEW | wgpu::Features::IMMEDIATES);
     assert_eq!(requested.max_storage_buffers_per_shader_stage, 16);
     assert_eq!(requested.max_color_attachments, 8);
     assert_eq!(requested, supported);
@@ -54,8 +51,7 @@ fn native_inter_stage_variables_expand_to_rhi_component_capacity() {
 
 #[test]
 fn formats_requiring_unavailable_native_features_are_omitted() {
-    let formats =
-        enableable_texture_formats(wgpu::Features::TEXTURE_COMPRESSION_BC).collect::<Vec<_>>();
+    let formats = enableable_texture_formats(wgpu::Features::TEXTURE_COMPRESSION_BC).collect::<Vec<_>>();
 
     assert!(formats.contains(&TextureFormat::R8Unorm));
     assert!(formats.contains(&TextureFormat::Bc1RgbaUnorm));
@@ -74,24 +70,9 @@ fn array_limits_preserve_wgpu_budgets_without_collapsing_to_storage_image_limits
         ..wgpu::Limits::default()
     };
     let limits = rhi_limits(&native);
-    assert_eq!(
-        limits.max_binding_array_sampled_image_elements_per_shader_stage,
-        512
-    );
-    assert_eq!(
-        limits.max_binding_array_storage_image_elements_per_shader_stage,
-        512
-    );
-    assert_eq!(
-        limits.max_binding_array_uniform_buffer_elements_per_shader_stage,
-        512
-    );
-    assert_eq!(
-        limits.max_binding_array_storage_buffer_elements_per_shader_stage,
-        512
-    );
-    assert_eq!(
-        limits.max_binding_array_sampler_elements_per_shader_stage,
-        32
-    );
+    assert_eq!(limits.max_binding_array_sampled_image_elements_per_shader_stage, 512);
+    assert_eq!(limits.max_binding_array_storage_image_elements_per_shader_stage, 512);
+    assert_eq!(limits.max_binding_array_uniform_buffer_elements_per_shader_stage, 512);
+    assert_eq!(limits.max_binding_array_storage_buffer_elements_per_shader_stage, 512);
+    assert_eq!(limits.max_binding_array_sampler_elements_per_shader_stage, 32);
 }

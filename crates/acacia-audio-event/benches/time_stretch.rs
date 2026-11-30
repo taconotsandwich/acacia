@@ -4,9 +4,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
-use acacia_audio_voice::{
-    voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
-};
+use acacia_audio_voice::{voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group};
 use criterion::{Criterion, criterion_main};
 
@@ -274,12 +272,9 @@ fn time_stretch(c: &mut Criterion<Instructions>) {
                                 .expect("prepared benchmark command");
                         }
                     }
-                    fixture.engine.render(
-                        black_box(&mut fixture.output),
-                        case.frames,
-                        CHANNELS,
-                        RATE,
-                    );
+                    fixture
+                        .engine
+                        .render(black_box(&mut fixture.output), case.frames, CHANNELS, RATE);
                     fixture.engine.advance_clock(case.frames as u64);
                     black_box(&fixture.output);
                 }

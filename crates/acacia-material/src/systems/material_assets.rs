@@ -11,8 +11,7 @@ use acacia_shader::Shader;
 use crate::material::MaterialStore;
 use crate::pbr::PbrMaterial;
 use crate::project_material::{
-    AuthoredMaterialAsset, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore,
-    AuthoredMaterialStore,
+    AuthoredMaterialAsset, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore, AuthoredMaterialStore,
 };
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
@@ -125,9 +124,7 @@ pub fn sync_referenced_material_assets(
                         "material {material_id} is catalogued as `{type_name}`, which no material \
                          loader claims; it will not be rendered"
                     ),
-                    None => tracing::warn!(
-                        "material {material_id} has no catalog entry; it will not be rendered"
-                    ),
+                    None => tracing::warn!("material {material_id} has no catalog entry; it will not be rendered"),
                 }
             }
             continue;

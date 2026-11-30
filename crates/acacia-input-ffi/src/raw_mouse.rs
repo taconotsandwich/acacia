@@ -15,10 +15,7 @@ use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 /// is refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_mouse_is_down(
-    button_ptr: *const u8,
-    button_len: i32,
-) -> FfiBool {
+pub unsafe extern "C" fn acacia_input_mouse_is_down(button_ptr: *const u8, button_len: i32) -> FfiBool {
     // SAFETY: C# passes `button_ptr` as `button_len` readable UTF-8 bytes.
     let button = match unsafe { utf8(button_ptr, button_len) } {
         Ok(button) => button,
@@ -45,10 +42,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_down(
 /// is refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_mouse_is_held(
-    button_ptr: *const u8,
-    button_len: i32,
-) -> FfiBool {
+pub unsafe extern "C" fn acacia_input_mouse_is_held(button_ptr: *const u8, button_len: i32) -> FfiBool {
     // SAFETY: C# passes `button_ptr` as `button_len` readable UTF-8 bytes.
     let button = match unsafe { utf8(button_ptr, button_len) } {
         Ok(button) => button,
@@ -75,10 +69,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_held(
 /// is refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_mouse_is_up(
-    button_ptr: *const u8,
-    button_len: i32,
-) -> FfiBool {
+pub unsafe extern "C" fn acacia_input_mouse_is_up(button_ptr: *const u8, button_len: i32) -> FfiBool {
     // SAFETY: C# passes `button_ptr` as `button_len` readable UTF-8 bytes.
     let button = match unsafe { utf8(button_ptr, button_len) } {
         Ok(button) => button,
@@ -104,8 +95,7 @@ pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCo
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    let p = with_world(|world| world.resource::<InputResource>().raw_state.mouse.position)
-        .unwrap_or([0.0, 0.0]);
+    let p = with_world(|world| world.resource::<InputResource>().raw_state.mouse.position).unwrap_or([0.0, 0.0]);
     out.write(FfiVec2 { x: p[0], y: p[1] });
     StatusCode::Ok
 }
@@ -116,8 +106,7 @@ pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode 
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    let d = with_world(|world| world.resource::<InputResource>().raw_state.mouse.delta)
-        .unwrap_or([0.0, 0.0]);
+    let d = with_world(|world| world.resource::<InputResource>().raw_state.mouse.delta).unwrap_or([0.0, 0.0]);
     out.write(FfiVec2 { x: d[0], y: d[1] });
     StatusCode::Ok
 }
@@ -128,14 +117,7 @@ pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> Stat
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    let s = with_world(|world| {
-        world
-            .resource::<InputResource>()
-            .raw_state
-            .mouse
-            .scroll_delta
-    })
-    .unwrap_or([0.0, 0.0]);
+    let s = with_world(|world| world.resource::<InputResource>().raw_state.mouse.scroll_delta).unwrap_or([0.0, 0.0]);
     out.write(FfiVec2 { x: s[0], y: s[1] });
     StatusCode::Ok
 }

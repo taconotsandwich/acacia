@@ -5,11 +5,7 @@ fn retained_workdir_must_be_new_and_absolute() {
     let relative = prepare_workdir(Path::new("/engine"), Some("relative".into())).unwrap_err();
     assert!(relative.contains("absolute path"), "{relative}");
     let existing = tempfile::tempdir().unwrap();
-    let error = prepare_workdir(
-        Path::new("/engine"),
-        Some(existing.path().as_os_str().into()),
-    )
-    .unwrap_err();
+    let error = prepare_workdir(Path::new("/engine"), Some(existing.path().as_os_str().into())).unwrap_err();
     assert!(error.contains("must name a new path"), "{error}");
 }
 

@@ -11,9 +11,7 @@ use std::borrow::Cow;
 ///
 /// # Safety
 /// `parameters` must be readable for `parameter_count` entries.
-unsafe fn input(
-    descriptor: &sdk::FfiAudioDspDescriptor,
-) -> Result<&[sdk::FfiAudioProcessorParameter], AudioError> {
+unsafe fn input(descriptor: &sdk::FfiAudioDspDescriptor) -> Result<&[sdk::FfiAudioProcessorParameter], AudioError> {
     if descriptor.parameter_count as usize > MAX_DSP_PARAMETERS {
         return Err(invalid("too many processor parameters"));
     }
@@ -25,18 +23,14 @@ unsafe fn input(
     }
     // SAFETY: the pointer is non-null and the caller keeps it readable for
     // `parameter_count` entries.
-    Ok(unsafe {
-        std::slice::from_raw_parts(descriptor.parameters, descriptor.parameter_count as usize)
-    })
+    Ok(unsafe { std::slice::from_raw_parts(descriptor.parameters, descriptor.parameter_count as usize) })
 }
 
 /// Bytes the copied parameter names and data defaults will hold.
 ///
 /// # Safety
 /// As for `descriptors`.
-pub(super) unsafe fn storage_bytes(
-    descriptor: &sdk::FfiAudioDspDescriptor,
-) -> Result<usize, AudioError> {
+pub(super) unsafe fn storage_bytes(descriptor: &sdk::FfiAudioDspDescriptor) -> Result<usize, AudioError> {
     // SAFETY: the caller keeps the entries readable, as this function's
     // contract states.
     let input = unsafe { input(descriptor)? };
@@ -67,9 +61,7 @@ pub(super) unsafe fn storage_bytes(
 /// # Safety
 /// `parameters` must be readable for `parameter_count` entries, and each
 /// entry's name and data default for their lengths.
-pub(super) unsafe fn descriptors(
-    descriptor: &sdk::FfiAudioDspDescriptor,
-) -> Result<Box<[DspParam]>, AudioError> {
+pub(super) unsafe fn descriptors(descriptor: &sdk::FfiAudioDspDescriptor) -> Result<Box<[DspParam]>, AudioError> {
     // SAFETY: the caller keeps the entries readable, as this function's
     // contract states.
     let input = unsafe { input(descriptor)? };

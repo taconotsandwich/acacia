@@ -57,10 +57,7 @@ pub(super) fn inventory(
             function.references.clear();
             continue;
         }
-        let parent = function
-            .source_path
-            .parent()
-            .unwrap_or_else(|| Path::new(""));
+        let parent = function.source_path.parent().unwrap_or_else(|| Path::new(""));
         function.includes_source_text |= function.included_files.iter().any(|included| {
             let included = normalized_path(parent.join(included));
             included == function.source_path || !fixtures.contains(&included)
@@ -93,20 +90,22 @@ fn source_contract() {
             ("dotnet/Engine/Tests/Contract.cs", ""),
         ])
         .unwrap();
-        assert_eq!(
-            actual,
-            [("crates/example/src/lib.rs".into(), "source_contract".into())]
-        );
+        assert_eq!(actual, [("crates/example/src/lib.rs".into(), "source_contract".into())]);
     }
 
     #[test]
     fn authored_fixture_inputs_are_not_implementation_inspections() {
         let actual = inventory_from_sources(&[
-            ("crates/example/src/lib.rs", r#"
+            (
+                "crates/example/src/lib.rs",
+                r#"
 #[path = "tests/contracts.rs"]
 mod tests;
-"#),
-            ("crates/example/src/tests/contracts.rs", r#"
+"#,
+            ),
+            (
+                "crates/example/src/tests/contracts.rs",
+                r#"
 const PLUGIN: &str = include_str!("fixtures/plugin.rs");
 fn stage(root: &Path) {
     for (name, source) in [("plugin.rs", PLUGIN), ("world", include_str!("fixtures/world.acacia"))] {
@@ -119,10 +118,12 @@ fn runs_authored_plugin() {
     assert_eq!(run_plugin(root()), 42);
     assert_eq!(read_world(root()), include_str!("fixtures/world.acacia"));
 }
-"#),
+"#,
+            ),
             ("crates/example/src/tests/fixtures/plugin.rs", "fn run() -> i32 { 42 }"),
             ("crates/example/src/tests/fixtures/world.acacia", ""),
-        ]).unwrap();
+        ])
+        .unwrap();
         assert!(actual.is_empty(), "{actual:?}");
     }
 
@@ -146,10 +147,7 @@ fn contract() { stage(); }
         .unwrap();
         assert_eq!(
             actual,
-            [(
-                "crates/example/tests/contract.rs".into(),
-                "contract::contract".into()
-            )]
+            [("crates/example/tests/contract.rs".into(), "contract::contract".into())]
         );
     }
 
@@ -183,10 +181,7 @@ fn integration_contract() {
         assert_eq!(
             actual,
             [
-                (
-                    "crates/example/src/tests/contracts.rs".into(),
-                    "tests::contract".into()
-                ),
+                ("crates/example/src/tests/contracts.rs".into(), "tests::contract".into()),
                 (
                     "crates/example/src/tests/contracts.rs".into(),
                     "tests::integration_contract".into()
@@ -198,34 +193,42 @@ fn integration_contract() {
     #[test]
     fn path_and_include_redirects_do_not_turn_source_modules_into_fixtures() {
         let actual = inventory_from_sources(&[
-            ("crates/example/src/lib.rs", r#"
+            (
+                "crates/example/src/lib.rs",
+                r#"
 #[path = "tests/fixtures/redirected.rs"] mod redirected;
 include!("tests/fixtures/spliced.rs");
 #[test]
 fn redirected_contract() { assert!(include_str!("tests/fixtures/redirected.rs").contains("expected")); }
 #[test]
 fn spliced_contract() { assert!(include_str!("tests/fixtures/spliced.rs").contains("expected")); }
-"#),
+"#,
+            ),
             ("crates/example/src/tests/fixtures/redirected.rs", ""),
             ("crates/example/src/tests/fixtures/spliced.rs", ""),
-        ]).unwrap();
+        ])
+        .unwrap();
         assert_eq!(actual.len(), 2, "{actual:?}");
     }
 
     #[test]
     fn unknown_inputs_and_normalized_paths_remain_conservative() {
         let actual = inventory_from_sources(&[
-            ("crates/example/tests/contract.rs", r#"
+            (
+                "crates/example/tests/contract.rs",
+                r#"
 #[test]
 fn unknown_contract() { assert!(include_str!("fixtures/unknown.rs").contains("expected")); }
 #[test]
 fn dynamic_contract() { assert!(include_str!(concat!("fixtures/", "plugin.rs")).contains("expected")); }
 #[test]
 fn escaped_contract() { assert!(include_str!("fixtures/../../src/engine.rs").contains("expected")); }
-"#),
+"#,
+            ),
             ("crates/example/tests/fixtures/plugin.rs", ""),
             ("crates/example/src/engine.rs", ""),
-        ]).unwrap();
+        ])
+        .unwrap();
         assert_eq!(actual.len(), 3, "{actual:?}");
     }
 }

@@ -83,10 +83,7 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
         return;
     }
 
-    let gpu = world
-        .get_resource::<GpuDevice>()
-        .expect("checked above")
-        .clone();
+    let gpu = world.get_resource::<GpuDevice>().expect("checked above").clone();
     let resources = world.resource_mut::<TerrainRenderResources>();
     for res in needed {
         if let Err(error) = resources.grid_mesh_for(&gpu, res) {
@@ -98,10 +95,7 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
 /// Resolve the drawing camera's pose and the output's jittered projection.
 fn active_camera_view_uniform(world: &World) -> Option<ViewUniform> {
     let view = world.get_resource::<CurrentRenderView>();
-    if view
-        .as_ref()
-        .is_some_and(|view| view.space != RenderViewSpace::World3D)
-    {
+    if view.as_ref().is_some_and(|view| view.space != RenderViewSpace::World3D) {
         return None;
     }
     let (_, camera, transform) = render_camera3d(world)?;

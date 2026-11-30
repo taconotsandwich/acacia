@@ -113,10 +113,7 @@ fn refill_and_prebuffer_thresholds_round_up_and_manual_rendering_fills_the_ring(
         assert_eq!(monitor.buffered_frames(), 101);
         let mut rest = [0.0; 101];
         assert_eq!(stream.read_interleaved(&mut rest, 101).frames_read, 101);
-        assert_eq!(
-            rest,
-            std::array::from_fn(|frame| (frame + 13) as f32 / 2048.0)
-        );
+        assert_eq!(rest, std::array::from_fn(|frame| (frame + 13) as f32 / 2048.0));
     }
 }
 
@@ -180,9 +177,7 @@ fn small_and_large_refills_match_buffered_duration_and_pcm() {
             let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
             let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
             for engine in [&mut stream, &mut buffer] {
-                engine
-                    .prepare_render(RenderLimits::new(333, 1), 48_000)
-                    .unwrap();
+                engine.prepare_render(RenderLimits::new(333, 1), 48_000).unwrap();
             }
             stream
                 .apply_command(AudioCommand::PlayStream {

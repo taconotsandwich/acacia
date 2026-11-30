@@ -40,9 +40,7 @@ fn bake_flat_grid_yields_walkable_via_query() {
         bounds: None,
         two_sided_surfaces: false,
     };
-    let mesh = builder
-        .bake(&agent, &settings)
-        .expect("bake should succeed");
+    let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
     let query = NavMeshQuery3D::new(Arc::new(mesh));
 
     let start = Vec3::new(1.5, 0.0, 1.5);

@@ -10,31 +10,19 @@ use acacia_editor::{
 use acacia_editor_protocol::{EditorHostResponse, EditorHostValue, routes::job_start_value};
 
 pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostResponse {
-    let asset = session
-        .snapshot()
-        .assets
-        .into_iter()
-        .find(|asset| asset.path == path);
+    let asset = session.snapshot().assets.into_iter().find(|asset| asset.path == path);
     match asset {
         Some(asset) => command_response(
             session.select_asset(&asset.id),
-            Some(EditorHostValue::from_json(
-                serde_json::json!({ "selected": path }),
-            )),
+            Some(EditorHostValue::from_json(serde_json::json!({ "selected": path }))),
         ),
         None => live_error_response(&format!("no asset at path: {path}")),
     }
 }
 
-pub fn build_scripts(
-    session: &mut EditorSession,
-    background: &BackgroundWorkCoordinator,
-) -> EditorHostResponse {
+pub fn build_scripts(session: &mut EditorSession, background: &BackgroundWorkCoordinator) -> EditorHostResponse {
     let start = background.start_script_build(session, false);
-    let value = job_start_value(
-        start.job_id.map(EditorJobId::as_u64),
-        start.result.message.clone(),
-    );
+    let value = job_start_value(start.job_id.map(EditorJobId::as_u64), start.result.message.clone());
     command_response(start.result, Some(value))
 }
 
@@ -46,16 +34,11 @@ pub fn reload_scripts(session: &mut EditorSession) -> EditorHostResponse {
         })),
         Err(error) => live_error_response(&format!("Script reload failed: {error}")),
     };
-    response.refresh_hints = ["Console", "Project", "Inspector"]
-        .map(str::to_owned)
-        .to_vec();
+    response.refresh_hints = ["Console", "Project", "Inspector"].map(str::to_owned).to_vec();
     response
 }
 
-pub fn select_dock_panel(
-    dock: &mut acacia_editor::dock::controller::DockState,
-    panel: &str,
-) -> EditorHostResponse {
+pub fn select_dock_panel(dock: &mut acacia_editor::dock::controller::DockState, panel: &str) -> EditorHostResponse {
     if acacia_editor::panels::descriptor(panel).is_none() {
         return live_error_response(&format!("unknown dock panel '{panel}'"));
     }
@@ -71,15 +54,10 @@ pub fn scrub_timeline(
     render: &crate::render_coordinator::RenderCoordinator,
     action: acacia_editor_protocol::routes::TimelineScrubAction,
 ) -> EditorHostResponse {
-    let ended = matches!(
-        action,
-        acacia_editor_protocol::routes::TimelineScrubAction::End
-    );
+    let ended = matches!(action, acacia_editor_protocol::routes::TimelineScrubAction::End);
     let update = render.scrub_timeline(session, action);
     let mut response = update.response;
-    if let Some(preview) =
-        acacia_editor::package::scene_preview(crate::render_coordinator::TIMELINE_PACKAGE)
-    {
+    if let Some(preview) = acacia_editor::package::scene_preview(crate::render_coordinator::TIMELINE_PACKAGE) {
         if ended {
             (preview.stop)(session);
         }

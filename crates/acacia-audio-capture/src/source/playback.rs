@@ -8,9 +8,7 @@ impl RecordedPlayback {
             .volume_threshold_db
             .is_some_and(|db| !db.is_finite())
         {
-            return Err(super::super::replay::invalid(
-                "non-finite virtual threshold",
-            ));
+            return Err(super::super::replay::invalid("non-finite virtual threshold"));
         }
         match &self.source {
             RecordedSource::Midi { sampler } => sampler.validate(rate)?,
@@ -42,9 +40,7 @@ impl RecordedPlayback {
                 validate_samples(samples, *sample_rate, *channels)?;
                 options.validate()?;
                 if *channels > 2 {
-                    return Err(super::super::replay::invalid(
-                        "granular source must be mono or stereo",
-                    ));
+                    return Err(super::super::replay::invalid("granular source must be mono or stereo"));
                 }
             }
         }
@@ -68,9 +64,7 @@ impl RecordedPlayback {
             || !self.start.fade_in.seconds.is_finite()
             || self.start.fade_in.seconds < 0.0
         {
-            return Err(super::super::replay::invalid(
-                "invalid recorded voice start",
-            ));
+            return Err(super::super::replay::invalid("invalid recorded voice start"));
         }
         for modulator in self.start.modulators.iter().flatten() {
             modulator.validate()?;
@@ -90,51 +84,31 @@ impl RecordedPlayback {
             RecordedSource::Midi { sampler } => AudioCommand::PlayMidi {
                 voice_id,
                 sampler: sampler.prepare(output_rate, schedule, &context.graphs.memory)?,
-                start: self
-                    .start
-                    .prepare(2, layout, schedule, &context.graphs.memory)?,
+                start: self.start.prepare(2, layout, schedule, &context.graphs.memory)?,
             },
             RecordedSource::Stream { stream, release } => {
                 let channels = stream.channels;
                 AudioCommand::PlayStream {
                     voice_id,
                     stream: context.streams.prepare(stream)?,
-                    release: release
-                        .map(|release| context.streams.prepare(release))
-                        .transpose()?,
-                    start: self.start.prepare(
-                        channels,
-                        layout,
-                        schedule,
-                        &context.graphs.memory,
-                    )?,
+                    release: release.map(|release| context.streams.prepare(release)).transpose()?,
+                    start: self.start.prepare(channels, layout, schedule, &context.graphs.memory)?,
                 }
             }
             RecordedSource::Graph { graph, replacement } => {
-                let renderer =
-                    graph.prepare(output_rate, &mut context.graphs, &mut context.streams)?;
+                let renderer = graph.prepare(output_rate, &mut context.graphs, &mut context.streams)?;
                 let channels = renderer.channels() as u16;
-                let mut graph =
-                    acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer)?;
+                let mut graph = acacia_audio_source_graph::runtime::replacement::GraphVoice::new(renderer)?;
                 if let Some(replacement) = replacement {
-                    let replacement = replacement.prepare(
-                        output_rate,
-                        &mut context.graphs,
-                        &mut context.streams,
-                    )?;
-                    graph.replace(replacement).map_err(|_| {
-                        super::super::replay::invalid("invalid recorded graph replacement")
-                    })?;
+                    let replacement = replacement.prepare(output_rate, &mut context.graphs, &mut context.streams)?;
+                    graph
+                        .replace(replacement)
+                        .map_err(|_| super::super::replay::invalid("invalid recorded graph replacement"))?;
                 }
                 AudioCommand::PlaySourceGraph {
                     voice_id,
                     graph,
-                    start: self.start.prepare(
-                        channels,
-                        layout,
-                        schedule,
-                        &context.graphs.memory,
-                    )?,
+                    start: self.start.prepare(channels, layout, schedule, &context.graphs.memory)?,
                 }
             }
             RecordedSource::Buffer {
@@ -153,12 +127,7 @@ impl RecordedPlayback {
                     clip_data: samples,
                     clip_sample_rate: sample_rate,
                     clip_channels: channels,
-                    start: self.start.prepare(
-                        channels,
-                        layout,
-                        schedule,
-                        &context.graphs.memory,
-                    )?,
+                    start: self.start.prepare(channels, layout, schedule, &context.graphs.memory)?,
                 }
             }
             RecordedSource::Oscillator { options } => {
@@ -166,9 +135,7 @@ impl RecordedPlayback {
                 AudioCommand::PlayOscillator {
                     voice_id,
                     oscillator: options,
-                    start: self
-                        .start
-                        .prepare(1, layout, schedule, &context.graphs.memory)?,
+                    start: self.start.prepare(1, layout, schedule, &context.graphs.memory)?,
                 }
             }
             RecordedSource::Granular {
@@ -179,17 +146,12 @@ impl RecordedPlayback {
             } => {
                 validate_samples(&samples, sample_rate, channels)?;
                 let clip = pcm::prepare(samples, sample_rate, channels, &context.graphs.memory)?;
-                let granular = acacia_audio_voice::voice::granular::Granulator::new(
-                    &clip,
-                    options,
-                    &context.graphs.memory,
-                )?;
+                let granular =
+                    acacia_audio_voice::voice::granular::Granulator::new(&clip, options, &context.graphs.memory)?;
                 AudioCommand::PlayGranular {
                     voice_id,
                     granular,
-                    start: self
-                        .start
-                        .prepare(2, layout, schedule, &context.graphs.memory)?,
+                    start: self.start.prepare(2, layout, schedule, &context.graphs.memory)?,
                 }
             }
         })

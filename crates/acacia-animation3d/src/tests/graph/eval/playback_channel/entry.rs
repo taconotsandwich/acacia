@@ -13,10 +13,7 @@ fn once_after_wait() -> (Player, AssetId) {
             AnimationNodeDescriptor::RestPose { id: node(1) },
             clip(2, play),
             AnimationNodeDescriptor::RestPose { id: node(3) },
-            channel(
-                ONCE_CHANNEL,
-                vec![state("wait", 1), state("play", 2), state("done", 3)],
-            ),
+            channel(ONCE_CHANNEL, vec![state("wait", 1), state("play", 2), state("done", 3)]),
         ],
         ONCE_CHANNEL,
     );
@@ -42,10 +39,7 @@ fn a_once_state_entered_after_its_clip_length_plays_from_the_start() {
         playing += 1;
     }
     assert_eq!(player.current("wait"), 2);
-    assert_eq!(
-        playing, 4,
-        "the follow-on waits until its own 0.5 s have played"
-    );
+    assert_eq!(playing, 4, "the follow-on waits until its own 0.5 s have played");
 }
 
 const RUN_CHANNEL: u32 = 3;
@@ -176,11 +170,7 @@ fn parameters_do_not_change_what_a_channel_shows() {
     let b = ramp(&mut server, AssetId::NIL, 4.0, LoopMode::Loop, 3.0);
     let graph = compile(
         bools(&["go"]),
-        vec![
-            clip(1, a),
-            clip(2, b),
-            channel(3, vec![state("a", 1), state("b", 2)]),
-        ],
+        vec![clip(1, a), clip(2, b), channel(3, vec![state("a", 1), state("b", 2)])],
         3,
     );
     let mut player = Player::new(server, graph);

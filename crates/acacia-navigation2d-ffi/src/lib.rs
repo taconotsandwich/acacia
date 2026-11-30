@@ -1,20 +1,18 @@
 mod agent;
 pub use agent::{
-    acacia_nav_agent2d_get_desired_velocity, acacia_nav_agent2d_get_destination,
-    acacia_nav_agent2d_get_path, acacia_nav_agent2d_get_velocity, acacia_nav_agent2d_has_path,
-    acacia_nav_agent2d_has_reached, acacia_nav_agent2d_move, acacia_nav_agent2d_path_pending,
-    acacia_nav_agent2d_remaining_distance, acacia_nav_agent2d_reset_path,
-    acacia_nav_agent2d_set_destination, acacia_nav_agent2d_warp,
+    acacia_nav_agent2d_get_desired_velocity, acacia_nav_agent2d_get_destination, acacia_nav_agent2d_get_path,
+    acacia_nav_agent2d_get_velocity, acacia_nav_agent2d_has_path, acacia_nav_agent2d_has_reached,
+    acacia_nav_agent2d_move, acacia_nav_agent2d_path_pending, acacia_nav_agent2d_remaining_distance,
+    acacia_nav_agent2d_reset_path, acacia_nav_agent2d_set_destination, acacia_nav_agent2d_warp,
 };
 
 mod component_probe;
 
 mod query;
 pub use query::{
-    FfiNavMeshHit2D, acacia_nav2d_find_path, acacia_nav2d_find_path_async,
-    acacia_nav2d_is_reachable, acacia_nav2d_path_handle_destroy,
-    acacia_nav2d_path_handle_is_complete, acacia_nav2d_path_handle_try_take, acacia_nav2d_raycast,
-    acacia_nav2d_sample_position,
+    FfiNavMeshHit2D, acacia_nav2d_find_path, acacia_nav2d_find_path_async, acacia_nav2d_is_reachable,
+    acacia_nav2d_path_handle_destroy, acacia_nav2d_path_handle_is_complete, acacia_nav2d_path_handle_try_take,
+    acacia_nav2d_raycast, acacia_nav2d_sample_position,
 };
 
 mod status;
@@ -23,16 +21,13 @@ mod builder;
 pub use builder::{
     FfiNavMeshBakeSettings2D, acacia_nav2d_bake_scene, acacia_nav2d_builder_add_obstacle_box,
     acacia_nav2d_builder_add_obstacle_circle, acacia_nav2d_builder_add_obstacle_polygon,
-    acacia_nav2d_builder_add_obstacle_polyline, acacia_nav2d_builder_add_outline,
-    acacia_nav2d_builder_add_sources, acacia_nav2d_builder_bake, acacia_nav2d_builder_clear,
-    acacia_nav2d_builder_create, acacia_nav2d_builder_destroy,
+    acacia_nav2d_builder_add_obstacle_polyline, acacia_nav2d_builder_add_outline, acacia_nav2d_builder_add_sources,
+    acacia_nav2d_builder_bake, acacia_nav2d_builder_clear, acacia_nav2d_builder_create, acacia_nav2d_builder_destroy,
 };
 
 pub fn register() {
     struct Package;
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(
-        component_probe::exists,
-    );
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
     retain_domain_ffi_exports();
 }
 

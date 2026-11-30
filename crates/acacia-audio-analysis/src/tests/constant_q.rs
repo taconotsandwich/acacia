@@ -5,9 +5,7 @@ const RATE: u32 = 48_000;
 
 fn tone(hz: f64, frames: usize) -> Vec<f32> {
     (0..frames)
-        .map(|frame| {
-            (0.5 * (std::f64::consts::TAU * hz * frame as f64 / f64::from(RATE) + 0.3).cos()) as f32
-        })
+        .map(|frame| (0.5 * (std::f64::consts::TAU * hz * frame as f64 / f64::from(RATE) + 0.3).cos()) as f32)
         .collect()
 }
 
@@ -15,8 +13,7 @@ fn tone(hz: f64, frames: usize) -> Vec<f32> {
 fn logarithmic_bands_resolve_notes_with_correct_amplitude_and_phase() {
     for band in [0, 12, 36, 60, 83] {
         let options = ConstantQOptions::default();
-        let hz =
-            f64::from(options.min_hz) * 2.0_f64.powf(band as f64 / options.bands_per_octave as f64);
+        let hz = f64::from(options.min_hz) * 2.0_f64.powf(band as f64 / options.bands_per_octave as f64);
         let mut analyzer = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
         let samples = tone(hz, 16384);
         analyzer.analyze(&samples, 1, RATE, 200);
@@ -28,8 +25,7 @@ fn logarithmic_bands_resolve_notes_with_correct_amplitude_and_phase() {
             "band {band}: {}",
             snapshot.magnitudes[band]
         );
-        let expected =
-            std::f64::consts::TAU * hz * (samples.len() - 1) as f64 / f64::from(RATE) + 0.3;
+        let expected = std::f64::consts::TAU * hz * (samples.len() - 1) as f64 / f64::from(RATE) + 0.3;
         let error = f64::from(snapshot.phases[band]) - expected;
         assert!(
             error.sin().abs() < 0.005 && error.cos() > 0.99,
@@ -51,13 +47,7 @@ fn windows_are_frequency_dependent_and_bounded_before_allocation() {
             .windows(2)
             .all(|pair| pair[0].0.len() >= pair[1].0.len())
     );
-    assert!(
-        analyzer.kernels[0]
-            .0
-            .len()
-            .abs_diff(2 * analyzer.kernels[12].0.len())
-            <= 1
-    );
+    assert!(analyzer.kernels[0].0.len().abs_diff(2 * analyzer.kernels[12].0.len()) <= 1);
     for options in [
         ConstantQOptions {
             min_hz: f32::NAN,
@@ -102,10 +92,7 @@ fn windows_are_frequency_dependent_and_bounded_before_allocation() {
             ..options.clone()
         },
     ] {
-        assert!(
-            ConstantQAnalyzer::new(&options, RATE, None).is_err(),
-            "{options:?}"
-        );
+        assert!(ConstantQAnalyzer::new(&options, RATE, None).is_err(), "{options:?}");
     }
 }
 
@@ -142,10 +129,7 @@ fn chunking_and_stereo_downmix_preserve_the_result() {
     let mut chunked = ConstantQAnalyzer::new(&options, RATE, None).unwrap();
     let samples = tone(110.0, 16384);
     whole.analyze(&samples, 1, RATE, 0);
-    let stereo: Vec<_> = samples
-        .iter()
-        .flat_map(|sample| [*sample, *sample])
-        .collect();
+    let stereo: Vec<_> = samples.iter().flat_map(|sample| [*sample, *sample]).collect();
     for (block, samples) in stereo.chunks(258).enumerate() {
         chunked.analyze(samples, 2, RATE, (block * 129) as u64);
     }
@@ -170,11 +154,7 @@ fn concurrent_readers_keep_phase_and_magnitude_from_one_publication() {
         let shared = Arc::clone(&shared);
         std::thread::spawn(move || {
             for sequence in 1..=20_000 {
-                shared.publish(
-                    &[sequence as f32; 24],
-                    &[-(sequence as f32); 24],
-                    sequence * 64,
-                );
+                shared.publish(&[sequence as f32; 24], &[-(sequence as f32); 24], sequence * 64);
             }
         })
     };

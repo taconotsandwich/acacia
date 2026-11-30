@@ -4,9 +4,9 @@ use crate::indirect::DrawIndexedIndirectArgs;
 use crate::instance_buffer::InstanceBuffer;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingType, BufferBindingType, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
+    BufferBindingType, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    ShaderModuleDescriptor,
 };
 use acacia_gpu::{BufferUsages, ShaderStages, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -360,11 +360,7 @@ impl RenderFeature for GpuCullFeature {
 
                 // The HiZ occlusion path is active only when the dependency was
                 // declared at build time AND the pyramid buffer is resolvable.
-                let hiz_buffer = if has_hiz {
-                    resolve("hiz_pyramid")
-                } else {
-                    None
-                };
+                let hiz_buffer = if has_hiz { resolve("hiz_pyramid") } else { None };
                 let use_hiz = hiz_buffer.is_some();
 
                 // Upload the CPU instance records and reset the indirect args so
@@ -372,16 +368,11 @@ impl RenderFeature for GpuCullFeature {
                 // pass only declares the buffer; the write happens here so it is
                 // ordered before the dispatch within the same submission.
                 let instance_data = world.get_resource::<InstanceBuffer>();
-                let all_bytes = instance_data
-                    .as_ref()
-                    .map(|buffer| buffer.as_bytes())
-                    .unwrap_or(&[]);
+                let all_bytes = instance_data.as_ref().map(|buffer| buffer.as_bytes()).unwrap_or(&[]);
                 // Clamp to the allocated capacity so an oversized scene cannot
                 // overrun the instance_data / visible_instances buffers.
                 let capacity = (instance_buffer.size() / INSTANCE_DATA_STRIDE) as usize;
-                let instance_bytes = &all_bytes[..all_bytes
-                    .len()
-                    .min(capacity * INSTANCE_DATA_STRIDE as usize)];
+                let instance_bytes = &all_bytes[..all_bytes.len().min(capacity * INSTANCE_DATA_STRIDE as usize)];
                 let instance_count = (instance_bytes.len() / INSTANCE_DATA_STRIDE as usize) as u32;
                 // Reset the indirect args so the shader's atomicAdd starts from
                 // zero. Single-batch zeroes the lone 20-byte record. Multi-batch
@@ -390,11 +381,7 @@ impl RenderFeature for GpuCullFeature {
                 // forced to zero, so the GPU only accumulates the counts.
                 match multi_batch {
                     None => {
-                        ctx.write_buffer(
-                            indirect_buffer,
-                            0,
-                            &[0u8; DRAW_INDIRECT_ARGS_SIZE as usize],
-                        );
+                        ctx.write_buffer(indirect_buffer, 0, &[0u8; DRAW_INDIRECT_ARGS_SIZE as usize]);
                     }
                     Some(mb) => {
                         let batch_count = mb.batch_count.max(1) as usize;
@@ -437,10 +424,9 @@ impl RenderFeature for GpuCullFeature {
                     instance_count,
                     hiz_mip_count,
                 };
-                let written =
-                    params_stream.write(res.gpu, bytemuck::bytes_of(&params), |buffer, bytes| {
-                        ctx.write_buffer(buffer, 0, bytes);
-                    });
+                let written = params_stream.write(res.gpu, bytemuck::bytes_of(&params), |buffer, bytes| {
+                    ctx.write_buffer(buffer, 0, bytes);
+                });
                 let Ok(params_buffer) = written else {
                     return;
                 };
@@ -503,13 +489,10 @@ impl RenderFeature for GpuCullFeature {
                         count: None,
                     });
                 }
-                let Ok(bind_group_layout) =
-                    res.gpu
-                        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-                            label: Some("gpu_cull_bgl"),
-                            entries: &layout_entries,
-                        })
-                else {
+                let Ok(bind_group_layout) = res.gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                    label: Some("gpu_cull_bgl"),
+                    entries: &layout_entries,
+                }) else {
                     return;
                 };
 
@@ -545,13 +528,11 @@ impl RenderFeature for GpuCullFeature {
                     return;
                 };
 
-                let Ok(pipeline_layout) =
-                    res.gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-                        label: Some("gpu_cull_layout"),
-                        bind_group_layouts: &[Some(&bind_group_layout)],
-                        immediate_size: 0,
-                    })
-                else {
+                let Ok(pipeline_layout) = res.gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+                    label: Some("gpu_cull_layout"),
+                    bind_group_layouts: &[Some(&bind_group_layout)],
+                    immediate_size: 0,
+                }) else {
                     return;
                 };
 

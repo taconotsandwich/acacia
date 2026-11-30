@@ -68,11 +68,7 @@ struct ErrorReport<'a> {
     error: &'a str,
 }
 
-pub(super) fn run(
-    args: impl IntoIterator<Item = OsString>,
-    stdout: &mut impl Write,
-    stderr: &mut impl Write,
-) -> i32 {
+pub(super) fn run(args: impl IntoIterator<Item = OsString>, stdout: &mut impl Write, stderr: &mut impl Write) -> i32 {
     let command = match parse::parse(args) {
         Ok(command) => command,
         Err(error) => return emit_clap_error(error, stdout, stderr),

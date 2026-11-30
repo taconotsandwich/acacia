@@ -22,9 +22,11 @@ impl Host for Backend {
                 cx.waker().wake_by_ref();
                 return std::task::Poll::Pending;
             }
-            std::task::Poll::Ready(self.capture.take().ok_or_else(|| {
-                TestFailure::new(FailureKind::Capability, "fixture has no rendering")
-            }))
+            std::task::Poll::Ready(
+                self.capture
+                    .take()
+                    .ok_or_else(|| TestFailure::new(FailureKind::Capability, "fixture has no rendering")),
+            )
         }))
     }
     fn execute_ui(
@@ -67,9 +69,9 @@ impl Host for Backend {
         if request["op"] == "cancel" {
             self.cancel_frame = Some(self.frame);
         }
-        let done = self.cancel_frame.map_or(self.complete_body, |frame| {
-            self.frame - frame >= self.cleanup_frames
-        });
+        let done = self
+            .cancel_frame
+            .map_or(self.complete_body, |frame| self.frame - frame >= self.cleanup_frames);
         let commands = if self.queue_gameplay_input {
             vec![TestCommand::ReleaseAll]
         } else {
@@ -81,13 +83,7 @@ impl Host for Backend {
 
 fn session(max_frames: u64) -> (tempfile::TempDir, TestSession) {
     let directory = tempfile::tempdir().unwrap();
-    let evidence = Evidence::new(
-        directory.path().join("run"),
-        directory.path(),
-        "case",
-        false,
-    )
-    .unwrap();
+    let evidence = Evidence::new(directory.path().join("run"), directory.path(), "case", false).unwrap();
     let descriptor = TestDescriptor {
         id: "Cases.Wait".into(),
         name: "Wait".into(),
@@ -103,10 +99,7 @@ fn session(max_frames: u64) -> (tempfile::TempDir, TestSession) {
         covers: Vec::new(),
         parameters: Vec::new(),
     };
-    (
-        directory,
-        TestSession::new(descriptor, evidence, BTreeMap::new()),
-    )
+    (directory, TestSession::new(descriptor, evidence, BTreeMap::new()))
 }
 
 #[test]
@@ -259,9 +252,7 @@ fn pending_frame_capture_retains_the_host_until_image_evidence_is_ready() {
         },
     ));
     assert!(matches!(
-        pending
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop())),
+        pending.as_mut().poll(&mut Context::from_waker(Waker::noop())),
         Poll::Pending
     ));
     assert!(!path.exists());
@@ -271,11 +262,7 @@ fn pending_frame_capture_retains_the_host_until_image_evidence_is_ready() {
     assert_eq!(image::open(&path).unwrap().into_rgba8(), pixels);
     let result = pollster::block_on(session.finish(&mut host, false));
     assert_eq!(result.status, TestStatus::Passed);
-    assert!(
-        result
-            .artifacts
-            .contains(&path.to_string_lossy().into_owned())
-    );
+    assert!(result.artifacts.contains(&path.to_string_lossy().into_owned()));
     assert_eq!(host.shutdowns, 1);
 }
 

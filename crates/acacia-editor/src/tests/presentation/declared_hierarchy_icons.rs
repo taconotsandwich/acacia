@@ -1,8 +1,7 @@
 use crate::presentation::hierarchy::world_hierarchy_rows;
 use crate::state::{EditorState, Node, NodeDimension, ScriptBehaviorEntry, ScriptDimension};
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, EditorIcons,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey, EditorIcons,
 };
 
 fn descriptor(name: &str, icon: &str) -> ComponentDescriptor {
@@ -44,23 +43,14 @@ fn hierarchy_uses_visible_descriptors_in_declaration_order() {
     ];
     for filter in ["", "Node"] {
         snapshot.presentation.hierarchy.filter = filter.into();
-        assert_eq!(
-            world_hierarchy_rows(&snapshot)[0].icon_token,
-            EditorIcons::SUN
-        );
+        assert_eq!(world_hierarchy_rows(&snapshot)[0].icon_token, EditorIcons::SUN);
     }
     snapshot.component_descriptors.swap(2, 3);
-    assert_eq!(
-        world_hierarchy_rows(&snapshot)[0].icon_token,
-        EditorIcons::CAMERA
-    );
+    assert_eq!(world_hierarchy_rows(&snapshot)[0].icon_token, EditorIcons::CAMERA);
     let mut live = snapshot.nodes[0].clone();
     live.components.remove("Alpha");
     snapshot.play_nodes = Some(vec![live].into());
-    assert_eq!(
-        world_hierarchy_rows(&snapshot)[0].icon_token,
-        EditorIcons::SUN
-    );
+    assert_eq!(world_hierarchy_rows(&snapshot)[0].icon_token, EditorIcons::SUN);
 }
 
 #[test]
@@ -70,9 +60,7 @@ fn hierarchy_carries_script_icon_choices_and_defaults() {
     let mut state = EditorState::default();
     state.set_nodes(vec![node]);
     let mut snapshot = state.snapshot();
-    let mut script =
-        ScriptBehaviorEntry::managed("Game.Manager", "Manager", 1, 0, ScriptDimension::General)
-            .unwrap();
+    let mut script = ScriptBehaviorEntry::managed("Game.Manager", "Manager", 1, 0, ScriptDimension::General).unwrap();
     script.descriptor.icon = Some("assets/icons/manager.png".into());
     snapshot.script_behaviors = vec![script];
     assert_eq!(
@@ -80,18 +68,9 @@ fn hierarchy_carries_script_icon_choices_and_defaults() {
         "assets/icons/manager.png"
     );
     snapshot.script_behaviors[0].descriptor.icon = Some(EditorIcons::SCRIPT.into());
-    assert_eq!(
-        world_hierarchy_rows(&snapshot)[0].icon_token,
-        EditorIcons::SCRIPT
-    );
-    snapshot.script_behaviors[0]
-        .descriptor
-        .classification
-        .hidden = true;
-    assert_eq!(
-        world_hierarchy_rows(&snapshot)[0].icon_token,
-        EditorIcons::DOCUMENT
-    );
+    assert_eq!(world_hierarchy_rows(&snapshot)[0].icon_token, EditorIcons::SCRIPT);
+    snapshot.script_behaviors[0].descriptor.classification.hidden = true;
+    assert_eq!(world_hierarchy_rows(&snapshot)[0].icon_token, EditorIcons::DOCUMENT);
 }
 
 #[test]
@@ -105,9 +84,6 @@ fn hierarchy_without_authoring_components_uses_the_node_kind() {
         node.components.insert("Camera3D".into(), value());
         let mut state = EditorState::default();
         state.set_nodes(vec![node]);
-        assert_eq!(
-            world_hierarchy_rows(&state.snapshot())[0].icon_token,
-            expected
-        );
+        assert_eq!(world_hierarchy_rows(&state.snapshot())[0].icon_token, expected);
     }
 }

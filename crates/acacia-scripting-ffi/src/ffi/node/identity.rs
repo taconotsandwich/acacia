@@ -34,10 +34,7 @@ pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity 
 /// marker.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_node_get_dimension(
-    entity: FfiEntity,
-    out_dimension: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_node_get_dimension(entity: FfiEntity, out_dimension: Out<'_, u8>) -> StatusCode {
     if out_dimension.is_null() {
         return report("out_dimension", ArgError::Null { len: None });
     }
@@ -97,10 +94,7 @@ pub extern "C" fn acacia_node_is_loaded_root(entity: FfiEntity) -> FfiBool {
 /// Get the loaded node UUID for a loaded root entity.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_node_get_loaded_root_id(
-    entity: FfiEntity,
-    out_node_id: IdOut<'_>,
-) -> StatusCode {
+pub extern "C" fn acacia_node_get_loaded_root_id(entity: FfiEntity, out_node_id: IdOut<'_>) -> StatusCode {
     if out_node_id.is_null() {
         return report("out_node_id", ArgError::Null { len: None });
     }
@@ -155,9 +149,7 @@ pub extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: IdOut<'_>) 
             return StatusCode::InvalidArgument;
         }
 
-        let id = world
-            .get_entity_id(entity)
-            .unwrap_or_else(|| world.assign_id(entity));
+        let id = world.get_entity_id(entity).unwrap_or_else(|| world.assign_id(entity));
         out_node_id.write(*id.as_bytes());
         StatusCode::Ok
     }) {

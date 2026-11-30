@@ -44,12 +44,7 @@ pub(crate) fn raw_number_value(ty: &FieldType, value: &acacia_binary::Value) -> 
         (FieldType::F32, Value::Float(number)) => (*number as f32).to_string(),
         (FieldType::F64, Value::Float(number)) => number.to_string(),
         (
-            FieldType::F32
-            | FieldType::F64
-            | FieldType::I32
-            | FieldType::I64
-            | FieldType::U32
-            | FieldType::U64,
+            FieldType::F32 | FieldType::F64 | FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64,
             Value::Integer(number),
         ) => number.to_string(),
         _ => String::new(),
@@ -65,12 +60,7 @@ pub(crate) fn raw_number_value(ty: &FieldType, value: &acacia_binary::Value) -> 
 fn is_f32_valued(ty: &FieldType) -> bool {
     matches!(
         ty,
-        FieldType::F32
-            | FieldType::Vec2
-            | FieldType::Vec3
-            | FieldType::Vec4
-            | FieldType::Quat
-            | FieldType::Color
+        FieldType::F32 | FieldType::Vec2 | FieldType::Vec3 | FieldType::Vec4 | FieldType::Quat | FieldType::Color
     )
 }
 
@@ -78,18 +68,12 @@ pub fn format_component_value(ty: &FieldType, value: &acacia_binary::Value) -> S
     if let Some(member) = enum_member_name(ty, value) {
         return member.to_string();
     }
-    if matches!(ty, FieldType::AssetRef { .. })
-        && acacia_node::node_component::asset_reference_is_none(value)
-    {
+    if matches!(ty, FieldType::AssetRef { .. }) && acacia_node::node_component::asset_reference_is_none(value) {
         return String::new();
     }
     if is_f32_valued(ty) {
         return match value.as_array() {
-            Some(items) => items
-                .iter()
-                .map(f32_value_string)
-                .collect::<Vec<_>>()
-                .join(", "),
+            Some(items) => items.iter().map(f32_value_string).collect::<Vec<_>>().join(", "),
             None => f32_value_string(value),
         };
     }
@@ -116,8 +100,8 @@ fn f32_value_string(value: &acacia_binary::Value) -> String {
 }
 
 pub(crate) fn format_component_json(ty: &FieldType, value: &serde_json::Value) -> String {
-    if let Some(member) = descriptor_value_to_toml(value)
-        .and_then(|value| enum_member_name(ty, &value).map(str::to_string))
+    if let Some(member) =
+        descriptor_value_to_toml(value).and_then(|value| enum_member_name(ty, &value).map(str::to_string))
     {
         return member;
     }
@@ -132,11 +116,7 @@ pub(crate) fn format_component_json(ty: &FieldType, value: &serde_json::Value) -
     }
     if is_f32_valued(ty) {
         return match value.as_array() {
-            Some(items) => items
-                .iter()
-                .map(f32_json_string)
-                .collect::<Vec<_>>()
-                .join(", "),
+            Some(items) => items.iter().map(f32_json_string).collect::<Vec<_>>().join(", "),
             None => f32_json_string(value),
         };
     }

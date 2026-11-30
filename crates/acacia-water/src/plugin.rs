@@ -25,22 +25,14 @@ impl Plugin for WaterPlugin {
             register_water_surface_descriptor(registry);
             register_buoyancy_descriptor(registry);
         }
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            WATER_SURFACES_SET,
-            update_water_surfaces,
-        );
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, WATER_SURFACES_SET, update_water_surfaces);
         #[cfg(feature = "physics-3d")]
         float_bodies_in_order(app);
         #[cfg(feature = "runtime-render")]
         {
-            app.world
-                .insert_resource(crate::gpu::WaterGpuFields::default());
-            app.add_exclusive_system_to_set(
-                Phase::PreRender,
-                "WaterGpu",
-                crate::gpu::update_gpu_water,
-            );
+            app.world.insert_resource(crate::gpu::WaterGpuFields::default());
+            app.add_exclusive_system_to_set(Phase::PreRender, "WaterGpu", crate::gpu::update_gpu_water);
             app.schedule
                 .configure_set_order(Phase::PreRender, "CollectDrawLists", "WaterGpu");
         }

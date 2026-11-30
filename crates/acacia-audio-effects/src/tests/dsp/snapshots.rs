@@ -21,10 +21,7 @@ fn kinds() -> impl Iterator<Item = DspEffectKind> {
             DspEffectKind::MultibandDynamics,
             DspEffectKind::Harmonizer,
         ])
-        .chain(
-            std::iter::once(DspEffectKind::ConvolutionReverb)
-                .filter(|_| cfg!(feature = "convolution")),
-        )
+        .chain(std::iter::once(DspEffectKind::ConvolutionReverb).filter(|_| cfg!(feature = "convolution")))
 }
 
 fn save(effect: &dyn DspEffect) -> Vec<u8> {
@@ -49,10 +46,7 @@ fn signal(frames: usize, channels: usize) -> Vec<f32> {
 fn reject<T: serde::Serialize>(effect: &mut dyn DspEffect, state: T) {
     let before = save(effect);
     let invalid = postcard::to_stdvec(&(effect.kind() as u8, state)).unwrap();
-    assert_eq!(
-        effect.restore_snapshot(&invalid),
-        Err(DspSnapshotError::InvalidState)
-    );
+    assert_eq!(effect.restore_snapshot(&invalid), Err(DspSnapshotError::InvalidState));
     assert_eq!(save(effect), before);
 }
 
@@ -62,12 +56,7 @@ fn processor_snapshots_preserve_history_and_cached_coefficients() {
         let config = DspEffectConfig::for_kind(kind).unwrap();
         for channels in [1, 2, 8, MAX_CHANNELS] {
             let mut original = config
-                .build(
-                    64,
-                    channels,
-                    1000,
-                    &acacia_audio_core::AudioMemory::default(),
-                )
+                .build(64, channels, 1000, &acacia_audio_core::AudioMemory::default())
                 .unwrap();
             for (index, param) in kind.params().iter().enumerate() {
                 let (min, max, _) = param.float_bounds().unwrap();
@@ -78,12 +67,7 @@ fn processor_snapshots_preserve_history_and_cached_coefficients() {
             }
             let bytes = save(original.as_ref());
             let mut restored = config
-                .build(
-                    64,
-                    channels,
-                    1000,
-                    &acacia_audio_core::AudioMemory::default(),
-                )
+                .build(64, channels, 1000, &acacia_audio_core::AudioMemory::default())
                 .unwrap();
             restored.restore_snapshot(&bytes).unwrap();
             assert_eq!(save(restored.as_ref()), bytes, "{kind:?}, {channels}");
@@ -149,10 +133,7 @@ fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when
         let mut wrong_kind = bytes.clone();
         wrong_kind[0] = DspEffectKind::Custom as u8;
         for invalid in [&[][..], &bytes[..bytes.len() - 1], &trailing, &wrong_kind] {
-            assert_eq!(
-                effect.restore_snapshot(invalid),
-                Err(DspSnapshotError::InvalidState)
-            );
+            assert_eq!(effect.restore_snapshot(invalid), Err(DspSnapshotError::InvalidState));
             assert_eq!(save(effect.as_ref()), bytes);
         }
     }
@@ -186,10 +167,7 @@ fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_sta
             (values, 1000u32, capacity, lines, write, delay_frames),
         ))
         .unwrap();
-        assert_eq!(
-            delay.restore_snapshot(&invalid),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(delay.restore_snapshot(&invalid), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(&delay), original);
     }
     for mut other in [
@@ -197,10 +175,7 @@ fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_sta
         Delay::new(2, 2000, &acacia_audio_core::AudioMemory::default()).unwrap(),
     ] {
         let before = save(&other);
-        assert_eq!(
-            other.restore_snapshot(&original),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(other.restore_snapshot(&original), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(&other), before);
     }
     let mut filter = LowPass::new(1000);
@@ -209,18 +184,10 @@ fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_sta
         let state = vec![[f32::NAN, 0.0]; count];
         let invalid = postcard::to_stdvec(&(
             DspEffectKind::LowPass as u8,
-            (
-                [1000.0f32, 0.7, 0.0],
-                1000u32,
-                biquad::Coefficients::default(),
-                state,
-            ),
+            ([1000.0f32, 0.7, 0.0], 1000u32, biquad::Coefficients::default(), state),
         ))
         .unwrap();
-        assert_eq!(
-            filter.restore_snapshot(&invalid),
-            Err(DspSnapshotError::InvalidState)
-        );
+        assert_eq!(filter.restore_snapshot(&invalid), Err(DspSnapshotError::InvalidState));
         assert_eq!(save(&filter), before);
     }
 }

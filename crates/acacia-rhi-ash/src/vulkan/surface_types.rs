@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
-    ObjectKind, RhiResult, SharedSurfaceTarget, SubmissionId, SurfaceFrameHandle, SurfaceHandle,
-    TextureFormat, TextureHandle, table::Table,
+    ObjectKind, RhiResult, SharedSurfaceTarget, SubmissionId, SurfaceFrameHandle, SurfaceHandle, TextureFormat,
+    TextureHandle, table::Table,
 };
 use ash::vk;
 
@@ -116,8 +116,7 @@ impl Drop for ConfiguredSurface {
                     .destroy_semaphore(synchronization.rendering_finished, None);
             }
         }
-        let loader =
-            ash::khr::swapchain::Device::new(self.owner.instance().raw(), self.owner.raw());
+        let loader = ash::khr::swapchain::Device::new(self.owner.instance().raw(), self.owner.raw());
         // SAFETY: this wrapper owns the swapchain and all device work is idle before whole-device
         // teardown; reconfiguration drops it only after the replacement was created.
         unsafe { loader.destroy_swapchain(self.value, None) };
@@ -127,10 +126,7 @@ impl Drop for ConfiguredSurface {
 impl Drop for NativeSurface {
     fn drop(&mut self) {
         drop(self.configuration.take());
-        let loader = ash::khr::surface::Instance::new(
-            self.owner.instance().entry(),
-            self.owner.instance().raw(),
-        );
+        let loader = ash::khr::surface::Instance::new(self.owner.instance().entry(), self.owner.instance().raw());
         // SAFETY: the retained target and instance outlive this owned surface, and its swapchain
         // has just been destroyed before the surface itself.
         unsafe { loader.destroy_surface(self.value, None) };

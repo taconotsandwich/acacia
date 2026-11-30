@@ -45,11 +45,8 @@ pub(in super::super) fn preflight_commit_batch(
             || mappings.inbound_state(peer, despawn.network_id, InboundEntityDomain::EcsIr)?
                 != Some(despawn.lease_state)
             || !world.is_alive(despawn.entity)
-            || mappings.inbound_release_removes_physical(
-                peer,
-                despawn.network_id,
-                InboundEntityDomain::EcsIr,
-            )? != despawn.physical_removed
+            || mappings.inbound_release_removes_physical(peer, despawn.network_id, InboundEntityDomain::EcsIr)?
+                != despawn.physical_removed
         {
             return Err(EcsIrClientApplyError::CommitInvariant(
                 "despawn target changed after preparation",
@@ -78,32 +75,22 @@ pub(in super::super) fn preflight_commit_batch(
             };
             acacia_node::validate_node_initialization(world, entity, dimension)?;
         }
-        if spawn_targets
-            .insert(spawn.network_id, spawn.lease)
-            .is_some()
-        {
+        if spawn_targets.insert(spawn.network_id, spawn.lease).is_some() {
             return Err(EcsIrClientApplyError::CommitInvariant(
                 "spawn plan contains a duplicate network entity",
             ));
         }
         match spawn.lease {
             SpawnLeasePlan::Asset(entity) => {
-                if mappings.resolve_inbound(peer, spawn.network_id)?.is_some()
-                    || !world.is_alive(entity)
-                {
-                    return Err(EcsIrClientApplyError::CommitInvariant(
-                        "staged asset identity changed",
-                    ));
+                if mappings.resolve_inbound(peer, spawn.network_id)?.is_some() || !world.is_alive(entity) {
+                    return Err(EcsIrClientApplyError::CommitInvariant("staged asset identity changed"));
                 }
                 new_spawn_count += 1;
             }
             SpawnLeasePlan::Reserved(entity)
                 if mappings.resolve_inbound(peer, spawn.network_id)? == Some(entity)
-                    && mappings.inbound_state(
-                        peer,
-                        spawn.network_id,
-                        InboundEntityDomain::EcsIr,
-                    )? == Some(InboundEntityLeaseState::Reserved)
+                    && mappings.inbound_state(peer, spawn.network_id, InboundEntityDomain::EcsIr)?
+                        == Some(InboundEntityLeaseState::Reserved)
                     && world.is_alive(entity) => {}
             SpawnLeasePlan::Reserved(_) => {
                 return Err(EcsIrClientApplyError::CommitInvariant(
@@ -121,9 +108,7 @@ pub(in super::super) fn preflight_commit_batch(
                     "shared physical spawn changed after preparation",
                 ));
             }
-            SpawnLeasePlan::NewPhysical
-                if mappings.resolve_inbound(peer, spawn.network_id)?.is_none() =>
-            {
+            SpawnLeasePlan::NewPhysical if mappings.resolve_inbound(peer, spawn.network_id)?.is_none() => {
                 new_spawn_count += 1;
             }
             SpawnLeasePlan::NewPhysical => {
@@ -135,17 +120,13 @@ pub(in super::super) fn preflight_commit_batch(
     }
     mappings
         .check_capacity(peer, new_spawn_count.saturating_sub(removed_physical_count))
-        .map_err(|_| {
-            EcsIrClientApplyError::CommitInvariant(
-                "network entity capacity changed after preparation",
-            )
-        })?;
+        .map_err(|_| EcsIrClientApplyError::CommitInvariant("network entity capacity changed after preparation"))?;
 
-    for entity_plan in plan.entities.iter().chain(
-        plan.despawns
-            .iter()
-            .filter_map(|despawn| despawn.cleanup.as_ref()),
-    ) {
+    for entity_plan in plan
+        .entities
+        .iter()
+        .chain(plan.despawns.iter().filter_map(|despawn| despawn.cleanup.as_ref()))
+    {
         preflight_entity_plan(world, peer, &mappings, &spawn_targets, entity_plan)?;
     }
     Ok(())
@@ -161,11 +142,8 @@ fn preflight_entity_plan(
     let (target_entity, target_is_new_physical) = match entity_plan.target {
         EntityTarget::Existing(entity) => {
             if mappings.resolve_inbound(peer, entity_plan.network_id)? != Some(entity)
-                || mappings.inbound_state(
-                    peer,
-                    entity_plan.network_id,
-                    InboundEntityDomain::EcsIr,
-                )? != Some(InboundEntityLeaseState::Active)
+                || mappings.inbound_state(peer, entity_plan.network_id, InboundEntityDomain::EcsIr)?
+                    != Some(InboundEntityLeaseState::Active)
                 || !world.is_alive(entity)
             {
                 return Err(EcsIrClientApplyError::CommitInvariant(
@@ -175,21 +153,18 @@ fn preflight_entity_plan(
             (Some(entity), false)
         }
         EntityTarget::Spawn {
-            network_id,
-            existing,
-            ..
+            network_id, existing, ..
         } => {
             if network_id != entity_plan.network_id {
                 return Err(EcsIrClientApplyError::CommitInvariant(
                     "entity plan spawn identity changed after preparation",
                 ));
             }
-            let lease =
-                spawn_targets
-                    .get(&network_id)
-                    .ok_or(EcsIrClientApplyError::CommitInvariant(
-                        "entity plan references an absent spawn",
-                    ))?;
+            let lease = spawn_targets
+                .get(&network_id)
+                .ok_or(EcsIrClientApplyError::CommitInvariant(
+                    "entity plan references an absent spawn",
+                ))?;
             let entity = match lease {
                 SpawnLeasePlan::Asset(entity)
                 | SpawnLeasePlan::Reserved(entity)
@@ -211,8 +186,8 @@ fn preflight_entity_plan(
         let fixed_fields = match &storage.value {
             #[cfg(feature = "native-script-replication")]
             ScriptStorageValue::Native { component, .. } => {
-                let present = target_entity
-                    .is_some_and(|entity| world.component_added_at(entity, *component).is_some());
+                let present =
+                    target_entity.is_some_and(|entity| world.component_added_at(entity, *component).is_some());
                 if present == storage.insert {
                     return Err(EcsIrClientApplyError::CommitInvariant(
                         "native script storage changed after preparation",
@@ -222,8 +197,7 @@ fn preflight_entity_plan(
             }
             ScriptStorageValue::Managed { fixed_fields, .. } => fixed_fields,
         };
-        let existing = target_entity
-            .and_then(|entity| store.get(entity, ScriptTypeId(storage.script_type_id)));
+        let existing = target_entity.and_then(|entity| store.get(entity, ScriptTypeId(storage.script_type_id)));
         if storage.insert {
             if existing.is_some() {
                 return Err(EcsIrClientApplyError::CommitInvariant(
@@ -266,11 +240,12 @@ fn preflight_entity_plan(
             let entity = target_entity.ok_or(EcsIrClientApplyError::CommitInvariant(
                 "new spawn unexpectedly has a reference-table base",
             ))?;
-            let live = world.get_component::<ScriptReferenceTable>(entity).ok_or(
-                EcsIrClientApplyError::CommitInvariant(
-                    "reference table disappeared after preparation",
-                ),
-            )?;
+            let live =
+                world
+                    .get_component::<ScriptReferenceTable>(entity)
+                    .ok_or(EcsIrClientApplyError::CommitInvariant(
+                        "reference table disappeared after preparation",
+                    ))?;
             if live.owner() != owner
                 || live.revision() != revision
                 || live.graph_revision() != graph_revision
@@ -289,11 +264,7 @@ fn preflight_entity_plan(
             }
             if target_is_new_physical {
                 if references.staged.entity().is_some()
-                    || target_entity.is_some_and(|entity| {
-                        world
-                            .get_component::<ScriptReferenceTable>(entity)
-                            .is_some()
-                    })
+                    || target_entity.is_some_and(|entity| world.get_component::<ScriptReferenceTable>(entity).is_some())
                 {
                     return Err(EcsIrClientApplyError::CommitInvariant(
                         "new reference table target changed after preparation",
@@ -303,9 +274,7 @@ fn preflight_entity_plan(
                 let entity = target_entity.ok_or(EcsIrClientApplyError::CommitInvariant(
                     "existing reference table target disappeared",
                 ))?;
-                if world
-                    .get_component::<ScriptReferenceTable>(entity)
-                    .is_some()
+                if world.get_component::<ScriptReferenceTable>(entity).is_some()
                     || references.staged.entity() != Some(entity)
                 {
                     return Err(EcsIrClientApplyError::CommitInvariant(

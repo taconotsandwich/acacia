@@ -17,22 +17,14 @@ use acacia_audio_midi::message::MidiMessage;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 
-fn controls() -> (
-    AudioState,
-    MixerEngine,
-    crossbeam_channel::Receiver<AudioCommand>,
-) {
+fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         buffer_size: 32,
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(32);
-    (
-        AudioState::new(tx, &config),
-        MixerEngine::new_from_config(&config),
-        rx,
-    )
+    (AudioState::new(tx, &config), MixerEngine::new_from_config(&config), rx)
 }
 
 fn apply(mixer: &mut MixerEngine, rx: &crossbeam_channel::Receiver<AudioCommand>) {
@@ -55,16 +47,8 @@ fn send(audio: &AudioState, voice: VoiceId, bytes: &[u8], sample: u64) {
 fn instrument() -> MidiSampleBank {
     MidiSampleBank::new(
         &acacia_audio_core::AudioMemory::default(),
-        vec![AudioClip::buffered(
-            vec![1.0].into(),
-            48000,
-            1,
-            1,
-            1.0 / 48000.0,
-        )],
-        bank(vec![region()], MidiArticulation::default())
-            .instruments()
-            .to_vec(),
+        vec![AudioClip::buffered(vec![1.0].into(), 48000, 1, 1, 1.0 / 48000.0)],
+        bank(vec![region()], MidiArticulation::default()).instruments().to_vec(),
         MidiBankOptions::default(),
     )
     .unwrap()
@@ -159,9 +143,7 @@ fn sampler_queue_count_and_bytes_reject_without_retiring_payloads_on_callback() 
         let monitor = audio.midi_sampler_monitor(voice).unwrap();
         send(&audio, voice, &[0x90, 60, 127], 64);
         send(&audio, voice, &[0x90, 62, 127], 64);
-        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            apply(&mut mixer, &rx)
-        });
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| apply(&mut mixer, &rx));
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         assert_eq!(monitor.read().pending_messages, 1);
         assert_eq!(monitor.read().rejected_messages, 1);
@@ -180,9 +162,7 @@ fn sampler_queue_count_and_bytes_reject_without_retiring_payloads_on_callback() 
         // The message follows the stop in the same command batch: its voice
         // has already gone, so the complete payload must be reclaimed later.
         send(&audio, voice, &[0x90, 65, 127], 0);
-        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            apply(&mut mixer, &rx)
-        });
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| apply(&mut mixer, &rx));
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     }
 }
@@ -205,11 +185,7 @@ fn sampler_musical_deadlines_move_with_tempo_and_keep_deadline_order() {
     let at = beats.schedule_beat(&audio, 0.00025).unwrap();
     assert_eq!(at.dsp_sample(), 6);
     audio
-        .send_midi(
-            voice,
-            MidiMessage::new(&[0x90, 60, 127]).unwrap(),
-            at.clone(),
-        )
+        .send_midi(voice, MidiMessage::new(&[0x90, 60, 127]).unwrap(), at.clone())
         .unwrap();
     send(&audio, voice, &[0x80, 60, 0], 10);
     beats.set_bpm(60.0).unwrap();
@@ -219,14 +195,7 @@ fn sampler_musical_deadlines_move_with_tempo_and_keep_deadline_order() {
     render(&mut mixer, &mut output);
     assert!(output[..12].iter().all(|v| *v == 0.0));
     assert!(output[12..].iter().all(|v| *v > 0.0));
-    assert_eq!(
-        audio
-            .midi_sampler_monitor(voice)
-            .unwrap()
-            .read()
-            .active_notes,
-        1
-    );
+    assert_eq!(audio.midi_sampler_monitor(voice).unwrap().read().active_notes, 1);
 }
 
 #[test]
@@ -246,18 +215,10 @@ fn rendered_midi_freezes_shared_deadlines_before_a_delayed_tempo_edit_is_applied
     let mut beats = BeatClock::new(audio.clock_handle());
     let at = beats.schedule_beat(&audio, 0.00025).unwrap();
     audio
-        .send_midi(
-            voice,
-            MidiMessage::new(&[0x90, 60, 127]).unwrap(),
-            at.clone(),
-        )
+        .send_midi(voice, MidiMessage::new(&[0x90, 60, 127]).unwrap(), at.clone())
         .unwrap();
     audio
-        .send_midi(
-            voice,
-            MidiMessage::new(&[0x80, 60, 0]).unwrap(),
-            at.offset_frames(60),
-        )
+        .send_midi(voice, MidiMessage::new(&[0x80, 60, 0]).unwrap(), at.offset_frames(60))
         .unwrap();
     apply(&mut mixer, &rx);
     beats.set_bpm(60.0).unwrap();
@@ -309,9 +270,8 @@ fn file_end_clears_live_input_without_allowing_queued_notes_to_revive_playback()
     send(&audio, voice, &[0x90, 64, 127], 25);
     apply(&mut mixer, &rx);
     let mut output = [0.0; 32];
-    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        render(&mut mixer, &mut output)
-    });
+    let memory =
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| render(&mut mixer, &mut output));
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert!(output[8..16].iter().all(|value| *value > 0.0));
     assert!(output[16..].iter().all(|value| *value == 0.0));
@@ -391,14 +351,7 @@ fn file_voice_renders_exact_events_loops_and_live_controls_override_equal_file_d
     audio.set_midi_looping(voice, false).unwrap();
     apply(&mut mixer, &rx);
     render(&mut mixer, &mut output);
-    assert!(
-        audio
-            .voice_monitor(voice)
-            .unwrap()
-            .read()
-            .state
-            .is_terminal()
-    );
+    assert!(audio.voice_monitor(voice).unwrap().read().state.is_terminal());
     assert_eq!(monitor.read().active_notes, 0);
 }
 
@@ -424,11 +377,7 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
             ..Default::default()
         },
     ] {
-        assert!(
-            audio
-                .play_midi(&bank, None, sampler, &PlayOptions::default())
-                .is_err()
-        );
+        assert!(audio.play_midi(&bank, None, sampler, &PlayOptions::default()).is_err());
     }
     assert!(
         audio
@@ -474,12 +423,7 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
 fn sampler_borrowed_messages_reserve_before_copying_and_release_failed_commands() {
     let (mut audio, mut mixer, rx) = controls();
     let voice = audio
-        .play_midi(
-            &instrument(),
-            None,
-            Default::default(),
-            &PlayOptions::default(),
-        )
+        .play_midi(&instrument(), None, Default::default(), &PlayOptions::default())
         .unwrap();
     apply(&mut mixer, &rx);
     let memory = audio.memory();
@@ -495,19 +439,13 @@ fn sampler_borrowed_messages_reserve_before_copying_and_release_failed_commands(
     assert!(rx.is_empty());
     memory.set_limit(None, baseline + 3).unwrap();
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        audio
-            .send_midi_bytes(voice, &[0x90, 60, 127], 0.into())
-            .unwrap();
+        audio.send_midi_bytes(voice, &[0x90, 60, 127], 0.into()).unwrap();
     });
     assert_eq!(operations.allocated_bytes, 3);
     assert_eq!(memory.usage(None).reserved_bytes, baseline + 3);
     drop(rx.try_recv().unwrap());
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     drop(rx);
-    assert!(
-        audio
-            .send_midi_bytes(voice, &[0x90, 61, 127], 0.into())
-            .is_err()
-    );
+    assert!(audio.send_midi_bytes(voice, &[0x90, 61, 127], 0.into()).is_err());
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
 }

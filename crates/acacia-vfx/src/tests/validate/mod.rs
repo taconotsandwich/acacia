@@ -37,15 +37,9 @@ fn bindings_must_name_a_declared_parameter_of_a_fitting_type() {
         intensity: 1.0,
     };
     let report = validate_effect(&effect);
-    assert_eq!(
-        paths(&report, Severity::Error),
-        ["initial.speed", "initial.size"]
-    );
+    assert_eq!(paths(&report, Severity::Error), ["initial.speed", "initial.size"]);
     let message = &report.errors().next().unwrap().message;
-    assert!(
-        message.contains("undeclared parameter `missing`"),
-        "{message}"
-    );
+    assert!(message.contains("undeclared parameter `missing`"), "{message}");
 }
 
 #[test]
@@ -61,11 +55,7 @@ fn parameter_declarations_need_unique_names_and_finite_defaults() {
     let report = validate_effect(&effect);
     assert_eq!(
         paths(&report, Severity::Error),
-        [
-            "parameters[1].name",
-            "parameters[2].name",
-            "parameters[2].default"
-        ]
+        ["parameters[1].name", "parameters[2].name", "parameters[2].default"]
     );
 }
 
@@ -87,9 +77,9 @@ fn reserved_expressions_and_non_finite_numbers_are_errors() {
 #[test]
 fn empty_curves_are_errors() {
     let effect = ParticleEffect {
-        modifiers: vec![ModifierDesc::SizeOverLifetime(SizeModifier::new(
-            ParticleValue::curve(Curve::from_pairs(Vec::<(f32, f32)>::new())),
-        ))],
+        modifiers: vec![ModifierDesc::SizeOverLifetime(SizeModifier::new(ParticleValue::curve(
+            Curve::from_pairs(Vec::<(f32, f32)>::new()),
+        )))],
         ..Default::default()
     };
     let report = validate_effect(&effect);
@@ -113,15 +103,8 @@ fn clamped_and_ignored_values_are_warnings_with_document_paths() {
         damping: 2.0,
         ..Default::default()
     };
-    effect.modifiers = vec![
-        ModifierDesc::Noise(noise),
-        ModifierDesc::LimitVelocity(limit),
-    ];
-    effect.sub_emitters = vec![SubEmitterDesc::new(
-        SubEmitterEventDesc::Death,
-        Default::default(),
-        0,
-    )];
+    effect.modifiers = vec![ModifierDesc::Noise(noise), ModifierDesc::LimitVelocity(limit)];
+    effect.sub_emitters = vec![SubEmitterDesc::new(SubEmitterEventDesc::Death, Default::default(), 0)];
     let report = validate_effect(&effect);
     assert!(!report.has_errors(), "{:?}", report.diagnostics());
     assert_eq!(
@@ -142,9 +125,9 @@ fn clamped_and_ignored_values_are_warnings_with_document_paths() {
 #[test]
 fn a_sprite_sheet_needs_cells() {
     let effect = ParticleEffect {
-        modifiers: vec![ModifierDesc::TextureSheetAnimation(
-            TextureSheetModifier::new(UVec2::new(0, 4)),
-        )],
+        modifiers: vec![ModifierDesc::TextureSheetAnimation(TextureSheetModifier::new(
+            UVec2::new(0, 4),
+        ))],
         ..Default::default()
     };
     let report = validate_effect(&effect);
@@ -157,10 +140,7 @@ fn diagnostics_display_their_severity_and_path() {
     effect.lifecycle.duration = Some(0.0);
     let report = validate_effect(&effect);
     let text = report.errors().next().unwrap().to_string();
-    assert!(
-        text.starts_with("error at `lifecycle.duration`: "),
-        "{text}"
-    );
+    assert!(text.starts_with("error at `lifecycle.duration`: "), "{text}");
 }
 
 const TARGETS: [ValidationTarget; 4] = [

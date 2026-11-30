@@ -121,9 +121,6 @@ fn preedit_in_the_game_view_reaches_the_game_session() {
     );
     play.sent();
     compose(&mut play, &[WindowTextEvent::Committed("a".into())]);
-    assert!(
-        play.sent().is_empty(),
-        "and hands the game nothing typed elsewhere"
-    );
+    assert!(play.sent().is_empty(), "and hands the game nothing typed elsewhere");
     play.finish();
 }

@@ -61,10 +61,7 @@ fn read_timeline_duration(session: &EditorSession) -> Option<Box<dyn FileFact>> 
 }
 
 fn published_timeline_duration(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn FileFact>> {
-    let view = snapshot
-        .timeline_panel
-        .clone()
-        .filter(|view| !view.is_tween)?;
+    let view = snapshot.timeline_panel.clone().filter(|view| !view.is_tween)?;
     Some(Box::new(TimelineDuration(view)))
 }
 
@@ -72,11 +69,7 @@ fn published_timeline_duration(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn
 /// selected, and the path of the timeline's source file.
 fn timeline_session(
     temp: &tempfile::TempDir,
-) -> (
-    SessionThread,
-    std::path::PathBuf,
-    acacia_console::LogCollectorSender,
-) {
+) -> (SessionThread, std::path::PathBuf, acacia_console::LogCollectorSender) {
     crate::initialize_editor_registry();
     let root = temp.path().join("timelines");
     let recents = temp.path().join(RECENTS);
@@ -89,9 +82,7 @@ fn timeline_session(
         std::fs::create_dir_all(written.parent().unwrap()).unwrap();
         std::fs::write(
             &written,
-            format!(
-                "type = \"{TIMELINE_DATA_TYPE}\"\nschema = \"acacia.timeline.v1\"\nduration = 4\n"
-            ),
+            format!("type = \"{TIMELINE_DATA_TYPE}\"\nschema = \"acacia.timeline.v1\"\nduration = 4\n"),
         )
         .unwrap();
         let created = session.import_asset("assets/timelines/Shot.acaciadata");
@@ -166,8 +157,7 @@ fn an_idle_live_session_shows_player_settings_another_editor_wrote() {
     std::fs::write(&settings, "default_width = 640\ndefault_height = 360\n").unwrap();
 
     assert!(
-        publishes(&handle, |snapshot| snapshot.player_window_size
-            == (640, 360)),
+        publishes(&handle, |snapshot| snapshot.player_window_size == (640, 360)),
         "the player settings on disk never reached the frontend"
     );
     thread.stop().unwrap();
@@ -184,11 +174,7 @@ fn an_idle_live_session_shows_a_timeline_edited_on_disk() {
 
     let authored = std::fs::read_to_string(&source).unwrap();
     assert!(authored.contains("duration = 4\n"), "{authored}");
-    std::fs::write(
-        &source,
-        authored.replace("duration = 4\n", "duration = 6\n"),
-    )
-    .unwrap();
+    std::fs::write(&source, authored.replace("duration = 4\n", "duration = 6\n")).unwrap();
 
     assert!(
         publishes(&handle, |snapshot| timeline_duration(snapshot) == Some(6.0)),

@@ -90,10 +90,7 @@ fn a_block_written_at_several_offsets_says_the_same_thing_at_each() {
         "@keyframes pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }",
         &ComputedStyle::default(),
     );
-    assert_eq!(
-        floats(&timeline, "opacity"),
-        [(0.0, 0.25), (0.5, 1.0), (1.0, 0.25)]
-    );
+    assert_eq!(floats(&timeline, "opacity"), [(0.0, 0.25), (0.5, 1.0), (1.0, 0.25)]);
 }
 
 #[test]
@@ -236,12 +233,7 @@ fn the_timing_the_element_declares_is_the_timeline_it_gets() {
         play_state: PlayState::Paused,
         timing_function: TimingFunction::Linear,
     };
-    let timeline = compile(
-        &rule,
-        &animation,
-        &ComputedStyle::default(),
-        &units::Context::default(),
-    );
+    let timeline = compile(&rule, &animation, &ComputedStyle::default(), &units::Context::default());
     assert_eq!(timeline.duration_secs, 2.0);
     assert_eq!(timeline.delay_secs, 0.5);
     assert_eq!(timeline.iteration_count, IterationCount::Infinite);
@@ -261,10 +253,7 @@ fn what_a_compiled_rule_writes_is_read_by_the_one_sampler() {
     for (segment, elapsed_secs) in timeline.segments_at(0.25) {
         sample(&mut style, &segment, elapsed_secs);
     }
-    assert_eq!(
-        style.opacity, 0.5,
-        "half way to the only key the rule was written at"
-    );
+    assert_eq!(style.opacity, 0.5, "half way to the only key the rule was written at");
 }
 
 // -----------------------------------------------------------------------
@@ -293,11 +282,7 @@ fn the_lists_pair_up_by_index_and_the_short_ones_cycle() {
         ..ComputedStyle::default()
     };
     let declared: Vec<Animation<'_>> = animations(&style).collect();
-    assert_eq!(
-        declared.len(),
-        3,
-        "`animation-name` says how many there are"
-    );
+    assert_eq!(declared.len(), 3, "`animation-name` says how many there are");
     assert_eq!(
         declared.iter().map(|a| a.name).collect::<Vec<_>>(),
         [Some("a"), Some("b"), None],
@@ -311,11 +296,7 @@ fn the_lists_pair_up_by_index_and_the_short_ones_cycle() {
         [(1.0, 0.5), (2.0, 0.5), (1.0, 0.5)],
         "a list runs out and starts again"
     );
-    assert!(
-        declared
-            .iter()
-            .all(|a| a.direction == PlaybackDirection::Reverse)
-    );
+    assert!(declared.iter().all(|a| a.direction == PlaybackDirection::Reverse));
     assert!(
         declared.iter().all(|a| a.fill == FillMode::None
             && a.play_state == PlayState::Running

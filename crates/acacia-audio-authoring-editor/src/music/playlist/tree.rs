@@ -18,18 +18,12 @@ pub(super) fn children_of(entry: &mut PlaylistItem) -> Option<&mut Vec<PlaylistI
     }
 }
 
-pub(super) fn entry_at<'a>(
-    root: &'a mut PlaylistItem,
-    path: &[usize],
-) -> Option<&'a mut PlaylistItem> {
+pub(super) fn entry_at<'a>(root: &'a mut PlaylistItem, path: &[usize]) -> Option<&'a mut PlaylistItem> {
     path.iter()
         .try_fold(root, |entry, index| children_of(entry)?.get_mut(*index))
 }
 
-pub(super) fn children_at<'a>(
-    root: &'a mut PlaylistItem,
-    path: &[usize],
-) -> Option<&'a mut Vec<PlaylistItem>> {
+pub(super) fn children_at<'a>(root: &'a mut PlaylistItem, path: &[usize]) -> Option<&'a mut Vec<PlaylistItem>> {
     children_of(entry_at(root, path)?)
 }
 
@@ -67,11 +61,7 @@ pub(super) fn sequence(children: Vec<PlaylistItem>) -> PlaylistItem {
 
 /// A new entry goes into a selected group, or after a selected segment. A root
 /// that is one segment becomes a sequence for the new entry to follow it in.
-pub(super) fn insert(
-    root: &mut PlaylistItem,
-    selected: &[usize],
-    entry: PlaylistItem,
-) -> Vec<usize> {
+pub(super) fn insert(root: &mut PlaylistItem, selected: &[usize], entry: PlaylistItem) -> Vec<usize> {
     if let Some(children) = children_at(root, selected) {
         children.push(entry);
         return [selected, &[children.len() - 1]].concat();
@@ -94,11 +84,7 @@ pub(super) fn shift(root: &mut PlaylistItem, selected: &[usize], down: bool) -> 
     let Some(siblings) = children_at(root, parent) else {
         return selected.to_vec();
     };
-    let target = if down {
-        Some(index + 1)
-    } else {
-        index.checked_sub(1)
-    };
+    let target = if down { Some(index + 1) } else { index.checked_sub(1) };
     match target.filter(|target| *target < siblings.len()) {
         Some(target) => {
             siblings.swap(*index, target);
@@ -115,40 +101,27 @@ pub(super) fn nest(root: &mut PlaylistItem, selected: &[usize]) -> Result<Vec<us
     let above = index.checked_sub(1).ok_or_else(refused)?;
     let siblings = children_at(root, parent).ok_or_else(refused)?;
     let entry = siblings.remove(*index);
-    let children = siblings
-        .get_mut(above)
-        .and_then(children_of)
-        .ok_or_else(refused)?;
+    let children = siblings.get_mut(above).and_then(children_of).ok_or_else(refused)?;
     children.push(entry);
     Ok([parent, &[above, children.len() - 1]].concat())
 }
 
 /// The entry leaves its group for the place just after it. A group left with
 /// nothing is the runtime's to refuse: it stands for its own loops and weight.
-pub(super) fn unnest(
-    root: &mut PlaylistItem,
-    selected: &[usize],
-) -> Result<Vec<usize>, Diagnostic> {
+pub(super) fn unnest(root: &mut PlaylistItem, selected: &[usize]) -> Result<Vec<usize>, Diagnostic> {
     let refused = || error(TREE, "Only an entry of a nested group moves out of it.");
     let [outer @ .., group, index] = selected else {
         return Err(refused());
     };
     let group_path = [outer, &[*group]].concat();
-    let entry = children_at(root, &group_path)
-        .ok_or_else(refused)?
-        .remove(*index);
-    children_at(root, outer)
-        .ok_or_else(refused)?
-        .insert(group + 1, entry);
+    let entry = children_at(root, &group_path).ok_or_else(refused)?.remove(*index);
+    children_at(root, outer).ok_or_else(refused)?.insert(group + 1, entry);
     Ok([outer, &[group + 1]].concat())
 }
 
 /// A root has no siblings, so it stays. Whatever a group is left with is the
 /// runtime's to refuse.
-pub(super) fn remove(
-    root: &mut PlaylistItem,
-    selected: &[usize],
-) -> Result<Vec<usize>, Diagnostic> {
+pub(super) fn remove(root: &mut PlaylistItem, selected: &[usize]) -> Result<Vec<usize>, Diagnostic> {
     let refused = || error(TREE, "A playlist keeps its root. Remove what it holds.");
     let (index, parent) = selected.split_last().ok_or_else(refused)?;
     let siblings = children_at(root, parent).ok_or_else(refused)?;
@@ -168,10 +141,7 @@ pub(super) fn wrap(root: &mut PlaylistItem, selected: &[usize]) -> Vec<usize> {
 
 /// What the group holds takes its place, and the group's loops and weight go
 /// with it. The root is one entry, so only a group of one lets go of it.
-pub(super) fn ungroup(
-    root: &mut PlaylistItem,
-    selected: &[usize],
-) -> Result<Vec<usize>, Diagnostic> {
+pub(super) fn ungroup(root: &mut PlaylistItem, selected: &[usize]) -> Result<Vec<usize>, Diagnostic> {
     let refused = || error(TREE, "Only a group lets go of what it holds.");
     let children = entry_at(root, selected)
         .and_then(children_of)

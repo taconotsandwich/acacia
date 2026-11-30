@@ -3,46 +3,30 @@ use super::*;
 
 #[test]
 fn project_scoped_snapshots_survive_switching_with_the_same_assembly() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let first = tempfile::tempdir().unwrap();
     let second = tempfile::tempdir().unwrap();
     let user = tempfile::tempdir().unwrap();
     let marker = first.path().join("value.txt");
     let assembly = persistent_assembly(first.path(), &marker, false);
     let paths = acacia_paths::AcaciaPaths::from_root(user.path());
-    let first_state =
-        crate::managed_editor::EditorWindowStateLocation::for_project(&paths, first.path())
-            .unwrap();
-    let second_state =
-        crate::managed_editor::EditorWindowStateLocation::for_project(&paths, second.path())
-            .unwrap();
+    let first_state = crate::managed_editor::EditorWindowStateLocation::for_project(&paths, first.path()).unwrap();
+    let second_state = crate::managed_editor::EditorWindowStateLocation::for_project(&paths, second.path()).unwrap();
     let services = window_services();
     install_persisted(&services, &assembly, &first_state);
-    services
-        .execute_extension_command("menu:Tests/Set First")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Set First").unwrap();
     install_persisted(&services, &assembly, &second_state);
-    services
-        .execute_extension_command("menu:Tests/Read")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Read").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "1");
-    services
-        .execute_extension_command("menu:Tests/Set Second")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Set Second").unwrap();
     install_persisted(&services, &assembly, &first_state);
-    services
-        .execute_extension_command("menu:Tests/Read")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Read").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "42");
     services.shutdown_with_host();
     drop(services);
     let restarted = window_services();
     install_persisted(&restarted, &assembly, &second_state);
-    restarted
-        .execute_extension_command("menu:Tests/Read")
-        .unwrap();
+    restarted.execute_extension_command("menu:Tests/Read").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "7");
     restarted.shutdown_with_host();
     assert!(std::path::Path::new(&first_state.file).is_file());
@@ -51,25 +35,17 @@ fn project_scoped_snapshots_survive_switching_with_the_same_assembly() {
 
 #[test]
 fn retirement_cleanup_keeps_window_fields_for_reload_and_restart() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let project = tempfile::tempdir().unwrap();
     let marker = project.path().join("value.txt");
     let assembly = persistent_assembly(project.path(), &marker, true);
     let paths = acacia_paths::AcaciaPaths::from_root(project.path().join("user"));
-    let storage =
-        crate::managed_editor::EditorWindowStateLocation::for_project(&paths, project.path())
-            .unwrap();
+    let storage = crate::managed_editor::EditorWindowStateLocation::for_project(&paths, project.path()).unwrap();
     let services = window_services();
     install_persisted(&services, &assembly, &storage);
-    services
-        .execute_extension_command("menu:Tests/Set First")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Set First").unwrap();
     install_persisted(&services, &assembly, &storage);
-    services
-        .execute_extension_command("menu:Tests/Read")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Read").unwrap();
     assert_eq!(
         std::fs::read_to_string(&marker).unwrap(),
         "42",
@@ -79,9 +55,7 @@ fn retirement_cleanup_keeps_window_fields_for_reload_and_restart() {
     drop(services);
     let restarted = window_services();
     install_persisted(&restarted, &assembly, &storage);
-    restarted
-        .execute_extension_command("menu:Tests/Read")
-        .unwrap();
+    restarted.execute_extension_command("menu:Tests/Read").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "42");
     restarted.shutdown_with_host();
 }
@@ -128,9 +102,7 @@ public sealed class ScopedWindow : EditorWindow {
 
 #[test]
 fn window_fields_survive_a_full_editor_restart() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("fields.txt");
     let hooks = fixture.path().join("hooks.txt");
@@ -161,13 +133,12 @@ public sealed class PersistentWindow : EditorWindow
         System.IO.File.WriteAllText(MARKER, $"{window.Value}|{window.label}");
     }
 }
-"#.replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap())
+"#
+    .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap())
     .replace("HOOKS", &serde_json::to_string(hooks.to_str().unwrap()).unwrap());
     let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &source);
     let user_paths = acacia_paths::AcaciaPaths::from_root(fixture.path().join("user"));
-    let storage =
-        crate::managed_editor::EditorWindowStateLocation::for_project(&user_paths, fixture.path())
-            .unwrap();
+    let storage = crate::managed_editor::EditorWindowStateLocation::for_project(&user_paths, fixture.path()).unwrap();
     let install = |services: &std::rc::Rc<crate::editor_services::EditorServices>| {
         let document = CoreClrDeclarationProducer
             .startup_declarations(Some(&assembly), Some(&storage), &[], &|_| Ok(()))
@@ -181,25 +152,16 @@ public sealed class PersistentWindow : EditorWindow
     };
     let services = window_services();
     install(&services);
-    services
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("persistent");
+    services.dock().borrow_mut().open_or_select_panel("persistent");
     services.sync_extension_windows();
-    services
-        .execute_extension_command("menu:Tests/Set Fields")
-        .unwrap();
-    services
-        .execute_extension_command("menu:Tests/Read Fields")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Set Fields").unwrap();
+    services.execute_extension_command("menu:Tests/Read Fields").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "42|changed");
 
     write(&hooks, "");
     install(&services);
     services.sync_extension_windows();
-    services
-        .execute_extension_command("menu:Tests/Read Fields")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Read Fields").unwrap();
     assert_eq!(
         std::fs::read_to_string(&marker).unwrap(),
         "42|changed",
@@ -216,14 +178,9 @@ public sealed class PersistentWindow : EditorWindow
     write(&hooks, "");
     let restarted = window_services();
     install(&restarted);
-    restarted
-        .dock()
-        .borrow_mut()
-        .open_or_select_panel("persistent");
+    restarted.dock().borrow_mut().open_or_select_panel("persistent");
     restarted.sync_extension_windows();
-    restarted
-        .execute_extension_command("menu:Tests/Read Fields")
-        .unwrap();
+    restarted.execute_extension_command("menu:Tests/Read Fields").unwrap();
     assert_eq!(
         std::fs::read_to_string(&marker).unwrap(),
         "42|changed",
@@ -238,9 +195,7 @@ public sealed class PersistentWindow : EditorWindow
 
 #[test]
 fn another_project_does_not_inherit_window_fields_from_the_same_plugin_type() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let first = tempfile::tempdir().unwrap();
     let second = tempfile::tempdir().unwrap();
     let marker = first.path().join("value.txt");
@@ -270,17 +225,11 @@ public sealed class Window : EditorWindow {
             .unwrap();
     };
     install(&assembly);
-    services
-        .execute_extension_command("menu:Tests/Set")
-        .unwrap();
-    services
-        .execute_extension_command("menu:Tests/Read")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Set").unwrap();
+    services.execute_extension_command("menu:Tests/Read").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "42");
     install(&other_assembly);
-    services
-        .execute_extension_command("menu:Tests/Read")
-        .unwrap();
+    services.execute_extension_command("menu:Tests/Read").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "1");
     services.shutdown_with_host();
 }

@@ -19,12 +19,8 @@ unsafe extern "C" fn notify(context: *mut u8, snapshot: *const TweenSnapshotFfi)
     let mut reread = snapshot;
     // SAFETY: the test retains the lease until both callback and caller return.
     // This also verifies that notification releases the snapshot/observer locks.
-    let status = unsafe {
-        acacia_tween_ffi::acacia_tween_lease_snapshot(
-            context.lease as *const u8,
-            Out::from(&mut reread),
-        )
-    };
+    let status =
+        unsafe { acacia_tween_ffi::acacia_tween_lease_snapshot(context.lease as *const u8, Out::from(&mut reread)) };
     context.signals.0.lock().unwrap().push((snapshot, status));
 }
 
@@ -110,10 +106,7 @@ fn invalid_or_duplicate_wait_registration_keeps_context_with_caller() {
                 acacia_tween_lease_wait(lease.0, Some(notify), core::ptr::null_mut()),
                 StatusCode::InvalidArgument
             );
-            assert_eq!(
-                acacia_tween_lease_wait(lease.0, Some(notify), first),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_tween_lease_wait(lease.0, Some(notify), first), StatusCode::Ok);
             assert_eq!(
                 acacia_tween_lease_wait(lease.0, Some(notify), rejected),
                 StatusCode::InvalidArgument
@@ -170,9 +163,7 @@ fn concurrent_retirement_registration_and_world_drop_signal_once() {
                 start.wait();
                 // SAFETY: registration and operation 8 are world-independent;
                 // the owning lease stays alive until both threads join.
-                unsafe {
-                    acacia_tween_lease_wait(pointer as *const u8, Some(notify), context as *mut u8)
-                }
+                unsafe { acacia_tween_lease_wait(pointer as *const u8, Some(notify), context as *mut u8) }
             });
             let retired = scope.spawn(move || {
                 start.wait();

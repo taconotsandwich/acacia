@@ -42,9 +42,7 @@ impl<T: Serialize> CurveKeys<T> {
     pub(super) fn count_at_or_before(&self, time: f32) -> usize {
         match self {
             Self::Lossless(keys) => keys.partition_point(|key| key.time.total_cmp(&time).is_le()),
-            Self::Acl(keys) => keys
-                .times
-                .partition_point(|key| key.total_cmp(&time).is_le()),
+            Self::Acl(keys) => keys.times.partition_point(|key| key.total_cmp(&time).is_le()),
         }
     }
 }

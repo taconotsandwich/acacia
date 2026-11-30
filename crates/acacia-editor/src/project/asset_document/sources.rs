@@ -1,8 +1,7 @@
 use super::AssetDocument;
 use crate::project::{
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, asset_entries_from_store, committed_generation, import_project_file,
-    write_project_file_atomically,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    asset_entries_from_store, committed_generation, import_project_file, write_project_file_atomically,
 };
 use crate::state::EditorState;
 use acacia_asset::ProjectImportStore;

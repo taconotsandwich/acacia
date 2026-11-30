@@ -10,10 +10,7 @@ use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::types::{FfiEntity, FfiVec2};
 use glam::Vec2;
 
-fn camera2d_context(
-    world: &World,
-    entity: Entity,
-) -> Result<(Camera2D, Vec2, ScreenSize, PixelsPerUnit), StatusCode> {
+fn camera2d_context(world: &World, entity: Entity) -> Result<(Camera2D, Vec2, ScreenSize, PixelsPerUnit), StatusCode> {
     let mut camera = world
         .get_component::<Camera2D>(entity)
         .map(|camera| *camera)
@@ -49,54 +46,32 @@ fn camera2d_context(
     Ok((camera, position, screen, ppu))
 }
 
-pub(super) fn camera2d_screen_to_world(
-    world: &World,
-    entity: Entity,
-    point: FfiVec2,
-) -> Result<FfiVec2, StatusCode> {
+pub(super) fn camera2d_screen_to_world(world: &World, entity: Entity, point: FfiVec2) -> Result<FfiVec2, StatusCode> {
     let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
-    let result = acacia_render2d::screen_to_world(
-        &camera,
-        position,
-        Vec2::new(point.x, point.y),
-        &screen,
-        &ppu,
-    );
+    let result = acacia_render2d::screen_to_world(&camera, position, Vec2::new(point.x, point.y), &screen, &ppu);
     Ok(FfiVec2 {
         x: result.x,
         y: result.y,
     })
 }
 
-pub(super) fn camera2d_world_to_screen(
-    world: &World,
-    entity: Entity,
-    point: FfiVec2,
-) -> Result<FfiVec2, StatusCode> {
+pub(super) fn camera2d_world_to_screen(world: &World, entity: Entity, point: FfiVec2) -> Result<FfiVec2, StatusCode> {
     let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
-    let result = acacia_render2d::world_to_screen(
-        &camera,
-        position,
-        Vec2::new(point.x, point.y),
-        &screen,
-        &ppu,
-    );
+    let result = acacia_render2d::world_to_screen(&camera, position, Vec2::new(point.x, point.y), &screen, &ppu);
     Ok(FfiVec2 {
         x: result.x,
         y: result.y,
     })
 }
 
-pub(super) fn camera2d_fit_zoom(
-    world: &World,
-    entity: Entity,
-    size: FfiVec2,
-) -> Result<f32, StatusCode> {
+pub(super) fn camera2d_fit_zoom(world: &World, entity: Entity, size: FfiVec2) -> Result<f32, StatusCode> {
     let (camera, _, screen, ppu) = camera2d_context(world, entity)?;
-    camera.fit_zoom(Vec2::new(size.x, size.y), &screen, &ppu).ok_or_else(|| {
-        set_last_error("Camera2D fitting requires positive finite world extents, pixel density and screen size");
-        StatusCode::InvalidArgument
-    })
+    camera
+        .fit_zoom(Vec2::new(size.x, size.y), &screen, &ppu)
+        .ok_or_else(|| {
+            set_last_error("Camera2D fitting requires positive finite world extents, pixel density and screen size");
+            StatusCode::InvalidArgument
+        })
 }
 
 fn project_camera2d_point<T>(
@@ -130,13 +105,7 @@ pub extern "C" fn acacia_camera2d_screen_to_world(
     screen_point: In<'_, FfiVec2>,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    project_camera2d_point(
-        entity,
-        "screen_point",
-        screen_point,
-        out,
-        camera2d_screen_to_world,
-    )
+    project_camera2d_point(entity, "screen_point", screen_point, out, camera2d_screen_to_world)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -146,13 +115,7 @@ pub extern "C" fn acacia_camera2d_world_to_screen(
     world_point: In<'_, FfiVec2>,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    project_camera2d_point(
-        entity,
-        "world_point",
-        world_point,
-        out,
-        camera2d_world_to_screen,
-    )
+    project_camera2d_point(entity, "world_point", world_point, out, camera2d_world_to_screen)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

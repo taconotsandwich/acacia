@@ -15,9 +15,7 @@ fn play_snapshot_overlay_preserves_geometry() {
     // project, whose native plugins a build without native-play refuses.
     let project = tempfile::tempdir().expect("empty project root");
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend
-        .enter(&cube_world(), project.path())
-        .expect("enter play");
+    backend.enter(&cube_world(), project.path()).expect("enter play");
     backend.step(5).expect("step play");
     let live = backend.snapshot().expect("snapshot play world");
 
@@ -58,10 +56,7 @@ fn play_overlay_applies_live_transform() {
         .iter()
         .find(|node| node.name == "Box".into())
         .expect("box node remains authored");
-    assert_eq!(
-        box_node.transform_3d.as_ref().unwrap().position,
-        [1.5, 0.0, 0.0]
-    );
+    assert_eq!(box_node.transform_3d.as_ref().unwrap().position, [1.5, 0.0, 0.0]);
     assert!(
         box_node.components.contains_key("MeshFilter3D"),
         "overlaying live transform must not drop authored render components"
@@ -112,8 +107,5 @@ fn resize_changes_readback_dimensions() {
         (200 * 150 * 4) as usize,
         "readback length must follow the resized dimensions"
     );
-    assert!(
-        bytes.iter().any(|&b| b != 0),
-        "resized frame must not be blank"
-    );
+    assert!(bytes.iter().any(|&b| b != 0), "resized frame must not be blank");
 }

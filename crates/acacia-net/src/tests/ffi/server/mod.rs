@@ -25,12 +25,8 @@ fn malformed_configuration_is_rejected_before_world_access_or_callback_retention
         let mut lease = u64::MAX;
         // SAFETY: all records and byte slices are live; invalid null/count
         // combinations are explicitly tested before any dereference.
-        let result =
-            unsafe { acacia_net_server_start(options, 1, 0, None, 0, Out::from(&mut lease)) };
-        assert_eq!(
-            result,
-            acacia_scripting_core::StatusCode::InvalidArgument as u32
-        );
+        let result = unsafe { acacia_net_server_start(options, 1, 0, None, 0, Out::from(&mut lease)) };
+        assert_eq!(result, acacia_scripting_core::StatusCode::InvalidArgument as u32);
         assert_eq!(lease, 0);
     };
     check(&options);

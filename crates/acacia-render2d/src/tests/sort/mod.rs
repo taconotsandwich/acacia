@@ -63,10 +63,7 @@ fn iso_projection_45_degrees_gives_proportional_to_x_plus_y() {
     let result = p.project(Vec2::new(3.0, 5.0));
     // Legacy formula gives 8.0; 45-degree unit projection is 8.0 / sqrt(2).
     let expected = 8.0 * std::f32::consts::FRAC_1_SQRT_2;
-    assert!(
-        (result - expected).abs() < 1e-6,
-        "expected {expected}, got {result}"
-    );
+    assert!((result - expected).abs() < 1e-6, "expected {expected}, got {result}");
 }
 
 #[test]

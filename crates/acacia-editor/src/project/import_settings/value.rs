@@ -1,15 +1,11 @@
-use acacia_asset::{
-    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettingsSchema,
-};
+use acacia_asset::{ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettingsSchema};
 
 pub(super) fn parse_json_pointer(pointer: &str) -> Result<Vec<String>, String> {
     if pointer.is_empty() {
         return Err("the root importer settings object is not editable".to_string());
     }
     let Some(encoded_segments) = pointer.strip_prefix('/') else {
-        return Err(format!(
-            "importer setting key '{pointer}' is not a JSON Pointer"
-        ));
+        return Err(format!("importer setting key '{pointer}' is not a JSON Pointer"));
     };
 
     encoded_segments
@@ -96,8 +92,7 @@ pub(super) fn parse_editor_value(
         ImporterSettingType::Optional { .. } => unreachable!("optional types return above"),
     };
 
-    ImporterSettingField::new(setting_type.clone(), value.clone())
-        .map_err(|error| error.to_string())?;
+    ImporterSettingField::new(setting_type.clone(), value.clone()).map_err(|error| error.to_string())?;
     Ok(value)
 }
 
@@ -106,26 +101,18 @@ pub(super) fn format_editor_value(
     value: &ImporterSettingValue,
 ) -> Result<String, String> {
     if let ImporterSettingType::Optional {
-        value: setting_type,
-        ..
+        value: setting_type, ..
     } = setting_type
     {
         return format_editor_value(setting_type, value);
     }
     match (setting_type, value) {
-        (ImporterSettingType::Boolean, ImporterSettingValue::Boolean(value)) => {
-            Ok(value.to_string())
+        (ImporterSettingType::Boolean, ImporterSettingValue::Boolean(value)) => Ok(value.to_string()),
+        (ImporterSettingType::Integer { .. }, ImporterSettingValue::Integer(value)) => Ok(value.to_string()),
+        (ImporterSettingType::Float { .. }, ImporterSettingValue::Float(value)) => Ok(value.to_string()),
+        (ImporterSettingType::String | ImporterSettingType::Choice { .. }, ImporterSettingValue::String(value)) => {
+            Ok(value.clone())
         }
-        (ImporterSettingType::Integer { .. }, ImporterSettingValue::Integer(value)) => {
-            Ok(value.to_string())
-        }
-        (ImporterSettingType::Float { .. }, ImporterSettingValue::Float(value)) => {
-            Ok(value.to_string())
-        }
-        (
-            ImporterSettingType::String | ImporterSettingType::Choice { .. },
-            ImporterSettingValue::String(value),
-        ) => Ok(value.clone()),
         (ImporterSettingType::Array { .. }, ImporterSettingValue::Array(_))
         | (ImporterSettingType::Map { .. }, ImporterSettingValue::Table(_)) => {
             serde_json::to_string(value).map_err(|error| error.to_string())

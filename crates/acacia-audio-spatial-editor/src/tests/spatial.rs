@@ -59,8 +59,7 @@ pub(super) fn near(a: Vec3, b: Vec3) -> bool {
 /// Every segment's ends are `radius` from `center`.
 pub(super) fn all_on_sphere(segments: &[Segment], center: Vec3, radius: f32) -> bool {
     segments.iter().all(|segment| {
-        (segment.from.distance(center) - radius).abs() < 1e-3
-            && (segment.to.distance(center) - radius).abs() < 1e-3
+        (segment.from.distance(center) - radius).abs() < 1e-3 && (segment.to.distance(center) - radius).abs() < 1e-3
     })
 }
 

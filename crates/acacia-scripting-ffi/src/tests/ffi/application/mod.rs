@@ -85,10 +85,7 @@ fn frame_mode_setters_reject_unknown_values() {
     let mut world = World::new();
     world.insert_resource(FrameDemand::default());
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_application_set_frame_update_mode(2),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_application_set_frame_update_mode(2), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_application_set_frame_render_mode(u8::MAX),
             StatusCode::InvalidArgument
@@ -103,10 +100,7 @@ fn frame_requests_report_missing_demand() {
     enter_world(&mut world, |_| {
         assert_eq!(acacia_application_get_frame_update_mode(), u8::MAX);
         assert_eq!(acacia_application_get_frame_render_mode(), u8::MAX);
-        assert_eq!(
-            acacia_application_request_frame(),
-            StatusCode::InternalError
-        );
+        assert_eq!(acacia_application_request_frame(), StatusCode::InternalError);
     })
     .expect("no world is bound");
 }
@@ -150,11 +144,8 @@ fn packaged_macos_paths_refuse_a_nested_helper_app() {
 #[test]
 fn packaged_windows_and_linux_paths_use_the_executable_directory() {
     for executable in ["C:/Games/Alias/Alias.exe", "/opt/alias/Alias"] {
-        let paths = packaged_native_payload_paths(
-            std::path::Path::new(executable),
-            PackagedDesktopLayout::Flat,
-        )
-        .unwrap();
+        let paths =
+            packaged_native_payload_paths(std::path::Path::new(executable), PackagedDesktopLayout::Flat).unwrap();
         let expected = std::path::Path::new(executable).parent().unwrap();
 
         assert_eq!(paths.library_directory, expected);
@@ -176,18 +167,11 @@ fn editor_play_returns_the_staging_path_when_no_payload_exists() {
         .join("editor")
         .join(EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY);
 
-    let installed =
-        install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
+    let installed = install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
     assert!(!expected.exists());
 
-    assert_eq!(
-        read_native_path(acacia_application_native_library_directory),
-        expected
-    );
-    assert_eq!(
-        read_native_path(acacia_application_native_resource_directory),
-        expected
-    );
+    assert_eq!(read_native_path(acacia_application_native_library_directory), expected);
+    assert_eq!(read_native_path(acacia_application_native_resource_directory), expected);
 
     drop(installed);
 }
@@ -199,8 +183,7 @@ fn dropping_the_session_guard_clears_the_installed_paths() {
     let project_root = temp.path().join("Alias");
     let user_paths = AcaciaPaths::from_root(temp.path().join("user"));
 
-    let installed =
-        install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
+    let installed = install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
     assert!(installed_native_payload_paths().is_some());
 
     drop(installed);
@@ -216,8 +199,7 @@ fn native_directories_name_a_negative_capacity() {
     let temp = tempfile::tempdir().unwrap();
     let project_root = temp.path().join("Alias");
     let user_paths = AcaciaPaths::from_root(temp.path().join("user"));
-    let installed =
-        install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
+    let installed = install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
     let expected = editor_play_native_payload_dir(&user_paths, &project_root);
     let required = -(expected.to_string_lossy().len() as i32);
     let mut bytes = [0_u8; 4];

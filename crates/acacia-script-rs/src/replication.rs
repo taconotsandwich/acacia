@@ -4,18 +4,14 @@ use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
 use acacia_ecs::{Entity, World};
 use acacia_script_fields::field_map::{
-    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DynamicFieldDefault,
-    DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, blob_to_value_table,
-    dynamic_binary_to_value, dynamic_value_to_binary, element_fixed_size,
-    seal_script_layout_fingerprint, try_apply_value_table_to_blob,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+    FieldBlobEntry, FieldEntry, blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary,
+    element_fixed_size, seal_script_layout_fingerprint, try_apply_value_table_to_blob,
 };
 use acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ReplicationPolicy};
 
 use crate::registry::ScriptFieldInfo;
-use crate::{
-    FieldContainer, FieldKind, ScriptFieldValues, ScriptTypeEntry,
-    field_access::PreparedScriptFields,
-};
+use crate::{FieldContainer, FieldKind, ScriptFieldValues, ScriptTypeEntry, field_access::PreparedScriptFields};
 
 use acacia_script_fields::ScriptFieldSnapshot;
 
@@ -38,12 +34,7 @@ pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, 
     let defaults = entry
         .fields()
         .iter()
-        .filter_map(|field| {
-            field
-                .default
-                .clone()
-                .map(|value| (field.name.clone(), value))
-        })
+        .filter_map(|field| field.default.clone().map(|value| (field.name.clone(), value)))
         .collect();
     let snapshot = encode_field_values(&metadata, defaults)?;
     metadata.default_blob = snapshot.fixed;
@@ -77,12 +68,7 @@ fn push_field(
 ) -> Result<(), String> {
     if field.kind == FieldKind::Table && field.container == FieldContainer::Single {
         for member in &field.children {
-            push_field(
-                metadata,
-                format!("{name}.{}", member.name),
-                member,
-                replication,
-            )?;
+            push_field(metadata, format!("{name}.{}", member.name), member, replication)?;
         }
         return Ok(());
     }
@@ -116,10 +102,7 @@ fn push_field(
         }
         FieldContainer::Dictionary => {
             let [key, value] = field.children.as_slice() else {
-                return Err(format!(
-                    "dictionary field {} has no Key and Value",
-                    dynamic.name
-                ));
+                return Err(format!("dictionary field {} has no Key and Value", dynamic.name));
             };
             dynamic.kind = DynamicFieldKind::Dictionary;
             (dynamic.key_tag, dynamic.key_layout) = role(key);
@@ -147,8 +130,7 @@ fn push_fixed(
     replication: ReplicationPolicy,
 ) -> Result<(), String> {
     let size = element_fixed_size(tag).ok_or_else(|| format!("unsupported field tag {tag}"))?;
-    let offset = u16::try_from(metadata.blob_size)
-        .map_err(|_| "native script field layout exceeds u16 offsets")?;
+    let offset = u16::try_from(metadata.blob_size).map_err(|_| "native script field layout exceeds u16 offsets")?;
     metadata.fields.push(FieldEntry {
         former_names: Vec::new(),
         type_tag: tag,
@@ -227,16 +209,12 @@ pub fn prepare_script_fields(
     let component = entry
         .component_type_id()
         .ok_or("native script column is not registered")?;
-    let payload = encode_table(&values)
-        .map_err(|error| format!("native fields cannot be encoded: {error}"))?;
+    let payload = encode_table(&values).map_err(|error| format!("native fields cannot be encoded: {error}"))?;
     (access.prepare)(world, entity, component, &payload)
         .map_err(|error| format!("native field preparation failed: {error:?}"))
 }
 
-fn encode_field_values(
-    metadata: &FieldBlobEntry,
-    values: ScriptFieldValues,
-) -> Result<ScriptFieldSnapshot, String> {
+fn encode_field_values(metadata: &FieldBlobEntry, values: ScriptFieldValues) -> Result<ScriptFieldSnapshot, String> {
     let values: Table = values.into_iter().collect();
     let mut fixed = vec![0; metadata.blob_size as usize];
     try_apply_value_table_to_blob(&values, &metadata.fields, &mut fixed)?;
@@ -245,11 +223,7 @@ fn encode_field_values(
         if let Some(value) = dotted_value(&values, &field.name) {
             let encoded = dynamic_value_to_binary(value, field)
                 .ok_or_else(|| format!("cannot encode native field {}", field.name))?;
-            dynamic.set(
-                metadata.type_id,
-                field.name.clone(),
-                DynamicFieldValue::binary(encoded),
-            );
+            dynamic.set(metadata.type_id, field.name.clone(), DynamicFieldValue::binary(encoded));
         }
     }
     Ok(ScriptFieldSnapshot { fixed, dynamic })

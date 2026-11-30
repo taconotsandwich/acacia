@@ -28,13 +28,10 @@ use acacia_ecs::LocalTransform3D;
 use acacia_ecs::World;
 #[cfg(feature = "quic")]
 use acacia_net::{
-    AuthHandler, AuthResult, ClientData, JoinTicketIdentity, NetEvent, NetPlugin,
-    NetworkCredentials, NetworkSession, QuicLocalDevelopmentIdentity, RejectReason,
-    TransportConfig,
+    AuthHandler, AuthResult, ClientData, JoinTicketIdentity, NetEvent, NetPlugin, NetworkCredentials, NetworkSession,
+    QuicLocalDevelopmentIdentity, RejectReason, TransportConfig,
 };
-use acacia_net::{
-    ConnectionId, Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity,
-};
+use acacia_net::{ConnectionId, Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity};
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
 use glam::Vec3;
@@ -79,12 +76,7 @@ fn network_owner_supports_multi_entity_per_connection() {
     // Validation runs on all three on the same tick.
     run_validation_once(&mut world, 1.0 / 60.0);
     let bl = world.resource::<ValidationBaseline>();
-    assert_eq!(
-        bl.len(),
-        3,
-        "expected one baseline per owned entity, got {}",
-        bl.len()
-    );
+    assert_eq!(bl.len(), 3, "expected one baseline per owned entity, got {}", bl.len());
 }
 
 // ---------------------------------------------------------------------------
@@ -124,10 +116,7 @@ fn local_transform_speed_hack_rejected() {
     acacia_net::authority::run_validation_once(&mut world, dt);
 
     // The speed-hack validator rejects -> baseline restored.
-    let final_pos = world
-        .get_component::<LocalTransform3D>(e)
-        .expect("present")
-        .position;
+    let final_pos = world.get_component::<LocalTransform3D>(e).expect("present").position;
     assert_eq!(
         final_pos,
         Vec3::ZERO,
@@ -171,10 +160,7 @@ fn local_transform_2d_speed_hack_rejected() {
     run_validation_once(&mut world, dt);
 
     // The speed-hack validator rejects -> baseline restored.
-    let final_pos = world
-        .get_component::<LocalTransform2D>(e)
-        .expect("present")
-        .position;
+    let final_pos = world.get_component::<LocalTransform2D>(e).expect("present").position;
     assert_eq!(
         final_pos,
         Vec2::ZERO,
@@ -213,10 +199,7 @@ fn health_negative_clamps_to_zero() {
     run_validation_once(&mut world, 1.0 / 60.0);
 
     let after = world.get_component::<Health>(e).expect("present");
-    assert_eq!(
-        after.current, 0.0,
-        "negative health should be clamped to zero"
-    );
+    assert_eq!(after.current, 0.0, "negative health should be clamped to zero");
     assert_eq!(after.max, 100.0);
 }
 
@@ -322,8 +305,7 @@ fn available_quic_addr() -> SocketAddr {
 #[cfg(feature = "quic")]
 #[test]
 fn two_quic_clients_receive_distinct_authoritative_server_ids() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let server_addr = available_quic_addr();
 
     let mut server = App::new();
@@ -362,11 +344,11 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     while Instant::now() < first_deadline {
         server.update();
         first.update();
-        if first.world.read_events::<NetEvent>().is_some_and(|events| {
-            events
-                .iter()
-                .any(|event| matches!(event, NetEvent::Connected { .. }))
-        }) {
+        if first
+            .world
+            .read_events::<NetEvent>()
+            .is_some_and(|events| events.iter().any(|event| matches!(event, NetEvent::Connected { .. })))
+        {
             assert!(
                 first
                     .world
@@ -381,12 +363,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
             .resource::<NetworkSession>()
             .authoritative_client_id()
             .is_some()
-            && server
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .len()
-                == 1
+            && server.world.resource::<NetworkSession>().connections().len() == 1
         {
             break;
         }
@@ -424,12 +401,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
             .resource::<NetworkSession>()
             .authoritative_client_id()
             .is_some()
-            && server
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .len()
-                == 2
+            && server.world.resource::<NetworkSession>().connections().len() == 2
         {
             break;
         }
@@ -503,8 +475,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
 #[cfg(feature = "quic")]
 #[test]
 fn auth_reject_closes_connection_before_connected_event() {
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     // Server: real QUIC, AlwaysReject auth handler.
     let server_addr = addr(34568);
     let mut server = App::new();

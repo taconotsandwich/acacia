@@ -1,19 +1,16 @@
 use crate::session::EditorSession;
 use crate::{
     host::{
-        command_response, object, parse_script_change_policy, script_change_policy_label,
-        script_reload_result_value, script_reload_state_label,
+        command_response, object, parse_script_change_policy, script_change_policy_label, script_reload_result_value,
+        script_reload_state_label,
     },
     play::ScriptReloadResult,
     session::{
-        EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, ScriptChangePolicy,
-        ScriptReloadState,
+        EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, ScriptChangePolicy, ScriptReloadState,
     },
     state::{ConsoleEntry, ConsoleLevel},
 };
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 impl EditorSession {
     fn apply_script_build_result_with_reload(
@@ -37,28 +34,23 @@ impl EditorSession {
                 "Script reload is locked; reload remains pending.",
                 ConsoleLevel::Warn,
             );
-            return self.merge_script_reload_message(
-                build_result,
-                "Script reload pending because reload is locked.",
-            );
+            return self.merge_script_reload_message(build_result, "Script reload pending because reload is locked.");
         }
 
         match self.script_change_policy() {
-            ScriptChangePolicy::ReloadAndContinue => {
-                match self.reload_active_play_scripts_with_hooks() {
-                    Ok(reload) => self.merge_script_reload_message(build_result, &reload.message),
-                    Err(message) => EditorCommandResult::failed(
-                        format!("C# scripts built, but script reload failed: {message}"),
-                        "scripting",
-                        EditorCommandErrorKind::State,
-                        vec![
-                            crate::session::EditorRefreshHint::Console,
-                            crate::session::EditorRefreshHint::Project,
-                            crate::session::EditorRefreshHint::Jobs,
-                        ],
-                    ),
-                }
-            }
+            ScriptChangePolicy::ReloadAndContinue => match self.reload_active_play_scripts_with_hooks() {
+                Ok(reload) => self.merge_script_reload_message(build_result, &reload.message),
+                Err(message) => EditorCommandResult::failed(
+                    format!("C# scripts built, but script reload failed: {message}"),
+                    "scripting",
+                    EditorCommandErrorKind::State,
+                    vec![
+                        crate::session::EditorRefreshHint::Console,
+                        crate::session::EditorRefreshHint::Project,
+                        crate::session::EditorRefreshHint::Jobs,
+                    ],
+                ),
+            },
             ScriptChangePolicy::ReloadAfterPlay => {
                 self.set_script_reload_state(ScriptReloadState::ReloadPending);
                 self.emit_script_reload_hook(
@@ -66,10 +58,7 @@ impl EditorSession {
                     "Script reload deferred until play mode exits.",
                     ConsoleLevel::Info,
                 );
-                self.merge_script_reload_message(
-                    build_result,
-                    "Script reload pending until play mode exits.",
-                )
+                self.merge_script_reload_message(build_result, "Script reload pending until play mode exits.")
             }
             ScriptChangePolicy::StopPlayAndReload => {
                 let exit_result = self.stop_play_for_script_reload();
@@ -124,30 +113,18 @@ impl EditorSession {
         }
 
         self.set_script_reload_state(ScriptReloadState::Reloading);
-        self.emit_script_reload_hook(
-            "before script reload",
-            "Before script reload.",
-            ConsoleLevel::Info,
-        );
+        self.emit_script_reload_hook("before script reload", "Before script reload.", ConsoleLevel::Info);
         let outcome = self.reload_active_play_scripts();
         match outcome {
             Ok(result) => {
                 self.set_script_reload_state(ScriptReloadState::Idle);
-                self.emit_script_reload_hook(
-                    "after script reload",
-                    result.message.clone(),
-                    ConsoleLevel::Info,
-                );
+                self.emit_script_reload_hook("after script reload", result.message.clone(), ConsoleLevel::Info);
                 Ok(result)
             }
             Err(err) => {
                 let message = err.to_string();
                 self.set_script_reload_state(ScriptReloadState::ReloadFailed);
-                self.emit_script_reload_hook(
-                    "script reload failed",
-                    message.clone(),
-                    ConsoleLevel::Error,
-                );
+                self.emit_script_reload_hook("script reload failed", message.clone(), ConsoleLevel::Error);
                 Err(message)
             }
         }
@@ -171,12 +148,7 @@ impl EditorSession {
         result
     }
 
-    fn emit_script_reload_hook(
-        &mut self,
-        hook: impl Into<String>,
-        message: impl Into<String>,
-        level: ConsoleLevel,
-    ) {
+    fn emit_script_reload_hook(&mut self, hook: impl Into<String>, message: impl Into<String>, level: ConsoleLevel) {
         self.push_console_entry(ConsoleEntry {
             level,
             message: message.into(),
@@ -190,10 +162,7 @@ impl EditorSession {
         crate::host::queries::session::script_reload_state(&self.snapshot())
     }
 
-    pub(super) fn set_script_change_policy_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn set_script_change_policy_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let Some(policy) = request
             .arguments
             .get("policy")
@@ -208,19 +177,13 @@ impl EditorSession {
         self.set_script_change_policy(policy);
         command_response(
             EditorCommandResult::succeeded(
-                format!(
-                    "Script change policy set to {}.",
-                    script_change_policy_label(policy)
-                ),
+                format!("Script change policy set to {}.", script_change_policy_label(policy)),
                 "scripting",
                 vec![crate::session::EditorRefreshHint::Project],
             ),
             Some(object([
                 ("policy", script_change_policy_label(policy).into()),
-                (
-                    "state",
-                    script_reload_state_label(self.script_reload_state()).into(),
-                ),
+                ("state", script_reload_state_label(self.script_reload_state()).into()),
             ])),
         )
     }
@@ -239,22 +202,15 @@ impl EditorSession {
                 ),
                 Some(script_reload_result_value(&result)),
             ),
-            Err(message) => EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Script reload failed: {message}"),
-            ),
+            Err(message) => {
+                EditorHostResponse::error(EditorHostErrorKind::State, format!("Script reload failed: {message}"))
+            }
         }
     }
 
     pub(super) fn build_scripts_route(&mut self) -> EditorCommandResult {
-        if !crate::project::project_builds_scripts(std::path::Path::new(self.project_path()))
-            .unwrap_or(true)
-        {
-            return EditorCommandResult::succeeded(
-                crate::project::NO_SCRIPT_BUILD_MESSAGE,
-                "scripting",
-                Vec::new(),
-            );
+        if !crate::project::project_builds_scripts(std::path::Path::new(self.project_path())).unwrap_or(true) {
+            return EditorCommandResult::succeeded(crate::project::NO_SCRIPT_BUILD_MESSAGE, "scripting", Vec::new());
         }
         self.set_script_reload_state(ScriptReloadState::Building);
         let cancel = crate::project::BuildCancelHandle::new();

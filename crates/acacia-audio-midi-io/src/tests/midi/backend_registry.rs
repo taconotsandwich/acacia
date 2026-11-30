@@ -21,9 +21,7 @@ fn receiver_registry_admits_before_allocating_and_releases_removed_sessions() {
     let bytes = size_of::<Entry<Receiver>>() as u64;
     memory.set_limit(None, bytes).unwrap();
     let allocations = measure_memory_operations(|| {
-        registry
-            .insert(&memory, 1, Receiver(released.clone(), 10))
-            .unwrap();
+        registry.insert(&memory, 1, Receiver(released.clone(), 10)).unwrap();
     });
     assert_eq!(allocations.allocated_bytes, bytes);
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
@@ -35,12 +33,8 @@ fn receiver_registry_admits_before_allocating_and_releases_removed_sessions() {
     });
     assert_eq!((allocations.allocations, allocations.deallocations), (0, 0));
     assert_eq!(released.load(Ordering::Relaxed), 1);
-    registry
-        .insert(&other, 3, Receiver(released.clone(), 30))
-        .unwrap();
-    registry
-        .insert(&other, 4, Receiver(released.clone(), 40))
-        .unwrap();
+    registry.insert(&other, 3, Receiver(released.clone(), 30)).unwrap();
+    registry.insert(&other, 4, Receiver(released.clone(), 40)).unwrap();
     registry.get_mut(3).unwrap().1 = 31;
     assert_eq!(registry.get_mut(3).unwrap().1, 31);
     registry.remove(3);

@@ -10,8 +10,7 @@ use acacia_audio_mixer::{
     event::bus_bindings::AudioBusBindings, event::bus_meters::AudioBusMeter,
 };
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind,
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -37,9 +36,7 @@ fn owner_scope_crosses_the_c_abi() {
         priority: 128,
         max_instances: 8,
         stealing: StealingMode::Oldest,
-        instrument: Instrument::Single {
-            clip: "tone".into(),
-        },
+        instrument: Instrument::Single { clip: "tone".into() },
         parameters: vec![ParameterDefinition {
             name: "gain".into(),
             kind: ParameterKind::Continuous {
@@ -61,25 +58,13 @@ fn owner_scope_crosses_the_c_abi() {
     let mut owner = 0;
     let mut other = 0;
     enter_world(&mut app.world, |_| {
-        assert_eq!(
-            acacia_audio_sync_register_owner(Out::from(&mut owner)),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_sync_set_owner_budget(0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_sync_register_owner(Out::from(&mut owner)), StatusCode::Ok);
+        assert_eq!(acacia_audio_sync_set_owner_budget(0), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_sync_set_owner_budget(1), StatusCode::Ok);
-        assert_ne!(
-            acacia_audio_sync_register_owner(Out::from(&mut other)),
-            StatusCode::Ok
-        );
+        assert_ne!(acacia_audio_sync_register_owner(Out::from(&mut other)), StatusCode::Ok);
         assert_eq!(other, 0);
         assert!(acacia_audio_sync_owner_live(owner));
-        assert_eq!(
-            acacia_audio_sync_set_event_owner(event.0, owner),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_sync_set_event_owner(event.0, owner), StatusCode::Ok);
 
         // SAFETY: `name` holds 4 readable bytes.
         unsafe {
@@ -87,18 +72,12 @@ fn owner_scope_crosses_the_c_abi() {
                 acacia_audio_sync_set_owner_parameter(owner, name.as_ptr(), 4, 0.25),
                 StatusCode::Ok
             );
-            assert_eq!(
-                acacia_audio_sync_get_owner_parameter(owner, name.as_ptr(), 4),
-                0.25
-            );
+            assert_eq!(acacia_audio_sync_get_owner_parameter(owner, name.as_ptr(), 4), 0.25);
             assert_eq!(
                 acacia_audio_sync_clear_owner_parameter(owner, name.as_ptr(), 4),
                 StatusCode::Ok
             );
-            assert_eq!(
-                acacia_audio_sync_get_owner_parameter(owner, name.as_ptr(), 4),
-                1.0
-            );
+            assert_eq!(acacia_audio_sync_get_owner_parameter(owner, name.as_ptr(), 4), 1.0);
         }
 
         assert_eq!(acacia_audio_sync_release_owner(owner), StatusCode::Ok);
@@ -106,10 +85,7 @@ fn owner_scope_crosses_the_c_abi() {
         // A released owner reads the shared fallback; a name nothing declared does not resolve.
         // SAFETY: `name` and `b"none"` each hold 4 readable bytes.
         unsafe {
-            assert_eq!(
-                acacia_audio_sync_get_owner_parameter(owner, name.as_ptr(), 4),
-                1.0
-            );
+            assert_eq!(acacia_audio_sync_get_owner_parameter(owner, name.as_ptr(), 4), 1.0);
             assert!(acacia_audio_sync_get_owner_parameter(owner, b"none".as_ptr(), 4).is_nan());
             assert_ne!(
                 acacia_audio_sync_set_owner_parameter(owner, name.as_ptr(), 4, 0.5),
@@ -129,15 +105,12 @@ fn state_groups_cross_the_c_abi() {
     let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
     app.add_resource(events);
 
-    let document =
-        br#"{"name":"music","states":[{"name":"calm"},{"name":"fight"}],"default_state":"calm"}"#;
+    let document = br#"{"name":"music","states":[{"name":"calm"},{"name":"fight"}],"default_state":"calm"}"#;
     let group = b"music";
     let read_state = || {
         let mut text = [0_u8; 16];
         // SAFETY: `group` holds 5 readable bytes and `text` 16 writable ones.
-        let len = unsafe {
-            acacia_audio_sync_get_state(group.as_ptr(), 5, text.as_mut_ptr(), text.len() as i32)
-        };
+        let len = unsafe { acacia_audio_sync_get_state(group.as_ptr(), 5, text.as_mut_ptr(), text.len() as i32) };
         String::from_utf8(text[..len as usize].to_vec()).unwrap()
     };
     enter_world(&mut app.world, |_| {
@@ -208,9 +181,7 @@ fn bus_bindings_cross_the_c_abi() {
         bindings: vec![
             Automation::new(
                 "level",
-                AutomationTarget::BusVolume {
-                    bus: "Nowhere".into(),
-                },
+                AutomationTarget::BusVolume { bus: "Nowhere".into() },
                 vec![(0.0, 0.0), (1.0, 1.0)],
             )
             .unwrap(),
@@ -226,23 +197,15 @@ fn bus_bindings_cross_the_c_abi() {
     let read_error = |index: u32| {
         let mut text = [0_u8; 64];
         // SAFETY: `text` holds 64 writable bytes.
-        let len = unsafe {
-            acacia_audio_sync_get_bus_binding_error(index, text.as_mut_ptr(), text.len() as i32)
-        };
+        let len = unsafe { acacia_audio_sync_get_bus_binding_error(index, text.as_mut_ptr(), text.len() as i32) };
         (len, text)
     };
     enter_world(&mut app.world, |_| {
         // SAFETY: every document pointer is readable for the length beside it.
         unsafe {
+            assert_ne!(acacia_audio_sync_set_bus_bindings(b"{".as_ptr(), 1), StatusCode::Ok);
             assert_ne!(
-                acacia_audio_sync_set_bus_bindings(b"{".as_ptr(), 1),
-                StatusCode::Ok
-            );
-            assert_ne!(
-                acacia_audio_sync_set_bus_bindings(
-                    owner_scoped.as_ptr(),
-                    owner_scoped.len() as i32
-                ),
+                acacia_audio_sync_set_bus_bindings(owner_scoped.as_ptr(), owner_scoped.len() as i32),
                 StatusCode::Ok
             );
             assert_eq!(read_error(0).0, -1);
@@ -291,9 +254,7 @@ fn bus_meter_errors_cross_the_c_abi() {
     let read_error = |index: u32| {
         let mut text = [0_u8; 64];
         // SAFETY: `text` holds 64 writable bytes.
-        let len = unsafe {
-            acacia_audio_sync_get_bus_meter_error(index, text.as_mut_ptr(), text.len() as i32)
-        };
+        let len = unsafe { acacia_audio_sync_get_bus_meter_error(index, text.as_mut_ptr(), text.len() as i32) };
         (len, text)
     };
     enter_world(&mut app.world, |_| {

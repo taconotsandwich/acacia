@@ -17,10 +17,7 @@
 
 use acacia_ecs::Resource;
 use acacia_ecs::system::param::{Res, ResMut};
-use acacia_gpu::{
-    BindGroupStore, BufferDescriptor, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice,
-    GpuError,
-};
+use acacia_gpu::{BindGroupStore, BufferDescriptor, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice, GpuError};
 use acacia_render3d::{InstanceBuffer, InstanceData};
 
 use crate::upload_snapshot::UploadSnapshot;
@@ -63,8 +60,7 @@ impl InstanceGpuBuffer {
             &BufferDescriptor {
                 label: "instance_buffer",
                 size: buffer_size_for(capacity),
-                usage: acacia_gpu::api::BufferUsages::STORAGE
-                    | acacia_gpu::api::BufferUsages::COPY_DST,
+                usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
             },
         );
 
@@ -103,8 +99,7 @@ impl InstanceGpuBuffer {
                 &BufferDescriptor {
                     label: "instance_buffer",
                     size: buffer_size_for(new_capacity),
-                    usage: acacia_gpu::api::BufferUsages::STORAGE
-                        | acacia_gpu::api::BufferUsages::COPY_DST,
+                    usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
                 },
             );
             self.capacity = new_capacity;

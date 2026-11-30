@@ -33,30 +33,15 @@ fn generated_probe_splits_transform_3d_and_transform_2d() {
 
     let bare = world.spawn();
 
-    assert_eq!(
-        managed_component_exists(&world, three_d, TRANSFORM_3D_KIND),
-        Some(true)
-    );
+    assert_eq!(managed_component_exists(&world, three_d, TRANSFORM_3D_KIND), Some(true));
     assert_eq!(
         managed_component_exists(&world, three_d, TRANSFORM_2D_KIND),
         Some(false)
     );
-    assert_eq!(
-        managed_component_exists(&world, two_d, TRANSFORM_2D_KIND),
-        Some(true)
-    );
-    assert_eq!(
-        managed_component_exists(&world, two_d, TRANSFORM_3D_KIND),
-        Some(false)
-    );
-    assert_eq!(
-        managed_component_exists(&world, bare, TRANSFORM_3D_KIND),
-        Some(false)
-    );
-    assert_eq!(
-        managed_component_exists(&world, bare, TRANSFORM_2D_KIND),
-        Some(false)
-    );
+    assert_eq!(managed_component_exists(&world, two_d, TRANSFORM_2D_KIND), Some(true));
+    assert_eq!(managed_component_exists(&world, two_d, TRANSFORM_3D_KIND), Some(false));
+    assert_eq!(managed_component_exists(&world, bare, TRANSFORM_3D_KIND), Some(false));
+    assert_eq!(managed_component_exists(&world, bare, TRANSFORM_2D_KIND), Some(false));
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -68,10 +53,7 @@ fn generated_component_category_counts_transform() {
     let entity = world.spawn();
     world.add_component(entity, LocalTransform3D::identity());
 
-    assert_eq!(
-        managed_component_count(&world, entity, COMPONENT_CATEGORY),
-        Some(1)
-    );
+    assert_eq!(managed_component_count(&world, entity, COMPONENT_CATEGORY), Some(1));
     assert_eq!(
         managed_component_at(&world, entity, COMPONENT_CATEGORY, 0),
         Some(TRANSFORM_3D_KIND)
@@ -88,14 +70,8 @@ fn a_2d_zone_is_a_managed_component() {
     world.add_component(zone, acacia_zone::Zone2D::default());
     let bare = world.spawn();
 
-    assert_eq!(
-        managed_component_exists(&world, zone, ZONE_2D_KIND),
-        Some(true)
-    );
-    assert_eq!(
-        managed_component_exists(&world, bare, ZONE_2D_KIND),
-        Some(false)
-    );
+    assert_eq!(managed_component_exists(&world, zone, ZONE_2D_KIND), Some(true));
+    assert_eq!(managed_component_exists(&world, bare, ZONE_2D_KIND), Some(false));
     assert_eq!(
         managed_component_first(&world, zone, COMPONENT_CATEGORY),
         Some(ZONE_2D_KIND)
@@ -114,18 +90,9 @@ fn a_zone_is_a_managed_component() {
     world.add_component(zone, acacia_zone::Zone3D::default());
     let bare = world.spawn();
 
-    assert_eq!(
-        managed_component_exists(&world, zone, ZONE_3D_KIND),
-        Some(true)
-    );
-    assert_eq!(
-        managed_component_exists(&world, bare, ZONE_3D_KIND),
-        Some(false)
-    );
-    assert_eq!(
-        managed_component_count(&world, zone, COMPONENT_CATEGORY),
-        Some(2)
-    );
+    assert_eq!(managed_component_exists(&world, zone, ZONE_3D_KIND), Some(true));
+    assert_eq!(managed_component_exists(&world, bare, ZONE_3D_KIND), Some(false));
+    assert_eq!(managed_component_count(&world, zone, COMPONENT_CATEGORY), Some(2));
     assert_eq!(
         managed_component_at(&world, zone, COMPONENT_CATEGORY, 1),
         Some(ZONE_3D_KIND)

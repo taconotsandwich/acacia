@@ -32,16 +32,9 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
         } else {
             BTreeMap::from([("fixture".to_owned(), 0)])
         },
-        normal: if library {
-            BTreeSet::new()
-        } else {
-            BTreeSet::from([0])
-        },
+        normal: if library { BTreeSet::new() } else { BTreeSet::from([0]) },
     };
-    let mut crates = vec![
-        krate("fixture", "lib", lib, true),
-        krate("tool", "bin", main, false),
-    ];
+    let mut crates = vec![krate("fixture", "lib", lib, true), krate("tool", "bin", main, false)];
     let mut targets = vec![
         fixture_target("fixture", "lib", InventoryKind::Library),
         fixture_target("tool", "bin", InventoryKind::Binary),
@@ -56,8 +49,7 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
             manifest: "fixture/Cargo.toml".to_owned(),
             bins: vec!["tool".to_owned()],
             default_run: None,
-            build_script: script
-                .is_some_and(|text| unit(text).feature_neutral_build_script != Some(true)),
+            build_script: script.is_some_and(|text| unit(text).feature_neutral_build_script != Some(true)),
             feature_absence: true,
         },
     )]);
@@ -90,10 +82,7 @@ impl Fixture {
 
     fn effects(&self, steps: &[CatalogStep]) -> Vec<Effects> {
         let reader = self.reader();
-        let effects = steps
-            .iter()
-            .map(|step| reader.step(step))
-            .collect::<Vec<_>>();
+        let effects = steps.iter().map(|step| reader.step(step)).collect::<Vec<_>>();
         for effects in &effects {
             assert!(effects.errors.is_empty(), "{:?}", effects.errors);
         }
@@ -128,23 +117,10 @@ fn starts_the_tool_beside_deps() {
 
 #[test]
 fn a_test_that_starts_a_bin_by_any_path_runs_it() {
-    let fixture = fixture(
-        "",
-        "fn main() {}",
-        &[("by_path", BY_PATH), ("beside", BESIDE)],
-        None,
-    );
+    let fixture = fixture("", "fn main() {}", &[("by_path", BY_PATH), ("beside", BESIDE)], None);
     let steps = [
-        step(
-            "path",
-            LINUX,
-            &["cargo", "test", "-p", "fixture", "--test", "by_path"],
-        ),
-        step(
-            "beside",
-            LINUX,
-            &["cargo", "test", "-p", "fixture", "--test", "beside"],
-        ),
+        step("path", LINUX, &["cargo", "test", "-p", "fixture", "--test", "by_path"]),
+        step("beside", LINUX, &["cargo", "test", "-p", "fixture", "--test", "beside"]),
         step(
             "build",
             LINUX,
@@ -240,10 +216,7 @@ pub fn starter() -> Starter {
 "#;
     let tests = [
         ("idle", "#[test]\nfn idle() { fixture::idle().go(); }\n"),
-        (
-            "starts",
-            "#[test]\nfn starts() { fixture::starter().go(); }\n",
-        ),
+        ("starts", "#[test]\nfn starts() { fixture::starter().go(); }\n"),
     ];
     let fixture = fixture(lib, "fn main() {}", &tests, None);
     let test = |id| step(id, LINUX, &["cargo", "test", "-p", "fixture", "--test", id]);
@@ -256,10 +229,7 @@ pub fn starter() -> Starter {
             &["cargo", "build", "-p", "fixture", "--features", "gated"],
         ),
     ];
-    assert_eq!(
-        fixture.findings(&steps, true),
-        ["starts and build: target/debug/tool"]
-    );
+    assert_eq!(fixture.findings(&steps, true), ["starts and build: target/debug/tool"]);
 }
 
 #[test]
@@ -281,10 +251,7 @@ fn a_filter_that_skips_every_test_starting_a_bin_runs_none() {
             &["cargo", "build", "-p", "fixture", "--features", "gated"],
         ),
     ];
-    assert_eq!(
-        fixture.findings(&steps, true),
-        ["exact and build: target/debug/tool"]
-    );
+    assert_eq!(fixture.findings(&steps, true), ["exact and build: target/debug/tool"]);
 }
 
 #[test]
@@ -299,10 +266,7 @@ fn cargo_run_runs_the_bin_it_builds() {
             &["cargo", "build", "-p", "fixture", "--features", "gated"],
         ),
     ];
-    assert_eq!(
-        fixture.findings(&steps, true),
-        ["run and other: target/debug/tool"]
-    );
+    assert_eq!(fixture.findings(&steps, true), ["run and other: target/debug/tool"]);
 }
 
 #[test]
@@ -373,28 +337,15 @@ fn builds_ours() {
     let steps = [
         step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
         step("unit", LINUX, &["cargo", "test", "-p", "fixture", "--lib"]),
-        step(
-            "ours",
-            LINUX,
-            &["cargo", "test", "-p", "fixture", "--test", "ours"],
-        ),
+        step("ours", LINUX, &["cargo", "test", "-p", "fixture", "--test", "ours"]),
     ];
-    assert_eq!(
-        fixture.findings(&steps, true),
-        ["run and ours: target/debug/tool"]
-    );
+    assert_eq!(fixture.findings(&steps, true), ["run and ours: target/debug/tool"]);
 }
 
 #[test]
 fn a_library_build_of_another_workspace_leaves_no_bin() {
     let fixture = fixture("", "fn main() {}", &[], None);
-    let library = [
-        "cargo",
-        "build",
-        "--manifest-path",
-        "other/Cargo.toml",
-        "--lib",
-    ];
+    let library = ["cargo", "build", "--manifest-path", "other/Cargo.toml", "--lib"];
     let effects = fixture.effects(&[step("library", LINUX, &library)]);
     assert!(effects[0].writes.is_empty());
 }
@@ -402,37 +353,21 @@ fn a_library_build_of_another_workspace_leaves_no_bin() {
 #[test]
 fn a_bin_build_of_another_workspace_is_unread() {
     let fixture = fixture("", "fn main() {}", &[], None);
-    let bin = [
-        "cargo",
-        "build",
-        "--manifest-path",
-        "other/Cargo.toml",
-        "--bin",
-        "tool",
-    ];
+    let bin = ["cargo", "build", "--manifest-path", "other/Cargo.toml", "--bin", "tool"];
     let effects = fixture.reader().step(&step("bin", LINUX, &bin));
     assert!(effects.writes.is_empty());
     assert_eq!(
         effects.errors,
-        [
-            "`cargo build --manifest-path other/Cargo.toml --bin tool`: no workspace package at `other/Cargo.toml`"
-        ]
+        ["`cargo build --manifest-path other/Cargo.toml --bin tool`: no workspace package at `other/Cargo.toml`"]
     );
 }
 
 #[test]
 fn a_variable_that_changes_the_build_makes_another_bin() {
-    let main =
-        r#"fn main() { println!("{} {}", env!("FIXTURE_FLAVOR"), env!("CARGO_PKG_NAME")); }"#;
+    let main = r#"fn main() { println!("{} {}", env!("FIXTURE_FLAVOR"), env!("CARGO_PKG_NAME")); }"#;
     let script = r#"fn main() { println!("cargo::rerun-if-env-changed=FIXTURE_SCRIPT"); }"#;
     let fixture = fixture("", main, &[], Some(script));
-    let build = |id, variable| {
-        step(
-            id,
-            LINUX,
-            &["env", variable, "cargo", "build", "-p", "fixture"],
-        )
-    };
+    let build = |id, variable| step(id, LINUX, &["env", variable, "cargo", "build", "-p", "fixture"]);
     let steps = [
         step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
         build("color", "CARGO_TERM_COLOR=always"),
@@ -468,18 +403,12 @@ fn a_probe_builds_without_the_steps_environment() {
         "CARGO_INCREMENTAL".to_owned(),
         crate::step_catalog::EnvValue::Literal("0".to_owned()),
     );
-    let steps = [
-        step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
-        probed,
-    ];
+    let steps = [step("run", LINUX, &["cargo", "run", "-p", "fixture"]), probed];
     let reader = Reader {
         dump: Some(&dump),
         ..fixture.reader()
     };
-    let effects = steps
-        .iter()
-        .map(|step| reader.step(step))
-        .collect::<Vec<_>>();
+    let effects = steps.iter().map(|step| reader.step(step)).collect::<Vec<_>>();
     assert!(effects[1].errors.is_empty(), "{:?}", effects[1].errors);
     assert!(!effects[1].uses.is_empty(), "the probe runs the tool");
     assert_eq!(findings(&steps, &effects, true), Vec::<String>::new());
@@ -496,38 +425,22 @@ fn a_probe_builds_without_the_steps_environment() {
 
 #[test]
 fn a_step_that_builds_a_bin_two_ways_may_run_either() {
-    let fixture = fixture(
-        "",
-        "fn main() {}",
-        &[("idle", "#[test]\nfn idle() {}\n")],
-        None,
-    );
+    let fixture = fixture("", "fn main() {}", &[("idle", "#[test]\nfn idle() {}\n")], None);
     let gated = ["cargo", "test", "-p", "fixture", "--features", "gated"];
     let mut both = step("both", LINUX, &gated);
     both.lines.push(owned(&["cargo", "run", "-p", "fixture"]));
     let steps = [both, step("test", LINUX, &gated)];
-    assert_eq!(
-        fixture.findings(&steps, true),
-        ["both and test: target/debug/tool"]
-    );
+    assert_eq!(fixture.findings(&steps, true), ["both and test: target/debug/tool"]);
 }
 
 #[test]
 fn cargo_test_builds_bins_with_its_dev_dependencies_features() {
-    let fixture = fixture(
-        "",
-        "fn main() {}",
-        &[("idle", "#[test]\nfn idle() {}\n")],
-        None,
-    );
+    let fixture = fixture("", "fn main() {}", &[("idle", "#[test]\nfn idle() {}\n")], None);
     let steps = [
         step("run", LINUX, &["cargo", "run", "-p", "fixture"]),
         step("test", LINUX, &["cargo", "test", "-p", "fixture"]),
     ];
-    assert_eq!(
-        fixture.findings(&steps, true),
-        ["run and test: target/debug/tool"]
-    );
+    assert_eq!(fixture.findings(&steps, true), ["run and test: target/debug/tool"]);
 }
 
 #[test]
@@ -537,10 +450,7 @@ fn on_macos_only_the_runner_keeps_an_identical_build_from_cargo_run() {
         step("run", MACOS, &["cargo", "run", "-p", "fixture"]),
         step("same", MACOS, &["cargo", "build", "-p", "fixture"]),
     ];
-    assert_eq!(
-        fixture.findings(&steps, false),
-        ["run and same: target/debug/tool"]
-    );
+    assert_eq!(fixture.findings(&steps, false), ["run and same: target/debug/tool"]);
     assert!(fixture.findings(&steps, true).is_empty());
 }
 
@@ -582,10 +492,7 @@ fn a_script_runs_the_commands_its_shell_would() {
     assert_eq!(run(dispatch, &["a"]), ["one"]);
     assert_eq!(run(dispatch, &["b"]), ["two"]);
     assert_eq!(
-        run(
-            "test -x one && exec one\nif x; then exec two; fi\nthree\n",
-            &[]
-        ),
+        run("test -x one && exec one\nif x; then exec two; fi\nthree\n", &[]),
         ["test -x one", "one", "x", "two", "three"]
     );
     // A substitution's commands run, and its value is not known.

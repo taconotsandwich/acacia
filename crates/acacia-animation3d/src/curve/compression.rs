@@ -26,9 +26,7 @@ impl<T: CurveValue> AnimationCurve<T> {
         let CurveKeys::Lossless(source) = &self.keys else {
             return Err(CurveCompressionError::AlreadyCompressed);
         };
-        self.keys
-            .validate()
-            .map_err(CurveCompressionError::InvalidCurve)?;
+        self.keys.validate().map_err(CurveCompressionError::InvalidCurve)?;
         if max_error == 0.0 || source.is_empty() {
             return Ok(self.clone());
         }

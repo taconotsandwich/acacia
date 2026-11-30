@@ -34,10 +34,7 @@ impl fmt::Display for ValidationError {
                 base_type,
                 dlc_type,
             } => {
-                let label = key
-                    .as_deref()
-                    .map(|k| format!(" (key: {k})"))
-                    .unwrap_or_default();
+                let label = key.as_deref().map(|k| format!(" (key: {k})")).unwrap_or_default();
                 write!(
                     f,
                     "type mismatch for asset {asset_id}{label}: base has \"{base_type}\", DLC has \"{dlc_type}\""
@@ -48,10 +45,7 @@ impl fmt::Display for ValidationError {
                 key,
                 missing_dep,
             } => {
-                let label = key
-                    .as_deref()
-                    .map(|k| format!(" (key: {k})"))
-                    .unwrap_or_default();
+                let label = key.as_deref().map(|k| format!(" (key: {k})")).unwrap_or_default();
                 write!(
                     f,
                     "unsatisfied dependency for asset {asset_id}{label}: depends on {missing_dep} which exists in neither base nor DLC"
@@ -71,9 +65,8 @@ fn load_catalog(path: &Path) -> Result<Box<dyn Catalog>, BuildError> {
     match ext {
         "toml" => {
             let content = std::fs::read_to_string(path)?;
-            let catalog = TomlCatalog::from_toml(&content).map_err(|e| {
-                BuildError::Other(format!("failed to parse catalog {}: {e}", path.display()))
-            })?;
+            let catalog = TomlCatalog::from_toml(&content)
+                .map_err(|e| BuildError::Other(format!("failed to parse catalog {}: {e}", path.display())))?;
             Ok(Box::new(catalog))
         }
         "bin" => {

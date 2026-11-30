@@ -60,10 +60,7 @@ fn planning_failed_attempts_keeps_pending_faces_and_on_demand_work() {
     let mut cycle = Cycle::default();
     assert!(cycle.plan(key(), ReflectionProbeUpdate::OnDemand, true));
     assert_eq!(cycle.planned_faces(1).collect::<Vec<_>>(), [0]);
-    assert_eq!(
-        cycle.planned_faces(6).collect::<Vec<_>>(),
-        [0, 1, 2, 3, 4, 5]
-    );
+    assert_eq!(cycle.planned_faces(6).collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5]);
     assert_eq!(cycle.next_face(), Some(0));
     assert!(!cycle.ready_to_filter());
     // An admitted attempt that fails before rendering completes no face.

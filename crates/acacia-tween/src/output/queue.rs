@@ -72,11 +72,7 @@ impl OutputQueue {
     /// only counts if the slot still holds that output.
     fn slot_of(&self, id: u64, hint: &AtomicU32) -> Option<u32> {
         let stored = hint.load(Ordering::Relaxed);
-        if self
-            .slots
-            .get(stored as usize)
-            .is_some_and(|slot| slot.id == id)
-        {
+        if self.slots.get(stored as usize).is_some_and(|slot| slot.id == id) {
             return Some(stored);
         }
         let found = *self.indices.get(&id)?;
@@ -317,11 +313,9 @@ impl OutputDelivery {
     }
     pub fn dispatch(&self, world: &mut World, sink: &mut impl crate::dispatch::Sink) {
         match self.callback.as_ref().expect("popped deliveries hold one") {
-            OutputCallback::Native(callback) => {
-                crate::dispatch::invoke(sink, self.playback, || {
-                    callback(world, TweenValue::from_stored(self.kind, self.components))
-                })
-            }
+            OutputCallback::Native(callback) => crate::dispatch::invoke(sink, self.playback, || {
+                callback(world, TweenValue::from_stored(self.kind, self.components))
+            }),
             #[cfg(feature = "script-bridge")]
             OutputCallback::Managed(id) => {
                 world

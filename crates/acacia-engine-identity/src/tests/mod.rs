@@ -21,10 +21,7 @@ fn serialized_identity_rejects_missing_or_malformed_provenance() {
 fn full_identity_round_trips_and_display_marks_local_changes() {
     let identity = EngineBuildIdentity::new("0.1.0".into(), "b".repeat(64), true).unwrap();
     let encoded = serde_json::to_string(&identity).unwrap();
-    assert_eq!(
-        serde_json::from_str::<EngineBuildIdentity>(&encoded).unwrap(),
-        identity
-    );
+    assert_eq!(serde_json::from_str::<EngineBuildIdentity>(&encoded).unwrap(), identity);
     assert_eq!(identity.to_string(), "0.1.0 (bbbbbbbbbbbb, dirty)");
 }
 
@@ -49,11 +46,7 @@ fn installed_artifact_reads_its_stamp_without_git_or_environment_overrides() {
         )
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stdout)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stdout));
 }
 
 #[test]

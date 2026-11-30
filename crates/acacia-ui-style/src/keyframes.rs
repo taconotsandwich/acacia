@@ -85,28 +85,16 @@ const INITIAL_TIMING_FUNCTION: TimingFunction = TimingFunction::Ease;
 /// `animation-name` is the list that says how many animations there are, so an
 /// element that declares durations and nothing else declares no animation.
 pub fn animations(style: &ComputedStyle) -> impl Iterator<Item = Animation<'_>> {
-    style
-        .animation_name
-        .iter()
-        .enumerate()
-        .map(|(index, name)| Animation {
-            name: name.as_deref(),
-            duration_secs: cycled(&style.animation_duration, index, INITIAL_DURATION_SECS),
-            delay_secs: cycled(&style.animation_delay, index, INITIAL_DELAY_SECS),
-            iteration_count: cycled(
-                &style.animation_iteration_count,
-                index,
-                INITIAL_ITERATION_COUNT,
-            ),
-            direction: cycled(&style.animation_direction, index, INITIAL_DIRECTION),
-            fill: cycled(&style.animation_fill_mode, index, INITIAL_FILL),
-            play_state: cycled(&style.animation_play_state, index, INITIAL_PLAY_STATE),
-            timing_function: cycled(
-                &style.animation_timing_function,
-                index,
-                INITIAL_TIMING_FUNCTION,
-            ),
-        })
+    style.animation_name.iter().enumerate().map(|(index, name)| Animation {
+        name: name.as_deref(),
+        duration_secs: cycled(&style.animation_duration, index, INITIAL_DURATION_SECS),
+        delay_secs: cycled(&style.animation_delay, index, INITIAL_DELAY_SECS),
+        iteration_count: cycled(&style.animation_iteration_count, index, INITIAL_ITERATION_COUNT),
+        direction: cycled(&style.animation_direction, index, INITIAL_DIRECTION),
+        fill: cycled(&style.animation_fill_mode, index, INITIAL_FILL),
+        play_state: cycled(&style.animation_play_state, index, INITIAL_PLAY_STATE),
+        timing_function: cycled(&style.animation_timing_function, index, INITIAL_TIMING_FUNCTION),
+    })
 }
 
 /// The entry of `list` at `index`, cycling once the list runs out.
@@ -144,11 +132,7 @@ pub fn compile(
                 tracks
                     .entry(descriptor.id().get())
                     .or_default()
-                    .push(Keyframe {
-                        offset,
-                        value,
-                        timing,
-                    });
+                    .push(Keyframe { offset, value, timing });
             }
         }
     }
@@ -206,14 +190,8 @@ fn block_style(
 /// A block that writes the same longhand twice - directly and through a
 /// shorthand, say - has one value for it: the last declaration applied, which
 /// is what [`block_style`] already settled.
-fn declared_longhands(
-    block: &KeyframeBlock,
-) -> impl Iterator<Item = &'static UiPropertyDescriptor> + use<> {
-    let mut ids: Vec<UiPropertyId> = block
-        .declarations
-        .iter()
-        .filter_map(Declaration::longhand)
-        .collect();
+fn declared_longhands(block: &KeyframeBlock) -> impl Iterator<Item = &'static UiPropertyDescriptor> + use<> {
+    let mut ids: Vec<UiPropertyId> = block.declarations.iter().filter_map(Declaration::longhand).collect();
     ids.sort_by_key(|id| id.get());
     ids.dedup();
     ids.into_iter().filter_map(registry::descriptor)
@@ -227,9 +205,7 @@ fn declared_longhands(
 /// animation compose with the cascade rather than replace it.
 fn filled(mut keys: Vec<Keyframe>, property: UiPropertyId, base: &ComputedStyle) -> Vec<Keyframe> {
     keys.sort_by(|left, right| left.offset.total_cmp(&right.offset));
-    let Some(underlying) =
-        registry::descriptor(property).and_then(|row| row.animatable_value(base))
-    else {
+    let Some(underlying) = registry::descriptor(property).and_then(|row| row.animatable_value(base)) else {
         return keys;
     };
     if keys.first().is_some_and(|key| key.offset > 0.0) {
@@ -254,9 +230,7 @@ fn implicit(offset: f32, value: AnimatableValue) -> Keyframe {
 /// The identifier of `animation-timing-function`, which a keyframe reads
 /// differently from every other longhand it may declare.
 static ANIMATION_TIMING_FUNCTION: std::sync::LazyLock<UiPropertyId> =
-    std::sync::LazyLock::new(|| {
-        registry::longhand_id("animation-timing-function").expect("a canonical longhand")
-    });
+    std::sync::LazyLock::new(|| registry::longhand_id("animation-timing-function").expect("a canonical longhand"));
 
 #[cfg(test)]
 #[path = "tests/keyframes/mod.rs"]

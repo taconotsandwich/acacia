@@ -95,9 +95,7 @@ impl WorldView2d for Editor2dView {
     }
 
     fn active(&self, world: &World) -> bool {
-        world
-            .query_one::<&Camera2D, Active, ()>(self.camera)
-            .is_some()
+        world.query_one::<&Camera2D, Active, ()>(self.camera).is_some()
     }
 
     fn configure(&mut self, world: &mut World, size: [u32; 2]) {
@@ -126,9 +124,7 @@ impl WorldView2d for Editor2dView {
     }
 
     fn bounds(&self, world: &World, size: [u32; 2]) -> Option<ViewBounds> {
-        let camera = world
-            .get_component::<Camera2D>(self.camera)
-            .map(|camera| *camera)?;
+        let camera = world.get_component::<Camera2D>(self.camera).map(|camera| *camera)?;
         if !self.active(world) {
             return None;
         }
@@ -186,9 +182,7 @@ impl WorldView2d for Editor2dView {
     }
 
     fn screen_to_world(&self, world: &World, size: [u32; 2], point: Vec2) -> Option<Vec2> {
-        let camera = world
-            .get_component::<Camera2D>(self.camera)
-            .map(|camera| *camera)?;
+        let camera = world.get_component::<Camera2D>(self.camera).map(|camera| *camera)?;
         Some(acacia_render2d::screen_to_world(
             &camera,
             camera_position(world, self.camera),
@@ -242,12 +236,7 @@ impl WorldView2d for Editor2dView {
 
     fn runtime_camera_bounds(&self, world: &World, size: [u32; 2]) -> Option<(Entity, ViewBounds)> {
         let (entity, camera, position) = self.active_runtime_camera(world)?;
-        let rect = acacia_render2d::viewport_rect(
-            &camera,
-            position,
-            &screen(size),
-            &pixels_per_unit(world),
-        );
+        let rect = acacia_render2d::viewport_rect(&camera, position, &screen(size), &pixels_per_unit(world));
         Some((entity, bounds_of(rect)))
     }
 
@@ -310,8 +299,7 @@ fn create(app: &mut acacia_app::App, clear_color: [f32; 4]) -> Box<dyn WorldView
             ..Default::default()
         },
     );
-    app.world
-        .add_component(camera, GlobalTransform2D::identity());
+    app.world.add_component(camera, GlobalTransform2D::identity());
     app.world.set_component_enabled::<Camera2D>(camera, false);
     Box::new(Editor2dView {
         camera,

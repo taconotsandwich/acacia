@@ -1,6 +1,4 @@
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::TimelinePanelView;
 
 use super::TweenEditing;
@@ -9,13 +7,7 @@ use super::TweenEditing;
 pub trait TweenControls {
     /// Add a clip of `kind` under the selected track of the tween at
     /// `revision`.
-    fn compose_selected_tween(
-        &mut self,
-        revision: &str,
-        kind: &str,
-        placement: &str,
-        at: f64,
-    ) -> EditorCommandResult;
+    fn compose_selected_tween(&mut self, revision: &str, kind: &str, placement: &str, at: f64) -> EditorCommandResult;
 
     /// Move the clip `clip` of `view` under the track `track`, at `at`.
     fn move_tween_view_clip(
@@ -27,21 +19,11 @@ pub trait TweenControls {
     ) -> EditorCommandResult;
 
     /// Remove the clip `clip` of `view`.
-    fn remove_tween_view_clip(
-        &mut self,
-        view: &TimelinePanelView,
-        clip: &str,
-    ) -> EditorCommandResult;
+    fn remove_tween_view_clip(&mut self, view: &TimelinePanelView, clip: &str) -> EditorCommandResult;
 }
 
 impl TweenControls for EditorSession {
-    fn compose_selected_tween(
-        &mut self,
-        revision: &str,
-        kind: &str,
-        placement: &str,
-        at: f64,
-    ) -> EditorCommandResult {
+    fn compose_selected_tween(&mut self, revision: &str, kind: &str, placement: &str, at: f64) -> EditorCommandResult {
         let snapshot = self.snapshot();
         let Some(view) = snapshot
             .timeline_panel
@@ -66,11 +48,7 @@ impl TweenControls for EditorSession {
         clip: &str,
         at: f64,
     ) -> EditorCommandResult {
-        if !view
-            .clips
-            .iter()
-            .any(|row| row.id == clip && row.track_id == track)
-        {
+        if !view.clips.iter().any(|row| row.id == clip && row.track_id == track) {
             return stale();
         }
         let (Some(parent), Some(node)) = (node_index(track), node_index(clip)) else {
@@ -79,11 +57,7 @@ impl TweenControls for EditorSession {
         self.tween_move_clip(&view.asset_id, node, parent, at)
     }
 
-    fn remove_tween_view_clip(
-        &mut self,
-        view: &TimelinePanelView,
-        clip: &str,
-    ) -> EditorCommandResult {
+    fn remove_tween_view_clip(&mut self, view: &TimelinePanelView, clip: &str) -> EditorCommandResult {
         if !view.clips.iter().any(|row| row.id == clip) {
             return stale();
         }

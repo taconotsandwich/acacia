@@ -7,14 +7,13 @@ use std::{
 };
 
 use acacia_rhi::{
-    AdapterInfo, AdapterRequest, ArtifactFormatId, BindGroupDescriptor, BindGroupEntry,
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType, BufferBinding,
-    BufferBindingType, BufferDescriptor, BufferReadback, BufferUsages, CommandPacket,
-    ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, DeviceClass, DeviceDescriptor,
-    FrameOperation, GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits,
-    GraphicsRequirements, MemoryIntent, ObjectHandle, OpenedDevice, OrderedSubmission,
-    RhiBackendFactory, RhiDevice, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
-    ShaderEntryPointId, ShaderStage, ShaderStages, TransferCommand, TransferPacket,
+    AdapterInfo, AdapterRequest, ArtifactFormatId, BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor,
+    BindGroupLayoutEntry, BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor,
+    BufferReadback, BufferUsages, CommandPacket, ComputeCommand, ComputePassPacket, ComputePipelineDescriptor,
+    DeviceClass, DeviceDescriptor, FrameOperation, GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits,
+    GraphicsRequirements, MemoryIntent, ObjectHandle, OpenedDevice, OrderedSubmission, RhiBackendFactory, RhiDevice,
+    ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage, ShaderStages,
+    TransferCommand, TransferPacket,
 };
 
 use crate::{WgpuBackendAbi, WgpuBackendFactory, encode_wgpu_backend_abi, graphics_api};
@@ -39,11 +38,7 @@ pub(crate) fn reserve_native_device() -> Option<std::sync::MutexGuard<'static, (
     // timestamp submissions with command-buffer OOM errors. Hold this fixture
     // reservation through device destruction, including loss and shutdown tests.
     static METAL_DEVICES: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    cfg!(target_os = "macos").then(|| {
-        METAL_DEVICES
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    })
+    cfg!(target_os = "macos").then(|| METAL_DEVICES.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
 }
 
 const COMPUTE_SOURCE: &str = r#"
@@ -192,10 +187,7 @@ fn a_wgpu_device_names_the_api_it_runs_on() {
         device
     };
     let api = graphics_api(device.as_ref());
-    assert!(
-        matches!(api, Some("Vulkan" | "Metal" | "Direct3D 12")),
-        "{api:?}"
-    );
+    assert!(matches!(api, Some("Vulkan" | "Metal" | "Direct3D 12")), "{api:?}");
 }
 
 /// A wgpu device opens at the limits its adapter reports, not at wgpu's
@@ -217,10 +209,7 @@ fn a_wgpu_device_opens_at_its_adapters_limits() {
         opened.max_storage_buffers_per_shader_stage,
         advertised.max_storage_buffers_per_shader_stage
     );
-    assert_eq!(
-        opened.max_color_attachments,
-        advertised.max_color_attachments
-    );
+    assert_eq!(opened.max_color_attachments, advertised.max_color_attachments);
     // Multiview and immediate data open only with their features, which this
     // device does not enable; every other limit is the adapter's own.
     let expected = GraphicsLimits {
@@ -255,8 +244,8 @@ fn open_test_adapter() -> Result<(AdapterInfo, OpenedDevice), String> {
     let requirements = data_path_requirements();
     let require_software = required_software_adapter();
     let factory = test_factory();
-    let adapters = block_on(factory.enumerate_adapters(None))
-        .map_err(|error| format!("adapter enumeration failed: {error}"))?;
+    let adapters =
+        block_on(factory.enumerate_adapters(None)).map_err(|error| format!("adapter enumeration failed: {error}"))?;
     let adapter_index = adapters
         .iter()
         .position(|adapter| {
@@ -264,11 +253,7 @@ fn open_test_adapter() -> Result<(AdapterInfo, OpenedDevice), String> {
                 && requirements.is_satisfied_by(&adapter.capabilities)
         })
         .ok_or_else(|| {
-            let expected = if require_software {
-                "software"
-            } else {
-                "hardware"
-            };
+            let expected = if require_software { "software" } else { "hardware" };
             let observed = adapters
                 .iter()
                 .map(|adapter| format!("{} ({:?})", adapter.name, adapter.device_class))
@@ -281,8 +266,7 @@ fn open_test_adapter() -> Result<(AdapterInfo, OpenedDevice), String> {
             )
         })?;
     let advertised = adapters[adapter_index].clone();
-    let adapter_index =
-        u32::try_from(adapter_index).expect("wgpu adapter index exceeds the RHI index range");
+    let adapter_index = u32::try_from(adapter_index).expect("wgpu adapter index exceeds the RHI index range");
     let opened = block_on(factory.open_device(AdapterRequest {
         adapter_index,
         compatible_surface: None,
@@ -310,9 +294,7 @@ pub(crate) fn required_software_adapter() -> bool {
         None => false,
         Some(value) if value == "hardware" => false,
         Some(value) if value == "software" => true,
-        Some(value) => panic!(
-            "ACACIA_GPU_TEST_ADAPTER must be unset, 'hardware', or 'software', but was {value:?}"
-        ),
+        Some(value) => panic!("ACACIA_GPU_TEST_ADAPTER must be unset, 'hardware', or 'software', but was {value:?}"),
     }
 }
 
@@ -478,9 +460,7 @@ fn compute_shader_descriptor() -> ShaderDescriptor {
             backend: acacia_rhi::BackendId::WGPU,
             format: ArtifactFormatId::WGPU_WGSL,
             payload: COMPUTE_SOURCE.as_bytes().into(),
-            backend_abi: encode_wgpu_backend_abi(&abi)
-                .expect("encode fixed test ABI")
-                .into(),
+            backend_abi: encode_wgpu_backend_abi(&abi).expect("encode fixed test ABI").into(),
         },
     }
 }

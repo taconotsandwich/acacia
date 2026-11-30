@@ -18,15 +18,13 @@ use acacia_ecs::Resource;
 
 use crate::clipboard::{WindowClipboardExchange, WindowClipboardRequestId, WindowClipboardResult};
 use crate::text::{WindowComposition, WindowTextEvent, WindowTextInput};
-use crate::{
-    WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId, WindowMouseButton,
-};
+use crate::{WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId, WindowMouseButton};
 
 mod pointer;
 
 pub use pointer::{
-    WindowButtonTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind,
-    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
+    WindowButtonTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind, WindowPointerSample,
+    WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 
 /// One key edge reported inside the frame, in arrival order.
@@ -133,8 +131,7 @@ impl WindowInputFrame {
     /// Mouse cursor position in physical window pixels, once the platform has
     /// reported one.
     pub fn cursor_position(&self) -> Option<[f32; 2]> {
-        self.pointer(WindowPointerId::MOUSE)
-            .map(WindowPointer::position)
+        self.pointer(WindowPointerId::MOUSE).map(WindowPointer::position)
     }
 
     /// Mouse buttons currently held.
@@ -263,19 +260,14 @@ impl WindowInputFrame {
         match kind {
             WindowEventKind::Focused(true) => self.focused = true,
             WindowEventKind::Focused(false) => self.lose_focus(),
-            WindowEventKind::KeyboardInput {
-                control_path,
-                pressed,
-            } => self.set_key(control_path, *pressed),
+            WindowEventKind::KeyboardInput { control_path, pressed } => self.set_key(control_path, *pressed),
             WindowEventKind::PointerMoved {
                 pointer,
                 kind,
                 x,
                 y,
                 pressure,
-            } => self
-                .pointer_mut(*pointer, *kind)
-                .report_position([*x, *y], *pressure),
+            } => self.pointer_mut(*pointer, *kind).report_position([*x, *y], *pressure),
             WindowEventKind::PointerButton {
                 pointer,
                 kind,
@@ -301,10 +293,7 @@ impl WindowInputFrame {
                     delta: [*delta_x, *delta_y],
                 });
             }
-            WindowEventKind::PointerLeft {
-                pointer,
-                ends_press,
-            } => {
+            WindowEventKind::PointerLeft { pointer, ends_press } => {
                 // A pointer this window never saw has not left it.
                 if let Some(left) = self.pointers.get_mut(pointer) {
                     left.leave(*ends_press, &mut self.pointer_sequence);
@@ -318,9 +307,7 @@ impl WindowInputFrame {
                 self.place_text();
             }
             WindowEventKind::Clipboard(result) => self.clipboard.ingest(result),
-            WindowEventKind::Resized { .. }
-            | WindowEventKind::Minimized(_)
-            | WindowEventKind::CloseRequested => {}
+            WindowEventKind::Resized { .. } | WindowEventKind::Minimized(_) | WindowEventKind::CloseRequested => {}
         }
     }
 
@@ -331,9 +318,7 @@ impl WindowInputFrame {
     }
 
     fn pointer_mut(&mut self, id: WindowPointerId, kind: WindowPointerKind) -> &mut WindowPointer {
-        self.pointers
-            .entry(id)
-            .or_insert_with(|| WindowPointer::new(id, kind))
+        self.pointers.entry(id).or_insert_with(|| WindowPointer::new(id, kind))
     }
 
     fn set_key(&mut self, control_path: &str, pressed: bool) {
@@ -404,9 +389,7 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
         | WindowEventKind::MouseMotion { .. }
         | WindowEventKind::Text(_)
         | WindowEventKind::Clipboard(_) => true,
-        WindowEventKind::Resized { .. }
-        | WindowEventKind::Minimized(_)
-        | WindowEventKind::CloseRequested => false,
+        WindowEventKind::Resized { .. } | WindowEventKind::Minimized(_) | WindowEventKind::CloseRequested => false,
     }
 }
 
@@ -458,16 +441,11 @@ impl WindowInputFrames {
     /// The request is queued for the backend and stays pending on that window's
     /// frame until the backend answers it through
     /// [`WindowInputFrame::clipboard_results`]. Focus loss abandons it.
-    pub fn read_clipboard_text(
-        &mut self,
-        window: WindowId,
-        commands: &mut WindowCommands,
-    ) -> WindowClipboardRequestId {
+    pub fn read_clipboard_text(&mut self, window: WindowId, commands: &mut WindowCommands) -> WindowClipboardRequestId {
         let request = self.begin_clipboard_request(window);
-        commands.queue.push(WindowCommand::ReadClipboardText {
-            id: window,
-            request,
-        });
+        commands
+            .queue
+            .push(WindowCommand::ReadClipboardText { id: window, request });
         request
     }
 

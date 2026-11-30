@@ -9,8 +9,7 @@ impl ScriptState {
                 continue;
             }
             let start = usize::from(field.ecs_offset);
-            let end =
-                start + element_fixed_size(field.type_tag).ok_or("invalid interpolation field")?;
+            let end = start + element_fixed_size(field.type_tag).ok_or("invalid interpolation field")?;
             sample.extend_from_slice(
                 self.fields
                     .fixed
@@ -21,13 +20,7 @@ impl ScriptState {
         Ok(sample)
     }
 
-    pub(crate) fn interpolate(
-        &mut self,
-        older: &[u8],
-        newer: &[u8],
-        alpha: f64,
-        owned: bool,
-    ) -> Result<bool, String> {
+    pub(crate) fn interpolate(&mut self, older: &[u8], newer: &[u8], alpha: f64, owned: bool) -> Result<bool, String> {
         if older.len() != newer.len() || !alpha.is_finite() {
             return Err("invalid interpolation sample".into());
         }
@@ -39,12 +32,8 @@ impl ScriptState {
             }
             let size = element_fixed_size(field.type_tag).ok_or("invalid interpolation field")?;
             let end = cursor + size;
-            let a = older
-                .get(cursor..end)
-                .ok_or("interpolation layout changed")?;
-            let b = newer
-                .get(cursor..end)
-                .ok_or("interpolation layout changed")?;
+            let a = older.get(cursor..end).ok_or("interpolation layout changed")?;
+            let b = newer.get(cursor..end).ok_or("interpolation layout changed")?;
             let start = usize::from(field.ecs_offset);
             let destination = self
                 .fields
@@ -81,31 +70,19 @@ fn blend(tag: u8, a: &[u8], b: &[u8], alpha: f64, output: &mut [u8]) {
         output.copy_from_slice(&value.to_le_bytes());
     } else if tag == 11 {
         let read = |bytes: &[u8]| {
-            let values = std::array::from_fn(|i| {
-                f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap())
-            });
+            let values = std::array::from_fn(|i| f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap()));
             glam::Quat::from_array(values)
         };
         let a = read(a);
         let b = read(b);
-        let valid = |q: glam::Quat| {
-            q.is_finite() && q.length_squared().is_finite() && q.length_squared() > f32::EPSILON
-        };
+        let valid =
+            |q: glam::Quat| q.is_finite() && q.length_squared().is_finite() && q.length_squared() > f32::EPSILON;
         let value = if valid(a) && valid(b) {
-            crate::interpolation::Interpolate::lerp_value(
-                &a.normalize(),
-                &b.normalize(),
-                alpha as f32,
-            )
+            crate::interpolation::Interpolate::lerp_value(&a.normalize(), &b.normalize(), alpha as f32)
         } else {
             b
         };
-        for (bytes, value) in output
-            .as_chunks_mut::<4>()
-            .0
-            .iter_mut()
-            .zip(value.to_array())
-        {
+        for (bytes, value) in output.as_chunks_mut::<4>().0.iter_mut().zip(value.to_array()) {
             *bytes = value.to_le_bytes();
         }
     } else {

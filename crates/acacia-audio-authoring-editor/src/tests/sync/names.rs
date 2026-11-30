@@ -3,16 +3,14 @@
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    AudioBusBindings, AudioEventDefinition, AudioStateGroup, Automation, AutomationTarget,
-    CurveShape, EventCommand, EventLayer, EventTransition, Instrument, ParameterDefinition,
-    ParameterFlags, ParameterKind, TimelineAction,
+    AudioBusBindings, AudioEventDefinition, AudioStateGroup, Automation, AutomationTarget, CurveShape, EventCommand,
+    EventLayer, EventTransition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind, TimelineAction,
 };
 use acacia_audio_event_model::{
-    child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry,
-    dialogue::DialogueEvent, layer_crossfade::LayerCrossfade, music_switch::MusicRuleMatch,
-    music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule, playlist::MusicPlaylist,
-    playlist::PlaylistItem, stinger::Stinger, stinger::StingerTable, switch::SwitchCase,
-    switch::SwitchContainer,
+    child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent,
+    layer_crossfade::LayerCrossfade, music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
+    music_switch::MusicTransitionRule, playlist::MusicPlaylist, playlist::PlaylistItem, stinger::Stinger,
+    stinger::StingerTable, switch::SwitchCase, switch::SwitchContainer,
 };
 
 use super::catalog::uses_of;
@@ -160,14 +158,9 @@ fn with_every_site(instrument: Instrument) -> AudioEventDefinition {
     event
         .parameters
         .push(continuous("throttle", 1.0, ParameterFlags::empty()));
-    event.automation.push(
-        Automation::new(
-            "throttle",
-            AutomationTarget::Volume,
-            vec![(0.0, 0.0), (1.0, 1.0)],
-        )
-        .unwrap(),
-    );
+    event
+        .automation
+        .push(Automation::new("throttle", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap());
     event.timeline.actions = [
         EventCommand::StartEvent {
             event: CLIP.to_string(),
@@ -253,12 +246,7 @@ fn a_rename_reaches_every_site_of_a_parameter() {
         ..EventLayer::default()
     };
     let instruments: [(Instrument, &[&str]); 11] = [
-        (
-            Instrument::Single {
-                clip: CLIP.to_string(),
-            },
-            &[],
-        ),
+        (Instrument::Single { clip: CLIP.to_string() }, &[]),
         (command(set_parameter()), &["instrument.command.parameter"]),
         (
             command(EventCommand::StartEvent {
@@ -289,10 +277,7 @@ fn a_rename_reaches_every_site_of_a_parameter() {
             },
             &["instrument.layers[1].crossfade.parameter"],
         ),
-        (
-            switch("throttle", &["a"]),
-            &["instrument.parameter", child_site],
-        ),
+        (switch("throttle", &["a"]), &["instrument.parameter", child_site]),
         (
             music("throttle", &["a"], Vec::new()),
             &["instrument.parameter", child_site],
@@ -312,11 +297,7 @@ fn a_rename_reaches_every_site_of_a_parameter() {
     ];
     for (instrument, within) in instruments {
         let mut event = with_every_site(instrument);
-        let expected: Vec<String> = around
-            .iter()
-            .chain(within)
-            .map(ToString::to_string)
-            .collect();
+        let expected: Vec<String> = around.iter().chain(within).map(ToString::to_string).collect();
         let target = parameter("throttle");
         assert_eq!(sites_of(&target, &event), expected);
 
@@ -430,10 +411,7 @@ fn a_label_is_renamed_only_for_its_own_parameter() {
     ));
     assert_eq!(
         sites_of(&target, &spoken),
-        [
-            "parameters[0].kind.labels[0]",
-            "instrument.entries[0].path[0]"
-        ]
+        ["parameters[0].kind.labels[0]", "instrument.entries[0].path[0]"]
     );
     target.rename_event(&mut spoken, "moss");
     let Instrument::Dialogue(container) = &spoken.instrument else {
@@ -486,10 +464,7 @@ fn a_state_renamed_keeps_its_group_valid() {
         state_groups: vec![("combat.acaciadata".to_string(), group())],
         ..ProjectDocuments::default()
     };
-    let sites: Vec<String> = uses_of(&documents, &state)
-        .into_iter()
-        .map(|used| used.site)
-        .collect();
+    let sites: Vec<String> = uses_of(&documents, &state).into_iter().map(|used| used.site).collect();
     assert_eq!(
         sites,
         [

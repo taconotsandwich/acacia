@@ -38,9 +38,7 @@ fn registered(audio: &AudioState) -> (AudioProcessorId, Arc<test_fixture::Counte
 }
 
 fn event() -> AudioEventDefinition {
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.effects = vec![EffectPreset {
         effect: EffectDefinition::Registered {
             processor: "event gain".into(),
@@ -84,20 +82,15 @@ fn typed_event_ffi(id: u32) {
     );
     let mut text = [99; 8];
     // SAFETY: `text` is writable for the capacity passed with it.
-    let required =
-        unsafe { acacia_audio_event_get_effect_param_name(id, 0, 1, text.as_mut_ptr(), 4) };
+    let required = unsafe { acacia_audio_event_get_effect_param_name(id, 0, 1, text.as_mut_ptr(), 4) };
     assert_eq!(required, 5);
     assert_eq!(text, [99; 8]);
     // SAFETY: `text` is writable for the capacity passed with it.
-    let required =
-        unsafe { acacia_audio_event_get_effect_param_name(id, 0, 1, text.as_mut_ptr(), 8) };
+    let required = unsafe { acacia_audio_event_get_effect_param_name(id, 0, 1, text.as_mut_ptr(), 8) };
     assert_eq!(required, 5);
     assert_eq!(&text[..5], b"steps");
     let mut integer = 99;
-    assert_eq!(
-        acacia_audio_event_set_effect_param_int(id, 0, 1, 3),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_audio_event_set_effect_param_int(id, 0, 1, 3), StatusCode::Ok);
     assert_eq!(
         acacia_audio_event_get_effect_param_int(id, 0, 1, Out::from(&mut integer)),
         StatusCode::Ok
@@ -110,10 +103,7 @@ fn typed_event_ffi(id: u32) {
     assert_eq!(integer, 3);
     assert!(acacia_audio_event_get_effect_param(id, 0, 1).is_nan());
     let mut boolean = 99;
-    assert_eq!(
-        acacia_audio_event_set_effect_param_bool(id, 0, 2, 0),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_audio_event_set_effect_param_bool(id, 0, 2, 0), StatusCode::Ok);
     assert_eq!(
         acacia_audio_event_set_effect_param_bool(id, 0, 2, 2),
         StatusCode::InvalidArgument
@@ -144,41 +134,22 @@ fn typed_event_ffi(id: u32) {
     }
     let mut output = [99; 4];
     // SAFETY: a zero capacity queries the length without writing.
-    let required =
-        unsafe { acacia_audio_event_get_effect_param_data(id, 0, 3, 0, std::ptr::null_mut(), 0) };
+    let required = unsafe { acacia_audio_event_get_effect_param_data(id, 0, 3, 0, std::ptr::null_mut(), 0) };
     assert_eq!(required, 2);
-    for (default, capacity, required, expected) in [
-        (0, 1, 2, [99; 4]),
-        (0, 4, 2, [2, 7, 99, 99]),
-        (1, 4, 1, [1, 7, 99, 99]),
-    ] {
+    for (default, capacity, required, expected) in
+        [(0, 1, 2, [99; 4]), (0, 4, 2, [2, 7, 99, 99]), (1, 4, 1, [1, 7, 99, 99])]
+    {
         // SAFETY: `output` is writable for the capacity passed with it.
-        let length = unsafe {
-            acacia_audio_event_get_effect_param_data(
-                id,
-                0,
-                3,
-                default,
-                output.as_mut_ptr(),
-                capacity,
-            )
-        };
+        let length =
+            unsafe { acacia_audio_event_get_effect_param_data(id, 0, 3, default, output.as_mut_ptr(), capacity) };
         assert_eq!(length, required);
         assert_eq!(output, expected);
     }
     for (index, default, capacity) in [(0, 0, 4), (3, 2, 4), (3, 0, -1)] {
         // SAFETY: `output` is writable for every non-negative capacity
         // passed with it; the negative one is rejected before any write.
-        let length = unsafe {
-            acacia_audio_event_get_effect_param_data(
-                id,
-                0,
-                index,
-                default,
-                output.as_mut_ptr(),
-                capacity,
-            )
-        };
+        let length =
+            unsafe { acacia_audio_event_get_effect_param_data(id, 0, index, default, output.as_mut_ptr(), capacity) };
         assert_eq!(length, -1);
         assert_eq!(output, [1, 7, 99, 99]);
     }
@@ -186,8 +157,7 @@ fn typed_event_ffi(id: u32) {
     let status = unsafe { acacia_audio_event_set_effect_param_data(id, 0, 3, std::ptr::null(), 0) };
     assert_eq!(status, StatusCode::Ok);
     // SAFETY: `output` is writable for the capacity passed with it.
-    let length =
-        unsafe { acacia_audio_event_get_effect_param_data(id, 0, 3, 0, output.as_mut_ptr(), 4) };
+    let length = unsafe { acacia_audio_event_get_effect_param_data(id, 0, 3, 0, output.as_mut_ptr(), 4) };
     assert_eq!(length, 0);
     assert_eq!(output, [1, 7, 99, 99]);
     assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);

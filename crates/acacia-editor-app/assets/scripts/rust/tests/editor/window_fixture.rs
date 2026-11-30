@@ -54,18 +54,13 @@ impl WindowEditor {
 
     pub fn rect(&self, id: &str) -> acacia_ui_api::UiElementRect {
         let element = self.element(id);
-        self.read(|document| {
-            acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
-        })
-        .unwrap()
+        self.read(|document| acacia_ui_mount::presentation_element_rect(&self.app.world, document, element))
+            .unwrap()
     }
 
     pub fn center(&self, id: &str) -> [f32; 2] {
         let rect = self.rect(id);
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     pub fn click(&mut self, id: &str) {
@@ -83,11 +78,7 @@ impl WindowEditor {
 
 /// Build the plugin for `backend`, load it, and open its window. `landmark`
 /// is an element only that window's document has.
-pub(super) fn open_plugin_window(
-    backend: Backend,
-    plugin: &WindowPlugin<'_>,
-    landmark: &str,
-) -> WindowEditor {
+pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, landmark: &str) -> WindowEditor {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -159,9 +150,7 @@ pub(super) fn open_plugin_window(
         .world
         .resource::<UiDocumentStore>()
         .iter()
-        .find(|(canvas, document)| {
-            **canvas != entity && document.element_handle(landmark).is_some()
-        })
+        .find(|(canvas, document)| **canvas != entity && document.element_handle(landmark).is_some())
         .map(|(canvas, _)| *canvas)
         .unwrap_or_else(|| panic!("no canvas presents {} in its panel", plugin.document_path));
     window_focus(&mut app, true);
@@ -190,16 +179,12 @@ fn write_rust_plugin(project: &std::path::Path, plugin: &WindowPlugin<'_>) {
         .iter()
         .chain(plugin.rust_dependencies)
     {
-        manifest += &format!(
-            "{dependency} = {{ path = {:?} }}\n",
-            crates.join(dependency)
-        );
+        manifest += &format!("{dependency} = {{ path = {:?} }}\n", crates.join(dependency));
     }
     std::fs::write(editor.join("Cargo.toml"), manifest).unwrap();
     std::fs::write(editor.join("src/lib.rs"), plugin.rust_source).unwrap();
     let path = project.join("acacia.toml");
-    let contents = std::fs::read_to_string(&path).unwrap()
-        + "\n[editor_plugins]\nfixture = { path = \"editor\" }\n";
+    let contents = std::fs::read_to_string(&path).unwrap() + "\n[editor_plugins]\nfixture = { path = \"editor\" }\n";
     std::fs::write(path, contents).unwrap();
 }
 
@@ -218,12 +203,7 @@ fn open_window(app: &mut App, thread: &SessionThread, window: &'static str) {
         })
         .unwrap();
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
-    let frame = app
-        .world
-        .resource_mut::<EditorDock>()
-        .frames
-        .get_mut(&0)
-        .unwrap();
+    let frame = app.world.resource_mut::<EditorDock>().frames.get_mut(&0).unwrap();
     let leaf = frame
         .leaves
         .iter_mut()

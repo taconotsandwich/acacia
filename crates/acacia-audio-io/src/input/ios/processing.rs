@@ -7,26 +7,20 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2::sel;
-use objc2_avf_audio::{
-    AVAudioSession, AVAudioSessionModeDefault, AVAudioSessionRouteChangeNotification,
-};
+use objc2_avf_audio::{AVAudioSession, AVAudioSessionModeDefault, AVAudioSessionRouteChangeNotification};
 use objc2_foundation::{NSNotification, NSNotificationCenter};
 
 use crate::input::processing::{apple, shared_echo_preference};
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::{
-    input::processing::AudioInputProcessingCapabilities,
-    input::processing::AudioInputProcessingMode, input::processing::AudioInputProcessingOptions,
-    input::processing::AudioInputProcessingState, input::processing::AudioInputProcessingStatus,
+    input::processing::AudioInputProcessingCapabilities, input::processing::AudioInputProcessingMode,
+    input::processing::AudioInputProcessingOptions, input::processing::AudioInputProcessingState,
+    input::processing::AudioInputProcessingStatus,
 };
 
 struct Requests {
     next: u64,
-    captures: Vec<(
-        u64,
-        AudioInputProcessingOptions,
-        Weak<crate::session::Session>,
-    )>,
+    captures: Vec<(u64, AudioInputProcessingOptions, Weak<crate::session::Session>)>,
     original: Option<bool>,
 }
 
@@ -76,9 +70,7 @@ pub(crate) fn voice_allowed() -> bool {
         .unwrap()
         .captures
         .iter()
-        .any(|(_, options, _)| {
-            options.echo_cancellation == AudioInputProcessingMode::RequireDisabled
-        })
+        .any(|(_, options, _)| options.echo_cancellation == AudioInputProcessingMode::RequireDisabled)
 }
 
 fn wake(owners: Vec<Weak<crate::session::Session>>) {
@@ -145,11 +137,7 @@ impl Lease {
             .expect("capture lease identities exhausted");
         let id = requests.next;
         requests.captures.push((id, options, Arc::downgrade(owner)));
-        let owners = requests
-            .captures
-            .iter()
-            .map(|(_, _, owner)| owner.clone())
-            .collect();
+        let owners = requests.captures.iter().map(|(_, _, owner)| owner.clone()).collect();
         drop(requests);
         wake(owners);
         Ok(Self { id, observer })
@@ -167,9 +155,8 @@ fn configure(session: &AVAudioSession, preference: bool) -> Result<(), AudioErro
     // configuration serialized; none execute on the render thread.
     unsafe {
         if preference {
-            let mode = AVAudioSessionModeDefault.ok_or_else(|| {
-                AudioError::Device("default audio session mode unavailable".into())
-            })?;
+            let mode = AVAudioSessionModeDefault
+                .ok_or_else(|| AudioError::Device("default audio session mode unavailable".into()))?;
             if &*session.mode() != mode {
                 session
                     .setMode_error(mode)
@@ -237,11 +224,7 @@ impl Drop for Lease {
                 }
             }
         }
-        let owners = requests
-            .captures
-            .iter()
-            .map(|(_, _, owner)| owner.clone())
-            .collect();
+        let owners = requests.captures.iter().map(|(_, _, owner)| owner.clone()).collect();
         drop(requests);
         wake(owners);
     }

@@ -1,6 +1,6 @@
 use crate::{
-    AddressMode, FilterMode, GraphicsCapabilities, GraphicsFeatures, MipmapFilterMode, RhiError,
-    RhiResult, SamplerBorderColor, SamplerDescriptor,
+    AddressMode, FilterMode, GraphicsCapabilities, GraphicsFeatures, MipmapFilterMode, RhiError, RhiResult,
+    SamplerBorderColor, SamplerDescriptor,
 };
 
 use super::super::common::invalid_descriptor;
@@ -15,10 +15,7 @@ pub fn validate_sampler_descriptor(
         || descriptor.lod_min_clamp > descriptor.lod_max_clamp
         || descriptor.max_anisotropy == 0
     {
-        return Err(invalid_descriptor(
-            "sampler",
-            "LOD range or anisotropy is invalid",
-        ));
+        return Err(invalid_descriptor("sampler", "LOD range or anisotropy is invalid"));
     }
     if descriptor.max_anisotropy != 1
         && (descriptor.mag_filter != FilterMode::Linear

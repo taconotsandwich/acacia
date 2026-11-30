@@ -82,21 +82,13 @@ fn the_conversion_panel_round_trips_and_refuses_what_cannot_encode() {
     editor.type_into(CODEC, "Vorbis");
     settle_in(&mut editor, DIAGNOSTICS, "vorbis has no encoder");
     editor.type_into(TARGET, "playstation");
-    settle_in(
-        &mut editor,
-        DIAGNOSTICS,
-        "'playstation' is not a build target",
-    );
+    settle_in(&mut editor, DIAGNOSTICS, "'playstation' is not a build target");
     assert_eq!(editor.disk(PATH), on_disk);
 
     // Removing the override takes the target back to the profile.
     editor.type_into(TARGET, "web");
     editor.click(REMOVE);
-    settle_in(
-        &mut editor,
-        TARGETS,
-        "web: Opus, 2 channels, source rate, quality 0.75",
-    );
+    settle_in(&mut editor, TARGETS, "web: Opus, 2 channels, source rate, quality 0.75");
     save(&mut editor);
     assert!(!editor.disk(PATH).contains("\"web\""));
 
@@ -121,11 +113,7 @@ fn the_conversion_panel_round_trips_and_refuses_what_cannot_encode() {
     assert_ne!(refused, kept);
     editor.type_into(SOURCE, &refused);
     editor.click(SAVE);
-    settle_in(
-        &mut editor,
-        DIAGNOSTICS,
-        "'playstation' is not a build target",
-    );
+    settle_in(&mut editor, DIAGNOSTICS, "'playstation' is not a build target");
     assert_eq!(editor.shown(DOC_STATUS), "Unsaved changes");
     assert_eq!(editor.disk(PATH), kept);
     editor.stop();

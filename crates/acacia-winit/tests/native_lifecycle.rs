@@ -6,15 +6,12 @@ mod native {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use acacia_app::{
-        App, AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerConfig, SettingsProvider,
-    };
+    use acacia_app::{App, AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerConfig, SettingsProvider};
     use acacia_ecs::{Phase, Resource, World};
     use acacia_gpu::GpuPlugin;
     use acacia_render::FrameTarget;
     use acacia_window::{
-        PRIMARY_WINDOW_ID, WindowCommands, WindowDescriptor, WindowId, WindowInputFrames,
-        WindowPreparation, Windows,
+        PRIMARY_WINDOW_ID, WindowCommands, WindowDescriptor, WindowId, WindowInputFrames, WindowPreparation, Windows,
     };
     use acacia_winit::{WinitPlugin, run_winit};
 
@@ -100,17 +97,13 @@ mod native {
                 "secondary presented before its content was ready"
             );
         }
-        if world
-            .resource::<WindowInputFrames>()
-            .iter()
-            .any(|(_, frame)| {
-                !frame.key_transitions().is_empty()
-                    || frame.focus_lost()
-                    || frame
-                        .pointers()
-                        .any(|pointer| pointer.moved() || !pointer.transitions().is_empty())
-            })
-        {
+        if world.resource::<WindowInputFrames>().iter().any(|(_, frame)| {
+            !frame.key_transitions().is_empty()
+                || frame.focus_lost()
+                || frame
+                    .pointers()
+                    .any(|pointer| pointer.moved() || !pointer.transitions().is_empty())
+        }) {
             state.counts.input_frames += 1;
         }
         for action in std::mem::take(&mut state.actions) {
@@ -125,20 +118,10 @@ mod native {
                         ..WindowDescriptor::default()
                     };
                     let id = world.resource_mut::<Windows>().create(&descriptor);
-                    world
-                        .resource_mut::<WindowCommands>()
-                        .create_for(id, descriptor);
-                    world
-                        .resource_mut::<WindowPreparation>()
-                        .defer(id, |world, _| {
-                            world
-                                .resource::<Probe>()
-                                .0
-                                .state
-                                .lock()
-                                .unwrap()
-                                .secondary_ready
-                        });
+                    world.resource_mut::<WindowCommands>().create_for(id, descriptor);
+                    world.resource_mut::<WindowPreparation>().defer(id, |world, _| {
+                        world.resource::<Probe>().0.state.lock().unwrap().secondary_ready
+                    });
                     state.secondary = Some(id);
                 }
                 Action::PrepareSecondary => state.secondary_ready = true,
@@ -171,9 +154,7 @@ mod native {
         probe.wait(|c| c.renders > initial.renders)?;
         let rendered = probe.settled()?;
         if rendered.updates != initial.updates || rendered.renders != initial.renders + 1 {
-            return Err(format!(
-                "render-only wake replayed work: {initial:?} -> {rendered:?}"
-            ));
+            return Err(format!("render-only wake replayed work: {initial:?} -> {rendered:?}"));
         }
         println!("PASS render-only demand survives deferred acquisition without updating");
 
@@ -228,31 +209,17 @@ mod native {
         println!("PASS three main frames while secondary content is unprepared");
 
         let before = probe.counts();
-        probe
-            .0
-            .state
-            .lock()
-            .unwrap()
-            .actions
-            .push(Action::PrepareSecondary);
+        probe.0.state.lock().unwrap().actions.push(Action::PrepareSecondary);
         demand.request_update();
         probe.wait(|c| c.renders > before.renders)?;
         probe.settled()?;
         demand.request_update();
         probe.wait(|c| c.secondary_presented)?;
         probe.settled()?;
-        println!(
-            "PASS retained secondary demand presents before native show without a new render request"
-        );
+        println!("PASS retained secondary demand presents before native show without a new render request");
 
         let before = probe.counts();
-        probe
-            .0
-            .state
-            .lock()
-            .unwrap()
-            .actions
-            .push(Action::CloseSecondary);
+        probe.0.state.lock().unwrap().actions.push(Action::CloseSecondary);
         demand.request_update();
         probe.wait(|c| c.updates > before.updates)?;
         probe.settled()?;
@@ -262,9 +229,7 @@ mod native {
 
     pub fn run() -> Result<(), String> {
         if !std::env::args().any(|arg| arg == "--native-window-qa") {
-            println!(
-                "native_lifecycle: ignored (requires a desktop session and --native-window-qa)"
-            );
+            println!("native_lifecycle: ignored (requires a desktop session and --native-window-qa)");
             return Ok(());
         }
         let mut app = App::new();
@@ -279,13 +244,8 @@ mod native {
             frame_render_mode: FrameRenderMode::OnDemand,
             ..PlayerConfig::default()
         };
-        config
-            .prepare_apply(&app.world)
-            .map_err(|error| error.to_string())?(&mut app.world);
-        app.add_resource(
-            acacia_gpu::adapter::graphics_config_from_adapter_env()
-                .map_err(|error| error.to_string())?,
-        );
+        config.prepare_apply(&app.world).map_err(|error| error.to_string())?(&mut app.world);
+        app.add_resource(acacia_gpu::adapter::graphics_config_from_adapter_env().map_err(|error| error.to_string())?);
         app.add_plugin(WinitPlugin);
         app.add_plugin(GpuPlugin);
         let probe = Probe::default();
@@ -299,10 +259,7 @@ mod native {
             assert!(windows.get(PRIMARY_WINDOW_ID).is_some());
             let mut state = shutdown_probe.0.state.lock().unwrap();
             if let Some(id) = state.secondary {
-                assert!(
-                    windows.get(id).is_none(),
-                    "secondary must close independently"
-                );
+                assert!(windows.get(id).is_none(), "secondary must close independently");
             }
             state.counts.shutdowns += 1;
             Ok(())

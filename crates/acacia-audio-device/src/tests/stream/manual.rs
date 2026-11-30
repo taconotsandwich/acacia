@@ -31,15 +31,7 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
     };
     let (streamed, samples) = clip(4096, 44_100);
     let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 4096, 4096.0 / 44_100.0);
-    let mut streamed = MixerGraphClip::new(
-        &streamed,
-        48_000,
-        false,
-        true,
-        Some(context),
-        context.memory,
-    )
-    .unwrap();
+    let mut streamed = MixerGraphClip::new(&streamed, 48_000, false, true, Some(context), context.memory).unwrap();
     let mut buffered = MixerGraphClip::new(
         &buffered,
         48_000,

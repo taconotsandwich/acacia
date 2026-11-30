@@ -39,10 +39,7 @@ fn oracle_config() -> RuntimeConfig {
         (cfg!(feature = "acacia-animation3d"), "acacia-animation3d"),
         (cfg!(feature = "acacia-cameras"), "acacia-cameras"),
         (cfg!(feature = "acacia-cloth"), "acacia-cloth"),
-        (
-            cfg!(feature = "acacia-environment3d"),
-            "acacia-environment3d",
-        ),
+        (cfg!(feature = "acacia-environment3d"), "acacia-environment3d"),
         (cfg!(feature = "acacia-lighting2d"), "acacia-lighting2d"),
         (cfg!(feature = "acacia-navigation2d"), "acacia-navigation2d"),
         (cfg!(feature = "acacia-navigation3d"), "acacia-navigation3d"),
@@ -63,16 +60,15 @@ fn oracle_config() -> RuntimeConfig {
     }
     let mut config = runtime_config_with_packages(&packages);
     // The adapter class comes from the test env, like the viewport tests.
-    config.graphics.software_adapter = match acacia_gpu::adapter::gpu_adapter_policy()
-        .expect("valid GPU test adapter env")
-    {
-        acacia_gpu::SoftwareAdapterPolicy::Forbid => acacia_loader::SoftwareAdapterPolicy::Forbid,
-        acacia_gpu::SoftwareAdapterPolicy::Require => acacia_loader::SoftwareAdapterPolicy::Require,
-        // A player manifest names one adapter class; it has no "either".
-        acacia_gpu::SoftwareAdapterPolicy::Allow => {
-            panic!("the activity oracle needs ACACIA_GPU_TEST_ADAPTER=hardware or software")
-        }
-    };
+    config.graphics.software_adapter =
+        match acacia_gpu::adapter::gpu_adapter_policy().expect("valid GPU test adapter env") {
+            acacia_gpu::SoftwareAdapterPolicy::Forbid => acacia_loader::SoftwareAdapterPolicy::Forbid,
+            acacia_gpu::SoftwareAdapterPolicy::Require => acacia_loader::SoftwareAdapterPolicy::Require,
+            // A player manifest names one adapter class; it has no "either".
+            acacia_gpu::SoftwareAdapterPolicy::Allow => {
+                panic!("the activity oracle needs ACACIA_GPU_TEST_ADAPTER=hardware or software")
+            }
+        };
     config
 }
 
@@ -80,11 +76,7 @@ fn oracle_app() -> App {
     let config = oracle_config();
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    crate::plugins::add_platform_plugins_for_config(
-        &mut app,
-        &config,
-        crate::PlayerGraphics::default(),
-    );
+    crate::plugins::add_platform_plugins_for_config(&mut app, &config, crate::PlayerGraphics::default());
     if let Some(failure) = app.world.get_resource::<StartupFailure>() {
         panic!("oracle app failed to start: {}", failure.summary());
     }
@@ -121,18 +113,12 @@ fn sinks(world: &World) -> Sinks {
         ui_rects: ui.as_ref().map_or(0, |list| list.rect_instances.len()),
         ui_texts: ui.as_ref().map_or(0, |list| list.text_instances.len()),
         ui_images: ui.as_ref().map_or(0, |list| list.image_instances.len()),
-        virtual_voices: audio
-            .as_ref()
-            .map_or(0, |state| state.voice_pool.virtual_count()),
+        virtual_voices: audio.as_ref().map_or(0, |state| state.voice_pool.virtual_count()),
         bodies_2d: physics_2d.as_ref().map_or(0, |world| world.body_count()),
-        colliders_2d: physics_2d
-            .as_ref()
-            .map_or(0, |world| world.collider_count()),
+        colliders_2d: physics_2d.as_ref().map_or(0, |world| world.collider_count()),
         joints_2d: physics_2d.as_ref().map_or(0, |world| world.joint_count()),
         bodies_3d: physics_3d.as_ref().map_or(0, |world| world.body_count()),
-        colliders_3d: physics_3d
-            .as_ref()
-            .map_or(0, |world| world.collider_count()),
+        colliders_3d: physics_3d.as_ref().map_or(0, |world| world.collider_count()),
         joints_3d: physics_3d.as_ref().map_or(0, |world| world.joint_count()),
     }
 }
@@ -161,11 +147,7 @@ fn recipes(world: &World) -> Vec<Recipe> {
                 .into_iter()
                 .filter_map(|part| {
                     let descriptor = registry.get_by_name(part)?;
-                    Some((
-                        part,
-                        descriptor.default_fn.clone()?,
-                        descriptor.deserialize_fn.clone(),
-                    ))
+                    Some((part, descriptor.default_fn.clone()?, descriptor.deserialize_fn.clone()))
                 })
                 .collect();
             Recipe { name, parts }
@@ -174,11 +156,7 @@ fn recipes(world: &World) -> Vec<Recipe> {
 }
 
 /// Required components first, each once, then `name` itself.
-fn collect_required(
-    registry: &NodeComponentRegistry,
-    name: &'static str,
-    ordered: &mut Vec<&'static str>,
-) {
+fn collect_required(registry: &NodeComponentRegistry, name: &'static str, ordered: &mut Vec<&'static str>) {
     if ordered.contains(&name) {
         return;
     }
@@ -454,9 +432,7 @@ fn despawn_leaves_no_frame_work() {
     }
     let alive = app.world.alive_count();
     if alive != expected_alive {
-        failures.push(format!(
-            "{alive} entities alive, empty world has {expected_alive}"
-        ));
+        failures.push(format!("{alive} entities alive, empty world has {expected_alive}"));
     }
 
     let _ = empty.shutdown();

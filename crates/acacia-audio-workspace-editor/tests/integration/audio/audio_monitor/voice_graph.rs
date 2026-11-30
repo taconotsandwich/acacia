@@ -34,10 +34,7 @@ fn the_window_reads_a_voice_through_its_hdr_window() {
         .unwrap();
     let voice = game.borrow_mut().hold(0.5);
     editor.enter_play();
-    let row = format!(
-        "Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB",
-        voice.0
-    );
+    let row = format!("Voice {}: gain -12.0 dB, peak -18.0 dB, RMS -18.0 dB", voice.0);
     editor.settle("the voice reads through the window", |editor| {
         game.borrow_mut().frame();
         editor.shown(VOICES).contains(&row)

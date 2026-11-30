@@ -11,8 +11,7 @@ pub(super) fn device_class(value: wgpu::DeviceType) -> DeviceClass {
 }
 
 pub(super) fn physical_device_id(info: &wgpu::AdapterInfo) -> Option<PhysicalDeviceId> {
-    (!info.device_pci_bus_id.is_empty())
-        .then(|| PhysicalDeviceId::Pci(info.device_pci_bus_id.clone()))
+    (!info.device_pci_bus_id.is_empty()).then(|| PhysicalDeviceId::Pci(info.device_pci_bus_id.clone()))
 }
 
 pub(super) fn driver_description(info: &wgpu::AdapterInfo) -> Option<String> {

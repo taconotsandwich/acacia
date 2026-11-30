@@ -49,10 +49,7 @@ impl Collider2D {
     /// straight section; the capsule's total extent along Y is
     /// `2 * half_height + 2 * radius`.
     pub fn capsule(half_height: f32, radius: f32) -> Self {
-        Self::Capsule {
-            half_height,
-            radius,
-        }
+        Self::Capsule { half_height, radius }
     }
     /// Construct a simple convex or concave polygon collider in either winding.
     /// Invalid outlines are skipped at the rapier layer with a warning.

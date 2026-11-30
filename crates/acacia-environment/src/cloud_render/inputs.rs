@@ -42,11 +42,7 @@ impl CloudInputs {
             size: (acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16) as u64,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         })?;
-        gpu.write_buffer(
-            &empty_sky,
-            0,
-            &[0; acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16],
-        )?;
+        gpu.write_buffer(&empty_sky, 0, &[0; acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16])?;
         Ok(Self {
             layout,
             params,

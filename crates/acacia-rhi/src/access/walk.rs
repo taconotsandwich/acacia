@@ -1,14 +1,11 @@
 use crate::{CommandPacket, FrameOperation, OrderedSubmission, RhiResult};
 
 use super::{
-    AccessPlan, SubmissionCatalog, compute::collect_compute_accesses,
-    render::collect_render_accesses, transfer::collect_transfer_accesses,
+    AccessPlan, SubmissionCatalog, compute::collect_compute_accesses, render::collect_render_accesses,
+    transfer::collect_transfer_accesses,
 };
 
-pub fn collect_access_plan(
-    submission: &OrderedSubmission,
-    catalog: &dyn SubmissionCatalog,
-) -> RhiResult<AccessPlan> {
+pub fn collect_access_plan(submission: &OrderedSubmission, catalog: &dyn SubmissionCatalog) -> RhiResult<AccessPlan> {
     let mut plan = AccessPlan::default();
     let mut operation_base = 0;
     for packet in &submission.packets {

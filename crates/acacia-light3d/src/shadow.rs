@@ -354,17 +354,8 @@ pub fn compute_cascade_splits(near: f32, far: f32, count: u32, lambda: f32) -> V
 /// change as the camera turns or moves, so the map keeps one texel size. Its
 /// origin is snapped to whole texels in light space, so a moving camera
 /// shifts the map by whole texels and shadow edges do not crawl.
-pub fn compute_cascade_view_proj(
-    light_dir: Vec3,
-    frustum_corners: &[Vec3; 8],
-    resolution: u32,
-) -> Mat4 {
-    let center = frustum_corners
-        .iter()
-        .copied()
-        .reduce(|a, b| a + b)
-        .unwrap()
-        / 8.0;
+pub fn compute_cascade_view_proj(light_dir: Vec3, frustum_corners: &[Vec3; 8], resolution: u32) -> Mat4 {
+    let center = frustum_corners.iter().copied().reduce(|a, b| a + b).unwrap() / 8.0;
     let radius = frustum_corners
         .iter()
         .map(|corner| corner.distance(center))
@@ -407,12 +398,7 @@ pub fn compute_cascade_view_proj(
     light_proj * light_view
 }
 
-pub fn compute_spot_light_view_proj(
-    position: Vec3,
-    direction: Vec3,
-    outer_angle: f32,
-    range: f32,
-) -> Mat4 {
+pub fn compute_spot_light_view_proj(position: Vec3, direction: Vec3, outer_angle: f32, range: f32) -> Mat4 {
     let direction = direction.normalize_or_zero();
     let direction = if direction.length_squared() > 0.0 {
         direction
@@ -452,20 +438,10 @@ pub fn compute_point_cube_face_view_proj(position: Vec3, face_index: u32, range:
         Vec4::new(right.x, up.x, neg_fwd.x, 0.0),
         Vec4::new(right.y, up.y, neg_fwd.y, 0.0),
         Vec4::new(right.z, up.z, neg_fwd.z, 0.0),
-        Vec4::new(
-            -right.dot(position),
-            -up.dot(position),
-            -neg_fwd.dot(position),
-            1.0,
-        ),
+        Vec4::new(-right.dot(position), -up.dot(position), -neg_fwd.dot(position), 1.0),
     );
     let far = range.max(LOCAL_SHADOW_NEAR_PLANE + 0.001);
-    let proj = perspective(
-        std::f32::consts::FRAC_PI_2,
-        1.0,
-        LOCAL_SHADOW_NEAR_PLANE,
-        far,
-    );
+    let proj = perspective(std::f32::consts::FRAC_PI_2, 1.0, LOCAL_SHADOW_NEAR_PLANE, far);
     proj * view
 }
 
@@ -489,11 +465,7 @@ fn point_cube_face_basis(face_index: u32) -> (Vec3, Vec3, Vec3) {
 }
 
 fn stable_light_up(direction: Vec3) -> Vec3 {
-    if direction.y.abs() > 0.99 {
-        Vec3::Z
-    } else {
-        Vec3::Y
-    }
+    if direction.y.abs() > 0.99 { Vec3::Z } else { Vec3::Y }
 }
 
 #[cfg(test)]

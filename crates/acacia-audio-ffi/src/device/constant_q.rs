@@ -74,12 +74,8 @@ pub extern "C" fn acacia_audio_mixer_stop_constant_q(bus: u32) -> StatusCode {
 pub extern "C" fn acacia_audio_mixer_is_constant_q_running(bus: u32) -> u8 {
     #[cfg(feature = "analysis")]
     {
-        mixer::read(|mixer| {
-            Ok(u8::from(
-                mixer.constant_q_running(acacia_audio_core::BusId(bus)),
-            ))
-        })
-        .unwrap_or(FFI_ERROR_BOOL)
+        mixer::read(|mixer| Ok(u8::from(mixer.constant_q_running(acacia_audio_core::BusId(bus)))))
+            .unwrap_or(FFI_ERROR_BOOL)
     }
     #[cfg(not(feature = "analysis"))]
     {
@@ -130,9 +126,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_constant_q(
     #[cfg(feature = "analysis")]
     {
         SCRATCH.with_borrow_mut(|snapshot| {
-            match mixer::read(|mixer| {
-                Ok(mixer.read_constant_q(acacia_audio_core::BusId(bus), snapshot))
-            }) {
+            match mixer::read(|mixer| Ok(mixer.read_constant_q(acacia_audio_core::BusId(bus), snapshot))) {
                 Err(_) => -1,
                 Ok(false) => 0,
                 Ok(true) => {

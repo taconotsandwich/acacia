@@ -3,15 +3,11 @@
 
 use acacia_editor::session::{EditorSession, PreviewOwnerId};
 
-use super::inspection::{
-    AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedSprite,
-};
+use super::inspection::{AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedSprite};
 use super::sprite_preview::SpriteClipPreview;
 
 pub(super) fn sprite_preview_owner(session: &EditorSession) -> Option<PreviewOwnerId> {
-    session
-        .preview::<SpriteClipPreview>()
-        .map(|(owner, _)| owner)
+    session.preview::<SpriteClipPreview>().map(|(owner, _)| owner)
 }
 
 /// A reading of the open sprite clip preview. It follows the clip's edits, so

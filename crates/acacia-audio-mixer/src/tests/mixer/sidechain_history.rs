@@ -13,10 +13,7 @@ fn detector_history_keeps_channel_polarity_and_a_fixed_clock_delay() {
     assert_eq!(history.input(104).delay_frames(), 4);
     assert_eq!(history.input(104).channels(), 2);
     assert_eq!(history.input(104).frame(0), Some([1.0, -1.0].as_slice()));
-    assert_eq!(
-        history.input(104).at(3).frame(0),
-        Some([4.0, -4.0].as_slice())
-    );
+    assert_eq!(history.input(104).at(3).frame(0), Some([4.0, -4.0].as_slice()));
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         history.record(&[5.0, -5.0, 6.0, -6.0, 7.0, -7.0, 8.0, -8.0], 2, 104);
         assert_eq!(history.input(104).frame(0), Some([1.0, -1.0].as_slice()));
@@ -90,11 +87,7 @@ fn invalid_history_formats_preserve_prepared_input_and_admission() {
     history.prepare(4, 2, &memory).unwrap();
     history.record(&[0.5, -0.5], 2, 0);
     let reserved = memory.usage(None).reserved_bytes;
-    for (frames, channels) in [
-        (0, 2),
-        (4, 0),
-        (4, acacia_audio_core::MAX_AUDIO_CHANNELS + 1),
-    ] {
+    for (frames, channels) in [(0, 2), (4, 0), (4, acacia_audio_core::MAX_AUDIO_CHANNELS + 1)] {
         assert!(history.prepare(frames, channels, &memory).is_err());
         assert_eq!(memory.usage(None).reserved_bytes, reserved);
         assert_eq!(history.input(4).frame(0), Some([0.5, -0.5].as_slice()));
@@ -122,19 +115,11 @@ fn detector_pcm_is_identical_before_or_after_the_key_records_variable_blocks() {
     let mut start = 0usize;
     for count in [1, 7, 2, 4, 8].into_iter().cycle().take(40) {
         let expected: Vec<_> = (0..count)
-            .map(|index| {
-                history
-                    .input(start as u64)
-                    .frame(index)
-                    .map(<[f32]>::to_vec)
-            })
+            .map(|index| history.input(start as u64).frame(index).map(<[f32]>::to_vec))
             .collect();
         history.record(&source[start * 2..(start + count) * 2], 2, start as u64);
         for (index, previous) in expected.iter().enumerate() {
-            assert_eq!(
-                history.input(start as u64).frame(index),
-                previous.as_deref()
-            );
+            assert_eq!(history.input(start as u64).frame(index), previous.as_deref());
             if let Some(frame) = (start + index).checked_sub(8) {
                 assert_eq!(previous.as_deref(), Some(&source[frame * 2..frame * 2 + 2]));
             } else {

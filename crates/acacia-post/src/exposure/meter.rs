@@ -63,9 +63,7 @@ impl LuminanceMeter {
     /// still feed exposure adaptation, but cannot end continuation frames.
     pub(super) fn expect_new_measurement(&self) {
         let mut ring = self.ring();
-        ring.fresh_after = ring
-            .last_submitted
-            .max(ring.latest.as_ref().map(|(at, _)| *at));
+        ring.fresh_after = ring.last_submitted.max(ring.latest.as_ref().map(|(at, _)| *at));
     }
 
     pub(super) fn latest_current(&self) -> Option<LuminanceHistogram> {
@@ -83,11 +81,7 @@ impl LuminanceMeter {
     /// Take a histogram buffer for this frame to measure light pre-exposed by
     /// `pre_exposure` into, with the index [`Self::measured`] takes. `None`
     /// while every buffer is still on its way to the CPU.
-    pub(super) fn reserve(
-        &self,
-        gpu: &GpuDevice,
-        pre_exposure: f32,
-    ) -> Result<Option<(usize, Buffer)>, GpuError> {
+    pub(super) fn reserve(&self, gpu: &GpuDevice, pre_exposure: f32) -> Result<Option<(usize, Buffer)>, GpuError> {
         let mut ring = self.ring();
         let index = match ring.slots.iter().position(|slot| slot.stage == Stage::Free) {
             Some(index) => index,
@@ -119,13 +113,7 @@ impl LuminanceMeter {
             match slot.stage {
                 Stage::Reserved(_) => slot.stage = Stage::Free,
                 Stage::Measured(pre_exposure) => {
-                    encoder.copy_buffer_to_buffer(
-                        &slot.histogram,
-                        0,
-                        &slot.readback,
-                        0,
-                        HISTOGRAM_BYTES,
-                    );
+                    encoder.copy_buffer_to_buffer(&slot.histogram, 0, &slot.readback, 0, HISTOGRAM_BYTES);
                     slot.stage = Stage::Copying(pre_exposure);
                     recorded = true;
                 }
@@ -139,10 +127,7 @@ impl LuminanceMeter {
     /// nowhere when it is `None`.
     pub(super) fn submitted(&self, submission: Option<SubmissionId>) {
         let mut ring = self.ring();
-        let copied = ring
-            .slots
-            .iter()
-            .any(|slot| matches!(slot.stage, Stage::Copying(_)));
+        let copied = ring.slots.iter().any(|slot| matches!(slot.stage, Stage::Copying(_)));
         if copied {
             ring.last_submitted = ring.last_submitted.max(submission);
         }
@@ -159,11 +144,7 @@ impl LuminanceMeter {
     /// Read each histogram whose copy is in a submission up to `completed`,
     /// keeping the newest as the latest, and free its buffers. Never waits:
     /// a mapping that does not finish at once is tried again next frame.
-    pub(super) fn read_completed(
-        &self,
-        gpu: &GpuDevice,
-        completed: Option<SubmissionId>,
-    ) -> Result<(), GpuError> {
+    pub(super) fn read_completed(&self, gpu: &GpuDevice, completed: Option<SubmissionId>) -> Result<(), GpuError> {
         let Some(completed) = completed else {
             return Ok(());
         };

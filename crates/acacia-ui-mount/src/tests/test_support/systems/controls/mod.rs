@@ -13,10 +13,7 @@ pub fn mounted(tag: &str, attributes: &[(&str, &str)]) -> MountedUiInstance {
             .attributes
             .push(((*name).to_owned(), (*value).to_owned()));
     }
-    MountedUiInstance::new(
-        Arc::new(crate::test_support::from_dom(dom, Vec::new())),
-        None,
-    )
+    MountedUiInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None)
 }
 
 /// The index every `mounted` document gives its control.

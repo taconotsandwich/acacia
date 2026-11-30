@@ -143,8 +143,7 @@ pub(super) fn managed_server(
 ) {
     let mut arguments = Vec::new();
     acacia_net::core::codec::encode_bounded_into_str(&(sample(),), &mut arguments).unwrap();
-    acacia_net::rpc::queue_script_rpc(&mut client.world, replica, COMMAND, None, &arguments)
-        .unwrap();
+    acacia_net::rpc::queue_script_rpc(&mut client.world, replica, COMMAND, None, &arguments).unwrap();
     pump(server, client, registry);
     enter_world(&mut server.world, |_| {
         assert_eq!((probe.verify_order)(handle), 0);

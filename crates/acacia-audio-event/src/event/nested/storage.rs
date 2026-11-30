@@ -13,14 +13,8 @@ pub(in crate::event) fn child_inheritance(instrument: &Instrument) -> (bool, boo
             ..
         } => (*inherit_bus, *inherit_parameters),
         Instrument::Switch(switch) => (switch.child.inherit_bus, switch.child.inherit_parameters),
-        Instrument::Playlist(playlist) => (
-            playlist.child.inherit_bus,
-            playlist.child.inherit_parameters,
-        ),
-        Instrument::Dialogue(dialogue) => (
-            dialogue.child.inherit_bus,
-            dialogue.child.inherit_parameters,
-        ),
+        Instrument::Playlist(playlist) => (playlist.child.inherit_bus, playlist.child.inherit_parameters),
+        Instrument::Dialogue(dialogue) => (dialogue.child.inherit_bus, dialogue.child.inherit_parameters),
         Instrument::Command { .. }
         | Instrument::Snapshot { .. }
         | Instrument::Layered { .. }
@@ -28,10 +22,9 @@ pub(in crate::event) fn child_inheritance(instrument: &Instrument) -> (bool, boo
         | Instrument::Multi { .. }
         | Instrument::Scatterer { .. }
         | Instrument::Programmer { .. } => (false, false),
-        Instrument::MusicSwitch(music_switch) => (
-            music_switch.child.inherit_bus,
-            music_switch.child.inherit_parameters,
-        ),
+        Instrument::MusicSwitch(music_switch) => {
+            (music_switch.child.inherit_bus, music_switch.child.inherit_parameters)
+        }
     }
 }
 
@@ -55,20 +48,13 @@ impl PreparedReference {
             .len()
             .checked_add(bus.map_or(0, str::len))
             .filter(|bytes| *bytes <= isize::MAX as usize)
-            .ok_or_else(|| {
-                super::invalid("event reference storage exceeds the addressable range")
-            })?;
+            .ok_or_else(|| super::invalid("event reference storage exceeds the addressable range"))?;
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
-        let ancestors =
-            DspBuffer::try_from_fn(source.nested.ancestors.len() + 1, memory, |index| {
-                Ok(Arc::clone(
-                    source
-                        .nested
-                        .ancestors
-                        .get(index)
-                        .unwrap_or(&source.definition),
-                ))
-            })?;
+        let ancestors = DspBuffer::try_from_fn(source.nested.ancestors.len() + 1, memory, |index| {
+            Ok(Arc::clone(
+                source.nested.ancestors.get(index).unwrap_or(&source.definition),
+            ))
+        })?;
         let inherited_parameters = DspBuffer::filled(
             if matches!(
                 source.definition.instrument,

@@ -55,10 +55,7 @@ fn invalidation_retires_handles_without_destroying_shared_pipelines() {
     let mut shaders = ShaderModuleStore::new();
     let package = fixture
         .shaders
-        .package(&acacia_shader::VariantKey::new(
-            "pbr_gbuffer",
-            Default::default(),
-        ))
+        .package(&acacia_shader::VariantKey::new("pbr_gbuffer", Default::default()))
         .unwrap();
     let shader_before = gpu.pipeline_cache().statistics();
     let first_shader = shaders.create(&gpu, "first", package).unwrap();
@@ -98,12 +95,7 @@ fn invalidation_retires_handles_without_destroying_shared_pipelines() {
                 &fixture.groups,
                 &RenderPipelineDescriptor {
                     label: "lifetime",
-                    layout: &[
-                        pbr.camera_bg_layout,
-                        scene,
-                        pbr.model_bg_layout,
-                        pbr.material_bg_layout,
-                    ],
+                    layout: &[pbr.camera_bg_layout, scene, pbr.model_bg_layout, pbr.material_bg_layout],
                     vertex: VertexState {
                         shader,
                         entry_point: "vs_main",

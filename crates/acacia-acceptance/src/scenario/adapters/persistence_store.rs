@@ -8,10 +8,7 @@ use std::{
 use acacia_paths::AcaciaPaths;
 use acacia_storage::PersistenceManager;
 
-use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
-};
+use super::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources};
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter, scenario::ScenarioScope};
 
 const RESOURCE_NAME: &str = "persistence-store";
@@ -40,10 +37,7 @@ pub struct PersistenceStoreAdapter {
 
 impl fmt::Debug for PersistenceStoreAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let open = self
-            .state
-            .try_borrow()
-            .is_ok_and(|state| state.manager.is_some());
+        let open = self.state.try_borrow().is_ok_and(|state| state.manager.is_some());
         formatter
             .debug_struct("PersistenceStoreAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -76,9 +70,7 @@ impl PersistenceStoreAdapter {
             ));
         }
         if randomness != RandomnessControl::None {
-            return Err(
-                "persistence-store has no random-seed input or consuming readback".to_owned(),
-            );
+            return Err("persistence-store has no random-seed input or consuming readback".to_owned());
         }
         let installed_clock = match clock {
             ClockControl::None => InstalledClockControl::None,
@@ -103,9 +95,9 @@ impl PersistenceStoreAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario persistence store is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario persistence store is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -155,15 +147,9 @@ impl ScenarioScope {
             let metadata = self
                 .plan
                 .as_ref()
-                .ok_or_else(|| {
-                    "persistence-store installation requires a scenario plan".to_owned()
-                })?
+                .ok_or_else(|| "persistence-store installation requires a scenario plan".to_owned())?
                 .metadata();
-            (
-                metadata.adapters.clone(),
-                metadata.clock,
-                metadata.randomness,
-            )
+            (metadata.adapters.clone(), metadata.clock, metadata.randomness)
         };
         if !declared.contains(&ScenarioAdapter::PersistenceStore) {
             return Err(self.installed_adapters.reject(
@@ -177,9 +163,9 @@ impl ScenarioScope {
                 .reject("adapter `persistence-store` was installed more than once"));
         }
         let Some((filesystem_root, scenario_root)) = self.workspace_paths() else {
-            return Err(self.installed_adapters.reject(
-                "persistence-store installation requires an installed scenario workspace",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("persistence-store installation requires an installed scenario workspace"));
         };
         let filesystem_root = filesystem_root.to_owned();
         let scenario_root = scenario_root.to_owned();

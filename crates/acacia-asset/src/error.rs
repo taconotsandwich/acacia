@@ -27,13 +27,8 @@ pub enum AssetRegistryError {
     #[error("import error: {field}: {message}")]
     ImportField { field: String, message: String },
     #[cfg(feature = "std")]
-    #[error(
-        "import source path `{source_path}` is not normalized within asset root `{asset_root}`"
-    )]
-    InvalidImportSourcePath {
-        source_path: PathBuf,
-        asset_root: PathBuf,
-    },
+    #[error("import source path `{source_path}` is not normalized within asset root `{asset_root}`")]
+    InvalidImportSourcePath { source_path: PathBuf, asset_root: PathBuf },
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("failed to resolve project root {project_root} for import writer lease: {source}")]
     ImportWriterLeaseResolve {

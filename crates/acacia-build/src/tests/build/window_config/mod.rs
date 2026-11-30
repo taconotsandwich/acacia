@@ -23,11 +23,7 @@ fn linux_window_builds_require_a_window_backend() {
 #[test]
 fn linux_backends_and_decorations_follow_the_project_in_every_profile() {
     for profile in [BuildProfile::Dev, BuildProfile::Release] {
-        for (x11, wayland, decorations) in [
-            (true, false, true),
-            (false, true, false),
-            (true, true, true),
-        ] {
+        for (x11, wayland, decorations) in [(true, false, true), (false, true, false), (true, true, true)] {
             let features = BuildFeaturesSection {
                 linux_x11: x11,
                 linux_wayland: wayland,

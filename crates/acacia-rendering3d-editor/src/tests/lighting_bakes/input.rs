@@ -13,12 +13,7 @@ fn saved_input_uses_actual_document_identity_and_rejects_colliding_unsaved_hint(
     let unsaved = EditorSession::from_state(state);
     assert!(Input::saved(&unsaved).is_err());
     assert!(!input.current(&unsaved));
-    assert_eq!(
-        std::fs::read_dir(project.path().join("assets"))
-            .unwrap()
-            .count(),
-        1
-    );
+    assert_eq!(std::fs::read_dir(project.path().join("assets")).unwrap().count(), 1);
 }
 
 #[test]
@@ -40,10 +35,5 @@ fn changed_scene_or_invalid_profile_is_rejected_without_publication() {
     assert!(!input.current(&session));
     assert!(!input.source_unchanged());
     assert!(session.jobs().is_empty());
-    assert_eq!(
-        std::fs::read_dir(project.path().join("assets"))
-            .unwrap()
-            .count(),
-        2
-    );
+    assert_eq!(std::fs::read_dir(project.path().join("assets")).unwrap().count(), 2);
 }

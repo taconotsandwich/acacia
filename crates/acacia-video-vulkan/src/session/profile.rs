@@ -9,9 +9,7 @@ pub(super) fn av1_profile() -> vk::VideoDecodeAV1ProfileInfoKHR<'static> {
 }
 
 /// Chains AV1 Main onto the shared 8-bit 4:2:0 Vulkan video profile.
-pub(super) fn video_profile<'a>(
-    av1: &'a mut vk::VideoDecodeAV1ProfileInfoKHR<'static>,
-) -> vk::VideoProfileInfoKHR<'a> {
+pub(super) fn video_profile<'a>(av1: &'a mut vk::VideoDecodeAV1ProfileInfoKHR<'static>) -> vk::VideoProfileInfoKHR<'a> {
     vk::VideoProfileInfoKHR::default()
         .video_codec_operation(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
         .chroma_subsampling(vk::VideoChromaSubsamplingFlagsKHR::TYPE_420)

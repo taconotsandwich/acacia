@@ -123,10 +123,7 @@ impl Resource for LatestProcessedInput {}
 /// into [`LatestProcessedInput`]. Wraparound-safe via
 /// `InputSeq::cmp_wrapping`.
 pub fn net_drain_prediction_input_ack(world: &mut World) {
-    if world
-        .get_resource::<NetInbox<PredictionInputAck>>()
-        .is_none()
-    {
+    if world.get_resource::<NetInbox<PredictionInputAck>>().is_none() {
         return;
     }
     let incoming = world.resource::<NetInbox<PredictionInputAck>>().drain();
@@ -244,11 +241,7 @@ where
         // NetPlugin, we need a local-only inbox so the reconcile system
         // still has something to drain. We use the same `NetInbox::new()`
         // ctor the runtime uses.
-        if app
-            .world
-            .get_resource::<NetInbox<ServerSnapshot<S>>>()
-            .is_none()
-        {
+        if app.world.get_resource::<NetInbox<ServerSnapshot<S>>>().is_none() {
             // Reflective install via the test/escape-hatch ctor on
             // NetInbox (intentionally crate-internal so we can produce
             // standalone inboxes for bridge synthesis).
@@ -261,11 +254,7 @@ where
         }
 
         // EarlyUpdate: drain inbound PredictionInputAck into the stash.
-        app.add_exclusive_system_to_set(
-            Phase::EarlyUpdate,
-            "net_input_ack",
-            net_drain_prediction_input_ack,
-        );
+        app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_input_ack", net_drain_prediction_input_ack);
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, "net_drain", "net_input_ack");
         app.schedule
@@ -288,11 +277,8 @@ where
 ///
 /// This is the meat of the bridge. It runs in `Update` after
 /// `net_apply_client` via the `net_sync -> net_predict` set order.
-fn synthesize_server_snapshot<S>(
-    world: &mut World,
-    predicted: acacia_core::Entity,
-    extractor: &StateExtractor<S>,
-) where
+fn synthesize_server_snapshot<S>(world: &mut World, predicted: acacia_core::Entity, extractor: &StateExtractor<S>)
+where
     S: Predicted + NetMessage + Clone,
 {
     // Is there a fan-out resource? If not, there is nothing to bridge.
@@ -329,11 +315,7 @@ fn synthesize_server_snapshot<S>(
     // The originating connection: the freshest applied message's `from`.
     let conn = {
         let applied = world.resource::<ReplicationApplied>();
-        applied
-            .iter()
-            .last()
-            .map(|m| m.from)
-            .unwrap_or(ConnectionId(0))
+        applied.iter().last().map(|m| m.from).unwrap_or(ConnectionId(0))
     };
 
     let inbox_handle: Arc<Mutex<VecDeque<NetIncoming<ServerSnapshot<S>>>>> = {

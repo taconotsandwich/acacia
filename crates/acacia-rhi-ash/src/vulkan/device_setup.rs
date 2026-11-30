@@ -4,15 +4,11 @@ use acacia_rhi::GraphicsFeatures;
 use ash::vk;
 
 use super::{
-    features::{
-        dynamic_rendering_available, has_extension, separate_depth_stencil_layouts_available,
-    },
+    features::{dynamic_rendering_available, has_extension, separate_depth_stencil_layouts_available},
     instance::VulkanError,
 };
 
-pub(super) fn select_queue_family(
-    properties: &[vk::QueueFamilyProperties],
-) -> Result<u32, VulkanError> {
+pub(super) fn select_queue_family(properties: &[vk::QueueFamilyProperties]) -> Result<u32, VulkanError> {
     let required = vk::QueueFlags::GRAPHICS | vk::QueueFlags::COMPUTE;
 
     // The submit contract has no queue selector, so one combined family avoids
@@ -36,8 +32,7 @@ pub(super) fn select_queue_family(
 pub(super) struct EnabledFeatures<'a> {
     pub core: vk::PhysicalDeviceFeatures,
     pub dynamic_rendering: vk::PhysicalDeviceDynamicRenderingFeatures<'a>,
-    pub separate_depth_stencil_layouts:
-        Option<vk::PhysicalDeviceSeparateDepthStencilLayoutsFeatures<'a>>,
+    pub separate_depth_stencil_layouts: Option<vk::PhysicalDeviceSeparateDepthStencilLayoutsFeatures<'a>>,
     pub storage16: vk::PhysicalDevice16BitStorageFeatures<'a>,
     pub multiview: vk::PhysicalDeviceMultiviewFeatures<'a>,
     pub vulkan12: Option<vk::PhysicalDeviceVulkan12Features<'a>>,
@@ -49,12 +44,10 @@ pub(super) fn enabled_features(
     supported_core: vk::PhysicalDeviceFeatures,
 ) -> EnabledFeatures<'static> {
     let texture_binding_array = selected.intersects(
-        GraphicsFeatures::TEXTURE_BINDING_ARRAY
-            | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX,
+        GraphicsFeatures::TEXTURE_BINDING_ARRAY | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX,
     );
     let uniform_buffer_binding_array = selected.intersects(
-        GraphicsFeatures::BUFFER_BINDING_ARRAY
-            | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX,
+        GraphicsFeatures::BUFFER_BINDING_ARRAY | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX,
     );
     let storage_buffer_binding_array = selected.intersects(
         GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
@@ -91,41 +84,30 @@ pub(super) fn enabled_features(
         .independent_blend(supported_core.independent_blend != vk::FALSE)
         .depth_bias_clamp(supported_core.depth_bias_clamp != vk::FALSE)
         .sample_rate_shading(supported_core.sample_rate_shading != vk::FALSE)
-        .shader_storage_image_extended_formats(
-            supported_core.shader_storage_image_extended_formats != vk::FALSE,
-        )
-        .vertex_pipeline_stores_and_atomics(
-            supported_core.vertex_pipeline_stores_and_atomics != vk::FALSE,
-        )
+        .shader_storage_image_extended_formats(supported_core.shader_storage_image_extended_formats != vk::FALSE)
+        .vertex_pipeline_stores_and_atomics(supported_core.vertex_pipeline_stores_and_atomics != vk::FALSE)
         .fragment_stores_and_atomics(supported_core.fragment_stores_and_atomics != vk::FALSE);
-    let multiview = vk::PhysicalDeviceMultiviewFeatures::default()
-        .multiview(selected.contains(GraphicsFeatures::MULTIVIEW));
+    let multiview =
+        vk::PhysicalDeviceMultiviewFeatures::default().multiview(selected.contains(GraphicsFeatures::MULTIVIEW));
     let storage16_enabled = selected.contains(GraphicsFeatures::SHADER_F16);
     let storage16 = vk::PhysicalDevice16BitStorageFeatures::default()
         .storage_buffer16_bit_access(storage16_enabled)
         .uniform_and_storage_buffer16_bit_access(storage16_enabled);
-    let dynamic_rendering =
-        vk::PhysicalDeviceDynamicRenderingFeatures::default().dynamic_rendering(true);
-    let separate_depth_stencil_layouts = (api_version < vk::API_VERSION_1_2).then(|| {
-        vk::PhysicalDeviceSeparateDepthStencilLayoutsFeatures::default()
-            .separate_depth_stencil_layouts(true)
-    });
+    let dynamic_rendering = vk::PhysicalDeviceDynamicRenderingFeatures::default().dynamic_rendering(true);
+    let separate_depth_stencil_layouts = (api_version < vk::API_VERSION_1_2)
+        .then(|| vk::PhysicalDeviceSeparateDepthStencilLayoutsFeatures::default().separate_depth_stencil_layouts(true));
     let vulkan12 = if api_version >= vk::API_VERSION_1_2 {
         Some(
             vk::PhysicalDeviceVulkan12Features::default()
                 .runtime_descriptor_array(runtime_descriptor_array)
-                .descriptor_binding_partially_bound(
-                    selected.contains(GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY),
-                )
+                .descriptor_binding_partially_bound(selected.contains(GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY))
                 .shader_sampled_image_array_non_uniform_indexing(sampled_storage_non_uniform)
                 .shader_storage_buffer_array_non_uniform_indexing(sampled_storage_non_uniform)
                 .shader_uniform_buffer_array_non_uniform_indexing(uniform_storage_non_uniform)
                 .shader_storage_image_array_non_uniform_indexing(uniform_storage_non_uniform)
                 .shader_float16(selected.contains(GraphicsFeatures::SHADER_F16))
                 .separate_depth_stencil_layouts(true)
-                .draw_indirect_count(
-                    selected.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT),
-                ),
+                .draw_indirect_count(selected.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT)),
         )
     } else {
         None
@@ -160,15 +142,11 @@ pub(super) fn device_extensions(
     // still leaves headless-only devices working.
     if surface_extension_enabled && has_extension(available, ash::khr::swapchain::NAME) {
         extensions.push(ash::khr::swapchain::NAME);
-        if api_version >= vk::API_VERSION_1_2
-            && has_extension(available, ash::khr::swapchain_mutable_format::NAME)
-        {
+        if api_version >= vk::API_VERSION_1_2 && has_extension(available, ash::khr::swapchain_mutable_format::NAME) {
             extensions.push(ash::khr::swapchain_mutable_format::NAME);
         }
     }
-    if selected.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT)
-        && api_version < vk::API_VERSION_1_2
-    {
+    if selected.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT) && api_version < vk::API_VERSION_1_2 {
         // The advertised 1.1 feature requires this extension, so a validated
         // selection is sufficient proof that it is available.
         extensions.push(ash::khr::draw_indirect_count::NAME);
@@ -180,14 +158,10 @@ pub(super) fn device_extensions(
         }
         extensions.push(ash::khr::dynamic_rendering::NAME);
     }
-    if api_version < vk::API_VERSION_1_3
-        && has_extension(available, ash::ext::pipeline_creation_feedback::NAME)
-    {
+    if api_version < vk::API_VERSION_1_3 && has_extension(available, ash::ext::pipeline_creation_feedback::NAME) {
         extensions.push(ash::ext::pipeline_creation_feedback::NAME);
     }
-    if api_version < vk::API_VERSION_1_2
-        && separate_depth_stencil_layouts_available(api_version, available)
-    {
+    if api_version < vk::API_VERSION_1_2 && separate_depth_stencil_layouts_available(api_version, available) {
         extensions.push(ash::khr::separate_depth_stencil_layouts::NAME);
     }
     // Shared textures export and import their memory as opaque file descriptors; enabling the

@@ -68,15 +68,14 @@ impl ValueEdit {
             }
             ValueEvent::Submit(text) => {
                 if self.editing && matches {
-                    effect.commit = parse_value(text)
-                        .and_then(|value| changed_value(value.clamp(min, max), context.value));
+                    effect.commit =
+                        parse_value(text).and_then(|value| changed_value(value.clamp(min, max), context.value));
                 }
                 self.editing = false;
             }
             ValueEvent::CloseInput => self.editing = false,
             ValueEvent::Step(op) => {
-                effect.commit =
-                    changed_value(step_value(context.value, min, max, op), context.value);
+                effect.commit = changed_value(step_value(context.value, min, max, op), context.value);
             }
             ValueEvent::Move(_) => {}
         }

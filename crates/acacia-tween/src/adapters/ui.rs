@@ -4,9 +4,7 @@ use crate::{TweenError, TweenOutcome, TweenTarget, TweenType, TweenValue, TweenV
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{UiElementId, UiPropertyId};
-use acacia_ui_mount::{
-    MountedUiInstance, UICanvas, UiDocumentStore, UiStyleReservation, UiStyleSnapshot,
-};
+use acacia_ui_mount::{MountedUiInstance, UICanvas, UiDocumentStore, UiStyleReservation, UiStyleSnapshot};
 use std::sync::Mutex;
 
 fn binding<T: TweenType>(
@@ -35,31 +33,19 @@ impl TweenTarget<f32> {
     /// Numeric UI longhand. Lengths use logical pixels; angles use radians.
     /// Scalar scale captures X and writes both axes. Each UI longhand is one
     /// ownership unit, including when accessed through an axis target.
-    pub fn ui_float(
-        canvas: Entity,
-        element: UiElementId,
-        property: UiPropertyId,
-    ) -> Result<Self, TweenError> {
+    pub fn ui_float(canvas: Entity, element: UiElementId, property: UiPropertyId) -> Result<Self, TweenError> {
         binding(canvas, element, property)
     }
 }
 impl TweenTarget<glam::Vec2> {
     /// Two-axis UI position in logical pixels, or a unitless two-axis scale.
-    pub fn ui_vector2(
-        canvas: Entity,
-        element: UiElementId,
-        property: UiPropertyId,
-    ) -> Result<Self, TweenError> {
+    pub fn ui_vector2(canvas: Entity, element: UiElementId, property: UiPropertyId) -> Result<Self, TweenError> {
         binding(canvas, element, property)
     }
 }
 impl<T: crate::TweenRgba> TweenTarget<T> {
     /// UI color in linear RGBA, including alpha.
-    pub fn ui_color(
-        canvas: Entity,
-        element: UiElementId,
-        property: UiPropertyId,
-    ) -> Result<Self, TweenError> {
+    pub fn ui_color(canvas: Entity, element: UiElementId, property: UiPropertyId) -> Result<Self, TweenError> {
         binding(canvas, element, property)
     }
 }
@@ -90,15 +76,10 @@ impl UiTarget {
             reservation: None,
             restoration: None,
         };
-        target
-            .check(world)
-            .map_err(|_| TweenError::MissingBinding)?;
+        target.check(world).map_err(|_| TweenError::MissingBinding)?;
         Ok(target)
     }
-    fn validate<'a>(
-        &self,
-        world: &'a World,
-    ) -> Result<acacia_ecs::Borrow<'a, UiDocumentStore>, TweenOutcome> {
+    fn validate<'a>(&self, world: &'a World) -> Result<acacia_ecs::Borrow<'a, UiDocumentStore>, TweenOutcome> {
         if !world.is_alive(self.entity) {
             return Err(TweenOutcome::TargetDestroyed);
         }
@@ -108,12 +89,8 @@ impl UiTarget {
         let store = world
             .get_resource::<UiDocumentStore>()
             .ok_or(TweenOutcome::BindingInvalidated)?;
-        let state = store
-            .get(self.entity)
-            .ok_or(TweenOutcome::TargetDestroyed)?;
-        state
-            .resolve(self.element)
-            .map_err(|_| TweenOutcome::TargetDestroyed)?;
+        let state = store.get(self.entity).ok_or(TweenOutcome::TargetDestroyed)?;
+        state.resolve(self.element).map_err(|_| TweenOutcome::TargetDestroyed)?;
         if self
             .reservation
             .as_ref()
@@ -128,21 +105,13 @@ impl UiTarget {
     }
     pub(super) fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
         let store = self.validate(world)?;
-        let state = store
-            .get(self.entity)
-            .ok_or(TweenOutcome::TargetDestroyed)?;
+        let state = store.get(self.entity).ok_or(TweenOutcome::TargetDestroyed)?;
         let metrics = world.get_resource::<acacia_ui_paint::UiImageMetrics>();
-        let value = self
-            .shape
-            .read(state, self.element, self.property, metrics.as_deref());
+        let value = self.shape.read(state, self.element, self.property, metrics.as_deref());
         // Restoration uses the full CSS snapshot, including keywords and units.
         // Its numeric token is never sampled or written into a computed style.
         value
-            .or_else(|| {
-                self.restoration
-                    .as_ref()
-                    .map(|_| self.shape.restoration_token())
-            })
+            .or_else(|| self.restoration.as_ref().map(|_| self.shape.restoration_token()))
             .and_then(TweenValue::validated)
             .ok_or(TweenOutcome::BindingInvalidated)
     }
@@ -155,14 +124,9 @@ impl UiTarget {
         let store = world
             .get_resource_mut::<UiDocumentStore>()
             .ok_or(TweenOutcome::BindingInvalidated)?;
-        let state = store
-            .get_mut(self.entity)
-            .ok_or(TweenOutcome::TargetDestroyed)?;
+        let state = store.get_mut(self.entity).ok_or(TweenOutcome::TargetDestroyed)?;
         if let Some(saved) = &self.restoration {
-            state.restore_style(
-                self.element,
-                &saved.lock().unwrap_or_else(|p| p.into_inner()),
-            )
+            state.restore_style(self.element, &saved.lock().unwrap_or_else(|p| p.into_inner()))
         } else {
             let parsed = self
                 .shape
@@ -194,9 +158,7 @@ impl UiTarget {
             .ok()
     }
     pub(super) fn restore_physical_field(&mut self, world: &World) {
-        self.restoration = self
-            .snapshot(world)
-            .map(|snapshot| Box::new(Mutex::new(snapshot)));
+        self.restoration = self.snapshot(world).map(|snapshot| Box::new(Mutex::new(snapshot)));
     }
     pub(super) fn capture_restoration(&self, world: &World) {
         if let (Some(saved), Some(snapshot)) = (&self.restoration, self.snapshot(world)) {

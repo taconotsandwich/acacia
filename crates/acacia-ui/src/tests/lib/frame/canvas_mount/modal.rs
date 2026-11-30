@@ -33,12 +33,7 @@ fn menu_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
 }
 
 /// Mount a canvas of `markup` at `element` of `host`.
-fn mount_doc(
-    world: &mut World,
-    host: acacia_core::Entity,
-    element: UiElementId,
-    markup: &str,
-) -> acacia_core::Entity {
+fn mount_doc(world: &mut World, host: acacia_core::Entity, element: UiElementId, markup: &str) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(markup), OTHER_WINDOW));
     world.add_component(child, UICanvasMount { host, element });
@@ -98,10 +93,7 @@ fn focus_a_host_modal_took_from_a_mounted_field_comes_back_when_it_closes() {
     hold_keys(&mut world, &["Escape"]);
     hold_keys(&mut world, &[]);
     assert!(!canvas(&world, host).popups.is_open(menu));
-    assert_eq!(
-        (focused(&world, host), focused(&world, child)),
-        (None, Some(field))
-    );
+    assert_eq!((focused(&world, host), focused(&world, child)), (None, Some(field)));
     // Focus given back seats no caret, as anywhere else it comes back, so
     // where the key lands is not this test's question; that it lands is.
     type_text(&mut world, PRIMARY_WINDOW_ID, "!");
@@ -131,10 +123,7 @@ fn a_host_modal_keeps_the_chords_of_a_canvas_mounted_outside_it_from_answering()
 
     open_host_modal(&mut world, host);
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
-    assert_eq!(
-        sent(&world, (UiEventId::Command, UiEventPhase::End)),
-        vec![]
-    );
+    assert_eq!(sent(&world, (UiEventId::Command, UiEventPhase::End)), vec![]);
 }
 
 #[test]
@@ -162,16 +151,10 @@ fn a_press_on_a_canvas_mounted_outside_a_host_modal_scope_takes_no_focus() {
 
 #[test]
 fn a_canvas_mounted_inside_a_host_modal_scope_keeps_the_keys() {
-    let markup = HOST_DOC.replace(
-        r#"<div id="panel">"#,
-        r#"<div id="panel" focus-scope="modal">"#,
-    );
+    let markup = HOST_DOC.replace(r#"<div id="panel">"#, r#"<div id="panel" focus-scope="modal">"#);
     let (mut world, host) = input_world_of(&markup);
     let panel = element(&world, host, "panel");
     let child = mount_controls(&mut world, host, panel);
     let field = type_hi(&mut world, child);
-    assert_eq!(
-        (focused(&world, host), focused(&world, child)),
-        (None, Some(field))
-    );
+    assert_eq!((focused(&world, host), focused(&world, child)), (None, Some(field)));
 }

@@ -19,11 +19,7 @@ pub(super) struct OutputCursor {
 impl OutputCursor {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn phase(&self, generation: u64) -> f64 {
-        if self.generation == generation {
-            self.phase
-        } else {
-            0.0
-        }
+        if self.generation == generation { self.phase } else { 0.0 }
     }
     pub(super) fn new(
         channels: u16,
@@ -36,10 +32,7 @@ impl OutputCursor {
             });
         }
         let bytes = usize::from(channels).div_ceil(8) * size_of::<ResampleHistory>();
-        let reservation = memory.reserve(
-            acacia_audio_core::AudioMemoryCategory::Streams,
-            bytes as u64,
-        )?;
+        let reservation = memory.reserve(acacia_audio_core::AudioMemoryCategory::Streams, bytes as u64)?;
         Ok(Self {
             phase: 0.0,
             history: (0..usize::from(channels).div_ceil(8))
@@ -52,22 +45,11 @@ impl OutputCursor {
 
     fn advance(&mut self, input: &[f32], frames: usize, channels: usize) {
         for (bank, history) in self.history.iter_mut().enumerate() {
-            history.advance_channels(
-                input,
-                frames,
-                channels,
-                bank * 8..(bank * 8 + 8).min(channels),
-            );
+            history.advance_channels(input, frames, channels, bank * 8..(bank * 8 + 8).min(channels));
         }
     }
 
-    pub(super) fn advance_manual(
-        &mut self,
-        input: &[f32],
-        frames: usize,
-        channels: usize,
-        generation: u64,
-    ) {
+    pub(super) fn advance_manual(&mut self, input: &[f32], frames: usize, channels: usize, generation: u64) {
         if self.generation != generation {
             self.phase = 0.0;
             for history in &mut self.history {
@@ -102,11 +84,7 @@ impl FormatAdapter {
         Self::prepare(source, destination, layout, None, memory)
     }
 
-    #[cfg(any(
-        target_os = "macos",
-        target_os = "ios",
-        any(test, feature = "test-support")
-    ))]
+    #[cfg(any(target_os = "macos", target_os = "ios", any(test, feature = "test-support")))]
     pub fn with_layout(
         source: AudioPcmFormat,
         destination: AudioPcmFormat,
@@ -114,13 +92,7 @@ impl FormatAdapter {
         destination_layout: &acacia_audio_core::SpeakerLayout,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        Self::prepare(
-            source,
-            destination,
-            layout,
-            Some(destination_layout),
-            memory,
-        )
+        Self::prepare(source, destination, layout, Some(destination_layout), memory)
     }
 
     fn prepare(
@@ -137,21 +109,13 @@ impl FormatAdapter {
         if source.sample_rate == 0
             || destination.sample_rate == 0
             || layout.channels() != usize::from(source.channels)
-            || destination_layout
-                .is_some_and(|layout| layout.channels() != usize::from(destination.channels))
+            || destination_layout.is_some_and(|layout| layout.channels() != usize::from(destination.channels))
             || !(1..=64).contains(&source.channels)
             || !(1..=64).contains(&destination.channels)
         {
-            return Err(invalid(
-                "requires a nonzero rate and matching 1..=64 channel layouts",
-            ));
+            return Err(invalid("requires a nonzero rate and matching 1..=64 channel layouts"));
         }
-        let frames = streaming_input_frames(
-            CHUNK_FRAMES,
-            1.0,
-            source.sample_rate as f64,
-            destination.sample_rate,
-        );
+        let frames = streaming_input_frames(CHUNK_FRAMES, 1.0, source.sample_rate as f64, destination.sample_rate);
         if frames > 65_536 {
             return Err(invalid("sample-rate ratio exceeds conversion capacity"));
         }
@@ -162,17 +126,14 @@ impl FormatAdapter {
         } else {
             0
         };
-        let pcm_bytes =
-            (frames * (channels + 8) + CHUNK_FRAMES * (channels + 8)) * size_of::<f32>();
+        let pcm_bytes = (frames * (channels + 8) + CHUNK_FRAMES * (channels + 8)) * size_of::<f32>();
         let mut reservation = memory.reserve(
             acacia_audio_core::AudioMemoryCategory::Streams,
             (pcm_bytes + ResampleScratch::storage_bytes() + matrix_bytes + layout_bytes) as u64,
         )?;
         let mut scratch = ResampleScratch::new(memory)?;
         let generated_layout = if destination_layout.is_none() {
-            Some(acacia_audio_core::SpeakerLayout::for_channels(
-                destination.channels,
-            )?)
+            Some(acacia_audio_core::SpeakerLayout::for_channels(destination.channels)?)
         } else {
             None
         };
@@ -181,14 +142,11 @@ impl FormatAdapter {
             .expect("destination layout is prepared");
         let matrix = acacia_audio_core::ChannelMixMatrix::for_layouts(layout, destination_layout);
         let identity = source.channels == destination.channels
-            && matrix.gains().iter().enumerate().all(|(index, gain)| {
-                *gain
-                    == if index / channels == index % channels {
-                        1.0
-                    } else {
-                        0.0
-                    }
-            });
+            && matrix
+                .gains()
+                .iter()
+                .enumerate()
+                .all(|(index, gain)| *gain == if index / channels == index % channels { 1.0 } else { 0.0 });
         let mix_matrix = if identity {
             drop(matrix);
             drop(reservation.split(matrix_bytes as u64));
@@ -231,8 +189,7 @@ impl FormatAdapter {
                 self.source.sample_rate as f64,
                 self.destination.sample_rate,
             ),
-            (frames as f64 * self.source.sample_rate as f64 / self.destination.sample_rate as f64)
-                .ceil() as usize,
+            (frames as f64 * self.source.sample_rate as f64 / self.destination.sample_rate as f64).ceil() as usize,
         );
     }
     pub(super) fn render(
@@ -281,8 +238,7 @@ impl FormatAdapter {
                 let count = (channels - first).min(8);
                 self.bank_pcm.clear();
                 for frame in input.chunks_exact(channels) {
-                    self.bank_pcm
-                        .extend_from_slice(&frame[first..first + count]);
+                    self.bank_pcm.extend_from_slice(&frame[first..first + count]);
                 }
                 convert_source_format_into(
                     &self.bank_pcm,
@@ -301,8 +257,7 @@ impl FormatAdapter {
                     &mut self.scratch,
                 );
                 for (frame, samples) in self.converted.chunks_exact(count).enumerate() {
-                    self.mixed[frame * channels + first..frame * channels + first + count]
-                        .copy_from_slice(samples);
+                    self.mixed[frame * channels + first..frame * channels + first + count].copy_from_slice(samples);
                 }
             }
             for (source, destination) in self.mixed[..frames * channels]

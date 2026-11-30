@@ -30,9 +30,7 @@ fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
             ..Default::default()
         },
     );
-    r.app
-        .world
-        .add_component(camera, GlobalTransform2D::identity());
+    r.app.world.add_component(camera, GlobalTransform2D::identity());
 
     assert!(r.set_screen_camera_preview_target(960, 448, 1.0));
     assert!(!r.set_screen_camera_preview_target(960, 448, 1.0));
@@ -71,25 +69,17 @@ fn screen_space_overlay_guide_uses_active_camera_preview_rect() {
             ..Default::default()
         },
     );
-    r.app
-        .world
-        .add_component(camera, GlobalTransform2D::identity());
+    r.app.world.add_component(camera, GlobalTransform2D::identity());
 
     assert!(r.set_screen_camera_preview_target(960, 448, 1.0));
     r.configure_editor_camera_2d();
 
-    let canvas = screen_space_canvas(Handle::<acacia_ui_core::CompiledUiDocument>::new(
-        AssetId::new(),
-    ));
+    let canvas = screen_space_canvas(Handle::<acacia_ui_core::CompiledUiDocument>::new(AssetId::new()));
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, canvas);
     let guides = r.screen_guide_rectangles();
     assert_eq!(guides.len(), 1, "one screen canvas draws one screen guide");
     let rect = Some(guides[0]);
-    assert_eq!(
-        rect,
-        r.screen_camera_authoring_preview_rect()
-            .map(|(_, rect)| rect)
-    );
+    assert_eq!(rect, r.screen_camera_authoring_preview_rect().map(|(_, rect)| rect));
     assert_ne!(rect, r.viewport_authoring_frame_rect());
 }

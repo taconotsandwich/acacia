@@ -1,6 +1,4 @@
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::LauncherRoute,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::LauncherRoute};
 
 use crate::{
     host::{
@@ -16,23 +14,14 @@ pub(in crate::host) fn dispatch(
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        LauncherRoute::LauncherLauncherRecentProjects => {
-            snapshot_queries::recent_projects(&session.snapshot())
-        }
+        LauncherRoute::LauncherLauncherRecentProjects => snapshot_queries::recent_projects(&session.snapshot()),
         LauncherRoute::LauncherLauncherSettings => snapshot_queries::launcher_settings(),
-        LauncherRoute::LauncherLauncherValidateProjectPath => {
-            snapshot_queries::validate_project_path(request)
-        }
-        LauncherRoute::LauncherLauncherOpenProject
-        | LauncherRoute::LauncherLauncherCreateProject => {
+        LauncherRoute::LauncherLauncherValidateProjectPath => snapshot_queries::validate_project_path(request),
+        LauncherRoute::LauncherLauncherOpenProject | LauncherRoute::LauncherLauncherCreateProject => {
             session.launcher_project_command_route(route, request)
         }
-        LauncherRoute::LauncherLauncherRegisterExistingProject => {
-            session.register_existing_project_route(request)
-        }
-        LauncherRoute::LauncherLauncherRemoveRecentProject => {
-            session.remove_recent_project_route(request)
-        }
+        LauncherRoute::LauncherLauncherRegisterExistingProject => session.register_existing_project_route(request),
+        LauncherRoute::LauncherLauncherRemoveRecentProject => session.remove_recent_project_route(request),
     }
 }
 
@@ -62,13 +51,12 @@ impl EditorSession {
                 command.success_response(result)
             }
             LauncherProjectCommand::Create { path, template_id } => {
-                let replacement =
-                    match self.prepare_created_project_replacement(path, template_id.clone()) {
-                        Ok(replacement) => replacement,
-                        Err(error) => {
-                            return command.failure_response(EditorHostErrorKind::State, error);
-                        }
-                    };
+                let replacement = match self.prepare_created_project_replacement(path, template_id.clone()) {
+                    Ok(replacement) => replacement,
+                    Err(error) => {
+                        return command.failure_response(EditorHostErrorKind::State, error);
+                    }
+                };
                 let result = match self.record_created_project(path) {
                     Ok(result) => result,
                     Err(error) => {
@@ -87,18 +75,13 @@ impl EditorSession {
         }
     }
 
-    fn register_existing_project_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn register_existing_project_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let path = match string_arg(request, "path") {
             Ok(path) => path,
             Err(response) => return response,
         };
         match self.register_existing_project(&path) {
-            Ok(result) => {
-                EditorHostResponse::success(result.project.map(launcher_project_info_value))
-            }
+            Ok(result) => EditorHostResponse::success(result.project.map(launcher_project_info_value)),
             Err(err) => launcher_error_response("Register project failed", err),
         }
     }

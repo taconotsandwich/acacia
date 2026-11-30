@@ -4,8 +4,8 @@ use {acacia_script_fields::field_map::FieldMapResource, acacia_scripting_core::S
 #[cfg(feature = "native-script-replication")]
 use super::NativeScriptReplication;
 use super::{
-    ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType,
-    ScriptReplicationTypes, discover_script_replication_catalog,
+    ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType, ScriptReplicationTypes,
+    discover_script_replication_catalog,
 };
 
 pub(crate) fn script_registration_revision(world: &World) -> Option<u64> {
@@ -64,10 +64,7 @@ impl ScriptReplicationTypes for WorldScriptTypes<'_> {
     }
 
     fn replication_types(&self) -> impl Iterator<Item = ScriptReplicationType<'_>> {
-        let managed = self
-            .managed
-            .into_iter()
-            .flat_map(|types| types.replication_types());
+        let managed = self.managed.into_iter().flat_map(|types| types.replication_types());
         #[cfg(feature = "native-script-replication")]
         let managed = managed.chain(self.native.into_iter().flat_map(|native| {
             native.registry.iter().map(|entry| ScriptReplicationType {
@@ -93,9 +90,8 @@ impl ScriptReplicationTypes for WorldScriptTypes<'_> {
 pub fn discover_world_script_replication_catalog(
     world: &World,
 ) -> Result<ScriptReplicationCatalog, ScriptReplicationError> {
-    let revision = script_registration_revision(world).ok_or_else(|| {
-        ScriptReplicationError::InvalidMetadata("script registration is missing".into())
-    })?;
+    let revision = script_registration_revision(world)
+        .ok_or_else(|| ScriptReplicationError::InvalidMetadata("script registration is missing".into()))?;
     let managed = world.get_resource::<ScriptTypeMap>();
     let field_map = world.get_resource::<FieldMapResource>();
     #[cfg(feature = "native-script-replication")]
@@ -121,8 +117,8 @@ pub fn discover_world_script_replication_catalog(
             discover_script_replication_catalog(&native.field_map, &types)
         };
     }
-    let field_map = field_map.as_deref().ok_or_else(|| {
-        ScriptReplicationError::InvalidMetadata("script field metadata is missing".into())
-    })?;
+    let field_map = field_map
+        .as_deref()
+        .ok_or_else(|| ScriptReplicationError::InvalidMetadata("script field metadata is missing".into()))?;
     discover_script_replication_catalog(field_map, &types)
 }

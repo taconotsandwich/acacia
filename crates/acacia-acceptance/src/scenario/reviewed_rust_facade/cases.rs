@@ -21,21 +21,19 @@ impl ReviewedRustFacadeScenario {
             "rust-facade-core-001" if execution.case_id().is_none() => Ok(Self::Core),
             "rust-facade-default-001" if execution.case_id().is_none() => Ok(Self::Default),
             "rust-facade-dimension-001" => {
-                let case = execution.case_id().ok_or_else(|| {
-                    "reviewed Rust facade dimension Outline has no case ID".to_owned()
-                })?;
+                let case = execution
+                    .case_id()
+                    .ok_or_else(|| "reviewed Rust facade dimension Outline has no case ID".to_owned())?;
                 Ok(Self::Dimension(DimensionCase::parse(case.as_str())?))
             }
             "rust-facade-prerequisites-001" => {
-                let case = execution.case_id().ok_or_else(|| {
-                    "reviewed Rust facade prerequisite Outline has no case ID".to_owned()
-                })?;
+                let case = execution
+                    .case_id()
+                    .ok_or_else(|| "reviewed Rust facade prerequisite Outline has no case ID".to_owned())?;
                 Ok(Self::Prerequisite(PrerequisiteCase::parse(case.as_str())?))
             }
             "rust-facade-surface-001" if execution.case_id().is_none() => Ok(Self::Surface),
-            "rust-facade-dual-dimension-001" if execution.case_id().is_none() => {
-                Ok(Self::DualDimension)
-            }
+            "rust-facade-dual-dimension-001" if execution.case_id().is_none() => Ok(Self::DualDimension),
             _ => Err(format!(
                 "reviewed Rust facade binding does not own execution `{execution}`"
             )),
@@ -70,10 +68,7 @@ impl ReviewedRustFacadeScenario {
     }
 
     pub(super) const fn requires_probe_review(self) -> bool {
-        matches!(
-            self,
-            Self::Core | Self::Default | Self::Surface | Self::DualDimension
-        )
+        matches!(self, Self::Core | Self::Default | Self::Surface | Self::DualDimension)
     }
 }
 
@@ -166,12 +161,9 @@ impl PrerequisiteCase {
             Self::Tilemap | Self::Light2d | Self::Particles2d => {
                 &["acacia-core", "acacia-rendering", "acacia-rendering2d"]
             }
-            Self::Terrain | Self::Particles3d => &[
-                "acacia-core",
-                "acacia-post",
-                "acacia-rendering",
-                "acacia-rendering3d",
-            ],
+            Self::Terrain | Self::Particles3d => {
+                &["acacia-core", "acacia-post", "acacia-rendering", "acacia-rendering3d"]
+            }
             Self::Cloth => &[
                 "acacia-core",
                 "acacia-physics3d",
@@ -194,12 +186,7 @@ impl PrerequisiteCase {
                 "acacia-ui",
                 "acacia-window",
             ],
-            Self::Timeline => &[
-                "acacia-animation3d",
-                "acacia-audio",
-                "acacia-core",
-                "acacia-tweening",
-            ],
+            Self::Timeline => &["acacia-animation3d", "acacia-audio", "acacia-core", "acacia-tweening"],
         }
     }
 }

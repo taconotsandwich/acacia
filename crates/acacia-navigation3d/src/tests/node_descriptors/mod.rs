@@ -17,8 +17,5 @@ fn obstacle_3d_descriptor_uses_terminal_dimension_shape_key() {
         panic!("shape should be a custom descriptor");
     };
 
-    assert_eq!(
-        descriptor.key.as_str(),
-        "acacia.navigation3d.ObstacleShape3D"
-    );
+    assert_eq!(descriptor.key.as_str(), "acacia.navigation3d.ObstacleShape3D");
 }

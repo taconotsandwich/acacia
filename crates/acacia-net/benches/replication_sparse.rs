@@ -12,9 +12,7 @@ use acacia_net::core::plugin::TransportChoice;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_net::core::transport::loopback::LoopbackFabric;
 #[cfg(not(target_arch = "wasm32"))]
-use acacia_net::replication::{
-    NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
-};
+use acacia_net::replication::{NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin};
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_net::{NetPlugin, NetworkSession, Replicated};
 #[cfg(not(target_arch = "wasm32"))]
@@ -73,12 +71,7 @@ fn client(fabric: &LoopbackFabric) -> App {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn pump_until(
-    server: &mut App,
-    client: &mut App,
-    limit: usize,
-    condition: impl Fn(&App, &App) -> bool,
-) -> bool {
+fn pump_until(server: &mut App, client: &mut App, limit: usize, condition: impl Fn(&App, &App) -> bool) -> bool {
     for _ in 0..limit {
         server.update();
         client.update();
@@ -100,23 +93,10 @@ fn bench_large_sparse_replication(c: &mut Criterion<acacia_benchmark_support::In
     let fabric = LoopbackFabric::new();
     let mut server = server(&fabric);
     let mut client = client(&fabric);
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7450))
-        .unwrap();
-    assert!(pump_until(
-        &mut server,
-        &mut client,
-        50,
-        |server, _client| {
-            !server
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty()
-        }
-    ));
+    client.world.resource::<NetworkSession>().connect(addr(7450)).unwrap();
+    assert!(pump_until(&mut server, &mut client, 50, |server, _client| {
+        !server.world.resource::<NetworkSession>().connections().is_empty()
+    }));
 
     let mut entities = Vec::with_capacity(ENTITY_COUNT);
     for index in 0..ENTITY_COUNT {
@@ -132,20 +112,13 @@ fn bench_large_sparse_replication(c: &mut Criterion<acacia_benchmark_support::In
     }
 
     let connection = server.world.resource::<NetworkSession>().connections()[0];
-    assert!(pump_until(
-        &mut server,
-        &mut client,
-        256,
-        |server, _client| {
-            server
-                .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .is_some_and(|state| {
-                    state.baselines.len() == ENTITY_COUNT && state.pending_records().is_empty()
-                })
-        }
-    ));
+    assert!(pump_until(&mut server, &mut client, 256, |server, _client| {
+        server
+            .world
+            .resource::<ReplicationAcks>()
+            .get(connection)
+            .is_some_and(|state| state.baselines.len() == ENTITY_COUNT && state.pending_records().is_empty())
+    }));
     let client_peer = client.world.resource::<NetworkSession>().connections()[0];
     let client_entities = entities
         .iter()
@@ -164,31 +137,27 @@ fn bench_large_sparse_replication(c: &mut Criterion<acacia_benchmark_support::In
         .collect::<Vec<_>>();
 
     let mut first = 0usize;
-    acacia_benchmark_support::criterion_case!(
-        c,
-        "network.replication-sparse.16k-entities-32-changed",
-        |b| {
-            b.iter(|| {
-                for offset in 0..CHANGED_PER_TICK {
-                    let entity = entities[(first + offset) % entities.len()];
-                    server
-                        .world
-                        .get_component_mut::<StressState>(entity)
-                        .unwrap()
-                        .generation += 1;
-                }
-                first = (first + CHANGED_PER_TICK) % entities.len();
-                server.update();
-                client.update();
-                black_box(
-                    client
-                        .world
-                        .get_component::<StressState>(client_entities[first])
-                        .map(|state| state.generation),
-                );
-            });
-        },
-    );
+    acacia_benchmark_support::criterion_case!(c, "network.replication-sparse.16k-entities-32-changed", |b| {
+        b.iter(|| {
+            for offset in 0..CHANGED_PER_TICK {
+                let entity = entities[(first + offset) % entities.len()];
+                server
+                    .world
+                    .get_component_mut::<StressState>(entity)
+                    .unwrap()
+                    .generation += 1;
+            }
+            first = (first + CHANGED_PER_TICK) % entities.len();
+            server.update();
+            client.update();
+            black_box(
+                client
+                    .world
+                    .get_component::<StressState>(client_entities[first])
+                    .map(|state| state.generation),
+            );
+        });
+    },);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

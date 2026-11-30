@@ -1,7 +1,5 @@
 use super::{EditorCommandResult, EditorRefreshHint, EditorSession};
-use crate::presentation::selection::{
-    active_after_selection, compute_selection, viewport_selection_toggle,
-};
+use crate::presentation::selection::{active_after_selection, compute_selection, viewport_selection_toggle};
 
 impl EditorSession {
     pub fn select_node_for_context(&mut self, id: &str) -> EditorCommandResult {
@@ -13,12 +11,7 @@ impl EditorSession {
         }
     }
 
-    pub fn select_hierarchy_row(
-        &mut self,
-        id: &str,
-        additive: bool,
-        range: bool,
-    ) -> EditorCommandResult {
+    pub fn select_hierarchy_row(&mut self, id: &str, additive: bool, range: bool) -> EditorCommandResult {
         let snapshot = self.snapshot();
         let visible = crate::presentation::hierarchy::world_hierarchy_rows(&snapshot)
             .into_iter()
@@ -42,11 +35,7 @@ impl EditorSession {
     /// base above it first, then `picked` itself on a second click (see
     /// [`crate::state::EditorState::viewport_pick_target`]). An additive click
     /// toggles that node in the selection.
-    pub fn select_viewport_pick(
-        &mut self,
-        picked: Option<&str>,
-        additive: bool,
-    ) -> EditorCommandResult {
+    pub fn select_viewport_pick(&mut self, picked: Option<&str>, additive: bool) -> EditorCommandResult {
         let target = picked.map(|id| self.workspace.state.viewport_pick_target(id));
         let picked = target.as_deref();
         if !additive {
@@ -72,21 +61,13 @@ impl EditorSession {
 
     pub fn mark_reparent_source(&mut self) -> EditorCommandResult {
         self.presentation.reparent_marked_node = self.snapshot().selected_node_id;
-        EditorCommandResult::succeeded(
-            "Reparent source updated.",
-            "editor",
-            vec![EditorRefreshHint::World],
-        )
+        EditorCommandResult::succeeded("Reparent source updated.", "editor", vec![EditorRefreshHint::World])
     }
 
     pub fn move_marked_node_into_selected(&mut self) -> EditorCommandResult {
         let target = self.snapshot().selected_node_id;
         if self.presentation.reparent_marked_node.is_empty() || target.is_empty() {
-            return EditorCommandResult::no_op(
-                "Select a reparent source and destination.",
-                "editor",
-                vec![],
-            );
+            return EditorCommandResult::no_op("Select a reparent source and destination.", "editor", vec![]);
         }
         let source = std::mem::take(&mut self.presentation.reparent_marked_node);
         let mut result = self.reparent_node(&source, Some(&target));

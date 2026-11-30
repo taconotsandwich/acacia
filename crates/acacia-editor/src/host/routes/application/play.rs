@@ -1,15 +1,10 @@
 use std::path::PathBuf;
 
 use crate::{
-    host::{
-        command_response, node_file_to_host_value, object_list_string_field, render_frame_value,
-        request_number,
-    },
+    host::{command_response, node_file_to_host_value, object_list_string_field, render_frame_value, request_number},
     session::{EditorCommandResult, EditorSession},
 };
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 pub(super) fn enter(session: &mut EditorSession) -> EditorHostResponse {
     command_result(session.enter_play_mode().map_err(|error| error.to_string()))
@@ -34,15 +29,8 @@ pub(super) fn snapshot(session: &EditorSession) -> EditorHostResponse {
     }
 }
 
-pub(super) fn send_command(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
-    let Some(script) = request
-        .arguments
-        .get("script")
-        .and_then(EditorHostValue::as_str)
-    else {
+pub(super) fn send_command(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    let Some(script) = request.arguments.get("script").and_then(EditorHostValue::as_str) else {
         return invalid("SendCommand requires a 'script' string argument (the script class name).");
     };
     let field = request
@@ -50,20 +38,13 @@ pub(super) fn send_command(
         .get("field")
         .and_then(EditorHostValue::as_str)
         .unwrap_or("Command");
-    let Some(value) = request
-        .arguments
-        .get("value")
-        .and_then(EditorHostValue::as_str)
-    else {
+    let Some(value) = request.arguments.get("value").and_then(EditorHostValue::as_str) else {
         return invalid("SendCommand requires a 'value' string argument.");
     };
     command_result(session.send_play_command(script, field, value))
 }
 
-pub(super) fn send_input(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(super) fn send_input(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let keys = match string_list_or_one(
         request,
         "keys",
@@ -76,10 +57,7 @@ pub(super) fn send_input(
     command_result(session.send_play_input(&keys))
 }
 
-pub(super) fn send_pointer(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+pub(super) fn send_pointer(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let (Some(x), Some(y)) = (request_number(request, "x"), request_number(request, "y")) else {
         return invalid("SendPointer requires numeric 'x' and 'y'.");
     };
@@ -95,15 +73,8 @@ pub(super) fn send_pointer(
     command_result(session.send_play_pointer(x as f32, y as f32, &buttons))
 }
 
-pub(super) fn render_frame(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
-    let Some(path) = request
-        .arguments
-        .get("path")
-        .and_then(EditorHostValue::as_str)
-    else {
+pub(super) fn render_frame(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    let Some(path) = request.arguments.get("path").and_then(EditorHostValue::as_str) else {
         return invalid("RenderFrame requires a 'path' string argument (the output image file).");
     };
     // In Play, a session that draws its own frames answers with the frame

@@ -2,8 +2,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use acacia_compute_ffi::{
-    acacia_compute_buffer_create, acacia_compute_buffer_set_data, acacia_readback_get_data,
-    acacia_readback_poll, acacia_readback_release, acacia_readback_request_buffer,
+    acacia_compute_buffer_create, acacia_compute_buffer_set_data, acacia_readback_get_data, acacia_readback_poll,
+    acacia_readback_release, acacia_readback_request_buffer,
 };
 use acacia_ecs::World;
 use acacia_gpu::compute_buffer::ComputeBufferRegistry;
@@ -11,13 +11,10 @@ use acacia_gpu::compute_shader::ComputeShaderRegistry;
 use acacia_gpu::handle::Handle;
 use acacia_gpu::readback::ReadbackRegistry;
 use acacia_gpu::runtime_texture::{RuntimeTextureFormat, Tex2DRegistry};
-use acacia_gpu::{
-    BufferPool, BufferStore, GpuDevice, ReadbackStatus, TextureFormat, TexturePool, TextureStore,
-};
+use acacia_gpu::{BufferPool, BufferStore, GpuDevice, ReadbackStatus, TextureFormat, TexturePool, TextureStore};
 use acacia_image::{ATEX_MAGIC, ATEX_V1, ImageFormat};
 use acacia_render::{
-    FrameTargetDescriptor, FrameTargetKind, RenderGraph, RenderPipeline, ScreenCaptureRequests,
-    render_pipeline_system,
+    FrameTargetDescriptor, FrameTargetKind, RenderGraph, RenderPipeline, ScreenCaptureRequests, render_pipeline_system,
 };
 use acacia_rendering_ffi::screen_capture::{
     acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,
@@ -90,8 +87,7 @@ fn compute_readback_roundtrips_an_unaligned_buffer() {
             assert_eq!(set_compute_data(buffer_handle, &source), StatusCode::Ok);
 
             let mut readback_handle = 0_u64;
-            let status =
-                acacia_readback_request_buffer(buffer_handle, Out::from(&mut readback_handle));
+            let status = acacia_readback_request_buffer(buffer_handle, Out::from(&mut readback_handle));
             assert_eq!(status, StatusCode::Ok);
             scope.with_mut(|world| assert!(world.get_resource::<GpuDevice>().is_some()));
             scope.with_mut(|world| assert!(world.get_resource::<BufferStore>().is_some()));
@@ -124,9 +120,7 @@ fn compute_readback_roundtrips_an_unaligned_buffer() {
 
             let mut output = [0_u8; 3];
             // SAFETY: `output` is `output.len()` writable bytes.
-            let status = unsafe {
-                acacia_readback_get_data(readback_handle, output.as_mut_ptr(), output.len() as i32)
-            };
+            let status = unsafe { acacia_readback_get_data(readback_handle, output.as_mut_ptr(), output.len() as i32) };
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(output, source);
             assert_eq!(acacia_readback_release(readback_handle), StatusCode::Ok);
@@ -136,8 +130,7 @@ fn compute_readback_roundtrips_an_unaligned_buffer() {
 
     let _ = world.remove_resource::<BufferStore>();
     if let Some(gpu) = world.remove_resource::<GpuDevice>() {
-        gpu.poll_and_destroy()
-            .expect("readback GPU resources retire");
+        gpu.poll_and_destroy().expect("readback GPU resources retire");
     }
 }
 
@@ -180,11 +173,7 @@ fn rendered_frame_reads_back_through_screen_capture_calls() {
             scope.with_mut(render_pipeline_system);
             let (mut captured_width, mut captured_height) = (0, 0);
             assert_eq!(
-                acacia_screen_capture_size(
-                    handle,
-                    Out::from(&mut captured_width),
-                    Out::from(&mut captured_height),
-                ),
+                acacia_screen_capture_size(handle, Out::from(&mut captured_width), Out::from(&mut captured_height),),
                 StatusCode::Ok
             );
             assert_eq!((captured_width, captured_height), (width, height));
@@ -205,9 +194,7 @@ fn rendered_frame_reads_back_through_screen_capture_calls() {
 
             let mut pixels = vec![0xAA_u8; (width * height * 4) as usize];
             // SAFETY: `pixels` is `pixels.len()` writable bytes.
-            let status = unsafe {
-                acacia_screen_capture_get_data(handle, pixels.as_mut_ptr(), pixels.len() as i32)
-            };
+            let status = unsafe { acacia_screen_capture_get_data(handle, pixels.as_mut_ptr(), pixels.len() as i32) };
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(pixels, [0, 0, 0, 255].repeat((width * height) as usize));
             assert_eq!(acacia_screen_capture_release(handle), StatusCode::Ok);
@@ -216,8 +203,7 @@ fn rendered_frame_reads_back_through_screen_capture_calls() {
     }
 
     if let Some(gpu) = world.remove_resource::<GpuDevice>() {
-        gpu.poll_and_destroy()
-            .expect("screen capture GPU resources retire");
+        gpu.poll_and_destroy().expect("screen capture GPU resources retire");
     }
 }
 
@@ -238,9 +224,7 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
             let bytes = atex(ImageFormat::Rgba8, 4, 2, &rows());
             let (status, handle) = out_value(|out| {
                 // SAFETY: `bytes` is `bytes.len()` readable bytes.
-                unsafe {
-                    acacia_texture2d_create_from_image(bytes.as_ptr(), bytes.len() as i32, 1, out)
-                }
+                unsafe { acacia_texture2d_create_from_image(bytes.as_ptr(), bytes.len() as i32, 1, out) }
             });
             assert_eq!(status, StatusCode::Ok);
             scope.with_mut(|world| {
@@ -250,24 +234,14 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
                     .expect("the handle names the new texture");
                 assert_eq!(texture.format, RuntimeTextureFormat::RGBA8Srgb);
                 assert_eq!(texture.cpu_buffer, rows());
-                assert!(
-                    texture.gpu_texture.is_some(),
-                    "the texture is drawable at once"
-                );
+                assert!(texture.gpu_texture.is_some(), "the texture is drawable at once");
                 assert!(!texture.gpu_dirty);
             });
 
-            let wide = atex(
-                ImageFormat::Rgba8,
-                max + 1,
-                1,
-                &vec![0; (max as usize + 1) * 4],
-            );
+            let wide = atex(ImageFormat::Rgba8, max + 1, 1, &vec![0; (max as usize + 1) * 4]);
             let (status, _) = out_value(|out| {
                 // SAFETY: `wide` is `wide.len()` readable bytes.
-                unsafe {
-                    acacia_texture2d_create_from_image(wide.as_ptr(), wide.len() as i32, 1, out)
-                }
+                unsafe { acacia_texture2d_create_from_image(wide.as_ptr(), wide.len() as i32, 1, out) }
             });
             assert_eq!(status, StatusCode::InvalidArgument);
             let message = peek_last_error();
@@ -280,7 +254,6 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
     }
 
     if let Some(gpu) = world.remove_resource::<GpuDevice>() {
-        gpu.poll_and_destroy()
-            .expect("texture GPU resources retire");
+        gpu.poll_and_destroy().expect("texture GPU resources retire");
     }
 }

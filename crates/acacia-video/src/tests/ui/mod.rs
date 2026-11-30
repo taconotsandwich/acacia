@@ -55,10 +55,7 @@ fn video_index(canvas: &acacia_ui_mount::MountedUiInstance) -> u32 {
 }
 
 fn set_video_value(world: &mut World, entity: acacia_core::Entity, key: &str, value: &str) {
-    let canvas = world
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(entity)
-        .expect("canvas");
+    let canvas = world.resource_mut::<UiDocumentStore>().get_mut(entity).expect("canvas");
     canvas.set_value_at(video_index(canvas), key, value);
 }
 
@@ -66,11 +63,7 @@ fn set_video_src(world: &mut World, entity: acacia_core::Entity, src: &str) {
     set_video_value(world, entity, "src", src);
 }
 
-fn control(
-    world: &mut World,
-    entity: acacia_core::Entity,
-    action: impl FnOnce(&mut crate::VideoSurface<'_>),
-) {
+fn control(world: &mut World, entity: acacia_core::Entity, action: impl FnOnce(&mut crate::VideoSurface<'_>)) {
     let state = world.resource_mut::<VideoState>();
     let token = state
         .surface_ids()
@@ -91,11 +84,10 @@ fn reload_document(world: &mut World, entity: acacia_core::Entity, markup: &str)
 }
 
 fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
-    let manifest =
-        acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
-            .expect("video authoring manifest");
-    let doc = acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest)
-        .expect("video document compiles");
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
+        .expect("video authoring manifest");
+    let doc =
+        acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest).expect("video document compiles");
     build_canvas_state_from_doc(
         &doc,
         None,
@@ -135,20 +127,12 @@ fn update_until(world: &mut World, condition: impl Fn(&World) -> bool) {
         if condition(world) {
             return;
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "video update timed out"
-        );
+        assert!(std::time::Instant::now() < deadline, "video update timed out");
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 
-fn install_catalog_video(
-    world: &mut World,
-    key: &str,
-    asset_id: acacia_core::AssetId,
-    bytes: &[u8],
-) {
+fn install_catalog_video(world: &mut World, key: &str, asset_id: acacia_core::AssetId, bytes: &[u8]) {
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
 schema = 1
@@ -181,9 +165,7 @@ keys = ["{key}"]
 fn creates_streaming_playback_and_marks_node() {
     let key = "project://assets/videos/intro.webm";
     let asset_id = acacia_core::AssetId::new();
-    let markup = format!(
-        "<Panel name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></Panel>"
-    );
+    let markup = format!("<Panel name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></Panel>");
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, asset_id, WEBM);
 
@@ -281,14 +263,10 @@ fn supports_multiple_video_surfaces() {
         assert_eq!(state.sessions.len(), 2);
         let ids: Vec<_> = state.sessions.keys().cloned().collect();
         let scratch = world.resource::<VideoUiScratch>();
-        let keys: std::collections::HashSet<_> =
-            ids.iter().map(|id| scratch.surface_keys[id]).collect();
+        let keys: std::collections::HashSet<_> = ids.iter().map(|id| scratch.surface_keys[id]).collect();
         assert_eq!(keys.len(), 2);
-        let asset_ids: std::collections::HashSet<_> = state
-            .sessions
-            .values()
-            .map(|session| session.clip().id())
-            .collect();
+        let asset_ids: std::collections::HashSet<_> =
+            state.sessions.values().map(|session| session.clip().id()).collect();
         assert_eq!(
             asset_ids.len(),
             2,
@@ -305,16 +283,12 @@ fn supports_multiple_video_surfaces() {
 
     std::fs::write(&first, FULL_RANGE).expect("replace only the first source");
     update_until(&mut world, |world| {
-        world
-            .resource::<VideoState>()
-            .sessions
-            .values()
-            .any(|session| {
-                session.src() == first_src
-                    && session.presented().is_some_and(|presented| {
-                        presented.frame.color.range == crate::decode::ColorRange::Full
-                    })
-            })
+        world.resource::<VideoState>().sessions.values().any(|session| {
+            session.src() == first_src
+                && session
+                    .presented()
+                    .is_some_and(|presented| presented.frame.color.range == crate::decode::ColorRange::Full)
+        })
     });
     let second_range = world
         .resource::<VideoState>()
@@ -334,10 +308,7 @@ fn supports_multiple_video_surfaces() {
 
 #[test]
 fn missing_source_reports_error() {
-    let video = std::env::temp_dir().join(format!(
-        "acacia-video-ui-missing-{}.webm",
-        acacia_core::AssetId::new()
-    ));
+    let video = std::env::temp_dir().join(format!("acacia-video-ui-missing-{}.webm", acacia_core::AssetId::new()));
     std::fs::remove_file(&video).ok();
     let markup = format!(
         "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
@@ -512,18 +483,12 @@ fn playback_survives_reorder(tag: &str, video_attrs: &str) -> (bool, u32) {
 fn an_authored_id_keeps_the_playback_when_the_document_is_reordered() {
     let (survived, dom_index) = playback_survives_reorder("reorder-id", "id=\"intro\"");
     assert_eq!(dom_index, 3, "the reload was supposed to move the element");
-    assert!(
-        survived,
-        "the playback should follow the element, not its index"
-    );
+    assert!(survived, "the playback should follow the element, not its index");
 }
 
 #[test]
 fn without_an_authored_id_the_playback_follows_the_index() {
     let (survived, dom_index) = playback_survives_reorder("reorder-noid", "");
     assert_eq!(dom_index, 3, "the reload was supposed to move the element");
-    assert!(
-        !survived,
-        "a positional surface is rebuilt when its index moves"
-    );
+    assert!(!survived, "a positional surface is rebuilt when its index moves");
 }

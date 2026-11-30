@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 
 use super::catch_callback;
 use crate::{
-    EditorTool, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse,
-    plugins::PluginScope, tool::EDITOR_TOOL_FACTORIES,
+    EditorTool, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse, plugins::PluginScope,
+    tool::EDITOR_TOOL_FACTORIES,
 };
 
 #[derive(Clone)]
@@ -25,10 +25,7 @@ struct State {
 #[derive(Default)]
 pub(super) struct Tools(RefCell<State>);
 
-fn call<T>(
-    entry: &Entry,
-    callback: impl FnOnce(&mut dyn EditorTool) -> Result<T, String>,
-) -> Result<T, String> {
+fn call<T>(entry: &Entry, callback: impl FnOnce(&mut dyn EditorTool) -> Result<T, String>) -> Result<T, String> {
     catch_callback(|| {
         let mut tool = entry
             .tool
@@ -53,9 +50,14 @@ impl Tools {
             if !self.0.borrow().enabled {
                 break;
             }
-            let declared = plugins.declarations().filter(|entry|
-                entry.plugin == factory.plugin && matches!(entry.kind, EditorDeclarationKind::Tool(tool) if tool.id == factory.id)
-            ).count() == 1;
+            let declared = plugins
+                .declarations()
+                .filter(|entry| {
+                    entry.plugin == factory.plugin
+                        && matches!(entry.kind, EditorDeclarationKind::Tool(tool) if tool.id == factory.id)
+                })
+                .count()
+                == 1;
             if !declared || self.contains(factory.id) {
                 failures.push(format!(
                     "Editor tool '{}' needs exactly one declaration and factory",
@@ -75,17 +77,11 @@ impl Tools {
                 Ok(entry) if self.0.borrow().enabled => self.0.borrow_mut().entries.push(entry),
                 Ok(entry) => {
                     if let Err(error) = call(&entry, |tool| tool.on_disable()) {
-                        failures.push(format!(
-                            "Editor tool '{}' failed to disable: {error}",
-                            entry.id
-                        ));
+                        failures.push(format!("Editor tool '{}' failed to disable: {error}", entry.id));
                     }
                     break;
                 }
-                Err(error) => failures.push(format!(
-                    "Editor tool '{}' failed to enable: {error}",
-                    factory.id
-                )),
+                Err(error) => failures.push(format!("Editor tool '{}' failed to enable: {error}", factory.id)),
             }
         }
         failures
@@ -154,8 +150,7 @@ impl Tools {
         let Some(entry) = self.active() else {
             return Ok(json!(ToolResponse::Ignored));
         };
-        let event: ToolPointerEvent =
-            serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+        let event: ToolPointerEvent = serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
         let response = call(&entry, |tool| tool.on_pointer(&event))?;
         Ok(json!(if self.is_active(&entry) {
             response
@@ -173,11 +168,8 @@ impl Tools {
         };
         let event = ToolKeyEvent {
             key,
-            pressed: arguments["pressed"]
-                .as_bool()
-                .ok_or("Missing tool key state")?,
-            modifiers: serde_json::from_value(arguments["modifiers"].clone())
-                .map_err(|error| error.to_string())?,
+            pressed: arguments["pressed"].as_bool().ok_or("Missing tool key state")?,
+            modifiers: serde_json::from_value(arguments["modifiers"].clone()).map_err(|error| error.to_string())?,
         };
         let response = call(&entry, |tool| tool.on_key(&event))?;
         Ok(json!(if self.is_active(&entry) {
@@ -210,17 +202,11 @@ impl Tools {
         if let Some(active) = active
             && let Err(error) = call(&active, |tool| tool.on_will_be_deactivated())
         {
-            failures.push(format!(
-                "Editor tool '{}' failed to deactivate: {error}",
-                active.id
-            ));
+            failures.push(format!("Editor tool '{}' failed to deactivate: {error}", active.id));
         }
         for entry in entries {
             if let Err(error) = call(&entry, |tool| tool.on_disable()) {
-                failures.push(format!(
-                    "Editor tool '{}' failed to disable: {error}",
-                    entry.id
-                ));
+                failures.push(format!("Editor tool '{}' failed to disable: {error}", entry.id));
             }
             if let Err(error) = catch_callback(|| {
                 drop(entry);

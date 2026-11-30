@@ -47,8 +47,7 @@ pub fn probe(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
 }
 
 fn probe_wav(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
-    let (format, _, frames) =
-        acacia_audio_core::wav_format::WavFormat::read(&mut std::io::Cursor::new(bytes))?;
+    let (format, _, frames) = acacia_audio_core::wav_format::WavFormat::read(&mut std::io::Cursor::new(bytes))?;
     Ok(AudioProbe {
         codec: AudioCodec::Wav,
         sample_rate: format.sample_rate,
@@ -67,11 +66,10 @@ fn probe_flac(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
         return Err(decode_error("FLAC stream does not start with STREAMINFO"));
     }
     let info = &info[4..];
-    let sample_rate =
-        (u32::from(info[10]) << 12) | (u32::from(info[11]) << 4) | (u32::from(info[12]) >> 4);
+    let sample_rate = (u32::from(info[10]) << 12) | (u32::from(info[11]) << 4) | (u32::from(info[12]) >> 4);
     let channels = u16::from((info[12] >> 1) & 0x7) + 1;
-    let total = (u64::from(info[13] & 0x0F) << 32)
-        | u64::from(u32::from_be_bytes([info[14], info[15], info[16], info[17]]));
+    let total =
+        (u64::from(info[13] & 0x0F) << 32) | u64::from(u32::from_be_bytes([info[14], info[15], info[16], info[17]]));
     if sample_rate == 0 {
         return Err(decode_error("FLAC sample rate is zero"));
     }
@@ -93,9 +91,7 @@ fn probe_qoa(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
     let frame_samples = usize::from(u16::from_be_bytes([header[8], header[9]]));
     let frame_size = usize::from(u16::from_be_bytes([header[10], header[11]]));
     if channels == 0 || sample_rate == 0 {
-        return Err(decode_error(
-            "QOA frame header has no channels or sample rate",
-        ));
+        return Err(decode_error("QOA frame header has no channels or sample rate"));
     }
     if frame_samples == 0 || frame_samples > QOA_FRAME_SAMPLES {
         return Err(decode_error("QOA frame sample count is out of range"));
@@ -106,12 +102,9 @@ fn probe_qoa(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
         ));
     }
     let slices = frame_samples.div_ceil(QOA_SLICE_SAMPLES);
-    let expected_size =
-        QOA_FRAME_HEADER_LEN + usize::from(channels) * (QOA_LMS_BYTES + slices * QOA_SLICE_BYTES);
+    let expected_size = QOA_FRAME_HEADER_LEN + usize::from(channels) * (QOA_LMS_BYTES + slices * QOA_SLICE_BYTES);
     if frame_size != expected_size {
-        return Err(decode_error(
-            "QOA frame size does not match its sample count",
-        ));
+        return Err(decode_error("QOA frame size does not match its sample count"));
     }
     let frame_end = 8usize
         .checked_add(frame_size)
@@ -206,9 +199,7 @@ pub(crate) fn parse_opus_head(packet: &[u8]) -> Result<OpusHead, AudioError> {
         .ok_or_else(|| decode_error("OpusHead packet is truncated"))?;
     if head[8] >> 4 != 0 {
         let version = head[8];
-        return Err(decode_error(&format!(
-            "OpusHead version {version} is not supported"
-        )));
+        return Err(decode_error(&format!("OpusHead version {version} is not supported")));
     }
     let channels = u16::from(head[9]);
     if channels == 0 {
@@ -223,8 +214,7 @@ pub(crate) fn parse_opus_head(packet: &[u8]) -> Result<OpusHead, AudioError> {
 }
 
 fn probe_ogg(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
-    let page =
-        parse_ogg_page(bytes, 0).ok_or_else(|| decode_error("Ogg first page is truncated"))?;
+    let page = parse_ogg_page(bytes, 0).ok_or_else(|| decode_error("Ogg first page is truncated"))?;
     let packet = page.first_packet();
     let end = ogg_stream_end(bytes, page.serial);
     if packet.starts_with(b"OpusHead") {

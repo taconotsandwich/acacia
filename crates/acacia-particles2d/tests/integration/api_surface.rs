@@ -1,12 +1,12 @@
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use acacia_particles2d::{
-    CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D, ParticleCollisionEvent2D,
-    ParticleDeathEvent2D, ParticleSystemFinishedEvent2D,
+    CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D, ParticleCollisionEvent2D, ParticleDeathEvent2D,
+    ParticleSystemFinishedEvent2D,
 };
 use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle,
-    ParticleBackend, ParticleEffect, SeedMode, StopBehavior,
+    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle, ParticleBackend,
+    ParticleEffect, SeedMode, StopBehavior,
 };
 
 /// Pin the controls every particle system shares. `$vec` is its vector type,
@@ -99,10 +99,8 @@ macro_rules! lock_records {
         let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_lifetime;
         let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_size;
         let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_rotation;
-        let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> =
-            EmitParams::<$vec>::with_angular_velocity;
-        let _: fn(EmitParams<$vec>, glam::Vec4) -> EmitParams<$vec> =
-            EmitParams::<$vec>::with_color;
+        let _: fn(EmitParams<$vec>, f32) -> EmitParams<$vec> = EmitParams::<$vec>::with_angular_velocity;
+        let _: fn(EmitParams<$vec>, glam::Vec4) -> EmitParams<$vec> = EmitParams::<$vec>::with_color;
         let _: fn(EmitParams<$vec>) -> EmitParams<$vec> = EmitParams::<$vec>::with_shape_offset;
 
         let _: fn($vec, $vec, f32) -> Particle<$vec> = Particle::<$vec>::new;
@@ -133,13 +131,11 @@ fn the_2d_emitter_api_is_locked() {
 #[test]
 fn events_name_their_emitter_in_two_dimensions() {
     let emitter = acacia_core::Entity::new(7, 1);
-    let death =
-        ParticleDeathEvent2D::new(emitter, glam::Vec2::new(1.0, 2.0), glam::Vec2::NEG_Y, 2.5);
+    let death = ParticleDeathEvent2D::new(emitter, glam::Vec2::new(1.0, 2.0), glam::Vec2::NEG_Y, 2.5);
     assert_eq!(death.position, glam::Vec2::new(1.0, 2.0));
     assert_eq!(death.lifetime, 2.5);
     assert_eq!(death.emitter, emitter);
-    let hit =
-        ParticleCollisionEvent2D::new(emitter, glam::Vec2::ZERO, glam::Vec2::Y, Some(emitter));
+    let hit = ParticleCollisionEvent2D::new(emitter, glam::Vec2::ZERO, glam::Vec2::Y, Some(emitter));
     assert_eq!(hit.collided, Some(emitter));
     assert_eq!(
         ParticleCollisionEvent2D::new(emitter, glam::Vec2::ZERO, glam::Vec2::Y, None).collided,

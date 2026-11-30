@@ -19,10 +19,7 @@ mod managed;
 #[test]
 #[ignore = "builds the audio acceptance project and executes the production native script host"]
 fn native_offline_audio_preserves_signals_clocks_recordings_and_cleanup() {
-    let directory = project_support::QualificationDirectory::new(
-        "ACACIA_AUDIO_TEST_PROJECT",
-        "audio-acceptance",
-    );
+    let directory = project_support::QualificationDirectory::new("ACACIA_AUDIO_TEST_PROJECT", "audio-acceptance");
     write_project(&directory.project);
     let mut request = TestRunRequest::new(&directory.project);
     request.tags = vec!["audio".into(), "native".into(), "offline".into()];
@@ -74,13 +71,7 @@ fn check_report(report: &TestRunReport, languages: &[TestLanguage]) {
                 .expect("retain the recorded WAV, including its finalized header");
             assert!(fs::metadata(path).unwrap().len() > 44);
         } else {
-            assert!(
-                observation("signal")["drift_frames"]
-                    .as_f64()
-                    .unwrap()
-                    .abs()
-                    < 1e-6
-            );
+            assert!(observation("signal")["drift_frames"].as_f64().unwrap().abs() < 1e-6);
             assert_eq!(observation("signal")["clock_pause_verified"], true);
             let processing = observation("time_pitch");
             assert_eq!(processing["qualities"], 3);
@@ -95,10 +86,7 @@ fn check_report(report: &TestRunReport, languages: &[TestLanguage]) {
         }
     }
     assert!(report.artifact_root.join("results.json").is_file());
-    println!(
-        "Audio acceptance report: {}",
-        report.artifact_root.display()
-    );
+    println!("Audio acceptance report: {}", report.artifact_root.display());
 }
 
 fn write_project(project: &Path) {
@@ -111,26 +99,14 @@ fn write_project(project: &Path) {
     }
     for (name, contents) in [
         ("acacia.toml", include_str!("audio_project/acacia.toml")),
-        (
-            "assets/worlds/audio.acacia",
-            include_str!("audio_project/audio.acacia"),
-        ),
+        ("assets/worlds/audio.acacia", include_str!("audio_project/audio.acacia")),
         (
             "settings/project/audio_mixer.acaciadata",
             include_str!("audio_project/audio_mixer.acaciadata"),
         ),
-        (
-            "scripts/src/lib.rs",
-            include_str!("audio_project/lib.rs.in"),
-        ),
-        (
-            "scripts/src/evidence.rs",
-            include_str!("audio_project/evidence.rs.in"),
-        ),
-        (
-            "scripts/src/offline.rs",
-            include_str!("audio_project/offline.rs.in"),
-        ),
+        ("scripts/src/lib.rs", include_str!("audio_project/lib.rs.in")),
+        ("scripts/src/evidence.rs", include_str!("audio_project/evidence.rs.in")),
+        ("scripts/src/offline.rs", include_str!("audio_project/offline.rs.in")),
         (
             "scripts/src/time_pitch.rs",
             include_str!("audio_project/time_pitch.rs.in"),

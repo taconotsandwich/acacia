@@ -24,10 +24,7 @@ impl ReportSlot {
 
     /// Take the last reported message, if any.
     pub(crate) fn take(&self) -> Option<String> {
-        self.detail
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
+        self.detail.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
 
     /// Record the message managed code passed, replacing any earlier one. The
@@ -37,8 +34,7 @@ impl ReportSlot {
             Ok(bytes) => String::from_utf8_lossy(bytes).trim().to_owned(),
             Err(error) => format!("the {} could not be read: {error}", self.what),
         };
-        *self.detail.lock().unwrap_or_else(PoisonError::into_inner) =
-            (!detail.is_empty()).then_some(detail);
+        *self.detail.lock().unwrap_or_else(PoisonError::into_inner) = (!detail.is_empty()).then_some(detail);
     }
 }
 

@@ -19,10 +19,7 @@ fn compose(chain: &[TransformData3D]) -> TransformData3D {
         rotation: Quat::from_array(local.rotation),
         scale: local.scale.into(),
     });
-    let mut global = locals
-        .next()
-        .expect("the chain holds the target")
-        .to_global();
+    let mut global = locals.next().expect("the chain holds the target").to_global();
     for local in locals {
         global = global.combined_with_local(&local);
     }

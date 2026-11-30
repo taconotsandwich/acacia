@@ -48,11 +48,7 @@ fn chart_layout_keeps_geometry_outside_its_changed_placement() {
             state.geometry_cache.get(node).is_some(),
             "unchanged geometry for {node} survives layout"
         );
-        assert!(
-            !state.nodes[node as usize]
-                .dirty
-                .contains(DirtyFlags::PAINT_DIRTY)
-        );
+        assert!(!state.nodes[node as usize].dirty.contains(DirtyFlags::PAINT_DIRTY));
     }
 }
 
@@ -63,18 +59,12 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
             "data-item-key=\"$key\"",
             "data-item-key=\"$key\" data-bind-text=\"$item.label\"",
         )
-        .replace(
-            ".bar { flex-shrink:0; width:1px;",
-            ".bar { flex-shrink:0; width:180px;",
-        );
+        .replace(".bar { flex-shrink:0; width:1px;", ".bar { flex-shrink:0; width:180px;");
     let label = acacia_ui_api::UiCollectionFieldId::from_name("label");
     let record = |value| {
         UiCollectionRecord::new(
             key(value),
-            vec![(
-                label,
-                acacia_ui_mount::UiBindingValue::Text("same label".into()),
-            )],
+            vec![(label, acacia_ui_mount::UiBindingValue::Text("same label".into()))],
         )
     };
     let (mut world, entity) = fixture_with(&markup, 0);
@@ -106,10 +96,7 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
             .unwrap(),
         node
     );
-    let shapes = take()
-        .into_iter()
-        .filter(|work| matches!(work, Work::Shape(_)))
-        .count();
+    let shapes = take().into_iter().filter(|work| matches!(work, Work::Shape(_))).count();
     assert_eq!(
         shapes, 0,
         "reset and rebinding are not new final text/font/width inputs"
@@ -127,8 +114,7 @@ fn reinstalling_outer_lines_keeps_an_embedded_contexts_independent_shape() {
     let (mut world, entity) = fixture_with(markup, 0);
     let nested = node_index(&world, entity, "#chart");
     let handle = canvas(&world, entity).element_handle("chart").unwrap();
-    acacia_ui_mount::set_presentation_text(state_mut(&mut world, entity), handle, "nested")
-        .unwrap();
+    acacia_ui_mount::set_presentation_text(state_mut(&mut world, entity), handle, "nested").unwrap();
     settle(&mut world);
     assert!(canvas(&world, entity).shaped_text.contains_key(&nested));
     let outer = node_index(&world, entity, "#outer");
@@ -147,10 +133,7 @@ fn viewport_invalidation_keeps_unchanged_geometry_available_for_replay() {
     acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(state_mut(&mut world, entity));
     ui_layout_system(&mut world);
     assert!(
-        canvas(&world, entity)
-            .geometry_cache
-            .get(hierarchy)
-            .is_some(),
+        canvas(&world, entity).geometry_cache.get(hierarchy).is_some(),
         "unchanged geometry must not disappear between layout and paint"
     );
 }

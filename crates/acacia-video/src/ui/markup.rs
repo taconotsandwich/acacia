@@ -2,16 +2,8 @@ use crate::instance::VideoSurfaceId;
 use crate::presentation::{VideoFit, parse_alignment};
 use acacia_ui_mount::{UiExtensionElement, UiExtensionElements};
 
-pub(super) fn surface_id(
-    elements: &UiExtensionElements<'_>,
-    element: UiExtensionElement,
-) -> VideoSurfaceId {
-    match elements
-        .authored_id(element)
-        .ok()
-        .flatten()
-        .filter(|id| !id.is_empty())
-    {
+pub(super) fn surface_id(elements: &UiExtensionElements<'_>, element: UiExtensionElement) -> VideoSurfaceId {
+    match elements.authored_id(element).ok().flatten().filter(|id| !id.is_empty()) {
         Some(id) => VideoSurfaceId::authored(element.canvas, id),
         None => VideoSurfaceId::positional(element.canvas, element.node),
     }
@@ -35,10 +27,7 @@ pub(crate) struct AuthoredSurface {
     pub(super) poster_when_stopped: Option<bool>,
 }
 
-pub(super) fn authored_surface(
-    elements: &UiExtensionElements<'_>,
-    element: UiExtensionElement,
-) -> AuthoredSurface {
+pub(super) fn authored_surface(elements: &UiExtensionElements<'_>, element: UiExtensionElement) -> AuthoredSurface {
     let attr = |name| elements.value(element, name).ok().flatten();
     AuthoredSurface {
         src: attr("src").unwrap_or("").to_string(),

@@ -57,18 +57,10 @@ fn nullable_elements_write_null() {
 #[test]
 fn sets_sort_and_reject_repeats() {
     let numbers = BTreeSet::from([10_i32, -2, 7]);
-    let sorted = Value::Array(vec![
-        Value::Integer(-2),
-        Value::Integer(7),
-        Value::Integer(10),
-    ]);
+    let sorted = Value::Array(vec![Value::Integer(-2), Value::Integer(7), Value::Integer(10)]);
     assert_eq!(written(numbers.clone()), Ok(sorted.clone()));
     assert_eq!(read::<BTreeSet<i32>>(&sorted), Ok(numbers));
-    let names = BTreeSet::from([
-        None,
-        Some(String::from("zeta")),
-        Some(String::from("Alpha")),
-    ]);
+    let names = BTreeSet::from([None, Some(String::from("zeta")), Some(String::from("Alpha"))]);
     assert_eq!(
         written(names),
         Ok(Value::Array(vec![null(), text("Alpha"), text("zeta")]))
@@ -76,10 +68,7 @@ fn sets_sort_and_reject_repeats() {
     let repeat = Value::Array(vec![Value::Integer(1), Value::Integer(1)]);
     assert_eq!(
         failure::<BTreeSet<i32>>(&repeat),
-        (
-            String::from("[1]"),
-            String::from("the element appears twice.")
-        )
+        (String::from("[1]"), String::from("the element appears twice."))
     );
 }
 
@@ -90,11 +79,7 @@ fn dictionaries_write_in_utf8_key_order() {
         (10, String::from("back")),
         (-1, String::from("off")),
     ]);
-    let tree = table(&[
-        ("-1", text("off")),
-        ("10", text("back")),
-        ("2", text("main")),
-    ]);
+    let tree = table(&[("-1", text("off")), ("10", text("back")), ("2", text("main"))]);
     assert_eq!(written(slots.clone()), Ok(tree.clone()));
     assert_eq!(read::<BTreeMap<i32, String>>(&tree), Ok(slots));
     let costs = BTreeMap::from([(String::from("$gold"), 5_i32)]);
@@ -120,10 +105,7 @@ fn dictionary_keys_fail_with_their_stored_text() {
     let decoded_twice = table(&[("Fire", Value::Float(0.5)), ("fire", Value::Float(0.25))]);
     assert_eq!(
         failure::<BTreeMap<Damage, f32>>(&decoded_twice),
-        (
-            String::from("[\"fire\"]"),
-            String::from("the key appears twice.")
-        )
+        (String::from("[\"fire\"]"), String::from("the key appears twice."))
     );
 }
 
@@ -132,15 +114,10 @@ fn dictionary_keys_fail_with_their_stored_text() {
 fn hash_collections_write_the_same_trees() {
     use std::collections::{HashMap, HashSet};
     let numbers: HashSet<i32> = HashSet::from([10, -2, 7]);
-    let sorted = Value::Array(vec![
-        Value::Integer(-2),
-        Value::Integer(7),
-        Value::Integer(10),
-    ]);
+    let sorted = Value::Array(vec![Value::Integer(-2), Value::Integer(7), Value::Integer(10)]);
     assert_eq!(written(numbers.clone()), Ok(sorted.clone()));
     assert_eq!(read::<HashSet<i32>>(&sorted), Ok(numbers));
-    let slots: HashMap<i32, String> =
-        HashMap::from([(2, String::from("main")), (-1, String::from("off"))]);
+    let slots: HashMap<i32, String> = HashMap::from([(2, String::from("main")), (-1, String::from("off"))]);
     let tree = table(&[("-1", text("off")), ("2", text("main"))]);
     assert_eq!(written(slots.clone()), Ok(tree.clone()));
     assert_eq!(read::<HashMap<i32, String>>(&tree), Ok(slots));

@@ -14,9 +14,7 @@ use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
-use acacia_audio_voice::{
-    voice::preset::AudioPreset, voice::preset::EffectPreset, voice::routing::VoiceSend,
-};
+use acacia_audio_voice::{voice::preset::AudioPreset, voice::preset::EffectPreset, voice::routing::VoiceSend};
 
 use super::*;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
@@ -42,15 +40,7 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
     let dry = mixer.find_bus("dry").unwrap();
     let wet = mixer.find_bus("wet").unwrap();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    run.audio
-        .play(
-            &clip(),
-            &PlayOptions {
-                bus: dry,
-                ..looping()
-            },
-        )
-        .unwrap();
+    run.audio.play(&clip(), &PlayOptions { bus: dry, ..looping() }).unwrap();
     run.render(39);
     mixer
         .apply_preset(
@@ -161,13 +151,11 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
         };
         #[cfg(feature = "convolution")]
         let config = match config {
-            DspEffectConfig::ConvolutionReverb { mix, gain_db, .. } => {
-                DspEffectConfig::ConvolutionReverb {
-                    ir: "builtin-preset-room".into(),
-                    mix,
-                    gain_db,
-                }
-            }
+            DspEffectConfig::ConvolutionReverb { mix, gain_db, .. } => DspEffectConfig::ConvolutionReverb {
+                ir: "builtin-preset-room".into(),
+                mix,
+                gain_db,
+            },
             config => config,
         };
         let mut run = Run::new();
@@ -213,10 +201,7 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
         capture.stop();
         let log = capture.snapshot();
         assert_eq!(log.status.unavailable, 0, "{kind:?}");
-        assert!(
-            run.samples.iter().any(|sample| sample.abs() > 0.001),
-            "{kind:?}"
-        );
+        assert!(run.samples.iter().any(|sample| sample.abs() > 0.001), "{kind:?}");
         assert_eq!(replay(log, &[3, 71, 1009]), run.samples, "{kind:?}");
     }
 }
@@ -264,9 +249,7 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
     let effect = run.audio.effect_handle(voice, 2).unwrap();
     run.audio.move_effect(effect, 0).unwrap();
     run.render(193);
-    run.audio
-        .apply_preset(voice, &AudioPreset::default())
-        .unwrap();
+    run.audio.apply_preset(voice, &AudioPreset::default()).unwrap();
     run.render(97);
     capture.stop();
     let log = capture.snapshot();
@@ -295,18 +278,11 @@ fn command_capture_replay_tracks_automation_modulator_restarts_and_live_time_str
         min: 0.4,
         max: 1.0,
     });
-    let modulator = run
-        .audio
-        .set_modulator(voice, 0, Some(modulation))
-        .unwrap()
-        .unwrap();
+    let modulator = run.audio.set_modulator(voice, 0, Some(modulation)).unwrap().unwrap();
     run.render(173);
     run.audio.set_tempo(voice, 0.75).unwrap();
     run.audio
-        .schedule_automation(
-            ClockAutomationTarget::VoiceTransposition(voice),
-            &points(-3.0, 4.0),
-        )
+        .schedule_automation(ClockAutomationTarget::VoiceTransposition(voice), &points(-3.0, 4.0))
         .unwrap();
     run.render(4096);
     run.audio.restart_modulator(modulator).unwrap();
@@ -388,22 +364,10 @@ fn command_capture_replay_owns_resampled_impulses_and_preserves_reload_automatio
             &points(-1.0, -16.0),
         )
         .unwrap();
-    let first = AudioClip::buffered(
-        vec![0.25, -0.5, 0.75, 0.5].into(),
-        24000,
-        1,
-        4,
-        4.0 / 24000.0,
-    );
+    let first = AudioClip::buffered(vec![0.25, -0.5, 0.75, 0.5].into(), 24000, 1, 4, 4.0 / 24000.0);
     run.audio.set_impulse_response(effect, &first).unwrap();
     run.render(193);
-    let second = AudioClip::buffered(
-        vec![0.75, 0.0, -0.4, 0.2].into(),
-        48000,
-        1,
-        4,
-        4.0 / 48000.0,
-    );
+    let second = AudioClip::buffered(vec![0.75, 0.0, -0.4, 0.2].into(), 48000, 1, 4, 4.0 / 48000.0);
     run.audio.set_impulse_response(effect, &second).unwrap();
     run.render(7000);
     capture.stop();
@@ -418,8 +382,7 @@ fn command_capture_replay_owns_resampled_impulses_and_preserves_reload_automatio
     for record in &mut invalid.commands {
         if let RecordedAudioCommand::Prepared { command } = &mut record.command
             && let RecordedPreparedCommand::SetEffect {
-                effect: Some(effect),
-                ..
+                effect: Some(effect), ..
             } = command.as_mut()
             && let Some(impulse) = &mut effect.preparation.impulse
         {

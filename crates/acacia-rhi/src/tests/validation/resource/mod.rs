@@ -3,17 +3,13 @@ use super::{
     validate_texture_descriptor, validate_texture_view,
 };
 use crate::{
-    AddressMode, BufferDescriptor, BufferUsages, Extent3d, Fact, FilterMode, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimits, MemoryIntent, MipmapFilterMode, QuerySetDescriptor,
-    QueryType, RhiError, SamplerBorderColor, SamplerDescriptor, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
-    TextureUsages, TextureViewDescriptor, TextureViewDimension,
+    AddressMode, BufferDescriptor, BufferUsages, Extent3d, Fact, FilterMode, GraphicsCapabilities, GraphicsFeatures,
+    GraphicsLimits, MemoryIntent, MipmapFilterMode, QuerySetDescriptor, QueryType, RhiError, SamplerBorderColor,
+    SamplerDescriptor, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFeatures, TextureUsages, TextureViewDescriptor, TextureViewDimension,
 };
 
-fn capabilities_with(
-    formats: &[TextureFormat],
-    features: GraphicsFeatures,
-) -> GraphicsCapabilities {
+fn capabilities_with(formats: &[TextureFormat], features: GraphicsFeatures) -> GraphicsCapabilities {
     GraphicsCapabilities {
         features,
         limits: GraphicsLimits::default(),
@@ -49,11 +45,7 @@ fn texture_descriptor(dimension: TextureDimension) -> TextureDescriptor {
         size: Extent3d {
             width: 8,
             height: 8,
-            depth_or_array_layers: if dimension == TextureDimension::D3 {
-                8
-            } else {
-                1
-            },
+            depth_or_array_layers: if dimension == TextureDimension::D3 { 8 } else { 1 },
         },
         mip_level_count: 1,
         sample_count: 1,
@@ -140,10 +132,7 @@ fn mapped_read_buffer_regression_requires_copy_dst_and_cpu_readback() {
     );
     assert!(
         validate_buffer_descriptor(
-            &buffer_descriptor(
-                BufferUsages::MAP_READ | BufferUsages::VERTEX,
-                MemoryIntent::CpuReadback,
-            ),
+            &buffer_descriptor(BufferUsages::MAP_READ | BufferUsages::VERTEX, MemoryIntent::CpuReadback,),
             &capabilities,
         )
         .is_err()
@@ -195,8 +184,7 @@ fn texture_extent_limit_regression_uses_typed_errors() {
         4,
     );
 
-    capabilities.limits.max_texture_dimension_1d =
-        GraphicsLimits::default().max_texture_dimension_1d;
+    capabilities.limits.max_texture_dimension_1d = GraphicsLimits::default().max_texture_dimension_1d;
     capabilities.limits.max_texture_dimension_2d = 4;
     let d2 = texture_descriptor(TextureDimension::D2);
     assert_limit(
@@ -206,8 +194,7 @@ fn texture_extent_limit_regression_uses_typed_errors() {
         4,
     );
 
-    capabilities.limits.max_texture_dimension_2d =
-        GraphicsLimits::default().max_texture_dimension_2d;
+    capabilities.limits.max_texture_dimension_2d = GraphicsLimits::default().max_texture_dimension_2d;
     capabilities.limits.max_texture_array_layers = 1;
     let mut array = texture_descriptor(TextureDimension::D2);
     array.size.depth_or_array_layers = 2;
@@ -218,8 +205,7 @@ fn texture_extent_limit_regression_uses_typed_errors() {
         1,
     );
 
-    capabilities.limits.max_texture_array_layers =
-        GraphicsLimits::default().max_texture_array_layers;
+    capabilities.limits.max_texture_array_layers = GraphicsLimits::default().max_texture_array_layers;
     capabilities.limits.max_texture_dimension_3d = 4;
     let d3 = texture_descriptor(TextureDimension::D3);
     assert_limit(
@@ -400,8 +386,7 @@ fn implicit_view_dimension_regression_follows_the_texture() {
 
     let mut single_layer_texture = texture_descriptor(TextureDimension::D2);
     single_layer_texture.size.depth_or_array_layers = 1;
-    let validated =
-        validate_texture_view(&TextureViewDescriptor::default(), &single_layer_texture).unwrap();
+    let validated = validate_texture_view(&TextureViewDescriptor::default(), &single_layer_texture).unwrap();
     assert_eq!(validated.dimension, TextureViewDimension::D2);
 }
 
@@ -437,8 +422,7 @@ fn anisotropic_sampler_regression_requires_linear_filters() {
 fn sampler_border_coherence_regression_is_shared() {
     let capabilities = capabilities_with(
         &[],
-        GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER
-            | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO,
+        GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO,
     );
     let mut descriptor = SamplerDescriptor {
         address_mode_u: AddressMode::ClampToBorder,

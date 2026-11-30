@@ -29,8 +29,7 @@ impl<T: DspEffect> DspEffect for OwnedEffect<T> {
         rate: u32,
         sidechain: Option<super::DspSidechain<'_>>,
     ) {
-        self.processor
-            .process(buffer, frames, channels, rate, sidechain);
+        self.processor.process(buffer, frames, channels, rate, sidechain);
     }
 
     fn sidechain(&self) -> Option<acacia_audio_core::BusId> {

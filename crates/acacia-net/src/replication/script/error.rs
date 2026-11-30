@@ -5,15 +5,9 @@ use thiserror::Error;
 use super::super::schema::SchemaHandshakeError;
 use super::catalog::ScriptFieldStorage;
 use super::snapshot::SCRIPT_SNAPSHOT_V1;
-use super::{
-    MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
-    MAX_SCRIPT_SNAPSHOT_BYTES,
-};
+use super::{MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, MAX_SCRIPT_SNAPSHOT_BYTES};
 
-pub(super) fn nonzero_u64(
-    value: u64,
-    field: &'static str,
-) -> Result<NonZeroU64, ScriptReplicationError> {
+pub(super) fn nonzero_u64(value: u64, field: &'static str) -> Result<NonZeroU64, ScriptReplicationError> {
     NonZeroU64::new(value).ok_or(ScriptReplicationError::ZeroIdentity { field })
 }
 
@@ -31,9 +25,7 @@ pub enum ScriptReplicationError {
     MissingMetadataScript { script_type_id: u64 },
     #[error("field-map/runtime registration set mismatch: metadata {metadata}, runtime {runtime}")]
     RegistrationSetMismatch { metadata: usize, runtime: usize },
-    #[error(
-        "script type {script_type_id:#018x} layout mismatch: metadata {metadata:#018x}, runtime {runtime:#018x}"
-    )]
+    #[error("script type {script_type_id:#018x} layout mismatch: metadata {metadata:#018x}, runtime {runtime:#018x}")]
     LayoutMismatch {
         script_type_id: u64,
         metadata: u64,
@@ -55,17 +47,12 @@ pub enum ScriptReplicationError {
     SnapshotBytesLimit { actual: usize },
     #[error("script reference attachment is empty")]
     EmptyReferenceAttachment,
-    #[error(
-        "script reference attachment byte count {actual} exceeds {MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES}"
-    )]
+    #[error("script reference attachment byte count {actual} exceeds {MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES}")]
     ReferenceAttachmentLimit { actual: usize },
     #[error("script field {field_id} appears more than once")]
     DuplicateField { field_id: NonZeroU32 },
     #[error("script fields are not sorted: {previous} precedes {current}")]
-    NonCanonicalFieldOrder {
-        previous: NonZeroU32,
-        current: NonZeroU32,
-    },
+    NonCanonicalFieldOrder { previous: NonZeroU32, current: NonZeroU32 },
     #[error("script snapshots are not in canonical order at index {index}")]
     NonCanonicalSnapshotOrder { index: usize },
     #[error("invalid script snapshot magic")]
@@ -108,9 +95,7 @@ pub enum ScriptReplicationError {
         expected: ScriptFieldStorage,
         actual: ScriptFieldStorage,
     },
-    #[error(
-        "script field {field_id} replication policy mismatch: expected {expected:?}, got {actual:?}"
-    )]
+    #[error("script field {field_id} replication policy mismatch: expected {expected:?}, got {actual:?}")]
     FieldPolicyMismatch {
         field_id: NonZeroU32,
         expected: acacia_script_fields::ReplicationPolicy,

@@ -39,9 +39,7 @@ fn type_text(app: &mut App, text: &str) {
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
-        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-            text.into(),
-        )),
+        kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(text.into())),
     });
     app.update();
     app.world
@@ -99,11 +97,7 @@ fn assert_return_keeps_focus(
     viewport::keys(app, &[("Enter", true), ("Enter", false)]);
     let edited = row(thread, key);
     assert_eq!(shown(&edited, local), committed, "Return commits {key}");
-    assert_eq!(
-        focused(app),
-        Some(field),
-        "Return keeps focus in {key} {local}"
-    );
+    assert_eq!(focused(app), Some(field), "Return keeps focus in {key} {local}");
     assert_eq!(
         fields::element(app, entity, &edited, local),
         field,
@@ -138,9 +132,7 @@ fn assert_return_keeps_focus(
 /// element in each array.
 fn tuning() -> (App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -168,9 +160,7 @@ fn tuning() -> (App, SessionThread, acacia_core::Entity) {
                 },
             ),
         ] {
-            descriptor
-                .fields
-                .push(acacia_api_desc::field_descriptor!(key, key, ty));
+            descriptor.fields.push(acacia_api_desc::field_descriptor!(key, key, ty));
         }
         let mut manifest = acacia_api_manifest::DescriptorManifest::new();
         manifest.components.push(descriptor);
@@ -178,11 +168,7 @@ fn tuning() -> (App, SessionThread, acacia_core::Entity) {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(
-            session
-                .attach_component_to_node(&node, "Tuning")
-                .is_success()
-        );
+        assert!(session.attach_component_to_node(&node, "Tuning").is_success());
         for array in ["samples", "waypoints"] {
             let result = session.mutate_node_component_array(
                 &node,
@@ -201,14 +187,7 @@ fn tuning() -> (App, SessionThread, acacia_core::Entity) {
 #[test]
 fn return_in_a_scalar_field_keeps_focus_and_the_typed_text() {
     let (mut app, thread, entity) = tuning();
-    assert_return_keeps_focus(
-        &mut app,
-        &thread,
-        entity,
-        ("speed", "field-value"),
-        "2.5",
-        "2.500",
-    );
+    assert_return_keeps_focus(&mut app, &thread, entity, ("speed", "field-value"), "2.5", "2.500");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

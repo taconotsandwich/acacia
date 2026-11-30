@@ -111,10 +111,7 @@ pub fn validate_effect(effect: &ParticleEffect) -> EffectReport {
     checker.lod(effect);
     for (index, sub) in effect.sub_emitters.iter().enumerate() {
         if sub.count == 0 {
-            checker.warn(
-                format!("sub_emitters[{index}].count"),
-                "releases no particles",
-            );
+            checker.warn(format!("sub_emitters[{index}].count"), "releases no particles");
         }
     }
     EffectReport {
@@ -202,9 +199,7 @@ impl Checker<'_> {
                 path,
                 "expression values are reserved for a future release; use a constant, range, gradient or binding",
             ),
-            ParticleColor::Gradient { gradient } | ParticleColor::RandomColor { gradient }
-                if gradient.is_empty() =>
-            {
+            ParticleColor::Gradient { gradient } | ParticleColor::RandomColor { gradient } if gradient.is_empty() => {
                 self.error(path, "gradient has no keys");
             }
             ParticleColor::TwoGradients { min, max } if min.is_empty() || max.is_empty() => {
@@ -220,10 +215,7 @@ impl Checker<'_> {
             if decl.name.is_empty() {
                 self.error(format!("{path}.name"), "parameter name is empty");
             }
-            if self.decls[..index]
-                .iter()
-                .any(|other| other.name == decl.name)
-            {
+            if self.decls[..index].iter().any(|other| other.name == decl.name) {
                 self.error(
                     format!("{path}.name"),
                     format!("parameter `{}` is declared twice", decl.name),
@@ -268,11 +260,7 @@ impl Checker<'_> {
     fn emission(&mut self, effect: &ParticleEffect) {
         let emission = &effect.emission;
         self.non_negative("emission.rate_over_time", &emission.rate_over_time, "rate");
-        self.non_negative(
-            "emission.rate_over_distance",
-            &emission.rate_over_distance,
-            "rate",
-        );
+        self.non_negative("emission.rate_over_distance", &emission.rate_over_distance, "rate");
         for (index, burst) in emission.bursts.iter().enumerate() {
             let path = format!("emission.bursts[{index}]");
             self.numbers(&path, &[burst.time, burst.interval, burst.probability]);
@@ -307,10 +295,7 @@ impl Checker<'_> {
         let options = &effect.shape_options;
         self.numbers("shape_options", &options.authored_numbers());
         if options.arc <= 0.0 {
-            self.warn(
-                "shape_options.arc",
-                "an arc of zero spawns on a single line",
-            );
+            self.warn("shape_options.arc", "an arc of zero spawns on a single line");
         }
         for (name, blend) in [
             ("randomize_direction", options.randomize_direction),
@@ -325,11 +310,7 @@ impl Checker<'_> {
     fn initial(&mut self, effect: &ParticleEffect) {
         let initial = &effect.initial;
         self.value("initial.lifetime", &initial.lifetime);
-        if initial
-            .lifetime
-            .as_constant()
-            .is_some_and(|life| life <= 0.0)
-        {
+        if initial.lifetime.as_constant().is_some_and(|life| life <= 0.0) {
             self.warn("initial.lifetime", "particles with no lifetime die at once");
         }
         self.value("initial.speed", &initial.speed);
@@ -366,10 +347,7 @@ impl Checker<'_> {
             ModifierDesc::RotationOverLifetime(m) => self.value(&field("rotation"), &m.rotation),
             ModifierDesc::TextureSheetAnimation(m) => {
                 if m.grid.x == 0 || m.grid.y == 0 {
-                    self.error(
-                        field("grid"),
-                        "a sprite sheet needs at least one column and row",
-                    );
+                    self.error(field("grid"), "a sprite sheet needs at least one column and row");
                 }
                 self.value(&field("frame"), &m.frame);
                 if m.cycles == 0 {
@@ -398,10 +376,7 @@ impl Checker<'_> {
             "collision",
             &[collision.bounce, collision.dampen, collision.lifetime_loss],
         );
-        for (name, value) in [
-            ("dampen", collision.dampen),
-            ("lifetime_loss", collision.lifetime_loss),
-        ] {
+        for (name, value) in [("dampen", collision.dampen), ("lifetime_loss", collision.lifetime_loss)] {
             if !(0.0..=1.0).contains(&value) {
                 self.warn(format!("collision.{name}"), "is clamped to [0, 1]");
             }

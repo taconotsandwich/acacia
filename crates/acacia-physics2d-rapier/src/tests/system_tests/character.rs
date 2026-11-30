@@ -14,19 +14,14 @@ use crate::backend::RapierBackend2D;
 #[test]
 fn resolve_motion_no_obstacles() {
     let controller = CharacterController2D::default();
-    let physics_world =
-        PhysicsWorld2D::from_backend(Box::new(RapierBackend2D::new()), Vec2::new(0.0, -9.81));
+    let physics_world = PhysicsWorld2D::from_backend(Box::new(RapierBackend2D::new()), Vec2::new(0.0, -9.81));
     let motion = Vec2::new(1.0, 0.0);
     let start = Vec2::ZERO;
 
     let (new_pos, flags, ground_entity, _ground_normal) =
         resolve_motion(&controller, start, motion, &physics_world, None);
 
-    assert!(
-        (new_pos.x - 1.0).abs() < 1e-5,
-        "x should be 1.0, was {}",
-        new_pos.x
-    );
+    assert!((new_pos.x - 1.0).abs() < 1e-5, "x should be 1.0, was {}", new_pos.x);
     assert!(!flags.contains(CollisionFlags2D::BELOW));
     assert!(ground_entity.is_none());
 }
@@ -37,16 +32,13 @@ fn make_floor_world() -> (PhysicsWorld2D, Entity) {
 
     let mut backend = RapierBackend2D::new();
     let entity = Entity::new(5, 1);
-    let body = RigidBodyBuilder::fixed()
-        .translation(Vec2::new(0.0, -1.0))
-        .build();
+    let body = RigidBodyBuilder::fixed().translation(Vec2::new(0.0, -1.0)).build();
     let body_handle = backend.rigid_body_set.insert(body);
     // Half-extents 10 x 1, centered at y = -1, so the top edge is at y = 0.
     let collider = ColliderBuilder::cuboid(10.0, 1.0).build();
-    let ch =
-        backend
-            .collider_set
-            .insert_with_parent(collider, body_handle, &mut backend.rigid_body_set);
+    let ch = backend
+        .collider_set
+        .insert_with_parent(collider, body_handle, &mut backend.rigid_body_set);
     backend.collider_to_entity.insert(ch, entity);
     // `Vec2` in this function resolves to rapier's glam (via the `use
     // rapier2d::prelude::*` above); these two calls take the engine's glam

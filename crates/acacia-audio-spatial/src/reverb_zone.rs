@@ -34,9 +34,7 @@ impl Default for ReverbZoneBounds {
 impl ReverbZoneBounds {
     fn validate(self) -> Result<(), AudioError> {
         let valid = match self {
-            Self::Sphere { center, radius } => {
-                center.is_finite() && radius.is_finite() && radius > 0.0
-            }
+            Self::Sphere { center, radius } => center.is_finite() && radius.is_finite() && radius > 0.0,
             Self::Box {
                 center,
                 half_extents,
@@ -60,16 +58,13 @@ impl ReverbZoneBounds {
 
     fn distance(self, position: Vec3) -> f64 {
         match self {
-            Self::Sphere { center, radius } => {
-                position.as_dvec3().distance(center.as_dvec3()) - f64::from(radius)
-            }
+            Self::Sphere { center, radius } => position.as_dvec3().distance(center.as_dvec3()) - f64::from(radius),
             Self::Box {
                 center,
                 half_extents,
                 rotation,
             } => {
-                let local = rotation.as_dquat().normalize().conjugate()
-                    * (position.as_dvec3() - center.as_dvec3());
+                let local = rotation.as_dquat().normalize().conjugate() * (position.as_dvec3() - center.as_dvec3());
                 let outside = local.abs() - half_extents.as_dvec3();
                 outside.max(glam::DVec3::ZERO).length() + outside.max_element().min(0.0)
             }

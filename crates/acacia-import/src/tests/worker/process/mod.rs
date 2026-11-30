@@ -4,18 +4,17 @@ use std::time::{Duration, Instant};
 
 use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportProgressUpdate, ImportTarget,
-    ImportValidateSettingsRequest, ImporterActionIdentity, ImporterCatalog, ImporterImplementation,
-    ImporterRequest, ImporterSettings, hash_file,
+    ImportValidateSettingsRequest, ImporterActionIdentity, ImporterCatalog, ImporterImplementation, ImporterRequest,
+    ImporterSettings, hash_file,
 };
 use acacia_import_protocol::{
-    CoordinatorFrame, ImporterInvocation, SessionToken, WorkerFrame, WorkerInitialization,
-    read_worker_frame, read_worker_hello, write_coordinator_frame, write_session_token,
-    write_worker_frame,
+    CoordinatorFrame, ImporterInvocation, SessionToken, WorkerFrame, WorkerInitialization, read_worker_frame,
+    read_worker_hello, write_coordinator_frame, write_session_token, write_worker_frame,
 };
 
 use super::{
-    InvocationError, InvocationEvent, ProcessRetirement, WorkerProcess, WorkerStartupError,
-    WorkerTransportError, invoke_protocol,
+    InvocationError, InvocationEvent, ProcessRetirement, WorkerProcess, WorkerStartupError, WorkerTransportError,
+    invoke_protocol,
 };
 use crate::test_support::fixture_worker_path;
 
@@ -101,12 +100,7 @@ fn a_cancel_for_an_inactive_request_is_a_protocol_violation_naming_both_ids() {
     let request = cancellation_request(project.path(), &source);
     let initialization = supervisor_initialization();
     let (mut child, mut stdin, mut stdout) = ready_worker(&initialization);
-    let invocation = ImporterInvocation::new(
-        4,
-        "test-supervisor-probe",
-        ImporterRequest::Execute(request),
-    )
-    .unwrap();
+    let invocation = ImporterInvocation::new(4, "test-supervisor-probe", ImporterRequest::Execute(request)).unwrap();
 
     write_coordinator_frame(&mut stdin, &CoordinatorFrame::Invoke(Box::new(invocation))).unwrap();
     wait_for_path(&source.with_extension("entered"));
@@ -229,10 +223,7 @@ fn supervisor_initialization() -> WorkerInitialization {
     .unwrap()
 }
 
-fn cancellation_request(
-    project: &std::path::Path,
-    source: &std::path::Path,
-) -> acacia_asset::ImportExecuteRequest {
+fn cancellation_request(project: &std::path::Path, source: &std::path::Path) -> acacia_asset::ImportExecuteRequest {
     let asset_id = acacia_core::AssetId::new();
     let primary = ImportPrimaryInput::new(
         asset_id,
@@ -270,11 +261,7 @@ fn cancellation_request(
 fn wait_for_path(path: &std::path::Path) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while !path.exists() {
-        assert!(
-            Instant::now() < deadline,
-            "path did not appear: {}",
-            path.display()
-        );
+        assert!(Instant::now() < deadline, "path did not appear: {}", path.display());
         std::thread::sleep(Duration::from_millis(10));
     }
 }

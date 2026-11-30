@@ -48,10 +48,7 @@ impl BakeControl {
 
     #[cfg(any(test, feature = "scene"))]
     pub(crate) fn phase(&self, phase: &'static str) -> Self {
-        Self {
-            phase,
-            ..self.clone()
-        }
+        Self { phase, ..self.clone() }
     }
 
     pub(crate) fn report(&self, completed: usize, total: usize) {

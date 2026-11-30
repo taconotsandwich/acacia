@@ -25,9 +25,7 @@ use acacia_ecs::LocalTransform2D;
 use acacia_ecs::LocalTransform3D;
 
 use crate::authority::components::{Health, Velocity};
-use crate::authority::validator::{
-    NetworkValidator, ValidationCtx, ValidatorRegistry, ViolationKind,
-};
+use crate::authority::validator::{NetworkValidator, ValidationCtx, ValidatorRegistry, ViolationKind};
 
 // ---------------------------------------------------------------------------
 // Local transforms: speed-hack detection.
@@ -90,12 +88,7 @@ impl NetworkValidator for LocalTransform3D {
 pub struct VelocityValidator;
 
 impl NetworkValidator for Velocity {
-    fn validate(
-        &self,
-        _prev: &Self,
-        _dt: f32,
-        ctx: &ValidationCtx<'_>,
-    ) -> Result<(), ViolationKind> {
+    fn validate(&self, _prev: &Self, _dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
         let mag = self.linear.length();
         if mag > ctx.max_velocity {
             return Err(ViolationKind::OverSpeed);
@@ -121,12 +114,7 @@ impl NetworkValidator for Velocity {
 pub struct HealthValidator;
 
 impl NetworkValidator for Health {
-    fn validate(
-        &self,
-        _prev: &Self,
-        _dt: f32,
-        ctx: &ValidationCtx<'_>,
-    ) -> Result<(), ViolationKind> {
+    fn validate(&self, _prev: &Self, _dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
         let upper = self.max.max(0.0).min(ctx.max_health);
         if self.current < 0.0 || self.current > upper {
             return Err(ViolationKind::HealthRange);

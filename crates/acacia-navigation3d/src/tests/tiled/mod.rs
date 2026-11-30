@@ -55,10 +55,7 @@ fn load_and_unload_advance_generation() {
 
 #[test]
 fn write_then_read_tile_envelope_round_trips() {
-    let mut tile = NavMeshTile::empty(
-        TileCoord::new(1, -2),
-        (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)),
-    );
+    let mut tile = NavMeshTile::empty(TileCoord::new(1, -2), (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)));
     tile.portals.push(TilePortal {
         from_poly: 7,
         to_tile: TileCoord::new(2, -2),
@@ -74,10 +71,7 @@ fn write_then_read_tile_envelope_round_trips() {
 
 #[test]
 fn read_tile_rejects_bad_magic() {
-    let mut bytes = write_tile(&NavMeshTile::empty(
-        TileCoord::new(0, 0),
-        (Vec3::ZERO, Vec3::ZERO),
-    ));
+    let mut bytes = write_tile(&NavMeshTile::empty(TileCoord::new(0, 0), (Vec3::ZERO, Vec3::ZERO)));
     bytes[0] = b'X';
     let err = read_tile(&bytes).unwrap_err();
     assert_eq!(err, TileDeserializeError::BadMagic);
@@ -96,8 +90,5 @@ fn read_tile_requires_supported_version_and_complete_coverage() {
 
     let mut trailing = write_tile(&tile);
     trailing.push(0);
-    assert_eq!(
-        read_tile(&trailing).unwrap_err(),
-        TileDeserializeError::TrailingData
-    );
+    assert_eq!(read_tile(&trailing).unwrap_err(), TileDeserializeError::TrailingData);
 }

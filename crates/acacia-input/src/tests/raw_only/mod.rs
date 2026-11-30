@@ -43,12 +43,7 @@ impl InputProvider for ScriptedProvider {
         if self.batches.is_empty() {
             return;
         }
-        events.extend(
-            self.batches
-                .remove(0)
-                .into_iter()
-                .map(|event| event.intern(controls)),
-        );
+        events.extend(self.batches.remove(0).into_iter().map(|event| event.intern(controls)));
     }
 
     fn devices(&self) -> &[DeviceInfo] {
@@ -81,16 +76,9 @@ fn poll_tick_carries_a_provider_event_into_raw_state() {
     let space = ControlId(input.interner.intern("Keyboard/Space"));
     assert!(input.raw_state.keyboard.is_down(space));
     assert!(input.raw_state.keyboard.is_held(space));
+    assert_eq!(input.device_control_value(DeviceId(1), space), ActionValue::Bool(true));
     assert_eq!(
-        input.device_control_value(DeviceId(1), space),
-        ActionValue::Bool(true)
-    );
-    assert_eq!(
-        crate::raw_control::resolve_control_value(
-            "Keyboard/Space",
-            &input.raw_state,
-            &input.interner
-        ),
+        crate::raw_control::resolve_control_value("Keyboard/Space", &input.raw_state, &input.interner),
         ActionValue::Bool(true)
     );
 }
@@ -128,10 +116,7 @@ fn a_press_reads_down_for_exactly_one_frame_then_stays_held() {
     assert!(input.raw_state.keyboard.is_down(left));
 
     input.poll_tick(1.0 / 60.0).unwrap();
-    assert!(
-        !input.raw_state.keyboard.is_down(left),
-        "is_down is a one-frame edge"
-    );
+    assert!(!input.raw_state.keyboard.is_down(left), "is_down is a one-frame edge");
     assert!(
         input.raw_state.keyboard.is_held(left),
         "the key is still down, so it stays held"
@@ -213,10 +198,7 @@ fn input_plugin_without_gamepad_keeps_keyboard_mouse_and_touch_polling() {
     for (path, value) in [
         ("Keyboard/Space", ActionValue::Bool(true)),
         ("Mouse/LeftButton", ActionValue::Bool(true)),
-        (
-            "TouchScreen/Finger0/Position",
-            ActionValue::Vector2([120.0, 240.0]),
-        ),
+        ("TouchScreen/Finger0/Position", ActionValue::Vector2([120.0, 240.0])),
         ("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
     ] {
         provider.enqueue(QueuedInputEvent {

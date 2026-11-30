@@ -53,10 +53,9 @@ impl AudioState {
         options.concurrency.validate()?;
         self.reconcile_voices();
         let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
-        let sources = self.tracked_audio_sources.prepare(
-            placement_details(options.placement).1.into_iter(),
-            &self.memory(),
-        )?;
+        let sources = self
+            .tracked_audio_sources
+            .prepare(placement_details(options.placement).1.into_iter(), &self.memory())?;
         let mut prepared = self.prepare_source(source, options, false)?;
         match self.send_concurrent_start(
             prepared.allocation.id,
@@ -95,10 +94,7 @@ impl AudioState {
         )?;
         let mut prepared = self.prepare_source(source, options, key_off)?;
         prepared.set_ducking(ducking);
-        if self
-            .try_send(prepared.command.take().expect("prepared start"))
-            .is_err()
-        {
+        if self.try_send(prepared.command.take().expect("prepared start")).is_err() {
             self.voice_pool.rollback(prepared.allocation);
             return Err(AudioError::CommandQueueFull);
         }
@@ -109,8 +105,7 @@ impl AudioState {
 
     fn accept_voice(&mut self, prepared: prepare::PreparedVoice) -> VoiceId {
         let voice_id = prepared.allocation.id;
-        self.tracked_voices
-            .insert_reserved(voice_id, prepared.tracked);
+        self.tracked_voices.insert_reserved(voice_id, prepared.tracked);
         if let Some(source) = prepared.tracked_source {
             self.tracked_audio_sources.push(&source, voice_id);
         }
@@ -166,18 +161,9 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn set_volume(
-        &mut self,
-        voice_id: VoiceId,
-        volume: f32,
-        fade: Fade,
-    ) -> Result<(), AudioError> {
+    pub fn set_volume(&mut self, voice_id: VoiceId, volume: f32, fade: Fade) -> Result<(), AudioError> {
         validate_non_negative(volume, "volume")?;
-        self.send_control(AudioCommand::SetVoiceVolume {
-            voice_id,
-            volume,
-            fade,
-        })?;
+        self.send_control(AudioCommand::SetVoiceVolume { voice_id, volume, fade })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
             voice.volume = volume;
         }
@@ -186,11 +172,7 @@ impl AudioState {
 
     /// Change source speed and pitch together, clamped to 1/16..=4.
     /// Independent tempo and transposition are controlled by `set_time_stretch`.
-    pub fn set_playback_rate(
-        &mut self,
-        voice_id: VoiceId,
-        playback_rate: f32,
-    ) -> Result<(), AudioError> {
+    pub fn set_playback_rate(&mut self, voice_id: VoiceId, playback_rate: f32) -> Result<(), AudioError> {
         validate_positive(playback_rate, "playback_rate")?;
         let playback_rate = playback_rate.clamp(MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
         self.send_control(AudioCommand::SetVoicePlaybackRate {
@@ -235,11 +217,7 @@ impl AudioState {
             .map_or(VoiceState::Inactive, |voice| voice.state)
     }
 
-    pub fn set_placement(
-        &mut self,
-        voice_id: VoiceId,
-        placement: Placement,
-    ) -> Result<(), AudioError> {
+    pub fn set_placement(&mut self, voice_id: VoiceId, placement: Placement) -> Result<(), AudioError> {
         let (position, source) = placement_details(Some(placement));
         if self.find_voice(voice_id).is_none()
             && self
@@ -263,10 +241,9 @@ impl AudioState {
                 .get(&key)
                 .is_some_and(|voices| voices.contains(&voice_id))
         });
-        let sources = self.tracked_audio_sources.prepare(
-            source.filter(|_| !already_attached).into_iter(),
-            &self.memory(),
-        )?;
+        let sources = self
+            .tracked_audio_sources
+            .prepare(source.filter(|_| !already_attached).into_iter(), &self.memory())?;
         self.send_control(AudioCommand::SetVoicePosition {
             voice_id,
             position,
@@ -344,8 +321,7 @@ impl AudioState {
     }
 
     pub(super) fn send_control(&self, command: AudioCommand) -> Result<(), AudioError> {
-        self.try_send(command)
-            .map_err(|_| AudioError::CommandQueueFull)
+        self.try_send(command).map_err(|_| AudioError::CommandQueueFull)
     }
 
     fn find_voice(&self, voice_id: VoiceId) -> Option<&VirtualVoice> {
@@ -353,12 +329,7 @@ impl AudioState {
             .virtual_voices
             .iter()
             .find(|voice| voice.id == voice_id)
-            .or_else(|| {
-                self.tracked_voices
-                    .get(&voice_id)?
-                    .transition_source
-                    .as_ref()
-            })
+            .or_else(|| self.tracked_voices.get(&voice_id)?.transition_source.as_ref())
     }
 
     pub(super) fn find_voice_mut(&mut self, voice_id: VoiceId) -> Option<&mut VirtualVoice> {
@@ -366,20 +337,14 @@ impl AudioState {
             .virtual_voices
             .iter_mut()
             .find(|voice| voice.id == voice_id)
-            .or_else(|| {
-                self.tracked_voices
-                    .get_mut(&voice_id)?
-                    .transition_source
-                    .as_mut()
-            })
+            .or_else(|| self.tracked_voices.get_mut(&voice_id)?.transition_source.as_mut())
     }
 }
 
 fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
-    options.cone.map_or(
-        Ok(()),
-        acacia_audio_spatial::spatial::cone::DirectionalCone::validate,
-    )?;
+    options
+        .cone
+        .map_or(Ok(()), acacia_audio_spatial::spatial::cone::DirectionalCone::validate)?;
     options.occlusion.validate()?;
     validate_non_negative(options.volume, "volume")?;
     validate_positive(options.playback_rate, "playback_rate")?;

@@ -1,7 +1,6 @@
 use super::{
     FieldPathSeg::{Index, Key},
-    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
-    set_field_path_value,
+    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type, set_field_path_value,
 };
 use acacia_api_desc::FieldType;
 
@@ -53,11 +52,7 @@ fn set_field_path_value_traverses_existing_tables_and_arrays() {
 #[test]
 fn resolve_leaf_type_walks_an_array_of_structs() {
     let element = FieldType::Table {
-        fields: vec![acacia_api_desc::field_descriptor!(
-            "speed",
-            "Speed",
-            FieldType::F32
-        )],
+        fields: vec![acacia_api_desc::field_descriptor!("speed", "Speed", FieldType::F32)],
     };
     let array_ty = FieldType::Array {
         element: Box::new(element),

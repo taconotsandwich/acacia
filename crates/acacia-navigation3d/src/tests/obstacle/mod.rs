@@ -31,16 +31,8 @@ fn box_footprint_expanded_by_agent_radius_has_correct_aabb() {
     assert!((mx.y - 1.5).abs() < eps, "max z expected 1.5 got {}", mx.y);
     // Y extent of an axis-aligned box centered at origin with half-Y=1
     // is exactly [-1, 1].
-    assert!(
-        (volumes[0].y_min + 1.0).abs() < eps,
-        "y_min {}",
-        volumes[0].y_min
-    );
-    assert!(
-        (volumes[0].y_max - 1.0).abs() < eps,
-        "y_max {}",
-        volumes[0].y_max
-    );
+    assert!((volumes[0].y_min + 1.0).abs() < eps, "y_min {}", volumes[0].y_min);
+    assert!((volumes[0].y_max - 1.0).abs() < eps, "y_max {}", volumes[0].y_max);
 }
 
 #[test]
@@ -61,23 +53,11 @@ fn cylinder_footprint_is_16_gon() {
     assert_eq!(poly.len(), 16);
     for v in poly {
         let d = (*v - Vec2::new(2.0, 3.0)).length();
-        assert!(
-            (d - 1.5).abs() < 1e-4,
-            "vertex at distance {} expected 1.5",
-            d
-        );
+        assert!((d - 1.5).abs() < 1e-4, "vertex at distance {} expected 1.5", d);
     }
     // Cylinder height 2.0 centered on pos.y=0 => Y extent [-1, 1].
-    assert!(
-        (volumes[0].y_min + 1.0).abs() < 1e-4,
-        "y_min {}",
-        volumes[0].y_min
-    );
-    assert!(
-        (volumes[0].y_max - 1.0).abs() < 1e-4,
-        "y_max {}",
-        volumes[0].y_max
-    );
+    assert!((volumes[0].y_min + 1.0).abs() < 1e-4, "y_min {}", volumes[0].y_min);
+    assert!((volumes[0].y_max - 1.0).abs() < 1e-4, "y_max {}", volumes[0].y_max);
 }
 
 #[test]

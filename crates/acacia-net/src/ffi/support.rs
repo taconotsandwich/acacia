@@ -53,17 +53,11 @@ pub(super) fn reject_managed_play_service_start() -> Option<u32> {
 /// `net_status::NetMissing` if the resource is absent and
 /// `net_status::WorldUnavailable` if the world pointer is not set.
 pub(super) fn with_net<R>(f: impl FnOnce(&NetworkSession) -> Result<R, u32>) -> Result<R, u32> {
-    match with_world(|world| {
-        world
-            .get_resource::<NetworkSession>()
-            .map(|session| f(&session))
-    }) {
+    match with_world(|world| world.get_resource::<NetworkSession>().map(|session| f(&session))) {
         Some(Some(Ok(r))) => Ok(r),
         Some(Some(Err(code))) => Err(code),
         Some(None) => {
-            set_last_error(
-                "NetworkSession resource not installed on World (call NetPlugin::build first)",
-            );
+            set_last_error("NetworkSession resource not installed on World (call NetPlugin::build first)");
             Err(net_status::NetMissing)
         }
         None => {
@@ -94,15 +88,11 @@ pub(super) fn with_replication_bridge<R>(
     }
 }
 
-pub(super) fn map_replication_bridge_error(
-    error: crate::replication::ReplicationBridgeError,
-) -> u32 {
+pub(super) fn map_replication_bridge_error(error: crate::replication::ReplicationBridgeError) -> u32 {
     use crate::replication::ReplicationBridgeError;
 
     let code = match error {
-        ReplicationBridgeError::Offline | ReplicationBridgeError::UnknownPeer => {
-            net_status::NotConnected
-        }
+        ReplicationBridgeError::Offline | ReplicationBridgeError::UnknownPeer => net_status::NotConnected,
         ReplicationBridgeError::PeerCapacity
         | ReplicationBridgeError::QueueCapacity
         | ReplicationBridgeError::ByteCapacity
@@ -133,12 +123,12 @@ pub(super) fn push_replication_bridge_inbound(
 
     match bridge.push_inbound(peer, payload) {
         Ok(()) => Ok(()),
-        Err(
-            ReplicationBridgeError::PeerQueueCapacity | ReplicationBridgeError::PeerByteCapacity,
-        ) => match bridge.request_disconnect(peer) {
-            Ok(_) | Err(ReplicationBridgeError::UnknownPeer) => Ok(()),
-            Err(error) => Err(map_replication_bridge_error(error)),
-        },
+        Err(ReplicationBridgeError::PeerQueueCapacity | ReplicationBridgeError::PeerByteCapacity) => {
+            match bridge.request_disconnect(peer) {
+                Ok(_) | Err(ReplicationBridgeError::UnknownPeer) => Ok(()),
+                Err(error) => Err(map_replication_bridge_error(error)),
+            }
+        }
         Err(error) => Err(map_replication_bridge_error(error)),
     }
 }

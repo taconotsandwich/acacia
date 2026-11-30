@@ -38,9 +38,7 @@ pub fn project_documents() -> Result<ProjectDocuments, String> {
     let mut documents = ProjectDocuments::default();
     match project_mixer() {
         Ok(mixer) => documents.mixer = mixer,
-        Err(reason) => documents
-            .unreadable
-            .push(format!("{MIXER_SETTINGS_PATH}: {reason}")),
+        Err(reason) => documents.unreadable.push(format!("{MIXER_SETTINGS_PATH}: {reason}")),
     }
     for asset in host::assets_under("assets")? {
         if !asset.path.ends_with(".acaciadata") {
@@ -61,9 +59,7 @@ pub fn project_documents() -> Result<ProjectDocuments, String> {
             Ok(())
         });
         if let Err(reason) = read {
-            documents
-                .unreadable
-                .push(format!("{}: {reason}", asset.path));
+            documents.unreadable.push(format!("{}: {reason}", asset.path));
         }
     }
     Ok(documents)

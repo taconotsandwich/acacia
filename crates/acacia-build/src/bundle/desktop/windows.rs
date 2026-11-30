@@ -53,9 +53,10 @@ fn collect_binaries(
         let path = entry.path();
         if entry.file_type()?.is_dir() {
             collect_binaries(&path, binaries, deadline, canceled)?;
-        } else if path.extension().is_some_and(|extension| {
-            extension.eq_ignore_ascii_case("exe") || extension.eq_ignore_ascii_case("dll")
-        }) {
+        } else if path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("exe") || extension.eq_ignore_ascii_case("dll"))
+        {
             // Only PE binaries have a Windows import table to inspect.
             use std::io::Read;
             let mut signature = [0; 2];
@@ -93,19 +94,15 @@ fn tool_output(
 fn imported_runtime_dlls(binary: &Path) -> io::Result<Vec<String>> {
     let data = std::fs::read(binary)?;
     let imports = || match FileKind::parse(data.as_slice()).map_err(io::Error::other)? {
-        FileKind::Pe32 => runtime_imports(
-            &object::read::pe::PeFile32::parse(data.as_slice()).map_err(io::Error::other)?,
-        ),
-        FileKind::Pe64 => runtime_imports(
-            &object::read::pe::PeFile64::parse(data.as_slice()).map_err(io::Error::other)?,
-        ),
-        _ => Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "expected a PE binary",
-        )),
+        FileKind::Pe32 => {
+            runtime_imports(&object::read::pe::PeFile32::parse(data.as_slice()).map_err(io::Error::other)?)
+        }
+        FileKind::Pe64 => {
+            runtime_imports(&object::read::pe::PeFile64::parse(data.as_slice()).map_err(io::Error::other)?)
+        }
+        _ => Err(io::Error::new(io::ErrorKind::InvalidData, "expected a PE binary")),
     };
-    imports()
-        .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", binary.display())))
+    imports().map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", binary.display())))
 }
 
 fn runtime_imports<'data>(file: &impl Object<'data>) -> io::Result<Vec<String>> {
@@ -121,10 +118,7 @@ fn runtime_imports<'data>(file: &impl Object<'data>) -> io::Result<Vec<String>> 
                 .any(|prefix| lower.starts_with(prefix))
         {
             if name.contains(['/', '\\']) || name.contains(':') {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "invalid runtime DLL name",
-                ));
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid runtime DLL name"));
             }
             imports.push(name.to_owned());
         }
@@ -146,16 +140,9 @@ fn runtime_dll_path(
     // MinGW distributions place pthread's DLL in bin while its import library
     // and the GCC runtime DLLs live in lib. Ask the same compiler that links the
     // game for its target library root instead of using a host installation path.
-    let archive = PathBuf::from(
-        tool_output(
-            gcc,
-            &["-print-file-name=libmingw32.a".as_ref()],
-            deadline,
-            canceled,
-        )?
-        .trim(),
-    )
-    .canonicalize()?;
+    let archive =
+        PathBuf::from(tool_output(gcc, &["-print-file-name=libmingw32.a".as_ref()], deadline, canceled)?.trim())
+            .canonicalize()?;
     if let Some(lib) = archive.parent() {
         for path in [lib.join(name), lib.join("../bin").join(name)] {
             if path.is_file() {

@@ -41,10 +41,7 @@ impl Plugin for EcsIrReplicationPlugin {
         ensure_resource(app, crate::replication::NetworkClock::default);
         ensure_resource(app, crate::replication::ScriptInputProgress::default);
         ensure_resource(app, crate::rpc::prediction::ScriptPrediction::default);
-        ensure_resource(
-            app,
-            super::super::script_interpolation::ScriptInterpolation::default,
-        );
+        ensure_resource(app, super::super::script_interpolation::ScriptInterpolation::default);
         ensure_resource(app, crate::interpolation::InterpolationConfig::default);
 
         PendingScriptFields::register(&mut app.world);
@@ -58,21 +55,15 @@ impl Plugin for EcsIrReplicationPlugin {
         app.add_resource(EcsIrRuntimeInstalled);
         super::super::native_transport::install(app);
         for consumer in ["net_drain", "script_network_pump", ECS_IR_APPLY_SET] {
-            app.schedule.configure_set_order(
-                Phase::EarlyUpdate,
-                acacia_script_time::time::SCRIPT_TIME_SET,
-                consumer,
-            );
+            app.schedule
+                .configure_set_order(Phase::EarlyUpdate, acacia_script_time::time::SCRIPT_TIME_SET, consumer);
         }
         app.add_exclusive_system_to_set(Phase::EarlyUpdate, ECS_IR_APPLY_SET, ecs_ir_apply);
         app.add_exclusive_system_to_set(Phase::LateUpdate, ECS_IR_EMIT_SET, ecs_ir_emit);
         app.schedule
             .configure_set_order(Phase::EarlyUpdate, "net_drain", ECS_IR_APPLY_SET);
-        app.schedule.configure_set_order(
-            Phase::EarlyUpdate,
-            "script_network_pump",
-            ECS_IR_APPLY_SET,
-        );
+        app.schedule
+            .configure_set_order(Phase::EarlyUpdate, "script_network_pump", ECS_IR_APPLY_SET);
         app.schedule
             .configure_set_order(Phase::LateUpdate, "net_interest", ECS_IR_EMIT_SET);
         app.schedule

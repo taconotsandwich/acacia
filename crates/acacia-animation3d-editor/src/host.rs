@@ -13,23 +13,16 @@ use acacia_animation3d::graph::eval::{PlayStateOptions, StateTarget};
 use acacia_animation3d::inspection::AnimationEntryTarget;
 use acacia_core::AssetId;
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    routes::PackageRoute,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::PackageRoute,
 };
 use serde_json::{Value, json};
 
 use acacia_editor::host::route_args::{f32_arg, optional_string_arg, string_arg, u64_arg};
 use acacia_editor::session::EditorSession;
 
-use crate::session::{
-    AnimationInspecting, AnimationInspectionError, AnimationInspectionSource, AnimatorPreviewing,
-};
+use crate::session::{AnimationInspecting, AnimationInspectionError, AnimationInspectionSource, AnimatorPreviewing};
 
-fn dispatch(
-    session: &mut EditorSession,
-    route: PackageRoute,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(route) = AnimationRoute::from_operation(route.operation) else {
         return EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,
@@ -47,11 +40,7 @@ fn dispatch(
             Err(response) => response,
         },
         AnimationRoute::StepPreview => match f32_arg(request, None, "delta") {
-            Ok(delta) => answer(
-                session
-                    .step_animator_preview(delta)
-                    .map(|()| json!({ "status": "ok" })),
-            ),
+            Ok(delta) => answer(session.step_animator_preview(delta).map(|()| json!({ "status": "ok" }))),
             Err(response) => response,
         },
         AnimationRoute::PlayPreviewState => match state_arguments(request) {
@@ -66,11 +55,9 @@ fn dispatch(
             session.close_animator_preview();
             answer(Ok(json!({ "status": "ok" })))
         }
-        AnimationRoute::InterruptPreview => answer(
-            session
-                .interrupt_animator_preview()
-                .map(|()| json!({ "status": "ok" })),
-        ),
+        AnimationRoute::InterruptPreview => {
+            answer(session.interrupt_animator_preview().map(|()| json!({ "status": "ok" })))
+        }
     }
 }
 
@@ -114,25 +101,15 @@ fn reveal(
     Ok(json!({ "status": "ok" }))
 }
 
-fn open_preview(
-    session: &mut EditorSession,
-    graph: Option<AssetId>,
-) -> Result<Value, AnimationInspectionError> {
+fn open_preview(session: &mut EditorSession, graph: Option<AssetId>) -> Result<Value, AnimationInspectionError> {
     let graph = graph
-        .or_else(|| {
-            session
-                .graphs()
-                .graph_snapshot()
-                .map(|graph| graph.asset_id)
-        })
+        .or_else(|| session.graphs().graph_snapshot().map(|graph| graph.asset_id))
         .ok_or(AnimationInspectionError::NoGraphOpen)?;
     session.open_animator_preview(graph)?;
     Ok(json!({ "status": "ok" }))
 }
 
-fn reveal_arguments(
-    request: &EditorHostRequest,
-) -> Result<(String, AnimationEntryTarget), EditorHostResponse> {
+fn reveal_arguments(request: &EditorHostRequest) -> Result<(String, AnimationEntryTarget), EditorHostResponse> {
     let source = string_arg(request, "source")?;
     let target = request
         .arguments
@@ -140,12 +117,7 @@ fn reveal_arguments(
         .ok_or_else(|| invalid(format!("Route '{}' requires a target.", request.api)))?;
     let target = serde_json::to_value(target)
         .and_then(serde_json::from_value)
-        .map_err(|error| {
-            invalid(format!(
-                "Route '{}' cannot read its target: {error}.",
-                request.api
-            ))
-        })?;
+        .map_err(|error| invalid(format!("Route '{}' cannot read its target: {error}.", request.api)))?;
     Ok((source, target))
 }
 
@@ -161,19 +133,12 @@ fn preview_graph(request: &EditorHostRequest) -> Result<Option<AssetId>, EditorH
     })
 }
 
-fn state_arguments(
-    request: &EditorHostRequest,
-) -> Result<(StateTarget, PlayStateOptions), EditorHostResponse> {
-    let index =
-        |name: &str| u64_arg(request, name).map(|value| value.min(u64::from(u32::MAX)) as u32);
+fn state_arguments(request: &EditorHostRequest) -> Result<(StateTarget, PlayStateOptions), EditorHostResponse> {
+    let index = |name: &str| u64_arg(request, name).map(|value| value.min(u64::from(u32::MAX)) as u32);
     let target = StateTarget {
         channel: index("channel")?,
-        state: u16::try_from(index("state")?).map_err(|error| {
-            invalid(format!(
-                "Route '{}' cannot read its state: {error}.",
-                request.api
-            ))
-        })?,
+        state: u16::try_from(index("state")?)
+            .map_err(|error| invalid(format!("Route '{}' cannot read its state: {error}.", request.api)))?,
     };
     let fade = match request.arguments.get("fade") {
         Some(_) => f32_arg(request, None, "fade")?,

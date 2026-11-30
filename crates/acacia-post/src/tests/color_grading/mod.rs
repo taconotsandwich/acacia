@@ -7,10 +7,7 @@ use encase::ShaderSize;
 fn color_grading_requires_and_produces_hdr() {
     let feature = ColorGradingFeature::new();
     assert_eq!(feature.requires(), vec![PipelineSlot::Color("hdr".into())]);
-    assert_eq!(
-        feature.produces(),
-        vec![PipelineSlot::Color("color_graded_hdr".into())]
-    );
+    assert_eq!(feature.produces(), vec![PipelineSlot::Color("color_graded_hdr".into())]);
 }
 
 #[test]
@@ -85,10 +82,7 @@ fn color_grading_passes_survive_when_hdr_is_consumed() {
 
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
-    let grade = names
-        .iter()
-        .position(|&name| name == "color_grading")
-        .unwrap();
+    let grade = names.iter().position(|&name| name == "color_grading").unwrap();
     let tonemap = names.iter().position(|&name| name == "tonemap").unwrap();
 
     assert!(grade < tonemap);

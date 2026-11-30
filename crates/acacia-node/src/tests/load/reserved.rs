@@ -62,10 +62,7 @@ fn reserved_instance_preserves_identities_hierarchy_and_source_mapping() {
             node.name.as_ref()
         );
         let source = world.get_component::<NodeInstanceSource>(entity).unwrap();
-        assert_eq!(
-            source.asset_id,
-            Some(AssetId::from_uuid(Uuid::from_u128(1000)))
-        );
+        assert_eq!(source.asset_id, Some(AssetId::from_uuid(Uuid::from_u128(1000))));
         assert_eq!(source.source_node, node.id);
         assert_eq!(source.instance_root, root);
         assert_eq!(source.source_path, "actors/player.acacia");
@@ -176,10 +173,7 @@ fn packed_asset_identity_survives_recursive_cloning_without_a_source_path() {
     .unwrap();
     let root = loaded.load.root_entities[0];
     let cloned = world.clone_entity_recursive(root, None).unwrap();
-    for entity in [
-        cloned,
-        world.get_component::<Children>(cloned).unwrap().0[0],
-    ] {
+    for entity in [cloned, world.get_component::<Children>(cloned).unwrap().0[0]] {
         let source = world.get_component::<NodeInstanceSource>(entity).unwrap();
         assert_eq!(source.asset_id, Some(asset_id));
         assert_eq!(source.instance_root, cloned);

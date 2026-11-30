@@ -118,11 +118,7 @@ static REQUIRED_PROFILES: [Profile; 5] = [
 
 static EXTENDED_PROFILES: [Profile; 8] = [
     extended_profile("burst-loss", &["loss", "5%", "25%"], &["loss 5%", "25%"]),
-    extended_profile(
-        "reorder",
-        &["reorder", "10%", "50%"],
-        &["reorder 10%", "50%"],
-    ),
+    extended_profile("reorder", &["reorder", "10%", "50%"], &["reorder 10%", "50%"]),
     extended_profile("duplicate", &["duplicate", "1%"], &["duplicate 1%"]),
     extended_profile("corrupt", &["corrupt", "0.1%"], &["corrupt 0.1%"]),
     extended_profile(

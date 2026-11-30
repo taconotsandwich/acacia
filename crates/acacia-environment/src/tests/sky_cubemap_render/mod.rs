@@ -76,10 +76,7 @@ fn a_sky_missing_a_face_or_disabled_draws_no_cubemap() {
     app.update();
     assert_eq!(authored(&app), None);
 
-    app.world
-        .get_component_mut::<SkyCubemap>(entity)
-        .unwrap()
-        .negative_z = face("partial", "nz");
+    app.world.get_component_mut::<SkyCubemap>(entity).unwrap().negative_z = face("partial", "nz");
     app.update();
     assert!(authored(&app).is_some());
 
@@ -108,8 +105,7 @@ fn of_several_skies_the_lowest_entity_is_drawn() {
     app.update();
     assert_eq!(authored(&app), rendered(&first));
 
-    app.world
-        .set_component_enabled::<SkyCubemap>(first_entity, false);
+    app.world.set_component_enabled::<SkyCubemap>(first_entity, false);
     app.update();
     assert_eq!(authored(&app), rendered(&second));
 }
@@ -120,10 +116,7 @@ fn changing_only_rotation_updates_the_authored_renderer_source() {
     let entity = spawn_sky(&mut app, sky("rotated", 2.0));
     app.update();
     let before = authored(&app).unwrap();
-    app.world
-        .get_component_mut::<SkyCubemap>(entity)
-        .unwrap()
-        .rotation = 90.0;
+    app.world.get_component_mut::<SkyCubemap>(entity).unwrap().rotation = 90.0;
     app.update();
     let after = authored(&app).unwrap();
     assert_eq!(before.faces, after.faces);

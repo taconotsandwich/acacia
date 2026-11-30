@@ -38,20 +38,10 @@ fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
 
         assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource::<ScriptTypeMap>()
-                    .registration_snapshot()
-                    .is_empty()
-            );
+            assert!(world.resource::<ScriptTypeMap>().registration_snapshot().is_empty());
         });
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource::<FieldMapResource>()
-                    .get_by_id(second.type_id)
-                    .is_none()
-            );
+            assert!(world.resource::<FieldMapResource>().get_by_id(second.type_id).is_none());
         });
     })
     .expect("no world is bound");
@@ -77,29 +67,16 @@ fn registration_set_commit_purges_removed_neutralized_storage() {
         scope.with_mut(PendingScriptFields::register);
         scope.with_mut(|world| world.add_component(entity, pending));
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource::<ManagedScriptStore>()
-                    .contains(entity, type_id)
-            );
+            assert!(world.resource::<ManagedScriptStore>().contains(entity, type_id));
         });
 
         assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::Ok);
         scope.with_mut(|world| assert!(!world.resource::<ScriptTypeMap>().is_registered(type_id)));
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource::<FieldMapResource>()
-                    .get_by_id(entry.type_id)
-                    .is_none()
-            );
+            assert!(world.resource::<FieldMapResource>().get_by_id(entry.type_id).is_none());
         });
         scope.with_mut(|world| {
-            assert!(
-                !world
-                    .resource::<ManagedScriptStore>()
-                    .contains(entity, type_id)
-            );
+            assert!(!world.resource::<ManagedScriptStore>().contains(entity, type_id));
         });
         scope.with_mut(|world| {
             let pending = world
@@ -126,10 +103,8 @@ fn registration_set_rejects_live_type_removal_without_partial_cleanup() {
             StatusCode::Ok
         );
         let type_id = ScriptTypeId(entry.type_id);
-        let neutralized_entity =
-            scope.with_mut(|world| insert_registration_test_script(world, type_id, 0));
-        let live_entity =
-            scope.with_mut(|world| insert_registration_test_script(world, type_id, 77));
+        let neutralized_entity = scope.with_mut(|world| insert_registration_test_script(world, type_id, 0));
+        let live_entity = scope.with_mut(|world| insert_registration_test_script(world, type_id, 77));
         let active_info = scope.with_mut(|world| {
             world
                 .resource::<ScriptTypeMap>()
@@ -138,26 +113,13 @@ fn registration_set_rejects_live_type_removal_without_partial_cleanup() {
                 .clone()
         });
 
-        assert_eq!(
-            load_staged_registration_set(&[], &[]),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::InvalidArgument);
         scope.with_mut(|world| {
-            assert_eq!(
-                world.resource::<ScriptTypeMap>().get(type_id),
-                Some(&active_info)
-            );
+            assert_eq!(world.resource::<ScriptTypeMap>().get(type_id), Some(&active_info));
         });
+        scope.with_mut(|world| assert!(!world.resource::<ScriptTypeMap>().registration_set_active()));
         scope.with_mut(|world| {
-            assert!(!world.resource::<ScriptTypeMap>().registration_set_active())
-        });
-        scope.with_mut(|world| {
-            assert!(
-                world
-                    .resource::<FieldMapResource>()
-                    .get_by_id(entry.type_id)
-                    .is_some()
-            );
+            assert!(world.resource::<FieldMapResource>().get_by_id(entry.type_id).is_some());
         });
         scope.with_mut(|world| {
             let store = world.resource::<ManagedScriptStore>();
@@ -232,18 +194,11 @@ fn field_map_load_registers_the_shipped_subset_and_quarantines_the_rest() {
         assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
         for (entry, name) in [(&shipped, shipped_name), (&unshipped, unshipped_name)] {
             assert_eq!(
-                register_type_with_metadata(
-                    FfiScriptTypeId(entry.type_id),
-                    name,
-                    entry.layout_fingerprint,
-                ),
+                register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, entry.layout_fingerprint,),
                 StatusCode::Ok
             );
         }
-        let path = write_field_map(
-            std::slice::from_ref(&shipped),
-            &[(shipped_name, shipped.type_id)],
-        );
+        let path = write_field_map(std::slice::from_ref(&shipped), &[(shipped_name, shipped.type_id)]);
         assert_eq!(
             call_field_map_load(&path),
             StatusCode::Ok,

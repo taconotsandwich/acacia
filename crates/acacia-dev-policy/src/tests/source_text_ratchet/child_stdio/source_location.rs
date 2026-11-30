@@ -27,10 +27,7 @@ struct SourceToken {
     line: usize,
 }
 
-pub(super) fn terminal_line(
-    location: &FunctionLocation,
-    pending: &PendingViolation,
-) -> Option<usize> {
+pub(super) fn terminal_line(location: &FunctionLocation, pending: &PendingViolation) -> Option<usize> {
     location
         .terminals
         .get(pending.terminal_index)
@@ -64,12 +61,7 @@ pub(super) fn function_locations(source: &str) -> Vec<FunctionLocation> {
         };
         let Some(open) = tokens[index + 2..]
             .iter()
-            .position(|token| {
-                matches!(
-                    token.kind,
-                    SourceTokenKind::OpenBrace | SourceTokenKind::Semicolon
-                )
-            })
+            .position(|token| matches!(token.kind, SourceTokenKind::OpenBrace | SourceTokenKind::Semicolon))
             .map(|offset| index + 2 + offset)
         else {
             continue;
@@ -82,19 +74,15 @@ pub(super) fn function_locations(source: &str) -> Vec<FunctionLocation> {
         };
         let terminals = tokens[open + 1..close]
             .windows(3)
-            .filter_map(
-                |window| match (&window[0].kind, &window[1].kind, &window[2].kind) {
-                    (
-                        SourceTokenKind::Dot,
-                        SourceTokenKind::Ident(method),
-                        SourceTokenKind::OpenParen,
-                    ) => terminal_name(method).map(|terminal| TerminalLocation {
+            .filter_map(|window| match (&window[0].kind, &window[1].kind, &window[2].kind) {
+                (SourceTokenKind::Dot, SourceTokenKind::Ident(method), SourceTokenKind::OpenParen) => {
+                    terminal_name(method).map(|terminal| TerminalLocation {
                         terminal,
                         line: window[1].line,
-                    }),
-                    _ => None,
-                },
-            )
+                    })
+                }
+                _ => None,
+            })
             .collect();
         locations.push(FunctionLocation {
             name: name.clone(),
@@ -165,9 +153,7 @@ fn source_tokens(source: &str) -> Vec<SourceToken> {
         if bytes[index].is_ascii_alphabetic() || bytes[index] == b'_' {
             let start = index;
             index += 1;
-            while index < bytes.len()
-                && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')
-            {
+            while index < bytes.len() && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_') {
                 index += 1;
             }
             tokens.push(SourceToken {

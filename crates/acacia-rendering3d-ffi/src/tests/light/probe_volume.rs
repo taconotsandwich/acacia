@@ -12,10 +12,7 @@ fn get_volume(entity: FfiEntity) -> FfiProbeVolume {
         blend_distance: 0.0,
         priority: 0,
     };
-    assert_eq!(
-        acacia_probe_volume_get(entity, Out::from(&mut volume)),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_probe_volume_get(entity, Out::from(&mut volume)), StatusCode::Ok);
     volume
 }
 
@@ -34,29 +31,21 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
     };
     let mut data = encode(&authored);
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            acacia_probe_volume_set(entity.into(), Some(&data)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_probe_volume_set(entity.into(), Some(&data)), StatusCode::Ok);
         data = get_volume(entity.into());
         assert_eq!(decode(data), Some(authored.clone()));
         scope.with_mut(|world| {
             assert_eq!(
-                acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
-                    world, entity, 81
-                ),
+                acacia_scripting_ffi::ffi::component_probe::managed_component_exists(world, entity, 81),
                 Some(true)
             );
         });
         let count = scope.with_mut(|world| {
-            acacia_scripting_ffi::ffi::component_probe::managed_component_count(world, entity, 0)
-                .unwrap()
+            acacia_scripting_ffi::ffi::component_probe::managed_component_count(world, entity, 0).unwrap()
         });
         scope.with_mut(|world| {
             assert!((0..count).any(|index| {
-                acacia_scripting_ffi::ffi::component_probe::managed_component_at(
-                    world, entity, 0, index,
-                ) == Some(81)
+                acacia_scripting_ffi::ffi::component_probe::managed_component_at(world, entity, 0, index) == Some(81)
             }));
         });
         for invalid in [
@@ -64,14 +53,8 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
                 size_y: f32::NAN,
                 ..data
             },
-            FfiProbeVolume {
-                size_x: 0.0,
-                ..data
-            },
-            FfiProbeVolume {
-                spacing: 0.0,
-                ..data
-            },
+            FfiProbeVolume { size_x: 0.0, ..data },
+            FfiProbeVolume { spacing: 0.0, ..data },
             FfiProbeVolume {
                 mode: FfiProbeVolumeMode(255),
                 ..data
@@ -96,10 +79,7 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
         let read = get_volume(entity.into());
         assert_eq!(read.priority, 9);
         scope.with_mut(|world| {
-            assert_eq!(
-                world.get_component::<ProbeVolume>(entity).unwrap().priority,
-                4
-            );
+            assert_eq!(world.get_component::<ProbeVolume>(entity).unwrap().priority, 4);
         });
         script_commands::end_script_overlay();
         script_commands::exit_deferred();
@@ -107,10 +87,7 @@ fn probe_volume_round_trips_settings_discovery_and_deferred_writes() {
             assert_eq!(script_commands::flush_core_commands(world), StatusCode::Ok);
         });
         scope.with_mut(|world| {
-            assert_eq!(
-                world.get_component::<ProbeVolume>(entity).unwrap().priority,
-                9
-            );
+            assert_eq!(world.get_component::<ProbeVolume>(entity).unwrap().priority, 9);
         });
     })
     .expect("no world is bound");
@@ -125,25 +102,21 @@ fn probe_volume_asset_values_preserve_dimensions_half_bits_and_buffer_bounds() {
     let handle = Handle::new(acacia_core::AssetId::new());
     handle.set_loading();
     assert!(handle.set_loaded(data));
-    let handle =
-        acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
+    let handle = acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
     // SAFETY: a null value buffer is a size query; nothing is written there.
-    let (count, dimensions) = out_value(|out| unsafe {
-        acacia_probe_volume_data_values(handle, out, std::ptr::null_mut(), 0)
-    });
+    let (count, dimensions) =
+        out_value(|out| unsafe { acacia_probe_volume_data_values(handle, out, std::ptr::null_mut(), 0) });
     assert_eq!(dimensions, [2, 2, 2]);
     assert_eq!(count as usize, expected.len());
     let mut values = vec![0; count as usize];
     // SAFETY: `values` holds `count` writable u16 slots.
-    let (written, _) = out_value(|out| unsafe {
-        acacia_probe_volume_data_values(handle, out, values.as_mut_ptr(), count)
-    });
+    let (written, _) =
+        out_value(|out| unsafe { acacia_probe_volume_data_values(handle, out, values.as_mut_ptr(), count) });
     assert_eq!(written, count);
     assert_eq!(values, expected);
     let mut too_small = [0xbeef];
     // SAFETY: `too_small` holds one writable u16 slot.
-    let status =
-        unsafe { acacia_probe_volume_data_values(handle, Out::null(), too_small.as_mut_ptr(), 1) };
+    let status = unsafe { acacia_probe_volume_data_values(handle, Out::null(), too_small.as_mut_ptr(), 1) };
     assert_eq!(status, -1);
     assert_eq!(too_small, [0xbeef]);
     assert_eq!(

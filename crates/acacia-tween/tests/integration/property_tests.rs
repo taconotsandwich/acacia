@@ -20,10 +20,7 @@ fn vec3_close(a: Vec3, b: Vec3) -> bool {
 }
 
 fn vec4_close(a: Vec4, b: Vec4) -> bool {
-    (a.x - b.x).abs() < EPS
-        && (a.y - b.y).abs() < EPS
-        && (a.z - b.z).abs() < EPS
-        && (a.w - b.w).abs() < EPS
+    (a.x - b.x).abs() < EPS && (a.y - b.y).abs() < EPS && (a.z - b.z).abs() < EPS && (a.w - b.w).abs() < EPS
 }
 
 fn quat_close(a: Quat, b: Quat) -> bool {
@@ -40,13 +37,9 @@ fn world_with_transform() -> World {
 
 fn register_byte_component(world: &mut World, size: usize, name: &'static str) -> ComponentTypeId {
     let type_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        type_id,
-        Layout::from_size_align(size, 4).unwrap(),
-        None,
-        None,
-        name,
-    );
+    world
+        .component_registry_mut()
+        .register_by_id(type_id, Layout::from_size_align(size, 4).unwrap(), None, None, name);
     type_id
 }
 
@@ -215,9 +208,7 @@ fn float_writes_at_byte_offset() {
         component_type: type_id,
         byte_offset: 0,
     };
-    assert!(write_interpolated_value(
-        &mut world, e, &prop, &from, &to, 0.5
-    ));
+    assert!(write_interpolated_value(&mut world, e, &prop, &from, &to, 0.5));
 
     let bytes = world.get_component_bytes_by_id(e, type_id).unwrap();
     let value = f32::from_ne_bytes(bytes[..4].try_into().unwrap());
@@ -234,11 +225,7 @@ fn color_writes_at_byte_offset() {
 
     let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
     let blue = Vec4::new(0.0, 0.0, 1.0, 1.0);
-    let initial: Vec<u8> = red
-        .to_array()
-        .into_iter()
-        .flat_map(f32::to_ne_bytes)
-        .collect();
+    let initial: Vec<u8> = red.to_array().into_iter().flat_map(f32::to_ne_bytes).collect();
     world.add_component_by_id(e, type_id, &initial).unwrap();
     let from = TweenValue::Vec4(red);
     let to = TweenValue::Vec4(blue);
@@ -246,9 +233,7 @@ fn color_writes_at_byte_offset() {
         component_type: type_id,
         byte_offset: 0,
     };
-    assert!(write_interpolated_value(
-        &mut world, e, &prop, &from, &to, 0.5
-    ));
+    assert!(write_interpolated_value(&mut world, e, &prop, &from, &to, 0.5));
 
     let bytes = world.get_component_bytes_by_id(e, type_id).unwrap();
     let mut color = [0.0; 4];
@@ -391,9 +376,6 @@ fn registry_round_trip() {
 
     // Last-write-wins for duplicate (type, offset).
     reg.register_float(health_tid, 0, "Health.value.updated");
-    assert_eq!(
-        reg.get_float_name(health_tid, 0),
-        Some("Health.value.updated")
-    );
+    assert_eq!(reg.get_float_name(health_tid, 0), Some("Health.value.updated"));
     assert_eq!(reg.float_bindings().count(), 1);
 }

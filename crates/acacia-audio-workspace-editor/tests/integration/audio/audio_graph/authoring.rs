@@ -31,11 +31,7 @@ fn a_blank_graph_grows_and_keeps_its_layout_through_undo_and_reopen() {
     let empty = graph(&editor);
     assert!(empty.document.nodes.is_empty());
     assert_eq!(empty.import_state, GraphImportState::Imported);
-    assert!(
-        has_diagnostic(&empty, "audio.empty"),
-        "{:?}",
-        empty.diagnostics
-    );
+    assert!(has_diagnostic(&empty, "audio.empty"), "{:?}", empty.diagnostics);
     assert_eq!(editor.shown("graph-status"), "");
 
     let oscillator = add(&editor, "Oscillator", [100.0, 40.0]);
@@ -94,17 +90,12 @@ fn a_blank_graph_grows_and_keeps_its_layout_through_undo_and_reopen() {
             .graphs_mut()
             .select_graph_element(Some(GraphElementId::Node(oscillator)), false)
     });
-    command(&editor, |session| {
-        session.graphs_mut().copy_graph_selection()
-    });
+    command(&editor, |session| session.graphs_mut().copy_graph_selection());
     command(&editor, |session| {
         session.graphs_mut().paste_graph_clipboard([40.0, 40.0]).0
     });
     let pasted = graph(&editor);
-    assert_eq!(
-        pasted.document.nodes.len(),
-        arranged.document.nodes.len() + 1
-    );
+    assert_eq!(pasted.document.nodes.len(), arranged.document.nodes.len() + 1);
     let copy = pasted
         .document
         .nodes
@@ -149,11 +140,7 @@ fn a_clip_chosen_by_path_becomes_a_dependency_of_the_graph() {
     connect(&editor, (clip, "audio"), (output, "in"));
     let unset = graph(&editor);
     assert!(matches!(unset.import_state, GraphImportState::Failed(_)));
-    assert!(
-        has_diagnostic(&unset, "audio.asset_unset"),
-        "{:?}",
-        unset.diagnostics
-    );
+    assert!(has_diagnostic(&unset, "audio.asset_unset"), "{:?}", unset.diagnostics);
 
     // With nothing selected, or no such asset, the window says so.
     command(&editor, |session| {
@@ -195,9 +182,7 @@ fn a_clip_chosen_by_path_becomes_a_dependency_of_the_graph() {
     assert!(editor.disk(GRAPH_PATH).contains(&clip_id));
 
     let store = acacia_asset::ProjectImportStore::open(editor.project.path()).unwrap();
-    let manifest = store
-        .manifest(&acacia_asset::ImportTarget::default())
-        .unwrap();
+    let manifest = store.manifest(&acacia_asset::ImportTarget::default()).unwrap();
     let needs = manifest.dependencies_of(graph_id.parse().unwrap());
     assert_eq!(needs, [clip_id.parse().unwrap()]);
     editor.stop();
@@ -242,19 +227,10 @@ fn a_table_property_edits_as_text() {
     assert_eq!(graph(&editor).import_state, GraphImportState::Imported);
     assert!(editor.disk(GRAPH_PATH).contains("-6.5"));
 
-    set_text(
-        &editor,
-        modal,
-        "options.modes",
-        "[{ frequency = \"high\" }]",
-    );
+    set_text(&editor, modal, "options.modes", "[{ frequency = \"high\" }]");
     let bad = graph(&editor);
     assert!(matches!(bad.import_state, GraphImportState::Failed(_)));
-    assert!(
-        has_diagnostic(&bad, "audio.node_properties"),
-        "{:?}",
-        bad.diagnostics
-    );
+    assert!(has_diagnostic(&bad, "audio.node_properties"), "{:?}", bad.diagnostics);
     undo(&editor);
     assert_eq!(graph(&editor).import_state, GraphImportState::Imported);
     assert!(editor.disk(GRAPH_PATH).contains("321.5"));
@@ -282,10 +258,7 @@ fn a_graph_that_stops_compiling_says_why_and_undoes() {
     });
     let broken = graph(&editor);
     let GraphImportState::Failed(reason) = &broken.import_state else {
-        panic!(
-            "an output with nothing to play imported: {:?}",
-            broken.import_state
-        );
+        panic!("an output with nothing to play imported: {:?}", broken.import_state);
     };
     assert!(reason.contains("audio.output_source"), "{reason}");
     assert!(has_diagnostic(&broken, "audio.output_source"));

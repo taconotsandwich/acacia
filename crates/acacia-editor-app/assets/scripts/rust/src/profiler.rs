@@ -3,12 +3,11 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use acacia_core::Resource;
 use acacia_editor_host::{
-    profiler_projection as rows, render_coordinator::tick::ProfilerPanelUpdate,
-    session_thread::SessionHandle,
+    profiler_projection as rows, render_coordinator::tick::ProfilerPanelUpdate, session_thread::SessionHandle,
 };
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
-    UiLengthPercentage, UiPropertyId, UiPropertyValue, UiPropertyValueData, UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId,
+    UiPropertyValue, UiPropertyValueData, UiValueData,
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
@@ -113,12 +112,7 @@ impl Profiler {
             .unwrap_or_else(|| "No frames captured".into());
         text(commands, document, "profiler-status", &status);
         let bars = snapshot
-            .map(|snapshot| {
-                rows::frame_summary_rows(
-                    &snapshot.summaries,
-                    detail.map(|detail| detail.frame_number),
-                )
-            })
+            .map(|snapshot| rows::frame_summary_rows(&snapshot.summaries, detail.map(|detail| detail.frame_number)))
             .unwrap_or_default();
         flag(commands, document, "profiler-empty", bars.is_empty());
         // A bar's height comes with its row, so the newest frames stand at
@@ -207,9 +201,7 @@ impl Profiler {
                         format!("span:{index}"),
                         (
                             "padding-left",
-                            UiLengthPercentage::px(
-                                4.0 + row.depth.max(0) as f32 * acacia_editor_theme::INDENT_STEP,
-                            ),
+                            UiLengthPercentage::px(4.0 + row.depth.max(0) as f32 * acacia_editor_theme::INDENT_STEP),
                         ),
                     );
                     UiCollectionRow::new(index.to_string())
@@ -221,14 +213,8 @@ impl Profiler {
         if let Some(element) = elements.get("profiler-spans") {
             for index in 0..spans.len() {
                 let key = index.to_string();
-                self.items.request(
-                    commands,
-                    element,
-                    format!("span:{key}"),
-                    &key,
-                    "profiler-span",
-                    false,
-                );
+                self.items
+                    .request(commands, element, format!("span:{key}"), &key, "profiler-span", false);
             }
         }
         let gpu = detail.map(rows::gpu_pass_rows).unwrap_or_default();

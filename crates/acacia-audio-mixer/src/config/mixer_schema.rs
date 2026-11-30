@@ -230,11 +230,7 @@ fn concurrency() -> SettingsFieldDef {
             "Steal Fade",
             vec![
                 number("seconds", "Seconds"),
-                choice(
-                    "shape",
-                    "Shape",
-                    &["linear", "ease_in", "ease_out", "s_curve"],
-                ),
+                choice("shape", "Shape", &["linear", "ease_in", "ease_out", "s_curve"]),
             ],
         ),
         record(
@@ -252,10 +248,7 @@ fn concurrency() -> SettingsFieldDef {
     records(
         "concurrency",
         "Concurrency Groups",
-        vec![
-            text("name", "Name"),
-            record("settings", "Settings", settings),
-        ],
+        vec![text("name", "Name"), record("settings", "Settings", settings)],
     )
 }
 
@@ -267,11 +260,7 @@ fn bus_bindings() -> SettingsFieldDef {
             optional(records(
                 "parameters",
                 "Parameters",
-                vec![
-                    text("name", "Name"),
-                    parameter_kind(),
-                    text("flags", "Flags"),
-                ],
+                vec![text("name", "Name"), parameter_kind(), text("flags", "Flags")],
             )),
             optional(records(
                 "bindings",
@@ -279,11 +268,7 @@ fn bus_bindings() -> SettingsFieldDef {
                 vec![
                     text("parameter", "Parameter"),
                     binding_target(),
-                    list_of(
-                        "points",
-                        "Points",
-                        field("element", "Point", SettingsFieldType::Vec2),
-                    ),
+                    list_of("points", "Points", field("element", "Point", SettingsFieldType::Vec2)),
                     optional(text("shape", "Shape")),
                 ],
             )),

@@ -11,9 +11,8 @@ use crate::{
 use super::{
     RecentProjectEntry,
     storage::{
-        load_recent_projects_from_path, prune_unavailable_recent_projects_at_path,
-        record_recent_project_at_path, remove_recent_project_at_path,
-        validate_recent_project_at_path, write_recent_projects_to_path,
+        load_recent_projects_from_path, prune_unavailable_recent_projects_at_path, record_recent_project_at_path,
+        remove_recent_project_at_path, validate_recent_project_at_path, write_recent_projects_to_path,
     },
 };
 
@@ -100,10 +99,7 @@ impl LauncherService {
 
     /// The recent projects, unless the file still holds what was read under
     /// `stamp`. Without a recents file there are none, and nothing changes.
-    pub fn recent_projects_if_changed(
-        &self,
-        stamp: &mut Option<FileStamp>,
-    ) -> Option<Vec<RecentProjectEntry>> {
+    pub fn recent_projects_if_changed(&self, stamp: &mut Option<FileStamp>) -> Option<Vec<RecentProjectEntry>> {
         let path = self.recents_path()?;
         read_if_changed(path, stamp, load_recent_projects_from_path)
     }
@@ -112,10 +108,7 @@ impl LauncherService {
         validate_project_path(path)
     }
 
-    pub fn open_project(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+    pub fn open_project(&self, path: impl AsRef<Path>) -> Result<LauncherProjectResult, LauncherServiceError> {
         let mut state = EditorState::default();
         let (project, _import_service) = project::open_project_into_state(&mut state, path)?;
         self.record_project(
@@ -130,11 +123,7 @@ impl LauncherService {
         &self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.record_existing_project(
-            path.as_ref(),
-            LauncherProjectAction::Opened,
-            "Opened project.",
-        )
+        self.record_existing_project(path.as_ref(), LauncherProjectAction::Opened, "Opened project.")
     }
 
     pub fn create_project(
@@ -143,8 +132,7 @@ impl LauncherService {
         template_id: Option<String>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
         let mut state = EditorState::default();
-        let (project, _import_service) =
-            project::create_project_into_state(&mut state, path, template_id)?;
+        let (project, _import_service) = project::create_project_into_state(&mut state, path, template_id)?;
         self.record_project(
             LauncherProjectAction::Created,
             project.name,
@@ -157,22 +145,14 @@ impl LauncherService {
         &self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.record_existing_project(
-            path.as_ref(),
-            LauncherProjectAction::Created,
-            "Created project.",
-        )
+        self.record_existing_project(path.as_ref(), LauncherProjectAction::Created, "Created project.")
     }
 
     pub fn register_existing_project(
         &self,
         path: impl AsRef<Path>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
-        self.record_existing_project(
-            path.as_ref(),
-            LauncherProjectAction::Registered,
-            "Registered project.",
-        )
+        self.record_existing_project(path.as_ref(), LauncherProjectAction::Registered, "Registered project.")
     }
 
     fn record_existing_project(
@@ -186,10 +166,7 @@ impl LauncherService {
         self.record_project(action, manifest.project.name, project_dir, message)
     }
 
-    pub fn remove_recent_project(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+    pub fn remove_recent_project(&self, path: impl AsRef<Path>) -> Result<LauncherProjectResult, LauncherServiceError> {
         let removed = match self.recents_path() {
             Some(recents_path) => remove_recent_project_at_path(recents_path, path.as_ref())?,
             None => false,
@@ -218,9 +195,7 @@ impl LauncherService {
         })
     }
 
-    pub fn prune_unavailable_recent_projects(
-        &self,
-    ) -> Result<LauncherProjectResult, LauncherServiceError> {
+    pub fn prune_unavailable_recent_projects(&self) -> Result<LauncherProjectResult, LauncherServiceError> {
         let recent_projects = match self.recents_path() {
             Some(recents_path) => prune_unavailable_recent_projects_at_path(recents_path)?,
             None => Vec::new(),
@@ -257,10 +232,7 @@ impl LauncherService {
             .cloned()
             .or_else(|| {
                 let canonical = project_dir.canonicalize().ok()?.display().to_string();
-                recent_projects
-                    .iter()
-                    .find(|entry| entry.path == canonical)
-                    .cloned()
+                recent_projects.iter().find(|entry| entry.path == canonical).cloned()
             });
         Ok(LauncherProjectResult {
             action,
@@ -285,9 +257,7 @@ fn launcher_project_dir(path: &Path) -> Result<PathBuf, LauncherServiceError> {
             .parent()
             .ok_or_else(|| LauncherServiceError::InvalidPath(path.display().to_string()))?;
         if parent.as_os_str().is_empty() {
-            return Err(LauncherServiceError::InvalidPath(
-                path.display().to_string(),
-            ));
+            return Err(LauncherServiceError::InvalidPath(path.display().to_string()));
         }
         return Ok(parent.to_path_buf());
     }

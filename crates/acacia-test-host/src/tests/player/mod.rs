@@ -17,10 +17,7 @@ fn ambiguous_names_do_not_hide_stable_node_aliases() {
     let aliases = boot::aliases(&world);
     assert!(!aliases.contains_key("duplicate"));
     assert_eq!(aliases[&id.to_string()], NodeRef::from_uuid(id));
-    assert_eq!(
-        aliases[&second_id.to_string()],
-        NodeRef::from_uuid(second_id)
-    );
+    assert_eq!(aliases[&second_id.to_string()], NodeRef::from_uuid(second_id));
 }
 
 #[test]
@@ -80,17 +77,10 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
     use acacia_console::{LogEntry, LogLevel, LogSource, LogStore};
     use acacia_test::{SourceLocation, TestDescriptor};
     let directory = tempfile::tempdir().unwrap();
-    let evidence = Evidence::new(
-        directory.path().join("artifacts"),
-        directory.path(),
-        "shutdown",
-        false,
-    )
-    .unwrap();
+    let evidence = Evidence::new(directory.path().join("artifacts"), directory.path(), "shutdown", false).unwrap();
     let mut app = App::new();
     evidence.install(&mut app);
-    app.world
-        .insert_resource(LogStoreResource(LogStore::new(1)));
+    app.world.insert_resource(LogStoreResource(LogStore::new(1)));
     app.add_shutdown_hook("gameplay cleanup", |world| {
         for message in ["evicted during cleanup", "cleanup script failed"] {
             world.resource_mut::<LogStoreResource>().0.push(LogEntry {
@@ -148,10 +138,7 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
     assert!(failure.message.contains("Script: unexpected error"));
     assert!(failure.message.contains("cleanup script failed"));
     assert_eq!(
-        failure.actual.as_ref().unwrap()["failures"]
-            .as_array()
-            .unwrap()
-            .len(),
+        failure.actual.as_ref().unwrap()["failures"].as_array().unwrap().len(),
         2
     );
     assert!(!worker.host.is_active());
@@ -174,8 +161,7 @@ impl acacia_script_rs::OnDestroy for CleanupFault {
 fn shutdown_collects_native_faults_even_before_a_session_was_installed() {
     use acacia_script_fields::PendingScriptFields;
     use acacia_script_rs::{
-        NativeScriptRegistry, attach_pending_native_scripts, register_script_components,
-        run_native_despawn_teardown,
+        NativeScriptRegistry, attach_pending_native_scripts, register_script_components, run_native_despawn_teardown,
     };
     let mut app = acacia_app::App::new();
     let mut registry = NativeScriptRegistry::new();
@@ -191,10 +177,7 @@ fn shutdown_collects_native_faults_even_before_a_session_was_installed() {
     );
     app.world.add_component(entity, fields);
     native::install_gameplay_fault_observer(&mut app.world).unwrap();
-    assert_eq!(
-        attach_pending_native_scripts(&mut app.world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut app.world, &registry).attached, 1);
     app.add_shutdown_hook("native cleanup", move |world| {
         run_native_despawn_teardown(world, &registry, entity);
         Ok(())

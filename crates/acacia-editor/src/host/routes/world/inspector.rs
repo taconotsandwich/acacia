@@ -4,10 +4,7 @@ use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
 impl EditorSession {
-    pub(super) fn set_component_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn set_component_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
@@ -33,10 +30,7 @@ impl EditorSession {
         command_response(result, None)
     }
 
-    pub(super) fn set_script_field_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    pub(super) fn set_script_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,

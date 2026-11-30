@@ -49,17 +49,7 @@ fn codec_tags_round_trip_without_moving_existing_values() {
     ];
     for (codec, tag) in cases {
         let mut bytes = Vec::new();
-        write_imported_audio_header(
-            codec,
-            AudioClipLoadType::Buffer,
-            48_000,
-            2,
-            0,
-            0,
-            None,
-            &mut bytes,
-        )
-        .unwrap();
+        write_imported_audio_header(codec, AudioClipLoadType::Buffer, 48_000, 2, 0, 0, None, &mut bytes).unwrap();
         assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), tag);
         assert_eq!(parse_imported_audio(&bytes).unwrap().unwrap().codec, codec);
     }

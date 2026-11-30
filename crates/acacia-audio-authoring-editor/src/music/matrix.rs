@@ -13,15 +13,13 @@ use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEventDefinition, Instrument, ParameterKind};
 use acacia_audio_event_model::{
-    Timeline, child_options::ChildOptions, music_switch::MusicSwitchContainer,
-    stinger::StingerTable,
+    Timeline, child_options::ChildOptions, music_switch::MusicSwitchContainer, stinger::StingerTable,
 };
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use crate::event::{
-    cases_text, inherits_text, instrument_kind, labels_of, overrides_text, parse_cases,
-    parse_overrides, rename_label,
+    cases_text, inherits_text, instrument_kind, labels_of, overrides_text, parse_cases, parse_overrides, rename_label,
 };
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -71,18 +69,11 @@ audio_panel! {
 pub(super) type Pending = BTreeMap<String, String>;
 
 fn not_a_music_switch() -> Diagnostic {
-    error(
-        "instrument",
-        "This event's instrument is not a music switch.",
-    )
+    error("instrument", "This event's instrument is not a music switch.")
 }
 
 /// The text of a field.
-pub(super) fn apply_text(
-    event: &mut AudioEventDefinition,
-    id: &str,
-    text: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
     let Instrument::MusicSwitch(switch) = &mut event.instrument else {
         return Err(not_a_music_switch());
     };
@@ -231,11 +222,7 @@ struct MatrixPanel {
 
 impl MatrixPanel {
     /// What follows from the event and the pair chosen, never a field being typed in.
-    fn show_readouts(
-        &self,
-        host: &PanelHost<'_>,
-        event: &AudioEventDefinition,
-    ) -> Result<(), String> {
+    fn show_readouts(&self, host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
         let Instrument::MusicSwitch(switch) = &event.instrument else {
             return Ok(());
         };

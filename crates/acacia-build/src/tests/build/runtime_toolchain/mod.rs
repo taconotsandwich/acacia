@@ -7,20 +7,14 @@ fn linux_cross_tool_resolver_accepts_both_common_prefixes() {
         let tool = temp.path().join(format!("{prefix}-gcc"));
         write_executable(&tool);
 
-        assert_eq!(
-            find_linux_cross_tool("gcc", [temp.path().to_path_buf()]),
-            Some(tool)
-        );
+        assert_eq!(find_linux_cross_tool("gcc", [temp.path().to_path_buf()]), Some(tool));
     }
 }
 
 #[test]
 fn linux_cross_tool_resolver_rejects_missing_tools() {
     let temp = tempfile::tempdir().unwrap();
-    assert_eq!(
-        find_linux_cross_tool("gcc", [temp.path().to_path_buf()]),
-        None
-    );
+    assert_eq!(find_linux_cross_tool("gcc", [temp.path().to_path_buf()]), None);
 }
 
 #[test]
@@ -33,9 +27,7 @@ fn linux_cross_defaults_use_bfd_and_enable_pkg_config() {
         .map(|(key, value)| (key.to_os_string(), value.map(ToOwned::to_owned)))
         .collect();
     assert_eq!(
-        env.get(std::ffi::OsStr::new(
-            "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS"
-        )),
+        env.get(std::ffi::OsStr::new("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS")),
         Some(&Some(std::ffi::OsString::from("-C link-arg=-fuse-ld=bfd")))
     );
     assert_eq!(
@@ -59,11 +51,7 @@ fn linux_cross_defaults_preserve_explicit_overrides() {
 #[test]
 fn web_archiver_default_uses_the_toolchain_llvm_ar() {
     let mut command = std::process::Command::new("cargo");
-    apply_web_archiver_default(
-        &mut command,
-        None,
-        Some(PathBuf::from("/toolchain/llvm-ar")),
-    );
+    apply_web_archiver_default(&mut command, None, Some(PathBuf::from("/toolchain/llvm-ar")));
 
     let env: Vec<_> = command.get_envs().collect();
     assert_eq!(
@@ -122,8 +110,7 @@ fn ios_native_dependencies_use_the_bundle_deployment_target() {
     for target in [TargetPlatform::Ios, TargetPlatform::IosSimulator] {
         let mut command = std::process::Command::new("cargo");
         command.env("IPHONEOS_DEPLOYMENT_TARGET", "27.0");
-        configure_runtime_build_env(target, target.fixed_rust_target().unwrap(), &mut command)
-            .unwrap();
+        configure_runtime_build_env(target, target.fixed_rust_target().unwrap(), &mut command).unwrap();
         let minimum = command
             .get_envs()
             .find(|(key, _)| *key == "IPHONEOS_DEPLOYMENT_TARGET")

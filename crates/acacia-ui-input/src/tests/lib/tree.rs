@@ -4,12 +4,7 @@ use acacia_ui_mount::test_support::systems::tree::{MARKUP, fill, key};
 #[test]
 fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
     let (mut world, entity) = input_canvas(MARKUP, 300, 300);
-    fill(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-    );
+    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     super::click_at(&mut world, [60.0, 10.0]);
@@ -49,37 +44,24 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_tree_expanded(
-                state,
-                state.element_handle("tree").unwrap(),
-                &key(1)
-            ),
+            acacia_ui_mount::presentation_tree_expanded(state, state.element_handle("tree").unwrap(), &key(1)),
             Ok(false),
             "{button} must not invoke the tree row"
         );
     }
     for expanded in [true, false] {
-        let cursor = world
-            .resource::<acacia_ui_mount::UiActionStream>()
-            .next_cursor();
+        let cursor = world.resource::<acacia_ui_mount::UiActionStream>().next_cursor();
         super::click_at(&mut world, [8.0, 10.0]);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_tree_expanded(
-                state,
-                state.element_handle("tree").unwrap(),
-                &key(1)
-            ),
+            acacia_ui_mount::presentation_tree_expanded(state, state.element_handle("tree").unwrap(), &key(1)),
             Ok(expanded)
         );
         assert_eq!(
-            acacia_ui_mount::presentation_selected_keys(
-                state,
-                state.element_handle("tree").unwrap()
-            ),
+            acacia_ui_mount::presentation_selected_keys(state, state.element_handle("tree").unwrap()),
             Ok(vec![key(4)]),
             "folding must preserve the selected record"
         );
@@ -106,14 +88,12 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
 
 #[test]
 fn tree_touch_disclosure_uses_the_transformed_gutter() {
-    let markup = MARKUP.replace("width: 200px; height: 100px;", "width: 200px; height: 100px; transform: translate(40px, 20px) scale(2); transform-origin: 0 0;");
-    let (mut world, entity) = input_canvas(&markup, 500, 500);
-    fill(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
+    let markup = MARKUP.replace(
+        "width: 200px; height: 100px;",
+        "width: 200px; height: 100px; transform: translate(40px, 20px) scale(2); transform-origin: 0 0;",
     );
+    let (mut world, entity) = input_canvas(&markup, 500, 500);
+    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     for point in [[56.0, 40.0], [160.0, 40.0]] {
@@ -126,11 +106,7 @@ fn tree_touch_disclosure_uses_the_transformed_gutter() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
         assert_eq!(
-            acacia_ui_mount::presentation_tree_expanded(
-                state,
-                state.element_handle("tree").unwrap(),
-                &key(1)
-            ),
+            acacia_ui_mount::presentation_tree_expanded(state, state.element_handle("tree").unwrap(), &key(1)),
             Ok(true)
         );
     }

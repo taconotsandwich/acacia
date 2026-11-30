@@ -62,10 +62,7 @@ fn compression_from_u8(v: u8) -> Result<Compression, AssetError> {
 
 /// Produce the binary catalog blob from `entries` and `groups`.
 #[cfg(any(feature = "authoring", test))]
-pub fn generate_catalog(
-    entries: &[CatalogEntry],
-    groups: &[GroupDescriptor],
-) -> Result<Vec<u8>, BinaryError> {
+pub fn generate_catalog(entries: &[CatalogEntry], groups: &[GroupDescriptor]) -> Result<Vec<u8>, BinaryError> {
     BinaryCatalog::encode(entries, groups)
 }
 
@@ -89,18 +86,12 @@ impl BinaryCatalog {
     /// Returns [`BinaryError::Length`] when a string or list is too long for its
     /// length prefix.
     #[cfg(any(feature = "authoring", test))]
-    pub fn encode(
-        entries: &[CatalogEntry],
-        groups: &[GroupDescriptor],
-    ) -> Result<Vec<u8>, BinaryError> {
+    pub fn encode(entries: &[CatalogEntry], groups: &[GroupDescriptor]) -> Result<Vec<u8>, BinaryError> {
         let mut buf: Vec<u8> = Vec::new();
 
         buf.extend_from_slice(&MAGIC);
         write_u32(&mut buf, BINARY_CATALOG_V1);
-        write_u32(
-            &mut buf,
-            checked_u32_len(entries.len(), "catalog entry count")?,
-        );
+        write_u32(&mut buf, checked_u32_len(entries.len(), "catalog entry count")?);
 
         for entry in entries {
             buf.extend_from_slice(entry.asset_id.uuid().as_bytes());
@@ -119,27 +110,18 @@ impl BinaryCatalog {
                 buf.extend_from_slice(dep.uuid().as_bytes());
             }
 
-            write_u16(
-                &mut buf,
-                checked_u16_len(entry.keys.len(), "catalog key count")?,
-            );
+            write_u16(&mut buf, checked_u16_len(entry.keys.len(), "catalog key count")?);
             for key in &entry.keys {
                 write_str(&mut buf, key)?;
             }
 
-            write_u16(
-                &mut buf,
-                checked_u16_len(entry.labels.len(), "catalog label count")?,
-            );
+            write_u16(&mut buf, checked_u16_len(entry.labels.len(), "catalog label count")?);
             for label in &entry.labels {
                 write_str(&mut buf, label)?;
             }
         }
 
-        write_u32(
-            &mut buf,
-            checked_u32_len(groups.len(), "catalog group count")?,
-        );
+        write_u32(&mut buf, checked_u32_len(groups.len(), "catalog group count")?);
         for group in groups {
             write_u32(&mut buf, group.id.0);
             write_str(&mut buf, &group.file)?;
@@ -155,9 +137,7 @@ impl BinaryCatalog {
         let mut pos = 0usize;
 
         if bytes.len() < 4 {
-            return Err(AssetError::Deserialize(
-                "binary catalog: file too short".to_string(),
-            ));
+            return Err(AssetError::Deserialize("binary catalog: file too short".to_string()));
         }
         let magic: [u8; 4] = bytes[0..4].try_into().unwrap();
         pos += 4;

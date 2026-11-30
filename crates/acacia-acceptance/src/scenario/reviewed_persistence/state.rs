@@ -54,16 +54,14 @@ impl LivePersistenceState {
     }
 
     fn from_document(document: SaveDocument) -> Result<Self, ProjectionError> {
-        let mut fields = decode_table(&document.data)
-            .map_err(|error| ProjectionError::MalformedPayload(error.to_string()))?;
+        let mut fields =
+            decode_table(&document.data).map_err(|error| ProjectionError::MalformedPayload(error.to_string()))?;
         let health = take_integer(&mut fields, "health")?;
         let inventory = take_string_array(&mut fields, "inventory")?;
         let level = take_string(&mut fields, "level")?;
         let score = take_integer(&mut fields, "score")?;
         if !fields.is_empty() {
-            return Err(ProjectionError::UnexpectedFields(
-                fields.into_keys().collect(),
-            ));
+            return Err(ProjectionError::UnexpectedFields(fields.into_keys().collect()));
         }
         Ok(Self {
             level,
@@ -107,8 +105,7 @@ pub(in crate::scenario) fn apply_slot(
         .read_save(0)
         .map_err(FixtureLoadError::Persistence)?
         .ok_or(FixtureLoadError::Projection(ProjectionError::EmptySlot))?;
-    let candidate =
-        LivePersistenceState::from_document(document).map_err(FixtureLoadError::Projection)?;
+    let candidate = LivePersistenceState::from_document(document).map_err(FixtureLoadError::Projection)?;
     *state = candidate;
     Ok(())
 }
@@ -145,10 +142,7 @@ fn take_string(fields: &mut Table, name: &'static str) -> Result<String, Project
     }
 }
 
-fn take_string_array(
-    fields: &mut Table,
-    name: &'static str,
-) -> Result<Vec<String>, ProjectionError> {
+fn take_string_array(fields: &mut Table, name: &'static str) -> Result<Vec<String>, ProjectionError> {
     let Some(value) = fields.remove(name) else {
         return Err(ProjectionError::MissingField(name));
     };

@@ -61,9 +61,7 @@ pub struct Timeline {
     pub cues: Option<super::SegmentCues>,
     #[serde(skip_serializing_if = "super::StingerTable::is_empty")]
     pub stingers: super::StingerTable,
-    #[serde(
-        skip_serializing_if = "acacia_audio_mixer::event::virtual_behavior::VirtualSettings::is_default"
-    )]
+    #[serde(skip_serializing_if = "acacia_audio_mixer::event::virtual_behavior::VirtualSettings::is_default")]
     pub virtualization: acacia_audio_mixer::event::virtual_behavior::VirtualSettings,
 }
 
@@ -81,14 +79,9 @@ impl Timeline {
                 )));
             }
             if index > 0 && self.actions[index - 1].position_seconds > action.position_seconds {
-                return Err(AudioError::InvalidEvent(
-                    "actions must be ordered by position".into(),
-                ));
+                return Err(AudioError::InvalidEvent("actions must be ordered by position".into()));
             }
-            nested_field(
-                &format!("actions[{index}].command"),
-                action.command.validate(),
-            )?;
+            nested_field(&format!("actions[{index}].command"), action.command.validate())?;
         }
         for (index, marker) in self.markers.iter().enumerate() {
             if !(marker.position_seconds.is_finite() && marker.position_seconds >= 0.0) {

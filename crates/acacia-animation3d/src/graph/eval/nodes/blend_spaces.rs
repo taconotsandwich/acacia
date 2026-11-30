@@ -71,33 +71,22 @@ impl Evaluation<'_, '_, '_, '_> {
                     } else {
                         copy_rest_pose(ctx.skeleton, arena, *out);
                         weighted_blend(&weighted_poses, arena.slot_mut(*out));
-                        set_slot_root_motion(
-                            slot_root_motion,
-                            *out,
-                            weighted_root_motion(&weighted_deltas),
-                        );
+                        set_slot_root_motion(slot_root_motion, *out, weighted_root_motion(&weighted_deltas));
                     }
                     return true;
                 }
 
-                let sample_entry = |entry: &BlendEntry1D,
-                                    state: &mut [u8],
-                                    ctx: &EvalContext<'_>|
-                 -> (PoseBuffer, ClipSample) {
-                    let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
-                    let sample =
-                        sample_clip_pose(entry.clip, entry.cursor_offset, state, ctx, &mut pose);
-                    (pose, sample)
-                };
+                let sample_entry =
+                    |entry: &BlendEntry1D, state: &mut [u8], ctx: &EvalContext<'_>| -> (PoseBuffer, ClipSample) {
+                        let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
+                        let sample = sample_clip_pose(entry.clip, entry.cursor_offset, state, ctx, &mut pose);
+                        (pose, sample)
+                    };
 
                 if let Some(entry) = sorted.iter().find(|entry| value == entry.position) {
                     let (pose, sample) = sample_entry(entry, state, ctx);
                     set_slot_root_motion(slot_root_motion, *out, sample.delta);
-                    set_slot_sampled_clips(
-                        slot_sampled_clips,
-                        *out,
-                        sample.range.into_iter().collect(),
-                    );
+                    set_slot_sampled_clips(slot_sampled_clips, *out, sample.range.into_iter().collect());
                     arena.slot_mut(*out).transforms.clone_from(&pose.transforms);
                     return true;
                 }
@@ -105,11 +94,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 if sorted.len() == 1 || value <= sorted[0].position {
                     let (pose, sample) = sample_entry(sorted[0], state, ctx);
                     set_slot_root_motion(slot_root_motion, *out, sample.delta);
-                    set_slot_sampled_clips(
-                        slot_sampled_clips,
-                        *out,
-                        sample.range.into_iter().collect(),
-                    );
+                    set_slot_sampled_clips(slot_sampled_clips, *out, sample.range.into_iter().collect());
                     arena.slot_mut(*out).transforms.clone_from(&pose.transforms);
                     return true;
                 }
@@ -118,11 +103,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 if value >= last.position {
                     let (pose, sample) = sample_entry(last, state, ctx);
                     set_slot_root_motion(slot_root_motion, *out, sample.delta);
-                    set_slot_sampled_clips(
-                        slot_sampled_clips,
-                        *out,
-                        sample.range.into_iter().collect(),
-                    );
+                    set_slot_sampled_clips(slot_sampled_clips, *out, sample.range.into_iter().collect());
                     arena.slot_mut(*out).transforms.clone_from(&pose.transforms);
                     return true;
                 }
@@ -178,17 +159,16 @@ impl Evaluation<'_, '_, '_, '_> {
                 let position = glam::Vec2::new(params.float(*param_x), params.float(*param_y));
 
                 if let Some(sync) = sync {
-                    let weighted_entries: Vec<(&BlendEntry2D, f32)> = if let Some(entry) =
-                        entries.iter().find(|entry| {
-                            position == glam::Vec2::new(entry.position[0], entry.position[1])
-                        }) {
+                    let weighted_entries: Vec<(&BlendEntry2D, f32)> = if let Some(entry) = entries
+                        .iter()
+                        .find(|entry| position == glam::Vec2::new(entry.position[0], entry.position[1]))
+                    {
                         vec![(entry, 1.0)]
                     } else {
                         entries
                             .iter()
                             .map(|entry| {
-                                let entry_position =
-                                    glam::Vec2::new(entry.position[0], entry.position[1]);
+                                let entry_position = glam::Vec2::new(entry.position[0], entry.position[1]);
                                 (entry, blend_space_2d_weight(position, entry_position))
                             })
                             .collect()
@@ -203,11 +183,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     } else {
                         copy_rest_pose(ctx.skeleton, arena, *out);
                         weighted_blend(&weighted_poses, arena.slot_mut(*out));
-                        set_slot_root_motion(
-                            slot_root_motion,
-                            *out,
-                            weighted_root_motion(&weighted_deltas),
-                        );
+                        set_slot_root_motion(slot_root_motion, *out, weighted_root_motion(&weighted_deltas));
                     }
                     return true;
                 }
@@ -219,14 +195,9 @@ impl Evaluation<'_, '_, '_, '_> {
                     .find(|entry| position == glam::Vec2::new(entry.position[0], entry.position[1]))
                 {
                     let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
-                    let sample =
-                        sample_clip_pose(entry.clip, entry.cursor_offset, state, ctx, &mut pose);
+                    let sample = sample_clip_pose(entry.clip, entry.cursor_offset, state, ctx, &mut pose);
                     set_slot_root_motion(slot_root_motion, *out, sample.delta);
-                    set_slot_sampled_clips(
-                        slot_sampled_clips,
-                        *out,
-                        sample.range.into_iter().collect(),
-                    );
+                    set_slot_sampled_clips(slot_sampled_clips, *out, sample.range.into_iter().collect());
                     arena.slot_mut(*out).transforms.clone_from(&pose.transforms);
                     return true;
                 }
@@ -237,8 +208,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     let entry_position = glam::Vec2::new(entry.position[0], entry.position[1]);
                     let weight = blend_space_2d_weight(position, entry_position);
                     let mut pose = PoseBuffer::from_rest_pose(ctx.skeleton);
-                    let sample =
-                        sample_clip_pose(entry.clip, entry.cursor_offset, state, ctx, &mut pose);
+                    let sample = sample_clip_pose(entry.clip, entry.cursor_offset, state, ctx, &mut pose);
                     weighted_ranges.push((sample.range.into_iter().collect(), weight));
                     weighted_poses.push((pose, weight));
                     weighted_deltas.push((sample.delta, weight));
@@ -251,11 +221,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 } else {
                     copy_rest_pose(ctx.skeleton, arena, *out);
                     weighted_blend(&weighted_poses, arena.slot_mut(*out));
-                    set_slot_root_motion(
-                        slot_root_motion,
-                        *out,
-                        weighted_root_motion(&weighted_deltas),
-                    );
+                    set_slot_root_motion(slot_root_motion, *out, weighted_root_motion(&weighted_deltas));
                     let samples = combine_weighted_sampled_clips(&weighted_ranges, true);
                     set_slot_sampled_clips(slot_sampled_clips, *out, samples);
                 }

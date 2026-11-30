@@ -67,9 +67,7 @@ fn table<'a>(parent: &'a mut toml::Table, key: &str) -> &'a mut toml::Table {
 
 fn copy_tree(from: &Path, to: &Path, top: bool) {
     std::fs::create_dir_all(to).unwrap_or_else(|error| panic!("create {}: {error}", to.display()));
-    for entry in
-        std::fs::read_dir(from).unwrap_or_else(|error| panic!("read {}: {error}", from.display()))
-    {
+    for entry in std::fs::read_dir(from).unwrap_or_else(|error| panic!("read {}: {error}", from.display())) {
         let entry = entry.expect("a project entry");
         let name = entry.file_name();
         if name == ".git" || (top && name == "builds") {
@@ -79,13 +77,8 @@ fn copy_tree(from: &Path, to: &Path, top: bool) {
         if entry.file_type().expect("the entry's type").is_dir() {
             copy_tree(&source, &destination, false);
         } else {
-            std::fs::copy(&source, &destination).unwrap_or_else(|error| {
-                panic!(
-                    "copy {} to {}: {error}",
-                    source.display(),
-                    destination.display()
-                )
-            });
+            std::fs::copy(&source, &destination)
+                .unwrap_or_else(|error| panic!("copy {} to {}: {error}", source.display(), destination.display()));
         }
     }
 }
@@ -94,12 +87,10 @@ fn copy_tree(from: &Path, to: &Path, top: bool) {
 /// The CLI finds its import worker beside itself, as an install lays them
 /// out, so both are hosted together in `tools` first.
 pub(super) fn build_player(project: &Path, tools: &Path, cli: &Path, worker: &Path) {
-    std::fs::create_dir_all(tools)
-        .unwrap_or_else(|error| panic!("create {}: {error}", tools.display()));
+    std::fs::create_dir_all(tools).unwrap_or_else(|error| panic!("create {}: {error}", tools.display()));
     let host = |executable: &Path| {
         let hosted = tools.join(executable.file_name().expect("an executable's file name"));
-        std::fs::copy(executable, &hosted)
-            .unwrap_or_else(|error| panic!("host {}: {error}", executable.display()));
+        std::fs::copy(executable, &hosted).unwrap_or_else(|error| panic!("host {}: {error}", executable.display()));
         hosted
     };
     let cli = host(cli);
@@ -120,24 +111,17 @@ pub(super) fn build_player(project: &Path, tools: &Path, cli: &Path, worker: &Pa
 /// Play: its Rust plugins into the play image, then its C# scripts and
 /// editor plugins when it has any.
 pub(super) fn build_scripts(project: &Path) {
-    let manifest = acacia_project::manifest::ProjectManifest::load(project)
-        .expect("load the project manifest");
+    let manifest = acacia_project::manifest::ProjectManifest::load(project).expect("load the project manifest");
     acacia_project::native_plugins::build_runtime_plugins(project, &manifest, &|| false)
         .expect("build the project's Rust plugins");
-    if !acacia_editor::project::project_builds_scripts(project)
-        .expect("read what the project's scripts build")
-    {
+    if !acacia_editor::project::project_builds_scripts(project).expect("read what the project's scripts build") {
         return;
     }
-    let params = acacia_editor::project::prepare_build_scripts_params(
-        project.to_str().expect("the project path is UTF-8"),
-    )
-    .expect("the script build's parameters");
-    acacia_editor::project::run_build_scripts_blocking(
-        &params,
-        &acacia_editor::project::BuildCancelHandle::default(),
-    )
-    .expect("build the project's scripts");
+    let params =
+        acacia_editor::project::prepare_build_scripts_params(project.to_str().expect("the project path is UTF-8"))
+            .expect("the script build's parameters");
+    acacia_editor::project::run_build_scripts_blocking(&params, &acacia_editor::project::BuildCancelHandle::default())
+        .expect("build the project's scripts");
 }
 
 /// Frame `frame` of the player booted from the CLI-built data.
@@ -147,10 +131,7 @@ pub(super) fn player(project: &Path, frame: u32) -> Vec<u8> {
     let shaders = acacia_editor_shaders::editor_shader_library();
     let mut app = acacia_runtime::build_app(
         acacia_runtime::AppBoot::at(&data)
-            .graphics(acacia_runtime::PlayerGraphics::Device {
-                device: gpu,
-                shaders,
-            })
+            .graphics(acacia_runtime::PlayerGraphics::Device { device: gpu, shaders })
             .prepare(|app, _| {
                 acacia_runtime::apply_controlled_clock(app, CLOCK)?;
                 // A project with the window package sizes its window too.
@@ -181,10 +162,7 @@ pub(super) fn player(project: &Path, frame: u32) -> Vec<u8> {
         CLOCK.advance(&mut app);
         app.update();
     }
-    assert_eq!(
-        app.world.resource::<acacia_app::Time>().frame_count(),
-        u64::from(frame)
-    );
+    assert_eq!(app.world.resource::<acacia_app::Time>().frame_count(), u64::from(frame));
     let gpu = app.world.resource::<GpuDevice>().clone();
     let target = app.world.resource::<FrameTarget>();
     let textures = app.world.resource::<TextureStore>();
@@ -202,8 +180,7 @@ fn built_data(project: &Path) -> PathBuf {
         .map(|entry| entry.expect("a build").path().join("dev/linked/data"))
         .filter(|data| data.join("runtime.bin").is_file())
         .collect();
-    let [data] = <[PathBuf; 1]>::try_from(data)
-        .unwrap_or_else(|data| panic!("one built data folder, not {data:?}"));
+    let [data] = <[PathBuf; 1]>::try_from(data).unwrap_or_else(|data| panic!("one built data folder, not {data:?}"));
     data
 }
 
@@ -245,24 +222,14 @@ pub(super) fn play(project: &Path, frame: u32) -> Vec<u8> {
         })
         .expect("size the Game View");
     session.enter_play_mode().expect("enter Play");
-    session
-        .pause_play_mode()
-        .expect("pause before Play runs on its own");
+    session.pause_play_mode().expect("pause before Play runs on its own");
     assert_eq!(session.play_status().frame, 0);
     for stepped in 1..=frame {
         session.step_play_mode(1).expect("step Play");
         assert_eq!(session.play_status().frame, u64::from(stepped));
         let deadline = Instant::now() + PRESENTED_TIMEOUT;
-        while session
-            .play_frames()
-            .expect("Play presents frames")
-            .newest_sequence()
-            < u64::from(stepped)
-        {
-            assert!(
-                Instant::now() < deadline,
-                "frame {stepped} was never presented"
-            );
+        while session.play_frames().expect("Play presents frames").newest_sequence() < u64::from(stepped) {
+            assert!(Instant::now() < deadline, "frame {stepped} was never presented");
             std::thread::sleep(Duration::from_millis(1));
         }
     }

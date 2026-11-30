@@ -44,13 +44,7 @@ pub(super) enum Notification {
 }
 
 impl TweenRuntime {
-    pub(super) fn retire_scheduled(
-        &mut self,
-        world: &mut World,
-        id: SlotId,
-        outcome: TweenOutcome,
-        at: f64,
-    ) {
+    pub(super) fn retire_scheduled(&mut self, world: &mut World, id: SlotId, outcome: TweenOutcome, at: f64) {
         let Some(root_order) = self.playbacks.get(id).map(|playback| playback.sequence) else {
             return;
         };
@@ -76,8 +70,7 @@ impl TweenRuntime {
         self.unguarded_roots -= usize::from(!playback.guarded_by_structure);
         self.ownership.remove(&mut playback);
         self.live_nodes -= playback.nodes.len();
-        self.live_sequences -=
-            u32::from(matches!(playback.nodes[0].content, NodeContent::Sequence));
+        self.live_sequences -= u32::from(matches!(playback.nodes[0].content, NodeContent::Sequence));
         self.live_writes -= playback.write_capacity();
         self.live_outputs -= playback.output_count();
         self.live_field_writers -= playback.field_writers;
@@ -175,16 +168,9 @@ impl TweenRuntime {
 
 impl Notification {
     /// Returns the box a leaseless retirement arrived in, emptied for reuse.
-    pub(super) fn dispatch(
-        self,
-        world: &mut World,
-        sink: &mut impl Sink,
-    ) -> Option<Box<LeaselessRetirement>> {
+    pub(super) fn dispatch(self, world: &mut World, sink: &mut impl Sink) -> Option<Box<LeaselessRetirement>> {
         match self {
-            Self::OutputRelease {
-                callback,
-                reservation,
-            } => {
+            Self::OutputRelease { callback, reservation } => {
                 drop(reservation);
                 match callback {
                     crate::output::OutputCallback::Native(_) => sink.released(1),
@@ -192,9 +178,7 @@ impl Notification {
                     crate::output::OutputCallback::Managed(id) => managed(world, id, 0),
                 }
             }
-            Self::Marker {
-                suppressed: true, ..
-            } => {}
+            Self::Marker { suppressed: true, .. } => {}
             Self::Marker {
                 playback,
                 callback: ResolvedCallback::Native(callback),
@@ -245,10 +229,7 @@ impl Notification {
                 suppress_completion,
             } => {
                 let callbacks = std::mem::take(&mut retirement.callbacks);
-                let result = retirement
-                    .result
-                    .take()
-                    .expect("retirement records its result");
+                let result = retirement.result.take().expect("retirement records its result");
                 deliver_retirement(world, sink, callbacks, result, suppress_completion);
                 return Some(retirement);
             }

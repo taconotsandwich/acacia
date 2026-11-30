@@ -18,14 +18,8 @@ fn runtime_play_installs_declared_timestep_before_enter() {
     install_planned_workspace(&mut scope);
     let adapter = scope.runtime_play().unwrap();
 
-    assert_eq!(
-        adapter.installation().clock().fixed_seconds(),
-        Some(1.0_f32 / 60.0)
-    );
-    assert_eq!(
-        adapter.installation().randomness(),
-        InstalledRandomnessControl::None
-    );
+    assert_eq!(adapter.installation().clock().fixed_seconds(), Some(1.0_f32 / 60.0));
+    assert_eq!(adapter.installation().randomness(), InstalledRandomnessControl::None);
 }
 
 #[test]
@@ -76,16 +70,8 @@ fn identical_installed_timestep_reproduces_runtime_observations() {
     )
     .unwrap();
 
-    first
-        .runtime_play_mut()
-        .unwrap()
-        .enter(&first_world)
-        .unwrap();
-    second
-        .runtime_play_mut()
-        .unwrap()
-        .enter(&second_world)
-        .unwrap();
+    first.runtime_play_mut().unwrap().enter(&first_world).unwrap();
+    second.runtime_play_mut().unwrap().enter(&second_world).unwrap();
     first.runtime_play_mut().unwrap().step(30).unwrap();
     second.runtime_play_mut().unwrap().step(30).unwrap();
 
@@ -133,11 +119,7 @@ fn asset_server_reports_the_exact_scenario_filesystem_root() {
     let constructed_root = constructed_root.to_owned();
     let constructed_scenario_root = constructed_scenario_root.to_owned();
     assert_eq!(
-        constructed
-            .asset_server()
-            .unwrap()
-            .installation()
-            .filesystem_root(),
+        constructed.asset_server().unwrap().installation().filesystem_root(),
         constructed_root
     );
     assert!(constructed.fixture().is_none());
@@ -147,8 +129,7 @@ fn asset_server_reports_the_exact_scenario_filesystem_root() {
     assert!(report.phases().iter().any(|phase| {
         phase.phase == ScenarioTeardownPhase::RemoveWorkspace
             && phase.observations.iter().any(|observation| {
-                observation.resource == "constructed-workspace"
-                    && observation.detail.starts_with("removed ")
+                observation.resource == "constructed-workspace" && observation.detail.starts_with("removed ")
             })
     }));
 }
@@ -167,19 +148,11 @@ fn asset_servers_are_isolated_to_their_scenario_roots() {
     second.install_fixture(second_workspace).unwrap();
 
     assert_eq!(
-        first
-            .asset_server()
-            .unwrap()
-            .installation()
-            .filesystem_root(),
+        first.asset_server().unwrap().installation().filesystem_root(),
         first_root
     );
     assert_eq!(
-        second
-            .asset_server()
-            .unwrap()
-            .installation()
-            .filesystem_root(),
+        second.asset_server().unwrap().installation().filesystem_root(),
         second_root
     );
     assert!(first.asset_server().unwrap().server().is_ok());
@@ -238,9 +211,12 @@ fn asset_server_teardown_closes_the_owned_runtime_before_workspace_removal() {
         .iter()
         .find(|phase| phase.phase == ScenarioTeardownPhase::CloseAdapters)
         .unwrap();
-    assert!(close.observations.iter().any(|observation| {
-        observation.resource == "asset-server" && observation.detail == "adapter closed"
-    }));
+    assert!(
+        close
+            .observations
+            .iter()
+            .any(|observation| { observation.resource == "asset-server" && observation.detail == "adapter closed" })
+    );
 }
 
 #[test]
@@ -306,15 +282,10 @@ fn asset_server_installation_preserves_runtime_play_controls() {
 fn declared_timestep_with_default_backend_fails_installation() {
     let (scope, _) = installed_scope("falling_body");
     let workspace = FixtureWorkspace::copy_from_identity(scope.plan().fixture()).unwrap();
-    let adapter = RuntimePlayAdapter::unconfigured_for_test(
-        workspace.working_root(),
-        workspace.scenario_root(),
-    );
+    let adapter = RuntimePlayAdapter::unconfigured_for_test(workspace.working_root(), workspace.scenario_root());
     let expected = ClockControl::Fixed(FixedTimestep::parse("1/60").unwrap());
 
-    let error = adapter
-        .verify_declared_clock_for_test(expected)
-        .unwrap_err();
+    let error = adapter.verify_declared_clock_for_test(expected).unwrap_err();
 
     assert!(error.contains("reported clock control None"));
     assert!(error.contains("timestep:1/60"));
@@ -333,8 +304,7 @@ fn declared_adapter_without_installation_cannot_pass() {
 
     assert!(!report.is_success());
     assert!(report.failures().any(|failure| {
-        failure.phase == ScenarioTeardownPhase::CloseAdapters
-            && failure.message.contains("missing=[\"asset-server\"]")
+        failure.phase == ScenarioTeardownPhase::CloseAdapters && failure.message.contains("missing=[\"asset-server\"]")
     }));
 }
 

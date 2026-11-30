@@ -5,9 +5,7 @@ impl GpuDevice {
         pollster::block_on(Self::new_async(compatible_surface))
     }
 
-    pub async fn new_async(
-        compatible_surface: Option<SharedSurfaceTarget>,
-    ) -> Result<Self, GpuError> {
+    pub async fn new_async(compatible_surface: Option<SharedSurfaceTarget>) -> Result<Self, GpuError> {
         Self::new_async_with_config(compatible_surface, &GraphicsConfig::default()).await
     }
 
@@ -55,20 +53,12 @@ impl GpuDevice {
         backend: &BackendProvider,
     ) -> Result<Self, GpuError> {
         let selected = backend
-            .select_and_open(
-                compatible_surface,
-                config.requirements.clone(),
-                config.adapter,
-            )
+            .select_and_open(compatible_surface, config.requirements.clone(), config.adapter)
             .await?;
         Ok(Self::from_selected(selected))
     }
 
-    pub async fn new_async_with_surface<T>(
-        target: Arc<T>,
-        width: u32,
-        height: u32,
-    ) -> Result<(Self, Surface), GpuError>
+    pub async fn new_async_with_surface<T>(target: Arc<T>, width: u32, height: u32) -> Result<(Self, Surface), GpuError>
     where
         T: WindowSurfaceTarget + 'static,
     {

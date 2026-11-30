@@ -10,9 +10,7 @@ pub(super) struct Volume {
 impl Volume {
     pub fn new(gpu: &GpuDevice, store: &mut TextureStore, side: u32) -> Result<Self, GpuError> {
         if side > gpu.limits().max_texture_dimension_3d {
-            return Err(GpuError::Command(
-                "cloud shadow extent exceeds the device limit".into(),
-            ));
+            return Err(GpuError::Command("cloud shadow extent exceeds the device limit".into()));
         }
         let size = Extent3d {
             width: side,
@@ -26,9 +24,7 @@ impl Volume {
             sample_count: 1,
             dimension: TextureDimension::D3,
             format: TextureFormat::R32Float,
-            usage: TextureUsages::STORAGE_BINDING
-                | TextureUsages::TEXTURE_BINDING
-                | TextureUsages::COPY_SRC,
+            usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
             view_formats: &[],
         })?;
         let handle = store.import_external(&texture, TextureFormat::R32Float, size, 1);
@@ -48,15 +44,12 @@ impl Volume {
     }
 
     fn owns_handle(&self, store: &TextureStore) -> bool {
-        store
-            .texture(self.handle)
-            .is_ok_and(|texture| texture == &self.texture)
+        store.texture(self.handle).is_ok_and(|texture| texture == &self.texture)
     }
 
     pub fn retain_in(&mut self, store: &mut TextureStore) {
         if !self.owns_handle(store) {
-            self.handle =
-                store.import_external(&self.texture, self.texture.format(), self.texture.size(), 1);
+            self.handle = store.import_external(&self.texture, self.texture.format(), self.texture.size(), 1);
         }
     }
 

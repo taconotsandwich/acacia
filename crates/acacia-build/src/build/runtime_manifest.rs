@@ -2,9 +2,7 @@ use std::path::{Component, Path, PathBuf};
 
 use acacia_app::SettingsScope;
 use acacia_engine_packages::{EnginePackageDomain, package_spec};
-use acacia_loader::{
-    GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy,
-};
+use acacia_loader::{GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy};
 use acacia_project::manifest::{PersistenceSection, load_persistence_settings};
 
 use crate::build::BuildContext;
@@ -35,12 +33,8 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         engine_packages: runtime_manifest_engine_packages(ctx),
         project_settings: collect_project_settings_manifest_paths(ctx)?,
         graphics: GraphicsManifest {
-            device_preference: graphics_preference_from_name(
-                ctx.manifest.graphics.device_preference.as_str(),
-            )?,
-            software_adapter: software_policy_from_name(
-                ctx.manifest.graphics.software_adapter.as_str(),
-            )?,
+            device_preference: graphics_preference_from_name(ctx.manifest.graphics.device_preference.as_str())?,
+            software_adapter: software_policy_from_name(ctx.manifest.graphics.software_adapter.as_str())?,
         },
         max_save_slots: persistence.max_save_slots,
         persistence_encryption: protection.encryption,
@@ -65,9 +59,7 @@ struct PersistenceProtection {
 }
 
 #[cfg(feature = "acacia-persistence")]
-fn persistence_protection(
-    persistence: &PersistenceSection,
-) -> Result<PersistenceProtection, CliError> {
+fn persistence_protection(persistence: &PersistenceSection) -> Result<PersistenceProtection, CliError> {
     let encryption = persistence
         .encryption
         .parse::<acacia_storage::PersistenceEncryption>()
@@ -87,9 +79,7 @@ fn persistence_protection(
 /// acacia-build links acacia-storage only with the acacia-persistence
 /// package; a build without it bakes unprotected saves or fails.
 #[cfg(not(feature = "acacia-persistence"))]
-fn persistence_protection(
-    persistence: &PersistenceSection,
-) -> Result<PersistenceProtection, CliError> {
+fn persistence_protection(persistence: &PersistenceSection) -> Result<PersistenceProtection, CliError> {
     for (setting, value) in [
         ("encryption", &persistence.encryption),
         ("integrity", &persistence.integrity),
@@ -131,9 +121,7 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
         .filter(|package| match package_spec(package.as_str()) {
             Some(spec) => !matches!(
                 spec.domain,
-                EnginePackageDomain::Tooling
-                    | EnginePackageDomain::BuildFoundation
-                    | EnginePackageDomain::Platform
+                EnginePackageDomain::Tooling | EnginePackageDomain::BuildFoundation | EnginePackageDomain::Platform
             ),
             None => true,
         })
@@ -148,15 +136,12 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
 /// staging them would fail every boot. Provider-owned keys whose registering
 /// package may be compiled out of the player are gated separately by
 /// [`PROVIDER_OWNED_SETTINGS`].
-const AUTHORING_CONSUMED_SETTINGS: &[(SettingsScope, &str)] =
-    &[(SettingsScope::Player, "persistence.acaciadata")];
+const AUTHORING_CONSUMED_SETTINGS: &[(SettingsScope, &str)] = &[(SettingsScope::Player, "persistence.acaciadata")];
 
 fn is_authoring_consumed_settings(scope: SettingsScope, file_name: &str) -> bool {
     AUTHORING_CONSUMED_SETTINGS
         .iter()
-        .any(|(consumed_scope, consumed_name)| {
-            *consumed_scope == scope && *consumed_name == file_name
-        })
+        .any(|(consumed_scope, consumed_name)| *consumed_scope == scope && *consumed_name == file_name)
 }
 
 /// A runtime settings key whose `SettingsProvider` is registered only by
@@ -281,10 +266,7 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
 ];
 
 /// Owning packages for a provider settings key under this build's role.
-fn provider_owner_packages<'a>(
-    ctx: &BuildContext,
-    row: &'a ProviderOwnedSettings,
-) -> &'a [&'static str] {
+fn provider_owner_packages<'a>(ctx: &BuildContext, row: &'a ProviderOwnedSettings) -> &'a [&'static str] {
     if ctx.is_server() {
         row.server_packages
     } else {
@@ -296,13 +278,8 @@ fn provider_owner_packages<'a>(
 /// could not decode: either no owning package is enabled for this build's role,
 /// or no player registers the provider at all. `None` means the file stages
 /// normally.
-fn skipped_settings_provider(
-    ctx: &BuildContext,
-    file_stem: &str,
-) -> Option<&'static ProviderOwnedSettings> {
-    let row = PROVIDER_OWNED_SETTINGS
-        .iter()
-        .find(|row| row.key == file_stem)?;
+fn skipped_settings_provider(ctx: &BuildContext, file_stem: &str) -> Option<&'static ProviderOwnedSettings> {
+    let row = PROVIDER_OWNED_SETTINGS.iter().find(|row| row.key == file_stem)?;
     if provider_owner_packages(ctx, row)
         .iter()
         .any(|package| ctx.engine_packages.contains(package))
@@ -313,15 +290,10 @@ fn skipped_settings_provider(
     }
 }
 
-pub(super) fn collect_project_settings_manifest_paths(
-    ctx: &BuildContext,
-) -> Result<Vec<String>, CliError> {
+pub(super) fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
     let mut paths = Vec::new();
     for scope in SettingsScope::RUNTIME {
-        let Some(src_dir) = scope
-            .directory(&ctx.project_dir, None)
-            .filter(|dir| dir.is_dir())
-        else {
+        let Some(src_dir) = scope.directory(&ctx.project_dir, None).filter(|dir| dir.is_dir()) else {
             continue;
         };
         for entry in std::fs::read_dir(&src_dir)? {
@@ -403,11 +375,8 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliEr
                 }
                 let text = std::fs::read_to_string(&path)?;
                 let table = acacia_app::settings::decode_authored_settings_table(text.as_bytes())
-                    .map_err(|e| {
-                    CliError::Other(format!("failed to parse settings {}: {e}", path.display()))
-                })?;
-                let bytes =
-                    acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table))?;
+                    .map_err(|e| CliError::Other(format!("failed to parse settings {}: {e}", path.display())))?;
+                let bytes = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table))?;
                 std::fs::write(dst_dir.join(file_name), bytes)?;
                 count += 1;
             }
@@ -436,14 +405,10 @@ fn packed_node_path_for_startup_world(path: &str) -> Result<String, CliError> {
 pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, CliError> {
     let source = Path::new(path);
     if source.as_os_str().is_empty() {
-        return Err(CliError::Other(
-            "startup_world must not be empty".to_string(),
-        ));
+        return Err(CliError::Other("startup_world must not be empty".to_string()));
     }
     if source.is_absolute() {
-        return Err(CliError::Other(
-            "startup_world must be project-relative".to_string(),
-        ));
+        return Err(CliError::Other("startup_world must be project-relative".to_string()));
     }
     if source.extension().and_then(|value| value.to_str()) != Some("acacia") {
         return Err(CliError::Other(
@@ -490,9 +455,7 @@ fn software_policy_from_name(name: &str) -> Result<SoftwareAdapterPolicy, CliErr
 /// Flatten the native-plugin dylib map into `(name, path)` pairs sorted by
 /// name, so [`acacia_loader::binary_manifest::encode`] emits a deterministic
 /// manifest regardless of `HashMap` iteration order.
-fn sorted_native_plugins(
-    outputs: &std::collections::HashMap<String, String>,
-) -> Vec<(String, String)> {
+fn sorted_native_plugins(outputs: &std::collections::HashMap<String, String>) -> Vec<(String, String)> {
     let mut pairs: Vec<(String, String)> = outputs
         .iter()
         .map(|(name, path)| (name.clone(), path.clone()))

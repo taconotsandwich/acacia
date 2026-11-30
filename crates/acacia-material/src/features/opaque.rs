@@ -21,17 +21,10 @@ impl RenderFeature for OpaqueUnlitFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
-    fn warm(
-        &self,
-        world: &World,
-        path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), String> {
+    fn warm(&self, world: &World, path: acacia_render::feature::RenderingPath) -> Result<(), String> {
         use crate::warmup::WarmPass;
         crate::warmup::warm_pass(world, WarmPass::Builtin { transparent: false }, path)
     }
@@ -42,21 +35,13 @@ impl RenderFeature for OpaqueUnlitFeature {
 }
 
 impl OpaqueUnlitFeature {
-    fn record_ssr_completion(
-        attempt: Option<&acacia_post::ssr_temporal::SsrAttempt>,
-        encoded: bool,
-    ) {
+    fn record_ssr_completion(attempt: Option<&acacia_post::ssr_temporal::SsrAttempt>, encoded: bool) {
         if encoded && let Some(attempt) = attempt {
             attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit);
         }
     }
 
-    fn forward_inputs_complete(
-        draws: &DrawLists,
-        lit_pipeline: bool,
-        stylized_pipeline: bool,
-        lights: bool,
-    ) -> bool {
+    fn forward_inputs_complete(draws: &DrawLists, lit_pipeline: bool, stylized_pipeline: bool, lights: bool) -> bool {
         (draws.lit.is_empty() || (lit_pipeline && lights))
             && (draws.stylized.is_empty() || (stylized_pipeline && lights))
             && (draws.authored_opaque.is_empty() || lights)

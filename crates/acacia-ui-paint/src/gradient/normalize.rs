@@ -54,10 +54,7 @@ fn canonical(value: f32) -> f32 {
 /// and a stop placed before the one ahead of it takes that one's position
 /// instead -- which is how CSS spells a hard edge that was authored backwards.
 fn placed_positions(stops: &[GradientStop]) -> Vec<Option<f32>> {
-    let mut placed: Vec<Option<f32>> = stops
-        .iter()
-        .map(|stop| stop.position.map(canonical))
-        .collect();
+    let mut placed: Vec<Option<f32>> = stops.iter().map(|stop| stop.position.map(canonical)).collect();
     let last = placed.len() - 1;
     placed[0] = Some(placed[0].unwrap_or(0.0));
     placed[last] = Some(placed[last].unwrap_or(1.0));

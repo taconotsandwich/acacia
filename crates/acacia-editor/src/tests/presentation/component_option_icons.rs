@@ -1,8 +1,7 @@
 use crate::presentation::options::{COMPONENT_GROUP_KIND, component_options};
 use crate::state::{EditorState, Node, ScriptBehaviorEntry, ScriptDimension};
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, EditorIcons,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey, EditorIcons,
 };
 
 fn state() -> EditorState {
@@ -18,11 +17,7 @@ fn component(name: &str, display: &str) -> ComponentDescriptor {
         name,
         ComponentDimension::Any,
     )
-    .with_authoring(
-        display,
-        ComponentCategory::Core,
-        ComponentClassification::authoring(),
-    )
+    .with_authoring(display, ComponentCategory::Core, ComponentClassification::authoring())
 }
 
 fn script(name: &str, icon: Option<&str>) -> ScriptBehaviorEntry {

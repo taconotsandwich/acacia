@@ -73,9 +73,7 @@ fn generate_large_fixture() -> Option<GeneratedFixture> {
     .unwrap_or_else(|error| panic!("{error}"));
     if output.status.code() == Some(FIXTURE_UNAVAILABLE_EXIT_CODE) {
         forward_child_output(&output);
-        raw_stderr(
-            "SKIP four simultaneous 1080p surfaces: host cannot generate the fixture (exit 77)",
-        );
+        raw_stderr("SKIP four simultaneous 1080p surfaces: host cannot generate the fixture (exit 77)");
         return None;
     }
     assert!(
@@ -101,8 +99,7 @@ fn decode_four_surfaces(path: &Path) {
     let decode_budget = budget();
     let mut streams: Vec<StreamState> = (0..4)
         .map(|_| {
-            StreamState::for_clip(Arc::clone(&clip), &decode_budget)
-                .expect("four surfaces fit the decoder budget")
+            StreamState::for_clip(Arc::clone(&clip), &decode_budget).expect("four surfaces fit the decoder budget")
         })
         .collect();
     for stream in &mut streams {
@@ -117,13 +114,9 @@ fn decode_four_surfaces(path: &Path) {
     assert_eq!(decode_budget.live_decoders(), 4);
     let frame_bytes: usize = streams
         .iter()
-        .map(
-            |stream| match &stream.current().expect("full-HD frame").payload {
-                crate::decode::FramePayload::Yuv420Planar(planes) => {
-                    planes.y.len() + planes.u.len() + planes.v.len()
-                }
-            },
-        )
+        .map(|stream| match &stream.current().expect("full-HD frame").payload {
+            crate::decode::FramePayload::Yuv420Planar(planes) => planes.y.len() + planes.u.len() + planes.v.len(),
+        })
         .sum();
     println!(
         "simultaneous_1080p surfaces=4 decoded_bytes={frame_bytes} decoder_cap={}",

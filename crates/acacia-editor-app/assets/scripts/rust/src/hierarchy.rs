@@ -82,11 +82,7 @@ impl Hierarchy {
         self.target = None;
     }
 
-    pub(crate) fn choose(
-        &mut self,
-        id: &str,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(crate) fn choose(&mut self, id: &str, session: &SessionHandle) -> Option<Result<(), String>> {
         if !id.starts_with("node:")
             && !matches!(
                 id,
@@ -105,7 +101,7 @@ impl Hierarchy {
         let target = self.target.take()?;
         if !target.matches(&session.read().snapshot) {
             return Some(Err(
-                "The hierarchy selection changed; the menu action was discarded.".into(),
+                "The hierarchy selection changed; the menu action was discarded.".into()
             ));
         }
         if id.starts_with("node:") {
@@ -130,18 +126,14 @@ impl Hierarchy {
             _ => {}
         }
         let id = id.to_owned();
-        Some(actions::result(session.command(
-            move |session| match id.as_str() {
-                "hierarchy-duplicate" => session.duplicate_node_selection(),
-                "hierarchy-save-asset" => {
-                    session.create_and_select_asset(AssetCreation::SelectedNode)
-                }
-                "hierarchy-mark" => session.mark_reparent_source(),
-                "hierarchy-reparent" => session.move_marked_node_into_selected(),
-                "hierarchy-delete" => session.delete_node_selection(),
-                _ => unreachable!("handled hierarchy command"),
-            },
-        )?))
+        Some(actions::result(session.command(move |session| match id.as_str() {
+            "hierarchy-duplicate" => session.duplicate_node_selection(),
+            "hierarchy-save-asset" => session.create_and_select_asset(AssetCreation::SelectedNode),
+            "hierarchy-mark" => session.mark_reparent_source(),
+            "hierarchy-reparent" => session.move_marked_node_into_selected(),
+            "hierarchy-delete" => session.delete_node_selection(),
+            _ => unreachable!("handled hierarchy command"),
+        })?))
     }
 
     pub(crate) fn menu(
@@ -151,10 +143,7 @@ impl Hierarchy {
     ) -> acacia_window::WindowMenu {
         use crate::menus::model::item;
         use acacia_window::{WindowMenu, WindowMenuEntry as Entry};
-        let valid = self
-            .target
-            .as_ref()
-            .is_some_and(|target| target.matches(snapshot));
+        let valid = self.target.as_ref().is_some_and(|target| target.matches(snapshot));
         let count = snapshot.inspector_selection_count;
         let (_, mark) = acacia_editor::presentation::hierarchy::reparent_mark(snapshot);
         // Slint lists only the registered node declarations here, each enabled
@@ -173,9 +162,7 @@ impl Hierarchy {
                         item(
                             &format!("node:{}", node.id),
                             &node.title,
-                            valid
-                                && node.enabled
-                                && (node.dimension == "general" || node.dimension == dimension),
+                            valid && node.enabled && (node.dimension == "general" || node.dimension == dimension),
                             None,
                             true,
                         )
@@ -198,13 +185,7 @@ impl Hierarchy {
                     true,
                 ),
                 Entry::Separator,
-                item(
-                    "hierarchy-rename",
-                    "Rename",
-                    valid && count == 1,
-                    None,
-                    true,
-                ),
+                item("hierarchy-rename", "Rename", valid && count == 1, None, true),
                 item("hierarchy-duplicate", "Duplicate", valid, None, true),
                 item(
                     "hierarchy-save-asset",

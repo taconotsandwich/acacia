@@ -19,8 +19,7 @@ fn collect_scripts_finds_cs_files() {
     std::fs::write(pkg_dir.join("dotnet/PixelFx/Bloom.cs"), "class Bloom {}").unwrap();
     std::fs::write(pkg_dir.join("dotnet/PixelFx/notes.txt"), "not a script").unwrap();
 
-    let scripts =
-        collect_package_scripts(pkg_dir, &["dotnet/PixelFx/**/*.cs".to_string()]).unwrap();
+    let scripts = collect_package_scripts(pkg_dir, &["dotnet/PixelFx/**/*.cs".to_string()]).unwrap();
 
     assert_eq!(scripts.len(), 2);
     assert!(scripts.iter().all(|p| p.extension().unwrap() == "cs"));
@@ -29,8 +28,7 @@ fn collect_scripts_finds_cs_files() {
 #[test]
 fn no_scripts_returns_empty() {
     let dir = tempfile::tempdir().unwrap();
-    let scripts =
-        collect_package_scripts(dir.path(), &["dotnet/Nothing/**/*.cs".to_string()]).unwrap();
+    let scripts = collect_package_scripts(dir.path(), &["dotnet/Nothing/**/*.cs".to_string()]).unwrap();
     assert!(scripts.is_empty());
 }
 
@@ -77,8 +75,7 @@ scripts = ["dotnet/PixelFx/**/*.cs"]
     let project = package_dir.join("dotnet/PixelFx/PixelFx.csproj");
     std::fs::write(&project, "<Project Sdk=\"Microsoft.NET.Sdk\" />").unwrap();
 
-    let projects =
-        resolve_package_script_projects(&[("pixel-fx".to_string(), package_dir)]).unwrap();
+    let projects = resolve_package_script_projects(&[("pixel-fx".to_string(), package_dir)]).unwrap();
 
     assert_eq!(projects.len(), 1);
     assert_eq!(projects[0].package_name, "pixel-fx");

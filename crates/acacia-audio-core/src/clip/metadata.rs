@@ -42,19 +42,16 @@ pub struct AudioClipMetadata {
 impl AudioClipMetadata {}
 
 pub trait AudioClipMetadataInternal: Sized {
-    fn prepared_default(
-        memory: &crate::AudioMemory,
-    ) -> Result<std::sync::Arc<Self>, crate::AudioError>;
+    fn prepared_default(memory: &crate::AudioMemory) -> Result<std::sync::Arc<Self>, crate::AudioError>;
     fn storage_bytes(&self) -> Result<u64, crate::AudioError>;
 }
 
 impl AudioClipMetadataInternal for AudioClipMetadata {
-    fn prepared_default(
-        memory: &crate::AudioMemory,
-    ) -> Result<std::sync::Arc<Self>, crate::AudioError> {
-        memory.allocate_metadata(crate::memory::arc_storage_bytes::<Self>() as u64, || {
-            Ok(Self::default())
-        })
+    fn prepared_default(memory: &crate::AudioMemory) -> Result<std::sync::Arc<Self>, crate::AudioError> {
+        memory.allocate_metadata(
+            crate::memory::arc_storage_bytes::<Self>() as u64,
+            || Ok(Self::default()),
+        )
     }
 
     fn storage_bytes(&self) -> Result<u64, crate::AudioError> {

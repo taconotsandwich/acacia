@@ -69,11 +69,7 @@ pub(super) fn drag(editor: &mut Documents, id: &str, by: [f32; 2]) -> [f32; 2] {
     pointer(editor, from, true);
     for step in 1..=5 {
         let part = step as f32 / 5.0;
-        pointer(
-            editor,
-            [from[0] + by[0] * part, from[1] + by[1] * part],
-            true,
-        );
+        pointer(editor, [from[0] + by[0] * part, from[1] + by[1] * part], true);
     }
     [from[0] + by[0], from[1] + by[1]]
 }
@@ -96,9 +92,7 @@ fn one_drag_on_the_curve_is_one_undo_entry_and_escape_takes_it_back() {
     editor.write_outside(EVENT_PATH, LAYERED);
     editor.open_asset(EVENT_PATH);
     editor.open_panel(NAME);
-    editor.settle("the curve shows the crossfade", |editor| {
-        !line(editor).is_empty()
-    });
+    editor.settle("the curve shows the crossfade", |editor| !line(editor).is_empty());
     let seed = editor.disk(EVENT_PATH);
     let before = label(&editor);
     let home = line(&editor);
@@ -110,9 +104,7 @@ fn one_drag_on_the_curve_is_one_undo_entry_and_escape_takes_it_back() {
     assert_eq!(label(&editor), before, "a preview adds no entry");
 
     pointer(&mut editor, to, false);
-    editor.settle("the release commits", |editor| {
-        label(editor) == "Move Curve Point"
-    });
+    editor.settle("the release commits", |editor| label(editor) == "Move Curve Point");
     let moved = editor.disk(EVENT_PATH);
     assert!(moved.starts_with("# Two layers over the mix.\n"), "{moved}");
     assert_eq!(saved(&moved, "fade_in"), 0.35);
@@ -132,11 +124,7 @@ fn one_drag_on_the_curve_is_one_undo_entry_and_escape_takes_it_back() {
     crate::viewport::keys(&mut editor.app, &[("Escape", true), ("Escape", false)]);
     editor.settle("Escape restores the line", |editor| line(editor) == home);
     pointer(&mut editor, to, false);
-    assert_eq!(
-        line(&editor),
-        home,
-        "what is left of the gesture does nothing"
-    );
+    assert_eq!(line(&editor), home, "what is left of the gesture does nothing");
     assert_eq!(editor.disk(EVENT_PATH), seed, "Escape writes nothing");
     assert_eq!(label(&editor), before, "Escape adds no entry");
     editor.stop();

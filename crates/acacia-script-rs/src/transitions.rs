@@ -57,11 +57,7 @@ pub(crate) struct ScriptTransitions {
 impl Resource for ScriptTransitions {}
 
 /// Record `cid` as a script column with `transitions`.
-pub(crate) fn register_column(
-    world: &mut World,
-    cid: ComponentTypeId,
-    transitions: ColumnTransitions<'static>,
-) {
+pub(crate) fn register_column(world: &mut World, cid: ComponentTypeId, transitions: ColumnTransitions<'static>) {
     if world.get_resource::<ScriptTransitions>().is_none() {
         world.insert_resource(ScriptTransitions::default());
     }
@@ -73,17 +69,10 @@ pub(crate) fn register_column(
 }
 
 fn column(world: &World, cid: ComponentTypeId) -> Option<ColumnTransitions<'static>> {
-    world
-        .get_resource::<ScriptTransitions>()?
-        .columns
-        .get(&cid)
-        .copied()
+    world.get_resource::<ScriptTransitions>()?.columns.get(&cid).copied()
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the script lifecycle owns script enable state"
-)]
+#[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
 fn is_effective(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
     world.is_instance_enabled_by_id(entity, cid, 0) && world.is_active_in_hierarchy(entity)
 }
@@ -166,16 +155,7 @@ pub(crate) fn settle(
     }
     // A barrier outside any pass: the callback's commands apply right after it.
     let mut scope = script_commands::DeferredWorldScope::enter(world);
-    let completed = invoke_callback(
-        scope.world(),
-        seams,
-        entity,
-        cid,
-        thunk,
-        timing,
-        name,
-        callback,
-    );
+    let completed = invoke_callback(scope.world(), seams, entity, cid, thunk, timing, name, callback);
     scope.commit();
     script_commands::flush_core_commands(world);
     Some(completed)
@@ -194,14 +174,8 @@ impl Resource for NativeActivityObserverInstalled {}
 /// subtree whose effective gate moved fires its `OnEnable` / `OnDisable` at
 /// that flush. The observer captures the shared `registry` for the script
 /// types and their seams. Boot wiring calls this beside the teardown observer.
-pub fn install_native_script_activity_observer(
-    world: &mut World,
-    registry: Arc<NativeScriptRegistry>,
-) {
-    if world
-        .get_resource::<NativeActivityObserverInstalled>()
-        .is_some()
-    {
+pub fn install_native_script_activity_observer(world: &mut World, registry: Arc<NativeScriptRegistry>) {
+    if world.get_resource::<NativeActivityObserverInstalled>().is_some() {
         return;
     }
     script_commands::register_activity_observer(world, move |world, root| {

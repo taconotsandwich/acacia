@@ -125,10 +125,7 @@ capabilities=["absent-host"]
     );
     expected(&accepted, 0);
     let text = String::from_utf8_lossy(&accepted.stdout);
-    assert!(
-        text.contains(&format!("ABSENT {timed_case}:nanoseconds:")),
-        "{text}"
-    );
+    assert!(text.contains(&format!("ABSENT {timed_case}:nanoseconds:")), "{text}");
     assert!(text.contains("UNAVAILABLE"), "{text}");
     let path = home.join("baselines/all/round-three.json");
     let baseline: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
@@ -142,17 +139,10 @@ capabilities=["absent-host"]
     expected(&compared, 3);
     let text = String::from_utf8_lossy(&compared.stdout);
     assert!(text.contains(&format!("PASS {counter_case}")), "{text}");
-    assert!(
-        text.contains(&format!("no baseline yet for {timed_case}")),
-        "{text}"
-    );
+    assert!(text.contains(&format!("no baseline yet for {timed_case}")), "{text}");
     assert!(text.contains("--quiet"), "{text}");
     assert!(text.contains("re-run without --baseline"), "{text}");
-    let paired = invoke(
-        root,
-        home,
-        &["run", "all", "--repeat=1", "--baseline", "round-three"],
-    );
+    let paired = invoke(root, home, &["run", "all", "--repeat=1", "--baseline", "round-three"]);
     expected(&paired, 3);
     let text = String::from_utf8_lossy(&paired.stdout);
     assert!(text.contains("re-run without --baseline"), "{text}");
@@ -169,11 +159,7 @@ capabilities=["absent-host"]
     let bound = target["bounds"][0].as_table_mut().unwrap();
     bound.remove("minimum");
     bound.insert("maximum".into(), toml::Value::Integer(0));
-    fs::write(
-        root.join("benchmarks.toml"),
-        toml::to_string(&changed).unwrap(),
-    )
-    .unwrap();
+    fs::write(root.join("benchmarks.toml"), toml::to_string(&changed).unwrap()).unwrap();
     let failed = invoke(root, home, &["run", "all", "--repeat=1"]);
     expected(&failed, 1);
     assert!(String::from_utf8_lossy(&failed.stdout).contains(&format!("LIMIT {timed_case}")));
@@ -197,9 +183,7 @@ capabilities=["absent-host"]
         text.contains(&format!("ABSENT {timed_case}:nanoseconds: limit breached")),
         "{text}"
     );
-    let limited: Value =
-        serde_json::from_slice(&fs::read(home.join("baselines/all/limited.json")).unwrap())
-            .unwrap();
+    let limited: Value = serde_json::from_slice(&fs::read(home.join("baselines/all/limited.json")).unwrap()).unwrap();
     assert_eq!(limited["run"]["samples"].as_array().unwrap().len(), 1);
     assert_eq!(limited["run"]["samples"][0]["id"], *counter_case);
     assert!(

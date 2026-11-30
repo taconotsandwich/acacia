@@ -23,22 +23,12 @@ impl EditorPluginSession {
                 entry.plugin == callback.plugin && matches!(entry.kind, EditorDeclarationKind::BuildProcessor(processor) if processor.type_name == callback.type_name)
             ))
         ).collect();
-        callbacks.sort_by_key(|callback| {
-            (
-                callback.order,
-                callback.plugin,
-                callback.type_name,
-                callback.method,
-            )
-        });
+        callbacks.sort_by_key(|callback| (callback.order, callback.plugin, callback.type_name, callback.method));
         let arguments = arguments.to_string();
         let mut failures = Vec::new();
         for callback in callbacks {
             if let Err(error) = catch_callback(|| (callback.invoke)(&arguments)) {
-                failures.push(format!(
-                    "Rust editor {kind} '{}' failed: {error}",
-                    callback.type_name
-                ));
+                failures.push(format!("Rust editor {kind} '{}' failed: {error}", callback.type_name));
                 if stop {
                     break;
                 }

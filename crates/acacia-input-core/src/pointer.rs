@@ -52,10 +52,7 @@ impl std::fmt::Display for UnsupportedPointerOperation {
 impl std::error::Error for UnsupportedPointerOperation {}
 
 impl PointerCapabilities {
-    pub fn action(
-        self,
-        operation: PointerOperation,
-    ) -> Result<PointerAction, UnsupportedPointerOperation> {
+    pub fn action(self, operation: PointerOperation) -> Result<PointerAction, UnsupportedPointerOperation> {
         let (supported, default) = match operation {
             PointerOperation::Visibility(visible) => (self.visibility, visible),
             PointerOperation::Grab(mode) => (

@@ -89,13 +89,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         PKG_RENDER3D,
         true,
     ),
-    descriptor(
-        "AcaciaDecalFeature",
-        "acacia::decals",
-        RENDERER_3D,
-        PKG_RENDER3D,
-        true,
-    ),
+    descriptor("AcaciaDecalFeature", "acacia::decals", RENDERER_3D, PKG_RENDER3D, true),
     descriptor(
         "AcaciaVolumetricFeature",
         "acacia::volumetric",
@@ -103,13 +97,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         PKG_RENDER3D,
         true,
     ),
-    descriptor(
-        "AcaciaSsaoFeature",
-        "acacia::ssao",
-        RENDERER_3D,
-        PKG_RENDER3D,
-        true,
-    ),
+    descriptor("AcaciaSsaoFeature", "acacia::ssao", RENDERER_3D, PKG_RENDER3D, true),
     descriptor(
         "AcaciaContactShadowFeature",
         "acacia::contact_shadows",
@@ -138,13 +126,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         PKG_RENDER3D,
         true,
     ),
-    descriptor(
-        "AcaciaSkyFeature",
-        "acacia::sky",
-        RENDERER_3D,
-        PKG_RENDER3D,
-        true,
-    ),
+    descriptor("AcaciaSkyFeature", "acacia::sky", RENDERER_3D, PKG_RENDER3D, true),
     descriptor(
         "AcaciaTransparentFeature",
         "acacia::transparent",
@@ -173,13 +155,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         PKG_RENDER3D,
         true,
     ),
-    descriptor(
-        "AcaciaBloomFeature",
-        "acacia::bloom",
-        SHARED,
-        PKG_POST,
-        true,
-    ),
+    descriptor("AcaciaBloomFeature", "acacia::bloom", SHARED, PKG_POST, true),
     descriptor(
         "AcaciaColorGradingFeature",
         "acacia::color_grading",
@@ -187,13 +163,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         PKG_POST,
         true,
     ),
-    descriptor(
-        "AcaciaTonemapFeature",
-        "acacia::tonemap",
-        SHARED,
-        PKG_POST,
-        true,
-    ),
+    descriptor("AcaciaTonemapFeature", "acacia::tonemap", SHARED, PKG_POST, true),
     descriptor(
         "AcaciaAntiAliasingFeature",
         "acacia::anti_aliasing",
@@ -229,20 +199,8 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
         PKG_UI,
         true,
     ),
-    descriptor(
-        "AcaciaUiOverlayFeature",
-        "acacia::ui_overlay",
-        SHARED,
-        PKG_UI,
-        true,
-    ),
-    descriptor(
-        "AcaciaCompositeFeature",
-        "acacia::composite",
-        SHARED,
-        PKG_POST,
-        true,
-    ),
+    descriptor("AcaciaUiOverlayFeature", "acacia::ui_overlay", SHARED, PKG_UI, true),
+    descriptor("AcaciaCompositeFeature", "acacia::composite", SHARED, PKG_POST, true),
     descriptor(
         "AcaciaIndirectDrawFeature",
         "acacia::indirect_draw",
@@ -253,9 +211,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
 ];
 
 fn short_type(authored_type: &str) -> &str {
-    authored_type
-        .strip_prefix("Acacia.Engine.")
-        .unwrap_or(authored_type)
+    authored_type.strip_prefix("Acacia.Engine.").unwrap_or(authored_type)
 }
 
 /// The full authored-feature catalog: every feature id a compiled renderer may
@@ -268,9 +224,7 @@ pub fn authored_feature_catalog() -> &'static [AuthoredFeatureDescriptor] {
 }
 
 #[must_use]
-pub fn authored_feature_descriptor(
-    authored_type: &str,
-) -> Option<&'static AuthoredFeatureDescriptor> {
+pub fn authored_feature_descriptor(authored_type: &str) -> Option<&'static AuthoredFeatureDescriptor> {
     let authored_type = short_type(authored_type);
     FEATURES
         .iter()
@@ -311,14 +265,7 @@ pub(crate) fn normalize_feature_settings(
         "AcaciaLightClustersFeature" => {
             insert_u32(&mut settings, source, "tile_size", 16, 1, u32::MAX)?;
             insert_u32(&mut settings, source, "cluster_count_z", 24, 1, u32::MAX)?;
-            insert_u32(
-                &mut settings,
-                source,
-                "max_lights_per_cluster",
-                64,
-                1,
-                u32::MAX,
-            )?;
+            insert_u32(&mut settings, source, "max_lights_per_cluster", 64, 1, u32::MAX)?;
         }
         "AcaciaVolumetricFeature" => {
             insert_u32(&mut settings, source, "grid_width", 160, 1, 256)?;
@@ -348,14 +295,7 @@ pub(crate) fn normalize_feature_settings(
         "AcaciaTemporalAntiAliasingFeature" => {
             insert_enum(&mut settings, source, "quality", 1, &[0, 1, 2])?;
             insert_f32_range(&mut settings, source, "sharpness", 0.0, 0.0, 1.0)?;
-            insert_f32_range(
-                &mut settings,
-                source,
-                "current_frame_weight",
-                0.1,
-                0.01,
-                1.0,
-            )?;
+            insert_f32_range(&mut settings, source, "current_frame_weight", 0.1, 0.01, 1.0)?;
             insert_f32_range(&mut settings, source, "anti_flicker", 0.5, 0.0, 1.0)?;
         }
         "AcaciaBloomFeature" => {
@@ -419,19 +359,8 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
         "AcaciaSsaoFeature" => &["radius", "bias", "sample_count"],
         "AcaciaDepthOfFieldFeature" => &["max_blur_radius"],
         "AcaciaMotionBlurFeature" => &["amount", "max_blur_radius", "sample_count"],
-        "AcaciaTemporalAntiAliasingFeature" => &[
-            "quality",
-            "sharpness",
-            "current_frame_weight",
-            "anti_flicker",
-        ],
-        "AcaciaContactShadowFeature" => &[
-            "length",
-            "max_distance",
-            "steps",
-            "thickness",
-            "half_resolution",
-        ],
+        "AcaciaTemporalAntiAliasingFeature" => &["quality", "sharpness", "current_frame_weight", "anti_flicker"],
+        "AcaciaContactShadowFeature" => &["length", "max_distance", "steps", "thickness", "half_resolution"],
         "AcaciaBloomFeature" => &["threshold", "intensity", "scatter", "max_iterations"],
         "AcaciaColorGradingFeature" => &[
             "mode",
@@ -450,19 +379,13 @@ fn allowed_fields(authored_type: &str) -> &'static [&'static str] {
     }
 }
 
-fn reject_unknown_fields(
-    descriptor: &AuthoredFeatureDescriptor,
-    source: &Table,
-) -> Result<(), String> {
+fn reject_unknown_fields(descriptor: &AuthoredFeatureDescriptor, source: &Table) -> Result<(), String> {
     let allowed = allowed_fields(descriptor.authored_type);
     for key in source.keys() {
         if matches!(key.as_str(), "type" | "enabled" | "order") || allowed.contains(&key.as_str()) {
             continue;
         }
-        return Err(format!(
-            "{} has unknown setting \"{key}\"",
-            descriptor.authored_type
-        ));
+        return Err(format!("{} has unknown setting \"{key}\"", descriptor.authored_type));
     }
     Ok(())
 }
@@ -492,14 +415,7 @@ fn source_f32(source: &Table, key: &str, default: f32) -> Result<f32, String> {
     Ok(value)
 }
 
-fn insert_u32(
-    out: &mut Table,
-    source: &Table,
-    key: &str,
-    default: u32,
-    min: u32,
-    max: u32,
-) -> Result<(), String> {
+fn insert_u32(out: &mut Table, source: &Table, key: &str, default: u32, min: u32, max: u32) -> Result<(), String> {
     let value = source_u32(source, key, default)?;
     if value < min || value > max {
         return Err(format!("setting \"{key}\" must be between {min} and {max}"));
@@ -508,13 +424,7 @@ fn insert_u32(
     Ok(())
 }
 
-fn insert_enum(
-    out: &mut Table,
-    source: &Table,
-    key: &str,
-    default: u32,
-    allowed: &[u32],
-) -> Result<(), String> {
+fn insert_enum(out: &mut Table, source: &Table, key: &str, default: u32, allowed: &[u32]) -> Result<(), String> {
     let value = source_u32(source, key, default)?;
     if !allowed.contains(&value) {
         return Err(format!("setting \"{key}\" has unsupported value {value}"));
@@ -523,23 +433,13 @@ fn insert_enum(
     Ok(())
 }
 
-fn insert_finite_f32(
-    out: &mut Table,
-    source: &Table,
-    key: &str,
-    default: f32,
-) -> Result<(), String> {
+fn insert_finite_f32(out: &mut Table, source: &Table, key: &str, default: f32) -> Result<(), String> {
     let value = source_f32(source, key, default)?;
     out.insert(key.to_string(), Value::Float(f64::from(value)));
     Ok(())
 }
 
-fn insert_non_negative_f32(
-    out: &mut Table,
-    source: &Table,
-    key: &str,
-    default: f32,
-) -> Result<(), String> {
+fn insert_non_negative_f32(out: &mut Table, source: &Table, key: &str, default: f32) -> Result<(), String> {
     let value = source_f32(source, key, default)?;
     if value < 0.0 {
         return Err(format!("setting \"{key}\" must be non-negative"));
@@ -548,12 +448,7 @@ fn insert_non_negative_f32(
     Ok(())
 }
 
-fn insert_positive_f32(
-    out: &mut Table,
-    source: &Table,
-    key: &str,
-    default: f32,
-) -> Result<(), String> {
+fn insert_positive_f32(out: &mut Table, source: &Table, key: &str, default: f32) -> Result<(), String> {
     let value = source_f32(source, key, default)?;
     if value <= 0.0 {
         return Err(format!("setting \"{key}\" must be greater than zero"));

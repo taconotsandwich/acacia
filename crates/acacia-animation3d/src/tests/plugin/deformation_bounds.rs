@@ -16,11 +16,8 @@ fn loaded<T: acacia_core::Asset + acacia_core::Resource>(value: T) -> Handle<T> 
 fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_first() {
     let mut app = App::new();
     app.add_resource(VisibilityBitset3D::new());
-    app.schedule.add_system_to_set(
-        Phase::PreRender,
-        "FrustumCull",
-        acacia_render3d::frustum_cull_system,
-    );
+    app.schedule
+        .add_system_to_set(Phase::PreRender, "FrustumCull", acacia_render3d::frustum_cull_system);
     app.add_plugin(AnimationPlugin3D);
     let camera = app.world.spawn();
     app.world.insert(camera, Camera3D::default());
@@ -72,23 +69,13 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
             ..GlobalTransform3D::identity()
         },
     );
-    app.schedule
-        .run_frame(&mut app.world, FrameExecution::RenderOnly);
-    assert!(
-        app.world
-            .resource::<VisibilityBitset3D>()
-            .test(entity.index())
-    );
+    app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
+    assert!(app.world.resource::<VisibilityBitset3D>().test(entity.index()));
     app.world
         .get_component_mut::<MorphWeights>(entity)
         .unwrap()
         .weights
         .clear();
-    app.schedule
-        .run_frame(&mut app.world, FrameExecution::RenderOnly);
-    assert!(
-        !app.world
-            .resource::<VisibilityBitset3D>()
-            .test(entity.index())
-    );
+    app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);
+    assert!(!app.world.resource::<VisibilityBitset3D>().test(entity.index()));
 }

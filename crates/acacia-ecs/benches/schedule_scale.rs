@@ -128,22 +128,15 @@ fn engine_shaped_schedule(sample_bias: u32) -> Schedule {
     schedule
 }
 
-fn bench_unchanged_initialize(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_unchanged_initialize(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("schedule_unchanged_initialize");
     // What App::run_once adds to every frame it drives.
-    criterion_case!(
-        group,
-        "ecs.schedule.initialize-unchanged.engine-shape",
-        |b| {
-            let mut schedule = engine_shaped_schedule(sample_bias);
-            let mut world = World::new();
-            schedule.initialize(&mut world);
-            b.iter(|| schedule.initialize(&mut world));
-        }
-    );
+    criterion_case!(group, "ecs.schedule.initialize-unchanged.engine-shape", |b| {
+        let mut schedule = engine_shaped_schedule(sample_bias);
+        let mut world = World::new();
+        schedule.initialize(&mut world);
+        b.iter(|| schedule.initialize(&mut world));
+    });
     group.finish();
 }
 

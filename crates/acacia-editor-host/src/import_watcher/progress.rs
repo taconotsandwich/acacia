@@ -16,13 +16,10 @@ pub(super) fn import_progress_update(
 ) -> PendingJobProgress {
     let (progress_percent, message) = match progress {
         ImportBatchProgress::Planning => (0, "Planning import batch.".to_string()),
-        ImportBatchProgress::PlanExpanded { source_paths } => (
-            0,
-            format!("Expanded import batch to {} source(s).", source_paths.len()),
-        ),
-        ImportBatchProgress::Planned { actions } => {
-            (0, format!("Planned {} import action(s).", actions.len()))
+        ImportBatchProgress::PlanExpanded { source_paths } => {
+            (0, format!("Expanded import batch to {} source(s).", source_paths.len()))
         }
+        ImportBatchProgress::Planned { actions } => (0, format!("Planned {} import action(s).", actions.len())),
         ImportBatchProgress::ActionStarted { action } => (
             current_percent,
             format!("Importing {}.", asset_file_name(&action.source_path)),
@@ -30,14 +27,8 @@ pub(super) fn import_progress_update(
         ImportBatchProgress::ActionAdvanced { action, update } => {
             let source = asset_file_name(&action.source_path);
             let message = match update.total {
-                Some(total) => format!(
-                    "Importing {source}: {} ({}/{}).",
-                    update.stage, update.completed, total
-                ),
-                None => format!(
-                    "Importing {source}: {} ({} complete).",
-                    update.stage, update.completed
-                ),
+                Some(total) => format!("Importing {source}: {} ({}/{}).", update.stage, update.completed, total),
+                None => format!("Importing {source}: {} ({} complete).", update.stage, update.completed),
             };
             (current_percent, message)
         }
@@ -63,12 +54,9 @@ pub(super) fn import_progress_update(
             prepublication_percent(completed, total),
             format!("Publishing import batch ({completed}/{total})."),
         ),
-        ImportBatchProgress::Published {
-            completed, total, ..
-        } => (
-            100,
-            format!("Published import batch ({completed}/{total})."),
-        ),
+        ImportBatchProgress::Published { completed, total, .. } => {
+            (100, format!("Published import batch ({completed}/{total})."))
+        }
     };
     PendingJobProgress {
         job_id,
@@ -81,11 +69,7 @@ fn prepublication_percent(completed: usize, total: usize) -> u8 {
     if total == 0 {
         return 0;
     }
-    completed
-        .saturating_mul(100)
-        .checked_div(total)
-        .unwrap_or(0)
-        .min(99) as u8
+    completed.saturating_mul(100).checked_div(total).unwrap_or(0).min(99) as u8
 }
 
 pub(super) fn job_progress_percent(session: &EditorSession, job_id: EditorJobId) -> u8 {
@@ -104,10 +88,7 @@ pub(super) fn job_status(session: &EditorSession, job_id: EditorJobId) -> Option
         .map(|job| job.status.clone())
 }
 
-pub(super) fn flush_pending_progress(
-    session: &mut EditorSession,
-    pending: &mut Option<PendingJobProgress>,
-) -> bool {
+pub(super) fn flush_pending_progress(session: &mut EditorSession, pending: &mut Option<PendingJobProgress>) -> bool {
     let Some(pending) = pending.take() else {
         return false;
     };

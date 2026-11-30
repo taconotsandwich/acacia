@@ -1,7 +1,5 @@
 use super::*;
-use crate::instance::{
-    UiImageInstance, UiImagePlacement, UiImageSource, UiRectInstance, UiTextInstance,
-};
+use crate::instance::{UiImageInstance, UiImagePlacement, UiImageSource, UiRectInstance, UiTextInstance};
 
 #[test]
 fn empty_paint_list_produces_no_batches() {
@@ -20,11 +18,8 @@ fn rects_only_single_batch() {
         [1.0, 0.0, 0.0, 1.0],
         [4.0; 4],
     ));
-    list.rects.push(UiRectInstance::solid(
-        [10.0, 10.0],
-        [80.0, 30.0],
-        [0.0, 1.0, 0.0, 1.0],
-    ));
+    list.rects
+        .push(UiRectInstance::solid([10.0, 10.0], [80.0, 30.0], [0.0, 1.0, 0.0, 1.0]));
 
     let painter = UiPainter::new();
     let draw_list = build_draw_list(&list, &painter);
@@ -86,20 +81,12 @@ fn images_split_batches_by_key() {
     assert_eq!(draw_list.batches.len(), 2);
     assert_eq!(draw_list.batches[0].kind, BatchKind::Image);
     assert_eq!(
-        draw_list.batches[0]
-            .image_source
-            .as_ref()
-            .unwrap()
-            .asset_key(),
+        draw_list.batches[0].image_source.as_ref().unwrap().asset_key(),
         Some("ui/a.png")
     );
     assert_eq!(draw_list.batches[1].kind, BatchKind::Image);
     assert_eq!(
-        draw_list.batches[1]
-            .image_source
-            .as_ref()
-            .unwrap()
-            .asset_key(),
+        draw_list.batches[1].image_source.as_ref().unwrap().asset_key(),
         Some("ui/b.png")
     );
     assert_eq!(draw_list.image_instances.len(), 2);
@@ -156,12 +143,8 @@ fn mixed_rects_and_text_two_batches() {
     let mut list = PaintList::new();
     list.rects
         .push(UiRectInstance::solid([0.0, 0.0], [100.0, 50.0], [1.0; 4]));
-    list.rects.push(UiRectInstance::fill(
-        [10.0, 10.0],
-        [80.0, 30.0],
-        [0.5; 4],
-        [2.0; 4],
-    ));
+    list.rects
+        .push(UiRectInstance::fill([10.0, 10.0], [80.0, 30.0], [0.5; 4], [2.0; 4]));
     list.rects
         .push(UiRectInstance::solid([20.0, 20.0], [60.0, 20.0], [0.2; 4]));
     list.text.push(UiTextInstance {
@@ -201,8 +184,5 @@ fn scissor_propagated_to_batches() {
 
     let draw_list = build_draw_list(&list, &painter);
     assert_eq!(draw_list.batches.len(), 1);
-    assert_eq!(
-        draw_list.scissor(&draw_list.batches[0]),
-        Some([10, 20, 100, 80])
-    );
+    assert_eq!(draw_list.scissor(&draw_list.batches[0]), Some([10, 20, 100, 80]));
 }

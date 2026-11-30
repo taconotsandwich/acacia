@@ -9,16 +9,11 @@ use {
 };
 
 use super::super::schema::ScriptSchemaDigest;
-use super::super::script::{
-    ScriptReplicationCatalog, script_field_map_identity, script_registration_revision,
-};
+use super::super::script::{ScriptReplicationCatalog, script_field_map_identity, script_registration_revision};
 use super::EcsIrClientApplyError;
 use super::plan::RemovalPlan;
 
-fn ensure_storage_component<T: 'static>(
-    world: &World,
-    name: &'static str,
-) -> Result<(), EcsIrClientApplyError> {
+fn ensure_storage_component<T: 'static>(world: &World, name: &'static str) -> Result<(), EcsIrClientApplyError> {
     let component_id = ComponentTypeId::of::<T>();
     if world
         .component_registry()
@@ -81,9 +76,7 @@ impl CompiledRequirementPlan {
                     });
                 }
                 edges.push((
-                    *indices
-                        .get(required_type_id)
-                        .expect("validated required script exists"),
+                    *indices.get(required_type_id).expect("validated required script exists"),
                     *indices
                         .get(script_type_id)
                         .expect("dependent script came from metadata"),
@@ -97,9 +90,7 @@ impl CompiledRequirementPlan {
         let order = match graph.topological_order() {
             Ok(order) => order,
             Err(DependencyGraphError::Cycle { unresolved_nodes }) => {
-                let index = unresolved_nodes
-                    .first()
-                    .expect("a cyclic graph has an unresolved node");
+                let index = unresolved_nodes.first().expect("a cyclic graph has an unresolved node");
                 let script_type_id = script_type_ids[*index];
                 return Err(EcsIrClientApplyError::RequiredScriptCycle { script_type_id });
             }
@@ -118,10 +109,7 @@ impl CompiledRequirementPlan {
         })
     }
 
-    pub(super) fn closure(
-        &self,
-        seeds: impl IntoIterator<Item = u64>,
-    ) -> Result<BTreeSet<u64>, EcsIrClientApplyError> {
+    pub(super) fn closure(&self, seeds: impl IntoIterator<Item = u64>) -> Result<BTreeSet<u64>, EcsIrClientApplyError> {
         let mut closure = BTreeSet::new();
         let mut pending = seeds.into_iter().collect::<Vec<_>>();
         while let Some(script_type_id) = pending.pop() {
@@ -137,20 +125,15 @@ impl CompiledRequirementPlan {
         Ok(closure)
     }
 
-    pub(super) fn validate_closure(
-        &self,
-        post_scripts: &BTreeSet<u64>,
-    ) -> Result<(), EcsIrClientApplyError> {
+    pub(super) fn validate_closure(&self, post_scripts: &BTreeSet<u64>) -> Result<(), EcsIrClientApplyError> {
         for script_type_id in post_scripts {
-            let required = self.requirements.get(script_type_id).ok_or(
-                EcsIrClientApplyError::MissingScriptMetadata {
-                    script_type_id: *script_type_id,
-                },
-            )?;
-            if let Some(required_type_id) = required
-                .iter()
-                .find(|required| !post_scripts.contains(required))
-            {
+            let required =
+                self.requirements
+                    .get(script_type_id)
+                    .ok_or(EcsIrClientApplyError::MissingScriptMetadata {
+                        script_type_id: *script_type_id,
+                    })?;
+            if let Some(required_type_id) = required.iter().find(|required| !post_scripts.contains(required)) {
                 return Err(EcsIrClientApplyError::MissingRequiredScript {
                     script_type_id: *script_type_id,
                     required_type_id: *required_type_id,
@@ -161,9 +144,7 @@ impl CompiledRequirementPlan {
     }
 
     pub(super) fn order_removals(&self, removals: &mut [RemovalPlan]) {
-        removals.sort_unstable_by_key(|removal| {
-            std::cmp::Reverse(self.topological_rank[&removal.script_type_id])
-        });
+        removals.sort_unstable_by_key(|removal| std::cmp::Reverse(self.topological_rank[&removal.script_type_id]));
     }
 }
 
@@ -182,13 +163,9 @@ pub(super) fn validate_cleanup_schema(
     world: &World,
     schema: &CompiledClientSchema,
 ) -> Result<(), EcsIrClientApplyError> {
-    let active_registration =
-        script_registration_revision(world).ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
-    let active_field_map =
-        script_field_map_identity(world).ok_or(EcsIrClientApplyError::MissingFieldMap)?;
-    if active_registration != schema.key.registration_revision
-        || active_field_map != schema.key.field_map_instance_id
-    {
+    let active_registration = script_registration_revision(world).ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
+    let active_field_map = script_field_map_identity(world).ok_or(EcsIrClientApplyError::MissingFieldMap)?;
+    if active_registration != schema.key.registration_revision || active_field_map != schema.key.field_map_instance_id {
         return Err(EcsIrClientApplyError::CleanupSchemaChanged {
             compiled_registration: schema.key.registration_revision,
             active_registration,
@@ -203,8 +180,7 @@ pub(super) fn snapshot_metadata(
     world: &World,
     catalog: &ScriptReplicationCatalog,
 ) -> Result<MetadataSnapshot, EcsIrClientApplyError> {
-    let active =
-        script_registration_revision(world).ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
+    let active = script_registration_revision(world).ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
     if active != catalog.registration_revision() {
         return Err(EcsIrClientApplyError::RegistrationRevisionMismatch {
             catalog: catalog.registration_revision(),
@@ -221,28 +197,27 @@ pub(super) fn snapshot_metadata(
     ensure_storage_component::<PendingScriptFields>(world, "PendingScriptFields")?;
     ensure_storage_component::<ScriptReferenceTable>(world, "ScriptReferenceTable")?;
     let mut scripts = BTreeMap::new();
-    for (script_type_id, info) in script_types.iter().flat_map(|types| {
-        types
-            .iter_script_types()
-            .map(|id| (id, types.active_info(*id)))
-    }) {
+    for (script_type_id, info) in script_types
+        .iter()
+        .flat_map(|types| types.iter_script_types().map(|id| (id, types.active_info(*id))))
+    {
         let info = info.ok_or(EcsIrClientApplyError::MissingScriptMetadata {
             script_type_id: script_type_id.0,
         })?;
-        let field_map = field_map
-            .as_ref()
-            .ok_or(EcsIrClientApplyError::MissingFieldMap)?;
-        let entry = field_map.get_by_id(script_type_id.0).cloned().ok_or(
-            EcsIrClientApplyError::MissingScriptFieldMap {
-                script_type_id: script_type_id.0,
-            },
-        )?;
+        let field_map = field_map.as_ref().ok_or(EcsIrClientApplyError::MissingFieldMap)?;
+        let entry =
+            field_map
+                .get_by_id(script_type_id.0)
+                .cloned()
+                .ok_or(EcsIrClientApplyError::MissingScriptFieldMap {
+                    script_type_id: script_type_id.0,
+                })?;
         validate_storage_metadata(script_type_id.0, info, &entry)?;
-        let packet_layout_id = field_map
-            .script_packet_layout_id(script_type_id.0)
-            .map_err(|_| EcsIrClientApplyError::MissingScriptPacketLayout {
+        let packet_layout_id = field_map.script_packet_layout_id(script_type_id.0).map_err(|_| {
+            EcsIrClientApplyError::MissingScriptPacketLayout {
                 script_type_id: script_type_id.0,
-            })?;
+            }
+        })?;
         scripts.insert(
             script_type_id.0,
             ScriptMetadata {
@@ -285,11 +260,8 @@ pub(super) fn snapshot_metadata(
     }
     let reference_schema = field_map.as_ref().map(|map| map.reference_schema());
     #[cfg(feature = "native-script-replication")]
-    let reference_schema = reference_schema.or_else(|| {
-        native
-            .as_ref()
-            .map(|native| native.field_map.reference_schema())
-    });
+    let reference_schema =
+        reference_schema.or_else(|| native.as_ref().map(|native| native.field_map.reference_schema()));
     let reference_schema = reference_schema.ok_or(EcsIrClientApplyError::MissingFieldMap)?;
     Ok(MetadataSnapshot {
         scripts,
@@ -301,16 +273,14 @@ pub(super) fn client_schema_key(
     world: &World,
     catalog: &ScriptReplicationCatalog,
 ) -> Result<ClientSchemaKey, EcsIrClientApplyError> {
-    let active =
-        script_registration_revision(world).ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
+    let active = script_registration_revision(world).ok_or(EcsIrClientApplyError::MissingScriptTypes)?;
     if active != catalog.registration_revision() {
         return Err(EcsIrClientApplyError::RegistrationRevisionMismatch {
             catalog: catalog.registration_revision(),
             active,
         });
     }
-    let field_map_instance_id =
-        script_field_map_identity(world).ok_or(EcsIrClientApplyError::MissingFieldMap)?;
+    let field_map_instance_id = script_field_map_identity(world).ok_or(EcsIrClientApplyError::MissingFieldMap)?;
     Ok(ClientSchemaKey {
         registration_revision: active,
         schema_digest: catalog.schema().digest(),

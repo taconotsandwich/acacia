@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_rhi::{
-    PipelineConstantType, RhiError, RhiResult, ShaderDescriptor, ShaderStage, ShaderStages,
-};
+use acacia_rhi::{PipelineConstantType, RhiError, RhiResult, ShaderDescriptor, ShaderStage, ShaderStages};
 
 use crate::{
     WgpuBackendAbi, decode_wgpu_backend_abi,
@@ -30,16 +28,15 @@ pub(crate) fn validate_shader_artifact(
             return Err(rejected(format!("shader {name} digest is zero")));
         }
     }
-    let abi = decode_wgpu_backend_abi(&descriptor.artifact.backend_abi)
-        .map_err(|error| rejected(error.to_string()))?;
+    let abi = decode_wgpu_backend_abi(&descriptor.artifact.backend_abi).map_err(|error| rejected(error.to_string()))?;
     if abi.shader.interface_digest != descriptor.interface_digest {
         return Err(rejected(
             "wgpu ABI interface digest does not match the shader descriptor",
         ));
     }
 
-    let module = naga::front::wgsl::parse_str(source)
-        .map_err(|error| rejected(format!("WGSL parsing failed: {error}")))?;
+    let module =
+        naga::front::wgsl::parse_str(source).map_err(|error| rejected(format!("WGSL parsing failed: {error}")))?;
     let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), capabilities)
         .validate(&module)
         .map_err(|error| rejected(format!("WGSL validation failed: {error}")))?;
@@ -63,10 +60,7 @@ pub(crate) fn enabled_naga_capabilities(
     let mut capabilities = C::empty();
     capabilities.set(C::IMMEDIATES, features.contains(wgpu::Features::IMMEDIATES));
     capabilities.set(C::FLOAT64, features.contains(wgpu::Features::SHADER_F64));
-    capabilities.set(
-        C::SHADER_FLOAT16,
-        features.contains(wgpu::Features::SHADER_F16),
-    );
+    capabilities.set(C::SHADER_FLOAT16, features.contains(wgpu::Features::SHADER_F16));
     capabilities.set(
         C::SHADER_FLOAT16_IN_FLOAT32,
         downlevel.contains(wgpu::DownlevelFlags::SHADER_F16_IN_F32),
@@ -91,9 +85,7 @@ pub(crate) fn enabled_naga_capabilities(
     );
     capabilities.set(
         C::TEXTURE_AND_SAMPLER_BINDING_ARRAY_NON_UNIFORM_INDEXING,
-        features.contains(
-            wgpu::Features::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING,
-        ),
+        features.contains(wgpu::Features::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING),
     );
     capabilities.set(
         C::BUFFER_BINDING_ARRAY_NON_UNIFORM_INDEXING,
@@ -105,9 +97,7 @@ pub(crate) fn enabled_naga_capabilities(
     );
     capabilities.set(
         C::STORAGE_BUFFER_BINDING_ARRAY_NON_UNIFORM_INDEXING,
-        features.contains(
-            wgpu::Features::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING,
-        ),
+        features.contains(wgpu::Features::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING),
     );
     capabilities.set(
         C::STORAGE_TEXTURE_16BIT_NORM_FORMATS,
@@ -163,10 +153,7 @@ fn validate_entry_points(abi: &WgpuBackendAbi, module: &naga::Module) -> RhiResu
     Ok(())
 }
 
-fn validate_overrides(
-    abi: &WgpuBackendAbi,
-    module: &naga::Module,
-) -> RhiResult<Vec<PipelineConstantType>> {
+fn validate_overrides(abi: &WgpuBackendAbi, module: &naga::Module) -> RhiResult<Vec<PipelineConstantType>> {
     if abi.overrides.len() != module.overrides.len() {
         return Err(rejected(format!(
             "wgpu ABI declares {} overrides, but WGSL contains {}",
@@ -183,9 +170,7 @@ fn validate_overrides(
         let ty = override_type(&module.types[value.ty].inner)
             .ok_or_else(|| rejected(format!("WGSL override '{name}' has an unsupported type")))?;
         if module_overrides.insert(name, ty).is_some() {
-            return Err(rejected(format!(
-                "WGSL contains duplicate override name '{name}'"
-            )));
+            return Err(rejected(format!("WGSL contains duplicate override name '{name}'")));
         }
     }
 
@@ -216,9 +201,7 @@ fn validate_immediate_data(
         .filter(|(_, variable)| variable.space == naga::AddressSpace::Immediate);
     let immediate = immediates.next();
     if immediates.next().is_some() {
-        return Err(rejected(
-            "WGSL contains more than one immediate-data declaration",
-        ));
+        return Err(rejected("WGSL contains more than one immediate-data declaration"));
     }
 
     let (size, stages) = match immediate {
@@ -285,9 +268,7 @@ fn shader_stage_bits(value: naga::ShaderStage) -> RhiResult<ShaderStages> {
 }
 
 fn rejected(reason: impl Into<String>) -> RhiError {
-    RhiError::ShaderRejected {
-        reason: reason.into(),
-    }
+    RhiError::ShaderRejected { reason: reason.into() }
 }
 
 #[cfg(test)]

@@ -12,9 +12,7 @@
 //! background position measured from the far edge -- therefore reads as
 //! nothing rather than as an approximation that would write something else.
 
-use acacia_ui_api::{
-    AbiType, UiKeywordId, UiLengthPercentage, UiPosition2, UiSliceRef, UiStringRef,
-};
+use acacia_ui_api::{AbiType, UiKeywordId, UiLengthPercentage, UiPosition2, UiSliceRef, UiStringRef};
 
 use super::from_value::TypedValue;
 use super::*;
@@ -328,9 +326,7 @@ impl ToStyleValue for BackgroundImage {
 impl ToStyleValue for BackgroundPosition {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         match (self.x, self.y) {
-            (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => {
-                Some(position(x, y))
-            }
+            (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => Some(position(x, y)),
             _ => None,
         }
     }

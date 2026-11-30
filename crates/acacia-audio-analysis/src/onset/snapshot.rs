@@ -20,9 +20,7 @@ type BorrowedState<'a> = State<&'a OnsetOptions, snapshot::BorrowedAnalyzerSnaps
 
 impl OnsetAnalyzer {
     fn options(&self) -> &OnsetOptions {
-        let RecordedAnalysisDefinition::Onset { options, .. } =
-            self.detector.recording.definition()
-        else {
+        let RecordedAnalysisDefinition::Onset { options, .. } = self.detector.recording.definition() else {
             unreachable!("onset recipe");
         };
         options
@@ -42,10 +40,7 @@ impl OnsetAnalyzer {
     pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(self.name(), self.snapshot()?)
     }
-    pub(super) fn write_saved(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         snapshot::write(self.name(), self.snapshot()?, output)
     }
     pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {

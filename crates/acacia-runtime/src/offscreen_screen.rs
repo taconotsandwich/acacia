@@ -39,11 +39,7 @@ impl Plugin for OffscreenScreenPlugin {
             // game may ask the pointer for what that platform's windows do --
             // except a picture: the host hears of the pointer only by shape
             // name, so it could never draw one, and a game gets its fallback.
-            if app
-                .world
-                .get_resource::<acacia_window::PointerCapabilities>()
-                .is_none()
-            {
+            if app.world.get_resource::<acacia_window::PointerCapabilities>().is_none() {
                 app.add_resource(acacia_window::PointerCapabilities {
                     custom_images: false,
                     ..acacia_winit::pointer_capabilities()
@@ -64,8 +60,8 @@ pub fn set_offscreen_screen(world: &mut World, screen: OffscreenScreen) {
         return;
     };
     let previous = std::mem::replace(&mut reported.screen, screen);
-    reported.resize_pending |= (previous.width, previous.height, previous.scale_factor)
-        != (screen.width, screen.height, screen.scale_factor);
+    reported.resize_pending |=
+        (previous.width, previous.height, previous.scale_factor) != (screen.width, screen.height, screen.scale_factor);
     let resized = reported.resize_pending;
     report(world, screen, resized, previous.focused != screen.focused);
 }
@@ -121,8 +117,8 @@ fn report(world: &mut World, screen: OffscreenScreen, resized: bool, focus_chang
 #[cfg(feature = "internal-window")]
 fn report_window(world: &mut World, screen: OffscreenScreen, resized: bool, focus_changed: bool) {
     use acacia_window::{
-        CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowCommands, WindowEventKind, WindowEvents,
-        WindowInputFrames, WindowState, Windows,
+        CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowCommands, WindowEventKind, WindowEvents, WindowInputFrames,
+        WindowState, Windows,
     };
 
     if world.get_resource::<WindowState>().is_none() {
@@ -162,10 +158,7 @@ fn report_window(world: &mut World, screen: OffscreenScreen, resized: bool, focu
     }
     // The application holds focus while any of its windows does.
     let focused = world.resource::<Windows>().any_focused();
-    if world
-        .get_resource::<acacia_app::ApplicationFocus>()
-        .is_none()
-    {
+    if world.get_resource::<acacia_app::ApplicationFocus>().is_none() {
         world.insert_resource(acacia_app::ApplicationFocus::default());
     }
     world
@@ -190,8 +183,8 @@ impl Resource for IgnoredWindowCommands {}
 #[cfg(feature = "internal-window")]
 fn take_window_commands(world: &mut World) {
     use acacia_window::{
-        PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand,
-        WindowCommands, WindowEventKind, WindowEvents,
+        PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands,
+        WindowEventKind, WindowEvents,
     };
 
     let queued = world
@@ -238,9 +231,7 @@ fn take_window_commands(world: &mut World) {
         };
         if !ignored.0.contains(&kind) {
             ignored.0.push(kind);
-            tracing::debug!(
-                "an offscreen player has no window of its own and ignores {kind} window commands"
-            );
+            tracing::debug!("an offscreen player has no window of its own and ignores {kind} window commands");
         }
     }
     if let Some(commands) = acacia_window::take_input_cursor_request(world, PRIMARY_WINDOW_ID) {
@@ -255,11 +246,7 @@ fn take_window_commands(world: &mut World) {
 /// keeps what it applied. What the host's windows cannot do is refused, as
 /// it is there.
 #[cfg(feature = "internal-window")]
-fn hold_pointer(
-    world: &mut World,
-    id: acacia_window::WindowId,
-    command: &acacia_window::WindowCommand,
-) {
+fn hold_pointer(world: &mut World, id: acacia_window::WindowId, command: &acacia_window::WindowCommand) {
     use acacia_window::{PRIMARY_WINDOW_ID, PointerCapabilities, WindowState, Windows};
 
     let Some(operation) = command.pointer_operation() else {

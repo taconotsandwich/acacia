@@ -4,8 +4,8 @@ use std::{
 };
 
 use acacia_validation::{
-    CatalogProjection, EvidenceDefinitionId, ProjectionInput, ProjectionInputKind,
-    ValidationCatalog, VerifierCommand, VerifierStepBinding,
+    CatalogProjection, EvidenceDefinitionId, ProjectionInput, ProjectionInputKind, ValidationCatalog, VerifierCommand,
+    VerifierStepBinding,
 };
 use sha2::{Digest, Sha256};
 
@@ -14,9 +14,7 @@ use acacia_dev_catalog::step_catalog::{CatalogStep, EnvValue, catalog_steps};
 use crate::actions::ACTIONS;
 
 use super::{
-    bindings::{
-        ActionBindingRecord, action_binding_records, catalog_evidence_records, formal_evidence_id,
-    },
+    bindings::{ActionBindingRecord, action_binding_records, catalog_evidence_records, formal_evidence_id},
     catalog::catalog_from_records,
 };
 
@@ -58,10 +56,7 @@ fn finish_projection(
         .map_err(|error| format!("build live formal projection: {error}"))
 }
 
-fn exact_step_bindings(
-    catalog: &ValidationCatalog,
-    steps: &[CatalogStep],
-) -> Result<Vec<VerifierStepBinding>, String> {
+fn exact_step_bindings(catalog: &ValidationCatalog, steps: &[CatalogStep]) -> Result<Vec<VerifierStepBinding>, String> {
     let mut by_id = BTreeMap::new();
     for step in steps {
         if by_id.insert(step.id.as_str(), step).is_some() {
@@ -74,12 +69,7 @@ fn exact_step_bindings(
     let mut catalog_issues = Vec::new();
     for step in steps.iter().filter(|step| step.is_test_bearing()) {
         let evidence_id = formal_evidence_id(&step.id)?;
-        if let Some(issue) = evidence_issue(
-            &environments,
-            &step.id,
-            step.required_environment(),
-            &evidence_id,
-        ) {
+        if let Some(issue) = evidence_issue(&environments, &step.id, step.required_environment(), &evidence_id) {
             catalog_issues.push(issue);
             continue;
         }
@@ -161,23 +151,19 @@ fn checked_bindings(
     Ok(bindings)
 }
 
-fn exact_action_bindings(
-    records: Vec<ActionBindingRecord>,
-) -> Result<Vec<acacia_validation::ActionBinding>, String> {
+fn exact_action_bindings(records: Vec<ActionBindingRecord>) -> Result<Vec<acacia_validation::ActionBinding>, String> {
     let mut by_display = records
         .into_iter()
         .map(|record| ((record.category, record.action), record))
         .collect::<BTreeMap<_, _>>();
     let mut bindings = Vec::new();
     for action in ACTIONS {
-        let record = by_display
-            .remove(&(action.category, action.action))
-            .ok_or_else(|| {
-                format!(
-                    "action `{}/{}` has no exact formal binding",
-                    action.category, action.action
-                )
-            })?;
+        let record = by_display.remove(&(action.category, action.action)).ok_or_else(|| {
+            format!(
+                "action `{}/{}` has no exact formal binding",
+                action.category, action.action
+            )
+        })?;
         if record.binding.action_id != action.id {
             return Err(format!(
                 "action `{}/{}` must retain stable ID `{}`, found `{}`",
@@ -220,10 +206,7 @@ fn verifier_command(step: &CatalogStep) -> VerifierCommand {
 
 /// One execution input per step that `step` waits for: the producer's
 /// command words and the environment it needs.
-fn producer_inputs(
-    step: &CatalogStep,
-    by_id: &BTreeMap<&str, &CatalogStep>,
-) -> Result<Vec<ProjectionInput>, String> {
+fn producer_inputs(step: &CatalogStep, by_id: &BTreeMap<&str, &CatalogStep>) -> Result<Vec<ProjectionInput>, String> {
     let producers = step.dependencies.iter().collect::<BTreeSet<_>>();
     producers
         .into_iter()

@@ -45,10 +45,7 @@ fn only_the_canonical_codec_is_playable() {
 #[test]
 fn a_family_demuxer_name_resolves_to_the_canonical_container() {
     // FFmpeg opens both kinds of file with one demuxer and names both.
-    assert_eq!(
-        VideoContainer::from_backend_name("matroska,webm"),
-        VideoContainer::WebM
-    );
+    assert_eq!(VideoContainer::from_backend_name("matroska,webm"), VideoContainer::WebM);
     assert_eq!(
         VideoContainer::from_backend_name("mov,mp4,m4a,3gp,3g2,mj2"),
         VideoContainer::Mp4

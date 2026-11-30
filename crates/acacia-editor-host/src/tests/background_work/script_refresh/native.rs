@@ -2,20 +2,14 @@ use super::*;
 use acacia_editor::session::ScriptChangePolicy;
 use std::sync::atomic::Ordering;
 
-fn playing(
-    policy: ScriptChangePolicy,
-    managed: bool,
-) -> (Fixture, Arc<std::sync::atomic::AtomicUsize>) {
+fn playing(policy: ScriptChangePolicy, managed: bool) -> (Fixture, Arc<std::sync::atomic::AtomicUsize>) {
     let f = Fixture::with_native(true);
     let backend = Backend {
         without_managed_scripts: !managed,
         ..Default::default()
     };
     let reloads = backend.reloads.clone();
-    f.session
-        .borrow_mut()
-        .install_play_backend(backend)
-        .unwrap();
+    f.session.borrow_mut().install_play_backend(backend).unwrap();
     f.session.borrow_mut().set_script_change_policy(policy);
     f.session.borrow_mut().enter_play_mode().unwrap();
     (f, reloads)
@@ -40,7 +34,17 @@ fn rust_save_builds_but_defers_running_code_with_one_console_message() {
             ScriptReloadState::ReloadPending
         );
         f.tick(QUIET * 2);
-        let messages = f.session.borrow().snapshot().console_entries.iter().filter(|entry| entry.message == "Rust scripts cannot reload while Play is running; rebuilt scripts will apply when Play stops.").count();
+        let messages = f
+            .session
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .filter(|entry| {
+                entry.message
+                    == "Rust scripts cannot reload while Play is running; rebuilt scripts will apply when Play stops."
+            })
+            .count();
         assert_eq!(messages, 1);
         f.play.exit().unwrap();
         assert!(!f.session.borrow().play_backend_active());
@@ -80,11 +84,7 @@ fn rust_saves_keep_the_explicit_reload_policies() {
 
 #[test]
 fn rust_crate_manifests_trigger_builds_but_unrelated_rust_files_do_not() {
-    for source in [
-        "gameplay/src/lib.rs",
-        "gameplay/Cargo.toml",
-        "gameplay/Cargo.lock",
-    ] {
+    for source in ["gameplay/src/lib.rs", "gameplay/Cargo.toml", "gameplay/Cargo.lock"] {
         let mut f = Fixture::with_native(true);
         f.save(source);
         f.tick(QUIET);

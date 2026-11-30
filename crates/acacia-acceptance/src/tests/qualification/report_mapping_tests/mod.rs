@@ -22,20 +22,14 @@ fn canonical_row_precedence_is_failed_disputed_unavailable_skipped_passed() {
         aggregate_scenario_outcomes(&[Passed, Skipped]),
         ValidationOutcome::Skipped
     );
-    assert_eq!(
-        aggregate_scenario_outcomes(&[Passed]),
-        ValidationOutcome::Passed
-    );
+    assert_eq!(aggregate_scenario_outcomes(&[Passed]), ValidationOutcome::Passed);
 }
 
 #[test]
 fn outline_control_projection_requires_every_row_and_uses_red_precedence() {
     use MutationOutcome::{Caught, Survived, Timeout, Unviable};
 
-    assert_eq!(
-        aggregate_complete_control_outcomes(&[Some(Caught), None]),
-        None
-    );
+    assert_eq!(aggregate_complete_control_outcomes(&[Some(Caught), None]), None);
     assert_eq!(
         aggregate_complete_control_outcomes(&[Some(Caught), Some(Timeout)]),
         Some(Timeout)

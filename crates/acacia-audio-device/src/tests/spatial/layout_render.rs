@@ -1,7 +1,6 @@
 use crate::AudioState;
 use acacia_audio_core::{
-    VoiceId, channels::ChannelMixMatrix, channels::Speaker, channels::SpeakerLayout,
-    clip::AudioClip,
+    VoiceId, channels::ChannelMixMatrix, channels::Speaker, channels::SpeakerLayout, clip::AudioClip,
 };
 use acacia_audio_spatial::SpatialParams;
 
@@ -35,12 +34,7 @@ impl Harness {
         engine.clock = audio.clock_handle();
         let source = AudioClip::buffered(
             (0..128)
-                .flat_map(|frame| {
-                    [
-                        if frame == 0 { 0.75 } else { 0.0 },
-                        (frame as f32 * 0.13).sin() * 0.25,
-                    ]
-                })
+                .flat_map(|frame| [if frame == 0 { 0.75 } else { 0.0 }, (frame as f32 * 0.13).sin() * 0.25])
                 .collect(),
             48_000,
             2,
@@ -51,8 +45,7 @@ impl Harness {
             .play(
                 &source,
                 &PlayOptions {
-                    mix_matrix: explicit
-                        .then(|| ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), &layout)),
+                    mix_matrix: explicit.then(|| ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), &layout)),
                     ..Default::default()
                 },
             )

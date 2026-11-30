@@ -7,12 +7,8 @@ fn unsupported_custom_cursor_does_not_create_pending_state() {
     let mut world = World::new();
     world.insert_resource(PointerCapabilities::default());
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            acacia_cursor_set_custom(42, 0.0, 0.0, 0),
-            StatusCode::Unsupported
-        );
-        scope
-            .with_mut(|world| assert!(world.get_resource::<acacia_input::CursorState>().is_none()));
+        assert_eq!(acacia_cursor_set_custom(42, 0.0, 0.0, 0), StatusCode::Unsupported);
+        scope.with_mut(|world| assert!(world.get_resource::<acacia_input::CursorState>().is_none()));
         assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 0), StatusCode::Ok);
     })
     .expect("no world is bound");
@@ -20,10 +16,7 @@ fn unsupported_custom_cursor_does_not_create_pending_state() {
 
 #[test]
 fn malformed_custom_cursor_requests_are_invalid() {
-    assert_eq!(
-        acacia_cursor_set_custom(0, 0.0, 0.0, 2),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 2), StatusCode::InvalidArgument);
     assert_eq!(
         acacia_cursor_set_custom(0, f32::NAN, 0.0, 0),
         StatusCode::InvalidArgument
@@ -44,8 +37,7 @@ fn a_software_cursor_is_unsupported() {
             acacia_cursor_set_custom(0, 0.0, 0.0, FORCE_SOFTWARE),
             StatusCode::Unsupported
         );
-        scope
-            .with_mut(|world| assert!(world.get_resource::<acacia_input::CursorState>().is_none()));
+        scope.with_mut(|world| assert!(world.get_resource::<acacia_input::CursorState>().is_none()));
     })
     .expect("no world is bound");
 }
@@ -56,26 +48,18 @@ mod window {
     use acacia_gpu::handle::Handle;
     use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
     use acacia_scripting_core::error_buffer::peek_last_error;
-    use acacia_window::{
-        PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowCursorImage,
-    };
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowCursorImage};
 
     /// A world whose window draws pictures, holding one texture of the
     /// given size and format with every byte numbered.
-    fn world_with_texture(
-        width: u32,
-        height: u32,
-        format: RuntimeTextureFormat,
-    ) -> (World, Handle<RuntimeTexture>) {
+    fn world_with_texture(width: u32, height: u32, format: RuntimeTextureFormat) -> (World, Handle<RuntimeTexture>) {
         let mut world = World::new();
         world.insert_resource(PointerCapabilities {
             custom_images: true,
             ..PointerCapabilities::default()
         });
         let mut registry = Tex2DRegistry::new();
-        let handle = registry
-            .create(width, height, format)
-            .expect("a texture with an area");
+        let handle = registry.create(width, height, format).expect("a texture with an area");
         let texture = registry.get_mut(handle).expect("just created");
         for (index, byte) in texture.cpu_buffer.iter_mut().enumerate() {
             *byte = index as u8;
@@ -95,10 +79,7 @@ mod window {
     fn a_texture_becomes_the_primary_windows_pointer() {
         let (mut world, handle) = world_with_texture(4, 2, RuntimeTextureFormat::RGBA8);
         enter_world(&mut world, |_| {
-            assert_eq!(
-                acacia_cursor_set_custom(handle.to_bits(), 1.0, 9.0, 0),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_cursor_set_custom(handle.to_bits(), 1.0, 9.0, 0), StatusCode::Ok);
         })
         .expect("no world is bound");
         let pixels: Vec<u8> = (0..4 * 2 * 4).map(|index| index as u8).collect();
@@ -180,10 +161,7 @@ mod window {
     fn a_srgb_texture_at_the_size_limit_is_shown() {
         let (mut world, handle) = world_with_texture(256, 256, RuntimeTextureFormat::RGBA8Srgb);
         enter_world(&mut world, |_| {
-            assert_eq!(
-                acacia_cursor_set_custom(handle.to_bits(), 0.0, 0.0, 0),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_cursor_set_custom(handle.to_bits(), 0.0, 0.0, 0), StatusCode::Ok);
         })
         .expect("no world is bound");
         assert!(matches!(

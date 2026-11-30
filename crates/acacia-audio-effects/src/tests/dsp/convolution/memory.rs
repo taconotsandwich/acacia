@@ -45,13 +45,9 @@ fn convolution_storage_is_admitted_before_allocation_and_follows_the_processor()
     let mut effect = ConvolutionReverb::new(8, 2, &memory).unwrap();
     let bytes = |effect: &ConvolutionReverb| {
         ((effect.time.len() + effect.time_windows.len()) * size_of::<f32>()
-            + (effect.scratch.len()
-                + effect.spectrum.len()
-                + effect.ir_partitions.len()
-                + effect.input_fdl.len())
+            + (effect.scratch.len() + effect.spectrum.len() + effect.ir_partitions.len() + effect.input_fdl.len())
                 * size_of::<Complex<f32>>()
-            + acacia_audio_core::memory::fft::plan_storage_bytes(effect.fft_size, 2).unwrap())
-            as u64
+            + acacia_audio_core::memory::fft::plan_storage_bytes(effect.fft_size, 2).unwrap()) as u64
     };
     assert_eq!(
         memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
@@ -91,12 +87,7 @@ fn convolution_impulse_admission_preserves_history_when_overlap_is_refused() {
     effect.set_impulse_response(&replacement, 1).unwrap();
     assert_eq!(effect.tail_samples(), replacement.len());
     assert!(effect.time_windows.iter().all(|value| *value == 0.0));
-    assert!(
-        effect
-            .input_fdl
-            .iter()
-            .all(|value| *value == Complex::default())
-    );
+    assert!(effect.input_fdl.iter().all(|value| *value == Complex::default()));
     assert!(memory.usage(None).reserved_bytes < retained + (ir_bytes + fdl_bytes) as u64);
     drop(effect);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -117,11 +108,7 @@ fn convolution_snapshot_restore_reuses_admitted_history_without_allocating() {
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(snapshot(&restored), saved);
     let operations = measure_memory_operations(|| {
-        assert!(
-            restored
-                .restore_snapshot(&saved[..saved.len() - 1])
-                .is_err()
-        );
+        assert!(restored.restore_snapshot(&saved[..saved.len() - 1]).is_err());
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(snapshot(&restored), saved);

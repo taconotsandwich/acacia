@@ -37,9 +37,7 @@ pub(super) fn on_panic(message: &[u8]) {
 
 #[cfg(test)]
 pub(super) fn log(_level: u8, message: &[u8]) {
-    LOG_MESSAGES
-        .lock()
-        .push(String::from_utf8_lossy(message).into_owned());
+    LOG_MESSAGES.lock().push(String::from_utf8_lossy(message).into_owned());
 }
 
 #[cfg(test)]

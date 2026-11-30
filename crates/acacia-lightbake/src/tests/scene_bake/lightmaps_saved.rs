@@ -1,8 +1,7 @@
 use super::*;
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
-    ProjectImportStore, hash_bytes,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore, hash_bytes,
 };
 use acacia_core::Asset;
 
@@ -18,12 +17,7 @@ fn imported_mesh(project: &Path) -> AssetId {
     let path = savepoint.output_dir().join("receiver.bin");
     std::fs::write(&path, &bytes).unwrap();
     let prepared = savepoint.prepare(&[path]).unwrap();
-    let digest = prepared
-        .outputs()
-        .next()
-        .unwrap()
-        .object_sha256()
-        .to_owned();
+    let digest = prepared.outputs().next().unwrap().object_sha256().to_owned();
     let action = ImportActionIdentity::new(
         ImportPrimaryInput::new(
             id,
@@ -102,13 +96,7 @@ LightmapScale = 2.0
         lightmap_texels_per_unit: 4,
         ..Default::default()
     };
-    let baked = crate::bake_scene_lighting(
-        folder.path(),
-        &path,
-        &profile,
-        &crate::BakeControl::default(),
-    )
-    .unwrap();
+    let baked = crate::bake_scene_lighting(folder.path(), &path, &profile, &crate::BakeControl::default()).unwrap();
     assert!(baked.warnings.is_empty(), "{:?}", baked.warnings);
     assert!(baked.volumes.is_empty());
     assert_eq!(baked.lightmaps.len(), 1);
@@ -121,8 +109,7 @@ LightmapScale = 2.0
     }
     baked.write().unwrap();
     assert_eq!(
-        LightmapData::from_source(&std::fs::read_to_string(&baked.lightmaps[0].path).unwrap())
-            .unwrap(),
+        LightmapData::from_source(&std::fs::read_to_string(&baked.lightmaps[0].path).unwrap()).unwrap(),
         baked.lightmaps[0].data
     );
     std::fs::write(
@@ -134,14 +121,9 @@ LightmapScale = 2.0
     )
     .unwrap();
     assert!(
-        crate::bake_scene_lighting(
-            folder.path(),
-            &path,
-            &profile,
-            &crate::BakeControl::default()
-        )
-        .unwrap()
-        .lightmaps
-        .is_empty()
+        crate::bake_scene_lighting(folder.path(), &path, &profile, &crate::BakeControl::default())
+            .unwrap()
+            .lightmaps
+            .is_empty()
     );
 }

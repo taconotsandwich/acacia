@@ -22,10 +22,8 @@ fn command_capture_checkpoint_retimes_and_freezes_shared_transition_deadlines() 
     let mut clock = BeatClock::new(run.audio.clock_handle());
     let start = clock.schedule_beat(&run.audio, 0.01).unwrap();
     let old = transitions::old_voice(&mut run);
-    let (mut transition, ready, _) =
-        transitions::waiting(old, 320, false, TransitionLatePolicy::WaitForReady);
-    transition._storage =
-        acacia_audio_mixer::command::VoiceTransition::reserve(2, 1, &run.audio.memory()).unwrap();
+    let (mut transition, ready, _) = transitions::waiting(old, 320, false, TransitionLatePolicy::WaitForReady);
+    transition._storage = acacia_audio_mixer::command::VoiceTransition::reserve(2, 1, &run.audio.memory()).unwrap();
     transition.voices = vec![
         Some(transitions::prepared(90, 0.5, 320)),
         Some(transitions::prepared(91, 0.7, 320)),
@@ -35,9 +33,7 @@ fn command_capture_checkpoint_retimes_and_freezes_shared_transition_deadlines() 
     transition.voices[1].as_mut().unwrap().start_at = Some(start.offset_frames(80));
     transition.fade = Fade::linear(40.5 / 48000.0);
     ready.store(true, Ordering::Release);
-    run.audio
-        .try_send(AudioCommand::TransitionGroup(transition))
-        .unwrap();
+    run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.audio
         .play(
             &clip(),
@@ -81,9 +77,7 @@ fn command_capture_checkpoint_replays_pending_streams_and_release_pcm() {
             },
         );
         transition.overlap = overlap;
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(transition))
-            .unwrap();
+        run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         run.render(31);
         for prime in [false, true] {
             let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -128,8 +122,7 @@ fn command_capture_checkpoint_restores_pending_graph_history_and_assets() {
     for at in 0..131 {
         graph.sample(at, 0.7);
     }
-    let (mut transition, ready, _) =
-        transitions::waiting(old, 80, false, TransitionLatePolicy::WaitForReady);
+    let (mut transition, ready, _) = transitions::waiting(old, 80, false, TransitionLatePolicy::WaitForReady);
     transition.voices[0] = Some(
         ActiveVoice::from_prepared(
             AudioCommand::PlaySourceGraph {
@@ -144,9 +137,7 @@ fn command_capture_checkpoint_restores_pending_graph_history_and_assets() {
         )
         .unwrap(),
     );
-    run.audio
-        .try_send(AudioCommand::TransitionGroup(transition))
-        .unwrap();
+    run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(31);
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     run.samples.clear();
@@ -167,27 +158,19 @@ fn command_capture_checkpoint_restores_pending_graph_history_and_assets() {
     let RecordedSource::Graph { graph, .. } = &transition.voices[0].playback.source else {
         panic!()
     };
-    assert!(
-        graph
-            .history
-            .as_ref()
-            .is_some_and(|bytes| !bytes.is_empty())
-    );
+    assert!(graph.history.as_ref().is_some_and(|bytes| !bytes.is_empty()));
 }
 
 #[test]
 fn command_capture_checkpoint_retains_pending_assets_and_charges_the_budget() {
     let mut run = Run::new();
     let old = transitions::old_voice(&mut run);
-    let (mut transition, ready, _) =
-        transitions::waiting(old, 80, false, TransitionLatePolicy::WaitForReady);
+    let (mut transition, ready, _) = transitions::waiting(old, 80, false, TransitionLatePolicy::WaitForReady);
     let samples: Arc<[f32]> = vec![0.3; 48000].into();
     let weak = Arc::downgrade(&samples);
     transition.voices[0].as_mut().unwrap().sample_source =
         acacia_audio_mixer::mixer::state::VoiceSampleSource::Buffer(samples);
-    run.audio
-        .try_send(AudioCommand::TransitionGroup(transition))
-        .unwrap();
+    run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(31);
     let capture = run
         .audio
@@ -230,33 +213,22 @@ fn command_capture_checkpoint_preserves_superseding_transitions_and_capacity_rej
             ..Default::default()
         });
         let old = transitions::old_voice(&mut run);
-        let (transition, _, _) =
-            transitions::waiting(old, 80, overlap, TransitionLatePolicy::WaitForReady);
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(transition))
-            .unwrap();
+        let (transition, _, _) = transitions::waiting(old, 80, overlap, TransitionLatePolicy::WaitForReady);
+        run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
         run.render(31);
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         run.samples.clear();
         run.render(17);
-        let (mut rejected, _, _) =
-            transitions::waiting(old, 200, overlap, TransitionLatePolicy::WaitForReady);
-        rejected._storage =
-            acacia_audio_mixer::command::VoiceTransition::reserve(2, 1, &run.audio.memory())
-                .unwrap();
+        let (mut rejected, _, _) = transitions::waiting(old, 200, overlap, TransitionLatePolicy::WaitForReady);
+        rejected._storage = acacia_audio_mixer::command::VoiceTransition::reserve(2, 1, &run.audio.memory()).unwrap();
         rejected.voices = vec![
             Some(transitions::prepared(94, 0.4, 200)),
             Some(transitions::prepared(95, 0.6, 200)),
         ]
         .into_boxed_slice();
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(rejected))
-            .unwrap();
+        run.audio.try_send(AudioCommand::TransitionGroup(rejected)).unwrap();
         run.render(13);
-        assert_eq!(
-            run.mixer.checkpoint_transitions().iter().flatten().count(),
-            1
-        );
+        assert_eq!(run.mixer.checkpoint_transitions().iter().flatten().count(), 1);
         assert!(
             run.mixer
                 .checkpoint_transitions()
@@ -267,17 +239,10 @@ fn command_capture_checkpoint_preserves_superseding_transitions_and_capacity_rej
                 .contains(VoiceId(90))
         );
         assert_eq!(run.mixer.active_voices.get(&old).is_some(), overlap);
-        let (mut next, ready, _) = transitions::waiting(
-            VoiceId(90),
-            100,
-            overlap,
-            TransitionLatePolicy::WaitForReady,
-        );
+        let (mut next, ready, _) = transitions::waiting(VoiceId(90), 100, overlap, TransitionLatePolicy::WaitForReady);
         next.voices[0].as_mut().unwrap().id = VoiceId(92);
         ready.store(true, Ordering::Release);
-        run.audio
-            .try_send(AudioCommand::TransitionGroup(next))
-            .unwrap();
+        run.audio.try_send(AudioCommand::TransitionGroup(next)).unwrap();
         run.render(173);
         checkpoint::finish(run, capture);
     }

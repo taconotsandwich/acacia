@@ -68,43 +68,24 @@ impl EditorState {
             let replacement = lowest_unused_rid(&occupied, Some(baseline))?;
             occupied.insert(
                 replacement,
-                before
-                    .refs
-                    .get(rid)
-                    .expect("a conflict holds an entry")
-                    .clone(),
+                before.refs.get(rid).expect("a conflict holds an entry").clone(),
             )?;
             mapping.insert(rid, replacement);
         }
-        let remap =
-            |id: ReferenceId| ReferenceId::new(mapping.get(&id.get()).copied().unwrap_or(id.get()));
+        let remap = |id: ReferenceId| ReferenceId::new(mapping.get(&id.get()).copied().unwrap_or(id.get()));
         let mut refs = SerializedReferenceTable::new();
         for (rid, entry) in before.refs.entries() {
             let payload = ReferencePayload::new(entry.fixed().to_vec(), entry.dynamic().clone());
             let payload = schema
-                .remap_owner_payload_references(
-                    SerializedTypeOwnerKind::Reference,
-                    entry.type_id(),
-                    &payload,
-                    remap,
-                )
+                .remap_owner_payload_references(SerializedTypeOwnerKind::Reference, entry.type_id(), &payload, remap)
                 .map_err(|error| error.to_string())?;
-            let entry = SerializedReferenceEntry::new(
-                entry.type_id(),
-                payload.fixed().to_vec(),
-                payload.dynamic().clone(),
-            )?;
+            let entry =
+                SerializedReferenceEntry::new(entry.type_id(), payload.fixed().to_vec(), payload.dynamic().clone())?;
             refs.insert(mapping.get(&rid).copied().unwrap_or(rid), entry)?;
         }
         for rid in needed {
             if refs.get(rid).is_none() {
-                refs.insert(
-                    rid,
-                    baseline
-                        .get(rid)
-                        .expect("the source graph was traversed")
-                        .clone(),
-                )?;
+                refs.insert(rid, baseline.get(rid).expect("the source graph was traversed").clone())?;
             }
         }
         node.refs = refs;
@@ -127,12 +108,7 @@ impl EditorState {
             .keys()
             .filter(|name| {
                 self.find_component_descriptor(name)
-                    .is_some_and(|descriptor| {
-                        descriptor
-                            .fields
-                            .iter()
-                            .any(|field| field.ty.contains_reference())
-                    })
+                    .is_some_and(|descriptor| descriptor.fields.iter().any(|field| field.ty.contains_reference()))
             })
             .map(|name| ReferenceFieldOwner::Component(name));
         let scripts = before
@@ -165,35 +141,21 @@ impl EditorState {
             let table = owner_table(before, owner).map_err(|error| error.to_string())?;
             let payload = encode_owner_payload(layout, table)?;
             let mapped = schema
-                .remap_owner_payload_references(
-                    SerializedTypeOwnerKind::Script,
-                    type_id,
-                    &payload,
-                    |id| ReferenceId::new(mapping.get(&id.get()).copied().unwrap_or(id.get())),
-                )
+                .remap_owner_payload_references(SerializedTypeOwnerKind::Script, type_id, &payload, |id| {
+                    ReferenceId::new(mapping.get(&id.get()).copied().unwrap_or(id.get()))
+                })
                 .map_err(|error| error.to_string())?;
             let roles = schema
                 .owner_payload_reference_roles(SerializedTypeOwnerKind::Script, type_id, &payload)
                 .map_err(|error| error.to_string())?;
-            for role in roles
-                .iter()
-                .filter(|role| mapping.contains_key(&role.target().get()))
-            {
+            for role in roles.iter().filter(|role| mapping.contains_key(&role.target().get())) {
                 let path = reference_role_path(role);
-                let segments = parse_field_path(&path)
-                    .ok_or_else(|| format!("malformed reference path '{path}'"))?;
+                let segments = parse_field_path(&path).ok_or_else(|| format!("malformed reference path '{path}'"))?;
                 let root_type = self
                     .reference_root_type(owner, &path, &segments)
                     .map_err(|error| error.to_string())?;
                 let table = owner_table_mut(after, owner).map_err(|error| error.to_string())?;
-                apply_replaced_role_to_table(
-                    layout,
-                    role.slot(),
-                    &mapped,
-                    table,
-                    &segments,
-                    &root_type,
-                )?;
+                apply_replaced_role_to_table(layout, role.slot(), &mapped, table, &segments, &root_type)?;
             }
         }
         Ok(())
@@ -206,11 +168,7 @@ fn entry_roles(
 ) -> Result<Vec<ReferencePayloadRole>, String> {
     let payload = ReferencePayload::new(entry.fixed().to_vec(), entry.dynamic().clone());
     schema
-        .owner_payload_reference_roles(
-            SerializedTypeOwnerKind::Reference,
-            entry.type_id(),
-            &payload,
-        )
+        .owner_payload_reference_roles(SerializedTypeOwnerKind::Reference, entry.type_id(), &payload)
         .map_err(|error| error.to_string())
 }
 

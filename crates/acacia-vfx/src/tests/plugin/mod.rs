@@ -23,18 +23,13 @@ fn plugin_registers_effect_loader() {
     effect.initial.speed = crate::value::ParticleValue::range(1.0, 2.0);
     effect.initial.lifetime = crate::value::ParticleValue::range(0.5, 1.0);
     effect.lifecycle.max_particles = 16;
-    let bytes = acacia_binary::binary_value::encode(
-        &acacia_binary::to_value(&effect).expect("effect encodes"),
-    )
-    .unwrap();
+    let bytes =
+        acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).expect("effect encodes")).unwrap();
     let handle = server.load_from_bytes::<crate::effect::ParticleEffect>(AssetId::new(), &bytes);
     assert_eq!(handle.state(), HandleState::Loaded);
     let effect = handle.get().expect("loaded effect must be readable");
     assert_eq!(effect.lifecycle.max_particles, 16);
-    assert_eq!(
-        effect.initial.speed,
-        crate::value::ParticleValue::range(1.0, 2.0)
-    );
+    assert_eq!(effect.initial.speed, crate::value::ParticleValue::range(1.0, 2.0));
 }
 
 #[test]
@@ -50,10 +45,7 @@ fn plugin_does_not_replace_existing_asset_server() {
 fn plugin_registers_default_budget() {
     let mut app = App::new();
     app.add_plugin(VfxPlugin);
-    let budget = app
-        .world
-        .get_resource::<VfxBudget>()
-        .expect("VfxBudget registered");
+    let budget = app.world.get_resource::<VfxBudget>().expect("VfxBudget registered");
     assert_eq!(
         budget.global_particle_budget,
         crate::budget::DEFAULT_GLOBAL_PARTICLE_BUDGET
@@ -67,10 +59,7 @@ fn plugin_keeps_existing_budget() {
     app.add_resource(VfxBudget::with_global_budget(20_000));
     app.add_plugin(VfxPlugin);
     assert_eq!(
-        app.world
-            .get_resource::<VfxBudget>()
-            .unwrap()
-            .global_particle_budget,
+        app.world.get_resource::<VfxBudget>().unwrap().global_particle_budget,
         20_000
     );
 }
@@ -85,10 +74,7 @@ fn plugin_runs_update_without_panicking() {
     app.update();
     // Budget was reset to full for the frame.
     assert_eq!(
-        app.world
-            .get_resource::<VfxBudget>()
-            .unwrap()
-            .frame_remaining(),
+        app.world.get_resource::<VfxBudget>().unwrap().frame_remaining(),
         crate::budget::DEFAULT_GLOBAL_PARTICLE_BUDGET
     );
 }

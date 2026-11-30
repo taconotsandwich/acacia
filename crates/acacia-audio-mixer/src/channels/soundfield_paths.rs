@@ -59,19 +59,13 @@ impl SoundfieldPaths {
     }
 
     pub fn set_gain(&mut self, listener: usize, row: usize, column: usize, gain: f64) {
-        self.matrices[listener][row * 4 + column] =
-            gain.clamp(-f64::from(f32::MAX), f64::from(f32::MAX)) as f32;
+        self.matrices[listener][row * 4 + column] = gain.clamp(-f64::from(f32::MAX), f64::from(f32::MAX)) as f32;
     }
 
     pub fn decode(&mut self, input: &[f32], output: &mut Vec<f32>, channels: usize) {
         output.clear();
         output.resize(input.len() / 4 * channels, 0.0);
-        for (input, output) in input
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(output.chunks_exact_mut(channels))
-        {
+        for (input, output) in input.as_chunks::<4>().0.iter().zip(output.chunks_exact_mut(channels)) {
             for index in 0..MAX_LISTENERS {
                 if self.selected & (1 << index) == 0 {
                     continue;

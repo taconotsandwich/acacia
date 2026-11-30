@@ -44,11 +44,7 @@ impl Fixture {
         acacia_project::cargo_workspace::write_default(project.path(), &["editor"]).unwrap();
         let source = plugin.join("src/lib.rs");
         let log = project.path().join("calls.txt");
-        let fixture = Self {
-            project,
-            source,
-            log,
-        };
+        let fixture = Self { project, source, log };
         fixture.write_source("first");
         fixture
     }
@@ -84,15 +80,9 @@ impl Fixture {
     fn services(&self) -> std::rc::Rc<EditorServices> {
         crate::initialize_editor_registry();
         let mut state = acacia_editor::state::EditorState::default();
-        state.set_project(
-            "rust-editor",
-            self.project.path().display().to_string(),
-            "ready",
-        );
+        state.set_project("rust-editor", self.project.path().display().to_string(), "ready");
         state.new_world("assets/worlds/main.acacia");
-        crate::editor_services::fixture::services_for_session(
-            acacia_editor::session::EditorSession::from_state(state),
-        )
+        crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state))
     }
 
     fn install(&self, services: &std::rc::Rc<EditorServices>) {
@@ -191,30 +181,16 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
     std::fs::write(&fixture.source, "not valid Rust").unwrap();
     let manifest = acacia_project::manifest::ProjectManifest::load(fixture.project.path()).unwrap();
     assert!(editor_image::build(fixture.project.path(), &manifest, &|| false).is_err());
-    assert_eq!(
-        EditorImage::load(fixture.project.path()).unwrap().unwrap(),
-        second
-    );
+    assert_eq!(EditorImage::load(fixture.project.path()).unwrap().unwrap(), second);
     fixture.write_source("forbidden");
     let mut source = std::fs::read_to_string(&fixture.source).unwrap();
-    source.push_str(
-        "\n#[acacia_script_rs::script]\n#[derive(Default, Clone)]\nstruct ForbiddenGame;\n",
-    );
+    source.push_str("\n#[acacia_script_rs::script]\n#[derive(Default, Clone)]\nstruct ForbiddenGame;\n");
     std::fs::write(&fixture.source, source).unwrap();
     let error = editor_image::build(fixture.project.path(), &manifest, &|| false).unwrap_err();
-    assert!(
-        error.contains("cannot contain game script callbacks"),
-        "{error}"
-    );
-    assert_eq!(
-        EditorImage::load(fixture.project.path()).unwrap().unwrap(),
-        second
-    );
+    assert!(error.contains("cannot contain game script callbacks"), "{error}");
+    assert_eq!(EditorImage::load(fixture.project.path()).unwrap().unwrap(), second);
     services.shutdown_with_host();
-    assert_eq!(
-        &fixture.calls()[9..],
-        ["second:deinitializing", "second:unloading"]
-    );
+    assert_eq!(&fixture.calls()[9..], ["second:deinitializing", "second:unloading"]);
     #[cfg(target_os = "linux")]
     {
         let mappings = std::fs::read_to_string("/proc/self/maps").unwrap();

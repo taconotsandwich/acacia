@@ -27,11 +27,7 @@ pub trait TreeCodec: Sized {
 
     /// Reads `value` into `self`: an object keeps the fields `value` does not name; a leaf,
     /// a collection or a reference is replaced whole.
-    fn read_into<'a>(
-        &mut self,
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<(), TreeError>;
+    fn read_into<'a>(&mut self, reader: &mut TreeReader<'a>, value: &'a Value) -> Result<(), TreeError>;
 
     /// A new value read from `value`: an object starts from its default.
     fn read_new<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Self, TreeError>;
@@ -39,10 +35,7 @@ pub trait TreeCodec: Sized {
     /// A value read where null may stand, as an `Option` field or element reads it: `None`
     /// for `{"$null": true}`. A shared reference also gives `None` for a reference a
     /// Lenient read cannot resolve.
-    fn read_nullable<'a>(
-        reader: &mut TreeReader<'a>,
-        value: &'a Value,
-    ) -> Result<Option<Self>, TreeError> {
+    fn read_nullable<'a>(reader: &mut TreeReader<'a>, value: &'a Value) -> Result<Option<Self>, TreeError> {
         if is_null(value) {
             Ok(None)
         } else {
@@ -117,10 +110,7 @@ pub const fn type_id(name: &str) -> u64 {
 }
 
 /// [`TreeCodec::write`] of an object.
-pub fn write_object<T: TreeObject>(
-    value: &mut T,
-    writer: &mut TreeWriter,
-) -> Result<Value, TreeError> {
+pub fn write_object<T: TreeObject>(value: &mut T, writer: &mut TreeWriter) -> Result<Value, TreeError> {
     value.write_fields(writer).map(Value::Table)
 }
 
@@ -135,10 +125,7 @@ pub fn read_object<'a, T: TreeObject>(
 }
 
 /// [`TreeCodec::read_new`] of an object: its default with the stored fields read in.
-pub fn read_new_object<'a, T: TreeObject>(
-    reader: &mut TreeReader<'a>,
-    tree: &'a Value,
-) -> Result<T, TreeError> {
+pub fn read_new_object<'a, T: TreeObject>(reader: &mut TreeReader<'a>, tree: &'a Value) -> Result<T, TreeError> {
     let mut value = T::default();
     read_object(&mut value, reader, tree)?;
     Ok(value)

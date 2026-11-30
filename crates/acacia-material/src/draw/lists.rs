@@ -234,13 +234,10 @@ impl DrawLists {
             .iter()
             .chain(self.authored_transparent.iter())
             .map(instance_data_for_authored);
-        ordinary
-            .chain(authored)
-            .enumerate()
-            .map(|(index, mut record)| {
-                record.mesh_id = index.min(u32::MAX as usize) as u32;
-                record
-            })
+        ordinary.chain(authored).enumerate().map(|(index, mut record)| {
+            record.mesh_id = index.min(u32::MAX as usize) as u32;
+            record
+        })
     }
 
     pub fn rebuild_instance_buffer(&self, instances: &mut InstanceBuffer) {
@@ -257,11 +254,7 @@ impl DrawLists {
             .collect()
     }
 
-    pub fn apply_gi_indices(
-        &self,
-        instances: &mut InstanceBuffer,
-        indices: &std::collections::HashMap<u32, u32>,
-    ) {
+    pub fn apply_gi_indices(&self, instances: &mut InstanceBuffer, indices: &std::collections::HashMap<u32, u32>) {
         let selected = self
             .gbuffer
             .iter()

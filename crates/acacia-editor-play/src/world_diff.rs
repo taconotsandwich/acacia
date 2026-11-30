@@ -55,11 +55,7 @@ pub struct PlayWorldDiff {
 
 impl PlayWorldDiff {
     /// The whole world, for a session that keeps no record of what it sent.
-    pub fn whole(
-        query: PlayWorldQuery,
-        nodes: Vec<NodeData>,
-        ui_canvases: Option<Vec<PlayUiCanvasSnapshot>>,
-    ) -> Self {
+    pub fn whole(query: PlayWorldQuery, nodes: Vec<NodeData>, ui_canvases: Option<Vec<PlayUiCanvasSnapshot>>) -> Self {
         Self {
             revision: query.since + 1,
             reset: true,
@@ -71,10 +67,7 @@ impl PlayWorldDiff {
 
     /// Whether nothing changed.
     pub fn is_empty(&self) -> bool {
-        !self.reset
-            && self.nodes.is_empty()
-            && self.removed.is_empty()
-            && self.ui_canvases.is_none()
+        !self.reset && self.nodes.is_empty() && self.removed.is_empty() && self.ui_canvases.is_none()
     }
 }
 
@@ -209,11 +202,7 @@ impl PlayWorldMirror {
 }
 
 fn index_of(nodes: &[NodeData]) -> HashMap<Uuid, usize> {
-    nodes
-        .iter()
-        .enumerate()
-        .map(|(at, node)| (node.id, at))
-        .collect()
+    nodes.iter().enumerate().map(|(at, node)| (node.id, at)).collect()
 }
 
 /// `node` as the Hierarchy and the scene view read it: its components and

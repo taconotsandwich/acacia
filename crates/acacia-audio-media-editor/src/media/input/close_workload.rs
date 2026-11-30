@@ -6,8 +6,7 @@ use super::backend::LiveInput;
 use super::rig::{InputCommand, spawn_input};
 use acacia_benchmark_support::run_checked;
 
-pub(super) const MIXER: &str =
-    "[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"SFX\"\nid = 2\n";
+pub(super) const MIXER: &str = "[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"SFX\"\nid = 2\n";
 
 pub fn run(timed: bool) -> Duration {
     run_checked(move || {

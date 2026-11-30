@@ -12,10 +12,7 @@ const LIMIT: &str = "max_color_attachment_bytes_per_sample";
 
 /// A pipeline writing one colour target of each format, in order, with every
 /// format advertised as renderable.
-fn targets(
-    capabilities: &mut GraphicsCapabilities,
-    formats: &[TextureFormat],
-) -> RenderPipelineDescriptor {
+fn targets(capabilities: &mut GraphicsCapabilities, formats: &[TextureFormat]) -> RenderPipelineDescriptor {
     let mut fragment = color_target(formats[0]);
     fragment.targets = formats
         .iter()
@@ -61,10 +58,7 @@ fn deferred_gbuffer_targets_cost_26_bytes() {
     // and emissive. Rgba8Unorm costs 8 bytes as a target, not the 4 its texel
     // holds, so the four come to 8 + 8 + 2 + 8.
     let mut capabilities = capabilities();
-    let descriptor = targets(
-        &mut capabilities,
-        &[Rgba8Unorm, Rgba16Float, Rg8Unorm, Rgba16Float],
-    );
+    let descriptor = targets(&mut capabilities, &[Rgba8Unorm, Rgba16Float, Rg8Unorm, Rgba16Float]);
     assert!(validate_render_pipeline(&descriptor, &capabilities).is_ok());
 
     capabilities.limits.max_color_attachment_bytes_per_sample = 25;
@@ -79,10 +73,7 @@ fn targets_over_32_bytes_under_the_webgpu_count_are_rejected() {
     // Each of the first four holds a 4-byte texel but costs 8 bytes as a
     // target, so the set comes to 33 bytes, not the 17 its texels add up to.
     let mut capabilities = capabilities();
-    assert_eq!(
-        capabilities.limits.max_color_attachment_bytes_per_sample,
-        32
-    );
+    assert_eq!(capabilities.limits.max_color_attachment_bytes_per_sample, 32);
     let descriptor = targets(
         &mut capabilities,
         &[Rgba8Unorm, Bgra8Unorm, Rgb10a2Unorm, Rg11b10Ufloat, R8Unorm],

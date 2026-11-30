@@ -53,16 +53,10 @@ fn replay_finished(
         .unwrap()
         .analyzers()
         .map(|analyzer| analyzer.id)
-        .chain(
-            log.commands
-                .iter()
-                .filter_map(|record| match &record.command {
-                    RecordedAudioCommand::Analyzer { command } => {
-                        command.analyzer.as_ref().map(|analyzer| analyzer.id)
-                    }
-                    _ => None,
-                }),
-        )
+        .chain(log.commands.iter().filter_map(|record| match &record.command {
+            RecordedAudioCommand::Analyzer { command } => command.analyzer.as_ref().map(|analyzer| analyzer.id),
+            _ => None,
+        }))
         .next()
         .unwrap();
     let encoded = serde_json::to_vec(&log).unwrap();
@@ -71,11 +65,7 @@ fn replay_finished(
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    assert!(
-        replay
-            .export_capture(id, scratch.path("early.wav"))
-            .is_err()
-    );
+    assert!(replay.export_capture(id, scratch.path("early.wav")).is_err());
     assert!(!scratch.path("early.wav").exists());
     let mut pcm = Vec::new();
     while !replay.is_finished() {
@@ -109,10 +99,7 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
                 .start_capture(
                     BusId(0),
                     scratch.path("original.wav"),
-                    &AudioCaptureOptions {
-                        format,
-                        buffer_ms: 1,
-                    },
+                    &AudioCaptureOptions { format, buffer_ms: 1 },
                 )
                 .unwrap();
             run.audio
@@ -141,42 +128,20 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
             capture.stop();
             let log = capture.snapshot();
             let original = std::fs::read(scratch.path("original.wav")).unwrap();
-            std::fs::write(
-                scratch.path("original.wav"),
-                b"preserve original destination",
-            )
-            .unwrap();
+            std::fs::write(scratch.path("original.wav"), b"preserve original destination").unwrap();
             for chunk in [1, 37, 1024] {
                 let (mut replay, id) = replay_finished(log.clone(), &run.samples, chunk, &scratch);
                 assert_eq!(
                     std::fs::read(scratch.path("original.wav")).unwrap(),
                     b"preserve original destination"
                 );
-                assert!(
-                    replay
-                        .export_capture(id, scratch.path("missing/export.wav"))
-                        .is_err()
-                );
+                assert!(replay.export_capture(id, scratch.path("missing/export.wav")).is_err());
                 assert!(!scratch.path("missing/export.wav").exists());
-                assert_eq!(
-                    replay
-                        .export_capture(id, scratch.path("replay.wav"))
-                        .unwrap(),
-                    native
-                );
+                assert_eq!(replay.export_capture(id, scratch.path("replay.wav")).unwrap(), native);
                 assert_eq!(std::fs::read(scratch.path("replay.wav")).unwrap(), original);
-                assert_eq!(
-                    replay
-                        .export_capture(id, scratch.path("again.wav"))
-                        .unwrap(),
-                    native
-                );
+                assert_eq!(replay.export_capture(id, scratch.path("again.wav")).unwrap(), native);
                 assert_eq!(std::fs::read(scratch.path("again.wav")).unwrap(), original);
-                assert!(
-                    replay
-                        .export_capture(u64::MAX, scratch.path("unknown.wav"))
-                        .is_err()
-                );
+                assert!(replay.export_capture(u64::MAX, scratch.path("unknown.wav")).is_err());
                 assert!(!scratch.path("unknown.wav").exists());
             }
         }
@@ -226,12 +191,7 @@ fn command_capture_replays_empty_stopped_paused_and_mismatched_file_taps() {
         assert_eq!(native.frames, 0);
         assert_eq!(native.dropped_frames, if mode == 2 { 133 } else { 0 });
         let (mut replay, id) = replay_finished(capture.snapshot(), &run.samples, 11, &scratch);
-        assert_eq!(
-            replay
-                .export_capture(id, scratch.path("replay.wav"))
-                .unwrap(),
-            native
-        );
+        assert_eq!(replay.export_capture(id, scratch.path("replay.wav")).unwrap(), native);
         assert_eq!(
             std::fs::read(scratch.path("original.wav")).unwrap(),
             std::fs::read(scratch.path("replay.wav")).unwrap()
@@ -271,14 +231,11 @@ fn command_capture_rejects_invalid_file_recipes_and_incomplete_write_decisions()
     for fault in 0..5 {
         let mut malformed = log.clone();
         if fault < 2 {
-            let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[0].command
-            else {
+            let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[0].command else {
                 panic!()
             };
             let RecordedAnalyzerDefinition::FileCapture {
-                options,
-                sample_rate,
-                ..
+                options, sample_rate, ..
             } = &mut command.analyzer.as_mut().unwrap().definition
             else {
                 panic!()
@@ -289,9 +246,7 @@ fn command_capture_rejects_invalid_file_recipes_and_incomplete_write_decisions()
                 *sample_rate = 0;
             }
         } else {
-            let RecordedAnalyzerEvent::FileWrite(write) =
-                &mut malformed.analyzer_observations[write].event
-            else {
+            let RecordedAnalyzerEvent::FileWrite(write) = &mut malformed.analyzer_observations[write].event else {
                 panic!()
             };
             match fault {
@@ -318,24 +273,17 @@ fn command_capture_rejects_invalid_file_recipes_and_incomplete_write_decisions()
                     .push(malformed.analyzer_observations[write]);
             }
             2 => {
-                let RecordedAnalyzerEvent::FileWrite(write) =
-                    &mut malformed.analyzer_observations[write].event
-                else {
+                let RecordedAnalyzerEvent::FileWrite(write) = &mut malformed.analyzer_observations[write].event else {
                     panic!()
                 };
                 write.frames += 1;
             }
             _ => unreachable!(),
         }
-        let mut replay =
-            AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let mut replay = AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
         assert!(replay.render(&mut [0.0; 1024]).is_err(), "fault {fault}");
         assert!(replay.render(&mut [0.0; 2]).is_err());
-        assert!(
-            replay
-                .export_capture(1, scratch.path("failed.wav"))
-                .is_err()
-        );
+        assert!(replay.export_capture(1, scratch.path("failed.wav")).is_err());
         assert!(!scratch.path("failed.wav").exists());
     }
 }
@@ -413,9 +361,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
             buffer_size: 64,
             physical_voices: 4,
             virtual_voices: 4,
-            mix_layout: Some(
-                SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
-            ),
+            mix_layout: Some(SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap()),
             ..Default::default()
         };
         let mut run = Run::configured(config.clone());
@@ -424,10 +370,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
             .start_capture(
                 BusId(0),
                 scratch.path("original.wav"),
-                &AudioCaptureOptions {
-                    format,
-                    buffer_ms: 1,
-                },
+                &AudioCaptureOptions { format, buffer_ms: 1 },
             )
             .unwrap();
         run.audio
@@ -466,9 +409,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
         assert_eq!(native.frames, prior + admitted);
         for chunk in [1, 257] {
             let (mut replay, id) = replay_finished(log.clone(), &run.samples, chunk, &scratch);
-            let result = replay
-                .export_capture(id, scratch.path("replay.wav"))
-                .unwrap();
+            let result = replay.export_capture(id, scratch.path("replay.wav")).unwrap();
             assert_eq!(result.frames, admitted);
             assert_eq!(result.dropped_frames, native.dropped_frames);
             let mut original = hound::WavReader::open(scratch.path("original.wav")).unwrap();
@@ -481,10 +422,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
                         .skip(prior as usize * 2)
                         .collect::<Result<Vec<_>, _>>()
                         .unwrap(),
-                    replayed
-                        .samples::<i16>()
-                        .collect::<Result<Vec<_>, _>>()
-                        .unwrap(),
+                    replayed.samples::<i16>().collect::<Result<Vec<_>, _>>().unwrap(),
                 ),
                 AudioCaptureFormat::Float32 => assert_eq!(
                     original
@@ -492,10 +430,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
                         .skip(prior as usize * 2)
                         .collect::<Result<Vec<_>, _>>()
                         .unwrap(),
-                    replayed
-                        .samples::<f32>()
-                        .collect::<Result<Vec<_>, _>>()
-                        .unwrap(),
+                    replayed.samples::<f32>().collect::<Result<Vec<_>, _>>().unwrap(),
                 ),
             }
         }

@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
-    Extent3d, MemoryIntent, OrderedSubmission, RhiError, RhiResult, SubmissionId,
-    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo,
-    SurfaceHandle, SurfaceIssue, TextureDescriptor, TextureDimension, TextureHandle,
+    Extent3d, MemoryIntent, OrderedSubmission, RhiError, RhiResult, SubmissionId, SurfaceCapabilities,
+    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle, SurfaceIssue,
+    TextureDescriptor, TextureDimension, TextureHandle,
 };
 use ash::vk;
 
@@ -14,21 +14,15 @@ use super::{
     surface_config::{SurfaceDetails, configuration_plan, validate_configuration},
     surface_mappings::{acquired_image, translate_capabilities},
     surface_types::{
-        ConfiguredSurface, FrameSubmissionState, FrameSynchronization, NativeSurface,
-        NativeSurfaceFrame, SurfaceFrameSynchronization,
+        ConfiguredSurface, FrameSubmissionState, FrameSynchronization, NativeSurface, NativeSurfaceFrame,
+        SurfaceFrameSynchronization,
     },
 };
 
 impl VulkanDevice {
-    pub(super) fn create_surface_impl(
-        &self,
-        descriptor: SurfaceDescriptor,
-    ) -> RhiResult<SurfaceHandle> {
+    pub(super) fn create_surface_impl(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
         self.ensure_surface_support()?;
-        let platform = self
-            .owner
-            .instance()
-            .create_platform_surface(descriptor.target)?;
+        let platform = self.owner.instance().create_platform_surface(descriptor.target)?;
         let native = NativeSurface {
             value: platform.value,
             label: descriptor.label,
@@ -46,9 +40,7 @@ impl VulkanDevice {
                 native.value,
             )
         }
-        .map_err(|error| {
-            surface_error("failed to query Vulkan queue presentation support", error)
-        })?;
+        .map_err(|error| surface_error("failed to query Vulkan queue presentation support", error))?;
         if !supported {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
@@ -58,10 +50,7 @@ impl VulkanDevice {
         Ok(lock(&self.surfaces).insert(native))
     }
 
-    pub(super) fn surface_capabilities_impl(
-        &self,
-        handle: SurfaceHandle,
-    ) -> RhiResult<SurfaceCapabilities> {
+    pub(super) fn surface_capabilities_impl(&self, handle: SurfaceHandle) -> RhiResult<SurfaceCapabilities> {
         self.ensure_surface_support()?;
         let value = lock(&self.surfaces).get(handle)?.value;
         let details = self.surface_details(value)?;
@@ -101,13 +90,8 @@ impl VulkanDevice {
         if old_swapchain != vk::SwapchainKHR::null() {
             self.wait_for_surface_cleanup()?;
         }
-        let configured = self.create_configured_surface(
-            value,
-            old_swapchain,
-            label.as_deref(),
-            configuration,
-            &details,
-        )?;
+        let configured =
+            self.create_configured_surface(value, old_swapchain, label.as_deref(), configuration, &details)?;
         let old = {
             let mut surfaces = lock(&self.surfaces);
             surfaces.get_mut(handle)?.configuration.replace(configured)
@@ -119,10 +103,7 @@ impl VulkanDevice {
         Ok(())
     }
 
-    pub(super) fn acquire_surface_frame_impl(
-        &self,
-        handle: SurfaceHandle,
-    ) -> RhiResult<SurfaceFrame> {
+    pub(super) fn acquire_surface_frame_impl(&self, handle: SurfaceHandle) -> RhiResult<SurfaceFrame> {
         self.ensure_surface_support()?;
         if self.surface_frames.any_for_surface(handle) {
             return Err(RhiError::InvalidDescriptor {
@@ -133,14 +114,13 @@ impl VulkanDevice {
         let (swapchain, synchronization) = {
             let mut surfaces = lock(&self.surfaces);
             let surface = surfaces.get_mut(handle)?;
-            let configured =
-                surface
-                    .configuration
-                    .as_mut()
-                    .ok_or_else(|| RhiError::InvalidDescriptor {
-                        object: "surface",
-                        reason: "surface must be configured before frame acquisition".into(),
-                    })?;
+            let configured = surface
+                .configuration
+                .as_mut()
+                .ok_or_else(|| RhiError::InvalidDescriptor {
+                    object: "surface",
+                    reason: "surface must be configured before frame acquisition".into(),
+                })?;
             if configured.needs_reconfigure {
                 return Err(RhiError::Surface(SurfaceIssue::Outdated));
             }
@@ -154,33 +134,25 @@ impl VulkanDevice {
         // SAFETY: the swapchain and semaphore are live and owned by this device, timeout is
         // infinite, and Vulkan writes only the acquired image index.
         let (image_index, suboptimal) = acquired_image(unsafe {
-            loader.acquire_next_image(
-                swapchain,
-                u64::MAX,
-                synchronization.image_available,
-                vk::Fence::null(),
-            )
+            loader.acquire_next_image(swapchain, u64::MAX, synchronization.image_available, vk::Fence::null())
         })?;
         let (texture, extent, format, required_final_layout, rendering_finished) = {
             let surfaces = lock(&self.surfaces);
-            let configured =
-                surfaces.get(handle)?.configuration.as_ref().expect(
-                    "the serialized API gate prevents configuration removal during acquire",
-                );
+            let configured = surfaces
+                .get(handle)?
+                .configuration
+                .as_ref()
+                .expect("the serialized API gate prevents configuration removal during acquire");
             let image = usize::try_from(image_index).map_err(|_| RhiError::Backend {
                 backend: acacia_rhi::BackendId::VULKAN,
                 code: "SURFACE_IMAGE_INDEX_OVERFLOW".into(),
                 message: "Vulkan returned a surface image index that does not fit usize".into(),
             })?;
-            let texture =
-                *configured
-                    .image_handles
-                    .get(image)
-                    .ok_or_else(|| RhiError::Backend {
-                        backend: acacia_rhi::BackendId::VULKAN,
-                        code: "SURFACE_IMAGE_INDEX_INVALID".into(),
-                        message: "Vulkan returned an image outside the configured swapchain".into(),
-                    })?;
+            let texture = *configured.image_handles.get(image).ok_or_else(|| RhiError::Backend {
+                backend: acacia_rhi::BackendId::VULKAN,
+                code: "SURFACE_IMAGE_INDEX_INVALID".into(),
+                message: "Vulkan returned an image outside the configured swapchain".into(),
+            })?;
             let textures = lock(&self.textures);
             let required = textures
                 .get(texture)?
@@ -290,8 +262,7 @@ impl VulkanDevice {
     fn retire_surface_frame_impl(&self, frame: SurfaceFrame, present: bool) -> RhiResult<()> {
         let native = self.surface_frames.remove(frame.token)?;
         let texture = lock(&self.textures).get_cloned(frame.texture)?;
-        let retired_views =
-            lock(&self.texture_views).remove_where(|view| view.texture == frame.texture);
+        let retired_views = lock(&self.texture_views).remove_where(|view| view.texture == frame.texture);
         drop(retired_views);
         drop(lock(&self.textures).remove(frame.texture)?);
         self.barrier_state.remove_texture(frame.texture);
@@ -304,13 +275,12 @@ impl VulkanDevice {
                 .configuration
                 .as_mut()
                 .ok_or(RhiError::Surface(SurfaceIssue::Outdated))?;
-            let image = usize::try_from(native.image_index)
-                .expect("an acquired swapchain image index already fit usize");
+            let image =
+                usize::try_from(native.image_index).expect("an acquired swapchain image index already fit usize");
             *configured
                 .image_handles
                 .get_mut(image)
-                .expect("the acquired image remains part of the serialized swapchain") =
-                replacement;
+                .expect("the acquired image remains part of the serialized swapchain") = replacement;
             if !present {
                 // Core Vulkan cannot return an acquired image without presenting it. Retiring the
                 // token is safe, but the swapchain must be recreated before another acquisition.
@@ -340,10 +310,7 @@ impl VulkanDevice {
                 {
                     configured.needs_reconfigure = true;
                 }
-                Err(surface_error(
-                    "failed to present a Vulkan surface frame",
-                    error,
-                ))
+                Err(surface_error("failed to present a Vulkan surface frame", error))
             }
         }
     }
@@ -376,13 +343,8 @@ impl VulkanDevice {
         configuration: &SurfaceConfiguration,
         details: &SurfaceDetails,
     ) -> RhiResult<ConfiguredSurface> {
-        let plan = configuration_plan(
-            configuration,
-            details,
-            self.owner.swapchain_mutable_format_enabled(),
-        )?;
-        let mut format_list =
-            vk::ImageFormatListCreateInfo::default().view_formats(&plan.view_formats);
+        let plan = configuration_plan(configuration, details, self.owner.swapchain_mutable_format_enabled())?;
+        let mut format_list = vk::ImageFormatListCreateInfo::default().view_formats(&plan.view_formats);
         let mut create_info = vk::SwapchainCreateInfoKHR::default()
             .surface(surface)
             .min_image_count(plan.image_count)
@@ -413,10 +375,7 @@ impl VulkanDevice {
             Err(error) => {
                 // SAFETY: value was created above and no child objects have been created for it.
                 unsafe { loader.destroy_swapchain(value, None) };
-                return Err(resource_error(
-                    "failed to enumerate Vulkan swapchain images",
-                    error,
-                ));
+                return Err(resource_error("failed to enumerate Vulkan swapchain images", error));
             }
         };
         if images.is_empty() {
@@ -500,22 +459,17 @@ impl VulkanDevice {
     fn create_frame_synchronization(&self) -> RhiResult<FrameSynchronization> {
         let semaphore_info = vk::SemaphoreCreateInfo::default();
         // SAFETY: the create info is fully initialized and no custom allocator is retained.
-        let image_available =
-            unsafe { self.owner.raw().create_semaphore(&semaphore_info, None) }
-                .map_err(|error| resource_error("failed to create a surface semaphore", error))?;
+        let image_available = unsafe { self.owner.raw().create_semaphore(&semaphore_info, None) }
+            .map_err(|error| resource_error("failed to create a surface semaphore", error))?;
         // SAFETY: the create info is fully initialized and no custom allocator is retained.
-        let rendering_finished =
-            match unsafe { self.owner.raw().create_semaphore(&semaphore_info, None) } {
-                Ok(semaphore) => semaphore,
-                Err(error) => {
-                    // SAFETY: image_available was created above and is not referenced by any work.
-                    unsafe { self.owner.raw().destroy_semaphore(image_available, None) };
-                    return Err(resource_error(
-                        "failed to create a surface semaphore",
-                        error,
-                    ));
-                }
-            };
+        let rendering_finished = match unsafe { self.owner.raw().create_semaphore(&semaphore_info, None) } {
+            Ok(semaphore) => semaphore,
+            Err(error) => {
+                // SAFETY: image_available was created above and is not referenced by any work.
+                unsafe { self.owner.raw().destroy_semaphore(image_available, None) };
+                return Err(resource_error("failed to create a surface semaphore", error));
+            }
+        };
         Ok(FrameSynchronization {
             image_available,
             rendering_finished,
@@ -538,8 +492,7 @@ impl VulkanDevice {
     }
 
     fn retire_surface_images(&self, handles: &[TextureHandle]) -> RhiResult<()> {
-        let retired_views =
-            lock(&self.texture_views).remove_where(|view| handles.contains(&view.texture));
+        let retired_views = lock(&self.texture_views).remove_where(|view| handles.contains(&view.texture));
         drop(retired_views);
         let mut textures = lock(&self.textures);
         for handle in handles {
@@ -553,23 +506,16 @@ impl VulkanDevice {
         let loader = self.surface_loader();
         let physical_device = self.owner.physical_device();
         // SAFETY: physical_device and surface belong to the same retained live instance.
-        let capabilities =
-            unsafe { loader.get_physical_device_surface_capabilities(physical_device, surface) }
-                .map_err(|error| {
-                    surface_error("failed to query Vulkan surface capabilities", error)
-                })?;
+        let capabilities = unsafe { loader.get_physical_device_surface_capabilities(physical_device, surface) }
+            .map_err(|error| surface_error("failed to query Vulkan surface capabilities", error))?;
         // SAFETY: physical_device and surface belong to the same retained live instance, and ash
         // owns the storage returned by the enumeration.
-        let formats =
-            unsafe { loader.get_physical_device_surface_formats(physical_device, surface) }
-                .map_err(|error| surface_error("failed to query Vulkan surface formats", error))?;
+        let formats = unsafe { loader.get_physical_device_surface_formats(physical_device, surface) }
+            .map_err(|error| surface_error("failed to query Vulkan surface formats", error))?;
         // SAFETY: physical_device and surface belong to the same retained live instance, and ash
         // owns the storage returned by the enumeration.
-        let present_modes =
-            unsafe { loader.get_physical_device_surface_present_modes(physical_device, surface) }
-                .map_err(|error| {
-                surface_error("failed to query Vulkan surface present modes", error)
-            })?;
+        let present_modes = unsafe { loader.get_physical_device_surface_present_modes(physical_device, surface) }
+            .map_err(|error| surface_error("failed to query Vulkan surface present modes", error))?;
         Ok(SurfaceDetails {
             capabilities,
             formats,
@@ -578,9 +524,7 @@ impl VulkanDevice {
     }
 
     fn ensure_surface_support(&self) -> RhiResult<()> {
-        if !self.owner.instance().surface_extension_enabled()
-            || !self.owner.swapchain_extension_enabled()
-        {
+        if !self.owner.instance().surface_extension_enabled() || !self.owner.swapchain_extension_enabled() {
             return Err(RhiError::Unsupported {
                 operation: "Vulkan surface presentation",
             });

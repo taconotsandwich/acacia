@@ -20,14 +20,11 @@ use acacia_ecs::{Component, Schedule, World};
 
 use super::run_native_application_signal;
 use crate::__private::{
-    AccessList, AccessName, AuthoredFieldError, AuthoredScriptFields, DeserializeFields,
-    access_list, access_name,
+    AccessList, AccessName, AuthoredFieldError, AuthoredScriptFields, DeserializeFields, access_list, access_name,
 };
 use crate::access::resolve_script_access;
 use crate::attach::attach_pending_native_scripts;
-use crate::callbacks::{
-    OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable,
-};
+use crate::callbacks::{OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable};
 use crate::ctx::ScriptCtx;
 use crate::mask::Callback;
 use crate::parallel::install_declared_script_nodes;
@@ -41,10 +38,7 @@ use crate::test_support::{cid_of, record, registry_of, stage, world_with_columns
 macro_rules! nofields {
     ($ty:ty) => {
         impl DeserializeFields for $ty {
-            fn acacia_deserialize_fields(
-                &mut self,
-                _f: &AuthoredScriptFields,
-            ) -> Result<(), AuthoredFieldError> {
+            fn acacia_deserialize_fields(&mut self, _f: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
                 Ok(())
             }
         }
@@ -74,13 +68,7 @@ macro_rules! record_reading_position {
             $name,
             field_deserialize_thunk::<$ty>,
             slots,
-            [
-                READ_POSITION,
-                EMPTY_ACCESS,
-                EMPTY_ACCESS,
-                EMPTY_ACCESS,
-                EMPTY_ACCESS,
-            ],
+            [READ_POSITION, EMPTY_ACCESS, EMPTY_ACCESS, EMPTY_ACCESS, EMPTY_ACCESS],
             EMPTY_FIELDS,
         )
     }};
@@ -112,9 +100,7 @@ fn enter() -> std::sync::MutexGuard<'static, ()> {
 }
 
 fn log(name: &'static str, event: char) {
-    LOG.lock()
-        .unwrap_or_else(|err| err.into_inner())
-        .push((name, event));
+    LOG.lock().unwrap_or_else(|err| err.into_inner()).push((name, event));
 }
 
 fn events(name: &'static str) -> Vec<char> {
@@ -221,17 +207,11 @@ fn each_signal_reaches_only_the_scripts_that_implement_it() {
     ];
     let (registry, mut world) = started_world(
         &records,
-        &[
-            "test_game::Listener",
-            "test_game::QuitOnly",
-            "test_game::Deaf",
-        ],
+        &["test_game::Listener", "test_game::QuitOnly", "test_game::Deaf"],
     );
 
-    let gained =
-        run_native_application_signal(&mut world, &registry, Callback::OnApplicationFocusGained);
-    let lost =
-        run_native_application_signal(&mut world, &registry, Callback::OnApplicationFocusLost);
+    let gained = run_native_application_signal(&mut world, &registry, Callback::OnApplicationFocusGained);
+    let lost = run_native_application_signal(&mut world, &registry, Callback::OnApplicationFocusLost);
     let quit = run_native_application_signal(&mut world, &registry, Callback::OnApplicationQuit);
 
     assert_eq!(events("Listener"), vec!['G', 'L', 'Q']);
@@ -264,10 +244,7 @@ fn a_signal_skips_unstarted_and_disabled_instances() {
     for entity in [started, disabled] {
         stage(&mut world, entity, &[("test_game::Listener", b"", true)]);
     }
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        2
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
     run_native_update(&mut world, &registry);
     let cid = cid_of(&registry, "test_game::Listener");
     world.set_instance_enabled_by_id(disabled, cid, 0, false);
@@ -275,17 +252,11 @@ fn a_signal_skips_unstarted_and_disabled_instances() {
     // Attached after the update pass, so this one has never been started.
     let unstarted = world.spawn();
     stage(&mut world, unstarted, &[("test_game::Listener", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
 
     let report = run_native_application_signal(&mut world, &registry, Callback::OnApplicationQuit);
 
-    assert_eq!(
-        report.invoked, 1,
-        "only the started, enabled instance is told"
-    );
+    assert_eq!(report.invoked, 1, "only the started, enabled instance is told");
     assert_eq!(events("Listener"), vec!['Q']);
 }
 
@@ -302,9 +273,7 @@ fn a_declared_access_type_still_receives_application_signals() {
     resolve_script_access(&world, &mut registry).expect("declared access resolves");
     assert!(
         registry
-            .get(acacia_scripting_core::ScriptTypeId::from_name(
-                "test_game::Declared"
-            ))
+            .get(acacia_scripting_core::ScriptTypeId::from_name("test_game::Declared"))
             .expect("registered")
             .resolved_access()
             .is_some(),
@@ -315,10 +284,7 @@ fn a_declared_access_type_still_receives_application_signals() {
         let entity = world.spawn();
         stage(&mut world, entity, &[(name, b"", true)]);
     }
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        2
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 2);
 
     // A declared type is started by its own parallel node, never by the
     // world-exclusive runner - so start each the way production does: the
@@ -351,10 +317,7 @@ fn quit_fires_on_live_state_before_any_teardown() {
 
     let entity = world.spawn();
     stage(&mut world, entity, &[("test_game::Listener", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
     run_native_update(&mut world, &registry);
 
     // The shutdown order the host performs: the frame's signal pass, then the

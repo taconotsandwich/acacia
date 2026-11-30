@@ -53,15 +53,9 @@ fn check_camera_effects(gpu: &GpuDevice, disabled: &[&str]) {
 
             let all = EnvironmentEffects::ALL;
             let none = EnvironmentEffects::NONE;
-            for (frame, masks) in [
-                [all, none],
-                [none, all],
-                [all, all],
-                [none, none],
-                [all, none],
-            ]
-            .into_iter()
-            .enumerate()
+            for (frame, masks) in [[all, none], [none, all], [all, all], [none, none], [all, none]]
+                .into_iter()
+                .enumerate()
             {
                 for (entity, effects) in [left, right].into_iter().zip(masks) {
                     app.world

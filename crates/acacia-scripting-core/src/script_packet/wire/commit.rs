@@ -46,10 +46,7 @@ impl AdoptionIdentity {
             "AdoptionIdentity.local_reference_id",
         )?;
         validate_nonzero(self.table_owner_id, "AdoptionIdentity.table_owner_id")?;
-        validate_nonzero(
-            self.final_reference_id,
-            "AdoptionIdentity.final_reference_id",
-        )?;
+        validate_nonzero(self.final_reference_id, "AdoptionIdentity.final_reference_id")?;
         validate_nonzero(self.concrete_type_id, "AdoptionIdentity.concrete_type_id")?;
         validate_nonzero(self.layout_id, "AdoptionIdentity.layout_id")?;
         Ok(())
@@ -241,10 +238,7 @@ impl CommitHandleRecord {
         }
         validate_nonzero(self.gc_handle, "CommitHandleRecord.gc_handle")?;
         validate_nonzero(self.table_owner_id, "CommitHandleRecord.table_owner_id")?;
-        validate_nonzero(
-            self.final_reference_id,
-            "CommitHandleRecord.final_reference_id",
-        )?;
+        validate_nonzero(self.final_reference_id, "CommitHandleRecord.final_reference_id")?;
         validate_nonzero(self.concrete_type_id, "CommitHandleRecord.concrete_type_id")?;
         validate_nonzero(self.layout_id, "CommitHandleRecord.layout_id")?;
         Ok(())
@@ -303,10 +297,7 @@ impl CommitReceipt {
             validate_nonzero(self.table_owner_id, "CommitReceipt.table_owner_id")?;
         }
         ensure_limit(LimitKind::AdoptedNodes, self.adopted_count as usize)?;
-        ensure_limit(
-            LimitKind::ResolvedReferenceOccurrences,
-            self.retired_count as usize,
-        )?;
+        ensure_limit(LimitKind::ResolvedReferenceOccurrences, self.retired_count as usize)?;
         validate_nonzero(self.terminal_digest, "CommitReceipt.terminal_digest")?;
         Ok(())
     }

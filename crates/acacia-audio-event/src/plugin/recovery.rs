@@ -78,12 +78,8 @@ impl acacia_ecs::Command for PollOutputRecovery {
     fn apply(self: Box<Self>, world: &mut acacia_ecs::World) {
         let Some((control, generation, config)) = world
             .get_resource::<acacia_audio_device::AudioState>()
-            .filter(|state| {
-                state.output_mode() != Some(acacia_audio_mixer::AudioOutputMode::Manual)
-            })
-            .filter(|state| {
-                !acacia_audio_io::session::Session::for_clock(&state.clock_handle()).suspended()
-            })
+            .filter(|state| state.output_mode() != Some(acacia_audio_mixer::AudioOutputMode::Manual))
+            .filter(|state| !acacia_audio_io::session::Session::for_clock(&state.clock_handle()).suspended())
             .and_then(|state| {
                 let (control, generation) = state.runtime_lifecycle()?;
                 Some((control, generation, state.runtime_config().clone()))
@@ -91,19 +87,18 @@ impl acacia_ecs::Command for PollOutputRecovery {
         else {
             return;
         };
-        let event =
-            if let Some(runtime) = world.get_resource_mut::<super::ApplicationAudioRuntime>() {
-                let Some(output) = &runtime.output else {
-                    return;
-                };
-                runtime.recovery.get_mut().expect("audio recovery").poll(
-                    Instant::now(),
-                    output.has_error(),
-                    || output.begin_recovery(&config),
-                )
-            } else {
-                super::process::poll_output_recovery(&control, generation, &config)
+        let event = if let Some(runtime) = world.get_resource_mut::<super::ApplicationAudioRuntime>() {
+            let Some(output) = &runtime.output else {
+                return;
             };
+            runtime
+                .recovery
+                .get_mut()
+                .expect("audio recovery")
+                .poll(Instant::now(), output.has_error(), || output.begin_recovery(&config))
+        } else {
+            super::process::poll_output_recovery(&control, generation, &config)
+        };
         let Some(event) = event else {
             return;
         };

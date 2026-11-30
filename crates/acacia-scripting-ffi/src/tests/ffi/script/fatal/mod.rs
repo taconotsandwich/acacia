@@ -32,13 +32,7 @@ fn null_message_is_recorded_as_empty() {
     // SAFETY: the `# Safety` contract explicitly allows a null `message_ptr`; with a null pointer
     // and length 0 the export records an empty message without reading any memory.
     unsafe {
-        acacia_script_report_engine_access_fatal(
-            0,
-            0,
-            EngineAccessViolation::OffThread as u32,
-            std::ptr::null(),
-            0,
-        );
+        acacia_script_report_engine_access_fatal(0, 0, EngineAccessViolation::OffThread as u32, std::ptr::null(), 0);
     }
 
     let fatal = script_fatal::take().expect("the FFI must record a fatal");

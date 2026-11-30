@@ -53,12 +53,7 @@ pub fn package_checks(package: &Package<'_>) -> Result<Vec<Check>, String> {
     Ok(checks)
 }
 
-fn selected_check(
-    package: &Package<'_>,
-    target: Target,
-    selected: &[&str],
-    powerset: bool,
-) -> Check {
+fn selected_check(package: &Package<'_>, target: Target, selected: &[&str], powerset: bool) -> Check {
     // Unknown selections are deliberately passed through: cargo-hack reports a
     // stale declaration instead of quietly shrinking the supported matrix.
     let mut args = base_args(package, target);
@@ -105,9 +100,7 @@ fn each_feature(package: &Package<'_>, target: Target) -> Check {
     let excluded = package
         .features
         .keys()
-        .filter(|feature| {
-            target == Target::Windows && windows_unsupported(package, feature, &mut BTreeSet::new())
-        })
+        .filter(|feature| target == Target::Windows && windows_unsupported(package, feature, &mut BTreeSet::new()))
         .cloned()
         .collect::<Vec<_>>();
     if !excluded.is_empty() {
@@ -240,9 +233,8 @@ fn windows_unsupported(package: &Package<'_>, feature: &str, seen: &mut BTreeSet
     {
         return true;
     }
-    package.features.get(feature).is_some_and(|edges| {
-        edges
-            .iter()
-            .any(|edge| windows_unsupported(package, edge, seen))
-    })
+    package
+        .features
+        .get(feature)
+        .is_some_and(|edges| edges.iter().any(|edge| windows_unsupported(package, edge, seen)))
 }

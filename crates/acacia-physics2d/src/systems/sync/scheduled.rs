@@ -4,8 +4,8 @@ use crate::components::BodyType2D;
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
-    PhysicsSyncQueries, PhysicsSyncScratch2D, Rigidbody2D, WorldId2D,
-    remove_entity_from_other_worlds, resolve_owning_body,
+    PhysicsSyncQueries, PhysicsSyncScratch2D, Rigidbody2D, WorldId2D, remove_entity_from_other_worlds,
+    resolve_owning_body,
 };
 
 pub fn physics_sync_2d(
@@ -31,14 +31,7 @@ pub fn physics_sync_2d(
 
     for (entity, rb, gt, collider, props) in &scratch.routing {
         let w = worlds.get_or_default(rb.world);
-        w.sync_entity(
-            *entity,
-            rb,
-            gt.position,
-            gt.rotation,
-            collider.as_ref(),
-            props.as_ref(),
-        );
+        w.sync_entity(*entity, rb, gt.position, gt.rotation, collider.as_ref(), props.as_ref());
     }
 
     // Rebuild backend colliders whose ECS `Collider2D` changed shape.
@@ -61,19 +54,15 @@ pub fn physics_sync_2d(
                 c.clone(),
                 p.copied(),
                 parent.map(|parent| parent.0),
-                lt.copied()
-                    .unwrap_or_else(acacia_ecs::LocalTransform2D::identity),
-                gt.copied()
-                    .unwrap_or_else(acacia_ecs::GlobalTransform2D::identity),
+                lt.copied().unwrap_or_else(acacia_ecs::LocalTransform2D::identity),
+                gt.copied().unwrap_or_else(acacia_ecs::GlobalTransform2D::identity),
             )
         }));
 
     // Build hashmaps for parent / rigidbody lookups so the chain walk is O(1)
     // per hop rather than a linear scan over the queries.
     scratch.parent_map.clear();
-    scratch
-        .parent_map
-        .extend(parents.iter().map(|(e, p)| (e, p.0)));
+    scratch.parent_map.extend(parents.iter().map(|(e, p)| (e, p.0)));
     scratch.body_world_map.clear();
     scratch
         .body_world_map
@@ -84,22 +73,13 @@ pub fn physics_sync_2d(
         ..Rigidbody2D::default()
     };
     for (entity, collider, props, immediate_parent, lt, gt) in &scratch.child_colliders {
-        let owning_body = immediate_parent.and_then(|parent| {
-            resolve_owning_body(parent, &scratch.parent_map, &scratch.body_world_map)
-        });
+        let owning_body = immediate_parent
+            .and_then(|parent| resolve_owning_body(parent, &scratch.parent_map, &scratch.body_world_map));
         if let Some((body_entity, body_world)) = owning_body {
-            if !worlds
-                .get(body_world)
-                .is_some_and(|world| world.has_body(body_entity))
-            {
+            if !worlds.get(body_world).is_some_and(|world| world.has_body(body_entity)) {
                 continue;
             }
-            remove_entity_from_other_worlds(
-                &mut worlds,
-                body_world,
-                *entity,
-                &mut scratch.stale_migrations,
-            );
+            remove_entity_from_other_worlds(&mut worlds, body_world, *entity, &mut scratch.stale_migrations);
             let w = worlds.get_or_default(body_world);
             if !w.has_body(body_entity) {
                 continue;
@@ -107,21 +87,9 @@ pub fn physics_sync_2d(
             if w.has_body(*entity) {
                 w.remove_body(*entity);
             }
-            w.sync_child_collider(
-                *entity,
-                body_entity,
-                collider,
-                props.as_ref(),
-                lt.position,
-                lt.rotation,
-            );
+            w.sync_child_collider(*entity, body_entity, collider, props.as_ref(), lt.position, lt.rotation);
         } else {
-            remove_entity_from_other_worlds(
-                &mut worlds,
-                WorldId2D(0),
-                *entity,
-                &mut scratch.stale_migrations,
-            );
+            remove_entity_from_other_worlds(&mut worlds, WorldId2D(0), *entity, &mut scratch.stale_migrations);
             worlds.get_or_default(WorldId2D(0)).sync_entity(
                 *entity,
                 &static_rigidbody,

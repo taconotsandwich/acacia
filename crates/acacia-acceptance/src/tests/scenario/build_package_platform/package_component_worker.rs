@@ -10,9 +10,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    git_process::{
-        apply_isolated_git_environment, create_isolated_git_config, validate_isolated_git_config,
-    },
+    git_process::{apply_isolated_git_environment, create_isolated_git_config, validate_isolated_git_config},
     inventory::read_bounded_artifact_file,
     local_registry::LocalRegistry,
     packages::{DiamondPublication, observe_component_diamond},
@@ -65,22 +63,19 @@ fn component_diamond_worker() {
     let root = required_absolute_directory(WORKER_ROOT_ENV);
     let result_path = required_absolute_output(WORKER_RESULT_ENV);
     let registry_path = root.join("registry.json");
-    let registry_before = read_bounded_artifact_file(&registry_path, None)
-        .expect("read component-package registry before execution");
-    let mut registry =
-        LocalRegistry::load(&registry_path).expect("load component-package registry");
+    let registry_before =
+        read_bounded_artifact_file(&registry_path, None).expect("read component-package registry before execution");
+    let mut registry = LocalRegistry::load(&registry_path).expect("load component-package registry");
     registry
         .materialize_repositories(&root)
         .expect("materialize component-package repositories");
 
-    let publication =
-        observe_component_diamond(&root, &registry).expect("execute contained package seam");
+    let publication = observe_component_diamond(&root, &registry).expect("execute contained package seam");
     registry
         .verify_repositories_unchanged()
         .expect("component-package source repositories must remain unchanged");
     assert_eq!(
-        read_bounded_artifact_file(&registry_path, None)
-            .expect("reread component-package registry"),
+        read_bounded_artifact_file(&registry_path, None).expect("reread component-package registry"),
         registry_before,
         "component-package registry bytes changed"
     );
@@ -118,15 +113,10 @@ impl ComponentWorkerScenario {
         .map_err(|error| format!("capture component-package fixture identity: {error}"))?;
         let workspace = FixtureWorkspace::copy_from_identity(&identity)
             .map_err(|error| format!("copy component-package fixture: {error}"))?;
-        let source_worker =
-            ExecutableFileIdentity::capture(acceptance_test_worker()).map_err(|error| {
-                format!("capture component-package acceptance-test worker: {error}")
-            })?;
-        let host_root = workspace
-            .scenario_root()
-            .join("component-package-worker-host");
-        fs::create_dir(&host_root)
-            .map_err(|error| format!("create component-package worker host: {error}"))?;
+        let source_worker = ExecutableFileIdentity::capture(acceptance_test_worker())
+            .map_err(|error| format!("capture component-package acceptance-test worker: {error}"))?;
+        let host_root = workspace.scenario_root().join("component-package-worker-host");
+        fs::create_dir(&host_root).map_err(|error| format!("create component-package worker host: {error}"))?;
         let hosted_path = host_root.join(format!(
             "acacia-package-component-worker{}",
             std::env::consts::EXE_SUFFIX
@@ -134,11 +124,8 @@ impl ComponentWorkerScenario {
         let hosted_worker = source_worker
             .copy_into(&hosted_path)
             .map_err(|error| format!("host component-package acceptance-test worker: {error}"))?;
-        let result_path = workspace
-            .scenario_root()
-            .join("component-package-result.json");
-        let git_config =
-            create_isolated_git_config(&workspace.scenario_root().join("component-gitconfig"))?;
+        let result_path = workspace.scenario_root().join("component-package-result.json");
+        let git_config = create_isolated_git_config(&workspace.scenario_root().join("component-gitconfig"))?;
 
         Ok(Self {
             identity,
@@ -167,22 +154,14 @@ impl ComponentWorkerScenario {
         prepare_command_environment(&mut command, workspace.working_root())?;
         set_controlled_command_path(&mut command, &[])?;
         command
-            .args([
-                "--exact",
-                WORKER_FILTER,
-                "--ignored",
-                "--nocapture",
-                "--test-threads=1",
-            ])
+            .args(["--exact", WORKER_FILTER, "--ignored", "--nocapture", "--test-threads=1"])
             .env(WORKER_ROOT_ENV, workspace.working_root())
             .env(WORKER_RESULT_ENV, &self.result_path)
             .stdin(Stdio::null());
         BoundedPipeCapture::configure(&mut command);
         apply_isolated_git_environment(&mut command, &self.git_config);
 
-        let process = self
-            .processes
-            .spawn("component-package-worker", &mut command)?;
+        let process = self.processes.spawn("component-package-worker", &mut command)?;
         let stdout = self
             .processes
             .take_stdout(process)?
@@ -193,13 +172,7 @@ impl ComponentWorkerScenario {
             .ok_or_else(|| "component-package worker stderr pipe was not available".to_owned())?;
         let description = "component-package worker";
         let mut capture = BoundedPipeCapture::from_pipes(stdout, stderr, description)?;
-        let wait = wait_for_worker_exit(
-            &mut self.processes,
-            process,
-            &mut capture,
-            description,
-            WORKER_TIMEOUT,
-        );
+        let wait = wait_for_worker_exit(&mut self.processes, process, &mut capture, description, WORKER_TIMEOUT);
         let drain = drain_worker_processes(&mut self.processes);
         let output = capture.finish(description);
         let mut failures = output.issues;
@@ -311,8 +284,7 @@ impl Drop for ComponentWorkerScenario {
 }
 
 fn publish_result(path: &Path, result: &ComponentWorkerArtifact) -> Result<(), String> {
-    let bytes =
-        serde_json::to_vec(result).map_err(|error| format!("encode component result: {error}"))?;
+    let bytes = serde_json::to_vec(result).map_err(|error| format!("encode component result: {error}"))?;
     if bytes.is_empty() || bytes.len() as u64 > RESULT_LIMIT {
         return Err(format!(
             "component-package result size {} is outside 1..={RESULT_LIMIT}",
@@ -348,8 +320,8 @@ fn decode_result(bytes: &[u8]) -> Result<DiamondPublication, String> {
     }
     let result = serde_json::from_slice::<ComponentWorkerArtifact>(bytes)
         .map_err(|error| format!("parse component-package result: {error}"))?;
-    let canonical = serde_json::to_vec(&result)
-        .map_err(|error| format!("canonicalize component-package result: {error}"))?;
+    let canonical =
+        serde_json::to_vec(&result).map_err(|error| format!("canonicalize component-package result: {error}"))?;
     if bytes != canonical {
         return Err("component-package result is not exact canonical JSON".to_owned());
     }

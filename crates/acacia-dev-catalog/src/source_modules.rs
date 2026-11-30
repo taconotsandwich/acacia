@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_module_files::{
-    DeclaredModule, ModuleContext, aliases_include, hidden_wiring, included_file, is_ident,
-    is_include, macro_attributes,
+    DeclaredModule, ModuleContext, aliases_include, hidden_wiring, included_file, is_ident, is_include,
+    macro_attributes,
 };
 use syn::ext::IdentExt;
 
@@ -69,9 +69,7 @@ impl ModuleTree {
 /// The module tree of every workspace member target, read from `root`.
 pub fn workspace_tree(root: &Path) -> Result<ModuleTree, String> {
     let roots = workspace_roots(root)?;
-    Ok(walk(&roots, |path| {
-        std::fs::read_to_string(root.join(path)).ok()
-    }))
+    Ok(walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok()))
 }
 
 // Every workspace member target's crate root, relative to `root`.
@@ -148,11 +146,8 @@ fn walk_serial(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String>) -> Mod
                 .chain([&next.file])
                 .map(|file| file.display().to_string())
                 .collect::<Vec<_>>();
-            tree.errors.insert(format!(
-                "{} loads itself: {}",
-                next.file.display(),
-                chain.join(" -> ")
-            ));
+            tree.errors
+                .insert(format!("{} loads itself: {}", next.file.display(), chain.join(" -> ")));
             continue;
         }
         if !walked.insert((
@@ -165,8 +160,7 @@ fn walk_serial(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String>) -> Mod
             continue;
         }
         let Some(source) = read(&next.file) else {
-            tree.errors
-                .insert(format!("{}: cannot be read", next.file.display()));
+            tree.errors.insert(format!("{}: cannot be read", next.file.display()));
             continue;
         };
         tree.reached.insert(next.file.clone());
@@ -188,9 +182,7 @@ fn walk_serial(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String>) -> Mod
             Ok(syntax) => syn::visit::Visit::visit_file(&mut walk, &syntax),
             // An include! in expression position splices an expression.
             Err(error) => match syn::parse_str::<syn::Expr>(&source) {
-                Ok(expression) if next.spliced => {
-                    syn::visit::Visit::visit_expr(&mut walk, &expression)
-                }
+                Ok(expression) if next.spliced => syn::visit::Visit::visit_expr(&mut walk, &expression),
                 _ => walk.error(error.to_string()),
             },
         }
@@ -265,13 +257,7 @@ impl FileWalk<'_> {
 
     // Queues `file`, which the item at the walk's position loads: as the
     // module `name` there, or spliced into it when `name` is `None`.
-    fn load(
-        &mut self,
-        file: PathBuf,
-        context: ModuleContext,
-        name: Option<&syn::Ident>,
-        test_only: bool,
-    ) {
+    fn load(&mut self, file: PathBuf, context: ModuleContext, name: Option<&syn::Ident>, test_only: bool) {
         let mut module = self.from.module.clone();
         module.extend(self.modules.iter().cloned());
         module.extend(name.map(|name| name.unraw().to_string()));
@@ -320,17 +306,9 @@ impl<'ast> syn::visit::Visit<'ast> for FileWalk<'_> {
             }
             DeclaredModule::File(file, context) => {
                 if test_only {
-                    self.record_test(
-                        item.ident.unraw().to_string(),
-                        TestKind::FileModule(file.clone()),
-                    );
+                    self.record_test(item.ident.unraw().to_string(), TestKind::FileModule(file.clone()));
                 }
-                self.load(
-                    file,
-                    context,
-                    Some(&item.ident),
-                    self.test_only || test_only,
-                );
+                self.load(file, context, Some(&item.ident), self.test_only || test_only);
             }
         }
     }
@@ -417,9 +395,9 @@ fn predicate_requires_test(meta: &syn::Meta) -> bool {
     match meta {
         syn::Meta::Path(path) => is_ident(path, "test"),
         syn::Meta::List(list) => {
-            let Ok(nested) = list.parse_args_with(
-                syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated,
-            ) else {
+            let Ok(nested) =
+                list.parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated)
+            else {
                 return false;
             };
             if is_ident(&list.path, "all") {

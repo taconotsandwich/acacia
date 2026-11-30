@@ -54,11 +54,7 @@ fn multi_variant_set_passes() {
     let plain = &variants[0];
     assert_eq!(plain.set_name, "lit");
     assert!(plain.defines.is_empty());
-    assert!(
-        plain
-            .wgsl
-            .contains("return vec4<f32>(1.0, 0.5, 0.25, 1.0);")
-    );
+    assert!(plain.wgsl.contains("return vec4<f32>(1.0, 0.5, 0.25, 1.0);"));
     assert!(!plain.wgsl.contains("luminance(vec3<f32>"));
 
     let gray = &variants[1];
@@ -83,10 +79,7 @@ fn static_module_representation() {
     assert_eq!(variants.len(), 1);
     assert!(variants[0].defines.is_empty());
     assert_eq!(variants[0].wgsl, STATIC_WGSL);
-    assert_eq!(
-        variants[0].content_key,
-        content_key(STATIC_WGSL, &BTreeSet::new())
-    );
+    assert_eq!(variants[0].content_key, content_key(STATIC_WGSL, &BTreeSet::new()));
 }
 
 #[test]
@@ -176,12 +169,6 @@ fn content_key_is_define_sensitive_and_stable() {
     let wgsl = "fn f() -> f32 { return 1.0; }\n";
     let none = BTreeSet::new();
     assert_eq!(content_key(wgsl, &none), content_key(wgsl, &none));
-    assert_ne!(
-        content_key(wgsl, &none),
-        content_key(wgsl, &defines(&["A"]))
-    );
-    assert_ne!(
-        content_key(wgsl, &defines(&["A"])),
-        content_key(wgsl, &defines(&["B"]))
-    );
+    assert_ne!(content_key(wgsl, &none), content_key(wgsl, &defines(&["A"])));
+    assert_ne!(content_key(wgsl, &defines(&["A"])), content_key(wgsl, &defines(&["B"])));
 }

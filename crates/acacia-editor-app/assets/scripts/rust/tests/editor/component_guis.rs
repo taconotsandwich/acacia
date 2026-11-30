@@ -22,15 +22,7 @@ const TURRET_MARKUP: &str = include_str!("component_guis/Turret.html");
 /// An editor on a project whose C# code declares the turret script and its
 /// editor, with the code's extensions loaded and the Inspector showing the
 /// one node that carries the script.
-fn turret_editor(
-    rust: bool,
-    drawer: bool,
-) -> (
-    [tempfile::TempDir; 2],
-    App,
-    SessionThread,
-    acacia_core::Entity,
-) {
+fn turret_editor(rust: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -73,9 +65,7 @@ fn turret_editor(
     };
     let mut editor = EditorState::default();
     editor.set_project("Turret", project.path().display().to_string(), "Loaded");
-    let mut behavior =
-        ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, ScriptDimension::General)
-            .unwrap();
+    let mut behavior = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, ScriptDimension::General).unwrap();
     let mut count = acacia_api_desc::FieldDescriptor::new("Count", acacia_api_desc::FieldType::I32);
     count.default_value = Some(acacia_api_desc::DescriptorValue(0.into()));
     if drawer {
@@ -201,23 +191,16 @@ pub(super) fn click_document(
         let slot = acacia_ui_mount::presentation_element_rect(&app.world, shell, host).unwrap();
         let (canvas, document) = store
             .iter()
-            .find(|(canvas, document)| {
-                **canvas != entity && document.element_handle("turret-fire").is_some()
-            })
+            .find(|(canvas, document)| **canvas != entity && document.element_handle("turret-fire").is_some())
             .unwrap_or_else(|| panic!("no canvas presents {TURRET_DOCUMENT} in its section"));
-        assert_eq!(
-            slot.height.get(),
-            96.0,
-            "the GUI's element takes the document's height"
-        );
+        assert_eq!(slot.height.get(), 96.0, "the GUI's element takes the document's height");
         let fire = document.element_handle("turret-fire").unwrap();
         let status = document.element_handle("turret-status").unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_text(document, status).as_deref(),
             Ok("idle")
         );
-        let bounds =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, fire).unwrap();
+        let bounds = acacia_ui_mount::presentation_element_rect(&app.world, document, fire).unwrap();
         assert!(
             bounds.x >= slot.x
                 && bounds.y >= slot.y

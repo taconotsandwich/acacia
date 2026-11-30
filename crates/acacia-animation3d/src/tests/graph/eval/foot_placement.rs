@@ -1,7 +1,7 @@
 use super::*;
 use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationGraphLoader, AnimationNodeDescriptor, AnimationNodeId,
-    compile_descriptor, encode_animation_graph_descriptor,
+    AnimationGraphDescriptor, AnimationGraphLoader, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
+    encode_animation_graph_descriptor,
 };
 use acacia_loader::{AssetLoader, LoadContext};
 
@@ -153,10 +153,7 @@ fn only_a_runtime_with_physics_loads_foot_placement() {
     );
 
     #[cfg(feature = "physics")]
-    assert_eq!(
-        loaded.expect("load foot placement").state_size,
-        compiled.state_size
-    );
+    assert_eq!(loaded.expect("load foot placement").state_size, compiled.state_size);
     #[cfg(not(feature = "physics"))]
     assert_eq!(
         loaded.err().map(|error| error.to_string()).as_deref(),

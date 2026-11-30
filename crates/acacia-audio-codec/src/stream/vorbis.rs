@@ -27,15 +27,12 @@ impl VorbisDecoder {
     }
 
     pub(crate) fn from_configured_source(source: DecoderSource) -> Result<Self, AudioError> {
-        let reader =
-            Reader::new(source.open()?).map_err(|error| AudioError::Decode(error.to_string()))?;
+        let reader = Reader::new(source.open()?).map_err(|error| AudioError::Decode(error.to_string()))?;
         if reader.ident_hdr.audio_channels == 0
             || reader.ident_hdr.audio_channels > 8
             || reader.ident_hdr.audio_sample_rate == 0
         {
-            return Err(decode_error(
-                "Vorbis channel count or sample rate is out of range",
-            ));
+            return Err(decode_error("Vorbis channel count or sample rate is out of range"));
         }
         let sample_rate = reader.ident_hdr.audio_sample_rate;
         let channels = u16::from(reader.ident_hdr.audio_channels);
@@ -67,12 +64,9 @@ impl AudioDecoder for VorbisDecoder {
                     Ok(Some(packet)) => {
                         if self.reader.ident_hdr.audio_sample_rate != self.sample_rate
                             || u16::from(self.reader.ident_hdr.audio_channels) != self.channels
-                            || packet.capacity()
-                                > super::decoder::storage::VORBIS_BLOCK_FRAMES * channels
+                            || packet.capacity() > super::decoder::storage::VORBIS_BLOCK_FRAMES * channels
                         {
-                            return Err(decode_error(
-                                "Vorbis stream changes format or exceeds block capacity",
-                            ));
+                            return Err(decode_error("Vorbis stream changes format or exceeds block capacity"));
                         }
                         self.packet = packet;
                         self.packet_start = 0;
@@ -102,8 +96,7 @@ impl AudioDecoder for VorbisDecoder {
             .total_frames
             .map_or(sample_position, |total| total.min(sample_position));
         if target < self.position {
-            let reader = Reader::new(self.source.open()?)
-                .map_err(|error| AudioError::Decode(error.to_string()))?;
+            let reader = Reader::new(self.source.open()?).map_err(|error| AudioError::Decode(error.to_string()))?;
             if reader.ident_hdr.audio_sample_rate != self.sample_rate
                 || u16::from(reader.ident_hdr.audio_channels) != self.channels
             {
@@ -139,14 +132,7 @@ pub struct VorbisLoader;
 impl AssetLoader for VorbisLoader {
     type Asset = AudioClip;
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AudioClip, AssetError> {
-        load_clip(
-            bytes,
-            ctx,
-            AudioCodec::Vorbis,
-            "Vorbis",
-            "ogg",
-            VorbisDecoder::new,
-        )
+        load_clip(bytes, ctx, AudioCodec::Vorbis, "Vorbis", "ogg", VorbisDecoder::new)
     }
     fn extensions(&self) -> &[&str] {
         &["ogg"]

@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec,
-    AudioConfig, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer,
-    AudioNotice, AudioPlugin, AudioState, AudioVoiceInspection, Quantization, SnapshotData,
+    AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
+    AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioNotice, AudioPlugin, AudioState,
+    AudioVoiceInspection, Quantization, SnapshotData,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_script_rs::editor::AssetId;
@@ -109,12 +109,7 @@ impl Stage {
             ..config
         });
         app.add_plugin(AudioPlugin::without_output());
-        let bank = app
-            .world
-            .resource::<AudioState>()
-            .banks()
-            .create("authoring")
-            .unwrap();
+        let bank = app.world.resource::<AudioState>().banks().create("authoring").unwrap();
         Self { app, bank }
     }
 
@@ -184,12 +179,7 @@ impl Stage {
     }
 
     /// An event of its own that holds one level for this many frames.
-    pub(in crate::audio_authoring) fn tone_event_of(
-        &self,
-        name: &str,
-        level: f32,
-        frames: u32,
-    ) -> String {
+    pub(in crate::audio_authoring) fn tone_event_of(&self, name: &str, level: f32, frames: u32) -> String {
         let clip = self.sound(&format!("{name}-clip"), &tone(level, frames));
         self.event(name, &event_of(&clip, "Master"))
     }
@@ -228,14 +218,11 @@ impl Stage {
         let asked = (0..1000).any(|_| {
             self.app.update();
             std::thread::sleep(Duration::from_millis(1));
-            self.app
-                .world
-                .read_events::<AudioNotice>()
-                .is_some_and(|notices| {
-                    notices.iter().any(|notice| {
-                        matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if *event == id)
-                    })
-                })
+            self.app.world.read_events::<AudioNotice>().is_some_and(|notices| {
+                notices
+                    .iter()
+                    .any(|notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if *event == id))
+            })
         });
         assert!(asked, "the instrument never asked for its sound");
     }
@@ -266,12 +253,7 @@ impl Stage {
         let mut heard = Vec::with_capacity(frames);
         while heard.len() < frames {
             let block = BLOCK.min(frames - heard.len());
-            let output = self
-                .app
-                .world
-                .resource::<AudioState>()
-                .render(block)
-                .unwrap();
+            let output = self.app.world.resource::<AudioState>().render(block).unwrap();
             heard.extend(output.as_chunks::<2>().0.iter().map(|frame| frame[0] / PAN));
             self.app.update();
         }
@@ -291,10 +273,7 @@ pub(in crate::audio_authoring) fn near(heard: f32, wanted: f32) -> bool {
 
 #[track_caller]
 pub(in crate::audio_authoring) fn assert_level(heard: f32, wanted: f32, what: &str) {
-    assert!(
-        near(heard, wanted),
-        "{what}: heard {heard}, wanted {wanted}"
-    );
+    assert!(near(heard, wanted), "{what}: heard {heard}, wanted {wanted}");
 }
 
 /// Each sample `frame` on from `from` is what `wanted` says, to the tolerance a
@@ -318,20 +297,12 @@ pub(in crate::audio_authoring) fn assert_follows(
 /// Where a level that fell and has started back up leaves its lowest.
 pub(in crate::audio_authoring) fn rises_from(heard: &[f32]) -> usize {
     let lowest = heard.iter().copied().fold(f32::INFINITY, f32::min);
-    heard
-        .iter()
-        .rposition(|sample| *sample <= lowest + 0.0005)
-        .unwrap()
+    heard.iter().rposition(|sample| *sample <= lowest + 0.0005).unwrap()
 }
 
 /// Every frame of `frames` holds `wanted`.
 #[track_caller]
-pub(in crate::audio_authoring) fn assert_holds(
-    heard: &[f32],
-    frames: Range<usize>,
-    wanted: f32,
-    what: &str,
-) {
+pub(in crate::audio_authoring) fn assert_holds(heard: &[f32], frames: Range<usize>, wanted: f32, what: &str) {
     assert!(frames.start < frames.end, "{what}: no frames");
     for frame in frames {
         assert_level(heard[frame], wanted, &format!("{what}, frame {frame}"));

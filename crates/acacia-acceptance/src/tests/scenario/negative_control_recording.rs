@@ -1,16 +1,16 @@
 use std::{collections::BTreeSet, path::Path, rc::Rc};
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, MutationId, MutationOutcome, MutationSource,
-    NegativeControl, NegativeControlId, OracleId, RequirementId,
+    EvidenceDefinitionId, EvidenceDigest, MutationId, MutationOutcome, MutationSource, NegativeControl,
+    NegativeControlId, OracleId, RequirementId,
 };
 
 use super::*;
 use crate::{
-    ArtifactLogicalPath, ArtifactMediaType, ExpectedValueAuthority, ObservationContract,
-    ObservationExpectation, ObservationId, ObservationRequirement, ObservationSetContract,
-    ObservationUnit, ObservationValue, ObservationVerdict, ObservedObservation, ScenarioArtifact,
-    ScenarioArtifactId, ScenarioArtifactSet, ScenarioReviewStatus,
+    ArtifactLogicalPath, ArtifactMediaType, ExpectedValueAuthority, ObservationContract, ObservationExpectation,
+    ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
+    ObservationVerdict, ObservedObservation, ScenarioArtifact, ScenarioArtifactId, ScenarioArtifactSet,
+    ScenarioReviewStatus,
     contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
 };
 
@@ -22,15 +22,11 @@ fn control_metadata(scenario_id: &str) -> ScenarioMetadata {
     metadata.source_path = PathBuf::from(format!("{scenario_id}.feature"));
     metadata.scenario = format!("Negative control {scenario_id}");
     metadata.scenario_id = GherkinScenarioId::parse(scenario_id).unwrap();
-    metadata.requirement_id =
-        RequirementId::parse(format!("runtime.acceptance.{scenario_id}")).unwrap();
+    metadata.requirement_id = RequirementId::parse(format!("runtime.acceptance.{scenario_id}")).unwrap();
     metadata
 }
 
-fn control_policy(
-    scenario_id: &str,
-    control_id: &NegativeControlId,
-) -> (ScenarioEvidencePolicy, MutationId) {
+fn control_policy(scenario_id: &str, control_id: &NegativeControlId) -> (ScenarioEvidencePolicy, MutationId) {
     let oracle_id = OracleId::parse(format!("oracle.{scenario_id}")).unwrap();
     let mutation_id = MutationId::parse(format!("mutation.{scenario_id}")).unwrap();
     let observation_id = ObservationId::parse(OBSERVATION_ID).unwrap();
@@ -44,9 +40,7 @@ fn control_policy(
                 ObservationRequirement::Required,
                 ObservationUnit::WorldUnits,
                 ObservationExpectation::Exact(ObservationValue::I64(EXPECTED_VALUE)),
-                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
-                    scenario_id.as_bytes(),
-                )),
+                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(scenario_id.as_bytes())),
             )
             .unwrap(),
         ])
@@ -69,12 +63,7 @@ fn control_policy(
 fn control_scope(
     scenario_id: &str,
     control_name: &str,
-) -> (
-    ScenarioScope,
-    CompletionRecords,
-    NegativeControlId,
-    MutationId,
-) {
+) -> (ScenarioScope, CompletionRecords, NegativeControlId, MutationId) {
     let metadata = control_metadata(scenario_id);
     let execution_id = metadata.execution_ids().into_iter().next().unwrap();
     let control_id = NegativeControlId::parse(control_name).unwrap();
@@ -99,15 +88,7 @@ fn control_scope(
         sink_records.borrow_mut().push((draft, report));
         Ok(())
     });
-    let plan = ScenarioPlan::new(
-        execution_id,
-        metadata,
-        authority,
-        Some(fixture),
-        decision,
-        sink,
-    )
-    .unwrap();
+    let plan = ScenarioPlan::new(execution_id, metadata, authority, Some(fixture), decision, sink).unwrap();
     let mut scope = ScenarioScope::default();
     scope.install(plan).unwrap();
     (scope, recorded, control_id, mutation_id)
@@ -133,10 +114,8 @@ fn control_artifacts() -> ScenarioArtifactSet {
 
 #[test]
 fn caught_control_derives_catalog_identity_source_and_mismatch() {
-    let (mut scope, recorded, control_id, mutation_id) = control_scope(
-        "runtime-control-caught-001",
-        "runtime-control-caught-001.reference",
-    );
+    let (mut scope, recorded, control_id, mutation_id) =
+        control_scope("runtime-control-caught-001", "runtime-control-caught-001.reference");
 
     scope
         .record_negative_control(
@@ -153,10 +132,7 @@ fn caught_control_derives_catalog_identity_source_and_mismatch() {
     assert_eq!(evidence.control_id(), &control_id);
     assert_eq!(evidence.mutation_id(), &mutation_id);
     assert_eq!(evidence.mutation().outcome(), MutationOutcome::Caught);
-    assert_eq!(
-        evidence.observation().unwrap().verdict(),
-        ObservationVerdict::Mismatch
-    );
+    assert_eq!(evidence.observation().unwrap().verdict(), ObservationVerdict::Mismatch);
     let MutationSource::ControlStimulus(stimulus) = evidence.mutation().source() else {
         panic!("catalog-bound controls must derive a control stimulus");
     };
@@ -172,10 +148,8 @@ fn caught_control_derives_catalog_identity_source_and_mismatch() {
 
 #[test]
 fn survived_control_requires_the_catalog_bound_match() {
-    let (mut scope, recorded, control_id, _) = control_scope(
-        "runtime-control-survived-001",
-        "runtime-control-survived-001.reference",
-    );
+    let (mut scope, recorded, control_id, _) =
+        control_scope("runtime-control-survived-001", "runtime-control-survived-001.reference");
 
     scope
         .record_negative_control(
@@ -190,18 +164,13 @@ fn survived_control_requires_the_catalog_bound_match() {
     let records = recorded.borrow();
     let evidence = &records[0].0.negative_controls[0];
     assert_eq!(evidence.mutation().outcome(), MutationOutcome::Survived);
-    assert_eq!(
-        evidence.observation().unwrap().verdict(),
-        ObservationVerdict::Match
-    );
+    assert_eq!(evidence.observation().unwrap().verdict(), ObservationVerdict::Match);
 }
 
 #[test]
 fn timeout_control_requires_an_unobserved_attempt() {
-    let (mut scope, recorded, control_id, _) = control_scope(
-        "runtime-control-timeout-001",
-        "runtime-control-timeout-001.reference",
-    );
+    let (mut scope, recorded, control_id, _) =
+        control_scope("runtime-control-timeout-001", "runtime-control-timeout-001.reference");
 
     scope
         .record_negative_control(
@@ -222,10 +191,8 @@ fn timeout_control_requires_an_unobserved_attempt() {
 
 #[test]
 fn unviable_control_requires_an_unobserved_attempt() {
-    let (mut scope, recorded, control_id, _) = control_scope(
-        "runtime-control-unviable-001",
-        "runtime-control-unviable-001.reference",
-    );
+    let (mut scope, recorded, control_id, _) =
+        control_scope("runtime-control-unviable-001", "runtime-control-unviable-001.reference");
 
     scope
         .record_negative_control(
@@ -246,19 +213,12 @@ fn unviable_control_requires_an_unobserved_attempt() {
 
 #[test]
 fn unknown_and_wrong_observation_controls_are_rejected() {
-    let (mut scope, _, control_id, _) = control_scope(
-        "runtime-control-invalid-001",
-        "runtime-control-invalid-001.reference",
-    );
+    let (mut scope, _, control_id, _) =
+        control_scope("runtime-control-invalid-001", "runtime-control-invalid-001.reference");
     let foreign = NegativeControlId::parse("runtime-control-foreign-001.reference").unwrap();
 
     let unknown = scope
-        .record_negative_control(
-            &foreign,
-            MutationOutcome::Timeout,
-            None,
-            ScenarioArtifactSet::default(),
-        )
+        .record_negative_control(&foreign, MutationOutcome::Timeout, None, ScenarioArtifactSet::default())
         .unwrap_err();
     assert!(unknown.contains("absent from the scenario evidence policy"));
 
@@ -275,10 +235,7 @@ fn unknown_and_wrong_observation_controls_are_rejected() {
             ScenarioArtifactSet::default(),
         )
         .unwrap_err();
-    assert!(
-        wrong.contains("invalid negative-control observation set"),
-        "{wrong}"
-    );
+    assert!(wrong.contains("invalid negative-control observation set"), "{wrong}");
     assert!(wrong.contains("foreign.position-y"), "{wrong}");
 }
 
@@ -376,8 +333,7 @@ fn scenario_plan_rejects_a_cross_scenario_authority_transplant() {
     let first_execution = first_metadata.execution_ids().into_iter().next().unwrap();
     let second_metadata = control_metadata("runtime-control-authority-b-001");
     let second_execution = second_metadata.execution_ids().into_iter().next().unwrap();
-    let second_control =
-        NegativeControlId::parse("runtime-control-authority-b-001.reference").unwrap();
+    let second_control = NegativeControlId::parse("runtime-control-authority-b-001.reference").unwrap();
     let (second_policy, _) = control_policy("runtime-control-authority-b-001", &second_control);
     let foreign_authority = ScenarioEvidenceAuthority::for_test(
         second_execution.clone(),
@@ -404,9 +360,6 @@ fn scenario_plan_rejects_a_cross_scenario_authority_transplant() {
     )
     .unwrap_err();
 
-    assert!(
-        error.contains("sealed evidence authority identity"),
-        "{error}"
-    );
+    assert!(error.contains("sealed evidence authority identity"), "{error}");
     assert!(error.contains(&second_execution.to_string()), "{error}");
 }

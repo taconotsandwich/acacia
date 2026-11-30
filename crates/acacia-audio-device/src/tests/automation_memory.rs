@@ -31,8 +31,7 @@ fn automation_points_are_admitted_before_copies_and_retained_by_disabled_clones(
     assert_eq!(operations.allocations, 0);
     memory.set_limit(None, u64::MAX).unwrap();
     let mut curve = None;
-    let operations =
-        measure_memory_operations(|| curve = Some(AutomationCurve::new(&points, &memory).unwrap()));
+    let operations = measure_memory_operations(|| curve = Some(AutomationCurve::new(&points, &memory).unwrap()));
     let reserved = memory.usage(None).reserved_bytes;
     assert_eq!(reserved, operations.allocated_bytes);
     assert_eq!(operations.deallocations, 0);
@@ -75,14 +74,9 @@ fn automation_edits_admit_exact_storage_without_temporary_vectors() {
         memory.set_limit(category, u64::MAX).unwrap();
     }
     let mut edited = None;
-    let operations = measure_memory_operations(|| {
-        edited = Some(original.with_point(point(5, 0.25), &memory).unwrap())
-    });
+    let operations = measure_memory_operations(|| edited = Some(original.with_point(point(5, 0.25), &memory).unwrap()));
     let edited = edited.unwrap();
-    assert_eq!(
-        memory.usage(None).reserved_bytes - baseline,
-        operations.allocated_bytes
-    );
+    assert_eq!(memory.usage(None).reserved_bytes - baseline, operations.allocated_bytes);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(edited.value_at(5), Some(0.25));
     drop(edited);

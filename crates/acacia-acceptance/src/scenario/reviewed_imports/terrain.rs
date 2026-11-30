@@ -1,8 +1,7 @@
 use std::{collections::BTreeMap, fs, path::Path, path::PathBuf};
 
 use acacia_asset::{
-    AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings, ProjectImportStore,
-    Sha256Digest, hash_file,
+    AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings, ProjectImportStore, Sha256Digest, hash_file,
 };
 use acacia_core::AssetId;
 use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportOutcome, ProjectImportService};
@@ -100,19 +99,15 @@ pub(super) fn prepare_baseline(
         .stale_assets()
         .map_err(|error| format!("read baseline terrain stale set: {error}"))?;
     if !stale.is_empty() {
-        return Err(format!(
-            "baseline terrain remains stale after publication: {stale:?}"
-        ));
+        return Err(format!("baseline terrain remains stale after publication: {stale:?}"));
     }
-    let store = ProjectImportStore::open(project)
-        .map_err(|error| format!("open baseline terrain store: {error}"))?;
+    let store = ProjectImportStore::open(project).map_err(|error| format!("open baseline terrain store: {error}"))?;
     let generation = store
         .generation_sha256()
         .cloned()
         .ok_or_else(|| "baseline terrain import published no generation".to_owned())?;
     let head_path = store.head_path();
-    let head_bytes = fs::read(&head_path)
-        .map_err(|error| format!("read baseline project-import HEAD: {error}"))?;
+    let head_bytes = fs::read(&head_path).map_err(|error| format!("read baseline project-import HEAD: {error}"))?;
     Ok(TerrainBaseline {
         source,
         asset_id: initial.asset_id,
@@ -140,10 +135,7 @@ pub(super) fn execute_changed(
         .import_all()
         .map_err(|error| format!("reimport terrain after settings change: {error}"))?;
     let [changed] = outcomes.as_slice() else {
-        return Err(format!(
-            "changed terrain reimport returned {} outcomes",
-            outcomes.len()
-        ));
+        return Err(format!("changed terrain reimport returned {} outcomes", outcomes.len()));
     };
     validate_executed_single_tile(changed)?;
     validate_artifact_digests(changed)?;
@@ -156,8 +148,7 @@ pub(super) fn execute_changed(
     let source_identity_matches = configured_id == baseline.asset_id
         && changed.asset_id == baseline.asset_id
         && record.asset_id == baseline.asset_id;
-    let action_changed = record.action_sha256 != baseline.record.action_sha256
-        && stale_before == [baseline.asset_id];
+    let action_changed = record.action_sha256 != baseline.record.action_sha256 && stale_before == [baseline.asset_id];
     let object_changed = record.object_sha256 != baseline.record.object_sha256;
     let stale_count = service
         .stale_assets()
@@ -214,11 +205,11 @@ pub(super) fn execute_noop(
     };
     validate_single_tile(outcome)?;
     validate_artifact_digests(outcome)?;
-    let current_store = ProjectImportStore::open(project)
-        .map_err(|error| format!("open no-op terrain store: {error}"))?;
+    let current_store =
+        ProjectImportStore::open(project).map_err(|error| format!("open no-op terrain store: {error}"))?;
     let generation_matches = current_store.generation_sha256() == Some(&baseline.generation);
-    let current_head = fs::read(&baseline.head_path)
-        .map_err(|error| format!("read no-op project-import HEAD: {error}"))?;
+    let current_head =
+        fs::read(&baseline.head_path).map_err(|error| format!("read no-op project-import HEAD: {error}"))?;
     let head_matches = current_head == baseline.head_bytes;
     let current_artifacts = artifact_projection(&outcome.artifacts);
     let artifacts_match = current_artifacts == baseline.artifacts
@@ -317,9 +308,7 @@ impl NoopTerrainObservation {
         ]
     }
 
-    pub(super) fn changed_asset_observation(
-        &self,
-    ) -> (&'static str, ObservationUnit, ObservationValue) {
+    pub(super) fn changed_asset_observation(&self) -> (&'static str, ObservationUnit, ObservationValue) {
         (
             "changed-asset-id.count",
             ObservationUnit::Count,
@@ -340,10 +329,7 @@ impl NoopTerrainObservation {
     }
 }
 
-fn terrain_settings(
-    service: &ProjectImportService,
-    tile_world_size: f64,
-) -> Result<ImporterSettings, String> {
+fn terrain_settings(service: &ProjectImportService, tile_world_size: f64) -> Result<ImporterSettings, String> {
     let defaults = service
         .catalog_snapshot()
         .map_err(|error| format!("read terrain worker catalog: {error}"))?
@@ -388,23 +374,11 @@ fn terrain_settings(
     );
     terrain.insert(
         "tile_coordinates".to_owned(),
-        ImporterSettingValue::Array(vec![
-            ImporterSettingValue::Integer(2),
-            ImporterSettingValue::Integer(3),
-        ]),
+        ImporterSettingValue::Array(vec![ImporterSettingValue::Integer(2), ImporterSettingValue::Integer(3)]),
     );
-    terrain.insert(
-        "splatmaps".to_owned(),
-        ImporterSettingValue::Array(Vec::new()),
-    );
-    terrain.insert(
-        "holes".to_owned(),
-        ImporterSettingValue::String(String::new()),
-    );
-    terrain.insert(
-        "detail_density".to_owned(),
-        ImporterSettingValue::String(String::new()),
-    );
+    terrain.insert("splatmaps".to_owned(), ImporterSettingValue::Array(Vec::new()));
+    terrain.insert("holes".to_owned(), ImporterSettingValue::String(String::new()));
+    terrain.insert("detail_density".to_owned(), ImporterSettingValue::String(String::new()));
     terrain.insert("split".to_owned(), ImporterSettingValue::Integer(1));
     ImporterSettings::new(root).map_err(|error| format!("build reviewed terrain settings: {error}"))
 }
@@ -430,8 +404,7 @@ fn import_terrain(
 }
 
 fn record_projection(project: &Path) -> Result<RecordProjection, String> {
-    let store = ProjectImportStore::open(project)
-        .map_err(|error| format!("open terrain import store: {error}"))?;
+    let store = ProjectImportStore::open(project).map_err(|error| format!("open terrain import store: {error}"))?;
     let manifest = store
         .manifest(&ImportTarget::default())
         .ok_or_else(|| "terrain target manifest is absent".to_owned())?;
@@ -460,25 +433,16 @@ fn record_projection(project: &Path) -> Result<RecordProjection, String> {
     })
 }
 
-fn decoded_primary_tile(
-    project: &Path,
-    asset_id: AssetId,
-) -> Result<acacia_terrain::TileData, String> {
-    let store = ProjectImportStore::open(project)
-        .map_err(|error| format!("open terrain output store: {error}"))?;
+fn decoded_primary_tile(project: &Path, asset_id: AssetId) -> Result<acacia_terrain::TileData, String> {
+    let store = ProjectImportStore::open(project).map_err(|error| format!("open terrain output store: {error}"))?;
     let bytes = store
         .read_output(&ImportTarget::default(), asset_id)
         .map_err(|error| format!("read terrain output: {error}"))?
         .ok_or_else(|| "primary terrain output is absent".to_owned())?;
-    acacia_terrain::tile_loader::decode_tile(&bytes)
-        .map_err(|error| format!("decode public terrain tile: {error}"))
+    acacia_terrain::tile_loader::decode_tile(&bytes).map_err(|error| format!("decode public terrain tile: {error}"))
 }
 
-fn independent_r32_normals(
-    heightmap: &[u8],
-    resolution: u32,
-    tile_size: f32,
-) -> Result<Vec<u8>, String> {
+fn independent_r32_normals(heightmap: &[u8], resolution: u32, tile_size: f32) -> Result<Vec<u8>, String> {
     let expected_length = (resolution * resolution * 4) as usize;
     if heightmap.len() != expected_length {
         return Err(format!(
@@ -491,9 +455,11 @@ fn independent_r32_normals(
         let bytes = heightmap
             .get(offset..offset + 4)
             .ok_or_else(|| format!("terrain height sample {x},{y} is absent"))?;
-        Ok(f32::from_le_bytes(bytes.try_into().map_err(|_| {
-            format!("terrain height sample {x},{y} is incomplete")
-        })?))
+        Ok(f32::from_le_bytes(
+            bytes
+                .try_into()
+                .map_err(|_| format!("terrain height sample {x},{y} is incomplete"))?,
+        ))
     };
     let spacing = tile_size / (resolution - 1) as f32;
     let mut normals = Vec::with_capacity(expected_length);
@@ -515,9 +481,7 @@ fn independent_r32_normals(
     Ok(normals)
 }
 
-fn artifact_projection(
-    artifacts: &[ArtifactChange],
-) -> BTreeMap<Option<String>, ArtifactProjection> {
+fn artifact_projection(artifacts: &[ArtifactChange]) -> BTreeMap<Option<String>, ArtifactProjection> {
     artifacts
         .iter()
         .map(|artifact| {
@@ -574,10 +538,7 @@ fn validate_executed_single_tile(outcome: &ImportOutcome) -> Result<(), String> 
 
 fn validate_single_tile(outcome: &ImportOutcome) -> Result<(), String> {
     let [artifact] = outcome.artifacts.as_slice() else {
-        return Err(format!(
-            "terrain import returned {} artifacts",
-            outcome.artifacts.len()
-        ));
+        return Err(format!("terrain import returned {} artifacts", outcome.artifacts.len()));
     };
     if artifact.asset_id != outcome.asset_id
         || artifact.subasset.is_some()
@@ -587,11 +548,7 @@ fn validate_single_tile(outcome: &ImportOutcome) -> Result<(), String> {
         return Err(format!(
             "terrain artifact projection observed id={}, source-id={}, subasset={:?}, type={}, \
              dependencies={:?}",
-            artifact.asset_id,
-            outcome.asset_id,
-            artifact.subasset,
-            artifact.type_name,
-            artifact.dependencies
+            artifact.asset_id, outcome.asset_id, artifact.subasset, artifact.type_name, artifact.dependencies
         ));
     }
     Ok(())

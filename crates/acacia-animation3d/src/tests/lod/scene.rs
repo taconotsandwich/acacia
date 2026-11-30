@@ -15,9 +15,7 @@ impl Scene {
         app.add_plugins(MinimalPlugins);
         app.add_resource(server);
         app.add_plugin(crate::AnimationRuntimePlugin);
-        app.world
-            .resource_mut::<Time>()
-            .advance_seconds_before_schedule(0.125);
+        app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.125);
         let mut evaluate: Box<dyn System> = Box::new(animation_evaluate::<false>.into_system());
         evaluate.initialize(&mut app.world);
         Self { app, evaluate }
@@ -28,12 +26,7 @@ impl Scene {
     }
 
     /// An animator of `graph` at `lod` on the loaded skeleton asset `skeleton`.
-    pub(super) fn spawn(
-        &mut self,
-        graph: &Handle<AnimationGraph>,
-        skeleton: AssetId,
-        lod: u8,
-    ) -> Entity {
+    pub(super) fn spawn(&mut self, graph: &Handle<AnimationGraph>, skeleton: AssetId, lod: u8) -> Entity {
         let skeleton = self
             .app
             .world
@@ -48,12 +41,7 @@ impl Scene {
         world.insert(entity, animator);
         world.insert(entity, SkeletonRef { skeleton });
         world.insert(entity, PoseOutput::new(bones));
-        world.insert(
-            entity,
-            SkinningData {
-                matrices: Vec::new(),
-            },
-        );
+        world.insert(entity, SkinningData { matrices: Vec::new() });
         entity
     }
 
@@ -68,12 +56,7 @@ impl Scene {
     }
 
     pub(super) fn bones(&self, entity: Entity) -> Vec<u16> {
-        self.binding(entity)
-            .as_ref()
-            .as_ref()
-            .unwrap()
-            .bones
-            .clone()
+        self.binding(entity).as_ref().as_ref().unwrap().bones.clone()
     }
 
     /// The distinct bindings the evaluator holds.

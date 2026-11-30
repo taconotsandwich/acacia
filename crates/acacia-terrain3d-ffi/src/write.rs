@@ -1,6 +1,4 @@
-use super::common::{
-    ResidentTileTerrain, find_resident_tile, find_tile_child, resolve_resident_tile_terrain,
-};
+use super::common::{ResidentTileTerrain, find_resident_tile, find_tile_child, resolve_resident_tile_terrain};
 use acacia_scripting_core::abi::{ArgError, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -150,9 +148,7 @@ fn write_tile_content(
             Vec::new()
         } else {
             if splats.len() != data.splatmap_blob_len() {
-                set_last_error(
-                    "terrain tile splats must be empty or one RGBA8 splatmap at the splat resolution",
-                );
+                set_last_error("terrain tile splats must be empty or one RGBA8 splatmap at the splat resolution");
                 return StatusCode::InvalidArgument;
             }
             vec![splats.to_vec()]
@@ -216,14 +212,10 @@ fn write_tile_content(
                         child
                     }
                 };
-                let handle =
-                    acacia_loader::Handle::<TileData>::new(acacia_core::AssetId::new());
+                let handle = acacia_loader::Handle::<TileData>::new(acacia_core::AssetId::new());
                 handle.set_loading();
                 handle.set_loaded(tile_data);
-                let Some(mut tile) = world
-                    .get_component::<TerrainTile>(child)
-                    .map(|tile| tile.clone())
-                else {
+                let Some(mut tile) = world.get_component::<TerrainTile>(child).map(|tile| tile.clone()) else {
                     set_last_error("terrain tile vanished during create");
                     return StatusCode::InternalError;
                 };
@@ -238,8 +230,7 @@ fn write_tile_content(
                 StatusCode::Ok
             }
             WriteMode::Update => {
-                let Some((child, handle)) = find_resident_tile(world, &terrain, entity, x, y)
-                else {
+                let Some((child, handle)) = find_resident_tile(world, &terrain, entity, x, y) else {
                     set_last_error("terrain update_tile target tile is not resident");
                     return StatusCode::InvalidHandle;
                 };

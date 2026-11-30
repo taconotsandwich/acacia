@@ -116,11 +116,7 @@ pub(super) fn invoke(
     decode_response(&stdout)
 }
 
-fn invoke_child(
-    scope: &mut ScenarioScope,
-    scenario_root: &Path,
-    encoded_request: &[u8],
-) -> Result<Vec<u8>, String> {
+fn invoke_child(scope: &mut ScenarioScope, scenario_root: &Path, encoded_request: &[u8]) -> Result<Vec<u8>, String> {
     let stdout_path = scenario_root.join("editor-hierarchy-callback.stdout");
     let stderr_path = scenario_root.join("editor-hierarchy-callback.stderr");
     let stdout = create_capture(&stdout_path, "stdout")?;
@@ -174,17 +170,11 @@ fn create_capture(path: &Path, stream: &str) -> Result<File, String> {
         .write(true)
         .create_new(true)
         .open(path)
-        .map_err(|error| {
-            format!(
-                "create hierarchy callback {stream} capture {}: {error}",
-                path.display()
-            )
-        })
+        .map_err(|error| format!("create hierarchy callback {stream} capture {}: {error}", path.display()))
 }
 
 fn read_capture(path: &Path, label: &str) -> Result<Vec<u8>, String> {
-    read_bounded_nofollow_regular_file(path, label, MAX_RESPONSE_BYTES, None)
-        .map_err(|error| error.to_string())
+    read_bounded_nofollow_regular_file(path, label, MAX_RESPONSE_BYTES, None).map_err(|error| error.to_string())
 }
 
 fn decode_response(bytes: &[u8]) -> Result<HierarchyCallbackObservation, String> {
@@ -193,15 +183,13 @@ fn decode_response(bytes: &[u8]) -> Result<HierarchyCallbackObservation, String>
         || bytes[..bytes.len() - 1].contains(&b'\n')
         || bytes[..bytes.len() - 1].contains(&b'\r')
     {
-        return Err(
-            "hierarchy callback must return exactly one newline-terminated JSON object".to_owned(),
-        );
+        return Err("hierarchy callback must return exactly one newline-terminated JSON object".to_owned());
     }
     let payload = &bytes[..bytes.len() - 1];
     let response: DriverResponse = serde_json::from_slice(payload)
         .map_err(|error| format!("decode closed hierarchy callback response: {error}"))?;
-    let canonical = serde_json::to_vec(&response)
-        .map_err(|error| format!("canonicalize hierarchy callback response: {error}"))?;
+    let canonical =
+        serde_json::to_vec(&response).map_err(|error| format!("canonicalize hierarchy callback response: {error}"))?;
     if canonical != payload {
         return Err("hierarchy callback response was not canonical JSON".to_owned());
     }

@@ -6,8 +6,8 @@ use std::collections::HashSet;
 use acacia_core::{Asset, Resource};
 #[cfg(feature = "compute")]
 use acacia_gpu::{
-    ComputeKernelDescriptor, ComputeShaderPackage, ComputeStorageBufferLayout,
-    ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout,
+    ComputeKernelDescriptor, ComputeShaderPackage, ComputeStorageBufferLayout, ComputeTextureLayout,
+    ComputeUniformField, ComputeUniformLayout,
 };
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
@@ -119,10 +119,7 @@ impl Shader {
             .compute
             .as_ref()
             .ok_or_else(|| format!("shader '{}' has no compute entry point", self.key.shader))?;
-        let shader = library
-            .package(&self.key)
-            .map_err(|error| error.to_string())?
-            .clone();
+        let shader = library.package(&self.key).map_err(|error| error.to_string())?.clone();
         ComputeShaderPackage::new(
             shader,
             metadata.kernels.clone(),
@@ -172,9 +169,7 @@ pub struct ShaderCodecError {
 
 impl ShaderCodecError {
     pub(crate) fn new(reason: impl Into<String>) -> Self {
-        Self {
-            reason: reason.into(),
-        }
+        Self { reason: reason.into() }
     }
 }
 
@@ -189,19 +184,12 @@ fn validate_metadata(
     uniform_size: usize,
 ) -> Result<(), ShaderCodecError> {
     if kernels.is_empty() {
-        return Err(ShaderCodecError::new(
-            "compute metadata contains no kernels",
-        ));
+        return Err(ShaderCodecError::new("compute metadata contains no kernels"));
     }
     let mut kernel_names = HashSet::new();
     for kernel in kernels {
-        if kernel.name.is_empty()
-            || kernel.workgroup_size.contains(&0)
-            || !kernel_names.insert(&kernel.name)
-        {
-            return Err(ShaderCodecError::new(
-                "compute metadata contains an invalid kernel",
-            ));
+        if kernel.name.is_empty() || kernel.workgroup_size.contains(&0) || !kernel_names.insert(&kernel.name) {
+            return Err(ShaderCodecError::new("compute metadata contains an invalid kernel"));
         }
     }
 
@@ -210,11 +198,7 @@ fn validate_metadata(
     for (name, binding) in storage_buffers
         .iter()
         .map(|value| (&value.name, value.binding))
-        .chain(
-            uniform_buffers
-                .iter()
-                .map(|value| (&value.name, value.binding)),
-        )
+        .chain(uniform_buffers.iter().map(|value| (&value.name, value.binding)))
         .chain(textures.iter().map(|value| (&value.name, value.binding)))
     {
         if name.is_empty() || !names.insert(name) || !bindings.insert(binding) {
@@ -230,16 +214,12 @@ fn validate_metadata(
             .iter()
             .any(|binding| !bindings.contains(binding) || !active.insert(*binding))
         {
-            return Err(ShaderCodecError::new(
-                "compute kernel references an invalid binding",
-            ));
+            return Err(ShaderCodecError::new("compute kernel references an invalid binding"));
         }
     }
 
     if !uniform_buffers.is_empty() && uniform_size == 0 {
-        return Err(ShaderCodecError::new(
-            "compute uniform buffer has zero size",
-        ));
+        return Err(ShaderCodecError::new("compute uniform buffer has zero size"));
     }
     let mut uniform_names = HashSet::new();
     let mut uniform_ranges = Vec::with_capacity(uniforms.len());

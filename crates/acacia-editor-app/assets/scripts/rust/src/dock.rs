@@ -90,10 +90,7 @@ impl EditorDock {
                     if let Some(tree) = &self.main_tree {
                         let layout = acacia_editor::dock::solve::solve(
                             tree,
-                            acacia_editor::dock::solve::Size {
-                                w: width,
-                                h: height,
-                            },
+                            acacia_editor::dock::solve::Size { w: width, h: height },
                         );
                         for (leaf, solved) in frame.leaves.iter_mut().zip(layout.leaves) {
                             leaf.x = solved.rect.x;

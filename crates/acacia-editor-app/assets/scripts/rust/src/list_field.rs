@@ -23,22 +23,9 @@ pub fn operation(button: &str, index: i32) -> Option<ComponentArrayOp> {
 
 /// Binds the list controls of one row. `header` marks the list's own row and
 /// `element` a row its element buttons may show on.
-pub fn row(
-    row: UiCollectionRow,
-    name: &str,
-    header: bool,
-    element: bool,
-    actions: &ArrayActions,
-) -> UiCollectionRow {
+pub fn row(row: UiCollectionRow, name: &str, header: bool, element: bool, actions: &ArrayActions) -> UiCollectionRow {
     row.flag("array-add", header)
-        .text(
-            "array-count",
-            if header {
-                actions.count_label.as_str()
-            } else {
-                ""
-            },
-        )
+        .text("array-count", if header { actions.count_label.as_str() } else { "" })
         .text("array-add-tooltip", format!("Add {name} element"))
         .flag("array-element", element && actions.structure)
         .flag("array-up", actions.move_up)

@@ -64,14 +64,12 @@ pub struct EnvelopeShared {
 impl EnvelopeShared {
     fn publish(&self, level: f32, sample_rate: u32, dsp_sample: u64) {
         let sequence = self.sequence.load(Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        self.sequence.store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
         self.level.store(level.to_bits(), Ordering::Relaxed);
         self.sample_rate.store(sample_rate, Ordering::Relaxed);
         self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(2), Ordering::Release);
+        self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
     pub fn read(&self) -> Option<EnvelopeSnapshot> {
@@ -142,11 +140,8 @@ impl EnvelopeAnalyzer {
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {
         options.validate(sample_rate)?;
-        let reservation = crate::memory::AnalysisReservation::new(
-            memory,
-            size_of::<Self>(),
-            size_of::<EnvelopeShared>(),
-        )?;
+        let reservation =
+            crate::memory::AnalysisReservation::new(memory, size_of::<Self>(), size_of::<EnvelopeShared>())?;
         let mut analyzer = Self {
             recording: crate::AnalysisRecording::new(crate::RecordedAnalysisDefinition::Envelope {
                 options: *options,
@@ -191,8 +186,7 @@ impl EnvelopeAnalyzer {
             EnvelopeMode::Peak => self.level,
             EnvelopeMode::Rms => self.level.max(0.0).sqrt(),
         };
-        self.shared
-            .publish(amplitude as f32, self.sample_rate, self.dsp_sample);
+        self.shared.publish(amplitude as f32, self.sample_rate, self.dsp_sample);
     }
 
     pub(super) fn finish_offline(&mut self) {
@@ -207,27 +201,20 @@ impl AudioAnalyzer for EnvelopeAnalyzer {
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(
-        &mut self,
-        input: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {
         if channels == 0 || sample_rate == 0 {
             return;
         }
-        let reset =
-            sample_rate == self.sample_rate && self.shared.reset.swap(false, Ordering::AcqRel);
-        let reset =
-            self.recording
-                .observe(samples.len(), channels, sample_rate, start_sample, reset);
+        let reset = sample_rate == self.sample_rate && self.shared.reset.swap(false, Ordering::AcqRel);
+        let reset = self
+            .recording
+            .observe(samples.len(), channels, sample_rate, start_sample, reset);
         if sample_rate != self.sample_rate {
             self.retune(sample_rate);
             self.dsp_sample = start_sample;
@@ -246,15 +233,9 @@ impl AudioAnalyzer for EnvelopeAnalyzer {
             });
             let target = match self.options.mode {
                 EnvelopeMode::Peak => values.fold(0.0, f64::max),
-                EnvelopeMode::Rms => {
-                    values.map(|value| value * value).sum::<f64>() / channels as f64
-                }
+                EnvelopeMode::Rms => values.map(|value| value * value).sum::<f64>() / channels as f64,
             };
-            let coefficient = if target > self.level {
-                self.attack
-            } else {
-                self.release
-            };
+            let coefficient = if target > self.level { self.attack } else { self.release };
             self.level = target + coefficient * (self.level - target);
             self.dsp_sample = start_sample.saturating_add(index as u64 + 1);
             self.since_hop += 1;
@@ -279,9 +260,7 @@ impl AudioAnalyzer for EnvelopeAnalyzer {
     fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.recording)
     }
-    fn recording_mut(
-        &mut self,
-    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
+    fn recording_mut(&mut self) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.recording)
     }
 }

@@ -16,10 +16,7 @@ pub(super) struct Stream {
 impl Stream {
     pub(super) fn buffering(&self) -> acacia_audio_mixer::buffering::AudioStreamBuffering {
         #[cfg(not(target_os = "ios"))]
-        return acacia_audio_mixer::buffering::stream_buffering(
-            &self.stream,
-            self.requested_frames,
-        );
+        return acacia_audio_mixer::buffering::stream_buffering(&self.stream, self.requested_frames);
         #[cfg(target_os = "ios")]
         Default::default()
     }
@@ -59,10 +56,7 @@ pub(super) fn open(
     processing: acacia_audio_mixer::input::processing::AudioInputProcessingOptions,
 ) -> Result<Stream, AudioError> {
     match build(device, *config, sample_format, capture.clone(), processing) {
-        Err(error)
-            if error.retry_default()
-                && matches!(config.buffer_size, cpal::BufferSize::Fixed(_)) =>
-        {
+        Err(error) if error.retry_default() && matches!(config.buffer_size, cpal::BufferSize::Fixed(_)) => {
             config.buffer_size = cpal::BufferSize::Default;
             build(device, *config, sample_format, capture, processing)
         }
@@ -115,9 +109,7 @@ fn build(
             adapter.reset();
             resume_epoch = resumed;
         }
-        adapter.push(block, time, |samples, timestamp| {
-            writer.write(id, samples, timestamp)
-        });
+        adapter.push(block, time, |samples, timestamp| writer.write(id, samples, timestamp));
         discontinuity_epoch = discontinuity;
     };
     let on_error = move |error: cpal::Error| {
@@ -128,11 +120,7 @@ fn build(
     };
     #[cfg(not(target_os = "ios"))]
     let stream = {
-        let mut pcm = crate::device_pcm::DevicePcm::new(
-            config.channels,
-            sample_format,
-            capture.shared.memory(),
-        )?;
+        let mut pcm = crate::device_pcm::DevicePcm::new(config.channels, sample_format, capture.shared.memory())?;
         device.build_input_stream_raw(
             config,
             sample_format,

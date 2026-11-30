@@ -15,10 +15,7 @@ fn error(status: StatusCode, message: impl AsRef<str>) -> StatusCode {
 
 fn controller(world: &World, entity: Entity, require_fixed: bool) -> Result<(), StatusCode> {
     if !world.is_alive(entity) {
-        return Err(error(
-            StatusCode::EntityDead,
-            "ragdoll controller is not alive",
-        ));
+        return Err(error(StatusCode::EntityDead, "ragdoll controller is not alive"));
     }
     let animator = world
         .get_component::<Animator3D>(entity)
@@ -70,11 +67,7 @@ fn validate_mapping(
 }
 
 #[cfg(feature = "physics3d")]
-fn validate_bodies(
-    world: &World,
-    entity: Entity,
-    mapping: &RagdollMapping,
-) -> Result<(), StatusCode> {
+fn validate_bodies(world: &World, entity: Entity, mapping: &RagdollMapping) -> Result<(), StatusCode> {
     use acacia_ecs::IncludeInactive;
     use acacia_physics3d::{BodyType3D, Rigidbody3D};
     for bone in &mapping.bones {
@@ -86,28 +79,14 @@ fn validate_bodies(
         }
         let body = world
             .get_component::<Rigidbody3D>(bone.body)
-            .ok_or_else(|| {
-                error(
-                    StatusCode::ComponentNotFound,
-                    "ragdoll body has no Rigidbody3D",
-                )
-            })?;
+            .ok_or_else(|| error(StatusCode::ComponentNotFound, "ragdoll body has no Rigidbody3D"))?;
         if body.body_type == BodyType3D::Static {
-            return Err(error(
-                StatusCode::InvalidArgument,
-                "ragdoll cannot drive a static body",
-            ));
+            return Err(error(StatusCode::InvalidArgument, "ragdoll cannot drive a static body"));
         }
         let mut already_bound = false;
-        world.query_each::<(Entity, &RagdollMapping), IncludeInactive, ()>(
-            |(_, (owner, existing))| {
-                already_bound |= owner != entity
-                    && existing
-                        .bones
-                        .iter()
-                        .any(|binding| binding.body == bone.body);
-            },
-        );
+        world.query_each::<(Entity, &RagdollMapping), IncludeInactive, ()>(|(_, (owner, existing))| {
+            already_bound |= owner != entity && existing.bones.iter().any(|binding| binding.body == bone.body);
+        });
         if already_bound {
             return Err(error(
                 StatusCode::ReferenceOwnerMismatch,
@@ -126,12 +105,7 @@ fn validate_bodies(_: &World, _: Entity, _: &RagdollMapping) -> Result<(), Statu
     ))
 }
 
-pub(crate) fn configure(
-    world: &mut World,
-    entity: Entity,
-    root: u16,
-    mapping: RagdollMapping,
-) -> StatusCode {
+pub(crate) fn configure(world: &mut World, entity: Entity, root: u16, mapping: RagdollMapping) -> StatusCode {
     if let Err(status) = validate_mapping(world, entity, root, &mapping, true) {
         return status;
     }
@@ -140,12 +114,7 @@ pub(crate) fn configure(
     StatusCode::Ok
 }
 
-pub(crate) fn transition(
-    world: &mut World,
-    entity: Entity,
-    simulate: bool,
-    seconds: f32,
-) -> StatusCode {
+pub(crate) fn transition(world: &mut World, entity: Entity, simulate: bool, seconds: f32) -> StatusCode {
     if let Err(status) = controller(world, entity, true) {
         return status;
     }
@@ -196,11 +165,7 @@ pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
             body: bone.body.into(),
             physics_weight: bone.physics_weight,
             body_from_bone: BoneTransform {
-                translation: glam::Vec3::new(
-                    bone.offset_position.x,
-                    bone.offset_position.y,
-                    bone.offset_position.z,
-                ),
+                translation: glam::Vec3::new(bone.offset_position.x, bone.offset_position.y, bone.offset_position.z),
                 rotation: glam::Quat::from_xyzw(
                     bone.offset_rotation.x,
                     bone.offset_rotation.y,
@@ -218,11 +183,7 @@ pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
             if let Err(status) = validate_mapping(world, entity, root, &mapping, false) {
                 return status;
             }
-            push_domain_command(AnimationCommand::ConfigureRagdoll {
-                entity,
-                root,
-                mapping,
-            });
+            push_domain_command(AnimationCommand::ConfigureRagdoll { entity, root, mapping });
             StatusCode::Ok
         })
     } else {
@@ -241,10 +202,7 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_transition(
     seconds: f32,
 ) -> StatusCode {
     if simulate > 1 || !seconds.is_finite() || seconds < 0.0 {
-        return error(
-            StatusCode::InvalidArgument,
-            "invalid ragdoll transition or duration",
-        );
+        return error(StatusCode::InvalidArgument, "invalid ragdoll transition or duration");
     }
     let entity = entity.into();
     let simulate = simulate != 0;
@@ -279,10 +237,7 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_state(
     owns_root_motion: *mut u8,
 ) -> StatusCode {
     if phase.is_null() || weight.is_null() || owns_root_motion.is_null() {
-        return error(
-            StatusCode::InvalidArgument,
-            "null ragdoll state output pointer",
-        );
+        return error(StatusCode::InvalidArgument, "null ragdoll state output pointer");
     }
     acacia_scripting_core::ffi::access::read_component_or_report::<RagdollControl, _>(
         entity.into(),

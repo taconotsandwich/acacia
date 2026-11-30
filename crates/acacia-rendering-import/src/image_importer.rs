@@ -2,12 +2,11 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
 };
 use acacia_import_support::compression::{
-    AtexBakeOptions, InputColorSpace, bake_atex_texture, baked_extent, resolve_texture_format,
-    storable_texture_format,
+    AtexBakeOptions, InputColorSpace, bake_atex_texture, baked_extent, resolve_texture_format, storable_texture_format,
 };
 #[cfg(feature = "acacia-rendering2d")]
 use acacia_import_support::sprite_emit::{
@@ -18,9 +17,7 @@ use acacia_import_support::sprite_settings::TextureColorSpace;
 use acacia_import_support::sprite_slicing::slice_sprites;
 use acacia_import_support::terrain_settings::TerrainImageSettings;
 
-use crate::image_import_settings::{
-    ImageAssetKind, ImageImportSettings, decode_image_import_settings,
-};
+use crate::image_import_settings::{ImageAssetKind, ImageImportSettings, decode_image_import_settings};
 
 #[derive(Default)]
 pub struct ImageImporter {
@@ -43,19 +40,14 @@ pub trait TerrainImageImporter: Send + Sync + 'static {
 }
 
 impl ImageImporter {
-    pub(crate) fn with_terrain_importer(
-        mut self,
-        terrain_importer: impl TerrainImageImporter,
-    ) -> Self {
+    pub(crate) fn with_terrain_importer(mut self, terrain_importer: impl TerrainImageImporter) -> Self {
         self.terrain_importer = Some(Box::new(terrain_importer));
         self
     }
 
     fn terrain_importer(&self) -> Result<&dyn TerrainImageImporter, AssetRegistryError> {
         self.terrain_importer.as_deref().ok_or_else(|| {
-            AssetRegistryError::Import(
-                "image asset_kind 'terrain' requires package acacia-terrain3d".to_string(),
-            )
+            AssetRegistryError::Import("image asset_kind 'terrain' requires package acacia-terrain3d".to_string())
         })
     }
 }
@@ -69,9 +61,7 @@ impl Importer for ImageImporter {
             "image",
             IMAGE_IMPORTER_ALGORITHM,
             "acacia-rendering",
-            [
-                "png", "jpg", "jpeg", "tga", "bmp", "hdr", "exr", "webp", "tif", "tiff",
-            ],
+            ["png", "jpg", "jpeg", "tga", "bmp", "hdr", "exr", "webp", "tif", "tiff"],
             ImportStage::Source,
         )
     }
@@ -80,10 +70,7 @@ impl Importer for ImageImporter {
         crate::image_import_settings::image_import_settings_schema()
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         let settings = decode_image_import_settings(request.settings())?;
         let analysis = ImportAnalysis::new(self.metadata().algorithm_version)?;
         match settings.asset_kind {
@@ -91,17 +78,11 @@ impl Importer for ImageImporter {
             ImageAssetKind::Sprite => {
                 #[cfg(feature = "acacia-rendering2d")]
                 if !settings.texture.sibling_normal.is_empty() {
-                    return Ok(analysis.with_resolved_asset_references(
-                        request,
-                        [settings.texture.sibling_normal],
-                    )?);
+                    return Ok(analysis.with_resolved_asset_references(request, [settings.texture.sibling_normal])?);
                 }
                 Ok(analysis)
             }
-            ImageAssetKind::Terrain => {
-                self.terrain_importer()?
-                    .analyze(request, analysis, &settings.terrain)
-            }
+            ImageAssetKind::Terrain => self.terrain_importer()?.analyze(request, analysis, &settings.terrain),
         }
     }
 
@@ -125,15 +106,11 @@ fn import_texture_or_sprite(
     ctx: &ImportExecuteRequest,
     settings: &ImageImportSettings,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let max_size = ctx
-        .target()
-        .max_texture_size()
-        .min(settings.texture.max_size);
+    let max_size = ctx.target().max_texture_size().min(settings.texture.max_size);
     // Only a sprite records that its pixels are premultiplied. A texture
     // carries no such mark and its consumers (UI images, materials,
     // billboards) blend straight, so a texture keeps its pixels.
-    let premultiply =
-        settings.texture.premultiply && matches!(settings.asset_kind, ImageAssetKind::Sprite);
+    let premultiply = settings.texture.premultiply && matches!(settings.asset_kind, ImageAssetKind::Sprite);
     let input_color_space = match settings.texture.color_space {
         TextureColorSpace::Srgb => InputColorSpace::Srgb,
         TextureColorSpace::Linear => InputColorSpace::Linear,
@@ -185,9 +162,7 @@ fn import_texture_or_sprite(
     };
 
     if matches!(settings.asset_kind, ImageAssetKind::Texture) {
-        return Ok(ImportResult {
-            outputs: vec![primary],
-        });
+        return Ok(ImportResult { outputs: vec![primary] });
     }
 
     #[cfg(not(feature = "acacia-rendering2d"))]
@@ -199,8 +174,8 @@ fn import_texture_or_sprite(
 
     #[cfg(feature = "acacia-rendering2d")]
     {
-        let emissions = slice_sprites(width, height, &baked.rgba, &settings.sprite)
-            .map_err(AssetRegistryError::Import)?;
+        let emissions =
+            slice_sprites(width, height, &baked.rgba, &settings.sprite).map_err(AssetRegistryError::Import)?;
         let normal_map = if settings.texture.sibling_normal.is_empty() {
             None
         } else {

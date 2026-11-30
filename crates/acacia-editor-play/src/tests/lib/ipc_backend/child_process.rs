@@ -9,8 +9,8 @@ use super::*;
 #[test]
 fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
     let mut child = child_command("#!/bin/sh\nexit 3\n");
-    let mut backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT)
-        .expect("a child that exits at once still starts");
+    let mut backend =
+        IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a child that exits at once still starts");
 
     let error = backend
         .set_viewport(sized(320, 240))
@@ -21,20 +21,14 @@ fn a_child_that_exits_before_answering_fails_the_call_with_its_status() {
         "the failure must carry the child's exit status, got {message}"
     );
     assert_eq!(
-        backend
-            .step(1)
-            .expect_err("a dead child must stay dead")
-            .to_string(),
+        backend.step(1).expect_err("a dead child must stay dead").to_string(),
         message,
         "later calls must repeat the failure without touching the pipes"
     );
     assert!(!backend.is_active());
 
     assert!(
-        backend
-            .shutdown()
-            .expect("child cleanup must succeed")
-            .is_some(),
+        backend.shutdown().expect("child cleanup must succeed").is_some(),
         "the child must have been reaped"
     );
 }
@@ -46,8 +40,7 @@ fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
     let mut child = child_command("#!/bin/sh\nread request\nprintf garbage\nexit 7\n");
     // `snapshot` observes through `&self`, so the proxy needs no mutable
     // binding here.
-    let backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT)
-        .expect("a stand-in child must spawn");
+    let backend = IpcPlayBackend::spawn_command(&mut child, REQUEST_TIMEOUT).expect("a stand-in child must spawn");
 
     let error = backend
         .snapshot()
@@ -63,10 +56,7 @@ fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
     );
 
     assert!(
-        backend
-            .shutdown()
-            .expect("child cleanup must succeed")
-            .is_some(),
+        backend.shutdown().expect("child cleanup must succeed").is_some(),
         "the child must have been reaped"
     );
 }
@@ -89,16 +79,16 @@ fn the_child_path_variable_must_name_an_absolute_path() {
         "the refusal must name the variable, got {unset}"
     );
 
-    let relative = configured_child(Some("target/debug/acacia-play-child".into()))
-        .expect_err("a relative path must be refused");
+    let relative =
+        configured_child(Some("target/debug/acacia-play-child".into())).expect_err("a relative path must be refused");
     let message = relative.to_string();
     assert!(
         message.contains(CHILD_PATH_VAR) && message.contains("absolute"),
         "the refusal must say what is wrong, got {message}"
     );
 
-    let absolute = configured_child(Some("/workspace/acacia-play-child".into()))
-        .expect("an absolute path must be accepted");
+    let absolute =
+        configured_child(Some("/workspace/acacia-play-child".into())).expect("an absolute path must be accepted");
     assert_eq!(absolute, Path::new("/workspace/acacia-play-child"));
 }
 
@@ -112,10 +102,7 @@ fn the_compiled_play_child_moves_threads_answers_over_the_wire_and_is_reaped() {
     );
     let mut backend = IpcPlayBackend::from_env().expect("the compiled play child must spawn");
     let status = std::thread::spawn(move || {
-        assert!(
-            !backend.is_active(),
-            "a freshly spawned child must report no session"
-        );
+        assert!(!backend.is_active(), "a freshly spawned child must report no session");
         backend
             .set_viewport(sized(320, 240))
             .expect("the child must accept a viewport before entering play");

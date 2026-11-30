@@ -55,21 +55,14 @@ pub enum ProbeVolumeAtlasError {
 impl std::fmt::Display for ProbeVolumeAtlasError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::TooManyVolumes(count) => write!(
-                f,
-                "{count} probe volumes exceed the limit of {MAX_PROBE_VOLUMES}"
-            ),
+            Self::TooManyVolumes(count) => write!(f, "{count} probe volumes exceed the limit of {MAX_PROBE_VOLUMES}"),
             Self::InvalidVolume(entry) => {
                 write!(f, "probe volume {entry} has an invalid transform or size")
             }
             Self::NonfiniteData(entry) => {
                 write!(f, "probe volume {entry} contains nonfinite half data")
             }
-            Self::CountsMismatch {
-                entry,
-                volume,
-                data,
-            } => write!(
+            Self::CountsMismatch { entry, volume, data } => write!(
                 f,
                 "probe volume {entry} needs {volume:?} probes but its data holds {data:?}"
             ),
@@ -115,12 +108,7 @@ impl ProbeVolumeAtlas {
                     data: entry.data.counts(),
                 });
             }
-            if entry
-                .data
-                .rgba16_float()
-                .iter()
-                .any(|bits| bits & 0x7c00 == 0x7c00)
-            {
+            if entry.data.rgba16_float().iter().any(|bits| bits & 0x7c00 == 0x7c00) {
                 return Err(ProbeVolumeAtlasError::NonfiniteData(index));
             }
         }
@@ -131,8 +119,7 @@ impl ProbeVolumeAtlas {
         for (slot, index) in order.into_iter().enumerate() {
             let entry = &entries[index];
             let [nx, ny, nz] = entry.data.counts();
-            let world_to_local =
-                Affine3A::from_rotation_translation(entry.rotation, entry.position).inverse();
+            let world_to_local = Affine3A::from_rotation_translation(entry.rotation, entry.position).inverse();
             let rows = world_to_local.matrix3.transpose();
             let translation = world_to_local.translation;
             let world_to_local = [
@@ -140,24 +127,16 @@ impl ProbeVolumeAtlas {
                 rows.y_axis.extend(translation.y).to_array(),
                 rows.z_axis.extend(translation.z).to_array(),
             ];
-            if world_to_local
-                .iter()
-                .flatten()
-                .any(|value| !value.is_finite())
-            {
+            if world_to_local.iter().flatten().any(|value| !value.is_finite()) {
                 return Err(ProbeVolumeAtlasError::InvalidVolume(index));
             }
             atlas.table.volumes[slot] = GpuProbeVolume {
                 world_to_local,
-                half_size_blend: (entry.volume.size * 0.5)
-                    .extend(entry.volume.blend_distance)
-                    .to_array(),
+                half_size_blend: (entry.volume.size * 0.5).extend(entry.volume.blend_distance).to_array(),
                 counts_offset: [nx, ny, nz, atlas.table.payload_texels],
                 strides_priority: [nx, nx * ny, nx * ny * nz, entry.volume.priority as u32],
             };
-            atlas
-                .rgba16_float
-                .extend_from_slice(entry.data.rgba16_float());
+            atlas.rgba16_float.extend_from_slice(entry.data.rgba16_float());
             atlas.table.payload_texels += nx * ny * nz * PROBE_VOLUME_TEXELS_PER_PROBE as u32;
         }
         Ok(atlas)
@@ -173,12 +152,9 @@ impl ProbeVolumeAtlas {
     }
 
     /// Lightmap placement records follow the unchanged compact volume half payload.
-    pub fn with_lightmaps(
-        mut self,
-        rows: &[crate::GpuLightmap],
-    ) -> Result<Self, acacia_gpu::GpuError> {
-        let count = u32::try_from(rows.len())
-            .map_err(|_| acacia_gpu::GpuError::Command("too many lightmap records".into()))?;
+    pub fn with_lightmaps(mut self, rows: &[crate::GpuLightmap]) -> Result<Self, acacia_gpu::GpuError> {
+        let count =
+            u32::try_from(rows.len()).map_err(|_| acacia_gpu::GpuError::Command("too many lightmap records".into()))?;
         let offset = u32::try_from(self.rgba16_float.len() / 4)
             .map_err(|_| acacia_gpu::GpuError::Command("lightmap record offset overflow".into()))?;
         self.table._pad = [count, offset];

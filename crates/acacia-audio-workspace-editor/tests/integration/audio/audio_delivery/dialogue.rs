@@ -81,9 +81,7 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
     settle_on(
         &mut editor,
         TREE,
-        &format!(
-            "speaker: hero\n  mood: calm\n    {LINE} (weight 3)\n    {EVENT} (weight 1)\nFallback: {EVENT}"
-        ),
+        &format!("speaker: hero\n  mood: calm\n    {LINE} (weight 3)\n    {EVENT} (weight 1)\nFallback: {EVENT}"),
     );
 
     // The test plays the draft: the weights show in the counts, the same seed
@@ -100,11 +98,7 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
         .unwrap();
     assert!((260..=340).contains(&heavy), "{drawn}");
     test_with(&mut editor, "villain, calm", "7");
-    settle_on(
-        &mut editor,
-        RESULT,
-        &format!("{EVENT} (fallback): 400 of 400"),
-    );
+    settle_on(&mut editor, RESULT, &format!("{EVENT} (fallback): 400 of 400"));
     test_with(&mut editor, "hero, calm", "7");
     settle_on(&mut editor, RESULT, &drawn);
 
@@ -147,10 +141,7 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
     for (text, why) in [
         (format!("hero = {LINE}"), "one label or wildcard"),
         (format!("nobody, calm = {LINE}"), "'nobody' is not a label"),
-        (
-            format!("hero, calm = {LINE} @ many"),
-            "'many' is not a weight",
-        ),
+        (format!("hero, calm = {LINE} @ many"), "'many' is not a weight"),
     ] {
         editor.type_into(ENTRIES, &text);
         settle_in(&mut editor, DIAGNOSTICS, why);

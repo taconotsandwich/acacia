@@ -55,9 +55,10 @@ impl SyncInput {
                 Ok(false) => {
                     services.dock().borrow_mut().close_floating_window(&panel);
                 }
-                Err(error) => services.session().borrow_mut().push_console_entry(
-                    acacia_editor::state::ConsoleEntry::error(error, "editor windows"),
-                ),
+                Err(error) => services
+                    .session()
+                    .borrow_mut()
+                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor windows")),
             }
             save = true;
         }
@@ -82,9 +83,10 @@ impl SyncInput {
                         }
                         Ok(false) => {}
                         Err(error) => {
-                            services.session().borrow_mut().push_console_entry(
-                                acacia_editor::state::ConsoleEntry::error(error, "editor windows"),
-                            );
+                            services
+                                .session()
+                                .borrow_mut()
+                                .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor windows"));
                             continue;
                         }
                     }
@@ -100,22 +102,18 @@ impl SyncInput {
         let mut dock = services.dock().borrow_mut();
         dock.resolve();
         if save && let Err(error) = dock.save() {
-            services.session().borrow_mut().push_console_entry(
-                acacia_editor::state::ConsoleEntry::error(
+            services
+                .session()
+                .borrow_mut()
+                .push_console_entry(acacia_editor::state::ConsoleEntry::error(
                     format!("Failed to save dock layout: {error}"),
                     "dock",
-                ),
-            );
+                ));
         }
         let menu = dock.window_menu_entries();
         let main = DockFrame {
             owner: DockWindow::Main,
-            leaves: dock
-                .layout()
-                .leaves
-                .iter()
-                .map(|leaf| dock.leaf(leaf))
-                .collect(),
+            leaves: dock.layout().leaves.iter().map(|leaf| dock.leaf(leaf)).collect(),
             splitters: dock.layout().splitters.clone(),
             menu: menu.clone(),
             drop_rect: drag::preview(&dock),
@@ -129,11 +127,6 @@ impl SyncInput {
                 (panel, title)
             })
             .collect::<Vec<_>>();
-        (
-            DockSnapshot::capture(&dock),
-            dock.tree().clone(),
-            main,
-            floating,
-        )
+        (DockSnapshot::capture(&dock), dock.tree().clone(), main, floating)
     }
 }

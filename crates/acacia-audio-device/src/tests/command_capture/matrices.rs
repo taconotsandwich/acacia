@@ -10,9 +10,7 @@ fn command_capture_replays_live_matrix_replacements_with_unchanged_recorded_valu
     let voice = run.audio.play(&clip(), &Default::default()).unwrap();
     run.render(31);
     let matrix = ChannelMixMatrix::new(1, 2, vec![-0.5, 1.5]).unwrap();
-    run.audio
-        .set_voice_mix_matrix(voice, Some(&matrix))
-        .unwrap();
+    run.audio.set_voice_mix_matrix(voice, Some(&matrix)).unwrap();
     run.render(97);
     run.audio.set_voice_mix_matrix(voice, None).unwrap();
     run.render(47);
@@ -48,9 +46,7 @@ fn replay_matrix_commands_admit_transferred_storage_and_release_on_drop() {
     };
     let layout = SpeakerLayout::stereo();
     assert!(matches!(
-        make()
-            .rehost::<MixerHost>()
-            .prepare(&layout, 48000, &mut context),
+        make().rehost::<MixerHost>().prepare(&layout, 48000, &mut context),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
@@ -61,8 +57,7 @@ fn replay_matrix_commands_admit_transferred_storage_and_release_on_drop() {
         .unwrap();
     assert!(memory.usage(None).reserved_bytes > retained);
     let AudioCommand::SetVoiceMixMatrix {
-        matrix: Some(matrix),
-        ..
+        matrix: Some(matrix), ..
     } = &command
     else {
         panic!()

@@ -148,14 +148,8 @@ pub(super) fn find_portal_sequence(
                 goal.polygon,
                 goal.position,
             );
-            let edge = intra_cluster
-                + portal_transition_cost(
-                    navmesh,
-                    area_costs,
-                    portal,
-                    portal_from_pos,
-                    portal_to_pos,
-                );
+            let edge =
+                intra_cluster + portal_transition_cost(navmesh, area_costs, portal, portal_from_pos, portal_to_pos);
             let tentative = current.g + edge;
             if improves(&g_score, neighbor, tentative) {
                 g_score.insert(neighbor, tentative);
@@ -227,9 +221,7 @@ fn intra_cluster_cost(
     if let Some(&cost) = cache.get(&(from, to)) {
         return cost;
     }
-    let corridor = restricted_a_star(
-        navmesh, area_costs, cluster, start_poly, start_pos, goal_poly, goal_pos,
-    );
+    let corridor = restricted_a_star(navmesh, area_costs, cluster, start_poly, start_pos, goal_poly, goal_pos);
     let cost = (!corridor.polygons.is_empty()).then_some(corridor.cost);
     cache.insert((from, to), cost);
     cost

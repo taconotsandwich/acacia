@@ -1,6 +1,4 @@
-use acacia_animation2d::inspection::{
-    SpriteAnimationInspectionRecorder, install_sprite_animation_inspection,
-};
+use acacia_animation2d::inspection::{SpriteAnimationInspectionRecorder, install_sprite_animation_inspection};
 use acacia_app::App;
 use acacia_binary::typed_payload;
 use acacia_core::playback::{PLAYBACK_ROWS_PAYLOAD, SPRITE_PLAYBACK_INSPECTION_DOMAIN};
@@ -11,9 +9,7 @@ use acacia_editor_runtime::inspection::{InspectionProvider, history_record, iden
 const LINKED_SPRITES: fn() -> Box<dyn InspectionProvider> = || Box::new(SpriteInspectionProvider);
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
-    registry.add(acacia_editor_runtime::InspectionProviderFactory(
-        LINKED_SPRITES,
-    ));
+    registry.add(acacia_editor_runtime::InspectionProviderFactory(LINKED_SPRITES));
 }
 
 struct SpriteInspectionProvider;
@@ -36,8 +32,7 @@ impl InspectionProvider for SpriteInspectionProvider {
             .map(|(entity, rows)| {
                 Ok(InspectionRecord {
                     identity: identity(entity, None),
-                    payload: typed_payload::encode(PLAYBACK_ROWS_PAYLOAD, &rows)
-                        .map_err(|error| error.to_string())?,
+                    payload: typed_payload::encode(PLAYBACK_ROWS_PAYLOAD, &rows).map_err(|error| error.to_string())?,
                 })
             })
             .collect::<Result<_, String>>()?;

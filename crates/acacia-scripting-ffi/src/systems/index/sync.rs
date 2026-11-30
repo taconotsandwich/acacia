@@ -95,10 +95,7 @@ impl ScriptDispatchIndex {
         };
         let mut phase_indexes_dirty = false;
         for dispatch in &mut self.entries {
-            let Some(stored) = store.get(
-                dispatch.script.key.entity,
-                dispatch.script.key.script_type_id,
-            ) else {
+            let Some(stored) = store.get(dispatch.script.key.entity, dispatch.script.key.script_type_id) else {
                 continue;
             };
             if stored.attachment_identity() != dispatch.script.attachment_identity {
@@ -106,12 +103,11 @@ impl ScriptDispatchIndex {
             }
             let slot = stored.slot();
             phase_indexes_dirty |= dispatch.script.started != slot.started;
-            dispatch.script.enabled =
-                u8::from(acacia_scripting_core::managed_component::is_enabled(
-                    world,
-                    dispatch.script.key.entity,
-                    dispatch.script.key.script_type_id,
-                ));
+            dispatch.script.enabled = u8::from(acacia_scripting_core::managed_component::is_enabled(
+                world,
+                dispatch.script.key.entity,
+                dispatch.script.key.script_type_id,
+            ));
             dispatch.script.started = slot.started;
         }
         self.phase_indexes_dirty |= phase_indexes_dirty;
@@ -152,19 +148,14 @@ impl ScriptDispatchIndex {
                     (
                         type_map.execution_order(script_type_id),
                         registration_index as u32,
-                        type_map
-                            .callback_mask(script_type_id)
-                            .unwrap_or(CallbackMask::ALL)
-                            .0,
+                        type_map.callback_mask(script_type_id).unwrap_or(CallbackMask::ALL).0,
                     ),
                 )
             })
             .collect();
         self.entries.retain_mut(|entry| {
             let script_type_id = ScriptTypeId(entry.script.script_type_id);
-            let Some(&(execution_order, registration_index, callback_mask)) =
-                metadata.get(&script_type_id)
-            else {
+            let Some(&(execution_order, registration_index, callback_mask)) = metadata.get(&script_type_id) else {
                 return false;
             };
             entry.script.callback_mask = callback_mask;
@@ -199,20 +190,9 @@ impl ScriptDispatchIndex {
                     .collect::<Vec<_>>()
             })
             .filter_map(
-                |(
-                    entity,
-                    script_type_id,
-                    attachment_identity,
-                    insertion_sequence,
-                    slot,
-                    fixed_blob,
-                )| {
-                    let &(execution_order, registration_index, callback_mask) =
-                        metadata.get(&script_type_id)?;
-                    let key = DispatchIndexKey {
-                        entity,
-                        script_type_id,
-                    };
+                |(entity, script_type_id, attachment_identity, insertion_sequence, slot, fixed_blob)| {
+                    let &(execution_order, registration_index, callback_mask) = metadata.get(&script_type_id)?;
+                    let key = DispatchIndexKey { entity, script_type_id };
                     if slot.gc_handle == 0 || !indexed.insert(key) {
                         return None;
                     }

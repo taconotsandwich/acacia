@@ -174,9 +174,7 @@ pub enum TileNavigationKeyword {
 impl TileNavigationSettings {
     pub fn to_stored(&self) -> Option<StoredTileNavigation> {
         match self {
-            Self::Keyword(TileNavigationKeyword::Full) => {
-                Some(StoredTileNavigation::Full { area: 0 })
-            }
+            Self::Keyword(TileNavigationKeyword::Full) => Some(StoredTileNavigation::Full { area: 0 }),
             Self::Keyword(TileNavigationKeyword::None) => None,
             Self::Polygons { polygons, area } => Some(StoredTileNavigation::Polygons {
                 polygons: polygons.clone(),
@@ -429,10 +427,7 @@ pub struct TilesetImportSettings {
 /// fields from engine defaults. The `[[tile]]` array is read from the top level
 /// only — it is not overridable per platform (matching how `sprite_settings`
 /// treats `[[sprite.frames]]`).
-pub fn merge_with_defaults(
-    raw: &str,
-    active_platform: &str,
-) -> Result<TilesetImportSettings, TilesetSettingsError> {
+pub fn merge_with_defaults(raw: &str, active_platform: &str) -> Result<TilesetImportSettings, TilesetSettingsError> {
     let mut parsed: TilesetImportSettings = toml::from_str(raw)?;
 
     // Platform overlay is the highest-priority layer: seed `texture` and

@@ -43,11 +43,7 @@ fn bake_lighting_writes_each_volume_beside_the_scene() {
     fs::create_dir(project.path().join("scenes")).unwrap();
     fs::write(&scene, SCENE).unwrap();
     let profile = project.path().join("fast.acaciadata");
-    fs::write(
-        &profile,
-        "type = \"LightingBakeProfile\"\nsamples = 4\nbounces = 1\n",
-    )
-    .unwrap();
+    fs::write(&profile, "type = \"LightingBakeProfile\"\nsamples = 4\nbounces = 1\n").unwrap();
 
     cmd_bake_lighting(project.path(), &scene, Some(&profile)).unwrap();
 

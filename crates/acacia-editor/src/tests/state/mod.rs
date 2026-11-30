@@ -2,16 +2,15 @@ use super::*;
 
 use super::node_validation::validate_node_name;
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldDescriptor,
-    FieldId, ReferenceContract, ReferenceImplementer,
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldDescriptor, FieldId,
+    ReferenceContract, ReferenceImplementer,
 };
 use acacia_node::{NodeData, SerializedReferenceEntry, SerializedReferenceTable};
 use acacia_script_fields::field_map::{
-    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DynamicFieldDefault,
-    DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID,
-    FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,
-    ReferenceContract as FieldMapReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer as FieldMapReferenceImplementer, ReferenceTypeEntry,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DynamicFieldDefault, DynamicFieldEntry,
+    DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,
+    FieldMapResource, ReferenceBinding, ReferenceContract as FieldMapReferenceContract, ReferenceContractId,
+    ReferenceFieldRole, ReferenceImplementer as FieldMapReferenceImplementer, ReferenceTypeEntry,
     SerializedTypeOwnerKind, dynamic_binary_to_value, dynamic_value_to_binary,
     seal_field_map_metadata_layout_fingerprints,
 };
@@ -119,11 +118,9 @@ fn audio_listener_manifest() -> DescriptorManifest {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "volume",
-        "Volume",
-        FieldType::F32
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("volume", "Volume", FieldType::F32));
     descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "spatial",
         "Spatial",
@@ -137,8 +134,7 @@ fn audio_listener_manifest() -> DescriptorManifest {
             values: Vec::new(),
         },
     ));
-    let mut hidden =
-        acacia_api_desc::field_descriptor!("internalGain", "Internal Gain", FieldType::F32);
+    let mut hidden = acacia_api_desc::field_descriptor!("internalGain", "Internal Gain", FieldType::F32);
     hidden.visibility.editor_visible = false;
     descriptor.fields.push(hidden);
 
@@ -151,10 +147,8 @@ fn audio_listener_node(id: &str) -> Node {
     let mut node = Node::new(id, "Audio Core");
     let mut listener = acacia_binary::Table::new();
     listener.insert("volume".to_string(), acacia_binary::Value::Float(1.0));
-    node.components.insert(
-        "AudioListener".to_string(),
-        acacia_binary::Value::Table(listener),
-    );
+    node.components
+        .insert("AudioListener".to_string(), acacia_binary::Value::Table(listener));
     node
 }
 
@@ -184,26 +178,18 @@ fn typed_component_manifest() -> DescriptorManifest {
             values: Vec::new(),
         },
     ));
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "gain",
-        "Gain",
-        FieldType::F32
-    ));
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "uv",
-        "UV",
-        FieldType::Vec2
-    ));
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "offset",
-        "Offset",
-        FieldType::Vec3
-    ));
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "bounds",
-        "Bounds",
-        FieldType::Vec4
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("gain", "Gain", FieldType::F32));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("uv", "UV", FieldType::Vec2));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("offset", "Offset", FieldType::Vec3));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("bounds", "Bounds", FieldType::Vec4));
     descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "orientation",
         "Orientation",
@@ -235,11 +221,9 @@ fn typed_component_manifest() -> DescriptorManifest {
             }),
         },
     ));
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "tint",
-        "Tint",
-        FieldType::Color
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("tint", "Tint", FieldType::Color));
     descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "texture",
         "Texture",
@@ -268,10 +252,7 @@ fn typed_component_node(id: &str) -> Node {
     let mut node = Node::new(id, "Typed");
     let mut table = acacia_binary::Table::new();
     table.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
-    table.insert(
-        "mode".to_string(),
-        acacia_binary::Value::String("Smooth".to_string()),
-    );
+    table.insert("mode".to_string(), acacia_binary::Value::String("Smooth".to_string()));
     table.insert("gain".to_string(), acacia_binary::Value::Float(0.5));
     table.insert(
         "uv".to_string(),
@@ -327,10 +308,8 @@ fn typed_component_node(id: &str) -> Node {
         "target_camera".to_string(),
         acacia_binary::Value::String("33333333-3333-3333-3333-333333333333".to_string()),
     );
-    node.components.insert(
-        "TypedSample".to_string(),
-        acacia_binary::Value::Table(table),
-    );
+    node.components
+        .insert("TypedSample".to_string(), acacia_binary::Value::Table(table));
     node
 }
 
@@ -396,9 +375,7 @@ pub(crate) fn instance_with_moved_child() -> EditorState {
         .insert(path.to_string(), typed_node_asset_file_with_child(100.0));
     attach_world_document(&mut state);
     state.set_nodes(vec![instance_node(&instance.to_string(), path, None)]);
-    state
-        .set_node_transform_field(&child, "position", "5, 6, 7")
-        .unwrap();
+    state.set_node_transform_field(&child, "position", "5, 6, 7").unwrap();
     state.select_node(&instance.to_string());
     state
 }
@@ -410,10 +387,7 @@ fn instance_node(id: &str, source_path: &str, gain_override: Option<f64>) -> Nod
         let mut field = acacia_binary::Table::new();
         field.insert("gain".to_string(), acacia_binary::Value::Float(gain));
         let mut comps = acacia_binary::Table::new();
-        comps.insert(
-            "TypedSample".to_string(),
-            acacia_binary::Value::Table(field),
-        );
+        comps.insert("TypedSample".to_string(), acacia_binary::Value::Table(field));
         let mut overrides = acacia_binary::Table::new();
         overrides.insert(
             "schema".to_string(),
@@ -440,23 +414,14 @@ fn scripted_node(id: &str) -> Node {
     fields.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
     fields.insert("lives".to_string(), acacia_binary::Value::Integer(3));
     fields.insert("speed".to_string(), acacia_binary::Value::Float(2.5));
-    fields.insert(
-        "title".to_string(),
-        acacia_binary::Value::String("Hero".to_string()),
-    );
+    fields.insert("title".to_string(), acacia_binary::Value::String("Hero".to_string()));
     fields.insert(
         "scores".to_string(),
-        acacia_binary::Value::Array(vec![
-            acacia_binary::Value::Integer(1),
-            acacia_binary::Value::Integer(2),
-        ]),
+        acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(1), acacia_binary::Value::Integer(2)]),
     );
     fields.insert(
         "weights".to_string(),
-        acacia_binary::Value::Array(vec![
-            acacia_binary::Value::Float(0.5),
-            acacia_binary::Value::Float(1.5),
-        ]),
+        acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.5), acacia_binary::Value::Float(1.5)]),
     );
     fields.insert(
         "tags".to_string(),
@@ -479,10 +444,8 @@ fn scripted_node(id: &str) -> Node {
     fields.insert("origin".to_string(), acacia_binary::Value::Table(nested));
 
     let mut node = Node::new(id, "Player");
-    node.scripts.insert(
-        "PlayerController".to_string(),
-        acacia_binary::Value::Table(fields),
-    );
+    node.scripts
+        .insert("PlayerController".to_string(), acacia_binary::Value::Table(fields));
     node.refresh_inspector_fields();
     node
 }
@@ -511,11 +474,7 @@ fn script_row<'a>(snapshot: &'a EditorPanelSnapshot, name: &str) -> &'a Inspecto
 fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
     ScriptBehaviorEntry::managed(
         full_name.to_string(),
-        full_name
-            .rsplit('.')
-            .next()
-            .unwrap_or(full_name)
-            .to_string(),
+        full_name.rsplit('.').next().unwrap_or(full_name).to_string(),
         1,
         0,
         ScriptDimension::General,
@@ -524,14 +483,7 @@ fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
 }
 
 fn behavior_with_dimension(dimension: ScriptDimension) -> ScriptBehaviorEntry {
-    ScriptBehaviorEntry::managed(
-        "Game.Sample".to_string(),
-        "Sample".to_string(),
-        1,
-        0,
-        dimension,
-    )
-    .unwrap()
+    ScriptBehaviorEntry::managed("Game.Sample".to_string(), "Sample".to_string(), 1, 0, dimension).unwrap()
 }
 
 fn world_with_script_behaviors(full_names: &[&str]) -> (EditorState, String) {
@@ -539,20 +491,13 @@ fn world_with_script_behaviors(full_names: &[&str]) -> (EditorState, String) {
     attach_world_document(&mut state);
     let node_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
-    let behaviors = full_names
-        .iter()
-        .map(|full_name| script_behavior(full_name))
-        .collect();
+    let behaviors = full_names.iter().map(|full_name| script_behavior(full_name)).collect();
     state.set_script_behavior_manifest(behaviors, None);
     (state, node_id)
 }
 
 /// A field descriptor carrying a JSON default value, for script-field tests.
-fn field_with_default(
-    name: &str,
-    ty: FieldType,
-    default: impl Into<serde_json::Value>,
-) -> FieldDescriptor {
+fn field_with_default(name: &str, ty: FieldType, default: impl Into<serde_json::Value>) -> FieldDescriptor {
     let mut field = acacia_api_desc::field_descriptor!(name, name, ty);
     field.default_value = Some(DescriptorValue::new(default));
     field

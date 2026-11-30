@@ -3,8 +3,7 @@ use acacia_ecs::{Active, Component, GlobalTransform3D};
 use glam::{Affine3A, Vec3};
 
 use crate::mesh_gen::{
-    RibbonOptions, RibbonVertex, generate_ribbon_with_options, interpolate_colors,
-    interpolate_widths,
+    RibbonOptions, RibbonVertex, generate_ribbon_with_options, interpolate_colors, interpolate_widths,
 };
 use crate::types::{LineAlignment, TextureMode};
 
@@ -130,11 +129,7 @@ impl LineRendererData {
     /// Rebuild the cached CPU ribbon mesh when the line is dirty.
     ///
     /// Returns true when the cache was regenerated or cleared.
-    pub fn rebuild_mesh(
-        &mut self,
-        transform: Option<&GlobalTransform3D>,
-        camera_position: Vec3,
-    ) -> bool {
+    pub fn rebuild_mesh(&mut self, transform: Option<&GlobalTransform3D>, camera_position: Vec3) -> bool {
         let points = self.world_points(transform);
         let input_key = self.mesh_input_key(&points, transform, camera_position);
         if !self.dirty && self.mesh.input_key.as_ref() == Some(&input_key) {
@@ -212,11 +207,7 @@ impl LineRendererData {
         let Some(transform) = transform else {
             return self.points.clone();
         };
-        let affine = Affine3A::from_scale_rotation_translation(
-            transform.scale,
-            transform.rotation,
-            transform.position,
-        );
+        let affine = Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
         self.points
             .iter()
             .map(|point| affine.transform_point3(*point))
@@ -225,9 +216,7 @@ impl LineRendererData {
 }
 
 fn transform_z_axis(transform: Option<&GlobalTransform3D>) -> Vec3 {
-    transform.map_or(Vec3::Z, |transform| {
-        (transform.rotation * Vec3::Z).normalize_or_zero()
-    })
+    transform.map_or(Vec3::Z, |transform| (transform.rotation * Vec3::Z).normalize_or_zero())
 }
 
 /// Rebuild dirty line renderer meshes before rendering.

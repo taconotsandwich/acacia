@@ -10,8 +10,8 @@ fn main() {
             workload::prepare(Path::new(destination));
         }
         [action, destination] if action == "run" => {
-            let prepared = std::env::var_os("ACACIA_BENCH_FIXTURE")
-                .expect("the realtime audio fixture must be prepared");
+            let prepared =
+                std::env::var_os("ACACIA_BENCH_FIXTURE").expect("the realtime audio fixture must be prepared");
             assert_eq!(Path::new(&prepared), Path::new(destination));
             workload::run(true);
         }

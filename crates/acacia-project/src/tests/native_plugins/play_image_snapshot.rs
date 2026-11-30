@@ -21,8 +21,7 @@ fn fixture(root: &Path) {
     }
     capture::write(
         &root.join(ENGINE_IDENTITY_FILE),
-        &acacia_engine_identity::EngineBuildIdentity::new("0.1.0".into(), "1".repeat(40), false)
-            .unwrap(),
+        &acacia_engine_identity::EngineBuildIdentity::new("0.1.0".into(), "1".repeat(40), false).unwrap(),
     )
     .unwrap();
 }
@@ -43,11 +42,7 @@ fn snapshot(root: &Path, destination: &Path) -> PathBuf {
         files,
         host_sha256: hash_file(&host).unwrap().to_string(),
     };
-    fs::write(
-        destination.join("source.json"),
-        serde_json::to_vec(&snapshot).unwrap(),
-    )
-    .unwrap();
+    fs::write(destination.join("source.json"), serde_json::to_vec(&snapshot).unwrap()).unwrap();
     host
 }
 
@@ -65,12 +60,7 @@ fn retained_host_remains_valid_after_the_original_source_is_removed() {
         "assets/engine.atl"
     );
     assert_eq!(
-        fs::read_to_string(
-            destination
-                .path()
-                .join("engine/vendor/acl/includes/acl/version.h")
-        )
-        .unwrap(),
+        fs::read_to_string(destination.path().join("engine/vendor/acl/includes/acl/version.h")).unwrap(),
         "vendor/acl/includes/acl/version.h"
     );
 }
@@ -125,11 +115,7 @@ fn unexpected_source_files_are_rejected() {
     fixture(original.path());
     let destination = tempfile::tempdir().unwrap();
     snapshot(original.path(), destination.path());
-    fs::write(
-        destination.path().join("engine/unexpected.rs"),
-        "new source",
-    )
-    .unwrap();
+    fs::write(destination.path().join("engine/unexpected.rs"), "new source").unwrap();
     assert!(
         retained_host(destination.path())
             .unwrap_err()
@@ -147,10 +133,7 @@ fn retained_host_survives_relocation_and_checks_its_new_source_tree() {
     let relocated = parent.path().join("relocated");
     fs::rename(destination.path(), &relocated).unwrap();
     let relocated = relocated.canonicalize().unwrap();
-    assert_eq!(
-        retained_host(&relocated).unwrap(),
-        relocated.join(host_name())
-    );
+    assert_eq!(retained_host(&relocated).unwrap(), relocated.join(host_name()));
     fs::write(relocated.join("engine/Cargo.toml"), "changed").unwrap();
     assert!(retained_host(&relocated).is_err());
 }

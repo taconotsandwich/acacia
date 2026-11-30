@@ -59,10 +59,7 @@ pub fn pass_names(graph: &RenderGraph) -> Vec<&str> {
 }
 
 /// Get the names of live passes in compiled execution order.
-pub fn compiled_pass_names<'a>(
-    graph: &'a RenderGraph,
-    compiled: &'a CompiledGraph,
-) -> Vec<&'a str> {
+pub fn compiled_pass_names<'a>(graph: &'a RenderGraph, compiled: &'a CompiledGraph) -> Vec<&'a str> {
     compiled
         .pass_order
         .iter()

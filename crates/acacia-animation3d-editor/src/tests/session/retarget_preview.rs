@@ -1,8 +1,8 @@
 use acacia_core::{Asset, AssetId};
 
 use crate::retarget_authoring::{
-    AnimationClip3D, RetargetEditorSession, RetargetEditorSnapshot, RetargetMapDescriptor,
-    RetargetMapDocument, RetargetMapEdit, Skeleton, UnmappedBonePolicy,
+    AnimationClip3D, RetargetEditorSession, RetargetEditorSnapshot, RetargetMapDescriptor, RetargetMapDocument,
+    RetargetMapEdit, Skeleton, UnmappedBonePolicy,
 };
 
 use super::*;
@@ -31,12 +31,8 @@ impl MapProject {
         session.reload_packages().unwrap();
         let assets = project_dir.join("assets");
         let service = session.project_import_service().unwrap();
-        let source = service
-            .import_file(&rig::write_rig(&assets, "source", 1.0))
-            .unwrap();
-        let target = service
-            .import_file(&rig::write_rig(&assets, "target", 2.0))
-            .unwrap();
+        let source = service.import_file(&rig::write_rig(&assets, "source", 1.0)).unwrap();
+        let target = service.import_file(&rig::write_rig(&assets, "target", 2.0)).unwrap();
         let id_of = |outcome: &acacia_import::ImportOutcome, name: &str| {
             outcome
                 .artifacts
@@ -56,9 +52,7 @@ impl MapProject {
 
     /// Create a map, which opens it, and say which preview that is.
     fn create_map(&mut self) -> PreviewOwner {
-        let created = self
-            .session
-            .create_retarget_map("Walk", self.source, self.target);
+        let created = self.session.create_retarget_map("Walk", self.source, self.target);
         assert!(created.is_success(), "{created:?}");
         let owners = self.session.preview_owners();
         assert_eq!(owners.len(), 1);
@@ -308,18 +302,14 @@ fn a_renamed_rig_takes_the_map_that_binds_it_into_its_reimport() {
     let renamed = project.session.rename_asset(&rig, "Stride.gltf");
     assert!(renamed.is_success(), "{renamed:?}");
     let gltf = std::path::Path::new(project.session.project_path()).join("assets/Stride.gltf");
-    let mut document: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&gltf).unwrap()).unwrap();
+    let mut document: serde_json::Value = serde_json::from_slice(&std::fs::read(&gltf).unwrap()).unwrap();
     document["nodes"][2]["name"] = serde_json::json!("arm");
     std::fs::write(&gltf, serde_json::to_vec(&document).unwrap()).unwrap();
 
     let reimported = project.session.reimport_asset(&rig);
 
     assert!(!reimported.is_success(), "{reimported:?}");
-    assert!(
-        reimported.message.contains("does not exist"),
-        "{reimported:?}"
-    );
+    assert!(reimported.message.contains("does not exist"), "{reimported:?}");
     let panel = project.panel();
     let bones = panel.target_skeleton.unwrap().bones;
     assert!(bones.iter().any(|bone| bone.path == ["root", "joint"]));
@@ -380,10 +370,7 @@ fn a_dirty_draft_outlives_entering_and_leaving_play() {
     .unwrap();
     let asset_id = AssetId::new();
     let mut draft = RetargetEditorSession::new(asset_id, "map.acaciadata".into(), document);
-    let edited = draft
-        .document()
-        .edited(RetargetMapEdit::TranslationScale(2.0))
-        .unwrap();
+    let edited = draft.document().edited(RetargetMapEdit::TranslationScale(2.0)).unwrap();
     draft.replace_draft(edited);
     let owner = session.open_preview("retarget", PreviewSubject::Asset(asset_id), Box::new(draft));
 

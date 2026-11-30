@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
 use crate::{
-    AttachmentOps, Color, GraphicsCapabilities, GraphicsFeatures, LoadOp, MemoryIntent,
-    RenderPassDescriptor, RenderPassPacket, RhiError, RhiResult, StoreOp, TextureFormat,
-    TextureFormatFeatures, TextureUsages, TextureViewDimension,
+    AttachmentOps, Color, GraphicsCapabilities, GraphicsFeatures, LoadOp, MemoryIntent, RenderPassDescriptor,
+    RenderPassPacket, RhiError, RhiResult, StoreOp, TextureFormat, TextureFormatFeatures, TextureUsages,
+    TextureViewDimension,
 };
 
 use super::super::{
@@ -76,8 +76,7 @@ pub fn validate_render_pass_attachments(
             Ok::<_, RhiError>(info.view.format)
         })
         .transpose()?;
-    let (extent, sample_count, layers) =
-        common.ok_or_else(|| invalid("render pass has no attachments"))?;
+    let (extent, sample_count, layers) = common.ok_or_else(|| invalid("render pass has no attachments"))?;
     validate_multiview(descriptor.multiview_mask, layers, capabilities)?;
     Ok(ResolvedRenderPassAttachments {
         colors,
@@ -112,24 +111,13 @@ fn attachment_info(
 ) -> RhiResult<AttachmentInfo> {
     let view = resolver.resolve_texture_view(handle)?;
     if view.range.mip_level_count != 1 {
-        return Err(invalid(format!(
-            "{object} must select exactly one mip level"
-        )));
+        return Err(invalid(format!("{object} must select exactly one mip level")));
     }
-    if !matches!(
-        view.dimension,
-        TextureViewDimension::D2 | TextureViewDimension::D2Array
-    ) {
-        return Err(invalid(format!(
-            "{object} must use a 2D or 2D-array texture view"
-        )));
+    if !matches!(view.dimension, TextureViewDimension::D2 | TextureViewDimension::D2Array) {
+        return Err(invalid(format!("{object} must use a 2D or 2D-array texture view")));
     }
     let texture = resolver.resolve_texture(view.texture)?;
-    if !texture
-        .descriptor
-        .usage
-        .contains(TextureUsages::RENDER_ATTACHMENT)
-    {
+    if !texture.descriptor.usage.contains(TextureUsages::RENDER_ATTACHMENT) {
         return Err(RhiError::UsageMismatch {
             reason: format!("{object} texture lacks RENDER_ATTACHMENT usage"),
         });
@@ -146,20 +134,13 @@ fn attachment_info(
     })
 }
 
-fn validate_color_format(
-    capabilities: &GraphicsCapabilities,
-    info: &AttachmentInfo,
-) -> RhiResult<()> {
+fn validate_color_format(capabilities: &GraphicsCapabilities, info: &AttachmentInfo) -> RhiResult<()> {
     let format = capabilities
         .formats
         .iter()
         .find(|candidate| candidate.format == info.view.format)
         .ok_or_else(|| invalid("color attachment format is unavailable"))?;
-    if info.view.format.is_depth_stencil()
-        || !format
-            .allowed_usages
-            .contains(TextureUsages::RENDER_ATTACHMENT)
-    {
+    if info.view.format.is_depth_stencil() || !format.allowed_usages.contains(TextureUsages::RENDER_ATTACHMENT) {
         return Err(invalid("color attachment format is not color-renderable"));
     }
     Ok(())
@@ -172,14 +153,10 @@ fn validate_depth_stencil(
 ) -> RhiResult<()> {
     let format = info.view.format;
     if !format.is_depth_stencil() {
-        return Err(invalid(
-            "depth/stencil attachment format is not depth/stencil",
-        ));
+        return Err(invalid("depth/stencil attachment format is not depth/stencil"));
     }
-    let selected_depth =
-        format.has_depth_aspect() && info.view.aspect != crate::TextureAspect::StencilOnly;
-    let selected_stencil =
-        format.has_stencil_aspect() && info.view.aspect != crate::TextureAspect::DepthOnly;
+    let selected_depth = format.has_depth_aspect() && info.view.aspect != crate::TextureAspect::StencilOnly;
+    let selected_stencil = format.has_stencil_aspect() && info.view.aspect != crate::TextureAspect::DepthOnly;
     if depth_ops.is_none() && stencil_ops.is_none() {
         return Err(invalid("depth/stencil attachment has no operations"));
     }
@@ -199,9 +176,7 @@ fn validate_depth_stencil(
         if let LoadOp::Clear(value) = ops.load
             && (!value.is_finite() || !(0.0..=1.0).contains(&value))
         {
-            return Err(invalid(
-                "depth clear value must be finite and between zero and one",
-            ));
+            return Err(invalid("depth clear value must be finite and between zero and one"));
         }
         validate_transient_ops(&info.texture, ops, "depth attachment")?;
     }
@@ -226,9 +201,7 @@ fn validate_resolve(
         || source.view.format != destination.view.format
         || source.extent != destination.extent
         || source.layers != destination.layers
-        || !format
-            .features
-            .contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE)
+        || !format.features.contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE)
     {
         return Err(invalid(
             "resolve source and target formats, extents, layers, or sample counts are incompatible",
@@ -253,17 +226,10 @@ fn merge_common(common: &mut Option<([u32; 2], u32, u32)>, info: &AttachmentInfo
     Ok(())
 }
 
-fn register_attachment(
-    info: &AttachmentInfo,
-    used: &mut HashSet<(u64, u32, u32)>,
-) -> RhiResult<()> {
+fn register_attachment(info: &AttachmentInfo, used: &mut HashSet<(u64, u32, u32)>) -> RhiResult<()> {
     let base_layer = info.view.range.base_array_layer;
     for layer in base_layer..base_layer.saturating_add(info.layers) {
-        let key = (
-            info.view.texture.to_bits(),
-            info.view.range.base_mip_level,
-            layer,
-        );
+        let key = (info.view.texture.to_bits(), info.view.range.base_mip_level, layer);
         if !used.insert(key) {
             return Err(invalid("render attachment subresources overlap"));
         }
@@ -271,19 +237,13 @@ fn register_attachment(
     Ok(())
 }
 
-fn validate_multiview(
-    mask: Option<u32>,
-    layers: u32,
-    capabilities: &GraphicsCapabilities,
-) -> RhiResult<()> {
+fn validate_multiview(mask: Option<u32>, layers: u32, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
     match mask {
         None if layers == 1 => Ok(()),
         None => Err(invalid("array-layer render attachments require multiview")),
         Some(mask) => {
             if !capabilities.features.contains(GraphicsFeatures::MULTIVIEW) {
-                return Err(RhiError::RequiredFeatureMissing {
-                    feature: "MULTIVIEW",
-                });
+                return Err(RhiError::RequiredFeatureMissing { feature: "MULTIVIEW" });
             }
             let expected = full_multiview_mask(layers)
                 .ok_or_else(|| invalid("render attachment layer count is invalid for multiview"))?;
@@ -308,9 +268,7 @@ fn full_multiview_mask(layers: u32) -> Option<u32> {
 
 fn validate_color_clear(ops: AttachmentOps<Color>) -> RhiResult<()> {
     if let LoadOp::Clear(color) = ops.load
-        && ![color.r, color.g, color.b, color.a]
-            .into_iter()
-            .all(f64::is_finite)
+        && ![color.r, color.g, color.b, color.a].into_iter().all(f64::is_finite)
     {
         return Err(invalid("color clear values must be finite"));
     }

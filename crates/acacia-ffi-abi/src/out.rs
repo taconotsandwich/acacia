@@ -67,9 +67,7 @@ impl<'a, T: Copy> From<&'a mut T> for Out<'a, T> {
         // cast pointer is valid, aligned and exclusively borrowed for `'a`.
         // `Out` never hands the slot out and only writes whole `T` values, so
         // it stays initialized and `slot` reads a valid `T` after the borrow.
-        Self(Some(unsafe {
-            &mut *ptr::from_mut(slot).cast::<MaybeUninit<T>>()
-        }))
+        Self(Some(unsafe { &mut *ptr::from_mut(slot).cast::<MaybeUninit<T>>() }))
     }
 }
 

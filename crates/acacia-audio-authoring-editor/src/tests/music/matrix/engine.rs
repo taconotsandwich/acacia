@@ -29,11 +29,7 @@ fn in_bank(stage: &Stage, name: &str, text: &str) -> String {
         .world
         .resource::<AudioState>()
         .banks()
-        .insert(
-            bank,
-            name,
-            AudioBankAsset::Event(AssetId::new(), Arc::new(parse(text))),
-        )
+        .insert(bank, name, AudioBankAsset::Event(AssetId::new(), Arc::new(parse(text))))
         .unwrap();
     format!("bank:{}/{name}", bank.0)
 }
@@ -58,10 +54,7 @@ fn moved_to(label: &str, saved: &str) -> Stage {
     stage.set_bpm(480.0);
     let id = stage.play(&playable);
     stage.render(LEAD);
-    stage
-        .events()
-        .set_parameter_label(id, "surface", label)
-        .unwrap();
+    stage.events().set_parameter_label(id, "surface", label).unwrap();
     stage.update();
     stage.render(BAR + 4_000 - LEAD);
     stage
@@ -71,37 +64,16 @@ fn moved_to(label: &str, saved: &str) -> Stage {
 fn a_saved_rule_fires_at_its_own_sync_point_and_a_losing_rules_never_does() {
     let cases = [
         // Both labels win over Any to Any, listed before or after.
-        (
-            "Any -> Any, sync=next_bar\ngrass -> stone, sync=next_beat",
-            BEAT,
-        ),
-        (
-            "grass -> stone, sync=next_bar\nAny -> Any, sync=next_beat",
-            BAR,
-        ),
+        ("Any -> Any, sync=next_bar\ngrass -> stone, sync=next_beat", BEAT),
+        ("grass -> stone, sync=next_bar\nAny -> Any, sync=next_beat", BAR),
         // Either label wins over Any to Any.
-        (
-            "Any -> Any, sync=next_beat\nAny -> stone, sync=next_bar",
-            BAR,
-        ),
-        (
-            "Any -> Any, sync=next_beat\ngrass -> Any, sync=next_bar",
-            BAR,
-        ),
+        ("Any -> Any, sync=next_beat\nAny -> stone, sync=next_bar", BAR),
+        ("Any -> Any, sync=next_beat\ngrass -> Any, sync=next_bar", BAR),
         // A named source and a named destination tie: the first listed wins.
-        (
-            "Any -> stone, sync=next_beat\ngrass -> Any, sync=next_bar",
-            BEAT,
-        ),
-        (
-            "grass -> Any, sync=next_bar\nAny -> stone, sync=next_beat",
-            BAR,
-        ),
+        ("Any -> stone, sync=next_beat\ngrass -> Any, sync=next_bar", BEAT),
+        ("grass -> Any, sync=next_bar\nAny -> stone, sync=next_beat", BAR),
         // A rule for another move does not apply.
-        (
-            "stone -> grass, sync=next_bar\nAny -> Any, sync=next_beat",
-            BEAT,
-        ),
+        ("stone -> grass, sync=next_bar\nAny -> Any, sync=next_beat", BEAT),
     ];
     for (rows, boundary) in cases {
         let saved = typed(&text_of(RULES, rows));
@@ -129,8 +101,7 @@ fn with_no_rule_the_saved_music_moves_at_once() {
 
 #[test]
 fn only_any_matches_the_default_event_on_the_engine_too() {
-    let rows =
-        "grass -> stone, sync=next_bar\nAny -> stone, sync=next_bar\ngrass -> Any, sync=next_beat";
+    let rows = "grass -> stone, sync=next_bar\nAny -> stone, sync=next_bar\ngrass -> Any, sync=next_beat";
     let mut pending = text_of(RULES, rows);
     pending.insert(DEFAULT.to_owned(), STONE.to_owned());
     let stage = moved_to("nothing", &typed(&pending));
@@ -158,10 +129,7 @@ fn with_nothing_to_play_the_segment_retires_at_once_whatever_the_rules_sync() {
 
 #[test]
 fn a_saved_rule_enters_at_its_marker_and_crosses_by_its_fades() {
-    let marked = typed(&text_of(
-        RULES,
-        "grass -> stone, sync=next_beat, marker=mid",
-    ));
+    let marked = typed(&text_of(RULES, "grass -> stone, sync=next_beat, marker=mid"));
     let stage = moved_to("stone", &marked);
     assert_eq!(stage.heard[BEAT - 1], BEAT as u32 - 1);
     // A live seek settles over 96 frames: then the marker's frame is what plays.
@@ -176,10 +144,7 @@ fn a_saved_rule_enters_at_its_marker_and_crosses_by_its_fades() {
     // Halfway through 480 samples, each of the two is at half.
     let halfway = f64::from(stage.heard[BEAT + 240]);
     let expected = 0.5 * (BEAT + 240) as f64 + 0.5 * 240.0;
-    assert!(
-        (halfway - expected).abs() < 64.0,
-        "{halfway} near {expected}"
-    );
+    assert!((halfway - expected).abs() < 64.0, "{halfway} near {expected}");
     assert_eq!(stage.heard[BEAT + 600], 600, "the destination alone");
 }
 

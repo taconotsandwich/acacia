@@ -23,8 +23,7 @@ fn spawn_active_tile(world: &mut World, terrain: Entity) -> Entity {
 }
 
 fn has_collider(world: &World, tile: Entity) -> bool {
-    world.get_component::<Collider3D>(tile).is_some()
-        && world.get_component::<TerrainCollider>(tile).is_some()
+    world.get_component::<Collider3D>(tile).is_some() && world.get_component::<TerrainCollider>(tile).is_some()
 }
 
 #[test]

@@ -33,9 +33,7 @@ fn an_attribute_no_selected_package_declares_is_refused() {
             UiCompileErrorKind::UnknownAttribute {
                 name: "aria-label".into()
             },
-            UiCompileErrorKind::UnknownAttribute {
-                name: "titel".into()
-            },
+            UiCompileErrorKind::UnknownAttribute { name: "titel".into() },
         ]
     );
     assert_eq!(errors.errors()[0].kind.rejected_value(), Some("aria-label"));
@@ -80,12 +78,7 @@ fn a_misspelled_engine_data_attribute_is_refused() {
         .collect();
     assert_eq!(
         refused,
-        [
-            "data-bind-txt",
-            "data-on-stp",
-            "data-item-kee",
-            "data-acacia-name"
-        ]
+        ["data-bind-txt", "data-on-stp", "data-item-kee", "data-acacia-name"]
     );
 }
 
@@ -120,10 +113,7 @@ fn data_on_stop_compiles_to_the_set_of_events_that_end_here() {
 
     let element = first(&compiled);
     assert_eq!(element.on_events, UiEventId::Change.bit());
-    assert_eq!(
-        element.stop_events,
-        UiEventId::Scroll.bit() | UiEventId::Pan.bit()
-    );
+    assert_eq!(element.stop_events, UiEventId::Scroll.bit() | UiEventId::Pan.bit());
 }
 
 #[test]
@@ -163,8 +153,7 @@ fn a_name_no_published_event_spells_is_refused() {
 
 #[test]
 fn an_empty_event_list_is_refused() {
-    let errors = compile(&document("", r#"<div data-on-stop=" "></div>"#))
-        .expect_err("an empty list says nothing");
+    let errors = compile(&document("", r#"<div data-on-stop=" "></div>"#)).expect_err("an empty list says nothing");
 
     assert_eq!(
         kinds(&errors),

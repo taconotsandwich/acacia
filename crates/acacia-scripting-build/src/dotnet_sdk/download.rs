@@ -78,13 +78,10 @@ pub(super) fn fetch_with_idle_timeout(
         .header(ACCEPT_ENCODING, "identity")
         .call()
         .map_err(|error| {
-            control
-                .check()
-                .err()
-                .unwrap_or_else(|| DotnetSdkError::Network {
-                    url: manifest.url.clone(),
-                    detail: error.to_string(),
-                })
+            control.check().err().unwrap_or_else(|| DotnetSdkError::Network {
+                url: manifest.url.clone(),
+                detail: error.to_string(),
+            })
         })?;
     body_idle.arm();
     let status = response.status().as_u16();
@@ -124,15 +121,11 @@ pub(super) fn fetch_with_idle_timeout(
 }
 
 fn validate_download_url(manifest: &ResolvedManifest) -> Result<(), DotnetSdkError> {
-    if manifest
-        .url
-        .starts_with("https://builds.dotnet.microsoft.com/")
-    {
+    if manifest.url.starts_with("https://builds.dotnet.microsoft.com/") {
         return Ok(());
     }
     if manifest.allow_loopback_http
-        && (manifest.url.starts_with("http://127.0.0.1:")
-            || manifest.url.starts_with("http://[::1]:"))
+        && (manifest.url.starts_with("http://127.0.0.1:") || manifest.url.starts_with("http://[::1]:"))
     {
         return Ok(());
     }
@@ -141,10 +134,7 @@ fn validate_download_url(manifest: &ResolvedManifest) -> Result<(), DotnetSdkErr
     ))
 }
 
-fn validate_response_headers(
-    response: &ureq::http::Response<ureq::Body>,
-    url: &str,
-) -> Result<(), DotnetSdkError> {
+fn validate_response_headers(response: &ureq::http::Response<ureq::Body>, url: &str) -> Result<(), DotnetSdkError> {
     if let Some(encoding) = response
         .headers()
         .get(CONTENT_ENCODING)
@@ -207,11 +197,7 @@ fn create_temp_archive(directory: &Path) -> Result<(DownloadedArchive, File), Do
             Ok(file) => return Ok((DownloadedArchive { path }, file)),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(source) => {
-                return Err(DotnetSdkError::io(
-                    "create temporary SDK archive",
-                    path,
-                    source,
-                ));
+                return Err(DotnetSdkError::io("create temporary SDK archive", path, source));
             }
         }
     }

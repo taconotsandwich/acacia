@@ -120,18 +120,12 @@ fn manually_clustered_chain(mut mesh: NavMesh3D) -> NavMesh3D {
     ];
     let polys = vec![
         // t0: (0,1,2). Edge (1,2) (slot 1) shared with t1.
-        make_triangle(
-            [0, 1, 2],
-            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
-        ),
+        make_triangle([0, 1, 2], [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL]),
         // t1: (1,3,2). Edge (1,3) (slot 0) shared with t2; edge (2,1) (slot 2)
         // shared with t0.
         make_triangle([1, 3, 2], [2, NavMeshPolygon3D::SENTINEL, 0]),
         // t2: (1,4,3). Edge (3,1) (slot 2) shared with t1.
-        make_triangle(
-            [1, 4, 3],
-            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1],
-        ),
+        make_triangle([1, 4, 3], [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1]),
     ];
     let area_ids = vec![
         acacia_navigation::area::AREA_WALKABLE,
@@ -179,12 +173,10 @@ fn force_clusters(mesh: &mut NavMesh3D, ids: &[u16]) {
     let cluster_section_start = compute_cluster_section_start(mesh);
     // The cluster_count is the first u32 of the cluster section.
     let cluster_count = (ids.iter().copied().max().unwrap_or(0) as u32) + 1;
-    blob[cluster_section_start..cluster_section_start + 4]
-        .copy_from_slice(&cluster_count.to_le_bytes());
+    blob[cluster_section_start..cluster_section_start + 4].copy_from_slice(&cluster_count.to_le_bytes());
     // Next u32 is the cluster_ids length, followed by cluster_ids_len * u16.
     let cluster_ids_len = ids.len() as u32;
-    blob[cluster_section_start + 4..cluster_section_start + 8]
-        .copy_from_slice(&cluster_ids_len.to_le_bytes());
+    blob[cluster_section_start + 4..cluster_section_start + 8].copy_from_slice(&cluster_ids_len.to_le_bytes());
     let base = cluster_section_start + 8;
     let ids_bytes: Vec<u8> = ids.iter().flat_map(|c| c.to_le_bytes()).collect();
     // The original cluster_ids bytes occupied 2*ids.len() bytes; replace

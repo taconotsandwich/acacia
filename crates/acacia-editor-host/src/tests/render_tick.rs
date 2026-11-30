@@ -34,11 +34,7 @@ fn metrics() -> EditorSurfaceMetrics {
 
 /// One tick against the snapshot the session publishes just before it, as
 /// the session thread's ticks are.
-fn tick(
-    render: &RenderCoordinator,
-    session: &mut EditorSession,
-    dock: &DockState,
-) -> EditorFrameUpdate {
+fn tick(render: &RenderCoordinator, session: &mut EditorSession, dock: &DockState) -> EditorFrameUpdate {
     let published = session.publish_snapshot();
     render.tick_visible(
         session,
@@ -82,10 +78,7 @@ fn tick_game_view(
         &published,
         dock,
         &ViewportInput::default(),
-        EditorSurfaceMetrics {
-            game_view,
-            ..metrics()
-        },
+        EditorSurfaceMetrics { game_view, ..metrics() },
         Instant::now(),
     )
 }
@@ -224,10 +217,7 @@ fn a_running_game_view_gives_play_its_size_and_display_scale() {
         Some(RenderBufferMetrics::new(640, 360, 2.0)),
     );
     let sent = viewports.lock().unwrap().last().copied().unwrap();
-    assert_eq!(
-        (sent.width, sent.height, sent.scale_factor),
-        (640, 360, 2.0)
-    );
+    assert_eq!((sent.width, sent.height, sent.scale_factor), (640, 360, 2.0));
     session.exit_play_mode().unwrap();
     render.shutdown();
 }
@@ -243,13 +233,7 @@ fn failed_runtime_step_publishes_stopped_state_and_error_in_the_same_tick() {
     let update = tick(&render, &mut session, &DockState::new());
     assert!(update.play_state.can_enter());
     assert!(!session.play_backend_active());
-    assert!(
-        update
-            .surfaces
-            .play_error
-            .unwrap()
-            .contains("step callback failed")
-    );
+    assert!(update.surfaces.play_error.unwrap().contains("step callback failed"));
     render.shutdown();
 }
 
@@ -307,10 +291,7 @@ fn a_default_profiler_tab_does_not_drive_the_viewport() {
     assert!(dock.float_panel(PROFILER));
     assert!(dock.is_viewport_visible() && dock.is_profiler_visible());
     for _ in 0..128 {
-        if !tick(&render, &mut session, &dock)
-            .surfaces
-            .renderer_advanced
-        {
+        if !tick(&render, &mut session, &dock).surfaces.renderer_advanced {
             break;
         }
     }
@@ -344,11 +325,7 @@ fn the_profiler_does_not_draw_a_viewport_the_frontend_never_measured() {
     let mut dock = DockState::new();
     dock.select_panel(ASSET_PREVIEW);
     dock.open_or_select_panel(PROFILER);
-    assert!(
-        !tick(&render, &mut session, &dock)
-            .surfaces
-            .renderer_advanced
-    );
+    assert!(!tick(&render, &mut session, &dock).surfaces.renderer_advanced);
     assert_eq!(render.viewport_size(), (1, 1));
     render.shutdown();
 }
@@ -361,10 +338,7 @@ fn paused_profiler_refreshes_selection_without_advancing_the_renderer() {
     dock.select_panel(ASSET_PREVIEW);
     dock.open_or_select_panel(PROFILER);
     render.set_profiling_enabled(false);
-    session
-        .presentation_mut()
-        .profiler
-        .select_frame(u64::MAX - 1);
+    session.presentation_mut().profiler.select_frame(u64::MAX - 1);
     for _ in 0..8 {
         tick(&render, &mut session, &dock);
     }
@@ -386,11 +360,7 @@ fn an_idle_viewport_collects_no_debug_stats() {
     let mut dock = DockState::new();
     measure_viewport(&render, &mut session, &dock);
     assert!(dock.float_panel(GAME_VIEW) && dock.float_panel(ASSET_PREVIEW));
-    assert!(
-        dock.is_viewport_visible()
-            && dock.is_game_view_visible()
-            && dock.is_asset_preview_visible()
-    );
+    assert!(dock.is_viewport_visible() && dock.is_game_view_visible() && dock.is_asset_preview_visible());
     let walks = DEBUG_STATS_CALLS.with(std::cell::Cell::get);
     for _ in 0..4 {
         tick(&render, &mut session, &dock);
@@ -444,11 +414,7 @@ fn the_game_view_offers_the_players_window_size_and_a_free_size() {
     );
     assert!(render.set_game_view_profile(&mut session, 0));
     tick_game_view(&render, &mut session, &dock, view);
-    assert_eq!(
-        render.game_view_size(),
-        (1000, 800),
-        "a free size is the view's own"
-    );
+    assert_eq!(render.game_view_size(), (1000, 800), "a free size is the view's own");
     assert!(!render.set_game_view_profile(&mut session, -1));
     assert!(
         !render.set_game_view_profile(&mut session, 12),

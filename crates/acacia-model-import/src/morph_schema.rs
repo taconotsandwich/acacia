@@ -173,8 +173,7 @@ pub fn is_csharp_identifier(value: &str) -> bool {
     if !(first == '_' || first.is_alphabetic()) {
         return false;
     }
-    characters.all(|character| character == '_' || character.is_alphanumeric())
-        && !is_csharp_keyword(value)
+    characters.all(|character| character == '_' || character.is_alphanumeric()) && !is_csharp_keyword(value)
 }
 
 /// The override for `node_name` if it has one, else the derived name. Both are

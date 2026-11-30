@@ -7,8 +7,7 @@ use acacia_audio::{AudioProcessorsInspection, DspValue};
 use acacia_audio_session_editor::document::merge_document;
 
 use super::rack::{
-    ParamPlace, TOP_MIX_LIVE, descriptor, editable_kind, effect_kind, effect_text, param_place,
-    parameter_value,
+    ParamPlace, TOP_MIX_LIVE, descriptor, editable_kind, effect_kind, effect_text, param_place, parameter_value,
 };
 
 /// The most effects a chain can run.
@@ -27,10 +26,7 @@ fn chain_of(table: &toml::Table) -> Vec<toml::Value> {
 }
 
 /// The document with `change` made to its chain.
-fn rewrite(
-    text: &str,
-    change: impl FnOnce(&mut Vec<toml::Value>) -> Result<(), String>,
-) -> Result<String, String> {
+fn rewrite(text: &str, change: impl FnOnce(&mut Vec<toml::Value>) -> Result<(), String>) -> Result<String, String> {
     let before = file(text)?;
     let mut after = before.clone();
     let mut chain = chain_of(&before);
@@ -111,12 +107,7 @@ pub fn voice_set_bypass(text: &str, index: usize, bypass: bool) -> Result<String
     })
 }
 
-fn set_builtin(
-    effect: &mut toml::Table,
-    index: usize,
-    name: &str,
-    value: f64,
-) -> Result<(), String> {
+fn set_builtin(effect: &mut toml::Table, index: usize, name: &str, value: f64) -> Result<(), String> {
     let kind = editable_kind(effect, index)?;
     let number = match parameter_value(descriptor(kind, name)?, value)? {
         DspValue::Float(number) => toml::Value::Float(f64::from(number)),
@@ -130,9 +121,9 @@ fn set_builtin(
             effect.insert(key, number.clone());
         }
         ParamPlace::Band(which, key) => {
-            let bands = effect.entry("bands").or_insert_with(|| {
-                toml::Value::Array(vec![toml::Value::Table(toml::Table::new()); 3])
-            });
+            let bands = effect
+                .entry("bands")
+                .or_insert_with(|| toml::Value::Array(vec![toml::Value::Table(toml::Table::new()); 3]));
             let table = bands
                 .get_mut(which)
                 .and_then(toml::Value::as_table_mut)
@@ -160,10 +151,7 @@ fn dsp_value_toml(value: &DspValue<'_>) -> Result<toml::Value, String> {
             row.insert("Float".to_string(), toml::Value::Float(f64::from(*number)));
         }
         DspValue::Integer(number) => {
-            row.insert(
-                "Integer".to_string(),
-                toml::Value::Integer(i64::from(*number)),
-            );
+            row.insert("Integer".to_string(), toml::Value::Integer(i64::from(*number)));
         }
         DspValue::Boolean(on) => {
             row.insert("Boolean".to_string(), toml::Value::Boolean(*on));
@@ -180,9 +168,7 @@ fn set_registered(
     value: f64,
     processors: Option<&AudioProcessorsInspection>,
 ) -> Result<(), String> {
-    let refused = |why: &str| {
-        format!("{processor} {why}, so its parameters are unknown. Its values stay as written.")
-    };
+    let refused = |why: &str| format!("{processor} {why}, so its parameters are unknown. Its values stay as written.");
     let processors = processors.ok_or_else(|| refused("was not checked: no game answered"))?;
     let factory = processors
         .factories
@@ -243,25 +229,17 @@ fn availability(processor: &str, processors: Option<&AudioProcessorsInspection>)
     let Some(processors) = processors else {
         return "not checked: no game answered".to_string();
     };
-    match processors
-        .factories
-        .iter()
-        .find(|factory| factory.name == processor)
-    {
+    match processors.factories.iter().find(|factory| factory.name == processor) {
         Some(factory) => format!(
             "available, live {}, faults {}",
             factory.live_instances, factory.fault_count
         ),
-        None => "missing: no processor of that name is registered; its values stay as written"
-            .to_string(),
+        None => "missing: no processor of that name is registered; its values stay as written".to_string(),
     }
 }
 
 /// The chain, with what the game has of each registered processor.
-pub fn voice_chain_text(
-    text: &str,
-    processors: Option<&AudioProcessorsInspection>,
-) -> Result<String, String> {
+pub fn voice_chain_text(text: &str, processors: Option<&AudioProcessorsInspection>) -> Result<String, String> {
     let chain = chain_of(&file(text)?);
     if chain.is_empty() {
         return Ok("No effects on this event's voices.".to_string());

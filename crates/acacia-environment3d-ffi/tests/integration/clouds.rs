@@ -1,9 +1,7 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_environment::VolumetricClouds;
-use acacia_environment3d_ffi::{
-    FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set,
-};
+use acacia_environment3d_ffi::{FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -101,10 +99,7 @@ fn clouds_ffi_checks_pointers_and_boolean_before_world_access() {
         acacia_environment_clouds_set(FfiEntity(1), Some(&data)),
         StatusCode::InvalidArgument
     );
-    assert_eq!(
-        peek_last_error(),
-        "VolumetricClouds cast_shadows must be zero or one"
-    );
+    assert_eq!(peek_last_error(), "VolumetricClouds cast_shadows must be zero or one");
     assert_eq!(
         acacia_environment_clouds_set(FfiEntity(1), None),
         StatusCode::InvalidArgument

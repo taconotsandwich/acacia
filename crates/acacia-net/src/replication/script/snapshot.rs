@@ -5,10 +5,7 @@ use acacia_scripting_core::script_packet::{MAX_DYNAMIC_FIELD_BYTES, MAX_FIXED_BL
 use super::super::entity::NetworkEntityId;
 use super::catalog::ScriptFieldStorage;
 use super::error::{ScriptReplicationError, nonzero_u64};
-use super::{
-    MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
-    MAX_SCRIPT_SNAPSHOT_BYTES,
-};
+use super::{MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, MAX_SCRIPT_SNAPSHOT_BYTES};
 
 const SCRIPT_SNAPSHOT_MAGIC: [u8; 4] = *b"ACSR";
 pub(super) const SCRIPT_SNAPSHOT_V1: u16 = 1;
@@ -86,9 +83,7 @@ impl ScriptReferenceAttachment {
             return Err(ScriptReplicationError::EmptyReferenceAttachment);
         }
         if bytes.len() > MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES {
-            return Err(ScriptReplicationError::ReferenceAttachmentLimit {
-                actual: bytes.len(),
-            });
+            return Err(ScriptReplicationError::ReferenceAttachmentLimit { actual: bytes.len() });
         }
         Ok(Self { bytes })
     }
@@ -122,9 +117,7 @@ impl ScriptSnapshot {
         reference_attachment: Option<ScriptReferenceAttachment>,
     ) -> Result<Self, ScriptReplicationError> {
         if fields.len() > MAX_SCRIPT_FIELDS_PER_SNAPSHOT {
-            return Err(ScriptReplicationError::FieldCountLimit {
-                actual: fields.len(),
-            });
+            return Err(ScriptReplicationError::FieldCountLimit { actual: fields.len() });
         }
         validate_field_order(&fields)?;
         let snapshot = Self {
@@ -185,9 +178,7 @@ impl ScriptSnapshot {
     }
 }
 
-pub(super) fn validate_field_order(
-    fields: &[ScriptFieldRecord],
-) -> Result<(), ScriptReplicationError> {
+pub(super) fn validate_field_order(fields: &[ScriptFieldRecord]) -> Result<(), ScriptReplicationError> {
     for pair in fields.windows(2) {
         if pair[0].field_id == pair[1].field_id {
             return Err(ScriptReplicationError::DuplicateField {
@@ -204,9 +195,7 @@ pub(super) fn validate_field_order(
     Ok(())
 }
 
-pub fn encode_script_snapshot(
-    snapshot: &ScriptSnapshot,
-) -> Result<Vec<u8>, ScriptReplicationError> {
+pub fn encode_script_snapshot(snapshot: &ScriptSnapshot) -> Result<Vec<u8>, ScriptReplicationError> {
     let encoded_len = snapshot.encoded_len()?;
     let mut output = Vec::with_capacity(encoded_len);
     output.extend_from_slice(&SCRIPT_SNAPSHOT_MAGIC);
@@ -244,9 +233,7 @@ pub fn encode_script_snapshot(
 
 pub fn decode_script_snapshot(bytes: &[u8]) -> Result<ScriptSnapshot, ScriptReplicationError> {
     if bytes.len() > MAX_SCRIPT_SNAPSHOT_BYTES {
-        return Err(ScriptReplicationError::SnapshotBytesLimit {
-            actual: bytes.len(),
-        });
+        return Err(ScriptReplicationError::SnapshotBytesLimit { actual: bytes.len() });
     }
     let mut reader = SnapshotReader::new(bytes);
     if reader.take(4)? != SCRIPT_SNAPSHOT_MAGIC {
@@ -260,24 +247,19 @@ pub fn decode_script_snapshot(bytes: &[u8]) -> Result<ScriptSnapshot, ScriptRepl
     if flags & !SCRIPT_SNAPSHOT_FLAG_REFERENCE_ATTACHMENT != 0 {
         return Err(ScriptReplicationError::ReservedSnapshotFlags { flags });
     }
-    let entity =
-        NetworkEntityId::new(reader.read_u64()?).ok_or(ScriptReplicationError::ZeroIdentity {
-            field: "network entity ID",
-        })?;
+    let entity = NetworkEntityId::new(reader.read_u64()?).ok_or(ScriptReplicationError::ZeroIdentity {
+        field: "network entity ID",
+    })?;
     let script_type_id = reader.read_u64()?;
     let layout_id = reader.read_u64()?;
     let network_schema_id = reader.read_u64()?;
     let field_count = reader.read_u32()? as usize;
     if field_count > MAX_SCRIPT_FIELDS_PER_SNAPSHOT {
-        return Err(ScriptReplicationError::FieldCountLimit {
-            actual: field_count,
-        });
+        return Err(ScriptReplicationError::FieldCountLimit { actual: field_count });
     }
     let attachment_len = reader.read_u32()? as usize;
     if attachment_len > MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES {
-        return Err(ScriptReplicationError::ReferenceAttachmentLimit {
-            actual: attachment_len,
-        });
+        return Err(ScriptReplicationError::ReferenceAttachmentLimit { actual: attachment_len });
     }
     let has_attachment = flags & SCRIPT_SNAPSHOT_FLAG_REFERENCE_ATTACHMENT != 0;
     if has_attachment != (attachment_len != 0) {
@@ -314,8 +296,7 @@ pub fn decode_script_snapshot(bytes: &[u8]) -> Result<ScriptSnapshot, ScriptRepl
         fields.push(ScriptFieldRecord::try_new(
             field_id,
             storage,
-            acacia_script_fields::ReplicationPolicy::from_wire_bits(policy)
-                .expect("validated replicated policy"),
+            acacia_script_fields::ReplicationPolicy::from_wire_bits(policy).expect("validated replicated policy"),
             field_bytes,
         )?);
     }
@@ -352,20 +333,20 @@ impl<'a> SnapshotReader<'a> {
     }
 
     fn take(&mut self, count: usize) -> Result<&'a [u8], ScriptReplicationError> {
-        let end =
-            self.offset
-                .checked_add(count)
-                .ok_or(ScriptReplicationError::TruncatedSnapshot {
-                    offset: self.offset,
-                    needed: count,
-                })?;
-        let value =
-            self.bytes
-                .get(self.offset..end)
-                .ok_or(ScriptReplicationError::TruncatedSnapshot {
-                    offset: self.offset,
-                    needed: count,
-                })?;
+        let end = self
+            .offset
+            .checked_add(count)
+            .ok_or(ScriptReplicationError::TruncatedSnapshot {
+                offset: self.offset,
+                needed: count,
+            })?;
+        let value = self
+            .bytes
+            .get(self.offset..end)
+            .ok_or(ScriptReplicationError::TruncatedSnapshot {
+                offset: self.offset,
+                needed: count,
+            })?;
         self.offset = end;
         Ok(value)
     }
@@ -375,21 +356,15 @@ impl<'a> SnapshotReader<'a> {
     }
 
     fn read_u16(&mut self) -> Result<u16, ScriptReplicationError> {
-        Ok(u16::from_le_bytes(
-            self.take(2)?.try_into().expect("two-byte slice"),
-        ))
+        Ok(u16::from_le_bytes(self.take(2)?.try_into().expect("two-byte slice")))
     }
 
     fn read_u32(&mut self) -> Result<u32, ScriptReplicationError> {
-        Ok(u32::from_le_bytes(
-            self.take(4)?.try_into().expect("four-byte slice"),
-        ))
+        Ok(u32::from_le_bytes(self.take(4)?.try_into().expect("four-byte slice")))
     }
 
     fn read_u64(&mut self) -> Result<u64, ScriptReplicationError> {
-        Ok(u64::from_le_bytes(
-            self.take(8)?.try_into().expect("eight-byte slice"),
-        ))
+        Ok(u64::from_le_bytes(self.take(8)?.try_into().expect("eight-byte slice")))
     }
 
     const fn remaining(&self) -> usize {

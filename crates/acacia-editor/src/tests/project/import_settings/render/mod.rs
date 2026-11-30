@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_asset::{
-    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
-    ImporterSettingsSchema,
+    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings, ImporterSettingsSchema,
 };
 
 use super::{ResolvedImportSettings, render_import_settings};
@@ -26,10 +25,7 @@ fn renderer_flattens_objects_and_assigns_deterministic_widget_contracts() {
                 },
                 ImporterSettingValue::Table(BTreeMap::from([
                     ("enabled".to_string(), ImporterSettingValue::Boolean(true)),
-                    (
-                        "mode".to_string(),
-                        ImporterSettingValue::String("lossless".to_string()),
-                    ),
+                    ("mode".to_string(), ImporterSettingValue::String("lossless".to_string())),
                 ])),
             )
             .unwrap(),
@@ -80,12 +76,7 @@ fn renderer_flattens_objects_and_assigns_deterministic_widget_contracts() {
     assert_eq!(
         contracts,
         [
-            (
-                "Import",
-                "Compression / Enabled",
-                "/compression/enabled",
-                "bool"
-            ),
+            ("Import", "Compression / Enabled", "/compression/enabled", "bool"),
             ("Import", "Compression / Mode", "/compression/mode", "enum"),
             ("Import", "Limit", "/limit", "int"),
             ("Import", "Offset", "/offset", "text"),
@@ -119,10 +110,7 @@ fn renderer_uses_strict_compact_json_for_array_and_map_settings() {
                         maximum: None,
                     }),
                 },
-                ImporterSettingValue::Table(BTreeMap::from([(
-                    "idle".to_string(),
-                    ImporterSettingValue::Float(0.5),
-                )])),
+                ImporterSettingValue::Table(BTreeMap::from([("idle".to_string(), ImporterSettingValue::Float(0.5))])),
             )
             .unwrap(),
         ),
@@ -145,11 +133,7 @@ fn renderer_uses_strict_compact_json_for_array_and_map_settings() {
 fn renderer_rejects_incomplete_settings_instead_of_merging_defaults() {
     let schema = ImporterSettingsSchema::new([(
         "enabled",
-        ImporterSettingField::new(
-            ImporterSettingType::Boolean,
-            ImporterSettingValue::Boolean(true),
-        )
-        .unwrap(),
+        ImporterSettingField::new(ImporterSettingType::Boolean, ImporterSettingValue::Boolean(true)).unwrap(),
     )])
     .unwrap();
     let settings = ImporterSettings::empty();

@@ -16,9 +16,7 @@ struct State<H, S> {
 }
 
 impl MixerGraphClip {
-    fn snapshot(
-        &self,
-    ) -> Result<State<BorrowedSampleBits<'_>, BorrowedSnapshot<'_>>, DspSnapshotError> {
+    fn snapshot(&self) -> Result<State<BorrowedSampleBits<'_>, BorrowedSnapshot<'_>>, DspSnapshotError> {
         Ok(State {
             sample_rate: self.sample_rate,
             source_rate: self.voice.clip_sample_rate,
@@ -40,10 +38,7 @@ impl MixerGraphClip {
             .map_err(|_| DspSnapshotError::InvalidState)
     }
 
-    pub fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, DspSnapshotError> {
+    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         acacia_audio_effects::dsp::snapshot::write_value((*b"GCLP", self.snapshot()?), output)
     }
 
@@ -63,11 +58,8 @@ impl MixerGraphClip {
         {
             return Err(DspSnapshotError::InvalidState);
         }
-        acacia_audio_core::resample::ResampleHistory::validate_recorded(
-            &saved.history,
-            saved.channels,
-        )
-        .map_err(|_| DspSnapshotError::InvalidState)?;
+        acacia_audio_core::resample::ResampleHistory::validate_recorded(&saved.history, saved.channels)
+            .map_err(|_| DspSnapshotError::InvalidState)?;
         match (&mut self.voice.sample_source, saved.source) {
             (VoiceSampleSource::Buffer(_), None) => {}
             (VoiceSampleSource::Stream(source), Some(history)) => source.load_snapshot(&history)?,

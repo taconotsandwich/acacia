@@ -58,9 +58,7 @@ enum Operation {
 
 pub(crate) fn answer(request: &EditorHostRequest) -> EditorHostResponse {
     let result = string_arg(request, "request").and_then(|text| {
-        execute(&text).map_err(|error| {
-            EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error)
-        })
+        execute(&text).map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error))
     });
     match result {
         Ok(value) => EditorHostResponse::success(Some(value.to_string().into())),
@@ -71,14 +69,10 @@ pub(crate) fn answer(request: &EditorHostRequest) -> EditorHostResponse {
 fn execute(text: &str) -> Result<Value, String> {
     let request: Request = serde_json::from_str(text).map_err(|error| error.to_string())?;
     let mut data = match &request.operation {
-        Operation::FromSource { source } => {
-            TileData3D::from_source(source).map_err(|error| error.to_string())?
-        }
+        Operation::FromSource { source } => TileData3D::from_source(source).map_err(|error| error.to_string())?,
         _ => match request.bytes {
-            Some(bytes) => {
-                TileData3D::from_bytes(&BASE64.decode(bytes).map_err(|error| error.to_string())?)
-                    .map_err(|error| error.to_string())?
-            }
+            Some(bytes) => TileData3D::from_bytes(&BASE64.decode(bytes).map_err(|error| error.to_string())?)
+                .map_err(|error| error.to_string())?,
             None if matches!(&request.operation, Operation::New) => TileData3D::new(),
             None => return Err("TileData3D operations require encoded bytes".into()),
         },
@@ -112,9 +106,7 @@ fn execute(text: &str) -> Result<Value, String> {
             None
         }
         Operation::Cells => Some(json!(
-            data.used_cells()
-                .map(|(cell, _)| cell.to_array())
-                .collect::<Vec<_>>()
+            data.used_cells().map(|(cell, _)| cell.to_array()).collect::<Vec<_>>()
         )),
         Operation::Resize { position, size } => {
             data.resize_bounds(bounds(position, size)?);
@@ -165,8 +157,7 @@ fn execute(text: &str) -> Result<Value, String> {
 }
 
 fn bounds(position: [i32; 3], size: [i32; 3]) -> Result<BoundsInt, String> {
-    BoundsInt::try_new(position.into(), size.into())
-        .ok_or_else(|| "Cell bounds are not representable".into())
+    BoundsInt::try_new(position.into(), size.into()).ok_or_else(|| "Cell bounds are not representable".into())
 }
 
 fn tile_value(tile: i32, orientation: u8) -> Result<TileCell3D, String> {

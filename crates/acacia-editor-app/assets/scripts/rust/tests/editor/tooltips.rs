@@ -14,9 +14,8 @@ pub(super) fn rest(app: &mut App, point: [f32; 2]) {
 pub(super) fn shown(app: &App, entity: acacia_core::Entity) -> Option<(String, Vec<String>)> {
     let store = app.world.resource::<UiDocumentStore>();
     let view = store.get(entity).unwrap().view();
-    let mut open = (0..view.len() as u32).filter(|&node| {
-        view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip")
-    });
+    let mut open = (0..view.len() as u32)
+        .filter(|&node| view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip"));
     let tooltip = open.next()?;
     assert_eq!(open.next(), None, "one tooltip at a time");
     Some((words(view, tooltip), view.classes(tooltip).to_vec()))
@@ -24,17 +23,10 @@ pub(super) fn shown(app: &App, entity: acacia_core::Entity) -> Option<(String, V
 
 /// The words a tooltip shows.
 fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
-    if view
-        .classes(node)
-        .iter()
-        .any(|class| class == "tooltip-text")
-    {
+    if view.classes(node).iter().any(|class| class == "tooltip-text") {
         return text(view, node);
     }
-    view.children(node)
-        .iter()
-        .map(|&child| words(view, child))
-        .collect()
+    view.children(node).iter().map(|&child| words(view, child)).collect()
 }
 
 /// The text of `node` and everything inside it.
@@ -46,24 +38,14 @@ fn text(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
 }
 
 /// The words shown while the pointer rests on the middle of `element`.
-pub(super) fn hint(
-    app: &mut App,
-    entity: acacia_core::Entity,
-    element: acacia_ui_api::UiElementId,
-) -> Option<String> {
+pub(super) fn hint(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> Option<String> {
     let point = hierarchy::center(app, entity, element);
     rest(app, point);
     shown(app, entity).map(|(words, _)| words)
 }
 
 /// The element `local` of the item `key` of the collection `view`.
-fn item(
-    app: &App,
-    entity: acacia_core::Entity,
-    view: &str,
-    key: &str,
-    local: &str,
-) -> acacia_ui_api::UiElementId {
+fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UiElementId {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -201,11 +183,7 @@ fn splitters_offer_to_resize_on_their_own_side() {
         rest(&mut app, point);
         let (words, classes) = shown(&app, entity).unwrap();
         assert_eq!(words, "Drag to resize panels");
-        let side = if vertical {
-            "vertical-tip"
-        } else {
-            "horizontal-tip"
-        };
+        let side = if vertical { "vertical-tip" } else { "horizontal-tip" };
         assert!(classes.iter().any(|class| class == side), "{classes:?}");
     }
     app.shutdown().unwrap();
@@ -217,9 +195,7 @@ fn splitters_offer_to_resize_on_their_own_side() {
 #[test]
 fn inspector_chevrons_and_fields_say_what_they_do() {
     crate::initialize_editor_registry();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -240,9 +216,7 @@ fn inspector_chevrons_and_fields_say_what_they_do() {
                 },
             ),
         ] {
-            descriptor
-                .fields
-                .push(acacia_api_desc::field_descriptor!(key, key, ty));
+            descriptor.fields.push(acacia_api_desc::field_descriptor!(key, key, ty));
         }
         let mut manifest = acacia_api_manifest::DescriptorManifest::new();
         manifest.components.push(descriptor);
@@ -250,28 +224,18 @@ fn inspector_chevrons_and_fields_say_what_they_do() {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(
-            session
-                .attach_component_to_node(&node, "Hints")
-                .is_success()
-        );
+        assert!(session.attach_component_to_node(&node, "Hints").is_success());
         session
     })
     .unwrap();
     let (mut app, thread, entity) = fixture_from(thread);
     let rows = fields::panel(&thread).rows;
-    for (key, local, verb) in [
-        ("flag", "field-toggle", "Toggle"),
-        ("mode", "field-picker", "Choose"),
-    ] {
+    for (key, local, verb) in [("flag", "field-toggle", "Toggle"), ("mode", "field-picker", "Choose")] {
         let index = rows.iter().position(|row| row.field_key == key).unwrap();
         let row = rows[index].clone();
         fields::scroll(&mut app, entity, index as f32 * 26.0);
         let control = fields::element(&app, entity, &row, local);
-        assert_eq!(
-            hint(&mut app, entity, control),
-            Some(format!("{verb} {}", row.name))
-        );
+        assert_eq!(hint(&mut app, entity, control), Some(format!("{verb} {}", row.name)));
     }
     let index = rows
         .iter()

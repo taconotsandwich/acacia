@@ -11,9 +11,9 @@ mod replay;
 pub mod snapshot;
 
 pub use replay::{
-    DEFAULT_REPLAY_MAX_PAYLOAD_BYTES, DEFAULT_REPLAY_MAX_STEPS, SESSION_LOG_FORMAT_VERSION,
-    SessionReplayEntry, SessionReplayLog, SessionReplayMismatch, SessionReplayOptions,
-    SessionReplayReport, record_session_line, replay_session_log,
+    DEFAULT_REPLAY_MAX_PAYLOAD_BYTES, DEFAULT_REPLAY_MAX_STEPS, SESSION_LOG_FORMAT_VERSION, SessionReplayEntry,
+    SessionReplayLog, SessionReplayMismatch, SessionReplayOptions, SessionReplayReport, record_session_line,
+    replay_session_log,
 };
 
 pub fn session_error_json(message: &str) -> String {
@@ -60,11 +60,7 @@ pub fn session_line_from_response(response: EditorHostResponse) -> SessionLineOu
     SessionLineOutcome { json, hints }
 }
 
-pub fn dispatch_session_line(
-    host: &EditorHost,
-    session: &mut EditorSession,
-    line: &str,
-) -> SessionLineOutcome {
+pub fn dispatch_session_line(host: &EditorHost, session: &mut EditorSession, line: &str) -> SessionLineOutcome {
     session_line_from_response(host.dispatch_json_response(session, line))
 }
 

@@ -49,12 +49,7 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
     Shorthand {
         name: "padding",
         expand: expand_padding,
-        longhands: &[
-            "padding-top",
-            "padding-right",
-            "padding-bottom",
-            "padding-left",
-        ],
+        longhands: &["padding-top", "padding-right", "padding-bottom", "padding-left"],
     },
     Shorthand {
         name: "border-width",
@@ -163,10 +158,7 @@ fn expand_flex<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
 fn expand_gap<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let row = parse_gap(input)?;
     let column = input.try_parse(parse_gap).unwrap_or(row);
-    Ok(vec![
-        CssProperty::RowGap(row),
-        CssProperty::ColumnGap(column),
-    ])
+    Ok(vec![CssProperty::RowGap(row), CssProperty::ColumnGap(column)])
 }
 
 /// `transition: none | <single-transition>#`.
@@ -281,9 +273,7 @@ fn expand_border_color<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, (
 // border-image (nine-slice)
 // ---------------------------------------------------------------------------
 
-pub(crate) fn parse_border_image_slice_value<'i>(
-    input: &mut Parser<'i>,
-) -> Result<BorderImageSliceValue, ()> {
+pub(crate) fn parse_border_image_slice_value<'i>(input: &mut Parser<'i>) -> Result<BorderImageSliceValue, ()> {
     if let Ok(pct) = input.try_parse(|i| i.expect_percentage()) {
         return Ok(BorderImageSliceValue::Percent(pct * 100.0));
     }
@@ -302,9 +292,7 @@ pub(crate) fn sides_from_four<T>((t, r, b, l): (T, T, T, T)) -> Sides<T> {
 
 /// `border-image-slice`: 1-4 numbers/percentages plus an optional `fill` keyword
 /// (which may appear before or after the values).
-pub(crate) fn parse_border_image_slice<'i>(
-    input: &mut Parser<'i>,
-) -> Result<(Sides<BorderImageSliceValue>, bool), ()> {
+pub(crate) fn parse_border_image_slice<'i>(input: &mut Parser<'i>) -> Result<(Sides<BorderImageSliceValue>, bool), ()> {
     let mut fill = input.try_parse(|i| i.expect_ident_matching("fill")).is_ok();
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
@@ -322,17 +310,15 @@ pub(crate) fn parse_border_image_slice<'i>(
     Ok((sides_from_four(expand_four(values)?), fill))
 }
 
-pub(crate) fn parse_border_image_width_value<'i>(
-    input: &mut Parser<'i>,
-) -> Result<BorderImageWidthValue, ()> {
+pub(crate) fn parse_border_image_width_value<'i>(input: &mut Parser<'i>) -> Result<BorderImageWidthValue, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(BorderImageWidthValue::Auto);
     }
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension {
-            value, ref unit, ..
-        } if unit.eq_ignore_ascii_case("px") => Ok(BorderImageWidthValue::Px(value)),
+        Token::Dimension { value, ref unit, .. } if unit.eq_ignore_ascii_case("px") => {
+            Ok(BorderImageWidthValue::Px(value))
+        }
         Token::Number { value, .. } => Ok(BorderImageWidthValue::Number(value)),
         _ => Err(()),
     }
@@ -340,9 +326,7 @@ pub(crate) fn parse_border_image_width_value<'i>(
 
 /// `border-image-width`: 1-4 of `<length-px> | <number> | auto`. Percentages are
 /// not honored in v1.
-pub(crate) fn parse_border_image_width<'i>(
-    input: &mut Parser<'i>,
-) -> Result<Sides<BorderImageWidthValue>, ()> {
+pub(crate) fn parse_border_image_width<'i>(input: &mut Parser<'i>) -> Result<Sides<BorderImageWidthValue>, ()> {
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
         match input.try_parse(parse_border_image_width_value) {
@@ -472,9 +456,7 @@ pub(crate) fn expand_four<T: Copy>(values: Vec<T>) -> Result<(T, T, T, T), ()> {
     }
 }
 
-pub(crate) fn parse_shorthand_lpa<'i>(
-    input: &mut Parser<'i>,
-) -> Result<Vec<LengthPercentageAuto>, ()> {
+pub(crate) fn parse_shorthand_lpa<'i>(input: &mut Parser<'i>) -> Result<Vec<LengthPercentageAuto>, ()> {
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
         match input.try_parse(parse_length_percentage_auto) {
@@ -482,11 +464,7 @@ pub(crate) fn parse_shorthand_lpa<'i>(
             Err(()) => break,
         }
     }
-    if values.is_empty() {
-        Err(())
-    } else {
-        Ok(values)
-    }
+    if values.is_empty() { Err(()) } else { Ok(values) }
 }
 
 pub(crate) fn parse_shorthand_lp<'i>(input: &mut Parser<'i>) -> Result<Vec<LengthPercentage>, ()> {
@@ -497,11 +475,7 @@ pub(crate) fn parse_shorthand_lp<'i>(input: &mut Parser<'i>) -> Result<Vec<Lengt
             Err(()) => break,
         }
     }
-    if values.is_empty() {
-        Err(())
-    } else {
-        Ok(values)
-    }
+    if values.is_empty() { Err(()) } else { Ok(values) }
 }
 
 /// `text-decoration: <line> || <style> || <color> || <thickness>`. Each part may

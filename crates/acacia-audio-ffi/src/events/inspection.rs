@@ -33,8 +33,7 @@ pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCo
             let events = world.get_resource::<AudioEvents>();
             let beat = world.get_resource::<BeatClock>();
             let input = world.get_resource::<acacia_audio_io::AudioInput>();
-            let processors =
-                world.get_resource::<acacia_audio_device::processor::AudioProcessors>();
+            let processors = world.get_resource::<acacia_audio_device::processor::AudioProcessors>();
             match (audio, mixer) {
                 (Some(audio), Some(mixer)) => {
                     AudioInspection::capture(&audio, &mixer, events.as_deref(), beat.as_deref())
@@ -50,9 +49,7 @@ pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCo
         let mut snapshots = registry()
             .lock()
             .map_err(|_| value::invalid("inspection registry unavailable"))?;
-        if snapshots.len() >= 16
-            || snapshots.values().map(Vec::len).sum::<usize>() + bytes.len() > MAX_RETAINED_BYTES
-        {
+        if snapshots.len() >= 16 || snapshots.values().map(Vec::len).sum::<usize>() + bytes.len() > MAX_RETAINED_BYTES {
             set_last_error("release retained audio inspection snapshots before capturing more");
             return Err(StatusCode::PoolFull);
         }
@@ -69,11 +66,7 @@ pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCo
 /// A nonnull output must hold capacity writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_inspection_read(
-    handle: u64,
-    out: *mut u8,
-    capacity: u32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_inspection_read(handle: u64, out: *mut u8, capacity: u32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = match unsafe { abi::query_out_slice(out, capacity) } {

@@ -15,9 +15,7 @@ use crate::presentation::inspector::InspectorRow;
 use crate::presentation::preview::AssetPreviewSelection;
 use crate::project::{AssetDocument, AssetFilesystemOperation, EditorProjectError};
 use crate::session::{EditorCommandResult, EditorSession};
-use crate::state::{
-    AssetEntry, EditorPanelSnapshot, EditorState, EditorStateError, InspectorField,
-};
+use crate::state::{AssetEntry, EditorPanelSnapshot, EditorState, EditorStateError, InspectorField};
 
 /// What a package reads from files the session does not own, written into
 /// the snapshot after the core facts.
@@ -177,10 +175,7 @@ pub enum PreviewSurface {
 /// A package's viewport preview of the selected asset.
 pub struct ViewportPreviewProvider {
     pub package: &'static str,
-    pub preview: for<'a> fn(
-        &'a AssetPreviewSelection,
-        &'a EditorPanelSnapshot,
-    ) -> Option<PackageViewportPreview<'a>>,
+    pub preview: for<'a> fn(&'a AssetPreviewSelection, &'a EditorPanelSnapshot) -> Option<PackageViewportPreview<'a>>,
 }
 
 /// A package's asset browser preview of the assets it owns, decoded from
@@ -409,23 +404,17 @@ pub enum AssetStructureAction<'a> {
 pub struct AssetStructureEditingProvider {
     pub package: &'static str,
     pub kind: &'static str,
-    pub move_element:
-        fn(&mut EditorSession, &str, &str, &str, crate::state::DropPosition) -> EditorCommandResult,
+    pub move_element: fn(&mut EditorSession, &str, &str, &str, crate::state::DropPosition) -> EditorCommandResult,
     pub rename_element: fn(&mut EditorSession, &str, &str, &str) -> EditorCommandResult,
     pub edit: for<'a> fn(&mut EditorSession, &str, AssetStructureAction<'a>) -> EditorCommandResult,
 }
-pub(crate) fn asset_structure_editing(
-    panel: &AssetStructurePanel,
-) -> Option<&'static AssetStructureEditingProvider> {
+pub(crate) fn asset_structure_editing(panel: &AssetStructurePanel) -> Option<&'static AssetStructureEditingProvider> {
     by_package(
         acacia_editor_protocol::editor_registry().entries::<AssetStructureEditingProvider>(),
         |provider| provider.package,
     )
     .into_iter()
-    .find(|provider| {
-        panel.kind
-            == crate::presentation::asset_structure::AssetStructureKind::Package(provider.kind)
-    })
+    .find(|provider| panel.kind == crate::presentation::asset_structure::AssetStructureKind::Package(provider.kind))
 }
 pub struct InspectorActionProvider {
     pub package: &'static str,

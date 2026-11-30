@@ -1,7 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{
-    AudioClip, AudioConfig, AudioPlugin, AudioState, PlayOptions, PlaybackState, Waveform,
-};
+use acacia_audio::{AudioClip, AudioConfig, AudioPlugin, AudioState, PlayOptions, PlaybackState, Waveform};
 use acacia_audio_ffi::ffi_types::{FfiAudioVoiceMarker, FfiAudioVoiceStatus};
 use acacia_audio_ffi::*;
 use acacia_loader::AssetLoaderPlugin;
@@ -102,12 +100,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
         scope.with_mut(|world| {
             world.resource::<AudioState>().render(128).unwrap();
             world.resource_mut::<AudioState>().reconcile_voices();
-            assert!(
-                world
-                    .resource::<AudioState>()
-                    .voice_monitor(voice)
-                    .is_none()
-            );
+            assert!(world.resource::<AudioState>().voice_monitor(voice).is_none());
         });
         assert_eq!(
             kept(123, |out| acacia_audio_voice_monitor_acquire(voice.0, out)),
@@ -124,33 +117,21 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
     assert!((status.played_seconds - 0.002).abs() < 1e-8);
     assert_eq!(status.dropped_markers, 0);
     assert_eq!(status.sustaining, 0);
-    assert_eq!(
-        acacia_audio_voice_monitor_poll_marker(first, Out::null()),
-        -1
-    );
+    assert_eq!(acacia_audio_voice_monitor_poll_marker(first, Out::null()), -1);
     let mut marker = FfiAudioVoiceMarker {
         dsp_sample: 0,
         index: 99,
     };
-    assert_eq!(
-        acacia_audio_voice_monitor_poll_marker(first, Out::from(&mut marker)),
-        1
-    );
+    assert_eq!(acacia_audio_voice_monitor_poll_marker(first, Out::from(&mut marker)), 1);
     assert_eq!((marker.index, marker.dsp_sample), (0, 0));
     assert_eq!(
         acacia_audio_voice_monitor_poll_marker(second, Out::from(&mut marker)),
         1
     );
     assert_eq!((marker.index, marker.dsp_sample), (1, 48));
-    assert_eq!(
-        acacia_audio_voice_monitor_poll_marker(first, Out::from(&mut marker)),
-        0
-    );
+    assert_eq!(acacia_audio_voice_monitor_poll_marker(first, Out::from(&mut marker)), 0);
     assert_eq!(acacia_audio_voice_monitor_release(first), StatusCode::Ok);
-    assert_eq!(
-        acacia_audio_voice_monitor_release(first),
-        StatusCode::InvalidArgument
-    );
+    assert_eq!(acacia_audio_voice_monitor_release(first), StatusCode::InvalidArgument);
     assert_eq!(
         kept(BLANK, |out| acacia_audio_voice_monitor_read(first, out)).0,
         StatusCode::InvalidArgument

@@ -53,14 +53,8 @@ fn a_wire_rect_lies_in_its_rotations_xy_plane() {
     assert_eq!(frame.lines.len(), 4);
     for end in ends(&frame) {
         assert!(end.x.abs() < 1e-5, "{end} leaves the rect's plane");
-        assert!(
-            (end.z.abs() - 1.0).abs() < 1e-5,
-            "{end} is not half the width out"
-        );
-        assert!(
-            (end.y.abs() - 0.5).abs() < 1e-5,
-            "{end} is not half the height out"
-        );
+        assert!((end.z.abs() - 1.0).abs() < 1e-5, "{end} is not half the width out");
+        assert!((end.y.abs() - 0.5).abs() < 1e-5, "{end} is not half the height out");
     }
 }
 

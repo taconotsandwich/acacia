@@ -78,10 +78,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
     mixer.set_latency_compensation(31).unwrap();
     play(&mut run);
     run.render(97);
-    assert_eq!(
-        mixer.latency_compensation().state,
-        LatencyCompensationState::Active
-    );
+    assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Active);
 
     let mut replacement = config;
     replacement.buses[0].parent = Some("Room".into());
@@ -101,19 +98,12 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
     )
     .unwrap();
     graph.buses[1].volume = 0.713;
-    graph.buses[1].fade =
-        acacia_audio_capture_api::FadeState::new_transition(0.25, 0.713, 37, FadeShape::Linear);
-    graph.vcas[0].fade =
-        acacia_audio_capture_api::FadeState::new_transition(0.1, 0.7, 29, FadeShape::Linear);
+    graph.buses[1].fade = acacia_audio_capture_api::FadeState::new_transition(0.25, 0.713, 37, FadeShape::Linear);
+    graph.vcas[0].fade = acacia_audio_capture_api::FadeState::new_transition(0.1, 0.7, 29, FadeShape::Linear);
     graph.buses[2].effects.bypass[0] = true;
-    run.audio
-        .try_send(AudioCommand::SetBusGraph { graph })
-        .unwrap();
+    run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
     run.render(43);
-    assert_eq!(
-        mixer.latency_compensation().state,
-        LatencyCompensationState::Disabled
-    );
+    assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Disabled);
     run.audio
         .try_send(AudioCommand::SetBusEffectBypass {
             bus: BusId(9),
@@ -138,9 +128,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();
-        run.audio
-            .try_send(AudioCommand::SetBusGraph { graph })
-            .unwrap();
+        run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
         run.render(27);
         assert!(run.mixer.graph.buses[0].volume > 0.9);
     }
@@ -161,15 +149,10 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     mixer.set_latency_compensation(32).unwrap();
     let voice = play(&mut run);
-    run.audio
-        .set_send(voice, BusId(9), 0.4, SendTap::PostFader)
-        .unwrap();
+    run.audio.set_send(voice, BusId(9), 0.4, SendTap::PostFader).unwrap();
     run.render(96);
     assert!(run.samples[..64].iter().all(|sample| *sample == 0.0));
-    assert_eq!(
-        mixer.latency_compensation().state,
-        LatencyCompensationState::Active
-    );
+    assert_eq!(mixer.latency_compensation().state, LatencyCompensationState::Active);
     mixer.set_latency_compensation(2).unwrap();
     run.render(11);
     assert_eq!(
@@ -181,10 +164,7 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    for (speakers, rate) in [
-        (SpeakerLayout::mono(), 48000),
-        (SpeakerLayout::stereo(), 44100),
-    ] {
+    for (speakers, rate) in [(SpeakerLayout::mono(), 48000), (SpeakerLayout::stereo(), 44100)] {
         let compensation = acacia_audio_mixer::mixer::compensation::LatencyCompensation::new(
             32,
             &speakers,
@@ -232,9 +212,7 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
             source_rotation: None,
         })
         .unwrap();
-    run.audio
-        .set_send(voice, BusId(9), 0.1, SendTap::PostFader)
-        .unwrap();
+    run.audio.set_send(voice, BusId(9), 0.1, SendTap::PostFader).unwrap();
     let mut zones = Vec::new();
     for index in 0..8 {
         zones.push(
@@ -299,9 +277,7 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    run.audio
-        .try_send(AudioCommand::SetBusGraph { graph })
-        .unwrap();
+    run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
     let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
     mixer.set_latency_compensation(32).unwrap();
     run.audio
@@ -315,8 +291,7 @@ fn command_capture_rejects_malformed_mixer_resource_recipes_before_render() {
     let log = finish(run, capture);
     for fault in 0..9 {
         let mut malformed = log.clone();
-        let RecordedAudioCommand::Mixer { command: graph } = &mut malformed.commands[0].command
-        else {
+        let RecordedAudioCommand::Mixer { command: graph } = &mut malformed.commands[0].command else {
             panic!()
         };
         let RecordedMixerCommand::SetBusGraph { graph } = graph.as_mut() else {
@@ -390,10 +365,7 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
     let mut run = Run::configured(config());
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let mut config = config();
-    config
-        .master
-        .effects
-        .push(DspEffectConfig::Gain { gain_db: 0.0 });
+    config.master.effects.push(DspEffectConfig::Gain { gain_db: 0.0 });
     let mut graph = BusGraph::from_config(
         &config,
         &RenderLimits::new(64, 2),
@@ -420,9 +392,7 @@ fn command_capture_does_not_drop_automation_embedded_in_a_replacement_graph() {
         .as_mut()
         .unwrap()
         .replace_automation(0, &mut curve);
-    run.audio
-        .try_send(AudioCommand::SetBusGraph { graph })
-        .unwrap();
+    run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
     play(&mut run);
     run.render(67);
     finish(run, capture);
@@ -447,9 +417,7 @@ fn command_capture_bounds_large_mixer_resources_without_suppressing_installation
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    run.audio
-        .try_send(AudioCommand::SetBusGraph { graph })
-        .unwrap();
+    run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
     run.render(1);
     capture.stop();
     assert!((run.mixer.graph.buses[0].volume - 0.1).abs() < 1e-6);

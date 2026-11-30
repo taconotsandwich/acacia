@@ -60,8 +60,7 @@ struct LineViewUniform {
 impl LineViewUniform {
     fn from_camera(camera: &Camera3D, transform: &GlobalTransform3D) -> Self {
         Self {
-            view_projection: (camera.projection_matrix() * camera.view_matrix(transform))
-                .to_cols_array_2d(),
+            view_projection: (camera.projection_matrix() * camera.view_matrix(transform)).to_cols_array_2d(),
         }
     }
 }
@@ -73,9 +72,7 @@ pub struct LineRenderTarget {
 
 impl LineRenderTarget {
     pub fn new(target: impl Into<Cow<'static, str>>) -> Self {
-        Self {
-            target: target.into(),
-        }
+        Self { target: target.into() }
     }
 }
 
@@ -134,33 +131,29 @@ impl LineGpuResources {
         depth_format: acacia_gpu::api::TextureFormat,
         sample_count: u32,
     ) -> Result<Self, ShaderError> {
-        let package = shaders
-            .package(&VariantKey::new("line", BTreeSet::new()))?
-            .clone();
+        let package = shaders.package(&VariantKey::new("line", BTreeSet::new()))?.clone();
         let shader = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("acacia.line.shader"),
             package: &package,
         })?;
-        let view_layout =
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("acacia.line.view_layout"),
-                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            })?;
-        let pipeline_layout =
-            gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("acacia.line.pipeline_layout"),
-                bind_group_layouts: &[Some(&view_layout)],
-                immediate_size: 0,
-            })?;
+        let view_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+            label: Some("acacia.line.view_layout"),
+            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: acacia_gpu::api::ShaderStages::VERTEX,
+                ty: acacia_gpu::api::BindingType::Buffer {
+                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        })?;
+        let pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+            label: Some("acacia.line.pipeline_layout"),
+            bind_group_layouts: &[Some(&view_layout)],
+            immediate_size: 0,
+        })?;
         let pipeline = gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
             label: Some("acacia.line.pipeline"),
             layout: Some(&pipeline_layout),
@@ -204,18 +197,9 @@ impl LineGpuResources {
         Ok(Self {
             pipeline,
             view_layout,
-            view: StreamedBuffer::new(
-                "acacia.line.view_buffer",
-                acacia_gpu::api::BufferUsages::UNIFORM,
-            ),
-            vertices: StreamedBuffer::new(
-                "acacia.line.vertex_buffer",
-                acacia_gpu::api::BufferUsages::VERTEX,
-            ),
-            indices: StreamedBuffer::new(
-                "acacia.line.index_buffer",
-                acacia_gpu::api::BufferUsages::INDEX,
-            ),
+            view: StreamedBuffer::new("acacia.line.view_buffer", acacia_gpu::api::BufferUsages::UNIFORM),
+            vertices: StreamedBuffer::new("acacia.line.vertex_buffer", acacia_gpu::api::BufferUsages::VERTEX),
+            indices: StreamedBuffer::new("acacia.line.index_buffer", acacia_gpu::api::BufferUsages::INDEX),
             frame: None,
             color_format,
             depth_format,
@@ -248,10 +232,7 @@ impl LineGpuResources {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &frame.view_bind_group, &[]);
         pass.set_vertex_buffer(0, frame.vertex_buffer.slice(..));
-        pass.set_index_buffer(
-            frame.index_buffer.slice(..),
-            acacia_gpu::api::IndexFormat::Uint32,
-        );
+        pass.set_index_buffer(frame.index_buffer.slice(..), acacia_gpu::api::IndexFormat::Uint32);
         for draw in &frame.draws {
             let index_end = draw.index_start + draw.index_count;
             pass.draw_indexed(draw.index_start..index_end, 0, 0..1);
@@ -264,44 +245,31 @@ impl LineGpuResources {
         depth_format: acacia_gpu::api::TextureFormat,
         sample_count: u32,
     ) -> bool {
-        self.color_format == color_format
-            && self.depth_format == depth_format
-            && self.sample_count == sample_count
+        self.color_format == color_format && self.depth_format == depth_format && self.sample_count == sample_count
     }
 
     /// Streams this frame's view and draws. A frame with nothing to draw
     /// streams nothing.
-    fn upload(
-        &mut self,
-        gpu: &GpuDevice,
-        upload: LineGpuUpload,
-        view: LineViewUniform,
-    ) -> Result<(), GpuError> {
+    fn upload(&mut self, gpu: &GpuDevice, upload: LineGpuUpload, view: LineViewUniform) -> Result<(), GpuError> {
         self.frame = None;
         if upload.draws.is_empty() {
             return Ok(());
         }
         let view_layout = &self.view_layout;
-        let view_bind_group = self
-            .view
-            .upload_bound(gpu, bytemuck::bytes_of(&view), |buffer| {
-                gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                    label: Some("acacia.line.view_bind_group"),
-                    layout: view_layout,
-                    entries: &[acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: buffer.as_entire_binding(),
-                    }],
-                })
-            })?;
+        let view_bind_group = self.view.upload_bound(gpu, bytemuck::bytes_of(&view), |buffer| {
+            gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                label: Some("acacia.line.view_bind_group"),
+                layout: view_layout,
+                entries: &[acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                }],
+            })
+        })?;
         self.frame = Some(LineGpuFrame {
             view_bind_group,
-            vertex_buffer: self
-                .vertices
-                .upload(gpu, bytemuck::cast_slice(&upload.vertices))?,
-            index_buffer: self
-                .indices
-                .upload(gpu, bytemuck::cast_slice(&upload.indices))?,
+            vertex_buffer: self.vertices.upload(gpu, bytemuck::cast_slice(&upload.vertices))?,
+            index_buffer: self.indices.upload(gpu, bytemuck::cast_slice(&upload.indices))?,
             draws: upload.draws,
         });
         Ok(())
@@ -338,13 +306,7 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
         .map(|resources| !resources.matches(color_format, settings.depth_format, sample_count))
         .unwrap_or(true);
     if rebuild {
-        match LineGpuResources::new(
-            &gpu,
-            &shaders,
-            color_format,
-            settings.depth_format,
-            sample_count,
-        ) {
+        match LineGpuResources::new(&gpu, &shaders, color_format, settings.depth_format, sample_count) {
             Ok(resources) => world.insert_resource(resources),
             Err(error) => {
                 tracing::error!(%error, "failed to initialize line GPU resources");
@@ -364,11 +326,7 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
     let mut resources = world
         .remove_resource::<LineGpuResources>()
         .expect("line GPU resources were initialized above");
-    if let Err(error) = resources.upload(
-        &gpu,
-        upload,
-        LineViewUniform::from_camera(&camera, &transform),
-    ) {
+    if let Err(error) = resources.upload(&gpu, upload, LineViewUniform::from_camera(&camera, &transform)) {
         tracing::warn!(%error, "failed to upload line GPU data");
     }
     world.insert_resource(resources);

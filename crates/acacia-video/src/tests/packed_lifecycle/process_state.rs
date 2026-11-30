@@ -102,8 +102,8 @@ fn thread_count() -> usize {
 #[cfg(target_os = "macos")]
 fn thread_count() -> usize {
     let mut task = std::mem::MaybeUninit::<libc::proc_taskinfo>::uninit();
-    let size = libc::c_int::try_from(std::mem::size_of::<libc::proc_taskinfo>())
-        .expect("macOS task info size fits c_int");
+    let size =
+        libc::c_int::try_from(std::mem::size_of::<libc::proc_taskinfo>()).expect("macOS task info size fits c_int");
     // SAFETY: `task` is a local `proc_taskinfo` slot, so the pointer is aligned
     // and writable for exactly `size` bytes, the length passed; getpid reads
     // no memory.
@@ -124,8 +124,7 @@ fn thread_count() -> usize {
     );
     // SAFETY: the assert saw proc_pidinfo write all `size` bytes of the slot,
     // so every field of the `proc_taskinfo` is initialized.
-    usize::try_from(unsafe { task.assume_init() }.pti_threadnum)
-        .expect("macOS reported a nonnegative thread count")
+    usize::try_from(unsafe { task.assume_init() }.pti_threadnum).expect("macOS reported a nonnegative thread count")
 }
 
 #[cfg(target_os = "windows")]
@@ -140,8 +139,7 @@ fn thread_count() -> usize {
         std::io::Error::last_os_error()
     );
     let mut entry = ThreadEntry32 {
-        size: u32::try_from(std::mem::size_of::<ThreadEntry32>())
-            .expect("Windows thread entry size fits u32"),
+        size: u32::try_from(std::mem::size_of::<ThreadEntry32>()).expect("Windows thread entry size fits u32"),
         _usage: 0,
         _thread_id: 0,
         owner_process_id: 0,
@@ -178,20 +176,13 @@ fn windows_thread_snapshot_includes_a_live_worker() {
     let (release, stopped) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {
         ready.send(()).unwrap();
-        stopped
-            .recv_timeout(std::time::Duration::from_secs(5))
-            .unwrap();
+        stopped.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
     });
-    started
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .unwrap();
+    started.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
     let count = thread_count();
     release.send(()).unwrap();
     worker.join().unwrap();
-    assert!(
-        count >= 2,
-        "snapshot missed this test or its live worker: {count}"
-    );
+    assert!(count >= 2, "snapshot missed this test or its live worker: {count}");
 }
 
 #[cfg(target_os = "linux")]
@@ -232,31 +223,23 @@ fn package_open_handles(root: &Path) -> Vec<PathBuf> {
         .saturating_add(16);
     let mut entries = Vec::<std::mem::MaybeUninit<libc::proc_fdinfo>>::with_capacity(capacity);
     entries.resize_with(capacity, std::mem::MaybeUninit::uninit);
-    let buffer_size = libc::c_int::try_from(capacity.saturating_mul(entry_size))
-        .expect("macOS descriptor buffer fits c_int");
+    let buffer_size =
+        libc::c_int::try_from(capacity.saturating_mul(entry_size)).expect("macOS descriptor buffer fits c_int");
     // SAFETY: `entries` holds `capacity` aligned `proc_fdinfo` slots, which is
     // the `buffer_size` bytes passed, and nothing else borrows the Vec.
-    let observed = unsafe {
-        libc::proc_pidinfo(
-            pid,
-            libc::PROC_PIDLISTFDS,
-            0,
-            entries.as_mut_ptr().cast(),
-            buffer_size,
-        )
-    };
+    let observed =
+        unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, entries.as_mut_ptr().cast(), buffer_size) };
     assert!(
         observed >= 0,
         "read macOS descriptor list: {}",
         std::io::Error::last_os_error()
     );
-    let count =
-        usize::try_from(observed).expect("macOS descriptor bytes are nonnegative") / entry_size;
+    let count = usize::try_from(observed).expect("macOS descriptor bytes are nonnegative") / entry_size;
     let root = root
         .canonicalize()
         .unwrap_or_else(|error| panic!("canonicalize package root {}: {error}", root.display()));
-    let vnode_size = libc::c_int::try_from(std::mem::size_of::<VnodeFdInfoWithPath>())
-        .expect("macOS vnode info size fits c_int");
+    let vnode_size =
+        libc::c_int::try_from(std::mem::size_of::<VnodeFdInfoWithPath>()).expect("macOS vnode info size fits c_int");
     let mut paths = Vec::new();
     for entry in &entries[..count] {
         // SAFETY: the kernel wrote `observed` bytes, so the first `count` whole
@@ -304,12 +287,7 @@ fn package_open_handles(root: &Path) -> Vec<PathBuf> {
     let mut blocked = Vec::new();
     for relative in package_inventory(root).keys() {
         let path = root.join(relative);
-        if fs::OpenOptions::new()
-            .read(true)
-            .share_mode(0)
-            .open(&path)
-            .is_err()
-        {
+        if fs::OpenOptions::new().read(true).share_mode(0).open(&path).is_err() {
             blocked.push(path);
         }
     }

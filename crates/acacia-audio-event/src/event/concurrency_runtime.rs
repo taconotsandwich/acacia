@@ -12,11 +12,7 @@ use std::sync::Arc;
 impl AudioEvents {
     /// Owner zero represents unowned playback. Ownership can be set before
     /// starting or after stopping, and is inherited by referenced events.
-    pub fn set_concurrency_owner(
-        &mut self,
-        id: AudioEventId,
-        owner: u64,
-    ) -> Result<(), AudioError> {
+    pub fn set_concurrency_owner(&mut self, id: AudioEventId, owner: u64) -> Result<(), AudioError> {
         let instance = self.instance_mut(id)?;
         if !matches!(instance.state, EventState::Created | EventState::Stopped) {
             return Err(invalid("cannot change concurrency owner while playing"));
@@ -35,10 +31,7 @@ impl AudioEvents {
         let listeners = concurrency.listeners;
         concurrency.prune_finished();
         for (id, instance) in self.instances.iter_mut() {
-            if let Some(fade) = concurrency
-                .forced_stops
-                .remove(&ConcurrencyPlayback::Event(*id))
-            {
+            if let Some(fade) = concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(*id)) {
                 mark_stopping(instance, fade);
             }
         }
@@ -46,15 +39,12 @@ impl AudioEvents {
             let ConcurrencyPlayback::Event(id) = id else {
                 return true;
             };
-            self.instances.get(id).is_none_or(|instance| {
-                matches!(instance.state, EventState::Playing | EventState::Sustaining)
-            })
+            self.instances
+                .get(id)
+                .is_none_or(|instance| matches!(instance.state, EventState::Playing | EventState::Sustaining))
         });
         for (id, instance) in self.instances.iter() {
-            if let Some(current) = concurrency
-                .members
-                .get_mut(&ConcurrencyPlayback::Event(*id))
-            {
+            if let Some(current) = concurrency.members.get_mut(&ConcurrencyPlayback::Event(*id)) {
                 let order = current.order;
                 *current = member(instance, &listeners);
                 current.order = order;
@@ -63,15 +53,13 @@ impl AudioEvents {
     }
 
     fn admit_event_with_members(&mut self, id: AudioEventId) -> Result<(), AudioError> {
-        let incoming = self
-            .instances
-            .get(&id)
-            .ok_or_else(|| invalid("unknown event"))?;
+        let incoming = self.instances.get(&id).ok_or_else(|| invalid("unknown event"))?;
         let mut concurrency = self.concurrency.lock();
         let playing = || {
-            concurrency.members.iter().filter(|(_, candidate)| {
-                candidate.event_name() == Some(incoming.definition.name.as_str())
-            })
+            concurrency
+                .members
+                .iter()
+                .filter(|(_, candidate)| candidate.event_name() == Some(incoming.definition.name.as_str()))
         };
         let mut victims = Victims::default();
         if playing().count() >= usize::from(incoming.definition.max_instances) {
@@ -93,8 +81,9 @@ impl AudioEvents {
                     ));
                 }
                 StealingMode::Oldest => playing().min_by_key(|(id, member)| (member.order, *id)),
-                StealingMode::Quietest => playing()
-                    .min_by(|a, b| a.1.volume.total_cmp(&b.1.volume).then_with(|| a.0.cmp(b.0))),
+                StealingMode::Quietest => {
+                    playing().min_by(|a, b| a.1.volume.total_cmp(&b.1.volume).then_with(|| a.0.cmp(b.0)))
+                }
             }
             .expect("nonempty event candidates");
             concurrency.plan_stop(
@@ -120,20 +109,10 @@ impl AudioEvents {
             Ok(victims) => victims,
             Err(PlanError::Admission(error)) => return Err(error),
             Err(PlanError::Rejected(rejection)) => {
-                return Err(concurrency.reject(
-                    ConcurrencyPlayback::Event(id),
-                    incoming.owner,
-                    rejection,
-                ));
+                return Err(concurrency.reject(ConcurrencyPlayback::Event(id), incoming.owner, rejection));
             }
         };
-        let undo = concurrency.admit(
-            ConcurrencyPlayback::Event(id),
-            incoming,
-            &victims,
-            now,
-            rate,
-        )?;
+        let undo = concurrency.admit(ConcurrencyPlayback::Event(id), incoming, &victims, now, rate)?;
         concurrency.commit(undo, &victims);
         for (id, stop) in victims.iter() {
             let fade = stop.fade;
@@ -143,24 +122,15 @@ impl AudioEvents {
                 mark_stopping(victim, fade);
                 continue;
             }
-            concurrency
-                .forced_stops
-                .replace_or_insert_reserved(*id, fade);
+            concurrency.forced_stops.replace_or_insert_reserved(*id, fade);
         }
         Ok(())
     }
 
-    pub(super) fn update_concurrency_member(
-        &mut self,
-        id: AudioEventId,
-        instance: &mut EventInstance,
-    ) {
+    pub(super) fn update_concurrency_member(&mut self, id: AudioEventId, instance: &mut EventInstance) {
         let mut concurrency = self.concurrency.lock();
         let listeners = concurrency.listeners;
-        if let Some(fade) = concurrency
-            .forced_stops
-            .remove(&ConcurrencyPlayback::Event(id))
-        {
+        if let Some(fade) = concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(id)) {
             mark_stopping(instance, fade);
         }
         if !matches!(instance.state, EventState::Playing | EventState::Sustaining) {
@@ -173,10 +143,7 @@ impl AudioEvents {
     }
 }
 
-fn member(
-    instance: &EventInstance,
-    listeners: &acacia_audio_spatial::spatial::listeners::ListenerSet,
-) -> Member {
+fn member(instance: &EventInstance, listeners: &acacia_audio_spatial::spatial::listeners::ListenerSet) -> Member {
     let position = instance.spatial_position();
     let selection = instance.effective_listeners();
     Member {
@@ -189,11 +156,8 @@ fn member(
         listeners: selection,
         owner: instance.concurrency_owner,
         order: 0,
-        volume: (f64::from(instance.volume) * f64::from(instance.inherited.volume))
-            .min(f64::from(f32::MAX)) as f32,
-        distance: position.map_or(0.0, |position| {
-            listeners.select(selection, position).distance()
-        }),
+        volume: (f64::from(instance.volume) * f64::from(instance.inherited.volume)).min(f64::from(f32::MAX)) as f32,
+        distance: position.map_or(0.0, |position| listeners.select(selection, position).distance()),
     }
 }
 
@@ -212,9 +176,7 @@ impl Drop for AudioEvents {
         let mut concurrency = self.concurrency.lock();
         for id in self.instances.keys() {
             concurrency.members.remove(&ConcurrencyPlayback::Event(*id));
-            concurrency
-                .forced_stops
-                .remove(&ConcurrencyPlayback::Event(*id));
+            concurrency.forced_stops.remove(&ConcurrencyPlayback::Event(*id));
         }
     }
 }

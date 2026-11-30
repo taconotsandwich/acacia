@@ -7,13 +7,11 @@
 use std::sync::Arc;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
 };
 use acacia_import_core::ImporterRegistry;
-use acacia_import_core::typed_data::{
-    ACACIADATA_IMPORTER_ALGORITHM, TypedDataImporter, TypedDataImporters,
-};
+use acacia_import_core::typed_data::{ACACIADATA_IMPORTER_ALGORITHM, TypedDataImporter, TypedDataImporters};
 
 pub struct AcaciaDataImporter {
     typed: TypedDataImporters,
@@ -81,10 +79,7 @@ impl Importer for AcaciaDataImporter {
         )
     }
 
-    fn analyze(
-        &self,
-        request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         self.typed.analyze(request)
     }
 

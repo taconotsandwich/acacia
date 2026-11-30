@@ -27,10 +27,7 @@ fn reentrant_attach_is_rejected_atomically_and_handle_remains_owned_by_caller() 
 
         let source = acacia_entity_create();
         let target = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(source, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(source, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         reset_lifecycle_counts();
 
         REENTRANT_ATTACH_REQUEST.with(|request| {
@@ -55,10 +52,7 @@ fn reentrant_attach_is_rejected_atomically_and_handle_remains_owned_by_caller() 
             ));
         });
 
-        assert_eq!(
-            REENTRANT_ATTACH_STATUS.with(Cell::get),
-            Some(StatusCode::InternalError)
-        );
+        assert_eq!(REENTRANT_ATTACH_STATUS.with(Cell::get), Some(StatusCode::InternalError));
         assert_eq!(
             REENTRANT_ATTACH_ERROR.with(|error| error.borrow().clone()),
             Some("script attach cannot run during a managed callback dispatch".to_owned())
@@ -67,27 +61,17 @@ fn reentrant_attach_is_rejected_atomically_and_handle_remains_owned_by_caller() 
             assert!(
                 world
                     .resource::<ManagedScriptStore>()
-                    .get(
-                        acacia_core::Entity::from(target),
-                        ScriptTypeId::from(TYPE_ID)
-                    )
+                    .get(acacia_core::Entity::from(target), ScriptTypeId::from(TYPE_ID))
                     .is_none()
             );
         });
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .resource::<crate::systems::ScriptDispatchIndex>()
-                    .len(),
-                1
-            );
+            assert_eq!(world.resource::<crate::systems::ScriptDispatchIndex>().len(), 1);
         });
         scope.with_mut(|world| {
-            assert!(
-                !crate::ffi::script::packet::script_owner_revision_exists_for_test(
-                    world, target.0, TYPE_ID.0,
-                )
-            );
+            assert!(!crate::ffi::script::packet::script_owner_revision_exists_for_test(
+                world, target.0, TYPE_ID.0,
+            ));
         });
         assert!(BIND_ATTACHMENTS.with(|entries| entries.borrow().is_empty()));
         assert_eq!(AWAKE_COUNT.with(Cell::get), 0);
@@ -95,10 +79,7 @@ fn reentrant_attach_is_rejected_atomically_and_handle_remains_owned_by_caller() 
         assert_eq!(DESTROY_COUNT.with(Cell::get), 0);
 
         PHASE_HOOK.with(|hook| hook.set(None));
-        assert_eq!(
-            acacia_script_attach(target, TYPE_ID, TARGET_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(target, TYPE_ID, TARGET_HANDLE), StatusCode::Ok);
         assert_eq!(BIND_ATTACHMENTS.with(|entries| entries.borrow().len()), 1);
         assert_eq!(AWAKE_COUNT.with(Cell::get), 1);
         assert_eq!(ENABLE_COUNT.with(Cell::get), 1);
@@ -115,27 +96,17 @@ fn reentrant_attach_is_rejected_atomically_and_handle_remains_owned_by_caller() 
             assert!(
                 world
                     .resource::<ManagedScriptStore>()
-                    .get(
-                        acacia_core::Entity::from(target),
-                        ScriptTypeId::from(TYPE_ID)
-                    )
+                    .get(acacia_core::Entity::from(target), ScriptTypeId::from(TYPE_ID))
                     .is_none()
             );
         });
         scope.with_mut(|world| {
-            assert_eq!(
-                world
-                    .resource::<crate::systems::ScriptDispatchIndex>()
-                    .len(),
-                1
-            );
+            assert_eq!(world.resource::<crate::systems::ScriptDispatchIndex>().len(), 1);
         });
         scope.with_mut(|world| {
-            assert!(
-                !crate::ffi::script::packet::script_owner_revision_exists_for_test(
-                    world, target.0, TYPE_ID.0,
-                )
-            );
+            assert!(!crate::ffi::script::packet::script_owner_revision_exists_for_test(
+                world, target.0, TYPE_ID.0,
+            ));
         });
     })
     .expect("no world is bound");

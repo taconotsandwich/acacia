@@ -34,8 +34,7 @@ impl QualificationDirectory {
             // A qualification project holds gigabytes of host and player
             // builds, so it lives beside the workspace's own build output
             // rather than in the system temp dir, which can be a small tmpfs.
-            let temporary = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR"))
-                .expect("create project directory");
+            let temporary = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("create project directory");
             let project = temporary.path().join("project");
             Self {
                 temporary: Some(temporary),
@@ -51,10 +50,7 @@ impl Drop for QualificationDirectory {
             if let Some(temporary) = self.temporary.take() {
                 let _ = temporary.keep();
             }
-            eprintln!(
-                "Retained failed qualification at {}",
-                self.project.display()
-            );
+            eprintln!("Retained failed qualification at {}", self.project.display());
         }
     }
 }

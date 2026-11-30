@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
-    BufferBindingType, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension,
+    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ComputePipeline,
+    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    TextureSampleType, TextureViewDimension,
 };
 use acacia_gpu::{GpuDevice, ShaderStages};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};

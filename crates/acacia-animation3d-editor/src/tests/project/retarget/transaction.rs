@@ -25,9 +25,7 @@ impl Fixture {
         std::fs::write(root.join("acacia.toml"), "[project]\nname = \"retarget-authoring\"\n[engine]\nversion = \"test\"\n[engine.packages]\nenabled = [\"acacia-animation3d\", \"acacia-import-gltf\"]\n").unwrap();
         let worker = acacia_editor::project::fixture_worker_executable();
         let target = ImportTarget::editor();
-        let service =
-            ProjectImportService::open_with_worker(&root, HostPluginRole::Client, &target, &worker)
-                .unwrap();
+        let service = ProjectImportService::open_with_worker(&root, HostPluginRole::Client, &target, &worker).unwrap();
         let source_path = fixture::write_rig(&root.join("assets"), "source", 1.0);
         let target_path = fixture::write_rig(&root.join("assets"), "target", 2.0);
         let source = service.import_file(&source_path).unwrap();
@@ -83,10 +81,7 @@ impl Fixture {
 fn real_worker_apply_undo_redo_restores_exact_source_and_compiled_generations() {
     let mut fixture = Fixture::new();
     let before = ProjectImportStore::open(&fixture.root).unwrap();
-    let candidate = fixture
-        .document
-        .edited(RetargetMapEdit::TranslationScale(2.0))
-        .unwrap();
+    let candidate = fixture.document.edited(RetargetMapEdit::TranslationScale(2.0)).unwrap();
     let operation = commit_retarget_map_edit(
         &fixture.service,
         &mut fixture.state,
@@ -100,47 +95,25 @@ fn real_worker_apply_undo_redo_restores_exact_source_and_compiled_generations() 
     let after = ProjectImportStore::open(&fixture.root).unwrap();
     assert_ne!(before.generation_sha256(), after.generation_sha256());
     assert_ne!(
-        before
-            .read_output(fixture.service.target(), fixture.id)
-            .unwrap(),
-        after
-            .read_output(fixture.service.target(), fixture.id)
-            .unwrap()
+        before.read_output(fixture.service.target(), fixture.id).unwrap(),
+        after.read_output(fixture.service.target(), fixture.id).unwrap()
     );
-    assert_eq!(
-        std::fs::read(&fixture.path).unwrap(),
-        candidate.source_bytes()
-    );
-    let mut preview = read_retarget_preview(
-        &fixture.root,
-        fixture.service.target(),
-        &candidate,
-        fixture.source_clip,
-    )
-    .unwrap();
+    assert_eq!(std::fs::read(&fixture.path).unwrap(), candidate.source_bytes());
+    let mut preview =
+        read_retarget_preview(&fixture.root, fixture.service.target(), &candidate, fixture.source_clip).unwrap();
     let pose = preview.sample(0.5).unwrap();
     assert!((pose.source.model_matrices[1][13] - 1.5).abs() < 1e-5);
     assert!((pose.target.model_matrices[1][13] - 3.0).abs() < 1e-5);
     operation.undo(&fixture.service).unwrap();
+    assert_eq!(std::fs::read(&fixture.path).unwrap(), fixture.document.source_bytes());
     assert_eq!(
-        std::fs::read(&fixture.path).unwrap(),
-        fixture.document.source_bytes()
-    );
-    assert_eq!(
-        ProjectImportStore::open(&fixture.root)
-            .unwrap()
-            .generation_sha256(),
+        ProjectImportStore::open(&fixture.root).unwrap().generation_sha256(),
         before.generation_sha256()
     );
     operation.redo(&fixture.service).unwrap();
+    assert_eq!(std::fs::read(&fixture.path).unwrap(), candidate.source_bytes());
     assert_eq!(
-        std::fs::read(&fixture.path).unwrap(),
-        candidate.source_bytes()
-    );
-    assert_eq!(
-        ProjectImportStore::open(&fixture.root)
-            .unwrap()
-            .generation_sha256(),
+        ProjectImportStore::open(&fixture.root).unwrap().generation_sha256(),
         after.generation_sha256()
     );
 }
@@ -164,18 +137,9 @@ fn invalid_map_or_external_source_conflict_cannot_publish_or_erase_edits() {
         )
         .is_err()
     );
-    assert_eq!(
-        std::fs::read(&fixture.path).unwrap(),
-        fixture.document.source_bytes()
-    );
-    let candidate = fixture
-        .document
-        .edited(RetargetMapEdit::TranslationScale(2.0))
-        .unwrap();
-    let external = fixture
-        .document
-        .edited(RetargetMapEdit::TranslationScale(3.0))
-        .unwrap();
+    assert_eq!(std::fs::read(&fixture.path).unwrap(), fixture.document.source_bytes());
+    let candidate = fixture.document.edited(RetargetMapEdit::TranslationScale(2.0)).unwrap();
+    let external = fixture.document.edited(RetargetMapEdit::TranslationScale(3.0)).unwrap();
     std::fs::write(&fixture.path, external.source_bytes()).unwrap();
     assert!(matches!(
         commit_retarget_map_edit(
@@ -188,14 +152,9 @@ fn invalid_map_or_external_source_conflict_cannot_publish_or_erase_edits() {
         ),
         Err(RetargetAuthoringError::ExternalSourceChange)
     ));
+    assert_eq!(std::fs::read(&fixture.path).unwrap(), external.source_bytes());
     assert_eq!(
-        std::fs::read(&fixture.path).unwrap(),
-        external.source_bytes()
-    );
-    assert_eq!(
-        ProjectImportStore::open(&fixture.root)
-            .unwrap()
-            .generation_sha256(),
+        ProjectImportStore::open(&fixture.root).unwrap().generation_sha256(),
         before.generation_sha256()
     );
 }
@@ -222,9 +181,7 @@ fn creation_is_undoable_and_redo_cannot_overwrite_an_external_file() {
     operation.undo(&fixture.service).unwrap();
     assert!(!path.exists());
     assert_eq!(
-        ProjectImportStore::open(&fixture.root)
-            .unwrap()
-            .generation_sha256(),
+        ProjectImportStore::open(&fixture.root).unwrap().generation_sha256(),
         before.generation_sha256()
     );
     std::fs::write(&path, b"external file").unwrap();
@@ -234,18 +191,14 @@ fn creation_is_undoable_and_redo_cannot_overwrite_an_external_file() {
     ));
     assert_eq!(std::fs::read(&path).unwrap(), b"external file");
     assert_eq!(
-        ProjectImportStore::open(&fixture.root)
-            .unwrap()
-            .generation_sha256(),
+        ProjectImportStore::open(&fixture.root).unwrap().generation_sha256(),
         before.generation_sha256()
     );
     std::fs::remove_file(&path).unwrap();
     operation.redo(&fixture.service).unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
     assert_eq!(
-        ProjectImportStore::open(&fixture.root)
-            .unwrap()
-            .generation_sha256(),
+        ProjectImportStore::open(&fixture.root).unwrap().generation_sha256(),
         after.generation_sha256()
     );
 }
@@ -260,26 +213,8 @@ fn creation_rejects_existing_names_and_paths_without_overwriting_them() {
     std::fs::create_dir_all(&directory).unwrap();
     let existing = directory.join("Occupied.acaciadata");
     std::fs::write(&existing, b"untracked data").unwrap();
-    assert!(
-        create_retarget_map(
-            &fixture.service,
-            &mut fixture.state,
-            "Occupied",
-            source,
-            target
-        )
-        .is_err()
-    );
+    assert!(create_retarget_map(&fixture.service, &mut fixture.state, "Occupied", source, target).is_err());
     assert_eq!(std::fs::read(existing).unwrap(), b"untracked data");
-    assert!(
-        create_retarget_map(
-            &fixture.service,
-            &mut fixture.state,
-            "../escape",
-            source,
-            target
-        )
-        .is_err()
-    );
+    assert!(create_retarget_map(&fixture.service, &mut fixture.state, "../escape", source, target).is_err());
     assert!(!fixture.root.join("assets/escape.acaciadata").exists());
 }

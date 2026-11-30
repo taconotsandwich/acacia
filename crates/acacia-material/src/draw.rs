@@ -4,23 +4,21 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, FrameUploadBatch, GpuDevice, Handle as GpuHandle, RenderPipelineHandle,
-    RuntimeTexture, SamplerCache, SamplerHandle, Tex2DRegistry, TextureHandle, TextureStore,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore,
+    FrameUploadBatch, GpuDevice, Handle as GpuHandle, RenderPipelineHandle, RuntimeTexture, SamplerCache,
+    SamplerHandle, Tex2DRegistry, TextureHandle, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::{
-    DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceBuffer, InstanceData, InstanceRange,
-    MaterialId,
+    DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceBuffer, InstanceData, InstanceRange, MaterialId,
 };
 use glam::{Mat4, Vec3};
 
 use crate::MaterialPassPhase;
 use crate::material::{
-    AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialPipelineKind,
-    MaterialStore,
+    AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialPipelineKind, MaterialStore,
 };
 use crate::sort_key::SortKey;
 
@@ -34,8 +32,7 @@ pub use material_bind_groups::{DefaultMaterialBindGroups, MaterialBindGroupStore
 pub(crate) use material_texture_upload::image_wgpu_format;
 pub use material_texture_upload::{UploadColorSpace, upload_image_texture};
 pub use model_bind_groups::{
-    ModelBindGroupStore, ModelBindGroupUpdateResources, create_model_bind_group,
-    create_model_bind_group_layout,
+    ModelBindGroupStore, ModelBindGroupUpdateResources, create_model_bind_group, create_model_bind_group_layout,
 };
 
 /// A single draw command.
@@ -91,20 +88,17 @@ pub struct AuthoredDrawCommand {
 
 impl AuthoredDrawCommand {
     pub fn vertex_buffer(&self) -> BufferHandle {
-        self.vertex_buffer_override
-            .unwrap_or(self.gpu_mesh.vertex_buffer)
+        self.vertex_buffer_override.unwrap_or(self.gpu_mesh.vertex_buffer)
     }
 }
 
 impl DrawCommand {
     pub fn instance_range(&self) -> std::ops::Range<u32> {
-        self.instances
-            .map_or(0..1, |range| range.first..range.end())
+        self.instances.map_or(0..1, |range| range.first..range.end())
     }
 
     pub fn vertex_buffer(&self) -> BufferHandle {
-        self.vertex_buffer_override
-            .unwrap_or(self.gpu_mesh.vertex_buffer)
+        self.vertex_buffer_override.unwrap_or(self.gpu_mesh.vertex_buffer)
     }
 
     pub fn material_bind_group_for(&self, pass: MaterialPassMask) -> Option<BindGroupHandle> {
@@ -126,27 +120,15 @@ pub struct MaterialPassBindGroups {
 impl MaterialPassBindGroups {
     pub fn for_passes(passes: MaterialPassMask, bind_group: BindGroupHandle) -> Self {
         Self {
-            depth: passes
-                .contains(MaterialPassMask::DEPTH)
-                .then_some(bind_group),
-            gbuffer: passes
-                .contains(MaterialPassMask::GBUFFER)
-                .then_some(bind_group),
-            forward: passes
-                .contains(MaterialPassMask::FORWARD)
-                .then_some(bind_group),
-            forward_pbr: passes
-                .contains(MaterialPassMask::FORWARD_PBR)
-                .then_some(bind_group),
+            depth: passes.contains(MaterialPassMask::DEPTH).then_some(bind_group),
+            gbuffer: passes.contains(MaterialPassMask::GBUFFER).then_some(bind_group),
+            forward: passes.contains(MaterialPassMask::FORWARD).then_some(bind_group),
+            forward_pbr: passes.contains(MaterialPassMask::FORWARD_PBR).then_some(bind_group),
             forward_transmissive: passes
                 .contains(MaterialPassMask::FORWARD_TRANSMISSIVE)
                 .then_some(bind_group),
-            shadow: passes
-                .contains(MaterialPassMask::SHADOW)
-                .then_some(bind_group),
-            transparent: passes
-                .contains(MaterialPassMask::TRANSPARENT)
-                .then_some(bind_group),
+            shadow: passes.contains(MaterialPassMask::SHADOW).then_some(bind_group),
+            transparent: passes.contains(MaterialPassMask::TRANSPARENT).then_some(bind_group),
         }
     }
 

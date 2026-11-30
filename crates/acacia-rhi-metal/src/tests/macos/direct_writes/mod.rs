@@ -4,9 +4,8 @@ use std::{
 };
 
 use acacia_rhi::{
-    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation,
-    MemoryIntent, OrderedSubmission, PollMode, RhiDevice, SubmissionId, TransferCommand,
-    TransferPacket, TransferStatistics,
+    BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation, MemoryIntent,
+    OrderedSubmission, PollMode, RhiDevice, SubmissionId, TransferCommand, TransferPacket, TransferStatistics,
 };
 use objc2_metal::{MTLCopyAllDevices, MTLDevice, MTLStorageMode};
 
@@ -14,14 +13,9 @@ use crate::macos::{capabilities::adapter_info, device::MetalDevice};
 
 fn open_device() -> MetalDevice {
     let devices = MTLCopyAllDevices();
-    let native = devices
-        .iter()
-        .next()
-        .expect("this host exposes a Metal device");
+    let native = devices.iter().next().expect("this host exposes a Metal device");
     let info = adapter_info(0, &native);
-    let queue = native
-        .newCommandQueue()
-        .expect("Metal allocated a command queue");
+    let queue = native.newCommandQueue().expect("Metal allocated a command queue");
     MetalDevice::new(native, queue, info)
 }
 
@@ -64,13 +58,7 @@ fn target(device: &MetalDevice) -> BufferHandle {
 
 fn host_visible(device: &MetalDevice, buffer: BufferHandle) -> bool {
     matches!(
-        device
-            .buffers
-            .lock()
-            .get(buffer)
-            .unwrap()
-            .value
-            .storage_mode(),
+        device.buffers.lock().get(buffer).unwrap().value.storage_mode(),
         MTLStorageMode::Shared | MTLStorageMode::Managed
     )
 }
@@ -81,10 +69,7 @@ fn submit(device: &MetalDevice, commands: Vec<TransferCommand>) -> SubmissionId 
             label: None,
             packets: vec![CommandPacket {
                 label: None,
-                operations: vec![FrameOperation::Transfer(TransferPacket {
-                    label: None,
-                    commands,
-                })],
+                operations: vec![FrameOperation::Transfer(TransferPacket { label: None, commands })],
             }],
         })
         .unwrap()
@@ -126,11 +111,7 @@ fn idle_buffers_in_shared_or_managed_storage_are_written_in_place() {
         MemoryIntent::CpuWriteOnce,
         MemoryIntent::CpuWriteOften,
     ] {
-        let written = buffer(
-            &device,
-            memory,
-            BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-        );
+        let written = buffer(&device, memory, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
         let counted = counted(&device, || {
             submit(&device, vec![write(written, 8, vec![5; 32])]);
         });
@@ -178,15 +159,9 @@ fn a_write_behind_an_earlier_reader_of_its_range_is_staged() {
     if host_visible(&device, written) {
         // Only the write behind the copy waits for it; the bytes the copy does
         // not read are written in place.
-        assert_eq!(
-            (counted.staged_buffer_writes, counted.direct_buffer_writes),
-            (1, 1)
-        );
+        assert_eq!((counted.staged_buffer_writes, counted.direct_buffer_writes), (1, 1));
     } else {
-        assert_eq!(
-            (counted.staged_buffer_writes, counted.direct_buffer_writes),
-            (2, 0)
-        );
+        assert_eq!((counted.staged_buffer_writes, counted.direct_buffer_writes), (2, 0));
     }
     assert_eq!(read(&device, earlier, 16), [1; 16]);
     let mut expected = vec![2; 16];
@@ -204,14 +179,8 @@ fn a_write_to_a_buffer_a_pending_submission_uses_is_staged() {
     let counted = counted(&device, || {
         id = Some(submit(&device, vec![write(written, 0, vec![4; 16])]));
     });
-    assert_eq!(
-        (counted.staged_buffer_writes, counted.direct_buffer_writes),
-        (1, 0)
-    );
-    assert_eq!(
-        device.buffers.lock().get(written).unwrap().last_submission,
-        id
-    );
+    assert_eq!((counted.staged_buffer_writes, counted.direct_buffer_writes), (1, 0));
+    assert_eq!(device.buffers.lock().get(written).unwrap().last_submission, id);
     assert_eq!(read(&device, written, 16), [4; 16]);
 }
 
@@ -234,22 +203,14 @@ fn a_later_write_never_changes_what_an_earlier_submission_reads() {
             })
             .unwrap()
     };
-    let (source, destination) = (
-        ballast(BufferUsages::COPY_SRC),
-        ballast(BufferUsages::COPY_DST),
-    );
-    let mut commands: Vec<_> = (0..32)
-        .map(|_| copy(source, destination, 8 << 20))
-        .collect();
+    let (source, destination) = (ballast(BufferUsages::COPY_SRC), ballast(BufferUsages::COPY_DST));
+    let mut commands: Vec<_> = (0..32).map(|_| copy(source, destination, 8 << 20)).collect();
     commands.push(copy(written, earlier, 16));
     submit(&device, commands);
     let counted = counted(&device, || {
         submit(&device, vec![write(written, 0, vec![2; 16])]);
     });
-    assert_eq!(
-        counted.staged_buffer_writes + counted.direct_buffer_writes,
-        1
-    );
+    assert_eq!(counted.staged_buffer_writes + counted.direct_buffer_writes, 1);
     assert_eq!(read(&device, earlier, 16), [1; 16]);
     assert_eq!(read(&device, written, 16), [2; 16]);
 }

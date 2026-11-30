@@ -4,9 +4,7 @@ use acacia_app::{App, ControlledClock};
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_node::NodePlugin;
-use acacia_physics2d::{
-    BodyType2D, Collider2D, ColliderProps2D, CollisionEvent2D, CollisionEventKind2D, Rigidbody2D,
-};
+use acacia_physics2d::{BodyType2D, Collider2D, ColliderProps2D, CollisionEvent2D, CollisionEventKind2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, TerrainPlugin2D};
 use glam::Vec2;
@@ -49,9 +47,7 @@ fn check_curved_ground(child: bool) {
         frame_delta_secs: 1.0 / 60.0,
         fixed_delta_secs: Some(1.0 / 60.0),
     };
-    clock
-        .install(&mut app)
-        .expect("valid fixed simulation clock");
+    clock.install(&mut app).expect("valid fixed simulation clock");
 
     let mut terrain = Terrain2D::default();
     terrain.is_open_ended = true;

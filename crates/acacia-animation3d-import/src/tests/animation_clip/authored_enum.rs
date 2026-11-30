@@ -11,8 +11,7 @@ struct Modes {
 
 #[test]
 fn loop_mode_and_interpolation_mode_keep_their_declared_variant_tables() {
-    let modes: Modes =
-        toml::from_str("looping = \"ping_pong\"\ninterpolation = \"CubicSpline\"").unwrap();
+    let modes: Modes = toml::from_str("looping = \"ping_pong\"\ninterpolation = \"CubicSpline\"").unwrap();
     assert_eq!(modes.looping, LoopMode::PingPong);
     assert_eq!(modes.interpolation, InterpolationMode::CubicSpline);
 
@@ -23,8 +22,5 @@ fn loop_mode_and_interpolation_mode_keep_their_declared_variant_tables() {
     let error = toml::from_str::<Modes>("looping = 3\ninterpolation = \"Step\"")
         .unwrap_err()
         .to_string();
-    assert!(
-        error.contains("3 is not a declared LoopMode value"),
-        "{error}"
-    );
+    assert!(error.contains("3 is not a declared LoopMode value"), "{error}");
 }

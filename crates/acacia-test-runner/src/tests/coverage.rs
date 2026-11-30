@@ -1,11 +1,8 @@
-use acacia_test::{
-    SourceLocation, TestDescriptor, TestLanguage, TestOptions, TestResult, TestStatus,
-};
+use acacia_test::{SourceLocation, TestDescriptor, TestLanguage, TestOptions, TestResult, TestStatus};
 use acacia_validation::{
-    EvidenceDefinitionId, MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass,
-    OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
-    RequirementInventory, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
-    VerificationBoundary,
+    EvidenceDefinitionId, MutationId, NegativeControl, NegativeControlId, Oracle, OracleClass, OracleId,
+    OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementInventory, SourceAuthority,
+    SourceDisposition, SourceProvenance, SourceUse, VerificationBoundary,
 };
 
 use super::*;
@@ -64,10 +61,7 @@ fn catalog() -> ValidationCatalog {
         completeness: CatalogCompleteness::Complete {
             inventory: RequirementInventory {
                 provenance: provenance(),
-                expected_requirement_ids: requirements
-                    .iter()
-                    .map(|requirement| requirement.id.clone())
-                    .collect(),
+                expected_requirement_ids: requirements.iter().map(|requirement| requirement.id.clone()).collect(),
             },
         },
         requirements,
@@ -115,11 +109,7 @@ fn required_coverage_counts_only_passing_executed_cases() {
     let report = report(vec![
         case("walk", TestStatus::Passed, &["game.movement.walk"]),
         case("stop", TestStatus::Failed, &["game.movement.stop"]),
-        case(
-            "stop-canceled",
-            TestStatus::Canceled,
-            &["game.movement.stop"],
-        ),
+        case("stop-canceled", TestStatus::Canceled, &["game.movement.stop"]),
     ]);
     let coverage = contract_coverage(&report, &catalog).unwrap();
     assert_eq!(
@@ -131,10 +121,7 @@ fn required_coverage_counts_only_passing_executed_cases() {
         ["game.movement.stop"]
     );
     assert!(coverage.require_coverage().is_err());
-    assert_eq!(
-        coverage.catalog_digest,
-        catalog.digest().unwrap().to_string()
-    );
+    assert_eq!(coverage.catalog_digest, catalog.digest().unwrap().to_string());
     let stop = coverage
         .requirements
         .iter()
@@ -194,21 +181,16 @@ fn passing_status_with_recorded_failures_cannot_supply_contract_evidence() {
         TestStatus::Passed,
         &["game.movement.walk", "game.movement.stop"],
     );
-    result.failures.push(TestFailure::new(
-        FailureKind::Teardown,
-        "destroy callback failed",
-    ));
+    result
+        .failures
+        .push(TestFailure::new(FailureKind::Teardown, "destroy callback failed"));
     let coverage = contract_coverage(&report(vec![result]), &catalog()).unwrap();
     assert_eq!(coverage.uncovered_required().len(), 2);
 }
 
 #[test]
 fn unmet_coverage_fails_the_run_and_junit_when_every_executed_case_passed() {
-    let mut report = report(vec![case(
-        "walk",
-        TestStatus::Passed,
-        &["game.movement.walk"],
-    )]);
+    let mut report = report(vec![case("walk", TestStatus::Passed, &["game.movement.walk"])]);
     report.contract_coverage = Some(contract_coverage(&report, &catalog()).unwrap());
     assert!(!report.passed());
     let directory = tempfile::tempdir().unwrap();
@@ -229,12 +211,9 @@ fn invalid_catalog_emits_terminal_failure_before_building_a_project() {
     std::fs::write(&path, serde_json::to_vec(&invalid).unwrap()).unwrap();
     let mut request = crate::TestRunRequest::new(project.path());
     request.contracts = Some(path);
-    let runner =
-        crate::TestRunner::with_builder(|_, _, _| panic!("invalid catalog must fail before build"));
+    let runner = crate::TestRunner::with_builder(|_, _, _| panic!("invalid catalog must fail before build"));
     let mut events = Vec::new();
-    let failure = runner
-        .run(&request, |event| events.push(event))
-        .unwrap_err();
+    let failure = runner.run(&request, |event| events.push(event)).unwrap_err();
     assert_eq!(failure.kind, FailureKind::Setup);
     assert!(failure.message.contains("invalid contract catalog"));
     let [

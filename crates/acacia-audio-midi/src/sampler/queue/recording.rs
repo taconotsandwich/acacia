@@ -22,13 +22,7 @@ pub struct BorrowedPackets<'a>(&'a Queue);
 impl Serialize for BorrowedPackets<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sequence = serializer.serialize_seq(Some(self.0.pending as usize))?;
-        for (index, slot) in self
-            .0
-            .slots
-            .iter()
-            .enumerate()
-            .filter(|(_, slot)| slot.pending)
-        {
+        for (index, slot) in self.0.slots.iter().enumerate().filter(|(_, slot)| slot.pending) {
             let packet = slot.packet.as_ref().expect("pending packet");
             sequence.serialize_element(&RecordedPacket {
                 slot: index,
@@ -65,11 +59,10 @@ impl RecordedQueue {
         if self.packets.len() > options.queue.capacity as usize {
             return Err(invalid());
         }
-        let mut serials = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            self.packets.len(),
-            memory,
-            |index| Ok(self.packets[index].serial),
-        )?;
+        let mut serials =
+            acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(self.packets.len(), memory, |index| {
+                Ok(self.packets[index].serial)
+            })?;
         serials.sort_unstable();
         if serials.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(invalid());
@@ -87,11 +80,7 @@ impl RecordedQueue {
             }
             slot.pending = true;
             slot.serial = packet.serial;
-            slot.packet = Some(Packet::new(
-                packet.message,
-                schedule.time(packet.at)?,
-                memory,
-            )?);
+            slot.packet = Some(Packet::new(packet.message, schedule.time(packet.at)?, memory)?);
             queue.pending += 1;
             queue.pending_bytes += bytes as u64;
         }

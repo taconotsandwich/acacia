@@ -5,10 +5,7 @@ use acacia_import::ProjectImportService;
 
 use crate::{
     project::{self, EditorProjectError},
-    recent::{
-        LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry,
-        RecentProjectStatus,
-    },
+    recent::{LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry, RecentProjectStatus},
     state::SnapshotHandle,
 };
 
@@ -22,12 +19,10 @@ mod asset_imports;
 #[path = "session/assets.rs"]
 mod assets;
 pub use asset_browser::AssetCreation;
-pub use component_editor_guis::{
-    ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField,
-};
+pub use component_editor_guis::{ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField};
 pub use component_editors::{
-    ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal,
-    ComponentEditorTarget, ComponentFieldEdit, ComponentFrameBounds,
+    ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal, ComponentEditorTarget,
+    ComponentFieldEdit, ComponentFrameBounds,
 };
 #[path = "session/build.rs"]
 mod build;
@@ -87,16 +82,13 @@ use domains::SessionDomains;
 pub use edit_context::EditContext;
 use extensions::ExtensionDomain;
 use jobs::JobDomain;
-pub use jobs::{
-    EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot,
-    EditorJobStatus,
-};
+pub use jobs::{EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorJobStatus};
 use play::PlayDomain;
 pub use play::{FrameSlotExporter, PlayFrame, PlayKeyCheck, PlayStatus, overlay_live_transforms};
 use preview_sessions::PreviewDomain;
 pub use preview_sessions::{
-    PreviewDisposition, PreviewEvent, PreviewHooks, PreviewOwner, PreviewOwnerId, PreviewPrompt,
-    PreviewSubject, UnsavedPreview,
+    PreviewDisposition, PreviewEvent, PreviewHooks, PreviewOwner, PreviewOwnerId, PreviewPrompt, PreviewSubject,
+    UnsavedPreview,
 };
 pub use project_context::ProjectReplacementError;
 use scripts::ScriptDomain;
@@ -177,11 +169,7 @@ impl EditorCommandResult {
         }
     }
 
-    pub fn no_op(
-        message: impl Into<String>,
-        source: impl Into<String>,
-        refresh_hints: Vec<EditorRefreshHint>,
-    ) -> Self {
+    pub fn no_op(message: impl Into<String>, source: impl Into<String>, refresh_hints: Vec<EditorRefreshHint>) -> Self {
         Self {
             status: EditorCommandStatus::NoOp,
             message: message.into(),
@@ -349,16 +337,11 @@ impl EditorSession {
     }
 
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
-        self.workspace
-            .state
-            .set_component_manifest(manifest.clone());
+        self.workspace.state.set_component_manifest(manifest.clone());
         self.extensions.set_manifest_fallback(Some(manifest));
     }
 
-    pub fn set_component_manifest_resolver(
-        &mut self,
-        resolver: fn(&Path) -> Result<DescriptorManifest, String>,
-    ) {
+    pub fn set_component_manifest_resolver(&mut self, resolver: fn(&Path) -> Result<DescriptorManifest, String>) {
         self.extensions.set_component_manifest_resolver(resolver);
     }
 
@@ -392,19 +375,14 @@ impl EditorSession {
         std::mem::take(&mut self.package_refresh_retirement_fault)
     }
 
-    pub(crate) fn resolved_component_manifest(
-        &self,
-        path: &Path,
-    ) -> Result<Option<DescriptorManifest>, String> {
+    pub(crate) fn resolved_component_manifest(&self, path: &Path) -> Result<Option<DescriptorManifest>, String> {
         self.extensions.resolve_component_manifest(path)
     }
 
     pub fn activate_tool(&mut self, id: &str) -> EditorCommandResult {
         let hints = vec![EditorRefreshHint::Console, EditorRefreshHint::History];
         match self.workspace.state.activate_tool(id) {
-            Ok(()) => {
-                EditorCommandResult::succeeded(format!("Activated tool {id}."), "toolbar", hints)
-            }
+            Ok(()) => EditorCommandResult::succeeded(format!("Activated tool {id}."), "toolbar", hints),
             Err(message) => EditorCommandResult::failed(
                 format!("{message}."),
                 "toolbar",
@@ -445,32 +423,23 @@ impl EditorSession {
     pub fn clear_console(&mut self) -> EditorCommandResult {
         self.workspace.state.clear_console();
         self.log_view.clear_selection();
-        EditorCommandResult::succeeded(
-            "Console cleared.",
-            "console",
-            vec![EditorRefreshHint::Console],
-        )
+        EditorCommandResult::succeeded("Console cleared.", "console", vec![EditorRefreshHint::Console])
     }
 
     /// The one project-scoped import service shared by manual editor actions,
     /// host routes, and the shell's background import worker.
     pub fn package_refresh_recovery_pending(&self) -> bool {
-        self.pending_package_refresh_recovery.is_some()
-            || self.package_refresh_recovery_error.is_some()
+        self.pending_package_refresh_recovery.is_some() || self.package_refresh_recovery_error.is_some()
     }
 
     pub fn project_import_service(&self) -> Result<ProjectImportService, EditorProjectError> {
         if let Some(pending) = self.pending_package_refresh_recovery.as_ref() {
-            return Err(EditorProjectError::PackageRefreshRecovery(
-                pending.message(),
-            ));
+            return Err(EditorProjectError::PackageRefreshRecovery(pending.message()));
         }
         if let Some(error) = self.package_refresh_recovery_error.as_ref() {
             return Err(EditorProjectError::PackageRefreshRecovery(error.clone()));
         }
-        self.workspace
-            .import_service()
-            .ok_or(EditorProjectError::NoOpenProject)
+        self.workspace.import_service().ok_or(EditorProjectError::NoOpenProject)
     }
 
     fn report_project_error(

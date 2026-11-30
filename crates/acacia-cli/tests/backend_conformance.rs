@@ -34,15 +34,7 @@ fn backend_conformance() {
     let display = display::Display::start(&products.root);
     let iterations = 16;
 
-    let _ = run_transport_scenario(
-        &display,
-        Transport::Quic,
-        client,
-        server,
-        &products.root,
-        iterations,
-        0,
-    );
+    let _ = run_transport_scenario(&display, Transport::Quic, client, server, &products.root, iterations, 0);
     let _ = run_transport_scenario(
         &display,
         Transport::WebSocket,
@@ -61,10 +53,8 @@ fn backend_conformance_display() {
     let logs = tempfile::tempdir().unwrap();
     let display = display::Display::start(logs.path());
     let connect = || {
-        wayland_client::Connection::from_socket(
-            std::os::unix::net::UnixStream::connect(display.socket()).unwrap(),
-        )
-        .unwrap()
+        wayland_client::Connection::from_socket(std::os::unix::net::UnixStream::connect(display.socket()).unwrap())
+            .unwrap()
     };
     let first = connect();
     let second = connect();

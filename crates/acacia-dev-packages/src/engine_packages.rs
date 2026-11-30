@@ -11,8 +11,7 @@ use acacia_dev_support::workspace_root;
 
 pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
     let clap_args = acacia_dev_support::prepare_clap_args(&args, &[]);
-    let options: EnginePackageReportOptions =
-        acacia_dev_support::parse_clap("packages", &clap_args)?;
+    let options: EnginePackageReportOptions = acacia_dev_support::parse_clap("packages", &clap_args)?;
     if options.help {
         println!("Usage: just packages [options]");
         println!("       just packages sync [--write] [--json]");
@@ -92,8 +91,7 @@ pub(crate) fn engine_package_sync(args: Vec<String>) -> Result<(), String> {
     }
 
     let root = workspace_root()?;
-    let reports =
-        acacia_engine_packages::feature_sync::engine_package_sync_reports(&root, options.write)?;
+    let reports = acacia_engine_packages::feature_sync::engine_package_sync_reports(&root, options.write)?;
     let ok = reports.iter().all(|report| report.mismatches.is_empty());
 
     if options.json {
@@ -113,10 +111,7 @@ pub(crate) fn engine_package_sync(args: Vec<String>) -> Result<(), String> {
             })
         );
     } else {
-        println!(
-            "engine package feature sync: {}",
-            if ok { "ok" } else { "drift" }
-        );
+        println!("engine package feature sync: {}", if ok { "ok" } else { "drift" });
         for report in &reports {
             let action = if report.updated { "updated" } else { "checked" };
             if report.mismatches.is_empty() {
@@ -143,9 +138,7 @@ fn print_engine_package_sync_help() {
     println!("just packages sync");
     println!();
     println!("  --check  verify generated Cargo features and managed source rules; default");
-    println!(
-        "  --write  rewrite generated Cargo features and managed source rules from the catalog"
-    );
+    println!("  --write  rewrite generated Cargo features and managed source rules from the catalog");
     println!("  --json   output machine-readable report");
     println!("  --help   show this help");
 }
@@ -190,8 +183,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
     let cargo_features = editor_cargo_features_for_packages(&plan.packages);
     if let Some(path) = &options.manifest_out {
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|err| format!("create {}: {err}", parent.display()))?;
+            std::fs::create_dir_all(parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
         }
         let text = serde_json::to_string_pretty(&plan.manifest)
             .map_err(|err| format!("serialize editor package build manifest: {err}"))?;
@@ -236,10 +228,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
                     .map(|path| path.display().to_string())
                     .unwrap_or_default()
             );
-            println!(
-                "managed_defines={}",
-                managed_engine_package_defines(&plan.packages)
-            );
+            println!("managed_defines={}", managed_engine_package_defines(&plan.packages));
             println!("requested={}", plan.packages.requested().join(","));
             println!("enabled={}", plan.packages.enabled().join(","));
             println!("cargo_features={}", cargo_features.join(","));
@@ -259,8 +248,7 @@ fn print_editor_build_plan_help() {
     println!("  --help                                    show this help");
 }
 
-const EDITOR_BUILD_PLAN_VALUE_OPTIONS: &[&str] =
-    &["--engine-profile", "--manifest-out", "--format"];
+const EDITOR_BUILD_PLAN_VALUE_OPTIONS: &[&str] = &["--engine-profile", "--manifest-out", "--format"];
 
 #[derive(Clone, Debug, Eq, PartialEq, clap::Parser)]
 #[command(
@@ -282,8 +270,7 @@ pub(crate) struct EditorBuildPlanOptions {
 
 impl EditorBuildPlanOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let clap_args =
-            acacia_dev_support::prepare_clap_args(&args, EDITOR_BUILD_PLAN_VALUE_OPTIONS);
+        let clap_args = acacia_dev_support::prepare_clap_args(&args, EDITOR_BUILD_PLAN_VALUE_OPTIONS);
         acacia_dev_support::parse_clap("packages plan", &clap_args)
     }
 }

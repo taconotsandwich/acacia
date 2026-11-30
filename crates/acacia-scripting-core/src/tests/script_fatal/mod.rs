@@ -64,12 +64,6 @@ fn bail_if_fatal_panics_and_clears_when_pending() {
 
 #[test]
 fn unknown_raw_code_is_retained() {
-    assert_eq!(
-        EngineAccessViolation::from_raw(4),
-        EngineAccessViolation::Unknown
-    );
-    assert_eq!(
-        EngineAccessViolation::from_raw(0),
-        EngineAccessViolation::DeadEntity
-    );
+    assert_eq!(EngineAccessViolation::from_raw(4), EngineAccessViolation::Unknown);
+    assert_eq!(EngineAccessViolation::from_raw(0), EngineAccessViolation::DeadEntity);
 }

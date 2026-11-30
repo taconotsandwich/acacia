@@ -28,19 +28,13 @@ fn token_names_are_valid_style_identifiers() {
             "theme token name must start with an ASCII lowercase letter: `{name}`"
         );
         assert!(
-            bytes.iter().all(|byte| {
-                byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-'
-            }),
+            bytes
+                .iter()
+                .all(|byte| { byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'-' }),
             "theme token name contains an invalid style identifier byte: `{name}`"
         );
-        assert!(
-            !name.ends_with('-'),
-            "theme token name must not end with `-`: `{name}`"
-        );
-        assert!(
-            !name.contains("--"),
-            "theme token name must not contain `--`: `{name}`"
-        );
+        assert!(!name.ends_with('-'), "theme token name must not end with `-`: `{name}`");
+        assert!(!name.contains("--"), "theme token name must not contain `--`: `{name}`");
     }
 }
 

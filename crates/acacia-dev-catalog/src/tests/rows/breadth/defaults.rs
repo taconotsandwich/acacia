@@ -12,12 +12,7 @@ fn explicit_variant_and_default_rows_obey_the_packages_host_support() {
         "",
     ] {
         let catalog = policy::parse(policy_fixture(policy)).unwrap();
-        let mut rows = generate_rows(
-            &inventory,
-            &catalog,
-            &packages(&["acacia-audio-session-editor"]),
-        )
-        .unwrap();
+        let mut rows = generate_rows(&inventory, &catalog, &packages(&["acacia-audio-session-editor"])).unwrap();
         labels::label(&mut rows, &BTreeMap::new(), &[]).unwrap();
         assert_eq!(rows.len(), 1);
         let row = &rows[0];

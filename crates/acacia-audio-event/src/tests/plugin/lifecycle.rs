@@ -184,8 +184,7 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
 #[test]
 fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     let mut app = App::new();
-    app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+    app.world.register_component::<AudioSource3D>("AudioSource3D");
     let config = AudioConfig::default();
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
     app.add_resource(AudioState::new(command_tx, &config));
@@ -215,21 +214,13 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
             .contains_key(&source3d_key(entity))
     );
     assert_eq!(
-        app.world
-            .get_component::<AudioSource3D>(entity)
-            .unwrap()
-            .instances,
+        app.world.get_component::<AudioSource3D>(entity).unwrap().instances,
         vec![voice_id]
     );
 
     command_rx.try_recv().unwrap();
     assert_eq!(stop_active_audio_voices(&mut app.world), 1);
-    assert!(
-        app.world
-            .resource::<AudioState>()
-            .tracked_audio_sources
-            .is_empty()
-    );
+    assert!(app.world.resource::<AudioState>().tracked_audio_sources.is_empty());
     assert!(
         app.world
             .get_component::<AudioSource3D>(entity)
@@ -242,8 +233,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
 #[test]
 fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     let mut app = App::new();
-    app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+    app.world.register_component::<AudioSource3D>("AudioSource3D");
     let config = AudioConfig::default();
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
     app.add_resource(AudioState::new(command_tx, &config));
@@ -253,11 +243,7 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     let removed_source = app.world.spawn();
     let key = source3d_key(removed_source);
     let voice_id = VoiceId(29);
-    acacia_audio_device::state::track_source(
-        app.world.resource_mut::<AudioState>(),
-        key,
-        vec![voice_id],
-    );
+    acacia_audio_device::state::track_source(app.world.resource_mut::<AudioState>(), key, vec![voice_id]);
     app.world
         .resource::<AudioState>()
         .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
@@ -265,19 +251,10 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
 
     app.update();
     assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .tracked_audio_sources
-            .get(&key),
+        app.world.resource::<AudioState>().tracked_audio_sources.get(&key),
         Some(&[voice_id][..])
     );
-    assert_eq!(
-        app.world
-            .resource::<AudioState>()
-            .diagnostics()
-            .commands_dropped,
-        1
-    );
+    assert_eq!(app.world.resource::<AudioState>().diagnostics().commands_dropped, 1);
 
     command_rx.try_recv().unwrap();
     app.update();

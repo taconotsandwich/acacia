@@ -10,12 +10,8 @@ mod preflight;
 
 use preflight::preflight_production_registry;
 
-pub(in crate::scenario) fn seed_production_registry(
-    registry: &LocalRegistry,
-    root: &Path,
-) -> Result<(), String> {
-    fs::create_dir_all(root.join("index/c1"))
-        .map_err(|error| format!("create production registry index: {error}"))?;
+pub(in crate::scenario) fn seed_production_registry(registry: &LocalRegistry, root: &Path) -> Result<(), String> {
+    fs::create_dir_all(root.join("index/c1")).map_err(|error| format!("create production registry index: {error}"))?;
     fs::write(
         root.join("config.toml"),
         "[registry]\nname = \"C11 Immutable Local Registry\"\napi_version = 1\n",
@@ -25,8 +21,8 @@ pub(in crate::scenario) fn seed_production_registry(
     for (name, versions) in reviewed_registry_versions() {
         let mut lines = Vec::new();
         for version in versions {
-            let version = Version::parse(version)
-                .map_err(|error| format!("parse reviewed registry version: {error}"))?;
+            let version =
+                Version::parse(version).map_err(|error| format!("parse reviewed registry version: {error}"))?;
             let realization = registry.realization(name, &version)?;
             let entry = RegistryEntry {
                 name: name.to_owned(),
@@ -42,15 +38,11 @@ pub(in crate::scenario) fn seed_production_registry(
                 yanked: false,
             };
             lines.push(
-                serde_json::to_string(&entry)
-                    .map_err(|error| format!("encode production registry entry: {error}"))?,
+                serde_json::to_string(&entry).map_err(|error| format!("encode production registry entry: {error}"))?,
             );
         }
-        fs::write(
-            root.join("index/c1").join(name),
-            format!("{}\n", lines.join("\n")),
-        )
-        .map_err(|error| format!("write production registry entry `{name}`: {error}"))?;
+        fs::write(root.join("index/c1").join(name), format!("{}\n", lines.join("\n")))
+            .map_err(|error| format!("write production registry entry `{name}`: {error}"))?;
     }
     Ok(())
 }

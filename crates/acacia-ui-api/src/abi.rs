@@ -42,16 +42,10 @@ pub enum AbiError {
     },
 
     #[error("{enumeration} has no variant with discriminant {value}")]
-    UnknownDiscriminant {
-        enumeration: &'static str,
-        value: u32,
-    },
+    UnknownDiscriminant { enumeration: &'static str, value: u32 },
 
     #[error("{record}.{field} is not a finite number")]
-    NonFinite {
-        record: &'static str,
-        field: &'static str,
-    },
+    NonFinite { record: &'static str, field: &'static str },
 
     #[error("{record}.{field} must be 0 or 1 but is {value}")]
     NotBoolean {
@@ -61,16 +55,10 @@ pub enum AbiError {
     },
 
     #[error("{record}.{field} is reserved and must be zero")]
-    ReservedNotZero {
-        record: &'static str,
-        field: &'static str,
-    },
+    ReservedNotZero { record: &'static str, field: &'static str },
 
     #[error("{record}.{field} is outside its permitted range")]
-    OutOfRange {
-        record: &'static str,
-        field: &'static str,
-    },
+    OutOfRange { record: &'static str, field: &'static str },
 
     #[error("{union_name} discriminant {kind} does not accept a {payload} payload")]
     PayloadKindMismatch {
@@ -86,11 +74,7 @@ pub enum AbiError {
     MalformedHeader { reason: &'static str },
 
     #[error("{what} range [{offset}, {offset}+{len}) leaves the message arena")]
-    ArenaOutOfBounds {
-        what: &'static str,
-        offset: u32,
-        len: u32,
-    },
+    ArenaOutOfBounds { what: &'static str, offset: u32, len: u32 },
 
     #[error("{what} at offset {offset} is not aligned to {align} bytes")]
     Misaligned {
@@ -103,11 +87,7 @@ pub enum AbiError {
     InvalidUtf8 { what: &'static str },
 
     #[error("{what} count {count} exceeds the ABI limit of {limit}")]
-    LimitExceeded {
-        what: &'static str,
-        count: u64,
-        limit: u32,
-    },
+    LimitExceeded { what: &'static str, count: u64, limit: u32 },
 }
 
 // ---------------------------------------------------------------------------

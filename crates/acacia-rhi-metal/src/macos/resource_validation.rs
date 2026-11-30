@@ -1,28 +1,22 @@
 use acacia_rhi::{
-    AddressMode, AddressSpace, CompareFunction, FilterMode, MemoryIntent, MipmapFilterMode,
-    SamplerBorderColor, TextureDescriptor, TextureDimension, TextureUsages, TextureViewDimension,
+    AddressMode, AddressSpace, CompareFunction, FilterMode, MemoryIntent, MipmapFilterMode, SamplerBorderColor,
+    TextureDescriptor, TextureDimension, TextureUsages, TextureViewDimension,
 };
 use objc2_metal::{
-    MTLCompareFunction, MTLResourceOptions, MTLSamplerAddressMode, MTLSamplerBorderColor,
-    MTLSamplerMinMagFilter, MTLSamplerMipFilter, MTLStorageMode, MTLTextureType, MTLTextureUsage,
+    MTLCompareFunction, MTLResourceOptions, MTLSamplerAddressMode, MTLSamplerBorderColor, MTLSamplerMinMagFilter,
+    MTLSamplerMipFilter, MTLStorageMode, MTLTextureType, MTLTextureUsage,
 };
 
-pub(super) fn buffer_resource_options(
-    memory: MemoryIntent,
-    address_space: Option<AddressSpace>,
-) -> MTLResourceOptions {
+pub(super) fn buffer_resource_options(memory: MemoryIntent, address_space: Option<AddressSpace>) -> MTLResourceOptions {
     match (memory, address_space) {
-        (MemoryIntent::GpuOnly | MemoryIntent::TransientAttachment, _) => {
-            MTLResourceOptions::StorageModePrivate
-        }
+        (MemoryIntent::GpuOnly | MemoryIntent::TransientAttachment, _) => MTLResourceOptions::StorageModePrivate,
         (
             MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
             Some(AddressSpace::Separate),
         ) => MTLResourceOptions::StorageModeManaged,
-        (
-            MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
-            _,
-        ) => MTLResourceOptions::StorageModeShared,
+        (MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback, _) => {
+            MTLResourceOptions::StorageModeShared
+        }
     }
 }
 
@@ -58,20 +52,16 @@ pub(super) fn texture_array_length(descriptor: &TextureDescriptor) -> usize {
     }
 }
 
-pub(super) fn texture_storage_mode(
-    memory: MemoryIntent,
-    address_space: Option<AddressSpace>,
-) -> MTLStorageMode {
+pub(super) fn texture_storage_mode(memory: MemoryIntent, address_space: Option<AddressSpace>) -> MTLStorageMode {
     match (memory, address_space) {
         (MemoryIntent::GpuOnly | MemoryIntent::TransientAttachment, _) => MTLStorageMode::Private,
         (
             MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
             Some(AddressSpace::Separate),
         ) => MTLStorageMode::Managed,
-        (
-            MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback,
-            _,
-        ) => MTLStorageMode::Shared,
+        (MemoryIntent::CpuWriteOnce | MemoryIntent::CpuWriteOften | MemoryIntent::CpuReadback, _) => {
+            MTLStorageMode::Shared
+        }
     }
 }
 
@@ -94,10 +84,7 @@ pub(super) fn texture_usage(descriptor: &TextureDescriptor) -> MTLTextureUsage {
     usage
 }
 
-pub(super) fn view_texture_type(
-    dimension: TextureViewDimension,
-    sample_count: u32,
-) -> MTLTextureType {
+pub(super) fn view_texture_type(dimension: TextureViewDimension, sample_count: u32) -> MTLTextureType {
     match (dimension, sample_count > 1) {
         (TextureViewDimension::D1, _) => MTLTextureType::Type1D,
         (TextureViewDimension::D2, false) => MTLTextureType::Type2D,
@@ -122,25 +109,18 @@ pub(super) fn mip_filter(value: MipmapFilterMode) -> MTLSamplerMipFilter {
         MipmapFilterMode::Linear => MTLSamplerMipFilter::Linear,
     }
 }
-pub(super) fn address_mode(
-    value: AddressMode,
-    border: Option<SamplerBorderColor>,
-) -> MTLSamplerAddressMode {
+pub(super) fn address_mode(value: AddressMode, border: Option<SamplerBorderColor>) -> MTLSamplerAddressMode {
     match value {
         AddressMode::ClampToEdge => MTLSamplerAddressMode::ClampToEdge,
         AddressMode::Repeat => MTLSamplerAddressMode::Repeat,
         AddressMode::MirrorRepeat => MTLSamplerAddressMode::MirrorRepeat,
-        AddressMode::ClampToBorder if border == Some(SamplerBorderColor::Zero) => {
-            MTLSamplerAddressMode::ClampToZero
-        }
+        AddressMode::ClampToBorder if border == Some(SamplerBorderColor::Zero) => MTLSamplerAddressMode::ClampToZero,
         AddressMode::ClampToBorder => MTLSamplerAddressMode::ClampToBorderColor,
     }
 }
 pub(super) fn border_color(value: SamplerBorderColor) -> MTLSamplerBorderColor {
     match value {
-        SamplerBorderColor::TransparentBlack | SamplerBorderColor::Zero => {
-            MTLSamplerBorderColor::TransparentBlack
-        }
+        SamplerBorderColor::TransparentBlack | SamplerBorderColor::Zero => MTLSamplerBorderColor::TransparentBlack,
         SamplerBorderColor::OpaqueBlack => MTLSamplerBorderColor::OpaqueBlack,
         SamplerBorderColor::OpaqueWhite => MTLSamplerBorderColor::OpaqueWhite,
     }

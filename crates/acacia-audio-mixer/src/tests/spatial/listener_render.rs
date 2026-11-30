@@ -50,14 +50,7 @@ fn set_listener(engine: &mut MixerEngine, index: usize, listener: Option<AudioLi
 }
 
 fn play(engine: &mut MixerEngine, id: u32, samples: &[f32], mut start: VoiceStart) -> VoiceMonitor {
-    let monitor = VoiceMonitor::new(
-        &[],
-        48_000,
-        0.0,
-        0.0,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let monitor = VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
     start.monitor = Some(monitor.clone());
     start.spatial = Some(SpatialParams {
         position: Vec3::ZERO,
@@ -136,14 +129,7 @@ fn weighted_output_keeps_listener_orientation_and_advances_the_voice_once() {
         &[0.25, 0.75, 0.25, 0.75, 0.25, 0.75, 0.25, 0.75],
     );
     assert_eq!(monitor.position_seconds(), 4.0 / 48_000.0);
-    assert_eq!(
-        engine
-            .active_voices
-            .get(&VoiceId(1))
-            .unwrap()
-            .playback_position,
-        4
-    );
+    assert_eq!(engine.active_voices.get(&VoiceId(1)).unwrap().playback_position, 4);
     let mut quiet = listener(1.0, 3.0);
     quiet.volume = 0.5;
     set_listener(&mut engine, 7, Some(quiet));

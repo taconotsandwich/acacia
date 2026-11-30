@@ -55,11 +55,7 @@ fn time_pitch_owned_buffers_refuse_before_allocation_and_release_with_the_proces
         let operations = measure_memory_operations(|| {
             let mut output = [0.0; 2];
             for index in 0..window * 3 {
-                assert!(processor.push(
-                    &[0.3, -0.1][..channels],
-                    if index % 2 == 0 { 0.25 } else { 4.0 },
-                    1.7
-                ));
+                assert!(processor.push(&[0.3, -0.1][..channels], if index % 2 == 0 { 0.25 } else { 4.0 }, 1.7));
                 while processor.pop(&mut output[..channels]).is_some() {}
             }
         });

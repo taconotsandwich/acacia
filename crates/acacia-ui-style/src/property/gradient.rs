@@ -73,10 +73,7 @@ pub enum GradientGeometry {
     /// The colour line is one turn long and needs no box to say so, so every
     /// stop of a conic gradient is a percentage of a turn: an authored angle is
     /// stored as the share of a turn it is, and the grammar refuses a length.
-    Conic {
-        from: Angle,
-        center: BackgroundPosition,
-    },
+    Conic { from: Angle, center: BackgroundPosition },
 }
 
 /// One authored colour stop.

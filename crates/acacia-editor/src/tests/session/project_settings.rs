@@ -76,21 +76,14 @@ fn the_game_view_offers_the_players_window_size_as_its_settings_change() {
     assert_eq!(session.game_view_size(), GameViewSize::Free);
     session.presentation_mut().game_view.profile_index = 1;
     session.publish_snapshot();
-    assert_eq!(
-        session.game_view_sizes()[..2],
-        [GameViewSize::Free, player(640, 360)]
-    );
+    assert_eq!(session.game_view_sizes()[..2], [GameViewSize::Free, player(640, 360)]);
     assert_eq!(
         session.game_view_size(),
         player(640, 360),
         "the Game View opens at the player's window size"
     );
 
-    assert!(
-        session
-            .set_project_setting("player/default_width", "1280")
-            .is_success()
-    );
+    assert!(session.set_project_setting("player/default_width", "1280").is_success());
     session.publish_snapshot();
     assert_eq!(session.game_view_size(), player(1280, 360));
     assert!(session.undo().is_success());
@@ -139,10 +132,7 @@ fn the_game_view_rereads_the_player_settings_only_once_their_stamp_moves() {
         "default_width = 320\ndefault_height = 180\n",
         read_at + Duration::from_secs(30),
     );
-    assert!(
-        session.reread_player_settings(),
-        "a changed stamp reads the file"
-    );
+    assert!(session.reread_player_settings(), "a changed stamp reads the file");
     session.publish_snapshot();
     assert_eq!(
         session.game_view_size(),

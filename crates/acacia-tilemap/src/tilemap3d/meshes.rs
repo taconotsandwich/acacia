@@ -8,9 +8,7 @@ use glam::{Affine3A, Vec3};
 /// The handle of mesh `id`, starting its load when nothing asked for it yet.
 pub(super) fn mesh_handle(server: Option<&AssetServer>, id: AssetId) -> Handle<Mesh> {
     match server {
-        Some(server) => server
-            .get_handle::<Mesh>(id)
-            .unwrap_or_else(|| server.load::<Mesh>(id)),
+        Some(server) => server.get_handle::<Mesh>(id).unwrap_or_else(|| server.load::<Mesh>(id)),
         None => Handle::new(id),
     }
 }

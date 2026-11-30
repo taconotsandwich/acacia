@@ -1,17 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{
-    EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceSubject, MutationEvidence,
-    MutationOutcome, MutationSource, RunIdentity, TargetCardinality, ValidationOutcome,
+    EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceSubject, MutationEvidence, MutationOutcome,
+    MutationSource, RunIdentity, TargetCardinality, ValidationOutcome,
 };
 
 use crate::{
-    FixtureIdentity, ObservationContract, ObservationRequirement, ObservationVerdict,
-    ReviewedFeatureCorpus, ScenarioExecutionId, ScenarioMetadata, ScenarioOutcome,
+    FixtureIdentity, ObservationContract, ObservationRequirement, ObservationVerdict, ReviewedFeatureCorpus,
+    ScenarioExecutionId, ScenarioMetadata, ScenarioOutcome,
     contract::ScenarioEvidencePolicy,
     evidence::{
-        AutomatedQualificationProjection, QualificationMutationSource,
-        QualificationNegativeControl, QualificationObservationContract, QualificationScenario,
+        AutomatedQualificationProjection, QualificationMutationSource, QualificationNegativeControl,
+        QualificationObservationContract, QualificationScenario,
     },
 };
 
@@ -62,10 +62,7 @@ pub(super) fn evidence_from_automated_projection(
                     scenario.scenario_id
                 ))
             })?;
-        let observed_targets = execution_ids
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>();
+        let observed_targets = execution_ids.iter().map(ToString::to_string).collect::<Vec<_>>();
         let targets = TargetCardinality::new(
             format!("acceptance scenario {}", scenario.scenario_id),
             execution_ids.len(),
@@ -125,9 +122,7 @@ pub(super) fn evidence_from_automated_projection(
     Ok(EvidenceBundle::new(run, mappings)?)
 }
 
-pub(super) fn aggregate_complete_control_outcomes(
-    outcomes: &[Option<MutationOutcome>],
-) -> Option<MutationOutcome> {
+pub(super) fn aggregate_complete_control_outcomes(outcomes: &[Option<MutationOutcome>]) -> Option<MutationOutcome> {
     if outcomes.is_empty() || outcomes.iter().any(Option::is_none) {
         return None;
     }
@@ -223,11 +218,7 @@ fn validate_projected_scenario(
         )));
     }
     let policy = authority.policy();
-    let expected_oracle_ids = policy
-        .oracle_observation_ids()
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>();
+    let expected_oracle_ids = policy.oracle_observation_ids().iter().cloned().collect::<Vec<_>>();
     let expected_control_ids = policy
         .negative_control_bindings()
         .iter()
@@ -294,17 +285,13 @@ fn validate_fixture(
         (None, None) => Ok(()),
         (Some(expected), Some(actual)) => {
             let files_match = actual.files.len() == expected.files.len()
-                && actual
-                    .files
-                    .iter()
-                    .zip(&expected.files)
-                    .all(|(actual, expected)| {
-                        actual.relative_path == expected.relative_path
-                            && actual.permission_mode == expected.permission_mode
-                            && actual.content.declared_length == expected.byte_length
-                            && actual.content.digest == expected.content_digest
-                            && actual.content.bytes == expected.contents
-                    });
+                && actual.files.iter().zip(&expected.files).all(|(actual, expected)| {
+                    actual.relative_path == expected.relative_path
+                        && actual.permission_mode == expected.permission_mode
+                        && actual.content.declared_length == expected.byte_length
+                        && actual.content.digest == expected.content_digest
+                        && actual.content.bytes == expected.contents
+                });
             if actual.name == expected.name
                 && actual.source_kind == expected.source_kind
                 && actual.source_digest == expected.content_digest
@@ -328,30 +315,18 @@ fn validate_execution_policy(
     scenario: &QualificationScenario,
 ) -> Result<(), AcceptanceQualificationError> {
     for observation in &scenario.execution.raw_observations {
-        let Some(contract) = policy
-            .observation_contract()
-            .contract(&observation.observation_id)
-        else {
+        let Some(contract) = policy.observation_contract().contract(&observation.observation_id) else {
             return Err(foreign_observation(&scenario.metadata.execution_id));
         };
-        if observation.unit != contract.unit() || observation.value.kind() != contract.value_kind()
-        {
+        if observation.unit != contract.unit() || observation.value.kind() != contract.value_kind() {
             return Err(foreign_observation(&scenario.metadata.execution_id));
         }
     }
     for observation in &scenario.execution.validated_observations {
-        validate_current_contract(
-            policy,
-            &scenario.metadata.execution_id,
-            &observation.contract,
-        )?;
+        validate_current_contract(policy, &scenario.metadata.execution_id, &observation.contract)?;
     }
     for installed in &scenario.execution.installed_adapters {
-        if !scenario
-            .declared_controls
-            .adapters
-            .contains(&installed.adapter)
-        {
+        if !scenario.declared_controls.adapters.contains(&installed.adapter) {
             return Err(invalid_input(format!(
                 "canonical execution for `{}` installed undeclared adapter `{}`",
                 scenario.metadata.execution_id,
@@ -360,11 +335,7 @@ fn validate_execution_policy(
         }
     }
     for decision in &scenario.execution.capability_decisions {
-        if !scenario
-            .declared_controls
-            .capabilities
-            .contains(&decision.capability)
-        {
+        if !scenario.declared_controls.capabilities.contains(&decision.capability) {
             return Err(invalid_input(format!(
                 "canonical execution for `{}` decided undeclared capability `{}`",
                 scenario.metadata.execution_id,
@@ -384,8 +355,7 @@ fn validate_execution_policy(
         .map(|control| control.control_id.clone())
         .collect::<BTreeSet<_>>();
     if !actual_controls.is_subset(&expected_controls)
-        || (scenario.execution.outcome == ScenarioOutcome::Passed
-            && actual_controls != expected_controls)
+        || (scenario.execution.outcome == ScenarioOutcome::Passed && actual_controls != expected_controls)
     {
         return Err(invalid_input(format!(
             "canonical negative-control inventory for `{}` differs from current policy",
@@ -443,14 +413,12 @@ fn validate_current_control(
     scenario: &QualificationScenario,
     control: &QualificationNegativeControl,
 ) -> Result<(), AcceptanceQualificationError> {
-    let binding = policy
-        .negative_control_binding(&control.control_id)
-        .ok_or_else(|| {
-            invalid_input(format!(
-                "canonical evidence for `{}` carries unknown negative control `{}`",
-                scenario.metadata.execution_id, control.control_id
-            ))
-        })?;
+    let binding = policy.negative_control_binding(&control.control_id).ok_or_else(|| {
+        invalid_input(format!(
+            "canonical evidence for `{}` carries unknown negative control `{}`",
+            scenario.metadata.execution_id, control.control_id
+        ))
+    })?;
     let expected = binding.negative_control();
     if control.mutation_id != expected.mutation_id
         || control.oracle_id != expected.oracle_id
@@ -467,11 +435,7 @@ fn validate_current_control(
     }
     if let Some(observations) = &control.attempt.observations {
         for observation in observations {
-            validate_current_contract(
-                policy,
-                &scenario.metadata.execution_id,
-                &observation.contract,
-            )?;
+            validate_current_contract(policy, &scenario.metadata.execution_id, &observation.contract)?;
         }
     }
     current_mutation(policy, control).map(|_| ())
@@ -481,14 +445,12 @@ fn current_mutation(
     policy: &ScenarioEvidencePolicy,
     control: &QualificationNegativeControl,
 ) -> Result<MutationEvidence, AcceptanceQualificationError> {
-    let source = policy
-        .negative_control_source(&control.control_id)
-        .ok_or_else(|| {
-            invalid_input(format!(
-                "negative control `{}` is absent from the current policy",
-                control.control_id
-            ))
-        })?;
+    let source = policy.negative_control_source(&control.control_id).ok_or_else(|| {
+        invalid_input(format!(
+            "negative control `{}` is absent from the current policy",
+            control.control_id
+        ))
+    })?;
     if !projected_source_matches(&control.mutation.source, &source) {
         return Err(invalid_input(format!(
             "negative control `{}` uses a stale or foreign mutation source",
@@ -511,15 +473,11 @@ fn current_mutation(
     Ok(mutation)
 }
 
-fn projected_source_matches(
-    projected: &QualificationMutationSource,
-    expected: &MutationSource,
-) -> bool {
+fn projected_source_matches(projected: &QualificationMutationSource, expected: &MutationSource) -> bool {
     match (projected, expected) {
-        (
-            QualificationMutationSource::CodeUnderTest { digest },
-            MutationSource::CodeUnderTest(expected),
-        ) => digest == expected,
+        (QualificationMutationSource::CodeUnderTest { digest }, MutationSource::CodeUnderTest(expected)) => {
+            digest == expected
+        }
         (
             QualificationMutationSource::ControlStimulus { control_id, digest },
             MutationSource::ControlStimulus(expected),
@@ -533,10 +491,7 @@ fn validate_current_contract(
     execution_id: &ScenarioExecutionId,
     actual: &QualificationObservationContract,
 ) -> Result<(), AcceptanceQualificationError> {
-    let Some(expected) = policy
-        .observation_contract()
-        .contract(&actual.observation_id)
-    else {
+    let Some(expected) = policy.observation_contract().contract(&actual.observation_id) else {
         return Err(foreign_observation(execution_id));
     };
     if contract_matches(actual, expected) {
@@ -549,10 +504,7 @@ fn validate_current_contract(
     }
 }
 
-fn contract_matches(
-    actual: &QualificationObservationContract,
-    expected: &ObservationContract,
-) -> bool {
+fn contract_matches(actual: &QualificationObservationContract, expected: &ObservationContract) -> bool {
     let authority_matches = match (&actual.authority, expected.authority()) {
         (None, None) => true,
         (Some(actual), Some(expected)) => {

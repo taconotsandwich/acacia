@@ -56,12 +56,7 @@ impl ToCss for Simple {
                     dest.write_str("*|")?;
                 }
                 serialize_identifier(name, dest)?;
-                if let AttributeOperation::Value {
-                    operator,
-                    value,
-                    case,
-                } = operation
-                {
+                if let AttributeOperation::Value { operator, value, case } = operation {
                     dest.write_str(match operator {
                         AttributeOperator::Equal => "=",
                         AttributeOperator::Includes => "~=",
@@ -93,12 +88,7 @@ impl ToCss for Simple {
                 }
                 dest.write_str(")")
             }
-            Self::Nth {
-                kind,
-                a,
-                b,
-                function,
-            } => {
+            Self::Nth { kind, a, b, function } => {
                 let name = match (kind, function) {
                     (NthKind::OnlyChild, _) => ":only-child",
                     (NthKind::OnlyOfType, _) => ":only-of-type",

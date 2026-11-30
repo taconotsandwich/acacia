@@ -103,10 +103,7 @@ fn push_and_take_commands() {
     let _ = take_commands();
     let entity = Entity::new(0, 1);
     push_command(CoreCommand::Despawn(entity));
-    push_command(CoreCommand::SetActive {
-        entity,
-        active: false,
-    });
+    push_command(CoreCommand::SetActive { entity, active: false });
     let cmds = take_commands();
     assert_eq!(cmds.len(), 2);
     assert!(take_commands().is_empty());
@@ -176,10 +173,7 @@ fn flush_despawn_defers_until_flush() {
     assert!(world.is_alive(entity));
 
     push_command(CoreCommand::Despawn(entity));
-    assert!(
-        world.is_alive(entity),
-        "entity must still be alive before flush"
-    );
+    assert!(world.is_alive(entity), "entity must still be alive before flush");
 
     flush_core_commands(&mut world);
     assert!(!world.is_alive(entity), "entity must be dead after flush");
@@ -241,15 +235,10 @@ fn flush_set_active() {
     let mut world = setup();
     let entity = world.spawn();
 
-    push_command(CoreCommand::SetActive {
-        entity,
-        active: false,
-    });
+    push_command(CoreCommand::SetActive { entity, active: false });
     flush_core_commands(&mut world);
 
-    let disabled = world
-        .get_component::<acacia_ecs::disable::Disabled>(entity)
-        .is_some();
+    let disabled = world.get_component::<acacia_ecs::disable::Disabled>(entity).is_some();
     assert!(disabled, "entity must be disabled after flush");
 }
 
@@ -259,10 +248,7 @@ fn flush_skips_dead_entities() {
     let entity = world.spawn();
     world.despawn(entity);
 
-    push_command(CoreCommand::SetActive {
-        entity,
-        active: false,
-    });
+    push_command(CoreCommand::SetActive { entity, active: false });
     flush_core_commands(&mut world);
 }
 
@@ -299,9 +285,7 @@ fn flush_preserves_command_order() {
     assert!(!world.is_alive(parent));
     assert!(parent_was_added.load(Ordering::SeqCst));
     assert!(
-        world
-            .get_component::<acacia_ecs::hierarchy::Parent>(child)
-            .is_none(),
+        world.get_component::<acacia_ecs::hierarchy::Parent>(child).is_none(),
         "despawning the parent must not leave a dangling hierarchy edge"
     );
 }
@@ -419,10 +403,7 @@ fn flush_clone_recursive_into_reserved_root() {
         "reserved root has no component before flush"
     );
 
-    push_command(CoreCommand::CloneRecursiveInto {
-        source: proto,
-        root,
-    });
+    push_command(CoreCommand::CloneRecursiveInto { source: proto, root });
     assert!(
         !world.has_component_by_id(root, comp_id),
         "the clone is deferred until flush"
@@ -450,17 +431,11 @@ fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
     let root = world.reserve_entity();
     let before_entities = world.entities().collect::<Vec<_>>();
 
-    push_command(CoreCommand::CloneRecursiveInto {
-        source: proto,
-        root,
-    });
+    push_command(CoreCommand::CloneRecursiveInto { source: proto, root });
     let status = flush_core_commands(&mut world);
 
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert!(
-        !world.is_alive(root),
-        "the rejected reservation is recycled"
-    );
+    assert!(!world.is_alive(root), "the rejected reservation is recycled");
     assert_eq!(
         world.entities().collect::<Vec<_>>(),
         before_entities

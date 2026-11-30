@@ -36,9 +36,7 @@ pub(super) fn disabled() -> i32 {
     -1
 }
 
-pub(super) fn envelope(
-    snapshot: acacia_audio_analysis::EnvelopeSnapshot,
-) -> FfiAudioEnvelopeSnapshot {
+pub(super) fn envelope(snapshot: acacia_audio_analysis::EnvelopeSnapshot) -> FfiAudioEnvelopeSnapshot {
     FfiAudioEnvelopeSnapshot {
         level: snapshot.level,
         sample_rate: snapshot.sample_rate,
@@ -122,11 +120,7 @@ pub(super) fn histogram(
 /// Copies `magnitudes` and, when the caller asked for them, `phases`. Phases
 /// share the capacity, so they fit once the magnitudes do.
 #[cfg(feature = "analysis")]
-fn copy_bins(
-    out: (Buffer<'_, f32>, Buffer<'_, f32>),
-    magnitudes: &[f32],
-    phases: &[f32],
-) -> abi::Copied {
+fn copy_bins(out: (Buffer<'_, f32>, Buffer<'_, f32>), magnitudes: &[f32], phases: &[f32]) -> abi::Copied {
     let copied = abi::copy_exact(out.0, magnitudes);
     if copied.is_complete() && !out.1.is_empty() {
         let _ = abi::copy_exact(out.1, phases);
@@ -147,8 +141,7 @@ pub(super) fn spectrum(
                 if !published {
                     return 0;
                 }
-                let copied =
-                    copy_bins((magnitudes, phases), &snapshot.magnitudes, &snapshot.phases);
+                let copied = copy_bins((magnitudes, phases), &snapshot.magnitudes, &snapshot.phases);
                 if copied.is_complete() {
                     out.write(FfiAudioSpectrumSnapshot {
                         sample_rate: snapshot.sample_rate,
@@ -180,8 +173,7 @@ pub(super) fn constant_q(
                 if !published {
                     return 0;
                 }
-                let copied =
-                    copy_bins((magnitudes, phases), &snapshot.magnitudes, &snapshot.phases);
+                let copied = copy_bins((magnitudes, phases), &snapshot.magnitudes, &snapshot.phases);
                 if copied.is_complete() {
                     out.write(FfiAudioConstantQSnapshot {
                         min_hz: snapshot.min_hz,

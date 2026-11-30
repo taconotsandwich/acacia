@@ -12,8 +12,7 @@ fn no_imports() -> BTreeMap<String, String> {
 
 #[test]
 fn valid_module_passes() {
-    validate_wgsl_source("assets/shaders/tint.wgsl", VALID_WGSL, &no_imports())
-        .expect("valid module should pass");
+    validate_wgsl_source("assets/shaders/tint.wgsl", VALID_WGSL, &no_imports()).expect("valid module should pass");
 }
 
 #[test]
@@ -49,10 +48,9 @@ fn validation_error_reports_span() {
 fn import_resolves_against_provider_map() {
     let mut imports = BTreeMap::new();
     imports.insert(
-            "assets/shaders/common.wgsl".to_string(),
-            "fn luminance(c: vec3<f32>) -> f32 {\n    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));\n}\n"
-                .to_string(),
-        );
+        "assets/shaders/common.wgsl".to_string(),
+        "fn luminance(c: vec3<f32>) -> f32 {\n    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));\n}\n".to_string(),
+    );
     let source = "#import \"common.wgsl\"\n@fragment\nfn fs_main() -> @location(0) vec4<f32> {\n    let l = luminance(vec3<f32>(1.0, 0.5, 0.25));\n    return vec4<f32>(l, l, l, 1.0);\n}\n";
     validate_wgsl_source("assets/shaders/gray.wgsl", source, &imports)
         .expect("import should resolve relative to the importing asset");
@@ -79,12 +77,8 @@ fn import_error_spans_map_into_imported_asset() {
 
 #[test]
 fn unresolved_import_is_a_clear_error() {
-    let err = validate_wgsl_source(
-        "assets/shaders/root.wgsl",
-        "#import \"nope.wgsl\"\n",
-        &no_imports(),
-    )
-    .expect_err("missing import must fail");
+    let err = validate_wgsl_source("assets/shaders/root.wgsl", "#import \"nope.wgsl\"\n", &no_imports())
+        .expect_err("missing import must fail");
     assert!(
         err.contains("does not name a project .wgsl asset"),
         "expected packed-asset guidance in:\n{err}"
@@ -146,12 +140,8 @@ fn public_shader_namespace_is_reserved_for_engine_modules() {
     .expect_err("project source must not override the engine namespace");
     assert!(error.contains("reserved '@acacia/' namespace"), "{error}");
 
-    let error = validate_wgsl_source(
-        "@acacia/render/project.wgsl",
-        "fn project_source() {}\n",
-        &no_imports(),
-    )
-    .expect_err("project root must not claim the engine namespace");
+    let error = validate_wgsl_source("@acacia/render/project.wgsl", "fn project_source() {}\n", &no_imports())
+        .expect_err("project root must not claim the engine namespace");
     assert!(error.contains("reserved '@acacia/' namespace"), "{error}");
 }
 
@@ -163,10 +153,7 @@ fn unknown_public_module_has_specific_diagnostic() {
         &no_imports(),
     )
     .expect_err("unknown public module must fail");
-    assert!(
-        error.contains("does not name a public Acacia shader module"),
-        "{error}"
-    );
+    assert!(error.contains("does not name a public Acacia shader module"), "{error}");
 }
 
 #[test]

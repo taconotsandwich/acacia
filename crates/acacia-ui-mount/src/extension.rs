@@ -53,10 +53,7 @@ impl std::fmt::Display for UiExtensionRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Handle(refusal) => write!(f, "the handle names no live element: {refusal:?}"),
-            Self::NotOwned { name } => write!(
-                f,
-                "`{name}` is not one of this package's own authoring entries"
-            ),
+            Self::NotOwned { name } => write!(f, "`{name}` is not one of this package's own authoring entries"),
             Self::AlreadyAttached => {
                 write!(f, "this element already presents a dynamic image source")
             }
@@ -144,11 +141,7 @@ impl UiMountedExtensions {
     /// same key left. Reinstalling a plugin therefore keeps one extension per
     /// key rather than running its callbacks twice.
     pub fn register(&mut self, extension: Box<dyn UiMountedExtension>) {
-        match self
-            .extensions
-            .iter_mut()
-            .find(|known| known.key() == extension.key())
-        {
+        match self.extensions.iter_mut().find(|known| known.key() == extension.key()) {
             Some(known) => *known = extension,
             None => self.extensions.push(extension),
         }
@@ -156,9 +149,7 @@ impl UiMountedExtensions {
 
     /// Whether an extension is registered under `key`.
     pub fn contains(&self, key: &str) -> bool {
-        self.extensions
-            .iter()
-            .any(|extension| extension.key() == key)
+        self.extensions.iter().any(|extension| extension.key() == key)
     }
 
     pub fn len(&self) -> usize {
@@ -227,11 +218,7 @@ impl UiExtensionElements<'_> {
 
     /// One value of one of this extension's elements: what was written at
     /// runtime, or the authored attribute it started from.
-    pub fn value(
-        &self,
-        element: UiExtensionElement,
-        name: &str,
-    ) -> Result<Option<&str>, UiExtensionRefusal> {
+    pub fn value(&self, element: UiExtensionElement, name: &str) -> Result<Option<&str>, UiExtensionRefusal> {
         Ok(self.instance(element)?.value(element.element, name)?)
     }
 
@@ -248,34 +235,21 @@ impl UiExtensionElements<'_> {
         value: &str,
     ) -> Result<bool, UiExtensionRefusal> {
         if !self.owned_values.contains(&name) {
-            return Err(UiExtensionRefusal::NotOwned {
-                name: name.to_owned(),
-            });
+            return Err(UiExtensionRefusal::NotOwned { name: name.to_owned() });
         }
-        Ok(self
-            .instance_mut(element)?
-            .set_value(element.element, name, value)?)
+        Ok(self.instance_mut(element)?.set_value(element.element, name, value)?)
     }
 
     /// The text one of this extension's elements displays.
-    pub fn read_text(
-        &self,
-        element: UiExtensionElement,
-    ) -> Result<Option<String>, UiExtensionRefusal> {
+    pub fn read_text(&self, element: UiExtensionElement) -> Result<Option<String>, UiExtensionRefusal> {
         Ok(self.instance(element)?.read_text(element.element)?)
     }
 
     /// Replace the text of one of this extension's elements, reporting whether
     /// it changed. An element with element children or several text runs holds
     /// no single writable slot and is refused.
-    pub fn set_text(
-        &mut self,
-        element: UiExtensionElement,
-        value: &str,
-    ) -> Result<bool, UiExtensionRefusal> {
-        Ok(self
-            .instance_mut(element)?
-            .write_text(element.element, value)?)
+    pub fn set_text(&mut self, element: UiExtensionElement, value: &str) -> Result<bool, UiExtensionRefusal> {
+        Ok(self.instance_mut(element)?.write_text(element.element, value)?)
     }
 
     /// Give this element a dynamic image source and report its identity.
@@ -306,10 +280,7 @@ impl UiExtensionElements<'_> {
     }
 
     /// The dynamic image source attached to this element, when it has one.
-    pub fn dynamic_image(
-        &self,
-        element: UiExtensionElement,
-    ) -> Result<Option<UiDynamicSourceId>, UiExtensionRefusal> {
+    pub fn dynamic_image(&self, element: UiExtensionElement) -> Result<Option<UiDynamicSourceId>, UiExtensionRefusal> {
         let instance = self.instance(element)?;
         let node = instance.resolve(element.element)?;
         Ok(instance.dynamic_image_at(node))
@@ -317,10 +288,7 @@ impl UiExtensionElements<'_> {
 
     /// Take this element's dynamic image source away, reporting whether it had
     /// one. The element goes back to drawing whatever its style says.
-    pub fn detach_dynamic_image(
-        &mut self,
-        element: UiExtensionElement,
-    ) -> Result<bool, UiExtensionRefusal> {
+    pub fn detach_dynamic_image(&mut self, element: UiExtensionElement) -> Result<bool, UiExtensionRefusal> {
         let instance = self
             .store
             .get_mut(element.canvas)
@@ -335,10 +303,7 @@ impl UiExtensionElements<'_> {
         Ok(true)
     }
 
-    fn instance(
-        &self,
-        element: UiExtensionElement,
-    ) -> Result<&crate::mounted::MountedUiInstance, UiExtensionRefusal> {
+    fn instance(&self, element: UiExtensionElement) -> Result<&crate::mounted::MountedUiInstance, UiExtensionRefusal> {
         self.store
             .get(element.canvas)
             .ok_or(UiExtensionRefusal::Handle(UiHandleRefusal::ForeignInstance))

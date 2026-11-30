@@ -28,10 +28,7 @@ fn host_catalog_command_requires_every_exact_path_once_and_in_order() {
         ACCEPTANCE_CATALOG_PATHS.join(" ")
     );
     assert_eq!(
-        recipes
-            .lines()
-            .filter(|line| line.trim() == command)
-            .count(),
+        recipes.lines().filter(|line| line.trim() == command).count(),
         1,
         "{command}"
     );

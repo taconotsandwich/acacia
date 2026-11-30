@@ -61,8 +61,8 @@ use glam::Mat4;
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, MultiBatchDraw};
 use crate::gpu_driven_unlit::{
-    UnlitBatchInput, UnlitGpuDrivenState, build_batch_resources, build_eligible_entity_indices,
-    cached_lod_gpu_mesh, stable_key,
+    UnlitBatchInput, UnlitGpuDrivenState, build_batch_resources, build_eligible_entity_indices, cached_lod_gpu_mesh,
+    stable_key,
 };
 use crate::lit::LitMaterial;
 use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore};
@@ -150,10 +150,7 @@ impl LitBatches {
     /// The minimum `GpuCullFeature::max_instances` so every batch's
     /// `visible_indices` segment fits. Equals `batch_count * max_per_batch`.
     pub fn required_cull_capacity(&self) -> u32 {
-        self.cull
-            .batch_count
-            .saturating_mul(self.cull.max_per_batch)
-            .max(1)
+        self.cull.batch_count.saturating_mul(self.cull.max_per_batch).max(1)
     }
 }
 
@@ -173,14 +170,7 @@ pub fn build_lit_batches(
     fallback_view: &acacia_gpu::api::TextureView,
     bindless_layout: &acacia_gpu::api::BindGroupLayout,
 ) -> Option<LitBatches> {
-    let res = build_batch_resources(
-        inputs,
-        gpu,
-        buffers,
-        textures,
-        fallback_view,
-        bindless_layout,
-    )?;
+    let res = build_batch_resources(inputs, gpu, buffers, textures, fallback_view, bindless_layout)?;
     Some(LitBatches {
         gpu_driven_draw: LitGpuDrivenDraw {
             enabled: true,
@@ -260,10 +250,7 @@ impl RenderFeature for LitGpuCullFeature {
 /// needs the alpha-blending pipeline + the depth-sorted transparent pass, so it
 /// stays on the legacy (transparent) path.
 fn is_gpu_driven_alpha_mode(material: &LitMaterial) -> bool {
-    matches!(
-        material.alpha_mode,
-        AlphaMode::Opaque | AlphaMode::Cutoff(_)
-    )
+    matches!(material.alpha_mode, AlphaMode::Opaque | AlphaMode::Cutoff(_))
 }
 
 /// True when the bindless params and texture array reproduce this material.
@@ -345,9 +332,7 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
         && world.get_resource::<GpuDevice>().is_some()
         && world.get_resource::<BufferStore>().is_some()
         && world.get_resource::<TextureStore>().is_some()
-        && world
-            .get_resource::<acacia_render3d::MeshGpuStore>()
-            .is_some()
+        && world.get_resource::<acacia_render3d::MeshGpuStore>().is_some()
         && world.get_resource::<MaterialStore>().is_some()
         && world.get_resource::<MaterialBindGroupStore>().is_some()
         && world.get_resource::<DefaultMaterialBindGroups>().is_some()
@@ -398,9 +383,9 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
     // ineligible leftovers for the legacy lit loop after the GPU-driven batch.
     {
         let draw_lists = world.resource_mut::<DrawLists>();
-        draw_lists.lit.retain(|cmd| {
-            cmd.instances.is_some() || !eligible_entity_indices.contains(&cmd.entity_index)
-        });
+        draw_lists
+            .lit
+            .retain(|cmd| cmd.instances.is_some() || !eligible_entity_indices.contains(&cmd.entity_index));
     }
 
     let state = LitGpuDrivenState {
@@ -505,11 +490,7 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
             }
             let mesh = mesh_filter.mesh.get()?;
             let (center, radius) = bounding_sphere(&mesh.bounds, transform);
-            let model = Mat4::from_scale_rotation_translation(
-                transform.scale,
-                transform.rotation,
-                transform.position,
-            );
+            let model = Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
             // Per-material params mirroring exactly what the legacy group-3
             // `LitMaterialUniforms` would carry, INCLUDING `shininess` (the
             // Blinn-Phong specular exponent the bindless lit fragment reads).
@@ -534,9 +515,7 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
                 model_matrix: model.to_cols_array_2d(),
                 previous_model_matrix: world
                     .get_resource::<crate::draw::ModelBindGroupStore>()
-                    .map_or(model, |history| {
-                        history.previous_model_matrix(entity, model)
-                    })
+                    .map_or(model, |history| history.previous_model_matrix(entity, model))
                     .to_cols_array_2d(),
                 material_key: stable_key(renderer.material.0.uuid().as_bytes()),
                 albedo_texture,

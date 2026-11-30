@@ -3,8 +3,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_scripting_ffi::ffi::component_probe::{
-    acacia_component_exists, acacia_component_first, acacia_component_get_enabled,
-    acacia_component_set_enabled,
+    acacia_component_exists, acacia_component_first, acacia_component_get_enabled, acacia_component_set_enabled,
 };
 
 const COMPONENT_CATEGORY: u32 = 0;
@@ -21,10 +20,7 @@ fn component_first(entity: FfiEntity, category: u32, output: &mut u32) -> Status
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks the enable bit the FFI sets"
-)]
+#[expect(clippy::disallowed_methods, reason = "the test checks the enable bit the FFI sets")]
 fn terrain_enable_bit_round_trips_through_the_managed_kind() {
     use acacia_terrain::{StreamingConfig, Terrain3D, TerrainData};
     const TERRAIN_3D_KIND: u32 = 76;
@@ -46,20 +42,14 @@ fn terrain_enable_bit_round_trips_through_the_managed_kind() {
         },
     );
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            acacia_component_exists(entity.into(), TERRAIN_3D_KIND),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_component_exists(entity.into(), TERRAIN_3D_KIND), StatusCode::Ok);
         for enabled in [false, true] {
             assert_eq!(
                 acacia_component_set_enabled(entity.into(), TERRAIN_3D_KIND, enabled.into()),
                 StatusCode::Ok
             );
             let mut output = FfiBool::from(!enabled);
-            assert_eq!(
-                get_enabled(entity.into(), TERRAIN_3D_KIND, &mut output),
-                StatusCode::Ok
-            );
+            assert_eq!(get_enabled(entity.into(), TERRAIN_3D_KIND, &mut output), StatusCode::Ok);
             assert_eq!(bool::from(output), enabled);
             scope.with_mut(|world| {
                 assert_eq!(world.is_component_enabled::<Terrain3D>(entity), enabled);
@@ -70,10 +60,7 @@ fn terrain_enable_bit_round_trips_through_the_managed_kind() {
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks the enable bit the FFI sets"
-)]
+#[expect(clippy::disallowed_methods, reason = "the test checks the enable bit the FFI sets")]
 fn terrain_streaming_source_is_a_listed_enableable_managed_kind() {
     use acacia_terrain::TerrainStreamingSource;
     const STREAMING_SOURCE_KIND: u32 = 77;
@@ -108,10 +95,7 @@ fn terrain_streaming_source_is_a_listed_enableable_managed_kind() {
             );
             assert_eq!(bool::from(output), enabled);
             scope.with_mut(|world| {
-                assert_eq!(
-                    world.is_component_enabled::<TerrainStreamingSource>(entity),
-                    enabled
-                );
+                assert_eq!(world.is_component_enabled::<TerrainStreamingSource>(entity), enabled);
             });
         }
     })

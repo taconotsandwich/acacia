@@ -45,8 +45,7 @@ where
     // upper triangle of the cell.
     //
     // Index per cell = (r * width + c). Triangle index = cell_idx * 2 (+0 or +1).
-    let triangle_idx =
-        |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
+    let triangle_idx = |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
 
     let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
@@ -101,13 +100,7 @@ where
 /// Build a 5x5 grid with the middle column (x in [2, 3]) tagged as Road
 /// (area 3) and everything else as Grass (area 4).
 fn road_grass_navmesh() -> NavMesh3D {
-    flat_grid_navmesh_with_area_fn(
-        5,
-        5,
-        |col, _row| {
-            if col == 2 { ROAD_AREA } else { GRASS_AREA }
-        },
-    )
+    flat_grid_navmesh_with_area_fn(5, 5, |col, _row| if col == 2 { ROAD_AREA } else { GRASS_AREA })
 }
 
 /// Two 2x2 grids with no shared edge, placed at (0,0)-(2,2) and (10,0)-(12,2).
@@ -131,49 +124,45 @@ fn disconnected_islands_navmesh() -> NavMesh3D {
     let mut polys: Vec<NavMeshPolygon3D> = Vec::new();
     let mut area_ids: Vec<u8> = Vec::new();
 
-    let push_grid = |polys: &mut Vec<NavMeshPolygon3D>,
-                     area_ids: &mut Vec<u8>,
-                     vertex_offset: u32,
-                     poly_base: usize| {
-        let cols = 3_usize;
-        let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 + vertex_offset };
-        let local_tri = |c: usize, r: usize, kind: usize| -> u32 {
-            (poly_base + (r * 2 + c) * 2 + kind) as u32
-        };
-        for r in 0..2 {
-            for c in 0..2 {
-                let mut t_a_n = [NavMeshPolygon3D::SENTINEL; 6];
-                if r > 0 {
-                    t_a_n[0] = local_tri(c, r - 1, 1);
-                }
-                t_a_n[1] = local_tri(c, r, 1);
-                if c > 0 {
-                    t_a_n[2] = local_tri(c - 1, r, 1);
-                }
-                polys.push(make_triangle(
-                    [idx(c, r), idx(c + 1, r), idx(c, r + 1)],
-                    [t_a_n[0], t_a_n[1], t_a_n[2]],
-                    AREA_WALKABLE,
-                ));
-                area_ids.push(AREA_WALKABLE);
+    let push_grid =
+        |polys: &mut Vec<NavMeshPolygon3D>, area_ids: &mut Vec<u8>, vertex_offset: u32, poly_base: usize| {
+            let cols = 3_usize;
+            let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 + vertex_offset };
+            let local_tri = |c: usize, r: usize, kind: usize| -> u32 { (poly_base + (r * 2 + c) * 2 + kind) as u32 };
+            for r in 0..2 {
+                for c in 0..2 {
+                    let mut t_a_n = [NavMeshPolygon3D::SENTINEL; 6];
+                    if r > 0 {
+                        t_a_n[0] = local_tri(c, r - 1, 1);
+                    }
+                    t_a_n[1] = local_tri(c, r, 1);
+                    if c > 0 {
+                        t_a_n[2] = local_tri(c - 1, r, 1);
+                    }
+                    polys.push(make_triangle(
+                        [idx(c, r), idx(c + 1, r), idx(c, r + 1)],
+                        [t_a_n[0], t_a_n[1], t_a_n[2]],
+                        AREA_WALKABLE,
+                    ));
+                    area_ids.push(AREA_WALKABLE);
 
-                let mut t_b_n = [NavMeshPolygon3D::SENTINEL; 6];
-                if c + 1 < 2 {
-                    t_b_n[0] = local_tri(c + 1, r, 0);
+                    let mut t_b_n = [NavMeshPolygon3D::SENTINEL; 6];
+                    if c + 1 < 2 {
+                        t_b_n[0] = local_tri(c + 1, r, 0);
+                    }
+                    if r + 1 < 2 {
+                        t_b_n[1] = local_tri(c, r + 1, 0);
+                    }
+                    t_b_n[2] = local_tri(c, r, 0);
+                    polys.push(make_triangle(
+                        [idx(c + 1, r), idx(c + 1, r + 1), idx(c, r + 1)],
+                        [t_b_n[0], t_b_n[1], t_b_n[2]],
+                        AREA_WALKABLE,
+                    ));
+                    area_ids.push(AREA_WALKABLE);
                 }
-                if r + 1 < 2 {
-                    t_b_n[1] = local_tri(c, r + 1, 0);
-                }
-                t_b_n[2] = local_tri(c, r, 0);
-                polys.push(make_triangle(
-                    [idx(c + 1, r), idx(c + 1, r + 1), idx(c, r + 1)],
-                    [t_b_n[0], t_b_n[1], t_b_n[2]],
-                    AREA_WALKABLE,
-                ));
-                area_ids.push(AREA_WALKABLE);
             }
-        }
-    };
+        };
 
     push_grid(&mut polys, &mut area_ids, 0, 0);
     let island_b_base = polys.len();
@@ -182,11 +171,7 @@ fn disconnected_islands_navmesh() -> NavMesh3D {
     build_navmesh(vertices, polys, area_ids)
 }
 
-fn build_navmesh(
-    vertices: Vec<Vec3>,
-    polys: Vec<NavMeshPolygon3D>,
-    area_ids: Vec<u8>,
-) -> NavMesh3D {
+fn build_navmesh(vertices: Vec<Vec3>, polys: Vec<NavMeshPolygon3D>, area_ids: Vec<u8>) -> NavMesh3D {
     let mut mesh = NavMesh3D::new(0);
     let bvh = acacia_navigation3d::NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
@@ -220,14 +205,8 @@ fn find_path_on_flat_grid_returns_smoothed_waypoints() {
     assert!(!path.waypoints().is_empty(), "expected non-empty path");
     let first = path.waypoints().first().unwrap();
     let last = path.waypoints().last().unwrap();
-    assert!(
-        first.distance(start) < 0.5,
-        "first waypoint not near start: {first:?}"
-    );
-    assert!(
-        last.distance(goal) < 0.5,
-        "last waypoint not near goal: {last:?}"
-    );
+    assert!(first.distance(start) < 0.5, "first waypoint not near start: {first:?}");
+    assert!(last.distance(goal) < 0.5, "last waypoint not near goal: {last:?}");
     for wp in path.waypoints() {
         assert!(wp.y.abs() < 1e-4, "waypoint not on plane: {wp:?}");
     }
@@ -236,13 +215,13 @@ fn find_path_on_flat_grid_returns_smoothed_waypoints() {
 #[test]
 fn find_path_routes_around_impassable_strip() {
     // 5x5 grid where row 2 (z in [2, 3]) is marked NotWalkable.
-    let mesh = flat_grid_navmesh_with_area_fn(5, 5, |_col, row| {
-        if row == 2 {
-            AREA_NOT_WALKABLE
-        } else {
-            AREA_WALKABLE
-        }
-    });
+    let mesh = flat_grid_navmesh_with_area_fn(
+        5,
+        5,
+        |_col, row| {
+            if row == 2 { AREA_NOT_WALKABLE } else { AREA_WALKABLE }
+        },
+    );
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let start = Vec3::new(0.5, 0.0, 0.5);
     let goal = Vec3::new(4.5, 0.0, 4.5);
@@ -305,18 +284,11 @@ fn is_reachable_matches_find_path_completeness() {
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let cases = [
         (Vec3::new(0.5, 0.0, 0.5), Vec3::new(4.5, 0.0, 4.5), true),
-        (
-            Vec3::new(0.5, 0.0, 0.5),
-            Vec3::new(-50.0, 0.0, -50.0),
-            false,
-        ),
+        (Vec3::new(0.5, 0.0, 0.5), Vec3::new(-50.0, 0.0, -50.0), false),
     ];
     for (start, goal, expected) in cases {
         let reachable = query.is_reachable(start, goal);
-        assert_eq!(
-            reachable, expected,
-            "is_reachable mismatch for ({start:?} -> {goal:?})"
-        );
+        assert_eq!(reachable, expected, "is_reachable mismatch for ({start:?} -> {goal:?})");
         if expected {
             let path = query.find_path(start, goal);
             assert!(

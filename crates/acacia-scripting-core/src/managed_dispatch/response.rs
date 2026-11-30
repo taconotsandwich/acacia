@@ -76,11 +76,7 @@ pub(super) fn invoke(
         return;
     }
     let detail = response
-        .utf8(
-            header.payload_offset,
-            header.payload_length,
-            "managed dispatch error",
-        )
+        .utf8(header.payload_offset, header.payload_length, "managed dispatch error")
         .unwrap_or("managed dispatch returned invalid UTF-8 detail");
     panic!(
         "{}",
@@ -95,8 +91,7 @@ pub(super) fn claim_storage_epoch(world: &mut World) -> u64 {
     match claim_script_storage_epoch_for_dispatch(world) {
         Ok(epoch) => epoch.get(),
         Err(error) => {
-            let message =
-                format!("script storage epoch exhausted before managed dispatch: {error}");
+            let message = format!("script storage epoch exhausted before managed dispatch: {error}");
             crate::script_fatal::report(crate::script_fatal::EngineAccessFatal {
                 violation: crate::script_fatal::EngineAccessViolation::Unknown,
                 entity_bits: 0,

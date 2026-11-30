@@ -8,13 +8,10 @@ use std::{
 use acacia_asset::ImportTarget;
 use acacia_import::{HostPluginRole, ProjectImportService};
 
-use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
-};
+use super::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources};
 use crate::{
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability,
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl, ScenarioAdapter,
+    ScenarioCapability,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::ScenarioScope,
 };
@@ -64,16 +61,13 @@ pub struct ImportProcessAdapter {
 
 impl fmt::Debug for ImportProcessAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, service_open, executable) =
-            self.state
-                .try_borrow()
-                .map_or((false, false, None), |state| {
-                    (
-                        !state.closed,
-                        state.service.is_some(),
-                        Some(state.hosted.canonical_path().to_path_buf()),
-                    )
-                });
+        let (open, service_open, executable) = self.state.try_borrow().map_or((false, false, None), |state| {
+            (
+                !state.closed,
+                state.service.is_some(),
+                Some(state.hosted.canonical_path().to_path_buf()),
+            )
+        });
         formatter
             .debug_struct("ImportProcessAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -124,9 +118,9 @@ impl ImportProcessAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario import-process service is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario import-process service is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -146,11 +140,7 @@ impl ImportProcessAdapter {
         )
     }
 
-    pub(in crate::scenario) fn open_service(
-        &self,
-        role: HostPluginRole,
-        target: &ImportTarget,
-    ) -> Result<(), String> {
+    pub(in crate::scenario) fn open_service(&self, role: HostPluginRole, target: &ImportTarget) -> Result<(), String> {
         let mut state = self
             .state
             .try_borrow_mut()
@@ -162,13 +152,9 @@ impl ImportProcessAdapter {
             return Err("scenario import-process service was opened more than once".to_owned());
         }
         state.validate()?;
-        let service = ProjectImportService::open_with_worker(
-            &self.filesystem_root,
-            role,
-            target,
-            state.hosted.canonical_path(),
-        )
-        .map_err(|error| format!("open exact scenario import worker: {error}"))?;
+        let service =
+            ProjectImportService::open_with_worker(&self.filesystem_root, role, target, state.hosted.canonical_path())
+                .map_err(|error| format!("open exact scenario import worker: {error}"))?;
         state.service = Some(service);
         Ok(())
     }
@@ -238,8 +224,7 @@ fn exact_leases(
     for lease in decision.available_leases() {
         match lease.capability() {
             ScenarioCapability::UnixEditorHost if unix_host.replace(lease).is_none() => {}
-            ScenarioCapability::CompleteDescendantContainment
-                if containment.replace(lease).is_none() => {}
+            ScenarioCapability::CompleteDescendantContainment if containment.replace(lease).is_none() => {}
             capability => unexpected.push(capability.as_str()),
         }
     }

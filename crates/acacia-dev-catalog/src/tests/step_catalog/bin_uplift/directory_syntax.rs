@@ -71,8 +71,7 @@ impl<'ast> Visit<'ast> for Uses<'_> {
     }
 
     fn visit_expr_path(&mut self, expression: &'ast syn::ExprPath) {
-        self.references +=
-            usize::from(expression.qself.is_none() && expression.path.is_ident(self.name));
+        self.references += usize::from(expression.qself.is_none() && expression.path.is_ident(self.name));
         visit::visit_expr_path(self, expression);
     }
 
@@ -119,10 +118,7 @@ impl<'ast> Visit<'ast> for Uses<'_> {
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         if call.method == "tempdir_in"
             && call.args.len() == 1
-            && call
-                .args
-                .first()
-                .is_some_and(|value| named(value, self.name))
+            && call.args.first().is_some_and(|value| named(value, self.name))
             && let Some(owner) = builder(&call.receiver)
         {
             self.builders.push(owner);
@@ -139,8 +135,7 @@ pub(super) fn candidates(signature: &syn::Signature, body: &syn::Block) -> Vec<D
             let syn::FnArg::Typed(input) = input else {
                 return None;
             };
-            let (Pat::Ident(binding), Type::Reference(reference)) = (&*input.pat, &*input.ty)
-            else {
+            let (Pat::Ident(binding), Type::Reference(reference)) = (&*input.pat, &*input.ty) else {
                 return None;
             };
             let Type::Path(ty) = &*reference.elem else {
@@ -164,8 +159,7 @@ pub(super) fn candidates(signature: &syn::Signature, body: &syn::Block) -> Vec<D
             let Pat::Ident(binding) = &local.pat else {
                 return None;
             };
-            if binding.mutability.is_some() || binding.by_ref.is_some() || binding.subpat.is_some()
-            {
+            if binding.mutability.is_some() || binding.by_ref.is_some() || binding.subpat.is_some() {
                 return None;
             }
             let init = local.init.as_ref()?;

@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_fs::copy_dir_if_exists;
 use acacia_project::bundle_staging::{
-    StagedDestinations, declared_source_metadata, declared_source_path, reserve_destination,
-    reserve_tree, stage_native_libraries, stage_resources,
+    StagedDestinations, declared_source_metadata, declared_source_path, reserve_destination, reserve_tree,
+    stage_native_libraries, stage_resources,
 };
 use acacia_project::manifest::{BundleSection, ProjectManifest};
 
@@ -60,11 +60,7 @@ pub fn bundle_macos(
 
         std::fs::copy(executable, &executable_destination)?;
         let mut destinations = StagedDestinations::new("macos");
-        reserve_destination(
-            &mut destinations,
-            &executable_destination,
-            "bundle executable",
-        )?;
+        reserve_destination(&mut destinations, &executable_destination, "bundle executable")?;
         copy_dir_if_exists(
             &executable_parent_payload(executable).join("data"),
             &resources.join("data"),
@@ -73,11 +69,7 @@ pub fn bundle_macos(
             &executable_parent_payload(executable).join("scripts"),
             &resources.join("scripts"),
         )?;
-        reserve_tree(
-            &mut destinations,
-            &resources.join("data"),
-            "generated runtime data",
-        )?;
+        reserve_tree(&mut destinations, &resources.join("data"), "generated runtime data")?;
         reserve_tree(
             &mut destinations,
             &resources.join("scripts"),
@@ -102,11 +94,7 @@ pub fn bundle_macos(
             deadline,
             canceled,
         )?;
-        acacia_process_supervisor::check_cancellation(
-            "publish macOS application",
-            deadline,
-            canceled,
-        )?;
+        acacia_process_supervisor::check_cancellation("publish macOS application", deadline, canceled)?;
 
         Ok(())
     })
@@ -120,11 +108,7 @@ pub fn bundle_windows(
     deadline: Option<std::time::Instant>,
     canceled: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(), crate::BuildError> {
-    acacia_process_supervisor::check_cancellation(
-        "bundle Windows application",
-        deadline,
-        canceled,
-    )?;
+    acacia_process_supervisor::check_cancellation("bundle Windows application", deadline, canceled)?;
     let declarations = load_project_bundle_declarations(executable)?;
     let project_dir = declarations.project_dir.as_path();
     let bundle = &declarations.manifest.bundle;
@@ -133,11 +117,7 @@ pub fn bundle_windows(
         let executable_destination = bundle_dir.join(format!("{}.exe", app_name));
         std::fs::copy(executable, &executable_destination)?;
         let mut destinations = StagedDestinations::new("windows");
-        reserve_destination(
-            &mut destinations,
-            &executable_destination,
-            "bundle executable",
-        )?;
+        reserve_destination(&mut destinations, &executable_destination, "bundle executable")?;
         copy_dir_if_exists(
             &executable_parent_payload(executable).join("data"),
             &bundle_dir.join("data"),
@@ -146,36 +126,16 @@ pub fn bundle_windows(
             &executable_parent_payload(executable).join("scripts"),
             &bundle_dir.join("scripts"),
         )?;
-        reserve_tree(
-            &mut destinations,
-            &bundle_dir.join("data"),
-            "generated runtime data",
-        )?;
+        reserve_tree(&mut destinations, &bundle_dir.join("data"), "generated runtime data")?;
         reserve_tree(
             &mut destinations,
             &bundle_dir.join("scripts"),
             "generated managed scripts",
         )?;
-        stage_native_libraries(
-            project_dir,
-            bundle,
-            "windows",
-            bundle_dir,
-            &mut destinations,
-        )?;
-        stage_resources(
-            project_dir,
-            bundle,
-            "windows",
-            bundle_dir,
-            &mut destinations,
-        )?;
+        stage_native_libraries(project_dir, bundle, "windows", bundle_dir, &mut destinations)?;
+        stage_resources(project_dir, bundle, "windows", bundle_dir, &mut destinations)?;
         windows::stage_mingw_runtime(bundle_dir, deadline, canceled)?;
-        acacia_process_supervisor::check_cancellation(
-            "publish Windows application",
-            deadline,
-            canceled,
-        )?;
+        acacia_process_supervisor::check_cancellation("publish Windows application", deadline, canceled)?;
         Ok(())
     })
 }
@@ -200,16 +160,8 @@ pub fn bundle_linux(
             linux::strip_annotations(&executable_destination, target)?;
         }
         let mut destinations = StagedDestinations::new(platform);
-        reserve_destination(
-            &mut destinations,
-            &executable_destination,
-            "bundle executable",
-        )?;
-        reserve_destination(
-            &mut destinations,
-            &script_path,
-            "generated Linux launch script",
-        )?;
+        reserve_destination(&mut destinations, &executable_destination, "bundle executable")?;
+        reserve_destination(&mut destinations, &script_path, "generated Linux launch script")?;
         copy_dir_if_exists(
             &executable_parent_payload(executable).join("data"),
             &bundle_dir.join("data"),
@@ -218,11 +170,7 @@ pub fn bundle_linux(
             &executable_parent_payload(executable).join("scripts"),
             &bundle_dir.join("scripts"),
         )?;
-        reserve_tree(
-            &mut destinations,
-            &bundle_dir.join("data"),
-            "generated runtime data",
-        )?;
+        reserve_tree(&mut destinations, &bundle_dir.join("data"), "generated runtime data")?;
         reserve_tree(
             &mut destinations,
             &bundle_dir.join("scripts"),
@@ -232,9 +180,7 @@ pub fn bundle_linux(
         stage_resources(project_dir, bundle, platform, bundle_dir, &mut destinations)?;
 
         let executable_name = app_name.replace('\'', "'\\''");
-        let script = format!(
-            "#!/bin/sh\ncd -- \"$(dirname -- \"$0\")\" || exit\nexec './{executable_name}' \"$@\"\n"
-        );
+        let script = format!("#!/bin/sh\ncd -- \"$(dirname -- \"$0\")\" || exit\nexec './{executable_name}' \"$@\"\n");
         std::fs::write(&script_path, script)?;
 
         #[cfg(unix)]
@@ -249,9 +195,7 @@ pub fn bundle_linux(
     })
 }
 
-fn load_project_bundle_declarations(
-    executable: &Path,
-) -> Result<ProjectBundleDeclarations, std::io::Error> {
+fn load_project_bundle_declarations(executable: &Path) -> Result<ProjectBundleDeclarations, std::io::Error> {
     let search_root = executable.parent().unwrap_or(executable);
     for project_dir in search_root.ancestors() {
         let manifest_path = project_dir.join("acacia.toml");
@@ -293,10 +237,7 @@ fn linux_platform_token(project_dir: &Path, executable: &Path) -> &'static str {
     }
 }
 
-fn declared_entitlements(
-    project_dir: &Path,
-    bundle: &BundleSection,
-) -> Result<Option<PathBuf>, std::io::Error> {
+fn declared_entitlements(project_dir: &Path, bundle: &BundleSection) -> Result<Option<PathBuf>, std::io::Error> {
     let Some(source) = bundle.macos.entitlements.as_deref() else {
         return Ok(None);
     };

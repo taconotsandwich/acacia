@@ -18,8 +18,7 @@ pub(crate) fn build_solid_mask(
     let mut mask = vec![false; (size.x as usize).saturating_mul(size.y as usize)];
     for y in 0..size.y {
         for x in 0..size.x {
-            let map_index =
-                ((origin.y + y) as usize) * map_size.x as usize + (origin.x + x) as usize;
+            let map_index = ((origin.y + y) as usize) * map_size.x as usize + (origin.x + x) as usize;
             let Some(id) = tiles.get(map_index).and_then(|cell| cell.tile_id()) else {
                 continue;
             };

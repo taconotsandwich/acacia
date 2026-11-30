@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::*;
 use crate::executable_artifact::ExecutableLocations;
 use crate::{
-    CapabilityPreflightOutcome, GherkinScenarioId, ProcessContainmentGuarantee,
-    ScenarioExecutionId, contract::runner_capability,
+    CapabilityPreflightOutcome, GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId,
+    contract::runner_capability,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
@@ -54,13 +54,11 @@ impl Drop for TestRoot {
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("native-worker-fixture-test-001").unwrap(),
-    );
-    let containment =
-        CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
-            Some(ProcessContainmentGuarantee::CompleteDescendantTree)
-        });
+    let execution_id =
+        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("native-worker-fixture-test-001").unwrap());
+    let containment = CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
+        Some(ProcessContainmentGuarantee::CompleteDescendantTree)
+    });
     CapabilityExecutionDecision::for_test(
         execution_id,
         vec![CapabilityPreflightOutcome::Available {
@@ -88,15 +86,8 @@ fn fixture_hosts_and_revalidates_exact_worker_artifact() {
 
     let identity = adapter.identity().unwrap();
     assert_eq!(identity.worker_source_path, fixture.worker);
-    assert!(
-        identity
-            .worker_hosted_path
-            .starts_with(&fixture.scenario_root)
-    );
-    assert_eq!(
-        identity.worker_byte_length,
-        fixture.worker.metadata().unwrap().len()
-    );
+    assert!(identity.worker_hosted_path.starts_with(&fixture.scenario_root));
+    assert_eq!(identity.worker_byte_length, fixture.worker.metadata().unwrap().len());
     assert_eq!(
         adapter.command().unwrap().get_current_dir(),
         Some(fixture.workspace_root.as_path())

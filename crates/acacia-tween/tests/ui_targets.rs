@@ -8,8 +8,8 @@ use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_tween::{
-    TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
-    TweenTarget, TweenUpdatePhase, runtime,
+    TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings, TweenTarget,
+    TweenUpdatePhase, runtime,
 };
 use acacia_ui_api::{UiElementId, UiPropertyId};
 use acacia_ui_mount::{UICanvas, UiDocumentStore};
@@ -59,10 +59,7 @@ fn ui_sequence_controls_real_values_captures_late_and_conserves_large_delta() {
             .unwrap();
         let handle = sequence.play(&mut world).unwrap();
         tick(&mut world, 0.5);
-        assert_eq!(
-            read(&world, canvas, first, "width"),
-            CssProperty::Width(Auto::Px(150.))
-        );
+        assert_eq!(read(&world, canvas, first, "width"), CssProperty::Width(Auto::Px(150.)));
         assert_eq!(
             read(&world, canvas, second, "width"),
             CssProperty::Width(Auto::Percent(50.))
@@ -88,13 +85,7 @@ fn ui_sequence_controls_real_values_captures_late_and_conserves_large_delta() {
         scene::settle(&mut world);
         let store = world.get_resource::<UiDocumentStore>().unwrap();
         let state = store.get(canvas).unwrap();
-        assert_eq!(
-            state
-                .layout_rect(state.resolve(second).unwrap())
-                .unwrap()
-                .width,
-            100.
-        );
+        assert_eq!(state.layout_rect(state.resolve(second).unwrap()).unwrap().width, 100.);
     }
 }
 #[test]
@@ -158,21 +149,15 @@ fn ui_preview_restores_percentage_and_exact_override_presence() {
                 .write_style_now(
                     second,
                     property("width"),
-                    &acacia_ui_api::UiPropertyValue::new(
-                        acacia_ui_api::UiPropertyValueData::LengthPercentage(
-                            acacia_ui_api::UiLengthPercentage::px(123.),
-                        ),
-                    ),
+                    &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::LengthPercentage(
+                        acacia_ui_api::UiLengthPercentage::px(123.),
+                    )),
                 )
                 .unwrap();
         }
         let before = read(&world, canvas, second, "width");
-        let mut preview = TweenPreview::begin(
-            &mut world,
-            &clip(canvas, second, "width", 300.),
-            &Default::default(),
-        )
-        .unwrap();
+        let mut preview =
+            TweenPreview::begin(&mut world, &clip(canvas, second, "width", 300.), &Default::default()).unwrap();
         preview.seek(0.5).unwrap();
         preview.seek(0.25).unwrap();
         preview.restore().unwrap();
@@ -216,10 +201,7 @@ fn ui_invalidations_reap_active_paused_delayed_and_forced_completion() {
                         world.remove_component::<UICanvas>(canvas);
                     }
                     2 => {
-                        world
-                            .get_resource_mut::<UiDocumentStore>()
-                            .unwrap()
-                            .remove(canvas);
+                        world.get_resource_mut::<UiDocumentStore>().unwrap().remove(canvas);
                     }
                     _ => {
                         let document = scene::document(true);
@@ -260,15 +242,11 @@ fn ui_type_and_domain_errors_are_native_and_scalar_scale_conflicts_with_vector_s
         TweenError::TypeMismatch
     );
     assert_eq!(
-        clip(canvas, first, "opacity", -1.)
-            .play(&mut world)
-            .unwrap_err(),
+        clip(canvas, first, "opacity", -1.).play(&mut world).unwrap_err(),
         TweenError::InvalidValue
     );
     assert_eq!(
-        clip(canvas, first, "width", -1.)
-            .play(&mut world)
-            .unwrap_err(),
+        clip(canvas, first, "width", -1.).play(&mut world).unwrap_err(),
         TweenError::InvalidValue
     );
     let uniform = clip(canvas, first, "scale", 2.).play(&mut world).unwrap();
@@ -283,10 +261,7 @@ fn ui_type_and_domain_errors_are_native_and_scalar_scale_conflicts_with_vector_s
     .play(&mut world)
     .unwrap();
     tick(&mut world, 0.25);
-    assert_eq!(
-        reported_outcome(&mut world, &uniform),
-        TweenOutcome::Replaced
-    );
+    assert_eq!(reported_outcome(&mut world, &uniform), TweenOutcome::Replaced);
     assert!(vector.is_active(&world));
 }
 #[test]
@@ -385,10 +360,8 @@ fn ui_percentage_capture_uses_the_box_before_rotation_and_scale() {
             .get_mut(canvas)
             .unwrap();
         let index = state.resolve(second).unwrap();
-        state.nodes[index as usize].computed_style.scale =
-            acacia_ui_style::transform::Scale { x: 2., y: 3. };
-        state.nodes[index as usize].computed_style.rotate =
-            acacia_ui_style::Angle::from_degrees(90.).unwrap();
+        state.nodes[index as usize].computed_style.scale = acacia_ui_style::transform::Scale { x: 2., y: 3. };
+        state.nodes[index as usize].computed_style.rotate = acacia_ui_style::Angle::from_degrees(90.).unwrap();
     }
     let clip = TweenClip::to(
         TweenTarget::ui_vector2(canvas, second, property("translate")).unwrap(),
@@ -471,19 +444,13 @@ fn overshooting_curves_saturate_css_domains_without_retiring_playback() {
         .unwrap();
     tick(&mut world, 0.75);
     assert!(handle.is_active(&world));
-    assert_eq!(
-        read(&world, canvas, first, "opacity"),
-        CssProperty::Opacity(0.)
-    );
+    assert_eq!(read(&world, canvas, first, "opacity"), CssProperty::Opacity(0.));
     assert_eq!(
         read(&world, canvas, first, "background-color"),
         CssProperty::BackgroundColor(acacia_ui_style::Color::TRANSPARENT)
     );
     tick(&mut world, 0.25);
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::Completed
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
     assert_eq!(
         TweenClip::to(
             TweenTarget::ui_color(canvas, first, property("background-color")).unwrap(),

@@ -11,10 +11,7 @@ fn main() {
         }
         [action, destination] if action == "run" => {
             for measurement in codec_seek_workload::execute(Path::new(destination), true) {
-                let prefix = format!(
-                    "audio.codec-seek.{}.{}",
-                    measurement.rate, measurement.channels
-                );
+                let prefix = format!("audio.codec-seek.{}.{}", measurement.rate, measurement.channels);
                 set_case(&format!("{prefix}.seek"));
                 record_measurement("nanoseconds", measurement.seek.as_nanos() as f64);
                 set_case(&format!("{prefix}.callback-gap"));

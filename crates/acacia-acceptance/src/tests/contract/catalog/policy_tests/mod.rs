@@ -1,9 +1,8 @@
 use std::{collections::BTreeSet, path::PathBuf};
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioBinding, GherkinScenarioId, MutationId,
-    NegativeControl, NegativeControlId, OracleClass, OracleId, OracleIndependence,
-    RequirementCriticality, RequirementId,
+    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioBinding, GherkinScenarioId, MutationId, NegativeControl,
+    NegativeControlId, OracleClass, OracleId, OracleIndependence, RequirementCriticality, RequirementId,
 };
 
 use super::{
@@ -12,12 +11,11 @@ use super::{
 };
 use crate::{
     contract::{
-        AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, RandomnessControl,
-        ScenarioAdapter,
+        AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, RandomnessControl, ScenarioAdapter,
     },
     evidence::{
-        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
-        ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
+        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId, ObservationRequirement,
+        ObservationSetContract, ObservationUnit, ObservationValue,
     },
 };
 
@@ -80,17 +78,12 @@ fn policy_rejects_empty_unknown_optional_and_duplicate_oracle_observations() {
         ScenarioEvidencePolicy::new(
             evidence_id("acceptance.duplicate"),
             oracle_id("oracle.duplicate"),
-            vec![
-                observation_id("result.required"),
-                observation_id("result.required"),
-            ],
+            vec![observation_id("result.required"), observation_id("result.required"),],
             contract,
             Vec::new(),
         )
         .unwrap_err(),
-        ScenarioEvidencePolicyError::DuplicateOracleObservationIds(vec![observation_id(
-            "result.required"
-        )])
+        ScenarioEvidencePolicyError::DuplicateOracleObservationIds(vec![observation_id("result.required")])
     );
 }
 
@@ -478,10 +471,7 @@ fn disputed_policy_is_auditable_but_cannot_claim_pass_authority() {
     let scenario_id = GherkinScenarioId::parse("required-disputed-001").unwrap();
 
     assert!(catalog.audit_evidence_policy(&scenario_id).is_some());
-    assert_eq!(
-        catalog.entries()[0].review_status(),
-        ScenarioReviewStatus::Disputed
-    );
+    assert_eq!(catalog.entries()[0].review_status(), ScenarioReviewStatus::Disputed);
 }
 
 pub(super) fn catalog_entry(
@@ -587,12 +577,7 @@ pub(super) fn exact_contract(
     .unwrap()
 }
 
-fn negative_control(
-    id: &str,
-    mutation: &str,
-    oracle: &str,
-    mutation_description: &str,
-) -> NegativeControl {
+fn negative_control(id: &str, mutation: &str, oracle: &str, mutation_description: &str) -> NegativeControl {
     NegativeControl {
         id: control_id(id),
         oracle_id: oracle_id(oracle),
@@ -602,10 +587,7 @@ fn negative_control(
     }
 }
 
-fn bind_control(
-    negative_control: NegativeControl,
-    oracle_observation_id: &str,
-) -> ScenarioNegativeControlBinding {
+fn bind_control(negative_control: NegativeControl, oracle_observation_id: &str) -> ScenarioNegativeControlBinding {
     ScenarioNegativeControlBinding::new(negative_control, observation_id(oracle_observation_id))
 }
 

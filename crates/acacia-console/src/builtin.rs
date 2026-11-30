@@ -17,11 +17,7 @@ pub fn register_builtin_commands(registry: &mut CommandRegistry) {
     register_physics_debug(registry);
 
     // Register default console variables.
-    registry.register_var(
-        "time.scale",
-        "Time scale multiplier",
-        ConsoleVarType::Float(1.0),
-    );
+    registry.register_var("time.scale", "Time scale multiplier", ConsoleVarType::Float(1.0));
     registry.register_var(
         "render.wireframe",
         "Enable wireframe rendering",
@@ -32,11 +28,7 @@ pub fn register_builtin_commands(registry: &mut CommandRegistry) {
         "Enable physics debug visualization",
         ConsoleVarType::Bool(false),
     );
-    registry.register_var(
-        "profiler.overlay",
-        "Show profiler overlay",
-        ConsoleVarType::Bool(false),
-    );
+    registry.register_var("profiler.overlay", "Show profiler overlay", ConsoleVarType::Bool(false));
 }
 
 fn register_help(registry: &mut CommandRegistry) {
@@ -66,10 +58,7 @@ fn register_help(registry: &mut CommandRegistry) {
                 ];
                 CommandResult::Ok(Some(help_text.join("\n")))
             } else {
-                CommandResult::Ok(Some(format!(
-                    "No detailed help available for '{}'",
-                    args[0]
-                )))
+                CommandResult::Ok(Some(format!("No detailed help available for '{}'", args[0])))
             }
         },
     );
@@ -116,9 +105,7 @@ fn register_stats(registry: &mut CommandRegistry) {
     registry.register_world_command("stats", "Show engine statistics", |_args, world| {
         let entity_count = world.alive_count();
         let archetype_count = world.archetypes().len();
-        CommandResult::Ok(Some(format!(
-            "Entities: {entity_count}\nArchetypes: {archetype_count}"
-        )))
+        CommandResult::Ok(Some(format!("Entities: {entity_count}\nArchetypes: {archetype_count}")))
     });
 }
 
@@ -178,10 +165,7 @@ fn register_spawn(registry: &mut CommandRegistry) {
             spawned.push(entity.index());
         }
 
-        CommandResult::Ok(Some(format!(
-            "Spawned {count} empty entity(s): {:?}",
-            spawned
-        )))
+        CommandResult::Ok(Some(format!("Spawned {count} empty entity(s): {:?}", spawned)))
     });
 }
 
@@ -232,11 +216,9 @@ fn register_render_wireframe(registry: &mut CommandRegistry) {
 }
 
 fn register_physics_debug(registry: &mut CommandRegistry) {
-    registry.register(
-        "physics.debug",
-        "Toggle physics debug visualization",
-        |_args| CommandResult::Ok(Some("[toggle:physics.debug]".to_string())),
-    );
+    registry.register("physics.debug", "Toggle physics debug visualization", |_args| {
+        CommandResult::Ok(Some("[toggle:physics.debug]".to_string()))
+    });
 }
 
 #[cfg(test)]

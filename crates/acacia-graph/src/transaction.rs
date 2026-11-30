@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::apply_command;
 use crate::{
-    GraphChangeSet, GraphCommand, GraphCommandError, GraphCommandOutcome, GraphDocument,
-    GraphValidationError, TransactionId, validate_core_result,
+    GraphChangeSet, GraphCommand, GraphCommandError, GraphCommandOutcome, GraphDocument, GraphValidationError,
+    TransactionId, validate_core_result,
 };
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -103,14 +103,11 @@ impl GraphTransaction {
         label: impl Into<String>,
         coalesce: CoalesceKey,
     ) -> Result<Self, GraphTransactionError> {
-        Self::builder(document, revision, label)
-            .coalesce(coalesce)
-            .begin()
+        Self::builder(document, revision, label).coalesce(coalesce).begin()
     }
 
     fn from_builder(builder: GraphTransactionBuilder<'_>) -> Result<Self, GraphTransactionError> {
-        validate_core_result(builder.document)
-            .map_err(GraphTransactionError::InvalidStartingDocument)?;
+        validate_core_result(builder.document).map_err(GraphTransactionError::InvalidStartingDocument)?;
         Ok(Self {
             transaction: builder.transaction,
             label: builder.label,
@@ -146,10 +143,7 @@ impl GraphTransaction {
         &self.candidate
     }
 
-    pub fn apply(
-        &mut self,
-        command: GraphCommand,
-    ) -> Result<GraphCommandOutcome, GraphTransactionError> {
+    pub fn apply(&mut self, command: GraphCommand) -> Result<GraphCommandOutcome, GraphTransactionError> {
         let mut outcomes = self.apply_all([command])?;
         Ok(outcomes.remove(0))
     }
@@ -305,9 +299,7 @@ impl GraphCommit {
     }
 
     pub fn can_coalesce_with(&self, next: &Self) -> bool {
-        !self.coalesce.is_none()
-            && self.coalesce == next.coalesce
-            && self.revision_after == next.revision_before
+        !self.coalesce.is_none() && self.coalesce == next.coalesce && self.revision_after == next.revision_before
     }
 }
 

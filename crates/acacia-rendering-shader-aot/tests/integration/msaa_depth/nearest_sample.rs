@@ -6,16 +6,14 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, ColorTargetState, DepthStencilState,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, ColorWrites, CompareFunction, Extent3d, GpuDevice,
-    MultisampleState, PipelineCache, PrimitiveState, SamplerCache, ShaderStages, StencilState,
-    TextureDescriptor, TextureDimension, TextureFormat, TexturePool, TextureSampleType,
-    TextureStore, TextureUsages, TextureViewDimension,
+    BindGroupStore, BufferPool, BufferStore, ColorWrites, CompareFunction, Extent3d, GpuDevice, MultisampleState,
+    PipelineCache, PrimitiveState, SamplerCache, ShaderStages, StencilState, TextureDescriptor, TextureDimension,
+    TextureFormat, TexturePool, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
 };
 use acacia_render::{RenderCorePlugin, RenderGraph};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
@@ -117,10 +115,7 @@ fn a_pass_sampling_a_multisampled_integer_target_reads_its_nearest_samples_value
         return;
     };
     let registries = [
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ("msaa-nearest-sample-test", TEST_SHADERS),
     ];
     let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(&gpu)]).unwrap());
@@ -264,10 +259,7 @@ fn draw_pipeline(gpu: &GpuDevice, shaders: &ShaderLibrary, sample_count: u32) ->
         .create_shader_module(&ShaderModuleDescriptor {
             label: Some("msaa_nearest_sample_draw"),
             package: shaders
-                .package(&VariantKey::new(
-                    "msaa_nearest_sample_draw",
-                    BTreeSet::new(),
-                ))
+                .package(&VariantKey::new("msaa_nearest_sample_draw", BTreeSet::new()))
                 .unwrap(),
         })
         .unwrap();
@@ -297,10 +289,7 @@ fn draw_pipeline(gpu: &GpuDevice, shaders: &ShaderLibrary, sample_count: u32) ->
         fragment: Some(FragmentState {
             module: &shader,
             entry_point: Some("fs_main"),
-            targets: &[
-                target(TextureFormat::Rgba8Unorm),
-                target(TextureFormat::Rgba8Uint),
-            ],
+            targets: &[target(TextureFormat::Rgba8Unorm), target(TextureFormat::Rgba8Uint)],
             compilation_options: PipelineCompilationOptions::default(),
         }),
         primitive: PrimitiveState::default(),
@@ -326,10 +315,7 @@ fn probe_pipeline(gpu: &GpuDevice, shaders: &ShaderLibrary) -> (BindGroupLayout,
         .create_shader_module(&ShaderModuleDescriptor {
             label: Some("msaa_nearest_sample_probe"),
             package: shaders
-                .package(&VariantKey::new(
-                    "msaa_nearest_sample_probe",
-                    BTreeSet::new(),
-                ))
+                .package(&VariantKey::new("msaa_nearest_sample_probe", BTreeSet::new()))
                 .unwrap(),
         })
         .unwrap();

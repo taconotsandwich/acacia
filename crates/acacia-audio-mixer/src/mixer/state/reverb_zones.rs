@@ -33,13 +33,7 @@ impl Default for ReverbSends {
 
 impl MixerEngine {
     pub(super) fn prepare_reverb_zones(&mut self, sample_rate: u32) {
-        if self
-            .reverb_zones
-            .recorded()
-            .buses
-            .iter()
-            .all(Option::is_none)
-        {
+        if self.reverb_zones.recorded().buses.iter().all(Option::is_none) {
             return;
         }
         let mix = self.reverb_zones.mix(&self.listeners);
@@ -53,10 +47,7 @@ impl ActiveVoice {
     fn prepare_reverb(&mut self, mix: &ZoneMix, listeners: &ListenerSet, sample_rate: u32) {
         let mut levels = [0.0f64; MAX_REVERB_BUSES];
         if self.spatial.is_some() || self.ambisonic.is_some() {
-            let position = self
-                .spatial
-                .as_ref()
-                .map_or(glam::Vec3::ZERO, |value| value.position);
+            let position = self.spatial.as_ref().map_or(glam::Vec3::ZERO, |value| value.position);
             for (listener, _, weight) in listeners.select(self.listeners, position).iter() {
                 for (total, level) in levels.iter_mut().zip(mix.levels[listener]) {
                     *total += f64::from(weight) * f64::from(level);
@@ -69,8 +60,7 @@ impl ActiveVoice {
             if bus != previous {
                 *fade = FadeState::new_instant(0.0);
             }
-            let target =
-                (levels[index] * f64::from(self.reverb.level)).min(f64::from(f32::MAX)) as f32;
+            let target = (levels[index] * f64::from(self.reverb.level)).min(f64::from(f32::MAX)) as f32;
             if fade.target != target {
                 *fade = FadeState::new_transition(
                     fade.current,
@@ -95,11 +85,7 @@ impl ActiveVoice {
         if index < MAX_VOICE_SENDS {
             self.sends[index]
         } else {
-            self.reverb
-                .sends
-                .get(index - MAX_VOICE_SENDS)
-                .copied()
-                .flatten()
+            self.reverb.sends.get(index - MAX_VOICE_SENDS).copied().flatten()
         }
     }
 

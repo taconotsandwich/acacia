@@ -9,11 +9,7 @@ use acacia_audio_core::AudioCodec;
 fn snr(actual: &[f32], expected: &[f32]) -> f64 {
     assert_eq!(actual.len(), expected.len());
     let signal: f64 = expected.iter().map(|v| f64::from(*v).powi(2)).sum();
-    let error: f64 = actual
-        .iter()
-        .zip(expected)
-        .map(|(a, b)| f64::from(a - b).powi(2))
-        .sum();
+    let error: f64 = actual.iter().zip(expected).map(|(a, b)| f64::from(a - b).powi(2)).sum();
     10.0 * (signal / error.max(f64::MIN_POSITIVE)).log10()
 }
 
@@ -88,10 +84,7 @@ fn opus_matches_libopus_across_rates_channels_frames_and_seeks() {
             "OPUS rate={rate} channels={channels} frame_ms={frame_ms} snr_db={quality:.2} frames={}",
             actual.len() / usize::from(channels)
         );
-        assert!(
-            quality >= 40.0,
-            "Opus diverges from libopus: {quality:.2} dB"
-        );
+        assert!(quality >= 40.0, "Opus diverges from libopus: {quality:.2} dB");
         let frames = expected.len() / usize::from(channels);
         for target in [0, 191, frames / 2 + 37, frames - 1_023] {
             let mut decoder = OpusDecoder::from_source(source.clone()).unwrap();
@@ -100,13 +93,8 @@ fn opus_matches_libopus_across_rates_channels_frames_and_seeks() {
             assert_eq!(read, 997);
             let begin = target * usize::from(channels);
             let quality = snr(&chunk, &expected[begin..begin + chunk.len()]);
-            println!(
-                "OPUS_SEEK rate={rate} frame_ms={frame_ms} target={target} snr_db={quality:.2}"
-            );
-            assert!(
-                quality >= 35.0,
-                "seek diverges from reference: {quality:.2} dB"
-            );
+            println!("OPUS_SEEK rate={rate} frame_ms={frame_ms} target={target} snr_db={quality:.2}");
+            assert!(quality >= 35.0, "seek diverges from reference: {quality:.2} dB");
         }
     }
 }
@@ -124,25 +112,15 @@ fn flac_seeks_preserve_another_streams_pcm() {
 fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
     use acacia_audio_codec::stream::symphonia::SymphoniaDecoder;
     let directory = tempfile::tempdir().unwrap();
-    for (rate, channels, bits) in [
-        (44_100, 1, 16),
-        (48_000, 2, 24),
-        (96_000, 6, 16),
-        (192_000, 8, 24),
-    ] {
+    for (rate, channels, bits) in [(44_100, 1, 16), (48_000, 2, 24), (96_000, 6, 16), (192_000, 8, 24)] {
         let input = directory.path().join("input.wav");
         let encoded = directory.path().join("encoded.flac");
         let reference = directory.path().join("reference.f32");
         write_signal_with_depth(&input, rate, channels, bits);
         ffmpeg(&["-i", input.to_str().unwrap(), "-c:a", "flac"], &encoded);
-        ffmpeg(
-            &["-i", encoded.to_str().unwrap(), "-f", "f32le"],
-            &reference,
-        );
+        ffmpeg(&["-i", encoded.to_str().unwrap(), "-f", "f32le"], &reference);
         let expected = read_pcm(&reference);
-        let mut decoder =
-            SymphoniaDecoder::from_source(AudioCodec::Flac, StreamSource::Path(encoded.into()))
-                .unwrap();
+        let mut decoder = SymphoniaDecoder::from_source(AudioCodec::Flac, StreamSource::Path(encoded.into())).unwrap();
         assert_eq!(decoder.sample_rate(), rate);
         assert_eq!(decoder.channels(), channels);
         let total = expected.len() / usize::from(channels);
@@ -165,9 +143,7 @@ fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
                 "FLAC seek differs at {target}"
             );
         }
-        println!(
-            "FLAC_REFERENCE rate={rate} channels={channels} bits={bits} frames={total} pcm=exact seeks=7"
-        );
+        println!("FLAC_REFERENCE rate={rate} channels={channels} bits={bits} frames={total} pcm=exact seeks=7");
     }
 }
 
@@ -207,14 +183,7 @@ fn mp3_matches_ffmpeg_across_rates_channels_gapless_modes_and_seeks() {
                 &encoded,
             );
             ffmpeg(
-                &[
-                    "-i",
-                    encoded.to_str().unwrap(),
-                    "-f",
-                    "f32le",
-                    "-c:a",
-                    "pcm_f32le",
-                ],
+                &["-i", encoded.to_str().unwrap(), "-f", "f32le", "-c:a", "pcm_f32le"],
                 &reference,
             );
             let expected = read_pcm(&reference);
@@ -227,8 +196,7 @@ fn mp3_matches_ffmpeg_across_rates_channels_gapless_modes_and_seeks() {
                 "{rate} Hz, {channels} channels, VBR {vbr}, Xing {xing}"
             );
             let mut decoder =
-                SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(encoded.into()))
-                    .unwrap();
+                SymphoniaDecoder::from_source(AudioCodec::Mp3, StreamSource::Path(encoded.into())).unwrap();
             let mut actual = vec![0.0; expected.len()];
             assert_eq!(decoder.decode(&mut actual, total).unwrap(), total);
             assert_eq!(decoder.decode(&mut [0.0; 2], 1).unwrap(), 0);
@@ -245,9 +213,7 @@ fn mp3_matches_ffmpeg_across_rates_channels_gapless_modes_and_seeks() {
                 let offset = target * usize::from(channels);
                 let reference = &expected[offset..offset + tail.len()];
                 assert!(
-                    tail.iter()
-                        .zip(reference)
-                        .all(|(a, b)| (a - b).abs() < 2e-6),
+                    tail.iter().zip(reference).all(|(a, b)| (a - b).abs() < 2e-6),
                     "{rate} Hz, {channels} channels, VBR {vbr}, Xing {xing}, seek {target}: {} dB",
                     snr(&tail, reference)
                 );

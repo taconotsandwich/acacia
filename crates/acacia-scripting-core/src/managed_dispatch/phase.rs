@@ -4,13 +4,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use crate::dispatch::ScriptDispatcher;
 use crate::ffi::world_ptr::cross_world;
 use crate::script_packet::{
-    DispatchPhaseEntry, DispatchPhaseRecord, MAX_PHASE_ENTRIES, Opcode, PACKET_HEADER_BYTES,
-    PacketBuilder, PacketView, ScriptDispatchPhase, WireRange, WireRecord,
+    DispatchPhaseEntry, DispatchPhaseRecord, MAX_PHASE_ENTRIES, Opcode, PACKET_HEADER_BYTES, PacketBuilder, PacketView,
+    ScriptDispatchPhase, WireRange, WireRecord,
 };
 
 use super::{
-    ActiveDispatchScope, ManagedDispatchPoison, ManagedDispatchState, ReverseDispatchGate, align8,
-    claim_storage_epoch,
+    ActiveDispatchScope, ManagedDispatchPoison, ManagedDispatchState, ReverseDispatchGate, align8, claim_storage_epoch,
     control::{clear_deferred_control_calls, drain_deferred_control_calls},
     invoke, poison_managed_dispatch,
 };
@@ -43,9 +42,7 @@ pub fn dispatch_phase_unflushed(
     };
     let dispatch_gate = ReverseDispatchGate::enter();
     let storage_epoch = claim_storage_epoch(world);
-    let mut state = world
-        .remove_resource::<ManagedDispatchState>()
-        .unwrap_or_default();
+    let mut state = world.remove_resource::<ManagedDispatchState>().unwrap_or_default();
     let used_bytes = align8(
         PACKET_HEADER_BYTES
             .checked_add(DispatchPhaseRecord::SIZE)
@@ -94,17 +91,14 @@ pub fn dispatch_phase_unflushed(
             builder.set_byte_payload(
                 WireRange::bytes(
                     entries_offset,
-                    u32::try_from(entries.len() * DispatchPhaseEntry::SIZE)
-                        .expect("phase entry bytes exceed u32"),
+                    u32::try_from(entries.len() * DispatchPhaseEntry::SIZE).expect("phase entry bytes exceed u32"),
                     "dispatch phase tail",
                 )
                 .expect("invalid dispatch phase tail"),
             );
         }
         builder.header_mut().storage_epoch = storage_epoch;
-        let used = builder
-            .finish()
-            .expect("failed to finish dispatch phase packet");
+        let used = builder.finish().expect("failed to finish dispatch phase packet");
         assert_eq!(used, used_bytes);
         PacketView::decode_request(&state.packet)
             .expect("native dispatch phase request is invalid")
@@ -112,9 +106,7 @@ pub fn dispatch_phase_unflushed(
     };
     let active_dispatch = ActiveDispatchScope::enter(world, dispatch_serial);
     let result = catch_unwind(AssertUnwindSafe(|| {
-        cross_world(world, || {
-            invoke(callback, &mut state, request_header, storage_epoch)
-        })
+        cross_world(world, || invoke(callback, &mut state, request_header, storage_epoch))
     }));
     active_dispatch.exit(world);
     world.insert_resource(state);

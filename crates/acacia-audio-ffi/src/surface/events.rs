@@ -1,9 +1,8 @@
 pub use crate::device::analysis::{
-    acacia_audio_mixer_get_loudness, acacia_audio_mixer_is_loudness_running,
-    acacia_audio_mixer_is_spectrum_running, acacia_audio_mixer_read_loudness_histogram,
-    acacia_audio_mixer_read_spectrum, acacia_audio_mixer_reset_loudness,
-    acacia_audio_mixer_start_loudness, acacia_audio_mixer_start_spectrum,
-    acacia_audio_mixer_stop_loudness, acacia_audio_mixer_stop_spectrum,
+    acacia_audio_mixer_get_loudness, acacia_audio_mixer_is_loudness_running, acacia_audio_mixer_is_spectrum_running,
+    acacia_audio_mixer_read_loudness_histogram, acacia_audio_mixer_read_spectrum, acacia_audio_mixer_reset_loudness,
+    acacia_audio_mixer_start_loudness, acacia_audio_mixer_start_spectrum, acacia_audio_mixer_stop_loudness,
+    acacia_audio_mixer_stop_spectrum,
 };
 pub use crate::device::bus_cost::acacia_audio_mixer_get_bus_cost;
 pub use crate::device::bus_cost::acacia_audio_mixer_reset_bus_cost;
@@ -43,8 +42,8 @@ pub use crate::device::concurrency_notices::acacia_audio_concurrency_decision_ge
 pub use crate::device::concurrency_notices::acacia_audio_concurrency_decision_get_name;
 pub use crate::device::concurrency_notices::acacia_audio_concurrency_get_diagnostics;
 pub use crate::device::constant_q::{
-    acacia_audio_mixer_is_constant_q_running, acacia_audio_mixer_read_constant_q,
-    acacia_audio_mixer_start_constant_q, acacia_audio_mixer_stop_constant_q,
+    acacia_audio_mixer_is_constant_q_running, acacia_audio_mixer_read_constant_q, acacia_audio_mixer_start_constant_q,
+    acacia_audio_mixer_stop_constant_q,
 };
 pub use crate::device::discovery::acacia_audio_mixer_find_bus;
 pub use crate::device::discovery::acacia_audio_mixer_get_bus_at;

@@ -11,12 +11,11 @@ use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::automation::Automation,
-    event::automation::AutomationTarget, event::snapshot::SnapshotData,
+    command::AudioCommand, config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
+    event::snapshot::SnapshotData,
 };
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind,
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -73,13 +72,12 @@ impl Harness {
 
     /// One game frame: game syncs, then the event update.
     fn tick(&mut self) {
-        self.events
-            .update_game_syncs(&self.audio, &mut self.mixer, |path| {
-                self.snapshots
-                    .get(path)
-                    .cloned()
-                    .ok_or_else(|| AudioError::InvalidEvent(path.into()))
-            });
+        self.events.update_game_syncs(&self.audio, &mut self.mixer, |path| {
+            self.snapshots
+                .get(path)
+                .cloned()
+                .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+        });
         self.events.update(
             &mut self.audio,
             &mut self.mixer,
@@ -122,11 +120,7 @@ impl Harness {
     }
 
     /// Starts a looping-free instance of `definition` bound to `owner`.
-    fn start(
-        &mut self,
-        definition: &Arc<AudioEventDefinition>,
-        owner: AudioOwnerId,
-    ) -> AudioEventId {
+    fn start(&mut self, definition: &Arc<AudioEventDefinition>, owner: AudioOwnerId) -> AudioEventId {
         let id = self.events.create(Arc::clone(definition)).unwrap();
         self.events.set_audio_owner(id, owner).unwrap();
         self.events.start(id, Quantization::Immediate).unwrap();
@@ -188,18 +182,10 @@ fn event(instrument: Instrument) -> AudioEventDefinition {
 
 /// A tone whose volume follows `gain`, a parameter with `flags`.
 fn gain_event(flags: ParameterFlags) -> Arc<AudioEventDefinition> {
-    let mut definition = event(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = event(Instrument::Single { clip: "tone".into() });
     definition.parameters = vec![continuous("gain", flags, 1.0)];
-    definition.automation = vec![
-        Automation::new(
-            "gain",
-            AutomationTarget::Volume,
-            vec![(0.0, 0.0), (1.0, 1.0)],
-        )
-        .unwrap(),
-    ];
+    definition.automation =
+        vec![Automation::new("gain", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap()];
     Arc::new(definition)
 }
 

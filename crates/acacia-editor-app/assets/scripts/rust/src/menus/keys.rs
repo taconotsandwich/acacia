@@ -26,13 +26,11 @@ impl Menus {
             let chosen = current.and_then(|index| self.enabled_row(group, index));
             match key.control_path.as_str() {
                 path @ ("Keyboard/ArrowUp" | "Keyboard/ArrowDown") => {
-                    let entries = lookup(&self.model, &self.context, group)
-                        .map_or(&[][..], |menu| &menu.entries);
+                    let entries = lookup(&self.model, &self.context, group).map_or(&[][..], |menu| &menu.entries);
                     if entries.is_empty() {
                         continue;
                     }
-                    self.levels[level].current =
-                        Some(step(entries, current, path == "Keyboard/ArrowUp"));
+                    self.levels[level].current = Some(step(entries, current, path == "Keyboard/ArrowUp"));
                 }
                 "Keyboard/Enter" => {
                     let Some(row) = chosen else {

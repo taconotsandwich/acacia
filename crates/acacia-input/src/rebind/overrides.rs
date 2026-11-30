@@ -45,8 +45,7 @@ impl BindingOverrides {
     }
 
     pub(crate) fn insert(&mut self, key: BindingSlotKey, action_key: String, path: String) {
-        self.entries
-            .insert(key, BindingOverride { path, action_key });
+        self.entries.insert(key, BindingOverride { path, action_key });
     }
 
     pub(crate) fn remove(&mut self, key: &BindingSlotKey) -> Option<BindingOverride> {

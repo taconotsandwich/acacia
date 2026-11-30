@@ -27,8 +27,7 @@ fn asset_refresh_invalidates_cached_preview_and_preserves_settling_budget() {
     crate::initialize_editor_registry();
     let mut session = EditorSession::from_state(EditorState::default());
     let render = render();
-    render.state_mut().active_asset_preview =
-        Some(crate::viewport_preview_key::ViewportPreviewKey::World);
+    render.state_mut().active_asset_preview = Some(crate::viewport_preview_key::ViewportPreviewKey::World);
     render.refresh_editor(&mut session, &[EditorRefreshHint::Assets]);
     render.refresh_editor(&mut session, &[EditorRefreshHint::Inspector]);
     let state = render.state();

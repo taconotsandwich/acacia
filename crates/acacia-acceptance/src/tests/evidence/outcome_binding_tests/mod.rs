@@ -4,14 +4,10 @@ use crate::{ScenarioReviewStatus, contract::ScenarioEvidencePolicy};
 
 use super::{
     ObservationVerdict, ScenarioFailureCategory,
-    artifact::{
-        ArtifactLogicalPath, ArtifactMediaType, ScenarioArtifact, ScenarioArtifactId,
-        ScenarioArtifactSet,
-    },
+    artifact::{ArtifactLogicalPath, ArtifactMediaType, ScenarioArtifact, ScenarioArtifactId, ScenarioArtifactSet},
     observation::{
-        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
-        ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
-        ObservationValueKind, ObservedObservation,
+        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId, ObservationRequirement,
+        ObservationSetContract, ObservationUnit, ObservationValue, ObservationValueKind, ObservedObservation,
     },
     outcome::ScenarioOutcome,
     outcome_tests::{completed, derive, metadata, observation_id},
@@ -31,10 +27,7 @@ fn typed_observations_are_rebound_to_the_terminal_artifact_set() {
         ObservationRequirement::Required,
         ObservationUnit::Unitless,
         ObservationExpectation::Exact(ObservationValue::Bool(true)),
-        ExpectedValueAuthority::independent_artifact(
-            artifact.id().clone(),
-            artifact.digest().clone(),
-        ),
+        ExpectedValueAuthority::independent_artifact(artifact.id().clone(), artifact.digest().clone()),
     )
     .unwrap();
     let policy = ScenarioEvidencePolicy::new(
@@ -62,14 +55,9 @@ fn typed_observations_are_rebound_to_the_terminal_artifact_set() {
     let mut matching = completed(vec![typed.clone()]);
     matching.artifacts = artifact_set;
     assert_eq!(
-        derive(
-            &metadata(),
-            &policy,
-            ScenarioReviewStatus::Approved,
-            matching,
-        )
-        .unwrap()
-        .outcome(),
+        derive(&metadata(), &policy, ScenarioReviewStatus::Approved, matching,)
+            .unwrap()
+            .outcome(),
         ScenarioOutcome::Passed
     );
 

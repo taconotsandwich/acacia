@@ -63,8 +63,7 @@ fn shared_runtime() -> &'static CoreClrRuntime {
                     .expect("hostfxr must be discoverable"),
             )
             .expect("hostfxr must load");
-            let runtime =
-                CoreClrRuntime::init(&hostfxr, &config).expect("runtime init should succeed");
+            let runtime = CoreClrRuntime::init(&hostfxr, &config).expect("runtime init should succeed");
             (hostfxr, runtime)
         })
         .1
@@ -77,16 +76,12 @@ fn discover_hostfxr_uses_exact_recorded_path() {
     std::fs::create_dir_all(recorded.parent().unwrap()).unwrap();
     std::fs::write(&recorded, b"hostfxr").unwrap();
     std::fs::write(
-        dir.path()
-            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        dir.path().join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
         format!("{}\n", recorded.display()),
     )
     .unwrap();
 
-    assert_eq!(
-        discover_hostfxr(dir.path()).unwrap(),
-        recorded.canonicalize().unwrap()
-    );
+    assert_eq!(discover_hostfxr(dir.path()).unwrap(), recorded.canonicalize().unwrap());
 }
 
 #[test]
@@ -94,28 +89,20 @@ fn coreclr_host_explicit_path_does_not_consult_the_runtime_marker() {
     let dir = tempfile::tempdir().unwrap();
     let runtime_config = dir.path().join("Game.runtimeconfig.json");
     std::fs::write(&runtime_config, b"{}").unwrap();
-    let recorded = dir
-        .path()
-        .join("recorded")
-        .join(hostfxr_lib_name_for_test());
+    let recorded = dir.path().join("recorded").join(hostfxr_lib_name_for_test());
     std::fs::create_dir_all(recorded.parent().unwrap()).unwrap();
     std::fs::write(&recorded, b"recorded hostfxr").unwrap();
     std::fs::write(
-        dir.path()
-            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        dir.path().join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
         format!("{}\n", recorded.display()),
     )
     .unwrap();
-    let explicit = dir
-        .path()
-        .join("recipient")
-        .join(hostfxr_lib_name_for_test());
+    let explicit = dir.path().join("recipient").join(hostfxr_lib_name_for_test());
 
-    let error =
-        match CoreClrHost::init_with_hostfxr(&runtime_config, &explicit, ManagedHostKind::Editor) {
-            Ok(_) => panic!("missing explicit hostfxr must not initialize CoreCLR"),
-            Err(error) => error,
-        };
+    let error = match CoreClrHost::init_with_hostfxr(&runtime_config, &explicit, ManagedHostKind::Editor) {
+        Ok(_) => panic!("missing explicit hostfxr must not initialize CoreCLR"),
+        Err(error) => error,
+    };
 
     let message = error.to_string();
     assert!(message.contains(&explicit.display().to_string()));
@@ -154,8 +141,7 @@ fn discover_hostfxr_prefers_bundled_app_dir() {
 fn discover_hostfxr_rejects_malformed_marker() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path()
-            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        dir.path().join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
         "relative/hostfxr\nsecond-line\n",
     )
     .unwrap();
@@ -168,8 +154,7 @@ fn discover_hostfxr_rejects_missing_recorded_library() {
     let dir = tempfile::tempdir().unwrap();
     let missing = dir.path().join("missing").join(hostfxr_lib_name_for_test());
     std::fs::write(
-        dir.path()
-            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        dir.path().join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
         format!("{}\n", missing.display()),
     )
     .unwrap();
@@ -183,10 +168,7 @@ fn discover_hostfxr_tooling_probe_uses_explicit_dotnet_root() {
         .expect("pinned dotnet SDK must be available");
 
     assert_eq!(
-        discover_hostfxr_in(dotnet.root())
-            .unwrap()
-            .canonicalize()
-            .unwrap(),
+        discover_hostfxr_in(dotnet.root()).unwrap().canonicalize().unwrap(),
         dotnet.hostfxr_path().unwrap().canonicalize().unwrap()
     );
 }
@@ -224,14 +206,9 @@ fn call_managed_pong() {
 
     // SAFETY: `Pong` is an `[UnmanagedCallersOnly]` method with exactly this
     // signature, takes only plain values, and the shared runtime stays loaded.
-    let pong: extern "C" fn() -> i32 = unsafe {
-        runtime.get_function_pointer(
-            &assembly_path,
-            "TestAssembly.TestClass, TestAssembly",
-            "Pong",
-        )
-    }
-    .expect("should find Pong");
+    let pong: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_path, "TestAssembly.TestClass, TestAssembly", "Pong") }
+            .expect("should find Pong");
 
     assert_eq!(pong(), 42);
 }
@@ -243,14 +220,9 @@ fn call_managed_add() {
 
     // SAFETY: `Add` is an `[UnmanagedCallersOnly]` method with exactly this
     // signature, takes only plain values, and the shared runtime stays loaded.
-    let add: extern "C" fn(i32, i32) -> i32 = unsafe {
-        runtime.get_function_pointer(
-            &assembly_path,
-            "TestAssembly.TestClass, TestAssembly",
-            "Add",
-        )
-    }
-    .expect("should find Add");
+    let add: extern "C" fn(i32, i32) -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_path, "TestAssembly.TestClass, TestAssembly", "Add") }
+            .expect("should find Add");
 
     assert_eq!(add(3, 4), 7);
 }
@@ -261,10 +233,7 @@ fn call_managed_add() {
 /// metadata updates.
 #[test]
 fn a_cargo_test_runtime_applies_metadata_updates() {
-    assert_eq!(
-        std::env::var("DOTNET_MODIFIABLE_ASSEMBLIES").as_deref(),
-        Ok("debug")
-    );
+    assert_eq!(std::env::var("DOTNET_MODIFIABLE_ASSEMBLIES").as_deref(), Ok("debug"));
     let assembly_path = build_test_assembly();
     let runtime = shared_runtime();
 
@@ -288,13 +257,8 @@ fn assembly_not_found_error() {
 
     // SAFETY: the lookup is expected to fail, and nothing is called through
     // the result.
-    let result: Result<extern "C" fn(), _> = unsafe {
-        runtime.get_function_pointer(
-            Path::new("/nonexistent/assembly.dll"),
-            "Foo.Bar, Foo",
-            "Baz",
-        )
-    };
+    let result: Result<extern "C" fn(), _> =
+        unsafe { runtime.get_function_pointer(Path::new("/nonexistent/assembly.dll"), "Foo.Bar, Foo", "Baz") };
     assert!(result.is_err());
 }
 

@@ -13,9 +13,7 @@ impl std::fmt::Debug for PresetParameters {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::BuiltIn(kind) => f.debug_tuple("BuiltIn").field(kind).finish(),
-            Self::Registered(factory) => {
-                f.debug_tuple("Registered").field(&factory.name()).finish()
-            }
+            Self::Registered(factory) => f.debug_tuple("Registered").field(&factory.name()).finish(),
         }
     }
 }
@@ -41,16 +39,9 @@ pub trait DspLookup {
 }
 
 pub trait EffectPresetDefinitionInternal: Sized {
-    fn initial_value<'a>(
-        &'a self,
-        index: usize,
-        descriptor: &'a DspParam,
-    ) -> Result<DspValue<'a>, AudioError>;
+    fn initial_value<'a>(&'a self, index: usize, descriptor: &'a DspParam) -> Result<DspValue<'a>, AudioError>;
 
-    fn resolve_parameters(
-        &self,
-        processors: Option<&dyn DspLookup>,
-    ) -> Result<PresetParameters, AudioError>;
+    fn resolve_parameters(&self, processors: Option<&dyn DspLookup>) -> Result<PresetParameters, AudioError>;
 
     fn prepare_resolved_effect(
         &self,
@@ -62,17 +53,8 @@ pub trait EffectPresetDefinitionInternal: Sized {
 }
 
 impl EffectPresetDefinitionInternal for EffectPreset {
-    fn initial_value<'a>(
-        &'a self,
-        index: usize,
-        descriptor: &'a DspParam,
-    ) -> Result<DspValue<'a>, AudioError> {
-        let value = if let Some((_, value)) = self
-            .parameters
-            .iter()
-            .rev()
-            .find(|(slot, _)| *slot == index)
-        {
+    fn initial_value<'a>(&'a self, index: usize, descriptor: &'a DspParam) -> Result<DspValue<'a>, AudioError> {
+        let value = if let Some((_, value)) = self.parameters.iter().rev().find(|(slot, _)| *slot == index) {
             value.borrowed()
         } else if let EffectDefinition::BuiltIn(config) = &self.effect {
             config
@@ -85,10 +67,7 @@ impl EffectPresetDefinitionInternal for EffectPreset {
         descriptor.clamp(value)
     }
 
-    fn resolve_parameters(
-        &self,
-        processors: Option<&dyn DspLookup>,
-    ) -> Result<PresetParameters, AudioError> {
+    fn resolve_parameters(&self, processors: Option<&dyn DspLookup>) -> Result<PresetParameters, AudioError> {
         self.validate()?;
         let parameters = match &self.effect {
             EffectDefinition::BuiltIn(config) => PresetParameters::BuiltIn(config.kind()),
@@ -112,9 +91,7 @@ impl EffectPresetDefinitionInternal for EffectPreset {
         self.validate()?;
         self.validate_parameters(parameters.descriptors())?;
         let mut effect = match &self.effect {
-            EffectDefinition::BuiltIn(config) => {
-                config.build(limits.max_frames, limits.out_channels, rate, memory)?
-            }
+            EffectDefinition::BuiltIn(config) => config.build(limits.max_frames, limits.out_channels, rate, memory)?,
             EffectDefinition::Registered { .. } => {
                 let PresetParameters::Registered(factory) = parameters else {
                     return Err(invalid("registered preset requires a resolved factory"));

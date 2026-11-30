@@ -101,10 +101,7 @@ impl Stream {
         self.observe(self.context.resume())
     }
 
-    fn observe(
-        &self,
-        operation: Result<js_sys::Promise, wasm_bindgen::JsValue>,
-    ) -> Result<(), cpal::Error> {
+    fn observe(&self, operation: Result<js_sys::Promise, wasm_bindgen::JsValue>) -> Result<(), cpal::Error> {
         let operation = operation.map_err(error)?;
         let closing = self.closing.clone();
         let failure = self.failure.clone();
@@ -133,10 +130,7 @@ impl Drop for Stream {
 }
 
 fn error(error: wasm_bindgen::JsValue) -> cpal::Error {
-    cpal::Error::with_message(
-        cpal::ErrorKind::BackendError,
-        format!("browser audio: {error:?}"),
-    )
+    cpal::Error::with_message(cpal::ErrorKind::BackendError, format!("browser audio: {error:?}"))
 }
 
 fn close_context(context: &web_sys::AudioContext) {

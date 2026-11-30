@@ -3,9 +3,9 @@ use acacia_core::{Asset, AssetId};
 
 use crate::montage_authoring::{
     BlendCurve, BlendParams, ClipSource, Montage, MontageDescriptor, MontageDocument, MontageEdit,
-    MontageEditorSession, MontageEditorSnapshot, MontageEventDescriptor, MontageInterruption,
-    MontagePhase, MontagePreviewAction, MontagePreviewSnapshot, MontageSectionDescriptor,
-    PlaybackContribution, PlaybackResult, PlaybackStop, SlotReplacement,
+    MontageEditorSession, MontageEditorSnapshot, MontageEventDescriptor, MontageInterruption, MontagePhase,
+    MontagePreviewAction, MontagePreviewSnapshot, MontageSectionDescriptor, PlaybackContribution, PlaybackResult,
+    PlaybackStop, SlotReplacement,
 };
 use crate::retarget_authoring::{AnimationClip3D, Skeleton};
 
@@ -310,18 +310,14 @@ fn a_section_retargeted_by_a_map_previews_on_the_rig_the_map_targets() {
     let mut project = Project::new();
     let service = project.session.project_import_service().unwrap();
     let assets = project.project_dir.join("assets");
-    let other = service
-        .import_file(&rig::write_rig(&assets, "other", 2.0))
-        .unwrap();
+    let other = service.import_file(&rig::write_rig(&assets, "other", 2.0)).unwrap();
     let other = other
         .artifacts
         .iter()
         .find(|artifact| artifact.type_name == Skeleton::TYPE_NAME)
         .unwrap()
         .asset_id;
-    let map = project
-        .session
-        .create_retarget_map("Walk", project.skeleton, other);
+    let map = project.session.create_retarget_map("Walk", project.skeleton, other);
     assert!(map.is_success(), "{map:?}");
     let map = project
         .session
@@ -607,10 +603,7 @@ fn a_dirty_draft_outlives_entering_and_leaving_play() {
     .unwrap();
     let asset_id = AssetId::new();
     let mut draft = MontageEditorSession::new(asset_id, "attack.acaciadata".into(), document);
-    let edited = draft
-        .document()
-        .edited(MontageEdit::Slot("upper".into()))
-        .unwrap();
+    let edited = draft.document().edited(MontageEdit::Slot("upper".into())).unwrap();
     draft.replace_draft(edited);
     let owner = session.open_preview("montage", PreviewSubject::Asset(asset_id), Box::new(draft));
 

@@ -11,10 +11,7 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 
 pub use replication::{LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition};
 
-use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
-};
+use super::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources};
 use crate::scenario::oracles::NetworkHealthProjection;
 use crate::{ScenarioAdapter, scenario::ScenarioScope};
 
@@ -56,10 +53,7 @@ pub struct LoopbackAdapter {
 
 impl fmt::Debug for LoopbackAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let open = self
-            .state
-            .try_borrow()
-            .is_ok_and(|state| state.fabric.is_some());
+        let open = self.state.try_borrow().is_ok_and(|state| state.fabric.is_some());
         formatter
             .debug_struct("LoopbackAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -87,9 +81,9 @@ impl LoopbackAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario loopback fabric is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario loopback fabric is still borrowed during close".to_owned())?;
             state.close()
         })?;
 
@@ -126,18 +120,13 @@ impl LoopbackAdapter {
         }))
     }
 
-    pub fn start_health_replication(
-        &self,
-        initial_health: NetworkHealthProjection,
-    ) -> Result<(), String> {
+    pub fn start_health_replication(&self, initial_health: NetworkHealthProjection) -> Result<(), String> {
         let mut state = self
             .state
             .try_borrow_mut()
             .map_err(|_| "scenario loopback fabric is already borrowed".to_owned())?;
         if state.replication.is_some() {
-            return Err(
-                "scenario loopback replication peers were started more than once".to_owned(),
-            );
+            return Err("scenario loopback replication peers were started more than once".to_owned());
         }
         let fabric = state
             .fabric
@@ -199,9 +188,9 @@ impl ScenarioScope {
             .adapters
             .clone();
         if !declared.contains(&ScenarioAdapter::Loopback) {
-            return Err(self.installed_adapters.reject(
-                "adapter `loopback` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `loopback` was installed but is not declared by the reviewed scenario"));
         }
         if self.loopback.is_some() {
             return Err(self
@@ -214,8 +203,7 @@ impl ScenarioScope {
                 .reject("loopback installation requires an installed scenario workspace"));
         };
         let filesystem_root = filesystem_root.to_owned();
-        let adapter = match LoopbackAdapter::install(&filesystem_root, &mut self.cleanup_resources)
-        {
+        let adapter = match LoopbackAdapter::install(&filesystem_root, &mut self.cleanup_resources) {
             Ok(adapter) => adapter,
             Err(error) => {
                 let error = format!("install adapter `loopback`: {error}");
@@ -223,8 +211,7 @@ impl ScenarioScope {
                 return Err(error);
             }
         };
-        self.installed_adapters
-            .record(&declared, ScenarioAdapter::Loopback)?;
+        self.installed_adapters.record(&declared, ScenarioAdapter::Loopback)?;
         self.loopback = Some(adapter);
         Ok(())
     }

@@ -17,10 +17,7 @@ pub use ios::bundle_ios;
 pub use mobile::assemble_mobile_application;
 
 fn executable_parent_payload(executable: &Path) -> PathBuf {
-    executable
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_default()
+    executable.parent().map(Path::to_path_buf).unwrap_or_default()
 }
 
 fn replace_bundle_dir<E: From<std::io::Error>>(
@@ -51,11 +48,10 @@ fn replace_bundle_dir<E: From<std::io::Error>>(
     if let Err(error) = std::fs::rename(&staging, &destination) {
         if had_previous && let Err(restore_error) = std::fs::rename(&backup, &destination) {
             return Err(std::io::Error::new(
-                    restore_error.kind(),
-                    format!(
-                        "failed to install bundle ({error}) and restore the previous bundle: {restore_error}"
-                    ),
-                ).into());
+                restore_error.kind(),
+                format!("failed to install bundle ({error}) and restore the previous bundle: {restore_error}"),
+            )
+            .into());
         }
         let _ = std::fs::remove_dir_all(&staging);
         return Err(error.into());

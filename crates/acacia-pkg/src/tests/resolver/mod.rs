@@ -72,22 +72,8 @@ fn diamond_dependency_resolves_to_one_entry() {
 #[test]
 fn conflicting_ranges_produce_version_conflict() {
     let mut provider = InMemoryProvider::new();
-    provider.add_package(
-        "utils",
-        Version::new(1, 0, 0),
-        "u100",
-        "src",
-        vec![],
-        Some(">=0.1.0"),
-    );
-    provider.add_package(
-        "utils",
-        Version::new(2, 0, 0),
-        "u200",
-        "src",
-        vec![],
-        Some(">=0.1.0"),
-    );
+    provider.add_package("utils", Version::new(1, 0, 0), "u100", "src", vec![], Some(">=0.1.0"));
+    provider.add_package("utils", Version::new(2, 0, 0), "u200", "src", vec![], Some(">=0.1.0"));
     // A requires utils >=1.0, <2.0
     provider.add_package(
         "A",
@@ -161,14 +147,7 @@ fn circular_dependency_detected() {
 #[test]
 fn engine_incompatibility_rejected() {
     let mut provider = InMemoryProvider::new();
-    provider.add_package(
-        "pkg",
-        Version::new(1, 0, 0),
-        "p100",
-        "src",
-        vec![],
-        Some(">=0.2.0"),
-    );
+    provider.add_package("pkg", Version::new(1, 0, 0), "p100", "src", vec![], Some(">=0.2.0"));
 
     let overrides = LocalOverrides::default();
     let resolver = Resolver::new(&provider, Version::new(0, 1, 0), &overrides);
@@ -195,9 +174,7 @@ fn engine_incompatibility_rejected() {
 fn local_override_bypasses_resolution() {
     let provider = InMemoryProvider::new();
     let mut overrides = LocalOverrides::default();
-    overrides
-        .overrides
-        .insert("pkg".into(), "../local-pkg".into());
+    overrides.overrides.insert("pkg".into(), "../local-pkg".into());
 
     let resolver = Resolver::new(&provider, Version::new(0, 1, 0), &overrides);
 
@@ -232,30 +209,9 @@ fn path_dep_is_local() {
 #[test]
 fn selects_highest_version_in_range() {
     let mut provider = InMemoryProvider::new();
-    provider.add_package(
-        "pkg",
-        Version::new(1, 0, 0),
-        "p100",
-        "src",
-        vec![],
-        Some(">=0.1.0"),
-    );
-    provider.add_package(
-        "pkg",
-        Version::new(1, 5, 0),
-        "p150",
-        "src",
-        vec![],
-        Some(">=0.1.0"),
-    );
-    provider.add_package(
-        "pkg",
-        Version::new(2, 0, 0),
-        "p200",
-        "src",
-        vec![],
-        Some(">=0.1.0"),
-    );
+    provider.add_package("pkg", Version::new(1, 0, 0), "p100", "src", vec![], Some(">=0.1.0"));
+    provider.add_package("pkg", Version::new(1, 5, 0), "p150", "src", vec![], Some(">=0.1.0"));
+    provider.add_package("pkg", Version::new(2, 0, 0), "p200", "src", vec![], Some(">=0.1.0"));
 
     let overrides = LocalOverrides::default();
     let resolver = Resolver::new(&provider, Version::new(0, 1, 0), &overrides);

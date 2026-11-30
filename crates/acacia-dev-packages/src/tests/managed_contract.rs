@@ -5,22 +5,11 @@ fn default_check_requires_the_general_managed_contract() {
     let steps = acacia_dev_catalog::step_catalog::live_catalog_steps();
     let contract = steps
         .iter()
-        .find(|step| {
-            step.tiers.iter().any(|tier| tier == "fast")
-                && step.command.iter().any(|word| word == "managed")
-        })
+        .find(|step| step.tiers.iter().any(|tier| tier == "fast") && step.command.iter().any(|word| word == "managed"))
         .expect("default check must enforce the general managed package contract");
     assert_eq!(
         contract.command,
-        [
-            "cargo",
-            "run",
-            "-p",
-            "acacia-dev-packages",
-            "--locked",
-            "--",
-            "managed"
-        ]
+        ["cargo", "run", "-p", "acacia-dev-packages", "--locked", "--", "managed"]
     );
     assert_eq!(contract.host, "dev-only-host");
 }

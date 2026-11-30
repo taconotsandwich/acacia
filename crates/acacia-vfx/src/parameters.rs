@@ -242,9 +242,7 @@ impl<'de> Deserialize<'de> for ParameterOverrides {
 impl ParameterOverrides {
     /// No overrides.
     pub const fn new() -> Self {
-        Self {
-            entries: Vec::new(),
-        }
+        Self { entries: Vec::new() }
     }
 
     /// Override `name` with `value`, replacing any earlier override.
@@ -283,9 +281,7 @@ impl ParameterOverrides {
 
     /// Every override as `(name, value)`, in the order they were first set.
     pub fn iter(&self) -> impl Iterator<Item = (&str, ParameterValue)> {
-        self.entries
-            .iter()
-            .map(|(_, name, value)| (name.as_str(), *value))
+        self.entries.iter().map(|(_, name, value)| (name.as_str(), *value))
     }
 }
 

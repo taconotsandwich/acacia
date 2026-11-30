@@ -6,10 +6,7 @@ fn ty(source: &str) -> syn::Type {
 
 #[test]
 fn a_list_inside_a_list_is_found_where_it_sits() {
-    assert_eq!(
-        nested_list(&ty("Vec<Vec<i32>>")),
-        Some(String::from("Vec<Vec<i32>>"))
-    );
+    assert_eq!(nested_list(&ty("Vec<Vec<i32>>")), Some(String::from("Vec<Vec<i32>>")));
     assert_eq!(
         nested_list(&ty("Vec<Option<[u8; 4]>>")),
         Some(String::from("Vec<Option<[u8; 4]>>"))

@@ -13,10 +13,9 @@ use acacia_validation::MutationOutcome;
 use super::*;
 use crate::executable_artifact::{ExecutableLocations, ExecutableRole, acceptance_test_worker};
 use crate::{
-    AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
-    FeatureCorpusSnapshot, FixtureSourceKind, ProcessContainmentGuarantee, ReviewedFeatureCorpus,
-    ReviewedManagedAssertion, ScenarioExecutionId, contract::runner_capability,
-    dotnet_tooling::discover_tooling_hostfxr,
+    AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease, FeatureCorpusSnapshot,
+    FixtureSourceKind, ProcessContainmentGuarantee, ReviewedFeatureCorpus, ReviewedManagedAssertion,
+    ScenarioExecutionId, contract::runner_capability, dotnet_tooling::discover_tooling_hostfxr,
 };
 
 extern "C" fn native_ffi_marker() -> u32 {
@@ -48,10 +47,7 @@ fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
     assert_eq!(
         abi.observations,
         BTreeMap::from([
-            (
-                "handshake.abi-marker".to_owned(),
-                ObservationValue::U64(65_537),
-            ),
+            ("handshake.abi-marker".to_owned(), ObservationValue::U64(65_537),),
             (
                 "session.readiness".to_owned(),
                 text(
@@ -103,10 +99,7 @@ fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
                 "lifecycle.trace".to_owned(),
                 text("Awake, OnEnable, Start, Update(1), Update(2), OnDisable, OnDestroy",),
             ),
-            (
-                "attachment.consumed-count".to_owned(),
-                ObservationValue::U64(1),
-            ),
+            ("attachment.consumed-count".to_owned(), ObservationValue::U64(1),),
             (
                 "teardown.order".to_owned(),
                 text("managed session teardown completes before fixture workspace removal"),
@@ -143,14 +136,8 @@ fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
                 "layout.dynamic-fields".to_owned(),
                 text("Label(type-tag=13, dynamic-kind=0, element-tag=0, key-tag=0)"),
             ),
-            (
-                "values.managed-health".to_owned(),
-                ObservationValue::I64(137)
-            ),
-            (
-                "values.native-health".to_owned(),
-                ObservationValue::I64(137)
-            ),
+            ("values.managed-health".to_owned(), ObservationValue::I64(137)),
+            ("values.native-health".to_owned(), ObservationValue::I64(137)),
             ("values.managed-speed-bits".to_owned(), text("0x40200000"),),
             ("values.native-speed-bits".to_owned(), text("0x40200000"),),
             ("values.managed-label".to_owned(), text("reviewed-field"),),
@@ -189,28 +176,15 @@ fn execute(
     let observations = draft
         .observations
         .iter()
-        .map(|observation| {
-            (
-                observation.id().as_str().to_owned(),
-                observation.value().clone(),
-            )
-        })
+        .map(|observation| (observation.id().as_str().to_owned(), observation.value().clone()))
         .collect();
     let mut controls = draft
         .negative_controls
         .iter()
-        .map(|control| {
-            (
-                control.control_id().as_str().to_owned(),
-                control.mutation().outcome(),
-            )
-        })
+        .map(|control| (control.control_id().as_str().to_owned(), control.mutation().outcome()))
         .collect::<Vec<_>>();
     controls.sort_by(|left, right| left.0.cmp(&right.0));
-    ManagedEvidenceProjection {
-        observations,
-        controls,
-    }
+    ManagedEvidenceProjection { observations, controls }
 }
 
 fn reviewed_managed_world(
@@ -240,15 +214,7 @@ fn reviewed_managed_world(
         sink_drafts.borrow_mut().push(draft);
         Ok(())
     });
-    let plan = ScenarioPlan::new(
-        execution_id,
-        metadata,
-        authority,
-        Some(fixture),
-        decision,
-        sink,
-    )
-    .unwrap();
+    let plan = ScenarioPlan::new(execution_id, metadata, authority, Some(fixture), decision, sink).unwrap();
     crate::initialize_editor_registry();
     let mut world = AcceptanceWorld::default();
     world.scope.cleanup_resources = ScenarioAdapterResources::with_executables(
@@ -287,10 +253,10 @@ fn capability_decision(execution_id: ScenarioExecutionId) -> CapabilityExecution
         hostfxr,
     )
     .unwrap();
-    let containment = CapabilityProbeLease::complete_descendant_containment_for_test(
-        "reviewed-managed-containment",
-        || Some(ProcessContainmentGuarantee::CompleteDescendantTree),
-    );
+    let containment =
+        CapabilityProbeLease::complete_descendant_containment_for_test("reviewed-managed-containment", || {
+            Some(ProcessContainmentGuarantee::CompleteDescendantTree)
+        });
     CapabilityExecutionDecision::for_test(
         execution_id,
         vec![
@@ -315,10 +281,8 @@ fn reviewed_corpus() -> ReviewedFeatureCorpus {
         .join("../..")
         .canonicalize()
         .unwrap();
-    let snapshot = FeatureCorpusSnapshot::capture(
-        repository_root.join("crates/acacia-acceptance/tests/features"),
-    )
-    .unwrap();
+    let snapshot =
+        FeatureCorpusSnapshot::capture(repository_root.join("crates/acacia-acceptance/tests/features")).unwrap();
     crate::checked_in_scenario_catalog()
         .review(&repository_root, snapshot)
         .unwrap()

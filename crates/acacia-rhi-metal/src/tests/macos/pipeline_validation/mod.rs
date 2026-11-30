@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, ShaderAbiEntry,
-    ShaderEntryPointId, ShaderStage,
+    Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, ShaderAbiEntry, ShaderEntryPointId,
+    ShaderStage,
 };
 
 use super::validate_immediate_size;
@@ -79,10 +79,7 @@ fn misaligned_immediate_size_is_reported_before_the_abi_requirement() {
     let abi = immediate_abi(Some(16));
 
     let error = validate_immediate_size(6, &capabilities, &[&abi]).unwrap_err();
-    assert_invalid(
-        error,
-        "pipeline immediate-data size 6 is not aligned to 4 bytes",
-    );
+    assert_invalid(error, "pipeline immediate-data size 6 is not aligned to 4 bytes");
 }
 
 #[test]

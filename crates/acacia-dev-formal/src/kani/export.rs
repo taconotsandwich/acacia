@@ -85,13 +85,11 @@ struct Check {
 }
 
 pub(super) fn qualify(bytes: &[u8], expected: &[&str]) -> Result<(), String> {
-    let export: Export =
-        serde_json::from_slice(bytes).map_err(|error| format!("invalid Kani export: {error}"))?;
+    let export: Export = serde_json::from_slice(bytes).map_err(|error| format!("invalid Kani export: {error}"))?;
     if export.metadata.version != "1.0"
         || export.metadata.kani_version != PINS.kani_verifier
         || export.tools.kani != PINS.kani_verifier
-        || Some(export.metadata.target.as_str())
-            != acacia_dev_support::cargo_target::current_host_triple()
+        || Some(export.metadata.target.as_str()) != acacia_dev_support::cargo_target::current_host_triple()
         || export.tools.rustc != super::RUSTC_VERSION
         || export.tools.cbmc
             != format!(
@@ -117,11 +115,7 @@ pub(super) fn qualify(bytes: &[u8], expected: &[&str]) -> Result<(), String> {
     if required.is_empty() || required.len() != expected.len() {
         return Err("proof selection must be nonempty and unique".into());
     }
-    let selected: BTreeSet<_> = export
-        .harness_metadata
-        .iter()
-        .map(|h| h.pretty_name.as_str())
-        .collect();
+    let selected: BTreeSet<_> = export.harness_metadata.iter().map(|h| h.pretty_name.as_str()).collect();
     let executed: BTreeSet<_> = export
         .verification_results
         .results
@@ -147,10 +141,7 @@ pub(super) fn qualify(bytes: &[u8], expected: &[&str]) -> Result<(), String> {
             || harness.has_loop_contracts
             || harness.is_automatically_generated
         {
-            return Err(format!(
-                "unsupported proof contract: {}",
-                harness.pretty_name
-            ));
+            return Err(format!("unsupported proof contract: {}", harness.pretty_name));
         }
     }
     for result in &export.verification_results.results {
@@ -159,9 +150,7 @@ pub(super) fn qualify(bytes: &[u8], expected: &[&str]) -> Result<(), String> {
             .iter()
             .find(|h| h.pretty_name == result.harness_id)
             .ok_or("missing harness metadata")?;
-        let local = |check: &Check| {
-            check.function == result.harness_id && check.location.file == harness.source.file
-        };
+        let local = |check: &Check| check.function == result.harness_id && check.location.file == harness.source.file;
         let assertion = result.checks.iter().any(|check| {
             local(check)
                 && check.category == "assertion"
@@ -177,17 +166,12 @@ pub(super) fn qualify(bytes: &[u8], expected: &[&str]) -> Result<(), String> {
         if result.status != "Success"
             || !assertion
             || !reachable
-            || result.checks.iter().any(|check| {
-                !matches!(
-                    check.status.as_str(),
-                    "Success" | "Unreachable" | "Satisfied"
-                )
-            })
+            || result
+                .checks
+                .iter()
+                .any(|check| !matches!(check.status.as_str(), "Success" | "Unreachable" | "Satisfied"))
         {
-            return Err(format!(
-                "proof failed, incomplete, or vacuous: {}",
-                result.harness_id
-            ));
+            return Err(format!("proof failed, incomplete, or vacuous: {}", result.harness_id));
         }
     }
     Ok(())

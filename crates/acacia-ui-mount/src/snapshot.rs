@@ -39,8 +39,7 @@ pub fn restore(state: &mut MountedUiInstance, bytes: &[u8]) -> Result<(), UiSnap
     let payload = bytes
         .strip_prefix(MAGIC)
         .ok_or_else(|| invalid("invalid UI snapshot magic"))?;
-    let (snapshot, trailing): (model::Snapshot, _) =
-        postcard::take_from_bytes(payload).map_err(invalid)?;
+    let (snapshot, trailing): (model::Snapshot, _) = postcard::take_from_bytes(payload).map_err(invalid)?;
     if !trailing.is_empty() || snapshot.schema != SCHEMA {
         return Err(invalid("unsupported UI snapshot schema or trailing data"));
     }

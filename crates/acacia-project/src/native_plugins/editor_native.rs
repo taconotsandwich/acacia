@@ -16,8 +16,7 @@ use crate::{
 use super::{
     HostPluginRole, NativePluginError, TARGET_TRIPLE,
     host_artifact::{build_host_artifact, snapshot_prebuilt_artifact},
-    prebuilt_native_plugins, resolve_native_plugins_at, resolve_project_dir, rustc_host_target,
-    validate_host_target,
+    prebuilt_native_plugins, resolve_native_plugins_at, resolve_project_dir, rustc_host_target, validate_host_target,
 };
 
 /// One plugin's published library. Its path holds its digest, so an unchanged
@@ -78,9 +77,8 @@ impl EditorNativeImage {
         if !manifest.native_plugins.values().any(|plugin| plugin.editor) || !pointer.exists() {
             return Ok(None);
         }
-        let image: Self =
-            serde_json::from_slice(&std::fs::read(pointer).map_err(|error| error.to_string())?)
-                .map_err(|error| error.to_string())?;
+        let image: Self = serde_json::from_slice(&std::fs::read(pointer).map_err(|error| error.to_string())?)
+            .map_err(|error| error.to_string())?;
         let project = project.canonicalize().map_err(|error| error.to_string())?;
         if image.project != project || image.declared != declared(&project, &manifest)? {
             return Err("The native plugins built for the editor are not the ones this project declares; rebuild the project's plugins".into());
@@ -97,8 +95,7 @@ pub fn build(
 ) -> Result<Option<EditorNativeImage>, NativePluginError> {
     let project = resolve_project_dir(project)?;
     let opted_in = resolve_native_plugins_at(&project, manifest, |plugin| plugin.editor)?;
-    let prebuilt =
-        prebuilt_native_plugins(&project, manifest, TARGET_TRIPLE, |plugin| plugin.editor)?;
+    let prebuilt = prebuilt_native_plugins(&project, manifest, TARGET_TRIPLE, |plugin| plugin.editor)?;
     if opted_in.is_empty() && prebuilt.is_empty() {
         return Ok(None);
     }
@@ -159,11 +156,8 @@ fn publish(project: &Path, image: &EditorNativeImage) -> Result<(), String> {
     let root = pointer.parent().expect("the pointer sits in a directory");
     std::fs::create_dir_all(root).map_err(|error| error.to_string())?;
     let next = root.join("next.json");
-    std::fs::write(
-        &next,
-        serde_json::to_vec(image).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())?;
+    std::fs::write(&next, serde_json::to_vec(image).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?;
     std::fs::rename(next, pointer).map_err(|error| error.to_string())
 }
 
@@ -186,10 +180,7 @@ fn declared(project: &Path, manifest: &ProjectManifest) -> Result<Vec<DeclaredPl
         .map(|(key, path, features)| {
             Ok(DeclaredPlugin::Crate {
                 key: key.clone(),
-                path: project
-                    .join(path)
-                    .canonicalize()
-                    .map_err(|error| error.to_string())?,
+                path: project.join(path).canonicalize().map_err(|error| error.to_string())?,
                 features: features.clone(),
             })
         })

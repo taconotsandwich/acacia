@@ -101,8 +101,7 @@ impl<T: Mix> Tween<T> {
         if elapsed <= 0.0 {
             return self.from;
         }
-        self.from
-            .mix(self.to, ease(motion.timing, elapsed / motion.duration))
+        self.from.mix(self.to, ease(motion.timing, elapsed / motion.duration))
     }
 
     /// How long after `now` the part next moves: zero while it is moving, the
@@ -172,38 +171,23 @@ impl BarMotion {
     /// Head for `target` as `transition` says, and step to `now`. Says whether
     /// the bar is drawn differently than it was, and how long after `now` it
     /// next moves.
-    fn advance(
-        &mut self,
-        target: Pose,
-        transition: &ScrollbarTransition,
-        now: f64,
-    ) -> (bool, Option<f64>) {
+    fn advance(&mut self, target: Pose, transition: &ScrollbarTransition, now: f64) -> (bool, Option<f64>) {
         let before = self.shown();
-        self.breadth
-            .retarget(target.breadth, transition.thumb_size, now);
-        self.length
-            .retarget(target.length, transition.thumb_length, now);
+        self.breadth.retarget(target.breadth, transition.thumb_size, now);
+        self.length.retarget(target.length, transition.thumb_length, now);
         for (motion, icon) in self.icons.iter_mut().zip(target.icons) {
-            motion
-                .color
-                .retarget(icon.color, transition.button_color, now);
-            motion
-                .width
-                .retarget(icon.size[0], transition.button_width, now);
-            motion
-                .height
-                .retarget(icon.size[1], transition.button_height, now);
+            motion.color.retarget(icon.color, transition.button_color, now);
+            motion.width.retarget(icon.size[0], transition.button_width, now);
+            motion.height.retarget(icon.size[1], transition.button_height, now);
         }
         self.at = now;
         let due = [self.breadth.due(now), self.length.due(now)]
             .into_iter()
-            .chain(self.icons.iter().flat_map(|icon| {
-                [
-                    icon.color.due(now),
-                    icon.width.due(now),
-                    icon.height.due(now),
-                ]
-            }))
+            .chain(
+                self.icons
+                    .iter()
+                    .flat_map(|icon| [icon.color.due(now), icon.width.due(now), icon.height.due(now)]),
+            )
             .flatten()
             .reduce(f64::min);
         (self.shown() != before, due)

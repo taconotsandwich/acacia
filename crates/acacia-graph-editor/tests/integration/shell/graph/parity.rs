@@ -22,24 +22,16 @@ fn center([x, y, width, height]: [f32; 4]) -> [f32; 2] {
 }
 
 fn port(app: &App, entity: acacia_core::Entity, id: &str) -> [f32; 4] {
-    let dot = item(
-        app,
-        entity,
-        "graph-items",
-        &format!("port:{id}"),
-        "graph-port-dot",
-    );
+    let dot = item(app, entity, "graph-items", &format!("port:{id}"), "graph-port-dot");
     rect(app, entity, dot)
 }
 
 fn is_open(app: &App, entity: acacia_core::Entity, id: &str) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle(id).unwrap())
-            .unwrap(),
-    )
+    document
+        .view()
+        .is_open_popup(document.resolve(document.element_handle(id).unwrap()).unwrap())
 }
 
 fn zoom(thread: &SessionThread) -> f32 {
@@ -110,13 +102,7 @@ fn graph_node_and_port_menus_follow_the_slint_declarations() {
     let before = std::fs::read(&source).unwrap();
     app.world.resource_mut::<WindowMenus>().set_native(true);
     run_until_idle(&mut app);
-    let node = item(
-        &app,
-        entity,
-        "graph-items",
-        &format!("node:{SOURCE}"),
-        "graph-node",
-    );
+    let node = item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
     let node = rect(&app, entity, node);
     let output = center(port(&app, entity, OUTPUT));
     for (point, expected) in [
@@ -147,11 +133,11 @@ fn graph_node_and_port_menus_follow_the_slint_declarations() {
             .pop()
             .unwrap();
         assert_eq!(entries(&request.menu), expected);
-        assert!(app.world.resource_mut::<WindowMenus>().finish_context(
-            request.window,
-            request.id,
-            Ok(None)
-        ));
+        assert!(
+            app.world
+                .resource_mut::<WindowMenus>()
+                .finish_context(request.window, request.id, Ok(None))
+        );
         run_until_idle(&mut app);
     }
     assert_eq!(std::fs::read(&source).unwrap(), before);
@@ -165,9 +151,16 @@ fn graph_node_and_port_menus_follow_the_slint_declarations() {
 #[test]
 fn graph_enum_values_open_in_a_window_popover_with_native_menus() {
     // A second node holds the other value, so the list offers two.
-    let source = std::str::from_utf8(RICH).unwrap()
-        .replace("[nodes.properties.factor]", "[nodes.properties.mode]\nkind = \"enum\"\nvalue = \"test.mode.a\"\n\n[nodes.properties.factor]")
-        .replace("authored_size = [180.0, 120.0]", "authored_size = [180.0, 120.0]\n\n[nodes.properties.mode]\nkind = \"enum\"\nvalue = \"test.mode.b\"");
+    let source = std::str::from_utf8(RICH)
+        .unwrap()
+        .replace(
+            "[nodes.properties.factor]",
+            "[nodes.properties.mode]\nkind = \"enum\"\nvalue = \"test.mode.a\"\n\n[nodes.properties.factor]",
+        )
+        .replace(
+            "authored_size = [180.0, 120.0]",
+            "authored_size = [180.0, 120.0]\n\n[nodes.properties.mode]\nkind = \"enum\"\nvalue = \"test.mode.b\"",
+        );
     let (_temp, mut app, thread, entity, source) = project_fixture_source(source.as_bytes());
     let before = std::fs::read(&source).unwrap();
     app.world.resource_mut::<WindowMenus>().set_native(true);
@@ -190,10 +183,7 @@ fn graph_enum_values_open_in_a_window_popover_with_native_menus() {
     );
     assert!(is_open(&app, entity, "graph-enum-popup"));
     let popup = rect(&app, entity, element(&app, entity, "graph-enum-popup"));
-    for (actual, expected) in popup
-        .into_iter()
-        .zip([field[0], field[1] + field[3], 200.0, 48.0])
-    {
+    for (actual, expected) in popup.into_iter().zip([field[0], field[1] + field[3], 200.0, 48.0]) {
         assert!((actual - expected).abs() < 0.5, "{popup:?} under {field:?}");
     }
     let row = |key: &str| item(&app, entity, "graph-enum-popup", key, "graph-enum-option");
@@ -226,9 +216,7 @@ fn graph_enum_values_open_in_a_window_popover_with_native_menus() {
         .unwrap();
     assert_eq!(
         node.properties.get(&"mode".parse().unwrap()),
-        Some(&acacia_graph::GraphValue::Enum(
-            "test.mode.b".parse().unwrap()
-        ))
+        Some(&acacia_graph::GraphValue::Enum("test.mode.b".parse().unwrap()))
     );
     drop(state);
     thread.handle().command(|session| session.undo()).unwrap();
@@ -273,18 +261,12 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
     let enabled = |app: &App| {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        !document
-            .view()
-            .is_disabled(document.resolve(exact).unwrap())
+        !document.view().is_disabled(document.resolve(exact).unwrap())
     };
     assert!(!enabled(&app));
     let rows = thread
         .handle()
-        .with_services(|services| {
-            services
-                .domain::<GraphSurfaceState>()
-                .menu_view(&DockWindow::Main)
-        })
+        .with_services(|services| services.domain::<GraphSurfaceState>().menu_view(&DockWindow::Main))
         .unwrap()
         .rows;
     assert!(rows.len() >= 2, "{}", rows.len());
@@ -299,13 +281,7 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
     pointer_frame(&mut app, target, false);
     run_until_idle(&mut app);
     assert_eq!(
-        super::super::menu_items::row_text(
-            &app,
-            entity,
-            "graph-create-options",
-            &rows[1].kind,
-            "class"
-        ),
+        super::super::menu_items::row_text(&app, entity, "graph-create-options", &rows[1].kind, "class"),
         "highlighted"
     );
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
@@ -336,9 +312,7 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
         .resource_mut::<WindowInputFrames>()
         .ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-                rows[0].kind.clone(),
-            )),
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(rows[0].kind.clone())),
         });
     run_until_idle(&mut app);
     assert!(enabled(&app));
@@ -359,11 +333,7 @@ fn graph_zoom_readout_is_text_that_takes_no_press() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     thread
         .handle()
-        .with_session(|session| {
-            session
-                .graphs_mut()
-                .set_graph_viewport([-200.0, -200.0], 0.5)
-        })
+        .with_session(|session| session.graphs_mut().set_graph_viewport([-200.0, -200.0], 0.5))
         .unwrap();
     run_until_idle(&mut app);
     let readout = element(&app, entity, "graph-zoom-label");
@@ -396,11 +366,7 @@ fn graph_zoom_buttons_step_on_every_click_in_a_frame() {
     app.update();
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
     run_until_idle(&mut app);
-    assert!(
-        (zoom(&thread) - 1.0 / 1.44).abs() < 0.001,
-        "{}",
-        zoom(&thread)
-    );
+    assert!((zoom(&thread) - 1.0 / 1.44).abs() < 0.001, "{}", zoom(&thread));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -472,18 +438,12 @@ fn graph_node_kind_elides_from_its_box_start_like_slint() {
     let label = item(&app, entity, "graph-items", &key, "graph-node-kind");
     let kind = rect(&app, entity, label);
     let right = title[0] + title[2] / 0.62;
-    assert!(
-        (kind[0] + kind[2] - right).abs() < 0.5,
-        "{kind:?} {title:?}"
-    );
+    assert!((kind[0] + kind[2] - right).abs() < 0.5, "{kind:?} {title:?}");
     assert!(kind[0] >= title[0] + title[2] - 0.5, "{kind:?} {title:?}");
     let align = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        format!(
-            "{:?}",
-            document.style(document.resolve(label).unwrap()).text_align
-        )
+        format!("{:?}", document.style(document.resolve(label).unwrap()).text_align)
     };
     assert_eq!(align, "Left");
     app.shutdown().unwrap();
@@ -497,11 +457,7 @@ fn graph_port_label_press_drags_its_node() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     thread
         .handle()
-        .with_services(|services| {
-            services
-                .domain::<GraphSurfaceState>()
-                .set_snap_enabled(false)
-        })
+        .with_services(|services| services.domain::<GraphSurfaceState>().set_snap_enabled(false))
         .unwrap();
     let before = std::fs::read(&source).unwrap();
     let output = port(&app, entity, OUTPUT);
@@ -567,11 +523,7 @@ fn graph_minimap_paints_over_the_marquee_like_slint() {
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node = |id: &str| {
-            document
-                .resolve(document.element_handle(id).unwrap())
-                .unwrap()
-        };
+        let node = |id: &str| document.resolve(document.element_handle(id).unwrap()).unwrap();
         let layers = document.view().children(node("graph-canvas"));
         let order = |id: &str| layers.iter().position(|&child| child == node(id)).unwrap();
         assert!(order("graph-marquee") < order("graph-minimap"));

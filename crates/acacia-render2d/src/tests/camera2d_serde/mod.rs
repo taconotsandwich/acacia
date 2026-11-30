@@ -74,18 +74,12 @@ table
 
 #[test]
 fn camera_descriptor_ids_are_unchanged() {
-    assert_eq!(
-        descriptor_id_report(&Camera2D::component_descriptor()),
-        DESCRIPTOR_PIN
-    );
+    assert_eq!(descriptor_id_report(&Camera2D::component_descriptor()), DESCRIPTOR_PIN);
 }
 
 #[test]
 fn camera_authored_default_is_unchanged() {
-    assert_eq!(
-        value_report(&Camera2D::default_component_value()),
-        DEFAULT_VALUE_PIN
-    );
+    assert_eq!(value_report(&Camera2D::default_component_value()), DEFAULT_VALUE_PIN);
 }
 
 #[test]
@@ -147,10 +141,7 @@ fn descriptor_round_trips() {
     assert_eq!(camera.zoom, 2.0);
     assert_eq!(camera.background_color, [0.1, 0.2, 0.3, 1.0]);
     assert_eq!(camera.viewport, [0.25, 0.0, 0.5, 1.0]);
-    assert_eq!(
-        camera.target_texture, 0,
-        "runtime handles are not authored asset ids"
-    );
+    assert_eq!(camera.target_texture, 0, "runtime handles are not authored asset ids");
     assert_eq!(camera.culling_mask, 0xff);
     assert_eq!(camera.zone_layers, 0b1010);
     assert_eq!(camera.priority, 7);
@@ -200,10 +191,7 @@ fn unknown_clear_mode_reads_as_solid_color() {
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table)).unwrap();
 
     let camera = world.get_component::<Camera2D>(entity).unwrap();
-    assert_eq!(
-        camera.clear_mode,
-        clear_mode_to_raw(CameraClearMode::SolidColor)
-    );
+    assert_eq!(camera.clear_mode, clear_mode_to_raw(CameraClearMode::SolidColor));
 }
 
 /// A table carrying none of the group's keys decodes to the whole target and to

@@ -67,10 +67,7 @@ impl Keyboard {
     fn channel(&self) -> Result<u8, String> {
         match number(&self.channel, 1_u8)? {
             channel @ 1..=16 => Ok(channel - 1),
-            _ => Err(format!(
-                "'{}' is not a channel from 1 to 16.",
-                self.channel.trim()
-            )),
+            _ => Err(format!("'{}' is not a channel from 1 to 16.", self.channel.trim())),
         }
     }
 
@@ -83,11 +80,7 @@ impl Keyboard {
     }
 
     fn note_off(&self) -> Result<Vec<u8>, String> {
-        Ok(vec![
-            NOTE_OFF | self.channel()?,
-            data_byte(&self.key, 60)?,
-            0,
-        ])
+        Ok(vec![NOTE_OFF | self.channel()?, data_byte(&self.key, 60)?, 0])
     }
 
     fn sustain(&self, down: bool) -> Result<Vec<u8>, String> {
@@ -99,10 +92,7 @@ impl Keyboard {
     }
 
     fn program_change(&self) -> Result<Vec<u8>, String> {
-        Ok(vec![
-            PROGRAM_CHANGE | self.channel()?,
-            data_byte(&self.program, 0)?,
-        ])
+        Ok(vec![PROGRAM_CHANGE | self.channel()?, data_byte(&self.program, 0)?])
     }
 
     fn seconds(&self) -> Result<f64, String> {
@@ -132,11 +122,7 @@ fn referenced_file(reference: &str) -> Result<PathBuf, String> {
 }
 
 /// Everything the document shows.
-pub(super) fn lines(
-    status: &MidiStatus,
-    port: Option<&str>,
-    note: &str,
-) -> Vec<(&'static str, String)> {
+pub(super) fn lines(status: &MidiStatus, port: Option<&str>, note: &str) -> Vec<(&'static str, String)> {
     let audition = status.audition.as_ref();
     let state = audition.map_or("Not loaded.".to_owned(), |audition| {
         format!(
@@ -223,8 +209,7 @@ impl EditorWindow for MidiSamplerWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck
-            .attach(gui, Some(HOME), |window| &mut window.deck)?;
+        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
         on_field(gui, "midi-new-name", |window| &mut window.new_name)?;
         on_click(gui, "midi-new", Self::create_document)?;
         on_click(gui, "midi-load", Self::load)?;
@@ -258,28 +243,16 @@ impl EditorWindow for MidiSamplerWindow {
         on_field(gui, "midi-channel", |window| &mut window.keyboard.channel)?;
         on_field(gui, "midi-key", |window| &mut window.keyboard.key)?;
         on_field(gui, "midi-velocity", |window| &mut window.keyboard.velocity)?;
-        on_field(gui, "midi-program-value", |window| {
-            &mut window.keyboard.program
-        })?;
-        on_field(gui, "midi-render-seconds", |window| {
-            &mut window.keyboard.seconds
-        })?;
+        on_field(gui, "midi-program-value", |window| &mut window.keyboard.program)?;
+        on_field(gui, "midi-render-seconds", |window| &mut window.keyboard.seconds)?;
         self.play_subscription = Some(follow_play(&self.playing)?);
         self.worker = Some(spawn_sampler(self.playing.clone())?);
         self.send(MidiCommand::Refresh);
         Ok(())
     }
 
-    fn on_asset_opened(
-        &mut self,
-        _window: &WindowHandle,
-        asset: &str,
-        path: &str,
-    ) -> Result<(), String> {
-        let gui = self
-            .gui
-            .clone()
-            .ok_or("The MIDI sampler window has no GUI")?;
+    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
+        let gui = self.gui.clone().ok_or("The MIDI sampler window has no GUI")?;
         self.deck.open_asset(&gui, asset, path)
     }
 
@@ -347,35 +320,23 @@ impl MidiSamplerWindow {
 
     fn create_document(&mut self) {
         let name = self.new_name.trim().to_owned();
-        let opened = create_asset(&name, &sampler_template(&name), "New MIDI Sampler").and_then(
-            |(id, path)| {
-                let gui = self
-                    .gui
-                    .clone()
-                    .ok_or("The MIDI sampler window has no GUI")?;
-                self.deck.open_asset(&gui, &id, &path)
-            },
-        );
+        let opened = create_asset(&name, &sampler_template(&name), "New MIDI Sampler").and_then(|(id, path)| {
+            let gui = self.gui.clone().ok_or("The MIDI sampler window has no GUI")?;
+            self.deck.open_asset(&gui, &id, &path)
+        });
         self.note = opened.err().unwrap_or_default();
     }
 
     /// The open document as it stands, saved or not, and the files it names.
     fn current(&self) -> Result<MidiLoad, String> {
-        let session = self
-            .deck
-            .session()
-            .ok_or("Open a MIDI sampler document first.")?;
+        let session = self.deck.session().ok_or("Open a MIDI sampler document first.")?;
         let document: MidiSamplerDocument = session.read()?;
         let samples = document
             .samples
             .iter()
             .map(|sample| referenced_file(sample))
             .collect::<Result<_, _>>()?;
-        let midi_file = document
-            .midi_file
-            .as_deref()
-            .map(referenced_file)
-            .transpose()?;
+        let midi_file = document.midi_file.as_deref().map(referenced_file).transpose()?;
         Ok(MidiLoad {
             document,
             samples,

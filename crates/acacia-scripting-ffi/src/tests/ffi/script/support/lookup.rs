@@ -4,15 +4,7 @@ pub(crate) fn register_named_type(type_id: FfiScriptTypeId, name: &str) -> Statu
     // SAFETY: `name` is a borrowed `&str` that outlives the call, so `name_ptr` points to
     // `name_len` valid UTF-8 bytes as `acacia_script_register_type` requires; callers pass short
     // script type names whose length is non-negative and fits in i32.
-    unsafe {
-        acacia_script_register_type(
-            type_id,
-            TEST_LAYOUT_FINGERPRINT,
-            name.as_ptr(),
-            name.len() as i32,
-            0xFF,
-        )
-    }
+    unsafe { acacia_script_register_type(type_id, TEST_LAYOUT_FINGERPRINT, name.as_ptr(), name.len() as i32, 0xFF) }
 }
 
 /// Drive the two-call contract exactly as the managed `ScriptLookup` does: probe
@@ -32,9 +24,7 @@ pub(crate) fn collect_handles(entity: FfiEntity) -> (StatusCode, Vec<u64>) {
     // SAFETY: `buf` is a live Vec of `count` u64 slots and its exact length is passed as
     // `capacity`, and `out_count` is `&mut filled`, a live, aligned i32 on this frame, so both
     // outputs meet the `# Safety` contract.
-    let fill_status = unsafe {
-        acacia_script_collect_handles(entity, buf.as_mut_ptr(), buf.len() as i32, &mut filled)
-    };
+    let fill_status = unsafe { acacia_script_collect_handles(entity, buf.as_mut_ptr(), buf.len() as i32, &mut filled) };
     buf.truncate(filled.max(0) as usize);
     (fill_status, buf)
 }

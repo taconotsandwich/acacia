@@ -91,16 +91,10 @@ pub(super) fn command(id: &str, session: &SessionHandle) -> Option<Result<(), St
     let frame = snapshot.animation_selection.duration_stamp.clone();
     let clip = snapshot.animation_selection.clip_stamp.clone();
     let result = match id {
-        "animation-frame-earlier" => {
-            session.command(move |session| session.move_animation_frame(&frame, -1))
-        }
-        "animation-frame-later" => {
-            session.command(move |session| session.move_animation_frame(&frame, 1))
-        }
+        "animation-frame-earlier" => session.command(move |session| session.move_animation_frame(&frame, -1)),
+        "animation-frame-later" => session.command(move |session| session.move_animation_frame(&frame, 1)),
         "animation-frame-add" => session.command(move |session| session.add_animation_frame(&clip)),
-        "animation-frame-remove" => {
-            session.command(move |session| session.remove_animation_frame(&frame))
-        }
+        "animation-frame-remove" => session.command(move |session| session.remove_animation_frame(&frame)),
         _ => {
             let direction = id.strip_prefix("animation-direction-")?.to_owned();
             session.command(move |session| session.set_animation_direction(&clip, &direction))
@@ -131,13 +125,8 @@ impl ReferenceTarget for FrameSprite {
 }
 
 /// The picker a press on the frame's sprite button asks to open, and its anchor.
-pub(super) fn reference_field(
-    event: &UiActionEvent,
-    session: &SessionHandle,
-) -> Option<(ReferenceField, UiElementId)> {
-    if event.authored_id() != "animation-frame-sprite"
-        || event.what() != (UiEventId::Command, UiEventPhase::End)
-    {
+pub(super) fn reference_field(event: &UiActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UiElementId)> {
+    if event.authored_id() != "animation-frame-sprite" || event.what() != (UiEventId::Command, UiEventPhase::End) {
         return None;
     }
     let snapshot = session.read().snapshot;

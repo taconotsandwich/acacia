@@ -7,9 +7,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_import::{ImportOptions, ProjectImportService};
 use acacia_loader::{AssetServer, DevelopmentCatalog};
 
-use crate::retarget_authoring::{
-    RetargetAuthoringError, RetargetMapDocument, RetargetMotionPreview,
-};
+use crate::retarget_authoring::{RetargetAuthoringError, RetargetMapDocument, RetargetMotionPreview};
 use acacia_editor::state::EditorState;
 
 use acacia_editor::project::{
@@ -38,9 +36,7 @@ pub(crate) fn open_retarget_map_source(
 
 fn editable_source_path(project: &Path, source: &str) -> Result<PathBuf, RetargetAuthoringError> {
     // A generated fragment is not independently authored; never rewrite its containing model.
-    if source.contains('#')
-        || Path::new(source).extension().and_then(|ext| ext.to_str()) != Some("acaciadata")
-    {
+    if source.contains('#') || Path::new(source).extension().and_then(|ext| ext.to_str()) != Some("acaciadata") {
         return Err(RetargetAuthoringError::Source(
             "only authored .acaciadata retarget maps are editable".into(),
         ));
@@ -82,12 +78,8 @@ pub(crate) fn read_retarget_preview(
     let mut segments = Vec::new();
     if let ClipTrackStorage::Segmented(index) = &clip.tracks {
         for reference in index.segments() {
-            let bytes = read_imported_bytes::<ClipSegment, _>(
-                &store,
-                target,
-                reference.id,
-                RetargetAuthoringError::Source,
-            )?;
+            let bytes =
+                read_imported_bytes::<ClipSegment, _>(&store, target, reference.id, RetargetAuthoringError::Source)?;
             segments.push((reference.id, bytes));
         }
     }
@@ -104,12 +96,7 @@ pub(super) fn read_imported_bytes<T: Asset, E: From<EditorProjectError>>(
     let output = store
         .manifest(target)
         .and_then(|manifest| manifest.output(id))
-        .ok_or_else(|| {
-            unreadable(format!(
-                "asset {id} has no imported output for {}",
-                target.cache_key()
-            ))
-        })?;
+        .ok_or_else(|| unreadable(format!("asset {id} has no imported output for {}", target.cache_key())))?;
     if output.type_name != T::TYPE_NAME {
         return Err(unreadable(format!(
             "asset {id} is {}, expected {}",
@@ -150,9 +137,8 @@ fn read_imported<T: Asset + serde::de::DeserializeOwned>(
     id: AssetId,
 ) -> Result<T, RetargetAuthoringError> {
     let bytes = read_imported_bytes::<T, _>(store, target, id, RetargetAuthoringError::Source)?;
-    acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
-        RetargetAuthoringError::Source(format!("cannot decode asset {id}: {error}"))
-    })
+    acacia_animation3d::asset_codec::decode(&bytes)
+        .map_err(|error| RetargetAuthoringError::Source(format!("cannot decode asset {id}: {error}")))
 }
 
 pub(crate) fn commit_retarget_map_edit(
@@ -167,15 +153,10 @@ pub(crate) fn commit_retarget_map_edit(
     let (source, target) = read_retarget_skeletons(&project_dir, service.target(), candidate)?;
     candidate.validate(&source, &target)?;
     let mut transaction = service.begin().map_err(EditorProjectError::from)?;
-    let before_generation_sha256 =
-        transaction
-            .base_generation_sha256()
-            .cloned()
-            .ok_or_else(|| {
-                RetargetAuthoringError::Source(
-                    "retarget map needs a committed import generation".into(),
-                )
-            })?;
+    let before_generation_sha256 = transaction
+        .base_generation_sha256()
+        .cloned()
+        .ok_or_else(|| RetargetAuthoringError::Source("retarget map needs a committed import generation".into()))?;
     let entry = transaction
         .registry()
         .lookup(asset_id)
@@ -188,10 +169,7 @@ pub(crate) fn commit_retarget_map_edit(
     RetargetMapDocument::check_saved_source(saved_bytes, &before_bytes)?;
     let label = format!(
         "Edit retarget map {}",
-        source_file
-            .file_stem()
-            .unwrap_or_default()
-            .to_string_lossy()
+        source_file.file_stem().unwrap_or_default().to_string_lossy()
     );
     let after_bytes = candidate.source_bytes().to_vec();
     if before_bytes == after_bytes {
@@ -202,9 +180,7 @@ pub(crate) fn commit_retarget_map_edit(
         ));
     }
     write_project_file_atomically(&source_file, &after_bytes)?;
-    if let Err(error) =
-        transaction.import_file_with_options(&source_file, ImportOptions { force: true })
-    {
+    if let Err(error) = transaction.import_file_with_options(&source_file, ImportOptions { force: true }) {
         // The import transaction still owns the write fence; dropping it aborts publication.
         restore_source(&source_file, Some(&before_bytes), &after_bytes)?;
         return Err(EditorProjectError::from(error).into());

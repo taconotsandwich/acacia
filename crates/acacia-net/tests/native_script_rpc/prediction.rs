@@ -33,14 +33,10 @@ fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_w
         ]
     );
     assert_eq!(
-        network_input_ack(
-            &client.app.world,
-            replica,
-            ScriptTypeId::from_name(SCRIPT).0
-        )
-        .unwrap()
-        .sequence
-        .0,
+        network_input_ack(&client.app.world, replica, ScriptTypeId::from_name(SCRIPT).0)
+            .unwrap()
+            .sequence
+            .0,
         u32::MAX
     );
     transfer(&client, &server);
@@ -102,22 +98,14 @@ fn native_transport_predicts_before_the_server_runs_and_settles_to_authority() {
 
 #[test]
 fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() {
-    use acacia_net::replication::script::{
-        ScriptSnapshot, decode_script_snapshot, encode_script_snapshot,
-    };
-    use acacia_net::replication::{
-        EcsIrMessage, EcsIrSnapshotBatch, decode_ecs_ir_message, encode_ecs_ir_message,
-    };
+    use acacia_net::replication::script::{ScriptSnapshot, decode_script_snapshot, encode_script_snapshot};
+    use acacia_net::replication::{EcsIrMessage, EcsIrSnapshotBatch, decode_ecs_ir_message, encode_ecs_ir_message};
     let (mut server, mut client, _, replica) = ready_pair();
     client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
     client.app.update();
     transfer(&client, &server);
     server.app.update();
-    let bridge = server
-        .app
-        .world
-        .resource::<ReplicationBridgeSession>()
-        .clone();
+    let bridge = server.app.world.resource::<ReplicationBridgeSession>().clone();
     let mut found = false;
     while let Some(length) = bridge.next_outbound_len().unwrap() {
         let mut bytes = vec![0; length];
@@ -150,10 +138,7 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
             .app
             .world
             .resource::<ReplicationBridgeSession>()
-            .push_inbound(
-                PEER,
-                &encode_ecs_ir_message(&EcsIrMessage::Snapshot(partial)).unwrap(),
-            )
+            .push_inbound(PEER, &encode_ecs_ir_message(&EcsIrMessage::Snapshot(partial)).unwrap())
             .unwrap();
         found = true;
     }
@@ -175,9 +160,7 @@ fn predicted_sends_in_consecutive_steps_both_apply() {
     let (mut server, mut client, entity, replica) = ready_pair();
     for (step, value) in [(301, 11), (302, 12)] {
         client.at_fixed_step(step);
-        client.send(replica, true, |ctx| {
-            Player::send_predicted_input(ctx, value).unwrap()
-        });
+        client.send(replica, true, |ctx| Player::send_predicted_input(ctx, value).unwrap());
     }
     pump(&mut server, &mut client);
     assert_eq!(server.read(entity).calls, 2);
@@ -192,9 +175,7 @@ fn second_send_in_one_step_is_rejected_as_a_replay() {
     let (mut server, mut client, entity, replica) = ready_pair();
     client.at_fixed_step(301);
     for value in [11, 12] {
-        client.send(replica, true, |ctx| {
-            Player::send_predicted_input(ctx, value).unwrap()
-        });
+        client.send(replica, true, |ctx| Player::send_predicted_input(ctx, value).unwrap());
     }
     pump(&mut server, &mut client);
     assert_eq!(server.read(entity).calls, 1);
@@ -215,23 +196,13 @@ fn script_rpc_uses_each_scheduled_fixed_step() {
         move |world: &mut World| {
             let step = world.resource::<acacia_ecs::FixedTimestep>().tick_count;
             let payload = postcard::to_allocvec(&(step,)).unwrap();
-            acacia_net::rpc::queue_script_rpc(
-                world,
-                replica,
-                method_id("Game.Player::PredictedInput"),
-                None,
-                &payload,
-            )
-            .unwrap();
+            acacia_net::rpc::queue_script_rpc(world, replica, method_id("Game.Player::PredictedInput"), None, &payload)
+                .unwrap();
         },
     );
 
     client.app.update();
-    client
-        .app
-        .world
-        .resource_mut::<acacia_ecs::FixedTimestep>()
-        .delta_secs = 0.0;
+    client.app.world.resource_mut::<acacia_ecs::FixedTimestep>().delta_secs = 0.0;
     pump(&mut server, &mut client);
 
     assert_eq!(server.read(entity).calls, 2);
@@ -261,11 +232,7 @@ fn generated_send_uses_the_last_scheduler_step_when_the_script_clock_lags() {
 
     assert_eq!(server.read(entity).context.unwrap().input_tick, 37);
     assert_eq!(
-        client
-            .app
-            .world
-            .resource::<acacia_ecs::FixedTimestep>()
-            .tick_count,
+        client.app.world.resource::<acacia_ecs::FixedTimestep>().tick_count,
         (1_u64 << 32) + 37
     );
 }

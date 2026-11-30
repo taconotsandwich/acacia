@@ -43,10 +43,7 @@ fn keep_repositions_present_feature_after_composite_without_constructing() {
     // exactly where a Replace would land it. build_feature must never run.
     let mut pipeline = RenderPipeline::new();
     for id in ["acacia::sprites", "acacia::ui_overlay", "acacia::composite"] {
-        pipeline.add_feature(Box::new(TaggedFeature {
-            id,
-            tag: "baseline",
-        }));
+        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
 
     let config = config(
@@ -61,18 +58,12 @@ fn keep_repositions_present_feature_after_composite_without_constructing() {
 
     let info = pipeline.feature_info();
     let ids: Vec<&str> = info.iter().map(|f| f.id).collect();
-    assert_eq!(
-        ids,
-        vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]
-    );
+    assert_eq!(ids, vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]);
     let overlay = info
         .iter()
         .find(|f| f.id == "acacia::ui_overlay")
         .expect("overlay present");
-    assert_eq!(
-        overlay.name, "baseline",
-        "kept instance must not be rebuilt"
-    );
+    assert_eq!(overlay.name, "baseline", "kept instance must not be rebuilt");
 }
 
 #[test]
@@ -88,10 +79,7 @@ fn non_empty_settings_reconstruct_present_feature() {
 
     let mut settings = Table::new();
     settings.insert("contrast".to_string(), Value::Integer(1));
-    let config = config(
-        "AcaciaRendererAsset3D",
-        vec![("acacia::tonemap", true, settings)],
-    );
+    let config = config("AcaciaRendererAsset3D", vec![("acacia::tonemap", true, settings)]);
 
     merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
         Ok(Box::new(TaggedFeature {
@@ -119,10 +107,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     // constructs, which is intentionally more permissive than reconstruct.
     let mut pipeline = RenderPipeline::new();
     for id in ["acacia::sprites", "acacia::ui_overlay"] {
-        pipeline.add_feature(Box::new(TaggedFeature {
-            id,
-            tag: "baseline",
-        }));
+        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
 
     let config = config(
@@ -146,11 +131,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
 fn canonical_insert_index_skips_unknown_anchors() {
     // bloom (rank 130) inserts before tonemap (150), after an unknown
     // plugin-only id that must not pull the insertion earlier.
-    let existing = [
-        "acacia::opaque_unlit",
-        "acacia::lit_gpu_cull",
-        "acacia::tonemap",
-    ];
+    let existing = ["acacia::opaque_unlit", "acacia::lit_gpu_cull", "acacia::tonemap"];
     let rank = canonical_feature_rank("acacia::bloom").unwrap();
     assert_eq!(canonical_insert_index(&existing, rank), 2);
 }
@@ -160,9 +141,7 @@ fn canonical_2d_context_prefers_2d_ranks() {
     // In the 2D context composite (150) sorts before ui_overlay (160),
     // the inverse of the 3D ordering.
     let existing = ["acacia::sprites", "acacia::ui_overlay"];
-    let composite_rank =
-        canonical_feature_rank_in_context("acacia::composite", RendererContext::Renderer2D)
-            .unwrap();
+    let composite_rank = canonical_feature_rank_in_context("acacia::composite", RendererContext::Renderer2D).unwrap();
     assert_eq!(
         canonical_insert_index_in_context(&existing, composite_rank, RendererContext::Renderer2D,),
         1
@@ -221,18 +200,11 @@ fn canonical_3d_ranks_are_distinct_and_ordered() {
     let mut distinct = ranks.clone();
     distinct.sort_unstable();
     distinct.dedup();
-    assert_eq!(
-        distinct.len(),
-        ranks.len(),
-        "3D ranks must not tie: {ranks:?}"
-    );
+    assert_eq!(distinct.len(), ranks.len(), "3D ranks must not tie: {ranks:?}");
 
     let mut sorted = ranks.clone();
     sorted.sort_unstable();
-    assert_eq!(
-        sorted, ranks,
-        "3D ranks must ascend with the 3D chain order"
-    );
+    assert_eq!(sorted, ranks, "3D ranks must ascend with the 3D chain order");
     // No authored config can name the SSR history, so the validator never sees
     // this pair and only the rank keeps subsurface light in the retained colour.
     assert!(rank_3d("acacia::subsurface") < rank_3d("acacia::ssr_scene_history"));
@@ -266,10 +238,7 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
         "acacia::ui_overlay",
         "acacia::composite",
     ] {
-        pipeline.add_feature(Box::new(TaggedFeature {
-            id,
-            tag: "baseline",
-        }));
+        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
 
     let config = config(
@@ -328,18 +297,11 @@ fn canonical_2d_ranks_are_distinct_and_ordered() {
     let mut distinct = ranks.clone();
     distinct.sort_unstable();
     distinct.dedup();
-    assert_eq!(
-        distinct.len(),
-        ranks.len(),
-        "2D ranks must not tie: {ranks:?}"
-    );
+    assert_eq!(distinct.len(), ranks.len(), "2D ranks must not tie: {ranks:?}");
 
     let mut sorted = ranks.clone();
     sorted.sort_unstable();
-    assert_eq!(
-        sorted, ranks,
-        "2D ranks must ascend with the 2D chain order"
-    );
+    assert_eq!(sorted, ranks, "2D ranks must ascend with the 2D chain order");
     assert!(rank_2d("acacia::tonemap") < rank_2d("acacia::composite"));
     assert!(rank_2d("acacia::anti_aliasing") < rank_2d("acacia::composite"));
 }
@@ -351,10 +313,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
     // refuses to execute.
     let mut pipeline = RenderPipeline::new();
     for id in ["acacia::sprites", "acacia::tonemap", "acacia::composite"] {
-        pipeline.add_feature(Box::new(TaggedFeature {
-            id,
-            tag: "baseline",
-        }));
+        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
 
     let config = config(
@@ -393,10 +352,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
         "acacia::composite",
         "acacia::ui_overlay",
     ] {
-        pipeline.add_feature(Box::new(TaggedFeature {
-            id,
-            tag: "baseline",
-        }));
+        pipeline.add_feature(Box::new(TaggedFeature { id, tag: "baseline" }));
     }
 
     let config = config(
@@ -446,10 +402,7 @@ fn carried_features_land_at_their_ranks_with_their_enabled_state() {
         ("acacia::composite", true),
         ("plugin::last", true),
     ] {
-        let feature = Box::new(TaggedFeature {
-            id,
-            tag: "previous",
-        });
+        let feature = Box::new(TaggedFeature { id, tag: "previous" });
         previous.add_feature_enabled(feature, enabled);
     }
     let mut pipeline = RenderPipeline::new();

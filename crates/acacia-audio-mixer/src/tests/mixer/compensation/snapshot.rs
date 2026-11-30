@@ -33,17 +33,12 @@ fn compensation_snapshot_rejects_invalid_delay_dimensions_and_cursors() {
         value.write_snapshot(&mut bytes).unwrap(),
         value.snapshot_size().unwrap()
     );
-    let restored =
-        LatencyCompensation::from_snapshot(&bytes, &acacia_audio_core::AudioMemory::default())
-            .unwrap();
+    let restored = LatencyCompensation::from_snapshot(&bytes, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert_eq!(restored.memory, value.memory);
     assert_eq!(restored.lines[0].cursor, 6);
     assert_eq!(restored.meter.read(), value.meter.read());
-    type Saved = State<
-        Vec<Option<Line<Vec<f32>>>>,
-        Vec<usize>,
-        Vec<Option<super::super::detector_snapshot::TestHistory>>,
-    >;
+    type Saved =
+        State<Vec<Option<Line<Vec<f32>>>>, Vec<usize>, Vec<Option<super::super::detector_snapshot::TestHistory>>>;
     for mutation in 0..9 {
         let (magic, mut saved): ([u8; 4], Saved) = postcard::from_bytes(&bytes).unwrap();
         match mutation {
@@ -64,11 +59,7 @@ fn compensation_snapshot_rejects_invalid_delay_dimensions_and_cursors() {
         }
         let invalid = postcard::to_stdvec(&(magic, saved)).unwrap();
         assert!(
-            LatencyCompensation::from_snapshot(
-                &invalid,
-                &acacia_audio_core::AudioMemory::default()
-            )
-            .is_err(),
+            LatencyCompensation::from_snapshot(&invalid, &acacia_audio_core::AudioMemory::default()).is_err(),
             "mutation {mutation}"
         );
     }

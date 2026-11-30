@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use crate::{
-    GraphicsCapabilities, MemoryIntent, RhiError, RhiResult, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureFormatFeatures, TextureUsages,
+    GraphicsCapabilities, MemoryIntent, RhiError, RhiResult, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureFormatFeatures, TextureUsages,
 };
 
 use super::super::common::invalid_descriptor;
@@ -72,25 +72,26 @@ pub fn validate_texture_descriptor(
             }
         }
     }
-    let maximum_dimension = descriptor.size.width.max(descriptor.size.height).max(
-        if descriptor.dimension == TextureDimension::D3 {
-            descriptor.size.depth_or_array_layers
-        } else {
-            1
-        },
-    );
+    let maximum_dimension =
+        descriptor
+            .size
+            .width
+            .max(descriptor.size.height)
+            .max(if descriptor.dimension == TextureDimension::D3 {
+                descriptor.size.depth_or_array_layers
+            } else {
+                1
+            });
     let maximum_mips = u32::BITS - maximum_dimension.leading_zeros();
-    if descriptor.mip_level_count > maximum_mips
-        || (descriptor.sample_count > 1 && descriptor.mip_level_count != 1)
-    {
+    if descriptor.mip_level_count > maximum_mips || (descriptor.sample_count > 1 && descriptor.mip_level_count != 1) {
         return Err(invalid_descriptor("texture", "mip level count is invalid"));
     }
     if descriptor.sample_count > 1
         && (descriptor.dimension != TextureDimension::D2
             || descriptor.size.depth_or_array_layers != 1
-            || descriptor.usage.intersects(
-                TextureUsages::COPY_SRC | TextureUsages::COPY_DST | TextureUsages::STORAGE_BINDING,
-            )
+            || descriptor
+                .usage
+                .intersects(TextureUsages::COPY_SRC | TextureUsages::COPY_DST | TextureUsages::STORAGE_BINDING)
             || !descriptor.usage.contains(TextureUsages::RENDER_ATTACHMENT))
     {
         return Err(invalid_descriptor(
@@ -125,8 +126,7 @@ pub fn validate_texture_descriptor(
         ));
     }
     let (width_multiple, height_multiple) = descriptor.format.block_dimensions();
-    if !descriptor.size.width.is_multiple_of(width_multiple)
-        || !descriptor.size.height.is_multiple_of(height_multiple)
+    if !descriptor.size.width.is_multiple_of(width_multiple) || !descriptor.size.height.is_multiple_of(height_multiple)
     {
         return Err(invalid_descriptor(
             "texture",
@@ -143,19 +143,14 @@ pub fn validate_texture_descriptor(
     if descriptor.view_formats.iter().any(|format| {
         !view_formats.insert(*format)
             || !is_view_format_compatible(descriptor.format, *format)
-            || !capabilities
-                .formats
-                .iter()
-                .any(|supported| supported.format == *format)
+            || !capabilities.formats.iter().any(|supported| supported.format == *format)
     }) {
         return Err(invalid_descriptor(
             "texture",
             "view formats must be sRGB variants of the texture format",
         ));
     }
-    if descriptor.memory == MemoryIntent::TransientAttachment
-        && descriptor.usage != TextureUsages::RENDER_ATTACHMENT
-    {
+    if descriptor.memory == MemoryIntent::TransientAttachment && descriptor.usage != TextureUsages::RENDER_ATTACHMENT {
         return Err(invalid_descriptor(
             "texture",
             "transient attachments may only use RENDER_ATTACHMENT",

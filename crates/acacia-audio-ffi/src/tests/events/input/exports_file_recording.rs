@@ -1,7 +1,5 @@
 use super::*;
-use crate::device::file_recording::{
-    acacia_audio_file_recording_finish, acacia_audio_input_start_file_recording,
-};
+use crate::device::file_recording::{acacia_audio_file_recording_finish, acacia_audio_input_start_file_recording};
 use crate::ffi_types::FfiAudioFileRecordingStatus;
 
 #[test]
@@ -15,11 +13,7 @@ fn input_file_recording_is_independent_and_invalid_starts_leave_no_files() {
     enter_world(&mut world, |_| {
         let mut id = 77;
         for (format, max_frames, null_out) in [(2, 16, false), (1, 0, false), (1, 16, true)] {
-            let out = if null_out {
-                Out::null()
-            } else {
-                Out::from(&mut id)
-            };
+            let out = if null_out { Out::null() } else { Out::from(&mut id) };
             assert_eq!(
                 // SAFETY: `text` is readable for the length passed with it.
                 unsafe {
@@ -57,9 +51,7 @@ fn input_file_recording_is_independent_and_invalid_starts_leave_no_files() {
         let mut read = read_sentinel();
         assert_eq!(
             // SAFETY: `samples` holds the three floats passed with it.
-            unsafe {
-                acacia_audio_input_read(session, samples.as_mut_ptr(), 3, Out::from(&mut read))
-            },
+            unsafe { acacia_audio_input_read(session, samples.as_mut_ptr(), 3, Out::from(&mut read)) },
             StatusCode::Ok
         );
         assert_eq!(samples, [0.25, 0.5, 0.75]);

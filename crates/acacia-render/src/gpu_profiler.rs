@@ -141,11 +141,10 @@ impl GpuProfiler {
             return Ok(completed);
         }
         while let Some(pending) = self.pending.front() {
-            let result = self.frames[pending.slot].pool.read_completed(
-                gpu,
-                pending.labels.len() as u32 * 2,
-                pending.submission,
-            );
+            let result =
+                self.frames[pending.slot]
+                    .pool
+                    .read_completed(gpu, pending.labels.len() as u32 * 2, pending.submission);
             let raw = match result {
                 Ok(Some(raw)) => raw,
                 Ok(None) => break,
@@ -167,14 +166,9 @@ impl GpuProfiler {
                 self.dropped_frames = self.dropped_frames.saturating_add(1);
             }
             #[cfg(feature = "profiler-tracy-gpu")]
-            if let (Some(context), Some(frame)) = (
-                self.tracy.as_mut(),
-                self.frames[pending.slot].tracy.as_mut(),
-            ) {
+            if let (Some(context), Some(frame)) = (self.tracy.as_mut(), self.frames[pending.slot].tracy.as_mut()) {
                 if !context.report(frame, &raw.values, raw.valid_bits) {
-                    tracing::warn!(
-                        "GPU clock changed or timestamp order was ambiguous; Tracy GPU reporting disabled"
-                    );
+                    tracing::warn!("GPU clock changed or timestamp order was ambiguous; Tracy GPU reporting disabled");
                     self.tracy = None;
                 }
             }

@@ -33,21 +33,14 @@ impl RenderFeature for ForwardOpaquePbrFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn warm(
-        &self,
-        world: &World,
-        path: acacia_render::feature::RenderingPath,
-    ) -> Result<(), String> {
+    fn warm(&self, world: &World, path: acacia_render::feature::RenderingPath) -> Result<(), String> {
         use crate::warmup::WarmPass;
         crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::ForwardOpaque), path)
     }
@@ -94,16 +87,10 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     tracing::warn!("forward_opaque_pbr: DrawLists missing");
                     return;
                 };
-                let gbuffer_list: &[_] = if draws_gbuffer_list {
-                    &draw_lists.gbuffer
-                } else {
-                    &[]
-                };
+                let gbuffer_list: &[_] = if draws_gbuffer_list { &draw_lists.gbuffer } else { &[] };
                 if draw_lists.forward_pbr.is_empty() && gbuffer_list.is_empty() {
                     if let Some(attempt) = &ssr_attempt {
-                        attempt.producer_encoded(
-                            acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr,
-                        );
+                        attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
                     }
                     return;
                 }
@@ -111,8 +98,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     tracing::warn!("forward_opaque_pbr: camera bind group lookup failed");
                     return;
                 };
-                let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.opaque_lighting)
-                else {
+                let Some(lighting_bg) = lighting.bind(world, res, pipeline_res.opaque_lighting) else {
                     return;
                 };
 
@@ -129,11 +115,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     .forward_pbr
                     .iter()
                     .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR))
-                    .chain(
-                        gbuffer_list
-                            .iter()
-                            .map(|cmd| (cmd, MaterialPassMask::GBUFFER)),
-                    );
+                    .chain(gbuffer_list.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER)));
                 let encoded = draw_pbr(pass, world, res, draws, |cmd| {
                     pipeline_res.lookup(PbrVariantKey {
                         pass: PbrPass::ForwardOpaque,
@@ -143,8 +125,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     })
                 });
                 if encoded && let Some(attempt) = &ssr_attempt {
-                    attempt
-                        .producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
+                    attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
                 }
             });
         });

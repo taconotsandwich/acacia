@@ -20,9 +20,7 @@ pub struct Receipt {
 }
 
 impl Receipt {
-    pub fn new(
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Self, acacia_audio_core::AudioError> {
+    pub fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Self, acacia_audio_core::AudioError> {
         let storage = crate::storage::reserve::<Self, ()>(0, memory)?;
         Ok(Self {
             state: AtomicU8::new(0),
@@ -41,14 +39,11 @@ impl Receipt {
         self.block.store(at.render_block, Ordering::Relaxed);
         self.frame.store(at.render_frame, Ordering::Relaxed);
         self.sample.store(at.dsp_sample, Ordering::Relaxed);
-        self.state
-            .store(if rejected { 3 } else { 1 }, Ordering::Release);
+        self.state.store(if rejected { 3 } else { 1 }, Ordering::Release);
     }
 
     pub fn discarded(&self) {
-        let _ = self
-            .state
-            .compare_exchange(0, 2, Ordering::Release, Ordering::Relaxed);
+        let _ = self.state.compare_exchange(0, 2, Ordering::Release, Ordering::Relaxed);
     }
 
     pub fn read(&self) -> (AudioCommandDisposition, Option<AudioCommandApplication>) {
@@ -82,12 +77,7 @@ pub trait CheckpointCapture<E: ?Sized>: fmt::Debug + Send + Sync {
 pub trait CommandRecorder<C>: Send + Sync {
     /// Sends `command` through `send`, wrapped for capture while recording.
     /// On a full queue the unwrapped command comes back.
-    fn submit(
-        &self,
-        command: C,
-        sample: u64,
-        send: &mut dyn FnMut(C) -> Result<(), C>,
-    ) -> Result<(), C>;
+    fn submit(&self, command: C, sample: u64, send: &mut dyn FnMut(C) -> Result<(), C>) -> Result<(), C>;
 }
 
 /// Internal transport envelope. Its allocation is reclaimed off the renderer.
@@ -223,17 +213,11 @@ impl RenderPosition {
     }
 
     pub fn stopped(&self) -> bool {
-        self.timeline
-            .as_ref()
-            .is_some_and(|timeline| !timeline.active())
+        self.timeline.as_ref().is_some_and(|timeline| !timeline.active())
     }
 
     pub fn retire(&mut self) -> Option<Arc<Timeline>> {
-        if self.stopped() {
-            self.timeline.take()
-        } else {
-            None
-        }
+        if self.stopped() { self.timeline.take() } else { None }
     }
 
     pub fn dispatched(&mut self) {

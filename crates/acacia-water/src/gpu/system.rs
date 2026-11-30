@@ -5,9 +5,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, Resource, TransformMotionResets, World};
 use acacia_gpu::api::{BindGroupLayout, CommandEncoderDescriptor, ComputePass, RenderPass};
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, GpuError};
-use acacia_material::{
-    CameraUniformBuffer, LightBuffer3D, LightingGroup, LightingSources, LightingVariant,
-};
+use acacia_material::{CameraUniformBuffer, LightBuffer3D, LightingGroup, LightingSources, LightingVariant};
 use acacia_render::{CurrentViewHistory, RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use glam::Vec3;
@@ -135,13 +133,7 @@ impl WaterGpuFields {
     }
 
     /// Draw the water into the view `world`'s camera uniforms describe.
-    pub(crate) fn draw(
-        &self,
-        pass: &mut RenderPass<'_>,
-        world: &World,
-        resources: &RenderResources<'_>,
-        motion: bool,
-    ) {
+    pub(crate) fn draw(&self, pass: &mut RenderPass<'_>, world: &World, resources: &RenderResources<'_>, motion: bool) {
         let (Some(layout), Some(scene)) = (&self.surface_layout, &self.scene) else {
             return;
         };
@@ -200,10 +192,7 @@ impl WaterGpuFields {
         let Some(library) = world.get_resource::<ShaderVariantCache>() else {
             return;
         };
-        let mut pipelines = self
-            .surface_pipelines
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut pipelines = self.surface_pipelines.lock().unwrap_or_else(PoisonError::into_inner);
         let index = match pipelines
             .iter()
             .position(|pipeline| pipeline.draws_into(&settings, motion))
@@ -244,9 +233,7 @@ impl WaterGpuFields {
                 self.frame,
                 history.frame_index(),
                 history.is_valid(),
-                self.fields
-                    .iter()
-                    .map(|(&entity, placed)| (entity, placed.generation)),
+                self.fields.iter().map(|(&entity, placed)| (entity, placed.generation)),
             );
         }
         let surfaces: Vec<_> = self
@@ -276,15 +263,11 @@ fn view_layouts(world: &World, store: &BindGroupStore) -> Option<[BindGroupLayou
 /// Move the world's water on the GPU to the water's clock and keep the
 /// frame drawing it.
 pub(crate) fn update_gpu_water(world: &mut World) {
-    let time = world
-        .get_resource::<WaterSurfaces>()
-        .map_or(0.0, |water| water.time());
+    let time = world.get_resource::<WaterSurfaces>().map_or(0.0, |water| water.time());
     let mut surfaces = Vec::new();
-    world.query_each::<(Entity, &WaterSurface, &GlobalTransform3D), Active, ()>(
-        |(entity, authored, transform)| {
-            surfaces.push((entity, authored.clone(), transform.position));
-        },
-    );
+    world.query_each::<(Entity, &WaterSurface, &GlobalTransform3D), Active, ()>(|(entity, authored, transform)| {
+        surfaces.push((entity, authored.clone(), transform.position));
+    });
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };

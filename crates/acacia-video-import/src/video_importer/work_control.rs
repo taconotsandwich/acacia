@@ -17,14 +17,9 @@ impl<'a> WorkControl<'a> {
         }
     }
 
-    pub(super) fn check(
-        &self,
-        progress: &dyn ImportProgressSink,
-    ) -> Result<(), AssetRegistryError> {
+    pub(super) fn check(&self, progress: &dyn ImportProgressSink) -> Result<(), AssetRegistryError> {
         if progress.is_cancelled() {
-            return Err(AssetRegistryError::Import(
-                "video import was cancelled".into(),
-            ));
+            return Err(AssetRegistryError::Import("video import was cancelled".into()));
         }
         if self.deadline.is_some_and(|end| Instant::now() >= end) {
             return Err(video_work_error(

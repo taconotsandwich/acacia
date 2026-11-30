@@ -7,8 +7,7 @@ use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
-    voice::stream::streaming_voice_with_latency,
+    voice::monitor::PlaybackState, voice::monitor::VoiceStatus, voice::stream::streaming_voice_with_latency,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
@@ -267,9 +266,7 @@ fn queue_pressure_preserves_voice_controls_and_failed_installation() {
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(
-        h.audio
-            .effect_param(handle, 0)
-            .and_then(|value| value.float()),
+        h.audio.effect_param(handle, 0).and_then(|value| value.float()),
         Some(2.0)
     );
     assert!(matches!(
@@ -326,24 +323,15 @@ fn voice_convolution_loads_assets_preserves_handles_and_retries_queue_pressure()
         assert_eq!(path, "room");
         Ok(asset.clone())
     });
-    assert_eq!(
-        h.audio.effect(handle).unwrap().load_state,
-        EffectLoadState::Loading
-    );
+    assert_eq!(h.audio.effect(handle).unwrap().load_state, EffectLoadState::Loading);
     h.drain();
     h.audio
         .update_impulse_responses(|_| panic!("prepared impulse must survive queue pressure"));
-    assert_eq!(
-        h.audio.effect(handle).unwrap().load_state,
-        EffectLoadState::Ready
-    );
+    assert_eq!(h.audio.effect(handle).unwrap().load_state, EffectLoadState::Ready);
     h.drain();
     let mut output = [0.0; 8];
     h.engine.render(&mut output, 4, 2, 1_000);
-    for (actual, expected) in output
-        .into_iter()
-        .zip([0.5, 0.5, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0])
-    {
+    for (actual, expected) in output.into_iter().zip([0.5, 0.5, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0]) {
         assert!(
             (actual - expected * std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-5,
             "{output:?}"

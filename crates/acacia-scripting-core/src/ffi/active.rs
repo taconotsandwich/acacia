@@ -157,9 +157,7 @@ pub unsafe extern "C" fn acacia_entity_set_active_batch(
         Err(err) => return report("statuses", err),
     };
     let items = entities.iter().copied().zip(active_values.iter().copied());
-    each_status(items, statuses, |(entity, active)| {
-        set_active(entity, active)
-    })
+    each_status(items, statuses, |(entity, active)| set_active(entity, active))
 }
 
 /// Return whether the entity is active in the full hierarchy: neither it nor
@@ -196,11 +194,7 @@ pub unsafe extern "C" fn acacia_entity_get_active_in_hierarchy_batch(
         Ok(out) => out,
         Err(err) => return report("out_values", err),
     };
-    fill_in_world(
-        entities.iter().copied(),
-        out_values,
-        get_active_in_hierarchy_from_world,
-    )
+    fill_in_world(entities.iter().copied(), out_values, get_active_in_hierarchy_from_world)
 }
 
 #[cfg(test)]

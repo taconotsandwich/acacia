@@ -11,11 +11,8 @@ pub(super) fn convert_raw_deps(
 ) -> Result<HashMap<String, PackageDependency>, CliError> {
     let mut deps = HashMap::new();
     for (name, raw_dep) in raw {
-        acacia_pkg::manifest::validate_package_name(name).map_err(|reason| {
-            CliError::Other(format!(
-                "invalid package dependency name '{name}': {reason}"
-            ))
-        })?;
+        acacia_pkg::manifest::validate_package_name(name)
+            .map_err(|reason| CliError::Other(format!("invalid package dependency name '{name}': {reason}")))?;
         let source_count = usize::from(raw_dep.path.is_some())
             + usize::from(raw_dep.registry.is_some())
             + usize::from(raw_dep.git.is_some());
@@ -27,19 +24,9 @@ pub(super) fn convert_raw_deps(
 
         let dep = if let Some(path) = &raw_dep.path {
             reject_dep_field(name, raw_dep.tag.as_deref(), "`tag`", "path dependency")?;
-            reject_dep_field(
-                name,
-                raw_dep.branch.as_deref(),
-                "`branch`",
-                "path dependency",
-            )?;
+            reject_dep_field(name, raw_dep.branch.as_deref(), "`branch`", "path dependency")?;
             reject_dep_field(name, raw_dep.rev.as_deref(), "`rev`", "path dependency")?;
-            reject_dep_field(
-                name,
-                raw_dep.version.as_deref(),
-                "`version`",
-                "path dependency",
-            )?;
+            reject_dep_field(name, raw_dep.version.as_deref(), "`version`", "path dependency")?;
             require_dep_value(name, path, "`path`")?;
             PackageDependency::Path {
                 path: PathBuf::from(path),
@@ -51,37 +38,20 @@ pub(super) fn convert_raw_deps(
                 )));
             }
             reject_dep_field(name, raw_dep.tag.as_deref(), "`tag`", "registry dependency")?;
-            reject_dep_field(
-                name,
-                raw_dep.branch.as_deref(),
-                "`branch`",
-                "registry dependency",
-            )?;
+            reject_dep_field(name, raw_dep.branch.as_deref(), "`branch`", "registry dependency")?;
             reject_dep_field(name, raw_dep.rev.as_deref(), "`rev`", "registry dependency")?;
             let version = raw_dep
                 .version
                 .as_deref()
-                .ok_or_else(|| {
-                    CliError::Other(format!(
-                        "registry dependency '{name}' requires a `version` field"
-                    ))
-                })?
+                .ok_or_else(|| CliError::Other(format!("registry dependency '{name}' requires a `version` field")))?
                 .to_string();
             require_dep_value(name, &version, "`version`")?;
-            semver::VersionReq::parse(&version).map_err(|e| {
-                CliError::Other(format!(
-                    "registry dependency '{name}' has invalid `version`: {e}"
-                ))
-            })?;
+            semver::VersionReq::parse(&version)
+                .map_err(|e| CliError::Other(format!("registry dependency '{name}' has invalid `version`: {e}")))?;
             PackageDependency::Registry { version }
         } else if let Some(git) = &raw_dep.git {
             require_dep_value(name, git, "`git`")?;
-            reject_dep_field(
-                name,
-                raw_dep.version.as_deref(),
-                "`version`",
-                "git dependency",
-            )?;
+            reject_dep_field(name, raw_dep.version.as_deref(), "`version`", "git dependency")?;
             let selector_count = usize::from(raw_dep.tag.is_some())
                 + usize::from(raw_dep.branch.is_some())
                 + usize::from(raw_dep.rev.is_some());
@@ -132,12 +102,7 @@ fn require_dep_value(name: &str, value: &str, field: &str) -> Result<(), CliErro
     Ok(())
 }
 
-fn reject_dep_field(
-    name: &str,
-    value: Option<&str>,
-    field: &str,
-    owner: &str,
-) -> Result<(), CliError> {
+fn reject_dep_field(name: &str, value: Option<&str>, field: &str, owner: &str) -> Result<(), CliError> {
     if value.is_some() {
         return Err(CliError::Other(format!(
             "dependency '{name}' {owner} cannot include {field}"

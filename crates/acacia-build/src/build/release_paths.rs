@@ -45,20 +45,14 @@ fn append(command: &mut Command, triple: &str, flags: &[String]) {
             .env_remove("RUSTFLAGS");
         return;
     }
-    let target_key = format!(
-        "CARGO_TARGET_{}_RUSTFLAGS",
-        triple.to_uppercase().replace('-', "_")
-    );
+    let target_key = format!("CARGO_TARGET_{}_RUSTFLAGS", triple.to_uppercase().replace('-', "_"));
     // Introducing target flags would suppress Cargo's configured build.rustflags.
     // Only remap when the build already supplies an explicit winning channel;
     // otherwise leave Cargo's config-file resolution intact.
     let Some(target_value) = resolved_command_env(command, &target_key) else {
         return;
     };
-    let mut target_flags = target_value
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
+    let mut target_flags = target_value.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
     command.env_remove(&target_key);
     target_flags.extend_from_slice(flags);
     let value = toml::Value::Array(target_flags.into_iter().map(toml::Value::String).collect());

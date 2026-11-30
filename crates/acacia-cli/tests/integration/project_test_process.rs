@@ -20,12 +20,7 @@ fn interrupting_test_commands_reports_cancellation_and_reaps_the_compiler() {
         // `fixture.child`, the CLI this fixture spawned and has not reaped yet (its `Drop` waits on
         // it later), so `SIGINT` reaches that process and not a recycled PID.
         let signal = unsafe { libc::kill(fixture.child.id().try_into().unwrap(), libc::SIGINT) };
-        assert_eq!(
-            signal,
-            0,
-            "signal owned CLI: {}",
-            std::io::Error::last_os_error()
-        );
+        assert_eq!(signal, 0, "signal owned CLI: {}", std::io::Error::last_os_error());
         fixture.assert_failure("canceled");
     }
 }
@@ -195,11 +190,7 @@ game = { path = "scripts", importers = false }
             if let Some(status) = self.child.try_wait().unwrap() {
                 return status;
             }
-            assert!(
-                Instant::now() < deadline,
-                "CLI did not exit: {}",
-                self.output()
-            );
+            assert!(Instant::now() < deadline, "CLI did not exit: {}", self.output());
             thread::sleep(Duration::from_millis(20));
         }
     }
@@ -224,19 +215,11 @@ game = { path = "scripts", importers = false }
         let status = self.wait(Instant::now());
         assert!(!status.success(), "{}", self.output());
         let response: Result<acacia_test_runner::TestImage, acacia_test::TestFailure> =
-            serde_json::from_slice(&fs::read(&self.stdout).unwrap()).unwrap_or_else(|error| {
-                panic!("invalid build acknowledgment: {error}; {}", self.output())
-            });
+            serde_json::from_slice(&fs::read(&self.stdout).unwrap())
+                .unwrap_or_else(|error| panic!("invalid build acknowledgment: {error}; {}", self.output()));
         let failure = response.unwrap_err();
-        assert_eq!(
-            failure.kind,
-            acacia_test::FailureKind::Canceled,
-            "{failure:?}"
-        );
-        assert!(
-            failure.message.contains("cleanup-complete=true"),
-            "{failure:?}"
-        );
+        assert_eq!(failure.kind, acacia_test::FailureKind::Canceled, "{failure:?}");
+        assert!(failure.message.contains("cleanup-complete=true"), "{failure:?}");
         self.assert_compiler_reaped();
     }
 

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_window::{
-    WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId,
-    WindowPointerKind, WindowTextEvent,
+    WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind,
+    WindowTextEvent,
 };
 
 fn mouse(world: &mut World, position: [f32; 2], pressed: bool) {
@@ -113,17 +113,11 @@ input { width: 160px; height: 40px; }
         mouse(&mut world, position, true);
         mouse(&mut world, position, false);
     }
-    window_text(
-        &mut world,
-        PRIMARY_WINDOW_ID,
-        WindowTextEvent::Committed("once".into()),
-    );
+    window_text(&mut world, PRIMARY_WINDOW_ID, WindowTextEvent::Committed("once".into()));
     route_frame(&mut world);
     assert_eq!(canvas(&world, entity).direct_text_content(top), None);
     assert_eq!(
-        canvas(&world, entity)
-            .direct_text_content(bottom)
-            .as_deref(),
+        canvas(&world, entity).direct_text_content(bottom).as_deref(),
         Some("once")
     );
 }
@@ -166,9 +160,7 @@ fn quick_touch_and_pen_taps_keep_identity_and_activate_once() {
             vec![(entity, target)]
         );
         assert_eq!(
-            action_for(&world, (UiEventId::Press, UiEventPhase::End))
-                .1
-                .pointer,
+            action_for(&world, (UiEventId::Press, UiEventPhase::End)).1.pointer,
             acacia_ui_api::UiPointerId::new(10)
         );
         assert!(held_on(&world, PRIMARY_WINDOW_ID).is_empty());

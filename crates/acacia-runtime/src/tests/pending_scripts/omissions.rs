@@ -36,26 +36,13 @@ unsafe extern "C" fn classified_enter(
     let mut request_offset = 0usize;
     let mut response_count = 0usize;
     while request_offset < request.len() {
-        let entity_bits = u64::from_le_bytes(
-            request[request_offset..request_offset + 8]
-                .try_into()
-                .unwrap(),
-        );
+        let entity_bits = u64::from_le_bytes(request[request_offset..request_offset + 8].try_into().unwrap());
         request_offset += 8;
-        let name_len = u16::from_le_bytes(
-            request[request_offset..request_offset + 2]
-                .try_into()
-                .unwrap(),
-        ) as usize;
+        let name_len = u16::from_le_bytes(request[request_offset..request_offset + 2].try_into().unwrap()) as usize;
         request_offset += 2;
-        let name =
-            std::str::from_utf8(&request[request_offset..request_offset + name_len]).unwrap();
+        let name = std::str::from_utf8(&request[request_offset..request_offset + name_len]).unwrap();
         request_offset += name_len;
-        let fields_len = u32::from_le_bytes(
-            request[request_offset..request_offset + 4]
-                .try_into()
-                .unwrap(),
-        ) as usize;
+        let fields_len = u32::from_le_bytes(request[request_offset..request_offset + 4].try_into().unwrap()) as usize;
         request_offset += 4 + fields_len;
 
         let should_return = match mode {
@@ -183,10 +170,7 @@ fn only_registry_confirmed_missing_factory_is_recoverable() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!(
-        (report.attempted, report.attached, report.failed),
-        (1, 0, 1)
-    );
+    assert_eq!((report.attempted, report.attached, report.failed), (1, 0, 1));
     assert_eq!(report.missing_scripts, 1);
     assert_eq!(report.failed_details.len(), 1);
     assert!(report.failed_details[0].contains("no registered managed script factory"));
@@ -203,15 +187,9 @@ fn registered_script_omission_is_fatal_to_boot_policy() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!(
-        (report.attempted, report.attached, report.failed),
-        (1, 0, 1)
-    );
+    assert_eq!((report.attempted, report.attached, report.failed), (1, 0, 1));
     assert_eq!(report.missing_scripts, 0);
-    assert!(
-        report.failed_details[0]
-            .contains("registered managed script omitted its play-enter response record")
-    );
+    assert!(report.failed_details[0].contains("registered managed script omitted its play-enter response record"));
     assert_eq!(pending_names(&world, entity), vec![TYPE_A]);
 
     let routing = crate::route_pending_scripts(&mut world);
@@ -221,10 +199,7 @@ fn registered_script_omission_is_fatal_to_boot_policy() {
     };
     assert!(detail.contains("registered managed script omitted"));
     assert_eq!(
-        crate::absorb_unroutable_scripts(
-            &mut world,
-            Err(crate::PendingScriptRoutingError::Fatal(detail.clone())),
-        ),
+        crate::absorb_unroutable_scripts(&mut world, Err(crate::PendingScriptRoutingError::Fatal(detail.clone())),),
         Err(detail)
     );
 }
@@ -239,10 +214,7 @@ fn mixed_batch_attaches_registered_script_and_preserves_missing_factory() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!(
-        (report.attempted, report.attached, report.failed),
-        (2, 1, 1)
-    );
+    assert_eq!((report.attempted, report.attached, report.failed), (2, 1, 1));
     assert_eq!(report.missing_scripts, 1);
     assert!(
         world
@@ -274,10 +246,7 @@ fn quarantined_script_omission_is_recoverable_beside_a_registered_attach() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!(
-        (report.attempted, report.attached, report.failed),
-        (2, 1, 1)
-    );
+    assert_eq!((report.attempted, report.attached, report.failed), (2, 1, 1));
     assert_eq!(report.missing_scripts, 1);
     assert!(report.failed_details[0].contains("no registered managed script factory"));
     assert!(
@@ -346,10 +315,7 @@ fn mixed_missing_and_registered_omission_rejects_the_whole_batch() {
 
     let report = attach_pending_managed_scripts_report(&mut world);
 
-    assert_eq!(
-        (report.attempted, report.attached, report.failed),
-        (3, 0, 3)
-    );
+    assert_eq!((report.attempted, report.attached, report.failed), (3, 0, 3));
     assert_eq!(report.missing_scripts, 1);
     assert!(
         report
@@ -368,9 +334,6 @@ fn mixed_missing_and_registered_omission_rejects_the_whole_batch() {
             .resource::<ManagedScriptStore>()
             .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A)))
     );
-    assert_eq!(
-        pending_names(&world, entity),
-        vec![TYPE_MISSING, TYPE_A, TYPE_B]
-    );
+    assert_eq!(pending_names(&world, entity), vec![TYPE_MISSING, TYPE_A, TYPE_B]);
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000]);
 }

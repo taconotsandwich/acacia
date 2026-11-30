@@ -25,16 +25,13 @@ impl GpuDevice {
         }
         if buffer.usage().contains(BufferUsages::MAP_READ) {
             let mut bytes = Vec::new();
-            self.map_buffer(buffer, range, after, |mapped| {
-                bytes.extend_from_slice(mapped)
-            })
-            .await?;
+            self.map_buffer(buffer, range, after, |mapped| bytes.extend_from_slice(mapped))
+                .await?;
             return Ok(bytes);
         }
         if !buffer.usage().contains(BufferUsages::COPY_SRC) {
             return Err(GpuError::Command(
-                "buffer readback source lacks COPY_SRC usage or a MAP_READ submission dependency"
-                    .to_string(),
+                "buffer readback source lacks COPY_SRC usage or a MAP_READ submission dependency".to_string(),
             ));
         }
         if !range.start.is_multiple_of(4) {
@@ -120,9 +117,7 @@ impl GpuDevice {
         }
         let required = after
             .or(*self.latest_submission.lock().unwrap())
-            .ok_or_else(|| {
-                GpuError::Command("mapped buffer readback requires submitted GPU work".to_string())
-            })?;
+            .ok_or_else(|| GpuError::Command("mapped buffer readback requires submitted GPU work".to_string()))?;
         let mut visit = Some(visit);
         let visit_once = move |mapped: &[u8]| {
             if let Some(visit) = visit.take() {

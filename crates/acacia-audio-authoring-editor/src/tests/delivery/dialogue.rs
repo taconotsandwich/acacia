@@ -1,14 +1,10 @@
-use acacia_audio::{
-    AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind,
-};
-use acacia_audio_event_model::{
-    dialogue::DIALOGUE_WILDCARD as WILD, dialogue::DialogueEntry, dialogue::DialogueEvent,
-};
+use acacia_audio::{AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD as WILD, dialogue::DialogueEntry, dialogue::DialogueEvent};
 
 use super::resolver::{Pick, rehearse};
 use super::{
-    ARGUMENTS, ENTRIES, FALLBACK, NOT_DIALOGUE, edited, format_arguments, format_entries,
-    format_tree, parse_arguments, parse_entries, set_arguments, summary, test_labels,
+    ARGUMENTS, ENTRIES, FALLBACK, NOT_DIALOGUE, edited, format_arguments, format_entries, format_tree, parse_arguments,
+    parse_entries, set_arguments, summary, test_labels,
 };
 use crate::event::event_template;
 
@@ -47,10 +43,7 @@ fn event(
     fallback: Option<&str>,
 ) -> AudioEventDefinition {
     let mut event = programmer();
-    let arguments = parameters
-        .iter()
-        .map(|parameter| parameter.name.clone())
-        .collect();
+    let arguments = parameters.iter().map(|parameter| parameter.name.clone()).collect();
     event.parameters = parameters;
     event.instrument = Instrument::Dialogue(DialogueEvent {
         arguments,
@@ -120,25 +113,13 @@ fn the_engine_plays_the_most_specific_entry_whatever_the_list_order() {
 fn the_engine_orders_wildcards_by_how_many_and_then_by_the_earlier_argument() {
     let cases: [(&[&[&str]], &[&str]); 5] = [
         (&[&["x", WILD, WILD], &[WILD, "y", "z"]], &[WILD, "y", "z"]),
-        (
-            &[&[WILD, "y", WILD], &["x", WILD, WILD]],
-            &["x", WILD, WILD],
-        ),
-        (
-            &[&[WILD, WILD, "z"], &[WILD, "y", WILD]],
-            &[WILD, "y", WILD],
-        ),
+        (&[&[WILD, "y", WILD], &["x", WILD, WILD]], &["x", WILD, WILD]),
+        (&[&[WILD, WILD, "z"], &[WILD, "y", WILD]], &[WILD, "y", WILD]),
         (&[&["x", WILD, "z"], &["x", "y", WILD]], &["x", "y", WILD]),
-        (
-            &[&["w", "y", "z"], &[WILD, WILD, WILD]],
-            &[WILD, WILD, WILD],
-        ),
+        (&[&["w", "y", "z"], &[WILD, WILD, WILD]], &[WILD, WILD, WILD]),
     ];
     let three = |paths: &[&[&str]]| {
-        let entries = paths
-            .iter()
-            .map(|path| entry(path, &path.join("/")))
-            .collect();
+        let entries = paths.iter().map(|path| entry(path, &path.join("/"))).collect();
         event(
             vec![
                 labeled("a", &["x", "w"]),
@@ -155,10 +136,7 @@ fn the_engine_orders_wildcards_by_how_many_and_then_by_the_earlier_argument() {
         let reversed: Vec<&[&str]> = paths.iter().rev().copied().collect();
         assert_eq!(one_pick(&three(&reversed), &["x", "y", "z"]), expected);
     }
-    let none = one_pick(
-        &three(&[&["w", WILD, WILD], &[WILD, "w", WILD]]),
-        &["x", "y", "z"],
-    );
+    let none = one_pick(&three(&[&["w", WILD, WILD], &[WILD, "w", WILD]]), &["x", "y", "z"]);
     assert!(none.unwrap_err().contains("no entry matches"));
 }
 
@@ -176,12 +154,7 @@ fn weights_choose_among_equal_matches_and_the_seed_fixes_the_order() {
     let first = picks(&event, &labels, SEED, 400);
     assert_eq!(first, picks(&event, &labels, SEED, 400));
     assert_ne!(first, picks(&event, &labels, SEED + 0x1357_9bdf, 400));
-    let count = |line: &str| {
-        first
-            .iter()
-            .filter(|pick| **pick == Ok(line.into()))
-            .count()
-    };
+    let count = |line: &str| first.iter().filter(|pick| **pick == Ok(line.into())).count();
     let (heavy, light) = (count("hero_calm"), count("hero_any"));
     assert_eq!(heavy + light, 400, "only the most specific entries play");
     assert!((260..=340).contains(&heavy), "{heavy} of 400 at weight 3:1");
@@ -190,10 +163,7 @@ fn weights_choose_among_equal_matches_and_the_seed_fixes_the_order() {
 #[test]
 fn a_lone_match_plays_and_the_fallback_plays_when_nothing_matches_under_every_seed() {
     let lone = speaking(vec![entry(&["hero", WILD], "hero_any")], Some("fallback"));
-    assert_eq!(
-        one_pick(&lone, &["hero", "angry"]),
-        Ok("hero_any".to_owned())
-    );
+    assert_eq!(one_pick(&lone, &["hero", "angry"]), Ok("hero_any".to_owned()));
     assert_eq!(
         one_pick(&lone, &["villain", "angry"]),
         Ok("fallback (fallback)".to_owned())
@@ -247,10 +217,7 @@ fn the_test_reads_its_labels_and_seed_and_counts_what_played() {
     assert!(refused("hero", "").contains("speaker, mood"));
     assert!(refused("hero, calm", "soon").contains("'soon' is not a seed"));
     assert!(refused("nobody, calm", "").contains("nobody"));
-    assert_eq!(
-        test_labels(&programmer(), "hero", "").unwrap_err(),
-        NOT_DIALOGUE
-    );
+    assert_eq!(test_labels(&programmer(), "hero", "").unwrap_err(), NOT_DIALOGUE);
     assert_eq!(
         summary(&[
             Ok("b".to_owned()),
@@ -284,10 +251,7 @@ fn fields_read_back_as_they_are_shown() {
     assert_eq!(
         parse_arguments(" speaker: hero, villain \n\n mood : calm ").unwrap(),
         vec![
-            (
-                "speaker".to_owned(),
-                vec!["hero".to_owned(), "villain".to_owned()]
-            ),
+            ("speaker".to_owned(), vec!["hero".to_owned(), "villain".to_owned()]),
             ("mood".to_owned(), vec!["calm".to_owned()]),
         ]
     );
@@ -351,12 +315,7 @@ fn a_parameter_keeps_its_default_label_while_the_label_stays() {
         other => panic!("{other:?}"),
     };
 
-    let edit = edited(
-        &event,
-        ARGUMENTS,
-        "speaker: hero, villain\nmood: bored, calm, angry",
-    )
-    .unwrap();
+    let edit = edited(&event, ARGUMENTS, "speaker: hero, villain\nmood: bored, calm, angry").unwrap();
     assert_eq!(default(&edit), 2);
     assert_eq!(edit.parameters[1].flags, ParameterFlags::HOLD_ON_STOP);
 
@@ -381,10 +340,7 @@ fn an_edit_that_could_not_import_is_refused() {
             .unwrap_err()
             .contains("an entry or a fallback")
     );
-    assert_eq!(
-        dialogue(&edited(&event, FALLBACK, "  ").unwrap()).fallback,
-        None
-    );
+    assert_eq!(dialogue(&edited(&event, FALLBACK, "  ").unwrap()).fallback, None);
 
     let mut flat = speaking(vec![], Some("fallback"));
     flat.parameters[0].kind = ParameterKind::Continuous {
@@ -397,10 +353,7 @@ fn an_edit_that_could_not_import_is_refused() {
             .unwrap_err()
             .contains("without labels")
     );
-    assert_eq!(
-        edited(&programmer(), FALLBACK, "line").unwrap_err(),
-        NOT_DIALOGUE
-    );
+    assert_eq!(edited(&programmer(), FALLBACK, "line").unwrap_err(), NOT_DIALOGUE);
 }
 
 #[test]
@@ -420,10 +373,7 @@ fn the_tree_branches_by_argument_with_exact_labels_before_the_wildcard() {
         "speaker: hero\n  mood: calm\n    hero_calm (weight 3)\n    hero_calm_too (weight 1)\n  mood: *\n    hero_any (weight 1)\nspeaker: *\n  mood: calm\n    any_calm (weight 1)\n  mood: *\n    any_any (weight 1)\nFallback: fallback"
     );
     assert_eq!(
-        format_tree(dialogue(&speaking(
-            vec![entry(&["hero", "calm"], "line")],
-            None
-        ))),
+        format_tree(dialogue(&speaking(vec![entry(&["hero", "calm"], "line")], None))),
         "speaker: hero\n  mood: calm\n    line (weight 1)\nNo fallback: a start nothing matches plays nothing."
     );
 }

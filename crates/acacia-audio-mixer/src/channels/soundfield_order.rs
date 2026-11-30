@@ -5,9 +5,7 @@ use glam::{DVec3, Quat, Vec3};
 
 use crate::AmbisonicOrder;
 use acacia_audio_core::channels::ambisonics::normalize_rotation;
-use acacia_audio_core::{
-    AmbisonicFormat, AudioError, AudioMemory, ChannelMixMatrix, Speaker, SpeakerLayout,
-};
+use acacia_audio_core::{AmbisonicFormat, AudioError, AudioMemory, ChannelMixMatrix, Speaker, SpeakerLayout};
 use acacia_audio_spatial::spatial::speakers::SpeakerPanner;
 
 /// Virtual speakers of the all-round decoder, enough to resolve fifth order.
@@ -98,8 +96,7 @@ pub(super) fn harmonics(order: usize, direction: DVec3, output: &mut [f64]) {
             if m > 0 {
                 output[l * l + l - m] = scale * sine;
             }
-            let next = ((2 * l + 1) as f64 * direction.z * current - (l + m) as f64 * previous)
-                / (l + 1 - m) as f64;
+            let next = ((2 * l + 1) as f64 * direction.z * current - (l + m) as f64 * previous) / (l + 1 - m) as f64;
             previous = current;
             current = next;
         }
@@ -114,11 +111,7 @@ pub(super) fn harmonics(order: usize, direction: DVec3, output: &mut [f64]) {
 /// SN3D: sqrt((2 - delta_m0) * (l - m)! / (l + m)!).
 fn normalization(l: usize, m: usize) -> f64 {
     let ratio = ((l - m + 1)..=(l + m)).fold(1.0, |ratio, factor| ratio / factor as f64);
-    if m == 0 {
-        ratio.sqrt()
-    } else {
-        (2.0 * ratio).sqrt()
-    }
+    if m == 0 { ratio.sqrt() } else { (2.0 * ratio).sqrt() }
 }
 
 /// The band l of an ACN channel.
@@ -128,13 +121,10 @@ fn band(channel: usize) -> usize {
 
 /// Legendre polynomials at the max-rE angle, one weight per band.
 fn max_energy_weights(order: usize) -> Vec<f64> {
-    let x = (MAX_ENERGY_ANGLE / (order as f64 + 1.51))
-        .to_radians()
-        .cos();
+    let x = (MAX_ENERGY_ANGLE / (order as f64 + 1.51)).to_radians().cos();
     let mut weights = vec![1.0, x];
     for l in 1..order {
-        let next =
-            ((2 * l + 1) as f64 * x * weights[l] - l as f64 * weights[l - 1]) / (l + 1) as f64;
+        let next = ((2 * l + 1) as f64 * x * weights[l] - l as f64 * weights[l - 1]) / (l + 1) as f64;
         weights.push(next);
     }
     weights
@@ -172,18 +162,14 @@ fn all_round(
         for (row, pan) in panned.into_iter().take(outputs).enumerate() {
             if pan != 0.0 {
                 for channel in 0..channels {
-                    gains[row * channels + channel] +=
-                        f64::from(pan) * scale[channel] * basis[channel];
+                    gains[row * channels + channel] += f64::from(pan) * scale[channel] * basis[channel];
                 }
             }
         }
     }
     let target = mean_energy(first_order.iter().map(|gain| f64::from(*gain)), 4);
     let level = (target / mean_energy(gains.iter().copied(), channels)).sqrt();
-    Ok(gains
-        .into_iter()
-        .map(|gain| (gain * level) as f32)
-        .collect())
+    Ok(gains.into_iter().map(|gain| (gain * level) as f32).collect())
 }
 
 /// Speaker energy averaged over all plane-wave directions. In SN3D a band l
@@ -204,10 +190,7 @@ fn omnidirectional(first: &ChannelMixMatrix, channels: usize) -> Vec<f32> {
     gains
 }
 
-fn rotate_first_order(
-    decoder: &ChannelMixMatrix,
-    rotation: Quat,
-) -> Result<ChannelMixMatrix, AudioError> {
+fn rotate_first_order(decoder: &ChannelMixMatrix, rotation: Quat) -> Result<ChannelMixMatrix, AudioError> {
     let turn = AmbisonicFormat::Ambix.rotation_matrix(rotation)?;
     let mut gains = vec![0.0; decoder.gains().len()];
     for (speaker, row) in decoder

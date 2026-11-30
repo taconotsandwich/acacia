@@ -188,20 +188,12 @@ impl Tilemap3D {
     }
 
     /// See [`TileData3D::set_tile`].
-    pub fn set_tile(
-        &mut self,
-        cell: IVec3,
-        tile: TileCell3D,
-    ) -> Result<bool, TilemapBoundsError3D> {
+    pub fn set_tile(&mut self, cell: IVec3, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
         self.cells.set_tile(cell, tile)
     }
 
     /// See [`TileData3D::box_fill`].
-    pub fn box_fill(
-        &mut self,
-        area: BoundsInt,
-        tile: TileCell3D,
-    ) -> Result<bool, TilemapBoundsError3D> {
+    pub fn box_fill(&mut self, area: BoundsInt, tile: TileCell3D) -> Result<bool, TilemapBoundsError3D> {
         self.cells.box_fill(area, tile)
     }
 

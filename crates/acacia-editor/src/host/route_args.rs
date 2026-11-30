@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 #[path = "route_args/render.rs"]
 mod render;
@@ -41,10 +39,7 @@ pub(crate) fn asset_refresh_options_arg(
     let Some(options) = request.arguments.get("options").and_then(object_field) else {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires object argument 'options'.",
-                request.api
-            ),
+            format!("Route '{}' requires object argument 'options'.", request.api),
         ));
     };
     let Some(mode) = object_string_field(options, "mode") else {
@@ -59,10 +54,7 @@ pub(crate) fn asset_refresh_options_arg(
         _ => {
             return Err(EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
-                format!(
-                    "Route '{}' received unknown asset refresh mode '{mode}'.",
-                    request.api
-                ),
+                format!("Route '{}' received unknown asset refresh mode '{mode}'.", request.api),
             ));
         }
     };
@@ -85,17 +77,11 @@ pub fn request_number(request: &EditorHostRequest, name: &str) -> Option<f64> {
     request.arguments.get(name).and_then(host_number)
 }
 
-pub(crate) fn list_string_arg(
-    request: &EditorHostRequest,
-    name: &str,
-) -> Result<Vec<String>, EditorHostResponse> {
+pub(crate) fn list_string_arg(request: &EditorHostRequest, name: &str) -> Result<Vec<String>, EditorHostResponse> {
     let Some(EditorHostValue::List(values)) = request.arguments.get(name) else {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!(
-                "Route '{}' requires string list argument '{name}'.",
-                request.api
-            ),
+            format!("Route '{}' requires string list argument '{name}'.", request.api),
         ));
     };
     values
@@ -104,10 +90,7 @@ pub(crate) fn list_string_arg(
             value.as_str().map(str::to_string).ok_or_else(|| {
                 EditorHostResponse::error(
                     EditorHostErrorKind::InvalidArguments,
-                    format!(
-                        "Route '{}' requires every '{name}' item to be a string.",
-                        request.api
-                    ),
+                    format!("Route '{}' requires every '{name}' item to be a string.", request.api),
                 )
             })
         })
@@ -142,18 +125,12 @@ pub fn u64_arg(request: &EditorHostRequest, name: &str) -> Result<u64, EditorHos
         .ok_or_else(|| {
             EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
-                format!(
-                    "Route '{}' requires integer argument '{name}'.",
-                    request.api
-                ),
+                format!("Route '{}' requires integer argument '{name}'.", request.api),
             )
         })
 }
 
-pub(crate) fn bool_arg(
-    request: &EditorHostRequest,
-    name: &str,
-) -> Result<bool, EditorHostResponse> {
+pub(crate) fn bool_arg(request: &EditorHostRequest, name: &str) -> Result<bool, EditorHostResponse> {
     request
         .arguments
         .get(name)
@@ -161,10 +138,7 @@ pub(crate) fn bool_arg(
         .ok_or_else(|| {
             EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
-                format!(
-                    "Route '{}' requires boolean argument '{name}'.",
-                    request.api
-                ),
+                format!("Route '{}' requires boolean argument '{name}'.", request.api),
             )
         })
 }
@@ -178,55 +152,31 @@ pub(crate) fn i32_arg(request: &EditorHostRequest, name: &str) -> Result<i32, Ed
         .ok_or_else(|| {
             EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
-                format!(
-                    "Route '{}' requires 32-bit integer argument '{name}'.",
-                    request.api
-                ),
+                format!("Route '{}' requires 32-bit integer argument '{name}'.", request.api),
             )
         })
 }
 
-pub(crate) fn object_string_field(
-    fields: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Option<String> {
-    fields
-        .get(name)
-        .and_then(EditorHostValue::as_str)
-        .map(str::to_string)
+pub(crate) fn object_string_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<String> {
+    fields.get(name).and_then(EditorHostValue::as_str).map(str::to_string)
 }
 
-pub(crate) fn object_list_string_field(
-    fields: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Option<Vec<String>> {
+pub(crate) fn object_list_string_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<Vec<String>> {
     let EditorHostValue::List(values) = fields.get(name)? else {
         return None;
     };
-    values
-        .iter()
-        .map(|value| value.as_str().map(str::to_string))
-        .collect()
+    values.iter().map(|value| value.as_str().map(str::to_string)).collect()
 }
 
-pub(crate) fn object_bool_field(
-    fields: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Option<bool> {
+pub(crate) fn object_bool_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<bool> {
     fields.get(name).and_then(EditorHostValue::as_bool)
 }
 
-pub(crate) fn object_i64_field(
-    fields: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Option<i64> {
+pub(crate) fn object_i64_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<i64> {
     fields.get(name).and_then(EditorHostValue::as_i64)
 }
 
-pub(crate) fn object_f64_field(
-    fields: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Option<f64> {
+pub(crate) fn object_f64_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<f64> {
     fields.get(name).and_then(EditorHostValue::as_f64)
 }
 
@@ -322,10 +272,7 @@ pub fn f32_arg(
         _ => value.as_f64().map(|value| value as f32).ok_or_else(|| {
             EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
-                format!(
-                    "Route '{}' requires argument '{name}' to be a number.",
-                    request.api
-                ),
+                format!("Route '{}' requires argument '{name}' to be a number.", request.api),
             )
         }),
     }
@@ -353,10 +300,7 @@ pub(crate) fn fixed_f32_arg(
                 value.as_f64().map(|value| value as f32).ok_or_else(|| {
                     EditorHostResponse::error(
                         EditorHostErrorKind::InvalidArguments,
-                        format!(
-                            "Route '{}' requires numeric values in argument '{name}'.",
-                            request.api
-                        ),
+                        format!("Route '{}' requires numeric values in argument '{name}'.", request.api),
                     )
                 })
             })

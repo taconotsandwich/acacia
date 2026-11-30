@@ -10,9 +10,7 @@ use acacia_dev_support::workspace_metadata;
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
-pub use feature_gate::{
-    FeaturePredicate, GatedModule, MacroLibraries, ModuleTest, possibly_contains_test,
-};
+pub use feature_gate::{FeaturePredicate, GatedModule, MacroLibraries, ModuleTest, possibly_contains_test};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum InventoryKind {
@@ -118,9 +116,7 @@ impl CargoInventory {
     }
 
     #[cfg(test)]
-    pub fn workspace_source_cfg_roots(
-        root: &Path,
-    ) -> Result<Vec<(String, String, Option<FeaturePredicate>)>, String> {
+    pub fn workspace_source_cfg_roots(root: &Path) -> Result<Vec<(String, String, Option<FeaturePredicate>)>, String> {
         let metadata = workspace_metadata(root)?;
         let mut roots = Vec::new();
         for package in metadata
@@ -132,11 +128,7 @@ impl CargoInventory {
             for target in &package.targets {
                 let parsed = FeaturePredicate::load(target.src_path.as_std_path(), &features)?;
                 if parsed.has_crate_cfg {
-                    roots.push((
-                        package.name.to_string(),
-                        target.name.clone(),
-                        parsed.predicate,
-                    ));
+                    roots.push((package.name.to_string(), target.name.clone(), parsed.predicate));
                 }
             }
         }
@@ -187,10 +179,7 @@ impl CargoInventory {
                 InventoryPackage {
                     features: package.features.clone(),
                     dependency_features: dependency_features(package),
-                    dependency_available_features: dependency_available_features(
-                        package,
-                        workspace_features,
-                    ),
+                    dependency_available_features: dependency_available_features(package, workspace_features),
                     targets,
                 },
             )
@@ -230,14 +219,13 @@ struct ManifestTargetSettings {
 impl ManifestTargetSettings {
     fn load(package: &Package) -> Result<Self, String> {
         let path = package.manifest_path.as_std_path();
-        let text = std::fs::read_to_string(path)
-            .map_err(|error| format!("read {}: {error}", path.display()))?;
+        let text = std::fs::read_to_string(path).map_err(|error| format!("read {}: {error}", path.display()))?;
         Self::parse(path, &text)
     }
 
     fn parse(path: &Path, text: &str) -> Result<Self, String> {
-        let manifest = toml::from_str::<toml::Value>(text)
-            .map_err(|error| format!("parse {}: {error}", path.display()))?;
+        let manifest =
+            toml::from_str::<toml::Value>(text).map_err(|error| format!("parse {}: {error}", path.display()))?;
         let mut settings = Self::default();
         if let Some(library) = manifest.get("lib") {
             let library = library
@@ -267,19 +255,13 @@ impl ManifestTargetSettings {
         let Some(value) = manifest.get(section) else {
             return Ok(());
         };
-        let targets = value.as_array().ok_or_else(|| {
-            format!(
-                "parse {}: `[[{section}]]` must be an array of tables",
-                path.display()
-            )
-        })?;
+        let targets = value
+            .as_array()
+            .ok_or_else(|| format!("parse {}: `[[{section}]]` must be an array of tables", path.display()))?;
         for target in targets {
-            let table = target.as_table().ok_or_else(|| {
-                format!(
-                    "parse {}: `[[{section}]]` entry must be a table",
-                    path.display()
-                )
-            })?;
+            let table = target
+                .as_table()
+                .ok_or_else(|| format!("parse {}: `[[{section}]]` entry must be a table", path.display()))?;
             let bench = optional_bool(table, "bench", &format!("[[{section}]]"), path)?;
             let harness = optional_bool(table, "harness", &format!("[[{section}]]"), path)?;
             if bench.is_none() && harness.is_none() {
@@ -339,9 +321,7 @@ impl ManifestTargetSettings {
         let key = match kind {
             InventoryKind::Library => return self.library_harness.unwrap_or(true),
             InventoryKind::Binary => ManifestTargetKind::Binary,
-            InventoryKind::IntegrationTest | InventoryKind::CustomHarness => {
-                ManifestTargetKind::IntegrationTest
-            }
+            InventoryKind::IntegrationTest | InventoryKind::CustomHarness => ManifestTargetKind::IntegrationTest,
             InventoryKind::Example => ManifestTargetKind::Example,
             InventoryKind::Bench => ManifestTargetKind::Bench,
             InventoryKind::CustomBuild | InventoryKind::Unsupported(_) => return false,
@@ -353,21 +333,13 @@ impl ManifestTargetSettings {
     }
 }
 
-fn optional_bool(
-    table: &toml::value::Table,
-    key: &str,
-    target: &str,
-    path: &Path,
-) -> Result<Option<bool>, String> {
+fn optional_bool(table: &toml::value::Table, key: &str, target: &str, path: &Path) -> Result<Option<bool>, String> {
     table
         .get(key)
         .map(|value| {
-            value.as_bool().ok_or_else(|| {
-                format!(
-                    "parse {}: `{target}.{key}` must be a boolean",
-                    path.display()
-                )
-            })
+            value
+                .as_bool()
+                .ok_or_else(|| format!("parse {}: `{target}.{key}` must be a boolean", path.display()))
         })
         .transpose()
 }
@@ -403,13 +375,11 @@ fn dependency_available_features(
         if unresolved.contains(&alias) {
             continue;
         }
-        let workspace_package =
-            workspace_features
-                .get(dependency.name.as_str())
-                .filter(|workspace_package| {
-                    dependency.path.as_ref().map(|path| path.as_std_path())
-                        == Some(workspace_package.root.as_path())
-                });
+        let workspace_package = workspace_features
+            .get(dependency.name.as_str())
+            .filter(|workspace_package| {
+                dependency.path.as_ref().map(|path| path.as_std_path()) == Some(workspace_package.root.as_path())
+            });
         let Some(workspace_package) = workspace_package else {
             dependencies.remove(&alias);
             unresolved.insert(alias);
@@ -431,11 +401,7 @@ fn inventory_target(
     package_features: &BTreeSet<String>,
     libraries: &MacroLibraries,
 ) -> Result<InventoryTarget, String> {
-    let mut target_kinds = target
-        .kind
-        .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
+    let mut target_kinds = target.kind.iter().map(ToString::to_string).collect::<Vec<_>>();
     target_kinds.sort();
     target_kinds.dedup();
     let target_kind = target_kinds.join("+");
@@ -462,11 +428,7 @@ fn inventory_target(
     let uses_libtest_harness = settings.uses_libtest_harness(&kind, &target.name);
     let source_gate = FeaturePredicate::load(target.src_path.as_std_path(), package_features)?;
     let (module_feature_gates, ungated_tests) = if kind == InventoryKind::IntegrationTest {
-        FeaturePredicate::load_module_gates(
-            target.src_path.as_std_path(),
-            package_features,
-            libraries,
-        )?
+        FeaturePredicate::load_module_gates(target.src_path.as_std_path(), package_features, libraries)?
     } else {
         (BTreeMap::new(), Vec::new())
     };

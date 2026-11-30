@@ -9,10 +9,7 @@ const RATE: u32 = 48_000;
 fn benchmark_suite(criterion: &mut Criterion<Instructions>) {
     let mut analyzer = ConstantQAnalyzer::new(&ConstantQOptions::default(), RATE, None).unwrap();
     let samples: Vec<f32> = (0..RATE)
-        .map(|frame| {
-            (0.5 * (std::f64::consts::TAU * 440.0 * f64::from(frame) / f64::from(RATE) + 0.3).cos())
-                as f32
-        })
+        .map(|frame| (0.5 * (std::f64::consts::TAU * 440.0 * f64::from(frame) / f64::from(RATE) + 0.3).cos()) as f32)
         .collect();
     let mut group = criterion.benchmark_group("audio-constant-q");
     criterion_case!(group, "audio.constant-q.default", |bencher| {

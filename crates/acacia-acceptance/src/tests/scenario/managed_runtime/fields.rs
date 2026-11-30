@@ -7,8 +7,8 @@ use super::{
     worker::ManagedWorkerScenario,
 };
 use crate::scenario::reviewed_managed::{
-    FieldIdentityArtifact, ManagedNegativeControlArtifact, ManagedWorkerArtifact,
-    ManagedWorkerCase, ManagedWorkerResult, publish_worker_result, worker_paths,
+    FieldIdentityArtifact, ManagedNegativeControlArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
+    ManagedWorkerResult, publish_worker_result, worker_paths,
 };
 
 pub(super) const AUTHORED_HEALTH: i32 = 137;
@@ -48,10 +48,7 @@ fn real_managed_fields_match_native_storage_and_reject_invalid_boundaries() {
             assert_eq!(layout_fingerprint, FIELD_LAYOUT_FINGERPRINT);
             assert_eq!(blob_size, 8);
             assert_eq!(blob_alignment, 4);
-            assert_eq!(
-                fixed_fields,
-                [fixed_field("Health", 1, 0), fixed_field("Speed", 0, 4),]
-            );
+            assert_eq!(fixed_fields, [fixed_field("Health", 1, 0), fixed_field("Speed", 0, 4),]);
             assert_eq!(
                 dynamic_fields,
                 [FieldIdentityArtifact {
@@ -108,11 +105,7 @@ fn assert_negative_controls(controls: Vec<ManagedNegativeControlArtifact>) {
     }
     assert_eq!(controls[0].error_class, "registration-commit-quarantined");
     assert!(controls[0].error_message.contains(FIELD_SCRIPT_NAME));
-    assert!(
-        controls[0]
-            .error_message
-            .contains("uses layout fingerprint")
-    );
+    assert!(controls[0].error_message.contains("uses layout fingerprint"));
     assert!(controls[0].error_message.contains("0xcd4a516f8e521c97"));
     assert!(controls[0].error_message.contains("0xcd4a516f8e521c96"));
     assert_eq!(controls[1].error_class, "registration-commit-quarantined");
@@ -125,11 +118,7 @@ fn assert_negative_controls(controls: Vec<ManagedNegativeControlArtifact>) {
             .error_message
             .contains("Acacia.Engine.GeneratedRuntimeBootstrap")
     );
-    assert!(
-        controls[2]
-            .error_message
-            .contains("InitializeForAcaciaHost")
-    );
+    assert!(controls[2].error_message.contains("InitializeForAcaciaHost"));
 }
 
 #[test]
@@ -138,10 +127,7 @@ fn managed_field_boundary_worker() {
     let (root, result_path, clock) = worker_paths();
     let mut harness = ManagedRuntimeHarness::open(&root, clock);
     let authored = Table::from([
-        (
-            "Health".to_owned(),
-            Value::Integer(i64::from(AUTHORED_HEALTH)),
-        ),
+        ("Health".to_owned(), Value::Integer(i64::from(AUTHORED_HEALTH))),
         ("Speed".to_owned(), Value::Float(f64::from(AUTHORED_SPEED))),
         ("Label".to_owned(), Value::String(AUTHORED_LABEL.to_owned())),
     ]);
@@ -159,8 +145,7 @@ fn managed_field_boundary_worker() {
 
     let (managed_health, managed_speed_bits, managed_label) =
         decode_managed_field_observation(&harness.evidence_bytes());
-    let (native_health, native_speed_bits, native_label) =
-        native_field_projection(&harness, entity, type_id);
+    let (native_health, native_speed_bits, native_label) = native_field_projection(&harness, entity, type_id);
     let (layout_fingerprint, blob_size, blob_alignment, fixed_fields, dynamic_fields) =
         field_identity_projection(&harness, type_id);
     let negative_controls = run_negative_controls(&mut harness, entity, type_id);
@@ -183,13 +168,7 @@ fn managed_field_boundary_worker() {
         negative_controls,
     };
     let teardown = harness.finish(1);
-    let artifact = ManagedWorkerArtifact::new(
-        ManagedWorkerCase::FieldBoundary,
-        clock,
-        producer,
-        result,
-        teardown,
-    );
+    let artifact = ManagedWorkerArtifact::new(ManagedWorkerCase::FieldBoundary, clock, producer, result, teardown);
     publish_worker_result(&result_path, &artifact);
 }
 
@@ -205,8 +184,7 @@ fn decode_managed_field_observation(bytes: &[u8]) -> (i32, u32, String) {
     assert!(label_length >= 0);
     let label_length = label_length as usize;
     assert_eq!(bytes.len(), 16 + label_length);
-    let label =
-        String::from_utf8(bytes[16..].to_vec()).expect("managed Label observation must be UTF-8");
+    let label = String::from_utf8(bytes[16..].to_vec()).expect("managed Label observation must be UTF-8");
     (health, speed_bits, label)
 }
 
@@ -219,9 +197,7 @@ fn native_field_projection(
         .app
         .world
         .resource::<acacia_scripting_core::ManagedScriptStore>();
-    let entry = store
-        .get(entity, type_id)
-        .expect("attached managed field storage");
+    let entry = store.get(entity, type_id).expect("attached managed field storage");
     let fixed = entry.fixed_fields();
     assert_eq!(fixed.len(), 8);
     let health = i32::from_le_bytes(fixed[0..4].try_into().expect("native Health bytes"));
@@ -246,20 +222,12 @@ fn decode_dynamic_string(bytes: &[u8]) -> String {
 fn field_identity_projection(
     harness: &ManagedRuntimeHarness,
     type_id: ScriptTypeId,
-) -> (
-    u64,
-    u32,
-    u32,
-    Vec<FieldIdentityArtifact>,
-    Vec<FieldIdentityArtifact>,
-) {
+) -> (u64, u32, u32, Vec<FieldIdentityArtifact>, Vec<FieldIdentityArtifact>) {
     let field_map = harness
         .app
         .world
         .resource::<acacia_script_fields::field_map::FieldMapResource>();
-    let entry = field_map
-        .get_by_id(type_id.0)
-        .expect("field boundary metadata");
+    let entry = field_map.get_by_id(type_id.0).expect("field boundary metadata");
     let fixed = entry
         .fields
         .iter()

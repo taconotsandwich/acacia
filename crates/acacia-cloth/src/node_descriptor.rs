@@ -25,11 +25,7 @@ fn cloth_descriptor() -> desc::ComponentDescriptor {
         // to simulate. Declaring it as an `AssetRef` is what makes the node
         // loader fetch the mesh as a dependency of the node -- the collector
         // reads the descriptor's field type, not the Rust one.
-        field(
-            "mesh",
-            "Mesh",
-            desc::FieldType::AssetRef { asset_type: None },
-        ),
+        field("mesh", "Mesh", desc::FieldType::AssetRef { asset_type: None }),
         hidden_runtime_field(
             "particles",
             "Particles",
@@ -88,18 +84,10 @@ fn cloth_descriptor() -> desc::ComponentDescriptor {
                 }),
             },
         ),
-        field(
-            "stretch_stiffness",
-            "Stretch Stiffness",
-            desc::FieldType::F32,
-        ),
+        field("stretch_stiffness", "Stretch Stiffness", desc::FieldType::F32),
         field("bend_stiffness", "Bend Stiffness", desc::FieldType::F32),
         field("damping", "Damping", desc::FieldType::F32),
-        field(
-            "external_acceleration",
-            "External Acceleration",
-            desc::FieldType::Vec3,
-        ),
+        field("external_acceleration", "External Acceleration", desc::FieldType::Vec3),
         field("use_gravity", "Use Gravity", desc::FieldType::Bool),
         field("gravity", "Gravity", desc::FieldType::Vec3),
         field("friction", "Friction", desc::FieldType::F32),
@@ -118,19 +106,11 @@ fn cloth_descriptor() -> desc::ComponentDescriptor {
     descriptor
 }
 
-fn field(
-    name: &'static str,
-    _display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
+fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
 }
 
-fn hidden_runtime_field(
-    name: &'static str,
-    display_name: &'static str,
-    ty: desc::FieldType,
-) -> desc::FieldDescriptor {
+fn hidden_runtime_field(name: &'static str, display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     let mut field = field(name, display_name, ty);
     field.visibility = desc::FieldVisibility::hidden_runtime();
     field

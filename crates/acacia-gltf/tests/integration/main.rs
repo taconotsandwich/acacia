@@ -22,9 +22,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{
-    ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult, Importer,
-};
+use acacia_asset::{ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult, Importer};
 use acacia_core::AssetId;
 use acacia_gltf::GltfImporter;
 use acacia_import_test_support::test_execute_request;
@@ -47,10 +45,7 @@ fn import_context(source: &Path, cache: &Path) -> ImportExecuteRequest {
     import_context_with_settings(
         source,
         cache,
-        acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(
-            true,
-        ))
-        .defaults(),
+        acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(true)).defaults(),
     )
 }
 
@@ -64,10 +59,7 @@ fn import_context_with_settings(
     test_execute_request(&GltfImporter, &request, &analysis, cache)
 }
 
-fn analyze_request(
-    source: &Path,
-    settings: acacia_asset::ImporterSettings,
-) -> ImportAnalyzeRequest {
+fn analyze_request(source: &Path, settings: acacia_asset::ImporterSettings) -> ImportAnalyzeRequest {
     let source = source.canonicalize().unwrap();
     let asset_root = source.parent().unwrap().to_owned();
     let asset_id = AssetId::new();
@@ -88,10 +80,7 @@ fn analyze_request(
 fn import_path(source: &Path) -> Result<Imported, acacia_asset::AssetRegistryError> {
     import_path_with_settings(
         source,
-        acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(
-            true,
-        ))
-        .defaults(),
+        acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(true)).defaults(),
     )
 }
 
@@ -157,12 +146,8 @@ fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
 fn contains_float(value: &acacia_asset::ImporterSettingValue, expected: f64) -> bool {
     match value {
         acacia_asset::ImporterSettingValue::Float(value) => (*value - expected).abs() < 1e-6,
-        acacia_asset::ImporterSettingValue::Array(values) => {
-            values.iter().any(|value| contains_float(value, expected))
-        }
-        acacia_asset::ImporterSettingValue::Table(table) => {
-            table.values().any(|value| contains_float(value, expected))
-        }
+        acacia_asset::ImporterSettingValue::Array(values) => values.iter().any(|value| contains_float(value, expected)),
+        acacia_asset::ImporterSettingValue::Table(table) => table.values().any(|value| contains_float(value, expected)),
         _ => false,
     }
 }
@@ -224,10 +209,7 @@ fn triangle_glb() -> Vec<u8> {
     push_indices(&mut bin, &[0, 1, 2]);
     pad_to_four(&mut bin);
     let pos_off = bin.len();
-    push_positions(
-        &mut bin,
-        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-    );
+    push_positions(&mut bin, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
 
     let json = format!(
         r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],
@@ -255,15 +237,9 @@ fn two_primitive_glb() -> Vec<u8> {
     push_indices(&mut bin, &[0, 1, 2]);
     pad_to_four(&mut bin);
     let pos_a_off = bin.len();
-    push_positions(
-        &mut bin,
-        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-    );
+    push_positions(&mut bin, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
     let pos_b_off = bin.len();
-    push_positions(
-        &mut bin,
-        &[[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 1.0]],
-    );
+    push_positions(&mut bin, &[[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 1.0]]);
 
     let json = format!(
         r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],
@@ -318,15 +294,9 @@ fn unskinned_morph_animation_glb() -> Vec<u8> {
     push_indices(&mut bin, &[0, 1, 2]);
     pad_to_four(&mut bin);
     let position_offset = bin.len();
-    push_positions(
-        &mut bin,
-        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-    );
+    push_positions(&mut bin, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
     let morph_offset = bin.len();
-    push_positions(
-        &mut bin,
-        &[[0.0, 0.0, 0.0], [0.2, 0.0, 0.0], [0.0, 0.2, 0.0]],
-    );
+    push_positions(&mut bin, &[[0.0, 0.0, 0.0], [0.2, 0.0, 0.0], [0.0, 0.2, 0.0]]);
     let time_offset = bin.len();
     for value in [0.0f32, 1.0] {
         bin.extend_from_slice(&value.to_le_bytes());
@@ -402,15 +372,9 @@ fn same_named_morphs_on_two_nodes_glb() -> Vec<u8> {
     push_indices(&mut bin, &[0, 1, 2]);
     pad_to_four(&mut bin);
     let position_offset = bin.len();
-    push_positions(
-        &mut bin,
-        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-    );
+    push_positions(&mut bin, &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
     let morph_offset = bin.len();
-    push_positions(
-        &mut bin,
-        &[[0.0, 0.0, 0.0], [0.2, 0.0, 0.0], [0.0, 0.2, 0.0]],
-    );
+    push_positions(&mut bin, &[[0.0, 0.0, 0.0], [0.2, 0.0, 0.0], [0.0, 0.2, 0.0]]);
     let time_offset = bin.len();
     for value in [0.0f32, 1.0] {
         bin.extend_from_slice(&value.to_le_bytes());

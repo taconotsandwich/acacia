@@ -22,9 +22,7 @@ fn constant_bits(values: &[acacia_rhi::PipelineConstant]) -> Vec<(u32, ConstantB
                     acacia_rhi::PipelineConstantValue::I32(value) => ConstantBits::I32(value),
                     acacia_rhi::PipelineConstantValue::U32(value) => ConstantBits::U32(value),
                     acacia_rhi::PipelineConstantValue::F16(value) => ConstantBits::F16(value),
-                    acacia_rhi::PipelineConstantValue::F32(value) => {
-                        ConstantBits::F32(value.to_bits())
-                    }
+                    acacia_rhi::PipelineConstantValue::F32(value) => ConstantBits::F32(value.to_bits()),
                 },
             )
         })
@@ -81,11 +79,7 @@ impl RenderPipelineRequest {
             bits
         });
         let key = RenderKey {
-            layouts: layout
-                .retained
-                .iter()
-                .map(|layout| layout.entries.clone())
-                .collect(),
+            layouts: layout.retained.iter().map(|layout| layout.entries.clone()).collect(),
             vertex: desc.vertex.module.identity,
             vertex_constants,
             fragment_constants,
@@ -104,10 +98,7 @@ impl RenderPipelineRequest {
 
     pub(super) fn check_device(&self, gpu: &GpuDevice) -> Result<(), GpuError> {
         if self._vertex.on_device(gpu)
-            && self
-                ._fragment
-                .as_ref()
-                .is_none_or(|shader| shader.on_device(gpu))
+            && self._fragment.as_ref().is_none_or(|shader| shader.on_device(gpu))
             && self._layouts.iter().all(|layout| layout.on_device(gpu))
         {
             Ok(())
@@ -161,11 +152,7 @@ impl ComputeRequest {
         let constants = constant_bits(&comparison.constants);
         comparison.constants.clear();
         let key = ComputeKey {
-            layouts: layout
-                .retained
-                .iter()
-                .map(|layout| layout.entries.clone())
-                .collect(),
+            layouts: layout.retained.iter().map(|layout| layout.entries.clone()).collect(),
             shader: desc.module.identity,
             constants,
             descriptor: comparison,

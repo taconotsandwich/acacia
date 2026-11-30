@@ -2,9 +2,9 @@ use super::*;
 use crate::AudioMixer;
 use crate::command_capture::AudioCommandReplay;
 use acacia_audio_analysis::{
-    AudioAnalyzer, ConstantQOptions, ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode,
-    EnvelopeOptions, EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot, SpectrumAnalyzer,
-    SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
+    AudioAnalyzer, ConstantQOptions, ConstantQSnapshot, EnvelopeAnalyzer, EnvelopeMode, EnvelopeOptions,
+    EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot, SpectrumAnalyzer, SpectrumOptions, SpectrumSnapshot,
+    SpectrumWindow,
 };
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
@@ -34,9 +34,7 @@ impl Measurements {
     fn assert_replay(&self, replay: &AudioCommandReplay, ids: &[u64]) {
         // The mixer slots are spectrum, loudness, constant-Q, then envelope.
         let mut spectrum = SpectrumSnapshot::default();
-        let spectrum = replay
-            .read_spectrum(ids[0], &mut spectrum)
-            .then_some(spectrum);
+        let spectrum = replay.read_spectrum(ids[0], &mut spectrum).then_some(spectrum);
         assert_eq!(spectrum, self.spectrum);
         assert_eq!(replay.loudness(ids[1]), self.loudness);
         assert_eq!(replay.envelope(ids[3]), self.envelope);
@@ -46,9 +44,7 @@ impl Measurements {
             .then_some(histogram);
         assert_eq!(histogram, self.histogram);
         let mut constant_q = ConstantQSnapshot::default();
-        let constant_q = replay
-            .read_constant_q(ids[2], &mut constant_q)
-            .then_some(constant_q);
+        let constant_q = replay.read_constant_q(ids[2], &mut constant_q).then_some(constant_q);
         assert_eq!(constant_q, self.constant_q);
     }
 }
@@ -139,17 +135,9 @@ fn command_capture_checkpoint_restores_analyzer_publications_histories_and_pendi
         assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
         assert_eq!(log.status.unavailable, 0);
         assert_eq!(log.status.missed_input_observations, 0);
-        let ids: Vec<_> = log
-            .checkpoint
-            .as_ref()
-            .unwrap()
-            .analyzers()
-            .map(|a| a.id)
-            .collect();
+        let ids: Vec<_> = log.checkpoint.as_ref().unwrap().analyzers().map(|a| a.id).collect();
         assert_eq!(ids.len(), 4);
-        let replay =
-            AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default())
-                .unwrap();
+        let replay = AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
         before.assert_replay(&replay, &ids);
         drop(replay);
         let replay = analyzers::replay_finished(log.clone(), &run.samples);
@@ -234,10 +222,7 @@ fn command_capture_checkpoint_accounts_for_analyzer_history_before_writing() {
     run.render(3);
     capture.stop();
     let log = capture.snapshot();
-    assert_eq!(
-        log.status.checkpoint,
-        AudioCheckpointStatus::CapacityExceeded
-    );
+    assert_eq!(log.status.checkpoint, AudioCheckpointStatus::CapacityExceeded);
     assert_eq!(log.status.checkpoint_bytes, 4096);
     assert!(log.checkpoint.is_none());
     let mut reading = SpectrumSnapshot::default();
@@ -260,8 +245,7 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
             },
         )
         .unwrap();
-    let (mut transition, ready, _) =
-        transitions::waiting(old, 193, true, TransitionLatePolicy::WaitForReady);
+    let (mut transition, ready, _) = transitions::waiting(old, 193, true, TransitionLatePolicy::WaitForReady);
     let options = EnvelopeOptions {
         hop_size: 13,
         ..Default::default()
@@ -270,9 +254,7 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
     prepared.analyze(&[0.33; 37], 1, 48000, 0);
     let pending_read = prepared.shared();
     transition.voices[0].as_mut().unwrap().pcm[3] = Some(Box::new(prepared));
-    run.audio
-        .try_send(AudioCommand::TransitionGroup(transition))
-        .unwrap();
+    run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     let mut readers = Vec::new();
     for id in [old, scheduled] {
         let analyzer = EnvelopeAnalyzer::new(&options, 48000, None).unwrap();
@@ -301,8 +283,7 @@ fn command_capture_checkpoint_keeps_analyzers_on_active_scheduled_and_pending_vo
     assert_eq!(saved.transitions.iter().flatten().count(), 1);
     let ids: Vec<_> = saved.analyzers().map(|analyzer| analyzer.id).collect();
     assert_eq!(ids.len(), 3);
-    let mut replay =
-        AudioCommandReplay::new(log, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let mut replay = AudioCommandReplay::new(log, &acacia_audio_core::AudioMemory::default()).unwrap();
     for (id, expected) in ids.iter().zip(before) {
         assert_eq!(replay.envelope(*id), expected);
     }
@@ -325,13 +306,7 @@ fn command_capture_checkpoint_retains_fresh_analyzers_without_rendering() {
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
-    let ids: Vec<_> = log
-        .checkpoint
-        .as_ref()
-        .unwrap()
-        .analyzers()
-        .map(|a| a.id)
-        .collect();
+    let ids: Vec<_> = log.checkpoint.as_ref().unwrap().analyzers().map(|a| a.id).collect();
     let replay = AudioCommandReplay::new(log, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert!(replay.is_finished());
     before.assert_replay(&replay, &ids);

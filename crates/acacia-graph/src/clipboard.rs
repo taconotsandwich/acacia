@@ -3,10 +3,7 @@ use std::collections::HashSet;
 use acacia_api_desc::DescriptorRef;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphNode, GraphNote, GraphVariable,
-    OpaqueTable,
-};
+use crate::{GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphNode, GraphNote, GraphVariable, OpaqueTable};
 
 pub const GRAPH_CLIPBOARD_MIME: &str = "application/x-acacia-graph+toml";
 pub const GRAPH_CLIPBOARD_VERSION: u32 = 1;
@@ -57,10 +54,7 @@ impl GraphFragment {
     /// Document order is preserved so the result is deterministic. The fragment
     /// inherits the document's domain, keeping this domain-agnostic: it makes no
     /// assumptions about node kinds or port semantics.
-    pub fn from_selection(
-        document: &GraphDocument,
-        selection: impl IntoIterator<Item = GraphElementId>,
-    ) -> Self {
+    pub fn from_selection(document: &GraphDocument, selection: impl IntoIterator<Item = GraphElementId>) -> Self {
         let mut nodes = HashSet::new();
         let mut variables = HashSet::new();
         let mut groups = HashSet::new();

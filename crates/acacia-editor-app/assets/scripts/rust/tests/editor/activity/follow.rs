@@ -193,20 +193,14 @@ fn a_log_filled_while_it_shows_stays_at_its_newest_entry() {
     let (mut app, thread, canvas) = fixture();
     app.world.insert_resource(acacia_app::Time::new());
     show(&mut app, "log");
-    thread
-        .handle()
-        .with_session(|session| session.clear_console())
-        .unwrap();
+    thread.handle().with_session(|session| session.clear_console()).unwrap();
     run_until_idle(&mut app);
     for step in 0..12 {
         thread
             .handle()
             .with_session(move |session| {
                 for index in 0..3 {
-                    session.push_console_entry(ConsoleEntry::info(
-                        format!("Entry {step}.{index}"),
-                        "test",
-                    ));
+                    session.push_console_entry(ConsoleEntry::info(format!("Entry {step}.{index}"), "test"));
                 }
             })
             .unwrap();
@@ -238,19 +232,13 @@ fn a_log_hidden_while_it_follows_shows_its_newest_entry_again() {
                 .handle()
                 .with_session(move |session| {
                     for index in entries {
-                        session.push_console_entry(ConsoleEntry::info(
-                            format!("Entry {index}"),
-                            "test",
-                        ));
+                        session.push_console_entry(ConsoleEntry::info(format!("Entry {index}"), "test"));
                     }
                 })
                 .unwrap();
         };
         show(&mut app, "log");
-        thread
-            .handle()
-            .with_session(|session| session.clear_console())
-            .unwrap();
+        thread.handle().with_session(|session| session.clear_console()).unwrap();
         push(0..30);
         run_until_idle(&mut app);
         run_until_idle(&mut app);
@@ -290,19 +278,13 @@ fn a_log_shown_again_as_its_hidden_move_is_reported_follows_its_newest_entry() {
                 .handle()
                 .with_session(move |session| {
                     for index in entries {
-                        session.push_console_entry(ConsoleEntry::info(
-                            format!("Entry {index}"),
-                            "test",
-                        ));
+                        session.push_console_entry(ConsoleEntry::info(format!("Entry {index}"), "test"));
                     }
                 })
                 .unwrap();
         };
         show(&mut app, "log");
-        thread
-            .handle()
-            .with_session(|session| session.clear_console())
-            .unwrap();
+        thread.handle().with_session(|session| session.clear_console()).unwrap();
         push(0..30);
         run_until_idle(&mut app);
         run_until_idle(&mut app);

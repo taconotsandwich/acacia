@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use acacia_asset::{
     AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportManifest, ImportProgressSink, ImportRecord, ImportResult,
-    ManifestOutput, ProjectImportPreparedSavepoint, ProjectImportSavepoint, Sha256Digest,
+    ImportExecuteRequest, ImportManifest, ImportProgressSink, ImportRecord, ImportResult, ManifestOutput,
+    ProjectImportPreparedSavepoint, ProjectImportSavepoint, Sha256Digest,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
@@ -53,11 +53,7 @@ impl PendingImportExecution {
             None
         } else if let Some(action_cache) = &self.action_cache {
             action_cache
-                .fetch(
-                    &self.execution.action,
-                    &self.manifest,
-                    self.savepoint.output_dir(),
-                )
+                .fetch(&self.execution.action, &self.manifest, self.savepoint.output_dir())
                 .map_err(|error| {
                     action_failure(
                         &self.source_path,
@@ -65,9 +61,7 @@ impl PendingImportExecution {
                         &self.execution.action,
                         ImportFailurePhase::Evaluation,
                         ImportFailureKind::StoreRejected,
-                        AssetRegistryError::Import(format!(
-                            "shared action cache fetch failed: {error}"
-                        )),
+                        AssetRegistryError::Import(format!("shared action cache fetch failed: {error}")),
                     )
                 })?
         } else {
@@ -75,9 +69,7 @@ impl PendingImportExecution {
         };
 
         match cached {
-            Some(CachedImport { record, result }) => {
-                self.resolve(importer_registry, result, Some(record), false)
-            }
+            Some(CachedImport { record, result }) => self.resolve(importer_registry, result, Some(record), false),
             None if !self.force && self.local_current.is_some() => {
                 let local_current = self
                     .local_current
@@ -86,11 +78,7 @@ impl PendingImportExecution {
                 self.seed_local_current(importer_registry, local_current)
             }
             None => {
-                let result = importer_registry.execute(
-                    &self.execution.importer_id,
-                    &self.request,
-                    progress,
-                )?;
+                let result = importer_registry.execute(&self.execution.importer_id, &self.request, progress)?;
                 self.resolve(importer_registry, result, None, true)
             }
         }
@@ -143,17 +131,16 @@ impl PendingImportExecution {
                     error,
                 )
             })?;
-        let staged_outputs =
-            validate_result_outputs(asset_id, &import_result).map_err(|error| {
-                action_failure(
-                    &source_path,
-                    action.target(),
-                    &action,
-                    invalid_output_phase,
-                    ImportFailureKind::InvalidOutput,
-                    error,
-                )
-            })?;
+        let staged_outputs = validate_result_outputs(asset_id, &import_result).map_err(|error| {
+            action_failure(
+                &source_path,
+                action.target(),
+                &action,
+                invalid_output_phase,
+                ImportFailureKind::InvalidOutput,
+                error,
+            )
+        })?;
         let prepared = savepoint.prepare(&staged_outputs).map_err(|error| {
             action_failure(
                 &source_path,
@@ -185,10 +172,7 @@ impl PendingImportExecution {
             .zip(staged_outputs.iter())
             .map(|((output, prepared_output), staged_path)| {
                 let object_sha256 = prepared_output.object_sha256().clone();
-                paths_by_asset.insert(
-                    output.asset_id,
-                    (object_sha256.clone(), staged_path.clone()),
-                );
+                paths_by_asset.insert(output.asset_id, (object_sha256.clone(), staged_path.clone()));
                 ManifestOutput {
                     asset_id: output.asset_id,
                     subasset: output.subasset,
@@ -225,17 +209,16 @@ impl PendingImportExecution {
             .get(&source_key)
             .expect("the validated import record was inserted")
             .clone();
-        let canonical_paths =
-            canonical_output_paths(&record, &paths_by_asset).map_err(|error| {
-                action_failure(
-                    &source_path,
-                    record.action.target(),
-                    &record.action,
-                    invalid_output_phase,
-                    ImportFailureKind::InvalidOutput,
-                    error,
-                )
-            })?;
+        let canonical_paths = canonical_output_paths(&record, &paths_by_asset).map_err(|error| {
+            action_failure(
+                &source_path,
+                record.action.target(),
+                &record.action,
+                invalid_output_phase,
+                ImportFailureKind::InvalidOutput,
+                error,
+            )
+        })?;
 
         if let Some(cached_record) = cached_record {
             if cached_record != record {
@@ -250,10 +233,7 @@ impl PendingImportExecution {
                     ),
                 ));
             }
-            if local_current
-                .as_ref()
-                .is_some_and(|local| local.record != record)
-            {
+            if local_current.as_ref().is_some_and(|local| local.record != record) {
                 return Err(action_failure(
                     &source_path,
                     record.action.target(),
@@ -261,26 +241,21 @@ impl PendingImportExecution {
                     ImportFailurePhase::Evaluation,
                     ImportFailureKind::InvalidOutput,
                     AssetRegistryError::Import(
-                        "shared action cache hit does not exactly match the current local record"
-                            .to_string(),
+                        "shared action cache hit does not exactly match the current local record".to_string(),
                     ),
                 ));
             }
         } else if let Some(action_cache) = action_cache {
-            action_cache
-                .store(&record, &canonical_paths)
-                .map_err(|error| {
-                    action_failure(
-                        &source_path,
-                        record.action.target(),
-                        &record.action,
-                        ImportFailurePhase::Publication,
-                        ImportFailureKind::StoreRejected,
-                        AssetRegistryError::Import(format!(
-                            "shared action cache store failed: {error}"
-                        )),
-                    )
-                })?;
+            action_cache.store(&record, &canonical_paths).map_err(|error| {
+                action_failure(
+                    &source_path,
+                    record.action.target(),
+                    &record.action,
+                    ImportFailurePhase::Publication,
+                    ImportFailureKind::StoreRejected,
+                    AssetRegistryError::Import(format!("shared action cache store failed: {error}")),
+                )
+            })?;
         }
 
         Ok(ResolvedImport {
@@ -337,18 +312,16 @@ impl PendingImportExecution {
                 "current local import record changed before shared-cache seeding",
             ));
         }
-        apply_record_to_registry(&mut registry, asset_id, &local_current.record).map_err(
-            |error| {
-                action_failure(
-                    &source_path,
-                    action.target(),
-                    &action,
-                    ImportFailurePhase::Evaluation,
-                    ImportFailureKind::InvalidOutput,
-                    error,
-                )
-            },
-        )?;
+        apply_record_to_registry(&mut registry, asset_id, &local_current.record).map_err(|error| {
+            action_failure(
+                &source_path,
+                action.target(),
+                &action,
+                ImportFailurePhase::Evaluation,
+                ImportFailureKind::InvalidOutput,
+                error,
+            )
+        })?;
         let mut validated_manifest = manifest;
         validated_manifest
             .upsert(local_current.record.clone())
@@ -373,13 +346,10 @@ impl PendingImportExecution {
                 &action,
                 ImportFailurePhase::Evaluation,
                 ImportFailureKind::InvalidOutput,
-                AssetRegistryError::Import(
-                    "current local import record is not canonical".to_string(),
-                ),
+                AssetRegistryError::Import("current local import record is not canonical".to_string()),
             ));
         }
-        let action_cache =
-            action_cache.expect("local-current cache seeding requires a configured transport");
+        let action_cache = action_cache.expect("local-current cache seeding requires a configured transport");
         action_cache
             .store(&record, &local_current.object_paths)
             .map_err(|error| {
@@ -389,9 +359,7 @@ impl PendingImportExecution {
                     &action,
                     ImportFailurePhase::Publication,
                     ImportFailureKind::StoreRejected,
-                    AssetRegistryError::Import(format!(
-                        "shared action cache store failed: {error}"
-                    )),
+                    AssetRegistryError::Import(format!("shared action cache store failed: {error}")),
                 )
             })?;
 
@@ -439,12 +407,8 @@ fn verify_action_unchanged(
             ),
         ));
     }
-    let verified_action = importer_registry.materialize_analyzed_action(
-        importer_id,
-        analyze_request,
-        &verified_analysis,
-        manifest,
-    )?;
+    let verified_action =
+        importer_registry.materialize_analyzed_action(importer_id, analyze_request, &verified_analysis, manifest)?;
     if &verified_action != action {
         return Err(action_failure(
             source_path,
@@ -496,9 +460,7 @@ fn validate_result_outputs(
     import_result: &ImportResult,
 ) -> Result<Vec<PathBuf>, AssetRegistryError> {
     if import_result.outputs.is_empty() {
-        return Err(AssetRegistryError::Import(
-            "importer produced no outputs".to_string(),
-        ));
+        return Err(AssetRegistryError::Import("importer produced no outputs".to_string()));
     }
 
     let mut emitted_ids = HashSet::new();
@@ -550,11 +512,7 @@ pub(super) fn apply_record_to_registry(
         match &output.subasset {
             None => registry.set_output_type(asset_id, output.type_name.clone())?,
             Some(fragment) => {
-                registry.register_generated_subasset(
-                    asset_id,
-                    fragment,
-                    output.type_name.clone(),
-                )?;
+                registry.register_generated_subasset(asset_id, fragment, output.type_name.clone())?;
             }
         }
     }

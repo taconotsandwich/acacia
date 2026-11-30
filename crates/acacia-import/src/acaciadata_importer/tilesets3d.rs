@@ -7,9 +7,7 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use super::materials::is_nil_reference;
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed;
-use acacia_import_core::typed_data::{
-    FieldReference, TypedDataImporter, field_error, resolved_reference,
-};
+use acacia_import_core::typed_data::{FieldReference, TypedDataImporter, field_error, resolved_reference};
 
 pub(super) const TILESET_3D_TYPE_NAME: &str = "acacia.tilemap.tileset3d";
 pub(super) const TILESET_3D_ACTION: &str = "resolved-mesh-material-and-preview-references";
@@ -27,10 +25,7 @@ impl TypedDataImporter for Tileset3DImporter {
         format!("type:{TILESET_3D_TYPE_NAME}:{TILESET_3D_ACTION}")
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         tileset3d_references(&source.deserialize()?)
     }
 
@@ -45,9 +40,7 @@ impl TypedDataImporter for Tileset3DImporter {
 
 /// Each preview and collision mesh a tile names, and each part's mesh and
 /// material.
-fn tileset3d_references(
-    value: &acacia_binary::Value,
-) -> Result<Vec<FieldReference>, AssetRegistryError> {
+fn tileset3d_references(value: &acacia_binary::Value) -> Result<Vec<FieldReference>, AssetRegistryError> {
     let mut references = Vec::new();
     let Some(tiles) = value.get("tiles") else {
         return Ok(references);
@@ -85,10 +78,7 @@ fn tileset3d_references(
     Ok(references)
 }
 
-fn nonempty_reference<'a>(
-    value: Option<&'a acacia_binary::Value>,
-    path: &str,
-) -> Result<&'a str, AssetRegistryError> {
+fn nonempty_reference<'a>(value: Option<&'a acacia_binary::Value>, path: &str) -> Result<&'a str, AssetRegistryError> {
     value
         .and_then(acacia_binary::Value::as_str)
         .filter(|reference| !reference.is_empty())
@@ -102,16 +92,12 @@ fn import_tileset3d(
     let mut value: acacia_binary::Value = source.deserialize()?;
     tileset3d_references(&value)?;
 
-    let tiles = value
-        .get_mut("tiles")
-        .and_then(acacia_binary::Value::as_array_mut);
+    let tiles = value.get_mut("tiles").and_then(acacia_binary::Value::as_array_mut);
     for (index, tile) in tiles.into_iter().flatten().enumerate() {
         for field in TILE_REFERENCE_FIELDS {
             resolve_field(ctx, tile, field, &format!("tiles[{index}].{field}"))?;
         }
-        let parts = tile
-            .get_mut("parts")
-            .and_then(acacia_binary::Value::as_array_mut);
+        let parts = tile.get_mut("parts").and_then(acacia_binary::Value::as_array_mut);
         for (part_index, part) in parts.into_iter().flatten().enumerate() {
             for field in PART_REFERENCE_FIELDS {
                 let path = format!("tiles[{index}].parts[{part_index}].{field}");
@@ -139,8 +125,6 @@ fn resolve_field(
     if is_nil_reference(&reference) {
         return Ok(());
     }
-    *slot = resolved_reference(ctx, path, &reference)?
-        .to_string()
-        .into();
+    *slot = resolved_reference(ctx, path, &reference)?.to_string().into();
     Ok(())
 }

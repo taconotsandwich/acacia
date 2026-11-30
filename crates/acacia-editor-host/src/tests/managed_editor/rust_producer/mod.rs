@@ -69,10 +69,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
         editor.component_type,
         "script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D"
     );
-    assert_eq!(
-        editor.editor_type,
-        "AcaciaEditorHostFixture.FixtureCameraFollowEditor"
-    );
+    assert_eq!(editor.editor_type, "AcaciaEditorHostFixture.FixtureCameraFollowEditor");
 
     let processor = document.build_processors.first().unwrap();
     assert_eq!(processor.type_name, "Fixture.Build.StripDebugSymbols");
@@ -88,10 +85,7 @@ fn the_linked_rust_plugin_declares_one_of_each_kind() {
     let page = document.settings_pages.first().unwrap();
     assert_eq!(page.path, "Project/Fixture");
     assert_eq!(page.scope, "user");
-    assert_eq!(
-        page.keywords,
-        vec!["fixture".to_string(), "notes".to_string()]
-    );
+    assert_eq!(page.keywords, vec!["fixture".to_string(), "notes".to_string()]);
 }
 
 #[test]
@@ -126,10 +120,7 @@ fn the_emitted_document_carries_the_managed_field_names() {
         "loadedPluginAssemblies",
     ] {
         let field = format!("\"{key}\":");
-        assert!(
-            json.contains(&field),
-            "the emitted document must carry `{key}`: {json}"
-        );
+        assert!(json.contains(&field), "the emitted document must carry `{key}`: {json}");
     }
 
     assert!(json.contains("\"defaultDockArea\":\"Right\""));

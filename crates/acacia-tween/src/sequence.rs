@@ -1,8 +1,7 @@
 use acacia_ecs::World;
 
 use crate::{
-    TweenBindings, TweenCancellationToken, TweenClip, TweenError, TweenHandle, TweenSettings,
-    handle::TweenWait,
+    TweenBindings, TweenCancellationToken, TweenClip, TweenError, TweenHandle, TweenSettings, handle::TweenWait,
 };
 
 /// Compatibility builder. Every node and playback operation uses the clip runtime.
@@ -74,17 +73,8 @@ impl TweenSequence {
     pub fn play(&mut self, world: &mut World) -> Result<TweenHandle, TweenError> {
         self.play_with(world, &TweenBindings::new())
     }
-    pub fn play_with(
-        &mut self,
-        world: &mut World,
-        bindings: &TweenBindings,
-    ) -> Result<TweenHandle, TweenError> {
-        if self.disposed
-            || self
-                .playback
-                .as_ref()
-                .is_some_and(|handle| handle.is_active(world))
-        {
+    pub fn play_with(&mut self, world: &mut World, bindings: &TweenBindings) -> Result<TweenHandle, TweenError> {
+        if self.disposed || self.playback.as_ref().is_some_and(|handle| handle.is_active(world)) {
             return Err(TweenError::InvalidComposition);
         }
         let handle = self.clip.play_with(world, bindings)?;
@@ -105,8 +95,7 @@ impl TweenSequence {
         bindings: &TweenBindings,
         cancellation: Option<&TweenCancellationToken>,
     ) -> Result<TweenWait, TweenError> {
-        self.play_with(world, bindings)?
-            .wait_async(world, cancellation)
+        self.play_with(world, bindings)?.wait_async(world, cancellation)
     }
     pub fn kill(&self, world: &mut World) -> Result<(), TweenError> {
         if let Some(handle) = &self.playback {

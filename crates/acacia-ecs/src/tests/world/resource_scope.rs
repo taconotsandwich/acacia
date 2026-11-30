@@ -28,15 +28,7 @@ fn scoped_resource_preserves_allocation_and_clone_metadata() {
     assert_eq!(allocations, 0);
     assert_eq!(address, (&*world.resource::<Counter>()) as *const Counter);
     assert_eq!(world.resource::<Counter>().0, 100);
-    assert_eq!(
-        world
-            .resources()
-            .clone_cloneable()
-            .borrow::<Counter>()
-            .unwrap()
-            .0,
-        100
-    );
+    assert_eq!(world.resources().clone_cloneable().borrow::<Counter>().unwrap().0, 100);
 }
 
 #[test]

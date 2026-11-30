@@ -15,8 +15,8 @@ use acacia_rhi::{SharedMemoryHandle, SharedTextureMemory};
 use rustix::io::{Errno, FdFlags};
 use rustix::net::sockopt::{self, Timeout};
 use rustix::net::{
-    AddressFamily, RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, ReturnFlags,
-    SendAncillaryBuffer, SendAncillaryMessage, SendFlags, SocketFlags, SocketType,
+    AddressFamily, RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, ReturnFlags, SendAncillaryBuffer,
+    SendAncillaryMessage, SendFlags, SocketFlags, SocketType,
 };
 
 use super::{FRAME_HANDLES_ENV, MAX_MEMORIES, MAX_PAYLOAD, decode, invalid};
@@ -30,12 +30,8 @@ pub(super) struct Sender {
 
 impl Sender {
     pub(super) fn for_child(command: &mut Command) -> io::Result<Self> {
-        let (ours, theirs) = rustix::net::socketpair(
-            AddressFamily::UNIX,
-            SocketType::SEQPACKET,
-            SocketFlags::CLOEXEC,
-            None,
-        )?;
+        let (ours, theirs) =
+            rustix::net::socketpair(AddressFamily::UNIX, SocketType::SEQPACKET, SocketFlags::CLOEXEC, None)?;
         // The child's standard streams are placed on 0 to 2 before the exec,
         // so its end must sit above them.
         let theirs = if theirs.as_raw_fd() <= 2 {
@@ -79,9 +75,7 @@ impl Sender {
         let mut space = vec![MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(MAX_MEMORIES))];
         let mut control = SendAncillaryBuffer::new(&mut space);
         if !fds.is_empty() && !control.push(SendAncillaryMessage::ScmRights(&fds)) {
-            return Err(invalid(
-                "frame slot handles do not fit one message".to_string(),
-            ));
+            return Err(invalid("frame slot handles do not fit one message".to_string()));
         }
         sockopt::set_socket_timeout(&self.socket, Timeout::Send, Some(whole_millis(timeout)))?;
         let sent = loop {
@@ -120,16 +114,15 @@ impl Receiver {
     /// Takes the descriptor `value` names, which the editor left open for
     /// this process, once it is checked to be the channel's socket.
     pub(super) fn connect(value: &str) -> io::Result<Self> {
-        let fd: RawFd =
-            value.parse().ok().filter(|fd| *fd > 2).ok_or_else(|| {
-                invalid(format!("{FRAME_HANDLES_ENV} names no descriptor: {value}"))
-            })?;
+        let fd: RawFd = value
+            .parse()
+            .ok()
+            .filter(|fd| *fd > 2)
+            .ok_or_else(|| invalid(format!("{FRAME_HANDLES_ENV} names no descriptor: {value}")))?;
         // SAFETY: the check reads the descriptor without taking it.
         let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
         if sockopt::socket_type(borrowed)? != SocketType::SEQPACKET {
-            return Err(invalid(format!(
-                "descriptor {fd} is not the frame handle channel"
-            )));
+            return Err(invalid(format!("descriptor {fd} is not the frame handle channel")));
         }
         // SAFETY: the editor opened this descriptor for this process alone,
         // and nothing else here owns it.
@@ -181,13 +174,8 @@ impl Receiver {
                     "the editor closed the frame handle channel",
                 ));
             }
-            if received
-                .flags
-                .intersects(ReturnFlags::TRUNC | ReturnFlags::CTRUNC)
-            {
-                return Err(invalid(
-                    "a frame slot message arrived cut short".to_string(),
-                ));
+            if received.flags.intersects(ReturnFlags::TRUNC | ReturnFlags::CTRUNC) {
+                return Err(invalid("a frame slot message arrived cut short".to_string()));
             }
             let (sent, layouts) = decode(&payload[..received.bytes])?;
             if layouts.len() != fds.len() {

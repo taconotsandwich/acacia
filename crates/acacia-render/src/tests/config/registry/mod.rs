@@ -24,8 +24,7 @@ impl RenderFeature for StubFeature {
 
 fn stub_constructor(
     id: &'static str,
-) -> impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String> + Send + Sync + 'static
-{
+) -> impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String> + Send + Sync + 'static {
     move |_settings, _context| Ok(Box::new(StubFeature { id }) as Box<dyn RenderFeature>)
 }
 
@@ -54,20 +53,12 @@ fn construct_builds_registered_feature_and_rejects_unknown() {
     assert!(registry.contains("acacia::tonemap"));
 
     let feature = registry
-        .construct(
-            "acacia::tonemap",
-            &Table::new(),
-            RendererContext::Renderer3D,
-        )
+        .construct("acacia::tonemap", &Table::new(), RendererContext::Renderer3D)
         .expect("registered feature constructs");
     assert_eq!(feature.id(), "acacia::tonemap");
 
     let err = registry
-        .construct(
-            "acacia::missing",
-            &Table::new(),
-            RendererContext::Renderer3D,
-        )
+        .construct("acacia::missing", &Table::new(), RendererContext::Renderer3D)
         .map(|_| ())
         .unwrap_err();
     assert!(
@@ -87,9 +78,7 @@ fn apply_merges_config_into_pipeline() {
     let config = pipeline_config(vec![feature_config("acacia::tonemap")]);
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
-    let pipeline = world
-        .get_resource::<RenderPipeline>()
-        .expect("pipeline reinserted");
+    let pipeline = world.get_resource::<RenderPipeline>().expect("pipeline reinserted");
     assert_eq!(pipeline.feature_count(), 1);
     assert!(pipeline.has_feature("acacia::tonemap"));
 }
@@ -139,10 +128,7 @@ fn failed_apply_leaves_pipeline_untouched() {
 
     let config = pipeline_config(vec![feature_config("acacia::unregistered")]);
     let err = apply_authored_pipeline(&mut world, &config).unwrap_err();
-    assert!(
-        err.contains("unknown render feature ID"),
-        "unexpected error: {err}"
-    );
+    assert!(err.contains("unknown render feature ID"), "unexpected error: {err}");
 
     let pipeline = world
         .get_resource::<RenderPipeline>()
@@ -239,10 +225,7 @@ fn each_camera_renderer_rebuilds_the_features_it_configures_and_shares_the_rest(
         &mut world,
         soft,
         crate::CameraSourceKind::Camera3D,
-        &pipeline_config(vec![
-            bloom_with_intensity(0.5),
-            feature_config("acacia::tonemap"),
-        ]),
+        &pipeline_config(vec![bloom_with_intensity(0.5), feature_config("acacia::tonemap")]),
     )
     .expect("the soft renderer composes");
     compose_camera_renderer(

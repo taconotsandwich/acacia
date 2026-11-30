@@ -26,8 +26,7 @@ fn preview<'a>(
     selection: &'a AssetPreviewSelection,
     snapshot: &'a EditorPanelSnapshot,
 ) -> Option<PackageViewportPreview<'a>> {
-    let asset =
-        preview_target_asset(selection, snapshot).filter(|asset| is_ui_document_asset(asset))?;
+    let asset = preview_target_asset(selection, snapshot).filter(|asset| is_ui_document_asset(asset))?;
     Some(
         ui_document_preview(asset, snapshot, &selection.element_id, selection.ui_mode)
             .unwrap_or_else(PackageViewportPreview::Failed),
@@ -96,10 +95,7 @@ struct UiDocumentCanvasPreviewSettings {
 impl Default for UiDocumentCanvasPreviewSettings {
     fn default() -> Self {
         Self {
-            reference_resolution: [
-                UI_PREVIEW_REFERENCE_WIDTH as f32,
-                UI_PREVIEW_REFERENCE_HEIGHT as f32,
-            ],
+            reference_resolution: [UI_PREVIEW_REFERENCE_WIDTH as f32, UI_PREVIEW_REFERENCE_HEIGHT as f32],
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
@@ -125,24 +121,15 @@ fn ui_document_canvas_preview_settings(
     snapshot
         .nodes
         .iter()
-        .filter_map(|node| {
-            node.components
-                .get("UICanvas")
-                .and_then(acacia_binary::Value::as_table)
-        })
+        .filter_map(|node| node.components.get("UICanvas").and_then(acacia_binary::Value::as_table))
         .find_map(|canvas| {
-            (canvas
-                .get("Document")
-                .and_then(acacia_binary::Value::as_str)
-                == Some(asset_id))
-            .then(|| ui_document_canvas_preview_settings_from_table(canvas))
+            (canvas.get("Document").and_then(acacia_binary::Value::as_str) == Some(asset_id))
+                .then(|| ui_document_canvas_preview_settings_from_table(canvas))
         })
         .unwrap_or_default()
 }
 
-fn ui_document_canvas_preview_settings_from_table(
-    canvas: &acacia_binary::Table,
-) -> UiDocumentCanvasPreviewSettings {
+fn ui_document_canvas_preview_settings_from_table(canvas: &acacia_binary::Table) -> UiDocumentCanvasPreviewSettings {
     let mut settings = UiDocumentCanvasPreviewSettings::default();
     if let Some(resolution) = canvas
         .get("ReferenceResolution")
@@ -160,9 +147,7 @@ fn ui_document_canvas_preview_settings_from_table(
     if let Some(value) = canvas.get("PixelsPerUnit").and_then(toml_value_as_f32) {
         settings.pixels_per_unit = value.max(0.0001);
     }
-    if let Some(world_size) = canvas
-        .get("WorldSize")
-        .and_then(acacia_binary::Value::as_array)
+    if let Some(world_size) = canvas.get("WorldSize").and_then(acacia_binary::Value::as_array)
         && let (Some(width), Some(height)) = (
             world_size.first().and_then(toml_value_as_f32),
             world_size.get(1).and_then(toml_value_as_f32),
@@ -170,16 +155,10 @@ fn ui_document_canvas_preview_settings_from_table(
     {
         settings.world_size = [width.max(0.0001), height.max(0.0001)];
     }
-    if let Some(value) = canvas
-        .get("DepthTest")
-        .and_then(acacia_binary::Value::as_bool)
-    {
+    if let Some(value) = canvas.get("DepthTest").and_then(acacia_binary::Value::as_bool) {
         settings.depth_test = value;
     }
-    if let Some(value) = canvas
-        .get("FaceCamera")
-        .and_then(acacia_binary::Value::as_bool)
-    {
+    if let Some(value) = canvas.get("FaceCamera").and_then(acacia_binary::Value::as_bool) {
         settings.face_camera = value;
     }
     settings
@@ -255,10 +234,7 @@ fn ui_document_preview_world(
     canvas.insert(
         "WorldSize".to_string(),
         acacia_binary::Value::Array(if preview_mode == UiDocumentPreviewMode::World2D {
-            vec![
-                acacia_binary::Value::Float(8.0),
-                acacia_binary::Value::Float(4.5),
-            ]
+            vec![acacia_binary::Value::Float(8.0), acacia_binary::Value::Float(4.5)]
         } else {
             vec![
                 acacia_binary::Value::Float(settings.world_size[0] as f64),
@@ -357,8 +333,7 @@ fn ui_preview_camera_node() -> NodeData {
 #[cfg(feature = "rendering2d")]
 fn ui_preview_world_placement_node() -> NodeData {
     NodeData {
-        id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/world-placement2d")
-            .uuid(),
+        id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/world-placement2d").uuid(),
         name: "UIPreviewPlacement2D".into(),
         order: 0,
         parent: None,

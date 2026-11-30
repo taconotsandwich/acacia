@@ -142,15 +142,12 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             ..
         }
     ) {
-        return Err(
-            "--idle-timeout is for a session this command starts: session.start or --detach".into(),
-        );
+        return Err("--idle-timeout is for a session this command starts: session.start or --detach".into());
     }
     let mut owned = None;
     let mut socket = options.socket;
     if mode == HostMode::Headless && !explicit {
-        if matches!(&options.action, Operation::Run { operation: Some(name), .. } if name == "session.stop")
-        {
+        if matches!(&options.action, Operation::Run { operation: Some(name), .. } if name == "session.stop") {
             return Err("session.stop needs an explicit --session or --socket".into());
         }
         if let Operation::Run {
@@ -164,11 +161,10 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             socket = Some(lifecycle::session_for_detached_run(project, idle_timeout).await?);
         } else {
             let project = options.project.clone();
-            let thread =
-                tokio::task::spawn_blocking(move || crate::host::start(project.as_deref()))
-                    .await
-                    .map_err(|error| error.to_string())?
-                    .map_err(|error| error.to_string())?;
+            let thread = tokio::task::spawn_blocking(move || crate::host::start(project.as_deref()))
+                .await
+                .map_err(|error| error.to_string())?
+                .map_err(|error| error.to_string())?;
             let path = lifecycle::ephemeral_socket();
             let control = thread
                 .handle()
@@ -230,11 +226,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
                 .await?;
             // jobs.cancel answers with the state of the job it stopped, which is
             // not this command's own to wait for.
-            if detach
-                || stop
-                || !response.is_success()
-                || operation.as_deref() == Some("jobs.cancel")
-            {
+            if detach || stop || !response.is_success() || operation.as_deref() == Some("jobs.cancel") {
                 output(response)
             } else {
                 let job: AgenticJob = serde_json::to_value(&response.value)
@@ -264,13 +256,10 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
                     result = client.invoke("agentic.observe", json!({"topic":topic,"jobId":job_id,"cursor":cursor,"limit":limit,"waitMs":if once {0} else {1000}})) => result?,
                     result = tokio::signal::ctrl_c() => { result.map_err(|error| error.to_string())?; break; }
                 };
-                let value =
-                    serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+                let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
                 cursor = value["cursor"].as_str().map(str::to_owned);
                 output(response)?;
-                if once
-                    || AgenticJobStatus::of_page(&value).is_some_and(|status| status.is_terminal())
-                {
+                if once || AgenticJobStatus::of_page(&value).is_some_and(|status| status.is_terminal()) {
                     break;
                 }
             }

@@ -41,10 +41,7 @@ impl ExtensionDomain {
         self.component_manifest_resolver = Some(resolver);
     }
 
-    pub(super) fn resolve_component_manifest(
-        &self,
-        path: &Path,
-    ) -> Result<Option<DescriptorManifest>, String> {
+    pub(super) fn resolve_component_manifest(&self, path: &Path) -> Result<Option<DescriptorManifest>, String> {
         match self.component_manifest_resolver {
             Some(resolver) => resolver(path).map(Some),
             None => Ok(self.component_manifest_fallback.clone()),

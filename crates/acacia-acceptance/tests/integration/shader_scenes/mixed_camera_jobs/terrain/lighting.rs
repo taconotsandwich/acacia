@@ -32,15 +32,10 @@ enum Control {
 }
 
 fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control: Control) {
-    app.world
-        .get_component_mut::<Camera3D>(camera)
-        .unwrap()
-        .exposure
-        .ev100 = 0.0;
+    app.world.get_component_mut::<Camera3D>(camera).unwrap().exposure.ev100 = 0.0;
     match source {
         Source::DiffuseSky => {
-            app.world
-                .insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.8));
+            app.world.insert_resource(crate::uniform_sky::uniform_sky(gpu, 0.8));
         }
         Source::SpecularSky => {
             app.world
@@ -109,9 +104,7 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
                     ..Default::default()
                 },
             );
-            app.world
-                .resource_mut::<acacia_light3d::ShadowConfig>()
-                .depth_bias = 0.0001;
+            app.world.resource_mut::<acacia_light3d::ShadowConfig>().depth_bias = 0.0001;
             if matches!(control, Control::Blocked) {
                 super::super::rendering_path::shadow_occluder(app, Vec3::new(0.0, -40.0, 0.0), 8.0);
             }
@@ -127,10 +120,7 @@ fn parity(gpu: &GpuDevice, path: i64, source: Source, control: Control) -> [u8; 
     };
     let terrain = sample(LIT_TERRAIN);
     let floor = sample(LIT_FLOOR);
-    assert_eq!(
-        floor[3], 255,
-        "{source:?}/{control:?}: mesh receiver must draw"
-    );
+    assert_eq!(floor[3], 255, "{source:?}/{control:?}: mesh receiver must draw");
     assert!(
         terrain.iter().zip(floor).all(|(a, b)| a.abs_diff(b) <= 4),
         "path={path}, {source:?}/{control:?}: terrain={terrain:?}, mesh={floor:?}"

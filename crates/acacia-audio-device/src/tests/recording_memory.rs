@@ -3,9 +3,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_pcm::AudioPcmFormat;
-use acacia_audio_pcm::recording::{
-    AudioRecording, AudioRecordingOptions, start, start_with_capacity,
-};
+use acacia_audio_pcm::recording::{AudioRecording, AudioRecordingOptions, start, start_with_capacity};
 use acacia_audio_pcm::{Shared, Tap};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
@@ -36,12 +34,7 @@ fn recording_budget_rejects_before_storage_allocation_and_rolls_back_export_admi
         memory.set_limit(category, 0).unwrap();
         let operations = measure_memory_operations(|| {
             assert!(matches!(
-                acacia_audio_pcm::recording::memory::Reservations::new(
-                    Some(&memory),
-                    8,
-                    8,
-                    &layout
-                ),
+                acacia_audio_pcm::recording::memory::Reservations::new(Some(&memory), 8, 8, &layout),
                 Err(AudioError::MemoryBudget { .. })
             ));
         });
@@ -77,9 +70,7 @@ fn recording_finish_uses_reserved_export_space_and_retains_independent_owners() 
         if writer_first {
             drop(tap.take());
         }
-        let retained_recording = memory
-            .usage(Some(AudioMemoryCategory::Recording))
-            .reserved_bytes;
+        let retained_recording = memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes;
         assert!(retained_recording > size_of::<Shared>() as u64);
         for category in [
             None,
@@ -91,12 +82,7 @@ fn recording_finish_uses_reserved_export_space_and_retains_independent_owners() 
                 .set_limit(category, memory.usage(category).reserved_bytes)
                 .unwrap();
         }
-        assert_eq!(
-            memory
-                .usage(Some(AudioMemoryCategory::Samples))
-                .reserved_bytes,
-            64
-        );
+        assert_eq!(memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes, 64);
         let recorded = recording.finish();
         assert_eq!(recorded.status.frames, 2);
         let acacia_audio_core::AudioClipData::Buffer(samples) = &recorded.clip.data else {
@@ -104,34 +90,20 @@ fn recording_finish_uses_reserved_export_space_and_retains_independent_owners() 
         };
         assert_eq!(samples.as_ref(), [0.25; 4]);
         assert_eq!(memory.samples().pcm_bytes, 16);
-        assert_eq!(
-            memory
-                .usage(Some(AudioMemoryCategory::Samples))
-                .reserved_bytes,
-            16
-        );
+        assert_eq!(memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes, 16);
         if !writer_first {
             assert_eq!(
-                memory
-                    .usage(Some(AudioMemoryCategory::Recording))
-                    .reserved_bytes,
+                memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes,
                 retained_recording
             );
         }
         drop(tap);
         assert_eq!(
-            memory
-                .usage(Some(AudioMemoryCategory::Recording))
-                .reserved_bytes,
+            memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes,
             size_of::<Shared>() as u64
         );
         drop(metadata);
-        assert_eq!(
-            memory
-                .usage(Some(AudioMemoryCategory::Recording))
-                .reserved_bytes,
-            0
-        );
+        assert_eq!(memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes, 0);
         let copy = recorded.clip.clone();
         let sample_records = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
         assert!(sample_records > 0);
@@ -146,16 +118,9 @@ fn recording_finish_uses_reserved_export_space_and_retains_independent_owners() 
 fn discarded_recording_releases_export_but_keeps_the_live_writer_ring_charged() {
     let memory = AudioMemory::default();
     let (tap, recording) = create(&memory);
-    let ring_bytes = memory
-        .usage(Some(AudioMemoryCategory::Recording))
-        .reserved_bytes;
+    let ring_bytes = memory.usage(Some(AudioMemoryCategory::Recording)).reserved_bytes;
     drop(recording);
-    assert_eq!(
-        memory
-            .usage(Some(AudioMemoryCategory::Samples))
-            .reserved_bytes,
-        0
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes, 0);
     assert_eq!(memory.usage(None).reserved_bytes, ring_bytes);
     drop(tap);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
@@ -177,15 +142,11 @@ fn recording_export_reservation_matches_the_deliverable_capacity() {
         )
         .unwrap();
         assert_eq!(
-            memory
-                .usage(Some(AudioMemoryCategory::Samples))
-                .reserved_bytes,
+            memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes,
             capacity.min(4) as u64 * 16
         );
         tap.analyze(&[0.5; 20], 2, 48_000, 0);
-        memory
-            .set_limit(None, memory.usage(None).reserved_bytes)
-            .unwrap();
+        memory.set_limit(None, memory.usage(None).reserved_bytes).unwrap();
         let recorded = recording.finish();
         assert_eq!(recorded.status.frames, capacity.min(4) as u64);
         assert_eq!(memory.samples().pcm_bytes, recorded.status.frames * 8);
@@ -217,13 +178,8 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             let memory = audio.memory();
             let before = memory.usage(None).reserved_bytes;
             let mut create = || match voice {
-                Some(voice) => {
-                    audio.start_voice_recording(voice, AudioRecordingOptions { max_frames: 4 })
-                }
-                None => mixer.start_recording(
-                    acacia_audio_core::BusId(0),
-                    AudioRecordingOptions { max_frames: 4 },
-                ),
+                Some(voice) => audio.start_voice_recording(voice, AudioRecordingOptions { max_frames: 4 }),
+                None => mixer.start_recording(acacia_audio_core::BusId(0), AudioRecordingOptions { max_frames: 4 }),
             };
             memory
                 .set_limit(category, memory.usage(category).reserved_bytes)
@@ -273,11 +229,7 @@ fn prepaid_recording_exports_survive_other_samples_and_registry_growth() {
         .map(|_| AudioClip::buffered(Arc::from([0.75; 8]), 48_000, 1, 8, 8.0 / 48_000.0))
         .collect();
     memory.admit(&unrelated).unwrap();
-    for category in [
-        None,
-        Some(AudioMemoryCategory::Dsp),
-        Some(AudioMemoryCategory::Samples),
-    ] {
+    for category in [None, Some(AudioMemoryCategory::Dsp), Some(AudioMemoryCategory::Samples)] {
         memory
             .set_limit(category, memory.usage(category).reserved_bytes)
             .unwrap();

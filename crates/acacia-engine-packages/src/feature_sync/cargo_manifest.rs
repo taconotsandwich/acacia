@@ -23,10 +23,8 @@ pub(crate) struct CargoManifestInfo {
 }
 
 pub(crate) fn read_cargo_manifest_info(path: &Path) -> Result<CargoManifestInfo, String> {
-    let text =
-        std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
-    let manifest = toml::from_str::<toml::Value>(&text)
-        .map_err(|err| format!("parse {}: {err}", path.display()))?;
+    let text = std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let manifest = toml::from_str::<toml::Value>(&text).map_err(|err| format!("parse {}: {err}", path.display()))?;
     Ok(CargoManifestInfo {
         features: read_cargo_features_from_text(path, &text)?,
         dependencies: read_cargo_dependencies(path, &manifest)?,
@@ -35,27 +33,16 @@ pub(crate) fn read_cargo_manifest_info(path: &Path) -> Result<CargoManifestInfo,
     })
 }
 
-pub(crate) fn read_cargo_manifest_info_optional_features(
-    path: &Path,
-) -> Result<CargoManifestInfo, String> {
-    let text =
-        std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+pub(crate) fn read_cargo_manifest_info_optional_features(path: &Path) -> Result<CargoManifestInfo, String> {
+    let text = std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
     read_cargo_manifest_info_from_text(path, &text)
 }
 
 /// The model of `text`, the manifest at `path`, which may have no
 /// `[features]`.
-pub(crate) fn read_cargo_manifest_info_from_text(
-    path: &Path,
-    text: &str,
-) -> Result<CargoManifestInfo, String> {
-    let manifest = toml::from_str::<toml::Value>(text)
-        .map_err(|err| format!("parse {}: {err}", path.display()))?;
-    let features = if manifest
-        .get("features")
-        .and_then(toml::Value::as_table)
-        .is_some()
-    {
+pub(crate) fn read_cargo_manifest_info_from_text(path: &Path, text: &str) -> Result<CargoManifestInfo, String> {
+    let manifest = toml::from_str::<toml::Value>(text).map_err(|err| format!("parse {}: {err}", path.display()))?;
+    let features = if manifest.get("features").and_then(toml::Value::as_table).is_some() {
         read_cargo_features_from_text(path, text)?
     } else {
         BTreeMap::new()
@@ -70,8 +57,7 @@ pub(crate) fn read_cargo_manifest_info_from_text(
 
 /// The `[package]` name of the manifest at `path`.
 pub(crate) fn read_cargo_package_name(path: &Path, text: &str) -> Result<String, String> {
-    let manifest = toml::from_str::<toml::Value>(text)
-        .map_err(|err| format!("parse {}: {err}", path.display()))?;
+    let manifest = toml::from_str::<toml::Value>(text).map_err(|err| format!("parse {}: {err}", path.display()))?;
     manifest
         .get("package")
         .and_then(|package| package.get("name"))
@@ -84,8 +70,7 @@ pub(crate) fn read_cargo_package_name(path: &Path, text: &str) -> Result<String,
 /// one by one, and `[workspace.dependencies]` gives them no local paths: the
 /// manifest model follows only a member's own `path` edges.
 pub(crate) fn read_cargo_workspace_members(path: &Path, text: &str) -> Result<Vec<String>, String> {
-    let manifest = toml::from_str::<toml::Value>(text)
-        .map_err(|err| format!("parse {}: {err}", path.display()))?;
+    let manifest = toml::from_str::<toml::Value>(text).map_err(|err| format!("parse {}: {err}", path.display()))?;
     let workspace = manifest
         .get("workspace")
         .ok_or_else(|| format!("{} has no [workspace]", path.display()))?;
@@ -177,24 +162,18 @@ fn merge_cargo_dependencies(
                 features: Vec::new(),
             },
             toml::Value::Table(table) => CargoDependencyInfo {
-                optional: table
-                    .get("optional")
-                    .and_then(toml::Value::as_bool)
-                    .unwrap_or(false),
+                optional: table.get("optional").and_then(toml::Value::as_bool).unwrap_or(false),
                 default_features: table
                     .get("default-features")
                     .and_then(toml::Value::as_bool)
                     .unwrap_or(true),
-                path: table
-                    .get("path")
-                    .and_then(toml::Value::as_str)
-                    .map(|value| {
-                        manifest_path
-                            .parent()
-                            .unwrap_or_else(|| Path::new(""))
-                            .join(value)
-                            .join("Cargo.toml")
-                    }),
+                path: table.get("path").and_then(toml::Value::as_str).map(|value| {
+                    manifest_path
+                        .parent()
+                        .unwrap_or_else(|| Path::new(""))
+                        .join(value)
+                        .join("Cargo.toml")
+                }),
                 features: table
                     .get("features")
                     .and_then(toml::Value::as_array)
@@ -261,12 +240,8 @@ pub(crate) fn read_target_feature_names(
     Ok(features)
 }
 
-pub(crate) fn read_cargo_features_from_text(
-    path: &Path,
-    text: &str,
-) -> Result<BTreeMap<String, Vec<String>>, String> {
-    let manifest = toml::from_str::<toml::Value>(text)
-        .map_err(|err| format!("parse {}: {err}", path.display()))?;
+pub(crate) fn read_cargo_features_from_text(path: &Path, text: &str) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let manifest = toml::from_str::<toml::Value>(text).map_err(|err| format!("parse {}: {err}", path.display()))?;
     let features = manifest
         .get("features")
         .and_then(toml::Value::as_table)
@@ -278,12 +253,10 @@ pub(crate) fn read_cargo_features_from_text(
             .ok_or_else(|| format!("feature {name} in {} is not an array", path.display()))?
             .iter()
             .map(|entry| {
-                entry.as_str().map(str::to_string).ok_or_else(|| {
-                    format!(
-                        "feature {name} in {} has a non-string entry",
-                        path.display()
-                    )
-                })
+                entry
+                    .as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| format!("feature {name} in {} has a non-string entry", path.display()))
             })
             .collect::<Result<Vec<_>, _>>()?;
         parsed.insert(name.clone(), entries);

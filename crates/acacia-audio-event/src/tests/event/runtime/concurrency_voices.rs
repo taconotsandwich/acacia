@@ -45,9 +45,7 @@ fn raw_voices_and_events_share_limits_without_counting_event_voices_twice() {
         .unwrap();
     let raw = play(&mut h, options()).unwrap();
     let mut definition = event("event", &["shared"]);
-    definition.instrument = Instrument::Single {
-        clip: "tone".into(),
-    };
+    definition.instrument = Instrument::Single { clip: "tone".into() };
     let id = h.events.create(Arc::new(definition)).unwrap();
     start(&mut h, id);
     h.tick();
@@ -79,14 +77,7 @@ fn steals_cross_from_events_to_voices_and_back() {
     h.tick();
     h.render(1);
     assert_eq!(h.events.state(id), EventState::Stopped);
-    assert!(
-        !h.audio
-            .voice_monitor(next)
-            .unwrap()
-            .read()
-            .state
-            .is_terminal()
-    );
+    assert!(!h.audio.voice_monitor(next).unwrap().read().state.is_terminal());
 }
 
 #[test]
@@ -108,26 +99,17 @@ fn failed_submission_preserves_the_victim_and_does_not_consume_cooldown() {
     h.audio.set_master_volume(1.0).unwrap();
     let memory = h.audio.memory();
     let retained = memory.usage(None).reserved_bytes;
-    assert!(matches!(
-        play(&mut h, options()),
-        Err(AudioError::CommandQueueFull)
-    ));
+    assert!(matches!(play(&mut h, options()), Err(AudioError::CommandQueueFull)));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     assert!(h.audio.remove_concurrency("shared").is_err());
     assert_eq!(h.audio.voice_pool.virtual_count(), 1);
     h.render(1);
-    assert_eq!(
-        h.audio.voice_monitor(raw).unwrap().read().state,
-        PlaybackState::Playing
-    );
+    assert_eq!(h.audio.voice_monitor(raw).unwrap().read().state, PlaybackState::Playing);
     let id = create(&mut h, "event", &["shared"]);
     start(&mut h, id);
     h.tick();
     h.render(1);
-    assert_eq!(
-        h.audio.voice_monitor(raw).unwrap().read().state,
-        PlaybackState::Stopped
-    );
+    assert_eq!(h.audio.voice_monitor(raw).unwrap().read().state, PlaybackState::Stopped);
 }
 
 #[test]
@@ -145,23 +127,14 @@ fn voice_capacity_failure_does_not_steal_the_existing_group_member() {
         .unwrap();
     let raw = play(&mut h, options()).unwrap();
     h.render(1);
-    assert!(matches!(
-        play(&mut h, options()),
-        Err(AudioError::NoVoiceSlot)
-    ));
+    assert!(matches!(play(&mut h, options()), Err(AudioError::NoVoiceSlot)));
     assert!(h.audio.remove_concurrency("shared").is_err());
     h.render(1);
-    assert_eq!(
-        h.audio.voice_monitor(raw).unwrap().read().state,
-        PlaybackState::Playing
-    );
+    assert_eq!(h.audio.voice_monitor(raw).unwrap().read().state, PlaybackState::Playing);
     h.audio.voice_pool.max_virtual_voices = 2;
     play(&mut h, options()).unwrap();
     h.render(1);
-    assert_eq!(
-        h.audio.voice_monitor(raw).unwrap().read().state,
-        PlaybackState::Stopped
-    );
+    assert_eq!(h.audio.voice_monitor(raw).unwrap().read().state, PlaybackState::Stopped);
 }
 
 #[test]
@@ -176,9 +149,7 @@ fn protected_voices_count_but_cannot_be_selected_by_group_stealing() {
     ] {
         let mut h = Harness::new(16);
         h.clip("tone", 48_000);
-        h.audio
-            .configure_concurrency("shared", settings(rule))
-            .unwrap();
+        h.audio.configure_concurrency("shared", settings(rule)).unwrap();
         let mut protected = options();
         protected.concurrency.protected = true;
         let raw = play(&mut h, protected).unwrap();
@@ -240,27 +211,11 @@ fn shared_priority_ducking_is_present_in_the_initial_raw_voice_command() {
     start(&mut h, id);
     let raw = play(&mut h, options()).unwrap();
     h.render(1);
-    assert_eq!(
-        h.engine
-            .active_voices
-            .get(&raw)
-            .unwrap()
-            .ducking_fade
-            .current,
-        0.25
-    );
+    assert_eq!(h.engine.active_voices.get(&raw).unwrap().ducking_fade.current, 0.25);
     h.events.stop(id, Fade::NONE).unwrap();
     h.tick();
     h.render(1);
-    assert_eq!(
-        h.engine
-            .active_voices
-            .get(&raw)
-            .unwrap()
-            .ducking_fade
-            .current,
-        1.0
-    );
+    assert_eq!(h.engine.active_voices.get(&raw).unwrap().ducking_fade.current, 1.0);
 }
 
 #[test]
@@ -283,14 +238,8 @@ fn quietest_selection_observes_accepted_raw_voice_volume_changes() {
     start(&mut h, id);
     h.tick();
     h.render(1);
-    assert_eq!(
-        h.audio.voice_monitor(a).unwrap().read().state,
-        PlaybackState::Playing
-    );
-    assert_eq!(
-        h.audio.voice_monitor(b).unwrap().read().state,
-        PlaybackState::Stopped
-    );
+    assert_eq!(h.audio.voice_monitor(a).unwrap().read().state, PlaybackState::Playing);
+    assert_eq!(h.audio.voice_monitor(b).unwrap().read().state, PlaybackState::Stopped);
 }
 
 #[test]
@@ -300,10 +249,7 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
         let mut h = Harness::new(32);
         h.clip("tone", 48_000);
         h.audio
-            .configure_concurrency(
-                "shared",
-                settings(ConcurrencyRule::StopFarthestThenPreventNew),
-            )
+            .configure_concurrency("shared", settings(ConcurrencyRule::StopFarthestThenPreventNew))
             .unwrap();
         let mut raw = options();
         raw.placement = Some(Placement::At3D(glam::Vec3::X * 12.0));

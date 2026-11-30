@@ -4,19 +4,12 @@ use super::{MountedUiInstance, UiCollectionRecord};
 use crate::presentation::UiBindingValue;
 use acacia_ui_api::UiCollectionFieldId;
 
-pub fn order(
-    records: &[UiCollectionRecord],
-    sort: Option<(UiCollectionFieldId, bool)>,
-) -> Vec<(usize, u32)> {
+pub fn order(records: &[UiCollectionRecord], sort: Option<(UiCollectionFieldId, bool)>) -> Vec<(usize, u32)> {
     let mut indices: Vec<_> = (0..records.len()).map(|index| (index, 0)).collect();
     if let Some((field, ascending)) = sort {
         indices.sort_by(|&(left, _), &(right, _)| {
             let ordering = compare(records[left].field(field), records[right].field(field));
-            if ascending {
-                ordering
-            } else {
-                ordering.reverse()
-            }
+            if ascending { ordering } else { ordering.reverse() }
         });
     }
     indices
@@ -25,15 +18,9 @@ pub fn order(
 fn compare(left: Option<&UiBindingValue>, right: Option<&UiBindingValue>) -> Ordering {
     match (left, right) {
         (Some(UiBindingValue::Text(left)), Some(UiBindingValue::Text(right))) => left.cmp(right),
-        (Some(UiBindingValue::Number(left)), Some(UiBindingValue::Number(right))) => {
-            left.total_cmp(right)
-        }
-        (Some(UiBindingValue::Integer(left)), Some(UiBindingValue::Integer(right))) => {
-            left.cmp(right)
-        }
-        (Some(UiBindingValue::Boolean(left)), Some(UiBindingValue::Boolean(right))) => {
-            left.cmp(right)
-        }
+        (Some(UiBindingValue::Number(left)), Some(UiBindingValue::Number(right))) => left.total_cmp(right),
+        (Some(UiBindingValue::Integer(left)), Some(UiBindingValue::Integer(right))) => left.cmp(right),
+        (Some(UiBindingValue::Boolean(left)), Some(UiBindingValue::Boolean(right))) => left.cmp(right),
         (None, Some(_)) => Ordering::Less,
         (Some(_), None) => Ordering::Greater,
         _ => Ordering::Equal,
@@ -44,11 +31,7 @@ impl MountedUiInstance {
     pub fn table_column(&self, mut target: u32) -> Option<(usize, usize)> {
         loop {
             for (table, definition) in self.tables.iter().enumerate() {
-                if let Some(column) = definition
-                    .columns
-                    .iter()
-                    .position(|column| column.header == target)
-                {
+                if let Some(column) = definition.columns.iter().position(|column| column.header == target) {
                     return Some((table, column));
                 }
             }

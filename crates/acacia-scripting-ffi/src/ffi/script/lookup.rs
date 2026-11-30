@@ -1,8 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
-use acacia_scripting_core::script_teardown::{
-    is_script_attachment_retiring, is_script_entity_retiring,
-};
+use acacia_scripting_core::script_teardown::{is_script_attachment_retiring, is_script_entity_retiring};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode};
 
@@ -88,12 +86,7 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
                 continue;
             };
             if crate::systems::is_script_retiring(world, e, *script_type_id)
-                || is_script_attachment_retiring(
-                    world,
-                    e,
-                    *script_type_id,
-                    entry.attachment_identity(),
-                )
+                || is_script_attachment_retiring(world, e, *script_type_id, entry.attachment_identity())
             {
                 continue;
             }

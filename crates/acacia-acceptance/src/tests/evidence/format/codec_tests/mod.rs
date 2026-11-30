@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::codec::{
-    CanonicalCodecError, decode_base64, decode_document, encode_base64, encode_document,
-};
+use super::codec::{CanonicalCodecError, decode_base64, decode_document, encode_base64, encode_document};
 
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -81,8 +79,7 @@ fn carriage_returns_are_rejected_before_json_parsing() {
         Err(CanonicalCodecError::CarriageReturn { .. })
     ));
 
-    let embedded =
-        b"{\"record\":\"test\",\"sequence\":1,\"value\":\"alpha\r\",\"optional\":null}\n";
+    let embedded = b"{\"record\":\"test\",\"sequence\":1,\"value\":\"alpha\r\",\"optional\":null}\n";
     assert!(matches!(
         decode_document::<TestRecord>(embedded),
         Err(CanonicalCodecError::CarriageReturn { .. })
@@ -91,15 +88,13 @@ fn carriage_returns_are_rejected_before_json_parsing() {
 
 #[test]
 fn byte_order_mark_and_invalid_utf8_are_rejected() {
-    let with_bom =
-        b"\xef\xbb\xbf{\"record\":\"test\",\"sequence\":1,\"value\":\"x\",\"optional\":null}\n";
+    let with_bom = b"\xef\xbb\xbf{\"record\":\"test\",\"sequence\":1,\"value\":\"x\",\"optional\":null}\n";
     assert!(matches!(
         decode_document::<TestRecord>(with_bom),
         Err(CanonicalCodecError::ByteOrderMark)
     ));
 
-    let invalid_utf8 =
-        b"{\"record\":\"test\",\"sequence\":1,\"value\":\"\xff\",\"optional\":null}\n";
+    let invalid_utf8 = b"{\"record\":\"test\",\"sequence\":1,\"value\":\"\xff\",\"optional\":null}\n";
     assert!(matches!(
         decode_document::<TestRecord>(invalid_utf8),
         Err(CanonicalCodecError::InvalidUtf8(_))

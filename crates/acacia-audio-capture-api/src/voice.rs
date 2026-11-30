@@ -31,18 +31,9 @@ impl FadeState {
         Self::new_transition(1.0, 0.0, duration_samples, shape)
     }
 
-    pub fn new_transition(
-        current: f32,
-        target: f32,
-        duration_samples: u32,
-        shape: FadeShape,
-    ) -> Self {
+    pub fn new_transition(current: f32, target: f32, duration_samples: u32, shape: FadeShape) -> Self {
         Self {
-            current: if duration_samples == 0 {
-                target
-            } else {
-                current
-            },
+            current: if duration_samples == 0 { target } else { current },
             target,
             active: duration_samples != 0 && current != target,
             shape,

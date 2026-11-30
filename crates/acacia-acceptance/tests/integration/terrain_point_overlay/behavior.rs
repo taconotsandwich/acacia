@@ -15,9 +15,7 @@ impl PointEditor {
                 0,
                 finish,
                 UiActionModifiers::EMPTY,
-                UiActionPayload::new(UiActionPayloadData::Focus(
-                    acacia_ui_api::UiOptionElementId::none(),
-                )),
+                UiActionPayload::new(UiActionPayloadData::Focus(acacia_ui_api::UiOptionElementId::none(),)),
             ));
             run_until_idle(&mut self.app);
         } else {
@@ -28,16 +26,10 @@ impl PointEditor {
     fn click(&mut self, id: &str) {
         let (canvas, source) = self.control(id);
         let store = self.app.world.resource::<UiDocumentStore>();
-        let rect = acacia_ui_mount::presentation_element_rect(
-            &self.app.world,
-            store.get(canvas).unwrap(),
-            source.element,
-        )
-        .unwrap();
-        let at = [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ];
+        let rect =
+            acacia_ui_mount::presentation_element_rect(&self.app.world, store.get(canvas).unwrap(), source.element)
+                .unwrap();
+        let at = [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0];
         drop(store);
         window_focus(&mut self.app, true);
         click_at(&mut self.app, at);
@@ -57,8 +49,7 @@ impl PointEditor {
                 "viewport-overlay-content",
             )
             .unwrap();
-        let bounds =
-            acacia_ui_mount::presentation_element_rect(&self.app.world, shell, content).unwrap();
+        let bounds = acacia_ui_mount::presentation_element_rect(&self.app.world, shell, content).unwrap();
         for id in [
             "point-x",
             "point-y",
@@ -120,8 +111,7 @@ impl PointEditor {
                 let availability = if open {
                     PanelAvailability::all()
                 } else {
-                    let core = acacia_engine_packages::resolve_engine_packages(Vec::<&str>::new())
-                        .unwrap();
+                    let core = acacia_engine_packages::resolve_engine_packages(Vec::<&str>::new()).unwrap();
                     PanelAvailability::for_packages(&core)
                 };
                 let mut dock = services.dock().borrow_mut();
@@ -145,11 +135,7 @@ fn controls_edit_local_values_and_match_keyboard_interpolation() {
     editor.assert_controls_fit();
     assert_eq!(editor.text("point-x"), "-0.75");
     assert_eq!(editor.text("point-y"), "-0.75");
-    for (field, value) in [
-        ("point-x", "0.125"),
-        ("point-y", "-0.25"),
-        ("point-variant", "-5"),
-    ] {
+    for (field, value) in [("point-x", "0.125"), ("point-y", "-0.25"), ("point-variant", "-5")] {
         let before = editor.points();
         editor.clear_undo();
         editor.edit(field, value, UiEventId::Focus.at(UiEventPhase::End));
@@ -198,11 +184,7 @@ fn controls_edit_local_values_and_match_keyboard_interpolation() {
         assert_eq!(editor.points(), before);
         assert!(!editor.thread.handle().read().snapshot.can_undo);
         editor.key(key);
-        assert_eq!(
-            editor.points(),
-            after,
-            "overlay and keyboard share the transition"
-        );
+        assert_eq!(editor.points(), after, "overlay and keyboard share the transition");
     }
     editor.close();
 }
@@ -227,11 +209,7 @@ fn invalid_cancelled_and_unchanged_drafts_leave_no_undo_entry() {
         assert_eq!(editor.points(), before, "{field}: {value}");
         assert!(!editor.thread.handle().read().snapshot.can_undo);
     }
-    editor.edit(
-        "point-height",
-        "9",
-        UiEventId::Submit.at(UiEventPhase::Cancel),
-    );
+    editor.edit("point-height", "9", UiEventId::Submit.at(UiEventPhase::Cancel));
     assert_eq!(editor.points(), before);
     assert_eq!(editor.text("point-height"), "2.25");
     assert!(!editor.thread.handle().read().snapshot.can_undo);
@@ -292,10 +270,7 @@ fn viewport_recreation_reload_and_node_deletion_retire_old_actions() {
     editor.viewport_open(true);
     assert_eq!(editor.text("point-height"), "2.25");
     let (new_canvas, new_source) = editor.control("point-height");
-    assert_ne!(
-        (old_canvas, old_source.element),
-        (new_canvas, new_source.element)
-    );
+    assert_ne!((old_canvas, old_source.element), (new_canvas, new_source.element));
     submit_field(&mut editor.app, old_canvas, old_source);
     assert_eq!(editor.points(), before);
 
@@ -316,10 +291,7 @@ fn viewport_recreation_reload_and_node_deletion_retire_old_actions() {
         })
         .unwrap();
     editor.refresh();
-    assert!(
-        !editor.shown(),
-        "code reload discards the old point selection"
-    );
+    assert!(!editor.shown(), "code reload discards the old point selection");
     editor.select_point(0);
     assert_eq!(editor.text("point-height"), "2.25");
     submit_field(&mut editor.app, new_canvas, new_source);
@@ -349,9 +321,6 @@ fn viewport_recreation_reload_and_node_deletion_retire_old_actions() {
     submit_field(&mut editor.app, canvas, source);
     editor.undo();
     assert_eq!(editor.points(), before);
-    assert!(
-        !editor.shown(),
-        "restoring a node does not restore stale point drafts"
-    );
+    assert!(!editor.shown(), "restoring a node does not restore stale point drafts");
     editor.close();
 }

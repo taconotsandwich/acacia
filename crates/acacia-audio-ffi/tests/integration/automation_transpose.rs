@@ -8,23 +8,15 @@ use acacia_scripting_core::assets::release_asset_handle;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 /// Schedule `points` on `target`, writing the new handle to `out_id`.
-fn schedule(
-    target: &FfiAudioAutomationTarget,
-    points: &[FfiAudioAutomationPoint],
-    out_id: Out<'_, u64>,
-) -> StatusCode {
+fn schedule(target: &FfiAudioAutomationTarget, points: &[FfiAudioAutomationPoint], out_id: Out<'_, u64>) -> StatusCode {
     // SAFETY: `points` holds `points.len()` readable elements.
-    unsafe {
-        acacia_audio_automation_schedule(Some(target), points.as_ptr(), points.len() as i32, out_id)
-    }
+    unsafe { acacia_audio_automation_schedule(Some(target), points.as_ptr(), points.len() as i32, out_id) }
 }
 
 /// Copy a handle's points into `out` when they fit; the point count or -1.
 fn get(target: &FfiAudioAutomationTarget, id: u64, out: &mut [FfiAudioAutomationPoint]) -> i32 {
     // SAFETY: `out` holds `out.len()` writable elements.
-    unsafe {
-        acacia_audio_automation_get_points(Some(target), id, out.as_mut_ptr(), out.len() as i32)
-    }
+    unsafe { acacia_audio_automation_get_points(Some(target), id, out.as_mut_ptr(), out.len() as i32) }
 }
 
 fn transposition(owner: u32) -> FfiAudioAutomationTarget {
@@ -61,20 +53,14 @@ fn transposition_curves_cross_ffi_and_keep_the_base_independent() {
             },
         ];
         let mut id = 0;
-        assert_eq!(
-            schedule(&target, &points, Out::from(&mut id)),
-            StatusCode::Ok
-        );
+        assert_eq!(schedule(&target, &points, Out::from(&mut id)), StatusCode::Ok);
         let mut lookahead = 0;
         assert_eq!(
             acacia_audio_voice_get_time_stretch_lookahead(voice, Out::from(&mut lookahead)),
             StatusCode::Ok
         );
         assert!(lookahead > 0);
-        assert_eq!(
-            acacia_audio_automation_cancel(Some(&target), id),
-            StatusCode::PoolFull
-        );
+        assert_eq!(acacia_audio_automation_cancel(Some(&target), id), StatusCode::PoolFull);
         let AudioCommand::SetAutomation {
             target: resolved,
             curve,
@@ -83,10 +69,7 @@ fn transposition_curves_cross_ffi_and_keep_the_base_independent() {
         else {
             panic!("expected transposition preparation with its curve")
         };
-        assert_eq!(
-            resolved,
-            ClockAutomationTarget::VoiceTransposition(VoiceId(voice))
-        );
+        assert_eq!(resolved, ClockAutomationTarget::VoiceTransposition(VoiceId(voice)));
         assert!(prepared.is_some());
         assert_eq!(curve.value_at((1 << 42) + 64), Some(0.0));
         let blank = FfiAudioAutomationPoint {
@@ -98,14 +81,8 @@ fn transposition_curves_cross_ffi_and_keep_the_base_independent() {
         assert_eq!(get(&target, id, &mut output), 2);
         assert_eq!(output[0].dsp_sample, points[0].dsp_sample);
         assert_eq!(output[1].value, 12.0);
-        assert_eq!(
-            acacia_audio_voice_set_transpose_semitones(voice, -7.0),
-            StatusCode::Ok
-        );
-        let AudioCommand::SetVoiceTimeStretch {
-            options, prepared, ..
-        } = rx.recv().unwrap()
-        else {
+        assert_eq!(acacia_audio_voice_set_transpose_semitones(voice, -7.0), StatusCode::Ok);
+        let AudioCommand::SetVoiceTimeStretch { options, prepared, .. } = rx.recv().unwrap() else {
             panic!("expected a base transposition edit")
         };
         assert!(prepared.is_none());
@@ -127,18 +104,12 @@ fn transposition_curves_cross_ffi_and_keep_the_base_independent() {
         );
         rx.recv().unwrap();
         assert_eq!(
-            acacia_audio_automation_remove_points(
-                Some(&target),
-                id,
-                (1 << 42) + 64,
-                (1 << 42) + 64
-            ),
+            acacia_audio_automation_remove_points(Some(&target), id, (1 << 42) + 64, (1 << 42) + 64),
             StatusCode::Ok
         );
         rx.recv().unwrap();
         // SAFETY: `points` holds at least one readable element.
-        let replaced =
-            unsafe { acacia_audio_automation_replace(Some(&target), id, points.as_ptr(), 1) };
+        let replaced = unsafe { acacia_audio_automation_replace(Some(&target), id, points.as_ptr(), 1) };
         assert_eq!(replaced, StatusCode::Ok);
         rx.recv().unwrap();
         for value in [-24.1, 24.1, f32::NAN] {
@@ -148,14 +119,8 @@ fn transposition_curves_cross_ffi_and_keep_the_base_independent() {
             );
         }
         assert!(rx.is_empty());
-        assert_eq!(
-            acacia_audio_automation_cancel(Some(&target), id),
-            StatusCode::Ok
-        );
-        let AudioCommand::SetAutomation {
-            curve, prepared, ..
-        } = rx.recv().unwrap()
-        else {
+        assert_eq!(acacia_audio_automation_cancel(Some(&target), id), StatusCode::Ok);
+        let AudioCommand::SetAutomation { curve, prepared, .. } = rx.recv().unwrap() else {
             panic!("expected cancellation")
         };
         assert!(prepared.is_none());
@@ -196,10 +161,7 @@ fn transposition_rejects_unrelated_target_fields_before_world_access() {
         FfiAudioAutomationTarget { tap: 1, ..target },
     ] {
         let mut id = 987;
-        assert_eq!(
-            schedule(&invalid, &[], Out::from(&mut id)),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(schedule(&invalid, &[], Out::from(&mut id)), StatusCode::InvalidArgument);
         assert_eq!(id, 987);
     }
 }

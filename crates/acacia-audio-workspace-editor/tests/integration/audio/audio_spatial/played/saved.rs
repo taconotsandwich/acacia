@@ -24,11 +24,7 @@ fn box_scene(ear: Vec3) -> impl FnOnce(&mut EditorSession) {
     move |session| {
         session.set_component_manifest(audio_manifest());
         assert!(session.new_world(None).is_success());
-        let hall = &[
-            ("Name", "Hall"),
-            ("BoundsShape", "Box"),
-            ("BoundsHalfExtents", "5 3 4"),
-        ];
+        let hall = &[("Name", "Hall"), ("BoundsShape", "Box"), ("BoundsHalfExtents", "5 3 4")];
         place(session, "Hall", ROOM, HALL, hall);
         let yard = &[("Name", "Yard"), ("BoundsRadius", "10")];
         place(session, "Yard", ROOM, YARD, yard);
@@ -44,10 +40,7 @@ fn box_scene(ear: Vec3) -> impl FnOnce(&mut EditorSession) {
     }
 }
 
-fn in_session<T: Send + 'static>(
-    editor: &Documents,
-    job: impl FnOnce(&mut EditorSession) -> T + Send + 'static,
-) -> T {
+fn in_session<T: Send + 'static>(editor: &Documents, job: impl FnOnce(&mut EditorSession) -> T + Send + 'static) -> T {
     editor
         .thread
         .handle()
@@ -88,9 +81,7 @@ fn a_material_saved_here_is_what_the_walls_pass_and_the_bounces_keep() {
     let mut editor = Documents::package_window(AUDIO_WINDOW, box_scene(YARD));
     editor.open_asset(MATERIAL_PATH);
     editor.choose_panel("Material");
-    editor.settle("the material shows", |editor| {
-        editor.shown("material-name") == "brick"
-    });
+    editor.settle("the material shows", |editor| editor.shown("material-name") == "brick");
 
     editor.type_into("material-occlusion", "0.6");
     editor.type_into("material-obstruction", "0.25");
@@ -151,11 +142,7 @@ fn a_material_saved_here_is_what_the_walls_pass_and_the_bounces_keep() {
     for (at, gain) in &taps {
         assert!((gain - 0.6f32.sqrt()).abs() < 1e-5, "{at:?}: {gain}");
     }
-    close(
-        heard,
-        heard_plainly(&snapshot, &taps),
-        "the voice and its bounces",
-    );
+    close(heard, heard_plainly(&snapshot, &taps), "the voice and its bounces");
     assert_eq!(played.issues(), Vec::<String>::new());
     editor.stop();
 }
@@ -219,11 +206,7 @@ fn heard_from(snapshot: &EditorPanelSnapshot, project: &std::path::Path) -> Vec<
     let mut played = with_settings(snapshot, project);
     let heard = played.level();
     let taps = reflected(&played);
-    close(
-        heard,
-        heard_plainly(snapshot, &taps),
-        "the kept reflections",
-    );
+    close(heard, heard_plainly(snapshot, &taps), "the kept reflections");
     taps
 }
 
@@ -239,9 +222,7 @@ fn reflections_saved_here_are_read_from_their_import_and_heard() {
         editor.shown(TITLE).ends_with(" - Reflections") && editor.shown("reflect-enabled") == "Off"
     });
     editor.click("reflect-enabled");
-    editor.settle("the switch is on", |editor| {
-        editor.shown("reflect-enabled") == "On"
-    });
+    editor.settle("the switch is on", |editor| editor.shown("reflect-enabled") == "On");
     save_limits(&mut editor, "2", "32", "1000", "-6");
 
     // Every wall and every pair of walls, at the typed level: no material takes any.

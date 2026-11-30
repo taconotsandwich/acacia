@@ -75,17 +75,14 @@ impl BandlimitedTables {
         let read = |index: usize| {
             // Cubic interpolation suppresses the lookup's spectral images;
             // linear interpolation leaves measurable aliases at bass pitches.
-            let sample =
-                |offset: usize| f64::from(self.frames[offset & (TABLE_FRAMES - 1)][index][shape]);
+            let sample = |offset: usize| f64::from(self.frames[offset & (TABLE_FRAMES - 1)][index][shape]);
             let a = sample(frame + TABLE_FRAMES - 1);
             let b = sample(frame);
             let c = sample(frame + 1);
             let d = sample(frame + 2);
             b + 0.5
                 * fraction
-                * (c - a
-                    + fraction
-                        * (2.0 * a - 5.0 * b + 4.0 * c - d + fraction * (3.0 * (b - c) + d - a)))
+                * (c - a + fraction * (2.0 * a - 5.0 * b + 4.0 * c - d + fraction * (3.0 * (b - c) + d - a)))
         };
         let high = read(level);
         if level == 0 {

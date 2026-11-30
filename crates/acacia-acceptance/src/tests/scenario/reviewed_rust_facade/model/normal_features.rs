@@ -121,13 +121,7 @@ fn facade_graph(probe_features: &[&str], graph_view_binary_features: &[&str]) ->
                 "acacia-graph-view-ui",
                 &format!("{CRATES_ROOT}/acacia-graph-view-ui"),
                 vec![
-                    dependency(
-                        "acacia-binary",
-                        None,
-                        false,
-                        graph_view_binary_features,
-                        true,
-                    ),
+                    dependency("acacia-binary", None, false, graph_view_binary_features, true),
                     dependency("acacia-ui-compiler", Some("build"), false, &[], true),
                 ],
                 json!({}),
@@ -136,13 +130,7 @@ fn facade_graph(probe_features: &[&str], graph_view_binary_features: &[&str]) ->
                 "ui-compiler",
                 "acacia-ui-compiler",
                 &format!("{CRATES_ROOT}/acacia-ui-compiler"),
-                vec![dependency(
-                    "acacia-binary",
-                    None,
-                    false,
-                    &["authoring"],
-                    true,
-                )],
+                vec![dependency("acacia-binary", None, false, &["authoring"], true)],
                 json!({}),
             ),
             package(
@@ -187,13 +175,7 @@ fn metadata(packages: Vec<Value>, nodes: Vec<Value>) -> CargoMetadata {
     .unwrap()
 }
 
-fn package(
-    id: &str,
-    name: &str,
-    directory: &str,
-    dependencies: Vec<Value>,
-    features: Value,
-) -> Value {
+fn package(id: &str, name: &str, directory: &str, dependencies: Vec<Value>, features: Value) -> Value {
     json!({
         "id": id,
         "name": name,
@@ -204,13 +186,7 @@ fn package(
     })
 }
 
-fn dependency(
-    name: &str,
-    kind: Option<&str>,
-    optional: bool,
-    features: &[&str],
-    uses_default_features: bool,
-) -> Value {
+fn dependency(name: &str, kind: Option<&str>, optional: bool, features: &[&str], uses_default_features: bool) -> Value {
     json!({
         "name": name,
         "kind": kind,

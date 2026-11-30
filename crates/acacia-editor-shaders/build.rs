@@ -17,23 +17,17 @@ fn bake_editor_shader_library() {
     );
     let mut registry = acacia_shader_groups::ShaderRegistry::default();
     package_shaders::register(&mut registry);
-    let registries =
-        acacia_shader_aot::player_shader_registries(&registry.groups, &enabled_packages);
+    let registries = acacia_shader_aot::player_shader_registries(&registry.groups, &enabled_packages);
     let backends = acacia_shader_aot::ShaderBackend::tool_backends_for_target_os(
         &std::env::var("CARGO_CFG_TARGET_OS").expect("CARGO_CFG_TARGET_OS is set"),
     );
     let library = acacia_shader_aot::build_shader_library(&registries, &backends)
         .expect("failed to bake the editor shader library");
-    let bytes = library
-        .encode()
-        .expect("failed to encode the editor shader library");
-    let path = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR is set"))
-        .join("editor-shaders.acsl");
+    let bytes = library.encode().expect("failed to encode the editor shader library");
+    let path =
+        std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR is set")).join("editor-shaders.acsl");
     if std::fs::read(&path).ok().as_deref() != Some(bytes.as_slice()) {
         std::fs::write(&path, bytes).expect("failed to write the editor shader library");
     }
-    println!(
-        "cargo:rustc-env=ACACIA_EDITOR_SHADER_LIBRARY_PATH={}",
-        path.display()
-    );
+    println!("cargo:rustc-env=ACACIA_EDITOR_SHADER_LIBRARY_PATH={}", path.display());
 }

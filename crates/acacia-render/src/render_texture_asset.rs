@@ -32,10 +32,10 @@ impl AssetLoader for RenderTextureAssetLoader {
     type Asset = RenderTextureAsset;
 
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Self::Asset, AssetError> {
-        let value = acacia_binary::binary_value::decode(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        let asset: RenderTextureAsset = acacia_binary::from_value(value)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let value =
+            acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let asset: RenderTextureAsset =
+            acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         if asset.width == 0 || asset.height == 0 || !matches!(asset.format, 0 | 1) {
             return Err(AssetError::Deserialize(
                 "render texture requires positive dimensions and a color format (0 or 1)".into(),
@@ -72,11 +72,7 @@ impl DescriptorFieldGroup for RenderTextureAssetField {
     }
 }
 
-fn asset_reference(
-    component: &str,
-    field: &str,
-    table: &Table,
-) -> Result<AssetRef<RenderTextureAsset>, NodeError> {
+fn asset_reference(component: &str, field: &str, table: &Table) -> Result<AssetRef<RenderTextureAsset>, NodeError> {
     table
         .get(field)
         .map(|value| AssetRef::decode_field(component, field, value))
@@ -170,11 +166,7 @@ pub fn register_render_texture_assets<C: RenderTextureCamera>(app: &mut App) {
     if app.world.get_resource::<AssetTargets>().is_none() {
         app.add_resource(AssetTargets::default());
     }
-    if app
-        .world
-        .get_resource::<CameraViewportProviders>()
-        .is_none()
-    {
+    if app.world.get_resource::<CameraViewportProviders>().is_none() {
         app.add_resource(CameraViewportProviders::new());
     }
     app.world
@@ -196,27 +188,20 @@ fn target_textures_into<C: RenderTextureCamera>(world: &World, targets: &mut Has
 
 fn prepare_targets<C: RenderTextureCamera>(world: &mut World) {
     let mut entities = Vec::new();
-    world.query_each::<(Entity, &C, &TargetBinding<C>), IncludeInactive, ()>(
-        |(_, (entity, _, _))| entities.push(entity),
-    );
+    world.query_each::<(Entity, &C, &TargetBinding<C>), IncludeInactive, ()>(|(_, (entity, _, _))| {
+        entities.push(entity)
+    });
     for entity in entities {
         prepare_target::<C>(world, entity);
     }
 }
 
 fn prepare_target<C: RenderTextureCamera>(world: &mut World, entity: Entity) {
-    let Some((reference, last_handle, current)) = world
-        .get_component::<TargetBinding<C>>(entity)
-        .and_then(|binding| {
-            world.get_component::<C>(entity).map(|camera| {
-                (
-                    binding.reference,
-                    binding.last_handle,
-                    camera.target_texture(),
-                )
-            })
-        })
-    else {
+    let Some((reference, last_handle, current)) = world.get_component::<TargetBinding<C>>(entity).and_then(|binding| {
+        world
+            .get_component::<C>(entity)
+            .map(|camera| (binding.reference, binding.last_handle, camera.target_texture()))
+    }) else {
         return;
     };
     if reference.is_nil() {
@@ -240,14 +225,9 @@ fn prepare_target<C: RenderTextureCamera>(world: &mut World, entity: Entity) {
 }
 
 fn resolve_target(world: &mut World, id: AssetId) -> Option<u64> {
-    let asset = world
-        .get_resource::<AssetServer>()?
-        .load::<RenderTextureAsset>(id);
+    let asset = world.get_resource::<AssetServer>()?.load::<RenderTextureAsset>(id);
     let mut targets = world.remove_resource::<AssetTargets>().unwrap_or_default();
-    let entry = targets.0.entry(id).or_insert(AssetTarget {
-        asset,
-        target: None,
-    });
+    let entry = targets.0.entry(id).or_insert(AssetTarget { asset, target: None });
     let result = (|| {
         let definition = entry.asset.get()?;
         let registry = world.get_resource_mut::<RenderTextureRegistry>()?;

@@ -12,9 +12,7 @@ use crate::{AcceptanceWorld, ObservationId, ObservedObservation};
 
 #[cfg(test)]
 pub(in crate::scenario) use artifact::GpuTeardownArtifact;
-pub(in crate::scenario) use artifact::{
-    GpuIdentityArtifact, GpuWorkerArtifact, GpuWorkerCase, GpuWorkerResult,
-};
+pub(in crate::scenario) use artifact::{GpuIdentityArtifact, GpuWorkerArtifact, GpuWorkerCase, GpuWorkerResult};
 #[cfg(test)]
 pub(in crate::scenario) use device::{GpuReadbackSession, run_with_gpu_lease};
 pub(in crate::scenario) use protocol::{
@@ -34,9 +32,7 @@ impl GpuScenario {
         match world.scope.plan().execution_id().scenario_id().as_str() {
             "gpu-quadrant-readback-001" => Ok(Self::Quadrant),
             "gpu-resize-integrity-001" => Ok(Self::Resize),
-            other => Err(format!(
-                "reviewed GPU binding does not own scenario `{other}`"
-            )),
+            other => Err(format!("reviewed GPU binding does not own scenario `{other}`")),
         }
     }
 
@@ -89,10 +85,7 @@ impl AcceptanceWorld {
         Ok(())
     }
 
-    pub fn record_reviewed_gpu_then(
-        &mut self,
-        assertion: ReviewedGpuAssertion,
-    ) -> Result<(), String> {
+    pub fn record_reviewed_gpu_then(&mut self, assertion: ReviewedGpuAssertion) -> Result<(), String> {
         let scenario = self
             .reviewed_gpu
             .scenario
@@ -108,9 +101,7 @@ impl AcceptanceWorld {
                 GpuScenario::Quadrant,
                 &["readback.width", "readback.height", "readback.row-layout"],
             ),
-            ReviewedGpuAssertion::ActivePixels => {
-                (GpuScenario::Quadrant, &["readback.active-pixels"])
-            }
+            ReviewedGpuAssertion::ActivePixels => (GpuScenario::Quadrant, &["readback.active-pixels"]),
             ReviewedGpuAssertion::PaddingIntegrity => (
                 GpuScenario::Quadrant,
                 &["tight.trailing-byte-count", "padded.padding-bytes"],
@@ -121,11 +112,7 @@ impl AcceptanceWorld {
             ),
             ReviewedGpuAssertion::ReplacementPixels => (
                 GpuScenario::Resize,
-                &[
-                    "replacement.width",
-                    "replacement.height",
-                    "replacement.active-pixels",
-                ],
+                &["replacement.width", "replacement.height", "replacement.active-pixels"],
             ),
             ReviewedGpuAssertion::NoStaleBytes => (
                 GpuScenario::Resize,
@@ -163,9 +150,7 @@ impl AcceptanceWorld {
                 .cloned()
                 .ok_or_else(|| format!("reviewed GPU driver did not produce `{id}`"))?;
             if !self.reviewed_gpu.recorded.insert((*id).to_owned()) {
-                return Err(format!(
-                    "reviewed GPU observation `{id}` was recorded more than once"
-                ));
+                return Err(format!("reviewed GPU observation `{id}` was recorded more than once"));
             }
             self.scope.record_observation(ObservedObservation::new(
                 ObservationId::parse(*id).map_err(|error| error.to_string())?,

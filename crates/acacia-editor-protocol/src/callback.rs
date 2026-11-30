@@ -41,10 +41,7 @@ impl CallbackResponse {
                 let bytes = unsafe { std::slice::from_raw_parts(request, length as usize) };
                 let response = match serde_json::from_slice::<T>(bytes) {
                     Ok(request) => dispatch(request),
-                    Err(error) => EditorHostResponse::error(
-                        EditorHostErrorKind::InvalidArguments,
-                        error.to_string(),
-                    ),
+                    Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()),
                 };
                 let response = crate::encode_response_or_fallback(&response).into_bytes();
                 if response.len() > MAX_MESSAGE_BYTES {

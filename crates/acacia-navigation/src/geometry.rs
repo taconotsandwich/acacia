@@ -154,20 +154,12 @@ pub fn convex_partition(shapes: &[PolygonWithHoles], max_verts: usize) -> Vec<Ve
         .filter_map(|contour| normalize_int_contour(contour, true))
         .collect();
     polygons.sort_by(compare_contours);
-    polygons
-        .into_iter()
-        .map(|contour| from_int_contour(&contour))
-        .collect()
+    polygons.into_iter().map(|contour| from_int_contour(&contour)).collect()
 }
 
 /// Build a CCW polygon for a rectangle with rounded corners.
 #[must_use]
-pub fn rounded_box_footprint(
-    center: Vec2,
-    half_extents: Vec2,
-    rotation: f32,
-    radius: f32,
-) -> Vec<Vec2> {
+pub fn rounded_box_footprint(center: Vec2, half_extents: Vec2, rotation: f32, radius: f32) -> Vec<Vec2> {
     let half_extents = half_extents.max(Vec2::ZERO);
     let radius = radius.max(0.0);
     let (sin_rotation, cos_rotation) = rotation.sin_cos();
@@ -214,11 +206,7 @@ pub fn circle_footprint(center: Vec2, radius: f32) -> Vec<Vec2> {
         .collect()
 }
 
-fn boolean(
-    subject: &[PolygonWithHoles],
-    clip: &[PolygonWithHoles],
-    rule: OverlayRule,
-) -> Vec<PolygonWithHoles> {
+fn boolean(subject: &[PolygonWithHoles], clip: &[PolygonWithHoles], rule: OverlayRule) -> Vec<PolygonWithHoles> {
     let subject = to_int_shapes(subject);
     if subject.is_empty() {
         return Vec::new();
@@ -249,30 +237,19 @@ fn to_int_shapes(shapes: &[PolygonWithHoles]) -> IntShapes<i64> {
         .iter()
         .filter_map(|shape| {
             let outer = to_int_contour(&shape.outer, true)?;
-            let holes = shape
-                .holes
-                .iter()
-                .filter_map(|hole| to_int_contour(hole, false));
+            let holes = shape.holes.iter().filter_map(|hole| to_int_contour(hole, false));
             Some(std::iter::once(outer).chain(holes).collect())
         })
         .collect()
 }
 
 fn to_int_contour(points: &[Vec2], ccw: bool) -> Option<IntContour<i64>> {
-    let contour = points
-        .iter()
-        .copied()
-        .map(to_int_point)
-        .collect::<Option<Vec<_>>>()?;
+    let contour = points.iter().copied().map(to_int_point).collect::<Option<Vec<_>>>()?;
     normalize_int_contour(contour, ccw)
 }
 
 fn to_int_path(points: &[Vec2]) -> Option<IntContour<i64>> {
-    let mut path = points
-        .iter()
-        .copied()
-        .map(to_int_point)
-        .collect::<Option<Vec<_>>>()?;
+    let mut path = points.iter().copied().map(to_int_point).collect::<Option<Vec<_>>>()?;
     path.dedup();
     Some(path)
 }
@@ -284,10 +261,7 @@ fn to_int_point(point: Vec2) -> Option<IntPoint<i64>> {
 
     let x = (point.x * GRID_SCALE).round();
     let y = (point.y * GRID_SCALE).round();
-    if !x.is_finite()
-        || !y.is_finite()
-        || x.abs() > MAX_GRID_COORDINATE as f32
-        || y.abs() > MAX_GRID_COORDINATE as f32
+    if !x.is_finite() || !y.is_finite() || x.abs() > MAX_GRID_COORDINATE as f32 || y.abs() > MAX_GRID_COORDINATE as f32
     {
         return None;
     }
@@ -309,9 +283,7 @@ fn from_int_shapes(shapes: IntShapes<i64>) -> Vec<PolygonWithHoles> {
         .filter_map(|shape| {
             let mut contours = shape.into_iter();
             let outer = normalize_int_contour(contours.next()?, true)?;
-            let mut holes: Vec<_> = contours
-                .filter_map(|hole| normalize_int_contour(hole, false))
-                .collect();
+            let mut holes: Vec<_> = contours.filter_map(|hole| normalize_int_contour(hole, false)).collect();
             holes.sort_by(compare_contours);
             Some((outer, holes))
         })
@@ -321,10 +293,7 @@ fn from_int_shapes(shapes: IntShapes<i64>) -> Vec<PolygonWithHoles> {
         .into_iter()
         .map(|(outer, holes)| PolygonWithHoles {
             outer: from_int_contour(&outer),
-            holes: holes
-                .into_iter()
-                .map(|hole| from_int_contour(&hole))
-                .collect(),
+            holes: holes.into_iter().map(|hole| from_int_contour(&hole)).collect(),
         })
         .collect()
 }

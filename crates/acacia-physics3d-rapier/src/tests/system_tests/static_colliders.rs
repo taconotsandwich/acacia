@@ -32,10 +32,8 @@ fn global_transform(position: Vec3) -> GlobalTransform3D {
 fn bare_static_box_remains_raycastable_across_cleanup_ticks() {
     let mut app = make_app();
     let floor = app.world.spawn();
-    app.world
-        .insert(floor, Collider3D::cuboid(Vec3::new(4.0, 0.1, 4.0)));
-    app.world
-        .insert(floor, global_transform(Vec3::new(0.0, -0.1, 0.0)));
+    app.world.insert(floor, Collider3D::cuboid(Vec3::new(4.0, 0.1, 4.0)));
+    app.world.insert(floor, global_transform(Vec3::new(0.0, -0.1, 0.0)));
 
     app.update();
 
@@ -100,21 +98,16 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
             ..Rigidbody3D::default()
         },
     );
-    app.world
-        .insert(body, local_transform(Vec3::new(10.0, 0.0, 0.0)));
-    app.world
-        .insert(body, global_transform(Vec3::new(10.0, 0.0, 0.0)));
+    app.world.insert(body, local_transform(Vec3::new(10.0, 0.0, 0.0)));
+    app.world.insert(body, global_transform(Vec3::new(10.0, 0.0, 0.0)));
 
     let middle = app.world.spawn();
-    app.world
-        .insert(middle, local_transform(Vec3::new(2.0, 0.0, 0.0)));
+    app.world.insert(middle, local_transform(Vec3::new(2.0, 0.0, 0.0)));
     app.world.set_parent(middle, body);
 
     let grandchild = app.world.spawn();
-    app.world
-        .insert(grandchild, Collider3D::cuboid(Vec3::splat(0.5)));
-    app.world
-        .insert(grandchild, local_transform(Vec3::new(3.0, 0.0, 0.0)));
+    app.world.insert(grandchild, Collider3D::cuboid(Vec3::splat(0.5)));
+    app.world.insert(grandchild, local_transform(Vec3::new(3.0, 0.0, 0.0)));
     app.world
         .insert(grandchild, global_transform(Vec3::new(15.0, 0.0, 0.0)));
     app.world.set_parent(grandchild, middle);
@@ -131,9 +124,7 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
             backend.lookup_body(grandchild).is_none(),
             "grandchild collider should not receive a standalone body"
         );
-        let collider_handle = backend
-            .lookup_collider(grandchild)
-            .expect("grandchild collider");
+        let collider_handle = backend.lookup_collider(grandchild).expect("grandchild collider");
         assert!(
             backend
                 .get_body(body)
@@ -156,12 +147,10 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
         correct_position_hit.point.y
     );
 
-    let immediate_local_position_hit = app.world.resource::<PhysicsWorld3D>().raycast(
-        Vec3::new(13.0, 2.0, 0.0),
-        Vec3::NEG_Y,
-        4.0,
-        u32::MAX,
-    );
+    let immediate_local_position_hit =
+        app.world
+            .resource::<PhysicsWorld3D>()
+            .raycast(Vec3::new(13.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX);
     assert!(
         immediate_local_position_hit.is_none(),
         "grandchild local position must not be treated as root-body-relative"
@@ -187,8 +176,7 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
 fn moved_bare_static_collider_updates_its_fixed_body_pose() {
     let mut app = make_app();
     let collider = app.world.spawn();
-    app.world
-        .insert(collider, Collider3D::cuboid(Vec3::splat(0.5)));
+    app.world.insert(collider, Collider3D::cuboid(Vec3::splat(0.5)));
     app.world.insert(collider, global_transform(Vec3::ZERO));
 
     for _ in 0..3 {
@@ -225,12 +213,10 @@ fn moved_bare_static_collider_updates_its_fixed_body_pose() {
         new_position_hit.point.y
     );
 
-    let stale_position_hit = app.world.resource::<PhysicsWorld3D>().raycast(
-        Vec3::new(0.0, 2.0, 0.0),
-        Vec3::NEG_Y,
-        4.0,
-        u32::MAX,
-    );
+    let stale_position_hit =
+        app.world
+            .resource::<PhysicsWorld3D>()
+            .raycast(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX);
     assert!(
         stale_position_hit.is_none(),
         "moved bare collider should no longer be raycastable at its old position"

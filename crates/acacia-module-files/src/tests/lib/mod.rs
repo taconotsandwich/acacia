@@ -29,9 +29,7 @@ fn child(context: &ModuleContext, name: &str, file: &str) -> ModuleContext {
 }
 
 fn mac(source: &str) -> Macro {
-    syn::parse_str::<syn::ItemMacro>(source)
-        .expect("an item macro")
-        .mac
+    syn::parse_str::<syn::ItemMacro>(source).expect("an item macro").mac
 }
 
 #[test]
@@ -60,11 +58,7 @@ fn a_mod_item_loads_the_file_rustc_loads() {
         (&a, "#[r#path = \"x/y.rs\"] mod b;", "file c/src/x/y.rs"),
         (&a, "mod m {}", "inline c/src/a/m"),
         (&root, "#[path = \"d\"] mod m {}", "inline c/src/d"),
-        (
-            &root.block(),
-            "#[path = \"t.rs\"] mod t;",
-            "file c/src/t.rs",
-        ),
+        (&root.block(), "#[path = \"t.rs\"] mod t;", "file c/src/t.rs"),
     ] {
         assert_eq!(
             declare(context, source, &["c/src/a/b.rs"]),
@@ -139,14 +133,8 @@ fn include_resolves_against_the_including_files_directory() {
             "include!(\"inc/part.rs\");",
             Some(("inc/part.rs", "c/src/a/inc/part.rs")),
         ),
-        (
-            "std::include!(\"../x.rs\");",
-            Some(("../x.rs", "c/src/x.rs")),
-        ),
-        (
-            "::core::include!(\"y.rs\");",
-            Some(("y.rs", "c/src/a/y.rs")),
-        ),
+        ("std::include!(\"../x.rs\");", Some(("../x.rs", "c/src/x.rs"))),
+        ("::core::include!(\"y.rs\");", Some(("y.rs", "c/src/a/y.rs"))),
         ("r#include!(\"z.rs\");", Some(("z.rs", "c/src/a/z.rs"))),
         ("include!(concat!(env!(\"OUT_DIR\"), \"/gen.rs\"));", None),
         ("include_str!(\"a.rs\");", None),
@@ -166,19 +154,10 @@ fn module_wiring_inside_a_macro_is_found() {
             "macro_rules! m { ($name:ident) => { mod $name; }; }",
             Some("an out-of-line module"),
         ),
-        (
-            "wrapped! { #[path = \"y.rs\"] mod y; }",
-            Some("a #[path] attribute"),
-        ),
-        (
-            "wrapped! { fn f() { include!(\"x.rs\"); } }",
-            Some("an include!"),
-        ),
+        ("wrapped! { #[path = \"y.rs\"] mod y; }", Some("a #[path] attribute")),
+        ("wrapped! { fn f() { include!(\"x.rs\"); } }", Some("an include!")),
         ("wrapped! { r#include!(\"x.rs\"); }", Some("an include!")),
-        (
-            "wrapped! { #[r#path = \"y.rs\"] mod y; }",
-            Some("a #[path] attribute"),
-        ),
+        ("wrapped! { #[r#path = \"y.rs\"] mod y; }", Some("a #[path] attribute")),
         ("wrapped! { mod inline {} fn include() {} }", None),
     ] {
         assert_eq!(hidden_wiring(&mac(source)), expected, "{source}");

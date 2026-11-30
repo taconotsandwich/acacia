@@ -82,9 +82,7 @@ fn a_platform_tree_always_names_a_focused_node() {
         node(2, WindowAccessibilityRole::TextInput),
     ]);
     assert_eq!(
-        tree_update(&stated)
-            .expect("a stated window has a root")
-            .focus,
+        tree_update(&stated).expect("a stated window has a root").focus,
         NodeId(1),
         "focus nowhere in particular is the window itself"
     );
@@ -92,9 +90,7 @@ fn a_platform_tree_always_names_a_focused_node() {
     let mut focused = stated;
     focused.focus = Some(WindowAccessibilityNodeId(2));
     assert_eq!(
-        tree_update(&focused)
-            .expect("a stated window has a root")
-            .focus,
+        tree_update(&focused).expect("a stated window has a root").focus,
         NodeId(2)
     );
 }
@@ -206,8 +202,7 @@ fn a_value_is_carried_as_the_kind_of_value_it_is() {
     let mut text = node(3, WindowAccessibilityRole::TextInput);
     text.value = WindowAccessibilityValue::Text("hello".to_owned());
 
-    let sent =
-        tree_update(&update(vec![toggle, slider, text])).expect("a stated window has a root");
+    let sent = tree_update(&update(vec![toggle, slider, text])).expect("a stated window has a root");
 
     assert_eq!(sent.nodes[0].1.toggled(), Some(Toggled::True));
     assert_eq!(sent.nodes[1].1.numeric_value(), Some(3.0));
@@ -220,33 +215,18 @@ fn a_value_is_carried_as_the_kind_of_value_it_is() {
 fn what_the_platform_asks_becomes_what_a_window_understands() {
     assert_eq!(
         window_request(&request(Action::Focus, None)),
-        Some((
-            WindowAccessibilityNodeId(7),
-            WindowAccessibilityRequest::Focus
-        ))
+        Some((WindowAccessibilityNodeId(7), WindowAccessibilityRequest::Focus))
     );
     assert_eq!(
         window_request(&request(Action::Click, None)),
-        Some((
-            WindowAccessibilityNodeId(7),
-            WindowAccessibilityRequest::Invoke
-        ))
+        Some((WindowAccessibilityNodeId(7), WindowAccessibilityRequest::Invoke))
     );
     assert_eq!(
-        window_request(&request(
-            Action::SetValue,
-            Some(ActionData::NumericValue(4.5))
-        )),
-        Some((
-            WindowAccessibilityNodeId(7),
-            WindowAccessibilityRequest::SetValue(4.5)
-        ))
+        window_request(&request(Action::SetValue, Some(ActionData::NumericValue(4.5)))),
+        Some((WindowAccessibilityNodeId(7), WindowAccessibilityRequest::SetValue(4.5)))
     );
     assert_eq!(
-        window_request(&request(
-            Action::SetValue,
-            Some(ActionData::Value("typed".into()))
-        )),
+        window_request(&request(Action::SetValue, Some(ActionData::Value("typed".into())))),
         Some((
             WindowAccessibilityNodeId(7),
             WindowAccessibilityRequest::SetText("typed".to_owned())

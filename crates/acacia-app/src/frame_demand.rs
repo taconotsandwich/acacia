@@ -78,8 +78,7 @@ impl FrameDemand {
 
     /// Request one update when updates are on demand.
     pub fn request_update(&self) {
-        if !self.state.update_requested.swap(true, Ordering::AcqRel)
-            && self.update_mode() == FrameUpdateMode::OnDemand
+        if !self.state.update_requested.swap(true, Ordering::AcqRel) && self.update_mode() == FrameUpdateMode::OnDemand
         {
             self.wake();
         }
@@ -87,8 +86,7 @@ impl FrameDemand {
 
     /// Request one rendered frame when rendering is on demand.
     pub fn request_render(&self) {
-        if !self.state.render_requested.swap(true, Ordering::AcqRel)
-            && self.render_mode() == FrameRenderMode::OnDemand
+        if !self.state.render_requested.swap(true, Ordering::AcqRel) && self.render_mode() == FrameRenderMode::OnDemand
         {
             self.wake();
         }
@@ -98,10 +96,8 @@ impl FrameDemand {
     pub fn request_frame(&self) {
         let update_was_pending = self.state.update_requested.swap(true, Ordering::AcqRel);
         let render_was_pending = self.state.render_requested.swap(true, Ordering::AcqRel);
-        let update_needs_wake =
-            !update_was_pending && self.update_mode() == FrameUpdateMode::OnDemand;
-        let render_needs_wake =
-            !render_was_pending && self.render_mode() == FrameRenderMode::OnDemand;
+        let update_needs_wake = !update_was_pending && self.update_mode() == FrameUpdateMode::OnDemand;
+        let render_needs_wake = !render_was_pending && self.render_mode() == FrameRenderMode::OnDemand;
         if update_needs_wake || render_needs_wake {
             self.wake();
         }
@@ -122,20 +118,14 @@ impl FrameDemand {
                 return;
             };
             {
-                let mut timed_frame = self
-                    .state
-                    .timed_frame
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner);
+                let mut timed_frame = self.state.timed_frame.lock().unwrap_or_else(PoisonError::into_inner);
                 if timed_frame.is_some_and(|pending| pending <= deadline) {
                     return;
                 }
                 *timed_frame = Some(deadline);
             }
             // A sleeping host must learn the new deadline to wake for it.
-            if self.update_mode() == FrameUpdateMode::OnDemand
-                || self.render_mode() == FrameRenderMode::OnDemand
-            {
+            if self.update_mode() == FrameUpdateMode::OnDemand || self.render_mode() == FrameRenderMode::OnDemand {
                 self.wake();
             }
         }
@@ -175,8 +165,7 @@ impl FrameDemand {
     /// deadline is on the wall clock, so a host running the app on a clock of its
     /// own asks this instead.
     pub fn has_untimed_update_work(&self) -> bool {
-        self.update_mode() == FrameUpdateMode::Continuous
-            || self.state.update_requested.load(Ordering::Acquire)
+        self.update_mode() == FrameUpdateMode::Continuous || self.state.update_requested.load(Ordering::Acquire)
     }
 
     /// Whether rendering is continuously enabled or explicitly pending.
@@ -191,10 +180,8 @@ impl FrameDemand {
         let timed_frame = self.take_due_timed_frame();
         let update_requested = self.state.update_requested.swap(false, Ordering::AcqRel);
         let render_requested = self.state.render_requested.swap(false, Ordering::AcqRel);
-        let update =
-            self.update_mode() == FrameUpdateMode::Continuous || update_requested || timed_frame;
-        let render =
-            self.render_mode() == FrameRenderMode::Continuous || render_requested || timed_frame;
+        let update = self.update_mode() == FrameUpdateMode::Continuous || update_requested || timed_frame;
+        let render = self.render_mode() == FrameRenderMode::Continuous || render_requested || timed_frame;
         FrameWork { update, render }
     }
 
@@ -205,11 +192,7 @@ impl FrameDemand {
 
     #[cfg(feature = "std")]
     fn take_due_timed_frame(&self) -> bool {
-        let mut timed_frame = self
-            .state
-            .timed_frame
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut timed_frame = self.state.timed_frame.lock().unwrap_or_else(PoisonError::into_inner);
         let due = timed_frame.is_some_and(|deadline| clock_until(deadline).is_zero());
         if due {
             *timed_frame = None;
@@ -225,21 +208,12 @@ impl FrameDemand {
     /// Install the callback used to wake a sleeping host event loop.
     #[cfg(feature = "std")]
     pub fn set_waker(&self, waker: impl Fn() + Send + Sync + 'static) {
-        *self
-            .state
-            .waker
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(waker));
+        *self.state.waker.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(waker));
     }
 
     #[cfg(feature = "std")]
     fn wake(&self) {
-        let waker = self
-            .state
-            .waker
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let waker = self.state.waker.lock().unwrap_or_else(PoisonError::into_inner).clone();
         if let Some(waker) = waker {
             waker();
         }

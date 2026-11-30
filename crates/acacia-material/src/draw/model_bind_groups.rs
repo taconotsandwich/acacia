@@ -145,8 +145,7 @@ impl ModelBindGroupStore {
             let _ = bind_groups.destroy_group(entry.bind_group);
         }
 
-        let (buffer, bind_group) =
-            create_model_binding(gpu, buffers, bind_groups, layout, &data, instances);
+        let (buffer, bind_group) = create_model_binding(gpu, buffers, bind_groups, layout, &data, instances);
         let mut upload_snapshot = crate::upload_snapshot::UploadSnapshot::default();
         upload_snapshot.update(bytemuck::bytes_of(&data));
         self.entries.insert(
@@ -171,16 +170,14 @@ impl ModelBindGroupStore {
     /// Whether the entity's model matrix this frame differs from the one it
     /// was drawn with the frame before.
     pub fn is_moving(&self, entity: Entity) -> bool {
-        self.entries
-            .get(&entity)
-            .is_some_and(|entry| entry.motion.is_moving())
+        self.entries.get(&entity).is_some_and(|entry| entry.motion.is_moving())
     }
 
     /// Previous transform for another writer of this renderable, in this frame.
     pub fn previous_model_matrix(&self, entity: Entity, current: Mat4) -> Mat4 {
-        self.entries.get(&entity).map_or(current, |entry| {
-            entry.motion.drawn(current, self.frame).previous
-        })
+        self.entries
+            .get(&entity)
+            .map_or(current, |entry| entry.motion.drawn(current, self.frame).previous)
     }
 
     /// Apply the same history to camera-collected GPU instance records.
@@ -235,9 +232,7 @@ impl ModelBindGroupStore {
         let stale = self
             .entries
             .iter()
-            .filter(|(entity, entry)| {
-                !live_entities.contains(entity) && entry.motion.is_stale(frame)
-            })
+            .filter(|(entity, entry)| !live_entities.contains(entity) && entry.motion.is_stale(frame))
             .map(|(entity, _)| *entity)
             .collect::<Vec<_>>();
         let count = stale.len();
@@ -266,10 +261,7 @@ impl Default for ModelBindGroupStore {
 }
 
 /// Create the group-2 layout for a model matrix and shared instance records.
-pub fn create_model_bind_group_layout(
-    gpu: &GpuDevice,
-    bind_groups: &mut BindGroupStore,
-) -> BindGroupLayoutHandle {
+pub fn create_model_bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> BindGroupLayoutHandle {
     bind_groups.create_layout(
         gpu,
         &acacia_gpu::api::BindGroupLayoutDescriptor {

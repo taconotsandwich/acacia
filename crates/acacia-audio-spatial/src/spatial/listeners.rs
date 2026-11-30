@@ -150,13 +150,10 @@ impl ListenerSet {
         let mut total = 0.0;
         if position.is_finite() {
             for (index, listener) in self.iter() {
-                if selection.mask & (1 << index) == 0 || !listener.enabled || listener.weight == 0.0
-                {
+                if selection.mask & (1 << index) == 0 || !listener.enabled || listener.weight == 0.0 {
                     continue;
                 }
-                let distance = position
-                    .as_dvec3()
-                    .distance(listener.state.position.as_dvec3());
+                let distance = position.as_dvec3().distance(listener.state.position.as_dvec3());
                 distances[index] = distance;
                 weights[index] = f64::from(listener.weight);
                 total += weights[index];
@@ -208,13 +205,7 @@ impl<'a> ListenerMix<'a> {
         if self.weights.iter().all(|weight| *weight == 0.0) {
             return f32::MAX;
         }
-        finite_gain(
-            self.weights
-                .iter()
-                .zip(self.distances)
-                .map(|(w, d)| w * d)
-                .sum(),
-        )
+        finite_gain(self.weights.iter().zip(self.distances).map(|(w, d)| w * d).sum())
     }
 
     /// Sum of listener gains used by voice arbitration, before occlusion.
@@ -248,25 +239,20 @@ impl<'a> ListenerMix<'a> {
         listener: &AudioListener,
         spatial: &SpatialParams<impl AsRef<crate::AttenuationModel>>,
     ) -> f64 {
-        self.weights[index]
-            * f64::from(listener.volume)
-            * f64::from(listener_gain(listener, spatial))
+        self.weights[index] * f64::from(listener.volume) * f64::from(listener_gain(listener, spatial))
     }
 }
 
-pub fn listener_gain(
-    listener: &AudioListener,
-    spatial: &SpatialParams<impl AsRef<crate::AttenuationModel>>,
-) -> f32 {
+pub fn listener_gain(listener: &AudioListener, spatial: &SpatialParams<impl AsRef<crate::AttenuationModel>>) -> f32 {
     let direction = listener.state.position.as_dvec3() - spatial.position.as_dvec3();
     let distance = finite_gain(direction.length());
-    spatial.attenuation_model.as_ref().evaluate(
-        distance,
-        spatial.min_distance,
-        spatial.max_distance,
-    ) * spatial.cone.map_or(1.0, |cone| {
-        cone.gain(direction.normalize_or_zero().as_vec3())
-    })
+    spatial
+        .attenuation_model
+        .as_ref()
+        .evaluate(distance, spatial.min_distance, spatial.max_distance)
+        * spatial
+            .cone
+            .map_or(1.0, |cone| cone.gain(direction.normalize_or_zero().as_vec3()))
 }
 
 fn finite_gain(value: f64) -> f32 {

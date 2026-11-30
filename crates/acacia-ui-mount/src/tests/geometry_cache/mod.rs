@@ -130,10 +130,7 @@ fn replay_with_opacity_scales_alpha() {
     let adjusted = geo.replay_with_opacity(0.5);
     assert_eq!(adjusted.text_baselines, geo.text_baselines);
     assert_eq!(adjusted.path_vertices[0].color, [0.2, 0.4, 0.6, 0.4]);
-    assert_eq!(
-        adjusted.path_vertices[0].position,
-        geo.path_vertices[0].position
-    );
+    assert_eq!(adjusted.path_vertices[0].position, geo.path_vertices[0].position);
     assert_eq!(geo.path_vertices[0].color[3], 0.8);
 
     // RGB channels unchanged, alpha multiplied by 0.5
@@ -144,10 +141,7 @@ fn replay_with_opacity_scales_alpha() {
     assert!((adjusted.gradients[0].color[3] - 0.3).abs() < 1e-6);
     assert_eq!(adjusted.gradients[0].gradient, geo.gradients[0].gradient);
     // The image's source key is carried through unchanged.
-    assert_eq!(
-        adjusted.images[0].source.asset_key(),
-        Some("textures/icon.png")
-    );
+    assert_eq!(adjusted.images[0].source.asset_key(), Some("textures/icon.png"));
     assert!((adjusted.text[0].color[3] - 0.45).abs() < 1e-6);
     assert_eq!(adjusted.outline_rects[0].color, [0.0, 0.0, 1.0, 0.5]);
 

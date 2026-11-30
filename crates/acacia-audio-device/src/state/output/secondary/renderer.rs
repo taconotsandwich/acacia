@@ -2,9 +2,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use acacia_audio_core::{
-    AudioError, AudioMemory, AudioMemoryCategory, ChannelMixMatrix, SpeakerLayout,
-};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, ChannelMixMatrix, SpeakerLayout};
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::AudioPcmStatus;
@@ -52,10 +50,7 @@ impl SecondaryShared {
     }
 
     pub(super) fn report_lost(&self, error: String) {
-        *self
-            .error
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(error);
+        *self.error.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(error);
         self.lost.store(true, Ordering::Release);
     }
 
@@ -105,11 +100,7 @@ pub struct SecondaryRenderer {
 }
 
 impl SecondaryRenderer {
-    pub fn new(
-        subscription: AudioPcmSubscription,
-        shared: Arc<SecondaryShared>,
-        format: AudioPcmFormat,
-    ) -> Self {
+    pub fn new(subscription: AudioPcmSubscription, shared: Arc<SecondaryShared>, format: AudioPcmFormat) -> Self {
         let gain = shared.gain();
         Self {
             subscription,
@@ -133,21 +124,14 @@ impl SecondaryRenderer {
         self.sample_rate
     }
     /// Convert to a device that has another channel count than the mix.
-    pub fn convert_to(
-        &mut self,
-        mix: &SpeakerLayout,
-        channels: u16,
-        memory: &AudioMemory,
-    ) -> Result<(), AudioError> {
+    pub fn convert_to(&mut self, mix: &SpeakerLayout, channels: u16, memory: &AudioMemory) -> Result<(), AudioError> {
         self.device_channels = usize::from(channels);
         if self.device_channels == self.mix_channels {
             return Ok(());
         }
         let samples = SCRATCH_FRAMES * self.mix_channels;
-        self._scratch_reservation = Some(memory.reserve(
-            AudioMemoryCategory::Streams,
-            (samples * size_of::<f32>()) as u64,
-        )?);
+        self._scratch_reservation =
+            Some(memory.reserve(AudioMemoryCategory::Streams, (samples * size_of::<f32>()) as u64)?);
         self.scratch = vec![0.0; samples];
         self.matrix = Some(ChannelMixMatrix::for_layouts(
             mix,
@@ -158,15 +142,9 @@ impl SecondaryRenderer {
 
     pub(super) fn publish(&self) {
         let status = self.subscription.status();
-        self.shared
-            .available
-            .store(status.available_frames, Ordering::Relaxed);
-        self.shared
-            .dropped
-            .store(status.dropped_frames, Ordering::Relaxed);
-        self.shared
-            .finished
-            .store(status.finished, Ordering::Release);
+        self.shared.available.store(status.available_frames, Ordering::Relaxed);
+        self.shared.dropped.store(status.dropped_frames, Ordering::Relaxed);
+        self.shared.finished.store(status.finished, Ordering::Release);
     }
 
     pub(super) fn read_checked(&mut self, output: &mut [f32]) -> Result<usize, AudioError> {
@@ -177,9 +155,7 @@ impl SecondaryRenderer {
             });
         }
         let frames = self.read(output);
-        self.shared
-            .written
-            .fetch_add(frames as u64, Ordering::Relaxed);
+        self.shared.written.fetch_add(frames as u64, Ordering::Relaxed);
         self.publish();
         Ok(frames)
     }
@@ -199,13 +175,9 @@ impl SecondaryRenderer {
         let written = self.convert(output);
         output[written * self.device_channels..].fill(0.0);
         let missing = frames - written;
-        self.shared
-            .written
-            .fetch_add(written as u64, Ordering::Relaxed);
+        self.shared.written.fetch_add(written as u64, Ordering::Relaxed);
         if missing > 0 {
-            self.shared
-                .underruns
-                .fetch_add(missing as u64, Ordering::Relaxed);
+            self.shared.underruns.fetch_add(missing as u64, Ordering::Relaxed);
             self.primed = false;
         }
         missing

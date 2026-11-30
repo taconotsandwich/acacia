@@ -2,13 +2,12 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use acacia_audio::{
-    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat,
-    AudioStreamBuffering,
+    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat, AudioStreamBuffering,
 };
 
 use crate::mixer::output::{
-    OutputChoice, OutputEntry, OutputHost, Trial, actual_text, buffering_text, devices_text,
-    fallback_text, plan_output_settings, requested_text, try_output,
+    OutputChoice, OutputEntry, OutputHost, Trial, actual_text, buffering_text, devices_text, fallback_text,
+    plan_output_settings, requested_text, try_output,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
@@ -104,9 +103,7 @@ fn the_default_selection_opens_and_leaves_the_settings_alone() {
 
     assert!(requested_text(&choice).contains("the default device"));
     let actual = actual_text(Some(&trial));
-    assert!(
-        actual.contains("Speakers") && actual.contains("48000 Hz") && actual.contains("stereo")
-    );
+    assert!(actual.contains("Speakers") && actual.contains("48000 Hz") && actual.contains("stereo"));
     assert!(devices_text(&devices(), &choice).contains("Speakers (default) [coreaudio:speakers]"));
 }
 
@@ -178,11 +175,7 @@ fn a_rejected_choice_reaches_neither_the_device_nor_the_file() {
 
 #[test]
 fn a_blank_device_means_the_default_and_a_blank_backend_takes_the_key_out() {
-    let text = MIXER.replacen(
-        "[[buses]]",
-        "output_backend = \"coreaudio\"\n\n[[buses]]",
-        1,
-    );
+    let text = MIXER.replacen("[[buses]]", "output_backend = \"coreaudio\"\n\n[[buses]]", 1);
     let authored = load_mixer(&text).unwrap();
     assert_eq!(authored.output_backend, Some(AudioBackend::CoreAudio));
 
@@ -250,8 +243,5 @@ fn the_fallback_policy_reads_in_the_order_an_open_tries() {
         fallback: None,
         ..choice
     };
-    assert_eq!(
-        fallback_text(&plain),
-        "Fallback: the default device, then an error"
-    );
+    assert_eq!(fallback_text(&plain), "Fallback: the default device, then an error");
 }

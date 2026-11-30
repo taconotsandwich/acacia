@@ -92,9 +92,7 @@ where
     pub(crate) fn remove_if(&self, key: &K, predicate: impl FnOnce(&V) -> bool) -> bool {
         #[cfg(feature = "concurrent-registry")]
         {
-            self.inner
-                .remove_if(key, |_, value| predicate(value))
-                .is_some()
+            self.inner.remove_if(key, |_, value| predicate(value)).is_some()
         }
         #[cfg(not(feature = "concurrent-registry"))]
         {
@@ -118,9 +116,7 @@ where
         #[cfg(feature = "concurrent-registry")]
         {
             match self.inner.entry(key) {
-                dashmap::mapref::entry::Entry::Occupied(occupied) => {
-                    (occupied.get().clone(), false)
-                }
+                dashmap::mapref::entry::Entry::Occupied(occupied) => (occupied.get().clone(), false),
                 dashmap::mapref::entry::Entry::Vacant(vacant) => {
                     let value = make();
                     vacant.insert(value.clone());
@@ -238,22 +234,14 @@ pub(crate) fn queue<T>() -> (QueueSender<T>, QueueReceiver<T>) {
     #[cfg(feature = "concurrent-registry")]
     {
         let (sender, receiver) = flume::unbounded();
-        (
-            QueueSender { inner: sender },
-            QueueReceiver { inner: receiver },
-        )
+        (QueueSender { inner: sender }, QueueReceiver { inner: receiver })
     }
     #[cfg(not(feature = "concurrent-registry"))]
     {
         let shared = alloc::sync::Arc::new(acacia_core::__private::sync::Mutex::new(
             alloc::collections::VecDeque::new(),
         ));
-        (
-            QueueSender {
-                inner: shared.clone(),
-            },
-            QueueReceiver { inner: shared },
-        )
+        (QueueSender { inner: shared.clone() }, QueueReceiver { inner: shared })
     }
 }
 

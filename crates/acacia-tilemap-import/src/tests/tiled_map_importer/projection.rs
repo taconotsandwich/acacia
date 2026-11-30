@@ -4,10 +4,8 @@ use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_node::file::COMPONENT_FIELDS_FIELD;
 
 fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
-    let source_dir =
-        std::env::temp_dir().join(format!("acacia-tiled-projection-source-{}", AssetId::new()));
-    let cache_dir =
-        std::env::temp_dir().join(format!("acacia-tiled-projection-cache-{}", AssetId::new()));
+    let source_dir = std::env::temp_dir().join(format!("acacia-tiled-projection-source-{}", AssetId::new()));
+    let cache_dir = std::env::temp_dir().join(format!("acacia-tiled-projection-cache-{}", AssetId::new()));
     fs::create_dir_all(&source_dir).expect("create source tempdir");
     fs::create_dir_all(&cache_dir).expect("create cache tempdir");
     let image_path = source_dir.join("terrain.png");
@@ -57,9 +55,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
     );
-    let result = TiledMapImporter
-        .execute(&ctx, &mut ())
-        .expect("map import succeeds");
+    let result = TiledMapImporter.execute(&ctx, &mut ()).expect("map import succeeds");
 
     let node_output = result
         .outputs

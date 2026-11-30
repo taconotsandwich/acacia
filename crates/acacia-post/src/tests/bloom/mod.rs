@@ -7,16 +7,8 @@ use encase::ShaderSize;
 fn bloom_requires_hdr_and_produces_hdr_and_result() {
     let feature = BloomFeature::new();
     assert_eq!(feature.requires(), vec![PipelineSlot::Color("hdr".into())]);
-    assert!(
-        feature
-            .produces()
-            .contains(&PipelineSlot::Color("bloomed_hdr".into()))
-    );
-    assert!(
-        feature
-            .produces()
-            .contains(&PipelineSlot::Color("bloom_result".into()))
-    );
+    assert!(feature.produces().contains(&PipelineSlot::Color("bloomed_hdr".into())));
+    assert!(feature.produces().contains(&PipelineSlot::Color("bloom_result".into())));
 }
 
 #[test]
@@ -92,15 +84,9 @@ fn bloom_passes_survive_when_hdr_is_consumed() {
 
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
-    let prefilter = names
-        .iter()
-        .position(|&name| name == "bloom_prefilter")
-        .unwrap();
+    let prefilter = names.iter().position(|&name| name == "bloom_prefilter").unwrap();
     let blur = names.iter().position(|&name| name == "bloom_blur").unwrap();
-    let combine = names
-        .iter()
-        .position(|&name| name == "bloom_combine")
-        .unwrap();
+    let combine = names.iter().position(|&name| name == "bloom_combine").unwrap();
     let tonemap = names.iter().position(|&name| name == "tonemap").unwrap();
 
     assert!(prefilter < blur);

@@ -4,9 +4,8 @@ pub use acacia_binary::Value as ImporterSettingValue;
 use acacia_binary::{Table, Value};
 
 use self::validation::{
-    canonicalize_value, collect_schema_fields, field_path, materialize_value,
-    validate_initial_version, validate_key, validate_type_schema, validate_value,
-    validate_version_field, value_type_name,
+    canonicalize_value, collect_schema_fields, field_path, materialize_value, validate_initial_version, validate_key,
+    validate_type_schema, validate_value, validate_version_field, value_type_name,
 };
 
 mod validation;
@@ -24,9 +23,7 @@ impl Eq for ImporterSettings {}
 impl ImporterSettings {
     #[must_use]
     pub fn empty() -> Self {
-        Self {
-            values: Table::new(),
-        }
+        Self { values: Table::new() }
     }
 
     pub fn new<I, K>(values: I) -> Result<Self, ImporterSettingsError>
@@ -44,10 +41,7 @@ impl ImporterSettings {
                 });
             }
             validate_key("$", &key)?;
-            canonical.insert(
-                key.clone(),
-                canonicalize_value(value, &field_path("$", &key))?,
-            );
+            canonical.insert(key.clone(), canonicalize_value(value, &field_path("$", &key))?);
         }
         Ok(Self { values: canonical })
     }
@@ -64,8 +58,7 @@ impl ImporterSettings {
 
     #[must_use]
     pub fn canonical_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec(&self.values)
-            .expect("validated importer settings must have a JSON encoding")
+        serde_json::to_vec(&self.values).expect("validated importer settings must have a JSON encoding")
     }
 }
 
@@ -150,10 +143,7 @@ impl ImporterSettingField {
         validate_type_schema(&setting_type, "$")?;
         let default = canonicalize_value(default, "$")?;
         validate_value(&default, &setting_type, "$")?;
-        Ok(Self {
-            setting_type,
-            default,
-        })
+        Ok(Self { setting_type, default })
     }
 
     #[must_use]
@@ -287,9 +277,10 @@ impl ImporterSettingsSchema {
             let value = match settings.values().get(key) {
                 Some(value) => materialize_value(value, &field.setting_type, &path)?,
                 None => {
-                    let default = field.setting_type.optional_default().ok_or_else(|| {
-                        ImporterSettingsError::MissingField { path: path.clone() }
-                    })?;
+                    let default = field
+                        .setting_type
+                        .optional_default()
+                        .ok_or_else(|| ImporterSettingsError::MissingField { path: path.clone() })?;
                     materialize_value(default, &field.setting_type, &path)?
                 }
             };

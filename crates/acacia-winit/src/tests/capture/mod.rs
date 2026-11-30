@@ -21,18 +21,8 @@ fn pack_rgba_strips_row_padding() {
     // row 1
     data[stride..stride + 8].copy_from_slice(&[9, 10, 11, 12, 13, 14, 15, 16]);
 
-    let out = pack_rgba(
-        &data,
-        width,
-        height,
-        stride as u32,
-        TextureFormat::Rgba8UnormSrgb,
-    )
-    .unwrap();
-    assert_eq!(
-        out,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-    );
+    let out = pack_rgba(&data, width, height, stride as u32, TextureFormat::Rgba8UnormSrgb).unwrap();
+    assert_eq!(out, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
 }
 
 #[test]
@@ -125,9 +115,7 @@ fn warmup_frames_present_normally_before_the_requested_gpu_readback() {
     assert!(capture.on_frame(&gpu, &texture));
     assert!(!capture.needs_readback());
     let bytes = std::fs::read(&path).unwrap();
-    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
-        .read_info()
-        .unwrap();
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().unwrap();
     let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
     let info = reader.next_frame(&mut pixels).unwrap();
     assert_eq!((info.width, info.height), (1, 1));

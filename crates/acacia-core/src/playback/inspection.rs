@@ -60,18 +60,12 @@ pub struct PlaybackRow {
 impl PlaybackTable {
     /// What `previous` saw running that has ended and been released since. The table no longer
     /// describes those, so each is its last reading with the result it ended on, for one reading.
-    pub fn reclaimed_since<'a>(
-        &'a self,
-        previous: &'a [PlaybackRow],
-    ) -> impl Iterator<Item = PlaybackRow> + 'a {
+    pub fn reclaimed_since<'a>(&'a self, previous: &'a [PlaybackRow]) -> impl Iterator<Item = PlaybackRow> + 'a {
         previous
             .iter()
             .filter(|row| !row.result.is_terminal())
             .filter_map(|row| {
-                let (_, result) = self
-                    .reclaimed
-                    .iter()
-                    .find(|(handle, _)| *handle == row.handle)?;
+                let (_, result) = self.reclaimed.iter().find(|(handle, _)| *handle == row.handle)?;
                 Some(PlaybackRow {
                     phase: PlaybackPhase::Ended,
                     result: *result,
@@ -154,13 +148,7 @@ impl PlaybackHistory {
     }
 
     /// Record how an animator's playbacks changed between two readings.
-    pub fn observe(
-        &mut self,
-        frame: u64,
-        entity: Uuid,
-        previous: &[PlaybackRow],
-        current: &[PlaybackRow],
-    ) {
+    pub fn observe(&mut self, frame: u64, entity: Uuid, previous: &[PlaybackRow], current: &[PlaybackRow]) {
         for row in current {
             let before = previous.iter().find(|before| before.handle == row.handle);
             if before.is_none() {

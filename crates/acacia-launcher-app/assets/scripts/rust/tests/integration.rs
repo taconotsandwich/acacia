@@ -25,29 +25,20 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, Window
 use {
     acacia_ui::UiPlugin,
     acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore,
-    },
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore},
 };
 
 fn document() -> acacia_ui_core::CompiledUiDocument {
     let markup = include_str!("../../../ui/launcher.html").replace(
         "<link rel=\"stylesheet\" href=\"launcher.css\">",
-        &format!(
-            "<style>{}</style>",
-            include_str!("../../../ui/launcher.css")
-        ),
+        &format!("<style>{}</style>", include_str!("../../../ui/launcher.css")),
     );
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/launcher.html");
     let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
-    let compiled =
-        acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
+    let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
     CompiledUiDocumentLoader
-        .load(
-            &compiled.to_bytes(),
-            &mut LoadContext::new(acacia_core::AssetId::new()),
-        )
+        .load(&compiled.to_bytes(), &mut LoadContext::new(acacia_core::AssetId::new()))
         .unwrap()
 }
 
@@ -117,11 +108,7 @@ impl Fixture {
         app.world.add_component(canvas, scripts);
         NativeScriptHost::attach_authored(&mut app).unwrap();
         app.run_once();
-        let mut fixture = Self {
-            app,
-            canvas,
-            directory,
-        };
+        let mut fixture = Self { app, canvas, directory };
         fixture.settle();
         fixture
     }
@@ -173,17 +160,10 @@ impl Fixture {
     fn center(&self, element: acacia_ui_api::UiElementId) -> [f32; 2] {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.canvas).unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
         assert!(document.is_visible_at(document.resolve(element).unwrap()));
-        assert!(
-            rect.width.get() > 0.0 && rect.height.get() > 0.0,
-            "{rect:?}"
-        );
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        assert!(rect.width.get() > 0.0 && rect.height.get() > 0.0, "{rect:?}");
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     /// The words of the tooltip shown while the pointer rests on the middle
@@ -194,16 +174,12 @@ impl Fixture {
         frames.begin_frame();
         frames.drive_pointer(PRIMARY_WINDOW_ID, point, &[]);
         self.app.update();
-        self.app
-            .world
-            .resource_mut::<WindowInputFrames>()
-            .begin_frame();
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
         self.settle();
         let store = self.app.world.resource::<UiDocumentStore>();
         let view = store.get(self.canvas).unwrap().view();
-        let mut open = (0..view.len() as u32).filter(|&node| {
-            view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip")
-        });
+        let mut open = (0..view.len() as u32)
+            .filter(|&node| view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip"));
         let tooltip = open.next()?;
         assert_eq!(open.next(), None, "one tooltip at a time");
         Some(words(view, tooltip))
@@ -217,10 +193,7 @@ impl Fixture {
             frames.drive_pointer(PRIMARY_WINDOW_ID, point, buttons);
             self.app.update();
         }
-        self.app
-            .world
-            .resource_mut::<WindowInputFrames>()
-            .begin_frame();
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
         self.settle();
     }
 
@@ -232,10 +205,7 @@ impl Fixture {
             acacia_ui_mount::set_presentation_text(document, element, value).unwrap();
             acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
         };
-        let stream = self
-            .app
-            .world
-            .resource_mut::<acacia_ui_mount::UiActionStream>();
+        let stream = self.app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
         stream.begin_frame();
         let value = stream.push_text(value).unwrap();
         assert!(stream.push(
@@ -253,11 +223,7 @@ impl Fixture {
 
     fn selected_key(&self, id: &str) -> Option<acacia_ui_mount::UiSelectionKey> {
         let store = self.app.world.resource::<UiDocumentStore>();
-        acacia_ui_mount::presentation_selected_key(
-            store.get(self.canvas).unwrap(),
-            self.element(id),
-        )
-        .unwrap()
+        acacia_ui_mount::presentation_selected_key(store.get(self.canvas).unwrap(), self.element(id)).unwrap()
     }
 
     fn state(&self) -> impl std::ops::Deref<Target = LauncherState> + '_ {
@@ -267,17 +233,10 @@ impl Fixture {
 
 /// The words a tooltip shows.
 fn words(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
-    if view
-        .classes(node)
-        .iter()
-        .any(|class| class == "tooltip-text")
-    {
+    if view.classes(node).iter().any(|class| class == "tooltip-text") {
         return text(view, node);
     }
-    view.children(node)
-        .iter()
-        .map(|&child| words(view, child))
-        .collect()
+    view.children(node).iter().map(|&child| words(view, child)).collect()
 }
 
 /// The text of `node` and everything inside it.
@@ -311,20 +270,14 @@ fn pointer_creation_keeps_failed_drafts_and_selects_created_project() {
     assert!(fixture.state().create_error.is_empty());
     let created = fixture.directory.path().join("projects/new-project");
     assert!(created.join("acacia.toml").is_file());
-    assert_eq!(
-        fixture.state().controller.selection().unwrap().path,
-        created
-    );
+    assert_eq!(fixture.state().controller.selection().unwrap().path, created);
 }
 
 #[test]
 fn folder_picker_result_updates_the_authored_form_and_survives_document_reload() {
     let mut fixture = Fixture::new();
     fixture.click(fixture.element("browse-external"));
-    assert!(matches!(
-        fixture.state().folder_request,
-        Some(FolderTarget::External)
-    ));
+    assert!(matches!(fixture.state().folder_request, Some(FolderTarget::External)));
     assert!(fixture.state().folder_open);
     let external = fixture.directory.path().join("external");
     fixture
@@ -336,11 +289,8 @@ fn folder_picker_result_updates_the_authored_form_and_survives_document_reload()
     fixture.reload_document();
     let store = fixture.app.world.resource::<UiDocumentStore>();
     assert_eq!(
-        acacia_ui_mount::presentation_text(
-            store.get(fixture.canvas).unwrap(),
-            fixture.element("external-path")
-        )
-        .unwrap(),
+        acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element("external-path"))
+            .unwrap(),
         external.to_str().unwrap()
     );
     assert!(!fixture.state().folder_open);
@@ -384,11 +334,7 @@ fn icon_buttons_say_what_they_do() {
         ("browse-root", "Browse for folder"),
         ("browse-external", "Browse for folder"),
     ] {
-        assert_eq!(
-            fixture.hint(fixture.element(id)).as_deref(),
-            Some(words),
-            "{id}"
-        );
+        assert_eq!(fixture.hint(fixture.element(id)).as_deref(), Some(words), "{id}");
     }
     let project = {
         let state = fixture.app.world.resource_mut::<LauncherState>();
@@ -398,15 +344,8 @@ fn icon_buttons_say_what_they_do() {
     };
     fixture.settle();
     fixture.click(fixture.item("projects", project.to_str().unwrap(), "project-card"));
-    for (id, words) in [
-        ("reveal", "Reveal in Finder"),
-        ("delete-project", "Delete project"),
-    ] {
-        assert_eq!(
-            fixture.hint(fixture.element(id)).as_deref(),
-            Some(words),
-            "{id}"
-        );
+    for (id, words) in [("reveal", "Reveal in Finder"), ("delete-project", "Delete project")] {
+        assert_eq!(fixture.hint(fixture.element(id)).as_deref(), Some(words), "{id}");
     }
     fixture.click(fixture.element("new-project"));
     let row = fixture
@@ -427,11 +366,7 @@ fn icon_buttons_say_what_they_do() {
 #[test]
 fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     let mut fixture = Fixture::new();
-    let native = if cfg!(target_os = "macos") {
-        "Metal"
-    } else {
-        "Vulkan"
-    };
+    let native = if cfg!(target_os = "macos") { "Metal" } else { "Vulkan" };
     {
         let store = fixture.app.world.resource::<UiDocumentStore>();
         let launcher = store.get(fixture.canvas).unwrap();
@@ -450,10 +385,7 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     fixture.click(fixture.element("graphics-backend"));
     fixture.click(fixture.element("graphics-wgpu"));
 
-    assert_eq!(
-        fixture.state().controller.graphics_backend(),
-        GraphicsBackend::Wgpu
-    );
+    assert_eq!(fixture.state().controller.graphics_backend(), GraphicsBackend::Wgpu);
     assert_eq!(
         fixture.selected_key("graphics-backend"),
         Some(acacia_ui_mount::UiSelectionKey::Text("wgpu".into()))

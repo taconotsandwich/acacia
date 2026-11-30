@@ -51,10 +51,7 @@ fn schedule_orders_deadlines_and_equal_deadlines_after_cancellation_without_allo
     assert_eq!(dispatches[0].message.as_bytes(), [0x90, 3, 100]);
     clock.advance(15);
     let last = scheduler.pop_due().unwrap().unwrap();
-    assert_eq!(
-        (last.id, last.scheduled_sample, last.actual_sample),
-        (later, 20, 25)
-    );
+    assert_eq!((last.id, last.scheduled_sample, last.actual_sample), (later, 20, 25));
     assert_eq!(
         scheduler.status(),
         MidiQueueStatus {
@@ -84,10 +81,7 @@ fn count_and_byte_limits_reject_atomically_and_cancel_releases_both_budgets() {
         let mut scheduler = MidiScheduler::new(&audio, options).unwrap();
         let first = scheduler.schedule(0, note(60)).unwrap();
         assert!(scheduler.schedule(0, note(61)).is_err());
-        assert_eq!(
-            (scheduler.status().pending, scheduler.status().pending_bytes),
-            (1, 3)
-        );
+        assert_eq!((scheduler.status().pending, scheduler.status().pending_bytes), (1, 3));
         assert_eq!(scheduler.status().rejected, 1);
         assert!(scheduler.cancel(first));
         let next = scheduler.schedule(0, note(62)).unwrap();

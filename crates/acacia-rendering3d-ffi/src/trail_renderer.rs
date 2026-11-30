@@ -106,10 +106,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_time(entity: FfiEntity, time: f32)
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_trail_renderer3d_set_min_vertex_distance(
-    entity: FfiEntity,
-    dist: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_trail_renderer3d_set_min_vertex_distance(entity: FfiEntity, dist: f32) -> StatusCode {
     let dist = match require_finite_nonnegative(dist, "min_vertex_distance") {
         Ok(value) => value,
         Err(status) => return status,
@@ -122,10 +119,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_min_vertex_distance(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_trail_renderer3d_set_start_width(
-    entity: FfiEntity,
-    width: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_trail_renderer3d_set_start_width(entity: FfiEntity, width: f32) -> StatusCode {
     let width = match require_finite_nonnegative(width, "start_width") {
         Ok(value) => value,
         Err(status) => return status,
@@ -138,10 +132,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_start_width(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_trail_renderer3d_set_end_width(
-    entity: FfiEntity,
-    width: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_trail_renderer3d_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
     let width = match require_finite_nonnegative(width, "end_width") {
         Ok(value) => value,
         Err(status) => return status,
@@ -216,10 +207,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_end_color(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_trail_renderer3d_set_autodestruct(
-    entity: FfiEntity,
-    autodestruct: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_trail_renderer3d_set_autodestruct(entity: FfiEntity, autodestruct: u8) -> StatusCode {
     let autodestruct = match bool_from_u8(autodestruct, "autodestruct") {
         Ok(value) => value,
         Err(status) => return status,
@@ -232,10 +220,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_autodestruct(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_trail_renderer3d_set_emitting(
-    entity: FfiEntity,
-    emitting: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_trail_renderer3d_set_emitting(entity: FfiEntity, emitting: u8) -> StatusCode {
     let emitting = match bool_from_u8(emitting, "emitting") {
         Ok(value) => value,
         Err(status) => return status,

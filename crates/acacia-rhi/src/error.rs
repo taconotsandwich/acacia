@@ -15,17 +15,12 @@ pub enum SurfaceIssue {
 #[derive(Debug, Error)]
 pub enum RhiError {
     #[error("backend {backend:?} has no adapter at index {adapter_index}")]
-    AdapterNotFound {
-        backend: BackendId,
-        adapter_index: u32,
-    },
+    AdapterNotFound { backend: BackendId, adapter_index: u32 },
     #[error("backend {backend:?} rejected the device request: {reason}")]
     DeviceRequestRejected { backend: BackendId, reason: String },
     #[error("required graphics feature is unavailable: {feature}")]
     RequiredFeatureMissing { feature: &'static str },
-    #[error(
-        "required graphics limit {name}={required} is not satisfied by supported value {supported}"
-    )]
+    #[error("required graphics limit {name}={required} is not satisfied by supported value {supported}")]
     LimitExceeded {
         name: &'static str,
         required: u64,
@@ -44,10 +39,7 @@ pub enum RhiError {
     #[error("invalid {kind:?} handle {bits:#018x}")]
     InvalidHandle { kind: ObjectKind, bits: u64 },
     #[error("invalid descriptor for {object}: {reason}")]
-    InvalidDescriptor {
-        object: &'static str,
-        reason: String,
-    },
+    InvalidDescriptor { object: &'static str, reason: String },
     #[error("invalid submission operation {operation}, command {command:?}: {reason}")]
     InvalidCommand {
         operation: usize,

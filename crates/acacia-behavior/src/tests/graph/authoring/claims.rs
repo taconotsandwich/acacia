@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_graph::{
-    DiagnosticSeverity, GraphAssetValue, GraphDiagnostics, GraphDocument, GraphElementId,
-    GraphSchemaProvider, GraphValue, NodeId,
+    DiagnosticSeverity, GraphAssetValue, GraphDiagnostics, GraphDocument, GraphElementId, GraphSchemaProvider,
+    GraphValue, NodeId,
 };
 
 use super::super::keys::key_ref;
@@ -81,10 +81,7 @@ fn task(author: &mut Author, key: &str, parent: NodeId, order: i32, claimed: u64
 }
 
 fn thing(asset: AssetId) -> GraphValue {
-    GraphValue::Asset(GraphAssetValue {
-        asset,
-        expected: None,
-    })
+    GraphValue::Asset(GraphAssetValue { asset, expected: None })
 }
 
 #[test]
@@ -221,8 +218,7 @@ fn a_conflict_warns_and_does_not_stop_the_graph_validating() {
     assert!(
         diagnostics
             .iter()
-            .all(|diagnostic| diagnostic.code != CONFLICT
-                || diagnostic.severity == DiagnosticSeverity::Warning)
+            .all(|diagnostic| diagnostic.code != CONFLICT || diagnostic.severity == DiagnosticSeverity::Warning)
     );
     assert!(
         diagnostics

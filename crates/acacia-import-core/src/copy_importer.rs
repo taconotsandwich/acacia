@@ -3,16 +3,12 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
-};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
 use acacia_core::Asset;
 
 pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-typed-fonts-and-stylesheets";
 
-const BUILTIN_EXTENSIONS: &[&str] = &[
-    "txt", "json", "toml", "yaml", "cur", "eot", "woff", "woff2", "svg",
-];
+const BUILTIN_EXTENSIONS: &[&str] = &["txt", "json", "toml", "yaml", "cur", "eot", "woff", "woff2", "svg"];
 
 /// A package-specific extension handled by [`CopyImporter`].
 pub struct CopyImporterExtension {
@@ -93,12 +89,7 @@ impl Importer for CopyImporter {
                     .any(|excluded| excluded == extension)
             })
             .collect::<Vec<_>>();
-        extensions.extend(
-            self.extensions
-                .extensions
-                .iter()
-                .map(|extension| extension.extension),
-        );
+        extensions.extend(self.extensions.extensions.iter().map(|extension| extension.extension));
         ImporterMetadata::new(
             "copy",
             COPY_IMPORTER_ALGORITHM,
@@ -116,9 +107,7 @@ impl Importer for CopyImporter {
         &self,
         _request: &acacia_asset::ImportAnalyzeRequest,
     ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
-        Ok(acacia_asset::ImportAnalysis::new(
-            self.metadata().algorithm_version,
-        )?)
+        Ok(acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
     fn execute(

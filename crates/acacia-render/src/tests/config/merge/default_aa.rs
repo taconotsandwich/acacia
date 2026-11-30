@@ -44,10 +44,7 @@ fn returns_to_default(screen_enabled: bool) {
         panic!("existing features need no construction");
     })
     .unwrap();
-    assert!(
-        !pipeline.jitters(&world),
-        "an explicit AA choice overrides the default"
-    );
+    assert!(!pipeline.jitters(&world), "an explicit AA choice overrides the default");
     assert_eq!(
         screen_aa_enabled(&pipeline),
         screen_enabled,

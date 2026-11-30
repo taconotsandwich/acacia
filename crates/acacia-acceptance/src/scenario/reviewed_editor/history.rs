@@ -5,8 +5,8 @@ use crate::ScenarioScope;
 use super::{
     fixture::CAMERA_ID,
     projection::{
-        SessionProjection, capture_session, initial_projection, qualify_plain_success,
-        qualify_project_root, renamed_projection, undone_rename_projection,
+        SessionProjection, capture_session, initial_projection, qualify_plain_success, qualify_project_root,
+        renamed_projection, undone_rename_projection,
     },
 };
 
@@ -40,10 +40,7 @@ impl HistoryState {
         adapter.validate_import_worker()?;
         let root = adapter.installation().filesystem_root().to_owned();
         let mut session = adapter.session_mut()?;
-        let setup = qualify_project_root(&session, &root)
-            .err()
-            .into_iter()
-            .collect();
+        let setup = qualify_project_root(&session, &root).err().into_iter().collect();
         let initial = capture_session(&session);
         let rename = session.rename_node(CAMERA_ID, "History Camera");
         let edited = capture_session(&session);
@@ -88,11 +85,7 @@ impl HistoryState {
             .as_ref()
             .ok_or_else(|| "reviewed editor history Then ran before When".to_owned())?;
         qualify_history_success(&result.undo, "undo")?;
-        expect_projection(
-            &result.undone,
-            &undone_rename_projection(),
-            "projection after undo",
-        )?;
+        expect_projection(&result.undone, &undone_rename_projection(), "projection after undo")?;
         qualify_history_success(&result.redo, "redo")?;
         expect_projection(&result.redone, &expected_edited, "projection after redo")
     }

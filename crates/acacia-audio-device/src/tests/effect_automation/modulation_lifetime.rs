@@ -50,20 +50,14 @@ fn add_effect(h: &mut Harness, config: DspEffectConfig) {
 fn assert_retired(h: &mut Harness, handle: ModulatorHandle) {
     assert!(definition(h, handle).is_err());
     let results = if h.target(0).is_bus() {
-        assert_eq!(
-            h.mixer.modulator_handle(BusId(0), handle.slot).unwrap(),
-            None
-        );
+        assert_eq!(h.mixer.modulator_handle(BusId(0), handle.slot).unwrap(), None);
         [
             h.mixer.remove_modulator(handle),
             h.mixer.restart_modulator(handle),
             h.mixer.release_modulator(handle),
         ]
     } else {
-        assert_eq!(
-            h.audio.modulator_handle(h.voice, handle.slot).unwrap(),
-            None
-        );
+        assert_eq!(h.audio.modulator_handle(h.voice, handle.slot).unwrap(), None);
         [
             h.audio.remove_modulator(handle),
             h.audio.restart_modulator(handle),
@@ -156,10 +150,7 @@ fn effect_modulation_lifetime_failed_removal_preserves_binding_and_phase() {
         for _ in 0..32 {
             h.audio.set_volume(h.voice, 1.0, Fade::NONE).unwrap();
         }
-        assert!(matches!(
-            remove_effect(&mut h),
-            Err(AudioError::CommandQueueFull)
-        ));
+        assert!(matches!(remove_effect(&mut h), Err(AudioError::CommandQueueFull)));
         assert!(definition(&h, handle).is_ok());
         assert!((h.sample() - 0.1 * db(5.0)).abs() < 1e-6);
         remove_effect(&mut h).unwrap();
@@ -204,11 +195,7 @@ fn effect_modulation_lifetime_impulse_reloads_preserve_handle_and_control_signal
             assert!(definition(&h, handle).is_ok());
             let mut output = [0.0; 128];
             h.render(&mut output);
-            assert!(
-                (output[127] - 0.1 * db(6.0)).abs() < 1e-5,
-                "{bus}: {}",
-                output[127]
-            );
+            assert!((output[127] - 0.1 * db(6.0)).abs() < 1e-5, "{bus}: {}", output[127]);
         }
         remove_effect(&mut h).unwrap();
         assert_retired(&mut h, handle);

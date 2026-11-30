@@ -29,10 +29,7 @@ use serde_json::{Value, json};
 
 use super::super::behavior_graphs::{errors, field, imported, set_text};
 use super::super::graph_schemas::{GRAPH_EDITOR, project_session};
-use super::{
-    Machine, add_clip_key_edit, author_clip, author_machine, import_sprites, pick_asset,
-    preview_clip,
-};
+use super::{Machine, add_clip_key_edit, author_clip, author_machine, import_sprites, pick_asset, preview_clip};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
 use acacia_graph_editor::graph_projection::{GraphProjector, GraphPropertyProjection};
@@ -90,10 +87,7 @@ fn play_child() -> PathBuf {
             Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../target/acacia-dev/play-child-fixture/debug/acacia-play-child")
         });
-    assert!(
-        child.is_file(),
-        "stage the compiled play child at {child:?}"
-    );
+    assert!(child.is_file(), "stage the compiled play child at {child:?}");
     child
 }
 
@@ -111,8 +105,7 @@ fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<
     if let Some(error) = response.error {
         return Err(error.message);
     }
-    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null))
-        .map_err(|error| error.to_string())
+    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null)).map_err(|error| error.to_string())
 }
 
 /// The project opened as the editor opens it, with its component manifest.
@@ -175,12 +168,8 @@ fn world_text(session: &EditorSession) -> String {
 fn bind_hero(session: &mut EditorSession, graph: &str) -> String {
     let created = session.new_world_with_root(Some(WORLD_PATH.to_string()), NodeDimension::D2);
     assert!(created.is_success(), "{}", created.message);
-    let (created, hero) = session.create_node_with_options(
-        Some("Hero"),
-        NewNodeParent::TopLevel,
-        None,
-        NodeDimension::D2,
-    );
+    let (created, hero) =
+        session.create_node_with_options(Some("Hero"), NewNodeParent::TopLevel, None, NodeDimension::D2);
     assert!(created.is_success(), "{}", created.message);
     let hero = hero.unwrap();
     let attached = session.attach_component_to_node(&hero, "Animator2D");
@@ -206,10 +195,7 @@ fn brain_row(session: &EditorSession, field: &str) -> InspectorRow {
 
 fn brain_holds(session: &EditorSession, field: &str) -> Option<acacia_binary::Value> {
     let world = session.to_node_file().unwrap();
-    let fields = world
-        .nodes
-        .iter()
-        .find_map(|node| node.scripts.get(BRAIN_NAME))?;
+    let fields = world.nodes.iter().find_map(|node| node.scripts.get(BRAIN_NAME))?;
     fields.as_table()?.get(field).cloned()
 }
 
@@ -228,19 +214,13 @@ fn pick_stride(session: &mut EditorSession, hero: &str) {
     let row = brain_row(session, "Stride");
     assert_eq!(row.value, "Sprint");
     assert_eq!(row.selected_index, 1);
-    assert_eq!(
-        brain_holds(session, "Stride"),
-        Some(acacia_binary::Value::Integer(40))
-    );
+    assert_eq!(brain_holds(session, "Stride"), Some(acacia_binary::Value::Integer(40)));
     let picked = session.edit_inspector_field(&row.stamp, InspectorFieldEdit::Value("Back"));
     assert!(picked.is_success(), "{}", picked.message);
     let row = brain_row(session, "Stride");
     assert_eq!(row.value, "Back");
     assert_eq!(row.selected_index, 2);
-    assert_eq!(
-        brain_holds(session, "Stride"),
-        Some(acacia_binary::Value::Integer(-7))
-    );
+    assert_eq!(brain_holds(session, "Stride"), Some(acacia_binary::Value::Integer(-7)));
     let saved = session.save_world();
     assert!(saved.is_success(), "{}", saved.message);
 }
@@ -254,9 +234,7 @@ struct Inspectors {
 
 impl Inspectors {
     fn refresh(&mut self, services: &Rc<EditorServices>) {
-        let routes = |route: &str, arguments: Value| {
-            routed(route, arguments, &mut services.session().borrow_mut())
-        };
+        let routes = |route: &str, arguments: Value| routed(route, arguments, &mut services.session().borrow_mut());
         self.behavior.refresh(&routes).unwrap();
         self.animation.refresh(&routes).unwrap();
     }
@@ -269,9 +247,7 @@ impl Inspectors {
             .iter()
             .position(|offered| offered.name == condition)
             .unwrap_or_else(|| panic!("the panel offers {condition}: {:#?}", self.lines()));
-        let routes = |route: &str, arguments: Value| {
-            routed(route, arguments, &mut services.session().borrow_mut())
-        };
+        let routes = |route: &str, arguments: Value| routed(route, arguments, &mut services.session().borrow_mut());
         self.behavior.toggle_condition(index, &routes).unwrap();
     }
 
@@ -286,10 +262,7 @@ impl Inspectors {
     }
 
     fn in_state(&self, state: &str) -> bool {
-        self.behavior
-            .rows()
-            .iter()
-            .any(|row| row.text.contains(state))
+        self.behavior.rows().iter().any(|row| row.text.contains(state))
     }
 
     fn playing(&self, clip: &str) -> Option<&AnimationRow> {
@@ -337,9 +310,7 @@ fn step_until(
 fn enter_paused(services: &Rc<EditorServices>) {
     let mut session = services.session().borrow_mut();
     session
-        .install_play_backend(
-            IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).unwrap(),
-        )
+        .install_play_backend(IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).unwrap())
         .unwrap();
     session.enter_play_mode().unwrap();
     session.pause_play_mode().unwrap();
@@ -418,21 +389,11 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
             raised_on(&session, ASSET_TYPE),
             [Some(GraphElementId::Node(machine.play))]
         );
-        pick_asset(
-            &mut session,
-            machine.play,
-            "Clip",
-            clip.parse::<AssetId>().unwrap(),
-        );
+        pick_asset(&mut session, machine.play, "Clip", clip.parse::<AssetId>().unwrap());
         assert!(raised_on(&session, ASSET_TYPE).is_empty());
         assert_eq!(errors(&session), Vec::<String>::new());
         imported(&session);
-        let graph = session
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .asset_id
-            .to_string();
+        let graph = session.graphs().graph_snapshot().unwrap().asset_id.to_string();
         let depends = routed(DEPENDENCIES, json!({ "id": clip }), &mut session).unwrap();
         assert!(
             depends["referencedBy"]
@@ -453,10 +414,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         let bound = world_text(&session);
         assert!(bound.contains(&graph), "{bound}");
         assert!(session.undo().is_success());
-        assert!(
-            !world_text(&session).contains(&graph),
-            "the binding is taken back"
-        );
+        assert!(!world_text(&session).contains(&graph), "the binding is taken back");
         assert!(session.redo().is_success());
         assert_eq!(world_text(&session), bound);
         pick_stride(&mut session, &hero);
@@ -475,18 +433,14 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
     let (handle, owner) = identity_of(&playing.text);
     assert!(handle > 0 && owner > 0, "{}", playing.text);
     assert!(
-        seen.history_with(&format!(
-            "started handle {handle}, owner {owner}, {}",
-            short(&clip)
-        ))
-        .is_some(),
+        seen.history_with(&format!("started handle {handle}, owner {owner}, {}", short(&clip)))
+            .is_some(),
         "{:#?}",
         seen.lines()
     );
     assert!(seen.in_state(" running"), "{:#?}", seen.lines());
     assert!(
-        seen.history_with("transition Gameplay: Idle -> Attacking")
-            .is_some(),
+        seen.history_with("transition Gameplay: Idle -> Attacking").is_some(),
         "{:#?}",
         seen.lines()
     );
@@ -501,13 +455,8 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         seen.playing(&clip)
             .is_some_and(|row| time_of(&row.text, &clip) > reached)
     });
-    let routes = |route: &str, arguments: Value| {
-        routed(route, arguments, &mut editor.session().borrow_mut())
-    };
-    assert_eq!(
-        seen.animation.select(&playing, &routes),
-        Ok(EntrySelection::Shown)
-    );
+    let routes = |route: &str, arguments: Value| routed(route, arguments, &mut editor.session().borrow_mut());
+    assert_eq!(seen.animation.select(&playing, &routes), Ok(EntrySelection::Shown));
     assert_eq!(editor.session().borrow().snapshot().selected_asset_id, clip);
 
     // Interrupt it through the authored transition. The machine leaves the state, the task says
@@ -515,14 +464,10 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
     seen.toggle(&editor, "AttackPressed");
     seen.toggle(&editor, "Hit");
     step_until(&editor, &mut seen, "interruption", |seen| {
-        seen.in_state("Gameplay: Idle")
-            && seen
-                .history_with(&format!("ended handle {handle}"))
-                .is_some()
+        seen.in_state("Gameplay: Idle") && seen.history_with(&format!("ended handle {handle}")).is_some()
     });
     assert!(
-        seen.history_with("transition Gameplay: Attacking -> Idle")
-            .is_some(),
+        seen.history_with("transition Gameplay: Attacking -> Idle").is_some(),
         "{:#?}",
         seen.lines()
     );
@@ -531,9 +476,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         .unwrap_or_else(|| panic!("{:#?}", seen.lines()));
     assert!(left.contains("Preempted"), "{left}");
     assert!(!seen.in_state(" running"), "{:#?}", seen.lines());
-    let ended = seen
-        .history_with(&format!("ended handle {handle}"))
-        .unwrap();
+    let ended = seen.history_with(&format!("ended handle {handle}")).unwrap();
     assert!(ended.contains("Cancelled"), "{ended}");
     step_until(&editor, &mut seen, "the row to leave", |seen| {
         seen.playing(&clip).is_none()
@@ -541,10 +484,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
 
     // Ending Play leaves what it read stale, and the authored world as it was.
     editor.session().borrow_mut().exit_play_mode().unwrap();
-    assert_eq!(
-        seen.animation.select(&playing, &routes),
-        Ok(EntrySelection::OldSession)
-    );
+    assert_eq!(seen.animation.select(&playing, &routes), Ok(EntrySelection::OldSession));
     assert_eq!(world_text(&editor.session().borrow()), bound_world);
 
     // Undo and redo walk one history back through the clip and the graph, on what is edited and
@@ -562,10 +502,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         let mut session = editor.session().borrow_mut();
         let opened = session.graphs_mut().open_graph_asset(&graph);
         assert!(opened.is_success(), "{}", opened.message);
-        assert_eq!(
-            session.graphs().graph_snapshot().unwrap().document,
-            document
-        );
+        assert_eq!(session.graphs().graph_snapshot().unwrap().document, document);
         assert_eq!(errors(&session), Vec::<String>::new());
         let selected = session.select_asset(&clip);
         assert!(selected.is_success(), "{}", selected.message);
@@ -578,10 +515,7 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         assert!(opened.is_success(), "{}", opened.message);
         assert_eq!(world_text(&session), bound_world);
     }
-    assert_eq!(
-        std::fs::read(project.join(super::CLIP_PATH)).unwrap(),
-        final_clip
-    );
+    assert_eq!(std::fs::read(project.join(super::CLIP_PATH)).unwrap(), final_clip);
     enter_paused(&editor);
     let mut seen = Inspectors::default();
     let playing = attack(&editor, &mut seen, &clip);

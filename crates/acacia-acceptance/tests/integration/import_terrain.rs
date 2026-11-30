@@ -2,9 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{
-    AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings, ProjectImportStore,
-};
+use acacia_asset::{AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings, ProjectImportStore};
 
 use acacia_import::{ArtifactChangeKind, ImportOutcome, ProjectImportService};
 
@@ -32,10 +30,7 @@ fn image_settings(
         .and_then(ImporterSettingValue::as_table_mut)
         .expect("terrain settings table");
     terrain.insert("resolution".to_string(), ImporterSettingValue::Integer(5));
-    terrain.insert(
-        "tile_world_size".to_string(),
-        ImporterSettingValue::Float(4.0),
-    );
+    terrain.insert("tile_world_size".to_string(), ImporterSettingValue::Float(4.0));
     terrain.insert(
         "height_range".to_string(),
         ImporterSettingValue::Array(vec![
@@ -56,10 +51,7 @@ fn image_settings(
     );
     terrain.insert(
         "tile_coordinates".to_string(),
-        ImporterSettingValue::Array(vec![
-            ImporterSettingValue::Integer(2),
-            ImporterSettingValue::Integer(3),
-        ]),
+        ImporterSettingValue::Array(vec![ImporterSettingValue::Integer(2), ImporterSettingValue::Integer(3)]),
     );
     terrain.insert(
         "splatmaps".to_string(),
@@ -70,10 +62,7 @@ fn image_settings(
                 .collect(),
         ),
     );
-    terrain.insert(
-        "holes".to_string(),
-        ImporterSettingValue::String(holes.to_string()),
-    );
+    terrain.insert("holes".to_string(), ImporterSettingValue::String(holes.to_string()));
     terrain.insert(
         "detail_density".to_string(),
         ImporterSettingValue::String(detail_density.to_string()),
@@ -99,11 +88,7 @@ fn terrain_service(project_root: &Path) -> ProjectImportService {
     )
 }
 
-fn import_terrain(
-    import_service: &ProjectImportService,
-    source: &Path,
-    settings: ImporterSettings,
-) -> ImportOutcome {
+fn import_terrain(import_service: &ProjectImportService, source: &Path, settings: ImporterSettings) -> ImportOutcome {
     let mut transaction = import_service.begin().expect("begin terrain import");
     transaction
         .configure_importer_settings(source, settings)
@@ -144,13 +129,7 @@ fn terrain_analysis_declares_configured_companions() {
     }
     let target = ImportTarget::default();
     let import_service = terrain_service(project.path());
-    let settings = image_settings(
-        &import_service,
-        1,
-        &["splat.png"],
-        "holes.png",
-        "detail.png",
-    );
+    let settings = image_settings(&import_service, 1, &["splat.png"], "holes.png", "detail.png");
 
     import_terrain(&import_service, &source, settings);
 
@@ -218,10 +197,7 @@ fn split_setting_emits_one_primary_and_three_subassets() {
                 .to_array()
         })
         .collect::<BTreeSet<_>>();
-    assert_eq!(
-        coordinates,
-        BTreeSet::from([[2, 3], [3, 3], [2, 4], [3, 4]])
-    );
+    assert_eq!(coordinates, BTreeSet::from([[2, 3], [3, 3], [2, 4], [3, 4]]));
 }
 
 #[test]
@@ -244,33 +220,23 @@ fn editing_terrain_settings_marks_the_asset_stale_and_reimports_it() {
         .object_sha256
         .clone();
 
-    let mut changed_values = image_settings(&import_service, 1, &[], "", "")
-        .values()
-        .clone();
+    let mut changed_values = image_settings(&import_service, 1, &[], "", "").values().clone();
     let changed_terrain = changed_values
         .get_mut("terrain")
         .and_then(ImporterSettingValue::as_table_mut)
         .expect("changed terrain settings table");
-    changed_terrain.insert(
-        "tile_world_size".to_string(),
-        ImporterSettingValue::Float(8.0),
-    );
-    let changed_settings =
-        ImporterSettings::new(changed_values).expect("valid changed terrain settings");
+    changed_terrain.insert("tile_world_size".to_string(), ImporterSettingValue::Float(8.0));
+    let changed_settings = ImporterSettings::new(changed_values).expect("valid changed terrain settings");
     let configured_id = import_service
         .configure_importer_settings(&source, changed_settings)
         .expect("configure changed terrain settings");
     assert_eq!(configured_id, initial.asset_id);
     assert_eq!(
-        import_service
-            .stale_assets()
-            .expect("settings change stale check"),
+        import_service.stale_assets().expect("settings change stale check"),
         [initial.asset_id]
     );
 
-    let outcomes = import_service
-        .import_all()
-        .expect("reimport changed terrain settings");
+    let outcomes = import_service.import_all().expect("reimport changed terrain settings");
     assert_eq!(outcomes.len(), 1);
     let changed = &outcomes[0];
     assert_eq!(changed.asset_id, initial.asset_id);
@@ -312,9 +278,7 @@ fn unchanged_terrain_reimport_is_a_stable_skip() {
             .is_empty()
     );
 
-    let outcomes = import_service
-        .import_all()
-        .expect("unchanged terrain reimport");
+    let outcomes = import_service.import_all().expect("unchanged terrain reimport");
     assert_eq!(outcomes.len(), 1);
     assert_eq!(outcomes[0].asset_id, initial.asset_id);
     assert!(outcomes[0].is_skipped());

@@ -1,9 +1,7 @@
 use std::sync::Arc;
 
 use crate::{
-    presentation::clip_preview::{
-        clip_output_rows, clip_preview_stale, clip_skeleton_label, selected_clip_preview,
-    },
+    presentation::clip_preview::{clip_output_rows, clip_preview_stale, clip_skeleton_label, selected_clip_preview},
     retarget_authoring::AnimationClip3D,
     session::ClipPreviewing,
 };
@@ -60,18 +58,14 @@ impl ClipPlayback {
             .then_some(TICK)
     }
 
-    pub(super) fn handle(
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         if event.what() != (UiEventId::Command, UiEventPhase::End) {
             return None;
         }
         match event.authored_id() {
             "animation-play" => {
                 let snapshot = session.read().snapshot;
-                let playing =
-                    selected_clip_preview(&snapshot).is_some_and(|preview| preview.playing);
+                let playing = selected_clip_preview(&snapshot).is_some_and(|preview| preview.playing);
                 session.with_session(move |session| {
                     if playing {
                         session.pause_clip_preview();
@@ -117,13 +111,8 @@ impl ReferenceTarget for SelectedClip {
 }
 
 /// The clip picker a press on the panel's clip button asks to open.
-pub(super) fn reference_field(
-    event: &UiActionEvent,
-    session: &SessionHandle,
-) -> Option<(ReferenceField, UiElementId)> {
-    if event.authored_id() != "animation-clip-choice"
-        || event.what() != (UiEventId::Command, UiEventPhase::End)
-    {
+pub(super) fn reference_field(event: &UiActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UiElementId)> {
+    if event.authored_id() != "animation-clip-choice" || event.what() != (UiEventId::Command, UiEventPhase::End) {
         return None;
     }
     let field = ReferenceField {
@@ -140,9 +129,7 @@ fn selected_clip_label(snapshot: &EditorPanelSnapshot) -> &str {
     snapshot
         .assets
         .iter()
-        .find(|asset| {
-            asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME
-        })
+        .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME)
         .map_or("Choose clip", |asset| asset.name.as_str())
 }
 
@@ -160,12 +147,7 @@ pub(super) fn publish(
         selected_clip_label(snapshot),
     );
     let preview = selected_clip_preview(snapshot);
-    flag(
-        commands,
-        document,
-        "animation-clip-preview",
-        preview.is_some(),
-    );
+    flag(commands, document, "animation-clip-preview", preview.is_some());
     let play = preview.is_some_and(|preview| preview.playing);
     text(
         commands,
@@ -174,15 +156,10 @@ pub(super) fn publish(
         if play { "Pause" } else { "Play" },
     );
     let time = preview.map_or(String::new(), |preview| {
-        format!(
-            "{:.3} / {:.3} s",
-            preview.frame.time, preview.facts.duration
-        )
+        format!("{:.3} / {:.3} s", preview.frame.time, preview.facts.duration)
     });
     text(commands, document, "animation-preview-time", &time);
-    let skeleton = preview.map_or(String::new(), |preview| {
-        clip_skeleton_label(snapshot, preview)
-    });
+    let skeleton = preview.map_or(String::new(), |preview| clip_skeleton_label(snapshot, preview));
     text(commands, document, "animation-preview-skeleton", &skeleton);
     collections.publish(
         commands,

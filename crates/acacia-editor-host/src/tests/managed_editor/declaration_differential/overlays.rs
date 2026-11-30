@@ -32,16 +32,11 @@ public sealed class LifecycleOverlay : EditorOverlay
 #[test]
 fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
     crate::initialize_editor_registry();
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("overlays.txt");
-    let source = OVERLAY_FIXTURE.replace(
-        "MARKER",
-        &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
-    );
+    let source = OVERLAY_FIXTURE.replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source);
     let drain = || {
         let value = std::fs::read_to_string(&marker).unwrap_or_default();
@@ -65,9 +60,7 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
             default_display: true,
         }]
     );
-    let services = crate::editor_services::fixture::services_for_session(
-        acacia_editor::session::EditorSession::new(),
-    );
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             document,
@@ -75,10 +68,7 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
         ))
         .unwrap();
     assert!(services.dock().borrow().is_panel_mounted(VIEWPORT));
-    assert!(
-        drain().is_empty(),
-        "declaring an overlay runs none of its code"
-    );
+    assert!(drain().is_empty(), "declaring an overlay runs none of its code");
 
     assert!(!services.viewport_overlays_settled());
     services.sync_viewport_overlays();
@@ -107,10 +97,7 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
         }]
     );
     services.sync_viewport_overlays();
-    assert!(
-        drain().is_empty(),
-        "a settled viewport builds no panel content again"
-    );
+    assert!(drain().is_empty(), "a settled viewport builds no panel content again");
 
     let core = acacia_engine_packages::resolve_engine_packages(Vec::<&str>::new()).unwrap();
     services
@@ -124,10 +111,7 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
     assert!(services.viewport_overlays().is_empty());
 
     shutdown_startup_session().unwrap();
-    assert!(
-        drain().is_empty(),
-        "a destroyed overlay is not destroyed again"
-    );
+    assert!(drain().is_empty(), "a destroyed overlay is not destroyed again");
 }
 
 /// Hiding an overlay is kept for the project in the user's editor state, not
@@ -139,16 +123,11 @@ fn overlay_display_choice_is_kept_for_the_project_outside_it() {
         editor_services::{EditorServiceInputs, EditorServices},
         test_support::world_view::TestWorldView,
     };
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("overlays.txt");
-    let source = OVERLAY_FIXTURE.replace(
-        "MARKER",
-        &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
-    );
+    let source = OVERLAY_FIXTURE.replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source);
     let state = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(state.path());
@@ -212,16 +191,9 @@ fn overlay_display_choice_is_kept_for_the_project_outside_it() {
             .is_err()
     );
     let saved = paths.viewport_overlays_file(&root);
-    assert!(
-        saved.is_file(),
-        "the choice is saved at {}",
-        saved.display()
-    );
+    assert!(saved.is_file(), "the choice is saved at {}", saved.display());
     assert!(saved.starts_with(paths.project_state_dir(&root)));
-    assert!(
-        !saved.starts_with(&root),
-        "the choice stays out of the project"
-    );
+    assert!(!saved.starts_with(&root), "the choice stays out of the project");
     drop(services);
     shutdown_startup_session().unwrap();
 

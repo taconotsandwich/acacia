@@ -65,11 +65,8 @@ fn read(
     }
     let format = required(format)?;
     let pcm = required(pcm)?;
-    if u16_at(format, 0)? != 1 || u16_at(format, 2)? != 1 || ![8, 16].contains(&u16_at(format, 14)?)
-    {
-        return Err(unsupported(
-            "DLS Level 1 samples require 8- or 16-bit mono PCM",
-        ));
+    if u16_at(format, 0)? != 1 || u16_at(format, 2)? != 1 || ![8, 16].contains(&u16_at(format, 14)?) {
+        return Err(unsupported("DLS Level 1 samples require 8- or 16-bit mono PCM"));
     }
     let width = usize::from(u16_at(format, 14)? / 8);
     if pcm.is_empty() || pcm.len() % width != 0 {
@@ -81,19 +78,14 @@ fn read(
         .and_then(|size| decoded.checked_add(size))
         .filter(|size| *size <= u64::from(limits.max_decoded_bytes))
         .ok_or_else(|| invalid("DLS decoded PCM budget exceeded"))?;
-    let options = sample_options
-        .map(read_options)
-        .transpose()?
-        .unwrap_or_default();
+    let options = sample_options.map(read_options).transpose()?.unwrap_or_default();
     options.validate(frames)?;
     // Repackage only the WAV chunks needed by the shared decoder; DLS chunks
     // may arrive in any order, while the WAV reader expects fmt before data.
     let encoded_length = 12 + 8 + format.len() + format.len() % 2 + 8 + pcm.len() + pcm.len() % 2;
     let _encoded_storage = memory.reserve(
         AudioMemoryCategory::Dsp,
-        2 * encoded_length as u64
-            + size_of::<[usize; 2]>() as u64
-            + size_of::<std::io::Cursor<Arc<[u8]>>>() as u64,
+        2 * encoded_length as u64 + size_of::<[usize; 2]>() as u64 + size_of::<std::io::Cursor<Arc<[u8]>>>() as u64,
     )?;
     let mut encoded = Vec::with_capacity(encoded_length);
     encoded.extend_from_slice(b"RIFF\0\0\0\0WAVE");
@@ -123,11 +115,7 @@ fn read(
         },
     )?;
     *decoded = retained;
-    Ok(Wave {
-        offset,
-        clip,
-        options,
-    })
+    Ok(Wave { offset, clip, options })
 }
 
 pub(super) fn read_options(bytes: &[u8]) -> Result<MidiSampleOptions, AudioError> {
@@ -135,8 +123,7 @@ pub(super) fn read_options(bytes: &[u8]) -> Result<MidiSampleOptions, AudioError
     if header < 20 || header > bytes.len() {
         return Err(invalid("DLS sample header is truncated"));
     }
-    let root_key = u8::try_from(u16_at(bytes, 4)?)
-        .map_err(|_| invalid("DLS unity note exceeds MIDI range"))?;
+    let root_key = u8::try_from(u16_at(bytes, 4)?).map_err(|_| invalid("DLS unity note exceeds MIDI range"))?;
     let fine_tune_cents = f32::from(u16_at(bytes, 6)? as i16);
     let gain_db = (u32_at(bytes, 8)? as i32) as f32 / 655_360.0;
     let count = u32_at(bytes, 16)?;
@@ -156,9 +143,7 @@ pub(super) fn read_options(bytes: &[u8]) -> Result<MidiSampleOptions, AudioError
             })
         }
         _ => {
-            return Err(unsupported(
-                "DLS samples with multiple loops are unsupported",
-            ));
+            return Err(unsupported("DLS samples with multiple loops are unsupported"));
         }
     };
     Ok(MidiSampleOptions {

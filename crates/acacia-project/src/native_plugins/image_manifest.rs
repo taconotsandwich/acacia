@@ -20,19 +20,13 @@ pub(super) fn render(
     // the ones its Play host refuses to run without.
     let mut child_features = Vec::new();
     if mode == ScriptImageMode::Play {
-        let backend = if tests {
-            "project-tests"
-        } else {
-            "play-backend"
-        };
+        let backend = if tests { "project-tests" } else { "play-backend" };
         child_features.push(backend.to_owned());
         // Play accepts both node dimensions even when no render package is on.
         child_features.extend(["dimension-2d", "dimension-3d"].map(str::to_owned));
         child_features.extend(acacia_engine_packages::cargo_features_for_packages(
             acacia_engine_packages::CargoFeatureContext::PlayChild,
-            &project
-                .resolve_engine_packages()
-                .map_err(|error| error.to_string())?,
+            &project.resolve_engine_packages().map_err(|error| error.to_string())?,
         ));
     }
     let mut manifest = toml::Table::new();
@@ -44,29 +38,18 @@ pub(super) fn render(
     ]);
     package.insert(
         "build".into(),
-        crates
-            .join("acacia-play-child/build.rs")
-            .display()
-            .to_string()
-            .into(),
+        crates.join("acacia-play-child/build.rs").display().to_string().into(),
     );
     manifest.insert("package".into(), toml::Value::Table(package));
     manifest.insert("workspace".into(), toml::Value::Table(toml::Table::new()));
-    manifest.insert(
-        "profile".into(),
-        crate::cargo_workspace::profiles(project_root)?.into(),
-    );
+    manifest.insert("profile".into(), crate::cargo_workspace::profiles(project_root)?.into());
     let mut dependencies = toml::Table::new();
     dependencies.insert(
         "acacia-play-child".into(),
         toml::Value::Table(toml::Table::from_iter([
             (
                 "path".into(),
-                crates
-                    .join("acacia-play-child")
-                    .display()
-                    .to_string()
-                    .into(),
+                crates.join("acacia-play-child").display().to_string().into(),
             ),
             ("default-features".into(), false.into()),
             (
@@ -80,14 +63,8 @@ pub(super) fn render(
         dependencies.insert(
             "acacia-import".into(),
             toml::Value::Table(toml::Table::from_iter([
-                (
-                    "path".into(),
-                    crates.join("acacia-import").display().to_string().into(),
-                ),
-                (
-                    "features".into(),
-                    toml::Value::Array(vec!["import-worker".into()]),
-                ),
+                ("path".into(), crates.join("acacia-import").display().to_string().into()),
+                ("features".into(), toml::Value::Array(vec!["import-worker".into()])),
             ])),
         );
         // The worker's main calls acacia-script-cs before any thread starts.
@@ -146,10 +123,7 @@ pub(super) fn render(
         "    unsafe { acacia_play_child::main() }\n",
         "}\n",
     ));
-    Ok((
-        toml::to_string(&manifest).map_err(|error| error.to_string())?,
-        main,
-    ))
+    Ok((toml::to_string(&manifest).map_err(|error| error.to_string())?, main))
 }
 
 pub(super) fn script_dependencies(
@@ -164,11 +138,9 @@ pub(super) fn script_dependencies(
             .get("lib")
             .and_then(|lib| lib.get("crate-type"))
             .is_none_or(|kinds| {
-                kinds.as_array().is_some_and(|kinds| {
-                    kinds
-                        .iter()
-                        .any(|kind| matches!(kind.as_str(), Some("lib" | "rlib")))
-                })
+                kinds
+                    .as_array()
+                    .is_some_and(|kinds| kinds.iter().any(|kind| matches!(kind.as_str(), Some("lib" | "rlib"))))
             });
         if !linkable {
             return Err(format!(

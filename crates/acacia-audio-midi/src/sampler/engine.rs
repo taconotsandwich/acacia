@@ -49,16 +49,12 @@ impl Engine {
             acacia_audio_core::AudioMemoryCategory::Dsp,
             u64::from(voices) * ResampleScratch::storage_bytes() as u64,
         )?;
-        let slots = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(
-            usize::from(voices),
-            memory,
-            |_| {
-                Ok(Slot {
-                    note: None,
-                    scratch: ResampleScratch::new(memory)?,
-                })
-            },
-        )?;
+        let slots = acacia_audio_core::memory::buffer::DspBuffer::try_from_fn(usize::from(voices), memory, |_| {
+            Ok(Slot {
+                note: None,
+                scratch: ResampleScratch::new(memory)?,
+            })
+        })?;
         Ok(Self {
             bank,
             channels: [Channel::default(); 16],
@@ -117,9 +113,7 @@ impl Engine {
                 self.channels[channel].bank = self.channels[channel].pending_bank;
                 self.channels[channel].program = bytes[1];
             }
-            0xe0..=0xef => {
-                self.channels[channel].pitch_bend = u16::from(bytes[1]) + u16::from(bytes[2]) * 128
-            }
+            0xe0..=0xef => self.channels[channel].pitch_bend = u16::from(bytes[1]) + u16::from(bytes[2]) * 128,
             0xf0 => self.sysex(bytes),
             0xff => self.reset(),
             0xf8 | 0xfa..=0xfc | 0xfe => {}
@@ -176,17 +170,8 @@ impl Engine {
     fn note_on(&mut self, channel: usize, key: u8, velocity: u8) {
         let state = self.channels[channel];
         let drums = self.drum_channels & (1 << channel) != 0;
-        let effective_key = i16::from(key)
-            + if drums {
-                0
-            } else {
-                i16::from(state.coarse_tune) - 64
-            };
-        let Ok(effective_key) = u8::try_from(effective_key)
-            .ok()
-            .filter(|key| *key <= 127)
-            .ok_or(())
-        else {
+        let effective_key = i16::from(key) + if drums { 0 } else { i16::from(state.coarse_tune) - 64 };
+        let Ok(effective_key) = u8::try_from(effective_key).ok().filter(|key| *key <= 127).ok_or(()) else {
             self.counters.unmapped = self.counters.unmapped.saturating_add(1);
             return;
         };
@@ -204,8 +189,7 @@ impl Engine {
         let mut matched = false;
         for region in 0..self.bank.instruments()[instrument].regions.len() {
             let definition = &self.bank.instruments()[instrument].regions[region];
-            if !definition.keys.contains(effective_key) || !definition.velocities.contains(velocity)
-            {
+            if !definition.keys.contains(effective_key) || !definition.velocities.contains(velocity) {
                 continue;
             }
             matched = true;
@@ -231,11 +215,7 @@ impl Engine {
                 self.counters.dropped = self.counters.dropped.saturating_add(1);
                 continue;
             };
-            if self.slots[slot]
-                .note
-                .as_ref()
-                .is_some_and(|note| !note.finished())
-            {
+            if self.slots[slot].note.as_ref().is_some_and(|note| !note.finished()) {
                 self.counters.stolen = self.counters.stolen.saturating_add(1);
             }
             self.slots[slot].note = Some(Note::new(
@@ -268,9 +248,8 @@ impl Engine {
             .enumerate()
             .filter_map(|(index, slot)| {
                 let note = slot.note.as_ref()?;
-                (note.serial != self.serial
-                    && (!self.static_priority || priority(note.channel) >= priority(channel)))
-                .then_some((index, note))
+                (note.serial != self.serial && (!self.static_priority || priority(note.channel) >= priority(channel)))
+                    .then_some((index, note))
             })
             .max_by(|(_, a), (_, b)| {
                 let rank = |note: &Note| {

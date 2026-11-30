@@ -1,8 +1,6 @@
 use acacia_editor::presentation::{GameViewSettings, GameViewSize};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
-};
+use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
 use crate::{
@@ -66,14 +64,8 @@ impl CustomEditor {
         Some(Ok(()))
     }
 
-    pub fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
-        if event.authored_id() == "game-custom-popup"
-            && event.what() == (UiEventId::Popup, UiEventPhase::End)
-        {
+    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+        if event.authored_id() == "game-custom-popup" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
             self.draft = None;
             self.shown = false;
             return Some(Ok(()));
@@ -126,9 +118,7 @@ impl CustomEditor {
                         GameViewSize::Fixed { width, height }
                     };
                     session
-                        .with_session(move |session| {
-                            session.upsert_game_view_custom(draft.index, &draft.label, size)
-                        })
+                        .with_session(move |session| session.upsert_game_view_custom(draft.index, &draft.label, size))
                         .unwrap_or_else(|| Err("Editor session has stopped".into()))
                 })();
                 match result {

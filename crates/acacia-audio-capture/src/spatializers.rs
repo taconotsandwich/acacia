@@ -53,13 +53,9 @@ impl RecordedSpatializers {
         Ok(())
     }
 
-    pub fn prepare(
-        self,
-        memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<Box<PreparedSpatializers>, AudioError> {
+    pub fn prepare(self, memory: &acacia_audio_core::AudioMemory) -> Result<Box<PreparedSpatializers>, AudioError> {
         self.validate()?;
-        let mut prepared =
-            PreparedSpatializers::new(|| hrtf::build(self.kind, self.sample_rate, memory), memory)?;
+        let mut prepared = PreparedSpatializers::new(|| hrtf::build(self.kind, self.sample_rate, memory), memory)?;
         prepared.set_builtin(Some(self.kind), self.sample_rate);
         for (index, saved) in self.renderers.iter().enumerate() {
             prepared

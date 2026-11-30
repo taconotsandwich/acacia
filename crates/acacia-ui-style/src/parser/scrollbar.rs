@@ -14,9 +14,7 @@ use crate::property::{ScrollbarMotion, ScrollbarTransition, TimingFunction};
 /// in any order, the part required, the first time the duration and the
 /// second the delay. A part named twice takes its last entry; a part named by
 /// none jumps.
-pub(crate) fn parse_scrollbar_transition<'i>(
-    input: &mut Parser<'i>,
-) -> Result<ScrollbarTransition, ()> {
+pub(crate) fn parse_scrollbar_transition<'i>(input: &mut Parser<'i>) -> Result<ScrollbarTransition, ()> {
     let mut transition = ScrollbarTransition::default();
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(transition);

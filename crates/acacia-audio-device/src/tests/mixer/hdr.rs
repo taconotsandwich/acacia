@@ -7,8 +7,8 @@ use acacia_audio_mixer::config::SendConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, schema::hdr::HdrConfig,
-    schema::hdr::HdrReleaseMode, state::options::PlayOptions,
+    command::AudioCommand, config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
+    state::options::PlayOptions,
 };
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
@@ -45,11 +45,7 @@ impl Mix {
         let mut mixer = MixerEngine::new_from_config(&config);
         let audio = AudioState::new(sender, &config);
         mixer.clock = audio.clock_handle();
-        Self {
-            audio,
-            mixer,
-            receiver,
-        }
+        Self { audio, mixer, receiver }
     }
 
     fn tone(&mut self, frequency: f64, volume: f32, bus: BusId) -> VoiceId {
@@ -402,13 +398,7 @@ fn hdr_api_refuses_unknown_buses_and_invalid_windows() {
     ));
     assert!(
         mix.audio
-            .set_bus_hdr(
-                MASTER,
-                Some(HdrConfig {
-                    ratio: 0.5,
-                    ..WINDOW
-                })
-            )
+            .set_bus_hdr(MASTER, Some(HdrConfig { ratio: 0.5, ..WINDOW }))
             .is_err()
     );
     assert!(mix.receiver.try_recv().is_err());

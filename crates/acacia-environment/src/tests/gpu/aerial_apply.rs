@@ -58,10 +58,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         &[
             ("fixture", SET),
             ("post", acacia_post::shader_registry::POST3D_VARIANT_SETS),
-            (
-                "acacia-render",
-                acacia_render::shader_registry::VARIANT_SETS,
-            ),
+            ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ],
         &ShaderBackend::tool_backends_for_target_os(std::env::consts::OS),
     )
@@ -81,10 +78,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 .package(&VariantKey::new("depth_resolve", BTreeSet::new()))
                 .unwrap(),
             library
-                .package(&VariantKey::new(
-                    "depth_resolve",
-                    BTreeSet::from(["MOTION".into()]),
-                ))
+                .package(&VariantKey::new("depth_resolve", BTreeSet::from(["MOTION".into()])))
                 .unwrap(),
             library
                 .package(&VariantKey::new(
@@ -161,16 +155,8 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 let mut volumes = Vec::new();
                 if atmosphere {
                     volumes.extend([
-                        (
-                            "atmosphere_aerial_luminance",
-                            [1.0_f32, 2.0, 4.0, 1.0],
-                            slices,
-                        ),
-                        (
-                            "atmosphere_aerial_transmittance",
-                            [0.2, 0.5, 0.8, 1.0],
-                            slices,
-                        ),
+                        ("atmosphere_aerial_luminance", [1.0_f32, 2.0, 4.0, 1.0], slices),
+                        ("atmosphere_aerial_transmittance", [0.2, 0.5, 0.8, 1.0], slices),
                     ]);
                 }
                 if fog {
@@ -249,8 +235,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 let source = Vec3::new(8.0, 12.0, 16.0);
                 let fraction = if slices == 1 { 0.5 } else { 1.0 };
                 let mut expected = if atmosphere {
-                    source * Vec3::ONE.lerp(Vec3::new(0.2, 0.5, 0.8), fraction)
-                        + Vec3::new(1.0, 2.0, 4.0) * fraction
+                    source * Vec3::ONE.lerp(Vec3::new(0.2, 0.5, 0.8), fraction) + Vec3::new(1.0, 2.0, 4.0) * fraction
                 } else {
                     source
                 };

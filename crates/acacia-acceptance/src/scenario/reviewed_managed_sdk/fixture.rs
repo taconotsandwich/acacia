@@ -64,21 +64,17 @@ impl ManagedSdkFixture {
             .ok_or_else(|| "managed SDK fixture requires an installed workspace".to_owned())?;
         let workspace_root = workspace_root.to_path_buf();
         let cache_root = workspace_root.join(".sdk-cache");
-        fs::create_dir(&cache_root)
-            .map_err(|error| format!("create managed SDK cache: {error}"))?;
+        fs::create_dir(&cache_root).map_err(|error| format!("create managed SDK cache: {error}"))?;
         let poison_bin = workspace_root.join(".poison-bin");
-        fs::create_dir(&poison_bin)
-            .map_err(|error| format!("create managed SDK poison PATH: {error}"))?;
+        fs::create_dir(&poison_bin).map_err(|error| format!("create managed SDK poison PATH: {error}"))?;
         let poison = poison_bin.join(format!("dotnet{}", std::env::consts::EXE_SUFFIX));
         fs::copy(workspace_root.join("poison-dotnet.sh"), &poison)
             .map_err(|error| format!("materialize poison dotnet: {error}"))?;
         make_executable(&poison)?;
         let dotnet_log = workspace_root.join(".dotnet-invocations.tsv");
         let poison_log = workspace_root.join(".poison-invocations.txt");
-        fs::write(&dotnet_log, b"")
-            .map_err(|error| format!("initialize managed SDK invocation log: {error}"))?;
-        fs::write(&poison_log, b"")
-            .map_err(|error| format!("initialize poison invocation log: {error}"))?;
+        fs::write(&dotnet_log, b"").map_err(|error| format!("initialize managed SDK invocation log: {error}"))?;
+        fs::write(&poison_log, b"").map_err(|error| format!("initialize poison invocation log: {error}"))?;
         Ok(Self {
             spec_path: workspace_root.join(".sdk-spec.toml"),
             workspace_root,
@@ -123,8 +119,7 @@ impl ManagedSdkFixture {
             reviewed_host()?,
             distribution.url(),
         );
-        fs::write(&self.spec_path, spec)
-            .map_err(|error| format!("write managed SDK acceptance spec: {error}"))?;
+        fs::write(&self.spec_path, spec).map_err(|error| format!("write managed SDK acceptance spec: {error}"))?;
         let close = distribution.close_handle();
         scope
             .cleanup_resources_mut()
@@ -198,8 +193,7 @@ impl ManagedSdkFixture {
 
     pub(super) fn partial_staging_artifacts(&self) -> Result<u64, String> {
         count_matching_entries(&self.cache_root, |name| {
-            (name.starts_with(".acacia-dotnet-sdk-install-")
-                || name.starts_with(".acacia-dotnet-sdk-archive-"))
+            (name.starts_with(".acacia-dotnet-sdk-install-") || name.starts_with(".acacia-dotnet-sdk-archive-"))
                 && name.ends_with(".tmp")
         })
     }
@@ -213,8 +207,7 @@ impl ManagedSdkFixture {
     }
 
     pub(super) fn poison_executable(&self) -> PathBuf {
-        self.poison_bin
-            .join(format!("dotnet{}", std::env::consts::EXE_SUFFIX))
+        self.poison_bin.join(format!("dotnet{}", std::env::consts::EXE_SUFFIX))
     }
 
     pub(super) fn dotnet_invocations(&self) -> Result<Vec<DotnetInvocation>, String> {
@@ -412,11 +405,7 @@ fn serve_archive(
         .map_err(|error| format!("set managed SDK response write timeout: {error}"))?;
     let mut request = [0_u8; 8192];
     let mut length = 0;
-    while length < request.len()
-        && !request[..length]
-            .windows(4)
-            .any(|bytes| bytes == b"\r\n\r\n")
-    {
+    while length < request.len() && !request[..length].windows(4).any(|bytes| bytes == b"\r\n\r\n") {
         let count = stream
             .read(&mut request[length..])
             .map_err(|error| format!("read managed SDK loopback request: {error}"))?;
@@ -425,8 +414,8 @@ fn serve_archive(
         }
         length += count;
     }
-    let request = std::str::from_utf8(&request[..length])
-        .map_err(|_| "managed SDK loopback request was not UTF-8".to_owned())?;
+    let request =
+        std::str::from_utf8(&request[..length]).map_err(|_| "managed SDK loopback request was not UTF-8".to_owned())?;
     let expected = format!("GET {DISTRIBUTION_PATH} HTTP/");
     if !request.starts_with(&expected) {
         return Err(format!(
@@ -454,21 +443,14 @@ fn serve_archive(
 fn archive_bytes(root: &Path, mutation: ArchiveMutation) -> Result<Vec<u8>, String> {
     let script = match mutation {
         ArchiveMutation::ReportedVersionMismatch => root.join("dotnet-10.0.301.sh"),
-        ArchiveMutation::Valid
-        | ArchiveMutation::Sha512Mismatch
-        | ArchiveMutation::ParentTraversal => root.join("dotnet-10.0.403.sh"),
+        ArchiveMutation::Valid | ArchiveMutation::Sha512Mismatch | ArchiveMutation::ParentTraversal => {
+            root.join("dotnet-10.0.403.sh")
+        }
     };
-    let contents = fs::read(&script).map_err(|error| {
-        format!(
-            "read managed SDK fixture script {}: {error}",
-            script.display()
-        )
-    })?;
+    let contents =
+        fs::read(&script).map_err(|error| format!("read managed SDK fixture script {}: {error}", script.display()))?;
     let entries = if mutation == ArchiveMutation::ParentTraversal {
-        vec![TarEntry::executable(
-            "../../../../../managed-sdk-escape",
-            contents,
-        )]
+        vec![TarEntry::executable("../../../../../managed-sdk-escape", contents)]
     } else {
         vec![
             TarEntry::executable("dotnet", contents),
@@ -477,9 +459,7 @@ fn archive_bytes(root: &Path, mutation: ArchiveMutation) -> Result<Vec<u8>, Stri
         ]
     };
     let tar = fixture_tar(&entries)?;
-    let mut encoder = GzBuilder::new()
-        .mtime(0)
-        .write(Vec::new(), Compression::default());
+    let mut encoder = GzBuilder::new().mtime(0).write(Vec::new(), Compression::default());
     encoder
         .write_all(&tar)
         .map_err(|error| format!("compress managed SDK fixture archive: {error}"))?;
@@ -530,8 +510,7 @@ fn make_executable(path: &Path) -> Result<(), String> {
 }
 
 fn count_nonempty_lines(path: &Path) -> Result<u64, String> {
-    let text = fs::read_to_string(path)
-        .map_err(|error| format!("read fixture log {}: {error}", path.display()))?;
+    let text = fs::read_to_string(path).map_err(|error| format!("read fixture log {}: {error}", path.display()))?;
     Ok(text.lines().filter(|line| !line.is_empty()).count() as u64)
 }
 
@@ -551,9 +530,7 @@ fn count_matching_entries(root: &Path, predicate: impl Fn(&str) -> bool) -> Resu
 
 fn count_tree(root: &Path, predicate: &impl Fn(&Path) -> bool) -> Result<u64, String> {
     let mut count = 0;
-    for entry in fs::read_dir(root)
-        .map_err(|error| format!("read fixture tree {}: {error}", root.display()))?
-    {
+    for entry in fs::read_dir(root).map_err(|error| format!("read fixture tree {}: {error}", root.display()))? {
         let path = entry
             .map_err(|error| format!("enumerate fixture tree: {error}"))?
             .path();

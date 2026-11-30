@@ -21,13 +21,7 @@ pub(super) fn validate_runtime_tags(
         "criticality:",
         crate::contract::criticality_tag(metadata.criticality),
     )?;
-    validate_singleton(
-        tags,
-        scenario_id,
-        "oracle",
-        "oracle:",
-        metadata.oracle_class.as_str(),
-    )?;
+    validate_singleton(tags, scenario_id, "oracle", "oracle:", metadata.oracle_class.as_str())?;
     validate_singleton(
         tags,
         scenario_id,
@@ -120,9 +114,8 @@ fn validate_set<T: Copy + Ord>(
 ) -> Result<(), String> {
     let mut actual = BTreeSet::new();
     for value in tags.iter().filter_map(|tag| tag.strip_prefix(prefix)) {
-        let parsed = parse(value).ok_or_else(|| {
-            format!("runtime {name} metadata for `{scenario_id}` contains unknown value `{value}`")
-        })?;
+        let parsed = parse(value)
+            .ok_or_else(|| format!("runtime {name} metadata for `{scenario_id}` contains unknown value `{value}`"))?;
         if !actual.insert(parsed) {
             return Err(format!(
                 "runtime {name} metadata for `{scenario_id}` contains duplicate value `{value}`"

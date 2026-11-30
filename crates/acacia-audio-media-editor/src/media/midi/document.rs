@@ -5,9 +5,7 @@
 use acacia_audio_event_model::schema::midi_sampler::MidiSamplerDocument;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
-use acacia_audio::{
-    MidiArticulation, MidiInstrument, MidiKeyRange, MidiRegion, MidiSampleLoop, MidiSamplerOptions,
-};
+use acacia_audio::{MidiArticulation, MidiInstrument, MidiKeyRange, MidiRegion, MidiSampleLoop, MidiSamplerOptions};
 
 use acacia_audio_session_editor::document::{
     Diagnostic, asset_reference_diagnostics, bus_reference_diagnostics, parse_document,
@@ -66,11 +64,7 @@ fn check_sampler(text: &str) -> Vec<Diagnostic> {
     };
     let mut found = definition_diagnostics(&document);
     found.extend(asset_reference_diagnostics(
-        document
-            .samples
-            .iter()
-            .chain(&document.midi_file)
-            .map(String::as_str),
+        document.samples.iter().chain(&document.midi_file).map(String::as_str),
     ));
     found.extend(bus_reference_diagnostics("bus", [document.bus.as_str()]));
     found

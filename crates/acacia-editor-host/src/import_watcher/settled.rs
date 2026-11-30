@@ -23,9 +23,7 @@ pub(super) fn settled_changes(root: &Path, batches: Vec<WatchBatch>) -> SettledC
             }
             Err(errors) => {
                 changes.rescan = true;
-                changes
-                    .errors
-                    .extend(errors.into_iter().map(|error| error.to_string()));
+                changes.errors.extend(errors.into_iter().map(|error| error.to_string()));
             }
         }
     }
@@ -36,9 +34,7 @@ impl SettledChanges {
     fn absorb(&mut self, root: &Path, event: Event) {
         self.rescan |= event.need_rescan();
         let state = match event.kind {
-            EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(RenameMode::From)) => {
-                EventState::Removed
-            }
+            EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(RenameMode::From)) => EventState::Removed,
             EventKind::Modify(ModifyKind::Name(RenameMode::Both)) => {
                 if let [from, to] = event.paths.as_slice() {
                     self.note(root, from, EventState::Removed);
@@ -48,9 +44,7 @@ impl SettledChanges {
                 }
                 return;
             }
-            EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(RenameMode::To)) => {
-                EventState::Present
-            }
+            EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(RenameMode::To)) => EventState::Present,
             EventKind::Modify(ModifyKind::Name(_)) | EventKind::Any | EventKind::Other => {
                 self.rescan |= event.paths.is_empty();
                 for path in event.paths {
@@ -72,8 +66,7 @@ impl SettledChanges {
         let relative = path.strip_prefix(root).ok()?;
         let Some(relative) = relative.to_str() else {
             self.rescan = true;
-            self.errors
-                .push(format!("Unsupported non-UTF-8 asset path: {path:?}"));
+            self.errors.push(format!("Unsupported non-UTF-8 asset path: {path:?}"));
             return None;
         };
         #[cfg(not(windows))]

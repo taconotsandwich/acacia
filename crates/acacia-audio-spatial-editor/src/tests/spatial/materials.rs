@@ -66,10 +66,7 @@ fn a_material_goes_on_a_room_or_a_surface_and_nothing_else() {
     let room = holding(ROOM, "WallMaterial", "");
     let surface = holding(SURFACE, "Material", "");
     let source = holding("acacia.audio.AudioSource", "Event", "");
-    assert_eq!(
-        material_field(&[source.clone(), room]),
-        Some((ROOM, "WallMaterial"))
-    );
+    assert_eq!(material_field(&[source.clone(), room]), Some((ROOM, "WallMaterial")));
     assert_eq!(
         material_field(std::slice::from_ref(&surface)),
         Some((SURFACE, "Material"))

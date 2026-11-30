@@ -40,8 +40,7 @@ impl Sink for TweenDispatchReport {
             .cloned()
             .or_else(|| error.downcast_ref::<&str>().map(|s| (*s).to_owned()))
             .unwrap_or_else(|| "Tween callback panicked with a non-string payload".to_owned());
-        self.failures
-            .push(TweenCallbackFailure { playback, message });
+        self.failures.push(TweenCallbackFailure { playback, message });
     }
 }
 

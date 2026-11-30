@@ -9,9 +9,7 @@
 
 use super::*;
 use crate::dimension::{Angle, angle};
-use crate::transform::{
-    Perspective, Scale, TransformList, TransformOp, TransformOrigin, Translate,
-};
+use crate::transform::{Perspective, Scale, TransformList, TransformOp, TransformOrigin, Translate};
 
 /// The centre of an axis, which is what every omitted transform origin is.
 const CENTER: LengthPercentage = LengthPercentage::Percent(50.0);
@@ -43,9 +41,7 @@ pub(crate) fn parse_transform<'i>(input: &mut Parser<'i>) -> Result<TransformLis
 /// and back out again: the two-axis forms, their per-axis spellings, a
 /// rotation, and the 3D functions. A 2D `matrix()` or a skew is refused rather
 /// than approximated, so a rule asking for one is dropped with a diagnostic.
-fn parse_transform_function<'i>(
-    input: &mut Parser<'i>,
-) -> Result<(TransformOp, Option<TransformOp>), ()> {
+fn parse_transform_function<'i>(input: &mut Parser<'i>) -> Result<(TransformOp, Option<TransformOp>), ()> {
     let name = input.expect_function().map_err(|_| ())?.clone();
     input
         .parse_nested_block(|inner| {
@@ -92,15 +88,9 @@ fn match_transform_function<'i>(
         let y = second_argument(input, parse_number)?.unwrap_or(x);
         TransformOp::Scale(x, y)
     } else if name.eq_ignore_ascii_case("scalex") {
-        TransformOp::Scale(
-            parse_number(input).map_err(|()| ParseError::custom(()))?,
-            1.0,
-        )
+        TransformOp::Scale(parse_number(input).map_err(|()| ParseError::custom(()))?, 1.0)
     } else if name.eq_ignore_ascii_case("scaley") {
-        TransformOp::Scale(
-            1.0,
-            parse_number(input).map_err(|()| ParseError::custom(()))?,
-        )
+        TransformOp::Scale(1.0, parse_number(input).map_err(|()| ParseError::custom(()))?)
     } else if name.eq_ignore_ascii_case("rotate") || name.eq_ignore_ascii_case("rotatez") {
         TransformOp::Rotate(angle(input).map_err(|()| ParseError::custom(()))?)
     } else {
@@ -124,10 +114,7 @@ fn match_transform_function_3d<'i>(
             let y = parse_length_percentage(input).map_err(fail)?;
             comma(input)?;
             let z = parse_length(input).map_err(fail)?;
-            return Ok(Some((
-                TransformOp::Translate(x, y),
-                Some(TransformOp::TranslateZ(z)),
-            )));
+            return Ok(Some((TransformOp::Translate(x, y), Some(TransformOp::TranslateZ(z)))));
         }
         "translatez" => TransformOp::TranslateZ(parse_length(input).map_err(fail)?),
         "scale3d" => {
@@ -256,22 +243,19 @@ pub(crate) fn parse_transform_origin<'i>(input: &mut Parser<'i>) -> Result<Trans
     let Ok(second) = input.try_parse(parse_origin_component) else {
         return Ok(match first {
             OriginComponent::Vertical(y) => TransformOrigin { x: CENTER, y },
-            OriginComponent::Horizontal(x)
-            | OriginComponent::Center(x)
-            | OriginComponent::Length(x) => TransformOrigin { x, y: CENTER },
+            OriginComponent::Horizontal(x) | OriginComponent::Center(x) | OriginComponent::Length(x) => {
+                TransformOrigin { x, y: CENTER }
+            }
         });
     };
     match (first, second) {
         (
-            OriginComponent::Horizontal(x)
-            | OriginComponent::Center(x)
-            | OriginComponent::Length(x),
+            OriginComponent::Horizontal(x) | OriginComponent::Center(x) | OriginComponent::Length(x),
             OriginComponent::Vertical(y) | OriginComponent::Center(y) | OriginComponent::Length(y),
         ) => Ok(TransformOrigin { x, y }),
-        (
-            OriginComponent::Vertical(y),
-            OriginComponent::Horizontal(x) | OriginComponent::Center(x),
-        ) => Ok(TransformOrigin { x, y }),
+        (OriginComponent::Vertical(y), OriginComponent::Horizontal(x) | OriginComponent::Center(x)) => {
+            Ok(TransformOrigin { x, y })
+        }
         _ => Err(()),
     }
 }

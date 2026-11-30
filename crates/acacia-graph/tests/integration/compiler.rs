@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
-    GraphCompileOutput, GraphCompiler, GraphCompilerRegistry, GraphCompilerRegistryError,
-    GraphSourceDocument, GraphTargetProfile, descriptor,
+    GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure, GraphCompileOutput,
+    GraphCompiler, GraphCompilerRegistry, GraphCompilerRegistryError, GraphSourceDocument, GraphTargetProfile,
+    descriptor,
 };
 
 const MINIMAL: &[u8] = include_bytes!("../fixtures/minimal.acaciadata");
@@ -39,10 +39,7 @@ impl GraphCompiler for Compiler {
     ) -> Result<GraphCompileOutput, GraphCompileFailure> {
         let dependency = AssetId::from_stable_name("asset://test/dependency");
         context.resolve_asset(dependency, None).unwrap();
-        Ok(GraphCompileOutput::new(
-            "CompiledTestGraph",
-            b"compiled".to_vec(),
-        ))
+        Ok(GraphCompileOutput::new("CompiledTestGraph", b"compiled".to_vec()))
     }
 }
 
@@ -67,9 +64,7 @@ fn compile_context_collects_resolved_dependencies_outside_runtime() {
         ..Default::default()
     };
     let mut context = GraphCompileContext::new(&target, &mut resolver);
-    let output = Compiler
-        .compile(graph.graph(), &mut context)
-        .expect("fake compile");
+    let output = Compiler.compile(graph.graph(), &mut context).expect("fake compile");
     let (dependencies, diagnostics) = context.finish();
 
     assert_eq!(output.type_name, "CompiledTestGraph");

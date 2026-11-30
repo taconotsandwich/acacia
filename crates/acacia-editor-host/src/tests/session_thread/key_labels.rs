@@ -51,10 +51,7 @@ impl acacia_editor::play::PlayModeBackend for ReloadBackend {
     ) -> Result<acacia_editor::play::PlayStepResult, acacia_editor::play::PlayError> {
         self.backend.enter(world, root)
     }
-    fn step(
-        &mut self,
-        frames: u32,
-    ) -> Result<acacia_editor::play::PlayStepResult, acacia_editor::play::PlayError> {
+    fn step(&mut self, frames: u32) -> Result<acacia_editor::play::PlayStepResult, acacia_editor::play::PlayError> {
         self.backend.step(frames)
     }
     fn exit(&mut self) -> Result<(), acacia_editor::play::PlayError> {
@@ -75,10 +72,7 @@ impl acacia_editor::play::PlayModeBackend for ReloadBackend {
         }
         self.backend.send_input(input)
     }
-    fn set_run_mode(
-        &mut self,
-        mode: acacia_editor::play::PlayRunMode,
-    ) -> Result<(), acacia_editor::play::PlayError> {
+    fn set_run_mode(&mut self, mode: acacia_editor::play::PlayRunMode) -> Result<(), acacia_editor::play::PlayError> {
         self.trace.lock().unwrap().push(match mode {
             acacia_editor::play::PlayRunMode::Running => "running",
             acacia_editor::play::PlayRunMode::Paused => "paused",
@@ -100,19 +94,14 @@ fn reload_resends_labels_before_the_child_can_run() {
     let backend = ReloadBackend::default();
     let trace = backend.trace.clone();
     let mut session = session(backend);
-    session
-        .set_play_key_labels(vec![("KeyW".into(), "Z".into())])
-        .unwrap();
+    session.set_play_key_labels(vec![("KeyW".into(), "Z".into())]).unwrap();
     session.enter_play_mode().unwrap();
     assert_eq!(*trace.lock().unwrap(), ["labels", "paused"]);
     session.pause_play_mode().unwrap();
     session.resume_play_mode().unwrap();
     trace.lock().unwrap().clear();
     session.reload_active_play_scripts().unwrap();
-    assert_eq!(
-        *trace.lock().unwrap(),
-        ["paused", "reload", "labels", "running"]
-    );
+    assert_eq!(*trace.lock().unwrap(), ["paused", "reload", "labels", "running"]);
     session.pause_play_mode().unwrap();
     trace.lock().unwrap().clear();
     session.reload_active_play_scripts().unwrap();

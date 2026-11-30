@@ -105,9 +105,7 @@ pub(super) enum ExecutableCaptureError {
 impl ExecutableCaptureError {
     pub(super) fn with_role(self, role: ExecutableRole) -> ExecutableArtifactError {
         match self {
-            Self::NotAbsolute { candidate } => {
-                ExecutableArtifactError::NotAbsolute { role, candidate }
-            }
+            Self::NotAbsolute { candidate } => ExecutableArtifactError::NotAbsolute { role, candidate },
             Self::Resolve { candidate, source } => ExecutableArtifactError::Resolve {
                 role,
                 candidate,
@@ -121,34 +119,19 @@ impl ExecutableCaptureError {
                 candidate,
                 canonical_path,
             },
-            Self::Metadata {
-                canonical_path,
-                source,
-            } => ExecutableArtifactError::Metadata {
+            Self::Metadata { canonical_path, source } => ExecutableArtifactError::Metadata {
                 role,
                 canonical_path,
                 source,
             },
-            Self::NotRegularFile { canonical_path } => ExecutableArtifactError::NotRegularFile {
-                role,
-                canonical_path,
-            },
-            Self::NotExecutable { canonical_path } => ExecutableArtifactError::NotExecutable {
-                role,
-                canonical_path,
-            },
-            Self::Read {
-                canonical_path,
-                source,
-            } => ExecutableArtifactError::Read {
+            Self::NotRegularFile { canonical_path } => ExecutableArtifactError::NotRegularFile { role, canonical_path },
+            Self::NotExecutable { canonical_path } => ExecutableArtifactError::NotExecutable { role, canonical_path },
+            Self::Read { canonical_path, source } => ExecutableArtifactError::Read {
                 role,
                 canonical_path,
                 source,
             },
-            Self::Empty { canonical_path } => ExecutableArtifactError::Empty {
-                role,
-                canonical_path,
-            },
+            Self::Empty { canonical_path } => ExecutableArtifactError::Empty { role, canonical_path },
             Self::TooLarge {
                 canonical_path,
                 byte_length,
@@ -159,10 +142,7 @@ impl ExecutableCaptureError {
                 max_byte_length: MAX_EXECUTABLE_BYTES,
             },
             Self::ChangedDuringRead { canonical_path } => {
-                ExecutableArtifactError::ChangedDuringRead {
-                    role,
-                    canonical_path,
-                }
+                ExecutableArtifactError::ChangedDuringRead { role, canonical_path }
             }
         }
     }
@@ -171,11 +151,9 @@ impl ExecutableCaptureError {
 impl fmt::Display for ExecutableCaptureError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotAbsolute { candidate } => write!(
-                formatter,
-                "executable path `{}` is not absolute",
-                candidate.display()
-            ),
+            Self::NotAbsolute { candidate } => {
+                write!(formatter, "executable path `{}` is not absolute", candidate.display())
+            }
             Self::Resolve { candidate, source } => write!(
                 formatter,
                 "cannot resolve executable path `{}`: {source}",
@@ -190,10 +168,7 @@ impl fmt::Display for ExecutableCaptureError {
                 candidate.display(),
                 canonical_path.display()
             ),
-            Self::Metadata {
-                canonical_path,
-                source,
-            } => write!(
+            Self::Metadata { canonical_path, source } => write!(
                 formatter,
                 "cannot inspect executable path `{}`: {source}",
                 canonical_path.display()
@@ -208,19 +183,14 @@ impl fmt::Display for ExecutableCaptureError {
                 "executable path `{}` is not executable",
                 canonical_path.display()
             ),
-            Self::Read {
-                canonical_path,
-                source,
-            } => write!(
+            Self::Read { canonical_path, source } => write!(
                 formatter,
                 "cannot read executable path `{}`: {source}",
                 canonical_path.display()
             ),
-            Self::Empty { canonical_path } => write!(
-                formatter,
-                "executable path `{}` is empty",
-                canonical_path.display()
-            ),
+            Self::Empty { canonical_path } => {
+                write!(formatter, "executable path `{}` is empty", canonical_path.display())
+            }
             Self::TooLarge {
                 canonical_path,
                 byte_length,
@@ -239,41 +209,33 @@ impl fmt::Display for ExecutableCaptureError {
     }
 }
 
-pub(super) fn capture_executable(
-    candidate: PathBuf,
-) -> Result<CapturedExecutable, ExecutableCaptureError> {
+pub(super) fn capture_executable(candidate: PathBuf) -> Result<CapturedExecutable, ExecutableCaptureError> {
     if !candidate.is_absolute() {
         return Err(ExecutableCaptureError::NotAbsolute { candidate });
     }
-    let canonical_path =
-        candidate
-            .canonicalize()
-            .map_err(|source| ExecutableCaptureError::Resolve {
-                candidate: candidate.clone(),
-                source,
-            })?;
+    let canonical_path = candidate
+        .canonicalize()
+        .map_err(|source| ExecutableCaptureError::Resolve {
+            candidate: candidate.clone(),
+            source,
+        })?;
     if canonical_path != candidate {
         return Err(ExecutableCaptureError::NotCanonical {
             candidate,
             canonical_path,
         });
     }
-    let mut file =
-        open_file_no_follow(&canonical_path).map_err(|source| ExecutableCaptureError::Read {
-            canonical_path: canonical_path.clone(),
-            source,
-        })?;
-    let metadata = file
-        .metadata()
-        .map_err(|source| ExecutableCaptureError::Metadata {
-            canonical_path: canonical_path.clone(),
-            source,
-        })?;
-    let named = fs::symlink_metadata(&canonical_path).map_err(|source| {
-        ExecutableCaptureError::Metadata {
-            canonical_path: canonical_path.clone(),
-            source,
-        }
+    let mut file = open_file_no_follow(&canonical_path).map_err(|source| ExecutableCaptureError::Read {
+        canonical_path: canonical_path.clone(),
+        source,
+    })?;
+    let metadata = file.metadata().map_err(|source| ExecutableCaptureError::Metadata {
+        canonical_path: canonical_path.clone(),
+        source,
+    })?;
+    let named = fs::symlink_metadata(&canonical_path).map_err(|source| ExecutableCaptureError::Metadata {
+        canonical_path: canonical_path.clone(),
+        source,
     })?;
     if !metadata.is_file() || !named.is_file() {
         return Err(ExecutableCaptureError::NotRegularFile { canonical_path });
@@ -290,11 +252,10 @@ pub(super) fn capture_executable(
             byte_length: metadata.len(),
         });
     }
-    let observed_bytes =
-        hash_bounded(&mut file).map_err(|source| ExecutableCaptureError::Read {
-            canonical_path: canonical_path.clone(),
-            source,
-        })?;
+    let observed_bytes = hash_bounded(&mut file).map_err(|source| ExecutableCaptureError::Read {
+        canonical_path: canonical_path.clone(),
+        source,
+    })?;
     if observed_bytes.byte_length > MAX_EXECUTABLE_BYTES {
         return Err(ExecutableCaptureError::TooLarge {
             canonical_path,
@@ -304,17 +265,13 @@ pub(super) fn capture_executable(
     if observed_bytes.byte_length == 0 {
         return Err(ExecutableCaptureError::Empty { canonical_path });
     }
-    let observed = file
-        .metadata()
-        .map_err(|source| ExecutableCaptureError::Metadata {
-            canonical_path: canonical_path.clone(),
-            source,
-        })?;
-    let named_after = fs::symlink_metadata(&canonical_path).map_err(|source| {
-        ExecutableCaptureError::Metadata {
-            canonical_path: canonical_path.clone(),
-            source,
-        }
+    let observed = file.metadata().map_err(|source| ExecutableCaptureError::Metadata {
+        canonical_path: canonical_path.clone(),
+        source,
+    })?;
+    let named_after = fs::symlink_metadata(&canonical_path).map_err(|source| ExecutableCaptureError::Metadata {
+        canonical_path: canonical_path.clone(),
+        source,
     })?;
     if !stable_metadata(&metadata, &observed)
         || !same_named_file(&observed, &named_after)

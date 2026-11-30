@@ -12,10 +12,7 @@ fn component_removal_stays_retryable_until_send_commit() {
     state.baselines.insert(key, vec![1].into());
     assert!(state.insert_pending(key.0, key.1, 2, vec![2]));
     state.queue_component_removal(key);
-    assert_eq!(
-        state.component_removal_keys().collect::<Vec<_>>(),
-        vec![key]
-    );
+    assert_eq!(state.component_removal_keys().collect::<Vec<_>>(), vec![key]);
     assert!(!state.baselines.contains_key(&key));
     assert!(state.pending.is_empty());
     assert_eq!(state.pending_snapshot_bytes(), 0);
@@ -25,10 +22,7 @@ fn component_removal_stays_retryable_until_send_commit() {
     assert!(state.removals.sent_membership.contains(&key));
 
     state.queue_component_removal(key);
-    assert_eq!(
-        state.component_removal_keys().collect::<Vec<_>>(),
-        vec![key]
-    );
+    assert_eq!(state.component_removal_keys().collect::<Vec<_>>(), vec![key]);
     state.commit_component_removals([key]);
     assert!(state.component_removal_keys().next().is_none());
     assert!(!state.removals.sent_membership.contains(&key));
@@ -57,10 +51,7 @@ fn replication_acks_queue_and_cancel_for_every_connection() {
     }
 
     acks.queue_component_removal(key);
-    assert!(
-        acks.iter()
-            .all(|(_, state)| state.component_removal_keys().eq([key]))
-    );
+    assert!(acks.iter().all(|(_, state)| state.component_removal_keys().eq([key])));
 
     acks.cancel_component_removal(key);
     assert!(

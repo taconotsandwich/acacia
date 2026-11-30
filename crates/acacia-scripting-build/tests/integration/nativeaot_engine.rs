@@ -22,8 +22,7 @@ fn engine_publishes_through_nativeaot() {
         .expect("the crate sits two folders below the workspace root");
     let output_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("nativeaot-engine");
     if output_dir.exists() {
-        std::fs::remove_dir_all(&output_dir)
-            .unwrap_or_else(|error| panic!("clear {}: {error}", output_dir.display()));
+        std::fs::remove_dir_all(&output_dir).unwrap_or_else(|error| panic!("clear {}: {error}", output_dir.display()));
     }
     let library = NativeAotBuilder::new(root.join(ENGINE_PROJECT))
         .output_dir(&output_dir)
@@ -31,10 +30,7 @@ fn engine_publishes_through_nativeaot() {
         .msbuild_property("StripSymbols", "true")
         .build()
         .unwrap_or_else(|error| panic!("{}", failure_report(&error.to_string())));
-    println!(
-        "NativeAOT compile-and-link gate: ILC published {}",
-        library.display()
-    );
+    println!("NativeAOT compile-and-link gate: ILC published {}", library.display());
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -148,23 +144,13 @@ const LINK_FAILURE: &str = "\
 fn native_link_failure_is_reported_over_the_surrounding_analysis_warnings() {
     let diagnostics = aot_diagnostics(LINK_FAILURE);
     assert_eq!(
-        diagnostics
-            .iter()
-            .map(|(kind, _)| *kind)
-            .collect::<Vec<_>>(),
-        vec![
-            DiagnosticKind::Link,
-            DiagnosticKind::Link,
-            DiagnosticKind::Publish
-        ]
+        diagnostics.iter().map(|(kind, _)| *kind).collect::<Vec<_>>(),
+        vec![DiagnosticKind::Link, DiagnosticKind::Link, DiagnosticKind::Publish]
     );
 
     let report = failure_report(LINK_FAILURE);
     assert!(report.contains("failed with 3 error(s)"), "{report}");
-    assert!(
-        report.contains("[link] ld: library 'ssl' not found"),
-        "{report}"
-    );
+    assert!(report.contains("[link] ld: library 'ssl' not found"), "{report}");
     assert!(report.contains("[publish]"), "{report}");
     assert!(!report.contains("IL3050"), "{report}");
     assert!(!report.contains("IL3000"), "{report}");

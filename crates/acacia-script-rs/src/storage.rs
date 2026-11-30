@@ -9,9 +9,7 @@ use alloc::vec::Vec;
 use core::alloc::{Layout, LayoutError};
 
 use acacia_ecs::{ComponentTypeId, World};
-use acacia_script_fields::native_script_fields::{
-    NativeScriptFieldReader, NativeScriptFieldReaders,
-};
+use acacia_script_fields::native_script_fields::{NativeScriptFieldReader, NativeScriptFieldReaders};
 
 use crate::ScriptTypeId;
 use crate::mask::Callback;
@@ -38,11 +36,7 @@ pub enum ScriptStorageError {
 impl core::fmt::Display for ScriptStorageError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::InvalidLayout {
-                script,
-                size,
-                align,
-            } => write!(
+            Self::InvalidLayout { script, size, align } => write!(
                 f,
                 "script `{script}` has an invalid blob layout (size={size}, align={align})"
             ),

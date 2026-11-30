@@ -6,14 +6,8 @@ mod tools;
 fn physical_controls_track_chords_and_release_without_generating_text() {
     let mut input = ViewportInput::default();
     assert_eq!(input.game_control("ControlLeft", true), vec!["ControlLeft"]);
-    assert_eq!(
-        input.game_control("KeyW", true),
-        vec!["ControlLeft", "KeyW"]
-    );
-    assert_eq!(
-        input.game_control("KeyW", true),
-        vec!["ControlLeft", "KeyW"]
-    );
+    assert_eq!(input.game_control("KeyW", true), vec!["ControlLeft", "KeyW"]);
+    assert_eq!(input.game_control("KeyW", true), vec!["ControlLeft", "KeyW"]);
     assert_eq!(input.game_control("ControlLeft", false), vec!["KeyW"]);
     assert_eq!(input.release_game_input(), Some([0.0, 0.0]));
     assert!(input.game_control("KeyW", false).is_empty());
@@ -35,9 +29,7 @@ fn cancelled_camera_drag_does_not_retain_fly_keys_for_the_next_drag() {
 #[test]
 fn inactive_game_pointer_does_not_latch_controls_for_later_play() {
     let mut input = ViewportInput::default();
-    let mut session = acacia_editor::test_play_backend::session(
-        acacia_editor::test_play_backend::Backend::default(),
-    );
+    let mut session = acacia_editor::test_play_backend::session(acacia_editor::test_play_backend::Backend::default());
     input.forward_game_pointer(&mut session, [2.0, 4.0], Some(("left", "down")));
     assert_eq!(input.release_game_input(), None);
 }
@@ -45,10 +37,7 @@ fn inactive_game_pointer_does_not_latch_controls_for_later_play() {
 #[test]
 fn fly_keys_and_tool_shortcuts_follow_the_camera_drag_mode() {
     let mut input = ViewportInput::default();
-    assert_eq!(
-        input.key("KeyW", true),
-        ViewportKeyAction::Tool(BuiltinTool::Move)
-    );
+    assert_eq!(input.key("KeyW", true), ViewportKeyAction::Tool(BuiltinTool::Move));
     assert_eq!(input.fly_dir(), Vec3::ZERO);
     input.begin_camera_drag("right", false);
     assert_eq!(input.key("KeyE", true), ViewportKeyAction::None);
@@ -66,10 +55,7 @@ fn camera_motion_seeds_each_drag_and_gizmo_commit_retains_its_original_target() 
     let mut input = ViewportInput::default();
     input.begin_camera_drag("left", true);
     assert_eq!(input.camera_motion(100.0, 50.0), None);
-    assert_eq!(
-        input.camera_motion(106.0, 54.0),
-        Some((DragMode::Orbit, 6.0, 4.0))
-    );
+    assert_eq!(input.camera_motion(106.0, 54.0), Some((DragMode::Orbit, 6.0, 4.0)));
     input.end_drag();
     input.begin_camera_drag("middle", false);
     assert_eq!(input.camera_motion(900.0, 700.0), None);

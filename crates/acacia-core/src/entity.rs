@@ -6,9 +6,7 @@ pub type EntityId = uuid::Uuid;
 /// A 64-bit entity handle. The lower 32 bits hold the index and the upper 32
 /// bits hold the generation. Generation values start at 1; generation 0 is
 /// reserved for invalid / placeholder entities.
-#[derive(
-    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Entity(u64);
 
 impl Entity {

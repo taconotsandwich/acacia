@@ -27,9 +27,5 @@ fields = [{ name = "context", type = "*mut void" }]
         .arg(directory.path().join("opaque.rlib"))
         .output()
         .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }

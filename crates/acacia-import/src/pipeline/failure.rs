@@ -2,9 +2,7 @@ use std::path::Path;
 
 use acacia_asset::{AssetKey, AssetRegistryError, ImportActionIdentity, ImportTarget};
 use acacia_core::AssetId;
-use acacia_import_protocol::{
-    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
-};
+use acacia_import_protocol::{ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase};
 
 pub(crate) fn project_failure(
     project_root: &Path,
@@ -93,10 +91,7 @@ pub(crate) fn action_failure(
 }
 
 /// `failure`, about the source field `error` names, when it names one.
-pub(crate) fn with_import_field(
-    failure: ImportFailure,
-    error: &AssetRegistryError,
-) -> ImportFailure {
+pub(crate) fn with_import_field(failure: ImportFailure, error: &AssetRegistryError) -> ImportFailure {
     match error.import_field() {
         Some(field) => failure.with_field(field),
         None => failure,
@@ -125,12 +120,6 @@ fn display_path(path: &Path) -> String {
     }
     display
         .chars()
-        .map(|character| {
-            if character.is_control() {
-                '\u{fffd}'
-            } else {
-                character
-            }
-        })
+        .map(|character| if character.is_control() { '\u{fffd}' } else { character })
         .collect()
 }

@@ -20,10 +20,7 @@ impl AudioState {
         if clip.channels != order.channel_count() {
             return Err(invalid("clip channels must match the ambisonic order"));
         }
-        if options.mix_matrix.is_some()
-            || options.ambisonic.is_some()
-            || options.spatializer.is_some()
-        {
+        if options.mix_matrix.is_some() || options.ambisonic.is_some() || options.spatializer.is_some() {
             return Err(invalid(
                 "soundfield playback owns channel decoding and cannot use a point spatializer or a custom mix matrix",
             ));
@@ -54,11 +51,7 @@ impl AudioState {
     /// The decoder of a field of `order` under the mix-wide cap. ACN puts lower
     /// orders first, so a capped field takes its leading channels and the rest
     /// stay as zero columns, which keeps the matrix as wide as the clip.
-    fn soundfield_decoder(
-        &self,
-        order: AmbisonicOrder,
-        rotation: Quat,
-    ) -> Result<ChannelMixMatrix, AudioError> {
+    fn soundfield_decoder(&self, order: AmbisonicOrder, rotation: Quat) -> Result<ChannelMixMatrix, AudioError> {
         order.validate()?;
         let decoded = AmbisonicOrder(order.0.min(self.runtime_config.ambisonic_order.0));
         let decoder = decoded.rotated_decoding_matrix(&self.soundfield_layout(), rotation)?;
@@ -72,11 +65,7 @@ impl AudioState {
             gains.extend_from_slice(row);
             gains.resize(gains.len() + channels - inputs, 0.0);
         }
-        ChannelMixMatrix::new(
-            order.channel_count(),
-            decoder.output_channels() as u16,
-            gains,
-        )
+        ChannelMixMatrix::new(order.channel_count(), decoder.output_channels() as u16, gains)
     }
 
     fn soundfield_layout(&self) -> SpeakerLayout {

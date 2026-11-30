@@ -20,12 +20,7 @@ fn round_trip_lz4() {
 #[cfg(feature = "zstd")]
 #[test]
 fn round_trip_zstd() {
-    let data: Vec<u8> = b"zstd pattern "
-        .iter()
-        .cycle()
-        .copied()
-        .take(4096)
-        .collect();
+    let data: Vec<u8> = b"zstd pattern ".iter().cycle().copied().take(4096).collect();
     let compressed = compress(&data, Compression::Zstd).expect("compress failed");
     let decompressed = decompress(&compressed, Compression::Zstd).expect("decompress failed");
     assert_eq!(decompressed, data);
@@ -59,10 +54,8 @@ fn zstd_level_threading_round_trip() {
         .take(64 * 1024)
         .collect();
 
-    let low = compress_with_level(&data, Compression::Zstd, DEFAULT_ZSTD_LEVEL)
-        .expect("compress level 3 failed");
-    let high = compress_with_level(&data, Compression::Zstd, MAX_ZSTD_LEVEL)
-        .expect("compress level 19 failed");
+    let low = compress_with_level(&data, Compression::Zstd, DEFAULT_ZSTD_LEVEL).expect("compress level 3 failed");
+    let high = compress_with_level(&data, Compression::Zstd, MAX_ZSTD_LEVEL).expect("compress level 19 failed");
 
     // A higher level yields a payload no larger than the default level for
     // this highly-compressible input.

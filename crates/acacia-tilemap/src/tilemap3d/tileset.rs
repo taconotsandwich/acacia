@@ -69,10 +69,7 @@ pub enum TileCollision3D {
 
 /// Where a tile's navigation surface comes from.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(
-    any(feature = "authoring", feature = "tilemap3d-authoring", test),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", feature = "tilemap3d-authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
 pub enum TileNavigationSource {
     /// The tile adds no navigation surface.
@@ -154,10 +151,7 @@ pub fn loaded_tileset(
 
 /// How the source names a tile's collision.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[cfg_attr(
-    any(feature = "authoring", feature = "tilemap3d-authoring", test),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", feature = "tilemap3d-authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
 pub enum StoredTileCollisionKind3D {
     None,
@@ -168,10 +162,7 @@ pub enum StoredTileCollisionKind3D {
 
 /// The baked form of a [`TileBox3D`].
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-#[cfg_attr(
-    any(feature = "authoring", feature = "tilemap3d-authoring", test),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", feature = "tilemap3d-authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct StoredTileBox3D {
     pub center: [f32; 3],
@@ -180,10 +171,7 @@ pub struct StoredTileBox3D {
 
 /// The baked form of a [`TilePart3D`].
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(
-    any(feature = "authoring", feature = "tilemap3d-authoring", test),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", feature = "tilemap3d-authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct StoredTilePart3D {
     pub mesh: AssetId,
@@ -198,10 +186,7 @@ pub struct StoredTilePart3D {
 
 /// The baked form of a [`TileDef3D`].
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(
-    any(feature = "authoring", feature = "tilemap3d-authoring", test),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", feature = "tilemap3d-authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct StoredTileDef3D {
     pub id: u32,
@@ -230,10 +215,7 @@ pub struct StoredTileDef3D {
 /// The baked form of a [`Tileset3D`]: the source table with every asset
 /// reference baked to its id.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[cfg_attr(
-    any(feature = "authoring", feature = "tilemap3d-authoring", test),
-    derive(Serialize)
-)]
+#[cfg_attr(any(feature = "authoring", feature = "tilemap3d-authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct StoredTileset3D {
     /// The `type` header of the source.

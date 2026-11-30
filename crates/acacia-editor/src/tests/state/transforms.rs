@@ -8,16 +8,11 @@ fn transform_edit_updates_selected_node_and_supports_undo() {
     state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
     state.select_node(&node_id);
 
-    state
-        .set_selected_node_transform_field("position", "1, 2, 3")
-        .unwrap();
+    state.set_selected_node_transform_field("position", "1, 2, 3").unwrap();
     let edited_snapshot = state.snapshot();
 
     assert_eq!(edited_snapshot.selected_node_position, "1, 2, 3");
-    assert_eq!(
-        edited_snapshot.inspector_fields[3].value,
-        "1.000, 2.000, 3.000"
-    );
+    assert_eq!(edited_snapshot.inspector_fields[3].value, "1.000, 2.000, 3.000");
 
     state.undo();
 
@@ -34,20 +29,10 @@ fn transform_preview_commits_as_single_undo_step() {
     let pre_drag_undo_label = state.snapshot().undo_label;
 
     state
-        .set_node_transform_preview(
-            &node_id,
-            [1.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [1.0, 1.0, 1.0],
-        )
+        .set_node_transform_preview(&node_id, [1.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])
         .unwrap();
     state
-        .set_node_transform_preview(
-            &node_id,
-            [2.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [1.0, 1.0, 1.0],
-        )
+        .set_node_transform_preview(&node_id, [2.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])
         .unwrap();
 
     assert_eq!(state.snapshot().selected_node_position, "2, 0, 0");
@@ -58,12 +43,7 @@ fn transform_preview_commits_as_single_undo_step() {
     );
 
     state
-        .commit_node_transform(
-            &node_id,
-            [0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [1.0, 1.0, 1.0],
-        )
+        .commit_node_transform(&node_id, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])
         .unwrap();
     assert_eq!(state.snapshot().undo_label, "Edit Player transform");
 
@@ -86,12 +66,7 @@ fn transform_preview_commits_2d_node_as_transform2d() {
     let pre_drag_undo_label = state.snapshot().undo_label;
 
     state
-        .set_node_transform_preview(
-            &node_id,
-            [4.0, 5.0, 99.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [2.0, 3.0, 7.0],
-        )
+        .set_node_transform_preview(&node_id, [4.0, 5.0, 99.0], [0.0, 0.0, 0.0, 1.0], [2.0, 3.0, 7.0])
         .unwrap();
 
     let edited = state.nodes[0].transform_2d.clone().expect("2D transform");
@@ -105,12 +80,7 @@ fn transform_preview_commits_2d_node_as_transform2d() {
     );
 
     state
-        .commit_node_transform(
-            &node_id,
-            [0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [1.0, 1.0, 1.0],
-        )
+        .commit_node_transform(&node_id, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])
         .unwrap();
     assert_eq!(state.snapshot().undo_label, "Edit Player transform");
 
@@ -131,10 +101,7 @@ fn transform_edit_rejects_invalid_input_without_mutating() {
 
     let result = state.set_selected_node_transform_field("scale", "1, nope, 3");
 
-    assert!(matches!(
-        result,
-        Err(EditorStateError::InvalidTransformInput { .. })
-    ));
+    assert!(matches!(result, Err(EditorStateError::InvalidTransformInput { .. })));
     assert_eq!(state.snapshot().selected_node_scale, "1, 1, 1");
 }
 
@@ -152,10 +119,7 @@ fn atomic_inspector_flush_preserves_all_pending_fields() {
     let node_file = state.to_node_file().unwrap();
 
     assert_eq!(state.snapshot().selected_node_name, "Actor");
-    assert_eq!(
-        state.snapshot().selected_node_position,
-        "0.0001, 0.0002, 0.0003"
-    );
+    assert_eq!(state.snapshot().selected_node_position, "0.0001, 0.0002, 0.0003");
     // The rotation param is Euler degrees; the headless readout reports the
     // stored quaternion (see inspector_state.rs), here a 90-degree Z turn.
     let transform_3d = node_file.nodes[0].transform_3d.as_ref().unwrap();
@@ -173,10 +137,7 @@ fn attach_script_to_selected_node_is_undoable_and_persistent() {
     attach_world_document(&mut state);
     let node_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![Node::new(node_id.clone(), "Player")]);
-    state.set_script_behavior_manifest(
-        vec![script_behavior("SampleProject.Scripts.PlayerController")],
-        None,
-    );
+    state.set_script_behavior_manifest(vec![script_behavior("SampleProject.Scripts.PlayerController")], None);
     state.select_node(&node_id);
 
     state

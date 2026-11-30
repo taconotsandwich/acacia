@@ -8,10 +8,7 @@ use super::*;
 fn declaring(mut style: ComputedStyle, name: &str, value: &str) -> ComputedStyle {
     let declarations = acacia_ui_style::presentation_declarations(name, value)
         .unwrap_or_else(|_| panic!("`{name}: {value}` must parse"));
-    assert!(
-        !declarations.is_empty(),
-        "`{name}: {value}` must write a declaration"
-    );
+    assert!(!declarations.is_empty(), "`{name}: {value}` must write a declaration");
     for declaration in declarations {
         let computed = declaration
             .value
@@ -124,14 +121,8 @@ fn a_shorthand_transitions_every_longhand_it_writes() {
     let mut active = Vec::new();
     detect_transitions(&old, &new, &mut active, 0.0, false);
 
-    let animated: Vec<UiPropertyId> = active
-        .iter()
-        .map(|active| active.segment.property)
-        .collect();
-    assert_eq!(
-        animated,
-        acacia_ui_style::shorthand_longhands("border-color")
-    );
+    let animated: Vec<UiPropertyId> = active.iter().map(|active| active.segment.property).collect();
+    assert_eq!(animated, acacia_ui_style::shorthand_longhands("border-color"));
 }
 
 #[test]
@@ -145,10 +136,7 @@ fn all_transitions_every_interpolating_property_that_changed() {
     let mut active = Vec::new();
     detect_transitions(&old, &new, &mut active, 0.0, false);
 
-    let animated: Vec<UiPropertyId> = active
-        .iter()
-        .map(|active| active.segment.property)
-        .collect();
+    let animated: Vec<UiPropertyId> = active.iter().map(|active| active.segment.property).collect();
     assert_eq!(animated, [longhand("color"), longhand("opacity")]);
 }
 
@@ -187,10 +175,7 @@ fn a_discrete_property_changes_at_once() {
     let mut active = Vec::new();
     detect_transitions(&old, &new, &mut active, 0.0, false);
 
-    let animated: Vec<UiPropertyId> = active
-        .iter()
-        .map(|active| active.segment.property)
-        .collect();
+    let animated: Vec<UiPropertyId> = active.iter().map(|active| active.segment.property).collect();
     assert_eq!(animated, [longhand("opacity")]);
 }
 
@@ -216,20 +201,11 @@ fn reduced_motion_gives_the_value_rather_than_the_movement() {
 fn a_restyle_answers_the_movements_it_stopped() {
     let old = ComputedStyle::default();
     let new = transitioning("opacity 1s");
-    let mut active = vec![
-        moving("color", 0.0, 1.0, 1.0),
-        moving("opacity", 1.0, 1.0, 1.0),
-    ];
+    let mut active = vec![moving("color", 0.0, 1.0, 1.0), moving("opacity", 1.0, 1.0, 1.0)];
     let stopped = detect_transitions(&old, &new, &mut active, 0.5, false);
-    assert_eq!(
-        only(&stopped, "color").segment.end,
-        AnimatableValue::Float(1.0)
-    );
+    assert_eq!(only(&stopped, "color").segment.end, AnimatableValue::Float(1.0));
     assert_eq!(stopped.len(), 1);
-    assert_eq!(
-        only(&active, "opacity").segment.end,
-        AnimatableValue::Float(1.0)
-    );
+    assert_eq!(only(&active, "opacity").segment.end, AnimatableValue::Float(1.0));
 }
 
 /// A movement replaced by a new one toward somewhere else is stopped too.
@@ -242,14 +218,8 @@ fn a_restyle_answers_the_movement_it_replaced() {
     };
     let mut active = vec![moving("opacity", 1.0, 0.0, 1.0)];
     let stopped = detect_transitions(&old, &new, &mut active, 0.5, false);
-    assert_eq!(
-        only(&stopped, "opacity").segment.end,
-        AnimatableValue::Float(0.0)
-    );
-    assert_eq!(
-        only(&active, "opacity").segment.end,
-        AnimatableValue::Float(0.5)
-    );
+    assert_eq!(only(&stopped, "opacity").segment.end, AnimatableValue::Float(0.0));
+    assert_eq!(only(&active, "opacity").segment.end, AnimatableValue::Float(0.5));
 }
 
 /// Everything moving stops for a reader who asked for less motion.
@@ -397,10 +367,7 @@ fn a_negative_delay_starts_the_movement_part_way_through() {
     let state = only(&active, "opacity");
     assert_eq!(state.delay_secs, -0.25);
     assert_eq!(state.elapsed(0.0), 0.25);
-    assert_eq!(
-        state.segment.value_at(state.elapsed(0.0)),
-        AnimatableValue::Float(0.75)
-    );
+    assert_eq!(state.segment.value_at(state.elapsed(0.0)), AnimatableValue::Float(0.75));
 }
 
 /// A negative delay as long as the duration leaves nothing to show.
@@ -431,14 +398,8 @@ fn a_delayed_change_with_no_duration_waits_and_then_applies() {
     let state = only(&active, "opacity");
     assert_eq!(state.segment.duration_secs, 0.0);
     assert_eq!(state.delay_secs, 1.0);
-    assert_eq!(
-        state.segment.value_at(state.elapsed(0.5)),
-        AnimatableValue::Float(1.0)
-    );
-    assert_eq!(
-        state.segment.value_at(state.elapsed(1.0)),
-        AnimatableValue::Float(0.0)
-    );
+    assert_eq!(state.segment.value_at(state.elapsed(0.5)), AnimatableValue::Float(1.0));
+    assert_eq!(state.segment.value_at(state.elapsed(1.0)), AnimatableValue::Float(0.0));
 }
 
 // -- Interruption --------------------------------------------------------

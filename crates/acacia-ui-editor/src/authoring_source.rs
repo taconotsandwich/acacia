@@ -3,16 +3,11 @@ use acacia_editor::state::AssetEntry;
 use std::path::{Path, PathBuf};
 pub fn ui_document_source_path(path: &str) -> Option<String> {
     let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
-    let ext = Path::new(source)
-        .extension()
-        .and_then(|value| value.to_str())?;
+    let ext = Path::new(source).extension().and_then(|value| value.to_str())?;
     matches!(ext, "html" | "htm").then(|| source.to_string())
 }
 
-pub fn read_ui_document_source(
-    project_path: &str,
-    asset: &AssetEntry,
-) -> Result<(PathBuf, String), String> {
+pub fn read_ui_document_source(project_path: &str, asset: &AssetEntry) -> Result<(PathBuf, String), String> {
     let source = ui_document_source_path(&asset.path)
         .ok_or_else(|| format!("Asset {} is not a UIDocument source.", asset.id))?;
     let source_file = project_source_file(project_path, &source)
@@ -32,27 +27,20 @@ pub fn read_ui_document_outline(
 }
 
 pub fn is_ui_document_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.uicore.compileduidocument"
-        || ui_document_source_path(&asset.path).is_some()
+    asset.kind == "acacia.uicore.compileduidocument" || ui_document_source_path(&asset.path).is_some()
 }
 
 pub fn is_css_stylesheet_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "acacia.uicore.cascadingstylesheets"
-        || css_stylesheet_source_path(&asset.path).is_some()
+    asset.kind == "acacia.uicore.cascadingstylesheets" || css_stylesheet_source_path(&asset.path).is_some()
 }
 
 pub fn css_stylesheet_source_path(path: &str) -> Option<String> {
     let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
-    let ext = Path::new(source)
-        .extension()
-        .and_then(|value| value.to_str())?;
+    let ext = Path::new(source).extension().and_then(|value| value.to_str())?;
     matches!(ext, "css").then(|| source.to_string())
 }
 
-pub fn read_css_asset_source(
-    project_path: &str,
-    asset: &AssetEntry,
-) -> Result<(PathBuf, String), String> {
+pub fn read_css_asset_source(project_path: &str, asset: &AssetEntry) -> Result<(PathBuf, String), String> {
     let source = css_stylesheet_source_path(&asset.path)
         .ok_or_else(|| format!("Asset {} is not a CSS stylesheet source.", asset.id))?;
     let source_file = project_source_file(project_path, &source)
@@ -62,14 +50,9 @@ pub fn read_css_asset_source(
     Ok((source_file, css))
 }
 
-pub fn read_linked_stylesheet(
-    project_path: &str,
-    ui_document_file: &Path,
-    href: &str,
-) -> Result<String, String> {
-    let stylesheet_file =
-        resolve_linked_stylesheet_file(Path::new(project_path), ui_document_file, href)
-            .map_err(|error| error.to_string())?;
+pub fn read_linked_stylesheet(project_path: &str, ui_document_file: &Path, href: &str) -> Result<String, String> {
+    let stylesheet_file = resolve_linked_stylesheet_file(Path::new(project_path), ui_document_file, href)
+        .map_err(|error| error.to_string())?;
     std::fs::read_to_string(&stylesheet_file)
         .map_err(|err| format!("Failed to read {}: {err}", stylesheet_file.display()))
 }
@@ -103,13 +86,12 @@ pub fn resolve_linked_stylesheet_file(
     let project_root = project_dir
         .canonicalize()
         .map_err(LinkedStylesheetError::ResolveProject)?;
-    let canonical =
-        candidate
-            .canonicalize()
-            .map_err(|source| LinkedStylesheetError::ResolveStylesheet {
-                href: href.into(),
-                source,
-            })?;
+    let canonical = candidate
+        .canonicalize()
+        .map_err(|source| LinkedStylesheetError::ResolveStylesheet {
+            href: href.into(),
+            source,
+        })?;
     if !canonical.starts_with(project_root) {
         return Err(LinkedStylesheetError::OutsideProject);
     }
@@ -127,10 +109,7 @@ pub enum LinkedStylesheetError {
     #[error("Failed to resolve project path: {0}")]
     ResolveProject(#[source] std::io::Error),
     #[error("Failed to resolve stylesheet '{href}': {source}")]
-    ResolveStylesheet {
-        href: String,
-        source: std::io::Error,
-    },
+    ResolveStylesheet { href: String, source: std::io::Error },
 }
 
 #[cfg(test)]

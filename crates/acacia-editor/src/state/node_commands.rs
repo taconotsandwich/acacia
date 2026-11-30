@@ -7,23 +7,15 @@ use super::component_tables::{node_components_active, normalize_active_component
 use super::console::ConsoleEntry;
 use super::node_graph_state::{next_duplicate_node_name_in, next_sibling_order_in};
 use super::node_instance_overrides::{
-    prune_overrides, remove_override_owner, set_override_owner_removed, set_override_owner_table,
-    v1_override_delta,
+    prune_overrides, remove_override_owner, set_override_owner_removed, set_override_owner_table, v1_override_delta,
 };
 use super::node_placement::{DimensionEdgeFraming, NewNodeParent};
-use super::node_validation::{
-    transform_2d_from_transform_3d, validate_node_name, validate_node_transform,
-};
+use super::node_validation::{transform_2d_from_transform_3d, validate_node_name, validate_node_transform};
 use super::{DISABLED_COMPONENT_KEY, EditorState, EditorStateError, Node, NodeDimension};
 
 impl EditorState {
     pub fn create_node(&mut self) {
-        let _ = self.create_node_with_options(
-            None,
-            NewNodeParent::SelectionOrTopLevel,
-            None,
-            NodeDimension::D3,
-        );
+        let _ = self.create_node_with_options(None, NewNodeParent::SelectionOrTopLevel, None, NodeDimension::D3);
     }
 
     /// Create a world node under the requested `parent`, pinning its kind with
@@ -53,10 +45,8 @@ impl EditorState {
         dimension: NodeDimension,
     ) -> Result<String, EditorStateError> {
         if self.world_document.is_none() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Open a world before creating nodes.",
-                "world nodes",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Open a world before creating nodes.", "world nodes"));
             return Err(EditorStateError::NoWorldDocument);
         }
 
@@ -70,8 +60,7 @@ impl EditorState {
             .map(str::to_string)
             .unwrap_or_else(|| self.next_node_name("Node"));
         validate_node_name(&node_id, &node_name)?;
-        let (position, rotation, scale) =
-            transform.unwrap_or(([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]));
+        let (position, rotation, scale) = transform.unwrap_or(([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]));
         let node_dim = dimension;
         // A general node has no transform of any kind; an explicit transform for
         // one is a caller error rather than a silent drop (spec: placement of a
@@ -87,8 +76,7 @@ impl EditorState {
         // table so explicit transforms still land (the same projection the
         // inherit-2D path used); the 3D fields stay at identity and are ignored.
         if node_dim == NodeDimension::D2 {
-            node =
-                node.with_transform_2d(transform_2d_from_transform_3d(position, rotation, scale));
+            node = node.with_transform_2d(transform_2d_from_transform_3d(position, rotation, scale));
         }
         // This is the one rule source that rejects an illegal placement (e.g.
         // an explicit 3D child under a 2D parent) as a clean command error.
@@ -138,9 +126,7 @@ impl EditorState {
         // Keep known ids in first-seen order, collapsing duplicates.
         let mut selected: Vec<String> = Vec::new();
         for id in ids {
-            if self.nodes.iter().any(|node| node.id == *id)
-                && !selected.iter().any(|existing| existing == *id)
-            {
+            if self.nodes.iter().any(|node| node.id == *id) && !selected.iter().any(|existing| existing == *id) {
                 selected.push((*id).to_string());
             }
         }
@@ -152,10 +138,8 @@ impl EditorState {
             .cloned()
             .collect();
         if roots.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before duplicating.",
-                "world nodes",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Select a node before duplicating.", "world nodes"));
             return Vec::new();
         }
 
@@ -171,8 +155,7 @@ impl EditorState {
                 .find(|node| &node.id == source_id)
                 .map(|node| node.name.clone())
                 .unwrap_or_default();
-            if let Some((new_id, copy_name)) = self.duplicate_subtree_into(&mut working, source_id)
-            {
+            if let Some((new_id, copy_name)) = self.duplicate_subtree_into(&mut working, source_id) {
                 created.push(DuplicatedRoot {
                     new_id,
                     source_name,
@@ -192,10 +175,7 @@ impl EditorState {
             )
         } else {
             let count = created.len();
-            (
-                format!("Duplicate {count} nodes"),
-                format!("Duplicated {count} nodes"),
-            )
+            (format!("Duplicate {count} nodes"), format!("Duplicated {count} nodes"))
         };
 
         let created_ids: Vec<String> = created.into_iter().map(|root| root.new_id).collect();
@@ -231,16 +211,8 @@ impl EditorState {
     /// root's `(id, name)`, or `None` when `source_id` is unknown or the copied
     /// root would break a dimension edge (warned to the console, exactly as the
     /// single-node path did).
-    fn duplicate_subtree_into(
-        &mut self,
-        working: &mut Vec<Node>,
-        source_id: &str,
-    ) -> Option<(String, String)> {
-        let source = self
-            .nodes
-            .iter()
-            .find(|node| node.id == source_id)
-            .cloned()?;
+    fn duplicate_subtree_into(&mut self, working: &mut Vec<Node>, source_id: &str) -> Option<(String, String)> {
+        let source = self.nodes.iter().find(|node| node.id == source_id).cloned()?;
 
         let subtree_ids = self.descendant_ids(&source.id);
         let subtree_nodes = self
@@ -267,9 +239,7 @@ impl EditorState {
         // the one shared guard so duplication can never introduce an invalid
         // edge if the surrounding rules ever change.
         if let Err(err) = self.check_dimension_edge(
-            DimensionEdgeFraming::Reparent {
-                child_id: &source.id,
-            },
+            DimensionEdgeFraming::Reparent { child_id: &source.id },
             source.dimension(),
             duplicate_parent_id.as_deref(),
         ) {
@@ -329,10 +299,8 @@ impl EditorState {
 
     pub fn rename_selected_node(&mut self, name: &str) -> Result<(), EditorStateError> {
         if self.selected_node_id.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before renaming.",
-                "inspector",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Select a node before renaming.", "inspector"));
             return Err(EditorStateError::NoSelectedNode);
         }
         let node_id = self.selected_node_id.clone();
@@ -396,11 +364,7 @@ impl EditorState {
     /// An instance root or member is expanded from its source, so its active
     /// state is an override on that source node: the `Disabled` marker added,
     /// or structurally removed, against the source's own state.
-    fn set_instance_node_active(
-        &mut self,
-        node_id: &str,
-        active: bool,
-    ) -> Result<(), EditorStateError> {
+    fn set_instance_node_active(&mut self, node_id: &str, active: bool) -> Result<(), EditorStateError> {
         let node = self
             .expanded_nodes
             .iter()

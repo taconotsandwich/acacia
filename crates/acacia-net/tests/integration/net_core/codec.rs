@@ -43,20 +43,11 @@ fn generated_namespace_matches_the_managed_wire_identity_and_codec() {
     }
 
     assert_eq!(Ack::type_id().raw(), 0x5bdd_17cf_1146_69f2);
-    let message = Ack {
-        seq: 0xCAFEF00D,
-        ok: 1,
-    };
-    let mut bytes =
-        acacia_net::core::codec::encode(ChannelKind::ReliableOrdered, &message).unwrap();
-    let frame = acacia_net::core::codec::try_decode_frame(&mut bytes)
-        .unwrap()
-        .unwrap();
+    let message = Ack { seq: 0xCAFEF00D, ok: 1 };
+    let mut bytes = acacia_net::core::codec::encode(ChannelKind::ReliableOrdered, &message).unwrap();
+    let frame = acacia_net::core::codec::try_decode_frame(&mut bytes).unwrap().unwrap();
     assert_eq!(frame.header.type_id, Ack::type_id());
-    assert_eq!(
-        frame.payload.as_ref(),
-        &[0x8D, 0xE0, 0xFB, 0xD7, 0x0C, 0x01]
-    );
+    assert_eq!(frame.payload.as_ref(), &[0x8D, 0xE0, 0xFB, 0xD7, 0x0C, 0x01]);
 }
 
 // ---------------------------------------------------------------------------
@@ -183,9 +174,7 @@ fn engine_reference_types_encode_to_the_shared_fixture() {
     }
 
     let entity = |raw| NetworkEntityId::new(raw).unwrap();
-    let icon = AssetId::from_uuid(uuid::Uuid::from_u128(
-        0x5f0c_1e2d_3b4a_4c5d_8e6f_7081_92a3_b4c5,
-    ));
+    let icon = AssetId::from_uuid(uuid::Uuid::from_u128(0x5f0c_1e2d_3b4a_4c5d_8e6f_7081_92a3_b4c5));
     let message = EngineReferences {
         leader: Some(entity(42)),
         nobody: None,
@@ -197,11 +186,8 @@ fn engine_reference_types_encode_to_the_shared_fixture() {
         palette: vec![[0.0, 0.0, 0.0, 0.0]],
     };
 
-    let mut frame =
-        acacia_net::core::codec::encode(ChannelKind::ReliableOrdered, &message).unwrap();
-    let decoded = acacia_net::core::codec::try_decode_frame(&mut frame)
-        .unwrap()
-        .unwrap();
+    let mut frame = acacia_net::core::codec::encode(ChannelKind::ReliableOrdered, &message).unwrap();
+    let decoded = acacia_net::core::codec::try_decode_frame(&mut frame).unwrap().unwrap();
     let actual = decoded.payload.to_vec();
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../testdata/serialization/net/engine_references.bin");
@@ -219,24 +205,17 @@ fn engine_reference_types_encode_to_the_shared_fixture() {
 
     // An entity is an option tag and a varint id; an asset is a 16-byte
     // big-endian UUID behind its length; a color is four little-endian f32s.
-    assert_eq!(
-        &expected[..8],
-        &[0x01, 0x2A, 0x00, 0x02, 0x01, 0xAC, 0x02, 0x00]
-    );
+    assert_eq!(&expected[..8], &[0x01, 0x2A, 0x00, 0x02, 0x01, 0xAC, 0x02, 0x00]);
     assert_eq!(expected[8], 0x10);
     assert_eq!(&expected[9..25], icon.uuid().as_bytes());
     assert_eq!(expected[25], 0x10);
     assert_eq!(&expected[26..42], &[0; 16]);
     let tint_start = 42 + 1 + 17;
     assert_eq!(&expected[tint_start..tint_start + 4], &1.0f32.to_le_bytes());
-    assert_eq!(
-        &expected[tint_start + 4..tint_start + 8],
-        &0.5f32.to_le_bytes()
-    );
+    assert_eq!(&expected[tint_start + 4..tint_start + 8], &0.5f32.to_le_bytes());
     assert_eq!(expected.len(), tint_start + 16 + 1 + 16);
 
-    let back: EngineReferences =
-        acacia_net::core::codec::decode_payload(&decoded.header, &decoded.payload).unwrap();
+    let back: EngineReferences = acacia_net::core::codec::decode_payload(&decoded.header, &decoded.payload).unwrap();
     assert_eq!(back, message);
     // Network id 0 names no entity, so `Some(0)` is malformed.
     assert!(postcard::from_bytes::<Option<NetworkEntityId>>(&[0x01, 0x00]).is_err());
@@ -279,14 +258,11 @@ fn value_types_encode_to_the_shared_fixture() {
         ],
     };
 
-    let mut frame =
-        acacia_net::core::codec::encode(ChannelKind::ReliableOrdered, &message).unwrap();
-    let decoded = acacia_net::core::codec::try_decode_frame(&mut frame)
-        .unwrap()
-        .unwrap();
+    let mut frame = acacia_net::core::codec::encode(ChannelKind::ReliableOrdered, &message).unwrap();
+    let decoded = acacia_net::core::codec::try_decode_frame(&mut frame).unwrap().unwrap();
     let actual = decoded.payload.to_vec();
-    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/serialization/net/value_types.bin");
+    let path =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/serialization/net/value_types.bin");
     if std::env::var("ACACIA_UPDATE_SERIALIZATION_FIXTURES").as_deref() == Ok("1") {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, &actual).unwrap();
@@ -307,7 +283,6 @@ fn value_types_encode_to_the_shared_fixture() {
     assert_eq!(&expected[35..39], &[0xFF, 0x80, 0x00, 0x40]);
     assert_eq!(&expected[39..41], &[0x01, 0x04]);
 
-    let back: ValueTypes =
-        acacia_net::core::codec::decode_payload(&decoded.header, &decoded.payload).unwrap();
+    let back: ValueTypes = acacia_net::core::codec::decode_payload(&decoded.header, &decoded.payload).unwrap();
     assert_eq!(back, message);
 }

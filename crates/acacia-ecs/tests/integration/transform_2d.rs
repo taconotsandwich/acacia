@@ -184,10 +184,7 @@ fn single_root_propagation_is_identity_through_chain() {
         },
     );
     world.propagate_transforms_2d();
-    let g = world
-        .get_component::<GlobalTransform2D>(e)
-        .map(|value| *value)
-        .unwrap();
+    let g = world.get_component::<GlobalTransform2D>(e).map(|value| *value).unwrap();
     assert!(vec2_approx_eq(g.position, Vec2::new(5.5, -2.0), 1e-4));
     assert!(approx_eq(g.rotation, 0.75, 1e-4));
     assert!(vec2_approx_eq(g.scale, Vec2::new(1.5, 1.5), 1e-4));

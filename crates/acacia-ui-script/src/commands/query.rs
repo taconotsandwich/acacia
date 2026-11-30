@@ -8,11 +8,7 @@ impl UiPresentationCommands {
             UiPresentationCommandData::TryGetDocumentInstance(UiCommandCanvas { command, canvas }),
         )
     }
-    pub fn find_element(
-        &mut self,
-        document_instance: UiDocumentInstanceId,
-        authored_id: &str,
-    ) -> UiCommandId {
+    pub fn find_element(&mut self, document_instance: UiDocumentInstanceId, authored_id: &str) -> UiCommandId {
         let command = self.claim();
         let authored_id = self.arena.push_str(authored_id);
         self.push(
@@ -26,11 +22,7 @@ impl UiPresentationCommands {
     }
     /// Every authored element of the document `selector` matches, answered
     /// in document order.
-    pub fn find_all(
-        &mut self,
-        document_instance: UiDocumentInstanceId,
-        selector: &str,
-    ) -> UiCommandId {
+    pub fn find_all(&mut self, document_instance: UiDocumentInstanceId, selector: &str) -> UiCommandId {
         let command = self.claim();
         let selector = self.arena.push_str(selector);
         self.push(
@@ -42,12 +34,7 @@ impl UiPresentationCommands {
             }),
         )
     }
-    pub fn find_collection_item(
-        &mut self,
-        view: UiElementId,
-        key: UiCollectionKey,
-        authored_id: &str,
-    ) -> UiCommandId {
+    pub fn find_collection_item(&mut self, view: UiElementId, key: UiCollectionKey, authored_id: &str) -> UiCommandId {
         let command = self.claim();
         let authored_id = self.arena.push_str(authored_id);
         self.push(

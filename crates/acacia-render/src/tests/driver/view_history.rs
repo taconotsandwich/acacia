@@ -14,11 +14,7 @@ fn record_view_history(world: &mut World) {
 }
 
 /// The output of camera `id` seeing through `view_projection`.
-fn camera_view_output(
-    id: u32,
-    viewport: CameraViewport,
-    view_projection: glam::Mat4,
-) -> RenderOutputDescriptor {
+fn camera_view_output(id: u32, viewport: CameraViewport, view_projection: glam::Mat4) -> RenderOutputDescriptor {
     let camera = Entity::new(id, 1);
     RenderOutputDescriptor {
         view: Some(CurrentRenderView::new(
@@ -242,26 +238,16 @@ fn a_view_drawn_by_a_jittering_feature_jitters_on_every_frame_of_its_history_but
 
     let first = prepared_view(&mut world, output(1.0));
     assert_eq!(
-        (
-            first.jitter,
-            first.view_projection,
-            first.previous_view_projection
-        ),
+        (first.jitter, first.view_projection, first.previous_view_projection),
         (glam::Vec2::ZERO, moved(1.0), moved(1.0)),
         "a view's first frame has no history to resolve a jitter against"
     );
 
     let second = prepared_view(&mut world, output(2.0));
     assert_ne!(jitter(1), glam::Vec2::ZERO);
-    assert_eq!(
-        (second.jitter, second.previous_jitter),
-        (jitter(1), glam::Vec2::ZERO)
-    );
+    assert_eq!((second.jitter, second.previous_jitter), (jitter(1), glam::Vec2::ZERO));
     assert_eq!(second.unjittered_view_projection, moved(2.0));
-    assert_eq!(
-        second.view_projection,
-        jitter_projection(moved(2.0), jitter(1))
-    );
+    assert_eq!(second.view_projection, jitter_projection(moved(2.0), jitter(1)));
     assert_eq!(
         second.previous_view_projection,
         moved(1.0),
@@ -269,10 +255,7 @@ fn a_view_drawn_by_a_jittering_feature_jitters_on_every_frame_of_its_history_but
     );
 
     let third = prepared_view(&mut world, output(3.0));
-    assert_eq!(
-        (third.jitter, third.previous_jitter),
-        (jitter(2), jitter(1))
-    );
+    assert_eq!((third.jitter, third.previous_jitter), (jitter(2), jitter(1)));
     assert_eq!(third.previous_view_projection, moved(2.0));
 }
 
@@ -282,14 +265,8 @@ fn a_view_jitters_only_in_a_pipeline_whose_active_features_resolve_over_frames()
     off.add_feature_enabled(Box::new(JitterFeature), false);
     let mut world = jitter_world(off);
     for x in [1.0, 2.0, 3.0] {
-        let view = prepared_view(
-            &mut world,
-            camera_view_output(1, CameraViewport::FULL, moved(x)),
-        );
-        assert_eq!(
-            (view.jitter, view.view_projection),
-            (glam::Vec2::ZERO, moved(x))
-        );
+        let view = prepared_view(&mut world, camera_view_output(1, CameraViewport::FULL, moved(x)));
+        assert_eq!((view.jitter, view.view_projection), (glam::Vec2::ZERO, moved(x)));
     }
 }
 
@@ -367,10 +344,7 @@ fn writes_motion(reader_enabled: bool, capture: bool) -> bool {
 #[test]
 fn an_output_writes_motion_only_when_an_active_feature_drawing_in_it_samples_motion() {
     assert!(writes_motion(true, false));
-    assert!(
-        !writes_motion(false, false),
-        "a disabled reader samples nothing"
-    );
+    assert!(!writes_motion(false, false), "a disabled reader samples nothing");
     assert!(!writes_motion(true, true), "a capture is a still");
 }
 
@@ -428,10 +402,7 @@ fn a_view_an_enabled_temporal_feature_does_not_draw_in_stays_unjittered() {
         output.kind = Some(CameraSourceKind::Camera2D);
         output.view.as_mut().unwrap().space = RenderViewSpace::World2D;
         let view = prepared_view(&mut world, output);
-        assert_eq!(
-            (view.jitter, view.view_projection),
-            (glam::Vec2::ZERO, moved(x))
-        );
+        assert_eq!((view.jitter, view.view_projection), (glam::Vec2::ZERO, moved(x)));
     }
 }
 

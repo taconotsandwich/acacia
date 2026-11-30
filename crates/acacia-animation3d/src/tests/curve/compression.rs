@@ -4,9 +4,7 @@ use crate::curve::{CURVE_FORMAT, CURVE_MAGIC, CurveCompressionError, CurvePayloa
 use acacia_binary::typed_payload;
 use proptest::prelude::*;
 
-fn roundtrip<T: CurveValue + serde::de::DeserializeOwned>(
-    curve: &AnimationCurve<T>,
-) -> AnimationCurve<T> {
+fn roundtrip<T: CurveValue + serde::de::DeserializeOwned>(curve: &AnimationCurve<T>) -> AnimationCurve<T> {
     typed_payload::decode("curve", &typed_payload::encode("curve", curve).unwrap()).unwrap()
 }
 
@@ -29,11 +27,7 @@ fn assert_packed_step_holds_source_keys<T>(
             ((time + next) * 0.5, index),
         ] {
             for curve in [source, packed] {
-                assert_eq!(
-                    sample(curve, time),
-                    curve.key(held).unwrap().value,
-                    "at {time}"
-                );
+                assert_eq!(sample(curve, time), curve.key(held).unwrap().value, "at {time}");
             }
         }
     }
@@ -47,9 +41,7 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
         InterpolationMode::CubicSpline,
     ] {
         let scalar = AnimationCurve::new(
-            (0..256)
-                .map(|i| kf(i as f32 / 60.0, (i as f32 * 0.09).sin()))
-                .collect(),
+            (0..256).map(|i| kf(i as f32 / 60.0, (i as f32 * 0.09).sin())).collect(),
             interpolation,
         );
         let vector = AnimationCurve::new(
@@ -65,12 +57,7 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
                 .map(|key| {
                     kf(
                         key.time,
-                        Quat::from_euler(
-                            glam::EulerRot::XYZ,
-                            key.value,
-                            key.value * 0.4,
-                            key.value * 0.2,
-                        ),
+                        Quat::from_euler(glam::EulerRot::XYZ, key.value, key.value * 0.4, key.value * 0.2),
                     )
                 })
                 .collect(),
@@ -83,9 +70,7 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
         assert!(vector_packed.is_compressed());
         assert!(rotation_packed.is_compressed());
         assert!(
-            typed_payload::encode("curve", &vector_packed)
-                .unwrap()
-                .len()
+            typed_payload::encode("curve", &vector_packed).unwrap().len()
                 < typed_payload::encode("curve", &vector).unwrap().len()
         );
         for i in (0..2048).rev() {
@@ -95,27 +80,12 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
             assert!(rotation.sample(time).error(rotation_packed.sample(time)) <= 0.001);
         }
         if interpolation == InterpolationMode::Step {
-            assert_packed_step_holds_source_keys(
-                &scalar,
-                &scalar_packed,
-                AnimationCurve::<f32>::sample,
-            );
-            assert_packed_step_holds_source_keys(
-                &vector,
-                &vector_packed,
-                AnimationCurve::<Vec3>::sample,
-            );
-            assert_packed_step_holds_source_keys(
-                &rotation,
-                &rotation_packed,
-                AnimationCurve::<Quat>::sample,
-            );
+            assert_packed_step_holds_source_keys(&scalar, &scalar_packed, AnimationCurve::<f32>::sample);
+            assert_packed_step_holds_source_keys(&vector, &vector_packed, AnimationCurve::<Vec3>::sample);
+            assert_packed_step_holds_source_keys(&rotation, &rotation_packed, AnimationCurve::<Quat>::sample);
         }
         assert!(scalar_packed.key(256).is_none());
-        assert_eq!(
-            scalar_packed.key(255).unwrap().time,
-            scalar.key(255).unwrap().time
-        );
+        assert_eq!(scalar_packed.key(255).unwrap().time, scalar.key(255).unwrap().time);
     }
     let constant = AnimationCurve::new(
         (0..128).map(|i| kf(i as f32, Vec3::ONE)).collect(),
@@ -132,9 +102,7 @@ fn compressed_scalar_vector_rotation_and_constant_curves_use_the_shared_sampler(
 #[test]
 fn strict_bounds_keep_lossless_values_and_invalid_sources_report_errors() {
     let source = AnimationCurve::new(
-        (0..128)
-            .map(|i| kf(i as f32, (i as f32).sin() * 1e6))
-            .collect(),
+        (0..128).map(|i| kf(i as f32, (i as f32).sin() * 1e6)).collect(),
         InterpolationMode::CubicSpline,
     );
     let packed = source.compressed(1e-8).unwrap();
@@ -266,12 +234,7 @@ fn off_grid_keys_preserve_step_boundaries_cubic_shape_and_rotation_arc() {
         let packed = roundtrip(&source.compressed(0.001).unwrap());
         assert!(packed.is_compressed());
         for key in source.keyframes() {
-            for time in [
-                key.time.next_down(),
-                key.time,
-                key.time.next_up(),
-                key.time + 0.019,
-            ] {
+            for time in [key.time.next_down(), key.time, key.time.next_up(), key.time + 0.019] {
                 assert!(
                     source.sample(time).error(packed.sample(time)) <= 0.001,
                     "{mode:?} at {time}"

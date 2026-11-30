@@ -6,8 +6,7 @@ use acacia_video::{AudioRoute, PlaybackSession, Readiness, VideoClip};
 
 use super::*;
 
-const SURROUND: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/surround_5_1_audio.webm");
+const SURROUND: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/surround_5_1_audio.webm");
 const MONO: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/mono_audio.webm");
 const SILENT: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/silent.webm");
 
@@ -46,9 +45,7 @@ fn import_modes_publish_only_playable_soundtrack_layouts() {
             let (output, temporary) = artifact_paths(&request);
             let result = VideoImporter.execute(&request, &mut ());
             if channels == Some(6) && mode == VideoImportMode::Preserve {
-                let error = result
-                    .expect_err("strict preserve refuses surround Opus")
-                    .to_string();
+                let error = result.expect_err("strict preserve refuses surround Opus").to_string();
                 assert!(error.contains("6 channels"), "{error}");
                 assert!(!output.exists());
                 assert!(!temporary.exists());
@@ -57,10 +54,7 @@ fn import_modes_publish_only_playable_soundtrack_layouts() {
             result.unwrap_or_else(|error| panic!("{name} {mode:?}: {error}"));
             let clip = VideoClip::from_bytes(&fs::read(output).unwrap()).unwrap();
             assert_eq!(clip.audio().is_some(), channels.is_some());
-            assert!(
-                clip.audio()
-                    .is_none_or(|audio| matches!(audio.channels, 1 | 2))
-            );
+            assert!(clip.audio().is_none_or(|audio| matches!(audio.channels, 1 | 2)));
             assert_streams(clip, channels.is_some());
         }
     }
@@ -91,12 +85,7 @@ fn assert_streams(clip: VideoClip, has_audio: bool) {
     let mut audible = false;
     loop {
         let update = session.tick(0.0, route);
-        assert_ne!(
-            update.readiness,
-            Readiness::Failed,
-            "{:?}",
-            session.last_error()
-        );
+        assert_ne!(update.readiness, Readiness::Failed, "{:?}", session.last_error());
         let pcm = state.render(256).unwrap();
         assert!(pcm.iter().all(|sample| sample.is_finite()));
         audible |= pcm.iter().any(|sample| sample.abs() > 0.0001);
@@ -136,13 +125,8 @@ fn preserved_metadata_respects_the_runtime_boundary_before_publication() {
             let (output, temporary) = artifact_paths(&request);
             let result = VideoImporter.execute(&request, &mut ());
             if size > 65_536 && mode == VideoImportMode::Preserve {
-                let error = result
-                    .expect_err("runtime refuses oversized Tags")
-                    .to_string();
-                assert!(
-                    error.contains("metadata") && error.contains("65536"),
-                    "{error}"
-                );
+                let error = result.expect_err("runtime refuses oversized Tags").to_string();
+                assert!(error.contains("metadata") && error.contains("65536"), "{error}");
                 assert!(!output.exists());
                 assert!(!temporary.exists());
             } else {

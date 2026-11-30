@@ -5,8 +5,8 @@ use super::super::support::status_ok;
 use super::super::tests::{STANDALONE_TEST_GATE, reset_standalone_test_state};
 use super::super::{FfiByteSlice, acacia_net_managed_validator_revoke_v1};
 use super::{
-    FfiStandaloneQuicServer, STANDALONE_SESSIONS,
-    acacia_net_standalone_create_quic_server_authenticated_v1, acacia_net_standalone_destroy,
+    FfiStandaloneQuicServer, STANDALONE_SESSIONS, acacia_net_standalone_create_quic_server_authenticated_v1,
+    acacia_net_standalone_destroy,
 };
 use crate::QuicLocalDevelopmentIdentity;
 use acacia_scripting_core::abi::Out;
@@ -26,8 +26,7 @@ fn create_quic_server(
         ptr: certificate.as_ptr(),
         len: i32::try_from(certificate.len()).expect("certificate exceeds i32 capacity"),
     };
-    let private_key_len =
-        i32::try_from(private_key.len()).expect("private key exceeds i32 capacity");
+    let private_key_len = i32::try_from(private_key.len()).expect("private key exceeds i32 capacity");
     // SAFETY: every pointer has its exact checked length, all buffers outlive the synchronous
     // call, and `accept_validator` does not dereference its opaque context or ticket.
     unsafe {
@@ -50,8 +49,7 @@ fn create_quic_server(
 fn quic_server_reports_handle_and_lease_in_one_struct() {
     let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
     reset_standalone_test_state();
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let development = QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = FfiStandaloneQuicServer {
         handle: u64::MAX,
         validator_lease: u64::MAX,
@@ -65,10 +63,7 @@ fn quic_server_reports_handle_and_lease_in_one_struct() {
     assert_eq!(status, status_ok(), "{}", peek_last_error());
     assert_ne!(server.handle, 0);
     assert_ne!(server.validator_lease, 0);
-    assert_eq!(
-        acacia_net_standalone_destroy(Some(&mut server.handle)),
-        status_ok()
-    );
+    assert_eq!(acacia_net_standalone_destroy(Some(&mut server.handle)), status_ok());
     assert_eq!(server.handle, 0);
     assert_eq!(
         acacia_net_managed_validator_revoke_v1(server.validator_lease),

@@ -133,22 +133,14 @@ fn bad_rows_are_rejected_by_name() {
         (vec![unit_curve(effect)], "bindings[0].target.bus"),
         (vec![unit_curve(send("SFX", ""))], "bindings[0].target.bus"),
         (vec![unit_curve(send("", "SFX"))], "bindings[0].target.bus"),
-        (
-            vec![unit_curve(send("SFX", "SFX"))],
-            "bindings[0].target.target_bus",
-        ),
-        (
-            vec![unit_curve(AutomationTarget::Volume)],
-            "bindings[0].target.kind",
-        ),
+        (vec![unit_curve(send("SFX", "SFX"))], "bindings[0].target.target_bus"),
+        (vec![unit_curve(AutomationTarget::Volume)], "bindings[0].target.kind"),
         (
             vec![unit_curve(volume_of("SFX")), unit_curve(volume_of("SFX"))],
             "already writes",
         ),
         (
-            vec![
-                Automation::new("unknown", volume_of("SFX"), vec![(0.0, 0.0), (1.0, 1.0)]).unwrap(),
-            ],
+            vec![Automation::new("unknown", volume_of("SFX"), vec![(0.0, 0.0), (1.0, 1.0)]).unwrap()],
             "unknown parameter 'unknown'",
         ),
     ] {
@@ -180,10 +172,7 @@ fn the_table_round_trips_and_defaults_empty() {
     shaped.shape = CurveShape::SCurve;
     let bindings = table(vec![shaped, unit_curve(volume_of("SFX"))]);
     let text = serde_json::to_string(&bindings).unwrap();
-    assert_eq!(
-        serde_json::from_str::<AudioBusBindings>(&text).unwrap(),
-        bindings
-    );
+    assert_eq!(serde_json::from_str::<AudioBusBindings>(&text).unwrap(), bindings);
     assert_eq!(
         serde_json::from_str::<AudioBusBindings>("{}").unwrap(),
         AudioBusBindings::default()
@@ -203,10 +192,7 @@ fn rendered_gain_follows_the_parameter_with_no_event_playing() {
     for value in [0.25, 0.5, 1.0, 0.0] {
         h.events.set_global_parameter("level", value).unwrap();
         h.tick();
-        assert!(
-            close(settled(&mut h) / unity, value),
-            "ratio at parameter {value}"
-        );
+        assert!(close(settled(&mut h) / unity, value), "ratio at parameter {value}");
     }
 }
 
@@ -237,12 +223,7 @@ fn a_fader_move_has_no_step() {
     h.events.set_global_parameter("level", 0.0).unwrap();
     h.tick();
     let output = h.render(2048);
-    let left: Vec<f32> = output
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|frame| frame[0])
-        .collect();
+    let left: Vec<f32> = output.as_chunks::<2>().0.iter().map(|frame| frame[0]).collect();
     let largest = left
         .windows(2)
         .map(|pair| (pair[1] - pair[0]).abs())
@@ -269,11 +250,7 @@ fn a_value_already_applied_sends_no_command() {
     // The effect's range ends at -80 dB, so low parameter values clamp.
     let effect = Automation::new("level", effect, vec![(0.0, -500.0), (1.0, -1.0)]).unwrap();
     h.events
-        .set_audio_bus_bindings(table(vec![
-            unit_curve(volume_of("SFX")),
-            unit_curve(send),
-            effect,
-        ]))
+        .set_audio_bus_bindings(table(vec![unit_curve(volume_of("SFX")), unit_curve(send), effect]))
         .unwrap();
 
     // The bus already sits at the curve's 1.0, so the first frame writes the send
@@ -327,9 +304,7 @@ fn send_level_follows_and_keeps_its_tap_through_zero() {
     let mut h = Harness::new();
     let sfx = h.mixer.find_bus("SFX").unwrap();
     let music = h.mixer.find_bus("Music").unwrap();
-    h.mixer
-        .set_send(sfx, music, 1.0, SendTap::PreFader)
-        .unwrap();
+    h.mixer.set_send(sfx, music, 1.0, SendTap::PreFader).unwrap();
     play_on(&mut h, "SFX");
     h.events
         .set_audio_bus_bindings(table(vec![unit_curve(AutomationTarget::BusSendLevel {

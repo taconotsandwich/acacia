@@ -24,9 +24,7 @@ fn moving_a_guided_light_paints_the_overlay_again() {
     let (mut r, light) = lit_renderer();
     let first = painted(&mut r);
 
-    r.app
-        .world
-        .add_component(light, at(Vec3::new(0.25, 0.0, 0.0)));
+    r.app.world.add_component(light, at(Vec3::new(0.25, 0.0, 0.0)));
     let moved = painted(&mut r);
 
     assert_ne!(moved.revision, first.revision);
@@ -125,10 +123,7 @@ fn gizmo_drawer_lines_paint_the_overlay() {
         .filter(|pixel| **pixel == green)
         .count();
 
-    assert!(
-        drawn >= 16,
-        "the line should cross the view, painted {drawn} pixels"
-    );
+    assert!(drawn >= 16, "the line should cross the view, painted {drawn} pixels");
 }
 
 /// A gizmo point is a square of fixed screen size, wherever the camera is.
@@ -137,10 +132,7 @@ fn gizmo_drawer_points_paint_a_fixed_size_square() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(64, 64);
     let blue = [0, 0, 255, 255];
-    let point = |position| GizmoPoint {
-        position,
-        rgba: blue,
-    };
+    let point = |position| GizmoPoint { position, rgba: blue };
     let blue_pixels = |r: &mut ViewportRenderer| {
         r.authoring_overlay()
             .expect("a gizmo drawer's point should paint an authoring overlay")

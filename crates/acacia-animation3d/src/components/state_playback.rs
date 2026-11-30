@@ -8,8 +8,7 @@ use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackResult
 
 use super::Animator3D;
 use crate::graph::eval::{
-    ChannelCommand, FollowOnOptions, PlayChannel, PlayStateOptions, PlaybackOutcome, SeekEvents,
-    StateSeek, StateTarget,
+    ChannelCommand, FollowOnOptions, PlayChannel, PlayStateOptions, PlaybackOutcome, SeekEvents, StateSeek, StateTarget,
 };
 use crate::graph::node::GraphNode;
 
@@ -24,12 +23,7 @@ impl Animator3D {
     }
 
     /// [`Self::play_state`] for a handle from [`Self::issue_playback`].
-    pub fn play_state_as(
-        &mut self,
-        handle: PlaybackHandle,
-        target: StateTarget,
-        options: PlayStateOptions,
-    ) {
+    pub fn play_state_as(&mut self, handle: PlaybackHandle, target: StateTarget, options: PlayStateOptions) {
         if !self.playbacks.begin(handle, options.owner) {
             return;
         }
@@ -86,10 +80,7 @@ impl Animator3D {
         target: StateTarget,
         options: FollowOnOptions,
     ) {
-        if !self
-            .playbacks
-            .begin(handle, self.playbacks.owner(predecessor))
-        {
+        if !self.playbacks.begin(handle, self.playbacks.owner(predecessor)) {
             return;
         }
         let channel = self
@@ -97,9 +88,7 @@ impl Animator3D {
             .runtime
             .playback_channels
             .get_mut(&target.channel)
-            .filter(|channel| {
-                options.is_valid() && channel.holds(predecessor) && channel.has_follow_on_room()
-            });
+            .filter(|channel| options.is_valid() && channel.holds(predecessor) && channel.has_follow_on_room());
         let Some(channel) = channel else {
             self.playbacks.finish(handle, PlaybackResult::Rejected);
             return;
@@ -141,11 +130,7 @@ impl Animator3D {
         let Some(channel) = channels.values_mut().find(|channel| channel.holds(handle)) else {
             return false;
         };
-        if channel
-            .commands
-            .iter()
-            .any(|command| command.started() == Some(handle))
-        {
+        if channel.commands.iter().any(|command| command.started() == Some(handle)) {
             let playbacks = &mut self.playbacks;
             let mut cut = false;
             channel.commands.retain(|command| {
@@ -188,9 +173,9 @@ impl Animator3D {
         }
         let playbacks = &mut self.playbacks;
         runtime.playback_channels.retain(|channel_id, channel| {
-            let known = nodes.iter().any(
-                |node| matches!(node, GraphNode::PlaybackChannel { id, .. } if id == channel_id),
-            );
+            let known = nodes
+                .iter()
+                .any(|node| matches!(node, GraphNode::PlaybackChannel { id, .. } if id == channel_id));
             if !known {
                 end_channel(channel, PlaybackResult::Rejected, playbacks);
             }

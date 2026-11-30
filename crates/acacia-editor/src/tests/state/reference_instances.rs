@@ -17,11 +17,7 @@ fn instance_reference_revert_keeps_an_added_entry_still_reachable_from_another_r
         )
         .unwrap();
 
-    let authored = state
-        .nodes
-        .iter_mut()
-        .find(|node| node.id == instance_id)
-        .unwrap();
+    let authored = state.nodes.iter_mut().find(|node| node.id == instance_id).unwrap();
     let overrides = authored.overrides.as_mut().unwrap();
     let components = overrides
         .get_mut("components")
@@ -42,10 +38,7 @@ fn instance_reference_revert_keeps_an_added_entry_still_reachable_from_another_r
         .iter()
         .find(|node| node.id == instance_id)
         .unwrap();
-    assert_eq!(
-        effective.components["Owner"]["target"].as_integer(),
-        Some(2)
-    );
+    assert_eq!(effective.components["Owner"]["target"].as_integer(), Some(2));
     assert_eq!(effective.refs.get(2).unwrap().type_id(), friendly_id);
     let overrides = state
         .nodes
@@ -79,13 +72,7 @@ fn instance_reference_collection_edit_and_gc_share_one_atomic_override_command()
         .iter()
         .find(|node| node.id == instance_id)
         .unwrap();
-    assert_eq!(
-        effective.components["Owner"]["targets"]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
-    );
+    assert_eq!(effective.components["Owner"]["targets"].as_array().unwrap().len(), 2);
     assert_eq!(effective.refs.get(2).unwrap().type_id(), friendly_id);
     let overrides = state.nodes[0].overrides.as_ref().unwrap();
     assert!(overrides.contains_key("refs"));
@@ -116,12 +103,7 @@ fn instance_reference_collection_edit_and_gc_share_one_atomic_override_command()
         .position(|value| value.as_integer() == Some(2))
         .unwrap();
     state
-        .mutate_node_component_array(
-            &instance_id,
-            "Owner",
-            "targets",
-            ComponentArrayOp::Remove(rid_index),
-        )
+        .mutate_node_component_array(&instance_id, "Owner", "targets", ComponentArrayOp::Remove(rid_index))
         .unwrap();
     assert!(
         state.nodes[0].overrides.is_none(),
@@ -161,9 +143,7 @@ fn instance_component_remove_and_reset_sweep_refs_in_the_same_override_command()
     state.node_asset_sources.insert(path.to_string(), source);
     let instance_id = state.instantiate_node_asset(path, None).unwrap();
     let history_before = state.history.undo_stack.len();
-    state
-        .remove_component_from_node(&instance_id, "Owner")
-        .unwrap();
+    state.remove_component_from_node(&instance_id, "Owner").unwrap();
     assert_eq!(state.history.undo_stack.len(), history_before + 1);
     let effective = state
         .expanded_nodes()
@@ -194,22 +174,14 @@ fn instance_component_remove_and_reset_sweep_refs_in_the_same_override_command()
     );
 
     state.undo();
-    state
-        .reset_component_on_node(&instance_id, "Owner")
-        .unwrap();
+    state.reset_component_on_node(&instance_id, "Owner").unwrap();
     let effective = state
         .expanded_nodes()
         .iter()
         .find(|node| node.id == instance_id)
         .unwrap();
-    assert_eq!(
-        effective.components["Owner"]["target"].as_integer(),
-        Some(0)
-    );
-    assert_eq!(
-        effective.components["Owner"]["shared_a"].as_integer(),
-        Some(0)
-    );
+    assert_eq!(effective.components["Owner"]["target"].as_integer(), Some(0));
+    assert_eq!(effective.components["Owner"]["shared_a"].as_integer(), Some(0));
     assert!(effective.refs.is_empty());
     state.undo();
     assert_eq!(
@@ -232,9 +204,7 @@ fn instance_script_detach_sweeps_refs_and_round_trips_structural_override() {
     state.set_nodes(Vec::new());
     state.node_asset_sources.insert(path.to_string(), source);
     let instance_id = state.instantiate_node_asset(path, None).unwrap();
-    state
-        .detach_script_from_node(&instance_id, "Game.OwnerScript")
-        .unwrap();
+    state.detach_script_from_node(&instance_id, "Game.OwnerScript").unwrap();
     let effective = state
         .expanded_nodes()
         .iter()
@@ -242,9 +212,7 @@ fn instance_script_detach_sweeps_refs_and_round_trips_structural_override() {
         .unwrap();
     assert!(!effective.scripts.contains_key("Game.OwnerScript"));
     assert!(effective.refs.is_empty());
-    let (_, applied) = state
-        .applied_node_asset_file_for_instance(&instance_id)
-        .unwrap();
+    let (_, applied) = state.applied_node_asset_file_for_instance(&instance_id).unwrap();
     assert!(!applied.nodes[0].scripts.contains_key("Game.OwnerScript"));
     assert!(applied.nodes[0].refs.is_empty());
     state.undo();
@@ -438,21 +406,13 @@ fn direct_reference_script_picker_writes_the_script_table_and_rejects_non_role_p
         .set_node_script_reference_type(&node_id, "Game.OwnerScript", "target", Some(enemy_id))
         .unwrap();
     assert_eq!(
-        state.nodes[0].scripts["Game.OwnerScript"]
-            .as_table()
-            .unwrap()["target"]
-            .as_integer(),
+        state.nodes[0].scripts["Game.OwnerScript"].as_table().unwrap()["target"].as_integer(),
         Some(1)
     );
     assert_eq!(state.nodes[0].refs.get(1).unwrap().type_id(), enemy_id);
 
     let nested = state
-        .set_node_script_reference_type(
-            &node_id,
-            "Game.OwnerScript",
-            "target.child",
-            Some(enemy_id),
-        )
+        .set_node_script_reference_type(&node_id, "Game.OwnerScript", "target.child", Some(enemy_id))
         .expect_err("a path below a scalar reference is not a role");
     assert!(matches!(
         nested,

@@ -3,9 +3,7 @@ use std::sync::Arc;
 
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
 use acacia_gpu::{GpuDevice, api};
-use acacia_light3d::{
-    ReflectionProbe, ReflectionProbeData, ReflectionProbeInfluence, ReflectionProbeMode,
-};
+use acacia_light3d::{ReflectionProbe, ReflectionProbeData, ReflectionProbeInfluence, ReflectionProbeMode};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeInstanceSource;
 use acacia_shader::ShaderVariantCache;
@@ -13,9 +11,7 @@ use glam::Mat4;
 
 mod atlas;
 mod bake;
-pub use bake::{
-    ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequests, ReflectionBakeTicket,
-};
+pub use bake::{ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequests, ReflectionBakeTicket};
 mod copy;
 mod prepare;
 pub(crate) mod realtime;
@@ -88,11 +84,7 @@ fn valid(probe: &ReflectionProbe, transform: &GlobalTransform3D) -> bool {
         }
 }
 
-fn record(
-    probe: &ReflectionProbe,
-    transform: &GlobalTransform3D,
-    layer: i32,
-) -> GpuReflectionProbe {
+fn record(probe: &ReflectionProbe, transform: &GlobalTransform3D, layer: i32) -> GpuReflectionProbe {
     let rotation = transform.rotation.normalize();
     let inverse = Mat4::from_rotation_translation(rotation, transform.position).inverse();
     let half = probe.size * 0.5;

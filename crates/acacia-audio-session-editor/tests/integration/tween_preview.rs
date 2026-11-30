@@ -11,22 +11,14 @@ fn binding(name: &str, target: TweenPreviewTarget) -> TweenPreviewBinding {
     }
 }
 fn scalar(name: &str, end: f32) -> TweenClip {
-    TweenClip::to(
-        TweenTarget::named(name).unwrap(),
-        end,
-        1.,
-        Default::default(),
-    )
-    .unwrap()
+    TweenClip::to(TweenTarget::named(name).unwrap(), end, 1., Default::default()).unwrap()
 }
 
 #[test]
 fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
     crate::initialize_editor_registry();
     use acacia_audio::state::track_source;
-    use acacia_audio::{
-        AudioClip, AudioConfig, AudioSourceDomain, AudioSourceKey, AudioState, PlayOptions,
-    };
+    use acacia_audio::{AudioClip, AudioConfig, AudioSourceDomain, AudioSourceKey, AudioState, PlayOptions};
     let mut world = World::new();
     let node = world.spawn();
     let (tx, _rx) = crossbeam_channel::bounded(4096);

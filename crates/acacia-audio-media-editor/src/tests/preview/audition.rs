@@ -53,9 +53,7 @@ fn pause_holds_the_voice_and_stop_lets_it_go() {
     });
 
     preview.ask(Audition::Pause);
-    let paused = preview.settle_status("the voice paused", |status| {
-        status.transport == Transport::Paused
-    });
+    let paused = preview.settle_status("the voice paused", |status| status.transport == Transport::Paused);
     sleep(Duration::from_millis(60));
     assert!(
         (preview.status().position - paused.position).abs() < 0.03,
@@ -69,11 +67,7 @@ fn pause_holds_the_voice_and_stop_lets_it_go() {
     preview.settle_status("the voice going on", |status| {
         status.transport == Transport::Playing && status.position > paused.position + 0.03
     });
-    assert_eq!(
-        preview.counters().auditions,
-        1,
-        "Going on is not a new voice"
-    );
+    assert_eq!(preview.counters().auditions, 1, "Going on is not a new voice");
 
     preview.ask(Audition::Stop);
     preview.settle_idle();
@@ -95,9 +89,7 @@ fn seeking_a_stopped_clip_is_where_play_starts() {
     preview.ask(Audition::Seek(30.0));
     preview.settle_status("the place kept", |status| status.position == 30.0);
     preview.ask(Audition::Seek(1_000.0));
-    preview.settle_status("the place cut off at the end", |status| {
-        status.position == 60.0
-    });
+    preview.settle_status("the place cut off at the end", |status| status.position == 60.0);
     preview.ask(Audition::Seek(f32::NAN));
     let refused = preview.settle_status("the place refused", |status| !status.message.is_empty());
     assert_eq!(refused.position, 60.0);
@@ -144,14 +136,11 @@ fn rate_and_stretch_reach_the_voice_and_a_refusal_says_why() {
         quality: TimeStretchQuality::LowLatency,
         ..stretch
     }));
-    let refused = preview.settle_status("the quality refused", |status| {
-        status.message.contains("quality")
-    });
+    let refused = preview.settle_status("the quality refused", |status| status.message.contains("quality"));
     assert_eq!(refused.settings.stretch, stretch, "A refusal is not kept");
 
     preview.ask(Audition::Rate(0.0));
-    let refused =
-        preview.settle_status("the rate refused", |status| status.message.contains("rate"));
+    let refused = preview.settle_status("the rate refused", |status| status.message.contains("rate"));
     assert_eq!(refused.settings.rate, 2.0);
     preview.ask(Audition::Stretch(TimeStretchOptions {
         tempo: 100.0,
@@ -217,9 +206,7 @@ fn a_voice_changed_while_it_plays_can_still_pause() {
     let changed = preview.status();
     assert_eq!(changed.transport, Transport::Playing, "{changed:?}");
     preview.ask(Audition::Pause);
-    preview.settle_status("the voice paused", |status| {
-        status.transport == Transport::Paused
-    });
+    preview.settle_status("the voice paused", |status| status.transport == Transport::Paused);
 }
 
 /// A mono clip whose every sample says where it is: half of full scale at the
@@ -361,15 +348,9 @@ fn a_loop_keeps_the_output_between_its_boundaries() {
     let mut ramp = Ramp::new();
     let (start, end) = (1.0_f64, 1.1_f64);
     ramp.selected
-        .change(
-            Audition::Loop(Some(start as f32..end as f32)),
-            Some(&mut ramp.engine),
-        )
+        .change(Audition::Loop(Some(start as f32..end as f32)), Some(&mut ramp.engine))
         .unwrap();
-    assert_eq!(
-        ramp.selected.settings.looped,
-        Some(start as f32..end as f32)
-    );
+    assert_eq!(ramp.selected.settings.looped, Some(start as f32..end as f32));
     ramp.render_to(start - 0.001);
 
     // Past the gain ramp of the jump in, the output never leaves the region.
@@ -379,10 +360,7 @@ fn a_loop_keeps_the_output_between_its_boundaries() {
     let (mut wraps, mut low, mut high, mut last) = (0, f64::MAX, 0.0_f64, None);
     let deadline = Instant::now() + PATIENCE;
     while wraps < 4 {
-        assert!(
-            Instant::now() < deadline,
-            "The loop only came round {wraps} times"
-        );
+        assert!(Instant::now() < deadline, "The loop only came round {wraps} times");
         let Some(places) = ramp.places() else {
             last = None;
             continue;
@@ -423,13 +401,8 @@ fn a_loop_that_would_not_play_is_refused() {
 
     preview.ask(Audition::Seek(50.0));
     preview.ask(Audition::Loop(Some(1.0..2.0)));
-    let looped = preview.settle_status("the loop kept", |status| {
-        status.settings.looped == Some(1.0..2.0)
-    });
-    assert_eq!(
-        looped.position, 1.0,
-        "A voice past the loop goes back to it"
-    );
+    let looped = preview.settle_status("the loop kept", |status| status.settings.looped == Some(1.0..2.0));
+    assert_eq!(looped.position, 1.0, "A voice past the loop goes back to it");
 
     preview.play();
     preview.settle_playing();

@@ -53,10 +53,9 @@ fn transition_instrument_starts_from_zero_on_the_destination_boundary() {
             near(value, base);
         }
         let mut output = [0.0; 128];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                h.engine.render(&mut output, 64, 2, 48_000);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            h.engine.render(&mut output, 64, 2, 48_000);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         for value in output {
             near(value, base + 0.125);
@@ -74,9 +73,7 @@ fn transition_instrument_starts_from_zero_on_the_destination_boundary() {
             .events
             .drain_notices()
             .filter_map(|notice| match notice {
-                AudioNotice::Marker {
-                    marker, dsp_sample, ..
-                } => Some((marker, dsp_sample)),
+                AudioNotice::Marker { marker, dsp_sample, .. } => Some((marker, dsp_sample)),
                 _ => None,
             })
             .collect();
@@ -206,14 +203,7 @@ fn delayed_instrument_data_holds_the_whole_destination_group() {
     let output = h.render(128);
     near(output[254], 0.625);
     h.tick();
-    assert_eq!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .start_sample,
-        Some(272)
-    );
+    assert_eq!(h.events.transition_status(id).unwrap().unwrap().start_sample, Some(272));
     assert!((h.events.timeline_position(id) - (0.75 + 128.0 / 48_000.0)).abs() < 1e-8);
 }
 
@@ -233,22 +223,12 @@ fn loading_instrument_assets_preserves_the_source_and_selected_deadline() {
     let status = h.events.transition_status(id).unwrap().unwrap();
     assert_eq!(status.phase, TransitionPhase::Preparing);
     assert_eq!(status.start_sample, Some(24_000));
-    handle.set_loaded(AudioClip::buffered(
-        vec![0.5; 192].into(),
-        48_000,
-        1,
-        192,
-        0.004,
-    ));
+    handle.set_loaded(AudioClip::buffered(vec![0.5; 192].into(), 48_000, 1, 192, 0.004));
     h.tick();
     h.render(128);
     h.tick();
     assert_eq!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .start_sample,
+        h.events.transition_status(id).unwrap().unwrap().start_sample,
         Some(25_016)
     );
 }
@@ -284,10 +264,7 @@ fn sixteen_destination_layers_can_start_with_one_instrument() {
 fn instrument_asset_paths_and_values_roundtrip_and_validate() {
     let data = authored(true);
     let encoded = toml::to_string(&data).unwrap();
-    assert_eq!(
-        toml::from_str::<AudioEventDefinition>(&encoded).unwrap(),
-        data
-    );
+    assert_eq!(toml::from_str::<AudioEventDefinition>(&encoded).unwrap(), data);
     assert_eq!(
         AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),
         data
@@ -297,11 +274,7 @@ fn instrument_asset_paths_and_values_roundtrip_and_validate() {
         *reference = format!("audio/{reference}");
     }
     assert_eq!(
-        rewritten.timeline.transitions[0]
-            .instrument
-            .as_ref()
-            .unwrap()
-            .clip,
+        rewritten.timeline.transitions[0].instrument.as_ref().unwrap().clip,
         "audio/sting"
     );
     for change in 0..3 {
@@ -341,9 +314,7 @@ fn a_stale_format_rejects_the_instrument_group_without_stopping_the_source() {
     group.rate = 44_100;
     let mut output = [0.0; 256];
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        h.engine
-            .apply_command(AudioCommand::TransitionGroup(group))
-            .unwrap();
+        h.engine.apply_command(AudioCommand::TransitionGroup(group)).unwrap();
         h.engine.render(&mut output, 128, 2, 48_000);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

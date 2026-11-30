@@ -85,10 +85,7 @@ pub enum EditorProjectError {
     UnknownDataType(String),
 
     #[error("'{data_type}' assets are authored in the {editor} editor, not the Inspector")]
-    PackageEditorDataType {
-        data_type: String,
-        editor: &'static str,
-    },
+    PackageEditorDataType { data_type: String, editor: &'static str },
 
     #[error("unknown data field '{field}' for data type '{data_type}'")]
     UnknownDataField { data_type: String, field: String },
@@ -118,10 +115,7 @@ pub enum EditorProjectError {
     InvalidNodeAssetFieldValue { field: String, message: String },
 
     #[error("unknown material field '{field}' for material type '{material_type}'")]
-    UnknownMaterialField {
-        material_type: String,
-        field: String,
-    },
+    UnknownMaterialField { material_type: String, field: String },
 
     #[error("invalid value for material field '{field}': {message}")]
     InvalidMaterialFieldValue { field: String, message: String },
@@ -142,11 +136,7 @@ pub enum EditorProjectError {
     TimelineTrackNotFound { asset: String, track: String },
 
     #[error("timeline clip '{clip}' not found on track '{track}' in asset '{asset}'")]
-    TimelineClipNotFound {
-        asset: String,
-        track: String,
-        clip: String,
-    },
+    TimelineClipNotFound { asset: String, track: String, clip: String },
 
     #[error("invalid timeline edit: {0}")]
     InvalidTimelineEdit(String),

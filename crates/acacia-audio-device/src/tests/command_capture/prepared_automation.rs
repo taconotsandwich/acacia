@@ -203,15 +203,10 @@ fn command_capture_replays_embedded_bus_gain_and_send_curves_after_graph_replace
     )
     .unwrap();
     graph.find_bus_mut(BusId(41)).unwrap().gain_automation = curve(0.03, 0.8);
-    let slot = graph
-        .layout
-        .send_index(BusId(41), BusId(9), SendTap::PreFader)
-        .unwrap();
+    let slot = graph.layout.send_index(BusId(41), BusId(9), SendTap::PreFader).unwrap();
     graph.send_automation[slot] = curve(0.1, 1.5);
     graph.buses[0].effects = effects();
-    run.audio
-        .try_send(AudioCommand::SetBusGraph { graph })
-        .unwrap();
+    run.audio.try_send(AudioCommand::SetBusGraph { graph }).unwrap();
     run.audio
         .play(
             &clip(),
@@ -277,12 +272,10 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let old = transitions::old_voice(&mut run);
     run.render(31);
-    let (mut transition, ready, _) =
-        transitions::waiting(old, 53, true, TransitionLatePolicy::WaitForReady);
+    let (mut transition, ready, _) = transitions::waiting(old, 53, true, TransitionLatePolicy::WaitForReady);
     ready.store(true, std::sync::atomic::Ordering::Release);
     let voice = transition.voices[0].as_mut().unwrap();
-    voice.sample_source =
-        acacia_audio_mixer::mixer::state::VoiceSampleSource::Buffer(streams::pcm(2048, 1).into());
+    voice.sample_source = acacia_audio_mixer::mixer::state::VoiceSampleSource::Buffer(streams::pcm(2048, 1).into());
     voice.effects = effects();
     voice.volume = 0.7;
     voice.pan = 0.4;
@@ -310,20 +303,14 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
         tap: SendTap::PostFader,
     });
     voice.send_automation[2] = curve(1.5, 0.03);
-    run.audio
-        .try_send(AudioCommand::TransitionGroup(transition))
-        .unwrap();
+    run.audio.try_send(AudioCommand::TransitionGroup(transition)).unwrap();
     run.render(111);
     run.audio
-        .try_send(AudioCommand::PauseVoice {
-            voice_id: VoiceId(90),
-        })
+        .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(90) })
         .unwrap();
     run.render(67);
     run.audio
-        .try_send(AudioCommand::ResumeVoice {
-            voice_id: VoiceId(90),
-        })
+        .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(90) })
         .unwrap();
     run.render(3073);
     for target in [
@@ -343,8 +330,7 @@ fn command_capture_replays_prepared_transition_curves_ramps_and_independent_cloc
     let log = streams::finish(run, capture);
     for fault in 0..7 {
         let mut malformed = log.clone();
-        let RecordedAudioCommand::Transition { transition } = &mut malformed.commands[1].command
-        else {
+        let RecordedAudioCommand::Transition { transition } = &mut malformed.commands[1].command else {
             panic!()
         };
         let voice = &mut transition.voices[0];

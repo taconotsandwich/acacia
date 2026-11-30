@@ -18,8 +18,7 @@ pub(super) fn warm(world: &World) -> Result<(), String> {
     let motion = if let Some(motion) = existing.as_deref() {
         motion
     } else {
-        built = ObjectMotionGpu::new(&gpu, &shaders, &groups, &unlit)
-            .map_err(|error| error.to_string())?;
+        built = ObjectMotionGpu::new(&gpu, &shaders, &groups, &unlit).map_err(|error| error.to_string())?;
         &built
     };
     let key = PipelineKey::of(PipelineTarget::of(
@@ -32,9 +31,7 @@ pub(super) fn warm(world: &World) -> Result<(), String> {
     let pipelines = if let Some(pipelines) = motion.pipelines.get(&key) {
         pipelines
     } else {
-        requests = motion
-            .create_pipelines(key)
-            .map_err(|error| error.to_string())?;
+        requests = motion.create_pipelines(key).map_err(|error| error.to_string())?;
         &requests
     };
     let mut needed = [false; 3];

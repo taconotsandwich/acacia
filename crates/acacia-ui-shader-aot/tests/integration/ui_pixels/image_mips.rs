@@ -17,10 +17,8 @@ use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
-    acacia_ui_mount::systems::layout::ui_layout_system,
-    acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 const LEVEL_2: [u8; 4] = [0, 255, 0, 255];
@@ -75,8 +73,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 
 fn authored(markup: &str, scale_factor: f64) -> World {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-    let compiled =
-        acacia_ui_compiler::compile_ui_document("image-mips.html", markup, &manifest).unwrap();
+    let compiled = acacia_ui_compiler::compile_ui_document("image-mips.html", markup, &manifest).unwrap();
     let state = build_canvas_state_from_doc(
         &compiled,
         None,
@@ -112,9 +109,7 @@ fn authored(markup: &str, scale_factor: f64) -> World {
     world.insert_resource(UiScreenCameraDrawList::new());
     world.insert_resource(UiWorldSpaceDrawList::new());
     let entity = world.spawn();
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(entity, state);
+    world.resource_mut::<UiDocumentStore>().insert(entity, state);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -168,16 +163,9 @@ fn images_read_one_mip_level_up_to_their_edges_and_tile_seams() {
             .map(|&point| (point, pixel(&pixels, point)))
             .filter(|&(_, color)| color != LEVEL_2)
             .collect();
-        assert!(
-            wrong.is_empty(),
-            "{rendering:?}: not mip level 2: {wrong:?}"
-        );
+        assert!(wrong.is_empty(), "{rendering:?}: not mip level 2: {wrong:?}");
         for point in [[8, 16], [25, 16], [16, 8], [16, 25], [8, 40], [57, 40]] {
-            assert_eq!(
-                pixel(&pixels, point),
-                [0, 0, 0, 255],
-                "{rendering:?}: {point:?}"
-            );
+            assert_eq!(pixel(&pixels, point), [0, 0, 0, 255], "{rendering:?}: {point:?}");
         }
     }
 }
@@ -222,9 +210,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// Asserts every row in `rows` covers the same first and last column.
 fn assert_one_span_per_row(pixels: &[u8], rows: std::ops::Range<u32>) {
     let covered = |y: u32| {
-        let columns: Vec<u32> = (0..SIZE)
-            .filter(|&x| pixel(pixels, [x, y]) != [0, 0, 0, 255])
-            .collect();
+        let columns: Vec<u32> = (0..SIZE).filter(|&x| pixel(pixels, [x, y]) != [0, 0, 0, 255]).collect();
         (columns.first().copied(), columns.last().copied())
     };
     let rows: Vec<_> = rows.map(|y| (y, covered(y))).collect();

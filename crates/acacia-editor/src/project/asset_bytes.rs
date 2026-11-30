@@ -15,16 +15,12 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError, ProjectImportOptions, asset_entries_from_store,
-    begin_journaled_asset_write, committed_generation, import_project_file,
-    load_project_world_file,
+    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write, committed_generation,
+    import_project_file, load_project_world_file,
 };
 
-pub(crate) fn resolve_tilemap3d_data_path(
-    state: &EditorState,
-    stem: &str,
-) -> Result<String, EditorProjectError> {
+pub(crate) fn resolve_tilemap3d_data_path(state: &EditorState, stem: &str) -> Result<String, EditorProjectError> {
     if stem.is_empty()
         || !stem
             .chars()
@@ -49,9 +45,10 @@ pub(crate) fn resolve_tilemap3d_data_path(
         return Err(EditorProjectError::TileDataNeedsSavedWorld);
     }
     if !state.component_manifest().is_some_and(|manifest| {
-        manifest.components.iter().any(|descriptor| {
-            component_descriptor_matches_name(descriptor, "acacia.tilemap.Tilemap3D")
-        })
+        manifest
+            .components
+            .iter()
+            .any(|descriptor| component_descriptor_matches_name(descriptor, "acacia.tilemap.Tilemap3D"))
     }) {
         return Err(EditorStateError::UnknownComponent("acacia.tilemap.Tilemap3D".into()).into());
     }
@@ -59,10 +56,7 @@ pub(crate) fn resolve_tilemap3d_data_path(
     unique_project_asset_path(state, &format!("{folder}/{stem}.acaciadata"))
 }
 
-pub(crate) fn unique_project_asset_path(
-    state: &EditorState,
-    path: &str,
-) -> Result<String, EditorProjectError> {
+pub(crate) fn unique_project_asset_path(state: &EditorState, path: &str) -> Result<String, EditorProjectError> {
     let path = normalize_asset_path(path)?;
     let file = Path::new(&path);
     let stem = file
@@ -80,11 +74,7 @@ pub(crate) fn unique_project_asset_path(
     let project_dir = open_project_dir_from_state(state)?;
     let assets = state.snapshot().assets;
     for index in 0..=u32::MAX {
-        let suffix = if index == 0 {
-            String::new()
-        } else {
-            format!("-{index}")
-        };
+        let suffix = if index == 0 { String::new() } else { format!("-{index}") };
         let relative = format!("{folder}/{stem}{suffix}.{extension}");
         if assets.iter().any(|asset| asset.path == relative) {
             continue;
@@ -102,10 +92,7 @@ pub(crate) fn unique_project_asset_path(
 
 /// The bytes of the source file `asset_id` was imported from, in the project
 /// at `project_dir`.
-pub fn read_project_asset_bytes(
-    project_dir: &Path,
-    asset_id: &str,
-) -> Result<Vec<u8>, EditorProjectError> {
+pub fn read_project_asset_bytes(project_dir: &Path, asset_id: &str) -> Result<Vec<u8>, EditorProjectError> {
     if project_dir.as_os_str().is_empty() {
         return Err(EditorProjectError::NoOpenProject);
     }
@@ -160,11 +147,7 @@ pub fn write_project_asset_bytes_journaled(
         Err(error) => return Err(error.into()),
     };
     let unchanged = before_bytes.as_deref() == Some(bytes);
-    if let Some(entry) = write
-        .registry()
-        .lookup_by_path(&relative_path)
-        .filter(|_| unchanged)
-    {
+    if let Some(entry) = write.registry().lookup_by_path(&relative_path).filter(|_| unchanged) {
         let asset_id = entry.id();
         drop(write);
         let operation = AssetFilesystemOperation {
@@ -238,10 +221,7 @@ pub fn write_project_asset_bytes_journaled(
 
 /// Put back what the file held before a write whose import failed: its old
 /// bytes, or no file when the write created it.
-fn restore_unimported_file(
-    file: &Path,
-    before_bytes: Option<&[u8]>,
-) -> Result<(), EditorProjectError> {
+fn restore_unimported_file(file: &Path, before_bytes: Option<&[u8]>) -> Result<(), EditorProjectError> {
     match before_bytes {
         Some(before_bytes) => write_project_file_atomically(file, before_bytes),
         None => Ok(std::fs::remove_file(file)?),

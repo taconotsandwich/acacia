@@ -41,19 +41,11 @@ pub(super) fn sides_vertical(style: &ComputedStyle, basis: f32) -> f32 {
         + resolve_length(style.border_width.bottom, basis)
 }
 
-pub(super) fn expand_inline_rect(
-    rect: LayoutResult,
-    style: &ComputedStyle,
-    basis: f32,
-) -> LayoutResult {
-    let left =
-        resolve_length(style.padding.left, basis) + resolve_length(style.border_width.left, basis);
-    let right = resolve_length(style.padding.right, basis)
-        + resolve_length(style.border_width.right, basis);
-    let top =
-        resolve_length(style.padding.top, basis) + resolve_length(style.border_width.top, basis);
-    let bottom = resolve_length(style.padding.bottom, basis)
-        + resolve_length(style.border_width.bottom, basis);
+pub(super) fn expand_inline_rect(rect: LayoutResult, style: &ComputedStyle, basis: f32) -> LayoutResult {
+    let left = resolve_length(style.padding.left, basis) + resolve_length(style.border_width.left, basis);
+    let right = resolve_length(style.padding.right, basis) + resolve_length(style.border_width.right, basis);
+    let top = resolve_length(style.padding.top, basis) + resolve_length(style.border_width.top, basis);
+    let bottom = resolve_length(style.padding.bottom, basis) + resolve_length(style.border_width.bottom, basis);
     LayoutResult {
         x: rect.x - left,
         y: rect.y - top,
@@ -62,11 +54,7 @@ pub(super) fn expand_inline_rect(
     }
 }
 
-pub(super) fn extend_bound(
-    bounds: &mut HashMap<(u32, usize), LayoutResult>,
-    key: (u32, usize),
-    rect: LayoutResult,
-) {
+pub(super) fn extend_bound(bounds: &mut HashMap<(u32, usize), LayoutResult>, key: (u32, usize), rect: LayoutResult) {
     bounds
         .entry(key)
         .and_modify(|bound| *bound = union(*bound, rect))
@@ -100,9 +88,7 @@ pub(super) fn inline_parent_origin(
         return [0.0, 0.0];
     };
     if parent != root && state.inline_layout.context_root(parent) == Some(root) {
-        global_boxes
-            .get(&parent)
-            .map_or([0.0, 0.0], |rect| [rect.x, rect.y])
+        global_boxes.get(&parent).map_or([0.0, 0.0], |rect| [rect.x, rect.y])
     } else {
         [0.0, 0.0]
     }

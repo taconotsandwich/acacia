@@ -43,24 +43,22 @@ fn parse_args_reads_ticks_and_delta() {
         "00112233445566778899aabbccddeeff",
     ]);
     // SAFETY: pointers holds arguments.len() pointers to the live CStrings in arguments.
-    let parsed = unsafe { parse_args(arguments.len() as i32, pointers.as_ptr()) }
-        .expect("valid desktop arguments should parse");
+    let parsed =
+        unsafe { parse_args(arguments.len() as i32, pointers.as_ptr()) }.expect("valid desktop arguments should parse");
     assert_eq!(parsed.ticks, Some(17));
     assert_eq!(parsed.delta_ns, 42_000);
     assert_eq!(parsed.data_dir.as_deref(), Some("/tmp/acacia-data"));
     assert_eq!(
         parsed.seed,
         [
-            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd,
-            0xee, 0xff,
+            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
         ]
     );
 }
 
 #[test]
 fn parse_args_rejects_bad_seed() {
-    let (arguments, pointers) =
-        arguments(&["acacia-host", "--seed", "00112233445566778899aabbccddeefg"]);
+    let (arguments, pointers) = arguments(&["acacia-host", "--seed", "00112233445566778899aabbccddeefg"]);
     // SAFETY: pointers holds arguments.len() pointers to the live CStrings in arguments.
     let parsed = unsafe { parse_args(arguments.len() as i32, pointers.as_ptr()) };
     assert_eq!(parsed, Err(ParseArgsError::InvalidValue("--seed")));
@@ -79,12 +77,7 @@ fn parse_args_reads_no_entry_past_argc() {
 fn parse_args_rejects_an_empty_or_null_vector() {
     let (_arguments, pointers) = arguments(&["acacia-host"]);
     // SAFETY: argc 0 and a negative argc are rejected before any read.
-    let (empty, negative) = unsafe {
-        (
-            parse_args(0, pointers.as_ptr()),
-            parse_args(-1, pointers.as_ptr()),
-        )
-    };
+    let (empty, negative) = unsafe { (parse_args(0, pointers.as_ptr()), parse_args(-1, pointers.as_ptr())) };
     assert_eq!(empty, Err(ParseArgsError::InvalidArgv));
     assert_eq!(negative, Err(ParseArgsError::InvalidArgv));
     // SAFETY: a null argv is rejected before any read.
@@ -125,10 +118,7 @@ fn locate_content_image_prefers_flag_then_env_then_exe_dir() {
         Some(path_string(&flag_image))
     );
     fs::remove_file(&flag_image).expect("flag fixture should be removed");
-    assert_eq!(
-        locate_content_image(&args, &env, &argv0),
-        Some(path_string(&env_image))
-    );
+    assert_eq!(locate_content_image(&args, &env, &argv0), Some(path_string(&env_image)));
     fs::remove_file(&env_image).expect("environment fixture should be removed");
     assert_eq!(
         locate_content_image(&args, &env, &argv0),
@@ -159,7 +149,5 @@ fn path_cstring(path: &Path) -> CString {
 }
 
 fn path_string(path: &Path) -> alloc::string::String {
-    path.to_str()
-        .expect("fixture path should be valid UTF-8")
-        .to_string()
+    path.to_str().expect("fixture path should be valid UTF-8").to_string()
 }

@@ -20,13 +20,10 @@ const ASSETS: &str = "package-editor-assets";
 /// script of the package's editor crate.
 pub fn compile_package_editor_assets(package: &str, dir: &str) {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR is set"));
-    let root =
-        PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is set"))
-            .join(dir);
+    let root = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is set")).join(dir);
     println!("cargo:rerun-if-changed={}", root.display());
-    prepare_assets(package, &root, &out.join(ASSETS)).unwrap_or_else(|error| {
-        panic!("package editor assets of {package} do not compile: {error}")
-    });
+    prepare_assets(package, &root, &out.join(ASSETS))
+        .unwrap_or_else(|error| panic!("package editor assets of {package} do not compile: {error}"));
     println!("cargo:rustc-env=ACACIA_EDITOR_PACKAGE={package}");
 }
 
@@ -55,14 +52,12 @@ pub fn prepare_assets(package: &str, root: &Path, out: &Path) -> Result<Vec<Stri
                 .map_err(|errors| format!("{uri}:\n{errors}"))?
                 .to_bytes()
         } else {
-            std::fs::read(root.join(path))
-                .map_err(|error| format!("{}: {error}", root.join(path).display()))?
+            std::fs::read(root.join(path)).map_err(|error| format!("{}: {error}", root.join(path).display()))?
         };
         let prepared = out.join(path);
         std::fs::create_dir_all(prepared.parent().expect("a prepared asset has a folder"))
             .map_err(|error| format!("{}: {error}", prepared.display()))?;
-        std::fs::write(&prepared, bytes)
-            .map_err(|error| format!("{}: {error}", prepared.display()))?;
+        std::fs::write(&prepared, bytes).map_err(|error| format!("{}: {error}", prepared.display()))?;
     }
     Ok(assets)
 }
@@ -70,8 +65,7 @@ pub fn prepare_assets(package: &str, root: &Path, out: &Path) -> Result<Vec<Stri
 /// The `.html` documents and `.png` images under `folder`, by their
 /// '/'-separated paths from the asset root.
 fn collect_assets(folder: &Path, prefix: &str, assets: &mut Vec<String>) -> Result<(), String> {
-    let entries =
-        std::fs::read_dir(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    let entries = std::fs::read_dir(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
     for entry in entries {
         let entry = entry.map_err(|error| format!("{}: {error}", folder.display()))?;
         let name = entry.file_name();

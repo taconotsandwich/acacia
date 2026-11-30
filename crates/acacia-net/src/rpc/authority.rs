@@ -34,10 +34,7 @@ pub enum ServerRpcDropReason {
     /// The entity has no `NetworkOwner` component (or isn't alive).
     UnknownOwner,
     /// The owner exists but is a different `ConnectionId`.
-    OwnerMismatch {
-        actual: ConnectionId,
-        sender: ConnectionId,
-    },
+    OwnerMismatch { actual: ConnectionId, sender: ConnectionId },
 }
 
 /// Verify that `sender` owns `entity`. Returns `Ok(())` when the

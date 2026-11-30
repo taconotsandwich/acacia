@@ -13,11 +13,7 @@ fn a_fitted_line_takes_the_largest_size_that_fits_its_box() {
         "a half-pixel step below the largest size: {size}"
     );
     assert!(fitted.width <= 120.0, "the line fits: {}", fitted.width);
-    let larger = shape(
-        &format!("font-size: {}px;", size + 0.5),
-        "Fitted title",
-        120,
-    );
+    let larger = shape(&format!("font-size: {}px;", size + 0.5), "Fitted title", 120);
     assert!(
         larger.width > 120.0,
         "half a pixel larger would not fit: {} at {}px",
@@ -46,10 +42,7 @@ fn a_line_too_wide_at_the_smallest_size_is_shaped_at_it() {
 fn without_a_range_the_text_shapes_at_its_font_size() {
     let plain = shape("", "Fitted title", 20);
     assert_eq!(shaped_size(&plain), 16.0);
-    assert_eq!(
-        shaped_size(&shape("font-size-fit: none;", "Fitted title", 20)),
-        16.0
-    );
+    assert_eq!(shaped_size(&shape("font-size-fit: none;", "Fitted title", 20)), 16.0);
 }
 
 /// The fit is taken against the box, so a box that narrows refits its text

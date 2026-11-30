@@ -1,9 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::super::*;
-use crate::scenario::{
-    ExpectedOnePumpReplication, NetworkHealthProjection, qualify_one_pump_replication,
-};
+use crate::scenario::{ExpectedOnePumpReplication, NetworkHealthProjection, qualify_one_pump_replication};
 
 fn loopback_metadata() -> ScenarioMetadata {
     metadata_with(

@@ -34,8 +34,7 @@ fn render2d_plugin_registers_feature_into_render_pipeline() {
         .get_resource::<RenderPipeline>()
         .expect("RenderPipeline resource removed by RenderPlugin2D.build");
 
-    let registered_ids: Vec<&'static str> =
-        pipeline.feature_info().iter().map(|info| info.id).collect();
+    let registered_ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     assert!(
         registered_ids.contains(&SPRITE_FEATURE_ID),
         "RenderPlugin2D did not register SpritesFeature \

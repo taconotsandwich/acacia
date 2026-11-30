@@ -13,8 +13,7 @@ use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
 pub const DEADLINE: Duration = Duration::from_secs(30);
-pub const PNG: &str =
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+pub const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
 
 pub struct EditorSocket {
     task: JoinHandle<()>,
@@ -73,9 +72,7 @@ async fn serve_connection(stream: tokio::net::UnixStream, connection: usize, ide
             json!({ "mode": "live", "session": identity, "project": null })
         } else if request["arguments"]["operation"] == "fixture.async" {
             json!({"jobId":"fixture:1","status":"queued","cancellationRequested":false})
-        } else if request["api"] == "agentic.observe"
-            && request["arguments"]["jobId"] == "fixture:1"
-        {
+        } else if request["api"] == "agentic.observe" && request["arguments"]["jobId"] == "fixture:1" {
             json!({"events":[],"cursor":"fixture:2","gap":false,"job":{"jobId":"fixture:1","status":"succeeded","cancellationRequested":false,"result":{"value":{"pngBase64":PNG}}}})
         } else if let Some(status) = request["arguments"]["jobId"]
             .as_str()
@@ -114,12 +111,7 @@ impl McpProcess {
     }
 
     /// [`Self::start_with_token`], with `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN` too.
-    pub fn start_with_tokens(
-        socket: &Path,
-        options: &[&str],
-        token: Option<&str>,
-        read_token: Option<&str>,
-    ) -> Self {
+    pub fn start_with_tokens(socket: &Path, options: &[&str], token: Option<&str>, read_token: Option<&str>) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"));
         command
             .args(["--host", "live"])
@@ -197,10 +189,7 @@ impl StdioClient {
                 }),
             )
             .await;
-        assert_eq!(
-            initialized["result"]["serverInfo"]["name"],
-            "acacia-editor-mcp"
-        );
+        assert_eq!(initialized["result"]["serverInfo"]["name"], "acacia-editor-mcp");
         client
             .send(json!({
                 "jsonrpc": "2.0", "method": "notifications/initialized"

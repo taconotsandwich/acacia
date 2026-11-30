@@ -16,11 +16,9 @@ pub(super) fn validate(
     library: Option<&Path>,
 ) -> Result<(), String> {
     if target.runner == Runner::Command {
-        super::super::provenance::command_source(root, entry)
-            .map_err(|error| format!("{}: {error}", target.id))?;
-        let metadata = fs::metadata(entry).map_err(|error| {
-            format!("{}: command source {}: {error}", target.id, entry.display())
-        })?;
+        super::super::provenance::command_source(root, entry).map_err(|error| format!("{}: {error}", target.id))?;
+        let metadata = fs::metadata(entry)
+            .map_err(|error| format!("{}: command source {}: {error}", target.id, entry.display()))?;
         return if metadata.is_file() || metadata.is_dir() {
             Ok(())
         } else {
@@ -43,8 +41,8 @@ pub(super) fn validate(
         .read(root, entry)
         .map_err(|error| format!("{}: {error}", target.id))?;
     if entry.extension().is_some_and(|extension| extension == "rs") {
-        let entry_text = fs::read_to_string(entry)
-            .map_err(|error| format!("{} source {}: {error}", target.id, entry.display()))?;
+        let entry_text =
+            fs::read_to_string(entry).map_err(|error| format!("{} source {}: {error}", target.id, entry.display()))?;
         if target
             .package
             .as_ref()
@@ -60,13 +58,7 @@ pub(super) fn validate(
     if !contract.errors.is_empty() {
         return Err(format!("{}: {}", target.id, contract.errors.join("; ")));
     }
-    let fail = |message: &str| {
-        Err(format!(
-            "{}: source {} {message}",
-            target.id,
-            entry.display()
-        ))
-    };
+    let fail = |message: &str| Err(format!("{}: source {} {message}", target.id, entry.display()));
     match target.runner {
         Runner::CargoCallgrind => {
             if !contract.entry || !contract.instructions {
@@ -113,10 +105,7 @@ pub(super) fn validate(
             }
         }
     }
-    if target.runner == Runner::CargoExample
-        && !contract.dynamic_metrics
-        && !contract.metrics.is_empty()
-    {
+    if target.runner == Runner::CargoExample && !contract.dynamic_metrics && !contract.metrics.is_empty() {
         for metric in std::iter::once(&target.metric)
             .chain(target.case_metrics.values())
             .chain(target.bounds.iter().map(|bound| &bound.metric))
@@ -140,13 +129,13 @@ struct Sources {
 
 impl Sources {
     fn read(&mut self, root: &Path, path: &Path) -> Result<(), String> {
-        let path = fs::canonicalize(path)
-            .map_err(|error| format!("read benchmark source {}: {error}", path.display()))?;
+        let path =
+            fs::canonicalize(path).map_err(|error| format!("read benchmark source {}: {error}", path.display()))?;
         if !self.visited.insert(path.clone()) {
             return Ok(());
         }
-        let text = fs::read_to_string(&path)
-            .map_err(|error| format!("read benchmark source {}: {error}", path.display()))?;
+        let text =
+            fs::read_to_string(&path).map_err(|error| format!("read benchmark source {}: {error}", path.display()))?;
         self.counter_report |= text.contains("println!")
             && ["case", "size"].iter().all(|field| text.contains(field))
             && self.counter_fields.iter().any(|field| text.contains(field));
@@ -154,8 +143,8 @@ impl Sources {
             self.contract.foreign_protocol(&text);
             return Ok(());
         }
-        let file = syn::parse_file(&text)
-            .map_err(|error| format!("parse benchmark source {}: {error}", path.display()))?;
+        let file =
+            syn::parse_file(&text).map_err(|error| format!("parse benchmark source {}: {error}", path.display()))?;
         self.contract.visit_file(&file);
         let parent = path
             .parent()
@@ -189,12 +178,7 @@ impl Sources {
     }
 }
 
-fn modules_in(
-    items: &[syn::Item],
-    parent: &Path,
-    base: &Path,
-    paths: &mut Vec<PathBuf>,
-) -> Result<(), String> {
+fn modules_in(items: &[syn::Item], parent: &Path, base: &Path, paths: &mut Vec<PathBuf>) -> Result<(), String> {
     for item in items {
         if let syn::Item::Macro(item) = item
             && let Ok(file) = syn::parse2::<syn::File>(item.mac.tokens.clone())
@@ -232,10 +216,7 @@ fn modules_in(
             }
         });
         if !path.is_file() {
-            return Err(format!(
-                "benchmark source module is missing: {}",
-                path.display()
-            ));
+            return Err(format!("benchmark source module is missing: {}", path.display()));
         }
         paths.push(path);
     }
@@ -288,8 +269,7 @@ impl Contract {
         let mut names = BTreeSet::new();
         for (key, value) in fields {
             if !names.insert(key.clone()) {
-                self.errors
-                    .push(format!("duplicate JSON measurement field {key}"));
+                self.errors.push(format!("duplicate JSON measurement field {key}"));
             }
             if !matches!(key.as_str(), "case" | "metric") {
                 continue;
@@ -314,9 +294,7 @@ impl Contract {
 
     fn foreign_protocol(&mut self, text: &str) {
         if !(text.contains("JSON.stringify") || text.contains("json.dumps"))
-            || !["case", "metric", "value"]
-                .iter()
-                .all(|field| text.contains(field))
+            || !["case", "metric", "value"].iter().all(|field| text.contains(field))
             || !(text.contains("write") || text.contains("appendFileSync"))
         {
             return;
@@ -436,10 +414,7 @@ impl<'ast> Visit<'ast> for Contract {
     }
     fn visit_lit_str(&mut self, node: &'ast syn::LitStr) {
         let value = node.value();
-        if [".ts", ".py", ".cs"]
-            .iter()
-            .any(|suffix| value.ends_with(suffix))
-        {
+        if [".ts", ".py", ".cs"].iter().any(|suffix| value.ends_with(suffix)) {
             self.files.insert(value);
         }
         visit::visit_lit_str(self, node);

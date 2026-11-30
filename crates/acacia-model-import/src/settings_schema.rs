@@ -1,44 +1,28 @@
 use std::collections::BTreeMap;
 
-use acacia_asset::{
-    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettingsSchema,
-};
+use acacia_asset::{ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettingsSchema};
 
 use crate::ModelImportCapabilities;
 
-pub fn model_import_settings_schema(
-    capabilities: ModelImportCapabilities,
-) -> ImporterSettingsSchema {
+pub fn model_import_settings_schema(capabilities: ModelImportCapabilities) -> ImporterSettingsSchema {
     ImporterSettingsSchema::new([
         ("generate_node", boolean(true)),
         ("import_materials", boolean(true)),
         ("import_animations", boolean(capabilities.animation())),
         ("import_skinning", boolean(capabilities.animation())),
         ("import_morphs", boolean(capabilities.animation())),
-        (
-            "animation_sample_rate",
-            float(30.0, Some(1.0), Some(1_000.0)),
-        ),
+        ("animation_sample_rate", float(30.0, Some(1.0), Some(1_000.0))),
         ("animation_loop", boolean(false)),
         #[cfg(feature = "animation")]
-        (
-            "animation_compression",
-            crate::compression_settings::schema(),
-        ),
+        ("animation_compression", crate::compression_settings::schema()),
         ("scale", float(1.0, Some(f64::EPSILON), None)),
         #[cfg(feature = "animation")]
-        (
-            "animation_streaming",
-            crate::compression_settings::streaming_schema(),
-        ),
+        ("animation_streaming", crate::compression_settings::streaming_schema()),
         ("flip_uv_v", boolean(false)),
         ("generate_lightmap_uvs", optional(boolean(false))),
         ("lightmap_uv_padding", optional(integer(4, 0, 2047))),
         ("lightmap_uv_resolution", optional(integer(1024, 16, 4096))),
-        (
-            "material_pipeline",
-            choice("pbr", &["pbr", "unlit", "stylized"]),
-        ),
+        ("material_pipeline", choice("pbr", &["pbr", "unlit", "stylized"])),
         (
             "cubic_spline",
             choice(
@@ -50,10 +34,7 @@ pub fn model_import_settings_schema(
                 },
             ),
         ),
-        (
-            "texture_color_space",
-            choice("auto", &["auto", "srgb", "linear"]),
-        ),
+        ("texture_color_space", choice("auto", &["auto", "srgb", "linear"])),
         (
             "textures",
             field(
@@ -89,9 +70,7 @@ pub fn model_import_settings_schema(
         (
             "lod",
             field(
-                ImporterSettingType::Object {
-                    fields: lod_fields(),
-                },
+                ImporterSettingType::Object { fields: lod_fields() },
                 table([
                     ("enabled", ImporterSettingValue::Boolean(capabilities.lod())),
                     ("target_ratios", floats(&[0.5, 0.25])),
@@ -109,10 +88,7 @@ fn material_fields() -> BTreeMap<String, ImporterSettingType> {
     fields.insert("base_color".to_string(), unit_float_array());
     fields.insert("alpha_mode".to_string(), ImporterSettingType::String);
     fields.insert("metallic".to_string(), unit_float());
-    fields.insert(
-        "roughness".to_string(),
-        bounded_float(Some(0.04), Some(1.0)),
-    );
+    fields.insert("roughness".to_string(), bounded_float(Some(0.04), Some(1.0)));
     fields.insert("emissive_color".to_string(), nonnegative_float_array());
     fields.insert("emissive_strength".to_string(), nonnegative_float());
     fields.insert("tiling".to_string(), float_array());
@@ -142,19 +118,11 @@ fn material_fields() -> BTreeMap<String, ImporterSettingType> {
     fields.insert("shade_color".to_string(), nonnegative_float_array());
     fields.insert("rim_color".to_string(), nonnegative_float_array());
     fields.insert("outline_color".to_string(), nonnegative_float_array());
-    for name in [
-        "shadow_strength",
-        "matcap_strength",
-        "rim_strength",
-        "outline_width",
-    ] {
+    for name in ["shadow_strength", "matcap_strength", "rim_strength", "outline_width"] {
         fields.insert(name.to_string(), nonnegative_float());
     }
     fields.insert("shadow_threshold".to_string(), unit_float());
-    fields.insert(
-        "shadow_softness".to_string(),
-        bounded_float(Some(0.001), Some(1.0)),
-    );
+    fields.insert("shadow_softness".to_string(), bounded_float(Some(0.001), Some(1.0)));
     fields.insert("rim_width".to_string(), bounded_float(Some(0.001), None));
     fields.insert("double_sided".to_string(), ImporterSettingType::Boolean);
     fields
@@ -164,24 +132,17 @@ fn lod_fields() -> BTreeMap<String, ImporterSettingType> {
     BTreeMap::from([
         ("enabled".to_string(), ImporterSettingType::Boolean),
         ("target_ratios".to_string(), unit_float_array()),
-        (
-            "target_error".to_string(),
-            bounded_float(Some(f64::EPSILON), None),
-        ),
+        ("target_error".to_string(), bounded_float(Some(f64::EPSILON), None)),
         ("screen_thresholds".to_string(), unit_float_array()),
     ])
 }
 
 fn field(setting_type: ImporterSettingType, default: ImporterSettingValue) -> ImporterSettingField {
-    ImporterSettingField::new(setting_type, default)
-        .expect("built-in model importer setting must be valid")
+    ImporterSettingField::new(setting_type, default).expect("built-in model importer setting must be valid")
 }
 
 fn boolean(default: bool) -> ImporterSettingField {
-    field(
-        ImporterSettingType::Boolean,
-        ImporterSettingValue::Boolean(default),
-    )
+    field(ImporterSettingType::Boolean, ImporterSettingValue::Boolean(default))
 }
 
 fn optional(setting: ImporterSettingField) -> ImporterSettingField {
@@ -251,13 +212,7 @@ fn bounded_float(minimum: Option<f64>, maximum: Option<f64>) -> ImporterSettingT
 }
 
 fn floats(values: &[f64]) -> ImporterSettingValue {
-    ImporterSettingValue::Array(
-        values
-            .iter()
-            .copied()
-            .map(ImporterSettingValue::Float)
-            .collect(),
-    )
+    ImporterSettingValue::Array(values.iter().copied().map(ImporterSettingValue::Float).collect())
 }
 
 fn table<const N: usize>(entries: [(&str, ImporterSettingValue); N]) -> ImporterSettingValue {

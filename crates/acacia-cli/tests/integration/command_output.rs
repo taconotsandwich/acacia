@@ -14,10 +14,7 @@ fn help_and_version_work_without_a_project_or_external_tools() {
         (&["pkg", "--help"][..], "Usage: acacia pkg <COMMAND>"),
     ] {
         let (stdout, stderr) = finished(run_cli(directory.path(), arguments), 0, arguments);
-        assert!(
-            stdout.contains(usage),
-            "acacia {arguments:?} stdout: {stdout}"
-        );
+        assert!(stdout.contains(usage), "acacia {arguments:?} stdout: {stdout}");
         assert_eq!(stderr, "", "acacia {arguments:?}");
     }
     for version in ["--version", "-V"] {
@@ -40,17 +37,11 @@ fn invalid_arguments_fail_before_creating_project_files() {
             &["new", "unexpected-project", "--unknown"][..],
             "unexpected argument '--unknown'",
         ),
-        (
-            &["unknown-command"][..],
-            "unrecognized subcommand 'unknown-command'",
-        ),
+        (&["unknown-command"][..], "unrecognized subcommand 'unknown-command'"),
     ] {
         let (stdout, stderr) = finished(run_cli(directory.path(), arguments), 2, arguments);
         assert_eq!(stdout, "", "acacia {arguments:?}");
-        assert!(
-            stderr.contains(diagnostic),
-            "acacia {arguments:?} stderr: {stderr}"
-        );
+        assert!(stderr.contains(diagnostic), "acacia {arguments:?} stderr: {stderr}");
         assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
     }
 }
@@ -62,18 +53,10 @@ fn invalid_node_reports_the_requested_label_without_rewriting_the_source() {
     let source = b"not a node file\n";
     fs::write(&path, source).unwrap();
 
-    let arguments = [
-        "check",
-        "staged node.acacia",
-        "--path-label",
-        "assets/world.acacia",
-    ];
+    let arguments = ["check", "staged node.acacia", "--path-label", "assets/world.acacia"];
     let (stdout, stderr) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
     assert_eq!(stdout, "");
-    assert!(
-        stderr.starts_with("error: assets/world.acacia:"),
-        "stderr: {stderr}"
-    );
+    assert!(stderr.starts_with("error: assets/world.acacia:"), "stderr: {stderr}");
 
     assert_eq!(fs::read(path).unwrap(), source);
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
@@ -94,11 +77,7 @@ enabled = []
     .unwrap();
     fs::create_dir_all(directory.path().join("assets/nested")).unwrap();
     fs::write(directory.path().join("assets/first.acacia"), "invalid node").unwrap();
-    fs::write(
-        directory.path().join("assets/nested/second.acacia"),
-        "invalid node",
-    )
-    .unwrap();
+    fs::write(directory.path().join("assets/nested/second.acacia"), "invalid node").unwrap();
     fs::write(directory.path().join("assets/texture.png"), "not a node").unwrap();
     let arguments = ["check", "--json"];
     let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
@@ -117,12 +96,7 @@ fn check_without_a_path_checks_the_project_instead_of_reading_stdin() {
     let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["checked"], 1);
-    assert!(
-        report["errors"][0]
-            .as_str()
-            .unwrap()
-            .contains("acacia.toml")
-    );
+    assert!(report["errors"][0].as_str().unwrap().contains("acacia.toml"));
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
 
@@ -134,16 +108,10 @@ fn doctor_reports_missing_required_tools_without_modifying_the_project() {
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["ready"], false);
     let checks = report["checks"].as_array().unwrap();
-    let cargo = checks
-        .iter()
-        .find(|check| check["name"] == "cargo")
-        .unwrap();
+    let cargo = checks.iter().find(|check| check["name"] == "cargo").unwrap();
     assert_eq!(cargo["available"], false);
     assert_eq!(cargo["required"], true);
-    let dotnet = checks
-        .iter()
-        .find(|check| check["name"] == "dotnet")
-        .unwrap();
+    let dotnet = checks.iter().find(|check| check["name"] == "dotnet").unwrap();
     assert_eq!(dotnet["required"], false);
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
@@ -200,12 +168,7 @@ fn check_watch_checks_again_on_a_change_and_stops_cleanly_on_ctrl_c() {
         .process_group(0)
         .spawn()
         .unwrap();
-    let checks = || {
-        fs::read_to_string(&log)
-            .unwrap()
-            .matches("checked ")
-            .count()
-    };
+    let checks = || fs::read_to_string(&log).unwrap().matches("checked ").count();
     let eventually = |what: &str, done: &dyn Fn() -> bool| {
         let deadline = Instant::now() + Duration::from_secs(30);
         while !done() {

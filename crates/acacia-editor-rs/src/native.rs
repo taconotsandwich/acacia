@@ -56,8 +56,7 @@ pub enum PresentationOperation {
 pub const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 
 pub type HostDispatch = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
-pub type PluginDispatch =
-    unsafe extern "C" fn(*const u8, i32, *mut u8, i32, Option<HostDispatch>) -> i32;
+pub type PluginDispatch = unsafe extern "C" fn(*const u8, i32, *mut u8, i32, Option<HostDispatch>) -> i32;
 
 /// Calls a two-phase byte exchange once, then copies its retained response.
 ///

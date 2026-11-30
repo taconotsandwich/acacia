@@ -1,6 +1,6 @@
 use crate::{
-    RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite,
-    RecordedFileWrite, ReplayFailure, observations::InputCaptureBuffer,
+    RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite, RecordedFileWrite,
+    ReplayFailure, observations::InputCaptureBuffer,
 };
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use std::sync::{
@@ -76,10 +76,7 @@ impl AnalyzerTrace {
     fn next(&self) -> Option<RecordedAnalyzerEvent> {
         let replay = self.replay.as_ref()?;
         let cursor = replay.cursor.fetch_add(1, Ordering::Relaxed);
-        replay
-            .observations
-            .get(cursor)
-            .map(|observation| observation.event)
+        replay.observations.get(cursor).map(|observation| observation.event)
     }
 
     fn record(&self, event: RecordedAnalyzerEvent) {
@@ -135,14 +132,7 @@ impl<D> AnalyzerRecording<D> {
         self.processed
     }
 
-    pub fn observe(
-        &mut self,
-        samples: usize,
-        channels: usize,
-        sample_rate: u32,
-        dsp_sample: u64,
-        reset: bool,
-    ) -> bool {
+    pub fn observe(&mut self, samples: usize, channels: usize, sample_rate: u32, dsp_sample: u64, reset: bool) -> bool {
         self.processed = true;
         let Some(trace) = &self.trace else {
             return reset;
@@ -171,13 +161,7 @@ impl<D> AnalyzerRecording<D> {
         reset
     }
 
-    pub fn onset(
-        &mut self,
-        dsp_sample: u64,
-        strength: f32,
-        sample_rate: u32,
-        send: impl FnOnce() -> bool,
-    ) -> bool {
+    pub fn onset(&mut self, dsp_sample: u64, strength: f32, sample_rate: u32, send: impl FnOnce() -> bool) -> bool {
         self.processed = true;
         let Some(trace) = &self.trace else {
             return send();
@@ -211,10 +195,7 @@ impl<D> AnalyzerRecording<D> {
         self.processed = true;
     }
 
-    pub fn clip_write(
-        &mut self,
-        write: impl FnOnce(Option<RecordedClipWrite>) -> RecordedClipWrite,
-    ) {
+    pub fn clip_write(&mut self, write: impl FnOnce(Option<RecordedClipWrite>) -> RecordedClipWrite) {
         self.write_observation(|expected| {
             RecordedAnalyzerEvent::ClipWrite(write(match expected {
                 Some(RecordedAnalyzerEvent::ClipWrite(write)) => Some(write),
@@ -223,10 +204,7 @@ impl<D> AnalyzerRecording<D> {
         });
     }
 
-    pub fn file_write(
-        &mut self,
-        write: impl FnOnce(Option<RecordedFileWrite>) -> RecordedFileWrite,
-    ) {
+    pub fn file_write(&mut self, write: impl FnOnce(Option<RecordedFileWrite>) -> RecordedFileWrite) {
         self.write_observation(|expected| {
             RecordedAnalyzerEvent::FileWrite(write(match expected {
                 Some(RecordedAnalyzerEvent::FileWrite(write)) => Some(write),
@@ -294,10 +272,7 @@ impl<D> AnalyzerRecording<D> {
         self.trace.as_ref().map(|trace| trace.id)
     }
 
-    fn write_observation(
-        &mut self,
-        write: impl FnOnce(Option<RecordedAnalyzerEvent>) -> RecordedAnalyzerEvent,
-    ) {
+    fn write_observation(&mut self, write: impl FnOnce(Option<RecordedAnalyzerEvent>) -> RecordedAnalyzerEvent) {
         self.processed = true;
         let Some(trace) = &self.trace else {
             write(None);

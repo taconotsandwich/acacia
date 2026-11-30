@@ -7,13 +7,12 @@ use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr::{enter_world, with_world};
 use acacia_scripting_core::managed_dispatch::{ActiveManagedDispatchSerial, ManagedDispatchState};
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, Opcode, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
-    PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
+    DispatchControlRecord, Opcode, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader,
+    PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{
-    FfiEntity, FfiScriptTypeId, ManagedScriptEntry, ManagedScriptStore, ScriptTypeMap, StatusCode,
-    script_commands,
+    FfiEntity, FfiScriptTypeId, ManagedScriptEntry, ManagedScriptStore, ScriptTypeMap, StatusCode, script_commands,
 };
 use {
     acacia_script_fields::reference_table::GCHandle,
@@ -71,11 +70,7 @@ unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> 
     if QUEUE_POST_CLEANUP_CHECK.swap(false, Ordering::AcqRel) {
         let entity = acacia_core::Entity::from(FfiEntity(TEST_ENTITY_BITS.load(Ordering::Acquire)));
         script_commands::push_world_command(move |world| {
-            assert!(
-                !world
-                    .resource::<ManagedScriptStore>()
-                    .contains(entity, TYPE_ID)
-            );
+            assert!(!world.resource::<ManagedScriptStore>().contains(entity, TYPE_ID));
             world.insert_resource(PostCleanupCommandApplied);
         });
     }
@@ -138,12 +133,7 @@ fn test_world() -> (World, acacia_core::Entity) {
         )
         .expect("test script storage");
     let mut types = ScriptTypeMap::new();
-    types.register(
-        TYPE_ID,
-        "Game.DetachTest".to_owned(),
-        0x42,
-        CallbackMask::ALL,
-    );
+    types.register(TYPE_ID, "Game.DetachTest".to_owned(), 0x42, CallbackMask::ALL);
     let mut dispatcher = ScriptDispatcher::new();
     dispatcher.dispatch_packet = Some(teardown_dispatch);
     world.insert_resource(store);
@@ -185,21 +175,12 @@ fn managed_play_reservation_fences_bound_detach_and_authorizes_administrative_de
     })
     .expect("no world is bound");
     assert_eq!(
-        detach_from_world(
-            &mut world,
-            FfiEntity::from(entity),
-            FfiScriptTypeId(TYPE_ID.0),
-            true,
-        ),
+        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
         StatusCode::Ok
     );
     crate::systems::end_managed_play_teardown(&mut world);
 
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, TYPE_ID)
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, TYPE_ID));
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
 }
 #[test]
@@ -210,12 +191,7 @@ fn detach_flushes_destroy_commands_after_native_cleanup() {
     QUEUE_POST_CLEANUP_CHECK.store(true, Ordering::Release);
 
     assert_eq!(
-        detach_from_world(
-            &mut world,
-            FfiEntity::from(entity),
-            FfiScriptTypeId(TYPE_ID.0),
-            true,
-        ),
+        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
         StatusCode::Ok
     );
 
@@ -234,12 +210,7 @@ fn detach_inside_an_outer_deferred_scope_leaves_the_flush_to_the_scope_owner() {
     let scope = script_commands::DeferredCommandScope::enter_without_write_access(&world);
 
     assert_eq!(
-        detach_from_world(
-            &mut world,
-            FfiEntity::from(entity),
-            FfiScriptTypeId(TYPE_ID.0),
-            true,
-        ),
+        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
         StatusCode::Ok
     );
     assert!(
@@ -270,18 +241,12 @@ fn fatal_teardown_cleans_store_index_and_owner_once_before_resuming() {
     })
     .expect("no world is bound");
 
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, TYPE_ID)
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, TYPE_ID));
     assert_eq!(
         crate::systems::indexed_handles_for_entity(&world, entity, false),
         Some(Vec::new())
     );
-    assert!(
-        world.resource::<ScriptStorageEpoch>().get() > LAST_REQUEST_EPOCH.load(Ordering::Acquire)
-    );
+    assert!(world.resource::<ScriptStorageEpoch>().get() > LAST_REQUEST_EPOCH.load(Ordering::Acquire));
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
     assert!(world.get_resource::<PostCleanupCommandApplied>().is_none());
 
@@ -303,19 +268,12 @@ fn reload_detach_preserves_neutralized_native_fields() {
     let (mut world, entity) = test_world();
 
     assert_eq!(
-        detach_from_world(
-            &mut world,
-            FfiEntity::from(entity),
-            FfiScriptTypeId(TYPE_ID.0),
-            false,
-        ),
+        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), false,),
         StatusCode::Ok
     );
 
     let store = world.resource::<ManagedScriptStore>();
-    let stored = store
-        .get(entity, TYPE_ID)
-        .expect("reload detach keeps native storage");
+    let stored = store.get(entity, TYPE_ID).expect("reload detach keeps native storage");
     assert_eq!(stored.slot().gc_handle, 0);
     assert_eq!(stored.fixed_fields(), [1, 2, 3]);
     assert_eq!(
@@ -329,17 +287,10 @@ fn active_dispatch_hides_retiring_attachment_until_deferred_detach_completes() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_callback(false);
     let (mut world, entity) = test_world();
-    world.insert_resource(
-        ActiveManagedDispatchSerial::new(7).expect("test dispatch serial is nonzero"),
-    );
+    world.insert_resource(ActiveManagedDispatchSerial::new(7).expect("test dispatch serial is nonzero"));
 
     assert_eq!(
-        detach_from_world(
-            &mut world,
-            FfiEntity::from(entity),
-            FfiScriptTypeId(TYPE_ID.0),
-            true,
-        ),
+        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
         StatusCode::Ok
     );
     assert_eq!(world.resource::<ActiveManagedDispatchSerial>().get(), 7);
@@ -361,10 +312,6 @@ fn active_dispatch_hides_retiring_attachment_until_deferred_detach_completes() {
     world.remove_resource::<ActiveManagedDispatchSerial>();
     acacia_scripting_core::managed_dispatch::flush_deferred_controls(&mut world);
 
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, TYPE_ID)
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, TYPE_ID));
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
 }

@@ -26,10 +26,7 @@ fn stopped_clock(owner: &OutputLifetime, clock: &DspClock) -> u64 {
     // This owner request is a barrier after the injected session transition.
     owner.current_route();
     let before = clock.current_samples();
-    assert!(
-        owner.current_route().is_none(),
-        "suspended output still owns a route"
-    );
+    assert!(owner.current_route().is_none(), "suspended output still owns a route");
     assert_eq!(clock.current_samples(), before);
     before
 }
@@ -53,8 +50,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
     let diagnostics = AudioDiagnostics::default();
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
-    let (owner, resources) =
-        OutputLifetime::open(config.clone(), diagnostics.clone(), control.clone(), None).unwrap();
+    let (owner, resources) = OutputLifetime::open(config.clone(), diagnostics.clone(), control.clone(), None).unwrap();
     let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::default();
     resources
         .commands
@@ -145,10 +141,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
     assert_eq!(recovered.device, None);
     assert!(!owner.has_error());
     wait(|| resources.clock.current_samples() > paused);
-    assert_eq!(
-        owner.switch_device(&config).unwrap().backend,
-        AudioBackend::Phase
-    );
+    assert_eq!(owner.switch_device(&config).unwrap().backend, AudioBackend::Phase);
 
     let played = monitor.played_seconds();
     wait(|| monitor.played_seconds() > played);
@@ -158,12 +151,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
     assert!(resources.clock.output_latency_frames() > 0);
     // Manual mode takes exclusive ownership; stale PHASE and CoreAudio callbacks
     // must neither consume PCM nor advance the clock after retirement.
-    wait(|| {
-        owner
-            .set_mode(AudioOutputMode::Manual, &config)
-            .unwrap()
-            .is_some()
-    });
+    wait(|| owner.set_mode(AudioOutputMode::Manual, &config).unwrap().is_some());
     let paused = stopped_clock(&owner, &resources.clock);
     let callback_storage = Arc::downgrade(&owner.consumer);
     drop(owner);

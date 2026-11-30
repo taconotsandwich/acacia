@@ -75,9 +75,7 @@ impl ResolvedTarget {
                 } else {
                     Some(adapter.component_range().map_or(
                         (PhysicalOwner::Adapter(target), 0, self.byte_count() as u64),
-                        |(component, start, length)| {
-                            (PhysicalOwner::Component(component), start, length)
-                        },
+                        |(component, start, length)| (PhysicalOwner::Component(component), start, length),
                     ))
                 }
             }
@@ -112,9 +110,7 @@ impl ResolvedTarget {
                 }
             }
             TargetBinding::Field {
-                component,
-                byte_offset,
-                ..
+                component, byte_offset, ..
             } => Some((
                 PhysicalOwner::Component(*component),
                 u64::from(*byte_offset),
@@ -184,8 +180,7 @@ impl core::hash::Hasher for OwnerHasher {
         for chunk in bytes.chunks(8) {
             let mut word = [0; 8];
             word[..chunk.len()].copy_from_slice(chunk);
-            self.0 = (self.0.rotate_left(5) ^ u64::from_ne_bytes(word))
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            self.0 = (self.0.rotate_left(5) ^ u64::from_ne_bytes(word)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
         }
     }
 }

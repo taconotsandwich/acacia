@@ -73,10 +73,7 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<Rigidbody3D, StatusCode
         linear_damping: require_non_negative(ffi.linear_damping, "rigidbody linear damping")?,
         angular_damping: require_non_negative(ffi.angular_damping, "rigidbody angular damping")?,
         mass_override: if ffi.has_mass_override != 0 {
-            Some(require_positive(
-                ffi.mass_override,
-                "rigidbody mass override",
-            )?)
+            Some(require_positive(ffi.mass_override, "rigidbody mass override")?)
         } else {
             None
         },

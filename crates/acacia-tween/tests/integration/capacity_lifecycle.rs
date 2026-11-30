@@ -1,8 +1,8 @@
 use super::outcomes::reported_outcome;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat,
-    TweenSettings, TweenStatistics, TweenTarget, TweenUpdatePhase,
+    TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat, TweenSettings,
+    TweenStatistics, TweenTarget, TweenUpdatePhase,
 };
 use std::{
     future::Future,
@@ -32,9 +32,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
         };
         let blocker = TweenClip::delay(0.125)
             .unwrap()
-            .append(TweenClip::callback(|_| {
-                panic!("rejected step ran a marker")
-            }))
+            .append(TweenClip::callback(|_| panic!("rejected step ran a marker")))
             .unwrap()
             .with(TweenSettings {
                 repeat: TweenRepeat::restart(16).unwrap(),
@@ -101,12 +99,7 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
             let result = if manual_convenience {
                 TweenPlugin::advance_manual(&mut world, 2.)
             } else {
-                acacia_tween::runtime::advance(
-                    &mut world,
-                    2.,
-                    TweenClock::Manual,
-                    TweenUpdatePhase::Update,
-                )
+                acacia_tween::runtime::advance(&mut world, 2., TweenClock::Manual, TweenUpdatePhase::Update)
             };
             assert_eq!(result, Err(TweenError::CapacityExceeded));
             assert_eq!(blocker.get_snapshot(&world).unwrap(), before);
@@ -130,9 +123,6 @@ fn rejected_steps_still_retire_canceled_and_invalid_roots() {
         }
         blocker.kill(&mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
-        assert_eq!(
-            TweenPlugin::get_statistics(&world),
-            TweenStatistics::default()
-        );
+        assert_eq!(TweenPlugin::get_statistics(&world), TweenStatistics::default());
     }
 }

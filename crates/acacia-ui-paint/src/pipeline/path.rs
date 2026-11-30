@@ -30,10 +30,7 @@ impl UiPathPipelines {
             plain: create("ui_path", None)?,
             depth: create(
                 "ui_path_depth",
-                Some(depth_state(
-                    depth,
-                    acacia_gpu::api::CompareFunction::LessEqual,
-                )),
+                Some(depth_state(depth, acacia_gpu::api::CompareFunction::LessEqual)),
             )?,
             depth_always: create(
                 "ui_path_depth_always",

@@ -74,10 +74,7 @@ fn installed_table_resolves_names_and_invokes_the_live_instance() {
         assert!(found.has_method);
     }
     assert!(!methods.lookup("Hatch", "lock").has_method);
-    assert_eq!(
-        methods.lookup("Full", "open").matched,
-        ScriptMethodMatch::None
-    );
+    assert_eq!(methods.lookup("Full", "open").matched, ScriptMethodMatch::None);
 
     let invoke = methods.invoker();
     invoke(&mut world, entity, id, "open").unwrap();

@@ -114,10 +114,7 @@ fn taking_event_buffers_preserves_internal_capacity() {
     let collisions = emitter.take_collision_events();
     assert_eq!(collisions.len(), 1);
     assert!(emitter.core().collision_events.is_empty());
-    assert_eq!(
-        emitter.core().collision_events.capacity(),
-        collision_capacity
-    );
+    assert_eq!(emitter.core().collision_events.capacity(), collision_capacity);
 }
 
 #[test]
@@ -154,10 +151,7 @@ fn draining_event_buffers_preserves_internal_capacity() {
     let collisions = emitter.drain_collision_events().count();
     assert_eq!(collisions, 1);
     assert!(emitter.core().collision_events.is_empty());
-    assert_eq!(
-        emitter.core().collision_events.capacity(),
-        collision_capacity
-    );
+    assert_eq!(emitter.core().collision_events.capacity(), collision_capacity);
 }
 
 #[test]
@@ -321,10 +315,7 @@ fn a_gpu_system_runs_nothing_on_the_cpu() {
     let mut emitter = gpu_emitter();
     let plan = gpu_plan(&mut emitter, &moving_effect(100.0, 1000), 0.1, true, None);
     assert!(!plan.is_empty());
-    assert!(
-        emitter.core().particles.is_empty(),
-        "the device runs the step"
-    );
+    assert!(emitter.core().particles.is_empty(), "the device runs the step");
 }
 
 #[test]
@@ -345,11 +336,7 @@ fn gpu_plans_release_the_cpu_rate() {
         total += planned_spawns(&plan);
     }
     assert_eq!(total, 100);
-    assert_eq!(
-        emitter.core().particles.count(),
-        0,
-        "the CPU buffer stays empty"
-    );
+    assert_eq!(emitter.core().particles.count(), 0, "the CPU buffer stays empty");
 }
 
 #[test]
@@ -504,12 +491,10 @@ fn without_readbacks_a_gpu_system_waits_out_an_emit_lifetime() {
 #[test]
 fn without_readbacks_a_parameter_bound_lifetime_finishes_after_its_value() {
     let mut effect = burst_once(5, 0.5);
-    effect
-        .parameters
-        .push(crate::parameters::ParameterDecl::new(
-            "life",
-            crate::parameters::ParameterValue::Float(0.25),
-        ));
+    effect.parameters.push(crate::parameters::ParameterDecl::new(
+        "life",
+        crate::parameters::ParameterValue::Float(0.25),
+    ));
     effect.initial.lifetime = ParticleValue::binding("life");
     let mut emitter = gpu_emitter();
     emitter.set_parameter("life", crate::parameters::ParameterValue::Float(2.0));

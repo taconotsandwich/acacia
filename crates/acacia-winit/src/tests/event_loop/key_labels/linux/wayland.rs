@@ -16,12 +16,8 @@ unsafe extern "C" {
 fn compositor_keymap(context: &Context, layout: &CStr) -> Vec<u8> {
     let keymap = keymap(context, layout);
     // SAFETY: the keymap is live; the text is a new allocation or null.
-    let text = unsafe {
-        (context.xkb.xkb_keymap_get_as_string)(
-            keymap.raw,
-            xkb_keymap_format::XKB_KEYMAP_FORMAT_TEXT_V1,
-        )
-    };
+    let text =
+        unsafe { (context.xkb.xkb_keymap_get_as_string)(keymap.raw, xkb_keymap_format::XKB_KEYMAP_FORMAT_TEXT_V1) };
     assert!(!text.is_null(), "xkb writes the keymap");
     // SAFETY: the text is NUL-terminated, and freed once, after the copy.
     unsafe {

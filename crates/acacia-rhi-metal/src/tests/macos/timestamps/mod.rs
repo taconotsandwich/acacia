@@ -10,14 +10,8 @@ fn partial_command_sampling_does_not_advertise_a_complete_timestamp_path() {
     assert_eq!(select_mode(false, true, true, false), None);
     assert_eq!(select_mode(false, false, true, true), None);
     assert_eq!(select_mode(false, true, false, true), None);
-    assert_eq!(
-        select_mode(false, true, true, true),
-        Some(SamplingMode::Command)
-    );
-    assert_eq!(
-        select_mode(true, false, false, false),
-        Some(SamplingMode::Stage)
-    );
+    assert_eq!(select_mode(false, true, true, true), Some(SamplingMode::Command));
+    assert_eq!(select_mode(true, false, false, false), Some(SamplingMode::Stage));
 }
 
 #[test]

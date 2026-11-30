@@ -57,11 +57,7 @@ fn unresolved_skinned_renderers_lose_the_skinned_marker() {
     // influences match the mesh vertex for vertex. The placeholder cube never
     // will, so leaving the marker on would make the entity vanish instead of
     // standing in.
-    assert!(
-        world
-            .get_component::<SkinnedMeshRenderer3D>(entity)
-            .is_none()
-    );
+    assert!(world.get_component::<SkinnedMeshRenderer3D>(entity).is_none());
     let filter = world
         .get_component::<MeshFilter3D>(entity)
         .expect("placeholder mesh filter should be added");

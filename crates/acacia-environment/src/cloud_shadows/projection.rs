@@ -81,8 +81,7 @@ impl Bounds {
             return Err(error("cloud shadow receiver span is not finite"));
         }
         // Outward sixteenth-metre quantization, then whole-world-texel snapping.
-        let mut step =
-            ((span / packing.samples.saturating_sub(2).max(1) as f32) * 16.0).ceil() / 16.0;
+        let mut step = ((span / packing.samples.saturating_sub(2).max(1) as f32) * 16.0).ceil() / 16.0;
         for _ in 0..128 {
             let extent = step * count;
             let snapped = (centre / step).round() * step;
@@ -108,9 +107,7 @@ impl Bounds {
                 break;
             }
         }
-        Err(error(
-            "cloud shadow receiver cannot fit finite supported cache cells",
-        ))
+        Err(error("cloud shadow receiver cannot fit finite supported cache cells"))
     }
 }
 

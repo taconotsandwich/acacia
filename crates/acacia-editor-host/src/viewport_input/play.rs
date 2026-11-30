@@ -10,11 +10,7 @@ fn play_button_name(button: &str) -> Option<&'static str> {
     }
 }
 
-pub(super) fn update_play_buttons(
-    buttons: &mut Vec<String>,
-    button: &str,
-    kind: &str,
-) -> Vec<String> {
+pub(super) fn update_play_buttons(buttons: &mut Vec<String>, button: &str, kind: &str) -> Vec<String> {
     if let Some(name) = play_button_name(button) {
         if kind == "down" {
             if !buttons.iter().any(|held| held == name) {

@@ -48,9 +48,7 @@ impl<M: InputMapFrame + Send + Sync> SystemParam for FixedInput<'_, M> {
 
     fn init_state(world: &mut World) -> Self::State {
         FixedInputState {
-            last_frame: world
-                .get_resource::<InputResource>()
-                .map(|input| input.frame),
+            last_frame: world.get_resource::<InputResource>().map(|input| input.frame),
             cursors: Vec::new(),
             frames: Vec::new(),
         }
@@ -87,8 +85,6 @@ impl<M: InputMapFrame + Send + Sync> SystemParam for FixedInput<'_, M> {
             }
         }
         state.last_frame = Some(input.frame);
-        FixedInput {
-            frames: &state.frames,
-        }
+        FixedInput { frames: &state.frames }
     }
 }

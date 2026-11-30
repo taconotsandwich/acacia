@@ -6,9 +6,7 @@ use glam::{Quat, Vec3};
 fn cpu_frustum_cull_count(instances: &[InstanceData], frustum: &Frustum) -> u32 {
     instances
         .iter()
-        .filter(|instance| {
-            frustum.contains_sphere(Vec3::from(instance.bounds_center), instance.bounds_radius)
-        })
+        .filter(|instance| frustum.contains_sphere(Vec3::from(instance.bounds_center), instance.bounds_radius))
         .count() as u32
 }
 
@@ -54,10 +52,7 @@ fn cpu_reference_counts_known_fixture() {
     for index in 0..5 {
         instances.push(make_instance(Vec3::new(0.0, 0.0, -2.0 - index as f32), 0.5));
         instances.push(make_instance(Vec3::new(0.0, 0.0, 5.0 + index as f32), 0.5));
-        instances.push(make_instance(
-            Vec3::new(500.0 + index as f32, 0.0, -10.0),
-            0.5,
-        ));
+        instances.push(make_instance(Vec3::new(500.0 + index as f32, 0.0, -10.0), 0.5));
     }
     assert_eq!(cpu_frustum_cull_count(&instances, &frustum), 5);
 }
@@ -77,11 +72,7 @@ fn dense_fixture_stays_inside_frustum() {
         for y in 0..4 {
             for z in 0..4 {
                 instances.push(make_instance(
-                    Vec3::new(
-                        x as f32 * 0.5 - 1.0,
-                        y as f32 * 0.5 - 1.0,
-                        -2.0 - z as f32 * 1.5,
-                    ),
+                    Vec3::new(x as f32 * 0.5 - 1.0, y as f32 * 0.5 - 1.0, -2.0 - z as f32 * 1.5),
                     0.1,
                 ));
             }
@@ -103,9 +94,7 @@ fn batch_count_matches_per_instance_reference() {
     ];
     let manual = instances
         .iter()
-        .filter(|instance| {
-            frustum.contains_sphere(Vec3::from(instance.bounds_center), instance.bounds_radius)
-        })
+        .filter(|instance| frustum.contains_sphere(Vec3::from(instance.bounds_center), instance.bounds_radius))
         .count() as u32;
     assert_eq!(cpu_frustum_cull_count(&instances, &frustum), manual);
 }

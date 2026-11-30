@@ -1,20 +1,10 @@
 use acacia_editor_protocol::viewport::SnapSettings;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use crate::session::EditorSession;
 
-pub(super) fn dispatch(
-    host: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
-    if request
-        .arguments
-        .get("id")
-        .and_then(EditorHostValue::as_str)
-        != Some("world")
-    {
+pub(super) fn dispatch(host: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+    if request.arguments.get("id").and_then(EditorHostValue::as_str) != Some("world") {
         return EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
             "Snap settings require the world viewport.",
@@ -31,13 +21,9 @@ pub(super) fn dispatch(
                 );
             }
         };
-        if [
-            settings.move_step,
-            settings.rotate_degrees,
-            settings.scale_step,
-        ]
-        .iter()
-        .any(|step| !step.is_finite() || *step <= 0.0)
+        if [settings.move_step, settings.rotate_degrees, settings.scale_step]
+            .iter()
+            .any(|step| !step.is_finite() || *step <= 0.0)
         {
             return EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
@@ -46,11 +32,7 @@ pub(super) fn dispatch(
         }
         host.viewport_snapping = Some((
             settings.enabled,
-            [
-                settings.move_step,
-                settings.rotate_degrees,
-                settings.scale_step,
-            ],
+            [settings.move_step, settings.rotate_degrees, settings.scale_step],
         ));
     }
     let settings = host.viewport_snapping.map_or_else(

@@ -2,8 +2,7 @@ use super::outcomes::reported_outcome;
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenOutcome, TweenSequence, TweenSettings, TweenTarget,
-    TweenUpdatePhase, runtime,
+    TweenClip, TweenClock, TweenOutcome, TweenSequence, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
 
@@ -26,11 +25,7 @@ fn movement(entity: Entity, x: f32) -> TweenClip {
     .unwrap()
 }
 fn x(world: &World, entity: Entity) -> f32 {
-    world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position
-        .x
+    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
 }
 fn tick(world: &mut World, delta: f64) {
     runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();

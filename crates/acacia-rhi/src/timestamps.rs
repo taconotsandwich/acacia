@@ -18,11 +18,7 @@ pub struct TimestampResults {
 
 impl TimestampReadback {
     #[doc(hidden)]
-    pub fn validate(
-        &self,
-        descriptor: &QuerySetDescriptor,
-        latest_submitted: Option<SubmissionId>,
-    ) -> RhiResult<()> {
+    pub fn validate(&self, descriptor: &QuerySetDescriptor, latest_submitted: Option<SubmissionId>) -> RhiResult<()> {
         let reason = if descriptor.ty != QueryType::Timestamp {
             Some("query set must contain timestamps")
         } else if self.range.start >= self.range.end || self.range.end > descriptor.count {

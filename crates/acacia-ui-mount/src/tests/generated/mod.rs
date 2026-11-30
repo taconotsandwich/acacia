@@ -14,8 +14,7 @@ use acacia_ui_style::{Display, DomAccess, GeneratedContent};
 use super::*;
 
 /// The document these tests mount.
-const MARKUP: &str =
-    r#"<html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
+const MARKUP: &str = r#"<html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
 
 /// One mount of `MARKUP`, wired the way a canvas wires it: a layout node per
 /// document node, parented as the document parents them.
@@ -32,16 +31,12 @@ fn mount() -> MountedUiInstance {
             .children
             .clone()
         {
-            let child_node = state.nodes[child as usize]
-                .taffy_node
-                .expect("every node has one");
+            let child_node = state.nodes[child as usize].taffy_node.expect("every node has one");
             state.layout_tree.add_child(parent, child_node);
         }
     }
     let root = state.root();
-    let root_node = state.nodes[root as usize]
-        .taffy_node
-        .expect("every node has one");
+    let root_node = state.nodes[root as usize].taffy_node.expect("every node has one");
     state.layout_tree.set_root(root_node);
     state
 }
@@ -122,9 +117,7 @@ fn a_derived_box_is_no_document_node() {
         "the document is the same length with a derived box as without one"
     );
     assert_eq!(
-        crate::test_support::fixture_dom(&state.document)
-            .nodes
-            .len(),
+        crate::test_support::fixture_dom(&state.document).nodes.len(),
         node_count
     );
     assert_eq!(
@@ -142,9 +135,7 @@ fn a_derived_box_is_no_document_node() {
     );
     // Every identity the mount hands out still resolves to the node it named,
     // and the mount hands out no others: a derived box has no handle to hold.
-    let after: Vec<_> = (0..state.node_count() as u32)
-        .map(|i| state.identify(i))
-        .collect();
+    let after: Vec<_> = (0..state.node_count() as u32).map(|i| state.identify(i)).collect();
     assert_eq!(handles, after);
     for (index, handle) in after.iter().enumerate() {
         assert_eq!(state.resolve(*handle), Ok(index as u32));
@@ -159,11 +150,7 @@ fn a_style_that_derives_no_content_derives_no_box() {
     let panel = node(&state, "panel");
 
     assert!(!state.reconcile_generated_box(panel, PseudoElement::Before, None));
-    assert!(!state.reconcile_generated_box(
-        panel,
-        PseudoElement::Before,
-        Some(ComputedStyle::default())
-    ));
+    assert!(!state.reconcile_generated_box(panel, PseudoElement::Before, Some(ComputedStyle::default())));
     assert!(state.generated.get(panel, PseudoElement::Before).is_none());
 }
 
@@ -252,10 +239,7 @@ fn a_derived_box_carries_its_own_style_into_the_layout_tree() {
     style.display = Display::None;
 
     assert!(state.reconcile_generated_box(panel, PseudoElement::Before, Some(style.clone())));
-    let derived = state
-        .generated
-        .get(panel, PseudoElement::Before)
-        .expect("derived");
+    let derived = state.generated.get(panel, PseudoElement::Before).expect("derived");
     assert_eq!(derived.computed_style.display, Display::None);
     assert_eq!(
         derived.computed_style.content.text(),

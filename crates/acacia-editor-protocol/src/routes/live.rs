@@ -30,14 +30,8 @@ pub enum LightingBakeAction {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LiveArguments {
     BuildPipelineBuild(crate::build::BuildRequest),
-    ViewportRenderFrame {
-        width: Option<u32>,
-        height: Option<u32>,
-    },
-    GameViewRenderFrame {
-        width: Option<u32>,
-        height: Option<u32>,
-    },
+    ViewportRenderFrame { width: Option<u32>, height: Option<u32> },
+    GameViewRenderFrame { width: Option<u32>, height: Option<u32> },
     GameViewPlay(PlayAction),
     GameViewSendText(String),
     GameViewSendInput(Vec<String>),
@@ -88,25 +82,15 @@ pub fn validate_live_arguments(
             };
             Ok(LiveArguments::GameViewPlay(action))
         }
-        LiveRoute::GameViewSendText => Ok(LiveArguments::GameViewSendText(required_string(
-            arguments, "text",
-        )?)),
-        LiveRoute::GameViewSendInput => Ok(LiveArguments::GameViewSendInput(string_list(
-            arguments, "keys",
-        )?)),
+        LiveRoute::GameViewSendText => Ok(LiveArguments::GameViewSendText(required_string(arguments, "text")?)),
+        LiveRoute::GameViewSendInput => Ok(LiveArguments::GameViewSendInput(string_list(arguments, "keys")?)),
         LiveRoute::GameViewInputState => Ok(LiveArguments::GameViewInputState),
-        LiveRoute::DockSelectPanel => Ok(LiveArguments::DockSelectPanel(required_string(
-            arguments, "panel",
-        )?)),
+        LiveRoute::DockSelectPanel => Ok(LiveArguments::DockSelectPanel(required_string(arguments, "panel")?)),
         LiveRoute::BuildScripts => Ok(LiveArguments::BuildScripts),
-        LiveRoute::BakeReflectionProbes => {
-            Ok(LiveArguments::LightingBake(LightingBakeAction::Reflections))
-        }
-        LiveRoute::BakeSceneLighting => {
-            Ok(LiveArguments::LightingBake(LightingBakeAction::Scene {
-                profile: optional_string(arguments, "profile")?,
-            }))
-        }
+        LiveRoute::BakeReflectionProbes => Ok(LiveArguments::LightingBake(LightingBakeAction::Reflections)),
+        LiveRoute::BakeSceneLighting => Ok(LiveArguments::LightingBake(LightingBakeAction::Scene {
+            profile: optional_string(arguments, "profile")?,
+        })),
         LiveRoute::CancelJob => Ok(LiveArguments::CancelJob(
             arguments
                 .get("id")
@@ -114,9 +98,7 @@ pub fn validate_live_arguments(
                 .ok_or("Jobs.Cancel requires an unsigned job id.")?,
         )),
         LiveRoute::ReloadScripts => Ok(LiveArguments::ReloadScripts),
-        LiveRoute::SelectAsset => Ok(LiveArguments::SelectAsset(required_string(
-            arguments, "path",
-        )?)),
+        LiveRoute::SelectAsset => Ok(LiveArguments::SelectAsset(required_string(arguments, "path")?)),
         LiveRoute::TimelineScrub => {
             let action = required_string(arguments, "action")?;
             let action = match action.as_str() {
@@ -143,24 +125,16 @@ pub fn validate_live_arguments(
     }
 }
 
-fn required_string(
-    arguments: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Result<String, String> {
-    let value = optional_string(arguments, name)?
-        .ok_or_else(|| format!("Live route requires string argument '{name}'."))?;
+fn required_string(arguments: &BTreeMap<String, EditorHostValue>, name: &str) -> Result<String, String> {
+    let value =
+        optional_string(arguments, name)?.ok_or_else(|| format!("Live route requires string argument '{name}'."))?;
     if value.is_empty() {
-        return Err(format!(
-            "Live route requires non-empty string argument '{name}'."
-        ));
+        return Err(format!("Live route requires non-empty string argument '{name}'."));
     }
     Ok(value)
 }
 
-fn optional_string(
-    arguments: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Result<Option<String>, String> {
+fn optional_string(arguments: &BTreeMap<String, EditorHostValue>, name: &str) -> Result<Option<String>, String> {
     match arguments.get(name) {
         None => Ok(None),
         Some(EditorHostValue::String(value)) => Ok(Some(value.clone())),
@@ -168,10 +142,7 @@ fn optional_string(
     }
 }
 
-fn optional_u32(
-    arguments: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Result<Option<u32>, String> {
+fn optional_u32(arguments: &BTreeMap<String, EditorHostValue>, name: &str) -> Result<Option<u32>, String> {
     match arguments.get(name) {
         None => Ok(None),
         Some(value) => value
@@ -182,29 +153,20 @@ fn optional_u32(
     }
 }
 
-fn render_frame_size(
-    arguments: &BTreeMap<String, EditorHostValue>,
-) -> Result<(Option<u32>, Option<u32>), String> {
+fn render_frame_size(arguments: &BTreeMap<String, EditorHostValue>) -> Result<(Option<u32>, Option<u32>), String> {
     let width = optional_u32(arguments, "width")?;
     let height = optional_u32(arguments, "height")?;
     match (width, height) {
-        (Some(width), Some(height))
-            if (1..=4096).contains(&width) && (1..=4096).contains(&height) =>
-        {
+        (Some(width), Some(height)) if (1..=4096).contains(&width) && (1..=4096).contains(&height) => {
             Ok((Some(width), Some(height)))
         }
-        (Some(_), Some(_)) => {
-            Err("Live render frame dimensions must each be in 1..=4096.".to_string())
-        }
+        (Some(_), Some(_)) => Err("Live render frame dimensions must each be in 1..=4096.".to_string()),
         (None, None) => Ok((None, None)),
         _ => Err("Live render frame requires 'width' and 'height' together.".to_string()),
     }
 }
 
-fn string_list(
-    arguments: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-) -> Result<Vec<String>, String> {
+fn string_list(arguments: &BTreeMap<String, EditorHostValue>, name: &str) -> Result<Vec<String>, String> {
     match arguments.get(name) {
         None => Ok(Vec::new()),
         Some(EditorHostValue::String(value)) if value.is_empty() => Ok(Vec::new()),

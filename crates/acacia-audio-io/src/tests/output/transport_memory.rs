@@ -5,9 +5,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 #[test]
 fn transport_admission_rejects_before_allocating_queues_or_pcm() {
     let memory = AudioMemory::default();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), 0)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Streams), 0).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             storage::Storage::new(&memory, 256, 12, 2, 2),
@@ -38,12 +36,8 @@ fn refused_transport_growth_preserves_queued_pcm_and_retries_after_budget_increa
     producer.pump();
     let memory = control.memory.clone();
     let before = memory.usage(None).reserved_bytes;
-    let streams = memory
-        .usage(Some(AudioMemoryCategory::Streams))
-        .reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), streams)
-        .unwrap();
+    let streams = memory.usage(Some(AudioMemoryCategory::Streams)).reserved_bytes;
+    memory.set_limit(Some(AudioMemoryCategory::Streams), streams).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             producer.prepare_callback(&mut consumer, 40),
@@ -56,9 +50,7 @@ fn refused_transport_growth_preserves_queued_pcm_and_retries_after_budget_increa
     let mut first = [0.0; 13];
     assert_eq!(consumer.render(&mut first), 0);
     assert_eq!(first, std::array::from_fn(|index| index as f32));
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Streams), u64::MAX).unwrap();
     producer.prepare_callback(&mut consumer, 40).unwrap();
     assert_eq!(producer.ready.buffer().capacity(), 11);
     let mut resumed = [0.0; 40];

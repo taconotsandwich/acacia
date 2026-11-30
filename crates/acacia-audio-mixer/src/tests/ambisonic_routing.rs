@@ -107,12 +107,7 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
         blend: ListenerBlend::Weighted,
     };
     close(
-        routing(
-            Default::default(),
-            listeners,
-            selection,
-            [1.0, 0.0, 0.0, 1.0],
-        ),
+        routing(Default::default(), listeners, selection, [1.0, 0.0, 0.0, 1.0]),
         [0.25, 0.75],
     );
     let mut second = *listeners.get(1).unwrap();
@@ -120,22 +115,14 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
     second.volume = 0.5;
     listeners.set(1, Some(second)).unwrap();
     close(
-        routing(
-            Default::default(),
-            listeners,
-            selection,
-            [1.0, 0.0, 0.0, 1.0],
-        ),
+        routing(Default::default(), listeners, selection, [1.0, 0.0, 0.0, 1.0]),
         [0.125, 0.5],
     );
     close(
         routing(
             Default::default(),
             listeners,
-            ListenerSelection {
-                mask: 0,
-                ..selection
-            },
+            ListenerSelection { mask: 0, ..selection },
             [1.0, 0.0, 0.0, 1.0],
         ),
         [0.0, 0.0],

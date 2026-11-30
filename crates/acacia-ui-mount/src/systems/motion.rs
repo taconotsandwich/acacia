@@ -32,9 +32,7 @@ use crate::mounted::{MountedUiInstance, UiDocumentStore};
 /// came to rest in it, and ask for the next frame while any canvas still has
 /// something moving, or for a later one while something only waits to move.
 pub fn ui_motion_frame_system(world: &mut World) {
-    let time_secs = world
-        .get_resource::<Time>()
-        .map_or(0.0, |time| time.total_secs());
+    let time_secs = world.get_resource::<Time>().map_or(0.0, |time| time.total_secs());
     let mut moving = false;
     let mut due: Option<f64> = None;
     {
@@ -84,10 +82,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
 /// The frame an animation stops on is the one after its last moving frame, so
 /// asking while it moves is what gets its final value painted.
 pub(crate) fn still_moving(state: &MountedUiInstance, time_secs: f64) -> bool {
-    state
-        .transitions
-        .values()
-        .any(|running| !running.is_empty())
+    state.transitions.values().any(|running| !running.is_empty())
         || state
             .animations
             .values()

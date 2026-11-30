@@ -1,6 +1,6 @@
 use crate::{
-    ComponentEditor, EditorContext, EditorGui, FieldDrawer, FieldHandle, FrameBounds, InspectorGui,
-    InspectorTarget, ValidationResult, Value,
+    ComponentEditor, EditorContext, EditorGui, FieldDrawer, FieldHandle, FrameBounds, InspectorGui, InspectorTarget,
+    ValidationResult, Value,
 };
 use crate::{EditorPluginSession, json};
 use std::{
@@ -11,10 +11,7 @@ use std::{
 #[test]
 fn an_empty_inspector_has_no_live_sections() {
     let session = EditorPluginSession::new(|_, _| Ok(json!(null)));
-    assert_eq!(
-        session.call("inspectorShow", &json!([])).unwrap(),
-        json!([])
-    );
+    assert_eq!(session.call("inspectorShow", &json!([])).unwrap(), json!([]));
 }
 
 #[derive(Default)]
@@ -89,18 +86,12 @@ fn session() -> (EditorPluginSession, Rc<RefCell<Vec<Value>>>) {
 fn component_sections_alternate_enable_disable_retain_the_editor_and_order_default_rows() {
     let (session, calls) = session();
     let first = session
-        .call(
-            "inspectorShow",
-            &json!([section("before", "tests.counter")]),
-        )
+        .call("inspectorShow", &json!([section("before", "tests.counter")]))
         .unwrap();
     assert_eq!(first[0]["defaultFields"], "before");
     assert_eq!(first[0]["document"], "editor/Counter.html");
     session
-        .call(
-            "inspectorShow",
-            &json!([section("before", "tests.counter")]),
-        )
+        .call("inspectorShow", &json!([section("before", "tests.counter")]))
         .unwrap();
     assert_eq!(calls.borrow().len(), 2);
     let next = session
@@ -128,10 +119,7 @@ fn component_hooks_return_edits_refusals_fixes_and_frame_bounds() {
     let call = |hook: &str, count| {
         session.call("componentHook", &json!({"componentType":"tests.counter", "hook":hook, "changed":"Count", "values":{"Count":count,"Doubled":0}})).unwrap()
     };
-    assert_eq!(
-        call("added", 0)["edits"],
-        json!([{"path":"Count","value":"5"}])
-    );
+    assert_eq!(call("added", 0)["edits"], json!([{"path":"Count","value":"5"}]));
     assert_eq!(
         call("validate", -1)["refusal"],
         json!({"message":"negative","fixed":false})
@@ -139,10 +127,7 @@ fn component_hooks_return_edits_refusals_fixes_and_frame_bounds() {
     let fixed = call("validate", 20);
     assert_eq!(fixed["refusal"], json!({"message":"capped","fixed":true}));
     assert_eq!(fixed["edits"], json!([{"path":"Count","value":"10"}]));
-    assert_eq!(
-        call("changed", 4)["edits"],
-        json!([{"path":"Doubled","value":"8"}])
-    );
+    assert_eq!(call("changed", 4)["edits"], json!([{"path":"Doubled","value":"8"}]));
     assert_eq!(
         call("frameBounds", 4)["frameBounds"],
         json!({"center":[0.0,4.0,0.0],"extents":[1.0,1.0,1.0]})
@@ -172,10 +157,7 @@ fn failed_inspector_gui_cleans_up_once_and_keeps_default_rows_until_the_section_
     let layouts = session.call("inspectorShow", &request).unwrap();
     assert!(layouts[0]["document"].is_null());
     assert_eq!(layouts[0]["defaultFields"], "before");
-    assert_eq!(
-        *calls.borrow(),
-        [json!("broken.enable"), json!("broken.disable")]
-    );
+    assert_eq!(*calls.borrow(), [json!("broken.enable"), json!("broken.disable")]);
     assert_eq!(
         session
             .call("inspectorFailures", &Value::Null)
@@ -186,10 +168,7 @@ fn failed_inspector_gui_cleans_up_once_and_keeps_default_rows_until_the_section_
         1
     );
     session.call("inspectorShow", &request).unwrap();
-    assert_eq!(
-        session.call("inspectorFailures", &Value::Null).unwrap(),
-        json!([])
-    );
+    assert_eq!(session.call("inspectorFailures", &Value::Null).unwrap(), json!([]));
     session.call("inspectorShow", &json!([])).unwrap();
     assert_eq!(calls.borrow().len(), 2);
 }
@@ -200,11 +179,7 @@ struct Drawer {
 }
 #[crate::custom_field_drawer("script://Tests/RangeAttribute")]
 impl FieldDrawer for Drawer {
-    fn create_field_gui(
-        &mut self,
-        gui: &EditorGui<Self>,
-        field: &FieldHandle,
-    ) -> Result<(), String> {
+    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
         self.builds += 1;
         assert_eq!(field.node(), "node");
         assert_eq!(field.component(), "tests.counter");
@@ -222,19 +197,15 @@ impl FieldDrawer for Drawer {
 fn field_drawers_use_canonical_attribute_keys_and_a_new_value_for_each_showing() {
     let (session, calls) = session();
     let mut field = section("node", "tests.counter");
-    field["field"] = json!({"path":"Count", "label":"Counter", "attribute":"script://Tests/RangeAttribute", "arguments":{"min":2}});
-    let first = session
-        .call("inspectorShow", &json!([field.clone()]))
-        .unwrap();
+    field["field"] =
+        json!({"path":"Count", "label":"Counter", "attribute":"script://Tests/RangeAttribute", "arguments":{"min":2}});
+    let first = session.call("inspectorShow", &json!([field.clone()])).unwrap();
     assert_eq!(first[0]["document"], "editor/Field.html");
     assert!(first[0]["defaultFields"].is_null());
     session.call("inspectorShow", &json!([])).unwrap();
     let second = session.call("inspectorShow", &json!([field])).unwrap();
     assert_ne!(first[0]["instance"], second[0]["instance"]);
-    assert_eq!(
-        *calls.borrow(),
-        [json!(["drawer", 1]), json!(["drawer", 1])]
-    );
+    assert_eq!(*calls.borrow(), [json!(["drawer", 1]), json!(["drawer", 1])]);
 }
 
 #[acacia_script_rs::inspector_attribute]
@@ -244,11 +215,7 @@ struct RetainedAttribute;
 struct RetainedDrawer;
 #[crate::field_drawer(RetainedAttribute)]
 impl FieldDrawer for RetainedDrawer {
-    fn create_field_gui(
-        &mut self,
-        gui: &EditorGui<Self>,
-        field: &FieldHandle,
-    ) -> Result<(), String> {
+    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
         heard(json!([field.display_name(), field.argument::<i32>("min")?]))?;
         gui.load("editor/Field.html")
     }
@@ -258,10 +225,9 @@ impl FieldDrawer for RetainedDrawer {
 fn drawer_sections_reopen_when_the_label_arguments_or_attribute_change() {
     let (session, calls) = session();
     let mut field = section("node", "tests.counter");
-    field["field"] = json!({"path":"Count", "label":"Counter", "attribute":"script://Tests/RangeAttribute", "arguments":{"min":2}});
-    let show = |field: &Value| {
-        session.call("inspectorShow", &json!([field])).unwrap()[0]["instance"].clone()
-    };
+    field["field"] =
+        json!({"path":"Count", "label":"Counter", "attribute":"script://Tests/RangeAttribute", "arguments":{"min":2}});
+    let show = |field: &Value| session.call("inspectorShow", &json!([field])).unwrap()[0]["instance"].clone();
     let first = show(&field);
     assert_eq!(first, show(&field));
     field["field"]["attribute"] = json!(format!(

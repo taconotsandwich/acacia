@@ -4,15 +4,7 @@ impl<H: ControlHost> Rehost for SourceGraphNodeKind<H> {
     type Projected<T: ControlHost> = SourceGraphNodeKind<T>;
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
         match self {
-            Self::Input {
-                name,
-                signal,
-                default,
-            } => SourceGraphNodeKind::<T>::Input {
-                name,
-                signal,
-                default,
-            },
+            Self::Input { name, signal, default } => SourceGraphNodeKind::<T>::Input { name, signal, default },
             Self::Constant { value } => SourceGraphNodeKind::<T>::Constant { value },
             Self::Oscillator { options } => SourceGraphNodeKind::<T>::Oscillator { options },
             Self::Clip {
@@ -35,9 +27,7 @@ impl<H: ControlHost> Rehost for SourceGraphNodeKind<H> {
                 options,
                 autoplay,
             },
-            Self::Effect { effect, channels } => {
-                SourceGraphNodeKind::<T>::Effect { effect, channels }
-            }
+            Self::Effect { effect, channels } => SourceGraphNodeKind::<T>::Effect { effect, channels },
             Self::Gain { channels, gain } => SourceGraphNodeKind::<T>::Gain { channels, gain },
             Self::Mix { channels, inputs } => SourceGraphNodeKind::<T>::Mix { channels, inputs },
             Self::Math { operation } => SourceGraphNodeKind::<T>::Math { operation },

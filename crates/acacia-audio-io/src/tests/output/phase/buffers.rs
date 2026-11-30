@@ -34,23 +34,22 @@ fn check_channels<const N: usize>() {
         let mut samples: [Vec<f32>; N] = std::array::from_fn(|_| vec![12345.0; frames + 8]);
         let mut output = buffers(samples.each_mut().map(Vec::as_mut_slice), frames);
         let start = clock;
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                // SAFETY: `output` is a complete list over live channel storage.
-                let missing = unsafe {
-                    adapter.output(NonNull::from(&mut output).cast(), frames as u32, |pcm| {
-                        for frame in pcm.as_chunks_mut::<N>().0 {
-                            for (channel, sample) in frame.iter_mut().enumerate() {
-                                *sample = (clock * 100 + channel) as f32;
-                            }
-                            clock += 1;
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            // SAFETY: `output` is a complete list over live channel storage.
+            let missing = unsafe {
+                adapter.output(NonNull::from(&mut output).cast(), frames as u32, |pcm| {
+                    for frame in pcm.as_chunks_mut::<N>().0 {
+                        for (channel, sample) in frame.iter_mut().enumerate() {
+                            *sample = (clock * 100 + channel) as f32;
                         }
-                        0
-                    })
-                }
-                .unwrap();
-                assert_eq!(missing, 0);
-            });
+                        clock += 1;
+                    }
+                    0
+                })
+            }
+            .unwrap();
+            assert_eq!(missing, 0);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(clock, start + frames);
         for (channel, samples) in samples.iter().enumerate() {
@@ -89,18 +88,14 @@ fn malformed_output_is_rejected_before_consuming_pcm() {
 #[test]
 fn phase_buffer_admission_precedes_allocation_and_follows_storage_lifetime() {
     let memory = AudioMemory::default();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), 0)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Streams), 0).unwrap();
     let bytes = (12 * 256 * size_of::<f32>()) as u64;
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(PlanarBuffer::new(12, 256, &memory),
             Err(AudioError::MemoryBudget { requested, available: 0, .. }) if requested == bytes));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    memory
-        .set_limit(Some(AudioMemoryCategory::Streams), bytes)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Streams), bytes).unwrap();
     let buffer = PlanarBuffer::new(12, 256, &memory).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     assert!(matches!(
@@ -115,13 +110,7 @@ fn phase_buffer_admission_precedes_allocation_and_follows_storage_lifetime() {
 fn phase_buffer_invalid_capacity_refuses_without_allocation() {
     let memory = AudioMemory::default();
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-        for (channels, frames) in [
-            (0, 256),
-            (65, 256),
-            (2, 0),
-            (2, usize::MAX),
-            (1, isize::MAX as usize),
-        ] {
+        for (channels, frames) in [(0, 256), (65, 256), (2, 0), (2, usize::MAX), (1, isize::MAX as usize)] {
             assert!(matches!(
                 PlanarBuffer::new(channels, frames, &memory),
                 Err(AudioError::InvalidParameter {

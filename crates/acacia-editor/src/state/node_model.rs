@@ -1,6 +1,6 @@
 use acacia_node::{
-    NodeData, NodeDimension, SerializedReferenceTable, TransformData2D, TransformData3D,
-    component_table_enabled, node_instance::OverrideDelta,
+    NodeData, NodeDimension, SerializedReferenceTable, TransformData2D, TransformData3D, component_table_enabled,
+    node_instance::OverrideDelta,
 };
 use uuid::Uuid;
 
@@ -56,11 +56,7 @@ impl Node {
     /// Create a node of an explicit kind. A general node carries no transform; a
     /// 2D node still needs an identity `transform_2d` attached by the caller (see
     /// [`Node::with_transform_2d`]) to author its position table.
-    pub fn new_with_dimension(
-        id: impl Into<String>,
-        name: impl Into<String>,
-        dimension: NodeDimension,
-    ) -> Self {
+    pub fn new_with_dimension(id: impl Into<String>, name: impl Into<String>, dimension: NodeDimension) -> Self {
         let mut node = Self {
             id: id.into(),
             name: name.into(),
@@ -131,12 +127,7 @@ impl Node {
         self
     }
 
-    pub fn with_transform(
-        mut self,
-        position: [f32; 3],
-        rotation: [f32; 4],
-        scale: [f32; 3],
-    ) -> Self {
+    pub fn with_transform(mut self, position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) -> Self {
         self.position = position;
         self.rotation = rotation;
         self.scale = scale;
@@ -272,15 +263,13 @@ impl Node {
             NodeDimension::D3 => {
                 let group = transform_section_title(NodeDimension::D3);
                 fields.extend([
-                    InspectorField::new(group, "Position", format_vec3(self.position))
-                        .editable_with_key("position"),
+                    InspectorField::new(group, "Position", format_vec3(self.position)).editable_with_key("position"),
                     // Rotation is stored as a quaternion but edited as Euler degrees;
                     // "euler" pins the 3-channel
                     // widget so the shell never infers the raw 4-channel quat shape.
                     InspectorField::new(group, "Rotation", format_euler_degrees(self.rotation))
                         .editable_with_kind("rotation", "euler"),
-                    InspectorField::new(group, "Scale", format_vec3(self.scale))
-                        .editable_with_key("scale"),
+                    InspectorField::new(group, "Scale", format_vec3(self.scale)).editable_with_key("scale"),
                 ]);
             }
         }

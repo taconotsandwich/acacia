@@ -70,12 +70,7 @@ impl ShapePoint {
     }
 
     /// A point whose tangents shape the curve, in the given mode.
-    pub fn curved(
-        position: Vec2,
-        left_tangent: Vec2,
-        right_tangent: Vec2,
-        mode: ShapeTangentMode,
-    ) -> Self {
+    pub fn curved(position: Vec2, left_tangent: Vec2, right_tangent: Vec2, mode: ShapeTangentMode) -> Self {
         Self {
             position,
             left_tangent,

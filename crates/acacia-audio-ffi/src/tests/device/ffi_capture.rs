@@ -16,8 +16,8 @@ use crossbeam_channel::Receiver;
 
 use crate::device::{
     FFI_ERROR_BOOL, acacia_audio_mixer_get_capture_error, acacia_audio_mixer_get_capture_status,
-    acacia_audio_mixer_is_capture_running, acacia_audio_mixer_set_capture_paused,
-    acacia_audio_mixer_start_capture, acacia_audio_mixer_stop_capture,
+    acacia_audio_mixer_is_capture_running, acacia_audio_mixer_set_capture_paused, acacia_audio_mixer_start_capture,
+    acacia_audio_mixer_stop_capture,
 };
 #[cfg(feature = "wav")]
 use acacia_audio_analysis::AudioAnalyzer;
@@ -43,11 +43,7 @@ fn mixer_world() -> (World, Receiver<AudioCommand>) {
 #[cfg(feature = "wav")]
 fn take_tap(receiver: &Receiver<AudioCommand>) -> Option<Box<dyn AudioAnalyzer>> {
     match receiver.try_recv().expect("an analyzer command") {
-        AudioCommand::SetBusAnalyzer {
-            bus,
-            slot,
-            analyzer,
-        } => {
+        AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => {
             assert_eq!((bus.0, slot), (0, 2));
             analyzer
         }
@@ -80,9 +76,7 @@ impl Drop for Scratch {
 
 fn start(bus: u32, path: &str, format: u8, buffer_ms: u32) -> StatusCode {
     // SAFETY: `path` is readable for the length passed with it.
-    unsafe {
-        acacia_audio_mixer_start_capture(bus, path.as_ptr(), path.len() as i32, format, buffer_ms)
-    }
+    unsafe { acacia_audio_mixer_start_capture(bus, path.as_ptr(), path.len() as i32, format, buffer_ms) }
 }
 
 /// A status no call writes, to tell a written one apart.
@@ -125,12 +119,7 @@ fn status(bus: u32) -> Option<(u64, u64, u8, u8)> {
 
 #[cfg(feature = "wav")]
 fn fields(status: FfiAudioCaptureStatus) -> (u64, u64, u8, u8) {
-    (
-        status.frames,
-        status.dropped_frames,
-        status.finished,
-        status.has_error,
-    )
+    (status.frames, status.dropped_frames, status.finished, status.has_error)
 }
 
 /// The two-call text protocol: the length first, then the bytes.
@@ -194,10 +183,7 @@ fn a_capture_crosses_from_start_to_a_finished_file() {
 
     let mut reader = hound::WavReader::open(&file.0).expect("a finished file");
     let spec = reader.spec();
-    assert_eq!(
-        (spec.channels, spec.sample_rate, spec.bits_per_sample),
-        (2, RATE, 32)
-    );
+    assert_eq!((spec.channels, spec.sample_rate, spec.bits_per_sample), (2, RATE, 32));
     let saved: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).collect();
     assert_eq!(saved, samples);
 }
@@ -208,30 +194,18 @@ fn bad_capture_calls_fail_before_a_file_exists() {
     let (mut world, receiver) = mixer_world();
     let file = Scratch::new("refused");
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_audio_mixer_set_capture_paused(0, 1),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_mixer_set_capture_paused(0, 1), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_audio_mixer_set_capture_paused(99, 1),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_mixer_set_capture_paused(0, 2),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_mixer_set_capture_paused(0, 2), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "capture paused must be 0 or 1");
 
         assert_eq!(start(0, file.path(), 2, 1000), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "audio capture format must be 0 or 1");
-        assert_eq!(
-            start(0, file.path(), FLOAT32, 0),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            start(99, file.path(), FLOAT32, 1000),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(start(0, file.path(), FLOAT32, 0), StatusCode::InvalidArgument);
+        assert_eq!(start(99, file.path(), FLOAT32, 1000), StatusCode::InvalidArgument);
         assert_eq!(start(0, "", FLOAT32, 1000), StatusCode::InvalidArgument);
         assert_eq!(
             // SAFETY: the export refuses the null path before reading it.
@@ -274,10 +248,7 @@ fn a_failed_capture_header_preserves_the_running_recording() {
     enter_world(&mut world, |_| {
         assert_eq!(start(0, file.path(), FLOAT32, 1000), StatusCode::Ok);
         let mut tap = take_tap(&receiver).expect("a tap to install");
-        assert_eq!(
-            start(0, "/dev/full", FLOAT32, 1000),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(start(0, "/dev/full", FLOAT32, 1000), StatusCode::InvalidArgument);
         assert!(!peek_last_error().is_empty());
         assert!(receiver.is_empty());
         assert_eq!(acacia_audio_mixer_is_capture_running(0), 1);
@@ -294,15 +265,9 @@ fn a_failed_capture_header_preserves_the_running_recording() {
 #[test]
 fn every_capture_export_fails_without_the_mixer() {
     let file = Scratch::new("no-mixer");
-    assert_eq!(
-        acacia_audio_mixer_set_capture_paused(0, 1),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_audio_mixer_set_capture_paused(0, 1), StatusCode::InternalError);
 
-    assert_eq!(
-        start(0, file.path(), FLOAT32, 1000),
-        StatusCode::InternalError
-    );
+    assert_eq!(start(0, file.path(), FLOAT32, 1000), StatusCode::InternalError);
     assert!(!file.0.exists());
     assert_eq!(written(acacia_audio_mixer_stop_capture, 0), Err(-1));
     assert_eq!(acacia_audio_mixer_is_capture_running(0), FFI_ERROR_BOOL);
@@ -320,16 +285,10 @@ fn every_capture_call_names_the_build_knob_without_wav() {
     let (mut world, _receiver) = mixer_world();
     let knob = "bus capture requires the audio_wav build feature";
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_audio_mixer_set_capture_paused(0, 1),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_mixer_set_capture_paused(0, 1), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), knob);
 
-        assert_eq!(
-            start(0, "take.wav", FLOAT32, 1000),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(start(0, "take.wav", FLOAT32, 1000), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), knob);
         assert_eq!(written(acacia_audio_mixer_stop_capture, 0), Err(-1));
         assert_eq!(peek_last_error(), knob);
@@ -366,16 +325,9 @@ fn capture_pause_status_and_resume_cross_the_abi() {
         assert_eq!(acacia_audio_mixer_set_capture_paused(0, 0), StatusCode::Ok);
         tap.analyze(&[0.75, -0.75], 2, RATE, 2);
         assert_eq!(acacia_audio_mixer_set_capture_paused(0, 1), StatusCode::Ok);
-        let status = written(acacia_audio_mixer_stop_capture, 0)
-            .unwrap()
-            .unwrap();
+        let status = written(acacia_audio_mixer_stop_capture, 0).unwrap().unwrap();
         assert_eq!(
-            (
-                status.frames,
-                status.dropped_frames,
-                status.paused,
-                status.finished
-            ),
+            (status.frames, status.dropped_frames, status.paused, status.finished),
             (2, 0, 0, 1)
         );
     })

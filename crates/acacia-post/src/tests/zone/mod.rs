@@ -169,10 +169,7 @@ fn a_zone_switches_bloom_and_grading_off_once_it_reaches_half_weight() {
     spawn_zone(&mut world, plain_look(), 0.5);
     view_at(&mut world, ZonePoint::Point3D(Vec3::ZERO), 1);
 
-    assert_eq!(
-        passes_that_run(&world, &features),
-        ["lighting", "tonemap", "composite"]
-    );
+    assert_eq!(passes_that_run(&world, &features), ["lighting", "tonemap", "composite"]);
 
     let mut faint = zoned_world();
     spawn_zone(&mut faint, plain_look(), 0.25);
@@ -237,9 +234,7 @@ fn the_post_effects_register_their_zone_overrides() {
             ("scatter", ZoneBlend::Lerp),
         ]
     );
-    let grading = registry
-        .parameters::<ColorGradingOverride>()
-        .expect("registered");
+    let grading = registry.parameters::<ColorGradingOverride>().expect("registered");
     assert_eq!(
         grading.iter().collect::<Vec<_>>(),
         [
@@ -251,13 +246,8 @@ fn the_post_effects_register_their_zone_overrides() {
             ("tint", ZoneBlend::Lerp),
         ]
     );
-    let tonemap = registry
-        .parameters::<TonemapOverride>()
-        .expect("registered");
-    assert_eq!(
-        tonemap.iter().collect::<Vec<_>>(),
-        [("contrast", ZoneBlend::Lerp)]
-    );
+    let tonemap = registry.parameters::<TonemapOverride>().expect("registered");
+    assert_eq!(tonemap.iter().collect::<Vec<_>>(), [("contrast", ZoneBlend::Lerp)]);
 
     assert_eq!(BloomOverride::TYPE_NAME, "acacia.post.Bloom");
     assert_eq!(ColorGradingOverride::TYPE_NAME, "acacia.post.ColorGrading");

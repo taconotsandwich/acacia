@@ -4,11 +4,7 @@ use crate::mapping::{ActionDef, ActionMap, ActionMapSet, Binding, BindingSource}
 use crate::provider::QueuedInputEvent;
 use crate::types::{ActionType, ActionValueType};
 
-fn make_request(
-    expected_type: ControlBindingKind,
-    cancel_path: Option<&str>,
-    timeout: f64,
-) -> RebindRequest {
+fn make_request(expected_type: ControlBindingKind, cancel_path: Option<&str>, timeout: f64) -> RebindRequest {
     RebindRequest {
         action_id: ActionId(1),
         expected_type,
@@ -28,10 +24,7 @@ fn make_event(path: &str, value: ActionValue) -> QueuedInputEvent {
 /// Polls `state` with `events`, their paths interned in a fresh interner.
 fn poll_rebind(state: &mut RebindState, events: &[QueuedInputEvent], time: f64) -> RebindStatus {
     let mut controls = ControlPathInterner::new();
-    let events: Vec<RawInputEvent> = events
-        .iter()
-        .map(|event| event.clone().intern(&mut controls))
-        .collect();
+    let events: Vec<RawInputEvent> = events.iter().map(|event| event.clone().intern(&mut controls)).collect();
     state.poll(&events, &controls, time)
 }
 
@@ -121,10 +114,7 @@ fn poll_axis_match() {
     let mut state = RebindState::new();
     state.start(make_request(ControlBindingKind::Axis, None, 5.0), 0.0);
 
-    let events = vec![make_event(
-        "Gamepad/axis/LeftStickX",
-        ActionValue::Axis(0.9),
-    )];
+    let events = vec![make_event("Gamepad/axis/LeftStickX", ActionValue::Axis(0.9))];
     let status = poll_rebind(&mut state, &events, 1.0);
     assert_eq!(
         status,
@@ -139,10 +129,7 @@ fn poll_vector2_match() {
     let mut state = RebindState::new();
     state.start(make_request(ControlBindingKind::Vector2, None, 5.0), 0.0);
 
-    let events = vec![make_event(
-        "Gamepad/LeftStick",
-        ActionValue::Vector2([0.75, 0.0]),
-    )];
+    let events = vec![make_event("Gamepad/LeftStick", ActionValue::Vector2([0.75, 0.0]))];
     let status = poll_rebind(&mut state, &events, 1.0);
     assert_eq!(
         status,
@@ -166,13 +153,7 @@ path="Keyboard/Space"
     let mut input = crate::tests::resource_from_asset(&config).unwrap();
     let action = input.action_maps.maps["Gameplay"].actions["Jump"].action_id;
     let slot = input
-        .binding_slot(
-            input.primary_user(),
-            action,
-            "",
-            0,
-            InputCompositePart::None,
-        )
+        .binding_slot(input.primary_user(), action, "", 0, InputCompositePart::None)
         .unwrap();
     assert!(!input.binding_is_valid(&InputBindingSlot::default()));
     input.override_binding(&slot, "Keyboard/Enter").unwrap();
@@ -216,14 +197,8 @@ fn binding_overrides_apply_modifies_binding_path() {
     map_set.maps.insert("Gameplay".to_string(), map);
 
     let mut overrides = BindingOverrides::default();
-    let key = crate::rebind::slots::BindingSlotKey::from_index(
-        &map_set,
-        action_id,
-        "",
-        0,
-        InputCompositePart::None,
-    )
-    .unwrap();
+    let key =
+        crate::rebind::slots::BindingSlotKey::from_index(&map_set, action_id, "", 0, InputCompositePart::None).unwrap();
     overrides.insert(key, "Jump".into(), "Keyboard/KeyX".into());
 
     overrides.apply(&mut map_set);

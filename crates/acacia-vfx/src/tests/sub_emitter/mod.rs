@@ -51,17 +51,8 @@ fn step(emitter: &mut TestCpuSystem, parent: &ParticleEffect) {
 }
 
 /// Release and advance `emitter`'s sub-emitters once.
-fn release_children(
-    emitter: &mut TestCpuSystem,
-    parent: &ParticleEffect,
-    children: &[Option<&ParticleEffect>],
-) {
-    emitter.simulate_sub_emitters(
-        &CompiledEffect::compile(parent),
-        &resolved(children),
-        STEP,
-        None,
-    );
+fn release_children(emitter: &mut TestCpuSystem, parent: &ParticleEffect, children: &[Option<&ParticleEffect>]) {
+    emitter.simulate_sub_emitters(&CompiledEffect::compile(parent), &resolved(children), STEP, None);
 }
 
 fn sub(event: SubEmitterEventDesc, effect: AssetRef<ParticleEffect>, count: u32) -> SubEmitterDesc {
@@ -277,11 +268,7 @@ fn a_gpu_system_releases_nothing_on_the_cpu() {
     );
 
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
-    assert_eq!(
-        emitter.take_gpu_plan().children.len(),
-        1,
-        "recorded for the device"
-    );
+    assert_eq!(emitter.take_gpu_plan().children.len(), 1, "recorded for the device");
 }
 
 #[test]
@@ -432,11 +419,7 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
         Vec3::new(4.0, 5.0, 6.0),
         1.0,
     )];
-    let collisions = [TestCollisionEvent::new(
-        Vec3::new(7.0, 8.0, 9.0),
-        Vec3::NEG_Z,
-        None,
-    )];
+    let collisions = [TestCollisionEvent::new(Vec3::new(7.0, 8.0, 9.0), Vec3::NEG_Z, None)];
     let sources = TriggerSources::<Vec3, crate::test_support::events::TestEvents> {
         births: &births,
         deaths: &deaths,
@@ -453,9 +436,7 @@ fn trigger_sources_project_events_onto_the_emitter_dimension() {
     );
     // A collision hands the child the surface normal, not the incoming velocity.
     assert_eq!(
-        sources
-            .get(SubEmitterEvent::Collision, 0)
-            .map(|p| p.velocity),
+        sources.get(SubEmitterEvent::Collision, 0).map(|p| p.velocity),
         Some(Vec3::NEG_Z)
     );
     assert!(sources.get(SubEmitterEvent::Birth, 1).is_none());
@@ -486,10 +467,7 @@ fn rotation_from_dir_3d_carries_local_y_onto_the_direction() {
 
     // A motionless parent particle keeps the child's authored orientation.
     assert_eq!(Vec3::rotation_from_dir(Vec3::ZERO), Quat::IDENTITY);
-    assert_eq!(
-        Vec3::rotation_from_dir(Vec3::new(f32::NAN, 0.0, 0.0)),
-        Quat::IDENTITY
-    );
+    assert_eq!(Vec3::rotation_from_dir(Vec3::new(f32::NAN, 0.0, 0.0)), Quat::IDENTITY);
 }
 
 #[test]
@@ -508,9 +486,7 @@ fn rotation_from_dir_2d_carries_local_y_onto_the_direction() {
 fn advancing_a_child_ignores_a_non_finite_delta() {
     let mut state = SubEmitterState::<Vec3>::new(child_ref(), SubEmitterEvent::Death);
     *state.particles_mut() = ParticleBuffer::with_capacity(1);
-    state
-        .particles_mut()
-        .push(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), 10.0);
+    state.particles_mut().push(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), 10.0);
 
     let child = CompiledEffect::compile(&child_effect());
     advance::<_, crate::test_support::events::TestEvents>(&mut state, &child, f32::NAN);

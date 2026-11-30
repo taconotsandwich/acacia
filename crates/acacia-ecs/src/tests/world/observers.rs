@@ -43,11 +43,7 @@ fn despawn_observer_fires_for_recursive_subtree() {
     world.despawn_recursive(root);
 
     let seen = seen.lock().unwrap();
-    assert_eq!(
-        seen.len(),
-        3,
-        "observer must fire for every node in the subtree"
-    );
+    assert_eq!(seen.len(), 3, "observer must fire for every node in the subtree");
     assert!(seen.contains(&root));
     assert!(seen.contains(&child));
     assert!(seen.contains(&grandchild));
@@ -67,10 +63,7 @@ fn despawn_observer_fires_on_delayed_destroy_tick() {
     world.push_delayed_destroy(e, 1.0);
     world.tick_delayed_destroys(0.5);
     assert!(world.is_alive(e), "timer has not elapsed yet");
-    assert!(
-        seen.lock().unwrap().is_empty(),
-        "observer must not fire early"
-    );
+    assert!(seen.lock().unwrap().is_empty(), "observer must not fire early");
 
     world.tick_delayed_destroys(0.6);
     assert!(!world.is_alive(e), "timer elapsed, entity despawned");
@@ -101,10 +94,7 @@ fn despawn_observer_reentrant_despawn_is_safe() {
 
     assert!(world.despawn(a));
     assert!(!world.is_alive(a));
-    assert!(
-        !world.is_alive(b),
-        "linked entity must be despawned re-entrantly"
-    );
+    assert!(!world.is_alive(b), "linked entity must be despawned re-entrantly");
 
     let seen = seen.lock().unwrap();
     assert_eq!(seen.len(), 2, "each entity observed exactly once");
@@ -178,9 +168,7 @@ fn clone_observer_fires_per_entity_in_recursive_clone() {
         cc.fetch_add(1, Ordering::SeqCst);
     });
 
-    world
-        .clone_entity_recursive(root, None)
-        .expect("clone must succeed");
+    world.clone_entity_recursive(root, None).expect("clone must succeed");
     assert_eq!(
         count.load(Ordering::SeqCst),
         2,
@@ -209,10 +197,7 @@ fn recursive_clone_scope_restores_across_nested_observer_clone() {
     world.register_clone_observer(move |world, source, cloned| {
         assert_eq!(world.current_recursive_clone_target(source), Some(cloned));
         if source == outer_root {
-            assert_eq!(
-                world.current_recursive_clone_target(outer_root),
-                Some(cloned)
-            );
+            assert_eq!(world.current_recursive_clone_target(outer_root), Some(cloned));
             let nested = world
                 .clone_entity_recursive(nested_root, None)
                 .expect("nested observer clone must succeed");
@@ -225,10 +210,7 @@ fn recursive_clone_scope_restores_across_nested_observer_clone() {
             *captured_nested_clone.lock().unwrap() = Some(nested);
         } else if source == nested_root {
             assert_eq!(world.current_recursive_clone_target(outer_root), None);
-            assert_eq!(
-                world.current_recursive_clone_target(nested_root),
-                Some(cloned)
-            );
+            assert_eq!(world.current_recursive_clone_target(nested_root), Some(cloned));
         }
     });
 
@@ -343,10 +325,7 @@ fn recursive_clone_blocker_reflects_registered_clone_glue() {
     let clonable_source = clonable_world.spawn();
     clonable_world.add_component(clonable_source, OwnedData { values: vec![2] });
 
-    assert_eq!(
-        clonable_world.recursive_clone_blocker(clonable_source),
-        None
-    );
+    assert_eq!(clonable_world.recursive_clone_blocker(clonable_source), None);
 }
 
 #[test]
@@ -422,35 +401,20 @@ fn clonable_component_deep_clones_on_single_entity_clone() {
     world.register_clonable_component::<OwnedData>("OwnedData");
 
     let source = world.spawn();
-    world.add_component(
-        source,
-        OwnedData {
-            values: vec![1, 2, 3],
-        },
-    );
+    world.add_component(source, OwnedData { values: vec![1, 2, 3] });
 
     let component_type_ids = world.cloned_component_type_ids(source);
     let cloned = world.clone_single_entity(source, &component_type_ids);
 
     // Mutating the source must not touch the clone: the clone owns an
     // independent heap allocation, not an aliased pointer.
-    world
-        .get_component_mut::<OwnedData>(source)
-        .unwrap()
-        .values
-        .push(4);
-    assert_eq!(
-        world.get_component::<OwnedData>(cloned).unwrap().values,
-        vec![1, 2, 3]
-    );
+    world.get_component_mut::<OwnedData>(source).unwrap().values.push(4);
+    assert_eq!(world.get_component::<OwnedData>(cloned).unwrap().values, vec![1, 2, 3]);
 
     // Despawning the source must not free the clone's storage (no double-free /
     // use-after-free of an aliased pointer).
     assert!(world.despawn(source));
-    assert_eq!(
-        world.get_component::<OwnedData>(cloned).unwrap().values,
-        vec![1, 2, 3]
-    );
+    assert_eq!(world.get_component::<OwnedData>(cloned).unwrap().values, vec![1, 2, 3]);
     assert!(world.despawn(cloned));
 }
 

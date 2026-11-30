@@ -6,11 +6,7 @@ use crate::{ActionId, MapId};
 impl ActionMapSet {
     pub fn action_id(&self, path: &str) -> Option<ActionId> {
         let (map, action) = path.split_once('/')?;
-        self.maps
-            .get(map)?
-            .actions
-            .get(action)
-            .map(|action| action.action_id)
+        self.maps.get(map)?.actions.get(action).map(|action| action.action_id)
     }
 
     pub fn map_id(&self, name: &str) -> Option<MapId> {
@@ -37,9 +33,7 @@ impl ActionMapSet {
                 for binding in map.bindings.get(&action.action_id).into_iter().flatten() {
                     if let Some(id) = &binding.id {
                         if !id.chars().next().is_some_and(char::is_alphabetic)
-                            || id
-                                .chars()
-                                .any(|character| matches!(character, '@' | '#' | '.'))
+                            || id.chars().any(|character| matches!(character, '@' | '#' | '.'))
                         {
                             return Err(InputConfigError::InvalidBindingId(id.clone()));
                         }
@@ -81,12 +75,7 @@ impl ActionMapSet {
         for map in self.maps.values() {
             for bindings in map.bindings.values() {
                 for binding in bindings {
-                    if !binding.scheme.is_empty()
-                        && !self
-                            .schemes
-                            .iter()
-                            .any(|scheme| scheme.name == binding.scheme)
-                    {
+                    if !binding.scheme.is_empty() && !self.schemes.iter().any(|scheme| scheme.name == binding.scheme) {
                         return Err(InputConfigError::UndeclaredScheme(binding.scheme.clone()));
                     }
                 }

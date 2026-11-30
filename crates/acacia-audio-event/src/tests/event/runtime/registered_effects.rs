@@ -32,9 +32,7 @@ fn registered(audio: &AudioState) -> (AudioProcessorId, Arc<test_fixture::Counte
 }
 
 fn event() -> AudioEventDefinition {
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.effects = vec![EffectPreset {
         effect: EffectDefinition::Registered {
             processor: "event gain".into(),
@@ -60,18 +58,9 @@ fn registered_event_values_retry_under_queue_pressure_and_survive_restart() {
     h.clip("tone", 48_000);
     let id = h.events.create(Arc::new(event())).unwrap();
     assert_eq!(counts.created.load(Ordering::Relaxed), 0);
-    assert_eq!(
-        h.events.effect_param(id, 0, 0).unwrap(),
-        DspValue::Float(1.0)
-    );
-    assert_eq!(
-        h.events.effect_param(id, 0, 1).unwrap(),
-        DspValue::Integer(1)
-    );
-    assert_eq!(
-        h.events.effect_param(id, 0, 2).unwrap(),
-        DspValue::Boolean(true)
-    );
+    assert_eq!(h.events.effect_param(id, 0, 0).unwrap(), DspValue::Float(1.0));
+    assert_eq!(h.events.effect_param(id, 0, 1).unwrap(), DspValue::Integer(1));
+    assert_eq!(h.events.effect_param(id, 0, 2).unwrap(), DspValue::Boolean(true));
     assert_eq!(
         h.events.effect_param(id, 0, 3).unwrap(),
         DspValue::Data(Cow::Borrowed(&[1]))
@@ -149,10 +138,7 @@ fn event_typed_edits_preserve_prior_values_on_schema_and_budget_rejection() {
     assert_eq!(counts.created.load(Ordering::Relaxed), 0);
     memory.set_limit(None, u64::MAX).unwrap();
     h.events.set_effect_param(id, 0, 1, 99).unwrap();
-    assert_eq!(
-        h.events.effect_param(id, 0, 1).unwrap(),
-        DspValue::Integer(4)
-    );
+    assert_eq!(h.events.effect_param(id, 0, 1).unwrap(), DspValue::Integer(4));
 }
 
 #[test]
@@ -210,12 +196,7 @@ fn event_voices_retain_the_factory_resolved_at_creation_after_reregistration() {
         let definition = Arc::new(definition);
         let id = h.events.create(Arc::clone(&definition)).unwrap();
         let processors = h.audio.processors().unwrap().clone();
-        drop(
-            processors
-                .lock()
-                .unregister(&mut h.audio, processor)
-                .unwrap(),
-        );
+        drop(processors.lock().unregister(&mut h.audio, processor).unwrap());
         assert!(h.events.create(Arc::clone(&definition)).is_err());
         assert_eq!(original.released.load(Ordering::Relaxed), 0);
         let (_, replacement) = registered(&h.audio);

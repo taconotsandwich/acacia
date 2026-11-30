@@ -165,26 +165,13 @@ pub fn fill(open: &StreamOpen, producer: &mut StreamingVoiceProducer) -> u64 {
 }
 
 pub trait AudioStreamPrefetchInternal: Sized {
-    fn new(
-        clip: &AudioClip,
-        buffers: StreamBufferOptions,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError>;
+    fn new(clip: &AudioClip, buffers: StreamBufferOptions, memory: &AudioMemory) -> Result<Self, AudioError>;
 }
 
 impl AudioStreamPrefetchInternal for AudioStreamPrefetch {
-    fn new(
-        clip: &AudioClip,
-        buffers: StreamBufferOptions,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    fn new(clip: &AudioClip, buffers: StreamBufferOptions, memory: &AudioMemory) -> Result<Self, AudioError> {
         buffers.validate()?;
-        let AudioClipData::Streaming {
-            path,
-            codec,
-            encoded,
-        } = &clip.data
-        else {
+        let AudioClipData::Streaming { path, codec, encoded } = &clip.data else {
             return Err(AudioError::InvalidParameter {
                 name: "clip",
                 reason: "only a streaming clip has a block to prefetch",

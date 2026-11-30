@@ -104,10 +104,7 @@ impl World {
         if meta.row != u32::MAX {
             return false;
         }
-        meta.generation = meta
-            .generation
-            .checked_add(1)
-            .expect("entity generation exhausted");
+        meta.generation = meta.generation.checked_add(1).expect("entity generation exhausted");
         meta.alive = false;
         meta.archetype_id = ArchetypeId::EMPTY;
         self.free_list.push(entity.index());

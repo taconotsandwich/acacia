@@ -8,9 +8,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_pcm::{
-    AudioPcmFormat, AudioPcmOptions, AudioPcmRead, AudioPcmStatus, AudioPcmSubscription,
-};
+use acacia_audio_pcm::{AudioPcmFormat, AudioPcmOptions, AudioPcmRead, AudioPcmStatus, AudioPcmSubscription};
 
 use super::*;
 
@@ -29,11 +27,7 @@ fn drain(mut read: impl FnMut(&mut [f32]) -> Result<AudioPcmRead, AudioError>) -
     packets
 }
 
-fn finished(
-    log: AudioCommandCaptureLog,
-    expected: &[f32],
-    chunk: usize,
-) -> (AudioCommandReplay, Vec<u64>) {
+fn finished(log: AudioCommandCaptureLog, expected: &[f32], chunk: usize) -> (AudioCommandReplay, Vec<u64>) {
     assert_eq!(log.status.unavailable, 0);
     assert_eq!(log.status.missed_input_observations, 0);
     let ids = log
@@ -42,16 +36,10 @@ fn finished(
         .unwrap()
         .analyzers()
         .map(|analyzer| analyzer.id)
-        .chain(
-            log.commands
-                .iter()
-                .filter_map(|record| match &record.command {
-                    RecordedAudioCommand::Analyzer { command } => {
-                        command.analyzer.as_ref().map(|analyzer| analyzer.id)
-                    }
-                    _ => None,
-                }),
-        )
+        .chain(log.commands.iter().filter_map(|record| match &record.command {
+            RecordedAudioCommand::Analyzer { command } => command.analyzer.as_ref().map(|analyzer| analyzer.id),
+            _ => None,
+        }))
         .collect();
     let serialized = serde_json::to_vec(&log).unwrap();
     let mut replay = AudioCommandReplay::new(
@@ -105,12 +93,7 @@ fn command_capture_replays_voice_and_bus_pcm_pressure_timestamps_and_retirement(
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let (voice, mut voice_pcm) = voice(&mut run, 11);
     let mut bus_pcm = mixer
-        .subscribe_pcm(
-            BusId(0),
-            AudioPcmOptions {
-                capacity_frames: 19,
-            },
-        )
+        .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 19 })
         .unwrap();
     let mut expected = [Vec::new(), Vec::new()];
     for frames in [37, 9, 23, 131] {
@@ -139,11 +122,7 @@ fn command_capture_replays_voice_and_bus_pcm_pressure_timestamps_and_retirement(
     mixer.reap_pcm();
     run.render(11);
     let status = [voice_pcm.status(), bus_pcm.status()];
-    assert!(
-        status
-            .iter()
-            .all(|status| status.finished && status.dropped_frames > 0)
-    );
+    assert!(status.iter().all(|status| status.finished && status.dropped_frames > 0));
     assert!(expected.iter().all(|packets| {
         packets
             .iter()
@@ -217,8 +196,7 @@ fn command_capture_rejects_invalid_pcm_recipes_and_incomplete_decisions() {
     for fault in 0..4 {
         let mut malformed = log.clone();
         if fault < 2 {
-            let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[1].command
-            else {
+            let RecordedAudioCommand::Analyzer { command } = &mut malformed.commands[1].command else {
                 panic!()
             };
             let RecordedAnalyzerDefinition::Pcm { format, options } =
@@ -260,24 +238,21 @@ fn command_capture_rejects_invalid_pcm_recipes_and_incomplete_decisions() {
                     .push(malformed.analyzer_observations[write]);
             }
             2 => {
-                let RecordedAnalyzerEvent::PcmWrite { frames, .. } =
-                    &mut malformed.analyzer_observations[write].event
+                let RecordedAnalyzerEvent::PcmWrite { frames, .. } = &mut malformed.analyzer_observations[write].event
                 else {
                     panic!()
                 };
                 *frames += 1;
             }
             3 => {
-                malformed.analyzer_observations[write - 1].event =
-                    RecordedAnalyzerEvent::PcmState {
-                        closed: true,
-                        finished: false,
-                    };
+                malformed.analyzer_observations[write - 1].event = RecordedAnalyzerEvent::PcmState {
+                    closed: true,
+                    finished: false,
+                };
             }
             _ => unreachable!(),
         }
-        let mut replay =
-            AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
+        let mut replay = AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
         assert!(replay.render(&mut [0.0; 128]).is_err(), "fault {fault}");
         assert!(replay.render(&mut [0.0; 2]).is_err());
     }
@@ -298,14 +273,8 @@ fn command_capture_pcm_budget_exhaustion_does_not_change_native_output() {
     let first = drain(|out| reader.read(out));
     run.render(37);
     let second = drain(|out| reader.read(out));
-    assert_eq!(
-        first.iter().map(|(stamp, _)| stamp.frames).sum::<usize>(),
-        17
-    );
-    assert_eq!(
-        second.iter().map(|(stamp, _)| stamp.frames).sum::<usize>(),
-        17
-    );
+    assert_eq!(first.iter().map(|(stamp, _)| stamp.frames).sum::<usize>(), 17);
+    assert_eq!(second.iter().map(|(stamp, _)| stamp.frames).sum::<usize>(), 17);
     assert_eq!(reader.status().dropped_frames, 40);
     capture.stop();
     let log = capture.snapshot();
@@ -325,9 +294,7 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
         let (tap, reader) = acacia_audio_pcm::subscribe(
             format,
             run.audio.clock_handle(),
-            AudioPcmOptions {
-                capacity_frames: 17,
-            },
+            AudioPcmOptions { capacity_frames: 17 },
             None,
         )
         .unwrap();
@@ -357,17 +324,13 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
                 .analyzer_observations
                 .iter_mut()
                 .rev()
-                .find(|observation| {
-                    matches!(observation.event, RecordedAnalyzerEvent::PcmState { .. })
-                })
+                .find(|observation| matches!(observation.event, RecordedAnalyzerEvent::PcmState { .. }))
                 .unwrap();
             last.event = RecordedAnalyzerEvent::PcmState {
                 closed: false,
                 finished: true,
             };
-            let mut replay =
-                AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default())
-                    .unwrap();
+            let mut replay = AudioCommandReplay::new(malformed, &acacia_audio_core::AudioMemory::default()).unwrap();
             assert!(replay.render(&mut [0.0; 256]).is_err());
         }
     }
@@ -386,12 +349,7 @@ fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
         let mut mixer = AudioMixer::new(run.audio.mixer_parts(), &config).unwrap();
         let (_, mut voice) = voice(&mut run, 11);
         let mut bus = mixer
-            .subscribe_pcm(
-                BusId(0),
-                AudioPcmOptions {
-                    capacity_frames: 19,
-                },
-            )
+            .subscribe_pcm(BusId(0), AudioPcmOptions { capacity_frames: 19 })
             .unwrap();
         run.render(37);
         assert_eq!(
@@ -425,16 +383,8 @@ fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
         capture.stop();
         let log = capture.snapshot();
         assert_eq!(log.status.checkpoint, AudioCheckpointStatus::Ready);
-        let ids: Vec<_> = log
-            .checkpoint
-            .as_ref()
-            .unwrap()
-            .analyzers()
-            .map(|a| a.id)
-            .collect();
-        let initial =
-            AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default())
-                .unwrap();
+        let ids: Vec<_> = log.checkpoint.as_ref().unwrap().analyzers().map(|a| a.id).collect();
+        let initial = AudioCommandReplay::new(log.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
         for index in 0..2 {
             assert_eq!(initial.pcm_status(ids[index]), Some(before[index]));
         }
@@ -447,10 +397,7 @@ fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
         for chunk in [1, 131] {
             let (mut replay, ids) = finished(log.clone(), &run.samples, chunk);
             for index in 0..2 {
-                assert_eq!(
-                    drain(|out| replay.read_pcm(ids[index], out)),
-                    expected[index]
-                );
+                assert_eq!(drain(|out| replay.read_pcm(ids[index], out)), expected[index]);
                 assert_eq!(replay.pcm_status(ids[index]), Some(after[index]));
             }
         }
@@ -468,10 +415,7 @@ fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
                     _ => analyzer.history.as_mut().unwrap().push(0),
                 }
             }
-            assert!(
-                AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default())
-                    .is_err()
-            );
+            assert!(AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err());
         }
     }
 }
@@ -489,10 +433,7 @@ fn command_capture_checkpoint_preserves_pcm_queue_pressure_across_captures() {
         run.samples.clear();
         run.render(13);
         let prior = drain(|out| reader.read(out));
-        assert_eq!(
-            prior.iter().map(|(stamp, _)| stamp.frames).sum::<usize>(),
-            17
-        );
+        assert_eq!(prior.iter().map(|(stamp, _)| stamp.frames).sum::<usize>(), 17);
         let mut expected = Vec::new();
         run.render(29);
         expected.extend(drain(|out| reader.read(out)));

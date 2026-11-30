@@ -15,9 +15,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
 };
-use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceState,
-};
+use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceState};
 
 fn play(engine: &mut MixerEngine, id: u32, frames: usize, start: VoiceStart) -> VoiceMonitor {
     let monitor = VoiceMonitor::default();
@@ -101,15 +99,11 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
         },
     );
     engine
-        .apply_command(AudioCommand::PauseVoice {
-            voice_id: VoiceId(1),
-        })
+        .apply_command(AudioCommand::PauseVoice { voice_id: VoiceId(1) })
         .unwrap();
     assert_eq!(first.read().state, PlaybackState::Paused);
     engine
-        .apply_command(AudioCommand::ResumeVoice {
-            voice_id: VoiceId(1),
-        })
+        .apply_command(AudioCommand::ResumeVoice { voice_id: VoiceId(1) })
         .unwrap();
     assert_eq!(first.read().state, PlaybackState::Playing);
     let second = play(
@@ -206,8 +200,7 @@ fn terminal_state_cannot_be_overwritten_by_late_callback_work() {
 #[test]
 fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let (_producer, stream) =
-        acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
+    let (_producer, stream) = acacia_audio_voice::voice::stream::streaming_voice(48_000, 1).unwrap();
     let monitor = VoiceMonitor::default();
     let command = AudioCommand::PlayStream {
         voice_id: VoiceId(1),

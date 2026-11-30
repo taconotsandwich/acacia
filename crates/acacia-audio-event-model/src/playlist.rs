@@ -68,15 +68,11 @@ impl PlaylistItem {
         let weight = match self {
             Self::Segment { event, weight, .. } => {
                 if event.is_empty() {
-                    return Err(AudioError::InvalidEvent(
-                        "root: segment event must not be empty".into(),
-                    ));
+                    return Err(AudioError::InvalidEvent("root: segment event must not be empty".into()));
                 }
                 weight
             }
-            Self::Group {
-                children, weight, ..
-            } => {
+            Self::Group { children, weight, .. } => {
                 if children.is_empty() {
                     return Err(AudioError::InvalidEvent(
                         "root: group must hold at least one child".into(),

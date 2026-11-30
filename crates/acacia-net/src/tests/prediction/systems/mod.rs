@@ -88,8 +88,7 @@ fn make_app(initial: PlayerState) -> (App, SnapshotInboxHandle) {
     app.add_resource(config);
 
     // Default producer (overridable per-test).
-    let producer: InputProducer<PlayerInput> =
-        InputProducer(Arc::new(Mutex::new(|| PlayerInput { dx: 0 })));
+    let producer: InputProducer<PlayerInput> = InputProducer(Arc::new(Mutex::new(|| PlayerInput { dx: 0 })));
     app.add_resource(producer);
 
     // Inbox: install a `NetInbox<ServerSnapshot<PlayerState>>` so the
@@ -122,9 +121,7 @@ where
 }
 
 fn step_frame_with_dt(app: &mut App, dt: f32) {
-    app.world
-        .resource_mut::<acacia_ecs::FixedTimestep>()
-        .delta_secs = dt;
+    app.world.resource_mut::<acacia_ecs::FixedTimestep>().delta_secs = dt;
     app.update();
 }
 
@@ -163,11 +160,7 @@ fn deterministic_reconciliation_property() {
     for _ in 0..10 {
         step_frame_with_dt(&mut app, 1.0 / 50.0);
     }
-    let predicted_after_10 = app
-        .world
-        .resource::<PredictedState<PlayerState>>()
-        .current
-        .clone();
+    let predicted_after_10 = app.world.resource::<PredictedState<PlayerState>>().current.clone();
     assert_eq!(
         predicted_after_10.x, history[10],
         "forward sim must produce ground truth"
@@ -189,11 +182,7 @@ fn deterministic_reconciliation_property() {
     // (5..=9) and the predicted state should equal ground truth at
     // tick 10 (because server state at seq 4 + replay of inputs[5..=9]
     // == ground truth at tick 10).
-    let post_reconcile = app
-        .world
-        .resource::<PredictedState<PlayerState>>()
-        .current
-        .clone();
+    let post_reconcile = app.world.resource::<PredictedState<PlayerState>>().current.clone();
     assert_eq!(
         post_reconcile, predicted_after_10,
         "match-path reconcile must be bit-identical to forward sim"
@@ -232,30 +221,17 @@ fn mismatch_triggers_snap_and_reapply() {
         step_frame_with_dt(&mut app, 1.0 / 50.0);
     }
     // Local predicted x = 60.
-    assert_eq!(
-        app.world
-            .resource::<PredictedState<PlayerState>>()
-            .current
-            .x,
-        60
-    );
+    assert_eq!(app.world.resource::<PredictedState<PlayerState>>().current.x, 60);
 
     // Server claims that at seq 2 (3rd input processed) the
     // authoritative state is x = -100 (not 30 as we computed). After
     // reconcile, we should:
     //   1. Snap to x = -100.
     //   2. Re-apply inputs with seq > 2 (3 more 10s) -> x = -70.
-    push_snapshot(
-        &handle,
-        ServerSnapshot::new(InputSeq(2), PlayerState { x: -100 }),
-    );
+    push_snapshot(&handle, ServerSnapshot::new(InputSeq(2), PlayerState { x: -100 }));
     step_frame_with_dt(&mut app, 0.0);
 
-    let post = app
-        .world
-        .resource::<PredictedState<PlayerState>>()
-        .current
-        .clone();
+    let post = app.world.resource::<PredictedState<PlayerState>>().current.clone();
     assert_eq!(
         post.x, -70,
         "mismatch must snap to server state and re-apply unconfirmed inputs"
@@ -272,17 +248,11 @@ fn empty_buffer_snapshot_does_not_panic() {
     set_producer(&mut app, || PlayerInput { dx: 0 });
     // Step zero fixed ticks; buffer is empty.
     // Inject a snapshot referencing some arbitrary (unreached) seq.
-    push_snapshot(
-        &handle,
-        ServerSnapshot::new(InputSeq(42), PlayerState { x: 999 }),
-    );
+    push_snapshot(&handle, ServerSnapshot::new(InputSeq(42), PlayerState { x: 999 }));
     // No panic; reconcile snaps to server state.
     step_frame_with_dt(&mut app, 0.0);
     assert_eq!(
-        app.world
-            .resource::<PredictedState<PlayerState>>()
-            .current
-            .x,
+        app.world.resource::<PredictedState<PlayerState>>().current.x,
         999,
         "empty-buffer snapshot must still snap state"
     );
@@ -310,12 +280,7 @@ fn sequence_wraparound_inputs_are_handled() {
     // Force buffer's next to u32::MAX - 1 by pushing pre-built frames
     // (this exercises the same `at_or_after` / `iter_after` machinery
     // the reconcile path uses).
-    let seqs = [
-        InputSeq(u32::MAX - 1),
-        InputSeq(u32::MAX),
-        InputSeq(0),
-        InputSeq(1),
-    ];
+    let seqs = [InputSeq(u32::MAX - 1), InputSeq(u32::MAX), InputSeq(0), InputSeq(1)];
     for s in seqs.iter() {
         // We bypass `next_seq` and push directly. To keep
         // monotonicity assertions in push() happy, we don't go
@@ -331,10 +296,7 @@ fn sequence_wraparound_inputs_are_handled() {
     assert_eq!(buf.len(), 4);
     // drop_up_to(u32::MAX) drops the first two; iter_after(u32::MAX)
     // returns the wrapped-around 0 and 1.
-    let after: Vec<u32> = buf
-        .iter_after(InputSeq(u32::MAX))
-        .map(|f| f.seq.raw())
-        .collect();
+    let after: Vec<u32> = buf.iter_after(InputSeq(u32::MAX)).map(|f| f.seq.raw()).collect();
     assert_eq!(after, vec![0u32, 1u32]);
     buf.drop_up_to(InputSeq(u32::MAX));
     let remaining: Vec<u32> = buf.iter().map(|f| f.seq.raw()).collect();
@@ -346,18 +308,9 @@ fn sequence_wraparound_inputs_are_handled() {
     // same code path the unit test above exercises -- this asserts
     // the integration didn't accidentally call non-wraparound-safe
     // comparators.
-    push_snapshot(
-        &handle,
-        ServerSnapshot::new(InputSeq(u32::MAX), PlayerState { x: 7 }),
-    );
+    push_snapshot(&handle, ServerSnapshot::new(InputSeq(u32::MAX), PlayerState { x: 7 }));
     step_frame_with_dt(&mut app, 0.0);
-    assert_eq!(
-        app.world
-            .resource::<PredictedState<PlayerState>>()
-            .current
-            .x,
-        7
-    );
+    assert_eq!(app.world.resource::<PredictedState<PlayerState>>().current.x, 7);
 }
 
 // ---- Test 5: input envelope wire id is stable ---------------------
@@ -380,9 +333,7 @@ fn input_envelope_message_type_id_is_stable_and_unique() {
 fn reconnect_does_not_reuse_the_previous_ack() {
     use crate::core::error::DisconnectReason;
     use crate::core::net::NetEvent;
-    use crate::prediction::bridge::{
-        LatestProcessedInput, PredictionInputAck, net_drain_prediction_input_ack,
-    };
+    use crate::prediction::bridge::{LatestProcessedInput, PredictionInputAck, net_drain_prediction_input_ack};
 
     let server = ConnectionId(1);
     let mut world = acacia_ecs::World::new();
@@ -408,19 +359,13 @@ fn reconnect_does_not_reuse_the_previous_ack() {
 
     // The next session numbers its inputs from the start, and its
     // server's first ack is taken even though it is below the old one.
-    ack_handle
-        .lock()
-        .expect("ack inbox poisoned")
-        .push_back(NetIncoming {
-            from: ConnectionId(2),
-            channel: crate::core::channel::ChannelKind::Unreliable,
-            message: PredictionInputAck {
-                last_processed_input: InputSeq(2),
-            },
-        });
+    ack_handle.lock().expect("ack inbox poisoned").push_back(NetIncoming {
+        from: ConnectionId(2),
+        channel: crate::core::channel::ChannelKind::Unreliable,
+        message: PredictionInputAck {
+            last_processed_input: InputSeq(2),
+        },
+    });
     net_drain_prediction_input_ack(&mut world);
-    assert_eq!(
-        world.resource::<LatestProcessedInput>().seq,
-        Some(InputSeq(2))
-    );
+    assert_eq!(world.resource::<LatestProcessedInput>().seq, Some(InputSeq(2)));
 }

@@ -5,8 +5,8 @@
 use std::collections::HashSet;
 
 use acacia_graph::{
-    EdgeId, GraphCompileContext, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge,
-    GraphElementId, GraphNode, GraphValue, NodeId, PropertyMap,
+    EdgeId, GraphCompileContext, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphElementId,
+    GraphNode, GraphValue, NodeId, PropertyMap,
 };
 
 use super::super::binary::{RawGraph, RawRegion, RawRegionBody, RawRegionSource, RawSource};
@@ -65,11 +65,7 @@ impl<'a> Lowering<'a, '_> {
         self.reached.insert(root.id);
         for extra in roots {
             self.reached.insert(extra.id);
-            self.node_error(
-                extra,
-                "behavior.root_duplicate",
-                "a Behavior Graph has one Root node",
-            );
+            self.node_error(extra, "behavior.root_duplicate", "a Behavior Graph has one Root node");
         }
         let root_completion = match enum_value(&root.properties, Keys::PROPERTY_COMPLETION) {
             None | Some(Keys::COMPLETION_REPEAT) => RootCompletion::Repeat,
@@ -184,10 +180,8 @@ impl<'a> Lowering<'a, '_> {
     }
 
     fn node_error(&mut self, node: &GraphNode, code: &str, message: impl Into<String>) {
-        self.out.push(
-            GraphDiagnostic::error(code.to_string(), message.into())
-                .with_element(GraphElementId::Node(node.id)),
-        );
+        self.out
+            .push(GraphDiagnostic::error(code.to_string(), message.into()).with_element(GraphElementId::Node(node.id)));
     }
 
     fn property_error(&mut self, node: &GraphNode, key: &str, code: &str, message: String) {
@@ -199,10 +193,8 @@ impl<'a> Lowering<'a, '_> {
     }
 
     fn edge_error(&mut self, edge: &GraphEdge, code: &str, message: String) {
-        self.out.push(
-            GraphDiagnostic::error(code.to_string(), message)
-                .with_element(GraphElementId::Edge(edge.id)),
-        );
+        self.out
+            .push(GraphDiagnostic::error(code.to_string(), message).with_element(GraphElementId::Edge(edge.id)));
     }
 }
 

@@ -75,17 +75,12 @@ pub(super) fn fit_table() -> Table {
                         start = entry.params;
                         row.push(entry);
                     }
-                    rows.lock()
-                        .unwrap_or_else(|poison| poison.into_inner())
-                        .push((a, row));
+                    rows.lock().unwrap_or_else(|poison| poison.into_inner()).push((a, row));
                 }
             });
         }
     });
-    for (a, row) in rows
-        .into_inner()
-        .unwrap_or_else(|poison| poison.into_inner())
-    {
+    for (a, row) in rows.into_inner().unwrap_or_else(|poison| poison.into_inner()) {
         for (t, entry) in (1..SIZE).zip(row) {
             entries[t * SIZE + a] = entry;
         }
@@ -161,11 +156,7 @@ pub(super) fn variation(a: usize, t: usize, inverse: [f64; 4], norm: f64) -> f64
 }
 
 fn clamp(params: [f64; 3]) -> [f64; 3] {
-    [
-        params[0].max(MIN_SCALE),
-        params[1].max(MIN_SCALE),
-        params[2],
-    ]
+    [params[0].max(MIN_SCALE), params[1].max(MIN_SCALE), params[2]]
 }
 
 /// basis * [[m11, 0, m13], [0, m22, 0], [0, 0, 1]].

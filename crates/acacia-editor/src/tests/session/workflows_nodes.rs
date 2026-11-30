@@ -32,9 +32,13 @@ fn session_reports_failed_asset_registration() {
     assert_eq!(result.status, EditorCommandStatus::Failed);
     assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Asset));
     assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
-    assert!(session.snapshot().console_entries.iter().any(|entry| {
-        entry.source == "assets" && entry.message.starts_with("Asset register failed:")
-    }));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| { entry.source == "assets" && entry.message.starts_with("Asset register failed:") })
+    );
 }
 
 #[test]

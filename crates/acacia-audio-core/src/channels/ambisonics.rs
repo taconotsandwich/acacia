@@ -77,15 +77,7 @@ impl AmbisonicFormat {
             let (omni, direction) = if full_range == 1 {
                 (1.0, Vec3::ZERO)
             } else if layout.stereo_pair().is_some() {
-                (
-                    0.5,
-                    Vec3::Y
-                        * if *speaker == Speaker::FrontLeft {
-                            0.5
-                        } else {
-                            -0.5
-                        },
-                )
+                (0.5, Vec3::Y * if *speaker == Speaker::FrontLeft { 0.5 } else { -0.5 })
             } else {
                 let gain = 1.0 / full_range as f32;
                 (gain, Vec3::new(position.z, -position.x, position.y) * gain)
@@ -111,11 +103,7 @@ impl AmbisonicFormat {
             let mut basis = [0.0; 4];
             basis[column] = 1.0;
             let (w, vector) = self.components(basis);
-            for (row, gain) in destination
-                .encode_frame(w, rotation * vector)
-                .into_iter()
-                .enumerate()
-            {
+            for (row, gain) in destination.encode_frame(w, rotation * vector).into_iter().enumerate() {
                 gains[row * 4 + column] = gain;
             }
         }

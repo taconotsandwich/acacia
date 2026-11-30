@@ -19,8 +19,8 @@ use super::fields::{edit_event, error, number, refusal, show_part};
 mod tree;
 
 use tree::{
-    TREE, entry_at, entry_text, insert, nest, read_entry, remove, segment, selection_word,
-    sequence, shift, ungroup, unnest, wrap,
+    TREE, entry_at, entry_text, insert, nest, read_entry, remove, segment, selection_word, sequence, shift, ungroup,
+    unnest, wrap,
 };
 pub(super) use tree::{deepest, tree_rows};
 
@@ -99,12 +99,8 @@ pub(super) fn make_playlist(event: &mut AudioEventDefinition) -> Result<(), Diag
     };
     let mut held = event.clone();
     held.instrument = playlist(segment("segment"));
-    held.validate().map_err(|reason| {
-        error(
-            "instrument",
-            format!("This event cannot become a playlist: {reason}"),
-        )
-    })?;
+    held.validate()
+        .map_err(|reason| error("instrument", format!("This event cannot become a playlist: {reason}")))?;
     event.instrument = playlist(sequence(Vec::new()));
     Ok(())
 }
@@ -174,12 +170,9 @@ pub(super) fn parameters_text(parameters: &BTreeMap<String, f32>) -> String {
 }
 
 fn parse_loops(text: &str) -> Result<u32, Diagnostic> {
-    text.trim().parse().map_err(|_| {
-        error(
-            TREE,
-            format!("'{}' is not a loop count from 0 up.", text.trim()),
-        )
-    })
+    text.trim()
+        .parse()
+        .map_err(|_| error(TREE, format!("'{}' is not a loop count from 0 up.", text.trim())))
 }
 
 fn apply_to_entry(entry: &mut PlaylistItem, id: &str, text: &str) -> Result<(), Diagnostic> {
@@ -188,10 +181,9 @@ fn apply_to_entry(entry: &mut PlaylistItem, id: &str, text: &str) -> Result<(), 
         (PlaylistItem::Group { .. }, EVENT) => {
             return Err(error(TREE, "A group plays what it holds, not an event."));
         }
-        (
-            PlaylistItem::Segment { loop_count, .. } | PlaylistItem::Group { loop_count, .. },
-            LOOPS,
-        ) => *loop_count = parse_loops(text)?,
+        (PlaylistItem::Segment { loop_count, .. } | PlaylistItem::Group { loop_count, .. }, LOOPS) => {
+            *loop_count = parse_loops(text)?
+        }
         (PlaylistItem::Segment { weight, .. } | PlaylistItem::Group { weight, .. }, WEIGHT) => {
             *weight = number(TREE, text)?;
         }
@@ -212,8 +204,8 @@ pub(super) fn apply_text(
         playlist.child.parameters = parse_parameters(text)?;
         return Ok(());
     }
-    let entry = entry_at(&mut playlist.root, selected)
-        .ok_or_else(|| error(TREE, "No entry of the playlist is selected."))?;
+    let entry =
+        entry_at(&mut playlist.root, selected).ok_or_else(|| error(TREE, "No entry of the playlist is selected."))?;
     apply_to_entry(entry, id, text)
 }
 
@@ -228,11 +220,7 @@ fn selection_of(id: &str) -> Option<SelectionMode> {
 }
 
 /// The press of a button that does not reshape the tree.
-pub(super) fn apply_click(
-    event: &mut AudioEventDefinition,
-    selected: &[usize],
-    id: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_click(event: &mut AudioEventDefinition, selected: &[usize], id: &str) -> Result<(), Diagnostic> {
     if id == MAKE {
         return make_playlist(event);
     }
@@ -315,9 +303,7 @@ impl PlaylistPanel {
                 loop_count,
                 weight,
             }) => (event.as_str(), *loop_count, *weight),
-            Some(PlaylistItem::Group {
-                loop_count, weight, ..
-            }) => ("", *loop_count, *weight),
+            Some(PlaylistItem::Group { loop_count, weight, .. }) => ("", *loop_count, *weight),
             None => return Ok(()),
         };
         host.set_text(EVENT, event)?;
@@ -326,11 +312,7 @@ impl PlaylistPanel {
     }
 
     /// Everything but the fields, which may be being typed into.
-    fn show_readouts(
-        &self,
-        host: &PanelHost<'_>,
-        event: &AudioEventDefinition,
-    ) -> Result<(), String> {
+    fn show_readouts(&self, host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
         host.set_text(NOTE, &note_text(event))?;
         let playlist = match &event.instrument {
             Instrument::Playlist(playlist) => Some(playlist),
@@ -346,11 +328,7 @@ impl PlaylistPanel {
             .into_iter()
             .enumerate()
             .map(|(key, row)| {
-                let class = if row.path == self.selected {
-                    "picked"
-                } else {
-                    ""
-                };
+                let class = if row.path == self.selected { "picked" } else { "" };
                 CollectionRecord::new(
                     key as i64,
                     vec![
@@ -362,31 +340,18 @@ impl PlaylistPanel {
             .collect();
         host.presentation.replace_collection(ROWS, &records)?;
         let entry = read_entry(&playlist.root, &self.selected);
-        show_part(
-            host,
-            SEGMENT_PART,
-            matches!(entry, Some(PlaylistItem::Segment { .. })),
-        )?;
-        show_part(
-            host,
-            GROUP_PART,
-            matches!(entry, Some(PlaylistItem::Group { .. })),
-        )?;
+        show_part(host, SEGMENT_PART, matches!(entry, Some(PlaylistItem::Segment { .. })))?;
+        show_part(host, GROUP_PART, matches!(entry, Some(PlaylistItem::Group { .. })))?;
         if let Some(PlaylistItem::Group { selection, .. }) = entry {
             host.set_text(SELECTION, &selection_text(*selection))?;
         }
         host.set_text(
             PICKED,
-            &entry.map_or_else(String::new, |entry| {
-                format!("Selected: {}", entry_text(entry))
-            }),
+            &entry.map_or_else(String::new, |entry| format!("Selected: {}", entry_text(entry))),
         )?;
         host.set_text(
             INHERITS,
-            inherits_text(
-                playlist.child.inherit_parameters,
-                playlist.child.inherit_bus,
-            ),
+            inherits_text(playlist.child.inherit_parameters, playlist.child.inherit_bus),
         )
     }
 

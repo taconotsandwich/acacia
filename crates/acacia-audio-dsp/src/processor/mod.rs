@@ -9,9 +9,7 @@ pub use spatializer::NativeSpatializerFactory;
 mod tests;
 
 use acacia_audio_core::AudioError;
-use acacia_audio_effects::{
-    DspEffect, DspEffectKind, DspParam, DspSidechain, DspValue, validate_processor_name,
-};
+use acacia_audio_effects::{DspEffect, DspEffectKind, DspParam, DspSidechain, DspValue, validate_processor_name};
 
 use native::{Instance, Registration};
 use std::sync::{Arc, atomic::Ordering};
@@ -70,8 +68,7 @@ impl NativeDspFactory {
     ) -> Result<Box<dyn DspEffect>, AudioError> {
         let bytes = size_of::<NativeDsp>() + parameters::value_storage_bytes(&self.0.parameters);
         let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;
-        let mut instance =
-            Instance::create(self.0.native.clone(), max_frames, channels, sample_rate)?;
+        let mut instance = Instance::create(self.0.native.clone(), max_frames, channels, sample_rate)?;
         let values = parameters::initial_values(&self.0.parameters);
         for (index, value) in values.iter().enumerate() {
             if !instance.set_param(index, &parameters::to_ffi(value)) {
@@ -121,8 +118,7 @@ impl DspEffect for NativeDsp {
         }
     }
     fn tail_samples(&self) -> usize {
-        self.instance
-            .frames(self.instance.registration.callbacks.tail_frames)
+        self.instance.frames(self.instance.registration.callbacks.tail_frames)
     }
     fn latency_frames(&self) -> usize {
         self.instance
@@ -192,9 +188,7 @@ impl NativeDspFactoryInternal for NativeDspFactory {
         Registration::validate(&descriptor.processor)?;
         // SAFETY: the caller keeps the descriptor pointers valid for this call.
         let parameter_bytes = unsafe { parameters::storage_bytes(descriptor)? };
-        let bytes = acacia_audio_core::memory::arc_storage_bytes::<DspDefinition>()
-            + name.len()
-            + parameter_bytes;
+        let bytes = acacia_audio_core::memory::arc_storage_bytes::<DspDefinition>() + name.len() + parameter_bytes;
         let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;
         let registration = memory.reserve(
             acacia_audio_core::AudioMemoryCategory::Dsp,

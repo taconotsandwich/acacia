@@ -1,6 +1,5 @@
 use acacia_rhi::{
-    CompositeAlphaMode, PresentMode, RhiError, RhiResult, SurfaceCapabilities, TextureFormat,
-    TextureUsages,
+    CompositeAlphaMode, PresentMode, RhiError, RhiResult, SurfaceCapabilities, TextureFormat, TextureUsages,
 };
 use ash::vk;
 
@@ -99,20 +98,14 @@ pub(super) fn translate_capabilities(
     present_modes: &[vk::PresentModeKHR],
 ) -> SurfaceCapabilities {
     let mut translated_formats = Vec::new();
-    for format in formats
-        .iter()
-        .filter_map(|format| rhi_surface_format(format.format))
-    {
+    for format in formats.iter().filter_map(|format| rhi_surface_format(format.format)) {
         if !translated_formats.contains(&format) {
             translated_formats.push(format);
         }
     }
 
     let mut translated_present_modes = Vec::new();
-    for mode in present_modes
-        .iter()
-        .filter_map(|mode| rhi_present_mode(*mode))
-    {
+    for mode in present_modes.iter().filter_map(|mode| rhi_present_mode(*mode)) {
         if !translated_present_modes.contains(&mode) {
             translated_present_modes.push(mode);
         }
@@ -177,11 +170,7 @@ pub(super) const fn clamp_image_count(requested: u32, minimum: u32, maximum: u32
     } else {
         maximum
     };
-    let requested = if requested < minimum {
-        minimum
-    } else {
-        requested
-    };
+    let requested = if requested < minimum { minimum } else { requested };
     if requested > upper { upper } else { requested }
 }
 
@@ -193,10 +182,7 @@ pub(super) const fn image_count_for_latency(frame_latency: u32) -> u32 {
     }
 }
 
-pub(super) const fn select_extent(
-    capabilities: vk::SurfaceCapabilitiesKHR,
-    requested: vk::Extent2D,
-) -> vk::Extent2D {
+pub(super) const fn select_extent(capabilities: vk::SurfaceCapabilitiesKHR, requested: vk::Extent2D) -> vk::Extent2D {
     if capabilities.current_extent.width != u32::MAX {
         capabilities.current_extent
     } else {
@@ -230,10 +216,7 @@ pub(super) fn acquired_image(result: Result<(u32, bool), vk::Result>) -> RhiResu
 }
 
 const ALPHA_MODES: [(vk::CompositeAlphaFlagsKHR, CompositeAlphaMode); 4] = [
-    (
-        vk::CompositeAlphaFlagsKHR::OPAQUE,
-        CompositeAlphaMode::Opaque,
-    ),
+    (vk::CompositeAlphaFlagsKHR::OPAQUE, CompositeAlphaMode::Opaque),
     (
         vk::CompositeAlphaFlagsKHR::PRE_MULTIPLIED,
         CompositeAlphaMode::Premultiplied,
@@ -242,10 +225,7 @@ const ALPHA_MODES: [(vk::CompositeAlphaFlagsKHR, CompositeAlphaMode); 4] = [
         vk::CompositeAlphaFlagsKHR::POST_MULTIPLIED,
         CompositeAlphaMode::PostMultiplied,
     ),
-    (
-        vk::CompositeAlphaFlagsKHR::INHERIT,
-        CompositeAlphaMode::Inherit,
-    ),
+    (vk::CompositeAlphaFlagsKHR::INHERIT, CompositeAlphaMode::Inherit),
 ];
 
 const SURFACE_USAGES: [(TextureUsages, vk::ImageUsageFlags); 5] = [
@@ -253,10 +233,7 @@ const SURFACE_USAGES: [(TextureUsages, vk::ImageUsageFlags); 5] = [
     (TextureUsages::COPY_DST, vk::ImageUsageFlags::TRANSFER_DST),
     (TextureUsages::TEXTURE_BINDING, vk::ImageUsageFlags::SAMPLED),
     (TextureUsages::STORAGE_BINDING, vk::ImageUsageFlags::STORAGE),
-    (
-        TextureUsages::RENDER_ATTACHMENT,
-        vk::ImageUsageFlags::COLOR_ATTACHMENT,
-    ),
+    (TextureUsages::RENDER_ATTACHMENT, vk::ImageUsageFlags::COLOR_ATTACHMENT),
 ];
 
 #[cfg(test)]

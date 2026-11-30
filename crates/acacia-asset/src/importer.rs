@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::AssetKey;
 use crate::error::AssetRegistryError;
 use crate::import_action::{
-    ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportValidateSettingsRequest, ImporterImplementation,
+    ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportValidateSettingsRequest,
+    ImporterImplementation,
 };
 use crate::importer_settings::{ImporterSettings, ImporterSettingsSchema};
 use crate::registry::{AssetRegistry, RegistryEntry};
@@ -19,9 +19,7 @@ mod source_scope;
 mod validation;
 pub(crate) use validation::is_canonical_importer_token;
 use validation::validate_importer_metadata;
-pub use validation::{
-    ImporterCatalogError, normalize_importer_extension, validate_engine_identity,
-};
+pub use validation::{ImporterCatalogError, normalize_importer_extension, validate_engine_identity};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -66,10 +64,7 @@ impl ImporterMetadata {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImporterDeclarationFields",
-    into = "ImporterDeclarationFields"
-)]
+#[serde(try_from = "ImporterDeclarationFields", into = "ImporterDeclarationFields")]
 pub struct ImporterDeclaration {
     metadata: ImporterMetadata,
     settings_schema: ImporterSettingsSchema,
@@ -131,10 +126,7 @@ impl From<ImporterDeclaration> for ImporterDeclarationFields {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(
-    try_from = "ImporterCatalogEntryFields",
-    into = "ImporterCatalogEntryFields"
-)]
+#[serde(try_from = "ImporterCatalogEntryFields", into = "ImporterCatalogEntryFields")]
 pub struct ImporterCatalogEntry {
     declaration: ImporterDeclaration,
     implementation: ImporterImplementation,
@@ -204,12 +196,8 @@ impl TryFrom<ImporterCatalogEntryFields> for ImporterCatalogEntry {
     type Error = ImporterCatalogError;
 
     fn try_from(fields: ImporterCatalogEntryFields) -> Result<Self, Self::Error> {
-        Self::new(
-            fields.declaration,
-            fields.implementation,
-            fields.engine_identity,
-        )?
-        .with_editor_only_extensions(fields.editor_only_extensions)
+        Self::new(fields.declaration, fields.implementation, fields.engine_identity)?
+            .with_editor_only_extensions(fields.editor_only_extensions)
     }
 }
 
@@ -296,9 +284,10 @@ impl ImporterCatalog {
         tolerate_unbound: bool,
     ) -> Result<Vec<String>, AssetRegistryError> {
         self.validate_registry_entries(
-            registry.all_entries().iter().filter(|entry| {
-                target.role() == crate::ImportRole::Editor || !entry.key().is_editor_only()
-            }),
+            registry
+                .all_entries()
+                .iter()
+                .filter(|entry| target.role() == crate::ImportRole::Editor || !entry.key().is_editor_only()),
             tolerate_unbound,
         )
     }
@@ -317,10 +306,7 @@ impl ImporterCatalog {
         Ok(skipped)
     }
 
-    pub fn materialize_registry_defaults(
-        &self,
-        registry: &mut AssetRegistry,
-    ) -> Result<usize, AssetRegistryError> {
+    pub fn materialize_registry_defaults(&self, registry: &mut AssetRegistry) -> Result<usize, AssetRegistryError> {
         let mut updates = Vec::new();
         for entry in registry.all_entries() {
             if entry.key.scheme() != "project" || entry.key.fragment().is_some() {
@@ -363,17 +349,13 @@ impl ImporterCatalog {
         self.validate_registry_entries(registry.all_entries(), true)
     }
 
-    pub fn is_registry_entry_unbound(
-        &self,
-        entry: &RegistryEntry,
-    ) -> Result<bool, AssetRegistryError> {
+    pub fn is_registry_entry_unbound(&self, entry: &RegistryEntry) -> Result<bool, AssetRegistryError> {
         self.classify_registry_entry(entry)
             .map(|classification| classification == RegistryEntryValidation::UnboundImporter)
     }
 
     pub fn validate_registry_entry(&self, entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
-        self.validate_registry_entry_for_mode(entry, false)
-            .map(|_| ())
+        self.validate_registry_entry_for_mode(entry, false).map(|_| ())
     }
 
     fn validate_registry_entry_for_mode(
@@ -398,10 +380,7 @@ impl ImporterCatalog {
         }
     }
 
-    fn classify_registry_entry(
-        &self,
-        entry: &RegistryEntry,
-    ) -> Result<RegistryEntryValidation, AssetRegistryError> {
+    fn classify_registry_entry(&self, entry: &RegistryEntry) -> Result<RegistryEntryValidation, AssetRegistryError> {
         if entry.key.scheme() != "project" || entry.key.fragment().is_some() {
             if entry.importer.is_some() {
                 return Err(AssetRegistryError::Import(format!(
@@ -441,13 +420,11 @@ impl ImporterCatalog {
                 Ok(RegistryEntryValidation::Valid)
             }
             (Some(_), None) => Ok(RegistryEntryValidation::UnboundImporter),
-            (None, Some(owner)) if self.claims_source(owner, path) => {
-                Err(AssetRegistryError::Import(format!(
-                    "importable source '{}' is missing its '{}' importer binding",
-                    entry.path,
-                    owner.metadata().id
-                )))
-            }
+            (None, Some(owner)) if self.claims_source(owner, path) => Err(AssetRegistryError::Import(format!(
+                "importable source '{}' is missing its '{}' importer binding",
+                entry.path,
+                owner.metadata().id
+            ))),
             (None, _) => Ok(RegistryEntryValidation::Valid),
         }
     }
@@ -465,12 +442,7 @@ impl ImporterCatalog {
         let importer_id = entry
             .importer
             .as_ref()
-            .ok_or_else(|| {
-                AssetRegistryError::Import(format!(
-                    "asset '{}' is not owned by an importer",
-                    entry.path
-                ))
-            })?
+            .ok_or_else(|| AssetRegistryError::Import(format!("asset '{}' is not owned by an importer", entry.path)))?
             .importer_id()
             .to_owned();
         let owner = self
@@ -478,9 +450,7 @@ impl ImporterCatalog {
             .iter()
             .find(|entry| entry.metadata().id == importer_id)
             .expect("validated importer binding must resolve through this catalog");
-        let settings = owner
-            .settings_schema()
-            .materialize_optional_defaults(&settings)?;
+        let settings = owner.settings_schema().materialize_optional_defaults(&settings)?;
         registry.replace_validated_importer_settings(id, &importer_id, settings)
     }
 
@@ -490,30 +460,18 @@ impl ImporterCatalog {
         path: &str,
         type_name: impl Into<String>,
     ) -> Result<AssetId, AssetRegistryError> {
-        let owner = self.entry_for_source(Path::new(path)).ok_or_else(|| {
-            AssetRegistryError::Import(format!("source '{path}' has no importer catalog owner"))
-        })?;
-        let binding = crate::ImporterBinding::new(
-            owner.metadata().id.clone(),
-            owner.settings_schema().defaults(),
-        )?;
+        let owner = self
+            .entry_for_source(Path::new(path))
+            .ok_or_else(|| AssetRegistryError::Import(format!("source '{path}' has no importer catalog owner")))?;
+        let binding = crate::ImporterBinding::new(owner.metadata().id.clone(), owner.settings_schema().defaults())?;
         registry.register_imported_source(path, type_name, binding)
     }
 
-    pub fn default_binding_for_source(
-        &self,
-        path: &Path,
-    ) -> Result<crate::ImporterBinding, AssetRegistryError> {
+    pub fn default_binding_for_source(&self, path: &Path) -> Result<crate::ImporterBinding, AssetRegistryError> {
         let owner = self.entry_for_source(path).ok_or_else(|| {
-            AssetRegistryError::Import(format!(
-                "source '{}' has no importer catalog owner",
-                path.display()
-            ))
+            AssetRegistryError::Import(format!("source '{}' has no importer catalog owner", path.display()))
         })?;
-        crate::ImporterBinding::new(
-            owner.metadata().id.clone(),
-            owner.settings_schema().defaults(),
-        )
+        crate::ImporterBinding::new(owner.metadata().id.clone(), owner.settings_schema().defaults())
     }
 
     pub fn configure_imported_source(
@@ -576,16 +534,12 @@ pub trait Importer: Send + Sync + 'static {
 
     fn settings_schema(&self) -> ImporterSettingsSchema;
 
-    fn validate_settings(
-        &self,
-        request: &ImportValidateSettingsRequest,
-    ) -> Result<(), AssetRegistryError> {
+    fn validate_settings(&self, request: &ImportValidateSettingsRequest) -> Result<(), AssetRegistryError> {
         self.settings_schema().validate(&request.settings)?;
         Ok(())
     }
 
-    fn analyze(&self, request: &ImportAnalyzeRequest)
-    -> Result<ImportAnalysis, AssetRegistryError>;
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError>;
 
     /// Executes one import action.
     ///

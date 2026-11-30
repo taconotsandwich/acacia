@@ -45,28 +45,18 @@ fn lightmap_uvs_upload_in_the_canonical_surface_stream() {
         .vertex_buffer;
     let buffer = buffers.get(stream).expect("the vertex buffer is live");
     let expected = lit.get().expect("loaded mesh").interleaved_vertex_data();
-    let bytes = pollster::block_on(gpu.read_buffer(buffer, 0..expected.len() as u64, None))
-        .expect("the stream reads back");
+    let bytes =
+        pollster::block_on(gpu.read_buffer(buffer, 0..expected.len() as u64, None)).expect("the stream reads back");
     assert_eq!(bytes, expected);
     let vertices = bytemuck::cast_slice::<u8, acacia_mesh::SurfaceVertex>(&bytes);
     assert_eq!(
-        vertices
-            .iter()
-            .map(|vertex| vertex.lightmap_uv)
-            .collect::<Vec<_>>(),
+        vertices.iter().map(|vertex| vertex.lightmap_uv).collect::<Vec<_>>(),
         lightmap
     );
 
     let plain_data = plain.get().expect("loaded mesh").surface_vertices();
-    assert!(
-        plain_data
-            .iter()
-            .all(|vertex| vertex.lightmap_uv == [0.0; 2])
-    );
+    assert!(plain_data.iter().all(|vertex| vertex.lightmap_uv == [0.0; 2]));
 
     assert!(store.remove(lit.id(), &mut buffers));
-    assert!(
-        buffers.get(stream).is_err(),
-        "removing the mesh releases its stream"
-    );
+    assert!(buffers.get(stream).is_err(), "removing the mesh releases its stream");
 }

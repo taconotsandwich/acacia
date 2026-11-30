@@ -3,12 +3,11 @@ use std::collections::BTreeMap;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::managed_dispatch::{
-    DispatchControlBatch, dispatch_controls, dispatch_reference_retirements,
-    has_managed_dispatch_callback,
+    DispatchControlBatch, dispatch_controls, dispatch_reference_retirements, has_managed_dispatch_callback,
 };
 use acacia_scripting_core::script_teardown::{
-    ScriptTeardownObserverInstalled, fire_entity_reference_teardown, fire_entity_script_teardown,
-    fire_script_teardown, with_script_entity_retiring,
+    ScriptTeardownObserverInstalled, fire_entity_reference_teardown, fire_entity_script_teardown, fire_script_teardown,
+    with_script_entity_retiring,
 };
 use {
     acacia_script_fields::{GCHandle, PendingScriptFields, ScriptReferenceTable},
@@ -47,16 +46,12 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
     }
     let no_spawned_entities = BTreeMap::new();
     for mut despawn in despawns {
-        let observer_installed = world
-            .get_resource::<ScriptTeardownObserverInstalled>()
-            .is_some();
+        let observer_installed = world.get_resource::<ScriptTeardownObserverInstalled>().is_some();
         if despawn.physical_removed {
             if !observer_installed {
                 with_script_entity_retiring(world, despawn.entity, |world| {
                     fire_entity_script_teardown(world, despawn.entity);
-                    world
-                        .resource_mut::<ManagedScriptStore>()
-                        .remove_entity(despawn.entity);
+                    world.resource_mut::<ManagedScriptStore>().remove_entity(despawn.entity);
                     fire_entity_reference_teardown(world, despawn.entity)
                         .expect("reference teardown failed after cleanup preflight");
                     dispatch_controls(
@@ -80,8 +75,7 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
             .resource_mut::<NetworkEntityMappings>()
             .release_inbound(peer, despawn.network_id, InboundEntityDomain::EcsIr)
             .expect("despawn mapping changed after commit preflight");
-        if release.entity != despawn.entity || release.physical_removed != despawn.physical_removed
-        {
+        if release.entity != despawn.entity || release.physical_removed != despawn.physical_removed {
             panic!("despawn mapping changed after commit preflight");
         }
     }
@@ -172,13 +166,8 @@ fn commit_entity_plan(
                 .resource::<super::super::script::NativeScriptReplication>()
                 .registry
                 .clone();
-            acacia_script_rs::detach_native_script(
-                world,
-                &registry,
-                entity,
-                ScriptTypeId(removal.script_type_id),
-            )
-            .expect("native script removal failed after commit preflight");
+            acacia_script_rs::detach_native_script(world, &registry, entity, ScriptTypeId(removal.script_type_id))
+                .expect("native script removal failed after commit preflight");
             continue;
         }
         fire_script_teardown(world, entity, removal.script_type_id);
@@ -186,19 +175,12 @@ fn commit_entity_plan(
             .resource_mut::<ManagedScriptStore>()
             .remove(entity, ScriptTypeId(removal.script_type_id))
             .expect("removed script storage disappeared after commit preflight");
-        acacia_scripting_core::managed_component::remove(
-            world,
-            entity,
-            ScriptTypeId(removal.script_type_id),
-        );
+        acacia_scripting_core::managed_component::remove(world, entity, ScriptTypeId(removal.script_type_id));
     }
     for storage in entity_plan.storage_writes {
         let (fixed_fields, callback_mask) = match storage.value {
             #[cfg(feature = "native-script-replication")]
-            ScriptStorageValue::Native {
-                component,
-                instance,
-            } => {
+            ScriptStorageValue::Native { component, instance } => {
                 world
                     .add_boxed_component_by_id(entity, component, instance)
                     .expect("native script insertion failed after commit preflight");
@@ -211,12 +193,7 @@ fn commit_entity_plan(
         };
         let script_type_id = ScriptTypeId(storage.script_type_id);
         if storage.insert {
-            acacia_scripting_core::managed_component::attach(
-                world,
-                entity,
-                script_type_id,
-                storage.enabled,
-            );
+            acacia_scripting_core::managed_component::attach(world, entity, script_type_id, storage.enabled);
         }
         let store = world.resource_mut::<ManagedScriptStore>();
         if storage.insert {
@@ -248,9 +225,7 @@ fn commit_entity_plan(
             if let Some(dynamic) = store.dynamic_fields_mut(entity) {
                 *dynamic = entity_plan.dynamic;
             } else if !entity_plan.dynamic.is_empty() {
-                panic!(
-                    "dynamic script storage has no owning managed scripts after commit preflight"
-                );
+                panic!("dynamic script storage has no owning managed scripts after commit preflight");
             }
         }
     }

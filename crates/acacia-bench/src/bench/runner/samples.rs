@@ -1,11 +1,6 @@
 use super::*;
 
-pub(super) fn mark_failed(
-    target: &BenchmarkTarget,
-    cases: &[&str],
-    reason: &str,
-    samples: &mut Vec<Sample>,
-) {
+pub(super) fn mark_failed(target: &BenchmarkTarget, cases: &[&str], reason: &str, samples: &mut Vec<Sample>) {
     for sample in &mut *samples {
         if within_cases(&sample.id, cases) {
             sample.failed.get_or_insert_with(|| reason.into());
@@ -60,14 +55,7 @@ pub(super) fn unqualified(target: &BenchmarkTarget, cases: &[&str], reason: &str
     for bound in target
         .bounds
         .iter()
-        .map(|bound| {
-            (
-                bound.case.as_str(),
-                bound.metric.clone(),
-                bound.maximum,
-                bound.minimum,
-            )
-        })
+        .map(|bound| (bound.case.as_str(), bound.metric.clone(), bound.maximum, bound.minimum))
         .chain(
             target
                 .required_outputs
@@ -99,15 +87,13 @@ pub(super) fn unqualified(target: &BenchmarkTarget, cases: &[&str], reason: &str
     }
 }
 
-pub(super) fn validate(
-    target: &BenchmarkTarget,
-    cases: &[&str],
-    batch: &Batch,
-) -> Result<(), String> {
+pub(super) fn validate(target: &BenchmarkTarget, cases: &[&str], batch: &Batch) -> Result<(), String> {
     for case in cases {
-        if !batch.samples.iter().any(|sample| {
-            within_cases(&sample.id, &[*case]) && sample.metric == metric(target, case)
-        }) {
+        if !batch
+            .samples
+            .iter()
+            .any(|sample| within_cases(&sample.id, &[*case]) && sample.metric == metric(target, case))
+        {
             return Err(format!(
                 "{}: missing required measurement {case} ({:?})",
                 target.id,
@@ -143,10 +129,7 @@ pub(super) fn validate(
     }
     for sample in &batch.samples {
         if !within_cases(&sample.id, cases) {
-            return Err(format!(
-                "{} emitted an unregistered case {}",
-                target.id, sample.id
-            ));
+            return Err(format!("{} emitted an unregistered case {}", target.id, sample.id));
         }
     }
     Ok(())

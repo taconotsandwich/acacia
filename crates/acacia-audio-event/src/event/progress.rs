@@ -42,14 +42,7 @@ impl AudioEvents {
                 std::mem::swap(&mut instance.voices, &mut request.old);
             }
             instance.transition = previous.value.take();
-            self.update_progress(
-                id,
-                instance,
-                mixer,
-                source_end.unwrap_or(sample),
-                rate,
-                count,
-            );
+            self.update_progress(id, instance, mixer, source_end.unwrap_or(sample), rate, count);
             previous.value = instance.transition.take();
             request.previous = previous.value.is_some().then_some(previous);
             if request.start.is_some() {
@@ -83,9 +76,7 @@ impl AudioEvents {
         }
         instance.seek = saved_seek;
         if let Some(start) = start {
-            instance
-                .retiring
-                .extend_reserved(request.instrument_voice.take());
+            instance.retiring.extend_reserved(request.instrument_voice.take());
             if request.overlaps() {
                 instance.retiring.extend_reserved(
                     request
@@ -157,9 +148,7 @@ impl AudioEvents {
             // timeline follows output time, including gaps between emissions.
             let last = instance.last_sample.replace(sample).unwrap_or(sample);
             let previous = instance.timeline;
-            let complete = instance.spawned >= count
-                || instance.key_off
-                || instance.state == EventState::Stopping;
+            let complete = instance.spawned >= count || instance.key_off || instance.state == EventState::Stopping;
             let endpoint = if complete
                 && !instance.voices.is_empty()
                 && instance
@@ -190,9 +179,7 @@ impl AudioEvents {
                 .start_at
                 .as_ref()
                 .filter(|_| !paused)
-                .map_or(0, |start| {
-                    endpoint.saturating_sub(last.max(start.dsp_sample()))
-                });
+                .map_or(0, |start| endpoint.saturating_sub(last.max(start.dsp_sample())));
             let elapsed = frames as f64 / rate;
             if matches!(instance.definition.instrument, Instrument::Layered { .. }) {
                 let emit_notices = instance.seek.is_none();
@@ -218,8 +205,7 @@ impl AudioEvents {
                     {
                         continue;
                     }
-                    let action = (marker.index as usize)
-                        .checked_sub(instance.definition.timeline.markers.len());
+                    let action = (marker.index as usize).checked_sub(instance.definition.timeline.markers.len());
                     if let Some(action) = action {
                         if instance.seek.is_none() {
                             instance.timeline_actions.push(action, marker.dsp_sample);
@@ -233,9 +219,7 @@ impl AudioEvents {
                     }
                 }
                 let dropped = voice.monitor.dropped_markers();
-                if dropped > voice.dropped_markers
-                    && !instance.definition.timeline.actions.is_empty()
-                {
+                if dropped > voice.dropped_markers && !instance.definition.timeline.actions.is_empty() {
                     instance.timeline_actions.lost_markers();
                 }
                 self.notices
@@ -247,9 +231,11 @@ impl AudioEvents {
             delta
         };
         if matches!(instance.state, EventState::Playing | EventState::Sustaining) {
-            instance.state = if instance.voices.iter().any(|voice| {
-                voice.monitor.sustaining() && !voice.monitor.read().state.is_terminal()
-            }) {
+            instance.state = if instance
+                .voices
+                .iter()
+                .any(|voice| voice.monitor.sustaining() && !voice.monitor.read().state.is_terminal())
+            {
                 EventState::Sustaining
             } else {
                 EventState::Playing

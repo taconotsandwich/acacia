@@ -7,9 +7,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-};
+use acacia_asset::{AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult};
 use acacia_audio_core::AudioError;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::definition::AudioEventLoader;
@@ -27,8 +25,7 @@ use toml::de::{DeTable, DeValue};
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed::write_typed_acaciadata;
 use acacia_import_core::typed_data::{
-    FieldReference, TypedDataImporter, field_error, import_analysis, resolve_references,
-    resolved_reference,
+    FieldReference, TypedDataImporter, field_error, import_analysis, resolve_references, resolved_reference,
 };
 
 pub(super) fn importers() -> Vec<Arc<dyn TypedDataImporter>> {
@@ -167,10 +164,7 @@ impl<T: AudioDocument> TypedDataImporter for DocumentImporter<T> {
         T::TYPE_NAME
     }
 
-    fn references(
-        &self,
-        source: AcaciaDataSource<'_>,
-    ) -> Result<Vec<FieldReference>, AssetRegistryError> {
+    fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {
         let mut document = read_document::<T>(&source)?;
         Ok(field_references(&mut document, source.text()))
     }
@@ -216,8 +210,8 @@ impl<T: AudioDocument> TypedDataImporter for DocumentImporter<T> {
             let id = resolved_reference(request, field_of(&fields, reference), reference)?;
             *reference = id.to_string();
         }
-        let value = acacia_binary::to_value(&document)
-            .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
+        let value =
+            acacia_binary::to_value(&document).map_err(|error| AssetRegistryError::Import(error.to_string()))?;
         write_typed_acaciadata(request, T::TYPE_NAME.to_string(), value)
     }
 }
@@ -226,8 +220,7 @@ impl<T: AudioDocument> TypedDataImporter for DocumentImporter<T> {
 /// source text so a failure keeps the span that names its field.
 fn read_document<T: AudioDocument>(source: &AcaciaDataSource<'_>) -> Result<T, AssetRegistryError> {
     let text = source.text();
-    let document =
-        toml::from_str::<T>(text).map_err(|error| parse_error(source.path(), text, &error))?;
+    let document = toml::from_str::<T>(text).map_err(|error| parse_error(source.path(), text, &error))?;
     document
         .check()
         .map_err(|error| validation_error(source.path(), error))?;
@@ -248,10 +241,7 @@ fn field_references<T: AudioDocument>(document: &mut T, text: &str) -> Vec<Field
 /// the key that identifies it however it is named, its path, and the event.
 /// Anything else, or a source that does not read as an event, nests nothing
 /// here and is its own import's to judge.
-fn project_event(
-    request: &ImportAnalyzeRequest,
-    reference: &str,
-) -> Option<(String, PathBuf, AudioEventDefinition)> {
+fn project_event(request: &ImportAnalyzeRequest, reference: &str) -> Option<(String, PathBuf, AudioEventDefinition)> {
     let id = request.resolve_asset_reference(reference)?;
     let key = request
         .asset_ids_by_key()
@@ -260,8 +250,7 @@ fn project_event(
     if key.scheme() != "project" || key.fragment().is_some() {
         return None;
     }
-    let path =
-        Path::new(request.asset_root()).join(key.path_without_scheme().strip_prefix("assets/")?);
+    let path = Path::new(request.asset_root()).join(key.path_without_scheme().strip_prefix("assets/")?);
     let text = fs::read_to_string(&path).ok()?;
     let source = AcaciaDataSource::parse(path.to_str()?, &text).ok()?;
     if source.type_name().ok()? != AudioEventDefinition::TYPE_NAME {
@@ -274,10 +263,7 @@ fn project_event(
 /// What `reference` imported to, read by the loader the runtime reads an event
 /// with, which fails on anything else. `None` for one not imported yet, which
 /// is left to the checks of references.
-fn imported_event(
-    request: &ImportExecuteRequest,
-    reference: &str,
-) -> Option<Result<AudioEventDefinition, AssetError>> {
+fn imported_event(request: &ImportExecuteRequest, reference: &str) -> Option<Result<AudioEventDefinition, AssetError>> {
     let id = request.resolve_asset_reference(reference)?;
     let bytes = request.read_asset_dependency(id).ok()?;
     Some(AudioEventLoader.load(&bytes, &mut LoadContext::new(id)))
@@ -310,12 +296,10 @@ fn parse_error(path: &str, text: &str, error: &toml::de::Error) -> AssetRegistry
 
 fn validation_error(path: &str, error: AudioError) -> AssetRegistryError {
     match error {
-        AudioError::InvalidEvent(message) => {
-            match split_field(&message).or_else(|| split_nested_field(&message)) {
-                Some((field, reason)) => field_error(field, reason),
-                None => AssetRegistryError::Import(format!("{path}: {message}")),
-            }
-        }
+        AudioError::InvalidEvent(message) => match split_field(&message).or_else(|| split_nested_field(&message)) {
+            Some((field, reason)) => field_error(field, reason),
+            None => AssetRegistryError::Import(format!("{path}: {message}")),
+        },
         AudioError::InvalidParameter { name, reason } => field_error(name, reason),
         other => AssetRegistryError::Import(format!("{path}: {other}")),
     }
@@ -323,9 +307,7 @@ fn validation_error(path: &str, error: AudioError) -> AssetRegistryError {
 
 /// `field: reason`, the convention of audio validation messages.
 fn split_field(message: &str) -> Option<(&str, &str)> {
-    message
-        .split_once(": ")
-        .filter(|(field, _)| is_field_path(field))
+    message.split_once(": ").filter(|(field, _)| is_field_path(field))
 }
 
 /// `field.reason`, which a parent's field prefix makes of a child's message
@@ -388,11 +370,7 @@ fn join(prefix: &str, key: &str) -> String {
     }
 }
 
-fn visit_table(
-    table: &DeTable<'_>,
-    prefix: &str,
-    visit: &mut impl FnMut(&str, Range<usize>, usize),
-) {
+fn visit_table(table: &DeTable<'_>, prefix: &str, visit: &mut impl FnMut(&str, Range<usize>, usize)) {
     for (key, value) in table {
         visit_value(&join(prefix, key.get_ref()), value, 0, visit);
     }
@@ -422,11 +400,7 @@ fn visit_strings(table: &DeTable<'_>, prefix: &str, fields: &mut Vec<(String, St
     }
 }
 
-fn visit_string_value(
-    path: String,
-    value: &toml::Spanned<DeValue<'_>>,
-    fields: &mut Vec<(String, String)>,
-) {
+fn visit_string_value(path: String, value: &toml::Spanned<DeValue<'_>>, fields: &mut Vec<(String, String)>) {
     match value.get_ref() {
         DeValue::String(text) => fields.push((path, text.to_string())),
         DeValue::Table(table) => visit_strings(table, &path, fields),

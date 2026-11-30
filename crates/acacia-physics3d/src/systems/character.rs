@@ -51,10 +51,7 @@ fn aggregate_character_motions(buffer: &mut CharacterMotionBuffer3D) {
 #[doc(hidden)]
 pub fn shape_to_query(shape: &CharacterShape3D) -> QueryShape3D {
     match shape {
-        CharacterShape3D::Capsule {
-            half_height,
-            radius,
-        } => QueryShape3D::Capsule {
+        CharacterShape3D::Capsule { half_height, radius } => QueryShape3D::Capsule {
             half_height: *half_height,
             radius: *radius,
         },
@@ -148,18 +145,8 @@ pub fn resolve_motion(
 
             if flags.contains(CollisionFlags3D::SIDES) && controller.step_height > 0.0 {
                 let step_up = Vec3::Y * controller.step_height;
-                let step_hit = physics_world.shapecast(
-                    &query_shape,
-                    position + step_up,
-                    dir,
-                    dist,
-                    controller.layers,
-                );
-                if step_hit.is_none()
-                    || step_hit
-                        .as_ref()
-                        .is_some_and(|h| h.distance > safe_dist + 0.01)
-                {
+                let step_hit = physics_world.shapecast(&query_shape, position + step_up, dir, dist, controller.layers);
+                if step_hit.is_none() || step_hit.as_ref().is_some_and(|h| h.distance > safe_dist + 0.01) {
                     let step_forward = position + step_up + dir * dist.min(0.5);
                     let ground_check = physics_world.shapecast(
                         &query_shape,
@@ -235,10 +222,7 @@ pub fn character_move(
     aggregate_character_motions(&mut motion_buffer);
 
     for (entity, controller, transform) in query.iter_mut() {
-        let motion = motion_buffer
-            .motion_map
-            .remove(&entity)
-            .unwrap_or(Vec3::ZERO);
+        let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec3::ZERO);
 
         let (new_position, flags, ground_entity, ground_normal) =
             resolve_motion(controller, transform.position, motion, &physics_world);
@@ -266,12 +250,7 @@ pub fn character_move(
 /// reading a disabled controller see no motion and no ground instead of the
 /// last resolved frame.
 pub fn character_clear_deactivated(
-    mut controllers: Query<
-        '_,
-        &'static mut CharacterController3D,
-        IncludeInactive,
-        Deactivated<CharacterController3D>,
-    >,
+    mut controllers: Query<'_, &'static mut CharacterController3D, IncludeInactive, Deactivated<CharacterController3D>>,
 ) {
     for (_, controller) in controllers.iter_mut() {
         controller.is_grounded = false;

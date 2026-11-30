@@ -34,18 +34,10 @@ struct TextInputSessions {
 
 impl Resource for TextInputSessions {}
 
-fn area_from_ffi(
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    has_area: u8,
-) -> Result<Option<[f32; 4]>, StatusCode> {
+fn area_from_ffi(x: f32, y: f32, width: f32, height: f32, has_area: u8) -> Result<Option<[f32; 4]>, StatusCode> {
     match has_area {
         0 => Ok(None),
-        1 if [x, y, width, height].iter().all(|value| value.is_finite()) => {
-            Ok(Some([x, y, width, height]))
-        }
+        1 if [x, y, width, height].iter().all(|value| value.is_finite()) => Ok(Some([x, y, width, height])),
         1 => {
             set_last_error("text input candidate area must be finite");
             Err(StatusCode::InvalidArgument)
@@ -76,10 +68,7 @@ fn with_sessions<T>(f: impl FnOnce(&mut TextInputSessions) -> T) -> Result<T, St
 
 fn settle(world: &mut World) {
     let sessions = world.resource::<TextInputSessions>();
-    let blocks = sessions
-        .open
-        .iter()
-        .any(|session| session.blocks_gameplay_keys);
+    let blocks = sessions.open.iter().any(|session| session.blocks_gameplay_keys);
     let claimed = !sessions.open.is_empty();
     #[cfg(feature = "window")]
     let claim = claimed.then(|| acacia_window::TextInputClaim {
@@ -87,12 +76,7 @@ fn settle(world: &mut World) {
             .open
             .last()
             .and_then(|session| session.candidate_area)
-            .map(|[x, y, width, height]| acacia_window::WindowCandidateArea {
-                x,
-                y,
-                width,
-                height,
-            }),
+            .map(|[x, y, width, height]| acacia_window::WindowCandidateArea { x, y, width, height }),
     });
     drop(sessions);
     if let Some(input) = world.get_resource_mut::<InputResource>() {
@@ -164,12 +148,8 @@ pub extern "C" fn acacia_input_text_session_set_candidate_area(
         Ok(area) => area,
         Err(status) => return status,
     };
-    with_sessions(|sessions| {
-        match sessions
-            .open
-            .iter_mut()
-            .find(|session| session.handle == handle)
-        {
+    with_sessions(
+        |sessions| match sessions.open.iter_mut().find(|session| session.handle == handle) {
             Some(session) => {
                 session.candidate_area = candidate_area;
                 StatusCode::Ok
@@ -178,8 +158,8 @@ pub extern "C" fn acacia_input_text_session_set_candidate_area(
                 set_last_error("text input session is not open");
                 StatusCode::InvalidHandle
             }
-        }
-    })
+        },
+    )
     .unwrap_or_else(|status| status)
 }
 
@@ -204,9 +184,7 @@ pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode {
     with_sessions(|sessions| {
-        sessions
-            .open
-            .retain(|session| session.generation != generation);
+        sessions.open.retain(|session| session.generation != generation);
         StatusCode::Ok
     })
     .unwrap_or_else(|status| status)

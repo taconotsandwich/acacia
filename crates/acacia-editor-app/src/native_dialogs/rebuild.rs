@@ -39,9 +39,7 @@ pub(super) fn description(reason: &str) -> String {
 pub(super) fn decision(response: rfd::MessageDialogResult) -> RebuildDecision {
     match response {
         rfd::MessageDialogResult::Custom(label) if label == BUILD => RebuildDecision::Build,
-        rfd::MessageDialogResult::Custom(label) if label == PLAY_ANYWAY => {
-            RebuildDecision::PlayAnyway
-        }
+        rfd::MessageDialogResult::Custom(label) if label == PLAY_ANYWAY => RebuildDecision::PlayAnyway,
         rfd::MessageDialogResult::Custom(label) if label == CANCEL => RebuildDecision::Cancel,
         response => {
             tracing::error!(%response, "the rebuild prompt gave no answer; Play is canceled");

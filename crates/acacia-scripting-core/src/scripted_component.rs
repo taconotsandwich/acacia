@@ -51,9 +51,7 @@ fn read_component<F: ScriptedComponent>(entity: Entity) -> Result<F::Component, 
             set_last_error("entity is not alive");
             return Err(StatusCode::EntityDead);
         }
-        if let Some(pending) =
-            script_commands::overlay_get_value::<F::Component>(entity, F::OVERLAY)
-        {
+        if let Some(pending) = script_commands::overlay_get_value::<F::Component>(entity, F::OVERLAY) {
             return Ok(pending);
         }
         world
@@ -74,15 +72,13 @@ fn write_component<F: ScriptedComponent>(entity: Entity, value: F::Component) ->
         });
         return StatusCode::Ok;
     }
-    write_world(
-        |world| match world.get_component_mut::<F::Component>(entity) {
-            Some(component) => {
-                *component = value;
-                StatusCode::Ok
-            }
-            None => missing::<F>(),
-        },
-    )
+    write_world(|world| match world.get_component_mut::<F::Component>(entity) {
+        Some(component) => {
+            *component = value;
+            StatusCode::Ok
+        }
+        None => missing::<F>(),
+    })
     .unwrap_or_else(no_world)
 }
 

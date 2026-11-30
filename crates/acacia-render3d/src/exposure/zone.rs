@@ -58,21 +58,9 @@ impl ZoneOverride for ExposureOverride {
     fn parameters(parameters: &mut ZoneParameters<Self>) {
         parameters
             .lerp("ev100", |zone| &zone.ev100, |zone| &mut zone.ev100)
-            .lerp(
-                "compensation",
-                |zone| &zone.compensation,
-                |zone| &mut zone.compensation,
-            )
-            .lerp(
-                "min_ev100",
-                |zone| &zone.min_ev100,
-                |zone| &mut zone.min_ev100,
-            )
-            .lerp(
-                "max_ev100",
-                |zone| &zone.max_ev100,
-                |zone| &mut zone.max_ev100,
-            );
+            .lerp("compensation", |zone| &zone.compensation, |zone| &mut zone.compensation)
+            .lerp("min_ev100", |zone| &zone.min_ev100, |zone| &mut zone.min_ev100)
+            .lerp("max_ev100", |zone| &zone.max_ev100, |zone| &mut zone.max_ev100);
     }
 }
 
@@ -80,34 +68,19 @@ impl ZoneOverride for ExposureOverride {
 /// that reaches the camera blended in. The zones are evaluated at the
 /// camera's global position, where its render jobs evaluate theirs. A camera
 /// without a global transform keeps `settings`.
-pub(super) fn zoned(
-    world: &World,
-    entity: Entity,
-    settings: ExposureSettings,
-    layers: u32,
-) -> ExposureSettings {
+pub(super) fn zoned(world: &World, entity: Entity, settings: ExposureSettings, layers: u32) -> ExposureSettings {
     let Some(position) = world
         .get_component::<GlobalTransform3D>(entity)
         .map(|transform| transform.position)
     else {
         return settings;
     };
-    Zones::evaluate(
-        world,
-        position,
-        layers,
-        ExposureOverride::inherit(&settings),
-    )
-    .applied_to(settings)
+    Zones::evaluate(world, position, layers, ExposureOverride::inherit(&settings)).applied_to(settings)
 }
 
 /// The exposure settings in effect for `camera`, the camera `entity`, this
 /// frame: its own, with the exposure overrides of the zones it is in on its
 /// zone layers blended in.
-pub fn camera3d_exposure_settings(
-    world: &World,
-    entity: Entity,
-    camera: &Camera3D,
-) -> ExposureSettings {
+pub fn camera3d_exposure_settings(world: &World, entity: Entity, camera: &Camera3D) -> ExposureSettings {
     zoned(world, entity, camera.exposure, camera.zone_layers)
 }

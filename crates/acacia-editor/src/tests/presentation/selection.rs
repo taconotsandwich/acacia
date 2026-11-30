@@ -67,46 +67,31 @@ fn compute_selection_shift_click_selects_inclusive_range() {
 #[test]
 fn compute_selection_shift_without_anchor_falls_back_to_single() {
     let visible = ids(&["a", "b", "c"]);
-    assert_eq!(
-        compute_selection("b", false, true, "", &[], &visible),
-        ids(&["b"])
-    );
+    assert_eq!(compute_selection("b", false, true, "", &[], &visible), ids(&["b"]));
 }
 
 #[test]
 fn viewport_toggle_additive_adds_picked_when_absent() {
     let current = ids(&["a"]);
-    assert_eq!(
-        viewport_selection_toggle(Some("b"), &current, true),
-        ids(&["a", "b"])
-    );
+    assert_eq!(viewport_selection_toggle(Some("b"), &current, true), ids(&["a", "b"]));
 }
 
 #[test]
 fn viewport_toggle_additive_removes_picked_when_present() {
     let current = ids(&["a", "b"]);
-    assert_eq!(
-        viewport_selection_toggle(Some("a"), &current, true),
-        ids(&["b"])
-    );
+    assert_eq!(viewport_selection_toggle(Some("a"), &current, true), ids(&["b"]));
 }
 
 #[test]
 fn viewport_toggle_plain_click_replaces_with_picked() {
     let current = ids(&["a", "b"]);
-    assert_eq!(
-        viewport_selection_toggle(Some("c"), &current, false),
-        ids(&["c"])
-    );
+    assert_eq!(viewport_selection_toggle(Some("c"), &current, false), ids(&["c"]));
 }
 
 #[test]
 fn viewport_toggle_additive_empty_space_preserves_selection() {
     let current = ids(&["a", "b"]);
-    assert_eq!(
-        viewport_selection_toggle(None, &current, true),
-        ids(&["a", "b"])
-    );
+    assert_eq!(viewport_selection_toggle(None, &current, true), ids(&["a", "b"]));
 }
 
 #[test]
@@ -115,20 +100,14 @@ fn viewport_toggle_plain_empty_space_preserves_selection() {
     // helper, but the pure function still leaves the set untouched so it can
     // never clear on its own.
     let current = ids(&["a", "b"]);
-    assert_eq!(
-        viewport_selection_toggle(None, &current, false),
-        ids(&["a", "b"])
-    );
+    assert_eq!(viewport_selection_toggle(None, &current, false), ids(&["a", "b"]));
 }
 
 /// Create three top-level world nodes in a fresh project, returning their ids.
 /// Mirrors what the hierarchy/viewport tests need: a real session whose snapshot
 /// carries the session-authoritative multi-selection set.
-fn session_with_three_top_level_nodes(
-    project_dir: &Path,
-) -> (EditorSession, String, String, String) {
-    let (mut session, _info) =
-        EditorSession::create_project(project_dir, None).expect("create project");
+fn session_with_three_top_level_nodes(project_dir: &Path) -> (EditorSession, String, String, String) {
+    let (mut session, _info) = EditorSession::create_project(project_dir, None).expect("create project");
     session.new_world(None);
     let make = |session: &mut EditorSession| {
         session
@@ -152,8 +131,7 @@ fn session_with_three_top_level_nodes(
 #[test]
 fn hierarchy_multi_select_orders_session_selected_ids_active_first() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let (mut session, a, b, c) =
-        session_with_three_top_level_nodes(&temp.path().join("multi-select-project"));
+    let (mut session, a, b, c) = session_with_three_top_level_nodes(&temp.path().join("multi-select-project"));
 
     // Seed a two-node multi-selection (a active). The snapshot is the base the
     // handler reads -- there is no bridge-side selection store any more.
@@ -169,10 +147,7 @@ fn hierarchy_multi_select_orders_session_selected_ids_active_first() {
     // The clicked row is active and drives the inspector...
     assert_eq!(snapshot.selected_node_id, c);
     // ...and the whole set is tracked, active-first, exactly as passed.
-    assert_eq!(
-        snapshot.selected_node_ids,
-        vec![c.clone(), a.clone(), b.clone()]
-    );
+    assert_eq!(snapshot.selected_node_ids, vec![c.clone(), a.clone(), b.clone()]);
     assert_eq!(snapshot.inspector_selection_count, 3);
 }
 
@@ -186,15 +161,11 @@ fn hierarchy_multi_select_orders_session_selected_ids_active_first() {
 #[test]
 fn plain_select_of_multi_selection_member_collapses_snapshot_selection() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let (mut session, a, b, c) =
-        session_with_three_top_level_nodes(&temp.path().join("collapse-project"));
+    let (mut session, a, b, c) = session_with_three_top_level_nodes(&temp.path().join("collapse-project"));
 
     session.select_nodes(&[a.clone(), b.clone(), c.clone()]);
     let snapshot = session.snapshot();
-    assert_eq!(
-        snapshot.selected_node_ids,
-        vec![a.clone(), b.clone(), c.clone()]
-    );
+    assert_eq!(snapshot.selected_node_ids, vec![a.clone(), b.clone(), c.clone()]);
     assert_eq!(snapshot.inspector_selection_count, 3);
 
     // Plain-pick member b (what the shell now issues for a viewport plain click):
@@ -217,8 +188,7 @@ fn context_click_on_selected_member_preserves_set_and_moves_active() {
     use std::collections::HashSet;
 
     let temp = tempfile::tempdir().expect("tempdir");
-    let (mut session, a, b, c) =
-        session_with_three_top_level_nodes(&temp.path().join("context-preserve-project"));
+    let (mut session, a, b, c) = session_with_three_top_level_nodes(&temp.path().join("context-preserve-project"));
 
     session.select_nodes(&[a.clone(), b.clone(), c.clone()]);
 
@@ -235,11 +205,7 @@ fn context_click_on_selected_member_preserves_set_and_moves_active() {
     // ...but the full selection is preserved as a set: count stays 3, so Rename /
     // Save as Node Asset stay disabled and Duplicate/Delete act on all three.
     assert_eq!(
-        snapshot
-            .selected_node_ids
-            .iter()
-            .cloned()
-            .collect::<HashSet<_>>(),
+        snapshot.selected_node_ids.iter().cloned().collect::<HashSet<_>>(),
         HashSet::from([a, b.clone(), c])
     );
     assert_eq!(snapshot.inspector_selection_count, 3);
@@ -251,8 +217,7 @@ fn context_click_on_selected_member_preserves_set_and_moves_active() {
 #[test]
 fn context_click_outside_selection_replaces_with_clicked_row() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let (mut session, a, b, c) =
-        session_with_three_top_level_nodes(&temp.path().join("context-replace-project"));
+    let (mut session, a, b, c) = session_with_three_top_level_nodes(&temp.path().join("context-replace-project"));
 
     session.select_nodes(&[a.clone(), b.clone()]);
 
@@ -279,8 +244,7 @@ fn reparent_mark_status_falls_back_for_unnamed_node() {
 #[test]
 fn marked_reparent_uses_session_identity_and_clears_after_attempt_and_world_change() {
     let temp = tempfile::tempdir().unwrap();
-    let (mut session, a, b, _) =
-        session_with_three_top_level_nodes(&temp.path().join("reparent-gesture"));
+    let (mut session, a, b, _) = session_with_three_top_level_nodes(&temp.path().join("reparent-gesture"));
     session.select_node(&a);
     assert!(session.mark_reparent_source().is_success());
     session.select_node(&b);
@@ -310,18 +274,14 @@ fn marked_reparent_uses_session_identity_and_clears_after_attempt_and_world_chan
 #[test]
 fn hierarchy_range_uses_filtered_rows_and_viewport_empty_click_policy() {
     let temp = tempfile::tempdir().unwrap();
-    let (mut session, a, b, c) =
-        session_with_three_top_level_nodes(&temp.path().join("selection-gestures"));
+    let (mut session, a, b, c) = session_with_three_top_level_nodes(&temp.path().join("selection-gestures"));
     session.rename_node(&a, "Match A");
     session.rename_node(&b, "Hidden B");
     session.rename_node(&c, "Match C");
     session.presentation_mut().hierarchy.filter = "Match".into();
     session.select_hierarchy_row(&a, false, false);
     session.select_hierarchy_row(&c, false, true);
-    assert_eq!(
-        session.snapshot().selected_node_ids,
-        vec![c.clone(), a.clone()]
-    );
+    assert_eq!(session.snapshot().selected_node_ids, vec![c.clone(), a.clone()]);
     session.select_viewport_pick(None, true);
     assert_eq!(session.snapshot().selected_node_ids, vec![c, a]);
     session.select_viewport_pick(None, false);
@@ -332,23 +292,13 @@ fn hierarchy_range_uses_filtered_rows_and_viewport_empty_click_policy() {
 /// and a wheel under it, and an unrelated crate.
 fn session_with_a_selection_base() -> EditorSession {
     let mut state = crate::state::EditorState::default();
-    let mut cart = crate::state::ScriptBehaviorEntry::managed(
-        "Game.Cart",
-        "Cart",
-        1,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
+    let mut cart =
+        crate::state::ScriptBehaviorEntry::managed("Game.Cart", "Cart", 1, 0, crate::state::ScriptDimension::General)
+            .unwrap();
     cart.descriptor.selection_base = true;
-    let plain = crate::state::ScriptBehaviorEntry::managed(
-        "Game.Plain",
-        "Plain",
-        2,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
+    let plain =
+        crate::state::ScriptBehaviorEntry::managed("Game.Plain", "Plain", 2, 0, crate::state::ScriptDimension::General)
+            .unwrap();
     state.set_script_behavior_manifest(vec![cart, plain], None);
     let node = |id: &str, parent: Option<&str>, script: &str| {
         let mut node = crate::state::Node::new(id, id);
@@ -376,11 +326,7 @@ fn pick_selects_selection_base_then_the_child_on_a_second_click() {
     session.select_viewport_pick(Some("wheel"), false);
     assert_eq!(selected(&session), ids(&["cart"]), "the nearest base first");
     session.select_viewport_pick(Some("wheel"), false);
-    assert_eq!(
-        selected(&session),
-        ids(&["wheel"]),
-        "then the clicked child"
-    );
+    assert_eq!(selected(&session), ids(&["wheel"]), "then the clicked child");
     session.select_viewport_pick(Some("wheel"), false);
     assert_eq!(selected(&session), ids(&["wheel"]), "and the child stays");
 
@@ -392,11 +338,7 @@ fn pick_selects_selection_base_then_the_child_on_a_second_click() {
 
     // Away from the object, the next click on it starts at the base again.
     session.select_viewport_pick(Some("crate"), false);
-    assert_eq!(
-        selected(&session),
-        ids(&["crate"]),
-        "no base above the crate"
-    );
+    assert_eq!(selected(&session), ids(&["crate"]), "no base above the crate");
     session.select_viewport_pick(Some("wheel"), false);
     assert_eq!(selected(&session), ids(&["cart"]));
     session.select_viewport_pick(Some("cart"), false);

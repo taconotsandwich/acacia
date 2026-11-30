@@ -111,13 +111,7 @@ fn step_mode_plays_the_next_entry_on_each_start_and_wraps_at_the_end() {
     let mut h = Harness::new(256);
     tone(&mut h, "a", 480_000, A);
     tone(&mut h, "b", 480_000, B);
-    let event = Arc::new(sequence(
-        SequenceMode::Step,
-        &["a", "b"],
-        &[],
-        1,
-        Fade::NONE,
-    ));
+    let event = Arc::new(sequence(SequenceMode::Step, &["a", "b"], &[], 1, Fade::NONE));
     for expected in [A, B, A, B, A] {
         let id = h.events.create(event.clone()).unwrap();
         h.events.start(id, Quantization::Immediate).unwrap();
@@ -164,12 +158,7 @@ fn entries_inside_the_start_lookahead_start_in_one_tick() {
     let output = play(&mut h, 1024, 6_100);
     spans(
         &output,
-        &[
-            (0, 1_000, A),
-            (1_000, 2_000, B),
-            (2_000, 6_000, C),
-            (6_000, 6_100, 0.0),
-        ],
+        &[(0, 1_000, A), (1_000, 2_000, B), (2_000, 6_000, C), (6_000, 6_100, 0.0)],
     );
 }
 
@@ -198,10 +187,7 @@ fn an_item_crossfade_overlaps_on_exact_samples() {
     let id = begin(&mut h, continuous(&["a", "b"], 1, overlap()));
     h.tick();
     let output = play(&mut h, 64, 17_000);
-    spans(
-        &output,
-        &[(0, 7_200, A), (9_600, 16_800, B), (16_800, 17_000, 0.0)],
-    );
+    spans(&output, &[(0, 7_200, A), (9_600, 16_800, B), (16_800, 17_000, 0.0)]);
     for elapsed in [0, OVERLAP / 4, OVERLAP / 2, OVERLAP - 1] {
         crossfading(&output, 7_200 + elapsed, A, B, elapsed);
     }
@@ -232,10 +218,7 @@ fn an_item_crossfade_lasts_at_most_half_of_the_outgoing_clip() {
     begin(&mut h, continuous(&["a", "b"], 1, Fade::linear(1.0)));
     h.tick();
     let output = play(&mut h, 64, 7_400);
-    spans(
-        &output,
-        &[(0, 2_400, A), (4_800, 7_200, B), (7_200, 7_400, 0.0)],
-    );
+    spans(&output, &[(0, 2_400, A), (4_800, 7_200, B), (7_200, 7_400, 0.0)]);
     crossfading(&output, 2_400 + OVERLAP / 2, A, B, OVERLAP / 2);
 }
 
@@ -316,10 +299,7 @@ fn the_length_of_an_entry_follows_its_rate() {
     h.events.set_playback_rate(id, 2.0).unwrap();
     h.tick();
     let output = play(&mut h, 64, 9_700);
-    spans(
-        &output,
-        &[(0, 4_790, A), (4_810, 9_590, B), (9_610, 9_700, 0.0)],
-    );
+    spans(&output, &[(0, 4_790, A), (4_810, 9_590, B), (9_610, 9_700, 0.0)]);
 
     let mut h = Harness::new(256);
     tone(&mut h, "a", 9_600, A);
@@ -362,10 +342,7 @@ fn a_pause_holds_the_next_entry_back() {
     let after = play(&mut h, 64, 24_500);
     spans(&before, &[(0, 4_800, A)]);
     spans(&paused, &[(0, 9_600, 0.0)]);
-    spans(
-        &after,
-        &[(0, 19_200, A), (19_200, 24_000, B), (24_000, 24_500, 0.0)],
-    );
+    spans(&after, &[(0, 19_200, A), (19_200, 24_000, B), (24_000, 24_500, 0.0)]);
     assert_eq!(h.events.state(id), EventState::Stopped);
 }
 
@@ -442,8 +419,7 @@ fn a_playing_sequence_ticks_as_cheaply_as_a_nested_parent() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut clips = Harness::new(256);
     tone(&mut clips, "a", 480_000, A);
@@ -452,8 +428,7 @@ fn a_playing_sequence_ticks_as_cheaply_as_a_nested_parent() {
     clips.render(64);
     clips.tick();
     clips.render(64);
-    let stable =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| clips.tick());
+    let stable = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| clips.tick());
     assert_eq!(stable.allocations, idle.allocations);
     level(&clips.render(64), A);
 
@@ -467,8 +442,7 @@ fn a_playing_sequence_ticks_as_cheaply_as_a_nested_parent() {
     children.render(64);
     children.tick();
     children.render(64);
-    let stable =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| children.tick());
+    let stable = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| children.tick());
     assert_eq!(stable.allocations, idle.allocations);
     level(&children.render(64), B);
 }
@@ -509,19 +483,10 @@ fn an_entry_still_loading_starts_late_and_moves_the_entries_after_it() {
     h.tick();
     let before = play(&mut h, 64, 9_600);
     spans(&before, &[(0, 4_800, A), (4_800, 9_600, 0.0)]);
-    late.set_loaded(AudioClip::buffered(
-        vec![B; 4_800].into(),
-        48_000,
-        1,
-        4_800,
-        0.1,
-    ));
+    late.set_loaded(AudioClip::buffered(vec![B; 4_800].into(), 48_000, 1, 4_800, 0.1));
     h.tick();
     let after = play(&mut h, 64, 9_700);
-    spans(
-        &after,
-        &[(0, 4_800, B), (4_800, 9_600, C), (9_600, 9_700, 0.0)],
-    );
+    spans(&after, &[(0, 4_800, B), (4_800, 9_600, C), (9_600, 9_700, 0.0)]);
     assert_eq!(h.events.state(id), EventState::Stopped);
 }
 

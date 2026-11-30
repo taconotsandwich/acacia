@@ -4,13 +4,7 @@ use crate::dsp::sidechain::DspSidechainInternal;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn effect(channels: usize, rate: u32) -> MultibandDynamics {
-    let mut effect = MultibandDynamics::new(
-        8,
-        channels,
-        rate,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut effect = MultibandDynamics::new(8, channels, rate, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.set_param(MultibandDynamics::LOOKAHEAD_MS, 3.0.into());
     for band in 0..3 {
         effect.set_param(2 + band * 7, (-24.0).into());
@@ -81,12 +75,8 @@ fn external_detector_matches_internal_dynamics_at_the_reported_key_delay() {
 
 #[test]
 fn detector_snapshot_preserves_the_key_filters_envelopes_and_delayed_program() {
-    let source: Vec<f32> = (0..256)
-        .map(|frame| (frame as f32 * 0.7).sin() * 0.3)
-        .collect();
-    let key: Vec<f32> = (0..256)
-        .map(|frame| if frame % 17 < 3 { 0.8 } else { 0.0 })
-        .collect();
+    let source: Vec<f32> = (0..256).map(|frame| (frame as f32 * 0.7).sin() * 0.3).collect();
+    let key: Vec<f32> = (0..256).map(|frame| if frame % 17 < 3 { 0.8 } else { 0.0 }).collect();
     let mut original = effect(1, 1000);
     original.set_sidechain(Some(acacia_audio_core::BusId(7)));
     original.process(
@@ -117,13 +107,7 @@ fn detector_snapshot_preserves_the_key_filters_envelopes_and_delayed_program() {
             samples.len(),
             1,
             1000,
-            Some(DspSidechain::history(
-                &key,
-                1,
-                0..256,
-                (119 + block * 7) as u64,
-                8,
-            )),
+            Some(DspSidechain::history(&key, 1, 0..256, (119 + block * 7) as u64, 8)),
         );
     }
     assert_eq!(actual, expected);
@@ -131,9 +115,7 @@ fn detector_snapshot_preserves_the_key_filters_envelopes_and_delayed_program() {
 
 #[test]
 fn missing_external_key_is_silent_instead_of_using_the_program_as_detector() {
-    let source: Vec<f32> = (0..256)
-        .map(|frame| (frame as f32 * 0.7).sin() * 0.8)
-        .collect();
+    let source: Vec<f32> = (0..256).map(|frame| (frame as f32 * 0.7).sin() * 0.8).collect();
     let mut missing = effect(1, 1000);
     let mut explicit = effect(1, 1000);
     missing.set_sidechain(Some(acacia_audio_core::BusId(7)));
@@ -173,29 +155,13 @@ fn external_key_only_compresses_the_selected_frequency_band_without_stereo_cance
         dynamics.set_param(MultibandDynamics::HIGH_UPPER_RATIO, 1.0.into());
         dynamics.set_sidechain(Some(acacia_audio_core::BusId(7)));
         let mut output = source.clone();
-        dynamics.process(
-            &mut output,
-            FRAMES,
-            2,
-            RATE,
-            Some(DspSidechain::new(key, 2).unwrap()),
-        );
+        dynamics.process(&mut output, FRAMES, 2, RATE, Some(DspSidechain::new(key, 2).unwrap()));
         output
     };
     let low = render(&low_key);
     let high = render(&high_key);
-    let energy = |samples: &[f32]| {
-        samples[FRAMES..]
-            .iter()
-            .map(|value| value * value)
-            .sum::<f32>()
-    };
+    let energy = |samples: &[f32]| samples[FRAMES..].iter().map(|value| value * value).sum::<f32>();
     assert!(energy(&low) < energy(&high) * 0.1);
     assert!(energy(&high) > energy(&source) * 0.8);
-    assert!(
-        low.as_chunks::<2>()
-            .0
-            .iter()
-            .all(|frame| frame[0] == -frame[1])
-    );
+    assert!(low.as_chunks::<2>().0.iter().all(|frame| frame[0] == -frame[1]));
 }

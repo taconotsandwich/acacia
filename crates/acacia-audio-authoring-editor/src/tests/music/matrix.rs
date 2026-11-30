@@ -10,14 +10,14 @@ mod rows;
 
 use acacia_audio::{AudioEventDefinition, Fade, FadeShape, Instrument, ParameterKind};
 use acacia_audio_event_model::{
-    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
-    music_switch::MusicTransitionRule, stinger::MusicSync, stinger::Stinger, switch::SwitchCase,
+    music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
+    stinger::MusicSync, stinger::Stinger, switch::SwitchCase,
 };
 
 use super::super::matrix::rows::{parse_rules, rules_text};
 use super::super::matrix::{
-    CASES, CHILD_INHERIT_BUS, CHILD_INHERIT_PARAMETERS, CHILD_PARAMETERS, DEFAULT, PARAMETER,
-    Pending, RULES, apply_click, apply_edits, apply_text, make, uncased_text,
+    CASES, CHILD_INHERIT_BUS, CHILD_INHERIT_PARAMETERS, CHILD_PARAMETERS, DEFAULT, PARAMETER, Pending, RULES,
+    apply_click, apply_edits, apply_text, make, uncased_text,
 };
 use super::schedule::every_instrument;
 use super::{authored, event_playing, parse};
@@ -128,9 +128,7 @@ pub(super) fn surfaces(rules: Vec<MusicTransitionRule>) -> MusicSwitchContainer 
 }
 
 pub(super) fn labels() -> Vec<String> {
-    ["grass", "stone", "water", "nothing"]
-        .map(String::from)
-        .into()
+    ["grass", "stone", "water", "nothing"].map(String::from).into()
 }
 
 #[test]
@@ -160,10 +158,7 @@ fn saved_rules_reopen_as_typed_beside_all_the_panel_left_alone() {
         }
     );
     // The rows read back are the rows typed, in the row's own spelling.
-    assert_eq!(
-        rules_text(&switch.rules),
-        rows.replace("\"grass\"", "grass")
-    );
+    assert_eq!(rules_text(&switch.rules), rows.replace("\"grass\"", "grass"));
     assert_eq!(
         switch.stingers.entries,
         [Stinger {
@@ -195,15 +190,9 @@ fn saved_rules_reopen_as_typed_beside_all_the_panel_left_alone() {
 fn every_other_field_of_the_switch_reaches_the_file_and_comes_back() {
     let saved = authored(MATRIX, |event| {
         let pending = Pending::from([
-            (
-                CASES.to_owned(),
-                format!("grass = {GRASS}\nstone = {STONE}"),
-            ),
+            (CASES.to_owned(), format!("grass = {GRASS}\nstone = {STONE}")),
             (DEFAULT.to_owned(), format!(" {BRIDGE} ")),
-            (
-                CHILD_PARAMETERS.to_owned(),
-                "fixed=0.25, weight=1".to_owned(),
-            ),
+            (CHILD_PARAMETERS.to_owned(), "fixed=0.25, weight=1".to_owned()),
         ]);
         apply_edits(event, &pending, |_| Ok(())).unwrap();
         apply_click(event, CHILD_INHERIT_PARAMETERS).unwrap();
@@ -245,16 +234,8 @@ fn an_edit_the_runtime_refuses_comes_back_as_its_reason() {
             "grass -> stone\nAny -> Any\ngrass -> stone, sync=next_bar",
             "another rule already covers this from and to",
         ),
-        (
-            RULES,
-            "gravel -> Any",
-            "'gravel' is not a case of this switch",
-        ),
-        (
-            RULES,
-            "Any -> gravel",
-            "'gravel' is not a case of this switch",
-        ),
+        (RULES, "gravel -> Any", "'gravel' is not a case of this switch"),
+        (RULES, "Any -> gravel", "'gravel' is not a case of this switch"),
         (RULES, "grass -> stone, marker=", "destination_marker"),
         (RULES, "grass -> stone, bridge=", "bridge"),
         (CASES, "", "cases"),
@@ -383,12 +364,7 @@ fn a_new_music_switch_starts_on_a_labeled_parameter_and_says_what_it_lacks() {
     assert!(switch.cases.is_empty());
     assert!(event.validate().is_err(), "the save waits for its cases");
     let mut cased = event.clone();
-    apply_text(
-        &mut cased,
-        CASES,
-        &format!("grass = {GRASS}\nstone = {STONE}"),
-    )
-    .unwrap();
+    apply_text(&mut cased, CASES, &format!("grass = {GRASS}\nstone = {STONE}")).unwrap();
     cased.validate().unwrap();
     let saved = authored(&single, |stored| *stored = cased);
     assert!(saved.starts_with("# Authored by hand.\n"), "{saved}");
@@ -425,15 +401,9 @@ fn a_new_music_switch_starts_on_a_labeled_parameter_and_says_what_it_lacks() {
         let kept = other.clone();
         let kind = crate::event::instrument_kind(&kept.instrument);
         match make(&mut other) {
-            Ok(()) => assert!(
-                matches!(other.instrument, Instrument::MusicSwitch(_)),
-                "{kind}"
-            ),
+            Ok(()) => assert!(matches!(other.instrument, Instrument::MusicSwitch(_)), "{kind}"),
             Err(refused) => {
-                assert!(
-                    refused.to_string().contains("Source panel"),
-                    "{kind}: {refused}"
-                );
+                assert!(refused.to_string().contains("Source panel"), "{kind}: {refused}");
                 assert_eq!(other, kept, "{kind}");
             }
         }

@@ -31,10 +31,9 @@ pub(crate) fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String
         FieldType::AssetRef { .. } => ("asset", Vec::new(), true),
         FieldType::EntityRef | FieldType::ComponentRef { .. } => ("node", Vec::new(), true),
         FieldType::Reference { .. } => ("none", Vec::new(), false),
-        FieldType::Table { .. }
-        | FieldType::Array { .. }
-        | FieldType::Bytes
-        | FieldType::Custom { .. } => ("none", Vec::new(), false),
+        FieldType::Table { .. } | FieldType::Array { .. } | FieldType::Bytes | FieldType::Custom { .. } => {
+            ("none", Vec::new(), false)
+        }
     }
 }
 
@@ -93,12 +92,10 @@ pub(crate) const LAYER_COUNT: usize = 32;
 /// back to project-authored layer names; a C# `[Flags(names: [...])]` field
 /// carries explicit names that take precedence.
 pub fn flags_attribute_names(field: &FieldDescriptor) -> Option<Vec<String>> {
-    let attribute = field.attributes.iter().find(|attribute| {
-        matches!(
-            attribute.name.as_str(),
-            "Flags" | "RenderLayers" | "PhysicsLayers"
-        )
-    })?;
+    let attribute = field
+        .attributes
+        .iter()
+        .find(|attribute| matches!(attribute.name.as_str(), "Flags" | "RenderLayers" | "PhysicsLayers"))?;
     let names = attribute
         .arguments
         .get("names")
@@ -124,9 +121,7 @@ pub fn inspector_attribute_keys(field: &FieldDescriptor) -> impl Iterator<Item =
         .attributes
         .iter()
         .map(|attribute| attribute.name.as_str())
-        .filter(|name| {
-            name.starts_with(MANAGED_SCRIPT_KEY_PREFIX) || name.starts_with("script://Rust/")
-        })
+        .filter(|name| name.starts_with(MANAGED_SCRIPT_KEY_PREFIX) || name.starts_with("script://Rust/"))
 }
 
 /// Like `editor_kind_for_field` but consults the descriptor's attributes
@@ -134,9 +129,7 @@ pub fn inspector_attribute_keys(field: &FieldDescriptor) -> impl Iterator<Item =
 /// the `RenderLayers` membership mask, and any C# `[Flags]` field) renders through
 /// the layer-mask checklist ("flags") rather than the digit-only integer widget.
 /// Every other field defers to the type-only mapping.
-pub fn editor_kind_for_descriptor_field(
-    field: &FieldDescriptor,
-) -> (&'static str, Vec<String>, bool) {
+pub fn editor_kind_for_descriptor_field(field: &FieldDescriptor) -> (&'static str, Vec<String>, bool) {
     if let FieldType::Reference { contract } = &field.ty {
         return (
             "reference-type",
@@ -151,8 +144,7 @@ pub fn editor_kind_for_descriptor_field(
             true,
         );
     }
-    if matches!(field.ty, FieldType::U32 | FieldType::U64) && flags_attribute_names(field).is_some()
-    {
+    if matches!(field.ty, FieldType::U32 | FieldType::U64) && flags_attribute_names(field).is_some() {
         return ("flags", Vec::new(), true);
     }
     editor_kind_for_field(&field.ty)
@@ -170,8 +162,7 @@ pub fn resolve_layer_names(project_dir: &Path, field: &FieldDescriptor) -> Vec<S
             "PhysicsLayers" => Some("collision"),
             _ => None,
         });
-    let table = key
-        .and_then(|key| read_settings_table(project_dir, acacia_app::SettingsScope::Project, key));
+    let table = key.and_then(|key| read_settings_table(project_dir, acacia_app::SettingsScope::Project, key));
     let authored = settings_csv_slots(table.as_ref(), "layer_names", LAYER_COUNT);
     (0..LAYER_COUNT)
         .map(|index| {
@@ -179,11 +170,7 @@ pub fn resolve_layer_names(project_dir: &Path, field: &FieldDescriptor) -> Vec<S
             if !authored.is_empty() {
                 return authored.to_string();
             }
-            let attribute = attribute_names
-                .get(index)
-                .map(String::as_str)
-                .unwrap_or("")
-                .trim();
+            let attribute = attribute_names.get(index).map(String::as_str).unwrap_or("").trim();
             if !attribute.is_empty() {
                 return attribute.to_string();
             }
@@ -204,9 +191,7 @@ pub fn format_layer_mask_summary(mask: u32, names: &[String]) -> String {
     if mask == u32::MAX {
         return "All".to_string();
     }
-    let set: Vec<usize> = (0..LAYER_COUNT)
-        .filter(|bit| mask & (1u32 << bit) != 0)
-        .collect();
+    let set: Vec<usize> = (0..LAYER_COUNT).filter(|bit| mask & (1u32 << bit) != 0).collect();
     let layer_name = |bit: usize| {
         names
             .get(bit)

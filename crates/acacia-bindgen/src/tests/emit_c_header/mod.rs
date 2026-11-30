@@ -139,9 +139,7 @@ fn function_pointer_param_names_the_pointer_and_compiles() {
     .unwrap();
     let output = emit_c_header(&model);
     assert!(
-        output.contains(
-            "uint64_t acacia_listen(uint8_t mode, uint8_t (*callback)(uint64_t, int32_t));"
-        ),
+        output.contains("uint64_t acacia_listen(uint8_t mode, uint8_t (*callback)(uint64_t, int32_t));"),
         "{output}"
     );
     #[cfg(unix)]

@@ -30,10 +30,7 @@ pub struct EncodedTexture {
 
 /// Encodes embedded texture bytes into a written sub-asset.
 pub trait TextureEncoder {
-    fn encode(
-        &self,
-        request: TextureEncodeRequest<'_>,
-    ) -> Result<EncodedTexture, AssetRegistryError>;
+    fn encode(&self, request: TextureEncodeRequest<'_>) -> Result<EncodedTexture, AssetRegistryError>;
 }
 
 /// Writes embedded texture bytes verbatim, deriving the extension from the
@@ -41,13 +38,9 @@ pub trait TextureEncoder {
 pub struct PassthroughEncoder;
 
 impl TextureEncoder for PassthroughEncoder {
-    fn encode(
-        &self,
-        request: TextureEncodeRequest<'_>,
-    ) -> Result<EncodedTexture, AssetRegistryError> {
+    fn encode(&self, request: TextureEncodeRequest<'_>) -> Result<EncodedTexture, AssetRegistryError> {
         Ok(EncodedTexture {
-            extension: passthrough_extension(request.suggested_name.unwrap_or(""), request.bytes)
-                .to_string(),
+            extension: passthrough_extension(request.suggested_name.unwrap_or(""), request.bytes).to_string(),
             bytes: request.bytes.to_vec(),
         })
     }

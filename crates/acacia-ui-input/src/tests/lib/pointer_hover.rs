@@ -41,9 +41,7 @@ fn same(left: [f32; 4], right: [f32; 4]) -> bool {
 
 /// Whether `node` holds `state`.
 fn holds(world: &World, entity: acacia_core::Entity, node: u32, state: PseudoState) -> bool {
-    canvas(world, entity).nodes[node as usize]
-        .pseudo_state
-        .contains(state)
+    canvas(world, entity).nodes[node as usize].pseudo_state.contains(state)
 }
 
 /// The pointer leaves `window`, and the frame that reports it is routed on
@@ -143,9 +141,7 @@ fn a_pointer_leaving_a_window_ends_that_windows_hover_and_no_other() {
         "the other window keeps its own hover"
     );
 
-    world
-        .resource_mut::<acacia_window::WindowInputFrames>()
-        .begin_frame();
+    world.resource_mut::<acacia_window::WindowInputFrames>().begin_frame();
     route_frame(&mut world);
     assert_eq!(
         canvas(&world, on_primary).hovered_node,
@@ -165,8 +161,7 @@ fn a_pointer_leaving_a_window_ends_that_windows_hover_and_no_other() {
 fn a_held_press_keeps_a_native_window_and_the_web_lets_go_of_it() {
     for ends_press in [false, true] {
         let (mut world, on_primary, _) = two_window_input_world(ROW_DOC, ROW_DOC);
-        let [row, label] =
-            ["#row", "#label"].map(|selector| node_index(&world, on_primary, selector));
+        let [row, label] = ["#row", "#label"].map(|selector| node_index(&world, on_primary, selector));
         pointer_on(&mut world, PRIMARY_WINDOW_ID, ON_LABEL, &["LeftButton"]);
         assert!(holds(&world, on_primary, row, PseudoState::ACTIVE));
 
@@ -311,9 +306,8 @@ fn restyled(world: &World, entity: acacia_core::Entity, node: u32) -> bool {
 #[test]
 fn a_hover_change_restyles_only_what_a_rule_reads_it_for() {
     let (mut world, entity) = input_canvas(READERS_DOC, 200, 100);
-    let [frame, panel, row, label, after, outside] =
-        ["#frame", "#panel", "#row", "#label", "#after", "#outside"]
-            .map(|selector| node_index(&world, entity, selector));
+    let [frame, panel, row, label, after, outside] = ["#frame", "#panel", "#row", "#label", "#after", "#outside"]
+        .map(|selector| node_index(&world, entity, selector));
     pointer_frame(&mut world, [20.0, 75.0], &[]);
     assert_eq!(canvas(&world, entity).hovered_node, Some(outside));
 
@@ -332,10 +326,7 @@ fn a_hover_change_restyles_only_what_a_rule_reads_it_for() {
         "no rule reads the element the pointer left"
     );
     assert!(restyled(&world, entity, row), "the row's rule reads it");
-    assert!(
-        restyled(&world, entity, label),
-        "the label inherits from the row"
-    );
+    assert!(restyled(&world, entity, label), "the label inherits from the row");
     assert!(
         restyled(&world, entity, after),
         "the panel's rule reaches the element after the row"

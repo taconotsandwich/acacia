@@ -79,21 +79,13 @@ impl Plugin for InterestPlugin {
         // long-running servers with high entity churn. See
         // [`net_interest_drain_queues`] for the consumer-handshake.
         app.add_resource(InterestQueueConsumer::default());
-        app.add_exclusive_system_to_set(
-            Phase::LateUpdate,
-            "net_interest",
-            net_interest_drain_queues,
-        );
+        app.add_exclusive_system_to_set(Phase::LateUpdate, "net_interest", net_interest_drain_queues);
 
         // Disconnect handler: clean up per-connection state (relevancy sets
         // + view origins) for any client that has disconnected since the
         // last frame. Without this, `client_sets[conn]` would leak entries
         // for the lifetime of the process.
-        app.add_exclusive_system_to_set(
-            Phase::EarlyUpdate,
-            "net_interest",
-            net_interest_handle_disconnect,
-        );
+        app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_interest", net_interest_handle_disconnect);
 
         // Register the net_interest marker in LateUpdate so set ordering
         // APIs can reference it by name.
@@ -186,9 +178,7 @@ pub fn net_interest_update(world: &mut acacia_ecs::World) {
     // Phase 3: commit. The earlier `&world` shared borrow is dead by
     // this point (Rust's borrow checker enforces it), so taking
     // `&mut world.resource(InterestTracker)` is sound.
-    world
-        .resource_mut::<InterestTracker>()
-        .apply_update(resolved);
+    world.resource_mut::<InterestTracker>().apply_update(resolved);
 }
 
 /// W9 S-H3: drain the spawn / despawn queues at the end of the interest

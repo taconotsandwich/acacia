@@ -71,8 +71,5 @@ pub fn save(paths: &AcaciaPaths, project_root: &Path, mode: ViewportViewMode) ->
         ViewportViewMode::D2 => "2d",
         ViewportViewMode::D3 => "3d",
     };
-    fs::write(
-        path,
-        format!("schema = {SCENE_VIEW_SCHEMA_V1}\nmode = \"{mode}\"\n"),
-    )
+    fs::write(path, format!("schema = {SCENE_VIEW_SCHEMA_V1}\nmode = \"{mode}\"\n"))
 }

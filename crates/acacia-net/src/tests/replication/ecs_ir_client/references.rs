@@ -41,10 +41,7 @@ fn shared_network_reference_identity_survives_cross_script_updates_without_churn
         .unwrap();
     assert_eq!(fixture.local_rid(entity, REFERENCE_SCRIPT_A), local_a);
     assert_eq!(fixture.local_rid(entity, REFERENCE_SCRIPT_B), local_a);
-    let table = fixture
-        .world
-        .get_component::<ScriptReferenceTable>(entity)
-        .unwrap();
+    let table = fixture.world.get_component::<ScriptReferenceTable>(entity).unwrap();
     assert_eq!(table.get(local_a).unwrap().fixed(), 99_i32.to_le_bytes());
     let revision = table.revision();
     let graph_revision = table.graph_revision();
@@ -53,17 +50,9 @@ fn shared_network_reference_identity_survives_cross_script_updates_without_churn
     let identical = fixture.batch(3, &[REFERENCE_SCRIPT_A], false);
     fixture
         .client
-        .apply_snapshot(
-            &mut fixture.world,
-            fixture.peer,
-            &fixture.catalog,
-            &identical,
-        )
+        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &identical)
         .unwrap();
-    let table = fixture
-        .world
-        .get_component::<ScriptReferenceTable>(entity)
-        .unwrap();
+    let table = fixture.world.get_component::<ScriptReferenceTable>(entity).unwrap();
     assert_eq!(table.len(), 1);
     assert_eq!(table.revision(), revision);
     assert_eq!(table.graph_revision(), graph_revision);
@@ -89,17 +78,10 @@ fn clear_peer_removes_network_reference_identity_but_preserves_local_reference_g
             .is_some()
     );
 
-    fixture
-        .client
-        .clear_peer(&mut fixture.world, fixture.peer)
-        .unwrap();
+    fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap();
     assert!(fixture.world.is_alive(entity));
     assert_eq!(fixture.local_rid(entity, REFERENCE_SCRIPT_A), local_id);
-    assert!(!has_managed_script(
-        &fixture.world,
-        entity,
-        REFERENCE_SCRIPT_B
-    ));
+    assert!(!has_managed_script(&fixture.world, entity, REFERENCE_SCRIPT_B));
     assert!(
         fixture
             .world
@@ -113,10 +95,7 @@ fn clear_peer_removes_network_reference_identity_but_preserves_local_reference_g
     assert_eq!(fixture.client.owned_script_count, 0);
     assert!(fixture.client.script_ownership.is_empty());
     assert_eq!(
-        *fixture
-            .world
-            .get_component::<ComponentDomainMarker>(entity)
-            .unwrap(),
+        *fixture.world.get_component::<ComponentDomainMarker>(entity).unwrap(),
         ComponentDomainMarker(73)
     );
 }
@@ -128,12 +107,7 @@ fn reserved_spawn_with_references_binds_and_hydrates_the_reserved_entity() {
     fixture
         .world
         .resource_mut::<NetworkEntityMappings>()
-        .reserve(
-            fixture.peer,
-            fixture.network_id,
-            reserved,
-            InboundEntityDomain::EcsIr,
-        )
+        .reserve(fixture.peer, fixture.network_id, reserved, InboundEntityDomain::EcsIr)
         .unwrap();
     let initial = fixture.batch(1, &[REFERENCE_SCRIPT_A], true);
     fixture
@@ -148,10 +122,11 @@ fn reserved_spawn_with_references_binds_and_hydrates_the_reserved_entity() {
         Some(reserved)
     );
     assert_eq!(
-        fixture
-            .world
-            .resource::<NetworkEntityMappings>()
-            .inbound_state(fixture.peer, fixture.network_id, InboundEntityDomain::EcsIr,),
+        fixture.world.resource::<NetworkEntityMappings>().inbound_state(
+            fixture.peer,
+            fixture.network_id,
+            InboundEntityDomain::EcsIr,
+        ),
         Ok(Some(InboundEntityLeaseState::Active))
     );
     assert_eq!(
@@ -167,10 +142,7 @@ fn reserved_spawn_with_references_binds_and_hydrates_the_reserved_entity() {
 
 #[test]
 fn commit_preflight_rejects_reference_graph_change_without_losing_handle() {
-    fn install_handle_before_commit(
-        world: &mut World,
-        callback: &mut dyn FnMut(&mut World),
-    ) -> bool {
+    fn install_handle_before_commit(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
         let entity = PREFLIGHT_REFERENCE_ENTITY.with(Cell::get).unwrap();
         let reference_id = PREFLIGHT_REFERENCE_ID.with(Cell::get).unwrap();
         world
@@ -218,10 +190,7 @@ fn commit_preflight_rejects_reference_graph_change_without_losing_handle() {
             .gc_handle(),
         GCHandle(0xfeed)
     );
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        NonZeroU64::new(1)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), NonZeroU64::new(1));
     PREFLIGHT_REFERENCE_ENTITY.with(|slot| slot.set(None));
     PREFLIGHT_REFERENCE_ID.with(|slot| slot.set(None));
 }
@@ -266,13 +235,7 @@ fn clear_peer_without_teardown_observer_retires_handles_and_releases_budget() {
         .unwrap();
     let entity = fixture.install_managed_lifecycle();
     assert_eq!(fixture.client.reference_mapping_count, 1);
-    assert_eq!(
-        fixture
-            .client
-            .clear_peer(&mut fixture.world, fixture.peer)
-            .unwrap(),
-        1
-    );
+    assert_eq!(fixture.client.clear_peer(&mut fixture.world, fixture.peer).unwrap(), 1);
     assert!(!fixture.world.is_alive(entity));
     assert_eq!(fixture.client.reference_mapping_count, 0);
     assert!(fixture.client.reference_mappings.is_empty());

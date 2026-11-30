@@ -241,9 +241,7 @@ fn static_commands_keep_their_range_out_of_frame_buffers() {
         instances,
     };
     let mut lists = DrawLists::new();
-    lists
-        .unlit
-        .push(command(Some(InstanceRange { first: 4, count: 3 })));
+    lists.unlit.push(command(Some(InstanceRange { first: 4, count: 3 })));
     // The same entity can also own a conventional renderer; only it contributes
     // to the per-frame buffers and the entity's indirect offset.
     lists.unlit.push(command(None));

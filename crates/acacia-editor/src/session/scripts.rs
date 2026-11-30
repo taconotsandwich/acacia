@@ -1,6 +1,6 @@
 use super::{
-    EditorCommandErrorKind, EditorCommandResult, EditorJobKind, EditorJobStatus,
-    EditorProjectError, EditorRefreshHint, EditorSession, project,
+    EditorCommandErrorKind, EditorCommandResult, EditorJobKind, EditorJobStatus, EditorProjectError, EditorRefreshHint,
+    EditorSession, project,
 };
 use crate::state::ConsoleLevel;
 
@@ -111,8 +111,7 @@ impl EditorSession {
                 return self.report_project_error("Script create failed", "scripting", error);
             }
         };
-        let result =
-            project::create_project_script_asset(&service, &mut self.workspace.state, script_name);
+        let result = project::create_project_script_asset(&service, &mut self.workspace.state, script_name);
         match result {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Created C# script {script_name}."),
@@ -149,9 +148,7 @@ impl EditorSession {
                 let descriptor_level = outcome.descriptor_level;
                 let descriptor_message = outcome.descriptor_warning.clone();
                 self.scripts.set_reload_state(ScriptReloadState::Idle);
-                self.workspace
-                    .state
-                    .report_info(outcome.info_message, "scripting");
+                self.workspace.state.report_info(outcome.info_message, "scripting");
                 self.workspace
                     .state
                     .set_reference_editor_metadata(outcome.reference_metadata);
@@ -186,23 +183,18 @@ impl EditorSession {
                             self.previews_rows_changed(rows);
                             hints.push(EditorRefreshHint::Assets);
                         }
-                        Err(error) => self.workspace.state.report_error(
-                            format!("Asset refresh after script build failed: {error}"),
-                            "assets",
-                        ),
+                        Err(error) => self
+                            .workspace
+                            .state
+                            .report_error(format!("Asset refresh after script build failed: {error}"), "assets"),
                     }
                 }
-                let result =
-                    EditorCommandResult::succeeded("C# scripts built.", "scripting", hints);
-                self.report_script_descriptor_status(
-                    descriptor_level,
-                    descriptor_message.as_deref(),
-                );
+                let result = EditorCommandResult::succeeded("C# scripts built.", "scripting", hints);
+                self.report_script_descriptor_status(descriptor_level, descriptor_message.as_deref());
                 result
             }
             Err(err) => {
-                self.scripts
-                    .set_reload_state(ScriptReloadState::ReloadFailed);
+                self.scripts.set_reload_state(ScriptReloadState::ReloadFailed);
                 self.report_project_error("Script build failed", "scripting", err)
             }
         }
@@ -212,18 +204,11 @@ impl EditorSession {
         self.scripts.reload_state() == ScriptReloadState::Building
             || self.jobs().iter().any(|job| {
                 job.kind == EditorJobKind::BuildScripts
-                    && matches!(
-                        job.status,
-                        EditorJobStatus::Queued | EditorJobStatus::Running
-                    )
+                    && matches!(job.status, EditorJobStatus::Queued | EditorJobStatus::Running)
             })
     }
 
-    pub(crate) fn report_script_descriptor_status(
-        &mut self,
-        level: Option<ConsoleLevel>,
-        message: Option<&str>,
-    ) {
+    pub(crate) fn report_script_descriptor_status(&mut self, level: Option<ConsoleLevel>, message: Option<&str>) {
         self.scripts.descriptor_report = level.zip(message.map(str::to_string));
         self.flush_pending_script_descriptor_status();
     }
@@ -233,11 +218,7 @@ impl EditorSession {
             return;
         }
         if let Some((level, message)) = self.scripts.descriptor_report.take() {
-            project::BuildOutcome::report_descriptor_status(
-                &mut self.workspace.state,
-                Some(level),
-                Some(&message),
-            );
+            project::BuildOutcome::report_descriptor_status(&mut self.workspace.state, Some(level), Some(&message));
         }
     }
 
@@ -253,9 +234,7 @@ impl EditorSession {
         let behaviors = match project::load_native_script_behaviors(&project_dir) {
             Ok(behaviors) => behaviors,
             Err(err) => {
-                self.workspace
-                    .state
-                    .report_warn(err.to_string(), "scripting");
+                self.workspace.state.report_warn(err.to_string(), "scripting");
                 Vec::new()
             }
         };
@@ -283,37 +262,20 @@ impl EditorSession {
 
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
         self.commit_through_component_editors(None, |session| {
-            let result = session
-                .workspace
-                .state
-                .attach_script_to_selected_node(script_name);
+            let result = session.workspace.state.attach_script_to_selected_node(script_name);
             session.script_command_result(result, format!("Attached script {script_name}."))
         })
     }
 
-    pub fn attach_script_to_node(
-        &mut self,
-        node_id: &str,
-        script_name: &str,
-    ) -> EditorCommandResult {
+    pub fn attach_script_to_node(&mut self, node_id: &str, script_name: &str) -> EditorCommandResult {
         self.commit_through_component_editors(None, |session| {
-            let result = session
-                .workspace
-                .state
-                .attach_script_to_node(node_id, script_name);
+            let result = session.workspace.state.attach_script_to_node(node_id, script_name);
             session.script_command_result(result, format!("Attached script {script_name}."))
         })
     }
 
-    pub fn detach_script_from_node(
-        &mut self,
-        node_id: &str,
-        script_name: &str,
-    ) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .detach_script_from_node(node_id, script_name);
+    pub fn detach_script_from_node(&mut self, node_id: &str, script_name: &str) -> EditorCommandResult {
+        let result = self.workspace.state.detach_script_from_node(node_id, script_name);
         self.script_command_result(result, format!("Detached script {script_name}."))
     }
 

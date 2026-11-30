@@ -1,6 +1,5 @@
 use acacia_rhi::{
-    ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderEntryPointId,
-    ShaderStage,
+    ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderEntryPointId, ShaderStage,
 };
 
 use super::*;
@@ -73,10 +72,7 @@ fn validates_exact_wgsl_abi() {
     assert_eq!(metadata.override_types, [PipelineConstantType::F32]);
     assert_eq!(
         metadata.entry_interfaces[0].bindings[0].key,
-        crate::shader_reflection::ShaderBindingKey {
-            group: 0,
-            binding: 4,
-        }
+        crate::shader_reflection::ShaderBindingKey { group: 0, binding: 4 }
     );
 }
 
@@ -103,10 +99,7 @@ fn rejects_interface_and_entry_mismatches() {
     assert!(validate(&descriptor, SOURCE).is_err());
 
     let mut descriptor = fixture_descriptor();
-    descriptor.artifact.payload = SOURCE
-        .replace("emitted_vertex", "renamed")
-        .into_bytes()
-        .into();
+    descriptor.artifact.payload = SOURCE.replace("emitted_vertex", "renamed").into_bytes().into();
     let source = std::str::from_utf8(&descriptor.artifact.payload).unwrap();
     assert!(validate(&descriptor, source).is_err());
 }
@@ -114,10 +107,7 @@ fn rejects_interface_and_entry_mismatches() {
 #[test]
 fn rejects_override_stage_and_immediate_mismatches() {
     let mut descriptor = fixture_descriptor();
-    descriptor.artifact.payload = SOURCE
-        .replace("emitted_scale", "renamed_scale")
-        .into_bytes()
-        .into();
+    descriptor.artifact.payload = SOURCE.replace("emitted_scale", "renamed_scale").into_bytes().into();
     let source = std::str::from_utf8(&descriptor.artifact.payload).unwrap();
     assert!(validate(&descriptor, source).is_err());
 

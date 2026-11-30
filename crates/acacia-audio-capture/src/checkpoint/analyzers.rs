@@ -51,18 +51,16 @@ impl Analyzers {
 }
 
 pub(super) fn size(mixer: &MixerEngine) -> Result<usize, DspSnapshotError> {
-    mixer
-        .checkpoint_analyzers()
-        .try_fold(0usize, |bytes, analyzer| {
-            if analyzer.recording().is_none() {
-                return Err(DspSnapshotError::Unsupported);
-            }
-            let length = analyzer.snapshot_size()?;
-            bytes
-                .checked_add(16)
-                .and_then(|bytes| bytes.checked_add(length))
-                .ok_or(DspSnapshotError::InvalidState)
-        })
+    mixer.checkpoint_analyzers().try_fold(0usize, |bytes, analyzer| {
+        if analyzer.recording().is_none() {
+            return Err(DspSnapshotError::Unsupported);
+        }
+        let length = analyzer.snapshot_size()?;
+        bytes
+            .checked_add(16)
+            .and_then(|bytes| bytes.checked_add(length))
+            .ok_or(DspSnapshotError::InvalidState)
+    })
 }
 
 pub(super) fn write(mixer: &MixerEngine, output: &mut dyn Write) -> Result<(), DspSnapshotError> {
@@ -92,9 +90,7 @@ pub(super) fn restore(state: &mut RecordedMixerState, mut bytes: &[u8]) -> bool 
             return false;
         }
         let id = u64::from_le_bytes(bytes[..8].try_into().expect("checked header"));
-        let Ok(length) = usize::try_from(u64::from_le_bytes(
-            bytes[8..16].try_into().expect("checked header"),
-        )) else {
+        let Ok(length) = usize::try_from(u64::from_le_bytes(bytes[8..16].try_into().expect("checked header"))) else {
             return false;
         };
         bytes = &bytes[16..];

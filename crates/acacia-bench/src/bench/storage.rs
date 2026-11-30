@@ -58,8 +58,7 @@ impl ComparisonGate {
         match self {
             Self::All => Ok(true),
             Self::LinuxInstructions => Ok(metric.instructions()
-                && os.ok_or("Linux instruction gate requires a recorded operating system")?
-                    == "linux"),
+                && os.ok_or("Linux instruction gate requires a recorded operating system")? == "linux"),
         }
     }
 }
@@ -105,17 +104,13 @@ pub(super) fn home() -> Result<PathBuf, String> {
     let path = if let Some(value) = env::var_os("ACACIA_BENCH_HOME") {
         PathBuf::from(value)
     } else if cfg!(target_os = "windows") {
-        PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA is unset")?)
-            .join("Acacia/bench")
+        PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA is unset")?).join("Acacia/bench")
     } else if cfg!(target_os = "macos") {
-        PathBuf::from(env::var_os("HOME").ok_or("HOME is unset")?)
-            .join("Library/Application Support/Acacia/bench")
+        PathBuf::from(env::var_os("HOME").ok_or("HOME is unset")?).join("Library/Application Support/Acacia/bench")
     } else {
         env::var_os("XDG_STATE_HOME")
             .map(PathBuf::from)
-            .unwrap_or(
-                PathBuf::from(env::var_os("HOME").ok_or("HOME is unset")?).join(".local/state"),
-            )
+            .unwrap_or(PathBuf::from(env::var_os("HOME").ok_or("HOME is unset")?).join(".local/state"))
             .join("acacia/bench")
     };
     let path = validate_home(&path)?;
@@ -153,9 +148,7 @@ fn validate_home(path: &Path) -> Result<PathBuf, String> {
                     Err(error) if error.kind() == ErrorKind::NotFound => {
                         // A dangling symlink must not hide a target directory that
                         // becomes available after validation.
-                        if fs::symlink_metadata(&resolved)
-                            .is_ok_and(|metadata| metadata.file_type().is_symlink())
-                        {
+                        if fs::symlink_metadata(&resolved).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
                             return Err(format!(
                                 "benchmark storage contains a dangling symlink: {}",
                                 resolved.display()
@@ -163,10 +156,7 @@ fn validate_home(path: &Path) -> Result<PathBuf, String> {
                         }
                     }
                     Err(error) => {
-                        return Err(format!(
-                            "resolve benchmark storage {}: {error}",
-                            resolved.display()
-                        ));
+                        return Err(format!("resolve benchmark storage {}: {error}", resolved.display()));
                     }
                 }
             }
@@ -193,13 +183,11 @@ pub(super) fn write(path: &Path, value: &impl Serialize) -> Result<(), String> {
     let parent = path
         .parent()
         .ok_or_else(|| format!("storage {} has no parent", path.display()))?;
-    fs::create_dir_all(parent)
-        .map_err(|e| format!("create storage directory {}: {e}", parent.display()))?;
+    fs::create_dir_all(parent).map_err(|e| format!("create storage directory {}: {e}", parent.display()))?;
     let temporary = path.with_extension(format!("{}.tmp", identity()));
     fs::write(
         &temporary,
-        serde_json::to_vec_pretty(value)
-            .map_err(|e| format!("serialize {}: {e}", path.display()))?,
+        serde_json::to_vec_pretty(value).map_err(|e| format!("serialize {}: {e}", path.display()))?,
     )
     .map_err(|e| format!("write {}: {e}", temporary.display()))?;
     fs::rename(&temporary, path).map_err(|e| format!("publish {}: {e}", path.display()))
@@ -236,11 +224,7 @@ pub(super) fn baseline_run(home: &Path, selection: &str, name: &str) -> Result<R
     Ok(read_baseline(home, selection, name)?.run)
 }
 
-pub(super) fn reference_run(
-    home: &Path,
-    selection: &str,
-    name: &str,
-) -> Result<Option<Run>, String> {
+pub(super) fn reference_run(home: &Path, selection: &str, name: &str) -> Result<Option<Run>, String> {
     let _shared = namespace::reserve_shared(&namespace::global(home))?;
     if !baseline_path(home, selection, name).is_file() {
         println!("NO BASELINE YET {selection}: {name}");
@@ -248,13 +232,9 @@ pub(super) fn reference_run(
     }
     let mut run = baseline_run(home, selection, name)?;
     for (sample, reason) in &run.absent {
-        println!(
-            "NO BASELINE YET {sample}: {reason}; re-run without --baseline, then set the baseline"
-        );
+        println!("NO BASELINE YET {sample}: {reason}; re-run without --baseline, then set the baseline");
     }
-    let destination = home
-        .join("artifacts")
-        .join(format!("reference-{}", run.artifact.id));
+    let destination = home.join("artifacts").join(format!("reference-{}", run.artifact.id));
     super::prepare::cache::pin_at(&mut run.artifact, &destination)?;
     Ok(Some(run))
 }
@@ -279,9 +259,7 @@ pub(super) fn compare_run(
     let _reservation = retention::reserve(home)?;
     let mut run: Run = read(&home.join("runs").join(format!("{selection}.json")))?;
     if run.artifact.provenance != provenance {
-        return Err(
-            "benchmark results source changed; build and run the current source first".into(),
-        );
+        return Err("benchmark results source changed; build and run the current source first".into());
     }
     if run.samples.is_empty() {
         return Err("latest benchmark attempt has no completed measurements".into());
@@ -303,10 +281,7 @@ pub(super) fn compare_run(
                     println!("LIMIT {} ({:?})", sample.id, sample.metric);
                     failed = true;
                 }
-                _ => println!(
-                    "NO BASELINE YET {} ({:?}): {name}",
-                    sample.id, sample.metric
-                ),
+                _ => println!("NO BASELINE YET {} ({:?}): {name}", sample.id, sample.metric),
             }
         }
         return if failed {
@@ -319,9 +294,7 @@ pub(super) fn compare_run(
     validate_sample_targets(&baseline.run)?;
     for sample in &mut run.samples {
         let target = &run.sample_targets[&sample.id];
-        if let Some(reason) =
-            environment_difference(&run.artifact, &baseline.run.artifact, target, true)
-        {
+        if let Some(reason) = environment_difference(&run.artifact, &baseline.run.artifact, target, true) {
             disqualify_environment(sample, &reason);
         }
     }
@@ -333,8 +306,7 @@ pub(super) fn compare_run(
         let represented_absence = run.samples.iter().any(|sample| {
             sample.values.is_empty()
                 && (sample.inconclusive.is_some() || sample.failed.is_some())
-                && run.sample_targets.get(&sample.id)
-                    == baseline.run.sample_targets.get(&previous.id)
+                && run.sample_targets.get(&sample.id) == baseline.run.sample_targets.get(&previous.id)
                 && (sample.id == previous.id || previous.id.starts_with(&format!("{}.", sample.id)))
         });
         if !present && !represented_absence {
@@ -375,10 +347,7 @@ pub(super) fn compare_run(
             }
             Verdict::Inconclusive(reason) => {
                 inconclusive += 1;
-                println!(
-                    "INCONCLUSIVE {} ({:?}): {reason}",
-                    current.id, current.metric
-                );
+                println!("INCONCLUSIVE {} ({:?}): {reason}", current.id, current.metric);
             }
         }
     }
@@ -446,12 +415,7 @@ fn owned_field(field: &str, target: &str) -> bool {
         .any(|prefix| field.starts_with(&target_prefix(prefix, target)))
 }
 
-fn sample_verdict(
-    current: &Sample,
-    run: &Run,
-    baseline: &Baseline,
-    name: &str,
-) -> Result<Verdict, String> {
+fn sample_verdict(current: &Sample, run: &Run, baseline: &Baseline, name: &str) -> Result<Verdict, String> {
     if let Some(verdict) = super::metrics::absolute(current)? {
         return Ok(verdict);
     }
@@ -474,10 +438,7 @@ fn sample_verdict(
         .iter()
         .any(|sample| sample.id == current.id && sample.metric == current.metric)
     {
-        return Ok(Verdict::Inconclusive(baseline::missing_reason(
-            &baseline.run,
-            current,
-        )));
+        return Ok(Verdict::Inconclusive(baseline::missing_reason(&baseline.run, current)));
     }
     Ok(if let Some(reason) = &current.inconclusive {
         Verdict::Inconclusive(reason.clone())

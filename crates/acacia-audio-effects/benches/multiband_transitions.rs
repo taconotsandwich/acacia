@@ -11,8 +11,8 @@ const CHANNELS: usize = 2;
 const BLOCKS: usize = 938;
 
 fn fixture() -> (MultibandDynamics, Vec<f32>) {
-    let effect = MultibandDynamics::new(FRAMES, CHANNELS, RATE, &AudioMemory::default())
-        .expect("benchmark multiband effect");
+    let effect =
+        MultibandDynamics::new(FRAMES, CHANNELS, RATE, &AudioMemory::default()).expect("benchmark multiband effect");
     let input = (0..FRAMES)
         .flat_map(|frame| {
             let sample = (frame as f32 * std::f32::consts::TAU * 1000.0 / RATE as f32).sin() * 0.1;

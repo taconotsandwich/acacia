@@ -128,12 +128,7 @@ pub fn solve_full_body_ik(
             };
 
             // Apply axis limits.
-            let limited_rot = apply_axis_limits(
-                blended_rot,
-                &setting.x_limit,
-                &setting.y_limit,
-                &setting.z_limit,
-            );
+            let limited_rot = apply_axis_limits(blended_rot, &setting.x_limit, &setting.y_limit, &setting.z_limit);
 
             // Clamp per-bone rotation to max_angle per iteration.
             let rest_relative = rest_rot.conjugate() * limited_rot;
@@ -154,8 +149,7 @@ pub fn solve_full_body_ik(
             for child in (bi + 1)..bone_count {
                 let cp = skeleton.parent_indices[child];
                 if cp >= 0 {
-                    let child_local_bt =
-                        to_local_space(&model_space[child], &model_space[cp as usize]);
+                    let child_local_bt = to_local_space(&model_space[child], &model_space[cp as usize]);
                     model_space[child] = model_space[cp as usize] * child_local_bt.to_mat4();
                 }
             }
@@ -284,12 +278,7 @@ fn clamp_rotation(q: Quat, max_angle: f32) -> Quat {
 
 /// Apply axis limits to a rotation by decomposing into Euler angles (XYZ order),
 /// clamping each axis, and reconstructing.
-fn apply_axis_limits(
-    rotation: Quat,
-    x_limit: &AxisLimit,
-    y_limit: &AxisLimit,
-    z_limit: &AxisLimit,
-) -> Quat {
+fn apply_axis_limits(rotation: Quat, x_limit: &AxisLimit, y_limit: &AxisLimit, z_limit: &AxisLimit) -> Quat {
     let (mut x, mut y, mut z) = euler_from_quat(rotation);
 
     x = clamp_axis(x, x_limit);

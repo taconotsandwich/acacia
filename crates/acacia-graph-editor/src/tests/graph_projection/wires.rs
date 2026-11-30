@@ -1,7 +1,7 @@
 use super::*;
 use acacia_graph::{
-    EdgeKindDescriptor, GraphCapabilities, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
-    GraphSchema, GraphValue, NodeId, PortCapacity, PropertyDescriptor, descriptor,
+    EdgeKindDescriptor, GraphCapabilities, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSchema,
+    GraphValue, NodeId, PortCapacity, PropertyDescriptor, descriptor,
 };
 
 fn node(position: [f32; 2]) -> GraphNode {
@@ -49,8 +49,7 @@ fn transition(from: &GraphNode, to: &GraphNode) -> GraphEdge {
 }
 
 fn graph(nodes: Vec<GraphNode>, edges: Vec<GraphEdge>) -> GraphDocument {
-    let mut graph =
-        GraphDocument::new(GraphId::new(), descriptor("test.editor.states").unwrap(), 1);
+    let mut graph = GraphDocument::new(GraphId::new(), descriptor("test.editor.states").unwrap(), 1);
     graph.nodes = nodes;
     graph.edges = edges;
     graph
@@ -171,18 +170,11 @@ fn a_selected_edge_shows_the_fields_its_schema_declares_on_a_card_of_its_own() {
         let selected = HashSet::from([GraphElementId::Edge(edge)]);
         let projection = projector.project(&source, &selected).unwrap();
         let card = projection.edge_panels[0].rect;
-        assert!(
-            projection
-                .wires
-                .iter()
-                .all(|wire| midpoint(wire)[1] < card.y)
-        );
+        assert!(projection.wires.iter().all(|wire| midpoint(wire)[1] < card.y));
     }
 
     // An edge kind with nothing to edit shows no card.
-    let plain = GraphProjector::default()
-        .project(&source, &selected)
-        .unwrap();
+    let plain = GraphProjector::default().project(&source, &selected).unwrap();
     assert!(plain.edge_panels.is_empty());
 }
 
@@ -195,16 +187,10 @@ fn an_ordered_child_shows_its_rank_and_a_child_without_order_does_not() {
         child.order = order;
         child
     };
-    let (first, second, loose) = (
-        child(Some(5), 0.0),
-        child(Some(9), 200.0),
-        child(None, 400.0),
-    );
+    let (first, second, loose) = (child(Some(5), 0.0), child(Some(9), 200.0), child(None, 400.0));
     let (first_id, second_id, loose_id) = (first.id, second.id, loose.id);
     let source = graph(vec![parent, second, first, loose], Vec::new());
-    let projection = GraphProjector::default()
-        .project(&source, &HashSet::new())
-        .unwrap();
+    let projection = GraphProjector::default().project(&source, &HashSet::new()).unwrap();
     let title = |id: NodeId| {
         projection
             .nodes

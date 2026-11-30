@@ -11,11 +11,7 @@ use super::{asset_op, asset_status, non_blank, required_asset_id};
 /// `key_ptr` points to `key_len` readable UTF-8 bytes, or `key_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_load(
-    key_ptr: *const u8,
-    key_len: i32,
-    out_handle: Out<'_, u64>,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_asset_load(key_ptr: *const u8, key_len: i32, out_handle: Out<'_, u64>) -> StatusCode {
     // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
     let key = match unsafe { utf8(key_ptr, key_len) } {
         Ok(key) => key,
@@ -40,10 +36,7 @@ pub unsafe extern "C" fn acacia_asset_load(
 /// Load an asset by stable asset ID. Returns a handle via `out_handle`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_asset_load_ref(
-    asset_id_ptr: IdIn<'_>,
-    out_handle: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_asset_load_ref(asset_id_ptr: IdIn<'_>, out_handle: Out<'_, u64>) -> StatusCode {
     if out_handle.is_null() {
         return report("out_handle", ArgError::Null { len: None });
     }

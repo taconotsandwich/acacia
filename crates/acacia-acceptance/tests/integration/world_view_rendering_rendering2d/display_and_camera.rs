@@ -28,9 +28,7 @@ fn resize_display_syncs_runtime_window_and_sprite_sizes() {
         assert_eq!(window.scale_factor, 2.0);
         assert!(window.resized);
         let windows = r.app.world.resource::<Windows>();
-        let primary = windows
-            .primary()
-            .expect("primary window state should exist");
+        let primary = windows.primary().expect("primary window state should exist");
         assert_eq!(primary.width, 1280);
         assert_eq!(primary.height, 720);
         assert_eq!(primary.scale_factor, 2.0);
@@ -153,9 +151,7 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
             ..Default::default()
         },
     );
-    r.app
-        .world
-        .add_component(entity, GlobalTransform2D::identity());
+    r.app.world.add_component(entity, GlobalTransform2D::identity());
 
     r.app
         .world
@@ -167,8 +163,7 @@ fn disabled_runtime_camera2d_still_keeps_viewport_2d() {
         "Viewport should use its editor 2D camera even when the authored Camera2D is disabled"
     );
     assert!(
-        r.runtime_camera_status()
-            .contains("No enabled runtime camera"),
+        r.runtime_camera_status().contains("No enabled runtime camera"),
         "disabled Camera2D should only affect Game View runtime camera selection"
     );
 }

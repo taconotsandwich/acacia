@@ -48,11 +48,7 @@ impl BreakPolicy {
     /// that cannot fit may be broken anyway. They are resolved together because
     /// they overlap: `word-break: break-all` already breaks between clusters,
     /// so it leaves `overflow-wrap` nothing to add.
-    pub fn resolve(
-        white_space: WhiteSpace,
-        overflow_wrap: OverflowWrap,
-        word_break: WordBreak,
-    ) -> Self {
+    pub fn resolve(white_space: WhiteSpace, overflow_wrap: OverflowWrap, word_break: WordBreak) -> Self {
         if !white_space.wraps() {
             // Nothing breaks to fit a width, so no policy over where it would
             // break applies.
@@ -72,9 +68,7 @@ impl BreakPolicy {
                 OverflowWrap::Normal => LineBreaks::Opportunities,
                 // Both keywords break inside a word only when the word cannot
                 // fit a line of its own.
-                OverflowWrap::BreakWord | OverflowWrap::Anywhere => {
-                    LineBreaks::OpportunitiesOrClusters
-                }
+                OverflowWrap::BreakWord | OverflowWrap::Anywhere => LineBreaks::OpportunitiesOrClusters,
             },
             keep_all: word_break == WordBreak::KeepAll,
         }
@@ -98,9 +92,7 @@ impl BreakPolicy {
 pub(crate) fn suppress_word_opportunities(text: &PreparedText) -> Option<PreparedText> {
     let prepared = text.as_str();
     let suppressed: Vec<usize> = linebreaks(prepared)
-        .filter(|(offset, kind)| {
-            *kind == BreakOpportunity::Allowed && is_inside_a_word(prepared, *offset)
-        })
+        .filter(|(offset, kind)| *kind == BreakOpportunity::Allowed && is_inside_a_word(prepared, *offset))
         .map(|(offset, _)| offset)
         .collect();
     if suppressed.is_empty() {

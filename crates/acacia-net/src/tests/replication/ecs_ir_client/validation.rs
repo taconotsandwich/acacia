@@ -13,11 +13,7 @@ fn sequence_is_strict_and_replays_are_terminal() {
         client.validate_sequence(peer, NonZeroU64::MIN),
         Err(EcsIrClientApplyError::SequenceReplay { .. })
     ));
-    assert!(
-        client
-            .validate_sequence(peer, NonZeroU64::new(2).unwrap())
-            .is_ok()
-    );
+    assert!(client.validate_sequence(peer, NonZeroU64::new(2).unwrap()).is_ok());
 }
 
 #[test]
@@ -32,8 +28,7 @@ fn aggregate_reference_budget_rejects_limit_then_releases_and_reuses_capacity() 
             actual,
         }) if actual == MAX_ECS_IR_CLIENT_NETWORK_REFERENCES + 1
     ));
-    let released =
-        project_reference_mapping_count(MAX_ECS_IR_CLIENT_NETWORK_REFERENCES, [(32, 0)]).unwrap();
+    let released = project_reference_mapping_count(MAX_ECS_IR_CLIENT_NETWORK_REFERENCES, [(32, 0)]).unwrap();
     assert_eq!(released, MAX_ECS_IR_CLIENT_NETWORK_REFERENCES - 32);
     let reused = project_reference_mapping_count(released, [(0, 32)]).unwrap();
     assert_eq!(reused, MAX_ECS_IR_CLIENT_NETWORK_REFERENCES);
@@ -93,10 +88,7 @@ fn compiled_schema_cache_invalidates_for_same_revision_different_digest() {
         first.catalog.registration_revision(),
         second.catalog.registration_revision()
     );
-    assert_ne!(
-        first.catalog.schema().digest(),
-        second.catalog.schema().digest()
-    );
+    assert_ne!(first.catalog.schema().digest(), second.catalog.schema().digest());
     let mut client = EcsIrClientReplication::default();
     let first_batch = first.snapshot_batch(1);
     client
@@ -105,18 +97,10 @@ fn compiled_schema_cache_invalidates_for_same_revision_different_digest() {
     let first_key = client.schema.as_ref().unwrap().key;
     let second_batch = second.snapshot_batch(1);
     client
-        .apply_snapshot(
-            &mut second.world,
-            second.peer,
-            &second.catalog,
-            &second_batch,
-        )
+        .apply_snapshot(&mut second.world, second.peer, &second.catalog, &second_batch)
         .unwrap();
     let second_key = client.schema.as_ref().unwrap().key;
-    assert_eq!(
-        first_key.registration_revision,
-        second_key.registration_revision
-    );
+    assert_eq!(first_key.registration_revision, second_key.registration_revision);
     assert_ne!(first_key.schema_digest, second_key.schema_digest);
 }
 
@@ -184,15 +168,9 @@ fn required_component_change_advances_revision_and_rebuilds_client_plan() {
         .apply_snapshot(&mut fixture.world, fixture.peer, &next_catalog, &empty)
         .unwrap();
     let schema = fixture.client.schema.as_ref().unwrap();
+    assert_eq!(schema.key.registration_revision, first_key.registration_revision + 1);
     assert_eq!(
-        schema.key.registration_revision,
-        first_key.registration_revision + 1
-    );
-    assert_eq!(
-        schema
-            .requirements
-            .closure([DEPENDENT_SCRIPT_TYPE_ID])
-            .unwrap(),
+        schema.requirements.closure([DEPENDENT_SCRIPT_TYPE_ID]).unwrap(),
         BTreeSet::from([DEPENDENT_SCRIPT_TYPE_ID])
     );
 }
@@ -284,10 +262,7 @@ fn clear_peer_rejects_reference_count_divergence_before_world_mutation() {
         ))
     ));
     assert!(fixture.world.is_alive(entity));
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        NonZeroU64::new(1)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), NonZeroU64::new(1));
     assert_eq!(
         fixture
             .world
@@ -319,10 +294,7 @@ fn clear_peer_rejects_owned_script_count_divergence_before_world_mutation() {
     ));
     assert!(fixture.world.is_alive(entity));
     assert!(has_managed_script(&fixture.world, entity, SCRIPT_TYPE_ID));
-    assert_eq!(
-        fixture.client.last_applied(fixture.peer),
-        Some(NonZeroU64::MIN)
-    );
+    assert_eq!(fixture.client.last_applied(fixture.peer), Some(NonZeroU64::MIN));
     assert_eq!(
         fixture
             .world

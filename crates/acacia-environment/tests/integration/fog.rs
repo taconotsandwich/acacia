@@ -16,15 +16,8 @@ fn fog_scene_loading_validates_the_medium() {
     let entity = world.spawn();
     let data = acacia_binary::to_value(authored).unwrap();
     (descriptor.deserialize_fn)(&mut world, entity, &data).unwrap();
-    assert_eq!(
-        *world.get_component::<VolumetricFog>(entity).unwrap(),
-        authored
-    );
-    for json in [
-        r#"{"density":-1}"#,
-        r#"{"anisotropy":1}"#,
-        r#"{"absorption":-0.01}"#,
-    ] {
+    assert_eq!(*world.get_component::<VolumetricFog>(entity).unwrap(), authored);
+    for json in [r#"{"density":-1}"#, r#"{"anisotropy":1}"#, r#"{"absorption":-0.01}"#] {
         assert!(serde_json::from_str::<VolumetricFog>(json).is_err());
     }
     assert_eq!(

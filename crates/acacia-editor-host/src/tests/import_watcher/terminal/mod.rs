@@ -4,12 +4,10 @@ use std::path::PathBuf;
 use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
 use acacia_editor::session::{EditorJobKind, EditorJobStatus};
-use acacia_editor::state::{
-    AssetEntry, EditorDiagnosticScope, EditorState, console_entries_with_diagnostics,
-};
+use acacia_editor::state::{AssetEntry, EditorDiagnosticScope, EditorState, console_entries_with_diagnostics};
 use acacia_import::{
-    ArtifactChange, ArtifactChangeKind, ImportBatchCancellation, ImportFailureContext,
-    ImportFailureKind, ImportFailurePhase,
+    ArtifactChange, ArtifactChangeKind, ImportBatchCancellation, ImportFailureContext, ImportFailureKind,
+    ImportFailurePhase,
 };
 
 fn changed_outcome() -> ImportOutcome {
@@ -72,9 +70,7 @@ fn session_with_asset(asset_id: AssetId) -> EditorSession {
     EditorSession::from_state(state)
 }
 
-fn active_flight(
-    session: &mut EditorSession,
-) -> (acacia_editor::session::EditorJobId, ImportFlight) {
+fn active_flight(session: &mut EditorSession) -> (acacia_editor::session::EditorJobId, ImportFlight) {
     let job_id = session.enqueue_job(EditorJobKind::ImportAssets, "Auto-import changed asset");
     session.start_job(job_id);
     (
@@ -158,11 +154,8 @@ fn mapped_structured_failure_has_one_diagnostic_and_no_console_duplicate() {
     let (job_id, flight) = active_flight(&mut session);
     let failure = source_failure(asset_id);
 
-    let effect = apply_background_import_failure(
-        &mut session,
-        flight,
-        BackgroundWorkerFailure::Import(failure.clone()),
-    );
+    let effect =
+        apply_background_import_failure(&mut session, flight, BackgroundWorkerFailure::Import(failure.clone()));
 
     let snapshot = session.snapshot();
     assert!(snapshot.console_entries.is_empty());
@@ -230,10 +223,7 @@ fn unscoped_and_infrastructure_failures_each_log_once() {
     let infrastructure_snapshot = infrastructure_session.snapshot();
     assert!(infrastructure_snapshot.diagnostics.is_empty());
     assert_eq!(infrastructure_snapshot.console_entries.len(), 1);
-    assert_eq!(
-        console_entries_with_diagnostics(&infrastructure_snapshot).len(),
-        1
-    );
+    assert_eq!(console_entries_with_diagnostics(&infrastructure_snapshot).len(), 1);
     assert_eq!(
         infrastructure_snapshot.console_entries[0].message,
         "Auto-import worker failed: coordinator channel closed"
@@ -251,8 +241,7 @@ fn cancelled_terminal_preserves_import_diagnostics_without_adding_console_histor
     assert!(session.report_import_failure(&source_failure(asset_id)));
     let (job_id, flight) = active_flight(&mut session);
 
-    let effect =
-        apply_background_import_terminal(&mut session, flight, BackgroundImportResult::Cancelled);
+    let effect = apply_background_import_terminal(&mut session, flight, BackgroundImportResult::Cancelled);
 
     let snapshot = session.snapshot();
     assert!(snapshot.console_entries.is_empty());

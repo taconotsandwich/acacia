@@ -4,10 +4,7 @@ use std::path::Path;
 
 pub fn configure_import_store(renderer: &mut ViewportRenderer, project_root: &Path) {
     renderer
-        .set_project_import_store(
-            project_root.to_path_buf(),
-            acacia_asset::ImportTarget::default(),
-        )
+        .set_project_import_store(project_root.to_path_buf(), acacia_asset::ImportTarget::default())
         .unwrap();
 }
 

@@ -24,7 +24,8 @@ const SCORE_PATH: &str = "assets/audio/score.acaciadata";
 const MOODS_PATH: &str = "assets/audio/moods.acaciadata";
 const GROUND_PATH: &str = "assets/audio/ground.acaciadata";
 
-const HEADER: &str = "type = \"acacia.audio.audioevent\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n";
+const HEADER: &str =
+    "type = \"acacia.audio.audioevent\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n";
 const STEP: &str = "\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 const FOOTSTEP: &str = "project://assets/audio/footstep.acaciadata";
 
@@ -75,16 +76,12 @@ fn project() -> Documents {
 fn open(editor: &mut Documents, path: &str) {
     editor.open_asset(path);
     editor.open_panel(ROWS);
-    editor.settle("the panel presents", |editor| {
-        !editor.shown(NOTE).is_empty()
-    });
+    editor.settle("the panel presents", |editor| !editor.shown(NOTE).is_empty());
 }
 
 fn close(editor: &mut Documents) {
     editor.click(CLOSE);
-    editor.settle("the document closes", |editor| {
-        editor.shown(STATUS).is_empty()
-    });
+    editor.settle("the document closes", |editor| editor.shown(STATUS).is_empty());
 }
 
 fn label(editor: &Documents) -> String {
@@ -121,9 +118,7 @@ fn stingers_typed_in_the_panel_round_trip_and_undo_as_one_step() {
     editor.settle_diagnostic("must be unique in the table");
     assert_eq!(editor.disk(EVENT_PATH), seed);
 
-    let rows = format!(
-        "known -> {HIT}, sync=next_bar, dont_repeat=0.5\nriser -> {HIT}, sync=next_cue drop"
-    );
+    let rows = format!("known -> {HIT}, sync=next_bar, dont_repeat=0.5\nriser -> {HIT}, sync=next_cue drop");
     editor.type_into(ROWS, &rows);
     editor.settle_status("Unsaved changes");
     editor.click(SAVE);
@@ -146,14 +141,10 @@ fn stingers_typed_in_the_panel_round_trip_and_undo_as_one_step() {
     assert_eq!(label(&editor), format!("Save {EVENT_PATH}"));
     editor.click(UNDO);
     editor.settle("the save undoes", |editor| editor.disk(EVENT_PATH) == seed);
-    editor.settle("the rows follow the undo", |editor| {
-        editor.shown(ROWS).is_empty()
-    });
+    editor.settle("the rows follow the undo", |editor| editor.shown(ROWS).is_empty());
     editor.click(REDO);
     editor.settle("the save redoes", |editor| editor.disk(EVENT_PATH) == saved);
-    editor.settle("the rows follow the redo", |editor| {
-        editor.shown(ROWS) == rows
-    });
+    editor.settle("the rows follow the redo", |editor| editor.shown(ROWS) == rows);
 
     // Reopened, the rows read as they were typed, and saving them again changes nothing.
     close(&mut editor);
@@ -238,13 +229,7 @@ fn each_instrument_edits_the_table_it_holds_or_says_it_has_none() {
         editor.settle_status("Saved");
         let saved = editor.disk(path);
         assert!(saved.starts_with(comment), "{saved}");
-        for part in [
-            kept,
-            FOOTSTEP,
-            "stingers",
-            "trigger = \"known\"",
-            "next_beat",
-        ] {
+        for part in [kept, FOOTSTEP, "stingers", "trigger = \"known\"", "next_beat"] {
             assert!(saved.contains(part), "{part} in {saved}");
         }
         assert!(!saved.contains("timeline"), "{saved}");
@@ -258,10 +243,7 @@ fn each_instrument_edits_the_table_it_holds_or_says_it_has_none() {
     // The switch plays other events' tables and holds none of its own.
     let seed = editor.disk(GROUND_PATH);
     open(&mut editor, GROUND_PATH);
-    assert_eq!(
-        editor.shown(NOTE),
-        "A switch instrument holds no stinger table."
-    );
+    assert_eq!(editor.shown(NOTE), "A switch instrument holds no stinger table.");
     assert!(!visible(&editor, FIELDS));
     assert_eq!(editor.disk(GROUND_PATH), seed);
     editor.stop();

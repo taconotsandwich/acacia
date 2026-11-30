@@ -52,10 +52,7 @@ fn every_backend_and_dimension_counts_without_a_transform() {
     world.add_component(entity, gpu_2d);
     world.insert_resource(VfxBudget::with_global_budget(15));
     begin_budget(&mut world);
-    assert_eq!(
-        world.get_resource::<VfxBudget>().unwrap().frame_remaining(),
-        1
-    );
+    assert_eq!(world.get_resource::<VfxBudget>().unwrap().frame_remaining(), 1);
 }
 
 #[test]
@@ -134,20 +131,14 @@ keys = ["project://assets/child.acaciadata"]
     begin_budget(&mut world);
     run_simulate_fixture(&mut world);
     assert_eq!(fixture_emitter(&world, first).particle_count(), 2);
-    assert_eq!(
-        fixture_emitter(&world, first).sub_emitter_particle_count(),
-        5
-    );
+    assert_eq!(fixture_emitter(&world, first).sub_emitter_particle_count(), 5);
 
     world.set_component_enabled::<TestCpuSystem>(first, false);
     world.remove_component::<GlobalTransform3D>(first);
     let second = spawn_fixture(&mut world, id, Vec3::ZERO);
     for _ in 0..3 {
         begin_budget(&mut world);
-        assert_eq!(
-            world.get_resource::<VfxBudget>().unwrap().frame_remaining(),
-            0
-        );
+        assert_eq!(world.get_resource::<VfxBudget>().unwrap().frame_remaining(), 0);
         run_simulate_fixture(&mut world);
         assert_eq!(fixture_emitter(&world, second).particle_count(), 0);
         assert_eq!(fixture_emitter(&world, first).core().budget_count(), 7);

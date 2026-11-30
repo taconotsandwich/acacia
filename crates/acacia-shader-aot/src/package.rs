@@ -11,9 +11,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_gpu::ShaderArtifactPackage;
-use acacia_rhi::{
-    ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
-};
+use acacia_rhi::{ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor};
 use acacia_rhi_wgpu::{WgpuBackendAbi, WgpuOverrideMap, encode_wgpu_backend_abi};
 use acacia_shader::{ComposedVariant, Shader, ShaderLibrary};
 use sha2::{Digest, Sha256};
@@ -156,8 +154,7 @@ pub fn build_player_shader_library(
         .map(|shader| compose_project_shader(shader, &imports))
         .collect::<Result<Vec<_>, _>>()
         .map_err(ShaderLibraryBuildError::new)?;
-    let project_variants =
-        prepare_composed_variants(composed).map_err(ShaderLibraryBuildError::new)?;
+    let project_variants = prepare_composed_variants(composed).map_err(ShaderLibraryBuildError::new)?;
     let mut built_project = Vec::with_capacity(project_variants.len());
     let mut runtime_project = Vec::new();
     for variant in project_variants {
@@ -175,9 +172,10 @@ pub fn build_player_shader_library(
     let mut variants = prepare_variants(engine_registries).map_err(ShaderLibraryBuildError::new)?;
     let mut unique_content = Vec::<ComposedVariant>::new();
     for variant in content_variants {
-        if let Some(existing) = unique_content.iter().find(|existing| {
-            existing.set_name == variant.set_name && existing.defines == variant.defines
-        }) {
+        if let Some(existing) = unique_content
+            .iter()
+            .find(|existing| existing.set_name == variant.set_name && existing.defines == variant.defines)
+        {
             if existing.wgsl != variant.wgsl {
                 return Err(ShaderLibraryBuildError::new(format!(
                     "content shader variant '{}' with defines {:?} was composed inconsistently",
@@ -188,8 +186,7 @@ pub fn build_player_shader_library(
             unique_content.push(variant.clone());
         }
     }
-    let content_variants =
-        prepare_composed_variants(unique_content).map_err(ShaderLibraryBuildError::new)?;
+    let content_variants = prepare_composed_variants(unique_content).map_err(ShaderLibraryBuildError::new)?;
     for content in content_variants {
         if let Some(existing) = variants.iter().find(|variant| variant.key == content.key) {
             if existing.wgsl != content.wgsl {
@@ -244,11 +241,7 @@ fn build_prepared_shader_library(
 
     let mut packages = Vec::with_capacity(variants.len());
     for (index, variant) in variants.iter().enumerate() {
-        acacia_process_supervisor::check_cancellation(
-            "emit shader package",
-            deadline,
-            should_cancel,
-        )?;
+        acacia_process_supervisor::check_cancellation("emit shader package", deadline, should_cancel)?;
         let mut artifacts = Vec::with_capacity(requested.len());
         if requested.contains(&ShaderBackend::Wgpu) {
             artifacts.push(wgpu_artifact(variant)?);
@@ -287,16 +280,11 @@ fn build_prepared_shader_library(
                 },
             })
             .collect();
-        let package = ShaderArtifactPackage::new(
-            descriptors,
-            variant.entries.clone(),
-            variant.overrides.clone(),
-        )
-        .map_err(ShaderLibraryBuildError::new)?;
+        let package = ShaderArtifactPackage::new(descriptors, variant.entries.clone(), variant.overrides.clone())
+            .map_err(ShaderLibraryBuildError::new)?;
         packages.push((variant.key.clone(), package));
     }
-    ShaderLibrary::from_packages(packages)
-        .map_err(|error| ShaderLibraryBuildError::new(error.to_string()))
+    ShaderLibrary::from_packages(packages).map_err(|error| ShaderLibraryBuildError::new(error.to_string()))
 }
 
 fn wgpu_artifact(variant: &PreparedVariant) -> Result<BuiltArtifact, ShaderLibraryBuildError> {
@@ -327,8 +315,7 @@ fn wgpu_artifact(variant: &PreparedVariant) -> Result<BuiltArtifact, ShaderLibra
         immediate_data_size: variant.immediate_data_size,
         immediate_stages: variant.immediate_stages,
     };
-    let backend_abi = encode_wgpu_backend_abi(&abi)
-        .map_err(|error| ShaderLibraryBuildError::new(error.to_string()))?;
+    let backend_abi = encode_wgpu_backend_abi(&abi).map_err(|error| ShaderLibraryBuildError::new(error.to_string()))?;
     Ok(artifact(
         BackendId::WGPU,
         ArtifactFormatId::WGPU_WGSL,
@@ -345,12 +332,7 @@ struct BuiltArtifact {
     digest: [u8; 32],
 }
 
-fn artifact(
-    backend: BackendId,
-    format: ArtifactFormatId,
-    payload: Arc<[u8]>,
-    backend_abi: Arc<[u8]>,
-) -> BuiltArtifact {
+fn artifact(backend: BackendId, format: ArtifactFormatId, payload: Arc<[u8]>, backend_abi: Arc<[u8]>) -> BuiltArtifact {
     let backend_bytes = backend.get().to_le_bytes();
     let format_bytes = format.get().to_le_bytes();
     let digest = digest_nonzero([

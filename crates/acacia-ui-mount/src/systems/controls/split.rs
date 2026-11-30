@@ -4,8 +4,8 @@ use crate::{
 };
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree};
 use acacia_ui_style::{
-    AlignItems, ComputedStyle, Display, FlexDirection, FlexWrap, LengthPercentage,
-    LengthPercentageAuto, Overflow, Visibility,
+    AlignItems, ComputedStyle, Display, FlexDirection, FlexWrap, LengthPercentage, LengthPercentageAuto, Overflow,
+    Visibility,
 };
 
 pub const THICKNESS: f32 = 6.0;
@@ -137,9 +137,8 @@ pub fn range(state: &MountedUiInstance, owner: u32) -> (f32, f32) {
     let (min_second, max_second) = bound(second);
     let first_extra = box_extra(state, owner, first);
     let second_extra = box_extra(state, owner, second);
-    let low = ((resolve(min_first, length + THICKNESS, 0.0) + first_extra) / length).max(
-        1.0 - (resolve(max_second, length + THICKNESS, f32::INFINITY) + second_extra) / length,
-    );
+    let low = ((resolve(min_first, length + THICKNESS, 0.0) + first_extra) / length)
+        .max(1.0 - (resolve(max_second, length + THICKNESS, f32::INFINITY) + second_extra) / length);
     let high = ((resolve(max_first, length + THICKNESS, f32::INFINITY) + first_extra) / length)
         .min(1.0 - (resolve(min_second, length + THICKNESS, 0.0) + second_extra) / length);
     min = min.max(low).clamp(0.0, 1.0);
@@ -180,15 +179,12 @@ pub fn set_value(state: &mut MountedUiInstance, owner: u32, wanted: f32) -> Opti
     let (min, max) = range(state, owner);
     let value = wanted.clamp(min, max);
     let changed = state.set_value_at(owner, "expanded", "true");
-    let changed =
-        state.set_value_at(owner, "value", &acacia_ui_controls::format_canonical(value)) || changed;
+    let changed = state.set_value_at(owner, "value", &acacia_ui_controls::format_canonical(value)) || changed;
     changed.then_some(value)
 }
 
 pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &str) {
-    if !is_split(state.view(), owner)
-        || !matches!(name, "value" | "expanded" | "orientation" | "min" | "max")
-    {
+    if !is_split(state.view(), owner) || !matches!(name, "value" | "expanded" | "orientation" | "min" | "max") {
         return;
     }
     state.mark_dirty(owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
@@ -230,11 +226,7 @@ pub fn settle(state: &mut MountedUiInstance) -> bool {
             0.0
         };
         if (current - desired).abs() > 0.00001 {
-            changed |= state.set_value_at(
-                owner,
-                "value",
-                &acacia_ui_controls::format_canonical(desired),
-            );
+            changed |= state.set_value_at(owner, "value", &acacia_ui_controls::format_canonical(desired));
         }
         let Some(length) = extent(state, owner) else {
             continue;
@@ -268,12 +260,7 @@ pub fn settle(state: &mut MountedUiInstance) -> bool {
     changed
 }
 
-pub fn separator(
-    view: MountedDom<'_>,
-    tree: &LayoutTree,
-    owner: u32,
-    rect: LayoutResult,
-) -> Option<[f32; 4]> {
+pub fn separator(view: MountedDom<'_>, tree: &LayoutTree, owner: u32, rect: LayoutResult) -> Option<[f32; 4]> {
     let [first, second] = panes(view, owner)?;
     let first = tree.layout(view.nodes[first as usize].taffy_node?);
     let second = tree.layout(view.nodes[second as usize].taffy_node?);
@@ -309,11 +296,9 @@ pub fn append(
         return;
     };
     let color = view.style(owner).color;
-    geometry
-        .control_rects
-        .push(acacia_ui_paint::UiRectInstance::solid(
-            [x, y],
-            [width, height],
-            crate::systems::geometry::linear_rgba(color, opacity * 0.35),
-        ));
+    geometry.control_rects.push(acacia_ui_paint::UiRectInstance::solid(
+        [x, y],
+        [width, height],
+        crate::systems::geometry::linear_rgba(color, opacity * 0.35),
+    ));
 }

@@ -7,10 +7,7 @@ use super::{
     test_inventory::{DeclaredModules, source_modules},
 };
 
-pub(super) fn production_apis(
-    sources: &[ParsedSource],
-    modules: &DeclaredModules,
-) -> BTreeSet<FunctionId> {
+pub(super) fn production_apis(sources: &[ParsedSource], modules: &DeclaredModules) -> BTreeSet<FunctionId> {
     let mut apis = BTreeSet::new();
     let mut test_modules = BTreeSet::new();
     for source in sources {
@@ -31,9 +28,7 @@ pub(super) fn production_apis(
         }
         let (scope, default) = source_scope(&source.path);
         for module in source_modules(&source.path, &default, modules) {
-            if !module
-                .iter()
-                .any(|part| matches!(part.as_str(), "test" | "tests"))
+            if !module.iter().any(|part| matches!(part.as_str(), "test" | "tests"))
                 && !test_modules
                     .iter()
                     .any(|(test_scope, prefix)| test_scope == &scope && module.starts_with(prefix))
@@ -69,8 +64,7 @@ fn collect(scope: &str, module: &[String], items: &[Item], apis: &mut BTreeSet<F
     for item in items {
         match item {
             Item::Fn(function)
-                if matches!(function.vis, Visibility::Public(_))
-                    && !test_configuration(&function.attrs) =>
+                if matches!(function.vis, Visibility::Public(_)) && !test_configuration(&function.attrs) =>
             {
                 apis.insert(FunctionId {
                     scope: scope.to_owned(),
@@ -120,7 +114,9 @@ mod tests {
     #[test]
     fn exported_generator_output_is_an_executed_api_contract() {
         let inventory = inventory_from_sources(&[
-            ("crates/example/src/lib.rs", r#"
+            (
+                "crates/example/src/lib.rs",
+                r#"
 fn template() -> &'static str { include_str!("runtime.js") }
 pub fn generate(input: &str) -> String { format!("{}{}", template(), input) }
 #[cfg(test)] mod tests {
@@ -128,9 +124,11 @@ pub fn generate(input: &str) -> String { format!("{}{}", template(), input) }
     #[test] fn implementation_inspection() { assert!(include_str!("runtime.js").contains("input")); }
     #[test] fn private_helper_inspection() { assert!(super::template().contains("input")); }
 }
-"#),
+"#,
+            ),
             ("crates/example/src/runtime.js", ""),
-        ]).unwrap();
+        ])
+        .unwrap();
         assert_eq!(
             inventory,
             [
@@ -174,16 +172,10 @@ pub fn source() -> &'static str { include_str!("engine.rs") }
         assert_eq!(
             inventory,
             [
-                (
-                    "crates/example/src/lib.rs".into(),
-                    "conditional_helper".into()
-                ),
+                ("crates/example/src/lib.rs".into(), "conditional_helper".into()),
                 ("crates/example/src/lib.rs".into(), "external_helper".into()),
                 ("crates/example/src/lib.rs".into(), "inline_helper".into()),
-                (
-                    "crates/example/src/lib.rs".into(),
-                    "public_async_test".into()
-                ),
+                ("crates/example/src/lib.rs".into(), "public_async_test".into()),
             ]
         );
     }

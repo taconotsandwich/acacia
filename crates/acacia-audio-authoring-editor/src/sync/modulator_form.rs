@@ -5,8 +5,8 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    BusId, DspEffectKind, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget,
-    Modulator, ModulatorSource, SendTap,
+    BusId, DspEffectKind, LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget, Modulator,
+    ModulatorSource, SendTap,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
@@ -88,10 +88,7 @@ pub(super) const COMBINATIONS: [(&str, ModulationCombination); 3] = [
     ("replace", ModulationCombination::Replace),
 ];
 
-pub(super) const TAPS: [(&str, SendTap); 2] = [
-    ("pre_fader", SendTap::PreFader),
-    ("post_fader", SendTap::PostFader),
-];
+pub(super) const TAPS: [(&str, SendTap); 2] = [("pre_fader", SendTap::PreFader), ("post_fader", SendTap::PostFader)];
 
 /// The implicit root every project has, which the mixer settings do not list.
 pub(super) const MASTER_ID: BusId = BusId(0);
@@ -155,20 +152,13 @@ pub(super) fn target_text(target: &ModulationTarget, buses: &[AudioBusEntry]) ->
             amount,
         } => format!("effect_param {slot} {} {index} {amount}", kind.name()),
         ModulationTarget::SendLevel { bus, tap } => {
-            format!(
-                "send_level {} {}",
-                bus_text(bus, buses),
-                name_of(&TAPS, tap)
-            )
+            format!("send_level {} {}", bus_text(bus, buses), name_of(&TAPS, tap))
         }
     }
 }
 
 /// The target the panel's field spells.
-pub(super) fn parse_target(
-    text: &str,
-    buses: &[AudioBusEntry],
-) -> Result<ModulationTarget, String> {
+pub(super) fn parse_target(text: &str, buses: &[AudioBusEntry]) -> Result<ModulationTarget, String> {
     let words: Vec<&str> = text.split_whitespace().collect();
     match words.as_slice() {
         ["volume"] => Ok(ModulationTarget::Volume),
@@ -221,10 +211,7 @@ impl ModulatorForm {
             target: "volume".into(),
             combination: "multiply".into(),
             source: "lfo".into(),
-            settings: SETTINGS
-                .iter()
-                .map(|(id, text)| (*id, text.to_string()))
-                .collect(),
+            settings: SETTINGS.iter().map(|(id, text)| (*id, text.to_string())).collect(),
         }
     }
 
@@ -348,9 +335,11 @@ impl ModulatorForm {
                 ceiling_db: number("Ceiling", self.text(CEILING))?,
                 min: number("Minimum", self.text(MIN))?,
                 max: number("Maximum", self.text(MAX))?,
-                invert: self.text(INVERT).trim().parse().map_err(|_| {
-                    format!("Invert '{}' is neither true nor false.", self.text(INVERT))
-                })?,
+                invert: self
+                    .text(INVERT)
+                    .trim()
+                    .parse()
+                    .map_err(|_| format!("Invert '{}' is neither true nor false.", self.text(INVERT)))?,
             }),
             other => Err(format!(
                 "'{other}' is not a source: use lfo, ahdsr, random or sidechain."
@@ -372,10 +361,7 @@ impl ModulatorForm {
     /// The limits of what the fields hold, and the parameters of a named effect.
     pub(super) fn limits(&self) -> String {
         let mut lines = vec![format!("At most {MAX_MODULATORS} modulators on an event.")];
-        if let Some((_, _, limits)) = SOURCES
-            .iter()
-            .find(|(name, ..)| *name == self.source.trim())
-        {
+        if let Some((_, _, limits)) = SOURCES.iter().find(|(name, ..)| *name == self.source.trim()) {
             lines.push(limits.to_string());
         }
         let words: Vec<&str> = self.target.split_whitespace().collect();

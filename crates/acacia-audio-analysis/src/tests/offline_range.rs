@@ -114,11 +114,7 @@ fn ranged_streaming_analysis_matches_buffered_pcm_at_unaligned_boundaries() {
         while analysis.step(137).unwrap().state != AudioClipAnalysisState::Finished {}
         assert_eq!(analysis.progress().processed_frames, 3014);
         assert_eq!(analysis.envelope().unwrap().dsp_sample, 3791);
-        results.push((
-            analysis.progress(),
-            analysis.loudness(),
-            analysis.envelope(),
-        ));
+        results.push((analysis.progress(), analysis.loudness(), analysis.envelope()));
     }
     assert_eq!(results[0], results[1]);
 }
@@ -144,12 +140,8 @@ fn spectral_snapshots_and_onset_events_use_original_asset_positions() {
         ..Default::default()
     });
     configuration.onset = Some(crate::OnsetOptions::default());
-    let mut analysis = AudioClipAnalysis::new(
-        &source,
-        &configuration,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut analysis =
+        AudioClipAnalysis::new(&source, &configuration, &acacia_audio_core::AudioMemory::default()).unwrap();
     analysis.step(65_536).unwrap();
     let mut spectrum = crate::SpectrumSnapshot::default();
     let mut constant_q = crate::ConstantQSnapshot::default();

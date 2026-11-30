@@ -41,8 +41,7 @@ impl PublishedImportGraph {
                     .insert(consumer.clone());
             }
             for dependency in record.action.asset_dependencies() {
-                let Some(producer_record) = manifest.record_for_output(dependency.asset_id())
-                else {
+                let Some(producer_record) = manifest.record_for_output(dependency.asset_id()) else {
                     continue;
                 };
                 let producer = current_source_key(producer_record, registry);
@@ -107,10 +106,7 @@ impl PublishedImportGraph {
     }
 }
 
-fn retain_transitive(
-    graph: &BTreeMap<AssetKey, BTreeSet<AssetKey>>,
-    retained: &mut BTreeSet<AssetKey>,
-) {
+fn retain_transitive(graph: &BTreeMap<AssetKey, BTreeSet<AssetKey>>, retained: &mut BTreeSet<AssetKey>) {
     let mut frontier = retained.iter().cloned().collect::<Vec<_>>();
     while let Some(source) = frontier.pop() {
         let Some(related) = graph.get(&source) else {

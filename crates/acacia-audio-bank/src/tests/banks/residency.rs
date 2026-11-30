@@ -10,10 +10,7 @@ fn leases_protect_entries_and_defer_unload_until_the_last_release() {
         .insert(
             id,
             "tone",
-            crate::AudioBankAsset::Clip(
-                acacia_core::AssetId::new(),
-                std::sync::Arc::new(clip(16).clone()),
-            ),
+            crate::AudioBankAsset::Clip(acacia_core::AssetId::new(), std::sync::Arc::new(clip(16).clone())),
         )
         .unwrap();
     banks.set_pinned(id, false).unwrap();
@@ -32,10 +29,7 @@ fn leases_protect_entries_and_defer_unload_until_the_last_release() {
             .insert(
                 id,
                 "late",
-                crate::AudioBankAsset::Clip(
-                    acacia_core::AssetId::new(),
-                    std::sync::Arc::new(clip(1).clone())
-                )
+                crate::AudioBankAsset::Clip(acacia_core::AssetId::new(), std::sync::Arc::new(clip(1).clone()))
             )
             .is_err()
     );
@@ -66,10 +60,7 @@ fn lease_owns_residency_even_after_the_registry_owner_is_dropped() {
         .insert(
             id,
             "tone",
-            crate::AudioBankAsset::Clip(
-                acacia_core::AssetId::new(),
-                std::sync::Arc::new(source.clone()),
-            ),
+            crate::AudioBankAsset::Clip(acacia_core::AssetId::new(), std::sync::Arc::new(source.clone())),
         )
         .unwrap();
     let lease = banks.retain(id).unwrap();
@@ -88,10 +79,7 @@ fn cross_thread_release_preserves_other_leases_and_releases_the_pending_bank() {
         .insert(
             id,
             "tone",
-            crate::AudioBankAsset::Clip(
-                acacia_core::AssetId::new(),
-                std::sync::Arc::new(clip(4).clone()),
-            ),
+            crate::AudioBankAsset::Clip(acacia_core::AssetId::new(), std::sync::Arc::new(clip(4).clone())),
         )
         .unwrap();
     let first = banks.retain(id).unwrap();

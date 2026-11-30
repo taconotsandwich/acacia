@@ -27,38 +27,25 @@ fn basis(state: &MountedUiInstance, index: u32, property: &CssProperty) -> Optio
         | BorderLeftWidth(_)
         | BorderRightWidth(_) => Some(own_size(state, index, false)?.x),
         BorderTopWidth(_) | BorderBottomWidth(_) => Some(own_size(state, index, false)?.y),
-        Height(_) | MinHeight(_) | MaxHeight(_) | Top(_) | Bottom(_) => {
-            Some(parent_size(state, index)?.y)
-        }
+        Height(_) | MinHeight(_) | MaxHeight(_) | Top(_) | Bottom(_) => Some(parent_size(state, index)?.y),
         FlexBasis(_) => {
             let parent = state.dom().nodes[index as usize].parent?;
             let size = own_size(state, parent, true)?;
             Some(match state.style(parent).flex_direction {
-                acacia_ui_style::FlexDirection::Column
-                | acacia_ui_style::FlexDirection::ColumnReverse => size.y,
+                acacia_ui_style::FlexDirection::Column | acacia_ui_style::FlexDirection::ColumnReverse => size.y,
                 _ => size.x,
             })
         }
         _ => Some(parent_size(state, index)?.x),
     }
 }
-pub(super) fn length(
-    state: &MountedUiInstance,
-    index: u32,
-    property: &CssProperty,
-    value: Length,
-) -> Option<f32> {
+pub(super) fn length(state: &MountedUiInstance, index: u32, property: &CssProperty, value: Length) -> Option<f32> {
     match value {
         Length::Px(v) => Some(v),
         Length::Percent(v) => Some(v * basis(state, index, property)? / 100.),
     }
 }
-pub(super) fn auto_length(
-    state: &MountedUiInstance,
-    index: u32,
-    property: &CssProperty,
-    value: Auto,
-) -> Option<f32> {
+pub(super) fn auto_length(state: &MountedUiInstance, index: u32, property: &CssProperty, value: Auto) -> Option<f32> {
     match value {
         Auto::Px(v) => Some(v),
         Auto::Percent(v) => length(state, index, property, Length::Percent(v)),

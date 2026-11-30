@@ -3,9 +3,7 @@ use acacia_app::SettingsScope;
 
 fn user_preferences(f: &Fixture, enabled: bool) -> acacia_paths::AcaciaPaths {
     let paths = acacia_paths::AcaciaPaths::from_root(f.temp.path().join("user"));
-    let file = paths
-        .project_settings_dir(f.temp.path())
-        .join("editor.acaciadata");
+    let file = paths.project_settings_dir(f.temp.path()).join("editor.acaciadata");
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(file, format!("auto_refresh = {enabled}\n")).unwrap();
     f.session.borrow_mut().set_user_paths(Some(paths.clone()));
@@ -26,10 +24,7 @@ fn auto_refresh_is_default_on_in_the_user_scope_settings_page() {
     let mut session = f.session.borrow_mut();
     session.set_user_paths(Some(paths.clone()));
     session.set_settings_categories(categories.clone());
-    assert_eq!(
-        session.project_setting("editor/auto_refresh"),
-        Some("true".into())
-    );
+    assert_eq!(session.project_setting("editor/auto_refresh"), Some("true".into()));
     session.select_project_settings();
     let snapshot = session.snapshot();
     let row = snapshot
@@ -39,34 +34,16 @@ fn auto_refresh_is_default_on_in_the_user_scope_settings_page() {
         .expect("Auto Refresh control");
     assert_eq!(row.name, "Auto Refresh");
     assert_eq!(row.editor_kind, "bool");
-    assert!(
-        session
-            .set_project_setting("editor/auto_refresh", "false")
-            .is_success()
-    );
-    let file = paths
-        .project_settings_dir(f.temp.path())
-        .join("editor.acaciadata");
-    assert!(
-        std::fs::read_to_string(file)
-            .unwrap()
-            .contains("auto_refresh = false")
-    );
-    assert!(
-        !f.temp
-            .path()
-            .join("settings/user/editor.acaciadata")
-            .exists()
-    );
+    assert!(session.set_project_setting("editor/auto_refresh", "false").is_success());
+    let file = paths.project_settings_dir(f.temp.path()).join("editor.acaciadata");
+    assert!(std::fs::read_to_string(file).unwrap().contains("auto_refresh = false"));
+    assert!(!f.temp.path().join("settings/user/editor.acaciadata").exists());
     drop(session);
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Refresh", f.temp.path().to_str().unwrap(), "Loaded");
     let mut reopened = EditorSession::from_state(state).with_settings_categories(categories);
     reopened.set_user_paths(Some(paths));
-    assert_eq!(
-        reopened.project_setting("editor/auto_refresh"),
-        Some("false".into())
-    );
+    assert_eq!(reopened.project_setting("editor/auto_refresh"), Some("false".into()));
 }
 
 #[test]
@@ -92,25 +69,18 @@ fn auto_refresh_off_discards_pending_saves_and_starts_no_builds() {
 fn manual_build_scripts_still_works_when_auto_refresh_is_off() {
     let mut f = Fixture::new();
     user_preferences(&f, false);
-    let start = f
-        .background
-        .start_script_build(&mut f.session.borrow_mut(), false);
+    let start = f.background.start_script_build(&mut f.session.borrow_mut(), false);
     assert!(start.worker_started);
     assert_eq!(f.builds(), 1);
     f.finish();
-    assert_eq!(
-        f.session.borrow().jobs()[0].status,
-        EditorJobStatus::Succeeded
-    );
+    assert_eq!(f.session.borrow().jobs()[0].status, EditorJobStatus::Succeeded);
 }
 
 #[test]
 fn manual_build_captures_a_rust_save_before_the_next_background_tick() {
     let mut f = Fixture::with_native(true);
     f.save("gameplay/src/lib.rs");
-    let start = f
-        .background
-        .start_script_build(&mut f.session.borrow_mut(), false);
+    let start = f.background.start_script_build(&mut f.session.borrow_mut(), false);
     assert!(start.worker_started);
     f.finish();
     assert_eq!(*f.builder.requests.lock().unwrap(), [true]);
@@ -124,9 +94,7 @@ fn manual_build_brings_editor_plugins_up_to_date_when_auto_refresh_is_off() {
     user_preferences(&f, false);
     f.tick(QUIET * 2);
     assert_eq!(f.builds(), 0);
-    let start = f
-        .background
-        .start_script_build(&mut f.session.borrow_mut(), false);
+    let start = f.background.start_script_build(&mut f.session.borrow_mut(), false);
     assert!(start.worker_started);
     f.finish();
     assert_eq!(*f.builder.requests.lock().unwrap(), [true]);

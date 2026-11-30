@@ -98,8 +98,7 @@ impl AtmosphereMedium {
         let rayleigh_scattering = self.rayleigh_scattering * self.rayleigh_density(altitude);
         let mie_density = self.mie_density(altitude);
         let mie_scattering = self.mie_scattering * mie_density;
-        let absorption = self.mie_absorption * mie_density
-            + self.ozone_absorption * self.ozone_density(altitude);
+        let absorption = self.mie_absorption * mie_density + self.ozone_absorption * self.ozone_density(altitude);
         MediumSample {
             rayleigh_scattering,
             mie_scattering,

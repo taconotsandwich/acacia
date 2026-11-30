@@ -72,9 +72,7 @@ fn four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five() {
     .expect("five storage buffers must exceed the four-buffer device limit");
     let message = error.to_string();
     assert!(
-        message.contains("StorageBuffers")
-            && message.contains("limit is 4")
-            && message.contains("count was 5"),
+        message.contains("StorageBuffers") && message.contains("limit is 4") && message.contains("count was 5"),
         "negative control failed for an unexpected reason: {message}"
     );
 }
@@ -113,11 +111,7 @@ fn vfx_pipeline_contracts() -> Vec<PipelineContract> {
         .into_iter()
         .map(|(name, entry_points)| PipelineContract {
             label: name.replace('_', "-"),
-            wgsl: composed(
-                acacia_vfx::unstable::SHADER_VARIANT_SETS,
-                name,
-                &BTreeSet::new(),
-            ),
+            wgsl: composed(acacia_vfx::unstable::SHADER_VARIANT_SETS, name, &BTreeSet::new()),
             entry_points: entry_points.to_vec(),
         })
         .collect()
@@ -199,8 +193,7 @@ fn downlevel_device() -> Result<wgpu::Device, String> {
                 acacia_gpu::SoftwareAdapterPolicy::Require => software,
                 acacia_gpu::SoftwareAdapterPolicy::Allow => true,
             };
-            admitted
-                && adapter.limits().max_storage_buffers_per_shader_stage >= STORAGE_BUFFER_LIMIT
+            admitted && adapter.limits().max_storage_buffers_per_shader_stage >= STORAGE_BUFFER_LIMIT
         })
         .ok_or_else(|| {
             let expected = match policy {
@@ -242,12 +235,7 @@ fn assert_pipeline_valid(device: &wgpu::Device, label: &str, wgsl: &str, entry_p
     );
 }
 
-fn pipeline_validation_error(
-    device: &wgpu::Device,
-    label: &str,
-    wgsl: &str,
-    entry_point: &str,
-) -> Option<wgpu::Error> {
+fn pipeline_validation_error(device: &wgpu::Device, label: &str, wgsl: &str, entry_point: &str) -> Option<wgpu::Error> {
     let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),

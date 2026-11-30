@@ -13,9 +13,10 @@ pub(super) fn bound_evidence_registrations(
     bound_ids
         .into_iter()
         .map(|evidence_id| {
-            let definition = projection.evidence().get(&evidence_id).ok_or_else(|| {
-                format!("projected verifier evidence `{evidence_id}` has no catalog definition")
-            })?;
+            let definition = projection
+                .evidence()
+                .get(&evidence_id)
+                .ok_or_else(|| format!("projected verifier evidence `{evidence_id}` has no catalog definition"))?;
             Ok(EvidenceRegistration::new(
                 evidence_id,
                 Some(definition.requirement_id.clone()),

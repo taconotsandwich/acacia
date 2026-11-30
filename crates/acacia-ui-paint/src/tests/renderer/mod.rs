@@ -28,11 +28,7 @@ fn pipeline_with(ids: &[&'static str]) -> RenderPipeline {
 }
 
 fn feature_ids(pipeline: &RenderPipeline) -> Vec<&'static str> {
-    pipeline
-        .feature_info()
-        .iter()
-        .map(|feature| feature.id)
-        .collect()
+    pipeline.feature_info().iter().map(|feature| feature.id).collect()
 }
 
 #[test]
@@ -124,10 +120,7 @@ fn an_ordinary_viewport_survives_the_crossing_unchanged() {
         height: 0.25,
     };
 
-    assert_eq!(
-        UiCameraViewport::from(half).as_array(),
-        [0.25, 0.5, 0.5, 0.25]
-    );
+    assert_eq!(UiCameraViewport::from(half).as_array(), [0.25, 0.5, 0.5, 0.25]);
 }
 
 /// Which camera draws into which render texture, for the providers below.
@@ -222,10 +215,7 @@ fn the_current_view_crosses_as_the_ui_view_projection() {
     let view = current_ui_view_projection(&world).expect("a current view is present");
 
     assert_eq!(view.space, UiViewSpace::World2D);
-    assert_eq!(
-        view.view_projection,
-        Mat4::from_scale(glam::Vec3::splat(2.0))
-    );
+    assert_eq!(view.view_projection, Mat4::from_scale(glam::Vec3::splat(2.0)));
     assert_eq!(view.camera_rotation, Quat::from_rotation_z(0.5));
 }
 

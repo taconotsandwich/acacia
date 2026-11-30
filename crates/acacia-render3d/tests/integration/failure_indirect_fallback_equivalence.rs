@@ -19,8 +19,8 @@
 //! call vs. N draw_indexed_indirect calls.
 
 use acacia_render3d::{
-    DrawIndexedIndirectArgs, INDIRECT_ARGS_STRIDE, IndirectDispatcher, IndirectDrawBatch,
-    IndirectDrawBuffer, dispatch_indirect_draws,
+    DrawIndexedIndirectArgs, INDIRECT_ARGS_STRIDE, IndirectDispatcher, IndirectDrawBatch, IndirectDrawBuffer,
+    dispatch_indirect_draws,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -6,9 +6,7 @@ use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::ScriptDispatchControl;
 
 use super::event_test_support::*;
-use super::{
-    ManagedLifecycleEventWave, dispatch_lifecycle_event_waves, dispatch_lifecycle_transition,
-};
+use super::{ManagedLifecycleEventWave, dispatch_lifecycle_event_waves, dispatch_lifecycle_transition};
 
 #[test]
 fn lifecycle_event_graph_enforces_waves_orders_and_access_modes() {
@@ -162,10 +160,7 @@ fn active_dispatch_defers_leading_controls_when_event_waves_are_empty() {
         assert!(NESTED_DEFERRED.load(Ordering::Acquire));
         assert_eq!(MAX_ACTIVE.load(Ordering::Acquire), 1);
         assert_eq!(
-            calls
-                .iter()
-                .map(|call| call.attachment_identity)
-                .collect::<Vec<_>>(),
+            calls.iter().map(|call| call.attachment_identity).collect::<Vec<_>>(),
             vec![101, 202]
         );
     })

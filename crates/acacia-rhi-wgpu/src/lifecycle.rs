@@ -8,8 +8,8 @@ use std::{
 use parking_lot::Mutex;
 
 use acacia_rhi::{
-    BufferReadback, BufferUsages, BufferVisit, ObjectHandle, PollMode, RhiError, RhiFuture,
-    RhiResult, SubmissionId, SubmissionProgress,
+    BufferReadback, BufferUsages, BufferVisit, ObjectHandle, PollMode, RhiError, RhiFuture, RhiResult, SubmissionId,
+    SubmissionProgress,
 };
 
 use crate::device::{DeferredObject, DeferredResource, WgpuDevice};
@@ -28,9 +28,7 @@ impl WgpuDevice {
                         reason: "cannot destroy a buffer reserved for readback".into(),
                     });
                 }
-                resources.push(DeferredResource::Buffer(
-                    self.buffers.lock().remove(handle)?,
-                ));
+                resources.push(DeferredResource::Buffer(self.buffers.lock().remove(handle)?));
             }
             ObjectHandle::Texture(handle) => {
                 let texture = self.textures.lock().get_cloned(handle)?;
@@ -46,51 +44,41 @@ impl WgpuDevice {
                         .into_iter()
                         .map(DeferredResource::TextureView),
                 );
-                resources.push(DeferredResource::Texture(
-                    self.textures.lock().remove(handle)?,
-                ));
+                resources.push(DeferredResource::Texture(self.textures.lock().remove(handle)?));
             }
-            ObjectHandle::TextureView(handle) => resources.push(DeferredResource::TextureView(
-                self.texture_views.lock().remove(handle)?,
+            ObjectHandle::TextureView(handle) => {
+                resources.push(DeferredResource::TextureView(self.texture_views.lock().remove(handle)?))
+            }
+            ObjectHandle::Sampler(handle) => {
+                resources.push(DeferredResource::Sampler(self.samplers.lock().remove(handle)?))
+            }
+            ObjectHandle::Shader(handle) => {
+                resources.push(DeferredResource::Shader(self.shaders.lock().remove(handle)?))
+            }
+            ObjectHandle::RenderPipeline(handle) => resources.push(DeferredResource::RenderPipeline(
+                self.render_pipelines.lock().remove(handle)?,
             )),
-            ObjectHandle::Sampler(handle) => resources.push(DeferredResource::Sampler(
-                self.samplers.lock().remove(handle)?,
+            ObjectHandle::ComputePipeline(handle) => resources.push(DeferredResource::ComputePipeline(
+                self.compute_pipelines.lock().remove(handle)?,
             )),
-            ObjectHandle::Shader(handle) => resources.push(DeferredResource::Shader(
-                self.shaders.lock().remove(handle)?,
+            ObjectHandle::BindGroup(handle) => {
+                resources.push(DeferredResource::BindGroup(self.bind_groups.lock().remove(handle)?))
+            }
+            ObjectHandle::BindGroupLayout(handle) => resources.push(DeferredResource::BindGroupLayout(
+                self.bind_group_layouts.lock().remove(handle)?,
             )),
-            ObjectHandle::RenderPipeline(handle) => resources.push(
-                DeferredResource::RenderPipeline(self.render_pipelines.lock().remove(handle)?),
-            ),
-            ObjectHandle::ComputePipeline(handle) => resources.push(
-                DeferredResource::ComputePipeline(self.compute_pipelines.lock().remove(handle)?),
-            ),
-            ObjectHandle::BindGroup(handle) => resources.push(DeferredResource::BindGroup(
-                self.bind_groups.lock().remove(handle)?,
-            )),
-            ObjectHandle::BindGroupLayout(handle) => resources.push(
-                DeferredResource::BindGroupLayout(self.bind_group_layouts.lock().remove(handle)?),
-            ),
             ObjectHandle::QuerySet(handle) => {
-                resources.push(DeferredResource::QuerySet(
-                    self.query_sets.lock().remove(handle)?,
-                ));
+                resources.push(DeferredResource::QuerySet(self.query_sets.lock().remove(handle)?));
                 self.timestamp_readbacks.lock().remove(&handle.to_bits());
             }
             ObjectHandle::Surface(handle) => {
-                if self
-                    .surface_frames
-                    .lock()
-                    .any(|frame| frame.surface == handle)
-                {
+                if self.surface_frames.lock().any(|frame| frame.surface == handle) {
                     return Err(RhiError::InvalidDescriptor {
                         object: "surface",
                         reason: "cannot destroy a surface with an acquired frame".into(),
                     });
                 }
-                resources.push(DeferredResource::Surface(
-                    self.surfaces.lock().remove(handle)?,
-                ));
+                resources.push(DeferredResource::Surface(self.surfaces.lock().remove(handle)?));
             }
         }
         let completed = self.completed_submission.load(Ordering::Acquire);
@@ -113,10 +101,7 @@ impl WgpuDevice {
             PollMode::Poll => Some(wgpu::PollType::Poll),
             PollMode::WaitFor(requested) if requested.get() <= completed_before => None,
             PollMode::WaitFor(requested) => {
-                let latest = submissions
-                    .latest_submitted
-                    .map(SubmissionId::get)
-                    .unwrap_or(0);
+                let latest = submissions.latest_submitted.map(SubmissionId::get).unwrap_or(0);
                 if requested.get() > latest {
                     return Err(RhiError::InvalidDescriptor {
                         object: "submission wait",
@@ -137,10 +122,7 @@ impl WgpuDevice {
                         .ok_or_else(|| RhiError::Backend {
                             backend: acacia_rhi::BackendId::WGPU,
                             code: "submission_index_missing".into(),
-                            message: format!(
-                                "native index for submission {} was retired too early",
-                                requested.get()
-                            ),
+                            message: format!("native index for submission {} was retired too early", requested.get()),
                         })?;
                     Some(wgpu::PollType::Wait {
                         submission_index: Some(native),
@@ -152,13 +134,11 @@ impl WgpuDevice {
         if let Some(native_mode) = native_mode {
             let status = self.device.poll(native_mode).map_err(poll_error)?;
             if let PollMode::WaitFor(requested) = mode {
-                self.completed_submission
-                    .fetch_max(requested.get(), Ordering::Release);
+                self.completed_submission.fetch_max(requested.get(), Ordering::Release);
             } else if status.is_queue_empty()
                 && let Some(latest) = submissions.latest_submitted
             {
-                self.completed_submission
-                    .fetch_max(latest.get(), Ordering::Release);
+                self.completed_submission.fetch_max(latest.get(), Ordering::Release);
             }
         }
         drop(submissions);
@@ -242,13 +222,11 @@ impl WgpuDevice {
                 code: "buffer_map".into(),
                 message: error.to_string(),
             })?;
-            let mapped = slice
-                .get_mapped_range()
-                .map_err(|error| RhiError::Backend {
-                    backend: acacia_rhi::BackendId::WGPU,
-                    code: "buffer_map".into(),
-                    message: error.to_string(),
-                })?;
+            let mapped = slice.get_mapped_range().map_err(|error| RhiError::Backend {
+                backend: acacia_rhi::BackendId::WGPU,
+                code: "buffer_map".into(),
+                message: error.to_string(),
+            })?;
             visit(&mapped);
             drop(mapped);
             lease.finish();
@@ -268,10 +246,7 @@ impl WgpuDevice {
         if request.range.start >= request.range.end
             || request.range.end.checked_sub(request.range.start).is_none()
             || !request.range.start.is_multiple_of(wgpu::MAP_ALIGNMENT)
-            || !request
-                .range
-                .end
-                .is_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT)
+            || !request.range.end.is_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT)
         {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
@@ -292,10 +267,7 @@ impl WgpuDevice {
         }
         let completed = self.completed_submission.load(Ordering::Acquire);
         let submissions = self.submissions.lock();
-        let latest = submissions
-            .latest_submitted
-            .map(SubmissionId::get)
-            .unwrap_or(0);
+        let latest = submissions.latest_submitted.map(SubmissionId::get).unwrap_or(0);
         if request.after.get() > latest {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
@@ -320,8 +292,7 @@ impl WgpuDevice {
                     .ok_or_else(|| RhiError::Backend {
                         backend: acacia_rhi::BackendId::WGPU,
                         code: "submission_index_missing".into(),
-                        message: "latest native submission index is unavailable for readback"
-                            .into(),
+                        message: "latest native submission index is unavailable for readback".into(),
                     })?,
             )
         };

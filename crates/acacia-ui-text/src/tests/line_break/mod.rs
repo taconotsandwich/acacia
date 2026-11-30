@@ -6,10 +6,7 @@ use crate::prepared_text::PreparedTextBuilder;
 /// The prepared text with every inserted joiner removed, which must be the text
 /// the suppression started from.
 fn without_joiners(text: &PreparedText) -> String {
-    text.as_str()
-        .chars()
-        .filter(|c| !is_word_joiner(*c))
-        .collect()
+    text.as_str().chars().filter(|c| !is_word_joiner(*c)).collect()
 }
 
 /// Every offset that Unicode still allows a break at, ignoring the mandatory
@@ -34,14 +31,8 @@ fn latin_words_keep_the_opportunities_between_them() {
 
 #[test]
 fn text_with_no_opportunity_at_all_is_left_alone() {
-    assert_eq!(
-        suppress_word_opportunities(&PreparedText::verbatim("hello")),
-        None
-    );
-    assert_eq!(
-        suppress_word_opportunities(&PreparedText::verbatim("")),
-        None
-    );
+    assert_eq!(suppress_word_opportunities(&PreparedText::verbatim("hello")), None);
+    assert_eq!(suppress_word_opportunities(&PreparedText::verbatim("")), None);
 }
 
 #[test]
@@ -49,8 +40,7 @@ fn a_cjk_run_loses_the_opportunities_inside_it() {
     let text = PreparedText::verbatim("日本語");
     assert_eq!(allowed_breaks(text.as_str()), vec![3, 6]);
 
-    let joined =
-        suppress_word_opportunities(&text).expect("a CJK run has opportunities to suppress");
+    let joined = suppress_word_opportunities(&text).expect("a CJK run has opportunities to suppress");
     assert_eq!(joined.as_str(), "日\u{2060}本\u{2060}語");
     assert!(allowed_breaks(joined.as_str()).is_empty());
 }
@@ -79,10 +69,7 @@ fn punctuation_inside_a_cjk_run_still_breaks() {
 fn a_hyphen_keeps_the_break_it_offers() {
     // The opportunity after a hyphen sits between the hyphen and a letter, not
     // between two letters, so `keep-all` leaves an English compound alone.
-    assert_eq!(
-        suppress_word_opportunities(&PreparedText::verbatim("well-known")),
-        None
-    );
+    assert_eq!(suppress_word_opportunities(&PreparedText::verbatim("well-known")), None);
 }
 
 #[test]
@@ -100,17 +87,10 @@ fn a_joiner_stands_for_no_source_bytes() {
     let inserted: Vec<_> = joined
         .runs()
         .iter()
-        .filter(|run| {
-            joined.as_str()[run.prepared.clone()]
-                .chars()
-                .all(is_word_joiner)
-        })
+        .filter(|run| joined.as_str()[run.prepared.clone()].chars().all(is_word_joiner))
         .collect();
     assert_eq!(inserted.len(), 1);
-    assert!(
-        inserted[0].source.is_empty(),
-        "a joiner is not authored text"
-    );
+    assert!(inserted[0].source.is_empty(), "a joiner is not authored text");
     assert!(!inserted[0].verbatim);
 }
 
@@ -193,10 +173,7 @@ fn a_non_wrapping_white_space_mode_breaks_nowhere() {
 #[test]
 fn overflow_wrap_decides_whether_a_word_may_be_cut() {
     let resolve = |wrap| BreakPolicy::resolve(WhiteSpace::Normal, wrap, WordBreak::Normal);
-    assert_eq!(
-        resolve(OverflowWrap::Normal).breaks,
-        LineBreaks::Opportunities
-    );
+    assert_eq!(resolve(OverflowWrap::Normal).breaks, LineBreaks::Opportunities);
     assert_eq!(
         resolve(OverflowWrap::BreakWord).breaks,
         LineBreaks::OpportunitiesOrClusters
@@ -209,11 +186,7 @@ fn overflow_wrap_decides_whether_a_word_may_be_cut() {
 
 #[test]
 fn break_all_leaves_overflow_wrap_nothing_to_add() {
-    for wrap in [
-        OverflowWrap::Normal,
-        OverflowWrap::BreakWord,
-        OverflowWrap::Anywhere,
-    ] {
+    for wrap in [OverflowWrap::Normal, OverflowWrap::BreakWord, OverflowWrap::Anywhere] {
         assert_eq!(
             BreakPolicy::resolve(WhiteSpace::Normal, wrap, WordBreak::BreakAll),
             BreakPolicy {
@@ -237,11 +210,7 @@ fn keep_all_still_takes_the_breaks_overflow_wrap_asks_for() {
         }
     );
     assert_eq!(
-        BreakPolicy::resolve(
-            WhiteSpace::Normal,
-            OverflowWrap::BreakWord,
-            WordBreak::KeepAll
-        ),
+        BreakPolicy::resolve(WhiteSpace::Normal, OverflowWrap::BreakWord, WordBreak::KeepAll),
         BreakPolicy {
             breaks: LineBreaks::OpportunitiesOrClusters,
             keep_all: true,

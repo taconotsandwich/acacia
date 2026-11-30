@@ -1,9 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::ui_style_properties::{
-    UiEditorControl, UiStyleAuthoringField, ui_style_authoring_field,
-};
+use crate::ui_style_properties::{UiEditorControl, UiStyleAuthoringField, ui_style_authoring_field};
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use acacia_editor::theme::Rgba8;
 
@@ -55,28 +53,23 @@ pub(super) fn ui_document_style_property_rows(
             css: source.css.as_str(),
         })
         .collect::<Vec<_>>();
-    let resolved = match crate::ui_document::resolve_element_style_properties(
-        source,
-        selected.id.as_str(),
-        &source_refs,
-    ) {
-        Ok(properties) => properties,
-        Err(err) => return vec![ui_style_error_row(asset, selected, &err.to_string())],
-    };
+    let resolved =
+        match crate::ui_document::resolve_element_style_properties(source, selected.id.as_str(), &source_refs) {
+            Ok(properties) => properties,
+            Err(err) => return vec![ui_style_error_row(asset, selected, &err.to_string())],
+        };
     let by_property = resolved
         .into_iter()
         .map(|property| (property.property.clone(), property))
         .collect::<HashMap<_, _>>();
-    let add_selector =
-        crate::ui_document::css_selector_for_element(source, selected.id.as_str()).ok();
+    let add_selector = crate::ui_document::css_selector_for_element(source, selected.id.as_str()).ok();
     let mut rows = Vec::new();
 
     for group in UI_STYLE_GROUPS {
         rows.push(ui_style_section_row(group.title, group.summary));
         for css_name in group.properties {
-            let field = ui_style_authoring_field(css_name).unwrap_or_else(|| {
-                panic!("the inspector offers `{css_name}`, which the engine must implement")
-            });
+            let field = ui_style_authoring_field(css_name)
+                .unwrap_or_else(|| panic!("the inspector offers `{css_name}`, which the engine must implement"));
             rows.push(ui_style_property_row(
                 asset,
                 selected,
@@ -141,10 +134,9 @@ fn ui_style_property_row(
     let mut row = blank_inspector_row(match field.control() {
         UiEditorControl::Keyword => "ui-style-enum",
         UiEditorControl::Color => "ui-style-color",
-        UiEditorControl::Length
-        | UiEditorControl::Number { .. }
-        | UiEditorControl::Integer
-        | UiEditorControl::Text => "ui-style-text",
+        UiEditorControl::Length | UiEditorControl::Number { .. } | UiEditorControl::Integer | UiEditorControl::Text => {
+            "ui-style-text"
+        }
     });
     row.group = String::from(group);
     row.name = field.label();
@@ -160,10 +152,7 @@ fn ui_style_property_row(
     match field.control() {
         UiEditorControl::Keyword => {
             let keywords = field.keywords();
-            row.variants = keywords
-                .iter()
-                .map(|keyword| String::from(*keyword))
-                .collect();
+            row.variants = keywords.iter().map(|keyword| String::from(*keyword)).collect();
             row.selected_index = keywords
                 .iter()
                 .position(|keyword| *keyword == row.value.as_str())
@@ -173,10 +162,8 @@ fn ui_style_property_row(
         UiEditorControl::Color => {
             row.swatch_color = css_swatch_color(row.value.as_str());
         }
-        UiEditorControl::Length
-        | UiEditorControl::Number { .. }
-        | UiEditorControl::Integer
-        | UiEditorControl::Text => {}
+        UiEditorControl::Length | UiEditorControl::Number { .. } | UiEditorControl::Integer | UiEditorControl::Text => {
+        }
     }
     row
 }
@@ -234,10 +221,7 @@ pub fn css_swatch_color(value: &str) -> Rgba8 {
 
 fn css_hex_swatch_color(hex: &str) -> Rgba8 {
     let expanded = match hex.len() {
-        3 | 4 => hex
-            .chars()
-            .flat_map(|channel| [channel, channel])
-            .collect::<String>(),
+        3 | 4 => hex.chars().flat_map(|channel| [channel, channel]).collect::<String>(),
         6 | 8 => hex.to_string(),
         _ => return Rgba8::new(0, 0, 0, 0),
     };

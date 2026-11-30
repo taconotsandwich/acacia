@@ -69,11 +69,7 @@ fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
 
         assert_eq!(mount_at(child, 0, 0, 0), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .get_component::<acacia_ui_mount::UICanvasMount>(child)
-                    .is_none()
-            );
+            assert!(world.get_component::<acacia_ui_mount::UICanvasMount>(child).is_none());
         });
         assert_eq!(mount_of(child), (StatusCode::Ok, (0, 0, 0)));
     })
@@ -85,21 +81,11 @@ fn canvas_remove_takes_the_mount_with_the_canvas() {
     let mut world = mount_world();
     enter_world(&mut world, |scope| {
         let (host, child) = scope.with_mut(canvases);
-        assert_eq!(
-            mount_at(child, FfiEntity::from(host).0, 3, 2),
-            StatusCode::Ok
-        );
+        assert_eq!(mount_at(child, FfiEntity::from(host).0, 3, 2), StatusCode::Ok);
 
-        assert_eq!(
-            acacia_ui_canvas_remove(FfiEntity::from(child)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_ui_canvas_remove(FfiEntity::from(child)), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .get_component::<acacia_ui_mount::UICanvasMount>(child)
-                    .is_none()
-            );
+            assert!(world.get_component::<acacia_ui_mount::UICanvasMount>(child).is_none());
         });
         let status = acacia_ui_canvas_add(FfiEntity::from(child), Some(&default_ffi_canvas()));
         assert_eq!(status, StatusCode::Ok);
@@ -134,11 +120,7 @@ fn canvas_mount_set_rejects_a_host_that_is_not_a_live_canvas_or_no_element() {
             );
         }
         scope.with_mut(|world| {
-            assert!(
-                world
-                    .get_component::<acacia_ui_mount::UICanvasMount>(child)
-                    .is_none()
-            );
+            assert!(world.get_component::<acacia_ui_mount::UICanvasMount>(child).is_none());
         });
 
         assert_eq!(
@@ -184,16 +166,9 @@ fn canvas_mount_set_refuses_to_draw_a_canvas_inside_itself() {
         assert_eq!(mount_at(inner, child_bits, 5, 1), StatusCode::Ok);
         for (bits, why) in [
             (child_bits, "a host mounted in the canvas it holds"),
-            (
-                inner_bits,
-                "a host mounted in a canvas the one it holds holds",
-            ),
+            (inner_bits, "a host mounted in a canvas the one it holds holds"),
         ] {
-            assert_eq!(
-                mount_at(host, bits, 1, 1),
-                StatusCode::InvalidArgument,
-                "{why}"
-            );
+            assert_eq!(mount_at(host, bits, 1, 1), StatusCode::InvalidArgument, "{why}");
         }
         assert_eq!(mount_of(host), (StatusCode::Ok, (0, 0, 0)));
         assert_eq!(

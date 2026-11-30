@@ -27,11 +27,9 @@ impl AssetPreviewProvider {
                 .extension()
                 .and_then(|extension| extension.to_str())
                 .is_some_and(|extension| {
-                    self.extensions.iter().any(|declared| {
-                        declared
-                            .trim_start_matches('.')
-                            .eq_ignore_ascii_case(extension)
-                    })
+                    self.extensions
+                        .iter()
+                        .any(|declared| declared.trim_start_matches('.').eq_ignore_ascii_case(extension))
                 }),
         }
     }
@@ -99,12 +97,7 @@ pub struct AssetPreviewReply {
 
 /// The code behind the providers.
 pub trait AssetPreviewBackend {
-    fn open(
-        &mut self,
-        provider: &str,
-        token: AssetPreviewToken,
-        request: &AssetPreviewRequest,
-    ) -> AssetPreviewReply;
+    fn open(&mut self, provider: &str, token: AssetPreviewToken, request: &AssetPreviewRequest) -> AssetPreviewReply;
 
     fn poll(&mut self, provider: &str, token: AssetPreviewToken) -> AssetPreviewReply;
 
@@ -198,11 +191,7 @@ impl AssetPreviewOwner {
 
     /// Replace the declared providers: their code is about to change, so the
     /// held preview goes first. The next sync opens from the new declarations.
-    pub fn set_providers(
-        &mut self,
-        providers: Vec<AssetPreviewProvider>,
-        backend: &mut dyn AssetPreviewBackend,
-    ) {
+    pub fn set_providers(&mut self, providers: Vec<AssetPreviewProvider>, backend: &mut dyn AssetPreviewBackend) {
         self.release(backend);
         self.providers = providers;
     }
@@ -210,21 +199,12 @@ impl AssetPreviewOwner {
     /// Follow `target`: release a preview it no longer shows, open the one it
     /// does, and ask a pending one how far it has come.
     pub fn sync(&mut self, target: &AssetPreviewTarget<'_>, backend: &mut dyn AssetPreviewBackend) {
-        let wanted = target
-            .asset
-            .filter(|_| target.panel_visible)
-            .and_then(|asset| {
-                let provider =
-                    asset_preview_provider_for(&self.providers, asset, target.renders_3d)?;
-                Some((
-                    provider.clone(),
-                    AssetPreviewRequest::of(target.project_path, asset),
-                ))
-            });
+        let wanted = target.asset.filter(|_| target.panel_visible).and_then(|asset| {
+            let provider = asset_preview_provider_for(&self.providers, asset, target.renders_3d)?;
+            Some((provider.clone(), AssetPreviewRequest::of(target.project_path, asset)))
+        });
         let held = match (&self.open, &wanted) {
-            (Some(open), Some((provider, request))) => {
-                open.provider_id == provider.id && open.request == *request
-            }
+            (Some(open), Some((provider, request))) => open.provider_id == provider.id && open.request == *request,
             (None, None) => true,
             _ => false,
         };

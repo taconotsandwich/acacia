@@ -26,10 +26,7 @@ fn create_path_and_options_parse_to_the_same_command() {
         .with_argument("path", "/work/games/forest".into())
         .with_argument(
             "options",
-            EditorHostValue::Object(BTreeMap::from([(
-                "templateId".to_string(),
-                "sample-core".into(),
-            )])),
+            EditorHostValue::Object(BTreeMap::from([("templateId".to_string(), "sample-core".into())])),
         );
     let composed = create_request().with_argument(
         "options",
@@ -62,20 +59,14 @@ fn create_rejects_malformed_option_shapes() {
                 .with_argument("path", "/work/games/forest".into())
                 .with_argument(
                     "options",
-                    EditorHostValue::Object(BTreeMap::from([(
-                        "templateId".to_string(),
-                        7_u64.into(),
-                    )])),
+                    EditorHostValue::Object(BTreeMap::from([("templateId".to_string(), 7_u64.into())])),
                 ),
             "requires options.templateId to be a string",
         ),
         (
             create_request().with_argument(
                 "options",
-                EditorHostValue::Object(BTreeMap::from([(
-                    "location".to_string(),
-                    "/work/games".into(),
-                )])),
+                EditorHostValue::Object(BTreeMap::from([("location".to_string(), "/work/games".into())])),
             ),
             "requires options.name",
         ),
@@ -98,15 +89,13 @@ fn create_rejects_malformed_option_shapes() {
 
 #[test]
 fn create_rejects_a_non_string_path_instead_of_falling_back_to_options() {
-    let request = create_request()
-        .with_argument("path", 7_u64.into())
-        .with_argument(
-            "options",
-            EditorHostValue::Object(BTreeMap::from([
-                ("name".to_string(), "forest".into()),
-                ("location".to_string(), "/work/games".into()),
-            ])),
-        );
+    let request = create_request().with_argument("path", 7_u64.into()).with_argument(
+        "options",
+        EditorHostValue::Object(BTreeMap::from([
+            ("name".to_string(), "forest".into()),
+            ("location".to_string(), "/work/games".into()),
+        ])),
+    );
 
     assert!(error_message(request).contains("requires string argument 'path'"));
 }

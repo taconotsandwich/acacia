@@ -25,20 +25,8 @@ fn wide_gain_mix_select_and_delay_keep_channel_values_and_exact_timing() {
                     autoplay: true,
                 },
             )
-            .node(
-                2,
-                SourceGraphNodeKind::Gain {
-                    channels,
-                    gain: 0.5,
-                },
-            )
-            .node(
-                3,
-                SourceGraphNodeKind::Mix {
-                    channels,
-                    inputs: 2,
-                },
-            )
+            .node(2, SourceGraphNodeKind::Gain { channels, gain: 0.5 })
+            .node(3, SourceGraphNodeKind::Mix { channels, inputs: 2 })
             .node(4, SourceGraphNodeKind::Delay { signal, frames: 3 })
             .node(5, SourceGraphNodeKind::Select { signal })
             .node(
@@ -124,9 +112,7 @@ fn wide_graph_replacement_crossfades_every_channel_and_reclaims_off_thread() {
     for channels in [12, 64] {
         let width = usize::from(channels);
         let (mut audio, mut mixer, rx) = engine_channels(channels);
-        let voice = audio
-            .play(&constant(channels, 0.25), &PlayOptions::default())
-            .unwrap();
+        let voice = audio.play(&constant(channels, 0.25), &PlayOptions::default()).unwrap();
         audio
             .replace_graph(voice, &constant(channels, 0.75), 3, Fade::linear(0.00009))
             .unwrap();

@@ -1,9 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
-};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
 
 pub const SHADER_IMPORTER_ALGORITHM: &str = "wgsl-text-acaciadata";
 
@@ -33,9 +31,7 @@ impl Importer for ShaderImporter {
         &self,
         _request: &acacia_asset::ImportAnalyzeRequest,
     ) -> Result<acacia_asset::ImportAnalysis, AssetRegistryError> {
-        Ok(acacia_asset::ImportAnalysis::new(
-            self.metadata().algorithm_version,
-        )?)
+        Ok(acacia_asset::ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
     fn execute(
@@ -50,9 +46,7 @@ impl Importer for ShaderImporter {
         // A full parse would require naga, but this catches obvious issues like
         // empty files or clearly non-WGSL content.
         if source_text.trim().is_empty() {
-            return Err(AssetRegistryError::Import(
-                "shader file is empty".to_string(),
-            ));
+            return Err(AssetRegistryError::Import("shader file is empty".to_string()));
         }
 
         let output_path = ctx.output_path(ctx.asset_id());

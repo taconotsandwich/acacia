@@ -18,12 +18,7 @@ pub struct EncodedCommand {
 }
 
 impl EncodedCommand {
-    pub(super) fn new(
-        value: &impl Serialize,
-        kind: Kind,
-        limit: usize,
-        memory: &AudioMemory,
-    ) -> Option<(Self, usize)> {
+    pub(super) fn new(value: &impl Serialize, kind: Kind, limit: usize, memory: &AudioMemory) -> Option<(Self, usize)> {
         Self::try_new(value, kind, limit, memory).ok()
     }
 
@@ -44,7 +39,6 @@ impl EncodedCommand {
     }
     pub fn decode(&self) -> RecordedAudioCommand {
         // Only the producer can change these bytes; it serializes this schema.
-        serde_json::from_slice(self.bytes.as_slice())
-            .expect("captured command matches its recorded schema")
+        serde_json::from_slice(self.bytes.as_slice()).expect("captured command matches its recorded schema")
     }
 }

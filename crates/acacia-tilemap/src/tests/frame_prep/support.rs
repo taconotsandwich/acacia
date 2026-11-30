@@ -37,12 +37,7 @@ pub(super) fn bounds(x: i32, y: i32, width: i32, height: i32) -> RectInt {
 }
 
 /// Tilemap whose bounds start at cell `(0, 0)` and span `size`.
-pub(super) fn make_tilemap(
-    size: UVec2,
-    tiles: Vec<TileCell>,
-    sort_layer: u8,
-    sort_order: i16,
-) -> Tilemap2D {
+pub(super) fn make_tilemap(size: UVec2, tiles: Vec<TileCell>, sort_layer: u8, sort_order: i16) -> Tilemap2D {
     make_tilemap_in(
         RectInt::new(IVec2::ZERO, size.as_ivec2()),
         tiles,
@@ -51,12 +46,7 @@ pub(super) fn make_tilemap(
     )
 }
 
-pub(super) fn make_tilemap_in(
-    bounds: RectInt,
-    tiles: Vec<TileCell>,
-    sort_layer: u8,
-    sort_order: i16,
-) -> Tilemap2D {
+pub(super) fn make_tilemap_in(bounds: RectInt, tiles: Vec<TileCell>, sort_layer: u8, sort_order: i16) -> Tilemap2D {
     Tilemap2D::with_tiles(
         Handle::<Tileset>::new(AssetId::new()),
         Handle::new(AssetId::new()),

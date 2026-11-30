@@ -11,21 +11,17 @@ fn install_gpu(app: &mut App, gpu: &acacia_gpu::GpuDevice) {
     )
     .unwrap();
     acacia_gpu::GpuPlugin::insert_device(app, gpu.clone());
-    app.add_resource(acacia_shader::ShaderVariantCache::new(std::sync::Arc::new(
-        library,
-    )));
+    app.add_resource(acacia_shader::ShaderVariantCache::new(std::sync::Arc::new(library)));
 }
 
 use acacia_app::{App, FrameExecution, Time};
 use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, IntoSystem, Phase, System};
 use acacia_particles2d::{
-    CpuParticleSystem2D, GpuParticleSystem2D, ParticleDeathEvent2D, ParticlePlugin2D,
-    ParticleRenderPlugin2D,
+    CpuParticleSystem2D, GpuParticleSystem2D, ParticleDeathEvent2D, ParticlePlugin2D, ParticleRenderPlugin2D,
 };
 use acacia_particles3d::{
-    CpuParticleSystem3D, GpuParticleSystem3D, ParticleDeathEvent3D, ParticlePlugin3D,
-    ParticleRenderPlugin3D,
+    CpuParticleSystem3D, GpuParticleSystem3D, ParticleDeathEvent3D, ParticlePlugin3D, ParticleRenderPlugin3D,
 };
 use acacia_vfx::{ParticleEffect, ParticleValue, VfxBudget};
 use glam::{Quat, Vec2, Vec3, Vec4};
@@ -72,8 +68,7 @@ fn every_backend_and_dimension_counts_without_a_transform() {
     app.world.resource_mut::<VfxBudget>().begin_frame();
     macro_rules! account {
         ($component:ty) => {
-            let mut system =
-                acacia_vfx::unstable::component_kit::vfx_budget_account::<$component>.into_system();
+            let mut system = acacia_vfx::unstable::component_kit::vfx_budget_account::<$component>.into_system();
             system.initialize(&mut app.world);
             system.run(&mut app.world);
         };
@@ -87,8 +82,7 @@ fn every_backend_and_dimension_counts_without_a_transform() {
 
 fn load_effect(app: &mut App, effect: &ParticleEffect) -> AssetId {
     let id = AssetId::new();
-    let bytes =
-        acacia_binary::binary_value::encode(&acacia_binary::to_value(effect).unwrap()).unwrap();
+    let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(effect).unwrap()).unwrap();
     let handle = app
         .world
         .resource::<acacia_loader::AssetServer>()
@@ -110,10 +104,8 @@ fn registration_keeps_3d_before_2d_and_retained_gpu_admissions_share_the_cap() {
         } else {
             None
         };
-        app.world
-            .register_component::<GlobalTransform2D>("GlobalTransform2D");
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         app.add_resource(VfxBudget::with_global_budget(7));
         let mut effect = effect();
         effect.emission.rate_over_time = ParticleValue::constant(100.0);
@@ -130,12 +122,9 @@ fn registration_keeps_3d_before_2d_and_retained_gpu_admissions_share_the_cap() {
         let second = app.world.spawn();
         app.world
             .add_component(second, CpuParticleSystem2D::from_ref(AssetRef::new(id)));
-        app.world
-            .add_component(second, GlobalTransform2D::default());
+        app.world.add_component(second, GlobalTransform2D::default());
         for frame in 0..3 {
-            app.world
-                .resource_mut::<Time>()
-                .advance_seconds_before_schedule(0.25);
+            app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.25);
             app.run_frame(FrameExecution::UpdateOnly);
             if gpu.is_some() {
                 acacia_vfx::unstable::run_gpu_particles(&mut app.world);
@@ -172,10 +161,8 @@ fn registration_keeps_3d_before_2d_and_retained_gpu_admissions_share_the_cap() {
 #[test]
 fn each_dimension_publishes_its_own_event_type() {
     let mut app = app();
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let mut effect = effect();
     effect.events.death = true;
     let id = load_effect(&mut app, &effect);
@@ -198,13 +185,9 @@ fn each_dimension_publishes_its_own_event_type() {
     );
     app.world.add_component(entity, planar);
     app.world.add_component(entity, spatial);
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
-    app.world
-        .add_component(entity, GlobalTransform3D::default());
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(0.5);
+    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform3D::default());
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.5);
     app.run_frame(FrameExecution::UpdateOnly);
     app.world.swap_events();
     let planar = app.world.read_events::<ParticleDeathEvent2D>().unwrap();
@@ -230,28 +213,17 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
     app.add_resource(acacia_render::RenderPipeline::new());
     app.add_plugin(ParticleRenderPlugin3D);
     app.add_plugin(ParticleRenderPlugin2D);
-    app.add_resource(acacia_render::ScreenSize {
-        width: 64,
-        height: 64,
-    });
+    app.add_resource(acacia_render::ScreenSize { width: 64, height: 64 });
     app.add_resource(acacia_render2d::PixelsPerUnit(1.0));
-    app.world
-        .register_component::<acacia_render2d::Camera2D>("Camera2D");
-    app.world
-        .register_component::<acacia_render3d::Camera3D>("Camera3D");
-    app.world
-        .register_component::<GlobalTransform2D>("GlobalTransform2D");
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<acacia_render2d::Camera2D>("Camera2D");
+    app.world.register_component::<acacia_render3d::Camera3D>("Camera3D");
+    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let camera = app.world.spawn();
-    app.world
-        .add_component(camera, acacia_render2d::Camera2D::default());
-    app.world
-        .add_component(camera, acacia_render3d::Camera3D::default());
-    app.world
-        .add_component(camera, GlobalTransform2D::default());
-    app.world
-        .add_component(camera, GlobalTransform3D::default());
+    app.world.add_component(camera, acacia_render2d::Camera2D::default());
+    app.world.add_component(camera, acacia_render3d::Camera3D::default());
+    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, GlobalTransform3D::default());
     let target = acacia_render::FrameTargetDescriptor::game_view(64, 64)
         .with_debug_readback()
         .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
@@ -284,10 +256,8 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
     cpu2.simulate_step(&green, 0.25, Vec2::ZERO, 0.0);
     app.world.add_component(entity, cpu3);
     app.world.add_component(entity, cpu2);
-    app.world
-        .add_component(entity, GlobalTransform2D::default());
-    app.world
-        .add_component(entity, GlobalTransform3D::default());
+    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, GlobalTransform3D::default());
     for (order3, order2, green) in [(0, 0, true), (1, 0, false), (0, 1, true)] {
         app.world
             .get_component_mut::<CpuParticleSystem3D>(entity)
@@ -298,11 +268,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
             .unwrap()
             .sorting_order = order2;
         app.run_frame(FrameExecution::UpdateAndRender);
-        assert!(
-            target.render_result().is_ok(),
-            "{:?}",
-            target.render_result()
-        );
+        assert!(target.render_result().is_ok(), "{:?}", target.render_result());
         let textures = app.world.resource::<acacia_gpu::TextureStore>();
         let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
             &gpu,
@@ -313,11 +279,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
         let pixel = &pixels[(32 * 64 + 32) * 4..(32 * 64 + 32) * 4 + 4];
         assert_eq!(
             pixel,
-            if green {
-                &[0, 255, 0, 255]
-            } else {
-                &[255, 0, 0, 255]
-            },
+            if green { &[0, 255, 0, 255] } else { &[255, 0, 0, 255] },
             "3D order {order3}, 2D order {order2}"
         );
         assert_eq!(

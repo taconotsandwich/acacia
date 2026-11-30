@@ -6,19 +6,16 @@ use std::{
 };
 
 use acacia_validation::{
-    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunProvenance, RunProvenanceInput,
-    ToolVersion,
+    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunProvenance, RunProvenanceInput, ToolVersion,
 };
 
 use super::{
-    ManualEvidenceSubmission, ManualJudgment, ManualReviewerIdentityBasis, ManualScenarioJudgment,
-    test_run_provenance,
+    ManualEvidenceSubmission, ManualJudgment, ManualReviewerIdentityBasis, ManualScenarioJudgment, test_run_provenance,
 };
 use crate::{
-    AcceptanceEnvironment, AutomationMode, ExecutionTarget, FeatureCorpusSnapshot,
-    FixtureFileIdentity, FixtureIdentity, FixtureSourceKind, ReviewedFeatureCorpus,
-    ScenarioCatalog, ScenarioReviewStatus, contract::TestAuthorityScenario,
-    fixture::fixture_content_digest,
+    AcceptanceEnvironment, AutomationMode, ExecutionTarget, FeatureCorpusSnapshot, FixtureFileIdentity,
+    FixtureIdentity, FixtureSourceKind, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioReviewStatus,
+    contract::TestAuthorityScenario, fixture::fixture_content_digest,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -187,10 +184,7 @@ fn submission(
 }
 
 fn valid_submission() -> (ManualTestCorpus, ManualEvidenceSubmission) {
-    let corpus = corpus(&[(
-        TestAuthorityScenario::ManualHeadless,
-        ScenarioReviewStatus::Approved,
-    )]);
+    let corpus = corpus(&[(TestAuthorityScenario::ManualHeadless, ScenarioReviewStatus::Approved)]);
     let submission = submission(
         &corpus,
         AcceptanceEnvironment::Headless,
@@ -205,10 +199,7 @@ fn valid_submission() -> (ManualTestCorpus, ManualEvidenceSubmission) {
 fn canonical_manual_submission_round_trips_exact_bytes() {
     let (_corpus, submission) = valid_submission();
     let encoded = submission.encode();
-    assert_eq!(
-        ManualEvidenceSubmission::parse(&encoded).unwrap(),
-        submission
-    );
+    assert_eq!(ManualEvidenceSubmission::parse(&encoded).unwrap(), submission);
     assert_eq!(submission.as_bytes(), encoded);
     assert!(encoded.ends_with(b"\n"));
     assert!(!encoded.ends_with(b"\n\n"));
@@ -222,10 +213,7 @@ fn canonical_manual_submission_round_trips_exact_bytes() {
 
 #[test]
 fn manual_judgment_counts_distinguish_conformance_from_nonconformance() {
-    let conforming_corpus = corpus(&[(
-        TestAuthorityScenario::ManualHeadless,
-        ScenarioReviewStatus::Approved,
-    )]);
+    let conforming_corpus = corpus(&[(TestAuthorityScenario::ManualHeadless, ScenarioReviewStatus::Approved)]);
     let conforming = submission(
         &conforming_corpus,
         AcceptanceEnvironment::Headless,
@@ -238,10 +226,7 @@ fn manual_judgment_counts_distinguish_conformance_from_nonconformance() {
     assert_eq!(conforming.summary().does_not_conform(), 0);
     assert!(conforming.is_success());
 
-    let rejecting_corpus = corpus(&[(
-        TestAuthorityScenario::ManualEditor,
-        ScenarioReviewStatus::Approved,
-    )]);
+    let rejecting_corpus = corpus(&[(TestAuthorityScenario::ManualEditor, ScenarioReviewStatus::Approved)]);
     let rejecting = submission(
         &rejecting_corpus,
         AcceptanceEnvironment::Editor,
@@ -263,14 +248,8 @@ fn outline_judgments_bind_exact_case_identity_row_order_and_counts() {
     let [first, second] = outline.judgments() else {
         panic!("synthetic outline evidence must contain two exact rows");
     };
-    assert_eq!(
-        first.execution_id().case_id().unwrap().as_str(),
-        "first-case"
-    );
-    assert_eq!(
-        second.execution_id().case_id().unwrap().as_str(),
-        "second-case"
-    );
+    assert_eq!(first.execution_id().case_id().unwrap().as_str(), "first-case");
+    assert_eq!(second.execution_id().case_id().unwrap().as_str(), "second-case");
     assert_eq!(first.judgment(), ManualJudgment::Conforms);
     assert_eq!(second.judgment(), ManualJudgment::DoesNotConform);
     assert_eq!(outline.summary().selected(), 2);
@@ -327,18 +306,12 @@ fn manual_submission_binds_review_artifact_revision_and_run() {
         submission.judgment_artifact().content_digest(),
         &EvidenceDigest::from_bytes(submission.judgment_artifact().content())
     );
-    assert_eq!(
-        submission.run().subject_digest(),
-        submission.payload_digest()
-    );
+    assert_eq!(submission.run().subject_digest(), submission.payload_digest());
 }
 
 #[test]
 fn manual_constructor_rejects_stale_payload_provenance() {
-    let corpus = corpus(&[(
-        TestAuthorityScenario::ManualHeadless,
-        ScenarioReviewStatus::Approved,
-    )]);
+    let corpus = corpus(&[(TestAuthorityScenario::ManualHeadless, ScenarioReviewStatus::Approved)]);
     let target = target(AcceptanceEnvironment::Headless);
     let judgments = judgments_for(&corpus, target, ManualJudgment::Conforms);
     let content = b"independent review";
@@ -358,11 +331,7 @@ fn manual_constructor_rejects_stale_payload_provenance() {
         "manual-stale-payload",
         "independent reviewer",
         "headless",
-        exact_provenance(
-            &corpus,
-            target,
-            EvidenceDigest::from_bytes(b"stale manual payload"),
-        ),
+        exact_provenance(&corpus, target, EvidenceDigest::from_bytes(b"stale manual payload")),
     )
     .unwrap_err();
 
@@ -374,11 +343,7 @@ fn strict_manual_codec_rejects_unknown_fields_and_noncanonical_bytes() {
     let (_corpus, submission) = valid_submission();
     let encoded = submission.encode();
     let source = std::str::from_utf8(&encoded).unwrap();
-    let unknown = source.replacen(
-        "{\"record\":\"schema\",",
-        "{\"record\":\"schema\",\"unknown\":true,",
-        1,
-    );
+    let unknown = source.replacen("{\"record\":\"schema\",", "{\"record\":\"schema\",\"unknown\":true,", 1);
     assert!(ManualEvidenceSubmission::parse(unknown.as_bytes()).is_err());
     assert!(ManualEvidenceSubmission::parse(encoded.strip_suffix(b"\n").unwrap()).is_err());
 
@@ -392,10 +357,7 @@ fn strict_manual_codec_rejects_unknown_fields_and_noncanonical_bytes() {
 
 #[test]
 fn artifact_transplants_and_run_replays_are_rejected() {
-    let first_corpus = corpus(&[(
-        TestAuthorityScenario::ManualHeadless,
-        ScenarioReviewStatus::Approved,
-    )]);
+    let first_corpus = corpus(&[(TestAuthorityScenario::ManualHeadless, ScenarioReviewStatus::Approved)]);
     let first = submission(
         &first_corpus,
         AcceptanceEnvironment::Headless,
@@ -404,10 +366,7 @@ fn artifact_transplants_and_run_replays_are_rejected() {
         "manual-run-one",
     )
     .encode();
-    let second_corpus = corpus(&[(
-        TestAuthorityScenario::ManualEditor,
-        ScenarioReviewStatus::Approved,
-    )]);
+    let second_corpus = corpus(&[(TestAuthorityScenario::ManualEditor, ScenarioReviewStatus::Approved)]);
     let second = submission(
         &second_corpus,
         AcceptanceEnvironment::Editor,
@@ -442,10 +401,7 @@ fn artifact_transplants_and_run_replays_are_rejected() {
 
 #[test]
 fn manual_constructor_requires_exact_reviewed_execution_and_fixture_inventories() {
-    let corpus = corpus(&[(
-        TestAuthorityScenario::ManualHeadless,
-        ScenarioReviewStatus::Approved,
-    )]);
+    let corpus = corpus(&[(TestAuthorityScenario::ManualHeadless, ScenarioReviewStatus::Approved)]);
     let content = b"review";
     let error = ManualEvidenceSubmission::new(
         &corpus.reviewed,
@@ -468,10 +424,7 @@ fn manual_constructor_requires_exact_reviewed_execution_and_fixture_inventories(
     assert!(error.contains("exact reviewed target inventory"));
 
     let mut extra_fixtures = corpus.fixtures.clone();
-    extra_fixtures.insert(
-        "not-reviewed-001".to_owned(),
-        fixture(&corpus.root, "not-reviewed-001"),
-    );
+    extra_fixtures.insert("not-reviewed-001".to_owned(), fixture(&corpus.root, "not-reviewed-001"));
     let target = target(AcceptanceEnvironment::Headless);
     let error = ManualEvidenceSubmission::new(
         &corpus.reviewed,
@@ -496,10 +449,7 @@ fn manual_constructor_requires_exact_reviewed_execution_and_fixture_inventories(
 
 #[test]
 fn disputed_manual_contracts_cannot_be_resolved_by_a_human_judgment() {
-    let corpus = corpus(&[(
-        TestAuthorityScenario::ManualHeadless,
-        ScenarioReviewStatus::Disputed,
-    )]);
+    let corpus = corpus(&[(TestAuthorityScenario::ManualHeadless, ScenarioReviewStatus::Disputed)]);
     let target = target(AcceptanceEnvironment::Headless);
     let content = b"review";
     let error = ManualEvidenceSubmission::new(

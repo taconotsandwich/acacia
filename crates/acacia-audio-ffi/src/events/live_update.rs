@@ -9,9 +9,7 @@ use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_event::{
-    AudioEvents, AudioLiveContext, AudioLiveSession, MAX_AUDIO_LIVE_REQUEST_BYTES,
-};
+use acacia_audio_event::{AudioEvents, AudioLiveContext, AudioLiveSession, MAX_AUDIO_LIVE_REQUEST_BYTES};
 
 #[derive(Default)]
 struct LiveHandles(BTreeMap<u64, Entry>);
@@ -26,10 +24,7 @@ enum Entry {
     Server(acacia_audio_event::AudioLiveUpdate),
 }
 
-fn with_entry<T>(
-    id: u64,
-    f: impl FnOnce(&mut Entry) -> Result<T, StatusCode>,
-) -> Result<T, StatusCode> {
+fn with_entry<T>(id: u64, f: impl FnOnce(&mut Entry) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     write_world(|world| {
         let handles = world
             .get_resource_mut::<LiveHandles>()
@@ -101,11 +96,7 @@ fn dispatch<T>(
 
 /// The live-update bytes a script passed as `arg`: nonempty and at most
 /// `maximum` long.
-fn input<'a>(
-    arg: &'static str,
-    bytes: Result<&'a [u8], ArgError>,
-    maximum: usize,
-) -> Result<&'a [u8], StatusCode> {
+fn input<'a>(arg: &'static str, bytes: Result<&'a [u8], ArgError>, maximum: usize) -> Result<&'a [u8], StatusCode> {
     match bytes {
         Ok(bytes) if !bytes.is_empty() && bytes.len() <= maximum => Ok(bytes),
         Ok(_) => Err(value::invalid("live-update input is empty or oversized")),
@@ -152,11 +143,7 @@ pub unsafe extern "C" fn acacia_audio_live_session_create(
 /// Data must contain length readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_live_session_process(
-    id: u64,
-    data: *const u8,
-    length: u32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_live_session_process(id: u64, data: *const u8, length: u32) -> StatusCode {
     // SAFETY: the caller passes `data` as readable for `length` bytes, as this
     // export's contract states.
     let bytes = unsafe { abi::slice(data, length) };
@@ -177,11 +164,7 @@ pub unsafe extern "C" fn acacia_audio_live_session_process(
             _ => return Err(value::invalid("handle is not a live-update session")),
         };
         let bytes = input("data", bytes, MAX_AUDIO_LIVE_REQUEST_BYTES)?;
-        *response = Some(
-            session
-                .process(bytes, context)
-                .map_err(status_from_audio_error)?,
-        );
+        *response = Some(session.process(bytes, context).map_err(status_from_audio_error)?);
         Ok(())
     });
     result.err().unwrap_or(StatusCode::Ok)
@@ -192,11 +175,7 @@ pub unsafe extern "C" fn acacia_audio_live_session_process(
 /// A nonnull output must hold capacity writable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_live_session_read(
-    id: u64,
-    out: *mut u8,
-    capacity: u32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_audio_live_session_read(id: u64, out: *mut u8, capacity: u32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // bytes, as this export's contract states.
     let out = match unsafe { abi::query_out_slice(out, capacity) } {
@@ -208,8 +187,7 @@ pub unsafe extern "C" fn acacia_audio_live_session_read(
     };
     with_entry(id, |entry| match entry {
         Entry::Session {
-            response: Some(bytes),
-            ..
+            response: Some(bytes), ..
         } => Ok(copy(bytes, out)),
         _ => Err(value::invalid("session has no live-update response")),
     })
@@ -236,11 +214,7 @@ pub extern "C" fn acacia_audio_live_release(id: u64) -> StatusCode {
 /// Data must contain length readable bytes; out must hold one writable handle.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_live_bind(
-    data: *const u8,
-    length: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_audio_live_bind(data: *const u8, length: u32, out: Out<'_, u64>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -249,8 +223,7 @@ pub unsafe extern "C" fn acacia_audio_live_bind(
         // SAFETY: the caller passes `data` as readable for `length` bytes, as
         // this export's contract states.
         let bytes = input("data", unsafe { abi::slice(data, length) }, 4096)?;
-        let options = serde_json::from_slice(bytes)
-            .map_err(|_| value::invalid("invalid live-update options"))?;
+        let options = serde_json::from_slice(bytes).map_err(|_| value::invalid("invalid live-update options"))?;
         register(|| {
             acacia_audio_event::AudioLiveUpdate::bind(options)
                 .map(Entry::Server)
@@ -274,10 +247,7 @@ pub extern "C" fn acacia_audio_live_poll(id: u64) -> StatusCode {
     dispatch::<()>(id, |entry, context| {
         #[cfg(not(target_arch = "wasm32"))]
         if let Entry::Server(server) = entry {
-            return server
-                .poll(context)
-                .map(|_| ())
-                .map_err(status_from_audio_error);
+            return server.poll(context).map(|_| ()).map_err(status_from_audio_error);
         }
         let _ = (entry, context);
         Err(value::invalid("handle is not a TCP live-update server"))
@@ -304,8 +274,8 @@ pub unsafe extern "C" fn acacia_audio_live_status(id: u64, out: *mut u8, capacit
     with_entry(id, |entry| {
         #[cfg(not(target_arch = "wasm32"))]
         if let Entry::Server(server) = entry {
-            let bytes = acacia_audio_event::inspection::encode_json(&server.status())
-                .map_err(status_from_audio_error)?;
+            let bytes =
+                acacia_audio_event::inspection::encode_json(&server.status()).map_err(status_from_audio_error)?;
             return Ok(copy(&bytes, out));
         }
         let _ = (entry, out);

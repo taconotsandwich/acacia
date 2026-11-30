@@ -14,16 +14,12 @@ fn transform_descriptor() -> ComponentDescriptor {
         ComponentClassification::authoring(),
         ComponentDimension::Requires3D,
     );
-    descriptor.fields.push(crate::field_descriptor!(
-        "position",
-        "Position",
-        FieldType::Vec3,
-    ));
-    descriptor.fields.push(crate::field_descriptor!(
-        "rotation",
-        "Rotation",
-        FieldType::Quat,
-    ));
+    descriptor
+        .fields
+        .push(crate::field_descriptor!("position", "Position", FieldType::Vec3,));
+    descriptor
+        .fields
+        .push(crate::field_descriptor!("rotation", "Rotation", FieldType::Quat,));
     descriptor
         .fields
         .push(crate::field_descriptor!("scale", "Scale", FieldType::Vec3));
@@ -58,10 +54,7 @@ fn descriptor_key_padding_is_ascii_whitespace_only() {
 fn descriptor_rejects_wrong_id() {
     let mut descriptor = transform_descriptor();
     descriptor.id = DescriptorId::from_key(&DescriptorKey::new("acacia.core.Camera").unwrap());
-    assert!(matches!(
-        descriptor.validate(),
-        Err(DescriptorError::IdMismatch { .. })
-    ));
+    assert!(matches!(descriptor.validate(), Err(DescriptorError::IdMismatch { .. })));
 }
 
 #[test]
@@ -159,8 +152,7 @@ fn descriptor_without_dimension_field_is_rejected() {
 #[test]
 #[cfg(feature = "authoring")]
 fn typed_component_reference_round_trips_through_json() {
-    let component_type =
-        DescriptorRef::new(DescriptorKey::new("acacia.render3d.Camera3D").unwrap());
+    let component_type = DescriptorRef::new(DescriptorKey::new("acacia.render3d.Camera3D").unwrap());
     let field_type = FieldType::ComponentRef {
         component_type: component_type.clone(),
     };
@@ -173,10 +165,7 @@ fn typed_component_reference_round_trips_through_json() {
             component_type.id
         )
     );
-    assert_eq!(
-        serde_json::from_str::<FieldType>(&json).unwrap(),
-        field_type
-    );
+    assert_eq!(serde_json::from_str::<FieldType>(&json).unwrap(), field_type);
 }
 
 #[test]
@@ -308,10 +297,7 @@ fn canonical_type_names_follow_the_generator_spelling() {
         "Game.Burn[].Inner",
         "Game.Burn Game.Fire",
     ] {
-        assert!(
-            !is_canonical_type_name(name),
-            "{name:?} should not be canonical"
-        );
+        assert!(!is_canonical_type_name(name), "{name:?} should not be canonical");
     }
     let deep = format!("{}A{}", "A<".repeat(65), ">".repeat(65));
     assert!(!is_canonical_type_name(&deep));
@@ -375,10 +361,7 @@ fn presentation_json(icon: &str, help_url: &str) -> serde_json::Value {
 #[test]
 #[cfg(feature = "authoring")]
 fn descriptor_with_presentation_fields_round_trips() {
-    let json = presentation_json(
-        "assets/icons/transform.png",
-        "https://example.com/transform",
-    );
+    let json = presentation_json("assets/icons/transform.png", "https://example.com/transform");
     let decoded: ComponentDescriptor = serde_json::from_value(json.clone()).unwrap();
     decoded.validate().unwrap();
     assert_eq!(serde_json::to_value(&decoded).unwrap(), json);
@@ -411,10 +394,7 @@ fn descriptor_rejects_an_icon_outside_project_assets() {
         let json = presentation_json(icon, "https://example.com/transform");
         let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();
         let error = decoded.validate().unwrap_err().to_string();
-        assert!(
-            error.contains("icon"),
-            "{icon:?} accepted or wrong error: {error}"
-        );
+        assert!(error.contains("icon"), "{icon:?} accepted or wrong error: {error}");
     }
 }
 
@@ -435,10 +415,7 @@ fn descriptor_rejects_a_help_url_that_is_not_absolute_http() {
         let json = presentation_json("assets/icons/transform.png", url);
         let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();
         let error = decoded.validate().unwrap_err().to_string();
-        assert!(
-            error.contains("help URL"),
-            "{url:?} accepted or wrong error: {error}"
-        );
+        assert!(error.contains("help URL"), "{url:?} accepted or wrong error: {error}");
     }
     let json = presentation_json("assets/icons/transform.png", "http://localhost:8080/docs");
     let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();

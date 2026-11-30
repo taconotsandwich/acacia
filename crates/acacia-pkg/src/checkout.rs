@@ -18,13 +18,7 @@ impl Checkout {
 
     /// Checkout a package at a specific commit. Creates the checkout directory
     /// and marks files read-only. Idempotent: skips if already at the right commit.
-    pub fn checkout(
-        &self,
-        cache: &GitCache,
-        name: &str,
-        url: &str,
-        commit: &str,
-    ) -> Result<PathBuf, PkgError> {
+    pub fn checkout(&self, cache: &GitCache, name: &str, url: &str, commit: &str) -> Result<PathBuf, PkgError> {
         let _lock = cache.control.lock(&self.lock_path(name))?;
         let checkout_dir = self.packages_dir.join(name);
         if self.verify_commit(&checkout_dir, commit) {
@@ -61,9 +55,7 @@ impl Checkout {
     }
 
     fn lock_path(&self, name: &str) -> PathBuf {
-        self.packages_dir
-            .join(".locks")
-            .join(format!("{name}.lock"))
+        self.packages_dir.join(".locks").join(format!("{name}.lock"))
     }
 
     fn prepare(
@@ -92,10 +84,7 @@ impl Checkout {
         let content = staging.join("content");
         std::fs::create_dir(&content)?;
         let output = cache.control.run(
-            Command::new("tar")
-                .arg("xf")
-                .arg(&archive)
-                .current_dir(&content),
+            Command::new("tar").arg("xf").arg(&archive).current_dir(&content),
             "extract package checkout",
         )?;
         if !output.status.success() {
@@ -150,10 +139,7 @@ impl Checkout {
     }
 }
 
-fn finish_staging<T>(
-    result: Result<T, PkgError>,
-    staging: tempfile::TempDir,
-) -> Result<T, PkgError> {
+fn finish_staging<T>(result: Result<T, PkgError>, staging: tempfile::TempDir) -> Result<T, PkgError> {
     let cleanup = make_writable_recursive(staging.path()).and_then(|()| staging.close());
     match (result, cleanup) {
         (result, Ok(())) => result,

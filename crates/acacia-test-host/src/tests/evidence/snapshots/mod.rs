@@ -17,51 +17,26 @@ fn baselines_change_only_with_explicit_update_and_failures_retain_actual_and_dif
     let expected = json!({"health": 10, "position": [1.0, 2.0]});
     let mut artifacts = Vec::new();
     let missing = make("missing", false)
-        .compare(
-            "player",
-            &expected,
-            SnapshotTolerance::default(),
-            &mut artifacts,
-        )
+        .compare("player", &expected, SnapshotTolerance::default(), &mut artifacts)
         .unwrap_err();
     assert_eq!(missing.kind, FailureKind::Assertion);
     assert!(!project.path().join("tests/baselines").exists());
     assert_eq!(artifacts.len(), 1);
     assert!(Path::new(&artifacts[0]).is_file());
     make("update", true)
-        .compare(
-            "player",
-            &expected,
-            SnapshotTolerance::default(),
-            &mut artifacts,
-        )
+        .compare("player", &expected, SnapshotTolerance::default(), &mut artifacts)
         .unwrap();
     make("matching", false)
-        .compare(
-            "player",
-            &expected,
-            SnapshotTolerance::default(),
-            &mut artifacts,
-        )
+        .compare("player", &expected, SnapshotTolerance::default(), &mut artifacts)
         .unwrap();
     let changed = json!({"health": 9, "position": [1.0, 2.0]});
     let difference = make("changed", false)
-        .compare(
-            "player",
-            &changed,
-            SnapshotTolerance::default(),
-            &mut artifacts,
-        )
+        .compare("player", &changed, SnapshotTolerance::default(), &mut artifacts)
         .unwrap_err();
     assert_eq!(difference.expected.as_deref(), Some(&expected));
     assert!(artifacts.last().unwrap().ends_with("player.diff.json"));
     make("still-original", false)
-        .compare(
-            "player",
-            &expected,
-            SnapshotTolerance::default(),
-            &mut artifacts,
-        )
+        .compare("player", &expected, SnapshotTolerance::default(), &mut artifacts)
         .unwrap();
 }
 
@@ -79,12 +54,7 @@ fn invalid_names_cannot_write_outside_snapshot_directories() {
     for name in ["", "../escape", "/absolute"] {
         assert!(
             store
-                .compare(
-                    name,
-                    &Value::Null,
-                    SnapshotTolerance::default(),
-                    &mut Vec::new()
-                )
+                .compare(name, &Value::Null, SnapshotTolerance::default(), &mut Vec::new())
                 .is_err()
         );
     }

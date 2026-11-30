@@ -12,8 +12,7 @@ use acacia_validation::{
 use crate::bounded_file::read_bounded_nofollow_regular_file;
 
 pub const TARGET_RUNTIME_PACKAGE_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_RUNTIME_PACKAGE_PATH";
-pub const TARGET_RUNTIME_EXECUTABLE_PATH_ENV: &str =
-    "ACACIA_ACCEPTANCE_TARGET_RUNTIME_EXECUTABLE_PATH";
+pub const TARGET_RUNTIME_EXECUTABLE_PATH_ENV: &str = "ACACIA_ACCEPTANCE_TARGET_RUNTIME_EXECUTABLE_PATH";
 
 const MAX_TARGET_RUNTIME_FILE_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -37,11 +36,7 @@ impl TargetRuntimeArtifacts {
         Self::capture_and_host(workspace_root, &package, &executable)
     }
 
-    pub(super) fn capture_and_host(
-        workspace_root: &Path,
-        package: &Path,
-        executable: &Path,
-    ) -> Result<Self, String> {
+    pub(super) fn capture_and_host(workspace_root: &Path, package: &Path, executable: &Path) -> Result<Self, String> {
         let producer_root = workspace_root.join("target-runtime-producers");
         fs::create_dir(&producer_root).map_err(|error| {
             format!(
@@ -59,10 +54,7 @@ impl TargetRuntimeArtifacts {
             &producer_root.join("executable"),
             "target-runtime executable",
         )?;
-        let artifacts = Self {
-            package,
-            executable,
-        };
+        let artifacts = Self { package, executable };
         artifacts.validate_unchanged()?;
         Ok(artifacts)
     }
@@ -88,10 +80,7 @@ impl TargetRuntimeArtifacts {
         if let Err(error) = self.package.validate_unchanged("target-runtime package") {
             failures.push(error);
         }
-        if let Err(error) = self
-            .executable
-            .validate_unchanged("target-runtime executable")
-        {
+        if let Err(error) = self.executable.validate_unchanged("target-runtime executable") {
             failures.push(error);
         }
         if failures.is_empty() {
@@ -117,12 +106,8 @@ impl TargetRuntimeFileOwner {
             byte_length: bytes.len() as u64,
             digest: EvidenceDigest::from_bytes(&bytes),
         };
-        fs::create_dir(role_root).map_err(|error| {
-            format!(
-                "create hosted {label} directory {}: {error}",
-                role_root.display()
-            )
-        })?;
+        fs::create_dir(role_root)
+            .map_err(|error| format!("create hosted {label} directory {}: {error}", role_root.display()))?;
         let hosted_path = role_root.join(file_name);
         let mut hosted = OpenOptions::new()
             .create_new(true)
@@ -164,22 +149,14 @@ impl TargetRuntimeFileOwner {
     }
 
     fn validate_unchanged(&self, label: &str) -> Result<(), String> {
-        validate_file(
-            &self.source_path,
-            &self.identity,
-            &format!("retained {label}"),
-        )?;
-        validate_file(
-            &self.hosted_path,
-            &self.identity,
-            &format!("hosted {label}"),
-        )
+        validate_file(&self.source_path, &self.identity, &format!("retained {label}"))?;
+        validate_file(&self.hosted_path, &self.identity, &format!("hosted {label}"))
     }
 }
 
 fn configured_path(variable: &'static str) -> Result<PathBuf, String> {
-    let value = std::env::var_os(variable)
-        .ok_or_else(|| format!("{variable} must name one retained producer artifact"))?;
+    let value =
+        std::env::var_os(variable).ok_or_else(|| format!("{variable} must name one retained producer artifact"))?;
     if value.is_empty() {
         return Err(format!("{variable} must not be empty"));
     }
@@ -200,26 +177,18 @@ fn canonical_regular_path(path: &Path, label: &str) -> Result<PathBuf, String> {
             canonical.display()
         ));
     }
-    let metadata = fs::symlink_metadata(path)
-        .map_err(|error| format!("inspect named {label} {}: {error}", path.display()))?;
+    let metadata =
+        fs::symlink_metadata(path).map_err(|error| format!("inspect named {label} {}: {error}", path.display()))?;
     if metadata.file_type().is_symlink() || !metadata.is_file() {
         return Err(format!("{label} {} is not one real file", path.display()));
     }
     Ok(canonical)
 }
 
-fn validate_file(
-    path: &Path,
-    expected: &TargetRuntimeFileIdentity,
-    label: &str,
-) -> Result<(), String> {
+fn validate_file(path: &Path, expected: &TargetRuntimeFileIdentity, label: &str) -> Result<(), String> {
     let bytes = read(path, label, Some(expected.byte_length))?;
     let observed = TargetRuntimeFileIdentity {
-        file_name: path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("")
-            .to_owned(),
+        file_name: path.file_name().and_then(|name| name.to_str()).unwrap_or("").to_owned(),
         byte_length: bytes.len() as u64,
         digest: EvidenceDigest::from_bytes(&bytes),
     };

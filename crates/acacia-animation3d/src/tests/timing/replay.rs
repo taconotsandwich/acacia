@@ -81,14 +81,7 @@ fn tags_and_segment_boundaries_replay_with_streaming_off_and_on() {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         // The cursor runs from 0.1 to 0.9: the tag enters at 0.15, the pose
         // crosses into the second segment at 0.5, and the tag exits at 0.8.
-        let frames = assert_replays(
-            &mut app,
-            entity,
-            8,
-            FrameExecution::UpdateOnly,
-            |_| {},
-            snapshot,
-        );
+        let frames = assert_replays(&mut app, entity, 8, FrameExecution::UpdateOnly, |_| {}, snapshot);
         let tags: Vec<&String> = frames.iter().flat_map(|(_, tags)| tags).collect();
         for event in ["Enter", "Exit"] {
             assert!(
@@ -204,11 +197,7 @@ fn channel_field(app: &App, entity: Entity, at: usize) -> u16 {
             _ => None,
         })
         .unwrap();
-    u16::from_le_bytes(
-        animator.graph_instance.state[offset..offset + 2]
-            .try_into()
-            .unwrap(),
-    )
+    u16::from_le_bytes(animator.graph_instance.state[offset..offset + 2].try_into().unwrap())
 }
 
 /// The state the channel blends to, or `u16::MAX` outside a transition.
@@ -242,14 +231,7 @@ fn a_playback_channel_replays_from_inside_a_transition_and_an_interruption() {
             );
         }
         // Both transitions finish inside the window.
-        let frames = assert_replays(
-            &mut app,
-            entity,
-            8,
-            FrameExecution::UpdateOnly,
-            |_| {},
-            snapshot,
-        );
+        let frames = assert_replays(&mut app, entity, 8, FrameExecution::UpdateOnly, |_| {}, snapshot);
         assert_eq!(blend_target(&app, entity), u16::MAX);
         let tags: Vec<String> = frames.into_iter().flat_map(|(_, tags)| tags).collect();
         let tag = if interrupted { "late" } else { "active" };
@@ -265,9 +247,7 @@ fn a_fixed_animator_replays_every_tick_with_any_cadence_table() {
     for intervals in [None, Some(vec![1])] {
         let (mut app, entity) = scene(AnimationUpdateMode::Fixed);
         if let Some(intervals) = intervals {
-            app.world
-                .resource_mut::<AnimationEvaluationCadence>()
-                .frame_intervals = intervals;
+            app.world.resource_mut::<AnimationEvaluationCadence>().frame_intervals = intervals;
         }
         // A frame-clock animator at this level would skip frames.
         let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();

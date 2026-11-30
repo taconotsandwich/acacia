@@ -28,9 +28,7 @@ impl MixerEngine {
 
 impl ActiveVoice {
     pub(crate) fn advance_ducking(&mut self, sample: u64) -> f32 {
-        let frames = sample
-            .saturating_sub(self.ducking_sample)
-            .min(u64::from(u32::MAX)) as u32;
+        let frames = sample.saturating_sub(self.ducking_sample).min(u64::from(u32::MAX)) as u32;
         self.ducking_sample = self.ducking_sample.max(sample);
         self.ducking_fade.advance_frames(frames)
     }
@@ -84,9 +82,7 @@ impl ActiveVoice {
             clip_channels,
             playback_position: start.start_frame.saturating_mul(u64::from(clip_channels)),
             resample_phase: 0.0,
-            resample_history: acacia_audio_core::resample::ResampleHistory::new(
-                start.resample_history,
-            ),
+            resample_history: acacia_audio_core::resample::ResampleHistory::new(start.resample_history),
             bus: start.bus,
             priority: start.priority,
             protected: start.protected,
@@ -111,10 +107,7 @@ impl ActiveVoice {
             looping: start.looping,
             loop_region: start.loop_region,
             state: VoiceState::Playing,
-            fade: FadeState::new_fade_in(
-                start.fade_in.duration_samples(output_sample_rate),
-                start.fade_in.shape,
-            ),
+            fade: FadeState::new_fade_in(start.fade_in.duration_samples(output_sample_rate), start.fade_in.shape),
             seek_ramp: FadeState::new_instant(1.0),
             transition_out: false,
             pending_seek: None,
@@ -225,8 +218,7 @@ impl MixerEngine {
                         group.start.cancel();
                     }
                 }
-                self.reclaimer
-                    .defer(Reclaim::Command(AudioCommand::PlayGroup(group)));
+                self.reclaimer.defer(Reclaim::Command(AudioCommand::PlayGroup(group)));
             }
             AudioCommand::PlayVoice {
                 voice_id,

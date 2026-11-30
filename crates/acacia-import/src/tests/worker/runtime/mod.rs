@@ -1,15 +1,13 @@
 use std::collections::{BTreeMap, HashMap};
 
 use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportResult, ImportStage, ImportTarget, ImportValidateSettingsRequest, Importer,
-    ImporterCatalog, ImporterImplementation, ImporterMetadata, ImporterRequest,
+    AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterImplementation,
+    ImporterMetadata, ImporterRequest,
 };
 use acacia_core::AssetId;
 use acacia_dylib::FunctionRegistry;
-use acacia_import_protocol::{
-    ImportFailureContext, ImportFailureKind, ImporterInvocation, ImporterInvocationOutcome,
-};
+use acacia_import_protocol::{ImportFailureContext, ImportFailureKind, ImporterInvocation, ImporterInvocationOutcome};
 
 use super::WorkerRuntime;
 
@@ -34,19 +32,11 @@ impl Importer for RejectingSettingsImporter {
         acacia_asset::ImporterSettingsSchema::empty()
     }
 
-    fn validate_settings(
-        &self,
-        _request: &ImportValidateSettingsRequest,
-    ) -> Result<(), AssetRegistryError> {
-        Err(AssetRegistryError::Import(
-            "settings rejected by fixture".to_owned(),
-        ))
+    fn validate_settings(&self, _request: &ImportValidateSettingsRequest) -> Result<(), AssetRegistryError> {
+        Err(AssetRegistryError::Import("settings rejected by fixture".to_owned()))
     }
 
-    fn analyze(
-        &self,
-        _request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
@@ -91,8 +81,7 @@ fn settings_validation_rejection_preserves_source_key() {
     runtime
         .register(RejectingSettingsImporter, ImporterImplementation::BuiltIn)
         .unwrap();
-    let invocation =
-        ImporterInvocation::new(1, IMPORTER_ID, ImporterRequest::Analyze(request)).unwrap();
+    let invocation = ImporterInvocation::new(1, IMPORTER_ID, ImporterRequest::Analyze(request)).unwrap();
 
     let ImporterInvocationOutcome::Failed(failure) = runtime.invoke(invocation, &mut ()) else {
         panic!("semantic settings validation must reject the analysis invocation");
@@ -149,8 +138,7 @@ fn a_typed_importer_refusal_names_its_source_field_in_the_failure() {
             ImporterImplementation::BuiltIn,
         )
         .unwrap();
-    let invocation =
-        ImporterInvocation::new(1, "acaciadata", ImporterRequest::Analyze(request)).unwrap();
+    let invocation = ImporterInvocation::new(1, "acaciadata", ImporterRequest::Analyze(request)).unwrap();
 
     let ImporterInvocationOutcome::Failed(failure) = runtime.invoke(invocation, &mut ()) else {
         panic!("a reference to no asset must fail the analysis");

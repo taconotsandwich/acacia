@@ -4,8 +4,7 @@ use bitflags::bitflags;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphNode, GraphNote, GraphPort,
-    GraphVariable, TransactionId,
+    GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphNode, GraphNote, GraphPort, GraphVariable, TransactionId,
 };
 
 bitflags! {
@@ -121,10 +120,7 @@ fn elements(graph: &GraphDocument) -> BTreeMap<GraphElementId, Element<'_>> {
         elements.insert(GraphElementId::Edge(edge.id), Element::Edge(edge));
     }
     for variable in &graph.variables {
-        elements.insert(
-            GraphElementId::Variable(variable.id),
-            Element::Variable(variable),
-        );
+        elements.insert(GraphElementId::Variable(variable.id), Element::Variable(variable));
     }
     for group in &graph.groups {
         elements.insert(GraphElementId::Group(group.id), Element::Group(group));
@@ -153,12 +149,8 @@ fn added_removed_hints(element: &Element<'_>) -> GraphChangeHints {
                 | GraphChangeHints::SCHEMA
                 | GraphChangeHints::PRESENTATION
         }
-        Element::Group(_) => {
-            GraphChangeHints::TOPOLOGY | GraphChangeHints::GEOMETRY | GraphChangeHints::PRESENTATION
-        }
-        Element::Note(_) => {
-            GraphChangeHints::GEOMETRY | GraphChangeHints::VALUE | GraphChangeHints::PRESENTATION
-        }
+        Element::Group(_) => GraphChangeHints::TOPOLOGY | GraphChangeHints::GEOMETRY | GraphChangeHints::PRESENTATION,
+        Element::Note(_) => GraphChangeHints::GEOMETRY | GraphChangeHints::VALUE | GraphChangeHints::PRESENTATION,
     }
 }
 
@@ -185,10 +177,7 @@ fn node_hints(before: &GraphNode, after: &GraphNode) -> GraphChangeHints {
     if before.properties != after.properties {
         hints |= GraphChangeHints::VALUE;
     }
-    if before.kind != after.kind
-        || before.kind_version != after.kind_version
-        || before.extensions != after.extensions
-    {
+    if before.kind != after.kind || before.kind_version != after.kind_version || before.extensions != after.extensions {
         hints |= GraphChangeHints::SCHEMA;
     }
     hints
@@ -230,10 +219,7 @@ fn variable_hints(before: &GraphVariable, after: &GraphVariable) -> GraphChangeH
     if before.default_value != after.default_value {
         hints |= GraphChangeHints::VALUE;
     }
-    if before.data_type != after.data_type
-        || before.scope != after.scope
-        || before.extensions != after.extensions
-    {
+    if before.data_type != after.data_type || before.scope != after.scope || before.extensions != after.extensions {
         hints |= GraphChangeHints::SCHEMA;
     }
     if before.name != after.name || before.order != after.order {

@@ -12,10 +12,7 @@ fn remap_is_deterministic_and_collision_free() {
     assert_ne!(remap_descendant_id(root, a), remap_descendant_id(root, b));
     assert_ne!(remap_descendant_id(root, a), a);
     // different instance roots produce different expanded ids for the same source node
-    assert_ne!(
-        remap_descendant_id(root, a),
-        remap_descendant_id(Uuid::from_u128(9), a)
-    );
+    assert_ne!(remap_descendant_id(root, a), remap_descendant_id(Uuid::from_u128(9), a));
 }
 
 #[test]
@@ -43,10 +40,7 @@ fn override_delta_requires_integer_schema() {
     );
     assert_eq!(
         NodeError::UnknownOverrideSchema(i64::MAX).to_string(),
-        format!(
-            "instance override delta: unsupported version {}; expected 1",
-            i64::MAX
-        )
+        format!("instance override delta: unsupported version {}; expected 1", i64::MAX)
     );
 
     let delta = override_delta(acacia_binary::Table::new());
@@ -70,10 +64,7 @@ fn override_delta_rejects_malformed_section_shapes() {
         )])),
         override_delta(table(&[(
             "nodes",
-            acacia_binary::Value::Table(table(&[(
-                "not-a-uuid",
-                acacia_binary::Value::Table(table(&[])),
-            )])),
+            acacia_binary::Value::Table(table(&[("not-a-uuid", acacia_binary::Value::Table(table(&[])))])),
         )])),
         override_delta(table(&[(
             "structural",
@@ -294,10 +285,7 @@ fn expand_nested_descendant_override() {
     );
     // child reparented under the instance root and remapped
     assert_eq!(child.parent, Some(inst.id));
-    assert_eq!(
-        child.id,
-        remap_descendant_id(inst.id, Uuid::from_u128(0x11))
-    );
+    assert_eq!(child.id, remap_descendant_id(inst.id, Uuid::from_u128(0x11)));
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -310,10 +298,7 @@ fn expand_root_transform_uses_instance_placement() {
     let mut inst = instance_of("p", 0xF0);
     inst.transform_3d.as_mut().unwrap().position = [5.0, 6.0, 7.0];
     let result = expand_instance(&inst, &source, &mut no_resolver(), &mut HashSet::new()).unwrap();
-    assert_eq!(
-        result.nodes[0].transform_3d.as_ref().unwrap().position,
-        [5.0, 6.0, 7.0]
-    );
+    assert_eq!(result.nodes[0].transform_3d.as_ref().unwrap().position, [5.0, 6.0, 7.0]);
 }
 
 #[test]
@@ -332,10 +317,7 @@ fn expand_structural_remove_component() {
         "structural".into(),
         acacia_binary::Value::Table(table(&[(
             "removed_components",
-            acacia_binary::Value::Table(table(&[(
-                SELF_KEY,
-                acacia_binary::Value::Array(vec!["Speed".into()]),
-            )])),
+            acacia_binary::Value::Table(table(&[(SELF_KEY, acacia_binary::Value::Array(vec!["Speed".into()]))])),
         )])),
     );
     inst.overrides = Some(override_delta(overrides));
@@ -451,10 +433,7 @@ fn expand_cycle_detected() {
             n
         }],
     };
-    let mut resolver = MapResolver(HashMap::from([
-        ("a".to_string(), a.clone()),
-        ("b".to_string(), b),
-    ]));
+    let mut resolver = MapResolver(HashMap::from([("a".to_string(), a.clone()), ("b".to_string(), b)]));
     let inst = instance_of("a", 0xF0);
     let err = expand_instance(&inst, &a, &mut resolver, &mut HashSet::new()).unwrap_err();
     assert!(matches!(err, NodeError::CyclicInstance(_)));

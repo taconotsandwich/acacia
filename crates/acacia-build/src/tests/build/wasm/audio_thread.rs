@@ -47,13 +47,6 @@ for (let cycle = 0; cycle < 3; cycle++) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("worker.mjs");
     std::fs::write(&path, source).unwrap();
-    let output = std::process::Command::new("node")
-        .arg(path)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    let output = std::process::Command::new("node").arg(path).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }

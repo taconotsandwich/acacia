@@ -141,16 +141,12 @@ impl SourceTree {
 
     /// The first element in document order writing `value` for `name`.
     pub(crate) fn find_by_attribute(&self, name: &str, value: &str) -> Option<&Element> {
-        find(&self.roots, &mut |element| {
-            element.attribute(name) == Some(value)
-        })
+        find(&self.roots, &mut |element| element.attribute(name) == Some(value))
     }
 
     /// The first element in document order written with `tag`.
     pub(crate) fn find_by_tag(&self, tag: &str) -> Option<&Element> {
-        find(&self.roots, &mut |element| {
-            element.tag.eq_ignore_ascii_case(tag)
-        })
+        find(&self.roots, &mut |element| element.tag.eq_ignore_ascii_case(tag))
     }
 
     /// Every value written for `name`, in document order.
@@ -186,12 +182,7 @@ impl SourceTree {
 ///
 /// An attribute already written keeps its quote style and has its value span
 /// replaced; one that is not there is inserted just before the open tag's `>`.
-pub(crate) fn set_attribute(
-    source: &str,
-    element: &Element,
-    name: &str,
-    value: &str,
-) -> Result<String, RewriteError> {
+pub(crate) fn set_attribute(source: &str, element: &Element, name: &str, value: &str) -> Result<String, RewriteError> {
     if !is_valid_attr_name(name) {
         return Err(RewriteError::InvalidAttributeName(name.to_string()));
     }
@@ -201,10 +192,7 @@ pub(crate) fn set_attribute(
     let Some(attr) = written_attribute(&attrs, source, name) else {
         let offset = attribute_insert_offset(bytes, &element.open_span)?;
         let mut result = source.to_string();
-        result.insert_str(
-            offset,
-            &format!(" {name}=\"{}\"", escape_attribute_value(value, b'"')),
-        );
+        result.insert_str(offset, &format!(" {name}=\"{}\"", escape_attribute_value(value, b'"')));
         return Ok(result);
     };
 
@@ -226,11 +214,7 @@ pub(crate) fn set_attribute(
 
 /// Erase `name` from `element`. An attribute that is not there is a no-op
 /// returning the source unchanged.
-pub(crate) fn remove_attribute(
-    source: &str,
-    element: &Element,
-    name: &str,
-) -> Result<String, RewriteError> {
+pub(crate) fn remove_attribute(source: &str, element: &Element, name: &str) -> Result<String, RewriteError> {
     let bytes = source.as_bytes();
     let attrs = scan_attributes(bytes, &element.open_span)?;
     let Some(attr) = written_attribute(&attrs, source, name) else {
@@ -253,11 +237,7 @@ pub(crate) fn remove_attribute(
 /// An element that closes at its own tag has no content span to replace.
 /// Whether replacing content that holds elements is something an author may
 /// ask for is not decided here.
-pub(crate) fn set_content(
-    source: &str,
-    element: &Element,
-    text: &str,
-) -> Result<String, RewriteError> {
+pub(crate) fn set_content(source: &str, element: &Element, text: &str) -> Result<String, RewriteError> {
     if element.closed_at_tag {
         return Err(RewriteError::UnlocatableSpan {
             tag: element.tag.clone(),

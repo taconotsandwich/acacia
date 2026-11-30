@@ -74,14 +74,8 @@ fn unreadable_gain_does_not_erase_confirmed_echo_and_noise_processing() {
             .is_err()
         );
     }
-    assert_eq!(
-        voice_status(Some(0), Some(0)).automatic_gain_control,
-        State::Disabled
-    );
-    assert_eq!(
-        voice_status(Some(0), Some(1)).automatic_gain_control,
-        State::Enabled
-    );
+    assert_eq!(voice_status(Some(0), Some(0)).automatic_gain_control, State::Disabled);
+    assert_eq!(voice_status(Some(0), Some(1)).automatic_gain_control, State::Enabled);
     assert_eq!(
         voice_status(Some(1), Some(1)),
         Processor::Remote.status(State::Disabled)
@@ -99,10 +93,7 @@ fn raw_defaults_and_hardware_echo_avoid_voice_processing() {
         echo_cancellation: Mode::Required,
         ..Default::default()
     };
-    assert_eq!(
-        candidates(&[echo], State::Enabled, true).unwrap()[0],
-        Processor::Remote
-    );
+    assert_eq!(candidates(&[echo], State::Enabled, true).unwrap()[0], Processor::Remote);
     assert_eq!(
         candidates(&[echo], State::Disabled, true).unwrap()[0],
         Processor::Voice { gain: false }

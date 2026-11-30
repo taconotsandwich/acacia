@@ -17,13 +17,10 @@ pub(crate) fn reject_component_decorations(payload: &[u8]) -> RhiResult<()> {
         }
         let decoration_index = match instruction & 0xffff {
             opcode if opcode == spirv::Op::Decorate as u32 && word_count >= 3 => Some(index + 2),
-            opcode if opcode == spirv::Op::MemberDecorate as u32 && word_count >= 4 => {
-                Some(index + 3)
-            }
+            opcode if opcode == spirv::Op::MemberDecorate as u32 && word_count >= 4 => Some(index + 3),
             _ => None,
         };
-        if decoration_index.is_some_and(|index| words[index] == spirv::Decoration::Component as u32)
-        {
+        if decoration_index.is_some_and(|index| words[index] == spirv::Decoration::Component as u32) {
             return Err(rejected(
                 "SPIR-V Component decorations are unsupported by Vulkan reflection",
             ));
@@ -143,11 +140,7 @@ fn type_component_count(module: &naga::Module, ty: naga::Handle<naga::Type>) -> 
         naga::TypeInner::Vector { size, scalar } => (size as u32)
             .checked_mul(scalar_component_count(scalar))
             .ok_or_else(component_overflow)?,
-        naga::TypeInner::Matrix {
-            columns,
-            rows,
-            scalar,
-        } => (columns as u32)
+        naga::TypeInner::Matrix { columns, rows, scalar } => (columns as u32)
             .checked_mul(rows as u32)
             .and_then(|count| count.checked_mul(scalar_component_count(scalar)))
             .ok_or_else(component_overflow)?,
@@ -159,12 +152,10 @@ fn type_component_count(module: &naga::Module, ty: naga::Handle<naga::Type>) -> 
                 .checked_mul(size.get())
                 .ok_or_else(component_overflow)?
         }
-        naga::TypeInner::Struct { ref members, .. } => {
-            members.iter().try_fold(0u32, |sum, member| {
-                sum.checked_add(type_component_count(module, member.ty)?)
-                    .ok_or_else(component_overflow)
-            })?
-        }
+        naga::TypeInner::Struct { ref members, .. } => members.iter().try_fold(0u32, |sum, member| {
+            sum.checked_add(type_component_count(module, member.ty)?)
+                .ok_or_else(component_overflow)
+        })?,
         _ => return Err(rejected("SPIR-V built-in I/O type is unsupported")),
     };
     Ok(count)
@@ -190,9 +181,7 @@ fn component_overflow() -> RhiError {
 }
 
 fn rejected(reason: impl Into<String>) -> RhiError {
-    RhiError::ShaderRejected {
-        reason: reason.into(),
-    }
+    RhiError::ShaderRejected { reason: reason.into() }
 }
 
 #[cfg(test)]

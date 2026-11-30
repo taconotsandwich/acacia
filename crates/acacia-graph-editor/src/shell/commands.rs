@@ -66,11 +66,7 @@ impl Graph {
                     .map(|graph| graph.asset_id)
     }
 
-    pub fn command(
-        &mut self,
-        action: UiActionId,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub fn command(&mut self, action: UiActionId, session: &SessionHandle) -> Option<Result<(), String>> {
         if !self.edit_context(session) {
             return None;
         }
@@ -82,15 +78,9 @@ impl Graph {
             let mut session = services.session().borrow_mut();
             let result = match name {
                 "copy" => session.graphs_mut().copy_graph_selection(),
-                "duplicate" => services
-                    .domain::<GraphSurfaceState>()
-                    .duplicate(&mut session),
+                "duplicate" => services.domain::<GraphSurfaceState>().duplicate(&mut session),
                 _ => {
-                    let view = session
-                        .graphs()
-                        .graph_snapshot()
-                        .ok_or("No graph is selected")?
-                        .view;
+                    let view = session.graphs().graph_snapshot().ok_or("No graph is selected")?.view;
                     services.domain::<GraphSurfaceState>().paste_at(
                         &mut session,
                         [
@@ -100,9 +90,7 @@ impl Graph {
                     )
                 }
             };
-            services
-                .render()
-                .refresh_editor(&mut session, &result.refresh_hints);
+            services.render().refresh_editor(&mut session, &result.refresh_hints);
             acacia_editor_ui::actions::result(result)
         })
     }

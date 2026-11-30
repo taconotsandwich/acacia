@@ -153,11 +153,7 @@ fn builtin_manifest_carries_uicanvas_enum_fields() {
     );
     assert_eq!(
         enum_variants("ScaleMode"),
-        vec![
-            "ConstantPixelSize",
-            "ScaleWithScreenSize",
-            "ConstantPhysicalSize"
-        ]
+        vec!["ConstantPixelSize", "ScaleWithScreenSize", "ConstantPhysicalSize"]
     );
     assert_eq!(
         enum_variants("ScreenMatchMode"),
@@ -178,11 +174,7 @@ fn manifest_types_2d_asset_ref_fields() {
     let manifest = build_builtin_manifest();
 
     let expected: &[(&str, &str, &str)] = &[
-        (
-            "Animator2D",
-            "Clip",
-            "acacia.animation2d.spriteanimationclip",
-        ),
+        ("Animator2D", "Clip", "acacia.animation2d.spriteanimationclip"),
         ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
         ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),
         ("Tilemap2D", "TileData", "acacia.tilemap.tiledata"),
@@ -439,8 +431,7 @@ fn every_builtin_component_has_a_deliberate_package_attribution() {
 #[test]
 fn every_resolvable_package_id_is_a_catalog_engine_package() {
     let catalog = acacia_engine_packages::catalog();
-    let is_engine_package =
-        |id: &str| id == REQUIRED_ENGINE_PACKAGE || catalog.iter().any(|spec| spec.id == id);
+    let is_engine_package = |id: &str| id == REQUIRED_ENGINE_PACKAGE || catalog.iter().any(|spec| spec.id == id);
 
     let manifest = build_builtin_manifest();
     let mut ids: Vec<&str> = manifest
@@ -465,12 +456,7 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
 /// `GraphViewer` to `acacia-graph`, and `RenderLayers` to the core package.
 #[test]
 fn spot_check_component_package_attributions() {
-    for light in [
-        "PointLight2D",
-        "DirectionalLight2D",
-        "AmbientLight2D",
-        "ShadowCaster2D",
-    ] {
+    for light in ["PointLight2D", "DirectionalLight2D", "AmbientLight2D", "ShadowCaster2D"] {
         assert_eq!(
             component_package_id(light),
             "acacia-lighting2d",
@@ -478,10 +464,7 @@ fn spot_check_component_package_attributions() {
         );
     }
     assert_eq!(component_package_id("GraphViewer"), "acacia-graph");
-    assert_eq!(
-        component_package_id("RenderLayers"),
-        REQUIRED_ENGINE_PACKAGE
-    );
+    assert_eq!(component_package_id("RenderLayers"), REQUIRED_ENGINE_PACKAGE);
 }
 
 fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentDescriptor {
@@ -492,14 +475,8 @@ fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentD
         .unwrap_or_else(|| panic!("manifest missing `{name}` component"))
 }
 
-fn component_opt<'a>(
-    manifest: &'a DescriptorManifest,
-    name: &str,
-) -> Option<&'a ComponentDescriptor> {
-    manifest
-        .components
-        .iter()
-        .find(|component| component.name == name)
+fn component_opt<'a>(manifest: &'a DescriptorManifest, name: &str) -> Option<&'a ComponentDescriptor> {
+    manifest.components.iter().find(|component| component.name == name)
 }
 
 fn field<'a>(component: &'a ComponentDescriptor, name: &str) -> &'a FieldDescriptor {

@@ -89,17 +89,10 @@ impl CommandSeam {
             preflight_recursive_clone: script_commands::preflight_recursive_clone,
             destroy: |entity| script_commands::push_command(CoreCommand::DespawnRecursive(entity)),
             destroy_delayed: |entity, delay_secs| {
-                script_commands::push_command(CoreCommand::DespawnRecursiveDelayed {
-                    entity,
-                    delay_secs,
-                })
+                script_commands::push_command(CoreCommand::DespawnRecursiveDelayed { entity, delay_secs })
             },
-            set_parent: |child, parent| {
-                script_commands::push_command(CoreCommand::SetParent { child, parent })
-            },
-            set_active: |entity, active| {
-                script_commands::push_command(CoreCommand::SetActive { entity, active })
-            },
+            set_parent: |child, parent| script_commands::push_command(CoreCommand::SetParent { child, parent }),
+            set_active: |entity, active| script_commands::push_command(CoreCommand::SetActive { entity, active }),
             clone_recursive_into: |source, root| {
                 script_commands::push_command(CoreCommand::CloneRecursiveInto { source, root })
             },
@@ -246,10 +239,7 @@ impl ScriptCtx<'_> {
 
     /// Whether this script's ECS enable bit is set, counting a toggle this
     /// dispatch issued that has not landed yet.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the script lifecycle owns script enable state"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
     pub fn is_script_enabled(&self) -> bool {
         let entity = self.entity;
         let Some(cid) = self.self_cid.or(self.behavior_owner) else {
@@ -261,11 +251,7 @@ impl ScriptCtx<'_> {
                 .and_then(|states| states.pending_enable(entity, cid)),
             Some(_) => crate::lifecycle::declared_toggle(entity, cid),
         };
-        pending.unwrap_or_else(|| {
-            self.world_access()
-                .world()
-                .is_instance_enabled_by_id(entity, cid, 0)
-        })
+        pending.unwrap_or_else(|| self.world_access().world().is_instance_enabled_by_id(entity, cid, 0))
     }
 
     /// Toggle a component on a node at the callback or declared-node barrier.
@@ -274,12 +260,7 @@ impl ScriptCtx<'_> {
         node: Entity,
         enabled: bool,
     ) -> bool {
-        const {
-            assert!(
-                T::ENABLEABLE,
-                "EnableableComponent requires #[component(enableable)]"
-            )
-        };
+        const { assert!(T::ENABLEABLE, "EnableableComponent requires #[component(enableable)]") };
         let Some(cid) = self.resolve::<T>() else {
             return false;
         };

@@ -93,18 +93,10 @@ fn dilation_fills_invalid_probes_ring_by_ring_from_the_valid_ones() {
     assert_eq!(row.map(|probe| probe.l0.x), [4.0, 4.0, 6.0, 8.0, 8.0]);
     assert_eq!(row[2].l1, sample(6.0, 0.0).l1);
     assert_eq!(row[2].sky_visibility, sample(6.0, 0.0).sky_visibility);
-    assert_eq!(
-        row.map(|probe| probe.validity),
-        [1.0, 0.0, 0.5, 0.0, MIN_VALIDITY]
-    );
+    assert_eq!(row.map(|probe| probe.validity), [1.0, 0.0, 0.5, 0.0, MIN_VALIDITY]);
 
     // Three steps from the only valid probe is too far.
-    let mut row = [
-        sample(4.0, 1.0),
-        sample(0.0, 0.0),
-        sample(0.0, 0.0),
-        sample(7.0, 0.0),
-    ];
+    let mut row = [sample(4.0, 1.0), sample(0.0, 0.0), sample(0.0, 0.0), sample(7.0, 0.0)];
     dilate([4, 1, 1], &mut row);
     assert_eq!(row.map(|probe| probe.l0.x), [4.0, 4.0, 4.0, 7.0]);
 }
@@ -113,12 +105,7 @@ fn dilation_fills_invalid_probes_ring_by_ring_from_the_valid_ones() {
 fn dilation_weighs_neighbours_by_inverse_square_distance() {
     // A 2x2 layer: probe 1 has valid neighbours one step away on each side
     // and two steps squared away across the diagonal.
-    let mut layer = [
-        sample(1.0, 1.0),
-        sample(0.0, 0.0),
-        sample(12.0, 1.0),
-        sample(3.0, 1.0),
-    ];
+    let mut layer = [sample(1.0, 1.0), sample(0.0, 0.0), sample(12.0, 1.0), sample(3.0, 1.0)];
     dilate([2, 2, 1], &mut layer);
     assert_eq!(layer[1].l0, Vec3::splat(4.0));
 }

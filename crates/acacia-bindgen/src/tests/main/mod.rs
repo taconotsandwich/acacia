@@ -3,8 +3,7 @@ use super::*;
 #[test]
 fn package_rust_outputs_are_checked_in_their_owning_crates() {
     let model = ApiModel::load_workspace(&acacia_bindgen::api_sources::workspace_root()).unwrap();
-    let timeline =
-        load_timeline(&acacia_bindgen::api_sources::workspace_root().join(TIMELINE_INPUT));
+    let timeline = load_timeline(&acacia_bindgen::api_sources::workspace_root().join(TIMELINE_INPUT));
     let expected = expected_outputs(&model, &timeline);
     let root = tempfile::tempdir().unwrap();
     for (path, content) in &expected {
@@ -13,11 +12,7 @@ fn package_rust_outputs_are_checked_in_their_owning_crates() {
         std::fs::write(path, content).unwrap();
     }
     let generated_dir = Path::new(ENGINE_CSHARP_DIR);
-    assert!(
-        binding_drift(root.path(), &expected, generated_dir)
-            .unwrap()
-            .is_empty()
-    );
+    assert!(binding_drift(root.path(), &expected, generated_dir).unwrap().is_empty());
 
     let missing = "crates/acacia-audio-ffi/src/ffi_types_audio/part_1.rs";
     let changed = "crates/acacia-input-ffi/src/ffi_types_input.rs";
@@ -27,10 +22,7 @@ fn package_rust_outputs_are_checked_in_their_owning_crates() {
     drift.sort();
     assert_eq!(
         drift,
-        [
-            format!("{missing} (missing)"),
-            format!("{changed} (content differs)")
-        ]
+        [format!("{missing} (missing)"), format!("{changed} (content differs)")]
     );
 }
 
@@ -83,10 +75,7 @@ fn binding_drift_reports_a_missing_committed_file() {
 
 #[test]
 fn binding_drift_reports_content_that_differs() {
-    assert_eq!(
-        drift_of(Some("b"), "a", &[]),
-        ["Engine/A.g.cs (content differs)"]
-    );
+    assert_eq!(drift_of(Some("b"), "a", &[]), ["Engine/A.g.cs (content differs)"]);
 }
 
 #[test]
@@ -109,14 +98,8 @@ fn drift_labels_use_project_separators_for_all_diagnostics() {
     std::fs::create_dir_all(&directory).unwrap();
     std::fs::write(directory.join("Changed.g.cs"), "old").unwrap();
     let expected = [
-        (
-            Path::new("Engine").join("Sub/Changed.g.cs"),
-            "new".to_owned(),
-        ),
-        (
-            Path::new("Engine").join("Sub/Missing.g.cs"),
-            "new".to_owned(),
-        ),
+        (Path::new("Engine").join("Sub/Changed.g.cs"), "new".to_owned()),
+        (Path::new("Engine").join("Sub/Missing.g.cs"), "new".to_owned()),
     ];
     assert_eq!(
         binding_drift(root.path(), &expected, Path::new("Engine")).unwrap(),

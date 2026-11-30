@@ -5,11 +5,7 @@ use super::*;
 
 #[test]
 fn empty_create_filter_passes_the_full_list_through_in_source_order() {
-    let pairs = [
-        ("Add", "Math"),
-        ("Multiply", "Math"),
-        ("Sample Texture 2D", "Texture"),
-    ];
+    let pairs = [("Add", "Math"), ("Multiply", "Math"), ("Sample Texture 2D", "Texture")];
     let candidates = create_candidates(&pairs);
     // A truly empty filter and a whitespace-only filter both mean "no filter".
     for filter in ["", "   "] {
@@ -60,10 +56,7 @@ fn create_rank_preserves_source_order_within_a_tier() {
     ];
     let candidates = create_candidates(&pairs);
     // Prefix tier keeps 0,1,2 in source order; category tier keeps 3 then 4.
-    assert_eq!(
-        rank_graph_create_options(&candidates, "co"),
-        vec![0, 1, 2, 3, 4]
-    );
+    assert_eq!(rank_graph_create_options(&candidates, "co"), vec![0, 1, 2, 3, 4]);
 }
 
 #[test]
@@ -96,9 +89,7 @@ fn node_property_rows_step_below_the_port_stack_in_stable_order() {
     // "a.one" < "a.three" < "a.two".
     assert_eq!(rows.len(), 3);
     assert_eq!(
-        rows.iter()
-            .map(|row| row.property.as_str())
-            .collect::<Vec<_>>(),
+        rows.iter().map(|row| row.property.as_str()).collect::<Vec<_>>(),
         ["a.one", "a.three", "a.two"],
     );
     for row in &rows {
@@ -134,10 +125,7 @@ fn property_row_control_kind_matches_each_graph_value_kind() {
         (GraphValue::I64(7), "text"),
         (GraphValue::U64(9), "text"),
         (GraphValue::String("hi".to_string()), "text"),
-        (
-            GraphValue::Enum(DescriptorKey::new("k.mode.linear").unwrap()),
-            "enum",
-        ),
+        (GraphValue::Enum(DescriptorKey::new("k.mode.linear").unwrap()), "enum"),
         (GraphValue::Vec2([1.0, 2.0]), "vector"),
         (GraphValue::Vec3([1.0, 2.0, 3.0]), "vector"),
         (GraphValue::Vec4([1.0, 2.0, 3.0, 4.0]), "vector"),
@@ -199,10 +187,7 @@ fn a_list_property_flattens_into_a_header_and_one_row_per_element() {
         GraphValue::List(GraphListValue {
             element_type: descriptor("k.type").unwrap(),
             values: vec![
-                GraphValue::Asset(GraphAssetValue {
-                    asset,
-                    expected: None,
-                }),
+                GraphValue::Asset(GraphAssetValue { asset, expected: None }),
                 GraphValue::Vec2([1.0, 2.0]),
                 GraphValue::Enum(DescriptorKey::new("k.mode.linear").unwrap()),
             ],
@@ -224,11 +209,7 @@ fn a_list_property_flattens_into_a_header_and_one_row_per_element() {
             ("vector", 1, "Element 1"),
             // An enum element has no popup of its own, so it reads as text.
             ("text", 2, "Element 2"),
-            (
-                "bool",
-                -1,
-                descriptor_label(&DescriptorKey::new("k.b.after").unwrap())
-            ),
+            ("bool", -1, descriptor_label(&DescriptorKey::new("k.b.after").unwrap())),
         ]
     );
     assert_eq!(rows[0].value, "3");
@@ -240,10 +221,7 @@ fn a_list_property_flattens_into_a_header_and_one_row_per_element() {
     assert!(layout.height >= flat_height + 5.0 * PROPERTY_ROW_HEIGHT);
 
     // An element row names its list and index, and no other row reads as one.
-    assert_eq!(
-        list_element(&rows[2].property),
-        Some(("k.a.list", 1, Vec::new()))
-    );
+    assert_eq!(list_element(&rows[2].property), Some(("k.a.list", 1, Vec::new())));
     assert_eq!(list_element(&rows[0].property), None);
     assert_eq!(list_element(&rows[4].property), None);
 }
@@ -307,10 +285,7 @@ fn vector_property_row_channels_round_trip_through_the_component_setter() {
     // `text.trim().parse::<f64>()` the by-text component setter
     // (`parse_graph_value_component_text`) uses, so an untouched field commits
     // an unchanged value.
-    for (text, expected) in [&row.value_x, &row.value_y, &row.value_z]
-        .into_iter()
-        .zip(components)
-    {
+    for (text, expected) in [&row.value_x, &row.value_y, &row.value_z].into_iter().zip(components) {
         assert_eq!(text.trim().parse::<f64>().unwrap(), expected);
     }
 }
@@ -324,9 +299,7 @@ fn projection_property_rows_span_every_node_in_ascending_node_order() {
         node.properties
             .insert(DescriptorKey::new("k.value").unwrap(), GraphValue::F64(0.5));
     }
-    let projection = GraphProjector::default()
-        .project(&graph, &HashSet::new())
-        .unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
     // One row per node property, ordered ascending by node id (nodes are
     // id-sorted before projection) then property index -- the same ordering the
     // other row vectors carry.
@@ -337,16 +310,9 @@ fn projection_property_rows_span_every_node_in_ascending_node_order() {
         .map(|node| (node.id, node.id.uuid()))
         .collect::<Vec<_>>();
     expected_ids.sort();
-    let expected_ids = expected_ids
-        .into_iter()
-        .map(|(_, uuid)| uuid)
-        .collect::<Vec<_>>();
+    let expected_ids = expected_ids.into_iter().map(|(_, uuid)| uuid).collect::<Vec<_>>();
     assert_eq!(
-        projection
-            .properties
-            .iter()
-            .map(|row| row.owner)
-            .collect::<Vec<_>>(),
+        projection.properties.iter().map(|row| row.owner).collect::<Vec<_>>(),
         expected_ids,
     );
 }
@@ -363,9 +329,7 @@ fn node_projection_slices_partition_the_port_and_property_vectors() {
         node.properties
             .insert(DescriptorKey::new("k.value").unwrap(), GraphValue::F64(0.5));
     }
-    let projection = GraphProjector::default()
-        .project(&graph, &HashSet::new())
-        .unwrap();
+    let projection = GraphProjector::default().project(&graph, &HashSet::new()).unwrap();
 
     // The per-node port/property slices tile each flat vector exactly -- the
     // contract the Slint node subtree relies on to render exactly its own rows by
@@ -375,20 +339,11 @@ fn node_projection_slices_partition_the_port_and_property_vectors() {
     for node in &projection.nodes {
         // Contiguous and in node order: each slice starts where the previous ended
         // (the first at 0).
-        assert_eq!(
-            node.port_start, port_cursor,
-            "port slices must be contiguous"
-        );
-        assert_eq!(
-            node.prop_start, prop_cursor,
-            "property slices must be contiguous"
-        );
+        assert_eq!(node.port_start, port_cursor, "port slices must be contiguous");
+        assert_eq!(node.prop_start, prop_cursor, "property slices must be contiguous");
         // Every row inside a node's slice carries that node's id.
         for port in &projection.ports[node.port_start..node.port_start + node.port_count] {
-            assert_eq!(
-                port.node, node.id,
-                "a port in a node's slice must carry its id"
-            );
+            assert_eq!(port.node, node.id, "a port in a node's slice must carry its id");
         }
         for prop in &projection.properties[node.prop_start..node.prop_start + node.prop_count] {
             assert_eq!(
@@ -402,11 +357,7 @@ fn node_projection_slices_partition_the_port_and_property_vectors() {
     }
     // The slices cover each flat vector with nothing left over: the last slice's
     // end is exactly the vector length, and the counts sum to the totals.
-    assert_eq!(
-        port_cursor,
-        projection.ports.len(),
-        "port slices must cover the vector"
-    );
+    assert_eq!(port_cursor, projection.ports.len(), "port slices must cover the vector");
     assert_eq!(
         prop_cursor,
         projection.properties.len(),

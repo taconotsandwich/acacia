@@ -63,10 +63,7 @@ impl EditorSession {
         self.presentation.rename = None;
         let snapshot = self.snapshot();
         let panel = AssetStructurePanel::from_snapshot(&snapshot);
-        if !snapshot.play_session_state.is_active()
-            && panel.authorable
-            && !panel.selected_id.is_empty()
-        {
+        if !snapshot.play_session_state.is_active() && panel.authorable && !panel.selected_id.is_empty() {
             self.presentation.rename = Some(RenameSession {
                 project: snapshot.project_path,
                 document: panel.asset_id,
@@ -77,16 +74,9 @@ impl EditorSession {
         }
     }
 
-    pub fn finish_asset_element_rename(
-        &mut self,
-        asset: &str,
-        element: &str,
-        text: &str,
-    ) -> EditorCommandResult {
+    pub fn finish_asset_element_rename(&mut self, asset: &str, element: &str, text: &str) -> EditorCommandResult {
         if !self.presentation.rename.as_ref().is_some_and(|edit| {
-            edit.kind == RenameKind::AssetElement
-                && edit.target == element
-                && edit.document == asset
+            edit.kind == RenameKind::AssetElement && edit.target == element && edit.document == asset
         }) {
             return stale_rename();
         }
@@ -94,19 +84,13 @@ impl EditorSession {
             return stale_rename();
         };
         if self.play_session_state().is_active()
-            || !edit.matches(
-                self.project_path(),
-                asset,
-                RenameKind::AssetElement,
-                element,
-            )
+            || !edit.matches(self.project_path(), asset, RenameKind::AssetElement, element)
         {
             return stale_rename();
         }
         let mut snapshot = self.snapshot();
         snapshot.selected_asset_id = edit.document.clone();
-        let panel =
-            crate::presentation::asset_structure::AssetStructurePanel::from_snapshot(&snapshot);
+        let panel = crate::presentation::asset_structure::AssetStructurePanel::from_snapshot(&snapshot);
         let Some(provider) = crate::package::asset_structure_editing(&panel) else {
             return stale_rename();
         };

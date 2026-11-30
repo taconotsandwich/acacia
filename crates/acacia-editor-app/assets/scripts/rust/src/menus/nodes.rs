@@ -47,15 +47,13 @@ fn create_entries(
         ),
         Entry::Separator,
     ];
-    create.extend(authoring.declarations.nodes.iter().map(|node| {
-        item(
-            &format!("node:{}", node.id),
-            &node.title,
-            node.enabled,
-            None,
-            true,
-        )
-    }));
+    create.extend(
+        authoring
+            .declarations
+            .nodes
+            .iter()
+            .map(|node| item(&format!("node:{}", node.id), &node.title, node.enabled, None, true)),
+    );
     if capabilities.can_create_primitive_mesh {
         create.push(Entry::Separator);
         for (shape, label) in [
@@ -64,13 +62,7 @@ fn create_entries(
             ("plane", "Plane"),
             ("capsule", "Capsule"),
         ] {
-            create.push(item(
-                &format!("primitive-node:{shape}"),
-                label,
-                true,
-                None,
-                true,
-            ));
+            create.push(item(&format!("primitive-node:{shape}"), label, true, None, true));
         }
     }
     create

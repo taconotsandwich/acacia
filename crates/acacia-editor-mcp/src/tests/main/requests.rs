@@ -38,11 +38,10 @@ fn stalled_editor(path: &Path) -> (mpsc::UnboundedReceiver<Seen>, JoinHandle<()>
                 let mut stream = AsyncBufReader::new(stream);
                 let mut line = String::new();
                 stream.read_line(&mut line).await.unwrap();
-                let operation =
-                    serde_json::from_str::<Value>(&line).unwrap()["arguments"]["operation"]
-                        .as_str()
-                        .unwrap()
-                        .to_owned();
+                let operation = serde_json::from_str::<Value>(&line).unwrap()["arguments"]["operation"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned();
                 if operation == api::HEADLESS_SNAPSHOT {
                     let reply = success_reply(json!({ "freshConnection": true }));
                     stream
@@ -81,8 +80,7 @@ async fn assert_recovered(client: &mut McpClient) {
         )
         .await;
     assert_eq!(reply["result"]["isError"], false, "{reply}");
-    let value: Value =
-        serde_json::from_str(reply["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let value: Value = serde_json::from_str(reply["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(value["freshConnection"], true);
 }
 
@@ -92,9 +90,7 @@ async fn timed_out_edits_release_the_connection_without_replay() {
     let path = dir.path().join("editor.sock");
     let (mut events, shell) = stalled_editor(&path);
     let (mut client, _) = McpClient::connect(EditorClient::new(path)).await;
-    client
-        .send(&send_tool(100, api::WORLD_WORLD_NODES_CREATE_NODE))
-        .await;
+    client.send(&send_tool(100, api::WORLD_WORLD_NODES_CREATE_NODE)).await;
     let create = api::WORLD_WORLD_NODES_CREATE_NODE.to_owned();
     assert_eq!(next_seen(&mut events).await, Seen::Edit(create.clone()));
     let ping = client.request("ping", Value::Null).await;

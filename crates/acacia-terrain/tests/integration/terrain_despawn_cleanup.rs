@@ -15,9 +15,9 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainCollider, TerrainData,
-    TerrainGpuStorage, TerrainTile, TileData, TileState, despawn_orphaned_terrain_tiles_system,
-    sync_terrain_colliders_system, terrain_streaming_system,
+    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainGpuStorage,
+    TerrainTile, TileData, TileState, despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system,
+    terrain_streaming_system,
 };
 use glam::{UVec2, Vec2, Vec3};
 
@@ -99,10 +99,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         None => return,
     };
     for child in children {
-        let Some(tile) = world
-            .get_component::<TerrainTile>(child)
-            .map(|tile| tile.clone())
-        else {
+        let Some(tile) = world.get_component::<TerrainTile>(child).map(|tile| tile.clone()) else {
             continue;
         };
         if tile.state == TileState::Loading
@@ -193,9 +190,7 @@ fn despawning_terrain_drops_tile_colliders() {
         "active tile should carry a Collider after the sync",
     );
     assert!(
-        world
-            .get_component::<TerrainCollider>(tile_entity)
-            .is_some(),
+        world.get_component::<TerrainCollider>(tile_entity).is_some(),
         "active tile should carry a TerrainCollider marker after the sync",
     );
 
@@ -211,9 +206,7 @@ fn despawning_terrain_drops_tile_colliders() {
         "Collider must not survive on a dead entity",
     );
     assert!(
-        world
-            .get_component::<TerrainCollider>(tile_entity)
-            .is_none(),
+        world.get_component::<TerrainCollider>(tile_entity).is_none(),
         "TerrainCollider marker must not survive on a dead entity",
     );
 }

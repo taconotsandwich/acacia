@@ -28,10 +28,7 @@ pub struct UiItemTemplate {
 impl UiItemTemplate {
     /// The writable text slot of `element` within this template.
     pub fn text_slot(&self, element: u32) -> Option<UiTextSlot> {
-        self.text_slots
-            .iter()
-            .find(|slot| slot.element == element)
-            .copied()
+        self.text_slots.iter().find(|slot| slot.element == element).copied()
     }
 }
 

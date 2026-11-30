@@ -14,9 +14,7 @@ use acacia_ui_api::UiPropertyId;
 
 use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiDamage};
-use crate::property::{
-    Color, LengthPercentage, LengthPercentageAuto, StepPosition, Steps, TimingFunction,
-};
+use crate::property::{Color, LengthPercentage, LengthPercentageAuto, StepPosition, Steps, TimingFunction};
 
 /// One value an interpolating property moves between.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -30,9 +28,7 @@ pub enum AnimatableValue {
 /// Mismatched kinds cannot be blended, so the end value applies at once.
 pub fn interpolate(start: &AnimatableValue, end: &AnimatableValue, t: f32) -> AnimatableValue {
     match (start, end) {
-        (AnimatableValue::Float(a), AnimatableValue::Float(b)) => {
-            AnimatableValue::Float(a + (b - a) * t)
-        }
+        (AnimatableValue::Float(a), AnimatableValue::Float(b)) => AnimatableValue::Float(a + (b - a) * t),
         (AnimatableValue::Color(a), AnimatableValue::Color(b)) => AnimatableValue::Color(Color {
             r: a.r + (b.r - a.r) * t,
             g: a.g + (b.g - a.g) * t,
@@ -200,9 +196,7 @@ pub fn ease(timing: TimingFunction, t: f32) -> f32 {
         TimingFunction::EaseIn => cubic_bezier(0.42, 0.0, 1.0, 1.0, t),
         TimingFunction::EaseOut => cubic_bezier(0.0, 0.0, 0.58, 1.0, t),
         TimingFunction::EaseInOut => cubic_bezier(0.42, 0.0, 0.58, 1.0, t),
-        TimingFunction::CubicBezier(curve) => {
-            cubic_bezier(curve.x1, curve.y1, curve.x2, curve.y2, t)
-        }
+        TimingFunction::CubicBezier(curve) => cubic_bezier(curve.x1, curve.y1, curve.x2, curve.y2, t),
         TimingFunction::Steps(staircase) => stepped(staircase, t),
     }
 }

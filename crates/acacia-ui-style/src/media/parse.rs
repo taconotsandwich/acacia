@@ -240,10 +240,7 @@ fn feature<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Feature, ()> 
         "orientation" => Ok(Feature::Orientation(Some(keyword(input, orientation)?))),
         "pointer" => Ok(Feature::Pointer(Some(keyword(input, pointer)?))),
         "hover" => Ok(Feature::Hover(Some(keyword(input, hover)?))),
-        "prefers-reduced-motion" => Ok(Feature::ReducedMotion(Some(keyword(
-            input,
-            reduced_motion,
-        )?))),
+        "prefers-reduced-motion" => Ok(Feature::ReducedMotion(Some(keyword(input, reduced_motion)?))),
         _ => Err(()),
     }
 }
@@ -336,9 +333,7 @@ fn reduced_motion(written: &str) -> Option<bool> {
 fn length<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension {
-            value, ref unit, ..
-        } => {
+        Token::Dimension { value, ref unit, .. } => {
             if unit.eq_ignore_ascii_case("px") {
                 Ok(value)
             } else if unit.eq_ignore_ascii_case("em") || unit.eq_ignore_ascii_case("rem") {
@@ -362,18 +357,14 @@ fn ratio<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
         1.0
     };
     let ratio = width / height;
-    (ratio.is_finite() && ratio >= 0.0)
-        .then_some(ratio)
-        .ok_or(())
+    (ratio.is_finite() && ratio >= 0.0).then_some(ratio).ok_or(())
 }
 
 /// Read a resolution, in physical pixels per layout pixel.
 fn resolution<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension {
-            value, ref unit, ..
-        } => {
+        Token::Dimension { value, ref unit, .. } => {
             if unit.eq_ignore_ascii_case("dppx") || unit.eq_ignore_ascii_case("x") {
                 Ok(value)
             } else if unit.eq_ignore_ascii_case("dpi") {

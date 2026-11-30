@@ -30,20 +30,12 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             "AcaciaRendererAsset3D",
             // A new renderer draws deferred, as a project without one does:
             // the managed `AcaciaRendererPath.Deferred`.
-            vec![defaulted(
-                "rendering_path",
-                FieldType::I32,
-                toml::Value::Integer(2),
-            )],
+            vec![defaulted("rendering_path", FieldType::I32, toml::Value::Integer(2))],
         )),
         "AcaciaRendererAsset2D" => Some(renderer_schema(
             type_header,
             "AcaciaRendererAsset2D",
-            vec![defaulted(
-                "isometric_angle",
-                FieldType::F32,
-                toml::Value::Float(45.0),
-            )],
+            vec![defaulted("isometric_angle", FieldType::F32, toml::Value::Float(45.0))],
         )),
         "AcaciaShadowFeature" => Some(feature_schema(
             type_header,
@@ -56,11 +48,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("slope_bias", FieldType::F32, toml::Value::Float(1.5)),
                 defaulted("normal_bias", FieldType::F32, toml::Value::Float(0.02)),
                 defaulted("filter", FieldType::I32, toml::Value::Integer(1)),
-                defaulted(
-                    "cascade_split_lambda",
-                    FieldType::F32,
-                    toml::Value::Float(0.5),
-                ),
+                defaulted("cascade_split_lambda", FieldType::F32, toml::Value::Float(0.5)),
                 defaulted("quality", FieldType::I32, toml::Value::Integer(1)),
             ],
         )),
@@ -70,11 +58,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             vec![
                 defaulted("tile_size", FieldType::I32, toml::Value::Integer(16)),
                 defaulted("cluster_count_z", FieldType::I32, toml::Value::Integer(24)),
-                defaulted(
-                    "max_lights_per_cluster",
-                    FieldType::I32,
-                    toml::Value::Integer(64),
-                ),
+                defaulted("max_lights_per_cluster", FieldType::I32, toml::Value::Integer(64)),
             ],
         )),
         "AcaciaVolumetricFeature" => Some(feature_schema(
@@ -94,18 +78,10 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("max_distance", FieldType::F32, toml::Value::Float(50.0)),
                 defaulted("steps", FieldType::I32, toml::Value::Integer(16)),
                 defaulted("thickness", FieldType::F32, toml::Value::Float(0.1)),
-                defaulted(
-                    "half_resolution",
-                    FieldType::Bool,
-                    toml::Value::Boolean(true),
-                ),
+                defaulted("half_resolution", FieldType::Bool, toml::Value::Boolean(true)),
             ],
         )),
-        "AcaciaSubsurfaceFeature" => Some(feature_schema(
-            type_header,
-            "AcaciaSubsurfaceFeature",
-            vec![],
-        )),
+        "AcaciaSubsurfaceFeature" => Some(feature_schema(type_header, "AcaciaSubsurfaceFeature", vec![])),
         "AcaciaSsaoFeature" => Some(feature_schema(
             type_header,
             "AcaciaSsaoFeature",
@@ -118,11 +94,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         "AcaciaDepthOfFieldFeature" => Some(feature_schema(
             type_header,
             "AcaciaDepthOfFieldFeature",
-            vec![defaulted(
-                "max_blur_radius",
-                FieldType::F32,
-                toml::Value::Float(0.015),
-            )],
+            vec![defaulted("max_blur_radius", FieldType::F32, toml::Value::Float(0.015))],
         )),
         "AcaciaMotionBlurFeature" => Some(feature_schema(
             type_header,
@@ -139,11 +111,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             vec![
                 defaulted("quality", FieldType::I32, toml::Value::Integer(1)),
                 defaulted("sharpness", FieldType::F32, toml::Value::Float(0.0)),
-                defaulted(
-                    "current_frame_weight",
-                    FieldType::F32,
-                    toml::Value::Float(0.1),
-                ),
+                defaulted("current_frame_weight", FieldType::F32, toml::Value::Float(0.1)),
                 defaulted("anti_flicker", FieldType::F32, toml::Value::Float(0.5)),
             ],
         )),
@@ -184,22 +152,14 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             "AcaciaSkyFeature",
             vec![
                 defaulted("aerial_slices", FieldType::I32, toml::Value::Integer(32)),
-                defaulted(
-                    "environment_update",
-                    FieldType::I32,
-                    toml::Value::Integer(0),
-                ),
+                defaulted("environment_update", FieldType::I32, toml::Value::Integer(0)),
                 defaulted("clouds_quality", FieldType::I32, toml::Value::Integer(0)),
             ],
         )),
         "AcaciaTonemapFeature" => Some(feature_schema(
             type_header,
             "AcaciaTonemapFeature",
-            vec![defaulted(
-                "contrast",
-                FieldType::F32,
-                toml::Value::Float(1.0),
-            )],
+            vec![defaulted("contrast", FieldType::F32, toml::Value::Float(1.0))],
         )),
         "AcaciaIndirectDrawFeature" => Some(feature_schema(
             type_header,
@@ -238,11 +198,7 @@ fn schema(full_name: &str, name: &str, fields: Vec<DataFieldDescriptor>) -> Data
     }
 }
 
-fn feature_schema(
-    full_name: &str,
-    name: &str,
-    mut fields: Vec<DataFieldDescriptor>,
-) -> DataTypeSchema {
+fn feature_schema(full_name: &str, name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
     let mut base = vec![
         defaulted("enabled", FieldType::Bool, toml::Value::Boolean(true)),
         defaulted("order", FieldType::I32, toml::Value::Integer(0)),
@@ -251,11 +207,7 @@ fn feature_schema(
     schema(full_name, name, base)
 }
 
-fn renderer_schema(
-    full_name: &str,
-    name: &str,
-    mut fields: Vec<DataFieldDescriptor>,
-) -> DataTypeSchema {
+fn renderer_schema(full_name: &str, name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
     fields.push(field(
         "feature_assets",
         FieldType::Array {

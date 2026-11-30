@@ -29,9 +29,7 @@ impl UiPackageDescriptor {
         Self {
             owner: fragment.owner().as_str().to_owned(),
             schema_version: fragment.schema_version(),
-            runtime_extension: fragment
-                .runtime_extension()
-                .map(|key| key.as_str().to_owned()),
+            runtime_extension: fragment.runtime_extension().map(|key| key.as_str().to_owned()),
         }
     }
 }
@@ -42,11 +40,7 @@ pub enum UiPackageRefusal {
     /// The runtime has no package with this owner.
     MissingPackage { owner: String },
     /// The runtime's package implements a different authoring schema version.
-    SchemaVersion {
-        owner: String,
-        document: u32,
-        runtime: u32,
-    },
+    SchemaVersion { owner: String, document: u32, runtime: u32 },
     /// The runtime's package does not provide the extension the document's
     /// elements need.
     MissingExtension { owner: String, extension: String },
@@ -93,11 +87,7 @@ impl UiPackageRegistry {
     /// Register `descriptor`, replacing the entry a previous registration of
     /// the same owner left.
     pub fn register(&mut self, descriptor: UiPackageDescriptor) {
-        match self
-            .packages
-            .iter_mut()
-            .find(|known| known.owner == descriptor.owner)
-        {
+        match self.packages.iter_mut().find(|known| known.owner == descriptor.owner) {
             Some(known) => *known = descriptor,
             None => self.packages.push(descriptor),
         }
@@ -122,11 +112,7 @@ impl UiPackageRegistry {
             .find_map(|package| self.refuse(document, package))
     }
 
-    fn refuse(
-        &self,
-        document: &CompiledUiDocument,
-        package: &CompiledPackageRequirement,
-    ) -> Option<UiPackageRefusal> {
+    fn refuse(&self, document: &CompiledUiDocument, package: &CompiledPackageRequirement) -> Option<UiPackageRefusal> {
         let owner = document.string(package.owner);
         let Some(registered) = self.get(owner) else {
             return Some(UiPackageRefusal::MissingPackage {

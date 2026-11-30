@@ -57,10 +57,7 @@ impl MixerGraphClip {
         source: impl FnOnce() -> Result<VoiceSampleSource, AudioError>,
     ) -> Result<Box<Self>, AudioError> {
         acacia_audio_core::validate_clip(clip, sample_rate)?;
-        let storage = memory.reserve(
-            acacia_audio_core::AudioMemoryCategory::Dsp,
-            size_of::<Self>() as u64,
-        )?;
+        let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, size_of::<Self>() as u64)?;
         let scratch = RenderScratch::new(RenderLimits::new(1, usize::from(clip.channels)), memory)?;
         let default_mix_matrix = acacia_audio_core::PreparedMixMatrix::for_layouts(
             &clip.speaker_layout()?,
@@ -75,10 +72,7 @@ impl MixerGraphClip {
             clip.sample_rate,
             clip.channels,
             VoiceStart {
-                resample_history: acacia_audio_core::PreparedResampleHistory::new(
-                    clip.channels,
-                    memory,
-                )?,
+                resample_history: acacia_audio_core::PreparedResampleHistory::new(clip.channels, memory)?,
                 default_mix_matrix: Some(default_mix_matrix),
                 looping,
                 ..VoiceStart::default()
@@ -110,11 +104,7 @@ impl MixerGraphClip {
     pub(crate) fn stop(&mut self) {
         self.playing = false;
     }
-    pub fn sample(
-        &mut self,
-        dsp_sample: u64,
-        rate: f32,
-    ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+    pub fn sample(&mut self, dsp_sample: u64, rate: f32) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
         if !self.playing || rate <= 0.0 || !rate.is_finite() {
             return ([0.0; acacia_audio_core::MAX_AUDIO_CHANNELS], false, 0);
         }
@@ -169,11 +159,7 @@ impl acacia_audio_source_graph::runtime::clip::GraphClip for MixerGraphClip {
         MixerGraphClip::stop(self);
     }
 
-    fn sample(
-        &mut self,
-        dsp_sample: u64,
-        rate: f32,
-    ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+    fn sample(&mut self, dsp_sample: u64, rate: f32) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
         MixerGraphClip::sample(self, dsp_sample, rate)
     }
 
@@ -203,17 +189,11 @@ impl acacia_audio_source_graph::runtime::clip::GraphClip for MixerGraphClip {
         MixerGraphClip::snapshot_size(self)
     }
 
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         MixerGraphClip::write_snapshot(self, output)
     }
 
-    fn load_snapshot(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         MixerGraphClip::load_snapshot(self, bytes)
     }
 }
@@ -224,15 +204,8 @@ pub fn instantiate(
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<Box<acacia_audio_source_graph::runtime::GraphRenderer>, AudioError> {
     graph.instantiate(memory, |_, clip, looping, autoplay| {
-        MixerGraphClip::new(
-            clip,
-            graph.sample_rate(),
-            looping,
-            autoplay,
-            streams,
-            memory,
-        )
-        .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
+        MixerGraphClip::new(clip, graph.sample_rate(), looping, autoplay, streams, memory)
+            .map(|clip| clip as Box<dyn acacia_audio_source_graph::runtime::clip::GraphClip>)
     })
 }
 

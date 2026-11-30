@@ -87,10 +87,7 @@ fn instrument(
         bank: (((bank >> 8) & 127) * 128 + (bank & 127)) as u16,
         program: program as u8,
         drums: bank & 0x8000_0000 != 0,
-        name: info
-            .map(|bytes| name(bytes, storage))
-            .transpose()?
-            .unwrap_or_default(),
+        name: info.map(|bytes| name(bytes, storage)).transpose()?.unwrap_or_default(),
         regions: parsed,
         articulation: art.map(articulation::read).transpose()?.unwrap_or_default(),
     })
@@ -105,10 +102,7 @@ fn name(bytes: &[u8], storage: &mut Storage) -> Result<String, AudioError> {
         }
     }
     let bytes = name.unwrap_or_default();
-    let bytes = &bytes[..bytes
-        .iter()
-        .position(|byte| *byte == 0)
-        .unwrap_or(bytes.len())];
+    let bytes = &bytes[..bytes.iter().position(|byte| *byte == 0).unwrap_or(bytes.len())];
     if bytes.len() > 4096 {
         return Err(invalid("DLS instrument name is too long"));
     }
@@ -149,9 +143,7 @@ fn region(bytes: &[u8], cues: &[u32], waves: &[Wave]) -> Result<MidiRegion, Audi
     let key_group = u16_at(header, 10)?;
     let flags = u16_at(header, 8)?;
     if key_group > 15 || flags & !1 != 0 {
-        return Err(unsupported(
-            "DLS region exclusivity options are unsupported",
-        ));
+        return Err(unsupported("DLS region exclusivity options are unsupported"));
     }
     let link = required(link)?;
     if u16_at(link, 0)? != 0 || u16_at(link, 2)? != 0 || u32_at(link, 4)? != 1 {
@@ -182,10 +174,8 @@ fn region(bytes: &[u8], cues: &[u32], waves: &[Wave]) -> Result<MidiRegion, Audi
 }
 
 fn range(bytes: &[u8], offset: usize) -> Result<MidiKeyRange, AudioError> {
-    let low =
-        u8::try_from(u16_at(bytes, offset)?).map_err(|_| invalid("DLS range exceeds MIDI keys"))?;
-    let high = u8::try_from(u16_at(bytes, offset + 2)?)
-        .map_err(|_| invalid("DLS range exceeds MIDI keys"))?;
+    let low = u8::try_from(u16_at(bytes, offset)?).map_err(|_| invalid("DLS range exceeds MIDI keys"))?;
+    let high = u8::try_from(u16_at(bytes, offset + 2)?).map_err(|_| invalid("DLS range exceeds MIDI keys"))?;
     let range = MidiKeyRange { low, high };
     range.validate()?;
     Ok(range)

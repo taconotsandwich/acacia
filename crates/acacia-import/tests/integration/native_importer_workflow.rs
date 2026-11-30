@@ -1,7 +1,5 @@
 use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation};
-use acacia_import::{
-    ArtifactChangeKind, HostPluginRole, ImportFailureKind, ImportFailurePhase, ProjectImportService,
-};
+use acacia_import::{ArtifactChangeKind, HostPluginRole, ImportFailureKind, ImportFailurePhase, ProjectImportService};
 
 use crate::support;
 
@@ -28,23 +26,11 @@ fn project_native_importer_runs_through_the_project_service() {
     assert_eq!(first.importer_id, "test.native-workflow");
     assert_eq!(first.artifacts.len(), 1);
     assert_eq!(first.artifacts[0].kind, ArtifactChangeKind::Added);
-    assert_eq!(
-        std::fs::read(&first.artifacts[0].output_path).unwrap(),
-        b"source-bytes"
-    );
+    assert_eq!(std::fs::read(&first.artifacts[0].output_path).unwrap(), b"source-bytes");
 
     let source_key = AssetKey::project("sample.nwf").unwrap();
-    let record = service
-        .begin()
-        .unwrap()
-        .manifest()
-        .get(&source_key)
-        .cloned()
-        .unwrap();
-    assert_eq!(
-        record.action.importer().importer_id(),
-        "test.native-workflow"
-    );
+    let record = service.begin().unwrap().manifest().get(&source_key).cloned().unwrap();
+    assert_eq!(record.action.importer().importer_id(), "test.native-workflow");
     assert_eq!(record.action.importer().algorithm_version(), "1");
     let worker_pid = record
         .action
@@ -55,10 +41,7 @@ fn project_native_importer_runs_through_the_project_service() {
         .and_then(|(pid, _)| pid.parse::<u32>().ok())
         .expect("native importer action variant must carry the worker pid");
     assert_ne!(worker_pid, std::process::id());
-    assert_eq!(
-        record.action.importer().package_identity(),
-        "native-importer-workflow"
-    );
+    assert_eq!(record.action.importer().package_identity(), "native-importer-workflow");
     assert_eq!(record.action.importer().engine_identity(), "0.1.0");
     assert!(matches!(
         record.action.importer().implementation(),
@@ -137,16 +120,8 @@ fn write_project_manifest(project_root: &std::path::Path) {
             .unwrap();
         dependency["path"] = toml::Value::String(path.to_str().unwrap().to_owned());
     }
-    std::fs::write(
-        plugin_dir.join("Cargo.toml"),
-        toml::to_string(&cargo).unwrap(),
-    )
-    .unwrap();
-    std::fs::copy(
-        fixture_dir.join("src/lib.rs"),
-        plugin_dir.join("src/lib.rs"),
-    )
-    .unwrap();
+    std::fs::write(plugin_dir.join("Cargo.toml"), toml::to_string(&cargo).unwrap()).unwrap();
+    std::fs::copy(fixture_dir.join("src/lib.rs"), plugin_dir.join("src/lib.rs")).unwrap();
     acacia_project::cargo_workspace::write_default(project_root, &["plugins/workflow"]).unwrap();
     std::fs::write(
         project_root.join("acacia.toml"),
@@ -155,10 +130,7 @@ fn write_project_manifest(project_root: &std::path::Path) {
     .unwrap();
 }
 
-fn assert_native_workflow_is_the_extension_owner(
-    service: &ProjectImportService,
-    source: &std::path::Path,
-) {
+fn assert_native_workflow_is_the_extension_owner(service: &ProjectImportService, source: &std::path::Path) {
     let catalog = service.catalog_snapshot().unwrap();
     let binding = catalog.default_binding_for_source(source).unwrap();
     assert_eq!(binding.importer_id(), "test.native-workflow");

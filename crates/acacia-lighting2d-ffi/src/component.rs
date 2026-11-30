@@ -53,8 +53,7 @@ pub(crate) fn validate_light2d(data: &FfiLight2D) -> Result<(), StatusCode> {
         if !data.direction_x.is_finite() || !data.direction_y.is_finite() {
             return invalid_light2d("2D directional light direction must be finite");
         }
-        let length_squared =
-            data.direction_x * data.direction_x + data.direction_y * data.direction_y;
+        let length_squared = data.direction_x * data.direction_x + data.direction_y * data.direction_y;
         if !length_squared.is_finite() || length_squared <= 0.0 {
             return invalid_light2d("2D directional light direction must not be zero");
         }
@@ -114,11 +113,7 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
 // Write helper
 // ---------------------------------------------------------------------------
 
-pub(crate) fn write_light2d(
-    world: &mut acacia_ecs::World,
-    entity: acacia_core::Entity,
-    data: &FfiLight2D,
-) {
+pub(crate) fn write_light2d(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiLight2D) {
     let color = glam::Vec3::new(data.color_r, data.color_g, data.color_b);
 
     if data.light_type == FfiLightType2D::POINT {
@@ -217,12 +212,10 @@ pub extern "C" fn acacia_light2d_set(entity: FfiEntity, data: In<'_, FfiLight2D>
         // Read-your-writes: record this script's pending whole-light write so a
         // later getter in the same callback observes it.
         crate::overlays::overlay_record_light2d(e, ffi_light);
-        acacia_scripting_ffi::domain_commands::push_domain_command(
-            crate::commands::Lighting2dCommand::SetLight2D {
-                entity: e,
-                data: ffi_light,
-            },
-        );
+        acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Lighting2dCommand::SetLight2D {
+            entity: e,
+            data: ffi_light,
+        });
         return StatusCode::Ok;
     }
 

@@ -35,11 +35,7 @@ impl LiveRouteServices for Editor {
         None
     }
 
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, String> {
+    fn managed_tool_query(&self, callback: &str, request: &EditorHostRequest) -> Result<EditorHostValue, String> {
         self.queries
             .borrow_mut()
             .push((callback.to_owned(), request.api.clone()));
@@ -82,20 +78,14 @@ fn every_route_is_registered_as_a_tilemap3d_package_route() {
 fn the_brush_answers_through_the_managed_tool_and_redraws_after_an_edit() {
     crate::initialize_editor_registry();
     let editor = Editor::new(Ok(EditorHostValue::Bool(true)));
-    for api in [
-        api::TILEMAP3D_BRUSH_GET_STATE,
-        api::TILEMAP3D_BRUSH_SET_STATE,
-    ] {
+    for api in [api::TILEMAP3D_BRUSH_GET_STATE, api::TILEMAP3D_BRUSH_SET_STATE] {
         let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
         assert_eq!(response.value, Some(EditorHostValue::Bool(true)));
     }
     assert_eq!(
         *editor.queries.borrow(),
-        [
-            api::TILEMAP3D_BRUSH_GET_STATE,
-            api::TILEMAP3D_BRUSH_SET_STATE
-        ]
-        .map(|api| ("InvokeTilemap3DBrush".to_owned(), api.to_owned()))
+        [api::TILEMAP3D_BRUSH_GET_STATE, api::TILEMAP3D_BRUSH_SET_STATE]
+            .map(|api| ("InvokeTilemap3DBrush".to_owned(), api.to_owned()))
     );
     assert_eq!(*editor.frames.borrow(), 1, "only the edit redraws");
     assert!(editor.events.borrow().is_empty());
@@ -134,10 +124,7 @@ fn tile_data_answers_from_the_request_in_any_session() {
     let mut session = EditorSession::new();
     let answered = dispatch(&mut session, tile_data, &new_tile_data());
     assert!(answered.is_success(), "{answered:?}");
-    assert_eq!(
-        query(&session.snapshot(), tile_data, &new_tile_data()),
-        Some(answered)
-    );
+    assert_eq!(query(&session.snapshot(), tile_data, &new_tile_data()), Some(answered));
 }
 
 #[test]
@@ -152,10 +139,7 @@ fn a_tile_data_path_needs_a_saved_world_and_the_session() {
     let response = dispatch(&mut session, route(api), &request);
     assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::State);
     let missing = dispatch(&mut session, route(api), &EditorHostRequest::new(api));
-    assert_eq!(
-        missing.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
+    assert_eq!(missing.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
 
 #[test]
@@ -166,11 +150,7 @@ fn a_bare_session_has_no_brush() {
     let response = dispatch(&mut session, route(api), &EditorHostRequest::new(api));
     assert_eq!(response.error.unwrap().kind, EditorHostErrorKind::State);
     assert_eq!(
-        query(
-            &session.snapshot(),
-            route(api),
-            &EditorHostRequest::new(api)
-        ),
+        query(&session.snapshot(), route(api), &EditorHostRequest::new(api)),
         None
     );
 }

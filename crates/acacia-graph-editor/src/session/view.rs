@@ -15,10 +15,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     /// surface-space paste target into the [`PasteFragment`](GraphCommand::PasteFragment)
     /// offset so the fragment's top-left lands under the cursor.
     pub fn graph_clipboard_bounds(&self) -> Option<[f32; 4]> {
-        self.graph()
-            .clipboard
-            .as_ref()
-            .and_then(graph_fragment_bounds)
+        self.graph().clipboard.as_ref().and_then(graph_fragment_bounds)
     }
 }
 
@@ -33,27 +30,15 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             );
         }
         let Some(session) = self.graph_mut().session.as_mut() else {
-            return self.report_graph_error(
-                "Graph viewport update failed",
-                GraphAuthoringError::NoOpenGraph,
-            );
+            return self.report_graph_error("Graph viewport update failed", GraphAuthoringError::NoOpenGraph);
         };
         session.view_mut().set_viewport(pan, zoom);
-        EditorCommandResult::succeeded(
-            "Graph viewport updated.",
-            "graph",
-            vec![EditorRefreshHint::Assets],
-        )
+        EditorCommandResult::succeeded("Graph viewport updated.", "graph", vec![EditorRefreshHint::Assets])
     }
 
-    pub fn select_graph_element(
-        &mut self,
-        element: Option<GraphElementId>,
-        additive: bool,
-    ) -> EditorCommandResult {
+    pub fn select_graph_element(&mut self, element: Option<GraphElementId>, additive: bool) -> EditorCommandResult {
         let Some(session) = self.graph_mut().session.as_mut() else {
-            return self
-                .report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
+            return self.report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
         };
         if let Some(element) = element
             && !session.view_holds(element)
@@ -73,12 +58,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
 
     /// String adapter for shell/host surfaces. Stable IDs remain typed as soon
     /// as they cross the service boundary.
-    pub fn select_graph_element_by_id(
-        &mut self,
-        kind: &str,
-        id: &str,
-        additive: bool,
-    ) -> EditorCommandResult {
+    pub fn select_graph_element_by_id(&mut self, kind: &str, id: &str, additive: bool) -> EditorCommandResult {
         let element = if id.is_empty() {
             None
         } else {
@@ -95,24 +75,13 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// and routed through the same view-state path as the single-element select
     /// so the primary/selection invariants stay identical. An unknown element
     /// rejects the whole set, exactly as `select_graph_element` rejects one.
-    pub fn select_graph_elements(
-        &mut self,
-        elements: Vec<GraphElementId>,
-        additive: bool,
-    ) -> EditorCommandResult {
+    pub fn select_graph_elements(&mut self, elements: Vec<GraphElementId>, additive: bool) -> EditorCommandResult {
         let Some(session) = self.graph().session.as_ref() else {
-            return self
-                .report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
+            return self.report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
         };
-        if let Some(invalid) = elements
-            .iter()
-            .find(|element| !session.view_holds(**element))
-        {
+        if let Some(invalid) = elements.iter().find(|element| !session.view_holds(**element)) {
             let invalid = invalid.uuid().to_string();
-            return self.report_graph_error(
-                "Graph selection failed",
-                GraphAuthoringError::InvalidElementId(invalid),
-            );
+            return self.report_graph_error("Graph selection failed", GraphAuthoringError::InvalidElementId(invalid));
         }
         // Re-borrow mutably now that every element is known-valid; the immutable
         // borrow above ends here.
@@ -129,28 +98,17 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         )
     }
 
-    pub fn delete_selected_graph_elements(
-        &mut self,
-    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+    pub fn delete_selected_graph_elements(&mut self) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         let Some(session) = self.graph().session.as_ref() else {
             return (
                 self.report_graph_error("Graph delete failed", GraphAuthoringError::NoOpenGraph),
                 None,
             );
         };
-        let elements = session
-            .snapshot()
-            .view
-            .selection
-            .into_iter()
-            .collect::<Vec<_>>();
+        let elements = session.snapshot().view.selection.into_iter().collect::<Vec<_>>();
         if elements.is_empty() {
             return (
-                EditorCommandResult::no_op(
-                    "No Graph elements are selected.",
-                    "graph",
-                    GRAPH_REFRESH_HINTS.to_vec(),
-                ),
+                EditorCommandResult::no_op("No Graph elements are selected.", "graph", GRAPH_REFRESH_HINTS.to_vec()),
                 None,
             );
         }
@@ -170,27 +128,14 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             return self.report_graph_error("Graph copy failed", GraphAuthoringError::NoOpenGraph);
         };
         let snapshot = session.snapshot();
-        let fragment = acacia_graph::GraphFragment::from_selection(
-            &snapshot.document,
-            snapshot.view.selection.iter().copied(),
-        );
+        let fragment =
+            acacia_graph::GraphFragment::from_selection(&snapshot.document, snapshot.view.selection.iter().copied());
         if fragment_is_empty(&fragment) {
-            return EditorCommandResult::no_op(
-                "No Graph elements are selected to copy.",
-                "graph",
-                Vec::new(),
-            );
+            return EditorCommandResult::no_op("No Graph elements are selected to copy.", "graph", Vec::new());
         }
-        let count = fragment.nodes.len()
-            + fragment.variables.len()
-            + fragment.groups.len()
-            + fragment.notes.len();
+        let count = fragment.nodes.len() + fragment.variables.len() + fragment.groups.len() + fragment.notes.len();
         self.graph_mut().clipboard = Some(fragment);
-        EditorCommandResult::succeeded(
-            format!("Copied {count} Graph element(s)."),
-            "graph",
-            Vec::new(),
-        )
+        EditorCommandResult::succeeded(format!("Copied {count} Graph element(s)."), "graph", Vec::new())
     }
 
     /// Paste the stored clipboard fragment into the open Graph, offset by
@@ -198,10 +143,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// journaled transaction -- one undo step -- then replaces the selection with
     /// the freshly-pasted elements. A missing session, empty clipboard, or
     /// non-finite offset fails/no-ops cleanly without touching the document.
-    pub fn paste_graph_clipboard(
-        &mut self,
-        offset: [f32; 2],
-    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+    pub fn paste_graph_clipboard(&mut self, offset: [f32; 2]) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         let fragment = self.graph().clipboard.clone();
         self.paste_graph_fragment(
             fragment,
@@ -216,10 +158,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// paste in ONE undo step, built from a LOCAL fragment so the stored
     /// clipboard is left untouched -- a duplicate never overwrites what the user
     /// last copied. The freshly-created elements become the new selection.
-    pub fn duplicate_graph_selection(
-        &mut self,
-        offset: [f32; 2],
-    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+    pub fn duplicate_graph_selection(&mut self, offset: [f32; 2]) -> (EditorCommandResult, Option<GraphEditOutcome>) {
         let Some(session) = self.graph().session.as_ref() else {
             return (
                 self.report_graph_error("Graph duplicate failed", GraphAuthoringError::NoOpenGraph),
@@ -227,10 +166,8 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             );
         };
         let snapshot = session.snapshot();
-        let fragment = acacia_graph::GraphFragment::from_selection(
-            &snapshot.document,
-            snapshot.view.selection.iter().copied(),
-        );
+        let fragment =
+            acacia_graph::GraphFragment::from_selection(&snapshot.document, snapshot.view.selection.iter().copied());
         self.paste_graph_fragment(
             Some(fragment),
             offset,
@@ -254,9 +191,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             return (
                 self.report_graph_error(
                     "Graph paste failed",
-                    GraphAuthoringError::InvalidEdit(
-                        "paste offset must contain finite values".to_string(),
-                    ),
+                    GraphAuthoringError::InvalidEdit("paste offset must contain finite values".to_string()),
                 ),
                 None,
             );
@@ -265,11 +200,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             Some(fragment) if !fragment_is_empty(&fragment) => fragment,
             _ => {
                 return (
-                    EditorCommandResult::no_op(
-                        empty_message,
-                        "graph",
-                        GRAPH_REFRESH_HINTS.to_vec(),
-                    ),
+                    EditorCommandResult::no_op(empty_message, "graph", GRAPH_REFRESH_HINTS.to_vec()),
                     None,
                 );
             }
@@ -322,16 +253,12 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             return self.report_graph_error(
                 "Frame Graph selection failed",
                 GraphAuthoringError::InvalidEdit(
-                    "frame viewport size must be positive and all frame coordinates must be finite"
-                        .to_string(),
+                    "frame viewport size must be positive and all frame coordinates must be finite".to_string(),
                 ),
             );
         }
         let Some(session) = self.graph_mut().session.as_mut() else {
-            return self.report_graph_error(
-                "Frame Graph selection failed",
-                GraphAuthoringError::NoOpenGraph,
-            );
+            return self.report_graph_error("Frame Graph selection failed", GraphAuthoringError::NoOpenGraph);
         };
         let snapshot = session.snapshot();
         let bounds = graph_selection_bounds(&snapshot.region_document(), &snapshot.view.selection);
@@ -347,9 +274,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let padding = 48.0_f32.min(viewport_size[0].min(viewport_size[1]) * 0.2);
         let available_width = (viewport_size[0] - padding * 2.0).max(1.0);
         let available_height = (viewport_size[1] - padding * 2.0).max(1.0);
-        let zoom = (available_width / width)
-            .min(available_height / height)
-            .clamp(0.2, 4.0);
+        let zoom = (available_width / width).min(available_height / height).clamp(0.2, 4.0);
         let center = [
             (min_x + max_x) * 0.5 + projection_origin[0],
             (min_y + max_y) * 0.5 + projection_origin[1],
@@ -359,11 +284,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             viewport_size[1] * 0.5 - center[1] * zoom,
         ];
         session.view_mut().set_viewport(pan, zoom);
-        EditorCommandResult::succeeded(
-            "Framed Graph selection.",
-            "graph",
-            vec![EditorRefreshHint::Assets],
-        )
+        EditorCommandResult::succeeded("Framed Graph selection.", "graph", vec![EditorRefreshHint::Assets])
     }
 }
 
@@ -398,10 +319,7 @@ fn graph_fragment_bounds(fragment: &acacia_graph::GraphFragment) -> Option<[f32;
     };
     for node in fragment_top_nodes(fragment) {
         let size = node.authored_size.unwrap_or([220.0, 128.0]);
-        include(
-            &mut bounds,
-            [node.position[0], node.position[1], size[0], size[1]],
-        );
+        include(&mut bounds, [node.position[0], node.position[1], size[0], size[1]]);
     }
     for group in &fragment.groups {
         include(&mut bounds, group.bounds);
@@ -409,12 +327,7 @@ fn graph_fragment_bounds(fragment: &acacia_graph::GraphFragment) -> Option<[f32;
     for note in &fragment.notes {
         include(
             &mut bounds,
-            [
-                note.position[0],
-                note.position[1],
-                note.size[0],
-                note.size[1],
-            ],
+            [note.position[0], note.position[1], note.size[0], note.size[1]],
         );
     }
     bounds
@@ -453,12 +366,7 @@ fn graph_selection_bounds(
         for note in &graph.notes {
             include(
                 &mut bounds,
-                [
-                    note.position[0],
-                    note.position[1],
-                    note.size[0],
-                    note.size[1],
-                ],
+                [note.position[0], note.position[1], note.size[0], note.size[1]],
             );
         }
         return bounds;
@@ -494,12 +402,7 @@ fn graph_selection_bounds(
                 if let Some(note) = graph.notes.iter().find(|note| note.id == id) {
                     include(
                         &mut bounds,
-                        [
-                            note.position[0],
-                            note.position[1],
-                            note.size[0],
-                            note.size[1],
-                        ],
+                        [note.position[0], note.position[1], note.size[0], note.size[1]],
                     );
                 }
             }

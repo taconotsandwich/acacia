@@ -41,27 +41,18 @@ with open(os.environ["ACACIA_BENCH_OUTPUT"], "a") as output:
         targets: vec![timed, counter],
         ..Default::default()
     };
-    let options =
-        BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
+    let options = BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(!options.quiet);
     let temporary = tempfile::tempdir().unwrap();
     let home = crate::test_support::namespace(temporary.path());
     assert!(run_at(directory.path(), &selection, &options, &home).unwrap());
     let path = home.join("runs/external-set.json");
     let run: Run = storage::read(&path).unwrap();
-    let timed = run
-        .samples
-        .iter()
-        .find(|sample| sample.id == "policy.time")
-        .unwrap();
+    let timed = run.samples.iter().find(|sample| sample.id == "policy.time").unwrap();
     assert_eq!(timed.values, [1.0]);
     assert!(timed.inconclusive.is_none());
     assert!(timed.failed.is_none());
-    let counter = run
-        .samples
-        .iter()
-        .find(|sample| sample.id == "policy.counter")
-        .unwrap();
+    let counter = run.samples.iter().find(|sample| sample.id == "policy.counter").unwrap();
     assert_eq!(counter.values, [1.0]);
     assert!(
         counter.inconclusive.as_deref().unwrap().contains("--quiet"),
@@ -86,11 +77,7 @@ with open(os.environ["ACACIA_BENCH_OUTPUT"], "a") as output:
                 .contains("absolute limit")
         );
         let failed: Run = storage::read(&path).unwrap();
-        let sample = failed
-            .samples
-            .iter()
-            .find(|sample| sample.id == case)
-            .unwrap();
+        let sample = failed.samples.iter().find(|sample| sample.id == case).unwrap();
         assert!(sample.failed.is_none());
         assert!(!sample.values.is_empty());
         assert!(sample.values.iter().all(|value| *value == 1.0));

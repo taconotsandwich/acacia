@@ -15,20 +15,13 @@ fn worker_refusal_keeps_manual_output_usable_and_retry_releases_its_context() {
         buffer_size: 8,
         ..Default::default()
     };
-    let (stream, _) = super::super::AudioOutputStream::open(
-        &config,
-        AudioDiagnostics::default(),
-        control.clone(),
-        None,
-    )
-    .unwrap();
+    let (stream, _) =
+        super::super::AudioOutputStream::open(&config, AudioDiagnostics::default(), control.clone(), None).unwrap();
     let memory = control.memory.clone();
     let before = memory.usage(None).reserved_bytes;
     memory.set_limit(None, before).unwrap();
-    assert!(
-        matches!(RenderWorker::start(stream.access.clone()), Err(error)
-        if error.kind() == cpal::ErrorKind::BackendError)
-    );
+    assert!(matches!(RenderWorker::start(stream.access.clone()), Err(error)
+        if error.kind() == cpal::ErrorKind::BackendError));
     assert_eq!(memory.usage(None).reserved_bytes, before);
     stream.access.render_into(&mut [0.0; 16]).unwrap();
     assert_eq!(stream.access.clock.current_samples(), 8);

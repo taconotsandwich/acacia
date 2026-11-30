@@ -8,9 +8,9 @@ use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
 
 use super::types::{
-    JOINT_2D_KEY, JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_FIXED, JOINT_TYPE_2D_PRISMATIC,
-    JOINT_TYPE_2D_REVOLUTE, JOINT_TYPE_2D_SPRING, invalid_ffi, nonzero_vec2_from_ffi_checked,
-    require_finite, require_non_negative, require_positive,
+    JOINT_2D_KEY, JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_FIXED, JOINT_TYPE_2D_PRISMATIC, JOINT_TYPE_2D_REVOLUTE,
+    JOINT_TYPE_2D_SPRING, invalid_ffi, nonzero_vec2_from_ffi_checked, require_finite, require_non_negative,
+    require_positive,
 };
 
 // ---------------------------------------------------------------------------
@@ -89,11 +89,7 @@ fn joint_to_ffi(joint: &Joint2D) -> FfiJoint2D {
                 ffi.max_force = m.max_force;
             }
         }
-        JointType2D::Prismatic {
-            axis,
-            limits,
-            motor,
-        } => {
+        JointType2D::Prismatic { axis, limits, motor } => {
             ffi.axis_x = axis.x;
             ffi.axis_y = axis.y;
             if let Some((min, max)) = limits {
@@ -275,10 +271,7 @@ pub extern "C" fn acacia_joint_2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
                     let mut new_joint = joint_template.clone();
-                    new_joint.body_a = world
-                        .get_component::<Joint2D>(e)
-                        .map(|prev| prev.body_a)
-                        .unwrap_or(e);
+                    new_joint.body_a = world.get_component::<Joint2D>(e).map(|prev| prev.body_a).unwrap_or(e);
                     world.add_component(e, new_joint);
                 }
             });
@@ -300,10 +293,7 @@ pub extern "C" fn acacia_joint_2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D
         let mut new_joint = joint_template;
         // Preserve body_a from the existing component, falling back to the
         // joint entity itself (matches the script-side model).
-        new_joint.body_a = world
-            .get_component::<Joint2D>(e)
-            .map(|prev| prev.body_a)
-            .unwrap_or(e);
+        new_joint.body_a = world.get_component::<Joint2D>(e).map(|prev| prev.body_a).unwrap_or(e);
         world.add_component(e, new_joint);
         StatusCode::Ok
     }) {

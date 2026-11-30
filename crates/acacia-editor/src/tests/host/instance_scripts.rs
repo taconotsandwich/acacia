@@ -26,10 +26,7 @@ fn request(api: &str, id: &str, path: &str) -> EditorHostRequest {
 }
 
 fn number(value: f64) -> EditorHostValue {
-    object([
-        ("kind", "Double".into()),
-        ("doubleValue", EditorHostValue::F64(value)),
-    ])
+    object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(value))])
 }
 
 fn stored(host: &EditorFixture, id: &str, field: &str) -> Value {
@@ -57,10 +54,7 @@ fn host_set_value_edits_inherited_script_scalars_and_nested_fields() {
             ),
             (
                 "mask",
-                object([
-                    ("kind", "Int64".into()),
-                    ("int64Value", EditorHostValue::I64(5)),
-                ]),
+                object([("kind", "Int64".into()), ("int64Value", EditorHostValue::I64(5))]),
                 "mask",
                 Value::Integer(5),
             ),
@@ -82,8 +76,7 @@ fn host_set_value_edits_inherited_script_scalars_and_nested_fields() {
         ] {
             let (mut host, _, _) = fixture();
             let before = stored(&host, &id, field);
-            let result =
-                host.dispatch(request("SetValue", &id, path).with_argument("value", value));
+            let result = host.dispatch(request("SetValue", &id, path).with_argument("value", value));
             assert!(result.is_success(), "{path}: {result:?}");
             assert_eq!(stored(&host, &id, field), expected);
             assert!(host.session.undo().is_success());
@@ -98,16 +91,9 @@ fn host_set_value_edits_inherited_script_scalars_and_nested_fields() {
 fn host_set_value_edits_a_script_array_and_rejects_invalid_values_atomically() {
     let (mut host, root, member) = fixture();
     host.session.select_node(&root);
-    let array = |items| {
-        object([
-            ("kind", "Array".into()),
-            ("items", EditorHostValue::List(items)),
-        ])
-    };
-    let result = host.dispatch(
-        request("SetValue", &member, "scores")
-            .with_argument("value", array(vec![number(4.0), number(8.0)])),
-    );
+    let array = |items| object([("kind", "Array".into()), ("items", EditorHostValue::List(items))]);
+    let result = host
+        .dispatch(request("SetValue", &member, "scores").with_argument("value", array(vec![number(4.0), number(8.0)])));
     assert!(result.is_success(), "{result:?}");
     assert_eq!(host.session.snapshot().selected_node_id, root);
     let expected = Value::Array(vec![Value::Integer(4), Value::Integer(8)]);
@@ -126,24 +112,17 @@ fn host_set_value_edits_a_script_array_and_rejects_invalid_values_atomically() {
     assert!(host.session.undo().is_success());
     assert_eq!(
         stored(&host, &member, "scores"),
-        Value::Array(vec![
-            Value::Integer(1),
-            Value::Integer(2),
-            Value::Integer(3)
-        ])
+        Value::Array(vec![Value::Integer(1), Value::Integer(2), Value::Integer(3)])
     );
 }
 
 #[test]
 fn host_set_value_edits_member_script_references_and_numeric_leaves_beside_them() {
-    let (state, _, member, friendly) =
-        crate::state::tests::instance_script_references::reference_instance_state();
+    let (state, _, member, friendly) = crate::state::tests::instance_script_references::reference_instance_state();
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
     let reference_request = |path| {
-        request("SetValue", &member, path).with_argument(
-            "componentType",
-            "script://GameAssembly/Game.OwnerScript".into(),
-        )
+        request("SetValue", &member, path)
+            .with_argument("componentType", "script://GameAssembly/Game.OwnerScript".into())
     };
     let result = host.dispatch(reference_request("holder.target").with_argument(
         "value",
@@ -153,23 +132,14 @@ fn host_set_value_edits_member_script_references_and_numeric_leaves_beside_them(
         ]),
     ));
     assert!(result.is_success(), "{result:?}");
-    let result = host.dispatch(
-        reference_request("aggregate_targets[0].Weight").with_argument("value", number(12.0)),
-    );
+    let result = host.dispatch(reference_request("aggregate_targets[0].Weight").with_argument("value", number(12.0)));
     assert!(result.is_success(), "{result:?}");
     let snapshot = host.session.snapshot();
-    let node = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
+    let node = snapshot.nodes.iter().find(|node| node.id == member).unwrap();
     let script = &node.scripts["Game.OwnerScript"];
     let rid = script["holder"]["target"].as_integer().unwrap() as u64;
     assert_eq!(node.refs.get(rid).unwrap().type_id(), friendly);
-    assert_eq!(
-        script["aggregate_targets"][0]["Weight"].as_integer(),
-        Some(12)
-    );
+    assert_eq!(script["aggregate_targets"][0]["Weight"].as_integer(), Some(12));
 }
 
 #[test]
@@ -201,18 +171,12 @@ fn host_array_edit_mutates_inherited_script_arrays_without_changing_selection() 
                 Value::Integer(3)
             ])
         );
-        let result =
-            host.dispatch(edit("remove".into()).with_argument("index", EditorHostValue::U64(0)));
+        let result = host.dispatch(edit("remove".into()).with_argument("index", EditorHostValue::U64(0)));
         assert!(result.is_success(), "{result:?}");
-        let source = Value::Array(vec![
-            Value::Integer(1),
-            Value::Integer(2),
-            Value::Integer(3),
-        ]);
+        let source = Value::Array(vec![Value::Integer(1), Value::Integer(2), Value::Integer(3)]);
         assert_eq!(stored(&host, &id, "scores"), source);
         let history = host.session.undo_history_head();
-        let invalid =
-            host.dispatch(edit("remove".into()).with_argument("index", EditorHostValue::U64(99)));
+        let invalid = host.dispatch(edit("remove".into()).with_argument("index", EditorHostValue::U64(99)));
         assert!(!invalid.is_success());
         assert_eq!(host.session.undo_history_head(), history);
         assert_eq!(stored(&host, &id, "scores"), source);
@@ -221,14 +185,10 @@ fn host_array_edit_mutates_inherited_script_arrays_without_changing_selection() 
 
 #[test]
 fn host_array_edit_mutates_member_script_reference_collections_and_sweeps_entries() {
-    let (state, _, member, friendly) =
-        crate::state::tests::instance_script_references::reference_instance_state();
+    let (state, _, member, friendly) = crate::state::tests::instance_script_references::reference_instance_state();
     let mut host = EditorFixture::with_session(EditorSession::from_state(state));
     let reference_request = |api, path| {
-        request(api, &member, path).with_argument(
-            "componentType",
-            "script://GameAssembly/Game.OwnerScript".into(),
-        )
+        request(api, &member, path).with_argument("componentType", "script://GameAssembly/Game.OwnerScript".into())
     };
     let result = host.dispatch(reference_request("SetValue", "targets[0]").with_argument(
         "value",
@@ -247,15 +207,10 @@ fn host_array_edit_mutates_member_script_reference_collections_and_sweeps_entrie
             .with_argument("to", EditorHostValue::U64(1)),
     );
     assert!(result.is_success(), "{result:?}");
-    let result =
-        host.dispatch(edit("remove".into()).with_argument("index", EditorHostValue::U64(1)));
+    let result = host.dispatch(edit("remove".into()).with_argument("index", EditorHostValue::U64(1)));
     assert!(result.is_success(), "{result:?}");
     let snapshot = host.session.snapshot();
-    let node = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == member)
-        .unwrap();
+    let node = snapshot.nodes.iter().find(|node| node.id == member).unwrap();
     assert_eq!(
         node.scripts["Game.OwnerScript"]["targets"],
         Value::Array(vec![Value::Integer(0)])

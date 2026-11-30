@@ -7,8 +7,8 @@ use super::{UiPropertyId, ui_style_authoring_field};
 #[test]
 fn every_longhand_is_authorable_as_its_own_registry_row() {
     for row in longhands() {
-        let field = ui_style_authoring_field(row.name())
-            .unwrap_or_else(|| panic!("`{}` is a canonical longhand", row.name()));
+        let field =
+            ui_style_authoring_field(row.name()).unwrap_or_else(|| panic!("`{}` is a canonical longhand", row.name()));
         assert_eq!(field.id(), Some(row.id()));
         assert_eq!(field.css_name(), row.name());
         assert_eq!(field.control(), row.editor_control());
@@ -21,8 +21,7 @@ fn every_longhand_is_authorable_as_its_own_registry_row() {
 #[test]
 fn every_shorthand_is_authorable_without_an_identifier() {
     for name in shorthand_css_names() {
-        let field =
-            ui_style_authoring_field(name).unwrap_or_else(|| panic!("`{name}` is a shorthand"));
+        let field = ui_style_authoring_field(name).unwrap_or_else(|| panic!("`{name}` is a shorthand"));
         assert_eq!(field.id(), None);
         assert_eq!(field.css_name(), name);
         assert!(field.keywords().is_empty());
@@ -47,9 +46,7 @@ fn a_shorthand_is_edited_with_the_control_its_longhands_agree_on() {
         UiEditorControl::Length
     );
     assert_eq!(
-        ui_style_authoring_field("border-image")
-            .expect("a shorthand")
-            .control(),
+        ui_style_authoring_field("border-image").expect("a shorthand").control(),
         UiEditorControl::Text
     );
 }
@@ -80,8 +77,5 @@ fn a_label_is_the_registry_name_an_inspector_spells_out() {
 fn a_longhand_field_carries_a_usable_identifier() {
     let width = ui_style_authoring_field("width").expect("a canonical longhand");
     let id: UiPropertyId = width.id().expect("a longhand has an identifier");
-    assert_eq!(
-        acacia_ui_style::longhand_css_name(id),
-        Some(width.css_name())
-    );
+    assert_eq!(acacia_ui_style::longhand_css_name(id), Some(width.css_name()));
 }

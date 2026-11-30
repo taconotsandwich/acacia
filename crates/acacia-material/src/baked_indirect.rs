@@ -3,8 +3,8 @@ use std::{collections::BTreeMap, path::Path, sync::Arc};
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
 use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, GpuDeviceId, api};
 use acacia_light3d::{
-    LightmapAtlasLayout, LightmapData, ProbeVolume, ProbeVolumeAtlas, ProbeVolumeAtlasEntry,
-    ProbeVolumeAtlasGpu, ProbeVolumeData,
+    LightmapAtlasLayout, LightmapData, ProbeVolume, ProbeVolumeAtlas, ProbeVolumeAtlasEntry, ProbeVolumeAtlasGpu,
+    ProbeVolumeData,
 };
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeInstanceSource;
@@ -81,8 +81,7 @@ pub(crate) fn upload_static_gi(
     uploads: &mut FrameUploadBatch,
     indices: &std::collections::HashMap<u32, u32>,
 ) -> Result<usize, acacia_gpu::GpuError> {
-    let Some(mut batches) = world.remove_resource::<acacia_render3d::StaticInstanceBatches>()
-    else {
+    let Some(mut batches) = world.remove_resource::<acacia_render3d::StaticInstanceBatches>() else {
         return Ok(0);
     };
     let Some(mut groups) = world.remove_resource::<BindGroupStore>() else {
@@ -108,57 +107,52 @@ fn source_path(server: &AssetServer, source: &NodeInstanceSource) -> Option<Stri
 
 fn collect(world: &World, server: &AssetServer) -> (Vec<LoadedVolume>, Vec<LoadedLightmap>) {
     let mut volumes = Vec::new();
-    world.query_each::<(
-        Entity,
-        &ProbeVolume,
-        &GlobalTransform3D,
-        &NodeInstanceSource,
-    ), Active, ()>(|(entity, volume, transform, source)| {
-        let Some(path) = source_path(server, source) else {
-            return;
-        };
-        let key = ProbeVolumeData::baked_path(Path::new(&path), source.source_node);
-        let Ok(handle) = server.load_key::<ProbeVolumeData>(&key.to_string_lossy()) else {
-            return;
-        };
-        let Some(data) = handle.get() else {
-            return;
-        };
-        volumes.push(LoadedVolume {
-            entity,
-            volume: volume.clone(),
-            position: transform.position,
-            rotation: transform.rotation,
-            data,
-            _handle: handle,
-        });
-    });
-    let mut maps = Vec::new();
-    world.query_each::<(Entity, &MeshRenderer3D, &NodeInstanceSource), Active, ()>(
-        |(entity, renderer, source)| {
-            if renderer.global_illumination != GlobalIllumination::Lightmap {
-                return;
-            }
-            // Actual selected mesh/LOD and static-batch UV validity is enforced
-            // by DrawLists::apply_gi_indices and StaticInstanceBatches::set_gi_indices.
-            // A base mesh cannot reject an otherwise valid selected LOD.
+    world.query_each::<(Entity, &ProbeVolume, &GlobalTransform3D, &NodeInstanceSource), Active, ()>(
+        |(entity, volume, transform, source)| {
             let Some(path) = source_path(server, source) else {
                 return;
             };
-            let key = LightmapData::baked_path(Path::new(&path), source.source_node);
-            let Ok(handle) = server.load_key::<LightmapData>(&key.to_string_lossy()) else {
+            let key = ProbeVolumeData::baked_path(Path::new(&path), source.source_node);
+            let Ok(handle) = server.load_key::<ProbeVolumeData>(&key.to_string_lossy()) else {
                 return;
             };
             let Some(data) = handle.get() else {
                 return;
             };
-            maps.push(LoadedLightmap {
+            volumes.push(LoadedVolume {
                 entity,
+                volume: volume.clone(),
+                position: transform.position,
+                rotation: transform.rotation,
                 data,
                 _handle: handle,
             });
         },
     );
+    let mut maps = Vec::new();
+    world.query_each::<(Entity, &MeshRenderer3D, &NodeInstanceSource), Active, ()>(|(entity, renderer, source)| {
+        if renderer.global_illumination != GlobalIllumination::Lightmap {
+            return;
+        }
+        // Actual selected mesh/LOD and static-batch UV validity is enforced
+        // by DrawLists::apply_gi_indices and StaticInstanceBatches::set_gi_indices.
+        // A base mesh cannot reject an otherwise valid selected LOD.
+        let Some(path) = source_path(server, source) else {
+            return;
+        };
+        let key = LightmapData::baked_path(Path::new(&path), source.source_node);
+        let Ok(handle) = server.load_key::<LightmapData>(&key.to_string_lossy()) else {
+            return;
+        };
+        let Some(data) = handle.get() else {
+            return;
+        };
+        maps.push(LoadedLightmap {
+            entity,
+            data,
+            _handle: handle,
+        });
+    });
     volumes.sort_by_key(|volume| volume.entity);
     maps.sort_by_key(|map| map.entity);
     (volumes, maps)
@@ -234,8 +228,8 @@ pub(crate) fn prepare(world: &mut World) {
                 data: &volume.data,
             })
             .collect();
-        let atlas = ProbeVolumeAtlas::pack(&entries)
-            .map_err(|error| acacia_gpu::GpuError::Command(error.to_string()))?;
+        let atlas =
+            ProbeVolumeAtlas::pack(&entries).map_err(|error| acacia_gpu::GpuError::Command(error.to_string()))?;
         let prepared_maps = if let Some(rows) = retained_rows {
             // Volume motion does not invalidate unchanged coefficient residency.
             Ok((rows, None))
@@ -248,25 +242,20 @@ pub(crate) fn prepare(world: &mut World) {
                     gpu.limits().max_texture_array_layers,
                 )?;
                 let payload = atlas.rgba16_float().len() as u64 * 2
-                    + layout.rows().len() as u64
-                        * std::mem::size_of::<acacia_light3d::GpuLightmap>() as u64;
-                let bytes = (std::mem::size_of::<acacia_light3d::GpuProbeVolumeTable>() as u64
-                    + payload.max(8))
-                .div_ceil(16)
+                    + layout.rows().len() as u64 * std::mem::size_of::<acacia_light3d::GpuLightmap>() as u64;
+                let bytes = (std::mem::size_of::<acacia_light3d::GpuProbeVolumeTable>() as u64 + payload.max(8))
+                    .div_ceil(16)
                     * 16;
-                if bytes > gpu.limits().max_storage_buffer_binding_size
-                    || bytes > gpu.limits().max_buffer_size
-                {
+                if bytes > gpu.limits().max_storage_buffer_binding_size || bytes > gpu.limits().max_buffer_size {
                     return Err(acacia_gpu::GpuError::Command(
                         "lightmap metadata exceeds the actual buffer limit".into(),
                     ));
                 }
-                let lookup =
-                    if data.is_empty() && group.lookup().extent().depth_or_array_layers == 3 {
-                        None
-                    } else {
-                        Some(layout.upload(&gpu, &data, group.lookup())?)
-                    };
+                let lookup = if data.is_empty() && group.lookup().extent().depth_or_array_layers == 3 {
+                    None
+                } else {
+                    Some(layout.upload(&gpu, &data, group.lookup())?)
+                };
                 Ok::<_, acacia_gpu::GpuError>((layout.rows().to_vec(), lookup))
             })()
         };
@@ -281,14 +270,10 @@ pub(crate) fn prepare(world: &mut World) {
             }
         };
         if volumes.is_empty() && maps.is_empty() {
-            return Err(acacia_gpu::GpuError::Command(
-                "no valid baked lighting inputs".into(),
-            ));
+            return Err(acacia_gpu::GpuError::Command("no valid baked lighting inputs".into()));
         }
         let atlas = atlas.with_lightmaps(&rows)?;
-        let old = previous
-            .filter(|old| old.device == gpu.id())
-            .map(|old| old.atlas);
+        let old = previous.filter(|old| old.device == gpu.id()).map(|old| old.atlas);
         let atlas = match old {
             Some(owner) => owner.upload(&gpu, &atlas)?,
             None => ProbeVolumeAtlasGpu::new(&gpu, &atlas)?,
@@ -298,9 +283,7 @@ pub(crate) fn prepare(world: &mut World) {
             let index = u32::try_from(index)
                 .ok()
                 .and_then(|index| index.checked_add(1))
-                .ok_or_else(|| {
-                    acacia_gpu::GpuError::Command("too many resident lightmaps".into())
-                })?;
+                .ok_or_else(|| acacia_gpu::GpuError::Command("too many resident lightmaps".into()))?;
             indices.insert(map.entity, index);
         }
         if let Some(lookup) = lookup {
@@ -310,17 +293,15 @@ pub(crate) fn prepare(world: &mut World) {
     })();
     world.insert_resource(group);
     match result {
-        Ok((atlas, lookup_revision, lightmap_rows, indices)) => {
-            world.insert_resource(BakedIndirectLighting {
-                atlas,
-                lookup_revision,
-                lightmap_rows,
-                device: gpu.id(),
-                volumes,
-                maps,
-                indices,
-            })
-        }
+        Ok((atlas, lookup_revision, lightmap_rows, indices)) => world.insert_resource(BakedIndirectLighting {
+            atlas,
+            lookup_revision,
+            lightmap_rows,
+            device: gpu.id(),
+            volumes,
+            maps,
+            indices,
+        }),
         Err(error) => {
             tracing::warn!("baked indirect preparation failed: {error}");
         }

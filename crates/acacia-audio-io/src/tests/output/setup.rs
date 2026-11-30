@@ -161,12 +161,8 @@ fn web_bursts_survive_device_resampling_with_an_inherited_mixer_clock() {
     for mix_rate in [22_050, 48_000] {
         for device_rate in [44_100, 48_000, 96_000] {
             for quantum in [128, 256] {
-                let source_frames = acacia_audio_core::resample::streaming_input_frames(
-                    quantum,
-                    1.0,
-                    f64::from(mix_rate),
-                    device_rate,
-                );
+                let source_frames =
+                    acacia_audio_core::resample::streaming_input_frames(quantum, 1.0, f64::from(mix_rate), device_rate);
                 let runtime = playing_output(
                     OutputPlatform::Web {
                         device_rate: Some(device_rate),

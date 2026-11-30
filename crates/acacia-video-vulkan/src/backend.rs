@@ -3,9 +3,7 @@
 use std::sync::Arc;
 
 use acacia_gpu::{GpuDevice, VulkanInterop};
-use acacia_video::decode::registry::{
-    BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,
-};
+use acacia_video::decode::registry::{BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported};
 use acacia_video::decode::{VideoDecoder, VideoError};
 use acacia_video::{VideoCodec, VideoContainer, VideoSource};
 
@@ -91,11 +89,7 @@ impl DecodeBackend for VulkanBackend {
         Ok(())
     }
 
-    fn open(
-        &self,
-        source: Arc<dyn VideoSource>,
-        _options: DecodeOptions,
-    ) -> Result<Box<dyn VideoDecoder>, VideoError> {
+    fn open(&self, source: Arc<dyn VideoSource>, _options: DecodeOptions) -> Result<Box<dyn VideoDecoder>, VideoError> {
         // This check deliberately precedes demuxing. A device decline must not
         // leave a partly opened reader or any Vulkan resource behind.
         let support = self
@@ -103,12 +97,9 @@ impl DecodeBackend for VulkanBackend {
             .map_err(|reason| VideoError::Unsupported(reason.to_string()))?
             .clone();
         let interop = self.interop.clone().ok_or_else(|| {
-            VideoError::Unsupported(
-                "the renderer does not expose a Vulkan device to video decode".to_owned(),
-            )
+            VideoError::Unsupported("the renderer does not expose a Vulkan device to video decode".to_owned())
         })?;
-        VulkanDecoder::open(interop, support, source)
-            .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
+        VulkanDecoder::open(interop, support, source).map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
     }
 }
 

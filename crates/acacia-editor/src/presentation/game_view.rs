@@ -17,30 +17,12 @@ impl GameViewSettings {
         [
             GameViewSize::Free,
             GameViewSize::Player { width, height },
-            GameViewSize::Aspect {
-                width: 16,
-                height: 9,
-            },
-            GameViewSize::Aspect {
-                width: 16,
-                height: 10,
-            },
-            GameViewSize::Aspect {
-                width: 4,
-                height: 3,
-            },
-            GameViewSize::Aspect {
-                width: 5,
-                height: 4,
-            },
-            GameViewSize::Aspect {
-                width: 21,
-                height: 9,
-            },
-            GameViewSize::Aspect {
-                width: 9,
-                height: 16,
-            },
+            GameViewSize::Aspect { width: 16, height: 9 },
+            GameViewSize::Aspect { width: 16, height: 10 },
+            GameViewSize::Aspect { width: 4, height: 3 },
+            GameViewSize::Aspect { width: 5, height: 4 },
+            GameViewSize::Aspect { width: 21, height: 9 },
+            GameViewSize::Aspect { width: 9, height: 16 },
             GameViewSize::Fixed {
                 width: 1280,
                 height: 720,
@@ -62,10 +44,10 @@ impl GameViewSettings {
 
     pub fn size(&self, player: (u32, u32)) -> Option<GameViewSize> {
         let index = usize::try_from(self.profile_index).ok()?;
-        Self::sizes(player).get(index).copied().or_else(|| {
-            self.custom_entry(self.profile_index)
-                .map(|entry| entry.size)
-        })
+        Self::sizes(player)
+            .get(index)
+            .copied()
+            .or_else(|| self.custom_entry(self.profile_index).map(|entry| entry.size))
     }
 }
 
@@ -91,9 +73,9 @@ impl GameViewSize {
     pub fn aspect(self) -> Option<f32> {
         match self {
             Self::Free => None,
-            Self::Player { width, height }
-            | Self::Aspect { width, height }
-            | Self::Fixed { width, height } => Some(width.max(1) as f32 / height.max(1) as f32),
+            Self::Player { width, height } | Self::Aspect { width, height } | Self::Fixed { width, height } => {
+                Some(width.max(1) as f32 / height.max(1) as f32)
+            }
         }
     }
 
@@ -103,10 +85,8 @@ impl GameViewSize {
         match self {
             Self::Free => panel,
             Self::Player { width, height } => {
-                let physical = |value: u32| {
-                    ((value.max(1) as f32 * display_scale.max(1.0e-3)).round() as u32)
-                        .clamp(1, 4096)
-                };
+                let physical =
+                    |value: u32| ((value.max(1) as f32 * display_scale.max(1.0e-3)).round() as u32).clamp(1, 4096);
                 (physical(width), physical(height))
             }
             Self::Fixed { width, height } => (width, height),

@@ -144,11 +144,7 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
         tileset.tiles[1].navigation,
         Some(TileNavigation {
             area: 5,
-            shape: TileNavigationShape::Polygons(vec![vec![
-                Vec2::ZERO,
-                Vec2::new(16.0, 0.0),
-                Vec2::new(0.0, 16.0)
-            ]])
+            shape: TileNavigationShape::Polygons(vec![vec![Vec2::ZERO, Vec2::new(16.0, 0.0), Vec2::new(0.0, 16.0)]])
         })
     );
     assert!(tileset.tiles[2].navigation.is_none());
@@ -174,8 +170,7 @@ fn loader_rejects_non_binary_text_bytes() {
 
 #[test]
 fn loader_rejects_binary_payload_missing_required_fields() {
-    let value = toml::from_str::<acacia_binary::Value>("tiles = []\n")
-        .expect("structurally valid value tree");
+    let value = toml::from_str::<acacia_binary::Value>("tiles = []\n").expect("structurally valid value tree");
     let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());
     let err = TilesetLoader

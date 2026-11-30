@@ -39,15 +39,13 @@ pub unsafe extern "C" fn acacia_tween_preview_begin(
             Ok(clip) => clip,
             Err(error) => return status(error),
         };
-        write_world(
-            |world| match preview::begin(world, &clip, &TweenBindings::new()) {
-                Ok(lease) => {
-                    output.write(Arc::into_raw(lease).cast_mut().cast());
-                    StatusCode::Ok
-                }
-                Err(error) => status(error),
-            },
-        )
+        write_world(|world| match preview::begin(world, &clip, &TweenBindings::new()) {
+            Ok(lease) => {
+                output.write(Arc::into_raw(lease).cast_mut().cast());
+                StatusCode::Ok
+            }
+            Err(error) => status(error),
+        })
         .unwrap_or(StatusCode::InternalError)
     })
 }
@@ -74,10 +72,8 @@ pub unsafe extern "C" fn acacia_tween_preview_seek(preview: *const u8, time: f64
         let Some(lease) = (unsafe { retain(preview) }) else {
             return StatusCode::InvalidArgument;
         };
-        write_world(|world| {
-            preview::seek(world, &lease, time).map_or_else(status, |()| StatusCode::Ok)
-        })
-        .unwrap_or(StatusCode::InternalError)
+        write_world(|world| preview::seek(world, &lease, time).map_or_else(status, |()| StatusCode::Ok))
+            .unwrap_or(StatusCode::InternalError)
     })
 }
 
@@ -94,10 +90,8 @@ pub unsafe extern "C" fn acacia_tween_preview_restore(preview: *const u8) -> Sta
         if lease.is_restored() {
             return StatusCode::Ok;
         }
-        write_world(|world| {
-            preview::restore(world, &lease).map_or_else(status, |()| StatusCode::Ok)
-        })
-        .unwrap_or(StatusCode::InternalError)
+        write_world(|world| preview::restore(world, &lease).map_or_else(status, |()| StatusCode::Ok))
+            .unwrap_or(StatusCode::InternalError)
     })
 }
 

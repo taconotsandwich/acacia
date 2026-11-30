@@ -100,10 +100,7 @@ impl Default for ComponentClassification {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
-#[cfg_attr(
-    feature = "authoring",
-    serde(rename_all = "camelCase", deny_unknown_fields)
-)]
+#[cfg_attr(feature = "authoring", serde(rename_all = "camelCase", deny_unknown_fields))]
 pub struct ComponentDescriptor {
     pub id: DescriptorId,
     pub key: DescriptorKey,
@@ -135,37 +132,22 @@ pub struct ComponentDescriptor {
     /// The node dimension this component requires. Builtin descriptors classify
     /// this explicitly at construction so omitting it is a compile error.
     pub dimension: ComponentDimension,
-    #[cfg_attr(
-        feature = "authoring",
-        serde(default, skip_serializing_if = "Vec::is_empty")
-    )]
+    #[cfg_attr(feature = "authoring", serde(default, skip_serializing_if = "Vec::is_empty"))]
     pub required: Vec<DescriptorRef>,
     /// The component groups this component is a member of. A group is a key
     /// with no component of its own (a parent type such as
     /// `acacia.particles3d.ParticleSystem3D`) that any member stands in for:
     /// a reference typed by the group accepts a node carrying any member.
-    #[cfg_attr(
-        feature = "authoring",
-        serde(default, skip_serializing_if = "Vec::is_empty")
-    )]
+    #[cfg_attr(feature = "authoring", serde(default, skip_serializing_if = "Vec::is_empty"))]
     pub groups: Vec<DescriptorRef>,
-    #[cfg_attr(
-        feature = "authoring",
-        serde(default, skip_serializing_if = "Option::is_none")
-    )]
+    #[cfg_attr(feature = "authoring", serde(default, skip_serializing_if = "Option::is_none"))]
     pub layout_hash: Option<u64>,
-    #[cfg_attr(
-        feature = "authoring",
-        serde(default, skip_serializing_if = "Vec::is_empty")
-    )]
+    #[cfg_attr(feature = "authoring", serde(default, skip_serializing_if = "Vec::is_empty"))]
     pub fields: Vec<FieldDescriptor>,
     /// Whether the component's type declares enablement, so a node can carry
     /// an enabled flag for it. The world's registration of the type is the
     /// source; a descriptor built on its own leaves it false.
-    #[cfg_attr(
-        feature = "authoring",
-        serde(default, skip_serializing_if = "core::ops::Not::not")
-    )]
+    #[cfg_attr(feature = "authoring", serde(default, skip_serializing_if = "core::ops::Not::not"))]
     pub enableable: bool,
 }
 
@@ -253,9 +235,7 @@ impl ComponentDescriptor {
                     field: field.name.clone(),
                 });
             }
-            field
-                .ty
-                .validate_reference_contracts(&self.key, &field.name)?;
+            field.ty.validate_reference_contracts(&self.key, &field.name)?;
         }
 
         #[cfg(feature = "authoring")]
@@ -302,11 +282,7 @@ fn is_zero(value: &i32) -> bool {
 /// more segments, forward slashes, no `.` or `..`), or `None` when it is one.
 #[cfg(feature = "authoring")]
 fn project_asset_path_error(path: &str) -> Option<&'static str> {
-    if path
-        .chars()
-        .any(|c| (c.is_whitespace() && c != ' ') || c.is_control())
-        || path.trim() != path
-    {
+    if path.chars().any(|c| (c.is_whitespace() && c != ' ') || c.is_control()) || path.trim() != path {
         return Some("it has padding or control characters");
     }
     if path.contains('\\') {
@@ -328,10 +304,7 @@ fn project_asset_path_error(path: &str) -> Option<&'static str> {
 /// that needs escaping.
 #[cfg(feature = "authoring")]
 fn is_absolute_http_url(url: &str) -> bool {
-    let Some(rest) = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))
-    else {
+    let Some(rest) = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")) else {
         return false;
     };
     let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());

@@ -2,10 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::{
     MutationSource,
-    evidence::{
-        EvidenceMapping, EvidenceObservation, NegativeControlEvidence, ObservationVerdict,
-        RunIdentity,
-    },
+    evidence::{EvidenceMapping, EvidenceObservation, NegativeControlEvidence, ObservationVerdict, RunIdentity},
     evidence_bundle::EvidenceBundle,
     evidence_digest::{EvidenceDigest, is_well_formed as digest_is_well_formed_local},
     evidence_error::{EvidenceIssue, EvidenceValidationError, ObservationKind, finish_validation},
@@ -74,13 +71,7 @@ fn validate_mapping_against_run_id(
     mapping_index: usize,
     issues: &mut Vec<EvidenceIssue>,
 ) {
-    validate_digest(
-        &mapping.run_id,
-        "mapping-run",
-        Some(mapping_index),
-        None,
-        issues,
-    );
+    validate_digest(&mapping.run_id, "mapping-run", Some(mapping_index), None, issues);
     if mapping.run_id != *run_id {
         issues.push(EvidenceIssue::MappingRunMismatch { mapping_index });
     }
@@ -90,16 +81,8 @@ fn validate_mapping_against_run_id(
             field: "environment",
         });
     }
-    validate_digest(
-        &mapping.evidence_id,
-        "evidence",
-        Some(mapping_index),
-        None,
-        issues,
-    );
-    if digest_is_well_formed(&mapping.evidence_id)
-        && mapping.evidence_id != mapping.expected_evidence_id()
-    {
+    validate_digest(&mapping.evidence_id, "evidence", Some(mapping_index), None, issues);
+    if digest_is_well_formed(&mapping.evidence_id) && mapping.evidence_id != mapping.expected_evidence_id() {
         issues.push(EvidenceIssue::EvidenceIdDigestMismatch { mapping_index });
     }
     validate_observation(
@@ -110,11 +93,7 @@ fn validate_mapping_against_run_id(
         ObservationKind::Primary,
         issues,
     );
-    if !mapping
-        .negative_controls
-        .windows(2)
-        .all(|pair| pair[0].id < pair[1].id)
-    {
+    if !mapping.negative_controls.windows(2).all(|pair| pair[0].id < pair[1].id) {
         issues.push(EvidenceIssue::NoncanonicalNegativeControlOrder { mapping_index });
     }
     for control in &mapping.negative_controls {
@@ -148,22 +127,13 @@ fn validate_control(
     for (field, matches) in [
         ("evidence_id", control.evidence_id == mapping.evidence_id),
         ("run_id", control.run_id == mapping.run_id),
-        (
-            "definition_id",
-            control.definition_id == mapping.definition_id,
-        ),
-        (
-            "requirement_id",
-            control.requirement_id == mapping.requirement_id,
-        ),
+        ("definition_id", control.definition_id == mapping.definition_id),
+        ("requirement_id", control.requirement_id == mapping.requirement_id),
         ("oracle_id", control.oracle_id == mapping.oracle_id),
         ("environment", control.environment == mapping.environment),
     ] {
         if !matches {
-            issues.push(EvidenceIssue::NegativeControlBindingMismatch {
-                mapping_index,
-                field,
-            });
+            issues.push(EvidenceIssue::NegativeControlBindingMismatch { mapping_index, field });
         }
     }
     validate_observation(
@@ -186,9 +156,7 @@ fn validate_control(
     let expected_outcome = match control.mutation.outcome() {
         crate::MutationOutcome::Caught => crate::NegativeControlOutcome::Detected,
         crate::MutationOutcome::Survived => crate::NegativeControlOutcome::Missed,
-        crate::MutationOutcome::Timeout | crate::MutationOutcome::Unviable => {
-            crate::NegativeControlOutcome::NotRun
-        }
+        crate::MutationOutcome::Timeout | crate::MutationOutcome::Unviable => crate::NegativeControlOutcome::NotRun,
     };
     if control.outcome != expected_outcome {
         issues.push(EvidenceIssue::MutationOutcomeMismatch { mapping_index });
@@ -212,19 +180,10 @@ fn validate_observation(
     );
     for (field, matches) in [
         ("run_id", observation.run_id == mapping.run_id),
-        (
-            "definition_id",
-            observation.definition_id == mapping.definition_id,
-        ),
-        (
-            "requirement_id",
-            observation.requirement_id == mapping.requirement_id,
-        ),
+        ("definition_id", observation.definition_id == mapping.definition_id),
+        ("requirement_id", observation.requirement_id == mapping.requirement_id),
         ("oracle_id", observation.oracle_id == mapping.oracle_id),
-        (
-            "environment",
-            observation.environment == mapping.environment,
-        ),
+        ("environment", observation.environment == mapping.environment),
         ("verdict", observation.verdict == expected_verdict),
     ] {
         if !matches {
@@ -242,20 +201,14 @@ fn validate_observation(
         Some(kind),
         issues,
     );
-    if digest_is_well_formed(&observation.digest)
-        && observation.digest != observation.expected_digest()
-    {
+    if digest_is_well_formed(&observation.digest) && observation.digest != observation.expected_digest() {
         issues.push(EvidenceIssue::ObservationDigestMismatch {
             mapping_index,
             observation: kind,
         });
     }
-    observation
-        .artifact
-        .validate_into(mapping_index, kind, issues);
-    observation
-        .targets
-        .validate_into(mapping_index, kind, issues);
+    observation.artifact.validate_into(mapping_index, kind, issues);
+    observation.targets.validate_into(mapping_index, kind, issues);
     if observation.verdict.requires_complete_targets() && !observation.targets.is_complete() {
         issues.push(EvidenceIssue::IncompletePassingTargets {
             mapping_index,

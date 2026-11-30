@@ -24,8 +24,7 @@ impl RecordedPcmDefinition {
                 format,
                 options,
                 layout,
-            } => crate::recording::validate(*format, *options, layout, options.max_frames as usize)
-                .map(|_| ()),
+            } => crate::recording::validate(*format, *options, layout, options.max_frames as usize).map(|_| ()),
             Self::Pcm { format, options } => options.validate(*format),
         }
     }

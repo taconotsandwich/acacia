@@ -35,20 +35,13 @@ struct SourceInput {
 }
 
 pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
-    if args
-        .iter()
-        .any(|arg| matches!(arg.as_str(), "--help" | "-h"))
-    {
+    if args.iter().any(|arg| matches!(arg.as_str(), "--help" | "-h")) {
         println!("Usage: just packages managed");
-        println!(
-            "Statically check managed references for every dependency-valid package selection."
-        );
+        println!("Statically check managed references for every dependency-valid package selection.");
         return Ok(());
     }
     if !args.is_empty() {
-        return Err(
-            "packages managed checks the general contract and accepts no profile filter".into(),
-        );
+        return Err("packages managed checks the general contract and accepts no profile filter".into());
     }
     let root = acacia_dev_support::workspace_root()?;
     let mismatches = acacia_engine_packages::managed_sources::sync_reports(&root, false)?
@@ -74,13 +67,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
     logged(
         Command::new("dotnet")
             .current_dir(&root)
-            .args([
-                "build",
-                TOOL,
-                "--nologo",
-                "--no-incremental",
-                "--artifacts-path",
-            ])
+            .args(["build", TOOL, "--nologo", "--no-incremental", "--artifacts-path"])
             .arg(&artifacts),
         &output.join("tool-build.log"),
     )?;
@@ -91,10 +78,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
     )?;
     let report = root.join(REPORT);
     let result = logged(
-        Command::new("dotnet")
-            .arg(&binary)
-            .arg(&input_path)
-            .arg(&report),
+        Command::new("dotnet").arg(&binary).arg(&input_path).arg(&report),
         &output.join("contract.log"),
     );
     println!("managed package contract report: {}", report.display());

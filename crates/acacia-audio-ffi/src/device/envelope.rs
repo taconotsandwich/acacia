@@ -43,8 +43,7 @@ pub extern "C" fn acacia_audio_mixer_stop_envelope(bus: u32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_envelope(bus: u32) -> StatusCode {
-    mixer::read(|mixer| mixer.reset_envelope(BusId(bus)))
-        .map_or_else(|error| error, |()| StatusCode::Ok)
+    mixer::read(|mixer| mixer.reset_envelope(BusId(bus))).map_or_else(|error| error, |()| StatusCode::Ok)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -57,19 +56,14 @@ pub extern "C" fn acacia_audio_mixer_is_envelope_running(bus: u32) -> u8 {
 /// or without a tap, and -1 on failure.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_get_envelope(
-    bus: u32,
-    out: Out<'_, FfiAudioEnvelopeSnapshot>,
-) -> i32 {
+pub extern "C" fn acacia_audio_mixer_get_envelope(bus: u32, out: Out<'_, FfiAudioEnvelopeSnapshot>) -> i32 {
     let reading = mixer::read(|mixer| {
-        Ok(mixer
-            .envelope(BusId(bus))
-            .map(|snapshot| FfiAudioEnvelopeSnapshot {
-                level: snapshot.level,
-                sample_rate: snapshot.sample_rate,
-                dsp_sample: snapshot.dsp_sample,
-                sequence: snapshot.sequence,
-            }))
+        Ok(mixer.envelope(BusId(bus)).map(|snapshot| FfiAudioEnvelopeSnapshot {
+            level: snapshot.level,
+            sample_rate: snapshot.sample_rate,
+            dsp_sample: snapshot.dsp_sample,
+            sequence: snapshot.sequence,
+        }))
     });
     value::write_optional(out, reading)
 }

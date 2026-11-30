@@ -80,24 +80,17 @@ fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
 /// a real `sprites` pass targeting that same ldr intermediate, and a `composite`
 /// last. It is a legitimate host for a 2D-only renderer without being a pure 2D
 /// player shape.
-pub(super) fn baseline_combined_pipeline(
-    registry: &RenderFeatureConstructorRegistry,
-) -> RenderPipeline {
+pub(super) fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> RenderPipeline {
     let mut pipeline = RenderPipeline::new();
     for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
         pipeline.add_feature(construct(registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target(
-        "ldr",
-    )));
+    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
     pipeline
 }
 
-pub(super) fn construct(
-    registry: &RenderFeatureConstructorRegistry,
-    id: &str,
-) -> Box<dyn RenderFeature> {
+pub(super) fn construct(registry: &RenderFeatureConstructorRegistry, id: &str) -> Box<dyn RenderFeature> {
     registry
         .construct(id, &Table::new(), RendererContext::Renderer3D)
         .unwrap_or_else(|err| panic!("baseline feature {id} constructs: {err}"))

@@ -98,10 +98,7 @@ fn rounded_distance_ties_use_agent_index_before_truncation() {
     assert_eq!(near.length(), farther.length());
 
     let tree = KdTree2D::build(&[(near, 900), (farther, 2)]);
-    assert_eq!(
-        tree.query_radius(Vec2::ZERO, 2.0, 1, usize::MAX),
-        vec![(2, 1.0)]
-    );
+    assert_eq!(tree.query_radius(Vec2::ZERO, 2.0, 1, usize::MAX), vec![(2, 1.0)]);
 }
 
 #[test]
@@ -121,14 +118,7 @@ fn coincident_agents_exclude_self_before_limiting() {
 #[test]
 fn radius_boundary_matches_direct_scan_across_tree_splits() {
     let positions: Vec<_> = (-8..=8)
-        .flat_map(|x| {
-            (-8..=8).map(move |y| {
-                (
-                    Vec2::new(x as f32, y as f32),
-                    ((x + 8) * 17 + y + 8) as usize,
-                )
-            })
-        })
+        .flat_map(|x| (-8..=8).map(move |y| (Vec2::new(x as f32, y as f32), ((x + 8) * 17 + y + 8) as usize)))
         .collect();
     let tree = KdTree2D::build(&positions);
     for query in [Vec2::ZERO, Vec2::new(-3.0, 4.0), Vec2::new(8.0, -8.0)] {
@@ -143,10 +133,7 @@ fn radius_boundary_matches_direct_scan_across_tree_splits() {
             expected.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap().then_with(|| a.0.cmp(&b.0)));
             for max_count in [1, 10, usize::MAX] {
                 let end = expected.len().min(max_count);
-                assert_eq!(
-                    tree.query_radius(query, radius, max_count, usize::MAX),
-                    expected[..end]
-                );
+                assert_eq!(tree.query_radius(query, radius, max_count, usize::MAX), expected[..end]);
             }
         }
     }
@@ -161,14 +148,8 @@ fn extreme_finite_coordinates_preserve_overflow_radius_and_zero_distance() {
         })
         .collect();
     let tree = KdTree2D::build(&positions);
-    assert!(
-        tree.query_radius(Vec2::ZERO, 1.0, 10, usize::MAX)
-            .is_empty()
-    );
-    assert_eq!(
-        tree.query_radius(positions[0].0, 1.0, 10, usize::MAX),
-        vec![(0, 0.0)]
-    );
+    assert!(tree.query_radius(Vec2::ZERO, 1.0, 10, usize::MAX).is_empty());
+    assert_eq!(tree.query_radius(positions[0].0, 1.0, 10, usize::MAX), vec![(0, 0.0)]);
     for radius in [1e30, f32::MAX, f32::INFINITY] {
         assert_eq!(
             tree.query_radius(Vec2::ZERO, radius, 3, 0),

@@ -32,9 +32,7 @@ struct ActiveConnectionGuard {
 
 impl Drop for ActiveConnectionGuard {
     fn drop(&mut self) {
-        self.stats
-            .active_connections
-            .fetch_sub(1, Ordering::Relaxed);
+        self.stats.active_connections.fetch_sub(1, Ordering::Relaxed);
     }
 }
 
@@ -95,13 +93,7 @@ pub(super) fn server_thread_main(
     if startup.send(Ok(())).is_err() {
         return;
     }
-    runtime.block_on(serve(
-        listener,
-        shared,
-        shutdown,
-        shutdown_grace,
-        connection_permits,
-    ));
+    runtime.block_on(serve(listener, shared, shutdown, shutdown_grace, connection_permits));
 }
 
 async fn serve(
@@ -175,10 +167,7 @@ async fn serve(
 
     shared.accepting.store(false, Ordering::Release);
     drop(listener);
-    if tokio::time::timeout(shutdown_grace, graceful.shutdown())
-        .await
-        .is_err()
-    {
+    if tokio::time::timeout(shutdown_grace, graceful.shutdown()).await.is_err() {
         shared.abort_all();
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
@@ -190,33 +179,20 @@ async fn handle_request(
     remote_addr: SocketAddr,
     shared: Arc<RunShared>,
 ) -> Result<HttpResult, Infallible> {
-    shared
-        .stats
-        .received_requests
-        .fetch_add(1, Ordering::Relaxed);
+    shared.stats.received_requests.fetch_add(1, Ordering::Relaxed);
     let method = request.method().clone();
     let canonical_path = match CanonicalPath::parse(request.uri().path()) {
         Ok(path) => path,
         Err(()) => {
-            return Ok(reject(
-                &shared,
-                StatusCode::BAD_REQUEST,
-                "request path is malformed",
-            ));
+            return Ok(reject(&shared, StatusCode::BAD_REQUEST, "request path is malformed"));
         }
     };
     if let Some(operational_route) = canonical_path.operational_route() {
         return Ok(built_in_response(&method, operational_route, &shared));
     }
     if !shared.accepting.load(Ordering::Acquire) {
-        shared
-            .stats
-            .rejected_requests
-            .fetch_add(1, Ordering::Relaxed);
-        return Ok(plain_response(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "server is draining",
-        ));
+        shared.stats.rejected_requests.fetch_add(1, Ordering::Relaxed);
+        return Ok(plain_response(StatusCode::SERVICE_UNAVAILABLE, "server is draining"));
     }
     if !shared.begin_request() {
         return Ok(plain_response(
@@ -224,9 +200,7 @@ async fn handle_request(
             "request concurrency limit reached",
         ));
     }
-    let _active_request = ActiveRequestGuard {
-        shared: shared.clone(),
-    };
+    let _active_request = ActiveRequestGuard { shared: shared.clone() };
 
     let response = handle_admitted_request(request, remote_addr, canonical_path, &shared).await;
     Ok(response)
@@ -240,16 +214,12 @@ async fn handle_admitted_request(
 ) -> HttpResult {
     let deadline = tokio::time::Instant::now() + shared.limits.request_timeout;
     let method = request.method().clone();
-    let target = request.uri().path_and_query().map_or_else(
-        || request.uri().path().to_owned(),
-        |value| value.as_str().to_owned(),
-    );
+    let target = request
+        .uri()
+        .path_and_query()
+        .map_or_else(|| request.uri().path().to_owned(), |value| value.as_str().to_owned());
     if target.len() > shared.limits.max_request_target_bytes {
-        return reject(
-            shared,
-            StatusCode::URI_TOO_LONG,
-            "request target is too large",
-        );
+        return reject(shared, StatusCode::URI_TOO_LONG, "request target is too large");
     }
     let headers = request.headers().clone();
     if headers.len() > shared.limits.max_request_headers
@@ -263,21 +233,13 @@ async fn handle_admitted_request(
     }
     let declared_body_bytes = declared_content_length(&headers);
     if declared_body_bytes.is_some_and(|length| length > shared.limits.max_request_body_bytes) {
-        return reject(
-            shared,
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "request body is too large",
-        );
+        return reject(shared, StatusCode::PAYLOAD_TOO_LARGE, "request body is too large");
     }
 
     let (route_id, execution, params) = match shared.routes.resolve(&method, &canonical_path) {
         Resolution::Match(route, params) => (route.id, route.execution, params),
         Resolution::MethodNotAllowed(methods) => {
-            let allow = methods
-                .iter()
-                .map(Method::as_str)
-                .collect::<Vec<_>>()
-                .join(", ");
+            let allow = methods.iter().map(Method::as_str).collect::<Vec<_>>().join(", ");
             let mut response = reject(shared, StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
             if let Ok(value) = HeaderValue::from_str(&allow) {
                 response.headers_mut().insert(ALLOW, value);
@@ -291,9 +253,7 @@ async fn handle_admitted_request(
 
     let metadata_cost = request_metadata_cost(&method, &target, remote_addr, &headers, &params);
     let mut ingress = shared.ingress.reservation();
-    if !ingress.try_grow(metadata_cost)
-        || declared_body_bytes.is_some_and(|bytes| !ingress.try_grow(bytes))
-    {
+    if !ingress.try_grow(metadata_cost) || declared_body_bytes.is_some_and(|bytes| !ingress.try_grow(bytes)) {
         return reject(
             shared,
             StatusCode::SERVICE_UNAVAILABLE,
@@ -314,11 +274,7 @@ async fn handle_admitted_request(
     {
         Ok(Ok(body)) => body,
         Ok(Err(BodyReadError::TooLarge)) => {
-            return reject(
-                shared,
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "request body is too large",
-            );
+            return reject(shared, StatusCode::PAYLOAD_TOO_LARGE, "request body is too large");
         }
         Ok(Err(BodyReadError::Backpressure)) => {
             return reject(
@@ -331,10 +287,7 @@ async fn handle_admitted_request(
             return reject(shared, StatusCode::BAD_REQUEST, "invalid request body");
         }
         Err(_) => {
-            shared
-                .stats
-                .timed_out_requests
-                .fetch_add(1, Ordering::Relaxed);
+            shared.stats.timed_out_requests.fetch_add(1, Ordering::Relaxed);
             return plain_response(StatusCode::REQUEST_TIMEOUT, "request body timed out");
         }
     };
@@ -359,11 +312,7 @@ async fn handle_admitted_request(
     ) {
         Ok(pending) => pending,
         Err(HttpError::Backpressure) => {
-            return reject(
-                shared,
-                StatusCode::SERVICE_UNAVAILABLE,
-                "pending request limit reached",
-            );
+            return reject(shared, StatusCode::SERVICE_UNAVAILABLE, "pending request limit reached");
         }
         Err(error) => {
             tracing::error!(%error, "failed to enqueue HTTP request");
@@ -383,10 +332,7 @@ async fn handle_admitted_request(
 
     match tokio::time::timeout_at(deadline, receiver).await {
         Ok(Ok(response)) => {
-            shared
-                .stats
-                .completed_requests
-                .fetch_add(1, Ordering::Relaxed);
+            shared.stats.completed_requests.fetch_add(1, Ordering::Relaxed);
             shared
                 .stats
                 .response_bytes
@@ -395,10 +341,7 @@ async fn handle_admitted_request(
         }
         Ok(Err(_)) => service_unavailable_hyper_response(),
         Err(_) => {
-            shared
-                .stats
-                .timed_out_requests
-                .fetch_add(1, Ordering::Relaxed);
+            shared.stats.timed_out_requests.fetch_add(1, Ordering::Relaxed);
             plain_response(StatusCode::GATEWAY_TIMEOUT, "request handler timed out")
         }
     }

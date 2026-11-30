@@ -64,9 +64,8 @@ fn default_cargo_home() -> std::path::PathBuf {
     let user_home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"));
     #[cfg(not(windows))]
     let user_home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
-    let user_home = user_home.unwrap_or_else(|| {
-        panic!("derive Cargo home: neither CARGO_HOME, HOME, nor USERPROFILE is set")
-    });
+    let user_home =
+        user_home.unwrap_or_else(|| panic!("derive Cargo home: neither CARGO_HOME, HOME, nor USERPROFILE is set"));
     std::path::PathBuf::from(user_home).join(".cargo")
 }
 
@@ -87,10 +86,7 @@ fn retain_cargo_profile_dev_debug() {
         }
     };
     assert!(
-        !value.is_empty()
-            && !value
-                .chars()
-                .any(|character| matches!(character, '\0' | '\r' | '\n')),
+        !value.is_empty() && !value.chars().any(|character| matches!(character, '\0' | '\r' | '\n')),
         "build-time CARGO_PROFILE_DEV_DEBUG is empty or contains a control delimiter"
     );
     println!("cargo:rustc-env=ACACIA_ACCEPTANCE_RETAINED_CARGO_PROFILE_DEV_DEBUG={value}");
@@ -154,13 +150,12 @@ fn retain_rust_tool(
     retained_identity_prefix: &str,
 ) {
     let expected_name = format!("{tool_name}{}", std::env::consts::EXE_SUFFIX);
-    let source = std::env::var_os(source_variable).unwrap_or_else(|| {
-        panic!("Cargo did not provide {source_variable} to acacia-acceptance/build.rs")
-    });
+    let source = std::env::var_os(source_variable)
+        .unwrap_or_else(|| panic!("Cargo did not provide {source_variable} to acacia-acceptance/build.rs"));
     let source = std::path::PathBuf::from(source);
-    let direct = std::fs::canonicalize(&source).ok().filter(|path| {
-        path.file_name().and_then(|name| name.to_str()) == Some(expected_name.as_str())
-    });
+    let direct = std::fs::canonicalize(&source)
+        .ok()
+        .filter(|path| path.file_name().and_then(|name| name.to_str()) == Some(expected_name.as_str()));
     let retained = direct.unwrap_or_else(|| {
         let candidate = rust_sysroot.join("bin").join(&expected_name);
         std::fs::canonicalize(&candidate).unwrap_or_else(|error| {
@@ -179,14 +174,10 @@ fn retain_rust_tool(
     emit_retained_executable_identity(tool_name, &retained, retained_identity_prefix);
 }
 
-fn emit_retained_executable_identity(
-    tool_name: &str,
-    retained: &std::path::Path,
-    retained_identity_prefix: &str,
-) {
+fn emit_retained_executable_identity(tool_name: &str, retained: &std::path::Path, retained_identity_prefix: &str) {
     println!("cargo:rerun-if-changed={}", retained.display());
-    let mut file = std::fs::File::open(retained)
-        .unwrap_or_else(|error| panic!("open retained {tool_name} {retained:?}: {error}"));
+    let mut file =
+        std::fs::File::open(retained).unwrap_or_else(|error| panic!("open retained {tool_name} {retained:?}: {error}"));
     let metadata = file
         .metadata()
         .unwrap_or_else(|error| panic!("inspect retained {tool_name} {retained:?}: {error}"));
@@ -194,10 +185,7 @@ fn emit_retained_executable_identity(
         metadata.is_file(),
         "retained {tool_name} {retained:?} is not a regular file"
     );
-    assert!(
-        metadata.len() > 0,
-        "retained {tool_name} {retained:?} is empty"
-    );
+    assert!(metadata.len() > 0, "retained {tool_name} {retained:?} is empty");
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
     let mut byte_length = 0_u64;

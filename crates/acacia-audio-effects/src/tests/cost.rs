@@ -101,13 +101,7 @@ fn concurrent_resets_never_publish_a_measurement_from_an_old_window() {
 #[test]
 fn grouped_measurements_share_publication_and_reset() {
     let group = CostGroup::<2>::default();
-    group.record_all(
-        0,
-        [
-            Some(Duration::from_micros(40)),
-            Some(Duration::from_micros(10)),
-        ],
-    );
+    group.record_all(0, [Some(Duration::from_micros(40)), Some(Duration::from_micros(10))]);
     assert_eq!(group.read_all(), [cost(40, 40, 0, 1), cost(10, 10, 0, 1)]);
     group.record_all(0, [Some(Duration::from_micros(40)), None]);
     assert_eq!(group.read_all(), [cost(40, 40, 0, 2), cost(10, 10, 0, 1)]);

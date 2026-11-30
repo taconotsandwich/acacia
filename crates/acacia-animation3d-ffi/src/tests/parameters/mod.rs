@@ -17,10 +17,7 @@ fn world_with_animator() -> (World, FfiEntity) {
     let mut world = World::new();
     world.register_component::<Animator3D>("Animator3D");
     let entity = world.spawn();
-    world.add_component(
-        entity,
-        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
-    );
+    world.add_component(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
     (world, FfiEntity::from(entity))
 }
 
@@ -64,8 +61,7 @@ fn parameter_getter_null_out_reports_the_argument() {
     let len = name.len() as i32;
     enter_world(&mut world, |_| {
         // SAFETY: `name` holds `len` readable bytes.
-        let status =
-            unsafe { acacia_animator3d_get_float(entity, name.as_ptr(), len, Out::null()) };
+        let status = unsafe { acacia_animator3d_get_float(entity, name.as_ptr(), len, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
 
@@ -102,9 +98,7 @@ impl Scene {
     }
 
     fn host<R>(&mut self, f: impl FnOnce(&mut World) -> R) -> R {
-        self.world
-            .with_owner(f)
-            .expect("the scene's world is installed")
+        self.world.with_owner(f).expect("the scene's world is installed")
     }
 
     fn spawn_with(&mut self, animator: Animator3D) -> Entity {
@@ -137,12 +131,7 @@ fn kind_of(entity: Entity, name: &str) -> (StatusCode, u8) {
     let mut out = u8::MAX;
     // SAFETY: `name` holds `name.len()` readable bytes.
     let status = unsafe {
-        acacia_animator3d_parameter_kind(
-            entity.into(),
-            name.as_ptr(),
-            name.len() as i32,
-            Out::from(&mut out),
-        )
+        acacia_animator3d_parameter_kind(entity.into(), name.as_ptr(), name.len() as i32, Out::from(&mut out))
     };
     (status, out)
 }
@@ -192,14 +181,8 @@ fn a_bad_target_or_output_is_refused() {
 
     let name = "speed";
     // SAFETY: `name` is valid; the null output is what is under test.
-    let status = unsafe {
-        acacia_animator3d_parameter_kind(
-            plain.into(),
-            name.as_ptr(),
-            name.len() as i32,
-            Out::null(),
-        )
-    };
+    let status =
+        unsafe { acacia_animator3d_parameter_kind(plain.into(), name.as_ptr(), name.len() as i32, Out::null()) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out: null pointer");
 

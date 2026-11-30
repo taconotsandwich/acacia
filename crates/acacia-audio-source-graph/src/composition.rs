@@ -29,21 +29,17 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
         self.validate_structure()?;
         let mut graph = self.clone();
         for (name, value) in preset {
-            let node = graph.nodes.iter_mut().find(
-                |node| matches!(&node.kind, Kind::Input { name: input, .. } if input == name),
-            );
+            let node = graph
+                .nodes
+                .iter_mut()
+                .find(|node| matches!(&node.kind, Kind::Input { name: input, .. } if input == name));
             let Some(node) = node else {
                 return Err(GraphError::new(None, Some(name), "unknown preset input"));
             };
-            let Kind::Input {
-                signal, default, ..
-            } = &mut node.kind
-            else {
+            let Kind::Input { signal, default, .. } = &mut node.kind else {
                 unreachable!("input node")
             };
-            if value.signal() != *signal
-                || matches!(value, GraphValue::Float(value) if !value.is_finite())
-            {
+            if value.signal() != *signal || matches!(value, GraphValue::Float(value) if !value.is_finite()) {
                 return Err(GraphError::new(
                     Some(node.id),
                     Some(name),
@@ -77,11 +73,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
         let mut public_names = BTreeSet::new();
         for node in &self.nodes {
             if !used.insert(node.id) {
-                return Err(GraphError::new(
-                    Some(node.id),
-                    None,
-                    "duplicate parent node ID",
-                ));
+                return Err(GraphError::new(Some(node.id), None, "duplicate parent node ID"));
             }
             if let Kind::Input { name, .. } = &node.kind {
                 public_names.insert(name.clone());
@@ -95,33 +87,16 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 .find(|input| input.name == *name)
                 .ok_or_else(|| fail(Some(name), "unknown subgraph input"))?;
             if preset.contains_key(name) {
-                return Err(fail(
-                    Some(name),
-                    "input cannot have both a preset and a connection",
-                ));
+                return Err(fail(Some(name), "input cannot have both a preset and a connection"));
             }
             let pin = self
                 .nodes
                 .iter()
                 .find(|node| node.id == source.node)
-                .and_then(|node| {
-                    node.kind
-                        .output_pins()
-                        .into_iter()
-                        .find(|pin| pin.name == source.pin)
-                })
-                .ok_or_else(|| {
-                    GraphError::new(
-                        Some(source.node),
-                        Some(&source.pin),
-                        "parent output does not exist",
-                    )
-                })?;
+                .and_then(|node| node.kind.output_pins().into_iter().find(|pin| pin.name == source.pin))
+                .ok_or_else(|| GraphError::new(Some(source.node), Some(&source.pin), "parent output does not exist"))?;
             if pin.signal != input.signal {
-                return Err(fail(
-                    Some(name),
-                    "subgraph connection has a different signal type",
-                ));
+                return Err(fail(Some(name), "subgraph connection has a different signal type"));
             }
             bound.insert(input.source.node, source.clone());
         }
@@ -146,17 +121,11 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             let mut kind = node.kind.clone();
             if let Kind::Input { name, signal, .. } = &mut kind {
                 if matches!(signal, GraphSignal::Audio { .. }) {
-                    return Err(fail(
-                        Some(name),
-                        "subgraph audio input requires a connection",
-                    ));
+                    return Err(fail(Some(name), "subgraph audio input requires a connection"));
                 }
                 let public = format!("{namespace}.{name}");
                 if !super::validation::valid_name(&public) || !public_names.insert(public.clone()) {
-                    return Err(fail(
-                        Some(name),
-                        "composed input name is invalid or already exists",
-                    ));
+                    return Err(fail(Some(name), "composed input name is invalid or already exists"));
                 }
                 result.inputs.insert(name.clone(), public.clone());
                 *name = public;
@@ -186,10 +155,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             || self.connections.len() + connections.len() > super::MAX_GRAPH_CONNECTIONS
             || public_names.len() > super::MAX_GRAPH_INTERFACE_PINS
         {
-            return Err(fail(
-                None,
-                "composed graph exceeds node, connection, or input limits",
-            ));
+            return Err(fail(None, "composed graph exceeds node, connection, or input limits"));
         }
         let mut delays = 0u64;
         for node in self.nodes.iter().chain(&nodes) {

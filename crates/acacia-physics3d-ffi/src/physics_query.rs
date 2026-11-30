@@ -52,12 +52,10 @@ fn nonzero_vec3_from_ffi_checked(value: FfiVec3, name: &str) -> Result<Vec3, Sta
 }
 
 fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<Quat, StatusCode> {
-    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() || !value.w.is_finite()
-    {
+    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() || !value.w.is_finite() {
         return invalid_query(&format!("{name} must contain only finite values"));
     }
-    let length_squared =
-        value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
+    let length_squared = value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
     if !length_squared.is_finite() || length_squared <= 0.0 {
         return invalid_query(&format!("{name} must not be the zero quaternion"));
     }
@@ -100,10 +98,7 @@ fn validate_query(query: FfiPhysicsQuery) -> Result<(), StatusCode> {
     trigger_mode_from_ffi(query.trigger_mode).map(|_| ())
 }
 
-fn physics_query_filter(
-    world: &World,
-    query: FfiPhysicsQuery,
-) -> Result<PhysicsQueryFilter3D, StatusCode> {
+fn physics_query_filter(world: &World, query: FfiPhysicsQuery) -> Result<PhysicsQueryFilter3D, StatusCode> {
     let queries_hit_triggers = world
         .get_resource::<PhysicsConfig3D>()
         .map(|config| config.queries_hit_triggers)
@@ -161,11 +156,7 @@ pub extern "C" fn acacia_physics_get_gravity(out_gravity: Out<'_, FfiVec3>) -> S
         return report("out_gravity", ArgError::Null { len: None });
     }
 
-    match with_world(|world| {
-        world
-            .get_resource::<PhysicsConfig3D>()
-            .map(|config| config.gravity)
-    }) {
+    match with_world(|world| world.get_resource::<PhysicsConfig3D>().map(|config| config.gravity)) {
         Some(Some(gravity)) => {
             out_gravity.write(gravity.into());
             StatusCode::Ok
@@ -199,9 +190,7 @@ mod raycast;
 pub use raycast::{acacia_physics_raycast, acacia_physics_raycast_all};
 
 mod shapecast;
-pub use shapecast::{
-    acacia_physics_boxcast, acacia_physics_capsulecast, acacia_physics_spherecast,
-};
+pub use shapecast::{acacia_physics_boxcast, acacia_physics_capsulecast, acacia_physics_spherecast};
 
 mod overlap;
 pub use overlap::{

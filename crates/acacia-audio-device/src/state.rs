@@ -69,8 +69,7 @@ pub struct TrackedVoice {
     pub(crate) modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub(crate) oscillator: Option<acacia_audio_voice::voice::oscillator::OscillatorOptions>,
-    pub(crate) graph:
-        Option<acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl>,
+    pub(crate) graph: Option<acacia_audio_source_graph::runtime::replacement_control::VoiceGraphControl>,
     pub(crate) granular: Option<granular::TrackedGranular>,
     pub(crate) midi: Option<midi::TrackedMidi>,
     pub(crate) tape_speed: f32,
@@ -78,11 +77,10 @@ pub struct TrackedVoice {
         2 + acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) pcm: [Option<Arc<acacia_audio_pcm::Shared>>; acacia_audio_pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: acacia_audio_voice::voice::monitor::VoiceMonitor,
-    pub(crate) sends: [Option<acacia_audio_voice::voice::routing::VoiceSend>;
-        acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+    pub(crate) sends:
+        [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,
-    pub(crate) effects: [Option<acacia_audio_mixer_control::control::EffectControl>;
-        acacia_audio_effects::MAX_EFFECTS],
+    pub(crate) effects: [Option<acacia_audio_mixer_control::control::EffectControl>; acacia_audio_effects::MAX_EFFECTS],
     /// The clip behind the voice; a live stream has none.
     pub(crate) clip: Option<acacia_audio_core::AudioClip>,
     pub(crate) looping: bool,
@@ -98,10 +96,8 @@ pub struct AudioState {
     #[cfg(not(feature = "test-support"))]
     pub(crate) concurrency: crate::event::concurrency::SharedConcurrency,
     #[cfg(feature = "convolution")]
-    pending_voice_impulses: std::collections::BTreeMap<
-        (u32, usize),
-        acacia_audio_mixer_control::control::impulse_response::PendingImpulse,
-    >,
+    pending_voice_impulses:
+        std::collections::BTreeMap<(u32, usize), acacia_audio_mixer_control::control::impulse_response::PendingImpulse>,
     spatializers: spatializers::Spatializers,
     #[cfg(feature = "test-support")]
     pub tracked_voices: acacia_audio_core::memory::table::Table<VoiceId, TrackedVoice>,
@@ -114,11 +110,9 @@ pub struct AudioState {
     pub voice_pool: VoicePool,
     pub tracked_audio_sources: AudioSourceTracking,
     #[cfg(feature = "test-support")]
-    pub source_poses:
-        acacia_audio_core::memory::table::Table<AudioSourceKey, source_pose::SourcePose>,
+    pub source_poses: acacia_audio_core::memory::table::Table<AudioSourceKey, source_pose::SourcePose>,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) source_poses:
-        acacia_audio_core::memory::table::Table<AudioSourceKey, source_pose::SourcePose>,
+    pub(crate) source_poses: acacia_audio_core::memory::table::Table<AudioSourceKey, source_pose::SourcePose>,
     diagnostics: AudioDiagnostics,
     reclaim_rx: ReclaimReceiver,
     clock: Arc<DspClock>,
@@ -187,14 +181,10 @@ impl AudioState {
             .map(|control| control.memory.clone())
             .unwrap_or_default();
         let voice_pool = VoicePool::with_memory(
-            (config.virtual_voices as usize).clamp(
-                1,
-                acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES,
-            ),
+            (config.virtual_voices as usize).clamp(1, acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES),
             memory.clone(),
         );
-        let concurrency =
-            crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock), &memory)?;
+        let concurrency = crate::event::concurrency::SharedConcurrency::new(Arc::clone(&clock), &memory)?;
         let command_capture = Arc::default();
         let deadline_sink = Arc::new(command_sink::build_sink(
             &command_tx,
@@ -321,9 +311,7 @@ impl AudioState {
 
     /// The memory, render resources, processors, banks, clock and command
     /// sink a mixer control is built from.
-    pub fn mixer_parts(
-        &self,
-    ) -> acacia_audio_mixer_control::control::MixerParts<'_, crate::control_host::DeviceHost> {
+    pub fn mixer_parts(&self) -> acacia_audio_mixer_control::control::MixerParts<'_, crate::control_host::DeviceHost> {
         acacia_audio_mixer_control::control::MixerParts {
             memory: self.memory(),
             resources: self.render_resources(),
@@ -557,10 +545,7 @@ impl AudioState {
         self.diagnostics = diagnostics;
         self.reclaim_rx = reclaim_rx;
         self.voice_pool = VoicePool::with_memory(
-            (config.virtual_voices as usize).clamp(
-                1,
-                acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES,
-            ),
+            (config.virtual_voices as usize).clamp(1, acacia_audio_mixer::mixer::voice_table::MAX_VIRTUAL_VOICES),
             runtime_control.memory.clone(),
         );
         self.tracked_audio_sources.clear();

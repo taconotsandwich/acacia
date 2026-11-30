@@ -4,10 +4,7 @@ use glam::Vec3;
 fn approx_eq_mat4(a: &Mat4, b: &Mat4) -> bool {
     let a_cols = a.to_cols_array();
     let b_cols = b.to_cols_array();
-    a_cols
-        .iter()
-        .zip(b_cols.iter())
-        .all(|(x, y)| (x - y).abs() < 1e-5)
+    a_cols.iter().zip(b_cols.iter()).all(|(x, y)| (x - y).abs() < 1e-5)
 }
 
 fn make_identity_skeleton(bone_count: usize, parent_indices: Vec<i16>) -> Skeleton {
@@ -150,10 +147,7 @@ fn test_dual_quat_identity() {
         );
         // Dual should be (0,0,0,0) for zero translation.
         let dual_len = dual.length_squared();
-        assert!(
-            dual_len < 1e-5,
-            "bone {i} dual should be near zero, got {dual:?}"
-        );
+        assert!(dual_len < 1e-5, "bone {i} dual should be near zero, got {dual:?}");
     }
 }
 
@@ -173,8 +167,5 @@ fn skin_codec_round_trips_bind_correction() {
 
     assert_eq!(decoded.skeleton_id, skin.skeleton_id);
     assert_eq!(decoded.influences, skin.influences);
-    assert!(approx_eq_mat4(
-        &decoded.bind_correction[0],
-        &skin.bind_correction[0]
-    ));
+    assert!(approx_eq_mat4(&decoded.bind_correction[0], &skin.bind_correction[0]));
 }

@@ -35,11 +35,7 @@ struct Coverage {
 }
 
 pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
-    let shaders = build_shader_library(
-        &[(ID, SHADERS)],
-        &[acacia_shader_test_support::shader_backend(gpu)],
-    )
-    .unwrap();
+    let shaders = build_shader_library(&[(ID, SHADERS)], &[acacia_shader_test_support::shader_backend(gpu)]).unwrap();
     let layout = gpu
         .create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some(ID),
@@ -65,9 +61,7 @@ pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
     let module = gpu
         .create_shader_module(&ShaderModuleDescriptor {
             label: Some(ID),
-            package: shaders
-                .package(&VariantKey::new(ID, BTreeSet::new()))
-                .unwrap(),
+            package: shaders.package(&VariantKey::new(ID, BTreeSet::new())).unwrap(),
         })
         .unwrap();
     let pipeline = gpu
@@ -114,9 +108,7 @@ pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
         },
     );
     let pipeline_owner = app.world.resource_mut::<FeaturePipeline>();
-    let at = pipeline_owner
-        .feature_index("acacia::opaque_unlit")
-        .unwrap();
+    let at = pipeline_owner.feature_index("acacia::opaque_unlit").unwrap();
     pipeline_owner.insert_feature(
         at,
         Box::new(Diagnostic(Arc::new(Coverage {
@@ -146,23 +138,10 @@ pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
         covered += usize::from(pixel[0]);
         lit += usize::from(pixel[1]);
     }
-    assert_eq!(
-        covered, COVERED,
-        "actual split-alpha coverage must be 30 percent"
-    );
-    assert_eq!(
-        lit, covered,
-        "all participating pixels must receive irradiance"
-    );
-    assert!(
-        app.world
-            .resource_mut::<FeaturePipeline>()
-            .remove_feature(ID)
-    );
-    println!(
-        "SSS untimed coverage: {covered}/{} pixels, lit={lit}",
-        WIDTH * HEIGHT
-    );
+    assert_eq!(covered, COVERED, "actual split-alpha coverage must be 30 percent");
+    assert_eq!(lit, covered, "all participating pixels must receive irradiance");
+    assert!(app.world.resource_mut::<FeaturePipeline>().remove_feature(ID));
+    println!("SSS untimed coverage: {covered}/{} pixels, lit={lit}", WIDTH * HEIGHT);
 }
 
 struct Diagnostic(Arc<Coverage>);

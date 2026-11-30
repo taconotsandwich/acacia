@@ -8,8 +8,7 @@ fn file_recording_checkpoint_exposes_only_the_flushed_audio_and_timing_prefix() 
         sample_rate: 48_000,
         channels: 1,
     };
-    let mut prepared =
-        Prepared::new(&path, format, AudioFileRecordingOptions::default(), None).unwrap();
+    let mut prepared = Prepared::new(&path, format, AudioFileRecordingOptions::default(), None).unwrap();
     write_samples(
         &mut prepared.writer,
         &[0.25; 4],
@@ -36,8 +35,7 @@ fn file_recording_checkpoint_exposes_only_the_flushed_audio_and_timing_prefix() 
     )
     .unwrap();
     assert_eq!(hound::WavReader::open(&path).unwrap().duration(), 4);
-    let journal =
-        std::fs::read_to_string(super::super::AudioFileRecording::timing_path(&path)).unwrap();
+    let journal = std::fs::read_to_string(super::super::AudioFileRecording::timing_path(&path)).unwrap();
     assert_eq!(journal.lines().count(), 2);
     let last = serde_json::from_str::<Event>(journal.lines().last().unwrap()).unwrap();
     assert!(matches!(last, Event::Frames { read, .. } if read.frames == 4));
@@ -54,8 +52,7 @@ fn file_recording_journal_finalize_failure_is_reported_and_audio_is_closed() {
     let options = AudioFileRecordingOptions::default();
     let mut prepared = Prepared::new(&path, format, options, None).unwrap();
     // A read-only file accepts buffered bytes but rejects the final flush.
-    prepared.journal =
-        BufWriter::new(File::open(super::super::AudioFileRecording::timing_path(&path)).unwrap());
+    prepared.journal = BufWriter::new(File::open(super::super::AudioFileRecording::timing_path(&path)).unwrap());
     let (mut tap, subscription) = crate::subscribe(
         format,
         std::sync::Arc::new(acacia_audio_clock::DspClock::new(48_000)),

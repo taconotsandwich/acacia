@@ -19,8 +19,7 @@ const STEREO: &[u8] = include_bytes!("../../../decode/fixtures/stereo_audio.webm
 const VARIABLE_RATE: &[u8] = include_bytes!("../../../decode/fixtures/variable_frame_rate.webm");
 const DAMAGED: &[u8] = include_bytes!("../../../decode/fixtures/damaged.webm");
 const TRUNCATED: &[u8] = include_bytes!("../../../decode/fixtures/truncated.webm");
-const OVERSIZED_METADATA: &[u8] =
-    include_bytes!("../../../decode/fixtures/oversized_metadata.webm");
+const OVERSIZED_METADATA: &[u8] = include_bytes!("../../../decode/fixtures/oversized_metadata.webm");
 
 const OPERATION_BUDGET: Duration = Duration::from_secs(5);
 const MAX_SOURCE_READS: usize = 256;
@@ -53,8 +52,7 @@ impl VideoSource for BudgetSource {
     }
 
     fn read_at(&self, offset: u64, buffer: &mut [u8]) -> Result<usize, VideoError> {
-        self.largest_request
-            .fetch_max(buffer.len(), Ordering::Relaxed);
+        self.largest_request.fetch_max(buffer.len(), Ordering::Relaxed);
         let read = self.reads.fetch_add(1, Ordering::Relaxed) + 1;
         if read > MAX_SOURCE_READS {
             return Err(VideoError::Source(SOURCE_BUDGET_EXHAUSTED.into()));
@@ -69,9 +67,7 @@ impl VideoSource for BudgetSource {
         if self
             .bytes_read
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
-                current
-                    .checked_add(count)
-                    .filter(|total| *total <= MAX_SOURCE_BYTES)
+                current.checked_add(count).filter(|total| *total <= MAX_SOURCE_BYTES)
             })
             .is_err()
         {
@@ -92,10 +88,7 @@ struct FrameFact {
 #[derive(Debug)]
 enum DecodeOutcome {
     Finished(Vec<FrameFact>),
-    Failed {
-        frames: Vec<FrameFact>,
-        error: VideoError,
-    },
+    Failed { frames: Vec<FrameFact>, error: VideoError },
 }
 
 struct Evidence {
@@ -125,15 +118,11 @@ fn bounded<T: Send + 'static>(name: &str, run: impl FnOnce() -> T + Send + 'stat
         .expect("spawn hostile-media operation");
     match receiver.recv_timeout(OPERATION_BUDGET) {
         Ok(measured) => {
-            worker
-                .join()
-                .expect("hostile-media operation does not panic");
+            worker.join().expect("hostile-media operation does not panic");
             measured
         }
         Err(mpsc::RecvTimeoutError::Disconnected) => {
-            worker
-                .join()
-                .expect("hostile-media operation does not panic");
+            worker.join().expect("hostile-media operation does not panic");
             unreachable!("a successful worker sends before disconnecting")
         }
         Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -145,9 +134,7 @@ fn bounded<T: Send + 'static>(name: &str, run: impl FnOnce() -> T + Send + 'stat
 fn run_case(name: &str, bytes: Vec<u8>, dimensions: (u32, u32), decode_audio: bool) -> Evidence {
     let source = BudgetSource::new(bytes);
     let worker_source = Arc::clone(&source);
-    let measured = bounded(name, move || {
-        decode_to_end(worker_source, dimensions, decode_audio)
-    });
+    let measured = bounded(name, move || decode_to_end(worker_source, dimensions, decode_audio));
     Evidence {
         outcome: measured.output,
         source,
@@ -155,19 +142,9 @@ fn run_case(name: &str, bytes: Vec<u8>, dimensions: (u32, u32), decode_audio: bo
     }
 }
 
-fn decode_to_end(
-    source: Arc<BudgetSource>,
-    dimensions: (u32, u32),
-    decode_audio: bool,
-) -> DecodeOutcome {
-    let registry = BackendRegistry::new(vec![Arc::new(Av1Backend)])
-        .expect("software AV1 is a terminal backend");
-    let mut request = DecodeRequest::new(
-        VideoCodec::Av1,
-        VideoContainer::WebM,
-        dimensions.0,
-        dimensions.1,
-    );
+fn decode_to_end(source: Arc<BudgetSource>, dimensions: (u32, u32), decode_audio: bool) -> DecodeOutcome {
+    let registry = BackendRegistry::new(vec![Arc::new(Av1Backend)]).expect("software AV1 is a terminal backend");
+    let mut request = DecodeRequest::new(VideoCodec::Av1, VideoContainer::WebM, dimensions.0, dimensions.1);
     if decode_audio {
         request = request.with_audio(Some(VideoAudioCodec::Opus));
     }
@@ -191,9 +168,7 @@ fn decode_to_end(
                 pts: frame.pts,
                 duration: frame.duration,
                 bytes: match &frame.payload {
-                    FramePayload::Yuv420Planar(planes) => {
-                        planes.y.len() + planes.u.len() + planes.v.len()
-                    }
+                    FramePayload::Yuv420Planar(planes) => planes.y.len() + planes.u.len() + planes.v.len(),
                 },
             }),
             Ok(Some(_)) => panic!("hostile media produced more than {MAX_FRAMES} frames"),
@@ -277,10 +252,7 @@ fn hostile_dimensions_are_refused_before_proportional_allocation() {
     assert_bounded(&probe_refusal);
     assert_eq!(probe_refusal.source.reads.load(Ordering::Relaxed), 0);
     let message = unsupported(&probe_refusal);
-    assert!(
-        message.contains("10000x10000 exceeds 7680x4320"),
-        "{message}"
-    );
+    assert!(message.contains("10000x10000 exceeds 7680x4320"), "{message}");
 
     let header_refusal = run_case("dimension-header", bytes, (64, 64), false);
     assert_bounded(&header_refusal);
@@ -309,9 +281,11 @@ fn hostile_timestamps_remain_finite_monotonic_and_terminate() {
             panic!("{name} did not terminate cleanly: {:?}", evidence.outcome);
         };
         assert_eq!(frames.len(), 2, "{name} lost or repeated a packet");
-        assert!(frames.iter().all(|frame| {
-            frame.pts.is_finite() && frame.duration.is_finite() && frame.duration > 0.0
-        }));
+        assert!(
+            frames
+                .iter()
+                .all(|frame| { frame.pts.is_finite() && frame.duration.is_finite() && frame.duration > 0.0 })
+        );
         assert!(
             frames.windows(2).all(|pair| pair[1].pts > pair[0].pts),
             "{name} escaped timeline repair: {frames:?}"
@@ -384,12 +358,7 @@ fn packet_and_header_truncation_have_distinct_named_errors() {
 
 #[test]
 fn oversized_metadata_is_refused_from_its_declared_length() {
-    let evidence = run_case(
-        "oversized-metadata",
-        OVERSIZED_METADATA.to_vec(),
-        (64, 64),
-        false,
-    );
+    let evidence = run_case("oversized-metadata", OVERSIZED_METADATA.to_vec(), (64, 64), false);
     assert_bounded(&evidence);
     let message = unsupported(&evidence);
     assert!(
@@ -408,10 +377,7 @@ fn oversized_metadata_is_refused_from_its_declared_length() {
 
 #[test]
 fn failed_file_open_releases_the_worker_lease_and_source() {
-    let path = std::env::temp_dir().join(format!(
-        "acacia-video-hostile-worker-{}.webm",
-        std::process::id()
-    ));
+    let path = std::env::temp_dir().join(format!("acacia-video-hostile-worker-{}.webm", std::process::id()));
     std::fs::write(&path, ebml::truncate_mid_header(SILENT)).expect("write hostile file");
     let file = FileSource::open(&path).expect("open hostile file source");
     let weak = Arc::downgrade(&file);
@@ -434,22 +400,13 @@ fn failed_file_open_releases_the_worker_lease_and_source() {
     let measured = bounded("worker-open", move || {
         StreamState::for_clip(clip, &worker_budget).map(drop)
     });
-    let error = measured
-        .output
-        .expect_err("hostile source does not open a stream");
+    let error = measured.output.expect_err("hostile source does not open a stream");
     let VideoError::Unsupported(message) = error else {
         panic!("caller received {error}, expected an unsupported-media VideoError");
     };
     assert!(message.contains("read WebM header"), "{message}");
-    assert_eq!(
-        decode_budget.live_decoders(),
-        0,
-        "no worker retains a lease"
-    );
-    assert!(
-        weak.upgrade().is_none(),
-        "no worker retains the file source"
-    );
+    assert_eq!(decode_budget.live_decoders(), 0, "no worker retains a lease");
+    assert!(weak.upgrade().is_none(), "no worker retains the file source");
     assert!(measured.largest_allocation <= max_frame_bytes());
     std::fs::remove_file(&path).expect("remove hostile file after its handle closes");
 }

@@ -149,8 +149,7 @@ pub use console::{
 pub(crate) use diagnostics::component_descriptor_matches_name;
 pub use diagnostics::editor_diagnostics_for_nodes;
 pub use dimensions::{
-    NodeDimension, component_attaches_to, component_dimension_label, dimension_label,
-    transform_section_title,
+    NodeDimension, component_attaches_to, component_dimension_label, dimension_label, transform_section_title,
 };
 pub use error::EditorStateError;
 pub use extensions::{SnapshotExtension, SnapshotExtensions};
@@ -163,47 +162,37 @@ pub(crate) use field_hints::{field_label, foldout_key, ordered, place_in_foldout
 pub(crate) use field_kinds::LAYER_COUNT;
 pub(crate) use field_kinds::editor_kind_for_field;
 pub use field_kinds::{
-    asset_type_for_field, editor_kind_for_descriptor_field, flags_attribute_names,
-    format_layer_mask_summary, inspector_attribute_keys, resolve_layer_names,
+    asset_type_for_field, editor_kind_for_descriptor_field, flags_attribute_names, format_layer_mask_summary,
+    inspector_attribute_keys, resolve_layer_names,
 };
 pub(crate) use field_kinds::{reference_picker_display, reference_type_option_values};
 pub use field_path::ComponentArrayOp;
-pub(crate) use field_path::{
-    FieldPathSeg, default_value_for_type, parse_field_path, resolve_leaf_type,
-};
+pub(crate) use field_path::{FieldPathSeg, default_value_for_type, parse_field_path, resolve_leaf_type};
 #[cfg(test)]
 use field_path::{array_at_path, set_field_path_value};
 pub(crate) use field_values::parse_component_field_value;
 pub(crate) use held_world_command::{HeldScriptChange, HeldWorldCommand};
 pub(crate) use inspector::collapsed_foldouts;
-pub use inspector::{
-    DropPosition, InspectorField, InspectorSection, SectionKind, is_transform_group,
-};
+pub use inspector::{DropPosition, InspectorField, InspectorSection, SectionKind, is_transform_group};
 #[cfg(test)]
 use inspector_rows::editor_kind_for_script_value;
 use node_instances::ExpansionMeta;
 pub use node_model::Node;
 pub use node_placement::NewNodeParent;
 pub use reference_field_commands::{
-    SerializedReferenceEditorMetadata, SerializedReferenceFieldValue,
-    SerializedReferenceTypeDefaults,
+    SerializedReferenceEditorMetadata, SerializedReferenceFieldValue, SerializedReferenceTypeDefaults,
 };
 use revised::Revised;
 pub(crate) use script_model::MANAGED_SCRIPT_KEY_PREFIX;
-pub use script_model::{
-    ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension, script_attaches_to,
-};
-pub use skeleton_view::{
-    SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView, SkeletonPreviewMode,
-};
+pub use script_model::{ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension, script_attaches_to};
+pub use skeleton_view::{SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView, SkeletonPreviewMode};
 pub use snapshot::{ComponentReferenceValues, EditorDirtyState, EditorPanelSnapshot};
 pub use snapshot_handle::{PublishedSnapshot, SnapshotHandle};
 pub use tool::{BuiltinTool, ToolEntry, ToolIcon, ToolId, ToolSet};
 pub use views::{
-    AnimationKeyView, AnimationLaneView, AnimationPanelView, AnimationPreviewView,
-    ClipSourceAction, ClipSourceView, TimelineClipView, TimelineFieldView, TimelineKeyView,
-    TimelineMarkerView, TimelinePanelView, TimelinePreviewSnapshot, TimelineSampleEdit,
-    TimelineSampleValue, TimelineTrackView,
+    AnimationKeyView, AnimationLaneView, AnimationPanelView, AnimationPreviewView, ClipSourceAction, ClipSourceView,
+    TimelineClipView, TimelineFieldView, TimelineKeyView, TimelineMarkerView, TimelinePanelView,
+    TimelinePreviewSnapshot, TimelineSampleEdit, TimelineSampleValue, TimelineTrackView,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -345,8 +334,7 @@ impl Default for EditorState {
 impl EditorState {
     pub fn mark_world_saved(&mut self) {
         self.saved_nodes = self.nodes.clone();
-        self.console_entries
-            .push(ConsoleEntry::info("World saved.", "project"));
+        self.console_entries.push(ConsoleEntry::info("World saved.", "project"));
         self.viewport_status = "World saved.".to_string();
     }
 }

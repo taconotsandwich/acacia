@@ -15,11 +15,7 @@ fn attach_world_document(state: &mut EditorState) {
 fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
     ScriptBehaviorEntry::managed(
         full_name.to_string(),
-        full_name
-            .rsplit('.')
-            .next()
-            .unwrap_or(full_name)
-            .to_string(),
+        full_name.rsplit('.').next().unwrap_or(full_name).to_string(),
         1,
         0,
         ScriptDimension::General,
@@ -43,16 +39,12 @@ fn dimensional_component_manifest() -> DescriptorManifest {
         )
     };
     let mut manifest = DescriptorManifest::new();
-    manifest.components.push(mk(
-        "acacia.test.AnyThing",
-        "AnyThing",
-        ComponentDimension::Any,
-    ));
-    manifest.components.push(mk(
-        "acacia.test.TwoDThing",
-        "TwoDThing",
-        ComponentDimension::Requires2D,
-    ));
+    manifest
+        .components
+        .push(mk("acacia.test.AnyThing", "AnyThing", ComponentDimension::Any));
+    manifest
+        .components
+        .push(mk("acacia.test.TwoDThing", "TwoDThing", ComponentDimension::Requires2D));
     manifest.components.push(mk(
         "acacia.test.ThreeDThing",
         "ThreeDThing",
@@ -65,11 +57,7 @@ fn general_world(node_id: &str) -> EditorState {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
     state.set_component_manifest(dimensional_component_manifest());
-    state.set_nodes(vec![Node::new_with_dimension(
-        node_id,
-        "Logic",
-        NodeDimension::General,
-    )]);
+    state.set_nodes(vec![Node::new_with_dimension(node_id, "Logic", NodeDimension::General)]);
     state
 }
 
@@ -112,18 +100,11 @@ fn dimensional_node_inspector_keeps_its_transform_section() {
 
 #[test]
 fn dimensional_transform_section_titles_use_concrete_type_names() {
-    for (dimension, expected_title) in [
-        (NodeDimension::D2, "Transform2D"),
-        (NodeDimension::D3, "Transform3D"),
-    ] {
+    for (dimension, expected_title) in [(NodeDimension::D2, "Transform2D"), (NodeDimension::D3, "Transform3D")] {
         let node_id = Uuid::new_v4().to_string();
         let mut state = EditorState::default();
         attach_world_document(&mut state);
-        state.set_nodes(vec![Node::new_with_dimension(
-            &node_id,
-            expected_title,
-            dimension,
-        )]);
+        state.set_nodes(vec![Node::new_with_dimension(&node_id, expected_title, dimension)]);
         state.select_node(&node_id);
 
         let transform_section = state
@@ -143,14 +124,8 @@ fn component_attaches_to_enforces_general_accepts_only_any() {
     assert!(component_attaches_to(ComponentDimension::Any, General));
     assert!(component_attaches_to(ComponentDimension::Any, D2));
     assert!(component_attaches_to(ComponentDimension::Any, D3));
-    assert!(!component_attaches_to(
-        ComponentDimension::Requires2D,
-        General
-    ));
-    assert!(!component_attaches_to(
-        ComponentDimension::Requires3D,
-        General
-    ));
+    assert!(!component_attaches_to(ComponentDimension::Requires2D, General));
+    assert!(!component_attaches_to(ComponentDimension::Requires3D, General));
     assert!(component_attaches_to(ComponentDimension::Requires2D, D2));
     assert!(!component_attaches_to(ComponentDimension::Requires2D, D3));
     assert!(component_attaches_to(ComponentDimension::Requires3D, D3));
@@ -282,10 +257,8 @@ fn frameable_node_id_walks_up_to_nearest_dimensional_ancestor() {
     attach_world_document(&mut state);
     state.set_nodes(vec![
         Node::new(&cube, "Cube"),
-        Node::new_with_dimension(&logic, "Logic", NodeDimension::General)
-            .with_parent_id(Some(cube.clone())),
-        Node::new_with_dimension(&inner, "Inner", NodeDimension::General)
-            .with_parent_id(Some(logic.clone())),
+        Node::new_with_dimension(&logic, "Logic", NodeDimension::General).with_parent_id(Some(cube.clone())),
+        Node::new_with_dimension(&inner, "Inner", NodeDimension::General).with_parent_id(Some(logic.clone())),
     ]);
 
     assert_eq!(state.frameable_node_id(&inner), Some(cube));
@@ -301,8 +274,7 @@ fn frameable_node_id_is_none_for_general_rooted_logic_file() {
     attach_world_document(&mut state);
     state.set_nodes(vec![
         Node::new_with_dimension(&root, "Root", NodeDimension::General),
-        Node::new_with_dimension(&child, "Child", NodeDimension::General)
-            .with_parent_id(Some(root.clone())),
+        Node::new_with_dimension(&child, "Child", NodeDimension::General).with_parent_id(Some(root.clone())),
     ]);
 
     assert_eq!(state.frameable_node_id(&child), None);

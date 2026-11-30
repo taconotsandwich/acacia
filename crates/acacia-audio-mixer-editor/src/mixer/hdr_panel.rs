@@ -10,15 +10,13 @@ use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text,
-};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text};
 
 use super::console::MixSource;
 use super::console_panel::page_source;
 use super::hdr::{
-    NO_GAME, live_window_text, parse_release_mode, plan_remove_window, plan_set_window,
-    send_window, window_of, window_view_text, windows_text,
+    NO_GAME, live_window_text, parse_release_mode, plan_remove_window, plan_set_window, send_window, window_of,
+    window_view_text, windows_text,
 };
 use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
 use acacia_audio_session_editor::catalog::load_mixer;
@@ -104,9 +102,9 @@ impl HdrPanel {
     fn check_game(&mut self) -> Result<(), String> {
         let source = page_source(&mut self.source)?;
         source.update();
-        self.live = source.observation().map_or(NO_GAME.to_string(), |seen| {
-            live_window_text(&seen.snapshot, self.bus())
-        });
+        self.live = source
+            .observation()
+            .map_or(NO_GAME.to_string(), |seen| live_window_text(&seen.snapshot, self.bus()));
         source.refusal().map_or(Ok(()), Err)
     }
 

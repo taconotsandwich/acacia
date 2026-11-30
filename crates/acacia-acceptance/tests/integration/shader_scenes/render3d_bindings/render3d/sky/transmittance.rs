@@ -10,10 +10,7 @@ pub fn qualify(gpu: &GpuDevice) {
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             for forward in [false, true] {
-                for (altitude, role) in [
-                    (0.0, AtmosphereLight::Primary),
-                    (20_000.0, AtmosphereLight::Secondary),
-                ] {
+                for (altitude, role) in [(0.0, AtmosphereLight::Primary), (20_000.0, AtmosphereLight::Secondary)] {
                     let scene = SurfaceScene {
                         base_color: [0.5, 0.5, 0.5, 1.0],
                         samples,
@@ -27,12 +24,7 @@ pub fn qualify(gpu: &GpuDevice) {
                     let renderer = || SurfaceRenderer::new(gpu, &shaders, samples);
                     let actual = renderer().render(&scene, false);
                     let reference = renderer().render(&scene, true);
-                    let error = actual
-                        .iter()
-                        .zip(reference)
-                        .map(|(a, b)| a.abs_diff(b))
-                        .max()
-                        .unwrap();
+                    let error = actual.iter().zip(reference).map(|(a, b)| a.abs_diff(b)).max().unwrap();
                     eprintln!(
                         "atmosphere tint {samples}x scale={scale} forward={forward} altitude={altitude}: {actual:?} reference={reference:?} error={error}"
                     );
@@ -76,12 +68,10 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                         let mut renderer = SurfaceRenderer::new(gpu, &shaders, samples);
                         renderer.render_pixels(&scene, false, |app| {
                             app.world
-                                .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(
-                                    |(camera,)| {
-                                        camera.zone_layers = layers;
-                                        camera.clear_mode = CameraClearMode::Sky;
-                                    },
-                                );
+                                .query_each_mut::<(&mut Camera3D,), acacia_ecs::Active, ()>(|(camera,)| {
+                                    camera.zone_layers = layers;
+                                    camera.clear_mode = CameraClearMode::Sky;
+                                });
                             if zoned {
                                 let parameter = Value::Table(
                                     [
@@ -93,20 +83,13 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 );
                                 let document = Value::Table(
                                     [
-                                        (
-                                            "type".into(),
-                                            Value::String("acacia.zone.zoneprofile".into()),
-                                        ),
+                                        ("type".into(), Value::String("acacia.zone.zoneprofile".into())),
                                         (
                                             "overrides".into(),
                                             Value::Table(
                                                 [(
                                                     "acacia.environment.Atmosphere".into(),
-                                                    Value::Table(
-                                                        [("haze".into(), parameter)]
-                                                            .into_iter()
-                                                            .collect(),
-                                                    ),
+                                                    Value::Table([("haze".into(), parameter)].into_iter().collect()),
                                                 )]
                                                 .into_iter()
                                                 .collect(),
@@ -147,29 +130,17 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                     },
                                 );
                             } else {
-                                app.world
-                                    .query_each_mut::<(&mut Atmosphere,), acacia_ecs::Active, ()>(
-                                        |(atmosphere,)| {
-                                            atmosphere.haze = if layers == 1 { 4.0 } else { 1.0 }
-                                        },
-                                    );
+                                app.world.query_each_mut::<(&mut Atmosphere,), acacia_ecs::Active, ()>(
+                                    |(atmosphere,)| atmosphere.haze = if layers == 1 { 4.0 } else { 1.0 },
+                                );
                             }
-                            app.world
-                                .resource_mut::<RenderPipeline>()
-                                .shape_for(Some(path));
+                            app.world.resource_mut::<RenderPipeline>().shape_for(Some(path));
                         })
                     };
                     let actual = render(true);
                     let expected = render(false);
-                    let worst = actual
-                        .iter()
-                        .zip(&expected)
-                        .map(|(a, b)| a.abs_diff(*b))
-                        .max()
-                        .unwrap();
-                    eprintln!(
-                        "zoned frame {path:?} samples={samples} scale={scale} layers={layers}: error={worst}"
-                    );
+                    let worst = actual.iter().zip(&expected).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+                    eprintln!("zoned frame {path:?} samples={samples} scale={scale} layers={layers}: error={worst}");
                     assert_eq!(worst, 0, "camera zone must match the authored atmosphere");
                 }
             }

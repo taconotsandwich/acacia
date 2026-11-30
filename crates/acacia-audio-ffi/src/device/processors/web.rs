@@ -31,11 +31,7 @@ pub unsafe fn register_web_audio_dsp(
     managed: u32,
     output: usize,
 ) -> i32 {
-    if output == 0
-        || managed == 0
-        || count as usize > MAX_DSP_PARAMETERS
-        || (count != 0 && parameters == 0)
-    {
+    if output == 0 || managed == 0 || count as usize > MAX_DSP_PARAMETERS || (count != 0 && parameters == 0) {
         return value::invalid("invalid managed DSP registration") as i32;
     }
     // SAFETY: the caller passes `name` readable for `name_len` bytes, as this
@@ -49,12 +45,7 @@ pub unsafe fn register_web_audio_dsp(
     } else {
         // SAFETY: the caller passes `count` readable parameters, as this
         // export's contract states.
-        unsafe {
-            std::slice::from_raw_parts(
-                parameters as *const sdk::FfiAudioProcessorParameter,
-                count as usize,
-            )
-        }
+        unsafe { std::slice::from_raw_parts(parameters as *const sdk::FfiAudioProcessorParameter, count as usize) }
     };
     let capacity = input
         .iter()
@@ -66,8 +57,7 @@ pub unsafe fn register_web_audio_dsp(
         return value::invalid("managed processor data capacity exceeds the limit") as i32;
     }
     let result = change(|registry, audio| {
-        let mut context =
-            Context::new(managed, 0, capacity, u32::from(count != 0), audio.memory())?;
+        let mut context = Context::new(managed, 0, capacity, u32::from(count != 0), audio.memory())?;
         let descriptor = sdk::FfiAudioDspDescriptor {
             processor: context.descriptor(true),
             parameters: parameters as *const sdk::FfiAudioProcessorParameter,

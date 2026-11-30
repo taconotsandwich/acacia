@@ -54,8 +54,8 @@ impl TextureFormat {
     #[must_use]
     pub const fn supports_buffer_copy(self, aspect: TextureAspect, side: TextureCopySide) -> bool {
         let depth_plane = matches!(aspect, TextureAspect::All | TextureAspect::DepthOnly);
-        let undefined_depth_layout = matches!(self, Self::Depth24Plus)
-            || (matches!(self, Self::Depth24PlusStencil8) && depth_plane);
+        let undefined_depth_layout =
+            matches!(self, Self::Depth24Plus) || (matches!(self, Self::Depth24PlusStencil8) && depth_plane);
         if undefined_depth_layout {
             return false;
         }
@@ -85,33 +85,17 @@ impl TextureFormat {
     #[must_use]
     pub const fn view_family(self) -> TextureFormatFamily {
         let (linear, srgb) = match self {
-            Self::Rgba8Unorm | Self::Rgba8UnormSrgb => {
-                (Self::Rgba8Unorm, Some(Self::Rgba8UnormSrgb))
-            }
-            Self::Bgra8Unorm | Self::Bgra8UnormSrgb => {
-                (Self::Bgra8Unorm, Some(Self::Bgra8UnormSrgb))
-            }
-            Self::Bc1RgbaUnorm | Self::Bc1RgbaUnormSrgb => {
-                (Self::Bc1RgbaUnorm, Some(Self::Bc1RgbaUnormSrgb))
-            }
-            Self::Bc2RgbaUnorm | Self::Bc2RgbaUnormSrgb => {
-                (Self::Bc2RgbaUnorm, Some(Self::Bc2RgbaUnormSrgb))
-            }
-            Self::Bc3RgbaUnorm | Self::Bc3RgbaUnormSrgb => {
-                (Self::Bc3RgbaUnorm, Some(Self::Bc3RgbaUnormSrgb))
-            }
-            Self::Bc7RgbaUnorm | Self::Bc7RgbaUnormSrgb => {
-                (Self::Bc7RgbaUnorm, Some(Self::Bc7RgbaUnormSrgb))
-            }
-            Self::Etc2Rgb8Unorm | Self::Etc2Rgb8UnormSrgb => {
-                (Self::Etc2Rgb8Unorm, Some(Self::Etc2Rgb8UnormSrgb))
-            }
+            Self::Rgba8Unorm | Self::Rgba8UnormSrgb => (Self::Rgba8Unorm, Some(Self::Rgba8UnormSrgb)),
+            Self::Bgra8Unorm | Self::Bgra8UnormSrgb => (Self::Bgra8Unorm, Some(Self::Bgra8UnormSrgb)),
+            Self::Bc1RgbaUnorm | Self::Bc1RgbaUnormSrgb => (Self::Bc1RgbaUnorm, Some(Self::Bc1RgbaUnormSrgb)),
+            Self::Bc2RgbaUnorm | Self::Bc2RgbaUnormSrgb => (Self::Bc2RgbaUnorm, Some(Self::Bc2RgbaUnormSrgb)),
+            Self::Bc3RgbaUnorm | Self::Bc3RgbaUnormSrgb => (Self::Bc3RgbaUnorm, Some(Self::Bc3RgbaUnormSrgb)),
+            Self::Bc7RgbaUnorm | Self::Bc7RgbaUnormSrgb => (Self::Bc7RgbaUnorm, Some(Self::Bc7RgbaUnormSrgb)),
+            Self::Etc2Rgb8Unorm | Self::Etc2Rgb8UnormSrgb => (Self::Etc2Rgb8Unorm, Some(Self::Etc2Rgb8UnormSrgb)),
             Self::Etc2Rgb8A1Unorm | Self::Etc2Rgb8A1UnormSrgb => {
                 (Self::Etc2Rgb8A1Unorm, Some(Self::Etc2Rgb8A1UnormSrgb))
             }
-            Self::Etc2Rgba8Unorm | Self::Etc2Rgba8UnormSrgb => {
-                (Self::Etc2Rgba8Unorm, Some(Self::Etc2Rgba8UnormSrgb))
-            }
+            Self::Etc2Rgba8Unorm | Self::Etc2Rgba8UnormSrgb => (Self::Etc2Rgba8Unorm, Some(Self::Etc2Rgba8UnormSrgb)),
             Self::Astc {
                 block,
                 channel: AstcChannel::Unorm,

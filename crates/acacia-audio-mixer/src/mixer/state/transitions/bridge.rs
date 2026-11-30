@@ -15,9 +15,7 @@ pub(super) fn refresh(group: &mut VoiceTransition, graph: &BusGraph, sample: u64
     let bridge = group.bridge.as_mut().expect("bridge transition");
     if let Some(previous) = bridge.last_sample {
         if bridge.running {
-            bridge.remaining = bridge
-                .remaining
-                .saturating_sub(sample.saturating_sub(previous));
+            bridge.remaining = bridge.remaining.saturating_sub(sample.saturating_sub(previous));
         }
         bridge.last_sample = Some(sample);
     }
@@ -44,9 +42,7 @@ impl MixerEngine {
             if !bridge.start.primed() || free == 0 {
                 return false;
             }
-            let mut voice = group.voices[bridge.slot]
-                .take()
-                .expect("prepared bridge voice");
+            let mut voice = group.voices[bridge.slot].take().expect("prepared bridge voice");
             voice.group_start = Some(Arc::clone(&bridge.start));
             bridge.last_sample = Some(sample);
             bridge.running = playing;
@@ -60,10 +56,7 @@ impl MixerEngine {
         }
         let ready = group.start.primed() || group.start.cancelled();
         let capacity = free >= group.voices.iter().flatten().count();
-        if !bridge.fading
-            && (group.late_policy == crate::TransitionLatePolicy::KeepDeadline
-                || (ready && capacity))
-        {
+        if !bridge.fading && (group.late_policy == crate::TransitionLatePolicy::KeepDeadline || (ready && capacity)) {
             bridge.fading = true;
             if let Some(voice) = self.active_voices.get_mut(&bridge.voice) {
                 voice.transition_out = true;

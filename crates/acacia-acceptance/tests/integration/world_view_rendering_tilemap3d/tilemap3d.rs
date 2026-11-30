@@ -56,10 +56,7 @@ fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
     let mut tile_data = TileData3D::new();
     for x in 0..3 {
         tile_data
-            .set_tile(
-                IVec3::new(x, 0, 0),
-                TileCell3D::new(1, CellOrientation::IDENTITY),
-            )
+            .set_tile(IVec3::new(x, 0, 0), TileCell3D::new(1, CellOrientation::IDENTITY))
             .unwrap();
     }
     record_import_output(
@@ -94,12 +91,7 @@ fn viewport_world_draws_a_tilemap3d_from_the_project_import_store() {
     loop {
         renderer.render();
         let queued = batches(&renderer).len();
-        let uploaded = renderer
-            .app
-            .world
-            .resource::<StaticInstanceBatches>()
-            .draws()
-            .count();
+        let uploaded = renderer.app.world.resource::<StaticInstanceBatches>().draws().count();
         if queued > 0 && (!renderer.gpu_ready() || uploaded == queued) {
             break;
         }

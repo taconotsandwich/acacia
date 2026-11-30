@@ -1,8 +1,8 @@
 use super::GraphSurfaceState;
 use crate::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use crate::graph_projection::{
-    GraphPointPlane, GraphProjection, GraphProjector, GraphRect, GraphVariableTypeProjection,
-    graph_bounds, graph_point_plane, graph_variable_types,
+    GraphPointPlane, GraphProjection, GraphProjector, GraphRect, GraphVariableTypeProjection, graph_bounds,
+    graph_point_plane, graph_variable_types,
 };
 use crate::session::GraphEditing;
 use acacia_editor::session::EditorSession;
@@ -37,10 +37,7 @@ pub struct GraphPanel {
 }
 
 impl GraphSurfaceState {
-    pub fn project_session(
-        &self,
-        session: &mut EditorSession,
-    ) -> Result<Option<GraphPanel>, String> {
+    pub fn project_session(&self, session: &mut EditorSession) -> Result<Option<GraphPanel>, String> {
         let Some(snapshot) = session.graphs().graph_snapshot() else {
             self.clear_document();
             return Ok(None);
@@ -48,10 +45,7 @@ impl GraphSurfaceState {
         self.reconcile_menus(session);
         let pending = self.view.borrow().pending_port.clone();
         let document = snapshot.region_document();
-        if self
-            .last_origin
-            .get()
-            .is_some_and(|(id, _)| id != snapshot.asset_id)
+        if self.last_origin.get().is_some_and(|(id, _)| id != snapshot.asset_id)
             || !document
                 .nodes
                 .iter()
@@ -74,8 +68,7 @@ impl GraphSurfaceState {
             self.last_origin.set(None);
         }
         let pan = reconcile_graph_origin_shift(self, session, &snapshot, projection.origin);
-        let has_content =
-            !document.nodes.is_empty() || !document.groups.is_empty() || !document.notes.is_empty();
+        let has_content = !document.nodes.is_empty() || !document.groups.is_empty() || !document.notes.is_empty();
         let content = if has_content {
             let bounds = graph_bounds(&document, snapshot.schema.as_deref());
             GraphRect {
@@ -152,14 +145,9 @@ pub fn reconcile_graph_origin_shift(
 }
 
 pub fn project_graph_snapshot(snapshot: &GraphEditorSnapshot) -> Result<GraphProjection, String> {
-    let selected = snapshot
-        .view
-        .selection
-        .iter()
-        .copied()
-        .collect::<HashSet<_>>();
-    let mut projection = GraphProjector::new(snapshot.schema.as_deref())
-        .project(&snapshot.region_document(), &selected)?;
+    let selected = snapshot.view.selection.iter().copied().collect::<HashSet<_>>();
+    let mut projection =
+        GraphProjector::new(snapshot.schema.as_deref()).project(&snapshot.region_document(), &selected)?;
     projection.add_document_rows(&snapshot.document, snapshot.schema.as_deref());
     Ok(projection)
 }
@@ -189,27 +177,16 @@ pub fn project_node_preview(
 fn breadcrumbs(snapshot: &GraphEditorSnapshot) -> Vec<GraphCrumb> {
     let path = &snapshot.view.region;
     let inner = path.iter().enumerate().map(|(index, id)| GraphCrumb {
-        label: snapshot
-            .document
-            .node(*id)
-            .map_or_else(String::new, |node| {
-                let declared = snapshot
-                    .schema
-                    .as_deref()
-                    .and_then(|schema| schema.node_kind(&node.kind.key));
-                declared.map_or_else(
-                    || {
-                        node.kind
-                            .key
-                            .as_str()
-                            .rsplit('.')
-                            .next()
-                            .unwrap_or("")
-                            .to_string()
-                    },
-                    |kind| kind.title.clone(),
-                )
-            }),
+        label: snapshot.document.node(*id).map_or_else(String::new, |node| {
+            let declared = snapshot
+                .schema
+                .as_deref()
+                .and_then(|schema| schema.node_kind(&node.kind.key));
+            declared.map_or_else(
+                || node.kind.key.as_str().rsplit('.').next().unwrap_or("").to_string(),
+                |kind| kind.title.clone(),
+            )
+        }),
         current: index + 1 == path.len(),
     });
     std::iter::once(GraphCrumb {
@@ -234,10 +211,7 @@ pub(super) fn graph_status(snapshot: &GraphEditorSnapshot) -> String {
         GraphImportState::NotAttempted => format!("Revision {} | not compiled", snapshot.revision),
         GraphImportState::Imported => format!("Revision {} | compiled", snapshot.revision),
         GraphImportState::Failed(error) => {
-            format!(
-                "Revision {} | last-good output retained: {error}",
-                snapshot.revision
-            )
+            format!("Revision {} | last-good output retained: {error}", snapshot.revision)
         }
     }
 }

@@ -146,11 +146,13 @@ impl RenderFeature for ShadowRenderFeature2D {
                     positions_padded[i] = *p;
                 }
 
-                let Ok(ranges_buf) = shadow_map.light_ranges.write(
-                    res.gpu,
-                    bytemuck::cast_slice(&ranges_padded),
-                    |buffer, bytes| ctx.write_buffer(buffer, 0, bytes),
-                ) else {
+                let Ok(ranges_buf) =
+                    shadow_map
+                        .light_ranges
+                        .write(res.gpu, bytemuck::cast_slice(&ranges_padded), |buffer, bytes| {
+                            ctx.write_buffer(buffer, 0, bytes)
+                        })
+                else {
                     tracing::warn!("shadow2d: light ranges storage buffer creation failed");
                     return;
                 };
@@ -267,12 +269,11 @@ fn build_dispatch_resources(
             },
         ],
     })?;
-    let pipeline_layout =
-        gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-            label: Some("shadow2d_layout"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        })?;
+    let pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
+        label: Some("shadow2d_layout"),
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    })?;
     let shader = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
         label: Some("shadow2d_shader"),
         package: shader_package,
@@ -285,10 +286,7 @@ fn build_dispatch_resources(
         compilation_options: Default::default(),
         cache: None,
     })?;
-    Ok(ShadowDispatchResources {
-        bind_group,
-        pipeline,
-    })
+    Ok(ShadowDispatchResources { bind_group, pipeline })
 }
 
 fn storage_buffer_layout_entry(binding: u32) -> acacia_gpu::api::BindGroupLayoutEntry {

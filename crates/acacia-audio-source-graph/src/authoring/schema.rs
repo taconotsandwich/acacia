@@ -2,18 +2,15 @@
 //! runtime option types, so a new node starts as the runtime would.
 
 use acacia_graph::{
-    DescriptorRef, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities,
-    GraphCompileContext, GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument,
-    GraphEdge, GraphEndpoint, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
-    GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor,
-    PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyChoice,
+    DescriptorRef, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities, GraphCompileContext,
+    GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphSchema,
+    GraphSchemaProvider, GraphTargetProfile, GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities,
+    NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyChoice,
     PropertyDescriptor, descriptor,
 };
 
 use super::compiler::{AnyAsset, AudioGraphCompiler};
-use super::keys::{
-    AUDIO_GRAPH_DOMAIN_VERSION, AudioGraphDescriptorKeys as Keys, audio_graph_domain,
-};
+use super::keys::{AUDIO_GRAPH_DOMAIN_VERSION, AudioGraphDescriptorKeys as Keys, audio_graph_domain};
 
 #[cfg(feature = "test-support")]
 pub mod nodes;
@@ -35,9 +32,7 @@ impl GraphSchemaProvider for AudioGraphSchema {
         GraphSchema {
             domain: audio_graph_domain(),
             version: AUDIO_GRAPH_DOMAIN_VERSION,
-            capabilities: GraphCapabilities::GROUPS
-                | GraphCapabilities::NOTES
-                | GraphCapabilities::DYNAMIC_PORTS,
+            capabilities: GraphCapabilities::GROUPS | GraphCapabilities::NOTES | GraphCapabilities::DYNAMIC_PORTS,
             types: [
                 (Keys::TYPE_AUDIO, "Audio"),
                 (Keys::TYPE_FLOAT, "Float"),
@@ -104,14 +99,7 @@ struct Ports<'a> {
 }
 
 impl Ports<'_> {
-    fn add(
-        mut self,
-        pin: &str,
-        name: &str,
-        direction: PortDirection,
-        data_type: &str,
-        flags: PortFlags,
-    ) -> Self {
+    fn add(mut self, pin: &str, name: &str, direction: PortDirection, data_type: &str, flags: PortFlags) -> Self {
         self.ports.push(PortDescriptor {
             reference: key_ref(&Keys::port(self.kind, direction, pin)),
             display_name: name.to_string(),
@@ -130,44 +118,20 @@ impl Ports<'_> {
     }
     /// An input the node needs connected.
     fn required(self, pin: &str, name: &str, data_type: &str) -> Self {
-        self.add(
-            pin,
-            name,
-            PortDirection::Input,
-            data_type,
-            PortFlags::empty(),
-        )
+        self.add(pin, name, PortDirection::Input, data_type, PortFlags::empty())
     }
     /// An input the node works without.
     fn optional(self, pin: &str, name: &str, data_type: &str) -> Self {
-        self.add(
-            pin,
-            name,
-            PortDirection::Input,
-            data_type,
-            PortFlags::OPTIONAL,
-        )
+        self.add(pin, name, PortDirection::Input, data_type, PortFlags::OPTIONAL)
     }
 
     /// An input of a run the author can extend.
     fn dynamic(self, pin: &str, name: &str, data_type: &str) -> Self {
-        self.add(
-            pin,
-            name,
-            PortDirection::Input,
-            data_type,
-            PortFlags::DYNAMIC,
-        )
+        self.add(pin, name, PortDirection::Input, data_type, PortFlags::DYNAMIC)
     }
 
     fn output(self, pin: &str, name: &str, data_type: &str) -> Self {
-        self.add(
-            pin,
-            name,
-            PortDirection::Output,
-            data_type,
-            PortFlags::empty(),
-        )
+        self.add(pin, name, PortDirection::Output, data_type, PortFlags::empty())
     }
 }
 fn ports(kind: &str) -> Ports<'_> {
@@ -184,12 +148,7 @@ fn node_kind(
     ports: Ports<'_>,
     properties: Vec<PropertyDescriptor>,
 ) -> NodeKindDescriptor {
-    let dynamic_ports = if ports
-        .ports
-        .iter()
-        .any(|port| port.flags.contains(PortFlags::DYNAMIC))
-        || kind == "effect"
-    {
+    let dynamic_ports = if ports.ports.iter().any(|port| port.flags.contains(PortFlags::DYNAMIC)) || kind == "effect" {
         DynamicPortPolicy::Inputs
     } else {
         DynamicPortPolicy::None
@@ -218,12 +177,7 @@ fn node_kind(
 }
 
 /// A property the node needs, with what a new node starts holding, if anything.
-fn required(
-    field: &str,
-    name: &str,
-    value_type: &str,
-    default: Option<GraphValue>,
-) -> PropertyDescriptor {
+fn required(field: &str, name: &str, value_type: &str, default: Option<GraphValue>) -> PropertyDescriptor {
     PropertyDescriptor {
         reference: key_ref(&Keys::property(field)),
         display_name: name.to_string(),
@@ -237,12 +191,7 @@ fn required(
     }
 }
 /// A property with a runtime default.
-fn optional(
-    field: &str,
-    name: &str,
-    value_type: &str,
-    default: Option<GraphValue>,
-) -> PropertyDescriptor {
+fn optional(field: &str, name: &str, value_type: &str, default: Option<GraphValue>) -> PropertyDescriptor {
     PropertyDescriptor {
         required: false,
         ..required(field, name, value_type, default)
@@ -298,9 +247,7 @@ fn tone_template() -> GraphTemplate {
     let source = oscillator
         .ports
         .iter()
-        .find(|port| {
-            port.definition.key.as_str() == Keys::port("oscillator", PortDirection::Output, "audio")
-        })
+        .find(|port| port.definition.key.as_str() == Keys::port("oscillator", PortDirection::Output, "audio"))
         .expect("an oscillator has an audio output");
     let edge = GraphEdge {
         id: EdgeId::new(),
@@ -317,11 +264,7 @@ fn tone_template() -> GraphTemplate {
         properties: Default::default(),
         extensions: Default::default(),
     };
-    let mut document = GraphDocument::new(
-        GraphId::new(),
-        audio_graph_domain(),
-        AUDIO_GRAPH_DOMAIN_VERSION,
-    );
+    let mut document = GraphDocument::new(GraphId::new(), audio_graph_domain(), AUDIO_GRAPH_DOMAIN_VERSION);
     document.nodes = vec![oscillator, output];
     document.edges = vec![edge];
     GraphTemplate {
@@ -338,11 +281,7 @@ fn empty_template() -> GraphTemplate {
     GraphTemplate {
         reference: key_ref(Keys::TEMPLATE_EMPTY),
         display_name: "Empty Audio Graph".to_string(),
-        document: GraphDocument::new(
-            GraphId::new(),
-            audio_graph_domain(),
-            AUDIO_GRAPH_DOMAIN_VERSION,
-        ),
+        document: GraphDocument::new(GraphId::new(), audio_graph_domain(), AUDIO_GRAPH_DOMAIN_VERSION),
         name_setting: None,
     }
 }

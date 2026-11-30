@@ -7,9 +7,7 @@ use std::{
 use acacia_core::Resource;
 use acacia_launcher::{
     EditorStartup, GraphicsBackend, LauncherError, ProjectInfo, SystemTrash,
-    presentation::{
-        LauncherController, ProjectOpen, ProjectRemoval, movable_to_trash, removable_from_list,
-    },
+    presentation::{LauncherController, ProjectOpen, ProjectRemoval, movable_to_trash, removable_from_list},
 };
 
 #[derive(Clone, Copy)]
@@ -81,9 +79,7 @@ impl LauncherState {
             self.status = match result {
                 EditorStartup::Ready => "Opened project in editor".into(),
                 EditorStartup::Failed(reason) => format!("Open failed: {reason}"),
-                EditorStartup::TimedOut => {
-                    "Editor has not confirmed the project opened; check the editor log".into()
-                }
+                EditorStartup::TimedOut => "Editor has not confirmed the project opened; check the editor log".into(),
             };
             self.revision += 1;
         }
@@ -104,10 +100,7 @@ impl LauncherState {
 
     /// Pick the backend the editor starts on next; `key` is its settings name.
     pub fn choose_graphics_backend(&mut self, key: &str) {
-        let Some(backend) = GraphicsBackend::ALL
-            .into_iter()
-            .find(|backend| backend.name() == key)
-        else {
+        let Some(backend) = GraphicsBackend::ALL.into_iter().find(|backend| backend.name() == key) else {
             return;
         };
         if backend == self.controller.graphics_backend() {
@@ -163,12 +156,7 @@ impl LauncherState {
             }
             "package" => {
                 if let Some(key) = key
-                    && let Some(row) = self
-                        .controller
-                        .wizard()
-                        .rows()
-                        .iter()
-                        .find(|row| row.id == key)
+                    && let Some(row) = self.controller.wizard().rows().iter().find(|row| row.id == key)
                 {
                     let enabled = !row.requested;
                     self.status = if self.controller.toggle_package(key, enabled) {
@@ -206,19 +194,16 @@ impl LauncherState {
             "open-editor" => {
                 let completion = self.completion.clone();
                 let waker = self.waker.clone();
-                self.status =
-                    match self
-                        .controller
-                        .open(self.controller.selected_index(), move |result| {
-                            completion.lock().unwrap().push(result);
-                            waker.wake();
-                        }) {
-                        Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
-                        Ok(ProjectOpen::AlreadyOpen(pid)) => {
-                            format!("Already open in editor (pid {pid})")
-                        }
-                        Err(error) => format!("Open failed: {error}"),
-                    };
+                self.status = match self.controller.open(self.controller.selected_index(), move |result| {
+                    completion.lock().unwrap().push(result);
+                    waker.wake();
+                }) {
+                    Ok(ProjectOpen::Opening) => "Opening project in editor...".into(),
+                    Ok(ProjectOpen::AlreadyOpen(pid)) => {
+                        format!("Already open in editor (pid {pid})")
+                    }
+                    Err(error) => format!("Open failed: {error}"),
+                };
                 self.refresh_window();
             }
             "reveal" => {
@@ -309,9 +294,7 @@ impl LauncherState {
                 self.refresh_window();
                 self.status = "Project root browse canceled".into();
             }
-            (FolderTarget::External, None) => {
-                self.status = "External project browse canceled".into()
-            }
+            (FolderTarget::External, None) => self.status = "External project browse canceled".into(),
         }
     }
 }

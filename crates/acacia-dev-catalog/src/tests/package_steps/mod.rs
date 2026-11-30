@@ -93,10 +93,7 @@ fn workspace() -> CargoWorkspace {
         .map(|(name, _)| format!("\"crates/{name}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    let mut files = BTreeMap::from([(
-        root.join("Cargo.toml"),
-        format!("[workspace]\nmembers = [{listed}]\n"),
-    )]);
+    let mut files = BTreeMap::from([(root.join("Cargo.toml"), format!("[workspace]\nmembers = [{listed}]\n"))]);
     for (name, manifest) in MEMBERS {
         files.insert(
             root.join("crates").join(name).join("Cargo.toml"),
@@ -104,10 +101,7 @@ fn workspace() -> CargoWorkspace {
         );
     }
     CargoWorkspace::read_with(root, |path| {
-        files
-            .get(path)
-            .cloned()
-            .ok_or_else(|| format!("no {}", path.display()))
+        files.get(path).cloned().ok_or_else(|| format!("no {}", path.display()))
     })
     .unwrap()
 }
@@ -115,11 +109,7 @@ fn workspace() -> CargoWorkspace {
 fn step(command: &str, named: &[&str]) -> CatalogStep {
     CatalogStep {
         packages: owned(named),
-        ..catalog_step(
-            "fixture.step",
-            None,
-            &command.split(' ').collect::<Vec<_>>(),
-        )
+        ..catalog_step("fixture.step", None, &command.split(' ').collect::<Vec<_>>())
     }
 }
 
@@ -146,10 +136,7 @@ fn passes(command: &str, named: &[&str]) -> StepPackages {
 fn fails(command: &str, named: &[&str], expected: &str) -> StepPackages {
     let packages = check(command, named);
     assert!(
-        packages
-            .problems
-            .iter()
-            .any(|problem| problem.contains(expected)),
+        packages.problems.iter().any(|problem| problem.contains(expected)),
         "`{command}` naming {named:?}: expected `{expected}` in {:?}",
         packages.problems
     );
@@ -282,10 +269,7 @@ fn a_host_whose_defaults_turn_packages_on_fails_without_no_default_features() {
         ids(&["acacia-audio", "acacia-rendering2d", "acacia-tweening"])
     );
 
-    let lean = passes(
-        "cargo test -p acacia-runtime --no-default-features --locked",
-        &[],
-    );
+    let lean = passes("cargo test -p acacia-runtime --no-default-features --locked", &[]);
     assert!(lean.on.is_empty());
 }
 
@@ -333,11 +317,7 @@ fn the_rule_reads_cargo_through_its_wrapper_and_skips_other_tools() {
         "cargo fmt --all --check",
         ".config/just/require-produced target/out.json",
     ] {
-        assert_eq!(
-            check_step(&workspace, &step(command, &[])),
-            None,
-            "{command}"
-        );
+        assert_eq!(check_step(&workspace, &step(command, &[])), None, "{command}");
     }
     fails(
         "cargo test -p acacia-tween --features missing",

@@ -47,11 +47,7 @@ impl AudioCaptureWindow {
     }
 }
 
-#[editor_window(
-    id = "acacia-audio.capture",
-    title = "Audio Capture",
-    category = "Audio"
-)]
+#[editor_window(id = "acacia-audio.capture", title = "Audio Capture", category = "Audio")]
 impl EditorWindow for AudioCaptureWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());

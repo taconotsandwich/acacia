@@ -11,10 +11,7 @@ fn walks_agree(mut definition: AudioEventDefinition, expected: &[&str]) {
     for reference in definition.asset_references_mut() {
         reference.push_str(".moved");
     }
-    let moved: Vec<String> = expected
-        .iter()
-        .map(|reference| format!("{reference}.moved"))
-        .collect();
+    let moved: Vec<String> = expected.iter().map(|reference| format!("{reference}.moved")).collect();
     assert_eq!(definition.asset_references().collect::<Vec<_>>(), moved);
 }
 
@@ -82,12 +79,7 @@ fn timeline_stingers_and_event_destinations_are_reported() {
     definition.timeline.transitions = vec![jump];
     walks_agree(
         definition,
-        &[
-            "audio://clip",
-            "audio://stinger",
-            "audio://bridge",
-            "audio://next",
-        ],
+        &["audio://clip", "audio://stinger", "audio://bridge", "audio://next"],
     );
 }
 

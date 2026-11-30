@@ -100,8 +100,7 @@ pub extern "C" fn acacia_audio_mixer_stop_spectrum(bus: u32) -> StatusCode {
 pub extern "C" fn acacia_audio_mixer_is_spectrum_running(bus: u32) -> u8 {
     #[cfg(feature = "analysis")]
     {
-        mixer::read(|mixer| Ok(u8::from(mixer.spectrum_running(BusId(bus)))))
-            .unwrap_or(FFI_ERROR_BOOL)
+        mixer::read(|mixer| Ok(u8::from(mixer.spectrum_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
     }
     #[cfg(not(feature = "analysis"))]
     {
@@ -219,10 +218,7 @@ pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
 /// no tap runs or none has completed a block, and -1 on failure.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_get_loudness(
-    bus: u32,
-    out: Out<'_, FfiAudioLoudnessSnapshot>,
-) -> i32 {
+pub extern "C" fn acacia_audio_mixer_get_loudness(bus: u32, out: Out<'_, FfiAudioLoudnessSnapshot>) -> i32 {
     let reading = mixer::read(|mixer| Ok(mixer.loudness(BusId(bus)).map(ffi_loudness)));
     value::write_optional(out, reading)
 }

@@ -2,8 +2,7 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 use acacia_audio_analysis::{
-    AudioAnalyzer, SpectrumAnalyzer, SpectrumOptions, SpectrumShared, SpectrumSnapshot,
-    SpectrumWindow,
+    AudioAnalyzer, SpectrumAnalyzer, SpectrumOptions, SpectrumShared, SpectrumSnapshot, SpectrumWindow,
 };
 use acacia_audio_core::AudioError;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
@@ -75,11 +74,7 @@ fn a_sine_centered_on_a_bin_reads_its_amplitude_there_with_every_window() {
         let nearby = snapshot.magnitude_at(bin_hz(BIN) + 3.0);
         assert!((nearby - 0.5).abs() < 0.005, "{window:?}: {nearby}");
         let rms = 0.5 / 2.0_f32.sqrt();
-        assert!(
-            (snapshot.rms - rms).abs() < 0.002,
-            "{window:?}: {}",
-            snapshot.rms
-        );
+        assert!((snapshot.rms - rms).abs() < 0.002, "{window:?}: {}", snapshot.rms);
         for (bin, magnitude) in snapshot.magnitudes.iter().enumerate() {
             if bin.abs_diff(BIN) > 3 {
                 let bound = if window == SpectrumWindow::Triangle {
@@ -87,10 +82,7 @@ fn a_sine_centered_on_a_bin_reads_its_amplitude_there_with_every_window() {
                 } else {
                     1e-3
                 };
-                assert!(
-                    *magnitude < bound,
-                    "{window:?}: bin {bin} reads {magnitude}"
-                );
+                assert!(*magnitude < bound, "{window:?}: bin {bin} reads {magnitude}");
             }
         }
         let centroid = snapshot.centroid_hz();
@@ -107,12 +99,7 @@ fn opposite_channels_cancel_in_the_mono_downmix() {
     let shared = analyzer.shared();
     feed(&mut analyzer, &sine(BIN, 0.5, WINDOW, 2, -1.0), 2, 0);
     let snapshot = read(&shared);
-    assert!(
-        snapshot
-            .magnitudes
-            .iter()
-            .all(|magnitude| *magnitude < 1e-6)
-    );
+    assert!(snapshot.magnitudes.iter().all(|magnitude| *magnitude < 1e-6));
     assert!(snapshot.rms < 1e-6);
     assert_eq!(snapshot.centroid_hz(), 0.0);
 }
@@ -161,12 +148,7 @@ fn reset_forgets_the_window_but_keeps_counting() {
     analyzer.analyze(&vec![0.0; 1024], 1, RATE, WINDOW as u64);
     let snapshot = read(&shared);
     assert_eq!(snapshot.sequence, 3);
-    assert!(
-        snapshot
-            .magnitudes
-            .iter()
-            .all(|magnitude| *magnitude == 0.0)
-    );
+    assert!(snapshot.magnitudes.iter().all(|magnitude| *magnitude == 0.0));
     assert_eq!(snapshot.rms, 0.0);
 }
 
@@ -221,15 +203,11 @@ fn options_are_checked_before_anything_is_built() {
 
 #[test]
 fn analyzing_resetting_and_reading_never_allocate() {
-    let mut analyzer =
-        SpectrumAnalyzer::new(&options(SpectrumWindow::Blackman), RATE, None).unwrap();
+    let mut analyzer = SpectrumAnalyzer::new(&options(SpectrumWindow::Blackman), RATE, None).unwrap();
     let shared = analyzer.shared();
     let block = sine(BIN, 0.5, WINDOW, 2, 1.0);
     let none = MemoryOperations::default();
-    assert_eq!(
-        measure_memory_operations(|| analyzer.analyze(&block, 2, RATE, 0)),
-        none
-    );
+    assert_eq!(measure_memory_operations(|| analyzer.analyze(&block, 2, RATE, 0)), none);
     let mut snapshot = read(&shared);
     assert_eq!(snapshot.sequence, 2);
     assert_eq!(
@@ -350,13 +328,7 @@ fn single_dc_and_nyquist_bins_keep_edge_scaling() {
         };
         let mut analyzer = SpectrumAnalyzer::new(&options, RATE, None).unwrap();
         let samples: Vec<_> = (0..WINDOW)
-            .map(|frame| {
-                if bin == 0 || frame % 2 == 0 {
-                    0.25
-                } else {
-                    -0.25
-                }
-            })
+            .map(|frame| if bin == 0 || frame % 2 == 0 { 0.25 } else { -0.25 })
             .collect();
         feed(&mut analyzer, &samples, 1, 0);
         let snapshot = read(&analyzer.shared());

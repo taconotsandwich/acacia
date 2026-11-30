@@ -9,9 +9,7 @@ pub fn lit_renderer() -> (ViewportRenderer, Entity) {
     (r, light)
 }
 
-pub fn painted(
-    r: &mut ViewportRenderer,
-) -> acacia_editor_host::viewport_contract::AuthoringOverlay {
+pub fn painted(r: &mut ViewportRenderer) -> acacia_editor_host::viewport_contract::AuthoringOverlay {
     r.authoring_overlay()
         .expect("a light guide should draw an authoring overlay")
 }

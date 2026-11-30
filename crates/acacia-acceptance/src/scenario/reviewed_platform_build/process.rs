@@ -6,8 +6,7 @@ use std::{
 };
 
 use super::{
-    PlatformBuildArtifact, PlatformBuildCase, RESULT_FILE, RESULT_LIMIT, WORKER_RESULT_ENV,
-    WORKER_ROOT_ENV,
+    PlatformBuildArtifact, PlatformBuildCase, RESULT_FILE, RESULT_LIMIT, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
     inventory::validate_tree,
     wasm_bindgen_host::{PreparedWasmBindgen, prepare_wasm_bindgen},
     worker_host::{PreparedWorkerHost, prepare_worker_host},
@@ -18,8 +17,7 @@ use crate::{
         ScenarioScope,
         adapters::PlatformBuildAdapter,
         process_observation::{
-            drain_worker_processes, path_entry_exists, read_bounded_regular_file,
-            wait_for_worker_exit,
+            drain_worker_processes, path_entry_exists, read_bounded_regular_file, wait_for_worker_exit,
         },
     },
 };
@@ -51,9 +49,7 @@ impl PlatformBuildWorkerOwnership {
             Some(
                 executables
                     .capture(ExecutableRole::WasmBindgen)
-                    .map_err(|error| {
-                        format!("capture exact platform-build wasm-bindgen executable: {error}")
-                    })?,
+                    .map_err(|error| format!("capture exact platform-build wasm-bindgen executable: {error}"))?,
             )
         } else {
             None
@@ -68,11 +64,7 @@ impl PlatformBuildWorkerOwnership {
             .as_ref()
             .map(|retained| prepare_wasm_bindgen(workspace_root, retained))
             .transpose()?;
-        let worker_host = prepare_worker_host(
-            scenario_root,
-            &retained_test_executable,
-            &retained_import_worker,
-        )?;
+        let worker_host = prepare_worker_host(scenario_root, &retained_test_executable, &retained_import_worker)?;
         Ok(Self {
             retained_test_executable,
             retained_import_worker,
@@ -85,11 +77,7 @@ impl PlatformBuildWorkerOwnership {
     fn execution_paths(&self) -> PlatformBuildWorkerPaths {
         PlatformBuildWorkerPaths {
             test_executable: self.worker_host.test_executable().to_path_buf(),
-            import_worker: self
-                .worker_host
-                .import_worker
-                .canonical_path()
-                .to_path_buf(),
+            import_worker: self.worker_host.import_worker.canonical_path().to_path_buf(),
             wasm_bindgen: self
                 .prepared_wasm_bindgen
                 .as_ref()
@@ -98,9 +86,7 @@ impl PlatformBuildWorkerOwnership {
     }
 
     fn wasm_bindgen_identity(&self) -> Option<&crate::executable_artifact::ExecutableFileIdentity> {
-        self.prepared_wasm_bindgen
-            .as_ref()
-            .map(PreparedWasmBindgen::identity)
+        self.prepared_wasm_bindgen.as_ref().map(PreparedWasmBindgen::identity)
     }
 
     pub(in crate::scenario) fn validate_unchanged(&self) -> Result<(), String> {
@@ -123,15 +109,12 @@ impl PlatformBuildWorkerOwnership {
                         failures.push(error);
                     }
                 }
-                None => failures.push(
-                    "platform-build retained wasm-bindgen without an isolated hosted copy"
-                        .to_owned(),
-                ),
+                None => {
+                    failures.push("platform-build retained wasm-bindgen without an isolated hosted copy".to_owned())
+                }
             }
         } else if self.prepared_wasm_bindgen.is_some() {
-            failures.push(
-                "platform-build isolated wasm-bindgen has no retained source artifact".to_owned(),
-            );
+            failures.push("platform-build isolated wasm-bindgen has no retained source artifact".to_owned());
         }
         if failures.is_empty() {
             Ok(())
@@ -174,16 +157,10 @@ pub(in crate::scenario) fn execute(
     let expected_probe_id = scope.platform_build()?.probe_id()?;
     let expected_android_sdk_root = scope.platform_build()?.android_sdk_root()?;
     let expected_toolchain_executable_identity = match ownership.wasm_bindgen_identity() {
-        Some(wasm_bindgen) => scope
-            .platform_build()?
-            .web_executable_identity_token(wasm_bindgen)?,
-        None => scope
-            .platform_build()?
-            .toolchain_executable_identity_token()?,
+        Some(wasm_bindgen) => scope.platform_build()?.web_executable_identity_token(wasm_bindgen)?,
+        None => scope.platform_build()?.toolchain_executable_identity_token()?,
     };
-    scope
-        .platform_build()?
-        .install_worker_ownership(ownership)?;
+    scope.platform_build()?.install_worker_ownership(ownership)?;
 
     let mut command = Command::new(&worker_paths.test_executable);
     command
@@ -211,10 +188,7 @@ pub(in crate::scenario) fn execute(
             &worker_paths.import_worker,
         );
     if let Some(wasm_bindgen) = &worker_paths.wasm_bindgen {
-        command.env(
-            ExecutableRole::WasmBindgen.environment_variable(),
-            wasm_bindgen,
-        );
+        command.env(ExecutableRole::WasmBindgen.environment_variable(), wasm_bindgen);
     }
     if command.get_current_dir() != Some(workspace_root.as_path()) {
         return Err(format!(
@@ -294,8 +268,8 @@ fn read_result(
     }
     let artifact = serde_json::from_slice::<PlatformBuildArtifact>(&bytes)
         .map_err(|error| format!("parse platform-build result: {error}"))?;
-    let canonical = serde_json::to_vec(&artifact)
-        .map_err(|error| format!("canonicalize platform-build result: {error}"))?;
+    let canonical =
+        serde_json::to_vec(&artifact).map_err(|error| format!("canonicalize platform-build result: {error}"))?;
     if bytes != canonical {
         return Err("platform-build result is not exact canonical JSON".to_owned());
     }
@@ -315,9 +289,9 @@ fn read_result(
     }
     let expected_android_sdk_root = expected_android_sdk_root
         .map(|path| {
-            path.to_str().map(str::to_owned).ok_or_else(|| {
-                format!("retained Android SDK path is not UTF-8: {}", path.display())
-            })
+            path.to_str()
+                .map(str::to_owned)
+                .ok_or_else(|| format!("retained Android SDK path is not UTF-8: {}", path.display()))
         })
         .transpose()?;
     if artifact.android_sdk_root != expected_android_sdk_root {
@@ -326,15 +300,7 @@ fn read_result(
             artifact.android_sdk_root, expected_android_sdk_root
         ));
     }
-    validate_tree(
-        workspace_root,
-        &artifact.linked_root,
-        &artifact.linked_files,
-    )?;
-    validate_tree(
-        workspace_root,
-        &artifact.bundle_root,
-        &artifact.bundle_files,
-    )?;
+    validate_tree(workspace_root, &artifact.linked_root, &artifact.linked_files)?;
+    validate_tree(workspace_root, &artifact.bundle_root, &artifact.bundle_files)?;
     Ok(artifact)
 }

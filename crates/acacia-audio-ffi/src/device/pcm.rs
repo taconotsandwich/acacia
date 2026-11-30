@@ -23,13 +23,10 @@ fn change<T>(
     operation: impl FnOnce(&mut AudioPcmSubscription) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
     write_resource_optional::<ManagedSubscriptions, _>(|registry| {
-        let subscription = registry
-            .entries
-            .get_mut(&id)
-            .ok_or(AudioError::InvalidParameter {
-                name: "subscription",
-                reason: "unknown or released PCM subscription",
-            })?;
+        let subscription = registry.entries.get_mut(&id).ok_or(AudioError::InvalidParameter {
+            name: "subscription",
+            reason: "unknown or released PCM subscription",
+        })?;
         operation(
             subscription
                 .get_mut()
@@ -56,11 +53,7 @@ pub(super) fn encode_read(read: AudioPcmRead) -> FfiAudioPcmRead {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_subscribe_pcm(
-    bus: u32,
-    capacity_frames: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_mixer_subscribe_pcm(bus: u32, capacity_frames: u32, out: Out<'_, u64>) -> StatusCode {
     subscribe_to::<AudioMixer>(out, |mixer| {
         mixer.subscribe_pcm(BusId(bus), AudioPcmOptions { capacity_frames })
     })
@@ -68,16 +61,9 @@ pub extern "C" fn acacia_audio_mixer_subscribe_pcm(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_subscribe_pcm(
-    voice: u32,
-    capacity_frames: u32,
-    out: Out<'_, u64>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_subscribe_pcm(voice: u32, capacity_frames: u32, out: Out<'_, u64>) -> StatusCode {
     subscribe_to::<acacia_audio_device::AudioState>(out, |state| {
-        state.subscribe_pcm(
-            acacia_audio_core::VoiceId(voice),
-            AudioPcmOptions { capacity_frames },
-        )
+        state.subscribe_pcm(acacia_audio_core::VoiceId(voice), AudioPcmOptions { capacity_frames })
     })
 }
 
@@ -149,10 +135,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_read(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_pcm_get_format(
-    id: u64,
-    out: Out<'_, FfiAudioPcmFormat>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_pcm_get_format(id: u64, out: Out<'_, FfiAudioPcmFormat>) -> StatusCode {
     let result = change(id, |subscription| {
         let format = subscription.format();
         Ok(FfiAudioPcmFormat {
@@ -165,10 +148,7 @@ pub extern "C" fn acacia_audio_pcm_get_format(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_pcm_get_status(
-    id: u64,
-    out: Out<'_, FfiAudioPcmStatus>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_pcm_get_status(id: u64, out: Out<'_, FfiAudioPcmStatus>) -> StatusCode {
     let result = change(id, |subscription| {
         let status = subscription.status();
         Ok(FfiAudioPcmStatus {

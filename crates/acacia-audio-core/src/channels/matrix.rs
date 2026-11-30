@@ -38,11 +38,7 @@ impl Serialize for ChannelMixMatrix {
 }
 
 impl ChannelMixMatrix {
-    pub fn new(
-        input_channels: u16,
-        output_channels: u16,
-        gains: Vec<f32>,
-    ) -> Result<Self, AudioError> {
+    pub fn new(input_channels: u16, output_channels: u16, gains: Vec<f32>) -> Result<Self, AudioError> {
         validate(input_channels, output_channels, &gains)?;
         Ok(Self {
             input_channels,
@@ -70,9 +66,7 @@ impl ChannelMixMatrix {
 
     pub fn set_gain(&mut self, output: usize, input: usize, gain: f32) -> Result<(), AudioError> {
         if output >= self.output_channels() || input >= self.input_channels() || !gain.is_finite() {
-            return Err(invalid(
-                "matrix channel index must be in range and gain must be finite",
-            ));
+            return Err(invalid("matrix channel index must be in range and gain must be finite"));
         }
         let index = output * self.input_channels() + input;
         let expected = if input == output { 1.0 } else { 0.0 };
@@ -167,10 +161,7 @@ fn process_known(
         output.copy_from_slice(input);
         return Ok(());
     }
-    for (input, output) in input
-        .chunks_exact(inputs)
-        .zip(output.chunks_exact_mut(outputs))
-    {
+    for (input, output) in input.chunks_exact(inputs).zip(output.chunks_exact_mut(outputs)) {
         mix_frame(inputs, gains, input, output);
     }
     Ok(())
@@ -180,24 +171,13 @@ fn identity_mismatches(inputs: usize, gains: &[f32]) -> usize {
     gains
         .iter()
         .enumerate()
-        .filter(|(index, gain)| {
-            **gain
-                != if index / inputs == index % inputs {
-                    1.0
-                } else {
-                    0.0
-                }
-        })
+        .filter(|(index, gain)| **gain != if index / inputs == index % inputs { 1.0 } else { 0.0 })
         .count()
 }
 
 fn mix_frame(inputs: usize, gains: &[f32], input: &[f32], output: &mut [f32]) {
     for (gains, sample) in gains.chunks_exact(inputs).zip(output) {
-        *sample = gains
-            .iter()
-            .zip(input)
-            .map(|(gain, sample)| gain * sample)
-            .sum();
+        *sample = gains.iter().zip(input).map(|(gain, sample)| gain * sample).sum();
     }
 }
 
@@ -205,9 +185,8 @@ fn speaker_gains(speaker: Speaker, source: &[Speaker], destination: &[Speaker]) 
     use Speaker::*;
     let mut gains = [0.0; 18];
     let half = std::f32::consts::FRAC_1_SQRT_2;
-    let stereo = |channels: &[Speaker]| {
-        channels.len() == 2 && channels.contains(&FrontLeft) && channels.contains(&FrontRight)
-    };
+    let stereo =
+        |channels: &[Speaker]| channels.len() == 2 && channels.contains(&FrontLeft) && channels.contains(&FrontRight);
     let quad = source.len() == 4
         && source.contains(&FrontLeft)
         && source.contains(&FrontRight)
@@ -232,12 +211,7 @@ fn speaker_gains(speaker: Speaker, source: &[Speaker], destination: &[Speaker]) 
         put(&mut gains, destination, FrontCenter, mono);
     } else if quad && stereo(destination) {
         let left = matches!(speaker, FrontLeft | BackLeft | SideLeft);
-        put(
-            &mut gains,
-            destination,
-            if left { FrontLeft } else { FrontRight },
-            0.5,
-        );
+        put(&mut gains, destination, if left { FrontLeft } else { FrontRight }, 0.5);
     } else if source == [FrontCenter] && !destination.contains(&FrontCenter) {
         if !pair(&mut gains, destination, FrontLeft, FrontRight, 1.0) {
             for (gain, speaker) in gains.iter_mut().zip(destination) {
@@ -253,10 +227,7 @@ fn speaker_gains(speaker: Speaker, source: &[Speaker], destination: &[Speaker]) 
 }
 
 fn put(gains: &mut [f32; 18], destination: &[Speaker], speaker: Speaker, gain: f32) -> bool {
-    if let Some(index) = destination
-        .iter()
-        .position(|candidate| *candidate == speaker)
-    {
+    if let Some(index) = destination.iter().position(|candidate| *candidate == speaker) {
         gains[index] += gain;
         true
     } else {
@@ -264,13 +235,7 @@ fn put(gains: &mut [f32; 18], destination: &[Speaker], speaker: Speaker, gain: f
     }
 }
 
-fn pair(
-    gains: &mut [f32; 18],
-    destination: &[Speaker],
-    left: Speaker,
-    right: Speaker,
-    gain: f32,
-) -> bool {
+fn pair(gains: &mut [f32; 18], destination: &[Speaker], left: Speaker, right: Speaker, gain: f32) -> bool {
     let a = put(gains, destination, left, gain);
     let b = put(gains, destination, right, gain);
     a || b
@@ -287,21 +252,13 @@ fn route(speaker: Speaker, destination: &[Speaker], gains: &mut [f32; 18], gain:
             pair(gains, destination, FrontLeft, FrontRight, folded);
         }
         BackLeft | SideLeft => {
-            let alternate = if speaker == BackLeft {
-                SideLeft
-            } else {
-                BackLeft
-            };
+            let alternate = if speaker == BackLeft { SideLeft } else { BackLeft };
             if !put(gains, destination, alternate, gain) {
                 put(gains, destination, FrontLeft, folded);
             }
         }
         BackRight | SideRight => {
-            let alternate = if speaker == BackRight {
-                SideRight
-            } else {
-                BackRight
-            };
+            let alternate = if speaker == BackRight { SideRight } else { BackRight };
             if !put(gains, destination, alternate, gain) {
                 put(gains, destination, FrontRight, folded);
             }

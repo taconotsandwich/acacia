@@ -81,12 +81,7 @@ impl Fixture {
         self.snapshot_batch_with_health(sequence, 120, true)
     }
 
-    pub(super) fn snapshot_batch_with_health(
-        &self,
-        sequence: u64,
-        health: i32,
-        spawn: bool,
-    ) -> EcsIrSnapshotBatch {
+    pub(super) fn snapshot_batch_with_health(&self, sequence: u64, health: i32, spawn: bool) -> EcsIrSnapshotBatch {
         let schema = self.catalog.record(SCRIPT_TYPE_ID).unwrap();
         let fields = schema
             .fields()
@@ -96,13 +91,7 @@ impl Fixture {
                     ScriptFieldStorage::Fixed => health.to_le_bytes().to_vec(),
                     ScriptFieldStorage::Dynamic => string_payload("Acacia"),
                 };
-                ScriptFieldRecord::try_new(
-                    field.field_id().get(),
-                    field.storage(),
-                    field.policy(),
-                    bytes,
-                )
-                .unwrap()
+                ScriptFieldRecord::try_new(field.field_id().get(), field.storage(), field.policy(), bytes).unwrap()
             })
             .collect();
         let snapshot = ScriptSnapshot::try_new(
@@ -117,11 +106,7 @@ impl Fixture {
         let batch = EcsIrSnapshotBatch::new(
             NonZeroU64::new(sequence).unwrap(),
             Default::default(),
-            if spawn {
-                vec![self.network_id]
-            } else {
-                Vec::new()
-            },
+            if spawn { vec![self.network_id] } else { Vec::new() },
             Vec::new(),
             Vec::new(),
             vec![encode_script_snapshot(&snapshot).unwrap()],
@@ -322,12 +307,7 @@ impl RequiredFixture {
             .unwrap() = dynamic;
         self.world
             .resource_mut::<NetworkEntityMappings>()
-            .insert(
-                self.peer,
-                self.network_id,
-                entity,
-                InboundEntityDomain::Components,
-            )
+            .insert(self.peer, self.network_id, entity, InboundEntityDomain::Components)
             .unwrap();
         entity
     }

@@ -12,11 +12,9 @@ fn headless(width: u32, height: u32) -> Box<dyn WorldView> {
 }
 
 fn offscreen() -> Result<WorldViews, String> {
-    let gpu = GpuDevice::new_with_config(&offscreen_graphics_config()).map_err(|error| {
-        format!("Capture is unavailable: this session cannot open a GPU device: {error}")
-    })?;
-    let renderer =
-        || Box::new(ViewportRenderer::new_with_gpu(1, 1, gpu.clone())) as Box<dyn WorldView>;
+    let gpu = GpuDevice::new_with_config(&offscreen_graphics_config())
+        .map_err(|error| format!("Capture is unavailable: this session cannot open a GPU device: {error}"))?;
+    let renderer = || Box::new(ViewportRenderer::new_with_gpu(1, 1, gpu.clone())) as Box<dyn WorldView>;
     Ok(WorldViews {
         viewport: renderer(),
         asset_preview: renderer(),
@@ -44,8 +42,7 @@ pub const WORLD_VIEW_FACTORY: WorldViewFactory = WorldViewFactory {
     compile_renderer: |project| {
         crate::viewport_world::authored_renderer::compile_project_renderer(project).map(|config| {
             config.map(|config| {
-                Box::new(CompiledRenderer(config))
-                    as Box<dyn acacia_editor_host::world_view::WorldViewConfiguration>
+                Box::new(CompiledRenderer(config)) as Box<dyn acacia_editor_host::world_view::WorldViewConfiguration>
             })
         })
     },

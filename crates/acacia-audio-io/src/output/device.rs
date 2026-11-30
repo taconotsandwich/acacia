@@ -99,10 +99,7 @@ impl DeviceConsumer {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Arc<Self>, acacia_audio_core::AudioError> {
         let bytes = acacia_audio_core::memory::arc_storage_bytes::<Self>();
-        let reservation = memory.reserve(
-            acacia_audio_core::AudioMemoryCategory::Streams,
-            bytes as u64,
-        )?;
+        let reservation = memory.reserve(acacia_audio_core::AudioMemoryCategory::Streams, bytes as u64)?;
         let cursor = convert::OutputCursor::new(format.channels, memory)?;
         let result = Arc::new(Self {
             #[cfg(not(target_arch = "wasm32"))]
@@ -191,12 +188,7 @@ impl DeviceConsumer {
         let start = self.clock.current_samples();
         let result = producer.render_manual(consumer, output);
         let frames = self.clock.current_samples().saturating_sub(start) as usize;
-        cursor.advance_manual(
-            output,
-            frames,
-            usize::from(self.format.channels),
-            consumer.generation(),
-        );
+        cursor.advance_manual(output, frames, usize::from(self.format.channels), consumer.generation());
         result.map_err(|error| error.to_string())
     }
 
@@ -220,12 +212,7 @@ impl DeviceConsumer {
             #[cfg(not(target_arch = "wasm32"))]
             let _ = self.watch.sender().try_send(());
         }
-        let _ = ACTIVE_OUTPUT.compare_exchange(
-            expected,
-            expected | 1,
-            Ordering::AcqRel,
-            Ordering::Acquire,
-        );
+        let _ = ACTIVE_OUTPUT.compare_exchange(expected, expected | 1, Ordering::AcqRel, Ordering::Acquire);
     }
 }
 pub(super) struct DeviceStream {
@@ -242,9 +229,7 @@ impl DeviceStream {
     pub(super) fn buffering(&self) -> acacia_audio_mixer::buffering::AudioStreamBuffering {
         self.stream
             .as_ref()
-            .map_or_else(Default::default, |stream| {
-                stream.buffering(self.requested_frames)
-            })
+            .map_or_else(Default::default, |stream| stream.buffering(self.requested_frames))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -260,8 +245,7 @@ impl DeviceStream {
 
     #[cfg(target_arch = "wasm32")]
     pub(super) fn stream(&self) -> &super::web_stream::Stream {
-        let PlatformStream::Native(stream) =
-            self.stream.as_ref().expect("web streams are never retired");
+        let PlatformStream::Native(stream) = self.stream.as_ref().expect("web streams are never retired");
         stream
     }
 
@@ -288,11 +272,7 @@ impl DeviceStream {
             return;
         }
         let Some(stream) = &self.stream else { return };
-        let result = if suspended {
-            stream.pause()
-        } else {
-            stream.play()
-        };
+        let result = if suspended { stream.pause() } else { stream.play() };
         if let Err(error) = result {
             eprintln!("audio stream lifecycle error: {error}");
             self.failure.failed.store(true, Ordering::Release);
@@ -304,8 +284,7 @@ impl DeviceStream {
         // A replacement browser context must start its clock before the
         // observer can confirm activation. Prepared PCM remains paused until then.
         #[cfg(target_arch = "wasm32")]
-        let suspended = suspended
-            && consumer.session.state() != acacia_audio_clock::AudioSessionState::Resuming;
+        let suspended = suspended && consumer.session.state() != acacia_audio_clock::AudioSessionState::Resuming;
         if self.epoch != consumer.session.device_epoch() || suspended {
             return Err("audio session changed while opening output".into());
         }
@@ -342,10 +321,7 @@ impl AudioOutputStream {
             cpal::StreamConfig {
                 channels: spec.format.channels,
                 sample_rate: spec.format.sample_rate,
-                buffer_size: requested_stream_buffer_size(
-                    config.buffer_size,
-                    *spec.selected.buffer_size(),
-                ),
+                buffer_size: requested_stream_buffer_size(config.buffer_size, *spec.selected.buffer_size()),
             },
             spec.selected.sample_format(),
             self.consumer.clone(),
@@ -353,8 +329,7 @@ impl AudioOutputStream {
         .map_err(|error| format!("failed to reopen browser output: {error}"))?;
         stream.start(&self.consumer)?;
         if self.renderer.is_none() {
-            self.renderer =
-                Some(RenderWorker::start(self.access.clone()).map_err(|error| error.to_string())?);
+            self.renderer = Some(RenderWorker::start(self.access.clone()).map_err(|error| error.to_string())?);
         }
         self.web_autoplay_resumed.store(false, Ordering::Release);
         self._stream = Some(stream);
@@ -367,26 +342,17 @@ impl AudioOutputStream {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl AudioOutputStream {
-    pub(super) fn switch_device(
-        &mut self,
-        config: &AudioConfig,
-    ) -> Result<AudioOutputFormat, String> {
+    pub(super) fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
         let spec = DeviceSpec::select(config, Some(self.consumer.format))?;
         self.replace_device(config, spec)
     }
 
-    fn replace_device(
-        &mut self,
-        config: &AudioConfig,
-        spec: DeviceSpec,
-    ) -> Result<AudioOutputFormat, String> {
+    fn replace_device(&mut self, config: &AudioConfig, spec: DeviceSpec) -> Result<AudioOutputFormat, String> {
         let (stream, selected) = selection::build_selected(
             spec.selected,
             config.buffer_size,
             || spec.current_format(),
-            |config, sample_format, _| {
-                build_stream(&spec.device, config, sample_format, self.consumer.clone())
-            },
+            |config, sample_format, _| build_stream(&spec.device, config, sample_format, self.consumer.clone()),
         )
         .map_err(|error| format!("failed to build replacement audio output: {error}"))?;
         let buffering = stream.buffering();
@@ -403,9 +369,7 @@ impl AudioOutputStream {
             }
             stream.start(&self.consumer)?;
             if self.renderer.is_none() {
-                self.renderer = Some(
-                    RenderWorker::start(self.access.clone()).map_err(|error| error.to_string())?,
-                );
+                self.renderer = Some(RenderWorker::start(self.access.clone()).map_err(|error| error.to_string())?);
             }
             self._stream = Some(stream);
             self.access.leave_manual();
@@ -425,19 +389,10 @@ impl AudioOutputStream {
             .prepare_callback(self.consumer.clone(), stream.source_frames)
             .and_then(|()| stream.start(&self.consumer));
         if let Err(error) = prepared {
-            let _consumer = self
-                .consumer
-                .consumer
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            let current = self
-                ._stream
-                .as_ref()
-                .expect("realtime output owns a device");
+            let _consumer = self.consumer.consumer.lock().unwrap_or_else(PoisonError::into_inner);
+            let current = self._stream.as_ref().expect("realtime output owns a device");
             let previous = previous | u64::from(current.failure.failed.load(Ordering::Acquire));
-            self.consumer
-                .device_epoch
-                .store(current.epoch, Ordering::Release);
+            self.consumer.device_epoch.store(current.epoch, Ordering::Release);
             self.consumer.active.store(previous, Ordering::Release);
             ACTIVE_OUTPUT.store(previous, Ordering::Release);
             return Err(error);

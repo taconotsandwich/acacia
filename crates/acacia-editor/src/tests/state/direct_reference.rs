@@ -5,28 +5,13 @@ fn nested_dynamic_reference_collection_uses_its_exact_authoritative_path() {
     let (mut state, node_id, enemy_id) = nested_reference_collection_state();
     state.select_node(&node_id);
     state
-        .mutate_node_component_array(
-            &node_id,
-            "NestedOwner",
-            "settings.targets",
-            ComponentArrayOp::Insert,
-        )
+        .mutate_node_component_array(&node_id, "NestedOwner", "settings.targets", ComponentArrayOp::Insert)
         .unwrap();
     state
-        .set_node_component_reference_type(
-            &node_id,
-            "NestedOwner",
-            "settings.targets[1]",
-            Some(enemy_id),
-        )
+        .set_node_component_reference_type(&node_id, "NestedOwner", "settings.targets[1]", Some(enemy_id))
         .unwrap();
     state
-        .mutate_node_component_array(
-            &node_id,
-            "NestedOwner",
-            "settings.targets",
-            ComponentArrayOp::Remove(0),
-        )
+        .mutate_node_component_array(&node_id, "NestedOwner", "settings.targets", ComponentArrayOp::Remove(0))
         .unwrap();
     assert_eq!(
         state.nodes[0].components["NestedOwner"]["settings"]["targets"][0].as_integer(),

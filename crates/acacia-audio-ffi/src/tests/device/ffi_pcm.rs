@@ -35,10 +35,7 @@ fn native_reads_preserve_pcm_timestamps_and_stop_drains() {
             sample_rate: 0,
             channels: 0,
         };
-        assert_eq!(
-            acacia_audio_pcm_get_format(id, Out::from(&mut format)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_pcm_get_format(id, Out::from(&mut format)), StatusCode::Ok);
         assert_eq!((format.sample_rate, format.channels), (48_000, 2));
         tap.analyze(&[0.25; 12], 2, 48_000, 1000);
         let mut status = FfiAudioPcmStatus {
@@ -46,16 +43,9 @@ fn native_reads_preserve_pcm_timestamps_and_stop_drains() {
             dropped_frames: 0,
             finished: 0,
         };
+        assert_eq!(acacia_audio_pcm_get_status(id, Out::from(&mut status)), StatusCode::Ok);
         assert_eq!(
-            acacia_audio_pcm_get_status(id, Out::from(&mut status)),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            (
-                status.available_frames,
-                status.dropped_frames,
-                status.finished
-            ),
+            (status.available_frames, status.dropped_frames, status.finished),
             (4, 2, 0)
         );
         assert_eq!(acacia_audio_pcm_stop(id), StatusCode::Ok);
@@ -68,14 +58,8 @@ fn native_reads_preserve_pcm_timestamps_and_stop_drains() {
             StatusCode::Ok
         );
         assert_eq!(samples, [0.25; 8]);
-        assert_eq!(
-            (read.frames, read.dsp_sample, read.timestamp_source),
-            (4, 1000, 3)
-        );
-        assert_eq!(
-            acacia_audio_pcm_get_status(id, Out::from(&mut status)),
-            StatusCode::Ok
-        );
+        assert_eq!((read.frames, read.dsp_sample, read.timestamp_source), (4, 1000, 3));
+        assert_eq!(acacia_audio_pcm_get_status(id, Out::from(&mut status)), StatusCode::Ok);
         assert_eq!((status.available_frames, status.finished), (0, 1));
         assert_eq!(acacia_audio_pcm_release(id), StatusCode::Ok);
         assert_eq!(acacia_audio_pcm_release(id), StatusCode::InvalidArgument);
@@ -127,9 +111,7 @@ fn bad_pointers_and_sizes_do_not_consume_pcm_or_write_outputs() {
             assert_eq!(
                 // SAFETY: `samples` is writable for 8 floats; the export
                 // refuses a negative length before writing anything.
-                unsafe {
-                    acacia_audio_pcm_read(id, samples.as_mut_ptr(), len, Out::from(&mut read))
-                },
+                unsafe { acacia_audio_pcm_read(id, samples.as_mut_ptr(), len, Out::from(&mut read)) },
                 StatusCode::InvalidArgument
             );
             assert_eq!(read, sentinel);

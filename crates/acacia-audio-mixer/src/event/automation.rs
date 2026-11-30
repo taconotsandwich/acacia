@@ -132,8 +132,7 @@ impl Automation {
                 // Clamping keeps rounding from pushing the value past the
                 // segment ends, which keeps the curve monotone across a point.
                 return (f64::from(y0) + (f64::from(y1) - f64::from(y0)) * t)
-                    .clamp(f64::from(y0.min(y1)), f64::from(y0.max(y1)))
-                    as f32;
+                    .clamp(f64::from(y0.min(y1)), f64::from(y0.max(y1))) as f32;
             }
         }
         last.1
@@ -164,9 +163,7 @@ fn validate_points(points: &[(f32, f32)]) -> Result<(), AudioError> {
     Ok(())
 }
 
-fn deserialize_points<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Vec<(f32, f32)>, D::Error> {
+fn deserialize_points<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<(f32, f32)>, D::Error> {
     let points = Vec::<(f32, f32)>::deserialize(deserializer)?;
     validate_points(&points).map_err(D::Error::custom)?;
     Ok(points)

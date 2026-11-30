@@ -4,10 +4,7 @@ const EDITOR_GUIDE_CANVAS: [u8; 4] = [54, 230, 190, 185];
 const EDITOR_GUIDE_CANVAS_SELECTED: [u8; 4] = [110, 255, 218, 255];
 const EDITOR_GUIDE_SCREEN_CANVAS: [u8; 4] = [54, 230, 190, 130];
 
-pub(super) fn draw_canvas_guides(
-    context: &WorldViewContext<'_>,
-    painter: &mut dyn WorldViewGuidePainter,
-) {
+pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut dyn WorldViewGuidePainter) {
     let selected = context.info.selected;
     context
         .world
@@ -22,25 +19,18 @@ pub(super) fn draw_canvas_guides(
                     };
                     #[cfg(feature = "rendering2d")]
                     if let Some(rect) = context.projection.rect_2d() {
-                        if let Some(transform) = canvas.world_placement.and_then(|entity| {
-                            context
-                                .world
-                                .get_component::<acacia_ecs::GlobalTransform2D>(entity)
-                        }) {
-                            painter.rectangle_2d(
-                                rect,
-                                &transform,
-                                glam::Vec2::from_array(canvas.world_size),
-                                color,
-                            );
+                        if let Some(transform) = canvas
+                            .world_placement
+                            .and_then(|entity| context.world.get_component::<acacia_ecs::GlobalTransform2D>(entity))
+                        {
+                            painter.rectangle_2d(rect, &transform, glam::Vec2::from_array(canvas.world_size), color);
                         }
                         return;
                     }
-                    if let Some(transform) = canvas.world_placement.and_then(|entity| {
-                        context
-                            .world
-                            .get_component::<acacia_ecs::GlobalTransform3D>(entity)
-                    }) {
+                    if let Some(transform) = canvas
+                        .world_placement
+                        .and_then(|entity| context.world.get_component::<acacia_ecs::GlobalTransform3D>(entity))
+                    {
                         painter.rectangle_3d(
                             &transform,
                             glam::Vec2::from_array(canvas.world_size),
@@ -49,8 +39,7 @@ pub(super) fn draw_canvas_guides(
                         );
                     }
                 }
-                acacia_ui_mount::RenderMode::ScreenSpaceOverlay
-                | acacia_ui_mount::RenderMode::ScreenSpaceCamera => {
+                acacia_ui_mount::RenderMode::ScreenSpaceOverlay | acacia_ui_mount::RenderMode::ScreenSpaceCamera => {
                     let color = if selected_canvas {
                         EDITOR_GUIDE_CANVAS_SELECTED
                     } else {

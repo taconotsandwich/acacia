@@ -2,8 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{
-    FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports_excluding,
-    ffi::world_ptr::enter_world,
+    FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports_excluding, ffi::world_ptr::enter_world,
 };
 use acacia_tween::{TweenPlugin, runtime::TweenRuntime};
 use acacia_tween_ffi::{DOMAIN_FFI_EXPORTS, TweenIdFfi};
@@ -40,13 +39,8 @@ impl Lease {
         let bytes = serde_json::to_vec(wire).unwrap();
         let mut id = TweenIdFfi::default();
         // SAFETY: the complete byte slice and writable output remain alive throughout.
-        let status = unsafe {
-            acacia_tween_ffi::acacia_tween_clip_play(
-                bytes.as_ptr(),
-                bytes.len() as u32,
-                Out::from(&mut id),
-            )
-        };
+        let status =
+            unsafe { acacia_tween_ffi::acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id)) };
         if status == StatusCode::Ok {
             Ok(Self::observe(id, observer))
         } else {
@@ -93,18 +87,13 @@ impl Drop for Lease {
     fn drop(&mut self) {
         // SAFETY: Drop transfers this wrapper's unique ownership exactly once.
         unsafe {
-            assert_eq!(
-                acacia_tween_ffi::acacia_tween_lease_release(self.0),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_tween_ffi::acacia_tween_lease_release(self.0), StatusCode::Ok);
         }
     }
 }
 
 fn drain() -> Vec<acacia_tween_ffi::TweenCompletedFfi> {
-    use acacia_tween_ffi::{
-        TweenCompletedFfi, acacia_tween_dispatch, acacia_tween_drain_completions,
-    };
+    use acacia_tween_ffi::{TweenCompletedFfi, acacia_tween_dispatch, acacia_tween_drain_completions};
     assert_eq!(acacia_tween_dispatch(), StatusCode::Ok);
     let mut records = vec![
         TweenCompletedFfi {
@@ -140,12 +129,9 @@ fn drain() -> Vec<acacia_tween_ffi::TweenCompletedFfi> {
 fn domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let fixture_sources = source_root.join("output_fixture.rs");
-    let unregistered = unregistered_domain_ffi_exports_excluding(
-        &source_root,
-        &[fixture_sources.as_path()],
-        &DOMAIN_FFI_EXPORTS,
-    )
-    .expect("the tween sources are readable");
+    let unregistered =
+        unregistered_domain_ffi_exports_excluding(&source_root, &[fixture_sources.as_path()], &DOMAIN_FFI_EXPORTS)
+            .expect("the tween sources are readable");
     assert!(
         unregistered.is_empty(),
         "unregistered tween FFI exports: {unregistered:?}"

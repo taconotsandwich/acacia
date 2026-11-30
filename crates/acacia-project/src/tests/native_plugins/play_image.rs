@@ -51,10 +51,7 @@ fn failed_or_invalid_metadata_preserves_the_published_image() {
     for body in ["exit 2", "printf '%s' 'invalid json' > \"$2\""] {
         emitter(&build, body);
         assert!(build.publish(None, &|| false).is_err());
-        assert_eq!(
-            std::fs::read(build.root.join("current.json")).unwrap(),
-            descriptor
-        );
+        assert_eq!(std::fs::read(build.root.join("current.json")).unwrap(), descriptor);
         assert_eq!(
             ProjectPlayImage::load(temp.path()).unwrap().executable,
             first.executable
@@ -79,11 +76,7 @@ fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
     let link = image.executable.with_file_name("redirect");
     std::os::unix::fs::symlink(&outside, &link).unwrap();
     image.executable = link;
-    std::fs::write(
-        build.root.join("current.json"),
-        serde_json::to_vec(&image).unwrap(),
-    )
-    .unwrap();
+    std::fs::write(build.root.join("current.json"), serde_json::to_vec(&image).unwrap()).unwrap();
     assert!(ProjectPlayImage::load(temp.path()).is_err());
 }
 
@@ -117,8 +110,7 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
         return;
     }
     let (temp, play) = fixture();
-    let valid =
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"";
+    let valid = "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"";
     emitter(&play, valid);
     let current = play.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(play.root.join("current.json")).unwrap();
@@ -148,10 +140,7 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
         );
         assert!(!inspection.root.join("current.json").exists());
     }
-    assert_eq!(
-        std::fs::read(play.root.join("current.json")).unwrap(),
-        descriptor
-    );
+    assert_eq!(std::fs::read(play.root.join("current.json")).unwrap(), descriptor);
     assert_eq!(
         ProjectPlayImage::load(temp.path()).unwrap().executable,
         current.executable
@@ -176,11 +165,7 @@ fn generated_images_share_registration_linking_and_only_play_links_the_backend()
         assert_eq!(child["default-features"].as_bool(), Some(false));
         let features = child["features"].as_array().unwrap();
         let expected: Vec<toml::Value> = if mode == ScriptImageMode::Play {
-            vec![
-                "play-backend".into(),
-                "dimension-2d".into(),
-                "dimension-3d".into(),
-            ]
+            vec!["play-backend".into(), "dimension-2d".into(), "dimension-3d".into()]
         } else {
             vec![]
         };
@@ -222,15 +207,9 @@ esac
     for state_value in ["invalid", "skip", "failure", "bad-dimension"] {
         std::fs::write(&state, state_value).unwrap();
         assert!(build.publish(None, &|| false).is_err(), "{state_value}");
-        assert_eq!(
-            std::fs::read(build.root.join("current.json")).unwrap(),
-            descriptor
-        );
+        assert_eq!(std::fs::read(build.root.join("current.json")).unwrap(), descriptor);
         assert_eq!(std::fs::read(&first.manifest).unwrap(), scripts);
-        assert_eq!(
-            std::fs::read(&first.editor_declarations).unwrap(),
-            declarations
-        );
+        assert_eq!(std::fs::read(&first.editor_declarations).unwrap(), declarations);
         assert_eq!(
             ProjectPlayImage::load(temp.path()).unwrap().executable,
             first.executable
@@ -247,8 +226,7 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
     let project_root = temp.path().canonicalize().unwrap();
     // Lock contention needs no engine checkout or generated image. Keep an
     // existing source file as the witness that a waiting build writes nothing.
-    let (root, _held_lock) =
-        lock_build(&project_root, ScriptImageMode::Play, false, None, &|| false).unwrap();
+    let (root, _held_lock) = lock_build(&project_root, ScriptImageMode::Play, false, None, &|| false).unwrap();
     let source = root.join("source/src/main.rs");
     let original = b"fn main() {}\n";
     std::fs::write(&source, original).unwrap();
@@ -269,10 +247,7 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
     .err()
     .expect("second build must wait for the held lock");
     assert!(started.elapsed() < Duration::from_secs(5));
-    assert_process_error(
-        &error,
-        acacia_process_supervisor::ProcessRunErrorKind::Deadline,
-    );
+    assert_process_error(&error, acacia_process_supervisor::ProcessRunErrorKind::Deadline);
     assert_eq!(std::fs::read(source).unwrap(), original);
 }
 
@@ -289,24 +264,13 @@ fn canceling_metadata_emission_keeps_the_previous_publication() {
     let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
     let started = temp.path().join("metadata-started");
-    emitter(
-        &build,
-        &format!("printf started > {started:?}\nexec sleep 30"),
-    );
+    emitter(&build, &format!("printf started > {started:?}\nexec sleep 30"));
     let error = build
-        .publish(Some(Instant::now() + Duration::from_secs(15)), &|| {
-            started.is_file()
-        })
+        .publish(Some(Instant::now() + Duration::from_secs(15)), &|| started.is_file())
         .unwrap_err();
     assert!(started.is_file(), "metadata process did not start: {error}");
-    assert_process_error(
-        &error,
-        acacia_process_supervisor::ProcessRunErrorKind::Canceled,
-    );
-    assert_eq!(
-        std::fs::read(build.root.join("current.json")).unwrap(),
-        descriptor
-    );
+    assert_process_error(&error, acacia_process_supervisor::ProcessRunErrorKind::Canceled);
+    assert_eq!(std::fs::read(build.root.join("current.json")).unwrap(), descriptor);
     assert_eq!(
         ProjectPlayImage::load(temp.path()).unwrap().executable,
         first.executable
@@ -322,18 +286,12 @@ fn expired_publication_budget_does_not_launch_the_image() {
     let started = temp.path().join("metadata-started");
     emitter(&build, &format!("printf started > {started:?}"));
     let error = build.publish(Some(Instant::now()), &|| false).unwrap_err();
-    assert_process_error(
-        &error,
-        acacia_process_supervisor::ProcessRunErrorKind::Deadline,
-    );
+    assert_process_error(&error, acacia_process_supervisor::ProcessRunErrorKind::Deadline);
     assert!(!started.exists());
     assert!(!build.root.join("current.json").exists());
 }
 
-fn assert_process_error(
-    error: &PlayImageBuildError,
-    expected: acacia_process_supervisor::ProcessRunErrorKind,
-) {
+fn assert_process_error(error: &PlayImageBuildError, expected: acacia_process_supervisor::ProcessRunErrorKind) {
     let PlayImageBuildError::Process(process) = error else {
         panic!("expected a typed process failure: {error}");
     };
@@ -357,10 +315,7 @@ fn generated_cargo_receives_the_identity_of_its_engine_checkout() {
     let expected = capture::from_source(&build.engine_root).unwrap();
     assert_eq!(supplied, expected);
     assert_eq!(supplied, build.engine_identity);
-    assert_eq!(
-        command.get_current_dir(),
-        Some(build.project_root.as_path())
-    );
+    assert_eq!(command.get_current_dir(), Some(build.project_root.as_path()));
     assert_ne!(build.engine_root, build.project_root);
 }
 
@@ -371,9 +326,7 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
     }
     let (project, mut build) = fixture();
     let export = tempfile::tempdir().unwrap();
-    let stamp = export
-        .path()
-        .join(acacia_engine_identity::ENGINE_IDENTITY_FILE);
+    let stamp = export.path().join(acacia_engine_identity::ENGINE_IDENTITY_FILE);
     let first = EngineBuildIdentity::new("0.1.0".into(), "a".repeat(40), false).unwrap();
     capture::write(&stamp, &first).unwrap();
     build.engine_root = export.path().to_path_buf();
@@ -386,13 +339,7 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
     let publication = std::fs::read(build.root.join("current.json")).unwrap();
     let second = EngineBuildIdentity::new("0.1.0".into(), "b".repeat(40), false).unwrap();
     capture::write(&stamp, &second).unwrap();
-    assert!(
-        build
-            .command()
-            .unwrap_err()
-            .to_string()
-            .contains("identity changed")
-    );
+    assert!(build.command().unwrap_err().to_string().contains("identity changed"));
     assert!(
         build
             .publish(None, &|| false)
@@ -400,10 +347,7 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
             .to_string()
             .contains("identity changed")
     );
-    assert_eq!(
-        std::fs::read(build.root.join("current.json")).unwrap(),
-        publication
-    );
+    assert_eq!(std::fs::read(build.root.join("current.json")).unwrap(), publication);
     assert!(
         ProjectPlayImage::load(project.path())
             .unwrap_err()
@@ -440,8 +384,7 @@ fn test_images_publish_the_real_import_worker_with_immutable_identity() {
     )
     .unwrap();
     let manifest: toml::Table =
-        toml::from_str(&std::fs::read_to_string(build.root.join("source/Cargo.toml")).unwrap())
-            .unwrap();
+        toml::from_str(&std::fs::read_to_string(build.root.join("source/Cargo.toml")).unwrap()).unwrap();
     let worker_source = manifest["bin"][0]["path"].as_str().unwrap();
     assert_eq!(
         Path::new(worker_source).canonicalize().unwrap(),
@@ -522,9 +465,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
                 assert_eq!(selected.contains(&"acacia-tests".into()), tests);
                 assert_eq!(selected.contains(&"server".into()), server);
                 assert_eq!(
-                    dependency
-                        .get("default-features")
-                        .and_then(toml::Value::as_bool),
+                    dependency.get("default-features").and_then(toml::Value::as_bool),
                     server.then_some(false)
                 );
                 assert_eq!(
@@ -563,11 +504,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
     )
     .unwrap();
     let manifest: toml::Table = toml::from_str(&manifest).unwrap();
-    assert!(
-        manifest["dependencies"]["project_script_0"]
-            .get("features")
-            .is_none()
-    );
+    assert!(manifest["dependencies"]["project_script_0"].get("features").is_none());
 }
 
 #[test]

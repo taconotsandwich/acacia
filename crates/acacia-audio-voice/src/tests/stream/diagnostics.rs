@@ -21,16 +21,10 @@ fn cost_reset_rejects_old_work_and_preserves_lifetime_counters() {
     );
     let empty = diagnostics.snapshot();
     assert_eq!((empty.render_window, empty.stream_window), (1, 1));
-    assert_eq!(
-        (empty.render_measurements, empty.stream_measurements),
-        (0, 0)
-    );
+    assert_eq!((empty.render_measurements, empty.stream_measurements), (0, 0));
     assert_eq!((empty.render_max_micros, empty.stream_max_micros), (0, 0));
     assert_eq!((empty.stream_io_calls, empty.stream_io_bytes), (3, 17));
-    assert_eq!(
-        (empty.voices_rejected, empty.callback_deadline_misses),
-        (1, 1)
-    );
+    assert_eq!((empty.voices_rejected, empty.callback_deadline_misses), (1, 1));
     diagnostics.record_render_cost(1, Duration::from_micros(40), 480, 48_000);
     diagnostics.record_stream_cost(
         1,
@@ -43,14 +37,8 @@ fn cost_reset_rejects_old_work_and_preserves_lifetime_counters() {
         },
     );
     let current = diagnostics.snapshot();
-    assert_eq!(
-        (current.render_measurements, current.stream_measurements),
-        (1, 1)
-    );
-    assert_eq!(
-        (current.render_avg_micros, current.stream_avg_micros),
-        (40, 70)
-    );
+    assert_eq!((current.render_measurements, current.stream_measurements), (1, 1));
+    assert_eq!((current.render_avg_micros, current.stream_avg_micros), (40, 70));
     assert_eq!(current.stream_processing_avg_micros, 50);
     assert_eq!((current.stream_io_calls, current.stream_io_bytes), (4, 20));
 }
@@ -133,18 +121,12 @@ fn render_load_normalizes_each_block_and_reports_over_budget_work() {
     diagnostics.record_render_cost(0, Duration::from_millis(1), 480, 48_000);
     diagnostics.record_render_cost(0, Duration::from_millis(2), 960, 48_000);
     let value = diagnostics.snapshot();
-    assert_eq!(
-        (value.render_avg_percent, value.render_max_percent),
-        (10.0, 10.0)
-    );
+    assert_eq!((value.render_avg_percent, value.render_max_percent), (10.0, 10.0));
     diagnostics.record_render_cost(0, Duration::from_millis(2), 48, 48_000);
     let value = diagnostics.snapshot();
     assert_eq!(value.render_max_percent, 200.0);
     assert_eq!(value.render_avg_percent, 21.875);
     diagnostics.record_render_cost(0, Duration::MAX, 0, 48_000);
     diagnostics.record_render_cost(0, Duration::MAX, 480, 0);
-    assert_eq!(
-        diagnostics.snapshot().render_avg_percent,
-        value.render_avg_percent
-    );
+    assert_eq!(diagnostics.snapshot().render_avg_percent, value.render_avg_percent);
 }

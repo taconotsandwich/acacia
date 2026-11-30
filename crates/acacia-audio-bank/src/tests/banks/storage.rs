@@ -13,9 +13,10 @@ fn bank_names_and_growing_tables_match_retained_allocations() {
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     let mut ids = [None; 9];
     let operations = measure_memory_operations(|| {
-        for (slot, name) in ids.iter_mut().zip([
-            "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
-        ]) {
+        for (slot, name) in ids
+            .iter_mut()
+            .zip(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"])
+        {
             *slot = Some(banks.create(name).unwrap());
         }
     });
@@ -36,15 +37,10 @@ fn bank_creation_refusal_allocates_nothing_and_leaves_existing_banks() {
     let memory = banks.memory();
     let id = banks.create("existing").unwrap();
     let retained = memory.usage(None).reserved_bytes;
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), retained)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), retained).unwrap();
     assert_eq!(
         measure_memory_operations(|| {
-            assert!(matches!(
-                banks.create("refused"),
-                Err(AudioError::MemoryBudget { .. })
-            ));
+            assert!(matches!(banks.create("refused"), Err(AudioError::MemoryBudget { .. })));
         }),
         MemoryOperations::default()
     );
@@ -59,13 +55,7 @@ fn bank_creation_refusal_allocates_nothing_and_leaves_existing_banks() {
 fn shared_asset_owner_and_entry_tables_release_after_the_last_bank() {
     let banks = AudioBanks::default();
     let memory = banks.memory();
-    let source = Arc::new(AudioClip::buffered(
-        [0.25; 16].into(),
-        48_000,
-        1,
-        16,
-        16.0 / 48_000.0,
-    ));
+    let source = Arc::new(AudioClip::buffered([0.25; 16].into(), 48_000, 1, 16, 16.0 / 48_000.0));
     let asset = AudioBankAsset::Clip(acacia_core::AssetId::new(), source.clone());
     memory.admit([source.as_ref()]).unwrap();
     let sample_storage = memory.usage(None).reserved_bytes;

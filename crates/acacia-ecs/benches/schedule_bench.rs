@@ -89,10 +89,7 @@ fn add_world_barrier(executor: &mut PhaseExecutor) {
     });
 }
 
-fn initialized_executor(
-    sample_bias: u32,
-    configure: impl FnOnce(&mut PhaseExecutor),
-) -> (PhaseExecutor, World) {
+fn initialized_executor(sample_bias: u32, configure: impl FnOnce(&mut PhaseExecutor)) -> (PhaseExecutor, World) {
     let mut world = World::new();
     world.insert_resource(ScheduleWorkload::new(sample_bias));
     world.insert_resource(InterleavingProbe::default());
@@ -105,18 +102,13 @@ fn initialized_executor(
 /// Spread barriers through the declared systems with explicit set ordering.
 /// Without it, the executor places every world-exclusive node after the
 /// declared ones, and no barrier ever splits a parallel frontier.
-fn add_interleaved_nodes(
-    executor: &mut PhaseExecutor,
-    declared_systems: usize,
-    world_barriers: usize,
-) {
+fn add_interleaved_nodes(executor: &mut PhaseExecutor, declared_systems: usize, world_barriers: usize) {
     let mut barriers_added = 0;
     let mut work_set = String::from("work-0");
     let mut previous_barrier: Option<String> = None;
     for system_index in 0..declared_systems {
         executor.add_system_to_set(&work_set, Box::new(interleaved_work.into_system()));
-        let target_barriers =
-            ((system_index + 1) * world_barriers + declared_systems / 2) / declared_systems;
+        let target_barriers = ((system_index + 1) * world_barriers + declared_systems / 2) / declared_systems;
         while barriers_added < target_barriers {
             let barrier_set = format!("barrier-{barriers_added}");
             executor.add_exclusive_system_to_set(&barrier_set, |world: &mut World| {
@@ -162,10 +154,7 @@ fn bench_declared_systems_without_barriers(
     group.finish();
 }
 
-fn bench_schedule_thread_systems(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_schedule_thread_systems(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("phase_executor_schedule_thread_systems");
     criterion_parameterized_cases!(
         group,
@@ -186,10 +175,7 @@ fn bench_schedule_thread_systems(
     group.finish();
 }
 
-fn bench_serialized_declared_systems(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_serialized_declared_systems(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("phase_executor_serialized_declared_systems");
     criterion_parameterized_cases!(
         group,
@@ -208,10 +194,7 @@ fn bench_serialized_declared_systems(
     group.finish();
 }
 
-fn bench_world_barriers(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_world_barriers(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("phase_executor_world_barriers");
     criterion_parameterized_cases!(
         group,
@@ -239,10 +222,7 @@ fn bench_world_barriers(
     group.finish();
 }
 
-fn bench_world_exclusive_only(
-    c: &mut Criterion<acacia_benchmark_support::Instructions>,
-    sample_bias: u32,
-) {
+fn bench_world_exclusive_only(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("phase_executor_world_exclusive_only");
     criterion_case!(group, "ecs.phase-executor.exclusive-only.16", |b| {
         let (mut executor, mut world) = initialized_executor(sample_bias, |executor| {

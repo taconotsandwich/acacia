@@ -17,14 +17,8 @@ fn field<const N: usize>(bytes: &[u8], offset: usize) -> Option<[u8; N]> {
     bytes.get(offset..offset.checked_add(N)?)?.try_into().ok()
 }
 
-pub(super) fn validate(
-    state: &AnimatorState,
-    graph: &AnimationGraph,
-) -> Result<(), AnimationStateError> {
-    require(
-        state.version == AnimatorState::VERSION,
-        "unsupported snapshot version",
-    )?;
+pub(super) fn validate(state: &AnimatorState, graph: &AnimationGraph) -> Result<(), AnimationStateError> {
+    require(state.version == AnimatorState::VERSION, "unsupported snapshot version")?;
     require(
         state.state.len() == graph.state_size as usize,
         "graph state size mismatch",
@@ -65,8 +59,7 @@ pub(super) fn validate(
     }
     for outgoing in &state.outgoing_montages {
         require(
-            !state.playbacks.is_running(outgoing.instance.handle)
-                && outgoing.instance.phase == MontagePhase::BlendOut,
+            !state.playbacks.is_running(outgoing.instance.handle) && outgoing.instance.phase == MontagePhase::BlendOut,
             "outgoing montage still holds authority",
         )?;
         validate_montage(&outgoing.instance, state, &mut handles)?;
@@ -135,18 +128,13 @@ fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationSt
                 }
             }
             GraphNode::PlaybackChannel {
-                state_offset,
-                states,
-                ..
+                state_offset, states, ..
             } => {
                 let offset = *state_offset as usize;
-                let index =
-                    |relative: usize| field(bytes, offset + relative).map(u16::from_le_bytes);
+                let index = |relative: usize| field(bytes, offset + relative).map(u16::from_le_bytes);
                 for relative in [0, 2, 4] {
                     require(
-                        index(relative).is_some_and(|index| {
-                            index == u16::MAX || (index as usize) < states.len()
-                        }),
+                        index(relative).is_some_and(|index| index == u16::MAX || (index as usize) < states.len()),
                         "invalid playback channel state index",
                     )?;
                 }
@@ -155,9 +143,7 @@ fn validate_blob(bytes: &[u8], graph: &AnimationGraph) -> Result<(), AnimationSt
             }
             GraphNode::MotionMatch { state_offset, .. } => float(*state_offset as usize + 2)?,
             GraphNode::LookAt {
-                state_offset,
-                config,
-                ..
+                state_offset, config, ..
             } => {
                 for i in 0..config.bone_chain.len() * 4 {
                     float(*state_offset as usize + i * 4)?;
@@ -208,9 +194,7 @@ pub(super) fn validate_runtime(
                 .previous_previous_output_pose
                 .as_ref()
                 .is_none_or(|pose| pose_valid(pose, count))
-            && runtime
-                .previous_entity_global
-                .is_none_or(|matrix| matrix.is_finite()),
+            && runtime.previous_entity_global.is_none_or(|matrix| matrix.is_finite()),
         "invalid previous pose or entity transform",
     )?;
     for (offset, pose) in &runtime.channel_fade_poses {
@@ -245,9 +229,7 @@ pub(super) fn validate_runtime(
         for (offset, state) in states {
             require(
                 graph.nodes.iter().any(|node| match node {
-                    GraphNode::Inertialize { state_offset, .. } if !motion => {
-                        state_offset == offset
-                    }
+                    GraphNode::Inertialize { state_offset, .. } if !motion => state_offset == offset,
                     GraphNode::MotionMatch { state_offset, .. } if motion => state_offset == offset,
                     _ => false,
                 }),

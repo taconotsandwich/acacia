@@ -7,11 +7,7 @@ use acacia_editor_play::{NavBakeParams, NavBakeReport, PlayError};
 /// and reports what it built or why the geometry was refused.
 pub type NavMeshBaker = fn(&[f32], &[u32], &NavBakeParams) -> Result<NavBakeReport, PlayError>;
 
-pub(super) fn bake(
-    vertices: &[f32],
-    indices: &[u32],
-    params: &NavBakeParams,
-) -> Result<NavBakeReport, PlayError> {
+pub(super) fn bake(vertices: &[f32], indices: &[u32], params: &NavBakeParams) -> Result<NavBakeReport, PlayError> {
     let Some(baker) = acacia_editor_protocol::editor_registry()
         .entries::<NavMeshBaker>()
         .first()

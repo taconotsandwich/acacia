@@ -30,8 +30,7 @@ fn server_world() -> World {
 /// zone and never inserts one.
 fn create_zone() -> FfiEntity {
     let entity = acacia_entity_create();
-    write_world(|world| world.add_component(Entity::from(entity), Zone3D::default()))
-        .expect("world pointer set");
+    write_world(|world| world.add_component(Entity::from(entity), Zone3D::default())).expect("world pointer set");
     entity
 }
 
@@ -188,20 +187,8 @@ fn invalid_fields_are_refused_and_leave_the_zone_unchanged() {
                 },
                 "blend_distance must be finite and not negative",
             ),
-            (
-                FfiZone3D {
-                    weight: 1.5,
-                    ..valid
-                },
-                "weight must be in [0, 1]",
-            ),
-            (
-                FfiZone3D {
-                    weight: -0.1,
-                    ..valid
-                },
-                "weight must be in [0, 1]",
-            ),
+            (FfiZone3D { weight: 1.5, ..valid }, "weight must be in [0, 1]"),
+            (FfiZone3D { weight: -0.1, ..valid }, "weight must be in [0, 1]"),
             (
                 FfiZone3D {
                     weight: f32::NAN,
@@ -230,12 +217,7 @@ fn an_entity_without_a_zone_is_reported() {
         assert_eq!(peek_last_error(), "entity has no Zone3D");
         assert_eq!(set(entity, defaults()), StatusCode::ComponentNotFound);
         assert_eq!(peek_last_error(), "entity has no Zone3D");
-        assert!(
-            read_world(|world| world
-                .get_component::<Zone3D>(Entity::from(entity))
-                .is_none())
-            .unwrap()
-        );
+        assert!(read_world(|world| world.get_component::<Zone3D>(Entity::from(entity)).is_none()).unwrap());
     })
     .expect("no world is bound");
 }

@@ -19,25 +19,13 @@ pub unsafe fn resolve_matrix(
     let Some(matrix) = matrix else {
         return Ok(None);
     };
-    if matrix.gain_count as usize
-        > acacia_audio_core::MAX_AUDIO_CHANNELS * acacia_audio_core::MAX_AUDIO_CHANNELS
-    {
-        return Err(acacia_audio_core::channels::invalid(
-            "matrix exceeds channel capacity",
-        ));
+    if matrix.gain_count as usize > acacia_audio_core::MAX_AUDIO_CHANNELS * acacia_audio_core::MAX_AUDIO_CHANNELS {
+        return Err(acacia_audio_core::channels::invalid("matrix exceeds channel capacity"));
     }
     // SAFETY: the caller's contract covers the gain array.
-    let gains = unsafe { abi::slice(matrix.gains, matrix.gain_count) }.map_err(|_| {
-        acacia_audio_core::channels::invalid(
-            "matrix gain storage is null, misaligned, or too large",
-        )
-    })?;
-    ChannelMixMatrix::new(
-        matrix.input_channels,
-        matrix.output_channels,
-        gains.to_vec(),
-    )
-    .map(Some)
+    let gains = unsafe { abi::slice(matrix.gains, matrix.gain_count) }
+        .map_err(|_| acacia_audio_core::channels::invalid("matrix gain storage is null, misaligned, or too large"))?;
+    ChannelMixMatrix::new(matrix.input_channels, matrix.output_channels, gains.to_vec()).map(Some)
 }
 
 impl FromFfi<FfiAudioSpeakerLayout> for SpeakerLayout {
@@ -45,9 +33,7 @@ impl FromFfi<FfiAudioSpeakerLayout> for SpeakerLayout {
         if value.speaker_count == 0 {
             return Self::discrete(value.channels);
         }
-        if value.speaker_count != value.channels
-            || usize::from(value.speaker_count) > Speaker::ALL.len()
-        {
+        if value.speaker_count != value.channels || usize::from(value.speaker_count) > Speaker::ALL.len() {
             return Err(acacia_audio_core::channels::invalid(
                 "speaker count must equal channel count and be at most 18",
             ));
@@ -79,10 +65,7 @@ impl IntoFfi<FfiAudioSpeakerLayout> for &SpeakerLayout {
     }
 }
 
-pub fn layout(
-    arg: &'static str,
-    value: In<'_, FfiAudioSpeakerLayout>,
-) -> Result<SpeakerLayout, StatusCode> {
+pub fn layout(arg: &'static str, value: In<'_, FfiAudioSpeakerLayout>) -> Result<SpeakerLayout, StatusCode> {
     let value = abi::required(value).map_err(|err| report(arg, err))?;
     SpeakerLayout::from_ffi(*value).map_err(status_from_audio_error)
 }

@@ -36,11 +36,7 @@ fn capture_finishes_the_temporal_frames_its_view_requests() {
         .unwrap();
     assert_eq!(pixels.len(), 16 * 16 * 4);
     assert!(
-        !renderer
-            .app
-            .world
-            .resource::<ViewHistoryStore>()
-            .needs_more_frames(),
+        !renderer.app.world.resource::<ViewHistoryStore>().needs_more_frames(),
         "a capture must not stop on the first unresolved temporal frame"
     );
 }
@@ -83,9 +79,7 @@ fn a_reused_renderer_restores_default_temporal_aa_after_none_or_fxaa() {
     };
     let mut renderer = ViewportRenderer::new_with_gpu(16, 16, gpu);
     for mode in [0, 1] {
-        renderer
-            .apply_authored_renderer(&aa_config(Some(mode)))
-            .unwrap();
+        renderer.apply_authored_renderer(&aa_config(Some(mode))).unwrap();
         renderer
             .capture_frame(
                 ViewportSurfaceKind::EditorWorld,

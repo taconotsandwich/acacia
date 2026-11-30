@@ -108,21 +108,19 @@ pub use glam;
 pub use host_marker::acacia_ffi_main_program_marker;
 #[cfg(feature = "managed")]
 pub use managed_lifecycle::{
-    MANAGED_SCRIPT_STATE_DOMAIN, ManagedLifecycleAccessMode, ManagedLifecycleDescriptor,
-    ManagedLifecycleRegistry, ManagedLifecycleRegistryError,
+    MANAGED_SCRIPT_STATE_DOMAIN, ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
+    ManagedLifecycleRegistryError,
 };
 #[cfg(feature = "managed")]
 pub use managed_script_store::{
-    ClonedManagedScript, ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError,
-    ManagedScriptStoreRevisions,
+    ClonedManagedScript, ManagedScriptEntry, ManagedScriptStore, ManagedScriptStoreError, ManagedScriptStoreRevisions,
 };
 pub use native_script_claims::NativeScriptClaims;
 pub use script_host::{CallbackMask, ScriptTypeId};
 #[cfg(feature = "managed")]
 pub use script_mutation::{
-    DEFAULT_SCRIPT_MUTATION_CAPACITY, ScriptFieldMutation, ScriptMutationBatch,
-    ScriptMutationJournal, ScriptMutationRecordOutcome, ScriptStorageMutation,
-    ScriptStorageMutationObserver, ScriptStorageMutationObserverFn,
+    DEFAULT_SCRIPT_MUTATION_CAPACITY, ScriptFieldMutation, ScriptMutationBatch, ScriptMutationJournal,
+    ScriptMutationRecordOutcome, ScriptStorageMutation, ScriptStorageMutationObserver, ScriptStorageMutationObserverFn,
     ScriptStorageMutationPublication, advance_or_join_script_storage_mutation_publication,
     advance_script_storage_mutation_publication, begin_script_storage_mutation_publication,
     publish_script_storage_mutations,

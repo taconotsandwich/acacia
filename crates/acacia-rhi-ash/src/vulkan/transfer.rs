@@ -33,30 +33,18 @@ impl<'a> TransferRecorder<'a> {
 
     pub fn record(&mut self, command: &TransferCommand) -> RhiResult<()> {
         match command {
-            TransferCommand::WriteBuffer {
-                buffer,
-                offset,
-                data,
-            } => self.write_buffer(*buffer, *offset, data),
+            TransferCommand::WriteBuffer { buffer, offset, data } => self.write_buffer(*buffer, *offset, data),
             TransferCommand::WriteTexture {
                 destination,
                 layout,
                 size,
                 data,
             } => {
-                let texture = self
-                    .resources
-                    .retain_texture(self.device, destination.texture)?;
+                let texture = self.resources.retain_texture(self.device, destination.texture)?;
                 let region = buffer_image_copy(&texture.descriptor, *destination, *layout, *size)?;
-                let staging = self
-                    .device
-                    .staging
-                    .acquire(&self.device.owner, data.len() as u64)?;
+                let staging = self.device.staging.acquire(&self.device.owner, data.len() as u64)?;
                 staging.write(0, data)?;
-                self.device
-                    .owner
-                    .transfers
-                    .staged_texture_write(data.len() as u64);
+                self.device.owner.transfers.staged_texture_write(data.len() as u64);
                 // SAFETY: validation proved the destination range and usage, the barrier stream
                 // placed the image in TRANSFER_DST_OPTIMAL, and both resources remain retained.
                 unsafe {
@@ -77,24 +65,15 @@ impl<'a> TransferRecorder<'a> {
                 destination,
                 destination_offset,
                 size,
-            } => self.copy_buffer(
-                *source,
-                *source_offset,
-                *destination,
-                *destination_offset,
-                *size,
-            ),
+            } => self.copy_buffer(*source, *source_offset, *destination, *destination_offset, *size),
             TransferCommand::CopyBufferToTexture {
                 source,
                 destination,
                 size,
             } => {
                 let buffer = self.resources.retain_buffer(self.device, source.buffer)?;
-                let texture = self
-                    .resources
-                    .retain_texture(self.device, destination.texture)?;
-                let region =
-                    buffer_image_copy(&texture.descriptor, *destination, source.layout, *size)?;
+                let texture = self.resources.retain_texture(self.device, destination.texture)?;
+                let region = buffer_image_copy(&texture.descriptor, *destination, source.layout, *size)?;
                 // SAFETY: shared validation proved compatible source and destination ranges and
                 // usages; barriers established the transfer layout and retained resources live.
                 unsafe {
@@ -114,11 +93,8 @@ impl<'a> TransferRecorder<'a> {
                 size,
             } => {
                 let texture = self.resources.retain_texture(self.device, source.texture)?;
-                let buffer = self
-                    .resources
-                    .retain_buffer(self.device, destination.buffer)?;
-                let region =
-                    buffer_image_copy(&texture.descriptor, *source, destination.layout, *size)?;
+                let buffer = self.resources.retain_buffer(self.device, destination.buffer)?;
+                let region = buffer_image_copy(&texture.descriptor, *source, destination.layout, *size)?;
                 // SAFETY: shared validation proved compatible source and destination ranges and
                 // usages; barriers established the transfer layout and retained resources live.
                 unsafe {
@@ -138,9 +114,7 @@ impl<'a> TransferRecorder<'a> {
                 size,
             } => {
                 let source_texture = self.resources.retain_texture(self.device, source.texture)?;
-                let destination_texture = self
-                    .resources
-                    .retain_texture(self.device, destination.texture)?;
+                let destination_texture = self.resources.retain_texture(self.device, destination.texture)?;
                 let region = image_copy(
                     &source_texture.descriptor,
                     *source,
@@ -162,11 +136,7 @@ impl<'a> TransferRecorder<'a> {
                 }
                 Ok(())
             }
-            TransferCommand::ClearBuffer {
-                buffer,
-                offset,
-                size,
-            } => {
+            TransferCommand::ClearBuffer { buffer, offset, size } => {
                 let buffer = self.resources.retain_buffer(self.device, *buffer)?;
                 let size = size.unwrap_or(buffer.descriptor.size.saturating_sub(*offset));
                 if size == 0 {
@@ -175,13 +145,10 @@ impl<'a> TransferRecorder<'a> {
                 // SAFETY: validation proved the aligned range and COPY_DST usage, the barrier
                 // stream established transfer-write access, and buffer is retained until retire.
                 unsafe {
-                    self.device.owner.raw().cmd_fill_buffer(
-                        self.command_buffer,
-                        buffer.value,
-                        *offset,
-                        size,
-                        0,
-                    );
+                    self.device
+                        .owner
+                        .raw()
+                        .cmd_fill_buffer(self.command_buffer, buffer.value, *offset, size, 0);
                 }
                 Ok(())
             }
@@ -198,28 +165,19 @@ impl<'a> TransferRecorder<'a> {
                 *destination,
                 *destination_offset,
             ),
-            TransferCommand::WriteTimestamp {
-                query_set,
-                query_index,
-            } => self.write_timestamp(*query_set, *query_index),
+            TransferCommand::WriteTimestamp { query_set, query_index } => {
+                self.write_timestamp(*query_set, *query_index)
+            }
         }
     }
 
-    fn write_buffer(
-        &mut self,
-        destination: BufferHandle,
-        destination_offset: u64,
-        data: &[u8],
-    ) -> RhiResult<()> {
+    fn write_buffer(&mut self, destination: BufferHandle, destination_offset: u64, data: &[u8]) -> RhiResult<()> {
         if data.is_empty() {
             return Ok(());
         }
         let destination = self.resources.retain_buffer(self.device, destination)?;
         let (staging, staging_offset) = self.writes.push(data)?;
-        self.device
-            .owner
-            .transfers
-            .staged_buffer_write(data.len() as u64);
+        self.device.owner.transfers.staged_buffer_write(data.len() as u64);
         let region = vk::BufferCopy::default()
             .src_offset(staging_offset)
             .dst_offset(destination_offset)
@@ -227,12 +185,10 @@ impl<'a> TransferRecorder<'a> {
         // SAFETY: validation proved the destination span and COPY_DST usage; the packed staging
         // is a TRANSFER_SRC buffer no pending submission uses, and the recording retains both.
         unsafe {
-            self.device.owner.raw().cmd_copy_buffer(
-                self.command_buffer,
-                staging,
-                destination.value,
-                &[region],
-            );
+            self.device
+                .owner
+                .raw()
+                .cmd_copy_buffer(self.command_buffer, staging, destination.value, &[region]);
         }
         Ok(())
     }
@@ -257,12 +213,10 @@ impl<'a> TransferRecorder<'a> {
         // SAFETY: validation proved non-overlapping in-bounds ranges and transfer usages; the
         // barrier stream ordered access and both native buffers remain retained.
         unsafe {
-            self.device.owner.raw().cmd_copy_buffer(
-                self.command_buffer,
-                source.value,
-                destination.value,
-                &[region],
-            );
+            self.device
+                .owner
+                .raw()
+                .cmd_copy_buffer(self.command_buffer, source.value, destination.value, &[region]);
         }
         Ok(())
     }

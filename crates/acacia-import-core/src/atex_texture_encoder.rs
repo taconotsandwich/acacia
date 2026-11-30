@@ -13,9 +13,7 @@
 use acacia_asset::{AssetRegistryError, ImportTarget, TextureFormatOverride};
 use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
 
-use acacia_import_support::compression::{
-    AtexBakeOptions, InputColorSpace, bake_atex_texture, target_texture_format,
-};
+use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture, target_texture_format};
 
 /// The sub-asset fragment extension a baked texture uses
 /// (`texture/{i}.acaciadata`), matching standalone ATEX output.
@@ -43,13 +41,9 @@ impl AtexTextureEncoder {
 }
 
 impl TextureEncoder for AtexTextureEncoder {
-    fn encode(
-        &self,
-        request: TextureEncodeRequest<'_>,
-    ) -> Result<EncodedTexture, AssetRegistryError> {
-        let decoded = image::load_from_memory(request.bytes).map_err(|err| {
-            AssetRegistryError::Import(format!("embedded texture decode error: {err}"))
-        })?;
+    fn encode(&self, request: TextureEncodeRequest<'_>) -> Result<EncodedTexture, AssetRegistryError> {
+        let decoded = image::load_from_memory(request.bytes)
+            .map_err(|err| AssetRegistryError::Import(format!("embedded texture decode error: {err}")))?;
         let rgba = decoded.to_rgba8();
         let (width, height) = rgba.dimensions();
         // The color-space hint is set per material slot by the frontends

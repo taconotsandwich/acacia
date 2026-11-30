@@ -130,8 +130,7 @@ impl Transform {
     /// would, which is what makes an ancestor chain a single matrix: each box
     /// hands its children its own transform followed by nothing else.
     pub fn then(self, next: Self) -> Self {
-        let (Some([a1, b1, c1, d1, tx1, ty1]), Some([a2, b2, c2, d2, tx2, ty2])) =
-            (self.affine(), next.affine())
+        let (Some([a1, b1, c1, d1, tx1, ty1]), Some([a2, b2, c2, d2, tx2, ty2])) = (self.affine(), next.affine())
         else {
             return Self::from_matrix(projective::product(&next.matrix, &self.matrix));
         };
@@ -163,10 +162,7 @@ impl Transform {
     /// canvas; [`Self::project`] is the question that can say so.
     pub fn apply(self, point: [f32; 2]) -> [f32; 2] {
         if let Some([a, b, c, d, tx, ty]) = self.affine() {
-            return [
-                a * point[0] + c * point[1] + tx,
-                b * point[0] + d * point[1] + ty,
-            ];
+            return [a * point[0] + c * point[1] + tx, b * point[0] + d * point[1] + ty];
         }
         let [x, y, w] = self.homogeneous(point);
         [x / w, y / w]
@@ -271,9 +267,7 @@ impl TransformOp {
     /// `size`.
     pub fn matrix(self, size: [f32; 2]) -> Transform {
         match self {
-            Self::Translate(x, y) => {
-                Transform::translation(resolve(x, size[0]), resolve(y, size[1]))
-            }
+            Self::Translate(x, y) => Transform::translation(resolve(x, size[0]), resolve(y, size[1])),
             Self::Scale(x, y) => Transform::scaling(x, y),
             Self::Rotate(angle) => Transform::rotation(angle.radians()),
             Self::TranslateZ(z) => Transform::translation_3d(0.0, 0.0, z),

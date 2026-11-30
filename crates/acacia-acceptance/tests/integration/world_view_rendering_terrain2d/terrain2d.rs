@@ -9,14 +9,9 @@ fn viewport_world_draws_a_terrain2d() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let profile = publish_green_profile(project.path());
-    let gpu = acacia_rendering_editor::viewport_world::shared_test_gpu()
-        .expect("GPU owner requires an adapter");
+    let gpu = acacia_rendering_editor::viewport_world::shared_test_gpu().expect("GPU owner requires an adapter");
     let mut renderer = ViewportRenderer::new_with_gpu(64, 64, gpu);
-    acacia_editor_host::viewport_startup::configure_viewport_project_assets(
-        &mut renderer,
-        project.path(),
-    )
-    .unwrap();
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
     renderer.set_world(&terrain_world(profile)).unwrap();
     renderer.set_view_mode(ViewportViewMode::D2);
     assert!(renderer.has_2d_editor_surface());

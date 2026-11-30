@@ -18,10 +18,7 @@ impl MixerEngine {
                     }
                 }
             }
-            AudioCommand::SetVoiceListeners {
-                voice_id,
-                selection,
-            } => {
+            AudioCommand::SetVoiceListeners { voice_id, selection } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     voice.listeners = selection;
                 }

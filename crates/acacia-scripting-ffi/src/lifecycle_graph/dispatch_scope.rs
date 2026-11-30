@@ -3,10 +3,7 @@ use acacia_scripting_core::ffi::world_ptr;
 
 use crate::systems::guards::DeferredDispatchGuard;
 
-pub(super) fn with_dispatch_scope<R>(
-    world: &mut World,
-    callback: impl FnOnce(&mut World) -> R,
-) -> R {
+pub(super) fn with_dispatch_scope<R>(world: &mut World, callback: impl FnOnce(&mut World) -> R) -> R {
     let deferred = |world: &mut World| {
         let mut deferred_guard = DeferredDispatchGuard::enter(world);
         callback(deferred_guard.world())

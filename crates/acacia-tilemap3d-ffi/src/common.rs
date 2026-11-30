@@ -71,10 +71,7 @@ pub(super) fn apply(
     .unwrap_or_else(no_world)
 }
 
-pub(super) fn loaded_tileset(
-    world: &World,
-    tilemap: &Tilemap3D,
-) -> Result<Arc<Tileset3D>, StatusCode> {
+pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap3D) -> Result<Arc<Tileset3D>, StatusCode> {
     let server = world.get_resource::<AssetServer>();
     loaded(server.as_deref(), tilemap.tileset()).ok_or_else(|| {
         set_last_error("tileset asset is not loaded");
@@ -145,9 +142,7 @@ pub(super) fn bounds_status(result: Result<bool, TilemapBoundsError3D>) -> Statu
 /// is negative or the max corner overflows `i32`.
 pub(super) fn checked_bounds(position: IVec3, size: IVec3) -> Result<BoundsInt, StatusCode> {
     BoundsInt::try_new(position, size).ok_or_else(|| {
-        set_last_error(&format!(
-            "bounds at {position} with size {size} are not representable"
-        ));
+        set_last_error(&format!("bounds at {position} with size {size} are not representable"));
         StatusCode::InvalidArgument
     })
 }
@@ -170,11 +165,7 @@ pub(super) fn check_growth(bounds: BoundsInt, first: IVec3, last: IVec3) -> Resu
 
 /// The tile at `cell`, with the calling script's pending writes during
 /// deferred dispatch.
-pub(super) fn observed_tile(
-    e: acacia_core::Entity,
-    tilemap: &Tilemap3D,
-    cell: IVec3,
-) -> TileCell3D {
+pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap3D, cell: IVec3) -> TileCell3D {
     if is_deferred()
         && let Some(tile) = pending_tile(e, cell)
     {
@@ -183,10 +174,7 @@ pub(super) fn observed_tile(
     tilemap.get_tile(cell)
 }
 
-pub(super) fn global_transform(
-    world: &World,
-    e: acacia_core::Entity,
-) -> Result<GlobalTransform3D, StatusCode> {
+pub(super) fn global_transform(world: &World, e: acacia_core::Entity) -> Result<GlobalTransform3D, StatusCode> {
     world
         .get_component::<GlobalTransform3D>(e)
         .map(|transform| *transform)
@@ -197,11 +185,7 @@ pub(super) fn global_transform(
 }
 
 pub(super) fn ffi_vec3(v: Vec3) -> FfiVec3 {
-    FfiVec3 {
-        x: v.x,
-        y: v.y,
-        z: v.z,
-    }
+    FfiVec3 { x: v.x, y: v.y, z: v.z }
 }
 
 /// `v` as a `Vec3`, or `InvalidArgument` naming `what` when it is not
@@ -217,9 +201,7 @@ pub(super) fn finite(v: FfiVec3, what: &str) -> Result<Vec3, StatusCode> {
 
 /// The tile id crossing the boundary: `-1` for an empty cell.
 pub(super) fn tile_id_out(tile: TileCell3D) -> i32 {
-    tile.tile_id()
-        .and_then(|id| i32::try_from(id).ok())
-        .unwrap_or(-1)
+    tile.tile_id().and_then(|id| i32::try_from(id).ok()).unwrap_or(-1)
 }
 
 /// Write a cell value as its tile id (`-1` empty) and orientation index.
@@ -244,10 +226,7 @@ pub(super) fn write_cells(
 ) -> StatusCode {
     let cells: Vec<[i32; 3]> = cells.map(<[i32; 3]>::from).collect();
     let Ok(count) = i32::try_from(cells.len()) else {
-        set_last_error(&format!(
-            "{} cells are more than an i32 count holds",
-            cells.len()
-        ));
+        set_last_error(&format!("{} cells are more than an i32 count holds", cells.len()));
         return StatusCode::InvalidArgument;
     };
     out_count.write(count);

@@ -14,9 +14,8 @@ pub(super) fn require_managed_abi(
     // SAFETY: every managed ABI version entry is a parameterless
     // `UnmanagedCallersOnly` method returning `int`, the `ManagedVersionFn`
     // signature.
-    let version: ManagedVersionFn =
-        unsafe { runtime.get_function_pointer(assembly_path, type_name, method_name) }
-            .map_err(callback_error(type_name, method_name))?;
+    let version: ManagedVersionFn = unsafe { runtime.get_function_pointer(assembly_path, type_name, method_name) }
+        .map_err(callback_error(type_name, method_name))?;
     let actual = version();
     validate_managed_abi(actual, host_kind)
 }
@@ -34,9 +33,7 @@ pub(super) fn callback_error<'a>(
     move |error| match error {
         ScriptingError::LoadFailed(code) => ScriptingError::FunctionNotFound {
             type_name: type_name.to_owned(),
-            method_name: format!(
-                "{method_name}: load_assembly_and_get_function_pointer failed with code {code:#010x}"
-            ),
+            method_name: format!("{method_name}: load_assembly_and_get_function_pointer failed with code {code:#010x}"),
         },
         other => other,
     }

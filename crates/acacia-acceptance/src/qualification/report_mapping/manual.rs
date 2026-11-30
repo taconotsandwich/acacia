@@ -1,15 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{
-    EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceSubject, TargetCardinality,
-    ValidationOutcome,
+    EvidenceArtifact, EvidenceBundle, EvidenceMapping, EvidenceSubject, TargetCardinality, ValidationOutcome,
 };
 
 use crate::{
     FixtureIdentity, ManualJudgment, ReviewedFeatureCorpus, ScenarioExecutionId, ScenarioMetadata,
-    evidence::{
-        MANUAL_EVIDENCE_MEDIA_TYPE, ManualQualificationProjection, ManualQualificationScenario,
-    },
+    evidence::{MANUAL_EVIDENCE_MEDIA_TYPE, ManualQualificationProjection, ManualQualificationScenario},
 };
 
 use crate::qualification::{AcceptanceQualificationError, invalid_input};
@@ -87,8 +84,7 @@ pub(in crate::qualification) fn evidence_from_manual_projection(
 
 fn reported_by_execution_id(
     projection: &ManualQualificationProjection,
-) -> Result<BTreeMap<ScenarioExecutionId, &ManualQualificationScenario>, AcceptanceQualificationError>
-{
+) -> Result<BTreeMap<ScenarioExecutionId, &ManualQualificationScenario>, AcceptanceQualificationError> {
     let mut reported = BTreeMap::new();
     for scenario in &projection.scenarios {
         let execution_id = scenario.metadata.execution_id.clone();
@@ -165,11 +161,7 @@ fn validate_scenario(
     }
 
     let policy = authority.policy();
-    let expected_observations = policy
-        .oracle_observation_ids()
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>();
+    let expected_observations = policy.oracle_observation_ids().iter().cloned().collect::<Vec<_>>();
     let expected_controls = policy
         .negative_control_bindings()
         .iter()

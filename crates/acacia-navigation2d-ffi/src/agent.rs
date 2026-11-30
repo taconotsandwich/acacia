@@ -11,9 +11,7 @@ use acacia_scripting_core::ffi::access::{
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::Vec2;
 
-use crate::status::{
-    ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool,
-};
+use crate::status::{ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool};
 
 fn entity_or_default(ffi: FfiEntity) -> Entity {
     Entity::from(ffi)
@@ -132,11 +130,7 @@ pub extern "C" fn acacia_nav_agent2d_get_velocity(entity: FfiEntity, out: Out<'_
         return FFI_ERROR;
     }
     let e = entity_or_default(entity);
-    match with_world(|world| {
-        world
-            .get_component::<NavMeshAgent2D>(e)
-            .map(|agent| agent.velocity())
-    }) {
+    match with_world(|world| world.get_component::<NavMeshAgent2D>(e).map(|agent| agent.velocity())) {
         Some(Some(v)) => {
             out.write(vec2_to_ffi(v));
             FFI_TRUE
@@ -155,10 +149,7 @@ pub extern "C" fn acacia_nav_agent2d_get_velocity(entity: FfiEntity, out: Out<'_
 /// Read the pre-RVO preferred velocity of the entity's NavMeshAgent2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_agent2d_get_desired_velocity(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec2>,
-) -> u8 {
+pub extern "C" fn acacia_nav_agent2d_get_desired_velocity(entity: FfiEntity, out: Out<'_, FfiVec2>) -> u8 {
     if out.is_null() {
         report("out", ArgError::Null { len: None });
         return FFI_ERROR;
@@ -189,11 +180,7 @@ pub extern "C" fn acacia_nav_agent2d_get_desired_velocity(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_has_path(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
-    match with_world(|world| {
-        world
-            .get_component::<NavMeshAgent2D>(e)
-            .map(|agent| agent.has_path())
-    }) {
+    match with_world(|world| world.get_component::<NavMeshAgent2D>(e).map(|agent| agent.has_path())) {
         Some(Some(has)) => ffi_bool(has),
         Some(None) => {
             set_last_error("entity has no NavMeshAgent2D");
@@ -253,10 +240,7 @@ pub extern "C" fn acacia_nav_agent2d_has_reached(entity: FfiEntity) -> u8 {
 /// Read the destination of the entity's NavMeshAgent2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_agent2d_get_destination(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec2>,
-) -> u8 {
+pub extern "C" fn acacia_nav_agent2d_get_destination(entity: FfiEntity, out: Out<'_, FfiVec2>) -> u8 {
     if out.is_null() {
         report("out", ArgError::Null { len: None });
         return FFI_ERROR;
@@ -273,9 +257,7 @@ pub extern "C" fn acacia_nav_agent2d_get_destination(
             FFI_TRUE
         }
         Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent2D>(e).is_some())
-                .unwrap_or(false)
-            {
+            if with_world(|world| world.get_component::<NavMeshAgent2D>(e).is_some()).unwrap_or(false) {
                 FFI_FALSE
             } else {
                 set_last_error("entity has no NavMeshAgent2D");

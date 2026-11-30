@@ -22,11 +22,7 @@ impl Storage {
     pub(super) fn push<T>(&mut self, vector: &mut Vec<T>, value: T) -> Result<(), AudioError> {
         if vector.len() == vector.capacity() {
             let old = bytes::<T>(vector.capacity())?;
-            let capacity = vector
-                .capacity()
-                .checked_mul(2)
-                .ok_or_else(overflow)?
-                .max(4);
+            let capacity = vector.capacity().checked_mul(2).ok_or_else(overflow)?.max(4);
             // The old allocation remains charged throughout reserve_exact.
             self.admit(bytes::<T>(capacity)?)?;
             vector.reserve_exact(capacity - vector.len());

@@ -15,10 +15,7 @@ impl Drop for Reset {
 /// Run on this thread with a clock advanced explicitly by the workload.
 pub fn with_clock<T>(run: impl FnOnce() -> T) -> T {
     CURRENT.with(|clock| {
-        assert!(
-            clock.get().is_none(),
-            "a controlled clock is already active"
-        );
+        assert!(clock.get().is_none(), "a controlled clock is already active");
         clock.set(Some(Duration::ZERO));
     });
     let _reset = Reset;
@@ -29,9 +26,7 @@ pub fn with_clock<T>(run: impl FnOnce() -> T) -> T {
 pub fn advance(elapsed: Duration) {
     CURRENT.with(|clock| {
         let now = clock.get().expect("a controlled clock must be active");
-        clock.set(Some(
-            now.checked_add(elapsed).expect("controlled clock overflow"),
-        ));
+        clock.set(Some(now.checked_add(elapsed).expect("controlled clock overflow")));
     });
 }
 

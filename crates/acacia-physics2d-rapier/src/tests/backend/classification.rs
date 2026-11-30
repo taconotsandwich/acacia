@@ -20,14 +20,7 @@ fn every_query_matches_membership_independently_of_contact_mask() {
                 Some(&props),
             );
             backend.step(1.0 / 60.0, Vec2::ZERO);
-            for layers in [
-                None,
-                Some(0),
-                Some(1),
-                Some(2),
-                Some(1 << 31),
-                Some(u32::MAX),
-            ] {
+            for layers in [None, Some(0), Some(1), Some(2), Some(1 << 31), Some(u32::MAX)] {
                 let query = PhysicsQuery2D {
                     layers,
                     ..Default::default()
@@ -36,17 +29,13 @@ fn every_query_matches_membership_independently_of_contact_mask() {
                 let shape = QueryShape2D::Circle { radius: 0.5 };
                 let found = [
                     backend.raycast(Vec2::ZERO, Vec2::X, 10.0, query).is_some(),
-                    !backend
-                        .raycast_all(Vec2::ZERO, Vec2::X, 10.0, query)
-                        .is_empty(),
+                    !backend.raycast_all(Vec2::ZERO, Vec2::X, 10.0, query).is_empty(),
                     backend
                         .shapecast(shape, Vec2::ZERO, 0.0, Vec2::X, 10.0, query)
                         .is_some(),
                     backend.depenetration(shape, center + Vec2::X, 0.0, 0.01, query) != Vec2::ZERO,
                     !backend.overlap_circle(center, 0.5, query).is_empty(),
-                    !backend
-                        .overlap_box(center, Vec2::splat(0.5), 0.0, query)
-                        .is_empty(),
+                    !backend.overlap_box(center, Vec2::splat(0.5), 0.0, query).is_empty(),
                     !backend.point_inside(center, query).is_empty(),
                 ];
                 assert_eq!(

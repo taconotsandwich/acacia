@@ -24,10 +24,7 @@ fn spawn(world: &mut World, x: f32) -> Entity {
 
 /// Whether `query_each` visits `entity` under `Active`, next to whether
 /// `query_one` finds it.
-fn active_visits<Q: ReadOnlyWorldQuery, F: QueryFilter<Active>>(
-    world: &World,
-    entity: Entity,
-) -> (bool, bool) {
+fn active_visits<Q: ReadOnlyWorldQuery, F: QueryFilter<Active>>(world: &World, entity: Entity) -> (bool, bool) {
     let mut each = false;
     world.query_each::<(Entity, Q), Active, F>(|(seen, _)| each |= seen == entity);
     (each, world.query_one::<Q, Active, F>(entity).is_some())
@@ -45,9 +42,7 @@ fn all_activity<Q: ReadOnlyWorldQuery, F: QueryFilter<IncludeInactive>>(
             each = Some(activity);
         }
     });
-    let one = world
-        .query_one::<Q, IncludeInactive, F>(entity)
-        .map(|row| row.get().0);
+    let one = world.query_one::<Q, IncludeInactive, F>(entity).map(|row| row.get().0);
     (each, one)
 }
 
@@ -57,10 +52,7 @@ fn query_one_skips_a_disabled_required_component_like_query_each() {
     let entity = spawn(&mut world, 1.0);
     world.set_component_enabled::<Position>(entity, false);
 
-    assert_eq!(
-        active_visits::<&Position, ()>(&world, entity),
-        (false, false)
-    );
+    assert_eq!(active_visits::<&Position, ()>(&world, entity), (false, false));
     assert_eq!(active_visits::<&Health, ()>(&world, entity), (true, true));
     assert_eq!(
         all_activity::<&Position, ()>(&world, entity),
@@ -80,10 +72,7 @@ fn query_one_skips_an_entity_under_an_inactive_ancestor_like_query_each() {
     world.set_parent(child, parent);
     world.set_active(parent, false);
 
-    assert_eq!(
-        active_visits::<&Position, ()>(&world, child),
-        (false, false)
-    );
+    assert_eq!(active_visits::<&Position, ()>(&world, child), (false, false));
     assert_eq!(active_visits::<Entity, ()>(&world, parent), (false, false));
     assert_eq!(
         all_activity::<&Position, ()>(&world, child),
@@ -124,10 +113,7 @@ fn query_one_applies_with_and_without_to_the_enable_state_like_query_each() {
     world.set_component_enabled::<Position>(disabled, false);
 
     for (entity, with) in [(enabled, true), (disabled, false), (bare, false)] {
-        assert_eq!(
-            active_visits::<(), With<Position>>(&world, entity),
-            (with, with)
-        );
+        assert_eq!(active_visits::<(), With<Position>>(&world, entity), (with, with));
         assert_eq!(
             active_visits::<&Health, Without<Position>>(&world, entity),
             (!with, !with)
@@ -147,17 +133,10 @@ fn query_one_mut_writes_only_a_row_the_query_visits() {
     if let Some(mut row) = world.query_one_mut::<&mut Health, Active, ()>(entity) {
         row.get_mut().hp = 7;
     }
-    assert_eq!(
-        world.get::<Health>(entity).as_deref(),
-        Some(&Health { hp: 7 })
-    );
+    assert_eq!(world.get::<Health>(entity).as_deref(), Some(&Health { hp: 7 }));
 
     world.set_component_enabled::<Health>(entity, false);
-    assert!(
-        world
-            .query_one_mut::<&mut Health, Active, ()>(entity)
-            .is_none()
-    );
+    assert!(world.query_one_mut::<&mut Health, Active, ()>(entity).is_none());
 }
 
 #[test]

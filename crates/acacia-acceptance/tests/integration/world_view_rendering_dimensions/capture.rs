@@ -17,8 +17,7 @@ fn prepared_sprites_sum_every_output_of_the_frame() {
         return;
     };
     let mut renderer = ViewportRenderer::new_with_gpu(32, 32, gpu);
-    let sprite =
-        || acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+    let sprite = || acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     let second_layer = acacia_ecs::RenderLayers(1 << 1);
     let near = counter_sprite(&mut renderer);
     let beside = sprite();
@@ -39,10 +38,7 @@ fn prepared_sprites_sum_every_output_of_the_frame() {
                 ..Default::default()
             },
         );
-        renderer
-            .app
-            .world
-            .add_component(camera, GlobalTransform3D::default());
+        renderer.app.world.add_component(camera, GlobalTransform3D::default());
         cameras.push(camera);
     }
 

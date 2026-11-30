@@ -4,13 +4,10 @@
 //! nested table, which is the order the managed reader reports them in.
 
 use crate::error::TreeError;
-use crate::reader::{
-    LoadMode, array_of, integer_key, narrow_key, string_key, table_of, uint64_key,
-};
+use crate::reader::{LoadMode, array_of, integer_key, narrow_key, string_key, table_of, uint64_key};
 use crate::text::{describe, snake_case};
 use crate::values::{
-    expected, integer_in_range, require_array, to_boolean, to_char, to_double, to_i64, to_single,
-    to_text,
+    expected, integer_in_range, require_array, to_boolean, to_char, to_double, to_i64, to_single, to_text,
 };
 use crate::writer::{index_segment, is_null, key_segment};
 use acacia_binary::Value;
@@ -29,10 +26,7 @@ pub(super) struct State {
 
 impl State {
     pub(super) fn new(mode: LoadMode) -> Self {
-        Self {
-            mode,
-            ignored: false,
-        }
+        Self { mode, ignored: false }
     }
 }
 
@@ -47,19 +41,13 @@ fn wide_integer() -> TreeError {
 }
 
 /// The variant `text` names, as declared or else in snake_case.
-fn member(
-    enum_name: &str,
-    variants: &[&'static str],
-    text: &str,
-) -> Result<&'static str, TreeError> {
+fn member(enum_name: &str, variants: &[&'static str], text: &str) -> Result<&'static str, TreeError> {
     variants
         .iter()
         .find(|variant| **variant == text)
         .or_else(|| variants.iter().find(|variant| snake_case(variant) == text))
         .copied()
-        .ok_or_else(|| {
-            TreeError::unknown_enum_name(format!("'{text}' is not a {enum_name} member."))
-        })
+        .ok_or_else(|| TreeError::unknown_enum_name(format!("'{text}' is not a {enum_name} member.")))
 }
 
 macro_rules! narrow_integer {
@@ -188,19 +176,11 @@ impl<'v> de::Deserializer<'v> for TreeDeserializer<'v, '_> {
         }
     }
 
-    fn deserialize_unit_struct<V: Visitor<'v>>(
-        self,
-        _: &'static str,
-        visitor: V,
-    ) -> Result<V::Value, TreeError> {
+    fn deserialize_unit_struct<V: Visitor<'v>>(self, _: &'static str, visitor: V) -> Result<V::Value, TreeError> {
         self.deserialize_unit(visitor)
     }
 
-    fn deserialize_newtype_struct<V: Visitor<'v>>(
-        self,
-        _: &'static str,
-        visitor: V,
-    ) -> Result<V::Value, TreeError> {
+    fn deserialize_newtype_struct<V: Visitor<'v>>(self, _: &'static str, visitor: V) -> Result<V::Value, TreeError> {
         visitor.visit_newtype_struct(self)
     }
 
@@ -208,11 +188,7 @@ impl<'v> de::Deserializer<'v> for TreeDeserializer<'v, '_> {
         visitor.visit_seq(self.items(None)?)
     }
 
-    fn deserialize_tuple<V: Visitor<'v>>(
-        self,
-        length: usize,
-        visitor: V,
-    ) -> Result<V::Value, TreeError> {
+    fn deserialize_tuple<V: Visitor<'v>>(self, length: usize, visitor: V) -> Result<V::Value, TreeError> {
         visitor.visit_seq(self.items(Some((length, "Tuple")))?)
     }
 
@@ -252,16 +228,11 @@ impl<'v> de::Deserializer<'v> for TreeDeserializer<'v, '_> {
                 let variant = usize::try_from(*number)
                     .ok()
                     .and_then(|index| variants.get(index))
-                    .ok_or_else(|| {
-                        TreeError::new(format!("{number} is not a declared {name} value."))
-                    })?;
+                    .ok_or_else(|| TreeError::new(format!("{number} is not a declared {name} value.")))?;
                 (*variant, None)
             }
             Value::Table(table) if table.len() == 1 && !is_null(self.value) => {
-                let (key, payload) = table
-                    .iter()
-                    .next()
-                    .ok_or_else(|| expected("a table", self.value))?;
+                let (key, payload) = table.iter().next().ok_or_else(|| expected("a table", self.value))?;
                 (member(name, variants, key)?, Some(payload))
             }
             other => {
@@ -298,10 +269,7 @@ struct Items<'v, 's> {
 impl<'v> de::SeqAccess<'v> for Items<'v, '_> {
     type Error = TreeError;
 
-    fn next_element_seed<S: DeserializeSeed<'v>>(
-        &mut self,
-        seed: S,
-    ) -> Result<Option<S::Value>, TreeError> {
+    fn next_element_seed<S: DeserializeSeed<'v>>(&mut self, seed: S) -> Result<Option<S::Value>, TreeError> {
         let Some(value) = self.items.next() else {
             return Ok(None);
         };
@@ -333,24 +301,17 @@ struct Entries<'v, 's> {
 impl<'v> de::MapAccess<'v> for Entries<'v, '_> {
     type Error = TreeError;
 
-    fn next_key_seed<S: DeserializeSeed<'v>>(
-        &mut self,
-        seed: S,
-    ) -> Result<Option<S::Value>, TreeError> {
+    fn next_key_seed<S: DeserializeSeed<'v>>(&mut self, seed: S) -> Result<Option<S::Value>, TreeError> {
         let Some((key, value)) = self.entries.next() else {
             return match self.unknown {
-                Some(key) if self.state.mode == LoadMode::Strict => {
-                    Err(TreeError::at_path(key, "unknown key."))
-                }
+                Some(key) if self.state.mode == LoadMode::Strict => Err(TreeError::at_path(key, "unknown key.")),
                 _ => Ok(None),
             };
         };
         self.current = Some((key, value));
         if self.fields {
-            seed.deserialize(IntoDeserializer::<TreeError>::into_deserializer(
-                key.as_str(),
-            ))
-            .map(Some)
+            seed.deserialize(IntoDeserializer::<TreeError>::into_deserializer(key.as_str()))
+                .map(Some)
         } else {
             seed.deserialize(KeyDeserializer { key })
                 .map(Some)
@@ -410,8 +371,7 @@ impl<'v, 's> de::EnumAccess<'v> for Variant<'v, 's> {
     type Variant = Self;
 
     fn variant_seed<S: DeserializeSeed<'v>>(self, seed: S) -> Result<(S::Value, Self), TreeError> {
-        let variant =
-            seed.deserialize(IntoDeserializer::<TreeError>::into_deserializer(self.name))?;
+        let variant = seed.deserialize(IntoDeserializer::<TreeError>::into_deserializer(self.name))?;
         Ok((variant, self))
     }
 }
@@ -428,15 +388,10 @@ impl<'v> de::VariantAccess<'v> for Variant<'v, '_> {
 
     fn newtype_variant_seed<S: DeserializeSeed<'v>>(self, seed: S) -> Result<S::Value, TreeError> {
         let name = self.name;
-        seed.deserialize(self.payload()?)
-            .map_err(|error| error.at(name, false))
+        seed.deserialize(self.payload()?).map_err(|error| error.at(name, false))
     }
 
-    fn tuple_variant<V: Visitor<'v>>(
-        self,
-        length: usize,
-        visitor: V,
-    ) -> Result<V::Value, TreeError> {
+    fn tuple_variant<V: Visitor<'v>>(self, length: usize, visitor: V) -> Result<V::Value, TreeError> {
         let name = self.name;
         de::Deserializer::deserialize_tuple_struct(self.payload()?, name, length, visitor)
             .map_err(|error| error.at(name, false))
@@ -492,13 +447,8 @@ impl<'v> de::Deserializer<'v> for KeyDeserializer<'v> {
         let text = string_key(self.key)?;
         let mut chars = text.chars();
         match (chars.next(), chars.next()) {
-            (Some(character), None) if u32::from(character) <= 0xFFFF => {
-                visitor.visit_char(character)
-            }
-            _ => Err(expected(
-                "a single character",
-                &Value::String(text.to_string()),
-            )),
+            (Some(character), None) if u32::from(character) <= 0xFFFF => visitor.visit_char(character),
+            _ => Err(expected("a single character", &Value::String(text.to_string()))),
         }
     }
 
@@ -506,11 +456,7 @@ impl<'v> de::Deserializer<'v> for KeyDeserializer<'v> {
         visitor.visit_some(self)
     }
 
-    fn deserialize_newtype_struct<V: Visitor<'v>>(
-        self,
-        _: &'static str,
-        visitor: V,
-    ) -> Result<V::Value, TreeError> {
+    fn deserialize_newtype_struct<V: Visitor<'v>>(self, _: &'static str, visitor: V) -> Result<V::Value, TreeError> {
         visitor.visit_newtype_struct(self)
     }
 

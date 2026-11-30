@@ -1,8 +1,7 @@
 use super::{
     contract::{
-        CallbackStateProjection, DirtyProjection, HistoryProjection, NodeDimensionProjection,
-        NodeTransformProjection, SelectionProjection, UiHierarchyRowProjection,
-        WorldNodeProjection, WorldProjection,
+        CallbackStateProjection, DirtyProjection, HistoryProjection, NodeDimensionProjection, NodeTransformProjection,
+        SelectionProjection, UiHierarchyRowProjection, WorldNodeProjection, WorldProjection,
     },
     fixture::{CAMERA_ID, SPRITE_ID, WORLD_CHILD_ID, WORLD_ID, WORLD_ROOT_ID},
 };
@@ -103,31 +102,13 @@ fn initial_world() -> WorldProjection {
         nodes: vec![
             three_d_node(WORLD_ROOT_ID, "World", None, 0, [0.0, 0.0, 0.0]),
             two_d_node(SPRITE_ID, "Sprite", None, 1, [32.0, 16.0]),
-            three_d_node(
-                CAMERA_ID,
-                "Camera",
-                Some(WORLD_ROOT_ID),
-                0,
-                [0.0, 2.0, -6.0],
-            ),
-            three_d_node(
-                WORLD_CHILD_ID,
-                "World Child",
-                Some(WORLD_ROOT_ID),
-                1,
-                [1.0, 0.0, 0.0],
-            ),
+            three_d_node(CAMERA_ID, "Camera", Some(WORLD_ROOT_ID), 0, [0.0, 2.0, -6.0]),
+            three_d_node(WORLD_CHILD_ID, "World Child", Some(WORLD_ROOT_ID), 1, [1.0, 0.0, 0.0]),
         ],
     }
 }
 
-fn three_d_node(
-    id: &str,
-    name: &str,
-    parent_id: Option<&str>,
-    order: i32,
-    position: [f32; 3],
-) -> WorldNodeProjection {
+fn three_d_node(id: &str, name: &str, parent_id: Option<&str>, order: i32, position: [f32; 3]) -> WorldNodeProjection {
     WorldNodeProjection {
         id: id.to_owned(),
         name: name.to_owned(),
@@ -148,13 +129,7 @@ fn three_d_node(
     }
 }
 
-fn two_d_node(
-    id: &str,
-    name: &str,
-    parent_id: Option<&str>,
-    order: i32,
-    position: [f32; 2],
-) -> WorldNodeProjection {
+fn two_d_node(id: &str, name: &str, parent_id: Option<&str>, order: i32, position: [f32; 2]) -> WorldNodeProjection {
     WorldNodeProjection {
         id: id.to_owned(),
         name: name.to_owned(),
@@ -252,11 +227,7 @@ const fn bits2(values: [f32; 2]) -> [u32; 2] {
 }
 
 const fn bits3(values: [f32; 3]) -> [u32; 3] {
-    [
-        values[0].to_bits(),
-        values[1].to_bits(),
-        values[2].to_bits(),
-    ]
+    [values[0].to_bits(), values[1].to_bits(), values[2].to_bits()]
 }
 
 const fn bits4(values: [f32; 4]) -> [u32; 4] {

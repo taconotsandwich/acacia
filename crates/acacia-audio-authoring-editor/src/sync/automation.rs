@@ -30,11 +30,7 @@ const REMOVE: &str = "sync-automation-remove";
 const SHAPES: [(&str, CurveShape, &str); 5] = [
     ("sync-automation-linear", CurveShape::Linear, "linear"),
     ("sync-automation-log", CurveShape::Log, "log"),
-    (
-        "sync-automation-exponential",
-        CurveShape::Exponential,
-        "exponential",
-    ),
+    ("sync-automation-exponential", CurveShape::Exponential, "exponential"),
     ("sync-automation-s-curve", CurveShape::SCurve, "s-curve"),
     ("sync-automation-constant", CurveShape::Constant, "constant"),
 ];
@@ -165,9 +161,7 @@ pub(super) fn points_text(points: &[(f32, f32)]) -> String {
 pub(super) fn parse_points(text: &str) -> Result<Vec<(f32, f32)>, String> {
     let number = |value: &str| {
         let value = value.trim();
-        value
-            .parse::<f32>()
-            .map_err(|_| format!("'{value}' is not a number."))
+        value.parse::<f32>().map_err(|_| format!("'{value}' is not a number."))
     };
     text.split(',')
         .map(|pair| {
@@ -188,11 +182,7 @@ pub(super) fn rest_value(target: &AutomationTarget) -> f32 {
 }
 
 /// A new curve: flat at rest across everything the parameter can be.
-pub(super) fn new_curve(
-    event: &AudioEventDefinition,
-    parameter: &str,
-    target: &AutomationTarget,
-) -> Vec<(f32, f32)> {
+pub(super) fn new_curve(event: &AudioEventDefinition, parameter: &str, target: &AutomationTarget) -> Vec<(f32, f32)> {
     let [low, high] = parameter_axis(event, parameter).range;
     let rest = rest_value(target);
     vec![(low as f32, rest), (high as f32, rest)]
@@ -237,10 +227,7 @@ pub(super) fn automation_line(index: usize, automation: &Automation) -> String {
 
 /// What the whole numbers on a labeled parameter's axis stand for.
 pub(super) fn label_note(event: &AudioEventDefinition, automation: &Automation) -> String {
-    let parameter = event
-        .parameters
-        .iter()
-        .find(|known| known.name == automation.parameter);
+    let parameter = event.parameters.iter().find(|known| known.name == automation.parameter);
     match parameter.map(|known| &known.kind) {
         Some(ParameterKind::Labeled { labels, .. }) => labels
             .iter()
@@ -302,10 +289,9 @@ impl AutomationPanel {
                     self.row = row;
                     return self.show(host, true);
                 }
-                Err(_) => host.document.report(Diagnostic::error(
-                    None,
-                    format!("'{text}' is not a row of the list."),
-                )),
+                Err(_) => host
+                    .document
+                    .report(Diagnostic::error(None, format!("'{text}' is not a row of the list."))),
             },
             PARAMETER => self.parameter = text,
             TARGET => self.target = text,
@@ -321,8 +307,7 @@ impl AutomationPanel {
         let mut added = 0;
         let saved = write_event(host.document, "Add Automation", |event| {
             let points = new_curve(event, &parameter, &target);
-            let automation =
-                Automation::new(parameter, target, points).map_err(|error| error.to_string())?;
+            let automation = Automation::new(parameter, target, points).map_err(|error| error.to_string())?;
             event.automation.push(automation);
             added = event.automation.len() - 1;
             Ok(())
@@ -340,13 +325,9 @@ impl AutomationPanel {
         let parameter = self.parameter.clone();
         let row = self.row;
         let saved = write_event(host.document, "Edit Automation", |event| {
-            let automation = event
-                .automation
-                .get_mut(row)
-                .ok_or("There is no automation to edit.")?;
+            let automation = event.automation.get_mut(row).ok_or("There is no automation to edit.")?;
             let shape = automation.shape;
-            *automation =
-                Automation::new(parameter, target, points).map_err(|error| error.to_string())?;
+            *automation = Automation::new(parameter, target, points).map_err(|error| error.to_string())?;
             automation.shape = shape;
             Ok(())
         })?;
@@ -373,18 +354,14 @@ impl AutomationPanel {
 
     fn set_shape(&mut self, host: &mut PanelHost<'_>, shape: CurveShape) -> Result<(), String> {
         let row = self.row;
-        let saved = write_event(
-            host.document,
-            CurveEditKind::Interpolation.label(),
-            |event| {
-                event
-                    .automation
-                    .get_mut(row)
-                    .ok_or("There is no curve to shape.")?
-                    .shape = shape;
-                Ok(())
-            },
-        )?;
+        let saved = write_event(host.document, CurveEditKind::Interpolation.label(), |event| {
+            event
+                .automation
+                .get_mut(row)
+                .ok_or("There is no curve to shape.")?
+                .shape = shape;
+            Ok(())
+        })?;
         if saved {
             self.show(host, true)?;
         }
@@ -393,11 +370,7 @@ impl AutomationPanel {
 
     /// Write a finished gesture. A refused one puts the curve back as the
     /// document still holds it.
-    fn commit(
-        &mut self,
-        host: &mut PanelHost<'_>,
-        edit: CurveEdit<CurveShape>,
-    ) -> Result<(), String> {
+    fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), String> {
         host.document.clear_diagnostics();
         let row = self.row;
         let points = edit
@@ -406,17 +379,10 @@ impl AutomationPanel {
             .map(|point| (point.x as f32, point.y as f32))
             .collect();
         let saved = write_event(host.document, edit.kind.label(), |event| {
-            let automation = event
-                .automation
-                .get_mut(row)
-                .ok_or("There is no curve to edit.")?;
+            let automation = event.automation.get_mut(row).ok_or("There is no curve to edit.")?;
             let shape = automation.shape;
-            *automation = Automation::new(
-                automation.parameter.clone(),
-                automation.target.clone(),
-                points,
-            )
-            .map_err(|error| error.to_string())?;
+            *automation = Automation::new(automation.parameter.clone(), automation.target.clone(), points)
+                .map_err(|error| error.to_string())?;
             automation.shape = shape;
             Ok(())
         });

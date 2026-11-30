@@ -7,8 +7,7 @@ use toml_edit::{DocumentMut, Item};
 
 use super::{ANIMATION_CLIP_3D_DATA_TYPE, edit_animation_clip_document_journaled};
 use acacia_editor::project::{
-    AssetFilesystemOperation, CurveKeyEdit, CurveRules, CurveValueKind, EditorProjectError,
-    apply_key_edit,
+    AssetFilesystemOperation, CurveKeyEdit, CurveRules, CurveValueKind, EditorProjectError, apply_key_edit,
 };
 use acacia_editor::state::EditorState;
 
@@ -51,8 +50,8 @@ pub(crate) fn animation_clip3d_edit_key(
     curve_path: &str,
     edit: &CurveKeyEdit,
 ) -> Result<(AssetFilesystemOperation, usize), EditorProjectError> {
-    let kind = lane_kind(curve_path)
-        .ok_or_else(|| invalid(format!("'{curve_path}' is not a keyed curve of this clip.")))?;
+    let kind =
+        lane_kind(curve_path).ok_or_else(|| invalid(format!("'{curve_path}' is not a keyed curve of this clip.")))?;
     let mut selected = 0;
     let operation = edit_animation_clip_document_journaled(
         service,

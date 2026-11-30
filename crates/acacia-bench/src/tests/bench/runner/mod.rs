@@ -57,9 +57,7 @@ fn workload_failures_override_noisy_relative_measurements() {
     assert_eq!(samples[0].values, [10.0]);
     assert_eq!(
         super::super::metrics::absolute(&samples[0]).unwrap(),
-        Some(super::super::metrics::Verdict::Failed(
-            "incorrect PCM".into()
-        ))
+        Some(super::super::metrics::Verdict::Failed("incorrect PCM".into()))
     );
     assert_eq!(
         super::super::metrics::compare(&baseline, &samples[0]).unwrap(),
@@ -123,11 +121,7 @@ fn bounds_are_the_only_source_of_absolute_thresholds() {
         minimum: Some(10.0),
         maximum: Some(20.0),
     });
-    let mut samples = vec![sample(
-        "core.case",
-        crate::test_support::metric("instructions"),
-        15.0,
-    )];
+    let mut samples = vec![sample("core.case", crate::test_support::metric("instructions"), 15.0)];
     apply_limits(&target, &mut samples);
     assert_eq!(samples[0].minimum_limit, Some(10.0));
     assert_eq!(samples[0].absolute_limit, Some(20.0));
@@ -137,11 +131,7 @@ fn bounds_are_the_only_source_of_absolute_thresholds() {
 fn concurrent_report_order_does_not_change_a_repeat_identity() {
     let first = Batch {
         samples: vec![
-            sample(
-                "parallel.a",
-                crate::test_support::metric("nanoseconds"),
-                10.0,
-            ),
+            sample("parallel.a", crate::test_support::metric("nanoseconds"), 10.0),
             sample("parallel.b", crate::test_support::metric("count"), 2.0),
         ],
         context: BTreeMap::new(),
@@ -177,12 +167,10 @@ fn required_secondary_timing_is_prepared_before_measurement() {
     let mut target = target();
     target.runner = Runner::CargoExample;
     target.metric = crate::test_support::metric("bytes");
-    target
-        .required_outputs
-        .push(acacia_bench::registry::Output {
-            case: target.cases[0].clone(),
-            metric: crate::test_support::metric("nanoseconds"),
-        });
+    target.required_outputs.push(acacia_bench::registry::Output {
+        case: target.cases[0].clone(),
+        metric: crate::test_support::metric("nanoseconds"),
+    });
     assert!(needs_quiet(&target, &[&target.cases[0]]));
 }
 

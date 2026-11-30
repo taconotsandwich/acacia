@@ -149,9 +149,7 @@ pub fn set_canvas_mount(
             break;
         }
         walked.push(outer);
-        current = world
-            .get_component::<UICanvasMount>(outer)
-            .map(|outer| outer.host);
+        current = world.get_component::<UICanvasMount>(outer).map(|outer| outer.host);
     }
     world.insert(canvas, mount);
     Ok(())

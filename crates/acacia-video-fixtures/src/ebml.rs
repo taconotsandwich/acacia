@@ -44,24 +44,17 @@ pub(super) struct PacketPayload {
 /// Segment carries no Cues and no absolute positions to invalidate. A fixture
 /// that is not itself a live stream has its Segment closed again afterwards,
 /// so what ships is an ordinary WebM.
-pub(super) fn write_display_geometry(
-    path: &Path,
-    spec: &VideoSpec,
-    keep_live: bool,
-) -> Result<(), String> {
+pub(super) fn write_display_geometry(path: &Path, spec: &VideoSpec, keep_live: bool) -> Result<(), String> {
     if !spec.needs_display_geometry() {
         return Ok(());
     }
-    let mut bytes = fs::read(path)
-        .map_err(|error| format!("read {} for WebM geometry: {error}", path.display()))?;
+    let mut bytes = fs::read(path).map_err(|error| format!("read {} for WebM geometry: {error}", path.display()))?;
     insert_display_geometry(&mut bytes, spec)
         .map_err(|error| format!("edit {} WebM geometry: {error}", path.display()))?;
     if !keep_live {
-        close_segment_size(&mut bytes)
-            .map_err(|error| format!("close {} WebM Segment: {error}", path.display()))?;
+        close_segment_size(&mut bytes).map_err(|error| format!("close {} WebM Segment: {error}", path.display()))?;
     }
-    fs::write(path, bytes)
-        .map_err(|error| format!("write {} WebM geometry: {error}", path.display()))
+    fs::write(path, bytes).map_err(|error| format!("write {} WebM geometry: {error}", path.display()))
 }
 
 /// Replace a live Segment's unknown-size marker with the length it reached.
@@ -87,12 +80,9 @@ fn close_segment_size(bytes: &mut [u8]) -> Result<(), String> {
 
 fn insert_display_geometry(bytes: &mut Vec<u8>, spec: &VideoSpec) -> Result<(), String> {
     let needs_aspect_ratio = spec.pixel_aspect_ratio != (1, 1);
-    let layout = find_video_layout(bytes)
-        .ok_or_else(|| "file has no readable WebM video track".to_owned())?;
+    let layout = find_video_layout(bytes).ok_or_else(|| "file has no readable WebM video track".to_owned())?;
     if !layout.segment.unknown_size {
-        return Err(
-            "geometry insertion requires WebM live mode with an unknown-size Segment".to_owned(),
-        );
+        return Err("geometry insertion requires WebM live mode with an unknown-size Segment".to_owned());
     }
     neutralize_position_metadata(bytes, &layout)?;
     let mut geometry = Vec::new();
@@ -120,25 +110,16 @@ fn insert_display_geometry(bytes: &mut Vec<u8>, spec: &VideoSpec) -> Result<(), 
 }
 
 fn neutralize_position_metadata(bytes: &mut [u8], layout: &VideoLayout) -> Result<(), String> {
-    let segment_children =
-        children(bytes, layout.segment.data_start..layout.segment.data_end).collect::<Vec<_>>();
+    let segment_children = children(bytes, layout.segment.data_start..layout.segment.data_end).collect::<Vec<_>>();
     if segment_children.iter().any(|element| element.id == CUES) {
         return Err("geometry insertion requires WebM live mode without Cues".to_owned());
     }
     if segment_children.iter().any(|element| element.id == CRC32) {
         return Err("geometry insertion requires a Segment without CRC-32".to_owned());
     }
-    for cluster in segment_children
-        .iter()
-        .filter(|element| element.id == CLUSTER)
-    {
-        if children(bytes, cluster.data_start..cluster.data_end)
-            .any(|element| element.id == POSITION)
-        {
-            return Err(
-                "geometry insertion requires Clusters without absolute Position elements"
-                    .to_owned(),
-            );
+    for cluster in segment_children.iter().filter(|element| element.id == CLUSTER) {
+        if children(bytes, cluster.data_start..cluster.data_end).any(|element| element.id == POSITION) {
+            return Err("geometry insertion requires Clusters without absolute Position elements".to_owned());
         }
     }
     for (name, element) in [
@@ -147,15 +128,10 @@ fn neutralize_position_metadata(bytes: &mut [u8], layout: &VideoLayout) -> Resul
         ("Video", layout.video),
     ] {
         if children(bytes, element.data_start..element.data_end).any(|child| child.id == CRC32) {
-            return Err(format!(
-                "geometry insertion requires WebM {name} without CRC-32"
-            ));
+            return Err(format!("geometry insertion requires WebM {name} without CRC-32"));
         }
     }
-    for seek_head in segment_children
-        .into_iter()
-        .filter(|element| element.id == SEEK_HEAD)
-    {
+    for seek_head in segment_children.into_iter().filter(|element| element.id == SEEK_HEAD) {
         let replacement = void_element(seek_head.data_end - seek_head.start)?;
         bytes[seek_head.start..seek_head.data_end].copy_from_slice(&replacement);
     }
@@ -187,9 +163,7 @@ pub(super) fn video_packet_payloads(bytes: &[u8]) -> Result<Vec<PacketPayload>, 
         .ok_or_else(|| "WebM has no Segment element".to_owned())?;
     let track_number = video_track_number(bytes, segment)?;
     let mut packets = Vec::new();
-    for cluster in children(bytes, segment.data_start..segment.data_end)
-        .filter(|element| element.id == CLUSTER)
-    {
+    for cluster in children(bytes, segment.data_start..segment.data_end).filter(|element| element.id == CLUSTER) {
         for element in children(bytes, cluster.data_start..cluster.data_end) {
             match element.id {
                 SIMPLE_BLOCK => {
@@ -198,12 +172,10 @@ pub(super) fn video_packet_payloads(bytes: &[u8]) -> Result<Vec<PacketPayload>, 
                     }
                 }
                 BLOCK_GROUP => {
-                    let fields =
-                        children(bytes, element.data_start..element.data_end).collect::<Vec<_>>();
+                    let fields = children(bytes, element.data_start..element.data_end).collect::<Vec<_>>();
                     let key = !fields.iter().any(|field| field.id == REFERENCE_BLOCK);
                     for block in fields.into_iter().filter(|field| field.id == BLOCK) {
-                        if let Some(packet) = block_payload(bytes, block, track_number, Some(key))?
-                        {
+                        if let Some(packet) = block_payload(bytes, block, track_number, Some(key))? {
                             packets.push(packet);
                         }
                     }
@@ -230,8 +202,8 @@ pub(super) fn video_pixel_aspect_ratio(bytes: &[u8]) -> Result<(i32, i32), Strin
         .filter(|value| *value != 0)
         .ok_or_else(|| "WebM pixel aspect denominator is zero or overflows".to_owned())?;
     let divisor = greatest_common_divisor(numerator, denominator);
-    let numerator = i32::try_from(numerator / divisor)
-        .map_err(|_| "WebM pixel aspect numerator does not fit i32".to_owned())?;
+    let numerator =
+        i32::try_from(numerator / divisor).map_err(|_| "WebM pixel aspect numerator does not fit i32".to_owned())?;
     let denominator = i32::try_from(denominator / divisor)
         .map_err(|_| "WebM pixel aspect denominator does not fit i32".to_owned())?;
     Ok((numerator, denominator))
@@ -262,9 +234,7 @@ fn video_geometry(bytes: &[u8]) -> Result<(u64, u64, u64, u64), String> {
     let tracks = children(bytes, segment.data_start..segment.data_end)
         .find(|element| element.id == TRACKS)
         .ok_or_else(|| "WebM Segment has no Tracks element".to_owned())?;
-    for entry in children(bytes, tracks.data_start..tracks.data_end)
-        .filter(|element| element.id == TRACK_ENTRY)
-    {
+    for entry in children(bytes, tracks.data_start..tracks.data_end).filter(|element| element.id == TRACK_ENTRY) {
         let fields = children(bytes, entry.data_start..entry.data_end).collect::<Vec<_>>();
         let is_video = fields
             .iter()
@@ -293,8 +263,7 @@ fn video_geometry(bytes: &[u8]) -> Result<(u64, u64, u64, u64), String> {
             }
         }
         let pixel_width = pixel_width.ok_or_else(|| "WebM Video has no PixelWidth".to_owned())?;
-        let pixel_height =
-            pixel_height.ok_or_else(|| "WebM Video has no PixelHeight".to_owned())?;
+        let pixel_height = pixel_height.ok_or_else(|| "WebM Video has no PixelHeight".to_owned())?;
         let display_width = display_width.unwrap_or(pixel_width);
         let display_height = display_height.unwrap_or(pixel_height);
         return Ok((pixel_width, pixel_height, display_width, display_height));
@@ -314,9 +283,7 @@ fn video_track_number(bytes: &[u8], segment: Element) -> Result<u64, String> {
     let tracks = children(bytes, segment.data_start..segment.data_end)
         .find(|element| element.id == TRACKS)
         .ok_or_else(|| "WebM Segment has no Tracks element".to_owned())?;
-    for entry in children(bytes, tracks.data_start..tracks.data_end)
-        .filter(|element| element.id == TRACK_ENTRY)
-    {
+    for entry in children(bytes, tracks.data_start..tracks.data_end).filter(|element| element.id == TRACK_ENTRY) {
         let mut number = None;
         let mut kind = None;
         for field in children(bytes, entry.data_start..entry.data_end) {
@@ -338,14 +305,9 @@ fn unsigned_value(bytes: &[u8], element: Element) -> Result<u64, String> {
         .get(element.data_start..element.data_end)
         .ok_or_else(|| "EBML unsigned payload lies outside the file".to_owned())?;
     if payload.is_empty() || payload.len() > 8 {
-        return Err(format!(
-            "EBML unsigned value has invalid width {}",
-            payload.len()
-        ));
+        return Err(format!("EBML unsigned value has invalid width {}", payload.len()));
     }
-    Ok(payload
-        .iter()
-        .fold(0u64, |value, byte| (value << 8) | u64::from(*byte)))
+    Ok(payload.iter().fold(0u64, |value, byte| (value << 8) | u64::from(*byte)))
 }
 
 fn block_payload(
@@ -379,10 +341,10 @@ fn block_payload(
 }
 
 fn display_dimensions(spec: &VideoSpec) -> Result<Vec<u8>, String> {
-    let numerator = u64::try_from(spec.pixel_aspect_ratio.0)
-        .map_err(|_| "pixel aspect numerator must be positive".to_owned())?;
-    let denominator = u64::try_from(spec.pixel_aspect_ratio.1)
-        .map_err(|_| "pixel aspect denominator must be positive".to_owned())?;
+    let numerator =
+        u64::try_from(spec.pixel_aspect_ratio.0).map_err(|_| "pixel aspect numerator must be positive".to_owned())?;
+    let denominator =
+        u64::try_from(spec.pixel_aspect_ratio.1).map_err(|_| "pixel aspect denominator must be positive".to_owned())?;
     if denominator == 0 {
         return Err("pixel aspect denominator cannot be zero".to_owned());
     }
@@ -445,11 +407,8 @@ struct VideoLayout {
 
 fn find_video_layout(bytes: &[u8]) -> Option<VideoLayout> {
     let segment = children(bytes, 0..bytes.len()).find(|element| element.id == SEGMENT)?;
-    let tracks = children(bytes, segment.data_start..segment.data_end)
-        .find(|element| element.id == TRACKS)?;
-    for entry in children(bytes, tracks.data_start..tracks.data_end)
-        .filter(|element| element.id == TRACK_ENTRY)
-    {
+    let tracks = children(bytes, segment.data_start..segment.data_end).find(|element| element.id == TRACKS)?;
+    for entry in children(bytes, tracks.data_start..tracks.data_end).filter(|element| element.id == TRACK_ENTRY) {
         let fields = children(bytes, entry.data_start..entry.data_end).collect::<Vec<_>>();
         let is_video = fields
             .iter()

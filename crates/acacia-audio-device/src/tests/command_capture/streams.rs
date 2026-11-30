@@ -9,8 +9,7 @@ use acacia_audio_voice::drift::AudioInputDriftOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_voice::{
-    voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice,
-    voice::stream::streaming_voice_with_latency,
+    voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
 };
 
 use super::*;
@@ -25,11 +24,8 @@ pub(super) fn start(id: u32, stream: StreamingVoiceConsumer) -> AudioCommand {
         stream,
         release: None,
         start: VoiceStart {
-            resample_history: PreparedResampleHistory::new(
-                channels,
-                &acacia_audio_core::AudioMemory::default(),
-            )
-            .unwrap(),
+            resample_history: PreparedResampleHistory::new(channels, &acacia_audio_core::AudioMemory::default())
+                .unwrap(),
             ..Default::default()
         },
     }
@@ -151,14 +147,11 @@ fn command_capture_replays_grouped_streams_after_both_producers_are_ready() {
         .unwrap(),
     );
     run.audio
-        .try_send(AudioCommand::PlayGroup(
-            acacia_audio_mixer::command::VoiceGroup {
-                _storage: acacia_audio_mixer::command::VoiceGroup::reserve(2, &run.audio.memory())
-                    .unwrap(),
-                commands: vec![Some(start(31, a)), Some(start(32, b))].into_boxed_slice(),
-                start: gate,
-            },
-        ))
+        .try_send(AudioCommand::PlayGroup(acacia_audio_mixer::command::VoiceGroup {
+            _storage: acacia_audio_mixer::command::VoiceGroup::reserve(2, &run.audio.memory()).unwrap(),
+            commands: vec![Some(start(31, a)), Some(start(32, b))].into_boxed_slice(),
+            start: gate,
+        }))
         .unwrap();
     first.write_interleaved(&pcm(400, 1));
     first.prime();
@@ -176,18 +169,17 @@ fn command_capture_replays_grouped_streams_after_both_producers_are_ready() {
 fn command_capture_replays_input_clock_drift_without_a_live_capture_device() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let (mut producer, consumer) =
-        acacia_audio_voice::voice::stream::buffer::streaming_voice_with_drift(
-            24000,
-            1,
-            40,
-            Some(AudioInputDriftOptions {
-                response_seconds: 0.1,
-                max_correction_ppm: 5000.0,
-            }),
-            None,
-        )
-        .unwrap();
+    let (mut producer, consumer) = acacia_audio_voice::voice::stream::buffer::streaming_voice_with_drift(
+        24000,
+        1,
+        40,
+        Some(AudioInputDriftOptions {
+            response_seconds: 0.1,
+            max_correction_ppm: 5000.0,
+        }),
+        None,
+    )
+    .unwrap();
     producer.prime();
     run.audio.try_send(start(11, consumer)).unwrap();
     for _ in 0..12 {
@@ -231,15 +223,11 @@ fn command_capture_replays_stream_time_stretch_and_source_cursors() {
     run.audio.try_send(command).unwrap();
     run.render(777);
     run.audio
-        .try_send(AudioCommand::PauseVoice {
-            voice_id: VoiceId(11),
-        })
+        .try_send(AudioCommand::PauseVoice { voice_id: VoiceId(11) })
         .unwrap();
     run.render(29);
     run.audio
-        .try_send(AudioCommand::ResumeVoice {
-            voice_id: VoiceId(11),
-        })
+        .try_send(AudioCommand::ResumeVoice { voice_id: VoiceId(11) })
         .unwrap();
     producer.finish();
     run.render(2701);
@@ -280,9 +268,7 @@ fn command_capture_replays_seek_replacement_readiness_and_release_streams() {
     tail.finish();
     run.render(317);
     run.audio
-        .try_send(AudioCommand::KeyOffVoice {
-            voice_id: VoiceId(11),
-        })
+        .try_send(AudioCommand::KeyOffVoice { voice_id: VoiceId(11) })
         .unwrap();
     run.render(701);
     finish(run, capture);
@@ -352,9 +338,7 @@ fn command_capture_replay_rejects_missing_or_mismatched_stream_observations() {
                 let event = broken
                     .stream_observations
                     .iter_mut()
-                    .find(|observation| {
-                        matches!(observation.event, RecordedStreamEvent::Rate { .. })
-                    })
+                    .find(|observation| matches!(observation.event, RecordedStreamEvent::Rate { .. }))
                     .unwrap();
                 let RecordedStreamEvent::Rate { dsp_sample, .. } = &mut event.event else {
                     panic!()
@@ -370,9 +354,7 @@ fn command_capture_replay_rejects_missing_or_mismatched_stream_observations() {
                 broken.stream_observations.push(extra);
             }
         }
-        if let Ok(mut replay) =
-            AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default())
-        {
+        if let Ok(mut replay) = AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()) {
             assert!(replay.render(&mut [0.0; 254]).is_err(), "change {change}");
             assert!(replay.render(&mut [0.0; 254]).is_err());
         }

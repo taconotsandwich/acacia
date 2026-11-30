@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, Color, PipelineCache, SamplerCache, TextureFormat,
-    TextureHandle, TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, Color, PipelineCache, SamplerCache, TextureFormat, TextureHandle,
+    TexturePool, TextureStore,
 };
 
 use crate::error::RenderGraphError;
@@ -62,11 +62,7 @@ fn resolved_before(graph: &RenderGraph) -> Vec<String> {
 #[test]
 fn a_pass_sampling_multisampled_depth_resolves_it_first() {
     let graph = sampled_depth_graph(4);
-    assert!(
-        resolved_before(&graph)
-            .first()
-            .is_some_and(|pass| pass == "probe1")
-    );
+    assert!(resolved_before(&graph).first().is_some_and(|pass| pass == "probe1"));
 }
 
 #[test]
@@ -76,10 +72,7 @@ fn single_sampled_depth_needs_no_resolve() {
 
 #[test]
 fn samplers_share_a_resolve_until_a_pass_draws_into_depth_again() {
-    assert_eq!(
-        resolved_before(&sampled_depth_graph(4)),
-        ["probe1", "probe3"]
-    );
+    assert_eq!(resolved_before(&sampled_depth_graph(4)), ["probe1", "probe3"]);
 }
 
 /// As the deferred lighting does under multisampling: the pass depth tests
@@ -224,9 +217,7 @@ fn a_pass_sampling_a_multisampled_integer_target_resolves_it_first() {
             let position = resolve.position;
             let resource = resolve.companion.expect("integer companion");
             (
-                graph.passes[compiled.pass_order[position].0 as usize]
-                    .name
-                    .as_str(),
+                graph.passes[compiled.pass_order[position].0 as usize].name.as_str(),
                 graph.resources[resource.0 as usize].name.as_str(),
             )
         })
@@ -327,11 +318,7 @@ fn changing_the_alpha_model_association_invalidates_the_compiled_plan() {
     let first = graph.compile_cached().unwrap();
     let other = graph.resource_names["other"];
     let color = graph.resource_names["emissive"];
-    graph.resources[color.0 as usize]
-        .packed_alpha
-        .as_mut()
-        .unwrap()
-        .model = other;
+    graph.resources[color.0 as usize].packed_alpha.as_mut().unwrap().model = other;
     let changed = graph.compile_cached().unwrap();
     assert!(!Arc::ptr_eq(&first, &changed));
     assert!(
@@ -371,11 +358,7 @@ fn an_earlier_colour_reader_resolves_with_both_raw_material_inputs() {
         .iter()
         .filter(|resolve| resolve.companion == Some(color))
         .collect();
-    assert_eq!(
-        resolves.len(),
-        1,
-        "unchanged source data needs one alpha resolve"
-    );
+    assert_eq!(resolves.len(), 1, "unchanged source data needs one alpha resolve");
     let resolve = resolves[0];
     assert_eq!(
         graph.passes[compiled.pass_order[resolve.position].0 as usize].name,

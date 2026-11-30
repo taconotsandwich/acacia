@@ -131,13 +131,7 @@ fn command_capture_checkpoint_preserves_pending_crossfading_and_draining_graph_r
                 assert_eq!(saved.started, before >= 100);
                 assert_eq!(saved.fade.elapsed, elapsed);
                 assert!(!saved.complete);
-                assert!(
-                    saved
-                        .graph
-                        .history
-                        .as_ref()
-                        .is_some_and(|history| !history.is_empty())
-                );
+                assert!(saved.graph.history.as_ref().is_some_and(|history| !history.is_empty()));
             }
         }
     }
@@ -148,14 +142,8 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
     for checkpoint in [false, true] {
         for before in [0, 9, 30] {
             let mut run = Run::new();
-            let mut old = run
-                .audio
-                .prepare_graph(&graphs::graph(0.25, "old", 4))
-                .unwrap();
-            let mut new = run
-                .audio
-                .prepare_graph(&graphs::graph(0.75, "new", 4))
-                .unwrap();
+            let mut old = run.audio.prepare_graph(&graphs::graph(0.25, "old", 4)).unwrap();
+            let mut new = run.audio.prepare_graph(&graphs::graph(0.75, "new", 4)).unwrap();
             old.control.take();
             new.control.take();
             let mut graph = GraphVoice::new(old).unwrap();
@@ -183,24 +171,19 @@ fn command_capture_replays_prepared_graph_replacements_including_unreclaimed_com
             let mut log = checkpoint::finish(run, capture);
             if !checkpoint && before > 5 {
                 let mut broken = log.clone();
-                let RecordedAudioCommand::Playback { playback } = &mut broken.commands[0].command
-                else {
+                let RecordedAudioCommand::Playback { playback } = &mut broken.commands[0].command else {
                     panic!()
                 };
                 let RecordedSource::Graph { graph, .. } = &mut playback.source else {
                     panic!()
                 };
                 graph.history = None;
-                assert!(
-                    AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default())
-                        .is_err()
-                );
+                assert!(AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err());
             }
             let saved = if checkpoint {
                 replacement(&mut log)
             } else {
-                let RecordedAudioCommand::Playback { playback } = &mut log.commands[0].command
-                else {
+                let RecordedAudioCommand::Playback { playback } = &mut log.commands[0].command else {
                     panic!()
                 };
                 let RecordedSource::Graph {
@@ -249,26 +232,16 @@ fn command_capture_checkpoint_preserves_replacements_on_scheduled_and_released_v
         run.render(337);
         let log = checkpoint::finish(run, capture);
         let state = log.checkpoint.unwrap();
-        assert!(
-            state
-                .active
-                .iter()
-                .chain(&state.scheduled)
-                .flatten()
-                .any(|voice| {
-                    matches!(
-                        &voice.voice.playback.source,
-                        RecordedSource::Graph {
-                            replacement: Some(_),
-                            ..
-                        }
-                    )
-                })
-        );
-        assert_eq!(
-            state.scheduled.iter().flatten().count(),
-            usize::from(scheduled)
-        );
+        assert!(state.active.iter().chain(&state.scheduled).flatten().any(|voice| {
+            matches!(
+                &voice.voice.playback.source,
+                RecordedSource::Graph {
+                    replacement: Some(_),
+                    ..
+                }
+            )
+        }));
+        assert_eq!(state.scheduled.iter().flatten().count(), usize::from(scheduled));
     }
 }
 
@@ -277,13 +250,7 @@ fn command_capture_checkpoint_accounts_for_both_graph_assets_and_retains_them_un
     let mut run = Run::new();
     let samples: Arc<[f32]> = streams::pcm(96000, 1).into();
     let weak = Arc::downgrade(&samples);
-    let clip = Arc::new(AudioClip::buffered(
-        Arc::clone(&samples),
-        48000,
-        1,
-        96000,
-        2.0,
-    ));
+    let clip = Arc::new(AudioClip::buffered(Arc::clone(&samples), 48000, 1, 96000, 2.0));
     let large = checkpoint_graphs::source(
         SourceGraphNodeKind::Clip {
             clip: "tone".into(),
@@ -379,8 +346,7 @@ fn command_capture_checkpoint_rejects_inconsistent_graph_replacement_state() {
                 _ => saved.fade.shape = FadeShape::EaseIn,
             }
             assert!(
-                AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default())
-                    .is_err(),
+                AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).is_err(),
                 "fault {fault}"
             );
         }

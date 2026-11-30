@@ -21,9 +21,7 @@ fn extraction_codec_and_prepared_commit_round_trip() {
     let mut fixed = vec![0; 8];
     fixed[4..8].copy_from_slice(&55i32.to_le_bytes());
     let mut dynamic = DynamicScriptFields::default();
-    prepared
-        .commit(Some(&mut fixed), Some(&mut dynamic))
-        .unwrap();
+    prepared.commit(Some(&mut fixed), Some(&mut dynamic)).unwrap();
     assert_eq!(&fixed[0..4], &120i32.to_le_bytes());
     assert_eq!(&fixed[4..8], &55i32.to_le_bytes());
     assert_eq!(
@@ -46,10 +44,7 @@ fn commit_preflights_every_target_before_mutating_any_storage() {
 
     assert_eq!(
         prepared.commit(Some(&mut short_blob), Some(&mut dynamic)),
-        Err(ScriptReplicationError::FixedBlobSizeMismatch {
-            expected: 8,
-            actual: 4
-        })
+        Err(ScriptReplicationError::FixedBlobSizeMismatch { expected: 8, actual: 4 })
     );
     assert_eq!(short_blob, vec![9; 4]);
     assert_eq!(
@@ -121,8 +116,7 @@ fn decoder_rejects_noncanonical_or_malformed_envelopes() {
     ));
 
     let mut too_many_fields = encoded;
-    too_many_fields[40..44]
-        .copy_from_slice(&((MAX_SCRIPT_FIELDS_PER_SNAPSHOT + 1) as u32).to_le_bytes());
+    too_many_fields[40..44].copy_from_slice(&((MAX_SCRIPT_FIELDS_PER_SNAPSHOT + 1) as u32).to_le_bytes());
     assert_eq!(
         decode_script_snapshot(&too_many_fields),
         Err(ScriptReplicationError::FieldCountLimit {

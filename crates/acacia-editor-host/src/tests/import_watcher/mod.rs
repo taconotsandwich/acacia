@@ -55,22 +55,16 @@ fn cancellation_retains_the_import_flight_until_terminal_delivery() {
     let job_id = session.enqueue_job(EditorJobKind::ImportAssets, "Auto-import two assets");
     session.start_job(job_id);
     let other = EditorJobId::from_u64(43);
-    let batch = vec![
-        "assets/hero.gltf".to_string(),
-        "assets/hero.png".to_string(),
-    ];
+    let batch = vec!["assets/hero.gltf".to_string(), "assets/hero.png".to_string()];
     let flight = ImportFlight::new(job_id, ImportBatchCancellation::new(), batch.clone());
     let mut in_flight = Some(flight);
 
     assert!(!in_flight.as_ref().expect("flight").request_cancel(other));
     assert!(in_flight.as_ref().expect("flight").request_cancel(job_id));
-    in_flight
-        .as_mut()
-        .expect("flight")
-        .retain_expanded_sources(&[
-            "assets/dependent.scene".to_string(),
-            "assets/prerequisite.texture".to_string(),
-        ]);
+    in_flight.as_mut().expect("flight").retain_expanded_sources(&[
+        "assets/dependent.scene".to_string(),
+        "assets/prerequisite.texture".to_string(),
+    ]);
     assert!(in_flight.as_ref().expect("flight").is_cancelled());
     assert_eq!(in_flight.as_ref().expect("flight").job_id, job_id);
     assert_eq!(
@@ -105,11 +99,7 @@ fn shutdown_cancels_and_joins_live_import_threads() {
         }
         settled_tx.send(()).expect("report settled worker");
     });
-    let mut in_flight = Some(ImportFlight::new(
-        job_id,
-        cancel,
-        vec!["assets/hero.gltf".to_string()],
-    ));
+    let mut in_flight = Some(ImportFlight::new(job_id, cancel, vec!["assets/hero.gltf".to_string()]));
     let mut workers = vec![worker];
 
     cancel_and_join_threads(&mut in_flight, &mut workers);
@@ -133,10 +123,7 @@ fn classify_fires_for_importable_extensions() {
         EventClass::Import("assets/textures/skin.PNG".to_string())
     );
     // No importer for `.md`.
-    assert_eq!(
-        classify_event("assets/readme.md", &importable),
-        EventClass::Ignore
-    );
+    assert_eq!(classify_event("assets/readme.md", &importable), EventClass::Ignore);
 }
 
 #[test]
@@ -223,8 +210,7 @@ fn package_manifest_change_refreshes_gltf_extensions() {
         .expect("read package manifest")
         .expect("package manifest changed");
     assert!(change.packages_changed);
-    let extensions =
-        reload_importable_extensions(&service).expect("refresh package import extensions");
+    let extensions = reload_importable_extensions(&service).expect("refresh package import extensions");
     assert!(extensions.contains("gltf"));
     assert!(extensions.contains("glb"));
 
@@ -237,8 +223,7 @@ fn package_manifest_change_refreshes_gltf_extensions() {
         .expect("read package manifest")
         .expect("package manifest changed");
     assert!(change.packages_changed);
-    let extensions =
-        reload_importable_extensions(&service).expect("refresh package import extensions");
+    let extensions = reload_importable_extensions(&service).expect("refresh package import extensions");
     assert!(!extensions.contains("gltf"));
     assert!(!extensions.contains("glb"));
 }
@@ -247,15 +232,7 @@ fn package_manifest_change_refreshes_gltf_extensions() {
 fn removed_primary_source_is_not_queued_for_import() {
     let importable = exts(&["gltf"]);
 
-    assert!(
-        event_import_targets(
-            "assets/hero.gltf",
-            EventState::Removed,
-            &importable,
-            &BTreeMap::new(),
-        )
-        .is_empty()
-    );
+    assert!(event_import_targets("assets/hero.gltf", EventState::Removed, &importable, &BTreeMap::new(),).is_empty());
 }
 
 #[test]
@@ -324,16 +301,8 @@ fn import_outcomes_report_every_changed_and_removed_artifact() {
         artifacts: vec![
             artifact(ArtifactChangeKind::Updated, primary, None),
             artifact(ArtifactChangeKind::Added, added_subasset, Some("mesh/body")),
-            artifact(
-                ArtifactChangeKind::Removed,
-                removed_subasset,
-                Some("mesh/old"),
-            ),
-            artifact(
-                ArtifactChangeKind::Unchanged,
-                unchanged_subasset,
-                Some("mesh/static"),
-            ),
+            artifact(ArtifactChangeKind::Removed, removed_subasset, Some("mesh/old")),
+            artifact(ArtifactChangeKind::Unchanged, unchanged_subasset, Some("mesh/static")),
         ],
     }];
 
@@ -352,24 +321,11 @@ fn action_digest_diff_reports_changed_added_and_removed_asset_ids() {
     let removed = AssetId::new();
     let added = AssetId::new();
     let entry = |id: AssetId, digest: &str| {
-        AssetEntry::new(
-            id.to_string(),
-            "asset",
-            "acacia.asset.model",
-            "assets/asset.glb",
-        )
-        .with_import_action_sha256(digest)
+        AssetEntry::new(id.to_string(), "asset", "acacia.asset.model", "assets/asset.glb")
+            .with_import_action_sha256(digest)
     };
-    let before = vec![
-        entry(unchanged, "same"),
-        entry(changed, "old"),
-        entry(removed, "old"),
-    ];
-    let after = vec![
-        entry(unchanged, "same"),
-        entry(changed, "new"),
-        entry(added, "new"),
-    ];
+    let before = vec![entry(unchanged, "same"), entry(changed, "old"), entry(removed, "old")];
+    let after = vec![entry(unchanged, "same"), entry(changed, "new"), entry(added, "new")];
 
     let changes = imported_asset_changes(&before, &after);
 
@@ -383,25 +339,15 @@ fn action_digest_diff_reports_changed_added_and_removed_asset_ids() {
 fn action_tracker_is_idempotent_between_asset_refreshes() {
     let id = AssetId::new();
     let assets = vec![
-        AssetEntry::new(
-            id.to_string(),
-            "asset",
-            "acacia.asset.model",
-            "assets/asset.glb",
-        )
-        .with_import_action_sha256("first"),
+        AssetEntry::new(id.to_string(), "asset", "acacia.asset.model", "assets/asset.glb")
+            .with_import_action_sha256("first"),
     ];
     let mut tracker = ImportedAssetActionTracker::new(&assets);
 
     assert!(tracker.update(&assets).is_empty());
     let reimported = vec![
-        AssetEntry::new(
-            id.to_string(),
-            "asset",
-            "acacia.asset.model",
-            "assets/asset.glb",
-        )
-        .with_import_action_sha256("second"),
+        AssetEntry::new(id.to_string(), "asset", "acacia.asset.model", "assets/asset.glb")
+            .with_import_action_sha256("second"),
     ];
     assert_eq!(tracker.update(&reimported).changed_ids(), vec![id]);
     assert!(tracker.update(&reimported).is_empty());
@@ -409,18 +355,11 @@ fn action_tracker_is_idempotent_between_asset_refreshes() {
 
 #[test]
 fn asset_change_events_preserve_imports_deletions_and_move_paths() {
-    let moved = "5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f001"
-        .parse::<AssetId>()
-        .unwrap();
-    let deleted = "5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f002"
-        .parse::<AssetId>()
-        .unwrap();
-    let imported = "5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f003"
-        .parse::<AssetId>()
-        .unwrap();
+    let moved = "5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f001".parse::<AssetId>().unwrap();
+    let deleted = "5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f002".parse::<AssetId>().unwrap();
+    let imported = "5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f003".parse::<AssetId>().unwrap();
     let entry = |id: AssetId, path: &str, digest: &str| {
-        AssetEntry::new(id.to_string(), "asset", "TestAsset", path)
-            .with_import_action_sha256(digest)
+        AssetEntry::new(id.to_string(), "asset", "TestAsset", path).with_import_action_sha256(digest)
     };
     let mut tracker = ImportedAssetActionTracker::new(&[
         entry(moved, "assets/old.test", "same"),
@@ -445,8 +384,7 @@ fn asset_change_events_preserve_imports_deletions_and_move_paths() {
 fn a_moved_reimport_keeps_both_changes_and_refreshes_the_asset_once() {
     let id = AssetId::new();
     let entry = |path: &str, digest: &str| {
-        AssetEntry::new(id.to_string(), "asset", "TestAsset", path)
-            .with_import_action_sha256(digest)
+        AssetEntry::new(id.to_string(), "asset", "TestAsset", path).with_import_action_sha256(digest)
     };
     let mut tracker = ImportedAssetActionTracker::new(&[entry("assets/old.test", "old")]);
     let after = [entry("assets/new.test", "new")];
@@ -461,8 +399,7 @@ fn a_moved_reimport_keeps_both_changes_and_refreshes_the_asset_once() {
         changes
             .events
             .iter()
-            .any(|event| event.kind == AssetChangeKind::Moved
-                && event.old_path.as_deref() == Some("assets/old.test"))
+            .any(|event| event.kind == AssetChangeKind::Moved && event.old_path.as_deref() == Some("assets/old.test"))
     );
     assert!(
         changes
@@ -475,9 +412,7 @@ fn a_moved_reimport_keeps_both_changes_and_refreshes_the_asset_once() {
 
 #[test]
 fn typed_asset_changes_match_the_rust_scripting_data_twin() {
-    use acacia_script_rs::editor::{
-        AssetChangeEvent as ScriptChange, AssetChangeKind as ScriptKind, AssetChanges,
-    };
+    use acacia_script_rs::editor::{AssetChangeEvent as ScriptChange, AssetChangeKind as ScriptKind, AssetChanges};
     let id = AssetId::new();
     let events = [ScriptChange {
         kind: ScriptKind::Moved,
@@ -506,13 +441,8 @@ fn action_digest_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
     let model_id = AssetId::new();
     let child_id = AssetId::new();
     let before = vec![
-        AssetEntry::new(
-            model_id.to_string(),
-            "hero",
-            "acacia.asset.model",
-            "assets/hero.glb",
-        )
-        .with_import_action_sha256("old-model"),
+        AssetEntry::new(model_id.to_string(), "hero", "acacia.asset.model", "assets/hero.glb")
+            .with_import_action_sha256("old-model"),
         AssetEntry::new(
             child_id.to_string(),
             "walk",
@@ -522,13 +452,8 @@ fn action_digest_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
         .with_import_action_sha256("old-model"),
     ];
     let after = vec![
-        AssetEntry::new(
-            model_id.to_string(),
-            "hero",
-            "acacia.asset.model",
-            "assets/hero.glb",
-        )
-        .with_import_action_sha256("new-model"),
+        AssetEntry::new(model_id.to_string(), "hero", "acacia.asset.model", "assets/hero.glb")
+            .with_import_action_sha256("new-model"),
     ];
 
     let changes = imported_asset_changes(&before, &after);

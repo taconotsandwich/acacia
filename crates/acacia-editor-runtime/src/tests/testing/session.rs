@@ -5,11 +5,7 @@ use acacia_test_host::evidence::observes_logs;
 #[derive(Default)]
 struct PassingCase;
 impl ScriptTest for PassingCase {
-    fn resume(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let node = test.fixture.node("TestRoot")?;
         if cx.resolve_node(node).is_none() {
             return Err(TestFailure::assertion("fixture node was not loaded"));
@@ -17,11 +13,7 @@ impl ScriptTest for PassingCase {
         test.observe("body", test.frame())?;
         Ok(TestStep::Complete)
     }
-    fn after_each(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.attach_text("cleanup.txt", "completed");
         Ok(())
     }
@@ -31,28 +23,16 @@ impl ScriptTest for PassingCase {
 #[derive(Default)]
 struct WaitingCase;
 impl ScriptTest for WaitingCase {
-    fn resume(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        _: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, _: &mut ScriptCtx<'_>, _: &mut TestContext) -> Result<TestStep, TestFailure> {
         Ok(TestStep::WaitFrames(10))
     }
-    fn after_each(
-        &mut self,
-        _: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<(), TestFailure> {
+    fn after_each(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
         test.attach_text("cleanup.txt", "canceled");
         Ok(())
     }
 }
 
-pub(super) fn start(
-    name: &str,
-    max_frames: u64,
-    packages: &[&str],
-) -> (tempfile::TempDir, RuntimePlayBackend) {
+pub(super) fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile::TempDir, RuntimePlayBackend) {
     let directory = tempfile::tempdir().unwrap();
     crate::test_support::write_test_manifest(directory.path(), packages, "");
     let descriptor = native::discover()
@@ -74,10 +54,7 @@ pub(super) fn start(
             update_baselines: false,
         })
         .unwrap();
-    assert!(
-        matches!(response, TestSessionResponse::Progress { .. }),
-        "{response:?}"
-    );
+    assert!(matches!(response, TestSessionResponse::Progress { .. }), "{response:?}");
     (directory, backend)
 }
 
@@ -234,10 +211,7 @@ fn failed_setup_clears_the_pending_native_case_before_a_later_start() {
     assert!(!backend.is_active());
     assert!(backend.test_session.is_none());
     assert!(native::snapshot().is_none());
-    assert_eq!(
-        std::fs::read_to_string(artifact_root).unwrap(),
-        "keep this file"
-    );
+    assert_eq!(std::fs::read_to_string(artifact_root).unwrap(), "keep this file");
     let (_next, mut next) = start("PassingCase", 10, &["acacia-script-rs"]);
     next.test_session(TestSessionRequest::Advance).unwrap();
     assert!(finish(&mut next).passed());

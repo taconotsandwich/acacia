@@ -66,11 +66,11 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
 
     let cli = build_cli(&root)?;
     run_checked(
-        Command::new(&cli)
-            .current_dir(&out)
-            .arg("new")
-            .arg(PROJECT_DIR)
-            .args(["--template", "sample-nostd-minimal", "--no-git"]),
+        Command::new(&cli).current_dir(&out).arg("new").arg(PROJECT_DIR).args([
+            "--template",
+            "sample-nostd-minimal",
+            "--no-git",
+        ]),
         "scaffold sample-nostd-minimal project",
     )?;
 
@@ -105,11 +105,7 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
     .map_err(|error| format!("write {}: {error}", out.join(RECEIPT).display()))?;
     require_produced(&out, RECEIPT, ArtifactKind::File)?;
     if host == ProbeHost::Bare {
-        require_produced(
-            &out,
-            &format!("{STAGED_DIR}/libacacia_host.a"),
-            ArtifactKind::File,
-        )?;
+        require_produced(&out, &format!("{STAGED_DIR}/libacacia_host.a"), ArtifactKind::File)?;
     }
     Ok(())
 }
@@ -125,13 +121,11 @@ fn absolute_from(root: &Path, path: &Path) -> PathBuf {
 fn reset_probe_outputs(project: &Path, staged: &Path, receipt: &Path) -> Result<(), String> {
     for dir in [project, staged] {
         if dir.exists() {
-            fs::remove_dir_all(dir)
-                .map_err(|error| format!("remove {}: {error}", dir.display()))?;
+            fs::remove_dir_all(dir).map_err(|error| format!("remove {}: {error}", dir.display()))?;
         }
     }
     if receipt.exists() {
-        fs::remove_file(receipt)
-            .map_err(|error| format!("remove {}: {error}", receipt.display()))?;
+        fs::remove_file(receipt).map_err(|error| format!("remove {}: {error}", receipt.display()))?;
     }
     Ok(())
 }
@@ -176,14 +170,9 @@ fn build_cli(root: &Path) -> Result<PathBuf, String> {
     if !cli.is_file() {
         return Err(format!("Acacia CLI build produced no {}", cli.display()));
     }
-    let worker = target_dir
-        .join("debug")
-        .join(executable_name("acacia-import-worker"));
+    let worker = target_dir.join("debug").join(executable_name("acacia-import-worker"));
     if !worker.is_file() {
-        return Err(format!(
-            "Acacia import worker build produced no {}",
-            worker.display()
-        ));
+        return Err(format!("Acacia import worker build produced no {}", worker.display()));
     }
     Ok(cli)
 }
@@ -197,9 +186,7 @@ fn executable_name(name: &str) -> String {
 }
 
 fn run_checked(command: &mut Command, label: &str) -> Result<(), String> {
-    let status = command
-        .status()
-        .map_err(|error| format!("{label}: {error}"))?;
+    let status = command.status().map_err(|error| format!("{label}: {error}"))?;
     if status.success() {
         Ok(())
     } else {
@@ -217,8 +204,7 @@ fn probe_build_args(host: ProbeHost) -> Vec<&'static str> {
 }
 
 fn edit_bare_manifest(path: &Path) -> Result<(), String> {
-    let manifest =
-        fs::read_to_string(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let manifest = fs::read_to_string(path).map_err(|error| format!("read {}: {error}", path.display()))?;
     let edited = bare_manifest_packages_after_probe_edit(&manifest)?;
     fs::write(path, edited).map_err(|error| format!("write {}: {error}", path.display()))
 }
@@ -229,9 +215,7 @@ fn bare_manifest_packages_after_probe_edit(manifest: &str) -> Result<String, Str
         .map_err(|error| format!("parse generated acacia.toml: {error}"))?;
     let enabled = document["engine"]["packages"]["enabled"]
         .as_array_mut()
-        .ok_or_else(|| {
-            "generated acacia.toml has no [engine.packages].enabled array".to_string()
-        })?;
+        .ok_or_else(|| "generated acacia.toml has no [engine.packages].enabled array".to_string())?;
     for package in ["acacia-platform-build", "acacia-platform-bare"] {
         if !enabled.iter().any(|value| value.as_str() == Some(package)) {
             enabled.push(package);
@@ -244,9 +228,7 @@ fn stage_desktop_artifacts(project: &Path, staged: &Path) -> Result<Vec<PathBuf>
     let linked = desktop_linked_dir(project)?;
     let executable = linked.join(PROJECT_DIR);
     run_checked(
-        Command::new(&executable)
-            .current_dir(&linked)
-            .args(["--ticks", "60"]),
+        Command::new(&executable).current_dir(&linked).args(["--ticks", "60"]),
         "run desktop no_std host",
     )?;
 
@@ -259,8 +241,7 @@ fn stage_desktop_artifacts(project: &Path, staged: &Path) -> Result<Vec<PathBuf>
 
 fn desktop_linked_dir(project: &Path) -> Result<PathBuf, String> {
     let build = project.join("builds");
-    let entries =
-        fs::read_dir(&build).map_err(|error| format!("read {}: {error}", build.display()))?;
+    let entries = fs::read_dir(&build).map_err(|error| format!("read {}: {error}", build.display()))?;
     let mut matches = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|error| format!("read {}: {error}", build.display()))?;
@@ -280,9 +261,7 @@ fn desktop_linked_dir(project: &Path) -> Result<PathBuf, String> {
 }
 
 fn stage_bare_artifacts(project: &Path, staged: &Path) -> Result<Vec<PathBuf>, String> {
-    let bundle = project
-        .join("builds/bare/handheld/bundle")
-        .join(PROJECT_DIR);
+    let bundle = project.join("builds/bare/handheld/bundle").join(PROJECT_DIR);
     let names = [
         "acacia-runtime-linkcheck",
         "libacacia_host.a",
@@ -304,16 +283,10 @@ fn copy_artifact(source: &Path, destination: &Path) -> Result<(), String> {
         return Err(format!("probe artifact is missing: {}", source.display()));
     }
     if let Some(parent) = destination.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("create {}: {error}", parent.display()))?;
+        fs::create_dir_all(parent).map_err(|error| format!("create {}: {error}", parent.display()))?;
     }
-    fs::copy(source, destination).map_err(|error| {
-        format!(
-            "copy {} to {}: {error}",
-            source.display(),
-            destination.display()
-        )
-    })?;
+    fs::copy(source, destination)
+        .map_err(|error| format!("copy {} to {}: {error}", source.display(), destination.display()))?;
     Ok(())
 }
 

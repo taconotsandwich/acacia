@@ -45,9 +45,7 @@ impl SceneState {
         let transition = Transition {
             detach: replaced && self.connection.is_some(),
             suspend: self.active && (!next.active || replaced || invalidated),
-            resume: next.connection.is_some()
-                && next.active
-                && (!self.active || replaced || invalidated),
+            resume: next.connection.is_some() && next.active && (!self.active || replaced || invalidated),
         };
         *self = next;
         transition

@@ -6,24 +6,18 @@ use std::{
 use crate::cargo_workspace::CargoWorkspace;
 use crate::features::{features_of, package_requires_for_context};
 use crate::{
-    CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageKind, EnginePackageSpec, catalog,
-    catalog_hash, editor_build_profile_root, editor_cargo_features_for_packages,
-    generated_cargo_features_for_context, list_editor_build_profiles,
-    managed_engine_package_define, managed_engine_package_defines, package_spec,
+    CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageKind, EnginePackageSpec, catalog, catalog_hash,
+    editor_build_profile_root, editor_cargo_features_for_packages, generated_cargo_features_for_context,
+    list_editor_build_profiles, managed_engine_package_define, managed_engine_package_defines, package_spec,
 };
 
 use super::cargo_manifest::{
-    CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info,
-    read_cargo_manifest_info_optional_features, read_cargo_workspace_members,
-    read_target_feature_names,
+    CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info, read_cargo_manifest_info_optional_features,
+    read_cargo_workspace_members, read_target_feature_names,
 };
-use super::{
-    ENGINE_PACKAGE_FEATURE_CONTEXTS, EnginePackageContextReport, resolve_editor_build_plan,
-};
+use super::{ENGINE_PACKAGE_FEATURE_CONTEXTS, EnginePackageContextReport, resolve_editor_build_plan};
 
-pub(super) fn cargo_dependency_entry_contract_report(
-    root: &Path,
-) -> Result<EnginePackageContextReport, String> {
+pub(super) fn cargo_dependency_entry_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
     let mut mismatches = Vec::new();
     let mut target_feature_cache = BTreeMap::<PathBuf, BTreeSet<String>>::new();
 
@@ -86,9 +80,7 @@ fn validate_generated_feature_entry(
     }
 
     if let Some((dep, dep_feature)) = entry.split_once('/') {
-        let (dep, weak) = dep
-            .strip_suffix('?')
-            .map_or((dep, false), |dep| (dep, true));
+        let (dep, weak) = dep.strip_suffix('?').map_or((dep, false), |dep| (dep, true));
         match manifest
             .dependencies
             .get(dep)
@@ -101,9 +93,7 @@ fn validate_generated_feature_entry(
                         source_manifest.display()
                     ));
                 }
-                if dep == "acacia-editor"
-                    && forward_activates(weak, info)
-                    && feature != "editor-package-acacia-editor"
+                if dep == "acacia-editor" && forward_activates(weak, info) && feature != "editor-package-acacia-editor"
                 {
                     mismatches.push(format!(
                         "{} feature {feature} strongly enables acacia-editor through {entry}; use acacia-editor?/feature so the editor package remains optional",
@@ -111,8 +101,7 @@ fn validate_generated_feature_entry(
                     ));
                 }
                 if let Some(target_manifest) = &info.path {
-                    let target_features =
-                        read_target_feature_names(target_manifest, target_feature_cache)?;
+                    let target_features = read_target_feature_names(target_manifest, target_feature_cache)?;
                     if !target_features.contains(dep_feature) {
                         mismatches.push(format!(
                             "{} feature {feature} forwards {entry}, but {} has no feature {dep_feature}",
@@ -139,14 +128,9 @@ fn validate_generated_feature_entry(
     Ok(())
 }
 
-pub(super) fn engine_dependency_model_contract_report(
-    root: &Path,
-) -> Result<EnginePackageContextReport, String> {
+pub(super) fn engine_dependency_model_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
     let mut mismatches = Vec::new();
-    let package_ids = catalog()
-        .iter()
-        .map(|spec| spec.id)
-        .collect::<BTreeSet<_>>();
+    let package_ids = catalog().iter().map(|spec| spec.id).collect::<BTreeSet<_>>();
 
     validate_catalog_requires_in_generated_features(&mut mismatches);
     validate_source_crate_dependencies_match_catalog(root, &package_ids, &mut mismatches)?;
@@ -214,11 +198,7 @@ fn validate_source_crate_dependencies_match_catalog(
             }
         }
         if spec.id != "acacia-editor" {
-            collect_default_activated_engine_dependencies(
-                &manifest,
-                package_ids,
-                &mut source_edges,
-            );
+            collect_default_activated_engine_dependencies(&manifest, package_ids, &mut source_edges);
         }
         for dependency in source_edges {
             if engine_dependency_reachable(&dependency, &allowed, &owners) {
@@ -247,13 +227,8 @@ mod default_leaks;
 pub(super) use default_leaks::FeatureLeaks;
 
 #[cfg(test)]
-pub(super) use activation::{
-    CrateActivation, activated_crate_target, activated_engine_dependencies,
-};
-use activation::{
-    collect_default_activated_engine_dependencies,
-    validate_activated_crate_dependencies_match_catalog,
-};
+pub(super) use activation::{CrateActivation, activated_crate_target, activated_engine_dependencies};
+use activation::{collect_default_activated_engine_dependencies, validate_activated_crate_dependencies_match_catalog};
 
 pub(super) fn package_dependency_closure(package_id: &str) -> BTreeSet<&'static str> {
     package_dependency_closure_with(package_id, |spec| spec.requires)
@@ -263,9 +238,7 @@ pub(super) fn package_dependency_closure_for_context(
     package_id: &str,
     context: CargoFeatureContext,
 ) -> BTreeSet<&'static str> {
-    package_dependency_closure_with(package_id, |spec| {
-        package_requires_for_context(spec, context)
-    })
+    package_dependency_closure_with(package_id, |spec| package_requires_for_context(spec, context))
 }
 
 fn package_dependency_closure_with(
@@ -302,9 +275,7 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
     let workspace = CargoWorkspace::read(root)?;
     for &crate_name in owners.keys() {
         if workspace.member(crate_name).is_none() {
-            mismatches.push(format!(
-                "owned crate {crate_name} is not a workspace member"
-            ));
+            mismatches.push(format!("owned crate {crate_name} is not a workspace member"));
         }
     }
     let member = |manifest: &Path| {
@@ -348,8 +319,7 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
 /// The manifests of the root `Cargo.toml`'s `[workspace] members`.
 fn workspace_member_manifests(root: &Path) -> Result<Vec<PathBuf>, String> {
     let path = root.join("Cargo.toml");
-    let text =
-        std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let text = std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
     Ok(read_cargo_workspace_members(&path, &text)?
         .into_iter()
         .map(|member| root.join(member).join("Cargo.toml"))
@@ -380,10 +350,7 @@ pub(super) fn crate_ownership_map() -> BTreeMap<&'static str, Vec<&'static str>>
 /// those through a feature that package forwards to it, the way
 /// `acacia-graph-editor?/animation3d` does.
 fn extend_reach_of_editor_crate(crate_name: &str, reach: &mut BTreeSet<&'static str>) {
-    if catalog()
-        .iter()
-        .any(|spec| spec.editor_crates.contains(&crate_name))
-    {
+    if catalog().iter().any(|spec| spec.editor_crates.contains(&crate_name)) {
         reach.insert(EDITOR_CORE_PACKAGE);
         reach.extend(package_dependency_closure(EDITOR_CORE_PACKAGE));
     }
@@ -475,9 +442,7 @@ pub(super) fn crate_ownership_mismatches(
                 "{crate_name} (owned by {}) reaches only its packages and their requirements",
                 owning_packages.join(", ")
             ),
-            None => format!(
-                "{crate_name} belongs to no package, so it reaches only the required packages"
-            ),
+            None => format!("{crate_name} belongs to no package, so it reaches only the required packages"),
         };
         mismatches.push(format!(
             "{crate_name} [{table}] links {dependency} (owned by {}) unconditionally, but {source}: take {dependency} through an optional dependency behind a package feature, or move the code that needs it into a crate whose package reaches it",

@@ -11,11 +11,9 @@ impl Registration {
         let id = self.record["session"]
             .as_str()
             .ok_or_else(|| std::io::Error::other("Missing session identity"))?;
-        let path = project.as_ref().map(|project| {
-            project
-                .join(".acacia/editor/sessions")
-                .join(format!("{id}.json"))
-        });
+        let path = project
+            .as_ref()
+            .map(|project| project.join(".acacia/editor/sessions").join(format!("{id}.json")));
         if self.path == path {
             return Ok(());
         }
@@ -30,10 +28,7 @@ impl Registration {
             .ok_or_else(|| std::io::Error::other("Missing registration directory"))?;
         std::fs::create_dir_all(directory)?;
         self.record["project"] = json!(project);
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)?;
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
         self.path = Some(path);
         if let Err(error) = file.write_all(self.record.to_string().as_bytes()) {
             if let Some(path) = self.path.take() {
@@ -74,10 +69,7 @@ impl ControlGuard {
                 .spawn(move || {
                     let mut last_error = None;
                     while !stop.load(Ordering::SeqCst) {
-                        let error = registration
-                            .update(project())
-                            .err()
-                            .map(|error| error.to_string());
+                        let error = registration.update(project()).err().map(|error| error.to_string());
                         if error != last_error {
                             if let Some(error) = &error {
                                 tracing::warn!(%error, "Cannot update editor session registration");

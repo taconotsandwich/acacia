@@ -58,15 +58,12 @@ impl PhysicalDevice {
             "Gamepad" => control.strip_prefix("axis/").unwrap_or(control),
             _ => return direct,
         };
-        [
-            format!("{layout}/{control}"),
-            format!("{layout}/axis/{control}"),
-        ]
-        .iter()
-        .filter_map(|path| interner.lookup(path))
-        .filter_map(|id| self.sequence.get(&ControlId(id)))
-        .copied()
-        .fold(direct, u64::max)
+        [format!("{layout}/{control}"), format!("{layout}/axis/{control}")]
+            .iter()
+            .filter_map(|path| interner.lookup(path))
+            .filter_map(|id| self.sequence.get(&ControlId(id)))
+            .copied()
+            .fold(direct, u64::max)
     }
 
     pub fn raw_buttons(&self, layout: &str) -> &HashSet<ControlId> {
@@ -223,16 +220,10 @@ impl PhysicalDevices {
         let Some(device) = self.devices.get_mut(&event.device_id) else {
             return false;
         };
-        self.sequence = self
-            .sequence
-            .checked_add(1)
-            .expect("input event sequence exhausted");
+        self.sequence = self.sequence.checked_add(1).expect("input event sequence exhausted");
         let sequence = self.sequence;
         let control = event.control;
-        if let Some((layout, _)) = interner
-            .resolve(control.0)
-            .and_then(|path| path.split_once('/'))
-        {
+        if let Some((layout, _)) = interner.resolve(control.0).and_then(|path| path.split_once('/')) {
             device.add_layout(layout);
         }
         device.sequence.insert(control, sequence);
@@ -242,11 +233,7 @@ impl PhysicalDevices {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (DeviceId, &PhysicalDevice)> {
-        let mut devices = self
-            .devices
-            .iter()
-            .map(|(id, state)| (*id, state))
-            .collect::<Vec<_>>();
+        let mut devices = self.devices.iter().map(|(id, state)| (*id, state)).collect::<Vec<_>>();
         devices.sort_by_key(|(id, _)| id.0);
         devices.into_iter()
     }

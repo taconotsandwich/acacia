@@ -4,8 +4,8 @@ use std::panic::catch_unwind;
 use acacia_ecs::World;
 
 use crate::script_commands::{
-    CoreCommand, DeferredCommandScope, DeferredWorldScope, exit_deferred, is_deferred,
-    push_command, take_commands, take_leaked_reserved_roots,
+    CoreCommand, DeferredCommandScope, DeferredWorldScope, exit_deferred, is_deferred, push_command, take_commands,
+    take_leaked_reserved_roots,
 };
 
 /// A world plus a clean command buffer, so one test never reads another's
@@ -40,10 +40,7 @@ fn drop_without_write_access_leaks_a_reserved_root_instead_of_panicking() {
     let leaked = take_leaked_reserved_roots();
     assert_eq!(leaked.len(), 1, "the rollback must record the leaked root");
     assert_eq!(leaked.first().copied(), Some(root));
-    assert!(
-        world.is_alive(root),
-        "the reservation is leaked, not released"
-    );
+    assert!(world.is_alive(root), "the reservation is leaked, not released");
     assert!(!is_deferred(), "the scope still leaves deferred mode");
     assert!(
         take_commands().is_empty(),

@@ -21,8 +21,8 @@ fn project_keys_reject_unix_backslash_collisions() {
         project_key_for_input(&slash, asset_root).unwrap().as_str(),
         "project://assets/nested/optional.meta"
     );
-    let error = project_key_for_input(&backslash, asset_root)
-        .expect_err("Unix backslash name must not alias a path separator");
+    let error =
+        project_key_for_input(&backslash, asset_root).expect_err("Unix backslash name must not alias a path separator");
     assert!(error.to_string().contains("contains a backslash"));
 }
 
@@ -35,12 +35,8 @@ fn missing_input_rejects_symlink_escape() {
     let link = asset_root.join("link");
     std::os::unix::fs::symlink(outside.path(), &link).unwrap();
 
-    let error = canonical_missing_input(
-        &link.join("missing.meta"),
-        &asset_root,
-        "additional source input",
-    )
-    .expect_err("an input cannot escape through a symlinked ancestor");
+    let error = canonical_missing_input(&link.join("missing.meta"), &asset_root, "additional source input")
+        .expect_err("an input cannot escape through a symlinked ancestor");
     assert!(error.to_string().contains("escapes asset root"));
 }
 
@@ -109,13 +105,9 @@ fn existing_inputs_must_be_regular_files() {
         .expect_err("socket cannot be a primary source");
     assert!(primary_error.to_string().contains("must be a regular file"));
 
-    let additional_error = materialize_source_input(&socket, &asset_root)
-        .expect_err("socket cannot be an additional source");
-    assert!(
-        additional_error
-            .to_string()
-            .contains("must be a regular file")
-    );
+    let additional_error =
+        materialize_source_input(&socket, &asset_root).expect_err("socket cannot be an additional source");
+    assert!(additional_error.to_string().contains("must be a regular file"));
 }
 
 #[test]
@@ -138,10 +130,7 @@ fn missing_input_requires_a_directory_ancestor() {
 fn action_inputs_require_absolute_normalized_paths() {
     let temp = tempfile::tempdir().unwrap();
     let asset_root = temp.path().canonicalize().unwrap();
-    for path in [
-        PathBuf::from("relative.bin"),
-        asset_root.join("nested/../source.bin"),
-    ] {
+    for path in [PathBuf::from("relative.bin"), asset_root.join("nested/../source.bin")] {
         let error = canonical_existing_input(&path, &asset_root, "primary source")
             .expect_err("noncanonical spelling must be rejected");
         assert!(error.to_string().contains("absolute normalized path"));

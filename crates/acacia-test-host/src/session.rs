@@ -4,9 +4,7 @@ use web_time::Instant;
 use acacia_script_rs::NodeRef;
 #[cfg(feature = "native")]
 use acacia_test::native;
-use acacia_test::{
-    FailureKind, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus,
-};
+use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus};
 
 use crate::{Host, evidence::Evidence, managed};
 
@@ -22,11 +20,7 @@ pub struct TestSession {
 }
 
 impl TestSession {
-    pub fn new(
-        descriptor: TestDescriptor,
-        evidence: Evidence,
-        aliases: BTreeMap<String, NodeRef>,
-    ) -> Self {
+    pub fn new(descriptor: TestDescriptor, evidence: Evidence, aliases: BTreeMap<String, NodeRef>) -> Self {
         Self {
             descriptor,
             started: Instant::now(),
@@ -76,17 +70,9 @@ impl TestSession {
     pub async fn advance(&mut self, host: &mut dyn Host) -> TestProgress {
         if self.status == TestStatus::Running {
             if self.frames >= self.descriptor.options.max_frames {
-                self.fail(TestFailure::new(
-                    FailureKind::Timeout,
-                    "test exceeded its frame budget",
-                ));
-            } else if self.started.elapsed()
-                >= Duration::from_millis(self.descriptor.options.timeout_ms)
-            {
-                self.fail(TestFailure::new(
-                    FailureKind::Timeout,
-                    "test exceeded its time budget",
-                ));
+                self.fail(TestFailure::new(FailureKind::Timeout, "test exceeded its frame budget"));
+            } else if self.started.elapsed() >= Duration::from_millis(self.descriptor.options.timeout_ms) {
+                self.fail(TestFailure::new(FailureKind::Timeout, "test exceeded its time budget"));
             } else {
                 let outcome = host.step();
                 self.collect(host);
@@ -246,9 +232,7 @@ impl TestSession {
     fn fail(&mut self, mut failure: TestFailure) {
         failure.frame.get_or_insert(self.frames);
         failure.fixed_tick.get_or_insert(self.fixed_ticks);
-        failure
-            .source
-            .get_or_insert_with(|| self.descriptor.source.clone());
+        failure.source.get_or_insert_with(|| self.descriptor.source.clone());
         if !self.failures.contains(&failure) {
             self.failures.push(failure);
         }
@@ -259,8 +243,7 @@ impl TestSession {
         match self.descriptor.language {
             #[cfg(feature = "native")]
             TestLanguage::Rust => {
-                let state =
-                    native::snapshot().ok_or_else(|| "native test state was lost".to_owned())?;
+                let state = native::snapshot().ok_or_else(|| "native test state was lost".to_owned())?;
                 Ok(TestProgress {
                     status: state.status,
                     frames: state.frames,
@@ -276,11 +259,7 @@ impl TestSession {
         }
     }
 
-    async fn accept(
-        &mut self,
-        host: &mut dyn Host,
-        progress: TestProgress,
-    ) -> Result<(), TestFailure> {
+    async fn accept(&mut self, host: &mut dyn Host, progress: TestProgress) -> Result<(), TestFailure> {
         self.status = if self.failures.is_empty() {
             progress.status
         } else {
@@ -290,12 +269,7 @@ impl TestSession {
             self.fail(failure);
         }
         for command in progress.commands {
-            if let acacia_test::TestCommand::CaptureFrame {
-                name,
-                compare,
-                source,
-            } = command
-            {
+            if let acacia_test::TestCommand::CaptureFrame { name, compare, source } = command {
                 let outcome = host
                     .capture_frame()
                     .await
@@ -304,12 +278,7 @@ impl TestSession {
                     failure.source = source;
                     self.fail(failure);
                 }
-            } else if let acacia_test::TestCommand::Ui {
-                target,
-                action,
-                source,
-            } = command
-            {
+            } else if let acacia_test::TestCommand::Ui { target, action, source } = command {
                 if let Err(mut failure) = host.execute_ui(&self.aliases, &target, action) {
                     failure.source = source;
                     self.fail(failure);
@@ -339,10 +308,7 @@ mod tests;
 #[path = "tests/session_faults.rs"]
 mod fault_tests;
 
-pub async fn shutdown(
-    host: &mut dyn Host,
-    session: Option<crate::TestSession>,
-) -> Result<(), TestFailure> {
+pub async fn shutdown(host: &mut dyn Host, session: Option<crate::TestSession>) -> Result<(), TestFailure> {
     use acacia_test::FailureKind;
     let mut failures = if let Some(session) = session {
         session

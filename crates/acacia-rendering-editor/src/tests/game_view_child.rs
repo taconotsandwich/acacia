@@ -1,7 +1,5 @@
 use super::*;
-use acacia_editor::{
-    play::ipc_backend::IpcPlayBackend, presentation::game_view::GameViewScale, state::EditorState,
-};
+use acacia_editor::{play::ipc_backend::IpcPlayBackend, presentation::game_view::GameViewScale, state::EditorState};
 
 pub(super) fn resizes(render: &RenderCoordinator) {
     let temp = tempfile::tempdir().unwrap();
@@ -26,16 +24,11 @@ pub(super) fn resizes(render: &RenderCoordinator) {
     state.set_project("sizes", root.display().to_string(), "Loaded");
     state.new_world("assets/worlds/main.acacia");
     let mut session = EditorSession::from_state(state);
-    session.set_user_paths(Some(acacia_paths::AcaciaPaths::from_root(
-        root.join("editor-state"),
-    )));
+    session.set_user_paths(Some(acacia_paths::AcaciaPaths::from_root(root.join("editor-state"))));
     session
         .install_play_backend(
-            IpcPlayBackend::spawn_with_timeout(
-                &child,
-                acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
-            )
-            .unwrap(),
+            IpcPlayBackend::spawn_with_timeout(&child, acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT)
+                .unwrap(),
         )
         .unwrap();
     let panel = RenderBufferMetrics::new(96, 80, 1.0);
@@ -46,24 +39,12 @@ pub(super) fn resizes(render: &RenderCoordinator) {
     session.pause_play_mode().unwrap();
     let mut dock = DockState::new();
     dock.select_panel(GAME_VIEW);
-    for (index, expected) in [
-        (0, (96, 80)),
-        (2, (96, 54)),
-        (7, (45, 80)),
-        (8, (1280, 720)),
-    ] {
+    for (index, expected) in [(0, (96, 80)), (2, (96, 54)), (7, (45, 80)), (8, (1280, 720))] {
         session.set_game_view_profile(index).unwrap();
         presented(render, &mut session, &dock, panel, expected);
     }
     session
-        .upsert_game_view_custom(
-            None,
-            "Child",
-            GameViewSize::Fixed {
-                width: 64,
-                height: 48,
-            },
-        )
+        .upsert_game_view_custom(None, "Child", GameViewSize::Fixed { width: 64, height: 48 })
         .unwrap();
     presented(render, &mut session, &dock, panel, (64, 48));
     let generation = session.play_frames().unwrap().generation();
@@ -77,10 +58,7 @@ pub(super) fn resizes(render: &RenderCoordinator) {
         let update = tick_game_view(render, &mut session, &dock, Some(panel));
         assert_eq!(update.surfaces.play_error, None);
         assert_eq!(
-            (
-                session.play_viewport().width,
-                session.play_viewport().height
-            ),
+            (session.play_viewport().width, session.play_viewport().height),
             (64, 48)
         );
         assert_eq!(
@@ -105,12 +83,6 @@ fn presented(
     session.step_play_mode(1).unwrap();
     let update = tick_game_view(render, session, dock, Some(panel));
     assert_eq!(update.surfaces.play_error, None);
-    let (_, width, height) = render
-        .capture_session_game_view(session, None, None)
-        .unwrap();
-    assert_eq!(
-        (width, height),
-        expected,
-        "the child presents the selected render size"
-    );
+    let (_, width, height) = render.capture_session_game_view(session, None, None).unwrap();
+    assert_eq!((width, height), expected, "the child presents the selected render size");
 }

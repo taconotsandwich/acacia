@@ -13,12 +13,7 @@ pub enum TimeSpanDrag {
 
 /// Apply a time-axis drag from the original range, so repeated pointer updates
 /// never accumulate rounding error. Trimming the start preserves the end.
-pub fn drag_time_span(
-    origin: TimeSpan,
-    delta: f64,
-    minimum_duration: f64,
-    mode: TimeSpanDrag,
-) -> Option<TimeSpan> {
+pub fn drag_time_span(origin: TimeSpan, delta: f64, minimum_duration: f64, mode: TimeSpanDrag) -> Option<TimeSpan> {
     let end = origin.start + origin.duration;
     if !origin.start.is_finite()
         || !origin.duration.is_finite()
@@ -49,10 +44,7 @@ pub fn drag_time_span(
             ..origin
         },
     };
-    (span.start.is_finite()
-        && span.duration.is_finite()
-        && (span.start + span.duration).is_finite())
-    .then_some(span)
+    (span.start.is_finite() && span.duration.is_finite() && (span.start + span.duration).is_finite()).then_some(span)
 }
 
 #[cfg(test)]

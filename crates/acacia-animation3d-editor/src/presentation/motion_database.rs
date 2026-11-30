@@ -1,6 +1,6 @@
 use crate::motion_database_authoring::{
-    MotionDatabaseCandidate, MotionDatabaseEditorSnapshot, MotionDatabasePreviewSnapshot,
-    MotionDatabaseQuery, MotionDatabaseSubject,
+    MotionDatabaseCandidate, MotionDatabaseEditorSnapshot, MotionDatabasePreviewSnapshot, MotionDatabaseQuery,
+    MotionDatabaseSubject,
 };
 use acacia_editor::state::EditorDiagnostic;
 

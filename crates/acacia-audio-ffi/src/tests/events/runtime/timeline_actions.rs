@@ -22,9 +22,7 @@ fn action(position_seconds: f32, value: f32) -> TimelineAction {
 }
 
 fn source(actions: Vec<TimelineAction>) -> AudioEventDefinition {
-    let mut data = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut data = definition(Instrument::Single { clip: "tone".into() });
     data.max_instances = 16;
     data.parameters.push(ParameterDefinition {
         name: "cue".into(),
@@ -49,8 +47,7 @@ fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
 #[test]
 fn managed_abi_pause_and_seek_control_action_delivery() {
     use crate::events::event::{
-        acacia_audio_event_pause, acacia_audio_event_resume,
-        acacia_audio_event_set_timeline_position,
+        acacia_audio_event_pause, acacia_audio_event_resume, acacia_audio_event_set_timeline_position,
     };
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -68,10 +65,7 @@ fn managed_abi_pause_and_seek_control_action_delivery() {
         enter_world(&mut world, |_| {
             if paused {
                 assert_eq!(acacia_audio_event_pause(id.0), StatusCode::Ok);
-                assert_eq!(
-                    acacia_audio_event_set_timeline_position(id.0, 0.5),
-                    StatusCode::Ok
-                );
+                assert_eq!(acacia_audio_event_set_timeline_position(id.0, 0.5), StatusCode::Ok);
             } else {
                 assert_eq!(acacia_audio_event_resume(id.0), StatusCode::Ok);
             }
@@ -81,9 +75,6 @@ fn managed_abi_pause_and_seek_control_action_delivery() {
         h.tick();
         h.render(128);
         h.tick();
-        assert_eq!(
-            h.events.global_parameter("cue"),
-            Some(if paused { 0.0 } else { 2.0 })
-        );
+        assert_eq!(h.events.global_parameter("cue"), Some(if paused { 0.0 } else { 2.0 }));
     }
 }

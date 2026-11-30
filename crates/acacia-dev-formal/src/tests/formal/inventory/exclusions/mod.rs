@@ -85,8 +85,7 @@ fn stale_and_new_live_custom_build_targets_fail_closed() {
         "fixture-live",
         "fixture-live build script has no independent target selector.",
     );
-    let error =
-        build_exclusions(&[live], &target_map(&["fixture-live", "fixture-new"])).unwrap_err();
+    let error = build_exclusions(&[live], &target_map(&["fixture-live", "fixture-new"])).unwrap_err();
     assert!(error.contains("missing="), "{error}");
     assert!(error.contains("fixture-new"), "{error}");
 }
@@ -100,10 +99,7 @@ fn vague_or_cross_subject_rationales_fail_closed() {
             "fixture",
             "other-package build script has no independent target selector.",
         ),
-        row(
-            "fixture",
-            " fixture build script has no independent target selector.",
-        ),
+        row("fixture", " fixture build script has no independent target selector."),
     ] {
         let error = build_exclusions(&[invalid], &targets).unwrap_err();
         assert!(error.contains("subject-specific rationale"), "{error}");

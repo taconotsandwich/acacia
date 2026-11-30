@@ -19,11 +19,7 @@ fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> UiElementId {
     click_at(app, menus::point(app, entity, "hierarchy-filter", None));
     let filter = {
         let store = app.world.resource::<UiDocumentStore>();
-        store
-            .get(entity)
-            .unwrap()
-            .element_handle("hierarchy-filter")
-            .unwrap()
+        store.get(entity).unwrap().element_handle("hierarchy-filter").unwrap()
     };
     assert_eq!(focused(app), Some(filter), "a click focuses the filter");
     filter
@@ -42,13 +38,7 @@ fn a_press_on_the_timeline_playhead_leaves_focus_where_it_was() {
 
 /// The center of the body of the timeline's first clip.
 fn clip_body(app: &App, thread: &SessionThread, entity: acacia_core::Entity) -> [f32; 2] {
-    let view = thread
-        .handle()
-        .read()
-        .snapshot
-        .timeline_panel
-        .clone()
-        .unwrap();
+    let view = thread.handle().read().snapshot.timeline_panel.clone().unwrap();
     let clip = &view.clips[0];
     let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);
     let store = app.world.resource::<UiDocumentStore>();
@@ -61,10 +51,7 @@ fn clip_body(app: &App, thread: &SessionThread, entity: acacia_core::Entity) -> 
         )
         .unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, body).unwrap();
-    [
-        rect.x + rect.width.get() / 2.0,
-        rect.y + rect.height.get() / 2.0,
-    ]
+    [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 /// Each toast's words and whether it is an error.
@@ -113,13 +100,7 @@ fn a_press_on_a_timeline_clip_after_a_refused_edit_adds_no_toast() {
     menus::open(&mut app, entity, "menu-edit");
     let undo = menus::point(&app, entity, "menu-edit", Some("undo"));
     click_at(&mut app, undo);
-    let view = thread
-        .handle()
-        .read()
-        .snapshot
-        .timeline_panel
-        .clone()
-        .unwrap();
+    let view = thread.handle().read().snapshot.timeline_panel.clone().unwrap();
     assert!(view.clips.is_empty(), "Undo takes the clip back");
     app.shutdown().unwrap();
     thread.stop().unwrap();

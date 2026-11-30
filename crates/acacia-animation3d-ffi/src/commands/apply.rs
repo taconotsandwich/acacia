@@ -3,27 +3,19 @@ use super::AnimationCommand;
 pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
     match cmd {
         AnimationCommand::StreamingBudget(value) => {
-            if let Some(budget) =
-                world.get_resource_mut::<acacia_animation3d::ClipStreamingBudget>()
-            {
+            if let Some(budget) = world.get_resource_mut::<acacia_animation3d::ClipStreamingBudget>() {
                 *budget = value;
             }
         }
         AnimationCommand::EvaluationCadence(value) => {
-            if let Some(cadence) =
-                world.get_resource_mut::<acacia_animation3d::AnimationEvaluationCadence>()
-            {
+            if let Some(cadence) = world.get_resource_mut::<acacia_animation3d::AnimationEvaluationCadence>() {
                 cadence.frame_intervals = value;
             }
         }
         AnimationCommand::Diagnostics { entity, candidates } => {
             crate::runtime::configure_diagnostics(world, entity, candidates);
         }
-        AnimationCommand::ConfigureRagdoll {
-            entity,
-            root,
-            mapping,
-        } => {
+        AnimationCommand::ConfigureRagdoll { entity, root, mapping } => {
             let status = crate::ragdoll::configure(world, entity, root, mapping);
             if status != acacia_scripting_core::StatusCode::Ok {
                 tracing::error!(?entity, ?status, detail = %acacia_scripting_core::error_buffer::peek_last_error(), "deferred ragdoll configuration rejected");
@@ -39,40 +31,25 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                 tracing::error!(?entity, ?status, detail = %acacia_scripting_core::error_buffer::peek_last_error(), "deferred ragdoll transition rejected");
             }
         }
-        AnimationCommand::SetAnimator3DFloat {
-            entity,
-            name,
-            value,
-        } => {
+        AnimationCommand::SetAnimator3DFloat { entity, name, value } => {
             if world.is_alive(entity)
-                && let Some(animator) =
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
+                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
             {
                 let layout = animator.parameter_layout.clone();
                 animator.set_float(&layout, &name, value);
             }
         }
-        AnimationCommand::SetAnimator3DBool {
-            entity,
-            name,
-            value,
-        } => {
+        AnimationCommand::SetAnimator3DBool { entity, name, value } => {
             if world.is_alive(entity)
-                && let Some(animator) =
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
+                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
             {
                 let layout = animator.parameter_layout.clone();
                 animator.set_bool(&layout, &name, value);
             }
         }
-        AnimationCommand::SetAnimator3DInt {
-            entity,
-            name,
-            value,
-        } => {
+        AnimationCommand::SetAnimator3DInt { entity, name, value } => {
             if world.is_alive(entity)
-                && let Some(animator) =
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
+                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
             {
                 let layout = animator.parameter_layout.clone();
                 animator.set_int(&layout, &name, value);
@@ -80,61 +57,45 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         }
         AnimationCommand::SetAnimator3DTrigger { entity, name } => {
             if world.is_alive(entity)
-                && let Some(animator) =
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
+                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
             {
                 let layout = animator.parameter_layout.clone();
                 animator.set_trigger(&layout, &name);
             }
         }
-        AnimationCommand::SetAnimator3DVec3 {
-            entity,
-            name,
-            value,
-        } => {
+        AnimationCommand::SetAnimator3DVec3 { entity, name, value } => {
             if world.is_alive(entity)
-                && let Some(animator) =
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
+                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
             {
                 let layout = animator.parameter_layout.clone();
-                animator
-                    .parameters
-                    .set_vec3(&layout, &name, glam::Vec3::from(value));
+                animator.parameters.set_vec3(&layout, &name, glam::Vec3::from(value));
             }
         }
         AnimationCommand::SetAnimator3DSpeed { entity, speed } => {
             if world.is_alive(entity)
-                && let Some(animator) =
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
+                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
             {
                 animator.speed = speed;
             }
         }
         AnimationCommand::SetAnimator3DUpdateMode { entity, mode } => {
-            if let Some(animator) =
-                world.get_component_mut::<acacia_animation3d::Animator3D>(entity)
-            {
+            if let Some(animator) = world.get_component_mut::<acacia_animation3d::Animator3D>(entity) {
                 animator.update_mode = mode;
             }
         }
         AnimationCommand::SetAnimator3DLodMode { entity, mode } => {
-            if let Some(animator) =
-                world.get_component_mut::<acacia_animation3d::Animator3D>(entity)
-            {
+            if let Some(animator) = world.get_component_mut::<acacia_animation3d::Animator3D>(entity) {
                 animator.lod_mode = mode;
             }
         }
         AnimationCommand::SetAnimator3DLodLevel { entity, level } => {
-            if let Some(animator) =
-                world.get_component_mut::<acacia_animation3d::Animator3D>(entity)
-            {
+            if let Some(animator) = world.get_component_mut::<acacia_animation3d::Animator3D>(entity) {
                 crate::lod::pin_lod_level(animator, level);
             }
         }
         AnimationCommand::SetAnimator3DRootMotionMode { entity, mode } => {
             if world.is_alive(entity)
-                && let Some(animator) =
-                    world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
+                && let Some(animator) = world.get_component_mut::<acacia_animation3d::components::Animator3D>(entity)
             {
                 animator.root_motion_mode = mode;
             }
@@ -153,11 +114,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
         } => with_animator(world, entity, |animator| {
             animator.play_montage_as(handle, &montage, montage_id, options);
         }),
-        AnimationCommand::StopPlayback {
-            entity,
-            handle,
-            stop,
-        } => with_animator(world, entity, |animator| {
+        AnimationCommand::StopPlayback { entity, handle, stop } => with_animator(world, entity, |animator| {
             animator.stop_playback(handle, stop);
         }),
         AnimationCommand::ReleasePlayback { entity, handle } => {

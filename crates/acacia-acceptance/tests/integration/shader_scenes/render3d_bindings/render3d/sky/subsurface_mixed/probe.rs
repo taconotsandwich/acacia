@@ -54,12 +54,9 @@ pub(in super::super) struct Probe {
 
 impl Probe {
     pub(in super::super) fn new(gpu: &GpuDevice) -> Arc<Self> {
-        let registry =
-            crate::shader_scenes::shader_registry(vec![("subsurface-mixed-probe", SHADERS)]);
-        let shaders = acacia_shader_test_support::shared_library(
-            &registry,
-            acacia_shader_test_support::shader_backend(gpu),
-        );
+        let registry = crate::shader_scenes::shader_registry(vec![("subsurface-mixed-probe", SHADERS)]);
+        let shaders =
+            acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu));
         let layout = gpu
             .create_bind_group_layout(&BindGroupLayoutDescriptor {
                 label: Some("subsurface_mixed_probe"),
@@ -223,16 +220,18 @@ impl RenderFeature for Diagnostic {
                             resources.allocations.texture_handle(id)
                         }
                         .unwrap();
-                        resources.textures.texture(handle).unwrap().create_view(
-                            &TextureViewDescriptor {
+                        resources
+                            .textures
+                            .texture(handle)
+                            .unwrap()
+                            .create_view(&TextureViewDescriptor {
                                 aspect: if binding == 2 {
                                     TextureAspect::DepthOnly
                                 } else {
                                     TextureAspect::All
                                 },
                                 ..Default::default()
-                            },
-                        )
+                            })
                     })
                     .collect();
                 let entries: Vec<_> = views

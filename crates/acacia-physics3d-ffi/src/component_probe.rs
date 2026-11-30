@@ -25,9 +25,7 @@ pub(crate) fn exists(
             3,
             acacia_physics3d::Collider3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Collider3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Collider3D>(entity).as_deref(),
                 Some(acacia_physics3d::Collider3D::Box { .. })
             )
         ),
@@ -35,9 +33,7 @@ pub(crate) fn exists(
             4,
             acacia_physics3d::Collider3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Collider3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Collider3D>(entity).as_deref(),
                 Some(acacia_physics3d::Collider3D::Sphere { .. })
             )
         ),
@@ -45,9 +41,7 @@ pub(crate) fn exists(
             5,
             acacia_physics3d::Collider3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Collider3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Collider3D>(entity).as_deref(),
                 Some(acacia_physics3d::Collider3D::Capsule { .. })
             )
         ),
@@ -55,9 +49,7 @@ pub(crate) fn exists(
             6,
             acacia_physics3d::Collider3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Collider3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Collider3D>(entity).as_deref(),
                 Some(acacia_physics3d::Collider3D::Cylinder { .. })
             )
         ),
@@ -65,9 +57,7 @@ pub(crate) fn exists(
             7,
             acacia_physics3d::Collider3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Collider3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Collider3D>(entity).as_deref(),
                 Some(acacia_physics3d::Collider3D::Cone { .. })
             )
         ),
@@ -75,22 +65,15 @@ pub(crate) fn exists(
             8,
             acacia_physics3d::Collider3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Collider3D>(entity)
-                    .as_deref(),
-                Some(
-                    acacia_physics3d::Collider3D::ConvexHull { .. }
-                        | acacia_physics3d::Collider3D::TriMesh { .. }
-                )
+                world.get_component::<acacia_physics3d::Collider3D>(entity).as_deref(),
+                Some(acacia_physics3d::Collider3D::ConvexHull { .. } | acacia_physics3d::Collider3D::TriMesh { .. })
             )
         ),
         9 => component_exists!(
             9,
             acacia_physics3d::Collider3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Collider3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Collider3D>(entity).as_deref(),
                 Some(acacia_physics3d::Collider3D::Heightfield { .. })
             )
         ),
@@ -104,17 +87,13 @@ pub(crate) fn exists(
         19 => component_exists!(
             19,
             acacia_physics3d::Rigidbody3D,
-            world
-                .get_component::<acacia_physics3d::Rigidbody3D>(entity)
-                .is_some()
+            world.get_component::<acacia_physics3d::Rigidbody3D>(entity).is_some()
         ),
         21 => component_exists!(
             21,
             acacia_physics3d::Joint3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Joint3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Joint3D>(entity).as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Fixed,
                     ..
@@ -125,9 +104,7 @@ pub(crate) fn exists(
             22,
             acacia_physics3d::Joint3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Joint3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Joint3D>(entity).as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Revolute { .. },
                     ..
@@ -138,9 +115,7 @@ pub(crate) fn exists(
             23,
             acacia_physics3d::Joint3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Joint3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Joint3D>(entity).as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Prismatic { .. },
                     ..
@@ -151,9 +126,7 @@ pub(crate) fn exists(
             24,
             acacia_physics3d::Joint3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Joint3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Joint3D>(entity).as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Spherical { .. },
                     ..
@@ -164,9 +137,7 @@ pub(crate) fn exists(
             25,
             acacia_physics3d::Joint3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Joint3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Joint3D>(entity).as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Rope { .. },
                     ..
@@ -177,9 +148,7 @@ pub(crate) fn exists(
             26,
             acacia_physics3d::Joint3D,
             matches!(
-                world
-                    .get_component::<acacia_physics3d::Joint3D>(entity)
-                    .as_deref(),
+                world.get_component::<acacia_physics3d::Joint3D>(entity).as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Spring { .. },
                     ..

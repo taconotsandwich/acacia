@@ -18,12 +18,7 @@ fn header() -> FfiAudioConstantQSnapshot {
 
 /// `read_constant_q` on bus 0 into `out`, with `capacity` of both buffers.
 #[cfg(feature = "analysis")]
-fn read(
-    out: &mut FfiAudioConstantQSnapshot,
-    magnitudes: &mut [f32; 26],
-    phases: &mut [f32; 26],
-    capacity: i32,
-) -> i32 {
+fn read(out: &mut FfiAudioConstantQSnapshot, magnitudes: &mut [f32; 26], phases: &mut [f32; 26], capacity: i32) -> i32 {
     assert!(capacity <= 26);
     // SAFETY: both buffers are writable for 26 floats, at least `capacity`,
     // and do not overlap.
@@ -49,9 +44,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
     let config = AudioConfig::default();
     let state = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
-    mixer
-        .start_spectrum(BusId(0), &SpectrumOptions::default())
-        .unwrap();
+    mixer.start_spectrum(BusId(0), &SpectrumOptions::default()).unwrap();
     receiver.try_recv().unwrap();
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(mixer);
@@ -84,8 +77,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
         assert_eq!(magnitudes, [-1.0; 26]);
         assert_eq!(phases, [-1.0; 26]);
         assert_eq!(read(&mut out, &mut magnitudes, &mut phases, 26), 24);
-        let snapshot =
-            scope.with_mut(|world| world.resource::<AudioMixer>().constant_q(BusId(0)).unwrap());
+        let snapshot = scope.with_mut(|world| world.resource::<AudioMixer>().constant_q(BusId(0)).unwrap());
         assert_eq!(magnitudes[..24], snapshot.magnitudes);
         assert_eq!(phases[..24], snapshot.phases);
         assert_eq!(magnitudes[24..], [-1.0; 2]);
@@ -122,23 +114,14 @@ fn missing_world_or_build_feature_fails_without_writing_outputs() {
     } else {
         StatusCode::InvalidArgument
     };
-    assert_eq!(
-        acacia_audio_mixer_start_constant_q(0, 220.0, 24, 12, 256, 1),
-        expected
-    );
+    assert_eq!(acacia_audio_mixer_start_constant_q(0, 220.0, 24, 12, 256, 1), expected);
     assert_eq!(acacia_audio_mixer_stop_constant_q(0), expected);
     assert_eq!(acacia_audio_mixer_is_constant_q_running(0), FFI_ERROR_BOOL);
     let mut out = header();
     assert_eq!(
         // SAFETY: null buffers with capacity 0 only ask for the count.
         unsafe {
-            acacia_audio_mixer_read_constant_q(
-                0,
-                Out::from(&mut out),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                0,
-            )
+            acacia_audio_mixer_read_constant_q(0, Out::from(&mut out), std::ptr::null_mut(), std::ptr::null_mut(), 0)
         },
         -1
     );
@@ -151,13 +134,7 @@ fn missing_world_or_build_feature_fails_without_writing_outputs() {
     assert_eq!(
         // SAFETY: the export refuses the null buffer before any write.
         unsafe {
-            acacia_audio_mixer_read_constant_q(
-                0,
-                Out::from(&mut out),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                1,
-            )
+            acacia_audio_mixer_read_constant_q(0, Out::from(&mut out), std::ptr::null_mut(), std::ptr::null_mut(), 1)
         },
         -1
     );

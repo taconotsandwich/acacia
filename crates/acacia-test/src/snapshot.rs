@@ -76,9 +76,7 @@ fn compare(
         (Value::Number(left), Value::Number(right)) if left.is_f64() && right.is_f64() => {
             let left = left.as_f64().expect("finite JSON number");
             let right = right.as_f64().expect("finite JSON number");
-            let allowed = tolerance
-                .absolute
-                .max(tolerance.relative * left.abs().max(right.abs()));
+            let allowed = tolerance.absolute.max(tolerance.relative * left.abs().max(right.abs()));
             if (left - right).abs() > allowed {
                 difference(expected, actual, path, differences);
             }
@@ -107,12 +105,7 @@ fn compare_entry(
     }
 }
 
-fn difference(
-    expected: &Value,
-    actual: &Value,
-    path: &str,
-    differences: &mut Vec<SnapshotDifference>,
-) {
+fn difference(expected: &Value, actual: &Value, path: &str, differences: &mut Vec<SnapshotDifference>) {
     differences.push(SnapshotDifference {
         path: path.into(),
         expected: Some(expected.clone()),

@@ -48,17 +48,9 @@ fn special(value: f64) -> Option<String> {
     if value.is_nan() {
         Some(String::from("NaN"))
     } else if value.is_infinite() {
-        Some(String::from(if value > 0.0 {
-            "Infinity"
-        } else {
-            "-Infinity"
-        }))
+        Some(String::from(if value > 0.0 { "Infinity" } else { "-Infinity" }))
     } else if value == 0.0 {
-        Some(String::from(if value.is_sign_negative() {
-            "-0"
-        } else {
-            "0"
-        }))
+        Some(String::from(if value.is_sign_negative() { "-0" } else { "0" }))
     } else {
         None
     }
@@ -74,9 +66,7 @@ fn lay_out(scientific: &str, precision: i32) -> String {
     let exponent: i32 = exponent.parse().unwrap_or(0);
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
     let scale = exponent + 1;
-    let widest = i32::try_from(digits.len())
-        .unwrap_or(i32::MAX)
-        .max(precision);
+    let widest = i32::try_from(digits.len()).unwrap_or(i32::MAX).max(precision);
 
     let mut text = String::with_capacity(digits.len() + 8);
     if negative {

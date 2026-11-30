@@ -4,9 +4,8 @@ use std::collections::BTreeSet;
 use acacia_core::Asset;
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle,
-    BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
-    TextureHandle, TextureStore,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
+    Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -14,9 +13,8 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
 use crate::material::{
-    AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature,
-    MaterialPipelineKind, MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR,
-    StylizedTextureSources,
+    AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature, MaterialPipelineKind,
+    MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
 };
 
 mod pipeline;
@@ -239,12 +237,11 @@ pub struct StylizedMaterialUniforms {
 
 impl StylizedMaterial {
     pub fn to_uniforms(&self) -> StylizedMaterialUniforms {
-        let texture_flags =
-            if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
-                PBR_TEXTURE_BASE_COLOR
-            } else {
-                0
-            };
+        let texture_flags = if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
+            PBR_TEXTURE_BASE_COLOR
+        } else {
+            0
+        };
         self.to_uniforms_with_texture_flags(texture_flags)
     }
 
@@ -282,10 +279,7 @@ impl StylizedMaterial {
         material.to_uniforms_with_texture_flags(0)
     }
 
-    pub fn bind_group_layout(
-        gpu: &GpuDevice,
-        bind_groups: &mut BindGroupStore,
-    ) -> BindGroupLayoutHandle {
+    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> BindGroupLayoutHandle {
         bind_groups.create_layout(
             gpu,
             &acacia_gpu::api::BindGroupLayoutDescriptor {
@@ -375,12 +369,7 @@ impl StylizedMaterial {
         outline_mask_texture: Option<TextureHandle>,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
-        let buffer = buffers.create_init(
-            gpu,
-            "stylized_material",
-            data,
-            acacia_gpu::api::BufferUsages::UNIFORM,
-        );
+        let buffer = buffers.create_init(gpu, "stylized_material", data, acacia_gpu::api::BufferUsages::UNIFORM);
         let normal_tex = normal_texture.unwrap_or(albedo_texture);
         let matcap_tex = matcap_texture.unwrap_or(albedo_texture);
         let shade_tex = shade_texture.unwrap_or(albedo_texture);

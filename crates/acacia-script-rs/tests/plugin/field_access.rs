@@ -1,8 +1,6 @@
 use acacia_binary::{Table, Value, binary_value::encode_table};
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
-use acacia_script_rs::{
-    ScriptFieldAccess, ScriptFieldAccessError, read_component, register_script_components,
-};
+use acacia_script_rs::{ScriptFieldAccess, ScriptFieldAccessError, read_component, register_script_components};
 
 use super::{Collector, Holder, derived, id_of, load};
 
@@ -50,9 +48,7 @@ fn generated_bindings_stage_updates_without_touching_live_storage() {
     assert_eq!((access.capture)(&world, entity, component).unwrap(), before);
     assert_eq!(world.change_cursor(), cursor);
 
-    world
-        .add_boxed_component_by_id(entity, component, staged)
-        .unwrap();
+    world.add_boxed_component_by_id(entity, component, staged).unwrap();
     assert_eq!(
         read_component::<Holder>(WorldAccess::from_shared(&world), entity, component)
             .unwrap()
@@ -84,13 +80,7 @@ fn invalid_update_or_missing_attachment_cannot_change_the_live_script() {
     assert_eq!(world.change_cursor(), cursor);
     world.despawn(entity);
     assert_eq!(
-        (access.prepare)(
-            &world,
-            Some(entity),
-            component,
-            &encode_table(&Table::new()).unwrap()
-        )
-        .err(),
+        (access.prepare)(&world, Some(entity), component, &encode_table(&Table::new()).unwrap()).err(),
         Some(ScriptFieldAccessError::MissingComponent),
     );
     assert_eq!(
@@ -129,25 +119,16 @@ fn captured_dynamic_fields_initialize_a_new_typed_script() {
     )
     .unwrap();
     let replica = world.spawn();
-    world
-        .add_boxed_component_by_id(replica, component, staged)
-        .unwrap();
+    world.add_boxed_component_by_id(replica, component, staged).unwrap();
     world.despawn(entity);
-    assert_eq!(
-        (access.capture)(&world, replica, component).unwrap(),
-        fields
-    );
+    assert_eq!((access.capture)(&world, replica, component).unwrap(), fields);
 }
 
 #[cfg(feature = "replication")]
 #[test]
 fn native_fields_round_trip_through_the_canonical_script_codec() {
-    use acacia_script_fields::field_map::{
-        canonical_network_schema_id, canonical_script_layout_fingerprint,
-    };
-    use acacia_script_rs::replication::{
-        capture_script_fields, prepare_script_fields, script_field_metadata,
-    };
+    use acacia_script_fields::field_map::{canonical_network_schema_id, canonical_script_layout_fingerprint};
+    use acacia_script_rs::replication::{capture_script_fields, prepare_script_fields, script_field_metadata};
     let mut registry = load();
     let mut world = World::new();
     register_script_components(&mut world, &mut registry).unwrap();

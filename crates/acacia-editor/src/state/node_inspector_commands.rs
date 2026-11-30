@@ -1,8 +1,6 @@
 use super::command_state::EditorCommand;
 use super::console::ConsoleEntry;
-use super::node_validation::{
-    validate_node_name, validate_node_transform, validate_node_transform_2d,
-};
+use super::node_validation::{validate_node_name, validate_node_transform, validate_node_transform_2d};
 use super::value_format::{parse_euler_degrees_to_quat, parse_f32_scalar, parse_vec2, parse_vec3};
 use super::{EditorState, EditorStateError, NodeDimension};
 
@@ -18,11 +16,7 @@ impl EditorState {
             return Ok(());
         }
 
-        let Some(index) = self
-            .nodes
-            .iter()
-            .position(|node| node.id == self.selected_node_id)
-        else {
+        let Some(index) = self.nodes.iter().position(|node| node.id == self.selected_node_id) else {
             return Err(EditorStateError::NoSelectedNode);
         };
 
@@ -58,11 +52,7 @@ impl EditorState {
         Ok(())
     }
 
-    pub fn set_selected_node_transform_field(
-        &mut self,
-        field: &str,
-        value: &str,
-    ) -> Result<(), EditorStateError> {
+    pub fn set_selected_node_transform_field(&mut self, field: &str, value: &str) -> Result<(), EditorStateError> {
         if self.selected_node_id.is_empty() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Select a node before editing transform.",
@@ -82,12 +72,7 @@ impl EditorState {
     ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             if let Some(meta) = self.expansion.get(node_id).cloned() {
-                let Some(node) = self
-                    .expanded_nodes
-                    .iter()
-                    .find(|node| node.id == node_id)
-                    .cloned()
-                else {
+                let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id).cloned() else {
                     return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
                 };
                 if node.dimension == NodeDimension::General {
@@ -205,8 +190,7 @@ impl EditorState {
         next_node.refresh_inspector_fields();
         let mut after = self.current_world_state();
         after.nodes[index] = next_node;
-        after.viewport_status =
-            format!("Edited {} transform.", self.nodes[index].label_for_status());
+        after.viewport_status = format!("Edited {} transform.", self.nodes[index].label_for_status());
 
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),

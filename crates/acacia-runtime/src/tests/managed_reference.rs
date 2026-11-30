@@ -10,23 +10,16 @@ static MANAGED_REFERENCE_COLLECTION_FORWARD: std::sync::Mutex<
     Option<acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn>,
 > = std::sync::Mutex::new(None);
 #[cfg(not(target_arch = "wasm32"))]
-static MANAGED_REFERENCE_COLLECTION_MODE: std::sync::atomic::AtomicU8 =
-    std::sync::atomic::AtomicU8::new(0);
+static MANAGED_REFERENCE_COLLECTION_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 #[cfg(not(target_arch = "wasm32"))]
-static MANAGED_REFERENCE_COLLECTION_CALLS: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
+static MANAGED_REFERENCE_COLLECTION_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 #[cfg(not(target_arch = "wasm32"))]
-static MANAGED_REFERENCE_COLLECTION_ENTRIES: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
+static MANAGED_REFERENCE_COLLECTION_ENTRIES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 #[cfg(not(target_arch = "wasm32"))]
-static MANAGED_REFERENCE_COLLECTION_INVARIANT: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(true);
+static MANAGED_REFERENCE_COLLECTION_INVARIANT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 #[cfg(not(target_arch = "wasm32"))]
-unsafe extern "C" fn observe_managed_reference_collection(
-    packet_ptr: *mut u8,
-    packet_len: u32,
-) -> u32 {
+unsafe extern "C" fn observe_managed_reference_collection(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     use acacia_scripting_core::script_packet::{
         DispatchControlRecord, Opcode, PacketView, RetirementIdentity, ScriptDispatchControl,
     };
@@ -95,9 +88,7 @@ fn observe_managed_reference_retirements(
         let entity = acacia_core::Entity::from(entity);
         match mode {
             MANAGED_REFERENCE_PROBE_RELOAD => {
-                let Some(table) =
-                    world.get_component::<acacia_script_fields::ScriptReferenceTable>(entity)
-                else {
+                let Some(table) = world.get_component::<acacia_script_fields::ScriptReferenceTable>(entity) else {
                     return false;
                 };
                 entries.iter().all(|retired| {
@@ -106,9 +97,7 @@ fn observe_managed_reference_retirements(
                         2 => 1,
                         _ => return false,
                     };
-                    let Ok(reference_id) =
-                        acacia_script_fields::ReferenceId::new(retired.reference_id)
-                    else {
+                    let Ok(reference_id) = acacia_script_fields::ReferenceId::new(retired.reference_id) else {
                         return false;
                     };
                     let Some(entry) = table.get(reference_id) else {
@@ -119,10 +108,7 @@ fn observe_managed_reference_retirements(
                         && entry.layout_id().get() == retired.layout_id
                         && entry.gc_handle().0 == 0
                         && entry.links().len() == 2
-                        && entry
-                            .links()
-                            .iter()
-                            .all(|link| link.target().get() == expected_target)
+                        && entry.links().iter().all(|link| link.target().get() == expected_target)
                 })
             }
             MANAGED_REFERENCE_PROBE_TEARDOWN => world
@@ -174,16 +160,14 @@ fn find_generated_source(root: &std::path::Path, file_name: &str) -> Option<std:
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-static MANAGED_REFERENCE_SCRIPTS: std::sync::OnceLock<tempfile::TempDir> =
-    std::sync::OnceLock::new();
+static MANAGED_REFERENCE_SCRIPTS: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
 
 #[cfg(not(target_arch = "wasm32"))]
 fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
     MANAGED_REFERENCE_SCRIPTS.get_or_init(|| {
         let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../acacia-script-cs/tests/fixtures/ScriptTestAssembly");
-        let dotnet_artifacts =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/dotnet");
+        let dotnet_artifacts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/dotnet");
         let fixture_obj = dotnet_artifacts.join("obj/ScriptTestAssembly");
         std::fs::create_dir_all(&fixture_obj).unwrap();
         let assembly_list = fixture_obj.join("acacia-runtime-test-metadata-assemblies.txt");
@@ -197,10 +181,7 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
             .arg("Release")
             .arg("-p:AcaciaEditor=true")
             .arg("-p:GenerateRuntimeConfigurationFiles=true")
-            .arg(format!(
-                "-p:AcaciaMetadataAssemblyList={}",
-                assembly_list.display()
-            ))
+            .arg(format!("-p:AcaciaMetadataAssemblyList={}", assembly_list.display()))
             .output()
             .expect("build ScriptTestAssembly fixture");
         assert!(
@@ -235,13 +216,9 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
                 "ScriptTestAssembly.dll"
             ]
         );
-        let bootstrap_path = find_generated_source(
-            &fixture_obj.join("generated"),
-            "GeneratedRuntimeBootstrap.g.cs",
-        )
-        .expect("entry build must emit GeneratedRuntimeBootstrap source");
-        let bootstrap = std::fs::read_to_string(bootstrap_path)
-            .expect("read generated entry runtime bootstrap");
+        let bootstrap_path = find_generated_source(&fixture_obj.join("generated"), "GeneratedRuntimeBootstrap.g.cs")
+            .expect("entry build must emit GeneratedRuntimeBootstrap source");
+        let bootstrap = std::fs::read_to_string(bootstrap_path).expect("read generated entry runtime bootstrap");
         assert!(bootstrap.contains("global::Acacia.Generated.Modules.ScriptPackageAssembly_"));
         assert!(bootstrap.contains(".AcaciaGeneratedModule.RegisterScriptsForNativeHost();"));
 
@@ -252,34 +229,24 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
             .expect("record pinned hostfxr for managed reference fixture");
         for entry in std::fs::read_dir(&fixture_bin).expect("read ScriptTestAssembly output") {
             let entry = entry.expect("read ScriptTestAssembly output entry");
-            if entry
-                .file_type()
-                .expect("read fixture output type")
-                .is_file()
-            {
+            if entry.file_type().expect("read fixture output type").is_file() {
                 std::fs::copy(entry.path(), scripts_dir.path().join(entry.file_name()))
                     .expect("copy ScriptTestAssembly output");
             }
         }
 
-        let package_config = dotnet_artifacts.join(
-            "bin/ScriptPackageAssembly/Release/net10.0/ScriptPackageAssembly.runtimeconfig.json",
-        );
+        let package_config =
+            dotnet_artifacts.join("bin/ScriptPackageAssembly/Release/net10.0/ScriptPackageAssembly.runtimeconfig.json");
         std::fs::copy(
             package_config,
-            scripts_dir
-                .path()
-                .join("ScriptPackageAssembly.runtimeconfig.json"),
+            scripts_dir.path().join("ScriptPackageAssembly.runtimeconfig.json"),
         )
         .expect("stage the referenced configuration to exercise entry selection");
-        acacia_scripting_build::retain_coreclr_runtime_config(
-            scripts_dir.path(),
-            Some("ScriptTestAssembly"),
-        )
-        .expect("stage only the resolved entry configuration");
+        acacia_scripting_build::retain_coreclr_runtime_config(scripts_dir.path(), Some("ScriptTestAssembly"))
+            .expect("stage only the resolved entry configuration");
 
-        let weaver = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
+        let weaver =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
         let mut metadata_command = dotnet.command_in(&fixture_dir);
         metadata_command
             .arg("run")
@@ -313,12 +280,7 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
         assert!(scripts_dir.path().join("field_map.bin").is_file());
         assert!(scripts_dir.path().join("behavior_manifest.json").is_file());
         assert!(scripts_dir.path().join("data_manifest.json").is_file());
-        assert!(
-            scripts_dir
-                .path()
-                .join("descriptor_manifest.json")
-                .is_file()
-        );
+        assert!(scripts_dir.path().join("descriptor_manifest.json").is_file());
         scripts_dir
     })
 }

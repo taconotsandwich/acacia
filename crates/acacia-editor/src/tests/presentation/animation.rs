@@ -1,13 +1,7 @@
 use super::*;
 use crate::state::{AnimationLaneView, EditorState};
 
-fn animation_key(
-    index: usize,
-    lane_index: usize,
-    label: &str,
-    value: &str,
-    time: f32,
-) -> AnimationKeyView {
+fn animation_key(index: usize, lane_index: usize, label: &str, value: &str, time: f32) -> AnimationKeyView {
     AnimationKeyView {
         index,
         lane_index,
@@ -92,9 +86,7 @@ fn animation_keys_flatten_lanes_with_distinct_selection_indices() {
     let snapshot = snapshot();
     let keys = animation_keys(snapshot.animation_panel.as_ref().unwrap()).collect::<Vec<_>>();
     assert_eq!(
-        keys.iter()
-            .map(|key| (key.index, key.lane_index))
-            .collect::<Vec<_>>(),
+        keys.iter().map(|key| (key.index, key.lane_index)).collect::<Vec<_>>(),
         vec![(0, 0), (1, 0), (2, 1)]
     );
     assert_eq!(keys[0].label, "Frame 0");
@@ -145,10 +137,7 @@ fn missing_keys_clear_details_and_read_only_contexts_disable_edits() {
     let view = AnimationView::default();
     let original = view.select(&snapshot, 1);
     snapshot.animation_panel.as_mut().unwrap().lanes[0].keys[1].duration = 0.2;
-    assert_ne!(
-        original.duration_stamp,
-        view.project(&snapshot).duration_stamp
-    );
+    assert_ne!(original.duration_stamp, view.project(&snapshot).duration_stamp);
     let panel = snapshot.animation_panel.as_mut().unwrap();
     panel.editable = false;
     panel.lanes.iter_mut().for_each(|lane| lane.keys.clear());

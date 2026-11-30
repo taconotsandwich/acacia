@@ -23,11 +23,8 @@ const DT: f32 = 1.0 / 30.0;
 
 /// A mixed app that draws CPU particles over its 3D view.
 fn vfx_app(gpu: &GpuDevice) -> (App, FrameTarget) {
-    let (mut app, target, _) = bare_mixed_app_with(
-        gpu,
-        false,
-        &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)],
-    );
+    let (mut app, target, _) =
+        bare_mixed_app_with(gpu, false, &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)]);
     app.add_plugin(acacia_particles3d::ParticlePlugin3D);
     app.add_plugin(acacia_particles3d::ParticleRenderPlugin3D);
     (app, target)
@@ -84,9 +81,7 @@ fn at(x: f32) -> GlobalTransform3D {
 
 /// Runs a frame `dt` seconds after the one before.
 fn step(app: &mut App, dt: f32) {
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(dt);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(dt);
     app.run_frame(FrameExecution::UpdateAndRender);
 }
 
@@ -102,10 +97,7 @@ fn still_frame_writes(gpu: &GpuDevice, particles: bool) -> Vec<(u64, u64)> {
         step(&mut app, DT);
     }
     let written = frame_writes(gpu, FRAMES, || step(&mut app, 0.0));
-    written[STILL_FROM..]
-        .iter()
-        .map(|writes| writes.total())
-        .collect()
+    written[STILL_FROM..].iter().map(|writes| writes.total()).collect()
 }
 
 #[test]
@@ -135,17 +127,9 @@ fn moving_particles_draw_where_each_frame_puts_them() {
     // The 60 degree view spans x in [-5.8, 5.8] at z = 10, so x = -3 lands
     // about 16 pixels right of the middle and x = 3 as far left.
     for frame in 0..FRAMES {
-        let (x, drawn, clear) = if frame % 2 == 0 {
-            (-3.0, 49, 15)
-        } else {
-            (3.0, 15, 49)
-        };
-        *app.world
-            .get_component_mut::<GlobalTransform3D>(entity)
-            .unwrap() = at(x);
-        app.world
-            .resource_mut::<Time>()
-            .advance_seconds_before_schedule(DT);
+        let (x, drawn, clear) = if frame % 2 == 0 { (-3.0, 49, 15) } else { (3.0, 15, 49) };
+        *app.world.get_component_mut::<GlobalTransform3D>(entity).unwrap() = at(x);
+        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
         let pixels = render(&mut app, &target, &gpu);
         let (on, off) = (pixel(&pixels, drawn), pixel(&pixels, clear));
         assert!(
@@ -178,16 +162,9 @@ fn gpu_steps_collision_and_spawn_records_use_direct_writes() {
         index += 1;
         step(&mut app, if index % 2 == 0 { DT } else { DT / 2.0 });
     });
-    let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, emitter)
-        .expect("the GPU emitter ran");
-    assert!(
-        !particles.is_empty(),
-        "the upload regression must run live kernels"
-    );
-    for (frame, camera) in written[STILL_FROM..]
-        .iter()
-        .zip(&camera_writes[STILL_FROM..])
-    {
+    let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, emitter).expect("the GPU emitter ran");
+    assert!(!particles.is_empty(), "the upload regression must run live kernels");
+    for (frame, camera) in written[STILL_FROM..].iter().zip(&camera_writes[STILL_FROM..]) {
         assert!(
             frame.total().0 >= camera.total().0 + 3,
             "step ring, collision and spawn records: {written:?}"
@@ -195,10 +172,7 @@ fn gpu_steps_collision_and_spawn_records_use_direct_writes() {
         if gpu.backend().id != acacia_gpu::BackendId::WGPU {
             // Temporal camera uploads may be staged; particle records add
             // only direct writes to the camera-only frame.
-            assert_eq!(
-                frame.staged, camera.staged,
-                "{written:?}; camera {camera_writes:?}"
-            );
+            assert_eq!(frame.staged, camera.staged, "{written:?}; camera {camera_writes:?}");
             assert!(frame.direct.0 >= camera.direct.0 + 3, "{written:?}");
         }
     }

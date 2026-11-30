@@ -2,38 +2,26 @@ use std::fmt::Write;
 
 use crate::graph_projection::{GraphRect, MinimapTransform, minimap_transform};
 use acacia_ui_api::{
-    UiElementId, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData,
-    UiTransformList, UiTransformOp, UiTransformOpData, UiTransformScale,
+    UiElementId, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData, UiTransformList, UiTransformOp,
+    UiTransformOpData, UiTransformScale,
 };
 use acacia_ui_script::UiPresentationCommands;
 
-pub(super) fn length(
-    commands: &mut UiPresentationCommands,
-    element: UiElementId,
-    name: &str,
-    value: f32,
-) {
+pub(super) fn length(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, value: f32) {
     commands.set(
         element,
         acacia_ui_style::longhand_id(name).unwrap(),
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-            UiLengthPercentage::px(value),
-        )),
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
     );
 }
 
-pub(super) fn percent(
-    commands: &mut UiPresentationCommands,
-    element: UiElementId,
-    name: &str,
-    value: f32,
-) {
+pub(super) fn percent(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, value: f32) {
     commands.set(
         element,
         acacia_ui_style::longhand_id(name).unwrap(),
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-            UiLengthPercentage::percent(value),
-        )),
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(
+            value,
+        ))),
     );
 }
 
@@ -48,12 +36,7 @@ pub(super) fn rect(commands: &mut UiPresentationCommands, element: UiElementId, 
     }
 }
 
-pub(super) fn color(
-    commands: &mut UiPresentationCommands,
-    element: UiElementId,
-    name: &str,
-    color: [u8; 4],
-) {
+pub(super) fn color(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, color: [u8; 4]) {
     commands.set(
         element,
         acacia_ui_style::longhand_id(name).unwrap(),
@@ -63,32 +46,18 @@ pub(super) fn color(
     );
 }
 
-pub(super) fn transform(
-    commands: &mut UiPresentationCommands,
-    element: UiElementId,
-    pan: [f32; 2],
-    zoom: f32,
-) {
+pub(super) fn transform(commands: &mut UiPresentationCommands, element: UiElementId, pan: [f32; 2], zoom: f32) {
     let value = commands.style_value(|arena| {
         let operations = arena.push_slice(&[
             UiTransformOp::new(UiTransformOpData::Translate(UiPosition2::new(
                 UiLengthPercentage::px(pan[0]),
                 UiLengthPercentage::px(pan[1]),
             ))),
-            UiTransformOp::new(UiTransformOpData::Scale(UiTransformScale {
-                x: zoom,
-                y: zoom,
-            })),
+            UiTransformOp::new(UiTransformOpData::Scale(UiTransformScale { x: zoom, y: zoom })),
         ]);
-        UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList {
-            operations,
-        }))
+        UiPropertyValue::new(UiPropertyValueData::TransformList(UiTransformList { operations }))
     });
-    commands.set(
-        element,
-        acacia_ui_style::longhand_id("transform").unwrap(),
-        value,
-    );
+    commands.set(element, acacia_ui_style::longhand_id("transform").unwrap(), value);
 }
 
 /// Slint's minimap fit: `region` centred in the frame less its 6 px pad,
@@ -132,8 +101,8 @@ pub(super) fn grid_paths(pan: [f32; 2], zoom: f32, size: [f32; 2]) -> Vec<GridPa
         let offset = [pan[0] - origin[0] * step, pan[1] - origin[1] * step];
         for row in 0..(size[1] / step).ceil() as i32 + 2 {
             for column in 0..(size[0] / step).ceil() as i32 + 2 {
-                let major = ((column as f32 - origin[0] - 1.0) % 4.0 == 0.0)
-                    || ((row as f32 - origin[1] - 1.0) % 4.0 == 0.0);
+                let major =
+                    ((column as f32 - origin[0] - 1.0) % 4.0 == 0.0) || ((row as f32 - origin[1] - 1.0) % 4.0 == 0.0);
                 let x = offset[0] + (column - 1) as f32 * step + 1.0;
                 let y = offset[1] + (row - 1) as f32 * step + 1.0;
                 // A tiny round-capped segment paints the circular dot.

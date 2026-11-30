@@ -12,10 +12,9 @@ fn clipboard_fragment_is_versioned_toml_with_domain_identity() {
     fragment.variables = graph.variables;
     fragment.groups = graph.groups;
     fragment.notes = graph.notes;
-    fragment.extensions.insert(
-        "vendor".to_string(),
-        toml::Value::String("kept".to_string()),
-    );
+    fragment
+        .extensions
+        .insert("vendor".to_string(), toml::Value::String("kept".to_string()));
 
     let encoded = fragment.to_toml().unwrap();
     assert!(encoded.contains("domain = \"acacia.test\""));
@@ -59,10 +58,7 @@ fn from_selection_captures_named_elements_and_both_endpoint_edges() {
     assert_eq!(partial.notes.len(), 1);
 
     // Selecting BOTH endpoints keeps the connecting wire between them.
-    let full = GraphFragment::from_selection(
-        &graph,
-        [GraphElementId::Node(node_a), GraphElementId::Node(node_b)],
-    );
+    let full = GraphFragment::from_selection(&graph, [GraphElementId::Node(node_a), GraphElementId::Node(node_b)]);
     assert_eq!(full.nodes.len(), 2);
     assert_eq!(full.edges.len(), 1);
     assert_eq!(full.edges[0].id, graph.edges[0].id);
@@ -71,10 +67,7 @@ fn from_selection_captures_named_elements_and_both_endpoint_edges() {
     // ports ride with nodes, edges are derived from the selected node set.
     let port = graph.nodes[0].ports[0].id;
     let edge = graph.edges[0].id;
-    let noise = GraphFragment::from_selection(
-        &graph,
-        [GraphElementId::Port(port), GraphElementId::Edge(edge)],
-    );
+    let noise = GraphFragment::from_selection(&graph, [GraphElementId::Port(port), GraphElementId::Edge(edge)]);
     assert!(noise.nodes.is_empty());
     assert!(noise.edges.is_empty());
     assert!(noise.variables.is_empty());

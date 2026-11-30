@@ -22,8 +22,7 @@ fn a_sustained_tone_does_not_repeat_and_discontinuity_discards_old_events() {
     let pcm: Vec<f32> = (0..RATE * 2)
         .map(|index| {
             if index < RATE {
-                0.5 * (std::f64::consts::TAU * 1000.0 * f64::from(index) / f64::from(RATE)).sin()
-                    as f32
+                0.5 * (std::f64::consts::TAU * 1000.0 * f64::from(index) / f64::from(RATE)).sin() as f32
             } else {
                 0.0
             }
@@ -109,16 +108,10 @@ fn several_attacks_in_one_callback_are_all_queued_with_their_clocks() {
         assert!(event.strength > 0.0);
     }
     let snapshot = shared.read().unwrap();
-    assert_eq!(
-        snapshot.sequence,
-        pcm.len() as u64 / options.hop_size as u64
-    );
+    assert_eq!(snapshot.sequence, pcm.len() as u64 / options.hop_size as u64);
     assert_eq!(snapshot.onset_count, 4);
     assert_eq!(snapshot.dropped_events, 0);
-    assert_eq!(
-        snapshot.last_onset_sample,
-        detected.last().unwrap().dsp_sample
-    );
+    assert_eq!(snapshot.last_onset_sample, detected.last().unwrap().dsp_sample);
 }
 
 #[test]
@@ -169,8 +162,7 @@ fn silence_gate_interval_and_overflow_are_observable() {
     assert_eq!(snapshot.dropped_events, 3);
     assert_eq!(events(&bounded.shared).len(), 1);
     bounded.shared.request_reset();
-    let operations =
-        measure_memory_operations(|| bounded.analyze(&[0.0; 256], 1, RATE, pcm.len() as u64));
+    let operations = measure_memory_operations(|| bounded.analyze(&[0.0; 256], 1, RATE, pcm.len() as u64));
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(bounded.shared.read().unwrap().onset_count, 0);

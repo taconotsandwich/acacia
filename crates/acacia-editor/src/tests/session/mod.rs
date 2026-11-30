@@ -1,8 +1,7 @@
 use super::*;
 use crate::state::Node;
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
-    DescriptorKey, FieldType,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey, FieldType,
 };
 
 #[test]
@@ -17,9 +16,7 @@ fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
         .unwrap()
         .parse::<toml_edit::DocumentMut>()
         .unwrap();
-    let enabled = manifest["engine"]["packages"]["enabled"]
-        .as_array_mut()
-        .unwrap();
+    let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     if !enabled.iter().any(|value| value.as_str() == Some(package)) {
         enabled.push(package);
     }
@@ -78,11 +75,9 @@ fn audio_listener_session() -> (EditorSession, String) {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
-        "volume",
-        "Volume",
-        FieldType::F32
-    ));
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("volume", "Volume", FieldType::F32));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
 
@@ -90,10 +85,8 @@ fn audio_listener_session() -> (EditorSession, String) {
     let mut node = Node::new(node_id.clone(), "Audio Core");
     let mut listener = acacia_binary::Table::new();
     listener.insert("volume".to_string(), acacia_binary::Value::Float(1.0));
-    node.components.insert(
-        "AudioListener".to_string(),
-        acacia_binary::Value::Table(listener),
-    );
+    node.components
+        .insert("AudioListener".to_string(), acacia_binary::Value::Table(listener));
 
     let mut state = EditorState::default();
     state.set_component_manifest(manifest);
@@ -135,10 +128,9 @@ fn preset_session() -> (EditorSession, usize) {
     manifest
         .components
         .push(descriptor("acacia.render3d.MeshFilter3D", "MeshFilter3D"));
-    manifest.components.push(descriptor(
-        "acacia.render3d.MeshRenderer3D",
-        "MeshRenderer3D",
-    ));
+    manifest
+        .components
+        .push(descriptor("acacia.render3d.MeshRenderer3D", "MeshRenderer3D"));
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -163,10 +155,9 @@ fn preset_session_with_temp_dir() -> (tempfile::TempDir, EditorSession, usize) {
     manifest
         .components
         .push(descriptor("acacia.render3d.MeshFilter3D", "MeshFilter3D"));
-    manifest.components.push(descriptor(
-        "acacia.render3d.MeshRenderer3D",
-        "MeshRenderer3D",
-    ));
+    manifest
+        .components
+        .push(descriptor("acacia.render3d.MeshRenderer3D", "MeshRenderer3D"));
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -177,9 +168,7 @@ fn preset_session_with_temp_dir() -> (tempfile::TempDir, EditorSession, usize) {
 }
 
 fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory> {
-    use acacia_app::{
-        SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection,
-    };
+    use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection};
     vec![
         crate::settings_fields::SettingsCategory::new(
             "player",

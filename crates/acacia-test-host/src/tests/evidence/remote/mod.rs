@@ -20,10 +20,7 @@ fn transferred_baselines_use_the_same_comparator_and_retain_real_artifact_bytes(
     assert!(first.validate().is_empty());
     let files = remote.store.snapshot();
     let mut next = RemoteEvidence::new().unwrap();
-    for (path, bytes) in files
-        .into_iter()
-        .filter(|(path, _)| path.starts_with("/project"))
-    {
+    for (path, bytes) in files.into_iter().filter(|(path, _)| path.starts_with("/project")) {
         next.request(EvidenceRequest::Write {
             path: path.to_string_lossy().into_owned(),
             offset: 0,
@@ -49,10 +46,7 @@ fn transferred_baselines_use_the_same_comparator_and_retain_real_artifact_bytes(
     assert_eq!(failures[0].kind, FailureKind::Assertion);
     assert_eq!(failures[0].expected.as_deref(), Some(&10.into()));
     assert_eq!(failures[0].actual.as_deref(), Some(&9.into()));
-    assert!(
-        next.store
-            .exists(Path::new("/artifacts/snapshots/health.diff.json"))
-    );
+    assert!(next.store.exists(Path::new("/artifacts/snapshots/health.diff.json")));
     let EvidenceResponse::Chunk { bytes, eof } = next
         .request(EvidenceRequest::Read {
             path: "/artifacts/snapshots/health.actual.json".into(),

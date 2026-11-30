@@ -7,9 +7,7 @@
 //! again once layout has placed what the frame opened.
 
 use acacia_ecs::World;
-use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiOptionElementId,
-};
+use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiOptionElementId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
@@ -20,8 +18,8 @@ use crate::systems::mount::routing_order;
 use crate::systems::{action_modifiers, push_ui_event};
 
 use super::{
-    FocusHandoff, UiFocusModality, UiFocusScopeFrame, active_trap, contains, default_focus,
-    hand_focus, is_focusable, may_take, push_focus_change, seat_focus,
+    FocusHandoff, UiFocusModality, UiFocusScopeFrame, active_trap, contains, default_focus, hand_focus, is_focusable,
+    may_take, push_focus_change, seat_focus,
 };
 
 pub(crate) fn settle_focus_after_layout(world: &mut World) {
@@ -48,9 +46,7 @@ pub fn settle(world: &mut World) {
         frames
             .as_deref()
             .and_then(|frames| frames.get(window))
-            .map_or(UiActionModifiers::EMPTY, |input| {
-                action_modifiers(input.modifiers())
-            })
+            .map_or(UiActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()))
     };
     for (&entity, state) in store.iter_mut() {
         let modifiers = modifiers(state.target_window);
@@ -146,21 +142,12 @@ pub fn settle_owners(
         let modifiers = frames
             .as_deref()
             .and_then(|frames| frames.get(*window))
-            .map_or(UiActionModifiers::EMPTY, |input| {
-                action_modifiers(input.modifiers())
-            });
+            .map_or(UiActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()));
         let holder = took
             .iter()
             .find(|(other, _)| other == window)
             .map(|&(_, canvas)| canvas);
-        settle_window_owner(
-            &mut store,
-            stream.as_deref_mut(),
-            *window,
-            canvases,
-            holder,
-            modifiers,
-        );
+        settle_window_owner(&mut store, stream.as_deref_mut(), *window, canvases, holder, modifiers);
     }
 }
 
@@ -259,12 +246,7 @@ fn release_covered(
             continue;
         };
         let held = state.focused_node.map(|node| state.identify(node));
-        let Some(previous) = hand_focus(
-            state,
-            None,
-            UiFocusModality::Programmatic,
-            FocusHandoff::SET_ASIDE,
-        ) else {
+        let Some(previous) = hand_focus(state, None, UiFocusModality::Programmatic, FocusHandoff::SET_ASIDE) else {
             continue;
         };
         if let (Some(mount), Some(held)) = (state.mount.as_mut(), held) {
@@ -298,17 +280,12 @@ fn restore_uncovered(
         let Some(state) = store.get_mut(canvas) else {
             continue;
         };
-        let Some(held) = state
-            .mount
-            .as_mut()
-            .and_then(|mount| mount.covered_focus.take())
-        else {
+        let Some(held) = state.mount.as_mut().and_then(|mount| mount.covered_focus.take()) else {
             continue;
         };
         let window = state.target_window;
         let taken = store.iter().any(|(_, other)| {
-            other.target_window == window
-                && (other.focused_node.is_some() || other.logical_focus.is_some())
+            other.target_window == window && (other.focused_node.is_some() || other.logical_focus.is_some())
         });
         let Some(state) = store.get_mut(canvas).filter(|_| !taken) else {
             continue;
@@ -360,12 +337,7 @@ fn settle_traps(state: &mut MountedUiInstance) -> Option<Option<u32>> {
         // settle at all.
         let restore = restore?;
         let target = restore.filter(|&node| is_focusable(state.view(), node));
-        return hand_focus(
-            state,
-            target,
-            UiFocusModality::Programmatic,
-            FocusHandoff::HANDED_BACK,
-        );
+        return hand_focus(state, target, UiFocusModality::Programmatic, FocusHandoff::HANDED_BACK);
     };
     let entered = state.focus_scopes.last().map(|frame| frame.scope) != Some(trap);
     if entered {

@@ -26,11 +26,7 @@ fn scalar_axis_authoring_changes_only_the_selected_native_channel() {
     let mut bindings = TweenBindings::new();
     bindings.bind_target("scale", target).unwrap();
     let mut world = acacia_ecs::World::new();
-    let handle = doc
-        .clip()
-        .unwrap()
-        .play_with(&mut world, &bindings)
-        .unwrap();
+    let handle = doc.clip().unwrap().play_with(&mut world, &bindings).unwrap();
     TweenPlugin::advance_manual(&mut world, 1.).unwrap();
     TweenPlugin::drain_callbacks(&mut world);
     assert!(!handle.is_active(&world));

@@ -9,15 +9,14 @@ use std::{
 };
 
 use acacia_validation::{
-    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance,
-    RunProvenanceInput, ToolVersion,
+    EvidenceDigest, GitCommit, NamedDigest, RepositoryState, RunIdentity, RunProvenance, RunProvenanceInput,
+    ToolVersion,
 };
 
 use super::{INVENTORY_DOCUMENT, acceptance_catalog_digest, require_fixture_inventory};
 use crate::{
-    AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunAuthority, AutomatedRunSubject,
-    ExecutionTarget, FeatureCorpusSnapshot, FixtureIdentity, ReviewedFeatureCorpus,
-    fixture_inventory_digest,
+    AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunAuthority, AutomatedRunSubject, ExecutionTarget,
+    FeatureCorpusSnapshot, FixtureIdentity, ReviewedFeatureCorpus, fixture_inventory_digest,
 };
 
 const GIT_COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
@@ -40,10 +39,9 @@ impl AcceptanceRunAuthoritySeed {
         require_automated_authored_target(reviewed, target)?;
         require_fixture_inventory(reviewed, fixtures).map_err(|error| error.to_string())?;
         let repository_root = reviewed.repository_root();
-        let (repository, captured) =
-            capture_stable_repository_state(repository_root, |revision| {
-                capture_authority_bytes(reviewed, fixtures, target, revision)
-            })?;
+        let (repository, captured) = capture_stable_repository_state(repository_root, |revision| {
+            capture_authority_bytes(reviewed, fixtures, target, revision)
+        })?;
         Ok(Self {
             subject: captured.subject,
             repository,
@@ -62,12 +60,9 @@ impl AcceptanceRunAuthoritySeed {
             ));
         }
         if report.catalog_digest() != &self.closed_catalog_digest {
-            return Err(
-                "automated evidence report does not bind the captured closed catalog".to_owned(),
-            );
+            return Err("automated evidence report does not bind the captured closed catalog".to_owned());
         }
-        let payload_digest =
-            AutomatedEvidenceEnvelope::canonical_payload_digest(report, &self.subject)?;
+        let payload_digest = AutomatedEvidenceEnvelope::canonical_payload_digest(report, &self.subject)?;
         let provenance = RunProvenance::new(RunProvenanceInput {
             repository: self.repository.clone(),
             catalog_digest: self.formal_catalog_digest.clone(),
@@ -79,11 +74,8 @@ impl AcceptanceRunAuthoritySeed {
             features: Vec::new(),
             seed: None,
             fixture_digests: vec![
-                NamedDigest::new(
-                    "fixture-inventory",
-                    self.subject.fixture_inventory_digest().clone(),
-                )
-                .map_err(|error| format!("construct acceptance fixture provenance: {error}"))?,
+                NamedDigest::new("fixture-inventory", self.subject.fixture_inventory_digest().clone())
+                    .map_err(|error| format!("construct acceptance fixture provenance: {error}"))?,
             ],
             log_digests: vec![
                 NamedDigest::new("acceptance-report", payload_digest.clone())
@@ -118,20 +110,13 @@ struct CapturedAuthorityBytes {
     executor: String,
 }
 
-fn require_automated_authored_target(
-    reviewed: &ReviewedFeatureCorpus,
-    target: ExecutionTarget,
-) -> Result<(), String> {
+fn require_automated_authored_target(reviewed: &ReviewedFeatureCorpus, target: ExecutionTarget) -> Result<(), String> {
     if !target.is_automated() {
         return Err(format!(
             "acceptance run authority requires an automated target, got `{target}`"
         ));
     }
-    if !reviewed
-        .metadata()
-        .iter()
-        .any(|metadata| target.matches(metadata))
-    {
+    if !reviewed.metadata().iter().any(|metadata| target.matches(metadata)) {
         return Err(format!(
             "acceptance run authority target `{target}` is absent from the reviewed feature corpus"
         ));
@@ -145,9 +130,8 @@ fn capture_authority_bytes(
     target: ExecutionTarget,
     revision: &GitCommit,
 ) -> Result<CapturedAuthorityBytes, String> {
-    let current_features =
-        FeatureCorpusSnapshot::capture(reviewed.repository_root().join(INVENTORY_DOCUMENT))
-            .map_err(|error| format!("recapture reviewed feature inventory: {error}"))?;
+    let current_features = FeatureCorpusSnapshot::capture(reviewed.repository_root().join(INVENTORY_DOCUMENT))
+        .map_err(|error| format!("recapture reviewed feature inventory: {error}"))?;
     if current_features.digest() != reviewed.digest() {
         return Err(
             "checked-in feature bytes differ from the reviewed feature corpus during authority \
@@ -157,8 +141,7 @@ fn capture_authority_bytes(
     }
     validate_fixture_bytes(fixtures)?;
     let fixture_digest = fixture_inventory_digest(fixtures).map_err(|error| error.to_string())?;
-    let executable = std::env::current_exe()
-        .map_err(|error| format!("resolve acceptance executable: {error}"))?;
+    let executable = std::env::current_exe().map_err(|error| format!("resolve acceptance executable: {error}"))?;
     let (executable_bytes, _) = read_regular_file(&executable, "acceptance executable")?;
     let formal_catalog_digest = acceptance_catalog_digest(reviewed, revision.as_str(), target)
         .map_err(|error| format!("construct acceptance catalog digest: {error}"))?;
@@ -177,24 +160,18 @@ fn capture_authority_bytes(
 
 fn validate_fixture_bytes(fixtures: &BTreeMap<String, FixtureIdentity>) -> Result<(), String> {
     for fixture in fixtures.values() {
-        fixture
-            .validate_current_source()
-            .map_err(|error| error.to_string())?;
+        fixture.validate_current_source().map_err(|error| error.to_string())?;
     }
     Ok(())
 }
 
 fn read_regular_file(path: &Path, description: &str) -> Result<(Vec<u8>, fs::Metadata), String> {
-    let mut file = fs::File::open(path)
-        .map_err(|error| format!("open {description} {}: {error}", path.display()))?;
+    let mut file = fs::File::open(path).map_err(|error| format!("open {description} {}: {error}", path.display()))?;
     let metadata = file
         .metadata()
         .map_err(|error| format!("inspect {description} {}: {error}", path.display()))?;
     if !metadata.is_file() {
-        return Err(format!(
-            "{description} {} is not a regular file",
-            path.display()
-        ));
+        return Err(format!("{description} {} is not a regular file", path.display()));
     }
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
@@ -222,9 +199,7 @@ fn capture_stable_repository_state<T>(
     )
 }
 
-pub(super) fn capture_current_repository_state(
-    repository_root: &Path,
-) -> Result<RepositoryState, String> {
+pub(super) fn capture_current_repository_state(repository_root: &Path) -> Result<RepositoryState, String> {
     capture_stable_repository_state(repository_root, |_| Ok(())).map(|(state, ())| state)
 }
 
@@ -245,15 +220,9 @@ fn capture_stable_observation<T>(
         ));
     }
     if initial_status != final_status {
-        return Err(
-            "trusted Git worktree status changed during acceptance run authority capture"
-                .to_owned(),
-        );
+        return Err("trusted Git worktree status changed during acceptance run authority capture".to_owned());
     }
-    Ok((
-        RepositoryState::new(initial_head, !initial_status.is_empty()),
-        captured,
-    ))
+    Ok((RepositoryState::new(initial_head, !initial_status.is_empty()), captured))
 }
 
 fn read_git_head(repository_root: &Path) -> Result<GitCommit, String> {
@@ -280,8 +249,8 @@ fn read_git_head(repository_root: &Path) -> Result<GitCommit, String> {
 }
 
 fn parse_git_head(output: &[u8]) -> Result<GitCommit, String> {
-    let raw = std::str::from_utf8(output)
-        .map_err(|error| format!("trusted Git HEAD revision is not UTF-8: {error}"))?;
+    let raw =
+        std::str::from_utf8(output).map_err(|error| format!("trusted Git HEAD revision is not UTF-8: {error}"))?;
     let revision = raw
         .strip_suffix('\n')
         .ok_or_else(|| "trusted Git HEAD revision is not newline-terminated".to_owned())?;

@@ -35,8 +35,7 @@ fn a_crate_entry_keeps_its_features() {
         r#"noise = { path = "plugins/noise", importers = false, default-features = false, features = ["simd"] }"#,
     )
     .unwrap();
-    let NativePluginSource::Crate { path, features } = &manifest.native_plugins["noise"].source
-    else {
+    let NativePluginSource::Crate { path, features } = &manifest.native_plugins["noise"].source else {
         panic!("expected a crate entry");
     };
     assert_eq!(path, "plugins/noise");
@@ -51,10 +50,7 @@ fn an_entry_sets_exactly_one_source() {
         r#"noise = { path = "plugins/noise", importers = false, library = { aarch64-apple-darwin = "libnoise.dylib" } }"#,
     ] {
         let error = parse_plugins(plugins).unwrap_err().to_string();
-        assert!(
-            error.contains("exactly one of `path`"),
-            "{plugins}: {error}"
-        );
+        assert!(error.contains("exactly one of `path`"), "{plugins}: {error}");
     }
 }
 
@@ -72,10 +68,9 @@ fn a_library_entry_takes_no_features() {
 
 #[test]
 fn unknown_fields_are_refused() {
-    let error =
-        parse_plugins(r#"noise = { path = "plugins/noise", importers = false, crate = 1 }"#)
-            .unwrap_err()
-            .to_string();
+    let error = parse_plugins(r#"noise = { path = "plugins/noise", importers = false, crate = 1 }"#)
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("unknown field `crate`"), "{error}");
 }
 
@@ -102,10 +97,7 @@ fn a_library_is_named_as_its_entry_is_found() {
             r#""noise.v2" = { importers = false, library = { aarch64-apple-darwin = "libnoise.v2.dylib" } }"#,
             "cannot contain '.'",
         ),
-        (
-            r#"noise = { importers = false, library = {} }"#,
-            "lists no target",
-        ),
+        (r#"noise = { importers = false, library = {} }"#, "lists no target"),
     ];
     for (plugins, expected) in cases {
         let error = parse_plugins(plugins).unwrap_err();

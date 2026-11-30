@@ -10,8 +10,7 @@ use glam::Vec2;
 
 use acacia_physics2d::PhysicsBackend2D;
 use acacia_physics2d::components::{
-    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D,
-    Rigidbody2D, WorldId2D,
+    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
 };
 use acacia_physics2d::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
 use acacia_physics2d::node_descriptors::{
@@ -19,15 +18,13 @@ use acacia_physics2d::node_descriptors::{
     register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,
 };
 use acacia_physics2d::resources::{
-    ForceBuffer2D, PhysicsConfig2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D,
-    PhysicsWorlds2D,
+    ForceBuffer2D, PhysicsConfig2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D, PhysicsWorlds2D,
 };
 use acacia_physics2d::systems::writeback::PhysicsWritebackScratch2D;
 use acacia_physics2d::systems::{
-    CharacterMotionBuffer2D, PhysicsSyncScratch2D, cache_parent_transforms_2d,
-    character_clear_deactivated_2d, character_move_2d, joint_break_check_2d, joint_sync_2d,
-    physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
-    physics_writeback_2d,
+    CharacterMotionBuffer2D, PhysicsSyncScratch2D, cache_parent_transforms_2d, character_clear_deactivated_2d,
+    character_move_2d, joint_break_check_2d, joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d,
+    physics_step_2d, physics_sync_2d, physics_writeback_2d,
 };
 
 use crate::backend::RapierBackend2D;
@@ -81,8 +78,7 @@ impl Plugin for PhysicsPlugin2D {
 
         app.world.register_component::<Rigidbody2D>("Rigidbody2D");
         app.world.register_component::<Collider2D>("Collider2D");
-        app.world
-            .register_component::<ColliderProps2D>("ColliderProps2D");
+        app.world.register_component::<ColliderProps2D>("ColliderProps2D");
         app.world
             .register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
 
@@ -98,9 +94,7 @@ impl Plugin for PhysicsPlugin2D {
 
         let cfg_gravity = app.world.resource::<PhysicsConfig2D>().gravity;
         let mut worlds = PhysicsWorlds2D::from_backend_factory(
-            Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> {
-                Box::new(RapierBackend2D::new())
-            }),
+            Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
             cfg_gravity,
         );
         // Ensure World 0 (the implicit default world) always exists so
@@ -131,26 +125,17 @@ impl Plugin for PhysicsPlugin2D {
             .add_system_to_set(Phase::FixedUpdate, "PhysicsStep2D", physics_step_2d);
         // JointBreakCheck2D lives in its own set between Step and Writeback,
         // mirroring 3D's `PhysicsJointBreak` set placement.
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            "PhysicsJointBreak2D",
-            joint_break_check_2d,
-        );
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsJointBreak2D", joint_break_check_2d);
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             "PhysicsParentTransformCache2D",
             cache_parent_transforms_2d,
         );
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            "PhysicsWriteback2D",
-            physics_writeback_2d,
-        );
-        app.schedule.add_system_to_set(
-            Phase::FixedUpdate,
-            "PhysicsPublishEvents2D",
-            physics_publish_events_2d,
-        );
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsWriteback2D", physics_writeback_2d);
+        app.schedule
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsPublishEvents2D", physics_publish_events_2d);
 
         // CharacterMove2D runs in Phase::Update, matching the 3D analogue
         // (see `crates/acacia-physics3d-rapier/src/plugin.rs` — `character_move` is
@@ -159,21 +144,15 @@ impl Plugin for PhysicsPlugin2D {
         // FixedUpdate's `physics_sync_2d`.
         app.schedule
             .add_system_to_set(Phase::Update, "CharacterMove2D", character_move_2d);
-        app.schedule.add_system_to_set(
-            Phase::Update,
-            "CharacterMove2D",
-            character_clear_deactivated_2d,
-        );
+        app.schedule
+            .add_system_to_set(Phase::Update, "CharacterMove2D", character_clear_deactivated_2d);
 
         app.schedule
             .configure_set_order(Phase::FixedUpdate, "PhysicsCleanup2D", "PhysicsSync2D");
         app.schedule
             .configure_set_order(Phase::FixedUpdate, "PhysicsSync2D", "PhysicsStep2D");
-        app.schedule.configure_set_order(
-            Phase::FixedUpdate,
-            "PhysicsStep2D",
-            "PhysicsJointBreak2D",
-        );
+        app.schedule
+            .configure_set_order(Phase::FixedUpdate, "PhysicsStep2D", "PhysicsJointBreak2D");
         app.schedule.configure_set_order(
             Phase::FixedUpdate,
             "PhysicsJointBreak2D",
@@ -184,11 +163,8 @@ impl Plugin for PhysicsPlugin2D {
             "PhysicsParentTransformCache2D",
             "PhysicsWriteback2D",
         );
-        app.schedule.configure_set_order(
-            Phase::FixedUpdate,
-            "PhysicsWriteback2D",
-            "PhysicsPublishEvents2D",
-        );
+        app.schedule
+            .configure_set_order(Phase::FixedUpdate, "PhysicsWriteback2D", "PhysicsPublishEvents2D");
     }
 }
 

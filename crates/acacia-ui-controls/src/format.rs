@@ -1,10 +1,7 @@
 /// Parse a value the way the runtime `parse_attr_f32` does: trim, parse as
 /// `f32`, and reject non-finite results (`NaN`, `inf`).
 pub fn parse_value(text: &str) -> Option<f32> {
-    text.trim()
-        .parse::<f32>()
-        .ok()
-        .filter(|value| value.is_finite())
+    text.trim().parse::<f32>().ok().filter(|value| value.is_finite())
 }
 
 /// Canonical attribute form: `format!("{value}")`. Byte-identical output is

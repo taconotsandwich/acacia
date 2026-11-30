@@ -9,14 +9,8 @@ fn the_delete_dialog_offers_what_the_project_allows() {
             (true, true),
             r#"YesNoCancelCustom("Remove from List", "Move to Trash", "Cancel")"#,
         ),
-        (
-            (true, false),
-            r#"OkCancelCustom("Remove from List", "Cancel")"#,
-        ),
-        (
-            (false, true),
-            r#"OkCancelCustom("Move to Trash", "Cancel")"#,
-        ),
+        ((true, false), r#"OkCancelCustom("Remove from List", "Cancel")"#),
+        ((false, true), r#"OkCancelCustom("Move to Trash", "Cancel")"#),
     ] {
         let request = DeleteRequest {
             path: PathBuf::new(),
@@ -40,10 +34,7 @@ fn the_delete_dialog_removes_by_the_button_pressed() {
         None => "stays",
     };
     for (response, outcome) in [
-        (
-            MessageDialogResult::Custom("Remove from List".into()),
-            "unregister",
-        ),
+        (MessageDialogResult::Custom("Remove from List".into()), "unregister"),
         (MessageDialogResult::Custom("Move to Trash".into()), "trash"),
         (MessageDialogResult::Custom("Cancel".into()), "stays"),
         (MessageDialogResult::Cancel, "stays"),

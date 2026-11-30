@@ -10,10 +10,7 @@ impl ClipboardProvider for MemoryClipboard {
         Ok(self.0.clone())
     }
 
-    fn set_contents(
-        &mut self,
-        text: String,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    fn set_contents(&mut self, text: String) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if text == "refused" {
             return Err("clipboard write refused".into());
         }
@@ -25,11 +22,10 @@ impl ClipboardProvider for MemoryClipboard {
 #[test]
 fn exchanges_preserve_order_window_identity_and_platform_failure() {
     let (sender, receiver) = mpsc::channel();
-    let clipboard =
-        DesktopClipboard::start(Box::<MemoryClipboard>::default(), move |id, result| {
-            sender.send((id, result)).unwrap();
-        })
-        .unwrap();
+    let clipboard = DesktopClipboard::start(Box::<MemoryClipboard>::default(), move |id, result| {
+        sender.send((id, result)).unwrap();
+    })
+    .unwrap();
     for (index, text) in [None, Some("Acacia"), None, Some("refused"), None]
         .into_iter()
         .enumerate()

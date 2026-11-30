@@ -47,33 +47,21 @@ pub(super) fn wait_for_status(port: u16, path: &str, expected: u16, timeout: Dur
     );
 }
 
-pub(super) fn try_http_request(
-    port: u16,
-    method: &str,
-    path: &str,
-    body: &[u8],
-) -> Option<HttpResponse> {
+pub(super) fn try_http_request(port: u16, method: &str, path: &str, body: &[u8]) -> Option<HttpResponse> {
     http_request_result(port, method, path, body).ok()
 }
 
 pub(super) fn http_request(port: u16, method: &str, path: &str, body: &[u8]) -> HttpResponse {
-    http_request_result(port, method, path, body)
-        .unwrap_or_else(|error| panic!("HTTP {method} {path} failed: {error}"))
+    http_request_result(port, method, path, body).unwrap_or_else(|error| panic!("HTTP {method} {path} failed: {error}"))
 }
 
-fn http_request_result(
-    port: u16,
-    method: &str,
-    path: &str,
-    body: &[u8],
-) -> Result<HttpResponse, String> {
+fn http_request_result(port: u16, method: &str, path: &str, body: &[u8]) -> Result<HttpResponse, String> {
     let deadline = Instant::now()
         .checked_add(HTTP_REQUEST_TIMEOUT)
         .ok_or_else(|| "HTTP request deadline overflowed".to_string())?;
     let address = SocketAddr::from(([127, 0, 0, 1], port));
-    let mut stream =
-        TcpStream::connect_timeout(&address, remaining_http_time(deadline, "connect")?)
-            .map_err(|error| format!("connect http://{address}{path}: {error}"))?;
+    let mut stream = TcpStream::connect_timeout(&address, remaining_http_time(deadline, "connect")?)
+        .map_err(|error| format!("connect http://{address}{path}: {error}"))?;
     let headers = format!(
         "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
         body.len()
@@ -165,11 +153,7 @@ fn read_http_response(stream: &mut TcpStream, deadline: Instant) -> Result<HttpR
     })
 }
 
-fn read_http_bytes(
-    stream: &mut TcpStream,
-    buffer: &mut [u8],
-    deadline: Instant,
-) -> Result<usize, String> {
+fn read_http_bytes(stream: &mut TcpStream, buffer: &mut [u8], deadline: Instant) -> Result<usize, String> {
     stream
         .set_read_timeout(Some(remaining_http_time(deadline, "response read")?))
         .map_err(|error| format!("set HTTP read timeout: {error}"))?;
@@ -179,8 +163,8 @@ fn read_http_bytes(
 }
 
 fn parse_http_response_head(headers: &[u8]) -> Result<(u16, usize), String> {
-    let headers = std::str::from_utf8(headers)
-        .map_err(|error| format!("HTTP response headers are not UTF-8: {error}"))?;
+    let headers =
+        std::str::from_utf8(headers).map_err(|error| format!("HTTP response headers are not UTF-8: {error}"))?;
     let mut lines = headers.split("\r\n");
     let status_line = lines
         .next()
@@ -217,8 +201,7 @@ fn parse_http_response_head(headers: &[u8]) -> Result<(u16, usize), String> {
             );
         }
     }
-    let content_length = content_length
-        .ok_or_else(|| "HTTP response is missing Content-Length framing".to_string())?;
+    let content_length = content_length.ok_or_else(|| "HTTP response is missing Content-Length framing".to_string())?;
     Ok((status, content_length))
 }
 

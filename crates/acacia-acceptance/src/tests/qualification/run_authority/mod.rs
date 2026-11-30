@@ -8,8 +8,8 @@ use crate::{
     contract::TestAuthorityScenario,
     fixture_inventory_digest,
     qualification::test_support::{
-        TEST_REVISION, TempRepository, automated, automated_report,
-        automated_report_with_catalog_digest, fixtures, reviewed_corpus, scenario,
+        TEST_REVISION, TempRepository, automated, automated_report, automated_report_with_catalog_digest, fixtures,
+        reviewed_corpus, scenario,
     },
 };
 
@@ -125,8 +125,7 @@ fn binding_records_exact_target_catalog_fixture_and_payload_provenance() {
     let seed = seed_for(&reviewed, &fixtures, target);
 
     let authority = seed.bind(&report).unwrap();
-    let payload =
-        AutomatedEvidenceEnvelope::canonical_payload_digest(&report, authority.subject()).unwrap();
+    let payload = AutomatedEvidenceEnvelope::canonical_payload_digest(&report, authority.subject()).unwrap();
     let provenance = authority.run().provenance();
 
     assert_eq!(authority.subject().target(), target);
@@ -163,11 +162,7 @@ fn binding_rejects_target_or_closed_catalog_drift() {
         headless,
         EvidenceDigest::from_bytes(b"stale-closed-catalog"),
     );
-    assert!(
-        seed.bind(&stale)
-            .unwrap_err()
-            .contains("captured closed catalog")
-    );
+    assert!(seed.bind(&stale).unwrap_err().contains("captured closed catalog"));
 }
 
 #[test]
@@ -182,10 +177,7 @@ fn rebinding_after_a_run_failure_changes_the_payload_and_run_identity() {
 
     let first = seed.bind(&report).unwrap();
     report
-        .record_run_failure(
-            "run.qualification-invalid",
-            "first qualification rejected the document",
-        )
+        .record_run_failure("run.qualification-invalid", "first qualification rejected the document")
         .unwrap();
     let second = seed.bind(&report).unwrap();
 

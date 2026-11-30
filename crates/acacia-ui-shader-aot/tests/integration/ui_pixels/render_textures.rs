@@ -7,8 +7,8 @@ use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuDevice, Handle, RenderTexture, RenderTextureFormat, RenderTextureRegistry,
-    RuntimeTextureFormat, Tex2DRegistry, TextureFormat, TextureStore,
+    GpuDevice, Handle, RenderTexture, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry,
+    TextureFormat, TextureStore,
 };
 use acacia_render::feature::RenderFeature;
 use acacia_render::{CameraViewport, CameraViewportProviders};
@@ -27,10 +27,8 @@ use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
-    acacia_ui_mount::systems::layout::ui_layout_system,
-    acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_prepared};
@@ -117,9 +115,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     world.insert_resource(UiScreenCameraDrawList::new());
     world.insert_resource(UiWorldSpaceDrawList::new());
     let canvas = world.spawn();
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(canvas, state);
+    world.resource_mut::<UiDocumentStore>().insert(canvas, state);
     settle(&mut world);
     world
 }
@@ -141,9 +137,7 @@ fn a_canvas_drawn_into_a_render_texture_draws_in_its_pixels() {
     };
     let mut laid_out = texture_canvas();
     let list = laid_out.remove_resource::<UiDrawList>().unwrap();
-    let entries = laid_out
-        .remove_resource::<UiScreenCameraDrawList>()
-        .unwrap();
+    let entries = laid_out.remove_resource::<UiScreenCameraDrawList>().unwrap();
     let [entry] = entries.entries.as_slice() else {
         panic!("one canvas is drawn for the camera");
     };
@@ -155,14 +149,7 @@ fn a_canvas_drawn_into_a_render_texture_draws_in_its_pixels() {
         world.insert_resource(laid_out.remove_resource::<WindowState>().unwrap());
         world.insert_resource(entries);
     });
-    let pixels = render_prepared(
-        &gpu,
-        &world,
-        feature.as_ref(),
-        OUTPUT,
-        mode,
-        [SIZE, SIZE / 2],
-    );
+    let pixels = render_prepared(&gpu, &world, feature.as_ref(), OUTPUT, mode, [SIZE, SIZE / 2]);
     // The box is texture [8, 40] across and [8, 24] down.
     assert_pixel(&pixels, [24, 16], [255, 0, 0, 255], 1);
     assert_pixel(&pixels, [44, 16], [0, 0, 0, 255], 1);
@@ -172,13 +159,7 @@ fn a_canvas_drawn_into_a_render_texture_draws_in_its_pixels() {
 
 /// Fill a 4x2 render texture with `top` over `bottom`, as a camera drawing
 /// into it would.
-fn draw_into(
-    gpu: &GpuDevice,
-    world: &World,
-    target: Handle<RenderTexture>,
-    top: [u8; 4],
-    bottom: [u8; 4],
-) {
+fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RenderTexture>, top: [u8; 4], bottom: [u8; 4]) {
     let color = world
         .resource::<RenderTextureRegistry>()
         .get(target)
@@ -267,16 +248,7 @@ fn an_element_shows_the_render_texture_it_was_handed() {
     let (mut world, feature) = showing::<RenderTextureRegistry>(&gpu, &mut authored, |world| {
         draw_into(&gpu, world, target, [255, 0, 0, 255], [0, 0, 255, 255]);
     });
-    let draw = |world: &World| {
-        render_prepared(
-            &gpu,
-            world,
-            feature.as_ref(),
-            OUTPUT,
-            CanvasMode::Overlay,
-            [SIZE; 2],
-        )
-    };
+    let draw = |world: &World| render_prepared(&gpu, world, feature.as_ref(), OUTPUT, CanvasMode::Overlay, [SIZE; 2]);
     // The 32px image stretches the texture's two rows over [8, 24] and
     // [24, 40] down.
     let shown = draw(&world);
@@ -320,8 +292,7 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let image =
-        acacia_image::decode_image(&bmp([255, 255, 0], [0, 255, 255])).expect("a BMP decodes");
+    let image = acacia_image::decode_image(&bmp([255, 255, 0], [0, 255, 255])).expect("a BMP decodes");
     assert_eq!((image.width, image.height), (4, 2));
     let mut authored = gallery::authored("", "", false, SIZE);
     let mut registry = Tex2DRegistry::new();
@@ -344,14 +315,7 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
     )
     .unwrap();
     let (world, feature) = showing::<Tex2DRegistry>(&gpu, &mut authored, |_| {});
-    let shown = render_prepared(
-        &gpu,
-        &world,
-        feature.as_ref(),
-        OUTPUT,
-        CanvasMode::Overlay,
-        [SIZE; 2],
-    );
+    let shown = render_prepared(&gpu, &world, feature.as_ref(), OUTPUT, CanvasMode::Overlay, [SIZE; 2]);
     // The 32px image stretches the image's two rows over [8, 24] and
     // [24, 40] down.
     assert_pixel(&shown, [24, 16], [255, 255, 0, 255], 1);

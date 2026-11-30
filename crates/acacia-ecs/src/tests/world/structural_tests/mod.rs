@@ -97,10 +97,7 @@ fn batch_removal_prevalidates_before_storage_changes() {
 
     let result = world.remove_components_by_id(entity, &[ComponentTypeId::of::<Required>()]);
 
-    assert_eq!(
-        result,
-        Err("cannot remove: required by dependent component")
-    );
+    assert_eq!(result, Err("cannot remove: required by dependent component"));
     assert_eq!(world.structural_epoch(), epoch);
     assert_eq!(world.entity_meta(entity).archetype_id, archetype);
     assert!(world.get_component::<Required>(entity).is_some());
@@ -238,10 +235,7 @@ fn batch_removal_hooks_observe_final_set_in_stable_type_order() {
     world
         .remove_components_by_id(
             entity,
-            &[
-                ComponentTypeId::of::<Dependent>(),
-                ComponentTypeId::of::<Required>(),
-            ],
+            &[ComponentTypeId::of::<Dependent>(), ComponentTypeId::of::<Required>()],
         )
         .expect("batch removal succeeds");
 
@@ -312,10 +306,7 @@ fn batch_removal_leaves_world_consistent_when_removed_value_drop_panics() {
     assert_eq!(drops.load(Ordering::SeqCst), 1);
     assert!(world.is_alive(entity));
     assert!(world.get_component::<PanicDrop>(entity).is_none());
-    assert_eq!(
-        world.get_component::<Multi>(entity).expect("retained").0,
-        41
-    );
+    assert_eq!(world.get_component::<Multi>(entity).expect("retained").0, 41);
     assert!(world.despawn(entity));
     assert_eq!(drops.load(Ordering::SeqCst), 1);
 }
@@ -329,10 +320,7 @@ fn batch_removal_combines_drops_swapped_metadata_and_final_hooks() {
     let drops_a = Arc::new(AtomicUsize::new(0));
     let drops_b = Arc::new(AtomicUsize::new(0));
     let observations = Arc::new(Mutex::new(Vec::new()));
-    for type_id in [
-        ComponentTypeId::of::<DropA>(),
-        ComponentTypeId::of::<DropB>(),
-    ] {
+    for type_id in [ComponentTypeId::of::<DropA>(), ComponentTypeId::of::<DropB>()] {
         let observations = Arc::clone(&observations);
         world.on_remove(
             type_id,
@@ -361,30 +349,15 @@ fn batch_removal_combines_drops_swapped_metadata_and_final_hooks() {
     let removed = world
         .remove_components_by_id(
             removed_entity,
-            &[
-                ComponentTypeId::of::<DropB>(),
-                ComponentTypeId::of::<DropA>(),
-            ],
+            &[ComponentTypeId::of::<DropB>(), ComponentTypeId::of::<DropA>()],
         )
         .expect("batch removal succeeds");
 
     assert_eq!(removed, 2);
     assert_eq!(drops_a.load(Ordering::SeqCst), 1);
     assert_eq!(drops_b.load(Ordering::SeqCst), 1);
-    assert_eq!(
-        world
-            .get_component::<Multi>(removed_entity)
-            .expect("retained")
-            .0,
-        11
-    );
-    assert_eq!(
-        world
-            .get_component::<Multi>(swapped_entity)
-            .expect("swapped")
-            .0,
-        22
-    );
+    assert_eq!(world.get_component::<Multi>(removed_entity).expect("retained").0, 11);
+    assert_eq!(world.get_component::<Multi>(swapped_entity).expect("swapped").0, 22);
     assert_eq!(
         observations.lock().expect("observation lock").as_slice(),
         &[(false, false, Some(11)), (false, false, Some(11))]
@@ -431,10 +404,7 @@ fn scalar_removal_leaves_world_consistent_when_drop_panics() {
     assert_eq!(world.structural_epoch(), epoch + 1);
     assert!(world.is_alive(entity));
     assert!(world.get_component::<PanicDrop>(entity).is_none());
-    assert_eq!(
-        world.get_component::<Multi>(entity).expect("retained").0,
-        51
-    );
+    assert_eq!(world.get_component::<Multi>(entity).expect("retained").0, 51);
     assert!(world.despawn(entity));
     assert_eq!(drops.load(Ordering::SeqCst), 1);
 }
@@ -494,10 +464,7 @@ fn batch_removal_stress_preserves_retained_values() {
         world.add_component(entity, Multi(index as u32));
         entities.push(entity);
     }
-    let remove = [
-        ComponentTypeId::of::<Required>(),
-        ComponentTypeId::of::<Dependent>(),
-    ];
+    let remove = [ComponentTypeId::of::<Required>(), ComponentTypeId::of::<Dependent>()];
 
     for &entity in &entities {
         assert_eq!(world.remove_components_by_id(entity, &remove), Ok(2));
@@ -507,8 +474,5 @@ fn batch_removal_stress_preserves_retained_values() {
         .iter()
         .map(|entity| u64::from(world.get_component::<Multi>(*entity).expect("retained").0))
         .sum();
-    assert_eq!(
-        checksum,
-        (ENTITY_COUNT as u64 - 1) * ENTITY_COUNT as u64 / 2
-    );
+    assert_eq!(checksum, (ENTITY_COUNT as u64 - 1) * ENTITY_COUNT as u64 / 2);
 }

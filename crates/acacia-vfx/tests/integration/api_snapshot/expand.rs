@@ -40,10 +40,7 @@ impl MacroRules {
         let mut i = 0;
         while i < tokens.len() {
             let TokenTree::Group(matcher) = &tokens[i] else {
-                panic!(
-                    "macro arm should start with a matcher group, found {}",
-                    tokens[i]
-                );
+                panic!("macro arm should start with a matcher group, found {}", tokens[i]);
             };
             let TokenTree::Group(transcriber) = &tokens[i + 3] else {
                 panic!("macro arm should have a transcriber group after `=>`");
@@ -71,10 +68,7 @@ impl MacroRules {
                 );
             }
         }
-        panic!(
-            "no arm of `{name}!` matches `{}`",
-            TokenStream::from_iter(input)
-        );
+        panic!("no arm of `{name}!` matches `{}`", TokenStream::from_iter(input));
     }
 }
 
@@ -101,10 +95,7 @@ fn parse_matcher(stream: TokenStream) -> Vec<Frag> {
                 other => panic!("unexpected `${other}` in a matcher"),
             },
             TokenTree::Group(group) => {
-                frags.push(Frag::Group(
-                    group.delimiter(),
-                    parse_matcher(group.stream()),
-                ));
+                frags.push(Frag::Group(group.delimiter(), parse_matcher(group.stream())));
                 i += 1;
             }
             other => {
@@ -118,8 +109,7 @@ fn parse_matcher(stream: TokenStream) -> Vec<Frag> {
 
 /// The separator of a repetition and how many tokens it and the operator take.
 fn repeat_operator(rest: &[TokenTree]) -> (Option<String>, usize) {
-    let is_op =
-        |t: &TokenTree| matches!(t, TokenTree::Punct(p) if matches!(p.as_char(), '*' | '+' | '?'));
+    let is_op = |t: &TokenTree| matches!(t, TokenTree::Punct(p) if matches!(p.as_char(), '*' | '+' | '?'));
     if is_op(&rest[0]) {
         (None, 1)
     } else {
@@ -243,8 +233,7 @@ fn transcribe(
                         let mut tokens = bound.clone().into_iter();
                         match (tokens.next(), tokens.next()) {
                             (Some(only), None) => out.push(only),
-                            _ => out
-                                .push(TokenTree::Group(Group::new(Delimiter::None, bound.clone()))),
+                            _ => out.push(TokenTree::Group(Group::new(Delimiter::None, bound.clone()))),
                         }
                         i += 2;
                     }

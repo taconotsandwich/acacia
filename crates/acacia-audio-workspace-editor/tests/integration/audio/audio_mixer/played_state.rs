@@ -8,12 +8,10 @@ use acacia_audio_session_editor::document::parse_valid;
 
 use super::MIXER_PATH;
 use super::state_group::{
-    GROUP, GROUP_PATH, MAKE_DEFAULT, MAP, RENAME, RENAME_TO, SECONDS, SET_DEFAULT_FADE, SHAPE,
-    SNAPSHOT, SNAPSHOT_PATH, STATE, STATES, TRANSITIONS, add_state, group_page, set_transition,
+    GROUP, GROUP_PATH, MAKE_DEFAULT, MAP, RENAME, RENAME_TO, SECONDS, SET_DEFAULT_FADE, SHAPE, SNAPSHOT, SNAPSHOT_PATH,
+    STATE, STATES, TRANSITIONS, add_state, group_page, set_transition,
 };
-use crate::audio_authoring::audio_event::stage::{
-    Stage, assert_follows, assert_holds, assert_level,
-};
+use crate::audio_authoring::audio_event::stage::{Stage, assert_follows, assert_holds, assert_level};
 use crate::audio_documents::Documents;
 use crate::managed_session_turn;
 
@@ -77,9 +75,7 @@ fn map_to_underwater(editor: &mut Documents, state: &str) {
     editor.type_into(SNAPSHOT, SNAPSHOT_PATH);
     editor.click(MAP);
     let shown = format!("{state}: holds {UNDERWATER}");
-    editor.settle("the map shows", |editor| {
-        editor.shown(STATES).contains(&shown)
-    });
+    editor.settle("the map shows", |editor| editor.shown(STATES).contains(&shown));
 }
 
 fn inspected(stage: &mut Stage) -> AudioStateGroupInspection {
@@ -135,9 +131,7 @@ fn a_saved_state_moves_the_mix_along_the_transition_the_page_shows() {
     editor.type_into(RENAME_TO, "tense");
     editor.click(RENAME);
     editor.settle("the rename reaches the table", |editor| {
-        editor
-            .shown(TRANSITIONS)
-            .contains("calm to tense: 0.1 s linear")
+        editor.shown(TRANSITIONS).contains("calm to tense: 0.1 s linear")
     });
     let saved = Saved::of(editor);
 
@@ -154,12 +148,7 @@ fn a_saved_state_moves_the_mix_along_the_transition_the_page_shows() {
         at(UNDERWATER_DB * frame as f32 / TO_TENSE as f32)
     });
     let down = at(UNDERWATER_DB);
-    assert_holds(
-        &heard,
-        TO_TENSE + 256..TO_TENSE + 1_024,
-        down,
-        "the snapshot",
-    );
+    assert_holds(&heard, TO_TENSE + 256..TO_TENSE + 1_024, down, "the snapshot");
     assert_holds_snapshot(&mut stage, Some("underwater"));
 
     // Back out, along the other direction's time.
@@ -202,11 +191,6 @@ fn a_saved_default_state_holds_its_snapshot_from_the_first_sample() {
     let mut stage = saved.play();
     settle_state(&mut stage, "alert");
     let heard = stage.play(1_024);
-    assert_holds(
-        &heard,
-        64..1_024,
-        at(UNDERWATER_DB),
-        "no fade into the first",
-    );
+    assert_holds(&heard, 64..1_024, at(UNDERWATER_DB), "no fade into the first");
     assert_holds_snapshot(&mut stage, Some("underwater"));
 }

@@ -16,8 +16,7 @@ pub(super) type StartupResultFn = unsafe extern "C" fn(*mut *mut u8, *mut i32) -
 pub(super) type StartupStringFn = unsafe extern "C" fn(*const u8, i32) -> i32;
 /// A call that takes a UTF-8 string and writes a pinned UTF-8 result, as
 /// [`StartupResultFn`] does.
-pub(super) type StartupStringResultFn =
-    unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
+pub(super) type StartupStringResultFn = unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
 pub(super) type StartupShutdownFn = extern "C" fn() -> i32;
 
 pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
@@ -28,8 +27,7 @@ pub(super) static STARTUP_LOAD_GATE: Mutex<()> = Mutex::new(());
 pub fn load_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    default_declaration_producer()
-        .startup_declarations(extra_plugin_assembly, None, &[], &|_| Ok(()))
+    default_declaration_producer().startup_declarations(extra_plugin_assembly, None, &[], &|_| Ok(()))
 }
 
 /// The CoreCLR producer's body. `extra_plugin_assembly` is loaded as the
@@ -64,13 +62,8 @@ pub(super) fn coreclr_startup_declarations(
     coreclr_declarations(&paths, validate, replace_native_plugins)
 }
 
-pub(super) fn coreclr_builtin_declarations()
--> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(
-        &EditorPluginPaths::default(),
-        &|_| Ok(()),
-        &NativeLibraries::new,
-    )
+pub(super) fn coreclr_builtin_declarations() -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+    coreclr_declarations(&EditorPluginPaths::default(), &|_| Ok(()), &NativeLibraries::new)
 }
 
 pub(super) fn coreclr_declarations(
@@ -78,9 +71,7 @@ pub(super) fn coreclr_declarations(
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     replace_native_plugins: &dyn Fn() -> NativeLibraries,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    let _load = STARTUP_LOAD_GATE
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _load = STARTUP_LOAD_GATE.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorLoadError::DotnetDirNotFound)?;
     let runtime_config = required_file(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file(dotnet_dir.join("Acacia.Editor.dll"))?;
@@ -91,26 +82,22 @@ pub(super) fn coreclr_declarations(
     let runtime = host.runtime();
     // SAFETY: `EditorPluginBootstrap` declares these `UnmanagedCallersOnly`
     // entries with the signatures of the bindings they fill.
-    let load: LoadStartupDeclarationsFn = unsafe {
-        runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "LoadStartupDeclarations")
-    }?;
+    let load: LoadStartupDeclarationsFn =
+        unsafe { runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "LoadStartupDeclarations") }?;
     // SAFETY: as above.
-    let free: FreeStartupDeclarationsFn = unsafe {
-        runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "FreeStartupDeclarations")
-    }?;
+    let free: FreeStartupDeclarationsFn =
+        unsafe { runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "FreeStartupDeclarations") }?;
     // SAFETY: as above.
     let stop: StopStartupSessionFn =
         unsafe { runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "StopStartupSession") }?;
     // SAFETY: as above.
-    let commit: CommitStartupDeclarationsFn = unsafe {
-        runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "CommitStartupDeclarations")
-    }?;
+    let commit: CommitStartupDeclarationsFn =
+        unsafe { runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "CommitStartupDeclarations") }?;
 
     let mut result_ptr: *mut u8 = std::ptr::null_mut();
     let mut result_len: i32 = 0;
     let bytes = plugin_paths_json.as_bytes();
-    let bytes_len =
-        i32::try_from(bytes.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
+    let bytes_len = i32::try_from(bytes.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
     // SAFETY: `bytes` is live for `bytes_len` bytes and both out-parameters
     // point to live locals.
     let rc = unsafe { load(bytes.as_ptr(), bytes_len, &mut result_ptr, &mut result_len) };
@@ -138,8 +125,7 @@ pub(super) fn coreclr_declarations(
         // never sees editor code that outlives it or that came before it.
         let libraries = serde_json::to_vec(&replace_native_plugins())
             .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
-        let libraries_len =
-            i32::try_from(libraries.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
+        let libraries_len = i32::try_from(libraries.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
         let mut committed_ptr: *mut u8 = std::ptr::null_mut();
         let mut committed_len: i32 = 0;
         // SAFETY: `libraries` is live for `libraries_len` bytes and both
@@ -163,8 +149,7 @@ pub(super) fn coreclr_declarations(
         // is reported but cannot bring the old one back.
         // SAFETY: the commit succeeded, and its buffer stays pinned until the
         // free below.
-        let declarations =
-            parse_declarations(unsafe { result_json(committed_ptr, committed_len) }?)?;
+        let declarations = parse_declarations(unsafe { result_json(committed_ptr, committed_len) }?)?;
         validate(&declarations)?;
         Ok(declarations)
     })();
@@ -185,20 +170,14 @@ unsafe fn result_json<'a>(ptr: *const u8, len: i32) -> Result<&'a str, ManagedEd
     let len = usize::try_from(len).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
     // SAFETY: the caller guarantees `ptr` is a pinned buffer of `len` bytes,
     // and both were checked for null and sign above.
-    Ok(std::str::from_utf8(unsafe {
-        std::slice::from_raw_parts(ptr, len)
-    })?)
+    Ok(std::str::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len) })?)
 }
 
-pub(super) fn read_error(
-    runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
-    assembly: &Path,
-) -> String {
+pub(super) fn read_error(runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime, assembly: &Path) -> String {
     // SAFETY: `EditorPluginBootstrap.ReadStartupError` takes a byte buffer and
     // its capacity and returns the error's size.
     let read: unsafe extern "C" fn(*mut u8, i32) -> i32 =
-        match unsafe { runtime.get_function_pointer(assembly, BOOTSTRAP_TYPE, "ReadStartupError") }
-        {
+        match unsafe { runtime.get_function_pointer(assembly, BOOTSTRAP_TYPE, "ReadStartupError") } {
             Ok(read) => read,
             Err(error) => return format!("Could not read managed error: {error}"),
         };

@@ -58,8 +58,8 @@ pub(super) fn route(
     // Native text editing: apply committed text exactly once, keep IME
     // preedit outside the DOM value, and edit by grapheme boundaries.
     if let Some(focused) = state.focused_node {
-        let is_editable = control_kind(state.view(), focused) == Some(ControlKind::TextInput)
-            && !state.is_disabled(focused);
+        let is_editable =
+            control_kind(state.view(), focused) == Some(ControlKind::TextInput) && !state.is_disabled(focused);
         if is_editable {
             typed.escape_consumed = field_input::keyboard(
                 state,
@@ -91,8 +91,7 @@ pub(super) fn route(
     // the same value-attribute write path as a pointer drag. The keys are
     // the focused window's, so a slider on any other window does not move.
     if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
-        let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider)
-            && !state.is_disabled(focused);
+        let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider) && !state.is_disabled(focused);
         if is_slider && let Some(value) = controls::step_slider_value(state, focused, op) {
             push_number_changed(
                 stream.as_deref_mut(),
@@ -109,13 +108,7 @@ pub(super) fn route(
 
     // Native scrolling by key: the stepping keys a slider did not take
     // reach the box the focused element sits in.
-    let jumped = collection::jump(
-        state,
-        stream.as_deref_mut(),
-        entity,
-        modifiers,
-        keyboard.slider_step,
-    );
+    let jumped = collection::jump(state, stream.as_deref_mut(), entity, modifiers, keyboard.slider_step);
     if !jumped {
         scrolling.keys(state, keyboard.slider_step);
     }
@@ -123,8 +116,7 @@ pub(super) fn route(
     // Keyboard focus navigation. A canvas that navigated has taken the
     // window's focus exactly as a press would.
     if let Some(navigation) = keys.navigating.filter(|moving| moving.canvas == entity) {
-        typed.navigated =
-            navigate::apply(state, stream.as_deref_mut(), window, modifiers, navigation);
+        typed.navigated = navigate::apply(state, stream.as_deref_mut(), window, modifiers, navigation);
     }
 
     command(state, stream, routed, keys);
@@ -140,9 +132,7 @@ fn command(
     let (entity, window) = (routed.canvas, routed.window);
     // An authored chord stands for the same command a press on the
     // element stands for, so it is invoked rather than published apart.
-    if let Some((_, target, command_modifiers)) =
-        keys.commanding.filter(|&(canvas, _, _)| canvas == entity)
-    {
+    if let Some((_, target, command_modifiers)) = keys.commanding.filter(|&(canvas, _, _)| canvas == entity) {
         invoke(state, stream, entity, window, command_modifiers, target);
     } else if keys.commanding.is_none()
         && !keys.claimed

@@ -12,9 +12,7 @@ pub(super) fn panel(thread: &SessionThread) -> InspectorPanel {
 #[test]
 fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
     crate::initialize_editor_registry();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -26,9 +24,7 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
             ComponentDimension::Any,
         );
         for (key, ty) in [("unsigned", FieldType::U64), ("signed", FieldType::I64)] {
-            descriptor
-                .fields
-                .push(acacia_api_desc::field_descriptor!(key, key, ty));
+            descriptor.fields.push(acacia_api_desc::field_descriptor!(key, key, ty));
         }
         let mut manifest = acacia_api_manifest::DescriptorManifest::new();
         manifest.components.push(descriptor);
@@ -36,11 +32,7 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(
-            session
-                .attach_component_to_node(&node, "Counters")
-                .is_success()
-        );
+        assert!(session.attach_component_to_node(&node, "Counters").is_success());
         session
     })
     .unwrap();
@@ -58,12 +50,8 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
                 document.value_at(document.resolve(field).unwrap(), "digits-only"),
                 Some(if digits { "true" } else { "false" })
             );
-            let rect =
-                acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
-            [
-                rect.x + rect.width.get() / 2.0,
-                rect.y + rect.height.get() / 2.0,
-            ]
+            let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
+            [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
         };
         click_at(&mut app, point);
         viewport::keys(&mut app, &[("End", true), ("End", false)]);
@@ -81,9 +69,7 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
             frames.begin_frame();
             frames.ingest(&acacia_window::WindowEvent {
                 id: PRIMARY_WINDOW_ID,
-                kind: acacia_window::WindowEventKind::Text(
-                    acacia_window::WindowTextEvent::Committed(text.into()),
-                ),
+                kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(text.into())),
             });
             app.update();
             app.world
@@ -181,10 +167,7 @@ fn assert_swatch(app: &App, entity: acacia_core::Entity, row: &InspectorRow) {
     if row.editor_kind == "rgba" {
         for (index, axis) in ["R", "G", "B", "A"].into_iter().enumerate() {
             let label = element(app, entity, row, &format!("field-axis-{index}"));
-            assert_eq!(
-                acacia_ui_mount::presentation_text(document, label).unwrap(),
-                axis
-            );
+            assert_eq!(acacia_ui_mount::presentation_text(document, label).unwrap(), axis);
         }
     }
 }
@@ -192,9 +175,7 @@ fn assert_swatch(app: &App, entity: acacia_core::Entity, row: &InspectorRow) {
 #[test]
 fn color_channels_preserve_swatch_values_across_edits_undo_and_virtual_scrolling() {
     crate::initialize_editor_registry();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     let thread = SessionThread::spawn(|| {
         let (_, mut session) = empty_editor().unwrap();
         let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -255,13 +236,7 @@ fn color_channels_preserve_swatch_values_across_edits_undo_and_virtual_scrolling
     assert_swatch(&app, entity, &tail);
     scroll(&mut app, entity, 0.0);
     assert_swatch(&app, entity, &edited);
-    assert!(
-        thread
-            .handle()
-            .command(|session| session.undo())
-            .unwrap()
-            .is_success()
-    );
+    assert!(thread.handle().command(|session| session.undo()).unwrap().is_success());
     run_until_idle(&mut app);
     assert_swatch(&app, entity, &row);
     app.shutdown().unwrap();
@@ -287,11 +262,8 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
     for (index, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
         let label = element(&app, entity, &row, &format!("field-axis-{index}"));
         assert_eq!(
-            acacia_ui_mount::presentation_text(
-                app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
-                label
-            )
-            .unwrap(),
+            acacia_ui_mount::presentation_text(app.world.resource::<UiDocumentStore>().get(entity).unwrap(), label)
+                .unwrap(),
             axis
         );
     }
@@ -301,9 +273,7 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let style = document
-            .view()
-            .style(document.resolve(source.element).unwrap());
+        let style = document.view().style(document.resolve(source.element).unwrap());
         assert_eq!(style.border_color.top.r, 1.0);
         assert_eq!(style.border_color.top.g, 107.0 / 255.0);
     }
@@ -347,19 +317,14 @@ fn fixed_inspector_values_show_their_text_and_take_no_focus() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     click_at(&mut app, point);
     app.world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-                "ignored".into(),
-            )),
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed("ignored".into())),
         });
     app.update();
     app.world
@@ -369,14 +334,8 @@ fn fixed_inspector_values_show_their_text_and_take_no_focus() {
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        assert_ne!(
-            document.focused_node,
-            Some(document.resolve(field).unwrap())
-        );
-        assert_eq!(
-            acacia_ui_mount::presentation_text(document, field).unwrap(),
-            row.value
-        );
+        assert_ne!(document.focused_node, Some(document.resolve(field).unwrap()));
+        assert_eq!(acacia_ui_mount::presentation_text(document, field).unwrap(), row.value);
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -389,16 +348,8 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
         .handle()
         .with_session(|session| {
             let structure = AssetStructurePanel::from_snapshot(&session.snapshot());
-            let selected = structure
-                .rows
-                .iter()
-                .find(|row| !row.id.is_empty())
-                .unwrap();
-            assert!(
-                session
-                    .select_asset_structure_row(&selected.id)
-                    .is_success()
-            );
+            let selected = structure.rows.iter().find(|row| !row.id.is_empty()).unwrap();
+            assert!(session.select_asset_structure_row(&selected.id).is_success());
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -415,10 +366,8 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let swatch = element(&app, entity, &row, "field-swatch");
-        let swatch_rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, swatch).unwrap();
-        let field_rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
+        let swatch_rect = acacia_ui_mount::presentation_element_rect(&app.world, document, swatch).unwrap();
+        let field_rect = acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
         assert!((field_rect.x - swatch_rect.x - 24.0).abs() < 0.1);
         acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
     };
@@ -448,9 +397,7 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
 #[test]
 fn a_newly_selected_colour_field_draws_its_swatch_without_further_input() {
     crate::initialize_editor_registry();
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
     let (sent, tinted) = std::sync::mpsc::channel();
     let thread = SessionThread::spawn(move || {
         let (_, mut session) = empty_editor().unwrap();
@@ -462,22 +409,16 @@ fn a_newly_selected_colour_field_draws_its_swatch_without_further_input() {
             ComponentClassification::authoring(),
             ComponentDimension::Any,
         );
-        descriptor.fields.push(acacia_api_desc::field_descriptor!(
-            "tint",
-            "Tint",
-            FieldType::Color
-        ));
+        descriptor
+            .fields
+            .push(acacia_api_desc::field_descriptor!("tint", "Tint", FieldType::Color));
         let mut manifest = acacia_api_manifest::DescriptorManifest::new();
         manifest.components.push(descriptor);
         session.set_component_manifest(manifest);
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let tinted = session.snapshot().selected_node_id;
-        assert!(
-            session
-                .attach_component_to_node(&tinted, "Tint")
-                .is_success()
-        );
+        assert!(session.attach_component_to_node(&tinted, "Tint").is_success());
         sent.send(tinted).unwrap();
         assert!(session.create_node().is_success());
         session

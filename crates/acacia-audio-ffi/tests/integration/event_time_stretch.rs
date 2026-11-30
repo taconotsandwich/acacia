@@ -19,17 +19,11 @@ fn parameter_ffi_drives_authored_transposition_without_changing_base_controls() 
         let id = create(asset);
         release_asset_handle(asset).unwrap();
         let clip = make_audio_handle();
-        assert_eq!(
-            acacia_audio_event_set_programmer_clip(id, clip),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_programmer_clip(id, clip), StatusCode::Ok);
         release_asset_handle(clip).unwrap();
         assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
         scope.with_mut(tick);
-        let AudioCommand::PlayVoice {
-            voice_id, start, ..
-        } = rx.recv().unwrap()
-        else {
+        let AudioCommand::PlayVoice { voice_id, start, .. } = rx.recv().unwrap() else {
             panic!("play voice")
         };
         assert!(start.time_stretch.is_none());
@@ -37,10 +31,7 @@ fn parameter_ffi_drives_authored_transposition_without_changing_base_controls() 
         let status = unsafe { acacia_audio_set_global_parameter(b"intensity".as_ptr(), 9, 1.0) };
         assert_eq!(status, StatusCode::Ok);
         scope.with_mut(tick);
-        let AudioCommand::SetVoiceTimeStretch {
-            options, prepared, ..
-        } = rx.recv().unwrap()
-        else {
+        let AudioCommand::SetVoiceTimeStretch { options, prepared, .. } = rx.recv().unwrap() else {
             panic!("mapped pitch")
         };
         assert_eq!(options.transpose_semitones, 12.0);
@@ -83,16 +74,8 @@ fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
         let definition = asset();
         let id = create(definition);
         release_asset_handle(definition).unwrap();
-        assert_eq!(
-            acacia_audio_event_set_time_stretch(id, 0.75, 7.0, 0),
-            StatusCode::Ok
-        );
-        for (tempo, transpose, quality) in [
-            (f32::NAN, 0.0, 0),
-            (0.0, 0.0, 0),
-            (1.0, 25.0, 0),
-            (1.0, 0.0, 255),
-        ] {
+        assert_eq!(acacia_audio_event_set_time_stretch(id, 0.75, 7.0, 0), StatusCode::Ok);
+        for (tempo, transpose, quality) in [(f32::NAN, 0.0, 0), (0.0, 0.0, 0), (1.0, 25.0, 0), (1.0, 0.0, 255)] {
             assert_eq!(
                 acacia_audio_event_set_time_stretch(id, tempo, transpose, quality),
                 StatusCode::InvalidArgument
@@ -100,12 +83,7 @@ fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
         }
         let (mut tempo, mut transpose, mut quality) = (99.0_f32, 99.0_f32, 99_u8);
         assert_eq!(
-            acacia_audio_event_get_time_stretch(
-                id,
-                Out::from(&mut tempo),
-                Out::from(&mut transpose),
-                Out::null(),
-            ),
+            acacia_audio_event_get_time_stretch(id, Out::from(&mut tempo), Out::from(&mut transpose), Out::null(),),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "quality: null pointer");
@@ -121,10 +99,7 @@ fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
         );
         assert_eq!((tempo, transpose, quality), (0.75, 7.0, 0));
         let clip = make_audio_handle();
-        assert_eq!(
-            acacia_audio_event_set_programmer_clip(id, clip),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_programmer_clip(id, clip), StatusCode::Ok);
         release_asset_handle(clip).unwrap();
         assert_eq!(acacia_audio_event_start(id, 0, 1), StatusCode::Ok);
         assert_eq!(
@@ -132,27 +107,18 @@ fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
             StatusCode::InvalidArgument
         );
         scope.with_mut(tick);
-        let AudioCommand::PlayVoice {
-            start, voice_id, ..
-        } = rx.recv().unwrap()
-        else {
+        let AudioCommand::PlayVoice { start, voice_id, .. } = rx.recv().unwrap() else {
             panic!("play voice")
         };
         assert!(start.time_stretch.is_some());
         assert_eq!(acacia_audio_event_set_tempo(id, 0.5), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_event_set_transpose_semitones(id, -3.0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_event_set_transpose_semitones(id, -3.0), StatusCode::Ok);
         scope.with_mut(tick);
         (id, voice_id)
     })
     .expect("no world is bound");
     assert_eq!(
-        world
-            .resource::<AudioState>()
-            .time_stretch(voice_id)
-            .unwrap(),
+        world.resource::<AudioState>().time_stretch(voice_id).unwrap(),
         TimeStretchOptions {
             tempo: 0.5,
             transpose_semitones: -3.0,
@@ -171,14 +137,8 @@ fn event_processing_ffi_validates_preserves_and_reaches_prepared_voices() {
             ),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_event_set_tempo(id, 2.0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_event_set_tempo(id, 2.0), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
-    assert_eq!(
-        acacia_audio_event_set_tempo(id, 2.0),
-        StatusCode::InternalError
-    );
+    assert_eq!(acacia_audio_event_set_tempo(id, 2.0), StatusCode::InternalError);
 }

@@ -64,63 +64,48 @@ fn to_node_file_rejects_loader_invalid_node_name() {
 
     let result = state.to_node_file();
 
-    assert!(matches!(
-        result,
-        Err(EditorStateError::InvalidNodeName { .. })
-    ));
+    assert!(matches!(result, Err(EditorStateError::InvalidNodeName { .. })));
 }
 
 #[test]
 fn to_node_file_rejects_nonfinite_transform() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
-    state.set_nodes(vec![
-        Node::new(Uuid::new_v4().to_string(), "Root").with_transform(
-            [f32::NAN, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [1.0, 1.0, 1.0],
-        ),
-    ]);
+    state.set_nodes(vec![Node::new(Uuid::new_v4().to_string(), "Root").with_transform(
+        [f32::NAN, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+        [1.0, 1.0, 1.0],
+    )]);
 
     let result = state.to_node_file();
 
-    assert!(matches!(
-        result,
-        Err(EditorStateError::InvalidTransform { .. })
-    ));
+    assert!(matches!(result, Err(EditorStateError::InvalidTransform { .. })));
 }
 
 #[test]
 fn to_node_file_rejects_zero_rotation() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
-    state.set_nodes(vec![
-        Node::new(Uuid::new_v4().to_string(), "Root").with_transform(
-            [0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0],
-            [1.0, 1.0, 1.0],
-        ),
-    ]);
+    state.set_nodes(vec![Node::new(Uuid::new_v4().to_string(), "Root").with_transform(
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 1.0, 1.0],
+    )]);
 
     let result = state.to_node_file();
 
-    assert!(matches!(
-        result,
-        Err(EditorStateError::InvalidTransform { .. })
-    ));
+    assert!(matches!(result, Err(EditorStateError::InvalidTransform { .. })));
 }
 
 #[test]
 fn to_node_file_accepts_loader_valid_small_rotation() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
-    state.set_nodes(vec![
-        Node::new(Uuid::new_v4().to_string(), "Root").with_transform(
-            [0.0, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.0001],
-            [1.0, 1.0, 1.0],
-        ),
-    ]);
+    state.set_nodes(vec![Node::new(Uuid::new_v4().to_string(), "Root").with_transform(
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0001],
+        [1.0, 1.0, 1.0],
+    )]);
 
     let result = state.to_node_file();
 
@@ -148,13 +133,11 @@ fn to_node_file_preserves_node_fields() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
     let node_id = Uuid::new_v4();
-    state.set_nodes(vec![
-        Node::new(node_id.to_string(), "Player").with_transform(
-            [1.0, 2.0, 3.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [2.0, 2.0, 2.0],
-        ),
-    ]);
+    state.set_nodes(vec![Node::new(node_id.to_string(), "Player").with_transform(
+        [1.0, 2.0, 3.0],
+        [0.0, 0.0, 0.0, 1.0],
+        [2.0, 2.0, 2.0],
+    )]);
 
     let node_file = state.to_node_file().unwrap();
 
@@ -223,11 +206,7 @@ fn editor_world_round_trip_preserves_serialized_reference_tables() {
 fn load_world_document_refuses_an_unsupported_node_file_version() {
     let mut state = EditorState::default();
     state.new_world("assets/worlds/kept.acacia");
-    let kept_ids = state
-        .nodes
-        .iter()
-        .map(|node| node.id.clone())
-        .collect::<Vec<_>>();
+    let kept_ids = state.nodes.iter().map(|node| node.id.clone()).collect::<Vec<_>>();
 
     let error = state
         .load_world_document(
@@ -249,16 +228,9 @@ fn load_world_document_refuses_an_unsupported_node_file_version() {
         error.to_string(),
         format!("node file: unsupported version {}; expected 1", u32::MAX)
     );
+    assert_eq!(state.world_document_path(), Some("assets/worlds/kept.acacia"));
     assert_eq!(
-        state.world_document_path(),
-        Some("assets/worlds/kept.acacia")
-    );
-    assert_eq!(
-        state
-            .nodes
-            .iter()
-            .map(|node| node.id.clone())
-            .collect::<Vec<_>>(),
+        state.nodes.iter().map(|node| node.id.clone()).collect::<Vec<_>>(),
         kept_ids
     );
 }

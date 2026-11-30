@@ -36,10 +36,7 @@ fn later_phase_sees_earlier_phase_changes() {
         }
     }
 
-    fn detect_changed(
-        query: Query<&Health, Active, Changed<Health>>,
-        mut counter: ResMut<Counter>,
-    ) {
+    fn detect_changed(query: Query<&Health, Active, Changed<Health>>, mut counter: ResMut<Counter>) {
         for _h in query.iter() {
             counter.value += 1;
         }
@@ -93,9 +90,7 @@ fn one_reader_does_not_advance_another() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
@@ -168,14 +163,7 @@ fn added_filter_reader_isolation() {
 
     fn spawn_entity(mut cmds: Commands) {
         let e = cmds.spawn_empty();
-        cmds.insert(
-            e,
-            Position {
-                x: 1.0,
-                y: 0.0,
-                z: 0.0,
-            },
-        );
+        cmds.insert(e, Position { x: 1.0, y: 0.0, z: 0.0 });
     }
 
     fn first_added_reader(query: Query<&Position, Active, Added<Position>>, mut log: ResMut<Log>) {
@@ -195,9 +183,7 @@ fn added_filter_reader_isolation() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     // Spawn in EarlyUpdate after both reader cursors have been initialized.
     let mut schedule = Schedule::new();
@@ -230,10 +216,7 @@ fn reader_sees_nothing_on_second_run_without_new_changes() {
         }
     }
 
-    fn detect_changed(
-        query: Query<&Health, Active, Changed<Health>>,
-        mut counter: ResMut<Counter>,
-    ) {
+    fn detect_changed(query: Query<&Health, Active, Changed<Health>>, mut counter: ResMut<Counter>) {
         for _h in query.iter() {
             counter.value += 1;
         }
@@ -275,10 +258,7 @@ fn changed_across_multiple_archetypes() {
         }
     }
 
-    fn count_changed_in_update(
-        query: Query<&Health, Active, Changed<Health>>,
-        mut counter: ResMut<Counter>,
-    ) {
+    fn count_changed_in_update(query: Query<&Health, Active, Changed<Health>>, mut counter: ResMut<Counter>) {
         for _h in query.iter() {
             counter.value += 1;
         }
@@ -294,26 +274,12 @@ fn changed_across_multiple_archetypes() {
     // Archetype 2: Health + Position
     let e2 = world.spawn();
     world.insert(e2, Health { hp: 20 });
-    world.insert(
-        e2,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e2, Position { x: 1.0, y: 0.0, z: 0.0 });
 
     // Archetype 3: Health + Velocity
     let e3 = world.spawn();
     world.insert(e3, Health { hp: 30 });
-    world.insert(
-        e3,
-        Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-    );
+    world.insert(e3, Velocity { x: 0.0, y: 1.0, z: 0.0 });
 
     let mut schedule = Schedule::new();
     schedule.add_system(Phase::EarlyUpdate, mutate_in_early);
@@ -353,9 +319,7 @@ fn three_phase_change_propagation() {
     }
 
     let mut world = World::new();
-    world.insert_resource(Log {
-        entries: Vec::new(),
-    });
+    world.insert_resource(Log { entries: Vec::new() });
 
     let e = world.spawn();
     world.insert(e, Health { hp: 100 });
@@ -385,10 +349,9 @@ fn direct_typed_mutable_access_is_observable() {
     world.get_component_mut::<Health>(entity).unwrap().hp = 50;
 
     let mut changed = Vec::new();
-    world.query_each_tracked::<(Entity, &Health), Active, Changed<Health>>(
-        &mut reader,
-        |(changed_entity, health)| changed.push((changed_entity, health.hp)),
-    );
+    world.query_each_tracked::<(Entity, &Health), Active, Changed<Health>>(&mut reader, |(changed_entity, health)| {
+        changed.push((changed_entity, health.hp))
+    });
     assert_eq!(changed, vec![(entity, 50)]);
 }
 
@@ -397,17 +360,11 @@ fn direct_dynamic_mutable_access_is_observable() {
     let _test_context = crate::test_context();
     let mut world = World::new();
     let type_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        type_id,
-        Layout::new::<u32>(),
-        None,
-        None,
-        "DynamicHealth",
-    );
-    let first = world.spawn();
     world
-        .add_component_by_id(first, type_id, &10u32.to_ne_bytes())
-        .unwrap();
+        .component_registry_mut()
+        .register_by_id(type_id, Layout::new::<u32>(), None, None, "DynamicHealth");
+    let first = world.spawn();
+    world.add_component_by_id(first, type_id, &10u32.to_ne_bytes()).unwrap();
     let second = world.spawn();
     world
         .add_component_by_id(second, type_id, &20u32.to_ne_bytes())
@@ -448,14 +405,7 @@ fn structural_move_preserves_retained_change_and_marks_only_new_component_added(
     let _test_context = crate::test_context();
     let mut world = World::new();
     let entity = world.spawn();
-    world.insert(
-        entity,
-        Position {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },
-    );
+    world.insert(entity, Position { x: 1.0, y: 2.0, z: 3.0 });
 
     let cursor = world.change_cursor();
     let mut changed_position_reader = ChangeReader::from_cursor(cursor);
@@ -463,33 +413,23 @@ fn structural_move_preserves_retained_change_and_marks_only_new_component_added(
     let mut added_velocity_reader = ChangeReader::from_cursor(cursor);
 
     world.get_component_mut::<Position>(entity).unwrap().x = 4.0;
-    world.insert(
-        entity,
-        Velocity {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world.insert(entity, Velocity { x: 1.0, y: 0.0, z: 0.0 });
 
     let mut changed_positions = Vec::new();
-    world.query_each_tracked::<Entity, Active, Changed<Position>>(
-        &mut changed_position_reader,
-        |changed_entity| changed_positions.push(changed_entity),
-    );
+    world.query_each_tracked::<Entity, Active, Changed<Position>>(&mut changed_position_reader, |changed_entity| {
+        changed_positions.push(changed_entity)
+    });
     assert_eq!(changed_positions, vec![entity]);
 
     let mut added_positions = Vec::new();
-    world.query_each_tracked::<Entity, Active, Added<Position>>(
-        &mut added_position_reader,
-        |added_entity| added_positions.push(added_entity),
-    );
+    world.query_each_tracked::<Entity, Active, Added<Position>>(&mut added_position_reader, |added_entity| {
+        added_positions.push(added_entity)
+    });
     assert!(added_positions.is_empty());
 
     let mut added_velocities = Vec::new();
-    world.query_each_tracked::<Entity, Active, Added<Velocity>>(
-        &mut added_velocity_reader,
-        |added_entity| added_velocities.push(added_entity),
-    );
+    world.query_each_tracked::<Entity, Active, Added<Velocity>>(&mut added_velocity_reader, |added_entity| {
+        added_velocities.push(added_entity)
+    });
     assert_eq!(added_velocities, vec![entity]);
 }

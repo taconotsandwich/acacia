@@ -68,10 +68,8 @@ pub fn content_key(composed_wgsl: &str, defines: &BTreeSet<String>) -> u64 {
 /// holding a [`crate::SourceMap`] should rewrite them).
 pub fn validate_composed_wgsl(wgsl: &str) -> Result<(), String> {
     let module = naga::front::wgsl::parse_str(wgsl).map_err(|e| e.emit_to_string(wgsl))?;
-    let mut validator = naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    );
+    let mut validator =
+        naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all());
     validator
         .validate(&module)
         .map(|_| ())
@@ -89,12 +87,10 @@ pub fn compose_variant(
     }
 
     let output =
-        preprocess(set.root_path, set.root_source, defines, &provider).map_err(|error| {
-            VariantValidationError {
-                set_name: set.name.to_string(),
-                defines: defines.clone(),
-                message: error.to_string(),
-            }
+        preprocess(set.root_path, set.root_source, defines, &provider).map_err(|error| VariantValidationError {
+            set_name: set.name.to_string(),
+            defines: defines.clone(),
+            message: error.to_string(),
         })?;
     if let Err(diagnostic) = validate_composed_wgsl(&output.wgsl) {
         return Err(VariantValidationError {
@@ -115,9 +111,7 @@ pub fn compose_variant(
 /// Compose and validate every define set of `set`. Returns the composed WGSL
 /// and content key per variant, or the first failure with its diagnostics
 /// rewritten to original source locations.
-pub fn validate_variant_set(
-    set: &ShaderVariantSet,
-) -> Result<Vec<ComposedVariant>, VariantValidationError> {
+pub fn validate_variant_set(set: &ShaderVariantSet) -> Result<Vec<ComposedVariant>, VariantValidationError> {
     let mut composed = Vec::with_capacity(set.define_sets.len());
     for define_set in set.define_sets {
         let defines: BTreeSet<String> = define_set.iter().map(|d| (*d).to_string()).collect();

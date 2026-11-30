@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions,
-    AudioInputSession, AudioPlugin, AudioState, ChannelMixMatrix, PlayOptions, VoiceMonitor,
+    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioInputSession, AudioPlugin,
+    AudioState, ChannelMixMatrix, PlayOptions, VoiceMonitor,
 };
 use serde_json::json;
 
@@ -22,12 +22,7 @@ pub(crate) fn duplex(
         ..Default::default()
     });
     app.add_plugin(AudioPlugin);
-    let format = app
-        .world
-        .resource::<AudioState>()
-        .output_format()
-        .unwrap()
-        .clone();
+    let format = app.world.resource::<AudioState>().output_format().unwrap().clone();
     assert_eq!(format.backend, backend);
     assert_eq!(format.sample_rate, 48000);
     let clip = AudioClip::buffered([0.125, -0.25].repeat(48000).into(), 48000, 2, 48000, 1.0);
@@ -43,11 +38,7 @@ pub(crate) fn duplex(
             },
         )
         .unwrap();
-    let monitor = app
-        .world
-        .resource::<AudioState>()
-        .voice_monitor(voice)
-        .unwrap();
+    let monitor = app.world.resource::<AudioState>().voice_monitor(voice).unwrap();
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
     let memory = app.world.resource::<acacia_audio::AudioState>().memory();
     let capture = app

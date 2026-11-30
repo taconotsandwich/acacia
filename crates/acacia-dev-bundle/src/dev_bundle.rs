@@ -50,9 +50,7 @@ pub use platform::host_target_platform;
 use process::{require_tool_in_path, run_status};
 pub(crate) use sign::seal_dev_app;
 use sign::{dev_identifier, sign_dev_binaries};
-use stage::{
-    AcaciaBundleStage, stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle,
-};
+use stage::{AcaciaBundleStage, stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle};
 pub use stage::{macos_editor_helper_app_path, macos_editor_helper_executable_path};
 
 /// What a staging pass produced, so the optional packaging pass knows whether to
@@ -90,8 +88,7 @@ struct BundleStageLock {
 impl BundleStageLock {
     fn acquire(root: &Path) -> Result<Self, String> {
         let target_dir = root.join("target");
-        fs::create_dir_all(&target_dir)
-            .map_err(|err| format!("create {}: {err}", target_dir.display()))?;
+        fs::create_dir_all(&target_dir).map_err(|err| format!("create {}: {err}", target_dir.display()))?;
         let lock_path = target_dir.join(".acacia-dev-bundle.lock");
         let create_lock = match fs::symlink_metadata(&lock_path) {
             Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => false,
@@ -103,10 +100,7 @@ impl BundleStageLock {
             }
             Err(err) if err.kind() == ErrorKind::NotFound => true,
             Err(err) => {
-                return Err(format!(
-                    "inspect bundle staging lock {}: {err}",
-                    lock_path.display()
-                ));
+                return Err(format!("inspect bundle staging lock {}: {err}", lock_path.display()));
             }
         };
         let mut options = OpenOptions::new();
@@ -125,20 +119,13 @@ impl BundleStageLock {
                 lock_path.display()
             ));
         }
-        let lock = FileLock::try_lock(file).map_err(|err| {
-            format!(
-                "another Acacia bundle build owns {}: {err}",
-                lock_path.display()
-            )
-        })?;
+        let lock = FileLock::try_lock(file)
+            .map_err(|err| format!("another Acacia bundle build owns {}: {err}", lock_path.display()))?;
         Ok(Self { _lock: lock })
     }
 }
 
-pub fn cmd_build_bundle(
-    args: Vec<String>,
-    overrides: acacia_build::EnvOverrides,
-) -> Result<(), String> {
+pub fn cmd_build_bundle(args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
     let options = BuildBundleOptions::parse(args)?;
     if options.help {
         print_build_bundle_help();
@@ -154,10 +141,7 @@ pub fn cmd_build_bundle(
 
 /// Build and stage a bundle; the player builds take `overrides`, the user
 /// overrides the entry point read.
-pub fn build_bundle(
-    args: Vec<String>,
-    overrides: acacia_build::EnvOverrides,
-) -> Result<BuildBundleOutput, String> {
+pub fn build_bundle(args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<BuildBundleOutput, String> {
     let options = BuildBundleOptions::parse(args)?;
     if options.help {
         return Err("--help is only supported by the public build command".to_string());
@@ -186,11 +170,7 @@ fn build_bundle_with_options(
             plan.resolved_packages.len()
         );
         println!("packages: {}", plan.resolved_packages.join(", "));
-        println!(
-            "target: {}{}",
-            target.id(),
-            if target_is_host { " (host)" } else { "" }
-        );
+        println!("target: {}{}", target.id(), if target_is_host { " (host)" } else { "" });
     }
 
     require_tool_in_path("cargo")?;
@@ -217,11 +197,7 @@ fn build_bundle_with_options(
             run_status(
                 &root,
                 "cargo",
-                &[
-                    "clean".to_string(),
-                    "-p".to_string(),
-                    (*package).to_string(),
-                ],
+                &["clean".to_string(), "-p".to_string(), (*package).to_string()],
             )?;
         }
     }
@@ -311,10 +287,7 @@ fn build_bundle_with_options(
                         ),
                         (play_child_bin.as_path(), dev_identifier(Tool::PlayChild)),
                         (cli_bin.as_path(), dev_identifier(Tool::Cli)),
-                        (
-                            import_worker_bin.as_path(),
-                            dev_identifier(Tool::ImportWorker),
-                        ),
+                        (import_worker_bin.as_path(), dev_identifier(Tool::ImportWorker)),
                     ],
                 )?;
                 StagedBundle::MacosApp(app_dir)
@@ -344,10 +317,7 @@ fn build_bundle_with_options(
                 &root,
                 &[
                     (cli_bin.as_path(), dev_identifier(Tool::Cli)),
-                    (
-                        import_worker_bin.as_path(),
-                        dev_identifier(Tool::ImportWorker),
-                    ),
+                    (import_worker_bin.as_path(), dev_identifier(Tool::ImportWorker)),
                 ],
             )?;
         }
@@ -390,8 +360,7 @@ fn macos_app_dir(root: &std::path::Path) -> PathBuf {
 }
 
 fn target_bundle_dir(root: &std::path::Path, target: TargetPlatform) -> PathBuf {
-    root.join("target/dev-bundle")
-        .join(format!("acacia-{}", target.id()))
+    root.join("target/dev-bundle").join(format!("acacia-{}", target.id()))
 }
 
 fn remove_alternate_macos_stage(
@@ -416,8 +385,7 @@ fn validate_packaging_options<'a>(
     headed: bool,
     overrides: &'a acacia_build::EnvOverrides,
 ) -> Result<Option<MacosPackageOptions<'a>>, String> {
-    let has_macos_options =
-        options.signing_identity.is_some() || options.notarize_profile.is_some();
+    let has_macos_options = options.signing_identity.is_some() || options.notarize_profile.is_some();
     if has_macos_options && !options.package {
         return Err("--signing-identity and --notarize-profile require --package".to_string());
     }
@@ -429,8 +397,7 @@ fn validate_packaging_options<'a>(
     }
     if has_macos_options && !platform.is_macos() {
         return Err(
-            "--signing-identity and --notarize-profile are only valid for headed macOS .app packages"
-                .to_string(),
+            "--signing-identity and --notarize-profile are only valid for headed macOS .app packages".to_string(),
         );
     }
     if options.package && platform.is_macos() && headed {
@@ -445,8 +412,7 @@ fn validate_packaging_options<'a>(
 }
 
 fn requires_dotnet(artifacts: &[BundleArtifact]) -> bool {
-    artifacts.contains(&BundleArtifact::ManagedEngine)
-        || artifacts.contains(&BundleArtifact::ManagedEditor)
+    artifacts.contains(&BundleArtifact::ManagedEngine) || artifacts.contains(&BundleArtifact::ManagedEditor)
 }
 
 fn requires_headed_app(artifacts: &[BundleArtifact]) -> bool {
@@ -485,8 +451,8 @@ pub(crate) fn workspace_root() -> Result<PathBuf, String> {
     loop {
         let manifest = dir.join("Cargo.toml");
         if manifest.exists() {
-            let text = std::fs::read_to_string(&manifest)
-                .map_err(|err| format!("read {}: {err}", manifest.display()))?;
+            let text =
+                std::fs::read_to_string(&manifest).map_err(|err| format!("read {}: {err}", manifest.display()))?;
             if text.contains("[workspace]") {
                 return Ok(dir);
             }

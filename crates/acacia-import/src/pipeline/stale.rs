@@ -10,9 +10,7 @@ impl ImportPipeline {
         let mut stale = Vec::new();
 
         for entry in self.registry.all_entries() {
-            if self.target.role() != acacia_asset::ImportRole::Editor
-                && entry.key().is_editor_only()
-            {
+            if self.target.role() != acacia_asset::ImportRole::Editor && entry.key().is_editor_only() {
                 continue;
             }
             if entry.path().contains('#') {
@@ -49,32 +47,25 @@ impl ImportPipeline {
                     ));
                 }
             }
-            self.importer_registry
-                .validate_registry_entry(entry)
-                .map_err(|error| {
-                    source_failure(
-                        FailingSource {
-                            key: Some(entry.key()),
-                            asset_id: Some(entry.id()),
-                            importer_id: entry.importer().map(|binding| binding.importer_id()),
-                            ..FailingSource::at(&full_path)
-                        },
-                        &self.target,
-                        ImportFailurePhase::Preparation,
-                        ImportFailureKind::InvalidInput,
-                        error,
-                    )
-                })?;
+            self.importer_registry.validate_registry_entry(entry).map_err(|error| {
+                source_failure(
+                    FailingSource {
+                        key: Some(entry.key()),
+                        asset_id: Some(entry.id()),
+                        importer_id: entry.importer().map(|binding| binding.importer_id()),
+                        ..FailingSource::at(&full_path)
+                    },
+                    &self.target,
+                    ImportFailurePhase::Preparation,
+                    ImportFailureKind::InvalidInput,
+                    error,
+                )
+            })?;
             let Some(binding) = entry.importer() else {
                 continue;
             };
             let request = self
-                .analyze_request(
-                    entry.id(),
-                    entry.path(),
-                    &full_path,
-                    binding.settings().clone(),
-                )
+                .analyze_request(entry.id(), entry.path(), &full_path, binding.settings().clone())
                 .map_err(|error| {
                     source_failure(
                         FailingSource {
@@ -89,12 +80,11 @@ impl ImportPipeline {
                         error,
                     )
                 })?;
-            let evaluation = self.importer_registry.evaluate_action(
-                binding.importer_id(),
-                &request,
-                &self.manifest,
-                |record| self.recorded_outputs_are_valid(record),
-            )?;
+            let evaluation =
+                self.importer_registry
+                    .evaluate_action(binding.importer_id(), &request, &self.manifest, |record| {
+                        self.recorded_outputs_are_valid(record)
+                    })?;
             if !evaluation.is_current() {
                 stale.push(entry.id());
             }

@@ -105,9 +105,7 @@ pub mod panic {
     }
 
     #[cfg(not(feature = "std"))]
-    pub fn catch_unwind<F: FnOnce() -> R, R>(
-        f: AssertUnwindSafe<F>,
-    ) -> Result<R, Box<dyn Any + Send>> {
+    pub fn catch_unwind<F: FnOnce() -> R, R>(f: AssertUnwindSafe<F>) -> Result<R, Box<dyn Any + Send>> {
         Ok((f.0)())
     }
 

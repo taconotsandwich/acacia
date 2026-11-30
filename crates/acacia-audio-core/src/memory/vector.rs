@@ -65,11 +65,7 @@ impl<T> DspVec<T> {
         })
     }
 
-    pub fn prepare_growth(
-        &self,
-        count: usize,
-        memory: &AudioMemory,
-    ) -> Result<Growth<T>, AudioError> {
+    pub fn prepare_growth(&self, count: usize, memory: &AudioMemory) -> Result<Growth<T>, AudioError> {
         let required = self.values.len().checked_add(count).ok_or_else(too_large)?;
         let replacement = if required > self.values.capacity() {
             let capacity = self

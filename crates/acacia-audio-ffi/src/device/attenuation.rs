@@ -4,9 +4,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_spatial::AttenuationModelInternal;
-use acacia_audio_spatial::{
-    spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel,
-};
+use acacia_audio_spatial::{spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
@@ -48,9 +46,7 @@ pub(crate) fn resolve(
 ) -> Result<(Option<Attenuation>, Option<MemoryReservation>), AudioError> {
     let Some(options) = options.filter(|options| options.flags & PLAY_OPT_ATTENUATION != 0) else {
         return match defaults {
-            Some(defaults) => {
-                inherited(defaults, memory).map(|(value, storage)| (Some(value), storage))
-            }
+            Some(defaults) => inherited(defaults, memory).map(|(value, storage)| (Some(value), storage)),
             None => Ok((force_spatial.then(Attenuation::default), None)),
         };
     };
@@ -73,10 +69,7 @@ fn inherited(
     let settings = defaults.settings;
     let mut min_distance = settings.min_distance;
     let mut max_distance = settings.max_distance;
-    let inherited = defaults
-        .curve
-        .as_deref()
-        .unwrap_or(&settings.attenuation_model);
+    let inherited = defaults.curve.as_deref().unwrap_or(&settings.attenuation_model);
     let mut model = Cow::Borrowed(inherited);
     if let Some(data) = defaults.overlay {
         min_distance = data.min_distance;
@@ -114,11 +107,7 @@ pub fn explicit(
     curve: &[FfiAudioAttenuationPoint],
     memory: &AudioMemory,
 ) -> Result<(Attenuation, Option<MemoryReservation>), AudioError> {
-    if !min_distance.is_finite()
-        || min_distance <= 0.0
-        || !max_distance.is_finite()
-        || max_distance <= min_distance
-    {
+    if !min_distance.is_finite() || min_distance <= 0.0 || !max_distance.is_finite() || max_distance <= min_distance {
         return Err(invalid("distances must be finite with 0 < min < max"));
     }
     if mode != 4 && !curve.is_empty() {
@@ -134,10 +123,7 @@ pub fn explicit(
             validate_curve(curve.iter().map(|point| (point.distance, point.gain)))?;
             storage = reserve(curve.len() * size_of::<(f32, f32)>(), memory)?;
             AttenuationModel::Custom {
-                curve: curve
-                    .iter()
-                    .map(|point| (point.distance, point.gain))
-                    .collect(),
+                curve: curve.iter().map(|point| (point.distance, point.gain)).collect(),
             }
         }
         _ => return Err(invalid("model must be in 0..=4")),
@@ -151,10 +137,7 @@ pub fn explicit(
         storage,
     ))
 }
-pub(crate) fn reserve(
-    bytes: usize,
-    memory: &AudioMemory,
-) -> Result<Option<MemoryReservation>, AudioError> {
+pub(crate) fn reserve(bytes: usize, memory: &AudioMemory) -> Result<Option<MemoryReservation>, AudioError> {
     (bytes != 0)
         .then(|| memory.reserve(AudioMemoryCategory::Dsp, bytes as u64))
         .transpose()

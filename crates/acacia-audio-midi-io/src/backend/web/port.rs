@@ -66,9 +66,7 @@ impl Lease {
             Ok::<_, AudioError>(ports.next_id)
         })?;
         let bytes = arc_storage_bytes::<Self>() + arc_storage_bytes::<RefCell<MemoryReservation>>();
-        let storage = Rc::new(RefCell::new(
-            memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?,
-        ));
+        let storage = Rc::new(RefCell::new(memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?));
         let close_entry = Registry::prepare(
             memory,
             id,
@@ -111,10 +109,8 @@ impl Lease {
             }
         };
         storage.borrow_mut().grow_to(
-            (bytes
-                + std::mem::size_of_val(&changed)
-                + std::mem::size_of_val(&opening)
-                + closing_bytes(finish_close)) as u64,
+            (bytes + std::mem::size_of_val(&changed) + std::mem::size_of_val(&opening) + closing_bytes(finish_close))
+                as u64,
         )?;
         let changed = Closure::wrap(Box::new(changed) as Box<dyn FnMut(web_sys::Event)>);
         lease
@@ -139,9 +135,7 @@ impl Lease {
     }
 
     fn fail_literal(&self, text: &'static str) {
-        self.failure
-            .borrow_mut()
-            .get_or_insert_with(|| Failure::literal(text));
+        self.failure.borrow_mut().get_or_insert_with(|| Failure::literal(text));
     }
 
     pub fn ready(&self) -> Result<bool, AudioError> {
@@ -156,9 +150,7 @@ impl Lease {
         }
         if self.port.connection() != MidiPortConnectionState::Open {
             self.fail_literal("MIDI port connection was lost");
-            return Err(AudioError::DeviceLost(
-                "MIDI port connection was lost".into(),
-            ));
+            return Err(AudioError::DeviceLost("MIDI port connection was lost".into()));
         }
         Ok(true)
     }
@@ -168,20 +160,15 @@ impl Drop for Lease {
     fn drop(&mut self) {
         PORTS.with_borrow_mut(|ports| ports.active.remove(self.id));
         if let Some(changed) = self.changed.get_mut().take() {
-            let _ = self.port.remove_event_listener_with_callback(
-                "statechange",
-                changed.as_ref().unchecked_ref(),
-            );
+            let _ = self
+                .port
+                .remove_event_listener_with_callback("statechange", changed.as_ref().unchecked_ref());
         }
         if !self.started.get() {
             return;
         }
         let promise = self.port.close();
-        let mut closing = self
-            .closing
-            .get_mut()
-            .take()
-            .expect("close entry prepared before open");
+        let mut closing = self.closing.get_mut().take().expect("close entry prepared before open");
         closing.value_mut().promise = Some(promise.clone());
         PORTS.with_borrow_mut(|ports| ports.closing.push(closing));
         spawn_local(finish_close(self.id, promise, self.storage.clone()));

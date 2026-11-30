@@ -16,18 +16,9 @@ fn snapshot(home: &Path, id: &str) -> Artifact {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            bytes.extend(
-                fs::metadata(&path)
-                    .unwrap()
-                    .permissions()
-                    .mode()
-                    .to_le_bytes(),
-            );
+            bytes.extend(fs::metadata(&path).unwrap().permissions().mode().to_le_bytes());
         }
-        let object: String = Sha256::digest(bytes)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
+        let object: String = Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect();
         fs::hard_link(
             &path,
             crate::bench::storage::namespace::global(home)
@@ -37,11 +28,7 @@ fn snapshot(home: &Path, id: &str) -> Artifact {
         .unwrap();
         objects.insert(relative.to_str().unwrap().to_owned(), object);
     }
-    fs::write(
-        directory.join("objects.json"),
-        serde_json::to_vec(&objects).unwrap(),
-    )
-    .unwrap();
+    fs::write(directory.join("objects.json"), serde_json::to_vec(&objects).unwrap()).unwrap();
     fs::write(directory.join("links.json"), b"{}").unwrap();
     Artifact {
         id: id.into(),
@@ -76,11 +63,7 @@ fn candidate_and_reference_share_an_artifact_identity_without_sharing_mutable_wo
     let candidate = &candidate_programs[0];
     let reference = &reference_programs[0];
     assert_ne!(candidate.working_directory, reference.working_directory);
-    fs::write(
-        candidate.working_directory.join("fixture/input"),
-        "candidate mutation",
-    )
-    .unwrap();
+    fs::write(candidate.working_directory.join("fixture/input"), "candidate mutation").unwrap();
     assert_eq!(
         fs::read_to_string(reference.working_directory.join("fixture/input")).unwrap(),
         "prepared fixture"
@@ -130,10 +113,7 @@ fn complete_pinned_snapshots_are_reused_without_leaving_staging_directories() {
     let mut again = original;
     cache::pin_at(&mut again, &destination).unwrap();
     cache::verify_artifact(home, &again).unwrap();
-    assert_eq!(
-        fs::read_dir(home.join("baseline-inputs")).unwrap().count(),
-        1
-    );
+    assert_eq!(fs::read_dir(home.join("baseline-inputs")).unwrap().count(), 1);
     assert_eq!(again.directory, first.directory);
 }
 
@@ -147,8 +127,5 @@ fn failed_snapshot_staging_leaves_no_partial_destination_or_temporary_directory(
     let destination = home.join("baseline-inputs/prepared");
     assert!(cache::pin_at(&mut artifact, &destination).is_err());
     assert!(!destination.exists());
-    assert_eq!(
-        fs::read_dir(home.join("baseline-inputs")).unwrap().count(),
-        0
-    );
+    assert_eq!(fs::read_dir(home.join("baseline-inputs")).unwrap().count(), 0);
 }

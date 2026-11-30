@@ -41,19 +41,11 @@ fn build_adds_light2d_pass_to_graph() {
     // The sprite and shadow passes must exist before the feature reads
     // sprite_color, sprite_normal, and shadow_map_2d.
     graph.add_pass("sprite_forward", |b| {
-        b.write_color(
-            "sprite_color",
-            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        );
+        b.write_color("sprite_color", acacia_gpu::api::TextureFormat::Rgba8UnormSrgb);
         b.write_color("sprite_normal", acacia_gpu::api::TextureFormat::Rgba16Float);
     });
     graph.add_compute_pass("shadow2d", |b| {
-        b.write_color_fixed(
-            SHADOW_MAP_2D_NAME,
-            acacia_gpu::api::TextureFormat::R32Float,
-            256,
-            16,
-        );
+        b.write_color_fixed(SHADOW_MAP_2D_NAME, acacia_gpu::api::TextureFormat::R32Float, 256, 16);
     });
 
     let feature = LightRenderFeature2D::default();

@@ -6,9 +6,7 @@ use acacia_editor::{
     session::{InspectorFieldEdit, WorldAssetTarget},
     state::EditorPanelSnapshot,
 };
-use acacia_editor_host::{
-    game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle,
-};
+use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
@@ -50,11 +48,7 @@ fn field(event: &UiActionEvent, snapshot: &EditorPanelSnapshot) -> Option<Inspec
     InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot))
         .rows
         .into_iter()
-        .find(|row| {
-            Some(row.key.as_str()) == event.item_text_key()
-                && row.editable
-                && row.editor_kind == "asset"
-        })
+        .find(|row| Some(row.key.as_str()) == event.item_text_key() && row.editable && row.editor_kind == "asset")
 }
 
 #[derive(Clone, Default)]
@@ -155,8 +149,7 @@ impl AssetDrag {
             // Slint's viewport takes the drop without a highlight.
             (UiEventId::DragOver, UiEventPhase::Start) => {
                 self.hover(
-                    (capture.accepts(event, &model) && event.authored_id() != "world-input")
-                        .then_some(event.source()),
+                    (capture.accepts(event, &model) && event.authored_id() != "world-input").then_some(event.source()),
                 );
                 Some(Ok(()))
             }
@@ -209,12 +202,9 @@ fn drop_asset(
             })
         }
         "field-picker" => {
-            let stamp = field(event, model)
-                .ok_or("The field is unavailable.")?
-                .stamp;
-            session.command(move |session| {
-                session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&capture.asset))
-            })
+            let stamp = field(event, model).ok_or("The field is unavailable.")?.stamp;
+            session
+                .command(move |session| session.edit_inspector_field(&stamp, InspectorFieldEdit::Value(&capture.asset)))
         }
         "world-input" => {
             let rect = snapshot
@@ -242,8 +232,7 @@ fn drop_asset(
                 })
                 .ok_or("Editor viewport services are unavailable.")?;
             session.command(move |session| {
-                session
-                    .drop_asset_into_world(&capture.asset, WorldAssetTarget::Viewport { position })
+                session.drop_asset_into_world(&capture.asset, WorldAssetTarget::Viewport { position })
             })
         }
         _ => return Ok(()),

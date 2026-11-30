@@ -195,12 +195,7 @@ fn parse_video(bytes: &[u8], video: Element, budget: &mut Budget) -> Option<Disp
     geometry(fields)
 }
 
-fn parse_projection(
-    bytes: &[u8],
-    projection: Element,
-    budget: &mut Budget,
-    fields: &mut VideoFields,
-) -> Option<()> {
+fn parse_projection(bytes: &[u8], projection: Element, budget: &mut Budget, fields: &mut VideoFields) -> Option<()> {
     let mut cursor = projection.content;
     while cursor < projection.end {
         let child = element(bytes, cursor, projection.end, budget)?;
@@ -309,10 +304,7 @@ fn read_uint(bytes: &[u8], element: Element) -> Option<u64> {
     if data.is_empty() || data.len() > 8 {
         return None;
     }
-    Some(
-        data.iter()
-            .fold(0u64, |value, byte| (value << 8) | u64::from(*byte)),
-    )
+    Some(data.iter().fold(0u64, |value, byte| (value << 8) | u64::from(*byte)))
 }
 
 fn read_float(bytes: &[u8], element: Element) -> Option<f64> {

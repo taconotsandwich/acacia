@@ -71,16 +71,14 @@ fn a_bundle_without_its_editor_names_where_it_looked() {
 fn editor_package_manifest_uses_outer_contents_for_helper_app() {
     let temp = tempfile::tempdir().unwrap();
     let bundle = installed(Bundle::macos(temp.path().join("Acacia.app/Contents")));
-    let editor = temp.path().join(
-        "Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app",
-    );
+    let editor = temp
+        .path()
+        .join("Acacia.app/Contents/Library/Helpers/Renamed Editor.app/Contents/MacOS/acacia-editor-app");
     let expected = write_editor_manifest(&bundle.resources_dir(), "test", &[]);
     write_empty(&editor);
 
     assert_eq!(
-        load_editor_package_manifest_for_executable(&editor)
-            .unwrap()
-            .unwrap(),
+        load_editor_package_manifest_for_executable(&editor).unwrap().unwrap(),
         expected
     );
 }
@@ -93,10 +91,7 @@ fn a_cargo_built_editor_has_no_package_manifest() {
     write_empty(&editor);
     write_editor_manifest(&bin_dir, "core", &[]);
 
-    assert_eq!(
-        load_editor_package_manifest_for_executable(&editor).unwrap(),
-        None
-    );
+    assert_eq!(load_editor_package_manifest_for_executable(&editor).unwrap(), None);
 }
 
 #[test]
@@ -120,13 +115,9 @@ fn the_editor_starts_on_the_chosen_graphics_backend() {
     let store = LauncherStore::at(temp.path().join("state"));
     let project = temp.path().join("project");
     fs::create_dir_all(&project).unwrap();
-    let plan =
-        launch_plan_with_editor(&store, project.clone(), temp.path().join("editor")).unwrap();
+    let plan = launch_plan_with_editor(&store, project.clone(), temp.path().join("editor")).unwrap();
 
-    for (backend, value) in [
-        (GraphicsBackend::Native, "native"),
-        (GraphicsBackend::Wgpu, "wgpu"),
-    ] {
+    for (backend, value) in [(GraphicsBackend::Native, "native"), (GraphicsBackend::Wgpu, "wgpu")] {
         let command = editor_command(&plan, backend);
         let envs = command
             .get_envs()
@@ -166,10 +157,7 @@ fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
 
     let err = launch_plan_with_editor(&store, project, editor).unwrap_err();
 
-    assert!(matches!(
-        err,
-        LauncherError::UnsupportedEditorPackages { .. }
-    ));
+    assert!(matches!(err, LauncherError::UnsupportedEditorPackages { .. }));
     assert!(err.to_string().contains("acacia-rendering3d"));
 }
 
@@ -179,14 +167,7 @@ fn delete_project_uses_trash_and_removes_records() {
     let store = LauncherStore::at(temp.path().join("state"));
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
-    let info = create_project_with_git(
-        &store,
-        &mut config,
-        "delete-me",
-        &profile_packages("3d"),
-        true,
-    )
-    .unwrap();
+    let info = create_project_with_git(&store, &mut config, "delete-me", &profile_packages("3d"), true).unwrap();
     let trash = MockTrash::new();
 
     delete_project(&store, &mut config, &info.path, &trash).unwrap();
@@ -202,14 +183,7 @@ fn unregister_project_removes_records_without_trashing() {
     let store = LauncherStore::at(temp.path().join("state"));
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
-    let info = create_project_with_git(
-        &store,
-        &mut config,
-        "unregister-me",
-        &profile_packages("3d"),
-        true,
-    )
-    .unwrap();
+    let info = create_project_with_git(&store, &mut config, "unregister-me", &profile_packages("3d"), true).unwrap();
 
     unregister_project(&store, &mut config, &info.path).unwrap();
 
@@ -224,9 +198,7 @@ fn unregister_project_rejects_a_project_with_a_running_session() {
     let store = LauncherStore::at(temp.path().join("state"));
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
-    let info =
-        create_project_with_git(&store, &mut config, "in-use", &profile_packages("3d"), true)
-            .unwrap();
+    let info = create_project_with_git(&store, &mut config, "in-use", &profile_packages("3d"), true).unwrap();
     config.active_sessions.push(EditorSession {
         project_path: info.path.clone(),
         pid: std::process::id(),
@@ -259,10 +231,7 @@ fn active_session_pid_reports_a_running_session_and_prunes_stale_ones() {
         pid: dead_pid,
     });
 
-    assert_eq!(
-        active_session_pid(&mut config, &running),
-        Some(std::process::id())
-    );
+    assert_eq!(active_session_pid(&mut config, &running), Some(std::process::id()));
     assert_eq!(active_session_pid(&mut config, &stale), None);
     assert_eq!(config.active_sessions.len(), 1);
 }
@@ -350,10 +319,7 @@ fn write_editor_log(dir: &Path, lines: &str) -> PathBuf {
 #[test]
 fn editor_startup_reports_ready_when_the_editor_says_the_project_opened() {
     let temp = tempfile::tempdir().unwrap();
-    let log_path = write_editor_log(
-        temp.path(),
-        "warming up\nACACIA_EDITOR_READY ok\nrendering\n",
-    );
+    let log_path = write_editor_log(temp.path(), "warming up\nACACIA_EDITOR_READY ok\nrendering\n");
     let mut child = running_editor_stub();
 
     let startup = wait_for_editor_startup(&log_path, 0, &mut child, Duration::from_millis(500));
@@ -416,12 +382,7 @@ fn editor_startup_ignores_the_verdict_a_previous_launch_left_in_the_log() {
     let log_path = write_editor_log(temp.path(), stale);
     let mut child = running_editor_stub();
 
-    let startup = wait_for_editor_startup(
-        &log_path,
-        stale.len() as u64,
-        &mut child,
-        Duration::from_millis(200),
-    );
+    let startup = wait_for_editor_startup(&log_path, stale.len() as u64, &mut child, Duration::from_millis(200));
 
     let _ = child.kill();
     let _ = child.wait();

@@ -1,6 +1,4 @@
-use crate::{
-    BindGroupLayoutDescriptor, BindingType, BufferBindingType, GraphicsCapabilities, RhiResult,
-};
+use crate::{BindGroupLayoutDescriptor, BindingType, BufferBindingType, GraphicsCapabilities, RhiResult};
 
 use super::super::common::limit;
 use super::shader::validate_stage_binding_limits;
@@ -34,34 +32,18 @@ pub fn validate_pipeline_layouts(
             }
         }
     }
-    if dynamic_uniform
-        > capabilities
-            .limits
-            .max_dynamic_uniform_buffers_per_pipeline_layout
-    {
+    if dynamic_uniform > capabilities.limits.max_dynamic_uniform_buffers_per_pipeline_layout {
         return Err(limit(
             "max_dynamic_uniform_buffers_per_pipeline_layout",
             u64::from(dynamic_uniform),
-            u64::from(
-                capabilities
-                    .limits
-                    .max_dynamic_uniform_buffers_per_pipeline_layout,
-            ),
+            u64::from(capabilities.limits.max_dynamic_uniform_buffers_per_pipeline_layout),
         ));
     }
-    if dynamic_storage
-        > capabilities
-            .limits
-            .max_dynamic_storage_buffers_per_pipeline_layout
-    {
+    if dynamic_storage > capabilities.limits.max_dynamic_storage_buffers_per_pipeline_layout {
         return Err(limit(
             "max_dynamic_storage_buffers_per_pipeline_layout",
             u64::from(dynamic_storage),
-            u64::from(
-                capabilities
-                    .limits
-                    .max_dynamic_storage_buffers_per_pipeline_layout,
-            ),
+            u64::from(capabilities.limits.max_dynamic_storage_buffers_per_pipeline_layout),
         ));
     }
     let non_sampler_bindings = layouts

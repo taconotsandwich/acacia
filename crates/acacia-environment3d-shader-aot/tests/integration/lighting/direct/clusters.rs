@@ -62,22 +62,16 @@ struct Cluster {
 /// Every cluster of `grid` over a `width` x `height` `hdr`.
 fn clusters(grid: &ClusterGrid, width: u32, height: u32) -> Vec<Cluster> {
     const STEPS: u32 = 4;
-    let fractions = (0..=STEPS)
-        .map(|i| i as f32 / STEPS as f32)
-        .collect::<Vec<_>>();
+    let fractions = (0..=STEPS).map(|i| i as f32 / STEPS as f32).collect::<Vec<_>>();
     let tile = grid.tile_size as f32;
     let span = (grid.far - grid.near) / grid.slices as f32;
     let mut clusters = Vec::new();
     for slice in 0..grid.slices {
-        let depths = [
-            grid.near + span * slice as f32,
-            grid.near + span * (slice + 1) as f32,
-        ];
+        let depths = [grid.near + span * slice as f32, grid.near + span * (slice + 1) as f32];
         for y in 0..grid.tiles[1] {
             for x in 0..grid.tiles[0] {
                 let point = |u: f32, v: f32, w: f32| {
-                    let (origin, step) =
-                        view_ray((x as f32 + u) * tile, (y as f32 + v) * tile, width, height);
+                    let (origin, step) = view_ray((x as f32 + u) * tile, (y as f32 + v) * tile, width, height);
                     origin + step * (depths[0] + (depths[1] - depths[0]) * w)
                 };
                 let mut corners = Vec::new();
@@ -222,14 +216,7 @@ fn light_clusters_list_point_lights_behind_the_camera() {
     for config in configs() {
         // What the light adds to the wall with and without the clusters.
         let added_by = [true, false].map(|clustered| {
-            let mut scene = LitScene::new(
-                &gpu,
-                &shaders,
-                Config {
-                    clustered,
-                    ..config
-                },
-            );
+            let mut scene = LitScene::new(&gpu, &shaders, Config { clustered, ..config });
             scene.paint(FINISHES[0].material());
             let unlit = scene.render();
             let entity = scene.spawn(light.clone(), transform);

@@ -25,9 +25,7 @@ pub struct AudioRecordingOptions {
 
 impl Default for AudioRecordingOptions {
     fn default() -> Self {
-        Self {
-            max_frames: 2_880_000,
-        }
+        Self { max_frames: 2_880_000 }
     }
 }
 
@@ -180,17 +178,13 @@ impl Writer {
             .next_frame
             .map_or(0, |next| timestamp.source_frame.saturating_sub(next));
         if timestamp.discontinuous || gap != 0 || timestamp.dropped_frames != 0 {
-            self.progress
-                .discontinuities
-                .fetch_add(1, Ordering::Relaxed);
+            self.progress.discontinuities.fetch_add(1, Ordering::Relaxed);
         }
         self.progress
             .dropped_frames
             .fetch_add(gap.max(timestamp.dropped_frames), Ordering::Relaxed);
         let remaining = u64::from(self.max_frames).saturating_sub(self.written_frames) as usize;
-        let room = frames
-            .min(self.producer.slots() / self.channels)
-            .min(remaining);
+        let room = frames.min(self.producer.slots() / self.channels).min(remaining);
         let accepted = expected.map_or(room, |expected| expected.accepted.min(room));
         let count = accepted * self.channels;
         let (_, rest) = self.producer.push_partial_slice(&samples[..count]);
@@ -260,10 +254,7 @@ pub fn start_with_capacity(
     memory: Option<&acacia_audio_core::AudioMemory>,
 ) -> Result<(Tap, AudioRecording), AudioError> {
     super::validate_format(format)?;
-    let layout = layout.map_or_else(
-        || acacia_audio_core::SpeakerLayout::for_channels(format.channels),
-        Ok,
-    )?;
+    let layout = layout.map_or_else(|| acacia_audio_core::SpeakerLayout::for_channels(format.channels), Ok)?;
     let samples = validate(format, options, &layout, capacity)?;
     let reservations = memory::Reservations::new(
         memory,

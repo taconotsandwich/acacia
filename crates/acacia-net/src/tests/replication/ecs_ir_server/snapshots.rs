@@ -73,13 +73,7 @@ fn journal_and_reference_owner_mutations_emit_full_selected_script_snapshots() {
         }],
     };
     let unchanged = server
-        .emit(
-            &mut fixture.world,
-            &fixture.catalog,
-            &[peer],
-            &bridge,
-            &mutations,
-        )
+        .emit(&mut fixture.world, &fixture.catalog, &[peer], &bridge, &mutations)
         .unwrap();
     assert!(unchanged.journal_covered());
     assert_eq!(unchanged.retained_chunks(), 0);
@@ -87,13 +81,7 @@ fn journal_and_reference_owner_mutations_emit_full_selected_script_snapshots() {
 
     set_health(&mut fixture, 121);
     server
-        .emit(
-            &mut fixture.world,
-            &fixture.catalog,
-            &[peer],
-            &bridge,
-            &mutations,
-        )
+        .emit(&mut fixture.world, &fixture.catalog, &[peer], &bridge, &mutations)
         .unwrap();
     let (_, EcsIrMessage::Snapshot(batch)) = take_message(&bridge) else {
         panic!("expected script mutation snapshot")
@@ -101,8 +89,7 @@ fn journal_and_reference_owner_mutations_emit_full_selected_script_snapshots() {
     assert!(batch.spawns().is_empty());
     assert_eq!(batch.scripts().len(), 1);
 
-    let reference_owner =
-        OwnerKey::reference(entity_bits(fixture.entity), 99, 100, 101, 1).unwrap();
+    let reference_owner = OwnerKey::reference(entity_bits(fixture.entity), 99, 100, 101, 1).unwrap();
     let mutations = ScriptMutationBatch {
         full_resync_required: false,
         owner_resyncs: vec![reference_owner],
@@ -110,13 +97,7 @@ fn journal_and_reference_owner_mutations_emit_full_selected_script_snapshots() {
     };
     set_health(&mut fixture, 122);
     server
-        .emit(
-            &mut fixture.world,
-            &fixture.catalog,
-            &[peer],
-            &bridge,
-            &mutations,
-        )
+        .emit(&mut fixture.world, &fixture.catalog, &[peer], &bridge, &mutations)
         .unwrap();
     let (_, EcsIrMessage::Snapshot(batch)) = take_message(&bridge) else {
         panic!("expected reference-owner snapshot")
@@ -128,15 +109,9 @@ fn journal_and_reference_owner_mutations_emit_full_selected_script_snapshots() {
 fn stale_attachment_mutations_do_not_dirty_replacement_storage() {
     let mut fixture = fixture();
     let stale_owner = script_owner(&fixture, fixture.entity);
-    let replacement_slot = ScriptSlot::new(
-        GCHandle(99),
-        entity_bits(fixture.entity),
-        CallbackMask::NONE,
-    );
+    let replacement_slot = ScriptSlot::new(GCHandle(99), entity_bits(fixture.entity), CallbackMask::NONE);
     let scripts = fixture.world.resource_mut::<ManagedScriptStore>();
-    scripts
-        .remove(fixture.entity, ScriptTypeId(SCRIPT_TYPE_ID))
-        .unwrap();
+    scripts.remove(fixture.entity, ScriptTypeId(SCRIPT_TYPE_ID)).unwrap();
     scripts
         .insert(
             fixture.entity,
@@ -164,9 +139,7 @@ fn stale_attachment_mutations_do_not_dirty_replacement_storage() {
         fields: Vec::new(),
     };
     assert_eq!(
-        collect_dirty_scripts(&live, &fixture.catalog, &current)
-            .unwrap()
-            .len(),
+        collect_dirty_scripts(&live, &fixture.catalog, &current).unwrap().len(),
         1
     );
 }
@@ -297,14 +270,8 @@ fn unchanged_membership_is_compared_once_and_many_peers_take_constant_work() {
 
     assert_eq!(unchanged.retained_chunks(), 0);
     assert_eq!(server.last_emit_work.membership_rebuilds, 0);
-    assert_eq!(
-        server.last_emit_work.membership_entity_keys_compared,
-        script_count
-    );
-    assert_eq!(
-        server.last_emit_work.membership_script_keys_compared,
-        script_count
-    );
+    assert_eq!(server.last_emit_work.membership_entity_keys_compared, script_count);
+    assert_eq!(server.last_emit_work.membership_script_keys_compared, script_count);
     assert_eq!(server.last_emit_work.fast_path_peers, peers.len());
     assert_eq!(server.last_emit_work.peer_membership_keys_walked, 0);
     assert_eq!(server.last_emit_work.peer_snapshot_candidates_walked, 0);
@@ -338,33 +305,17 @@ fn dirty_subset_uses_cached_ranks_without_per_peer_full_order_scans() {
         fields: Vec::new(),
     };
     let report = server
-        .emit(
-            &mut fixture.world,
-            &fixture.catalog,
-            &peers,
-            &bridge,
-            &dirty,
-        )
+        .emit(&mut fixture.world, &fixture.catalog, &peers, &bridge, &dirty)
         .unwrap();
 
     assert_eq!(report.retained_chunks(), peers.len());
-    assert_eq!(
-        server.last_emit_work.membership_script_keys_compared,
-        script_count
-    );
+    assert_eq!(server.last_emit_work.membership_script_keys_compared, script_count);
     assert_eq!(server.last_emit_work.peer_membership_keys_walked, 0);
-    assert_eq!(
-        server.last_emit_work.peer_snapshot_candidates_walked,
-        peers.len()
-    );
+    assert_eq!(server.last_emit_work.peer_snapshot_candidates_walked, peers.len());
     assert_eq!(server.last_emit_work.snapshot_materializations, 1);
     let batches = drain_snapshot_batches(&bridge);
     assert_eq!(batches.len(), peers.len());
-    assert!(
-        batches
-            .iter()
-            .all(|(_, batch)| snapshot_keys(batch).len() == 1)
-    );
+    assert!(batches.iter().all(|(_, batch)| snapshot_keys(batch).len() == 1));
 }
 
 #[test]
@@ -440,11 +391,7 @@ fn saturated_initial_and_dirty_scans_reach_every_suffix_for_every_peer() {
     let mut fixture = fixture_with_count(script_count);
     let peers = [ConnectionId(7), ConnectionId(8)];
     let filler_peers = (100..116).map(ConnectionId).collect::<Vec<_>>();
-    let connected_peers = peers
-        .iter()
-        .chain(&filler_peers)
-        .copied()
-        .collect::<Vec<_>>();
+    let connected_peers = peers.iter().chain(&filler_peers).copied().collect::<Vec<_>>();
     let bridge = bridge_with(&connected_peers);
     let mut server = EcsIrServerReplication::new();
 
@@ -471,29 +418,15 @@ fn saturated_initial_and_dirty_scans_reach_every_suffix_for_every_peer() {
 
     let entities = fixture.entities.clone();
     for (index, entity) in entities.iter().copied().enumerate() {
-        set_entity_health(
-            &mut fixture,
-            entity,
-            i32::try_from(index).unwrap() + 100_000,
-        );
+        set_entity_health(&mut fixture, entity, i32::try_from(index).unwrap() + 100_000);
     }
     let dirty = ScriptMutationBatch {
         full_resync_required: false,
-        owner_resyncs: entities
-            .iter()
-            .map(|entity| script_owner(&fixture, *entity))
-            .collect(),
+        owner_resyncs: entities.iter().map(|entity| script_owner(&fixture, *entity)).collect(),
         fields: Vec::new(),
     };
-    let (dirty_seen, dirty_order) = run_saturated_phase(
-        &mut fixture,
-        &mut server,
-        &bridge,
-        &peers,
-        &filler_peers,
-        &dirty,
-        true,
-    );
+    let (dirty_seen, dirty_order) =
+        run_saturated_phase(&mut fixture, &mut server, &bridge, &peers, &filler_peers, &dirty, true);
     assert!(dirty_order.len() >= 2);
     assert_ne!(dirty_order[0], dirty_order[1]);
     for peer in peers {
@@ -556,11 +489,7 @@ fn reference_identities_reuse_across_scripts_and_reset_for_owner_or_despawn() {
     let state = &identities.entities[&network_entity];
     assert_eq!(state.assignments.len(), 1);
     assert_eq!(identities.total_assignments, 1);
-    assert!(
-        state
-            .assignments
-            .contains_key(&(replacement_table.owner(), source))
-    );
+    assert!(state.assignments.contains_key(&(replacement_table.owner(), source)));
 
     identities.retain_entities(&BTreeSet::new());
     assert!(identities.entities.is_empty());
@@ -586,8 +515,7 @@ fn reference_identity_state_enforces_the_per_entity_bound() {
         identities.network_id_for(
             network_entity,
             table.owner(),
-            ReferenceId::new(u64::try_from(MAX_NETWORK_REFERENCES_PER_ENTITY).unwrap() + 1,)
-                .unwrap(),
+            ReferenceId::new(u64::try_from(MAX_NETWORK_REFERENCES_PER_ENTITY).unwrap() + 1,).unwrap(),
         ),
         Err(EcsIrServerError::ReferenceIdentityCapacity {
             entity: network_entity,
@@ -602,11 +530,7 @@ fn reference_identity_allocator_reports_exhaustion_without_panicking() {
     let reference_schema = FieldMapResource::from_entries(vec![field_entry()]).reference_schema();
     let table = ScriptReferenceTable::new(reference_schema);
     let mut identities = ServerReferenceIdentities::default();
-    identities
-        .entities
-        .entry(network_entity)
-        .or_default()
-        .next_network_id = NonZeroU64::new(MAX_NETWORK_REFERENCE_ID);
+    identities.entities.entry(network_entity).or_default().next_network_id = NonZeroU64::new(MAX_NETWORK_REFERENCE_ID);
 
     assert_eq!(
         identities
@@ -617,8 +541,6 @@ fn reference_identity_allocator_reports_exhaustion_without_panicking() {
     );
     assert_eq!(
         identities.network_id_for(network_entity, table.owner(), ReferenceId::new(2).unwrap(),),
-        Err(EcsIrServerError::ReferenceIdentityExhausted {
-            entity: network_entity,
-        })
+        Err(EcsIrServerError::ReferenceIdentityExhausted { entity: network_entity })
     );
 }

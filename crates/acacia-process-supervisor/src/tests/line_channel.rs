@@ -52,9 +52,7 @@ fn a_spawned_child_speaks_over_one_socket_that_ends_when_this_side_closes() {
 #[cfg(unix)]
 fn final_partial_frame_is_returned_for_the_callers_protocol_validation() {
     let mut command = Command::new("/bin/sh");
-    command
-        .arg("-c")
-        .arg("IFS= read -r request; printf 'partial'; exit 0");
+    command.arg("-c").arg("IFS= read -r request; printf 'partial'; exit 0");
     let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(2)).unwrap();
     assert_eq!(
         channel.exchange("request\n".to_owned()).unwrap(),
@@ -102,11 +100,7 @@ fn a_one_way_frame_never_waits_on_the_child() {
 
 #[test]
 fn unterminated_response_flood_is_bounded_and_retires_the_channel() {
-    let mut channel = LineChannel::over_transport(
-        std::io::repeat(b'x'),
-        std::io::sink(),
-        Duration::from_secs(2),
-    );
+    let mut channel = LineChannel::over_transport(std::io::repeat(b'x'), std::io::sink(), Duration::from_secs(2));
     let failure = channel.exchange("request\n".to_owned()).unwrap_err();
     assert!(
         failure.contains("response frame exceeded the 16777216-byte limit"),
@@ -125,9 +119,7 @@ fn socket_cancellation_closes_both_directions_and_joins_the_reader() {
     let trigger = canceled.clone();
     let peer = std::thread::spawn(move || {
         let (socket, _) = listener.accept().unwrap();
-        socket
-            .set_read_timeout(Some(Duration::from_secs(2)))
-            .unwrap();
+        socket.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
         let mut reader = BufReader::new(socket);
         let mut request = String::new();
         reader.read_line(&mut request).unwrap();
@@ -159,10 +151,7 @@ fn socket_deadline_interrupts_a_blocked_writer_without_a_child_process() {
     let failure = channel.exchange("x".repeat(16 * 1024 * 1024)).unwrap_err();
     release.send(()).unwrap();
     peer.join().unwrap();
-    assert!(
-        failure.contains("did not answer within 100 ms"),
-        "{failure}"
-    );
+    assert!(failure.contains("did not answer within 100 ms"), "{failure}");
     assert!(!failure.contains("cleanup failed"), "{failure}");
     assert!(channel.close(None).is_ok());
 }

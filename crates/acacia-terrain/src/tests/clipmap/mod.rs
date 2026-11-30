@@ -121,14 +121,8 @@ fn invalid_input_returns_fully_zeroed_state() {
         compute_clipmap_state(Vec2::ZERO, 4, 64, -1.0),
     ] {
         assert!(invalid.rings.is_empty());
-        assert_eq!(
-            invalid.levels, 0,
-            "levels should be zeroed on invalid input"
-        );
-        assert_eq!(
-            invalid.base_resolution, 0,
-            "base_resolution should be zeroed"
-        );
+        assert_eq!(invalid.levels, 0, "levels should be zeroed on invalid input");
+        assert_eq!(invalid.base_resolution, 0, "base_resolution should be zeroed");
     }
 }
 

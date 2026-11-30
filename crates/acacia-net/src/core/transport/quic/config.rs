@@ -62,10 +62,8 @@ pub(super) const AUTH_ACK_REJECTED: u8 = 1;
 /// W10 M3: minimum interval between "inbound channel full" warnings per
 /// connection. Without rate limiting an overloaded engine could burn the
 /// log with one warning per dropped frame.
-pub(super) const INBOUND_OVERFLOW_WARN_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(1);
-pub(super) const ADMISSION_OVERFLOW_WARN_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(1);
+pub(super) const INBOUND_OVERFLOW_WARN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
+pub(super) const ADMISSION_OVERFLOW_WARN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
 
 pub(super) const SERVER_BUSY_CLOSE_CODE: u32 = 3;
 pub(super) const SERVER_BUSY_REASON: &[u8] = b"server connection capacity reached";
@@ -123,8 +121,7 @@ fn validate_server_name(server_name: impl Into<String>) -> Result<String, QuicCo
     if server_name.len() > MAX_SERVER_NAME_BYTES {
         return Err(QuicConfigError::ServerNameTooLong);
     }
-    ServerName::try_from(server_name.clone())
-        .map_err(|error| QuicConfigError::InvalidServerName(error.to_string()))?;
+    ServerName::try_from(server_name.clone()).map_err(|error| QuicConfigError::InvalidServerName(error.to_string()))?;
     Ok(server_name)
 }
 
@@ -196,10 +193,7 @@ impl std::fmt::Debug for QuicServerIdentity {
 impl QuicServerIdentity {
     /// Construct a server identity from a leaf-first DER certificate chain
     /// and a PKCS#8, PKCS#1, or SEC1 DER private key.
-    pub fn from_der(
-        certificate_chain_der: Vec<Vec<u8>>,
-        private_key_der: Vec<u8>,
-    ) -> Result<Self, QuicConfigError> {
+    pub fn from_der(certificate_chain_der: Vec<Vec<u8>>, private_key_der: Vec<u8>) -> Result<Self, QuicConfigError> {
         // Wrap the moved secret before any fallible validation so every
         // return path, including an invalid certificate chain, wipes it.
         let private_key_der = SecretPrivateKeyDer::new(private_key_der);
@@ -255,10 +249,7 @@ impl QuicClientTrust {
 
     /// Verify against caller-provided DER trust anchors and the expected DNS
     /// name or IP address.
-    pub fn custom_roots(
-        server_name: impl Into<String>,
-        roots_der: Vec<Vec<u8>>,
-    ) -> Result<Self, QuicConfigError> {
+    pub fn custom_roots(server_name: impl Into<String>, roots_der: Vec<Vec<u8>>) -> Result<Self, QuicConfigError> {
         validate_certificates(&roots_der)?;
         Ok(Self {
             server_name: validate_server_name(server_name)?,
@@ -314,10 +305,7 @@ impl std::fmt::Debug for QuicEndpointConfig {
 impl QuicEndpointConfig {
     /// Configure an authoritative server with required application
     /// authentication.
-    pub fn server_authenticated(
-        identity: QuicServerIdentity,
-        authenticator: Arc<dyn AuthHandler>,
-    ) -> Self {
+    pub fn server_authenticated(identity: QuicServerIdentity, authenticator: Arc<dyn AuthHandler>) -> Self {
         Self {
             server_identity: Some(identity),
             client_trust: None,
@@ -383,8 +371,7 @@ impl QuicLocalDevelopmentIdentity {
             .map_err(|error| QuicConfigError::DevelopmentIdentity(error.to_string()))?;
         let certificate_der = certified.cert.der().to_vec();
         let private_key_der = certified.signing_key.serialize_der();
-        let identity =
-            QuicServerIdentity::from_der(vec![certificate_der.clone()], private_key_der)?;
+        let identity = QuicServerIdentity::from_der(vec![certificate_der.clone()], private_key_der)?;
         let trust = QuicClientTrust::pinned_certificate(server_name.clone(), certificate_der)?;
         Ok(Self {
             server_name,

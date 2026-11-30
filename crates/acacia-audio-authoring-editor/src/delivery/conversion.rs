@@ -2,8 +2,7 @@
 //! build targets that encode differently. The importer does the encoding.
 
 use acacia_audio::{
-    AudioCodec, AudioConversionProfile, AudioConversionSettings, AudioConversionTarget,
-    CONVERSION_TARGETS,
+    AudioCodec, AudioConversionProfile, AudioConversionSettings, AudioConversionTarget, CONVERSION_TARGETS,
 };
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
@@ -37,9 +36,7 @@ audio_panel! {
 
 /// The text of a new profile named `name`, which encodes every target alike.
 pub fn conversion_template(name: &str) -> String {
-    format!(
-        "type = \"{CONVERSION_DATA_TYPE}\"\nname = \"{name}\"\n\n[settings]\ncodec = \"Opus\"\n"
-    )
+    format!("type = \"{CONVERSION_DATA_TYPE}\"\nname = \"{name}\"\n\n[settings]\ncodec = \"Opus\"\n")
 }
 
 fn unknown_target(target: &str) -> String {
@@ -67,9 +64,7 @@ fn parse_optional<T: std::str::FromStr>(text: &str, what: &str) -> Result<Option
     if text.is_empty() {
         return Ok(None);
     }
-    text.parse()
-        .map(Some)
-        .map_err(|_| format!("'{text}' is not {what}."))
+    text.parse().map(Some).map_err(|_| format!("'{text}' is not {what}."))
 }
 
 fn optional_text<T: ToString>(value: Option<T>) -> String {
@@ -84,9 +79,7 @@ pub fn target_lines(profile: &AudioConversionProfile) -> String {
             let settings = profile.settings_for(target);
             let channels = settings
                 .channels
-                .map_or("source channels".to_owned(), |channels| {
-                    format!("{channels} channels")
-                });
+                .map_or("source channels".to_owned(), |channels| format!("{channels} channels"));
             let rate = settings
                 .sample_rate
                 .map_or("source rate".to_owned(), |rate| format!("{rate} Hz"));

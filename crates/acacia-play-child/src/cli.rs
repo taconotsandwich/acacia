@@ -48,9 +48,7 @@ impl Command {
         I: IntoIterator,
         I::Item: Into<OsString>,
     {
-        let mut args = args
-            .into_iter()
-            .map(|argument| -> OsString { argument.into() });
+        let mut args = args.into_iter().map(|argument| -> OsString { argument.into() });
         let Some(first) = args.next() else {
             return Ok(Self::Serve);
         };
@@ -68,9 +66,7 @@ impl Command {
         };
         match args.next() {
             Some(extra) => Err(ArgError::Unexpected(extra)),
-            None if first == EMIT_SCRIPT_MANIFESTS => {
-                Ok(Self::EmitScriptManifests(PathBuf::from(path)))
-            }
+            None if first == EMIT_SCRIPT_MANIFESTS => Ok(Self::EmitScriptManifests(PathBuf::from(path))),
             None => Ok(Self::EmitEditorDeclarations(PathBuf::from(path))),
         }
     }

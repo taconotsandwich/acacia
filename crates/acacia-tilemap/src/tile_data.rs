@@ -20,8 +20,7 @@ const OCCUPIED_BIT: u64 = 1 << 32;
 const FLIP_HORIZONTAL_BIT: u64 = 1 << 33;
 const FLIP_VERTICAL_BIT: u64 = 1 << 34;
 const FLIP_DIAGONAL_BIT: u64 = 1 << 35;
-const VALID_BITS: u64 =
-    u32::MAX as u64 | OCCUPIED_BIT | FLIP_HORIZONTAL_BIT | FLIP_VERTICAL_BIT | FLIP_DIAGONAL_BIT;
+const VALID_BITS: u64 = u32::MAX as u64 | OCCUPIED_BIT | FLIP_HORIZONTAL_BIT | FLIP_VERTICAL_BIT | FLIP_DIAGONAL_BIT;
 
 #[cfg(feature = "render")]
 pub(crate) const GPU_OCCUPIED: u32 = 1 << 3;
@@ -45,12 +44,7 @@ impl TileCell {
         Self(tile_id as u64 | OCCUPIED_BIT)
     }
 
-    pub const fn transformed(
-        tile_id: u32,
-        flip_horizontal: bool,
-        flip_vertical: bool,
-        flip_diagonal: bool,
-    ) -> Self {
+    pub const fn transformed(tile_id: u32, flip_horizontal: bool, flip_vertical: bool, flip_diagonal: bool) -> Self {
         let mut raw = tile_id as u64 | OCCUPIED_BIT;
         if flip_horizontal {
             raw |= FLIP_HORIZONTAL_BIT;
@@ -223,12 +217,11 @@ impl TryFrom<RawTileData> for TileData {
     fn try_from(payload: RawTileData) -> Result<Self, Self::Error> {
         let [x, y] = payload.bounds_min;
         let [width, height] = payload.bounds_size;
-        let bounds =
-            RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)).ok_or_else(|| {
-                decode_error(format!(
-                    "TileData bounds ({x}, {y}, {width}, {height}) are not representable"
-                ))
-            })?;
+        let bounds = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)).ok_or_else(|| {
+            decode_error(format!(
+                "TileData bounds ({x}, {y}, {width}, {height}) are not representable"
+            ))
+        })?;
         if payload.tiles.len() != bounds.cell_count() {
             return Err(decode_error(format!(
                 "TileData holds {} cells but its bounds {bounds} hold {}",
@@ -238,9 +231,7 @@ impl TryFrom<RawTileData> for TileData {
         }
         let mut tiles = Vec::with_capacity(payload.tiles.len());
         for (index, payload_cell) in payload.tiles.into_iter().enumerate() {
-            let raw = payload_cell.map_or(0, |cell| {
-                u64::from(cell.tile_id) | (u64::from(cell.flags) << 32)
-            });
+            let raw = payload_cell.map_or(0, |cell| u64::from(cell.tile_id) | (u64::from(cell.flags) << 32));
             let error_kind = if raw & !VALID_BITS != 0 {
                 Some(TileDataDecodeErrorKind::ReservedBits)
             } else if raw & OCCUPIED_BIT == 0 && raw != 0 {
@@ -255,9 +246,7 @@ impl TryFrom<RawTileData> for TileData {
                         "contains tile data or transforms without the occupied bit"
                     }
                 };
-                return Err(decode_error(format!(
-                    "TileData cell {index} {reason}: {raw:#018x}"
-                )));
+                return Err(decode_error(format!("TileData cell {index} {reason}: {raw:#018x}")));
             }
             tiles.push(TileCell(raw));
         }
@@ -314,9 +303,7 @@ impl TileData {
 
     /// Tile at `cell`. Cells outside the bounds read as an empty cell.
     pub fn get_tile(&self, cell: IVec2) -> TileCell {
-        self.bounds
-            .index_of(cell)
-            .map_or(TileCell::EMPTY, |i| self.tiles[i])
+        self.bounds.index_of(cell).map_or(TileCell::EMPTY, |i| self.tiles[i])
     }
 
     /// Set the tile at `cell` and report whether the cell changed. A tile
@@ -328,13 +315,10 @@ impl TileData {
             if tile.is_empty() {
                 return Ok(false);
             }
-            let bounds = self
-                .bounds
-                .encapsulate(cell)
-                .ok_or(TilemapBoundsError::Overflow {
-                    bounds: self.bounds,
-                    cell,
-                })?;
+            let bounds = self.bounds.encapsulate(cell).ok_or(TilemapBoundsError::Overflow {
+                bounds: self.bounds,
+                cell,
+            })?;
             self.resize_bounds(bounds)?;
         }
         let i = self
@@ -385,8 +369,8 @@ impl TileData {
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, TileDataDecodeError> {
-        let payload: RawTileData = typed_payload::decode(Self::TYPE_NAME, bytes)
-            .map_err(|error| decode_error(error.to_string()))?;
+        let payload: RawTileData =
+            typed_payload::decode(Self::TYPE_NAME, bytes).map_err(|error| decode_error(error.to_string()))?;
         payload.try_into()
     }
 }

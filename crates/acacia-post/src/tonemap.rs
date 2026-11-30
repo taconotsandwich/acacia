@@ -127,31 +127,24 @@ impl RenderFeature for TonemapFeature {
                     return;
                 };
 
-                let Ok(bind_group) =
-                    res.gpu
-                        .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                            label: Some("tonemap_bg"),
-                            layout: &fs_res.tonemap_bg_layout,
-                            entries: &[
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 0,
-                                    resource: acacia_gpu::api::BindingResource::TextureView(
-                                        hdr_view,
-                                    ),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 1,
-                                    resource: acacia_gpu::api::BindingResource::Sampler(
-                                        &fs_res.sampler,
-                                    ),
-                                },
-                                acacia_gpu::api::BindGroupEntry {
-                                    binding: 2,
-                                    resource: params_buffer.as_entire_binding(),
-                                },
-                            ],
-                        })
-                else {
+                let Ok(bind_group) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    label: Some("tonemap_bg"),
+                    layout: &fs_res.tonemap_bg_layout,
+                    entries: &[
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: acacia_gpu::api::BindingResource::TextureView(hdr_view),
+                        },
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 1,
+                            resource: acacia_gpu::api::BindingResource::Sampler(&fs_res.sampler),
+                        },
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 2,
+                            resource: params_buffer.as_entire_binding(),
+                        },
+                    ],
+                }) else {
                     tracing::warn!("tonemap: bind group creation failed");
                     return;
                 };

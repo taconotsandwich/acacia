@@ -132,12 +132,7 @@ fn open_lease(path: &Path) -> Result<File, CliError> {
     Ok(options.open(path)?)
 }
 
-fn validate_lease(
-    state: &Path,
-    state_identity: &Identity,
-    path: &Path,
-    file: &File,
-) -> Result<(), CliError> {
+fn validate_lease(state: &Path, state_identity: &Identity, path: &Path, file: &File) -> Result<(), CliError> {
     let named_state = std::fs::symlink_metadata(state)?;
     if !named_state.file_type().is_dir() || !state_identity.same_file(&Identity::at(state)?) {
         return Err(CliError::Other(format!(

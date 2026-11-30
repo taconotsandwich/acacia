@@ -10,9 +10,8 @@ fn attach_fires_awake_then_enable() {
         let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
         assert_eq!(status, StatusCode::Ok);
 
-        let expected_attachment_identity = scope.with_mut(|world| {
-            script_entry(world, acacia_core::Entity::from(entity), TYPE_ID).attachment_identity()
-        });
+        let expected_attachment_identity = scope
+            .with_mut(|world| script_entry(world, acacia_core::Entity::from(entity), TYPE_ID).attachment_identity());
         BIND_ATTACHMENTS.with(|entries| {
             assert_eq!(
                 entries.borrow().as_slice(),
@@ -29,26 +28,10 @@ fn attach_fires_awake_then_enable() {
             assert_eq!(order.borrow().as_slice(), ["bind", "awake", "enable"]);
         });
 
-        assert_eq!(
-            AWAKE_COUNT.with(|c| c.get()),
-            1,
-            "on_awake must fire once on attach"
-        );
-        assert_eq!(
-            ENABLE_COUNT.with(|c| c.get()),
-            1,
-            "on_enable must fire once on attach"
-        );
-        assert_eq!(
-            DISABLE_COUNT.with(|c| c.get()),
-            0,
-            "on_disable must not fire on attach"
-        );
-        assert_eq!(
-            DESTROY_COUNT.with(|c| c.get()),
-            0,
-            "on_destroy must not fire on attach"
-        );
+        assert_eq!(AWAKE_COUNT.with(|c| c.get()), 1, "on_awake must fire once on attach");
+        assert_eq!(ENABLE_COUNT.with(|c| c.get()), 1, "on_enable must fire once on attach");
+        assert_eq!(DISABLE_COUNT.with(|c| c.get()), 0, "on_disable must not fire on attach");
+        assert_eq!(DESTROY_COUNT.with(|c| c.get()), 0, "on_destroy must not fire on attach");
     })
     .expect("no world is bound");
 }
@@ -63,14 +46,10 @@ fn callback_free_attach_binds_identity_and_synchronizes_lifecycle_state() {
             StatusCode::Ok
         );
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
 
-        let attachment_identity = scope.with_mut(|world| {
-            script_entry(world, acacia_core::Entity::from(entity), TYPE_ID).attachment_identity()
-        });
+        let attachment_identity = scope
+            .with_mut(|world| script_entry(world, acacia_core::Entity::from(entity), TYPE_ID).attachment_identity());
         BIND_ATTACHMENTS.with(|entries| {
             assert_eq!(
                 entries.borrow().as_slice(),
@@ -112,18 +91,10 @@ fn disabled_neutralized_adoption_does_not_dispatch_enable() {
                 .expect("disabled placeholder insertion");
         });
         scope.with_mut(|world| {
-            acacia_scripting_core::managed_component::attach(
-                world,
-                native_entity,
-                ScriptTypeId::from(TYPE_ID),
-                false,
-            );
+            acacia_scripting_core::managed_component::attach(world, native_entity, ScriptTypeId::from(TYPE_ID), false);
         });
 
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
         scope.with_mut(|world| {
             assert!(!acacia_scripting_core::managed_component::is_enabled(
                 world,
@@ -131,8 +102,8 @@ fn disabled_neutralized_adoption_does_not_dispatch_enable() {
                 ScriptTypeId::from(TYPE_ID)
             ));
         });
-        let attachment_identity = scope
-            .with_mut(|world| script_entry(world, native_entity, TYPE_ID).attachment_identity());
+        let attachment_identity =
+            scope.with_mut(|world| script_entry(world, native_entity, TYPE_ID).attachment_identity());
         BIND_ATTACHMENTS.with(|entries| {
             assert_eq!(
                 entries.borrow().as_slice(),
@@ -185,9 +156,7 @@ fn attach_installs_authored_ecs_blob_before_awake() {
         let entity = acacia_entity_create();
         let mut pending = PendingScriptFields::default();
         pending.insert_authored_fields("TestScript".to_string(), authored_fields("speed = 3.5\n"));
-        scope.with_mut(|world| {
-            world.register_component::<PendingScriptFields>("PendingScriptFields")
-        });
+        scope.with_mut(|world| world.register_component::<PendingScriptFields>("PendingScriptFields"));
         scope.with_mut(|world| world.add_component(acacia_core::Entity::from(entity), pending));
 
         let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
@@ -206,9 +175,7 @@ fn attach_installs_authored_ecs_blob_before_awake() {
             "authored fixed storage must be installed before Awake"
         );
 
-        let blob = scope.with_mut(|world| {
-            script_fixed_fields(world, acacia_core::Entity::from(entity), TYPE_ID)
-        });
+        let blob = scope.with_mut(|world| script_fixed_fields(world, acacia_core::Entity::from(entity), TYPE_ID));
         assert_eq!(blob.len(), 4);
         assert_eq!(f32::from_le_bytes(blob.try_into().unwrap()), 3.5);
     })
@@ -263,8 +230,7 @@ fn attach_to_world_installs_native_defaults_before_awake() {
 
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
         let entity = acacia_entity_create();
-        let status = scope
-            .with_mut(|world| acacia_script_attach_to_world(world, entity, TYPE_ID, GC_HANDLE));
+        let status = scope.with_mut(|world| acacia_script_attach_to_world(world, entity, TYPE_ID, GC_HANDLE));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
             AWAKE_BLOB_BITS.with(|cell| cell.get()),
@@ -325,13 +291,8 @@ fn attach_hydrates_pending_dynamic_fields() {
 
         let entity = acacia_entity_create();
         let mut pending = PendingScriptFields::default();
-        pending.insert_authored_fields(
-            "TestScript".to_string(),
-            authored_fields("label = \"Spawned\"\n"),
-        );
-        scope.with_mut(|world| {
-            world.register_component::<PendingScriptFields>("PendingScriptFields")
-        });
+        pending.insert_authored_fields("TestScript".to_string(), authored_fields("label = \"Spawned\"\n"));
+        scope.with_mut(|world| world.register_component::<PendingScriptFields>("PendingScriptFields"));
         scope.with_mut(|world| world.add_component(acacia_core::Entity::from(entity), pending));
 
         let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);

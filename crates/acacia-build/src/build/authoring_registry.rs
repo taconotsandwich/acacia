@@ -42,68 +42,43 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     });
 
     #[cfg(feature = "acacia-rendering3d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-rendering3d"],
-        |registry| {
-            acacia_render3d::camera_serde::register_camera_descriptor(registry);
-            acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);
-            acacia_render3d::mesh_filter_serde::register_mesh_filter_descriptor(registry);
-            acacia_render3d::node_descriptors::register_skinned_mesh_renderer_descriptor(registry);
-            acacia_render3d::node_descriptors::register_billboard_renderer_descriptor(registry);
-            acacia_render3d::node_descriptors::register_decal_descriptor(registry);
-            acacia_light3d::node_descriptors::register_directional_light_descriptor(registry);
-            acacia_light3d::node_descriptors::register_point_light_descriptor(registry);
-            acacia_light3d::node_descriptors::register_spot_light_descriptor(registry);
-            acacia_light3d::register_probe_volume_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-rendering3d"], |registry| {
+        acacia_render3d::camera_serde::register_camera_descriptor(registry);
+        acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);
+        acacia_render3d::mesh_filter_serde::register_mesh_filter_descriptor(registry);
+        acacia_render3d::node_descriptors::register_skinned_mesh_renderer_descriptor(registry);
+        acacia_render3d::node_descriptors::register_billboard_renderer_descriptor(registry);
+        acacia_render3d::node_descriptors::register_decal_descriptor(registry);
+        acacia_light3d::node_descriptors::register_directional_light_descriptor(registry);
+        acacia_light3d::node_descriptors::register_point_light_descriptor(registry);
+        acacia_light3d::node_descriptors::register_spot_light_descriptor(registry);
+        acacia_light3d::register_probe_volume_descriptor(registry);
+    });
 
     #[cfg(feature = "acacia-rendering2d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-rendering2d"],
-        |registry| {
-            acacia_render2d::camera2d_serde::register_camera2d_descriptor(registry);
-            acacia_render2d::sprite_renderer_serde::register_sprite_renderer_descriptor(registry);
-            acacia_render2d::sort_serde::register_ysort_descriptor(registry);
-            acacia_render2d::sort_serde::register_isometric_sort_descriptor(registry);
-            acacia_render2d::sort_serde::register_parallax_layer_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-rendering2d"], |registry| {
+        acacia_render2d::camera2d_serde::register_camera2d_descriptor(registry);
+        acacia_render2d::sprite_renderer_serde::register_sprite_renderer_descriptor(registry);
+        acacia_render2d::sort_serde::register_ysort_descriptor(registry);
+        acacia_render2d::sort_serde::register_isometric_sort_descriptor(registry);
+        acacia_render2d::sort_serde::register_parallax_layer_descriptor(registry);
+    });
 
     #[cfg(feature = "acacia-animation2d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-animation2d"],
-        |registry| {
-            acacia_animation2d::node_descriptors::register_animator2d_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-animation2d"], |registry| {
+        acacia_animation2d::node_descriptors::register_animator2d_descriptor(registry);
+    });
 
     #[cfg(feature = "acacia-tilemap")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-tilemap"],
-        |registry| {
-            acacia_tilemap::register_tilemap_descriptor(registry);
-            acacia_tilemap::register_tilemap_animator_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-tilemap"], |registry| {
+        acacia_tilemap::register_tilemap_descriptor(registry);
+        acacia_tilemap::register_tilemap_animator_descriptor(registry);
+    });
 
     #[cfg(feature = "acacia-tilemap3d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-tilemap3d"],
-        |registry| {
-            acacia_tilemap::tilemap3d::register_tilemap3d_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-tilemap3d"], |registry| {
+        acacia_tilemap::tilemap3d::register_tilemap3d_descriptor(registry);
+    });
 
     #[cfg(feature = "acacia-ui")]
     register_owned(&mut registry, &mut owners, &["acacia-ui"], |registry| {
@@ -124,76 +99,44 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_audio::spatial::rooms::descriptors::register_audio_room_descriptor(registry);
         acacia_audio::spatial::rooms::descriptors::register_audio_portal_descriptor(registry);
         acacia_audio::spatial::rooms::descriptors::register_audio_surface_descriptor(registry);
-        acacia_audio::spatial::rooms::descriptors::register_multi_position_emitter_descriptor(
-            registry,
-        );
+        acacia_audio::spatial::rooms::descriptors::register_multi_position_emitter_descriptor(registry);
     });
 
     #[cfg(feature = "acacia-animation3d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-animation3d"],
-        |registry| {
-            acacia_animation3d::node_descriptors::register_animation_node_descriptors(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-animation3d"], |registry| {
+        acacia_animation3d::node_descriptors::register_animation_node_descriptors(registry);
+    });
 
     #[cfg(feature = "acacia-navigation2d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-navigation2d"],
-        |registry| {
-            acacia_navigation2d::register_navigation2d_node_descriptors(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-navigation2d"], |registry| {
+        acacia_navigation2d::register_navigation2d_node_descriptors(registry);
+    });
 
     #[cfg(feature = "acacia-navigation3d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-navigation3d"],
-        |registry| {
-            acacia_navigation3d::register_navigation3d_node_descriptors(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-navigation3d"], |registry| {
+        acacia_navigation3d::register_navigation3d_node_descriptors(registry);
+    });
 
     #[cfg(feature = "acacia-terrain3d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-terrain3d"],
-        |registry| {
-            acacia_terrain::register_terrain_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-terrain3d"], |registry| {
+        acacia_terrain::register_terrain_descriptor(registry);
+    });
 
     #[cfg(feature = "acacia-physics3d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-physics3d"],
-        |registry| {
-            acacia_physics3d::register_collider_descriptor(registry);
-            acacia_physics3d::register_collider_props_descriptor(registry);
-            acacia_physics3d::register_rigidbody_descriptor(registry);
-            acacia_physics3d::register_character_controller_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-physics3d"], |registry| {
+        acacia_physics3d::register_collider_descriptor(registry);
+        acacia_physics3d::register_collider_props_descriptor(registry);
+        acacia_physics3d::register_rigidbody_descriptor(registry);
+        acacia_physics3d::register_character_controller_descriptor(registry);
+    });
 
     #[cfg(feature = "acacia-physics2d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-physics2d"],
-        |registry| {
-            acacia_physics2d::register_rigidbody_descriptor_2d(registry);
-            acacia_physics2d::register_collider_props_descriptor_2d(registry);
-            acacia_physics2d::register_character_controller_descriptor_2d(registry);
-            acacia_physics2d::register_collider_descriptor_2d(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-physics2d"], |registry| {
+        acacia_physics2d::register_rigidbody_descriptor_2d(registry);
+        acacia_physics2d::register_collider_props_descriptor_2d(registry);
+        acacia_physics2d::register_character_controller_descriptor_2d(registry);
+        acacia_physics2d::register_collider_descriptor_2d(registry);
+    });
 
     #[cfg(feature = "acacia-cloth")]
     register_owned(&mut registry, &mut owners, &["acacia-cloth"], |registry| {
@@ -201,53 +144,33 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     });
 
     #[cfg(feature = "acacia-environment3d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-environment3d"],
-        |registry| {
-            acacia_environment::register_atmosphere_descriptor(registry);
-            acacia_environment::register_sky_cubemap_descriptor(registry);
-            acacia_environment::register_clouds_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-environment3d"], |registry| {
+        acacia_environment::register_atmosphere_descriptor(registry);
+        acacia_environment::register_sky_cubemap_descriptor(registry);
+        acacia_environment::register_clouds_descriptor(registry);
+    });
 
     // The 2D lights ship in their own package, not acacia-rendering2d.
     #[cfg(feature = "acacia-lighting2d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-lighting2d"],
-        |registry| {
-            acacia_light2d::node_descriptors::register_ambient_light2d_descriptor(registry);
-            acacia_light2d::node_descriptors::register_directional_light2d_descriptor(registry);
-            acacia_light2d::node_descriptors::register_point_light2d_descriptor(registry);
-            acacia_light2d::node_descriptors::register_shadow_caster2d_descriptor(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-lighting2d"], |registry| {
+        acacia_light2d::node_descriptors::register_ambient_light2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_directional_light2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_point_light2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_shadow_caster2d_descriptor(registry);
+    });
 
     // The vfx crate exposes a combined `register_emitter_descriptors`, but the
     // two dimensions live in distinct packages, so they register separately
     // here (each registers its CPU and GPU particle system).
     #[cfg(feature = "acacia-particles3d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-particles3d"],
-        |registry| {
-            acacia_particles3d::unstable::register_particle_system_3d_descriptors(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-particles3d"], |registry| {
+        acacia_particles3d::unstable::register_particle_system_3d_descriptors(registry);
+    });
 
     #[cfg(feature = "acacia-particles2d")]
-    register_owned(
-        &mut registry,
-        &mut owners,
-        &["acacia-particles2d"],
-        |registry| {
-            acacia_particles2d::unstable::register_particle_system_2d_descriptors(registry);
-        },
-    );
+    register_owned(&mut registry, &mut owners, &["acacia-particles2d"], |registry| {
+        acacia_particles2d::unstable::register_particle_system_2d_descriptors(registry);
+    });
 
     #[cfg(feature = "acacia-water")]
     register_owned(&mut registry, &mut owners, &["acacia-water"], |registry| {
@@ -261,11 +184,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     register_owned(
         &mut registry,
         &mut owners,
-        &[
-            "acacia-rendering2d",
-            "acacia-physics2d",
-            "acacia-navigation2d",
-        ],
+        &["acacia-rendering2d", "acacia-physics2d", "acacia-navigation2d"],
         |registry| {
             acacia_zone::register_zone2d_descriptor(registry);
         },
@@ -274,11 +193,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     register_owned(
         &mut registry,
         &mut owners,
-        &[
-            "acacia-rendering3d",
-            "acacia-physics3d",
-            "acacia-navigation3d",
-        ],
+        &["acacia-rendering3d", "acacia-physics3d", "acacia-navigation3d"],
         |registry| {
             acacia_zone::register_zone3d_descriptor(registry);
         },

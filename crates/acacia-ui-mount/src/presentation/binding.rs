@@ -13,9 +13,7 @@
 //! what it now shows.
 
 use acacia_core::AssetId;
-use acacia_ui_api::{
-    SELECTION_MODE_ATTRIBUTE, UiBindingId, UiCommandError, UiPropertyId, UiSelectionMode,
-};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiCommandError, UiPropertyId, UiSelectionMode};
 use acacia_ui_core::CompiledBindingKind;
 use acacia_ui_core::compiled::binding_selection_mode;
 
@@ -130,8 +128,7 @@ pub fn apply_presentation_bindings(
 ) -> Result<bool, UiCommandError> {
     let mut staged: Vec<(u32, UiBindingValue)> = Vec::with_capacity(updates.len());
     for update in updates {
-        let slot = validate(state, update.binding, &update.value)
-            .map_err(|_| UiCommandError::TransactionRejected)?;
+        let slot = validate(state, update.binding, &update.value).map_err(|_| UiCommandError::TransactionRejected)?;
         match staged.iter_mut().find(|(known, _)| *known == slot) {
             Some(entry) => entry.1 = update.value.clone(),
             None => staged.push((slot, update.value.clone())),
@@ -148,10 +145,7 @@ pub fn apply_presentation_bindings(
 }
 
 /// The slot `binding` names, and what it carries.
-fn slot_of(
-    state: &MountedUiInstance,
-    binding: UiBindingId,
-) -> Result<(u32, CompiledBindingKind), UiCommandError> {
+fn slot_of(state: &MountedUiInstance, binding: UiBindingId) -> Result<(u32, CompiledBindingKind), UiCommandError> {
     state
         .binding_slot(binding)
         .map(|(index, slot)| (index, slot.kind))
@@ -164,11 +158,7 @@ fn slot_of(
 /// Every element the slot drives is asked whether it still offers the target,
 /// because an element's mode and kind are mounted state a runtime write can
 /// change. Once this answers, applying the value cannot be refused.
-fn validate(
-    state: &MountedUiInstance,
-    binding: UiBindingId,
-    value: &UiBindingValue,
-) -> Result<u32, UiCommandError> {
+fn validate(state: &MountedUiInstance, binding: UiBindingId, value: &UiBindingValue) -> Result<u32, UiCommandError> {
     let (slot, kind) = slot_of(state, binding)?;
     if value.kind() != kind {
         return Err(UiCommandError::WrongValueKind);
@@ -185,11 +175,7 @@ fn validate(
 
 /// Whether `element` still offers `target`, from the same questions the element
 /// surface asks before writing the facet itself.
-pub fn writable(
-    state: &MountedUiInstance,
-    element: u32,
-    target: UiPropertyId,
-) -> Result<(), UiCommandError> {
+pub fn writable(state: &MountedUiInstance, element: u32, target: UiPropertyId) -> Result<(), UiCommandError> {
     if element as usize >= state.nodes.len() {
         return Err(UiCommandError::UnknownElement);
     }
@@ -216,29 +202,19 @@ pub fn writable(
                 || crate::systems::controls::progress::is_progress(state.view(), element)
         }
         UiPropertyId::CHECKED => control.is_some_and(ControlKind::is_two_state),
-        UiPropertyId::READ_ONLY | UiPropertyId::DIGITS_ONLY => {
-            control == Some(ControlKind::TextInput)
-        }
-        UiPropertyId::EXPANDED => matches!(
-            state.view().node(element).tag.as_str(),
-            "foldout" | "split-view"
-        ),
+        UiPropertyId::READ_ONLY | UiPropertyId::DIGITS_ONLY => control == Some(ControlKind::TextInput),
+        UiPropertyId::EXPANDED => matches!(state.view().node(element).tag.as_str(), "foldout" | "split-view"),
         UiPropertyId::IMAGE => state.view().node(element).tag == "img",
-        UiPropertyId::PATH_DATA | UiPropertyId::STROKE_WIDTH => {
-            state.view().node(element).tag == "vector-path"
+        UiPropertyId::PATH_DATA | UiPropertyId::STROKE_WIDTH => state.view().node(element).tag == "vector-path",
+        UiPropertyId::VISIBLE | UiPropertyId::ENABLED | UiPropertyId::KEY_CLAIMS | UiPropertyId::CLASS => {
+            state.dom().nodes[element as usize].is_element()
         }
-        UiPropertyId::VISIBLE
-        | UiPropertyId::ENABLED
-        | UiPropertyId::KEY_CLAIMS
-        | UiPropertyId::CLASS => state.dom().nodes[element as usize].is_element(),
         UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEY | UiPropertyId::SELECTED_KEYS => {
             selection_mode(state, element) == binding_selection_mode(target)
         }
         _ => false,
     };
-    offered
-        .then_some(())
-        .ok_or(UiCommandError::PropertyNotWritable)
+    offered.then_some(()).ok_or(UiCommandError::PropertyNotWritable)
 }
 
 /// How many records the element at `element` may have selected.
@@ -284,23 +260,15 @@ pub fn drive(
     previous: Option<&UiBindingValue>,
 ) -> bool {
     match (target, value) {
-        (UiPropertyId::KEY_CLAIMS, UiBindingValue::Text(keys)) => {
-            state.set_value_at(element, "key-claims", keys)
-        }
-        (UiPropertyId::PATH_DATA, UiBindingValue::Text(data)) => {
-            state.set_value_at(element, "d", data)
-        }
+        (UiPropertyId::KEY_CLAIMS, UiBindingValue::Text(keys)) => state.set_value_at(element, "key-claims", keys),
+        (UiPropertyId::PATH_DATA, UiBindingValue::Text(data)) => state.set_value_at(element, "d", data),
         (UiPropertyId::STROKE_WIDTH, UiBindingValue::Number(width)) => {
             state.set_value_at(element, "stroke-width", &width.to_string())
         }
         (UiPropertyId::TEXT | UiPropertyId::VALUE, UiBindingValue::Text(text)) => {
             // A field someone is typing into keeps what they typed; the text
             // waits for focus to leave it.
-            if let Some(typed) = state
-                .typed_field
-                .as_mut()
-                .filter(|typed| typed.control == element)
-            {
+            if let Some(typed) = state.typed_field.as_mut().filter(|typed| typed.control == element) {
                 typed.bound = Some(text.clone());
                 return false;
             }
@@ -315,25 +283,15 @@ pub fn drive(
             let value = number.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
             set_control_value(state, element, value).is_some()
         }
-        (UiPropertyId::CHECKED, UiBindingValue::Boolean(checked)) => {
-            set_checked(state, element, *checked)
+        (UiPropertyId::CHECKED, UiBindingValue::Boolean(checked)) => set_checked(state, element, *checked),
+        (UiPropertyId::VISIBLE, UiBindingValue::Boolean(visible)) => state.set_visible_at(element, *visible),
+        (UiPropertyId::ENABLED, UiBindingValue::Boolean(enabled)) => set_enabled_at(state, element, *enabled),
+        (UiPropertyId::READ_ONLY, UiBindingValue::Boolean(read_only)) => {
+            state.set_value_at(element, "readonly", if *read_only { "true" } else { "false" })
         }
-        (UiPropertyId::VISIBLE, UiBindingValue::Boolean(visible)) => {
-            state.set_visible_at(element, *visible)
+        (UiPropertyId::DIGITS_ONLY, UiBindingValue::Boolean(digits_only)) => {
+            state.set_value_at(element, "digits-only", if *digits_only { "true" } else { "false" })
         }
-        (UiPropertyId::ENABLED, UiBindingValue::Boolean(enabled)) => {
-            set_enabled_at(state, element, *enabled)
-        }
-        (UiPropertyId::READ_ONLY, UiBindingValue::Boolean(read_only)) => state.set_value_at(
-            element,
-            "readonly",
-            if *read_only { "true" } else { "false" },
-        ),
-        (UiPropertyId::DIGITS_ONLY, UiBindingValue::Boolean(digits_only)) => state.set_value_at(
-            element,
-            "digits-only",
-            if *digits_only { "true" } else { "false" },
-        ),
         (UiPropertyId::SELECTED_INDEX, UiBindingValue::Integer(index)) => state.set_selection_at(
             element,
             MountedSelection {
@@ -348,14 +306,13 @@ pub fn drive(
                 keys: vec![key.clone()],
             },
         ),
-        (UiPropertyId::SELECTED_KEYS, UiBindingValue::CollectionKeys(keys)) => state
-            .set_selection_at(
-                element,
-                MountedSelection {
-                    index: None,
-                    keys: keys.clone(),
-                },
-            ),
+        (UiPropertyId::SELECTED_KEYS, UiBindingValue::CollectionKeys(keys)) => state.set_selection_at(
+            element,
+            MountedSelection {
+                index: None,
+                keys: keys.clone(),
+            },
+        ),
         (UiPropertyId::IMAGE, UiBindingValue::Asset(asset)) => {
             state.set_value_at(element, IMAGE_SOURCE_ATTRIBUTE, &asset.to_string())
         }

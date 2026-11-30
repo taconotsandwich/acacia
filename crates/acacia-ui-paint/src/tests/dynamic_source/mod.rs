@@ -22,10 +22,7 @@ fn an_id_is_the_window_and_the_element_occupant() {
 fn ids_that_compare_equal_hash_equal() {
     let mut sources = UiDynamicImageSources::new();
     sources.register(id(1, 7, 2), UiDynamicSourceFormat::Rgba8);
-    assert_eq!(
-        sources.format(id(1, 7, 2)),
-        Some(UiDynamicSourceFormat::Rgba8)
-    );
+    assert_eq!(sources.format(id(1, 7, 2)), Some(UiDynamicSourceFormat::Rgba8));
 }
 
 #[test]
@@ -152,14 +149,8 @@ fn pumps_run_in_registration_order() {
     pumps.register(first);
     pumps.register(second);
     assert_eq!(pumps.len(), 2);
-    assert!(std::ptr::fn_addr_eq(
-        pumps.pumps()[0],
-        first as UiDynamicFramePump
-    ));
-    assert!(std::ptr::fn_addr_eq(
-        pumps.pumps()[1],
-        second as UiDynamicFramePump
-    ));
+    assert!(std::ptr::fn_addr_eq(pumps.pumps()[0], first as UiDynamicFramePump));
+    assert!(std::ptr::fn_addr_eq(pumps.pumps()[1], second as UiDynamicFramePump));
 }
 
 #[test]

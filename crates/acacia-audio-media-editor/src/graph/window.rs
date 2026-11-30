@@ -64,9 +64,7 @@ impl EditorWindow for AudioGraphWindow {
         button(gui, NEW_EMPTY, |window| {
             super::create_empty_graph(window.new_name.trim()).map(|_| ())
         })?;
-        button(gui, SET_CLIP, |window| {
-            set_selected_clip(window.clip_path.trim())
-        })?;
+        button(gui, SET_CLIP, |window| set_selected_clip(window.clip_path.trim()))?;
         button(gui, AUDITION_START, |window| window.start_audition())?;
         button(gui, AUDITION_STOP, |window| {
             window.following = None;
@@ -173,12 +171,9 @@ struct OpenGraph {
 }
 
 fn open_graph() -> Result<Option<OpenGraph>, String> {
-    let snapshot =
-        EditorContext::current()?.invoke(graph_api::AUTHORING_GRAPH_SNAPSHOT, json!({}))?;
+    let snapshot = EditorContext::current()?.invoke(graph_api::AUTHORING_GRAPH_SNAPSHOT, json!({}))?;
     let text = |value: &serde_json::Value| value.as_str().map(ToString::to_string);
-    let (Some(asset), Some(source_hash)) =
-        (text(&snapshot["assetId"]), text(&snapshot["sourceHash"]))
-    else {
+    let (Some(asset), Some(source_hash)) = (text(&snapshot["assetId"]), text(&snapshot["sourceHash"])) else {
         return Ok(None);
     };
     let primary = &snapshot["view"]["primary"];
@@ -220,12 +215,9 @@ fn submit(audition: &Audition, asset: &str) {
 }
 
 fn program_of(asset: &str) -> Result<AuditionProgram, String> {
-    let source =
-        GraphSourceDocument::parse(&host::read_bytes(asset)?).map_err(|error| error.to_string())?;
+    let source = GraphSourceDocument::parse(&host::read_bytes(asset)?).map_err(|error| error.to_string())?;
     let context = EditorContext::current()?;
-    let root = context
-        .project_root()
-        .ok_or("This editor has no project open.")?;
+    let root = context.project_root().ok_or("This editor has no project open.")?;
     compile_audition(&source.into_graph(), |key| {
         let info = host::asset(key)?.ok_or_else(|| format!("The project has no asset {key}."))?;
         Ok(root.join(info.path))

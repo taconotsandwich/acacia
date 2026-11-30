@@ -16,8 +16,8 @@ pub struct EvidenceOutput {
 
 impl EvidenceOutput {
     pub fn prepare_from_env() -> Result<Self, String> {
-        let value = env::var_os(EVIDENCE_ENV)
-            .ok_or_else(|| format!("{EVIDENCE_ENV} must name an evidence output file"))?;
+        let value =
+            env::var_os(EVIDENCE_ENV).ok_or_else(|| format!("{EVIDENCE_ENV} must name an evidence output file"))?;
         if value.is_empty() {
             return Err(format!("{EVIDENCE_ENV} must not be empty"));
         }
@@ -35,12 +35,8 @@ impl EvidenceOutput {
             .filter(|parent| !parent.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."))
             .to_owned();
-        fs::create_dir_all(&parent).map_err(|error| {
-            format!(
-                "create evidence parent directory {}: {error}",
-                parent.display()
-            )
-        })?;
+        fs::create_dir_all(&parent)
+            .map_err(|error| format!("create evidence parent directory {}: {error}", parent.display()))?;
         let temporary_path = parent.join(format!(".{}.{}.tmp", file_name, std::process::id()));
         remove_if_present(&path)?;
         remove_if_present(&temporary_path)?;
@@ -69,24 +65,11 @@ impl EvidenceOutput {
             .write(true)
             .create_new(true)
             .open(&self.temporary_path)
-            .map_err(|error| {
-                format!(
-                    "create temporary evidence {}: {error}",
-                    self.temporary_path.display()
-                )
-            })?;
-        file.write_all(document).map_err(|error| {
-            format!(
-                "write temporary evidence {}: {error}",
-                self.temporary_path.display()
-            )
-        })?;
-        file.sync_all().map_err(|error| {
-            format!(
-                "sync temporary evidence {}: {error}",
-                self.temporary_path.display()
-            )
-        })?;
+            .map_err(|error| format!("create temporary evidence {}: {error}", self.temporary_path.display()))?;
+        file.write_all(document)
+            .map_err(|error| format!("write temporary evidence {}: {error}", self.temporary_path.display()))?;
+        file.sync_all()
+            .map_err(|error| format!("sync temporary evidence {}: {error}", self.temporary_path.display()))?;
         drop(file);
         fs::rename(&self.temporary_path, &self.path).map_err(|error| {
             format!(

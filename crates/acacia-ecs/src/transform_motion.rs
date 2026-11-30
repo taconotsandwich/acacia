@@ -16,9 +16,7 @@ impl TransformTeleportError {
     pub const fn message(self) -> &'static str {
         match self {
             Self::EntityDead => "entity is not alive",
-            Self::RenderSnapshotInUse => {
-                "render motion snapshot is in use; retry before the next render preparation"
-            }
+            Self::RenderSnapshotInUse => "render motion snapshot is in use; retry before the next render preparation",
         }
     }
 }
@@ -68,10 +66,7 @@ impl TransformMotionResets {
 impl World {
     /// Validate before either an immediate pose write or a deferred enqueue.
     /// The operation checks this again when a deferred command applies.
-    pub fn validate_transform_motion_write(
-        &self,
-        entity: Entity,
-    ) -> Result<(), TransformTeleportError> {
+    pub fn validate_transform_motion_write(&self, entity: Entity) -> Result<(), TransformTeleportError> {
         if !self.is_alive(entity) {
             return Err(TransformTeleportError::EntityDead);
         }

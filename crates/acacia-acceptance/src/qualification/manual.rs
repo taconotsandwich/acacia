@@ -3,16 +3,15 @@ use std::collections::BTreeMap;
 use acacia_validation::EvidenceDigest;
 
 use crate::{
-    AutomationMode, FixtureIdentity, ManualEvidenceSubmission, ReviewedFeatureCorpus,
-    ScenarioReviewStatus,
+    AutomationMode, FixtureIdentity, ManualEvidenceSubmission, ReviewedFeatureCorpus, ScenarioReviewStatus,
     evidence::{ManualQualificationProjection, manual_subject_digest},
     fixture_inventory_digest,
 };
 
 use super::{
     AcceptanceQualification, AcceptanceQualificationError, catalog_from_metadata, invalid_input,
-    report_mapping::evidence_from_manual_projection, repository::TrustedRepository,
-    require_exact_named_digest, require_fixture_inventory, require_nonempty,
+    report_mapping::evidence_from_manual_projection, repository::TrustedRepository, require_exact_named_digest,
+    require_fixture_inventory, require_nonempty,
 };
 
 pub fn qualify_manual_evidence(
@@ -31,17 +30,9 @@ pub fn qualify_manual_evidence(
     }
     let repository = TrustedRepository::open(reviewed)?;
     repository.require_complete_inventory(metadata, scenario_catalog)?;
-    catalog_from_metadata(
-        &repository,
-        scenario_catalog,
-        metadata,
-        repository_revision,
-        None,
-    )?
-    .validate()?;
+    catalog_from_metadata(&repository, scenario_catalog, metadata, repository_revision, None)?.validate()?;
     require_fixture_inventory(reviewed, fixtures)?;
-    let fixture_digest =
-        fixture_inventory_digest(fixtures).map_err(|error| invalid_input(error.to_string()))?;
+    let fixture_digest = fixture_inventory_digest(fixtures).map_err(|error| invalid_input(error.to_string()))?;
     let view = submission.qualification_view();
     let projection = view.evidence;
     let target = projection.subject.target;
@@ -81,19 +72,8 @@ pub fn qualify_manual_evidence(
     )?;
     catalog.validate()?;
     validate_subject(reviewed, projection, repository_revision, &fixture_digest)?;
-    validate_run(
-        projection,
-        repository_revision,
-        catalog.digest()?,
-        &fixture_digest,
-    )?;
-    let evidence = evidence_from_manual_projection(
-        reviewed,
-        &selected,
-        fixtures,
-        projection,
-        view.canonical_bytes,
-    )?;
+    validate_run(projection, repository_revision, catalog.digest()?, &fixture_digest)?;
+    let evidence = evidence_from_manual_projection(reviewed, &selected, fixtures, projection, view.canonical_bytes)?;
     let assessment = catalog.assess(&evidence)?;
     let outcome = assessment.outcome();
     Ok(AcceptanceQualification {

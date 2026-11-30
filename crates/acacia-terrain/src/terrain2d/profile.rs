@@ -85,9 +85,7 @@ impl ShapeProfile {
     /// The first range containing `degrees`, in authored order; a segment
     /// with no range gets no edge sprite.
     pub fn range_for_angle(&self, degrees: f32) -> Option<&ShapeAngleRange> {
-        self.angle_ranges
-            .iter()
-            .find(|range| range.contains(degrees))
+        self.angle_ranges.iter().find(|range| range.contains(degrees))
     }
 
     /// The sprite for a corner kind, if the profile has one.
@@ -101,9 +99,7 @@ impl ShapeProfile {
     /// Every asset the profile references, in authored order: the fill
     /// texture and normal map, the range sprites, then the corner sprites.
     pub fn dependencies(&self) -> Vec<AssetId> {
-        let fill = [self.fill.texture, self.fill.normal_map]
-            .into_iter()
-            .flatten();
+        let fill = [self.fill.texture, self.fill.normal_map].into_iter().flatten();
         let ranges = self
             .angle_ranges
             .iter()
@@ -132,17 +128,11 @@ impl ShapeProfile {
                 .iter()
                 .position(|other| other.start < range.end && range.start < other.end)
             {
-                return Err(ShapeProfileError::OverlappingRanges {
-                    first,
-                    second: index,
-                });
+                return Err(ShapeProfileError::OverlappingRanges { first, second: index });
             }
         }
         for (index, corner) in stored.corners.iter().enumerate() {
-            if stored.corners[..index]
-                .iter()
-                .any(|other| other.kind == corner.kind)
-            {
+            if stored.corners[..index].iter().any(|other| other.kind == corner.kind) {
                 return Err(ShapeProfileError::DuplicateCorner { kind: corner.kind });
             }
         }
@@ -242,10 +232,10 @@ impl AssetLoader for ShapeProfileLoader {
     type Asset = ShapeProfile;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ShapeProfile, AssetError> {
-        let value = acacia_binary::binary_value::decode(bytes)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        let stored: StoredShapeProfile = acacia_binary::from_value(value)
-            .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let value =
+            acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
+        let stored: StoredShapeProfile =
+            acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let profile = ShapeProfile::from_stored(stored)
             .map_err(|error| AssetError::Deserialize(format!("invalid shape profile: {error}")))?;
         for dependency in profile.dependencies() {

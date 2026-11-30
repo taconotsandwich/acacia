@@ -3,12 +3,7 @@ use acacia_editor_host::project_window::workflow::ProjectUpdate;
 
 pub(super) fn templates() -> Vec<(String, String)> {
     acacia_project::scaffold::bundled_template_presets()
-        .map(|presets| {
-            presets
-                .into_iter()
-                .map(|preset| (preset.id, preset.label))
-                .collect()
-        })
+        .map(|presets| presets.into_iter().map(|preset| (preset.id, preset.label)).collect())
         .unwrap_or_else(|error| {
             tracing::error!(%error, "could not load project templates");
             Vec::new()
@@ -32,12 +27,7 @@ pub(super) fn browse(world: &World) -> PendingDialog {
     if current.is_dir() {
         dialog = dialog.set_directory(current);
     }
-    PendingDialog::file(
-        DialogKind::ProjectLocation,
-        world,
-        dialog,
-        FileAction::Folder,
-    )
+    PendingDialog::file(DialogKind::ProjectLocation, world, dialog, FileAction::Folder)
 }
 
 pub(super) fn create(
@@ -54,8 +44,7 @@ pub(super) fn create(
         )
     });
     let Some(update) = update else {
-        world.resource_mut::<EditorPlatform>().new_project.error =
-            "The editor services are unavailable.".into();
+        world.resource_mut::<EditorPlatform>().new_project.error = "The editor services are unavailable.".into();
         return None;
     };
     let platform = world.resource_mut::<EditorPlatform>();
@@ -68,11 +57,7 @@ pub(super) fn create(
     present(world, update)
 }
 
-pub(super) fn picked(
-    world: &World,
-    session: &SessionHandle,
-    path: PathBuf,
-) -> Option<PendingDialog> {
+pub(super) fn picked(world: &World, session: &SessionHandle, path: PathBuf) -> Option<PendingDialog> {
     session
         .with_services(move |services| {
             services
@@ -82,19 +67,13 @@ pub(super) fn picked(
         .and_then(|update| present(world, update))
 }
 
-pub(super) fn recent(
-    world: &World,
-    session: &SessionHandle,
-    path: PathBuf,
-) -> Option<PendingDialog> {
+pub(super) fn recent(world: &World, session: &SessionHandle, path: PathBuf) -> Option<PendingDialog> {
     session
         .with_services(move |services| {
             let current = services.project_root();
-            services.project_windows().open_recent(
-                &mut services.session().borrow_mut(),
-                &path,
-                current.as_deref(),
-            )
+            services
+                .project_windows()
+                .open_recent(&mut services.session().borrow_mut(), &path, current.as_deref())
         })
         .and_then(|update| present(world, update))
 }

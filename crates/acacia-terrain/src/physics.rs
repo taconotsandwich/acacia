@@ -279,72 +279,66 @@ enum ColliderActionKind {
 
 fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
     let mut work = Vec::new();
-    world.query_each::<(Entity, &TerrainTile, Option<&TerrainCollider>), Active, ()>(
-        |(entity, tile, marker)| {
-            let has_marker = marker.is_some();
-            let terrain_active = parent_terrain_is_active(world, entity);
-            let should_have_collider = tile.state == TileState::Active && terrain_active;
-            if should_have_collider && !has_marker {
-                if let Some((collider, origin, props)) =
-                    build_collider_for_tile(world, entity, tile)
-                {
-                    work.push(ColliderAction {
-                        entity,
-                        kind: ColliderActionKind::Insert(collider, origin, props),
-                    });
-                }
-            } else if should_have_collider && has_marker && tile.pending_collider_rebuild {
-                // Stroke-end rebuild: an authoring tool modified the
-                // heightmap during the previous frame and the upload
-                // system has now flushed the GPU dirty rect; rebuild
-                // the heightfield collider so the physics surface
-                // matches the visible mesh. Spec §7 line ~717.
-                if let Some((collider, _origin, _props)) =
-                    build_collider_for_tile(world, entity, tile)
-                {
-                    work.push(ColliderAction {
-                        entity,
-                        kind: ColliderActionKind::Rebuild(collider),
-                    });
-                } else {
-                    // The latch is set but we cannot rebuild — the
-                    // tile's data handle / parent terrain is no
-                    // longer resolvable. Without this branch the
-                    // latch would stay set forever and the sync would
-                    // retry a rebuild it cannot make every tick.
-                    // Clear the latch so the pipeline returns to
-                    // steady state. Logged at warn so the editor
-                    // surfaces the misordering if it ever happens
-                    // outside the eviction race.
-                    tracing::warn!(
-                        "sync_terrain_colliders_system: clearing stale \
+    world.query_each::<(Entity, &TerrainTile, Option<&TerrainCollider>), Active, ()>(|(entity, tile, marker)| {
+        let has_marker = marker.is_some();
+        let terrain_active = parent_terrain_is_active(world, entity);
+        let should_have_collider = tile.state == TileState::Active && terrain_active;
+        if should_have_collider && !has_marker {
+            if let Some((collider, origin, props)) = build_collider_for_tile(world, entity, tile) {
+                work.push(ColliderAction {
+                    entity,
+                    kind: ColliderActionKind::Insert(collider, origin, props),
+                });
+            }
+        } else if should_have_collider && has_marker && tile.pending_collider_rebuild {
+            // Stroke-end rebuild: an authoring tool modified the
+            // heightmap during the previous frame and the upload
+            // system has now flushed the GPU dirty rect; rebuild
+            // the heightfield collider so the physics surface
+            // matches the visible mesh. Spec §7 line ~717.
+            if let Some((collider, _origin, _props)) = build_collider_for_tile(world, entity, tile) {
+                work.push(ColliderAction {
+                    entity,
+                    kind: ColliderActionKind::Rebuild(collider),
+                });
+            } else {
+                // The latch is set but we cannot rebuild — the
+                // tile's data handle / parent terrain is no
+                // longer resolvable. Without this branch the
+                // latch would stay set forever and the sync would
+                // retry a rebuild it cannot make every tick.
+                // Clear the latch so the pipeline returns to
+                // steady state. Logged at warn so the editor
+                // surfaces the misordering if it ever happens
+                // outside the eviction race.
+                tracing::warn!(
+                    "sync_terrain_colliders_system: clearing stale \
                          pending_collider_rebuild latch on tile {:?} — \
                          tile data, parent, or terrain handle is no longer \
                          resolvable (likely evicted between persistence and \
                          physics phases)",
-                        tile.coord,
-                    );
-                    work.push(ColliderAction {
-                        entity,
-                        kind: ColliderActionKind::ClearStaleRebuildLatch,
-                    });
-                }
-            } else if !should_have_collider && has_marker {
-                work.push(ColliderAction {
-                    entity,
-                    kind: ColliderActionKind::Remove,
-                });
-            } else if !terrain_active && tile.pending_collider_rebuild {
-                // A disabled terrain's tiles hold no collider, so there is
-                // nothing to rebuild; the insert on re-enable reads the
-                // freshest tile data, so the latch is consumed here.
+                    tile.coord,
+                );
                 work.push(ColliderAction {
                     entity,
                     kind: ColliderActionKind::ClearStaleRebuildLatch,
                 });
             }
-        },
-    );
+        } else if !should_have_collider && has_marker {
+            work.push(ColliderAction {
+                entity,
+                kind: ColliderActionKind::Remove,
+            });
+        } else if !terrain_active && tile.pending_collider_rebuild {
+            // A disabled terrain's tiles hold no collider, so there is
+            // nothing to rebuild; the insert on re-enable reads the
+            // freshest tile data, so the latch is consumed here.
+            work.push(ColliderAction {
+                entity,
+                kind: ColliderActionKind::ClearStaleRebuildLatch,
+            });
+        }
+    });
     work
 }
 
@@ -354,11 +348,7 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
 fn parent_terrain_is_active(world: &World, tile_entity: Entity) -> bool {
     world
         .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
-        .is_some_and(|parent| {
-            world
-                .query_one::<&Terrain3D, Active, ()>(parent.0)
-                .is_some()
-        })
+        .is_some_and(|parent| world.query_one::<&Terrain3D, Active, ()>(parent.0).is_some())
 }
 
 fn build_collider_for_tile(
@@ -387,8 +377,7 @@ fn build_collider_for_tile(
     } else {
         terrain_data.collision_resolution
     };
-    let collider =
-        create_terrain_collider_from_arcs(&tile_data, &terrain_data, collision_resolution);
+    let collider = create_terrain_collider_from_arcs(&tile_data, &terrain_data, collision_resolution);
     let props = create_terrain_physics_props(&terrain_data);
     // Position the tile entity at its world-space `(0, 0)` corner
     // plus the parent terrain's `world_origin_xz`. Rapier's
@@ -492,11 +481,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
 /// away from the world origin (e.g. centered, or side-by-side with
 /// other terrains) gets its colliders at the right world position.
 /// Pass `glam::Vec2::ZERO` for the legacy / single-terrain case.
-pub fn tile_collider_origin(
-    coord: UVec2,
-    tile_world_size: f32,
-    world_origin_xz: glam::Vec2,
-) -> Vec3 {
+pub fn tile_collider_origin(coord: UVec2, tile_world_size: f32, world_origin_xz: glam::Vec2) -> Vec3 {
     Vec3::new(
         world_origin_xz.x + coord.x as f32 * tile_world_size,
         0.0,

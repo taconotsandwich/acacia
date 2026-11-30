@@ -5,8 +5,8 @@ use glam::{Quat, Vec3};
 
 use crate::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
 use crate::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle,
-    ParticleBackend, ParticleEffect, SeedMode, StopBehavior,
+    EmitParams, EmitterState, FinishedAction, ParameterOverrides, ParameterValue, Particle, ParticleBackend,
+    ParticleEffect, SeedMode, StopBehavior,
 };
 
 crate::define_particle_system! {
@@ -120,12 +120,7 @@ macro_rules! planar_fixture {
             fn core(&self) -> &EmitterCore<Self::Vec, Self::Events> {
                 &self.core
             }
-            fn parts_mut(
-                &mut self,
-            ) -> (
-                &ParameterOverrides,
-                &mut EmitterCore<Self::Vec, Self::Events>,
-            ) {
+            fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<Self::Vec, Self::Events>) {
                 (&self.parameters, &mut self.core)
             }
         }

@@ -7,8 +7,8 @@ use acacia_core::playback::PlaybackOwner;
 
 use crate::presentation::sprite_preview::{FollowingPlayer, Player};
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorSession, PreviewDisposition, PreviewEvent,
-    PreviewHooks, PreviewSubject,
+    EditorCommandErrorKind, EditorCommandResult, EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks,
+    PreviewSubject,
 };
 use acacia_editor::state::EditorPanelSnapshot;
 
@@ -21,15 +21,11 @@ pub(super) struct SpriteClipPreview {
 }
 
 impl PreviewHooks for SpriteClipPreview {
-    fn on_event(
-        &mut self,
-        event: PreviewEvent,
-        _session: &mut EditorSession,
-    ) -> PreviewDisposition {
+    fn on_event(&mut self, event: PreviewEvent, _session: &mut EditorSession) -> PreviewDisposition {
         match event {
-            PreviewEvent::ProjectSwitched
-            | PreviewEvent::PlayEntered
-            | PreviewEvent::PlayExited => PreviewDisposition::TearDown,
+            PreviewEvent::ProjectSwitched | PreviewEvent::PlayEntered | PreviewEvent::PlayExited => {
+                PreviewDisposition::TearDown
+            }
             // A replaced asset is followed when it is next projected, and one that
             // is gone stops being wanted the next time the panel syncs.
             PreviewEvent::AssetReplaced | PreviewEvent::DocumentClosed => PreviewDisposition::Keep,
@@ -87,15 +83,12 @@ impl SpritePreviewing for EditorSession {
         let open = self
             .preview::<SpriteClipPreview>()
             .map(|(id, preview)| (id, preview.asset_id.clone()));
-        let same = open.as_ref().map(|(_, asset)| asset.as_str())
-            == wanted.map(|view| view.asset_id.as_str());
+        let same = open.as_ref().map(|(_, asset)| asset.as_str()) == wanted.map(|view| view.asset_id.as_str());
         if !same {
             if let Some((id, _)) = open {
                 self.close_preview(id);
             }
-            if let Some((view, asset)) =
-                wanted.and_then(|view| Some((view, view.asset_id.parse::<AssetId>().ok()?)))
-            {
+            if let Some((view, asset)) = wanted.and_then(|view| Some((view, view.asset_id.parse::<AssetId>().ok()?))) {
                 let owner = self.open_preview(
                     "animation",
                     PreviewSubject::Asset(asset),

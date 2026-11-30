@@ -1,22 +1,13 @@
-use acacia_rhi::{
-    Extent3d, MemoryIntent, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
-};
-use objc2_metal::{
-    MTLCopyAllDevices, MTLDevice, MTLHazardTrackingMode, MTLResource, MTLStorageMode,
-};
+use acacia_rhi::{Extent3d, MemoryIntent, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
+use objc2_metal::{MTLCopyAllDevices, MTLDevice, MTLHazardTrackingMode, MTLResource, MTLStorageMode};
 
 use crate::macos::{capabilities::adapter_info, device::MetalDevice};
 
 fn open_device() -> MetalDevice {
     let devices = MTLCopyAllDevices();
-    let native = devices
-        .iter()
-        .next()
-        .expect("this host exposes a Metal device");
+    let native = devices.iter().next().expect("this host exposes a Metal device");
     let info = adapter_info(0, &native);
-    let queue = native
-        .newCommandQueue()
-        .expect("Metal allocated a command queue");
+    let queue = native.newCommandQueue().expect("Metal allocated a command queue");
     MetalDevice::new(native, queue, info)
 }
 
@@ -39,9 +30,7 @@ fn a_sampled_attachment_texture_is_private_and_hazard_tracked() {
             sample_count: 1,
             dimension: TextureDimension::D2,
             format: TextureFormat::Rgba8UnormSrgb,
-            usage: TextureUsages::RENDER_ATTACHMENT
-                | TextureUsages::TEXTURE_BINDING
-                | TextureUsages::COPY_SRC,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
             memory: MemoryIntent::GpuOnly,
             view_formats: Vec::new(),
         })

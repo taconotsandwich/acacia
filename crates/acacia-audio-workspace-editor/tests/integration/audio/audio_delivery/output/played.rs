@@ -8,8 +8,8 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_audio::{
-    AmbisonicOrder, AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioPlugin, AudioState,
-    HapticMotors, HrtfSpatializer, Placement, PlayOptions, SpeakerLayout, VoiceId,
+    AmbisonicOrder, AudioClip, AudioConfig, AudioMixer, AudioOutputMode, AudioPlugin, AudioState, HapticMotors,
+    HrtfSpatializer, Placement, PlayOptions, SpeakerLayout, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::glam::Vec3;
@@ -62,10 +62,7 @@ fn render(app: &App, frames: usize) -> Vec<f32> {
 }
 
 fn assert_near(actual: f32, expected: f32, what: &str) {
-    assert!(
-        (actual - expected).abs() < 1e-3,
-        "{what}: {actual} != {expected}"
-    );
+    assert!((actual - expected).abs() < 1e-3, "{what}: {actual} != {expected}");
 }
 
 fn read(app: &App, name: &str) -> Vec<f32> {
@@ -106,11 +103,7 @@ fn secondaries_hear_their_buses(project: &Path) {
         0.5 * FRAC_1_SQRT_2 * down,
         "Monitor on Music at -3 dB",
     );
-    assert_near(
-        *desk.last().expect("Desk renders nothing"),
-        whole,
-        "Desk on Master",
-    );
+    assert_near(*desk.last().expect("Desk renders nothing"), whole, "Desk on Master");
 }
 
 #[derive(Debug)]
@@ -353,11 +346,7 @@ fn rows_typed_here_open_when_a_game_boots_and_do_what_their_lines_say() {
         ],
     );
     editor.click(OBJECTS_SET);
-    settle_in(
-        &mut editor,
-        ROWS,
-        "Audio objects on Stems: up to 2, then Panning",
-    );
+    settle_in(&mut editor, ROWS, "Audio objects on Stems: up to 2, then Panning");
     set_haptic(&mut editor);
     set_inputs(
         &mut editor,

@@ -27,8 +27,7 @@ fn worker_storage_rejection_precedes_queues_slots_and_thread_creation() {
     drop(table);
     let diagnostics = AudioDiagnostics::default();
     let clock = Arc::new(DspClock::new(48_000));
-    let (_reclaim_tx, reclaim_rx) =
-        reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let fixed_bytes = WorkerStorage::bytes(2);
     for limit in [fixed_bytes - 1, fixed_bytes + table_bytes - 1] {
         memory.set_limit(None, limit).unwrap();
@@ -50,15 +49,7 @@ fn worker_storage_rejection_precedes_queues_slots_and_thread_creation() {
     }
 
     memory.set_limit(None, fixed_bytes + table_bytes).unwrap();
-    let driver = StreamDriver::new(
-        1,
-        diagnostics,
-        reclaim_rx,
-        clock,
-        RenderLimits::new(256, 2),
-        &memory,
-    )
-    .unwrap();
+    let driver = StreamDriver::new(1, diagnostics, reclaim_rx, clock, RenderLimits::new(256, 2), &memory).unwrap();
     let retained = Arc::clone(&driver);
     drop(driver);
     retained.shutdown();
@@ -106,8 +97,7 @@ fn stream_permit_storage_follows_the_last_outstanding_permit() {
 #[test]
 fn stopped_worker_storage_follows_weak_decoder_and_priming_owners() {
     let memory = acacia_audio_core::AudioMemory::default();
-    let (_reclaim_tx, reclaim_rx) =
-        reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let clock = Arc::new(DspClock::new(48_000));
     clock.set_manual_output(true);
     let driver = StreamDriver::new(
@@ -133,19 +123,13 @@ fn stopped_worker_storage_follows_weak_decoder_and_priming_owners() {
         "retained consumers must not retain the worker"
     );
     drop(weak);
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        WorkerStorage::shared_bytes()
-    );
+    assert_eq!(memory.usage(None).reserved_bytes, WorkerStorage::shared_bytes());
     let operations = measure_memory_operations(|| {
         let _ = priming.ready();
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     drop(consumer);
-    assert_eq!(
-        memory.usage(None).reserved_bytes,
-        WorkerStorage::shared_bytes()
-    );
+    assert_eq!(memory.usage(None).reserved_bytes, WorkerStorage::shared_bytes());
     drop(priming);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

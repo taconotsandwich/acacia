@@ -110,12 +110,11 @@ impl EditorSession {
         start_rotation: [f32; 4],
         start_scale: [f32; 3],
     ) -> EditorCommandResult {
-        match self.workspace.state.commit_node_transform(
-            node_id,
-            start_position,
-            start_rotation,
-            start_scale,
-        ) {
+        match self
+            .workspace
+            .state
+            .commit_node_transform(node_id, start_position, start_rotation, start_scale)
+        {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Edited node {node_id} transform."),
                 "inspector",
@@ -138,11 +137,7 @@ impl EditorSession {
         scale: &str,
     ) -> EditorCommandResult {
         if self.snapshot().selected_node_id.is_empty() {
-            return EditorCommandResult::no_op(
-                "No selected node inspector to flush.",
-                "inspector",
-                vec![],
-            );
+            return EditorCommandResult::no_op("No selected node inspector to flush.", "inspector", vec![]);
         }
 
         let result = self
@@ -173,32 +168,15 @@ impl EditorSession {
         }
     }
 
-    pub fn set_selected_node_transform_field(
-        &mut self,
-        field: &str,
-        value: &str,
-    ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .set_selected_node_transform_field(field, value)
-        {
+    pub fn set_selected_node_transform_field(&mut self, field: &str, value: &str) -> EditorCommandResult {
+        match self.workspace.state.set_selected_node_transform_field(field, value) {
             Ok(()) => self.transform_field_success(field),
             Err(err) => self.transform_field_failure(err),
         }
     }
 
-    pub fn set_node_transform_field(
-        &mut self,
-        node_id: &str,
-        field: &str,
-        value: &str,
-    ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .set_node_transform_field(node_id, field, value)
-        {
+    pub fn set_node_transform_field(&mut self, node_id: &str, field: &str, value: &str) -> EditorCommandResult {
+        match self.workspace.state.set_node_transform_field(node_id, field, value) {
             Ok(()) => self.transform_field_success(field),
             Err(err) => self.transform_field_failure(err),
         }

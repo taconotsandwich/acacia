@@ -10,11 +10,7 @@ pub(super) fn display(input: &InputResource, device: Option<DeviceId>, path: &st
     device
         .and_then(|device| input.providers.display_name(device, path))
         .map_or_else(
-            || {
-                path.split_once('/')
-                    .map_or("", |(_, control)| control)
-                    .to_owned()
-            },
+            || path.split_once('/').map_or("", |(_, control)| control).to_owned(),
             |name| name.into_owned(),
         )
 }
@@ -55,10 +51,7 @@ pub extern "C" fn acacia_input_device_glyph(device_id: u32, path: u32, out_glyph
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_binding_glyph(
-    key: In<'_, FfiInputBindingKey>,
-    out_glyph: IdOut<'_>,
-) -> u8 {
+pub extern "C" fn acacia_input_binding_glyph(key: In<'_, FfiInputBindingKey>, out_glyph: IdOut<'_>) -> u8 {
     let key = match required(key) {
         Ok(key) => key,
         Err(err) => {

@@ -7,17 +7,15 @@ use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{GlobalTransform3D, Phase, Resource, World};
-use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor,
-};
+use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor};
 use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureStore};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{VolumetricConfig, VolumetricFeature};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
-    CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor, FrameTargetKind,
-    PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor,
-    RenderPipeline, RenderTargetSettings, drive_render_pipeline,
+    CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
+    RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderTargetSettings,
+    drive_render_pipeline,
 };
 use acacia_render3d::{Camera3D, Projection};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -93,10 +91,7 @@ impl RenderFeature for SceneFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("hdr".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -288,8 +283,7 @@ fn fog_app(
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
     app.add_plugin(RenderCorePlugin);
     app.world.register_component::<Camera3D>("Camera3D");
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     let settings = RenderTargetSettings {
         sample_count,
         ..RenderTargetSettings::default()
@@ -300,16 +294,9 @@ fn fog_app(
     app.add_resource(pipelines);
     app.add_resource(scene);
     app.add_resource(acacia_post::AtmosphereApplyPipelines::default());
-    let mut buffers = app
-        .world
-        .remove_resource::<acacia_gpu::BufferStore>()
-        .unwrap();
-    let mut groups = app
-        .world
-        .remove_resource::<acacia_gpu::BindGroupStore>()
-        .unwrap();
-    let mut camera_buffer =
-        acacia_material::CameraUniformBuffer::new(gpu, &mut buffers, &mut groups);
+    let mut buffers = app.world.remove_resource::<acacia_gpu::BufferStore>().unwrap();
+    let mut groups = app.world.remove_resource::<acacia_gpu::BindGroupStore>().unwrap();
+    let mut camera_buffer = acacia_material::CameraUniformBuffer::new(gpu, &mut buffers, &mut groups);
     let view = camera().view_matrix(&GlobalTransform3D::identity());
     let proj = camera().projection_matrix();
     let view_proj = proj * view;
@@ -330,9 +317,7 @@ fn fog_app(
         jitter: [0.0; 2],
         prev_jitter: [0.0; 2],
     };
-    camera_buffer
-        .write_uniforms(gpu, &buffers, &uniforms)
-        .unwrap();
+    camera_buffer.write_uniforms(gpu, &buffers, &uniforms).unwrap();
     app.add_resource(acacia_render3d::SceneCameraBuffer(camera_buffer.buffer));
     app.add_resource(camera_buffer);
     app.add_resource(buffers);
@@ -368,8 +353,7 @@ fn fog_app(
     app.world.insert_resource(target);
     let entity = app.world.spawn();
     app.world.add_component(entity, camera());
-    app.world
-        .add_component(entity, GlobalTransform3D::identity());
+    app.world.add_component(entity, GlobalTransform3D::identity());
     app.add_resource(FogView(RenderOutputDescriptor {
         camera_entity: Some(entity),
         kind: Some(CameraSourceKind::Camera3D),
@@ -391,10 +375,7 @@ fn run_frame(gpu: &GpuDevice, app: &mut App, pixels: &Buffer) -> Vec<[f32; 4]> {
     lights[104..108].copy_from_slice(&role.to_le_bytes());
     let handle = app.world.resource::<acacia_light3d::SceneLightBuffer>().0;
     gpu.write_buffer(
-        app.world
-            .resource::<acacia_gpu::BufferStore>()
-            .get(handle)
-            .unwrap(),
+        app.world.resource::<acacia_gpu::BufferStore>().get(handle).unwrap(),
         0,
         &lights,
     )
@@ -417,12 +398,7 @@ fn run_frame(gpu: &GpuDevice, app: &mut App, pixels: &Buffer) -> Vec<[f32; 4]> {
 
 /// Renders one frame of `scene` at `sample_count` samples per pixel and
 /// returns the resolved `hdr` pixels, row by row from the top.
-fn render(
-    gpu: &GpuDevice,
-    shaders: &Arc<ShaderLibrary>,
-    sample_count: u32,
-    scene: FogScene,
-) -> Vec<[f32; 4]> {
+fn render(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, sample_count: u32, scene: FogScene) -> Vec<[f32; 4]> {
     let (mut app, pixels) = fog_app(gpu, shaders, sample_count, scene, fog());
     run_frame(gpu, &mut app, &pixels)
 }
@@ -445,14 +421,8 @@ fn sunlit_fog(color: f32, view_depth: f32, x: u32, y: u32) -> f32 {
 
 fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     let registries = [
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-post/post3d",
-            acacia_post::shader_registry::POST3D_VARIANT_SETS,
-        ),
+        ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+        ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
         ("volumetric-fog-test", TEST_SHADERS),
     ];
     Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())
@@ -523,9 +493,7 @@ fn a_point_light_glows_in_the_fog_where_the_camera_sees_it() {
             .chunks(SIZE as usize)
             .map(|row| row.iter().map(|pixel| pixel[2]).sum::<f32>() / SIZE as f32)
             .collect();
-        let brightest = (0..rows.len())
-            .max_by(|&a, &b| rows[a].total_cmp(&rows[b]))
-            .unwrap();
+        let brightest = (0..rows.len()).max_by(|&a, &b| rows[a].total_cmp(&rows[b])).unwrap();
         assert!(
             rows[brightest] > 0.01,
             "at {sample_count}x the fog shows no glow: {rows:?}"

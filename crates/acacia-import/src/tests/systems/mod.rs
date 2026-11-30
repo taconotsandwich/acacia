@@ -15,8 +15,7 @@ use crate::test_support::fixture_worker_path;
 
 #[test]
 fn applies_changes_for_every_recorded_artifact_path() {
-    let test_dir =
-        std::env::temp_dir().join(format!("acacia-import-system-artifacts-{}", AssetId::new()));
+    let test_dir = std::env::temp_dir().join(format!("acacia-import-system-artifacts-{}", AssetId::new()));
     std::fs::create_dir_all(&test_dir).expect("create test cache");
     let added_path = test_dir.join("added.custom");
     let updated_path = test_dir.join("updated.data");
@@ -128,26 +127,15 @@ fn directory_removal_reconciles_children_without_hiding_replacements() {
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("replaced.txt"), b"replacement").unwrap();
     let mut registry = acacia_asset::AssetRegistry::new();
-    let mut register = |path| {
-        registry
-            .register_authored_source(path, "test.text")
-            .unwrap()
-    };
+    let mut register = |path| registry.register_authored_source(path, "test.text").unwrap();
     let removed = register("assets/folder/gone.txt");
     let replaced = register("assets/folder/replaced.txt");
     let unrelated = register("assets/folder-extra/unseen.txt");
     let manifest = acacia_asset::ImportManifest::new(acacia_asset::ImportTarget::default());
-    let missing = collect_missing_outputs(
-        project.path(),
-        &registry,
-        &manifest,
-        &["assets/folder".into()],
-        false,
-    )
-    .unwrap();
+    let missing =
+        collect_missing_outputs(project.path(), &registry, &manifest, &["assets/folder".into()], false).unwrap();
     assert_eq!(missing, HashSet::from([removed]));
     assert!(!missing.contains(&replaced));
-    let rescanned =
-        collect_missing_outputs(project.path(), &registry, &manifest, &[], true).unwrap();
+    let rescanned = collect_missing_outputs(project.path(), &registry, &manifest, &[], true).unwrap();
     assert_eq!(rescanned, HashSet::from([removed, unrelated]));
 }

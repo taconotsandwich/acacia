@@ -9,12 +9,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use super::support::{audio_world_with_queue_capacity, make_audio_handle, play};
 
 /// Schedule `points` on a target, writing the new handle to `out_id`.
-fn schedule(
-    target: u8,
-    owner: u32,
-    points: &[FfiAudioAutomationPoint],
-    out_id: Out<'_, u64>,
-) -> StatusCode {
+fn schedule(target: u8, owner: u32, points: &[FfiAudioAutomationPoint], out_id: Out<'_, u64>) -> StatusCode {
     // SAFETY: `points` holds `points.len()` readable elements.
     unsafe {
         acacia_audio_automation_schedule(
@@ -43,26 +38,14 @@ fn replace(target: u8, owner: u32, id: u64, points: &[FfiAudioAutomationPoint]) 
 fn get(target: u8, owner: u32, id: u64, out: &mut [FfiAudioAutomationPoint]) -> i32 {
     // SAFETY: `out` holds `out.len()` writable elements.
     unsafe {
-        acacia_audio_automation_get_points(
-            Some(&ffi_target(target, owner)),
-            id,
-            out.as_mut_ptr(),
-            out.len() as i32,
-        )
+        acacia_audio_automation_get_points(Some(&ffi_target(target, owner)), id, out.as_mut_ptr(), out.len() as i32)
     }
 }
 
 /// A handle's point count, queried with a null buffer, or -1.
 fn count(target: u8, owner: u32, id: u64) -> i32 {
     // SAFETY: a null buffer is never written.
-    unsafe {
-        acacia_audio_automation_get_points(
-            Some(&ffi_target(target, owner)),
-            id,
-            std::ptr::null_mut(),
-            0,
-        )
-    }
+    unsafe { acacia_audio_automation_get_points(Some(&ffi_target(target, owner)), id, std::ptr::null_mut(), 0) }
 }
 
 fn ffi_target(kind: u8, owner: u32) -> FfiAudioAutomationTarget {
@@ -94,18 +77,9 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
         for (target, id) in [(0, voice), (1, voice), (2, 0)] {
             let points = [point(1 << 40, 0.5, 0), point((1 << 40) + 32, 1.0, 3)];
             let mut handle = 0;
+            assert_eq!(schedule(target, id, &points, Out::from(&mut handle)), StatusCode::Ok);
             assert_eq!(
-                schedule(target, id, &points, Out::from(&mut handle)),
-                StatusCode::Ok
-            );
-            assert_eq!(
-                acacia_audio_automation_add_point(
-                    Some(&ffi_target(target, id)),
-                    handle,
-                    (1 << 40) + 16,
-                    0.2,
-                    1
-                ),
+                acacia_audio_automation_add_point(Some(&ffi_target(target, id)), handle, (1 << 40) + 16, 0.2, 1),
                 StatusCode::PoolFull
             );
             let curve = match rx.recv().unwrap() {
@@ -120,13 +94,7 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
             assert_eq!(out[1].dsp_sample, points[1].dsp_sample);
             assert_eq!(out[1].shape, 3);
             assert_eq!(
-                acacia_audio_automation_add_point(
-                    Some(&ffi_target(target, id)),
-                    handle,
-                    points[0].dsp_sample,
-                    0.25,
-                    2
-                ),
+                acacia_audio_automation_add_point(Some(&ffi_target(target, id)), handle, points[0].dsp_sample, 0.25, 2),
                 StatusCode::Ok
             );
             rx.recv().unwrap();
@@ -159,10 +127,7 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
             );
             assert_eq!(count(target, id, handle), -1);
             let mut next = 0;
-            assert_eq!(
-                schedule(target, id, &points, Out::from(&mut next)),
-                StatusCode::Ok
-            );
+            assert_eq!(schedule(target, id, &points, Out::from(&mut next)), StatusCode::Ok);
             assert_ne!(next, handle);
             let mut rejected = 999;
             assert_eq!(
@@ -176,20 +141,14 @@ fn automation_cross_ffi_and_queue_rejection_preserves_the_curve() {
             );
             assert_eq!(count(target, id, next), 2);
             rx.recv().unwrap();
-            assert_eq!(
-                schedule(target, id, &points, Out::from(&mut handle)),
-                StatusCode::Ok
-            );
+            assert_eq!(schedule(target, id, &points, Out::from(&mut handle)), StatusCode::Ok);
             rx.recv().unwrap();
             assert_ne!(next, handle);
             assert_eq!(
                 acacia_audio_automation_cancel(Some(&ffi_target(target, id)), next),
                 StatusCode::InvalidArgument
             );
-            assert_eq!(
-                replace(target, id, next, &points),
-                StatusCode::InvalidArgument
-            );
+            assert_eq!(replace(target, id, next, &points), StatusCode::InvalidArgument);
             assert!(rx.is_empty());
         }
     })
@@ -210,12 +169,7 @@ fn invalid_automation_never_queues_a_partial_update() {
             (2, 0, -1.0, 0),
         ] {
             assert_eq!(
-                schedule(
-                    target,
-                    owner,
-                    &[point(0, value, shape)],
-                    Out::from(&mut handle)
-                ),
+                schedule(target, owner, &[point(0, value, shape)], Out::from(&mut handle)),
                 StatusCode::InvalidArgument
             );
         }
@@ -243,10 +197,7 @@ fn invalid_automation_never_queues_a_partial_update() {
         assert_eq!(peek_last_error(), "out_id: null pointer");
         assert_eq!(handle, 123);
         assert!(rx.is_empty());
-        assert_eq!(
-            schedule(2, 0, &duplicate[..1], Out::from(&mut handle)),
-            StatusCode::Ok
-        );
+        assert_eq!(schedule(2, 0, &duplicate[..1], Out::from(&mut handle)), StatusCode::Ok);
         rx.recv().unwrap();
         assert_eq!(
             acacia_audio_automation_remove_points(Some(&ffi_target(2, 0)), handle, 10, 9),
@@ -291,10 +242,7 @@ fn automation_handles_do_not_survive_recreated_runtime_resources() {
     let (mut world, rx) = audio_world_with_queue_capacity(1);
     enter_world(&mut world, |_| {
         let mut current = 0;
-        assert_eq!(
-            schedule(2, 0, &points, Out::from(&mut current)),
-            StatusCode::Ok
-        );
+        assert_eq!(schedule(2, 0, &points, Out::from(&mut current)), StatusCode::Ok);
         rx.recv().unwrap();
         assert_ne!(old, current);
         assert_eq!(

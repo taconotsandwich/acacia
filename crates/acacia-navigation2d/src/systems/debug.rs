@@ -3,9 +3,7 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform2D};
-use acacia_navigation::debug::{
-    DebugLine, DebugPoint, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
-};
+use acacia_navigation::debug::{DebugLine, DebugPoint, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use glam::{Vec2, Vec3};
 
 use crate::world::{Avoidance2D, NavigationWorld2D};
@@ -22,17 +20,8 @@ const COLOR_OBSTACLE_CARVE: [f32; 4] = [1.0, 0.2, 0.2, 0.4];
 const AGENT_RADIUS_SEGMENTS: usize = 16;
 const OBSTACLE_RING_SEGMENTS: usize = 16;
 
-type AgentDebugQuery2D<'w> =
-    Query<'w, (Entity, &'static NavMeshAgent2D, &'static GlobalTransform2D), Active>;
-type ObstacleDebugQuery2D<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static NavMeshObstacle2D,
-        &'static GlobalTransform2D,
-    ),
-    Active,
->;
+type AgentDebugQuery2D<'w> = Query<'w, (Entity, &'static NavMeshAgent2D, &'static GlobalTransform2D), Active>;
+type ObstacleDebugQuery2D<'w> = Query<'w, (Entity, &'static NavMeshObstacle2D, &'static GlobalTransform2D), Active>;
 
 /// Draw every loaded 2D navmesh: polygon fills, edges and wireframe.
 pub fn nav_debug_draw_navmesh_2d(
@@ -106,15 +95,8 @@ pub fn nav_debug_draw_2d(
                 }
             }
 
-            if flags
-                .intersects(NavDebugFlags::AGENT_VELOCITIES | NavDebugFlags::PREFERRED_VS_ACTUAL)
-            {
-                push_vector(
-                    position,
-                    agent.velocity(),
-                    COLOR_AGENT_VELOCITY,
-                    &mut buffer.lines,
-                );
+            if flags.intersects(NavDebugFlags::AGENT_VELOCITIES | NavDebugFlags::PREFERRED_VS_ACTUAL) {
+                push_vector(position, agent.velocity(), COLOR_AGENT_VELOCITY, &mut buffer.lines);
             }
 
             if flags.contains(NavDebugFlags::PREFERRED_VS_ACTUAL) {
@@ -122,12 +104,7 @@ pub fn nav_debug_draw_2d(
                     .simulation
                     .get_preferred_velocity(entity)
                     .unwrap_or_else(|| agent.desired_velocity());
-                push_vector(
-                    position,
-                    preferred,
-                    COLOR_AGENT_PREFERRED,
-                    &mut buffer.lines,
-                );
+                push_vector(position, preferred, COLOR_AGENT_PREFERRED, &mut buffer.lines);
             }
 
             if flags.contains(NavDebugFlags::NEXT_WAYPOINT)
@@ -228,13 +205,7 @@ fn push_vector(origin: Vec2, vector: Vec2, color: [f32; 4], output: &mut Vec<Deb
     }
 }
 
-fn push_circle(
-    center: Vec2,
-    radius: f32,
-    segments: usize,
-    color: [f32; 4],
-    output: &mut Vec<DebugLine>,
-) {
+fn push_circle(center: Vec2, radius: f32, segments: usize, color: [f32; 4], output: &mut Vec<DebugLine>) {
     if segments < 3 || radius <= 0.0 {
         return;
     }
@@ -245,12 +216,7 @@ fn push_circle(
     push_loop(&ring, color, output);
 }
 
-fn push_obstacle_carve(
-    center: Vec2,
-    shape: &ObstacleShape2D,
-    agent_radius: f32,
-    output: &mut Vec<DebugLine>,
-) {
+fn push_obstacle_carve(center: Vec2, shape: &ObstacleShape2D, agent_radius: f32, output: &mut Vec<DebugLine>) {
     match *shape {
         ObstacleShape2D::Box { half_extents } => {
             let half = half_extents.max(Vec2::ZERO) + Vec2::splat(agent_radius);

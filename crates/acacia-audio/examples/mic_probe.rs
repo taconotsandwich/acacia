@@ -60,11 +60,7 @@ fn main() {
     let start_sample = clock.0.current_samples();
     println!(
         "capturing from {} ({} Hz x {} channels) as {} Hz x {} channels",
-        format.device_name,
-        format.device_sample_rate,
-        format.device_channels,
-        format.sample_rate,
-        format.channels,
+        format.device_name, format.device_sample_rate, format.device_channels, format.sample_rate, format.channels,
     );
 
     let channels = usize::from(format.channels);
@@ -99,8 +95,7 @@ fn main() {
     let diagnostics = input.diagnostics();
     input.stop();
     let rms = (sum_squares / (frames_total.max(1) * channels as u64) as f64).sqrt();
-    let clock_seconds =
-        position.dsp_sample.saturating_sub(start_sample) as f64 / f64::from(clock.0.sample_rate());
+    let clock_seconds = position.dsp_sample.saturating_sub(start_sample) as f64 / f64::from(clock.0.sample_rate());
     let device_seconds = position.captured as f64 / f64::from(format.device_sample_rate);
     println!(
         "read {frames_total} frames in {:.2} s: peak {peak:.3}, rms {rms:.4}",

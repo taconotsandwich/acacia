@@ -14,14 +14,8 @@ fn translates_across_window_origins_and_display_scales() {
         scale_factor: 1.25,
         ..Default::default()
     };
-    assert_eq!(
-        source.point_to(&target, [600.0, 100.0]),
-        Some([160.0, 400.0])
-    );
-    assert_eq!(
-        target.point_to(&source, [160.0, 400.0]),
-        Some([600.0, 100.0])
-    );
+    assert_eq!(source.point_to(&target, [600.0, 100.0]), Some([160.0, 400.0]));
+    assert_eq!(target.point_to(&source, [160.0, 400.0]), Some([600.0, 100.0]));
 }
 
 #[test]

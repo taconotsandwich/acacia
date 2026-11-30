@@ -131,12 +131,7 @@ fn a_preview_runs_what_it_is_told_to_play_through_to_its_end() {
     for _ in 0..5 {
         scene.preview.step(DT);
     }
-    let events: Vec<_> = scene
-        .preview
-        .history()
-        .into_iter()
-        .map(|entry| entry.event)
-        .collect();
+    let events: Vec<_> = scene.preview.history().into_iter().map(|entry| entry.event).collect();
     assert!(events.contains(&PlaybackHistoryEvent::Started {
         handle,
         owner: PlaybackOwner::NONE,
@@ -151,9 +146,7 @@ fn a_preview_runs_what_it_is_told_to_play_through_to_its_end() {
 #[test]
 fn a_graph_that_was_never_imported_has_no_preview() {
     let graph = AssetId::new();
-    let refused = AnimationPreview::open(graph, |_| Ok(()))
-        .map(|_| ())
-        .unwrap_err();
+    let refused = AnimationPreview::open(graph, |_| Ok(())).map(|_| ()).unwrap_err();
     assert_eq!(refused, AnimationPreviewError::NotImported(graph));
 }
 

@@ -3,8 +3,8 @@ use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio_clock::SendTap;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{
-    config::AudioConfig, config::BusConfig, config::SendConfig, config::SidechainConfig,
-    config::VcaConfig, config::db_to_linear,
+    config::AudioConfig, config::BusConfig, config::SendConfig, config::SidechainConfig, config::VcaConfig,
+    config::db_to_linear,
 };
 use acacia_binary::{Table, Value};
 
@@ -36,12 +36,7 @@ fn mixer_layout_round_trips_and_rejects_invalid_speaker_definitions() {
             Some(layout)
         );
     }
-    assert_eq!(
-        AudioConfig::from_value_table(&Table::new())
-            .unwrap()
-            .mix_layout,
-        None
-    );
+    assert_eq!(AudioConfig::from_value_table(&Table::new()).unwrap().mix_layout, None);
     for input in [
         r#"mix_layout = { kind = "discrete", channels = 65 }"#,
         r#"mix_layout = { kind = "speakers", speakers = ["front_left", "front_left"] }"#,
@@ -119,14 +114,10 @@ fn serde_round_trip() {
 
 #[test]
 fn settings_preserve_stream_thresholds_and_reject_unreachable_prebuffering() {
-    let table: Table =
-        toml::from_str("stream_refill_percent = 73\nstream_prebuffer_percent = 51").unwrap();
+    let table: Table = toml::from_str("stream_refill_percent = 73\nstream_prebuffer_percent = 51").unwrap();
     let config = AudioConfig::from_value_table(&table).unwrap();
     assert_eq!(
-        (
-            config.stream_refill_percent,
-            config.stream_prebuffer_percent
-        ),
+        (config.stream_refill_percent, config.stream_prebuffer_percent),
         (73, 51)
     );
     assert_eq!(
@@ -145,10 +136,7 @@ fn settings_preserve_stream_thresholds_and_reject_unreachable_prebuffering() {
 #[test]
 fn settings_reject_invalid_types_ranges_and_unsigned_overflow() {
     let mut wrong_type = Table::new();
-    wrong_type.insert(
-        "sample_rate".to_string(),
-        Value::String("48000".to_string()),
-    );
+    wrong_type.insert("sample_rate".to_string(), Value::String("48000".to_string()));
     assert!(AudioConfig::from_value_table(&wrong_type).is_err());
 
     let mut negative = Table::new();
@@ -156,10 +144,7 @@ fn settings_reject_invalid_types_ranges_and_unsigned_overflow() {
     assert!(AudioConfig::from_value_table(&negative).is_err());
 
     let mut overflow = Table::new();
-    overflow.insert(
-        "physical_voices".to_string(),
-        Value::Integer(i64::from(u32::MAX) + 1),
-    );
+    overflow.insert("physical_voices".to_string(), Value::Integer(i64::from(u32::MAX) + 1));
     assert!(AudioConfig::from_value_table(&overflow).is_err());
 
     let mut zero = Table::new();
@@ -292,10 +277,7 @@ fn output_device_round_trips_through_serde_and_settings() {
     assert_eq!(deserialized.output_device.as_deref(), Some("host:dev"));
 
     let table = config.to_value_table().unwrap();
-    assert_eq!(
-        table.get("output_device"),
-        Some(&Value::String("host:dev".into()))
-    );
+    assert_eq!(table.get("output_device"), Some(&Value::String("host:dev".into())));
     assert_eq!(
         AudioConfig::from_value_table(&table).unwrap().output_device,
         config.output_device
@@ -306,10 +288,7 @@ fn output_device_round_trips_through_serde_and_settings() {
 fn an_empty_output_device_in_settings_means_the_host_default() {
     let mut blank = Table::new();
     blank.insert("output_device".to_string(), Value::String("  ".to_string()));
-    assert_eq!(
-        AudioConfig::from_value_table(&blank).unwrap().output_device,
-        None
-    );
+    assert_eq!(AudioConfig::from_value_table(&blank).unwrap().output_device, None);
 
     let mut wrong_type = Table::new();
     wrong_type.insert("output_device".to_string(), Value::Integer(3));
@@ -397,9 +376,6 @@ fn settings_refuse_the_retired_ids_the_generators_refuse() {
         "[[retired_buses]]\nid = 5\n\n[[buses]]\nname = \"Music\"\nid = 5\n",
     ] {
         let table: Table = toml::from_str(source).unwrap();
-        assert!(
-            AudioConfig::from_value_table(&table).is_err(),
-            "accepted {source}"
-        );
+        assert!(AudioConfig::from_value_table(&table).is_err(), "accepted {source}");
     }
 }

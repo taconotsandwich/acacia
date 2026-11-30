@@ -31,12 +31,7 @@ fn edited_state() -> (EditorState, String) {
 }
 
 fn undo_steps(state: &EditorState) -> Vec<&str> {
-    state
-        .history
-        .undo_stack
-        .iter()
-        .map(EditorCommand::label)
-        .collect()
+    state.history.undo_stack.iter().map(EditorCommand::label).collect()
 }
 
 /// The rows as they are, with `b` reimported.
@@ -49,10 +44,7 @@ fn rows_with_b_rebuilt(state: &EditorState) -> Vec<AssetEntry> {
 #[test]
 fn a_build_that_replaces_no_row_keeps_every_step() {
     let (mut state, _) = edited_state();
-    let steps = undo_steps(&state)
-        .into_iter()
-        .map(str::to_string)
-        .collect::<Vec<_>>();
+    let steps = undo_steps(&state).into_iter().map(str::to_string).collect::<Vec<_>>();
     assert_eq!(steps.len(), 3);
 
     state.set_refreshed_assets(state.assets.to_vec(), false);
@@ -109,10 +101,7 @@ fn a_replaced_row_drops_an_undone_asset_step_from_redo() {
     state.set_refreshed_assets(rows_with_b_rebuilt(&state), false);
 
     assert_eq!(state.history.redo_stack.len(), 1);
-    assert!(matches!(
-        state.history.redo_stack[0],
-        EditorCommand::World { .. }
-    ));
+    assert!(matches!(state.history.redo_stack[0], EditorCommand::World { .. }));
     assert_eq!(undo_steps(&state).len(), 1);
 }
 
@@ -120,10 +109,7 @@ fn a_replaced_row_drops_an_undone_asset_step_from_redo() {
 fn a_tag_rename_goes_only_once_a_source_it_read_changed() {
     let mut state = EditorState::default();
     state.set_nodes(vec![Node::new(Uuid::new_v4().to_string(), "Root")]);
-    state.set_assets(vec![
-        asset("a", "assets/a.acacia"),
-        asset("b", "assets/b.acaciadata"),
-    ]);
+    state.set_assets(vec![asset("a", "assets/a.acacia"), asset("b", "assets/b.acaciadata")]);
     let source = NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),

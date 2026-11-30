@@ -7,10 +7,7 @@ fn late_blur_cannot_release_a_newer_field() {
     let (new, _) = focus.claim(DockWindow::Main, InputContext::Text);
     assert_eq!(focus.release(&DockWindow::Main, &old), None);
     assert!(focus.text_focused());
-    assert_eq!(
-        focus.release(&DockWindow::Main, &new),
-        Some(InputContext::Text)
-    );
+    assert_eq!(focus.release(&DockWindow::Main, &new), Some(InputContext::Text));
     assert!(focus.unclaimed());
 }
 

@@ -66,9 +66,6 @@ pub(super) fn run(arguments: &[String]) -> Result<ExitCode, String> {
         .status()
         .map_err(|error| format!("run benchmark-feature command {}: {error}", expanded[0]))?;
     Ok(ExitCode::from(
-        status
-            .code()
-            .and_then(|code| u8::try_from(code).ok())
-            .unwrap_or(1),
+        status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1),
     ))
 }

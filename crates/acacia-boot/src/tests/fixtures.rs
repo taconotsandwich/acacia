@@ -4,9 +4,7 @@ use acacia_binary::Table;
 use acacia_script_rs::{ScriptCtx, Update, script};
 
 pub(super) use crate::test_fixtures::{content_image, runtime_manifest};
-use crate::test_fixtures::{
-    empty_content_image, node_bytes as fixture_node_bytes, scripted_content_image,
-};
+use crate::test_fixtures::{empty_content_image, node_bytes as fixture_node_bytes, scripted_content_image};
 use crate::{Host, native_script_registry};
 
 // The derive names a script `<crate>::<TypeIdent>`, so the authored name in the
@@ -49,13 +47,8 @@ pub(super) fn counter(host: &Host) -> Counter {
         .iter()
         .find(|entry| entry.name().as_str() == SCRIPT_NAME)
         .expect("counter script should be registered");
-    let component = entry
-        .component_type_id()
-        .expect("counter column should be registered");
-    let loaded = host
-        .app()
-        .world
-        .resource::<acacia_node::LoadedNodeRegistry>();
+    let component = entry.component_type_id().expect("counter column should be registered");
+    let loaded = host.app().world.resource::<acacia_node::LoadedNodeRegistry>();
     let entity = loaded
         .loaded_nodes()
         .values()

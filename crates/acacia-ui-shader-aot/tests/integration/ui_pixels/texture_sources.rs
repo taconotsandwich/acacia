@@ -11,8 +11,8 @@ const OUTPUT: TextureFormat = TextureFormat::Rgba8Unorm;
 /// A 4x2 frame: an opaque red row over a half-transparent green one, with the
 /// green's alpha straight rather than premultiplied.
 const FRAME: [u8; 32] = [
-    255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 0, 255, 0, 128, 0, 255, 0, 128,
-    0, 255, 0, 128, 0, 255, 0, 128,
+    255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 0, 255, 0, 128, 0, 255, 0, 128, 0, 255, 0, 128, 0,
+    255, 0, 128,
 ];
 
 struct Exchanged {
@@ -58,10 +58,7 @@ fn pixels_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
     }
 }
 
-fn exchange(
-    gpu: &GpuDevice,
-    format: TextureFormat,
-) -> (acacia_gpu::TextureProducer, acacia_gpu::TextureConsumer) {
+fn exchange(gpu: &GpuDevice, format: TextureFormat) -> (acacia_gpu::TextureProducer, acacia_gpu::TextureConsumer) {
     acacia_gpu::texture_exchange(
         gpu,
         acacia_gpu::TextureExchangeDescriptor {
@@ -76,10 +73,7 @@ fn exchange(
 /// Renders `pixels` into a spare slot the way a producer's render would land
 /// there, and publishes it.
 fn produce(gpu: &GpuDevice, producer: &mut acacia_gpu::TextureProducer, pixels: &[u8]) {
-    let slot = producer
-        .acquire(4, 2)
-        .unwrap()
-        .expect("a spare slot to produce into");
+    let slot = producer.acquire(4, 2).unwrap().expect("a spare slot to produce into");
     gpu.write_texture(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: slot.texture(),
@@ -169,25 +163,13 @@ fn a_texture_source_paints_the_pixels_an_uploaded_frame_does() {
     ] {
         let (mut producer, consumer) = exchange(&gpu, format);
         produce(&gpu, &mut producer, &texels);
-        let (world, feature, _) = world_with(
-            &gpu,
-            UiDynamicSourceFormat::Texture,
-            texture_pump,
-            |world| {
-                world.insert_resource(Exchanged {
-                    consumer,
-                    refusals: Mutex::new(Vec::new()),
-                });
-            },
-        );
-        assert!(
-            world
-                .resource::<Exchanged>()
-                .refusals
-                .lock()
-                .unwrap()
-                .is_empty()
-        );
+        let (world, feature, _) = world_with(&gpu, UiDynamicSourceFormat::Texture, texture_pump, |world| {
+            world.insert_resource(Exchanged {
+                consumer,
+                refusals: Mutex::new(Vec::new()),
+            });
+        });
+        assert!(world.resource::<Exchanged>().refusals.lock().unwrap().is_empty());
         let sampled = draw(&gpu, &world, feature.as_ref());
         assert_eq!(sampled, uploaded, "a {format:?} texture source");
     }
@@ -200,17 +182,12 @@ fn a_texture_source_rebinds_only_for_a_new_frame_and_hands_the_old_one_back() {
     };
     let (mut producer, consumer) = exchange(&gpu, TextureFormat::Rgba8UnormSrgb);
     produce(&gpu, &mut producer, &FRAME);
-    let (mut world, feature, source) = world_with(
-        &gpu,
-        UiDynamicSourceFormat::Texture,
-        texture_pump,
-        |world| {
-            world.insert_resource(Exchanged {
-                consumer,
-                refusals: Mutex::new(Vec::new()),
-            });
-        },
-    );
+    let (mut world, feature, source) = world_with(&gpu, UiDynamicSourceFormat::Texture, texture_pump, |world| {
+        world.insert_resource(Exchanged {
+            consumer,
+            refusals: Mutex::new(Vec::new()),
+        });
+    });
     let first = bind_group(&world, source);
     draw(&gpu, &world, feature.as_ref());
 
@@ -233,10 +210,7 @@ fn a_texture_source_rebinds_only_for_a_new_frame_and_hands_the_old_one_back() {
         bind_group(&world, source) != first,
         "a new frame is sampled through a new bind group"
     );
-    assert_eq!(
-        world.resource::<UiGpuBuffers>().dynamic_revision(source),
-        Some(2)
-    );
+    assert_eq!(world.resource::<UiGpuBuffers>().dynamic_revision(source), Some(2));
     let pixels = draw(&gpu, &world, feature.as_ref());
     assert_pixel(&pixels, [24, 16], [0, 255, 0, 255], 1);
 
@@ -256,17 +230,12 @@ fn a_texture_from_another_device_is_refused() {
         .expect("a second device on the test adapter");
     let (mut producer, consumer) = exchange(&other, TextureFormat::Rgba8UnormSrgb);
     produce(&other, &mut producer, &FRAME);
-    let (world, _, source) = world_with(
-        &gpu,
-        UiDynamicSourceFormat::Texture,
-        texture_pump,
-        |world| {
-            world.insert_resource(Exchanged {
-                consumer,
-                refusals: Mutex::new(Vec::new()),
-            });
-        },
-    );
+    let (world, _, source) = world_with(&gpu, UiDynamicSourceFormat::Texture, texture_pump, |world| {
+        world.insert_resource(Exchanged {
+            consumer,
+            refusals: Mutex::new(Vec::new()),
+        });
+    });
 
     let exchanged = world.resource::<Exchanged>();
     let refusals = exchanged.refusals.lock().unwrap();

@@ -1,9 +1,8 @@
 use crate::dispatch::ManagedScriptDispatchPacketFn;
 use crate::managed_packet_identity::{next_managed_dispatch_serial, next_managed_request_id};
 use crate::script_packet::{
-    DispatchControlRecord, DispatchLifecycleEntry, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES,
-    MAX_TEXT_BYTES, Opcode, PACKET_HEADER_BYTES, PacketBuilder, PacketStatus, PacketView,
-    ScriptDispatchControl, WireRange, WireRecord,
+    DispatchControlRecord, DispatchLifecycleEntry, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES, MAX_TEXT_BYTES, Opcode,
+    PACKET_HEADER_BYTES, PacketBuilder, PacketStatus, PacketView, ScriptDispatchControl, WireRange, WireRecord,
 };
 
 const MIN_PACKET_CAPACITY: usize = PACKET_HEADER_BYTES + MAX_TEXT_BYTES;
@@ -70,16 +69,14 @@ impl ManagedControlPacket {
         let record = DispatchControlRecord {
             control,
             flags: 0,
-            entries_offset: u32::try_from(entries_offset)
-                .expect("lifecycle entry offset exceeds u32"),
+            entries_offset: u32::try_from(entries_offset).expect("lifecycle entry offset exceeds u32"),
             entry_count: u32::try_from(entries.len()).expect("lifecycle entry count exceeds u32"),
             dispatch_serial: next_managed_dispatch_serial(),
             context_entity_bits: 0,
         };
         let request_header = {
-            let mut builder =
-                PacketBuilder::new(&mut self.packet, Opcode::DispatchControl, request_id)
-                    .expect("failed to allocate lifecycle control packet");
+            let mut builder = PacketBuilder::new(&mut self.packet, Opcode::DispatchControl, request_id)
+                .expect("failed to allocate lifecycle control packet");
             let top = builder
                 .append_records(&[record], "lifecycle control")
                 .expect("failed to encode lifecycle control");
@@ -104,9 +101,7 @@ impl ManagedControlPacket {
                 .expect("invalid lifecycle control tail"),
             );
             builder.header_mut().storage_epoch = storage_epoch;
-            let used = builder
-                .finish()
-                .expect("failed to finish lifecycle control packet");
+            let used = builder.finish().expect("failed to finish lifecycle control packet");
             assert_eq!(used, used_bytes);
             PacketView::decode_request(&self.packet)
                 .expect("lifecycle control request is invalid")
@@ -137,28 +132,23 @@ impl ManagedControlPacket {
         })?;
         let header = response.header();
         if returned != u32::from(header.status) {
-            return Err(ManagedControlDispatchError(
-                crate::script_fatal::with_fatal_context(
-                    format!(
-                        "managed dispatch return {returned} disagrees with response status {}",
-                        u32::from(header.status)
-                    ),
-                    fatal.as_ref(),
+            return Err(ManagedControlDispatchError(crate::script_fatal::with_fatal_context(
+                format!(
+                    "managed dispatch return {returned} disagrees with response status {}",
+                    u32::from(header.status)
                 ),
-            ));
+                fatal.as_ref(),
+            )));
         }
         if header.opcode != request_header.opcode
             || header.request_id != request_header.request_id
             || header.transaction_id != 0
             || header.storage_epoch != storage_epoch
         {
-            return Err(ManagedControlDispatchError(
-                crate::script_fatal::with_fatal_context(
-                    "managed lifecycle dispatch response identity does not match its request"
-                        .to_owned(),
-                    fatal.as_ref(),
-                ),
-            ));
+            return Err(ManagedControlDispatchError(crate::script_fatal::with_fatal_context(
+                "managed lifecycle dispatch response identity does not match its request".to_owned(),
+                fatal.as_ref(),
+            )));
         }
         if header.status == PacketStatus::Ok {
             response.validate_empty_body().map_err(|error| {
@@ -177,15 +167,10 @@ impl ManagedControlPacket {
                 "managed lifecycle dispatch error",
             )
             .unwrap_or("managed lifecycle dispatch returned invalid UTF-8 detail");
-        Err(ManagedControlDispatchError(
-            crate::script_fatal::with_fatal_context(
-                format!(
-                    "managed lifecycle dispatch failed with {:?}: {detail}",
-                    header.status
-                ),
-                fatal.as_ref(),
-            ),
-        ))
+        Err(ManagedControlDispatchError(crate::script_fatal::with_fatal_context(
+            format!("managed lifecycle dispatch failed with {:?}: {detail}", header.status),
+            fatal.as_ref(),
+        )))
     }
 }
 

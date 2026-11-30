@@ -6,10 +6,9 @@ use acacia_core::AssetId;
 
 use super::*;
 use crate::{
-    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest,
-    ImportPrimaryInput, ImportTarget, ImporterActionIdentity, ImporterBinding,
-    ImporterImplementation, ImporterSettingField, ImporterSettingType, ImporterSettings,
-    hash_bytes,
+    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest, ImportPrimaryInput, ImportTarget,
+    ImporterActionIdentity, ImporterBinding, ImporterImplementation, ImporterSettingField, ImporterSettingType,
+    ImporterSettings, hash_bytes,
 };
 
 mod source_scope;
@@ -18,23 +17,14 @@ struct CopyImporter;
 
 impl Importer for CopyImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "test-copy",
-            "1",
-            "acacia-core",
-            ["bin", "raw"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("test-copy", "1", "acacia-core", ["bin", "raw"], ImportStage::Source)
     }
 
     fn settings_schema(&self) -> ImporterSettingsSchema {
         ImporterSettingsSchema::empty()
     }
 
-    fn analyze(
-        &self,
-        _request: &ImportAnalyzeRequest,
-    ) -> Result<ImportAnalysis, AssetRegistryError> {
+    fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
         Ok(ImportAnalysis::new(self.metadata().algorithm_version)?)
     }
 
@@ -98,9 +88,7 @@ fn execute_request(
     asset_ids_by_key.remove(&source_key);
     let dependencies = asset_ids_by_key
         .into_iter()
-        .map(|(key, dependency)| {
-            ImportAssetDependency::new(dependency, None, vec![key.to_string()]).unwrap()
-        })
+        .map(|(key, dependency)| ImportAssetDependency::new(dependency, None, vec![key.to_string()]).unwrap())
         .collect();
     let identity = ImportActionIdentity::new(
         ImportPrimaryInput::new(asset_id, source_key, hash_bytes(source_path.as_bytes())).unwrap(),
@@ -225,21 +213,10 @@ fn execute_request_resolves_the_analysis_declared_canonical_reference() {
     );
 }
 
-fn catalog_entry(
-    id: &str,
-    algorithm_identity: &str,
-    package: &str,
-    extensions: &[&str],
-) -> ImporterCatalogEntry {
+fn catalog_entry(id: &str, algorithm_identity: &str, package: &str, extensions: &[&str]) -> ImporterCatalogEntry {
     ImporterCatalogEntry::new(
         ImporterDeclaration::new(
-            ImporterMetadata::new(
-                id,
-                algorithm_identity,
-                package,
-                extensions,
-                ImportStage::Source,
-            ),
+            ImporterMetadata::new(id, algorithm_identity, package, extensions, ImportStage::Source),
             ImporterSettingsSchema::empty(),
         )
         .unwrap(),
@@ -307,11 +284,7 @@ fn catalog_rejects_noncanonical_identity_and_ownership_conflicts() {
     ));
 }
 
-fn registry_with_importer_binding(
-    path: &str,
-    importer_id: &str,
-    settings: ImporterSettings,
-) -> AssetRegistry {
+fn registry_with_importer_binding(path: &str, importer_id: &str, settings: ImporterSettings) -> AssetRegistry {
     let mut registry = AssetRegistry::new();
     registry
         .register_imported_source(
@@ -326,13 +299,10 @@ fn registry_with_importer_binding(
 #[test]
 fn tolerant_registry_validation_reports_unbound_importer_paths() {
     let catalog = ImporterCatalog::empty();
-    let registry =
-        registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
+    let registry = registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
 
     assert_eq!(
-        catalog
-            .validate_registry_tolerating_unbound(&registry)
-            .unwrap(),
+        catalog.validate_registry_tolerating_unbound(&registry).unwrap(),
         ["assets/hero.png"]
     );
 }
@@ -340,27 +310,16 @@ fn tolerant_registry_validation_reports_unbound_importer_paths() {
 #[test]
 fn strict_registry_validation_still_rejects_unbound_importer() {
     let catalog = ImporterCatalog::empty();
-    let registry =
-        registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
+    let registry = registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
 
-    let error = catalog
-        .validate_registry(&registry)
-        .unwrap_err()
-        .to_string();
+    let error = catalog.validate_registry(&registry).unwrap_err().to_string();
     assert!(error.contains("binds importer 'image', but its source is not importable"));
 }
 
 #[test]
 fn tolerant_registry_validation_rejects_importer_ownership_mismatch() {
-    let catalog = ImporterCatalog::new(vec![catalog_entry(
-        "other-image",
-        "1",
-        "other-package",
-        &["png"],
-    )])
-    .unwrap();
-    let registry =
-        registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
+    let catalog = ImporterCatalog::new(vec![catalog_entry("other-image", "1", "other-package", &["png"])]).unwrap();
+    let registry = registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
 
     let error = catalog
         .validate_registry_tolerating_unbound(&registry)
@@ -373,23 +332,13 @@ fn tolerant_registry_validation_rejects_importer_ownership_mismatch() {
 fn tolerant_registry_validation_rejects_invalid_importer_settings() {
     let schema = ImporterSettingsSchema::new([(
         "srgb",
-        ImporterSettingField::new(
-            ImporterSettingType::Boolean,
-            acacia_binary::Value::Boolean(true),
-        )
-        .unwrap(),
+        ImporterSettingField::new(ImporterSettingType::Boolean, acacia_binary::Value::Boolean(true)).unwrap(),
     )])
     .unwrap();
     let catalog = ImporterCatalog::new(vec![
         ImporterCatalogEntry::new(
             ImporterDeclaration::new(
-                ImporterMetadata::new(
-                    "image",
-                    "1",
-                    "acacia-rendering",
-                    ["png"],
-                    ImportStage::Source,
-                ),
+                ImporterMetadata::new("image", "1", "acacia-rendering", ["png"], ImportStage::Source),
                 schema,
             )
             .unwrap(),
@@ -399,8 +348,7 @@ fn tolerant_registry_validation_rejects_invalid_importer_settings() {
         .unwrap(),
     ])
     .unwrap();
-    let registry =
-        registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
+    let registry = registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());
 
     let error = catalog
         .validate_registry_tolerating_unbound(&registry)

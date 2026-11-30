@@ -1,6 +1,5 @@
 use acacia_rhi::{
-    AstcBlock, AstcChannel, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
-    TextureUsages,
+    AstcBlock, AstcChannel, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureUsages,
 };
 use objc2_metal::{MTLPixelFormat, MTLReadWriteTextureTier};
 
@@ -83,10 +82,7 @@ pub(crate) fn metal_pixel_format(format: TextureFormat) -> MTLPixelFormat {
     }
 }
 
-pub(crate) fn metal_view_pixel_format(
-    format: TextureFormat,
-    aspect: acacia_rhi::TextureAspect,
-) -> MTLPixelFormat {
+pub(crate) fn metal_view_pixel_format(format: TextureFormat, aspect: acacia_rhi::TextureAspect) -> MTLPixelFormat {
     match (format, aspect) {
         (
             TextureFormat::Depth24PlusStencil8 | TextureFormat::Depth32FloatStencil8,
@@ -194,8 +190,7 @@ fn format_capability(
         allowed_usages |= TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT;
         if is_storage_writable(format) {
             allowed_usages |= TextureUsages::STORAGE_BINDING;
-            features |= TextureFormatFeatures::STORAGE_READ_ONLY
-                | TextureFormatFeatures::STORAGE_WRITE_ONLY;
+            features |= TextureFormatFeatures::STORAGE_READ_ONLY | TextureFormatFeatures::STORAGE_WRITE_ONLY;
             if supports_storage_read_write(format, read_write_tier) {
                 features |= TextureFormatFeatures::STORAGE_READ_WRITE;
             }

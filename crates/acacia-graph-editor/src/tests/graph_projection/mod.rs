@@ -15,12 +15,7 @@ fn create_candidates<'a>(pairs: &'a [(&'a str, &'a str)]) -> Vec<GraphCreateCand
 }
 
 fn rect(x: f32, y: f32, width: f32, height: f32) -> GraphRect {
-    GraphRect {
-        x,
-        y,
-        width,
-        height,
-    }
+    GraphRect { x, y, width, height }
 }
 
 mod document;

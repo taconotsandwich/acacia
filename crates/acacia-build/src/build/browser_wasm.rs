@@ -22,10 +22,7 @@ pub(super) fn clean_browser_wasm_publish_cache(
         if ctx.test_host.is_none()
             && let Some(script_project_dir) = csproj.parent()
         {
-            remove_browser_wasm_dirs_for_configuration(
-                &script_project_dir.join(directory),
-                configuration,
-            )?;
+            remove_browser_wasm_dirs_for_configuration(&script_project_dir.join(directory), configuration)?;
         }
         remove_browser_wasm_dirs_for_configuration(&cache_dir.join(directory), configuration)?;
     }
@@ -33,10 +30,7 @@ pub(super) fn clean_browser_wasm_publish_cache(
     Ok(())
 }
 
-fn remove_browser_wasm_dirs_for_configuration(
-    root: &Path,
-    configuration: &str,
-) -> Result<(), CliError> {
+fn remove_browser_wasm_dirs_for_configuration(root: &Path, configuration: &str) -> Result<(), CliError> {
     if !root.exists() {
         return Ok(());
     }
@@ -114,9 +108,9 @@ pub(super) fn stage_relinked_browser_native_assets(
         )));
     }
 
-    let native_dir = wasm_candidates[0].parent().ok_or_else(|| {
-        CliError::Other("relinked browser native asset has no parent".to_string())
-    })?;
+    let native_dir = wasm_candidates[0]
+        .parent()
+        .ok_or_else(|| CliError::Other("relinked browser native asset has no parent".to_string()))?;
     for name in ["dotnet.native.wasm", "dotnet.native.js"] {
         let src = native_dir.join(name);
         if !src.exists() {

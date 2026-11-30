@@ -92,8 +92,7 @@ pub extern "C" fn acacia_audio_mixer_reset_onset(bus: u32) -> StatusCode {
 pub extern "C" fn acacia_audio_mixer_is_onset_running(bus: u32) -> u8 {
     #[cfg(feature = "analysis")]
     {
-        mixer::read(|mixer| Ok(u8::from(mixer.onset_running(acacia_audio_core::BusId(bus)))))
-            .unwrap_or(FFI_ERROR_BOOL)
+        mixer::read(|mixer| Ok(u8::from(mixer.onset_running(acacia_audio_core::BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
     }
     #[cfg(not(feature = "analysis"))]
     {
@@ -106,10 +105,7 @@ pub extern "C" fn acacia_audio_mixer_is_onset_running(bus: u32) -> u8 {
 /// Returns 1 with a snapshot, 0 before publication or without a tap, -1 on error.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_get_onset(
-    bus: u32,
-    out: Out<'_, FfiAudioOnsetSnapshot>,
-) -> i32 {
+pub extern "C" fn acacia_audio_mixer_get_onset(bus: u32, out: Out<'_, FfiAudioOnsetSnapshot>) -> i32 {
     let Ok(out) = value::output(out) else {
         return -1;
     };

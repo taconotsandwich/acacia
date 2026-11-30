@@ -79,8 +79,7 @@ pub enum Reclaim {
     SnapshotMix(super::snapshot_ramp::SnapshotMix),
     VoicePreset {
         effects: crate::dsp::chain::EffectChain,
-        send_automation: [acacia_audio_clock::AutomationCurve;
-            acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
+        send_automation: [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     },
     Effect(crate::dsp::chain::PreparedEffect),
     Analyzer(Box<dyn acacia_audio_analysis::AudioAnalyzer>),
@@ -198,12 +197,7 @@ pub fn reclaim_channel(
         _storage: storage,
     });
     // Initialize the lazy pthread mutex on Apple hosts during preparation.
-    drop(
-        receiver
-            .consumer
-            .try_lock()
-            .expect("new reclamation receiver"),
-    );
+    drop(receiver.consumer.try_lock().expect("new reclamation receiver"));
     Ok((
         ReclaimSender {
             producer,

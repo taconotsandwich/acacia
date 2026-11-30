@@ -1,13 +1,12 @@
 use crate::{
-    NodeComponentDescriptor, NodeComponentRegistry, NodeFile, NodePlugin,
-    canonicalize_node_components, load_node_async, load_node_file_into_world,
-    load_node_file_into_world_with_sources,
+    NodeComponentDescriptor, NodeComponentRegistry, NodeFile, NodePlugin, canonicalize_node_components,
+    load_node_async, load_node_file_into_world, load_node_file_into_world_with_sources,
 };
 use acacia_app::App;
 use acacia_core::{Asset, AssetId, ComponentTypeId, Resource};
 use acacia_loader::{
-    AssetLoader, AssetLoaderPlugin, AssetProvider, AssetServer, BinaryCatalog, CatalogEntry,
-    GroupDescriptor, HandleState, LoadContext, MemoryProvider,
+    AssetLoader, AssetLoaderPlugin, AssetProvider, AssetServer, BinaryCatalog, CatalogEntry, GroupDescriptor,
+    HandleState, LoadContext, MemoryProvider,
 };
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicBool, Ordering};
@@ -22,11 +21,7 @@ impl Asset for SceneData {
 struct SceneDataLoader;
 impl AssetLoader for SceneDataLoader {
     type Asset = SceneData;
-    fn load(
-        &self,
-        bytes: &[u8],
-        ctx: &mut LoadContext,
-    ) -> Result<SceneData, acacia_loader::AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<SceneData, acacia_loader::AssetError> {
         let text = core::str::from_utf8(bytes).unwrap();
         if text == "missing" {
             return Err(acacia_loader::AssetError::NotFound(
@@ -82,11 +77,7 @@ impl AssetProvider for SceneProvider {
         self.data.can_serve(group, entry)
     }
 
-    fn fetch(
-        &self,
-        group: &GroupDescriptor,
-        entry: &CatalogEntry,
-    ) -> Result<Vec<u8>, acacia_loader::AssetError> {
+    fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, acacia_loader::AssetError> {
         if entry.asset_id == self.child
             && let Some(gate) = &self.gate
         {
@@ -118,26 +109,20 @@ fn app_with_gate(root: AssetId, child: AssetId, failed: bool, gate: Option<Arc<F
         "Asset",
         acacia_api_desc::FieldType::AssetRef { asset_type: None }
     )];
-    app.world
-        .resource_mut::<NodeComponentRegistry>()
-        .register_custom(NodeComponentDescriptor::with_component_descriptor(
+    app.world.resource_mut::<NodeComponentRegistry>().register_custom(
+        NodeComponentDescriptor::with_component_descriptor(
             "Reference",
             schema,
             ComponentTypeId::of::<Reference>(),
             Arc::new(|world, entity, value| {
-                let id = value
-                    .get("Asset")
-                    .unwrap()
-                    .as_str()
-                    .unwrap()
-                    .parse()
-                    .unwrap();
+                let id = value.get("Asset").unwrap().as_str().unwrap().parse().unwrap();
                 world.resource::<AssetServer>().load::<SceneData>(id);
                 world.add_component(entity, Reference);
                 Ok(())
             }),
             Vec::new(),
-        ));
+        ),
+    );
     let entries = [(root, "root"), (child, "child")].map(|(asset_id, name)| CatalogEntry {
         asset_id,
         type_name: SceneData::TYPE_NAME.into(),
@@ -155,8 +140,7 @@ fn app_with_gate(root: AssetId, child: AssetId, failed: bool, gate: Option<Arc<F
         compression: acacia_loader::Compression::None,
         always_loaded: false,
     }];
-    let catalog =
-        BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &groups).unwrap()).unwrap();
+    let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &groups).unwrap()).unwrap();
     let mut provider = MemoryProvider::new();
     provider.insert(
         root,
@@ -196,8 +180,7 @@ Asset = "{asset}"
         uuid::Uuid::new_v4()
     );
     let file = crate::parse_node_file(&source).unwrap();
-    let (file, issues) =
-        canonicalize_node_components(&file, &app.world.resource::<NodeComponentRegistry>());
+    let (file, issues) = canonicalize_node_components(&file, &app.world.resource::<NodeComponentRegistry>());
     assert!(issues.is_empty(), "{issues:?}");
     file
 }
@@ -226,18 +209,10 @@ std::thread_local! {
 /// Records the messages logged on a thread while it captures.
 struct ThreadMessages;
 impl<S: tracing::Subscriber> Layer<S> for ThreadMessages {
-    fn on_event(
-        &self,
-        event: &tracing::Event<'_>,
-        _ctx: tracing_subscriber::layer::Context<'_, S>,
-    ) {
+    fn on_event(&self, event: &tracing::Event<'_>, _ctx: tracing_subscriber::layer::Context<'_, S>) {
         struct Message<'a>(&'a mut Vec<String>);
         impl tracing::field::Visit for Message<'_> {
-            fn record_debug(
-                &mut self,
-                field: &tracing::field::Field,
-                value: &dyn core::fmt::Debug,
-            ) {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn core::fmt::Debug) {
                 if field.name() == "message" {
                     self.0.push(format!("{value:?}"));
                 }
@@ -260,10 +235,8 @@ impl<S: tracing::Subscriber> Layer<S> for ThreadMessages {
 fn capture_messages(action: impl FnOnce()) -> Vec<String> {
     static INSTALL: std::sync::Once = std::sync::Once::new();
     INSTALL.call_once(|| {
-        tracing::subscriber::set_global_default(
-            tracing_subscriber::registry().with(ThreadMessages),
-        )
-        .expect("scene readiness tests own the process subscriber");
+        tracing::subscriber::set_global_default(tracing_subscriber::registry().with(ThreadMessages))
+            .expect("scene readiness tests own the process subscriber");
     });
     MESSAGES.set(Some(Vec::new()));
     action();
@@ -315,10 +288,7 @@ fn an_uncatalogued_reference_settles_and_is_reported_once_when_instantiated() {
         app.world.resource::<AssetServer>().drain_events();
     });
     assert_eq!(
-        lines
-            .iter()
-            .filter(|line| line.contains(&unknown.to_string()))
-            .count(),
+        lines.iter().filter(|line| line.contains(&unknown.to_string())).count(),
         1,
         "{lines:?}"
     );
@@ -375,8 +345,7 @@ fn a_runtime_scene_change_keeps_the_old_scene_until_the_new_closure_settles() {
     let initial = load_node_file_into_world(&mut app.world, &old).unwrap();
     let old_entity = initial.root_entities[0];
     for &entity in &initial.all_entities {
-        app.world
-            .add_component(entity, crate::LoadedNodeOwner(initial.node_id));
+        app.world.add_component(entity, crate::LoadedNodeOwner(initial.node_id));
     }
     app.world
         .resource_mut::<crate::LoadedNodeRegistry>()
@@ -416,10 +385,7 @@ fn a_runtime_scene_change_keeps_the_old_scene_until_the_new_closure_settles() {
         assert!(operation.allow_activation());
         app.update();
     }
-    assert!(
-        fetch_started,
-        "the fixture did not hold the new scene's child asset"
-    );
+    assert!(fetch_started, "the fixture did not hold the new scene's child asset");
     assert!(old_survived && new_was_absent && !ready_before_release);
     assert_eq!(states, [Some(HandleState::Loaded); 2]);
     assert!(operation.is_complete());

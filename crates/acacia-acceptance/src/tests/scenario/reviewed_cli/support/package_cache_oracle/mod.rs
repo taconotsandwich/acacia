@@ -35,9 +35,7 @@ fn wrong_cache_identity_refs_or_reachable_objects_are_rejected() {
         ("HEAD commit", |entry| entry.head_commit = "b".repeat(40)),
         ("repository kind", |entry| entry.bare = false),
         ("refs", |entry| {
-            entry
-                .refs
-                .push(format!("refs/tags/v2.0.0 {}", "b".repeat(40)));
+            entry.refs.push(format!("refs/tags/v2.0.0 {}", "b".repeat(40)));
         }),
         ("reachable objects", |entry| {
             entry.reachable_objects.push("b".repeat(40));
@@ -62,10 +60,7 @@ fn strict_git_integrity_rejects_diagnostics_from_either_output_stream() {
         (&b""[..], &b"error: corrupt object\n"[..]),
     ] {
         let error = require_clean_git_integrity_output(repository, stdout, stderr).unwrap_err();
-        assert!(
-            error.contains("failed strict full Git integrity"),
-            "{error}"
-        );
+        assert!(error.contains("failed strict full Git integrity"), "{error}");
     }
 }
 
@@ -86,10 +81,7 @@ fn extra_cache_projection_is_rejected() {
     extra.name = "extra".to_owned();
     extra.directory = "extra-89abcdef".to_owned();
 
-    assert!(
-        require_cache_repositories(&[reviewed.clone(), extra], std::slice::from_ref(&reviewed),)
-            .is_err()
-    );
+    assert!(require_cache_repositories(&[reviewed.clone(), extra], std::slice::from_ref(&reviewed),).is_err());
 }
 
 #[test]

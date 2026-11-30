@@ -145,9 +145,7 @@ impl<I: Clone> ThumbnailCache<I> {
     /// `live_keys` — the still-current renderable-model set. Called during queue
     /// refill so a reimported or deleted model does not keep a stale render.
     pub fn retain_renders(&self, live_keys: &HashSet<(String, String)>) {
-        self.renders
-            .borrow_mut()
-            .retain(|key, _| live_keys.contains(key));
+        self.renders.borrow_mut().retain(|key, _| live_keys.contains(key));
     }
 
     /// Drop every GPU-rendered model thumbnail.
@@ -177,9 +175,7 @@ impl<I: Clone> ThumbnailCache<I> {
             THUMB_SIZE,
             image::Rgba(placeholder_color(kind)),
         ));
-        self.placeholders
-            .borrow_mut()
-            .insert(kind.to_string(), image.clone());
+        self.placeholders.borrow_mut().insert(kind.to_string(), image.clone());
         image
     }
 }
@@ -190,11 +186,7 @@ fn decode_thumbnail(project_path: &str, asset_path: &str) -> Option<RgbaImage> {
     fit_thumbnail(image::open(&full).ok()?)
 }
 
-fn decode_package_thumbnail(
-    decoder: &ThumbnailDecoder,
-    project_path: &str,
-    asset_path: &str,
-) -> Option<RgbaImage> {
+fn decode_package_thumbnail(decoder: &ThumbnailDecoder, project_path: &str, asset_path: &str) -> Option<RgbaImage> {
     let source = asset_path.split('#').next().unwrap_or(asset_path);
     let full = project_asset_source_path(project_path, source);
     fit_thumbnail(image::DynamicImage::ImageRgba8((decoder.decode)(&full)?))

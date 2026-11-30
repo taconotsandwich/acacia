@@ -122,11 +122,7 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
             let native_name = format!("{}_native", func.name);
             let params = csharp_params(func, emit_out_params, &comp_names);
             // A function pointer type is only legal in an unsafe context.
-            let unsafe_modifier = if func
-                .params
-                .iter()
-                .any(|param| parse_fn_pointer(&param.ty).is_some())
-            {
+            let unsafe_modifier = if func.params.iter().any(|param| parse_fn_pointer(&param.ty).is_some()) {
                 "unsafe "
             } else {
                 ""
@@ -153,12 +149,7 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
             }
             out.push_str(");\n\n");
 
-            write!(
-                out,
-                "    internal static {unsafe_modifier}{cs_return} {}(",
-                func.name
-            )
-            .unwrap();
+            write!(out, "    internal static {unsafe_modifier}{cs_return} {}(", func.name).unwrap();
             for (i, param) in params.iter().enumerate() {
                 if i > 0 {
                     out.push_str(", ");
@@ -239,11 +230,7 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
     results
 }
 
-fn csharp_params(
-    func: &FunctionDesc,
-    emit_out_params: bool,
-    comp_names: &HashMap<&str, &str>,
-) -> Vec<CSharpParam> {
+fn csharp_params(func: &FunctionDesc, emit_out_params: bool, comp_names: &HashMap<&str, &str>) -> Vec<CSharpParam> {
     func.params
         .iter()
         .map(|param| {
@@ -302,40 +289,37 @@ fn ffi_group_name(func: &FunctionDesc) -> String {
     }
 
     let name = func.name.as_str();
-    let inferred = if name.contains("input")
-        || name.contains("keyboard")
-        || name.contains("mouse")
-        || name.contains("gamepad")
-    {
-        "Input"
-    } else if name.contains("physics")
-        || name.contains("collider")
-        || name.contains("rigidbody")
-        || name.contains("joint")
-    {
-        "Physics"
-    } else if name.contains("camera")
-        || name.contains("renderer")
-        || name.contains("material")
-        || name.contains("mesh")
-        || name.contains("light")
-    {
-        "Rendering"
-    } else if name.contains("transform") {
-        "Transform"
-    } else if name.contains("ui") {
-        "UI"
-    } else if name.contains("animation") || name.contains("animator") || name.contains("timeline") {
-        "Animation"
-    } else if name.contains("audio") {
-        "Audio"
-    } else if name.contains("node") || name.contains("entity") || name.contains("component") {
-        "Node"
-    } else if name.contains("asset") || name.contains("data") {
-        "Asset"
-    } else {
-        "Other"
-    };
+    let inferred =
+        if name.contains("input") || name.contains("keyboard") || name.contains("mouse") || name.contains("gamepad") {
+            "Input"
+        } else if name.contains("physics")
+            || name.contains("collider")
+            || name.contains("rigidbody")
+            || name.contains("joint")
+        {
+            "Physics"
+        } else if name.contains("camera")
+            || name.contains("renderer")
+            || name.contains("material")
+            || name.contains("mesh")
+            || name.contains("light")
+        {
+            "Rendering"
+        } else if name.contains("transform") {
+            "Transform"
+        } else if name.contains("ui") {
+            "UI"
+        } else if name.contains("animation") || name.contains("animator") || name.contains("timeline") {
+            "Animation"
+        } else if name.contains("audio") {
+            "Audio"
+        } else if name.contains("node") || name.contains("entity") || name.contains("component") {
+            "Node"
+        } else if name.contains("asset") || name.contains("data") {
+            "Asset"
+        } else {
+            "Other"
+        };
     inferred.to_string()
 }
 
@@ -396,12 +380,7 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
 
                     let base_type = rust_type_to_csharp(field.ty.as_str());
                     let cs_type = ffi_type_name(base_type, &comp_names);
-                    writeln!(
-                        out,
-                        "    public {cs_type} {};",
-                        to_pascal_case(field.name.as_str())
-                    )
-                    .unwrap();
+                    writeln!(out, "    public {cs_type} {};", to_pascal_case(field.name.as_str())).unwrap();
                 }
                 out.push_str("}\n\n");
             }

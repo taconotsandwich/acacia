@@ -26,13 +26,11 @@ pub fn bundle_android(
     let main_dir = app_dir.join("src/main");
     let jni_dir = main_dir.join("jniLibs/arm64-v8a");
     let assets_dir = main_dir.join("assets");
-    let native_lib =
-        find_named_or_ext(linked_dir, "libacacia_runtime.so", "so").ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::NotFound, "missing Android runtime .so")
-        })?;
+    let native_lib = find_named_or_ext(linked_dir, "libacacia_runtime.so", "so")
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "missing Android runtime .so"))?;
 
-    let tools: toml::Table = toml::from_str(include_str!("../../../../.config/dev-tools.toml"))
-        .map_err(std::io::Error::other)?;
+    let tools: toml::Table =
+        toml::from_str(include_str!("../../../../.config/dev-tools.toml")).map_err(std::io::Error::other)?;
     let build_tools = tools
         .get("android-build-tools")
         .and_then(toml::Value::as_str)
@@ -61,9 +59,7 @@ pub fn bundle_android(
     )?;
     std::fs::write(
         java_dir.join("MidiDeviceOwner.java"),
-        include_str!(
-            "../../../acacia-audio/platform/android/com/acacia/audio/MidiDeviceOwner.java"
-        ),
+        include_str!("../../../acacia-audio/platform/android/com/acacia/audio/MidiDeviceOwner.java"),
     )?;
 
     // Re-stage the inputs we own from scratch so a rebuild never ships a stale
@@ -77,11 +73,7 @@ pub fn bundle_android(
 
     std::fs::copy(native_lib, jni_dir.join("libacacia_runtime.so"))?;
     copy_dir_if_exists(&linked_dir.join("data"), &assets_dir.join("data"))?;
-    stage_android_scripts(
-        &linked_dir.join("scripts"),
-        &jni_dir,
-        &assets_dir.join("scripts"),
-    )?;
+    stage_android_scripts(&linked_dir.join("scripts"), &jni_dir, &assets_dir.join("scripts"))?;
 
     std::fs::write(
         project_dir.join("settings.gradle"),
@@ -139,23 +131,13 @@ android {{
             id = identifier_suffix(app_name, project_tests),
         ),
     )?;
-    let mut permissions: Vec<&str> = bundle
-        .android
-        .permissions
-        .iter()
-        .map(String::as_str)
-        .collect();
+    let mut permissions: Vec<&str> = bundle.android.permissions.iter().map(String::as_str).collect();
     if project_tests && !permissions.contains(&TEST_TRANSPORT_PERMISSION) {
         permissions.push(TEST_TRANSPORT_PERMISSION);
     }
     let uses_permissions: String = permissions
         .iter()
-        .map(|name| {
-            format!(
-                "    <uses-permission android:name=\"{}\" />\n",
-                xml_escaped(name)
-            )
-        })
+        .map(|name| format!("    <uses-permission android:name=\"{}\" />\n", xml_escaped(name)))
         .collect();
     std::fs::write(
         main_dir.join("AndroidManifest.xml"),
@@ -208,20 +190,13 @@ android {{
 /// it. The project carries the wrapper so a host needs only a JDK: the
 /// wrapper fetches the Gradle distribution its properties pin, and checks it
 /// against their checksum.
-pub const GRADLE_WRAPPER: &str = if cfg!(windows) {
-    "gradlew.bat"
-} else {
-    "gradlew"
-};
+pub const GRADLE_WRAPPER: &str = if cfg!(windows) { "gradlew.bat" } else { "gradlew" };
 
 /// The Gradle 9.8.2 wrapper, as Gradle's own `wrapper` task writes it, by
 /// path relative to the generated project.
 const GRADLE_WRAPPER_FILES: [(&str, &[u8]); 4] = [
     ("gradlew", include_bytes!("android/gradle-wrapper/gradlew")),
-    (
-        "gradlew.bat",
-        include_bytes!("android/gradle-wrapper/gradlew.bat"),
-    ),
+    ("gradlew.bat", include_bytes!("android/gradle-wrapper/gradlew.bat")),
     (
         "gradle/wrapper/gradle-wrapper.jar",
         include_bytes!("android/gradle-wrapper/gradle-wrapper.jar"),
@@ -240,10 +215,7 @@ fn write_gradle_wrapper(project_dir: &Path) -> Result<(), std::io::Error> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(
-            project_dir.join("gradlew"),
-            std::fs::Permissions::from_mode(0o755),
-        )?;
+        std::fs::set_permissions(project_dir.join("gradlew"), std::fs::Permissions::from_mode(0o755))?;
     }
     Ok(())
 }
@@ -274,11 +246,7 @@ const ANDROID_MANAGED_SONAME: &str = "libacacia_managed_scripts.so";
 /// Only the first shared library (sorted, matching the runtime's selection) is
 /// staged as the managed library; a project is expected to produce a single
 /// game assembly.
-fn stage_android_scripts(
-    scripts_src: &Path,
-    jni_dir: &Path,
-    assets_scripts_dir: &Path,
-) -> Result<(), std::io::Error> {
+fn stage_android_scripts(scripts_src: &Path, jni_dir: &Path, assets_scripts_dir: &Path) -> Result<(), std::io::Error> {
     if !scripts_src.is_dir() {
         return Ok(());
     }
@@ -317,13 +285,12 @@ fn stage_android_scripts(
 }
 
 fn write_android_asset_manifest(assets_dir: &Path) -> Result<(), std::io::Error> {
-    let mut lines: Vec<String> =
-        walk_files(assets_dir, WalkOptions::default().missing_dir_empty())?
-            .iter()
-            .filter_map(|path| path.strip_prefix(assets_dir).ok())
-            .map(|rel| rel.to_string_lossy().replace('\\', "/"))
-            .filter(|rel| rel != ANDROID_ASSET_MANIFEST)
-            .collect();
+    let mut lines: Vec<String> = walk_files(assets_dir, WalkOptions::default().missing_dir_empty())?
+        .iter()
+        .filter_map(|path| path.strip_prefix(assets_dir).ok())
+        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        .filter(|rel| rel != ANDROID_ASSET_MANIFEST)
+        .collect();
     lines.sort();
     std::fs::write(assets_dir.join(ANDROID_ASSET_MANIFEST), lines.join("\n"))
 }

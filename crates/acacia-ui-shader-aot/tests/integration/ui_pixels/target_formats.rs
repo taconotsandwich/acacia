@@ -42,11 +42,8 @@ fn ui_draws_into_every_format_its_renderer_targets() {
     // The world canvas draws the red rect at batch 0; the overlay canvas draws
     // a green one at batch 1.
     let mut list = scene(&[Vec::new()]);
-    list.rect_instances.push(UiRectInstance::solid(
-        [8.0, 8.0],
-        [8.0, 8.0],
-        [0.0, 1.0, 0.0, 1.0],
-    ));
+    list.rect_instances
+        .push(UiRectInstance::solid([8.0, 8.0], [8.0, 8.0], [0.0, 1.0, 0.0, 1.0]));
     list.batches.push(UiBatch {
         kind: BatchKind::Rect,
         instance_start: 1,
@@ -74,9 +71,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
         overlay.pixels_per_unit = 1.0;
         overlay.world_size = [0.0; 2];
         overlay.batch_start = 1;
-        world.insert_resource(UiOverlayDrawList {
-            entries: vec![overlay],
-        });
+        world.insert_resource(UiOverlayDrawList { entries: vec![overlay] });
         world.insert_resource(FrameTarget::imported(
             FrameTargetKind::Swapchain,
             frame_texture,
@@ -86,9 +81,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
         ));
         let mut pipeline = RenderPipeline::new();
         pipeline.add_feature(Box::new(UiWorldSpaceFeature::new("ldr", false)));
-        pipeline.add_feature(Box::new(UiOverlayTargetFeature::new(
-            FRAME_TARGET_GRAPH_OUTPUT,
-        )));
+        pipeline.add_feature(Box::new(UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)));
         world.insert_resource(pipeline);
     });
 

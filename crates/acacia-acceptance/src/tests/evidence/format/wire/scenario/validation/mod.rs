@@ -1,6 +1,6 @@
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence,
-    RequirementCriticality, RequirementId,
+    EvidenceDefinitionId, EvidenceDigest, OracleClass, OracleId, OracleIndependence, RequirementCriticality,
+    RequirementId,
 };
 
 use crate::{CapabilityPreflightStatus, ScenarioCapability, contract::runner_capability};
@@ -8,40 +8,31 @@ use crate::{CapabilityPreflightStatus, ScenarioCapability, contract::runner_capa
 use super::{
     super::{
         super::{
-            capability::{
-                WireCapabilityDecision, WireCapabilityFacts, WireCapabilityResult,
-                WireGpuDeviceClass,
-            },
+            capability::{WireCapabilityDecision, WireCapabilityFacts, WireCapabilityResult, WireGpuDeviceClass},
             failure::WireScenarioFailure,
             fixture::{WireArtifact, WireFixture, WireFixtureSourceKind},
             observation::{
                 WireExpectedValueAuthority, WireObservationContract, WireObservationExpectation,
-                WireObservationRequirement, WireObservationUnit, WireObservationValue,
-                WireObservationValueKind, WireObservationVerdict, WireValidatedObservation,
+                WireObservationRequirement, WireObservationUnit, WireObservationValue, WireObservationValueKind,
+                WireObservationVerdict, WireValidatedObservation,
             },
             scalar::{
-                WireAdapter, WireAutomationMode, WireBytes, WireCapability, WireDeclaredClock,
-                WireDeclaredRandomness, WireDuration, WireEnvironment, WirePlatformTarget,
-                WireReviewStatus, WireTarget,
+                WireAdapter, WireAutomationMode, WireBytes, WireCapability, WireDeclaredClock, WireDeclaredRandomness,
+                WireDuration, WireEnvironment, WirePlatformTarget, WireReviewStatus, WireTarget,
             },
         },
         WireDeclaredControls, WireExecutionIdentity, WireScenarioAuthority, WireScenarioExecution,
         WireScenarioMetadata, WireScenarioOutcome,
-        teardown::{
-            WireTeardown, WireTeardownFailure, WireTeardownNotStartedReason, WireTeardownPhase,
-        },
+        teardown::{WireTeardown, WireTeardownFailure, WireTeardownNotStartedReason, WireTeardownPhase},
     },
     authority,
     correlation::{
         validate_capability_failures, validate_fixture_failures, validate_observation_failures,
         validate_teardown_failures,
     },
-    platform::{
-        validate_capabilities, validate_declared_adapter_inventory, validate_platform_binding,
-    },
-    require_all_capabilities_available, require_caught_control_outcomes,
-    require_exact_passed_observations, require_no_red_observations, validate_artifacts,
-    validate_failed_terminal,
+    platform::{validate_capabilities, validate_declared_adapter_inventory, validate_platform_binding},
+    require_all_capabilities_available, require_caught_control_outcomes, require_exact_passed_observations,
+    require_no_red_observations, validate_artifacts, validate_failed_terminal,
 };
 
 fn decision(status: CapabilityPreflightStatus) -> WireCapabilityDecision {
@@ -118,11 +109,7 @@ fn observation(id: &str, verdict: WireObservationVerdict) -> WireValidatedObserv
     }
 }
 
-fn authority_parts() -> (
-    WireScenarioMetadata,
-    WireDeclaredControls,
-    WireScenarioAuthority,
-) {
+fn authority_parts() -> (WireScenarioMetadata, WireDeclaredControls, WireScenarioAuthority) {
     let metadata = WireScenarioMetadata {
         execution: WireExecutionIdentity {
             scenario_id: "scenario.wire-validation".to_owned(),
@@ -235,15 +222,9 @@ fn started_execution_rejects_unavailable_preflight() {
 
 #[test]
 fn passed_requires_every_declared_oracle_observation() {
-    let observations = vec![observation(
-        "observation.primary",
-        WireObservationVerdict::Match,
-    )];
+    let observations = vec![observation("observation.primary", WireObservationVerdict::Match)];
     let error = require_exact_passed_observations(
-        &[
-            "observation.primary".to_owned(),
-            "observation.secondary".to_owned(),
-        ],
+        &["observation.primary".to_owned(), "observation.secondary".to_owned()],
         &observations,
     )
     .unwrap_err();
@@ -268,10 +249,7 @@ fn passed_rejects_a_mismatching_non_oracle_observation() {
 
 #[test]
 fn skipped_rejects_mismatching_observations() {
-    let observations = vec![observation(
-        "observation.partial",
-        WireObservationVerdict::Mismatch,
-    )];
+    let observations = vec![observation("observation.partial", WireObservationVerdict::Mismatch)];
 
     assert!(
         require_no_red_observations(&observations, "skipped scenario")
@@ -295,20 +273,10 @@ fn skipped_rejects_uncaught_negative_control_outcomes() {
 #[test]
 fn non_disputed_automated_scenario_requires_an_adapter() {
     assert!(
-        validate_declared_adapter_inventory(
-            &[],
-            WireAutomationMode::Automated,
-            WireScenarioOutcome::Passed,
-        )
-        .is_err()
+        validate_declared_adapter_inventory(&[], WireAutomationMode::Automated, WireScenarioOutcome::Passed,).is_err()
     );
     assert!(
-        validate_declared_adapter_inventory(
-            &[],
-            WireAutomationMode::Automated,
-            WireScenarioOutcome::Disputed,
-        )
-        .is_ok()
+        validate_declared_adapter_inventory(&[], WireAutomationMode::Automated, WireScenarioOutcome::Disputed,).is_ok()
     );
 }
 
@@ -382,19 +350,12 @@ fn stale_authority_digest_is_rejected() {
 fn wire_authority_digest_matches_the_domain_authority_formula() {
     let metadata = crate::evidence::outcome_tests::metadata();
     let policy = crate::evidence::outcome_tests::policy();
-    let domain_authority = crate::evidence::outcome_tests::authority(
-        &metadata,
-        &policy,
-        crate::ScenarioReviewStatus::Approved,
-    );
+    let domain_authority =
+        crate::evidence::outcome_tests::authority(&metadata, &policy, crate::ScenarioReviewStatus::Approved);
     let wire_metadata = WireScenarioMetadata {
         execution: WireExecutionIdentity::from_execution_id(domain_authority.execution_id()),
         case_row_ordinal: None,
-        reviewed_source_path: domain_authority
-            .reviewed_source_path()
-            .to_str()
-            .unwrap()
-            .to_owned(),
+        reviewed_source_path: domain_authority.reviewed_source_path().to_str().unwrap().to_owned(),
         source_line: u64::try_from(metadata.source_line).unwrap(),
         feature: metadata.feature.clone(),
         scenario: metadata.scenario.clone(),
@@ -410,12 +371,7 @@ fn wire_authority_digest_matches_the_domain_authority_formula() {
         clock: metadata.clock.into(),
         randomness: metadata.randomness.into(),
         adapters: metadata.adapters.iter().copied().map(Into::into).collect(),
-        capabilities: metadata
-            .capabilities
-            .iter()
-            .copied()
-            .map(Into::into)
-            .collect(),
+        capabilities: metadata.capabilities.iter().copied().map(Into::into).collect(),
     };
     let wire_authority = WireScenarioAuthority {
         evidence_id: policy.evidence_id().clone(),
@@ -458,11 +414,7 @@ fn scenario_artifact_logical_paths_are_unique() {
         artifact("artifact.second", b"second"),
     ];
 
-    assert!(
-        validate_artifacts(&artifacts)
-            .unwrap_err()
-            .contains("logical paths")
-    );
+    assert!(validate_artifacts(&artifacts).unwrap_err().contains("logical paths"));
 }
 
 #[test]

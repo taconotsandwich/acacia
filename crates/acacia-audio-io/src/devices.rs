@@ -133,9 +133,7 @@ impl DeviceCache {
     #[cfg(any(any(test, feature = "test-support"), target_arch = "wasm32"))]
     pub fn begin_refresh(&self) -> u64 {
         let _stored = self.devices.lock().expect("audio device list");
-        self.requested
-            .fetch_add(1, Ordering::AcqRel)
-            .wrapping_add(1)
+        self.requested.fetch_add(1, Ordering::AcqRel).wrapping_add(1)
     }
 
     fn store_current(&self, request: Option<u64>, devices: Vec<AudioDeviceInfo>) -> bool {
@@ -227,9 +225,7 @@ impl AudioDevices {
 
     /// The device of `kind` with this id, if the list has it.
     pub fn find(&self, kind: AudioDeviceKind, id: &str) -> Option<AudioDeviceInfo> {
-        self.of_kind(kind)
-            .into_iter()
-            .find(|device| device.id == id)
+        self.of_kind(kind).into_iter().find(|device| device.id == id)
     }
 
     /// Moves every time the list changes.

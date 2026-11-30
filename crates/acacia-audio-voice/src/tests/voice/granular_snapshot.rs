@@ -21,8 +21,7 @@ fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     for fault in 0..16 {
-        let (magic, mut state): ([u8; 4], State<Vec<Option<Grain>>>) =
-            postcard::from_bytes(&original).unwrap();
+        let (magic, mut state): ([u8; 4], State<Vec<Option<Grain>>>) = postcard::from_bytes(&original).unwrap();
         match fault {
             0 => state.channels = 0,
             1 => state.rate += 1,
@@ -45,19 +44,16 @@ fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {
             _ => unreachable!(),
         }
         let invalid = postcard::to_allocvec(&(magic, state)).unwrap();
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                assert!(source.load_snapshot(&invalid).is_err(), "fault {fault}");
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            assert!(source.load_snapshot(&invalid).is_err(), "fault {fault}");
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         let mut actual = vec![0; original.len()];
         source.write_snapshot(&mut actual.as_mut_slice()).unwrap();
         assert_eq!(actual, original);
     }
     let mut restored = Granulator::new(&clip, options, &memory).unwrap();
-    memory
-        .set_limit(None, memory.usage(None).reserved_bytes)
-        .unwrap();
+    memory.set_limit(None, memory.usage(None).reserved_bytes).unwrap();
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         restored.load_snapshot(&original).unwrap();
     });

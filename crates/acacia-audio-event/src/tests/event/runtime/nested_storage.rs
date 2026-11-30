@@ -30,9 +30,7 @@ fn referenced_storage_refusal_precedes_child_creation_and_inheritance_reuses_sto
     h.events.set_parameter(parent, "gain", 0.75).unwrap();
     let mut source = h.events.instances.remove(&parent).unwrap();
     h.events.updating = 1;
-    let mut child = definition(Instrument::Programmer {
-        name: "pending".into(),
-    });
+    let mut child = definition(Instrument::Programmer { name: "pending".into() });
     child.parameters.push(parameter);
     let child = Arc::new(child);
     let reference = "child".repeat(1024);
@@ -44,13 +42,8 @@ fn referenced_storage_refusal_precedes_child_creation_and_inheritance_reuses_sto
             .set_limit(category, memory.usage(category).reserved_bytes + 1024)
             .unwrap();
         assert!(matches!(
-            h.events.start_referenced(
-                &source,
-                Arc::clone(&child),
-                &reference,
-                &Default::default(),
-                None
-            ),
+            h.events
+                .start_referenced(&source, Arc::clone(&child), &reference, &Default::default(), None),
             Err(AudioError::MemoryBudget { .. })
         ));
         assert_eq!(memory.usage(None).reserved_bytes, baseline);
@@ -64,10 +57,7 @@ fn referenced_storage_refusal_precedes_child_creation_and_inheritance_reuses_sto
         .start_referenced(&source, child, &reference, &Default::default(), None)
         .unwrap();
     assert_eq!(child.0, next);
-    assert_eq!(
-        h.events.instance(child).unwrap().asset_reference(),
-        reference
-    );
+    assert_eq!(h.events.instance(child).unwrap().asset_reference(), reference);
     assert_eq!(h.events.instance(child).unwrap().bus(), source.bus());
     assert_eq!(h.events.parameter(child, "gain"), Some(0.75));
     let retained = memory.usage(None).reserved_bytes;
@@ -79,17 +69,11 @@ fn referenced_storage_refusal_precedes_child_creation_and_inheritance_reuses_sto
         )
         .unwrap();
     let instance = h.events.instances.get_mut(&child).unwrap();
-    assert!(Arc::ptr_eq(
-        &instance.nested.ancestors[0],
-        &source.definition
-    ));
+    assert!(Arc::ptr_eq(&instance.nested.ancestors[0], &source.definition));
     for enabled in [false, true, false, true] {
         source.nested.inherit_parameters = enabled;
         crate::event::nested::parameters::apply(&source, instance);
-        assert_eq!(
-            instance.local_parameter(0),
-            if enabled { 0.75 } else { 0.5 }
-        );
+        assert_eq!(instance.local_parameter(0), if enabled { 0.75 } else { 0.5 });
         assert_eq!(memory.usage(None).reserved_bytes, retained);
     }
     drop(source);
@@ -102,9 +86,7 @@ fn nested_retirement_uses_capacity_admitted_before_start() {
     let mut h = Harness::new(32);
     let child = Handle::new(AssetId::new());
     child.set_loading();
-    child.set_loaded(definition(Instrument::Programmer {
-        name: "pending".into(),
-    }));
+    child.set_loaded(definition(Instrument::Programmer { name: "pending".into() }));
     h.definitions.insert("child".into(), child);
     let parent = h
         .events
@@ -126,10 +108,7 @@ fn nested_retirement_uses_capacity_admitted_before_start() {
     assert_eq!(h.events.state(parent), EventState::Stopped);
     assert!(h.events.instance(child).is_none());
     assert!(h.events.retired_definitions.contains_key(&child));
-    assert_eq!(
-        memory.usage(None).rejected_allocations,
-        usage.rejected_allocations
-    );
+    assert_eq!(memory.usage(None).rejected_allocations, usage.rejected_allocations);
     h.tick();
     assert!(h.events.retired_definitions.is_empty());
     drop(h);
@@ -141,15 +120,11 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
     let mut h = Harness::new(32);
     let child = Handle::new(AssetId::new());
     child.set_loading();
-    let mut data = definition(Instrument::Programmer {
-        name: "pending".into(),
+    let mut data = definition(Instrument::Programmer { name: "pending".into() });
+    data.timeline.markers.push(acacia_audio_event_model::Marker {
+        name: "retained".into(),
+        position_seconds: 0.0,
     });
-    data.timeline
-        .markers
-        .push(acacia_audio_event_model::Marker {
-            name: "retained".into(),
-            position_seconds: 0.0,
-        });
     child.set_loaded(data);
     h.definitions.insert("child".into(), child);
     let parents: Vec<_> = (0..3)
@@ -168,10 +143,7 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
         })
         .collect();
     h.tick();
-    let children: Vec<_> = parents
-        .iter()
-        .map(|id| h.events.child(*id).unwrap().unwrap())
-        .collect();
+    let children: Vec<_> = parents.iter().map(|id| h.events.child(*id).unwrap().unwrap()).collect();
     for id in parents {
         h.events.stop(id, Fade::NONE).unwrap();
     }

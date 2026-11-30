@@ -35,9 +35,7 @@ impl From<PanelRegion> for Region {
 }
 
 /// The registered panels this project can show, in registry (Window menu) order.
-pub fn descriptors_for_availability(
-    availability: &PanelAvailability,
-) -> Vec<&'static PanelDescriptor> {
+pub fn descriptors_for_availability(availability: &PanelAvailability) -> Vec<&'static PanelDescriptor> {
     panels::PANELS
         .iter()
         .filter(|descriptor| availability.contains(descriptor.id))
@@ -46,9 +44,7 @@ pub fn descriptors_for_availability(
 
 /// Display title for a panel id, falling back to the id itself.
 pub fn title_for(id: &str) -> &str {
-    panels::descriptor(id)
-        .map(|descriptor| descriptor.title)
-        .unwrap_or(id)
+    panels::descriptor(id).map(|descriptor| descriptor.title).unwrap_or(id)
 }
 
 /// Short label for cramped dock tabs. Full titles are still used in tooltips and
@@ -124,9 +120,7 @@ fn region_leaf(availability: &PanelAvailability, region: PanelRegion) -> Option<
     if tabs.is_empty() {
         None
     } else {
-        Some(DockNode::leaf_tabs(
-            tabs.into_iter().map(str::to_string).collect(),
-        ))
+        Some(DockNode::leaf_tabs(tabs.into_iter().map(str::to_string).collect()))
     }
 }
 

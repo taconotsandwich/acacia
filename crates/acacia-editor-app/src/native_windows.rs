@@ -8,9 +8,7 @@ use acacia_editor_host::{dock_windows::DockSnapshot, session_thread::SessionHand
 use acacia_editor_ui::dock::{DockAction, DockFrame, EditorDock};
 use acacia_script_fields::PendingScriptFields;
 use acacia_ui_mount::{UICanvas, UiDocumentStore};
-use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows,
-};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows};
 
 mod actions;
 mod drag;
@@ -115,11 +113,7 @@ fn sync(world: &mut World) {
     let inputs = handle.dock_revision();
     // The UI solves size-only changes from the published tree. The session
     // needs current bounds only when it handles a dock mutation or a drag.
-    if requests.is_empty()
-        && closed.is_empty()
-        && native_closes.is_empty()
-        && state.synced.as_ref() == Some(&inputs)
-    {
+    if requests.is_empty() && closed.is_empty() && native_closes.is_empty() && state.synced.as_ref() == Some(&inputs) {
         *world.resource_mut::<DockWindows>() = state;
         return;
     }
@@ -157,12 +151,7 @@ fn sync(world: &mut World) {
     *world.resource_mut::<DockWindows>() = state;
 }
 
-fn apply_projection(
-    world: &mut World,
-    state: &mut DockWindows,
-    inputs: u64,
-    result: sync_session::DockProjection,
-) {
+fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, result: sync_session::DockProjection) {
     let (snapshot, tree, main, floating) = result;
     state.previous = Some(snapshot);
     let removed: Vec<_> = state
@@ -204,26 +193,19 @@ fn apply_projection(
         let Some(native) = world.resource::<Windows>().get(*id).cloned() else {
             continue;
         };
-        let rect = world
-            .resource::<EditorDock>()
-            .bounds
-            .get(&id.0)
-            .copied()
-            .unwrap_or([
-                0.0,
-                0.0,
-                native.width as f32 / native.scale_factor as f32,
-                native.height as f32 / native.scale_factor as f32,
-            ]);
+        let rect = world.resource::<EditorDock>().bounds.get(&id.0).copied().unwrap_or([
+            0.0,
+            0.0,
+            native.width as f32 / native.scale_factor as f32,
+            native.height as f32 / native.scale_factor as f32,
+        ]);
         let title = floating
             .iter()
             .find(|(panel, _)| panel == &window.panel)
             .map(|(_, title)| title.clone())
             .unwrap_or_default();
         if native.title != title {
-            world
-                .resource_mut::<WindowCommands>()
-                .set_title_for(*id, title.clone());
+            world.resource_mut::<WindowCommands>().set_title_for(*id, title.clone());
         }
         frames.insert(
             id.0,
@@ -241,8 +223,7 @@ fn apply_projection(
                         active: true,
                     }],
                     selected_panel: window.panel.clone(),
-                    selected_panel_known: acacia_editor::panels::descriptor(&window.panel)
-                        .is_some(),
+                    selected_panel_known: acacia_editor::panels::descriptor(&window.panel).is_some(),
                     empty: false,
                 }],
                 splitters: vec![],
@@ -297,13 +278,10 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
 }
 
 pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Entity)> {
-    let document = world
-        .resource::<UiDocumentStore>()
-        .iter()
-        .find_map(|(entity, _)| {
-            let canvas = world.get_component::<UICanvas>(*entity)?;
-            (canvas.target_window == PRIMARY_WINDOW_ID).then(|| canvas.document.clone())
-        })?;
+    let document = world.resource::<UiDocumentStore>().iter().find_map(|(entity, _)| {
+        let canvas = world.get_component::<UICanvas>(*entity)?;
+        (canvas.target_window == PRIMARY_WINDOW_ID).then(|| canvas.document.clone())
+    })?;
     let id = open_floating_window(world, title);
     let entity = world.spawn();
     world.add_component(
@@ -328,8 +306,7 @@ pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(Wi
     let mut fields = PendingScriptFields::default();
     fields.insert_authored_fields_with_enabled(
         "acacia_editor_ui::EditorShell".into(),
-        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new())
-            .expect("an empty table always encodes"),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).expect("an empty table always encodes"),
         true,
     );
     world.add_component(entity, fields);

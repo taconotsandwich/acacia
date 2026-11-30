@@ -26,9 +26,7 @@ pub enum NetworkEntityError {
     ActiveEntityLimit,
     #[error("network entity peer limit reached ({MAX_NETWORK_ENTITY_PEERS})")]
     PeerLimit,
-    #[error(
-        "per-peer network entity mapping limit reached ({MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER})"
-    )]
+    #[error("per-peer network entity mapping limit reached ({MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER})")]
     PeerMappingLimit,
     #[error("global network entity mapping limit reached ({MAX_NETWORK_ENTITY_MAPPINGS})")]
     GlobalMappingLimit,
@@ -39,17 +37,13 @@ pub enum NetworkEntityError {
     },
     #[error("peer {peer:?} already maps local entity {entity:?}")]
     DuplicateLocalEntity { peer: ConnectionId, entity: Entity },
-    #[error(
-        "peer {peer:?} already owns inbound domain {domain:?} for network entity {network_id:?}"
-    )]
+    #[error("peer {peer:?} already owns inbound domain {domain:?} for network entity {network_id:?}")]
     DuplicateInboundDomain {
         peer: ConnectionId,
         network_id: NetworkEntityId,
         domain: InboundEntityDomain,
     },
-    #[error(
-        "peer {peer:?} does not own inbound domain {domain:?} for network entity {network_id:?}"
-    )]
+    #[error("peer {peer:?} does not own inbound domain {domain:?} for network entity {network_id:?}")]
     MissingInboundDomain {
         peer: ConnectionId,
         network_id: NetworkEntityId,

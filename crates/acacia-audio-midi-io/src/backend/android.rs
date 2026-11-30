@@ -61,9 +61,7 @@ pub(crate) fn request_access(_: bool) -> Result<(), AudioError> {
         Ok(())
     } else {
         Err(error(
-            status
-                .last_error
-                .unwrap_or_else(|| "Android MIDI unavailable".into()),
+            status.last_error.unwrap_or_else(|| "Android MIDI unavailable".into()),
         ))
     }
 }
@@ -84,11 +82,7 @@ fn ports(input: bool) -> Result<Vec<MidiPortInfo>, AudioError> {
             let mut ports = Vec::new();
             for index in (0..values.len(env)?).step_by(2) {
                 let info = env.with_local_frame(4, |env| -> jni::errors::Result<_> {
-                    let id = values
-                        .get_element(env, index)?
-                        .mutf8_chars(env)?
-                        .to_str()
-                        .into_owned();
+                    let id = values.get_element(env, index)?.mutf8_chars(env)?.to_str().into_owned();
                     let name = values
                         .get_element(env, index + 1)?
                         .mutf8_chars(env)?
@@ -125,14 +119,8 @@ fn select(id: &str, input: bool) -> Result<(MidiPortInfo, i32, i32), AudioError>
         .into_iter()
         .find(|port| port.id == id)
         .ok_or_else(|| AudioError::DeviceLost(format!("MIDI port {id}")))?;
-    let (device, port) = id
-        .split_once(':')
-        .ok_or_else(|| error("invalid MIDI port identity"))?;
-    Ok((
-        info,
-        device.parse().map_err(error)?,
-        port.parse().map_err(error)?,
-    ))
+    let (device, port) = id.split_once(':').ok_or_else(|| error("invalid MIDI port identity"))?;
+    Ok((info, device.parse().map_err(error)?, port.parse().map_err(error)?))
 }
 
 pub(crate) struct Input(Connection);
@@ -150,10 +138,7 @@ pub(crate) fn open_input(
 ) -> Result<(MidiPortInfo, Input), AudioError> {
     let receiver = receiver::Registration::new(memory, producer)?;
     let (info, device, port) = select(id, true)?;
-    Ok((
-        info,
-        Input(Connection::open(memory, device, port, Some(receiver))?),
-    ))
+    Ok((info, Input(Connection::open(memory, device, port, Some(receiver))?)))
 }
 
 impl Output for Connection {
@@ -165,10 +150,7 @@ impl Output for Connection {
     }
 }
 
-pub(crate) fn open_output(
-    memory: &AudioMemory,
-    id: &str,
-) -> Result<(MidiPortInfo, OutputSink), AudioError> {
+pub(crate) fn open_output(memory: &AudioMemory, id: &str) -> Result<(MidiPortInfo, OutputSink), AudioError> {
     let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Connection>() as u64)?;
     let (info, device, port) = select(id, false)?;
     let mut connection = Connection::open(memory, device, port, None)?;

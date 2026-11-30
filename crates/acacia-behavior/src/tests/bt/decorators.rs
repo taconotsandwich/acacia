@@ -1,8 +1,7 @@
 use crate::{AbortPolicy, LayerStatus};
 
 use super::{
-    abort, complete_requests, condition, cooldown, guard, invert, repeat, selector, sequence, task,
-    tick, timeout,
+    abort, complete_requests, condition, cooldown, guard, invert, repeat, selector, sequence, task, tick, timeout,
 };
 use crate::bt::{BtRegionRuntime, BtRequest, BtResponse};
 
@@ -25,16 +24,8 @@ fn invert_swaps_terminals_and_preserves_running() {
 #[test]
 fn repeat_ticks_once_counts_both_terminals_and_never_propagates_failure() {
     let mut runtime = BtRegionRuntime::new(&repeat(3, task(0)));
-    let child_results = [
-        LayerStatus::Failure,
-        LayerStatus::Success,
-        LayerStatus::Failure,
-    ];
-    let expected = [
-        LayerStatus::Running,
-        LayerStatus::Running,
-        LayerStatus::Success,
-    ];
+    let child_results = [LayerStatus::Failure, LayerStatus::Success, LayerStatus::Failure];
+    let expected = [LayerStatus::Running, LayerStatus::Running, LayerStatus::Success];
 
     for (child_result, expected_status) in child_results.into_iter().zip(expected) {
         let mut task_requests = 0;
@@ -133,9 +124,7 @@ fn cooldown_excludes_completion_delta_allows_equality_and_abort_clears_it() {
     assert_eq!(status, LayerStatus::Success);
     assert_eq!(calls, 2);
 
-    abort(&mut runtime, |request| {
-        panic!("unexpected request: {request:?}")
-    });
+    abort(&mut runtime, |request| panic!("unexpected request: {request:?}"));
     let (status, _) = tick(&mut runtime, 0.0, |request| match request {
         BtRequest::Task { .. } => {
             calls += 1;
@@ -252,13 +241,7 @@ fn selector_preemption_scans_left_to_right_then_rechecks_the_winner() {
     assert_eq!(status, LayerStatus::Success);
     assert_eq!(
         order,
-        vec![
-            "condition:0",
-            "condition:2",
-            "abort:4",
-            "condition:2",
-            "task:3",
-        ]
+        vec!["condition:0", "condition:2", "abort:4", "condition:2", "task:3",]
     );
 }
 
@@ -308,11 +291,7 @@ fn lower_priority_traversal_is_child_order_and_stops_at_first_match() {
 
 #[test]
 fn guard_hides_nested_lower_priority_guards() {
-    let nested = guard(
-        0,
-        AbortPolicy::None,
-        guard(1, AbortPolicy::LowerPriority, task(2)),
-    );
+    let nested = guard(0, AbortPolicy::None, guard(1, AbortPolicy::LowerPriority, task(2)));
     let mut runtime = BtRegionRuntime::new(&selector(vec![nested, task(3)]));
 
     tick(&mut runtime, 0.1, |request| match request {
@@ -323,9 +302,7 @@ fn guard_hides_nested_lower_priority_guards() {
 
     let mut requests_seen = Vec::new();
     let (status, _) = tick(&mut runtime, 0.1, |request| match request {
-        BtRequest::Task {
-            leaf, just_entered, ..
-        } if leaf.index() == 3 => {
+        BtRequest::Task { leaf, just_entered, .. } if leaf.index() == 3 => {
             requests_seen.push("low-task");
             assert!(!just_entered);
             BtResponse::Task(LayerStatus::Running)

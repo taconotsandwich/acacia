@@ -58,12 +58,7 @@ impl HeldPoses {
 
     /// Writes the held pose into `pose`; false when this sampler holds none
     /// for the current layout.
-    pub(super) fn restore(
-        &mut self,
-        sampler: ClipSampler,
-        skeleton: &Skeleton,
-        pose: &mut PoseBuffer,
-    ) -> bool {
+    pub(super) fn restore(&mut self, sampler: ClipSampler, skeleton: &Skeleton, pose: &mut PoseBuffer) -> bool {
         self.bind(skeleton);
         let held = match sampler {
             ClipSampler::Cursor(offset) => self.cursors.get_mut(&offset),

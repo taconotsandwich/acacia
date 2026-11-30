@@ -6,9 +6,7 @@
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use crate::{
-    graph_projection::{
-        GraphPlanePoint, GraphPointPlane, GraphProjection, GraphPropertyProjection, GraphRect,
-    },
+    graph_projection::{GraphPlanePoint, GraphPointPlane, GraphProjection, GraphPropertyProjection, GraphRect},
     graph_surface::GraphPanel,
 };
 use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
@@ -89,9 +87,7 @@ pub(super) fn rows(
             panel
                 .variable_types
                 .iter()
-                .map(|declared| {
-                    UiCollectionRow::new(&declared.data_type).text("label", &declared.label)
-                })
+                .map(|declared| UiCollectionRow::new(&declared.data_type).text("label", &declared.label))
                 .collect(),
         ),
         (
@@ -210,18 +206,13 @@ impl Plane {
             };
             (point.index.to_string(), rect)
         };
-        (
-            points.iter().map(row).collect(),
-            points.iter().map(rect).collect(),
-        )
+        (points.iter().map(row).collect(), points.iter().map(rect).collect())
     }
 }
 
 /// The text of the position `place` names, on the axes `plane` spans.
 fn position_text(plane: &GraphPointPlane, [x, y]: [f32; 2]) -> String {
-    let on = |t: f32, [min, max]: [f64; 2]| {
-        ((min + (max - min) * f64::from(t)) * 1000.0).round() / 1000.0
-    };
+    let on = |t: f32, [min, max]: [f64; 2]| ((min + (max - min) * f64::from(t)) * 1000.0).round() / 1000.0;
     if plane.two_axes {
         format!("{}, {}", on(x, plane.x_range), on(y, plane.y_range))
     } else {
@@ -246,9 +237,7 @@ impl Graph {
         let panel = self.panel.as_ref()?;
         let plane = panel.point_plane.as_ref()?;
         match event.what() {
-            (UiEventId::Press, UiEventPhase::Start)
-                if pointer.button == UiPointerButton::Primary =>
-            {
+            (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
                 let target = Target {
                     asset: panel.asset,
                     revision: panel.revision,
@@ -273,29 +262,17 @@ impl Graph {
                 Some(commit_edit(target, session, move |session, target| {
                     session
                         .graphs_mut()
-                        .add_graph_node_list_element_with(
-                            &target.owner,
-                            &target.property,
-                            &field,
-                            &text,
-                        )
+                        .add_graph_node_list_element_with(&target.owner, &target.property, &field, &text)
                         .0
                 }))
             }
             (UiEventId::Hover, UiEventPhase::Update) => {
-                self.plane
-                    .drag
-                    .as_ref()
-                    .filter(|drag| drag.source == event.source())?;
+                self.plane.drag.as_ref().filter(|drag| drag.source == event.source())?;
                 self.plane.preview = Some(self.plane.place(at, plane.two_axes));
                 Some(Ok(()))
             }
             (UiEventId::Press, UiEventPhase::End) => {
-                let drag = self
-                    .plane
-                    .drag
-                    .as_ref()
-                    .filter(|drag| drag.source == event.source())?;
+                let drag = self.plane.drag.as_ref().filter(|drag| drag.source == event.source())?;
                 let (index, target) = (drag.index, drag.target.clone());
                 let moved = self.plane.preview.take();
                 self.plane.cancel(&mut self.input.access);
@@ -322,11 +299,7 @@ impl Graph {
         }
     }
 
-    pub(super) fn handle_variable(
-        &self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle_variable(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         if event.what() != (UiEventId::Command, UiEventPhase::End) {
             return None;
         }
@@ -341,10 +314,7 @@ impl Graph {
                     component: -1,
                 };
                 Some(commit_edit(target, session, |session, target| {
-                    session
-                        .graphs_mut()
-                        .create_graph_variable(&target.property)
-                        .0
+                    session.graphs_mut().create_graph_variable(&target.property).0
                 }))
             }
             "graph-variable-remove" => {

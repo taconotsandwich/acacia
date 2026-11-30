@@ -58,8 +58,7 @@ audio_panel! {
 
 /// The project's mixer as it stands.
 fn mixer_text() -> Result<String, String> {
-    let mixer =
-        DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?;
+    let mixer = DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?;
     Ok(mixer.text().to_string())
 }
 
@@ -77,8 +76,7 @@ fn other_layers(text: &str) -> Result<Vec<Layer>, String> {
                 .parse()
                 .map_err(|_| format!("'{entry}' does not give a weight."))?;
             let path = path.trim();
-            let asset =
-                host::asset_at_path(path)?.ok_or_else(|| format!("No asset is at {path}."))?;
+            let asset = host::asset_at_path(path)?.ok_or_else(|| format!("No asset is at {path}."))?;
             let document = DocumentSession::open_asset(&asset.id, &asset.path)?;
             if document.data_type() != SNAPSHOT_DATA_TYPE {
                 return Err(format!("{path} is not a snapshot."));
@@ -106,9 +104,7 @@ impl SnapshotMixPanel {
 
     fn position(&self, id: &str, what: &str) -> Result<usize, String> {
         let value = self.typed(id);
-        value
-            .parse()
-            .map_err(|_| format!("'{value}' is not a {what}."))
+        value.parse().map_err(|_| format!("'{value}' is not a {what}."))
     }
 
     fn number(&self, id: &str) -> Result<f64, String> {

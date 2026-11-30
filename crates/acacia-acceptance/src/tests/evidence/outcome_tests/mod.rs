@@ -1,33 +1,30 @@
 use std::{collections::BTreeSet, num::NonZeroUsize, path::PathBuf, time::Duration};
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioId, MutationEvidence, MutationId,
-    MutationOutcome, NegativeControl, NegativeControlId, OracleClass, OracleId, OracleIndependence,
-    RequirementCriticality, RequirementId,
+    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioId, MutationEvidence, MutationId, MutationOutcome,
+    NegativeControl, NegativeControlId, OracleClass, OracleId, OracleIndependence, RequirementCriticality,
+    RequirementId,
 };
 
 use crate::{
-    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, InstalledAdapterReport,
-    InstalledClockControl, InstalledRandomnessControl, RandomnessControl, ScenarioAdapter,
-    ScenarioCapability, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
-    ScenarioTeardownPhase, ScenarioTeardownReport,
+    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, InstalledAdapterReport, InstalledClockControl,
+    InstalledRandomnessControl, RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioExecutionId,
+    ScenarioMetadata, ScenarioReviewStatus, ScenarioTeardownPhase, ScenarioTeardownReport,
     contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
 };
 
 use super::{
-    HarnessContractCode, ScenarioFailure, ScenarioFailureCategory, ScenarioSkip, ScenarioStepKind,
-    ScenarioStepPhase,
+    HarnessContractCode, ScenarioFailure, ScenarioFailureCategory, ScenarioSkip, ScenarioStepKind, ScenarioStepPhase,
     artifact::ScenarioArtifactSet,
     model_tests::{failed_gpu_execution_decision, unavailable_gpu_execution_decision},
     negative_control::{NegativeControlAttemptEvidence, NegativeControlEvidence},
     observation::{
-        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
-        ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
-        ObservedObservation, TypedObservation,
+        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId, ObservationRequirement,
+        ObservationSetContract, ObservationUnit, ObservationValue, ObservedObservation, TypedObservation,
     },
     outcome::{
-        CompletedScenarioEvidence, CompletedScenarioEvidenceTestInput, ScenarioOutcome,
-        ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError,
+        CompletedScenarioEvidence, CompletedScenarioEvidenceTestInput, ScenarioOutcome, ScenarioOutcomeEvidence,
+        ScenarioOutcomeEvidenceError,
     },
 };
 
@@ -97,10 +94,7 @@ pub(super) fn controlled_policy() -> ScenarioEvidencePolicy {
         OracleId::parse("oracle.outcome-evidence").unwrap(),
         vec![observation_id()],
         ObservationSetContract::new(vec![observation_contract(true)]).unwrap(),
-        vec![ScenarioNegativeControlBinding::new(
-            control(),
-            observation_id(),
-        )],
+        vec![ScenarioNegativeControlBinding::new(control(), observation_id())],
     )
     .unwrap()
 }
@@ -143,12 +137,8 @@ pub(super) fn negative_control_evidence(
             .unwrap()
         }
         MutationOutcome::Timeout | MutationOutcome::Unviable => {
-            NegativeControlAttemptEvidence::without_observation(
-                &authority,
-                &control.id,
-                ScenarioArtifactSet::default(),
-            )
-            .unwrap()
+            NegativeControlAttemptEvidence::without_observation(&authority, &control.id, ScenarioArtifactSet::default())
+                .unwrap()
         }
     };
     let mutation = MutationEvidence::new(
@@ -170,12 +160,7 @@ pub(super) fn authority(
     policy: &ScenarioEvidencePolicy,
     review_status: ScenarioReviewStatus,
 ) -> ScenarioEvidenceAuthority {
-    ScenarioEvidenceAuthority::for_test(
-        execution_id(metadata),
-        metadata.clone(),
-        policy.clone(),
-        review_status,
-    )
+    ScenarioEvidenceAuthority::for_test(execution_id(metadata), metadata.clone(), policy.clone(), review_status)
 }
 
 pub(super) fn completed(observations: Vec<TypedObservation>) -> CompletedScenarioEvidenceTestInput {
@@ -192,10 +177,7 @@ pub(super) fn completed(observations: Vec<TypedObservation>) -> CompletedScenari
     CompletedScenarioEvidenceTestInput {
         workspace_root: Some(PathBuf::from(WORKSPACE_ROOT)),
         installed_adapters: Vec::new(),
-        capability_decision: crate::CapabilityExecutionDecision::for_test(
-            execution_id(&metadata()),
-            Vec::new(),
-        ),
+        capability_decision: crate::CapabilityExecutionDecision::for_test(execution_id(&metadata()), Vec::new()),
         observations,
         artifacts: ScenarioArtifactSet::default(),
         negative_controls: Vec::new(),
@@ -292,14 +274,9 @@ fn mismatch_structured_failure_and_teardown_failure_are_failed() {
         "child was not reaped",
     );
     assert_eq!(
-        derive(
-            &metadata(),
-            &policy,
-            ScenarioReviewStatus::Approved,
-            teardown,
-        )
-        .unwrap()
-        .outcome(),
+        derive(&metadata(), &policy, ScenarioReviewStatus::Approved, teardown,)
+            .unwrap()
+            .outcome(),
         ScenarioOutcome::Failed
     );
 }
@@ -319,13 +296,7 @@ fn typed_runtime_skip_is_distinct_but_never_passes() {
         .unwrap(),
     );
 
-    let evidence = derive(
-        &metadata(),
-        &policy,
-        ScenarioReviewStatus::Approved,
-        evidence,
-    )
-    .unwrap();
+    let evidence = derive(&metadata(), &policy, ScenarioReviewStatus::Approved, evidence).unwrap();
     assert_eq!(evidence.outcome(), ScenarioOutcome::Skipped);
     assert_eq!(evidence.skips().len(), 1);
 }
@@ -345,9 +316,7 @@ fn partial_observations_before_a_runtime_skip_do_not_become_a_false_failure() {
                 ObservationRequirement::Required,
                 ObservationUnit::Unitless,
                 ObservationExpectation::Exact(ObservationValue::Bool(true)),
-                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
-                    b"later outcome authority",
-                )),
+                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(b"later outcome authority")),
             )
             .unwrap(),
         ])
@@ -366,26 +335,14 @@ fn partial_observations_before_a_runtime_skip_do_not_become_a_false_failure() {
     .unwrap();
     evidence.skips.push(skip.clone());
 
-    let outcome = derive(
-        &metadata(),
-        &partial_policy,
-        ScenarioReviewStatus::Approved,
-        evidence,
-    )
-    .unwrap();
+    let outcome = derive(&metadata(), &partial_policy, ScenarioReviewStatus::Approved, evidence).unwrap();
     assert_eq!(outcome.outcome(), ScenarioOutcome::Skipped);
     assert_eq!(outcome.observations().len(), 1);
     assert!(outcome.failures().is_empty());
 
     let mut mismatch = completed(vec![typed_observation(&base_policy, false)]);
     mismatch.skips.push(skip);
-    let mismatch = derive(
-        &metadata(),
-        &partial_policy,
-        ScenarioReviewStatus::Approved,
-        mismatch,
-    )
-    .unwrap();
+    let mismatch = derive(&metadata(), &partial_policy, ScenarioReviewStatus::Approved, mismatch).unwrap();
     assert_eq!(mismatch.outcome(), ScenarioOutcome::Failed);
     assert!(
         mismatch
@@ -399,13 +356,7 @@ fn partial_observations_before_a_runtime_skip_do_not_become_a_false_failure() {
 fn every_negative_control_must_be_present_and_caught_for_pass() {
     let policy = controlled_policy();
     let missing = completed(vec![typed_observation(&policy, true)]);
-    let missing_outcome = derive(
-        &metadata(),
-        &policy,
-        ScenarioReviewStatus::Approved,
-        missing,
-    )
-    .unwrap();
+    let missing_outcome = derive(&metadata(), &policy, ScenarioReviewStatus::Approved, missing).unwrap();
     assert_eq!(missing_outcome.outcome(), ScenarioOutcome::Failed);
     assert!(
         missing_outcome
@@ -435,14 +386,9 @@ fn every_negative_control_must_be_present_and_caught_for_pass() {
             .negative_controls
             .push(negative_control_evidence(&policy, outcome));
         assert_eq!(
-            derive(
-                &metadata(),
-                &policy,
-                ScenarioReviewStatus::Approved,
-                evidence,
-            )
-            .unwrap()
-            .outcome(),
+            derive(&metadata(), &policy, ScenarioReviewStatus::Approved, evidence,)
+                .unwrap()
+                .outcome(),
             ScenarioOutcome::Failed,
             "{outcome:?}"
         );
@@ -476,14 +422,9 @@ fn installed_adapter_readback_is_evidence_not_authored_metadata() {
 
     let mut missing = completed(vec![typed_observation(&policy, true)]);
     assert_eq!(
-        derive(
-            &metadata,
-            &policy,
-            ScenarioReviewStatus::Approved,
-            missing.clone(),
-        )
-        .unwrap()
-        .outcome(),
+        derive(&metadata, &policy, ScenarioReviewStatus::Approved, missing.clone(),)
+            .unwrap()
+            .outcome(),
         ScenarioOutcome::Failed
     );
 
@@ -502,8 +443,7 @@ fn capability_terminals_are_exact_zero_attempt_outcomes() {
     let authority = authority(&metadata, &policy, ScenarioReviewStatus::Approved);
     let unavailable_decision = unavailable_gpu_execution_decision(authority.execution_id().clone());
 
-    let unavailable =
-        ScenarioOutcomeEvidence::capability_unavailable(&authority, &unavailable_decision).unwrap();
+    let unavailable = ScenarioOutcomeEvidence::capability_unavailable(&authority, &unavailable_decision).unwrap();
     assert_eq!(unavailable.outcome(), ScenarioOutcome::Unavailable);
     assert_eq!(unavailable.attempt(), 0);
     assert_eq!(unavailable.duration(), Duration::ZERO);
@@ -516,9 +456,7 @@ fn capability_terminals_are_exact_zero_attempt_outcomes() {
 
     let mut other_metadata = metadata.clone();
     other_metadata.scenario_id = GherkinScenarioId::parse("outcome-evidence-other-001").unwrap();
-    let foreign = unavailable_gpu_execution_decision(ScenarioExecutionId::ordinary(
-        other_metadata.scenario_id,
-    ));
+    let foreign = unavailable_gpu_execution_decision(ScenarioExecutionId::ordinary(other_metadata.scenario_id));
     assert!(matches!(
         ScenarioOutcomeEvidence::capability_unavailable(&authority, &foreign),
         Err(ScenarioOutcomeEvidenceError::CapabilityExecutionIdentityMismatch { .. })
@@ -591,10 +529,7 @@ fn typed_observation_from_another_contract_is_reevaluated_under_catalog_authorit
     assert_eq!(evidence.outcome(), ScenarioOutcome::Failed);
     assert_eq!(
         evidence.observations()[0].contract(),
-        policy
-            .observation_contract()
-            .contract(&observation_id())
-            .unwrap()
+        policy.observation_contract().contract(&observation_id()).unwrap()
     );
     assert_eq!(
         evidence.observations()[0].verdict(),

@@ -109,11 +109,7 @@ fn rotated_box_y_extent(center_y: f32, half_extents: Vec3, rot: Quat) -> (f32, f
     for ix in [-1.0_f32, 1.0] {
         for iy in [-1.0_f32, 1.0] {
             for iz in [-1.0_f32, 1.0] {
-                let local = Vec3::new(
-                    ix * half_extents.x,
-                    iy * half_extents.y,
-                    iz * half_extents.z,
-                );
+                let local = Vec3::new(ix * half_extents.x, iy * half_extents.y, iz * half_extents.z);
                 let world_y = (rot * local).y + center_y;
                 if world_y < y_min {
                     y_min = world_y;
@@ -161,9 +157,11 @@ impl NavigationObstacleObservations {
     where
         T: ObservedNavigationObstacle + Send + Sync + 'static,
     {
-        self.obstacles.extend(obstacles.into_iter().map(|obstacle| {
-            Box::new(obstacle) as Box<dyn ObservedNavigationObstacle + Send + Sync>
-        }));
+        self.obstacles.extend(
+            obstacles
+                .into_iter()
+                .map(|obstacle| Box::new(obstacle) as Box<dyn ObservedNavigationObstacle + Send + Sync>),
+        );
     }
 
     fn clear(&mut self) {

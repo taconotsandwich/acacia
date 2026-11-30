@@ -25,19 +25,13 @@ pub(super) fn copy_file_to_dir(source: &Path, dest_dir: &Path) -> Result<(), Str
         .file_name()
         .ok_or_else(|| format!("missing file name for {}", source.display()))?;
     let dest = dest_dir.join(file_name);
-    fs::copy(source, &dest)
-        .map_err(|err| format!("copy {} to {}: {err}", source.display(), dest.display()))?;
+    fs::copy(source, &dest).map_err(|err| format!("copy {} to {}: {err}", source.display(), dest.display()))?;
     Ok(())
 }
 
 pub(super) fn copy_dir_contents(source_dir: &Path, dest_dir: &Path) -> Result<(), String> {
-    acacia_fs::copy_dir_recursive(source_dir, dest_dir).map_err(|err| {
-        format!(
-            "copy {} to {}: {err}",
-            source_dir.display(),
-            dest_dir.display()
-        )
-    })
+    acacia_fs::copy_dir_recursive(source_dir, dest_dir)
+        .map_err(|err| format!("copy {} to {}: {err}", source_dir.display(), dest_dir.display()))
 }
 
 #[cfg(unix)]

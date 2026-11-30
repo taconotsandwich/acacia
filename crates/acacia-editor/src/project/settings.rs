@@ -1,12 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use acacia_app::{
-    PlayerConfig, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsScope,
-};
+use acacia_app::{PlayerConfig, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsScope};
 
 use crate::settings_fields::{
-    default_settings_value, indexed_csv_len, normalize_scalar_value, parse_qualified_field_key,
-    settings_field_at,
+    default_settings_value, indexed_csv_len, normalize_scalar_value, parse_qualified_field_key, settings_field_at,
 };
 use crate::state::{ComponentArrayOp, EditorState, FieldPathSeg, parse_field_path};
 
@@ -72,9 +69,7 @@ pub fn set_project_setting_journaled(
 
     if category_key == "tags" && root == "tags" {
         let [FieldPathSeg::Index(index)] = rest else {
-            return Err(EditorProjectError::InvalidSettingFieldKey(
-                field_key.to_string(),
-            ));
+            return Err(EditorProjectError::InvalidSettingFieldKey(field_key.to_string()));
         };
         return edit_tag(state, field_key, *index, value);
     }
@@ -98,8 +93,7 @@ pub fn edit_project_setting_list_journaled(
     op: ComponentArrayOp,
 ) -> Result<SettingsFileRewrite, EditorProjectError> {
     let invalid_key = || EditorProjectError::InvalidSettingFieldKey(field_key.to_string());
-    let (category_key, field_part) =
-        parse_qualified_field_key(field_key).ok_or_else(invalid_key)?;
+    let (category_key, field_part) = parse_qualified_field_key(field_key).ok_or_else(invalid_key)?;
     let segments = parse_field_path(field_part).ok_or_else(invalid_key)?;
     let (root, rest) = split_root(&segments);
     let field_def = settings_field(state, category_key, root)?;
@@ -168,11 +162,7 @@ pub fn edit_project_settings_journaled(
             label: label.to_string(),
             expected,
         },
-        |document| {
-            planned
-                .into_iter()
-                .try_for_each(|edit| edit.apply(document))
-        },
+        |document| planned.into_iter().try_for_each(|edit| edit.apply(document)),
     )
 }
 
@@ -186,10 +176,7 @@ enum PlannedSettingEdit<'a> {
         value: &'a str,
     },
     /// Set the value at `path`.
-    Set {
-        path: &'a str,
-        value: acacia_binary::Value,
-    },
+    Set { path: &'a str, value: acacia_binary::Value },
     /// Edit the list at `path`, whose new elements hold `element`.
     List {
         path: &'a str,
@@ -201,15 +188,10 @@ enum PlannedSettingEdit<'a> {
 
 impl<'a> PlannedSettingEdit<'a> {
     /// Check `edit` of a category, refusing what cannot join a batch.
-    fn of(
-        state: &EditorState,
-        category_key: &str,
-        edit: DataFieldEdit<'a>,
-    ) -> Result<Self, EditorProjectError> {
+    fn of(state: &EditorState, category_key: &str, edit: DataFieldEdit<'a>) -> Result<Self, EditorProjectError> {
         let (DataFieldEdit::Set { path, .. } | DataFieldEdit::Array { path, .. }) = edit;
-        let segments = parse_field_path(path).ok_or_else(|| {
-            EditorProjectError::InvalidSettingFieldKey(format!("{category_key}/{path}"))
-        })?;
+        let segments = parse_field_path(path)
+            .ok_or_else(|| EditorProjectError::InvalidSettingFieldKey(format!("{category_key}/{path}")))?;
         let (root, rest) = split_root(&segments);
         let field_def = settings_field(state, category_key, root)?;
         match edit {
@@ -220,8 +202,7 @@ impl<'a> PlannedSettingEdit<'a> {
                 if rewrites_other_state {
                     return Err(EditorProjectError::InvalidSettingsFieldValue {
                         field: path.to_string(),
-                        message: "the field rewrites other state, so it is edited alone"
-                            .to_string(),
+                        message: "the field rewrites other state, so it is edited alone".to_string(),
                     });
                 }
                 Self::set(category_key, &field_def, path, rest, value)
@@ -239,9 +220,7 @@ impl<'a> PlannedSettingEdit<'a> {
         rest: &[FieldPathSeg],
         value: &'a str,
     ) -> Result<Self, EditorProjectError> {
-        if let (Some(len), [FieldPathSeg::Index(index)]) =
-            (indexed_csv_len(category_key, &field_def.key), rest)
-        {
+        if let (Some(len), [FieldPathSeg::Index(index)]) = (indexed_csv_len(category_key, &field_def.key), rest) {
             let index = *index;
             if index >= len {
                 return Err(EditorProjectError::InvalidSettingsFieldValue {
@@ -256,18 +235,15 @@ impl<'a> PlannedSettingEdit<'a> {
                 value,
             });
         }
-        let leaf = settings_field_at(field_def, rest).ok_or_else(|| {
-            EditorProjectError::UnknownSettingsField {
-                category: category_key.to_string(),
-                field: path.to_string(),
-            }
+        let leaf = settings_field_at(field_def, rest).ok_or_else(|| EditorProjectError::UnknownSettingsField {
+            category: category_key.to_string(),
+            field: path.to_string(),
         })?;
-        let value = normalize_scalar_value(leaf, value).map_err(|message| {
-            EditorProjectError::InvalidSettingsFieldValue {
+        let value =
+            normalize_scalar_value(leaf, value).map_err(|message| EditorProjectError::InvalidSettingsFieldValue {
                 field: path.to_string(),
                 message,
-            }
-        })?;
+            })?;
         Ok(Self::Set { path, value })
     }
 
@@ -297,18 +273,11 @@ impl<'a> PlannedSettingEdit<'a> {
 
     fn apply(self, document: &mut toml_edit::DocumentMut) -> Result<(), EditorProjectError> {
         match self {
-            Self::Slot {
-                key,
-                len,
-                index,
-                value,
-            } => {
+            Self::Slot { key, len, index, value } => {
                 splice_csv_slot(document, &key, len, index, value);
                 Ok(())
             }
-            Self::Set { path, value } => {
-                apply_settings_edit(document, path, &DocumentEditOp::Set(value))
-            }
+            Self::Set { path, value } => apply_settings_edit(document, path, &DocumentEditOp::Set(value)),
             Self::List {
                 path,
                 op,
@@ -324,9 +293,7 @@ impl<'a> PlannedSettingEdit<'a> {
                         DocumentEditOp::Set(acacia_binary::Value::Array(vec![element]))
                     }
                     (ComponentArrayOp::Remove(index), Some(_)) => DocumentEditOp::Remove { index },
-                    (ComponentArrayOp::Move { from, to }, Some(_)) => {
-                        DocumentEditOp::Move { from, to }
-                    }
+                    (ComponentArrayOp::Move { from, to }, Some(_)) => DocumentEditOp::Move { from, to },
                     _ => {
                         return Err(EditorProjectError::InvalidSettingsFieldValue {
                             field: path.to_string(),
@@ -369,11 +336,7 @@ fn split_root(segments: &[FieldPathSeg]) -> (&str, &[FieldPathSeg]) {
 
 /// The definition of the top-level field `key` of the settings category
 /// `category_key`.
-fn settings_field(
-    state: &EditorState,
-    category_key: &str,
-    key: &str,
-) -> Result<SettingsFieldDef, EditorProjectError> {
+fn settings_field(state: &EditorState, category_key: &str, key: &str) -> Result<SettingsFieldDef, EditorProjectError> {
     let category = state
         .settings_categories()
         .iter()
@@ -404,8 +367,7 @@ fn edit_tag(
     let (changes, old) = super::tag_settings::prepare_tag_edit(&project_dir, index, value)?;
     let transaction_id = crate::EditorTransactionId::new();
     let label = "Edit registered tag".to_string();
-    let record =
-        state.prepare_tag_setting_edit(transaction_id, &label, old.as_deref(), value.trim())?;
+    let record = state.prepare_tag_setting_edit(transaction_id, &label, old.as_deref(), value.trim())?;
     acacia_project::classification::apply_changes(&changes, false).map_err(|message| {
         EditorProjectError::InvalidSettingsFieldValue {
             field: field_key.to_string(),
@@ -431,24 +393,12 @@ fn edit_tag(
 /// Splice `value` into slot `index` of the fixed-size CSV field `key`,
 /// rejoining exactly `len` tokens so the list keeps its shape. Slot tokens are
 /// stored verbatim (trimmed); they are not numeric/range-validated.
-fn splice_csv_slot(
-    document: &mut toml_edit::DocumentMut,
-    key: &str,
-    len: usize,
-    index: usize,
-    value: &str,
-) {
-    let current = document
-        .get(key)
-        .and_then(toml_edit::Item::as_str)
-        .unwrap_or_default();
+fn splice_csv_slot(document: &mut toml_edit::DocumentMut, key: &str, len: usize, index: usize, value: &str) {
+    let current = document.get(key).and_then(toml_edit::Item::as_str).unwrap_or_default();
     let mut slots: Vec<String> = if current.is_empty() {
         Vec::new()
     } else {
-        current
-            .split(',')
-            .map(|part| part.trim().to_string())
-            .collect()
+        current.split(',').map(|part| part.trim().to_string()).collect()
     };
     slots.resize_with(len, String::new);
     slots.truncate(len);
@@ -461,19 +411,14 @@ fn apply_settings_edit(
     field_part: &str,
     edit: &DocumentEditOp,
 ) -> Result<(), EditorProjectError> {
-    apply_document_edit(document, field_part, edit).map_err(|message| {
-        EditorProjectError::InvalidSettingsFieldValue {
-            field: field_part.to_string(),
-            message,
-        }
+    apply_document_edit(document, field_part, edit).map_err(|message| EditorProjectError::InvalidSettingsFieldValue {
+        field: field_part.to_string(),
+        message,
     })
 }
 
 /// The type header and the source file of the settings of `category_key`.
-fn settings_source(
-    state: &EditorState,
-    category_key: &str,
-) -> Result<(Option<String>, PathBuf), EditorProjectError> {
+fn settings_source(state: &EditorState, category_key: &str) -> Result<(Option<String>, PathBuf), EditorProjectError> {
     let category = state
         .settings_categories()
         .iter()
@@ -563,10 +508,7 @@ fn edit_settings_document_journaled(
 
     write_project_file_atomically(&settings_path, &after_bytes)?;
     let transaction_id = state.record_settings_edit(label.clone());
-    state.report_info(
-        format!("Edited setting {category_key}/{fields}."),
-        "settings",
-    );
+    state.report_info(format!("Edited setting {category_key}/{fields}."), "settings");
 
     Ok(SettingsFileRewrite {
         related: Vec::new(),

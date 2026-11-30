@@ -22,10 +22,7 @@ fn file_memory_covers_allocations_and_follows_final_timeline_owner() {
             file = Some(MidiFile::parse(&memory, &bytes, Default::default()).unwrap());
         });
         let file_bytes = memory.usage(None).reserved_bytes;
-        assert_eq!(
-            file_bytes,
-            allocations.allocated_bytes - allocations.deallocated_bytes
-        );
+        assert_eq!(file_bytes, allocations.allocated_bytes - allocations.deallocated_bytes);
         assert!(memory.usage(None).peak_bytes >= allocations.peak_live_bytes);
         let file = file.unwrap();
         let mut timeline = None;
@@ -79,10 +76,7 @@ fn file_memory_rejects_before_allocation_and_rolls_back_partial_tracks() {
         let file = MidiFile::parse(&memory, &bytes, Default::default()).unwrap();
         assert_eq!(memory.usage(None).reserved_bytes, retained);
         let allocations = measure_memory_operations(|| {
-            assert!(matches!(
-                file.timeline(0, 48_000),
-                Err(AudioError::MemoryBudget { .. })
-            ));
+            assert!(matches!(file.timeline(0, 48_000), Err(AudioError::MemoryBudget { .. })));
         });
         assert_eq!((allocations.allocations, allocations.deallocations), (0, 0));
         assert_eq!(file.tracks().len(), 3);

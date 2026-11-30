@@ -2,9 +2,8 @@ use super::{Value, reference_value};
 use acacia_ecs::World;
 use acacia_node::NodeFile;
 use acacia_script_fields::field_map::{
-    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF,
-    FieldBlobEntry, FieldMapResource, blob_to_value_table, canonicalize_authored_script_table,
-    dynamic_binary_to_value,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF, FieldBlobEntry,
+    FieldMapResource, blob_to_value_table, canonicalize_authored_script_table, dynamic_binary_to_value,
 };
 
 pub(super) fn collect(
@@ -18,8 +17,7 @@ pub(super) fn collect(
     };
     for node in &scene.nodes {
         for (name, fields) in &node.scripts {
-            let (Some(entry), Some(fields)) = (metadata.get_by_name(name), fields.as_table())
-            else {
+            let (Some(entry), Some(fields)) = (metadata.get_by_name(name), fields.as_table()) else {
                 continue;
             };
             let mut defaults = blob_to_value_table(&entry.default_blob, &entry.fields);
@@ -34,17 +32,13 @@ pub(super) fn collect(
                 }
             }
             // Former keys move to the current ones; a table load rejects keeps its raw shape.
-            let fields = canonicalize_authored_script_table(fields, entry)
-                .unwrap_or_else(|_| fields.clone());
+            let fields = canonicalize_authored_script_table(fields, entry).unwrap_or_else(|_| fields.clone());
             collect_fields(entry, &fields, &defaults, references);
         }
         let swept = acacia_node::materialize_node_reference_table(node, &metadata, registry)
             .ok()
             .flatten()
-            .and_then(|table| {
-                acacia_node::file::SerializedReferenceTable::from_script_reference_table(&table)
-                    .ok()
-            });
+            .and_then(|table| acacia_node::file::SerializedReferenceTable::from_script_reference_table(&table).ok());
         let Some(swept) = swept else {
             continue;
         };

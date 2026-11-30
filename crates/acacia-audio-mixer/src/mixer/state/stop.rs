@@ -68,20 +68,15 @@ impl MixerEngine {
     /// Stop `voice_id` when the clock reaches `at`. A sample already passed
     /// stops now. Fixed stops at/before fixed starts cancel immediately;
     /// musical deadlines remain pending because tempo can change their order.
-    pub(super) fn stop_voice_at(
-        &mut self,
-        voice_id: VoiceId,
-        at: acacia_audio_clock::ScheduledTime,
-        fade: Fade,
-    ) {
+    pub(super) fn stop_voice_at(&mut self, voice_id: VoiceId, at: acacia_audio_clock::ScheduledTime, fade: Fade) {
         let now = self.clock.current_samples();
-        let fixed_start = self
-            .scheduled_voices
-            .get_mut(&voice_id)
-            .and_then(|scheduled| match scheduled.voice.start_at.as_ref() {
-                Some(acacia_audio_clock::ScheduledTime::DspSample(sample)) => Some(*sample),
-                _ => None,
-            });
+        let fixed_start =
+            self.scheduled_voices
+                .get_mut(&voice_id)
+                .and_then(|scheduled| match scheduled.voice.start_at.as_ref() {
+                    Some(acacia_audio_clock::ScheduledTime::DspSample(sample)) => Some(*sample),
+                    _ => None,
+                });
         let fixed_cancel = matches!(&at, acacia_audio_clock::ScheduledTime::DspSample(_))
             && fixed_start.is_some_and(|start| at.dsp_sample() <= start);
         if at.dsp_sample() <= now || fixed_cancel {
@@ -105,19 +100,13 @@ impl MixerEngine {
         }
     }
 
-    fn retire_stop(
-        &mut self,
-        voice_id: VoiceId,
-        at: acacia_audio_clock::ScheduledTime,
-        fade: Fade,
-    ) {
+    fn retire_stop(&mut self, voice_id: VoiceId, at: acacia_audio_clock::ScheduledTime, fade: Fade) {
         if matches!(&at, acacia_audio_clock::ScheduledTime::Musical(_)) {
-            self.reclaimer
-                .defer(Reclaim::Command(crate::AudioCommand::StopVoiceAt {
-                    voice_id,
-                    at,
-                    fade,
-                }));
+            self.reclaimer.defer(Reclaim::Command(crate::AudioCommand::StopVoiceAt {
+                voice_id,
+                at,
+                fade,
+            }));
         }
     }
 

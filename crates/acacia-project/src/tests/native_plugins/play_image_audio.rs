@@ -25,8 +25,7 @@ fn project_backend_flags_reach_the_generated_app_runtime() {
         )
         .unwrap();
         let manifest: toml::Table =
-            toml::from_str(&std::fs::read_to_string(image.root.join("source/Cargo.toml")).unwrap())
-                .unwrap();
+            toml::from_str(&std::fs::read_to_string(image.root.join("source/Cargo.toml")).unwrap()).unwrap();
         let runtime = &manifest["dependencies"]["acacia-runtime"];
         assert_eq!(runtime["default-features"].as_bool(), Some(false));
         assert_eq!(

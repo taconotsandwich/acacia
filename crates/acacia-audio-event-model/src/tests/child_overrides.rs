@@ -5,20 +5,15 @@ use std::cell::RefCell;
 
 use super::*;
 use crate::{
-    DialogueEntry, DialogueEvent, MusicPlaylist, MusicRuleMatch, MusicSwitchContainer, MusicSync,
-    MusicTransitionRule, PlaylistItem, SelectionMode, StealingMode, Stinger, StingerTable,
-    SwitchCase, SwitchContainer, Timeline,
+    DialogueEntry, DialogueEvent, MusicPlaylist, MusicRuleMatch, MusicSwitchContainer, MusicSync, MusicTransitionRule,
+    PlaylistItem, SelectionMode, StealingMode, Stinger, StingerTable, SwitchCase, SwitchContainer, Timeline,
 };
 use acacia_audio_clock::Fade;
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind,
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 
-fn definition(
-    instrument: Instrument,
-    parameters: Vec<ParameterDefinition>,
-) -> AudioEventDefinition {
+fn definition(instrument: Instrument, parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
     AudioEventDefinition {
         listeners: None,
         time_stretch: Default::default(),
@@ -182,12 +177,7 @@ fn starters() -> [(Instrument, &'static str, &'static [&'static str]); 5] {
         (
             music_switch(),
             "instrument.child.parameters",
-            &[
-                "grass.event",
-                "stone.event",
-                "default.event",
-                "bridge.event",
-            ],
+            &["grass.event", "stone.event", "default.event", "bridge.event"],
         ),
         (
             dialogue(),
@@ -216,13 +206,9 @@ fn every_event_an_instrument_starts_must_take_what_it_sets() {
                 })
                 .unwrap_err()
                 .to_string();
-            let runtime = segment(Vec::new())
-                .validate_override("weight", 0.5)
-                .unwrap_err();
+            let runtime = segment(Vec::new()).validate_override("weight", 0.5).unwrap_err();
             assert!(
-                refusal.contains(&format!(
-                    "{field}: {lacking} cannot take the override 'weight'"
-                )),
+                refusal.contains(&format!("{field}: {lacking} cannot take the override 'weight'")),
                 "{refusal}"
             );
             assert!(refusal.ends_with(&runtime.to_string()), "{refusal}");

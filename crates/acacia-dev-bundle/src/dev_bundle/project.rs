@@ -19,8 +19,7 @@ pub(super) fn build_application(
     // The bundler runs from its own cargo profile, where the worker beside it
     // can be stale or missing; import with the worker this bundle ships.
     options.import_worker = Some(import_worker.to_path_buf());
-    let target =
-        TargetPlatform::detect_native_host().ok_or("tool applications require a desktop host")?;
+    let target = TargetPlatform::detect_native_host().ok_or("tool applications require a desktop host")?;
     let profile = if release {
         BuildProfile::Release
     } else {
@@ -37,18 +36,12 @@ pub(super) fn build_application(
     .map_err(|error| error.to_string())?;
     let (executable, payload) = if target == TargetPlatform::MacOS {
         let contents = output.join(format!("{name}.app/Contents"));
-        (
-            contents.join("MacOS").join(name),
-            contents.join("Resources"),
-        )
+        (contents.join("MacOS").join(name), contents.join("Resources"))
     } else {
         let bundle = output.join(name);
         (bundle.join(name), bundle)
     };
-    Ok(BuiltApplication {
-        executable,
-        payload,
-    })
+    Ok(BuiltApplication { executable, payload })
 }
 
 /// Where a tool application's app bundle is made: beside the staged bundle
@@ -66,17 +59,10 @@ pub(super) fn application_bundle_dir(
 }
 
 pub(super) fn validate_payload(payload: &Path) -> Result<(), String> {
-    for required in [
-        "data/runtime.bin",
-        "data/catalog.bin",
-        "data/worlds/main.bin",
-    ] {
+    for required in ["data/runtime.bin", "data/catalog.bin", "data/worlds/main.bin"] {
         let path = payload.join(required);
         if !path.is_file() {
-            return Err(format!(
-                "missing authored application asset: {}",
-                path.display()
-            ));
+            return Err(format!("missing authored application asset: {}", path.display()));
         }
     }
     Ok(())

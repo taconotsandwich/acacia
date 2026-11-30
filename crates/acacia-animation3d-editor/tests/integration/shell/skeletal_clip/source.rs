@@ -10,17 +10,11 @@ impl SkeletalClipFixture {
     fn visible(&self, id: &str) -> bool {
         let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap())
-            .unwrap()
+        acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
     }
 
     fn selected_asset(&self) -> String {
-        self.thread
-            .handle()
-            .read()
-            .snapshot
-            .selected_asset_id
-            .clone()
+        self.thread.handle().read().snapshot.selected_asset_id.clone()
     }
 
     fn file(&self, id: &str) -> std::path::PathBuf {
@@ -57,8 +51,7 @@ impl SkeletalClipFixture {
                     "animation-key",
                 )
                 .unwrap();
-            let rect =
-                acacia_ui_mount::presentation_element_rect(&self.app.world, document, key).unwrap();
+            let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, key).unwrap();
             [rect.x + 5.0, rect.y + rect.height.get() / 2.0]
         };
         click_at(&mut self.app, point);
@@ -80,16 +73,11 @@ impl SkeletalClipFixture {
                 ("ShiftLeft", false),
             ],
         );
-        let frames = self
-            .app
-            .world
-            .resource_mut::<acacia_window::WindowInputFrames>();
+        let frames = self.app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
-            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(
-                value.into(),
-            )),
+            kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::Committed(value.into())),
         });
         self.app.update();
         self.app
@@ -135,10 +123,7 @@ fn a_copy_keeps_its_keys_through_a_reimport_until_it_is_refreshed() {
     let file = fixture.file(&copy);
     let name = file.file_name().unwrap().to_str().unwrap();
     assert!(name.ends_with("_edit.acaciadata"), "{file:?}");
-    assert!(
-        file.parent().unwrap().ends_with("assets/animations"),
-        "{file:?}"
-    );
+    assert!(file.parent().unwrap().ends_with("assets/animations"), "{file:?}");
     let status = fixture.text("animation-status");
     assert!(status.starts_with(UNCHANGED), "{status}");
     assert!(!fixture.visible("animation-source-copy"));
@@ -188,11 +173,7 @@ fn a_copy_keeps_its_keys_through_a_reimport_until_it_is_refreshed() {
     let status = fixture.text("animation-status");
     assert!(status.starts_with(UNCHANGED), "{status}");
     assert!(close(fixture.joint_at_half(), 3.5));
-    fixture
-        .thread
-        .handle()
-        .command(|session| session.undo())
-        .unwrap();
+    fixture.thread.handle().command(|session| session.undo()).unwrap();
     run_until_idle(&mut fixture.app);
     assert_eq!(std::fs::read(&file).unwrap(), authored);
     assert!(close(fixture.joint_at_half(), 3.0));

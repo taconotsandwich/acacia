@@ -40,17 +40,12 @@ impl UiGpuBuffers {
                 sample_count: 1,
                 dimension: acacia_gpu::api::TextureDimension::D2,
                 format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-                usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-                    | acacia_gpu::api::TextureUsages::COPY_DST,
+                usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
                 view_formats: &[],
             })?;
             let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
-            let bind_groups = super::images::image_source_bind_groups(
-                gpu,
-                pipeline_res,
-                &view,
-                "ui_gradient_ramps_bg",
-            )?;
+            let bind_groups =
+                super::images::image_source_bind_groups(gpu, pipeline_res, &view, "ui_gradient_ramps_bg")?;
             self.sources.insert(
                 UiImageSource::GradientRamps,
                 ImageTextureEntry {
@@ -103,9 +98,8 @@ impl UiGpuBuffers {
         pipeline_res: &UiPipelineRes,
         sources: &[UiImageSource],
     ) -> Result<(), acacia_gpu::GpuError> {
-        self.sources.retain(|source, _| {
-            !matches!(source, UiImageSource::Gradient(_)) || sources.contains(source)
-        });
+        self.sources
+            .retain(|source, _| !matches!(source, UiImageSource::Gradient(_)) || sources.contains(source));
         for source in sources {
             let UiImageSource::Gradient(image) = source else {
                 continue;
@@ -138,8 +132,7 @@ fn gradient_image_entry(
         sample_count: 1,
         dimension: acacia_gpu::api::TextureDimension::D2,
         format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-            | acacia_gpu::api::TextureUsages::COPY_DST,
+        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
         view_formats: &[],
     })?;
     gpu.write_texture(
@@ -158,8 +151,7 @@ fn gradient_image_entry(
         size,
     )?;
     let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
-    let bind_groups =
-        super::images::image_source_bind_groups(gpu, pipeline_res, &view, "ui_gradient_image_bg")?;
+    let bind_groups = super::images::image_source_bind_groups(gpu, pipeline_res, &view, "ui_gradient_image_bg")?;
     Ok(ImageTextureEntry {
         texture,
         view,

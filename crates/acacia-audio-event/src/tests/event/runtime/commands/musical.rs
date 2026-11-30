@@ -5,9 +5,7 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 
 fn global(h: &mut Harness) {
-    let mut data = definition(Instrument::Programmer {
-        name: "globals".into(),
-    });
+    let mut data = definition(Instrument::Programmer { name: "globals".into() });
     data.parameters.push(parameter(ParameterFlags::GLOBAL));
     h.events.create(Arc::new(data)).unwrap();
 }
@@ -77,10 +75,7 @@ fn invalid_musical_grids_are_rejected_before_event_admission() {
             value: 0.25,
         })))
         .unwrap();
-    for grid in [
-        Quantization::NextBeatMultiple(0),
-        Quantization::NextNoteDivision(0),
-    ] {
+    for grid in [Quantization::NextBeatMultiple(0), Quantization::NextNoteDivision(0)] {
         assert!(h.events.start(id, grid).is_err());
         assert_eq!(h.events.state(id), EventState::Created);
     }

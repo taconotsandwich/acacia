@@ -8,10 +8,7 @@ use std::{
 
 use acacia_navigation3d::{NavMesh3D, NavMeshQuery3D};
 
-use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
-};
+use super::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources};
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter, scenario::ScenarioScope};
 
 const RESOURCE_NAME: &str = "navigation-query";
@@ -44,9 +41,10 @@ pub struct NavigationQueryAdapter {
 
 impl fmt::Debug for NavigationQueryAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, mounted) = self.state.try_borrow().map_or((false, false), |state| {
-            (!state.closed, state.session.is_some())
-        });
+        let (open, mounted) = self
+            .state
+            .try_borrow()
+            .map_or((false, false), |state| (!state.closed, state.session.is_some()));
         formatter
             .debug_struct("NavigationQueryAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -89,9 +87,9 @@ impl NavigationQueryAdapter {
         }));
         let close_state = Rc::clone(&state);
         resources.register(RESOURCE_NAME, move || {
-            let mut state = close_state.try_borrow_mut().map_err(|_| {
-                "scenario navigation query is still borrowed during close".to_owned()
-            })?;
+            let mut state = close_state
+                .try_borrow_mut()
+                .map_err(|_| "scenario navigation query is still borrowed during close".to_owned())?;
             state.close()
         })?;
         Ok(Self {
@@ -128,10 +126,7 @@ impl NavigationQueryAdapter {
         Ok(())
     }
 
-    pub fn with_query<T>(
-        &self,
-        operation: impl FnOnce(&NavMesh3D, &mut NavMeshQuery3D) -> T,
-    ) -> Result<T, String> {
+    pub fn with_query<T>(&self, operation: impl FnOnce(&NavMesh3D, &mut NavMeshQuery3D) -> T) -> Result<T, String> {
         let mut state = self
             .state
             .try_borrow_mut()
@@ -156,16 +151,12 @@ impl ScenarioScope {
                 .as_ref()
                 .ok_or_else(|| "navigation-query installation requires a scenario plan".to_owned())?
                 .metadata();
-            (
-                metadata.adapters.clone(),
-                metadata.clock,
-                metadata.randomness,
-            )
+            (metadata.adapters.clone(), metadata.clock, metadata.randomness)
         };
         if !declared.contains(&ScenarioAdapter::NavigationQuery) {
-            return Err(self.installed_adapters.reject(
-                "adapter `navigation-query` was installed but is not declared by the reviewed scenario",
-            ));
+            return Err(self
+                .installed_adapters
+                .reject("adapter `navigation-query` was installed but is not declared by the reviewed scenario"));
         }
         if self.navigation_query.is_some() {
             return Err(self

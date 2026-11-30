@@ -134,12 +134,7 @@ fn noise(seed: u32, frames: usize) -> Vec<f32> {
 fn build(document: &str, rate: u32) -> Box<dyn DspEffect> {
     toml::from_str::<DspEffectConfig>(document)
         .unwrap()
-        .build(
-            MAX_FRAMES,
-            2,
-            rate,
-            &acacia_audio_core::AudioMemory::default(),
-        )
+        .build(MAX_FRAMES, 2, rate, &acacia_audio_core::AudioMemory::default())
         .unwrap()
 }
 
@@ -156,15 +151,8 @@ fn render(
             break;
         }
         let count = count.min(frames.end - start);
-        let input = key
-            .map(|key| DspSidechain::history(key, 2, 0..FRAMES as u64, start as u64, MAX_FRAMES));
-        effect.process(
-            &mut samples[start * 2..(start + count) * 2],
-            count,
-            2,
-            rate,
-            input,
-        );
+        let input = key.map(|key| DspSidechain::history(key, 2, 0..FRAMES as u64, start as u64, MAX_FRAMES));
+        effect.process(&mut samples[start * 2..(start + count) * 2], count, 2, rate, input);
         start += count;
     }
 }
@@ -207,13 +195,7 @@ fn old_documents_render_their_pinned_pcm() {
         let mut effect = build(pin.document, pin.rate);
         let mut samples = noise(0xACE1_2B47, FRAMES);
         render(effect.as_mut(), &mut samples, key, 0..CHECKPOINT, pin.rate);
-        render(
-            effect.as_mut(),
-            &mut samples,
-            key,
-            CHECKPOINT..FRAMES,
-            pin.rate,
-        );
+        render(effect.as_mut(), &mut samples, key, CHECKPOINT..FRAMES, pin.rate);
         assert_pinned(pin.name, &samples, pin.pcm);
     }
 }
@@ -241,24 +223,10 @@ fn old_snapshots_restore_and_resume_their_pinned_pcm() {
         let key = pin.keyed.then_some(key.as_slice());
         let mut effect = build(pin.document, pin.rate);
         effect.restore_snapshot(pin.snapshot).unwrap();
-        assert!(
-            snapshot_bytes(effect.as_ref()) == pin.snapshot,
-            "{}",
-            pin.name
-        );
+        assert!(snapshot_bytes(effect.as_ref()) == pin.snapshot, "{}", pin.name);
         let mut samples = noise(0xACE1_2B47, FRAMES);
-        render(
-            effect.as_mut(),
-            &mut samples,
-            key,
-            CHECKPOINT..FRAMES,
-            pin.rate,
-        );
-        assert_pinned(
-            pin.name,
-            &samples[CHECKPOINT * 2..],
-            &pin.pcm[CHECKPOINT * 2 * 4..],
-        );
+        render(effect.as_mut(), &mut samples, key, CHECKPOINT..FRAMES, pin.rate);
+        assert_pinned(pin.name, &samples[CHECKPOINT * 2..], &pin.pcm[CHECKPOINT * 2 * 4..]);
     }
 }
 
@@ -271,18 +239,9 @@ fn old_snapshots_put_a_used_new_band_back_at_rest() {
     let mut multiband = build(MULTIBAND, RATE);
     multiband.set_param(MultibandDynamics::TOP_MIX, (1.0).into());
     multiband.restore_snapshot(PINS[1].snapshot).unwrap();
-    assert_eq!(
-        multiband.param(MultibandDynamics::TOP_MIX).unwrap().float(),
-        Some(0.0)
-    );
+    assert_eq!(multiband.param(MultibandDynamics::TOP_MIX).unwrap().float(), Some(0.0));
     let mut samples = noise(0xACE1_2B47, FRAMES);
-    render(
-        multiband.as_mut(),
-        &mut samples,
-        None,
-        CHECKPOINT..FRAMES,
-        RATE,
-    );
+    render(multiband.as_mut(), &mut samples, None, CHECKPOINT..FRAMES, RATE);
     assert_pinned(
         "multiband",
         &samples[CHECKPOINT * 2..],
@@ -298,10 +257,7 @@ fn old_documents_serialize_without_the_new_fields() {
         for new in ["sub_", "air_", "top_"] {
             assert!(!text.contains(new), "{}: {text}", pin.name);
         }
-        assert_eq!(
-            serde_json::from_str::<DspEffectConfig>(&text).unwrap(),
-            config
-        );
+        assert_eq!(serde_json::from_str::<DspEffectConfig>(&text).unwrap(), config);
     }
 }
 
@@ -327,12 +283,7 @@ fn eq_with_new_bands() -> Box<dyn DspEffect> {
         air_gain_db: -3.0,
     };
     config
-        .build(
-            MAX_FRAMES,
-            2,
-            RATE,
-            &acacia_audio_core::AudioMemory::default(),
-        )
+        .build(MAX_FRAMES, 2, RATE, &acacia_audio_core::AudioMemory::default())
         .unwrap()
 }
 
@@ -363,12 +314,7 @@ fn multiband_with_top() -> Box<dyn DspEffect> {
             ..DynamicsBandConfig::default()
         }),
     }
-    .build(
-        MAX_FRAMES,
-        2,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
+    .build(MAX_FRAMES, 2, RATE, &acacia_audio_core::AudioMemory::default())
     .unwrap()
 }
 
@@ -387,19 +333,10 @@ fn snapshots_with_new_bands_resume_exactly_and_reject_damage_atomically() {
         resumed.restore_snapshot(&saved).unwrap();
         assert!(snapshot_bytes(resumed.as_ref()) == saved, "{name}");
         let mut other = samples.clone();
-        render(
-            original.as_mut(),
-            &mut samples,
-            None,
-            CHECKPOINT..FRAMES,
-            RATE,
-        );
+        render(original.as_mut(), &mut samples, None, CHECKPOINT..FRAMES, RATE);
         render(resumed.as_mut(), &mut other, None, CHECKPOINT..FRAMES, RATE);
         assert!(
-            samples
-                .iter()
-                .zip(&other)
-                .all(|(a, b)| a.to_bits() == b.to_bits()),
+            samples.iter().zip(&other).all(|(a, b)| a.to_bits() == b.to_bits()),
             "{name} diverged after restoring"
         );
 
@@ -425,12 +362,7 @@ fn a_snapshot_taken_during_a_ramp_and_drain_resumes_exactly() {
     let mut other = samples.clone();
     render(original.as_mut(), &mut samples, None, 400..FRAMES, RATE);
     render(resumed.as_mut(), &mut other, None, 400..FRAMES, RATE);
-    assert!(
-        samples
-            .iter()
-            .zip(&other)
-            .all(|(a, b)| a.to_bits() == b.to_bits())
-    );
+    assert!(samples.iter().zip(&other).all(|(a, b)| a.to_bits() == b.to_bits()));
 }
 
 #[test]
@@ -447,13 +379,7 @@ fn new_bands_run_and_toggle_without_allocating() {
         top.set_param(MultibandDynamics::TOP_MIX, (1.0).into());
         render(top.as_mut(), &mut input, None, 1536..FRAMES, RATE);
         keyed.set_param(MultibandDynamics::TOP_MIX, (1.0).into());
-        render(
-            keyed.as_mut(),
-            &mut input,
-            Some(key.as_slice()),
-            0..FRAMES,
-            RATE,
-        );
+        render(keyed.as_mut(), &mut input, Some(key.as_slice()), 0..FRAMES, RATE);
         eq.set_param(Eq::AIR_GAIN_DB, (0.0).into());
         render(eq.as_mut(), &mut input, None, 0..FRAMES, RATE);
     });

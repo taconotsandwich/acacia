@@ -19,8 +19,8 @@ use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, dispatch_controls};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_teardown::{
-    ScriptTeardownObserverInstalled, collect_entity_script_teardown,
-    fire_entity_reference_teardown, is_script_entity_retiring, with_script_entity_retiring,
+    ScriptTeardownObserverInstalled, collect_entity_script_teardown, fire_entity_reference_teardown,
+    is_script_entity_retiring, with_script_entity_retiring,
 };
 
 use super::guards::DeferredDispatchGuard;
@@ -30,8 +30,7 @@ mod state;
 
 pub use state::{begin_managed_play_teardown, end_managed_play_teardown, is_script_retiring};
 pub(crate) use state::{
-    begin_script_retirement, clear_script_teardown_state, finish_script_retirement,
-    is_managed_play_teardown_active,
+    begin_script_retirement, clear_script_teardown_state, finish_script_retirement, is_managed_play_teardown_active,
 };
 
 pub(crate) fn is_entity_retiring(world: &World, entity: Entity) -> bool {
@@ -44,10 +43,7 @@ pub(crate) fn is_entity_retiring(world: &World, entity: Entity) -> bool {
 /// world) calls this exactly once at setup, mirroring where the `ScriptDispatcher`
 /// resource is installed.
 pub fn install_script_teardown_observer(world: &mut World) {
-    if world
-        .get_resource::<ScriptTeardownObserverInstalled>()
-        .is_some()
-    {
+    if world.get_resource::<ScriptTeardownObserverInstalled>().is_some() {
         return;
     }
     world.register_despawn_observer(run_despawn_teardown);
@@ -79,14 +75,10 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
     let entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
     with_script_entity_retiring(world, entity, |world| {
         let ambient_deferred = script_commands::is_deferred_for(world);
-        let different_world_is_active = world_ptr::current_world_address()
-            .is_some_and(|address| address != std::ptr::from_ref(world) as usize);
-        if different_world_is_active
-            && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
-        {
-            panic!(
-                "managed despawn teardown cannot run while a different World FFI context is active"
-            );
+        let different_world_is_active =
+            world_ptr::current_world_address().is_some_and(|address| address != std::ptr::from_ref(world) as usize);
+        if different_world_is_active && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world) {
+            panic!("managed despawn teardown cannot run while a different World FFI context is active");
         }
         let revisions_before = world
             .get_resource::<acacia_scripting_core::ManagedScriptStore>()
@@ -136,9 +128,7 @@ fn run_entity_teardown_payload(
         if !teardown.is_empty() {
             let (disable, destroy) = teardown.into_entries();
             let accepted = dispatch_lifecycle_teardown(world, disable, destroy);
-            if !accepted
-                && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
-            {
+            if !accepted && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world) {
                 panic!("managed script teardown dispatch was rejected");
             }
         }
@@ -162,13 +152,8 @@ fn run_entity_teardown_payload(
         if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
             return;
         }
-        let accepted = dispatch_controls(
-            world,
-            &[DispatchControlBatch::EntityDestroyed { entity_bits }],
-        );
-        if !accepted
-            && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world)
-        {
+        let accepted = dispatch_controls(world, &[DispatchControlBatch::EntityDestroyed { entity_bits }]);
+        if !accepted && acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world) {
             panic!("managed entity-destroyed notification dispatch was rejected");
         }
     });

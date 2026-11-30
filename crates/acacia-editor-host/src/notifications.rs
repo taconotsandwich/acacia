@@ -22,10 +22,7 @@ impl NotificationQueue {
 
     pub fn push(&mut self, kind: NotificationKind, text: String) -> i32 {
         let id = self.next_id;
-        self.next_id = self
-            .next_id
-            .checked_add(1)
-            .expect("notification IDs exhausted");
+        self.next_id = self.next_id.checked_add(1).expect("notification IDs exhausted");
         self.entries.push(NotificationRecord { id, text, kind });
         id
     }

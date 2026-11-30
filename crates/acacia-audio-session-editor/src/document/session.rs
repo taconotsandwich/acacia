@@ -48,8 +48,8 @@ impl DocumentSession {
             path: path.into(),
         };
         let saved = read_source(&source)?;
-        let data_type = type_header(&saved)
-            .ok_or_else(|| format!("'{path}' declares no data type in a 'type' header"))?;
+        let data_type =
+            type_header(&saved).ok_or_else(|| format!("'{path}' declares no data type in a 'type' header"))?;
         Ok(Self {
             revision: source_revision(&source)?,
             source,
@@ -127,10 +127,7 @@ impl DocumentSession {
 
     /// Change the document as a `D`, unsaved. Only what `edit` changes reaches
     /// the text, so comments and the keys `D` does not model survive.
-    pub fn stage<D: Serialize + DeserializeOwned>(
-        &mut self,
-        edit: impl FnOnce(&mut D),
-    ) -> Result<(), String> {
+    pub fn stage<D: Serialize + DeserializeOwned>(&mut self, edit: impl FnOnce(&mut D)) -> Result<(), String> {
         let mut document: D = self.read()?;
         let before = document_table(&document)?;
         edit(&mut document);
@@ -143,11 +140,7 @@ impl DocumentSession {
     /// Put `value` in the document and save it as one undo step, returning whether
     /// it saved. A change the document's checks refuse leaves the text as it was,
     /// with the reasons in its diagnostics.
-    pub fn write<D: Serialize + DeserializeOwned>(
-        &mut self,
-        label: &str,
-        value: D,
-    ) -> Result<bool, String> {
+    pub fn write<D: Serialize + DeserializeOwned>(&mut self, label: &str, value: D) -> Result<bool, String> {
         let before = self.text().to_string();
         self.stage(|stored: &mut D| *stored = value)?;
         if self.save(label)? {

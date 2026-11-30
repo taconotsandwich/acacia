@@ -34,9 +34,7 @@ fn controllers_share_group_limits_and_stopping_one_preserves_the_other() {
         .unwrap();
     let mut other = controller(&h);
     let first = create(&mut h, "first", &["shared"]);
-    let second = other
-        .create(Arc::new(event("second", &["shared"])))
-        .unwrap();
+    let second = other.create(Arc::new(event("second", &["shared"]))).unwrap();
     start(&mut h, first);
     assert!(other.start(second, Quantization::Immediate).is_err());
     h.events.stop_all(Fade::NONE).unwrap();
@@ -194,41 +192,21 @@ fn ducking_ranks_members_across_controllers_and_recovers() {
         .unwrap();
     let mut other = controller(&h);
     let mut first = event("first", &["shared"]);
-    first.instrument = Instrument::Single {
-        clip: "tone".into(),
-    };
+    first.instrument = Instrument::Single { clip: "tone".into() };
     let a = h.events.create(Arc::new(first)).unwrap();
     start(&mut h, a);
     h.tick();
     h.render(1);
-    let b = other
-        .create(Arc::new(event("second", &["shared"])))
-        .unwrap();
+    let b = other.create(Arc::new(event("second", &["shared"]))).unwrap();
     other.start(b, Quantization::Immediate).unwrap();
     h.tick();
     h.render(1);
     let voice = h.events.instance(a).unwrap().voices[0].id;
-    assert_eq!(
-        h.engine
-            .active_voices
-            .get(&voice)
-            .unwrap()
-            .ducking_fade
-            .current,
-        0.25
-    );
+    assert_eq!(h.engine.active_voices.get(&voice).unwrap().ducking_fade.current, 0.25);
     other.stop(b, Fade::NONE).unwrap();
     h.tick();
     h.render(1);
-    assert_eq!(
-        h.engine
-            .active_voices
-            .get(&voice)
-            .unwrap()
-            .ducking_fade
-            .current,
-        1.0
-    );
+    assert_eq!(h.engine.active_voices.get(&voice).unwrap().ducking_fade.current, 1.0);
 }
 
 #[test]
@@ -254,11 +232,8 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
     };
     let clock = Arc::new(DspClock::new(config.sample_rate));
     let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(16);
-    let (_, reclaim) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(
-        16,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let (_, reclaim) =
+        acacia_audio_mixer::mixer::reclaim::reclaim_channel(16, &acacia_audio_core::AudioMemory::default()).unwrap();
     let control = acacia_audio_io::runtime_control::AudioRuntimeControl::new(h.audio.memory());
     let generation = control.begin_generation();
     h.audio.replace_runtime(

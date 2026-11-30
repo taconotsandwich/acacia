@@ -12,23 +12,17 @@ fn reject_invalid_build(world: &mut AcceptanceWorld, target: String, profile: St
 
 #[cucumber::then(regex = r"^the typed build rejection is ([a-z-]+) with exact message (.+)$")]
 fn record_build_rejection(world: &mut AcceptanceWorld, error_class: String, error_message: String) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_build_rejection(&error_class, &error_message),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_build_rejection(&error_class, &error_message));
 }
 
 #[cucumber::then("the project inventory and output location remain byte-for-byte unchanged")]
 fn record_build_inventories(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_cli(ReviewedCliAssertion::InvalidInventories),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_cli(ReviewedCliAssertion::InvalidInventories));
 }
 
 #[cucumber::then("no artifact, manifest, lockfile, or partial staging tree is published")]
 fn record_build_publication(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_cli(ReviewedCliAssertion::InvalidPublication),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_cli(ReviewedCliAssertion::InvalidPublication));
 }
 
 #[cucumber::given("an isolated project declaring the reviewed host profiles")]
@@ -38,9 +32,7 @@ fn isolated_host_build_project(world: &mut AcceptanceWorld) {
 
 #[cucumber::when(regex = r"^the build CLI is invoked with (.+) after applying ([a-z-]+)$")]
 fn reject_invalid_host_build(world: &mut AcceptanceWorld, flags: String, manifest_tweak: String) {
-    crate::steps::require_reviewed_step(
-        world.execute_reviewed_invalid_host_build(&flags, &manifest_tweak),
-    );
+    crate::steps::require_reviewed_step(world.execute_reviewed_invalid_host_build(&flags, &manifest_tweak));
 }
 
 #[cucumber::then(regex = r"^the typed host rejection has exact message (.+)$")]
@@ -49,9 +41,7 @@ fn record_host_build_rejection(world: &mut AcceptanceWorld, error_message: Strin
     crate::steps::require_reviewed_step(world.record_reviewed_host_rejection(&error_message));
 }
 
-#[cucumber::given(
-    "an immutable local registry where c11-alpha and c11-beta depend on compatible c11-shared releases"
-)]
+#[cucumber::given("an immutable local registry where c11-alpha and c11-beta depend on compatible c11-shared releases")]
 fn immutable_diamond_registry(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.prepare_reviewed_cli());
 }
@@ -61,31 +51,19 @@ fn resolve_package_diamond(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.execute_reviewed_package());
 }
 
-#[cucumber::then(
-    "the graph and canonical lockfile contain exactly 1 reviewed highest-compatible c11-shared entry"
-)]
+#[cucumber::then("the graph and canonical lockfile contain exactly 1 reviewed highest-compatible c11-shared entry")]
 fn record_shared_release(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_cli(ReviewedCliAssertion::DiamondSharedRelease),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_cli(ReviewedCliAssertion::DiamondSharedRelease));
 }
 
-#[cucumber::then(
-    "every source identity, version, tag, commit, and dependency edge matches the reviewed graph"
-)]
+#[cucumber::then("every source identity, version, tag, commit, and dependency edge matches the reviewed graph")]
 fn record_package_graph(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_cli(ReviewedCliAssertion::DiamondGraph),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_cli(ReviewedCliAssertion::DiamondGraph));
 }
 
-#[cucumber::then(
-    "every owned cache and read-only checkout matches the reviewed files and commit identity"
-)]
+#[cucumber::then("every owned cache and read-only checkout matches the reviewed files and commit identity")]
 fn record_package_storage(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_cli(ReviewedCliAssertion::DiamondStorage),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_cli(ReviewedCliAssertion::DiamondStorage));
 }
 
 #[cucumber::given("local packages c11-cycle-a and c11-cycle-b form the directed cycle A to B to A")]
@@ -98,25 +76,17 @@ fn resolve_package_cycle(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.execute_reviewed_package());
 }
 
-#[cucumber::then(
-    "a typed circular-dependency error names exactly c11-cycle-a, c11-cycle-b, c11-cycle-a"
-)]
+#[cucumber::then("a typed circular-dependency error names exactly c11-cycle-a, c11-cycle-b, c11-cycle-a")]
 fn record_package_cycle(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_cli(ReviewedCliAssertion::CycleError),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_cli(ReviewedCliAssertion::CycleError));
 }
 
 #[cucumber::then("no lockfile, cache, checkout, or build artifact is created")]
 fn record_cycle_publication(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_cli(ReviewedCliAssertion::CyclePublication),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_cli(ReviewedCliAssertion::CyclePublication));
 }
 
 #[cucumber::then("the project and immutable registry inventories remain byte-for-byte unchanged")]
 fn record_cycle_inventories(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_cli(ReviewedCliAssertion::CycleInventories),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_cli(ReviewedCliAssertion::CycleInventories));
 }

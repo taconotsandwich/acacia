@@ -189,12 +189,7 @@ fn compute_distance_field(chf: &mut CompactHeightfield) {
     // Spans whose dist is still u16::MAX (truly disconnected from any
     // boundary) get a very large but finite distance so watershed will pick
     // them as ridges.
-    let max_finite = dist
-        .iter()
-        .filter(|&&d| d != u16::MAX)
-        .copied()
-        .max()
-        .unwrap_or(0);
+    let max_finite = dist.iter().filter(|&&d| d != u16::MAX).copied().max().unwrap_or(0);
     for d in &mut dist {
         if *d == u16::MAX {
             *d = max_finite.saturating_add(1);
@@ -399,9 +394,7 @@ fn partition_monotone(chf: &mut CompactHeightfield) -> u16 {
                 let neighbor_minus_z = chf.spans[idx].neighbors[3];
                 let neighbor_minus_x = chf.spans[idx].neighbors[1];
                 let mut joined: u16 = REGION_NONE;
-                if neighbor_minus_z != NEIGHBOR_NONE
-                    && chf.spans[neighbor_minus_z as usize].area == self_area
-                {
+                if neighbor_minus_z != NEIGHBOR_NONE && chf.spans[neighbor_minus_z as usize].area == self_area {
                     let r = chf.spans[neighbor_minus_z as usize].region_id;
                     if r != REGION_NONE {
                         joined = r;
@@ -477,11 +470,7 @@ fn partition_monotone(chf: &mut CompactHeightfield) -> u16 {
 // Region filtering (small region drop / merge)
 // ---------------------------------------------------------------------------
 
-fn filter_regions(
-    chf: &mut CompactHeightfield,
-    raw_region_count: u16,
-    settings: &NavMeshBakeSettings3D,
-) -> u16 {
+fn filter_regions(chf: &mut CompactHeightfield, raw_region_count: u16, settings: &NavMeshBakeSettings3D) -> u16 {
     if raw_region_count == 0 {
         return 0;
     }

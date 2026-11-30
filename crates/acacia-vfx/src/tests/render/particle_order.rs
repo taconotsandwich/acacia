@@ -35,14 +35,8 @@ fn by_distance_draws_the_farthest_first() {
 fn oldest_first_puts_newer_particles_on_top() {
     let instances = [at(0.0), at(0.0), at(0.0)];
     let ages = [0.5, 2.0, 0.1];
-    assert_eq!(
-        ordered(SortMode::OldestFirst, &instances, &ages),
-        Some(vec![1, 0, 2])
-    );
-    assert_eq!(
-        ordered(SortMode::YoungestFirst, &instances, &ages),
-        Some(vec![2, 0, 1])
-    );
+    assert_eq!(ordered(SortMode::OldestFirst, &instances, &ages), Some(vec![1, 0, 2]));
+    assert_eq!(ordered(SortMode::YoungestFirst, &instances, &ages), Some(vec![2, 0, 1]));
 }
 
 #[test]

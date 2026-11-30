@@ -25,9 +25,8 @@ impl QueueFamilyCapabilities {
     /// Vulkan guarantees transfer support to graphics and compute families
     /// whether or not they also report TRANSFER.
     fn transfers(self) -> bool {
-        self.queue_flags.intersects(
-            vk::QueueFlags::TRANSFER | vk::QueueFlags::GRAPHICS | vk::QueueFlags::COMPUTE,
-        )
+        self.queue_flags
+            .intersects(vk::QueueFlags::TRANSFER | vk::QueueFlags::GRAPHICS | vk::QueueFlags::COMPUTE)
     }
 }
 
@@ -39,9 +38,7 @@ pub(super) fn queue_family_properties(
     // SAFETY: the checked procedure belongs to this live instance and the
     // physical-device handle is valid; null output requests only the count.
     unsafe {
-        (instance
-            .fp_v1_1()
-            .get_physical_device_queue_family_properties2)(
+        (instance.fp_v1_1().get_physical_device_queue_family_properties2)(
             physical_device,
             &mut count,
             std::ptr::null_mut(),
@@ -58,9 +55,7 @@ pub(super) fn queue_family_properties(
         // and each root's pNext is its own initialized video-properties element,
         // which stays borrowed and alive until this synchronous query returns.
         unsafe {
-            (instance
-                .fp_v1_1()
-                .get_physical_device_queue_family_properties2)(
+            (instance.fp_v1_1().get_physical_device_queue_family_properties2)(
                 physical_device,
                 &mut count,
                 properties.as_mut_ptr(),

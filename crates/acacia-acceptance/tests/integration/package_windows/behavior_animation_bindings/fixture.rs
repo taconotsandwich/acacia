@@ -10,16 +10,16 @@ use acacia_animation3d::SlotReplacement;
 use acacia_animation3d::clip_source::ClipSource;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
 use acacia_animation3d::montage::{
-    BlendCurve, BlendParams, MontageDescriptor, MontageEventDescriptor, MontageInterruption,
-    MontageSectionDescriptor, MontageSource,
+    BlendCurve, BlendParams, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
+    MontageSource,
 };
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_core::AssetId;
 use acacia_core::playback::PlaybackStop;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{
-    DiagnosticSeverity, GraphAssetValue, GraphDocument, GraphElementId, GraphSourceDocument,
-    GraphValue, GraphVariable, NodeId, OpaqueTable, VariableId, VariableScope, descriptor,
+    DiagnosticSeverity, GraphAssetValue, GraphDocument, GraphElementId, GraphSourceDocument, GraphValue, GraphVariable,
+    NodeId, OpaqueTable, VariableId, VariableScope, descriptor,
 };
 
 use super::super::behavior_graphs::{enter, field, named, property_key, set_text, write_manifest};
@@ -192,9 +192,7 @@ fn default_of(data_type: &str) -> GraphValue {
 
 pub(super) fn write_animation_graph(root: &Path, stand_in: AssetId, variables: &[(&str, &str)]) {
     let text = ANIMATION_GRAPH.replace("STAND_IN", &stand_in.to_string());
-    let mut graph = GraphSourceDocument::parse(text.as_bytes())
-        .unwrap()
-        .into_graph();
+    let mut graph = GraphSourceDocument::parse(text.as_bytes()).unwrap().into_graph();
     graph.variables = variables
         .iter()
         .enumerate()
@@ -210,9 +208,7 @@ pub(super) fn write_animation_graph(root: &Path, stand_in: AssetId, variables: &
         .collect();
     std::fs::write(
         root.join(GRAPH_PATH),
-        GraphSourceDocument::from_graph(graph)
-            .unwrap()
-            .source_bytes(),
+        GraphSourceDocument::from_graph(graph).unwrap().source_bytes(),
     )
     .unwrap();
 }
@@ -338,11 +334,7 @@ pub(super) fn open_tree(session: &mut EditorSession, composite: &str) {
     enter(session, composite.id);
 }
 
-pub(super) fn row(
-    session: &EditorSession,
-    node: NodeId,
-    property: &str,
-) -> GraphPropertyProjection {
+pub(super) fn row(session: &EditorSession, node: NodeId, property: &str) -> GraphPropertyProjection {
     let snapshot = session.graphs().graph_snapshot().unwrap();
     let selected = HashSet::from([GraphElementId::Node(node)]);
     GraphProjector::new(snapshot.schema.as_deref())
@@ -364,27 +356,17 @@ pub(super) fn options(session: &EditorSession, node: NodeId, property: &str) -> 
 }
 
 pub(super) fn pick(session: &mut EditorSession, node: NodeId, property: &str, value: &str) {
-    let (picked, _) = session.graphs_mut().set_graph_node_property_by_text(
-        &node.to_string(),
-        &field(property),
-        value,
-    );
+    let (picked, _) = session
+        .graphs_mut()
+        .set_graph_node_property_by_text(&node.to_string(), &field(property), value);
     assert!(picked.is_success(), "{}", picked.message);
 }
 
-pub(super) fn pick_asset(
-    session: &mut EditorSession,
-    node: NodeId,
-    property: &str,
-    asset: AssetId,
-) {
+pub(super) fn pick_asset(session: &mut EditorSession, node: NodeId, property: &str, asset: AssetId) {
     let (picked, _) = session.graphs_mut().set_graph_node_property(
         node,
         property_key(&field(property)),
-        Some(GraphValue::Asset(GraphAssetValue {
-            asset,
-            expected: None,
-        })),
+        Some(GraphValue::Asset(GraphAssetValue { asset, expected: None })),
     );
     assert!(picked.is_success(), "{}", picked.message);
 }
@@ -404,10 +386,7 @@ pub(super) fn raised(
         .map(|diagnostic| {
             (
                 diagnostic.element,
-                diagnostic
-                    .property
-                    .as_ref()
-                    .map(|property| property.key.to_string()),
+                diagnostic.property.as_ref().map(|property| property.key.to_string()),
                 diagnostic.severity,
             )
         })
@@ -419,11 +398,7 @@ pub(super) fn on_row(
     property: &str,
     severity: DiagnosticSeverity,
 ) -> Vec<(Option<GraphElementId>, Option<String>, DiagnosticSeverity)> {
-    vec![(
-        Some(GraphElementId::Node(node)),
-        Some(field(property)),
-        severity,
-    )]
+    vec![(Some(GraphElementId::Node(node)), Some(field(property)), severity)]
 }
 
 pub(super) fn saved(path: &Path) -> GraphDocument {
@@ -442,7 +417,5 @@ pub(super) fn held(document: &GraphDocument, node: NodeId, property: &str) -> Op
 }
 
 pub(super) fn holds_bytes(haystack: &[u8], needle: &[u8]) -> bool {
-    haystack
-        .windows(needle.len())
-        .any(|window| window == needle)
+    haystack.windows(needle.len()).any(|window| window == needle)
 }

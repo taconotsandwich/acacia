@@ -1,14 +1,11 @@
 use acacia_core::Resource;
 use acacia_editor::session::AssetCreation;
-use acacia_editor_host::{
-    managed_editor::presentation::EditorDeclarationSnapshot, session_thread::SessionHandle,
-};
+use acacia_editor_host::{managed_editor::presentation::EditorDeclarationSnapshot, session_thread::SessionHandle};
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct EditorAuthoring {
     pub declarations: EditorDeclarationSnapshot,
-    pub(crate) reported_shortcut_overrides:
-        std::collections::BTreeSet<(String, Option<String>, String)>,
+    pub(crate) reported_shortcut_overrides: std::collections::BTreeSet<(String, Option<String>, String)>,
 }
 impl Resource for EditorAuthoring {}
 
@@ -58,9 +55,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
                         &services.managed_editor().borrow(),
                         &key,
                     );
-                    services
-                        .render()
-                        .refresh_editor(&mut session, &result.refresh_hints);
+                    services.render().refresh_editor(&mut session, &result.refresh_hints);
                     crate::actions::result(result)
                 })
                 .unwrap_or_else(|| Err("The editor services are unavailable.".into())),

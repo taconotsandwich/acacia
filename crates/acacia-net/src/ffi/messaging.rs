@@ -151,13 +151,8 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
         Err(err) => return bad_arg("bytes_ptr", err),
     };
     match with_net(|net| {
-        net.send_raw(
-            ConnectionId(conn),
-            MessageTypeId(type_id),
-            channel.into(),
-            payload,
-        )
-        .map_err(map_net_error)
+        net.send_raw(ConnectionId(conn), MessageTypeId(type_id), channel.into(), payload)
+            .map_err(map_net_error)
     }) {
         Ok(()) => status_ok(),
         Err(c) => c,

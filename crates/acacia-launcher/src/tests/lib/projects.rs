@@ -61,18 +61,11 @@ fn launcher_settings_and_state_use_explicit_snake_case_schema_names() {
 fn the_graphics_backend_choice_persists_in_the_settings_and_defaults_to_native() {
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("state"));
-    assert_eq!(
-        store.load_config().unwrap().graphics_backend,
-        GraphicsBackend::Native
-    );
+    assert_eq!(store.load_config().unwrap().graphics_backend, GraphicsBackend::Native);
 
     // Settings written before the choice existed still load.
     let root = temp.path().join("projects");
-    fs::write(
-        store.settings_path(),
-        format!("project_root = '{}'\n", root.display()),
-    )
-    .unwrap();
+    fs::write(store.settings_path(), format!("project_root = '{}'\n", root.display())).unwrap();
     let mut config = store.load_config().unwrap();
     assert_eq!(config.project_root, root);
     assert_eq!(config.graphics_backend, GraphicsBackend::Native);
@@ -83,10 +76,7 @@ fn the_graphics_backend_choice_persists_in_the_settings_and_defaults_to_native()
     let state = fs::read_to_string(store.state_path()).unwrap();
     assert!(settings.contains("graphics_backend = \"wgpu\""));
     assert!(!state.contains("graphics_backend"));
-    assert_eq!(
-        store.load_config().unwrap().graphics_backend,
-        GraphicsBackend::Wgpu
-    );
+    assert_eq!(store.load_config().unwrap().graphics_backend, GraphicsBackend::Wgpu);
 }
 
 #[test]
@@ -109,14 +99,7 @@ fn create_project_scaffolds_real_manifest_and_tracks_recent() {
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
-    let info = create_project_with_git(
-        &store,
-        &mut config,
-        "card-grid",
-        &profile_packages("2d"),
-        true,
-    )
-    .unwrap();
+    let info = create_project_with_git(&store, &mut config, "card-grid", &profile_packages("2d"), true).unwrap();
 
     assert_eq!(info.name, "card-grid");
     assert!(info.path.join("acacia.toml").exists());
@@ -137,18 +120,14 @@ fn create_project_rejects_duplicate_slug() {
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
     create_project_with_git(&store, &mut config, "sample", &profile_packages("3d"), true).unwrap();
-    let err = create_project_with_git(&store, &mut config, "sample", &profile_packages("3d"), true)
-        .unwrap_err();
+    let err = create_project_with_git(&store, &mut config, "sample", &profile_packages("3d"), true).unwrap_err();
 
     assert!(matches!(err, LauncherError::ProjectAlreadyExists(_)));
 }
 
 #[test]
 fn template_presets_resolve_to_project_package_sets() {
-    assert_eq!(
-        packages_for_template("sample-core").unwrap(),
-        Vec::<String>::new()
-    );
+    assert_eq!(packages_for_template("sample-core").unwrap(), Vec::<String>::new());
     assert_eq!(
         packages_for_template("sample-2d-minimal").unwrap(),
         ["acacia-rendering2d"]
@@ -170,12 +149,7 @@ fn template_presets_resolve_to_project_package_sets() {
 #[test]
 fn default_template_id_is_one_of_the_template_presets() {
     let default_id = default_template_id().unwrap();
-    assert!(
-        template_presets()
-            .unwrap()
-            .iter()
-            .any(|(id, _name)| *id == default_id)
-    );
+    assert!(template_presets().unwrap().iter().any(|(id, _name)| *id == default_id));
 }
 
 #[test]
@@ -191,8 +165,7 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
-    let info = create_project_from_template(&store, &mut config, "preset-2d", "sample-2d-minimal")
-        .unwrap();
+    let info = create_project_from_template(&store, &mut config, "preset-2d", "sample-2d-minimal").unwrap();
 
     assert!(
         info.engine_packages
@@ -205,10 +178,7 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
 fn package_options_for_selection_show_selected_dependencies_and_required_packages() {
     let selected = packages(&["acacia-rendering2d", "acacia-ui"]);
     let packages = package_options_for_selection(&selected).unwrap();
-    let core = packages
-        .iter()
-        .find(|package| package.id == "acacia-core")
-        .unwrap();
+    let core = packages.iter().find(|package| package.id == "acacia-core").unwrap();
     let render = packages
         .iter()
         .find(|package| package.id == "acacia-rendering")
@@ -235,16 +205,12 @@ fn package_options_for_selection_show_selected_dependencies_and_required_package
 fn package_options_disable_packages_unsupported_by_editor_manifest() {
     let core = resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
     let manifest = EditorPackageBuildManifest::new("core", &core);
-    let packages =
-        package_options_for_selection_with_editor_manifest(&Vec::new(), Some(&manifest)).unwrap();
+    let packages = package_options_for_selection_with_editor_manifest(&Vec::new(), Some(&manifest)).unwrap();
     let render2d = packages
         .iter()
         .find(|package| package.id == "acacia-rendering2d")
         .unwrap();
-    let core = packages
-        .iter()
-        .find(|package| package.id == "acacia-core")
-        .unwrap();
+    let core = packages.iter().find(|package| package.id == "acacia-core").unwrap();
 
     assert!(core.supported);
     assert!(!core.editable);
@@ -259,21 +225,12 @@ fn create_project_with_selected_packages_writes_requested_manifest_packages() {
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
     let selected = packages(&["acacia-rendering2d", "acacia-ui", "acacia-platform-macos"]);
-    let info =
-        create_project_with_git(&store, &mut config, "package-choice", &selected, true).unwrap();
+    let info = create_project_with_git(&store, &mut config, "package-choice", &selected, true).unwrap();
 
     let manifest = ProjectManifest::load(&info.path).unwrap();
     assert_eq!(manifest.engine.packages.enabled, selected);
-    assert!(
-        info.engine_packages
-            .iter()
-            .any(|package| package == "acacia-rendering")
-    );
-    assert!(
-        info.engine_packages
-            .iter()
-            .any(|package| package == "acacia-input")
-    );
+    assert!(info.engine_packages.iter().any(|package| package == "acacia-rendering"));
+    assert!(info.engine_packages.iter().any(|package| package == "acacia-input"));
 }
 
 #[test]
@@ -284,8 +241,7 @@ fn create_project_rejects_required_package_selection() {
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
     let selected = packages(&["acacia-core"]);
 
-    let err = create_project_with_git(&store, &mut config, "package-reject", &selected, true)
-        .unwrap_err();
+    let err = create_project_with_git(&store, &mut config, "package-reject", &selected, true).unwrap_err();
 
     assert!(matches!(err, LauncherError::ProjectCreate(_)));
 }
@@ -298,14 +254,7 @@ fn scan_merges_project_root_and_external_known_projects() {
     let root = temp.path().join("projects");
     set_project_root(&store, &mut config, &root).unwrap();
 
-    create_project_with_git(
-        &store,
-        &mut config,
-        "root-project",
-        &profile_packages("3d"),
-        true,
-    )
-    .unwrap();
+    create_project_with_git(&store, &mut config, "root-project", &profile_packages("3d"), true).unwrap();
     let external = temp.path().join("external");
     acacia_project::scaffold::create_project(
         &external,
@@ -433,7 +382,6 @@ fn scan_marks_project_invalid_when_editor_manifest_lacks_packages() {
         .strip_prefix("Unsupported by editor build core: missing ")
         .unwrap_or_else(|| panic!("status was {status}"));
     let actual_missing = joined.split(", ").collect::<BTreeSet<_>>();
-    let expected_missing =
-        BTreeSet::from(["acacia-post", "acacia-rendering", "acacia-rendering3d"]);
+    let expected_missing = BTreeSet::from(["acacia-post", "acacia-rendering", "acacia-rendering3d"]);
     assert_eq!(actual_missing, expected_missing, "status was {status}");
 }

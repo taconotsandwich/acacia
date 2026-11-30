@@ -14,10 +14,8 @@ use acacia_loader::Handle;
 
 fn setup(capacity: usize) -> (App, crossbeam_channel::Receiver<AudioCommand>) {
     let mut app = App::new();
-    app.world
-        .register_component::<AudioSource2D>("AudioSource2D");
-    app.world
-        .register_component::<AudioSource3D>("AudioSource3D");
+    app.world.register_component::<AudioSource2D>("AudioSource2D");
+    app.world.register_component::<AudioSource3D>("AudioSource3D");
     let (tx, rx) = crossbeam_channel::bounded(capacity);
     app.add_resource(AudioState::new(tx, &AudioConfig::default()));
     install(&mut app);
@@ -88,21 +86,10 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
         let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
             panic!("source start")
         };
-        assert!(
-            start
-                .ambisonic
-                .unwrap()
-                .source_rotation
-                .abs_diff_eq(rotation, 1e-6)
-        );
+        assert!(start.ambisonic.unwrap().source_rotation.abs_diff_eq(rotation, 1e-6));
         let spatial = start.spatial.unwrap();
         assert_eq!(spatial.position, position);
-        let forward = rotation
-            * if dimension == 3 {
-                glam::Vec3::Z
-            } else {
-                glam::Vec3::Y
-            };
+        let forward = rotation * if dimension == 3 { glam::Vec3::Z } else { glam::Vec3::Y };
         assert!(spatial.cone.unwrap().forward.abs_diff_eq(forward, 1e-6));
     }
 }
@@ -128,8 +115,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
                 time_stretch: acacia_audio_voice::voice::time_stretch::TimeStretchOptions {
                     tempo: 0.75,
                     transpose_semitones: 7.0,
-                    quality:
-                        acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
+                    quality: acacia_audio_voice::voice::time_stretch::TimeStretchQuality::LowLatency,
                 },
                 pan: -0.25,
                 loop_enabled: true,
@@ -144,16 +130,10 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     assert!(rx.is_empty());
     handle.set_loaded(clip());
     app.run_once();
-    let AudioCommand::PlayVoice {
-        voice_id, start, ..
-    } = rx.try_recv().unwrap()
-    else {
+    let AudioCommand::PlayVoice { voice_id, start, .. } = rx.try_recv().unwrap() else {
         panic!("play command")
     };
-    assert_eq!(
-        (start.volume, start.playback_rate, start.pan),
-        (0.3, 1.5, -0.25)
-    );
+    assert_eq!((start.volume, start.playback_rate, start.pan), (0.3, 1.5, -0.25));
     assert!(start.looping);
     assert_eq!(
         start.listeners,
@@ -173,10 +153,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     let spatial = start.spatial.unwrap();
     assert_eq!((spatial.min_distance, spatial.max_distance), (3.0, 42.0));
     assert_eq!(
-        app.world
-            .get_component::<AudioSource3D>(entity)
-            .unwrap()
-            .instances,
+        app.world.get_component::<AudioSource3D>(entity).unwrap().instances,
         [voice_id]
     );
     let key = AudioSourceKey {
@@ -189,10 +166,7 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     );
     app.run_once();
     app.run_once();
-    assert!(
-        rx.is_empty(),
-        "completed starts must not replay every frame"
-    );
+    assert!(rx.is_empty(), "completed starts must not replay every frame");
 }
 
 #[test]
@@ -224,10 +198,7 @@ fn full_queue_retries_2d_start_without_duplicate_instances() {
     );
     rx.try_recv().unwrap();
     app.run_once();
-    assert!(matches!(
-        rx.try_recv().unwrap(),
-        AudioCommand::PlayVoice { .. }
-    ));
+    assert!(matches!(rx.try_recv().unwrap(), AudioCommand::PlayVoice { .. }));
     app.run_once();
     assert!(rx.is_empty());
     assert_eq!(
@@ -256,22 +227,14 @@ fn replacing_a_source_component_on_the_same_entity_starts_the_new_source() {
         },
     );
     app.run_once();
-    let AudioCommand::PlayVoice {
-        voice_id: first, ..
-    } = rx.try_recv().unwrap()
-    else {
+    let AudioCommand::PlayVoice { voice_id: first, .. } = rx.try_recv().unwrap() else {
         panic!("initial play command")
     };
     app.world.remove_component::<AudioSource3D>(entity);
     app.world.add_component(entity, AudioSource3D { settings });
     app.run_once();
-    assert!(
-        matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first)
-    );
-    assert!(matches!(
-        rx.try_recv().unwrap(),
-        AudioCommand::PlayVoice { .. }
-    ));
+    assert!(matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first));
+    assert!(matches!(rx.try_recv().unwrap(), AudioCommand::PlayVoice { .. }));
     app.run_once();
     assert!(rx.is_empty());
 }
@@ -296,45 +259,27 @@ fn an_inactive_source_starts_on_enable_and_restarts_on_every_enable() {
 
     app.world.set_active(entity, true);
     app.run_once();
-    assert!(matches!(
-        rx.try_recv().unwrap(),
-        AudioCommand::PlayVoice { .. }
-    ));
+    assert!(matches!(rx.try_recv().unwrap(), AudioCommand::PlayVoice { .. }));
     app.run_once();
     assert!(rx.is_empty());
 
-    let first = app
-        .world
-        .get_component::<AudioSource2D>(entity)
-        .unwrap()
-        .instances[0];
+    let first = app.world.get_component::<AudioSource2D>(entity).unwrap().instances[0];
     app.world.set_active(entity, false);
     app.world.set_active(entity, true);
     app.run_once();
-    assert!(
-        matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first)
-    );
-    let AudioCommand::PlayVoice {
-        voice_id: second, ..
-    } = rx.try_recv().unwrap()
-    else {
+    assert!(matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first));
+    let AudioCommand::PlayVoice { voice_id: second, .. } = rx.try_recv().unwrap() else {
         panic!("restarted play command")
     };
     assert_eq!(
-        app.world
-            .get_component::<AudioSource2D>(entity)
-            .unwrap()
-            .instances,
+        app.world.get_component::<AudioSource2D>(entity).unwrap().instances,
         [second]
     );
     let key = AudioSourceKey {
         entity,
         domain: AudioSourceDomain::Source2D,
     };
-    assert_eq!(
-        app.world.resource::<AudioState>().tracked_audio_sources[&key],
-        [second]
-    );
+    assert_eq!(app.world.resource::<AudioState>().tracked_audio_sources[&key], [second]);
     assert!(rx.is_empty());
 }
 
@@ -353,10 +298,7 @@ fn source_restart_retries_stop_before_play_when_the_queue_is_full() {
         },
     );
     app.run_once();
-    let AudioCommand::PlayVoice {
-        voice_id: first, ..
-    } = rx.try_recv().unwrap()
-    else {
+    let AudioCommand::PlayVoice { voice_id: first, .. } = rx.try_recv().unwrap() else {
         panic!("initial play command")
     };
     app.world
@@ -367,20 +309,12 @@ fn source_restart_retries_stop_before_play_when_the_queue_is_full() {
     app.world.set_active(entity, true);
     app.run_once();
     assert_eq!(
-        app.world
-            .get_component::<AudioSource2D>(entity)
-            .unwrap()
-            .instances,
+        app.world.get_component::<AudioSource2D>(entity).unwrap().instances,
         [first]
     );
-    assert!(matches!(
-        rx.try_recv().unwrap(),
-        AudioCommand::SetMasterVolume { .. }
-    ));
+    assert!(matches!(rx.try_recv().unwrap(), AudioCommand::SetMasterVolume { .. }));
     app.run_once();
-    assert!(
-        matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first)
-    );
+    assert!(matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first));
     assert!(
         app.world
             .get_component::<AudioSource2D>(entity)
@@ -389,17 +323,11 @@ fn source_restart_retries_stop_before_play_when_the_queue_is_full() {
             .is_empty()
     );
     app.run_once();
-    let AudioCommand::PlayVoice {
-        voice_id: second, ..
-    } = rx.try_recv().unwrap()
-    else {
+    let AudioCommand::PlayVoice { voice_id: second, .. } = rx.try_recv().unwrap() else {
         panic!("restarted play command")
     };
     assert_eq!(
-        app.world
-            .get_component::<AudioSource2D>(entity)
-            .unwrap()
-            .instances,
+        app.world.get_component::<AudioSource2D>(entity).unwrap().instances,
         [second]
     );
     app.run_once();
@@ -446,10 +374,7 @@ fn authored_id_only_handle_resolves_through_the_asset_server() {
         },
     );
     app.run_once();
-    assert!(matches!(
-        rx.try_recv().unwrap(),
-        AudioCommand::PlayVoice { .. }
-    ));
+    assert!(matches!(rx.try_recv().unwrap(), AudioCommand::PlayVoice { .. }));
     assert!(
         app.world
             .get_component::<AudioSource2D>(entity)

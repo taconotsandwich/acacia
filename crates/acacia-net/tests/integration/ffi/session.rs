@@ -137,12 +137,7 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
             .resource::<NetworkSession>()
             .authoritative_client_id()
             .is_some()
-            && server
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .len()
-                == 2
+            && server.world.resource::<NetworkSession>().connections().len() == 2
         {
             break;
         }
@@ -208,12 +203,7 @@ fn connect_same_addr_returns_same_conn_id() {
     // is cleared and a fresh connect to the same address dials again.
     for _ in 0..200 {
         client.update();
-        if !client
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .is_empty()
-        {
+        if !client.world.resource::<NetworkSession>().connections().is_empty() {
             break;
         }
         std::thread::sleep(Duration::from_millis(1));
@@ -223,10 +213,7 @@ fn connect_same_addr_returns_same_conn_id() {
     // or (b) dedup-by-pending if a new pending entry was just installed.
     // Either way the spec is "in-flight dial is deduped"; once the dial
     // completes, the policy becomes the caller's problem.
-    let _ = client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(2801));
+    let _ = client.world.resource::<NetworkSession>().connect(addr(2801));
 }
 
 #[test]

@@ -4,9 +4,7 @@
 use std::sync::Arc;
 
 use crate::{
-    motion_database_authoring::{
-        MotionDatabaseClip, MotionDatabaseEdit, MotionDatabaseEditorSnapshot,
-    },
+    motion_database_authoring::{MotionDatabaseClip, MotionDatabaseEdit, MotionDatabaseEditorSnapshot},
     presentation::motion_database::stamp,
     retarget_authoring::{AnimationClip3D, RetargetMap, Skeleton},
     session::MotionDatabaseEditing,
@@ -55,16 +53,8 @@ impl Slot {
         let clip = |index: usize| view.source.clips.get(index);
         match self {
             Self::Skeleton => view.source.skeleton.to_string(),
-            Self::PoseBone(index) => view
-                .source
-                .config
-                .pose_bones
-                .get(index)
-                .cloned()
-                .unwrap_or_default(),
-            Self::Clip(index) => {
-                clip(index).map_or_else(String::new, |clip| clip.clip_id.to_string())
-            }
+            Self::PoseBone(index) => view.source.config.pose_bones.get(index).cloned().unwrap_or_default(),
+            Self::Clip(index) => clip(index).map_or_else(String::new, |clip| clip.clip_id.to_string()),
             Self::Map(index) => clip(index)
                 .and_then(|clip| clip.retarget)
                 .map_or_else(String::new, |retarget| retarget.map.to_string()),
@@ -72,12 +62,7 @@ impl Slot {
         }
     }
 
-    fn commit(
-        self,
-        session: &mut EditorSession,
-        expected: &str,
-        value: &str,
-    ) -> Result<EditorCommandResult, String> {
+    fn commit(self, session: &mut EditorSession, expected: &str, value: &str) -> Result<EditorCommandResult, String> {
         let view = session
             .motion_database_snapshot()
             .filter(|view| stamp(view) == expected)

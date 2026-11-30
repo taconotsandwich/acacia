@@ -17,12 +17,8 @@ impl EditorServices {
         let mut session = self.session().borrow_mut();
         session.push_console_entry(ConsoleEntry::info(format!("> {input}"), "command"));
         match result {
-            CommandResult::Ok(Some(message)) => {
-                session.push_console_entry(ConsoleEntry::info(message, "command"))
-            }
-            CommandResult::Error(error) => {
-                session.push_console_entry(ConsoleEntry::error(error, "command"))
-            }
+            CommandResult::Ok(Some(message)) => session.push_console_entry(ConsoleEntry::info(message, "command")),
+            CommandResult::Error(error) => session.push_console_entry(ConsoleEntry::error(error, "command")),
             CommandResult::Ok(None) => {}
         }
     }
@@ -36,11 +32,7 @@ impl EditorServices {
     }
 
     pub fn follow_live_profiler(&self, enabled: bool) {
-        self.session()
-            .borrow_mut()
-            .presentation_mut()
-            .profiler
-            .follow_live = enabled;
+        self.session().borrow_mut().presentation_mut().profiler.follow_live = enabled;
     }
 
     pub fn set_profiling_enabled(&self, enabled: bool) {
@@ -53,10 +45,7 @@ impl EditorServices {
 
     pub fn export_trace(&self, trace: TraceExport, path: &Path) {
         let entry = match std::fs::write(path, trace.0) {
-            Ok(()) => ConsoleEntry::info(
-                format!("Exported profile to {}", path.display()),
-                "profiler",
-            ),
+            Ok(()) => ConsoleEntry::info(format!("Exported profile to {}", path.display()), "profiler"),
             Err(error) => ConsoleEntry::error(
                 format!("Failed to write trace to {}: {error}", path.display()),
                 "profiler",

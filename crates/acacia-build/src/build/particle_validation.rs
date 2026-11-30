@@ -37,30 +37,19 @@ impl ParticleEffects {
     /// Decode one imported particle effect, check it on its own and keep it
     /// for the emitter check. `path` names the asset in diagnostics.
     #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-    pub(super) fn decode(
-        &mut self,
-        id: AssetId,
-        path: String,
-        imported: &[u8],
-    ) -> Result<(), CliError> {
+    pub(super) fn decode(&mut self, id: AssetId, path: String, imported: &[u8]) -> Result<(), CliError> {
         let decode_error = |error: &dyn std::fmt::Display| {
             CliError::Other(format!(
                 "particle effect '{path}' ({id}) failed to decode imported binary output: {error}"
             ))
         };
-        let value =
-            acacia_binary::binary_value::decode(imported).map_err(|error| decode_error(&error))?;
+        let value = acacia_binary::binary_value::decode(imported).map_err(|error| decode_error(&error))?;
         let effect = acacia_vfx::decode_effect(value).map_err(|error| decode_error(&error))?;
         self.insert(id, path, effect)
     }
 
     #[cfg(not(any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
-    pub(super) fn decode(
-        &mut self,
-        id: AssetId,
-        path: String,
-        _imported: &[u8],
-    ) -> Result<(), CliError> {
+    pub(super) fn decode(&mut self, id: AssetId, path: String, _imported: &[u8]) -> Result<(), CliError> {
         Err(CliError::Other(format!(
             "particle effect '{path}' ({id}) needs the acacia-particles2d or acacia-particles3d engine package, which this build does not compile"
         )))
@@ -69,12 +58,7 @@ impl ParticleEffects {
     /// Check one decoded effect on its own and keep it for the emitter
     /// check. `path` names the asset in diagnostics.
     #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-    fn insert(
-        &mut self,
-        id: AssetId,
-        path: String,
-        effect: ParticleEffect,
-    ) -> Result<(), CliError> {
+    fn insert(&mut self, id: AssetId, path: String, effect: ParticleEffect) -> Result<(), CliError> {
         let errors: Vec<String> = acacia_vfx::validate_effect(&effect)
             .errors()
             .map(ToString::to_string)
@@ -153,31 +137,23 @@ pub(super) fn particle_emitters(
             let decoded = match (name, value) {
                 #[cfg(feature = "acacia-particles3d")]
                 (Some("CpuParticleSystem3D"), value) => {
-                    effect_of(value, |system: &acacia_particles3d::CpuParticleSystem3D| {
-                        system.effect
-                    })
-                    .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D3))
+                    effect_of(value, |system: &acacia_particles3d::CpuParticleSystem3D| system.effect)
+                        .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D3))
                 }
                 #[cfg(feature = "acacia-particles3d")]
                 (Some("GpuParticleSystem3D"), value) => {
-                    effect_of(value, |system: &acacia_particles3d::GpuParticleSystem3D| {
-                        system.effect
-                    })
-                    .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D3))
+                    effect_of(value, |system: &acacia_particles3d::GpuParticleSystem3D| system.effect)
+                        .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D3))
                 }
                 #[cfg(feature = "acacia-particles2d")]
                 (Some("CpuParticleSystem2D"), value) => {
-                    effect_of(value, |system: &acacia_particles2d::CpuParticleSystem2D| {
-                        system.effect
-                    })
-                    .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D2))
+                    effect_of(value, |system: &acacia_particles2d::CpuParticleSystem2D| system.effect)
+                        .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D2))
                 }
                 #[cfg(feature = "acacia-particles2d")]
                 (Some("GpuParticleSystem2D"), value) => {
-                    effect_of(value, |system: &acacia_particles2d::GpuParticleSystem2D| {
-                        system.effect
-                    })
-                    .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D2))
+                    effect_of(value, |system: &acacia_particles2d::GpuParticleSystem2D| system.effect)
+                        .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D2))
                 }
                 _ => None,
             };
@@ -258,9 +234,6 @@ pub(super) fn validate_particle_emitters(
     )))
 }
 
-#[cfg(all(
-    test,
-    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
-))]
+#[cfg(all(test, any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
 #[path = "../tests/build/particle_validation_tests.rs"]
 mod tests;

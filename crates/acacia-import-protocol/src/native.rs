@@ -29,10 +29,7 @@ impl NativeImporterHostRole {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "NativeImporterArtifactFields",
-    into = "NativeImporterArtifactFields"
-)]
+#[serde(try_from = "NativeImporterArtifactFields", into = "NativeImporterArtifactFields")]
 pub struct NativeImporterArtifact {
     artifact_key: String,
     package: String,
@@ -136,9 +133,7 @@ impl From<NativeImporterArtifact> for NativeImporterArtifactFields {
     }
 }
 
-pub(crate) fn validate_sorted_artifacts(
-    artifacts: &[NativeImporterArtifact],
-) -> Result<(), WorkerInitializationError> {
+pub(crate) fn validate_sorted_artifacts(artifacts: &[NativeImporterArtifact]) -> Result<(), WorkerInitializationError> {
     let mut paths = std::collections::BTreeSet::new();
     let mut provenance = std::collections::BTreeSet::new();
     for artifact in artifacts {

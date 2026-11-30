@@ -18,10 +18,7 @@ fn slot(builder: &mut GraphBuilder, name: &str) -> NodeHandle {
         Keys::NODE_MONTAGE_SLOT,
         Some(Keys::PORT_MONTAGE_SLOT_POSE),
         &[(Keys::PORT_MONTAGE_SLOT_SOURCE, PortCapacity::Single)],
-        props([(
-            Keys::PROPERTY_SLOT_NAME,
-            GraphValue::String(name.to_string()),
-        )]),
+        props([(Keys::PROPERTY_SLOT_NAME, GraphValue::String(name.to_string()))]),
     )
 }
 
@@ -30,11 +27,7 @@ fn state(name: &str, tags: &[&str]) -> GraphValue {
         ("name", GraphValue::String(name.to_string())),
         (
             "tags",
-            list(
-                tags.iter()
-                    .map(|tag| GraphValue::String((*tag).to_string()))
-                    .collect(),
-            ),
+            list(tags.iter().map(|tag| GraphValue::String((*tag).to_string())).collect()),
         ),
     ])
 }
@@ -71,18 +64,11 @@ fn parameters_are_offered_in_authored_order_and_filtered_by_type() {
     // Authoring may leave a variable without a default, and a task can name it.
     builder.variable("turn", Keys::TYPE_FLOAT, None);
     builder.variable("step", Keys::TYPE_INT, Some(GraphValue::I64(1)));
-    builder.variable(
-        "aim",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([0.0, 0.0, 0.0])),
-    );
+    builder.variable("aim", Keys::TYPE_VEC3, Some(GraphValue::Vec3([0.0, 0.0, 0.0])));
     builder.variable("jump", Keys::TYPE_TRIGGER, None);
     let graph = &builder.graph;
 
-    assert_eq!(
-        values(graph, "parameters", Some("float")),
-        ["speed", "turn"]
-    );
+    assert_eq!(values(graph, "parameters", Some("float")), ["speed", "turn"]);
     assert_eq!(values(graph, "parameters", Some("bool")), ["grounded"]);
     assert_eq!(values(graph, "parameters", Some("int")), ["step"]);
     assert_eq!(values(graph, "parameters", Some("vector3")), ["aim"]);
@@ -122,9 +108,7 @@ fn a_channel_is_named_by_its_lowered_id_and_lists_its_states_by_index() {
         .nodes
         .iter()
         .find_map(|node| match node {
-            crate::graph::descriptor::AnimationNodeDescriptor::PlaybackChannel { id, .. } => {
-                Some(id.0.to_string())
-            }
+            crate::graph::descriptor::AnimationNodeDescriptor::PlaybackChannel { id, .. } => Some(id.0.to_string()),
             _ => None,
         })
         .expect("the channel lowers");

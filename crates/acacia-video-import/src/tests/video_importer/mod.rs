@@ -9,13 +9,11 @@ mod cancellation;
 mod progress;
 mod runtime_profile;
 
-const WEBM: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
+const WEBM: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 
 /// AV1 pictures with an AAC soundtrack. Importable media rather than playable
 /// media: FFmpeg decodes all of it, and no engine backend decodes the audio.
-const MP4_AAC: &[u8] =
-    include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
+const MP4_AAC: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
 
 fn damaged_mp4_payload() -> Vec<u8> {
     let mut damaged = MP4_AAC.to_vec();
@@ -111,9 +109,7 @@ fn make_temp_dir(tag: &str) -> std::path::PathBuf {
     dir
 }
 
-fn artifact_paths(
-    ctx: &acacia_asset::ImportExecuteRequest,
-) -> (std::path::PathBuf, std::path::PathBuf) {
+fn artifact_paths(ctx: &acacia_asset::ImportExecuteRequest) -> (std::path::PathBuf, std::path::PathBuf) {
     let output = std::path::PathBuf::from(ctx.output_path(ctx.asset_id()));
     let temporary = temporary_output_path(&output, ctx.asset_id());
     (output, temporary)
@@ -155,9 +151,7 @@ fn default_mode_preserves_a_canonical_container_byte_for_byte() {
     );
     let (output, temporary) = artifact_paths(&ctx);
     fs::write(&temporary, b"left by a killed worker").expect("seed stale temporary output");
-    let result = VideoImporter
-        .execute(&ctx, &mut ())
-        .expect("import succeeds");
+    let result = VideoImporter.execute(&ctx, &mut ()).expect("import succeeds");
     assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
     assert_eq!(Path::new(&result.outputs[0].output_path), output.as_path());
     assert!(output.exists(), "the finished artifact was published");
@@ -225,9 +219,7 @@ fn a_zero_import_budget_allows_a_forced_transcode() {
         settings,
     );
     let (_, temporary) = artifact_paths(&ctx);
-    let result = VideoImporter
-        .execute(&ctx, &mut ())
-        .expect("forced transcode succeeds");
+    let result = VideoImporter.execute(&ctx, &mut ()).expect("forced transcode succeeds");
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
     assert_ne!(cached, WEBM, "forced transcode did not copy source bytes");
     assert_eq!(&cached[..4], acacia_video::CANONICAL_VIDEO_ARTIFACT_MAGIC);
@@ -357,10 +349,7 @@ fn transcode_mode_does_not_apply_the_source_profile_refusal() {
         .execute(&ctx, &mut ())
         .expect("the transcoder fixes a profile the engine cannot play");
     assert_eq!(
-        inspect_output(&result)
-            .audio
-            .expect("the soundtrack remains")
-            .codec,
+        inspect_output(&result).audio.expect("the soundtrack remains").codec,
         VideoAudioCodec::Opus
     );
 
@@ -386,9 +375,7 @@ fn a_transcode_may_strip_the_soundtrack() {
         cache_dir.to_string_lossy().to_string(),
         settings,
     );
-    let result = VideoImporter
-        .execute(&ctx, &mut ())
-        .expect("silent transcode succeeds");
+    let result = VideoImporter.execute(&ctx, &mut ()).expect("silent transcode succeeds");
     let inspection = inspect_output(&result);
     assert!(inspection.audio.is_none(), "no audio stream was published");
     assert_eq!(inspection.streams, 1);
@@ -423,13 +410,7 @@ fn auto_transcodes_a_canonical_source_above_an_output_ceiling() {
     let inspection = inspect_output(&result);
     assert_eq!((inspection.width, inspection.height), (32, 32));
     assert!(inspection.codec.is_playable());
-    assert!(
-        inspection
-            .audio
-            .expect("the soundtrack remains")
-            .codec
-            .is_playable()
-    );
+    assert!(inspection.audio.expect("the soundtrack remains").codec.is_playable());
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -452,10 +433,7 @@ fn import_rejects_empty_file() {
     fs::write(&temporary, b"left by a killed worker").expect("seed stale temporary output");
     assert!(VideoImporter.execute(&ctx, &mut ()).is_err());
     assert!(!output.exists(), "a refusal publishes nothing");
-    assert!(
-        !temporary.exists(),
-        "a refusal removes stale temporary output"
-    );
+    assert!(!temporary.exists(), "a refusal removes stale temporary output");
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -520,10 +498,7 @@ fn a_lowered_ceiling_refuses_a_clip_the_defaults_accept() {
         .execute(&ctx, &mut ())
         .expect_err("64 is over a ceiling of 32")
         .to_string();
-    assert!(
-        error.contains("width"),
-        "the message names the limit: {error}"
-    );
+    assert!(error.contains("width"), "the message names the limit: {error}");
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -579,16 +554,12 @@ fn unchecked_header_validation_accepts_a_container_the_full_pass_refuses() {
     let cut = (1..WEBM.len())
         .step_by(64)
         .find(|end| {
-            acacia_video_ffmpeg::inspect(&WEBM[..*end]).is_ok()
-                && acacia_video_ffmpeg::validate(&WEBM[..*end]).is_err()
+            acacia_video_ffmpeg::inspect(&WEBM[..*end]).is_ok() && acacia_video_ffmpeg::validate(&WEBM[..*end]).is_err()
         })
         .expect("some prefix states its shape and will not decode");
     fs::write(&source_file, &WEBM[..cut]).expect("write source");
 
-    for (validation, accepted) in [
-        (VideoValidation::Header, true),
-        (VideoValidation::Full, false),
-    ] {
+    for (validation, accepted) in [(VideoValidation::Header, true), (VideoValidation::Full, false)] {
         let settings = authored(&VideoImportSettings {
             // Only preserved sources run this separate validation pass; a
             // transcode necessarily decodes the complete selected tracks.

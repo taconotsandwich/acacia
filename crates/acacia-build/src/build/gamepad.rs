@@ -9,11 +9,7 @@ pub(super) enum GamepadBackend {
     Gilrs,
 }
 
-pub(super) fn select(
-    features: &BuildFeaturesSection,
-    profile: BuildProfile,
-    target: TargetPlatform,
-) -> GamepadBackend {
+pub(super) fn select(features: &BuildFeaturesSection, profile: BuildProfile, target: TargetPlatform) -> GamepadBackend {
     if profile == BuildProfile::Release && !features.gamepad {
         return GamepadBackend::Disabled;
     }
@@ -25,18 +21,13 @@ pub(super) fn select(
         | TargetPlatform::Ubuntu
         | TargetPlatform::MacOS
         | TargetPlatform::Web => GamepadBackend::Gilrs,
-        TargetPlatform::Ios
-        | TargetPlatform::IosSimulator
-        | TargetPlatform::Android
-        | TargetPlatform::Bare => GamepadBackend::Unsupported,
+        TargetPlatform::Ios | TargetPlatform::IosSimulator | TargetPlatform::Android | TargetPlatform::Bare => {
+            GamepadBackend::Unsupported
+        }
     }
 }
 
-pub(super) fn report(
-    features: &BuildFeaturesSection,
-    profile: BuildProfile,
-    target: TargetPlatform,
-) {
+pub(super) fn report(features: &BuildFeaturesSection, profile: BuildProfile, target: TargetPlatform) {
     match select(features, profile, target) {
         GamepadBackend::Disabled => eprintln!("  gamepad: disabled by build configuration"),
         GamepadBackend::Unsupported => eprintln!(

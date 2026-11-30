@@ -28,12 +28,8 @@ pub fn tilemap_navigation_sources_system(world: &mut World) {
         .get_resource::<PixelsPerUnit>()
         .map_or(DEFAULT_PIXELS_PER_UNIT, |ppu| ppu.0);
     let mut entities = Vec::new();
-    world.query_each::<Entity, IncludeInactive, With<Tilemap2D>>(|(_, entity)| {
-        entities.push(entity)
-    });
-    world.query_each::<Entity, IncludeInactive, With<NavigationSourceState>>(|(_, entity)| {
-        entities.push(entity)
-    });
+    world.query_each::<Entity, IncludeInactive, With<Tilemap2D>>(|(_, entity)| entities.push(entity));
+    world.query_each::<Entity, IncludeInactive, With<NavigationSourceState>>(|(_, entity)| entities.push(entity));
     entities.sort_unstable();
     entities.dedup();
     for entity in entities {
@@ -48,8 +44,7 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
     };
     let map = query.get();
     let tileset = map.tileset().get();
-    let Some(tileset) = tileset
-        .filter(|tileset| ppu.is_finite() && ppu > 0.0 && tileset.tile_size.min_element() > 0)
+    let Some(tileset) = tileset.filter(|tileset| ppu.is_finite() && ppu > 0.0 && tileset.tile_size.min_element() > 0)
     else {
         drop(query);
         clear_source(world, entity);
@@ -58,9 +53,7 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
     if world
         .get_component::<NavigationSourceState>(entity)
         .is_some_and(|state| {
-            state.revision == map.revision()
-                && Arc::ptr_eq(&state.tileset, &tileset)
-                && state.ppu_bits == ppu.to_bits()
+            state.revision == map.revision() && Arc::ptr_eq(&state.tileset, &tileset) && state.ppu_bits == ppu.to_bits()
         })
         && world.get_component::<NavMeshSource>(entity).is_some()
     {
@@ -78,10 +71,7 @@ fn update_source(world: &mut World, entity: Entity, ppu: f32) {
 }
 
 fn clear_source(world: &mut World, entity: Entity) {
-    if world
-        .get_component::<NavigationSourceState>(entity)
-        .is_some()
-    {
+    if world.get_component::<NavigationSourceState>(entity).is_some() {
         world.remove_component::<NavMeshSource>(entity);
         world.remove_component::<NavigationSourceState>(entity);
     }
@@ -102,10 +92,7 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset, ppu: f32) -> NavMeshSourc
         let Some(def) = cell.tile_id().and_then(|id| tileset.tiles.get(id as usize)) else {
             continue;
         };
-        let grid = Vec2::new(
-            (index % size.x as usize) as f32,
-            (index / size.x as usize) as f32,
-        ) + offset;
+        let grid = Vec2::new((index % size.x as usize) as f32, (index / size.x as usize) as f32) + offset;
         let origin = shape_origin(projection, grid, world_size);
         if let Some(navigation) = &def.navigation {
             match &navigation.shape {

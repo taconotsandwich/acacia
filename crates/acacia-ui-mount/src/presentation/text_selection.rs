@@ -99,10 +99,7 @@ pub fn try_presentation_replace_selection(
     if !is_text_input(state.view(), node) {
         return Err(UiCommandError::PropertyNotWritable);
     }
-    if state
-        .text_field(node)
-        .is_some_and(TextFieldState::is_composing)
-    {
+    if state.text_field(node).is_some_and(TextFieldState::is_composing) {
         return Ok(false);
     }
     let Some(value) = field_edit::apply_op(state, node, TextFieldOp::Commit(text)).value else {

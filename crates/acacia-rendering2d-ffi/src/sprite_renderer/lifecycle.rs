@@ -13,10 +13,7 @@ use super::{read_sprite_renderer, sprite_handle, sprite_id};
 /// `asset_id_ptr` holds the UUID bytes in RFC 4122 order.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_add(
-    entity: FfiEntity,
-    asset_id_ptr: IdIn<'_>,
-) -> StatusCode {
+pub extern "C" fn acacia_render2d_sprite_renderer_add(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
     let sprite = match sprite_id(asset_id_ptr) {
         Ok(sprite) => sprite,
         Err(status) => return status,

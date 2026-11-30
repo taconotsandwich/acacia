@@ -1,9 +1,8 @@
 use super::{acacia_node_asset_instantiate, identity_transform, load_handle, spawn_options};
 use crate::ffi::entity_ext::{acacia_entity_get_render_layers, acacia_entity_set_render_layers};
 use crate::ffi::node::{
-    acacia_node_clone, acacia_node_destroy, acacia_node_destroy_batch,
-    acacia_node_destroy_deferred, acacia_node_get_id, acacia_node_is_node, acacia_node_tags_change,
-    acacia_node_tags_match,
+    acacia_node_clone, acacia_node_destroy, acacia_node_destroy_batch, acacia_node_destroy_deferred,
+    acacia_node_get_id, acacia_node_is_node, acacia_node_tags_change, acacia_node_tags_match,
 };
 use acacia_core::Entity;
 use acacia_ecs::RenderLayers;
@@ -13,8 +12,7 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::active::acacia_entity_set_active;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
-    DeferredCommandScope, DeferredWorldScope, begin_script_overlay, end_script_overlay,
-    flush_core_commands,
+    DeferredCommandScope, DeferredWorldScope, begin_script_overlay, end_script_overlay, flush_core_commands,
 };
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
@@ -185,15 +183,9 @@ fn identity_and_clone_of_a_pending_root_are_not_ready_until_the_flush() {
     let root = in_deferred_scope(&mut world, || {
         let root = spawn(handle);
         assert_eq!(acacia_node_is_node(root), FfiBool::FALSE);
-        assert_eq!(
-            acacia_node_get_id(root, Out::from(&mut id)),
-            StatusCode::NotReady
-        );
+        assert_eq!(acacia_node_get_id(root, Out::from(&mut id)), StatusCode::NotReady);
         assert_eq!(clone_node(root, None), (StatusCode::NotReady, FfiEntity(0)));
-        assert_eq!(
-            clone_node(live, Some(root)),
-            (StatusCode::NotReady, FfiEntity(0))
-        );
+        assert_eq!(clone_node(live, Some(root)), (StatusCode::NotReady, FfiEntity(0)));
         root
     });
     // The refusal assigned no id to the reservation.
@@ -203,10 +195,7 @@ fn identity_and_clone_of_a_pending_root_are_not_ready_until_the_flush() {
         bound(&mut world, || acacia_node_get_id(root, Out::from(&mut id))),
         StatusCode::Ok
     );
-    assert_eq!(
-        world.get_entity_id(root.into()),
-        Some(uuid::Uuid::from_bytes(id))
-    );
+    assert_eq!(world.get_entity_id(root.into()), Some(uuid::Uuid::from_bytes(id)));
 }
 
 #[test]
@@ -216,10 +205,7 @@ fn set_active_on_a_disabled_authored_pending_root_applies_at_the_flush() {
     let (enabled, untouched) = in_deferred_scope(&mut world, || {
         let enabled = spawn(handle);
         let untouched = spawn(handle);
-        assert_eq!(
-            acacia_entity_set_active(enabled, FfiBool::TRUE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_entity_set_active(enabled, FfiBool::TRUE), StatusCode::Ok);
         (enabled, untouched)
     });
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
@@ -248,10 +234,7 @@ fn set_render_layers_on_a_pending_root_reads_back_and_applies_at_the_flush() {
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     assert!(world.is_alive(only_child(&world, root.into())));
     // The overlay is gone, so this reads the component the flush added.
-    assert_eq!(
-        bound(&mut world, || acacia_entity_get_render_layers(root)),
-        3
-    );
+    assert_eq!(bound(&mut world, || acacia_entity_get_render_layers(root)), 3);
 }
 
 #[test]
@@ -260,18 +243,10 @@ fn set_render_layers_on_a_live_node_in_a_deferred_scope_writes_at_once() {
     acacia_node::ensure_node_runtime(&mut world);
     let live = acacia_node::create_node(&mut world, acacia_node::NodeDimension::General);
     enter_world(&mut world, |scope| {
-        let deferred =
-            scope.with_mut(|world| DeferredCommandScope::enter_without_write_access(world));
-        assert_eq!(
-            acacia_entity_set_render_layers(live.into(), 3),
-            StatusCode::Ok
-        );
+        let deferred = scope.with_mut(|world| DeferredCommandScope::enter_without_write_access(world));
+        assert_eq!(acacia_entity_set_render_layers(live.into(), 3), StatusCode::Ok);
         // Layer filters cannot read the overlay, so a live write never queues.
-        let bits = scope.with_mut(|world| {
-            world
-                .get_component::<RenderLayers>(live)
-                .map(|layers| layers.0)
-        });
+        let bits = scope.with_mut(|world| world.get_component::<RenderLayers>(live).map(|layers| layers.0));
         assert_eq!(bits, Some(3));
         deferred.commit();
     })

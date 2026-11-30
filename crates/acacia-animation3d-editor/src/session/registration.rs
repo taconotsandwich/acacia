@@ -4,9 +4,7 @@ use acacia_editor::host::command_response;
 use acacia_editor::host::route_args::{request_number, string_arg};
 use acacia_editor::package::{FileFact, FileFactsProvider, NewAssetProvider};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
-use acacia_editor::state::{
-    AnimationPanelView, ClipSourceView, EditorPanelSnapshot, SkeletonInspectionView,
-};
+use acacia_editor::state::{AnimationPanelView, ClipSourceView, EditorPanelSnapshot, SkeletonInspectionView};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use crate::project;
@@ -93,17 +91,11 @@ const NEW_ANIMATION_CLIP: NewAssetProvider = NewAssetProvider {
     create_route: Some(create_animation_clip_route),
 };
 
-fn create_animation_clip(
-    session: &mut EditorSession,
-    name: &str,
-) -> (EditorCommandResult, Option<String>) {
+fn create_animation_clip(session: &mut EditorSession, name: &str) -> (EditorCommandResult, Option<String>) {
     session.create_animation_clip(name, 1.0, 30.0)
 }
 
-fn create_animation_clip_route(
-    session: &mut EditorSession,
-    request: &EditorHostRequest,
-) -> EditorHostResponse {
+fn create_animation_clip_route(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let name = match string_arg(request, "name") {
         Ok(name) => name,
         Err(response) => return response,
@@ -124,10 +116,7 @@ const NEW_SPRITE_CLIP: NewAssetProvider = NewAssetProvider {
 };
 
 #[cfg(feature = "animation2d")]
-fn create_sprite_clip(
-    session: &mut EditorSession,
-    name: &str,
-) -> (EditorCommandResult, Option<String>) {
+fn create_sprite_clip(session: &mut EditorSession, name: &str) -> (EditorCommandResult, Option<String>) {
     session.create_sprite_clip(name)
 }
 

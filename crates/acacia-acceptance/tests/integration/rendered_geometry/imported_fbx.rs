@@ -103,11 +103,7 @@ instance = "assets/wall.fbx#node.acacia"
 // Enable the packages the skinned path needs. `render_frame` draws with the
 // project's engine packages, and without `acacia-animation3d` the imported
 // skin components would not even register.
-const SKINNED_PACKAGES: &[&str] = &[
-    "acacia-rendering",
-    "acacia-rendering3d",
-    "acacia-animation3d",
-];
+const SKINNED_PACKAGES: &[&str] = &["acacia-rendering", "acacia-rendering3d", "acacia-animation3d"];
 
 // An ASCII FBX 7.4 quad spanning 16 units on each side, facing +Z, with
 // `UnitScaleFactor` 100 so one unit is one metre and the import's unit
@@ -322,8 +318,7 @@ fn import_wall_fbx(project: &Path, fbx: &str) {
     )
     .unwrap();
 
-    let mut write =
-        acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"schema = 1
 
@@ -357,9 +352,7 @@ type_name = "acacia.node.nodeasset"
         project.to_string_lossy().to_string(),
     )
     .expect("build import request");
-    let result = importer
-        .execute(&request, &mut ())
-        .expect("import wall.fbx");
+    let result = importer.execute(&request, &mut ()).expect("import wall.fbx");
     assert!(
         result
             .outputs
@@ -402,9 +395,7 @@ type_name = "acacia.node.nodeasset"
             outputs,
         })
         .expect("record FBX import");
-    write
-        .publish_savepoint(prepared)
-        .expect("publish FBX outputs");
+    write.publish_savepoint(prepared).expect("publish FBX outputs");
     write.commit().expect("commit project import generation");
 }
 
@@ -428,8 +419,7 @@ fn imported_wall_coverage(scene: &str, fbx: &str, packages: &[&str], tag: &str) 
     .expect("write project manifest");
     import_wall_fbx(&project, fbx);
 
-    let mut backend =
-        RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-animation3d"]);
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-animation3d"]);
 
     let empty: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse camera world");
     let empty_out = std::env::temp_dir().join(format!("acacia-render-test-{tag}-empty.png"));
@@ -461,9 +451,7 @@ fn imported_wall_coverage(scene: &str, fbx: &str, packages: &[&str], tag: &str) 
     };
     assert_eq!((frame.width, frame.height), (320, 180));
 
-    let image = image::open(&out)
-        .expect("open rendered imported image")
-        .to_rgba8();
+    let image = image::open(&out).expect("open rendered imported image").to_rgba8();
     let total = (image.width() * image.height()) as f32;
     let covered = image.pixels().filter(|px| **px != clear).count() as f32;
     Some(covered / total)
@@ -477,8 +465,7 @@ const FULL_COVERAGE: f32 = 0.99;
 
 #[test]
 fn render_imported_fbx_geometry_to_image() {
-    let Some(coverage) = imported_wall_coverage(IMPORTED_SCENE, WALL_FBX, RENDER_3D, "imported")
-    else {
+    let Some(coverage) = imported_wall_coverage(IMPORTED_SCENE, WALL_FBX, RENDER_3D, "imported") else {
         return;
     };
     assert!(
@@ -491,12 +478,8 @@ fn render_imported_fbx_geometry_to_image() {
 
 #[test]
 fn render_imported_skinned_fbx_geometry_to_image() {
-    let Some(coverage) = imported_wall_coverage(
-        SKINNED_SCENE,
-        SKINNED_WALL_FBX,
-        SKINNED_PACKAGES,
-        "imported-skinned",
-    ) else {
+    let Some(coverage) = imported_wall_coverage(SKINNED_SCENE, SKINNED_WALL_FBX, SKINNED_PACKAGES, "imported-skinned")
+    else {
         return;
     };
     assert!(

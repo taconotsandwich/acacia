@@ -126,10 +126,7 @@ impl AudioInputOptionsInternal for AudioInputOptions {
                 reason: "must be at most 64",
             });
         }
-        if self
-            .source_channel
-            .is_some_and(|channel| channel >= MAX_CHANNELS)
-        {
+        if self.source_channel.is_some_and(|channel| channel >= MAX_CHANNELS) {
             return Err(AudioError::InvalidParameter {
                 name: "source_channel",
                 reason: "must be below 64",

@@ -141,10 +141,7 @@ fn canceling_metal_compilation_terminates_its_descendants() {
 #[test]
 fn ordinary_compiler_failure_keeps_both_diagnostic_streams() {
     let directory = tempfile::tempdir().unwrap();
-    let executable = tool(
-        directory.path(),
-        "echo compiler-note\necho invalid-shader >&2\nexit 7",
-    );
+    let executable = tool(directory.path(), "echo compiler-note\necho invalid-shader >&2\nexit 7");
     let error = compile_air(
         &mut fixture_command(&executable),
         &directory.path().join("source.metal"),
@@ -165,14 +162,8 @@ fn ordinary_compiler_failure_keeps_both_diagnostic_streams() {
 #[test]
 fn fixture_tool_runs_while_another_process_holds_its_write_handle() {
     let directory = tempfile::tempdir().unwrap();
-    let executable = tool(
-        directory.path(),
-        "for last do :; done\nprintf compiled > \"$last\"",
-    );
-    let _inherited = std::fs::OpenOptions::new()
-        .append(true)
-        .open(&executable)
-        .unwrap();
+    let executable = tool(directory.path(), "for last do :; done\nprintf compiled > \"$last\"");
+    let _inherited = std::fs::OpenOptions::new().append(true).open(&executable).unwrap();
     let air = directory.path().join("compiled.air");
     compile_air(
         &mut fixture_command(&executable),

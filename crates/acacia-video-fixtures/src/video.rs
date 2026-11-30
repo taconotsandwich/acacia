@@ -3,9 +3,7 @@ use std::path::Path;
 use acacia_video_ffmpeg::SerializedVideoEncoder;
 use ffmpeg_next as ff;
 
-use crate::spec::{
-    BitDepth, ColorPrimaries, ColorRange, FixtureSpec, FrameTiming, Prediction, VideoSpec,
-};
+use crate::spec::{BitDepth, ColorPrimaries, ColorRange, FixtureSpec, FrameTiming, Prediction, VideoSpec};
 
 const TIME_BASE: ff::Rational = ff::Rational(1, 1_000);
 const CRF: u8 = 35;
@@ -42,8 +40,7 @@ impl VideoEncoder {
         global_header: bool,
     ) -> Result<Self, String> {
         let codec = ff::encoder::find_by_name("libsvtav1").ok_or_else(|| {
-            "the FFmpeg build has no libsvtav1 encoder, which the reorder and dynamic-size fixtures require"
-                .to_owned()
+            "the FFmpeg build has no libsvtav1 encoder, which the reorder and dynamic-size fixtures require".to_owned()
         })?;
         let spec = &fixture.video;
         let pixel_format = pixel_format(spec.bit_depth);
@@ -58,10 +55,7 @@ impl VideoEncoder {
         context.set_time_base(TIME_BASE);
         context.set_frame_rate(Some(frame_rate));
         context.set_gop(spec.gop);
-        context.set_aspect_ratio(ff::Rational::new(
-            spec.pixel_aspect_ratio.0,
-            spec.pixel_aspect_ratio.1,
-        ));
+        context.set_aspect_ratio(ff::Rational::new(spec.pixel_aspect_ratio.0, spec.pixel_aspect_ratio.1));
         set_encoder_color(&mut context, spec);
         if global_header {
             context.set_flags(ff::codec::flag::Flags::GLOBAL_HEADER);
@@ -113,13 +107,9 @@ impl VideoEncoder {
     }
 
     /// Encode every synthetic frame and drain delayed packets.
-    pub(super) fn encode(
-        &mut self,
-        output: &mut ff::format::context::Output,
-    ) -> Result<(), String> {
+    pub(super) fn encode(&mut self, output: &mut ff::format::context::Output) -> Result<(), String> {
         for (index, timing) in self.spec.frames.clone().into_iter().enumerate() {
-            let mut frame =
-                ff::frame::Video::new(self.pixel_format, self.spec.width, self.spec.height);
+            let mut frame = ff::frame::Video::new(self.pixel_format, self.spec.width, self.spec.height);
             frame.set_pts(Some(timing.pts_ms));
             set_frame_color(&mut frame, &self.spec);
             fill_frame(&mut frame, index, self.spec.bit_depth);
@@ -177,9 +167,7 @@ fn nominal_frame_rate(frames: &[FrameTiming]) -> Result<ff::Rational, String> {
 fn svt_parameters(spec: &VideoSpec) -> Result<String, String> {
     if let Some(resize) = spec.dynamic_resize {
         if resize.event_frame != 1 {
-            return Err(
-                "SVT-AV1 fixture resizing currently supports an event at frame 1".to_owned(),
-            );
+            return Err("SVT-AV1 fixture resizing currently supports an event at frame 1".to_owned());
         }
         return Ok(format!(
             "keyint={}:irefresh-type=2:pred-struct=2:resize-mode=4:frame-resz-events={}:frame-resz-denoms={}",
@@ -251,21 +239,12 @@ fn fill_frame(frame: &mut ff::frame::Video, frame_index: usize, bit_depth: BitDe
         let stride = frame.stride(plane);
         let data = frame.data_mut(plane);
         match bit_depth {
-            BitDepth::Eight => {
-                fill_eight_bit_plane(data, stride, width, height, plane, frame_index)
-            }
+            BitDepth::Eight => fill_eight_bit_plane(data, stride, width, height, plane, frame_index),
         }
     }
 }
 
-fn fill_eight_bit_plane(
-    data: &mut [u8],
-    stride: usize,
-    width: usize,
-    height: usize,
-    plane: usize,
-    frame_index: usize,
-) {
+fn fill_eight_bit_plane(data: &mut [u8], stride: usize, width: usize, height: usize, plane: usize, frame_index: usize) {
     for row in 0..height {
         for column in 0..width {
             let value = if plane == 0 {
@@ -319,10 +298,7 @@ fn receive_dimensions(
             Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => return Ok(()),
             Err(ff::Error::Eof) => return Ok(()),
             Err(error) => {
-                return Err(format!(
-                    "receive decoded frame from {}: {error}",
-                    path.display()
-                ));
+                return Err(format!("receive decoded frame from {}: {error}", path.display()));
             }
         }
     }

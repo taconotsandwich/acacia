@@ -49,9 +49,7 @@ fn partial_frame_returns_none() {
 #[test]
 fn authoritative_client_identity_uses_reserved_control_lane() {
     let mut bytes = encode_assign_client_id(42);
-    let frame = try_decode_frame(&mut bytes)
-        .unwrap()
-        .expect("control frame");
+    let frame = try_decode_frame(&mut bytes).unwrap().expect("control frame");
     assert_eq!(frame.header.channel, ChannelKind::ReliableOrdered);
     assert_eq!(frame.header.type_id.raw(), 0);
     assert_eq!(
@@ -71,10 +69,7 @@ fn ordinary_user_frame_is_not_internal_control() {
     )
     .unwrap();
     let frame = try_decode_frame(&mut bytes).unwrap().expect("user frame");
-    assert_eq!(
-        decode_internal_control(&frame.header, &frame.payload).unwrap(),
-        None
-    );
+    assert_eq!(decode_internal_control(&frame.header, &frame.payload).unwrap(), None);
 }
 
 #[test]
@@ -82,9 +77,7 @@ fn malformed_internal_control_does_not_fall_through_to_user_messages() {
     let mut bytes = encode_assign_client_id(42).to_vec();
     bytes[1] = ChannelKind::Unreliable.as_u8();
     let mut bytes = Bytes::from(bytes);
-    let frame = try_decode_frame(&mut bytes)
-        .unwrap()
-        .expect("control frame");
+    let frame = try_decode_frame(&mut bytes).unwrap().expect("control frame");
     assert!(decode_internal_control(&frame.header, &frame.payload).is_err());
 }
 
@@ -148,10 +141,7 @@ fn frame_limit_includes_the_codec_header() {
     let vector_prefix_bytes = postcard::to_allocvec(&exact_data_len)
         .expect("encode actual vector length")
         .len();
-    assert_eq!(
-        exact_data_len + vector_prefix_bytes,
-        MAX_FRAME_PAYLOAD_BYTES
-    );
+    assert_eq!(exact_data_len + vector_prefix_bytes, MAX_FRAME_PAYLOAD_BYTES);
 
     let exact = Bulk {
         bytes: vec![0u8; exact_data_len],

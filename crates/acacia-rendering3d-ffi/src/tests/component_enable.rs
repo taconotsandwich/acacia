@@ -12,10 +12,7 @@ fn get_enabled(entity: FfiEntity, kind: u32, output: &mut FfiBool) -> StatusCode
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks the enable bit the FFI sets"
-)]
+#[expect(clippy::disallowed_methods, reason = "the test checks the enable bit the FFI sets")]
 fn deferred_camera_enablement_preserves_data_and_node_activity() {
     crate::register();
     use acacia_render3d::Camera3D;
@@ -25,8 +22,7 @@ fn deferred_camera_enablement_preserves_data_and_node_activity() {
     world.add_component(entity, Camera3D::default());
     world.set_active(entity, false);
     enter_world(&mut world, |scope| {
-        let commands =
-            scope.with_mut(|world| DeferredCommandScope::enter_without_write_access(world));
+        let commands = scope.with_mut(|world| DeferredCommandScope::enter_without_write_access(world));
         script_commands::begin_script_overlay();
         for enabled in [false, true, false] {
             assert_eq!(
@@ -49,10 +45,7 @@ fn deferred_camera_enablement_preserves_data_and_node_activity() {
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks the enable bit the FFI sets"
-)]
+#[expect(clippy::disallowed_methods, reason = "the test checks the enable bit the FFI sets")]
 fn line_and_trail_enable_use_the_common_component_api() {
     crate::register();
     let mut world = World::new();
@@ -64,28 +57,18 @@ fn line_and_trail_enable_use_the_common_component_api() {
     enter_world(&mut world, |scope| {
         for kind in [16, 17] {
             let mut enabled = FfiBool::FALSE;
-            assert_eq!(
-                get_enabled(entity.into(), kind, &mut enabled),
-                StatusCode::Ok
-            );
+            assert_eq!(get_enabled(entity.into(), kind, &mut enabled), StatusCode::Ok);
             assert!(bool::from(enabled));
             assert_eq!(
                 acacia_component_set_enabled(entity.into(), kind, FfiBool::FALSE),
                 StatusCode::Ok
             );
-            assert_eq!(
-                get_enabled(entity.into(), kind, &mut enabled),
-                StatusCode::Ok
-            );
+            assert_eq!(get_enabled(entity.into(), kind, &mut enabled), StatusCode::Ok);
             assert!(!bool::from(enabled));
             assert_eq!(acacia_component_exists(entity.into(), kind), StatusCode::Ok);
         }
-        scope.with_mut(|world| {
-            assert!(!world.is_component_enabled::<acacia_line::LineRendererData>(entity))
-        });
-        scope.with_mut(|world| {
-            assert!(!world.is_component_enabled::<acacia_line::TrailRendererData>(entity))
-        });
+        scope.with_mut(|world| assert!(!world.is_component_enabled::<acacia_line::LineRendererData>(entity)));
+        scope.with_mut(|world| assert!(!world.is_component_enabled::<acacia_line::TrailRendererData>(entity)));
     })
     .expect("no world is bound");
 }

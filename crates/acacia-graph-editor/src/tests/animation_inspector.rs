@@ -4,14 +4,14 @@
 use std::cell::RefCell;
 
 use acacia_animation3d::inspection::{
-    ActiveNode, AnimationEntryTarget, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph,
-    ChannelInspection, ClipContribution, MontageContribution, OutgoingContribution,
-    ParameterInspection, ParameterValue, TransitionInspection,
+    ActiveNode, AnimationEntryTarget, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph, ChannelInspection,
+    ClipContribution, MontageContribution, OutgoingContribution, ParameterInspection, ParameterValue,
+    TransitionInspection,
 };
 use acacia_core::AssetId;
 use acacia_core::playback::{
-    PlaybackContribution, PlaybackHandle, PlaybackHistoryEntry, PlaybackHistoryEvent,
-    PlaybackOwner, PlaybackPhase, PlaybackResult, PlaybackRow,
+    PlaybackContribution, PlaybackHandle, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase,
+    PlaybackResult, PlaybackRow,
 };
 use acacia_editor_rs::__private::EDITOR_PACKAGE_ASSETS;
 use acacia_editor_rs::{Value, json};
@@ -295,14 +295,9 @@ fn a_row_leads_to_its_node_while_it_has_one_and_else_to_its_asset() {
         })
     };
     let asset = |asset| Some(AnimationEntryTarget::Asset(asset));
-    let targets = |rows: &[super::model::AnimationRow]| -> Vec<_> {
-        rows.iter().map(|row| row.target()).collect()
-    };
+    let targets = |rows: &[super::model::AnimationRow]| -> Vec<_> { rows.iter().map(|row| row.target()).collect() };
 
-    assert_eq!(
-        targets(inspection.playback()),
-        [node(7), asset(assets.sprite_clip)]
-    );
+    assert_eq!(targets(inspection.playback()), [node(7), asset(assets.sprite_clip)]);
     assert_eq!(
         targets(inspection.blending()),
         [
@@ -312,10 +307,7 @@ fn a_row_leads_to_its_node_while_it_has_one_and_else_to_its_asset() {
             node(11)
         ]
     );
-    assert_eq!(
-        targets(inspection.pose_graph()),
-        [None, node(7), node(11), None]
-    );
+    assert_eq!(targets(inspection.pose_graph()), [None, node(7), node(11), None]);
     assert_eq!(
         targets(inspection.history()),
         [
@@ -360,10 +352,7 @@ fn selecting_a_row_asks_for_where_it_leads_as_of_its_source() {
     inspection.report("an earlier problem".to_owned());
     let row = inspection.playback()[0].clone();
 
-    assert_eq!(
-        inspection.select(&row, &routes(&editor)),
-        Ok(EntrySelection::Shown)
-    );
+    assert_eq!(inspection.select(&row, &routes(&editor)), Ok(EntrySelection::Shown));
 
     assert_eq!(inspection.notice(), "");
     let (route, arguments) = editor.borrow().asked.last().cloned().unwrap();
@@ -405,8 +394,7 @@ fn a_refused_row_says_why_in_the_words_of_the_panel() {
         ),
         ("selection", EntrySelection::Refused, "what the editor said"),
     ] {
-        editor.borrow_mut().reveal =
-            json!({ "status": "refused", "reason": reason, "detail": "what the editor said" });
+        editor.borrow_mut().reveal = json!({ "status": "refused", "reason": reason, "detail": "what the editor said" });
         assert_eq!(inspection.select(&row, &routes(&editor)), Ok(selection));
         assert_eq!(inspection.notice(), notice);
     }
@@ -420,16 +408,10 @@ fn a_row_with_nowhere_to_lead_asks_nothing() {
     let row = inspection.pose_graph()[0].clone();
     let asked = editor.borrow().asked.len();
 
-    assert_eq!(
-        inspection.select(&row, &routes(&editor)),
-        Ok(EntrySelection::NoTarget)
-    );
+    assert_eq!(inspection.select(&row, &routes(&editor)), Ok(EntrySelection::NoTarget));
 
     assert_eq!(editor.borrow().asked.len(), asked);
-    assert_eq!(
-        inspection.notice(),
-        "This entry has nothing authored to show."
-    );
+    assert_eq!(inspection.notice(), "This entry has nothing authored to show.");
 }
 
 #[test]
@@ -478,10 +460,7 @@ fn interrupting_asks_for_it_and_reads_how_it_ended() {
     inspection.interrupt_preview(&routes(&editor)).unwrap();
 
     let editor = editor.borrow();
-    let asked: Vec<_> = editor.asked[asked..]
-        .iter()
-        .map(|(route, _)| route.as_str())
-        .collect();
+    let asked: Vec<_> = editor.asked[asked..].iter().map(|(route, _)| route.as_str()).collect();
     assert_eq!(asked, ["InterruptPreview", "Inspect"]);
 }
 
@@ -577,10 +556,7 @@ fn the_document_holds_a_line_for_every_line_the_window_draws() {
 
     let lines = window.lines();
     for (element, _) in &lines {
-        assert!(
-            ids.contains(&element.as_str()),
-            "{element} is not in the document"
-        );
+        assert!(ids.contains(&element.as_str()), "{element} is not in the document");
     }
     let shown = |element: &str| {
         lines

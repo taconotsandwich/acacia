@@ -6,8 +6,8 @@ use std::{
 use crate::evidence::artifact::ScenarioArtifactSet;
 
 use super::{
-    AuthorityBindingError, ObservationContract, ObservationId, ObservationRequirement,
-    ObservationUnit, ObservationValue, ObservationValueKind,
+    AuthorityBindingError, ObservationContract, ObservationId, ObservationRequirement, ObservationUnit,
+    ObservationValue, ObservationValueKind,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -291,36 +291,27 @@ impl ObservationSetContract {
                 continue;
             };
             if let Some(authority) = contract.authority() {
-                authority.validate_binding(artifacts).map_err(|source| {
-                    ObservationSetError::UnboundAuthority {
-                        id: id.clone(),
-                        source,
-                    }
-                })?;
+                authority
+                    .validate_binding(artifacts)
+                    .map_err(|source| ObservationSetError::UnboundAuthority { id: id.clone(), source })?;
             }
             let reference = contract
                 .referenced_observation_id()
                 .map(|reference_id| {
-                    observed_by_id.get(reference_id).ok_or_else(|| {
-                        ObservationSetError::RelationalObservationMissing {
+                    observed_by_id
+                        .get(reference_id)
+                        .ok_or_else(|| ObservationSetError::RelationalObservationMissing {
                             observation_id: id.clone(),
                             reference_id: reference_id.clone(),
-                        }
-                    })
+                        })
                 })
                 .transpose()?;
             typed.push(
-                TypedObservation::evaluate(contract.clone(), observed.clone(), reference).map_err(
-                    |source| ObservationSetError::InvalidObservation {
-                        id: id.clone(),
-                        source,
-                    },
-                )?,
+                TypedObservation::evaluate(contract.clone(), observed.clone(), reference)
+                    .map_err(|source| ObservationSetError::InvalidObservation { id: id.clone(), source })?,
             );
         }
-        Ok(TypedObservationSet {
-            observations: typed,
-        })
+        Ok(TypedObservationSet { observations: typed })
     }
 
     fn validate_relational_contracts(&self) -> Result<(), ObservationSetError> {
@@ -473,9 +464,7 @@ pub enum ObservationSetError {
 impl fmt::Display for ObservationSetError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyContract => {
-                formatter.write_str("observation contract must require at least one observation")
-            }
+            Self::EmptyContract => formatter.write_str("observation contract must require at least one observation"),
             Self::DuplicateContractIds(ids) => {
                 write!(formatter, "observation contract repeats IDs {ids:?}")
             }
@@ -489,16 +478,10 @@ impl fmt::Display for ObservationSetError {
                  unexpected={unexpected:?}, duplicate={duplicate:?}"
             ),
             Self::InvalidObservation { id, source } => {
-                write!(
-                    formatter,
-                    "observation `{id}` violates its contract: {source}"
-                )
+                write!(formatter, "observation `{id}` violates its contract: {source}")
             }
             Self::UnboundAuthority { id, source } => {
-                write!(
-                    formatter,
-                    "observation `{id}` has unbound authority: {source}"
-                )
+                write!(formatter, "observation `{id}` has unbound authority: {source}")
             }
             Self::RelationalContractMissing {
                 observation_id,

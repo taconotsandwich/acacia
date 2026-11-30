@@ -21,9 +21,5 @@ fn scripting_app_routes_authored_scripts_added_after_startup() {
         .update_guarded()
         .expect_err("a late authored script must reach the attachment pass");
     assert!(failure.message.contains("Game.Scripts.Spawned"));
-    assert!(
-        failure
-            .message
-            .contains("managed scripting runtime is unavailable")
-    );
+    assert!(failure.message.contains("managed scripting runtime is unavailable"));
 }

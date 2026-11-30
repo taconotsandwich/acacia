@@ -1,7 +1,5 @@
 use super::*;
-use crate::managed_editor::{
-    EditorWindowStateLocation, read_rust_window_state, write_rust_window_state,
-};
+use crate::managed_editor::{EditorWindowStateLocation, read_rust_window_state, write_rust_window_state};
 
 #[derive(Default)]
 pub(in crate::editor_services) struct RustWindowStorage {

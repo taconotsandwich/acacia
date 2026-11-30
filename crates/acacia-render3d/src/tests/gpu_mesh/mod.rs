@@ -139,10 +139,7 @@ fn invalidate_mesh_gpu_cache_system_reads_asset_events() {
         .resource_mut::<MeshGpuStore>()
         .meshes
         .insert(id, cached_mesh());
-    app.add_system(
-        acacia_ecs::Phase::PreRender,
-        invalidate_mesh_gpu_cache_system,
-    );
+    app.add_system(acacia_ecs::Phase::PreRender, invalidate_mesh_gpu_cache_system);
 
     app.world.send_event(AssetEvent::Removed { id });
     app.update();

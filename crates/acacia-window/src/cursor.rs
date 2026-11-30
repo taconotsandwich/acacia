@@ -5,9 +5,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
 
-pub use acacia_input_core::pointer::{
-    PointerCapabilities, PointerOperation, UnsupportedPointerOperation,
-};
+pub use acacia_input_core::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
 
 pub fn pointer_grab(mode: acacia_app::CursorLockMode) -> PointerOperation {
     use acacia_input_core::CursorLockMode;
@@ -19,10 +17,7 @@ pub fn pointer_grab(mode: acacia_app::CursorLockMode) -> PointerOperation {
 }
 
 impl crate::WindowDescriptor {
-    pub fn validate_pointer(
-        &self,
-        capabilities: PointerCapabilities,
-    ) -> Result<(), UnsupportedPointerOperation> {
+    pub fn validate_pointer(&self, capabilities: PointerCapabilities) -> Result<(), UnsupportedPointerOperation> {
         capabilities.action(PointerOperation::Visibility(self.cursor_visible))?;
         capabilities.action(PointerOperation::ClickThrough(self.click_through))?;
         Ok(())
@@ -60,13 +55,8 @@ impl crate::WindowState {
 
 /// Take the cursor the input API asked for since a window last applied one,
 /// as the commands that apply it to window `id`.
-pub fn take_input_cursor_request(
-    world: &mut World,
-    id: crate::WindowId,
-) -> Option<[crate::WindowCommand; 2]> {
-    let cursor = world
-        .get_resource_mut::<CursorState>()
-        .filter(|cursor| cursor.dirty)?;
+pub fn take_input_cursor_request(world: &mut World, id: crate::WindowId) -> Option<[crate::WindowCommand; 2]> {
+    let cursor = world.get_resource_mut::<CursorState>().filter(|cursor| cursor.dirty)?;
     cursor.dirty = false;
     let mode = match cursor.lock_mode {
         InputCursorLockMode::None => acacia_app::CursorLockMode::None,

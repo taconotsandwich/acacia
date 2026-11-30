@@ -18,9 +18,7 @@ fn retained_collections_pointer_dispatch_uses_current_generations_in_the_streami
     let kept = item(&canvas(&world, entity), 1);
     let old_node = canvas(&world, entity).resolve(old).unwrap();
     assert_eq!(canvas(&world, entity).hovered_node, Some(old_node));
-    state_mut(&mut world, entity)
-        .write_class(old, "edited", true)
-        .unwrap();
+    state_mut(&mut world, entity).write_class(old, "edited", true).unwrap();
     take();
     replace_oldest(&mut world, entity, 0, 3);
     let fresh = item(&canvas(&world, entity), 3);
@@ -31,10 +29,7 @@ fn retained_collections_pointer_dispatch_uses_current_generations_in_the_streami
     );
     assert!(canvas(&world, entity).resolve(kept).is_ok());
     let fresh_node = canvas(&world, entity).resolve(fresh).unwrap();
-    assert_eq!(
-        fresh_node, old_node,
-        "the retired copy is reused with a new generation"
-    );
+    assert_eq!(fresh_node, old_node, "the retired copy is reused with a new generation");
     assert!(
         !canvas(&world, entity)
             .classes_at(fresh_node)

@@ -89,10 +89,7 @@ pub(super) fn entries(files: Vec<TypeFile>) -> Vec<Entry> {
             pages.push(page);
         }
     }
-    pages
-        .into_iter()
-        .map(|page| written_page(page, &links))
-        .collect()
+    pages.into_iter().map(|page| written_page(page, &links)).collect()
 }
 
 /// `None` for a namespace's file and for an internal type.
@@ -112,11 +109,7 @@ fn plan_page(items: Vec<Item>) -> Option<TypePage> {
             }
             let section = section(owner.kind, item.kind)?;
             let anchor = anchors.next(SECTIONS[section].1, name);
-            Some(PlannedMember {
-                item,
-                section,
-                anchor,
-            })
+            Some(PlannedMember { item, section, anchor })
         })
         .collect();
     Some(TypePage {
@@ -223,11 +216,7 @@ fn doc_text(item: &Item, links: &Links) -> String {
         .map(|text| links.with_links(text))
         .collect();
     if let Some(syntax) = &item.syntax {
-        parts.extend(parameter_list(
-            "Type parameters",
-            &syntax.type_parameters,
-            links,
-        ));
+        parts.extend(parameter_list("Type parameters", &syntax.type_parameters, links));
         parts.extend(parameter_list("Parameters", &syntax.parameters, links));
         let returns = syntax.returns.as_ref();
         if let Some(text) = returns.and_then(|returns| returns.description.as_ref()) {
@@ -241,11 +230,7 @@ fn doc_text(item: &Item, links: &Links) -> String {
         .collect();
     parts.extend(described_list("Exceptions", &exceptions, links));
     for example in &item.example {
-        parts.push(format!(
-            "{}\n{}",
-            label("Example"),
-            links.with_links(example)
-        ));
+        parts.push(format!("{}\n{}", label("Example"), links.with_links(example)));
     }
     parts
         .iter()
@@ -275,11 +260,7 @@ fn described_list(heading: &str, rows: &[(String, &String)], links: &Links) -> O
         .iter()
         .map(|(name, text)| format!("<li>{name}: {}</li>", links.with_links(text)))
         .collect();
-    Some(format!(
-        "{}\n<ul>\n{}\n</ul>",
-        label(heading),
-        rows.join("\n")
-    ))
+    Some(format!("{}\n<ul>\n{}\n</ul>", label(heading), rows.join("\n")))
 }
 
 fn label(text: &str) -> String {
@@ -364,9 +345,7 @@ fn percent_decoded(href: &str) -> String {
     let mut rest = href;
     while let Some((before, after)) = rest.split_once('%') {
         decoded.push_str(before);
-        let byte = after
-            .get(..2)
-            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        let byte = after.get(..2).and_then(|hex| u8::from_str_radix(hex, 16).ok());
         match byte {
             Some(byte) => {
                 decoded.push(char::from(byte));

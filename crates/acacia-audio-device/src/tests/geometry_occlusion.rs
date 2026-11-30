@@ -3,10 +3,9 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_spatial::{
-    geometry::GeometryDimension, geometry::GeometryOcclusionOptions,
-    geometry::GeometryOcclusionState, geometry::GeometryOcclusionStatus, spatial::ListenerState,
-    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
+    geometry::GeometryDimension, geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState,
+    geometry::GeometryOcclusionStatus, spatial::ListenerState, spatial::listeners::AudioListener,
+    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
 };
 use glam::Vec3;
 
@@ -76,9 +75,7 @@ impl Harness {
             })
             .unwrap();
         mixer.apply_command(rx.recv().unwrap()).unwrap();
-        audio
-            .set_geometry_occlusion(voice, Some(options()))
-            .unwrap();
+        audio.set_geometry_occlusion(voice, Some(options())).unwrap();
         Self {
             audio,
             mixer,
@@ -87,10 +84,7 @@ impl Harness {
         }
     }
     fn state(&self) -> GeometryOcclusionState {
-        self.audio
-            .voice_geometry_occlusion(self.voice)
-            .unwrap()
-            .unwrap()
+        self.audio.voice_geometry_occlusion(self.voice).unwrap().unwrap()
     }
     fn render(&mut self) -> [f32; 2] {
         let mut output = [0.0; 2048];
@@ -126,10 +120,7 @@ fn geometry_occlusion_queries_each_path_and_respects_the_update_interval() {
         Some(ray.listener_index == 0)
     });
     assert_eq!(rays, 2);
-    assert_eq!(
-        (h.state().checked_listeners, h.state().blocked_listeners),
-        (0x81, 1)
-    );
+    assert_eq!((h.state().checked_listeners, h.state().blocked_listeners), (0x81, 1));
     close(h.render(), [0.175, 0.5]);
     h.audio
         .update_geometry_occlusion(0.25, |_| panic!("interval has not elapsed"));
@@ -149,10 +140,7 @@ fn geometry_occlusion_queries_each_path_and_respects_the_update_interval() {
         assert_eq!(ray.listener_index, 7);
         Some(true)
     });
-    assert_eq!(
-        (h.state().checked_listeners, h.state().blocked_listeners),
-        (0x80, 0x80)
-    );
+    assert_eq!((h.state().checked_listeners, h.state().blocked_listeners), (0x80, 0x80));
     close(h.render(), [0.0, 0.35]);
 }
 
@@ -264,19 +252,11 @@ fn geometry_occlusion_validation_preserves_the_existing_configuration() {
             ..options()
         },
     ] {
-        assert!(
-            h.audio
-                .set_geometry_occlusion(h.voice, Some(invalid))
-                .is_err()
-        );
+        assert!(h.audio.set_geometry_occlusion(h.voice, Some(invalid)).is_err());
         assert_eq!(h.state().options, options());
     }
     assert!(h.rx.is_empty());
     h.audio.stop(h.voice, Fade::NONE).unwrap();
-    assert!(
-        h.audio
-            .set_geometry_occlusion(h.voice, Some(options()))
-            .is_err()
-    );
+    assert!(h.audio.set_geometry_occlusion(h.voice, Some(options())).is_err());
     assert!(h.audio.voice_geometry_occlusion(h.voice).is_err());
 }

@@ -12,15 +12,7 @@ use glam::{Quat, Vec3};
 
 use crate::components::NavMeshAgent3D;
 
-pub type RvoAgentQuery3D<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static mut NavMeshAgent3D,
-        &'static mut LocalTransform3D,
-    ),
-    Active,
->;
+pub type RvoAgentQuery3D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent3D, &'static mut LocalTransform3D), Active>;
 
 /// Read 3D avoidance velocities, integrate 3D transforms, and rotate agents
 /// to face their velocity.

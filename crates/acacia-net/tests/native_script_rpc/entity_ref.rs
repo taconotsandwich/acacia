@@ -20,11 +20,7 @@ fn a_handler_receives_the_local_entity_an_entity_ref_names() {
     let dead = server.app.world.spawn();
     server.app.world.despawn(dead);
     server.send(entity, true, |ctx| {
-        let targets = vec![
-            EntityRef(Some(entity)),
-            EntityRef(Some(dead)),
-            EntityRef(None),
-        ];
+        let targets = vec![EntityRef(Some(entity)), EntityRef(Some(dead)), EntityRef(None)];
         Player::send_mark(ctx, targets).unwrap();
     });
     pump(&mut server, &mut client);
@@ -78,9 +74,6 @@ fn a_receiver_that_cannot_reach_its_mappings_rejects_an_entity_ref() {
             Err(ScriptRpcInvocationError::InvalidArguments)
         );
         // A reference to no entity needs no mappings.
-        assert_eq!(
-            decode_arguments::<(EntityRef,)>(ctx, &[0]),
-            Ok((EntityRef(None),))
-        );
+        assert_eq!(decode_arguments::<(EntityRef,)>(ctx, &[0]), Ok((EntityRef(None),)));
     });
 }

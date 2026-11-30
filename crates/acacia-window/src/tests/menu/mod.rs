@@ -9,11 +9,7 @@ fn menu_commands_respect_the_originating_window_and_text_owner() {
     undo.allow_in_text = false;
     menus.set(
         WindowId(2),
-        vec![WindowMenu::new(
-            "edit",
-            "Edit",
-            vec![WindowMenuEntry::Item(undo)],
-        )],
+        vec![WindowMenu::new("edit", "Edit", vec![WindowMenuEntry::Item(undo)])],
     );
     let mut inputs = WindowInputFrames::default();
     for key in ["Keyboard/ControlLeft", "Keyboard/KeyZ"] {
@@ -40,19 +36,13 @@ fn disabled_submenus_cannot_activate_their_children() {
     let mut menu = WindowMenu::new(
         "new",
         "New",
-        vec![WindowMenuEntry::Item(WindowMenuItem::new(
-            "world", "World", true,
-        ))],
+        vec![WindowMenuEntry::Item(WindowMenuItem::new("world", "World", true))],
     );
     menu.enabled = false;
     let mut menus = WindowMenus::default();
     menus.set(
         WindowId(0),
-        vec![WindowMenu::new(
-            "file",
-            "File",
-            vec![WindowMenuEntry::Menu(menu)],
-        )],
+        vec![WindowMenu::new("file", "File", vec![WindowMenuEntry::Menu(menu)])],
     );
     assert!(!menus.activate(WindowId(0), "world", false));
     assert!(menus.take_actions(WindowId(0)).is_empty());
@@ -89,11 +79,7 @@ fn a_held_chord_activates_its_item_once_per_repeat() {
     undo.allow_in_text = false;
     menus.set(
         WindowId(0),
-        vec![WindowMenu::new(
-            "edit",
-            "Edit",
-            vec![WindowMenuEntry::Item(undo)],
-        )],
+        vec![WindowMenu::new("edit", "Edit", vec![WindowMenuEntry::Item(undo)])],
     );
     // Control held, then Z going down and auto-repeating twice.
     let mut input = WindowInputFrame::new(WindowId(0));

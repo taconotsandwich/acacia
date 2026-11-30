@@ -3,8 +3,8 @@
 use std::f32::consts::FRAC_PI_4;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults,
-    flush_non_finite, input_samples, snapshot,
+    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
+    input_samples, snapshot,
 };
 
 pub struct Gain {

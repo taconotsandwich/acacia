@@ -5,9 +5,7 @@ use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{
-    AudioPanel, PanelHost, action_text, asset_reference_diagnostics,
-};
+use acacia_audio_session_editor::document::{AudioPanel, PanelHost, action_text, asset_reference_diagnostics};
 
 use super::fields::{edit_event, effect_row, fade_text, layer_row, send_row, show_part};
 use super::instrument_edit::*;
@@ -125,9 +123,7 @@ impl AudioPanel for InstrumentPanel {
 }
 
 fn show_dependencies(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
-    let rows = dependency_rows(event, |reference| {
-        asset_reference_diagnostics([reference]).is_empty()
-    });
+    let rows = dependency_rows(event, |reference| asset_reference_diagnostics([reference]).is_empty());
     host.set_text(DEPENDENCIES, &rows)
 }
 
@@ -153,9 +149,7 @@ fn show(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String
 fn show_instrument(host: &PanelHost<'_>, instrument: &Instrument) -> Result<(), String> {
     let clips = match instrument {
         Instrument::Single { clip } => Some(clip.clone()),
-        Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => {
-            Some(clips.join("\n"))
-        }
+        Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => Some(clips.join("\n")),
         _ => None,
     };
     show_part(host, CLIPS_PART, clips.is_some())?;

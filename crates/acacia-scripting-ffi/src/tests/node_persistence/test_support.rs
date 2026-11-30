@@ -4,8 +4,8 @@ pub(super) use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "dimension-3d")]
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
 pub(super) use acacia_script_fields::field_map::{
-    AggregateLeaf, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind,
-    FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, dynamic_value_to_binary,
+    AggregateLeaf, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_REFERENCE_RID,
+    FieldBlobEntry, FieldEntry, dynamic_value_to_binary,
 };
 pub(super) use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 pub(super) use {
@@ -76,10 +76,7 @@ pub(super) fn aggregate_value_with_unknown(
     known_value: i64,
     unknown_value: &str,
 ) -> acacia_binary::Value {
-    let mut value = aggregate_value(known_name, known_value)
-        .as_table()
-        .cloned()
-        .unwrap();
+    let mut value = aggregate_value(known_name, known_value).as_table().cloned().unwrap();
     value.insert(
         "Future".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
@@ -157,11 +154,7 @@ pub(super) fn save_active_dynamic_script(
             continue;
         };
         let bytes = dynamic_value_to_binary(value, field).unwrap();
-        dynamic.set(
-            script_type_id.0,
-            field.name.clone(),
-            DynamicFieldValue::binary(bytes),
-        );
+        dynamic.set(script_type_id.0, field.name.clone(), DynamicFieldValue::binary(bytes));
     }
     let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
     field_map.register_name("DynamicScript".to_string(), script_type_id.0);

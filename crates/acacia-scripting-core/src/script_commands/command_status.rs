@@ -20,9 +20,8 @@ fn with_command_status_scopes<R>(f: impl FnOnce(&RefCell<Vec<CapturedCommandStat
 #[cfg(not(feature = "std"))]
 /// With std off the buffer is process-global, not per thread, because the
 /// no_std engine runs in one execution context.
-static COMMAND_STATUS_SCOPES: acacia_core::__private::sync::Mutex<
-    RefCell<Vec<CapturedCommandStatus>>,
-> = acacia_core::__private::sync::Mutex::new(RefCell::new(Vec::new()));
+static COMMAND_STATUS_SCOPES: acacia_core::__private::sync::Mutex<RefCell<Vec<CapturedCommandStatus>>> =
+    acacia_core::__private::sync::Mutex::new(RefCell::new(Vec::new()));
 
 #[cfg(not(feature = "std"))]
 fn with_command_status_scopes<R>(f: impl FnOnce(&RefCell<Vec<CapturedCommandStatus>>) -> R) -> R {
@@ -64,10 +63,7 @@ impl CommandStatusScope {
     pub fn finish(mut self, status: StatusCode) -> StatusCode {
         self.active = false;
         let captured = with_command_status_scopes(|scopes| {
-            scopes
-                .borrow_mut()
-                .pop()
-                .expect("command status scope stack underflow")
+            scopes.borrow_mut().pop().expect("command status scope stack underflow")
         });
         if status == StatusCode::Ok {
             if let Some(error) = captured.error {

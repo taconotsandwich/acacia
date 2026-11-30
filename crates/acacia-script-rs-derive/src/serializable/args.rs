@@ -85,11 +85,7 @@ impl Serializable {
             .as_ref()
             .map_or_else(|| input.ident.to_string(), LitStr::value);
         if !input.generics.params.is_empty() {
-            return Err(unstorable(
-                &input.generics,
-                &owner,
-                "a generic type has no codec",
-            ));
+            return Err(unstorable(&input.generics, &owner, "a generic type has no codec"));
         }
         let version = match args.version {
             Some((version, span)) if version < 1 => {
@@ -116,14 +112,9 @@ impl Serializable {
                     "`reference` marks an enum whose variants each hold one implementation",
                 ));
             }
-            (Data::Struct(data), None) => {
-                Shape::Object(stored_fields(&mut data.fields, rename, &owner)?)
-            }
+            (Data::Struct(data), None) => Shape::Object(stored_fields(&mut data.fields, rename, &owner)?),
             (Data::Enum(data), None) => {
-                reject_object_arguments(
-                    &args,
-                    "an enum takes only `name`: it stores member names, not fields",
-                )?;
+                reject_object_arguments(&args, "an enum takes only `name`: it stores member names, not fields")?;
                 Shape::Enum(members(data, &owner)?)
             }
             (Data::Union(_), None) => {
@@ -142,15 +133,10 @@ impl Serializable {
 }
 
 fn parse_args(attr: TokenStream) -> syn::Result<TypeArgs> {
-    let entries =
-        syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, attr)?;
+    let entries = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, attr)?;
     let mut args = TypeArgs::default();
     for entry in &entries {
-        let key = entry
-            .path()
-            .get_ident()
-            .map(ToString::to_string)
-            .unwrap_or_default();
+        let key = entry.path().get_ident().map(ToString::to_string).unwrap_or_default();
         match (key.as_str(), entry) {
             ("name", Meta::NameValue(value)) => {
                 let name = string_value(&value.value, "name")?;
@@ -161,10 +147,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<TypeArgs> {
             }
             ("version", Meta::NameValue(value)) => {
                 let usage = "`version` takes an integer, e.g. `version = 2`";
-                let version = (
-                    int_literal(&value.value, usage, "version")?,
-                    value.value.span(),
-                );
+                let version = (int_literal(&value.value, usage, "version")?, value.value.span());
                 set_once(&mut args.version, version, entry)?;
             }
             ("formerly_named", Meta::List(_)) => parse_former_names(entry, &mut args.former_names)?,
@@ -192,10 +175,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<TypeArgs> {
 fn set_once<T>(slot: &mut Option<T>, value: T, entry: &Meta) -> syn::Result<()> {
     if slot.is_some() {
         let name = entry.path().to_token_stream().to_string();
-        return Err(syn::Error::new_spanned(
-            entry.path(),
-            format!("duplicate `{name}`"),
-        ));
+        return Err(syn::Error::new_spanned(entry.path(), format!("duplicate `{name}`")));
     }
     *slot = Some(value);
     Ok(())
@@ -230,17 +210,9 @@ fn reject_object_arguments(args: &TypeArgs, message: &str) -> syn::Result<()> {
 }
 
 /// The stored fields in UTF-8 key order, with their markers stripped from the item.
-fn stored_fields(
-    fields: &mut Fields,
-    rename: Rename,
-    owner: &str,
-) -> syn::Result<Vec<StoredField>> {
+fn stored_fields(fields: &mut Fields, rename: Rename, owner: &str) -> syn::Result<Vec<StoredField>> {
     if let Fields::Unnamed(unnamed) = fields {
-        return Err(unstorable(
-            unnamed,
-            owner,
-            "the fields need names to be stored by key",
-        ));
+        return Err(unstorable(unnamed, owner, "the fields need names to be stored by key"));
     }
     let mut stored = Vec::new();
     for field in fields.iter_mut() {
@@ -277,9 +249,7 @@ fn stored_fields(
     }
     reject_duplicate_keys(&stored)?;
     check_claims(
-        stored
-            .iter()
-            .map(|field| (field.key.as_str(), &field.former_names)),
+        stored.iter().map(|field| (field.key.as_str(), &field.former_names)),
         "field",
     )?;
     stored.sort_by(|left, right| left.key.cmp(&right.key));
@@ -369,10 +339,7 @@ fn renamed(ident: &str, rename: Rename) -> String {
 
 fn reject_duplicate_keys(fields: &[StoredField]) -> syn::Result<()> {
     for (index, field) in fields.iter().enumerate() {
-        if fields[..index]
-            .iter()
-            .any(|earlier| earlier.key == field.key)
-        {
+        if fields[..index].iter().any(|earlier| earlier.key == field.key) {
             return Err(syn::Error::new_spanned(
                 &field.ident,
                 format!("two fields store the key \"{}\"", field.key),
@@ -388,10 +355,7 @@ fn check_claims<'a>(
     declarations: impl Iterator<Item = (&'a str, &'a Vec<LitStr>)> + Clone,
     kind: &str,
 ) -> syn::Result<()> {
-    let mut taken: Vec<String> = declarations
-        .clone()
-        .map(|(own, _)| own.to_owned())
-        .collect();
+    let mut taken: Vec<String> = declarations.clone().map(|(own, _)| own.to_owned()).collect();
     for (own, former_names) in declarations {
         for name in former_names {
             let value = name.value();
@@ -401,9 +365,7 @@ fn check_claims<'a>(
             if taken.contains(&value) {
                 return Err(syn::Error::new_spanned(
                     name,
-                    format!(
-                        "ACASER003: `formerly_named` name '{value}' is already used by another {kind}"
-                    ),
+                    format!("ACASER003: `formerly_named` name '{value}' is already used by another {kind}"),
                 ));
             }
             taken.push(value);
@@ -429,18 +391,13 @@ fn members(data: &mut syn::DataEnum, owner: &str) -> syn::Result<Vec<Member>> {
                 parse_former_names(&attr.meta, &mut former_names)?;
             }
         }
-        variant
-            .attrs
-            .retain(|attr| !attr.path().is_ident("formerly_named"));
+        variant.attrs.retain(|attr| !attr.path().is_ident("formerly_named"));
         members.push(Member {
             ident: variant.ident.clone(),
             former_names,
         });
     }
-    let names: Vec<String> = members
-        .iter()
-        .map(|member| member.ident.to_string())
-        .collect();
+    let names: Vec<String> = members.iter().map(|member| member.ident.to_string()).collect();
     check_claims(
         names
             .iter()
@@ -474,11 +431,7 @@ fn implementations(data: &syn::DataEnum, owner: &str) -> syn::Result<Vec<Impleme
                 ));
             }
         };
-        if let Some(attr) = variant
-            .attrs
-            .iter()
-            .find(|attr| attr.path().is_ident("formerly_named"))
-        {
+        if let Some(attr) = variant.attrs.iter().find(|attr| attr.path().is_ident("formerly_named")) {
             return Err(syn::Error::new_spanned(
                 attr,
                 "an implementation's former names are its type's: mark the type \

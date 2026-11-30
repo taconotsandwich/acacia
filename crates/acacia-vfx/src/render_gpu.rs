@@ -59,20 +59,15 @@ use crate::events::{CollisionMode, ParticleDimension};
 use crate::geometry::VfxGeometryVertex;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
-use crate::gpu::program::{
-    EVENT_BASE, EVENT_CAPACITY, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE, STEP_TRAIL_TIMED,
-};
+use crate::gpu::program::{EVENT_BASE, EVENT_CAPACITY, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE, STEP_TRAIL_TIMED};
 use crate::gpu::{
-    AdmissionDecision, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan, GpuProgram,
-    GpuSortStep, GpuStep, ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost,
-    decide_admission, lut_texels, sort_mode, step_frame,
+    AdmissionDecision, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan, GpuProgram, GpuSortStep, GpuStep,
+    ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost, decide_admission, lut_texels, sort_mode,
+    step_frame,
 };
-use crate::mesh_source::{
-    MeshSampleDataCache, SurfaceSamples, VfxMeshSource, resolve_mesh_geometry,
-};
+use crate::mesh_source::{MeshSampleDataCache, SurfaceSamples, VfxMeshSource, resolve_mesh_geometry};
 use crate::render::{
-    draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout,
-    try_resolve_effect_ref, vfx_view_camera,
+    draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout, try_resolve_effect_ref, vfx_view_camera,
 };
 use crate::space::SimVec;
 

@@ -101,11 +101,7 @@ fn remove_with_stale_handle_returns_none() {
     let aabb = cube_at(Vec3::ZERO, 1.0);
     let h = tree.insert(aabb, 7);
     assert_eq!(tree.remove(h), Some(7));
-    assert_eq!(
-        tree.remove(h),
-        None,
-        "second remove with same handle must not aliase"
-    );
+    assert_eq!(tree.remove(h), None, "second remove with same handle must not aliase");
 }
 
 #[test]
@@ -131,10 +127,7 @@ fn update_moves_element() {
     tree.update(h, new_aabb);
     let old_hits: Vec<u32> = tree.query_aabb(old_aabb).copied().collect();
     let new_hits: Vec<u32> = tree.query_aabb(new_aabb).copied().collect();
-    assert!(
-        old_hits.is_empty(),
-        "old location must be empty after update"
-    );
+    assert!(old_hits.is_empty(), "old location must be empty after update");
     assert_eq!(new_hits, vec![4]);
 }
 
@@ -264,14 +257,8 @@ fn reinsert_after_remove_to_one_keeps_both_addressable() {
     assert_eq!(tree.len(), 2);
     let survivor = cube_at(Vec3::splat(20.0), 1.0);
     let newcomer = cube_at(Vec3::splat(40.0), 1.0);
-    assert_eq!(
-        tree.query_aabb(survivor).copied().collect::<Vec<_>>(),
-        vec![2]
-    );
-    assert_eq!(
-        tree.query_aabb(newcomer).copied().collect::<Vec<_>>(),
-        vec![9]
-    );
+    assert_eq!(tree.query_aabb(survivor).copied().collect::<Vec<_>>(), vec![2]);
+    assert_eq!(tree.query_aabb(newcomer).copied().collect::<Vec<_>>(), vec![9]);
 }
 
 #[test]

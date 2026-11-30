@@ -11,8 +11,7 @@ use acacia_node::NodeFile;
 use acacia_paths::AcaciaPaths;
 
 use super::{
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    installation::fixed_timestep_seconds,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, installation::fixed_timestep_seconds,
 };
 use crate::linked_packages::LINKED_PACKAGES;
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter};
@@ -62,8 +61,8 @@ impl RuntimePlayAdapter {
                 filesystem_root.display()
             ));
         }
-        let mut backend = RuntimePlayBackend::new(LINKED_PACKAGES)
-            .with_user_paths(AcaciaPaths::from_root(&user_data_root));
+        let mut backend =
+            RuntimePlayBackend::new(LINKED_PACKAGES).with_user_paths(AcaciaPaths::from_root(&user_data_root));
         match clock {
             ClockControl::None => {}
             ClockControl::Fixed(timestep) => {
@@ -73,9 +72,7 @@ impl RuntimePlayAdapter {
                         frame_delta_secs: seconds,
                         fixed_delta_secs: Some(seconds),
                     })
-                    .map_err(|error| {
-                        format!("install runtime-play timestep `{timestep}`: {error}")
-                    })?;
+                    .map_err(|error| format!("install runtime-play timestep `{timestep}`: {error}"))?;
             }
             ClockControl::Wall => {
                 return Err(
@@ -121,10 +118,7 @@ impl RuntimePlayAdapter {
     fn verify_declared_clock(&self, expected: ClockControl) -> Result<(), String> {
         match (expected, self.installation().clock()) {
             (ClockControl::None, InstalledClockControl::None) => Ok(()),
-            (
-                ClockControl::Fixed(timestep),
-                InstalledClockControl::FixedSeconds { seconds_bits },
-            ) => {
+            (ClockControl::Fixed(timestep), InstalledClockControl::FixedSeconds { seconds_bits }) => {
                 let expected_seconds = fixed_timestep_seconds(timestep)?;
                 if seconds_bits == expected_seconds.to_bits() {
                     Ok(())
@@ -168,20 +162,15 @@ impl RuntimePlayAdapter {
         project: impl FnOnce(&App, S) -> Result<T, String>,
     ) -> Result<T, String> {
         if frames == 0 {
-            return Err(
-                "constructed runtime-play execution requires at least one frame".to_owned(),
-            );
+            return Err("constructed runtime-play execution requires at least one frame".to_owned());
         }
         let timestep = self
             .backend
             .controlled_clock()
             .and_then(|clock| clock.fixed_delta_secs)
-            .ok_or_else(|| {
-                "constructed runtime-play execution requires an installed fixed timestep".to_owned()
-            })?;
+            .ok_or_else(|| "constructed runtime-play execution requires an installed fixed timestep".to_owned())?;
         let mut app = App::new();
-        app.world
-            .insert_resource(FixedTimestep::with_fixed_delta(timestep));
+        app.world.insert_resource(FixedTimestep::with_fixed_delta(timestep));
         let execution = (|| {
             let configured = configure(&mut app)?;
             catch_unwind(AssertUnwindSafe(|| {
@@ -196,13 +185,10 @@ impl RuntimePlayAdapter {
             for frame in 1..=frames {
                 app.world
                     .get_resource_mut::<FixedTimestep>()
-                    .ok_or_else(|| {
-                        "constructed runtime removed its installed fixed timestep".to_owned()
-                    })?
+                    .ok_or_else(|| "constructed runtime removed its installed fixed timestep".to_owned())?
                     .delta_secs = timestep;
-                app.update_guarded().map_err(|error| {
-                    format!("constructed runtime-play frame {frame} failed: {error}")
-                })?;
+                app.update_guarded()
+                    .map_err(|error| format!("constructed runtime-play frame {frame} failed: {error}"))?;
             }
             project(&app, configured)
         })();
@@ -221,18 +207,14 @@ impl RuntimePlayAdapter {
     pub(crate) fn unconfigured_for_test(filesystem_root: &Path, scenario_root: &Path) -> Self {
         let user_data_root = scenario_root.join("user");
         Self {
-            backend: RuntimePlayBackend::new(LINKED_PACKAGES)
-                .with_user_paths(AcaciaPaths::from_root(&user_data_root)),
+            backend: RuntimePlayBackend::new(LINKED_PACKAGES).with_user_paths(AcaciaPaths::from_root(&user_data_root)),
             filesystem_root: filesystem_root.to_path_buf(),
             user_data_root,
         }
     }
 
     #[cfg(test)]
-    pub(crate) fn verify_declared_clock_for_test(
-        &self,
-        expected: ClockControl,
-    ) -> Result<(), String> {
+    pub(crate) fn verify_declared_clock_for_test(&self, expected: ClockControl) -> Result<(), String> {
         self.verify_declared_clock(expected)
     }
 }

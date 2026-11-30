@@ -8,11 +8,7 @@ pub struct JsonStorage {
 }
 
 impl JsonStorage {
-    pub fn encode(
-        value: &impl Serialize,
-        limit: usize,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn encode(value: &impl Serialize, limit: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
         let invalid = || AudioError::InvalidParameter {
             name: "command JSON",
             reason: "payload cannot be serialized within its byte limit",

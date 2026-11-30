@@ -32,15 +32,9 @@ mod tests;
 #[path = "tests/world_retention.rs"]
 mod world_retention_tests;
 
-#[cfg(all(
-    feature = "host",
-    any(test, feature = "test-support", feature = "benchmarks")
-))]
+#[cfg(all(feature = "host", any(test, feature = "test-support", feature = "benchmarks")))]
 pub mod play_tick_workload;
-#[cfg(all(
-    feature = "host",
-    any(test, feature = "test-support", feature = "benchmarks")
-))]
+#[cfg(all(feature = "host", any(test, feature = "test-support", feature = "benchmarks")))]
 pub mod startup_workload;
 
 #[cfg(all(test, feature = "host", feature = "test-control"))]

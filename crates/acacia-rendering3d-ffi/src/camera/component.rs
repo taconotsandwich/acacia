@@ -1,8 +1,6 @@
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{
-    read_component, read_world as with_world, write_world as with_world_mut,
-};
+use acacia_scripting_core::ffi::access::{read_component, read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::FfiCamera3D;
@@ -158,12 +156,10 @@ pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
         crate::overlays::overlay_record_camera(e, pending_camera_from_ffi(ffi_cam));
-        acacia_scripting_ffi::domain_commands::push_domain_command(
-            crate::commands::Render3dCommand::SetCamera3D {
-                entity: e,
-                data: ffi_cam,
-            },
-        );
+        acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Render3dCommand::SetCamera3D {
+            entity: e,
+            data: ffi_cam,
+        });
         return StatusCode::Ok;
     }
 
@@ -214,10 +210,7 @@ pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCod
 /// rendering resolves it.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_camera3d_get_exposure_ev100(
-    entity: FfiEntity,
-    out: Out<'_, f32>,
-) -> StatusCode {
+pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -256,8 +249,7 @@ pub extern "C" fn acacia_camera3d_get_exposure_ev100(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
     let e = acacia_core::Entity::from(entity);
-    read_component::<acacia_render3d::Camera3D, _>(e, |camera| camera.culling_mask)
-        .unwrap_or(u32::MAX)
+    read_component::<acacia_render3d::Camera3D, _>(e, |camera| camera.culling_mask).unwrap_or(u32::MAX)
 }
 
 /// Set the camera's culling mask bitmask.
@@ -282,9 +274,10 @@ pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32)
                 .unwrap_or_default();
             data.culling_mask = mask;
             crate::overlays::overlay_record_camera(e, pending_camera_from_ffi(data));
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::Render3dCommand::SetCamera3D { entity: e, data },
-            );
+            acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Render3dCommand::SetCamera3D {
+                entity: e,
+                data,
+            });
             StatusCode::Ok
         }) {
             Some(status) => status,

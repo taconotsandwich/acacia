@@ -72,9 +72,8 @@ pub(crate) mod registration;
 pub(crate) mod script_commands;
 #[cfg(feature = "script-replication")]
 pub use entity::{
-    MAX_SCRIPT_RPC_PAYLOAD_BYTES, ScriptRpcCall, ScriptRpcContext, ScriptRpcDirection,
-    ScriptRpcError, ScriptRpcInbox, ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase,
-    ScriptRpcWireError,
+    MAX_SCRIPT_RPC_PAYLOAD_BYTES, ScriptRpcCall, ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInbox,
+    ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase, ScriptRpcWireError,
 };
 #[cfg(feature = "script-replication")]
 pub use entity_dispatch::take_script_rpc;
@@ -82,9 +81,7 @@ pub use entity_dispatch::take_script_rpc;
 pub use entity_send::queue_script_rpc;
 
 pub use plugin::{RpcPlugin, RpcRole, register_client_rpc, register_server_rpc};
-pub use sender::{
-    ClientRpcSender, RpcDispatchError, RpcTarget, broadcast_rpc, client_rpc_sender_for, send_rpc,
-};
+pub use sender::{ClientRpcSender, RpcDispatchError, RpcTarget, broadcast_rpc, client_rpc_sender_for, send_rpc};
 
 #[cfg(feature = "authority")]
 mod authority;

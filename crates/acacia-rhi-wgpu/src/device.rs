@@ -5,14 +5,13 @@ use std::{
 
 use acacia_rhi::{
     AdapterInfo, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
-    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
-    ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
-    OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
-    RenderPipelineHandle, RhiDevice, RhiError, RhiFuture, RhiResult, SamplerDescriptor,
-    SamplerHandle, ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress,
-    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle,
-    SurfaceHandle, TextureDescriptor, TextureFormat, TextureHandle, TextureViewDescriptor,
-    TextureViewDimension, TextureViewHandle, VideoDecodeProfile,
+    BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit, ComputePipelineDescriptor,
+    ComputePipelineHandle, Fact, ObjectHandle, ObjectKind, OrderedSubmission, PollMode, QuerySetDescriptor,
+    QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice, RhiError, RhiFuture, RhiResult,
+    SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress,
+    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle, SurfaceHandle,
+    TextureDescriptor, TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension, TextureViewHandle,
+    VideoDecodeProfile,
     table::Table,
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
 };
@@ -183,8 +182,7 @@ pub(crate) struct WgpuDeviceData {
     pub(crate) transfers: acacia_rhi::TransferCounters,
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) active_readbacks: Mutex<HashSet<u64>>,
-    pub(crate) timestamp_readbacks:
-        Mutex<HashMap<u64, crate::timestamps::PendingTimestampReadback>>,
+    pub(crate) timestamp_readbacks: Mutex<HashMap<u64, crate::timestamps::PendingTimestampReadback>>,
 }
 
 impl WgpuDevice {
@@ -205,8 +203,7 @@ impl WgpuDevice {
             *lost_callback.lock() = Some(format!("{reason:?}: {message}"));
         });
         #[cfg(not(target_arch = "wasm32"))]
-        let (pipeline_cache, pipeline_cache_store) =
-            crate::pipeline_cache::create(&device, &adapter);
+        let (pipeline_cache, pipeline_cache_store) = crate::pipeline_cache::create(&device, &adapter);
         #[cfg(target_arch = "wasm32")]
         let pipeline_cache = None;
         let data = WgpuDeviceData {
@@ -295,11 +292,7 @@ impl RhiDevice for WgpuDevice {
     fn create_texture(&self, d: &TextureDescriptor) -> RhiResult<TextureHandle> {
         self.serialized(|| self.create_texture_impl(d))
     }
-    fn create_texture_view(
-        &self,
-        t: TextureHandle,
-        d: &TextureViewDescriptor,
-    ) -> RhiResult<TextureViewHandle> {
+    fn create_texture_view(&self, t: TextureHandle, d: &TextureViewDescriptor) -> RhiResult<TextureViewHandle> {
         self.serialized(|| self.create_texture_view_impl(t, d))
     }
     fn create_sampler(&self, d: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
@@ -308,25 +301,16 @@ impl RhiDevice for WgpuDevice {
     fn create_shader(&self, d: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
         self.serialized(|| self.create_shader_impl(d))
     }
-    fn create_bind_group_layout(
-        &self,
-        d: &BindGroupLayoutDescriptor,
-    ) -> RhiResult<BindGroupLayoutHandle> {
+    fn create_bind_group_layout(&self, d: &BindGroupLayoutDescriptor) -> RhiResult<BindGroupLayoutHandle> {
         self.serialized(|| self.create_bind_group_layout_impl(d))
     }
     fn create_bind_group(&self, d: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
         self.serialized(|| self.create_bind_group_impl(d))
     }
-    fn create_render_pipeline(
-        &self,
-        d: &RenderPipelineDescriptor,
-    ) -> RhiResult<RenderPipelineHandle> {
+    fn create_render_pipeline(&self, d: &RenderPipelineDescriptor) -> RhiResult<RenderPipelineHandle> {
         self.create_render_pipeline_impl(d)
     }
-    fn create_compute_pipeline(
-        &self,
-        d: &ComputePipelineDescriptor,
-    ) -> RhiResult<ComputePipelineHandle> {
+    fn create_compute_pipeline(&self, d: &ComputePipelineDescriptor) -> RhiResult<ComputePipelineHandle> {
         self.create_compute_pipeline_impl(d)
     }
     fn create_query_set(&self, d: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
@@ -341,11 +325,7 @@ impl RhiDevice for WgpuDevice {
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
         self.serialized(|| self.poll_impl(mode))
     }
-    fn map_buffer<'a>(
-        &'a self,
-        request: BufferReadback,
-        visit: BufferVisit<'a>,
-    ) -> RhiFuture<'a, RhiResult<()>> {
+    fn map_buffer<'a>(&'a self, request: BufferReadback, visit: BufferVisit<'a>) -> RhiFuture<'a, RhiResult<()>> {
         self.serialized(move || self.map_buffer_impl(request, visit))
     }
     fn transfer_statistics(&self) -> acacia_rhi::TransferStatistics {

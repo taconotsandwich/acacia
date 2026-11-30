@@ -62,10 +62,7 @@ impl Drop for TestDirectory {
     fn drop(&mut self) {
         if self.path.exists() {
             fs::remove_dir_all(&self.path).unwrap_or_else(|error| {
-                panic!(
-                    "remove isolated import-test directory {}: {error}",
-                    self.path.display()
-                )
+                panic!("remove isolated import-test directory {}: {error}", self.path.display())
             });
         }
     }
@@ -130,9 +127,6 @@ pub(super) fn worker_service(project: &Path) -> ReviewedWorkerService {
 }
 
 pub(super) fn write_text_fixture(destination: &Path, name: &str) {
-    fs::write(
-        destination,
-        fixture_text(name).expect("known reviewed import fixture"),
-    )
-    .unwrap_or_else(|error| panic!("write fixture {name} to {}: {error}", destination.display()));
+    fs::write(destination, fixture_text(name).expect("known reviewed import fixture"))
+        .unwrap_or_else(|error| panic!("write fixture {name} to {}: {error}", destination.display()));
 }

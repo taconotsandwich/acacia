@@ -5,14 +5,8 @@ fn requests_have_distinct_tickets_and_cancellation_does_not_publish_data() {
     let mut world = World::new();
     world.insert_resource(ReflectionBakeRequests::default());
     let entity = Entity::new(1, 1);
-    let first = world
-        .resource_mut::<ReflectionBakeRequests>()
-        .request(entity)
-        .unwrap();
-    let second = world
-        .resource_mut::<ReflectionBakeRequests>()
-        .request(entity)
-        .unwrap();
+    let first = world.resource_mut::<ReflectionBakeRequests>().request(entity).unwrap();
+    let second = world.resource_mut::<ReflectionBakeRequests>().request(entity).unwrap();
     assert_ne!(first.id, second.id);
     first.cancel();
     let mut pending = take_requests(&mut world);
@@ -90,11 +84,10 @@ fn detached_readback_retires_on_its_owner_without_moving_the_non_send_future() {
     std::thread::spawn(move || {
         assert!(matches!(readback.poll(), Poll::Ready(Err(message)) if message.contains("render threads")));
         drop(readback);
-    }).join().unwrap();
-    assert!(
-        !dropped.get(),
-        "a different thread cannot touch the non-Send future"
-    );
+    })
+    .join()
+    .unwrap();
+    assert!(!dropped.get(), "a different thread cannot touch the non-Send future");
     retire_readbacks();
     assert!(dropped.get());
     READBACKS.with(|readbacks| assert!(readbacks.borrow().is_empty()));

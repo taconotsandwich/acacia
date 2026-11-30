@@ -14,8 +14,8 @@ use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
 
 use super::output::{
-    OutputChoice, OutputEntry, OutputHost, RESTART_TEXT, SystemOutputHost, Trial, actual_text,
-    buffering_text, devices_text, fallback_text, plan_output_settings, requested_text, try_output,
+    OutputChoice, OutputEntry, OutputHost, RESTART_TEXT, SystemOutputHost, Trial, actual_text, buffering_text,
+    devices_text, fallback_text, plan_output_settings, requested_text, try_output,
 };
 use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
 use acacia_audio_session_editor::catalog::load_mixer;
@@ -77,9 +77,7 @@ pub fn set_output_host(host: Arc<dyn OutputHost>) {
 
 impl OutputBench {
     fn host(&self) -> Arc<dyn OutputHost> {
-        self.host
-            .clone()
-            .unwrap_or_else(|| Arc::new(SystemOutputHost))
+        self.host.clone().unwrap_or_else(|| Arc::new(SystemOutputHost))
     }
 
     fn run(&mut self, job: impl FnOnce(&dyn OutputHost) -> Answer + Send + 'static) {
@@ -127,12 +125,10 @@ impl OutputBench {
     /// What the page's result elements say about the choice on show.
     fn lines(&self) -> [(&'static str, String); 4] {
         let trial = self.shown.as_ref().and_then(|shown| self.trial_of(shown));
-        let error = trial
-            .and_then(Trial::refusal)
-            .or_else(|| match &self.devices {
-                Some(Err(reason)) => Some(format!("The device list could not be read: {reason}")),
-                _ => None,
-            });
+        let error = trial.and_then(Trial::refusal).or_else(|| match &self.devices {
+            Some(Err(reason)) => Some(format!("The device list could not be read: {reason}")),
+            _ => None,
+        });
         let devices = match (&self.devices, &self.shown) {
             (Some(Ok(devices)), Some(shown)) => devices_text(devices, shown),
             (Some(Err(_)), _) => "No device list".to_string(),

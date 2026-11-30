@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenCurve, TweenCurveInterpolation, TweenCurveKey, TweenEase,
-    TweenRepeat, TweenSettings, TweenTarget, TweenUpdatePhase, ease::EaseKind, runtime,
+    TweenClip, TweenClock, TweenCurve, TweenCurveInterpolation, TweenCurveKey, TweenEase, TweenRepeat, TweenSettings,
+    TweenTarget, TweenUpdatePhase, ease::EaseKind, runtime,
 };
 use glam::Vec3;
 use std::sync::{Arc, Mutex};
@@ -28,11 +28,7 @@ fn tick(world: &mut World, dt: f64) {
     assert!(runtime::dispatch(world).is_empty());
 }
 fn x(world: &World, entity: Entity) -> f32 {
-    world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position
-        .x
+    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
 }
 fn marker(events: &Arc<Mutex<Vec<u8>>>, value: u8) -> TweenClip {
     let events = events.clone();
@@ -268,9 +264,7 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
         let run = |partition| {
             let mut world = World::new();
             let events = Arc::new(Mutex::new(Vec::new()));
-            let mut clip = TweenClip::sequence()
-                .append(TweenClip::delay(1.).unwrap())
-                .unwrap();
+            let mut clip = TweenClip::sequence().append(TweenClip::delay(1.).unwrap()).unwrap();
             for (i, time) in [0., 0.25, 0.5, 0.75, 1.].into_iter().enumerate() {
                 clip = clip.insert(time, marker(&events, i as u8)).unwrap();
             }

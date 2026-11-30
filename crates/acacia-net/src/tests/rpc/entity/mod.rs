@@ -17,14 +17,7 @@ fn inbox() -> ScriptRpcInbox {
 }
 
 fn call(sequence: u64) -> ScriptRpcCall {
-    ScriptRpcCall::new(
-        NetworkEntityId::new(u64::MAX).unwrap(),
-        1,
-        sequence,
-        u32::MAX,
-        vec![9],
-    )
-    .unwrap()
+    ScriptRpcCall::new(NetworkEntityId::new(u64::MAX).unwrap(), 1, sequence, u32::MAX, vec![9]).unwrap()
 }
 
 fn receipt(sender: u64) -> ScriptRpcReceipt {
@@ -180,9 +173,7 @@ fn disconnect_and_session_restart_discard_queued_calls_and_sequence_state() {
 #[test]
 fn rpc_admission_uses_the_shared_contract_instead_of_local_script_identity() {
     use crate::replication::script::discover_script_replication_catalog;
-    use acacia_script_fields::field_map::{
-        FieldBlobEntry, FieldMapResource, seal_script_layout_fingerprint,
-    };
+    use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource, seal_script_layout_fingerprint};
     use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
     let build = |local_id| {
         let entry = seal_script_layout_fingerprint(FieldBlobEntry {
@@ -216,11 +207,8 @@ fn rpc_admission_uses_the_shared_contract_instead_of_local_script_identity() {
             .register_network_contract(ScriptTypeId(local_id), u64::MAX)
             .unwrap();
         types.register_rpc(method).unwrap();
-        let catalog = discover_script_replication_catalog(
-            &FieldMapResource::from_entries(vec![entry]),
-            &types,
-        )
-        .unwrap();
+        let catalog =
+            discover_script_replication_catalog(&FieldMapResource::from_entries(vec![entry]), &types).unwrap();
         let mut inbox = ScriptRpcInbox::default();
         inbox.register(method).unwrap();
         (catalog, inbox)

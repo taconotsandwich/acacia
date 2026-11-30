@@ -37,10 +37,7 @@ fn individual_checks_reject_extra_arguments_before_starting_tools() {
             .unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{arguments:?} succeeded");
-        assert!(
-            stderr.contains("unexpected argument"),
-            "{arguments:?}: {stderr}"
-        );
+        assert!(stderr.contains("unexpected argument"), "{arguments:?}: {stderr}");
     }
 }
 

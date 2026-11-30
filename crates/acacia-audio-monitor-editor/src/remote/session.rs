@@ -56,12 +56,7 @@ pub struct RemoteSession {
 impl RemoteSession {
     /// Connect to the game at `address`, in place of any connection now held. An
     /// address or token that cannot be used leaves that connection as it is.
-    pub fn connect(
-        &mut self,
-        address: &str,
-        token: &str,
-        options: LiveOptions,
-    ) -> Result<(), String> {
+    pub fn connect(&mut self, address: &str, token: &str, options: LiveOptions) -> Result<(), String> {
         let address: SocketAddr = address
             .trim()
             .parse()
@@ -87,9 +82,7 @@ impl RemoteSession {
 
     fn give_up_on_played(&mut self) {
         for _ in std::mem::take(&mut self.played) {
-            self.note(
-                "An edit was still unanswered when the connection ended: it may have played.",
-            );
+            self.note("An edit was still unanswered when the connection ended: it may have played.");
         }
     }
 
@@ -133,13 +126,7 @@ impl RemoteSession {
         match played.mapped {
             Mapped::Persistent { target, value } => {
                 let home = target.home();
-                keep(
-                    &mut self.rows,
-                    target,
-                    value,
-                    played.runtime,
-                    texts.of(&home),
-                );
+                keep(&mut self.rows, target, value, played.runtime, texts.of(&home));
             }
             Mapped::Transient(reason) => self.note(format!("Played. {reason}")),
         }
@@ -203,13 +190,10 @@ impl RemoteSession {
     /// The files the kept changes live in, and those of edits still unanswered,
     /// because a change's base is read from its file when the answer comes.
     pub fn homes(&self) -> Vec<RemoteHome> {
-        let unanswered = self
-            .played
-            .iter()
-            .filter_map(|played| match &played.mapped {
-                Mapped::Persistent { target, .. } => Some(target),
-                Mapped::Transient(_) => None,
-            });
+        let unanswered = self.played.iter().filter_map(|played| match &played.mapped {
+            Mapped::Persistent { target, .. } => Some(target),
+            Mapped::Transient(_) => None,
+        });
         let mut homes = Vec::new();
         for target in self.rows.iter().map(|row| &row.target).chain(unanswered) {
             let home = target.home();
@@ -243,8 +227,7 @@ impl RemoteSession {
 fn refusal(code: AudioLiveErrorCode, message: &str) -> String {
     match code {
         AudioLiveErrorCode::StaleRuntime => {
-            "The game restarted before this reached it, so nothing changed. Play it again."
-                .to_owned()
+            "The game restarted before this reached it, so nothing changed. Play it again.".to_owned()
         }
         _ => format!("The game refused this: {message}"),
     }

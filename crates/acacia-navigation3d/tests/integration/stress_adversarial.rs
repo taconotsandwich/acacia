@@ -27,9 +27,7 @@ use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::obstacle::ObstacleShape3D;
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::{
-    BakeAreaModifier, NavBvh, NavMeshBuilder3D, NavigationWorld3D, ObstacleVolume,
-};
+use acacia_navigation3d::{BakeAreaModifier, NavBvh, NavMeshBuilder3D, NavigationWorld3D, ObstacleVolume};
 use glam::{Quat, Vec2, Vec3};
 
 // ---------------------------------------------------------------------------

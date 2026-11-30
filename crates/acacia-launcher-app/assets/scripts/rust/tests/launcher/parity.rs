@@ -27,17 +27,12 @@ fn has_class(fixture: &Fixture, element: acacia_ui_api::UiElementId, class: &str
     let store = fixture.app.world.resource::<UiDocumentStore>();
     let mounted = store.get(fixture.canvas).unwrap();
     let node = mounted.resolve(element).unwrap();
-    mounted
-        .view()
-        .classes(node)
-        .iter()
-        .any(|token| token == class)
+    mounted.view().classes(node).iter().any(|token| token == class)
 }
 
 fn input(fixture: &Fixture, id: &str) -> String {
     let store = fixture.app.world.resource::<UiDocumentStore>();
-    acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id))
-        .unwrap()
+    acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id)).unwrap()
 }
 
 /// Slint dims the detail status only for create mode and a valid selection,
@@ -84,12 +79,7 @@ fn create_form_warns_about_an_empty_name_and_a_failed_create() {
 #[test]
 fn root_field_returns_to_the_project_root_when_the_list_is_redrawn() {
     let mut fixture = Fixture::new();
-    let root = fixture
-        .directory
-        .path()
-        .join("projects")
-        .display()
-        .to_string();
+    let root = fixture.directory.path().join("projects").display().to_string();
     let first = create(&mut fixture, "first");
     fixture.text("root-input", "/somewhere/else");
     select(&mut fixture, &first);
@@ -132,31 +122,15 @@ fn project_cards_show_selection_and_validity() {
     select(&mut fixture, &first);
     let key = |path: &Path| path.to_str().unwrap().to_owned();
     let card = |fixture: &Fixture, path: &Path, id: &str| fixture.item("projects", &key(path), id);
-    assert!(has_class(
-        &fixture,
-        card(&fixture, &first, "project-card"),
-        "selected"
-    ));
+    assert!(has_class(&fixture, card(&fixture, &first, "project-card"), "selected"));
     assert!(!has_class(
         &fixture,
         card(&fixture, &second, "project-card"),
         "selected"
     ));
-    assert!(!has_class(
-        &fixture,
-        card(&fixture, &first, "card-body"),
-        "invalid"
-    ));
+    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "invalid"));
     fs::rename(&second, fixture.directory.path().join("gone")).unwrap();
     fixture.click(fixture.element("refresh"));
-    assert!(has_class(
-        &fixture,
-        card(&fixture, &second, "card-body"),
-        "invalid"
-    ));
-    assert!(!has_class(
-        &fixture,
-        card(&fixture, &first, "card-body"),
-        "invalid"
-    ));
+    assert!(has_class(&fixture, card(&fixture, &second, "card-body"), "invalid"));
+    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "invalid"));
 }

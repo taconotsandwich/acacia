@@ -48,11 +48,7 @@ pub unsafe extern "C" fn acacia_options_load(
 /// `data` is null or points to `data_len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_options_save(
-    type_id: u64,
-    data: *const u8,
-    data_len: u32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data_len: u32) -> StatusCode {
     // SAFETY: C# passes `data` as `data_len` readable bytes.
     let data = match unsafe { slice(data, data_len) } {
         Ok(data) => data,

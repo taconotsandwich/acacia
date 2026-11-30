@@ -62,9 +62,8 @@ fn executable(path: &Path) {
 }
 
 fn decision(target: PlatformTarget, root: &Path) -> (CapabilityExecutionDecision, PathBuf) {
-    let execution_id = crate::ScenarioExecutionId::ordinary(
-        crate::GherkinScenarioId::parse("platform-adapter-test-001").unwrap(),
-    );
+    let execution_id =
+        crate::ScenarioExecutionId::ordinary(crate::GherkinScenarioId::parse("platform-adapter-test-001").unwrap());
     let (capability, lease, cargo_directory) = match target {
         PlatformTarget::AndroidArm64 => {
             let sdk = root.join("sdk");
@@ -114,13 +113,11 @@ fn decision(target: PlatformTarget, root: &Path) -> (CapabilityExecutionDecision
         PlatformTarget::WebWasm32 => {
             let rustc = root.join("rust/bin/rustc");
             let cargo = root.join("rust/bin/cargo");
-            let rust_lld = root
-                .join("rust/lib/rustlib/host-triple/bin")
-                .join(if cfg!(windows) {
-                    "rust-lld.exe"
-                } else {
-                    "rust-lld"
-                });
+            let rust_lld = root.join("rust/lib/rustlib/host-triple/bin").join(if cfg!(windows) {
+                "rust-lld.exe"
+            } else {
+                "rust-lld"
+            });
             executable(&rustc);
             executable(&cargo);
             executable(&rust_lld);
@@ -155,10 +152,9 @@ fn decision(target: PlatformTarget, root: &Path) -> (CapabilityExecutionDecision
         environment_variable: "ACACIA_TEST_PLATFORM_TOOLCHAIN",
         required_value: "1",
     };
-    let containment =
-        CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
-            Some(crate::ProcessContainmentGuarantee::CompleteDescendantTree)
-        });
+    let containment = CapabilityProbeLease::complete_descendant_containment_for_test("containment", || {
+        Some(crate::ProcessContainmentGuarantee::CompleteDescendantTree)
+    });
     (
         CapabilityExecutionDecision::for_test(
             execution_id,
@@ -168,9 +164,7 @@ fn decision(target: PlatformTarget, root: &Path) -> (CapabilityExecutionDecision
                     probe: lease,
                 },
                 CapabilityPreflightOutcome::Available {
-                    requirement: runner_capability(
-                        ScenarioCapability::CompleteDescendantContainment,
-                    ),
+                    requirement: runner_capability(ScenarioCapability::CompleteDescendantContainment),
                     probe: containment,
                 },
             ],
@@ -224,15 +218,10 @@ fn web_adapter_applies_retained_rustc_and_cargo_path_to_child_only() {
     let environment = command_environment(&command);
     assert_eq!(command.get_current_dir(), Some(root));
     assert_eq!(
-        environment
-            .get(OsStr::new("RUSTC"))
-            .and_then(|value| value.as_deref()),
+        environment.get(OsStr::new("RUSTC")).and_then(|value| value.as_deref()),
         Some(root.join("rust/bin/rustc").as_os_str())
     );
-    let path = environment
-        .get(OsStr::new("PATH"))
-        .and_then(Option::as_ref)
-        .unwrap();
+    let path = environment.get(OsStr::new("PATH")).and_then(Option::as_ref).unwrap();
     assert_eq!(
         std::env::split_paths(path).collect::<Vec<_>>(),
         [vec![cargo_directory], expected_system_command_directories()].concat()
@@ -249,12 +238,7 @@ fn web_adapter_applies_retained_rustc_and_cargo_path_to_child_only() {
             .and_then(|value| value.as_deref()),
         Some(OsStr::new(""))
     );
-    for variable in [
-        "GIT_CONFIG_GLOBAL",
-        "LD_PRELOAD",
-        "HOST_CC",
-        "PKG_CONFIG_PATH",
-    ] {
+    for variable in ["GIT_CONFIG_GLOBAL", "LD_PRELOAD", "HOST_CC", "PKG_CONFIG_PATH"] {
         assert!(!environment.contains_key(OsStr::new(variable)));
     }
     #[cfg(unix)]
@@ -263,15 +247,10 @@ fn web_adapter_applies_retained_rustc_and_cargo_path_to_child_only() {
     }
     #[cfg(windows)]
     {
-        let windows_root = expected_system_command_directories()
-            .into_iter()
-            .last()
-            .unwrap();
+        let windows_root = expected_system_command_directories().into_iter().last().unwrap();
         for variable in ["WINDIR", "SystemRoot"] {
             assert_eq!(
-                environment
-                    .get(OsStr::new(variable))
-                    .and_then(|value| value.as_deref()),
+                environment.get(OsStr::new(variable)).and_then(|value| value.as_deref()),
                 Some(windows_root.as_os_str())
             );
         }
@@ -309,16 +288,11 @@ fn android_adapter_applies_exact_sdk_ndk_and_rust_paths_without_java() {
         ("RUSTC", root.join("rust/bin/rustc")),
     ] {
         assert_eq!(
-            environment
-                .get(OsStr::new(name))
-                .and_then(|value| value.as_deref()),
+            environment.get(OsStr::new(name)).and_then(|value| value.as_deref()),
             Some(path.as_os_str())
         );
     }
-    let path = environment
-        .get(OsStr::new("PATH"))
-        .and_then(Option::as_ref)
-        .unwrap();
+    let path = environment.get(OsStr::new("PATH")).and_then(Option::as_ref).unwrap();
     assert_eq!(
         std::env::split_paths(path).collect::<Vec<_>>(),
         [
@@ -372,14 +346,11 @@ fn adapter_rejects_missing_or_duplicate_functional_and_containment_leases() {
             .filter(|outcome| match outcome {
                 CapabilityPreflightOutcome::Available { requirement, .. }
                 | CapabilityPreflightOutcome::Unavailable { requirement, .. }
-                | CapabilityPreflightOutcome::Failed { requirement, .. } => {
-                    requirement.capability != missing
-                }
+                | CapabilityPreflightOutcome::Failed { requirement, .. } => requirement.capability != missing,
             })
             .cloned()
             .collect();
-        let incomplete =
-            CapabilityExecutionDecision::for_test(complete.execution_id().clone(), outcomes);
+        let incomplete = CapabilityExecutionDecision::for_test(complete.execution_id().clone(), outcomes);
         let error = PlatformBuildAdapter::install(
             PlatformTarget::WebWasm32,
             ClockControl::None,
@@ -404,8 +375,7 @@ fn adapter_rejects_missing_or_duplicate_functional_and_containment_leases() {
         .unwrap()
         .clone();
     duplicate_outcomes.push(duplicate);
-    let duplicate =
-        CapabilityExecutionDecision::for_test(complete.execution_id().clone(), duplicate_outcomes);
+    let duplicate = CapabilityExecutionDecision::for_test(complete.execution_id().clone(), duplicate_outcomes);
     let error = PlatformBuildAdapter::install(
         PlatformTarget::WebWasm32,
         ClockControl::None,
@@ -414,10 +384,7 @@ fn adapter_rejects_missing_or_duplicate_functional_and_containment_leases() {
         &mut ScenarioAdapterResources::default(),
     )
     .unwrap_err();
-    assert!(
-        error.contains("duplicate `web-toolchain` leases"),
-        "{error}"
-    );
+    assert!(error.contains("duplicate `web-toolchain` leases"), "{error}");
 }
 
 #[test]
@@ -435,9 +402,7 @@ fn close_drops_the_adapter_lease_and_blocks_later_child_configuration() {
     )
     .unwrap();
     assert!(resources.close_all().failures.is_empty());
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
     assert!(error.contains("closed"));
 }
 
@@ -456,9 +421,7 @@ fn child_configuration_rejects_an_executable_changed_after_probe() {
     )
     .unwrap();
     fs::write(root.join("rust/bin/rustc"), b"changed executable").unwrap();
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
     assert!(error.contains("identity changed after probe"));
 }
 
@@ -476,18 +439,12 @@ fn web_child_rejects_a_changed_external_linker_after_probe() {
         &mut resources,
     )
     .unwrap();
-    let linker = root
-        .join("rust/lib/rustlib/host-triple/bin")
-        .join(if cfg!(windows) {
-            "rust-lld.exe"
-        } else {
-            "rust-lld"
-        });
+    let linker =
+        root.join("rust/lib/rustlib/host-triple/bin")
+            .join(if cfg!(windows) { "rust-lld.exe" } else { "rust-lld" });
     fs::write(linker, b"changed Web Rust linker").unwrap();
 
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
     assert!(error.contains("Web Rust linker identity changed"));
 }
 
@@ -509,9 +466,7 @@ fn android_child_rejects_a_changed_driver_behind_unchanged_target_wrappers() {
     let clang_wrapper = fs::read(ndk_bin.join("aarch64-linux-android26-clang.cmd")).unwrap();
     fs::write(ndk_bin.join("clang"), b"changed canonical compiler driver").unwrap();
 
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
     assert!(error.contains("Android C compiler driver identity changed"));
     assert_eq!(
         fs::read(ndk_bin.join("aarch64-linux-android26-clang.cmd")).unwrap(),
@@ -537,9 +492,7 @@ fn android_child_rejects_a_changed_linker_behind_unchanged_target_wrappers() {
     let clang_wrapper = fs::read(ndk_bin.join("aarch64-linux-android26-clang.cmd")).unwrap();
     fs::write(ndk_bin.join("ld.lld"), b"changed canonical linker").unwrap();
 
-    let error = adapter
-        .configure_child(&mut Command::new("worker"))
-        .unwrap_err();
+    let error = adapter.configure_child(&mut Command::new("worker")).unwrap_err();
     assert!(error.contains("Android linker identity changed"));
     assert_eq!(
         fs::read(ndk_bin.join("aarch64-linux-android26-clang.cmd")).unwrap(),

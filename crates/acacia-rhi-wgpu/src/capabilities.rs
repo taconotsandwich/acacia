@@ -1,7 +1,7 @@
 use acacia_rhi::{
-    AdapterInfo, AddressSpace, BackendId, Fact, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, PowerClass, QueueCapabilities, QueueInfo, RhiError, RhiResult,
-    TextureFormatCapabilities, TextureFormatFeatures, TextureFormatRequirement,
+    AdapterInfo, AddressSpace, BackendId, Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, PowerClass,
+    QueueCapabilities, QueueInfo, RhiError, RhiResult, TextureFormatCapabilities, TextureFormatFeatures,
+    TextureFormatRequirement,
 };
 
 use crate::formats::{all_texture_formats, format_features, rhi_texture_usages, texture_format};
@@ -25,8 +25,7 @@ pub(crate) fn adapter_info(
         .map(|format| {
             let native_format = texture_format(format);
             let native_capabilities = if enabled.is_some()
-                && !native_features
-                    .contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)
+                && !native_features.contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)
             {
                 native_format.guaranteed_format_features(native_features)
             } else {
@@ -43,8 +42,7 @@ pub(crate) fn adapter_info(
             }
         })
         .collect();
-    let mut queue_capabilities =
-        QueueCapabilities::GRAPHICS | QueueCapabilities::COMPUTE | QueueCapabilities::TRANSFER;
+    let mut queue_capabilities = QueueCapabilities::GRAPHICS | QueueCapabilities::COMPUTE | QueueCapabilities::TRANSFER;
     if can_present {
         queue_capabilities |= QueueCapabilities::PRESENT;
     }
@@ -115,9 +113,7 @@ pub(crate) fn required_format_features(
             .contains(TextureFormatFeatures::FILTERABLE)
             && matches!(
                 native_format,
-                wgpu::TextureFormat::R32Float
-                    | wgpu::TextureFormat::Rg32Float
-                    | wgpu::TextureFormat::Rgba32Float
+                wgpu::TextureFormat::R32Float | wgpu::TextureFormat::Rg32Float | wgpu::TextureFormat::Rgba32Float
             )
         {
             if !supported_features.contains(wgpu::Features::FLOAT32_FILTERABLE) {
@@ -135,8 +131,7 @@ pub(crate) fn required_format_features(
             .contains(texture_usages_from_requirement(requirement))
             || !actual_features.contains(requirement.required_features);
         if needs_adapter_specific {
-            if supported_features.contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)
-            {
+            if supported_features.contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES) {
                 enabled |= wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
             } else {
                 return Err(format_requirement_error(
@@ -164,10 +159,7 @@ fn format_features_from_native(
     features
 }
 
-fn format_requirement_error(
-    requirement: &TextureFormatRequirement,
-    reason: &'static str,
-) -> RhiError {
+fn format_requirement_error(requirement: &TextureFormatRequirement, reason: &'static str) -> RhiError {
     RhiError::DeviceRequestRejected {
         backend: BackendId::WGPU,
         reason: format!("format {:?}: {reason}", requirement.format),
@@ -199,8 +191,8 @@ pub(crate) fn rhi_features(value: wgpu::Features) -> GraphicsFeatures {
             features |= rhi;
         }
     }
-    let uniform_storage = wgpu::Features::UNIFORM_BUFFER_BINDING_ARRAYS
-        | wgpu::Features::STORAGE_TEXTURE_ARRAY_NON_UNIFORM_INDEXING;
+    let uniform_storage =
+        wgpu::Features::UNIFORM_BUFFER_BINDING_ARRAYS | wgpu::Features::STORAGE_TEXTURE_ARRAY_NON_UNIFORM_INDEXING;
     if value.contains(uniform_storage) {
         features |= GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
     }
@@ -215,26 +207,21 @@ pub(crate) fn wgpu_features(value: GraphicsFeatures) -> wgpu::Features {
         }
     }
     if value.contains(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX) {
-        features |= wgpu::Features::UNIFORM_BUFFER_BINDING_ARRAYS
-            | wgpu::Features::STORAGE_TEXTURE_ARRAY_NON_UNIFORM_INDEXING;
+        features |=
+            wgpu::Features::UNIFORM_BUFFER_BINDING_ARRAYS | wgpu::Features::STORAGE_TEXTURE_ARRAY_NON_UNIFORM_INDEXING;
     }
     features
 }
 
-fn enableable_texture_formats(
-    supported_features: wgpu::Features,
-) -> impl Iterator<Item = acacia_rhi::TextureFormat> {
-    all_texture_formats().into_iter().filter(move |format| {
-        supported_features.contains(texture_format(*format).required_features())
-    })
+fn enableable_texture_formats(supported_features: wgpu::Features) -> impl Iterator<Item = acacia_rhi::TextureFormat> {
+    all_texture_formats()
+        .into_iter()
+        .filter(move |format| supported_features.contains(texture_format(*format).required_features()))
 }
 
 fn feature_map() -> [(wgpu::Features, GraphicsFeatures); 22] {
     [
-        (
-            wgpu::Features::TIMESTAMP_QUERY,
-            GraphicsFeatures::TIMESTAMP_QUERY,
-        ),
+        (wgpu::Features::TIMESTAMP_QUERY, GraphicsFeatures::TIMESTAMP_QUERY),
         (
             wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS,
             GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS,
@@ -268,10 +255,7 @@ fn feature_map() -> [(wgpu::Features, GraphicsFeatures); 22] {
             wgpu::Features::SAMPLED_TEXTURE_AND_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING,
             GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX,
         ),
-        (
-            wgpu::Features::DEPTH_CLIP_CONTROL,
-            GraphicsFeatures::DEPTH_CLIP_CONTROL,
-        ),
+        (wgpu::Features::DEPTH_CLIP_CONTROL, GraphicsFeatures::DEPTH_CLIP_CONTROL),
         (wgpu::Features::IMMEDIATES, GraphicsFeatures::IMMEDIATE_DATA),
         (
             wgpu::Features::TEXTURE_COMPRESSION_BC,
@@ -286,10 +270,7 @@ fn feature_map() -> [(wgpu::Features, GraphicsFeatures); 22] {
             GraphicsFeatures::TEXTURE_COMPRESSION_ASTC,
         ),
         (wgpu::Features::SHADER_F16, GraphicsFeatures::SHADER_F16),
-        (
-            wgpu::Features::FLOAT32_FILTERABLE,
-            GraphicsFeatures::FLOAT32_FILTERABLE,
-        ),
+        (wgpu::Features::FLOAT32_FILTERABLE, GraphicsFeatures::FLOAT32_FILTERABLE),
         (
             wgpu::Features::TEXTURE_FORMAT_16BIT_NORM,
             GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM,
@@ -322,25 +303,18 @@ fn rhi_limits(value: &wgpu::Limits) -> GraphicsLimits {
         max_bind_groups: value.max_bind_groups,
         max_bindings_per_bind_group: value.max_bindings_per_bind_group,
         // wgpu shares one budget across non-sampler arrays and enforces the aggregate itself.
-        max_binding_array_sampled_image_elements_per_shader_stage: value
-            .max_binding_array_elements_per_shader_stage,
-        max_binding_array_storage_image_elements_per_shader_stage: value
-            .max_binding_array_elements_per_shader_stage,
-        max_binding_array_uniform_buffer_elements_per_shader_stage: value
-            .max_binding_array_elements_per_shader_stage,
-        max_binding_array_storage_buffer_elements_per_shader_stage: value
-            .max_binding_array_elements_per_shader_stage,
-        max_binding_array_sampler_elements_per_shader_stage: value
-            .max_binding_array_sampler_elements_per_shader_stage,
+        max_binding_array_sampled_image_elements_per_shader_stage: value.max_binding_array_elements_per_shader_stage,
+        max_binding_array_storage_image_elements_per_shader_stage: value.max_binding_array_elements_per_shader_stage,
+        max_binding_array_uniform_buffer_elements_per_shader_stage: value.max_binding_array_elements_per_shader_stage,
+        max_binding_array_storage_buffer_elements_per_shader_stage: value.max_binding_array_elements_per_shader_stage,
+        max_binding_array_sampler_elements_per_shader_stage: value.max_binding_array_sampler_elements_per_shader_stage,
         max_sampled_textures_per_shader_stage: value.max_sampled_textures_per_shader_stage,
         max_samplers_per_shader_stage: value.max_samplers_per_shader_stage,
         max_storage_buffers_per_shader_stage: value.max_storage_buffers_per_shader_stage,
         max_storage_textures_per_shader_stage: value.max_storage_textures_per_shader_stage,
         max_uniform_buffers_per_shader_stage: value.max_uniform_buffers_per_shader_stage,
-        max_dynamic_uniform_buffers_per_pipeline_layout: value
-            .max_dynamic_uniform_buffers_per_pipeline_layout,
-        max_dynamic_storage_buffers_per_pipeline_layout: value
-            .max_dynamic_storage_buffers_per_pipeline_layout,
+        max_dynamic_uniform_buffers_per_pipeline_layout: value.max_dynamic_uniform_buffers_per_pipeline_layout,
+        max_dynamic_storage_buffers_per_pipeline_layout: value.max_dynamic_storage_buffers_per_pipeline_layout,
         max_uniform_buffer_binding_size: value.max_uniform_buffer_binding_size,
         max_storage_buffer_binding_size: value.max_storage_buffer_binding_size,
         min_uniform_buffer_offset_alignment: value.min_uniform_buffer_offset_alignment,

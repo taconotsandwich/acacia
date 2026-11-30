@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 
 use acacia_validation::{
-    CatalogCompleteness, CompletenessFindingKind, CompletenessInventory, CompletenessRatchet,
-    EvidenceDefinitionId, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength,
-    RequiredEvidence, Requirement, RequirementCriticality, RequirementId, SourceAuthority,
-    SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary,
-    VerifierCommand, VerifierStepBinding,
+    CatalogCompleteness, CompletenessFindingKind, CompletenessInventory, CompletenessRatchet, EvidenceDefinitionId,
+    Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence, Requirement,
+    RequirementCriticality, RequirementId, SourceAuthority, SourceDisposition, SourceProvenance, SourceUse,
+    ValidationCatalog, VerificationBoundary, VerifierCommand, VerifierStepBinding,
 };
 
 use super::*;
@@ -27,14 +26,8 @@ fn optional_unbound_catalog_evidence_stays_unregistered() {
         Vec::new(),
     );
     let report = CompletenessRatchet::diagnose(&catalog, &inventory);
-    assert_eq!(
-        report.count(CompletenessFindingKind::CatalogEvidenceUnregistered),
-        1
-    );
-    assert_eq!(
-        report.count(CompletenessFindingKind::EvidenceWithoutRequirement),
-        0
-    );
+    assert_eq!(report.count(CompletenessFindingKind::CatalogEvidenceUnregistered), 1);
+    assert_eq!(report.count(CompletenessFindingKind::EvidenceWithoutRequirement), 0);
 }
 
 fn catalog() -> ValidationCatalog {

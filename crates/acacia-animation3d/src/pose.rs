@@ -96,9 +96,7 @@ pub struct PoseArena {
 impl PoseArena {
     /// Allocates `max_slots` pose buffers, each with `bone_count` identity transforms.
     pub fn new(max_slots: u8, bone_count: u16) -> Self {
-        let slots = (0..max_slots)
-            .map(|_| PoseBuffer::new(bone_count))
-            .collect();
+        let slots = (0..max_slots).map(|_| PoseBuffer::new(bone_count)).collect();
         Self { slots, bone_count }
     }
 
@@ -108,8 +106,7 @@ impl PoseArena {
         self.bone_count = bone_count;
         for slot in &mut self.slots {
             slot.transforms.clear();
-            slot.transforms
-                .resize(bone_count as usize, BoneTransform::IDENTITY);
+            slot.transforms.resize(bone_count as usize, BoneTransform::IDENTITY);
         }
     }
 

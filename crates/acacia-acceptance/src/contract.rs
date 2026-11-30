@@ -20,9 +20,8 @@ pub(crate) use catalog::ScenarioNegativeControlBinding;
 #[cfg(test)]
 pub(crate) use catalog::TestAuthorityScenario;
 pub use catalog::{
-    FixtureLayout, ReviewedFeatureCorpus, ReviewedFeatureExecution, ScenarioCatalog,
-    ScenarioCatalogEntry, ScenarioInputAuthority, ScenarioReviewStatus,
-    checked_in_scenario_catalog,
+    FixtureLayout, ReviewedFeatureCorpus, ReviewedFeatureExecution, ScenarioCatalog, ScenarioCatalogEntry,
+    ScenarioInputAuthority, ScenarioReviewStatus, checked_in_scenario_catalog,
 };
 pub(crate) use catalog::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy};
 #[cfg(test)]
@@ -31,16 +30,14 @@ pub(crate) use execution::runner_capability;
 pub use execution::{
     ANDROID_DEVICE_ID_ENV, ANDROID_TOOLCHAIN_CAPABILITY_ENV, BARE_TOOLCHAIN_CAPABILITY_ENV,
     COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
-    CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightError,
-    CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
-    CapabilityPreflightSummary, CapabilityProbeFacts, CapabilityProbeLease,
-    CapabilityProbeRegistry, CompleteDescendantContainmentFacts, DOTNET_CAPABILITY_ENV,
-    ExecutionPartition, ExecutionTarget, GPU_CAPABILITY_ENV, HostCapabilityProbeCollectionError,
-    IOS_DEVICE_ID_ENV, NATIVE_FFI_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV,
-    ProcessContainmentBackend, RunnerCapability, TARGET_DEVICE_CAPABILITY_ENV,
-    TARGET_DEVICE_RUNNER_PATH_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
-    WINDOWS_DEVICE_ID_ENV, collect_host_capability_probes, plan_runner_capability_environment,
-    preflight_runner_capability_environment, required_runner_capabilities,
+    CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightError, CapabilityPreflightOutcome,
+    CapabilityPreflightReason, CapabilityPreflightStatus, CapabilityPreflightSummary, CapabilityProbeFacts,
+    CapabilityProbeLease, CapabilityProbeRegistry, CompleteDescendantContainmentFacts, DOTNET_CAPABILITY_ENV,
+    ExecutionPartition, ExecutionTarget, GPU_CAPABILITY_ENV, HostCapabilityProbeCollectionError, IOS_DEVICE_ID_ENV,
+    NATIVE_FFI_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV, ProcessContainmentBackend, RunnerCapability,
+    TARGET_DEVICE_CAPABILITY_ENV, TARGET_DEVICE_RUNNER_PATH_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV,
+    WEB_TOOLCHAIN_CAPABILITY_ENV, WINDOWS_DEVICE_ID_ENV, collect_host_capability_probes,
+    plan_runner_capability_environment, preflight_runner_capability_environment, required_runner_capabilities,
     validate_runner_capability_declaration_environment, validate_runner_capability_environment,
 };
 #[cfg(test)]
@@ -49,8 +46,8 @@ pub use execution_identity::{
     ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId, runtime_scenario_execution_id,
 };
 pub use metadata::{
-    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
+    AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
 };
 pub(crate) use metadata::{criticality_tag, independence_tag, platform_binding_violations};
 pub(crate) use schema::is_known_tag;
@@ -93,9 +90,7 @@ pub fn load_features(path: impl AsRef<Path>) -> Result<Vec<Feature>, String> {
     FeatureCorpusSnapshot::capture(path).map(FeatureCorpusSnapshot::into_features)
 }
 
-pub(crate) fn validate_feature_schema(
-    features: &[Feature],
-) -> Result<Vec<ScenarioMetadata>, FeatureContractError> {
+pub(crate) fn validate_feature_schema(features: &[Feature]) -> Result<Vec<ScenarioMetadata>, FeatureContractError> {
     schema::validate_feature_schema(features)
 }
 
@@ -113,16 +108,12 @@ pub(crate) fn validate_feature_metadata_against_catalog(
 }
 
 /// Validate scenario-local schema and bind it to the checked-in scenario catalog.
-pub fn validate_feature_metadata(
-    features: &[Feature],
-) -> Result<Vec<ScenarioMetadata>, FeatureContractError> {
+pub fn validate_feature_metadata(features: &[Feature]) -> Result<Vec<ScenarioMetadata>, FeatureContractError> {
     validate_feature_metadata_against_catalog(features, checked_in_scenario_catalog())
 }
 
 /// Require the loaded feature inventory to exactly cover the checked-in scenario catalog.
-pub fn validate_feature_catalog(
-    features: &[Feature],
-) -> Result<Vec<ScenarioMetadata>, FeatureContractError> {
+pub fn validate_feature_catalog(features: &[Feature]) -> Result<Vec<ScenarioMetadata>, FeatureContractError> {
     let metadata = validate_feature_metadata(features)?;
     let violations = checked_in_scenario_catalog().validate_complete(&metadata);
     if violations.is_empty() {

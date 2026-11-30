@@ -23,22 +23,13 @@ fn modulator_ffi_controls_preserve_identity_and_queue_order() {
     enter_world(&mut world, |_| {
         let (status, installed) = set(voice.0, 0, Some(&input));
         assert_eq!(status, StatusCode::Ok);
-        assert_ne!(
-            acacia_audio_modulator_restart(Some(&installed)),
-            StatusCode::Ok
-        );
-        assert_ne!(
-            acacia_audio_modulator_release(Some(&installed)),
-            StatusCode::Ok
-        );
+        assert_ne!(acacia_audio_modulator_restart(Some(&installed)), StatusCode::Ok);
+        assert_ne!(acacia_audio_modulator_release(Some(&installed)), StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),
             AudioCommand::SetVoiceModulator { .. }
         ));
-        assert_eq!(
-            acacia_audio_modulator_release(Some(&installed)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_modulator_release(Some(&installed)), StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),
             AudioCommand::ControlVoiceModulator {
@@ -46,10 +37,7 @@ fn modulator_ffi_controls_preserve_identity_and_queue_order() {
                 ..
             }
         ));
-        assert_eq!(
-            acacia_audio_modulator_restart(Some(&installed)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_modulator_restart(Some(&installed)), StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),
             AudioCommand::ControlVoiceModulator {
@@ -78,15 +66,9 @@ fn modulator_ffi_controls_preserve_identity_and_queue_order() {
             acacia_audio_modulator_release(Some(&installed)),
             StatusCode::InvalidArgument
         );
-        assert_eq!(
-            acacia_audio_modulator_restart(None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_modulator_restart(None), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "handle: null pointer");
-        assert_eq!(
-            acacia_audio_modulator_release(None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_modulator_release(None), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "handle: null pointer");
         assert!(receiver.is_empty());
     })

@@ -32,10 +32,7 @@ pub fn css_structure_id_exists(rules: &[crate::ui_document::UiStylesheetRule], i
         let Some(decl) = parts.next().and_then(|value| value.parse::<usize>().ok()) else {
             return false;
         };
-        return parts.next().is_none()
-            && rules
-                .get(rule)
-                .is_some_and(|rule| decl < rule.declarations.len());
+        return parts.next().is_none() && rules.get(rule).is_some_and(|rule| decl < rule.declarations.len());
     }
     false
 }

@@ -180,33 +180,18 @@ fn an_unavailable_seam_fails_every_entry() {
     assert_eq!(seam.load_id(&world, id), Err(AssetError::Unavailable));
     assert_eq!(seam.state(1), Err(AssetError::Unavailable));
     assert_eq!(seam.progress(1), Err(AssetError::Unavailable));
-    assert_eq!(
-        seam.error_message(1, &mut text),
-        Err(AssetError::Unavailable)
-    );
+    assert_eq!(seam.error_message(1, &mut text), Err(AssetError::Unavailable));
     assert_eq!(seam.add_ref(1), Err(AssetError::Unavailable));
     assert_eq!(seam.release(1), Err(AssetError::Unavailable));
-    assert_eq!(
-        seam.binary_bytes(1, &mut bytes),
-        Err(AssetError::Unavailable)
-    );
+    assert_eq!(seam.binary_bytes(1, &mut bytes), Err(AssetError::Unavailable));
     assert_eq!(seam.text(1, &mut text), Err(AssetError::Unavailable));
     assert_eq!(
         (seam.with_loaded)(1, &mut |_| panic!("unavailable payload")),
         Err(AssetError::Unavailable)
     );
-    assert_eq!(
-        seam.type_name(&world, id, &mut text),
-        Err(AssetError::Unavailable)
-    );
-    assert_eq!(
-        seam.path(&world, id, &mut text),
-        Err(AssetError::Unavailable)
-    );
-    assert_eq!(
-        seam.raw_bytes(&world, id, &mut bytes),
-        Err(AssetError::Unavailable)
-    );
+    assert_eq!(seam.type_name(&world, id, &mut text), Err(AssetError::Unavailable));
+    assert_eq!(seam.path(&world, id, &mut text), Err(AssetError::Unavailable));
+    assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Err(AssetError::Unavailable));
 
     assert_eq!(text, "caller's own");
     assert_eq!(bytes, vec![9, 9, 9]);
@@ -305,14 +290,10 @@ mod local_seam {
         let script = AssetHandle::<Text>::adopt(raw, AssetSeam::local());
         assert_eq!(script.with_loaded(|_| ()), Err(AssetError::NotLoaded));
         assert!(loader.set_loading());
-        assert!(loader.set_loaded(Text {
-            text: "before".into()
-        }));
+        assert!(loader.set_loaded(Text { text: "before".into() }));
         script
             .with_loaded(|old| {
-                assert!(loader.reload_with(Text {
-                    text: "after".into()
-                }));
+                assert!(loader.reload_with(Text { text: "after".into() }));
                 assert_eq!(old.text, "before");
                 assert_eq!(script.with_loaded(|new| new.text.len()), Ok(5));
             })
@@ -345,31 +326,16 @@ mod local_seam {
             AssetError::AssetIdNotFound
         );
 
-        assert_eq!(
-            seam.load_key(&world, "note"),
-            Err(AssetError::NoAssetServer)
-        );
+        assert_eq!(seam.load_key(&world, "note"), Err(AssetError::NoAssetServer));
         assert_eq!(seam.load_id(&world, id), Err(AssetError::NoAssetServer));
-        assert_eq!(
-            seam.type_name(&world, id, &mut text),
-            Err(AssetError::NoAssetServer)
-        );
-        assert_eq!(
-            seam.path(&world, id, &mut text),
-            Err(AssetError::NoAssetServer)
-        );
-        assert_eq!(
-            seam.raw_bytes(&world, id, &mut bytes),
-            Err(AssetError::NoAssetServer)
-        );
+        assert_eq!(seam.type_name(&world, id, &mut text), Err(AssetError::NoAssetServer));
+        assert_eq!(seam.path(&world, id, &mut text), Err(AssetError::NoAssetServer));
+        assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Err(AssetError::NoAssetServer));
 
         assert_eq!(seam.state(unknown), Err(AssetError::InvalidHandle));
         assert_eq!(seam.add_ref(unknown), Err(AssetError::InvalidHandle));
         assert_eq!(seam.release(unknown), Err(AssetError::InvalidHandle));
-        assert_eq!(
-            seam.error_message(unknown, &mut text),
-            Err(AssetError::InvalidHandle)
-        );
+        assert_eq!(seam.error_message(unknown, &mut text), Err(AssetError::InvalidHandle));
 
         let loaded = tabled(|handle| {
             assert!(handle.set_loading());
@@ -377,10 +343,7 @@ mod local_seam {
                 text: "hello".to_string(),
             }));
         });
-        assert_eq!(
-            seam.binary_bytes(loaded, &mut bytes),
-            Err(AssetError::NotLoaded)
-        );
+        assert_eq!(seam.binary_bytes(loaded, &mut bytes), Err(AssetError::NotLoaded));
     }
 
     /// The state a script reads is the loader's own, carried across as the

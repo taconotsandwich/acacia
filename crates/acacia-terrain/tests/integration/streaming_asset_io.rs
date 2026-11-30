@@ -29,8 +29,8 @@ use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle, HandleState};
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData,
-    TileDataLoader, TileState, terrain_streaming_system,
+    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData, TileDataLoader,
+    TileState, terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
 
@@ -58,8 +58,7 @@ fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
         detail_density: vec![0u8; pixels],
         normal_map: Vec::new(),
     };
-    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0)
-        .expect("derive flat tile data");
+    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, (0.0, 1.0), 1.0).expect("derive flat tile data");
     encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode flat tile")
 }
 
@@ -89,10 +88,7 @@ fn wait_for_loaded<T: acacia_core::Asset>(handle: &Handle<T>, server: &AssetServ
             _ => {}
         }
         if start.elapsed() > Duration::from_secs(5) {
-            panic!(
-                "timed out waiting for tile asset (state: {:?})",
-                handle.state()
-            );
+            panic!("timed out waiting for tile asset (state: {:?})", handle.state());
         }
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -191,10 +187,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
     for child in &children {
         let tile = world.get_component::<TerrainTile>(*child).unwrap();
         assert_eq!(tile.state, TileState::Loading);
-        let handle = tile
-            .tile_data
-            .as_ref()
-            .expect("Loading tile must carry a handle");
+        let handle = tile.tile_data.as_ref().expect("Loading tile must carry a handle");
         // The handle id must match the catalog entry — proves the
         // streaming system went through `load_key`, not the
         // unmanaged programmatic path (which produces a fresh
@@ -301,16 +294,10 @@ fn streaming_handles_missing_tile_blob_gracefully() {
     // created and pushed to Loading with a failed handle that records
     // the catalog error.
     terrain_streaming_system(&mut world, Vec3::ZERO);
-    let child = world
-        .get_component::<Children>(terrain_entity)
-        .map(|c| c.0[0])
-        .unwrap();
+    let child = world.get_component::<Children>(terrain_entity).map(|c| c.0[0]).unwrap();
     let tile = world.get_component::<TerrainTile>(child).unwrap();
     assert_eq!(tile.state, TileState::Loading);
-    assert_eq!(
-        tile.tile_data.as_ref().unwrap().state(),
-        HandleState::Failed
-    );
+    assert_eq!(tile.tile_data.as_ref().unwrap().state(), HandleState::Failed);
     drop(tile);
 
     terrain_streaming_system(&mut world, Vec3::ZERO);

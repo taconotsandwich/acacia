@@ -43,11 +43,7 @@ fn sync_system_updates_existing_mesh_output() {
     );
     world.add_component(entity, ClothMeshOutput::default());
 
-    world
-        .get_component_mut::<ClothData>(entity)
-        .unwrap()
-        .particles[0]
-        .position = Vec3::new(0.0, -1.0, 0.0);
+    world.get_component_mut::<ClothData>(entity).unwrap().particles[0].position = Vec3::new(0.0, -1.0, 0.0);
     run_sync_system(&mut world);
 
     let output = world.get_component::<ClothMeshOutput>(entity).unwrap();
@@ -182,36 +178,17 @@ fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
     let handle = world.resource::<ClothMeshGpuStore>().get(entity).unwrap();
 
     world.set_active(entity, false);
-    world
-        .get_component_mut::<ClothMeshOutput>(entity)
-        .unwrap()
-        .dirty = true;
+    world.get_component_mut::<ClothMeshOutput>(entity).unwrap().dirty = true;
     run_upload_system(&mut world);
 
-    assert_eq!(
-        world.resource::<ClothMeshGpuStore>().get(entity),
-        Some(handle)
-    );
+    assert_eq!(world.resource::<ClothMeshGpuStore>().get(entity), Some(handle));
     assert!(world.resource::<BufferStore>().get(handle).is_ok());
-    assert!(
-        world
-            .get_component::<ClothMeshOutput>(entity)
-            .unwrap()
-            .is_dirty()
-    );
+    assert!(world.get_component::<ClothMeshOutput>(entity).unwrap().is_dirty());
 
     world.set_active(entity, true);
     run_upload_system(&mut world);
-    assert!(
-        !world
-            .get_component::<ClothMeshOutput>(entity)
-            .unwrap()
-            .is_dirty()
-    );
-    assert_eq!(
-        world.resource::<ClothMeshGpuStore>().get(entity),
-        Some(handle)
-    );
+    assert!(!world.get_component::<ClothMeshOutput>(entity).unwrap().is_dirty());
+    assert_eq!(world.resource::<ClothMeshGpuStore>().get(entity), Some(handle));
 
     world.despawn(entity);
     run_upload_system(&mut world);
@@ -252,33 +229,20 @@ fn gpu_upload_drops_the_mesh_override_of_a_disabled_cloth() {
     );
     run_sync_system(&mut world);
     run_upload_system(&mut world);
-    assert!(
-        world
-            .resource::<MeshVertexOverrideStore>()
-            .get(entity)
-            .is_some()
-    );
+    assert!(world.resource::<MeshVertexOverrideStore>().get(entity).is_some());
 
     assert!(world.set_component_enabled::<ClothData>(entity, false));
     run_sync_system(&mut world);
     run_upload_system(&mut world);
     assert!(
-        world
-            .resource::<MeshVertexOverrideStore>()
-            .get(entity)
-            .is_none(),
+        world.resource::<MeshVertexOverrideStore>().get(entity).is_none(),
         "a disabled cloth must leave its mesh undeformed"
     );
 
     assert!(world.set_component_enabled::<ClothData>(entity, true));
     run_sync_system(&mut world);
     run_upload_system(&mut world);
-    assert!(
-        world
-            .resource::<MeshVertexOverrideStore>()
-            .get(entity)
-            .is_some()
-    );
+    assert!(world.resource::<MeshVertexOverrideStore>().get(entity).is_some());
 }
 
 #[test]

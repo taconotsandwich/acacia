@@ -10,9 +10,9 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use acacia_audio::{
-    AudioCaptureFormat, AudioDeviceInfo, AudioFileRecordingOptions, AudioFileRecordingStatus,
-    AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission, AudioInputProcessingMode,
-    AudioInputProcessingOptions, AudioInputProcessingState, BusId,
+    AudioCaptureFormat, AudioDeviceInfo, AudioFileRecordingOptions, AudioFileRecordingStatus, AudioInputMonitorOptions,
+    AudioInputOptions, AudioInputPermission, AudioInputProcessingMode, AudioInputProcessingOptions,
+    AudioInputProcessingState, BusId,
 };
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
 
@@ -151,11 +151,7 @@ fn state_name(state: AudioInputProcessingState) -> &'static str {
 }
 
 /// Everything the document shows.
-pub(super) fn lines(
-    status: &InputStatus,
-    form: &InputForm,
-    note: &str,
-) -> Vec<(&'static str, String)> {
+pub(super) fn lines(status: &InputStatus, form: &InputForm, note: &str) -> Vec<(&'static str, String)> {
     let capabilities = status.capabilities;
     let mut processing = format!(
         "Here: echo cancellation {}, noise suppression {}, automatic gain {}.",
@@ -179,17 +175,16 @@ pub(super) fn lines(
             .find(|input| input.id == *id)
             .map_or(id.as_str(), |input| input.name.as_str())
     });
-    let monitor =
-        capture
-            .and_then(|capture| capture.monitor)
-            .map_or("Monitor off.".to_owned(), |monitor| {
-                let bus = status
-                    .buses
-                    .iter()
-                    .find(|(bus, _)| *bus == monitor.bus)
-                    .map_or("a bus that is gone", |(_, path)| path.as_str());
-                format!("Monitoring on {bus} at {:.2}.", monitor.volume)
-            });
+    let monitor = capture
+        .and_then(|capture| capture.monitor)
+        .map_or("Monitor off.".to_owned(), |monitor| {
+            let bus = status
+                .buses
+                .iter()
+                .find(|(bus, _)| *bus == monitor.bus)
+                .map_or("a bus that is gone", |(_, path)| path.as_str());
+            format!("Monitoring on {bus} at {:.2}.", monitor.volume)
+        });
     vec![
         (
             "input-permission",
@@ -201,15 +196,9 @@ pub(super) fn lines(
         ("input-format", format_line(capture)),
         ("input-counters", counters_line(capture)),
         ("input-monitor", monitor),
-        (
-            "input-record-format",
-            format_name(form.record_format).to_owned(),
-        ),
+        ("input-record-format", format_name(form.record_format).to_owned()),
         ("input-record-state", record_line(status.recording.as_ref())),
-        (
-            "input-bus",
-            form.bus.as_deref().unwrap_or(MASTER_BUS).to_owned(),
-        ),
+        ("input-bus", form.bus.as_deref().unwrap_or(MASTER_BUS).to_owned()),
         ("input-echo", mode_name(form.echo).to_owned()),
         ("input-noise", mode_name(form.noise).to_owned()),
         ("input-gain", mode_name(form.gain).to_owned()),
@@ -262,11 +251,7 @@ fn format_line(capture: Option<&CaptureStatus>) -> String {
     };
     format!(
         "{}: {} Hz, {} channels from the device; {} Hz, {} channels delivered.",
-        format.device_name,
-        format.device_sample_rate,
-        format.device_channels,
-        format.sample_rate,
-        format.channels,
+        format.device_name, format.device_sample_rate, format.device_channels, format.sample_rate, format.channels,
     )
 }
 
@@ -304,11 +289,7 @@ pub struct AudioInputWindow {
     bindings: Bindings,
 }
 
-#[editor_window(
-    id = "acacia-audio.audio-input",
-    title = "Audio Input",
-    category = "Audio"
-)]
+#[editor_window(id = "acacia-audio.audio-input", title = "Audio Input", category = "Audio")]
 impl EditorWindow for AudioInputWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
@@ -354,15 +335,9 @@ impl EditorWindow for AudioInputWindow {
         on_field(gui, "input-latency", |window| &mut window.form.latency)?;
         on_field(gui, "input-buffer", |window| &mut window.form.buffer)?;
         on_field(gui, "input-volume", |window| &mut window.form.volume)?;
-        on_field(gui, "input-monitor-latency", |window| {
-            &mut window.form.monitor_latency
-        })?;
-        on_field(gui, "input-record-name", |window| {
-            &mut window.form.record_name
-        })?;
-        on_field(gui, "input-record-frames", |window| {
-            &mut window.form.record_frames
-        })?;
+        on_field(gui, "input-monitor-latency", |window| &mut window.form.monitor_latency)?;
+        on_field(gui, "input-record-name", |window| &mut window.form.record_name)?;
+        on_field(gui, "input-record-frames", |window| &mut window.form.record_frames)?;
         self.play_subscription = Some(follow_play(&self.playing)?);
         self.worker = Some(spawn_input(|| Box::new(LiveInput), self.playing.clone())?);
         self.refresh();

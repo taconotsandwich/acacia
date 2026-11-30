@@ -4,16 +4,14 @@
 
 use crate::native::{HostRequest, PresentationOperation};
 use crate::ui::{
-    UiBindingId, UiCollectionChangeData, UiCollectionFieldId, UiCollectionId, UiCollectionKeyKind,
-    UiCommandError, UiCommandResult, UiCommandResultValue, UiCommandResultValueData,
-    UiDirectResult, UiDocumentInstanceId, UiElementId, UiLengthPercentageUnit, UiMessage,
-    UiMessageRootKind, UiMessageWriter, UiPresentationCommandData, UiPropertyId,
+    UiBindingId, UiCollectionChangeData, UiCollectionFieldId, UiCollectionId, UiCollectionKeyKind, UiCommandError,
+    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiDocumentInstanceId, UiElementId,
+    UiLengthPercentageUnit, UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommandData, UiPropertyId,
     UiPropertyValueData, UiStateId, UiValueData,
 };
 use crate::{
-    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, EditorGui,
-    EditorPluginSession, EditorWindow, PresentationValue, StyleValue, UiPresentation,
-    editor_window, json,
+    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, EditorGui, EditorPluginSession,
+    EditorWindow, PresentationValue, StyleValue, UiPresentation, editor_window, json,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -55,10 +53,7 @@ fn writes() {
         assert_eq!(state, UiStateId::new(5));
         assert!(ui.set_state(ELEMENT, state, true)?);
         assert!(ui.set_binding("caption", "managed title")?);
-        assert!(ui.apply_bindings(&[
-            BindingWrite::new("first", 3_i64),
-            BindingWrite::new("second", "two"),
-        ])?);
+        assert!(ui.apply_bindings(&[BindingWrite::new("first", 3_i64), BindingWrite::new("second", "two"),])?);
         assert!(ui.replace_collection("rows", &[row(4_i64, "four"), row("text", "text")])?);
         assert!(ui.apply_collection_diff(
             "rows",
@@ -93,15 +88,9 @@ fn refusals() {
     let outcome = (|| {
         let ui = presentation();
         assert!(!ui.set_text(ELEMENT, "refused")?);
-        assert_eq!(
-            ui.last_command_error(),
-            Some(UiCommandError::UnknownElement)
-        );
+        assert_eq!(ui.last_command_error(), Some(UiCommandError::UnknownElement));
         assert!(!ui.set(ELEMENT, WIDTH, &StyleValue::Number(7.0))?);
-        assert_eq!(
-            ui.last_command_error(),
-            Some(UiCommandError::UnknownElement)
-        );
+        assert_eq!(ui.last_command_error(), Some(UiCommandError::UnknownElement));
         assert!(ui.resolve_state("hot").is_err());
         Ok(())
     })();
@@ -113,10 +102,7 @@ fn bad_arguments() {
     let outcome = {
         let ui = presentation();
         assert!(ui.set_number(ELEMENT, f64::NAN).is_err());
-        assert!(
-            ui.set(ELEMENT, WIDTH, &StyleValue::Pixels(f32::INFINITY))
-                .is_err()
-        );
+        assert!(ui.set(ELEMENT, WIDTH, &StyleValue::Pixels(f32::INFINITY)).is_err());
         assert!(ui.set_binding("caption", f64::NAN).is_err());
         assert!(
             ui.replace_collection(
@@ -212,9 +198,7 @@ fn sent_by(host: Host, command: &str) -> Vec<Vec<u8>> {
         }
         _ => panic!("unexpected host call"),
     });
-    session
-        .call("windowOpen", &json!("presentation-writer"))
-        .unwrap();
+    session.call("windowOpen", &json!("presentation-writer")).unwrap();
     session
         .call("windowPresent", &json!({"presentation-writer": 1}))
         .unwrap();
@@ -224,18 +208,13 @@ fn sent_by(host: Host, command: &str) -> Vec<Vec<u8>> {
         .expect("the menu item ran")
         .unwrap();
     GUI.with(|held| held.borrow_mut().take());
-    session
-        .call("windowRetire", &json!("presentation-writer"))
-        .unwrap();
+    session.call("windowRetire", &json!("presentation-writer")).unwrap();
     drop(session);
     let sent = sent.borrow().clone();
     sent.into_iter()
         .filter(|message| {
             !matches!(
-                UiMessage::parse(message)
-                    .unwrap()
-                    .presentation_commands()
-                    .unwrap()[0]
+                UiMessage::parse(message).unwrap().presentation_commands().unwrap()[0]
                     .data()
                     .unwrap(),
                 UiPresentationCommandData::TryGetDocumentInstance(_)
@@ -247,10 +226,7 @@ fn sent_by(host: Host, command: &str) -> Vec<Vec<u8>> {
 #[test]
 fn writes_put_the_canonical_commands_on_the_wire() {
     let sent = sent_by(Host::Takes, "menu:Tests/Presentation Writes");
-    let messages: Vec<UiMessage<'_>> = sent
-        .iter()
-        .map(|message| UiMessage::parse(message).unwrap())
-        .collect();
+    let messages: Vec<UiMessage<'_>> = sent.iter().map(|message| UiMessage::parse(message).unwrap()).collect();
     let commands: Vec<UiPresentationCommandData> = messages
         .iter()
         .map(|message| message.presentation_commands().unwrap()[0].data().unwrap())
@@ -264,10 +240,7 @@ fn writes_put_the_canonical_commands_on_the_wire() {
     let UiPropertyValueData::LengthPercentage(length) = style.value.data().unwrap() else {
         panic!("{:?}", style.value);
     };
-    assert_eq!(
-        (length.value, length.unit),
-        (137.0, UiLengthPercentageUnit::Px)
-    );
+    assert_eq!((length.value, length.unit), (137.0, UiLengthPercentageUnit::Px));
 
     let UiPresentationCommandData::TryClear(clear) = commands[1] else {
         panic!("{:?}", commands[1]);
@@ -305,10 +278,7 @@ fn writes_put_the_canonical_commands_on_the_wire() {
     };
     let updates = messages[6].list(bindings.updates).unwrap();
     assert_eq!(updates[0].binding, UiBindingId::from_name("first"));
-    assert!(matches!(
-        updates[0].value.data().unwrap(),
-        UiValueData::Integer(3)
-    ));
+    assert!(matches!(updates[0].value.data().unwrap(), UiValueData::Integer(3)));
     let UiValueData::Text(second) = updates[1].value.data().unwrap() else {
         panic!("{:?}", updates[1].value);
     };
@@ -349,10 +319,7 @@ fn writes_put_the_canonical_commands_on_the_wire() {
         panic!("{:?}", changes[3]);
     };
     assert_eq!(removed.integer, 4);
-    assert!(matches!(
-        changes[4].data().unwrap(),
-        UiCollectionChangeData::Clear
-    ));
+    assert!(matches!(changes[4].data().unwrap(), UiCollectionChangeData::Clear));
 
     let typed = |index: usize| {
         let UiPresentationCommandData::TrySet(set) = commands[index] else {
@@ -384,26 +351,17 @@ fn a_refused_write_answers_false_and_keeps_its_reason() {
 
 #[test]
 fn values_the_abi_cannot_carry_stop_before_the_host() {
-    assert_eq!(
-        sent_by(Host::Takes, "menu:Tests/Presentation Bad Arguments").len(),
-        0
-    );
+    assert_eq!(sent_by(Host::Takes, "menu:Tests/Presentation Bad Arguments").len(), 0);
 }
 
 #[test]
 fn document_writes_on_an_unmounted_canvas_are_refused() {
-    assert_eq!(
-        sent_by(Host::Unmounted, "menu:Tests/Presentation Unmounted").len(),
-        0
-    );
+    assert_eq!(sent_by(Host::Unmounted, "menu:Tests/Presentation Unmounted").len(), 0);
 }
 
 #[test]
 fn owned_values_convert_from_their_plain_spellings() {
-    assert_eq!(
-        PresentationValue::from("text"),
-        PresentationValue::Text("text".into())
-    );
+    assert_eq!(PresentationValue::from("text"), PresentationValue::Text("text".into()));
     assert_eq!(CollectionKey::from(3_i64), CollectionKey::Integer(3));
     assert_eq!(
         CollectionKey::from("key".to_string()),

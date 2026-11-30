@@ -5,9 +5,7 @@ use crate::snapshot::GraphSnapshot;
 use acacia_core::AssetId;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{
-    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
-};
+use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
@@ -75,12 +73,7 @@ impl Editing {
         true
     }
 
-    pub fn observe(
-        &mut self,
-        snapshot: &UiPresentationSnapshot,
-        session: &SessionHandle,
-        hidden: bool,
-    ) -> bool {
+    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, session: &SessionHandle, hidden: bool) -> bool {
         let Some(draft) = &self.draft else {
             return false;
         };
@@ -96,8 +89,7 @@ impl Editing {
             // The field keeps what was typed while it holds focus, so the
             // discarded draft gives way to the value the document has now.
             let target = &draft.target;
-            if let Some(value) = graph
-                .and_then(|graph| shown(graph, &target.owner, &target.property, target.component))
+            if let Some(value) = graph.and_then(|graph| shown(graph, &target.owner, &target.property, target.component))
             {
                 self.replacements.push((draft.source, value));
             }
@@ -109,9 +101,10 @@ impl Editing {
 
     pub fn preserve(&self, properties: &mut [GraphPropertyProjection]) {
         let Some(draft) = &self.draft else { return };
-        let Some(property) = properties.iter_mut().find(|property| {
-            property.owner_id() == draft.target.owner && property.property == draft.target.property
-        }) else {
+        let Some(property) = properties
+            .iter_mut()
+            .find(|property| property.owner_id() == draft.target.owner && property.property == draft.target.property)
+        else {
             return;
         };
         let value = match draft.target.component {
@@ -135,11 +128,7 @@ impl Editing {
         }
     }
 
-    pub fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let component = match event.authored_id() {
             "graph-property-value" | "graph-property-toggle" => -1,
             "graph-property-0" => 0,
@@ -155,11 +144,7 @@ impl Editing {
             (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
         ) || event.changed() == Some(UiPropertyId::TEXT)
         {
-            if !self
-                .draft
-                .as_ref()
-                .is_some_and(|draft| draft.source == event.source())
-            {
+            if !self.draft.as_ref().is_some_and(|draft| draft.source == event.source()) {
                 let state = session.read();
                 let snapshot = state.snapshot.graph_panel().graph_editor.as_ref()?;
                 let bound = shown(snapshot, owner, property, component)?;
@@ -186,16 +171,10 @@ impl Editing {
             }
             return Some(Ok(()));
         }
-        if !self
-            .draft
-            .as_ref()
-            .is_some_and(|draft| draft.source == event.source())
-        {
+        if !self.draft.as_ref().is_some_and(|draft| draft.source == event.source()) {
             return None;
         }
-        if event.changed() == Some(UiPropertyId::VALUE)
-            && event.authored_id() == "graph-property-toggle"
-        {
+        if event.changed() == Some(UiPropertyId::VALUE) && event.authored_id() == "graph-property-toggle" {
             let UiActionPayloadData::Value(value) = event.payload()? else {
                 return None;
             };
@@ -239,12 +218,7 @@ impl Editing {
 }
 
 /// The text a property's field shows for `component` in `snapshot`.
-fn shown(
-    snapshot: &GraphEditorSnapshot,
-    owner: &str,
-    property: &str,
-    component: i32,
-) -> Option<String> {
+fn shown(snapshot: &GraphEditorSnapshot, owner: &str, property: &str, component: i32) -> Option<String> {
     let projection = crate::graph_surface::project_graph_snapshot(snapshot).ok()?;
     let row = projection
         .properties
@@ -263,11 +237,7 @@ fn commit(draft: Draft, session: &SessionHandle) -> Result<(), String> {
     commit_value(draft.target, draft.value, session)
 }
 
-pub(super) fn commit_value(
-    target: Target,
-    value: String,
-    session: &SessionHandle,
-) -> Result<(), String> {
+pub(super) fn commit_value(target: Target, value: String, session: &SessionHandle) -> Result<(), String> {
     commit_edit(target, session, move |session, target| {
         crate::graph_surface::commands::commit_property(
             session,
@@ -296,9 +266,7 @@ pub(super) fn commit_edit(
                 return Err("The graph changed; the property edit was discarded.".into());
             }
             let result = edit(&mut session, &target);
-            services
-                .render()
-                .refresh_editor(&mut session, &result.refresh_hints);
+            services.render().refresh_editor(&mut session, &result.refresh_hints);
             acacia_editor_ui::actions::result(result)
         })
         .unwrap_or_else(|| Err("Graph services are unavailable".into()))

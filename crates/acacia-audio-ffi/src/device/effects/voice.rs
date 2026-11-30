@@ -4,15 +4,11 @@ use acacia_audio_device::AudioState;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
 
-pub(super) fn mutate(
-    operation: impl FnOnce(&mut AudioState) -> Result<(), AudioError>,
-) -> StatusCode {
+pub(super) fn mutate(operation: impl FnOnce(&mut AudioState) -> Result<(), AudioError>) -> StatusCode {
     change(operation).map_or_else(|status| status, |()| StatusCode::Ok)
 }
 
-fn change<T>(
-    operation: impl FnOnce(&mut AudioState) -> Result<T, AudioError>,
-) -> Result<T, StatusCode> {
+fn change<T>(operation: impl FnOnce(&mut AudioState) -> Result<T, AudioError>) -> Result<T, StatusCode> {
     match write_resource::<AudioState, _>(operation) {
         Ok(result) => result.map_err(super::super::status_from_audio_error),
         Err(_) => {
@@ -22,9 +18,7 @@ fn change<T>(
     }
 }
 
-pub(super) fn read<T>(
-    operation: impl FnOnce(&AudioState) -> Result<T, AudioError>,
-) -> Result<T, StatusCode> {
+pub(super) fn read<T>(operation: impl FnOnce(&AudioState) -> Result<T, AudioError>) -> Result<T, StatusCode> {
     match read_resource_optional::<AudioState, _>(operation) {
         Some(Some(result)) => result.map_err(super::super::status_from_audio_error),
         _ => {
@@ -47,9 +41,7 @@ pub extern "C" fn acacia_audio_voice_add_effect(
     };
     let result = change(|state| {
         let config = DspEffectConfig::for_kind(DspEffectKind::try_from(kind)?)?;
-        state
-            .add_effect(VoiceId(voice), &config)
-            .map(IntoFfi::into_ffi)
+        state.add_effect(VoiceId(voice), &config).map(IntoFfi::into_ffi)
     });
     value::write(out, result)
 }

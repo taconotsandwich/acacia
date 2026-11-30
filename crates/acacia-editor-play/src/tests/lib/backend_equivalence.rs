@@ -81,15 +81,9 @@ fn the_play_child_runs_the_game_on_its_own_loop() {
     let deadline = Instant::now() + Duration::from_secs(10);
     let mut frame = 0;
     while frame < 3 {
-        assert!(
-            Instant::now() < deadline,
-            "the child's loop stalled at frame {frame}"
-        );
+        assert!(Instant::now() < deadline, "the child's loop stalled at frame {frame}");
         std::thread::sleep(Duration::from_millis(5));
-        frame = backend
-            .poll(None)
-            .expect("a running child answers polls")
-            .frame;
+        frame = backend.poll(None).expect("a running child answers polls").frame;
     }
     assert!(
         backend.step(1).is_err(),
@@ -127,9 +121,7 @@ fn the_play_child_protects_saves_with_the_key_the_editor_sees() {
     std::fs::create_dir_all(project.join("settings/player")).unwrap();
     std::fs::write(
         project.join("settings/player/persistence.acaciadata"),
-        format!(
-            "encryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"{key_env}\"\n"
-        ),
+        format!("encryption = \"aes-256-gcm\"\nintegrity = \"hmac-sha256\"\nsecret_key_env = \"{key_env}\"\n"),
     )
     .unwrap();
     let mut backend = spawn_child();
@@ -153,9 +145,7 @@ fn assert_transcripts_agree(in_process: &Transcript, over_ipc: &Transcript) {
         !in_process.steps.is_empty(),
         "the contract suite must record what it drove"
     );
-    if let Some(difference) =
-        backend_contract::difference(("in-process", in_process), ("over IPC", over_ipc))
-    {
+    if let Some(difference) = backend_contract::difference(("in-process", in_process), ("over IPC", over_ipc)) {
         panic!("{difference}");
     }
 }
@@ -178,10 +168,7 @@ fn spawn_child() -> IpcPlayBackend {
 /// resolves one, and both runs are given the same one so that neither side can
 /// differ over where it was pointed.
 fn scratch_project(case: &str) -> PathBuf {
-    let project = std::env::temp_dir().join(format!(
-        "acacia-play-equivalence-{}-{case}",
-        std::process::id()
-    ));
+    let project = std::env::temp_dir().join(format!("acacia-play-equivalence-{}-{case}", std::process::id()));
     std::fs::create_dir_all(&project).expect("a scratch project root must be creatable");
     project
 }

@@ -31,9 +31,7 @@ impl Progress {
 
     fn latest(&self) -> Result<Option<SubmissionId>, GpuError> {
         if self.failed.load(Ordering::Acquire) {
-            return Err(GpuError::Command(
-                self.error.lock().unwrap().as_ref().unwrap().clone(),
-            ));
+            return Err(GpuError::Command(self.error.lock().unwrap().as_ref().unwrap().clone()));
         }
         Ok(SubmissionId::new(self.completed.load(Ordering::Acquire)))
     }
@@ -91,11 +89,7 @@ struct Waiter {
 }
 
 impl Waiter {
-    fn spawn(
-        raw: Arc<dyn RhiDevice>,
-        progress: Arc<Progress>,
-        lost: Arc<AtomicBool>,
-    ) -> std::io::Result<Self> {
+    fn spawn(raw: Arc<dyn RhiDevice>, progress: Arc<Progress>, lost: Arc<AtomicBool>) -> std::io::Result<Self> {
         let (jobs, inbox) = mpsc::channel::<SubmissionId>();
         let thread = thread::Builder::new()
             .name("gpu-submission-completions".into())
@@ -151,10 +145,7 @@ impl GpuDevice {
         {
             return;
         }
-        self.completion.track(
-            Arc::clone(&self.raw),
-            Arc::clone(&self.device_lost),
-            submission,
-        );
+        self.completion
+            .track(Arc::clone(&self.raw), Arc::clone(&self.device_lost), submission);
     }
 }

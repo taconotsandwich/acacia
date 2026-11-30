@@ -1,9 +1,7 @@
 use glam::{Quat, Vec3};
 
 use super::*;
-use crate::{
-    AudioListener, AudioPortal, AudioRoom, ListenerBlend, ListenerState, ReverbZoneBounds,
-};
+use crate::{AudioListener, AudioPortal, AudioRoom, ListenerBlend, ListenerState, ReverbZoneBounds};
 
 const FAR_LEFT: Vec3 = Vec3::new(-4.0, 0.0, 0.0);
 const FAR_RIGHT: Vec3 = Vec3::new(4.0, 0.0, 0.0);
@@ -77,14 +75,8 @@ fn an_emitter_that_cannot_be_placed_is_refused() {
 #[test]
 fn nearest_goes_by_straight_line_and_a_tie_to_the_first() {
     let emitter = emitter(&[FAR_LEFT, FAR_RIGHT], MultiPositionMode::SingleSource);
-    assert_eq!(
-        emitter.nearest_position(Vec3::new(-0.1, 9.0, 0.0)),
-        FAR_LEFT
-    );
-    assert_eq!(
-        emitter.nearest_position(Vec3::new(0.1, 9.0, 0.0)),
-        FAR_RIGHT
-    );
+    assert_eq!(emitter.nearest_position(Vec3::new(-0.1, 9.0, 0.0)), FAR_LEFT);
+    assert_eq!(emitter.nearest_position(Vec3::new(0.1, 9.0, 0.0)), FAR_RIGHT);
     assert_eq!(emitter.nearest_position(Vec3::new(0.0, 9.0, 0.0)), FAR_LEFT);
 }
 
@@ -139,10 +131,7 @@ fn only_multi_source_adds_taps_and_each_listener_names_its_own() {
 fn room(name: &str, center: Vec3) -> AudioRoom {
     AudioRoom {
         name: name.into(),
-        bounds: ReverbZoneBounds::Sphere {
-            center,
-            radius: 4.0,
-        },
+        bounds: ReverbZoneBounds::Sphere { center, radius: 4.0 },
         priority: 0,
         reverb_bus: None,
         reverb_level: 1.0,
@@ -186,13 +175,7 @@ fn a_position_in_another_room_is_heard_along_that_rooms_route() {
 
     // With no way through, that position is silent and needs no tap.
     let walled_off = RoomGraph::new(&[(&hall, hall.bounds), (&kitchen, kitchen.bounds)], &[]);
-    assert_eq!(
-        walled_off
-            .path(in_kitchen, listener, &settings())
-            .unwrap()
-            .gain,
-        0.0
-    );
+    assert_eq!(walled_off.path(in_kitchen, listener, &settings()).unwrap().gain, 0.0);
     let mut taps = Vec::new();
     walled_off.emitter_taps(voice, &multi, 0, listener, &settings(), &mut taps);
     assert!(taps.is_empty());
@@ -246,10 +229,7 @@ mod descriptors {
 
         let loaded = world.spawn();
         (descriptor.deserialize_fn)(&mut world, loaded, &encoded).unwrap();
-        assert_eq!(
-            *world.get_component::<MultiPositionEmitter>(loaded).unwrap(),
-            value
-        );
+        assert_eq!(*world.get_component::<MultiPositionEmitter>(loaded).unwrap(), value);
     }
 
     #[test]

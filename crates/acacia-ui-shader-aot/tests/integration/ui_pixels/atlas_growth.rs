@@ -13,10 +13,8 @@ use {
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
-    acacia_ui_mount::systems::layout::ui_layout_system,
-    acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
@@ -40,8 +38,7 @@ fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
                 ..Default::default()
             });
             let canvas = app.world.spawn();
-            app.world
-                .add_component(canvas, GlobalTransform2D::identity());
+            app.world.add_component(canvas, GlobalTransform2D::identity());
             let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
             let compiled = acacia_ui_compiler::compile_ui_document(
                 "atlas-growth.html",
@@ -75,12 +72,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     face_camera: false,
                 },
             );
-            app.world
-                .resource_mut::<UiDocumentStore>()
-                .insert(canvas, state);
+            app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
             let label = app.world.spawn();
-            app.world
-                .add_component(label, GlobalTransform2D::identity());
+            app.world.add_component(label, GlobalTransform2D::identity());
             app.world.add_component(
                 label,
                 TextRenderer {
@@ -111,8 +105,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
             if growth_frames > 0 {
                 let growth = app.world.spawn();
-                app.world
-                    .add_component(growth, GlobalTransform2D::identity());
+                app.world.add_component(growth, GlobalTransform2D::identity());
                 app.world.add_component(
                     growth,
                     TextRenderer {
@@ -171,12 +164,8 @@ fn atlas_growth_preserves_dom_generated_and_world_text_pixels_on_current_and_cac
             .iter()
             .zip(actual.as_chunks::<4>().0)
             .enumerate()
-            .filter(|(_, (before, after))| {
-                before.iter().zip(*after).any(|(a, b)| a.abs_diff(*b) > 1)
-            })
-            .map(|(index, (before, after))| {
-                (index % SIZE as usize, index / SIZE as usize, before, after)
-            })
+            .filter(|(_, (before, after))| before.iter().zip(*after).any(|(a, b)| a.abs_diff(*b) > 1))
+            .map(|(index, (before, after))| (index % SIZE as usize, index / SIZE as usize, before, after))
             .collect();
         assert!(
             baseline

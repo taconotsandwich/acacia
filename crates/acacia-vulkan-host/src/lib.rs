@@ -27,9 +27,9 @@ impl VideoQueueFamily {
 }
 
 pub fn has_extension(properties: &[vk::ExtensionProperties], name: &CStr) -> bool {
-    properties.iter().any(
-        |property| matches!(property.extension_name_as_c_str(), Ok(candidate) if candidate == name),
-    )
+    properties
+        .iter()
+        .any(|property| matches!(property.extension_name_as_c_str(), Ok(candidate) if candidate == name))
 }
 
 /// Whether the video queue's dependencies are available: Vulkan 1.3, or
@@ -43,10 +43,7 @@ pub fn video_queue_dependencies_available(api_version: u32, synchronization2: bo
 /// # Safety
 ///
 /// `physical_device` must belong to the live Vulkan 1.1 `instance`.
-pub unsafe fn has_av1_video_decode_queue(
-    instance: &ash::Instance,
-    physical_device: vk::PhysicalDevice,
-) -> bool {
+pub unsafe fn has_av1_video_decode_queue(instance: &ash::Instance, physical_device: vk::PhysicalDevice) -> bool {
     // SAFETY: the physical device belongs to this live Vulkan 1.1 instance,
     // per the caller's contract.
     unsafe { video_queue_families(instance, physical_device) }
@@ -65,8 +62,7 @@ pub unsafe fn video_queue_families(
     physical_device: vk::PhysicalDevice,
 ) -> Vec<VideoQueueFamily> {
     // SAFETY: the physical device belongs to this live Vulkan 1.1 instance.
-    let count =
-        unsafe { instance.get_physical_device_queue_family_properties2_len(physical_device) };
+    let count = unsafe { instance.get_physical_device_queue_family_properties2_len(physical_device) };
     let mut video = vec![vk::QueueFamilyVideoPropertiesKHR::default(); count];
     let queue_properties = {
         let mut roots = video
@@ -75,9 +71,7 @@ pub unsafe fn video_queue_families(
             .collect::<Vec<_>>();
         // SAFETY: every output root and video pNext node is initialized and
         // lives until this synchronous query returns.
-        unsafe {
-            instance.get_physical_device_queue_family_properties2(physical_device, &mut roots)
-        };
+        unsafe { instance.get_physical_device_queue_family_properties2(physical_device, &mut roots) };
         roots
             .iter()
             .map(|root| root.queue_family_properties)
@@ -162,11 +156,7 @@ pub unsafe fn query_av1_video_capabilities(
     // video decode extension, so each node of both chains is a valid structure
     // for the query, and the nodes stay alive until it returns.
     let result = unsafe {
-        (video_queue.fp().get_physical_device_video_capabilities_khr)(
-            physical_device,
-            &profile,
-            &mut capabilities,
-        )
+        (video_queue.fp().get_physical_device_video_capabilities_khr)(physical_device, &profile, &mut capabilities)
     };
     if result != vk::Result::SUCCESS {
         return Err(result);

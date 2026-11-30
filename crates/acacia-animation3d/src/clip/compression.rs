@@ -92,19 +92,15 @@ impl ClipCompressionSettings {
     }
 
     pub fn validate(&self) -> Result<(), ClipCompressionError> {
-        let transform =
-            |path: &str, bounds: TransformErrorBounds| -> Result<(), ClipCompressionError> {
-                limit(&format!("{path}.translation"), bounds.translation)?;
-                limit(&format!("{path}.rotation_radians"), bounds.rotation_radians)?;
-                limit(&format!("{path}.scale"), bounds.scale)
-            };
+        let transform = |path: &str, bounds: TransformErrorBounds| -> Result<(), ClipCompressionError> {
+            limit(&format!("{path}.translation"), bounds.translation)?;
+            limit(&format!("{path}.rotation_radians"), bounds.rotation_radians)?;
+            limit(&format!("{path}.scale"), bounds.scale)
+        };
         transform("default_transform", self.default_transform)?;
         limit("default_morph", self.default_morph)?;
         limit("root_motion.translation", self.root_motion.translation)?;
-        limit(
-            "root_motion.rotation_radians",
-            self.root_motion.rotation_radians,
-        )?;
+        limit("root_motion.rotation_radians", self.root_motion.rotation_radians)?;
         for (bone, bounds) in &self.bone_tracks {
             transform(&format!("bone_tracks[\"{bone}\"]"), *bounds)?;
         }
@@ -152,16 +148,12 @@ impl ResolvedClipCompression {
     ) -> Result<(), ClipCompressionError> {
         for (bone, (name, _)) in &self.bone_tracks {
             if !has_bone(*bone) {
-                return Err(ClipCompressionError::UnknownTrack(format!(
-                    "bone \"{name}\""
-                )));
+                return Err(ClipCompressionError::UnknownTrack(format!("bone \"{name}\"")));
             }
         }
         for (track, (key, _)) in &self.morph_tracks {
             if !has_morph(track) {
-                return Err(ClipCompressionError::UnknownTrack(format!(
-                    "morph \"{key}\""
-                )));
+                return Err(ClipCompressionError::UnknownTrack(format!("morph \"{key}\"")));
             }
         }
         Ok(())
@@ -191,13 +183,9 @@ pub enum ClipCompressionError {
         "invalid morph compression key \"{0}\": expected `target` or `bone/target`, where `\\` escapes `/` and `\\` inside a name"
     )]
     InvalidMorphKey(String),
-    #[error(
-        "clip compression setting {setting} names bone \"{bone}\", which the skeleton does not have"
-    )]
+    #[error("clip compression setting {setting} names bone \"{bone}\", which the skeleton does not have")]
     UnknownBone { setting: String, bone: String },
-    #[error(
-        "clip compression setting {setting} names bone \"{bone}\", which the skeleton has more than once"
-    )]
+    #[error("clip compression setting {setting} names bone \"{bone}\", which the skeleton has more than once")]
     AmbiguousBone { setting: String, bone: String },
     #[error("clip compression setting refers to absent track {0}")]
     UnknownTrack(String),
@@ -224,20 +212,14 @@ fn curve<T: CurveValue>(
 ) -> Result<AnimationCurve<T>, ClipCompressionError> {
     source
         .compressed(error)
-        .map_err(|source| ClipCompressionError::Curve {
-            track: path,
-            source,
-        })
+        .map_err(|source| ClipCompressionError::Curve { track: path, source })
 }
 
 impl AnimationClip3D {
     /// Bake a lossless authored clip into the same runtime clip type. Metadata,
     /// absent channels, and event times are preserved; source data is immutable.
     #[cfg(any(feature = "authoring", test))]
-    pub fn compressed(
-        &self,
-        settings: &ResolvedClipCompression,
-    ) -> Result<Self, ClipCompressionError> {
+    pub fn compressed(&self, settings: &ResolvedClipCompression) -> Result<Self, ClipCompressionError> {
         self.validate_tracks()?;
         let source = self.tracks.resident()?;
         settings.require_tracks(

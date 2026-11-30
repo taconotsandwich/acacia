@@ -3,10 +3,7 @@ use std::{
     sync::{Arc, atomic::Ordering},
 };
 
-use acacia_rhi::{
-    BufferReadback, BufferUsages, BufferVisit, PollMode, RhiError, RhiFuture, RhiResult,
-    SubmissionId,
-};
+use acacia_rhi::{BufferReadback, BufferUsages, BufferVisit, PollMode, RhiError, RhiFuture, RhiResult, SubmissionId};
 
 use super::{
     device::{VulkanDevice, lock},
@@ -35,10 +32,7 @@ impl VulkanDevice {
         })
     }
 
-    fn prepare_readback(
-        &self,
-        request: &BufferReadback,
-    ) -> RhiResult<(Arc<NativeBuffer>, ReadbackSpan, SubmissionId)> {
+    fn prepare_readback(&self, request: &BufferReadback) -> RhiResult<(Arc<NativeBuffer>, ReadbackSpan, SubmissionId)> {
         let buffer = Arc::clone(lock(&self.buffers).get(request.buffer)?);
         let span = readback_span(&request.range, buffer.descriptor.size)?;
         if !buffer.descriptor.usage.contains(BufferUsages::MAP_READ) {
@@ -98,10 +92,7 @@ fn readback_span(range: &Range<u64>, buffer_size: u64) -> RhiResult<ReadbackSpan
     Ok(ReadbackSpan { offset, length })
 }
 
-fn validate_submitted_after(
-    after: SubmissionId,
-    latest_submitted: Option<SubmissionId>,
-) -> RhiResult<()> {
+fn validate_submitted_after(after: SubmissionId, latest_submitted: Option<SubmissionId>) -> RhiResult<()> {
     if latest_submitted.is_none_or(|latest| after > latest) {
         return Err(RhiError::InvalidDescriptor {
             object: "buffer readback",
@@ -111,15 +102,8 @@ fn validate_submitted_after(
     Ok(())
 }
 
-fn visit_buffer_bytes(
-    buffer: &NativeBuffer,
-    span: ReadbackSpan,
-    visit: &mut dyn FnMut(&[u8]),
-) -> RhiResult<()> {
-    let allocation = buffer
-        .allocation
-        .as_ref()
-        .expect("buffer allocation is bound");
+fn visit_buffer_bytes(buffer: &NativeBuffer, span: ReadbackSpan, visit: &mut dyn FnMut(&[u8])) -> RhiResult<()> {
+    let allocation = buffer.allocation.as_ref().expect("buffer allocation is bound");
     // SAFETY: MAP_READ required host-visible memory. The caller holds api_gate and saw every
     // submission that used the buffer complete, so no queue access or direct write overlaps.
     // VMA maps this allocation and aligns invalidation without touching neighboring allocations.

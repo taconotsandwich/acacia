@@ -174,10 +174,7 @@ impl<P> RecordedStreamEvent<P> {
     pub fn header(&self) -> CaptureEventHeader {
         let mut values = [0; 8];
         let kind = match self {
-            Self::Claim {
-                generation,
-                consumed,
-            } => {
+            Self::Claim { generation, consumed } => {
                 values[..2].copy_from_slice(&[*generation, *consumed]);
                 1
             }
@@ -190,11 +187,7 @@ impl<P> RecordedStreamEvent<P> {
                 generation,
                 consumed,
             } => {
-                values[..3].copy_from_slice(&[
-                    changed.map_or(0, |value| 1 + u64::from(value)),
-                    *generation,
-                    *consumed,
-                ]);
+                values[..3].copy_from_slice(&[changed.map_or(0, |value| 1 + u64::from(value)), *generation, *consumed]);
                 3
             }
             Self::Rate {
@@ -240,10 +233,7 @@ impl<P> RecordedStreamEvent<P> {
                 ]);
                 5
             }
-            Self::Cursor {
-                generation,
-                consumed,
-            } => {
+            Self::Cursor { generation, consumed } => {
                 values[..2].copy_from_slice(&[*generation, *consumed]);
                 6
             }
@@ -321,9 +311,7 @@ impl RecordedStream {
             || self.capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
             || self.decoded_capacity_frames == 0
             || self.decoded_capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
-            || self
-                .claimed_cursor
-                .is_some_and(|cursor| cursor.generation >= 1 << 62)
+            || self.claimed_cursor.is_some_and(|cursor| cursor.generation >= 1 << 62)
         {
             return Err(invalid("invalid recorded stream format"));
         }

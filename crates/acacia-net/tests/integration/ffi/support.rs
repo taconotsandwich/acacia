@@ -39,61 +39,33 @@ pub(super) unsafe extern "C" fn accept_bounded_join_ticket(
 pub(super) fn call_message_type_id_from_path(path: &[u8], out: &mut u64) -> u32 {
     // SAFETY: `path` is readable for exactly the checked length for the duration of this
     // synchronous call.
-    unsafe {
-        ffi::acacia_net_message_type_id_from_path(
-            input_ptr(path),
-            ffi_len(path.len()),
-            Out::from(out),
-        )
-    }
+    unsafe { ffi::acacia_net_message_type_id_from_path(input_ptr(path), ffi_len(path.len()), Out::from(out)) }
 }
 
 pub(super) fn call_message_type_id_from_path_over_cap(path: &[u8], out: &mut u64) -> u32 {
     const OVER_CAP_LEN: i32 = 1_000_000;
     // SAFETY: the deliberately oversized length is rejected before the entry point reads
     // `path`.
-    unsafe {
-        ffi::acacia_net_message_type_id_from_path(input_ptr(path), OVER_CAP_LEN, Out::from(out))
-    }
+    unsafe { ffi::acacia_net_message_type_id_from_path(input_ptr(path), OVER_CAP_LEN, Out::from(out)) }
 }
 
-pub(super) fn call_broadcast_oversized_without_payload(
-    type_id: u64,
-    channel: u8,
-    payload_len: usize,
-) -> u32 {
+pub(super) fn call_broadcast_oversized_without_payload(type_id: u64, channel: u8, payload_len: usize) -> u32 {
     assert!(payload_len > acacia_net::MAX_APPLICATION_PAYLOAD_BYTES);
     // SAFETY: an above-ceiling length is rejected before the entry point examines the null
     // payload pointer; the checked length is representable by the FFI.
-    unsafe {
-        ffi::acacia_net_broadcast_bytes(type_id, channel, std::ptr::null(), ffi_len(payload_len))
-    }
+    unsafe { ffi::acacia_net_broadcast_bytes(type_id, channel, std::ptr::null(), ffi_len(payload_len)) }
 }
 
 pub(super) fn call_connections(connections: &mut [u64], count: &mut i32) -> u32 {
     // SAFETY: `connections` is writable for exactly the checked capacity and outlives this
     // synchronous call.
-    unsafe {
-        ffi::acacia_net_connections(
-            connections.as_mut_ptr(),
-            ffi_len(connections.len()),
-            Out::from(count),
-        )
-    }
+    unsafe { ffi::acacia_net_connections(connections.as_mut_ptr(), ffi_len(connections.len()), Out::from(count)) }
 }
 
 pub(super) fn call_send_bytes(connection: u64, type_id: u64, channel: u8, payload: &[u8]) -> u32 {
     // SAFETY: `payload` is readable for exactly the checked length and outlives the
     // synchronous send call.
-    unsafe {
-        ffi::acacia_net_send_bytes(
-            connection,
-            type_id,
-            channel,
-            input_ptr(payload),
-            ffi_len(payload.len()),
-        )
-    }
+    unsafe { ffi::acacia_net_send_bytes(connection, type_id, channel, input_ptr(payload), ffi_len(payload.len())) }
 }
 
 pub(super) fn call_inbox_len(type_id: u64, out: &mut i32) -> u32 {
@@ -144,15 +116,7 @@ pub(super) fn call_session_status(status: &mut FfiSessionStatus) -> u32 {
 pub(super) fn call_rpc_send(type_id: u64, target_kind: u8, target: u64, payload: &[u8]) -> u32 {
     // SAFETY: `payload` is either represented canonically as null plus zero or is readable
     // for exactly the checked length for the duration of the synchronous call.
-    unsafe {
-        ffi::acacia_net_rpc_send(
-            type_id,
-            target_kind,
-            target,
-            input_ptr(payload),
-            ffi_len(payload.len()),
-        )
-    }
+    unsafe { ffi::acacia_net_rpc_send(type_id, target_kind, target, input_ptr(payload), ffi_len(payload.len())) }
 }
 
 pub(super) fn call_local_client_id(id: &mut u64) -> u32 {
@@ -175,19 +139,10 @@ pub(super) fn call_ecs_ir_outbound_next_len(out: &mut i32) -> u32 {
     ffi::acacia_net_ecs_ir_outbound_next_len(Out::from(out))
 }
 
-pub(super) fn call_ecs_ir_outbound_lease(
-    lease: &mut FfiReplicationBridgeLease,
-    payload: &mut [u8],
-) -> u32 {
+pub(super) fn call_ecs_ir_outbound_lease(lease: &mut FfiReplicationBridgeLease, payload: &mut [u8]) -> u32 {
     // SAFETY: `payload` is writable for exactly its checked capacity and remains live through
     // the call.
-    unsafe {
-        ffi::acacia_net_ecs_ir_outbound_lease(
-            Out::from(lease),
-            output_ptr(payload),
-            ffi_len(payload.len()),
-        )
-    }
+    unsafe { ffi::acacia_net_ecs_ir_outbound_lease(Out::from(lease), output_ptr(payload), ffi_len(payload.len())) }
 }
 
 pub(super) fn call_ecs_ir_push_inbound(peer: u64, payload: &[u8]) -> u32 {
@@ -257,10 +212,7 @@ pub(super) fn call_quic_connect_pinned_certificate_authenticated(
 }
 
 #[cfg(feature = "quic")]
-pub(super) fn call_quic_listen_with_overlong_address(
-    address: &[u8],
-    validator_lease: &mut u64,
-) -> u32 {
+pub(super) fn call_quic_listen_with_overlong_address(address: &[u8], validator_lease: &mut u64) -> u32 {
     const OVER_CAP_LEN: i32 = 1_000_000;
     // SAFETY: the deliberately oversized address length is rejected before the entry point
     // reads `address`; absent credentials are null-plus-zero.
@@ -330,12 +282,9 @@ pub(super) fn read_error() -> String {
     if len <= 1 {
         return String::new();
     }
-    std::str::from_utf8(&buf[..len as usize - 1])
-        .unwrap()
-        .to_owned()
+    std::str::from_utf8(&buf[..len as usize - 1]).unwrap().to_owned()
 }
 
 pub(super) fn event_detail(event: &FfiNetEvent) -> &str {
-    std::str::from_utf8(&event.detail[..event.detail_len as usize])
-        .expect("FFI event detail must be valid UTF-8")
+    std::str::from_utf8(&event.detail[..event.detail_len as usize]).expect("FFI event detail must be valid UTF-8")
 }

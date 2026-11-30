@@ -68,12 +68,7 @@ pub(super) fn attach(command: &mut AudioCommand, buffer: &Arc<InputCaptureBuffer
         AudioCommand::ReplaceSourceGraph { replacement, .. } => {
             trace_graph(replacement.renderer_mut(), Some(buffer));
         }
-        AudioCommand::PlayStream {
-            stream, release, ..
-        }
-        | AudioCommand::ReplaceStream {
-            stream, release, ..
-        } => {
+        AudioCommand::PlayStream { stream, release, .. } | AudioCommand::ReplaceStream { stream, release, .. } => {
             stream.capture_reads(StreamTrace::capture(buffer));
             if let Some(release) = release {
                 release.capture_reads(StreamTrace::capture(buffer));
@@ -106,12 +101,7 @@ pub(super) fn detach(command: &mut AudioCommand) {
         AudioCommand::ReplaceSourceGraph { replacement, .. } => {
             trace_graph(replacement.renderer_mut(), None);
         }
-        AudioCommand::PlayStream {
-            stream, release, ..
-        }
-        | AudioCommand::ReplaceStream {
-            stream, release, ..
-        } => {
+        AudioCommand::PlayStream { stream, release, .. } | AudioCommand::ReplaceStream { stream, release, .. } => {
             stream.clear_capture_reads();
             if let Some(release) = release {
                 release.clear_capture_reads();

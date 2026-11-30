@@ -118,10 +118,8 @@ impl OnsetOptions {
             ..Default::default()
         };
         spectrum_options.validate(sample_rate)?;
-        let history = (f64::from(options.history_ms) * f64::from(sample_rate)
-            / 1000.0
-            / options.hop_size as f64)
-            .ceil() as usize;
+        let history =
+            (f64::from(options.history_ms) * f64::from(sample_rate) / 1000.0 / options.hop_size as f64).ceil() as usize;
         if !(1..=4096).contains(&history) {
             return Err(AudioError::InvalidParameter {
                 name: "history_ms",
@@ -203,18 +201,11 @@ impl AudioAnalyzer for OnsetAnalyzer {
             return;
         }
         let reset = self.shared.reset.swap(false, Ordering::AcqRel);
-        let reset = self.detector.recording.observe(
-            samples.len(),
-            channels,
-            sample_rate,
-            start_sample,
-            reset,
-        );
-        if reset
-            || self
-                .next_sample
-                .is_some_and(|sample| sample != start_sample)
-        {
+        let reset = self
+            .detector
+            .recording
+            .observe(samples.len(), channels, sample_rate, start_sample, reset);
+        if reset || self.next_sample.is_some_and(|sample| sample != start_sample) {
             self.next_sample = Some(start_sample);
             self.reset();
         }
@@ -222,13 +213,10 @@ impl AudioAnalyzer for OnsetAnalyzer {
             self.detector.set_start(start_sample);
         }
         let detector = &mut self.detector;
-        self.spectrum.analyze_with(
-            samples,
-            channels,
-            sample_rate,
-            start_sample,
-            |magnitudes, rms, end| detector.push(magnitudes, rms, end),
-        );
+        self.spectrum
+            .analyze_with(samples, channels, sample_rate, start_sample, |magnitudes, rms, end| {
+                detector.push(magnitudes, rms, end)
+            });
         self.next_sample = Some(start_sample.saturating_add((samples.len() / channels) as u64));
     }
 
@@ -245,24 +233,16 @@ impl AudioAnalyzer for OnsetAnalyzer {
     fn recording(&self) -> Option<&dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&self.detector.recording)
     }
-    fn recording_mut(
-        &mut self,
-    ) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
+    fn recording_mut(&mut self) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         Some(&mut self.detector.recording)
     }
     fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(
-        &mut self,
-        input: &[u8],
-    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
 }

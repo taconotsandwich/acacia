@@ -1,7 +1,4 @@
-use acacia_rhi::{
-    BufferBindingType, RhiError, RhiResult, StorageTextureAccess, TextureFormat,
-    TextureViewDimension,
-};
+use acacia_rhi::{BufferBindingType, RhiError, RhiResult, StorageTextureAccess, TextureFormat, TextureViewDimension};
 
 use crate::{WgpuBackendAbi, formats::texture_format};
 
@@ -100,10 +97,8 @@ pub(crate) fn reflect_entry_interfaces(
                     continue;
                 }
                 if variable.space == naga::AddressSpace::WorkGroup {
-                    workgroup_memory_size = add_workgroup_memory_size(
-                        workgroup_memory_size,
-                        layouter[variable.ty].size,
-                    )?;
+                    workgroup_memory_size =
+                        add_workgroup_memory_size(workgroup_memory_size, layouter[variable.ty].size)?;
                 }
                 let Some(binding) = variable.binding else {
                     continue;
@@ -159,11 +154,7 @@ fn reflect_binding(
     let inner = &module.types[ty].inner;
     let ty = match *inner {
         naga::TypeInner::Sampler { comparison } => ShaderBindingType::Sampler { comparison },
-        naga::TypeInner::Image {
-            dim,
-            arrayed,
-            class,
-        } => reflect_image(dim, arrayed, class)?,
+        naga::TypeInner::Image { dim, arrayed, class } => reflect_image(dim, arrayed, class)?,
         _ => {
             let ty = match variable.space {
                 naga::AddressSpace::Uniform => BufferBindingType::Uniform,
@@ -219,17 +210,12 @@ fn reflect_image(
             view_dimension,
         },
         naga::ImageClass::External => {
-            return Err(rejected(
-                "WGSL external textures are unsupported by the RHI",
-            ));
+            return Err(rejected("WGSL external textures are unsupported by the RHI"));
         }
     })
 }
 
-fn view_dimension(
-    dimension: naga::ImageDimension,
-    arrayed: bool,
-) -> RhiResult<TextureViewDimension> {
+fn view_dimension(dimension: naga::ImageDimension, arrayed: bool) -> RhiResult<TextureViewDimension> {
     match (dimension, arrayed) {
         (naga::ImageDimension::D1, false) => Ok(TextureViewDimension::D1),
         (naga::ImageDimension::D2, false) => Ok(TextureViewDimension::D2),
@@ -242,8 +228,7 @@ fn view_dimension(
 }
 
 fn storage_access(access: naga::StorageAccess) -> RhiResult<StorageTextureAccess> {
-    const LOAD_STORE: naga::StorageAccess =
-        naga::StorageAccess::LOAD.union(naga::StorageAccess::STORE);
+    const LOAD_STORE: naga::StorageAccess = naga::StorageAccess::LOAD.union(naga::StorageAccess::STORE);
     if access.contains(naga::StorageAccess::ATOMIC) {
         Ok(StorageTextureAccess::Atomic)
     } else {
@@ -324,9 +309,7 @@ fn add_workgroup_memory_size(total: u32, additional: u32) -> RhiResult<u32> {
 }
 
 fn rejected(reason: impl Into<String>) -> RhiError {
-    RhiError::ShaderRejected {
-        reason: reason.into(),
-    }
+    RhiError::ShaderRejected { reason: reason.into() }
 }
 
 #[cfg(test)]

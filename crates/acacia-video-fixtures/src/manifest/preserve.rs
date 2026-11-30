@@ -30,18 +30,11 @@ impl PreservedEntries {
                 return Ok(Self::default());
             }
             Err(error) => {
-                return Err(format!(
-                    "read existing fixture manifest {}: {error}",
-                    path.display()
-                ));
+                return Err(format!("read existing fixture manifest {}: {error}", path.display()));
             }
         };
-        let manifest: Value = serde_json::from_str(&source).map_err(|error| {
-            format!(
-                "parse existing fixture manifest {}: {error}",
-                path.display()
-            )
-        })?;
+        let manifest: Value = serde_json::from_str(&source)
+            .map_err(|error| format!("parse existing fixture manifest {}: {error}", path.display()))?;
         check_schema(&manifest)?;
         Ok(Self {
             fixtures: preserve_absent_entries(
@@ -68,11 +61,7 @@ pub(super) fn write_entry(json: &mut String, entry: &Value, comma: bool) -> Resu
         writeln!(
             json,
             "    {line}{}",
-            if comma && index + 1 == lines.len() {
-                ","
-            } else {
-                ""
-            }
+            if comma && index + 1 == lines.len() { "," } else { "" }
         )
         .expect("write to String");
     }
@@ -100,10 +89,7 @@ fn preserve_absent_entries<'a>(
         .ok_or_else(|| format!("existing fixture manifest {section} is not an array"))?;
     let mut preserved = Vec::new();
     for file in files {
-        let Some(entry) = entries
-            .iter()
-            .find(|entry| entry["file"].as_str() == Some(file))
-        else {
+        let Some(entry) = entries.iter().find(|entry| entry["file"].as_str() == Some(file)) else {
             continue;
         };
         let expected_hash = entry["sha256"]

@@ -7,9 +7,9 @@ use thiserror::Error;
 use acacia_script_fields::field_map::SerializedTypeOwnerKind;
 use acacia_script_fields::reference_table::GCHandle;
 use acacia_script_fields::reference_table::{
-    AdoptedReference, CollectedReference, DetachedReferenceNode, ReferenceId,
-    ReferenceMutationPatch, ReferenceMutationSource, ReferenceOwnerId, ReferencePayload,
-    ReferenceRoot, ReferenceSchema, ReferenceTableError, ScriptReferenceTable,
+    AdoptedReference, CollectedReference, DetachedReferenceNode, ReferenceId, ReferenceMutationPatch,
+    ReferenceMutationSource, ReferenceOwnerId, ReferencePayload, ReferenceRoot, ReferenceSchema, ReferenceTableError,
+    ScriptReferenceTable,
 };
 
 const DIGEST_NONZERO_FALLBACK: u64 = 0xa5a5_5a5a_d3c4_b2e1;
@@ -202,8 +202,7 @@ impl PreparedReferenceTransaction {
         let base_owner = live.owner();
         let base_revision = live.revision();
         let mut staged_table = live.staged_snapshot();
-        let mutation =
-            staged_table.apply_mutation(source, script_payload, patches, nodes, external_owner)?;
+        let mutation = staged_table.apply_mutation(source, script_payload, patches, nodes, external_owner)?;
         let source_payload = mutation.payload().clone();
         let adoptions = map_adoptions(staged_table.owner(), mutation.adopted())?;
         let retirements = Vec::new();
@@ -238,8 +237,7 @@ impl PreparedReferenceTransaction {
         let mut staged_table = ScriptReferenceTable::new(schema);
         staged_table.bind_entity(entity)?;
         let base_owner = staged_table.owner();
-        let mutation =
-            staged_table.apply_mutation(source, Some(script_payload), patches, nodes, None)?;
+        let mutation = staged_table.apply_mutation(source, Some(script_payload), patches, nodes, None)?;
         let source_payload = mutation.payload().clone();
         let adoptions = map_adoptions(staged_table.owner(), mutation.adopted())?;
         let retirements = Vec::new();
@@ -304,10 +302,7 @@ impl PreparedReferenceTransaction {
         &self.retirements
     }
 
-    pub fn stage_mark_and_sweep(
-        &mut self,
-        roots: &[ReferenceRoot],
-    ) -> Result<(), PreparedTransactionError> {
+    pub fn stage_mark_and_sweep(&mut self, roots: &[ReferenceRoot]) -> Result<(), PreparedTransactionError> {
         if self.state != PreparedTransactionState::Prepared {
             return Err(PreparedTransactionError::PlanAlreadyFetched);
         }
@@ -316,10 +311,7 @@ impl PreparedReferenceTransaction {
         }
         let owner = self.staged_table.owner();
         let collected = self.staged_table.mark_and_sweep(roots)?;
-        let collected_ids = collected
-            .iter()
-            .map(|entry| entry.id().get())
-            .collect::<BTreeSet<_>>();
+        let collected_ids = collected.iter().map(|entry| entry.id().get()).collect::<BTreeSet<_>>();
         self.adoptions
             .retain(|adoption| !collected_ids.contains(&adoption.reference_id));
         self.retirements = map_retirements(owner, &collected, RetirementReason::Sweep);
@@ -358,13 +350,12 @@ impl PreparedReferenceTransaction {
         if plan_digest != self.digest {
             return Err(PreparedTransactionError::PlanDigestMismatch);
         }
-        let actual_retirement_count =
-            usize::try_from(validated_retirement_count).map_err(|_| {
-                PreparedTransactionError::RetirementCountMismatch {
-                    expected: self.retirements.len(),
-                    actual: usize::MAX,
-                }
-            })?;
+        let actual_retirement_count = usize::try_from(validated_retirement_count).map_err(|_| {
+            PreparedTransactionError::RetirementCountMismatch {
+                expected: self.retirements.len(),
+                actual: usize::MAX,
+            }
+        })?;
         if actual_retirement_count != self.retirements.len() {
             return Err(PreparedTransactionError::RetirementCountMismatch {
                 expected: self.retirements.len(),
@@ -399,12 +390,7 @@ impl PreparedReferenceTransaction {
             digest: self.digest,
             retirement_digest: self.retirement_digest,
         };
-        validated.validate_commit(
-            plan_digest,
-            retirement_digest,
-            validated_retirement_count,
-            handles,
-        )?;
+        validated.validate_commit(plan_digest, retirement_digest, validated_retirement_count, handles)?;
         Ok(validated)
     }
 
@@ -431,9 +417,7 @@ impl PreparedReferenceTransaction {
         Ok((committed, self.source_payload))
     }
 
-    pub fn into_new_table(
-        self,
-    ) -> Result<(ScriptReferenceTable, ReferencePayload), PreparedTransactionError> {
+    pub fn into_new_table(self) -> Result<(ScriptReferenceTable, ReferencePayload), PreparedTransactionError> {
         if self.state != PreparedTransactionState::Ready {
             return Err(PreparedTransactionError::PlanNotReady);
         }
@@ -443,10 +427,7 @@ impl PreparedReferenceTransaction {
         Ok((self.staged_table, self.source_payload))
     }
 
-    fn install_adoption_handles(
-        &mut self,
-        handles: &[PreparedCommitHandle],
-    ) -> Result<(), PreparedTransactionError> {
+    fn install_adoption_handles(&mut self, handles: &[PreparedCommitHandle]) -> Result<(), PreparedTransactionError> {
         if handles.len() != self.adoptions.len() {
             return Err(PreparedTransactionError::HandleCountMismatch {
                 expected: self.adoptions.len(),
@@ -473,8 +454,7 @@ impl PreparedReferenceTransaction {
         let mut transaction = self.staged_table.transaction();
         for (adoption, handle) in self.adoptions.iter().zip(handles) {
             let reference_id = ReferenceId::new(adoption.reference_id)?;
-            let winner =
-                transaction.try_install_gc_handle(reference_id, GCHandle(handle.gc_handle))?;
+            let winner = transaction.try_install_gc_handle(reference_id, GCHandle(handle.gc_handle))?;
             if winner.0 != handle.gc_handle {
                 return Err(PreparedTransactionError::HandleAlreadyInstalled {
                     local_id: handle.local_id,

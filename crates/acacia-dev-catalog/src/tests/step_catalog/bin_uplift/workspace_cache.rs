@@ -11,10 +11,7 @@ fn repeated_workspace_loads_share_sources_but_keep_independent_analysis() {
         assert_eq!(one.package, two.package);
         assert_eq!(one.target, two.target);
         if !one.unit.items.is_empty() {
-            assert!(std::ptr::eq(
-                one.unit.items.as_ptr(),
-                two.unit.items.as_ptr()
-            ));
+            assert!(std::ptr::eq(one.unit.items.as_ptr(), two.unit.items.as_ptr()));
             compared += 1;
         }
     }

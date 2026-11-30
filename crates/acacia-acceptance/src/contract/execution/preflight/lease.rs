@@ -14,8 +14,7 @@ use acacia_script_cs::hosting::hostfxr::Hostfxr;
 use crate::contract::{PlatformTarget, ScenarioCapability};
 
 pub use containment::{
-    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts,
-    ProcessContainmentBackend,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts, ProcessContainmentBackend,
 };
 pub(crate) use target_device::TargetDeviceOwner;
 pub(crate) use toolchain::{
@@ -84,9 +83,7 @@ impl CapabilityProbeFacts {
         match self {
             Self::Gpu { .. } => ScenarioCapability::Gpu,
             Self::UnixEditorHost { .. } => ScenarioCapability::UnixEditorHost,
-            Self::CompleteDescendantContainment(_) => {
-                ScenarioCapability::CompleteDescendantContainment
-            }
+            Self::CompleteDescendantContainment(_) => ScenarioCapability::CompleteDescendantContainment,
             Self::NativeFfi { .. } => ScenarioCapability::NativeFfi,
             Self::Dotnet { .. } => ScenarioCapability::Dotnet,
             Self::Nativeaot { .. } => ScenarioCapability::Nativeaot,
@@ -111,10 +108,7 @@ impl CapabilityProbeFacts {
                     return Err("GPU capability probe backend ID must not be zero".to_owned());
                 }
                 if *selection_attempt_count == 0 {
-                    return Err(
-                        "GPU capability probe must retain at least one selection attempt"
-                            .to_owned(),
-                    );
+                    return Err("GPU capability probe must retain at least one selection attempt".to_owned());
                 }
                 require_strings([backend_name, adapter_name])?;
                 if let Some(driver) = driver {
@@ -162,25 +156,16 @@ impl CapabilityProbeFacts {
                 rustc_path,
                 target,
             } => {
-                require_absolute_paths([
-                    sdk_root.as_path(),
-                    ndk_root.as_path(),
-                    rustc_path.as_path(),
-                ])?;
+                require_absolute_paths([sdk_root.as_path(), ndk_root.as_path(), rustc_path.as_path()])?;
                 if target != "aarch64-linux-android" {
-                    return Err(
-                        "Android capability probe target must be `aarch64-linux-android`"
-                            .to_owned(),
-                    );
+                    return Err("Android capability probe target must be `aarch64-linux-android`".to_owned());
                 }
                 Ok(())
             }
             Self::WebToolchain { rustc_path, target } => {
                 require_absolute_paths([rustc_path.as_path()])?;
                 if target != "wasm32-unknown-unknown" {
-                    return Err(
-                        "web capability probe target must be `wasm32-unknown-unknown`".to_owned(),
-                    );
+                    return Err("web capability probe target must be `wasm32-unknown-unknown`".to_owned());
                 }
                 Ok(())
             }
@@ -199,9 +184,7 @@ impl CapabilityProbeFacts {
                     target,
                     PlatformTarget::Windows | PlatformTarget::Ios | PlatformTarget::Android
                 ) {
-                    return Err(
-                        "target-device probe must identify Windows, iOS, or Android".to_owned()
-                    );
+                    return Err("target-device probe must identify Windows, iOS, or Android".to_owned());
                 }
                 require_strings([runner, device_id])
             }
@@ -254,9 +237,7 @@ impl CapabilityLeaseOwner {
         match self {
             Self::Gpu(_) => ScenarioCapability::Gpu,
             Self::UnixEditorHost(_) => ScenarioCapability::UnixEditorHost,
-            Self::CompleteDescendantContainment(_) => {
-                ScenarioCapability::CompleteDescendantContainment
-            }
+            Self::CompleteDescendantContainment(_) => ScenarioCapability::CompleteDescendantContainment,
             Self::NativeFfi(_) => ScenarioCapability::NativeFfi,
             Self::Dotnet(_) => ScenarioCapability::Dotnet,
             Self::AndroidToolchain(_) => ScenarioCapability::AndroidToolchain,
@@ -288,15 +269,12 @@ impl CapabilityLeaseOwner {
         match (self, other) {
             (Self::Gpu(left), Self::Gpu(right)) => Rc::ptr_eq(left, right),
             (Self::UnixEditorHost(left), Self::UnixEditorHost(right)) => Rc::ptr_eq(left, right),
-            (
-                Self::CompleteDescendantContainment(left),
-                Self::CompleteDescendantContainment(right),
-            ) => Rc::ptr_eq(left, right),
-            (Self::NativeFfi(left), Self::NativeFfi(right)) => Rc::ptr_eq(left, right),
-            (Self::Dotnet(left), Self::Dotnet(right)) => Rc::ptr_eq(left, right),
-            (Self::AndroidToolchain(left), Self::AndroidToolchain(right)) => {
+            (Self::CompleteDescendantContainment(left), Self::CompleteDescendantContainment(right)) => {
                 Rc::ptr_eq(left, right)
             }
+            (Self::NativeFfi(left), Self::NativeFfi(right)) => Rc::ptr_eq(left, right),
+            (Self::Dotnet(left), Self::Dotnet(right)) => Rc::ptr_eq(left, right),
+            (Self::AndroidToolchain(left), Self::AndroidToolchain(right)) => Rc::ptr_eq(left, right),
             (Self::WebToolchain(left), Self::WebToolchain(right)) => Rc::ptr_eq(left, right),
             (Self::BareToolchain(left), Self::BareToolchain(right)) => Rc::ptr_eq(left, right),
             (Self::TargetDevice(left), Self::TargetDevice(right)) => Rc::ptr_eq(left, right),
@@ -584,10 +562,8 @@ impl CapabilityProbeLease {
     }
 
     fn validate_native_ffi_marker(&self) -> Result<(), String> {
-        let (
-            CapabilityProbeFacts::NativeFfi { abi_marker, .. },
-            CapabilityLeaseOwner::NativeFfi(marker),
-        ) = (&self.facts, &self.owner)
+        let (CapabilityProbeFacts::NativeFfi { abi_marker, .. }, CapabilityLeaseOwner::NativeFfi(marker)) =
+            (&self.facts, &self.owner)
         else {
             return Err(self.wrong_owner_error(ScenarioCapability::NativeFfi));
         };

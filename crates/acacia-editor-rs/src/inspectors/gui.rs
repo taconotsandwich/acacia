@@ -44,12 +44,11 @@ impl<T: ComponentEditor> InspectorGui<T> {
         if self.defaults.get().is_some() {
             return Err("The default fields were already added to this inspector GUI".into());
         }
-        self.defaults
-            .set(Some(if self.state.document.borrow().is_none() {
-                "before"
-            } else {
-                "after"
-            }));
+        self.defaults.set(Some(if self.state.document.borrow().is_none() {
+            "before"
+        } else {
+            "after"
+        }));
         Ok(())
     }
     pub fn on_action(
@@ -58,9 +57,8 @@ impl<T: ComponentEditor> InspectorGui<T> {
         handler: impl Fn(&T, &Self, UiAction<'_>) -> Result<(), String> + 'static,
     ) -> Result<(), String> {
         let gui = self.clone();
-        self.gui.on_action(element, move |value, _, action| {
-            handler(value.as_ref(), &gui, action)
-        })
+        self.gui
+            .on_action(element, move |value, _, action| handler(value.as_ref(), &gui, action))
     }
 }
 

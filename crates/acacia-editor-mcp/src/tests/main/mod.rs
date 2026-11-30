@@ -13,9 +13,7 @@ use rmcp::ServerHandler;
 use rmcp::model::ProtocolVersion;
 use rmcp::service::QuitReason;
 use serde_json::{Value, json};
-use tokio::io::{
-    AsyncBufReadExt, AsyncWriteExt, BufReader as AsyncBufReader, DuplexStream, ReadHalf, WriteHalf,
-};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader as AsyncBufReader, DuplexStream, ReadHalf, WriteHalf};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
@@ -85,17 +83,12 @@ impl McpClient {
         }
         self.send(&message).await;
         let response = self.receive().await;
-        assert_eq!(
-            response["id"],
-            json!(id),
-            "response to {method}: {response}"
-        );
+        assert_eq!(response["id"], json!(id), "response to {method}: {response}");
         response
     }
 
     async fn notify(&mut self, method: &str) {
-        self.send(&json!({ "jsonrpc": "2.0", "method": method }))
-            .await;
+        self.send(&json!({ "jsonrpc": "2.0", "method": method })).await;
     }
 
     async fn send(&mut self, message: &Value) {
@@ -118,10 +111,7 @@ impl McpClient {
     /// for the server to stop on its own.
     async fn shutdown(self) {
         let Self {
-            reader,
-            writer,
-            server,
-            ..
+            reader, writer, server, ..
         } = self;
         drop(reader);
         drop(writer);
@@ -137,10 +127,7 @@ impl McpClient {
 /// A stand-in for the editor's control socket: it accepts one connection and
 /// answers every request line with `handle(line)` until the client hangs up.
 /// The handler is built on the serving thread so it may own editor state.
-fn stub_editor_socket<H>(
-    socket: &Path,
-    handler: impl FnOnce() -> H + Send + 'static,
-) -> std::thread::JoinHandle<()>
+fn stub_editor_socket<H>(socket: &Path, handler: impl FnOnce() -> H + Send + 'static) -> std::thread::JoinHandle<()>
 where
     H: FnMut(&str) -> String,
 {
@@ -229,10 +216,7 @@ async fn initialize_echoes_protocol_version_and_advertises_tools() {
             .collect();
         assert_eq!(names, ADVERTISED_TOOLS, "{listed}");
         // The wire schemas must match the published SDK tool definitions.
-        assert_eq!(
-            listed,
-            &serde_json::to_value(crate::tools::tool_list()).unwrap()
-        );
+        assert_eq!(listed, &serde_json::to_value(crate::tools::tool_list()).unwrap());
         client.shutdown().await;
     }
 }
@@ -366,10 +350,7 @@ async fn editor_failures_are_is_error_results_not_protocol_errors() {
     let (mut client, _) = McpClient::connect(unused_proxy()).await;
 
     let unknown = client
-        .request(
-            "tools/call",
-            json!({ "name": "editor.nope", "arguments": {} }),
-        )
+        .request("tools/call", json!({ "name": "editor.nope", "arguments": {} }))
         .await;
     assert!(unknown.get("error").is_none(), "{unknown}");
     assert_eq!(
@@ -381,18 +362,11 @@ async fn editor_failures_are_is_error_results_not_protocol_errors() {
     );
 
     // A tool the registry knows, with no editor to reach: still a tool result.
-    let unreachable = client
-        .request("tools/call", json!({ "name": "editor.list" }))
-        .await;
+    let unreachable = client.request("tools/call", json!({ "name": "editor.list" })).await;
     assert!(unreachable.get("error").is_none(), "{unreachable}");
     assert_eq!(unreachable["result"]["isError"], true);
-    let text = unreachable["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap();
-    assert!(
-        text.contains("cannot connect to editor control socket"),
-        "{text}"
-    );
+    let text = unreachable["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("cannot connect to editor control socket"), "{text}");
 
     client.shutdown().await;
 }

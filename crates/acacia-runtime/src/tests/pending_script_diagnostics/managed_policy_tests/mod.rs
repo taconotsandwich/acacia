@@ -3,9 +3,7 @@ use super::*;
 #[test]
 fn frame_policy_reports_only_recoverable_unroutable_scripts() {
     assert_eq!(
-        frame_routing_diagnostic(Err(PendingScriptRoutingError::Unroutable(
-            "missing factory".to_owned()
-        ))),
+        frame_routing_diagnostic(Err(PendingScriptRoutingError::Unroutable("missing factory".to_owned()))),
         Some("missing factory".to_owned())
     );
     assert_eq!(frame_routing_diagnostic(Ok(())), None);

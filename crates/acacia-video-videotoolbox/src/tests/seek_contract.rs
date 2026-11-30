@@ -5,19 +5,16 @@ use std::time::Duration;
 
 use acacia_video::decode::av1::Av1Backend;
 use acacia_video::{
-    BackendId, BackendPolicy, BackendRegistry, DeclineReason, DecodeBackend, DecodeOptions,
-    DecodeRequest, MemorySource, SelectionError, Unsupported, VideoCodec, VideoContainer,
-    VideoDecoder, VideoError, VideoFrame, VideoSource,
+    BackendId, BackendPolicy, BackendRegistry, DeclineReason, DecodeBackend, DecodeOptions, DecodeRequest,
+    MemorySource, SelectionError, Unsupported, VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame,
+    VideoSource,
 };
 
 use super::backend;
 
-const WEBM: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
-const MP4: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
-const LONG_GOP_MP4: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/seek_av1_long_gop.mp4");
+const WEBM: &[u8] = include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_opus.webm");
+const MP4: &[u8] = include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/tiny_av1_aac.mp4");
+const LONG_GOP_MP4: &[u8] = include_bytes!("../../../acacia-video/src/decode/fixtures/contracts/seek_av1_long_gop.mp4");
 const FRAME_EPSILON: f64 = 1.0e-6;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -170,13 +167,9 @@ fn a_seek_inside_a_frame_interval_yields_that_frame() {
         let expected = case.reference[index];
         let target = interior(expected);
 
-        case.decoder.seek(target).unwrap_or_else(|error| {
-            panic!(
-                "{} {} seek to {target}: {error}",
-                case.backend,
-                case.fixture.name()
-            )
-        });
+        case.decoder
+            .seek(target)
+            .unwrap_or_else(|error| panic!("{} {} seek to {target}: {error}", case.backend, case.fixture.name()));
         let actual = next_stamp(&mut case.decoder, case.backend, case.fixture);
 
         assert_same_frame(actual, expected, case.backend, case.fixture);
@@ -194,13 +187,9 @@ fn a_seek_inside_a_frame_interval_yields_that_frame() {
 #[test]
 fn a_seek_to_exactly_zero_yields_the_first_frame() {
     for_each_contract_case(|mut case| {
-        case.decoder.seek(0.0).unwrap_or_else(|error| {
-            panic!(
-                "{} {} seek to zero: {error}",
-                case.backend,
-                case.fixture.name()
-            )
-        });
+        case.decoder
+            .seek(0.0)
+            .unwrap_or_else(|error| panic!("{} {} seek to zero: {error}", case.backend, case.fixture.name()));
         let actual = next_stamp(&mut case.decoder, case.backend, case.fixture);
         assert_same_frame(actual, case.reference[0], case.backend, case.fixture);
     });
@@ -249,13 +238,9 @@ fn frames_after_a_seek_resume_in_presentation_order_without_pre_seek_output() {
         // window while producing this frame. The seek therefore has real old
         // output to drain rather than an untouched session that cannot leak.
         let _ = next_stamp(&mut case.decoder, case.backend, case.fixture);
-        case.decoder.seek(target).unwrap_or_else(|error| {
-            panic!(
-                "{} {} seek to {target}: {error}",
-                case.backend,
-                case.fixture.name()
-            )
-        });
+        case.decoder
+            .seek(target)
+            .unwrap_or_else(|error| panic!("{} {} seek to {target}: {error}", case.backend, case.fixture.name()));
 
         let resumed = drain_stamps(&mut case.decoder, case.backend, case.fixture);
         let expected = &case.reference[index..];
@@ -327,9 +312,7 @@ fn an_immediate_backward_then_forward_seek_only_presents_the_forward_target() {
                 continue;
             }
             break result
-                .unwrap_or_else(|error| {
-                    panic!("{backend} {} forward seek: {error}", fixture.name())
-                })
+                .unwrap_or_else(|error| panic!("{backend} {} forward seek: {error}", fixture.name()))
                 .map(stamp)
                 .unwrap_or_else(|| panic!("{backend} {} forward seek ended", fixture.name()));
         };
@@ -346,12 +329,7 @@ fn an_immediate_backward_then_forward_seek_only_presents_the_forward_target() {
 #[test]
 fn repeated_scrub_seeks_leave_ordinary_playback_usable() {
     for_each_contract_case(|mut case| {
-        let scrub = [
-            case.reference.len() - 2,
-            1,
-            middle_index(&case.reference),
-            0,
-        ];
+        let scrub = [case.reference.len() - 2, 1, middle_index(&case.reference), 0];
         for index in scrub.into_iter().cycle().take(24) {
             case.decoder
                 .seek(interior(case.reference[index]))
@@ -379,12 +357,9 @@ fn repeated_scrub_seeks_leave_ordinary_playback_usable() {
 fn an_interrupt_during_seek_decode_forward_stops_it_without_poisoning_the_decoder() {
     let fixture = Fixture::LongGopMp4;
     let inventory = backend_inventory();
-    let compiled: Vec<_> = inventory
-        .iter()
-        .filter_map(|(_, backend)| backend.clone())
-        .collect();
-    let mut canonical = open_forced(&compiled, BackendId::Av1Software, fixture)
-        .expect("software opens the interrupt fixture");
+    let compiled: Vec<_> = inventory.iter().filter_map(|(_, backend)| backend.clone()).collect();
+    let mut canonical =
+        open_forced(&compiled, BackendId::Av1Software, fixture).expect("software opens the interrupt fixture");
     let reference = drain_stamps(&mut canonical, BackendId::Av1Software, fixture);
     assert!(
         reference.len() > 16,
@@ -432,12 +407,9 @@ fn an_interrupt_during_seek_decode_forward_stops_it_without_poisoning_the_decode
             fixture.name(),
         );
 
-        decoder.seek(target).unwrap_or_else(|error| {
-            panic!(
-                "{backend} {} did not recover for a new seek: {error}",
-                fixture.name()
-            )
-        });
+        decoder
+            .seek(target)
+            .unwrap_or_else(|error| panic!("{backend} {} did not recover for a new seek: {error}", fixture.name()));
         let actual = next_stamp(&mut decoder, backend, fixture);
         let expected = reference[middle_index(&reference)];
         assert_same_frame(actual, expected, backend, fixture);
@@ -449,10 +421,7 @@ fn an_interrupt_during_seek_decode_forward_stops_it_without_poisoning_the_decode
 
 fn for_each_contract_case(mut assertion: impl FnMut(ContractCase)) {
     let inventory = backend_inventory();
-    let compiled: Vec<_> = inventory
-        .iter()
-        .filter_map(|(_, backend)| backend.clone())
-        .collect();
+    let compiled: Vec<_> = inventory.iter().filter_map(|(_, backend)| backend.clone()).collect();
     let mut exercised = 0;
 
     for fixture in Fixture::ALL {
@@ -505,11 +474,7 @@ fn backend_inventory() -> Vec<(BackendId, Option<Arc<dyn DecodeBackend>>)> {
     ]
 }
 
-fn open_forced(
-    compiled: &[Arc<dyn DecodeBackend>],
-    id: BackendId,
-    fixture: Fixture,
-) -> Option<Box<dyn VideoDecoder>> {
+fn open_forced(compiled: &[Arc<dyn DecodeBackend>], id: BackendId, fixture: Fixture) -> Option<Box<dyn VideoDecoder>> {
     let source: Arc<dyn VideoSource> = MemorySource::new(fixture.bytes());
     open_forced_source(compiled, id, fixture, source)
 }
@@ -560,16 +525,11 @@ fn report_absent(id: BackendId, reason: &str) {
         // as a pass, so it must stay visible in an ordinary `cargo test` run.
         let stderr = std::io::stderr();
         let mut stderr = stderr.lock();
-        writeln!(stderr, "seek contract: {id} absent -- {reason}")
-            .expect("write backend absence report");
+        writeln!(stderr, "seek contract: {id} absent -- {reason}").expect("write backend absence report");
     }
 }
 
-fn drain_stamps(
-    decoder: &mut Box<dyn VideoDecoder>,
-    backend: BackendId,
-    fixture: Fixture,
-) -> Vec<FrameStamp> {
+fn drain_stamps(decoder: &mut Box<dyn VideoDecoder>, backend: BackendId, fixture: Fixture) -> Vec<FrameStamp> {
     let mut frames = Vec::new();
     loop {
         match decoder.next_frame() {
@@ -580,11 +540,7 @@ fn drain_stamps(
     }
 }
 
-fn next_stamp(
-    decoder: &mut Box<dyn VideoDecoder>,
-    backend: BackendId,
-    fixture: Fixture,
-) -> FrameStamp {
+fn next_stamp(decoder: &mut Box<dyn VideoDecoder>, backend: BackendId, fixture: Fixture) -> FrameStamp {
     decoder
         .next_frame()
         .unwrap_or_else(|error| panic!("{backend} {} decode: {error}", fixture.name()))
@@ -607,12 +563,7 @@ fn interior(frame: FrameStamp) -> f64 {
     frame.pts + frame.duration * 0.5
 }
 
-fn assert_same_frame(
-    actual: FrameStamp,
-    expected: FrameStamp,
-    backend: BackendId,
-    fixture: Fixture,
-) {
+fn assert_same_frame(actual: FrameStamp, expected: FrameStamp, backend: BackendId, fixture: Fixture) {
     assert!(
         (actual.pts - expected.pts).abs() <= FRAME_EPSILON
             && (actual.duration - expected.duration).abs() <= FRAME_EPSILON,

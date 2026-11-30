@@ -57,13 +57,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     let copied = command.get_current_dir().unwrap().to_path_buf();
     assert_ne!(copied.canonicalize().unwrap(), root.canonicalize().unwrap());
     assert!(!copied.join(".git").exists());
-    command.args([
-        "--package",
-        "snapshot-mutants",
-        "--file",
-        "src/lib.rs",
-        "--no-shuffle",
-    ]);
+    command.args(["--package", "snapshot-mutants", "--file", "src/lib.rs", "--no-shuffle"]);
     let output = command.output().unwrap();
     assert!(
         output.status.success(),
@@ -75,10 +69,8 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     assert!(!copied.exists());
     assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), source);
     assert_eq!(fs::read(root.join("Cargo.lock")).unwrap(), lock);
-    let outcomes: serde_json::Value = serde_json::from_slice(
-        &fs::read(root.join("target/mutants/mutants.out/outcomes.json")).unwrap(),
-    )
-    .unwrap();
+    let outcomes: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("target/mutants/mutants.out/outcomes.json")).unwrap()).unwrap();
     assert_eq!(outcomes["caught"], 1);
     assert_eq!(outcomes["total_mutants"], 1);
 
@@ -88,11 +80,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
         let mut command = cargo_subcommand_command("mutants");
         let _snapshot = configure_mutants(&mut command, root).unwrap();
         aborted = command.get_current_dir().unwrap().to_path_buf();
-        fs::write(
-            aborted.join("src/lib.rs"),
-            "pub fn answer() -> bool { false }",
-        )
-        .unwrap();
+        fs::write(aborted.join("src/lib.rs"), "pub fn answer() -> bool { false }").unwrap();
     }
     assert!(!aborted.exists());
     assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), source);

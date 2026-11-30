@@ -44,9 +44,7 @@ fn a_secondary_output_crosses_the_c_abi() {
         assert_eq!(open(255), StatusCode::Ok);
         assert_eq!(open(255), StatusCode::InvalidArgument);
         // SAFETY: `name` is a live slice of `name.len()` readable bytes.
-        let volume = unsafe {
-            acacia_audio_output_set_secondary_volume(name.as_ptr(), name.len() as i32, -3.0)
-        };
+        let volume = unsafe { acacia_audio_output_set_secondary_volume(name.as_ptr(), name.len() as i32, -3.0) };
         assert_eq!(volume, StatusCode::Ok);
         let volume_db = scope.with_mut(|world| {
             world
@@ -68,17 +66,7 @@ fn a_haptic_bus_crosses_the_c_abi() {
     let bus = b"Music";
     let start = |device: u32, low: f32| {
         // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
-        unsafe {
-            acacia_audio_output_start_haptic(
-                bus.as_ptr(),
-                bus.len() as i32,
-                device,
-                low,
-                0.5,
-                5.0,
-                50.0,
-            )
-        }
+        unsafe { acacia_audio_output_start_haptic(bus.as_ptr(), bus.len() as i32, device, low, 0.5, 5.0, 50.0) }
     };
     // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
     let stop = || unsafe { acacia_audio_output_stop_haptic(bus.as_ptr(), bus.len() as i32) };
@@ -102,9 +90,7 @@ fn audio_objects_cross_the_c_abi() {
     let bus = b"Music";
     let set = |max_objects: u32, fallback: u8| {
         // SAFETY: `bus` is a live slice of `bus.len()` readable bytes.
-        unsafe {
-            acacia_audio_output_set_objects(bus.as_ptr(), bus.len() as i32, max_objects, fallback)
-        }
+        unsafe { acacia_audio_output_set_objects(bus.as_ptr(), bus.len() as i32, max_objects, fallback) }
     };
     enter_world(&mut app.world, |scope| {
         assert_eq!(set(4, 2), StatusCode::InvalidArgument);
@@ -129,12 +115,7 @@ fn audio_objects_cross_the_c_abi() {
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_output_clear_objects(), StatusCode::Ok);
-        let cleared = scope.with_mut(|world| {
-            world
-                .resource::<AudioState>()
-                .audio_object_config()
-                .is_none()
-        });
+        let cleared = scope.with_mut(|world| world.resource::<AudioState>().audio_object_config().is_none());
         assert!(cleared);
     })
     .expect("no world is bound");
@@ -144,9 +125,7 @@ fn audio_objects_cross_the_c_abi() {
 fn soundfield_matrices_cross_the_c_abi() {
     let mut encoded = vec![0.0; 16];
     // SAFETY: `encoded` holds the 16 writable floats claimed.
-    let status = unsafe {
-        acacia_audio_output_soundfield_encoding_matrix(3, 1.0, 0.0, 0.0, encoded.as_mut_ptr(), 16)
-    };
+    let status = unsafe { acacia_audio_output_soundfield_encoding_matrix(3, 1.0, 0.0, 0.0, encoded.as_mut_ptr(), 16) };
     assert_eq!(status, StatusCode::Ok);
     let expected = AmbisonicOrder(3).encoding_matrix(glam::Vec3::X).unwrap();
     assert_eq!(encoded, expected.gains());
@@ -175,8 +154,6 @@ fn soundfield_matrices_cross_the_c_abi() {
     assert_eq!(decoded, expected.gains());
 
     // SAFETY: `encoded` holds the 16 writable floats claimed.
-    let refused = unsafe {
-        acacia_audio_output_soundfield_encoding_matrix(6, 1.0, 0.0, 0.0, encoded.as_mut_ptr(), 16)
-    };
+    let refused = unsafe { acacia_audio_output_soundfield_encoding_matrix(6, 1.0, 0.0, 0.0, encoded.as_mut_ptr(), 16) };
     assert_ne!(refused, StatusCode::Ok);
 }

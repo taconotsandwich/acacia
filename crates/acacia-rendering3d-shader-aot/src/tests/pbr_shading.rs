@@ -57,12 +57,10 @@ fn thin_profile_fragment_resources_stay_within_limits() {
     for set in [&PBR_GBUFFER, &PBR_DEFERRED_LIGHTING] {
         for variant in validate_variant_set(set).unwrap() {
             let module = naga::front::wgsl::parse_str(&variant.wgsl).unwrap();
-            let info = naga::valid::Validator::new(
-                naga::valid::ValidationFlags::all(),
-                naga::valid::Capabilities::all(),
-            )
-            .validate(&module)
-            .unwrap();
+            let info =
+                naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+                    .validate(&module)
+                    .unwrap();
             let mut layout = naga::proc::Layouter::default();
             layout.update(module.to_ctx()).unwrap();
             let shadowed = variant.defines.iter().any(|d| d == "HAS_SHADOWS");
@@ -135,8 +133,7 @@ fn thin_profile_fragment_resources_stay_within_limits() {
                         .or_insert(counts);
                 } else {
                     assert!(
-                        set.name == PBR_GBUFFER.name
-                            && matches!(entry.name.as_str(), "fs_main" | "fs_depth_normal"),
+                        set.name == PBR_GBUFFER.name && matches!(entry.name.as_str(), "fs_main" | "fs_depth_normal"),
                         "only geometry/depth-normal fragments omit profiles: {} {:?} {}",
                         set.name,
                         variant.defines,
@@ -175,12 +172,10 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
     ] {
         for variant in validate_variant_set(set).unwrap_or_else(|e| panic!("{e}")) {
             let module = naga::front::wgsl::parse_str(&variant.wgsl).unwrap();
-            let info = naga::valid::Validator::new(
-                naga::valid::ValidationFlags::all(),
-                naga::valid::Capabilities::all(),
-            )
-            .validate(&module)
-            .unwrap();
+            let info =
+                naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+                    .validate(&module)
+                    .unwrap();
             for name in names {
                 let reflections = variant.defines.contains("HAS_SSR");
                 // These modules are requested only for opaque pipelines.
@@ -229,10 +224,7 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                     counts[2] <= 4,
                     "PBR storage exceeds the supported four-slot budget: {counts:?}"
                 );
-                assert!(
-                    counts[3] <= 12,
-                    "PBR uniforms exceed the portable budget: {counts:?}"
-                );
+                assert!(counts[3] <= 12, "PBR uniforms exceed the portable budget: {counts:?}");
                 assert_eq!(
                     lighting[2], 4,
                     "one canonical atlas joins lights and the two cluster arrays"
@@ -289,12 +281,10 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
     for set in [&PBR_GBUFFER, &PBR_DEFERRED_LIGHTING] {
         for variant in validate_variant_set(set).unwrap_or_else(|error| panic!("{error}")) {
             let module = naga::front::wgsl::parse_str(&variant.wgsl).unwrap();
-            let info = naga::valid::Validator::new(
-                naga::valid::ValidationFlags::all(),
-                naga::valid::Capabilities::all(),
-            )
-            .validate(&module)
-            .unwrap();
+            let info =
+                naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+                    .validate(&module)
+                    .unwrap();
             let shadowed = variant.defines.contains("HAS_SHADOWS");
             let mut declared = (0, 0);
             for (_, global) in module.global_variables.iter() {

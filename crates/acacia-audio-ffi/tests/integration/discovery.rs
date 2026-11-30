@@ -50,10 +50,7 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
     world.insert_resource(AudioMixer::new(audio.mixer_parts(), &config).unwrap());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_mixer_get_bus_count(), 3);
-        assert_eq!(
-            written(|out| acacia_audio_mixer_get_bus_at(2, out)),
-            Ok(701)
-        );
+        assert_eq!(written(|out| acacia_audio_mixer_get_bus_at(2, out)), Ok(701));
         assert_eq!(
             kept(701, |out| acacia_audio_mixer_get_bus_at(3, out)),
             (StatusCode::InvalidArgument, 701)
@@ -109,13 +106,9 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
         assert_eq!(&bytes[..6], "全体".as_bytes());
         assert_eq!(acacia_audio_vca_set_volume(0, 0.5, 200, 2), StatusCode::Ok);
         assert_eq!(acacia_audio_vca_get_volume(0), 0.5);
-        assert_eq!(
-            acacia_audio_vca_set_volume(0, 0.25, 0, 0),
-            StatusCode::PoolFull
-        );
+        assert_eq!(acacia_audio_vca_set_volume(0, 0.25, 0, 0), StatusCode::PoolFull);
         assert_eq!(acacia_audio_vca_get_volume(0), 0.5);
-        let acacia_audio::AudioCommand::SetVcaVolume { vca, volume, fade } = rx.try_recv().unwrap()
-        else {
+        let acacia_audio::AudioCommand::SetVcaVolume { vca, volume, fade } = rx.try_recv().unwrap() else {
             panic!("expected VCA command")
         };
         assert_eq!((vca, volume, fade), (0, 0.5, Fade::ease_out(0.2)));

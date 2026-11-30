@@ -68,9 +68,7 @@ const GROUP_LENGTHS: [(&str, usize); 25] = [
 ];
 
 fn count_kind(kind: RouteKind, mut keep: impl FnMut(&RouteSpec) -> bool) -> usize {
-    route_specs()
-        .filter(|spec| spec.kind == kind && keep(spec))
-        .count()
+    route_specs().filter(|spec| spec.kind == kind && keep(spec)).count()
 }
 
 fn is_host_bound(spec: &RouteSpec) -> bool {
@@ -108,10 +106,7 @@ fn route_kind_counts_match_the_pinned_totals() {
 
     assert_eq!(count_kind(RouteKind::Query, |_| true), TOTAL_QUERY);
     assert_eq!(count_kind(RouteKind::Command, |_| true), TOTAL_COMMAND);
-    assert_eq!(
-        count_kind(RouteKind::CommandValue, |_| true),
-        TOTAL_COMMAND_VALUE
-    );
+    assert_eq!(count_kind(RouteKind::CommandValue, |_| true), TOTAL_COMMAND_VALUE);
     assert_eq!(count_kind(RouteKind::Job, |_| true), TOTAL_JOB);
     assert_eq!(
         TOTAL_QUERY + TOTAL_COMMAND + TOTAL_COMMAND_VALUE + TOTAL_JOB,
@@ -124,24 +119,14 @@ fn route_kind_counts_match_the_pinned_totals() {
 fn route_surface_counts_match_the_pinned_totals() {
     crate::initialize_editor_registry();
     let host_bound = route_specs().filter(|spec| is_host_bound(spec)).count();
-    let live_bound = route_specs()
-        .filter(|spec| spec.binding.live().is_some())
-        .count();
-    let live_only = route_specs()
-        .filter(|spec| spec.binding.host().is_none())
-        .count();
+    let live_bound = route_specs().filter(|spec| spec.binding.live().is_some()).count();
+    let live_only = route_specs().filter(|spec| spec.binding.host().is_none()).count();
     let overrides = route_specs()
         .filter(|spec| matches!(spec.binding, RouteBinding::Override { .. }))
         .count();
 
-    assert_eq!(
-        host_bound, HOST_BOUND_ROUTES,
-        "host-bound route count moved"
-    );
-    assert_eq!(
-        live_bound, LIVE_BOUND_ROUTES,
-        "live-bound route count moved"
-    );
+    assert_eq!(host_bound, HOST_BOUND_ROUTES, "host-bound route count moved");
+    assert_eq!(live_bound, LIVE_BOUND_ROUTES, "live-bound route count moved");
     assert_eq!(live_only, LIVE_ONLY_ROUTES, "live-only route count moved");
     assert_eq!(overrides, OVERRIDE_ROUTES, "override route count moved");
     assert_eq!(
@@ -182,28 +167,16 @@ fn route_group_sizes_and_grand_total_are_pinned() {
 fn the_route_id_set_has_no_duplicates() {
     crate::initialize_editor_registry();
     let ids: Vec<_> = route_ids().collect();
-    assert_eq!(
-        ids.len(),
-        DECLARED_ROUTE_IDS,
-        "declared route id count moved"
-    );
+    assert_eq!(ids.len(), DECLARED_ROUTE_IDS, "declared route id count moved");
 
     let apis: BTreeSet<_> = ids.iter().map(|id| id.api).collect();
     assert_eq!(apis.len(), ids.len(), "two routes share an api string");
 
     let constants: BTreeSet<_> = ids.iter().map(|id| id.constant).collect();
-    assert_eq!(
-        constants.len(),
-        ids.len(),
-        "two routes share a constant name"
-    );
+    assert_eq!(constants.len(), ids.len(), "two routes share a constant name");
 
     let spec_apis: BTreeSet<_> = route_specs().map(|spec| spec.api).collect();
-    assert_eq!(
-        spec_apis.len(),
-        TOTAL_ROUTES,
-        "two route specs share an api string"
-    );
+    assert_eq!(spec_apis.len(), TOTAL_ROUTES, "two route specs share an api string");
     assert_eq!(
         ids.len() - spec_apis.len(),
         MANAGED_ROUTE_IDS,

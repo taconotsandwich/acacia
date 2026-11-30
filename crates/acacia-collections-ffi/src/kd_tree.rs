@@ -29,11 +29,7 @@ fn nearest_to_ffi(r: NearestResult<'_, u64>) -> FfiNearestResult {
 /// is null or points to `count` readable `u64` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collections_kd_tree_build(
-    points: *const Vec3,
-    values: *const u64,
-    count: i32,
-) -> u64 {
+pub unsafe extern "C" fn acacia_collections_kd_tree_build(points: *const Vec3, values: *const u64, count: i32) -> u64 {
     // SAFETY: C# passes `points` as `count` readable points.
     let points = match unsafe { slice(points, count) } {
         Ok(points) => points,

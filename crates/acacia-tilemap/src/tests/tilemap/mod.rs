@@ -93,8 +93,7 @@ fn set_tile_in_bounds_succeeds_and_reads_back() {
     let mut m = tilemap(rect(0, 0, 4, 3));
     let before = m.revision();
     let transformed = TileCell::transformed(7, true, false, true);
-    m.set_tile(IVec2::new(2, 1), transformed)
-        .expect("in-bounds set");
+    m.set_tile(IVec2::new(2, 1), transformed).expect("in-bounds set");
     assert_eq!(m.get_tile(IVec2::new(2, 1)), transformed);
     assert_eq!(m.cell_bounds(), rect(0, 0, 4, 3));
     assert!(m.revision() > before);
@@ -106,8 +105,7 @@ fn set_tile_in_bounds_succeeds_and_reads_back() {
 fn unchanged_tile_write_does_not_bump_revision() {
     let mut m = tilemap(rect(0, 0, 2, 2));
     let before = m.revision();
-    m.set_tile(IVec2::new(1, 1), TileCell::EMPTY)
-        .expect("in-bounds set");
+    m.set_tile(IVec2::new(1, 1), TileCell::EMPTY).expect("in-bounds set");
     assert_eq!(m.revision(), before);
 }
 
@@ -192,10 +190,7 @@ fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
 
     assert_eq!(m.cell_bounds(), rect(1, 1, 4, 2));
     assert_eq!(m.tiles().len(), 8);
-    assert!(
-        m.get_tile(IVec2::new(0, 0)).is_empty(),
-        "dropped with its cell"
-    );
+    assert!(m.get_tile(IVec2::new(0, 0)).is_empty(), "dropped with its cell");
     assert_eq!(m.get_tile(IVec2::new(2, 2)), TileCell::new(2));
     assert!(m.revision() > before);
 
@@ -241,12 +236,7 @@ fn apply_tile_data_replaces_bounds_and_tiles() {
     let mut m = tilemap(rect(0, 0, 2, 2));
     let data = TileData::new(
         rect(-1, 3, 2, 2),
-        vec![
-            TileCell::new(0),
-            TileCell::EMPTY,
-            TileCell::new(1),
-            TileCell::new(2),
-        ],
+        vec![TileCell::new(0), TileCell::EMPTY, TileCell::new(1), TileCell::new(2)],
     )
     .unwrap();
     let before = m.revision();
@@ -369,10 +359,7 @@ fn isometric_cell_from_local_picks_the_containing_diamond() {
     let tws = Vec2::new(1.0, 0.5);
     // Slightly inside cell (1, 0)'s diamond, off-centre toward (0, 0).
     let near_edge = iso_grid_to_local(Vec2::new(0.6, 0.0), tws);
-    assert_eq!(
-        Projection::Isometric.cell_from_local(near_edge, tws),
-        IVec2::new(1, 0)
-    );
+    assert_eq!(Projection::Isometric.cell_from_local(near_edge, tws), IVec2::new(1, 0));
     let near_origin = iso_grid_to_local(Vec2::new(0.4, 0.0), tws);
     assert_eq!(
         Projection::Isometric.cell_from_local(near_origin, tws),

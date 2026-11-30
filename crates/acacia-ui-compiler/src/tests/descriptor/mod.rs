@@ -2,9 +2,7 @@
 //! as.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{
-    UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId, UiPropertyId,
-};
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId, UiPropertyId};
 use acacia_ui_core::UiAuthoredElementRole;
 use acacia_ui_core::compiled::CompiledBindingKind;
 
@@ -23,8 +21,7 @@ fn manifest() -> UiAuthoringManifest {
 
 fn manifest_with_package() -> UiAuthoringManifest {
     let owner = DescriptorKey::new(PACKAGE_OWNER).expect("the package key is valid");
-    let extension =
-        DescriptorKey::new("acacia-test-package.ui").expect("the extension key is valid");
+    let extension = DescriptorKey::new("acacia-test-package.ui").expect("the extension key is valid");
     let fragment = UiAuthoringFragment::new(owner, u32::MAX)
         .with_runtime_extension(extension)
         .package_entry(UiAuthoringEntryKind::Element, "gizmo", "test_package_ui")
@@ -157,14 +154,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
         .collect();
     assert_eq!(
         named,
-        [
-            "ui-component",
-            "ui-param",
-            "div",
-            "ui-slot",
-            "ui-use",
-            "span"
-        ],
+        ["ui-component", "ui-param", "div", "ui-slot", "ui-use", "span"],
         "the document's own frame is the only thing an author never names"
     );
 }
@@ -189,17 +179,11 @@ fn an_attribute_is_described_as_identity_binding_or_authored() {
         [
             ("data-acacia-id", UiAttributeRole::Identity),
             ("class", UiAttributeRole::Authored),
-            (
-                "data-bind-text",
-                UiAttributeRole::Binding(UiPropertyId::TEXT)
-            ),
+            ("data-bind-text", UiAttributeRole::Binding(UiPropertyId::TEXT)),
         ]
     );
     assert!(
-        label
-            .attributes
-            .iter()
-            .all(|attribute| attribute.declared.is_some()),
+        label.attributes.iter().all(|attribute| attribute.declared.is_some()),
         "every one of these is an attribute the engine declares"
     );
     assert_eq!(
@@ -252,10 +236,7 @@ fn a_component_describes_its_parameters_and_the_places_it_holds_content() {
                 param.is_required()
             ))
             .collect::<Vec<_>>(),
-        [
-            ("tone", "string", Some("calm"), false),
-            ("count", "number", None, true),
-        ],
+        [("tone", "string", Some("calm"), false), ("count", "number", None, true),],
         "a parameter with no default is one every use site has to supply"
     );
     assert_eq!(card.params[0].range, UiSourceRange::line(4));
@@ -264,10 +245,7 @@ fn a_component_describes_its_parameters_and_the_places_it_holds_content() {
             .iter()
             .map(|slot| (slot.name.as_deref(), slot.range))
             .collect::<Vec<_>>(),
-        [
-            (Some("head"), UiSourceRange::line(7)),
-            (None, UiSourceRange::line(8)),
-        ],
+        [(Some("head"), UiSourceRange::line(7)), (None, UiSourceRange::line(8)),],
         "the default slot is a place like any other, named by nothing"
     );
 }
@@ -286,12 +264,7 @@ fn a_binding_describes_the_facet_it_drives_and_the_identity_it_derives() {
         description
             .bindings()
             .iter()
-            .map(|binding| (
-                binding.name.as_str(),
-                binding.attribute,
-                binding.target,
-                binding.kind
-            ))
+            .map(|binding| (binding.name.as_str(), binding.attribute, binding.target, binding.kind))
             .collect::<Vec<_>>(),
         [
             (
@@ -419,8 +392,7 @@ fn a_diagnostic_names_the_attribute_it_is_about() {
 
 #[test]
 fn a_document_that_does_not_compile_is_described_all_the_same() {
-    let description =
-        describe("<html><body><div data-acacia-id=\"card\"><gizmo></gizmo></div></body></html>");
+    let description = describe("<html><body><div data-acacia-id=\"card\"><gizmo></gizmo></div></body></html>");
 
     assert!(!description.compiles());
     assert!(
@@ -446,12 +418,7 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
         "</body></html>"
     ));
 
-    let bindable = |tag: &str| {
-        element(&description, tag)
-            .bindable()
-            .into_iter()
-            .collect::<Vec<_>>()
-    };
+    let bindable = |tag: &str| element(&description, tag).bindable().into_iter().collect::<Vec<_>>();
     let carries = |tag: &str, target: UiPropertyId| {
         bindable(tag)
             .into_iter()
@@ -497,11 +464,7 @@ fn field_variants_offer_the_same_value_kinds_the_compiler_records() {
         ("input", "<input type=number>", CompiledBindingKind::Number),
         ("input", "<input type=password>", CompiledBindingKind::Text),
         ("input", "<input type=search>", CompiledBindingKind::Text),
-        (
-            "textarea",
-            "<textarea></textarea>",
-            CompiledBindingKind::Text,
-        ),
+        ("textarea", "<textarea></textarea>", CompiledBindingKind::Text),
     ] {
         let description = describe(&format!("<html><body>{markup}</body></html>"));
         assert!(

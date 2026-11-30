@@ -39,10 +39,7 @@ fn schedule_runs_registered_cleanup_and_preserves_the_root_panic() {
         .expect_err("schedule must resume the system panic");
 
     assert_eq!(world.resource::<CleanupCount>().0, 1);
-    assert_eq!(
-        panic.downcast_ref::<&str>().copied(),
-        Some("root schedule panic")
-    );
+    assert_eq!(panic.downcast_ref::<&str>().copied(), Some("root schedule panic"));
 }
 
 #[test]
@@ -62,8 +59,5 @@ fn schedule_clears_fixed_update_state_before_cleanup() {
 
     assert!(result.is_err());
     assert!(!world.resource::<FixedTimestep>().in_fixed_update);
-    assert_eq!(
-        world.resource::<FixedStateObservedByCleanup>().0,
-        Some(false)
-    );
+    assert_eq!(world.resource::<FixedStateObservedByCleanup>().0, Some(false));
 }

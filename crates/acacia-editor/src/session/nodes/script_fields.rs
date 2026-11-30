@@ -12,12 +12,7 @@ impl EditorSession {
         self.workspace.state.script_field_type(script, field)
     }
 
-    pub fn set_selected_node_script_field(
-        &mut self,
-        script: &str,
-        field: &str,
-        value: &str,
-    ) -> EditorCommandResult {
+    pub fn set_selected_node_script_field(&mut self, script: &str, field: &str, value: &str) -> EditorCommandResult {
         self.commit_through_component_editors(Some(field), |session| {
             match session
                 .workspace
@@ -54,9 +49,7 @@ impl EditorSession {
         node_id: &str,
         script: &str,
         field: &str,
-        build: impl FnOnce(
-            &acacia_api_desc::FieldType,
-        ) -> Result<acacia_binary::Value, EditorStateError>,
+        build: impl FnOnce(&acacia_api_desc::FieldType) -> Result<acacia_binary::Value, EditorStateError>,
     ) -> EditorCommandResult {
         self.commit_through_component_editors(Some(field), |session| {
             match session

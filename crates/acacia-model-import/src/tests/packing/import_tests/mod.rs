@@ -5,14 +5,7 @@ use crate::document::{MaterialExt, MaterialTextures, ModelMaterial};
 fn imported_all_lobe_material_has_ten_maps_and_preserves_channels() {
     let mut doc = ModelDocument::default();
     let input: Vec<[u8; 4]> = (0..16)
-        .map(|index| {
-            [
-                11 + index * 7,
-                37 + index * 5,
-                61 + index * 3,
-                73 + index * 9,
-            ]
-        })
+        .map(|index| [11 + index * 7, 37 + index * 5, 61 + index * 3, 73 + index * 9])
         .collect();
     for pixel in &input {
         let image = RgbaImage::from_pixel(2, 2, Rgba(*pixel));
@@ -61,12 +54,7 @@ fn imported_all_lobe_material_has_ten_maps_and_preserves_channels() {
     let rendered = crate::material::write_material(material, &texture_ids).unwrap();
     assert_eq!(rendered.dependencies.len(), 10);
     let expected = [
-        (
-            index(&material.textures.albedo).unwrap(),
-            Packing::Base,
-            0,
-            5,
-        ),
+        (index(&material.textures.albedo).unwrap(), Packing::Base, 0, 5),
         (
             index(&material.textures.metallic_roughness).unwrap(),
             Packing::Orm,
@@ -74,24 +62,9 @@ fn imported_all_lobe_material_has_ten_maps_and_preserves_channels() {
             3,
         ),
         (material.ext.clearcoat_texture.unwrap(), Packing::Coat, 6, 7),
-        (
-            material.ext.sheen_color_texture.unwrap(),
-            Packing::Sheen,
-            9,
-            10,
-        ),
-        (
-            material.ext.specular_texture.unwrap(),
-            Packing::Specular,
-            11,
-            12,
-        ),
-        (
-            material.ext.transmission_texture.unwrap(),
-            Packing::Volume,
-            13,
-            14,
-        ),
+        (material.ext.sheen_color_texture.unwrap(), Packing::Sheen, 9, 10),
+        (material.ext.specular_texture.unwrap(), Packing::Specular, 11, 12),
+        (material.ext.transmission_texture.unwrap(), Packing::Volume, 13, 14),
     ];
     for (slot, packing, first, second) in expected {
         let TextureSource::Embedded { bytes, .. } = &doc.textures[slot].source else {
@@ -136,10 +109,7 @@ fn secondary_masks_preserve_inactive_lobes_after_packing() {
     let ids = vec![Some(acacia_core::AssetId::new()); doc.textures.len()];
     let rendered = crate::material::write_material(&doc.materials[0], &ids).unwrap();
     let value = acacia_binary::binary_value::decode(&rendered.bytes).unwrap();
-    assert_eq!(
-        value.get("lobe_flags").and_then(|value| value.as_integer()),
-        Some(0)
-    );
+    assert_eq!(value.get("lobe_flags").and_then(|value| value.as_integer()), Some(0));
 }
 
 #[test]
@@ -157,10 +127,7 @@ fn an_imported_index_of_refraction_alone_engages_no_lobe() {
     pack_pbr_textures(&mut doc).unwrap();
     let rendered = crate::material::write_material(&doc.materials[0], &[]).unwrap();
     let value = acacia_binary::binary_value::decode(&rendered.bytes).unwrap();
-    assert_eq!(
-        value.get("lobe_flags").and_then(|value| value.as_integer()),
-        Some(0)
-    );
+    assert_eq!(value.get("lobe_flags").and_then(|value| value.as_integer()), Some(0));
     assert_eq!(
         value.get("ior").and_then(acacia_binary::Value::as_float),
         Some(2.4f32 as f64)

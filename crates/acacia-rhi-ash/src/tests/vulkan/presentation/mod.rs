@@ -7,13 +7,12 @@ use std::{
 };
 
 use acacia_rhi::{
-    AttachmentOps, BufferDataLayout, BufferDescriptor, BufferHandle, BufferReadback,
-    BufferTextureCopyView, BufferUsages, Color, ColorAttachment, CommandPacket, CompositeAlphaMode,
-    Extent3d, FrameOperation, GraphicsFeatures, LoadOp, MemoryIntent, ObjectHandle,
-    OrderedSubmission, Origin3d, PresentMode, RenderPassDescriptor, RenderPassPacket, RhiDevice,
-    SharedSurfaceTarget, StoreOp, SubmissionId, SurfaceConfiguration, SurfaceDescriptor,
-    SurfaceFrame, SurfaceHandle, TextureAspect, TextureCopyView, TextureFormat, TextureUsages,
-    TextureViewDescriptor, TransferCommand, TransferPacket,
+    AttachmentOps, BufferDataLayout, BufferDescriptor, BufferHandle, BufferReadback, BufferTextureCopyView,
+    BufferUsages, Color, ColorAttachment, CommandPacket, CompositeAlphaMode, Extent3d, FrameOperation,
+    GraphicsFeatures, LoadOp, MemoryIntent, ObjectHandle, OrderedSubmission, Origin3d, PresentMode,
+    RenderPassDescriptor, RenderPassPacket, RhiDevice, SharedSurfaceTarget, StoreOp, SubmissionId,
+    SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureAspect, TextureCopyView,
+    TextureFormat, TextureUsages, TextureViewDescriptor, TransferCommand, TransferPacket,
 };
 
 use super::{
@@ -25,19 +24,13 @@ use super::{
 use window::XWindow;
 
 fn acquire(device: &VulkanDevice, surface: SurfaceHandle) -> SurfaceFrame {
-    match device
-        .acquire_surface_frame(surface, Waker::noop())
-        .unwrap()
-    {
+    match device.acquire_surface_frame(surface, Waker::noop()).unwrap() {
         Poll::Ready(frame) => frame,
         Poll::Pending => panic!("Vulkan acquisition is synchronous"),
     }
 }
 
-fn configured_surface(
-    device: &VulkanDevice,
-    window: XWindow,
-) -> (SurfaceHandle, SurfaceConfiguration) {
+fn configured_surface(device: &VulkanDevice, window: XWindow) -> (SurfaceHandle, SurfaceConfiguration) {
     let surface = device
         .create_surface(SurfaceDescriptor {
             label: Some("live Vulkan presentation regression".into()),
@@ -129,13 +122,7 @@ fn copy(frame: &SurfaceFrame, destination: BufferHandle) -> FrameOperation<'stat
     })
 }
 
-fn assert_capture(
-    device: &VulkanDevice,
-    buffer: BufferHandle,
-    after: SubmissionId,
-    format: TextureFormat,
-    red: bool,
-) {
+fn assert_capture(device: &VulkanDevice, buffer: BufferHandle, after: SubmissionId, format: TextureFormat, red: bool) {
     let mut future = device.read_buffer(BufferReadback {
         buffer,
         range: 0..64 * 48 * 4,
@@ -146,10 +133,7 @@ fn assert_capture(
         panic!("Vulkan readback completes in one poll");
     };
     let bytes = bytes.unwrap();
-    let bgra = matches!(
-        format,
-        TextureFormat::Bgra8Unorm | TextureFormat::Bgra8UnormSrgb
-    );
+    let bgra = matches!(format, TextureFormat::Bgra8Unorm | TextureFormat::Bgra8UnormSrgb);
     let expected = if !red {
         [0, 255, 0, 255]
     } else if bgra {
@@ -159,11 +143,7 @@ fn assert_capture(
     };
     assert_eq!(bytes.len(), 64 * 48 * 4);
     assert!(
-        bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .all(|pixel| *pixel == expected),
+        bytes.as_chunks::<4>().0.iter().all(|pixel| *pixel == expected),
         "capture reads the rendered frame before its final presentation transition: {:?}",
         &bytes[..4]
     );
@@ -205,11 +185,7 @@ fn live_surface_renders_captures_presents_and_reuses_acquired_images() {
                 device
                     .submit_with_present(submission(vec![render]), &[frame.token])
                     .unwrap();
-                assert!(
-                    device
-                        .submit(submission(vec![copy(&frame, readback)]))
-                        .is_err()
-                );
+                assert!(device.submit(submission(vec![copy(&frame, readback)])).is_err());
             }
             1 => {
                 device.submit(submission(vec![render])).unwrap();
@@ -232,21 +208,11 @@ fn live_surface_renders_captures_presents_and_reuses_acquired_images() {
     }
     // Empty presentation and discard must also consume acquisition without leaving a semaphore
     // wait or a retired image behind. Discard requires swapchain recreation in core Vulkan.
-    device
-        .present_surface_frame(acquire(&device, surface))
-        .unwrap();
-    device
-        .discard_surface_frame(acquire(&device, surface))
-        .unwrap();
-    assert!(
-        device
-            .acquire_surface_frame(surface, Waker::noop())
-            .is_err()
-    );
+    device.present_surface_frame(acquire(&device, surface)).unwrap();
+    device.discard_surface_frame(acquire(&device, surface)).unwrap();
+    assert!(device.acquire_surface_frame(surface, Waker::noop()).is_err());
     device.configure_surface(surface, &configuration).unwrap();
-    device
-        .present_surface_frame(acquire(&device, surface))
-        .unwrap();
+    device.present_surface_frame(acquire(&device, surface)).unwrap();
     device.destroy(ObjectHandle::Buffer(readback)).unwrap();
     device.destroy(ObjectHandle::Surface(surface)).unwrap();
 }

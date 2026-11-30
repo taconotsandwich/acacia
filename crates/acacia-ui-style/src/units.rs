@@ -306,17 +306,12 @@ pub enum UnitError {
 pub(crate) fn dependencies(css: &str) -> Dependencies {
     lengths(css)
         .into_iter()
-        .fold(Dependencies::default(), |found, length| {
-            found.with(length.unit)
-        })
+        .fold(Dependencies::default(), |found, length| found.with(length.unit))
 }
 
 /// `css` with every element-dependent unit rewritten as the pixel length it
 /// stands for in `context`, and what that reading depended on.
-pub(crate) fn resolve<'a>(
-    css: &'a str,
-    context: &Context,
-) -> Result<(Cow<'a, str>, Dependencies), UnitError> {
+pub(crate) fn resolve<'a>(css: &'a str, context: &Context) -> Result<(Cow<'a, str>, Dependencies), UnitError> {
     let found = lengths(css);
     if found.is_empty() {
         return Ok((Cow::Borrowed(css), Dependencies::default()));
@@ -366,9 +361,7 @@ fn scan_block(input: &mut Parser<'_>, found: &mut Vec<Length>) {
             return;
         };
         match token {
-            Token::Dimension {
-                value, ref unit, ..
-            } => {
+            Token::Dimension { value, ref unit, .. } => {
                 if let Some(unit) = Unit::named(unit) {
                     found.push(Length {
                         span: start..input.position().byte_index(),
@@ -377,10 +370,7 @@ fn scan_block(input: &mut Parser<'_>, found: &mut Vec<Length>) {
                     });
                 }
             }
-            Token::Function(_)
-            | Token::ParenthesisBlock
-            | Token::SquareBracketBlock
-            | Token::CurlyBracketBlock => {
+            Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock | Token::CurlyBracketBlock => {
                 let _ = input.parse_nested_block(|nested| -> Result<(), ParseError<()>> {
                     scan_block(nested, found);
                     Ok(())

@@ -17,12 +17,7 @@ pub struct LightmapDensity {
     pub capped: bool,
 }
 
-pub(super) fn resolution(
-    mesh: &Mesh,
-    transform: Affine3A,
-    density: f32,
-    limit: u32,
-) -> Result<u32, &'static str> {
+pub(super) fn resolution(mesh: &Mesh, transform: Affine3A, density: f32, limit: u32) -> Result<u32, &'static str> {
     lightmap_density(mesh, transform, density, limit).map(|report| report.resolution)
 }
 
@@ -33,21 +28,11 @@ pub fn lightmap_density(
     density: f32,
     limit: u32,
 ) -> Result<LightmapDensity, &'static str> {
-    if !density.is_finite()
-        || density <= 0.0
-        || limit == 0
-        || limit > acacia_light3d::MAX_LIGHTMAP_SIZE
-    {
+    if !density.is_finite() || density <= 0.0 || limit == 0 || limit > acacia_light3d::MAX_LIGHTMAP_SIZE {
         return Err("lightmap density and size limit must be positive and supported");
     }
-    let uvs = mesh
-        .lightmap_uvs()
-        .ok_or("requires a complete lightmap UV set")?;
-    if uvs
-        .iter()
-        .flatten()
-        .any(|v| !v.is_finite() || !(0.0..=1.0).contains(v))
-    {
+    let uvs = mesh.lightmap_uvs().ok_or("requires a complete lightmap UV set")?;
+    if uvs.iter().flatten().any(|v| !v.is_finite() || !(0.0..=1.0).contains(v)) {
         return Err("lightmap UVs must be finite and within [0, 1]");
     }
     let indices = indices(mesh);
@@ -87,22 +72,15 @@ pub(super) fn rasterize(
     transform: Affine3A,
     side: u32,
 ) -> Result<Vec<Option<SurfaceTexel>>, &'static str> {
-    let uvs = mesh
-        .lightmap_uvs()
-        .ok_or("requires a complete lightmap UV set")?;
+    let uvs = mesh.lightmap_uvs().ok_or("requires a complete lightmap UV set")?;
     let mut texels: Vec<Option<SurfaceTexel>> = vec![None; (side * side) as usize];
     let normal_transform = transform.matrix3.inverse().transpose();
     if !normal_transform.is_finite() {
         return Err("lightmap renderer transform must be invertible");
     }
     for triangle in indices(mesh).as_chunks::<3>().0 {
-        let ids = [
-            triangle[0] as usize,
-            triangle[1] as usize,
-            triangle[2] as usize,
-        ];
-        let positions =
-            ids.map(|id| transform.transform_point3(Vec3::from_array(mesh.positions[id])));
+        let ids = [triangle[0] as usize, triangle[1] as usize, triangle[2] as usize];
+        let positions = ids.map(|id| transform.transform_point3(Vec3::from_array(mesh.positions[id])));
         let uv = ids.map(|id| Vec2::from_array(uvs[id]));
         let Some(face) = (positions[1] - positions[0])
             .cross(positions[2] - positions[0])
@@ -131,16 +109,13 @@ pub(super) fn rasterize(
         if world_step.iter().any(|step| !step.is_finite()) {
             return Err("lightmap UV footprint must be finite");
         }
-        let min = (uv[0].min(uv[1]).min(uv[2]) * side as f32)
-            .floor()
-            .max(Vec2::ZERO);
+        let min = (uv[0].min(uv[1]).min(uv[2]) * side as f32).floor().max(Vec2::ZERO);
         let max = (uv[0].max(uv[1]).max(uv[2]) * side as f32)
             .ceil()
             .min(Vec2::splat(side as f32));
         for y in min.y as u32..max.y as u32 {
             for x in min.x as u32..max.x as u32 {
-                let offset =
-                    (Vec2::new(x as f32, y as f32) + Vec2::splat(0.5)) / side as f32 - uv[0];
+                let offset = (Vec2::new(x as f32, y as f32) + Vec2::splat(0.5)) / side as f32 - uv[0];
                 let b = offset.perp_dot(edge2) / denominator;
                 let c = edge1.perp_dot(offset) / denominator;
                 let a = 1.0 - b - c;
@@ -152,9 +127,7 @@ pub(super) fn rasterize(
                     .try_normalize()
                     .unwrap_or(face);
                 let texel = &mut texels[(y * side + x) as usize];
-                if texel.is_some_and(|old| {
-                    old.position.distance(position) > 1e-3 || old.normal.dot(normal) < 0.99
-                }) {
+                if texel.is_some_and(|old| old.position.distance(position) > 1e-3 || old.normal.dot(normal) < 0.99) {
                     return Err("lightmap UV charts overlap");
                 }
                 *texel = Some(SurfaceTexel {

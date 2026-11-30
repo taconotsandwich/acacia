@@ -8,8 +8,8 @@ use acacia_tilemap::{Projection, RectInt, TileCell, Tilemap2D, TilemapBoundsErro
 use glam::IVec2;
 
 use crate::common::{
-    BoundsOut, bounds_error_status, checked_tile_id, loaded_tileset, observed_tile, tile_id_out,
-    with_tilemap, with_world,
+    BoundsOut, bounds_error_status, checked_tile_id, loaded_tileset, observed_tile, tile_id_out, with_tilemap,
+    with_world,
 };
 
 /// Read the cell bounds of an entity's `Tilemap2D`: the min cell and the
@@ -44,9 +44,7 @@ pub extern "C" fn acacia_tilemap_resize_bounds(
     height: i32,
 ) -> StatusCode {
     let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
-        set_last_error(&format!(
-            "bounds ({x}, {y}, {width}, {height}) are not representable"
-        ));
+        set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
         return StatusCode::InvalidArgument;
     };
     edit_bounds(entity, move |tilemap| tilemap.resize_bounds(bounds))
@@ -106,10 +104,7 @@ where
 /// Read the `Tilemap2D` projection: 0 = Orthogonal, 1 = Isometric.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_get_projection(
-    entity: FfiEntity,
-    out_projection: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap_get_projection(entity: FfiEntity, out_projection: Out<'_, u8>) -> StatusCode {
     if out_projection.is_null() {
         return report("out_projection", ArgError::Null { len: None });
     }
@@ -127,12 +122,7 @@ pub extern "C" fn acacia_tilemap_get_projection(
 /// `set_tile` writes are visible.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_get_tile(
-    entity: FfiEntity,
-    x: i32,
-    y: i32,
-    out_tile: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap_get_tile(entity: FfiEntity, x: i32, y: i32, out_tile: Out<'_, i32>) -> StatusCode {
     if out_tile.is_null() {
         return report("out_tile", ArgError::Null { len: None });
     }
@@ -148,12 +138,7 @@ pub extern "C" fn acacia_tilemap_get_tile(
 /// dispatch, with read-through via `acacia_tilemap_get_tile`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_set_tile(
-    entity: FfiEntity,
-    x: i32,
-    y: i32,
-    tile_id: i32,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap_set_tile(entity: FfiEntity, x: i32, y: i32, tile_id: i32) -> StatusCode {
     // Validate against a read-only view first so the deferred path rejects
     // bad writes at call time instead of dropping them at flush time.
     let validated = with_world(|world| {
@@ -177,10 +162,7 @@ pub extern "C" fn acacia_tilemap_set_tile(
         // at flush (bounds moved meanwhile, or no memory) is dropped.
         let bounds = tilemap.cell_bounds();
         if !tile.is_empty() && bounds.encapsulate(cell).is_none() {
-            return Err(bounds_error_status(TilemapBoundsError::Overflow {
-                bounds,
-                cell,
-            }));
+            return Err(bounds_error_status(TilemapBoundsError::Overflow { bounds, cell }));
         }
         Ok((cell, tile))
     });

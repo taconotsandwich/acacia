@@ -4,19 +4,16 @@ use std::path::Path;
 use acacia_api_desc::FieldType;
 
 use super::FieldHints;
-use super::field_display::{
-    format_component_field, format_component_value, raw_number_field, raw_number_value,
-};
+use super::field_display::{format_component_field, format_component_value, raw_number_field, raw_number_value};
 use super::inspector::{InspectorField, InspectorSection};
 use super::inspector_rows::raw_component_rows;
 use super::reference_field_commands::{
-    EditorReferenceRole, reference_role_display, reference_role_option_values,
-    reference_role_variants,
+    EditorReferenceRole, reference_role_display, reference_role_option_values, reference_role_variants,
 };
 use super::{
-    DISABLED_COMPONENT_KEY, EditorState, Node, asset_type_for_field,
-    editor_kind_for_descriptor_field, editor_kind_for_field, field_label, ordered,
-    place_in_foldouts, reference_picker_display, reference_type_option_values, resolve_layer_names,
+    DISABLED_COMPONENT_KEY, EditorState, Node, asset_type_for_field, editor_kind_for_descriptor_field,
+    editor_kind_for_field, field_label, ordered, place_in_foldouts, reference_picker_display,
+    reference_type_option_values, resolve_layer_names,
 };
 
 impl EditorState {
@@ -46,9 +43,7 @@ impl EditorState {
             };
             let mut fields = Vec::new();
             let stored_table = component_value.as_table();
-            let reference_roles = self
-                .component_reference_roles(node, component_name)
-                .unwrap_or_default();
+            let reference_roles = self.component_reference_roles(node, component_name).unwrap_or_default();
             let reference_collection_paths = self
                 .component_reference_collection_paths(component_name)
                 .unwrap_or_default();
@@ -63,26 +58,13 @@ impl EditorState {
                         .unwrap_or_default()
                 })
                 .unwrap_or_default();
-            let shown = ordered(
-                descriptor
-                    .fields
-                    .iter()
-                    .filter(|field| field.visibility.editor_visible),
-            );
+            let shown = ordered(descriptor.fields.iter().filter(|field| field.visibility.editor_visible));
             for field in shown.iter().copied() {
                 let stored = stored_table.and_then(|table| table.get(&field.name));
-                let value = reference_picker_display(
-                    &field.ty,
-                    &node.refs,
-                    stored,
-                    field.default_value.as_ref(),
-                )
-                .unwrap_or_else(|| {
-                    format_component_field(&field.ty, stored, field.default_value.as_ref())
-                });
+                let value = reference_picker_display(&field.ty, &node.refs, stored, field.default_value.as_ref())
+                    .unwrap_or_else(|| format_component_field(&field.ty, stored, field.default_value.as_ref()));
                 let name = field_label(field);
-                let (editor_kind, mut enum_variants, editable) =
-                    editor_kind_for_descriptor_field(field);
+                let (editor_kind, mut enum_variants, editable) = editor_kind_for_descriptor_field(field);
                 // A layer-mask row carries its 32 resolved layer names in
                 // `enum_variants` so the checklist popup can label each bit; the
                 // shell decodes the raw mask in `value` against them.
@@ -104,9 +86,7 @@ impl EditorState {
                         collection_counts.entry(path.clone()).or_insert(0);
                     }
                     if let FieldType::Array { .. } = &field.ty {
-                        let count = stored
-                            .and_then(acacia_binary::Value::as_array)
-                            .map_or(0, Vec::len);
+                        let count = stored.and_then(acacia_binary::Value::as_array).map_or(0, Vec::len);
                         fields.push(InspectorField {
                             group: group.to_string(),
                             name: name.to_string(),
@@ -156,9 +136,8 @@ impl EditorState {
                             .iter()
                             .find(|baseline| baseline.path == role.path);
                         let current_value = reference_role_display(role, &node.refs);
-                        let baseline_value = baseline_role.map(|baseline| {
-                            reference_role_display(baseline, meta_refs(self, node))
-                        });
+                        let baseline_value =
+                            baseline_role.map(|baseline| reference_role_display(baseline, meta_refs(self, node)));
                         let is_overridden = baseline_role.is_some_and(|baseline| {
                             baseline.target != role.target
                                 || reference_entry_type(&node.refs, role.target)
@@ -196,12 +175,8 @@ impl EditorState {
                 }
 
                 if let FieldType::Table { fields: children } = &field.ty {
-                    if field.name == "filter"
-                        && super::classification_fields::collider_component(component_name)
-                    {
-                        let presets = super::classification_fields::collision_presets(Path::new(
-                            &self.project_path,
-                        ));
+                    if field.name == "filter" && super::classification_fields::collider_component(component_name) {
+                        let presets = super::classification_fields::collision_presets(Path::new(&self.project_path));
                         let selected = presets
                             .iter()
                             .find(|(_, value)| Some(*value) == stored)
@@ -238,13 +213,10 @@ impl EditorState {
                 // (nested arrays, tables, bytes, custom) and instance members
                 // keep the single read-only summary row below.
                 if let FieldType::Array { element } = &field.ty {
-                    let (mut elem_kind, mut elem_variants, elem_editable) =
-                        editor_kind_for_field(element);
+                    let (mut elem_kind, mut elem_variants, elem_editable) = editor_kind_for_field(element);
                     if component_name == "acacia.core.Tags" || component_name == "Tags" {
                         elem_kind = "enum";
-                        elem_variants = super::classification_fields::registered_tags(Path::new(
-                            &self.project_path,
-                        ));
+                        elem_variants = super::classification_fields::registered_tags(Path::new(&self.project_path));
                     }
                     if elem_editable
                         && !element.contains_reference()
@@ -319,11 +291,7 @@ impl EditorState {
                             field.default_value.as_ref(),
                         )
                         .unwrap_or_else(|| {
-                            format_component_field(
-                                &field.ty,
-                                baseline_stored,
-                                field.default_value.as_ref(),
-                            )
+                            format_component_field(&field.ty, baseline_stored, field.default_value.as_ref())
                         });
                         if baseline == value {
                             (false, None)
@@ -360,8 +328,7 @@ impl EditorState {
                     let root = if matches!(component_name.as_str(), "Tags" | "acacia.core.Tags") {
                         Some("names")
                     } else if super::classification_fields::collider_component(component_name)
-                        && (row.field_key.starts_with("filter.")
-                            || row.field_key == "__collision_preset")
+                        && (row.field_key.starts_with("filter.") || row.field_key == "__collision_preset")
                     {
                         Some("filter")
                     } else {
@@ -377,9 +344,7 @@ impl EditorState {
                         row.revert_value = row
                             .is_overridden
                             .then(|| baseline.map(ToString::to_string).unwrap_or_default());
-                    } else if row.field_key.contains('.')
-                        && !row.editor_kind.starts_with("reference")
-                    {
+                    } else if row.field_key.contains('.') && !row.editor_kind.starts_with("reference") {
                         row.editable = false;
                     }
                 }
@@ -416,10 +381,7 @@ fn reference_role_label(role: &EditorReferenceRole, root: &str, root_label: &str
 
 fn reference_entry_type(refs: &acacia_node::SerializedReferenceTable, rid: u64) -> Option<u64> {
     (rid != 0)
-        .then(|| {
-            refs.get(rid)
-                .map(acacia_node::SerializedReferenceEntry::type_id)
-        })
+        .then(|| refs.get(rid).map(acacia_node::SerializedReferenceEntry::type_id))
         .flatten()
 }
 
@@ -435,11 +397,7 @@ fn reference_collection_counts(roles: &[&EditorReferenceRole]) -> BTreeMap<Strin
         let Some(open) = role.path.find('[') else {
             continue;
         };
-        let Some((index, _)) = role
-            .path
-            .get(open + 1..)
-            .and_then(|tail| tail.split_once(']'))
-        else {
+        let Some((index, _)) = role.path.get(open + 1..).and_then(|tail| tail.split_once(']')) else {
             continue;
         };
         let Ok(index) = index.parse::<usize>() else {
@@ -453,10 +411,7 @@ fn reference_collection_counts(roles: &[&EditorReferenceRole]) -> BTreeMap<Strin
     counts
 }
 
-fn meta_refs<'a>(
-    state: &'a EditorState,
-    node: &'a Node,
-) -> &'a acacia_node::SerializedReferenceTable {
+fn meta_refs<'a>(state: &'a EditorState, node: &'a Node) -> &'a acacia_node::SerializedReferenceTable {
     state
         .expansion
         .get(&node.id)
@@ -473,11 +428,7 @@ pub(super) fn append_table_fields(
     stored: Option<&acacia_binary::Value>,
     project: &Path,
 ) {
-    for field in ordered(
-        fields
-            .iter()
-            .filter(|field| field.visibility.editor_visible),
-    ) {
+    for field in ordered(fields.iter().filter(|field| field.visibility.editor_visible)) {
         let key = format!("{path}.{}", field.name);
         let value = stored.and_then(|value| value.get(&field.name));
         if let FieldType::Table { fields } = &field.ty {

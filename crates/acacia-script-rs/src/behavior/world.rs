@@ -144,9 +144,7 @@ fn invoke(
         world.component_row_mut_by_id_unasserted(entity, owner)
     }
     .ok_or(BehaviorFault::MissingImplementation)?;
-    let value = instance
-        .any_mut()
-        .ok_or(BehaviorFault::MissingImplementation)?;
+    let value = instance.any_mut().ok_or(BehaviorFault::MissingImplementation)?;
     let mut context = match declared {
         None => ScriptCtx::new(
             entity,

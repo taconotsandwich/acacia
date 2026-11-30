@@ -12,19 +12,14 @@ impl PassBuilder<'_> {
                 existing.kind, kind,
                 "a carrier keeps its field semantics across geometry writers"
             );
-            assert_eq!(
-                existing.depth, depth,
-                "a carrier keeps its sample selection depth"
-            );
+            assert_eq!(existing.depth, depth, "a carrier keeps its sample selection depth");
             return;
         }
         let expected = match kind {
             PackedColorKind::Albedo | PackedColorKind::Normal => TextureFormat::Rgba16Uint,
             PackedColorKind::MetallicRoughness => TextureFormat::Rg16Uint,
         };
-        assert!(
-            matches!(resource.desc, VirtualResourceDesc::Texture { format, .. } if format == expected)
-        );
+        assert!(matches!(resource.desc, VirtualResourceDesc::Texture { format, .. } if format == expected));
         assert_eq!(resource.writers.as_slice(), &[self.pass_id]);
         assert!(resource.readers.is_empty());
         assert!(resource.packed_alpha.is_none());
@@ -33,11 +28,7 @@ impl PassBuilder<'_> {
             depth,
             normal: None,
         };
-        assert!(
-            resource
-                .packed_color
-                .is_none_or(|existing| existing == inputs)
-        );
+        assert!(resource.packed_color.is_none_or(|existing| existing == inputs));
         resource.packed_color = Some(inputs);
     }
 

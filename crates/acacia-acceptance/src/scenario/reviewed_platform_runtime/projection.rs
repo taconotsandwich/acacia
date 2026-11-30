@@ -1,6 +1,5 @@
 use acacia_validation::target_runtime::{
-    TargetRuntimeFileIdentity, TargetRuntimeResult, TargetRuntimeRootProjection,
-    TargetRuntimeWorldProjection,
+    TargetRuntimeFileIdentity, TargetRuntimeResult, TargetRuntimeRootProjection, TargetRuntimeWorldProjection,
 };
 
 use super::files::TargetRuntimeArtifacts;
@@ -35,10 +34,7 @@ pub(super) struct TargetRuntimeObservations {
 }
 
 impl TargetRuntimeAuthority {
-    pub(super) fn from_retained(
-        configuration: &TargetDeviceConfiguration,
-        artifacts: &TargetRuntimeArtifacts,
-    ) -> Self {
+    pub(super) fn from_retained(configuration: &TargetDeviceConfiguration, artifacts: &TargetRuntimeArtifacts) -> Self {
         Self {
             target: configuration.target().as_str().to_owned(),
             probe_id: configuration.probe_id().to_owned(),
@@ -79,18 +75,13 @@ fn project_world(result: &TargetRuntimeResult) -> String {
 }
 
 fn project_package(authority: &TargetRuntimeAuthority, result: &TargetRuntimeResult) -> String {
-    if result.launched_package == authority.package
-        && result.launched_executable == authority.executable
-    {
+    if result.launched_package == authority.package && result.launched_executable == authority.executable {
         EXPECTED_PACKAGE_OBSERVATION.to_owned()
     } else {
         format!(
             "target runtime producer identities differ: expected package {:#?}, executable \
              {:#?}; observed package {:#?}, executable {:#?}",
-            authority.package,
-            authority.executable,
-            result.launched_package,
-            result.launched_executable
+            authority.package, authority.executable, result.launched_package, result.launched_executable
         )
     }
 }

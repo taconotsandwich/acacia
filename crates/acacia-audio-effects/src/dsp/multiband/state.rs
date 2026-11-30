@@ -98,10 +98,7 @@ impl MultibandDynamics {
             || (saved.ramp_remaining > 0 && !saved.started)
             || saved.effective[Self::LOOKAHEAD_MS] != saved.values[Self::LOOKAHEAD_MS]
             || (saved.ramp_remaining == 0 && saved.effective != saved.values)
-            || !saved
-                .envelopes
-                .iter()
-                .all(|value| value.is_finite() && *value >= 0.0)
+            || !saved.envelopes.iter().all(|value| value.is_finite() && *value >= 0.0)
             || !saved
                 .attack
                 .iter()

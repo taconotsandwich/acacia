@@ -12,9 +12,7 @@ fn open_graph_property_fixture(
     node_props: &[(&str, acacia_graph::GraphValue)],
 ) -> (EditorSession, tempfile::TempDir, acacia_graph::NodeId) {
     crate::initialize_editor_registry();
-    use acacia_graph::{
-        GraphDocument, GraphId, GraphNode, GraphSourceDocument, NodeId, descriptor,
-    };
+    use acacia_graph::{GraphDocument, GraphId, GraphNode, GraphSourceDocument, NodeId, descriptor};
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");
@@ -37,11 +35,9 @@ fn open_graph_property_fixture(
         extensions: Default::default(),
     };
     for (key, value) in node_props {
-        node.properties
-            .insert(descriptor(key).unwrap().key, value.clone());
+        node.properties.insert(descriptor(key).unwrap().key, value.clone());
     }
-    let mut document =
-        GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+    let mut document = GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
     document.nodes.push(node);
     let canonical = GraphSourceDocument::from_graph(document).unwrap();
     std::fs::write(&source_file, canonical.source_bytes()).unwrap();
@@ -100,12 +96,8 @@ fn graph_commit_property_routes_by_component_sign() {
     let node = node.to_string();
 
     // component < 0 -> whole-value setter (set_graph_node_property_by_text).
-    let result =
-        super::commands::commit_property(&mut session, &node, "test.editor.scalar", -1, "0.75");
-    assert!(
-        result.is_success(),
-        "the scalar whole-value commit must land"
-    );
+    let result = super::commands::commit_property(&mut session, &node, "test.editor.scalar", -1, "0.75");
+    assert!(result.is_success(), "the scalar whole-value commit must land");
     assert_eq!(
         graph_node_property(&session, node.parse().unwrap(), "test.editor.scalar"),
         GraphValue::F64(0.75)
@@ -136,60 +128,20 @@ fn enum_choice_keeps_its_window_and_rejects_a_revised_or_cancelled_document() {
     let state = GraphSurfaceState::new();
     let main = DockWindow::Main;
     let floating = DockWindow::Floating("graph".into());
-    state.open_enum(
-        &session,
-        &main,
-        &node.to_string(),
-        "test.editor.mode",
-        [4.0, 5.0],
-    );
-    state.open_enum(
-        &session,
-        &floating,
-        &node.to_string(),
-        "test.editor.mode",
-        [8.0, 9.0],
-    );
+    state.open_enum(&session, &main, &node.to_string(), "test.editor.mode", [4.0, 5.0]);
+    state.open_enum(&session, &floating, &node.to_string(), "test.editor.mode", [8.0, 9.0]);
     state.close_enum(&main);
     assert!(!state.menu_view(&main).enum_open);
     assert!(state.menu_view(&floating).enum_open);
-    assert!(
-        state
-            .choose_enum(&mut session, &main, None)
-            .error_kind
-            .is_some()
-    );
+    assert!(state.choose_enum(&mut session, &main, None).error_kind.is_some());
     let before = session.graphs().graph_snapshot().unwrap().revision;
-    session
-        .graphs_mut()
-        .move_graph_node(&node.to_string(), 120.0, 180.0);
+    session.graphs_mut().move_graph_node(&node.to_string(), 120.0, 180.0);
     assert!(session.graphs().graph_snapshot().unwrap().revision > before);
-    assert!(
-        state
-            .choose_enum(&mut session, &floating, None)
-            .error_kind
-            .is_some()
-    );
+    assert!(state.choose_enum(&mut session, &floating, None).error_kind.is_some());
     assert!(!state.menu_view(&floating).enum_open);
-    state.open_enum(
-        &session,
-        &main,
-        &node.to_string(),
-        "test.editor.mode",
-        [4.0, 5.0],
-    );
-    assert!(
-        state
-            .choose_enum(&mut session, &main, None)
-            .error_kind
-            .is_none()
-    );
-    assert!(
-        state
-            .choose_enum(&mut session, &main, None)
-            .error_kind
-            .is_some()
-    );
+    state.open_enum(&session, &main, &node.to_string(), "test.editor.mode", [4.0, 5.0]);
+    assert!(state.choose_enum(&mut session, &main, None).error_kind.is_none());
+    assert!(state.choose_enum(&mut session, &main, None).error_kind.is_some());
 }
 
 #[test]
@@ -225,16 +177,7 @@ fn create_palette_captures_document_coordinates_and_owns_filter_navigation() {
             .is_some()
     );
     assert!(session.undo().is_success());
-    assert_eq!(
-        session
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .document
-            .nodes
-            .len(),
-        1
-    );
+    assert_eq!(session.graphs().graph_snapshot().unwrap().document.nodes.len(), 1);
 }
 
 #[test]
@@ -249,31 +192,13 @@ fn graph_context_action_uses_the_original_hit_after_selection_changes() {
         [rect.x + rect.width / 2.0, rect.y + 10.0],
     );
     assert_eq!(kind, "node");
-    session
-        .graphs_mut()
-        .select_graph_elements(Vec::new(), false);
+    session.graphs_mut().select_graph_elements(Vec::new(), false);
     assert!(
         state
             .context_command(&mut session, &DockWindow::Main, ContextAction::Delete)
             .is_success()
     );
-    assert!(
-        session
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .document
-            .node(node)
-            .is_none()
-    );
+    assert!(session.graphs().graph_snapshot().unwrap().document.node(node).is_none());
     assert!(session.undo().is_success());
-    assert!(
-        session
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .document
-            .node(node)
-            .is_some()
-    );
+    assert!(session.graphs().graph_snapshot().unwrap().document.node(node).is_some());
 }

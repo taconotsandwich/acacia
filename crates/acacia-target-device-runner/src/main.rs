@@ -34,9 +34,7 @@ fn main() -> ExitCode {
 
 fn run(arguments: Vec<OsString>) -> Result<(), String> {
     let (request_path, result_path) = match arguments.as_slice() {
-        [request_flag, request, result_flag, result]
-            if request_flag == "--request" && result_flag == "--result" =>
-        {
+        [request_flag, request, result_flag, result] if request_flag == "--request" && result_flag == "--result" => {
             (PathBuf::from(request), PathBuf::from(result))
         }
         _ => return Err(USAGE.to_owned()),
@@ -48,8 +46,7 @@ fn run(arguments: Vec<OsString>) -> Result<(), String> {
         .open(&result_path)
         .map_err(|error| format!("claim result {}: {error}", result_path.display()))?;
     let result = launch::run(&request, &result_path.with_file_name(WORK_DIRECTORY));
-    let bytes = serde_json::to_vec(&result)
-        .map_err(|error| format!("serialize target-runtime result: {error}"))?;
+    let bytes = serde_json::to_vec(&result).map_err(|error| format!("serialize target-runtime result: {error}"))?;
     result_file
         .write_all(&bytes)
         .and_then(|()| result_file.sync_all())

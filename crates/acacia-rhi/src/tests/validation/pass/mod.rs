@@ -1,18 +1,16 @@
 use std::sync::Arc;
 
 use crate::{
-    AttachmentOps, Color, ColorAttachment, CommandPacket, ComputeCommand, ComputePassPacket,
-    DepthStencilAttachment, Extent3d, FrameOperation, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, LoadOp, MemoryIntent, OrderedSubmission, QueryType, RenderCommand,
-    RenderPassDescriptor, RenderPassPacket, RhiError, StoreOp, TextureAspect, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
-    TextureHandle, TextureUsages, TextureViewDescriptor, TextureViewDimension, TextureViewHandle,
-    TransferPacket,
+    AttachmentOps, Color, ColorAttachment, CommandPacket, ComputeCommand, ComputePassPacket, DepthStencilAttachment,
+    Extent3d, FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, LoadOp, MemoryIntent,
+    OrderedSubmission, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket, RhiError, StoreOp,
+    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFeatures, TextureHandle, TextureUsages, TextureViewDescriptor, TextureViewDimension,
+    TextureViewHandle, TransferPacket,
 };
 
 use super::{
-    ResolvedTextureView, TextureSubresourceRange, test_support::TestResolver,
-    validate_render_pass_attachments,
+    ResolvedTextureView, TextureSubresourceRange, test_support::TestResolver, validate_render_pass_attachments,
 };
 
 fn capabilities() -> GraphicsCapabilities {
@@ -143,10 +141,7 @@ fn valid_color_pass() -> (RenderPassDescriptor, TestResolver) {
         1,
         1,
     );
-    (
-        render_pass(vec![Some(color_attachment(view))], None),
-        resolver,
-    )
+    (render_pass(vec![Some(color_attachment(view))], None), resolver)
 }
 
 fn assert_descriptor_error<T>(result: Result<T, RhiError>, expected: &str) {
@@ -184,10 +179,7 @@ fn validate_commands(
 ) -> Result<(), RhiError> {
     CommandPacket {
         label: None,
-        operations: vec![FrameOperation::Render(RenderPassPacket {
-            descriptor,
-            commands,
-        })],
+        operations: vec![FrameOperation::Render(RenderPassPacket { descriptor, commands })],
     }
     .validate(capabilities, resolver)
 }
@@ -202,11 +194,7 @@ fn dispatch_requires_a_pipeline() {
             commands: vec![ComputeCommand::DispatchWorkgroups([1, 1, 1])],
         })],
     };
-    assert!(
-        frame
-            .validate(&capabilities(), &TestResolver::new())
-            .is_err()
-    );
+    assert!(frame.validate(&capabilities(), &TestResolver::new()).is_err());
 }
 
 #[test]
@@ -323,10 +311,7 @@ fn render_attachments_require_matching_layer_counts() {
         1,
     );
     let descriptor = render_pass(
-        vec![
-            Some(color_attachment(first)),
-            Some(color_attachment(second)),
-        ],
+        vec![Some(color_attachment(first)), Some(color_attachment(second))],
         None,
     );
     assert_descriptor_error(
@@ -411,11 +396,7 @@ fn depth_stencil_attachment_requires_operations() {
 #[test]
 fn render_pass_requires_at_least_one_attachment() {
     assert_descriptor_error(
-        validate_render_pass_attachments(
-            &render_pass(Vec::new(), None),
-            &capabilities(),
-            &TestResolver::new(),
-        ),
+        validate_render_pass_attachments(&render_pass(Vec::new(), None), &capabilities(), &TestResolver::new()),
         "render pass has no attachments",
     );
 }
@@ -494,13 +475,7 @@ fn transient_depth_stencil_attachment_cannot_leave_selected_aspect_read_only() {
     let mut resolver = TestResolver::new();
     let mut texture = texture(TextureFormat::Depth32FloatStencil8, 1, 1);
     texture.memory = MemoryIntent::TransientAttachment;
-    let view = add_view(
-        &mut resolver,
-        texture,
-        TextureFormat::Depth32FloatStencil8,
-        1,
-        1,
-    );
+    let view = add_view(&mut resolver, texture, TextureFormat::Depth32FloatStencil8, 1, 1);
     let descriptor = render_pass(
         Vec::new(),
         Some(DepthStencilAttachment {
@@ -530,13 +505,7 @@ fn transient_attachment_cannot_be_resolve_target() {
     );
     let mut resolve_texture = texture(TextureFormat::Rgba8Unorm, 1, 1);
     resolve_texture.memory = MemoryIntent::TransientAttachment;
-    let resolve = add_view(
-        &mut resolver,
-        resolve_texture,
-        TextureFormat::Rgba8Unorm,
-        1,
-        1,
-    );
+    let resolve = add_view(&mut resolver, resolve_texture, TextureFormat::Rgba8Unorm, 1, 1);
     let mut attachment = color_attachment(source);
     attachment.resolve_target = Some(resolve);
     let descriptor = render_pass(vec![Some(attachment)], None);
@@ -588,10 +557,7 @@ fn occlusion_query_index_must_be_in_range() {
     assert_command_error(
         validate_commands(
             descriptor,
-            vec![
-                RenderCommand::BeginOcclusionQuery(1),
-                RenderCommand::EndOcclusionQuery,
-            ],
+            vec![RenderCommand::BeginOcclusionQuery(1), RenderCommand::EndOcclusionQuery],
             &capabilities(),
             &resolver,
         ),
@@ -606,10 +572,7 @@ fn occlusion_query_set_must_have_occlusion_type() {
     assert_command_error(
         validate_commands(
             descriptor,
-            vec![
-                RenderCommand::BeginOcclusionQuery(0),
-                RenderCommand::EndOcclusionQuery,
-            ],
+            vec![RenderCommand::BeginOcclusionQuery(0), RenderCommand::EndOcclusionQuery],
             &capabilities(),
             &resolver,
         ),

@@ -10,10 +10,7 @@ fn fixture() -> ManagedSourceCatalog {
                 excluded_directories: vec!["obj".into(), "bin".into(), "Tests".into()],
                 groups: vec![
                     ManagedSourceGroup {
-                        requirements: vec![vec![
-                            "acacia-navigation2d".into(),
-                            "acacia-navigation3d".into(),
-                        ]],
+                        requirements: vec![vec!["acacia-navigation2d".into(), "acacia-navigation3d".into()]],
                         files: vec!["Navigation/Common.cs".into()],
                     },
                     ManagedSourceGroup {
@@ -46,10 +43,7 @@ fn overlapping_gates_require_every_clause() {
     group.requirements.push(vec!["acacia-post".into()]);
     assert!(!group.enabled(&BTreeSet::from(["acacia-navigation2d".into()])));
     assert!(!group.enabled(&BTreeSet::from(["acacia-post".into()])));
-    assert!(group.enabled(&BTreeSet::from([
-        "acacia-navigation2d".into(),
-        "acacia-post".into()
-    ])));
+    assert!(group.enabled(&BTreeSet::from(["acacia-navigation2d".into(), "acacia-post".into()])));
 }
 
 #[test]
@@ -85,8 +79,7 @@ fn encode(catalog: &ManagedSourceCatalog) -> String {
 
 #[test]
 fn new_files_and_removed_files_break_the_inventory_contract() {
-    let root =
-        std::env::temp_dir().join(format!("acacia-managed-inventory-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("acacia-managed-inventory-{}", std::process::id()));
     let catalog = fixture();
     for project in &catalog.projects {
         let directory = root.join(&project.project).parent().unwrap().to_path_buf();
@@ -118,12 +111,7 @@ fn workspace_managed_rules_match_catalog_and_sources() {
         .parent()
         .unwrap();
     for report in sync_reports(root, false).unwrap() {
-        assert!(
-            report.mismatches.is_empty(),
-            "{}: {:?}",
-            report.name,
-            report.mismatches
-        );
+        assert!(report.mismatches.is_empty(), "{}: {:?}", report.name, report.mismatches);
     }
 }
 
@@ -145,10 +133,7 @@ fn networking_sources_are_selected_only_with_the_networking_package() {
         .into_iter()
         .filter(|file| {
             file.starts_with("Networking/")
-                || matches!(
-                    file.as_str(),
-                    "NativeMethodsNet.cs" | "NetworkingAttributes.cs"
-                )
+                || matches!(file.as_str(), "NativeMethodsNet.cs" | "NetworkingAttributes.cs")
         })
         .collect::<BTreeSet<_>>();
     assert!(!networking.is_empty());
@@ -188,10 +173,7 @@ fn editor_owner_keeps_only_clauses_the_editor_lacks() {
         "acacia-terrain2d"
     );
     assert_eq!(
-        owner(&[
-            &["acacia-navigation2d", "acacia-navigation3d"],
-            &["acacia-post"]
-        ]),
+        owner(&[&["acacia-navigation2d", "acacia-navigation3d"], &["acacia-post"]]),
         "acacia-navigation2d|acacia-navigation3d,acacia-post"
     );
 }
@@ -213,9 +195,9 @@ fn editor_props_name_the_packages_that_own_editor_surfaces() {
             .generated_props()
     };
     let editor = props(PROJECTS[1]);
-    assert!(editor.contains(
-        "<CompilerVisibleItemMetadata Include=\"Compile\" MetadataName=\"AcaciaEnginePackages\" />"
-    ));
+    assert!(
+        editor.contains("<CompilerVisibleItemMetadata Include=\"Compile\" MetadataName=\"AcaciaEnginePackages\" />")
+    );
     for (file, owner) in [
         ("Terrain2D/Terrain2DPointOverlay.cs", "acacia-terrain2d"),
         ("Terrain2D/Terrain2DShapeTool.cs", "acacia-terrain2d"),

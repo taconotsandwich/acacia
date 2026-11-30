@@ -62,13 +62,9 @@ impl fmt::Display for BakeSceneError {
             Self::PartialTriangle { index_count } => {
                 write!(f, "{index_count} indices do not form whole triangles")
             }
-            Self::IndexOutOfRange {
-                index,
-                vertex_count,
-            } => write!(
-                f,
-                "index {index} is past the mesh's {vertex_count} vertices"
-            ),
+            Self::IndexOutOfRange { index, vertex_count } => {
+                write!(f, "index {index} is past the mesh's {vertex_count} vertices")
+            }
             Self::NonFinitePosition => write!(f, "mesh positions must be finite"),
         }
     }
@@ -103,11 +99,9 @@ impl BakeScene {
     }
 
     pub fn add_material(&mut self, material: BakeMaterial) -> Result<MaterialId, BakeSceneError> {
-        let albedo_valid = material.albedo.is_finite()
-            && material.albedo.min_element() >= 0.0
-            && material.albedo.max_element() <= 1.0;
-        let emission_valid =
-            material.emission.is_finite() && material.emission.min_element() >= 0.0;
+        let albedo_valid =
+            material.albedo.is_finite() && material.albedo.min_element() >= 0.0 && material.albedo.max_element() <= 1.0;
+        let emission_valid = material.emission.is_finite() && material.emission.min_element() >= 0.0;
         if !albedo_valid || !emission_valid {
             return Err(BakeSceneError::InvalidMaterial);
         }
@@ -133,19 +127,13 @@ impl BakeScene {
                 index_count: indices.len(),
             });
         }
-        if let Some(&index) = indices
-            .iter()
-            .find(|&&index| index as usize >= positions.len())
-        {
+        if let Some(&index) = indices.iter().find(|&&index| index as usize >= positions.len()) {
             return Err(BakeSceneError::IndexOutOfRange {
                 index,
                 vertex_count: positions.len(),
             });
         }
-        let world: Vec<Vec3> = positions
-            .iter()
-            .map(|&p| transform.transform_point3(p))
-            .collect();
+        let world: Vec<Vec3> = positions.iter().map(|&p| transform.transform_point3(p)).collect();
         if world.iter().any(|p| !p.is_finite()) {
             return Err(BakeSceneError::NonFinitePosition);
         }

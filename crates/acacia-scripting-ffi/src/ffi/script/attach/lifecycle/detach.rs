@@ -11,9 +11,7 @@ use acacia_scripting_core::script_commands::{self, CommandStatusScope};
 use acacia_scripting_core::script_fatal::{EngineAccessFatal, EngineAccessViolation};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
-use acacia_scripting_core::script_teardown::{
-    is_script_attachment_retiring, with_script_attachment_retiring,
-};
+use acacia_scripting_core::script_teardown::{is_script_attachment_retiring, with_script_attachment_retiring};
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, ManagedScriptStore, StatusCode};
 
 use crate::lifecycle_graph::dispatch_lifecycle_teardown;
@@ -41,11 +39,7 @@ enum DetachAccess {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptTypeId) -> StatusCode {
     CommandStatusScope::capture(|| {
-        tracing::trace!(
-            "acacia_script_detach called entity={:?} type_id={:?}",
-            entity,
-            type_id
-        );
+        tracing::trace!("acacia_script_detach called entity={:?} type_id={:?}", entity, type_id);
         detach_from_bound_world(entity, type_id, true)
     })
 }
@@ -58,31 +52,17 @@ pub fn acacia_script_detach_for_reload_from_world(
     detach_from_world(world, entity, type_id, false)
 }
 
-pub fn acacia_script_detach_from_world(
-    world: &mut World,
-    entity: FfiEntity,
-    type_id: FfiScriptTypeId,
-) -> StatusCode {
+pub fn acacia_script_detach_from_world(world: &mut World, entity: FfiEntity, type_id: FfiScriptTypeId) -> StatusCode {
     detach_from_world(world, entity, type_id, true)
 }
 
-fn detach_from_bound_world(
-    entity: FfiEntity,
-    type_id: FfiScriptTypeId,
-    remove_native_fields: bool,
-) -> StatusCode {
-    with_active_world(|world| {
-        match prepare_detach(
-            world,
-            entity,
-            type_id,
-            remove_native_fields,
-            DetachAccess::Bound,
-        ) {
+fn detach_from_bound_world(entity: FfiEntity, type_id: FfiScriptTypeId, remove_native_fields: bool) -> StatusCode {
+    with_active_world(
+        |world| match prepare_detach(world, entity, type_id, remove_native_fields, DetachAccess::Bound) {
             Ok(plan) => finish_detach(world, plan),
             Err(status) => status,
-        }
-    })
+        },
+    )
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
         StatusCode::InternalError
@@ -127,10 +107,7 @@ fn prepare_detach(
     let script_type_id = ScriptTypeId::from(type_id);
     let (gc_handle, was_lifecycle_active, attachment_identity) = {
         let store = world.get_resource::<ManagedScriptStore>();
-        let Some(stored) = store
-            .as_deref()
-            .and_then(|store| store.get(entity, script_type_id))
-        else {
+        let Some(stored) = store.as_deref().and_then(|store| store.get(entity, script_type_id)) else {
             set_last_error("script not found on entity");
             return Err(StatusCode::ScriptNotFound);
         };
@@ -144,8 +121,7 @@ fn prepare_detach(
             stored.attachment_identity(),
         )
     };
-    if (matches!(access, DetachAccess::Bound)
-        && crate::systems::is_script_retiring(world, entity, script_type_id))
+    if (matches!(access, DetachAccess::Bound) && crate::systems::is_script_retiring(world, entity, script_type_id))
         || is_script_attachment_retiring(world, entity, script_type_id, attachment_identity)
     {
         set_last_error("script attachment is retiring");
@@ -177,23 +153,16 @@ fn prepare_detach(
 }
 
 fn finish_detach(world: &mut World, plan: DetachPlan) -> StatusCode {
-    if world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_some()
-    {
+    if world.get_resource::<ActiveManagedDispatchSerial>().is_some() {
         return defer_detach(world, plan);
     }
 
     let retirement = (plan.entity, plan.script_type_id);
     let attachment_identity = plan.attachment_identity;
     let result = catch_unwind(AssertUnwindSafe(|| {
-        with_script_attachment_retiring(
-            world,
-            retirement.0,
-            retirement.1,
-            attachment_identity,
-            |world| finish_immediate_detach(world, &plan),
-        )
+        with_script_attachment_retiring(world, retirement.0, retirement.1, attachment_identity, |world| {
+            finish_immediate_detach(world, &plan)
+        })
     }));
     crate::systems::finish_script_retirement(world, retirement.0, retirement.1);
     match result {
@@ -206,27 +175,20 @@ fn defer_detach(world: &mut World, plan: DetachPlan) -> StatusCode {
     let retirement = (plan.entity, plan.script_type_id);
     let attachment_identity = plan.attachment_identity;
     let controls = detach_controls(&plan);
-    let accepted = with_script_attachment_retiring(
-        world,
-        retirement.0,
-        retirement.1,
-        attachment_identity,
-        |world| {
-            dispatch_controls_then(world, controls, move |world| {
-                let result =
-                    catch_unwind(AssertUnwindSafe(|| cleanup_detached_storage(world, &plan)));
-                crate::systems::finish_script_retirement(world, plan.entity, plan.script_type_id);
-                match result {
-                    Ok(StatusCode::Ok) => {}
-                    Ok(_) => crate::lifecycle_graph::abort_lifecycle_dispatch(world),
-                    Err(payload) => {
-                        crate::lifecycle_graph::abort_lifecycle_dispatch(world);
-                        resume_unwind(payload);
-                    }
+    let accepted = with_script_attachment_retiring(world, retirement.0, retirement.1, attachment_identity, |world| {
+        dispatch_controls_then(world, controls, move |world| {
+            let result = catch_unwind(AssertUnwindSafe(|| cleanup_detached_storage(world, &plan)));
+            crate::systems::finish_script_retirement(world, plan.entity, plan.script_type_id);
+            match result {
+                Ok(StatusCode::Ok) => {}
+                Ok(_) => crate::lifecycle_graph::abort_lifecycle_dispatch(world),
+                Err(payload) => {
+                    crate::lifecycle_graph::abort_lifecycle_dispatch(world);
+                    resume_unwind(payload);
                 }
-            })
-        },
-    );
+            }
+        })
+    });
     if accepted {
         StatusCode::Ok
     } else {
@@ -294,12 +256,7 @@ fn detach_controls(plan: &DetachPlan) -> Vec<DispatchControlBatch> {
 
 fn cleanup_detached_storage(world: &mut World, plan: &DetachPlan) -> StatusCode {
     for hook in crate::package_hooks::detach_hooks() {
-        hook(
-            world,
-            plan.entity,
-            plan.script_type_id,
-            plan.attachment_identity,
-        );
+        hook(world, plan.entity, plan.script_type_id, plan.attachment_identity);
     }
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     if plan.remove_native_fields {
@@ -312,12 +269,7 @@ fn cleanup_detached_storage(world: &mut World, plan: &DetachPlan) -> StatusCode 
             .resource_mut::<ManagedScriptStore>()
             .neutralize(plan.entity, plan.script_type_id);
     }
-    crate::systems::remove_indexed_script(
-        world,
-        plan.entity,
-        plan.script_type_id,
-        revisions_before,
-    );
+    crate::systems::remove_indexed_script(world, plan.entity, plan.script_type_id, revisions_before);
     if let Err(error) = super::super::super::packet::script_owner_removed(
         world,
         plan.entry.entity_bits,

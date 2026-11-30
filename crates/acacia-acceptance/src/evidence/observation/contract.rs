@@ -1,8 +1,6 @@
 use std::fmt;
 
-use super::{
-    ExpectedValueAuthority, ObservationId, ObservationUnit, ObservationValue, ObservationValueKind,
-};
+use super::{ExpectedValueAuthority, ObservationId, ObservationUnit, ObservationValue, ObservationValueKind};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ObservationRequirement {
@@ -45,9 +43,7 @@ impl ObservationContract {
         authority: ExpectedValueAuthority,
     ) -> Result<Self, ObservationContractError> {
         if matches!(&expectation, ObservationExpectation::MatchesObservation(_)) {
-            return Err(
-                ObservationContractError::RelationalExpectationRequiresDedicatedConstructor,
-            );
+            return Err(ObservationContractError::RelationalExpectationRequiresDedicatedConstructor);
         }
         let kind = expectation.validated_kind()?;
         if !unit.accepts(kind) {
@@ -74,10 +70,7 @@ impl ObservationContract {
             return Err(ObservationContractError::SelfReferentialRelation);
         }
         if !unit.accepts(value_kind) {
-            return Err(ObservationContractError::UnitKindMismatch {
-                unit,
-                kind: value_kind,
-            });
+            return Err(ObservationContractError::UnitKindMismatch { unit, kind: value_kind });
         }
         Ok(Self {
             id,
@@ -171,24 +164,14 @@ impl fmt::Display for ObservationContractError {
                 unit.as_str(),
                 kind.as_str()
             ),
-            Self::NonFiniteBound => {
-                formatter.write_str("ordered observation bounds must be finite")
+            Self::NonFiniteBound => formatter.write_str("ordered observation bounds must be finite"),
+            Self::NonFiniteTolerance => formatter.write_str("absolute observation tolerance must be finite"),
+            Self::NonPositiveTolerance => formatter.write_str("absolute observation tolerance must be positive"),
+            Self::InvalidInclusiveRange => formatter.write_str("inclusive observation minimum exceeds its maximum"),
+            Self::RelationalExpectationRequiresDedicatedConstructor => {
+                formatter.write_str("relational observations require ObservationContract::matches_observation")
             }
-            Self::NonFiniteTolerance => {
-                formatter.write_str("absolute observation tolerance must be finite")
-            }
-            Self::NonPositiveTolerance => {
-                formatter.write_str("absolute observation tolerance must be positive")
-            }
-            Self::InvalidInclusiveRange => {
-                formatter.write_str("inclusive observation minimum exceeds its maximum")
-            }
-            Self::RelationalExpectationRequiresDedicatedConstructor => formatter.write_str(
-                "relational observations require ObservationContract::matches_observation",
-            ),
-            Self::SelfReferentialRelation => {
-                formatter.write_str("an observation cannot match itself as a relation")
-            }
+            Self::SelfReferentialRelation => formatter.write_str("an observation cannot match itself as a relation"),
         }
     }
 }

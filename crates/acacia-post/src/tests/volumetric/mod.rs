@@ -93,10 +93,7 @@ fn volumetric_writes_its_fog_into_hdr() {
 
 #[test]
 fn volumetric_runs_on_every_rendering_path() {
-    assert_eq!(
-        VolumetricFeature::new().rendering_paths(),
-        RenderingPaths::ALL
-    );
+    assert_eq!(VolumetricFeature::new().rendering_paths(), RenderingPaths::ALL);
 }
 
 #[test]
@@ -113,14 +110,8 @@ fn volumetric_fogs_hdr_after_lighting_and_before_tonemap() {
             .position(|&name| name == pass)
             .unwrap_or_else(|| panic!("{pass} missing from {names:?}"))
     };
-    assert!(
-        at("volumetric_scatter") < at("volumetric_integrate"),
-        "{names:?}"
-    );
-    assert!(
-        at("volumetric_integrate") < at("atmosphere_apply"),
-        "{names:?}"
-    );
+    assert!(at("volumetric_scatter") < at("volumetric_integrate"), "{names:?}");
+    assert!(at("volumetric_integrate") < at("atmosphere_apply"), "{names:?}");
     assert!(at("lighting") < at("atmosphere_apply"), "{names:?}");
     assert!(at("atmosphere_apply") < at("tonemap"), "{names:?}");
 }
@@ -157,9 +148,7 @@ fn volumetric_builds_nothing_for_an_empty_grid() {
 #[test]
 fn froxel_grid_buffer_size_default_config() {
     let config = crate::VolumetricConfig::default();
-    let cells = u64::from(config.grid_size.x)
-        * u64::from(config.grid_size.y)
-        * u64::from(config.grid_size.z);
+    let cells = u64::from(config.grid_size.x) * u64::from(config.grid_size.y) * u64::from(config.grid_size.z);
     let expected_size = cells * BYTES_PER_CELL;
     // 160 * 90 * 64 * 16 = 14_745_600
     assert_eq!(cells, 921_600);
@@ -215,11 +204,7 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
         let before = graph.pass_count();
         VolumetricFeature::new().build(&mut graph, &world);
         // Scatter, integrate, transmittance and luminance composition.
-        let fog_passes = if mask.contains(EnvironmentEffects::FOG) {
-            4
-        } else {
-            0
-        };
+        let fog_passes = if mask.contains(EnvironmentEffects::FOG) { 4 } else { 0 };
         assert_eq!(graph.pass_count(), before + fog_passes);
         finish(&mut graph);
         let compiled = graph.compile().expect("fog camera graph compiles");
@@ -241,9 +226,7 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
 
 fn fog_world() -> World {
     let mut world = World::new();
-    world.insert_resource(acacia_light3d::SceneLightBuffer(
-        acacia_gpu::BufferHandle::PLACEHOLDER,
-    ));
+    world.insert_resource(acacia_light3d::SceneLightBuffer(acacia_gpu::BufferHandle::PLACEHOLDER));
     world.insert_resource(acacia_render3d::VolumetricMedium {
         density: 0.02,
         scattering: 0.5,

@@ -14,17 +14,12 @@ fn fixture_rows_build_distinct_executables_into_one_folder() {
     let names = FIXTURES.map(|fixture| fixture.name);
     assert_eq!(names.iter().collect::<BTreeSet<_>>().len(), FIXTURES.len());
     let published = FIXTURES.map(|fixture| fixture.published);
-    assert_eq!(
-        published.iter().collect::<BTreeSet<_>>().len(),
-        FIXTURES.len()
-    );
+    assert_eq!(published.iter().collect::<BTreeSet<_>>().len(), FIXTURES.len());
     for fixture in FIXTURES {
         assert_eq!(fixture.executable.target_names.len(), 1, "{}", fixture.name);
         assert!(!fixture.args.contains(&"--target-dir"), "{}", fixture.name);
         assert!(
-            fixture
-                .build_args()
-                .ends_with(&["--target-dir", FIXTURE_TARGET]),
+            fixture.build_args().ends_with(&["--target-dir", FIXTURE_TARGET]),
             "{}",
             fixture.name
         );
@@ -81,9 +76,7 @@ fn fixture_profiles_omit_debug_info_and_symbols() {
         published: "",
     };
     for fixture in [&TEST_WORKER, &cli] {
-        let executable = fixture
-            .build(root)
-            .expect("fixture omits debug info and symbols");
+        let executable = fixture.build(root).expect("fixture omits debug info and symbols");
         #[cfg(target_os = "linux")]
         {
             let bytes = std::fs::read(&executable).unwrap();
@@ -93,12 +86,6 @@ fn fixture_profiles_omit_debug_info_and_symbols() {
                 "captured fixture retains its static symbol table"
             );
         }
-        assert!(
-            Command::new(executable)
-                .arg("worker")
-                .status()
-                .unwrap()
-                .success()
-        );
+        assert!(Command::new(executable).arg("worker").status().unwrap().success());
     }
 }

@@ -11,18 +11,13 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::host;
-use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text,
-};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text};
 
 use super::bus_bindings::{
-    continuous_parameter, parse_points, parse_shape, parse_target, plan_remove_binding,
-    plan_remove_binding_parameter, plan_remove_meter, plan_set_binding, plan_set_binding_parameter,
-    plan_set_meter,
+    continuous_parameter, parse_points, parse_shape, parse_target, plan_remove_binding, plan_remove_binding_parameter,
+    plan_remove_meter, plan_set_binding, plan_set_binding_parameter, plan_set_meter,
 };
-use super::bus_bindings_view::{
-    binding_problems, bindings_text, global_conflicts, live_bindings_text, send_bindings,
-};
+use super::bus_bindings_view::{binding_problems, bindings_text, global_conflicts, live_bindings_text, send_bindings};
 use super::console::MixSource;
 use super::console_panel::page_source;
 use super::hdr::NO_GAME;
@@ -131,8 +126,7 @@ impl BindingsPanel {
 
     fn entry(&self) -> Result<usize, String> {
         let text = self.typed(ENTRY);
-        text.parse()
-            .map_err(|_| format!("'{text}' is not a row of the table."))
+        text.parse().map_err(|_| format!("'{text}' is not a row of the table."))
     }
 
     fn set_parameter(&self, document: &mut DocumentSession) -> Result<(), String> {
@@ -158,12 +152,8 @@ impl BindingsPanel {
             self.typed(SLOT),
             self.typed(INDEX),
         )?;
-        let mut binding = Automation::new(
-            self.typed(PARAMETER),
-            target,
-            parse_points(self.typed(POINTS))?,
-        )
-        .map_err(|error| error.to_string())?;
+        let mut binding = Automation::new(self.typed(PARAMETER), target, parse_points(self.typed(POINTS))?)
+            .map_err(|error| error.to_string())?;
         binding.shape = parse_shape(self.typed(SHAPE))?;
         Ok(binding)
     }
@@ -186,9 +176,9 @@ impl BindingsPanel {
     fn check(&mut self, document: &DocumentSession) -> Result<(), String> {
         let source = page_source(&mut self.source)?;
         source.update();
-        self.live = source.observation().map_or(NO_GAME.to_string(), |seen| {
-            live_bindings_text(&seen.snapshot)
-        });
+        self.live = source
+            .observation()
+            .map_or(NO_GAME.to_string(), |seen| live_bindings_text(&seen.snapshot));
         if let Some(refusal) = source.refusal() {
             return Err(refusal);
         }

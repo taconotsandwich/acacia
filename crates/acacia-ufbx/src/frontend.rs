@@ -18,17 +18,15 @@ use std::path::{Path, PathBuf};
 use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 use acacia_model_import::{
-    CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers,
-    MaterialTextures, ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera,
-    ModelDocument, ModelInfluence, ModelInterpolation, ModelKeyframe, ModelLight, ModelMaterial,
-    ModelMesh, ModelMorph, ModelMorphTrack, ModelSkeleton, ModelSkin, ModelTexture, ModelTransform,
-    NodeAttachment, ResolvedModelImportSettings, SamplerWrap, TextureBinding,
+    CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers, MaterialTextures,
+    ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera, ModelDocument, ModelInfluence, ModelInterpolation,
+    ModelKeyframe, ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack, ModelSkeleton, ModelSkin,
+    ModelTexture, ModelTransform, NodeAttachment, ResolvedModelImportSettings, SamplerWrap, TextureBinding,
     TextureColorSpacePolicy, TextureSampler, TextureSource,
 };
 use glam::{Mat4, Quat, Vec3, Vec4};
 use ufbx::{
-    BakeOpts, BlendChannel, BlendShape, Camera, Light, Material, MaterialMap, Mesh, Node, Scene,
-    Texture, WrapMode,
+    BakeOpts, BlendChannel, BlendShape, Camera, Light, Material, MaterialMap, Mesh, Node, Scene, Texture, WrapMode,
 };
 
 /// Raw bytes for textures ufbx referenced but did not embed, keyed by the ufbx

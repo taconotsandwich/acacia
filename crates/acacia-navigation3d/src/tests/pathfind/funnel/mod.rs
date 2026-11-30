@@ -66,15 +66,9 @@ fn straight_corridor_mesh() -> NavMesh3D {
     // Edge (2,3) of t1 should match edge (3,2) of t2.
     // t2: (3, 5, 2). Edges of t2 are (3,5), (5,2), (2,3). Yes -- (2,3) reversed.
     let polys = vec![
-        make_triangle(
-            [0, 1, 2],
-            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
-        ),
+        make_triangle([0, 1, 2], [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL]),
         make_triangle([1, 3, 2], [NavMeshPolygon3D::SENTINEL, 2, 0]),
-        make_triangle(
-            [3, 5, 2],
-            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1],
-        ),
+        make_triangle([3, 5, 2], [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1]),
     ];
     let area_ids = vec![0u8; 3];
     let bvh = crate::bvh::NavBvh::build(&polys, &vertices);
@@ -86,12 +80,7 @@ fn straight_corridor_mesh() -> NavMesh3D {
 #[test]
 fn funnel_empty_corridor_returns_empty_path() {
     let mesh = NavMesh3D::new(0);
-    let path = smooth_corridor(
-        &mesh,
-        &Corridor::default(),
-        Vec3::ZERO,
-        Vec3::new(1.0, 0.0, 1.0),
-    );
+    let path = smooth_corridor(&mesh, &Corridor::default(), Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0));
     assert!(path.is_empty());
 }
 
@@ -102,12 +91,7 @@ fn funnel_single_polygon_emits_start_and_goal() {
         polygons: vec![0],
         cost: 0.0,
     };
-    let path = smooth_corridor(
-        &mesh,
-        &corridor,
-        Vec3::new(0.1, 0.0, 0.5),
-        Vec3::new(0.4, 0.0, 0.6),
-    );
+    let path = smooth_corridor(&mesh, &corridor, Vec3::new(0.1, 0.0, 0.5), Vec3::new(0.4, 0.0, 0.6));
     let wps = path.waypoints();
     assert_eq!(wps.len(), 2);
     assert!(wps[0].distance(Vec3::new(0.1, 0.0, 0.5)) < 1e-5);

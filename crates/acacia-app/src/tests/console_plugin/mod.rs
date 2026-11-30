@@ -63,11 +63,7 @@ fn independent_log_cursors_include_the_first_entry_without_repeating_it() {
     assert!(next.complete);
     assert_eq!(next.entries.len(), 1);
     assert_eq!(next.entries[0].message, "second");
-    assert!(
-        collect_logs_since(&mut app.world, next.next_id)
-            .entries
-            .is_empty()
-    );
+    assert!(collect_logs_since(&mut app.world, next.next_id).entries.is_empty());
 }
 
 #[test]
@@ -88,12 +84,7 @@ fn overflow_cannot_be_mistaken_for_complete_log_evidence() {
         }
         let captured = collect_logs_since(&mut app.world, 0);
         assert!(!captured.complete);
-        assert!(
-            !captured
-                .entries
-                .iter()
-                .any(|entry| entry.level == LogLevel::Error)
-        );
+        assert!(!captured.entries.iter().any(|entry| entry.level == LogLevel::Error));
         assert!(!collect_logs_since(&mut app.world, captured.next_id).complete);
     }
 }
@@ -104,10 +95,7 @@ fn a_cursor_reports_logs_evicted_or_cleared_before_it_read_them() {
     app.add_plugin(ConsolePlugin);
     app.world.resource_mut::<LogStoreResource>().0 = LogStore::new(2);
     for text in ["first", "second", "third"] {
-        app.world
-            .resource_mut::<LogStoreResource>()
-            .0
-            .push(make_entry(text));
+        app.world.resource_mut::<LogStoreResource>().0.push(make_entry(text));
     }
     let captured = collect_logs_since(&mut app.world, 0);
     assert!(!captured.complete);

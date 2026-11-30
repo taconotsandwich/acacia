@@ -31,27 +31,17 @@ pub fn fill(state: &mut MountedUiInstance) {
 }
 
 pub fn list(state: &MountedUiInstance) -> u32 {
-    state
-        .resolve(state.element_handle("list").unwrap())
-        .unwrap()
+    state.resolve(state.element_handle("list").unwrap()).unwrap()
 }
 
 pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices() {
     let (mut world, entity) = input_canvas(&markup("item-height=\"20\" overscan=\"1\""), 300, 200);
-    fill(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-    );
+    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let old;
     {
-        let state = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
         let list = list(state);
         let area = crate::systems::scroll::area(state.scroll_view(), list).unwrap();
         assert_eq!(area.content[1], 20_000.0);
@@ -84,34 +74,18 @@ pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices(
 }
 
 pub fn variable_virtual_list_corrects_estimates_without_moving_the_visible_record() {
-    let (mut world, entity) = input_canvas(
-        &markup("estimated-item-height=\"20\" overscan=\"1\""),
-        300,
-        200,
-    );
-    fill(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-    );
+    let (mut world, entity) = input_canvas(&markup("estimated-item-height=\"20\" overscan=\"1\""), 300, 200);
+    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let anchor;
     let within;
     {
-        let state = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap();
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
         let projection = state.collections.projection(0).unwrap();
         assert!(projection.mounted.len() <= 5);
         assert_eq!(projection.rows.heights[0].1, 40.0);
-        let index = projection
-            .rows
-            .offsets
-            .partition_point(|top| *top <= 1007.0)
-            - 1;
+        let index = projection.rows.offsets.partition_point(|top| *top <= 1007.0) - 1;
         anchor = projection.rows.heights[index].0.clone();
         within = 1007.0 - projection.rows.offsets[index];
         crate::systems::scroll::scroll_to(state, list(state), [0.0, 1007.0]).unwrap();

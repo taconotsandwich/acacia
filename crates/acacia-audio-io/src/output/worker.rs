@@ -1,9 +1,5 @@
 use super::OutputAccess;
-#[cfg(not(all(
-    target_arch = "wasm32",
-    feature = "web-worklet",
-    target_feature = "atomics"
-)))]
+#[cfg(not(all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics")))]
 use std::sync::Arc;
 
 #[cfg(feature = "test-support")]
@@ -16,9 +12,7 @@ pub(super) use wake::RenderWake;
 #[cfg(target_os = "macos")]
 pub(crate) fn configure_render_thread() -> Result<(), i32> {
     // SAFETY: QoS applies only to the calling worker thread.
-    let status = unsafe {
-        libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0)
-    };
+    let status = unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0) };
     if status == 0 { Ok(()) } else { Err(status) }
 }
 
@@ -64,16 +58,10 @@ pub(super) struct RenderWorker {
 #[cfg(not(target_arch = "wasm32"))]
 impl RenderWorker {
     pub(super) fn start(output: Arc<OutputAccess>) -> Result<Self, cpal::Error> {
-        let control = control::WorkerControl::new(&output.consumer.memory).map_err(|error| {
-            cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string())
-        })?;
+        let control = control::WorkerControl::new(&output.consumer.memory)
+            .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::BackendError, error.to_string()))?;
         output.pump();
-        let wake = output
-            .producer
-            .lock()
-            .expect("new output renderer")
-            .wake
-            .clone();
+        let wake = output.producer.lock().expect("new output renderer").wake.clone();
         let rendering_wake = wake.clone();
         let closing = Arc::clone(&control);
         let rendering = Arc::clone(&output);
@@ -90,9 +78,7 @@ impl RenderWorker {
                 }
                 run(&rendering, &closing, &rendering_wake);
             })
-            .map_err(|error| {
-                cpal::Error::with_message(cpal::ErrorKind::Other, error.to_string())
-            })?;
+            .map_err(|error| cpal::Error::with_message(cpal::ErrorKind::Other, error.to_string()))?;
         Ok(Self {
             control,
             thread: Some(thread),
@@ -117,9 +103,7 @@ impl RenderWorker {
     }
 
     pub(super) fn shutdown(&mut self) {
-        self.control
-            .stopped
-            .store(true, std::sync::atomic::Ordering::Release);
+        self.control.stopped.store(true, std::sync::atomic::Ordering::Release);
         self.wake.notify();
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -127,28 +111,16 @@ impl RenderWorker {
     }
 }
 
-#[cfg(all(
-    target_arch = "wasm32",
-    feature = "web-worklet",
-    target_feature = "atomics"
-))]
+#[cfg(all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics"))]
 #[path = "worker/shared.rs"]
 #[cfg(feature = "test-support")]
 pub mod shared;
 
-#[cfg(all(
-    target_arch = "wasm32",
-    feature = "web-worklet",
-    target_feature = "atomics"
-))]
+#[cfg(all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics"))]
 #[path = "worker/shared.rs"]
 #[cfg(not(feature = "test-support"))]
 mod shared;
-#[cfg(all(
-    target_arch = "wasm32",
-    feature = "web-worklet",
-    target_feature = "atomics"
-))]
+#[cfg(all(target_arch = "wasm32", feature = "web-worklet", target_feature = "atomics"))]
 pub(super) use shared::RenderWorker;
 #[cfg(all(
     target_arch = "wasm32",
@@ -178,15 +150,9 @@ impl RenderWorker {
         // Its device callback still only consumes prepared PCM.
         let pump = Closure::<dyn FnMut()>::new(move || output.pump());
         let timer = window
-            .set_interval_with_callback_and_timeout_and_arguments_0(
-                pump.as_ref().unchecked_ref(),
-                1,
-            )
+            .set_interval_with_callback_and_timeout_and_arguments_0(pump.as_ref().unchecked_ref(), 1)
             .map_err(|error| {
-                cpal::Error::with_message(
-                    cpal::ErrorKind::Other,
-                    format!("audio render timer: {error:?}"),
-                )
+                cpal::Error::with_message(cpal::ErrorKind::Other, format!("audio render timer: {error:?}"))
             })?;
         Ok(Self {
             window,

@@ -30,10 +30,7 @@ fn graph(nodes: Vec<NodeIR>, edges: Vec<EdgeIR>) -> GraphIR {
 #[test]
 fn orders_inputs_before_consumers() {
     // 1 -> 2 -> 3
-    let g = graph(
-        vec![node(1), node(2), node(3)],
-        vec![edge(1, 2), edge(2, 3)],
-    );
+    let g = graph(vec![node(1), node(2), node(3)], vec![edge(1, 2), edge(2, 3)]);
     let order = topological_sort(&g).expect("acyclic");
     let pos = |id: NodeId| order.iter().position(|&x| x == id).unwrap();
     assert!(pos(1) < pos(2));
@@ -47,19 +44,13 @@ fn detects_cycle() {
         vec![node(1), node(2), node(3)],
         vec![edge(1, 2), edge(2, 3), edge(3, 1)],
     );
-    assert!(matches!(
-        topological_sort(&g),
-        Err(CompileError::CycleDetected)
-    ));
+    assert!(matches!(topological_sort(&g), Err(CompileError::CycleDetected)));
 }
 
 #[test]
 fn rejects_edge_to_unknown_node() {
     let g = graph(vec![node(1)], vec![edge(1, 999)]);
-    assert!(matches!(
-        topological_sort(&g),
-        Err(CompileError::UnknownNode(999))
-    ));
+    assert!(matches!(topological_sort(&g), Err(CompileError::UnknownNode(999))));
 }
 
 #[test]

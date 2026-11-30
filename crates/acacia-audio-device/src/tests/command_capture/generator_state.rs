@@ -192,11 +192,7 @@ fn command_capture_checkpoint_rejects_missing_mismatched_or_corrupt_generator_hi
         let mut run = Run::new();
         if granular {
             run.audio
-                .play_granular(
-                    &clip(),
-                    granular_options(GrainEnvelope::Hann),
-                    &PlayOptions::default(),
-                )
+                .play_granular(&clip(), granular_options(GrainEnvelope::Hann), &PlayOptions::default())
                 .unwrap();
         } else {
             run.audio
@@ -235,8 +231,7 @@ fn command_capture_checkpoint_rejects_missing_mismatched_or_corrupt_generator_hi
                 _ => unreachable!(),
             }
             assert!(
-                AudioCommandReplay::new(invalid, &acacia_audio_core::AudioMemory::default())
-                    .is_err(),
+                AudioCommandReplay::new(invalid, &acacia_audio_core::AudioMemory::default()).is_err(),
                 "granular {granular}, fault {fault}"
             );
         }

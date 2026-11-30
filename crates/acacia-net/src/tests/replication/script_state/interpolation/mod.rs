@@ -9,10 +9,7 @@ use {
 };
 
 fn bytes(values: &[f32]) -> Vec<u8> {
-    values
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect()
+    values.iter().flat_map(|value| value.to_le_bytes()).collect()
 }
 
 fn state() -> ScriptState {
@@ -56,25 +53,16 @@ fn state() -> ScriptState {
 #[test]
 fn packed_samples_preserve_discrete_fields_and_exclude_owner_prediction() {
     let mut observer = state();
-    assert_eq!(
-        observer.interpolation_sample(false).unwrap(),
-        bytes(&[90.0, 80.0])
-    );
+    assert_eq!(observer.interpolation_sample(false).unwrap(), bytes(&[90.0, 80.0]));
     assert_eq!(observer.interpolation_sample(true).unwrap(), bytes(&[90.0]));
     observer
         .interpolate(&bytes(&[0.0, 10.0]), &bytes(&[20.0, 30.0]), 0.25, false)
         .unwrap();
     assert_eq!(observer.fields.fixed, bytes(&[5.0, 15.0, 70.0, 60.0]));
     let mut owner = state();
-    owner
-        .interpolate(&bytes(&[0.0]), &bytes(&[20.0]), 0.25, true)
-        .unwrap();
+    owner.interpolate(&bytes(&[0.0]), &bytes(&[20.0]), 0.25, true).unwrap();
     assert_eq!(owner.fields.fixed, bytes(&[5.0, 80.0, 70.0, 60.0]));
-    assert!(
-        !owner
-            .interpolate(&bytes(&[0.0]), &bytes(&[20.0]), 0.25, true)
-            .unwrap()
-    );
+    assert!(!owner.interpolate(&bytes(&[0.0]), &bytes(&[20.0]), 0.25, true).unwrap());
     assert!(owner.interpolate(&[], &bytes(&[20.0]), 0.5, true).is_err());
     assert!(
         owner
@@ -93,13 +81,7 @@ fn floating_scalars_and_vectors_blend_each_lane() {
         assert_eq!(output, bytes(&vec![6.0; lanes]));
     }
     let mut output = [0; 8];
-    blend(
-        3,
-        &4_f64.to_le_bytes(),
-        &12_f64.to_le_bytes(),
-        0.25,
-        &mut output,
-    );
+    blend(3, &4_f64.to_le_bytes(), &12_f64.to_le_bytes(), 0.25, &mut output);
     assert_eq!(f64::from_le_bytes(output), 6.0);
 }
 
@@ -108,13 +90,7 @@ fn quaternions_use_the_shortest_normalized_arc() {
     let a = glam::Quat::IDENTITY;
     let b = -glam::Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     let mut output = [0; 16];
-    blend(
-        11,
-        &bytes(&a.to_array()),
-        &bytes(&b.to_array()),
-        0.5,
-        &mut output,
-    );
+    blend(11, &bytes(&a.to_array()), &bytes(&b.to_array()), 0.5, &mut output);
     let result = glam::Quat::from_array(std::array::from_fn(|i| {
         f32::from_le_bytes(output[i * 4..i * 4 + 4].try_into().unwrap())
     }));
@@ -126,21 +102,9 @@ fn quaternions_use_the_shortest_normalized_arc() {
 #[test]
 fn invalid_floating_samples_snap_and_endpoints_keep_exact_bytes() {
     let mut output = [0; 4];
-    blend(
-        0,
-        &f32::NAN.to_le_bytes(),
-        &8_f32.to_le_bytes(),
-        0.5,
-        &mut output,
-    );
+    blend(0, &f32::NAN.to_le_bytes(), &8_f32.to_le_bytes(), 0.5, &mut output);
     assert_eq!(output, 8_f32.to_le_bytes());
-    blend(
-        0,
-        &(-0_f32).to_le_bytes(),
-        &8_f32.to_le_bytes(),
-        0.0,
-        &mut output,
-    );
+    blend(0, &(-0_f32).to_le_bytes(), &8_f32.to_le_bytes(), 0.0, &mut output);
     assert_eq!(output, (-0_f32).to_le_bytes());
     let next = bytes(&glam::Quat::IDENTITY.to_array());
     let mut quaternion = [0; 16];

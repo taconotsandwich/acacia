@@ -79,10 +79,7 @@ impl CurveKeys {
             self.keys.push((0.0, held?));
         }
         let mut table = Table::new();
-        table["interpolation"] = value(format!(
-            "{:?}",
-            self.interpolation.unwrap_or(InterpolationMode::Linear)
-        ));
+        table["interpolation"] = value(format!("{:?}", self.interpolation.unwrap_or(InterpolationMode::Linear)));
         write_keys(&mut table, &self.keys);
         Some(table)
     }
@@ -96,11 +93,8 @@ struct BoneKeys {
 }
 
 fn bone_table(bone: u16, keys: BoneKeys, rest: Option<&BoneTransform>) -> Result<Table, String> {
-    let missing = || {
-        format!(
-            "Bone {bone} has a curve with no keys, and the clip has no skeleton to give its rest pose."
-        )
-    };
+    let missing =
+        || format!("Bone {bone} has a curve with no keys, and the clip has no skeleton to give its rest pose.");
     let translation = rest.map(|rest| components(&rest.translation.to_array()));
     let rotation = rest.map(|rest| components(&rest.rotation.to_array()));
     let scale = rest.map(|rest| components(&rest.scale.to_array()));
@@ -115,16 +109,11 @@ fn bone_table(bone: u16, keys: BoneKeys, rest: Option<&BoneTransform>) -> Result
 /// The document a copy of `player`'s clip holds. A compressed clip's keys are
 /// what its compression kept, and the copy stores them uncompressed and whole:
 /// compression and streaming settings are the project's to choose again.
-fn clip_document(
-    player: &ClipPreviewPlayer,
-    source: &str,
-    output_sha256: &str,
-) -> Result<DocumentMut, String> {
+fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) -> Result<DocumentMut, String> {
     let clip = player.clip();
     if !matches!(clip.additive, AdditiveMode::Normal) {
         return Err(
-            "A clip document cannot hold an additive clip's reference pose, so this clip cannot be copied."
-                .to_owned(),
+            "A clip document cannot hold an additive clip's reference pose, so this clip cannot be copied.".to_owned(),
         );
     }
     let mut document = DocumentMut::new();
@@ -150,8 +139,7 @@ fn clip_document(
                 .append(&track.translations, |key| components(&key.to_array()));
             keys.rotations
                 .append(&track.rotations, |key| components(&key.to_array()));
-            keys.scales
-                .append(&track.scales, |key| components(&key.to_array()));
+            keys.scales.append(&track.scales, |key| components(&key.to_array()));
         }
         for track in &tracks.morphs {
             morphs
@@ -233,9 +221,7 @@ fn tag_payload(payload: &TagPayload) -> Result<Option<Item>, String> {
         return Ok(None);
     }
     let text = toml::to_string(&Tag { payload }).map_err(|error| error.to_string())?;
-    let mut document: DocumentMut = text
-        .parse()
-        .map_err(|error: toml_edit::TomlError| error.to_string())?;
+    let mut document: DocumentMut = text.parse().map_err(|error: toml_edit::TomlError| error.to_string())?;
     Ok(document.remove("payload"))
 }
 
@@ -257,8 +243,8 @@ fn source_document(
 ) -> Result<DocumentMut, EditorProjectError> {
     let target = service.target();
     let player = read_clip_preview(state, target, source, None).map_err(invalid)?;
-    let hash = output_hash(state, target, source)
-        .ok_or_else(|| invalid(format!("Clip {source} has no imported output.")))?;
+    let hash =
+        output_hash(state, target, source).ok_or_else(|| invalid(format!("Clip {source} has no imported output.")))?;
     clip_document(&player, &source.to_string(), &hash).map_err(invalid)
 }
 
@@ -302,9 +288,7 @@ pub(crate) fn make_editable_clip_copy(
     let relative_path = format!("assets/animations/{stem}.acaciadata");
     let path = project_dir.join(&relative_path);
     if path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            path.display().to_string(),
-        ));
+        return Err(EditorProjectError::AssetPathExists(path.display().to_string()));
     }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -335,8 +319,7 @@ pub(crate) fn refresh_clip_from_source(
         .iter()
         .find(|asset| asset.id == asset_id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-    let (source, _) = copied_from(state, asset)
-        .ok_or_else(|| invalid("This clip was not copied from another."))?;
+    let (source, _) = copied_from(state, asset).ok_or_else(|| invalid("This clip was not copied from another."))?;
     let source = parse_asset_id(&source)?;
     let refreshed = source_document(service, state, source)?;
     edit_animation_clip_document_journaled(
@@ -355,10 +338,7 @@ pub(crate) fn refresh_clip_from_source(
 
 /// What the selected 3D clip's keys answer to, when something other than its
 /// own document. Read on every publish: a source can change under an open panel.
-pub(crate) fn selected_clip_source(
-    state: &EditorState,
-    target: &ImportTarget,
-) -> Option<ClipSourceView> {
+pub(crate) fn selected_clip_source(state: &EditorState, target: &ImportTarget) -> Option<ClipSourceView> {
     let asset = state
         .selected_asset()
         .filter(|asset| asset.kind == ANIMATION_CLIP_3D_DATA_TYPE)?;
@@ -370,15 +350,8 @@ pub(crate) fn selected_clip_source(
         });
     }
     let (source, copied_hash) = copied_from(state, asset)?;
-    let name = state
-        .assets()
-        .iter()
-        .find(|entry| entry.id == source)
-        .map(clip_title);
-    let current = source
-        .parse()
-        .ok()
-        .and_then(|id| output_hash(state, target, id));
+    let name = state.assets().iter().find(|entry| entry.id == source).map(clip_title);
+    let current = source.parse().ok().and_then(|id| output_hash(state, target, id));
     Some(match (name, current) {
         (Some(name), Some(hash)) if hash != copied_hash => ClipSourceView {
             status: format!("{name} changed since this copy; these keys stay until refreshed."),

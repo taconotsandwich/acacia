@@ -1,12 +1,10 @@
 use std::collections::BTreeMap;
 
 use acacia_asset::{
-    AssetRegistryError, ImporterSettingField, ImporterSettingType, ImporterSettingValue,
-    ImporterSettings, ImporterSettingsSchema,
+    AssetRegistryError, ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
+    ImporterSettingsSchema,
 };
-use acacia_import_support::sprite_settings::{
-    SpriteMode, SpriteSettings, TextureColorSpace, TextureSettings,
-};
+use acacia_import_support::sprite_settings::{SpriteMode, SpriteSettings, TextureColorSpace, TextureSettings};
 use acacia_import_support::terrain_settings::{
     MAX_GRID_AXIS, MAX_RESOLUTION, TerrainImageSettings, validate_terrain_image_settings,
 };
@@ -37,13 +35,9 @@ pub(crate) fn decode_image_import_settings(
 ) -> Result<ImageImportSettings, AssetRegistryError> {
     image_import_settings_schema()
         .validate(settings)
-        .map_err(|error| {
-            AssetRegistryError::Import(format!("invalid image importer settings: {error}"))
-        })?;
-    let decoded: ImageImportSettings =
-        acacia_binary::from_value(settings.clone().into()).map_err(|error| {
-            AssetRegistryError::Import(format!("invalid image importer settings: {error}"))
-        })?;
+        .map_err(|error| AssetRegistryError::Import(format!("invalid image importer settings: {error}")))?;
+    let decoded: ImageImportSettings = acacia_binary::from_value(settings.clone().into())
+        .map_err(|error| AssetRegistryError::Import(format!("invalid image importer settings: {error}")))?;
     validate_runtime_settings(&decoded)?;
     Ok(decoded)
 }
@@ -72,23 +66,15 @@ fn validate_runtime_settings(settings: &ImageImportSettings) -> Result<(), Asset
         .flatten()
         .any(|value| !value.is_finite())
     {
-        return Err(settings_error(
-            "sprite.polygon.outline coordinates must be finite",
-        ));
+        return Err(settings_error("sprite.polygon.outline coordinates must be finite"));
     }
-    if settings.texture.normal_map
-        && !matches!(settings.texture.color_space, TextureColorSpace::Linear)
-    {
+    if settings.texture.normal_map && !matches!(settings.texture.color_space, TextureColorSpace::Linear) {
         return Err(settings_error(
             "texture.normal_map requires texture.color_space 'linear'",
         ));
     }
-    if matches!(settings.sprite.mode, SpriteMode::Grid)
-        && settings.sprite.grid.cell_size.contains(&0)
-    {
-        return Err(settings_error(
-            "sprite.grid.cell_size must contain positive dimensions",
-        ));
+    if matches!(settings.sprite.mode, SpriteMode::Grid) && settings.sprite.grid.cell_size.contains(&0) {
+        return Err(settings_error("sprite.grid.cell_size must contain positive dimensions"));
     }
     if settings
         .sprite
@@ -106,20 +92,14 @@ fn validate_runtime_settings(settings: &ImageImportSettings) -> Result<(), Asset
     }
     if matches!(settings.sprite.mode, SpriteMode::Manual) {
         if settings.sprite.frames.is_empty() {
-            return Err(settings_error(
-                "sprite.frames must contain at least one manual frame",
-            ));
+            return Err(settings_error("sprite.frames must contain at least one manual frame"));
         }
         for frame in &settings.sprite.frames {
             if frame.id.is_empty() || frame.name.is_empty() {
-                return Err(settings_error(
-                    "manual frame id and name must both be non-empty",
-                ));
+                return Err(settings_error("manual frame id and name must both be non-empty"));
             }
             if frame.rect[2] == 0 || frame.rect[3] == 0 {
-                return Err(settings_error(
-                    "manual frame rect width and height must be positive",
-                ));
+                return Err(settings_error("manual frame rect width and height must be positive"));
             }
             let end_x = frame.rect[0]
                 .checked_add(frame.rect[2])
@@ -128,9 +108,7 @@ fn validate_runtime_settings(settings: &ImageImportSettings) -> Result<(), Asset
                 .checked_add(frame.rect[3])
                 .ok_or_else(|| settings_error("manual frame rect y endpoint overflows"))?;
             if end_x > MAX_SPRITE_DIMENSION || end_y > MAX_SPRITE_DIMENSION {
-                return Err(settings_error(
-                    "manual frame rect endpoints must not exceed 16384",
-                ));
+                return Err(settings_error("manual frame rect endpoints must not exceed 16384"));
             }
             if frame
                 .pivot
@@ -146,8 +124,7 @@ fn validate_runtime_settings(settings: &ImageImportSettings) -> Result<(), Asset
             }
         }
     }
-    validate_terrain_image_settings(&settings.terrain)
-        .map_err(|error| settings_error(&format!("terrain: {error}")))?;
+    validate_terrain_image_settings(&settings.terrain).map_err(|error| settings_error(&format!("terrain: {error}")))?;
     Ok(())
 }
 
@@ -157,10 +134,7 @@ fn settings_error(message: &str) -> AssetRegistryError {
 
 pub(crate) fn image_import_settings_schema() -> ImporterSettingsSchema {
     ImporterSettingsSchema::new([
-        (
-            "asset_kind",
-            choice("texture", &["texture", "sprite", "terrain"]),
-        ),
+        ("asset_kind", choice("texture", &["texture", "sprite", "terrain"])),
         (
             "texture",
             field(
@@ -217,10 +191,7 @@ pub(crate) fn image_import_settings_schema() -> ImporterSettingsSchema {
 fn texture_fields() -> BTreeMap<String, ImporterSettingType> {
     BTreeMap::from([
         ("filter".to_string(), choice_type(&["nearest", "linear"])),
-        (
-            "wrap".to_string(),
-            choice_type(&["clamp", "repeat", "mirror"]),
-        ),
+        ("wrap".to_string(), choice_type(&["clamp", "repeat", "mirror"])),
         ("generate_mips".to_string(), ImporterSettingType::Boolean),
         (
             "max_size".to_string(),
@@ -305,9 +276,7 @@ fn sprite_fields() -> BTreeMap<String, ImporterSettingType> {
         (
             "frames".to_string(),
             ImporterSettingType::Array {
-                element: Box::new(ImporterSettingType::Object {
-                    fields: frame_fields(),
-                }),
+                element: Box::new(ImporterSettingType::Object { fields: frame_fields() }),
             },
         ),
     ])
@@ -375,10 +344,7 @@ fn terrain_fields() -> BTreeMap<String, ImporterSettingType> {
             },
         ),
         ("height_range".to_string(), float_array()),
-        (
-            "format".to_string(),
-            choice_type(&["r16unorm", "r32_float"]),
-        ),
+        ("format".to_string(), choice_type(&["r16unorm", "r32_float"])),
         ("r32_height_range".to_string(), float_array()),
         (
             "tile_coordinates".to_string(),
@@ -405,8 +371,7 @@ fn terrain_fields() -> BTreeMap<String, ImporterSettingType> {
 }
 
 fn field(setting_type: ImporterSettingType, default: ImporterSettingValue) -> ImporterSettingField {
-    ImporterSettingField::new(setting_type, default)
-        .expect("built-in image importer setting must be valid")
+    ImporterSettingField::new(setting_type, default).expect("built-in image importer setting must be valid")
 }
 
 fn choice(default: &str, values: &[&str]) -> ImporterSettingField {
@@ -469,23 +434,11 @@ fn strings(values: &[&str]) -> ImporterSettingValue {
 }
 
 fn floats(values: &[f64]) -> ImporterSettingValue {
-    ImporterSettingValue::Array(
-        values
-            .iter()
-            .copied()
-            .map(ImporterSettingValue::Float)
-            .collect(),
-    )
+    ImporterSettingValue::Array(values.iter().copied().map(ImporterSettingValue::Float).collect())
 }
 
 fn integers(values: &[i64]) -> ImporterSettingValue {
-    ImporterSettingValue::Array(
-        values
-            .iter()
-            .copied()
-            .map(ImporterSettingValue::Integer)
-            .collect(),
-    )
+    ImporterSettingValue::Array(values.iter().copied().map(ImporterSettingValue::Integer).collect())
 }
 
 fn table<const N: usize>(entries: [(&str, ImporterSettingValue); N]) -> ImporterSettingValue {

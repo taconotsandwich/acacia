@@ -90,17 +90,11 @@ pub(super) fn optional<T: FromStr>(text: &str) -> Result<Option<T>, String> {
     if text.trim().is_empty() {
         return Ok(None);
     }
-    text.trim()
-        .parse()
-        .map(Some)
-        .map_err(|_| not_a_number(text))
+    text.trim().parse().map(Some).map_err(|_| not_a_number(text))
 }
 
 /// The one after `current`, which runs off the end into none.
-pub(super) fn next<'a>(
-    mut all: impl Iterator<Item = &'a String>,
-    current: Option<&String>,
-) -> Option<String> {
+pub(super) fn next<'a>(mut all: impl Iterator<Item = &'a String>, current: Option<&String>) -> Option<String> {
     match current {
         None => all.next().cloned(),
         Some(current) => all.find(|item| *item == current).and(all.next()).cloned(),

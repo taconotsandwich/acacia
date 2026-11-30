@@ -64,8 +64,7 @@ impl Details {
 
     pub(super) fn forget(&mut self, event: &UiActionEvent) {
         if let Some(row) = event.item_text_key() {
-            self.drafts
-                .remove(&format!("{}#{row}", event.authored_id()));
+            self.drafts.remove(&format!("{}#{row}", event.authored_id()));
         }
     }
 
@@ -115,8 +114,7 @@ impl Details {
                 .iter()
                 .find(|row| row.track_id == selection.track && row.id == selection.clip)
         });
-        let marker =
-            view.and_then(|view| view.markers.iter().find(|row| row.id == selection.marker));
+        let marker = view.and_then(|view| view.markers.iter().find(|row| row.id == selection.marker));
         let mut rows = Vec::new();
         if let Some(marker) = marker {
             field_rows(&mut rows, self, "marker", "Marker", &marker.fields);
@@ -136,12 +134,7 @@ impl Details {
             "timeline-first-key",
             keyed.is_some_and(|clip| clip.keys.is_empty()),
         );
-        text(
-            commands,
-            document,
-            "timeline-first-key-value",
-            &self.first_key,
-        );
+        text(commands, document, "timeline-first-key-value", &self.first_key);
         text(
             commands,
             document,
@@ -152,13 +145,10 @@ impl Details {
                 _ => "Keys · none yet",
             },
         );
-        let dragged = selection
-            .point
-            .as_ref()
-            .and_then(|preview| match preview.point {
-                TimelinePoint::Key { index, .. } => Some((index, preview.time)),
-                TimelinePoint::Marker { .. } => None,
-            });
+        let dragged = selection.point.as_ref().and_then(|preview| match preview.point {
+            TimelinePoint::Key { index, .. } => Some((index, preview.time)),
+            TimelinePoint::Marker { .. } => None,
+        });
         let rows = keyed
             .map(|clip| clip.keys.as_slice())
             .unwrap_or_default()
@@ -175,24 +165,13 @@ impl Details {
                 UiCollectionRow::new(row)
                     .text("time", time)
                     .text("value", value)
-                    .text(
-                        "class",
-                        if selection.key == Some(index) {
-                            "selected"
-                        } else {
-                            ""
-                        },
-                    )
+                    .text("class", if selection.key == Some(index) { "selected" } else { "" })
             })
             .collect();
         collections.publish(commands, document, "timeline-keys", rows);
     }
 
-    pub(super) fn handle(
-        &mut self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id();
         match id {
             "timeline-track-type" => {
@@ -228,8 +207,7 @@ impl Details {
                     }
                     (UiEventId::Submit, UiEventPhase::End) => {
                         let value = self.first_key.clone();
-                        let result = session
-                            .command(move |session| session.timeline_add_key_at_playhead(&value))?;
+                        let result = session.command(move |session| session.timeline_add_key_at_playhead(&value))?;
                         let result = acacia_editor_ui::actions::result(result);
                         if result.is_ok() {
                             self.first_key.clear();
@@ -256,10 +234,7 @@ impl Details {
             (UiEventId::Change, UiEventPhase::End) => {
                 let value = event.text()?.to_owned();
                 let stamp = self.stamp.clone();
-                self.drafts
-                    .entry(field)
-                    .or_insert_with(|| (String::new(), stamp))
-                    .0 = value;
+                self.drafts.entry(field).or_insert_with(|| (String::new(), stamp)).0 = value;
                 self.window = Some(event.window());
                 return Some(Ok(()));
             }

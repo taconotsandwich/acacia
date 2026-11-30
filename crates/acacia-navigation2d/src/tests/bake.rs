@@ -35,9 +35,7 @@ fn concave_room_bakes_a_complete_path_around_its_corner() {
         ],
         0,
     );
-    let mesh = builder
-        .bake(&agent(0.0), &NavMeshBakeSettings2D::default())
-        .unwrap();
+    let mesh = builder.bake(&agent(0.0), &NavMeshBakeSettings2D::default()).unwrap();
     assert!(mesh.locate(Vec2::splat(5.0)).is_none());
     let query = NavMeshQuery2D::new(Arc::new(mesh));
     let path = query.find_path(Vec2::new(5.0, 1.0), Vec2::new(1.0, 5.0));
@@ -48,23 +46,14 @@ fn concave_room_bakes_a_complete_path_around_its_corner() {
 #[test]
 fn holes_are_cut_and_both_boundaries_erode_by_the_agent_radius() {
     let mut builder = room();
-    builder.add_outline(
-        &rectangle(Vec2::splat(4.0), Vec2::splat(6.0)),
-        AREA_NOT_WALKABLE,
-    );
-    let mesh = builder
-        .bake(&agent(0.5), &NavMeshBakeSettings2D::default())
-        .unwrap();
+    builder.add_outline(&rectangle(Vec2::splat(4.0), Vec2::splat(6.0)), AREA_NOT_WALKABLE);
+    let mesh = builder.bake(&agent(0.5), &NavMeshBakeSettings2D::default()).unwrap();
     assert_eq!(mesh.bounds(), (Vec2::splat(0.5), Vec2::splat(9.5)));
     assert!(mesh.locate(Vec2::new(0.25, 2.0)).is_none());
     assert!(mesh.locate(Vec2::new(3.75, 5.0)).is_none());
     assert!(mesh.locate(Vec2::splat(5.0)).is_none());
     let query = NavMeshQuery2D::new(Arc::new(mesh));
-    assert!(
-        query
-            .find_path(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0))
-            .is_complete()
-    );
+    assert!(query.find_path(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0)).is_complete());
     let ray = query.raycast(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0));
     assert!(!ray.hit);
     assert_eq!(ray.position, Vec2::new(3.5, 5.0));
@@ -103,9 +92,7 @@ fn obstacle_shapes_and_open_edges_cut_walkable_geometry() {
     builder.add_obstacle_box(Vec2::splat(5.0), Vec2::new(1.0, 0.25), 0.5);
     builder.add_obstacle_polygon(&rectangle(Vec2::new(7.0, 1.0), Vec2::new(8.0, 2.0)));
     builder.add_obstacle_polyline(&[Vec2::new(7.0, 4.0), Vec2::new(7.0, 8.0)]);
-    let mesh = builder
-        .bake(&agent(0.25), &NavMeshBakeSettings2D::default())
-        .unwrap();
+    let mesh = builder.bake(&agent(0.25), &NavMeshBakeSettings2D::default()).unwrap();
     for point in [
         Vec2::splat(2.0),
         Vec2::splat(5.0),
@@ -121,9 +108,7 @@ fn obstacle_shapes_and_open_edges_cut_walkable_geometry() {
 fn open_edges_remain_barriers_for_point_agents() {
     let mut builder = room();
     builder.add_obstacle_polyline(&[Vec2::new(5.0, 0.0), Vec2::new(5.0, 10.0)]);
-    let mesh = builder
-        .bake(&agent(0.0), &NavMeshBakeSettings2D::default())
-        .unwrap();
+    let mesh = builder.bake(&agent(0.0), &NavMeshBakeSettings2D::default()).unwrap();
     assert!(mesh.locate(Vec2::splat(5.0)).is_none());
     let query = NavMeshQuery2D::new(Arc::new(mesh));
     assert!(!query.is_reachable(Vec2::new(2.0, 5.0), Vec2::new(8.0, 5.0)));
@@ -144,9 +129,7 @@ fn source_transform_applies_to_outlines_and_obstructions() {
         &source,
         Affine2::from_scale_angle_translation(Vec2::new(-2.0, 1.0), 0.0, Vec2::new(10.0, 3.0)),
     );
-    let mesh = builder
-        .bake(&agent(0.0), &NavMeshBakeSettings2D::default())
-        .unwrap();
+    let mesh = builder.bake(&agent(0.0), &NavMeshBakeSettings2D::default()).unwrap();
     assert_eq!(mesh.bounds(), (Vec2::new(2.0, 3.0), Vec2::new(10.0, 7.0)));
     assert!(mesh.locate(Vec2::new(7.0, 4.5)).is_none());
     assert!(mesh.polygons().iter().all(|poly| poly.area == 2));
@@ -159,13 +142,9 @@ fn overlapping_outlines_and_duplicate_obstructions_are_deterministic() {
     for _ in 0..2 {
         builder.add_obstacle_box(Vec2::splat(5.0), Vec2::ONE, 0.0);
     }
-    let first = builder
-        .bake(&agent(0.0), &NavMeshBakeSettings2D::default())
-        .unwrap();
+    let first = builder.bake(&agent(0.0), &NavMeshBakeSettings2D::default()).unwrap();
     for _ in 0..8 {
-        let mesh = builder
-            .bake(&agent(0.0), &NavMeshBakeSettings2D::default())
-            .unwrap();
+        let mesh = builder.bake(&agent(0.0), &NavMeshBakeSettings2D::default()).unwrap();
         assert_eq!(mesh.vertices(), first.vertices());
         assert_eq!(mesh.polygons(), first.polygons());
     }
@@ -189,9 +168,7 @@ fn empty_eroded_and_subgrid_regions_report_no_walkable_area() {
         BakeError2D::NoWalkableArea
     );
     assert_eq!(
-        room()
-            .bake(&agent(6.0), &NavMeshBakeSettings2D::default())
-            .unwrap_err(),
+        room().bake(&agent(6.0), &NavMeshBakeSettings2D::default()).unwrap_err(),
         BakeError2D::NoWalkableArea
     );
     let mut builder = room();
@@ -211,12 +188,7 @@ fn invalid_settings_and_polygons_are_rejected() {
         Err(BakeError2D::InvalidSettings(_))
     ));
     assert!(matches!(
-        room().bake(
-            &agent(0.0),
-            &NavMeshBakeSettings2D {
-                max_verts_per_poly: 2
-            }
-        ),
+        room().bake(&agent(0.0), &NavMeshBakeSettings2D { max_verts_per_poly: 2 }),
         Err(BakeError2D::InvalidSettings(_))
     ));
     for points in [

@@ -15,8 +15,8 @@ use glam::Vec3;
 
 use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView,
-    TransformValues, ViewportDebugStats, ViewportViewMode,
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, TransformValues,
+    ViewportDebugStats, ViewportViewMode,
 };
 
 pub mod canonicalize;
@@ -48,11 +48,7 @@ pub trait WorldView {
         live: &[NodeData],
         ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String>;
-    fn capture_frame(
-        &mut self,
-        surface: ViewportSurfaceKind,
-        timeout: std::time::Duration,
-    ) -> Result<Vec<u8>, String>;
+    fn capture_frame(&mut self, surface: ViewportSurfaceKind, timeout: std::time::Duration) -> Result<Vec<u8>, String>;
     /// Drop the frame override, if there is one; whether there was.
     fn clear_frame_override(&mut self) -> bool;
     fn clear_screen_camera_preview_target(&mut self) -> bool;
@@ -114,23 +110,14 @@ pub trait WorldView {
     fn set_gizmo_visible(&mut self, visible: bool);
     fn set_navigation_overlay_visible(&mut self, visible: bool);
     fn set_profiling_enabled(&mut self, on: bool);
-    fn set_screen_camera_preview_target(
-        &mut self,
-        width: u32,
-        height: u32,
-        scale_factor: f64,
-    ) -> bool;
+    fn set_screen_camera_preview_target(&mut self, width: u32, height: u32, scale_factor: f64) -> bool;
     fn set_selection(&mut self, node_id: Option<String>);
     fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>);
     fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>);
     fn set_view_mode(&mut self, mode: ViewportViewMode);
     /// Stand `markers` in the world the view shows, framing their bounds
     /// when `frame` is set.
-    fn show_preview_markers(
-        &mut self,
-        markers: &acacia_editor::package::PreviewMarkers,
-        frame: bool,
-    );
+    fn show_preview_markers(&mut self, markers: &acacia_editor::package::PreviewMarkers, frame: bool);
     fn shows_ring_frame(&self, ring: &FrameRing) -> bool;
     fn startup_stats(&self) -> ViewportDebugStats;
     fn tool_view(&self) -> ToolView;

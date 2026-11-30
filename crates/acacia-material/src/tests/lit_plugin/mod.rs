@@ -76,10 +76,7 @@ fn prepare_lights_does_not_queue_unchanged_data_twice() {
     system.initialize(&mut world);
 
     system.run(&mut world);
-    assert_eq!(
-        world.resource::<FrameUploadBatch>().pending_write_count(),
-        1
-    );
+    assert_eq!(world.resource::<FrameUploadBatch>().pending_write_count(), 1);
 
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     {
@@ -89,10 +86,7 @@ fn prepare_lights_does_not_queue_unchanged_data_twice() {
     world.insert_resource(uploads);
 
     system.run(&mut world);
-    assert_eq!(
-        world.resource::<FrameUploadBatch>().pending_write_count(),
-        0
-    );
+    assert_eq!(world.resource::<FrameUploadBatch>().pending_write_count(), 0);
 }
 
 #[test]
@@ -259,16 +253,12 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
         .color_intensity[3];
     let spot_30_intensity = lights
         .iter()
-        .find(|light| {
-            light.direction_type[3] == 2.0 && (light.spot_angles[1] - outer_30.cos()).abs() < 1e-6
-        })
+        .find(|light| light.direction_type[3] == 2.0 && (light.spot_angles[1] - outer_30.cos()).abs() < 1e-6)
         .expect("30 degree spot light was uploaded")
         .color_intensity[3];
     let spot_15_intensity = lights
         .iter()
-        .find(|light| {
-            light.direction_type[3] == 2.0 && (light.spot_angles[1] - outer_15.cos()).abs() < 1e-6
-        })
+        .find(|light| light.direction_type[3] == 2.0 && (light.spot_angles[1] - outer_15.cos()).abs() < 1e-6)
         .expect("15 degree spot light was uploaded")
         .color_intensity[3];
 
@@ -399,11 +389,7 @@ fn prepare_lights_uploads_source_sizes() {
 
     assert_eq!(lights.len(), 3);
     assert_eq!(&lights[0].shape[..3], &[0.0; 3]);
-    assert_close(
-        lights[0].shape[3],
-        (0.53_f32 * 0.5).to_radians(),
-        "sun angular radius",
-    );
+    assert_close(lights[0].shape[3], (0.53_f32 * 0.5).to_radians(), "sun angular radius");
     assert_eq!(lights[1].shape, [0.0, 0.0, 0.0, 0.25]);
     assert_eq!(lights[2].shape, [0.0, 0.0, 0.0, 0.1]);
 }
@@ -509,17 +495,9 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
         [1.0, 2.0, 3.0, rect_light.range()],
         "the clusters list a rect light within its range"
     );
-    assert_vec_close(
-        &rect.direction_type[..3],
-        rect_rotation * Vec3::Z,
-        "rect normal",
-    );
+    assert_vec_close(&rect.direction_type[..3], rect_rotation * Vec3::Z, "rect normal");
     assert_close(rect.color_intensity[3], rect_light.luminance(), "rect nits");
-    assert_vec_close(
-        &rect.shape[..3],
-        rect_rotation * Vec3::X,
-        "rect half width axis",
-    );
+    assert_vec_close(&rect.shape[..3], rect_rotation * Vec3::X, "rect half width axis");
     assert_close(rect.shape[3], 0.5, "rect half height");
     assert_eq!(rect.params[0], LIGHT_FLAG_CONTACT_SHADOWS);
     assert_eq!(rect.spot_angles[2], SHADOW_SLOT_DISABLED);
@@ -565,11 +543,7 @@ fn contact_mask_bits_follow_uploaded_lights_and_stop_at_32() {
         let mut eligible = 0;
         for light in lights {
             let expected = if light.params[0] & LIGHT_FLAG_CONTACT_SHADOWS != 0 {
-                let bit = if eligible < 32 {
-                    eligible
-                } else {
-                    LIGHT_PARAM_NONE
-                };
+                let bit = if eligible < 32 { eligible } else { LIGHT_PARAM_NONE };
                 eligible += 1;
                 bit
             } else {

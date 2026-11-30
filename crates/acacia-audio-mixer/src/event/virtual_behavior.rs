@@ -39,9 +39,7 @@ pub trait VirtualSettingsInternal: Sized {
 impl VirtualSettingsInternal for VirtualSettings {
     fn validate(&self) -> Result<(), AudioError> {
         if self.volume_threshold_db.is_some_and(|db| !db.is_finite()) {
-            return Err(AudioError::InvalidEvent(
-                "volume_threshold_db: must be finite".into(),
-            ));
+            return Err(AudioError::InvalidEvent("volume_threshold_db: must be finite".into()));
         }
         Ok(())
     }

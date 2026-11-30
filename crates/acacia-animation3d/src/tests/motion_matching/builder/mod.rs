@@ -39,19 +39,13 @@ fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip3D {
             vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
             InterpolationMode::Linear,
         ),
-        scales: AnimationCurve::new(
-            vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)],
-            InterpolationMode::Linear,
-        ),
+        scales: AnimationCurve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], InterpolationMode::Linear),
     });
     clip
 }
 
 /// Clips bound to `skeleton_id`, each under a fresh clip id.
-fn bind(
-    skeleton_id: AssetId,
-    clips: Vec<AnimationClip3D>,
-) -> Vec<(ClipSource, LoadedClipSource<'static>)> {
+fn bind(skeleton_id: AssetId, clips: Vec<AnimationClip3D>) -> Vec<(ClipSource, LoadedClipSource<'static>)> {
     clips
         .into_iter()
         .map(|clip| {
@@ -169,12 +163,7 @@ fn looping_clip_first_frame_moves_from_its_last_pose() {
     let pose = |time| {
         let mut pose = PoseBuffer::from_rest_pose(&skeleton);
         loaded
-            .sample(
-                &skeleton,
-                time,
-                &mut pose,
-                &mut ClipSamplingScratch::default(),
-            )
+            .sample(&skeleton, time, &mut pose, &mut ClipSamplingScratch::default())
             .unwrap();
         pose
     };
@@ -182,9 +171,7 @@ fn looping_clip_first_frame_moves_from_its_last_pose() {
         loaded.root_motion_delta(0.0, 0.5).unwrap(),
     )];
     let wrapped = pose(loaded.clip.duration - dt);
-    let query = db
-        .schema
-        .encode(&skeleton, &pose(0.0), Some(&wrapped), dt, &trajectory);
+    let query = db.schema.encode(&skeleton, &pose(0.0), Some(&wrapped), dt, &trajectory);
     // Velocities are the second group: three values for the one pose bone.
     let velocities = 3..6;
     assert_eq!(query[velocities.clone()], db.frame(0).unwrap()[velocities]);

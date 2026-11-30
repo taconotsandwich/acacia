@@ -33,15 +33,12 @@ impl Serialize for Pending<'_> {
             fade: group.fade,
             late_policy: group.late_policy,
             overlap: group.overlap,
-            bridge: group
-                .bridge
-                .as_ref()
-                .map(|bridge| RecordedTransitionBridge {
-                    slot: bridge.slot,
-                    voice: bridge.voice,
-                    remaining: bridge.remaining,
-                    readiness: Default::default(),
-                }),
+            bridge: group.bridge.as_ref().map(|bridge| RecordedTransitionBridge {
+                slot: bridge.slot,
+                voice: bridge.voice,
+                remaining: bridge.remaining,
+                readiness: Default::default(),
+            }),
             sample_rate: group.rate,
             readiness: Default::default(),
             cancellation: Default::default(),
@@ -52,15 +49,12 @@ impl Serialize for Pending<'_> {
                 fade_at: group.fade_at,
                 fade_ready: group.fade_ready,
                 stopping: group.stopping,
-                bridge: group
-                    .bridge
-                    .as_ref()
-                    .map(|bridge| RecordedTransitionBridgeState {
-                        start: bridge.start.id,
-                        last_sample: bridge.last_sample,
-                        running: bridge.running,
-                        fading: bridge.fading,
-                    }),
+                bridge: group.bridge.as_ref().map(|bridge| RecordedTransitionBridgeState {
+                    start: bridge.start.id,
+                    last_sample: bridge.last_sample,
+                    running: bridge.running,
+                    fading: bridge.fading,
+                }),
             }),
         }
         .serialize(serializer)
@@ -70,8 +64,7 @@ impl Serialize for Pending<'_> {
 struct Voices<'a>(&'a VoiceTransition);
 impl Serialize for Voices<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut sequence =
-            serializer.serialize_seq(Some(self.0.voices.iter().flatten().count()))?;
+        let mut sequence = serializer.serialize_seq(Some(self.0.voices.iter().flatten().count()))?;
         for voice in self.0.voices.iter().flatten() {
             let voice = BorrowedPreparedVoice::capture(voice)
                 .ok_or_else(|| serde::ser::Error::custom("transition voice cannot be captured"))?;

@@ -39,11 +39,7 @@ fn field(gpu: &acacia_gpu::GpuDevice, ranges: &[(Range<usize>, &str)]) -> Vec<u8
 
 /// The field [`field`] draws, with `extra` added to the sheet and `prepare`
 /// run on its mounted document and canvas before the frame.
-fn field_with(
-    gpu: &acacia_gpu::GpuDevice,
-    extra: &str,
-    prepare: impl Fn(&mut MountedUiInstance, Entity),
-) -> Vec<u8> {
+fn field_with(gpu: &acacia_gpu::GpuDevice, extra: &str, prepare: impl Fn(&mut MountedUiInstance, Entity)) -> Vec<u8> {
     let css = format!(
         "#image {{ display: none; }} \
         #field {{ position: absolute; left: 2px; top: 4px; width: 60px; height: 30px; \
@@ -70,9 +66,7 @@ fn draw(gpu: &acacia_gpu::GpuDevice, mut fixture: World) -> Vec<u8> {
     let list = fixture.remove_resource::<UiDrawList>().unwrap();
     assert!(!list.text_instances.is_empty());
     let entries = fixture.remove_resource::<UiOverlayDrawList>().unwrap();
-    let atlas = fixture
-        .remove_resource::<acacia_ui_text::GlyphAtlas>()
-        .unwrap();
+    let atlas = fixture.remove_resource::<acacia_ui_text::GlyphAtlas>().unwrap();
     render_configured(
         gpu,
         list,
@@ -131,9 +125,7 @@ fn a_text_stroke_paints_its_colour_along_the_outline() {
         "the stroke is drawn over the fill's edge: {over_fill} red pixels on it"
     );
     assert!(
-        stroked
-            .iter()
-            .any(|pixel| pixel[..] == [255, 255, 255, 255]),
+        stroked.iter().any(|pixel| pixel[..] == [255, 255, 255, 255]),
         "a 2px pen leaves the middle of a 44px stem filled"
     );
 }
@@ -156,10 +148,7 @@ fn a_text_shadow_is_the_glyph_moved_behind_it() {
         }
         red += 1;
         let (x, y) = (index % side, index / side);
-        assert!(
-            x >= 6 && y >= 6,
-            "red at ({x}, {y}) casts from off the canvas"
-        );
+        assert!(x >= 6 && y >= 6, "red at ({x}, {y}) casts from off the canvas");
         let caster = plain[(y - 6) * side + (x - 6)];
         assert_ne!(
             caster[..3],
@@ -167,10 +156,7 @@ fn a_text_shadow_is_the_glyph_moved_behind_it() {
             "red at ({x}, {y}) has no glyph 6px up and left of it to cast it"
         );
     }
-    assert!(
-        red > 40,
-        "the shadow shows past the glyph: {red} red pixels"
-    );
+    assert!(red > 40, "the shadow shows past the glyph: {red} red pixels");
     for (plain, shadowed) in plain.iter().zip(shadowed) {
         if plain[..] == [255, 255, 255, 255] {
             assert_eq!(
@@ -283,15 +269,11 @@ fn a_selection_a_script_makes_paints_its_run_in_the_selection_colour() {
         return;
     };
     let plain = field(&gpu, &[]);
-    let selected = field_with(
-        &gpu,
-        "#field::selection { color: red; }",
-        |state, canvas| {
-            let element = state.element_handle("field").unwrap();
-            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
-            acacia_ui_mount::set_presentation_text_selection(state, element, 2, 1).unwrap();
-        },
-    );
+    let selected = field_with(&gpu, "#field::selection { color: red; }", |state, canvas| {
+        let element = state.element_handle("field").unwrap();
+        acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
+        acacia_ui_mount::set_presentation_text_selection(state, element, 2, 1).unwrap();
+    });
     assert_only_the_middle_letter_is_red(&plain, &selected);
 }
 
@@ -312,10 +294,7 @@ fn assert_only_the_middle_letter_is_red(plain: &[u8], marked: &[u8]) {
     let white = |pixel: &[u8; 4]| pixel[..3] == [255, 255, 255];
     let ink = columns(plain, white);
     assert!(!ink.is_empty(), "the field's value is drawn");
-    assert!(
-        columns(plain, is_red).is_empty(),
-        "white text paints no red"
-    );
+    assert!(columns(plain, is_red).is_empty(), "white text paints no red");
 
     let red = columns(marked, is_red);
     assert!(red.len() > 20, "the run is drawn red: {} pixels", red.len());

@@ -2,16 +2,14 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
-    ProjectImportStore, ProjectImportWrite, hash_bytes,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore, ProjectImportWrite, hash_bytes,
 };
 use acacia_core::AssetId;
 
 use super::*;
 
-const DESCRIPTOR: &[u8] =
-    b"type = \"acacia.animation3d.morphbinding\"\nclass_name = \"HeroHeadMorphs\"\n";
+const DESCRIPTOR: &[u8] = b"type = \"acacia.animation3d.morphbinding\"\nclass_name = \"HeroHeadMorphs\"\n";
 
 /// A distinctive past timestamp: any rewrite replaces it with "now".
 fn backdated() -> SystemTime {
@@ -80,9 +78,7 @@ fn add_output(
             }],
         })
         .expect("upsert manifest record");
-    write
-        .publish_savepoint(prepared)
-        .expect("publish savepoint");
+    write.publish_savepoint(prepared).expect("publish savepoint");
     asset_id
 }
 
@@ -140,10 +136,7 @@ fn publishing_writes_each_descriptor_under_its_asset_id() {
 
     publish(project.path(), &target, &store);
 
-    assert_eq!(
-        published_names(project.path()),
-        vec![format!("{binding}.acaciadata")]
-    );
+    assert_eq!(published_names(project.path()), vec![format!("{binding}.acaciadata")]);
     assert_eq!(
         std::fs::read(morph_bindings_dir(project.path()).join(format!("{binding}.acaciadata")))
             .expect("read published descriptor"),
@@ -207,10 +200,7 @@ fn a_record_that_disappeared_loses_its_published_file() {
     let target = ImportTarget::default();
     let (store, binding) = committed_project(project.path(), &target);
     publish(project.path(), &target, &store);
-    assert_eq!(
-        published_names(project.path()),
-        vec![format!("{binding}.acaciadata")]
-    );
+    assert_eq!(published_names(project.path()), vec![format!("{binding}.acaciadata")]);
 
     let mut write = ProjectImportStore::begin_write(project.path()).expect("begin second write");
     write

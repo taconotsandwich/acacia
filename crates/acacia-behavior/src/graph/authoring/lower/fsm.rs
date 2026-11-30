@@ -50,11 +50,7 @@ impl<'a> Lowering<'a, '_> {
             }
         }
         if states.is_empty() && complete {
-            self.node_error(
-                region,
-                "behavior.fsm_empty",
-                "a state machine needs at least one state",
-            );
+            self.node_error(region, "behavior.fsm_empty", "a state machine needs at least one state");
         } else if initial.is_empty() && complete {
             self.node_error(
                 region,
@@ -73,8 +69,7 @@ impl<'a> Lowering<'a, '_> {
 
         let mut transitions = Vec::new();
         for edge in &graph.edges {
-            let (Some(from), Some(to)) = (members.get(&edge.from.node), members.get(&edge.to.node))
-            else {
+            let (Some(from), Some(to)) = (members.get(&edge.from.node), members.get(&edge.to.node)) else {
                 continue;
             };
             if to == ANY_STATE {
@@ -181,11 +176,7 @@ impl<'a> Lowering<'a, '_> {
             Some(key) => match self.status(key) {
                 Some(status) => status,
                 None => {
-                    self.edge_error(
-                        edge,
-                        "behavior.property_value",
-                        format!("'{key}' is not a status"),
-                    );
+                    self.edge_error(edge, "behavior.property_value", format!("'{key}' is not a status"));
                     None
                 }
             },

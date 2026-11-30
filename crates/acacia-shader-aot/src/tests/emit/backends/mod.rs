@@ -78,12 +78,9 @@ fn main(
         ..Default::default()
     };
     let parsed = naga::front::spv::parse_u8_slice(&bytes, &options).unwrap();
-    naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    )
-    .validate(&parsed)
-    .unwrap();
+    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&parsed)
+        .unwrap();
 }
 
 #[test]
@@ -151,10 +148,7 @@ fn main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 
 #[test]
 fn spirv_restricts_buffer_accesses() {
-    assert_eq!(
-        spv_bounds_checks().buffer,
-        naga::proc::BoundsCheckPolicy::Restrict
-    );
+    assert_eq!(spv_bounds_checks().buffer, naga::proc::BoundsCheckPolicy::Restrict);
 }
 
 fn spirv_extensions(words: &[u32]) -> Vec<String> {
@@ -172,12 +166,9 @@ fn spirv_extensions(words: &[u32]) -> Vec<String> {
 fn parsed_spirv(source: &str) -> rspirv::dr::Module {
     let (module, info) = parse_and_validate(source).unwrap();
     let emission = emit_spirv(&module, &info).unwrap();
-    naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    )
-    .validate(&emission.reflection_module)
-    .unwrap();
+    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&emission.reflection_module)
+        .unwrap();
     let bytes = emission.bytes;
     let mut emitted = words(&bytes);
     let expected = emitted.clone();
@@ -232,10 +223,7 @@ struct Output { @location(0) color: vec4<f32>, @builtin(sample_mask) mask: u32 }
         let length = definitions[&array.operands[1].unwrap_id_ref()];
         assert_eq!(length.operands, [Operand::LiteralBit32(1)]);
         if let Some(initializer) = variable.operands.get(1) {
-            assert_eq!(
-                definitions[&initializer.unwrap_id_ref()].result_type,
-                Some(array_id),
-            );
+            assert_eq!(definitions[&initializer.unwrap_id_ref()].result_type, Some(array_id),);
         }
     }
     assert!(classes.contains(&StorageClass::Input));
@@ -278,9 +266,7 @@ var<workgroup> workgroup_data: Item;
         .collect();
     let mut pending = Vec::new();
     for item in &module.types_global_values {
-        if item.class.opcode == Op::TypePointer
-            && item.operands[0] == Operand::StorageClass(StorageClass::Workgroup)
-        {
+        if item.class.opcode == Op::TypePointer && item.operands[0] == Operand::StorageClass(StorageClass::Workgroup) {
             pending.push(item.operands[1].unwrap_id_ref());
         }
     }
@@ -322,26 +308,16 @@ var<workgroup> workgroup_data: Item;
                 "Workgroup type {decorated} must have implicit layout"
             );
         }
-        storage_stride |= item
-            .operands
-            .contains(&Operand::Decoration(Decoration::ArrayStride));
-        storage_offset |= item
-            .operands
-            .contains(&Operand::Decoration(Decoration::Offset));
-        storage_matrix_stride |= item
-            .operands
-            .contains(&Operand::Decoration(Decoration::MatrixStride));
+        storage_stride |= item.operands.contains(&Operand::Decoration(Decoration::ArrayStride));
+        storage_offset |= item.operands.contains(&Operand::Decoration(Decoration::Offset));
+        storage_matrix_stride |= item.operands.contains(&Operand::Decoration(Decoration::MatrixStride));
     }
     assert!(
         storage_stride && storage_offset && storage_matrix_stride,
         "storage arrays and matrices must retain their explicit layout"
     );
 
-    let bytes: Vec<_> = module
-        .assemble()
-        .iter()
-        .flat_map(|word| word.to_le_bytes())
-        .collect();
+    let bytes: Vec<_> = module.assemble().iter().flat_map(|word| word.to_le_bytes()).collect();
     let parsed = naga::front::spv::parse_u8_slice(
         &bytes,
         &naga::front::spv::Options {
@@ -351,10 +327,7 @@ var<workgroup> workgroup_data: Item;
         },
     )
     .unwrap();
-    naga::valid::Validator::new(
-        naga::valid::ValidationFlags::all(),
-        naga::valid::Capabilities::all(),
-    )
-    .validate(&parsed)
-    .unwrap();
+    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&parsed)
+        .unwrap();
 }

@@ -20,25 +20,17 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
     );
     acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
     {
-        let emitter = app
-            .world
-            .get_component_mut::<GpuParticleSystem3D>(entity)
-            .unwrap();
+        let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
         emitter.stop();
         emitter.emit(5);
     }
     step(&mut app);
     for _ in 0..60 {
-        app.world
-            .resource_mut::<Time>()
-            .advance_seconds_before_schedule(DT);
+        app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
         app.run_frame(FrameExecution::UpdateOnly);
     }
     assert_eq!(
-        app.world
-            .get_component::<GpuParticleSystem3D>(entity)
-            .unwrap()
-            .state(),
+        app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().state(),
         EmitterState::Finishing
     );
     assert_eq!(
@@ -51,10 +43,7 @@ fn skipped_gpu_submissions_keep_live_particles_finishing_until_execution_resumes
         step(&mut app);
     }
     assert_eq!(
-        app.world
-            .get_component::<GpuParticleSystem3D>(entity)
-            .unwrap()
-            .state(),
+        app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().state(),
         EmitterState::Stopped
     );
 }
@@ -76,10 +65,7 @@ fn turning_readbacks_off_after_a_live_sample_still_allows_gpu_completion() {
         GlobalTransform3D::identity(),
     );
     {
-        let emitter = app
-            .world
-            .get_component_mut::<GpuParticleSystem3D>(entity)
-            .unwrap();
+        let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
         emitter.stop();
         emitter.emit(5);
     }
@@ -104,10 +90,7 @@ fn turning_readbacks_off_after_a_live_sample_still_allows_gpu_completion() {
         step(&mut app);
     }
     assert_eq!(
-        app.world
-            .get_component::<GpuParticleSystem3D>(entity)
-            .unwrap()
-            .state(),
+        app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().state(),
         EmitterState::Stopped
     );
 }
@@ -130,15 +113,13 @@ fn global_budget_holds_across_gpu_frames_with_and_without_readbacks() {
             ParticleBackend::Gpu,
             GlobalTransform3D::identity(),
         );
-        app.world
-            .insert_resource(VfxBudget::with_global_budget(100));
+        app.world.insert_resource(VfxBudget::with_global_budget(100));
         acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, readback);
         let mut peak = 0;
         let mut later_spawns = 0;
         for frame in 0..90 {
             step(&mut app);
-            let particles =
-                acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
+            let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
             assert!(
                 particles.len() <= 100,
                 "readback {readback}, frame {frame}: {} live",
@@ -146,10 +127,7 @@ fn global_budget_holds_across_gpu_frames_with_and_without_readbacks() {
             );
             peak = peak.max(particles.len());
             if frame > 30 {
-                later_spawns += particles
-                    .iter()
-                    .filter(|particle| particle.age <= DT)
-                    .count();
+                later_spawns += particles.iter().filter(|particle| particle.age <= DT).count();
             }
         }
         assert_eq!(peak, 100);
@@ -177,10 +155,7 @@ fn a_replaced_gpu_component_starts_with_an_empty_pool() {
         GlobalTransform3D::identity(),
     );
     let effect_ref = {
-        let emitter = app
-            .world
-            .get_component_mut::<GpuParticleSystem3D>(entity)
-            .unwrap();
+        let emitter = app.world.get_component_mut::<GpuParticleSystem3D>(entity).unwrap();
         emitter.emit(50);
         emitter.effect
     };
@@ -220,16 +195,8 @@ fn gpu_children_cannot_release_more_than_the_global_reservation() {
         ParticleBackend::Gpu,
         GlobalTransform3D::identity(),
     );
-    let child_ref = app
-        .world
-        .get_component::<GpuParticleSystem3D>(entity)
-        .unwrap()
-        .effect;
-    parent.sub_emitters = vec![SubEmitterDesc::new(
-        SubEmitterEventDesc::Birth,
-        child_ref,
-        10,
-    )];
+    let child_ref = app.world.get_component::<GpuParticleSystem3D>(entity).unwrap().effect;
+    parent.sub_emitters = vec![SubEmitterDesc::new(SubEmitterEventDesc::Birth, child_ref, 10)];
     let parent_id = AssetId::new();
     let child_id = child_ref.id();
     app.world.resource_mut::<AssetServer>().add_catalog(
@@ -253,9 +220,7 @@ keys = ["project://assets/child.acaciadata"]
         .world
         .resource_mut::<AssetServer>()
         .load_from_bytes::<ParticleEffect>(parent_id, &encode_binary_value(&value).unwrap());
-    app.world
-        .resource_mut::<AssetServer>()
-        .process_dependencies();
+    app.world.resource_mut::<AssetServer>().process_dependencies();
     assert_eq!(handle.state(), HandleState::Loaded, "{:?}", handle.error());
     app.world
         .get_component_mut::<GpuParticleSystem3D>(entity)
@@ -267,13 +232,9 @@ keys = ["project://assets/child.acaciadata"]
         step(&mut app);
         // Waiting for this submission also gives the readback worker its
         // device fence; its delayed sample reports both pools together.
-        let particles =
-            acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
+        let particles = acacia_particles3d::unstable::read_gpu_particles(&app.world, entity).unwrap();
         assert_eq!(particles.len(), 2);
-        let emitter = app
-            .world
-            .get_component::<GpuParticleSystem3D>(entity)
-            .unwrap();
+        let emitter = app.world.get_component::<GpuParticleSystem3D>(entity).unwrap();
         let children = emitter.sub_emitter_particle_count();
         observed_children = observed_children.max(children);
         assert!(emitter.particle_count() + children <= 7);

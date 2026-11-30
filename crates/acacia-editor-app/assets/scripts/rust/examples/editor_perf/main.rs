@@ -47,9 +47,7 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(PathBuf::from)
         .ok_or("the benchmark registry must provide ACACIA_BENCH_FIXTURE")?;
     if configured != directory || std::env::var_os("ACACIA_BENCH_RUN").is_none() {
-        return Err(
-            "run requires the registry's prepared fixture and execution environment".into(),
-        );
+        return Err("run requires the registry's prepared fixture and execution environment".into());
     }
     if let Some(argument) = args.next() {
         return Err(format!("unexpected run argument {argument}"));

@@ -48,9 +48,7 @@ impl AnimatorState {
         let bytes = acacia_binary::typed_payload::encode(Self::TYPE_NAME, self)
             .map_err(|error| AnimationStateError::Invalid(error.to_string()))?;
         if bytes.len() > Self::MAX_BYTES {
-            return Err(AnimationStateError::Invalid(
-                "snapshot exceeds 16 MiB".into(),
-            ));
+            return Err(AnimationStateError::Invalid("snapshot exceeds 16 MiB".into()));
         }
         Ok(bytes)
     }
@@ -58,9 +56,7 @@ impl AnimatorState {
     /// Decode an engine snapshot. Graph-dependent validation occurs on restore.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, AnimationStateError> {
         if bytes.len() > Self::MAX_BYTES {
-            return Err(AnimationStateError::Invalid(
-                "snapshot exceeds 16 MiB".into(),
-            ));
+            return Err(AnimationStateError::Invalid("snapshot exceeds 16 MiB".into()));
         }
         let state: Self = acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
             .map_err(|error| AnimationStateError::Invalid(error.to_string()))?;
@@ -77,11 +73,7 @@ impl AnimatorState {
         self.graph_id
     }
 
-    pub(crate) fn validate_skeleton(
-        &self,
-        graph: &AnimationGraph,
-        bone_count: u16,
-    ) -> Result<(), AnimationStateError> {
+    pub(crate) fn validate_skeleton(&self, graph: &AnimationGraph, bone_count: u16) -> Result<(), AnimationStateError> {
         validation::validate_runtime(&self.runtime, graph, Some(bone_count))
     }
 }

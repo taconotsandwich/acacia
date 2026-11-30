@@ -29,8 +29,7 @@ impl SourceViews {
         }
         Ok(Self {
             code: String::from_utf8(code).expect("masking preserves UTF-8 boundaries"),
-            without_comments: String::from_utf8(without_comments)
-                .expect("masking preserves UTF-8 boundaries"),
+            without_comments: String::from_utf8(without_comments).expect("masking preserves UTF-8 boundaries"),
         })
     }
 }
@@ -65,17 +64,10 @@ fn comment_end(bytes: &[u8], start: usize) -> Result<Option<usize>, &'static str
 }
 
 fn run_length(bytes: &[u8], start: usize, value: u8) -> usize {
-    bytes[start..]
-        .iter()
-        .take_while(|byte| **byte == value)
-        .count()
+    bytes[start..].iter().take_while(|byte| **byte == value).count()
 }
 
-fn literal_end(
-    bytes: &[u8],
-    start: usize,
-    expressions: &mut Vec<Range<usize>>,
-) -> Result<Option<usize>, &'static str> {
+fn literal_end(bytes: &[u8], start: usize, expressions: &mut Vec<Range<usize>>) -> Result<Option<usize>, &'static str> {
     let mut quote = start;
     let mut dollars = run_length(bytes, quote, b'$');
     quote += dollars;
@@ -149,17 +141,12 @@ fn raw_string_end(
     Err("unterminated C# raw string literal")
 }
 
-fn interpolation_end(
-    bytes: &[u8],
-    mut cursor: usize,
-    closing_braces: usize,
-) -> Result<(usize, usize), &'static str> {
+fn interpolation_end(bytes: &[u8], mut cursor: usize, closing_braces: usize) -> Result<(usize, usize), &'static str> {
     let mut depth = 0;
     let mut groups = 0;
     let mut format_start = None;
     while cursor < bytes.len() {
-        if bytes[cursor] == b'}' && depth == 0 && run_length(bytes, cursor, b'}') >= closing_braces
-        {
+        if bytes[cursor] == b'}' && depth == 0 && run_length(bytes, cursor, b'}') >= closing_braces {
             return Ok((cursor + closing_braces, format_start.unwrap_or(cursor)));
         }
         if format_start.is_some() {

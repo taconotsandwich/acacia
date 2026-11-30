@@ -17,9 +17,7 @@ fn an_enabled_overlay_draws_the_loaded_navmesh_at_z_zero() {
         Vec2::new(1.0, 4.0),
     ];
     let navmesh = NavMesh2D::from_convex_polygons(0, &[(square, 0)]).expect("valid square");
-    app.world
-        .resource_mut::<NavigationWorld2D>()
-        .load_navmesh(0, navmesh);
+    app.world.resource_mut::<NavigationWorld2D>().load_navmesh(0, navmesh);
     let config = app.world.resource_mut::<NavDebugConfig>();
     config.enabled = true;
     config.flags = NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::POLYGON_EDGES;

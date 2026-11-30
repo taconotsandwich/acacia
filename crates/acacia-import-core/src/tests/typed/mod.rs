@@ -34,8 +34,7 @@ fn typed_data_rejects_non_finite_numbers_and_names_the_key() {
         assert!(message.contains("must be a finite number"), "{message}");
     }
 
-    import_source("type = \"Stats\"\nspeed = 1.5\npoints = [1.0, 2]\n")
-        .expect("finite numbers import");
+    import_source("type = \"Stats\"\nspeed = 1.5\npoints = [1.0, 2]\n").expect("finite numbers import");
 }
 
 /// The `AVAL` reader follows 64 levels below the root, so an import must not
@@ -43,12 +42,7 @@ fn typed_data_rejects_non_finite_numbers_and_names_the_key() {
 #[test]
 fn typed_data_nested_past_the_depth_limit_is_an_import_error() {
     // `[a.a...a]` with `tables` keys puts `x` at level `tables + 1`.
-    let nested = |tables: usize| {
-        format!(
-            "type = \"Stats\"\n[{}]\nx = 1\n",
-            ["a"; 64][..tables].join(".")
-        )
-    };
+    let nested = |tables: usize| format!("type = \"Stats\"\n[{}]\nx = 1\n", ["a"; 64][..tables].join("."));
 
     let message = import_source(&nested(64))
         .expect_err("a value the reader would reject must not import")
@@ -94,13 +88,12 @@ dps = 4.0
         acacia_asset::ImporterSettings::empty(),
     );
     let source = AcaciaDataSource::parse(context.source_path(), ABILITY).unwrap();
-    let result = bake_typed_acaciadata(&context, source.type_name().unwrap(), source)
-        .expect("the example imports");
+    let result = bake_typed_acaciadata(&context, source.type_name().unwrap(), source).expect("the example imports");
     assert_eq!(result.outputs[0].type_name, "AbilityData");
     let bytes = fs::read(&result.outputs[0].output_path).unwrap();
 
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/serialization/aval/ability_data.rust.aval");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/serialization/aval/ability_data.rust.aval");
     if std::env::var("ACACIA_UPDATE_SERIALIZATION_FIXTURES").as_deref() == Ok("1") {
         fs::write(&fixture, &bytes).unwrap();
     }

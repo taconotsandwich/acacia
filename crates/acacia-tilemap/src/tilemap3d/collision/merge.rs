@@ -84,8 +84,7 @@ impl ChunkMesh {
                 let at = first + offset;
                 mesh.indices.get(at).copied().unwrap_or(at as u32)
             };
-            let (Some(a), Some(b), Some(c)) = (point(index(0)), point(index(1)), point(index(2)))
-            else {
+            let (Some(a), Some(b), Some(c)) = (point(index(0)), point(index(1)), point(index(2))) else {
                 continue;
             };
             self.triangle(if mirrored { [a, c, b] } else { [a, b, c] });

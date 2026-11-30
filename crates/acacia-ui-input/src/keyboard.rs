@@ -5,9 +5,7 @@ use super::{
 use acacia_ui_api::UiFocusDirection;
 use acacia_ui_controls::StepOp;
 use acacia_ui_text::{HistoryStep, TextEditKeys};
-use acacia_window::{
-    WindowId, WindowInputFrame, WindowInputFrames, WindowKeyModifiers, WindowTextEvent,
-};
+use acacia_window::{WindowId, WindowInputFrame, WindowInputFrames, WindowKeyModifiers, WindowTextEvent};
 
 use acacia_ui_mount::systems::action_modifiers;
 
@@ -19,22 +17,16 @@ pub(super) fn claimed_by_focus(
     canvases: &[acacia_core::Entity],
     keyboard: &KeyboardFrame,
 ) -> bool {
-    let Some(state) =
-        super::navigate::answering_canvas(store, canvases).and_then(|canvas| store.get(canvas))
-    else {
+    let Some(state) = super::navigate::answering_canvas(store, canvases).and_then(|canvas| store.get(canvas)) else {
         return false;
     };
     let view = state.view();
     state.focused_node.is_some_and(|focused| {
         super::focus::is_focusable(view, focused)
             && view.value(focused, "key-claims").is_some_and(|claims| {
-                claims.split_ascii_whitespace().any(|name| {
-                    name == "*"
-                        || keyboard
-                            .chords
-                            .iter()
-                            .any(|press| press.key.eq_ignore_ascii_case(name))
-                })
+                claims
+                    .split_ascii_whitespace()
+                    .any(|name| name == "*" || keyboard.chords.iter().any(|press| press.key.eq_ignore_ascii_case(name)))
             })
     })
 }
@@ -56,10 +48,7 @@ const CHORD_MODIFIERS: [&str; 8] = [
 /// that arrived since the key before it, then one for the text that arrived
 /// after the last key. Text a pointer-button edge came between it and its key
 /// is a step of its own. A frame with neither is still one step.
-pub(super) fn read_keyboard_frames(
-    world: &acacia_ecs::World,
-    window: WindowId,
-) -> Option<Vec<KeyboardFrame>> {
+pub(super) fn read_keyboard_frames(world: &acacia_ecs::World, window: WindowId) -> Option<Vec<KeyboardFrame>> {
     let frames = world.get_resource::<WindowInputFrames>()?;
     Some(from_window(frames.get(window)?, cfg!(target_os = "macos")))
 }
@@ -95,26 +84,14 @@ fn from_window(input: &WindowInputFrame, macos: bool) -> Vec<KeyboardFrame> {
     }
     text_steps(input, taken..text.len(), macos, &mut steps);
     if steps.is_empty() {
-        steps.push(step(
-            input,
-            None,
-            &[],
-            input.keyboard_modifiers(),
-            usize::MAX,
-            macos,
-        ));
+        steps.push(step(input, None, &[], input.keyboard_modifiers(), usize::MAX, macos));
     }
     steps
 }
 
 /// The text events in `range`, as one step for each run of them no
 /// pointer-button edge came between.
-fn text_steps(
-    input: &WindowInputFrame,
-    range: std::ops::Range<usize>,
-    macos: bool,
-    steps: &mut Vec<KeyboardFrame>,
-) {
+fn text_steps(input: &WindowInputFrame, range: std::ops::Range<usize>, macos: bool, steps: &mut Vec<KeyboardFrame>) {
     let text = &input.text_events()[range.clone()];
     let marks = &input.text_pointer_sequences()[range];
     let mut start = 0;

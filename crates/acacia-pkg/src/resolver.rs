@@ -16,11 +16,7 @@ pub trait VersionProvider {
 
     /// Return available versions for the given package dependency, along with
     /// the commit SHA and source URL string for each version.
-    fn available_versions(
-        &self,
-        name: &str,
-        dep: &PackageDependency,
-    ) -> Result<Vec<AvailableVersion>, PkgError>;
+    fn available_versions(&self, name: &str, dep: &PackageDependency) -> Result<Vec<AvailableVersion>, PkgError>;
 
     /// Read the package manifest (dependencies, engine constraint) for a
     /// specific package at a specific version/commit.
@@ -78,8 +74,7 @@ impl InMemoryProvider {
                 commit: commit.to_string(),
                 source: source.to_string(),
             });
-        self.deps
-            .insert((name.to_string(), version.clone()), dependencies);
+        self.deps.insert((name.to_string(), version.clone()), dependencies);
         if let Some(ec) = engine_constraint {
             self.engine_constraints
                 .insert((name.to_string(), version), ec.to_string());
@@ -88,11 +83,7 @@ impl InMemoryProvider {
 }
 
 impl VersionProvider for InMemoryProvider {
-    fn available_versions(
-        &self,
-        name: &str,
-        _dep: &PackageDependency,
-    ) -> Result<Vec<AvailableVersion>, PkgError> {
+    fn available_versions(&self, name: &str, _dep: &PackageDependency) -> Result<Vec<AvailableVersion>, PkgError> {
         self.versions
             .get(name)
             .cloned()
@@ -132,11 +123,7 @@ pub struct Resolver<'a> {
 }
 
 impl<'a> Resolver<'a> {
-    pub fn new(
-        provider: &'a dyn VersionProvider,
-        engine_version: Version,
-        overrides: &'a LocalOverrides,
-    ) -> Self {
+    pub fn new(provider: &'a dyn VersionProvider, engine_version: Version, overrides: &'a LocalOverrides) -> Self {
         Self {
             provider,
             engine_version,
@@ -144,16 +131,12 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    pub fn resolve(
-        &self,
-        direct_deps: &HashMap<String, PackageDependency>,
-    ) -> Result<ResolvedGraph, PkgError> {
+    pub fn resolve(&self, direct_deps: &HashMap<String, PackageDependency>) -> Result<ResolvedGraph, PkgError> {
         self.provider.preflight(direct_deps)?;
 
         // Step 1: Collect all requirements by walking the dependency graph.
         // For each package name, collect (requirer, version_req_string, dep).
-        let mut requirements: HashMap<String, Vec<(String, String, PackageDependency)>> =
-            HashMap::new();
+        let mut requirements: HashMap<String, Vec<(String, String, PackageDependency)>> = HashMap::new();
         let mut to_visit: VecDeque<(String, String, PackageDependency)> = VecDeque::new();
         let mut visited: HashSet<String> = HashSet::new();
 
@@ -175,8 +158,7 @@ impl<'a> Resolver<'a> {
             visited.insert(name.clone());
 
             // Skip local overrides -- no transitive resolution needed
-            if self.overrides.get(&name).is_some() || matches!(dep, PackageDependency::Path { .. })
-            {
+            if self.overrides.get(&name).is_some() || matches!(dep, PackageDependency::Path { .. }) {
                 continue;
             }
 
@@ -185,9 +167,7 @@ impl<'a> Resolver<'a> {
             let version_req = self.parse_version_req(&dep)?;
             let selected = self.select_highest(&available, version_req.as_ref())?;
 
-            let transitive = self
-                .provider
-                .package_dependencies(&name, &dep, &selected.version)?;
+            let transitive = self.provider.package_dependencies(&name, &dep, &selected.version)?;
             for (t_name, t_dep) in transitive {
                 let t_version_str = self.version_req_string(&t_dep);
                 requirements.entry(t_name.clone()).or_default().push((
@@ -248,10 +228,9 @@ impl<'a> Resolver<'a> {
 
             let mut selected: Option<&AvailableVersion> = None;
             for candidate in &candidates {
-                let satisfies_all = parsed_reqs.iter().all(|(_requirer, vr)| {
-                    vr.as_ref()
-                        .is_none_or(|req| req.matches(&candidate.version))
-                });
+                let satisfies_all = parsed_reqs
+                    .iter()
+                    .all(|(_requirer, vr)| vr.as_ref().is_none_or(|req| req.matches(&candidate.version)));
                 if satisfies_all {
                     selected = Some(candidate);
                     break;
@@ -276,16 +255,12 @@ impl<'a> Resolver<'a> {
             };
 
             // Step 5: Engine compatibility
-            let engine_constraint =
-                self.provider
-                    .engine_constraint(name, dep, &selected.version)?;
+            let engine_constraint = self.provider.engine_constraint(name, dep, &selected.version)?;
             if let Some(constraint_str) = &engine_constraint {
-                let req = VersionReq::parse(constraint_str).map_err(|_| {
-                    PkgError::IncompatibleEngine {
-                        name: name.clone(),
-                        constraint: constraint_str.clone(),
-                        project_version: self.engine_version.to_string(),
-                    }
+                let req = VersionReq::parse(constraint_str).map_err(|_| PkgError::IncompatibleEngine {
+                    name: name.clone(),
+                    constraint: constraint_str.clone(),
+                    project_version: self.engine_version.to_string(),
                 })?;
                 if !req.matches(&self.engine_version) {
                     return Err(PkgError::IncompatibleEngine {
@@ -297,9 +272,7 @@ impl<'a> Resolver<'a> {
             }
 
             // Get transitive deps for this entry
-            let transitive = self
-                .provider
-                .package_dependencies(name, dep, &selected.version)?;
+            let transitive = self.provider.package_dependencies(name, dep, &selected.version)?;
             let dep_names: Vec<String> = transitive.into_iter().map(|(n, _)| n).collect();
 
             entries.push(ResolvedEntry {
@@ -334,15 +307,13 @@ impl<'a> Resolver<'a> {
         match dep {
             PackageDependency::GitTag { tag, .. } => {
                 let v = tag.strip_prefix('v').unwrap_or(tag);
-                let req = VersionReq::parse(&format!("={v}"))
-                    .map_err(|_| PkgError::PackageNotFound(v.to_string()))?;
+                let req = VersionReq::parse(&format!("={v}")).map_err(|_| PkgError::PackageNotFound(v.to_string()))?;
                 Ok(Some(req))
             }
             PackageDependency::GitBranch { .. } | PackageDependency::GitRev { .. } => Ok(None),
             PackageDependency::Path { .. } => Ok(None),
             PackageDependency::Registry { version } => {
-                let req = VersionReq::parse(version)
-                    .map_err(|_| PkgError::PackageNotFound(version.clone()))?;
+                let req = VersionReq::parse(version).map_err(|_| PkgError::PackageNotFound(version.clone()))?;
                 Ok(Some(req))
             }
         }
@@ -390,17 +361,12 @@ impl<'a> Resolver<'a> {
 
         for neighbor in neighbors {
             if let Some(&cycle_start) = active.get(neighbor) {
-                let mut cycle: Vec<String> = walk[cycle_start..]
-                    .iter()
-                    .map(|name| (*name).to_string())
-                    .collect();
+                let mut cycle: Vec<String> = walk[cycle_start..].iter().map(|name| (*name).to_string()).collect();
                 cycle.push(neighbor.to_string());
                 return Some(cycle);
             }
 
-            if let Some(cycle) =
-                Self::find_cycle(neighbor, adjacency, residual, active, complete, walk)
-            {
+            if let Some(cycle) = Self::find_cycle(neighbor, adjacency, residual, active, complete, walk) {
                 return Some(cycle);
             }
         }
@@ -421,10 +387,7 @@ impl<'a> Resolver<'a> {
             adjacency.entry(entry.name.as_str()).or_default();
             for dep in &entry.dependencies {
                 if name_set.contains(dep.as_str()) {
-                    adjacency
-                        .entry(entry.name.as_str())
-                        .or_default()
-                        .push(dep.as_str());
+                    adjacency.entry(entry.name.as_str()).or_default().push(dep.as_str());
                     *in_degree.entry(dep.as_str()).or_insert(0) += 1;
                 }
             }
@@ -465,14 +428,9 @@ impl<'a> Resolver<'a> {
             let mut walk = Vec::new();
 
             for start in residual {
-                if let Some(path) = Self::find_cycle(
-                    start,
-                    &adjacency,
-                    &residual_set,
-                    &mut active,
-                    &mut complete,
-                    &mut walk,
-                ) {
+                if let Some(path) =
+                    Self::find_cycle(start, &adjacency, &residual_set, &mut active, &mut complete, &mut walk)
+                {
                     return Err(PkgError::CircularDependency { path });
                 }
             }
@@ -480,10 +438,7 @@ impl<'a> Resolver<'a> {
             // Kahn's residual subgraph always contains a directed cycle, but a
             // resolver must not panic on an unexpected graph: fall back to the
             // residual member list rather than aborting the process.
-            let mut path: Vec<String> = residual_set
-                .iter()
-                .map(|name| (*name).to_string())
-                .collect();
+            let mut path: Vec<String> = residual_set.iter().map(|name| (*name).to_string()).collect();
             path.sort();
             return Err(PkgError::CircularDependency { path });
         }

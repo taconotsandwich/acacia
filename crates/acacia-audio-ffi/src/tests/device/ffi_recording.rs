@@ -64,27 +64,14 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
         assert_eq!(acacia_audio_recording_set_paused(id, 0), StatusCode::Ok);
         tap.analyze(&[0.75, -0.75], 2, 48_000, 2);
         assert_eq!(
-            acacia_audio_recording_finish(
-                id,
-                Out::null(),
-                Out::from(&mut handle),
-                Out::from(&mut status)
-            ),
+            acacia_audio_recording_finish(id, Out::null(), Out::from(&mut handle), Out::from(&mut status)),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_audio_recording_finish(
-                id,
-                Out::from(&mut uuid),
-                Out::from(&mut handle),
-                Out::from(&mut status)
-            ),
+            acacia_audio_recording_finish(id, Out::from(&mut uuid), Out::from(&mut handle), Out::from(&mut status)),
             StatusCode::Ok
         );
-        assert_eq!(
-            acacia_audio_recording_release(id),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_recording_release(id), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_recording_stop(id), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -144,10 +131,7 @@ fn recording_invalid_arguments_do_not_install_taps_or_consume_handles() {
             StatusCode::Ok
         );
         assert_eq!((format.sample_rate, format.channels), (48_000, 2));
-        assert_eq!(
-            acacia_audio_recording_set_paused(id, 2),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_recording_set_paused(id, 2), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_recording_release(id), StatusCode::Ok);
         let old = id;
         assert_eq!(

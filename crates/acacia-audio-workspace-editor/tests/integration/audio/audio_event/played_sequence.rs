@@ -38,13 +38,9 @@ fn author(mode: &str, shown: &str, fields: &[(&str, String)]) -> String {
     editor.write_outside(EVENT_PATH, MULTI);
     editor.open_asset(EVENT_PATH);
     editor.choose_panel("Sequence");
-    editor.settle("the panel reads the instrument", |editor| {
-        editor.shown(MODE) == "off"
-    });
+    editor.settle("the panel reads the instrument", |editor| editor.shown(MODE) == "off");
     editor.click(mode);
-    editor.settle("the mode changes", |editor| {
-        editor.shown(MODE).starts_with(shown)
-    });
+    editor.settle("the mode changes", |editor| editor.shown(MODE).starts_with(shown));
     for (field, value) in fields {
         editor.type_into(field, value);
     }
@@ -94,11 +90,7 @@ fn a_saved_continuous_sequence_is_heard_in_order_over_its_crossfades_for_each_pa
     for (entry, level) in [FIRST, SECOND, FIRST, SECOND].into_iter().enumerate() {
         let opens = entry * ENTRY;
         let from = if entry == 0 { 0 } else { opens + CROSSFADE };
-        let to = if entry == 3 {
-            opens + 9_600
-        } else {
-            opens + ENTRY
-        };
+        let to = if entry == 3 { opens + 9_600 } else { opens + ENTRY };
         assert_holds(&heard, at(from + EDGE)..at(to - EDGE), level, "an entry");
     }
     for entry in 1..4 {
@@ -173,17 +165,8 @@ fn a_saved_sequence_plays_its_event_entries_after_its_clips() {
     // it has ended, on the update that notices.
     let ended = start + 2 * LENGTH;
     let third = ended + begins(&heard[ended..]);
-    assert!(
-        third - ended <= LATE,
-        "the last entry starts {} late",
-        third - ended
-    );
-    assert_holds(
-        &heard,
-        third + EDGE..third + LENGTH - EDGE,
-        THIRD,
-        "an entry",
-    );
+    assert!(third - ended <= LATE, "the last entry starts {} late", third - ended);
+    assert_holds(&heard, third + EDGE..third + LENGTH - EDGE, THIRD, "an entry");
     assert_holds(&heard, third + LENGTH + EDGE..heard.len(), 0.0, "the end");
     assert_eq!(stage.events().state(id), EventState::Stopped);
 }

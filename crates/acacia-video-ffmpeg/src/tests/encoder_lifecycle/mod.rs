@@ -34,8 +34,7 @@ fn concurrent_svt_av1_encoder_lifecycles_are_serialized() {
                     context.set_frame_rate(Some(ff::Rational::new(30, 1)));
                     context.set_gop(120);
 
-                    let encoder = SerializedVideoEncoder::open(context, codec, None)
-                        .expect("open the SVT-AV1 encoder");
+                    let encoder = SerializedVideoEncoder::open(context, codec, None).expect("open the SVT-AV1 encoder");
                     drop(encoder);
                 }
             });

@@ -121,19 +121,12 @@ impl ParallelExecutionScratch {
 
     #[cfg(test)]
     pub(super) fn allocation_ptrs(&self) -> (*const usize, *const u8, *const usize) {
-        (
-            self.remaining.as_ptr(),
-            self.scheduled.as_ptr(),
-            self.ready.as_ptr(),
-        )
+        (self.remaining.as_ptr(), self.scheduled.as_ptr(), self.ready.as_ptr())
     }
 
     #[cfg(test)]
     pub(super) fn last_worker_run_counts(&self) -> (usize, usize) {
-        (
-            self.last_local_worker_runs,
-            self.last_dispatched_worker_runs,
-        )
+        (self.last_local_worker_runs, self.last_dispatched_worker_runs)
     }
 }
 
@@ -194,10 +187,7 @@ impl PhaseExecutor {
                                 (AccessMode::Declared, ExecutionPlacement::ScheduleThread) => {
                                     local_node.get_or_insert((index, false));
                                 }
-                                (
-                                    AccessMode::WorldExclusive,
-                                    ExecutionPlacement::ScheduleThread,
-                                ) => {
+                                (AccessMode::WorldExclusive, ExecutionPlacement::ScheduleThread) => {
                                     assert_eq!(
                                         active_workers, 0,
                                         "world barrier became ready while worker systems were active"
@@ -206,9 +196,7 @@ impl PhaseExecutor {
                                     return Some(index);
                                 }
                                 (AccessMode::WorldExclusive, ExecutionPlacement::AnyWorker) => {
-                                    unreachable!(
-                                        "world-exclusive nodes must run on the schedule thread"
-                                    )
+                                    unreachable!("world-exclusive nodes must run on the schedule thread")
                                 }
                             }
                         }
@@ -228,14 +216,7 @@ impl PhaseExecutor {
                             {
                                 *last_dispatched_worker_runs += 1;
                             }
-                            spawn_parallel_node::<PROFILED>(
-                                scope,
-                                index,
-                                nodes,
-                                cell,
-                                origin,
-                                sender.clone(),
-                            );
+                            spawn_parallel_node::<PROFILED>(scope, index, nodes, cell, origin, sender.clone());
                         }
 
                         if let Some((index, is_worker)) = local_node {
@@ -296,9 +277,7 @@ fn complete_node(index: usize, graph: &SystemGraph, remaining: &mut [usize]) {
 
 fn receive_completion(receiver: &Receiver<Completion>) -> Completion {
     if rayon::current_thread_index().is_none() {
-        return receiver
-            .recv()
-            .expect("worker completion channel disconnected");
+        return receiver.recv().expect("worker completion channel disconnected");
     }
 
     // A schedule installed in a Rayon pool occupies one of its workers.

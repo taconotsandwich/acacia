@@ -8,8 +8,7 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use super::*;
 use crate::{
     CapabilityPreflightOutcome, CapabilityProbeFacts, FixtureSourceKind, GherkinScenarioId,
-    ProcessContainmentGuarantee, ScenarioExecutionId, contract::runner_capability,
-    identify_fixture_directory_source,
+    ProcessContainmentGuarantee, ScenarioExecutionId, contract::runner_capability, identify_fixture_directory_source,
 };
 
 const SNAPSHOT_API: &str = "Acacia.Editor.Headless.Snapshot";
@@ -29,9 +28,7 @@ fn response_reader_rejects_noncanonical_boundaries() {
     ] {
         let mut reader = BufReader::new(Cursor::new(bytes));
         assert!(
-            read_response_line(&mut reader)
-                .unwrap_err()
-                .contains(expected),
+            read_response_line(&mut reader).unwrap_err().contains(expected),
             "{expected}"
         );
     }
@@ -39,17 +36,12 @@ fn response_reader_rejects_noncanonical_boundaries() {
     let mut oversized = vec![b'x'; MAX_RESPONSE_BYTES as usize + 1];
     oversized.push(b'\n');
     let mut reader = BufReader::new(Cursor::new(oversized));
-    assert!(
-        read_response_line(&mut reader)
-            .unwrap_err()
-            .contains("exceeds")
-    );
+    assert!(read_response_line(&mut reader).unwrap_err().contains("exceeds"));
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
-    let execution_id = ScenarioExecutionId::ordinary(
-        GherkinScenarioId::parse("editor-ndjson-adapter-test-001").unwrap(),
-    );
+    let execution_id =
+        ScenarioExecutionId::ordinary(GherkinScenarioId::parse("editor-ndjson-adapter-test-001").unwrap());
     let operating_system = std::env::consts::OS.to_owned();
     let architecture = std::env::consts::ARCH.to_owned();
     let unix_host = CapabilityProbeLease::from_unix_editor_host_probe(
@@ -62,10 +54,10 @@ fn capability_decision() -> CapabilityExecutionDecision {
         architecture,
     )
     .unwrap();
-    let containment = CapabilityProbeLease::complete_descendant_containment_for_test(
-        "editor-ndjson-containment",
-        || Some(ProcessContainmentGuarantee::CompleteDescendantTree),
-    );
+    let containment =
+        CapabilityProbeLease::complete_descendant_containment_for_test("editor-ndjson-containment", || {
+            Some(ProcessContainmentGuarantee::CompleteDescendantTree)
+        });
     CapabilityExecutionDecision::for_test(
         execution_id,
         vec![
@@ -119,11 +111,7 @@ fn adapter_owns_one_independent_long_lived_editor_process() {
     assert_eq!(response.message, "");
     assert!(response.refresh_hints.is_empty());
     assert!(matches!(response.value, Some(EditorHostValue::Object(_))));
-    assert!(
-        !processes
-            .root_has_exited(adapter.state.borrow().process)
-            .unwrap()
-    );
+    assert!(!processes.root_has_exited(adapter.state.borrow().process).unwrap());
 
     adapter.finish(&mut processes).unwrap();
     let terminate = processes.terminate_all();

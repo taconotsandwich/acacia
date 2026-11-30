@@ -1,6 +1,4 @@
-use crate::workloads::clip_allocations::{
-    CLONE_ALLOCATION_BOUND, MAX_RESIDENCY_ALLOCATION_OVERHEAD, residency,
-};
+use crate::workloads::clip_allocations::{CLONE_ALLOCATION_BOUND, MAX_RESIDENCY_ALLOCATION_OVERHEAD, residency};
 
 #[test]
 fn loading_owns_one_compressed_copy_and_clones_share_it_until_last_drop() {

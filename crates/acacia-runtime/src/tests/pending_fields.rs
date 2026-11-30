@@ -60,9 +60,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     world.add_component(source, pending);
 
     // Clone during the pending window -- before the attach pass runs.
-    let clone = world
-        .clone_entity_recursive(source, None)
-        .expect("clone succeeds");
+    let clone = world.clone_entity_recursive(source, None).expect("clone succeeds");
 
     attach_pending_managed_scripts(&mut world);
 
@@ -132,10 +130,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
             // 32 is the exact inverse of the leak.
             unsafe {
                 let bytes = std::slice::from_raw_parts(ptr, 32);
-                FREED_RESPONSE_HANDLE.store(
-                    u64::from_le_bytes(bytes[16..24].try_into().unwrap()),
-                    Ordering::SeqCst,
-                );
+                FREED_RESPONSE_HANDLE.store(u64::from_le_bytes(bytes[16..24].try_into().unwrap()), Ordering::SeqCst);
                 drop(Vec::from_raw_parts(ptr, 32, 32));
             }
         }
@@ -195,10 +190,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.insert_authored_fields(
         SCRIPT_NAME.to_string(),
-        test_authored_fields(&[(
-            "MusicLoop",
-            acacia_binary::Value::String(ASSET_ID.to_owned()),
-        )]),
+        test_authored_fields(&[("MusicLoop", acacia_binary::Value::String(ASSET_ID.to_owned()))]),
     );
     world.add_component(entity, pending);
 
@@ -258,10 +250,7 @@ fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_f
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
     world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_script_fields::PendingScriptFields::default();
-    pending.insert_authored_fields(
-        "Game.Scripts.Spawned".to_string(),
-        empty_test_authored_fields(),
-    );
+    pending.insert_authored_fields("Game.Scripts.Spawned".to_string(), empty_test_authored_fields());
     world.add_component(entity, pending);
 
     let report = attach_pending_managed_scripts_report(&mut world);
@@ -293,10 +282,7 @@ fn attach_pending_managed_scripts_reports_missing_runtime_as_failed() {
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
     world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_script_fields::PendingScriptFields::default();
-    pending.insert_authored_fields(
-        "Game.Scripts.ServerState".to_string(),
-        empty_test_authored_fields(),
-    );
+    pending.insert_authored_fields("Game.Scripts.ServerState".to_string(), empty_test_authored_fields());
     world.add_component(entity, pending);
 
     let report = attach_pending_managed_scripts_report(&mut world);
@@ -361,10 +347,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
             // read and `Vec::from_raw_parts(ptr, 32, 32)` match that allocation.
             unsafe {
                 let bytes = std::slice::from_raw_parts(ptr, 32);
-                FREED_RESPONSE_HANDLE.store(
-                    u64::from_le_bytes(bytes[16..24].try_into().unwrap()),
-                    Ordering::SeqCst,
-                );
+                FREED_RESPONSE_HANDLE.store(u64::from_le_bytes(bytes[16..24].try_into().unwrap()), Ordering::SeqCst);
                 drop(Vec::from_raw_parts(ptr, 32, 32));
             }
         }
@@ -384,8 +367,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
 
     let entity = world.spawn();
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let type_id =
-        acacia_scripting_core::ScriptTypeId(script_type_id_from_name("Game.Scripts.Spawned"));
+    let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name("Game.Scripts.Spawned"));
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         type_id,
@@ -413,10 +395,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
     world.insert_resource(store);
     world.register_component::<acacia_script_fields::PendingScriptFields>("PendingScriptFields");
     let mut pending = acacia_script_fields::PendingScriptFields::default();
-    pending.insert_authored_fields(
-        "Game.Scripts.Spawned".to_string(),
-        empty_test_authored_fields(),
-    );
+    pending.insert_authored_fields("Game.Scripts.Spawned".to_string(), empty_test_authored_fields());
     world.add_component(entity, pending);
 
     let report = attach_pending_managed_scripts_report(&mut world);

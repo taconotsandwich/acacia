@@ -32,10 +32,10 @@ impl Curve {
     fn open() -> Self {
         let editor = open_plugin_window(Backend::Rust, &PLUGIN, "curve-surface");
         // The window presents from `on_update`, which only session frames run.
-        editor.thread.handle().run_frames(
-            std::time::Duration::from_millis(2),
-            std::task::Waker::noop().clone(),
-        );
+        editor
+            .thread
+            .handle()
+            .run_frames(std::time::Duration::from_millis(2), std::task::Waker::noop().clone());
         let mut curve = Self { editor };
         curve.settle("the control presents its curve", |curve| {
             curve.shown(POINT) && !curve.line().is_empty()
@@ -54,9 +54,13 @@ impl Curve {
             .handle()
             .with_services(|services| {
                 let session = services.session().borrow();
-                Ok::<_, String>(session.snapshot().assets.iter().any(|asset| {
-                    asset.path == DOCUMENT && asset.lifecycle_state == AssetLifecycleState::Imported
-                }))
+                Ok::<_, String>(
+                    session
+                        .snapshot()
+                        .assets
+                        .iter()
+                        .any(|asset| asset.path == DOCUMENT && asset.lifecycle_state == AssetLifecycleState::Imported),
+                )
             })
             .unwrap()
             .unwrap()
@@ -83,13 +87,7 @@ impl Curve {
     }
 
     fn label(&self) -> String {
-        self.editor
-            .thread
-            .handle()
-            .read()
-            .snapshot
-            .undo_label
-            .clone()
+        self.editor.thread.handle().read().snapshot.undo_label.clone()
     }
 
     fn line(&self) -> String {
@@ -176,27 +174,17 @@ fn one_drag_is_one_undo_entry(curve: &mut Curve) {
     assert_eq!(seed, "Linear\n0 0\n2 0.25\n4 0\n");
     let before = curve.label();
     let line = curve.line();
-    assert!(
-        near(curve.local(POINT), [200.0, 75.0]),
-        "{:?}",
-        curve.local(POINT)
-    );
+    assert!(near(curve.local(POINT), [200.0, 75.0]), "{:?}", curve.local(POINT));
 
     let from = curve.editor.center(POINT);
     let to = curve.drag(from, [50.0, -25.0]);
-    assert!(
-        near(curve.local(POINT), [250.0, 50.0]),
-        "{:?}",
-        curve.local(POINT)
-    );
+    assert!(near(curve.local(POINT), [250.0, 50.0]), "{:?}", curve.local(POINT));
     assert_ne!(curve.line(), line, "the line previews the gesture");
     assert_eq!(curve.text(), seed, "a preview writes nothing");
     assert_eq!(curve.label(), before, "a preview adds no entry");
 
     curve.pointer(to, false);
-    curve.settle("the release commits", |curve| {
-        curve.label() == "Move Curve Point"
-    });
+    curve.settle("the release commits", |curve| curve.label() == "Move Curve Point");
     assert_eq!(curve.text(), "Linear\n0 0\n2.5 0.5\n4 0\n");
     let moved = curve.line();
 
@@ -207,9 +195,7 @@ fn one_drag_is_one_undo_entry(curve: &mut Curve) {
     assert!(near(curve.local(POINT), [200.0, 75.0]));
 
     curve.redo();
-    curve.settle("the control follows the redo", |curve| {
-        curve.line() == moved
-    });
+    curve.settle("the control follows the redo", |curve| curve.line() == moved);
     assert_eq!(curve.label(), "Move Curve Point");
     curve.undo();
     curve.settle("back to the seed", |curve| curve.line() == line);
@@ -247,10 +233,9 @@ fn a_press_without_travel_writes_nothing(curve: &mut Curve) {
     assert_eq!(curve.text(), seed);
     assert_eq!(curve.label(), before);
     assert_eq!(
-        curve.editor.read(|document| presentation_binding(
-            document,
-            UiBindingId::from_name("curve-readout")
-        )),
+        curve
+            .editor
+            .read(|document| presentation_binding(document, UiBindingId::from_name("curve-readout"))),
         Ok(Some(UiBindingValue::Text("2.000 s, 0.250 ".into()))),
         "the press selected the point"
     );
@@ -273,15 +258,11 @@ fn display_zoom_does_not_change_values(curve: &mut Curve) {
     let from = curve.editor.center(POINT);
     let to = curve.drag(from, [50.0, 0.0]);
     curve.pointer(to, false);
-    curve.settle("the zoomed drag commits", |curve| {
-        curve.label() == "Move Curve Point"
-    });
+    curve.settle("the zoomed drag commits", |curve| curve.label() == "Move Curve Point");
     assert_eq!(curve.text(), "Linear\n0 0\n2.25 0.25\n4 0\n");
     curve.undo();
     curve.settle_on_document("the zoomed drag undoes", &seed);
-    curve.settle("the handle follows", |curve| {
-        near(curve.local(POINT), [200.0, 50.0])
-    });
+    curve.settle("the handle follows", |curve| near(curve.local(POINT), [200.0, 50.0]));
 
     // Dragging the surface slides what shows, and reaches no value either.
     let surface = curve.editor.rect("curve-surface");
@@ -305,30 +286,21 @@ fn inserting_and_deleting_are_one_entry_each(curve: &mut Curve) {
     let before = curve.label();
     let line = curve.line();
     assert!(curve.shown("curve-insert-0"));
-    assert!(
-        !curve.shown("curve-point-3"),
-        "the pool holds spare handles"
-    );
+    assert!(!curve.shown("curve-point-3"), "the pool holds spare handles");
 
     let from = curve.editor.center("curve-insert-0");
     let to = curve.drag(from, [0.0, -30.0]);
     assert!(curve.shown("curve-point-3"), "the new point has a handle");
     assert_eq!(curve.text(), seed, "insertion previews too");
     curve.pointer(to, false);
-    curve.settle("the insertion commits", |curve| {
-        curve.label() == "Add Curve Point"
-    });
+    curve.settle("the insertion commits", |curve| curve.label() == "Add Curve Point");
     let inserted = "Linear\n0 0\n1 0.4\n2 0.25\n4 0\n";
     assert_eq!(curve.text(), inserted);
 
     curve.keys("Delete");
-    curve.settle("the deletion commits", |curve| {
-        curve.label() == "Delete Curve Point"
-    });
+    curve.settle("the deletion commits", |curve| curve.label() == "Delete Curve Point");
     assert_eq!(curve.text(), seed);
-    curve.settle("the handle returns to the pool", |curve| {
-        !curve.shown("curve-point-3")
-    });
+    curve.settle("the handle returns to the pool", |curve| !curve.shown("curve-point-3"));
 
     curve.undo();
     curve.settle_on_document("the deletion undoes", inserted);
@@ -351,10 +323,7 @@ fn inserting_and_deleting_are_one_entry_each(curve: &mut Curve) {
 /// Every column the document draws holds what the runtime's own curve, rebuilt
 /// from nothing but the written file, evaluates there.
 fn assert_line_samples_as_the_runtime(curve: &mut Curve) {
-    let samples = curve
-        .editor
-        .project()
-        .join("assets/editor/curve.samples.txt");
+    let samples = curve.editor.project().join("assets/editor/curve.samples.txt");
     let _ = std::fs::remove_file(&samples);
     curve.editor.click("curve-probe");
     curve.settle("the probe writes its samples", |_| samples.exists());
@@ -394,18 +363,14 @@ fn edited_curves_sample_as_the_runtime_does(curve: &mut Curve) {
 
     let linear = curve.line();
     curve.editor.click("curve-step");
-    curve.settle("the mode commits", |curve| {
-        curve.text().starts_with("Step\n")
-    });
+    curve.settle("the mode commits", |curve| curve.text().starts_with("Step\n"));
     assert_eq!(curve.label(), "Change Curve Interpolation");
     curve.settle("the line redraws", |curve| curve.line() != linear);
     assert_line_samples_as_the_runtime(curve);
 
     let stepped = curve.line();
     curve.editor.click("curve-cubic");
-    curve.settle("the mode commits", |curve| {
-        curve.text().starts_with("CubicSpline\n")
-    });
+    curve.settle("the mode commits", |curve| curve.text().starts_with("CubicSpline\n"));
     curve.settle("the line redraws", |curve| curve.line() != stepped);
     assert_line_samples_as_the_runtime(curve);
 }

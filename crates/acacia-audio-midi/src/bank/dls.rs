@@ -50,9 +50,7 @@ pub(super) fn parse(
     }
     let count = u32_at(required(header)?, 0)?;
     if count == 0 || count > options.max_instruments {
-        return Err(invalid(
-            "DLS instrument count is empty or exceeds its budget",
-        ));
+        return Err(invalid("DLS instrument count is empty or exceeds its budget"));
     }
     let cue_bytes = riff::records(required(pool_table)?, 8, 4, 4, options.max_samples)?;
     let pool = required(pool)?;
@@ -72,14 +70,7 @@ pub(super) fn parse(
             return Err(invalid("DLS pool cue does not point to a wave boundary"));
         }
     }
-    let instruments = instrument::read(
-        required(instruments)?,
-        count,
-        &cues,
-        &waves,
-        options,
-        &mut storage,
-    )?;
+    let instruments = instrument::read(required(instruments)?, count, &cues, &waves, options, &mut storage)?;
     MidiSampleBank::prepared(
         memory,
         waves.iter().map(|wave| wave.clip.clone()).collect(),

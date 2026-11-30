@@ -12,15 +12,12 @@ mod types;
 use std::sync::LazyLock;
 
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, EdgeKindDescriptor, GRAPH_REQUIRED_PROPERTY,
-    GraphCapabilities, GraphDiagnostics, GraphDocument, GraphSchema, GraphSchemaProvider,
-    GraphTemplate, NodeKindDescriptor, descriptor,
+    ConnectionDecision, ConnectionEnd, EdgeKindDescriptor, GRAPH_REQUIRED_PROPERTY, GraphCapabilities,
+    GraphDiagnostics, GraphDocument, GraphSchema, GraphSchemaProvider, GraphTemplate, NodeKindDescriptor, descriptor,
 };
 
 use super::compiler::check;
-use super::keys::{
-    ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, animation_graph_domain,
-};
+use super::keys::{ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, animation_graph_domain};
 
 pub(super) use conform::{conform, node_unsupported};
 
@@ -29,9 +26,7 @@ static TEMPLATE: LazyLock<GraphTemplate> = LazyLock::new(authoring::rest_pose_te
 
 /// The catalogued node kind named `key`, if the schema declares one.
 pub(super) fn node_kind(key: &str) -> Option<&'static NodeKindDescriptor> {
-    NODE_KINDS
-        .iter()
-        .find(|kind| kind.reference.key.as_str() == key)
+    NODE_KINDS.iter().find(|kind| kind.reference.key.as_str() == key)
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -51,9 +46,7 @@ impl GraphSchemaProvider for AnimationGraphSchema {
             point_surfaces: authoring::point_surfaces(),
             domain: animation_graph_domain(),
             version: ANIMATION_GRAPH_DOMAIN_VERSION,
-            capabilities: GraphCapabilities::VARIABLES
-                | GraphCapabilities::GROUPS
-                | GraphCapabilities::NOTES,
+            capabilities: GraphCapabilities::VARIABLES | GraphCapabilities::GROUPS | GraphCapabilities::NOTES,
             types: types::types(),
             edges: vec![EdgeKindDescriptor {
                 reference: descriptor(Keys::EDGE_POSE).expect("static pose edge descriptor"),

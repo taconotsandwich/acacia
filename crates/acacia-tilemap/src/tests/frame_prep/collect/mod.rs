@@ -14,10 +14,7 @@ fn loaded_tileset() -> Handle<Tileset> {
     tileset.set_loaded(Tileset {
         atlas,
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Rect2::new(
-            Vec2::ZERO,
-            Vec2::splat(16.0),
-        ))],
+        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))],
     });
     tileset
 }
@@ -68,10 +65,6 @@ fn frame_prep_skips_a_disabled_tilemap_or_inactive_entity() {
     prepare_tilemap_frame_system(&mut world);
 
     let frame = world.resource::<TilemapPreparedFrame>();
-    let origins: Vec<[f32; 2]> = frame
-        .tilemaps
-        .iter()
-        .map(|tilemap| tilemap.info.origin)
-        .collect();
+    let origins: Vec<[f32; 2]> = frame.tilemaps.iter().map(|tilemap| tilemap.info.origin).collect();
     assert_eq!(origins, vec![[0.0, 0.0]]);
 }

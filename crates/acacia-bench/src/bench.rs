@@ -60,10 +60,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
     if matches!(action, "build" | "run") {
         let home = storage::namespace::Namespace::open(&storage::home()?, &root, action)?.directory;
         let _reservation = storage::retention::reserve(&home)?;
-        storage::retention::prune_current_targets(
-            &home,
-            &registry.targets.keys().cloned().collect(),
-        )?;
+        storage::retention::prune_current_targets(&home, &registry.targets.keys().cloned().collect())?;
     }
     match action {
         "list" => {
@@ -86,13 +83,9 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         }
         "run" => return runner::run(&root, &selection, &options),
         "compare" => {
-            let name = options
-                .baseline
-                .as_deref()
-                .ok_or("compare requires --baseline NAME")?;
+            let name = options.baseline.as_deref().ok_or("compare requires --baseline NAME")?;
             return storage::compare_run(
-                &storage::namespace::Namespace::open(&storage::home()?, &root, "compare")?
-                    .directory,
+                &storage::namespace::Namespace::open(&storage::home()?, &root, "compare")?.directory,
                 &options.set,
                 &provenance::source(&root)?,
                 name,
@@ -116,31 +109,19 @@ fn print_help() {
     println!();
     println!("Commands:");
     println!("  list [SET|TARGET]     List case IDs, owning targets, runners and capabilities.");
-    println!(
-        "  check                Validate the entire registry and source coverage; no set argument."
-    );
-    println!(
-        "  build [SET|TARGET]    Prepare/cache binaries, samples and fixtures without measuring."
-    );
-    println!(
-        "  run [SET|TARGET]      Prepare current inputs, measure repeats and save the latest run."
-    );
-    println!(
-        "  compare [SET|TARGET]  Compare the latest current-source run with a named baseline."
-    );
+    println!("  check                Validate the entire registry and source coverage; no set argument.");
+    println!("  build [SET|TARGET]    Prepare/cache binaries, samples and fixtures without measuring.");
+    println!("  run [SET|TARGET]      Prepare current inputs, measure repeats and save the latest run.");
+    println!("  compare [SET|TARGET]  Compare the latest current-source run with a named baseline.");
     println!("  help                 Show this help; COMMAND --help shows the same reference.");
     println!();
     println!("Run options:");
     println!("  --repeat N           Independent repeats, 1..30 (default 5).");
     println!("  --quiet              Attest a reserved host for relative timing comparisons.");
-    println!(
-        "  --baseline NAME      Run retained baseline programs beside the candidate for pairing."
-    );
+    println!("  --baseline NAME      Run retained baseline programs beside the candidate for pairing.");
     println!("                       Omit when collecting new cases for baseline promotion.");
     println!("  Available timed targets always execute; absolute bounds apply on every host.");
-    println!(
-        "  --quiet qualifies relative timing only; missing/noisy qualification is INCONCLUSIVE."
-    );
+    println!("  --quiet qualifies relative timing only; missing/noisy qualification is INCONCLUSIVE.");
     println!();
     println!("Compare options:");
     println!("  --baseline NAME      Required named reference for this set/target.");
@@ -154,19 +135,11 @@ fn print_help() {
     println!("Baseline names start with an ASCII letter/digit; then letters, digits, -, _,");
     println!("or single dots (no '..'). Results persist outside target under ACACIA_BENCH_HOME");
     println!("or the platform state directory; runs are per worktree, baselines share the store.");
-    println!(
-        "Local comparisons fail on every conclusive regression; noisy results are INCONCLUSIVE."
-    );
-    println!(
-        "ACACIA_BENCH_GATE=linux-instructions limits CI relative failures to Linux instructions."
-    );
-    println!(
-        "Candidate absolute breaches and workload failures always fail; inconclusive commands exit 3."
-    );
+    println!("Local comparisons fail on every conclusive regression; noisy results are INCONCLUSIVE.");
+    println!("ACACIA_BENCH_GATE=linux-instructions limits CI relative failures to Linux instructions.");
+    println!("Candidate absolute breaches and workload failures always fail; inconclusive commands exit 3.");
     println!();
-    println!(
-        "Example: just bench compare core --baseline local --set-baseline --reason 'reserved host'"
-    );
+    println!("Example: just bench compare core --baseline local --set-baseline --reason 'reserved host'");
 }
 
 #[cfg(test)]

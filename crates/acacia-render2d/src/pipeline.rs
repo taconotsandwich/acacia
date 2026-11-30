@@ -10,14 +10,12 @@
 use std::collections::BTreeSet;
 
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
-    BlendFactor, BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites,
-    CompareFunction, DepthStencilState, FragmentState, MultisampleState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology,
-    RenderPipeline, RenderPipelineDescriptor, SamplerBindingType, ShaderModule,
-    ShaderModuleDescriptor, ShaderStages, StencilState, TextureFormat, TextureSampleType,
-    TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
-    VertexStepMode,
+    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor,
+    BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites, CompareFunction, DepthStencilState,
+    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState,
+    PrimitiveTopology, RenderPipeline, RenderPipelineDescriptor, SamplerBindingType, ShaderModule,
+    ShaderModuleDescriptor, ShaderStages, StencilState, TextureFormat, TextureSampleType, TextureViewDimension,
+    VertexAttribute, VertexBufferLayout, VertexFormat, VertexState, VertexStepMode,
 };
 use acacia_gpu::{GpuDevice, GpuError};
 #[cfg(feature = "shader-authoring")]
@@ -241,8 +239,7 @@ pub fn normal_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuE
 /// format that round-trips a signed-normalized 3-component normal with
 /// enough precision, and matches the existing 3D normal-buffer choice at
 /// `crates/acacia-material/src/pbr_features.rs:50`.
-pub const SPRITE_NORMAL_FORMAT: acacia_gpu::api::TextureFormat =
-    acacia_gpu::api::TextureFormat::Rgba16Float;
+pub const SPRITE_NORMAL_FORMAT: acacia_gpu::api::TextureFormat = acacia_gpu::api::TextureFormat::Rgba16Float;
 
 /// Blend state for the chosen `AlphaMode`. Mirrors the contract documented in
 /// the plan: premultiplied → `(One, OneMinusSrcAlpha)`; straight → `(SrcAlpha,
@@ -328,9 +325,7 @@ pub fn create_sprite_pipeline(
         layouts.push(Some(motion));
     }
     if desc.lit {
-        layouts.push(Some(
-            normal_bgl.expect("lit sprites require the normal layout"),
-        ));
+        layouts.push(Some(normal_bgl.expect("lit sprites require the normal layout")));
     }
     if let Some(lighting) = lighting_bgl {
         layouts.push(Some(lighting));
@@ -341,10 +336,7 @@ pub fn create_sprite_pipeline(
         immediate_size: 0,
     })?;
 
-    let mut vertex_layouts = vec![
-        quad_vertex_buffer_layout(),
-        instance::vertex_buffer_layout(),
-    ];
+    let mut vertex_layouts = vec![quad_vertex_buffer_layout(), instance::vertex_buffer_layout()];
     if desc.motion_layout.is_some() {
         vertex_layouts.push(crate::render_feature::motion::previous_vertex_layout());
     }
@@ -447,10 +439,7 @@ pub fn create_sprite_fill_pipeline(
         }),
         write_mask: ColorWrites::ALL,
     };
-    let lit_targets = [
-        Some(target(color_format)),
-        Some(target(SPRITE_NORMAL_FORMAT)),
-    ];
+    let lit_targets = [Some(target(color_format)), Some(target(SPRITE_NORMAL_FORMAT))];
     let unlit_targets = [Some(target(color_format))];
     let targets: &[Option<ColorTargetState>] = if lit { &lit_targets } else { &unlit_targets };
     gpu.create_render_pipeline(&RenderPipelineDescriptor {
@@ -497,11 +486,7 @@ fn sprite_depth_state(depth_format: Option<TextureFormat>) -> Option<DepthStenci
     })
 }
 
-fn sprite_defines(
-    color_format: TextureFormat,
-    alpha_mode: AlphaMode,
-    space: SpriteTargetSpace,
-) -> BTreeSet<String> {
+fn sprite_defines(color_format: TextureFormat, alpha_mode: AlphaMode, space: SpriteTargetSpace) -> BTreeSet<String> {
     let mut defines = BTreeSet::new();
     if space == SpriteTargetSpace::Display && !color_format.is_srgb() {
         defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());

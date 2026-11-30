@@ -346,10 +346,8 @@ impl AudioInput {
         self.refresh_permission();
     }
     pub fn track(&mut self, session: &AudioInputSession) {
-        self.sessions
-            .retain(|(_, session)| session.strong_count() > 0);
-        self.sessions
-            .push((session.id(), Arc::downgrade(&session.state)));
+        self.sessions.retain(|(_, session)| session.strong_count() > 0);
+        self.sessions.push((session.id(), Arc::downgrade(&session.state)));
     }
 
     pub fn error(&self) -> Option<&str> {
@@ -372,10 +370,7 @@ impl AudioInput {
     }
 
     #[cfg(feature = "script-bridge")]
-    pub fn managed_session(
-        &self,
-        id: AudioInputSessionId,
-    ) -> Result<&AudioInputSession, AudioError> {
+    pub fn managed_session(&self, id: AudioInputSessionId) -> Result<&AudioInputSession, AudioError> {
         self.managed.get(&id).ok_or(AudioError::InvalidParameter {
             name: "input session",
             reason: "unknown or released session",
@@ -383,25 +378,18 @@ impl AudioInput {
     }
 
     #[cfg(feature = "script-bridge")]
-    pub fn managed_session_mut(
-        &mut self,
-        id: AudioInputSessionId,
-    ) -> Result<&mut AudioInputSession, AudioError> {
-        self.managed
-            .get_mut(&id)
-            .ok_or(AudioError::InvalidParameter {
-                name: "input session",
-                reason: "unknown or released session",
-            })
+    pub fn managed_session_mut(&mut self, id: AudioInputSessionId) -> Result<&mut AudioInputSession, AudioError> {
+        self.managed.get_mut(&id).ok_or(AudioError::InvalidParameter {
+            name: "input session",
+            reason: "unknown or released session",
+        })
     }
     #[cfg(feature = "script-bridge")]
     pub fn release_managed(&mut self, id: AudioInputSessionId) -> Result<(), AudioError> {
-        self.managed
-            .remove(&id)
-            .ok_or(AudioError::InvalidParameter {
-                name: "input session",
-                reason: "unknown or released session",
-            })?;
+        self.managed.remove(&id).ok_or(AudioError::InvalidParameter {
+            name: "input session",
+            reason: "unknown or released session",
+        })?;
         Ok(())
     }
     #[cfg(any(test, feature = "test-support"))]
@@ -412,10 +400,7 @@ impl AudioInput {
     /// Reap finished monitors and retired producers, report each session
     /// whose device was lost to `lost`, and return a permission change since
     /// the last call.
-    pub fn watch(
-        &mut self,
-        mut lost: impl FnMut(AudioInputSessionId),
-    ) -> Option<AudioInputPermission> {
+    pub fn watch(&mut self, mut lost: impl FnMut(AudioInputSessionId)) -> Option<AudioInputPermission> {
         self.sessions.retain(|(id, session)| {
             let Some(session) = session.upgrade() else {
                 return false;

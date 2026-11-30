@@ -105,11 +105,7 @@ fn move_panel_to_index_inserts_at_the_requested_slot_not_the_end() {
         Some(DockNode::Leaf { tabs, selected }) => {
             assert_eq!(
                 tabs,
-                &vec![
-                    "assets".to_string(),
-                    "scratch".to_string(),
-                    "log".to_string()
-                ]
+                &vec!["assets".to_string(), "scratch".to_string(), "log".to_string()]
             );
             assert_eq!(*selected, 1);
         }
@@ -145,10 +141,7 @@ fn move_panel_edge_splits_the_target_leaf() {
     tree.move_panel("world-hierarchy", &[], DropPosition::Edge(Side::Left));
     // Root becomes a horizontal split with World Hierarchy before viewport.
     match &tree.root {
-        DockNode::Split {
-            orientation,
-            children,
-        } => {
+        DockNode::Split { orientation, children } => {
             assert_eq!(*orientation, Orientation::Horizontal);
             assert_eq!(children.len(), 2);
         }
@@ -167,10 +160,7 @@ fn insert_panel_at_root_edge_recreates_side_region() {
 
     assert_eq!(tree.find_panel("inspector"), Some((vec![2], 0)));
     match &tree.root {
-        DockNode::Split {
-            orientation,
-            children,
-        } => {
+        DockNode::Split { orientation, children } => {
             assert_eq!(*orientation, Orientation::Horizontal);
             assert_eq!(children.len(), 3);
         }
@@ -209,10 +199,7 @@ fn normalize_flattens_nested_same_orientation_splits() {
     ]));
     tree.normalize();
     match &tree.root {
-        DockNode::Split {
-            orientation,
-            children,
-        } => {
+        DockNode::Split { orientation, children } => {
             assert_eq!(*orientation, Orientation::Horizontal);
             assert_eq!(children.len(), 4, "nested same-axis split should flatten");
             let sum: f32 = children.iter().map(|c| c.weight).sum();
@@ -263,10 +250,7 @@ fn set_split_boundary_respects_min_fraction() {
     tree.set_split_boundary(&[], 0, 0.0, 0.15, 0.15);
     match &tree.root {
         DockNode::Split { children, .. } => {
-            assert!(
-                children[0].weight >= 0.15 - 1e-5,
-                "left child clamped to min"
-            );
+            assert!(children[0].weight >= 0.15 - 1e-5, "left child clamped to min");
             assert!((children[0].weight + children[1].weight - 1.0).abs() < 1e-5);
         }
         _ => panic!(),
@@ -275,11 +259,7 @@ fn set_split_boundary_respects_min_fraction() {
 
 #[test]
 fn set_split_boundary_works_on_a_middle_gutter() {
-    let mut tree = DockTree::new(h(vec![
-        DockNode::leaf("a"),
-        DockNode::leaf("b"),
-        DockNode::leaf("c"),
-    ]));
+    let mut tree = DockTree::new(h(vec![DockNode::leaf("a"), DockNode::leaf("b"), DockNode::leaf("c")]));
     // Equal thirds; move the b|c boundary to 0.8 of the extent.
     tree.set_split_boundary(&[], 1, 0.8, 0.05, 0.05);
     match &tree.root {
@@ -297,10 +277,7 @@ fn set_split_boundary_works_on_a_middle_gutter() {
 
 #[test]
 fn set_split_boundary_uses_side_specific_minimums() {
-    let mut tree = DockTree::new(h(vec![
-        DockNode::leaf("center"),
-        DockNode::leaf("inspector"),
-    ]));
+    let mut tree = DockTree::new(h(vec![DockNode::leaf("center"), DockNode::leaf("inspector")]));
     tree.set_split_boundary(&[], 0, 0.9, 0.4, 0.2);
     match &tree.root {
         DockNode::Split { children, .. } => {
@@ -347,11 +324,7 @@ fn tree_round_trips_through_toml() {
     let tree = sample();
     let text = toml::to_string(&tree.root).expect("serialize");
     let root: DockNode = toml::from_str(&text).expect("deserialize");
-    assert_eq!(
-        DockTree::new(root),
-        tree,
-        "toml round-trip must be lossless"
-    );
+    assert_eq!(DockTree::new(root), tree, "toml round-trip must be lossless");
 }
 
 #[test]

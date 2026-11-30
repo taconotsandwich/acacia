@@ -4,9 +4,7 @@ use acacia_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScrip
 use super::super::entity::NetworkEntityId;
 use super::catalog::{ScriptFieldSchema, ScriptFieldStorage, ScriptReplicationCatalog};
 use super::error::ScriptReplicationError;
-use super::snapshot::{
-    ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, validate_field_order,
-};
+use super::snapshot::{ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, validate_field_order};
 
 pub struct DetachedScriptReferences {
     fields: Vec<ScriptFieldRecord>,
@@ -40,18 +38,17 @@ pub fn extract_script_snapshot(
     let mut detached_references = detached_references;
     let reference_fields = detached_references
         .as_mut()
-        .map_or_else(Vec::new, |references| {
-            std::mem::take(&mut references.fields)
-        });
+        .map_or_else(Vec::new, |references| std::mem::take(&mut references.fields));
     let mut reference_index = 0usize;
     let mut fields = Vec::with_capacity(schema.fields.len());
     for field in &schema.fields {
         if field.contains_reference_ordinals {
-            let reference = reference_fields.get(reference_index).ok_or(
-                ScriptReplicationError::MissingDetachedReferenceField {
-                    field_id: field.field_id,
-                },
-            )?;
+            let reference =
+                reference_fields
+                    .get(reference_index)
+                    .ok_or(ScriptReplicationError::MissingDetachedReferenceField {
+                        field_id: field.field_id,
+                    })?;
             if reference.field_id != field.field_id {
                 return Err(ScriptReplicationError::MissingDetachedReferenceField {
                     field_id: field.field_id,
@@ -76,8 +73,7 @@ pub fn extract_script_snapshot(
                 blob[offset..offset + size].to_vec()
             }
             ScriptFieldStorage::Dynamic => {
-                let storage =
-                    dynamic_fields.ok_or(ScriptReplicationError::MissingDynamicStorage)?;
+                let storage = dynamic_fields.ok_or(ScriptReplicationError::MissingDynamicStorage)?;
                 let dynamic = field.dynamic_entry.as_ref().expect("dynamic metadata");
                 let value = storage.get(script_type_id, &dynamic.name).ok_or_else(|| {
                     ScriptReplicationError::MissingDynamicField {
@@ -218,14 +214,12 @@ impl PreparedScriptApply {
                 actual: catalog.registration_revision,
             });
         }
-        let schema = catalog.record(self.script_type_id).ok_or(
-            ScriptReplicationError::UnknownScriptSchema {
+        let schema = catalog
+            .record(self.script_type_id)
+            .ok_or(ScriptReplicationError::UnknownScriptSchema {
                 script_type_id: self.script_type_id,
-            },
-        )?;
-        if schema.layout_id.get() != self.layout_id
-            || schema.network_schema_id.get() != self.network_schema_id
-        {
+            })?;
+        if schema.layout_id.get() != self.layout_id || schema.network_schema_id.get() != self.network_schema_id {
             return Err(ScriptReplicationError::SchemaIdentityMismatch {
                 script_type_id: self.script_type_id,
                 expected_layout: self.layout_id,
@@ -239,12 +233,10 @@ impl PreparedScriptApply {
             .ok_or(ScriptReplicationError::NoReferenceIntegrationPending)?;
         validate_field_order(&resolved_fields)?;
         if references.fields.len() != resolved_fields.len() {
-            return Err(
-                ScriptReplicationError::ResolvedReferenceFieldCountMismatch {
-                    expected: references.fields.len(),
-                    actual: resolved_fields.len(),
-                },
-            );
+            return Err(ScriptReplicationError::ResolvedReferenceFieldCountMismatch {
+                expected: references.fields.len(),
+                actual: resolved_fields.len(),
+            });
         }
 
         let mut storage = self.storage;
@@ -258,11 +250,12 @@ impl PreparedScriptApply {
                     actual_id: resolved_field.field_id,
                 });
             }
-            let field_schema = schema.field(resolved_field.field_id).ok_or(
-                ScriptReplicationError::UnexpectedField {
-                    field_id: resolved_field.field_id,
-                },
-            )?;
+            let field_schema =
+                schema
+                    .field(resolved_field.field_id)
+                    .ok_or(ScriptReplicationError::UnexpectedField {
+                        field_id: resolved_field.field_id,
+                    })?;
             if !field_schema.contains_reference_ordinals {
                 return Err(ScriptReplicationError::ResolvedNonReferenceField {
                     field_id: resolved_field.field_id,
@@ -281,18 +274,11 @@ impl PreparedScriptApply {
             }
         }
         storage.fixed.sort_unstable_by_key(|patch| patch.offset);
-        storage
-            .dynamic
-            .sort_unstable_by(|left, right| left.0.cmp(&right.0));
+        storage.dynamic.sort_unstable_by(|left, right| left.0.cmp(&right.0));
         Ok(storage)
     }
 
-    pub fn into_parts(
-        self,
-    ) -> (
-        PreparedScriptStorageApply,
-        Option<PreparedScriptReferenceApply>,
-    ) {
+    pub fn into_parts(self) -> (PreparedScriptStorageApply, Option<PreparedScriptReferenceApply>) {
         (self.storage, self.references)
     }
 
@@ -312,13 +298,12 @@ pub fn prepare_script_snapshot(
     catalog: &ScriptReplicationCatalog,
     snapshot: ScriptSnapshot,
 ) -> Result<PreparedScriptApply, ScriptReplicationError> {
-    let schema = catalog.record(snapshot.script_type_id()).ok_or(
-        ScriptReplicationError::UnknownScriptSchema {
+    let schema = catalog
+        .record(snapshot.script_type_id())
+        .ok_or(ScriptReplicationError::UnknownScriptSchema {
             script_type_id: snapshot.script_type_id(),
-        },
-    )?;
-    if snapshot.layout_id() != schema.layout_id.get()
-        || snapshot.network_schema_id() != schema.network_schema_id.get()
+        })?;
+    if snapshot.layout_id() != schema.layout_id.get() || snapshot.network_schema_id() != schema.network_schema_id.get()
     {
         return Err(ScriptReplicationError::SchemaIdentityMismatch {
             script_type_id: snapshot.script_type_id(),
@@ -330,12 +315,11 @@ pub fn prepare_script_snapshot(
     }
 
     for field in &snapshot.fields {
-        let expected =
-            schema
-                .field(field.field_id)
-                .ok_or(ScriptReplicationError::UnexpectedField {
-                    field_id: field.field_id,
-                })?;
+        let expected = schema
+            .field(field.field_id)
+            .ok_or(ScriptReplicationError::UnexpectedField {
+                field_id: field.field_id,
+            })?;
         validate_field_record(expected, field)?;
     }
     for expected in &schema.fields {
@@ -350,14 +334,8 @@ pub fn prepare_script_snapshot(
         }
     }
 
-    let has_reference_fields = schema
-        .fields
-        .iter()
-        .any(|field| field.contains_reference_ordinals);
-    match (
-        has_reference_fields,
-        snapshot.reference_attachment.is_some(),
-    ) {
+    let has_reference_fields = schema.fields.iter().any(|field| field.contains_reference_ordinals);
+    match (has_reference_fields, snapshot.reference_attachment.is_some()) {
         (true, false) => return Err(ScriptReplicationError::MissingReferenceAttachment),
         (false, true) => return Err(ScriptReplicationError::ReferenceAttachmentWithoutFields),
         _ => {}

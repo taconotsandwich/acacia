@@ -91,9 +91,10 @@ impl NetworkClock {
         state.pending = None;
         let round_trip = now.duration_since(sent);
         if round_trip > SAMPLE_LIFETIME
-            || state.sample.as_ref().is_some_and(|sample| {
-                wire.tick < sample.wire.tick || wire.elapsed_nanos < sample.wire.elapsed_nanos
-            })
+            || state
+                .sample
+                .as_ref()
+                .is_some_and(|sample| wire.tick < sample.wire.tick || wire.elapsed_nanos < sample.wire.elapsed_nanos)
         {
             return;
         }
@@ -104,12 +105,7 @@ impl NetworkClock {
         });
     }
 
-    pub(crate) fn read(
-        &self,
-        generation: u64,
-        peer: ConnectionId,
-        now: Instant,
-    ) -> Option<NetworkTime> {
+    pub(crate) fn read(&self, generation: u64, peer: ConnectionId, now: Instant) -> Option<NetworkTime> {
         if self.generation != Some(generation) {
             return None;
         }
@@ -141,9 +137,7 @@ pub(crate) fn authority_sample(time: &TimeResource, nonce: NonZeroU64) -> Option
 
 pub fn network_time(world: &World, peer: ConnectionId) -> Option<NetworkTime> {
     read_network_time(
-        world
-            .get_resource::<ReplicationBridgeSession>()
-            .as_deref()?,
+        world.get_resource::<ReplicationBridgeSession>().as_deref()?,
         world.get_resource::<EcsIrReplicationStatus>().as_deref(),
         world.get_resource::<NetworkClock>().as_deref(),
         world.get_resource::<TimeResource>().as_deref(),

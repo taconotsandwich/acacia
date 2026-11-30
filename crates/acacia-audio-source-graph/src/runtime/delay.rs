@@ -55,11 +55,7 @@ impl History {
         Ok(())
     }
 
-    pub(super) fn new(
-        signal: GraphSignal,
-        frames: u32,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub(super) fn new(signal: GraphSignal, frames: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
         let channels = match signal {
             GraphSignal::Audio { channels } => usize::from(channels),
             _ => 1,

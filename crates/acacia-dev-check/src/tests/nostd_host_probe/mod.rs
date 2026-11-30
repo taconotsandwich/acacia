@@ -8,21 +8,13 @@ fn probe_build_args_select_the_requested_host_shape() {
     );
     assert_eq!(
         probe_build_args(ProbeHost::Bare),
-        [
-            "build",
-            "--profile",
-            "release",
-            "--target",
-            "bare",
-            "--size-report"
-        ]
+        ["build", "--profile", "release", "--target", "bare", "--size-report"]
     );
 }
 
 #[test]
 fn bare_manifest_edit_adds_both_platform_packages_once() {
-    let manifest =
-        "[engine.packages]\nenabled = [\"acacia-script-rs\", \"acacia-platform-build\"]\n";
+    let manifest = "[engine.packages]\nenabled = [\"acacia-script-rs\", \"acacia-platform-build\"]\n";
     let edited = bare_manifest_packages_after_probe_edit(manifest).unwrap();
     let document = edited.parse::<DocumentMut>().unwrap();
     let packages = document["engine"]["packages"]["enabled"]
@@ -33,11 +25,7 @@ fn bare_manifest_edit_adds_both_platform_packages_once() {
         .collect::<Vec<_>>();
     assert_eq!(
         packages,
-        [
-            "acacia-script-rs",
-            "acacia-platform-build",
-            "acacia-platform-bare"
-        ]
+        ["acacia-script-rs", "acacia-platform-build", "acacia-platform-bare"]
     );
 }
 

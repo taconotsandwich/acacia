@@ -108,10 +108,7 @@ pub struct NativeStageReport {
 ///
 /// A pure function of `(world, registry)`; [`crate::schedule`] fixes where it
 /// runs; runtime boot wiring installs it.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the script lifecycle owns script enable state"
-)]
+#[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
 pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> NativeStageReport {
     let mut report = NativeStageReport::default();
     let timing = FrameTiming::read(world);
@@ -132,14 +129,7 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
     // callback already toggled into line fires nothing more.
     for tp in &plan {
         for &entity in &tp.transitions {
-            match transitions::settle(
-                scope.world(),
-                &seams,
-                timing,
-                entity,
-                tp.cid,
-                tp.transitions_of,
-            ) {
+            match transitions::settle(scope.world(), &seams, timing, entity, tp.cid, tp.transitions_of) {
                 Some(true) => report.transitioned += 1,
                 Some(false) => report.panicked += 1,
                 None => {}
@@ -229,30 +219,20 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
 
 /// Run the native **fixed-update** pass. Gated on active-in-hierarchy *and*
 /// started, so a script's first `FixedUpdate` never precedes its `Start`.
-pub fn run_native_fixed_update(
-    world: &mut World,
-    registry: &NativeScriptRegistry,
-) -> NativeStageReport {
+pub fn run_native_fixed_update(world: &mut World, registry: &NativeScriptRegistry) -> NativeStageReport {
     run_tick_stage(world, registry, Callback::FixedUpdate)
 }
 
 /// Run the native **late-update** pass. Gated identically to the fixed-update
 /// pass; runs after the update runner within a frame, so a freshly-started
 /// script gets its first `LateUpdate` the same frame it starts.
-pub fn run_native_late_update(
-    world: &mut World,
-    registry: &NativeScriptRegistry,
-) -> NativeStageReport {
+pub fn run_native_late_update(world: &mut World, registry: &NativeScriptRegistry) -> NativeStageReport {
     run_tick_stage(world, registry, Callback::LateUpdate)
 }
 
 /// The shared `FixedUpdate`/`LateUpdate` driver: fire `cb` for every active,
 /// started instance of a type that implements it.
-fn run_tick_stage(
-    world: &mut World,
-    registry: &NativeScriptRegistry,
-    cb: Callback,
-) -> NativeStageReport {
+fn run_tick_stage(world: &mut World, registry: &NativeScriptRegistry, cb: Callback) -> NativeStageReport {
     let mut report = NativeStageReport::default();
     let timing = FrameTiming::read(world);
     let seams = registry.seams();
@@ -321,22 +301,14 @@ struct TickTypePlan<'a> {
 /// The per-type scan covers the **whole** column, not just the active rows: an
 /// instance that just went hierarchy-inactive is exactly the one owed an
 /// `OnDisable`, and retaining on activity first would hide it.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the script lifecycle owns script enable state"
-)]
-fn collect_update_plan<'a>(
-    world: &World,
-    registry: &'a NativeScriptRegistry,
-) -> Vec<UpdateTypePlan<'a>> {
+#[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
+fn collect_update_plan<'a>(world: &World, registry: &'a NativeScriptRegistry) -> Vec<UpdateTypePlan<'a>> {
     let mut types: Vec<&ScriptTypeEntry> = registry
         .iter()
         // Exclusive types only: a *declared* type (resolved access present) is
         // driven by its own access-carrying parallel node ([`crate::parallel`]),
         // so this world-exclusive runner must skip it or it would run twice.
-        .filter(|e| {
-            needs_update_pass(e) && e.component_type_id().is_some() && e.resolved_access().is_none()
-        })
+        .filter(|e| needs_update_pass(e) && e.component_type_id().is_some() && e.resolved_access().is_none())
         .collect();
     types.sort_by_key(|e| (e.execution_order(), e.type_id().0));
 
@@ -351,9 +323,7 @@ fn collect_update_plan<'a>(
             for entity in column_instances(world, cid) {
                 let enabled = world.is_instance_enabled_by_id(entity, cid, 0);
                 let effective = enabled && world.is_active_in_hierarchy(entity);
-                let was = states
-                    .as_ref()
-                    .is_some_and(|s| s.is_lifecycle_active(entity, cid));
+                let was = states.as_ref().is_some_and(|s| s.is_lifecycle_active(entity, cid));
                 if effective != was {
                     transitions.push(entity);
                 }
@@ -381,15 +351,8 @@ fn collect_update_plan<'a>(
 /// Build a tick-runner plan for `cb`: every script type implementing `cb` with a
 /// registered column, sorted by `(execution_order, script type id)`, each with
 /// its effective *and started* instances.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the script lifecycle owns script enable state"
-)]
-fn collect_tick_plan<'a>(
-    world: &World,
-    registry: &'a NativeScriptRegistry,
-    cb: Callback,
-) -> Vec<TickTypePlan<'a>> {
+#[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
+fn collect_tick_plan<'a>(world: &World, registry: &'a NativeScriptRegistry, cb: Callback) -> Vec<TickTypePlan<'a>> {
     let mut types: Vec<(&ScriptTypeEntry, CallbackThunk, ComponentTypeId)> = registry
         .iter()
         // Exclusive types only (see `collect_update_plan`): declared types tick
@@ -429,10 +392,7 @@ pub(crate) fn active_instances(world: &World, cid: ComponentTypeId) -> Vec<Entit
     instances(world, cid, Active.into())
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the script lifecycle owns script enable state"
-)]
+#[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
 fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) -> Vec<Entity> {
     let active_only = policy == ActivityPolicyKind::Active;
     let mut entities = Vec::new();
@@ -440,8 +400,7 @@ fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) ->
         if table.has_component(cid) {
             entities.extend(table.rows().map(|(_, entity)| entity).filter(|&entity| {
                 !active_only
-                    || (world.is_active_in_hierarchy(entity)
-                        && world.is_instance_enabled_by_id(entity, cid, 0))
+                    || (world.is_active_in_hierarchy(entity) && world.is_instance_enabled_by_id(entity, cid, 0))
             }));
         }
     }
@@ -453,10 +412,7 @@ fn instances(world: &World, cid: ComponentTypeId, policy: ActivityPolicyKind) ->
 /// Read fresh per dispatch: a callback earlier in the pass may have toggled it.
 /// A world with no lifecycle table at all reads as enabled (the absent-entry
 /// default - see [`crate::lifecycle`]).
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the script lifecycle owns script enable state"
-)]
+#[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
 fn is_enabled_now(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
     world.is_instance_enabled_by_id(entity, cid, 0)
 }

@@ -3,11 +3,7 @@ use acacia_net::prediction::InputSeq;
 use acacia_net::replication::{NetworkInputAck, network_input_ack, set_network_owner};
 
 fn acknowledgment(fixture: &Fixture, entity: Entity) -> Option<NetworkInputAck> {
-    network_input_ack(
-        &fixture.app.world,
-        entity,
-        ScriptTypeId::from_name(SCRIPT).0,
-    )
+    network_input_ack(&fixture.app.world, entity, ScriptTypeId::from_name(SCRIPT).0)
 }
 
 #[test]
@@ -41,14 +37,8 @@ fn repeated_acknowledgment_in_one_callback_returns_conflict() {
     pump(&mut server, &mut client);
     let received = server.read(entity);
     assert_eq!(received.acknowledgment, Some(Ok(())));
-    assert_eq!(
-        received.repeated_acknowledgment,
-        Some(Err(ScriptRpcError::Replay))
-    );
-    assert_eq!(
-        acknowledgment(&client, replica).unwrap().sequence,
-        InputSeq(9)
-    );
+    assert_eq!(received.repeated_acknowledgment, Some(Err(ScriptRpcError::Replay)));
+    assert_eq!(acknowledgment(&client, replica).unwrap().sequence, InputSeq(9));
 }
 
 #[test]
@@ -65,10 +55,7 @@ fn acknowledge_with_a_stale_tick_returns_conflict() {
     let received = server.read(entity);
     assert_eq!(received.number, 16);
     assert_eq!(received.acknowledgment, Some(Err(ScriptRpcError::Replay)));
-    assert_eq!(
-        acknowledgment(&client, replica).unwrap().sequence,
-        InputSeq(9)
-    );
+    assert_eq!(acknowledgment(&client, replica).unwrap().sequence, InputSeq(9));
 }
 
 #[test]
@@ -78,11 +65,7 @@ fn input_receipt_waits_for_state_when_the_bridge_is_full() {
     client.send(replica, true, |ctx| Player::send_input(ctx, 27).unwrap());
     client.app.update();
     transfer(&client, &server);
-    let bridge = server
-        .app
-        .world
-        .resource::<ReplicationBridgeSession>()
-        .clone();
+    let bridge = server.app.world.resource::<ReplicationBridgeSession>().clone();
     let mut fillers = 0;
     while bridge.enqueue_outbound(PEER, vec![0]).is_ok() {
         fillers += 1;
@@ -100,10 +83,7 @@ fn input_receipt_waits_for_state_when_the_bridge_is_full() {
     }
     pump(&mut server, &mut client);
     assert_eq!(client.read(replica).number, 27);
-    assert_eq!(
-        acknowledgment(&client, replica).unwrap().sequence,
-        InputSeq(9)
-    );
+    assert_eq!(acknowledgment(&client, replica).unwrap().sequence, InputSeq(9));
 }
 
 #[test]
@@ -118,10 +98,7 @@ fn failed_callbacks_and_owner_changes_cannot_leave_input_receipts() {
     client.at_fixed_step(5);
     client.send(replica, true, |ctx| Player::send_input(ctx, 32).unwrap());
     pump(&mut server, &mut client);
-    assert_eq!(
-        acknowledgment(&client, replica).unwrap().sequence,
-        InputSeq(5)
-    );
+    assert_eq!(acknowledgment(&client, replica).unwrap().sequence, InputSeq(5));
     set_network_owner(&mut server.app.world, entity, None).unwrap();
     pump(&mut server, &mut client);
     assert_eq!(acknowledgment(&client, replica), None);
@@ -132,10 +109,7 @@ fn failed_callbacks_and_owner_changes_cannot_leave_input_receipts() {
     client.at_fixed_step(0);
     client.send(replica, true, |ctx| Player::send_input(ctx, 33).unwrap());
     pump(&mut server, &mut client);
-    assert_eq!(
-        acknowledgment(&client, replica).unwrap().sequence,
-        InputSeq(0)
-    );
+    assert_eq!(acknowledgment(&client, replica).unwrap().sequence, InputSeq(0));
 }
 
 #[test]
@@ -155,25 +129,17 @@ fn input_acknowledgment_is_only_available_inside_a_received_owner_rpc() {
 #[test]
 fn predicted_input_is_acknowledged_once_and_duplicates_never_reach_the_handler() {
     let (mut server, mut client, entity, replica) = ready_pair();
-    for (step, value, calls) in [
-        (u64::from(u32::MAX), 11, 1),
-        (1 << 32, 12, 2),
-        ((1 << 32) + 1, 13, 3),
-    ] {
+    for (step, value, calls) in [(u64::from(u32::MAX), 11, 1), (1 << 32, 12, 2), ((1 << 32) + 1, 13, 3)] {
         let sequence = step as u32;
         client.at_fixed_step(step);
-        client.send(replica, true, |ctx| {
-            Player::send_predicted_input(ctx, value).unwrap()
-        });
+        client.send(replica, true, |ctx| Player::send_predicted_input(ctx, value).unwrap());
         pump(&mut server, &mut client);
         assert_eq!(server.read(entity).number, value);
         assert_eq!(server.read(entity).calls, calls);
         let ack = acknowledgment(&client, replica).unwrap();
         assert_eq!(ack.sequence, InputSeq(sequence));
         // A second send in the same step is a replay of its input tick.
-        client.send(replica, true, |ctx| {
-            Player::send_predicted_input(ctx, 99).unwrap()
-        });
+        client.send(replica, true, |ctx| Player::send_predicted_input(ctx, 99).unwrap());
         pump(&mut server, &mut client);
         assert_eq!(server.read(entity).number, value);
         assert_eq!(server.read(entity).calls, calls);
@@ -184,16 +150,11 @@ fn predicted_input_is_acknowledged_once_and_duplicates_never_reach_the_handler()
     set_network_owner(&mut server.app.world, entity, Some(PEER)).unwrap();
     pump(&mut server, &mut client);
     client.at_fixed_step(0);
-    client.send(replica, true, |ctx| {
-        Player::send_predicted_input(ctx, 14).unwrap()
-    });
+    client.send(replica, true, |ctx| Player::send_predicted_input(ctx, 14).unwrap());
     pump(&mut server, &mut client);
     assert_eq!(server.read(entity).number, 14);
     assert_eq!(server.read(entity).calls, 4);
-    assert_eq!(
-        acknowledgment(&client, replica).unwrap().sequence,
-        InputSeq(0)
-    );
+    assert_eq!(acknowledgment(&client, replica).unwrap().sequence, InputSeq(0));
 }
 
 #[test]

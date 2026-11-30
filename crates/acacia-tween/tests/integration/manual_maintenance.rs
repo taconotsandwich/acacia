@@ -51,10 +51,7 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
         }
         TweenPlugin::advance_manual(&mut world, 1.).unwrap();
         for handle in paused {
-            assert_eq!(
-                reported_outcome(&mut world, &handle),
-                TweenOutcome::BindingInvalidated
-            );
+            assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
         }
     }
 }
@@ -74,14 +71,8 @@ fn a_manual_epoch_bounds_global_inspection_independently_of_phase_count() {
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
     let metrics = measurement::take();
-    assert_eq!(
-        metrics.stages[measurement::Stage::Maintenance as usize].calls,
-        2
-    );
-    assert_eq!(
-        metrics.stages[measurement::Stage::Preflight as usize].calls,
-        1
-    );
+    assert_eq!(metrics.stages[measurement::Stage::Maintenance as usize].calls, 2);
+    assert_eq!(metrics.stages[measurement::Stage::Preflight as usize].calls, 1);
     // The second pass has nothing to recheck.
     assert_eq!(metrics.maintenance_roots, 128);
 }
@@ -230,11 +221,7 @@ fn structural_changes_still_reap_paused_targets_in_other_domains() {
 }
 
 fn write_nan(world: &mut World, entity: acacia_core::Entity) {
-    world
-        .get_component_mut::<LocalTransform3D>(entity)
-        .unwrap()
-        .position
-        .x = f32::NAN;
+    world.get_component_mut::<LocalTransform3D>(entity).unwrap().position.x = f32::NAN;
 }
 
 #[test]
@@ -250,10 +237,7 @@ fn a_running_playback_overwrites_a_bad_value_written_directly() {
     write_nan(&mut world, entity);
     tick(&mut world);
     assert!(handle.is_active(&world));
-    let position = world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position;
+    let position = world.get_component::<LocalTransform3D>(entity).unwrap().position;
     assert!((position.x - 0.2).abs() < 1e-5);
 }
 
@@ -271,10 +255,7 @@ fn a_paused_playback_notices_a_bad_value_only_after_a_structural_change() {
     assert!(handle.is_active(&world));
     world.spawn();
     tick(&mut world);
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::BindingInvalidated
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
 }
 
 #[cfg(feature = "measurement")]

@@ -48,9 +48,7 @@ impl GuiOwner {
     }
     pub fn target(&self) -> GuiTarget {
         match self {
-            Self::Window(window) => GuiTarget::Window {
-                id: window.id().into(),
-            },
+            Self::Window(window) => GuiTarget::Window { id: window.id().into() },
             Self::Surface(surface) => surface.target.clone(),
         }
     }

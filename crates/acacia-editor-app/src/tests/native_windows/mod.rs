@@ -41,11 +41,7 @@ fn a_resized_window_reflows_its_panels_within_one_frame() {
             let store = app.world.resource::<acacia_ui_mount::UiDocumentStore>();
             let document = store.get(entity).unwrap();
             let area = document
-                .layout_rect(
-                    document
-                        .resolve(document.element_handle("dock-area").unwrap())
-                        .unwrap(),
-                )
+                .layout_rect(document.resolve(document.element_handle("dock-area").unwrap()).unwrap())
                 .unwrap();
             let panel = document
                 .layout_rect(
@@ -176,11 +172,7 @@ fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
         .insert(0, [0.0, 40.0, 1000.0, 680.0]);
     sync(&mut world);
     handle.with_session(|_| ()).unwrap();
-    assert_eq!(
-        handle.version(),
-        asked + 2,
-        "a resize needs no session round trip"
-    );
+    assert_eq!(handle.version(), asked + 2, "a resize needs no session round trip");
     thread.stop().unwrap();
 }
 

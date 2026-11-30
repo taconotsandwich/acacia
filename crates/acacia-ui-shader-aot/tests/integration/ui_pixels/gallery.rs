@@ -12,16 +12,14 @@ use {
     acacia_ui_mount::systems::animation::ui_animation_system,
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
-    acacia_ui_mount::systems::layout::ui_layout_system,
-    acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::transitions::ui_transition_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::transitions::ui_transition_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 const RED: [u8; 32] = [
-    255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
-    255, 0, 0, 255, 255, 0, 0, 255,
+    255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
+    255, 0, 0, 255,
 ];
 
 fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
@@ -29,14 +27,9 @@ fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
         "fixture.png" => RED.to_vec(),
         "mask.png" => [255, 255, 255, 128].repeat(8),
         // Blue on the left half of each row and red on the right.
-        "halves.png" => [
-            [0, 0, 255, 255],
-            [0, 0, 255, 255],
-            [255, 0, 0, 255],
-            [255, 0, 0, 255],
-        ]
-        .concat()
-        .repeat(2),
+        "halves.png" => [[0, 0, 255, 255], [0, 0, 255, 255], [255, 0, 0, 255], [255, 0, 0, 255]]
+            .concat()
+            .repeat(2),
         _ => return None,
     };
     assert!(context.upload_texture(&acacia_image::Texture {
@@ -90,8 +83,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 </style></head><body><div id="container"><img id="image" src="fixture.png">{suffix}</div></body></html>"#
     );
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-    let compiled =
-        acacia_ui_compiler::compile_ui_document("image-gallery.html", &markup, &manifest).unwrap();
+    let compiled = acacia_ui_compiler::compile_ui_document("image-gallery.html", &markup, &manifest).unwrap();
     let mut state = build_canvas_state_from_doc(
         &compiled,
         None,
@@ -114,10 +106,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     if dynamic {
         let handle = state.element_handle("image").unwrap();
         let node = state.resolve(handle).unwrap();
-        state.set_dynamic_image_at(
-            node,
-            Some(UiDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)),
-        );
+        state.set_dynamic_image_at(node, Some(UiDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
     }
     let mut world = World::new();
     world.insert_resource(WindowState {
@@ -135,9 +124,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     world.insert_resource(UiScreenCameraDrawList::new());
     world.insert_resource(UiWorldSpaceDrawList::new());
     let entity = world.spawn();
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(entity, state);
+    world.resource_mut::<UiDocumentStore>().insert(entity, state);
     settle(&mut world);
     world
 }
@@ -202,12 +189,7 @@ fn authored_static_and_dynamic_images_share_fit_transform_clip_mask_and_filter_p
             [255, 0, 0, 255],
             [10, 10],
         ),
-        (
-            "#image { clip-path: circle(40%); }",
-            [24, 24],
-            [255, 0, 0, 255],
-            [9, 9],
-        ),
+        ("#image { clip-path: circle(40%); }", [24, 24], [255, 0, 0, 255], [9, 9]),
         (
             "#image { mask-image: url(mask.png); mask-mode: alpha; }",
             [24, 24],
@@ -238,10 +220,7 @@ fn authored_static_and_dynamic_images_share_fit_transform_clip_mask_and_filter_p
         let mut dynamic_world = authored(css, "", true, SIZE);
         let static_pixels = draw(&gpu, &mut static_world);
         let dynamic_pixels = draw(&gpu, &mut dynamic_world);
-        assert_eq!(
-            static_pixels, dynamic_pixels,
-            "static/dynamic composition for {css}"
-        );
+        assert_eq!(static_pixels, dynamic_pixels, "static/dynamic composition for {css}");
         eprintln!("authored pixel case: {css}");
         assert_pixel(&static_pixels, inside, expected, 2);
         assert_pixel(&static_pixels, outside, [0, 0, 0, 255], 1);
@@ -372,19 +351,14 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
             pumps.register(lifecycle_pump);
             world.insert_resource(pumps);
             ui_gpu_upload_system(world);
-            assert_eq!(
-                world.resource::<UiGpuBuffers>().dynamic_revision(source),
-                Some(2)
-            );
+            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_revision(source), Some(2));
             assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 1);
             assert!(
                 world
                     .resource::<UiGpuBuffers>()
                     .has_image_source(&UiImageSource::Asset("mask.png".into()))
             );
-            world
-                .resource_mut::<UiDynamicImageSources>()
-                .unregister(source);
+            world.resource_mut::<UiDynamicImageSources>().unregister(source);
             ui_gpu_upload_system(world);
             assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 0);
             assert!(!world.resource::<UiGpuBuffers>().has_dynamic_source(source));
@@ -405,16 +379,8 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
             }
             ui_gpu_upload_system(world);
             assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 1);
-            assert_eq!(
-                world.resource::<UiGpuBuffers>().dynamic_revision(source),
-                None
-            );
-            assert_eq!(
-                world
-                    .resource::<UiGpuBuffers>()
-                    .dynamic_revision(replacement),
-                Some(2)
-            );
+            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_revision(source), None);
+            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_revision(replacement), Some(2));
         },
     );
     assert_pixel(&pixels, [24, 24], [0, 128, 0, 255], 2);
@@ -557,12 +523,7 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
             [0.0, 0.0, 1.0, 1.0],
             "M 0 0 H 16 V 16 H 0 Z",
         ),
-        shape(
-            acacia_ui_api::UiDrawKind::Text,
-            [8.0, 40.0, 0.0, 0.0],
-            [1.0; 4],
-            "W",
-        ),
+        shape(acacia_ui_api::UiDrawKind::Text, [8.0, 40.0, 0.0, 0.0], [1.0; 4], "W"),
     ];
     {
         let store = world.resource_mut::<UiDocumentStore>();
@@ -622,12 +583,7 @@ fn a_vector_image_fills_its_outlines_fitted_and_cut_to_its_box() {
     server.register_loader(acacia_ui_core::UiVectorImageLoader);
     let mut catalog = acacia_loader::DevelopmentCatalog::new();
     let type_name = <acacia_ui_core::UiVectorImage as acacia_core::Asset>::TYPE_NAME;
-    catalog.register(
-        id,
-        type_name,
-        "caches/builds/icon.bin",
-        Some("assets/icon.svg"),
-    );
+    catalog.register(id, type_name, "caches/builds/icon.bin", Some("assets/icon.svg"));
     server.add_catalog(catalog);
     let bytes = drawing.to_bytes().unwrap();
     let _held = server.load_from_bytes::<acacia_ui_core::UiVectorImage>(id, &bytes);

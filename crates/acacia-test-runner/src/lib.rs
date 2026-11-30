@@ -8,9 +8,7 @@ mod browser;
 mod coverage;
 mod device;
 mod evidence;
-pub use coverage::{
-    ContractCoverage, ContractCoverageReport, contract_coverage, write_coverage_json,
-};
+pub use coverage::{ContractCoverage, ContractCoverageReport, contract_coverage, write_coverage_json};
 mod runner;
 mod worker;
 pub use runner::{TestRunner, run_image_case};

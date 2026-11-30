@@ -272,8 +272,8 @@ fn render_ready_with(renderer: &mut ViewportRenderer, ready: fn(&[u8]) -> bool) 
 /// compiled document the importer would have staged, because that is the only
 /// form the authoring preview mounts.
 fn compiled_ui_document(markup: &str) -> Vec<u8> {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
-        .expect("the engine's own authoring surface merges");
+    let manifest =
+        acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", markup, &manifest)
         .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
         .to_bytes()
@@ -302,8 +302,7 @@ fn write_ui_fixture(project: &std::path::Path) {
     std::fs::write(ui_dir.join("hud.html"), hud_html).expect("write UI document");
     let asset_id = UI_DOCUMENT_ID.parse().expect("valid UI document id");
     let target = acacia_asset::ImportTarget::default();
-    let mut write =
-        acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"schema = 1
 
@@ -362,9 +361,7 @@ importer_id = "ui-document"
             }],
         })
         .expect("record UI import");
-    write
-        .publish_savepoint(prepared)
-        .expect("publish UI document");
+    write.publish_savepoint(prepared).expect("publish UI document");
     write.commit().expect("commit project import generation");
 }
 
@@ -382,10 +379,7 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
 
     renderer.set_project_root(project.path().to_path_buf());
     renderer
-        .set_project_import_store(
-            project.path().to_path_buf(),
-            acacia_asset::ImportTarget::default(),
-        )
+        .set_project_import_store(project.path().to_path_buf(), acacia_asset::ImportTarget::default())
         .expect("open project import store");
     renderer.set_world(&ui_world()).expect("load UI world");
 
@@ -412,10 +406,7 @@ fn editor_viewport_renders_screen_space_camera_pixels_in_2d_authoring_view() {
 
     renderer.set_project_root(project.path().to_path_buf());
     renderer
-        .set_project_import_store(
-            project.path().to_path_buf(),
-            acacia_asset::ImportTarget::default(),
-        )
+        .set_project_import_store(project.path().to_path_buf(), acacia_asset::ImportTarget::default())
         .expect("open project import store");
     renderer
         .set_world(&camera_ui_world())
@@ -444,10 +435,7 @@ fn editor_viewport_renders_world_space_ui_pixels() {
 
     renderer.set_project_root(project.path().to_path_buf());
     renderer
-        .set_project_import_store(
-            project.path().to_path_buf(),
-            acacia_asset::ImportTarget::default(),
-        )
+        .set_project_import_store(project.path().to_path_buf(), acacia_asset::ImportTarget::default())
         .expect("open project import store");
     renderer
         .set_world(&world_ui_world())
@@ -571,9 +559,7 @@ fn reload_world_does_not_accumulate_entities() {
     assert!(first > 0, "cube world should spawn entities");
 
     for _ in 0..5 {
-        renderer
-            .reload_world(&cube_world())
-            .expect("reload cube world");
+        renderer.reload_world(&cube_world()).expect("reload cube world");
     }
     assert_eq!(
         renderer.world_entity_count(),
@@ -592,9 +578,7 @@ fn reload_world_preserves_editor_camera() {
     }
 
     renderer.set_world(&cube_world()).expect("load cube world");
-    renderer
-        .reload_world(&cube_world())
-        .expect("reload cube world");
+    renderer.reload_world(&cube_world()).expect("reload cube world");
 
     // The editor camera survived the reload: moving it still changes the grid
     // frame even without fake project geometry.

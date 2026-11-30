@@ -9,12 +9,7 @@ use std::{cell::RefCell, collections::HashSet};
 struct AnimationHydration;
 
 impl WorldViewExtension for AnimationHydration {
-    fn hydrate_assets(
-        &self,
-        world: &mut World,
-        store: &WorldViewImportStore,
-        error: &RefCell<Option<String>>,
-    ) {
+    fn hydrate_assets(&self, world: &mut World, store: &WorldViewImportStore, error: &RefCell<Option<String>>) {
         hydrate_animation_assets(world, |id| store.read_or_record(id, error));
     }
 

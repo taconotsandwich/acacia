@@ -5,10 +5,7 @@ use glam::{Vec3, Vec4};
 const EPSILON: f32 = 1e-6;
 
 fn assert_near(actual: Vec2, expected: Vec2) {
-    assert!(
-        actual.abs_diff_eq(expected, EPSILON),
-        "{actual} is not {expected}"
-    );
+    assert!(actual.abs_diff_eq(expected, EPSILON), "{actual} is not {expected}");
 }
 
 #[test]
@@ -49,10 +46,7 @@ fn every_jitter_lies_within_half_a_pixel_of_the_centre() {
     let phases = jitter_phase_count((32, 32), (64, 64));
     for frame in 0..u64::from(phases) {
         let jitter = jitter_pixels(frame, phases);
-        assert!(
-            jitter.abs().cmple(Vec2::splat(0.5)).all(),
-            "frame {frame}: {jitter}"
-        );
+        assert!(jitter.abs().cmple(Vec2::splat(0.5)).all(), "frame {frame}: {jitter}");
     }
 }
 
@@ -67,12 +61,7 @@ fn a_jittered_projection_moves_the_image_by_its_pixels() {
     let jittered = jitter_projection(projection, jitter);
     let point = Vec4::new(1.0, -2.0, -7.0, 1.0);
     let ndc = |clip: Vec4| clip.truncate() / clip.w;
-    let to_pixels = |ndc: Vec3| {
-        Vec2::new(
-            (ndc.x + 1.0) * 0.5 * size.0 as f32,
-            (1.0 - ndc.y) * 0.5 * size.1 as f32,
-        )
-    };
+    let to_pixels = |ndc: Vec3| Vec2::new((ndc.x + 1.0) * 0.5 * size.0 as f32, (1.0 - ndc.y) * 0.5 * size.1 as f32);
 
     let moved = to_pixels(ndc(jittered * point)) - to_pixels(ndc(projection * point));
     assert!(moved.abs_diff_eq(pixels, 1e-4), "{moved} is not {pixels}");

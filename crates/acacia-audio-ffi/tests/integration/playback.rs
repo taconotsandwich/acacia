@@ -15,9 +15,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 use glam::Vec3;
 
-use super::support::{
-    audio_world, audio_world_with_queue_capacity, make_audio_handle, play, written,
-};
+use super::support::{audio_world, audio_world_with_queue_capacity, make_audio_handle, play, written};
 use super::support::{generate_pcm16_wav_bytes, make_streaming_audio_handle};
 
 #[test]
@@ -31,10 +29,7 @@ fn play_returns_voice_id_and_command_uses_clip_data() {
             1,
             "a queued managed voice stays controllable before rendering"
         );
-        assert_eq!(
-            acacia_audio_ffi::acacia_audio_voice_get_position(voice_id),
-            0.0
-        );
+        assert_eq!(acacia_audio_ffi::acacia_audio_voice_get_position(voice_id), 0.0);
         let command = rx.try_recv().unwrap();
         match command {
             AudioCommand::PlayVoice {
@@ -234,11 +229,7 @@ fn play_at_sends_spatial_command() {
     let (mut world, rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
-        let pos = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
+        let pos = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
         let status = written(|out| {
             // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
             unsafe {
@@ -264,9 +255,7 @@ fn play_at_sends_spatial_command() {
         let command = rx.try_recv().unwrap();
         match command {
             AudioCommand::PlayVoice { start, .. } => {
-                let spatial = start
-                    .spatial
-                    .expect("spatial playback should carry a position");
+                let spatial = start.spatial.expect("spatial playback should carry a position");
                 assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
             }
             other => panic!("expected spatial PlayVoice, got {other:?}"),
@@ -306,9 +295,7 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
         let command = rx.try_recv().unwrap();
         match command {
             AudioCommand::PlayVoice { start, .. } => {
-                let spatial = start
-                    .spatial
-                    .expect("spatial playback should carry a position");
+                let spatial = start.spatial.expect("spatial playback should carry a position");
                 assert_eq!(spatial.position, Vec3::new(-4.0, 5.5, 0.0));
             }
             other => panic!("expected 2D spatial PlayVoice, got {other:?}"),

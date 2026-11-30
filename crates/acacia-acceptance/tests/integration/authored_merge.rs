@@ -15,8 +15,7 @@ mod rendering_path;
 mod support;
 
 use support::{
-    baseline_combined_pipeline, config_from_toml, construct, full_registry, pipeline_ids, position,
-    world_with_baseline,
+    baseline_combined_pipeline, config_from_toml, construct, full_registry, pipeline_ids, position, world_with_baseline,
 };
 
 #[test]
@@ -53,11 +52,7 @@ settings = { threshold = 1.0, intensity = 0.8, scatter = 0.7, max_iterations = 6
     // Inserted directly before tonemap, after skybox -- its canonical home.
     assert!(skybox < bloom, "bloom must follow skybox");
     assert!(bloom < tonemap, "bloom must precede tonemap");
-    assert_eq!(
-        bloom + 1,
-        tonemap,
-        "bloom must sit immediately before tonemap"
-    );
+    assert_eq!(bloom + 1, tonemap, "bloom must sit immediately before tonemap");
 }
 
 #[test]
@@ -247,9 +242,7 @@ rendering_path = 2
 fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target(
-        "ldr",
-    )));
+    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
@@ -279,28 +272,19 @@ enabled = true
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
-    assert_eq!(
-        ids,
-        vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]
-    );
+    assert_eq!(ids, vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]);
     let overlay = info
         .iter()
         .find(|feature| feature.id == "acacia::ui_overlay")
         .expect("overlay present");
-    assert!(
-        overlay
-            .requires
-            .contains(&PipelineSlot::Color("swapchain".into()))
-    );
+    assert!(overlay.requires.contains(&PipelineSlot::Color("swapchain".into())));
 }
 
 #[test]
 fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target(
-        "ldr",
-    )));
+    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
@@ -327,10 +311,7 @@ enabled = true
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
     let ids = pipeline_ids(&world);
-    assert_eq!(
-        ids,
-        vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]
-    );
+    assert_eq!(ids, vec!["acacia::sprites", "acacia::composite", "acacia::ui_overlay"]);
 }
 
 #[test]
@@ -412,26 +393,16 @@ id = "acacia::ui_overlay"
 enabled = true
 "#,
     );
-    apply_authored_pipeline(&mut world, &config)
-        .expect("2D config merges onto a combined viewport pipeline");
+    apply_authored_pipeline(&mut world, &config).expect("2D config merges onto a combined viewport pipeline");
 
     let info = world
         .get_resource::<RenderPipeline>()
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
-    assert!(
-        ids.contains(&"acacia::opaque_unlit"),
-        "3D opaque pass dropped: {ids:?}"
-    );
-    assert!(
-        ids.contains(&"acacia::tonemap"),
-        "3D tonemap pass dropped: {ids:?}"
-    );
-    assert!(
-        ids.contains(&"acacia::ui_overlay"),
-        "ui_overlay not merged: {ids:?}"
-    );
+    assert!(ids.contains(&"acacia::opaque_unlit"), "3D opaque pass dropped: {ids:?}");
+    assert!(ids.contains(&"acacia::tonemap"), "3D tonemap pass dropped: {ids:?}");
+    assert!(ids.contains(&"acacia::ui_overlay"), "ui_overlay not merged: {ids:?}");
 
     // The sprites pass kept its plugin-built ldr target -- nothing flipped it to the
     // swapchain-targeting variant a config-derived 2D context would have built.
@@ -440,9 +411,7 @@ enabled = true
         .find(|feature| feature.id == "acacia::sprites")
         .expect("sprites present");
     assert!(
-        sprites
-            .produces
-            .contains(&PipelineSlot::Color("ldr".into())),
+        sprites.produces.contains(&PipelineSlot::Color("ldr".into())),
         "sprites must still target the ldr intermediate, got {:?}",
         sprites.produces
     );
@@ -455,9 +424,7 @@ enabled = true
         .find(|feature| feature.id == "acacia::ui_overlay")
         .expect("overlay present");
     assert!(
-        overlay
-            .requires
-            .contains(&PipelineSlot::Color("ldr".into())),
+        overlay.requires.contains(&PipelineSlot::Color("ldr".into())),
         "ui_overlay must require the ldr intermediate on a combined pipeline, got {:?}",
         overlay.requires
     );

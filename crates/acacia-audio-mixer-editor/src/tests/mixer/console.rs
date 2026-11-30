@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlugin,
-    AudioState, BusId, PlayOptions, SpeakerLayout,
+    AudioClip, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, BusId,
+    PlayOptions, SpeakerLayout,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -52,13 +52,7 @@ impl Game {
         let state = app.world.remove_resource::<AudioState>().unwrap();
         let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
         let frames = samples.len();
-        let clip = AudioClip::buffered(
-            samples.into(),
-            1_000,
-            1,
-            frames as u64,
-            frames as f64 / 1_000.0,
-        );
+        let clip = AudioClip::buffered(samples.into(), 1_000, 1, frames as u64, frames as f64 / 1_000.0);
         let options = PlayOptions {
             bus: BusId(1),
             volume: 1.0,
@@ -166,10 +160,7 @@ fn a_cancelled_gesture_puts_back_what_played_and_writes_nothing() {
     console.move_fader(&game, music(), -12.0);
     console.move_fader(&game, music(), -20.0);
     let moved = game.render();
-    assert!(
-        moved[0].abs() < before[0].abs() * 0.5,
-        "{moved:?} against {before:?}"
-    );
+    assert!(moved[0].abs() < before[0].abs() * 0.5, "{moved:?} against {before:?}");
 
     console.cancel(&game);
     assert_eq!(console.gesture(), None);
@@ -193,10 +184,7 @@ fn an_applied_gesture_is_one_transaction_however_many_moves_it_made() {
     let held = game.render();
     console.applied();
     assert_eq!(console.gesture(), None);
-    assert!(
-        near(&game.render(), &held, 1e-5),
-        "the game keeps what it plays"
-    );
+    assert!(near(&game.render(), &held, 1e-5), "the game keeps what it plays");
 }
 
 #[test]
@@ -243,9 +231,7 @@ fn with_no_game_a_gesture_still_applies_and_a_switch_says_why_it_cannot() {
     assert_eq!(edits, vec![FieldEdit::set("buses[0].volume_db", "-3")]);
     console.cancel(&NoGame);
 
-    let refused = console
-        .send_switch(&NoGame, "Music", BusSwitch::Mute)
-        .unwrap_err();
+    let refused = console.send_switch(&NoGame, "Music", BusSwitch::Mute).unwrap_err();
     assert!(refused.contains("No game is playing"), "{refused}");
 }
 
@@ -283,10 +269,7 @@ fn the_meters_read_what_a_known_signal_measures() {
     let mut console = Console::default();
     let seen = game.observation().unwrap();
     let meters = console.meters(&seen.snapshot);
-    let line = meters
-        .lines()
-        .find(|line| line.starts_with("Music:"))
-        .unwrap();
+    let line = meters.lines().find(|line| line.starts_with("Music:")).unwrap();
     assert_eq!(line, "Music: peak -6.0 dB rms -9.0 dB fader -6.0 dB");
     assert!(
         meters.contains("Voice: peak -inf dB rms -inf dB fader 0.0 dB"),
@@ -302,10 +285,7 @@ fn a_clip_stays_marked_until_it_is_cleared() {
     let mut console = Console::default();
     let seen = game.observation().unwrap();
     let meters = console.meters(&seen.snapshot);
-    let line = meters
-        .lines()
-        .find(|line| line.starts_with("Music:"))
-        .unwrap();
+    let line = meters.lines().find(|line| line.starts_with("Music:")).unwrap();
     assert_eq!(line, "Music: peak 0.0 dB rms 0.0 dB fader -6.0 dB CLIP");
 
     let quiet = Game::holding(0.25);
@@ -320,27 +300,17 @@ fn a_clip_stays_marked_until_it_is_cleared() {
 fn a_switch_flips_what_the_game_has() {
     let game = Game::holding(0.25);
     let mut console = Console::default();
-    console
-        .send_switch(&game, "Music", BusSwitch::Mute)
-        .unwrap();
-    console
-        .send_switch(&game, "Music", BusSwitch::Solo)
-        .unwrap();
-    console
-        .send_switch(&game, "Voice", BusSwitch::Pause)
-        .unwrap();
+    console.send_switch(&game, "Music", BusSwitch::Mute).unwrap();
+    console.send_switch(&game, "Music", BusSwitch::Solo).unwrap();
+    console.send_switch(&game, "Voice", BusSwitch::Pause).unwrap();
     let seen = game.observation().unwrap();
     let meters = console.meters(&seen.snapshot);
     assert!(meters.contains("fader -6.0 dB muted soloed"), "{meters}");
     assert!(meters.contains("fader 0.0 dB paused"), "{meters}");
 
-    console
-        .send_switch(&game, "Music", BusSwitch::Mute)
-        .unwrap();
+    console.send_switch(&game, "Music", BusSwitch::Mute).unwrap();
     let seen = game.observation().unwrap();
     assert!(!console.meters(&seen.snapshot).contains("muted"));
-    let refused = console
-        .send_switch(&game, "Nowhere", BusSwitch::Mute)
-        .unwrap_err();
+    let refused = console.send_switch(&game, "Nowhere", BusSwitch::Mute).unwrap_err();
     assert!(refused.contains("no bus 'Nowhere'"), "{refused}");
 }

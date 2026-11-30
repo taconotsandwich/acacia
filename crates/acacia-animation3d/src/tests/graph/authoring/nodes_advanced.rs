@@ -5,13 +5,12 @@ use glam::Vec3;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{
-    AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphLoader,
-    AnimationLookAtDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor,
-    AnimationNodeId, AnimationParameterId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
+    AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphLoader, AnimationLookAtDescriptor,
+    AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterId,
+    AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
 };
 use crate::graph::node::{
-    AxisLimit, ChainIKSolver, FBIKBoneSetting, FBIKRootBehavior, FBIKSolverSettings,
-    FootPlacementConfig,
+    AxisLimit, ChainIKSolver, FBIKBoneSetting, FBIKRootBehavior, FBIKSolverSettings, FootPlacementConfig,
 };
 
 use super::builders::*;
@@ -29,19 +28,11 @@ fn playback_channel_round_trips() {
             Keys::PROPERTY_STATES,
             list(vec![map([
                 ("name", GraphValue::String("Idle".to_string())),
-                (
-                    "tags",
-                    list(vec![GraphValue::String("grounded".to_string())]),
-                ),
+                ("tags", list(vec![GraphValue::String("grounded".to_string())])),
             ])]),
         )]),
     );
-    builder.connect(
-        &pose,
-        &channel,
-        Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE,
-        Some(0),
-    );
+    builder.connect(&pose, &channel, Keys::PORT_PLAYBACK_CHANNEL_STATES_POSE, Some(0));
     builder.output(&channel);
 
     assert_eq!(
@@ -60,16 +51,8 @@ fn playback_channel_round_trips() {
 #[test]
 fn ik_two_bone_round_trips() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    let target = builder.variable(
-        "target",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([1.0, 2.0, 3.0])),
-    );
-    let pole = builder.variable(
-        "pole",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([0.0, 1.0, 0.0])),
-    );
+    let target = builder.variable("target", Keys::TYPE_VEC3, Some(GraphValue::Vec3([1.0, 2.0, 3.0])));
+    let pole = builder.variable("pole", Keys::TYPE_VEC3, Some(GraphValue::Vec3([0.0, 1.0, 0.0])));
     let weight = builder.variable("weight", Keys::TYPE_FLOAT, Some(GraphValue::F64(1.0)));
     let source = play_clip(&mut builder, asset("clip"), None);
     let node = builder.node(
@@ -108,11 +91,7 @@ fn ik_two_bone_round_trips() {
 #[test]
 fn ik_chain_round_trips() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    let target = builder.variable(
-        "target",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([1.0, 2.0, 3.0])),
-    );
+    let target = builder.variable("target", Keys::TYPE_VEC3, Some(GraphValue::Vec3([1.0, 2.0, 3.0])));
     let weight = builder.variable("weight", Keys::TYPE_FLOAT, Some(GraphValue::F64(1.0)));
     let source = play_clip(&mut builder, asset("clip"), None);
     let node = builder.node(
@@ -157,11 +136,7 @@ fn ik_chain_round_trips() {
 #[test]
 fn look_at_round_trips() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    let target = builder.variable(
-        "look",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([0.0, 1.0, 0.0])),
-    );
+    let target = builder.variable("look", Keys::TYPE_VEC3, Some(GraphValue::Vec3([0.0, 1.0, 0.0])));
     let source = play_clip(&mut builder, asset("clip"), None);
     let node = builder.node(
         Keys::NODE_LOOK_AT,
@@ -214,19 +189,11 @@ fn authored_foot_placement() -> GraphDocument {
             (Keys::PROPERTY_RIGHT_FOOT_BONE, GraphValue::U64(8)),
             (
                 Keys::PROPERTY_LEFT_IK_CHAIN,
-                list(vec![
-                    GraphValue::U64(2),
-                    GraphValue::U64(3),
-                    GraphValue::U64(4),
-                ]),
+                list(vec![GraphValue::U64(2), GraphValue::U64(3), GraphValue::U64(4)]),
             ),
             (
                 Keys::PROPERTY_RIGHT_IK_CHAIN,
-                list(vec![
-                    GraphValue::U64(6),
-                    GraphValue::U64(7),
-                    GraphValue::U64(8),
-                ]),
+                list(vec![GraphValue::U64(6), GraphValue::U64(7), GraphValue::U64(8)]),
             ),
             (Keys::PROPERTY_HIP_BONE, GraphValue::U64(1)),
             (Keys::PROPERTY_RAYCAST_HEIGHT, GraphValue::F64(1.25)),
@@ -285,16 +252,8 @@ fn authored_foot_placement_compiles_without_physics_but_loads_only_with_it() {
 #[test]
 fn full_body_ik_round_trips() {
     let mut builder = GraphBuilder::new(asset("skeleton"));
-    let position = builder.variable(
-        "position",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([0.0, 1.0, 0.0])),
-    );
-    let rotation = builder.variable(
-        "rotation",
-        Keys::TYPE_VEC3,
-        Some(GraphValue::Vec3([0.0, 0.0, 0.0])),
-    );
+    let position = builder.variable("position", Keys::TYPE_VEC3, Some(GraphValue::Vec3([0.0, 1.0, 0.0])));
+    let rotation = builder.variable("rotation", Keys::TYPE_VEC3, Some(GraphValue::Vec3([0.0, 0.0, 0.0])));
     let source = play_clip(&mut builder, asset("clip"), None);
     let node = builder.node(
         Keys::NODE_FULL_BODY_IK,
@@ -328,10 +287,7 @@ fn full_body_ik_round_trips() {
             (Keys::PROPERTY_ALLOW_STRETCH, GraphValue::Bool(true)),
             (Keys::PROPERTY_MAX_ANGLE, GraphValue::F64(50.0)),
             (Keys::PROPERTY_OVER_RELAXATION, GraphValue::F64(1.1)),
-            (
-                Keys::PROPERTY_ROOT_BEHAVIOR,
-                GraphValue::String("Pinned".to_string()),
-            ),
+            (Keys::PROPERTY_ROOT_BEHAVIOR, GraphValue::String("Pinned".to_string())),
         ]),
     );
     builder.connect(&source, &node, Keys::PORT_FULL_BODY_IK_INPUT, None);
@@ -399,10 +355,7 @@ fn motion_match_round_trips() {
             (Keys::PROPERTY_INERTIALIZE_DURATION, GraphValue::F64(0.18)),
             (Keys::PROPERTY_CHANGE_THRESHOLD, GraphValue::F64(0.27)),
             (Keys::PROPERTY_ASYNC_QUERIES, GraphValue::Bool(true)),
-            (
-                Keys::PROPERTY_DESIRED_VELOCITY_PARAM,
-                variable_value(velocity),
-            ),
+            (Keys::PROPERTY_DESIRED_VELOCITY_PARAM, variable_value(velocity)),
             (Keys::PROPERTY_DESIRED_FACING_PARAM, variable_value(facing)),
             (Keys::PROPERTY_STEERING_HALF_LIFE, GraphValue::F64(0.4)),
         ]),

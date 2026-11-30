@@ -30,10 +30,7 @@ pub fn typing(letters: &str) -> Vec<Report> {
 /// Pressing `key` and letting it go with `held` down around it. A chord
 /// commits no text.
 pub fn chord(held: &[&str], key: &str) -> Vec<Report> {
-    let mut reports: Vec<Report> = held
-        .iter()
-        .map(|name| Report::Down(name.to_string()))
-        .collect();
+    let mut reports: Vec<Report> = held.iter().map(|name| Report::Down(name.to_string())).collect();
     reports.push(Report::Down(key.to_owned()));
     reports.push(Report::Up(key.to_owned()));
     reports.extend(held.iter().rev().map(|name| Report::Up(name.to_string())));

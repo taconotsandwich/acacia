@@ -3,9 +3,7 @@ use crate::toolchain_test_support::check;
 #[test]
 fn play_and_inspection_use_engine_toolchain() {
     check(|root| {
-        let identity =
-            acacia_engine_identity::EngineBuildIdentity::new("0.1.0".into(), "a".repeat(40), false)
-                .unwrap();
+        let identity = acacia_engine_identity::EngineBuildIdentity::new("0.1.0".into(), "a".repeat(40), false).unwrap();
         capture::write(&root.join("engine-build.json"), &identity).unwrap();
         let build = ProjectImageBuild {
             _lock: acacia_file_lock::FileLock::lock(

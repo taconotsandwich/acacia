@@ -1,7 +1,7 @@
 use crate::ffi_types::FfiAudioPreset;
 use crate::ffi_types::{
-    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioMixMatrix, FfiAudioOscillatorOptions,
+    FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix,
+    FfiAudioOscillatorOptions,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, In, Out};
@@ -14,9 +14,7 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
-pub(crate) fn resolve(
-    options: In<'_, FfiAudioOscillatorOptions>,
-) -> Result<OscillatorOptions, StatusCode> {
+pub(crate) fn resolve(options: In<'_, FfiAudioOscillatorOptions>) -> Result<OscillatorOptions, StatusCode> {
     let options = abi::required(options).map_err(|err| report("oscillator", err))?;
     Ok(OscillatorOptions {
         waveform: super::clip::resolve_waveform(options.waveform)?,
@@ -69,11 +67,10 @@ unsafe fn play(
     }
     // SAFETY: the caller passes `spatializer_ptr` as `spatializer_len`
     // readable bytes, or a zero length.
-    let spatializer =
-        match unsafe { abi::slice(playback.spatializer_ptr, playback.spatializer_len) } {
-            Ok(bytes) => bytes,
-            Err(err) => return report("spatializer_ptr", err),
-        };
+    let spatializer = match unsafe { abi::slice(playback.spatializer_ptr, playback.spatializer_len) } {
+        Ok(bytes) => bytes,
+        Err(err) => return report("spatializer_ptr", err),
+    };
     // SAFETY: the caller passes the preset's arrays as this function's
     // contract states.
     let preset = match unsafe { super::preset::optional(playback.preset) } {
@@ -82,11 +79,10 @@ unsafe fn play(
     };
     // SAFETY: the caller passes `markers_ptr` as `markers_len` readable
     // floats, or a zero length.
-    let markers =
-        match unsafe { super::marker_positions(playback.markers_ptr, playback.markers_len) } {
-            Ok(markers) => markers,
-            Err(status) => return status,
-        };
+    let markers = match unsafe { super::marker_positions(playback.markers_ptr, playback.markers_len) } {
+        Ok(markers) => markers,
+        Err(status) => return status,
+    };
     // SAFETY: the caller passes the concurrency groups as this function's
     // contract states.
     let concurrency = match unsafe { super::concurrency::resolve_options(playback.concurrency) } {
@@ -95,11 +91,10 @@ unsafe fn play(
     };
     // SAFETY: the caller passes the matrix gains as this function's
     // contract states.
-    let mix_matrix =
-        match unsafe { crate::conversions::channels::resolve_matrix(playback.mix_matrix) } {
-            Ok(matrix) => matrix,
-            Err(error) => return status_from_audio_error(error),
-        };
+    let mix_matrix = match unsafe { crate::conversions::channels::resolve_matrix(playback.mix_matrix) } {
+        Ok(matrix) => matrix,
+        Err(error) => return status_from_audio_error(error),
+    };
     // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
     // or a zero length.
     let curve = match unsafe { super::attenuation::curve(playback.curve_ptr, playback.curve_len) } {
@@ -331,9 +326,7 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
     options: In<'_, FfiAudioOscillatorOptions>,
 ) -> StatusCode {
     match resolve(options) {
-        Ok(options) => super::voice::with_audio_state_mut(|audio| {
-            audio.set_oscillator(VoiceId(voice), options)
-        }),
+        Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_oscillator(VoiceId(voice), options)),
         Err(error) => error,
     }
 }
@@ -346,10 +339,7 @@ pub extern "C" fn acacia_audio_voice_reset_oscillator_phase(voice: u32, phase: f
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_oscillator(
-    voice: u32,
-    out: Out<'_, FfiAudioOscillatorOptions>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_get_oscillator(voice: u32, out: Out<'_, FfiAudioOscillatorOptions>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,

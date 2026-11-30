@@ -36,13 +36,11 @@ use crate::replication::wire::ReplicatedTypeId;
 /// `world` must contain a `Res<SnapshotBuffer<T>>` matching the type
 /// the closure was built for. The plugin builder enforces this by
 /// inserting the resource at the same time it registers the closure.
-pub type IngestFullFn =
-    Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32, &[u8]) -> Result<(), String> + Send + Sync>;
+pub type IngestFullFn = Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32, &[u8]) -> Result<(), String> + Send + Sync>;
 
 /// Read the current component value after replication has applied a delta and
 /// push it into the per-type snapshot buffer.
-pub type IngestCurrentFn =
-    Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32) -> Result<(), String> + Send + Sync>;
+pub type IngestCurrentFn = Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32) -> Result<(), String> + Send + Sync>;
 
 /// Iterate every entity in this type's [`SnapshotBuffer<T>`], sample
 /// the smoothed value at `(render_tick, extrapolation_cap)`, and

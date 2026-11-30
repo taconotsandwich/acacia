@@ -68,11 +68,7 @@ pub(super) fn build_bundle_bins(
     Ok(())
 }
 
-fn run_engine_cargo(
-    root: &Path,
-    args: &[String],
-    identity: &EngineBuildIdentity,
-) -> Result<(), String> {
+fn run_engine_cargo(root: &Path, args: &[String], identity: &EngineBuildIdentity) -> Result<(), String> {
     let mut command = std::process::Command::new("cargo");
     command.current_dir(root);
     capture::configure(&mut command, identity)?;

@@ -1,9 +1,7 @@
 use std::{env, fs, path::PathBuf, time::Duration};
 
 use acacia_benchmark_support::Instructions;
-use acacia_editor_app::tearoff_workload::{
-    TearoffEvent, TearoffPhase, TearoffWorkload, prepare_fixture,
-};
+use acacia_editor_app::tearoff_workload::{TearoffEvent, TearoffPhase, TearoffWorkload, prepare_fixture};
 use criterion::{Criterion, measurement::Measurement};
 
 fn phase(b: &mut criterion::Bencher<'_, Instructions>, bytes: &[u8], selected: TearoffPhase) {
@@ -25,14 +23,10 @@ fn phase(b: &mut criterion::Bencher<'_, Instructions>, bytes: &[u8], selected: T
 
 fn run(c: &mut Criterion<Instructions>) {
     let directory = PathBuf::from(
-        env::var_os("ACACIA_BENCH_FIXTURE")
-            .expect("the registry must prepare the tearoff UI fixture first"),
+        env::var_os("ACACIA_BENCH_FIXTURE").expect("the registry must prepare the tearoff UI fixture first"),
     );
     let bytes = fs::read(directory.join("editor.acaciaui")).expect("read prepared tearoff UI");
-    acacia_benchmark_support::record_context(
-        "editor-tearoff-render-mode",
-        "headless-ui-draw-lists",
-    );
+    acacia_benchmark_support::record_context("editor-tearoff-render-mode", "headless-ui-draw-lists");
     let mut group = c.benchmark_group("editor-tearoff");
     acacia_benchmark_support::criterion_case!(group, "editor.tearoff.create-canvas", |b| phase(
         b,
@@ -58,10 +52,7 @@ fn run(c: &mut Criterion<Instructions>) {
 
 fn main() -> Result<(), String> {
     let mut arguments = env::args_os().skip(1);
-    if arguments
-        .next()
-        .is_some_and(|argument| argument == "prepare")
-    {
+    if arguments.next().is_some_and(|argument| argument == "prepare") {
         let root = PathBuf::from(arguments.next().ok_or("missing engine root")?);
         let destination = PathBuf::from(arguments.next().ok_or("missing fixture directory")?);
         if !root.is_dir() || arguments.next().is_some() {

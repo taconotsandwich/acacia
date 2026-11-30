@@ -20,19 +20,14 @@ mod parameters;
 mod particles;
 mod playback;
 
-pub use component::{
-    acacia_particle_system2d_get, acacia_particle_system2d_get_status, acacia_particle_system2d_set,
-};
+pub use component::{acacia_particle_system2d_get, acacia_particle_system2d_get_status, acacia_particle_system2d_set};
 pub use parameters::{
     acacia_particle_system2d_get_parameter, acacia_particle_system2d_has_parameter,
     acacia_particle_system2d_reset_parameter, acacia_particle_system2d_set_parameter,
 };
-pub use particles::{
-    acacia_particle_system2d_get_particles, acacia_particle_system2d_set_particles,
-};
+pub use particles::{acacia_particle_system2d_get_particles, acacia_particle_system2d_set_particles};
 pub use playback::{
-    acacia_particle_system2d_clear, acacia_particle_system2d_emit,
-    acacia_particle_system2d_emit_with, acacia_particle_system2d_pause,
-    acacia_particle_system2d_play, acacia_particle_system2d_restart,
+    acacia_particle_system2d_clear, acacia_particle_system2d_emit, acacia_particle_system2d_emit_with,
+    acacia_particle_system2d_pause, acacia_particle_system2d_play, acacia_particle_system2d_restart,
     acacia_particle_system2d_simulate, acacia_particle_system2d_stop,
 };

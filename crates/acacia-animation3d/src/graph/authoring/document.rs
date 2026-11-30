@@ -2,13 +2,12 @@ use std::collections::HashMap;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphNode, GraphValue,
-    NodeId, VariableId,
+    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphNode, GraphValue, NodeId, VariableId,
 };
 
 use crate::graph::descriptor::{
-    AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId,
-    AnimationSlotDescriptor, AnimationSlotId,
+    AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor,
+    AnimationSlotId,
 };
 
 use super::keys::AnimationGraphDescriptorKeys as Keys;
@@ -113,10 +112,7 @@ pub(super) fn lower_parameters(
 
 pub(super) fn lower_slots(
     graph: &GraphDocument,
-) -> ValueResult<(
-    Vec<AnimationSlotDescriptor>,
-    HashMap<NodeId, AnimationSlotId>,
-)> {
+) -> ValueResult<(Vec<AnimationSlotDescriptor>, HashMap<NodeId, AnimationSlotId>)> {
     let mut slots = Vec::new();
     let mut id_by_name = HashMap::new();
     let mut slot_by_node = HashMap::new();
@@ -150,9 +146,7 @@ pub(super) fn lower_slots(
     Ok((slots, slot_by_node))
 }
 
-fn parameter_default(
-    variable: &acacia_graph::GraphVariable,
-) -> ValueResult<AnimationParameterDefault> {
+fn parameter_default(variable: &acacia_graph::GraphVariable) -> ValueResult<AnimationParameterDefault> {
     let error = |reason: &str| {
         Box::new(
             GraphDiagnostic::error(

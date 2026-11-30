@@ -34,8 +34,7 @@ restitution_combine = "Multiply"
         .get_by_name("ColliderProps2D")
         .expect("ColliderProps2D descriptor must be registered");
     let entity = world.spawn();
-    (descriptor.deserialize_fn)(&mut world, entity, &value)
-        .expect("deserialize ColliderProps2D from TOML");
+    (descriptor.deserialize_fn)(&mut world, entity, &value).expect("deserialize ColliderProps2D from TOML");
 
     let props = world
         .get_component::<ColliderProps2D>(entity)
@@ -60,9 +59,7 @@ fn collider_2d_rejects_unknown_shapes_without_inserting_a_component() {
         acacia_binary::Value::String("future_shape".to_string()),
     );
 
-    let error =
-        (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(fields))
-            .unwrap_err();
+    let error = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(fields)).unwrap_err();
 
     assert!(error.to_string().contains("unknown shape 'future_shape'"));
     assert!(world.get_component::<Collider2D>(entity).is_none());

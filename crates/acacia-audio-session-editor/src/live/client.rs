@@ -99,15 +99,9 @@ pub enum LiveCommandState {
     Accepted { result: AudioLiveEditResult },
     /// Accepted, and an inspection requested since has come back. Its
     /// observation, from `sequence` on, is the first that can show the edit.
-    Observed {
-        result: AudioLiveEditResult,
-        sequence: u64,
-    },
+    Observed { result: AudioLiveEditResult, sequence: u64 },
     /// The game said no and applied nothing.
-    Rejected {
-        code: AudioLiveErrorCode,
-        message: String,
-    },
+    Rejected { code: AudioLiveErrorCode, message: String },
     /// The connection went before an answer came, so the edit may or may not
     /// have applied. It is not sent again.
     Lost { reason: String },
@@ -153,10 +147,7 @@ pub struct LiveClient {
 
 impl LiveClient {
     /// Follow whatever service `project_root` publishes, through restarts.
-    pub fn follow_project(
-        project_root: impl Into<PathBuf>,
-        options: LiveOptions,
-    ) -> Result<Self, String> {
+    pub fn follow_project(project_root: impl Into<PathBuf>, options: LiveOptions) -> Result<Self, String> {
         Self::start(Source::Project(project_root.into()), options)
     }
 
@@ -208,11 +199,7 @@ impl LiveClient {
     }
 
     fn forget_old_answers(&mut self) {
-        let answered = self
-            .commands
-            .iter()
-            .filter(|(_, state)| !state.is_pending())
-            .count();
+        let answered = self.commands.iter().filter(|(_, state)| !state.is_pending()).count();
         let mut excess = answered.saturating_sub(MAX_ANSWERED);
         self.commands.retain(|(_, state)| {
             let forget = excess > 0 && !state.is_pending();
@@ -242,11 +229,7 @@ impl LiveClient {
             .as_ref()
             .ok_or_else(|| "The game's audio has not been inspected yet.".to_owned())?
             .runtime;
-        let unanswered = self
-            .commands
-            .iter()
-            .filter(|(_, state)| state.is_pending())
-            .count();
+        let unanswered = self.commands.iter().filter(|(_, state)| state.is_pending()).count();
         if unanswered >= MAX_UNANSWERED {
             return Err("The game is not answering fast enough to take more edits.".to_owned());
         }

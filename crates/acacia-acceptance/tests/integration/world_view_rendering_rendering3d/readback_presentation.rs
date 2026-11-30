@@ -20,10 +20,7 @@ fn authoring_guides_are_emitted_as_a_transparent_overlay() {
     let mut renderer = ViewportRenderer::new(64, 64);
     let light = renderer.app_mut().world.spawn();
     renderer.app_mut().world.add_component(light, at_origin());
-    renderer
-        .app_mut()
-        .world
-        .add_component(light, PointLight3D::default());
+    renderer.app_mut().world.add_component(light, PointLight3D::default());
 
     let overlay = renderer
         .authoring_overlay()
@@ -63,13 +60,8 @@ fn device_loss_keeps_the_last_presented_frame_shown_instead_of_black() {
         presented(&mut renderer).is_none(),
         "a lost device publishes no frame in place of the shown one"
     );
-    let after = shown
-        .latest()
-        .expect("the frame presented before the loss stays shown");
-    assert_eq!(
-        (after.generation, after.width, after.height),
-        (before.generation, 2, 1)
-    );
+    let after = shown.latest().expect("the frame presented before the loss stays shown");
+    assert_eq!((after.generation, after.width, after.height), (before.generation, 2, 1));
     assert!(!renderer.has_pending_readback());
     assert!(!renderer.gpu_ready());
 }

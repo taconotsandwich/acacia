@@ -41,21 +41,14 @@ fn arguments_with_target(recipe: &str, host: &str, target: Option<&str>) -> Vec<
         .arg(format!("_lint-{recipe}"))
         .output()
         .expect("expand the canonical warning recipe");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let command = String::from_utf8(output.stderr).unwrap();
     let mut words = command
         .split_whitespace()
         .filter(|word| *word != "\"$@\"")
         .map(str::to_owned)
         .collect::<Vec<_>>();
-    if let Some(position) = words
-        .iter()
-        .position(|word| word == "with-benchmark-features")
-    {
+    if let Some(position) = words.iter().position(|word| word == "with-benchmark-features") {
         let mut command = Command::new("cargo");
         command
             .current_dir(workspace_root().unwrap())
@@ -66,11 +59,7 @@ fn arguments_with_target(recipe: &str, host: &str, target: Option<&str>) -> Vec<
             command.env("CARGO_BUILD_TARGET", target);
         }
         let output = command.output().expect("expand benchmark feature gates");
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         words = serde_json::from_slice(&output.stdout).expect("expanded Cargo arguments");
     }
     assert_eq!(&words[..2], &["cargo", "clippy"]);
@@ -129,8 +118,8 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
             .collect::<BTreeSet<_>>(),
         workspace
     );
-    let inventory = CargoInventory::workspace(&workspace_root().unwrap())
-        .expect("load the workspace Cargo target inventory");
+    let inventory =
+        CargoInventory::workspace(&workspace_root().unwrap()).expect("load the workspace Cargo target inventory");
     let names = metadata
         .packages
         .iter()
@@ -202,11 +191,7 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
 
 #[test]
 fn benchmark_feature_helper_ignores_cross_build_target_for_one_selection() {
-    let arguments = arguments_with_target(
-        "editor",
-        std::env::consts::OS,
-        Some("uninstalled-cross-target"),
-    );
+    let arguments = arguments_with_target("editor", std::env::consts::OS, Some("uninstalled-cross-target"));
     assert!(
         values(&arguments, "--features")
             .iter()

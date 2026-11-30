@@ -81,9 +81,7 @@ impl TimeStretchOptions {
                 reason: "must be finite and in 0.25..=4.0",
             });
         }
-        if !self.transpose_semitones.is_finite()
-            || !(-24.0..=24.0).contains(&self.transpose_semitones)
-        {
+        if !self.transpose_semitones.is_finite() || !(-24.0..=24.0).contains(&self.transpose_semitones) {
             return Err(acacia_audio_core::AudioError::InvalidParameter {
                 name: "transposition",
                 reason: "must be finite and in -24..=24 semitones",

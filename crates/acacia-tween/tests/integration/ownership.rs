@@ -1,8 +1,8 @@
 use super::outcomes::{reported_outcome, settled};
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenConflictPolicy, TweenOutcome, TweenPlugin, TweenSettings,
-    TweenTarget, TweenUpdatePhase, runtime,
+    TweenClip, TweenClock, TweenConflictPolicy, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget,
+    TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
 use std::sync::{
@@ -31,11 +31,7 @@ fn tick(world: &mut World, delta: f64) {
     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
 }
 fn x(world: &World, entity: acacia_core::Entity) -> f32 {
-    world
-        .get_component::<LocalTransform3D>(entity)
-        .unwrap()
-        .position
-        .x
+    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
 }
 
 #[test]
@@ -119,10 +115,7 @@ fn rejected_deferred_claim_has_an_outcome_and_does_not_replace_the_owner() {
     tick(&mut world, 0.25);
     assert!(reject.is_active(&world) && owner.is_active(&world));
     tick(&mut world, 0.5);
-    assert_eq!(
-        reported_outcome(&mut world, &reject),
-        TweenOutcome::ConflictRejected
-    );
+    assert_eq!(reported_outcome(&mut world, &reject), TweenOutcome::ConflictRejected);
     assert!(owner.is_active(&world));
     assert!((x(&world, entity) - 3.75).abs() < 1e-5);
 }
@@ -156,10 +149,7 @@ fn rejection_preserves_all_coexisting_owners_and_their_ordered_writes() {
     tick(&mut world, 0.25);
     assert!(first.is_active(&world) && second.is_active(&world));
     assert_eq!(x(&world, entity), 5.);
-    assert_eq!(
-        reported_outcome(&mut world, &rejected),
-        TweenOutcome::ConflictRejected
-    );
+    assert_eq!(reported_outcome(&mut world, &rejected), TweenOutcome::ConflictRejected);
 }
 
 #[test]
@@ -238,10 +228,7 @@ fn conflict_results_follow_creation_order_after_physical_slots_are_recycled() {
             tick(&mut world, 0.25);
             assert_eq!(x(&world, entity), 5.);
             assert!(new.is_active(&world));
-            assert_eq!(
-                old.is_active(&world),
-                policy == TweenConflictPolicy::Coexist
-            );
+            assert_eq!(old.is_active(&world), policy == TweenConflictPolicy::Coexist);
         }
     }
 }
@@ -270,10 +257,7 @@ fn admission_at_full_capacity_does_not_prematurely_replace_an_owner() {
 #[test]
 fn explicit_starts_wait_for_activation_and_seek_restores_nonuniform_scale() {
     let (mut world, entity) = setup();
-    world
-        .get_component_mut::<LocalTransform3D>(entity)
-        .unwrap()
-        .scale = Vec3::new(2., 3., 4.);
+    world.get_component_mut::<LocalTransform3D>(entity).unwrap().scale = Vec3::new(2., 3., 4.);
     let scale = TweenClip::to(
         TweenTarget::uniform_scale_3d(entity).unwrap(),
         10.,
@@ -289,10 +273,7 @@ fn explicit_starts_wait_for_activation_and_seek_restores_nonuniform_scale() {
     scale.seek(&mut world, 1.5).unwrap();
     scale.seek(&mut world, 0.).unwrap();
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .scale,
+        world.get_component::<LocalTransform3D>(entity).unwrap().scale,
         Vec3::new(2., 3., 4.)
     );
     let explicit = TweenClip::from_to(
@@ -336,10 +317,7 @@ fn final_world_values_follow_parent_changes_at_the_same_boundary() {
     .unwrap();
     let handle = clip.play(&mut world).unwrap();
     tick(&mut world, 1.);
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::Completed
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
     assert_eq!(x(&world, parent), 100.);
     assert_eq!(x(&world, child), -90.);
 }
@@ -382,13 +360,7 @@ fn crowded_claims_bound_candidate_work_without_conflicting_adjacent_axes() {
                 ..Default::default()
             };
             let clip = if adjacent {
-                TweenClip::to(
-                    TweenTarget::axis(target, TweenAxis::Y).unwrap(),
-                    20.,
-                    100.,
-                    settings,
-                )
-                .unwrap()
+                TweenClip::to(TweenTarget::axis(target, TweenAxis::Y).unwrap(), 20., 100., settings).unwrap()
             } else {
                 movement(entity, 20., 100.).with(settings).unwrap()
             };

@@ -6,10 +6,9 @@ use acacia_editor::dock::controller::DockWindow;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor::state::ComponentArrayOp;
 use acacia_graph::{
-    DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities, GraphDocument,
-    GraphElementId, GraphId, GraphListValue, GraphSchema, GraphTemplate, GraphValue,
-    NodeCapabilities, NodeId, NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection,
-    PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, descriptor,
+    DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities, GraphDocument, GraphElementId, GraphId,
+    GraphListValue, GraphSchema, GraphTemplate, GraphValue, NodeCapabilities, NodeId, NodeKindDescriptor, PortCapacity,
+    PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, descriptor,
 };
 
 use super::super::commands;
@@ -58,10 +57,7 @@ fn kind(key: &str, title: &str, parents: &[&str], ordered: bool) -> NodeKindDesc
         properties: Vec::new(),
         capabilities: NodeCapabilities::SELECTABLE,
         dynamic_ports: DynamicPortPolicy::None,
-        semantic_parents: parents
-            .iter()
-            .map(|parent| descriptor(parent).unwrap())
-            .collect(),
+        semantic_parents: parents.iter().map(|parent| descriptor(parent).unwrap()).collect(),
         view_key: None,
         instance_kind: None,
         ordered_children: ordered,
@@ -132,11 +128,8 @@ fn schema() -> GraphSchema {
 fn opened() -> (EditorSession, tempfile::TempDir, GraphSurfaceState) {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
-    let (mut session, _) =
-        EditorSession::create_project(temp.path().join("project"), None).unwrap();
-    session
-        .graphs_mut()
-        .replace_graph_schemas(vec![schema()], None);
+    let (mut session, _) = EditorSession::create_project(temp.path().join("project"), None).unwrap();
+    session.graphs_mut().replace_graph_schemas(vec![schema()], None);
     let created = session.create_and_select_asset(AssetCreation::Template {
         kind: "graph",
         template: TEMPLATE,
@@ -191,21 +184,10 @@ fn center(rect: GraphRect) -> [f32; 2] {
 }
 
 /// Press `node` at its center and release at `end`.
-fn drag(
-    session: &mut EditorSession,
-    surface: &GraphSurfaceState,
-    node: NodeId,
-    end: [f32; 2],
-) -> bool {
+fn drag(session: &mut EditorSession, surface: &GraphSurfaceState, node: NodeId, end: [f32; 2]) -> bool {
     let start = node_center(&panel(session, surface), node);
     let mut gesture = GraphGesture::default();
-    gesture.begin(
-        session,
-        surface,
-        GraphPress::Node(node.to_string()),
-        start,
-        false,
-    );
+    gesture.begin(session, surface, GraphPress::Node(node.to_string()), start, false);
     let end = gesture.finish(session, surface, end, false);
     end.command.unwrap().is_success()
 }
@@ -217,10 +199,9 @@ fn transition(session: &mut EditorSession, from: NodeId, to: NodeId) -> EdgeId {
         let port = node.ports.iter().find(|port| port.direction == direction);
         port.unwrap().id.to_string()
     };
-    let (connected, outcome) = session.graphs_mut().connect_graph_ports(
-        &port(from, PortDirection::Output),
-        &port(to, PortDirection::Input),
-    );
+    let (connected, outcome) = session
+        .graphs_mut()
+        .connect_graph_ports(&port(from, PortDirection::Output), &port(to, PortDirection::Input));
     assert!(connected.is_success(), "{}", connected.message);
     outcome
         .unwrap()
@@ -245,10 +226,7 @@ fn a_node_dropped_on_a_container_moves_inside_it_in_one_undo_step() {
     let over = node_center(&panel(&mut session, &surface), inner);
     assert!(drag(&mut session, &surface, step, over));
     assert_eq!(parent(&session, step), Some(inner));
-    assert_eq!(
-        session.graphs().graph_snapshot().unwrap().revision,
-        revision + 1
-    );
+    assert_eq!(session.graphs().graph_snapshot().unwrap().revision, revision + 1);
 
     assert!(session.undo().is_success());
     assert_eq!(parent(&session, step), Some(machine));
@@ -286,12 +264,7 @@ fn a_drag_inside_an_ordered_region_reorders_in_one_undo_step() {
     assert_eq!(order(&session), [a, b, c]);
 
     let start = node_center(&panel(&mut session, &surface), c);
-    assert!(drag(
-        &mut session,
-        &surface,
-        c,
-        [start[0], start[1] - 450.0],
-    ));
+    assert!(drag(&mut session, &surface, c, [start[0], start[1] - 450.0],));
     assert_eq!(order(&session), [a, c, b]);
     let title = |panel: &GraphPanel, node: NodeId| {
         let node = panel.projection.nodes.iter().find(|row| row.id == node);
@@ -315,20 +288,9 @@ fn a_gesture_begun_in_another_region_is_discarded() {
     let start = node_center(&panel(&mut session, &surface), step);
     let before = session.graphs().graph_snapshot().unwrap().document;
     let mut gesture = GraphGesture::default();
-    gesture.begin(
-        &session,
-        &surface,
-        GraphPress::Node(step.to_string()),
-        start,
-        false,
-    );
+    gesture.begin(&session, &surface, GraphPress::Node(step.to_string()), start, false);
     assert!(session.graphs_mut().leave_graph_region().is_success());
-    let end = gesture.finish(
-        &mut session,
-        &surface,
-        [start[0] + 80.0, start[1] + 80.0],
-        false,
-    );
+    let end = gesture.finish(&mut session, &surface, [start[0] + 80.0, start[1] + 80.0], false);
     assert!(end.command.is_none());
     assert_eq!(session.graphs().graph_snapshot().unwrap().document, before);
 }
@@ -389,10 +351,7 @@ fn the_breadcrumbs_show_the_path_the_view_stands_on() {
     enter(&mut session, machine);
     enter(&mut session, inner);
     assert!(session.undo().is_success());
-    assert_eq!(
-        trail(&mut session),
-        [(root, false), ("Machine".to_string(), true)]
-    );
+    assert_eq!(trail(&mut session), [(root, false), ("Machine".to_string(), true)]);
 }
 
 #[test]
@@ -404,10 +363,9 @@ fn a_press_on_an_edges_card_stays_on_the_edge() {
     let shown = panel(&mut session, &surface);
     assert!(shown.projection.edge_panels.is_empty());
 
-    let selected =
-        session
-            .graphs_mut()
-            .select_graph_element_by_id("edge", &edge.to_string(), false);
+    let selected = session
+        .graphs_mut()
+        .select_graph_element_by_id("edge", &edge.to_string(), false);
     assert!(selected.is_success(), "{}", selected.message);
     let shown = panel(&mut session, &surface);
     let card = shown.projection.edge_panels[0].rect;

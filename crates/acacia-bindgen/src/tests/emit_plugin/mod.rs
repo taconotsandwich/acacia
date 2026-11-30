@@ -58,12 +58,7 @@ fn csharp_imports_by_the_project_key_and_rust_by_the_plugin_name() {
             .1
             .contains("private const string Library = \"physics\";")
     );
-    assert!(
-        bindings
-            .rust
-            .1
-            .contains("const PLUGIN: &str = \"my_physics\";")
-    );
+    assert!(bindings.rust.1.contains("const PLUGIN: &str = \"my_physics\";"));
 }
 
 #[test]
@@ -84,10 +79,7 @@ fn a_struct_that_points_to_itself_is_named_inside_its_own_layout() {
                   params = [{ name = \"list\", type = \"*const Node\" }]\n";
     let bindings = emit(source, None).unwrap();
     assert!(
-        bindings
-            .c_header
-            .1
-            .contains("\"i32(*const {i32,*mut Node})\""),
+        bindings.c_header.1.contains("\"i32(*const {i32,*mut Node})\""),
         "{}",
         bindings.c_header.1
     );
@@ -191,11 +183,7 @@ fn generated_fixtures_match_their_api_files() {
 
     let managed = emit(&read(&fixtures.join("test-plugin/test_plugin.toml")), None).unwrap();
     assert_eq!(
-        read(
-            &fixtures
-                .join("test-plugin/src")
-                .join(&managed.rust_exports.0)
-        ),
+        read(&fixtures.join("test-plugin/src").join(&managed.rust_exports.0)),
         managed.rust_exports.1,
         "{hint}"
     );

@@ -4,9 +4,8 @@ use std::{
 };
 
 use super::{
-    CapabilityPreflightOutcome, CapabilityPreflightStatus, CapabilityProbeLease,
-    CapabilityProbeRegistry, ExecutionPartition, preflight::preflight_runner_capability_values,
-    runner_capability,
+    CapabilityPreflightOutcome, CapabilityPreflightStatus, CapabilityProbeLease, CapabilityProbeRegistry,
+    ExecutionPartition, preflight::preflight_runner_capability_values, runner_capability,
 };
 use crate::contract::{ScenarioCapability, ScenarioExecutionId, ScenarioMetadata};
 
@@ -28,10 +27,7 @@ impl CapabilityExecutionDecision {
     }
 
     #[cfg(test)]
-    pub(crate) fn for_test(
-        execution_id: ScenarioExecutionId,
-        outcomes: Vec<CapabilityPreflightOutcome>,
-    ) -> Self {
+    pub(crate) fn for_test(execution_id: ScenarioExecutionId, outcomes: Vec<CapabilityPreflightOutcome>) -> Self {
         Self::new(execution_id, outcomes)
     }
 
@@ -58,30 +54,25 @@ impl CapabilityExecutionDecision {
     pub fn available_leases(&self) -> impl Iterator<Item = &CapabilityProbeLease> {
         self.outcomes.iter().filter_map(|outcome| match outcome {
             CapabilityPreflightOutcome::Available { probe, .. } => Some(probe),
-            CapabilityPreflightOutcome::Unavailable { .. }
-            | CapabilityPreflightOutcome::Failed { .. } => None,
+            CapabilityPreflightOutcome::Unavailable { .. } | CapabilityPreflightOutcome::Failed { .. } => None,
         })
     }
 
     pub(crate) fn revalidate_complete_descendant_containment(&self) -> Result<bool, String> {
         let mut matching = self.outcomes.iter().filter(|outcome| {
-            outcome_requirement(outcome).capability
-                == ScenarioCapability::CompleteDescendantContainment
+            outcome_requirement(outcome).capability == ScenarioCapability::CompleteDescendantContainment
         });
         let Some(outcome) = matching.next() else {
             return Ok(false);
         };
         if matching.next().is_some() {
-            return Err(
-                "complete-descendant-containment has more than one execution outcome".to_owned(),
-            );
+            return Err("complete-descendant-containment has more than one execution outcome".to_owned());
         }
         match outcome {
-            CapabilityPreflightOutcome::Available { probe, .. } => probe
-                .validate_complete_descendant_containment()
-                .map(|()| true),
-            CapabilityPreflightOutcome::Unavailable { .. }
-            | CapabilityPreflightOutcome::Failed { .. } => Err(
+            CapabilityPreflightOutcome::Available { probe, .. } => {
+                probe.validate_complete_descendant_containment().map(|()| true)
+            }
+            CapabilityPreflightOutcome::Unavailable { .. } | CapabilityPreflightOutcome::Failed { .. } => Err(
                 "scenario execution reached teardown without an available complete-descendant \
                  containment lease"
                     .to_owned(),
@@ -103,10 +94,7 @@ impl CapabilityExecutionPlan {
     }
 
     #[must_use]
-    pub fn decision(
-        &self,
-        execution_id: &ScenarioExecutionId,
-    ) -> Option<&CapabilityExecutionDecision> {
+    pub fn decision(&self, execution_id: &ScenarioExecutionId) -> Option<&CapabilityExecutionDecision> {
         self.decisions.get(execution_id)
     }
 
@@ -140,8 +128,7 @@ pub(crate) fn plan_runner_capability_values(
         .copied()
         .map(runner_capability)
         .collect::<Vec<_>>();
-    let union_summary =
-        preflight_runner_capability_values(&requirements, probes, declaration_value);
+    let union_summary = preflight_runner_capability_values(&requirements, probes, declaration_value);
     let union_outcomes = union_summary
         .outcomes()
         .iter()
@@ -197,10 +184,7 @@ fn validate_selected_metadata(
                 ));
             }
         }
-        if partition
-            .scenario_ids
-            .contains(scenario.scenario_id.as_str())
-        {
+        if partition.scenario_ids.contains(scenario.scenario_id.as_str()) {
             if !partition.target.matches(scenario) {
                 return Err(format!(
                     "scenario `{}` does not match capability execution target {}",
@@ -240,10 +224,7 @@ fn validate_selected_metadata(
         ));
     }
     if selected != partition.execution_capabilities {
-        return Err(
-            "capability metadata declarations drifted from the exact execution partition"
-                .to_owned(),
-        );
+        return Err("capability metadata declarations drifted from the exact execution partition".to_owned());
     }
     Ok(selected)
 }

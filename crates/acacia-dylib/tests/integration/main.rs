@@ -6,10 +6,9 @@ use std::sync::{Mutex, MutexGuard};
 
 #[cfg(feature = "native-importer")]
 use acacia_asset::{
-    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency,
-    ImportExecuteRequest, ImportPrimaryInput, ImportSourceInput, ImportTarget,
-    ImportValidateSettingsRequest, ImporterActionIdentity, ImporterImplementation, ImporterRequest,
-    ImporterResponse, ImporterSettings, hash_file,
+    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency, ImportExecuteRequest,
+    ImportPrimaryInput, ImportSourceInput, ImportTarget, ImportValidateSettingsRequest, ImporterActionIdentity,
+    ImporterImplementation, ImporterRequest, ImporterResponse, ImporterSettings, hash_file,
 };
 #[cfg(feature = "native-importer")]
 use acacia_dylib::NATIVE_IMPORTER_ABI;
@@ -28,9 +27,7 @@ use support::build_fixture;
 static PHASE_GATE: Mutex<()> = Mutex::new(());
 
 fn lock_phase_gate() -> MutexGuard<'static, ()> {
-    PHASE_GATE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    PHASE_GATE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 #[test]
@@ -45,9 +42,7 @@ fn test_load_and_validate() {
     assert_eq!(meta.name, "test_plugin");
     assert_eq!(meta.version, "0.1.0");
 
-    let exports = registry
-        .exports("test_plugin")
-        .expect("exports lookup should succeed");
+    let exports = registry.exports("test_plugin").expect("exports lookup should succeed");
     assert!(exports.iter().any(|i| i == "add"));
     assert!(exports.iter().any(|i| i == "get_value"));
     assert_eq!(exports.len(), 2);
@@ -83,8 +78,8 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
 
     let mut registry = FunctionRegistry::new();
     // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
-    let library = unsafe { registry.load_verified(&dylib_path, &library_sha256) }
-        .expect("load verified fixture plugin");
+    let library =
+        unsafe { registry.load_verified(&dylib_path, &library_sha256) }.expect("load verified fixture plugin");
     let importers = library
         .native_importers("engine-2026.07", "fixture-package")
         .expect("validate importer capability")
@@ -108,15 +103,10 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
     assert!(catalog_entry.settings_schema().fields().is_empty());
 
     let source = source_path.to_string_lossy().into_owned();
-    let asset_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-        .parse()
-        .expect("asset id");
-    let dependency_id = "11111111-2222-3333-4444-555555555555"
-        .parse()
-        .expect("dependency id");
+    let asset_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".parse().expect("asset id");
+    let dependency_id = "11111111-2222-3333-4444-555555555555".parse().expect("dependency id");
     let source_key = AssetKey::project("assets/source.fixture").expect("canonical source key");
-    let dependency_key =
-        AssetKey::project("assets/dependency.fixture").expect("canonical dependency key");
+    let dependency_key = AssetKey::project("assets/dependency.fixture").expect("canonical dependency key");
     let target = ImportTarget::default();
     let analyze_request = ImportAnalyzeRequest::new(
         asset_id,
@@ -130,11 +120,9 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
     .expect("strict analyze request");
     assert_eq!(
         importer
-            .invoke(&ImporterRequest::ValidateSettings(
-                ImportValidateSettingsRequest {
-                    settings: ImporterSettings::empty(),
-                },
-            ))
+            .invoke(&ImporterRequest::ValidateSettings(ImportValidateSettingsRequest {
+                settings: ImporterSettings::empty(),
+            },))
             .expect("validate settings"),
         ImporterResponse::SettingsValidated
     );
@@ -150,9 +138,7 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
     );
     assert_eq!(analysis.action_variant(), format!("fixture:{source}"));
 
-    registry
-        .unload("test_plugin")
-        .expect("detach plugin from registry");
+    registry.unload("test_plugin").expect("detach plugin from registry");
     drop(library);
     assert!(!registry.is_loaded("test_plugin"));
 
@@ -225,8 +211,8 @@ fn test_native_importer_capability_rejects_abi_mismatch() {
     let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
     let mut registry = FunctionRegistry::new();
     // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
-    let library = unsafe { registry.load_verified(&dylib_path, &library_sha256) }
-        .expect("base plugin manifest is valid");
+    let library =
+        unsafe { registry.load_verified(&dylib_path, &library_sha256) }.expect("base plugin manifest is valid");
 
     let error = library
         .native_importers("engine-2026.07", "renamed-plugin")
@@ -253,8 +239,7 @@ fn test_duplicate_name() {
     unsafe { registry.load(&dylib_path) }.expect("first load should succeed");
 
     // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
-    let err = unsafe { registry.load(&dylib_path) }
-        .expect_err("second load should fail with DuplicateName");
+    let err = unsafe { registry.load(&dylib_path) }.expect_err("second load should fail with DuplicateName");
 
     assert!(
         matches!(err, DylibError::DuplicateName { .. }),
@@ -271,9 +256,7 @@ fn test_unload() {
     // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
     unsafe { registry.load(&dylib_path) }.expect("load should succeed");
 
-    registry
-        .unload("test_plugin")
-        .expect("unload should succeed");
+    registry.unload("test_plugin").expect("unload should succeed");
 
     assert_eq!(registry.loaded_libraries().count(), 0);
 
@@ -351,8 +334,7 @@ fn test_reload() {
     unsafe { registry.load(&dylib_path) }.expect("initial load should succeed");
 
     // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
-    let meta =
-        unsafe { registry.reload("test_plugin", &dylib_path) }.expect("reload should succeed");
+    let meta = unsafe { registry.reload("test_plugin", &dylib_path) }.expect("reload should succeed");
 
     assert_eq!(meta.metadata().name, "test_plugin");
     assert_eq!(meta.metadata().version, "0.1.0");
@@ -385,8 +367,7 @@ fn test_reload_failure_keeps_old_library() {
     );
 
     // SAFETY: `bad_path` is a fixture this workspace built from trusted `export_plugin!` code.
-    let err = unsafe { registry.reload("test_plugin", &bad_path) }
-        .expect_err("reload should reject invalid candidate");
+    let err = unsafe { registry.reload("test_plugin", &bad_path) }.expect_err("reload should reject invalid candidate");
     assert!(
         matches!(err, DylibError::SymbolNotFound { .. }),
         "expected SymbolNotFound, got: {:?}",
@@ -436,8 +417,8 @@ fn test_reload_rejects_manifest_name_change() {
     unsafe { registry.load(&dylib_path) }.expect("initial load should succeed");
 
     // SAFETY: `other_path` is a fixture this workspace built from trusted `export_plugin!` code.
-    let err = unsafe { registry.reload("test_plugin", &other_path) }
-        .expect_err("reload should reject manifest name changes");
+    let err =
+        unsafe { registry.reload("test_plugin", &other_path) }.expect_err("reload should reject manifest name changes");
 
     assert!(
         matches!(
@@ -514,10 +495,9 @@ fn test_symbol_value_present_absent_and_unknown() {
     // A present function symbol resolves to `Some` and is callable through the
     // returned pointer.
     // SAFETY: `add` is exported by the fixture as `extern "C" fn(i32, i32) -> i32`.
-    let add =
-        unsafe { registry.symbol_value::<extern "C" fn(i32, i32) -> i32>("test_plugin", b"add\0") }
-            .expect("symbol_value must not error for a loaded plugin")
-            .expect("`add` should be present");
+    let add = unsafe { registry.symbol_value::<extern "C" fn(i32, i32) -> i32>("test_plugin", b"add\0") }
+        .expect("symbol_value must not error for a loaded plugin")
+        .expect("`add` should be present");
     assert_eq!(add(2, 3), 5);
 
     // An unknown plugin name is a hard error (`NotLoaded`).
@@ -531,10 +511,7 @@ fn test_symbol_value_present_absent_and_unknown() {
     // type claim is never relied on.
     let err = unsafe { registry.symbol_value::<extern "C" fn()>("test_plugin", b"bad\0symbol") }
         .expect_err("a malformed symbol name must not be reported as absent");
-    assert!(
-        matches!(err, DylibError::SymbolLookupFailed { .. }),
-        "got: {err:?}"
-    );
+    assert!(matches!(err, DylibError::SymbolLookupFailed { .. }), "got: {err:?}");
 }
 
 #[test]

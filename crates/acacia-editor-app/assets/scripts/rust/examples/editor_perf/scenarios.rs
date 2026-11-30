@@ -9,13 +9,11 @@ use std::collections::BTreeMap;
 use acacia_app::App;
 use acacia_editor_host::render_coordinator::tick::ProfilerPanelUpdate;
 use acacia_editor_host::viewport_input::DragMode;
-use acacia_profiler::{
-    FrameDetail, FrameSummary, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming,
-};
+use acacia_profiler::{FrameDetail, FrameSummary, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming};
 use acacia_ui_api::UiElementId;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent,
-    WindowWheel, WindowWheelPhase, WindowWheelUnit,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent, WindowWheel, WindowWheelPhase,
+    WindowWheelUnit,
 };
 
 use crate::measure::Frame;
@@ -68,22 +66,12 @@ pub struct Measured {
 
 /// Run `scenario` for `frames` frames on `rig`, calling `each_frame` before
 /// each frame's update, and measure them.
-pub fn measure(
-    rig: &mut Rig,
-    scenario: Scenario,
-    frames: usize,
-    each_frame: &mut dyn FnMut(&mut App),
-) -> Measured {
+pub fn measure(rig: &mut Rig, scenario: Scenario, frames: usize, each_frame: &mut dyn FnMut(&mut App)) -> Measured {
     run(rig, scenario, frames, each_frame, true)
 }
 
 /// Run the same input and correctness assertions without schedule timings.
-pub fn exercise(
-    rig: &mut Rig,
-    scenario: Scenario,
-    frames: usize,
-    each_frame: &mut dyn FnMut(&mut App),
-) -> Measured {
+pub fn exercise(rig: &mut Rig, scenario: Scenario, frames: usize, each_frame: &mut dyn FnMut(&mut App)) -> Measured {
     run(rig, scenario, frames, each_frame, false)
 }
 
@@ -202,8 +190,8 @@ impl Script {
                 Script::Inspector {
                     over: rig.point("inspector-fields"),
                     field: {
-                        let (key, element) = position_field(rig)
-                            .expect("the Inspector shows the selected node's position");
+                        let (key, element) =
+                            position_field(rig).expect("the Inspector shows the selected node's position");
                         (key, rig.center(element))
                     },
                     frames,
@@ -234,28 +222,16 @@ impl Script {
                     center[0] + ORBIT_RADIUS * turn.cos() - ORBIT_RADIUS,
                     center[1] + ORBIT_RADIUS * turn.sin(),
                 ];
-                let held: &[&str] = if index == 0 || last {
-                    &[]
-                } else {
-                    &["LeftButton"]
-                };
+                let held: &[&str] = if index == 0 || last { &[] } else { &["LeftButton"] };
                 pointer(app, at, held);
                 if last {
                     keys(app, &[("AltLeft", false)]);
                 }
             }
-            Script::Inspector {
-                over,
-                field,
-                frames,
-            } => {
+            Script::Inspector { over, field, frames } => {
                 let scroll = (frames - REST_FRAMES - EDIT_FRAMES - COMMIT_FRAMES) / 2;
                 if index < 2 * scroll {
-                    let lines = if index < scroll {
-                        -SCROLL_LINES
-                    } else {
-                        SCROLL_LINES
-                    };
+                    let lines = if index < scroll { -SCROLL_LINES } else { SCROLL_LINES };
                     wheel(app, *over, lines);
                 } else if index >= 2 * scroll + REST_FRAMES {
                     edit(app, field.1, index - 2 * scroll - REST_FRAMES);
@@ -280,19 +256,12 @@ impl Script {
                 .thread
                 .handle()
                 .with_services(|services| services.viewport_input().borrow().drag_mode());
-            assert_eq!(
-                mode,
-                Some(Some(DragMode::Orbit)),
-                "Alt and a left drag orbit"
-            );
+            assert_eq!(mode, Some(Some(DragMode::Orbit)), "Alt and a left drag orbit");
         }
     }
 
     fn finish(&self, rig: &Rig) {
-        if let Script::Inspector {
-            field: (key, _), ..
-        } = self
-        {
+        if let Script::Inspector { field: (key, _), .. } = self {
             let value = inspector_row(rig, key).map(|row| row.value_x);
             assert_eq!(value.as_deref(), Some("2.500"), "the typed value committed");
         }
@@ -317,12 +286,10 @@ fn edit(app: &mut App, at: [f32; 2], step: usize) {
         ),
         4..=6 => {
             let typed = ["2", ".", "5"][step - 4];
-            app.world
-                .resource_mut::<WindowInputFrames>()
-                .ingest(&WindowEvent {
-                    id: PRIMARY_WINDOW_ID,
-                    kind: WindowEventKind::Text(WindowTextEvent::Committed(typed.into())),
-                });
+            app.world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
+                id: PRIMARY_WINDOW_ID,
+                kind: WindowEventKind::Text(WindowTextEvent::Committed(typed.into())),
+            });
         }
         7 => keys(app, &[("Enter", true)]),
         8 => keys(app, &[("Enter", false)]),
@@ -421,29 +388,15 @@ fn position_field(rig: &Rig) -> Option<(String, UiElementId)> {
 fn inspector_rows(rig: &Rig) -> Vec<acacia_editor::presentation::inspector::InspectorRow> {
     let snapshot = rig.thread.handle().read();
     let structure =
-        acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(
-            &snapshot.snapshot,
-        );
-    acacia_editor::presentation::inspector::InspectorPanel::from_snapshot(
-        &snapshot.snapshot,
-        &structure,
-    )
-    .rows
+        acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(&snapshot.snapshot);
+    acacia_editor::presentation::inspector::InspectorPanel::from_snapshot(&snapshot.snapshot, &structure).rows
 }
 
-fn inspector_row_by_field(
-    rig: &Rig,
-    field_key: &str,
-) -> Option<acacia_editor::presentation::inspector::InspectorRow> {
-    inspector_rows(rig)
-        .into_iter()
-        .find(|row| row.field_key == field_key)
+fn inspector_row_by_field(rig: &Rig, field_key: &str) -> Option<acacia_editor::presentation::inspector::InspectorRow> {
+    inspector_rows(rig).into_iter().find(|row| row.field_key == field_key)
 }
 
-fn inspector_row(
-    rig: &Rig,
-    key: &str,
-) -> Option<acacia_editor::presentation::inspector::InspectorRow> {
+fn inspector_row(rig: &Rig, key: &str) -> Option<acacia_editor::presentation::inspector::InspectorRow> {
     inspector_rows(rig).into_iter().find(|row| row.key == key)
 }
 

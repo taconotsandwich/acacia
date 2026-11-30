@@ -28,8 +28,8 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interpolation::buffer::SamplingParams;
 use acacia_net::replication::{NetworkEntityMappings, NetworkEntityRegistry, ReplicationPlugin};
 use acacia_net::{
-    ChannelKind, ConnectionId, Interpolated, InterpolationConfig, InterpolationPlugin, NetPlugin,
-    NetworkSession, RenderClock, Replicated, SnapshotBuffer,
+    ChannelKind, ConnectionId, Interpolated, InterpolationConfig, InterpolationPlugin, NetPlugin, NetworkSession,
+    RenderClock, Replicated, SnapshotBuffer,
 };
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -69,9 +69,7 @@ impl Position {
         Vec3::new(self.xyz[0], self.xyz[1], self.xyz[2])
     }
     fn from_vec(v: Vec3) -> Self {
-        Self {
-            xyz: [v.x, v.y, v.z],
-        }
+        Self { xyz: [v.x, v.y, v.z] }
     }
 }
 
@@ -168,12 +166,7 @@ fn make_client(fabric: &LoopbackFabric, port: u16) -> App {
     app
 }
 
-fn pump_until(
-    server: &mut App,
-    client: &mut App,
-    mut cond: impl FnMut(&App, &App) -> bool,
-    max_iters: usize,
-) -> bool {
+fn pump_until(server: &mut App, client: &mut App, mut cond: impl FnMut(&App, &App) -> bool, max_iters: usize) -> bool {
     for _ in 0..max_iters {
         server.update();
         client.update();
@@ -185,10 +178,7 @@ fn pump_until(
 }
 
 fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Option<Entity> {
-    let network_id = server
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .id_for(server_entity)?;
+    let network_id = server.world.resource::<NetworkEntityRegistry>().id_for(server_entity)?;
     let peer = client
         .world
         .resource::<NetworkSession>()

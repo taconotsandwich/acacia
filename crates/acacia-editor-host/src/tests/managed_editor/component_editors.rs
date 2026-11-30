@@ -14,10 +14,9 @@ fn hook_requests_carry_the_component_values_as_json() {
         component_type: "script://GameAssembly/Game.Turret",
         values: &values,
     };
-    let request: serde_json::Value = serde_json::from_str(
-        &request_json(ComponentEditorHook::Validate { changed: "Offset" }, &target).unwrap(),
-    )
-    .unwrap();
+    let request: serde_json::Value =
+        serde_json::from_str(&request_json(ComponentEditorHook::Validate { changed: "Offset" }, &target).unwrap())
+            .unwrap();
     assert_eq!(
         request,
         serde_json::json!({
@@ -36,9 +35,7 @@ fn hook_requests_carry_the_component_values_as_json() {
 #[test]
 fn replies_become_edits_and_an_optional_refusal() {
     assert_eq!(
-        parse_reply(
-            r#"{"edits":[{"path":"Damping","value":"100"}],"refusal":{"message":"Capped.","fixed":true}}"#
-        ),
+        parse_reply(r#"{"edits":[{"path":"Damping","value":"100"}],"refusal":{"message":"Capped.","fixed":true}}"#),
         Ok(ComponentEditorOutcome {
             edits: vec![ComponentFieldEdit {
                 path: "Damping".into(),
@@ -69,16 +66,11 @@ fn frame_bounds_replies_carry_a_box_or_none() {
         values: &Table::new(),
     };
     let request: serde_json::Value =
-        serde_json::from_str(&request_json(ComponentEditorHook::FrameBounds, &target).unwrap())
-            .unwrap();
+        serde_json::from_str(&request_json(ComponentEditorHook::FrameBounds, &target).unwrap()).unwrap();
     assert_eq!(request["hook"], "frameBounds");
     assert!(request["changed"].is_null());
 
-    let reply = |bounds: &str| {
-        parse_reply(&format!(
-            r#"{{"edits":[],"refusal":null,"frameBounds":{bounds}}}"#
-        ))
-    };
+    let reply = |bounds: &str| parse_reply(&format!(r#"{{"edits":[],"refusal":null,"frameBounds":{bounds}}}"#));
     assert_eq!(
         reply(r#"{"center":[1,2.5,-3],"extents":[0.5,0,2]}"#),
         Ok(ComponentEditorOutcome {
@@ -144,20 +136,12 @@ fn section_layouts_become_the_guis_of_the_sections_in_order() {
             },
         ])
     );
-    let parsed: Vec<SectionLayout> = serde_json::from_str(
-        r#"[{"id":"x","document":null,"defaultFields":"before","instance":3}]"#,
-    )
-    .unwrap();
+    let parsed: Vec<SectionLayout> =
+        serde_json::from_str(r#"[{"id":"x","document":null,"defaultFields":"before","instance":3}]"#).unwrap();
     assert_eq!(parsed[0].default_fields.as_deref(), Some("before"));
     assert!(section_guis(&sections[..1], Vec::new()).is_err());
     assert!(section_guis(&sections[..1], vec![layout("other".into(), None, None)]).is_err());
-    assert!(
-        section_guis(
-            &sections[..1],
-            vec![layout(sections[0].id(), None, Some("beside"))]
-        )
-        .is_err()
-    );
+    assert!(section_guis(&sections[..1], vec![layout(sections[0].id(), None, Some("beside"))]).is_err());
 }
 
 #[test]
@@ -176,8 +160,7 @@ fn section_requests_carry_the_field_a_drawer_draws() {
         }),
         ..editor.clone()
     };
-    let request: serde_json::Value =
-        serde_json::from_str(&section_request_json(&[editor, drawn]).unwrap()).unwrap();
+    let request: serde_json::Value = serde_json::from_str(&section_request_json(&[editor, drawn]).unwrap()).unwrap();
     assert_eq!(
         request,
         serde_json::json!([

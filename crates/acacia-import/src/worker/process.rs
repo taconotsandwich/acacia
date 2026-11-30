@@ -6,15 +6,12 @@ use std::time::{Duration, Instant};
 
 use crate::ImportPreparationControl;
 use acacia_asset::{
-    ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
-    Sha256Digest,
+    ImportProgressSink, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse, Sha256Digest,
 };
 use acacia_import_protocol::{SessionToken, WorkerInitialization};
 use uuid::Uuid;
 
-use super::containment::{
-    ProcessContainment, ProcessSpawnStage, child_has_exited, wait_error_means_reaped,
-};
+use super::containment::{ProcessContainment, ProcessSpawnStage, child_has_exited, wait_error_means_reaped};
 use super::executable::validate_worker_executable;
 use super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};
 use super::process_retirement::ProcessRetirement;
@@ -93,18 +90,15 @@ impl WorkerProcess {
     ) -> Result<(Self, ImporterCatalog, WorkerLaunchIdentity), WorkerStartupError> {
         control.check()?;
         let requested_executable = executable.to_path_buf();
-        let executable =
-            validate_worker_executable(requested_executable.clone()).map_err(|error| {
-                WorkerStartupError::InvalidExecutable {
-                    path: requested_executable,
-                    message: error.to_string(),
-                }
-            })?;
-        let sha256 = acacia_asset::hash_file(&executable).map_err(|source| {
-            WorkerStartupError::HashExecutable {
-                path: executable.clone(),
-                source,
+        let executable = validate_worker_executable(requested_executable.clone()).map_err(|error| {
+            WorkerStartupError::InvalidExecutable {
+                path: requested_executable,
+                message: error.to_string(),
             }
+        })?;
+        let sha256 = acacia_asset::hash_file(&executable).map_err(|source| WorkerStartupError::HashExecutable {
+            path: executable.clone(),
+            source,
         })?;
         if let Some(expected) = expected
             && sha256 != expected.sha256
@@ -178,11 +172,8 @@ impl WorkerProcess {
                     retirement.finish_failure(error, Instant::now() + CLEANUP_TIMEOUT),
                 ));
             }
-            match startup_rx.recv_timeout(remaining_until(deadline).min(CANCELLATION_POLL_INTERVAL))
-            {
-                Err(mpsc::RecvTimeoutError::Timeout)
-                    if Instant::now() < deadline || control.check().is_err() =>
-                {
+            match startup_rx.recv_timeout(remaining_until(deadline).min(CANCELLATION_POLL_INTERVAL)) {
+                Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() < deadline || control.check().is_err() => {
                     continue;
                 }
                 result => break result,
@@ -262,22 +253,15 @@ impl WorkerProcess {
         loop {
             self.control.check().map_err(InvocationError::Process)?;
             if importer_id == "video" && progress.is_cancelled() {
-                let end =
-                    *cancel_deadline.get_or_insert_with(|| Instant::now() + REQUEST_CANCEL_GRACE);
+                let end = *cancel_deadline.get_or_insert_with(|| Instant::now() + REQUEST_CANCEL_GRACE);
                 if Instant::now() >= end {
-                    let error = acacia_process_supervisor::check_cancellation(
-                        "import request",
-                        None,
-                        &|| true,
-                    )
-                    .expect_err("cancellation was requested");
+                    let error = acacia_process_supervisor::check_cancellation("import request", None, &|| true)
+                        .expect_err("cancellation was requested");
                     return Err(InvocationError::RequestCanceled(error));
                 }
             }
             if Instant::now() >= deadline {
-                return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
-                    timeout,
-                }));
+                return Err(InvocationError::Transport(WorkerTransportError::TimedOut { timeout }));
             }
             if !cancellation_sent
                 && progress.is_cancelled()
@@ -306,15 +290,11 @@ impl WorkerProcess {
                 Err(mpsc::RecvTimeoutError::Timeout) => {
                     self.control.check().map_err(InvocationError::Process)?;
                     if Instant::now() >= deadline {
-                        return Err(InvocationError::Transport(WorkerTransportError::TimedOut {
-                            timeout,
-                        }));
+                        return Err(InvocationError::Transport(WorkerTransportError::TimedOut { timeout }));
                     }
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err(InvocationError::Transport(
-                        WorkerTransportError::DriverStopped,
-                    ));
+                    return Err(InvocationError::Transport(WorkerTransportError::DriverStopped));
                 }
             }
         }
@@ -444,9 +424,7 @@ struct ProcessState {
 }
 
 fn terminate_shared_process(process: &SharedProcess) {
-    let mut process = process
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut process = process.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if process.termination_requested {
         return;
     }
@@ -466,9 +444,7 @@ fn terminate_child(child: &mut Child, containment: &ProcessContainment) {
 }
 
 fn has_exited_shared(process: &SharedProcess) -> std::io::Result<bool> {
-    let mut process = process
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut process = process.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     child_has_exited(&mut process.child)
 }
 
@@ -523,8 +499,7 @@ fn finish_reaping(process: &SharedProcess, command: ReapCommand, deadline: Insta
                 outcome = Err("import worker protocol driver panicked during cleanup".into());
             }
         } else {
-            outcome =
-                Err("import worker protocol driver retained a pipe after cleanup deadline".into());
+            outcome = Err("import worker protocol driver retained a pipe after cleanup deadline".into());
         }
     }
     command.retirement.complete(outcome);
@@ -533,9 +508,7 @@ fn finish_reaping(process: &SharedProcess, command: ReapCommand, deadline: Insta
 fn reap_shared_process_until(process: &SharedProcess, deadline: Instant) -> Result<(), String> {
     let mut reaped = false;
     loop {
-        let mut state = process
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut state = process.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if !reaped {
             match child_has_exited(&mut state.child) {
                 Ok(true) => match state.child.wait() {

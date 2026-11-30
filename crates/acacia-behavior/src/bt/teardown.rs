@@ -54,10 +54,7 @@ impl BtRegionRuntime {
             Action::AbortChildren { node, index } => {
                 if index < self.node(node).children.len() {
                     let child = self.node(node).children[index];
-                    self.push(Action::AbortChildren {
-                        node,
-                        index: index + 1,
-                    });
+                    self.push(Action::AbortChildren { node, index: index + 1 });
                     self.push(Action::Abort { node: child });
                 }
                 None

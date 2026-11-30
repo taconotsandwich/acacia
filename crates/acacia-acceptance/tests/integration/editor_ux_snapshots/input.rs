@@ -11,10 +11,8 @@ fn input_route_validation_snapshot() {
         ),
         dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute").with_argument(
-                "route",
-                "Acacia.Editor.EditorApplication.SendPointer".into()
-            ),
+            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
+                .with_argument("route", "Acacia.Editor.EditorApplication.SendPointer".into()),
         ),
     ]);
     let no_backend = json!([
@@ -59,10 +57,7 @@ fn input_route_validation_snapshot() {
     ]);
 
     let mut backend_host = SnapshotEditor::new();
-    backend_host
-        .session
-        .install_play_backend(SnapshotInputBackend)
-        .unwrap();
+    backend_host.session.install_play_backend(SnapshotInputBackend).unwrap();
     let with_backend = json!([
         {
             "case": "keyboard input list accepted",
@@ -119,8 +114,5 @@ fn input_route_validation_snapshot() {
         "withBackend": with_backend,
     });
 
-    assert_ux_snapshot(
-        "input_route_validation_snapshot",
-        normalize_snapshot(snapshot, None),
-    );
+    assert_ux_snapshot("input_route_validation_snapshot", normalize_snapshot(snapshot, None));
 }

@@ -18,10 +18,7 @@ pub fn stream_creation_timeout(device: &cpal::Device) -> Option<std::time::Durat
             target_os = "netbsd"
         )
     ))]
-    if matches!(
-        device.as_inner(),
-        cpal::platform::DeviceInner::PulseAudio(_)
-    ) {
+    if matches!(device.as_inner(), cpal::platform::DeviceInner::PulseAudio(_)) {
         return Some(std::time::Duration::from_secs(2));
     }
     let _ = device;
@@ -147,10 +144,8 @@ impl AudioBackend {
                     input: compiled,
                     output: compiled,
                     server_controls_rate_and_buffer: compiled && backend == Self::Jack,
-                    shared_duplex_rate_and_buffer: compiled
-                        && matches!(backend, Self::Asio | Self::Jack),
-                    external_port_routing: compiled
-                        && matches!(backend, Self::Jack | Self::PipeWire),
+                    shared_duplex_rate_and_buffer: compiled && matches!(backend, Self::Asio | Self::Jack),
+                    external_port_routing: compiled && matches!(backend, Self::Jack | Self::PipeWire),
                 }
             })
             .collect()
@@ -166,11 +161,9 @@ impl AudioBackend {
 impl crate::AudioConfig {
     pub(crate) fn default_output_config(&self) -> Self {
         Self {
-            output_backend: self.output_backend.or_else(|| {
-                self.output_device
-                    .as_deref()
-                    .and_then(AudioBackend::from_device_id)
-            }),
+            output_backend: self
+                .output_backend
+                .or_else(|| self.output_device.as_deref().and_then(AudioBackend::from_device_id)),
             output_device: None,
             ..self.clone()
         }
@@ -183,10 +176,7 @@ pub fn web_error() -> AudioError {
 }
 
 #[cfg(any(test, target_arch = "wasm32"))]
-pub fn validate_web_output(
-    backend: Option<AudioBackend>,
-    device: Option<&str>,
-) -> Result<(), AudioError> {
+pub fn validate_web_output(backend: Option<AudioBackend>, device: Option<&str>) -> Result<(), AudioError> {
     if backend.is_some_and(|backend| backend != AudioBackend::WebAudio) {
         return Err(AudioError::Device(
             "only the webaudio backend is available in a browser".into(),
@@ -216,31 +206,22 @@ impl TryFrom<u8> for AudioBackend {
 pub fn host_for(backend: Option<AudioBackend>, device: Option<&str>) -> Result<cpal::Host, String> {
     use std::str::FromStr;
     if let Some(backend) = backend {
-        backend
-            .validate_device(device)
-            .map_err(|error| error.to_string())?;
+        backend.validate_device(device).map_err(|error| error.to_string())?;
     }
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    if backend.or_else(|| device.and_then(AudioBackend::from_device_id))
-        == Some(AudioBackend::Phase)
-    {
-        return Err(
-            "PHASE provides output only; select an input-capable backend for capture".into(),
-        );
+    if backend.or_else(|| device.and_then(AudioBackend::from_device_id)) == Some(AudioBackend::Phase) {
+        return Err("PHASE provides output only; select an input-capable backend for capture".into());
     }
     let device_host = device
-        .map(|id| {
-            cpal::DeviceId::from_str(id).map_err(|error| format!("audio device {id:?}: {error}"))
-        })
+        .map(|id| cpal::DeviceId::from_str(id).map_err(|error| format!("audio device {id:?}: {error}")))
         .transpose()?
         .map(|id| id.host());
     let host = match backend {
-        Some(backend) => Some(backend.host_id().ok_or_else(|| {
-            format!(
-                "audio backend {} is not compiled for this target",
-                backend.id()
-            )
-        })?),
+        Some(backend) => Some(
+            backend
+                .host_id()
+                .ok_or_else(|| format!("audio backend {} is not compiled for this target", backend.id()))?,
+        ),
         None => device_host,
     };
     match host {

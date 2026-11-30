@@ -11,11 +11,7 @@ impl LiveRouteServices for EditorServices {
             .request_navmesh_bake(&mut self.session.borrow_mut(), bake)
     }
 
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, String> {
+    fn managed_tool_query(&self, callback: &str, request: &EditorHostRequest) -> Result<EditorHostValue, String> {
         crate::managed_editor::tool_query(callback, request).map_err(|error| error.to_string())
     }
 

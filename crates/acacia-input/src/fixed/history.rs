@@ -63,25 +63,14 @@ pub(crate) fn sample(
     if let Some(latest) = history.back() {
         cursor.last_frame = cursor.last_frame.max(latest.frame);
     }
-    FixedFrameSample {
-        tick,
-        actions,
-        overrun,
-    }
+    FixedFrameSample { tick, actions, overrun }
 }
 
-fn sample_action(
-    history: &VecDeque<FixedFrameRecord>,
-    last_frame: u64,
-    action: ActionId,
-) -> FixedActionSample {
-    let latest = history.iter().rev().find_map(|frame| {
-        frame
-            .actions
-            .iter()
-            .rev()
-            .find(|record| record.action == action)
-    });
+fn sample_action(history: &VecDeque<FixedFrameRecord>, last_frame: u64, action: ActionId) -> FixedActionSample {
+    let latest = history
+        .iter()
+        .rev()
+        .find_map(|frame| frame.actions.iter().rev().find(|record| record.action == action));
     let Some(latest) = latest else {
         return FixedActionSample {
             action,
@@ -129,11 +118,7 @@ fn sample_action(
     }
     button.was_pressed = button.press_count > 0;
     button.is_pressed = latest.active && latest.pressed && (!latest.is_delta || updated);
-    FixedActionSample {
-        action,
-        value,
-        button,
-    }
+    FixedActionSample { action, value, button }
 }
 
 fn add_delta(total: &mut ActionValue, value: &ActionValue) {

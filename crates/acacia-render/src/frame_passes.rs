@@ -29,11 +29,7 @@ impl FrameRenderGraph {
     }
 }
 
-fn for_each_frame_pipeline(
-    world: &World,
-    live: &RenderPipeline,
-    mut visit: impl FnMut(&RenderPipeline),
-) {
+fn for_each_frame_pipeline(world: &World, live: &RenderPipeline, mut visit: impl FnMut(&RenderPipeline)) {
     visit(live);
     if let Some(renderers) = world.get_resource::<CameraRenderers>() {
         for pipeline in renderers.pipelines() {
@@ -58,22 +54,12 @@ pub fn frame_schedules_feature(world: &World, id: &str) -> bool {
 /// Build the frame passes of the live pipeline, then of each camera
 /// renderer's and camera kind's pipeline, and run them. Of the features
 /// with one id, the first builds its frame passes.
-pub(crate) fn run_frame_passes(
-    world: &mut World,
-    frame_target: &FrameTarget,
-    target_settings: &RenderTargetSettings,
-) {
-    let mut frame_graph = world
-        .remove_resource::<FrameRenderGraph>()
-        .unwrap_or_default();
+pub(crate) fn run_frame_passes(world: &mut World, frame_target: &FrameTarget, target_settings: &RenderTargetSettings) {
+    let mut frame_graph = world.remove_resource::<FrameRenderGraph>().unwrap_or_default();
     let graph = &mut frame_graph.0;
     graph.clear();
     let (width, height) = (frame_target.width.max(1), frame_target.height.max(1));
-    configure_graph_extents(
-        graph,
-        CameraViewport::FULL.pixel_rect(width, height),
-        target_settings,
-    );
+    configure_graph_extents(graph, CameraViewport::FULL.pixel_rect(width, height), target_settings);
     graph.set_sample_count(1);
     graph.set_color_load();
     graph.set_depth_clear(true);

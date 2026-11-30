@@ -106,8 +106,7 @@ pub unsafe extern "C" fn acacia_node_tags_change(
     };
     write_world(|world| {
         let entity = entity.into();
-        let pending =
-            script_commands::is_deferred() && script_commands::is_pending_node_root(world, entity);
+        let pending = script_commands::is_deferred() && script_commands::is_pending_node_root(world, entity);
         if !pending && let Err(error) = target(world, entity) {
             return error;
         }
@@ -134,11 +133,7 @@ pub unsafe extern "C" fn acacia_node_tags_change(
 /// `out` points to `capacity` writable bytes, or is null for a sizing request.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_tags_get(
-    entity: FfiEntity,
-    out: *mut u8,
-    capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_node_tags_get(entity: FfiEntity, out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: C# passes `out` as `capacity` writable bytes, or null to query the length.
     let out = match unsafe { query_out_slice(out, capacity) } {
         Ok(out) => out,
@@ -161,11 +156,7 @@ pub unsafe extern "C" fn acacia_node_tags_get(
             .as_deref()
             .unwrap_or(&Tags::default())
             .iter()
-            .map(|tag| {
-                registry
-                    .name(tag)
-                    .ok_or_else(|| invalid("unregistered tag ID"))
-            })
+            .map(|tag| registry.name(tag).ok_or_else(|| invalid("unregistered tag ID")))
             .collect::<Result<Vec<_>, _>>();
         let Ok(names) = names else {
             return i32::MIN;

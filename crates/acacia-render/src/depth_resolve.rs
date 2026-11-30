@@ -18,18 +18,15 @@ use std::sync::Mutex;
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, ColorTargetState, CommandEncoder,
-    DepthStencilState, FragmentState, LoadOp, Operations, PipelineCompilationOptions,
-    PipelineLayout, PipelineLayoutDescriptor, RenderPassColorAttachment,
-    RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, StoreOp, Texture,
-    TextureViewDescriptor, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, ColorTargetState, CommandEncoder, DepthStencilState, FragmentState, LoadOp,
+    Operations, PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPassColorAttachment,
+    RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
+    ShaderModuleDescriptor, StoreOp, Texture, TextureViewDescriptor, VertexState,
 };
 use acacia_gpu::{
-    Color, ColorWrites, CompareFunction, GpuDevice, GpuError, MultisampleState, PrimitiveState,
-    ShaderArtifactPackage, ShaderStages, StencilState, TextureAspect, TextureFormat,
-    TextureSampleType, TextureViewDimension,
+    Color, ColorWrites, CompareFunction, GpuDevice, GpuError, MultisampleState, PrimitiveState, ShaderArtifactPackage,
+    ShaderStages, StencilState, TextureAspect, TextureFormat, TextureSampleType, TextureViewDimension,
 };
 use acacia_shader::{ShaderVariantCache, VariantKey};
 
@@ -149,12 +146,7 @@ impl DepthResolveGpu {
         Ok(Self {
             packed: None,
             depth: ResolveShader::new(gpu, depth, None, false)?,
-            motion: ResolveShader::new(
-                gpu,
-                motion,
-                Some(TextureSampleType::Float { filterable: false }),
-                false,
-            )?,
+            motion: ResolveShader::new(gpu, motion, Some(TextureSampleType::Float { filterable: false }), false)?,
             companion: ResolveShader::new(gpu, depth, Some(TextureSampleType::Uint), false)?,
             nearest_alpha: ResolveShader::new(
                 gpu,
@@ -179,11 +171,7 @@ impl DepthResolveGpu {
         layers: u32,
     ) -> Result<(), GpuError> {
         let pipeline = self.pipeline(gpu, depth.format, motion.map(|motion| motion.format))?;
-        let resolve = if motion.is_some() {
-            &self.motion
-        } else {
-            &self.depth
-        };
+        let resolve = if motion.is_some() { &self.motion } else { &self.depth };
         for layer in 0..layers {
             let layer_view = |aspect| TextureViewDescriptor {
                 dimension: Some(TextureViewDimension::D2),
@@ -192,9 +180,7 @@ impl DepthResolveGpu {
                 array_layer_count: Some(1),
                 ..Default::default()
             };
-            let depth_source = depth
-                .source
-                .create_view(&layer_view(TextureAspect::DepthOnly));
+            let depth_source = depth.source.create_view(&layer_view(TextureAspect::DepthOnly));
             let motion_views = motion.map(|motion| {
                 (
                     motion.source.create_view(&layer_view(TextureAspect::All)),
@@ -270,23 +256,15 @@ impl DepthResolveGpu {
                 .packed
                 .as_ref()
                 .ok_or_else(|| GpuError::Command("packed carrier resolver unavailable".into()))?
-                .record(
-                    gpu, encoder, depth, source, target, format, kind, model, layers,
-                );
+                .record(gpu, encoder, depth, source, target, format, kind, model, layers);
         }
         let pipeline = self.pipeline(gpu, format, None)?;
-        let model = if format.sample_class(TextureAspect::All)
-            == Some(acacia_gpu::TextureSampleClass::Float)
-        {
-            Some(model.ok_or_else(|| {
-                GpuError::Command("material alpha resolve needs its raw model source".into())
-            })?)
+        let model = if format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float) {
+            Some(model.ok_or_else(|| GpuError::Command("material alpha resolve needs its raw model source".into()))?)
         } else {
             None
         };
-        let resolve = if format.sample_class(TextureAspect::All)
-            == Some(acacia_gpu::TextureSampleClass::Float)
-        {
+        let resolve = if format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float) {
             &self.nearest_alpha
         } else {
             &self.companion
@@ -332,8 +310,7 @@ impl DepthResolveGpu {
                     resolve_target: None,
                     // A float companion keeps the native RGB resolve and overwrites alpha alone.
                     ops: Operations {
-                        load: if format.sample_class(TextureAspect::All)
-                            == Some(acacia_gpu::TextureSampleClass::Float)
+                        load: if format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float)
                         {
                             LoadOp::Load
                         } else {
@@ -363,18 +340,16 @@ impl DepthResolveGpu {
             return Ok(pipeline.clone());
         }
         let is_depth = format.has_depth_aspect();
-        let resolve = if !is_depth
-            && format.sample_class(TextureAspect::All)
-                == Some(acacia_gpu::TextureSampleClass::Float)
-        {
-            &self.nearest_alpha
-        } else if !is_depth {
-            &self.companion
-        } else if motion_format.is_some() {
-            &self.motion
-        } else {
-            &self.depth
-        };
+        let resolve =
+            if !is_depth && format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float) {
+                &self.nearest_alpha
+            } else if !is_depth {
+                &self.companion
+            } else if motion_format.is_some() {
+                &self.motion
+            } else {
+                &self.depth
+            };
         let targets: Vec<_> = motion_format
             .or_else(|| (!is_depth).then_some(format))
             .into_iter()
@@ -383,8 +358,7 @@ impl DepthResolveGpu {
                     format,
                     blend: None,
                     write_mask: if !is_depth
-                        && format.sample_class(TextureAspect::All)
-                            == Some(acacia_gpu::TextureSampleClass::Float)
+                        && format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float)
                     {
                         ColorWrites::ALPHA
                     } else {

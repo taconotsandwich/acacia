@@ -3,8 +3,8 @@ use std::sync::Arc;
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
 use crate::{
-    AnimationCurve, BoneTransform, ClipSamplingScratch, ClipSource, InterpolationMode, Keyframe,
-    MorphTrack, PoseBuffer, Skeleton,
+    AnimationCurve, BoneTransform, ClipSamplingScratch, ClipSource, InterpolationMode, Keyframe, MorphTrack,
+    PoseBuffer, Skeleton,
 };
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
@@ -68,10 +68,7 @@ fn fixture(mode: InterpolationMode) -> (Arc<Skeleton>, AnimationClip3D) {
         translations: vector,
         rotations: rotation,
     });
-    (
-        Arc::new(skeleton),
-        clip.compressed(&Default::default()).unwrap(),
-    )
+    (Arc::new(skeleton), clip.compressed(&Default::default()).unwrap())
 }
 
 #[test]
@@ -120,17 +117,11 @@ fn runtime_streams_only_requested_segments_and_matches_resident_sampling() {
                 let time = ((sample * 179) % 1024) as f32 / 64.0 - 4.0;
                 let wrapped = source.wrap_time(time);
                 let reference = index.at(wrapped).unwrap();
-                let segment = baked
-                    .segments
-                    .iter()
-                    .find(|s| s.id == reference.id)
-                    .unwrap();
+                let segment = baked.segments.iter().find(|s| s.id == reference.id).unwrap();
                 drop(server.load_from_bytes::<ClipSegment>(segment.id, &segment.bytes));
                 scratch.streams.begin_frame();
                 let loaded = ClipSource::from(id).resolve(&server, AssetId::NIL).unwrap();
-                loaded
-                    .sample(&skeleton, time, &mut actual, &mut scratch)
-                    .unwrap();
+                loaded.sample(&skeleton, time, &mut actual, &mut scratch).unwrap();
                 source.sample(time, &skeleton, &mut expected).unwrap();
                 assert_eq!(
                     actual.transforms, expected.transforms,
@@ -149,9 +140,7 @@ fn runtime_streams_only_requested_segments_and_matches_resident_sampling() {
                 );
                 assert!(
                     tracks.tracks().bones[0].translations.len()
-                        < source.tracks.resident().unwrap().bones[0]
-                            .translations
-                            .len()
+                        < source.tracks.resident().unwrap().bones[0].translations.len()
                 );
                 let delta = loaded.root_motion_delta(time - 8.25, time).unwrap();
                 let expected_delta = source.root_motion_delta(time - 8.25, time);
@@ -173,9 +162,7 @@ fn segment_loader_rejects_corruption_and_manifest_mismatches() {
     let loader = ClipSegmentLoader;
     for end in 0..bytes.len() {
         assert!(
-            loader
-                .load(&bytes[..end], &mut LoadContext::new(id))
-                .is_err(),
+            loader.load(&bytes[..end], &mut LoadContext::new(id)).is_err(),
             "prefix {end}"
         );
     }
@@ -190,10 +177,7 @@ fn segment_loader_rejects_corruption_and_manifest_mismatches() {
         }
         assert!(
             loader
-                .load(
-                    &crate::asset_codec::encode(&bad).unwrap(),
-                    &mut LoadContext::new(id)
-                )
+                .load(&crate::asset_codec::encode(&bad).unwrap(), &mut LoadContext::new(id))
                 .is_err()
         );
     }
@@ -210,10 +194,7 @@ fn segment_loader_rejects_corruption_and_manifest_mismatches() {
     bad.version += 1;
     assert!(
         AnimationClipLoader3D
-            .load(
-                &crate::asset_codec::encode(&bad).unwrap(),
-                &mut LoadContext::new(id)
-            )
+            .load(&crate::asset_codec::encode(&bad).unwrap(), &mut LoadContext::new(id))
             .is_err()
     );
     for seconds in [0.0, -1.0, f32::NAN, f32::INFINITY, f32::MIN_POSITIVE] {
@@ -232,17 +213,11 @@ fn sampling_refuses_a_different_payload_with_the_same_asset_id() {
     server.register_loader(AnimationClipLoader3D);
     server.register_loader(ClipSegmentLoader);
     let _clip = crate::test_assets::load(&mut server, id, &baked.clip);
-    let _wrong =
-        server.load_from_bytes::<ClipSegment>(baked.segments[0].id, &baked.segments[1].bytes);
+    let _wrong = server.load_from_bytes::<ClipSegment>(baked.segments[0].id, &baked.segments[1].bytes);
     let loaded = ClipSource::from(id).resolve(&server, AssetId::NIL).unwrap();
     let mut pose = PoseBuffer::from_rest_pose(&skeleton);
     let error = loaded
-        .sample(
-            &skeleton,
-            0.5,
-            &mut pose,
-            &mut ClipSamplingScratch::default(),
-        )
+        .sample(&skeleton, 0.5, &mut pose, &mut ClipSamplingScratch::default())
         .unwrap_err();
     assert!(error.to_string().contains("does not match"));
 }

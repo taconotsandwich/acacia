@@ -38,16 +38,10 @@ impl Gameplay {
             None,
         );
         let bundle = project.join("builds/web/dev/bundle");
-        assert!(
-            bundle.join("index.html").is_file(),
-            "compiled browser bundle"
-        );
+        assert!(bundle.join("index.html").is_file(), "compiled browser bundle");
         let mut wasm = Vec::new();
         collect_wasm(workspace, &bundle, &mut wasm);
-        assert!(
-            wasm.len() >= 2,
-            "browser must contain engine and .NET WebAssembly"
-        );
+        assert!(wasm.len() >= 2, "browser must contain engine and .NET WebAssembly");
         let server = serve_isolated(&bundle);
         Self {
             bundle,
@@ -57,14 +51,7 @@ impl Gameplay {
         }
     }
 
-    pub(super) fn verify(
-        &self,
-        workspace: &Path,
-        logs: &Path,
-        engine: &str,
-        variant: &str,
-        image: &str,
-    ) -> Value {
+    pub(super) fn verify(&self, workspace: &Path, logs: &Path, engine: &str, variant: &str, image: &str) -> Value {
         let logs = logs.join(format!("{variant}-gameplay"));
         fs::create_dir_all(&logs).unwrap();
         let server = Container::new(
@@ -133,10 +120,8 @@ impl Gameplay {
         );
 
         let url = format!("{origin}/?ticket={endpoint}/ticket&socket=wss://{socket}/acacia");
-        let mut observer =
-            browser::Browser::open(&logs, "observer", &format!("{url}&observer=true"));
-        let mut primary =
-            browser::Browser::open(&logs, "primary", &format!("{url}&observer=false"));
+        let mut observer = browser::Browser::open(&logs, "observer", &format!("{url}&observer=true"));
+        let mut primary = browser::Browser::open(&logs, "primary", &format!("{url}&observer=false"));
         let quic = Container::new(engine, format!("{}-quic", server.name), &logs);
         let role = if variant == "rust" {
             "runtime-native-client"
@@ -167,14 +152,8 @@ impl Gameplay {
         .into_iter()
         .map(OsString::from)
         .collect();
-        let mut client = ProcessGuard::spawn_with_args(
-            Path::new(engine),
-            &arguments,
-            workspace,
-            &logs,
-            "quic-client",
-            &[],
-        );
+        let mut client =
+            ProcessGuard::spawn_with_args(Path::new(engine), &arguments, workspace, &logs, "quic-client", &[]);
         let primary_result = primary.finish(false);
         let observer_result = observer.finish(true);
         assert!(
@@ -193,11 +172,7 @@ impl Gameplay {
         );
         drop(primary);
         drop(observer);
-        output(
-            workspace,
-            engine,
-            &["kill", "--signal", "TERM", &server.name],
-        );
+        output(workspace, engine, &["kill", "--signal", "TERM", &server.name]);
         let mut stopped = ProcessGuard::spawn_with_args(
             Path::new(engine),
             &["wait".into(), server.name.clone().into()],
@@ -232,21 +207,10 @@ fn collect_wasm(workspace: &Path, directory: &Path, hashes: &mut Vec<String>) {
         let path = entry.unwrap().path();
         if path.is_dir() {
             collect_wasm(workspace, &path, hashes);
-        } else if path
-            .extension()
-            .is_some_and(|extension| extension == "wasm")
-        {
+        } else if path.extension().is_some_and(|extension| extension == "wasm") {
             let bytes = fs::read(&path).unwrap();
-            assert!(
-                bytes.starts_with(b"\0asm"),
-                "valid WebAssembly: {}",
-                path.display()
-            );
-            hashes.push(output(
-                workspace,
-                "sha256sum",
-                &["--", path.to_str().unwrap()],
-            ));
+            assert!(bytes.starts_with(b"\0asm"), "valid WebAssembly: {}", path.display());
+            hashes.push(output(workspace, "sha256sum", &["--", path.to_str().unwrap()]));
         }
     }
     hashes.sort();
@@ -300,9 +264,7 @@ impl<'a> Container<'a> {
 
     fn binding(&self, workspace: &Path, port: &str) -> String {
         let binding = output(workspace, self.engine, &["port", &self.name, port]);
-        let port = binding
-            .strip_prefix("127.0.0.1:")
-            .expect("one loopback container port");
+        let port = binding.strip_prefix("127.0.0.1:").expect("one loopback container port");
         port.parse::<u16>().expect("published container port");
         binding
     }
@@ -310,21 +272,10 @@ impl<'a> Container<'a> {
 
 impl Drop for Container<'_> {
     fn drop(&mut self) {
-        if let Ok(logs) = Command::new(self.engine)
-            .args(["logs", &self.name])
-            .output()
-        {
-            let _ = fs::write(
-                self.logs.join(format!("{}.stdout.log", self.name)),
-                &logs.stdout,
-            );
-            let _ = fs::write(
-                self.logs.join(format!("{}.stderr.log", self.name)),
-                &logs.stderr,
-            );
+        if let Ok(logs) = Command::new(self.engine).args(["logs", &self.name]).output() {
+            let _ = fs::write(self.logs.join(format!("{}.stdout.log", self.name)), &logs.stdout);
+            let _ = fs::write(self.logs.join(format!("{}.stderr.log", self.name)), &logs.stderr);
         }
-        let _ = Command::new(self.engine)
-            .args(["rm", "-f", &self.name])
-            .output();
+        let _ = Command::new(self.engine).args(["rm", "-f", &self.name]).output();
     }
 }

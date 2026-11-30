@@ -41,10 +41,7 @@ impl LogCollectorReceiver {
     pub fn is_disconnected(&self) -> bool {
         self.rx.is_empty() && {
             // Try a non-blocking recv to check if disconnected
-            matches!(
-                self.rx.try_recv(),
-                Err(crossbeam_channel::TryRecvError::Disconnected)
-            )
+            matches!(self.rx.try_recv(), Err(crossbeam_channel::TryRecvError::Disconnected))
         }
     }
 }

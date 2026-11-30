@@ -9,9 +9,7 @@ use {
 };
 
 use crate::managed_scripts::play::ManagedScriptRetrySnapshot;
-use crate::managed_scripts::play::cleanup::{
-    finish_initialized_managed_setup, finish_terminal_reload_stage,
-};
+use crate::managed_scripts::play::cleanup::{finish_initialized_managed_setup, finish_terminal_reload_stage};
 
 use super::{entity_bits, rollback_test_reload};
 
@@ -19,9 +17,7 @@ use super::{entity_bits, rollback_test_reload};
 fn initialized_setup_panic_runs_cleanup_before_resuming() {
     let cleaned = Cell::new(false);
     let setup = catch_unwind(AssertUnwindSafe(
-        || -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError> {
-            panic!("setup panic")
-        },
+        || -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError> { panic!("setup panic") },
     ));
 
     let resumed = catch_unwind(AssertUnwindSafe(|| {
@@ -77,12 +73,8 @@ fn terminal_detach_failure_runs_retry_cleanup() {
         }
         Ok(())
     }));
-    let error = finish_terminal_reload_stage(
-        stage,
-        || {},
-        || rollback_test_reload(&mut world, &retry_snapshot),
-    )
-    .expect_err("later detach failure must propagate");
+    let error = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot))
+        .expect_err("later detach failure must propagate");
 
     assert_eq!(error, "packet owner cleanup failed");
     assert_eq!(attempted, [1, 2]);
@@ -104,10 +96,7 @@ fn failed_reload_neutralizes_initial_handles_and_removes_new_attachments() {
     let placeholder_type = ScriptTypeId(2);
     let added_type = ScriptTypeId(3);
     let mut store = ManagedScriptStore::new();
-    for (entity, script_type_id, handle) in [
-        (live_entity, live_type, 11),
-        (placeholder_entity, placeholder_type, 0),
-    ] {
+    for (entity, script_type_id, handle) in [(live_entity, live_type, 11), (placeholder_entity, placeholder_type, 0)] {
         store
             .insert(
                 entity,
@@ -139,27 +128,15 @@ fn failed_reload_neutralizes_initial_handles_and_removes_new_attachments() {
                 0,
             )
             .unwrap();
-        acacia_scripting_core::managed_component::attach(
-            &mut world,
-            added_entity,
-            added_type,
-            true,
-        );
+        acacia_scripting_core::managed_component::attach(&mut world, added_entity, added_type, true);
         Err("late detach failure".to_string())
     }));
-    let error = finish_terminal_reload_stage(
-        stage,
-        || {},
-        || rollback_test_reload(&mut world, &retry_snapshot),
-    )
-    .expect_err("late reload detach failure must propagate");
+    let error = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot))
+        .expect_err("late reload detach failure must propagate");
 
     assert_eq!(error, "late detach failure");
     let store = world.resource::<ManagedScriptStore>();
-    assert_eq!(
-        store.get(live_entity, live_type).unwrap().slot().gc_handle,
-        0
-    );
+    assert_eq!(store.get(live_entity, live_type).unwrap().slot().gc_handle, 0);
     assert!(store.contains(placeholder_entity, placeholder_type));
     assert!(!store.contains(added_entity, added_type));
     assert_ne!(
@@ -205,12 +182,8 @@ fn failed_reload_restores_original_after_same_key_replacement() {
             .unwrap();
         Err("replacement callback failed".to_string())
     }));
-    let error = finish_terminal_reload_stage(
-        stage,
-        || {},
-        || rollback_test_reload(&mut world, &retry_snapshot),
-    )
-    .expect_err("same-key replacement failure must propagate");
+    let error = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot))
+        .expect_err("same-key replacement failure must propagate");
 
     assert_eq!(error, "replacement callback failed");
     let store = world.resource::<ManagedScriptStore>();
@@ -242,20 +215,12 @@ fn failed_reload_does_not_restore_storage_for_despawned_entity() {
         assert!(world.despawn(entity));
         Err("despawn callback failed".to_string())
     }));
-    let error = finish_terminal_reload_stage(
-        stage,
-        || {},
-        || rollback_test_reload(&mut world, &retry_snapshot),
-    )
-    .expect_err("despawn callback failure must propagate");
+    let error = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot))
+        .expect_err("despawn callback failure must propagate");
 
     assert_eq!(error, "despawn callback failed");
     assert!(!world.is_alive(entity));
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, script_type_id)
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(entity, script_type_id));
 }
 
 #[test]
@@ -282,11 +247,7 @@ fn reload_detach_panic_restores_neutralized_retry_storage() {
         panic!("managed detach panic")
     }));
     let panic = catch_unwind(AssertUnwindSafe(|| {
-        let _ = finish_terminal_reload_stage(
-            stage,
-            || {},
-            || rollback_test_reload(&mut world, &retry_snapshot),
-        );
+        let _ = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot));
     }));
 
     assert!(panic.is_err());

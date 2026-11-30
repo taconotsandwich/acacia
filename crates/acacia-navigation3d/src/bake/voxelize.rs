@@ -256,11 +256,7 @@ fn rasterize_surface(
         } else {
             normal.y >= cos_max_slope
         };
-        let span_area = if walkable_slope {
-            area
-        } else {
-            AREA_NOT_WALKABLE
-        };
+        let span_area = if walkable_slope { area } else { AREA_NOT_WALKABLE };
 
         rasterize_triangle(hf, a, b, c, span_area, walkable_slope);
     }
@@ -368,12 +364,7 @@ fn rasterize_triangle(hf: &mut Heightfield, a: Vec3, b: Vec3, c: Vec3, area: u8,
 /// Sutherland-Hodgman half-plane clip. `dist_fn` evaluates the signed distance
 /// from a vertex to the clip plane; positive means "inside". Vertices are
 /// emitted into `out`.
-fn clip_axis<F: Fn(&Vec3) -> f32>(
-    input: &[Vec3],
-    out: &mut Vec<Vec3>,
-    dist_fn: F,
-    _max_side: bool,
-) {
+fn clip_axis<F: Fn(&Vec3) -> f32>(input: &[Vec3], out: &mut Vec<Vec3>, dist_fn: F, _max_side: bool) {
     let n = input.len();
     if n == 0 {
         return;
@@ -487,11 +478,7 @@ fn carve_obstacle(hf: &mut Heightfield, obstacle: &BakeObstacle, agent_radius: f
     let inv_rot = rot.inverse();
     for z in z0..=z1 {
         for x in x0..=x1 {
-            let world_xz = Vec3::new(
-                bmin.x + (x as f32 + 0.5) * cs,
-                center.y,
-                bmin.z + (z as f32 + 0.5) * cs,
-            );
+            let world_xz = Vec3::new(bmin.x + (x as f32 + 0.5) * cs, center.y, bmin.z + (z as f32 + 0.5) * cs);
             let local = inv_rot * (world_xz - center);
             if inside_local_footprint(&footprint, local, agent_radius) {
                 let col_idx = hf.col_index(x, z);

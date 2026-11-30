@@ -77,9 +77,11 @@ fn command_launched_programmer_remains_accessible_through_ffi_until_completion()
     h.events.release(source).unwrap();
     h.tick();
     let target = launched(&h, "dialogue");
-    assert!(h.events.drain_notices().any(
-        |notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if event == target)
-    ));
+    assert!(
+        h.events
+            .drain_notices()
+            .any(|notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if event == target))
+    );
     let mut world = acacia_ecs::World::new();
     world.insert_resource(std::mem::replace(
         &mut h.events,
@@ -102,14 +104,8 @@ fn command_launched_programmer_remains_accessible_through_ffi_until_completion()
     let (count, copied) = enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_event_is_runtime_owned(target.0), 1);
         assert_eq!(acacia_audio_event_is_released(target.0), 0);
-        assert_eq!(
-            acacia_audio_event_release(target.0),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_event_start(target.0, 0, 1),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_event_release(target.0), StatusCode::InvalidArgument);
+        assert_eq!(acacia_audio_event_start(target.0, 0, 1), StatusCode::InvalidArgument);
         // SAFETY: `notices` holds 16 writable notices and `reference` 8
         // writable bytes.
         unsafe {

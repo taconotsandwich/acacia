@@ -20,18 +20,10 @@ pub(super) fn asset_files(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     let mut files = BTreeMap::new();
     for entry in std::fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
-        if std::fs::symlink_metadata(&path)
-            .unwrap()
-            .file_type()
-            .is_symlink()
-        {
+        if std::fs::symlink_metadata(&path).unwrap().file_type().is_symlink() {
             files.insert(
                 path.clone(),
-                std::fs::read_link(&path)
-                    .unwrap()
-                    .to_string_lossy()
-                    .as_bytes()
-                    .to_vec(),
+                std::fs::read_link(&path).unwrap().to_string_lossy().as_bytes().to_vec(),
             );
         } else if path.is_dir() {
             files.extend(asset_files(&path));
@@ -76,11 +68,7 @@ fn created(tools: &TileTools, before: &BTreeSet<String>) -> (String, String, Pat
     (node.id.clone(), id, file)
 }
 
-fn assert_no_mutation(
-    tools: &TileTools,
-    nodes: &BTreeSet<String>,
-    files: &BTreeMap<PathBuf, Vec<u8>>,
-) {
+fn assert_no_mutation(tools: &TileTools, nodes: &BTreeSet<String>, files: &BTreeMap<PathBuf, Vec<u8>>) {
     assert_eq!(&node_ids(tools), nodes);
     assert_eq!(&asset_files(&tools.project.join("assets")), files);
     let session = tools.services.session().borrow();
@@ -90,9 +78,7 @@ fn assert_no_mutation(
 
 #[test]
 fn create_tilemap3d_makes_node_and_empty_asset_in_one_undo_redo_step() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
@@ -120,9 +106,7 @@ fn create_tilemap3d_makes_node_and_empty_asset_in_one_undo_redo_step() {
 
 #[test]
 fn create_tilemap3d_chooses_a_unique_asset_without_overwriting_existing_data() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let mut seed = TileData3D::new();
     seed.set_tile(
@@ -151,25 +135,13 @@ fn create_tilemap3d_chooses_a_unique_asset_without_overwriting_existing_data() {
 
 #[test]
 fn create_tilemap3d_refuses_an_unsaved_world_before_any_node_or_file_mutation() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
-    assert!(
-        tools
-            .services
-            .session()
-            .borrow_mut()
-            .new_world(None)
-            .is_success()
-    );
+    assert!(tools.services.session().borrow_mut().new_world(None).is_success());
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
-    let error = tools
-        .services
-        .execute_extension_command(CREATE)
-        .unwrap_err();
+    let error = tools.services.execute_extension_command(CREATE).unwrap_err();
     assert!(
         error.contains("Save the world"),
         "user-visible saved-world precondition: {error}"
@@ -179,9 +151,7 @@ fn create_tilemap3d_refuses_an_unsaved_world_before_any_node_or_file_mutation() 
 
 #[test]
 fn create_tilemap3d_preserves_unimported_file_directory_and_symlink_destinations() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let file = tools.project.join("assets/Tilemap-3D.acaciadata");
     let directory = tools.project.join("assets/Tilemap-3D-1.acaciadata");
@@ -200,9 +170,7 @@ fn create_tilemap3d_preserves_unimported_file_directory_and_symlink_destinations
     let suffix = if cfg!(unix) { 3 } else { 2 };
     assert_eq!(
         created,
-        tools
-            .project
-            .join(format!("assets/Tilemap-3D-{suffix}.acaciadata"))
+        tools.project.join(format!("assets/Tilemap-3D-{suffix}.acaciadata"))
     );
     assert_eq!(std::fs::read(&file).unwrap(), b"unimported source bytes");
     assert!(directory.is_dir());
@@ -218,9 +186,7 @@ fn create_tilemap3d_preserves_unimported_file_directory_and_symlink_destinations
 
 #[test]
 fn create_tilemap3d_refuses_an_unsaved_world_hint_colliding_with_a_saved_document() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let saved = std::fs::read(tools.project.join("assets/tiles.acacia")).unwrap();
     assert!(
@@ -234,37 +200,25 @@ fn create_tilemap3d_refuses_an_unsaved_world_hint_colliding_with_a_saved_documen
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
-    let error = tools
-        .services
-        .execute_extension_command(CREATE)
-        .unwrap_err();
+    let error = tools.services.execute_extension_command(CREATE).unwrap_err();
     assert!(
         error.contains("Save the world"),
         "persisted identity preflight: {error}"
     );
-    assert_eq!(
-        std::fs::read(tools.project.join("assets/tiles.acacia")).unwrap(),
-        saved
-    );
+    assert_eq!(std::fs::read(tools.project.join("assets/tiles.acacia")).unwrap(), saved);
     assert_no_mutation(&tools, &before_nodes, &before_files);
 }
 
 #[test]
 fn create_tilemap3d_package_preflight_fence_failure_leaves_no_node_asset_or_undo_residue() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
     let fence = acacia_asset::ProjectImportStore::acquire_write_fence(&tools.project).unwrap();
-    let error = tools
-        .services
-        .execute_extension_command(CREATE)
-        .unwrap_err();
+    let error = tools.services.execute_extension_command(CREATE).unwrap_err();
     assert!(
-        error.contains("Failed to recover interrupted package refresh")
-            && error.contains("active project fence"),
+        error.contains("Failed to recover interrupted package refresh") && error.contains("active project fence"),
         "actual package-preflight fence failure: {error}"
     );
     drop(fence);
@@ -273,9 +227,7 @@ fn create_tilemap3d_package_preflight_fence_failure_leaves_no_node_asset_or_undo
 
 #[test]
 fn create_tilemap3d_is_not_declared_without_the_package() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::without_tilemap();
     let state = serde_json::to_value(
         dispatch(
@@ -313,10 +265,7 @@ fn create_tilemap3d_is_not_declared_without_the_package() {
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
-    let error = tools
-        .services
-        .execute_extension_command(CREATE)
-        .unwrap_err();
+    let error = tools.services.execute_extension_command(CREATE).unwrap_err();
     assert!(
         error.contains("is not registered in this session"),
         "undeclared command: {error}"

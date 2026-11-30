@@ -171,11 +171,7 @@ fn trace_pause_keeps_live_actions_current_and_resume_keeps_each_users_cursor() {
         state.clone(),
     );
     mirror.apply(reset);
-    assert_eq!(
-        mirror.state().trace.len(),
-        3,
-        "paused resync keeps displayed history"
-    );
+    assert_eq!(mirror.state().trace.len(), 3, "paused resync keeps displayed history");
     let resumed = tracker.diff(
         PlayInputQuery {
             trace: true,
@@ -185,11 +181,7 @@ fn trace_pause_keeps_live_actions_current_and_resume_keeps_each_users_cursor() {
     );
     assert!(resumed.trace_reset);
     mirror.apply(resumed);
-    assert_eq!(
-        mirror.state(),
-        &state,
-        "resync replaces history without duplicates"
-    );
+    assert_eq!(mirror.state(), &state, "resync replaces history without duplicates");
 }
 
 #[test]

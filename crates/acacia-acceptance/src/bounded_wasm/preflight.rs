@@ -88,9 +88,7 @@ struct AggregateCounts {
 pub(super) fn preflight_core_module(bytes: &[u8], limits: CoreWasmLimits) -> Result<(), String> {
     require_at_most(bytes.len(), limits.max_file_bytes, "module bytes")?;
     if bytes.get(..CORE_MODULE_HEADER.len()) != Some(CORE_MODULE_HEADER) {
-        return Err(
-            "bounded WebAssembly input is not an executable core version-1 module".to_owned(),
-        );
+        return Err("bounded WebAssembly input is not an executable core version-1 module".to_owned());
     }
 
     let mut module = ByteReader::new(bytes, 0);
@@ -102,51 +100,22 @@ pub(super) fn preflight_core_module(bytes: &[u8], limits: CoreWasmLimits) -> Res
         require_at_most(section_count, limits.max_sections, "section count")?;
         let section_id = module.read_u8("section id")?;
         let section_size = module.read_var_u32("section byte length")? as usize;
-        require_at_most(
-            section_size,
-            limits.max_section_bytes,
-            "section byte length",
-        )?;
+        require_at_most(section_size, limits.max_section_bytes, "section byte length")?;
         let mut section = module.take(section_size, "section payload")?;
         match section_id {
             0 => {}
             1 => preflight_types(&mut section, limits, &mut aggregate)?,
-            2 => preflight_simple_vector(
-                &mut section,
-                limits.max_imports,
-                &mut aggregate.imports,
-                "imports",
-            )?,
+            2 => preflight_simple_vector(&mut section, limits.max_imports, &mut aggregate.imports, "imports")?,
             3 => preflight_simple_vector(
                 &mut section,
                 limits.max_functions,
                 &mut aggregate.functions,
                 "functions",
             )?,
-            4 => preflight_simple_vector(
-                &mut section,
-                limits.max_tables,
-                &mut aggregate.tables,
-                "tables",
-            )?,
-            5 => preflight_simple_vector(
-                &mut section,
-                limits.max_memories,
-                &mut aggregate.memories,
-                "memories",
-            )?,
-            6 => preflight_simple_vector(
-                &mut section,
-                limits.max_globals,
-                &mut aggregate.globals,
-                "globals",
-            )?,
-            7 => preflight_simple_vector(
-                &mut section,
-                limits.max_exports,
-                &mut aggregate.exports,
-                "exports",
-            )?,
+            4 => preflight_simple_vector(&mut section, limits.max_tables, &mut aggregate.tables, "tables")?,
+            5 => preflight_simple_vector(&mut section, limits.max_memories, &mut aggregate.memories, "memories")?,
+            6 => preflight_simple_vector(&mut section, limits.max_globals, &mut aggregate.globals, "globals")?,
+            7 => preflight_simple_vector(&mut section, limits.max_exports, &mut aggregate.exports, "exports")?,
             8 => {}
             9 => preflight_elements(&mut section, limits, &mut aggregate)?,
             10 => preflight_code(&mut section, limits, &mut aggregate)?,
@@ -158,22 +127,13 @@ pub(super) fn preflight_core_module(bytes: &[u8], limits: CoreWasmLimits) -> Res
             )?,
             12 => {
                 let count = section.read_var_u32("declared data segment count")? as usize;
-                require_at_most(
-                    count,
-                    limits.max_data_segments,
-                    "declared data segment count",
-                )?;
+                require_at_most(count, limits.max_data_segments, "declared data segment count")?;
             }
             13 => {
-                return Err(
-                    "bounded core WebAssembly accepts WASM2 only; tag sections are unsupported"
-                        .to_owned(),
-                );
+                return Err("bounded core WebAssembly accepts WASM2 only; tag sections are unsupported".to_owned());
             }
             _ => {
-                return Err(format!(
-                    "bounded core WebAssembly has unknown section id {section_id}"
-                ));
+                return Err(format!("bounded core WebAssembly has unknown section id {section_id}"));
             }
         }
     }
@@ -216,33 +176,17 @@ fn preflight_types(
             ));
         }
         let params = section.read_var_u32("function parameter count")? as usize;
-        require_at_most(
-            params,
-            limits.max_signature_params,
-            "function parameter count",
-        )?;
+        require_at_most(params, limits.max_signature_params, "function parameter count")?;
         aggregate.params = checked_add(aggregate.params, params, "aggregate parameters")?;
-        require_at_most(
-            aggregate.params,
-            limits.max_aggregate_params,
-            "aggregate parameters",
-        )?;
+        require_at_most(aggregate.params, limits.max_aggregate_params, "aggregate parameters")?;
         for _ in 0..params {
             read_wasm2_value_type(section, "function parameter type")?;
         }
 
         let results = section.read_var_u32("function result count")? as usize;
-        require_at_most(
-            results,
-            limits.max_signature_results,
-            "function result count",
-        )?;
+        require_at_most(results, limits.max_signature_results, "function result count")?;
         aggregate.results = checked_add(aggregate.results, results, "aggregate results")?;
-        require_at_most(
-            aggregate.results,
-            limits.max_aggregate_results,
-            "aggregate results",
-        )?;
+        require_at_most(aggregate.results, limits.max_aggregate_results, "aggregate results")?;
         for _ in 0..results {
             read_wasm2_value_type(section, "function result type")?;
         }
@@ -257,11 +201,7 @@ fn preflight_elements(
 ) -> Result<(), String> {
     let count = section.read_var_u32("element segments")? as usize;
     require_at_most(count, limits.max_element_segments, "element segments")?;
-    aggregate.element_segments = checked_add(
-        aggregate.element_segments,
-        count,
-        "aggregate element segments",
-    )?;
+    aggregate.element_segments = checked_add(aggregate.element_segments, count, "aggregate element segments")?;
     require_at_most(
         aggregate.element_segments,
         limits.max_element_segments,
@@ -270,9 +210,7 @@ fn preflight_elements(
     for _ in 0..count {
         let flags = section.read_var_u32("element segment flags")?;
         if flags > 7 {
-            return Err(format!(
-                "bounded WASM2 element segment has unsupported flags {flags}"
-            ));
+            return Err(format!("bounded WASM2 element segment has unsupported flags {flags}"));
         }
         if flags & 1 == 0 {
             if flags & 2 != 0 {
@@ -290,11 +228,7 @@ fn preflight_elements(
         }
         let item_count = section.read_var_u32("element item count")? as usize;
         require_at_most(item_count, limits.max_element_items, "element item count")?;
-        aggregate.element_items = checked_add(
-            aggregate.element_items,
-            item_count,
-            "aggregate element items",
-        )?;
+        aggregate.element_items = checked_add(aggregate.element_items, item_count, "aggregate element items")?;
         require_at_most(
             aggregate.element_items,
             limits.max_aggregate_element_items,
@@ -319,23 +253,11 @@ fn preflight_code(
     let count = section.read_var_u32("code bodies")? as usize;
     require_at_most(count, limits.max_code_bodies, "code bodies")?;
     aggregate.code_bodies = checked_add(aggregate.code_bodies, count, "aggregate code bodies")?;
-    require_at_most(
-        aggregate.code_bodies,
-        limits.max_code_bodies,
-        "aggregate code bodies",
-    )?;
+    require_at_most(aggregate.code_bodies, limits.max_code_bodies, "aggregate code bodies")?;
     for _ in 0..count {
         let body_size = section.read_var_u32("function body byte length")? as usize;
-        require_at_most(
-            body_size,
-            limits.max_code_body_bytes,
-            "function body byte length",
-        )?;
-        aggregate.code_bytes = checked_add(
-            aggregate.code_bytes,
-            body_size,
-            "aggregate function body bytes",
-        )?;
+        require_at_most(body_size, limits.max_code_body_bytes, "function body byte length")?;
+        aggregate.code_bytes = checked_add(aggregate.code_bytes, body_size, "aggregate function body bytes")?;
         require_at_most(
             aggregate.code_bytes,
             limits.max_aggregate_code_bytes,
@@ -353,11 +275,7 @@ fn preflight_locals(
     aggregate: &mut AggregateCounts,
 ) -> Result<(), String> {
     let group_count = body.read_var_u32("local declaration groups")? as usize;
-    require_at_most(
-        group_count,
-        limits.max_local_groups,
-        "local declaration groups",
-    )?;
+    require_at_most(group_count, limits.max_local_groups, "local declaration groups")?;
     aggregate.local_groups = checked_add(
         aggregate.local_groups,
         group_count,
@@ -375,11 +293,7 @@ fn preflight_locals(
         body_locals = checked_add(body_locals, count, "function locals")?;
         require_at_most(body_locals, limits.max_locals_per_body, "function locals")?;
         aggregate.locals = checked_add(aggregate.locals, count, "aggregate locals")?;
-        require_at_most(
-            aggregate.locals,
-            limits.max_aggregate_locals,
-            "aggregate locals",
-        )?;
+        require_at_most(aggregate.locals, limits.max_aggregate_locals, "aggregate locals")?;
         read_wasm2_value_type(body, "local value type")?;
     }
     Ok(())
@@ -517,10 +431,7 @@ impl<'a> ByteReader<'a> {
     fn take(&mut self, count: usize, label: &str) -> Result<ByteReader<'a>, String> {
         let start = self.position;
         self.skip(count, label)?;
-        Ok(ByteReader::new(
-            &self.bytes[start..self.position],
-            self.origin + start,
-        ))
+        Ok(ByteReader::new(&self.bytes[start..self.position], self.origin + start))
     }
 
     fn require_empty(&self, label: &str) -> Result<(), String> {

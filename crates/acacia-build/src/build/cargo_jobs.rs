@@ -9,10 +9,7 @@ pub(super) fn apply_cargo_build_settings(command: &mut Command) {
     }
 }
 
-fn explicit_job_arg(
-    cargo_build_jobs: Option<&OsStr>,
-    parallelism: Option<NonZeroUsize>,
-) -> Option<String> {
+fn explicit_job_arg(cargo_build_jobs: Option<&OsStr>, parallelism: Option<NonZeroUsize>) -> Option<String> {
     if cargo_build_jobs.is_some() {
         None
     } else {

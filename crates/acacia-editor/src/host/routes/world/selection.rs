@@ -1,8 +1,6 @@
 use crate::host::{command_response, queries::world as snapshot_queries};
 use crate::session::EditorSession;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 impl EditorSession {
     /// Delegates to the snapshot answer so the session surface and the
@@ -15,14 +13,8 @@ impl EditorSession {
         snapshot_queries::selection_active(&self.snapshot())
     }
 
-    pub(super) fn set_selection_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let nodes = match (
-            request.arguments.get("node"),
-            request.arguments.get("nodes"),
-        ) {
+    pub(super) fn set_selection_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let nodes = match (request.arguments.get("node"), request.arguments.get("nodes")) {
             (Some(_), Some(_)) => {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::InvalidArguments,

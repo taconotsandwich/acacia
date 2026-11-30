@@ -20,27 +20,15 @@ fn update_mode_validates_and_applies_direct_and_deferred_writes() {
     let _guard = DispatchGuard;
     let mut world = World::new();
     let entity = world.spawn();
-    world.insert(
-        entity,
-        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
-    );
+    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
     let ffi_entity = FfiEntity::from(entity);
     let mut mode = 255;
     // SAFETY: `mode` is a live local the export writes once.
     enter_world(&mut world, |_| unsafe {
-        assert_eq!(
-            acacia_animator3d_get_update_mode(ffi_entity, &mut mode),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animator3d_get_update_mode(ffi_entity, &mut mode), StatusCode::Ok);
         assert_eq!(mode, 0);
-        assert_eq!(
-            acacia_animator3d_set_update_mode(ffi_entity, 1),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_animator3d_get_update_mode(ffi_entity, &mut mode),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animator3d_set_update_mode(ffi_entity, 1), StatusCode::Ok);
+        assert_eq!(acacia_animator3d_get_update_mode(ffi_entity, &mut mode), StatusCode::Ok);
         assert_eq!(mode, 1);
         assert_eq!(
             acacia_animator3d_set_update_mode(ffi_entity, 2),
@@ -51,10 +39,7 @@ fn update_mode_validates_and_applies_direct_and_deferred_writes() {
             StatusCode::InvalidArgument
         );
         enter_deferred();
-        assert_eq!(
-            acacia_animator3d_set_update_mode(ffi_entity, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animator3d_set_update_mode(ffi_entity, 0), StatusCode::Ok);
     })
     .expect("no world is bound");
     assert_eq!(

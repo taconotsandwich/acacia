@@ -7,8 +7,7 @@ use super::*;
 use std::path::Path;
 
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue,
-    FieldType,
+    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue, FieldType,
 };
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::host::EditorHost;
@@ -28,8 +27,7 @@ fn lamp_manifest(_project: &Path) -> Result<DescriptorManifest, String> {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    let mut brightness =
-        acacia_api_desc::field_descriptor!("brightness", "Brightness", FieldType::F32);
+    let mut brightness = acacia_api_desc::field_descriptor!("brightness", "Brightness", FieldType::F32);
     brightness.default_value = Some(DescriptorValue::new(BRIGHTNESS_DEFAULT));
     lamp.fields.push(brightness);
     let mut manifest = DescriptorManifest::new();
@@ -125,10 +123,7 @@ async fn create_lamp(client: &mut McpClient, project: &Path) -> String {
     )
     .await
     .unwrap();
-    let lamp = lamp
-        .as_str()
-        .expect("CreateNode returns the node id")
-        .to_owned();
+    let lamp = lamp.as_str().expect("CreateNode returns the node id").to_owned();
     call(
         client,
         api::INSPECTION_INSPECTOR_ATTACH_COMPONENT,
@@ -177,22 +172,14 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
     .unwrap();
     assert_eq!(brightness(&mut client, &lamp).await, 0.25);
 
-    call(&mut client, api::UNDO_EDITOR_UNDO_UNDO, json!({}))
-        .await
-        .unwrap();
+    call(&mut client, api::UNDO_EDITOR_UNDO_UNDO, json!({})).await.unwrap();
     assert_eq!(brightness(&mut client, &lamp).await, BRIGHTNESS_DEFAULT);
-    call(&mut client, api::UNDO_EDITOR_UNDO_REDO, json!({}))
-        .await
-        .unwrap();
+    call(&mut client, api::UNDO_EDITOR_UNDO_REDO, json!({})).await.unwrap();
     assert_eq!(brightness(&mut client, &lamp).await, 0.25);
 
-    call(
-        &mut client,
-        api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD,
-        json!({}),
-    )
-    .await
-    .unwrap();
+    call(&mut client, api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD, json!({}))
+        .await
+        .unwrap();
     let world = call(&mut client, api::WORLD_WORLD_DOCUMENT_CURRENT, json!({}))
         .await
         .unwrap();
@@ -239,13 +226,9 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
     let lamp = create_lamp(&mut client, &project).await;
 
     async fn observe(client: &mut McpClient, lamp: &str) -> (Value, Value, f64) {
-        let node = call(
-            client,
-            api::WORLD_WORLD_NODES_GET_NODE,
-            json!({ "node": lamp }),
-        )
-        .await
-        .unwrap();
+        let node = call(client, api::WORLD_WORLD_NODES_GET_NODE, json!({ "node": lamp }))
+            .await
+            .unwrap();
         let undo = call(client, api::UNDO_EDITOR_UNDO_NEXT_UNDO_LABEL, json!({}))
             .await
             .unwrap();
@@ -265,13 +248,9 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
         .is_err()
     );
     assert!(
-        call(
-            &mut client,
-            api::WORLD_WORLD_NODES_RENAME,
-            json!({ "node": lamp })
-        )
-        .await
-        .is_err()
+        call(&mut client, api::WORLD_WORLD_NODES_RENAME, json!({ "node": lamp }))
+            .await
+            .is_err()
     );
     assert!(
         call(
@@ -286,10 +265,7 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
         .is_err()
     );
     let no_tool = client
-        .request(
-            "tools/call",
-            json!({ "name": "editor.nope", "arguments": {} }),
-        )
+        .request("tools/call", json!({ "name": "editor.nope", "arguments": {} }))
         .await;
     assert!(tool_outcome(&no_tool["result"]).is_err());
 
@@ -302,13 +278,9 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
     )
     .await
     .unwrap();
-    let node = call(
-        &mut client,
-        api::WORLD_WORLD_NODES_GET_NODE,
-        json!({ "node": lamp }),
-    )
-    .await
-    .unwrap();
+    let node = call(&mut client, api::WORLD_WORLD_NODES_GET_NODE, json!({ "node": lamp }))
+        .await
+        .unwrap();
     assert_eq!(node["name"], "Desk Lamp");
     client.shutdown().await;
 }

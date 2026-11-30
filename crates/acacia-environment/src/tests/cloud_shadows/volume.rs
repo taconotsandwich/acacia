@@ -38,17 +38,11 @@ fn qualify(gpu: &GpuDevice) {
     assert_eq!(original_store.texture(original_handle).unwrap(), &retained);
     original_store.release(original_handle).unwrap();
     assert!(original_store.texture(original_handle).is_err());
-    assert_eq!(
-        recreated_store.texture(reimported_handle).unwrap(),
-        &retained
-    );
+    assert_eq!(recreated_store.texture(reimported_handle).unwrap(), &retained);
     let replacement = Volume::new(gpu, &mut recreated_store, 4).unwrap();
     volume.retire(&mut recreated_store);
     assert!(recreated_store.texture(reimported_handle).is_err());
-    assert_eq!(
-        recreated_store.texture(foreign.handle).unwrap(),
-        &foreign.texture
-    );
+    assert_eq!(recreated_store.texture(foreign.handle).unwrap(), &foreign.texture);
     assert_eq!(
         recreated_store.texture(replacement.handle).unwrap(),
         &replacement.texture

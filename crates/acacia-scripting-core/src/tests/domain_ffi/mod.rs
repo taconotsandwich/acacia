@@ -1,8 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{
-    DomainFfiExports, DomainFfiSymbol, no_mangle_exports_in_source, unregistered_domain_ffi_exports,
-};
+use super::{DomainFfiExports, DomainFfiSymbol, no_mangle_exports_in_source, unregistered_domain_ffi_exports};
 
 // Stand-ins for a domain crate's exports. Deliberately not `#[unsafe(no_mangle)]`:
 // the table records addresses, and this crate must not grow FFI symbols that
@@ -87,9 +85,7 @@ fn retaining_the_table_visits_every_registered_address() {
 
 #[test]
 fn a_symbol_reports_its_own_name_and_address() {
-    let symbol = DomainFfiSymbol::new("sample_domain_first", || {
-        sample_domain_first as *const () as usize
-    });
+    let symbol = DomainFfiSymbol::new("sample_domain_first", || sample_domain_first as *const () as usize);
     assert_eq!(symbol.name(), "sample_domain_first");
     assert_eq!(symbol.address(), sample_domain_first as *const () as usize);
     assert!(format!("{symbol:?}").contains("sample_domain_first"));
@@ -99,11 +95,7 @@ fn a_symbol_reports_its_own_name_and_address() {
 fn a_source_scan_finds_only_no_mangle_items() {
     assert_eq!(
         no_mangle_exports_in_source(FIXTURE_SOURCE),
-        vec![
-            "fixture_export_first",
-            "fixture_export_second",
-            "FIXTURE_EXPORT_TABLE"
-        ]
+        vec!["fixture_export_first", "fixture_export_second", "FIXTURE_EXPORT_TABLE"]
     );
 }
 
@@ -138,8 +130,7 @@ fn a_crate_scan_reports_the_exports_a_table_omits() {
 fn a_crate_scan_reports_nothing_when_the_table_registers_every_export() {
     let sources = scripting_core_sources();
     let empty = DomainFfiExports::new("empty", &[]);
-    let declared = unregistered_domain_ffi_exports(&sources, &empty)
-        .expect("scripting-core sources are readable");
+    let declared = unregistered_domain_ffi_exports(&sources, &empty).expect("scripting-core sources are readable");
     assert!(!declared.is_empty());
 
     // A table registering everything the scan found leaves no remainder, which

@@ -9,8 +9,8 @@ use acacia_script_fields::field_map::{
 use super::super::ecs_ir_wire::{EcsIrScriptKey, EcsIrSnapshotBatch};
 use super::super::schema::ScriptSchemaRow;
 use super::{
-    ScriptRecordSchema, ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType,
-    ScriptSnapshot, decode_script_snapshot, encode_script_snapshot,
+    ScriptRecordSchema, ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType, ScriptSnapshot,
+    decode_script_snapshot, encode_script_snapshot,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -35,15 +35,13 @@ fn invalid(message: impl ToString) -> ScriptReplicationError {
 fn canonical_fields(entry: &FieldBlobEntry) -> Result<FieldBlobEntry, ScriptReplicationError> {
     let mut wire = entry.clone();
     wire.fields.retain(|field| field.replication.replicated);
-    wire.dynamic_fields
-        .retain(|field| field.replication.replicated);
+    wire.dynamic_fields.retain(|field| field.replication.replicated);
     wire.fields
         .sort_by(|left, right| left.name.encode_utf16().cmp(right.name.encode_utf16()));
     let mut offset = 0usize;
     for field in &mut wire.fields {
         field.ecs_offset = offset.try_into().map_err(invalid)?;
-        offset += element_fixed_size(field.type_tag)
-            .ok_or_else(|| invalid("unsupported network field"))?;
+        offset += element_fixed_size(field.type_tag).ok_or_else(|| invalid("unsupported network field"))?;
     }
     wire.blob_size = offset.try_into().map_err(invalid)?;
     wire.blob_alignment = 1;
@@ -64,15 +62,10 @@ impl WireContracts {
         for (&local_type, record) in records {
             let type_id = types[&local_type].network_type_id;
             if type_id == 0 || result.local_types.insert(type_id, local_type).is_some() {
-                return Err(invalid(
-                    "network contracts must have unique nonzero identities",
-                ));
+                return Err(invalid("network contracts must have unique nonzero identities"));
             }
-            let entry =
-                canonical_fields(field_map.get_by_id(local_type).expect("validated metadata"))?;
-            let field_schema = field_map
-                .network_schema_for_fields(&entry)
-                .map_err(invalid)?;
+            let entry = canonical_fields(field_map.get_by_id(local_type).expect("validated metadata"))?;
+            let field_schema = field_map.network_schema_for_fields(&entry).map_err(invalid)?;
             let assignments = DeterministicFieldIds::from_blob(&entry).map_err(invalid)?;
             let mut fields = BTreeMap::new();
             let mut local_fields = BTreeMap::new();
@@ -82,8 +75,7 @@ impl WireContracts {
                     .iter()
                     .find(|field| field.canonical_name == assignment.canonical_name)
                     .ok_or_else(|| invalid("network field has no local storage"))?;
-                let wire_id =
-                    NonZeroU32::new(assignment.id).ok_or_else(|| invalid("zero network field"))?;
+                let wire_id = NonZeroU32::new(assignment.id).ok_or_else(|| invalid("zero network field"))?;
                 fields.insert(field.field_id, wire_id);
                 local_fields.insert(wire_id, field.field_id);
             }
@@ -131,10 +123,7 @@ impl WireContracts {
 
 impl ScriptReplicationCatalog {
     pub fn network_type_id(&self, local_type: u64) -> Option<u64> {
-        self.wire
-            .records
-            .get(&local_type)
-            .map(|record| record.type_id)
+        self.wire.records.get(&local_type).map(|record| record.type_id)
     }
 
     pub fn local_script_type_id(&self, network_type: u64) -> Option<u64> {
@@ -247,8 +236,7 @@ impl ScriptReplicationCatalog {
                 script_type_id: local_type,
             })?;
         let wire = &self.wire.records[&local_type];
-        let (expected_layout, expected_schema, type_id, layout_id, schema_id, fields) = if outbound
-        {
+        let (expected_layout, expected_schema, type_id, layout_id, schema_id, fields) = if outbound {
             (
                 local.layout_id.get(),
                 local.network_schema_id.get(),
@@ -267,9 +255,7 @@ impl ScriptReplicationCatalog {
                 &wire.local_fields,
             )
         };
-        if snapshot.layout_id() != expected_layout
-            || snapshot.network_schema_id() != expected_schema
-        {
+        if snapshot.layout_id() != expected_layout || snapshot.network_schema_id() != expected_schema {
             return Err(ScriptReplicationError::SchemaIdentityMismatch {
                 script_type_id: snapshot.script_type_id(),
                 expected_layout,
@@ -279,12 +265,11 @@ impl ScriptReplicationCatalog {
             });
         }
         for field in &mut snapshot.fields {
-            field.field_id =
-                *fields
-                    .get(&field.field_id)
-                    .ok_or(ScriptReplicationError::UnexpectedField {
-                        field_id: field.field_id,
-                    })?;
+            field.field_id = *fields
+                .get(&field.field_id)
+                .ok_or(ScriptReplicationError::UnexpectedField {
+                    field_id: field.field_id,
+                })?;
         }
         snapshot.fields.sort_unstable_by_key(|field| field.field_id);
         ScriptSnapshot::try_new(

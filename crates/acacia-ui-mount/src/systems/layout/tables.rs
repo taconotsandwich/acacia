@@ -39,9 +39,7 @@ pub fn prepare(state: &mut MountedUiInstance) {
         for column in &table.columns {
             let width = match column.width {
                 CompiledColumnWidth::Fixed(value) => value,
-                CompiledColumnWidth::Fraction(value) => {
-                    available * value / fractions.max(f32::EPSILON)
-                }
+                CompiledColumnWidth::Fraction(value) => available * value / fractions.max(f32::EPSILON),
             };
             let cells = projection
                 .mounted

@@ -161,8 +161,7 @@ impl<'a> Commands<'a> {
 
     /// Defer despawn after `delay_secs` of game time.
     pub fn despawn_delayed(&mut self, entity: Entity, delay_secs: f32) {
-        self.queue
-            .push(DespawnDelayedCommand { entity, delay_secs });
+        self.queue.push(DespawnDelayedCommand { entity, delay_secs });
     }
 
     /// Defer single component insertion.
@@ -456,10 +455,7 @@ impl World {
         B: Bundle,
         I: IntoIterator<Item = B>,
     {
-        bundles
-            .into_iter()
-            .map(|bundle| self.spawn_bundle(bundle))
-            .collect()
+        bundles.into_iter().map(|bundle| self.spawn_bundle(bundle)).collect()
     }
 
     pub fn insert_batch<B, I>(&mut self, entries: I)

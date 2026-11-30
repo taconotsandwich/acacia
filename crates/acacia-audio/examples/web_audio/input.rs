@@ -30,16 +30,14 @@ pub(crate) fn prepare(root: &Path, destination: &Path) {
         std::env::var_os("ACACIA_BENCH_RUN").is_none(),
         "browser fixture preparation is forbidden during benchmark runs"
     );
-    fs::create_dir_all(destination)
-        .unwrap_or_else(|error| panic!("creating {}: {error}", destination.display()));
+    fs::create_dir_all(destination).unwrap_or_else(|error| panic!("creating {}: {error}", destination.display()));
     prepare_capture_tone(&destination.join(CAPTURE_TONE));
     let bindgen = locked_wasm_bindgen(root, FIXTURE);
     for host in [Host::WebAudio, Host::AudioWorklet] {
         let output = destination.join(host.build());
         let wasm = build(root, FIXTURE, &output.join("build"), WASM, host);
         let site = output.join("site");
-        fs::create_dir_all(&site)
-            .unwrap_or_else(|error| panic!("creating {}: {error}", site.display()));
+        fs::create_dir_all(&site).unwrap_or_else(|error| panic!("creating {}: {error}", site.display()));
         run(
             Command::new(&bindgen)
                 .args(["--target", "web", "--out-dir"])
@@ -49,9 +47,11 @@ pub(crate) fn prepare(root: &Path, destination: &Path) {
         );
         for entry in fs::read_dir(root.join(FIXTURE)).expect("read input fixture sources") {
             let entry = entry.expect("read input fixture source");
-            if entry.path().extension().is_some_and(|extension| {
-                extension == "js" || extension == "html" || extension == "ts"
-            }) {
+            if entry
+                .path()
+                .extension()
+                .is_some_and(|extension| extension == "js" || extension == "html" || extension == "ts")
+            {
                 fs::copy(entry.path(), site.join(entry.file_name()))
                     .unwrap_or_else(|error| panic!("staging {}: {error}", entry.path().display()));
             }

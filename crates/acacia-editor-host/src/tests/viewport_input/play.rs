@@ -18,10 +18,7 @@ fn play_buttons_name_every_mapped_pointer_button_and_ignore_the_rest() {
             "{button} down"
         );
         assert_eq!(held, vec![name.to_string()], "{button} held");
-        assert!(
-            update_play_buttons(&mut held, button, "up").is_empty(),
-            "{button} up"
-        );
+        assert!(update_play_buttons(&mut held, button, "up").is_empty(), "{button} up");
         assert!(held.is_empty(), "{button} released");
     }
 
@@ -74,10 +71,7 @@ fn back_button_reaches_the_child_as_button4() {
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(
-        held,
-        [vec!["Button4"], vec!["Button4", "Button5"], vec!["Button5"]]
-    );
+    assert_eq!(held, [vec!["Button4"], vec!["Button4", "Button5"], vec!["Button5"]]);
 }
 
 #[test]
@@ -88,10 +82,7 @@ fn play_buttons_stay_unique_and_release_on_any_non_down_kind() {
 
     // An auto-repeated press must not duplicate the held entry.
     let pressed = update_play_buttons(&mut held, "left", "down");
-    assert_eq!(
-        pressed,
-        vec!["LeftButton".to_string(), "RightButton".to_string()]
-    );
+    assert_eq!(pressed, vec!["LeftButton".to_string(), "RightButton".to_string()]);
 
     // Releasing a button that is not held is a no-op, and every kind other
     // than "down" counts as a release -- there is no third pointer phase.

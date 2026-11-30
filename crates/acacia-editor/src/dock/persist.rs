@@ -49,19 +49,14 @@ pub fn layout_path(paths: &AcaciaPaths, project_root: &Path) -> PathBuf {
 /// Persist the current tree and the set of floating panels. Best-effort: the
 /// returned error is for the caller to log; a failed save must never block
 /// editing.
-pub fn save(
-    paths: &AcaciaPaths,
-    project_root: &Path,
-    tree: &DockTree,
-    floating: &[String],
-) -> std::io::Result<()> {
+pub fn save(paths: &AcaciaPaths, project_root: &Path, tree: &DockTree, floating: &[String]) -> std::io::Result<()> {
     let file = LayoutFile {
         schema: DOCK_LAYOUT_SCHEMA_V1,
         root: tree.root.clone(),
         floating: floating.to_vec(),
     };
-    let text = toml::to_string_pretty(&file)
-        .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
+    let text =
+        toml::to_string_pretty(&file).map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
     let path = layout_path(paths, project_root);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -124,9 +119,7 @@ fn validate_layout_file(
 
     let mut all = docked.clone();
     for panel in &file.floating {
-        if known_role(panel, availability, managed).is_none()
-            || all.iter().any(|seen| seen == panel)
-        {
+        if known_role(panel, availability, managed).is_none() || all.iter().any(|seen| seen == panel) {
             return None;
         }
         all.push(panel.clone());
@@ -169,10 +162,7 @@ fn collect_docked_panels(
             }
             Some(())
         }
-        DockNode::Split {
-            orientation,
-            children,
-        } => {
+        DockNode::Split { orientation, children } => {
             if children.len() < 2 {
                 return None;
             }
@@ -196,11 +186,7 @@ fn collect_docked_panels(
     }
 }
 
-fn known_role(
-    id: &str,
-    availability: &PanelAvailability,
-    managed: &[ManagedPanelDescriptor],
-) -> Option<PanelRole> {
+fn known_role(id: &str, availability: &PanelAvailability, managed: &[ManagedPanelDescriptor]) -> Option<PanelRole> {
     if let Some(descriptor) = panels::descriptor(id) {
         return availability.contains(id).then_some(descriptor.role);
     }

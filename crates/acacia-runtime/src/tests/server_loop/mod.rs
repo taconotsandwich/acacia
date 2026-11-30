@@ -103,14 +103,8 @@ fn installs_default_fixed_timestep_and_runs_one_fixed_update_per_tick() {
     assert_eq!(app.world.resource::<TickCount>().0, 3);
     assert_eq!(app.world.resource::<Time>().frame_count(), 3);
     let fixed = app.world.resource::<FixedTimestep>();
-    assert_eq!(
-        fixed.fixed_delta_secs,
-        FixedTimestep::default().fixed_delta_secs
-    );
-    assert_eq!(
-        fixed.max_iterations,
-        FixedTimestep::default().max_iterations
-    );
+    assert_eq!(fixed.fixed_delta_secs, FixedTimestep::default().fixed_delta_secs);
+    assert_eq!(fixed.max_iterations, FixedTimestep::default().max_iterations);
     assert!(fixed.accumulator.abs() < f32::EPSILON);
     assert_eq!(clock.sleep_calls, 2);
 }
@@ -136,10 +130,7 @@ fn non_round_tripping_rate_runs_exactly_one_fixed_update_per_server_tick() {
     assert_eq!(app.world.resource::<TickCount>().0, 3);
     assert_eq!(app.world.resource::<FrameCount>().0, 3);
     assert_eq!(app.world.resource::<Time>().delta_secs(), fixed_delta_secs);
-    assert_eq!(
-        app.world.resource::<FixedTimestep>().delta_secs,
-        fixed_delta_secs
-    );
+    assert_eq!(app.world.resource::<FixedTimestep>().delta_secs, fixed_delta_secs);
     assert_eq!(app.world.resource::<FixedTimestep>().accumulator, 0.0);
     assert_eq!(clock.sleep_calls, 2);
 }
@@ -273,8 +264,7 @@ fn process_runner_combines_run_and_shutdown_failures() {
     let mut app = App::new();
     app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".to_string()));
 
-    let error =
-        with_shutdown::<()>(app, |_| Err(ServerLoopError::FixedUpdateDisabled)).unwrap_err();
+    let error = with_shutdown::<()>(app, |_| Err(ServerLoopError::FixedUpdateDisabled)).unwrap_err();
 
     match error {
         ServerLoopError::RunAndShutdown { run, shutdown } => {
@@ -290,10 +280,7 @@ fn rejects_invalid_fixed_timestep_configuration() {
     let mut app = App::new();
     app.add_resource(FixedTimestep::with_fixed_delta(f32::NAN));
     let error = prepare_app(&mut app).unwrap_err();
-    assert!(matches!(
-        error,
-        ServerLoopError::InvalidFixedTimestep { .. }
-    ));
+    assert!(matches!(error, ServerLoopError::InvalidFixedTimestep { .. }));
 
     let mut app = App::new();
     let fixed = FixedTimestep {
@@ -313,7 +300,5 @@ fn rejects_failed_project_startup_before_the_first_tick() {
 
     let error = prepare_app(&mut app).unwrap_err();
 
-    assert!(
-        matches!(error, ServerLoopError::Startup(message) if message.contains("startup world is invalid"))
-    );
+    assert!(matches!(error, ServerLoopError::Startup(message) if message.contains("startup world is invalid")));
 }

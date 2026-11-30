@@ -68,11 +68,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
         for proof in group.proofs {
             args.extend(["--harness", proof.name]);
         }
-        command(
-            &root,
-            &args,
-            600 + HARNESS_TIMEOUT_SECONDS * group.proofs.len() as u64,
-        )?;
+        command(&root, &args, 600 + HARNESS_TIMEOUT_SECONDS * group.proofs.len() as u64)?;
         let bytes = fs::read(&path).map_err(|error| format!("missing Kani export: {error}"))?;
         let names: Vec<_> = group.proofs.iter().map(|proof| proof.name).collect();
         export::qualify(&bytes, &names)?;
@@ -95,21 +91,15 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
 }
 
 fn command(root: &Path, args: &[&str], seconds: u64) -> Result<String, String> {
-    let output = acacia_dev_support::process::run_captured_command(
-        &mut cargo(root, args),
-        Duration::from_secs(seconds),
-    )
-    .map_err(|error| format!("cargo {}: {error}", args.join(" ")))?;
+    let output =
+        acacia_dev_support::process::run_captured_command(&mut cargo(root, args), Duration::from_secs(seconds))
+            .map_err(|error| format!("cargo {}: {error}", args.join(" ")))?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     print!("{stdout}");
     eprint!("{stderr}");
     if !output.status.success() {
-        return Err(format!(
-            "cargo {} failed: {}",
-            args.join(" "),
-            output.status
-        ));
+        return Err(format!("cargo {} failed: {}", args.join(" "), output.status));
     }
     Ok(stdout.into_owned())
 }

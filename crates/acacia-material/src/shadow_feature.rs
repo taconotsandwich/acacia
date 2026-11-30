@@ -2,16 +2,14 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
 use acacia_gpu::{
-    BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice,
-    StreamedBuffers,
+    BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice, StreamedBuffers,
 };
 use acacia_light3d::shadow::{
-    CascadeData, LightShadowSlots, LocalShadowData, LocalShadowKind, MAX_CASCADES,
-    MAX_LOCAL_SHADOW_SLOTS, MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS,
-    POINT_SHADOW_FACE_COUNT, SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS, ShadowBuffer,
-    ShadowConfig, ShadowState, compute_cascade_splits, compute_cascade_view_proj,
-    compute_point_cube_face_view_proj, compute_shadow_atlas_layout, compute_spot_light_view_proj,
-    shadow_tile_uv_rect, shadow_tile_viewport,
+    CascadeData, LightShadowSlots, LocalShadowData, LocalShadowKind, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS,
+    MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT, SPOT_MULTIVIEW_VIEWS,
+    SPOT_MULTIVIEW_WINDOWS, ShadowBuffer, ShadowConfig, ShadowState, compute_cascade_splits, compute_cascade_view_proj,
+    compute_point_cube_face_view_proj, compute_shadow_atlas_layout, compute_spot_light_view_proj, shadow_tile_uv_rect,
+    shadow_tile_viewport,
 };
 use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_mesh::SurfaceVertex;
@@ -62,8 +60,7 @@ pub fn cascade_array_resolution(config: &ShadowConfig, cascade_count: u32) -> u3
 /// Per-face resolution of the persistent point-light shadow cube array.
 /// The configured atlas size and local slot budget determine its detail.
 pub fn point_cube_resolution(config: &ShadowConfig) -> u32 {
-    let layout =
-        compute_shadow_atlas_layout(config.atlas_size.max(1), MAX_LOCAL_SHADOW_SLOTS as u32);
+    let layout = compute_shadow_atlas_layout(config.atlas_size.max(1), MAX_LOCAL_SHADOW_SLOTS as u32);
     layout.tile_size.max(1)
 }
 
@@ -82,8 +79,7 @@ fn point_cube_vp_stride(gpu: &GpuDevice) -> u64 {
 /// Per-layer resolution of the persistent spot-light shadow array.
 /// The configured atlas size and local slot budget determine its detail.
 pub fn spot_array_resolution(config: &ShadowConfig) -> u32 {
-    let layout =
-        compute_shadow_atlas_layout(config.atlas_size.max(1), MAX_LOCAL_SHADOW_SLOTS as u32);
+    let layout = compute_shadow_atlas_layout(config.atlas_size.max(1), MAX_LOCAL_SHADOW_SLOTS as u32);
     layout.tile_size.max(1)
 }
 

@@ -52,10 +52,7 @@ fn approaching() {
         Vec3::ZERO,
         SPEED_OF_SOUND,
     );
-    assert!(
-        pitch > 1.0,
-        "approaching source should yield pitch > 1.0, got {pitch}"
-    );
+    assert!(pitch > 1.0, "approaching source should yield pitch > 1.0, got {pitch}");
 }
 
 #[test]
@@ -69,10 +66,7 @@ fn receding() {
         Vec3::ZERO,
         SPEED_OF_SOUND,
     );
-    assert!(
-        pitch < 1.0,
-        "receding source should yield pitch < 1.0, got {pitch}"
-    );
+    assert!(pitch < 1.0, "receding source should yield pitch < 1.0, got {pitch}");
 }
 
 #[test]

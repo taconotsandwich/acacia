@@ -164,15 +164,11 @@ impl AutomatedEvidenceEnvelope {
         run: RunIdentity,
         subject: AutomatedRunSubject,
     ) -> Result<Self, String> {
-        let document = CanonicalWireDocument::from_runtime(&report, &subject, &run)
-            .map_err(|error| error.to_string())?;
+        let document =
+            CanonicalWireDocument::from_runtime(&report, &subject, &run).map_err(|error| error.to_string())?;
         let encoded = document.encode().map_err(|error| error.to_string())?;
-        let projection = document
-            .qualification_projection()
-            .map_err(|error| error.to_string())?;
-        let encoded_run = AutomatedEvidenceRunView {
-            run: &projection.run,
-        };
+        let projection = document.qualification_projection().map_err(|error| error.to_string())?;
+        let encoded_run = AutomatedEvidenceRunView { run: &projection.run };
         if !encoded_run.matches_identity(&run) {
             return Err("canonical document changed its supplied run identity".to_owned());
         }
@@ -183,10 +179,7 @@ impl AutomatedEvidenceEnvelope {
         })
     }
 
-    pub fn from_authority(
-        report: AutomatedEvidenceReport,
-        authority: &AutomatedRunAuthority,
-    ) -> Result<Self, String> {
+    pub fn from_authority(report: AutomatedEvidenceReport, authority: &AutomatedRunAuthority) -> Result<Self, String> {
         Self::new(report, authority.run().clone(), authority.subject().clone())
     }
 
@@ -196,9 +189,7 @@ impl AutomatedEvidenceEnvelope {
         if encoded != source {
             return Err("canonical evidence changed bytes during validation".to_owned());
         }
-        let projection = document
-            .qualification_projection()
-            .map_err(|error| error.to_string())?;
+        let projection = document.qualification_projection().map_err(|error| error.to_string())?;
         Ok(Self {
             document,
             encoded,
@@ -334,11 +325,8 @@ impl AutomatedEvidenceEnvelope {
         let (document, run) = self
             .document
             .forge_requirement_for_qualification_test(requirement_id, |payload_digest| {
-                let log_digest = acacia_validation::NamedDigest::new(
-                    "acceptance-report",
-                    payload_digest.clone(),
-                )
-                .map_err(|error| error.to_string())?;
+                let log_digest = acacia_validation::NamedDigest::new("acceptance-report", payload_digest.clone())
+                    .map_err(|error| error.to_string())?;
                 let provenance = RunProvenance::new(acacia_validation::RunProvenanceInput {
                     repository: original_run.provenance.repository().clone(),
                     catalog_digest: original_run.provenance.catalog_digest().clone(),
@@ -361,9 +349,7 @@ impl AutomatedEvidenceEnvelope {
             })
             .map_err(|error| error.to_string())?;
         let encoded = document.encode().map_err(|error| error.to_string())?;
-        let projection = document
-            .qualification_projection()
-            .map_err(|error| error.to_string())?;
+        let projection = document.qualification_projection().map_err(|error| error.to_string())?;
         let authority = AutomatedRunAuthority::new(subject, run);
         Ok((
             Self {

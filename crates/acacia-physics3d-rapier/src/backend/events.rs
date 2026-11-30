@@ -5,9 +5,7 @@ use rapier3d::parry::utils::PoseOpt;
 use smallvec::SmallVec;
 
 use crate::conversions::vec3_from_rapier;
-use acacia_physics3d::{
-    CollisionEvent3D, CollisionEventKind3D, ContactPoint3D, TriggerEvent3D, TriggerEventKind3D,
-};
+use acacia_physics3d::{CollisionEvent3D, CollisionEventKind3D, ContactPoint3D, TriggerEvent3D, TriggerEventKind3D};
 
 use super::{RapierBackend3D, entity_from_u64, entity_to_u64};
 

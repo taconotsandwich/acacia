@@ -1,18 +1,11 @@
-#![expect(
-    clippy::disallowed_methods,
-    reason = "these tests pin the ECS enable state itself"
-)]
+#![expect(clippy::disallowed_methods, reason = "these tests pin the ECS enable state itself")]
 
 use super::*;
 mod capability;
 use crate::component::{Health, Position, Velocity};
 
 fn position() -> Position {
-    Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    }
+    Position { x: 1.0, y: 2.0, z: 3.0 }
 }
 
 fn setup() -> World {
@@ -138,10 +131,7 @@ fn cloning_preserves_each_components_enable_state() {
 
     let cloned = world.clone_single_entity(
         source,
-        &[
-            ComponentTypeId::of::<Position>(),
-            ComponentTypeId::of::<Health>(),
-        ],
+        &[ComponentTypeId::of::<Position>(), ComponentTypeId::of::<Health>()],
     );
 
     assert!(!world.is_component_enabled::<Position>(cloned));
@@ -156,25 +146,15 @@ fn cloning_copies_every_instance_with_its_enable_state() {
     let position_id = ComponentTypeId::of::<Position>();
     let instances = [
         position(),
-        Position {
-            x: 4.0,
-            y: 5.0,
-            z: 6.0,
-        },
-        Position {
-            x: 7.0,
-            y: 8.0,
-            z: 9.0,
-        },
+        Position { x: 4.0, y: 5.0, z: 6.0 },
+        Position { x: 7.0, y: 8.0, z: 9.0 },
     ];
     for instance in instances {
         world.add_instance(source, instance);
     }
     world.set_instance_enabled_by_id(source, position_id, 1, false);
 
-    let cloned = world
-        .clone_entity_recursive(source, None)
-        .expect("the source is alive");
+    let cloned = world.clone_entity_recursive(source, None).expect("the source is alive");
 
     let mut copied = Vec::new();
     world.for_each_instance_of::<Position>(cloned, |instance| copied.push(*instance));

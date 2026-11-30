@@ -20,8 +20,7 @@ impl WindowState {
             return None;
         }
         Some(std::array::from_fn(|axis| {
-            ((source_origin[axis] as f64 + point[axis] as f64 * self.scale_factor
-                - target_origin[axis] as f64)
+            ((source_origin[axis] as f64 + point[axis] as f64 * self.scale_factor - target_origin[axis] as f64)
                 / target.scale_factor) as f32
         }))
     }

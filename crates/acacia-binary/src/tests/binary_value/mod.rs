@@ -97,10 +97,7 @@ fn round_trip_nested_table() {
     table.insert("nested".to_string(), Value::Table(inner));
     table.insert(
         "tags".to_string(),
-        Value::Array(vec![
-            Value::String("a".to_string()),
-            Value::String("b".to_string()),
-        ]),
+        Value::Array(vec![Value::String("a".to_string()), Value::String("b".to_string())]),
     );
 
     round_trip(&Value::Table(table));
@@ -118,10 +115,7 @@ fn encode_is_deterministic_regardless_of_insertion_order() {
     b.insert("alpha".to_string(), Value::Integer(1));
     b.insert("beta".to_string(), Value::Integer(2));
 
-    assert_eq!(
-        encode(&Value::Table(a)).unwrap(),
-        encode(&Value::Table(b)).unwrap()
-    );
+    assert_eq!(encode(&Value::Table(a)).unwrap(), encode(&Value::Table(b)).unwrap());
 }
 
 #[test]

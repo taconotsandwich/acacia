@@ -8,8 +8,7 @@ use acacia_shader_aot::{ProjectShaderSource, ShaderBackend, build_player_shader_
 mod sources;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let output = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../acacia-gpu/src/tests/compute_shader/fixtures");
+    let output = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-gpu/src/tests/compute_shader/fixtures");
     let project = sources::FIXTURES
         .iter()
         .map(|&(name, source)| ProjectShaderSource {
@@ -79,10 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .arg(generated_path)
         .status()?;
     assert!(status.success(), "format generated compute fixtures");
-    println!(
-        "Baked {} compute fixtures for all three backends",
-        library.len()
-    );
+    println!("Baked {} compute fixtures for all three backends", library.len());
     Ok(())
 }
 
@@ -91,10 +87,7 @@ fn append_segment(
     segments: &mut Vec<std::ops::Range<usize>>,
     segment: &[u8],
 ) -> std::ops::Range<usize> {
-    if let Some(range) = segments
-        .iter()
-        .find(|range| &bytes[(*range).clone()] == segment)
-    {
+    if let Some(range) = segments.iter().find(|range| &bytes[(*range).clone()] == segment) {
         return range.clone();
     }
     let range = bytes.len()..bytes.len() + segment.len();

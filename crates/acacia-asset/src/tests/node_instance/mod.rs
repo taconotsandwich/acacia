@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
-    ImporterActionIdentity, ImporterBinding, ImporterImplementation, ImporterSettings,
-    ManifestOutput, ProjectImportStore, hash_bytes,
+    ImporterActionIdentity, ImporterBinding, ImporterImplementation, ImporterSettings, ManifestOutput,
+    ProjectImportStore, hash_bytes,
 };
 
 fn target() -> ImportTarget {
@@ -39,12 +39,8 @@ fn write_imported_node(
         .manifest_mut(&target)
         .upsert(ImportRecord {
             action: ImportActionIdentity::new(
-                ImportPrimaryInput::new(
-                    source_id,
-                    AssetKey::project("hero.model").unwrap(),
-                    hash_bytes(b"hero"),
-                )
-                .unwrap(),
+                ImportPrimaryInput::new(source_id, AssetKey::project("hero.model").unwrap(), hash_bytes(b"hero"))
+                    .unwrap(),
                 Vec::new(),
                 Vec::new(),
                 ImporterSettings::empty(),
@@ -94,23 +90,11 @@ fn authored_and_imported_sources_use_their_exact_representations() {
     let (_, store) = write_imported_node(project.path(), b"packed-node", "acacia.node.nodeasset");
 
     assert_eq!(
-        resolve_node_instance_source(
-            project.path(),
-            &store,
-            &target(),
-            "assets/worlds/authored.acacia",
-        )
-        .unwrap(),
+        resolve_node_instance_source(project.path(), &store, &target(), "assets/worlds/authored.acacia",).unwrap(),
         ResolvedNodeInstanceSource::AuthoredToml("[node_file]\nformat_version = 1\n".to_owned())
     );
     assert_eq!(
-        resolve_node_instance_source(
-            project.path(),
-            &store,
-            &target(),
-            "assets/hero.model#node.acacia",
-        )
-        .unwrap(),
+        resolve_node_instance_source(project.path(), &store, &target(), "assets/hero.model#node.acacia",).unwrap(),
         ResolvedNodeInstanceSource::ImportedPacked(b"packed-node".to_vec())
     );
 }
@@ -119,17 +103,10 @@ fn authored_and_imported_sources_use_their_exact_representations() {
 fn imported_sources_require_node_type_and_project_relative_paths() {
     let project = tempfile::tempdir().unwrap();
     let (_, store) = write_imported_node(project.path(), b"not-node", "acacia.mesh.mesh");
-    let wrong_type = resolve_node_instance_source(
-        project.path(),
-        &store,
-        &target(),
-        "assets/hero.model#node.acacia",
-    )
-    .unwrap_err();
+    let wrong_type =
+        resolve_node_instance_source(project.path(), &store, &target(), "assets/hero.model#node.acacia").unwrap_err();
     assert_eq!(wrong_type.kind(), io::ErrorKind::InvalidData);
 
-    let traversal =
-        resolve_node_instance_source(project.path(), &store, &target(), "../outside.acacia")
-            .unwrap_err();
+    let traversal = resolve_node_instance_source(project.path(), &store, &target(), "../outside.acacia").unwrap_err();
     assert_eq!(traversal.kind(), io::ErrorKind::InvalidInput);
 }

@@ -3,11 +3,7 @@ use clap::Parser;
 
 use crate::target_platform::TargetPlatform;
 
-const VALUE_OPTIONS: &[&str] = &[
-    "--signing-identity",
-    "--notarize-profile",
-    "--target-platform",
-];
+const VALUE_OPTIONS: &[&str] = &["--signing-identity", "--notarize-profile", "--target-platform"];
 
 #[derive(Debug, Parser)]
 #[command(
@@ -54,9 +50,7 @@ impl BuildBundleOptions {
         let mut selectors = parsed.selectors.into_iter();
         let selector = selectors.next();
         if let Some(unexpected) = selectors.next() {
-            return Err(format!(
-                "build accepts at most one selector; unexpected '{unexpected}'"
-            ));
+            return Err(format!("build accepts at most one selector; unexpected '{unexpected}'"));
         }
         let selector = selector.unwrap_or_else(|| "full".to_string());
         Ok(Self {
@@ -81,17 +75,13 @@ pub(super) fn print_build_bundle_help() {
     println!("Package selectors must use their canonical acacia- prefix.");
     println!("Package builds include only the package's transitive dependency closure.");
     println!("Packages contribute CLI, managed, launcher, or editor-app artifacts.");
-    println!(
-        "The CLI toolchain is always staged; the acacia-editor package adds the editor and launcher."
-    );
+    println!("The CLI toolchain is always staged; the acacia-editor package adds the editor and launcher.");
     println!("Headed macOS bundles stage target/dev-app.noindex/acacia.app.");
     println!("Other bundles stage target/dev-bundle/acacia-<platform>.");
     println!();
     println!("Profiles:");
     println!("  full        Full editor plus every optional package (headed bundle).");
-    println!(
-        "  headless    Full engine toolchain without the editor: CLI-only bundle for servers/CI."
-    );
+    println!("  headless    Full engine toolchain without the editor: CLI-only bundle for servers/CI.");
     println!("  core        Minimal engine core (CLI-only).");
     println!("  2d, 3d      Dimension-focused editor bundles.");
     println!("  editor-core Editor UI plus core.");
@@ -103,21 +93,13 @@ pub(super) fn print_build_bundle_help() {
     println!("                                  Defaults to the detected host platform.");
     println!();
     println!("Packaging (staging-only by default):");
-    println!(
-        "  --package                       Build release artifacts, then produce the distributable:"
-    );
-    println!(
-        "                                  a signed .app in a DMG on macOS, a .tar.gz elsewhere."
-    );
+    println!("  --package                       Build release artifacts, then produce the distributable:");
+    println!("                                  a signed .app in a DMG on macOS, a .tar.gz elsewhere.");
     println!("                                  Headless macOS packaging is not supported.");
     println!("  --signing-identity <id>         codesign identity for a headed macOS package.");
-    println!(
-        "                                  Overrides ACACIA_CODESIGN_IDENTITY; otherwise ad-hoc (-)."
-    );
+    println!("                                  Overrides ACACIA_CODESIGN_IDENTITY; otherwise ad-hoc (-).");
     println!("  --notarize-profile <profile>    notarytool keychain profile. When set, the DMG is");
-    println!(
-        "                                  submitted for notarization and stapled; requires a"
-    );
+    println!("                                  submitted for notarization and stapled; requires a");
     println!("                                  non-ad-hoc signing identity.");
     println!("                                  Overrides ACACIA_NOTARIZE_PROFILE when given.");
     println!("  -h, --help                      Show this help.");

@@ -23,9 +23,7 @@ impl ModulatorState {
             phase_bits: self.phase.to_bits(),
             random_state: self.random_state,
             random_value: self.random_value,
-            release: self
-                .release
-                .map(|(seconds, value)| (seconds.to_bits(), value)),
+            release: self.release.map(|(seconds, value)| (seconds.to_bits(), value)),
             sidechain_level: level,
             sidechain_rate: rate,
             attack_coefficient: attack,
@@ -69,9 +67,7 @@ impl RecordedModulator {
             phase: f64::from_bits(self.phase_bits),
             random_state: self.random_state,
             random_value: self.random_value,
-            release: self
-                .release
-                .map(|(start, level)| (f64::from_bits(start), level)),
+            release: self.release.map(|(start, level)| (f64::from_bits(start), level)),
             sidechain: super::super::sidechain::SidechainEnvelope::restored(
                 self.sidechain_level,
                 self.sidechain_rate,

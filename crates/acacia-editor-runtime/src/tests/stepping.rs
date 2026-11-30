@@ -3,9 +3,7 @@ use super::*;
 #[test]
 fn send_command_without_session_errors() {
     let mut backend = RuntimePlayBackend::new(&[]);
-    let err = backend
-        .send_command("ChessGame", "Command", "e2e4")
-        .unwrap_err();
+    let err = backend.send_command("ChessGame", "Command", "e2e4").unwrap_err();
     assert!(matches!(err, PlayError::NotActive));
 }
 
@@ -13,9 +11,7 @@ fn send_command_without_session_errors() {
 fn send_input_without_session_errors() {
     let mut backend = RuntimePlayBackend::new(&[]);
     let err = backend
-        .send_input(acacia_editor_play::PlayInput::Keys(vec![
-            "ArrowRight".to_string(),
-        ]))
+        .send_input(acacia_editor_play::PlayInput::Keys(vec!["ArrowRight".to_string()]))
         .unwrap_err();
     assert!(matches!(err, PlayError::NotActive));
 }

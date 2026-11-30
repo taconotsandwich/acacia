@@ -1,8 +1,6 @@
 use acacia_audio_core::AudioClipMetadataInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{
-    AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioError, AudioMemory,
-};
+use acacia_audio_core::{AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioError, AudioMemory};
 
 pub(super) fn prepare(
     samples: Vec<f32>,

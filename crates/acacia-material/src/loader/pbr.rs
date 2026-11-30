@@ -141,9 +141,7 @@ fn parse_shading_model(s: &str) -> Result<ShadingModel, AssetError> {
         "" | "standard" => Ok(ShadingModel::Standard),
         "hair" => Ok(ShadingModel::Hair),
         "eye" => Ok(ShadingModel::Eye),
-        _ => Err(AssetError::Deserialize(format!(
-            "unknown shading_model: {s}"
-        ))),
+        _ => Err(AssetError::Deserialize(format!("unknown shading_model: {s}"))),
     }
 }
 
@@ -157,12 +155,10 @@ impl AssetLoader for PbrMaterialLoader {
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<PbrMaterial, AssetError> {
         let def: PbrMaterialDef = decode_material_definition(bytes)?;
 
-        let diffusion_profile =
-            parse_asset_handle::<crate::DiffusionProfile>(def.diffusion_profile.as_deref(), ctx)?;
+        let diffusion_profile = parse_asset_handle::<crate::DiffusionProfile>(def.diffusion_profile.as_deref(), ctx)?;
         let clearcoat = def.clearcoat.clamp(0.0, 1.0);
         let clearcoat_texture = parse_asset_handle(def.clearcoat_texture.as_deref(), ctx)?;
-        let clearcoat_normal_texture =
-            parse_asset_handle(def.clearcoat_normal_texture.as_deref(), ctx)?;
+        let clearcoat_normal_texture = parse_asset_handle(def.clearcoat_normal_texture.as_deref(), ctx)?;
         // A material "uses" clearcoat when the coat strength is non-zero or a
         // coat strength texture is bound; only then does it set the lobe flag
         // that promotes the opaque draw to the forward path. A coat-free
@@ -225,9 +221,9 @@ impl AssetLoader for PbrMaterialLoader {
             lobe_flags |= crate::material::MATERIAL_FLAG_ANISOTROPY;
         }
 
-        let lobe_flags = def.lobe_flags.map_or(lobe_flags, |flags| {
-            flags & crate::material::MATERIAL_LOBE_FLAGS
-        });
+        let lobe_flags = def
+            .lobe_flags
+            .map_or(lobe_flags, |flags| flags & crate::material::MATERIAL_LOBE_FLAGS);
         let mut material = PbrMaterial {
             base_color: def.base_color,
             metallic: def.metallic.clamp(0.0, 1.0),
@@ -235,10 +231,7 @@ impl AssetLoader for PbrMaterialLoader {
             albedo_texture: parse_asset_handle(def.albedo_texture.as_deref(), ctx)?,
             albedo_runtime_texture: None,
             normal_texture: parse_asset_handle(def.normal_texture.as_deref(), ctx)?,
-            metallic_roughness_texture: parse_asset_handle(
-                def.metallic_roughness_texture.as_deref(),
-                ctx,
-            )?,
+            metallic_roughness_texture: parse_asset_handle(def.metallic_roughness_texture.as_deref(), ctx)?,
             emissive_color: def.emissive_color,
             emissive_texture: parse_asset_handle(def.emissive_texture.as_deref(), ctx)?,
             normal_scale: def.normal_scale,

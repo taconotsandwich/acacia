@@ -43,15 +43,14 @@ impl EditorPluginSession {
 }
 
 fn has_command(plugins: &PluginScope, id: &str) -> bool {
-    plugins.declarations().any(
-        |entry| matches!(entry.kind, EditorDeclarationKind::Command(command) if command.id == id),
-    ) && plugins
-        .callbacks()
-        .filter(|callback| {
-            callback.kind == "command" && callback.type_name.is_empty() && callback.method == id
-        })
-        .count()
-        == 1
+    plugins
+        .declarations()
+        .any(|entry| matches!(entry.kind, EditorDeclarationKind::Command(command) if command.id == id))
+        && plugins
+            .callbacks()
+            .filter(|callback| callback.kind == "command" && callback.type_name.is_empty() && callback.method == id)
+            .count()
+            == 1
 }
 
 pub(super) fn execute(plugins: &PluginScope, context: &Value) -> Result<Value, String> {
@@ -71,11 +70,7 @@ pub(super) fn execute(plugins: &PluginScope, context: &Value) -> Result<Value, S
     Ok(Value::Null)
 }
 
-pub(crate) fn dispatch(
-    plugins: &PluginScope,
-    route: &str,
-    arguments: &Value,
-) -> Option<Result<Value, String>> {
+pub(crate) fn dispatch(plugins: &PluginScope, route: &str, arguments: &Value) -> Option<Result<Value, String>> {
     match route.strip_prefix("Acacia.Editor.Windows.EditorCommands.")? {
         "Execute" => Some(execute(
             plugins,
@@ -84,19 +79,16 @@ pub(crate) fn dispatch(
                 .filter(|context| context.is_object())
                 .unwrap_or(&arguments["commandId"]),
         )),
-        method @ ("GetRegisteredCommands"
-        | "Search"
-        | "GetRegisteredMenuItems"
-        | "GetRegisteredShortcuts") => Some(query(plugins, method, arguments)),
+        method @ ("GetRegisteredCommands" | "Search" | "GetRegisteredMenuItems" | "GetRegisteredShortcuts") => {
+            Some(query(plugins, method, arguments))
+        }
         _ => None,
     }
 }
 
 fn query(plugins: &PluginScope, method: &str, arguments: &Value) -> Result<Value, String> {
-    let mut document = acacia_script_rs::editor::document::declarations_from(
-        &plugins.declaration_values(),
-        plugins.level(),
-    );
+    let mut document =
+        acacia_script_rs::editor::document::declarations_from(&plugins.declaration_values(), plugins.level());
     let encoded = match method {
         "GetRegisteredMenuItems" => {
             document
@@ -107,11 +99,7 @@ fn query(plugins: &PluginScope, method: &str, arguments: &Value) -> Result<Value
         "GetRegisteredShortcuts" => serde_json::to_value(document.shortcuts),
         _ => {
             document.commands.sort_by(|left, right| {
-                (&left.category, &left.display_name, &left.id).cmp(&(
-                    &right.category,
-                    &right.display_name,
-                    &right.id,
-                ))
+                (&left.category, &left.display_name, &left.id).cmp(&(&right.category, &right.display_name, &right.id))
             });
             if method == "Search" {
                 let query = arguments["query"]

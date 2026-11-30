@@ -120,37 +120,33 @@ fn create_static_resources(
         min_filter: acacia_gpu::api::FilterMode::Nearest,
         ..Default::default()
     })?;
-    let sprite_layout =
-        gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("light2d_sprite_bgl"),
-            entries: &[
-                texture_layout_entry(0, true),
-                acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Sampler(
-                        acacia_gpu::api::SamplerBindingType::Filtering,
-                    ),
-                    count: None,
-                },
-                texture_layout_entry(2, true),
-                texture_layout_entry(3, false),
-            ],
-        })?;
-    let view_layout =
-        gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("light2d_view_uniform_bgl"),
-            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
-                binding: 0,
+    let sprite_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+        label: Some("light2d_sprite_bgl"),
+        entries: &[
+            texture_layout_entry(0, true),
+            acacia_gpu::api::BindGroupLayoutEntry {
+                binding: 1,
                 visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
+                ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
                 count: None,
-            }],
-        })?;
+            },
+            texture_layout_entry(2, true),
+            texture_layout_entry(3, false),
+        ],
+    })?;
+    let view_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
+        label: Some("light2d_view_uniform_bgl"),
+        entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+            ty: acacia_gpu::api::BindingType::Buffer {
+                ty: acacia_gpu::api::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    })?;
     let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
         label: Some("light2d_pipeline_layout"),
         bind_group_layouts: &[Some(&sprite_layout), Some(light_layout), Some(&view_layout)],

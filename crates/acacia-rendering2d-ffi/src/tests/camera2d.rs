@@ -3,9 +3,7 @@ use super::*;
 use crate::overlays::{PendingCamera2D, overlay_record_camera_2d};
 use acacia_ecs::World;
 use acacia_render2d::{PixelsPerUnit, ScreenSize};
-use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
-};
+use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};
 use acacia_scripting_core::types::FfiVec2;
 
 #[test]

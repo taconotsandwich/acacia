@@ -41,11 +41,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-pub(super) fn parse(
-    memory: &AudioMemory,
-    bytes: &[u8],
-    options: MidiFileOptions,
-) -> Result<MidiFile, AudioError> {
+pub(super) fn parse(memory: &AudioMemory, bytes: &[u8], options: MidiFileOptions) -> Result<MidiFile, AudioError> {
     options.validate()?;
     if bytes.len() > options.max_bytes as usize {
         return Err(invalid("file byte budget exceeded"));
@@ -69,8 +65,8 @@ pub(super) fn parse(
         return Err(invalid("format zero requires exactly one track"));
     }
     let division = division(header.word()?)?;
-    let mut retained = arc_storage_bytes::<Storage<MidiFileTrack>>() as u64
-        + u64::from(count) * size_of::<MidiFileTrack>() as u64;
+    let mut retained =
+        arc_storage_bytes::<Storage<MidiFileTrack>>() as u64 + u64::from(count) * size_of::<MidiFileTrack>() as u64;
     let mut reservation = memory.reserve(AudioMemoryCategory::Dsp, retained)?;
     let mut tracks = Vec::with_capacity(usize::from(count));
     let mut remaining_events = options.max_events;
@@ -206,9 +202,7 @@ fn walk_track(
                 }
                 if kind == 0x2f {
                     if sysex_pending || !reader.0.is_empty() {
-                        return Err(invalid(
-                            "end of track has unfinished SysEx or trailing events",
-                        ));
+                        return Err(invalid("end of track has unfinished SysEx or trailing events"));
                     }
                     emit(tick, Event::Meta { kind, data })?;
                     return Ok(());
@@ -222,32 +216,21 @@ fn walk_track(
 }
 enum Event<'a> {
     Channel(&'a [u8]),
-    SystemExclusive {
-        starts_message: bool,
-        data: &'a [u8],
-    },
-    Meta {
-        kind: u8,
-        data: &'a [u8],
-    },
+    SystemExclusive { starts_message: bool, data: &'a [u8] },
+    Meta { kind: u8, data: &'a [u8] },
 }
 
 impl Event<'_> {
     fn bytes(&self) -> &[u8] {
         match self {
-            Self::Channel(data) | Self::SystemExclusive { data, .. } | Self::Meta { data, .. } => {
-                data
-            }
+            Self::Channel(data) | Self::SystemExclusive { data, .. } | Self::Meta { data, .. } => data,
         }
     }
 
     fn into_owned(self) -> Result<MidiFileEventKind, AudioError> {
         Ok(match self {
             Self::Channel(data) => MidiFileEventKind::Channel(MidiMessage::new(data)?),
-            Self::SystemExclusive {
-                starts_message,
-                data,
-            } => MidiFileEventKind::SystemExclusive {
+            Self::SystemExclusive { starts_message, data } => MidiFileEventKind::SystemExclusive {
                 starts_message,
                 data: data.into(),
             },

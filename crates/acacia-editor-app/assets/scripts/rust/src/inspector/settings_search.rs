@@ -34,14 +34,10 @@ pub(super) fn handle(
     match event.what() {
         (UiEventId::Change, UiEventPhase::End) if event.changed() == Some(UiPropertyId::TEXT) => {
             let text = event.text()?.to_owned();
-            session.with_session(move |session| {
-                session.presentation_mut().inspector.settings_search = text
-            })?;
+            session.with_session(move |session| session.presentation_mut().inspector.settings_search = text)?;
         }
         (UiEventId::Submit, UiEventPhase::Cancel) => {
-            session.with_session(|session| {
-                session.presentation_mut().inspector.settings_search.clear()
-            })?;
+            session.with_session(|session| session.presentation_mut().inspector.settings_search.clear())?;
             *clear_focus = Some(event.window());
         }
         _ => return None,

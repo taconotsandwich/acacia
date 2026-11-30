@@ -23,11 +23,7 @@ pub fn compress(data: &[u8], method: Compression) -> Result<Vec<u8>, AssetError>
 /// `zstd_level` is ignored by the `Lz4` and `None` methods. Zstd stores the
 /// window information in its frame header, so decode never needs the level.
 #[cfg(any(feature = "authoring", test))]
-pub fn compress_with_level(
-    data: &[u8],
-    method: Compression,
-    zstd_level: i32,
-) -> Result<Vec<u8>, AssetError> {
+pub fn compress_with_level(data: &[u8], method: Compression, zstd_level: i32) -> Result<Vec<u8>, AssetError> {
     match method {
         Compression::None => Ok(data.to_vec()),
         #[cfg(feature = "lz4")]
@@ -37,9 +33,7 @@ pub fn compress_with_level(
             "LZ4 compression is not enabled for this build".to_string(),
         )),
         #[cfg(feature = "zstd")]
-        Compression::Zstd => {
-            zstd::encode_all(std::io::Cursor::new(data), zstd_level).map_err(AssetError::Io)
-        }
+        Compression::Zstd => zstd::encode_all(std::io::Cursor::new(data), zstd_level).map_err(AssetError::Io),
         #[cfg(not(feature = "zstd"))]
         Compression::Zstd => {
             let _ = zstd_level;
@@ -56,8 +50,9 @@ pub fn decompress(data: &[u8], method: Compression) -> Result<Vec<u8>, AssetErro
     match method {
         Compression::None => Ok(data.to_vec()),
         #[cfg(feature = "lz4")]
-        Compression::Lz4 => lz4_flex::decompress_size_prepended(data)
-            .map_err(|e| AssetError::Deserialize(e.to_string())),
+        Compression::Lz4 => {
+            lz4_flex::decompress_size_prepended(data).map_err(|e| AssetError::Deserialize(e.to_string()))
+        }
         #[cfg(not(feature = "lz4"))]
         Compression::Lz4 => Err(AssetError::Provider(
             "LZ4-compressed content groups are not enabled for this build".to_string(),

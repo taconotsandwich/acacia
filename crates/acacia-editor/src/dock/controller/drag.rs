@@ -70,11 +70,7 @@ impl DockState {
     }
 
     pub fn cancel_panel_drag(&mut self, source: &DockWindow) -> bool {
-        if !self
-            .drag
-            .as_ref()
-            .is_some_and(|drag| &drag.source == source)
-        {
+        if !self.drag.as_ref().is_some_and(|drag| &drag.source == source) {
             return false;
         }
         self.drag = None;
@@ -82,11 +78,7 @@ impl DockState {
     }
 
     pub fn finish_panel_drag(&mut self, source: &DockWindow, position: [f32; 2]) -> PanelDrop {
-        if !self
-            .drag
-            .as_ref()
-            .is_some_and(|drag| &drag.source == source)
-        {
+        if !self.drag.as_ref().is_some_and(|drag| &drag.source == source) {
             return PanelDrop::None;
         }
         if !position.into_iter().all(f32::is_finite) {

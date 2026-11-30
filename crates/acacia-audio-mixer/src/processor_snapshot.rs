@@ -49,17 +49,13 @@ impl<'a> BorrowedSnapshot<'a> {
         }
     }
 
-    pub fn analyzer(
-        analyzer: &'a dyn acacia_audio_analysis::AudioAnalyzer,
-    ) -> Result<Self, DspSnapshotError> {
+    pub fn analyzer(analyzer: &'a dyn acacia_audio_analysis::AudioAnalyzer) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Analyzer(analyzer),
             size: analyzer.snapshot_size()?,
         })
     }
-    pub fn graph(
-        processor: &'a acacia_audio_source_graph::runtime::GraphRenderer,
-    ) -> Result<Self, DspSnapshotError> {
+    pub fn graph(processor: &'a acacia_audio_source_graph::runtime::GraphRenderer) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Graph(processor),
             size: processor.snapshot_size()?,
@@ -86,18 +82,14 @@ impl<'a> BorrowedSnapshot<'a> {
         })
     }
 
-    pub fn granular(
-        processor: &'a acacia_audio_voice::voice::granular::Granulator,
-    ) -> Result<Self, DspSnapshotError> {
+    pub fn granular(processor: &'a acacia_audio_voice::voice::granular::Granulator) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Granular(processor),
             size: processor.snapshot_size()?,
         })
     }
 
-    pub fn spatializer(
-        processor: &'a dyn acacia_audio_spatial::HrtfSpatializer,
-    ) -> Result<Self, DspSnapshotError> {
+    pub fn spatializer(processor: &'a dyn acacia_audio_spatial::HrtfSpatializer) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Spatializer(processor),
             size: processor.snapshot_size()?,

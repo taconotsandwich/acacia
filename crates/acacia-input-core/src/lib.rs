@@ -15,7 +15,7 @@ pub use cursor::{CursorLockMode, CursorMode, CursorState};
 pub use key_labels::KeyLabels;
 pub use layout::{LayoutError, LayoutFile, LayoutTable};
 pub use provider::{
-    InputProvider, InputProviderRegistry, InputResolution, PendingInputProviders,
-    ProviderActionEvent, QueuedInputEvent, RawInputEvent,
+    InputProvider, InputProviderRegistry, InputResolution, PendingInputProviders, ProviderActionEvent,
+    QueuedInputEvent, RawInputEvent,
 };
 pub use types::*;

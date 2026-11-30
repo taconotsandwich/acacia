@@ -97,10 +97,7 @@ impl ShProjection {
                 },
             ],
         })?;
-        Ok(ShTarget {
-            group,
-            coefficients,
-        })
+        Ok(ShTarget { group, coefficients })
     }
 
     pub(super) fn dispatch(&self, pass: &mut ComputePass<'_>, target: &ShTarget) {

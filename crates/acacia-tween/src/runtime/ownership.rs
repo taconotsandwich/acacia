@@ -5,13 +5,7 @@ use acacia_ecs::World;
 impl TweenRuntime {
     /// Root policy governs other roots. Within a composition, authored node
     /// order gives later overlapping children explicit write precedence.
-    pub(super) fn claim(
-        &mut self,
-        world: &mut World,
-        id: SlotId,
-        through: f64,
-        step: Option<Step>,
-    ) -> bool {
+    pub(super) fn claim(&mut self, world: &mut World, id: SlotId, through: f64, step: Option<Step>) -> bool {
         measure_stage!(Claims);
         if self.retire_interrupted_claim(world, id, step) {
             return false;
@@ -60,16 +54,10 @@ impl TweenRuntime {
                 if policy != TweenConflictPolicy::Coexist && self.playbacks.len() > 1 {
                     for (other_id, other_node) in self.ownership.candidates(target) {
                         measure_count!(candidates);
-                        if other_id == id
-                            || self.claim_seen[other_id.index as usize] == self.claim_epoch
-                        {
+                        if other_id == id || self.claim_seen[other_id.index as usize] == self.claim_epoch {
                             continue;
                         }
-                        let other = &self
-                            .playbacks
-                            .get(other_id)
-                            .expect("indexed playback")
-                            .nodes[other_node];
+                        let other = &self.playbacks.get(other_id).expect("indexed playback").nodes[other_node];
                         if !other.owned {
                             continue;
                         }
@@ -90,8 +78,7 @@ impl TweenRuntime {
             if self.retire_interrupted_claim(world, id, step) {
                 return false;
             }
-            self.claims
-                .sort_unstable_by_key(|id| (id.index, id.generation));
+            self.claims.sort_unstable_by_key(|id| (id.index, id.generation));
             if policy == TweenConflictPolicy::Reject && !self.claims.is_empty() {
                 self.retire_claim(world, id, TweenOutcome::ConflictRejected, step);
                 return false;
@@ -112,13 +99,9 @@ impl TweenRuntime {
             node.owned = true;
             node.write_enabled = true;
             if let NodeContent::Leaf { target, .. } = &node.content {
-                self.ownership
-                    .activate(id, index, target, &mut node.owned_entries);
+                self.ownership.activate(id, index, target, &mut node.owned_entries);
             }
-            if let NodeContent::Leaf {
-                baseline: saved, ..
-            } = &mut node.content
-            {
+            if let NodeContent::Leaf { baseline: saved, .. } = &mut node.content {
                 *saved = baseline;
             }
             let playback = self.playbacks.get_mut(id).expect("claimant retained");
@@ -145,33 +128,19 @@ impl TweenRuntime {
                 let NodeContent::Leaf { target, .. } = &node.content else {
                     continue;
                 };
-                !self
-                    .ownership
-                    .candidates(target)
-                    .any(|(other_id, other_node)| {
-                        let node = &self
-                            .playbacks
-                            .get(other_id)
-                            .expect("indexed playback")
-                            .nodes[other_node];
-                        other_id != id
-                            && node.owned
-                            && matches!(&node.content,
+                !self.ownership.candidates(target).any(|(other_id, other_node)| {
+                    let node = &self.playbacks.get(other_id).expect("indexed playback").nodes[other_node];
+                    other_id != id
+                        && node.owned
+                        && matches!(&node.content,
                         NodeContent::Leaf { target: other, .. } if target.overlaps(other))
-                    })
+                })
             };
-            self.playbacks.get_mut(id).expect("retained playback").nodes[index].write_enabled =
-                enabled;
+            self.playbacks.get_mut(id).expect("retained playback").nodes[index].write_enabled = enabled;
         }
     }
 
-    fn retire_claim(
-        &mut self,
-        world: &mut World,
-        id: SlotId,
-        outcome: TweenOutcome,
-        step: Option<Step>,
-    ) {
+    fn retire_claim(&mut self, world: &mut World, id: SlotId, outcome: TweenOutcome, step: Option<Step>) {
         if let Some(step) = step {
             // Existing owned fields were sampled at this boundary before any
             // claims. Bring an as-yet-unvisited victim's clock and markers up to
@@ -198,17 +167,8 @@ impl TweenRuntime {
         }
     }
 
-    fn retire_interrupted_claim(
-        &mut self,
-        world: &mut World,
-        id: SlotId,
-        step: Option<Step>,
-    ) -> bool {
-        let Some(outcome) = self
-            .playbacks
-            .get(id)
-            .and_then(|playback| playback.interruption())
-        else {
+    fn retire_interrupted_claim(&mut self, world: &mut World, id: SlotId, step: Option<Step>) -> bool {
+        let Some(outcome) = self.playbacks.get(id).and_then(|playback| playback.interruption()) else {
             return false;
         };
         self.retire_claim(world, id, outcome, step);

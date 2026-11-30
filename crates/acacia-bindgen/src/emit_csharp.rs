@@ -96,7 +96,9 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     out.push_str("        ManagedComponentKindSlot<T>.Kind = kind;\n");
     out.push_str("    }\n\n");
 
-    out.push_str("    private static void RegisterNativeCategory<T>(NativeComponentCategory category) where T : Component\n");
+    out.push_str(
+        "    private static void RegisterNativeCategory<T>(NativeComponentCategory category) where T : Component\n",
+    );
     out.push_str("    {\n");
     out.push_str("        ManagedComponentKindSlot<T>.HasCategory = true;\n");
     out.push_str("        ManagedComponentKindSlot<T>.Category = category;\n");
@@ -108,15 +110,15 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     out.push_str("        return ManagedComponentKindSlot<T>.HasKind;\n");
     out.push_str("    }\n\n");
 
-    out.push_str("    private static bool TryGetNativeCategory<T>(out NativeComponentCategory category) where T : Component\n");
+    out.push_str(
+        "    private static bool TryGetNativeCategory<T>(out NativeComponentCategory category) where T : Component\n",
+    );
     out.push_str("    {\n");
     out.push_str("        category = ManagedComponentKindSlot<T>.Category;\n");
     out.push_str("        return ManagedComponentKindSlot<T>.HasCategory;\n");
     out.push_str("    }\n\n");
 
-    out.push_str(
-        "    private static Component? CreateNativeComponent(Entity entity, ManagedComponentKind kind)\n",
-    );
+    out.push_str("    private static Component? CreateNativeComponent(Entity entity, ManagedComponentKind kind)\n");
     out.push_str("    {\n");
     out.push_str("        var entityRef = new EntityRef(entity);\n");
     out.push_str("        return kind switch\n");

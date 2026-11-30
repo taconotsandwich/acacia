@@ -56,10 +56,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
     if aabbs.iter().any(|a| !validate_aabb(*a)) {
         return 0;
     }
-    let iter = aabbs
-        .iter()
-        .zip(values.iter())
-        .map(|(a, v)| (aabb_from_ffi(*a), *v));
+    let iter = aabbs.iter().zip(values.iter()).map(|(a, v)| (aabb_from_ffi(*a), *v));
     TREES.insert(BvhTree::build(iter))
 }
 
@@ -114,11 +111,7 @@ pub extern "C" fn acacia_collections_bvh_tree_insert(
 /// `false` when `tree` is not live. Triggers a BVH rebuild.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree_remove(
-    tree: u64,
-    handle: FfiBvhHandle,
-    out_value: Out<'_, u64>,
-) -> bool {
+pub extern "C" fn acacia_collections_bvh_tree_remove(tree: u64, handle: FfiBvhHandle, out_value: Out<'_, u64>) -> bool {
     TREES
         .with(tree, |tree| {
             if out_value.is_null() {
@@ -140,11 +133,7 @@ pub extern "C" fn acacia_collections_bvh_tree_remove(
 /// or a `tree` that is not live. Triggers a BVH rebuild.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collections_bvh_tree_update(
-    tree: u64,
-    handle: FfiBvhHandle,
-    new_aabb: FfiAabb3D,
-) {
+pub extern "C" fn acacia_collections_bvh_tree_update(tree: u64, handle: FfiBvhHandle, new_aabb: FfiAabb3D) {
     TREES.with(tree, |tree| {
         if validate_aabb(new_aabb) {
             tree.update(bvh_handle_from_ffi(handle), aabb_from_ffi(new_aabb));

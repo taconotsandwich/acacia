@@ -2,9 +2,8 @@ use acacia_core::Entity;
 use acacia_net::{ChannelKind, ConnectionId};
 
 use crate::scenario::{
-    AppliedReplicationEntryProjection, AppliedReplicationMessageProjection,
-    ExpectedOnePumpReplication, MalformedPacketCounterObservation, NetworkHealthProjection,
-    NetworkStateProjection, OnePumpReplicationObservation,
+    AppliedReplicationEntryProjection, AppliedReplicationMessageProjection, ExpectedOnePumpReplication,
+    MalformedPacketCounterObservation, NetworkHealthProjection, NetworkStateProjection, OnePumpReplicationObservation,
     qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
 };
 
@@ -103,12 +102,7 @@ fn one_pump_oracle_rejects_unrelated_messages_and_structural_traffic() {
     let mut structural = observation();
     structural.applied_messages[0].spawns.push(NETWORK_ID);
     let error = qualify_one_pump_replication(&structural, expected()).unwrap_err();
-    assert!(
-        error
-            .violations()
-            .iter()
-            .any(|violation| violation.contains("spawns"))
-    );
+    assert!(error.violations().iter().any(|violation| violation.contains("spawns")));
 }
 
 #[test]

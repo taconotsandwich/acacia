@@ -6,18 +6,9 @@ fn selected_import_role_sets_target_and_host_plugin_policy() {
     let client = ImportTarget::for_role("linux", ImportRole::Client).unwrap();
     let server = ImportTarget::for_role("linux", ImportRole::Server).unwrap();
 
-    assert_eq!(
-        editor.texture_format(),
-        acacia_asset::TextureFormatOverride::Original
-    );
-    assert_eq!(
-        client.texture_format(),
-        acacia_asset::TextureFormatOverride::Bc
-    );
-    assert_eq!(
-        server.texture_format(),
-        acacia_asset::TextureFormatOverride::Bc
-    );
+    assert_eq!(editor.texture_format(), acacia_asset::TextureFormatOverride::Original);
+    assert_eq!(client.texture_format(), acacia_asset::TextureFormatOverride::Bc);
+    assert_eq!(server.texture_format(), acacia_asset::TextureFormatOverride::Bc);
     assert_eq!(host_plugin_role(editor.role()), HostPluginRole::Client);
     assert_eq!(host_plugin_role(client.role()), HostPluginRole::Client);
     assert_eq!(host_plugin_role(server.role()), HostPluginRole::Server);
@@ -41,13 +32,9 @@ fn imports_assets_through_the_project_service() {
     let worker = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
         .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
     let target = ImportTarget::standard("linux", ImportRole::Client).expect("test import target");
-    let import_service = ProjectImportService::open_with_worker(
-        project.path(),
-        HostPluginRole::Client,
-        &target,
-        Path::new(&worker),
-    )
-    .expect("open fixture import service");
+    let import_service =
+        ProjectImportService::open_with_worker(project.path(), HostPluginRole::Client, &target, Path::new(&worker))
+            .expect("open fixture import service");
 
     assert_eq!(import_project(&import_service).expect("import assets"), 1);
 

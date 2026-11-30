@@ -8,11 +8,7 @@ impl EditorSession {
             Ok(_) => {
                 requested.error.clear();
                 self.presentation.build = requested;
-                EditorCommandResult::succeeded(
-                    "Build target selected.",
-                    "build",
-                    vec![EditorRefreshHint::Project],
-                )
+                EditorCommandResult::succeeded("Build target selected.", "build", vec![EditorRefreshHint::Project])
             }
             Err(error) => {
                 self.presentation.build.error = error.clone();
@@ -28,20 +24,13 @@ impl EditorSession {
 
     pub fn set_build_release(&mut self, release: bool) -> EditorCommandResult {
         self.presentation.build.release = release;
-        EditorCommandResult::succeeded(
-            "Build profile selected.",
-            "build",
-            vec![EditorRefreshHint::Project],
-        )
+        EditorCommandResult::succeeded("Build profile selected.", "build", vec![EditorRefreshHint::Project])
     }
 
     /// Build a runnable player (game) for the open project via the `acacia build`
     /// pipeline. Returns the command result plus the build output summary line
     /// (carrying the output directory) for callers that want it as a value.
-    pub fn build_player(
-        &mut self,
-        options: project::PlayerBuildOptions,
-    ) -> (EditorCommandResult, Option<String>) {
+    pub fn build_player(&mut self, options: project::PlayerBuildOptions) -> (EditorCommandResult, Option<String>) {
         match project::build_project_player(&self.workspace.state, &options) {
             Ok(summary) => (
                 EditorCommandResult::succeeded(
@@ -51,10 +40,7 @@ impl EditorSession {
                 ),
                 Some(summary),
             ),
-            Err(err) => (
-                self.report_project_error("Player build failed", "build", err),
-                None,
-            ),
+            Err(err) => (self.report_project_error("Player build failed", "build", err), None),
         }
     }
 }

@@ -48,12 +48,7 @@ impl ParameterValue {
         }
     }
 
-    fn read(
-        self,
-        parameters: &AnimationParameters,
-        layout: &ParameterLayout,
-        name: &str,
-    ) -> Option<Self> {
+    fn read(self, parameters: &AnimationParameters, layout: &ParameterLayout, name: &str) -> Option<Self> {
         Some(match self {
             Self::Float(_) => Self::Float(parameters.float(layout.float_index(name)?)),
             Self::Bool(_) => Self::Bool(parameters.bool_val(layout.bool_index(name)?)),
@@ -94,9 +89,7 @@ pub(super) fn is_valid(overrides: &[OverriddenParameter]) -> bool {
             !stack.entries.is_empty()
                 && stack.base.is_finite()
                 && stack.entries.iter().all(|(owner, value)| {
-                    *owner != PlaybackOwner::NONE
-                        && value.is_finite()
-                        && value.same_kind(stack.base)
+                    *owner != PlaybackOwner::NONE && value.is_finite() && value.same_kind(stack.base)
                 })
         })
 }
@@ -106,12 +99,7 @@ impl Animator3D {
     /// later write by the same owner replaces its value. False for no owner, an
     /// unknown parameter or kind, a non-finite value, or when the animator is
     /// already at [`MAX_PARAMETER_OVERRIDES`].
-    pub fn set_owned_parameter(
-        &mut self,
-        owner: PlaybackOwner,
-        name: &str,
-        value: ParameterValue,
-    ) -> bool {
+    pub fn set_owned_parameter(&mut self, owner: PlaybackOwner, name: &str, value: ParameterValue) -> bool {
         if owner == PlaybackOwner::NONE || !value.is_finite() {
             return false;
         }
@@ -124,14 +112,9 @@ impl Animator3D {
             .position(|stack| stack.name == name && stack.base.same_kind(value));
         let holds_entry = held.is_some_and(|index| {
             let stack = &self.parameter_overrides[index];
-            stack.top().is_some_and(|top| top.same(current))
-                && stack.entries.iter().any(|(other, _)| *other == owner)
+            stack.top().is_some_and(|top| top.same(current)) && stack.entries.iter().any(|(other, _)| *other == owner)
         });
-        let total: usize = self
-            .parameter_overrides
-            .iter()
-            .map(|stack| stack.entries.len())
-            .sum();
+        let total: usize = self.parameter_overrides.iter().map(|stack| stack.entries.len()).sum();
         if !holds_entry && total >= MAX_PARAMETER_OVERRIDES {
             return false;
         }
@@ -168,8 +151,7 @@ impl Animator3D {
                 return true;
             };
             let current = stack.base.read(parameters, parameter_layout, &stack.name);
-            let unchanged =
-                current.is_some_and(|current| stack.top().is_some_and(|top| top.same(current)));
+            let unchanged = current.is_some_and(|current| stack.top().is_some_and(|top| top.same(current)));
             if !unchanged {
                 return false;
             }

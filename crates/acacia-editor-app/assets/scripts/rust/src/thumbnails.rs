@@ -27,11 +27,7 @@ pub fn clip(snapshot: &UiPresentationSnapshot, view: Option<UiElementId>) -> Opt
 
 /// Whether `container` is laid out, visible and inside `clip`, so an image
 /// drawn into it would be seen.
-pub fn shown(
-    snapshot: &UiPresentationSnapshot,
-    clip: &UiElementRect,
-    container: UiElementId,
-) -> bool {
+pub fn shown(snapshot: &UiPresentationSnapshot, clip: &UiElementRect, container: UiElementId) -> bool {
     snapshot
         .element(container)
         .and_then(|record| record.rect.get().filter(|_| record.visible.get()))

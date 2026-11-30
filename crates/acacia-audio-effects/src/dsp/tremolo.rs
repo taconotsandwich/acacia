@@ -1,7 +1,4 @@
-use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, defaults, input_samples,
-    snapshot,
-};
+use super::{DspEffect, DspEffectKind, DspParam, DspSnapshotError, clamp_param, defaults, input_samples, snapshot};
 
 pub struct Tremolo {
     values: [f32; 2],
@@ -58,14 +55,11 @@ impl DspEffect for Tremolo {
             return;
         };
         for frame in samples.chunks_exact_mut(channels) {
-            let gain = 1.0
-                - self.values[Self::DEPTH]
-                    * (0.5 + 0.5 * (std::f32::consts::TAU * self.phase).sin());
+            let gain = 1.0 - self.values[Self::DEPTH] * (0.5 + 0.5 * (std::f32::consts::TAU * self.phase).sin());
             for sample in frame {
                 *sample *= gain;
             }
-            self.phase =
-                (self.phase + self.values[Self::RATE_HZ] / sample_rate.max(1) as f32).fract();
+            self.phase = (self.phase + self.values[Self::RATE_HZ] / sample_rate.max(1) as f32).fract();
         }
     }
     fn reset(&mut self) {

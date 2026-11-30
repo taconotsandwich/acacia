@@ -9,14 +9,11 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
-use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text, host,
-};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text, host};
 
 use super::state_group::{
-    parse_fade, plan_add_state, plan_map_snapshot, plan_remove_state, plan_remove_transition,
-    plan_rename_state, plan_set_default_state, plan_set_default_transition, plan_set_transition,
-    states_text, transitions_text,
+    parse_fade, plan_add_state, plan_map_snapshot, plan_remove_state, plan_remove_transition, plan_rename_state,
+    plan_set_default_state, plan_set_default_transition, plan_set_transition, states_text, transitions_text,
 };
 
 use acacia_audio_session_editor::catalog::STATE_GROUP_DATA_TYPE;
@@ -91,10 +88,7 @@ impl StateGroupPanel {
         let fade = || parse_fade(self.typed(SECONDS), self.typed(SHAPE));
         Ok(match id {
             ADD => (format!("Add state {state}"), plan_add_state(text, state)?),
-            REMOVE => (
-                format!("Remove state {state}"),
-                plan_remove_state(text, state)?,
-            ),
+            REMOVE => (format!("Remove state {state}"), plan_remove_state(text, state)?),
             RENAME => {
                 let name = self.typed(RENAME_TO);
                 (

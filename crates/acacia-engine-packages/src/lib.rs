@@ -16,45 +16,37 @@ mod profiles;
 mod resolution;
 
 pub use catalog::{
-    BundleArtifact, EnginePackageDomain, EnginePackageKind, EnginePackageSpec, catalog,
-    catalog_hash, package_spec,
+    BundleArtifact, EnginePackageDomain, EnginePackageKind, EnginePackageSpec, catalog, catalog_hash, package_spec,
 };
 pub use compiled::{UncompiledPackage, emit_compiled_packages, first_uncompiled_package};
 pub use editor_build_plan::{EditorBuildPlan, resolve_editor_build_plan};
 pub use features::{
-    CargoFeatureContext, GeneratedCargoFeature, bundle_artifacts_for_packages,
-    cargo_feature_entries_for_package, cargo_features_for_package, cargo_features_for_packages,
-    editor_cargo_features_for_package, editor_cargo_features_for_packages, editor_plugin_name,
-    editor_plugins_for_packages, generated_cargo_feature_entries_for_package,
-    generated_cargo_features_for_context, generated_default_cargo_features_for_context,
-    packages_enabled_by_cargo_features, runtime_cargo_features_for_package,
-    server_runtime_cargo_features_for_package,
+    CargoFeatureContext, GeneratedCargoFeature, bundle_artifacts_for_packages, cargo_feature_entries_for_package,
+    cargo_features_for_package, cargo_features_for_packages, editor_cargo_features_for_package,
+    editor_cargo_features_for_packages, editor_plugin_name, editor_plugins_for_packages,
+    generated_cargo_feature_entries_for_package, generated_cargo_features_for_context,
+    generated_default_cargo_features_for_context, packages_enabled_by_cargo_features,
+    runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
 };
-pub use managed::{
-    is_editor_managed_engine_assembly, managed_engine_package_define,
-    managed_engine_package_defines,
-};
+pub use managed::{is_editor_managed_engine_assembly, managed_engine_package_define, managed_engine_package_defines};
 pub use manifest::{
     EDITOR_BUILD_MANIFEST_FILE, EDITOR_BUILD_MANIFEST_SCHEMA_V1, EditorPackageBuildManifest,
     EditorPackageBuildManifestV1ParseError, parse_editor_package_build_manifest_v1,
 };
 pub use platform::{
-    PLATFORM_BUILD_PACKAGE, PLATFORM_BUILD_TARGETS, PlatformBuildTargetSpec,
-    enabled_platform_build_targets, host_platform_package_id, platform_build_target,
-    platform_build_targets,
+    PLATFORM_BUILD_PACKAGE, PLATFORM_BUILD_TARGETS, PlatformBuildTargetSpec, enabled_platform_build_targets,
+    host_platform_package_id, platform_build_target, platform_build_targets,
 };
 pub use profiles::{
-    EDITOR_BUILD_PROFILE_DIR, EDITOR_BUILD_PROFILE_SCHEMA_V1, EditorBuildProfile,
-    EditorBuildProfileError, ResolvedEditorBuildProfile, editor_build_profile_root,
-    list_bundled_editor_build_profiles, list_editor_build_profiles,
-    load_bundled_editor_build_profile, load_editor_build_profile, load_named_editor_build_profile,
-    resolve_bundled_editor_build_profile, resolve_custom_editor_build_packages,
+    EDITOR_BUILD_PROFILE_DIR, EDITOR_BUILD_PROFILE_SCHEMA_V1, EditorBuildProfile, EditorBuildProfileError,
+    ResolvedEditorBuildProfile, editor_build_profile_root, list_bundled_editor_build_profiles,
+    list_editor_build_profiles, load_bundled_editor_build_profile, load_editor_build_profile,
+    load_named_editor_build_profile, resolve_bundled_editor_build_profile, resolve_custom_editor_build_packages,
     resolve_editor_build_profile, resolve_loaded_editor_build_profile,
 };
 pub use resolution::{
-    EDITOR_CORE_PACKAGE, EnginePackageError, PackageResolutionContext, REQUIRED_ENGINE_PACKAGE,
-    ResolvedEnginePackages, resolve_editor_engine_packages, resolve_engine_packages,
-    resolve_engine_packages_for_context,
+    EDITOR_CORE_PACKAGE, EnginePackageError, PackageResolutionContext, REQUIRED_ENGINE_PACKAGE, ResolvedEnginePackages,
+    resolve_editor_engine_packages, resolve_engine_packages, resolve_engine_packages_for_context,
 };
 
 #[cfg(test)]

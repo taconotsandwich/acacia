@@ -38,15 +38,10 @@ impl MixerEngine {
             return !level.is_finite() || *level < 0.0;
         }
         if let AudioCommand::SetVoiceListenerOcclusions { occlusion, .. } = command {
-            return occlusion
-                .iter()
-                .flatten()
-                .any(|value| value.validate().is_err());
+            return occlusion.iter().flatten().any(|value| value.validate().is_err());
         }
         if let AudioCommand::SetVoiceListenerOcclusion {
-            listener,
-            occlusion,
-            ..
+            listener, occlusion, ..
         } = command
         {
             return *listener >= acacia_audio_spatial::MAX_LISTENERS
@@ -97,16 +92,12 @@ impl MixerEngine {
                                 .flatten()
                                 .any(|matrix| {
                                     matrix.input_channels() != voice.mix_input_channels()
-                                        || matrix.output_channels()
-                                            != self.render_limits.out_channels
+                                        || matrix.output_channels() != self.render_limits.out_channels
                                 })
                             || voice.clip_channels == 0
                             || voice.clip_channels > self.render_limits.max_source_channels
-                            || !voice
-                                .resample_history
-                                .supports(usize::from(voice.clip_channels))
-                            || f64::from(voice.clip_sample_rate)
-                                / f64::from(self.output_sample_rate)
+                            || !voice.resample_history.supports(usize::from(voice.clip_channels))
+                            || f64::from(voice.clip_sample_rate) / f64::from(self.output_sample_rate)
                                 > f64::from(self.render_limits.max_rate_ratio)
                     })
                 });
@@ -158,17 +149,11 @@ impl MixerEngine {
     fn channel_layout_exceeds_render_limits(&self, command: &AudioCommand) -> bool {
         let prepared = match command {
             AudioCommand::PlayVoice {
-                start,
-                clip_channels,
-                ..
+                start, clip_channels, ..
             } => Some((start, usize::from(*clip_channels))),
-            AudioCommand::PlayStream { start, stream, .. } => {
-                Some((start, usize::from(stream.monitor().channels())))
-            }
+            AudioCommand::PlayStream { start, stream, .. } => Some((start, usize::from(stream.monitor().channels()))),
             AudioCommand::PlaySourceGraph { start, graph, .. } => Some((start, graph.channels())),
-            AudioCommand::PlayGranular { start, .. } | AudioCommand::PlayMidi { start, .. } => {
-                Some((start, 2))
-            }
+            AudioCommand::PlayGranular { start, .. } | AudioCommand::PlayMidi { start, .. } => Some((start, 2)),
             AudioCommand::PlayOscillator { start, .. } => Some((start, 1)),
             _ => None,
         };
@@ -184,14 +169,11 @@ impl MixerEngine {
         }
         let history = match command {
             AudioCommand::PlayVoice {
-                start,
-                clip_channels,
-                ..
+                start, clip_channels, ..
             } => Some((&start.resample_history, usize::from(*clip_channels))),
-            AudioCommand::PlayStream { start, stream, .. } => Some((
-                &start.resample_history,
-                usize::from(stream.monitor().channels()),
-            )),
+            AudioCommand::PlayStream { start, stream, .. } => {
+                Some((&start.resample_history, usize::from(stream.monitor().channels())))
+            }
             _ => None,
         };
         if history.is_some_and(|(history, channels)| !history.supports(channels)) {
@@ -202,9 +184,7 @@ impl MixerEngine {
                 .pending_voice(voice_id)
                 .map(|voice| ([matrix.as_ref(), None], voice.mix_input_channels())),
             AudioCommand::PlayVoice {
-                start,
-                clip_channels,
-                ..
+                start, clip_channels, ..
             } => Some((
                 [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
                 usize::from(*clip_channels),
@@ -213,15 +193,11 @@ impl MixerEngine {
                 [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
                 usize::from(stream.monitor().channels()),
             )),
-            AudioCommand::PlayOscillator { start, .. } => Some((
-                [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
-                1,
-            )),
+            AudioCommand::PlayOscillator { start, .. } => {
+                Some(([start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()], 1))
+            }
             AudioCommand::PlayGranular { start, .. } | AudioCommand::PlayMidi { start, .. } => {
-                Some((
-                    [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
-                    2,
-                ))
+                Some(([start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()], 2))
             }
             AudioCommand::PlaySourceGraph { start, graph, .. } => Some((
                 [start.mix_matrix.as_ref(), start.default_mix_matrix.as_ref()],
@@ -231,8 +207,7 @@ impl MixerEngine {
         };
         matrix.is_some_and(|(matrix, channels)| {
             matrix.into_iter().flatten().any(|matrix| {
-                matrix.input_channels() != channels
-                    || matrix.output_channels() != self.render_limits.out_channels
+                matrix.input_channels() != channels || matrix.output_channels() != self.render_limits.out_channels
             })
         })
     }

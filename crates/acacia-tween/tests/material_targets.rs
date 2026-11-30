@@ -7,13 +7,13 @@ mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::World;
 use acacia_material::{
-    AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind as Kind, AuthoredMaterialStore,
-    MaterialStore, PbrMaterial, material_property_key,
+    AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind as Kind, AuthoredMaterialStore, MaterialStore,
+    PbrMaterial, material_property_key,
 };
 use acacia_render3d::MaterialId;
 use acacia_tween::{
-    TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview,
-    TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
+    TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
+    TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec4;
 #[global_allocator]
@@ -67,10 +67,7 @@ fn set_override(world: &mut World, id: MaterialId, name: &str, value: f32) {
         .get(id)
         .unwrap()
         .binding_signature();
-    if world
-        .get_resource::<AuthoredMaterialOverrideStore>()
-        .is_none()
-    {
+    if world.get_resource::<AuthoredMaterialOverrideStore>().is_none() {
         world.insert_resource(AuthoredMaterialOverrideStore::new());
     }
     world
@@ -128,18 +125,13 @@ fn sequences_capture_on_activation_and_write_actual_material_values() {
 fn rgba_and_rgb_have_explicit_alpha_semantics_and_type_validation() {
     let mut world = World::new();
     let (builtin, project) = scene::install(&mut world);
-    for (id, rgba, rgb) in [
-        (builtin, "base_color", "emissive_color"),
-        (project, "tint", "glow"),
-    ] {
+    for (id, rgba, rgb) in [(builtin, "base_color", "emissive_color"), (project, "tint", "glow")] {
         assert_eq!(
             scalar(id, rgba, 1.).play(&mut world).unwrap_err(),
             TweenError::TypeMismatch
         );
         assert_eq!(
-            color(id, "roughness", Vec4::ONE)
-                .play(&mut world)
-                .unwrap_err(),
+            color(id, "roughness", Vec4::ONE).play(&mut world).unwrap_err(),
             TweenError::TypeMismatch
         );
         assert_eq!(
@@ -226,8 +218,7 @@ fn preview_restores_override_presence_and_preserves_unrelated_properties() {
         }
         let clip = scalar(id, "roughness", 1.);
         {
-            let mut preview =
-                TweenPreview::begin(&mut world, &clip, &TweenBindings::default()).unwrap();
+            let mut preview = TweenPreview::begin(&mut world, &clip, &TweenBindings::default()).unwrap();
             preview.seek(0.5).unwrap();
             assert_eq!(
                 roughness(preview.world(), id, true),
@@ -235,22 +226,15 @@ fn preview_restores_override_presence_and_preserves_unrelated_properties() {
             );
             preview.seek(0.25).unwrap();
         }
-        assert_eq!(
-            roughness(&world, id, true),
-            if overridden { 0.5 } else { 0.25 }
-        );
-        let overrides = world
-            .get_resource::<AuthoredMaterialOverrideStore>()
-            .unwrap();
+        assert_eq!(roughness(&world, id, true), if overridden { 0.5 } else { 0.25 });
+        let overrides = world.get_resource::<AuthoredMaterialOverrideStore>().unwrap();
         let set = overrides.get(id).unwrap();
         assert_eq!(
-            set.uniform(material_property_key("roughness"), Kind::Float)
-                .is_some(),
+            set.uniform(material_property_key("roughness"), Kind::Float).is_some(),
             overridden
         );
         assert_eq!(
-            set.uniform(material_property_key("other"), Kind::Float)
-                .unwrap(),
+            set.uniform(material_property_key("other"), Kind::Float).unwrap(),
             &[0.125f32.to_bits()]
         );
     }
@@ -298,10 +282,7 @@ fn material_targets_replace_by_field_and_symbolic_definitions_are_reusable() {
         let clip = TweenClip::deserialize(&json).unwrap();
         let mut bindings = TweenBindings::default();
         bindings
-            .bind_target(
-                "surface",
-                TweenTarget::material_float(id, "roughness").unwrap(),
-            )
+            .bind_target("surface", TweenTarget::material_float(id, "roughness").unwrap())
             .unwrap();
         let second = clip.play_with(&mut world, &bindings).unwrap();
         tick(&mut world, 0.25);
@@ -319,8 +300,7 @@ fn pbr_extension_animation_updates_render_routing_and_preview_restores_it() {
         .join(scalar(id, "transmission", 1.))
         .unwrap();
     {
-        let mut preview =
-            TweenPreview::begin(&mut world, &clip, &TweenBindings::default()).unwrap();
+        let mut preview = TweenPreview::begin(&mut world, &clip, &TweenBindings::default()).unwrap();
         preview.seek(0.5).unwrap();
         assert_eq!(
             preview
@@ -407,19 +387,16 @@ fn replaced_override_resources_invalidate_prepared_targets_and_malformed_layouts
     handle.pause(&mut world).unwrap();
     world.insert_resource(AuthoredMaterialOverrideStore::new());
     tick(&mut world, 0.1);
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::BindingInvalidated
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
     let store = world.get_resource_mut::<AuthoredMaterialStore>().unwrap();
     let asset = store.get_mut(id).unwrap();
-    std::sync::Arc::make_mut(&mut asset.shader).properties.push(
-        acacia_material::MaterialProperty::Float {
+    std::sync::Arc::make_mut(&mut asset.shader)
+        .properties
+        .push(acacia_material::MaterialProperty::Float {
             name: "overlap".into(),
             offset: 0,
             default: 0.,
-        },
-    );
+        });
     assert_eq!(
         scalar(id, "roughness", 1.).play(&mut world).unwrap_err(),
         TweenError::InvalidComposition
@@ -514,10 +491,7 @@ fn unlit_lit_and_stylized_fields_work_and_alpha_mode_changes_invalidate_cutoff_t
         .unwrap()
         .alpha_mode = AlphaMode::Blend;
     handle.complete(&mut world).unwrap();
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::BindingInvalidated
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::BindingInvalidated);
     assert_eq!(
         world
             .get_resource::<MaterialStore>()

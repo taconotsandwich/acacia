@@ -125,11 +125,7 @@ impl Traversal<'_, '_> {
         let last = ((to.max(0.) / node.duration).floor() as u64).min(max_leg);
         let mut leg = first;
         loop {
-            let start = if leg == 0 {
-                0.
-            } else {
-                node.duration * leg as f64
-            };
+            let start = if leg == 0 { 0. } else { node.duration * leg as f64 };
             let end = start + node.duration;
             let segment_from = from.clamp(start, end);
             let segment_to = to.clamp(start, end);
@@ -142,13 +138,9 @@ impl Traversal<'_, '_> {
                 )
             };
             if segment_from != segment_to || include {
-                let reverse = leg % 2 == 1
-                    && matches!(
-                        node.settings.repeat.mode,
-                        TweenCycleMode::Yoyo | TweenCycleMode::Rewind
-                    );
-                let mirror = inherited_mirror
-                    ^ (reverse && node.settings.repeat.mode == TweenCycleMode::Yoyo);
+                let reverse =
+                    leg % 2 == 1 && matches!(node.settings.repeat.mode, TweenCycleMode::Yoyo | TweenCycleMode::Rewind);
+                let mirror = inherited_mirror ^ (reverse && node.settings.repeat.mode == TweenCycleMode::Yoyo);
                 let (local_from, local_to) = if reverse {
                     (end - segment_from, end - segment_to)
                 } else {
@@ -242,11 +234,7 @@ impl Traversal<'_, '_> {
         } else {
             value
         };
-        let local = if map.reverse {
-            node.duration - local
-        } else {
-            local
-        };
+        let local = if map.reverse { node.duration - local } else { local };
         let start = if map.leg == 0 {
             0.
         } else {

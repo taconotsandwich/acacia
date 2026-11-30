@@ -16,10 +16,7 @@ use std::sync::Mutex;
 use acacia_ecs::{Entity, World};
 
 use super::eq_record;
-use super::{
-    E, Health, Position, RPOS, RVEL, Velocity, WHP, WPOS, attach_all, run_both, snapshot,
-    spawn_scripted,
-};
+use super::{E, Health, Position, RPOS, RVEL, Velocity, WHP, WPOS, attach_all, run_both, snapshot, spawn_scripted};
 use crate::callbacks::Update;
 use crate::ctx::ScriptCtx;
 use crate::registry::NativeScriptRegistry;
@@ -81,12 +78,7 @@ fn stress_many_entities_is_deterministic_and_matches_exclusive() {
         for k in 0..MOVERS {
             let e = spawn_scripted(world, "eq::StressMover");
             world.add_component(e, Position { x: 0.0 });
-            world.add_component(
-                e,
-                Velocity {
-                    v: (k as f32) + 1.0,
-                },
-            );
+            world.add_component(e, Velocity { v: (k as f32) + 1.0 });
         }
         for _ in 0..HEALERS {
             spawn_scripted(world, "eq::StressHealer");
@@ -161,12 +153,7 @@ fn panicking_callback_has_equivalent_world_effects() {
         for k in 0..2 {
             let e = spawn_scripted(world, "eq::StressMover");
             world.add_component(e, Position { x: 0.0 });
-            world.add_component(
-                e,
-                Velocity {
-                    v: (k as f32) + 1.0,
-                },
-            );
+            world.add_component(e, Velocity { v: (k as f32) + 1.0 });
         }
         let boom = spawn_scripted(world, "eq::Panicker");
         world.add_component(boom, Position { x: 0.0 });

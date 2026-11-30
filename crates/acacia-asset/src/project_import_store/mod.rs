@@ -3,9 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 
-use crate::{
-    AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ImportTarget, Sha256Digest,
-};
+use crate::{AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ImportTarget, Sha256Digest};
 
 mod baseline;
 mod fence;
@@ -20,8 +18,8 @@ mod transaction;
 pub use baseline::PublishedBaseline;
 pub use fence::{ProjectImportWriteFence, same_file_identity};
 pub use transaction::{
-    ProjectImportCommitFailure, ProjectImportCommitLease, ProjectImportPreparedOutput,
-    ProjectImportPreparedSavepoint, ProjectImportSavepoint, ProjectImportWrite,
+    ProjectImportCommitFailure, ProjectImportCommitLease, ProjectImportPreparedOutput, ProjectImportPreparedSavepoint,
+    ProjectImportSavepoint, ProjectImportWrite,
 };
 
 /// One structurally validated immutable project-import generation.
@@ -76,15 +74,11 @@ impl ProjectImportStore {
         result
     }
 
-    pub fn begin_write(
-        project_root: impl AsRef<Path>,
-    ) -> Result<ProjectImportWrite, AssetRegistryError> {
+    pub fn begin_write(project_root: impl AsRef<Path>) -> Result<ProjectImportWrite, AssetRegistryError> {
         ProjectImportWrite::begin(project_root.as_ref())
     }
 
-    pub fn acquire_write_fence(
-        project_root: impl AsRef<Path>,
-    ) -> Result<ProjectImportWriteFence, AssetRegistryError> {
+    pub fn acquire_write_fence(project_root: impl AsRef<Path>) -> Result<ProjectImportWriteFence, AssetRegistryError> {
         ProjectImportWriteFence::acquire(project_root.as_ref())
     }
 
@@ -102,9 +96,7 @@ impl ProjectImportStore {
     /// Importing writes only the machine-local store, so this is how a new
     /// asset-id map reaches collaborators: a deliberate step whose result is
     /// what a checkout ships, never a side effect of running the editor.
-    pub fn publish_baseline(
-        project_root: impl AsRef<Path>,
-    ) -> Result<PublishedBaseline, AssetRegistryError> {
+    pub fn publish_baseline(project_root: impl AsRef<Path>) -> Result<PublishedBaseline, AssetRegistryError> {
         let layout = layout::StoreLayout::resolve(project_root.as_ref())?;
         // The shared lease keeps an importer from moving HEAD out from under
         // the generation being copied.
@@ -161,28 +153,17 @@ impl ProjectImportStore {
     ///
     /// Filesystem state can change after this method returns. Consumers that
     /// need verified bytes should use [`Self::read_output`].
-    pub fn output_path(
-        &self,
-        target: &ImportTarget,
-        asset_id: AssetId,
-    ) -> Result<Option<PathBuf>, AssetRegistryError> {
+    pub fn output_path(&self, target: &ImportTarget, asset_id: AssetId) -> Result<Option<PathBuf>, AssetRegistryError> {
         let Some(manifest) = self.manifest(target) else {
             return Ok(None);
         };
         let Some(output) = manifest.output(asset_id) else {
             return Ok(None);
         };
-        Ok(Some(read::validated_output_path(
-            &self.objects_root,
-            output,
-        )?))
+        Ok(Some(read::validated_output_path(&self.objects_root, output)?))
     }
 
-    pub fn read_output(
-        &self,
-        target: &ImportTarget,
-        asset_id: AssetId,
-    ) -> Result<Option<Vec<u8>>, AssetRegistryError> {
+    pub fn read_output(&self, target: &ImportTarget, asset_id: AssetId) -> Result<Option<Vec<u8>>, AssetRegistryError> {
         let Some(manifest) = self.manifest(target) else {
             return Ok(None);
         };
@@ -192,10 +173,7 @@ impl ProjectImportStore {
         Ok(Some(read::read_output_bytes(&self.objects_root, output)?))
     }
 
-    pub fn record_outputs_are_valid(
-        &self,
-        record: &ImportRecord,
-    ) -> Result<bool, AssetRegistryError> {
+    pub fn record_outputs_are_valid(&self, record: &ImportRecord) -> Result<bool, AssetRegistryError> {
         read::record_outputs_are_valid(&self.objects_root, record)
     }
 

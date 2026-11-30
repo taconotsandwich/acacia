@@ -42,10 +42,7 @@ pub(super) fn retained_claim_roots(
             return Err(planning_failure(
                 project_root,
                 target,
-                format!(
-                    "import source claims are cyclic among [{}]",
-                    blocked.join(", ")
-                ),
+                format!("import source claims are cyclic among [{}]", blocked.join(", ")),
             ));
         }
 

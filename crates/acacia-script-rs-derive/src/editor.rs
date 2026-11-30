@@ -26,9 +26,7 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
         let mut order = None;
         for arg in args {
             match named_argument(&arg) {
-                Some((name, value)) if name == "order" && order.is_none() => {
-                    order = Some(order_value(value)?)
-                }
+                Some((name, value)) if name == "order" && order.is_none() => order = Some(order_value(value)?),
                 _ => {
                     return Err(syn::Error::new_spanned(
                         arg,
@@ -75,8 +73,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         let mut args = args.into_iter();
         let path = match args.next() {
             Some(Expr::Lit(ExprLit {
-                lit: Lit::Str(path),
-                ..
+                lit: Lit::Str(path), ..
             })) => path,
             Some(other) => return Err(syn::Error::new_spanned(other, USAGE)),
             None => return Err(syn::Error::new_spanned(call_site, USAGE)),
@@ -86,17 +83,14 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         let mut validate = None;
         for arg in args {
             match named_argument(&arg) {
-                Some((name, value)) if name == "order" && order.is_none() => {
-                    order = Some(order_value(value)?)
-                }
+                Some((name, value)) if name == "order" && order.is_none() => order = Some(order_value(value)?),
                 Some((name, value)) if name == "shortcut" && shortcut.is_none() => {
                     shortcut = Some(string_value("shortcut", value)?)
                 }
                 Some((
                     name,
                     Expr::Lit(ExprLit {
-                        lit: Lit::Bool(value),
-                        ..
+                        lit: Lit::Bool(value), ..
                     }),
                 )) if name == "validate" && validate.is_none() => {
                     validate = Some(value.value);
@@ -108,10 +102,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         let value = path.value();
         if let Some(error) = menu_path_error(&value) {
             let name = &function.sig.ident;
-            return Err(syn::Error::new_spanned(
-                path,
-                format!("{LABEL} on `{name}`: {error}"),
-            ));
+            return Err(syn::Error::new_spanned(path, format!("{LABEL} on `{name}`: {error}")));
         }
         let segments: Vec<&str> = value.split('/').collect();
         let command_id = format!("menu:{value}");
@@ -279,8 +270,7 @@ pub fn shortcut(attr: TokenStream, item: TokenStream) -> TokenStream {
         let mut args = args.into_iter();
         let mut text = || match args.next() {
             Some(Expr::Lit(ExprLit {
-                lit: Lit::Str(text),
-                ..
+                lit: Lit::Str(text), ..
             })) if !text.value().trim().is_empty() => Ok(text.value()),
             Some(other) => Err(syn::Error::new_spanned(other, USAGE)),
             None => Err(syn::Error::new_spanned(&call_site, USAGE)),
@@ -450,10 +440,7 @@ fn check_signature(label: &str, sig: &syn::Signature, shape: Signature) -> syn::
 pub(crate) fn named_argument(arg: &Expr) -> Option<(&syn::Ident, &Expr)> {
     match arg {
         Expr::Assign(assign) => match assign.left.as_ref() {
-            Expr::Path(path) => path
-                .path
-                .get_ident()
-                .map(|name| (name, assign.right.as_ref())),
+            Expr::Path(path) => path.path.get_ident().map(|name| (name, assign.right.as_ref())),
             _ => None,
         },
         _ => None,
@@ -463,8 +450,7 @@ pub(crate) fn named_argument(arg: &Expr) -> Option<(&syn::Ident, &Expr)> {
 pub(crate) fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
     match expr {
         Expr::Lit(ExprLit {
-            lit: Lit::Str(text),
-            ..
+            lit: Lit::Str(text), ..
         }) if !text.value().trim().is_empty() => Ok(text.value()),
         _ => Err(syn::Error::new_spanned(
             expr,
@@ -483,10 +469,7 @@ pub(crate) fn order_value(expr: &Expr) -> syn::Result<i32> {
         }) => (true, expr.as_ref()),
         other => (false, other),
     };
-    let Expr::Lit(ExprLit {
-        lit: Lit::Int(int), ..
-    }) = inner
-    else {
+    let Expr::Lit(ExprLit { lit: Lit::Int(int), .. }) = inner else {
         return Err(syn::Error::new_spanned(expr, USAGE));
     };
     let magnitude: i64 = int.base10_parse()?;
@@ -506,9 +489,7 @@ fn menu_path_error(path: &str) -> Option<String> {
         ));
     }
     if path.split('/').any(|segment| segment.trim().is_empty()) {
-        return Some(format!(
-            "menu path '{path}' must not contain empty segments"
-        ));
+        return Some(format!("menu path '{path}' must not contain empty segments"));
     }
     if !path.contains('/') {
         return Some(format!(

@@ -90,12 +90,7 @@ impl Lookahead {
         self.key_delay
     }
 
-    pub(super) fn record(
-        &mut self,
-        bands: [&[f32]; 3],
-        current: [f32; 3],
-        detector_delay: usize,
-    ) -> [f32; 3] {
+    pub(super) fn record(&mut self, bands: [&[f32]; 3], current: [f32; 3], detector_delay: usize) -> [f32; 3] {
         for (band, samples) in bands.iter().enumerate() {
             for (channel, sample) in samples.iter().copied().enumerate() {
                 self.lines[(self.write * self.channels + channel) * 3 + band] = sample;
@@ -118,18 +113,11 @@ impl Lookahead {
         let read = (self.write + self.capacity - self.frames - self.key_delay) % self.capacity;
         for (channel, sample) in output.iter_mut().enumerate() {
             let read = (read * self.channels + channel) * 3;
-            *sample = self.lines[read] * gains[0]
-                + self.lines[read + 1] * gains[1]
-                + self.lines[read + 2] * gains[2];
+            *sample = self.lines[read] * gains[0] + self.lines[read + 1] * gains[1] + self.lines[read + 2] * gains[2];
         }
     }
 
-    pub(super) fn record_top(
-        &mut self,
-        samples: &[f32],
-        current: f32,
-        detector_delay: usize,
-    ) -> f32 {
+    pub(super) fn record_top(&mut self, samples: &[f32], current: f32, detector_delay: usize) -> f32 {
         for (channel, sample) in samples.iter().copied().enumerate() {
             self.top_lines[self.write * self.channels + channel] = sample;
         }
@@ -202,9 +190,7 @@ impl Lookahead {
             channels: reader.read()?,
             capacity: reader.read()?,
             lines: reader.samples(self.lines.len())?,
-            peaks: reader.sequence(self.peaks.len(), |_, value: f32| {
-                value.is_finite() && value >= 0.0
-            })?,
+            peaks: reader.sequence(self.peaks.len(), |_, value: f32| value.is_finite() && value >= 0.0)?,
             write: reader.read()?,
             frames: reader.read()?,
             key_delay: reader.read()?,

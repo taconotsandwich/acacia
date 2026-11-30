@@ -17,13 +17,7 @@ pub(crate) struct ChainCompensation<'a> {
 }
 
 impl LatencyCompensation {
-    pub(crate) fn chain(
-        &mut self,
-        chain: usize,
-        owner: u32,
-        epoch: u64,
-        start: u64,
-    ) -> Option<ChainCompensation<'_>> {
+    pub(crate) fn chain(&mut self, chain: usize, owner: u32, epoch: u64, start: u64) -> Option<ChainCompensation<'_>> {
         self.active.then_some(ChainCompensation {
             compensation: self,
             chain,
@@ -46,12 +40,7 @@ impl LatencyCompensation {
     }
 
     pub(crate) fn record_key(&mut self, bus: usize, samples: &[f32], start: u64) {
-        if !self.active
-            || !self
-                .timings
-                .iter()
-                .any(|timing| timing.keys.contains(&Some(bus)))
-        {
+        if !self.active || !self.timings.iter().any(|timing| timing.keys.contains(&Some(bus))) {
             self.key_history[bus].range = 0..0;
             return;
         }
@@ -104,8 +93,7 @@ impl ChainCompensation<'_> {
         let stride = compensation.history_stride();
         let offset = compensation.lines.len() * compensation.stride + key * stride;
         let history = &compensation.key_history[key];
-        let latency =
-            (compensation.meter.budget as usize).saturating_sub(compensation.downstream[key]);
+        let latency = (compensation.meter.budget as usize).saturating_sub(compensation.downstream[key]);
         Some(
             DspSidechain::history(
                 &compensation.memory[offset..offset + stride],

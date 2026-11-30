@@ -13,11 +13,7 @@ pub fn css_asset_inspector_rows(
     };
     let rules = crate::ui_document::stylesheet_rules(&css);
     let mut rows = Vec::new();
-    rows.push(css_asset_note_row(
-        asset,
-        "Rules",
-        rules.len().to_string().as_str(),
-    ));
+    rows.push(css_asset_note_row(asset, "Rules", rules.len().to_string().as_str()));
     if rules.is_empty() {
         rows.push(css_asset_note_row(asset, "Status", "No CSS rules found."));
         return Some(rows);
@@ -54,11 +50,7 @@ pub fn css_asset_inspector_rows(
         let decl_index = parts.next().and_then(|value| value.parse::<usize>().ok())?;
         let rule = rules.get(rule_index)?;
         let declaration = rule.declarations.get(decl_index)?;
-        rows.push(css_asset_note_row(
-            asset,
-            "Selector",
-            rule.selector.as_str(),
-        ));
+        rows.push(css_asset_note_row(asset, "Selector", rule.selector.as_str()));
         rows.push(css_asset_field_row(
             asset,
             declaration.property.as_str(),
@@ -71,9 +63,10 @@ pub fn css_asset_inspector_rows(
 
 fn css_asset_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {
     match snapshot.inspector_target_type.as_str() {
-        "asset" => snapshot.assets.iter().find(|asset| {
-            asset.id == snapshot.inspector_target_id && is_css_stylesheet_asset(asset)
-        }),
+        "asset" => snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.id == snapshot.inspector_target_id && is_css_stylesheet_asset(asset)),
         _ => None,
     }
 }

@@ -21,14 +21,8 @@ albedo_texture = "22222222-2222-2222-2222-222222222222"
         descriptor.properties["tint"],
         MaterialPropertyValue::Vector(_)
     ));
-    assert_eq!(
-        descriptor.properties["rim_width"],
-        MaterialPropertyValue::Integer(2)
-    );
-    assert_eq!(
-        descriptor.properties["enabled"],
-        MaterialPropertyValue::Bool(true)
-    );
+    assert_eq!(descriptor.properties["rim_width"], MaterialPropertyValue::Integer(2));
+    assert_eq!(descriptor.properties["enabled"], MaterialPropertyValue::Bool(true));
     assert!(matches!(
         descriptor.properties["albedo_texture"],
         MaterialPropertyValue::Texture2d(_)

@@ -1,6 +1,4 @@
-use acacia_animation2d::{
-    PlaybackDirection, playback_cycle_duration, playback_frame_at, playback_repeat_duration,
-};
+use acacia_animation2d::{PlaybackDirection, playback_cycle_duration, playback_frame_at, playback_repeat_duration};
 use acacia_app::Time;
 use acacia_core::{Asset, Resource};
 use acacia_ecs::system::param::{Query, Res};
@@ -38,10 +36,9 @@ impl std::fmt::Display for AnimationClipError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Empty => f.write_str("AnimationClip must contain at least one frame"),
-            Self::DurationCountMismatch { frames, durations } => write!(
-                f,
-                "AnimationClip has {frames} frames but {durations} frame durations"
-            ),
+            Self::DurationCountMismatch { frames, durations } => {
+                write!(f, "AnimationClip has {frames} frames but {durations} frame durations")
+            }
             Self::InvalidDuration { frame, duration } => write!(
                 f,
                 "AnimationClip frame {frame} duration must be finite and greater than zero, got {duration}"
@@ -90,11 +87,8 @@ impl AnimationClip {
             }
             frame_offsets.push(elapsed);
         }
-        playback_cycle_duration(&frame_offsets, direction)
-            .ok_or(AnimationClipError::DurationOverflow)?;
-        if repeat_count != 0
-            && playback_repeat_duration(&frame_offsets, repeat_count, direction).is_none()
-        {
+        playback_cycle_duration(&frame_offsets, direction).ok_or(AnimationClipError::DurationOverflow)?;
+        if repeat_count != 0 && playback_repeat_duration(&frame_offsets, repeat_count, direction).is_none() {
             return Err(AnimationClipError::DurationOverflow);
         }
         Ok(Self {

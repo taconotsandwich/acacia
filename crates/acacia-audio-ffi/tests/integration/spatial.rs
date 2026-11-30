@@ -1,6 +1,6 @@
 use super::support::{
-    audio_world_with_queue_capacity, blank_source_data, kept, make_audio_handle, play,
-    reset_dispatch_state, source_world, written,
+    audio_world_with_queue_capacity, blank_source_data, kept, make_audio_handle, play, reset_dispatch_state,
+    source_world, written,
 };
 use acacia_audio::{AudioCommand, AudioSource2D, AudioSource3D};
 use acacia_audio_ffi::ffi_types::{FfiAudioCone, FfiAudioSource};
@@ -11,11 +11,7 @@ use acacia_scripting_core::script_commands::{begin_script_overlay, enter_deferre
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
 /// The voice `acacia_audio_play_at` starts for `asset` at `position`.
-fn play_at(
-    asset: u64,
-    position: FfiVec3,
-    options: &FfiAudioPlayOptions,
-) -> Result<u32, StatusCode> {
+fn play_at(asset: u64, position: FfiVec3, options: &FfiAudioPlayOptions) -> Result<u32, StatusCode> {
     written(|out| {
         // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
         unsafe {
@@ -63,10 +59,7 @@ fn listener_occlusion_ffi_preserves_accepted_values_and_failed_read_outputs() {
             acacia_audio_voice_set_listener_occlusion(voice, 7, 1, 0.8, 0.2),
             StatusCode::PoolFull
         );
-        assert_eq!(
-            read_listener_occlusion(voice, 7, &mut outputs),
-            StatusCode::Ok
-        );
+        assert_eq!(read_listener_occlusion(voice, 7, &mut outputs), StatusCode::Ok);
         assert_eq!(outputs, (0.0, 0.0, 0));
         rx.recv().unwrap();
         assert_eq!(
@@ -77,10 +70,7 @@ fn listener_occlusion_ffi_preserves_accepted_values_and_failed_read_outputs() {
             acacia_audio_voice_set_listener_occlusion(voice, 7, 0, 0.0, 0.0),
             StatusCode::PoolFull
         );
-        assert_eq!(
-            read_listener_occlusion(voice, 7, &mut outputs),
-            StatusCode::Ok
-        );
+        assert_eq!(read_listener_occlusion(voice, 7, &mut outputs), StatusCode::Ok);
         assert_eq!(outputs, (0.8, 0.2, 1));
         let AudioCommand::SetVoiceListenerOcclusion {
             listener,
@@ -90,10 +80,7 @@ fn listener_occlusion_ffi_preserves_accepted_values_and_failed_read_outputs() {
         else {
             panic!("path control")
         };
-        assert_eq!(
-            (listener, params.occlusion, params.obstruction),
-            (7, 0.8, 0.2)
-        );
+        assert_eq!((listener, params.occlusion, params.obstruction), (7, 0.8, 0.2));
         for (index, enabled, amount) in [(8, 0, 0.0), (0, 2, 0.0), (0, 1, f32::NAN), (0, 1, 1.1)] {
             assert_eq!(
                 acacia_audio_voice_set_listener_occlusion(voice, index, enabled, amount, 0.0),
@@ -101,10 +88,7 @@ fn listener_occlusion_ffi_preserves_accepted_values_and_failed_read_outputs() {
             );
         }
         for (id, index) in [(voice, 8), (u32::MAX, 7)] {
-            assert_ne!(
-                read_listener_occlusion(id, index, &mut outputs),
-                StatusCode::Ok
-            );
+            assert_ne!(read_listener_occlusion(id, index, &mut outputs), StatusCode::Ok);
             assert_eq!(outputs, (0.8, 0.2, 1));
         }
         assert_eq!(
@@ -121,17 +105,11 @@ fn listener_occlusion_ffi_preserves_accepted_values_and_failed_read_outputs() {
             acacia_audio_voice_set_listener_occlusion(voice, 7, 0, f32::NAN, f32::NAN),
             StatusCode::Ok
         );
-        assert_eq!(
-            read_listener_occlusion(voice, 7, &mut outputs),
-            StatusCode::Ok
-        );
+        assert_eq!(read_listener_occlusion(voice, 7, &mut outputs), StatusCode::Ok);
         assert_eq!(outputs, (0.0, 0.0, 0));
         assert!(matches!(
             rx.recv().unwrap(),
-            AudioCommand::SetVoiceListenerOcclusion {
-                occlusion: None,
-                ..
-            }
+            AudioCommand::SetVoiceListenerOcclusion { occlusion: None, .. }
         ));
         acacia_scripting_core::assets::release_asset_handle(asset).unwrap();
         voice
@@ -158,16 +136,9 @@ fn play_options_and_voice_controls_preserve_spatial_values_and_report_backpressu
             obstruction: 0.6,
             ..Default::default()
         };
-        let position = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
+        let position = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
         let voice = play_at(asset, position, &options).unwrap();
-        assert_eq!(
-            acacia_audio_voice_set_cone(voice, None),
-            StatusCode::PoolFull
-        );
+        assert_eq!(acacia_audio_voice_set_cone(voice, None), StatusCode::PoolFull);
         let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
             panic!("play command")
         };
@@ -178,33 +149,20 @@ fn play_options_and_voice_controls_preserve_spatial_values_and_report_backpressu
             (30.0, 90.0, 0.25)
         );
         assert_eq!(cone.forward, glam::Vec3::X);
-        assert_eq!(
-            (spatial.occlusion.occlusion, spatial.occlusion.obstruction),
-            (0.4, 0.6)
-        );
+        assert_eq!((spatial.occlusion.occlusion, spatial.occlusion.obstruction), (0.4, 0.6));
         assert_eq!(acacia_audio_voice_set_cone(voice, None), StatusCode::Ok);
         assert!(matches!(
             rx.recv().unwrap(),
             AudioCommand::SetVoiceCone { cone: None, .. }
         ));
-        assert_eq!(
-            acacia_audio_voice_set_occlusion(voice, 0.8, 0.2),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_set_occlusion(voice, 0.8, 0.2), StatusCode::Ok);
         let AudioCommand::SetVoiceOcclusion { occlusion, .. } = rx.recv().unwrap() else {
             panic!("occlusion command")
         };
         assert_eq!((occlusion.occlusion, occlusion.obstruction), (0.8, 0.2));
         options.cone_outer_angle = 10.0;
-        let origin = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        assert_eq!(
-            play_at(asset, origin, &options),
-            Err(StatusCode::InvalidArgument)
-        );
+        let origin = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+        assert_eq!(play_at(asset, origin, &options), Err(StatusCode::InvalidArgument));
         let bad = FfiAudioCone {
             inner_angle: 10.0,
             outer_angle: 20.0,
@@ -345,10 +303,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
             let spatial = start.spatial.unwrap();
             assert!((spatial.cone.unwrap().forward - glam::Vec3::X).length() < 1e-5);
             assert_eq!(spatial.cone.unwrap().inner_angle, 30.0);
-            assert_eq!(
-                (spatial.occlusion.occlusion, spatial.occlusion.obstruction),
-                (0.3, 0.4)
-            );
+            assert_eq!((spatial.occlusion.occlusion, spatial.occlusion.obstruction), (0.3, 0.4));
             let invalid = FfiAudioSource {
                 cone_outer_gain: f32::NAN,
                 ..data
@@ -401,11 +356,7 @@ fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_
                         if is_3d {
                             acacia_audio_play_at(
                                 asset,
-                                FfiVec3 {
-                                    x: 0.0,
-                                    y: 0.0,
-                                    z: 6.0,
-                                },
+                                FfiVec3 { x: 0.0, y: 0.0, z: 6.0 },
                                 Some(&options),
                                 std::ptr::null(),
                                 0,

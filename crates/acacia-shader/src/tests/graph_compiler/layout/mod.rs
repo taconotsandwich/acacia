@@ -44,10 +44,7 @@ fn vec3_then_scalar_fills_the_tail() {
 #[test]
 fn textures_get_binding_pairs() {
     use PortType::*;
-    let layout = compute_layout(&graph_with(vec![
-        ("Albedo", Texture2D),
-        ("Normal", Texture2D),
-    ]));
+    let layout = compute_layout(&graph_with(vec![("Albedo", Texture2D), ("Normal", Texture2D)]));
     assert_eq!(layout.textures[0].texture_binding, 1);
     assert_eq!(layout.textures[0].sampler_binding, 2);
     assert_eq!(layout.textures[1].texture_binding, 3);

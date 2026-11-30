@@ -68,10 +68,7 @@ fn bank_preserves_layers_and_finds_distinct_bank_program_and_drum_locales() {
     assert!(melodic.regions[1].keys.contains(60));
     assert!(!melodic.regions[1].velocities.contains(63));
     assert!(melodic.regions[1].velocities.contains(127));
-    assert_eq!(
-        bank.instrument(129, 7, true).unwrap().regions[0].key_group,
-        1
-    );
+    assert_eq!(bank.instrument(129, 7, true).unwrap().regions[0].key_group, 1);
     assert!(bank.instrument(129, 0, false).is_none());
     assert_eq!(bank.instruments()[0].bank, 0);
     assert_eq!(bank.samples()[0].frames, 64);
@@ -147,10 +144,7 @@ fn bad_pcm_references_ranges_loops_and_duplicate_locales_fail_before_use() {
         );
     }
     let bad_regions = [
-        MidiRegion {
-            sample: 1,
-            ..region()
-        },
+        MidiRegion { sample: 1, ..region() },
         MidiRegion {
             keys: MidiKeyRange { low: 70, high: 60 },
             ..region()
@@ -289,11 +283,7 @@ fn region_articulation_and_bank_budgets_are_validated() {
     )
     .unwrap();
     assert_eq!(
-        bank.instruments()[0].regions[0]
-            .articulation
-            .unwrap()
-            .amplitude
-            .sustain,
+        bank.instruments()[0].regions[0].articulation.unwrap().amplitude.sustain,
         0.8
     );
 }

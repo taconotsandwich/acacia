@@ -1,7 +1,5 @@
 use crate::managed::{vec3_from_ffi, write_path_into_buffer};
-use crate::status::{
-    ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool,
-};
+use crate::status::{ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool};
 use acacia_core::Entity;
 use acacia_ecs::LocalTransform3D;
 use acacia_navigation3d::NavMeshAgent3D;
@@ -127,11 +125,7 @@ pub extern "C" fn acacia_nav_agent3d_get_velocity(entity: FfiEntity, out: Out<'_
         return FFI_ERROR;
     }
     let e = entity_or_default(entity);
-    let velocity = with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| agent.velocity())
-    });
+    let velocity = with_world(|world| world.get_component::<NavMeshAgent3D>(e).map(|agent| agent.velocity()));
     match velocity {
         Some(Some(v)) => {
             out.write(FfiVec3::from(v));
@@ -153,10 +147,7 @@ pub extern "C" fn acacia_nav_agent3d_get_velocity(entity: FfiEntity, out: Out<'_
 /// adjusted the velocity to avoid collisions.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_agent3d_get_desired_velocity(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec3>,
-) -> u8 {
+pub extern "C" fn acacia_nav_agent3d_get_desired_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
     if out.is_null() {
         report("out", ArgError::Null { len: None });
         return FFI_ERROR;
@@ -188,11 +179,7 @@ pub extern "C" fn acacia_nav_agent3d_get_desired_velocity(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_has_path(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
-    match with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| agent.has_path())
-    }) {
+    match with_world(|world| world.get_component::<NavMeshAgent3D>(e).map(|agent| agent.has_path())) {
         Some(Some(has_path)) => ffi_bool(has_path),
         Some(None) => {
             set_last_error("entity has no NavMeshAgent3D");
@@ -285,9 +272,7 @@ pub extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link(
             FFI_TRUE
         }
         Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some())
-                .unwrap_or(false)
-            {
+            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some()).unwrap_or(false) {
                 FFI_FALSE
             } else {
                 set_last_error("entity has no NavMeshAgent3D");
@@ -335,9 +320,7 @@ pub unsafe extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link_tag(
     let tag = match tag {
         Some(Some(t)) => t,
         Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some())
-                .unwrap_or(false)
-            {
+            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some()).unwrap_or(false) {
                 return 0;
             }
             set_last_error("entity has no NavMeshAgent3D");
@@ -380,10 +363,7 @@ pub extern "C" fn acacia_nav_agent3d_has_reached(entity: FfiEntity) -> u8 {
 /// `out` if a destination is set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_agent3d_get_destination(
-    entity: FfiEntity,
-    out: Out<'_, FfiVec3>,
-) -> u8 {
+pub extern "C" fn acacia_nav_agent3d_get_destination(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
     if out.is_null() {
         report("out", ArgError::Null { len: None });
         return FFI_ERROR;
@@ -400,9 +380,7 @@ pub extern "C" fn acacia_nav_agent3d_get_destination(
             FFI_TRUE
         }
         Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some())
-                .unwrap_or(false)
-            {
+            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some()).unwrap_or(false) {
                 FFI_FALSE
             } else {
                 set_last_error("entity has no NavMeshAgent3D");

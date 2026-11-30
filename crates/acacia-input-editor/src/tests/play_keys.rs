@@ -12,13 +12,7 @@ fn game_view_send_input_rejects_unknown_keys_before_sending_to_the_game() {
 
     let response = game_view_send_input(&mut session, &["KeyA".into(), "A".into()]);
     assert!(!response.is_success(), "{response:?}");
-    assert!(
-        response
-            .error
-            .unwrap()
-            .message
-            .contains("unknown keyboard control 'A'")
-    );
+    assert!(response.error.unwrap().message.contains("unknown keyboard control 'A'"));
     assert!(inputs.lock().unwrap().is_empty());
 
     assert!(game_view_send_input(&mut session, &["KeyA".into()]).is_success());

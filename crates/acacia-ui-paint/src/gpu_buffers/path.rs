@@ -38,10 +38,7 @@ impl UiPathGpuBuffer {
             self.bytes.clear();
         }
         let buffer = self.buffer.as_ref().expect("path vertices allocated");
-        if grow
-            || self.group.is_none()
-            || self.bound_layout.as_ref() != Some(&pipeline.view_bg_layout)
-        {
+        if grow || self.group.is_none() || self.bound_layout.as_ref() != Some(&pipeline.view_bg_layout) {
             self.group = Some(gpu.create_bind_group(&api::BindGroupDescriptor {
                 label: Some("ui_path_bg"),
                 layout: &pipeline.view_bg_layout,

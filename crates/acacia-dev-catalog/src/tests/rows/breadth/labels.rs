@@ -32,10 +32,7 @@ fn row(package: &'static str, capability: Capability, waits: &'static [&'static 
 }
 
 fn labelled(row: Row) -> Result<(Host, &'static [&'static str]), String> {
-    let cfgs = BTreeMap::from([(
-        "acacia-winit".to_owned(),
-        "tests `cfg(unix)` in src/lib.rs".to_owned(),
-    )]);
+    let cfgs = BTreeMap::from([("acacia-winit".to_owned(), "tests `cfg(unix)` in src/lib.rs".to_owned())]);
     let mut fixture = catalog_step("fixture.worker", None, &["cargo", "build"]);
     fixture.host = "dev-only-host".to_owned();
     let tool = catalog_step("fixture.tool", None, &["cargo", "build"]);
@@ -51,21 +48,11 @@ fn a_row_runs_once_unless_its_result_can_differ_by_host() {
     let per_host = Ok((Host::PerHost, &["host"][..]));
     assert_eq!(labelled(row("acacia-ecs", Capability::None, &[])), any);
     assert_eq!(
-        labelled(row(
-            "acacia-ecs",
-            Capability::DotnetToolchain,
-            &["fixture.tool"]
-        )),
+        labelled(row("acacia-ecs", Capability::DotnetToolchain, &["fixture.tool"])),
         any
     );
-    assert_eq!(
-        labelled(row("acacia-winit", Capability::None, &[])),
-        per_host
-    );
-    assert_eq!(
-        labelled(row("acacia-ecs", Capability::GpuAdapter, &[])),
-        per_host
-    );
+    assert_eq!(labelled(row("acacia-winit", Capability::None, &[])), per_host);
+    assert_eq!(labelled(row("acacia-ecs", Capability::GpuAdapter, &[])), per_host);
     assert_eq!(
         labelled(row("acacia-ecs", Capability::AudioOutputDevice, &[])),
         per_host
@@ -79,10 +66,7 @@ fn a_row_runs_once_unless_its_result_can_differ_by_host() {
 #[test]
 fn a_row_that_needs_an_apple_platform_runs_on_the_mac() {
     let mac = Ok((Host::MacOsAarch64, &["macos"][..]));
-    assert_eq!(
-        labelled(row("acacia-winit", Capability::MetalToolchain, &[])),
-        mac
-    );
+    assert_eq!(labelled(row("acacia-winit", Capability::MetalToolchain, &[])), mac);
     for package in MAC_ONLY_PACKAGES {
         assert_eq!(labelled(row(package, Capability::None, &[])), mac);
     }

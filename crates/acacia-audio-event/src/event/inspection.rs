@@ -1,7 +1,6 @@
 use crate::AudioEvents;
 use crate::inspection::{
-    AudioBuiltinParameterInspection, AudioEventInspection, AudioEventParameterInspection,
-    AudioEventsInspection,
+    AudioBuiltinParameterInspection, AudioEventInspection, AudioEventParameterInspection, AudioEventsInspection,
 };
 use acacia_audio_mixer::{event::parameter::BuiltinParameter, event::parameter::ParameterFlags};
 
@@ -13,8 +12,7 @@ impl AudioEvents {
             .map(|(&id, instance)| AudioEventInspection {
                 id,
                 name: instance.definition.name.clone(),
-                asset_reference: Some(instance.asset_reference().to_owned())
-                    .filter(|name| !name.is_empty()),
+                asset_reference: Some(instance.asset_reference().to_owned()).filter(|name| !name.is_empty()),
                 parent: instance.parent(),
                 bus: instance.bus().to_owned(),
                 state: instance.state(),
@@ -35,11 +33,8 @@ impl AudioEvents {
                         value: if definition.flags.contains(ParameterFlags::GLOBAL) {
                             self.global_parameter(&definition.name).unwrap_or_default()
                         } else if definition.flags.contains(ParameterFlags::OWNER) {
-                            self.owner_parameter(
-                                super::AudioOwnerId(instance.concurrency_owner),
-                                &definition.name,
-                            )
-                            .unwrap_or_default()
+                            self.owner_parameter(super::AudioOwnerId(instance.concurrency_owner), &definition.name)
+                                .unwrap_or_default()
                         } else {
                             instance.local_parameter(index)
                         },

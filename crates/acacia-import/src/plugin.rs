@@ -42,9 +42,7 @@ impl Plugin for AssetWatcherPlugin {
             .get_resource::<ProjectImportService>()
             .map(|service| service.asset_dir().to_path_buf())
         else {
-            tracing::warn!(
-                "AssetWatcherPlugin: no ProjectImportService resource present; asset hot reload disabled"
-            );
+            tracing::warn!("AssetWatcherPlugin: no ProjectImportService resource present; asset hot reload disabled");
             return;
         };
 

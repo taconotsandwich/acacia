@@ -9,9 +9,7 @@ use std::sync::Arc;
 use acacia_loader::HandleState;
 
 use super::EventTick;
-use crate::event::music::{
-    HeldSegment, MusicEntry, PlaylistRun, entry_seconds, music_boundary, stop_event_voices_at,
-};
+use crate::event::music::{HeldSegment, MusicEntry, PlaylistRun, entry_seconds, music_boundary, stop_event_voices_at};
 use crate::event::nested::ChildRequest;
 use crate::event::reference::refuse_cycle;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
@@ -65,18 +63,12 @@ impl AudioEvents {
         if instance.key_off || instance.error.is_some() {
             self.stop_planning(instance)?;
         }
-        let stop_sent = playlist_run(instance)
-            .held
-            .as_ref()
-            .is_some_and(|held| held.stop_sent);
+        let stop_sent = playlist_run(instance).held.as_ref().is_some_and(|held| held.stop_sent);
         if (!instance.paused() || stop_sent)
             && let Err(error) = self.advance_playlist(id, instance, tick, playlist, controls)
         {
             if instance.nested.children.current.is_none()
-                || matches!(
-                    error,
-                    AudioError::CommandQueueFull | AudioError::NoVoiceSlot
-                )
+                || matches!(error, AudioError::CommandQueueFull | AudioError::NoVoiceSlot)
             {
                 return Err(error);
             }
@@ -188,10 +180,7 @@ impl AudioEvents {
         current: AudioEventId,
         next: NextSegment<'_>,
     ) -> Result<(), AudioError> {
-        let playing = self
-            .instances
-            .get(&current)
-            .expect("parent retains its child");
+        let playing = self.instances.get(&current).expect("parent retains its child");
         if !playing.definition.instrument.has_clip_timeline()
             || playing.state != EventState::Playing
             || playing.spawned == 0
@@ -216,11 +205,7 @@ impl AudioEvents {
         }
         refuse_cycle(instance, &next.definition)?;
         // Room for the segment this replaces and for the held one if it fails.
-        let growth = instance
-            .nested
-            .children
-            .retiring
-            .prepare_growth(2, &self.memory)?;
+        let growth = instance.nested.children.retiring.prepare_growth(2, &self.memory)?;
         instance.nested.children.retiring.commit_growth(growth);
         // The next segment replaces this one, so the two do not compete, and a
         // looped segment fits under its own instance limit.
@@ -234,13 +219,7 @@ impl AudioEvents {
             fade: Fade::NONE,
             at: at.clone(),
         };
-        let child = self.start_music_child(
-            id,
-            instance,
-            next.definition,
-            entry,
-            &next.playlist.child.parameters,
-        )?;
+        let child = self.start_music_child(id, instance, next.definition, entry, &next.playlist.child.parameters)?;
         instance.nested.pending = None;
         let run = playlist_run(instance);
         run.planned = false;
@@ -256,11 +235,7 @@ impl AudioEvents {
     /// Stop the playing segment at the boundary once the held one is certain to
     /// start there, and hand over when the boundary has passed. A held segment
     /// that is late moves the boundary instead of leaving a gap.
-    fn drive_held_segment(
-        &mut self,
-        instance: &mut EventInstance,
-        tick: &mut EventTick<'_>,
-    ) -> Result<(), AudioError> {
+    fn drive_held_segment(&mut self, instance: &mut EventInstance, tick: &mut EventTick<'_>) -> Result<(), AudioError> {
         let Some(mut held) = playlist_run(instance).held.clone() else {
             return Ok(());
         };
@@ -289,11 +264,7 @@ impl AudioEvents {
         }
         if clock >= held.at.dsp_sample() {
             self.replace_child(instance, held.child, Fade::NONE)?;
-            self.instances
-                .get_mut(&held.child)
-                .expect("held segment")
-                .music
-                .held = false;
+            self.instances.get_mut(&held.child).expect("held segment").music.held = false;
             let run = playlist_run(instance);
             run.held = None;
             run.started = true;
@@ -309,11 +280,7 @@ impl AudioEvents {
         tick: &mut EventTick<'_>,
         held: &mut HeldSegment,
     ) -> Result<(), AudioError> {
-        let playing = instance
-            .nested
-            .children
-            .current
-            .and_then(|id| self.instances.get(&id));
+        let playing = instance.nested.children.current.and_then(|id| self.instances.get(&id));
         let at = match playing {
             Some(playing) => music_boundary(
                 playing,
@@ -324,13 +291,8 @@ impl AudioEvents {
             )?,
             None => None,
         };
-        held.at = at
-            .clone()
-            .unwrap_or_else(|| tick.beat.clock_sample().into());
-        self.instances
-            .get_mut(&held.child)
-            .expect("held segment")
-            .start_at = at;
+        held.at = at.clone().unwrap_or_else(|| tick.beat.clock_sample().into());
+        self.instances.get_mut(&held.child).expect("held segment").start_at = at;
         Ok(())
     }
 
@@ -351,12 +313,7 @@ impl AudioEvents {
     /// A stopping playlist takes its held segment with it, and an immediate stop
     /// replaces the scheduled one.
     fn drop_held_segment(&mut self, instance: &mut EventInstance) -> Result<(), AudioError> {
-        let Some(held) = instance
-            .music
-            .playlist
-            .as_mut()
-            .and_then(|run| run.held.take())
-        else {
+        let Some(held) = instance.music.playlist.as_mut().and_then(|run| run.held.take()) else {
             return Ok(());
         };
         if held.stop_sent {
@@ -378,11 +335,9 @@ fn segment_definition(
     tick: &mut EventTick<'_>,
     event: &str,
 ) -> Result<Option<Arc<AudioEventDefinition>>, AudioError> {
-    let unavailable =
-        |reason: String| AudioError::InvalidEvent(format!("segment '{event}': {reason}"));
+    let unavailable = |reason: String| AudioError::InvalidEvent(format!("segment '{event}': {reason}"));
     if instance.nested.pending.is_none() {
-        instance.nested.pending =
-            Some((tick.resolve_event)(event).map_err(|error| unavailable(error.to_string()))?);
+        instance.nested.pending = Some((tick.resolve_event)(event).map_err(|error| unavailable(error.to_string()))?);
     }
     let handle = instance.nested.pending.as_ref().expect("resolved segment");
     if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {

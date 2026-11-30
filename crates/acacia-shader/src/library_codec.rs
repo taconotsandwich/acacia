@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use acacia_gpu::{ShaderArtifactPackage, ShaderEntryPoint, ShaderOverride};
 use acacia_rhi::{
-    ArtifactFormatId, BackendId, PipelineConstantType, ShaderArtifact, ShaderDescriptor,
-    ShaderEntryPointId, ShaderStage,
+    ArtifactFormatId, BackendId, PipelineConstantType, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId,
+    ShaderStage,
 };
 
 use crate::{ShaderLibrary, VariantKey};
@@ -40,9 +40,7 @@ pub struct ShaderLibraryCodecError {
 
 impl ShaderLibraryCodecError {
     fn new(reason: impl Into<String>) -> Self {
-        Self {
-            reason: reason.into(),
-        }
+        Self { reason: reason.into() }
     }
 }
 
@@ -190,9 +188,7 @@ fn decode_variant(
     for _ in 0..define_count {
         let define = reader.string("define")?;
         if !defines.insert(define) {
-            return Err(ShaderLibraryCodecError::new(
-                "variant contains a duplicate define",
-            ));
+            return Err(ShaderLibraryCodecError::new("variant contains a duplicate define"));
         }
     }
 
@@ -253,8 +249,7 @@ fn decode_variant(
         });
     }
 
-    let package = ShaderArtifactPackage::new(artifacts, entries, overrides)
-        .map_err(ShaderLibraryCodecError::new)?;
+    let package = ShaderArtifactPackage::new(artifacts, entries, overrides).map_err(ShaderLibraryCodecError::new)?;
     Ok((VariantKey::new(shader, defines), package))
 }
 
@@ -315,11 +310,10 @@ struct BlobTable {
 impl BlobTable {
     fn intern(&mut self, value: Arc<[u8]>) -> Result<u32, ShaderLibraryCodecError> {
         if let Some(index) = self.values.iter().position(|existing| **existing == *value) {
-            return u32::try_from(index)
-                .map_err(|_| ShaderLibraryCodecError::new("blob table exceeds u32"));
+            return u32::try_from(index).map_err(|_| ShaderLibraryCodecError::new("blob table exceeds u32"));
         }
-        let index = u32::try_from(self.values.len())
-            .map_err(|_| ShaderLibraryCodecError::new("blob table exceeds u32"))?;
+        let index =
+            u32::try_from(self.values.len()).map_err(|_| ShaderLibraryCodecError::new("blob table exceeds u32"))?;
         self.values.push(value);
         Ok(index)
     }
@@ -347,9 +341,7 @@ fn decode_stage(value: u8) -> Result<ShaderStage, ShaderLibraryCodecError> {
         1 => Ok(ShaderStage::Vertex),
         2 => Ok(ShaderStage::Fragment),
         3 => Ok(ShaderStage::Compute),
-        _ => Err(ShaderLibraryCodecError::new(format!(
-            "unknown shader stage {value}"
-        ))),
+        _ => Err(ShaderLibraryCodecError::new(format!("unknown shader stage {value}"))),
     }
 }
 

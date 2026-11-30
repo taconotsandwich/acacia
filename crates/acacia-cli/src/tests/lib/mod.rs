@@ -24,9 +24,7 @@ fn feature_members(manifest: &toml::Table, feature: &str) -> BTreeSet<String> {
 fn command_families(manifest: &toml::Table, feature: &str) -> BTreeSet<String> {
     feature_members(manifest, feature)
         .into_iter()
-        .filter(|member| {
-            !feature_members(manifest, member).contains(&format!("acacia-build?/{member}"))
-        })
+        .filter(|member| !feature_members(manifest, member).contains(&format!("acacia-build?/{member}")))
         .collect()
 }
 
@@ -74,11 +72,7 @@ fn full_feature_exposes_every_optional_command_family() {
 
     assert_eq!(
         feature_members(&manifest, "full"),
-        BTreeSet::from([
-            "default".to_string(),
-            "editor".to_string(),
-            "import".to_string(),
-        ]),
+        BTreeSet::from(["default".to_string(), "editor".to_string(), "import".to_string(),]),
     );
     let mut families = command_families(&manifest, "default");
     families.extend(command_families(&manifest, "full"));

@@ -45,22 +45,17 @@ fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, 
 /// The engine packages the project enables, with every package they require.
 pub(super) fn engine_packages(project_root: &Path) -> Result<Vec<String>, PlayError> {
     let manifest = load_manifest(project_root, "the player's packages")?;
-    let packages = manifest.resolve_engine_packages().map_err(|error| {
-        PlayError::backend(format!("failed to resolve the player's packages: {error}"))
-    })?;
+    let packages = manifest
+        .resolve_engine_packages()
+        .map_err(|error| PlayError::backend(format!("failed to resolve the player's packages: {error}")))?;
     Ok(packages.enabled().to_vec())
 }
 
-pub(super) fn configure_fixed_timestep(
-    app: &mut App,
-    project_root: &Path,
-) -> Result<(), PlayError> {
+pub(super) fn configure_fixed_timestep(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "the play-mode clock")?;
-    let packages = manifest.resolve_engine_packages().map_err(|error| {
-        PlayError::backend(format!(
-            "failed to resolve play-mode clock packages: {error}"
-        ))
-    })?;
+    let packages = manifest
+        .resolve_engine_packages()
+        .map_err(|error| PlayError::backend(format!("failed to resolve play-mode clock packages: {error}")))?;
     acacia_runtime::configure_fixed_timestep(app, packages.enabled()).map_err(PlayError::backend)
 }
 
@@ -70,9 +65,8 @@ pub(super) fn mount_project_imports(app: &mut App, project_root: &Path) -> Resul
     acacia_loader::development::mount_project_imports(
         app.world.resource_mut::<acacia_loader::AssetServer>(),
         std::sync::Arc::new(
-            acacia_asset::ProjectImportStore::open(project_root).map_err(|error| {
-                PlayError::backend(format!("failed to open Play imports: {error}"))
-            })?,
+            acacia_asset::ProjectImportStore::open(project_root)
+                .map_err(|error| PlayError::backend(format!("failed to open Play imports: {error}")))?,
         ),
         acacia_asset::ImportTarget::editor(),
     )
@@ -88,24 +82,17 @@ pub(super) fn mount_project_imports(app: &mut App, project_root: &Path) -> Resul
 /// directory and `Application.NativeLibraryDirectory` points there instead.
 /// Without this a script that loads a native library works in the shipped game
 /// and fails on Play.
-pub(super) fn stage_native_payload(
-    project_root: &Path,
-    user_paths: &AcaciaPaths,
-) -> Result<(), PlayError> {
+pub(super) fn stage_native_payload(project_root: &Path, user_paths: &AcaciaPaths) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "the play-mode native payload")?;
     let payload_dir = editor_play_native_payload_dir(user_paths, project_root);
-    stage_editor_play_native_payload(
-        project_root,
-        &manifest.bundle,
-        host_platform_token(),
-        &payload_dir,
+    stage_editor_play_native_payload(project_root, &manifest.bundle, host_platform_token(), &payload_dir).map_err(
+        |error| {
+            PlayError::backend(format!(
+                "failed to stage the play-mode native payload into {}: {error}",
+                payload_dir.display()
+            ))
+        },
     )
-    .map_err(|error| {
-        PlayError::backend(format!(
-            "failed to stage the play-mode native payload into {}: {error}",
-            payload_dir.display()
-        ))
-    })
 }
 
 /// Apply runtime packages declared by the source project manifest before
@@ -119,15 +106,10 @@ pub(super) fn apply_engine_packages(
     linked_packages: &[&str],
 ) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "play mode")?;
-    let packages = manifest.resolve_engine_packages().map_err(|err| {
-        PlayError::backend(format!(
-            "failed to resolve engine packages for play mode: {err}"
-        ))
-    })?;
-    if let Some(package) = first_unlinked_package(
-        linked_packages,
-        packages.enabled().iter().map(String::as_str),
-    ) {
+    let packages = manifest
+        .resolve_engine_packages()
+        .map_err(|err| PlayError::backend(format!("failed to resolve engine packages for play mode: {err}")))?;
+    if let Some(package) = first_unlinked_package(linked_packages, packages.enabled().iter().map(String::as_str)) {
         return Err(PlayError::backend(format!(
             "engine package `{package}` is not linked into this Play host"
         )));
@@ -148,12 +130,7 @@ pub(super) fn apply_engine_packages(
 
 /// The packages this crate links into every Play host through the runtime's
 /// features.
-const RUNTIME_PACKAGES: &[&str] = &[
-    "acacia-input",
-    "acacia-rendering",
-    "acacia-ui",
-    "acacia-window",
-];
+const RUNTIME_PACKAGES: &[&str] = &["acacia-input", "acacia-rendering", "acacia-ui", "acacia-window"];
 
 /// The first package of `requested` with play child features that neither
 /// this crate nor the host linking `linked_packages` links.
@@ -207,32 +184,21 @@ pub(super) fn start_packages(app: &mut App, project_root: &Path) -> Result<(), P
 /// under `<crate>/target/debug` and never invokes cargo, so a plugin must be
 /// built (or rebuilt) out-of-band before pressing Play. The native-play loader
 /// turns a missing artifact into a fatal, actionable error.
-pub(super) fn resolve_native_plugins(
-    project_root: &Path,
-) -> Result<Vec<ResolvedNativePlugin>, PlayError> {
+pub(super) fn resolve_native_plugins(project_root: &Path) -> Result<Vec<ResolvedNativePlugin>, PlayError> {
     let manifest = load_manifest(project_root, "play mode native plugins")?;
     if manifest.native_plugins.is_empty() {
         return Ok(Vec::new());
     }
     acacia_project::native_plugins::resolve_native_plugins(project_root, &manifest, None, &|| false)
-        .map_err(|err| {
-            PlayError::backend(format!(
-                "failed to resolve native plugins for play mode: {err}"
-            ))
-        })
+        .map_err(|err| PlayError::backend(format!("failed to resolve native plugins for play mode: {err}")))
 }
 
 /// The libraries the source project ships built for the target this process
 /// runs on, each checked against it. They load where they are, so nothing is
 /// built before Play; a map that leaves this target out is an error naming the
 /// plugin.
-pub(super) fn resolve_prebuilt_plugins(
-    project_root: &Path,
-) -> Result<Vec<PrebuiltNativePlugin>, PlayError> {
+pub(super) fn resolve_prebuilt_plugins(project_root: &Path) -> Result<Vec<PrebuiltNativePlugin>, PlayError> {
     let manifest = load_manifest(project_root, "play mode native plugins")?;
-    prebuilt_native_plugins(project_root, &manifest, TARGET_TRIPLE, |_| true).map_err(|err| {
-        PlayError::backend(format!(
-            "failed to resolve native plugins for play mode: {err}"
-        ))
-    })
+    prebuilt_native_plugins(project_root, &manifest, TARGET_TRIPLE, |_| true)
+        .map_err(|err| PlayError::backend(format!("failed to resolve native plugins for play mode: {err}")))
 }

@@ -1,14 +1,12 @@
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
-    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument, GraphEdge,
-    GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphTargetProfile, GraphValue,
-    GraphVariable, NodeId, PortCapacity, PortDirection, PortId, VariableId, VariableScope,
-    descriptor,
+    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    GraphCompileOutput, GraphCompiler, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode,
+    GraphPort, GraphTargetProfile, GraphValue, GraphVariable, NodeId, PortCapacity, PortDirection, PortId, VariableId,
+    VariableScope, descriptor,
 };
 use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys,
-    shader_graph_domain,
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,
 };
 
 struct Resolver;
@@ -23,9 +21,7 @@ impl GraphAssetResolver for Resolver {
     }
 }
 
-fn compile(
-    graph: &GraphDocument,
-) -> Result<(GraphCompileOutput, acacia_graph::GraphDiagnostics), GraphCompileFailure> {
+fn compile(graph: &GraphDocument) -> Result<(GraphCompileOutput, acacia_graph::GraphDiagnostics), GraphCompileFailure> {
     let target = GraphTargetProfile::default();
     let mut resolver = Resolver;
     let mut context = GraphCompileContext::new(&target, &mut resolver);
@@ -100,11 +96,7 @@ fn input_variable(name: &str, data_type: &str, order: i32) -> GraphVariable {
 }
 
 fn document() -> GraphDocument {
-    GraphDocument::new(
-        GraphId::new(),
-        shader_graph_domain(),
-        SHADER_GRAPH_DOMAIN_VERSION,
-    )
+    GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION)
 }
 
 struct SampleGraph {
@@ -116,17 +108,11 @@ fn unlit_parameter_sample() -> SampleGraph {
     let mut graph = document();
     let tint = input_variable("Tint", Keys::TYPE_COLOR, 0);
 
-    let parameter_out = port(
-        Keys::PORT_PARAMETER_VALUE,
-        Keys::TYPE_COLOR,
-        PortDirection::Output,
-        0,
-    );
+    let parameter_out = port(Keys::PORT_PARAMETER_VALUE, Keys::TYPE_COLOR, PortDirection::Output, 0);
     let mut parameter = node(Keys::NODE_PARAMETER, vec![parameter_out.clone()]);
-    parameter.properties.insert(
-        reference(Keys::PROPERTY_VARIABLE).key,
-        GraphValue::Variable(tint.id),
-    );
+    parameter
+        .properties
+        .insert(reference(Keys::PROPERTY_VARIABLE).key, GraphValue::Variable(tint.id));
 
     let constant_out = port(
         Keys::PORT_CONSTANT_COLOR_VALUE,
@@ -140,35 +126,12 @@ fn unlit_parameter_sample() -> SampleGraph {
         GraphValue::Color([0.1, 0.2, 0.3, 1.0]),
     );
 
-    let add_a = port(
-        Keys::PORT_ARITHMETIC_A,
-        Keys::TYPE_COLOR,
-        PortDirection::Input,
-        0,
-    );
-    let add_b = port(
-        Keys::PORT_ARITHMETIC_B,
-        Keys::TYPE_COLOR,
-        PortDirection::Input,
-        1,
-    );
-    let add_out = port(
-        Keys::PORT_ARITHMETIC_RESULT,
-        Keys::TYPE_COLOR,
-        PortDirection::Output,
-        2,
-    );
-    let add = node(
-        Keys::NODE_ADD,
-        vec![add_a.clone(), add_b.clone(), add_out.clone()],
-    );
+    let add_a = port(Keys::PORT_ARITHMETIC_A, Keys::TYPE_COLOR, PortDirection::Input, 0);
+    let add_b = port(Keys::PORT_ARITHMETIC_B, Keys::TYPE_COLOR, PortDirection::Input, 1);
+    let add_out = port(Keys::PORT_ARITHMETIC_RESULT, Keys::TYPE_COLOR, PortDirection::Output, 2);
+    let add = node(Keys::NODE_ADD, vec![add_a.clone(), add_b.clone(), add_out.clone()]);
 
-    let output_color = port(
-        Keys::PORT_UNLIT_COLOR,
-        Keys::TYPE_COLOR,
-        PortDirection::Input,
-        0,
-    );
+    let output_color = port(Keys::PORT_UNLIT_COLOR, Keys::TYPE_COLOR, PortDirection::Input, 0);
     let output = node(Keys::NODE_OUTPUT_UNLIT, vec![output_color.clone()]);
 
     graph.edges = vec![
@@ -179,10 +142,7 @@ fn unlit_parameter_sample() -> SampleGraph {
     graph.nodes = vec![parameter, constant, add, output];
     graph.variables = vec![tint];
 
-    SampleGraph {
-        graph,
-        add_b: add_b.id,
-    }
+    SampleGraph { graph, add_b: add_b.id }
 }
 
 #[test]
@@ -196,11 +156,13 @@ fn compiles_small_parameter_arithmetic_graph_to_runtime_shader_bytes() {
     assert!(wgsl.contains("Tint: vec4<f32>"));
     assert!(wgsl.contains("fn fs_main"));
     assert!(!output.debug_symbols.is_empty());
-    assert!(sample.graph.nodes.iter().all(|node| {
-        output
-            .debug_symbols
-            .contains_key(&GraphElementId::Node(node.id))
-    }));
+    assert!(
+        sample
+            .graph
+            .nodes
+            .iter()
+            .all(|node| { output.debug_symbols.contains_key(&GraphElementId::Node(node.id)) })
+    );
     assert!(diagnostics.is_empty());
 }
 
@@ -233,10 +195,7 @@ fn source_declaration_order_does_not_change_output() {
 #[test]
 fn missing_input_diagnostic_points_to_source_port() {
     let mut sample = unlit_parameter_sample();
-    sample
-        .graph
-        .edges
-        .retain(|edge| edge.to.port != Some(sample.add_b));
+    sample.graph.edges.retain(|edge| edge.to.port != Some(sample.add_b));
 
     let failure = match compile(&sample.graph) {
         Ok(_) => panic!("missing arithmetic input should fail"),
@@ -262,17 +221,11 @@ fn texture_sample_can_feed_pbr_output() {
         0,
     );
     let mut parameter = node(Keys::NODE_PARAMETER, vec![texture_out.clone()]);
-    parameter.properties.insert(
-        reference(Keys::PROPERTY_VARIABLE).key,
-        GraphValue::Variable(texture.id),
-    );
+    parameter
+        .properties
+        .insert(reference(Keys::PROPERTY_VARIABLE).key, GraphValue::Variable(texture.id));
 
-    let uv_out = port(
-        Keys::PORT_VERTEX_UV_VALUE,
-        Keys::TYPE_VEC2,
-        PortDirection::Output,
-        0,
-    );
+    let uv_out = port(Keys::PORT_VERTEX_UV_VALUE, Keys::TYPE_VEC2, PortDirection::Output, 0);
     let uv = node(Keys::NODE_VERTEX_UV, vec![uv_out.clone()]);
 
     let sample_texture = port(
@@ -281,33 +234,14 @@ fn texture_sample_can_feed_pbr_output() {
         PortDirection::Input,
         0,
     );
-    let sample_uv = port(
-        Keys::PORT_SAMPLE_UV,
-        Keys::TYPE_VEC2,
-        PortDirection::Input,
-        1,
-    );
-    let sample_color = port(
-        Keys::PORT_SAMPLE_COLOR,
-        Keys::TYPE_COLOR,
-        PortDirection::Output,
-        2,
-    );
+    let sample_uv = port(Keys::PORT_SAMPLE_UV, Keys::TYPE_VEC2, PortDirection::Input, 1);
+    let sample_color = port(Keys::PORT_SAMPLE_COLOR, Keys::TYPE_COLOR, PortDirection::Output, 2);
     let sample = node(
         Keys::NODE_SAMPLE_TEXTURE_2D,
-        vec![
-            sample_texture.clone(),
-            sample_uv.clone(),
-            sample_color.clone(),
-        ],
+        vec![sample_texture.clone(), sample_uv.clone(), sample_color.clone()],
     );
 
-    let albedo = port(
-        Keys::PORT_PBR_ALBEDO,
-        Keys::TYPE_COLOR,
-        PortDirection::Input,
-        0,
-    );
+    let albedo = port(Keys::PORT_PBR_ALBEDO, Keys::TYPE_COLOR, PortDirection::Input, 0);
     let output = node(Keys::NODE_OUTPUT_PBR, vec![albedo.clone()]);
 
     graph.edges = vec![

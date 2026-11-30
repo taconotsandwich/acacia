@@ -30,10 +30,7 @@ fn raw_instantiation_cannot_bypass_declared_allocator_access() {
     let before = f.world.alive_count();
     let handle = f.start(0, Mode::RawInstantiate(target));
     assert_eq!(f.tick(0, BehaviorPhase::Update).failures.len(), 1);
-    assert_eq!(
-        handle.status(),
-        BehaviorStatus::Faulted(BehaviorFault::Panicked)
-    );
+    assert_eq!(handle.status(), BehaviorStatus::Faulted(BehaviorFault::Panicked));
     assert_eq!(f.world.alive_count(), before);
 }
 
@@ -43,14 +40,8 @@ fn invalid_clock_data_faults_only_the_waiting_behavior() {
     let bad = f.start(0, Mode::Timer(1.0));
     f.tick(0, BehaviorPhase::Update);
     let good = f.start(1, Mode::Complete);
-    f.world
-        .get_resource_mut::<TimeResource>()
-        .unwrap()
-        .delta_time = f32::NAN;
+    f.world.get_resource_mut::<TimeResource>().unwrap().delta_time = f32::NAN;
     assert_eq!(f.tick(1, BehaviorPhase::Update).failures.len(), 1);
-    assert_eq!(
-        bad.status(),
-        BehaviorStatus::Faulted(BehaviorFault::InvalidWait)
-    );
+    assert_eq!(bad.status(), BehaviorStatus::Faulted(BehaviorFault::InvalidWait));
     assert_eq!(good.status(), BehaviorStatus::Completed);
 }

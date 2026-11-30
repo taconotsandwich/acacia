@@ -86,12 +86,9 @@ impl ConcurrencyForm {
 }
 
 fn whole(field: &str, text: &str) -> Result<u8, String> {
-    text.trim().parse().map_err(|_| {
-        format!(
-            "{field} '{}' is not a whole number from 0 to 255.",
-            text.trim()
-        )
-    })
+    text.trim()
+        .parse()
+        .map_err(|_| format!("{field} '{}' is not a whole number from 0 to 255.", text.trim()))
 }
 
 /// Whether two group names differ only in case or the spaces around them. The
@@ -110,41 +107,28 @@ pub(super) fn concurrency_problems(
     let voices = mixer.virtual_voices;
     let mut problems = Vec::new();
     for (index, problem) in event_group_problems(event, &mixer.concurrency) {
-        problems.push(Diagnostic::warning(
-            Some(&format!("concurrency[{index}]")),
-            problem,
-        ));
+        problems.push(Diagnostic::warning(Some(&format!("concurrency[{index}]")), problem));
     }
     for (index, name) in event.concurrency.iter().enumerate() {
         let field = format!("concurrency[{index}]");
-        if let Some(other) = event.concurrency[..index]
-            .iter()
-            .find(|other| look_alike(other, name))
-        {
+        if let Some(other) = event.concurrency[..index].iter().find(|other| look_alike(other, name)) {
             problems.push(Diagnostic::warning(
                 Some(&field),
                 format!("'{other}' and '{name}' look alike but are two groups."),
             ));
         }
         for (path, document) in others {
-            if let Some(other) = document
-                .concurrency
-                .iter()
-                .find(|other| look_alike(other, name))
-            {
+            if let Some(other) = document.concurrency.iter().find(|other| look_alike(other, name)) {
                 problems.push(Diagnostic::warning(
                     Some(&field),
-                    format!(
-                        "{path} joins '{other}', which looks like '{name}' but is another group."
-                    ),
+                    format!("{path} joins '{other}', which looks like '{name}' but is another group."),
                 ));
             }
         }
     }
     for (path, document) in others {
         if document.name == event.name
-            && (document.max_instances != event.max_instances
-                || document.stealing != event.stealing)
+            && (document.max_instances != event.max_instances || document.stealing != event.stealing)
         {
             problems.push(Diagnostic::warning(
                 Some("max_instances"),
@@ -178,10 +162,7 @@ pub(super) fn concurrency_problems(
 }
 
 /// Every group the project's events join, each with the events in it.
-pub(super) fn known_groups(
-    event: &AudioEventDefinition,
-    others: &[(String, AudioEventDefinition)],
-) -> Vec<String> {
+pub(super) fn known_groups(event: &AudioEventDefinition, others: &[(String, AudioEventDefinition)]) -> Vec<String> {
     let mut groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let events = std::iter::once(event).chain(others.iter().map(|(_, other)| other));
     for member in events {

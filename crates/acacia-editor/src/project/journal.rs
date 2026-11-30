@@ -82,29 +82,19 @@ impl AssetFilesystemOperation {
     pub fn has_effect(&self) -> bool {
         self.before_generation_sha256 != self.after_generation_sha256
             || !self.moves.is_empty()
-            || self.rewrites.iter().any(|rewrite| {
-                rewrite.before_bytes.as_deref() != Some(rewrite.after_bytes.as_slice())
-            })
+            || self
+                .rewrites
+                .iter()
+                .any(|rewrite| rewrite.before_bytes.as_deref() != Some(rewrite.after_bytes.as_slice()))
     }
 
-    pub fn undo(
-        &self,
-        import_service: &ProjectImportService,
-    ) -> Result<EditorHistoryReplay, EditorProjectError> {
+    pub fn undo(&self, import_service: &ProjectImportService) -> Result<EditorHistoryReplay, EditorProjectError> {
         self.validate_import_service(import_service)?;
         self.require_rewrite_sources(true)?;
-        let activation = import_service.prepare_generation_activation(
-            &self.after_generation_sha256,
-            &self.before_generation_sha256,
-        )?;
+        let activation = import_service
+            .prepare_generation_activation(&self.after_generation_sha256, &self.before_generation_sha256)?;
         let head_path = activation.head_path();
-        apply_asset_file_moves(
-            self.moves
-                .iter()
-                .rev()
-                .cloned()
-                .map(AssetFileMove::reversed),
-        )?;
+        apply_asset_file_moves(self.moves.iter().rev().cloned().map(AssetFileMove::reversed))?;
         for rewrite in &self.rewrites {
             let file = self.rewrite_undo_path(&rewrite.file);
             if let Some(bytes) = &rewrite.before_bytes {
@@ -117,16 +107,11 @@ impl AssetFilesystemOperation {
         Ok(self.replay_metadata(true, head_path))
     }
 
-    pub fn redo(
-        &self,
-        import_service: &ProjectImportService,
-    ) -> Result<EditorHistoryReplay, EditorProjectError> {
+    pub fn redo(&self, import_service: &ProjectImportService) -> Result<EditorHistoryReplay, EditorProjectError> {
         self.validate_import_service(import_service)?;
         self.require_rewrite_sources(false)?;
-        let activation = import_service.prepare_generation_activation(
-            &self.before_generation_sha256,
-            &self.after_generation_sha256,
-        )?;
+        let activation = import_service
+            .prepare_generation_activation(&self.before_generation_sha256, &self.after_generation_sha256)?;
         let head_path = activation.head_path();
         apply_asset_file_moves(self.moves.iter().cloned())?;
         for rewrite in &self.rewrites {
@@ -143,24 +128,16 @@ impl AssetFilesystemOperation {
             if undo {
                 require_unchanged(&rewrite.file, Some(&rewrite.after_bytes))?;
             } else {
-                require_unchanged(
-                    &self.rewrite_undo_path(&rewrite.file),
-                    rewrite.before_bytes.as_deref(),
-                )?;
+                require_unchanged(&self.rewrite_undo_path(&rewrite.file), rewrite.before_bytes.as_deref())?;
             }
         }
         Ok(())
     }
 
-    fn validate_import_service(
-        &self,
-        import_service: &ProjectImportService,
-    ) -> Result<(), EditorProjectError> {
+    fn validate_import_service(&self, import_service: &ProjectImportService) -> Result<(), EditorProjectError> {
         let project_dir = self.project_dir.canonicalize()?;
         if project_dir != import_service.project_root() {
-            return Err(EditorProjectError::InvalidPath(
-                self.project_dir.display().to_string(),
-            ));
+            return Err(EditorProjectError::InvalidPath(self.project_dir.display().to_string()));
         }
         Ok(())
     }
@@ -207,10 +184,7 @@ impl AssetFilesystemOperation {
 /// or found there, or for `None`, when a file this operation created has
 /// appeared again: writing it would overwrite an edit made outside the
 /// editor.
-fn require_unchanged(
-    file: &std::path::Path,
-    expected: Option<&[u8]>,
-) -> Result<(), EditorProjectError> {
+fn require_unchanged(file: &std::path::Path, expected: Option<&[u8]>) -> Result<(), EditorProjectError> {
     let current = match std::fs::read(file) {
         Ok(bytes) => Some(bytes),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
@@ -219,9 +193,7 @@ fn require_unchanged(
     if current.as_deref() == expected {
         Ok(())
     } else {
-        Err(EditorProjectError::ExternalAssetChange(
-            file.display().to_string(),
-        ))
+        Err(EditorProjectError::ExternalAssetChange(file.display().to_string()))
     }
 }
 
@@ -257,10 +229,7 @@ impl SettingsFileRewrite {
     pub fn has_effect(&self) -> bool {
         self.created
             || self.before_bytes != self.after_bytes
-            || self
-                .related
-                .iter()
-                .any(|change| change.before != change.after)
+            || self.related.iter().any(|change| change.before != change.after)
     }
     fn replay(&self, reverse: bool) -> Result<EditorHistoryReplay, EditorProjectError> {
         let changes = self.changes();

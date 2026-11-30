@@ -1,8 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    ExecutableFileIdentity, ProbeCommandOutput, ProbeIssue, ProbeSystem,
-    observed_executable_identity, run_required,
+    ExecutableFileIdentity, ProbeCommandOutput, ProbeIssue, ProbeSystem, observed_executable_identity, run_required,
 };
 
 pub(super) fn resolve_web_rust_lld(
@@ -24,12 +23,9 @@ pub(super) fn resolve_web_rust_lld(
         .map_err(|_| ProbeIssue::failed("Web Rust linker probe stdout is not UTF-8"))?
         .trim();
     if stdout.is_empty() {
-        return Err(ProbeIssue::failed(
-            "Web Rust linker probe returned empty stdout",
-        ));
+        return Err(ProbeIssue::failed("Web Rust linker probe returned empty stdout"));
     }
-    let observed =
-        observed_executable_identity(system, retained.canonical_path(), "Web Rust linker")?;
+    let observed = observed_executable_identity(system, retained.canonical_path(), "Web Rust linker")?;
     if observed != retained {
         return Err(ProbeIssue::failed(format!(
             "Web Rust linker `{}` changed during its version probe",

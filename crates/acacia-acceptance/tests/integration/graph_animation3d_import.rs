@@ -2,8 +2,7 @@ use std::fs;
 use std::sync::Arc;
 
 use acacia_asset::{
-    AssetRegistryError, ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest,
-    ImportResult,
+    AssetRegistryError, ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest, ImportResult,
 };
 use acacia_core::AssetId;
 use acacia_graph::GraphCompilerRegistry;
@@ -93,10 +92,7 @@ fn graph_context_with_source(temp: &TempDir, bytes: &[u8]) -> ImportExecuteReque
     )
 }
 
-fn with_asset_dependencies(
-    request: ImportExecuteRequest,
-    asset_ids: &[AssetId],
-) -> ImportExecuteRequest {
+fn with_asset_dependencies(request: ImportExecuteRequest, asset_ids: &[AssetId]) -> ImportExecuteRequest {
     let dependencies = asset_ids
         .iter()
         .map(|asset_id| ImportAssetDependency::new(*asset_id, None, Vec::new()).unwrap())
@@ -130,12 +126,8 @@ fn import_graph(
 
 #[test]
 fn authored_animation_graph_imports_as_a_loadable_runtime_graph() {
-    let skeleton_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-        .parse::<AssetId>()
-        .unwrap();
-    let clip_id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-        .parse::<AssetId>()
-        .unwrap();
+    let skeleton_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".parse::<AssetId>().unwrap();
+    let clip_id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb".parse::<AssetId>().unwrap();
     let temp = TempDir::new().unwrap();
     let context = with_asset_dependencies(
         graph_context_with_source(&temp, AUTHORED_ANIMATION_GRAPH),
@@ -160,10 +152,7 @@ fn authored_animation_graph_imports_as_a_loadable_runtime_graph() {
 
     let view_output = result.outputs.last().expect("baked graph view output");
     assert_eq!(view_output.type_name, "acacia.graphview.graphview");
-    assert_eq!(
-        view_output.subasset.as_deref(),
-        Some("graph/view.acaciadata")
-    );
+    assert_eq!(view_output.subasset.as_deref(), Some("graph/view.acaciadata"));
     let view_bytes = fs::read(&view_output.output_path).unwrap();
     let view = acacia_graph_view::decode_graph_view_asset(&view_bytes).unwrap();
     assert_eq!(view.domain().key(), "acacia.animation3d");

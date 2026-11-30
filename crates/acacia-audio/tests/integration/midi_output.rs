@@ -1,7 +1,4 @@
-#[expect(
-    dead_code,
-    reason = "the shared fixture also returns benchmark measurements"
-)]
+#[expect(dead_code, reason = "the shared fixture also returns benchmark measurements")]
 #[path = "../../examples/support/midi_output.rs"]
 mod workload;
 

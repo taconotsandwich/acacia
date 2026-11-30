@@ -10,9 +10,8 @@ use acacia_scripting_core::managed_lifecycle::{
 };
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode,
-    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchControl, ScriptStorageEpoch,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_RESPONSE,
+    PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
 use acacia_scripting_core::{ScriptDispatcher, ScriptTypeMap, script_commands};
 
@@ -177,13 +176,11 @@ fn decode_observations(packet: &[u8]) -> Option<Vec<(ScriptDispatchControl, u64,
                     "event test attachments",
                 )
                 .ok()?;
-            observations.extend(entries.iter().map(|entry| {
-                (
-                    control.control,
-                    entry.script_type_id,
-                    entry.attachment_identity,
-                )
-            }));
+            observations.extend(
+                entries
+                    .iter()
+                    .map(|entry| (control.control, entry.script_type_id, entry.attachment_identity)),
+            );
         } else {
             let entries = view
                 .records::<DispatchLifecycleEntry>(
@@ -192,11 +189,7 @@ fn decode_observations(packet: &[u8]) -> Option<Vec<(ScriptDispatchControl, u64,
                     "event test lifecycle entries",
                 )
                 .ok()?;
-            observations.extend(
-                entries
-                    .iter()
-                    .map(|entry| (control.control, entry.script_type_id, 0)),
-            );
+            observations.extend(entries.iter().map(|entry| (control.control, entry.script_type_id, 0)));
         }
     }
     Some(observations)
@@ -215,10 +208,7 @@ pub(super) fn test_world() -> World {
 }
 
 pub(super) fn reset_capture() {
-    CALLS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .clear();
+    CALLS.lock().unwrap_or_else(|error| error.into_inner()).clear();
     SEQUENCE.store(0, Ordering::Release);
     ACTIVE.store(0, Ordering::Release);
     MAX_ACTIVE.store(0, Ordering::Release);
@@ -229,13 +219,7 @@ pub(super) fn reset_capture() {
     QUEUE_WORLD_COMMAND.store(false, Ordering::Release);
 }
 
-pub(super) fn register_type(
-    world: &mut World,
-    type_id: u64,
-    order: i32,
-    callbacks: &[u16],
-    declared: bool,
-) {
+pub(super) fn register_type(world: &mut World, type_id: u64, order: i32, callbacks: &[u16], declared: bool) {
     let type_id = ScriptTypeId(type_id);
     world.resource_mut::<ScriptTypeMap>().register(
         type_id,
@@ -250,10 +234,7 @@ pub(super) fn register_type(
         let descriptor = if declared {
             ManagedLifecycleDescriptor::declared(
                 Vec::new(),
-                vec![LogicalAccessKey::new(
-                    MANAGED_SCRIPT_STATE_DOMAIN,
-                    type_id.0,
-                )],
+                vec![LogicalAccessKey::new(MANAGED_SCRIPT_STATE_DOMAIN, type_id.0)],
             )
             .expect("unique test access key")
         } else {
@@ -289,10 +270,7 @@ pub(super) fn event(control: ScriptDispatchControl, type_id: u64) -> ManagedLife
 }
 
 pub(super) fn calls() -> Vec<ObservedCall> {
-    let mut calls = CALLS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone();
+    let mut calls = CALLS.lock().unwrap_or_else(|error| error.into_inner()).clone();
     calls.sort_by_key(|call| call.started);
     calls
 }

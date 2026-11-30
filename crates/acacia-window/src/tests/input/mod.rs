@@ -1,8 +1,5 @@
 use super::*;
-use crate::{
-    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowEvent, WindowEventKind, WindowId,
-    WindowMouseButton,
-};
+use crate::{PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowEvent, WindowEventKind, WindowId, WindowMouseButton};
 
 mod leave_and_wheel;
 mod text_and_clipboard;
@@ -23,13 +20,7 @@ fn moved(id: WindowId, x: f32, y: f32) -> WindowEvent {
     }
 }
 
-fn touch_moved(
-    id: WindowId,
-    pointer: WindowPointerId,
-    x: f32,
-    y: f32,
-    pressure: f32,
-) -> WindowEvent {
+fn touch_moved(id: WindowId, pointer: WindowPointerId, x: f32, y: f32, pressure: f32) -> WindowEvent {
     WindowEvent {
         id,
         kind: WindowEventKind::PointerMoved {
@@ -114,10 +105,7 @@ fn transitions(frame: &WindowInputFrame) -> Vec<(&str, bool)> {
         .collect()
 }
 
-fn button_edges(
-    frame: &WindowInputFrame,
-    pointer: WindowPointerId,
-) -> Vec<(WindowMouseButton, bool)> {
+fn button_edges(frame: &WindowInputFrame, pointer: WindowPointerId) -> Vec<(WindowMouseButton, bool)> {
     frame
         .pointer(pointer)
         .map(|pointer| {
@@ -257,12 +245,7 @@ fn a_new_frame_drops_edges_and_accumulations_but_keeps_held_state() {
     assert!(transitions(frame).is_empty());
     assert!(button_edges(frame, WindowPointerId::MOUSE).is_empty());
     assert_eq!(frame.wheel(), [0.0, 0.0]);
-    assert!(
-        !frame
-            .pointer(WindowPointerId::MOUSE)
-            .expect("mouse")
-            .moved()
-    );
+    assert!(!frame.pointer(WindowPointerId::MOUSE).expect("mouse").moved());
 
     assert_eq!(frame.cursor_position(), Some([8.0, 9.0]));
     assert!(frame.buttons().contains(WindowMouseButton::Left));
@@ -277,20 +260,14 @@ fn wheel_accumulates_over_the_frame_and_resets_on_the_next() {
         wheel(PRIMARY_WINDOW_ID, -0.25, 0.5),
     ]);
     assert_eq!(
-        frames
-            .get(PRIMARY_WINDOW_ID)
-            .expect("primary frame")
-            .wheel(),
+        frames.get(PRIMARY_WINDOW_ID).expect("primary frame").wheel(),
         [1.25, -0.5]
     );
 
     frames.begin_frame();
     frames.ingest(&wheel(PRIMARY_WINDOW_ID, 0.0, 4.0));
     assert_eq!(
-        frames
-            .get(PRIMARY_WINDOW_ID)
-            .expect("primary frame")
-            .wheel(),
+        frames.get(PRIMARY_WINDOW_ID).expect("primary frame").wheel(),
         [0.0, 4.0]
     );
 }
@@ -401,10 +378,7 @@ fn regaining_focus_clears_the_loss_and_reports_new_presses() {
 
 #[test]
 fn removing_a_window_drops_its_frame_only() {
-    let mut frames = frames_with(&[
-        moved(PRIMARY_WINDOW_ID, 1.0, 1.0),
-        moved(SECONDARY, 2.0, 2.0),
-    ]);
+    let mut frames = frames_with(&[moved(PRIMARY_WINDOW_ID, 1.0, 1.0), moved(SECONDARY, 2.0, 2.0)]);
 
     assert!(frames.remove(SECONDARY).is_some());
     assert!(frames.get(SECONDARY).is_none());
@@ -448,10 +422,7 @@ fn button_mask_iterates_every_held_button() {
         vec![WindowMouseButton::Left, WindowMouseButton::Middle]
     );
     buttons.remove(WindowMouseButton::Left);
-    assert_eq!(
-        buttons.iter().collect::<Vec<_>>(),
-        vec![WindowMouseButton::Middle]
-    );
+    assert_eq!(buttons.iter().collect::<Vec<_>>(), vec![WindowMouseButton::Middle]);
     assert!(!buttons.is_empty());
 }
 

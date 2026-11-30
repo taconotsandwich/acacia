@@ -10,18 +10,16 @@ use crate::{
     ObservationUnit, ObservationValue, ScenarioCapability,
     scenario::{
         ScenarioScope,
-        reviewed_cli::{
-            CliOutput, inventory::capture_tree, run_cli_with_timeout, run_observed_process,
-        },
+        reviewed_cli::{CliOutput, inventory::capture_tree, run_cli_with_timeout, run_observed_process},
     },
 };
 
 const PROCESS_TIMEOUT: Duration = Duration::from_secs(1_800);
 const PROJECT_NAME: &str = "acacia-runtime";
 const DESKTOP_TREE: &str = "exactly acacia-runtime and data/content.image";
-const BARE_TREE: &str =
-    "exactly acacia-runtime-linkcheck, acacia_host.h, data/content.image, and libacacia_host.a";
-const BARE_EXPORTS: &str = "the reviewed acacia_host_init, acacia_host_tick, acacia_host_shutdown, and acacia_host_exit_code symbols";
+const BARE_TREE: &str = "exactly acacia-runtime-linkcheck, acacia_host.h, data/content.image, and libacacia_host.a";
+const BARE_EXPORTS: &str =
+    "the reviewed acacia_host_init, acacia_host_tick, acacia_host_shutdown, and acacia_host_exit_code symbols";
 const REQUIRED_EXPORTS: [&str; 4] = [
     "acacia_host_init",
     "acacia_host_tick",
@@ -49,36 +47,23 @@ impl NostdObservation {
         assertion: ReviewedNostdAssertion,
     ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
         match (self, scenario, assertion) {
+            (Self::Desktop { tree, .. }, ReviewedNostdScenario::Desktop, ReviewedNostdAssertion::DesktopTree) => {
+                Ok(vec![text("linked-tree.projection", tree)])
+            }
+            (Self::Desktop { exit_code, .. }, ReviewedNostdScenario::Desktop, ReviewedNostdAssertion::DesktopExit) => {
+                Ok(vec![count("executable.exit-code", *exit_code)])
+            }
             (
-                Self::Desktop { tree, .. },
-                ReviewedNostdScenario::Desktop,
-                ReviewedNostdAssertion::DesktopTree,
-            ) => Ok(vec![text("linked-tree.projection", tree)]),
-            (
-                Self::Desktop { exit_code, .. },
-                ReviewedNostdScenario::Desktop,
-                ReviewedNostdAssertion::DesktopExit,
-            ) => Ok(vec![count("executable.exit-code", *exit_code)]),
-            (
-                Self::Desktop {
-                    std_runtime_count, ..
-                },
+                Self::Desktop { std_runtime_count, .. },
                 ReviewedNostdScenario::Desktop,
                 ReviewedNostdAssertion::DesktopGraph,
-            ) => Ok(vec![count(
-                "host-graph.std-runtime-count",
-                *std_runtime_count,
-            )]),
-            (
-                Self::Bare { tree, .. },
-                ReviewedNostdScenario::Bare,
-                ReviewedNostdAssertion::BareTree,
-            ) => Ok(vec![text("linked-tree.projection", tree)]),
-            (
-                Self::Bare { exports, .. },
-                ReviewedNostdScenario::Bare,
-                ReviewedNostdAssertion::BareExports,
-            ) => Ok(vec![text("staticlib.exports", exports)]),
+            ) => Ok(vec![count("host-graph.std-runtime-count", *std_runtime_count)]),
+            (Self::Bare { tree, .. }, ReviewedNostdScenario::Bare, ReviewedNostdAssertion::BareTree) => {
+                Ok(vec![text("linked-tree.projection", tree)])
+            }
+            (Self::Bare { exports, .. }, ReviewedNostdScenario::Bare, ReviewedNostdAssertion::BareExports) => {
+                Ok(vec![text("staticlib.exports", exports)])
+            }
             (observation, scenario, assertion) => Err(format!(
                 "reviewed no-std assertion {assertion:?} does not match {scenario:?} observation {observation:?}"
             )),
@@ -86,10 +71,7 @@ impl NostdObservation {
     }
 }
 
-pub(super) fn scaffold(
-    scope: &mut ScenarioScope,
-    scenario: ReviewedNostdScenario,
-) -> Result<(), String> {
+pub(super) fn scaffold(scope: &mut ScenarioScope, scenario: ReviewedNostdScenario) -> Result<(), String> {
     let (workspace_root, _) = scope
         .workspace_paths()
         .ok_or_else(|| "no-std scaffold requires an installed workspace".to_owned())?;
@@ -113,10 +95,7 @@ pub(super) fn scaffold(
     Ok(())
 }
 
-pub(super) fn execute(
-    scope: &mut ScenarioScope,
-    scenario: ReviewedNostdScenario,
-) -> Result<NostdObservation, String> {
+pub(super) fn execute(scope: &mut ScenarioScope, scenario: ReviewedNostdScenario) -> Result<NostdObservation, String> {
     let project = project_root(scope)?;
     let mut command = scope.cli_process()?.command()?;
     command
@@ -149,11 +128,7 @@ fn inspect_desktop(scope: &mut ScenarioScope, project: &Path) -> Result<NostdObs
     let build_root = linked
         .parent()
         .ok_or_else(|| "desktop linked tree has no build root".to_owned())?;
-    let tree = tree_projection(
-        &linked,
-        &["acacia-runtime", "data/content.image"],
-        DESKTOP_TREE,
-    )?;
+    let tree = tree_projection(&linked, &["acacia-runtime", "data/content.image"], DESKTOP_TREE)?;
 
     let mut command = Command::new(linked.join("acacia-runtime"));
     command.current_dir(&linked).args(["--ticks", "60"]);
@@ -199,12 +174,11 @@ fn inspect_desktop(scope: &mut ScenarioScope, project: &Path) -> Result<NostdObs
 
 fn desktop_linked_dir(project: &Path) -> Result<PathBuf, String> {
     let build = project.join("builds");
-    let entries = fs::read_dir(&build)
-        .map_err(|error| format!("inspect desktop build root {}: {error}", build.display()))?;
+    let entries =
+        fs::read_dir(&build).map_err(|error| format!("inspect desktop build root {}: {error}", build.display()))?;
     let mut matches = Vec::new();
     for entry in entries {
-        let entry = entry
-            .map_err(|error| format!("inspect desktop build root {}: {error}", build.display()))?;
+        let entry = entry.map_err(|error| format!("inspect desktop build root {}: {error}", build.display()))?;
         let linked = entry.path().join("release/linked");
         if linked.join(PROJECT_NAME).is_file() {
             matches.push(linked);
@@ -280,8 +254,8 @@ fn project_root(scope: &ScenarioScope) -> Result<PathBuf, String> {
 }
 
 fn enable_bare_packages(path: &Path) -> Result<(), String> {
-    let manifest = fs::read_to_string(path)
-        .map_err(|error| format!("read scaffolded manifest {}: {error}", path.display()))?;
+    let manifest =
+        fs::read_to_string(path).map_err(|error| format!("read scaffolded manifest {}: {error}", path.display()))?;
     let mut manifest = toml::from_str::<toml::Value>(&manifest)
         .map_err(|error| format!("parse scaffolded manifest {}: {error}", path.display()))?;
     let enabled = manifest["engine"]["packages"]["enabled"]
@@ -292,10 +266,8 @@ fn enable_bare_packages(path: &Path) -> Result<(), String> {
             enabled.push(toml::Value::String(package.to_owned()));
         }
     }
-    let manifest = toml::to_string(&manifest)
-        .map_err(|error| format!("serialize scaffolded manifest: {error}"))?;
-    fs::write(path, manifest)
-        .map_err(|error| format!("write scaffolded manifest {}: {error}", path.display()))
+    let manifest = toml::to_string(&manifest).map_err(|error| format!("serialize scaffolded manifest: {error}"))?;
+    fs::write(path, manifest).map_err(|error| format!("write scaffolded manifest {}: {error}", path.display()))
 }
 
 fn tree_projection(root: &Path, expected: &[&str], reviewed: &str) -> Result<String, String> {
@@ -323,11 +295,7 @@ fn require_success(output: &CliOutput, description: &str) -> Result<(), String> 
 }
 
 fn text(id: &'static str, value: &str) -> (&'static str, ObservationUnit, ObservationValue) {
-    (
-        id,
-        ObservationUnit::Unitless,
-        ObservationValue::Text(value.to_owned()),
-    )
+    (id, ObservationUnit::Unitless, ObservationValue::Text(value.to_owned()))
 }
 
 fn count(id: &'static str, value: u64) -> (&'static str, ObservationUnit, ObservationValue) {

@@ -1,6 +1,5 @@
 use crate::__private::{
-    EMPTY_ACCESS, EMPTY_FIELDS, access_list, access_name, behavior_thunk, deserialize_thunk,
-    make_record,
+    EMPTY_ACCESS, EMPTY_FIELDS, access_list, access_name, behavior_thunk, deserialize_thunk, make_record,
 };
 use crate::behavior::*;
 use crate::{NativeScriptRegistry, ResourceAccessRegistry, ScriptCtx, TimeResource};
@@ -185,16 +184,8 @@ impl Fixture {
         let access = [
             EMPTY_ACCESS,
             EMPTY_ACCESS,
-            if declared {
-                access_list(&TIME)
-            } else {
-                EMPTY_ACCESS
-            },
-            if conflict {
-                access_list(&COUNTER)
-            } else {
-                EMPTY_ACCESS
-            },
+            if declared { access_list(&TIME) } else { EMPTY_ACCESS },
+            if conflict { access_list(&COUNTER) } else { EMPTY_ACCESS },
             EMPTY_ACCESS,
         ];
         let mut records = [
@@ -287,10 +278,7 @@ impl Fixture {
         }
     }
     fn tick(&mut self, frame: u64, phase: BehaviorPhase) -> BehaviorReport {
-        self.world
-            .get_resource_mut::<TimeResource>()
-            .unwrap()
-            .frame_count = frame;
+        self.world.get_resource_mut::<TimeResource>().unwrap().frame_count = frame;
         pump_behaviors(&mut self.world, &self.registry, phase)
     }
 }
@@ -315,11 +303,7 @@ fn sleeping_state_is_inspectable_and_not_resumed() {
     for frame in 1..4 {
         assert_eq!(f.tick(frame, BehaviorPhase::Update).steps, 0);
     }
-    let rows = f
-        .world
-        .get_component::<Behaviors>(f.entities[0])
-        .unwrap()
-        .snapshots();
+    let rows = f.world.get_component::<Behaviors>(f.entities[0]).unwrap().snapshots();
     assert_eq!(rows[0].wait, Some(WaitCondition::Seconds(0.25)));
     assert_eq!(f.state(0).step, 1);
     f.tick(4, BehaviorPhase::Update);
@@ -358,10 +342,7 @@ fn failures_are_isolated_and_structural_commands_rollback() {
         let bad = f.start(0, Mode::Panic(target));
         let good = f.start(1, Mode::Complete);
         assert_eq!(f.tick(0, BehaviorPhase::Update).failures.len(), 1);
-        assert_eq!(
-            bad.status(),
-            BehaviorStatus::Faulted(BehaviorFault::Panicked)
-        );
+        assert_eq!(bad.status(), BehaviorStatus::Faulted(BehaviorFault::Panicked));
         assert_eq!(good.status(), BehaviorStatus::Completed);
         assert!(f.world.is_alive(target));
     }

@@ -4,9 +4,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::{AssetLoaderPlugin, Handle};
 use glam::UVec2;
 
-use crate::components::{
-    StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TileState,
-};
+use crate::components::{StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TileState};
 use crate::data::TerrainData;
 
 fn make_app() -> App {
@@ -17,8 +15,7 @@ fn make_app() -> App {
     // but we don't depend on it here.
     app.world.register_component::<Children>("Children");
     app.world.register_component::<Parent>("Parent");
-    app.world
-        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     app
 }
 
@@ -69,16 +66,10 @@ fn plugin_registers_terrain_components() {
     // If components are not registered, spawning + add_component
     // panics. Probe with TerrainTile (the simplest one).
     let e = app.world.spawn();
-    app.world
-        .add_component(e, TerrainTile::unloaded(UVec2::new(0, 0)));
+    app.world.add_component(e, TerrainTile::unloaded(UVec2::new(0, 0)));
     assert!(app.world.get_component::<TerrainTile>(e).is_some());
-    app.world
-        .add_component(e, TerrainStreamingSource::default());
-    assert!(
-        app.world
-            .get_component::<TerrainStreamingSource>(e)
-            .is_some()
-    );
+    app.world.add_component(e, TerrainStreamingSource::default());
+    assert!(app.world.get_component::<TerrainStreamingSource>(e).is_some());
 }
 
 #[cfg(not(feature = "render-3d"))]
@@ -131,10 +122,7 @@ fn plugin_without_source_does_not_assume_origin() {
     let terrain_entity = find_terrain_entity(&app);
     let children = app.world.get_component::<Children>(terrain_entity).unwrap();
     assert_eq!(children.0.len(), 1);
-    let tile = app
-        .world
-        .get_component::<TerrainTile>(children.0[0])
-        .unwrap();
+    let tile = app.world.get_component::<TerrainTile>(children.0[0]).unwrap();
     assert_eq!(tile.state, TileState::Unloaded);
 }
 
@@ -143,10 +131,7 @@ fn plugin_streams_around_multiple_explicit_sources() {
     let mut app = make_app();
     spawn_terrain(&mut app, UVec2::new(3, 1), 100.0);
     let terrain_entity = find_terrain_entity(&app);
-    let terrain = app
-        .world
-        .get_component_mut::<Terrain3D>(terrain_entity)
-        .unwrap();
+    let terrain = app.world.get_component_mut::<Terrain3D>(terrain_entity).unwrap();
     terrain.streaming_config.load_distance = 25.0;
     terrain.streaming_config.hysteresis_margin = 10.0;
 
@@ -234,8 +219,7 @@ fn plugin_skips_loader_registration_without_asset_server() {
     app.world.register_component::<Children>("Children");
     app.world.register_component::<Parent>("Parent");
     let e = app.world.spawn();
-    app.world
-        .add_component(e, TerrainTile::unloaded(UVec2::new(0, 0)));
+    app.world.add_component(e, TerrainTile::unloaded(UVec2::new(0, 0)));
     assert!(app.world.get_component::<TerrainTile>(e).is_some());
     // Exercise the schedule end to end: the streaming and
     // collider-sync systems must not panic when the asset server

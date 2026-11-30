@@ -1,17 +1,15 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-};
+use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
 use acacia_api_manifest::DescriptorManifest;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 use uuid::Uuid;
 
 use crate::{
     play::{
-        LiveNodeEdit, PlayCursor, PlayCursorLock, PlayError, PlayLog, PlayModeBackend,
-        PlayProgress, PlayRunMode, PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
+        LiveNodeEdit, PlayCursor, PlayCursorLock, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
+        PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     state::{ConsoleEntry, EditorState, Node, NodeDimension},
@@ -55,11 +53,7 @@ impl PlayModeBackend for LifecycleBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.active = true;
         self.world = Some(world.clone());
         Ok(PlayStepResult {
@@ -119,11 +113,7 @@ fn session_owns_play_lifecycle_and_console_preferences() {
     session.enter_play_mode().unwrap();
     assert_eq!(session.play_session_state(), PlaySessionState::Paused);
     let console = session.snapshot().console_entries;
-    assert!(
-        !console
-            .iter()
-            .any(|entry| entry.message == "remove on play")
-    );
+    assert!(!console.iter().any(|entry| entry.message == "remove on play"));
     assert!(console.iter().any(|entry| entry.message == "runtime error"));
 
     session.resume_play_mode().unwrap();
@@ -164,11 +154,7 @@ impl PlayModeBackend for LoopingBackend {
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        world: &NodeFile,
-        _project_root: &Path,
-    ) -> Result<PlayStepResult, PlayError> {
+    fn enter(&mut self, world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
         self.record("enter");
         self.active = true;
         self.world = Some(world.clone());
@@ -203,12 +189,7 @@ impl PlayModeBackend for LoopingBackend {
 
     fn poll(&mut self, _world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
         self.record("poll");
-        let progress = self
-            .next_progress
-            .lock()
-            .unwrap()
-            .take()
-            .unwrap_or_default();
+        let progress = self.next_progress.lock().unwrap().take().unwrap_or_default();
         if progress.runtime_error.is_some() {
             self.active = false;
         }
@@ -234,8 +215,7 @@ impl PlayModeBackend for LoopingBackend {
 #[test]
 fn new_imports_reach_only_a_running_game() {
     let temp = tempfile::tempdir().unwrap();
-    let (mut session, _) =
-        EditorSession::create_project(temp.path().join("imports-project"), None).unwrap();
+    let (mut session, _) = EditorSession::create_project(temp.path().join("imports-project"), None).unwrap();
     let backend = LoopingBackend::default();
     let calls = Arc::clone(&backend.calls);
     session.install_play_backend(backend).unwrap();
@@ -253,10 +233,7 @@ fn new_imports_reach_only_a_running_game() {
         .unwrap();
     session.enter_play_mode().unwrap();
     let error = session.refresh_play_imports().unwrap_err();
-    assert!(
-        error.contains("does not refresh imported assets"),
-        "{error}"
-    );
+    assert!(error.contains("does not refresh imported assets"), "{error}");
 }
 
 /// A backend that ticks the game itself is started while Play runs and
@@ -265,8 +242,7 @@ fn new_imports_reach_only_a_running_game() {
 #[test]
 fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
     let temp = tempfile::tempdir().unwrap();
-    let (mut session, _) =
-        EditorSession::create_project(temp.path().join("loop-project"), None).unwrap();
+    let (mut session, _) = EditorSession::create_project(temp.path().join("loop-project"), None).unwrap();
     let backend = LoopingBackend::default();
     let calls = Arc::clone(&backend.calls);
     let next_progress = Arc::clone(&backend.next_progress);
@@ -317,8 +293,7 @@ fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
 #[test]
 fn play_status_reports_the_frame_the_game_reached() {
     let temp = tempfile::tempdir().unwrap();
-    let (mut session, _) =
-        EditorSession::create_project(temp.path().join("frame-project"), None).unwrap();
+    let (mut session, _) = EditorSession::create_project(temp.path().join("frame-project"), None).unwrap();
     let backend = LoopingBackend::default();
     let next_progress = Arc::clone(&backend.next_progress);
     session.install_play_backend(backend).unwrap();
@@ -344,8 +319,7 @@ fn play_status_reports_the_frame_the_game_reached() {
 #[test]
 fn play_keeps_the_cursor_the_game_last_asked_for() {
     let temp = tempfile::tempdir().unwrap();
-    let (mut session, _) =
-        EditorSession::create_project(temp.path().join("cursor-project"), None).unwrap();
+    let (mut session, _) = EditorSession::create_project(temp.path().join("cursor-project"), None).unwrap();
     let backend = LoopingBackend::default();
     let next_progress = Arc::clone(&backend.next_progress);
     session.install_play_backend(backend).unwrap();
@@ -376,20 +350,12 @@ fn play_keeps_the_cursor_the_game_last_asked_for() {
     );
     assert_eq!(session.snapshot().play_cursor, Some(locked));
     session.pause_play_mode().unwrap();
-    assert_eq!(
-        session.play_cursor(),
-        None,
-        "a paused game gives the cursor back"
-    );
+    assert_eq!(session.play_cursor(), None, "a paused game gives the cursor back");
     session.resume_play_mode().unwrap();
     assert_eq!(session.play_cursor(), Some(locked), "and has it on resume");
 
     session.exit_play_mode().unwrap();
-    assert_eq!(
-        session.play_cursor(),
-        None,
-        "a game that ended asks for none"
-    );
+    assert_eq!(session.play_cursor(), None, "a game that ended asks for none");
     session.enter_play_mode().unwrap();
     assert_eq!(
         session.play_cursor(),
@@ -422,8 +388,7 @@ fn installing_a_backend_cannot_replace_the_running_backend() {
 #[test]
 fn settings_edits_report_next_play_only_when_changed_during_active_play() {
     let temp = tempfile::tempdir().unwrap();
-    let (mut session, _) =
-        EditorSession::create_project(temp.path().join("settings-project"), None).unwrap();
+    let (mut session, _) = EditorSession::create_project(temp.path().join("settings-project"), None).unwrap();
     session.set_settings_categories(super::player_settings_categories());
     let notices = |session: &EditorSession| {
         session
@@ -433,38 +398,22 @@ fn settings_edits_report_next_play_only_when_changed_during_active_play() {
             .filter(|entry| entry.message == "Settings change applies on next play.")
             .count()
     };
-    assert!(
-        session
-            .set_project_setting("player/default_width", "1280")
-            .is_success()
-    );
+    assert!(session.set_project_setting("player/default_width", "1280").is_success());
     assert_eq!(notices(&session), 0);
     session
         .install_play_backend(LifecycleBackend::with_enter_error_log())
         .unwrap();
     session.enter_play_mode().unwrap();
-    assert!(
-        session
-            .set_project_setting("player/default_width", "1600")
-            .is_success()
-    );
+    assert!(session.set_project_setting("player/default_width", "1600").is_success());
     assert_eq!(notices(&session), 1);
     session.set_project_setting("player/default_width", "1600");
     session.set_project_setting("player/default_width", "invalid");
     assert_eq!(notices(&session), 1);
     session.pause_play_mode().unwrap();
-    assert!(
-        session
-            .set_project_setting("player/default_width", "1920")
-            .is_success()
-    );
+    assert!(session.set_project_setting("player/default_width", "1920").is_success());
     assert_eq!(notices(&session), 2);
     session.exit_play_mode().unwrap();
-    assert!(
-        session
-            .set_project_setting("player/default_width", "2560")
-            .is_success()
-    );
+    assert!(session.set_project_setting("player/default_width", "2560").is_success());
     assert_eq!(notices(&session), 2);
 }
 
@@ -483,11 +432,9 @@ pub(super) fn lamp_state() -> EditorState {
         ComponentClassification::authoring(),
         ComponentDimension::Any,
     );
-    light.fields.push(acacia_api_desc::field_descriptor!(
-        "weight",
-        "Weight",
-        FieldType::F32
-    ));
+    light
+        .fields
+        .push(acacia_api_desc::field_descriptor!("weight", "Weight", FieldType::F32));
     light.enableable = true;
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(light);
@@ -506,10 +453,8 @@ pub(super) fn lamp_state() -> EditorState {
     state.set_component_manifest(manifest);
     let id = Uuid::new_v4().to_string();
     let mut lamp = Node::new_with_dimension(&id, "Lamp", NodeDimension::D3);
-    lamp.components.insert(
-        "Light".into(),
-        acacia_binary::Value::Table(acacia_binary::Table::new()),
-    );
+    lamp.components
+        .insert("Light".into(), acacia_binary::Value::Table(acacia_binary::Table::new()));
     state.set_nodes(vec![lamp]);
     state.select_node(&id);
     state
@@ -597,10 +542,7 @@ fn section_enable_edits_during_play_reach_the_running_game() {
 
     assert_eq!(
         *live_edits.lock().unwrap(),
-        [(
-            "Lamp".to_string(),
-            LiveNodeEdit::ComponentEnabled("Light".to_string())
-        )]
+        [("Lamp".to_string(), LiveNodeEdit::ComponentEnabled("Light".to_string()))]
     );
     session.exit_play_mode().unwrap();
 }

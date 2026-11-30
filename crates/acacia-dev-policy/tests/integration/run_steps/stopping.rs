@@ -13,12 +13,7 @@ fn a_timed_out_step_gets_term_once_then_kill_after_the_grace_period() {
     let output = catalog.run(&["check", "stubborn", "--only", "timeout"]);
     let elapsed = started.elapsed();
     assert_exit(&output, 1);
-    assert_step(
-        &output,
-        "stubborn.timeout",
-        "timed-out",
-        "outlived the 5s timeout)",
-    );
+    assert_step(&output, "stubborn.timeout", "timed-out", "outlived the 5s timeout)");
     assert_stopped_once(&catalog, "timeout");
     assert!(elapsed >= GRACE, "KILL came {elapsed:?} after the start");
 }

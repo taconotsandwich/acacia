@@ -13,13 +13,7 @@ fn unlit_descriptor_mirrors_loader() {
     // Every user-meaningful key on `MaterialDef` (loader.rs).
     assert_eq!(
         keys(MATERIAL_TYPE_UNLIT),
-        vec![
-            "base_color",
-            "alpha_mode",
-            "albedo_texture",
-            "tiling",
-            "offset"
-        ],
+        vec!["base_color", "alpha_mode", "albedo_texture", "tiling", "offset"],
     );
 }
 
@@ -102,11 +96,7 @@ fn color_and_vec_fields_use_expected_types() {
         } => assert_eq!(asset_type.key.as_str(), "acacia.image.texture"),
         other => panic!("expected typed Texture AssetRef, got {other:?}"),
     }
-    for key in [
-        "normal_texture",
-        "metallic_roughness_texture",
-        "emissive_texture",
-    ] {
+    for key in ["normal_texture", "metallic_roughness_texture", "emissive_texture"] {
         match &by_key(key).ty {
             FieldType::AssetRef {
                 asset_type: Some(asset_type),

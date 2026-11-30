@@ -1,9 +1,8 @@
 use std::{collections::BTreeSet, path::PathBuf, sync::OnceLock};
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioBinding, GherkinScenarioId, MutationId,
-    NegativeControl, NegativeControlId, OracleClass, OracleId, OracleIndependence,
-    RequirementCriticality, RequirementId,
+    EvidenceDefinitionId, EvidenceDigest, GherkinScenarioBinding, GherkinScenarioId, MutationId, NegativeControl,
+    NegativeControlId, OracleClass, OracleId, OracleIndependence, RequirementCriticality, RequirementId,
 };
 
 use super::{
@@ -13,12 +12,12 @@ use super::{
 use crate::{
     FixtureSourceKind,
     contract::{
-        AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget,
-        RandomnessControl, ScenarioAdapter, ScenarioCapability,
+        AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget, RandomnessControl,
+        ScenarioAdapter, ScenarioCapability,
     },
     evidence::{
-        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
-        ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
+        ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId, ObservationRequirement,
+        ObservationSetContract, ObservationUnit, ObservationValue,
     },
 };
 
@@ -102,12 +101,10 @@ pub(super) struct ControlSpec {
 
 pub(super) fn entry(spec: ScenarioSpec<'_>) -> ScenarioCatalogEntry {
     let reviewed_source = reviewed_source(spec.scenario);
-    let scenario_id =
-        GherkinScenarioId::parse(spec.scenario).expect("checked-in scenario ID is valid");
-    let requirement_id =
-        RequirementId::parse(spec.requirement).expect("checked-in requirement ID is valid");
-    let evidence_id = EvidenceDefinitionId::parse(format!("acceptance.{}", spec.scenario))
-        .expect("checked-in evidence ID is valid");
+    let scenario_id = GherkinScenarioId::parse(spec.scenario).expect("checked-in scenario ID is valid");
+    let requirement_id = RequirementId::parse(spec.requirement).expect("checked-in requirement ID is valid");
+    let evidence_id =
+        EvidenceDefinitionId::parse(format!("acceptance.{}", spec.scenario)).expect("checked-in evidence ID is valid");
     let oracle_id = OracleId::parse(spec.scenario).expect("checked-in oracle ID is valid");
     let contracts = spec
         .observations
@@ -117,9 +114,7 @@ pub(super) fn entry(spec: ScenarioSpec<'_>) -> ScenarioCatalogEntry {
     let oracle_observation_ids = spec
         .observations
         .iter()
-        .map(|observation| {
-            ObservationId::parse(observation.id).expect("checked-in observation ID is valid")
-        })
+        .map(|observation| ObservationId::parse(observation.id).expect("checked-in observation ID is valid"))
         .collect::<Vec<_>>();
     let controls = spec
         .controls
@@ -142,9 +137,9 @@ pub(super) fn entry(spec: ScenarioSpec<'_>) -> ScenarioCatalogEntry {
         automation: AutomationMode::Automated,
         clock: match spec.clock {
             ClockSpec::None => ClockControl::None,
-            ClockSpec::Fixed60 => ClockControl::Fixed(
-                FixedTimestep::parse("1/60").expect("checked-in timestep is canonical"),
-            ),
+            ClockSpec::Fixed60 => {
+                ClockControl::Fixed(FixedTimestep::parse("1/60").expect("checked-in timestep is canonical"))
+            }
             ClockSpec::Wall => ClockControl::Wall,
         },
         randomness: RandomnessControl::None,
@@ -199,9 +194,7 @@ fn reviewed_input(scenario: &str) -> ScenarioInputAuthority {
         "build-invalid-request-001"
         | "build-host-invalid-request-001"
         | "build-android-staging-001"
-        | "build-web-export-001" => {
-            ScenarioInputAuthority::project(FixtureSourceKind::Local, "c11_platform_build")
-        }
+        | "build-web-export-001" => ScenarioInputAuthority::project(FixtureSourceKind::Local, "c11_platform_build"),
         "package-diamond-resolution-001" | "package-cycle-rejection-001" => {
             ScenarioInputAuthority::project(FixtureSourceKind::Local, "c11_package_registry")
         }
@@ -216,9 +209,7 @@ fn reviewed_input(scenario: &str) -> ScenarioInputAuthority {
         "managed-sdk-project-pin-001"
         | "managed-sdk-provision-001"
         | "managed-sdk-rejection-001"
-        | "managed-sdk-rust-inert-001" => {
-            ScenarioInputAuthority::directory(FixtureSourceKind::Local, "managed_sdk")
-        }
+        | "managed-sdk-rust-inert-001" => ScenarioInputAuthority::directory(FixtureSourceKind::Local, "managed_sdk"),
         _ => ScenarioInputAuthority::constructed(),
     }
 }
@@ -343,13 +334,11 @@ fn control_binding(oracle_id: &OracleId, spec: ControlSpec) -> ScenarioNegativeC
         NegativeControl {
             id: NegativeControlId::parse(spec.id).expect("checked-in negative-control ID is valid"),
             oracle_id: oracle_id.clone(),
-            mutation_id: MutationId::parse(spec.mutation_id)
-                .expect("checked-in mutation ID is valid"),
+            mutation_id: MutationId::parse(spec.mutation_id).expect("checked-in mutation ID is valid"),
             mutation: spec.mutation.to_owned(),
             expected_detection: spec.expected_detection.to_owned(),
         },
-        ObservationId::parse(spec.observation_id)
-            .expect("checked-in control observation ID is valid"),
+        ObservationId::parse(spec.observation_id).expect("checked-in control observation ID is valid"),
     )
 }
 

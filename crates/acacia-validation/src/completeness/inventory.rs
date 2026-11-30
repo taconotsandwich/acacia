@@ -1,8 +1,8 @@
 use std::fmt;
 
 use super::{
-    CompletenessInputError, CompletenessInventory, CompletenessSubject, ConfigurationIdentity,
-    WorkspaceSubject, validated_label,
+    CompletenessInputError, CompletenessInventory, CompletenessSubject, ConfigurationIdentity, WorkspaceSubject,
+    validated_label,
 };
 use crate::EvidenceDigest;
 
@@ -21,9 +21,7 @@ impl CompletenessInventory {
         for exclusion in &self.exclusions {
             match &exclusion.subject {
                 CompletenessSubject::Workspace(subject) => validate_workspace_subject(subject)?,
-                CompletenessSubject::Configuration(configuration) => {
-                    validate_configuration(configuration)?
-                }
+                CompletenessSubject::Configuration(configuration) => validate_configuration(configuration)?,
             }
         }
         Ok(())
@@ -36,39 +34,34 @@ impl CompletenessInventory {
         for mapping in &mut canonical.coverage {
             mapping.evidence_ids.sort();
         }
-        canonical.coverage.sort_by(|left, right| {
-            (&left.subject, &left.evidence_ids).cmp(&(&right.subject, &right.evidence_ids))
-        });
+        canonical
+            .coverage
+            .sort_by(|left, right| (&left.subject, &left.evidence_ids).cmp(&(&right.subject, &right.evidence_ids)));
         canonical
             .configurations
             .sort_by(|left, right| left.identity.cmp(&right.identity));
-        canonical.evidence.sort_by(|left, right| {
-            (&left.id, &left.requirement_id).cmp(&(&right.id, &right.requirement_id))
-        });
-        canonical.exclusions.sort_by(|left, right| {
-            (&left.subject, &left.rationale).cmp(&(&right.subject, &right.rationale))
-        });
+        canonical
+            .evidence
+            .sort_by(|left, right| (&left.id, &left.requirement_id).cmp(&(&right.id, &right.requirement_id)));
+        canonical
+            .exclusions
+            .sort_by(|left, right| (&left.subject, &left.rationale).cmp(&(&right.subject, &right.rationale)));
         Ok(serde_json::to_vec(&canonical)
             .expect("a validated completeness inventory contains only JSON-serializable values"))
     }
 
     pub fn encode_json(&self) -> Result<String, CompletenessInputError> {
         let bytes = self.canonical_bytes()?;
-        Ok(String::from_utf8(bytes)
-            .expect("serde_json always serializes a completeness inventory as valid UTF-8"))
+        Ok(String::from_utf8(bytes).expect("serde_json always serializes a completeness inventory as valid UTF-8"))
     }
 
     pub fn digest(&self) -> Result<EvidenceDigest, CompletenessInputError> {
-        self.canonical_bytes()
-            .map(|bytes| EvidenceDigest::from_bytes(&bytes))
+        self.canonical_bytes().map(|bytes| EvidenceDigest::from_bytes(&bytes))
     }
 
     pub fn parse_json(encoded: &str) -> Result<Self, CompletenessInventoryParseError> {
-        let parsed =
-            serde_json::from_str::<Self>(encoded).map_err(CompletenessInventoryParseError::Json)?;
-        let canonical = parsed
-            .encode_json()
-            .map_err(CompletenessInventoryParseError::Input)?;
+        let parsed = serde_json::from_str::<Self>(encoded).map_err(CompletenessInventoryParseError::Json)?;
+        let canonical = parsed.encode_json().map_err(CompletenessInventoryParseError::Input)?;
         if canonical != encoded {
             return Err(CompletenessInventoryParseError::Noncanonical);
         }
@@ -88,9 +81,7 @@ impl fmt::Display for CompletenessInventoryParseError {
         match self {
             Self::Json(error) => write!(formatter, "invalid completeness inventory JSON: {error}"),
             Self::Input(error) => error.fmt(formatter),
-            Self::Noncanonical => {
-                formatter.write_str("completeness inventory JSON is not canonically encoded")
-            }
+            Self::Noncanonical => formatter.write_str("completeness inventory JSON is not canonically encoded"),
         }
     }
 }
@@ -119,9 +110,7 @@ fn validate_workspace_subject(subject: &WorkspaceSubject) -> Result<(), Complete
     Ok(())
 }
 
-fn validate_configuration(
-    configuration: &ConfigurationIdentity,
-) -> Result<(), CompletenessInputError> {
+fn validate_configuration(configuration: &ConfigurationIdentity) -> Result<(), CompletenessInputError> {
     validated_label("package", configuration.package.clone())?;
     validated_label("target", configuration.target.clone())?;
     validated_label("configuration", configuration.configuration.clone())?;

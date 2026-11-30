@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use acacia_editor_test_support::{
-    CREATED_NODE_NAME, ObservedNode, RENAMED_NODE_NAME, WorldAuthoringDriver,
-    WorldAuthoringObservation, run_world_authoring,
+    CREATED_NODE_NAME, ObservedNode, RENAMED_NODE_NAME, WorldAuthoringDriver, WorldAuthoringObservation,
+    run_world_authoring,
 };
 
 const CREATED_NODE_ID: &str = "node-created";
@@ -116,10 +116,7 @@ impl WorldAuthoringDriver for RecordingDriver {
     }
 
     fn select_node(&mut self, node_id: &str) -> Result<(), Self::Error> {
-        self.record(
-            Operation::SelectNode,
-            RecordedCall::SelectNode(node_id.to_owned()),
-        )
+        self.record(Operation::SelectNode, RecordedCall::SelectNode(node_id.to_owned()))
     }
 
     fn rename_node(&mut self, node_id: &str, name: &str) -> Result<(), Self::Error> {

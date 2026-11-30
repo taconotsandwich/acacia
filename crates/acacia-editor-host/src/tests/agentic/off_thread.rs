@@ -9,12 +9,7 @@ use std::{
 
 fn exchange(stream: &mut UnixStream, api: &str, arguments: Value) -> Value {
     let request = acacia_editor_protocol::agentic::request(api, arguments).unwrap();
-    writeln!(
-        stream,
-        "{}",
-        acacia_editor_protocol::encode_request(&request).unwrap()
-    )
-    .unwrap();
+    writeln!(stream, "{}", acacia_editor_protocol::encode_request(&request).unwrap()).unwrap();
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line).unwrap();
     let response = acacia_editor_protocol::decode_response(&line).unwrap();
@@ -24,18 +19,15 @@ fn exchange(stream: &mut UnixStream, api: &str, arguments: Value) -> Value {
 
 #[test]
 fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
-    let owner = SessionThread::spawn_services(|| {
-        Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services".into())
-    })
-    .unwrap();
+    let owner =
+        SessionThread::spawn_services(|| Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services".into()))
+            .unwrap();
     let handle = owner.handle();
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("stuck.sock");
     let control = handle.start_control(path.clone()).unwrap();
     let mut stream = UnixStream::connect(&path).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(30)))
-        .unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
     let before = handle.read().snapshot.nodes.len();
     let submitted = exchange(
         &mut stream,
@@ -65,11 +57,7 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
     assert_eq!(observed["job"]["cancellationRequested"], false);
     let session = exchange(&mut stream, "agentic.session", json!({}));
     assert_eq!(session["mode"], "headless");
-    let status = exchange(
-        &mut stream,
-        "agentic.run",
-        json!({"operation":"session.status"}),
-    );
+    let status = exchange(&mut stream, "agentic.run", json!({"operation":"session.status"}));
     assert_eq!(status["result"]["value"]["mode"], "headless", "{status}");
     let cancelled = exchange(
         &mut stream,
@@ -101,11 +89,7 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
 #[test]
 fn cancelling_a_finished_job_only_reports_it() {
     let services = fixture();
-    let submitted = invoke(
-        &services,
-        "agentic.run",
-        json!({"operation":"fixture.agentic.fail"}),
-    );
+    let submitted = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.fail"}));
     let finished = finish(&services, serde_json::to_value(submitted.value).unwrap());
     let answer = invoke(
         &services,
@@ -127,11 +111,7 @@ fn cancelling_a_finished_job_only_reports_it() {
 }
 
 fn status(services: &Rc<EditorServices>) -> Value {
-    let answer = invoke(
-        services,
-        "agentic.run",
-        json!({"operation":"session.status"}),
-    );
+    let answer = invoke(services, "agentic.run", json!({"operation":"session.status"}));
     assert!(answer.is_success(), "{answer:?}");
     let job = serde_json::to_value(answer.value).unwrap();
     assert_eq!(job["status"], "succeeded", "nothing to wait for");
@@ -157,16 +137,12 @@ fn session_status_says_when_the_session_can_take_work() {
     assert_eq!(ready["activeJobs"], 0);
 
     // An invocation does not hold the session back, a build does.
-    let pending = invoke(
-        &services,
-        "agentic.run",
-        json!({"operation":"fixture.agentic.pending"}),
-    );
+    let pending = invoke(&services, "agentic.run", json!({"operation":"fixture.agentic.pending"}));
     assert_eq!(status(&services)["ready"], true);
-    let build = services.session().borrow_mut().enqueue_job(
-        acacia_editor::session::EditorJobKind::BuildScripts,
-        "Build scripts",
-    );
+    let build = services
+        .session()
+        .borrow_mut()
+        .enqueue_job(acacia_editor::session::EditorJobKind::BuildScripts, "Build scripts");
     let busy = status(&services);
     assert_eq!(busy["ready"], false, "{busy}");
     assert_eq!(busy["activeJobs"], 1);
@@ -200,18 +176,15 @@ fn session_status_says_when_the_session_can_take_work() {
 
 #[test]
 fn a_session_is_idle_only_with_no_request_and_no_work() {
-    let owner = SessionThread::spawn_services(|| {
-        Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services".into())
-    })
-    .unwrap();
+    let owner =
+        SessionThread::spawn_services(|| Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services".into()))
+            .unwrap();
     let handle = owner.handle();
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("idle.sock");
     let control = handle.start_control(path.clone()).unwrap();
     let mut stream = UnixStream::connect(&path).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(30)))
-        .unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
     let rest = Duration::from_millis(200);
 
     exchange(&mut stream, "agentic.session", json!({}));
@@ -227,10 +200,7 @@ fn a_session_is_idle_only_with_no_request_and_no_work() {
         json!({"operation":"fixture.agentic.pending"}),
     );
     std::thread::sleep(rest);
-    assert!(
-        handle.idle_for().unwrap() < rest,
-        "work under way is not idle"
-    );
+    assert!(handle.idle_for().unwrap() < rest, "work under way is not idle");
 
     drop(control);
     owner.stop().unwrap();

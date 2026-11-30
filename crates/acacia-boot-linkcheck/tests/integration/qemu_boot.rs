@@ -161,10 +161,7 @@ fn verify_linkme_section(elf: &Path) -> Result<(), String> {
             .lines()
             .find(|line| line.contains(LINKME_SECTION))
             .ok_or_else(|| format!("ELF has no {LINKME_SECTION} section:\n{headers}"))?;
-        if section
-            .split_whitespace()
-            .any(|field| field == "0000000000000000")
-        {
+        if section.split_whitespace().any(|field| field == "0000000000000000") {
             return Err(format!("{LINKME_SECTION} must not be empty: {section}"));
         }
         return Ok(());
@@ -214,10 +211,7 @@ fn run_qemu(elf: &Path, image: &Path, image_len: usize) -> Result<Output, String
         .arg(elf)
         .args([
             "-device",
-            &format!(
-                "loader,file={},addr=0x48000000,force-raw=on",
-                image.display()
-            ),
+            &format!("loader,file={},addr=0x48000000,force-raw=on", image.display()),
         ])
         .args([
             "-device",
@@ -248,11 +242,7 @@ fn run_qemu(elf: &Path, image: &Path, image_len: usize) -> Result<Output, String
         }
     };
     let (stdout, stderr) = read_child_pipes(&mut child);
-    Ok(Output {
-        status,
-        stdout,
-        stderr,
-    })
+    Ok(Output { status, stdout, stderr })
 }
 
 fn read_child_pipes(child: &mut std::process::Child) -> (Vec<u8>, Vec<u8>) {

@@ -62,27 +62,17 @@ fn unchanged_pending_assets_do_not_repeat_scene_reference_collection() {
     });
     crate::plugin::SceneAssetReferences::register(&mut app.world, counted_scene_references);
     let file = scene(&app, root);
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let mut assets =
-        crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file).unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let mut assets = crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file).unwrap();
     let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
     while !gate.started.load(Ordering::SeqCst) {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "fixture fetch did not start"
-        );
+        assert!(std::time::Instant::now() < deadline, "fixture fetch did not start");
         assert!(!assets.poll(&mut app.world, &registry));
         std::thread::yield_now();
     }
     assert!(!assets.poll(&mut app.world, &registry));
     let before = (
-        app.world
-            .resource::<DiscoveryCalls>()
-            .calls
-            .load(Ordering::SeqCst),
+        app.world.resource::<DiscoveryCalls>().calls.load(Ordering::SeqCst),
         lookups.load(Ordering::SeqCst),
     );
     for _ in 0..20 {
@@ -90,11 +80,7 @@ fn unchanged_pending_assets_do_not_repeat_scene_reference_collection() {
     }
     assert_eq!(
         (
-            app.world
-                .resource::<DiscoveryCalls>()
-                .calls
-                .load(Ordering::SeqCst)
-                - before.0,
+            app.world.resource::<DiscoveryCalls>().calls.load(Ordering::SeqCst) - before.0,
             lookups.load(Ordering::SeqCst) - before.1,
         ),
         (0, 0),
@@ -125,12 +111,8 @@ fn a_resident_scene_closure_settles_in_one_poll() {
     let mut app = app(root, child, false);
     let file = scene(&app, root);
     load_node_file_into_world(&mut app.world, &file).unwrap();
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let mut assets =
-        crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file).unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let mut assets = crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file).unwrap();
     assert!(
         assets.poll(&mut app.world, &registry),
         "a resident closure must converge without yielding to a polling sleep"
@@ -146,11 +128,7 @@ impl Asset for ReferenceMetadata {
 struct MetadataLoader;
 impl AssetLoader for MetadataLoader {
     type Asset = ReferenceMetadata;
-    fn load(
-        &self,
-        _bytes: &[u8],
-        _ctx: &mut LoadContext,
-    ) -> Result<ReferenceMetadata, acacia_loader::AssetError> {
+    fn load(&self, _bytes: &[u8], _ctx: &mut LoadContext) -> Result<ReferenceMetadata, acacia_loader::AssetError> {
         Ok(ReferenceMetadata(None))
     }
     fn extensions(&self) -> &[&str] {
@@ -206,10 +184,7 @@ fn republished_loaded_metadata_is_reconfirmed_before_activation() {
         published: AtomicBool::new(false),
     });
     crate::plugin::SceneAssetReferences::register(&mut app.world, republished_references);
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file)
         .unwrap()
         .wait(&mut app.world, &registry);

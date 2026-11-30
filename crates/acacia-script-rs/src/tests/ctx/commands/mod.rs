@@ -82,9 +82,7 @@ fn other_sink_seam() -> CommandSeam {
         destroy_delayed: |entity, delay| record_other(Recorded::DestroyDelayed(entity, delay)),
         set_parent: |child, parent| record_other(Recorded::SetParent(child, parent)),
         set_active: |entity, active| record_other(Recorded::SetActive(entity, active)),
-        clone_recursive_into: |source, root| {
-            record_other(Recorded::CloneRecursiveInto(source, root))
-        },
+        clone_recursive_into: |source, root| record_other(Recorded::CloneRecursiveInto(source, root)),
     }
 }
 
@@ -117,14 +115,7 @@ fn verbs_enqueue_through_the_installed_seam_not_the_local_queue() {
 
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let clone = {
-        let mut ctx = ScriptCtx::new(
-            caller,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.destroy(target);
         ctx.destroy_delayed(target, 2.5);
         ctx.set_parent(target, prototype);
@@ -162,14 +153,7 @@ fn the_deferred_check_asks_the_installed_seam_not_the_local_queue() {
 
     let seams = ScriptSeams::default().with_commands(sink_seam());
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let mut ctx = ScriptCtx::new(
-            caller,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.destroy(target);
     }));
 
@@ -180,14 +164,8 @@ fn the_deferred_check_asks_the_installed_seam_not_the_local_queue() {
         .downcast_ref::<&str>()
         .copied()
         .unwrap_or_else(|| panic.downcast_ref::<String>().map_or("", String::as_str));
-    assert_eq!(
-        message,
-        "structural commands require a deferred callback scope"
-    );
-    assert!(
-        drain_sink().is_empty(),
-        "the refused command must not be sent"
-    );
+    assert_eq!(message, "structural commands require a deferred callback scope");
+    assert!(drain_sink().is_empty(), "the refused command must not be sent");
     assert!(
         script_commands::take_commands().is_empty(),
         "nor may it fall back to the local queue"
@@ -206,14 +184,7 @@ fn seams_default_to_this_images_own_queue() {
 
     let seams = ScriptSeams::default();
     let clone = {
-        let mut ctx = ScriptCtx::new(
-            caller,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         assert!(seams.commands().is_deferred(), "the local scope is open");
         ctx.destroy(target);
         ctx.destroy_delayed(target, 2.5);
@@ -224,10 +195,7 @@ fn seams_default_to_this_images_own_queue() {
 
     let commands = script_commands::take_commands();
     script_commands::exit_deferred();
-    assert!(
-        drain_sink().is_empty(),
-        "no seam is installed, so no sink is fed"
-    );
+    assert!(drain_sink().is_empty(), "no seam is installed, so no sink is fed");
     assert_eq!(commands.len(), 5);
     assert!(matches!(commands[0], CoreCommand::DespawnRecursive(entity) if entity == target));
     assert!(matches!(
@@ -264,14 +232,7 @@ fn installing_a_seam_replaces_every_verb() {
         .with_commands(sink_seam())
         .with_commands(other_sink_seam());
     {
-        let mut ctx = ScriptCtx::new(
-            caller,
-            0.0,
-            0.0,
-            0.0,
-            WorldAccess::from_shared(&world),
-            &seams,
-        );
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         ctx.destroy(target);
         ctx.set_enabled(target, true);
     }
@@ -280,9 +241,6 @@ fn installing_a_seam_replaces_every_verb() {
         OTHER_SINK.with(|sink| sink.borrow_mut().drain(..).collect::<Vec<_>>()),
         vec![Recorded::Destroy(target), Recorded::SetActive(target, true)]
     );
-    assert!(
-        drain_sink().is_empty(),
-        "the replaced seam must receive nothing"
-    );
+    assert!(drain_sink().is_empty(), "the replaced seam must receive nothing");
     assert!(script_commands::take_commands().is_empty());
 }

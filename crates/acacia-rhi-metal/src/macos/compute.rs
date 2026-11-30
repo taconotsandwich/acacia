@@ -50,9 +50,7 @@ impl MetalDevice {
                         .clone();
                     encoder.setComputePipelineState(&selected.value);
                     immediates.resize(
-                        immediates
-                            .len()
-                            .max(selected.descriptor.immediate_data_size as usize),
+                        immediates.len().max(selected.descriptor.immediate_data_size as usize),
                         0,
                     );
                     pipeline = Some(selected);
@@ -78,9 +76,7 @@ impl MetalDevice {
                     write_immediate_data(&mut immediates, *offset, data);
                 }
                 ComputeCommand::DispatchWorkgroups(counts) => {
-                    let pipeline = pipeline
-                        .as_ref()
-                        .expect("core validation requires an active pipeline");
+                    let pipeline = pipeline.as_ref().expect("core validation requires an active pipeline");
                     bind_compute_resources(
                         &encoder,
                         &pipeline.abi,
@@ -100,9 +96,7 @@ impl MetalDevice {
                     dispatched |= counts.iter().all(|count| *count > 0);
                 }
                 ComputeCommand::DispatchWorkgroupsIndirect { buffer, offset } => {
-                    let pipeline = pipeline
-                        .as_ref()
-                        .expect("core validation requires an active pipeline");
+                    let pipeline = pipeline.as_ref().expect("core validation requires an active pipeline");
                     let buffer = self
                         .buffers
                         .lock()

@@ -25,12 +25,8 @@ fn read_model_mesh(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &
     let Some(filter) = world.get::<MeshFilter3D>(entity) else {
         return Ok(None);
     };
-    let renderer = world
-        .get::<MeshRenderer3D>(entity)
-        .ok_or("has no material renderer")?;
-    let transform = world
-        .get::<GlobalTransform3D>(entity)
-        .ok_or("has no 3D transform")?;
+    let renderer = world.get::<MeshRenderer3D>(entity).ok_or("has no material renderer")?;
+    let transform = world.get::<GlobalTransform3D>(entity).ok_or("has no 3D transform")?;
     Ok(Some(ModelMesh {
         mesh: filter.mesh.id(),
         material: renderer.material.0,
@@ -49,12 +45,7 @@ fn import_nested_model(tools: &TileTools) -> String {
     );
     assert!(session.refresh_assets().is_success());
     let mut bytes = Vec::new();
-    for point in [
-        [0.0f32, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        [0.0, 0.0, 1.0],
-    ] {
+    for point in [[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
         for value in point {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
@@ -63,8 +54,7 @@ fn import_nested_model(tools: &TileTools) -> String {
         bytes.extend_from_slice(&index.to_le_bytes());
     }
     let half = std::f32::consts::FRAC_1_SQRT_2;
-    let primitive =
-        |material| json!({"attributes": {"POSITION": 0}, "indices": 1, "material": material});
+    let primitive = |material| json!({"attributes": {"POSITION": 0}, "indices": 1, "material": material});
     let model = json!({
         "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
         "nodes": [
@@ -99,19 +89,16 @@ fn import_nested_model(tools: &TileTools) -> String {
         snapshot
             .assets
             .iter()
-            .filter(|asset| (asset.path == "assets/nested.gltf"
-                || asset.path.starts_with("assets/nested.gltf#"))
-                && asset.kind == "acacia.mesh.mesh")
+            .filter(
+                |asset| (asset.path == "assets/nested.gltf" || asset.path.starts_with("assets/nested.gltf#"))
+                    && asset.kind == "acacia.mesh.mesh"
+            )
             .count(),
         2,
         "the model owns its primary mesh output and the second mesh fragment"
     );
     assert!(session.select_asset(&id).is_success());
-    dispatch(
-        &mut session,
-        "Acacia.Editor.Undo.EditorUndo.Clear",
-        json!({}),
-    );
+    dispatch(&mut session, "Acacia.Editor.Undo.EditorUndo.Clear", json!({}));
     id
 }
 
@@ -120,20 +107,13 @@ fn created(tools: &TileTools, path: &str) -> (String, StoredTileset3D) {
     let source = std::fs::read_to_string(&file).expect("created tileset source");
     let stored: StoredTileset3D = toml::from_str(&source).unwrap();
     let snapshot = tools.services.session().borrow().snapshot();
-    let asset = snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.path == path)
-        .unwrap();
+    let asset = snapshot.assets.iter().find(|asset| asset.path == path).unwrap();
     assert_eq!(asset.kind, "acacia.tilemap.tileset3d");
     (asset.id.clone(), stored)
 }
 
 fn assert_parts(tools: &TileTools, stored: &StoredTileset3D, collision: StoredTileCollisionKind3D) {
-    assert_eq!(
-        stored.type_name.as_deref(),
-        Some("acacia.tilemap.tileset3d")
-    );
+    assert_eq!(stored.type_name.as_deref(), Some("acacia.tilemap.tileset3d"));
     assert_eq!(
         stored.tiles.len(),
         2,
@@ -153,21 +133,14 @@ fn assert_parts(tools: &TileTools, stored: &StoredTileset3D, collision: StoredTi
         assert_eq!(tile.parts.len(), 1);
         let part = &tile.parts[0];
         let (mesh_path, material_path) = match tile.name.as_str() {
-            "Arch" => (
-                "assets/nested.gltf",
-                "assets/nested.gltf#material/0.acaciadata",
-            ),
+            "Arch" => ("assets/nested.gltf", "assets/nested.gltf#material/0.acaciadata"),
             "Column" => (
                 "assets/nested.gltf#mesh/1.acaciadata",
                 "assets/nested.gltf#material/1.acaciadata",
             ),
             name => panic!("model mesh node name was not preserved: {name}"),
         };
-        let original_mesh = snapshot
-            .assets
-            .iter()
-            .find(|asset| asset.path == mesh_path)
-            .unwrap();
+        let original_mesh = snapshot.assets.iter().find(|asset| asset.path == mesh_path).unwrap();
         let original_material = snapshot
             .assets
             .iter()
@@ -175,12 +148,7 @@ fn assert_parts(tools: &TileTools, stored: &StoredTileset3D, collision: StoredTi
             .unwrap();
         assert_eq!(original_mesh.kind, "acacia.mesh.mesh");
         assert_eq!(original_material.kind, "acacia.material.pbrmaterial");
-        assert_eq!(
-            part.mesh.to_string(),
-            original_mesh.id,
-            "{} mesh",
-            tile.name
-        );
+        assert_eq!(part.mesh.to_string(), original_mesh.id, "{} mesh", tile.name);
         assert_eq!(
             part.material.to_string(),
             original_material.id,
@@ -191,8 +159,7 @@ fn assert_parts(tools: &TileTools, stored: &StoredTileset3D, collision: StoredTi
         let (translation, rotation, scale) = match tile.name.as_str() {
             "Arch" => (
                 Vec3::new(14.0, 2.0, -5.0),
-                Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)
-                    * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+                Quat::from_rotation_y(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
                 Vec3::new(2.0, 6.0, 8.0),
             ),
             "Column" => (
@@ -219,9 +186,7 @@ fn assert_parts(tools: &TileTools, stored: &StoredTileset3D, collision: StoredTi
 
 #[test]
 fn model_menu_preserves_nested_mesh_nodes_and_journals_one_undo_redo() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     import_nested_model(&tools);
     let nodes = node_ids(&tools);
@@ -234,17 +199,12 @@ fn model_menu_preserves_nested_mesh_nodes_and_journals_one_undo_redo() {
     assert_eq!(asset_files(&tools.project.join("assets")), files);
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     tools.history("Acacia.Editor.Undo.EditorUndo.Redo");
-    assert_eq!(
-        created(&tools, "assets/nested-tileset3d.acaciadata"),
-        (id, stored)
-    );
+    assert_eq!(created(&tools, "assets/nested-tileset3d.acaciadata"), (id, stored));
 }
 
 #[test]
 fn model_menu_collision_choices_keep_transformed_parts() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     import_nested_model(&tools);
     for (suffix, kind) in [
@@ -264,9 +224,7 @@ fn model_menu_collision_choices_keep_transformed_parts() {
 
 #[test]
 fn model_menu_preserves_occupied_unimported_destinations() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     import_nested_model(&tools);
     let file = tools.project.join("assets/nested-tileset3d.acaciadata");
@@ -282,10 +240,7 @@ fn model_menu_preserves_occupied_unimported_destinations() {
     let before = asset_files(&tools.project.join("assets"));
     tools.services.execute_extension_command(CREATE).unwrap();
     let suffix = if cfg!(unix) { 3 } else { 2 };
-    let (_, stored) = created(
-        &tools,
-        &format!("assets/nested-tileset3d-{suffix}.acaciadata"),
-    );
+    let (_, stored) = created(&tools, &format!("assets/nested-tileset3d-{suffix}.acaciadata"));
     assert_parts(&tools, &stored, StoredTileCollisionKind3D::Box);
     assert_eq!(std::fs::read(&file).unwrap(), b"unimported source bytes");
     assert!(directory.is_dir());
@@ -296,17 +251,12 @@ fn model_menu_preserves_occupied_unimported_destinations() {
 
 #[test]
 fn model_menu_refuses_missing_selection_and_bare_mesh_without_residue() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let nodes = node_ids(&tools);
     let files = asset_files(&tools.project.join("assets"));
     let check = || {
-        let error = tools
-            .services
-            .execute_extension_command(CREATE)
-            .unwrap_err();
+        let error = tools.services.execute_extension_command(CREATE).unwrap_err();
         assert!(error.contains("model"), "{error}");
         assert_eq!(node_ids(&tools), nodes);
         assert_eq!(asset_files(&tools.project.join("assets")), files);
@@ -325,14 +275,7 @@ fn model_menu_refuses_missing_selection_and_bare_mesh_without_residue() {
         .unwrap()
         .id
         .clone();
-    assert!(
-        tools
-            .services
-            .session()
-            .borrow_mut()
-            .select_asset(&id)
-            .is_success()
-    );
+    assert!(tools.services.session().borrow_mut().select_asset(&id).is_success());
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     check();

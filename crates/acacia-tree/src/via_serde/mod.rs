@@ -57,12 +57,9 @@ impl Node {
     fn into_value(self) -> Value {
         match self {
             Self::Value(value) => value,
-            Self::Struct(fields) => Value::Table(
-                fields
-                    .into_iter()
-                    .map(|(key, node)| (key, node.into_value()))
-                    .collect(),
-            ),
+            Self::Struct(fields) => {
+                Value::Table(fields.into_iter().map(|(key, node)| (key, node.into_value())).collect())
+            }
         }
     }
 
@@ -72,13 +69,8 @@ impl Node {
 }
 
 /// The tree of `value`.
-pub fn write<T: Serialize + ?Sized>(
-    value: &T,
-    writer: &mut TreeWriter,
-) -> Result<Value, TreeError> {
-    value
-        .serialize(NodeSerializer { writer })
-        .map(Node::into_value)
+pub fn write<T: Serialize + ?Sized>(value: &T, writer: &mut TreeWriter) -> Result<Value, TreeError> {
+    value.serialize(NodeSerializer { writer }).map(Node::into_value)
 }
 
 /// Writes `value` under `key`, with `key` in the path of any failure.
@@ -116,9 +108,7 @@ pub fn read_into<T: Serialize + DeserializeOwned>(
         Err(error) => error,
     };
     match (reader.mode(), current, stored) {
-        (LoadMode::Lenient, Some(mut root @ Node::Struct(_)), Value::Table(table))
-            if !is_null(stored) =>
-        {
+        (LoadMode::Lenient, Some(mut root @ Node::Struct(_)), Value::Table(table)) if !is_null(stored) => {
             accept_keys::<T>(&mut root, &mut Vec::new(), table);
             *value = deserialize(&root.into_value(), LoadMode::Lenient)?;
             Ok(())

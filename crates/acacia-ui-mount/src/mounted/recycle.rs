@@ -32,12 +32,7 @@ impl MountedUiInstance {
             let modality = self.focus_modality;
             // The scope that took focus is going away with the item, so it
             // hands focus back the way closing it would.
-            hand_focus(
-                self,
-                restore,
-                UiFocusModality::Programmatic,
-                FocusHandoff::HANDED_BACK,
-            );
+            hand_focus(self, restore, UiFocusModality::Programmatic, FocusHandoff::HANDED_BACK);
             if restore.is_none() {
                 self.logical_focus = logical;
                 self.focus_modality = modality;
@@ -52,18 +47,10 @@ impl MountedUiInstance {
         if self.hovered_node.is_some_and(holds) {
             self.hovered_node = None;
         }
-        if self
-            .pending_paste
-            .as_ref()
-            .is_some_and(|paste| holds(paste.control))
-        {
+        if self.pending_paste.as_ref().is_some_and(|paste| holds(paste.control)) {
             self.pending_paste = None;
         }
-        if self
-            .scrollbar_grab
-            .as_ref()
-            .is_some_and(|grab| holds(grab.node))
-        {
+        if self.scrollbar_grab.as_ref().is_some_and(|grab| holds(grab.node)) {
             self.scrollbar_grab = None;
         }
         if self.scrollbar_hover.is_some_and(|(node, _)| holds(node)) {
@@ -75,9 +62,7 @@ impl MountedUiInstance {
         if match self.drag {
             DragState::Resting => false,
             DragState::Pressed { source, .. } => holds(source),
-            DragState::Dragging { source, target, .. } => {
-                holds(source) || target.is_some_and(holds)
-            }
+            DragState::Dragging { source, target, .. } => holds(source) || target.is_some_and(holds),
         } {
             self.drag = DragState::Resting;
         }

@@ -75,10 +75,7 @@ fn web_worker_mismatches_and_nonzero_script_count_are_recorded() {
                 "bundle.projection".to_owned(),
                 ObservationValue::Text("manifest digest mismatch".to_owned()),
             ),
-            (
-                "managed-boot-script.count".to_owned(),
-                ObservationValue::U64(3),
-            ),
+            ("managed-boot-script.count".to_owned(), ObservationValue::U64(3),),
         ])
     );
 }
@@ -90,9 +87,7 @@ fn project<const N: usize>(
 ) -> BTreeMap<String, ObservationValue> {
     assertions
         .into_iter()
-        .flat_map(|assertion| {
-            projected_observations(scenario, assertion, observations.clone()).unwrap()
-        })
+        .flat_map(|assertion| projected_observations(scenario, assertion, observations.clone()).unwrap())
         .map(|(id, _, value)| (id.to_owned(), value))
         .collect()
 }

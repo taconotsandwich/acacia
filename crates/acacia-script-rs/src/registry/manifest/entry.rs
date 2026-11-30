@@ -49,14 +49,11 @@ fn record_slot(record: &ScriptRecord, cb: Callback) -> Option<CallbackThunk> {
 }
 
 /// Validate one record and build its safe host-side entry.
-pub(in crate::registry) fn build_entry(
-    record: &ScriptRecord,
-) -> Result<ScriptTypeEntry, RegistryError> {
-    let name =
-        ScriptName::parse_rust(record.name).map_err(|source| RegistryError::InvalidName {
-            raw: record.name.to_owned(),
-            source,
-        })?;
+pub(in crate::registry) fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntry, RegistryError> {
+    let name = ScriptName::parse_rust(record.name).map_err(|source| RegistryError::InvalidName {
+        raw: record.name.to_owned(),
+        source,
+    })?;
 
     // Mask must agree with every thunk slot, both directions. The record
     // builder derives the mask from the slots, so this only ever catches a
@@ -84,12 +81,7 @@ pub(in crate::registry) fn build_entry(
     let resource_writes = own_access_list(record.resource_writes);
     let event_reads = own_access_list(record.event_reads);
 
-    let fields = decode_record_fields(
-        record.fields,
-        record.field_defaults,
-        "script",
-        name.as_str(),
-    )?;
+    let fields = decode_record_fields(record.fields, record.field_defaults, "script", name.as_str())?;
 
     if fields.iter().any(|field| field.replication.replicated) && record.field_access.is_none() {
         return Err(RegistryError::MalformedManifest {
@@ -119,10 +111,7 @@ pub(in crate::registry) fn build_entry(
         .iter()
         .map(|required| required().to_owned())
         .collect::<Vec<String>>();
-    if let Some(required) = requires
-        .iter()
-        .find(|required| ScriptName::parse(required).is_err())
-    {
+    if let Some(required) = requires.iter().find(|required| ScriptName::parse(required).is_err()) {
         return Err(RegistryError::MalformedManifest {
             reason: alloc::format!(
                 "script `{}` requires `{required}`, which is neither a script nor a component name",
@@ -138,9 +127,10 @@ pub(in crate::registry) fn build_entry(
     if record.network_type_id == 0
         || record.rpc_methods.len() > 4096
         || record.rpc_methods.is_empty() != record.invoke_rpc.is_none()
-        || record.rpc_methods.iter().any(|method| {
-            !method.is_valid() || method.script_type != type_id.0 || !method_ids.insert(method.id)
-        })
+        || record
+            .rpc_methods
+            .iter()
+            .any(|method| !method.is_valid() || method.script_type != type_id.0 || !method_ids.insert(method.id))
     {
         return Err(RegistryError::MalformedManifest {
             reason: alloc::format!(
@@ -193,9 +183,7 @@ fn record_methods(record: &ScriptRecord, script: &str) -> Result<Vec<String>, Re
         || methods.windows(2).any(|pair| pair[0] >= pair[1])
     {
         return Err(RegistryError::MalformedManifest {
-            reason: alloc::format!(
-                "script '{script}' has an invalid method table or no method dispatch thunk"
-            ),
+            reason: alloc::format!("script '{script}' has an invalid method table or no method dispatch thunk"),
         });
     }
     Ok(methods.iter().map(|method| (*method).to_owned()).collect())
@@ -203,16 +191,11 @@ fn record_methods(record: &ScriptRecord, script: &str) -> Result<Vec<String>, Re
 
 /// The record's former names, each a `<crate>::<Type>` name listed once. The
 /// script's own name is dropped, as the C# generator drops a class's own name.
-fn read_former_names(
-    record: &ScriptRecord,
-    name: &ScriptName,
-) -> Result<Vec<String>, RegistryError> {
+fn read_former_names(record: &ScriptRecord, name: &ScriptName) -> Result<Vec<String>, RegistryError> {
     let mut former_names = Vec::with_capacity(record.former_names.len());
     for &former in record.former_names {
         let problem = if let Err(source) = ScriptName::parse_rust(former) {
-            alloc::format!(
-                "gives the former name `{former}`, which is not a `<crate>::<Type>` name: {source}"
-            )
+            alloc::format!("gives the former name `{former}`, which is not a `<crate>::<Type>` name: {source}")
         } else if former_names.iter().any(|listed| listed == former) {
             alloc::format!("lists the former name `{former}` twice")
         } else {

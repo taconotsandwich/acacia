@@ -22,10 +22,7 @@ returns = "f32"
 "#;
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "acacia-bindgen-api-sources-{}-{name}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("acacia-bindgen-api-sources-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
@@ -92,12 +89,8 @@ fn registry_lists_the_core_catalog() {
 #[test]
 fn every_registered_source_dir_holds_descriptors() {
     for dir in registered_source_dirs(&workspace_root()) {
-        let descriptors = descriptor_files(&dir).unwrap_or_else(|error| {
-            panic!(
-                "registered API source {} is unreadable: {error}",
-                dir.display()
-            )
-        });
+        let descriptors = descriptor_files(&dir)
+            .unwrap_or_else(|error| panic!("registered API source {} is unreadable: {error}", dir.display()));
         assert!(
             !descriptors.is_empty(),
             "registered API source {} declares no descriptors",
@@ -231,10 +224,7 @@ fn duplicate_function_across_sources_names_both_sources() {
 
 #[test]
 fn missing_source_dir_names_the_path() {
-    let missing = std::env::temp_dir().join(format!(
-        "acacia-bindgen-api-sources-{}-absent",
-        std::process::id()
-    ));
+    let missing = std::env::temp_dir().join(format!("acacia-bindgen-api-sources-{}-absent", std::process::id()));
     let _ = fs::remove_dir_all(&missing);
 
     let error = compose(std::slice::from_ref(&missing)).unwrap_err();

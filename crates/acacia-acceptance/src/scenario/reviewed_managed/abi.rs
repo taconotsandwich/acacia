@@ -7,8 +7,7 @@ use crate::{ObservationUnit, ObservationValue};
 /// `AcaciaEditor=true`, so it must advertise the editor capability.
 const REVIEWED_MANAGED_ABI: i32 = 65_537;
 const ENGINE_ASSEMBLY_ROLE: &str = "engine-assembly";
-const ENGINE_ASSEMBLY_PATH: &str =
-    "managed-artifacts/bin/ManagedRuntimeFixture/release/Acacia.Engine.dll";
+const ENGINE_ASSEMBLY_PATH: &str = "managed-artifacts/bin/ManagedRuntimeFixture/release/Acacia.Engine.dll";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::scenario) struct ManagedAbiObservation {
@@ -67,9 +66,7 @@ pub(in crate::scenario) fn observe_managed_abi(
     })
 }
 
-pub(in crate::scenario) fn qualify_managed_abi(
-    observation: &ManagedAbiObservation,
-) -> Result<(), ManagedAbiViolation> {
+pub(in crate::scenario) fn qualify_managed_abi(observation: &ManagedAbiObservation) -> Result<(), ManagedAbiViolation> {
     if observation.abi_version != REVIEWED_MANAGED_ABI {
         return Err(ManagedAbiViolation::WrongMarker);
     }
@@ -144,7 +141,8 @@ fn provenance_text(observation: &ManagedAbiObservation) -> String {
         && observation.expected_engine_assembly.path == ENGINE_ASSEMBLY_PATH
         && observation.resolved_engine_assembly == observation.expected_engine_assembly
     {
-        return "role=engine-assembly; resolved path, byte length, and digest equal the pre-setup producer artifact".to_owned();
+        return "role=engine-assembly; resolved path, byte length, and digest equal the pre-setup producer artifact"
+            .to_owned();
     }
     format!(
         "expected={:?}; resolved={:?}",

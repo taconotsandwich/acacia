@@ -34,10 +34,7 @@ fn a_tooltip_hangs_centred_below_the_control_it_is_written_in() {
     assert!((middle(bubble) - 40.0).abs() <= 0.5, "centred: {bubble:?}");
     assert_eq!(bubble[0], bubble[0].round(), "on whole pixels");
     assert_eq!(caret[1] + caret[3], bubble[1], "on the top edge: {caret:?}");
-    assert!(
-        (middle(caret) - 40.0).abs() <= 0.5,
-        "at the middle: {caret:?}"
-    );
+    assert!((middle(caret) - 40.0).abs() <= 0.5, "at the middle: {caret:?}");
 }
 
 /// Words longer than the widest a hint grows stop at 260px and are elided
@@ -73,11 +70,7 @@ fn a_tooltip_shifted_into_view_keeps_its_side_and_its_caret_on_the_control() {
     rest(&mut world, [380.0, 30.0]);
     let bubble = rect(&world, canvas, "#edge-tip");
     let caret = rect(&world, canvas, "#edge-tip-caret");
-    assert_eq!(
-        bubble[0] + bubble[2],
-        WINDOW[0] as f32,
-        "against the right edge"
-    );
+    assert_eq!(bubble[0] + bubble[2], WINDOW[0] as f32, "against the right edge");
     assert!(
         (middle(caret) - 380.0).abs() <= 0.5,
         "still under the control: {caret:?}"
@@ -115,10 +108,7 @@ fn a_tooltip_takes_no_press() {
         vec![(canvas, control)]
     );
     settle(&mut world);
-    assert!(
-        open(&world, canvas, "#move-tip"),
-        "a press does not close it"
-    );
+    assert!(open(&world, canvas, "#move-tip"), "a press does not close it");
 
     point(&mut world, [290.0, 30.0], &["RightButton"]);
     rest(&mut world, [290.0, 30.0]);
@@ -127,10 +117,7 @@ fn a_tooltip_takes_no_press() {
     rest(&mut world, [item[0] + 10.0, item[1] + 10.0]);
     assert!(open(&world, canvas, "#item-tip"));
     point(&mut world, [390.0, 150.0], &["LeftButton"]);
-    assert!(
-        !open(&world, canvas, "#menu"),
-        "the hint does not hold the menu up"
-    );
+    assert!(!open(&world, canvas, "#menu"), "the hint does not hold the menu up");
 }
 
 /// A pointer holding a press is still on what it pressed: nothing it is
@@ -143,10 +130,7 @@ fn a_held_press_raises_no_tooltip_on_what_it_crosses() {
     point(&mut world, [40.0, 30.0], &["LeftButton"]);
     assert!(!open(&world, canvas, "#move-tip"));
     rest(&mut world, [40.0, 30.0]);
-    assert!(
-        open(&world, canvas, "#move-tip"),
-        "it opens once the press lifts"
-    );
+    assert!(open(&world, canvas, "#move-tip"), "it opens once the press lifts");
 }
 
 /// A hint its author hid has nothing to say.
@@ -185,8 +169,5 @@ fn raising_a_menu_puts_the_tooltip_away() {
     rest(&mut world, [390.0, 150.0]);
     assert!(!open(&world, canvas, "#menu"));
     rest(&mut world, [290.0, 30.0]);
-    assert!(
-        open(&world, canvas, "#lid-tip"),
-        "back after resting elsewhere"
-    );
+    assert!(open(&world, canvas, "#lid-tip"), "back after resting elsewhere");
 }

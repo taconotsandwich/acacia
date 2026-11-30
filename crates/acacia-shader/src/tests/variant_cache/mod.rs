@@ -5,8 +5,8 @@ use std::sync::Arc;
 use acacia_gpu::{GpuDevice, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
 use acacia_gpu_test_support::GpuTestHarness;
 use acacia_rhi::{
-    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
-    ShaderEntryPointId, ShaderStage, ShaderStages,
+    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId,
+    ShaderStage, ShaderStages,
 };
 use acacia_rhi_wgpu::{WgpuBackendAbi, encode_wgpu_backend_abi};
 
@@ -99,11 +99,7 @@ fn baked_library_rejects_missing_and_duplicate_variants() {
     let mut library = ShaderLibrary::new();
     library.insert(key.clone(), package(7)).unwrap();
     assert!(library.package(&key).is_ok());
-    assert!(
-        library
-            .package(&VariantKey::new("missing", BTreeSet::new()))
-            .is_err()
-    );
+    assert!(library.package(&VariantKey::new("missing", BTreeSet::new())).is_err());
     assert!(library.insert(key, package(8)).is_err());
 }
 
@@ -137,11 +133,7 @@ fn different_baked_variants_create_different_modules() {
     };
     let plain = VariantKey::new("variant", BTreeSet::new());
     let defined = VariantKey::new("variant", ["FEATURE".to_string()].into_iter().collect());
-    let library = ShaderLibrary::from_packages([
-        (plain.clone(), package(10)),
-        (defined.clone(), package(11)),
-    ])
-    .unwrap();
+    let library = ShaderLibrary::from_packages([(plain.clone(), package(10)), (defined.clone(), package(11))]).unwrap();
     let mut cache = ShaderVariantCache::new(Arc::new(library));
     let mut store = ShaderModuleStore::new();
 

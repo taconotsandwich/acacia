@@ -4,9 +4,7 @@ use acacia_ecs::{FixedTimestep, GlobalTransform3D};
 use glam::Vec3;
 
 use super::simulate;
-use crate::cloth_data::{
-    ClothData, ClothParticle, ClothSkinningCoefficient, ClothSphereCollider, SphereColliderDef,
-};
+use crate::cloth_data::{ClothData, ClothParticle, ClothSkinningCoefficient, ClothSphereCollider, SphereColliderDef};
 use crate::generate::ClothGeometry;
 use crate::simulation_plugin::ClothSimulationPlugin;
 
@@ -33,11 +31,7 @@ fn curtain_geometry() -> ClothGeometry {
     let mut positions = Vec::with_capacity(25);
     for row in 0..5 {
         for column in 0..5 {
-            positions.push([
-                column as f32 * 0.5 - 1.0,
-                PIN_HEIGHT - row as f32 * 0.5,
-                0.0,
-            ]);
+            positions.push([column as f32 * 0.5 - 1.0, PIN_HEIGHT - row as f32 * 0.5, 0.0]);
         }
     }
 
@@ -48,14 +42,7 @@ fn curtain_geometry() -> ClothGeometry {
             let top_right = top_left + 1;
             let bottom_left = top_left + 5;
             let bottom_right = bottom_left + 1;
-            indices.extend_from_slice(&[
-                top_left,
-                top_right,
-                bottom_left,
-                top_right,
-                bottom_right,
-                bottom_left,
-            ]);
+            indices.extend_from_slice(&[top_left, top_right, bottom_left, top_right, bottom_right, bottom_left]);
         }
     }
 
@@ -234,11 +221,7 @@ fn moving_sphere_imparts_only_its_own_speed() {
     );
 
     app.update();
-    place_sphere(
-        &mut app,
-        body,
-        Vec3::new(collider_speed * FIXED_DT, 0.0, 0.0),
-    );
+    place_sphere(&mut app, body, Vec3::new(collider_speed * FIXED_DT, 0.0, 0.0));
     app.update();
 
     let velocity = app.world.get::<ClothData>(cloth_entity).unwrap().particles[0].velocity;

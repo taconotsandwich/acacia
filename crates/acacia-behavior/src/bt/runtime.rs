@@ -69,10 +69,7 @@ impl BtRegionRuntime {
             _ => return Err(BtRuntimeError::UnexpectedResponse),
         };
 
-        let operation = self
-            .operation
-            .as_mut()
-            .expect("pending operation disappeared");
+        let operation = self.operation.as_mut().expect("pending operation disappeared");
         operation.pending = None;
         operation.value = value;
         Ok(self.drive())
@@ -202,10 +199,7 @@ impl BtRegionRuntime {
             .as_mut()
             .expect("behavior-tree operation disappeared")
             .value;
-        assert!(
-            slot.is_none(),
-            "behavior-tree continuation value was not consumed"
-        );
+        assert!(slot.is_none(), "behavior-tree continuation value was not consumed");
         *slot = Some(value);
     }
 

@@ -109,8 +109,7 @@ impl<'ast> Visit<'ast> for Audit<'_> {
     }
 
     fn visit_expr_path(&mut self, value: &'ast syn::ExprPath) {
-        self.uses.references +=
-            usize::from(value.qself.is_none() && value.path.is_ident(self.name));
+        self.uses.references += usize::from(value.qself.is_none() && value.path.is_ident(self.name));
         visit::visit_expr_path(self, value);
     }
 
@@ -156,8 +155,7 @@ impl<'ast> Visit<'ast> for Audit<'_> {
             }
             false
         }
-        self.uses.unsupported |=
-            mentions(TokenBuffer::new2(value.tokens.clone()).begin(), self.name);
+        self.uses.unsupported |= mentions(TokenBuffer::new2(value.tokens.clone()).begin(), self.name);
     }
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
@@ -253,11 +251,7 @@ fn literal(expression: &Expr) -> Option<String> {
 
 /// A dynamic justfile path is supported only through the actual immutable
 /// standard Path parameter + inherent join shape, not an arbitrary callback.
-fn justfile_path(
-    expression: &Expr,
-    signature: &syn::Signature,
-    body: &syn::Block,
-) -> Option<Vec<String>> {
+fn justfile_path(expression: &Expr, signature: &syn::Signature, body: &syn::Block) -> Option<Vec<String>> {
     let Expr::MethodCall(join) = expression else {
         return None;
     };
@@ -351,13 +345,7 @@ fn arguments(
                 if !array.attrs.is_empty() {
                     return None;
                 }
-                words.extend(
-                    array
-                        .elems
-                        .iter()
-                        .map(literal)
-                        .collect::<Option<Vec<_>>>()?,
-                );
+                words.extend(array.elems.iter().map(literal).collect::<Option<Vec<_>>>()?);
             }
             _ => return None,
         }
@@ -388,11 +376,9 @@ pub(in super::super) fn function(signature: &syn::Signature, body: &syn::Block) 
         if reference.mutability.is_none() || owner.qself.is_some() {
             continue;
         }
-        found.parameters.push((
-            at,
-            super::segments(&owner.path),
-            audit(&name, body.stmts.iter()),
-        ));
+        found
+            .parameters
+            .push((at, super::segments(&owner.path), audit(&name, body.stmts.iter())));
     }
     for (at, statement) in body.stmts.iter().enumerate() {
         let Stmt::Local(local) = statement else {
@@ -446,10 +432,7 @@ pub(in super::super) fn function(signature: &syn::Signature, body: &syn::Block) 
         if argument_uses.uses.references != 0 || argument_uses.uses.unsupported {
             continue;
         }
-        let uses = audit(
-            &name,
-            body.stmts[..at].iter().chain(body.stmts[end..].iter()),
-        );
+        let uses = audit(&name, body.stmts[..at].iter().chain(body.stmts[end..].iter()));
         found.inspections.push(Inspection {
             owner,
             words,

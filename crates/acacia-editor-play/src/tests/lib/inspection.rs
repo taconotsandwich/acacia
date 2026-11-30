@@ -6,8 +6,8 @@ use uuid::Uuid;
 use super::DefaultOnlyBackend;
 use crate::ipc::{Request, RequestEnvelope, Response, ResponseEnvelope, decode, encode};
 use crate::{
-    GraphRevision, InspectionIdentity, InspectionRecord, InspectionRequest, InspectionSnapshot,
-    InspectionUnavailable, PlayModeBackend, PlaySessionId,
+    GraphRevision, InspectionIdentity, InspectionRecord, InspectionRequest, InspectionSnapshot, InspectionUnavailable,
+    PlayModeBackend, PlaySessionId,
 };
 
 /// Bytes a text format could not carry, and the byte that ends a frame.
@@ -125,10 +125,7 @@ fn a_snapshot_stands_only_for_the_session_it_came_from() {
     let captured_in = PlaySessionId::fresh();
     let running = PlaySessionId::fresh();
 
-    assert_eq!(
-        snapshot(captured_in).scoped_to(captured_in),
-        Ok(snapshot(captured_in))
-    );
+    assert_eq!(snapshot(captured_in).scoped_to(captured_in), Ok(snapshot(captured_in)));
     assert_eq!(
         snapshot(captured_in).scoped_to(running),
         Err(InspectionUnavailable::StaleSession {

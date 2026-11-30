@@ -39,8 +39,7 @@ fn configured_target_device_retains_exact_runner_and_device() {
     let mut system = TestProbeSystem::new("target-device-windows");
     system.set_var(TARGET_DEVICE_RUNNER_PATH_ENV, runner.path.clone());
     system.set_var(WINDOWS_DEVICE_ID_ENV, "windows-device-17");
-    let (probe_id, result) =
-        target_device_probe_with(execution_target(PlatformTarget::Windows), &system).unwrap();
+    let (probe_id, result) = target_device_probe_with(execution_target(PlatformTarget::Windows), &system).unwrap();
 
     assert_eq!(probe_id, WINDOWS_TARGET_DEVICE_PROBE_ID);
     let ConcreteProbeResult::Available { facts, owner } = result else {
@@ -65,8 +64,7 @@ fn configured_target_device_retains_exact_runner_and_device() {
 fn partial_target_device_configuration_is_failed_not_unavailable() {
     let mut system = TestProbeSystem::new("target-device-partial");
     system.set_var(ANDROID_DEVICE_ID_ENV, "android-device");
-    let (_, result) =
-        target_device_probe_with(execution_target(PlatformTarget::Android), &system).unwrap();
+    let (_, result) = target_device_probe_with(execution_target(PlatformTarget::Android), &system).unwrap();
 
     let ConcreteProbeResult::Failed { reason } = result else {
         panic!("partial target-device configuration must fail")
@@ -84,8 +82,7 @@ fn android_target_device_retains_the_sdk_platform_tools_adb() {
     system.set_var("ANDROID_HOME", sdk.clone());
     system.set_var(TARGET_DEVICE_RUNNER_PATH_ENV, runner.path.clone());
     system.set_var(ANDROID_DEVICE_ID_ENV, "emulator-5554");
-    let (probe_id, result) =
-        target_device_probe_with(execution_target(PlatformTarget::Android), &system).unwrap();
+    let (probe_id, result) = target_device_probe_with(execution_target(PlatformTarget::Android), &system).unwrap();
 
     assert_eq!(probe_id, ANDROID_TARGET_DEVICE_PROBE_ID);
     let ConcreteProbeResult::Available { facts, owner } = result else {
@@ -99,10 +96,7 @@ fn android_target_device_retains_the_sdk_platform_tools_adb() {
             device_id: "emulator-5554".to_owned(),
         }
     );
-    assert_eq!(
-        owner.adb_directory(),
-        Some(sdk.join("platform-tools").as_path())
-    );
+    assert_eq!(owner.adb_directory(), Some(sdk.join("platform-tools").as_path()));
 }
 
 #[test]
@@ -114,8 +108,7 @@ fn configured_android_device_without_sdk_adb_fails() {
     system.set_var("ANDROID_HOME", sdk);
     system.set_var(TARGET_DEVICE_RUNNER_PATH_ENV, runner.path.clone());
     system.set_var(ANDROID_DEVICE_ID_ENV, "emulator-5554");
-    let (_, result) =
-        target_device_probe_with(execution_target(PlatformTarget::Android), &system).unwrap();
+    let (_, result) = target_device_probe_with(execution_target(PlatformTarget::Android), &system).unwrap();
 
     let ConcreteProbeResult::Failed { reason } = result else {
         panic!("a configured Android device without the SDK adb must fail")
@@ -128,8 +121,7 @@ fn ios_target_device_reads_only_its_own_device_variable() {
     let mut system = TestProbeSystem::new("target-device-ios");
     system.set_var(ANDROID_DEVICE_ID_ENV, "emulator-5554");
     system.set_var(WINDOWS_DEVICE_ID_ENV, "windows-device-17");
-    let (probe_id, result) =
-        target_device_probe_with(execution_target(PlatformTarget::Ios), &system).unwrap();
+    let (probe_id, result) = target_device_probe_with(execution_target(PlatformTarget::Ios), &system).unwrap();
 
     assert_eq!(probe_id, IOS_TARGET_DEVICE_PROBE_ID);
     let ConcreteProbeResult::Unavailable { reason } = result else {
@@ -142,8 +134,7 @@ fn ios_target_device_reads_only_its_own_device_variable() {
     let runner = RunnerFixture::new();
     system.set_var(TARGET_DEVICE_RUNNER_PATH_ENV, runner.path.clone());
     system.set_var(IOS_DEVICE_ID_ENV, "ios-simulator-udid");
-    let (_, result) =
-        target_device_probe_with(execution_target(PlatformTarget::Ios), &system).unwrap();
+    let (_, result) = target_device_probe_with(execution_target(PlatformTarget::Ios), &system).unwrap();
     let ConcreteProbeResult::Available { owner, .. } = result else {
         panic!("complete iOS target-device configuration must be available")
     };

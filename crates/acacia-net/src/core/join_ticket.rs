@@ -54,9 +54,7 @@ pub enum JoinTicketConfigError {
     InvalidAudience,
     #[error("join-ticket clock skew exceeds {MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS} seconds")]
     ClockSkewTooLarge,
-    #[error(
-        "join-ticket maximum lifetime must be in 1..={MAX_JOIN_TICKET_LIFETIME_SECONDS} seconds"
-    )]
+    #[error("join-ticket maximum lifetime must be in 1..={MAX_JOIN_TICKET_LIFETIME_SECONDS} seconds")]
     InvalidMaximumLifetime,
     #[error("join-ticket replay capacity must be in 1..={MAX_JOIN_TICKET_REPLAY_CAPACITY}")]
     InvalidReplayCapacity,
@@ -98,9 +96,8 @@ pub struct JoinTicketSigningKey {
 
 impl JoinTicketSigningKey {
     pub fn from_bytes(key_id: u32, secret: &[u8]) -> Result<Self, JoinTicketConfigError> {
-        let secret: [u8; JOIN_TICKET_KEY_BYTES] = secret
-            .try_into()
-            .map_err(|_| JoinTicketConfigError::InvalidKeyLength)?;
+        let secret: [u8; JOIN_TICKET_KEY_BYTES] =
+            secret.try_into().map_err(|_| JoinTicketConfigError::InvalidKeyLength)?;
         Ok(Self {
             key_id,
             secret: Zeroizing::new(secret),
@@ -153,8 +150,7 @@ impl JoinTicketValidationOptions {
     }
 
     fn validate(&self) -> Result<(), JoinTicketConfigError> {
-        let audience = std::str::from_utf8(&self.audience)
-            .map_err(|_| JoinTicketConfigError::InvalidAudience)?;
+        let audience = std::str::from_utf8(&self.audience).map_err(|_| JoinTicketConfigError::InvalidAudience)?;
         if self.audience.is_empty()
             || self.audience.len() > MAX_JOIN_TICKET_AUDIENCE_BYTES
             || audience.trim().is_empty()
@@ -165,9 +161,7 @@ impl JoinTicketValidationOptions {
         if self.clock_skew_seconds > MAX_JOIN_TICKET_CLOCK_SKEW_SECONDS {
             return Err(JoinTicketConfigError::ClockSkewTooLarge);
         }
-        if self.max_lifetime_seconds == 0
-            || self.max_lifetime_seconds > MAX_JOIN_TICKET_LIFETIME_SECONDS
-        {
+        if self.max_lifetime_seconds == 0 || self.max_lifetime_seconds > MAX_JOIN_TICKET_LIFETIME_SECONDS {
             return Err(JoinTicketConfigError::InvalidMaximumLifetime);
         }
         if self.replay_capacity == 0 || self.replay_capacity > MAX_JOIN_TICKET_REPLAY_CAPACITY {
@@ -186,10 +180,7 @@ pub struct JoinTicketAuthenticator {
 }
 
 impl JoinTicketAuthenticator {
-    pub fn new(
-        key: JoinTicketSigningKey,
-        options: JoinTicketValidationOptions,
-    ) -> Result<Self, JoinTicketConfigError> {
+    pub fn new(key: JoinTicketSigningKey, options: JoinTicketValidationOptions) -> Result<Self, JoinTicketConfigError> {
         options.validate()?;
         Ok(Self {
             key,
@@ -202,10 +193,7 @@ impl JoinTicketAuthenticator {
         &self.options.audience
     }
 
-    pub fn try_validate(
-        &self,
-        ticket: &[u8],
-    ) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
+    pub fn try_validate(&self, ticket: &[u8]) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| JoinTicketValidationError::InvalidSystemClock)?
@@ -213,28 +201,17 @@ impl JoinTicketAuthenticator {
         self.try_validate_at(ticket, now)
     }
 
-    pub fn try_validate_at(
-        &self,
-        ticket: &[u8],
-        now: u64,
-    ) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
+    pub fn try_validate_at(&self, ticket: &[u8], now: u64) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
         let identity = verify_ticket(ticket, &self.key, &self.options, now)?;
         let oldest_accepted_expiration = now.saturating_sub(self.options.clock_skew_seconds);
         let mut spent = self.spent.lock().unwrap_or_else(|error| error.into_inner());
-        spent.try_spend(
-            identity.nonce,
-            identity.expires_at,
-            oldest_accepted_expiration,
-        )?;
+        spent.try_spend(identity.nonce, identity.expires_at, oldest_accepted_expiration)?;
         Ok(identity)
     }
 
     #[cfg(test)]
     fn replay_len(&self) -> usize {
-        self.spent
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .len()
+        self.spent.lock().unwrap_or_else(|error| error.into_inner()).len()
     }
 }
 
@@ -325,8 +302,7 @@ impl JoinTicketReplayCache {
         while index < half {
             let left = (index * 2) + 1;
             let right = left + 1;
-            let child = if right < self.heap.len() && Self::less(self.heap[right], self.heap[left])
-            {
+            let child = if right < self.heap.len() && Self::less(self.heap[right], self.heap[left]) {
                 right
             } else {
                 left
@@ -366,19 +342,14 @@ fn verify_ticket(
     if !(MIN_JOIN_TICKET_BYTES..=MAX_JOIN_TICKET_BYTES).contains(&ticket.len()) {
         return Err(JoinTicketValidationError::InvalidLength);
     }
-    if read_u32(ticket, 0) != Some(JOIN_TICKET_MAGIC)
-        || ticket.get(4).copied() != Some(JOIN_TICKET_V1)
-    {
+    if read_u32(ticket, 0) != Some(JOIN_TICKET_MAGIC) || ticket.get(4).copied() != Some(JOIN_TICKET_V1) {
         return Err(JoinTicketValidationError::InvalidHeader);
     }
-    let audience_len = read_u16(ticket, AUDIENCE_LENGTH_OFFSET)
-        .ok_or(JoinTicketValidationError::InvalidFieldLength)? as usize;
-    let claims_len = read_u16(ticket, CLAIMS_LENGTH_OFFSET)
-        .ok_or(JoinTicketValidationError::InvalidFieldLength)? as usize;
-    if audience_len == 0
-        || audience_len > MAX_JOIN_TICKET_AUDIENCE_BYTES
-        || claims_len > MAX_JOIN_TICKET_CLAIMS_BYTES
-    {
+    let audience_len =
+        read_u16(ticket, AUDIENCE_LENGTH_OFFSET).ok_or(JoinTicketValidationError::InvalidFieldLength)? as usize;
+    let claims_len =
+        read_u16(ticket, CLAIMS_LENGTH_OFFSET).ok_or(JoinTicketValidationError::InvalidFieldLength)? as usize;
+    if audience_len == 0 || audience_len > MAX_JOIN_TICKET_AUDIENCE_BYTES || claims_len > MAX_JOIN_TICKET_CLAIMS_BYTES {
         return Err(JoinTicketValidationError::InvalidFieldLength);
     }
     let unsigned_len = JOIN_TICKET_PREFIX_BYTES
@@ -396,16 +367,12 @@ fn verify_ticket(
     let mut mac = <HmacSha256 as KeyInit>::new_from_slice(key.secret())
         .expect("ACJT signing keys always have a valid HMAC length");
     mac.update(&ticket[..unsigned_len]);
-    if mac.verify_slice(&ticket[unsigned_len..]).is_err()
-        || read_u32(ticket, KEY_ID_OFFSET) != Some(key.key_id())
-    {
+    if mac.verify_slice(&ticket[unsigned_len..]).is_err() || read_u32(ticket, KEY_ID_OFFSET) != Some(key.key_id()) {
         return Err(JoinTicketValidationError::InvalidSignature);
     }
 
-    let issued_at =
-        read_u64(ticket, ISSUED_AT_OFFSET).ok_or(JoinTicketValidationError::InvalidLifetime)?;
-    let expires_at =
-        read_u64(ticket, EXPIRES_AT_OFFSET).ok_or(JoinTicketValidationError::InvalidLifetime)?;
+    let issued_at = read_u64(ticket, ISSUED_AT_OFFSET).ok_or(JoinTicketValidationError::InvalidLifetime)?;
+    let expires_at = read_u64(ticket, EXPIRES_AT_OFFSET).ok_or(JoinTicketValidationError::InvalidLifetime)?;
     if issued_at > i64::MAX as u64
         || expires_at > i64::MAX as u64
         || expires_at < issued_at
@@ -424,8 +391,7 @@ fn verify_ticket(
     if ticket[audience_start..audience_end] != options.audience {
         return Err(JoinTicketValidationError::WrongAudience);
     }
-    let subject: [u8; JOIN_TICKET_SUBJECT_BYTES] = ticket
-        [SUBJECT_OFFSET..SUBJECT_OFFSET + JOIN_TICKET_SUBJECT_BYTES]
+    let subject: [u8; JOIN_TICKET_SUBJECT_BYTES] = ticket[SUBJECT_OFFSET..SUBJECT_OFFSET + JOIN_TICKET_SUBJECT_BYTES]
         .try_into()
         .expect("ACJT fixed prefix includes the complete subject");
     if subject == [0; JOIN_TICKET_SUBJECT_BYTES] {
@@ -450,26 +416,19 @@ fn verify_ticket(
 /// becomes visible to gameplay.
 #[cfg(feature = "script-bridge")]
 #[cfg(any(feature = "quic", feature = "websocket"))]
-pub(crate) fn decode_validated_ticket_identity(
-    ticket: &[u8],
-) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
+pub(crate) fn decode_validated_ticket_identity(ticket: &[u8]) -> Result<JoinTicketIdentity, JoinTicketValidationError> {
     if !(MIN_JOIN_TICKET_BYTES..=MAX_JOIN_TICKET_BYTES).contains(&ticket.len()) {
         return Err(JoinTicketValidationError::InvalidLength);
     }
-    if read_u32(ticket, 0) != Some(JOIN_TICKET_MAGIC)
-        || ticket.get(4).copied() != Some(JOIN_TICKET_V1)
-    {
+    if read_u32(ticket, 0) != Some(JOIN_TICKET_MAGIC) || ticket.get(4).copied() != Some(JOIN_TICKET_V1) {
         return Err(JoinTicketValidationError::InvalidHeader);
     }
 
-    let audience_len = read_u16(ticket, AUDIENCE_LENGTH_OFFSET)
-        .ok_or(JoinTicketValidationError::InvalidFieldLength)? as usize;
-    let claims_len = read_u16(ticket, CLAIMS_LENGTH_OFFSET)
-        .ok_or(JoinTicketValidationError::InvalidFieldLength)? as usize;
-    if audience_len == 0
-        || audience_len > MAX_JOIN_TICKET_AUDIENCE_BYTES
-        || claims_len > MAX_JOIN_TICKET_CLAIMS_BYTES
-    {
+    let audience_len =
+        read_u16(ticket, AUDIENCE_LENGTH_OFFSET).ok_or(JoinTicketValidationError::InvalidFieldLength)? as usize;
+    let claims_len =
+        read_u16(ticket, CLAIMS_LENGTH_OFFSET).ok_or(JoinTicketValidationError::InvalidFieldLength)? as usize;
+    if audience_len == 0 || audience_len > MAX_JOIN_TICKET_AUDIENCE_BYTES || claims_len > MAX_JOIN_TICKET_CLAIMS_BYTES {
         return Err(JoinTicketValidationError::InvalidFieldLength);
     }
     let unsigned_len = JOIN_TICKET_PREFIX_BYTES
@@ -484,15 +443,12 @@ pub(crate) fn decode_validated_ticket_identity(
         return Err(JoinTicketValidationError::InvalidFieldLength);
     }
 
-    let issued_at =
-        read_u64(ticket, ISSUED_AT_OFFSET).ok_or(JoinTicketValidationError::InvalidLifetime)?;
-    let expires_at =
-        read_u64(ticket, EXPIRES_AT_OFFSET).ok_or(JoinTicketValidationError::InvalidLifetime)?;
+    let issued_at = read_u64(ticket, ISSUED_AT_OFFSET).ok_or(JoinTicketValidationError::InvalidLifetime)?;
+    let expires_at = read_u64(ticket, EXPIRES_AT_OFFSET).ok_or(JoinTicketValidationError::InvalidLifetime)?;
     if issued_at > i64::MAX as u64 || expires_at > i64::MAX as u64 || expires_at < issued_at {
         return Err(JoinTicketValidationError::InvalidLifetime);
     }
-    let subject: [u8; JOIN_TICKET_SUBJECT_BYTES] = ticket
-        [SUBJECT_OFFSET..SUBJECT_OFFSET + JOIN_TICKET_SUBJECT_BYTES]
+    let subject: [u8; JOIN_TICKET_SUBJECT_BYTES] = ticket[SUBJECT_OFFSET..SUBJECT_OFFSET + JOIN_TICKET_SUBJECT_BYTES]
         .try_into()
         .expect("ACJT fixed prefix includes the complete subject");
     if subject == [0; JOIN_TICKET_SUBJECT_BYTES] {
@@ -512,21 +468,15 @@ pub(crate) fn decode_validated_ticket_identity(
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
-    Some(u16::from_be_bytes(
-        bytes.get(offset..offset + 2)?.try_into().ok()?,
-    ))
+    Some(u16::from_be_bytes(bytes.get(offset..offset + 2)?.try_into().ok()?))
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
-    Some(u32::from_be_bytes(
-        bytes.get(offset..offset + 4)?.try_into().ok()?,
-    ))
+    Some(u32::from_be_bytes(bytes.get(offset..offset + 4)?.try_into().ok()?))
 }
 
 fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
-    Some(u64::from_be_bytes(
-        bytes.get(offset..offset + 8)?.try_into().ok()?,
-    ))
+    Some(u64::from_be_bytes(bytes.get(offset..offset + 8)?.try_into().ok()?))
 }
 
 pub(crate) fn encode_ticket(
@@ -547,15 +497,11 @@ pub(crate) fn encode_ticket(
     ticket[EXPIRES_AT_OFFSET..EXPIRES_AT_OFFSET + 8].copy_from_slice(&expires_at.to_be_bytes());
     ticket[NONCE_OFFSET..NONCE_OFFSET + JOIN_TICKET_NONCE_BYTES].copy_from_slice(&nonce);
     ticket[SUBJECT_OFFSET..SUBJECT_OFFSET + JOIN_TICKET_SUBJECT_BYTES].copy_from_slice(&subject);
-    ticket[AUDIENCE_LENGTH_OFFSET..AUDIENCE_LENGTH_OFFSET + 2]
-        .copy_from_slice(&(audience.len() as u16).to_be_bytes());
-    ticket[CLAIMS_LENGTH_OFFSET..CLAIMS_LENGTH_OFFSET + 2]
-        .copy_from_slice(&(claims.len() as u16).to_be_bytes());
-    ticket[JOIN_TICKET_PREFIX_BYTES..JOIN_TICKET_PREFIX_BYTES + audience.len()]
-        .copy_from_slice(audience);
+    ticket[AUDIENCE_LENGTH_OFFSET..AUDIENCE_LENGTH_OFFSET + 2].copy_from_slice(&(audience.len() as u16).to_be_bytes());
+    ticket[CLAIMS_LENGTH_OFFSET..CLAIMS_LENGTH_OFFSET + 2].copy_from_slice(&(claims.len() as u16).to_be_bytes());
+    ticket[JOIN_TICKET_PREFIX_BYTES..JOIN_TICKET_PREFIX_BYTES + audience.len()].copy_from_slice(audience);
     ticket[JOIN_TICKET_PREFIX_BYTES + audience.len()..unsigned_len].copy_from_slice(claims);
-    let mut mac = <HmacSha256 as KeyInit>::new_from_slice(key.secret())
-        .expect("signing key has a valid HMAC length");
+    let mut mac = <HmacSha256 as KeyInit>::new_from_slice(key.secret()).expect("signing key has a valid HMAC length");
     mac.update(&ticket[..unsigned_len]);
     ticket[unsigned_len..].copy_from_slice(&mac.finalize().into_bytes());
     ticket

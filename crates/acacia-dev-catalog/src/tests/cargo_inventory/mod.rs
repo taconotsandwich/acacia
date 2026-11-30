@@ -54,17 +54,9 @@ harness = false
         (InventoryKind::Bench, "disabled-bench", false),
         (InventoryKind::Bench, "default-bench", true),
         (InventoryKind::CustomBuild, "build-script-build", false),
-        (
-            InventoryKind::Unsupported("future".to_owned()),
-            "future",
-            false,
-        ),
+        (InventoryKind::Unsupported("future".to_owned()), "future", false),
     ] {
-        assert_eq!(
-            settings.benched_by_default(&kind, name),
-            expected,
-            "{kind:?}/{name}"
-        );
+        assert_eq!(settings.benched_by_default(&kind, name), expected, "{kind:?}/{name}");
     }
     assert_eq!(
         settings.custom_test_harnesses,
@@ -82,25 +74,16 @@ harness = false
         (InventoryKind::Bench, "disabled-bench", false),
         (InventoryKind::Bench, "default-bench", true),
         (InventoryKind::CustomBuild, "build-script-build", false),
-        (
-            InventoryKind::Unsupported("future".to_owned()),
-            "future",
-            false,
-        ),
+        (InventoryKind::Unsupported("future".to_owned()), "future", false),
     ] {
-        assert_eq!(
-            settings.uses_libtest_harness(&kind, name),
-            expected,
-            "{kind:?}/{name}"
-        );
+        assert_eq!(settings.uses_libtest_harness(&kind, name), expected, "{kind:?}/{name}");
     }
 }
 
 #[test]
 fn malformed_and_duplicate_manifest_target_settings_fail_closed() {
     let invalid =
-        ManifestTargetSettings::parse(Path::new("invalid/Cargo.toml"), "[lib]\nbench = \"yes\"\n")
-            .unwrap_err();
+        ManifestTargetSettings::parse(Path::new("invalid/Cargo.toml"), "[lib]\nbench = \"yes\"\n").unwrap_err();
     assert!(invalid.contains("must be a boolean"), "{invalid}");
 
     let invalid_harness = ManifestTargetSettings::parse(
@@ -108,10 +91,7 @@ fn malformed_and_duplicate_manifest_target_settings_fail_closed() {
         "[[bench]]\nname = \"benchmark\"\nharness = \"yes\"\n",
     )
     .unwrap_err();
-    assert!(
-        invalid_harness.contains("must be a boolean"),
-        "{invalid_harness}"
-    );
+    assert!(invalid_harness.contains("must be a boolean"), "{invalid_harness}");
 
     let duplicate = ManifestTargetSettings::parse(
         Path::new("duplicate/Cargo.toml"),

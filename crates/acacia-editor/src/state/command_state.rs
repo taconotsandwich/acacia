@@ -218,9 +218,7 @@ impl EditorCommand {
     /// the order they were made.
     pub(super) fn transaction_ids(&self) -> Vec<EditorTransactionId> {
         match self {
-            Self::Group { commands, .. } => {
-                commands.iter().flat_map(Self::transaction_ids).collect()
-            }
+            Self::Group { commands, .. } => commands.iter().flat_map(Self::transaction_ids).collect(),
             _ => vec![self.transaction_id()],
         }
     }
@@ -247,9 +245,7 @@ impl EditorCommand {
             Self::Assets { before, after, .. } => {
                 vec![&mut before.selection, &mut after.selection]
             }
-            Self::Group { commands, .. } => {
-                commands.iter_mut().flat_map(Self::selections_mut).collect()
-            }
+            Self::Group { commands, .. } => commands.iter_mut().flat_map(Self::selections_mut).collect(),
             Self::Tool { .. } | Self::Settings { .. } => Vec::new(),
         }
     }
@@ -257,9 +253,7 @@ impl EditorCommand {
     pub(super) fn undo(&self, state: &mut EditorState) {
         match self {
             Self::Selection {
-                before,
-                before_status,
-                ..
+                before, before_status, ..
             } => state.apply_selection_state(before, before_status),
             Self::Tool { before, .. } => {
                 state.active_tool = state.tools.known(before);
@@ -268,9 +262,7 @@ impl EditorCommand {
                 state.apply_world_state(before);
             }
             Self::TagRename {
-                before,
-                sources_before,
-                ..
+                before, sources_before, ..
             } => {
                 state.node_asset_sources = sources_before.clone();
                 state.apply_world_state(before);
@@ -292,9 +284,7 @@ impl EditorCommand {
     pub(super) fn redo(&self, state: &mut EditorState) {
         match self {
             Self::Selection {
-                after,
-                after_status,
-                ..
+                after, after_status, ..
             } => state.apply_selection_state(after, after_status),
             Self::Tool { after, .. } => {
                 state.active_tool = state.tools.known(after);
@@ -303,9 +293,7 @@ impl EditorCommand {
                 state.apply_world_state(after);
             }
             Self::TagRename {
-                after,
-                sources_after,
-                ..
+                after, sources_after, ..
             } => {
                 state.node_asset_sources = sources_after.clone();
                 state.apply_world_state(after);

@@ -46,5 +46,4 @@ impl BehaviorStep {
         Self::Wait(WaitCondition::Phase(BehaviorPhase::EndOfFrame))
     }
 }
-pub type BehaviorThunk =
-    fn(&mut dyn Any, &mut ScriptCtx<'_>, BehaviorInput) -> Result<BehaviorStep, CallbackStatus>;
+pub type BehaviorThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>, BehaviorInput) -> Result<BehaviorStep, CallbackStatus>;

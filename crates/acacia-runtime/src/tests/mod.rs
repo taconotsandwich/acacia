@@ -44,10 +44,7 @@ use support::*;
 
 fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
     RuntimeConfig {
-        engine_packages: packages
-            .iter()
-            .map(|package| (*package).to_string())
-            .collect(),
+        engine_packages: packages.iter().map(|package| (*package).to_string()).collect(),
         ..RuntimeConfig::default()
     }
 }

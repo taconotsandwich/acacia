@@ -47,16 +47,10 @@ fn report(status: TestStatus) -> TestRunReport {
 
 #[test]
 fn machine_discovery_outputs_round_trip_without_human_text() {
-    let tests = vec![
-        descriptor("movement::walk", &["smoke"]),
-        descriptor("camera::pan", &[]),
-    ];
+    let tests = vec![descriptor("movement::walk", &["smoke"]), descriptor("camera::pan", &[])];
     let mut json = Vec::new();
     output::list(&mut json, OutputFormat::Json, &tests).unwrap();
-    assert_eq!(
-        serde_json::from_slice::<Vec<TestDescriptor>>(&json).unwrap(),
-        tests
-    );
+    assert_eq!(serde_json::from_slice::<Vec<TestDescriptor>>(&json).unwrap(), tests);
     let mut jsonl = Vec::new();
     output::list(&mut jsonl, OutputFormat::Jsonl, &tests).unwrap();
     let decoded = String::from_utf8(jsonl)
@@ -155,12 +149,7 @@ fn canceled_status_cannot_hide_a_cleanup_failure_in_human_output() {
         .failures
         .push(TestFailure::new(FailureKind::Teardown, "cleanup failed"));
     let mut bytes = Vec::new();
-    output::event(
-        &mut bytes,
-        OutputFormat::Human,
-        &TestEvent::Finished { result },
-    )
-    .unwrap();
+    output::event(&mut bytes, OutputFormat::Human, &TestEvent::Finished { result }).unwrap();
     let text = String::from_utf8(bytes).unwrap();
     assert!(text.starts_with("FAIL movement::walk"));
     assert!(text.contains("cleanup failed"));

@@ -1,11 +1,10 @@
 use crate::document::{
-    ModelAnimation, ModelBoneTrack, ModelDocument, ModelInterpolation, ModelKeyframe,
-    ModelMorphTrack,
+    ModelAnimation, ModelBoneTrack, ModelDocument, ModelInterpolation, ModelKeyframe, ModelMorphTrack,
 };
 use acacia_animation3d::clip::ResolvedClipCompression;
 use acacia_animation3d::{
-    AnimationClip3D, AnimationCurve, BoneTrack, ClipCompressionError, ClipCompressionSettings,
-    InterpolationMode, Keyframe, LoopMode, MorphTrack, scoped_morph_target_name,
+    AnimationClip3D, AnimationCurve, BoneTrack, ClipCompressionError, ClipCompressionSettings, InterpolationMode,
+    Keyframe, LoopMode, MorphTrack, scoped_morph_target_name,
 };
 use acacia_core::AssetId;
 
@@ -13,11 +12,7 @@ pub(super) fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> An
     let mut clip = AnimationClip3D::new(skeleton_id, animation.duration, animation.sample_rate);
     clip.tracks = acacia_animation3d::ClipTrackStorage::Resident(acacia_animation3d::ClipTracks {
         bones: animation.bone_tracks.iter().map(build_bone_track).collect(),
-        morphs: animation
-            .morph_tracks
-            .iter()
-            .map(build_morph_track)
-            .collect(),
+        morphs: animation.morph_tracks.iter().map(build_morph_track).collect(),
     });
     clip.loop_mode = if animation.looping {
         LoopMode::Loop
@@ -40,18 +35,16 @@ pub(super) fn resolve_compression(
     let resolved = settings.resolve(bone_names)?;
     resolved.require_tracks(
         |bone| {
-            doc.animations.iter().any(|animation| {
-                animation
-                    .bone_tracks
-                    .iter()
-                    .any(|track| track.bone_index == bone)
-            })
+            doc.animations
+                .iter()
+                .any(|animation| animation.bone_tracks.iter().any(|track| track.bone_index == bone))
         },
         |name| {
             doc.animations.iter().any(|animation| {
-                animation.morph_tracks.iter().any(|track| {
-                    scoped_morph_target_name(track.target_bone_index, &track.target_name) == name
-                })
+                animation
+                    .morph_tracks
+                    .iter()
+                    .any(|track| scoped_morph_target_name(track.target_bone_index, &track.target_name) == name)
             })
         },
     )?;
@@ -80,10 +73,7 @@ fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {
 fn build_morph_track(track: &ModelMorphTrack) -> MorphTrack {
     MorphTrack {
         target_name: scoped_morph_target_name(track.target_bone_index, &track.target_name),
-        weights: AnimationCurve::new(
-            keyframes(&track.weights),
-            interpolation_mode(track.interpolation),
-        ),
+        weights: AnimationCurve::new(keyframes(&track.weights), interpolation_mode(track.interpolation)),
     }
 }
 

@@ -1,8 +1,6 @@
 use acacia_editor::state::{EditorPanelSnapshot, ToolIcon};
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{
-    UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
-};
+use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 
 use crate::{
     collection_elements::CollectionElements,
@@ -57,24 +55,12 @@ impl DeclaredTools {
                         )
                         .flag("builtin", matches!(tool.icon, ToolIcon::Builtin(_)))
                         .flag("asset", !matches!(tool.icon, ToolIcon::Builtin(_)))
-                        .text(
-                            "state",
-                            if snapshot.active_tool == tool.id {
-                                "active"
-                            } else {
-                                ""
-                            },
-                        )
+                        .text("state", if snapshot.active_tool == tool.id { "active" } else { "" })
                         .flag("enabled", !snapshot.play_session_state.is_active())
                 })
                 .collect(),
         );
-        crate::presentation::flag(
-            commands,
-            document,
-            "viewport-has-declared-tools",
-            !tools.is_empty(),
-        );
+        crate::presentation::flag(commands, document, "viewport-has-declared-tools", !tools.is_empty());
         self.icons = tools
             .iter()
             .filter_map(|tool| {
@@ -95,9 +81,7 @@ impl DeclaredTools {
         };
         self.items.retain(commands, |slot, _, _| {
             tools.iter().any(|tool| {
-                slot.strip_prefix("image:")
-                    .or_else(|| slot.strip_prefix("button:"))
-                    == Some(tool.id.as_str())
+                slot.strip_prefix("image:").or_else(|| slot.strip_prefix("button:")) == Some(tool.id.as_str())
             })
         });
         for tool in tools {

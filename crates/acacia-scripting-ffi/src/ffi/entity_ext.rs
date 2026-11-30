@@ -1,9 +1,7 @@
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{
-    read_component, read_world as with_world, write_world as with_world_mut,
-};
+use acacia_scripting_core::ffi::access::{read_component, read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
 
 const RENDER_LAYERS_KEY: &str = "acacia.entity.render_layers";
@@ -13,9 +11,8 @@ const RENDER_LAYERS_KEY: &str = "acacia.entity.render_layers";
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_render_layers(entity: FfiEntity) -> u32 {
     let entity = entity.into();
-    script_commands::overlay_get_value::<u32>(entity, RENDER_LAYERS_KEY).unwrap_or_else(|| {
-        read_component::<acacia_ecs::RenderLayers, _>(entity, |layers| layers.0).unwrap_or(1)
-    })
+    script_commands::overlay_get_value::<u32>(entity, RENDER_LAYERS_KEY)
+        .unwrap_or_else(|| read_component::<acacia_ecs::RenderLayers, _>(entity, |layers| layers.0).unwrap_or(1))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -53,10 +50,7 @@ pub extern "C" fn acacia_entity_set_render_layers(entity: FfiEntity, mask: u32) 
 /// deferred despawn via the command buffer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_destroy_deferred(
-    entity: FfiEntity,
-    delay_seconds: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_destroy_deferred(entity: FfiEntity, delay_seconds: f32) -> StatusCode {
     if delay_seconds > 0.0 {
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);

@@ -25,9 +25,7 @@ pub(super) fn resolve(
             should_cancel,
         )?;
         if !output.status.success() {
-            return Err(error(
-                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-            ));
+            return Err(error(String::from_utf8_lossy(&output.stderr).trim().to_owned()));
         }
         Ok(output.stdout)
     };
@@ -62,16 +60,11 @@ pub(super) fn resolve(
     // enable its optional script dependency. Package IDs and the workspace root
     // still come from the versioned metadata format.
     let mut command = tree_command(project_dir, plugin, &package.id, target, server)?;
-    let tree = String::from_utf8(run(&mut command)?)
-        .map_err(|failure| error(format!("invalid cargo tree: {failure}")))?;
-    let mut packages = tree
-        .lines()
-        .filter_map(|line| line.split_whitespace().next());
+    let tree =
+        String::from_utf8(run(&mut command)?).map_err(|failure| error(format!("invalid cargo tree: {failure}")))?;
+    let mut packages = tree.lines().filter_map(|line| line.split_whitespace().next());
     if packages.next() != Some(plugin.package_name.as_str()) {
-        return Err(error(format!(
-            "Cargo returned no tree for {}",
-            package.name
-        )));
+        return Err(error(format!("Cargo returned no tree for {}", package.name)));
     }
     let scripts = packages.any(|name| name == "acacia-script-rs");
     Ok((scripts, metadata.workspace_root))
@@ -104,8 +97,7 @@ fn tree_command(
     target: &str,
     server: bool,
 ) -> Result<Command, NativePluginError> {
-    let mut command =
-        Command::new(std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo")));
+    let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo")));
     command
         .args([
             "tree",

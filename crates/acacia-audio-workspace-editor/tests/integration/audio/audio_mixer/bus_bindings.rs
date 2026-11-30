@@ -9,8 +9,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlugin,
-    AudioState, AutomationTarget, ParameterKind,
+    AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState,
+    AutomationTarget, ParameterKind,
 };
 use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
@@ -64,9 +64,7 @@ pub(super) fn declare(editor: &mut Documents, name: &str, min: &str, max: &str, 
     editor.type_into(DEFAULT, default);
     editor.click(SET_PARAMETER);
     let shown = format!("{name}: continuous from {min} to {max}, default {default}");
-    editor.settle(&format!("{name} shows"), |editor| {
-        editor.shown(TABLE).contains(&shown)
-    });
+    editor.settle(&format!("{name} shows"), |editor| editor.shown(TABLE).contains(&shown));
 }
 
 pub(super) fn bind_volume(editor: &mut Documents, parameter: &str, bus: &str) {
@@ -77,9 +75,7 @@ pub(super) fn bind_volume(editor: &mut Documents, parameter: &str, bus: &str) {
     editor.type_into(SHAPE, "s_curve");
     editor.click(SET_BINDING);
     let shown = format!("{parameter} drives the volume of {bus}: 0=0, 1=0.5 s_curve");
-    editor.settle("the binding shows", |editor| {
-        editor.shown(TABLE).contains(&shown)
-    });
+    editor.settle("the binding shows", |editor| editor.shown(TABLE).contains(&shown));
 }
 
 pub(super) fn meter(editor: &mut Documents, bus: &str, parameter: &str) {
@@ -88,9 +84,7 @@ pub(super) fn meter(editor: &mut Documents, bus: &str, parameter: &str) {
     editor.type_into(ATTACK, "5");
     editor.click(SET_METER);
     let shown = format!("{bus} feeds {parameter}: attack 5 ms");
-    editor.settle("the meter shows", |editor| {
-        editor.shown(TABLE).contains(&shown)
-    });
+    editor.settle("the meter shows", |editor| editor.shown(TABLE).contains(&shown));
 }
 
 #[test]
@@ -99,18 +93,12 @@ fn the_table_writes_undoes_and_reads_back_from_the_file() {
     let mut editor = bindings_page(BARE);
     declare(&mut editor, "Level", "0", "1", "0.5");
     let parameter_only = editor.disk(MIXER_PATH);
-    assert!(
-        parameter_only.contains("[bus_bindings]"),
-        "{parameter_only}"
-    );
+    assert!(parameter_only.contains("[bus_bindings]"), "{parameter_only}");
     assert!(
         parameter_only.contains("[[bus_bindings.parameters]]"),
         "{parameter_only}"
     );
-    assert!(
-        parameter_only.contains("future_key = \"kept\""),
-        "{parameter_only}"
-    );
+    assert!(parameter_only.contains("future_key = \"kept\""), "{parameter_only}");
 
     bind_volume(&mut editor, "Level", "Music");
     declare(&mut editor, "Loudness", "-60", "0", "-60");
@@ -158,9 +146,7 @@ fn the_table_writes_undoes_and_reads_back_from_the_file() {
     editor.type_into(NAME, "Level");
     editor.click(REMOVE_PARAMETER);
     editor.settle("a parameter in use is refused", |editor| {
-        editor
-            .shown(DIAGNOSTICS)
-            .contains("still drives the volume of Music")
+        editor.shown(DIAGNOSTICS).contains("still drives the volume of Music")
     });
     assert_eq!(editor.disk(MIXER_PATH), whole);
     editor.type_into(ENTRY, "0");
@@ -197,9 +183,7 @@ fn the_page_refuses_a_parameter_that_is_not_global() {
     editor.type_into(MAX, "1");
     editor.click(SET_PARAMETER);
     editor.settle("the instance scope is refused", |editor| {
-        editor
-            .shown(DIAGNOSTICS)
-            .contains("must read a global parameter")
+        editor.shown(DIAGNOSTICS).contains("must read a global parameter")
     });
     editor.type_into(SCOPE, "owner");
     editor.click(SET_PARAMETER);
@@ -211,9 +195,7 @@ fn the_page_refuses_a_parameter_that_is_not_global() {
     editor.type_into(SCOPE, "global");
     editor.click(SET_PARAMETER);
     editor.settle("the global scope is taken", |editor| {
-        editor
-            .shown(TABLE)
-            .contains("Level: continuous from 0 to 1")
+        editor.shown(TABLE).contains("Level: continuous from 0 to 1")
     });
     assert_eq!(editor.shown(DIAGNOSTICS), "");
     let written = editor.disk(MIXER_PATH);
@@ -233,9 +215,7 @@ fn a_file_binding_a_parameter_that_is_not_global_says_so_and_stays() {
     editor.type_into(MAX, "1");
     editor.click(SET_PARAMETER);
     editor.settle("the edit is refused", |editor| {
-        editor
-            .shown(DIAGNOSTICS)
-            .contains("must read a global parameter")
+        editor.shown(DIAGNOSTICS).contains("must read a global parameter")
     });
     assert_eq!(editor.disk(MIXER_PATH), SCOPED);
     editor.stop();
@@ -275,9 +255,7 @@ fn a_global_the_project_s_events_declare_differently_is_an_error() {
     editor.type_into(DEFAULT, "0");
     editor.click(SET_PARAMETER);
     editor.settle("the same definition is taken", |editor| {
-        editor
-            .shown(TABLE)
-            .contains("Level: continuous from 0 to 2")
+        editor.shown(TABLE).contains("Level: continuous from 0 to 2")
     });
     assert_eq!(editor.shown(DIAGNOSTICS), "");
     editor.stop();
@@ -298,12 +276,7 @@ impl MixSource for Running {
             sequence: 0,
             runtime: 0,
             received_at: Instant::now(),
-            snapshot: Box::new(AudioInspection::capture(
-                &audio.0,
-                &audio.1,
-                Some(&audio.2),
-                None,
-            )),
+            snapshot: Box::new(AudioInspection::capture(&audio.0, &audio.1, Some(&audio.2), None)),
         }))
     }
 
@@ -361,9 +334,7 @@ fn the_game_takes_the_table_and_its_refusal_shows_as_an_error() {
     });
     editor.click(CHECK);
     editor.settle("the game reads the table", |editor| {
-        editor
-            .shown(LIVE)
-            .contains("Level drives the volume of Music")
+        editor.shown(LIVE).contains("Level drives the volume of Music")
     });
     assert_eq!(editor.shown(DIAGNOSTICS), "");
 

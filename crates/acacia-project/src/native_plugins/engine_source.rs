@@ -85,11 +85,7 @@ impl EngineSource {
         self.require_editor(&Self::editor_root()?, &acacia_engine_identity::compiled())
     }
 
-    fn require_editor(
-        &self,
-        editor_root: &Path,
-        compiled: &EngineBuildIdentity,
-    ) -> Result<(), String> {
+    fn require_editor(&self, editor_root: &Path, compiled: &EngineBuildIdentity) -> Result<(), String> {
         capture::require_unchanged(&self.root, &self.identity)?;
         let editor = capture::from_source(editor_root)?;
         if &editor != compiled {
@@ -100,16 +96,9 @@ impl EngineSource {
         }
         // A dirty checkout only identifies that one directory. Equal Git commit
         // IDs cannot establish that two independently edited trees are identical.
-        let same_tree = self
-            .root
-            .canonicalize()
-            .map_err(|error| error.to_string())?
-            == editor_root
-                .canonicalize()
-                .map_err(|error| error.to_string())?;
-        if self.identity != editor
-            || (!same_tree && (self.identity.is_dirty() || editor.is_dirty()))
-        {
+        let same_tree = self.root.canonicalize().map_err(|error| error.to_string())?
+            == editor_root.canonicalize().map_err(|error| error.to_string())?;
+        if self.identity != editor || (!same_tree && (self.identity.is_dirty() || editor.is_dirty())) {
             return Err(format!(
                 "project scripts use engine {} at {} (dirty: {}), but the editor uses {} at {} (dirty: {}). Use an editor built from the project's pinned engine, or update the project's Cargo dependencies explicitly; native scripts were not built",
                 self.identity.commit(),
@@ -171,9 +160,7 @@ fn resolve_script_graph(
     refresh_cargo_lock(engine_lock, &probe)?;
     let target = match options.target {
         Some(target) => target.to_owned(),
-        None => {
-            super::rustc_host_target(deadline, should_cancel).map_err(|error| error.to_string())?
-        }
+        None => super::rustc_host_target(deadline, should_cancel).map_err(|error| error.to_string())?,
     };
     let mut command = metadata_command(engine_root, &probe, &target, options.server)?;
     let output = acacia_process_supervisor::run_captured(
@@ -183,7 +170,11 @@ fn resolve_script_graph(
         should_cancel,
     )?;
     if !output.status.success() {
-        return Err(format!("could not resolve the project's Rust script dependencies before selecting its engine: {}", String::from_utf8_lossy(&output.stderr).trim()).into());
+        return Err(format!(
+            "could not resolve the project's Rust script dependencies before selecting its engine: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )
+        .into());
     }
     serde_json::from_slice(&output.stdout)
         .map_err(|error| format!("invalid project script cargo metadata: {error}").into())
@@ -194,10 +185,7 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
         .resolve
         .as_ref()
         .ok_or("Cargo returned no script dependency graph")?;
-    let root = graph
-        .root
-        .clone()
-        .ok_or("Cargo returned no script resolution root")?;
+    let root = graph.root.clone().ok_or("Cargo returned no script resolution root")?;
     let mut reached = HashSet::<PackageId>::new();
     let mut pending = vec![root];
     while let Some(id) = pending.pop() {
@@ -208,11 +196,7 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
             pending.extend(
                 node.deps
                     .iter()
-                    .filter(|edge| {
-                        edge.dep_kinds
-                            .iter()
-                            .any(|kind| kind.kind == DependencyKind::Normal)
-                    })
+                    .filter(|edge| edge.dep_kinds.iter().any(|kind| kind.kind == DependencyKind::Normal))
                     .map(|edge| edge.pkg.clone()),
             );
         }
@@ -250,9 +234,7 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
     }
     let selected = selected.unwrap_or_else(|| editor.to_path_buf());
     for package in packages {
-        let relative = PathBuf::from("crates")
-            .join(package.name.as_str())
-            .join("Cargo.toml");
+        let relative = PathBuf::from("crates").join(package.name.as_str()).join("Cargo.toml");
         if !editor.join(&relative).is_file() {
             continue;
         }
@@ -278,13 +260,7 @@ fn metadata_command(
 ) -> Result<Command, PlayImageBuildError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     command
-        .args([
-            "metadata",
-            "--format-version",
-            "1",
-            "--filter-platform",
-            target,
-        ])
+        .args(["metadata", "--format-version", "1", "--filter-platform", target])
         .arg("--manifest-path")
         .arg(probe.join("Cargo.toml"))
         .current_dir(probe)

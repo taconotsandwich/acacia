@@ -4,12 +4,11 @@
 //! would be.
 
 use acacia_script_rs::editor::{
-    EDITOR_DECLARATIONS, EditorAssetAction, EditorCommand, EditorDeclaration,
-    EditorDeclarationKind, EditorGizmoDrawer, EditorHook, EditorMenuItem, EditorNodeCreation,
-    EditorOverlay, EditorSettingsPage, EditorShortcut, GizmoTarget, GizmoType, draw_gizmo,
-    editor_window, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
-    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
-    settings_page, shortcut,
+    EDITOR_DECLARATIONS, EditorAssetAction, EditorCommand, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer,
+    EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorSettingsPage, EditorShortcut, GizmoTarget,
+    GizmoType, draw_gizmo, editor_window, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
+    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page,
+    shortcut,
 };
 
 use super::crate_name;
@@ -121,35 +120,22 @@ fn editor_window_attributes_declare_options_and_defaults() {
             Multiple,
             PALETTE_OPENS,
         ),
-        (
-            "tests.window.notes",
-            "NotesWindow",
-            "General",
-            "Right",
-            Single,
-            &[],
-        ),
+        ("tests.window.notes", "NotesWindow", "General", "Right", Single, &[]),
     ] {
-        assert!(
-            EDITOR_DECLARATIONS.contains(&declared(EditorDeclarationKind::Window(
-                acacia_script_rs::editor::EditorWindow {
-                    id,
-                    title,
-                    category,
-                    default_dock_area: dock,
-                    instances,
-                    opens,
-                }
-            )))
-        );
+        assert!(EDITOR_DECLARATIONS.contains(&declared(EditorDeclarationKind::Window(
+            acacia_script_rs::editor::EditorWindow {
+                id,
+                title,
+                category,
+                default_dock_area: dock,
+                instances,
+                opens,
+            }
+        ))));
     }
 }
 
-fn command(
-    id: &'static str,
-    display_name: &'static str,
-    category: &'static str,
-) -> EditorDeclaration {
+fn command(id: &'static str, display_name: &'static str, category: &'static str) -> EditorDeclaration {
     declared(EditorDeclarationKind::Command(EditorCommand {
         id,
         display_name,
@@ -178,10 +164,7 @@ fn hook_attributes_declare_each_hook_kind() {
         hook("exitingPlayMode", "exiting_play_mode", 0),
         hook("enteringEditMode", "entering_edit_mode", 0),
     ] {
-        assert!(
-            EDITOR_DECLARATIONS.contains(&expected),
-            "missing {expected:?}"
-        );
+        assert!(EDITOR_DECLARATIONS.contains(&expected), "missing {expected:?}");
     }
 }
 
@@ -200,21 +183,14 @@ fn menu_item_declares_a_command_and_the_entry_that_invokes_it() {
             context: None,
         })),
     ] {
-        assert!(
-            EDITOR_DECLARATIONS.contains(&expected),
-            "missing {expected:?}"
-        );
+        assert!(EDITOR_DECLARATIONS.contains(&expected), "missing {expected:?}");
     }
 }
 
 #[test]
 fn assets_and_create_menu_items_lower_to_an_asset_action_and_a_create_entry() {
     for expected in [
-        command(
-            "menu:Assets/Reimport Textures",
-            "Reimport Textures",
-            "Assets",
-        ),
+        command("menu:Assets/Reimport Textures", "Reimport Textures", "Assets"),
         declared(EditorDeclarationKind::AssetAction(EditorAssetAction {
             id: "menu:Assets/Reimport Textures",
             menu_path: "Assets/Reimport Textures",
@@ -237,10 +213,7 @@ fn assets_and_create_menu_items_lower_to_an_asset_action_and_a_create_entry() {
             command_id: Some("menu:Create/Acme/Spawner"),
         })),
     ] {
-        assert!(
-            EDITOR_DECLARATIONS.contains(&expected),
-            "missing {expected:?}"
-        );
+        assert!(EDITOR_DECLARATIONS.contains(&expected), "missing {expected:?}");
     }
     assert!(!EDITOR_DECLARATIONS.iter().any(|declaration| matches!(
         declaration.kind,
@@ -259,10 +232,7 @@ fn shortcut_declares_a_command_and_its_chord_in_one_window() {
             context: Some("acme.palette"),
         })),
     ] {
-        assert!(
-            EDITOR_DECLARATIONS.contains(&expected),
-            "missing {expected:?}"
-        );
+        assert!(EDITOR_DECLARATIONS.contains(&expected), "missing {expected:?}");
     }
 }
 
@@ -277,10 +247,7 @@ fn draw_gizmo_declares_a_drawer_for_the_script_in_the_states_it_names() {
             selected: true,
             not_selected,
         }));
-        assert!(
-            EDITOR_DECLARATIONS.contains(&expected),
-            "missing {expected:?}"
-        );
+        assert!(EDITOR_DECLARATIONS.contains(&expected), "missing {expected:?}");
     }
     assert!((GizmoType::SELECTED | GizmoType::NOT_SELECTED).contains(GizmoType::NOT_SELECTED));
     assert!(!GizmoType::SELECTED.contains(GizmoType::NOT_SELECTED));

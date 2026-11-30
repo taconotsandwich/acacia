@@ -41,8 +41,7 @@ fn flat_tile_produces_flat_heightfield() {
     // about `heights.len() == 5` still hold; the
     // collision-resolution downsample is covered by its own
     // dedicated tests below.
-    let collider =
-        create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 5);
+    let collider = create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 5);
     match collider {
         Collider3D::Heightfield { heights, scale } => {
             assert_eq!(heights.len(), 5);
@@ -61,8 +60,7 @@ fn flat_tile_produces_flat_heightfield() {
 #[test]
 fn ramp_tile_produces_increasing_x_heights() {
     let tile = ramp_tile_r16(5);
-    let collider =
-        create_terrain_collider(&tile, 100.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 5);
+    let collider = create_terrain_collider(&tile, 100.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 5);
     let Collider3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
@@ -83,8 +81,7 @@ fn ramp_tile_produces_increasing_x_heights() {
 fn hole_vertex_becomes_sentinel() {
     let mut tile = build_tile(4, HeightmapFormat::R16Unorm);
     tile.hole_mask.set_hole(2, 1, true).unwrap();
-    let collider =
-        create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 4);
+    let collider = create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 4);
     let Collider3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
@@ -105,8 +102,7 @@ fn all_holes_produces_all_sentinel_heights_without_panic() {
             tile.hole_mask.set_hole(x, y, true).unwrap();
         }
     }
-    let collider =
-        create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 8);
+    let collider = create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 8);
     let Collider3D::Heightfield { heights, scale } = collider else {
         panic!("expected Heightfield");
     };
@@ -166,8 +162,7 @@ fn minimum_one_by_one_tile_produces_single_height() {
         detail_density: Vec::new(),
         normal_map: Vec::new(),
     };
-    let collider =
-        create_terrain_collider(&tile, 64.0, (-10.0, 10.0), HeightmapFormat::R16Unorm, 1);
+    let collider = create_terrain_collider(&tile, 64.0, (-10.0, 10.0), HeightmapFormat::R16Unorm, 1);
     let Collider3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
@@ -222,8 +217,7 @@ fn terrain_collider_marker_is_zero_sized_and_eq() {
 #[test]
 fn collision_resolution_zero_uses_half_heightmap_res() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
-    let collider =
-        create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 0);
+    let collider = create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 0);
     let Collider3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
@@ -237,8 +231,7 @@ fn collision_resolution_zero_uses_half_heightmap_res() {
 #[test]
 fn collision_resolution_uses_explicit_value() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
-    let collider =
-        create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
+    let collider = create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
     let Collider3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
@@ -252,13 +245,7 @@ fn collision_resolution_uses_explicit_value() {
 #[test]
 fn collision_resolution_clamped_to_heightmap_res() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
-    let collider = create_terrain_collider(
-        &tile,
-        256.0,
-        (-50.0, 500.0),
-        HeightmapFormat::R16Unorm,
-        1024,
-    );
+    let collider = create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 1024);
     let Collider3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
@@ -275,8 +262,7 @@ fn collision_resolution_clamped_to_heightmap_res() {
 #[test]
 fn collision_resolution_preserves_world_extent() {
     let tile = build_tile(64, HeightmapFormat::R16Unorm);
-    let collider =
-        create_terrain_collider(&tile, 64.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
+    let collider = create_terrain_collider(&tile, 64.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
     let Collider3D::Heightfield { heights, scale } = collider else {
         panic!("expected Heightfield");
     };
@@ -314,8 +300,7 @@ fn resolve_collision_resolution_covers_every_branch() {
 #[test]
 fn collision_resolution_downsample_keeps_origin_vertex() {
     let tile = ramp_tile_r16(64);
-    let collider =
-        create_terrain_collider(&tile, 256.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 16);
+    let collider = create_terrain_collider(&tile, 256.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 16);
     let Collider3D::Heightfield { heights, .. } = collider else {
         panic!("expected Heightfield");
     };
@@ -515,10 +500,7 @@ fn stale_rebuild_latch_is_cleared_when_tile_data_unresolvable() {
     handle.set_loading();
     handle.set_loaded(build_tile(4, HeightmapFormat::R16Unorm));
     handle.set_missing();
-    assert!(
-        handle.get().is_none(),
-        "fixture invariant: handle.get() must be None",
-    );
+    assert!(handle.get().is_none(), "fixture invariant: handle.get() must be None",);
 
     // The tile carries the marker (a prior tick installed the
     // collider) AND the latch (the upload system flushed a

@@ -58,9 +58,7 @@ impl Input {
     /// a file is watched through its directory.
     fn watched(&self) -> Option<(&Path, RecursiveMode)> {
         match self {
-            Self::File(path) => path
-                .parent()
-                .map(|parent| (parent, RecursiveMode::NonRecursive)),
+            Self::File(path) => path.parent().map(|parent| (parent, RecursiveMode::NonRecursive)),
             Self::Tree(path) => Some((path, RecursiveMode::Recursive)),
         }
     }
@@ -68,11 +66,9 @@ impl Input {
     fn covers(&self, path: &Path) -> bool {
         match self {
             Self::File(file) => path == file,
-            Self::Tree(tree) => path.strip_prefix(tree).is_ok_and(|inside| {
-                !inside
-                    .components()
-                    .any(|part| is_generated(part.as_os_str()))
-            }),
+            Self::Tree(tree) => path
+                .strip_prefix(tree)
+                .is_ok_and(|inside| !inside.components().any(|part| is_generated(part.as_os_str()))),
         }
     }
 }
@@ -80,9 +76,8 @@ impl Input {
 /// Hidden files and the output tools leave beside the sources, which a build
 /// writes itself and which would otherwise run it again forever.
 fn is_generated(name: &std::ffi::OsStr) -> bool {
-    name.to_str().is_some_and(|name| {
-        name.starts_with('.') || matches!(name, "bin" | "obj" | "target" | "caches")
-    })
+    name.to_str()
+        .is_some_and(|name| name.starts_with('.') || matches!(name, "bin" | "obj" | "target" | "caches"))
 }
 
 /// What a command working on the project at `project` reads.
@@ -122,17 +117,12 @@ pub fn rerun_on_change(inputs: &[Input]) -> Result<(), CliError> {
     )
 }
 
-fn run_until_stopped(
-    command: impl Fn() -> Command,
-    inputs: &[Input],
-    stop: &AtomicBool,
-) -> Result<(), CliError> {
+fn run_until_stopped(command: impl Fn() -> Command, inputs: &[Input], stop: &AtomicBool) -> Result<(), CliError> {
     let inputs = inputs
         .iter()
         .map(Input::canonicalized)
         .collect::<std::io::Result<Vec<_>>>()?;
-    let watch_error =
-        |error: notify::Error| CliError::Other(format!("cannot watch files: {error}"));
+    let watch_error = |error: notify::Error| CliError::Other(format!("cannot watch files: {error}"));
     let mut watcher = EventWatcher::new(QUIET).map_err(watch_error)?;
     for (path, mode) in inputs.iter().filter_map(Input::watched) {
         watcher.watch(path, mode).map_err(watch_error)?;

@@ -1,19 +1,17 @@
 use crate::graph_authoring::{
-    GraphAuthoringError, GraphEditOutcome, GraphEditorSession, GraphEditorSnapshot,
-    GraphEnumOption, GraphImportState, GraphNodeCreateOption,
+    GraphAuthoringError, GraphEditOutcome, GraphEditorSession, GraphEditorSnapshot, GraphEnumOption, GraphImportState,
+    GraphNodeCreateOption,
 };
 use crate::project;
 use acacia_api_desc::DescriptorKey;
 use acacia_editor::EditorHistoryReplay;
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewSubject,
-    SessionDomain,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewSubject, SessionDomain,
 };
 use acacia_editor::state::AssetLifecycleState;
 use acacia_graph::{
-    CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint, GraphNode,
-    GraphTransaction, GraphTransactionError, GraphValue, NodeId, PortCapacity, PortDirection,
-    PortId, descriptor,
+    CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint, GraphNode, GraphTransaction,
+    GraphTransactionError, GraphValue, NodeId, PortCapacity, PortDirection, PortId, descriptor,
 };
 use schemas::GraphConnectionProposal;
 use std::borrow::{Borrow, BorrowMut};
@@ -46,19 +44,13 @@ struct GraphDomain {
 }
 
 impl SessionDomain for GraphDomain {
-    fn project(
-        &self,
-        session: &EditorSession,
-        snapshot: &mut acacia_editor::state::EditorPanelSnapshot,
-    ) {
+    fn project(&self, session: &EditorSession, snapshot: &mut acacia_editor::state::EditorPanelSnapshot) {
         let graphs = session.graphs();
-        snapshot
-            .extensions
-            .insert(crate::snapshot::GraphPanelSnapshot {
-                graph_editor: graphs.graph_snapshot(),
-                graph_node_create_options: graphs.graph_node_create_options(),
-                graph_templates: graphs.graph_templates(),
-            });
+        snapshot.extensions.insert(crate::snapshot::GraphPanelSnapshot {
+            graph_editor: graphs.graph_snapshot(),
+            graph_node_create_options: graphs.graph_node_create_options(),
+            graph_templates: graphs.graph_templates(),
+        });
     }
 
     fn reset_project(&mut self) -> bool {
@@ -100,10 +92,7 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     fn graph(&self) -> &GraphDomain {
         self.editor().domain::<GraphDomain>().unwrap_or(&self.empty)
     }
-    pub fn open_graph_document(
-        &self,
-        asset: acacia_core::AssetId,
-    ) -> Option<&acacia_graph::GraphDocument> {
+    pub fn open_graph_document(&self, asset: acacia_core::AssetId) -> Option<&acacia_graph::GraphDocument> {
         self.graph()
             .session
             .as_ref()

@@ -33,16 +33,10 @@ fn scheduled_service_runs_on_its_owner_and_shutdown_cancels_the_deadline() {
     .unwrap();
     drop(requests);
     events.send(std::time::Duration::from_millis(10)).unwrap();
-    observed
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .unwrap();
+    observed.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
     events.send(std::time::Duration::from_secs(3600)).unwrap();
     drop(owner);
-    assert!(
-        observed
-            .recv_timeout(std::time::Duration::from_secs(1))
-            .is_err()
-    );
+    assert!(observed.recv_timeout(std::time::Duration::from_secs(1)).is_err());
     assert!(events.send(std::time::Duration::ZERO).is_err());
 }
 
@@ -73,12 +67,7 @@ fn event_service_keeps_handling_notifications_after_its_request_sender_is_droppe
     .unwrap();
     drop(requests);
     send_event.send(42u32).unwrap();
-    assert_eq!(
-        observed
-            .recv_timeout(std::time::Duration::from_secs(5))
-            .unwrap(),
-        42
-    );
+    assert_eq!(observed.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 42);
     drop(owner);
     assert!(send_event.send(0).is_err());
 }
@@ -126,13 +115,11 @@ fn failed_startup_preserves_structured_memory_budget_errors() {
     let result = ThreadOwner::spawn_event_service(
         "test-budget-admission",
         || {
-            Err::<((), (), crossbeam_channel::Receiver<()>), _>(
-                acacia_audio_core::AudioError::MemoryBudget {
-                    category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
-                    requested: 4096,
-                    available: 1024,
-                },
-            )
+            Err::<((), (), crossbeam_channel::Receiver<()>), _>(acacia_audio_core::AudioError::MemoryBudget {
+                category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
+                requested: 4096,
+                available: 1024,
+            })
         },
         |_: &mut (), (): ()| {},
         |_, _: Option<()>| None,
@@ -150,10 +137,7 @@ fn failed_startup_preserves_structured_memory_budget_errors() {
 
 #[test]
 fn service_requests_preserve_thread_bound_state_across_a_failed_operation() {
-    type Request = (
-        bool,
-        std::sync::mpsc::SyncSender<Result<usize, &'static str>>,
-    );
+    type Request = (bool, std::sync::mpsc::SyncSender<Result<usize, &'static str>>);
     let dropped = Arc::new(AtomicBool::new(false));
     let observed = dropped.clone();
     let (owner, thread, requests) = ThreadOwner::spawn_service(
@@ -189,9 +173,7 @@ fn service_requests_preserve_thread_bound_state_across_a_failed_operation() {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
         requests.send((succeed, reply)).unwrap();
         assert_eq!(
-            response
-                .recv_timeout(std::time::Duration::from_secs(5))
-                .unwrap(),
+            response.recv_timeout(std::time::Duration::from_secs(5)).unwrap(),
             expected
         );
     }

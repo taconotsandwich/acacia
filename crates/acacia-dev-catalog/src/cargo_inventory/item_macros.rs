@@ -10,9 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_module_files::{
-    DeclaredModule, ModuleContext, hidden_wiring, included_file, is_ident, macro_attributes,
-};
+use acacia_module_files::{DeclaredModule, ModuleContext, hidden_wiring, included_file, is_ident, macro_attributes};
 use cargo_metadata::Metadata;
 use syn::{
     Item, Macro,
@@ -175,11 +173,7 @@ impl<'a> ItemMacros<'a> {
     /// with the crate it was read from. An unqualified name in a library's
     /// rule resolves where the expansion lands or in the library, so both
     /// count; `crate` names the invoking crate and `$crate` the defining one.
-    fn resolve(
-        &self,
-        origin: &Origin,
-        segments: &[String],
-    ) -> Result<Vec<(Origin, Macro)>, String> {
+    fn resolve(&self, origin: &Origin, segments: &[String]) -> Result<Vec<(Origin, Macro)>, String> {
         let (crates, name) = match segments {
             [name] => {
                 let mut crates = vec![None];
@@ -188,9 +182,7 @@ impl<'a> ItemMacros<'a> {
             }
             [first, name] if first == "crate" => (vec![None], name),
             [first, name] if first == "$crate" => (vec![origin.clone()], name),
-            [first, name] if self.libraries.0.contains_key(first) => {
-                (vec![Some(first.clone())], name)
-            }
+            [first, name] if self.libraries.0.contains_key(first) => (vec![Some(first.clone())], name),
             _ => return Ok(Vec::new()),
         };
         let mut resolved = Vec::new();
@@ -224,21 +216,11 @@ impl<'a> ItemMacros<'a> {
 fn crate_definitions(root: &Path) -> Result<Definitions, String> {
     let mut found = Definitions::new();
     let source = parse_source(root)?;
-    collect(
-        root,
-        &ModuleContext::mod_rs(root),
-        &source.items,
-        &mut found,
-    )?;
+    collect(root, &ModuleContext::mod_rs(root), &source.items, &mut found)?;
     Ok(found)
 }
 
-fn collect(
-    file: &Path,
-    context: &ModuleContext,
-    items: &[Item],
-    found: &mut Definitions,
-) -> Result<(), String> {
+fn collect(file: &Path, context: &ModuleContext, items: &[Item], found: &mut Definitions) -> Result<(), String> {
     for item in items {
         match item {
             Item::Macro(item) if is_ident(&item.mac.path, "macro_rules") => {
@@ -252,12 +234,7 @@ fn collect(
             Item::Macro(item) => {
                 if let Some((_, included)) = included_file(file, &item.mac) {
                     let source = parse_source(&included)?;
-                    collect(
-                        &included,
-                        &ModuleContext::mod_rs(&included),
-                        &source.items,
-                        found,
-                    )?;
+                    collect(&included, &ModuleContext::mod_rs(&included), &source.items, found)?;
                 }
             }
             Item::Mod(module) => {
@@ -286,10 +263,7 @@ fn collect(
 fn is_standard_macro(segments: &[String]) -> bool {
     match segments {
         [name] => STANDARD_MACROS.contains(&name.as_str()),
-        [root, name] => {
-            matches!(root.as_str(), "std" | "core" | "alloc")
-                && STANDARD_MACROS.contains(&name.as_str())
-        }
+        [root, name] => matches!(root.as_str(), "std" | "core" | "alloc") && STANDARD_MACROS.contains(&name.as_str()),
         _ => false,
     }
 }
@@ -324,10 +298,7 @@ fn declares_module(mut cursor: Cursor<'_>) -> bool {
         }
         if let Some((ident, after)) = cursor.ident()
             && ident == "mod"
-            && (after.ident().is_some()
-                || after
-                    .punct()
-                    .is_some_and(|(punct, _)| punct.as_char() == '$'))
+            && (after.ident().is_some() || after.punct().is_some_and(|(punct, _)| punct.as_char() == '$'))
         {
             return true;
         }

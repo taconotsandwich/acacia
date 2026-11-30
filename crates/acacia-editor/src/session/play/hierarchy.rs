@@ -1,9 +1,7 @@
 use uuid::Uuid;
 
 use super::PlayDomain;
-use crate::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-};
+use crate::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use crate::state::ConsoleEntry;
 
 impl PlayDomain {
@@ -51,10 +49,7 @@ impl EditorSession {
         }
     }
 
-    pub(in crate::session) fn duplicate_play_nodes(
-        &mut self,
-        ids: &[&str],
-    ) -> (EditorCommandResult, Vec<String>) {
+    pub(in crate::session) fn duplicate_play_nodes(&mut self, ids: &[&str]) -> (EditorCommandResult, Vec<String>) {
         let ids = match node_ids(ids) {
             Ok(ids) => ids,
             Err(error) => return (self.play_hierarchy_failed("Duplicate", error), Vec::new()),
@@ -75,11 +70,7 @@ impl EditorSession {
         }
     }
 
-    fn play_hierarchy_applied(
-        &mut self,
-        message: &str,
-        selected: &[String],
-    ) -> EditorCommandResult {
+    fn play_hierarchy_applied(&mut self, message: &str, selected: &[String]) -> EditorCommandResult {
         let running = match self.play.refresh_world() {
             Ok(_) => self.play.live_nodes().unwrap_or_default(),
             Err(error) => {
@@ -87,9 +78,7 @@ impl EditorSession {
                 Default::default()
             }
         };
-        self.workspace
-            .state
-            .set_running_node_selection(selected, &running);
+        self.workspace.state.set_running_node_selection(selected, &running);
         self.reconcile_presentation_selection();
         EditorCommandResult::succeeded(message, "world nodes", hierarchy_refresh())
     }

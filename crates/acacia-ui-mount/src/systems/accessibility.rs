@@ -15,9 +15,8 @@ use std::collections::BTreeMap;
 use acacia_ecs::World;
 use acacia_ui_api::UiElementId;
 use acacia_window::{
-    WindowAccessibility, WindowAccessibilityActions, WindowAccessibilityNode,
-    WindowAccessibilityNodeId, WindowAccessibilityRole, WindowAccessibilityTree,
-    WindowAccessibilityValue, WindowId,
+    WindowAccessibility, WindowAccessibilityActions, WindowAccessibilityNode, WindowAccessibilityNodeId,
+    WindowAccessibilityRole, WindowAccessibilityTree, WindowAccessibilityValue, WindowId,
 };
 
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
@@ -61,11 +60,7 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
 
 /// A window with nothing on it yet: the root a reader lands on.
 fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccessibilityTree {
-    let (width, height) = frame_context
-        .window_sizes
-        .get(&window)
-        .copied()
-        .unwrap_or((0.0, 0.0));
+    let (width, height) = frame_context.window_sizes.get(&window).copied().unwrap_or((0.0, 0.0));
     let scale = frame_context.window_scale(window);
     WindowAccessibilityTree {
         root: Some(WINDOW_ROOT),
@@ -92,11 +87,7 @@ fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccess
 }
 
 /// Hang one canvas's semantics under the window root, placed on the window.
-fn append_canvas(
-    out: &mut WindowAccessibilityTree,
-    state: &MountedUiInstance,
-    frame_context: &UiFrameContext,
-) {
+fn append_canvas(out: &mut WindowAccessibilityTree, state: &MountedUiInstance, frame_context: &UiFrameContext) {
     let semantics = state.semantics();
     let Some(root) = semantics.root else {
         return;

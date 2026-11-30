@@ -31,9 +31,7 @@ impl SerializedVideoEncoder {
             Some(options) => context.open_as_with(codec, options)?,
             None => context.open_as(codec)?,
         };
-        Ok(Self {
-            encoder: Some(encoder),
-        })
+        Ok(Self { encoder: Some(encoder) })
     }
 
     fn encoder(&self) -> &ff::encoder::Video {
@@ -77,9 +75,7 @@ impl Drop for SerializedVideoEncoder {
 }
 
 fn lifecycle_guard() -> MutexGuard<'static, ()> {
-    AV1_ENCODER_LIFECYCLE
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+    AV1_ENCODER_LIFECYCLE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]

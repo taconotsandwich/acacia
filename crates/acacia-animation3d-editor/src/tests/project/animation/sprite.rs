@@ -26,27 +26,15 @@ fn sprite_animation_clip_asset_exposes_engine_clip_section() {
 
     let clip_rows = animation_clip_inspector_fields(&project_dir, "assets/sprites/idle.acaciadata");
     assert_eq!(
-        clip_rows
-            .iter()
-            .find(|field| field.name == "Status")
-            .unwrap()
-            .value,
+        clip_rows.iter().find(|field| field.name == "Status").unwrap().value,
         "Sprite clip"
     );
     assert_eq!(
-        clip_rows
-            .iter()
-            .find(|field| field.name == "Frames")
-            .unwrap()
-            .value,
+        clip_rows.iter().find(|field| field.name == "Frames").unwrap().value,
         "2"
     );
     assert_eq!(
-        clip_rows
-            .iter()
-            .find(|field| field.name == "Duration")
-            .unwrap()
-            .value,
+        clip_rows.iter().find(|field| field.name == "Duration").unwrap().value,
         "0.375 s"
     );
     assert_eq!(
@@ -57,9 +45,11 @@ fn sprite_animation_clip_asset_exposes_engine_clip_section() {
             .value,
         "0"
     );
-    assert!(clip_rows.iter().any(|field| {
-        field.name == "Frame 1" && field.value == "assets/sprites/hero.png#sprite/idle1 (0.25 s)"
-    }));
+    assert!(
+        clip_rows
+            .iter()
+            .any(|field| { field.name == "Frame 1" && field.value == "assets/sprites/hero.png#sprite/idle1 (0.25 s)" })
+    );
 }
 
 #[test]
@@ -113,10 +103,7 @@ fn selected_animation_view_opens_sprite_animation_clip_frames() {
     assert_eq!(view.lanes[0].group, "SpriteRenderer");
     assert_eq!(view.lanes[0].name, "Sprite");
     assert_eq!(view.lanes[0].keys.len(), 2);
-    assert_eq!(
-        view.lanes[0].keys[0].source,
-        "assets/sprites/hero.png#sprite/idle0"
-    );
+    assert_eq!(view.lanes[0].keys[0].source, "assets/sprites/hero.png#sprite/idle0");
     assert_eq!(view.lanes[0].keys[0].value, "idle0");
     assert_eq!(view.lanes[0].keys[0].time, 0.0);
     assert_eq!(view.lanes[0].keys[1].time, 0.125);
@@ -151,19 +138,15 @@ fn sprite_animation_clip_sample_rate_edit_rewrites_all_frame_durations() {
     .unwrap();
     let mut registry = AssetRegistry::new();
     let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
-        .register_imported_source(
-            &mut registry,
-            relative_path,
-            SPRITE_ANIMATION_CLIP_DATA_TYPE,
-        )
+        .register_imported_source(&mut registry, relative_path, SPRITE_ANIMATION_CLIP_DATA_TYPE)
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
     state.set_assets(load_asset_registry(&service, &project_dir).unwrap());
     state.select_asset(&asset_id);
 
-    let operation = sprite_animation_clip_set_sample_rate(&service, &mut state, &asset_id, "10")
-        .expect("edit clip fps");
+    let operation =
+        sprite_animation_clip_set_sample_rate(&service, &mut state, &asset_id, "10").expect("edit clip fps");
 
     assert!(operation.has_effect());
     let text = std::fs::read_to_string(&source).unwrap();
@@ -201,11 +184,7 @@ fn sprite_animation_clip_key_duration_edit_rewrites_frame_table() {
     .unwrap();
     let mut registry = AssetRegistry::new();
     let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
-        .register_imported_source(
-            &mut registry,
-            relative_path,
-            SPRITE_ANIMATION_CLIP_DATA_TYPE,
-        )
+        .register_imported_source(&mut registry, relative_path, SPRITE_ANIMATION_CLIP_DATA_TYPE)
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
@@ -213,8 +192,7 @@ fn sprite_animation_clip_key_duration_edit_rewrites_frame_table() {
     state.select_asset(&asset_id);
 
     let operation =
-        sprite_animation_clip_set_key_duration(&service, &mut state, &asset_id, 1, "0.25")
-            .expect("edit key duration");
+        sprite_animation_clip_set_key_duration(&service, &mut state, &asset_id, 1, "0.25").expect("edit key duration");
 
     assert!(operation.has_effect());
     let text = std::fs::read_to_string(&source).unwrap();
@@ -249,35 +227,18 @@ fn sprite_animation_clip_timing_edits_reject_invalid_values() {
     .unwrap();
     let mut registry = AssetRegistry::new();
     let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
-        .register_imported_source(
-            &mut registry,
-            relative_path,
-            SPRITE_ANIMATION_CLIP_DATA_TYPE,
-        )
+        .register_imported_source(&mut registry, relative_path, SPRITE_ANIMATION_CLIP_DATA_TYPE)
         .unwrap()
         .to_string();
     write_test_registry(&project_dir, &registry);
     state.set_assets(load_asset_registry(&service, &project_dir).unwrap());
 
-    let fps_err =
-        sprite_animation_clip_set_sample_rate(&service, &mut state, &asset_id, "0").unwrap_err();
-    assert!(matches!(
-        fps_err,
-        EditorProjectError::InvalidAnimationClipEdit(_)
-    ));
-    let key_err = sprite_animation_clip_set_key_duration(&service, &mut state, &asset_id, 4, "0.1")
-        .unwrap_err();
-    assert!(matches!(
-        key_err,
-        EditorProjectError::InvalidAnimationClipEdit(_)
-    ));
-    let duration_err =
-        sprite_animation_clip_set_key_duration(&service, &mut state, &asset_id, 0, "-1")
-            .unwrap_err();
-    assert!(matches!(
-        duration_err,
-        EditorProjectError::InvalidAnimationClipEdit(_)
-    ));
+    let fps_err = sprite_animation_clip_set_sample_rate(&service, &mut state, &asset_id, "0").unwrap_err();
+    assert!(matches!(fps_err, EditorProjectError::InvalidAnimationClipEdit(_)));
+    let key_err = sprite_animation_clip_set_key_duration(&service, &mut state, &asset_id, 4, "0.1").unwrap_err();
+    assert!(matches!(key_err, EditorProjectError::InvalidAnimationClipEdit(_)));
+    let duration_err = sprite_animation_clip_set_key_duration(&service, &mut state, &asset_id, 0, "-1").unwrap_err();
+    assert!(matches!(duration_err, EditorProjectError::InvalidAnimationClipEdit(_)));
 }
 
 #[test]
@@ -322,10 +283,8 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
         acacia_binary::Value::String("idle-clip".to_string()),
     );
     let mut node = Node::new_with_dimension("goblin-node", "goblin_24153", NodeDimension::D2);
-    node.components.insert(
-        "Animator2D".to_string(),
-        acacia_binary::Value::Table(animator),
-    );
+    node.components
+        .insert("Animator2D".to_string(), acacia_binary::Value::Table(animator));
     state.set_nodes(vec![node]);
     state.select_node("goblin-node");
 
@@ -359,10 +318,8 @@ fn selected_animation_view_reports_missing_animator2d_clip_asset() {
         acacia_binary::Value::String("missing-clip".to_string()),
     );
     let mut node = Node::new_with_dimension("goblin-node", "goblin_24153", NodeDimension::D2);
-    node.components.insert(
-        "Animator2D".to_string(),
-        acacia_binary::Value::Table(animator),
-    );
+    node.components
+        .insert("Animator2D".to_string(), acacia_binary::Value::Table(animator));
     state.set_nodes(vec![node]);
     state.select_node("goblin-node");
 

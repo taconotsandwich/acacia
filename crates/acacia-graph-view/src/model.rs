@@ -4,8 +4,8 @@ use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    GraphViewEdgeId, GraphViewElementId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,
-    GraphViewNoteId, GraphViewPortId, GraphViewVariableId,
+    GraphViewEdgeId, GraphViewElementId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId, GraphViewNoteId,
+    GraphViewPortId, GraphViewVariableId,
 };
 
 /// A display-safe descriptor copied into the baked runtime view.
@@ -413,9 +413,7 @@ impl GraphView {
                 .port(id)
                 .map(|(node, port)| GraphViewElementRef::Port { node, port }),
             GraphViewElementId::Edge(id) => self.edge(id).map(GraphViewElementRef::Edge),
-            GraphViewElementId::Variable(id) => {
-                self.variable(id).map(GraphViewElementRef::Variable)
-            }
+            GraphViewElementId::Variable(id) => self.variable(id).map(GraphViewElementRef::Variable),
             GraphViewElementId::Group(id) => self.group(id).map(GraphViewElementRef::Group),
             GraphViewElementId::Note(id) => self.note(id).map(GraphViewElementRef::Note),
         }
@@ -423,11 +421,8 @@ impl GraphView {
 
     pub fn elements(&self) -> impl Iterator<Item = GraphViewElementRef<'_>> {
         let nodes = self.nodes.iter().flat_map(|node| {
-            std::iter::once(GraphViewElementRef::Node(node)).chain(
-                node.ports
-                    .iter()
-                    .map(|port| GraphViewElementRef::Port { node, port }),
-            )
+            std::iter::once(GraphViewElementRef::Node(node))
+                .chain(node.ports.iter().map(|port| GraphViewElementRef::Port { node, port }))
         });
         nodes
             .chain(self.edges.iter().map(GraphViewElementRef::Edge))
@@ -442,12 +437,7 @@ impl GraphView {
         for node in &self.nodes {
             include_rect(
                 &mut bounds,
-                [
-                    node.position[0],
-                    node.position[1],
-                    node.size[0],
-                    node.size[1],
-                ],
+                [node.position[0], node.position[1], node.size[0], node.size[1]],
             );
         }
         for group in &self.groups {
@@ -456,12 +446,7 @@ impl GraphView {
         for note in &self.notes {
             include_rect(
                 &mut bounds,
-                [
-                    note.position[0],
-                    note.position[1],
-                    note.size[0],
-                    note.size[1],
-                ],
+                [note.position[0], note.position[1], note.size[0], note.size[1]],
             );
         }
         bounds

@@ -111,8 +111,7 @@ impl TweenEase {
                 let p = f64::from(*period);
                 let phase = (1.0 / a).asin();
                 let elastic = |t: f64| {
-                    -a * 2.0_f64.powf(10.0 * (t - 1.0))
-                        * ((t - 1.0) * core::f64::consts::TAU / p - phase).sin()
+                    -a * 2.0_f64.powf(10.0 * (t - 1.0)) * ((t - 1.0) * core::f64::consts::TAU / p - phase).sin()
                 };
                 (match direction {
                     Direction::In => elastic(t),

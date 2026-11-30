@@ -44,8 +44,7 @@ fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slo
             h.tick();
         }
         assert!(h.events.cancel_transition(id).unwrap());
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         assert_eq!(operations.allocations, 0);
         assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
         assert_eq!(
@@ -60,13 +59,12 @@ fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slo
         );
         assert_eq!(h.audio.voice_pool.virtual_count(), 2);
         let mut output = [0.0; 512];
-        let operations =
-            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                while let Ok(command) = h.receiver.try_recv() {
-                    h.engine.apply_command(command).unwrap();
-                }
-                h.engine.render(&mut output, 256, 2, 48_000);
-            });
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            while let Ok(command) = h.receiver.try_recv() {
+                h.engine.apply_command(command).unwrap();
+            }
+            h.engine.render(&mut output, 256, 2, 48_000);
+        });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         for value in output {
             super::super::layer_seek::level(value, 2.0);
@@ -202,11 +200,7 @@ fn a_committed_fade_wins_even_when_cancellation_was_requested_before_the_game_up
         h.tick();
         assert_eq!(phase(&h, id), TransitionPhase::Started);
         assert_eq!(
-            h.events
-                .transition_status(id)
-                .unwrap()
-                .unwrap()
-                .start_sample,
+            h.events.transition_status(id).unwrap().unwrap().start_sample,
             Some(24_000)
         );
     }
@@ -239,13 +233,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
     assert!(h.events.cancel_transition(id).unwrap());
     h.tick();
     assert_eq!(phase(&h, id), TransitionPhase::Scheduled);
-    assert!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .cancellation_requested
-    );
+    assert!(h.events.transition_status(id).unwrap().unwrap().cancellation_requested);
     assert_eq!(h.audio.voice_pool.virtual_count(), 2);
     assert!(
         h.audio
@@ -260,13 +248,7 @@ fn stealing_a_destination_cancels_it_when_cancellation_cannot_restore_capacity()
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(h.audio.voice_pool.virtual_count(), 1);
     assert_eq!(h.audio.voice_state(unrelated), VoiceState::Playing);
-    assert!(
-        !h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .cancellation_requested
-    );
+    assert!(!h.events.transition_status(id).unwrap().unwrap().cancellation_requested);
 }
 
 #[test]
@@ -295,23 +277,11 @@ fn a_cancellation_retries_when_voice_capacity_becomes_available() {
         .unwrap();
     assert!(h.events.cancel_transition(id).unwrap());
     h.tick();
-    assert!(
-        h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .cancellation_requested
-    );
+    assert!(h.events.transition_status(id).unwrap().unwrap().cancellation_requested);
     h.audio.stop(unrelated, Fade::NONE).unwrap();
     h.tick();
     assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
-    assert!(
-        !h.events
-            .transition_status(id)
-            .unwrap()
-            .unwrap()
-            .cancellation_requested
-    );
+    assert!(!h.events.transition_status(id).unwrap().unwrap().cancellation_requested);
     for value in h.render(256) {
         super::super::layer_seek::level(value, 2.0);
     }

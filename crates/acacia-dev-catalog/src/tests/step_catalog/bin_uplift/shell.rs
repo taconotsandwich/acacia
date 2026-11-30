@@ -241,15 +241,10 @@ impl Shell {
     /// Records the function `name() { body }` defined at `at`, if one is.
     /// Returns the index after its body.
     fn define(&mut self, tokens: &[Token], at: usize) -> Option<usize> {
-        let (Some(Token::Word(name)), Some(Token::Close)) = (tokens.get(at), tokens.get(at + 1))
-        else {
+        let (Some(Token::Word(name)), Some(Token::Close)) = (tokens.get(at), tokens.get(at + 1)) else {
             return None;
         };
-        let open = at
-            + 2
-            + tokens[at + 2..]
-                .iter()
-                .position(|token| *token != Token::End)?;
+        let open = at + 2 + tokens[at + 2..].iter().position(|token| *token != Token::End)?;
         if tokens[open] != Token::Word("{".to_owned()) {
             return None;
         }
@@ -260,8 +255,7 @@ impl Shell {
                 Token::Word(word) if word == "}" => {
                     depth -= 1;
                     if depth == 0 {
-                        self.functions
-                            .insert(name.clone(), tokens[open + 1..close].to_vec());
+                        self.functions.insert(name.clone(), tokens[open + 1..close].to_vec());
                         return Some(close + 1);
                     }
                 }
@@ -275,9 +269,7 @@ impl Shell {
     /// when the word is not known, each of which may then not run. Returns
     /// the index after `esac`.
     fn case(&mut self, tokens: &[Token], at: usize, certain: bool) -> Result<usize, String> {
-        let (Some(Token::Word(subject)), Some(Token::Word(keyword))) =
-            (tokens.get(at + 1), tokens.get(at + 2))
-        else {
+        let (Some(Token::Word(subject)), Some(Token::Word(keyword))) = (tokens.get(at + 1), tokens.get(at + 2)) else {
             return Err("a `case` without a word and `in`".to_owned());
         };
         if keyword != "in" {
@@ -337,12 +329,7 @@ impl Shell {
     /// Runs one command, after the keywords that open or close the `if`s,
     /// loops and groups `nesting` counts, which runs whenever the script
     /// does when `certain`. Returns whether it `exec`s a program.
-    fn command(
-        &mut self,
-        words: &[String],
-        nesting: &mut usize,
-        certain: bool,
-    ) -> Result<bool, String> {
+    fn command(&mut self, words: &[String], nesting: &mut usize, certain: bool) -> Result<bool, String> {
         let mut words = words;
         let mut exec = false;
         // Keywords and prefixes that start the command after them.
@@ -454,17 +441,16 @@ fn tokens(text: &str) -> Result<Vec<Token>, String> {
     let mut word = String::new();
     let mut in_word = false;
     let mut redirect = false;
-    let flush =
-        |tokens: &mut Vec<Token>, word: &mut String, in_word: &mut bool, redirect: &mut bool| {
-            if *in_word {
-                if !*redirect {
-                    tokens.push(Token::Word(std::mem::take(word)));
-                }
-                word.clear();
-                *in_word = false;
-                *redirect = false;
+    let flush = |tokens: &mut Vec<Token>, word: &mut String, in_word: &mut bool, redirect: &mut bool| {
+        if *in_word {
+            if !*redirect {
+                tokens.push(Token::Word(std::mem::take(word)));
             }
-        };
+            word.clear();
+            *in_word = false;
+            *redirect = false;
+        }
+    };
     while let Some(character) = chars.next() {
         match character {
             '\\' => match chars.next() {

@@ -7,10 +7,7 @@ use acacia_audio_core::{AudioError, BusId};
 /// Bus wall time per processing block, exclusive and inclusive of upstream work.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_mixer_get_bus_cost(
-    bus: u32,
-    out: Out<'_, FfiAudioBusCpuCost>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_mixer_get_bus_cost(bus: u32, out: Out<'_, FfiAudioBusCpuCost>) -> StatusCode {
     let result = super::mixer::read(|mixer| {
         let cost = mixer
             .bus(BusId(bus))

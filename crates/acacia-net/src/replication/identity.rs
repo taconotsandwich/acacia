@@ -5,8 +5,7 @@ use crate::authority::NetworkOwner;
 use crate::core::net::{ConnectionId, NetworkSession};
 
 use super::{
-    NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeRole,
-    ReplicationBridgeSession,
+    NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeRole, ReplicationBridgeSession,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -25,11 +24,7 @@ pub trait NetworkScriptExt {
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity>;
     fn network_entity(&self, id: NetworkEntityId) -> Option<Entity>;
     fn network_peer_ready(&self, peer: ConnectionId) -> bool;
-    fn set_network_owner(
-        &self,
-        entity: Entity,
-        owner: Option<ConnectionId>,
-    ) -> Result<(), NetworkIdentityError>;
+    fn set_network_owner(&self, entity: Entity, owner: Option<ConnectionId>) -> Result<(), NetworkIdentityError>;
     fn disconnect_network_peer(&self, peer: ConnectionId) -> Result<(), NetworkIdentityError>;
 }
 
@@ -59,8 +54,7 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
             .attachment_identity(entity, component);
         self.resource::<super::ScriptInputProgress>()?.read(
             self.resource::<ReplicationBridgeSession>().as_deref()?,
-            self.resource::<super::EcsIrReplicationStatus>()
-                .as_deref()?,
+            self.resource::<super::EcsIrReplicationStatus>().as_deref()?,
             self.network_identity(entity)?,
             script_type,
             attachment.map(|attachment| (entity, attachment)),
@@ -72,8 +66,7 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
             self.resource::<ReplicationBridgeSession>().as_deref()?,
             self.resource::<super::EcsIrReplicationStatus>().as_deref(),
             self.resource::<super::NetworkClock>().as_deref(),
-            self.resource::<acacia_script_time::time::TimeResource>()
-                .as_deref(),
+            self.resource::<acacia_script_time::time::TimeResource>().as_deref(),
             peer,
         )
     }
@@ -87,11 +80,7 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
         .filter(|entity| self.is_alive(*entity))
     }
 
-    fn set_network_owner(
-        &self,
-        entity: Entity,
-        owner: Option<ConnectionId>,
-    ) -> Result<(), NetworkIdentityError> {
+    fn set_network_owner(&self, entity: Entity, owner: Option<ConnectionId>) -> Result<(), NetworkIdentityError> {
         let generation = validate_owner_change(
             self.is_alive(entity),
             self.resource::<ReplicationBridgeSession>().as_deref(),
@@ -114,11 +103,10 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
     }
 
     fn network_peer_ready(&self, peer: ConnectionId) -> bool {
-        self.resource::<ReplicationBridgeSession>()
-            .is_some_and(|bridge| {
-                self.resource::<super::EcsIrReplicationStatus>()
-                    .is_some_and(|status| status.current_peer_ready(&bridge, peer))
-            })
+        self.resource::<ReplicationBridgeSession>().is_some_and(|bridge| {
+            self.resource::<super::EcsIrReplicationStatus>()
+                .is_some_and(|status| status.current_peer_ready(&bridge, peer))
+        })
     }
 
     fn network_identity(&self, entity: Entity) -> Option<NetworkIdentity> {
@@ -153,9 +141,7 @@ pub fn network_identity(world: &World, entity: Entity) -> Option<NetworkIdentity
         })?;
     Some(NetworkIdentity {
         network_id,
-        owner: world
-            .get_component::<NetworkOwner>(entity)
-            .map(|owner| owner.0),
+        owner: world.get_component::<NetworkOwner>(entity).map(|owner| owner.0),
     })
 }
 
@@ -178,9 +164,7 @@ pub fn set_network_owner(
     owner: Option<ConnectionId>,
 ) -> Result<(), NetworkIdentityError> {
     validate_world_owner_change(world, entity, owner)?;
-    let previous = world
-        .get_component::<NetworkOwner>(entity)
-        .map(|owner| owner.0);
+    let previous = world.get_component::<NetworkOwner>(entity).map(|owner| owner.0);
     if previous != owner
         && let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>()
     {
@@ -196,10 +180,7 @@ pub fn set_network_owner(
 }
 
 /// Close one client connection on the authority; a peer that is not connected is ignored.
-pub fn disconnect_network_peer(
-    world: &World,
-    peer: ConnectionId,
-) -> Result<(), NetworkIdentityError> {
+pub fn disconnect_network_peer(world: &World, peer: ConnectionId) -> Result<(), NetworkIdentityError> {
     let (_, connected) = validate_world_peer_disconnect(world, peer)?;
     if !connected {
         return Ok(());
@@ -231,10 +212,7 @@ pub(crate) fn validate_world_peer_disconnect(
     world: &World,
     peer: ConnectionId,
 ) -> Result<(u64, bool), NetworkIdentityError> {
-    validate_peer_disconnect(
-        world.get_resource::<ReplicationBridgeSession>().as_deref(),
-        peer,
-    )
+    validate_peer_disconnect(world.get_resource::<ReplicationBridgeSession>().as_deref(), peer)
 }
 
 fn validate_owner_change(

@@ -71,10 +71,7 @@ fn map_error_ref(error: &PersistenceError) -> StatusCode {
 ///
 /// Every non-null pointer in `keys` and `values` points to a NUL-terminated
 /// string that stays valid and unmutated for the call.
-unsafe fn read_metadata(
-    keys: &[*const u8],
-    values: &[*const u8],
-) -> Result<BTreeMap<String, String>, StatusCode> {
+unsafe fn read_metadata(keys: &[*const u8], values: &[*const u8]) -> Result<BTreeMap<String, String>, StatusCode> {
     let mut metadata = BTreeMap::new();
     for (&key_ptr, &value_ptr) in keys.iter().zip(values) {
         // SAFETY: C# passes each metadata key as null or a NUL-terminated
@@ -91,11 +88,7 @@ unsafe fn read_metadata(
 
 /// Reports the length of `bytes` through `out_written` and copies them into
 /// `out` when they all fit. A shorter `out` is a size query and gets nothing.
-fn write_output(
-    bytes: &[u8],
-    out: &mut [MaybeUninit<u8>],
-    out_written: Out<'_, u32>,
-) -> StatusCode {
+fn write_output(bytes: &[u8], out: &mut [MaybeUninit<u8>], out_written: Out<'_, u32>) -> StatusCode {
     if out_written.is_null() {
         return report("out_written", ArgError::Null { len: None });
     }
@@ -105,19 +98,15 @@ fn write_output(
 
 mod async_ops;
 pub use async_ops::{
-    acacia_save_async_dispose, acacia_save_async_is_complete, acacia_save_async_take,
-    acacia_save_delete_async, acacia_save_exists_async, acacia_save_list_slots_async,
-    acacia_save_read_async, acacia_save_write_async,
+    acacia_save_async_dispose, acacia_save_async_is_complete, acacia_save_async_take, acacia_save_delete_async,
+    acacia_save_exists_async, acacia_save_list_slots_async, acacia_save_read_async, acacia_save_write_async,
 };
 
 mod options;
 pub use options::{acacia_options_load, acacia_options_reset, acacia_options_save};
 
 mod slots;
-pub use slots::{
-    acacia_save_delete, acacia_save_exists, acacia_save_list_slots, acacia_save_read,
-    acacia_save_write,
-};
+pub use slots::{acacia_save_delete, acacia_save_exists, acacia_save_list_slots, acacia_save_read, acacia_save_write};
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]
@@ -147,8 +136,6 @@ acacia_scripting_core::domain_ffi_exports! {
 
 pub fn register() {
     struct Persistence;
-    acacia_scripting_ffi::package_hooks::register_administrative_reset_hook::<Persistence>(
-        reset_administrative_state,
-    );
+    acacia_scripting_ffi::package_hooks::register_administrative_reset_hook::<Persistence>(reset_administrative_state);
     retain_domain_ffi_exports();
 }

@@ -19,9 +19,7 @@ use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawLi
 use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
 use crate::gpu_buffers::UiGpuBuffers;
 use crate::gradient::UiGradientRamps;
-use crate::instance::{
-    UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiTextInstance,
-};
+use crate::instance::{UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiTextInstance};
 use crate::layer::{UiEffect, ui_layer_view_end};
 use crate::pipeline::{UiPipelineRes, UiPipelines};
 
@@ -186,10 +184,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         return;
     };
     if draw_list.batches.is_empty() && layer_plans.is_empty() {
-        resources
-            .borrow_mut::<crate::UiImageMetrics>()
-            .unwrap()
-            .clear();
+        resources.borrow_mut::<crate::UiImageMetrics>().unwrap().clear();
         return;
     }
     let Some(gpu) = resources.borrow::<acacia_gpu::GpuDevice>() else {
@@ -204,9 +199,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     let Some(mut atlas) = resources.borrow_mut::<GlyphAtlas>() else {
         return;
     };
-    let mut upload_scratch = resources
-        .borrow_mut::<UiGpuUploadScratch>()
-        .expect("inserted above");
+    let mut upload_scratch = resources.borrow_mut::<UiGpuUploadScratch>().expect("inserted above");
     let upload_scratch = &mut *upload_scratch;
     ui_image_sources_into(
         &draw_list,
@@ -243,9 +236,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         // Packages offer their own frames here, after the pipeline exists and
         // after retired sources lost their textures, so a frame never lands in
         // a bind group belonging to a dead layout or a dead element.
-        if let (Some(dynamic_sources), Some(frame_pumps)) =
-            (dynamic_sources.as_deref(), frame_pumps.as_deref())
-        {
+        if let (Some(dynamic_sources), Some(frame_pumps)) = (dynamic_sources.as_deref(), frame_pumps.as_deref()) {
             let mut sink = UiDynamicFrameSink::new(gpu, pipeline_res, dynamic_sources, gpu_buffers);
             for pump in frame_pumps.pumps() {
                 pump(world, &mut sink);
@@ -293,12 +284,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             &mut upload_scratch.resolved_images,
             &mut upload_scratch.sample_transforms,
         );
-        batch_pixel_grids_into(
-            world,
-            draw_list,
-            &layer_plans,
-            &mut upload_scratch.pixel_grids,
-        );
+        batch_pixel_grids_into(world, draw_list, &layer_plans, &mut upload_scratch.pixel_grids);
         resources
             .borrow_mut::<crate::UiImageMetrics>()
             .unwrap()
@@ -321,10 +307,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         gpu_buffers.upload_path_vertices(gpu, pipeline_res, &draw_list.path_vertices)?;
         gpu_buffers.upload_text_instances(gpu, &upload_scratch.resolved_text_instances)?;
         gpu_buffers.upload_image_instances(gpu, image_instances)?;
-        gradient_gpu_instances_into(
-            &draw_list.gradient_instances,
-            &mut upload_scratch.gradient_instances,
-        );
+        gradient_gpu_instances_into(&draw_list.gradient_instances, &mut upload_scratch.gradient_instances);
         gpu_buffers.upload_gradient_instances(gpu, &upload_scratch.gradient_instances)?;
         gpu_buffers.upload_clip_masks(gpu, &draw_list.clips)?;
 
@@ -351,11 +334,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
 /// -- and it is gathered here beside them, so a mask arrives resolved by the
 /// same asset server and measured by the same code as any other image, and a
 /// dynamic source used as a mask needs no path of its own.
-fn ui_image_sources_into(
-    draw_list: &UiDrawList,
-    sources: &mut Vec<UiImageSource>,
-    seen: &mut HashSet<UiImageSource>,
-) {
+fn ui_image_sources_into(draw_list: &UiDrawList, sources: &mut Vec<UiImageSource>, seen: &mut HashSet<UiImageSource>) {
     sources.clear();
     seen.clear();
     for batch in &draw_list.batches {

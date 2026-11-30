@@ -1,16 +1,15 @@
 use std::time::Duration;
 
 use acacia_validation::{
-    EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleClass, OracleId,
-    OracleIndependence, RequirementCriticality, RequirementId, RunProvenance,
+    EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleClass, OracleId, OracleIndependence,
+    RequirementCriticality, RequirementId, RunProvenance,
 };
 
 use crate::{
-    ArtifactLogicalPath, ArtifactMediaType, ClockControl, ExecutionTarget, FixtureSourceKind,
-    GherkinScenarioId, InstalledClockControl, InstalledRandomnessControl, RandomnessControl,
-    ScenarioAdapter, ScenarioArtifactId, ScenarioCapability, ScenarioCaseId, ScenarioExecutionId,
-    ScenarioReviewStatus, ScenarioStepKind, ScenarioStepPhase, ScenarioTeardownFailure,
-    ScenarioTeardownNotStartedKind, ScenarioTeardownObservation, ScenarioTeardownPhase,
+    ArtifactLogicalPath, ArtifactMediaType, ClockControl, ExecutionTarget, FixtureSourceKind, GherkinScenarioId,
+    InstalledClockControl, InstalledRandomnessControl, RandomnessControl, ScenarioAdapter, ScenarioArtifactId,
+    ScenarioCapability, ScenarioCaseId, ScenarioExecutionId, ScenarioReviewStatus, ScenarioStepKind, ScenarioStepPhase,
+    ScenarioTeardownFailure, ScenarioTeardownNotStartedKind, ScenarioTeardownObservation, ScenarioTeardownPhase,
     ScenarioTeardownPhaseReport,
 };
 
@@ -18,9 +17,9 @@ use super::{
     document::{WireBinding, WireCompletion, WireRun, WireSubject},
     scalar::{WireAdapter, WireDeclaredClock, WireDeclaredRandomness, WireReviewStatus},
     scenario::{
-        WireDeclaredControls, WireInstalledAdapter, WireInstalledClock, WireInstalledRandomness,
-        WireScenarioAuthority, WireScenarioBody, WireScenarioExecution, WireScenarioMetadata,
-        WireScenarioOutcome, WireScenarioSkip, WireTeardown, WireTeardownNotStartedReason,
+        WireDeclaredControls, WireInstalledAdapter, WireInstalledClock, WireInstalledRandomness, WireScenarioAuthority,
+        WireScenarioBody, WireScenarioExecution, WireScenarioMetadata, WireScenarioOutcome, WireScenarioSkip,
+        WireTeardown, WireTeardownNotStartedReason,
     },
 };
 
@@ -36,8 +35,7 @@ pub(crate) use capability::QualificationCapabilityDecision;
 pub(crate) use control::{QualificationMutationSource, QualificationNegativeControl};
 pub(crate) use failure::QualificationScenarioFailure;
 pub(crate) use observation::{
-    QualificationObservationContract, QualificationRawObservation,
-    QualificationValidatedObservation,
+    QualificationObservationContract, QualificationRawObservation, QualificationValidatedObservation,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -256,8 +254,7 @@ impl AutomatedQualificationProjection {
                 .iter()
                 .map(|failure| {
                     Ok(QualificationRunFailure {
-                        code: crate::HarnessContractCode::parse(&failure.code)
-                            .map_err(|error| error.to_string())?,
+                        code: crate::HarnessContractCode::parse(&failure.code).map_err(|error| error.to_string())?,
                         diagnostic: failure.diagnostic.clone(),
                     })
                 })
@@ -303,10 +300,7 @@ impl AutomatedQualificationProjection {
     }
 }
 
-fn scenario(
-    digest: &EvidenceDigest,
-    body: &WireScenarioBody,
-) -> Result<QualificationScenario, String> {
+fn scenario(digest: &EvidenceDigest, body: &WireScenarioBody) -> Result<QualificationScenario, String> {
     Ok(QualificationScenario {
         scenario_digest: digest.clone(),
         metadata: metadata(&body.metadata)?,
@@ -319,10 +313,7 @@ fn scenario(
 
 fn metadata(value: &WireScenarioMetadata) -> Result<QualificationScenarioMetadata, String> {
     Ok(QualificationScenarioMetadata {
-        execution_id: execution_id(
-            &value.execution.scenario_id,
-            value.execution.case_id.as_deref(),
-        )?,
+        execution_id: execution_id(&value.execution.scenario_id, value.execution.case_id.as_deref())?,
         case_row_ordinal: value.case_row_ordinal,
         reviewed_source_path: value.reviewed_source_path.clone(),
         source_line: value.source_line,
@@ -361,9 +352,7 @@ fn authority(value: &WireScenarioAuthority) -> Result<QualificationScenarioAutho
     })
 }
 
-fn declared_controls(
-    value: &WireDeclaredControls,
-) -> Result<QualificationDeclaredControls, String> {
+fn declared_controls(value: &WireDeclaredControls) -> Result<QualificationDeclaredControls, String> {
     Ok(QualificationDeclaredControls {
         clock: declared_clock(value.clock)?,
         randomness: match value.randomness {
@@ -371,27 +360,14 @@ fn declared_controls(
             WireDeclaredRandomness::Seed(seed) => RandomnessControl::Seed(seed),
         },
         adapters: value.adapters.iter().copied().map(adapter).collect(),
-        capabilities: value
-            .capabilities
-            .iter()
-            .copied()
-            .map(capability::capability)
-            .collect(),
+        capabilities: value.capabilities.iter().copied().map(capability::capability).collect(),
     })
 }
 
 fn execution(value: &WireScenarioExecution) -> Result<QualificationScenarioExecution, String> {
     Ok(QualificationScenarioExecution {
-        installed_adapters: value
-            .installed_adapters
-            .iter()
-            .map(installed_adapter)
-            .collect(),
-        capability_decisions: value
-            .capability_decisions
-            .iter()
-            .map(capability::decision)
-            .collect(),
+        installed_adapters: value.installed_adapters.iter().map(installed_adapter).collect(),
+        capability_decisions: value.capability_decisions.iter().map(capability::decision).collect(),
         raw_observations: value
             .raw_observations
             .iter()
@@ -402,11 +378,7 @@ fn execution(value: &WireScenarioExecution) -> Result<QualificationScenarioExecu
             .iter()
             .map(observation::validated)
             .collect::<Result<_, _>>()?,
-        artifacts: value
-            .artifacts
-            .iter()
-            .map(artifact)
-            .collect::<Result<_, _>>()?,
+        artifacts: value.artifacts.iter().map(artifact).collect::<Result<_, _>>()?,
         negative_controls: value
             .negative_controls
             .iter()
@@ -430,9 +402,7 @@ fn installed_adapter(value: &WireInstalledAdapter) -> QualificationInstalledAdap
         adapter: adapter(value.adapter),
         clock: match value.clock {
             WireInstalledClock::None => InstalledClockControl::None,
-            WireInstalledClock::FixedSeconds { seconds_bits } => {
-                InstalledClockControl::FixedSeconds { seconds_bits }
-            }
+            WireInstalledClock::FixedSeconds { seconds_bits } => InstalledClockControl::FixedSeconds { seconds_bits },
             WireInstalledClock::Wall => InstalledClockControl::Wall,
         },
         randomness: match value.randomness {
@@ -488,18 +458,12 @@ fn teardown(value: &WireTeardown) -> Result<QualificationTeardown, String> {
             capability_decisions,
         } => QualificationTeardown::NotStarted {
             reason: teardown_not_started(*reason),
-            capability_decisions: capability_decisions
-                .iter()
-                .map(capability::decision)
-                .collect(),
+            capability_decisions: capability_decisions.iter().map(capability::decision).collect(),
         },
     })
 }
 
-pub(super) fn execution_id(
-    scenario_id: &str,
-    case_id: Option<&str>,
-) -> Result<ScenarioExecutionId, String> {
+pub(super) fn execution_id(scenario_id: &str, case_id: Option<&str>) -> Result<ScenarioExecutionId, String> {
     let scenario_id = GherkinScenarioId::parse(scenario_id).map_err(|error| error.to_string())?;
     Ok(match case_id {
         Some(case_id) => ScenarioExecutionId::outline(
@@ -513,12 +477,9 @@ pub(super) fn execution_id(
 fn declared_clock(value: WireDeclaredClock) -> Result<ClockControl, String> {
     Ok(match value {
         WireDeclaredClock::None => ClockControl::None,
-        WireDeclaredClock::Fixed {
-            numerator,
-            denominator,
-        } => ClockControl::Fixed(crate::FixedTimestep::parse(&format!(
-            "{numerator}/{denominator}"
-        ))?),
+        WireDeclaredClock::Fixed { numerator, denominator } => {
+            ClockControl::Fixed(crate::FixedTimestep::parse(&format!("{numerator}/{denominator}"))?)
+        }
         WireDeclaredClock::Wall => ClockControl::Wall,
     })
 }
@@ -575,15 +536,9 @@ pub(super) fn teardown_phase(value: &str) -> Result<ScenarioTeardownPhase, Strin
 
 fn teardown_not_started(value: WireTeardownNotStartedReason) -> ScenarioTeardownNotStartedKind {
     match value {
-        WireTeardownNotStartedReason::CapabilityUnavailable => {
-            ScenarioTeardownNotStartedKind::CapabilityUnavailable
-        }
-        WireTeardownNotStartedReason::CapabilityFailed => {
-            ScenarioTeardownNotStartedKind::CapabilityFailed
-        }
-        WireTeardownNotStartedReason::HarnessFailed => {
-            ScenarioTeardownNotStartedKind::HarnessFailed
-        }
+        WireTeardownNotStartedReason::CapabilityUnavailable => ScenarioTeardownNotStartedKind::CapabilityUnavailable,
+        WireTeardownNotStartedReason::CapabilityFailed => ScenarioTeardownNotStartedKind::CapabilityFailed,
+        WireTeardownNotStartedReason::HarnessFailed => ScenarioTeardownNotStartedKind::HarnessFailed,
         WireTeardownNotStartedReason::Disputed => ScenarioTeardownNotStartedKind::Disputed,
         WireTeardownNotStartedReason::Manual => ScenarioTeardownNotStartedKind::Manual,
     }

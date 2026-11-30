@@ -14,16 +14,13 @@ impl ImportPreparationControl {
         let operation = std::time::Instant::now()
             .checked_add(timeout)
             .expect("validated import timeout fits an instant");
-        self.deadline
-            .map_or(operation, |build| build.min(operation))
+        self.deadline.map_or(operation, |build| build.min(operation))
     }
 
     pub(crate) fn check(&self) -> Result<(), acacia_process_supervisor::ProcessRunError> {
-        acacia_process_supervisor::check_cancellation(
-            "prepare project importers",
-            self.deadline,
-            &|| self.canceled.load(std::sync::atomic::Ordering::Acquire),
-        )
+        acacia_process_supervisor::check_cancellation("prepare project importers", self.deadline, &|| {
+            self.canceled.load(std::sync::atomic::Ordering::Acquire)
+        })
     }
 }
 
@@ -61,14 +58,7 @@ impl ProjectImportService {
         registry_validation_mode: RegistryValidationMode,
         control: ImportPreparationControl,
     ) -> Result<Self, ImportFailure> {
-        Self::open_with_managed_importers(
-            project_root,
-            role,
-            target,
-            registry_validation_mode,
-            control,
-            None,
-        )
+        Self::open_with_managed_importers(project_root, role, target, registry_validation_mode, control, None)
     }
 
     pub fn open_with_managed_importers(

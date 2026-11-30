@@ -49,10 +49,7 @@ impl Kernel {
             }
         }
         let mass: f64 = bins.values().sum();
-        assert!(
-            (mass - 1.0).abs() <= 1e-11,
-            "independent truncated kernel mass {mass}"
-        );
+        assert!((mass - 1.0).abs() <= 1e-11, "independent truncated kernel mass {mass}");
         Self {
             taps: bins.into_iter().map(|((x, y), w)| (x, y, w)).collect(),
         }

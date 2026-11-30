@@ -80,10 +80,7 @@ struct TestEvent {
 /// refused with the last error set.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_test_world_device_frame(
-    json_ptr: *const u8,
-    json_len: i32,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_input_test_world_device_frame(json_ptr: *const u8, json_len: i32) -> StatusCode {
     // SAFETY: C# passes `json_ptr` as `json_len` readable UTF-8 bytes.
     let json = match unsafe { utf8(json_ptr, json_len) } {
         Ok(json) => json,
@@ -140,14 +137,11 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(
     let provider = DisplayProvider {
         inner: provider,
         metadata: frame.devices,
-        haptics: read_resource::<super::test_haptics::HapticLog, _>(Clone::clone)
-            .unwrap_or_default(),
+        haptics: read_resource::<super::test_haptics::HapticLog, _>(Clone::clone).unwrap_or_default(),
     };
     write_resource::<InputResource, _>(|input| {
         if input.layouts().get("TestPad").is_none() {
-            input
-                .add_layouts([test_pad_layout()])
-                .expect("valid test layout");
+            input.add_layouts([test_pad_layout()]).expect("valid test layout");
         }
         input.set_provider(Box::new(provider));
         match input.poll_tick(1.0 / 60.0) {
@@ -196,11 +190,7 @@ impl InputProvider for DisplayProvider {
         device
             .display_names
             .get(control)
-            .or_else(|| {
-                control
-                    .strip_prefix("Keyboard/")
-                    .and_then(|key| device.labels.get(key))
-            })
+            .or_else(|| control.strip_prefix("Keyboard/").and_then(|key| device.labels.get(key)))
             .map(|name| Cow::Borrowed(name.as_str()))
     }
     fn glyph(&self, id: DeviceId, control: &str) -> Option<acacia_core::AssetId> {

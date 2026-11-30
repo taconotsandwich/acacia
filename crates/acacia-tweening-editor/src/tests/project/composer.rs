@@ -37,9 +37,6 @@ fn composing_an_individual_root_keeps_its_settings() {
     let mut doc = TweenDocument::read(&clip.serialize().unwrap()).unwrap();
     compose(&mut doc, 0, "Float", "Append", 0.).unwrap();
     assert_eq!(doc.nodes()[2]["at"], 1.25);
-    assert_eq!(
-        doc.subtree(1).unwrap().serialize().unwrap(),
-        clip.serialize().unwrap()
-    );
+    assert_eq!(doc.subtree(1).unwrap().serialize().unwrap(), clip.serialize().unwrap());
     assert_eq!(doc.clip().unwrap().duration(), 2.25);
 }

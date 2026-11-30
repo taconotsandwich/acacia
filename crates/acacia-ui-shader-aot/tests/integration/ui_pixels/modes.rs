@@ -1,9 +1,7 @@
 use acacia_ecs::{GlobalTransform2D, World};
 use acacia_render::feature::RenderFeature;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
-use acacia_ui_paint::batch::{
-    UiCanvasDrawEntry, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
-};
+use acacia_ui_paint::batch::{UiCanvasDrawEntry, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::feature::{UiOverlayFeature, UiScreenCameraFeature, UiWorldSpaceFeature};
 
 #[derive(Debug, Clone, Copy)]
@@ -19,17 +17,11 @@ pub enum CanvasMode {
     },
 }
 
-pub fn prepare(
-    world: &mut World,
-    mut entry: UiCanvasDrawEntry,
-    mode: CanvasMode,
-) -> Box<dyn RenderFeature> {
+pub fn prepare(world: &mut World, mut entry: UiCanvasDrawEntry, mode: CanvasMode) -> Box<dyn RenderFeature> {
     let camera = acacia_core::Entity::new(100, 1);
     match mode {
         CanvasMode::Overlay => {
-            world.insert_resource(UiOverlayDrawList {
-                entries: vec![entry],
-            });
+            world.insert_resource(UiOverlayDrawList { entries: vec![entry] });
             Box::new(UiOverlayFeature)
         }
         CanvasMode::Camera { screen_rect } => {
@@ -43,9 +35,7 @@ pub fn prepare(
                 kind: Some(CameraSourceKind::Camera3D),
                 culling_mask: u32::MAX,
             });
-            world.insert_resource(UiScreenCameraDrawList {
-                entries: vec![entry],
-            });
+            world.insert_resource(UiScreenCameraDrawList { entries: vec![entry] });
             Box::new(UiScreenCameraFeature)
         }
         CanvasMode::World {
@@ -67,9 +57,7 @@ pub fn prepare(
                 glam::Quat::IDENTITY,
                 None,
             ));
-            world.insert_resource(UiWorldSpaceDrawList {
-                entries: vec![entry],
-            });
+            world.insert_resource(UiWorldSpaceDrawList { entries: vec![entry] });
             Box::new(UiWorldSpaceFeature::new("ldr", depth_attachment))
         }
     }
@@ -80,12 +68,8 @@ pub fn scene_depth(
     textures: &mut acacia_gpu::TextureStore,
     [width, height]: [u32; 2],
 ) -> acacia_gpu::TextureHandle {
-    use acacia_gpu::api::{
-        CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor,
-    };
-    use acacia_gpu::{
-        Extent3d, LoadOp, Operations, StoreOp, TextureDescriptor, TextureDimension, TextureUsages,
-    };
+    use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor};
+    use acacia_gpu::{Extent3d, LoadOp, Operations, StoreOp, TextureDescriptor, TextureDimension, TextureUsages};
     let depth = textures.create(
         gpu,
         &TextureDescriptor {
@@ -119,7 +103,6 @@ pub fn scene_depth(
             ..Default::default()
         });
     }
-    gpu.submit(encoder.finish())
-        .expect("initialize scene depth");
+    gpu.submit(encoder.finish()).expect("initialize scene depth");
     depth
 }

@@ -117,20 +117,12 @@ fn non_finite_import_scale_is_rejected() {
     for scale in [f64::INFINITY, f64::NAN] {
         let entity = world.spawn();
         let mut table = acacia_binary::Table::new();
-        table.insert(
-            "ImportScale".to_string(),
-            acacia_binary::Value::Float(scale),
-        );
+        table.insert("ImportScale".to_string(), acacia_binary::Value::Float(scale));
 
-        let result =
-            (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
+        let result = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
         assert!(result.is_err(), "ImportScale {scale} must be rejected");
-        assert!(
-            world
-                .get_component::<TransformAnimationTarget3D>(entity)
-                .is_none()
-        );
+        assert!(world.get_component::<TransformAnimationTarget3D>(entity).is_none());
     }
 }
 
@@ -150,9 +142,7 @@ fn absent_import_scale_decodes_to_one() {
     )
     .unwrap();
 
-    let target = world
-        .get_component::<TransformAnimationTarget3D>(entity)
-        .unwrap();
+    let target = world.get_component::<TransformAnimationTarget3D>(entity).unwrap();
     assert_eq!(target.bone_index, 0);
     assert_eq!(target.import_scale, 1.0);
 }
@@ -176,26 +166,17 @@ fn animation_descriptors_write_runtime_components() {
     let entity = world.spawn();
 
     let skeleton_descriptor = registry.get_by_name("SkeletonRef").unwrap();
-    (skeleton_descriptor.deserialize_fn)(&mut world, entity, &asset_table("Skeleton", skeleton))
-        .unwrap();
+    (skeleton_descriptor.deserialize_fn)(&mut world, entity, &asset_table("Skeleton", skeleton)).unwrap();
 
     let skin_descriptor = registry.get_by_name("SkinRef").unwrap();
     (skin_descriptor.deserialize_fn)(&mut world, entity, &asset_table("Skin", skin)).unwrap();
 
     let animator_descriptor = registry.get_by_name("Animator3D").unwrap();
     let mut animator_table = acacia_binary::Table::new();
-    animator_table.insert(
-        "Graph".to_string(),
-        acacia_binary::Value::String(graph.to_string()),
-    );
+    animator_table.insert("Graph".to_string(), acacia_binary::Value::String(graph.to_string()));
     animator_table.insert("Speed".to_string(), acacia_binary::Value::Float(0.5));
     animator_table.insert("LodLevel".to_string(), acacia_binary::Value::Integer(2));
-    (animator_descriptor.deserialize_fn)(
-        &mut world,
-        entity,
-        &acacia_binary::Value::Table(animator_table),
-    )
-    .unwrap();
+    (animator_descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(animator_table)).unwrap();
 
     let pose_descriptor = registry.get_by_name("PoseOutput").unwrap();
     (pose_descriptor.deserialize_fn)(&mut world, entity, &bone_count_table(3)).unwrap();
@@ -207,25 +188,13 @@ fn animation_descriptors_write_runtime_components() {
     let mut target_table = acacia_binary::Table::new();
     target_table.insert("BoneIndex".to_string(), acacia_binary::Value::Integer(2));
     target_table.insert("ImportScale".to_string(), acacia_binary::Value::Float(3.0));
-    (target_descriptor.deserialize_fn)(
-        &mut world,
-        entity,
-        &acacia_binary::Value::Table(target_table),
-    )
-    .unwrap();
+    (target_descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(target_table)).unwrap();
 
     assert_eq!(
-        world
-            .get_component::<SkeletonRef>(entity)
-            .unwrap()
-            .skeleton
-            .id(),
+        world.get_component::<SkeletonRef>(entity).unwrap().skeleton.id(),
         skeleton
     );
-    assert_eq!(
-        world.get_component::<SkinRef>(entity).unwrap().skin.id(),
-        skin
-    );
+    assert_eq!(world.get_component::<SkinRef>(entity).unwrap().skin.id(), skin);
     let animator = world.get_component::<Animator3D>(entity).unwrap();
     assert_eq!(animator.graph_instance.graph_id(), graph);
     assert_eq!(animator.speed, 0.5);
@@ -238,14 +207,7 @@ fn animation_descriptors_write_runtime_components() {
             .len(),
         3
     );
-    assert_eq!(
-        world
-            .get_component::<SkinningData>(entity)
-            .unwrap()
-            .matrices
-            .len(),
-        3
-    );
+    assert_eq!(world.get_component::<SkinningData>(entity).unwrap().matrices.len(), 3);
     assert_eq!(
         world
             .get_component::<TransformAnimationTarget3D>(entity)
@@ -264,10 +226,7 @@ fn animation_descriptors_write_runtime_components() {
 
 fn asset_table(field: &'static str, asset: AssetId) -> acacia_binary::Value {
     let mut table = acacia_binary::Table::new();
-    table.insert(
-        field.to_string(),
-        acacia_binary::Value::String(asset.to_string()),
-    );
+    table.insert(field.to_string(), acacia_binary::Value::String(asset.to_string()));
     acacia_binary::Value::Table(table)
 }
 

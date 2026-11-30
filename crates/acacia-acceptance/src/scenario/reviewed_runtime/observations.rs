@@ -1,8 +1,8 @@
 use crate::{AcceptanceWorld, ObservationUnit, ObservationValue};
 
 use super::{
-    LifecycleState, ReviewedRuntimeAssertion, RuntimeResult, require_frame,
-    reviewed_runtime_projection, validate_core_root_projection,
+    LifecycleState, ReviewedRuntimeAssertion, RuntimeResult, require_frame, reviewed_runtime_projection,
+    validate_core_root_projection,
 };
 
 impl AcceptanceWorld {
@@ -46,9 +46,7 @@ impl AcceptanceWorld {
                 Ok(vec![(
                     "fixture.source-digest",
                     ObservationUnit::Unitless,
-                    ObservationValue::Text(
-                        "equals the captured pre-run fixture source digest".to_owned(),
-                    ),
+                    ObservationValue::Text("equals the captured pre-run fixture source digest".to_owned()),
                 )])
             }
             (ReviewedRuntimeAssertion::ResetFrame, RuntimeResult::Reset { fresh_frame, .. }) => {
@@ -59,42 +57,26 @@ impl AcceptanceWorld {
                     ObservationValue::U64(*fresh_frame),
                 )])
             }
-            (
-                ReviewedRuntimeAssertion::ResetProjection,
-                RuntimeResult::Reset {
-                    authored, fresh, ..
-                },
-            ) => {
+            (ReviewedRuntimeAssertion::ResetProjection, RuntimeResult::Reset { authored, fresh, .. }) => {
                 if fresh != authored {
-                    return Err(
-                        "fresh FallingBody public projection differs from reviewed authored state"
-                            .to_owned(),
-                    );
+                    return Err("fresh FallingBody public projection differs from reviewed authored state".to_owned());
                 }
                 Ok(vec![(
                     "fresh-session.node-projection",
                     ObservationUnit::Unitless,
-                    ObservationValue::Text(
-                        "exact reviewed authored FallingBody public node projection".to_owned(),
-                    ),
+                    ObservationValue::Text("exact reviewed authored FallingBody public node projection".to_owned()),
                 )])
             }
             (
                 ReviewedRuntimeAssertion::ResetPriorAbsent,
                 RuntimeResult::Reset {
-                    authored,
-                    prior,
-                    fresh,
-                    ..
+                    authored, prior, fresh, ..
                 },
             ) => {
                 if prior.transform().position_bits() == authored.transform().position_bits()
                     || fresh.transform().position_bits() != authored.transform().position_bits()
                 {
-                    return Err(
-                        "fresh session does not exclude the prior frame-60 position projection"
-                            .to_owned(),
-                    );
+                    return Err("fresh session does not exclude the prior frame-60 position projection".to_owned());
                 }
                 Ok(vec![(
                     "fresh-session.prior-frame-sixty-position",
@@ -104,10 +86,7 @@ impl AcceptanceWorld {
                     ),
                 )])
             }
-            (
-                ReviewedRuntimeAssertion::LifecycleSequence,
-                RuntimeResult::Lifecycle { sequence, .. },
-            ) => {
+            (ReviewedRuntimeAssertion::LifecycleSequence, RuntimeResult::Lifecycle { sequence, .. }) => {
                 if sequence
                     != &[
                         LifecycleState::Inactive,
@@ -123,33 +102,20 @@ impl AcceptanceWorld {
                 Ok(vec![(
                     "play-state.sequence",
                     ObservationUnit::Unitless,
-                    ObservationValue::Text(
-                        "inactive, active(frame=0), active(frame=3), inactive".to_owned(),
-                    ),
+                    ObservationValue::Text("inactive, active(frame=0), active(frame=3), inactive".to_owned()),
                 )])
             }
-            (
-                ReviewedRuntimeAssertion::LifecycleFrameThree,
-                RuntimeResult::Lifecycle { frame_three, .. },
-            ) => {
+            (ReviewedRuntimeAssertion::LifecycleFrameThree, RuntimeResult::Lifecycle { frame_three, .. }) => {
                 if frame_three != &reviewed_runtime_projection()? {
-                    return Err(
-                        "frame-three projection differs from the reviewed public projection"
-                            .to_owned(),
-                    );
+                    return Err("frame-three projection differs from the reviewed public projection".to_owned());
                 }
                 Ok(vec![(
                     "frame-three.projection",
                     ObservationUnit::Unitless,
-                    ObservationValue::Text(
-                        "exact reviewed frame-three public projection".to_owned(),
-                    ),
+                    ObservationValue::Text("exact reviewed frame-three public projection".to_owned()),
                 )])
             }
-            (
-                ReviewedRuntimeAssertion::FramePartitionProjection,
-                RuntimeResult::FramePartition(partition),
-            ) => {
+            (ReviewedRuntimeAssertion::FramePartitionProjection, RuntimeResult::FramePartition(partition)) => {
                 partition.validate_equal_frame_sixty_projection()?;
                 Ok(vec![(
                     "frame-sixty.projection-bits",
@@ -159,10 +125,7 @@ impl AcceptanceWorld {
                     ),
                 )])
             }
-            (
-                ReviewedRuntimeAssertion::FramePartitionNonVacuous,
-                RuntimeResult::FramePartition(partition),
-            ) => {
+            (ReviewedRuntimeAssertion::FramePartitionNonVacuous, RuntimeResult::FramePartition(partition)) => {
                 let changed = partition.non_authored_transform_count();
                 if changed != 2 {
                     return Err(format!(
@@ -175,37 +138,25 @@ impl AcceptanceWorld {
                     ObservationValue::U64(changed),
                 )])
             }
-            (
-                ReviewedRuntimeAssertion::ZeroGravityTransform,
-                RuntimeResult::ZeroGravity { authored, runtime },
-            ) => {
+            (ReviewedRuntimeAssertion::ZeroGravityTransform, RuntimeResult::ZeroGravity { authored, runtime }) => {
                 if runtime != authored {
-                    return Err(
-                        "zero-gravity runtime transform differs from reviewed authored bits"
-                            .to_owned(),
-                    );
+                    return Err("zero-gravity runtime transform differs from reviewed authored bits".to_owned());
                 }
                 Ok(vec![
                     (
                         "transform.position-bits",
                         ObservationUnit::Unitless,
-                        ObservationValue::Text(
-                            "bit-identical to reviewed authored position".to_owned(),
-                        ),
+                        ObservationValue::Text("bit-identical to reviewed authored position".to_owned()),
                     ),
                     (
                         "transform.rotation-bits",
                         ObservationUnit::Unitless,
-                        ObservationValue::Text(
-                            "bit-identical to reviewed authored rotation".to_owned(),
-                        ),
+                        ObservationValue::Text("bit-identical to reviewed authored rotation".to_owned()),
                     ),
                     (
                         "transform.scale-bits",
                         ObservationUnit::Unitless,
-                        ObservationValue::Text(
-                            "bit-identical to reviewed authored scale".to_owned(),
-                        ),
+                        ObservationValue::Text("bit-identical to reviewed authored scale".to_owned()),
                     ),
                 ])
             }

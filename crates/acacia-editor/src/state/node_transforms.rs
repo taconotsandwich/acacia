@@ -2,9 +2,7 @@ use acacia_node::TransformData2D;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::console::ConsoleEntry;
-use super::node_validation::{
-    transform_2d_from_transform_3d, validate_node_transform, validate_node_transform_2d,
-};
+use super::node_validation::{transform_2d_from_transform_3d, validate_node_transform, validate_node_transform_2d};
 use super::{EditorState, EditorStateError, Node, NodeDimension};
 
 impl EditorState {
@@ -17,12 +15,7 @@ impl EditorState {
     ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             if let Some(meta) = self.expansion.get(node_id).cloned() {
-                let Some(node) = self
-                    .expanded_nodes
-                    .iter()
-                    .find(|node| node.id == node_id)
-                    .cloned()
-                else {
+                let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id).cloned() else {
                     return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
                 };
                 let next_node = self.transformed_node(&node, position, rotation, scale)?;
@@ -69,12 +62,7 @@ impl EditorState {
     ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             if let Some(meta) = self.expansion.get(node_id).cloned() {
-                let Some(node) = self
-                    .expanded_nodes
-                    .iter()
-                    .find(|node| node.id == node_id)
-                    .cloned()
-                else {
+                let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id).cloned() else {
                     return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
                 };
                 let next_node = self.transformed_node_2d(&node, position, rotation, scale)?;
@@ -116,12 +104,7 @@ impl EditorState {
     ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             if let Some(meta) = self.expansion.get(node_id).cloned() {
-                let Some(node) = self
-                    .expanded_nodes
-                    .iter()
-                    .find(|node| node.id == node_id)
-                    .cloned()
-                else {
+                let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id).cloned() else {
                     return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
                 };
                 let next_node = self.transformed_node_3d(&node, position, rotation, scale)?;
@@ -167,12 +150,7 @@ impl EditorState {
     ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             if let Some(meta) = self.expansion.get(node_id).cloned() {
-                let Some(node) = self
-                    .expanded_nodes
-                    .iter()
-                    .find(|node| node.id == node_id)
-                    .cloned()
-                else {
+                let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id).cloned() else {
                     return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
                 };
                 let next_node = self.transformed_node(&node, position, rotation, scale)?;
@@ -214,16 +192,10 @@ impl EditorState {
     ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             if let Some(meta) = self.expansion.get(node_id).cloned() {
-                let Some(node) = self
-                    .expanded_nodes
-                    .iter()
-                    .find(|node| node.id == node_id)
-                    .cloned()
-                else {
+                let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id).cloned() else {
                     return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
                 };
-                let start_node =
-                    self.transformed_node(&node, start_position, start_rotation, start_scale)?;
+                let start_node = self.transformed_node(&node, start_position, start_rotation, start_scale)?;
                 let before = self.world_state_with_instance_transform_override(
                     &self.current_world_state(),
                     &meta,
@@ -252,8 +224,7 @@ impl EditorState {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
-        let start_node =
-            self.transformed_node_at(index, start_position, start_rotation, start_scale)?;
+        let start_node = self.transformed_node_at(index, start_position, start_rotation, start_scale)?;
         if start_node.position == self.nodes[index].position
             && start_node.rotation == self.nodes[index].rotation
             && start_node.scale == self.nodes[index].scale

@@ -8,8 +8,8 @@ use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::{
-    ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError,
-    ImporterSettingsSchema, validate_type_schema, value_type_name,
+    ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError, ImporterSettingsSchema,
+    validate_type_schema, value_type_name,
 };
 
 impl Serialize for ImporterSettings {
@@ -89,9 +89,7 @@ fn setting_type_to_value(setting_type: &ImporterSettingType) -> Value {
             fields.insert("element".to_owned(), setting_type_to_value(element));
             "array"
         }
-        ImporterSettingType::Object {
-            fields: object_fields,
-        } => {
+        ImporterSettingType::Object { fields: object_fields } => {
             fields.insert(
                 "fields".to_owned(),
                 Value::Table(
@@ -147,10 +145,7 @@ fn setting_type_from_value(value: Value) -> Result<ImporterSettingType, Importer
             ImporterSettingType::Choice { values }
         }
         "array" => ImporterSettingType::Array {
-            element: Box::new(setting_type_from_value(take_required(
-                &mut fields,
-                "element",
-            )?)?),
+            element: Box::new(setting_type_from_value(take_required(&mut fields, "element")?)?),
         },
         "object" => {
             let Value::Table(object_fields) = take_required(&mut fields, "fields")? else {
@@ -163,22 +158,14 @@ fn setting_type_from_value(value: Value) -> Result<ImporterSettingType, Importer
             ImporterSettingType::Object { fields }
         }
         "map" => ImporterSettingType::Map {
-            value: Box::new(setting_type_from_value(take_required(
-                &mut fields,
-                "value",
-            )?)?),
+            value: Box::new(setting_type_from_value(take_required(&mut fields, "value")?)?),
         },
         "optional" => ImporterSettingType::Optional {
-            value: Box::new(setting_type_from_value(take_required(
-                &mut fields,
-                "value",
-            )?)?),
+            value: Box::new(setting_type_from_value(take_required(&mut fields, "value")?)?),
             default: take_required(&mut fields, "default")?,
         },
         name => {
-            return Err(schema_error(format!(
-                "unknown importer setting type '{name}'"
-            )));
+            return Err(schema_error(format!("unknown importer setting type '{name}'")));
         }
     };
     reject_unknown_fields(&fields)?;
@@ -199,10 +186,7 @@ fn take_string(fields: &mut Table, key: &str) -> Result<String, ImporterSettings
     }
 }
 
-fn take_optional_integer(
-    fields: &mut Table,
-    key: &str,
-) -> Result<Option<i64>, ImporterSettingsError> {
+fn take_optional_integer(fields: &mut Table, key: &str) -> Result<Option<i64>, ImporterSettingsError> {
     match fields.remove(key) {
         Some(Value::Integer(value)) => Ok(Some(value)),
         Some(_) => Err(schema_error(format!("'{key}' must be an integer"))),
@@ -210,10 +194,7 @@ fn take_optional_integer(
     }
 }
 
-fn take_optional_float(
-    fields: &mut Table,
-    key: &str,
-) -> Result<Option<f64>, ImporterSettingsError> {
+fn take_optional_float(fields: &mut Table, key: &str) -> Result<Option<f64>, ImporterSettingsError> {
     match fields.remove(key) {
         Some(Value::Float(value)) => Ok(Some(value)),
         Some(_) => Err(schema_error(format!("'{key}' must be a float"))),
@@ -325,9 +306,7 @@ where
         let mut fields = BTreeMap::new();
         while let Some(key) = map.next_key::<String>()? {
             if fields.contains_key(&key) {
-                return Err(A::Error::custom(format!(
-                    "duplicate importer setting key '{key}'"
-                )));
+                return Err(A::Error::custom(format!("duplicate importer setting key '{key}'")));
             }
             let value = map.next_value::<T>()?;
             fields.insert(key, value);

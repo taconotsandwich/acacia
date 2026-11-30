@@ -14,11 +14,7 @@ pub struct CollisionHit {
 }
 
 impl CollisionHit {
-    pub fn new(
-        position: glam::Vec3,
-        normal: glam::Vec3,
-        collided: Option<acacia_core::Entity>,
-    ) -> Self {
+    pub fn new(position: glam::Vec3, normal: glam::Vec3, collided: Option<acacia_core::Entity>) -> Self {
         Self {
             position,
             normal,

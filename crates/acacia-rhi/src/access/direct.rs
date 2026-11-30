@@ -38,9 +38,7 @@ pub fn take_direct_writes<'a>(
                 && access.position < write.position
                 && access_start < end
                 && start < access_end
-                && !direct
-                    .iter()
-                    .any(|earlier| earlier.position == access.position)
+                && !direct.iter().any(|earlier| earlier.position == access.position)
         });
         if !touched {
             direct.push(write);
@@ -52,9 +50,7 @@ pub fn take_direct_writes<'a>(
     direct
 }
 
-fn buffer_writes<'a>(
-    submission: &'a OrderedSubmission<'a>,
-) -> impl Iterator<Item = DirectWrite<'a>> {
+fn buffer_writes<'a>(submission: &'a OrderedSubmission<'a>) -> impl Iterator<Item = DirectWrite<'a>> {
     submission
         .packets
         .iter()
@@ -69,11 +65,7 @@ fn buffer_writes<'a>(
                 .iter()
                 .enumerate()
                 .filter_map(move |(command, transfer)| match transfer {
-                    TransferCommand::WriteBuffer {
-                        buffer,
-                        offset,
-                        data,
-                    } => Some(DirectWrite {
+                    TransferCommand::WriteBuffer { buffer, offset, data } => Some(DirectWrite {
                         position: CommandPosition {
                             operation,
                             site: CommandSite::Command(command),
@@ -89,8 +81,6 @@ fn buffer_writes<'a>(
 
 /// The half-open byte range `range` covers; a range without a size runs to the buffer's end.
 fn bounds(range: BufferRange) -> (u64, u64) {
-    let end = range
-        .size
-        .map_or(u64::MAX, |size| range.offset.saturating_add(size));
+    let end = range.size.map_or(u64::MAX, |size| range.offset.saturating_add(size));
     (range.offset, end)
 }

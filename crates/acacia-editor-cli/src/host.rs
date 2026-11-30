@@ -35,11 +35,7 @@ pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliEr
 
 /// Serve a persistent session until asked to stop, or until it has gone
 /// `idle_timeout` with no client and no work.
-pub fn serve_headless(
-    project: &Path,
-    socket: &Path,
-    idle_timeout: Option<Duration>,
-) -> Result<(), EditorCliError> {
+pub fn serve_headless(project: &Path, socket: &Path, idle_timeout: Option<Duration>) -> Result<(), EditorCliError> {
     let thread = start(Some(project))?;
     let handle = thread.handle();
     let control = handle.start_control(socket.to_owned())?;
@@ -52,7 +48,5 @@ pub fn serve_headless(
         std::thread::park_timeout(Duration::from_millis(100));
     }
     drop(control);
-    thread
-        .stop()
-        .map_err(|error| EditorCliError::Other(error.to_string()))
+    thread.stop().map_err(|error| EditorCliError::Other(error.to_string()))
 }

@@ -62,14 +62,7 @@ fn net_impairment() {
     fs::create_dir_all(&scenario_staging).expect("create profile staging directory");
 
     for selected in profile::selected() {
-        run_profile_child(
-            selected,
-            &workspace,
-            client,
-            server,
-            &scenario_staging,
-            &child_logs,
-        );
+        run_profile_child(selected, &workspace, client, server, &scenario_staging, &child_logs);
     }
     cargo_lock.assert_unchanged();
 }
@@ -151,16 +144,14 @@ fn run_profile_child(
         &format!("profile-{}", selected.name),
         &variables,
     );
-    let status = child
-        .wait_timeout(selected.child_timeout())
-        .unwrap_or_else(|| {
-            panic!(
-                "profile {:?} child {} timed out\n{}",
-                selected.name,
-                child.pid(),
-                child.logs()
-            )
-        });
+    let status = child.wait_timeout(selected.child_timeout()).unwrap_or_else(|| {
+        panic!(
+            "profile {:?} child {} timed out\n{}",
+            selected.name,
+            child.pid(),
+            child.logs()
+        )
+    });
     let measured = read_result_marker(&child, selected.name);
     assert!(
         status.success(),
@@ -194,8 +185,8 @@ fn read_result_marker(child: &ProcessGuard, profile_name: &str) -> ProfileMeasur
             child.logs()
         )
     });
-    let result: serde_json::Value = serde_json::from_str(payload)
-        .unwrap_or_else(|error| panic!("invalid profile marker ({error}): {payload}"));
+    let result: serde_json::Value =
+        serde_json::from_str(payload).unwrap_or_else(|error| panic!("invalid profile marker ({error}): {payload}"));
     ProfileMeasurement {
         min_elapsed_ms: result["min_elapsed_ms"]
             .as_u64()
@@ -218,10 +209,6 @@ fn required_file(name: &str) -> PathBuf {
 
 fn required_directory(name: &str) -> PathBuf {
     let path = PathBuf::from(required_env(name));
-    assert!(
-        path.is_dir(),
-        "{name} is not a directory: {}",
-        path.display()
-    );
+    assert!(path.is_dir(), "{name} is not a directory: {}", path.display());
     path
 }

@@ -49,12 +49,7 @@ fn end_aligned_tooltip_carets_point_at_anchor_centres_before_and_after_edge_shif
     check_alignment("end", [(280.0, false), (20.0, true)]);
 }
 
-fn nested_arrow(
-    side: &str,
-    alignment: &str,
-    left: f32,
-    width: f32,
-) -> (World, acacia_core::Entity) {
+fn nested_arrow(side: &str, alignment: &str, left: f32, width: f32) -> (World, acacia_core::Entity) {
     let caret = match side {
         "top" => "left:50%;margin-left:-6px;top:100px;width:12px;height:7px;",
         "bottom" => "left:50%;margin-left:-6px;top:-7px;width:12px;height:7px;",
@@ -88,9 +83,7 @@ fn nested_arrow_parents_aim_on_both_axes_without_accumulating_a_previous_nudge()
                 settle(&mut world);
                 let caret = rect(&world, canvas, "#caret");
                 assert!(
-                    (caret[axis] + caret[axis + 2] * 0.5 - anchor[axis] - anchor[axis + 2] * 0.5)
-                        .abs()
-                        <= 1.0,
+                    (caret[axis] + caret[axis + 2] * 0.5 - anchor[axis] - anchor[axis + 2] * 0.5).abs() <= 1.0,
                     "{side}/{alignment}: anchor={anchor:?}, caret={caret:?}"
                 );
             }
@@ -100,9 +93,7 @@ fn nested_arrow_parents_aim_on_both_axes_without_accumulating_a_previous_nudge()
 
 #[test]
 fn arrow_bases_stay_between_the_rounded_corners() {
-    for (alignment, left, radius, leading) in
-        [("start", 0.0, 12.0, true), ("end", 398.0, 16.0, false)]
-    {
+    for (alignment, left, radius, leading) in [("start", 0.0, 12.0, true), ("end", 398.0, 16.0, false)] {
         let (world, canvas) = nested_arrow("bottom", alignment, left, 2.0);
         let bubble = rect(&world, canvas, "#bubble");
         let caret = rect(&world, canvas, "#caret");

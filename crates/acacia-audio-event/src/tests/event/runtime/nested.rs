@@ -55,9 +55,7 @@ fn level(output: &[f32], gain: f32) {
 fn nested_controls_multiply_and_parent_owns_lifetime() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
-    let child_definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let child_definition = definition(Instrument::Single { clip: "tone".into() });
     asset(&mut h, "child", child_definition);
     let root = begin(&mut h, reference("root", "child"));
     assert_eq!(h.events.child(root).unwrap(), None);
@@ -106,9 +104,7 @@ fn nested_controls_multiply_and_parent_owns_lifetime() {
 fn nested_chain_resolves_in_one_update_and_reports_completion_together() {
     let mut h = Harness::new(8);
     h.clip("tone", 480);
-    let leaf = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let leaf = definition(Instrument::Single { clip: "tone".into() });
     asset(&mut h, "leaf", leaf);
     asset(&mut h, "middle", reference("middle", "leaf"));
     let root = begin(&mut h, reference("root", "middle"));
@@ -173,9 +169,7 @@ fn pending_child_loading_can_be_cancelled_without_retained_descendants() {
 fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
-    let mut leaf = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut leaf = definition(Instrument::Single { clip: "tone".into() });
     leaf.parameters.push(ParameterDefinition {
         name: "gain".into(),
         kind: ParameterKind::Continuous {
@@ -185,8 +179,7 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
         },
         flags: ParameterFlags::empty(),
     });
-    leaf.effects
-        .push(DspEffectConfig::Gain { gain_db: -6.0 }.into());
+    leaf.effects.push(DspEffectConfig::Gain { gain_db: -6.0 }.into());
     asset(&mut h, "leaf", leaf);
     let mut definition = reference("root", "leaf");
     let Instrument::Nested { parameters, .. } = &mut definition.instrument else {
@@ -207,11 +200,7 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
     let child = h.events.child(root).unwrap().unwrap();
     assert_eq!(h.events.parameter(child, "gain"), Some(0.25));
     level(&h.render(8), 10.0_f32.powf(-6.0 / 20.0));
-    assert!(
-        h.events
-            .set_send(root, BusId(0), 1.0, SendTap::PostFader)
-            .is_err()
-    );
+    assert!(h.events.set_send(root, BusId(0), 1.0, SendTap::PostFader).is_err());
     assert!(h.events.set_modulator(root, 0, None).is_err());
     h.events.set_effect_bypass(child, 0, true).unwrap();
     h.tick();
@@ -221,23 +210,14 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
     h.render(192);
     h.tick();
     assert!(h.events.timeline_position(root) >= 0.5);
-    assert_eq!(
-        h.events.timeline_position(root),
-        h.events.timeline_position(child)
-    );
+    assert_eq!(h.events.timeline_position(root), h.events.timeline_position(child));
 }
 
 #[test]
 fn nested_parameter_failure_stops_before_a_leaf_can_start() {
     let mut h = Harness::new(8);
     h.clip("tone", 100);
-    asset(
-        &mut h,
-        "leaf",
-        definition(Instrument::Single {
-            clip: "tone".into(),
-        }),
-    );
+    asset(&mut h, "leaf", definition(Instrument::Single { clip: "tone".into() }));
     let mut definition = reference("root", "leaf");
     let Instrument::Nested { parameters, .. } = &mut definition.instrument else {
         unreachable!()
@@ -259,20 +239,17 @@ fn nested_programmer_request_names_the_owned_child() {
     asset(
         &mut h,
         "dialogue",
-        definition(Instrument::Programmer {
-            name: "speech".into(),
-        }),
+        definition(Instrument::Programmer { name: "speech".into() }),
     );
     let root = begin(&mut h, reference("root", "dialogue"));
     h.tick();
     let child = h.events.child(root).unwrap().unwrap();
-    assert_eq!(
-        h.events.instance(child).unwrap().asset_reference(),
-        "dialogue"
+    assert_eq!(h.events.instance(child).unwrap().asset_reference(), "dialogue");
+    assert!(
+        h.events
+            .drain_notices()
+            .any(|notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if event == child))
     );
-    assert!(h.events.drain_notices().any(
-        |notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if event == child)
-    ));
     h.events
         .set_programmer_clip(child, &h.clips["tone"].get().unwrap())
         .unwrap();
@@ -287,9 +264,7 @@ fn nesting_depth_accepts_sixteen_instances_and_rejects_the_seventeenth() {
         h.clip("tone", 1000);
         for index in 0..count {
             let mut event = if index == count - 1 {
-                definition(Instrument::Single {
-                    clip: "tone".into(),
-                })
+                definition(Instrument::Single { clip: "tone".into() })
             } else {
                 reference("", &(index + 1).to_string())
             };
@@ -315,9 +290,7 @@ fn nesting_depth_accepts_sixteen_instances_and_rejects_the_seventeenth() {
 fn rejected_child_concurrency_does_not_stop_an_existing_owner() {
     let mut h = Harness::new(8);
     h.clip("tone", 1000);
-    let mut leaf = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut leaf = definition(Instrument::Single { clip: "tone".into() });
     leaf.max_instances = 1;
     leaf.stealing = StealingMode::None;
     asset(&mut h, "leaf", leaf);

@@ -28,10 +28,8 @@ fn plugin_builds_without_panic() {
 fn animator_requires_root_motion_delta() {
     let mut app = make_app();
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
-    );
+    app.world
+        .add_component(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
 
     assert!(app.world.get_component::<RootMotionDelta>(entity).is_some());
 }
@@ -54,11 +52,7 @@ fn socket_attachment_requires_global_transform() {
         },
     );
 
-    assert!(
-        app.world
-            .get_component::<GlobalTransform3D>(socket_entity)
-            .is_some()
-    );
+    assert!(app.world.get_component::<GlobalTransform3D>(socket_entity).is_some());
 }
 
 #[test]
@@ -67,14 +61,10 @@ fn a_disabled_animator_reports_no_root_motion() {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AnimationPlugin3D);
     let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
-    );
+    app.world
+        .add_component(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
     app.update();
-    *app.world
-        .get_component_mut::<RootMotionDelta>(entity)
-        .unwrap() = RootMotionDelta {
+    *app.world.get_component_mut::<RootMotionDelta>(entity).unwrap() = RootMotionDelta {
         translation: Vec3::X,
         rotation: Quat::from_rotation_y(0.5),
     };

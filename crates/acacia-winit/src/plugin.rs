@@ -1,8 +1,8 @@
 use acacia_app::plugin::Plugin;
 use acacia_app::{App, PlayerConfig, Time};
 use acacia_window::{
-    CurrentRenderWindow, WindowAccessibility, WindowCommands, WindowDescriptor, WindowEvents,
-    WindowInputFrames, WindowState, Windows,
+    CurrentRenderWindow, WindowAccessibility, WindowCommands, WindowDescriptor, WindowEvents, WindowInputFrames,
+    WindowState, Windows,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -44,11 +44,7 @@ impl Plugin for WinitPlugin {
         app.add_resource(WindowEvents::default());
         app.add_resource(WindowInputFrames::default());
         app.add_resource(acacia_window::NativeWindowHandles::default());
-        if app
-            .world
-            .get_resource::<acacia_window::WindowMenus>()
-            .is_none()
-        {
+        if app.world.get_resource::<acacia_window::WindowMenus>().is_none() {
             app.add_resource(acacia_window::WindowMenus::default());
         }
         app.world

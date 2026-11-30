@@ -17,8 +17,8 @@ pub(super) struct ReferenceFrame {
 }
 
 pub(super) fn encode(frames: &[VideoFrame]) -> Result<Vec<u8>, String> {
-    let frame_count = u32::try_from(frames.len())
-        .map_err(|_| format!("{} reference frames do not fit the format", frames.len()))?;
+    let frame_count =
+        u32::try_from(frames.len()).map_err(|_| format!("{} reference frames do not fit the format", frames.len()))?;
     let mut output = Vec::new();
     output
         .try_reserve_exact(MAGIC.len() + 4)
@@ -50,10 +50,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Reference, String> {
         frames.push(decode_frame(&mut input)?);
     }
     if !input.remaining().is_empty() {
-        return Err(format!(
-            "reference has {} trailing bytes",
-            input.remaining().len()
-        ));
+        return Err(format!("reference has {} trailing bytes", input.remaining().len()));
     }
     Ok(Reference { frames })
 }
@@ -68,20 +65,8 @@ pub(super) fn tight_planes(frame: &VideoFrame) -> Result<[Vec<u8>; 3], String> {
     let chroma_height = height.div_ceil(2);
     Ok([
         tight_plane(&planes.y, planes.y_stride, width, height, "Y")?,
-        tight_plane(
-            &planes.u,
-            planes.uv_stride,
-            chroma_width,
-            chroma_height,
-            "U",
-        )?,
-        tight_plane(
-            &planes.v,
-            planes.uv_stride,
-            chroma_width,
-            chroma_height,
-            "V",
-        )?,
+        tight_plane(&planes.u, planes.uv_stride, chroma_width, chroma_height, "U")?,
+        tight_plane(&planes.v, planes.uv_stride, chroma_width, chroma_height, "V")?,
     ])
 }
 
@@ -176,13 +161,11 @@ fn encode_plane(output: &mut Vec<u8>, plane: &[u8], row_width: usize) -> Result<
     let encoded = rle_encode(&residuals)?;
     put_u32(
         output,
-        u32::try_from(plane.len())
-            .map_err(|_| format!("reference plane has {} bytes", plane.len()))?,
+        u32::try_from(plane.len()).map_err(|_| format!("reference plane has {} bytes", plane.len()))?,
     );
     put_u32(
         output,
-        u32::try_from(encoded.len())
-            .map_err(|_| format!("compressed reference plane has {} bytes", encoded.len()))?,
+        u32::try_from(encoded.len()).map_err(|_| format!("compressed reference plane has {} bytes", encoded.len()))?,
     );
     output.extend_from_slice(&encoded);
     Ok(())
@@ -216,13 +199,7 @@ fn decode_plane(input: &mut Input<'_>, row_width: usize, height: usize) -> Resul
     Ok(plane)
 }
 
-fn tight_plane(
-    padded: &[u8],
-    stride: usize,
-    width: usize,
-    height: usize,
-    name: &str,
-) -> Result<Vec<u8>, String> {
+fn tight_plane(padded: &[u8], stride: usize, width: usize, height: usize, name: &str) -> Result<Vec<u8>, String> {
     if stride < width {
         return Err(format!(
             "plane {name} stride {stride} is smaller than row width {width}"

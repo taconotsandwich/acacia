@@ -42,10 +42,7 @@ pub unsafe extern "C" fn acacia_audio_midi_input_open(
 /// midi_device_text field 2.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_midi_input_status(
-    id: u64,
-    out: Out<'_, FfiMidiInputStatus>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_midi_input_status(id: u64, out: Out<'_, FfiMidiInputStatus>) -> StatusCode {
     let out = match value::output(out) {
         Ok(out) => out,
         Err(status) => return status,
@@ -66,9 +63,7 @@ pub extern "C" fn acacia_audio_midi_input_status(
             dropped: status.dropped,
             buffered_bytes: status.buffered_bytes,
             buffered: status.buffered,
-            flags: u8::from(status.closed)
-                | (u8::from(status.runtime_active) << 1)
-                | (u8::from(status.connected) << 2),
+            flags: u8::from(status.closed) | (u8::from(status.runtime_active) << 1) | (u8::from(status.connected) << 2),
         })
     });
     value::write(out, result)

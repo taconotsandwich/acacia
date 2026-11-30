@@ -18,14 +18,10 @@ pub use catalog::{
 };
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
-pub use merge::{
-    carry_over_features, insert_feature_in_canonical_order, merge_pipeline_config_into,
-};
+pub use merge::{carry_over_features, insert_feature_in_canonical_order, merge_pipeline_config_into};
 #[cfg(feature = "authoring")]
 pub use project_renderers::compile_project_renderers;
-pub use registry::{
-    RenderFeatureConstructorRegistry, apply_authored_pipeline, compose_camera_renderer,
-};
+pub use registry::{RenderFeatureConstructorRegistry, apply_authored_pipeline, compose_camera_renderer};
 pub use rendering_path::{authored_rendering_path, shape_for_rendering_path};
 pub use validation::{
     is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
@@ -96,8 +92,7 @@ fn default_enabled() -> bool {
 impl PipelineConfig {
     /// Decode a baked binary-value pipeline configuration.
     pub fn from_binary(bytes: &[u8]) -> Result<Self, String> {
-        let value =
-            acacia_binary::binary_value::decode(bytes).map_err(|error| error.to_string())?;
+        let value = acacia_binary::binary_value::decode(bytes).map_err(|error| error.to_string())?;
         acacia_binary::from_value(value).map_err(|error| error.to_string())
     }
 

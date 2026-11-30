@@ -50,9 +50,8 @@ fn mie_phase_matches_analytic_values_near_both_asymmetry_limits() {
                 let asymmetry = f64::from(g);
                 let squared = asymmetry * asymmetry;
                 let denominator = 1.0 + squared - 2.0 * asymmetry * cosine;
-                let expected =
-                    3.0 / (8.0 * std::f64::consts::PI) * (1.0 - squared) * (1.0 + cosine * cosine)
-                        / ((2.0 + squared) * denominator * denominator.sqrt());
+                let expected = 3.0 / (8.0 * std::f64::consts::PI) * (1.0 - squared) * (1.0 + cosine * cosine)
+                    / ((2.0 + squared) * denominator * denominator.sqrt());
                 let relative_error = (actual - expected).abs() / expected;
                 assert!(
                     actual.is_finite() && relative_error < 2e-6,

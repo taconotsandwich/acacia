@@ -9,9 +9,7 @@ use std::time::Instant;
 use acacia_editor::session::EditorSession;
 
 use super::{EditorServiceInputs, EditorServices};
-use crate::managed_editor::{
-    LinkedDeclarations, NativeLibraries, load_project_startup_declarations,
-};
+use crate::managed_editor::{LinkedDeclarations, NativeLibraries, load_project_startup_declarations};
 use crate::world_view::factory::create_headless_world_view;
 
 /// Live services for `session` on renderers that open no GPU device, for tests

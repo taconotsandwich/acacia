@@ -45,10 +45,7 @@ fn replaced_browser_output_cannot_change_or_release_the_current_session() {
     session.detach_web_output(1);
     assert_eq!(session.state(), AudioSessionState::ResumeRequired);
     session.observe_web_output(2, false, Some("output failed".into()));
-    assert_eq!(
-        session.inner.lock().unwrap().error.as_deref(),
-        Some("output failed")
-    );
+    assert_eq!(session.inner.lock().unwrap().error.as_deref(), Some("output failed"));
     session.begin_resume().unwrap();
     session.observe_web_output(1, false, Some("old output".into()));
     assert_eq!(session.state(), AudioSessionState::Resuming);
@@ -68,11 +65,7 @@ fn android_focus_suspends_the_clock_and_preserves_manual_pause_on_gain() {
     assert!(clock.is_paused());
     clock.advance(64);
     assert_eq!(clock.current_samples(), 64);
-    assert!(
-        crate::session::Session::for_clock(&clock)
-            .begin_resume()
-            .is_err()
-    );
+    assert!(crate::session::Session::for_clock(&clock).begin_resume().is_err());
     clock.set_paused(true);
     crate::session::Session::for_clock(&clock).android_focus_changed(0);
     assert_eq!(
@@ -90,8 +83,7 @@ fn android_focus_suspends_the_clock_and_preserves_manual_pause_on_gain() {
         .unwrap()
         .unwrap();
     crate::session::Session::for_clock(&clock).android_focus_changed(0);
-    crate::session::Session::for_clock(&clock)
-        .complete_resume(revision, Err("stale JNI failure".into()));
+    crate::session::Session::for_clock(&clock).complete_resume(revision, Err("stale JNI failure".into()));
     assert_eq!(
         crate::session::Session::for_clock(&clock).state(),
         AudioSessionState::Active
@@ -121,11 +113,7 @@ fn android_denied_focus_keeps_a_retryable_error_and_notices_are_ordered() {
     let inner = session.inner.lock().unwrap();
     assert!(inner.error.is_none());
     assert_eq!(
-        inner
-            .notices
-            .iter()
-            .map(|change| change.state)
-            .collect::<Vec<_>>(),
+        inner.notices.iter().map(|change| change.state).collect::<Vec<_>>(),
         [
             AudioSessionState::Resuming,
             AudioSessionState::ResumeRequired,
@@ -170,8 +158,7 @@ fn interruption_suspends_both_clocks_without_overwriting_manual_pause() {
             let clock = DspClock::new(48_000);
             let render = clock.render_clock();
             clock.set_paused(paused_before);
-            crate::session::Session::for_clock(&clock)
-                .interrupted(crate::AudioSessionReason::Interruption);
+            crate::session::Session::for_clock(&clock).interrupted(crate::AudioSessionReason::Interruption);
             clock.set_paused(paused_after);
             assert!(clock.is_paused());
             assert!(render.is_paused());
@@ -179,20 +166,13 @@ fn interruption_suspends_both_clocks_without_overwriting_manual_pause() {
             render.advance(128);
             assert_eq!(clock.current_samples(), 0);
             assert_eq!(render.current_samples(), 0);
-            assert!(
-                crate::session::Session::for_clock(&clock)
-                    .begin_resume()
-                    .is_err()
-            );
+            assert!(crate::session::Session::for_clock(&clock).begin_resume().is_err());
             assert!(
                 crate::session::Session::for_clock(&clock)
                     .interruption_ended(false)
                     .is_none()
             );
-            assert!(
-                clock.is_paused(),
-                "OS consent does not itself activate the session"
-            );
+            assert!(clock.is_paused(), "OS consent does not itself activate the session");
             resume(&crate::session::Session::for_clock(&clock));
             assert_eq!(clock.is_paused(), paused_after);
             assert_eq!(render.is_paused(), paused_after);

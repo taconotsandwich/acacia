@@ -82,11 +82,7 @@ impl VideoState {
     /// The same identity `<Video id="intro">` is keyed by, so a game binds to
     /// the name it wrote in the markup rather than to a handle it has to have
     /// been handed.
-    pub fn surface_by_element(
-        &mut self,
-        canvas: Entity,
-        element: &str,
-    ) -> Option<VideoSurface<'_>> {
+    pub fn surface_by_element(&mut self, canvas: Entity, element: &str) -> Option<VideoSurface<'_>> {
         self.surface(VideoSurfaceId::authored(canvas, element).token())
     }
 }
@@ -142,8 +138,7 @@ impl VideoSurface<'_> {
     /// position zero, stopped unless the element autoplays, and counting one
     /// generation higher.
     pub fn set_source(&mut self, src: impl Into<String>) {
-        self.state
-            .request_source(&self.id, SourceRequest::Set(src.into()));
+        self.state.request_source(&self.id, SourceRequest::Set(src.into()));
     }
 
     /// Show nothing, whatever the markup says.
@@ -271,9 +266,7 @@ impl VideoSurface<'_> {
     /// What the voice is worth when the mixer runs out of them. Chosen when a
     /// voice starts, so changing it restarts the voice the way the bus does.
     pub fn set_audio_priority(&mut self, priority: u8) {
-        self.state
-            .audio_settings_mut(&self.id)
-            .set_priority(priority);
+        self.state.audio_settings_mut(&self.id).set_priority(priority);
     }
 
     /// How this surface's picture is placed in its box, read together.

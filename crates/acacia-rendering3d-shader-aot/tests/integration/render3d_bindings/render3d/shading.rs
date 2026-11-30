@@ -4,9 +4,7 @@
 use super::*;
 use acacia_gpu::BindGroupHandle;
 use acacia_material::material::MATERIAL_FLAG_TRANSMISSION;
-use acacia_material::{
-    Environment, GpuLight3D, PbrMaterial, PbrPass, PbrVariantKey, SceneColorTarget,
-};
+use acacia_material::{Environment, GpuLight3D, PbrMaterial, PbrPass, PbrVariantKey, SceneColorTarget};
 use geometry::{SIZE, Target};
 
 /// The model and material groups drawing `material` on the fixture triangle.
@@ -57,10 +55,7 @@ fn draw_pbr(
 
 /// The camera group and the forward lighting group, which forward PBR
 /// reads as groups 0 and 1.
-fn forward_scene(
-    fixture: &Fixture,
-    sources: &LightingSources<'_>,
-) -> (api::BindGroup, api::BindGroup) {
+fn forward_scene(fixture: &Fixture, sources: &LightingSources<'_>) -> (api::BindGroup, api::BindGroup) {
     let camera = fixture
         .init
         .camera_ub
@@ -145,10 +140,7 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
         groups,
     );
 
-    assert!(
-        transmissive[0] > 0,
-        "the glass reflects the ambient: {transmissive:?}"
-    );
+    assert!(transmissive[0] > 0, "the glass reflects the ambient: {transmissive:?}");
     assert_eq!(
         blended[..3],
         transmissive[..3],
@@ -160,12 +152,7 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
 /// with the dielectric F0 of 0.04 (51 = 255 * sqrt(0.04)), normal +Z, full
 /// occlusion, metallic 64/255, roughness 128/255 and no emission. The depth
 /// buffer under it holds NDC depth 0.5.
-const GBUFFER: [[u8; 4]; 4] = [
-    [204, 153, 102, 51],
-    [0, 0, 255, 255],
-    [64, 128, 0, 255],
-    [0, 0, 0, 0],
-];
+const GBUFFER: [[u8; 4]; 4] = [[204, 153, 102, 51], [0, 0, 255, 255], [64, 128, 0, 255], [0, 0, 0, 0]];
 
 /// A directional, a point and a spot light, none shadowed. The deferred pass
 /// rebuilds the sampled pixel's position mirrored in y from where forward
@@ -187,11 +174,7 @@ fn three_lights() -> [GpuLight3D; 3] {
     [
         light([0.0; 4], [-0.4, 0.0, -1.0, 0.0], [0.0; 4]),
         light([0.0, 0.0, 1.5, 10.0], [0.0, 0.0, 0.0, 1.0], [0.0; 4]),
-        light(
-            [0.0, 0.0, 2.0, 10.0],
-            [0.0, 0.0, -1.0, 2.0],
-            [0.95, 0.85, 0.0, 0.0],
-        ),
+        light([0.0, 0.0, 2.0, 10.0], [0.0, 0.0, -1.0, 2.0], [0.95, 0.85, 0.0, 0.0]),
     ]
 }
 
@@ -218,16 +201,9 @@ fn surface_groups(fixture: &mut Fixture) -> [BindGroupHandle; 2] {
 
 /// The centre pixels the deferred pass and forward PBR, drawing the
 /// surface `groups` hold, shade with the lighting `sources`.
-fn shade(
-    fixture: &Fixture,
-    groups: [BindGroupHandle; 2],
-    sources: &LightingSources<'_>,
-) -> [[u8; 4]; 2] {
+fn shade(fixture: &Fixture, groups: [BindGroupHandle; 2], sources: &LightingSources<'_>) -> [[u8; 4]; 2] {
     let deferred = deferred::lit_pixel(fixture, GBUFFER, sources);
-    let camera = fixture
-        .groups
-        .get_group(fixture.init.camera_ub.bind_group)
-        .unwrap();
+    let camera = fixture.groups.get_group(fixture.init.camera_ub.bind_group).unwrap();
     let pipelines = &fixture.init.pbr_pipeline;
     let lighting = fixture.lighting(pipelines.opaque_lighting, sources);
     let forward = draw_pbr(
@@ -280,10 +256,7 @@ pub fn deferred_and_forward_pbr_shade_the_lights_their_cluster_lists(fixture: &m
         upload(fixture, &lights);
         let clusters = clusters::Clusters::listing(&fixture.gpu, listed);
         let got = shade(fixture, groups, &clusters.sources(fixture));
-        for (path, (got, want)) in ["deferred", "forward"]
-            .into_iter()
-            .zip(got.into_iter().zip(want))
-        {
+        for (path, (got, want)) in ["deferred", "forward"].into_iter().zip(got.into_iter().zip(want)) {
             assert!(
                 near(got, want),
                 "{path} shades the lights {listed:?} its cluster lists to {got:?}, want {want:?}"

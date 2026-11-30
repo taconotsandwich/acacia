@@ -26,11 +26,7 @@ pub(super) fn topological_sort_nodes(mut nodes: Vec<NodeData>) -> Vec<NodeData> 
     result
 }
 
-pub(super) fn count_roots(
-    world: &World,
-    entities: &[(Entity, Uuid)],
-    entity_set: &HashSet<Entity>,
-) -> usize {
+pub(super) fn count_roots(world: &World, entities: &[(Entity, Uuid)], entity_set: &HashSet<Entity>) -> usize {
     entities
         .iter()
         .filter(|&&(entity, _)| {
@@ -47,8 +43,7 @@ pub(super) fn missing_dimension_marker_error(uuid: Uuid, name: &str) -> NodeErro
     NodeError::MarkerComponentMismatch {
         node: uuid,
         name: name.to_string(),
-        detail: "has no NodeDimension marker (every node must be marked General, 2D, or 3D)"
-            .to_string(),
+        detail: "has no NodeDimension marker (every node must be marked General, 2D, or 3D)".to_string(),
     }
 }
 
@@ -144,8 +139,7 @@ pub(super) fn clean_f32_floats_in_toml(input: &str) -> String {
         if bytes[i] == b'"' || bytes[i] == b'\'' {
             in_string = true;
             string_delimiter = bytes[i];
-            triple_string =
-                i + 2 < bytes.len() && bytes[i + 1] == bytes[i] && bytes[i + 2] == bytes[i];
+            triple_string = i + 2 < bytes.len() && bytes[i + 1] == bytes[i] && bytes[i + 2] == bytes[i];
             if triple_string {
                 result.push(bytes[i] as char);
                 result.push(bytes[i + 1] as char);

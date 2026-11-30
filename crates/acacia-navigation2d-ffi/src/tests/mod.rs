@@ -4,8 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 use crate::status::{
-    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE,
-    FFI_TRUE, TRUNCATED,
+    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED,
 };
 use acacia_ecs::{LocalTransform2D, World};
 use acacia_navigation2d::{NavMesh2D, NavMeshAgent2D, NavigationWorld2D};
@@ -55,8 +54,7 @@ fn strip_world() -> World {
         Vec2::new(10.0, 2.0),
         Vec2::new(5.0, 2.0),
     ];
-    let navmesh =
-        NavMesh2D::from_convex_polygons(0, &[(left, 0), (right, 3)]).expect("valid strip");
+    let navmesh = NavMesh2D::from_convex_polygons(0, &[(left, 0), (right, 3)]).expect("valid strip");
     let mut nav = NavigationWorld2D::new();
     nav.load_navmesh(0, navmesh);
     let mut world = World::new();
@@ -216,36 +214,20 @@ fn sample_raycast_and_reachability_read_the_2d_navmesh() {
         assert_eq!((hit.polygon_index, hit.area), (1, 3));
 
         let mut hit = blank_hit();
-        let left = acacia_nav2d_raycast(
-            ffi_vec2(1.0, 1.0),
-            ffi_vec2(1.0, 5.0),
-            0,
-            Out::from(&mut hit),
-        );
+        let left = acacia_nav2d_raycast(ffi_vec2(1.0, 1.0), ffi_vec2(1.0, 5.0), 0, Out::from(&mut hit));
         assert_eq!(left, FFI_TRUE, "the ray leaves through the top edge");
         assert_near(hit.position, 1.0, 2.0);
         assert_eq!((hit.polygon_index, hit.area), (u32::MAX, 0));
         let mut hit = blank_hit();
-        let left = acacia_nav2d_raycast(
-            ffi_vec2(1.0, 1.0),
-            ffi_vec2(9.0, 1.0),
-            0,
-            Out::from(&mut hit),
-        );
-        assert_eq!(
-            left, FFI_FALSE,
-            "the ray reaches its end across both squares"
-        );
+        let left = acacia_nav2d_raycast(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 0, Out::from(&mut hit));
+        assert_eq!(left, FFI_FALSE, "the ray reaches its end across both squares");
         assert_near(hit.position, 9.0, 1.0);
 
         assert_eq!(
             acacia_nav2d_is_reachable(ffi_vec2(1.0, 1.0), ffi_vec2(9.0, 1.0), 0),
             FFI_TRUE
         );
-        assert_eq!(
-            acacia_nav2d_sample_position(ORIGIN, 1.0, 0, Out::null()),
-            FFI_ERROR
-        );
+        assert_eq!(acacia_nav2d_sample_position(ORIGIN, 1.0, 0, Out::null()), FFI_ERROR);
         assert_eq!(peek_last_error(), "out_hit: null pointer");
     })
     .expect("world pointer set");
@@ -282,10 +264,7 @@ fn destination_and_move_update_a_2d_agent() {
         scope.with_mut(|world| {
             let entity = acacia_core::Entity::from(entity);
             assert_eq!(
-                world
-                    .get_component::<LocalTransform2D>(entity)
-                    .unwrap()
-                    .position,
+                world.get_component::<LocalTransform2D>(entity).unwrap().position,
                 glam::Vec2::new(1.0, -2.0)
             );
         });
@@ -304,10 +283,7 @@ fn getter_with_null_out_reports_the_argument() {
     let entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_nav_agent2d_get_velocity(entity, Out::null()),
-            FFI_ERROR
-        );
+        assert_eq!(acacia_nav_agent2d_get_velocity(entity, Out::null()), FFI_ERROR);
         assert_eq!(peek_last_error(), "out: null pointer");
     })
     .expect("world pointer set");
@@ -321,11 +297,9 @@ fn scripting_access_mutates_navigation_agent_2d() {
     world.add_component(entity, NavMeshAgent2D::default());
     enter_world(&mut world, |_| {
         let target = Vec2::new(3.0, 4.0);
-        write_component_or_report::<NavMeshAgent2D, _>(
-            entity,
-            "entity has no NavMeshAgent2D",
-            |agent| agent.set_destination(target),
-        )
+        write_component_or_report::<NavMeshAgent2D, _>(entity, "entity has no NavMeshAgent2D", |agent| {
+            agent.set_destination(target)
+        })
         .expect("the scripting bridge can mutate the moved component");
 
         assert_eq!(

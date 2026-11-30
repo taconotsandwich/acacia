@@ -5,14 +5,8 @@ use acacia_node::NodeComponentRegistry;
 /// The particle system components this build registers: name and
 /// descriptor key.
 const EMITTERS: &[(&str, &str)] = &[
-    (
-        "CpuParticleSystem3D",
-        "acacia.particles3d.CpuParticleSystem3D",
-    ),
-    (
-        "GpuParticleSystem3D",
-        "acacia.particles3d.GpuParticleSystem3D",
-    ),
+    ("CpuParticleSystem3D", "acacia.particles3d.CpuParticleSystem3D"),
+    ("GpuParticleSystem3D", "acacia.particles3d.GpuParticleSystem3D"),
 ];
 
 #[test]

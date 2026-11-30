@@ -36,10 +36,7 @@ pub(super) fn snapshot(session: &PlaySession) -> Result<NodeFile, PlayError> {
 }
 
 /// What changed in the running world since the editor's revision.
-pub(super) fn diff(
-    session: &mut PlaySession,
-    query: PlayWorldQuery,
-) -> Result<PlayWorldDiff, PlayError> {
+pub(super) fn diff(session: &mut PlaySession, query: PlayWorldQuery) -> Result<PlayWorldDiff, PlayError> {
     let nodes = snapshot(session)?.nodes;
     let ui_canvases = if query.view.ui_canvases {
         Some(play_ui::canvas_snapshots(session.world())?)

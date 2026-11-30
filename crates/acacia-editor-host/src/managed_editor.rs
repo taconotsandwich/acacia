@@ -24,13 +24,13 @@ pub(crate) use window_state::{read_rust_window_state, write_rust_window_state};
 mod tools;
 pub use gizmos::EditorGizmoDrawing;
 pub use snapshots::{
-    ManagedWindowContent, SettingsPageState, ViewportOverlayState, WindowClosePrompt, open_windows,
-    settings_page, viewport_overlays,
+    ManagedWindowContent, SettingsPageState, ViewportOverlayState, WindowClosePrompt, open_windows, settings_page,
+    viewport_overlays,
 };
 pub(crate) use tools::tool_query;
 pub use tools::{
-    ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse, activate_tool, draw_tool,
-    tool_available, tool_key, tool_pointer,
+    ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse, activate_tool, draw_tool, tool_available, tool_key,
+    tool_pointer,
 };
 pub(crate) mod live_host;
 mod node_creation;
@@ -49,44 +49,34 @@ pub use rust_editor::RustEditor;
 pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
-    AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
-    ComponentEditorDeclaration, ComponentTypeDeclaration, EditorOverlayDeclaration,
-    EditorSettingsPageDeclaration, EditorToolDeclaration, EditorWindowDeclaration,
-    FieldDrawerDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
-    NodeCreationDeclaration, ShortcutChord, ShortcutDeclaration,
+    AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration, ComponentEditorDeclaration,
+    ComponentTypeDeclaration, EditorOverlayDeclaration, EditorSettingsPageDeclaration, EditorToolDeclaration,
+    EditorWindowDeclaration, FieldDrawerDeclaration, ManagedEditorDeclarations, ManagedTypeDeclaration,
+    MenuItemDeclaration, NodeCreationDeclaration, ShortcutChord, ShortcutDeclaration,
 };
 
-pub use producer::{
-    CoreClrDeclarationProducer, DeclarationProducer, NativeLibraries, default_declaration_producer,
-};
+pub use producer::{CoreClrDeclarationProducer, DeclarationProducer, NativeLibraries, default_declaration_producer};
 pub use project::{
-    LinkedDeclarations, apply_declared_tools, apply_startup_component_editors,
-    apply_startup_settings_pages, load_builtin_editor_declarations,
-    load_project_editor_declarations, load_project_startup_declarations,
+    LinkedDeclarations, apply_declared_tools, apply_startup_component_editors, apply_startup_settings_pages,
+    load_builtin_editor_declarations, load_project_editor_declarations, load_project_startup_declarations,
 };
 pub use rust_producer::RustDeclarationProducer;
 
-use bootstrap::{
-    BOOTSTRAP_TYPE, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn,
-};
+use bootstrap::{BOOTSTRAP_TYPE, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn};
 use paths::resolve_dotnet_dir;
 
-static MANAGED_EDITOR_DOTNET: std::sync::OnceLock<acacia_scripting_build::DotnetSdk> =
-    std::sync::OnceLock::new();
+static MANAGED_EDITOR_DOTNET: std::sync::OnceLock<acacia_scripting_build::DotnetSdk> = std::sync::OnceLock::new();
 
-fn managed_editor_dotnet() -> Result<
-    &'static acacia_scripting_build::DotnetSdk,
-    acacia_script_cs::hosting::runtime::ScriptingError,
-> {
+fn managed_editor_dotnet()
+-> Result<&'static acacia_scripting_build::DotnetSdk, acacia_script_cs::hosting::runtime::ScriptingError> {
     if let Some(dotnet) = MANAGED_EDITOR_DOTNET.get() {
         return Ok(dotnet);
     }
-    let dotnet =
-        acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default()).map_err(|error| {
-            acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
-                "prepare pinned .NET SDK for managed editor: {error}"
-            ))
-        })?;
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default()).map_err(|error| {
+        acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
+            "prepare pinned .NET SDK for managed editor: {error}"
+        ))
+    })?;
     let _ = MANAGED_EDITOR_DOTNET.set(dotnet);
     Ok(MANAGED_EDITOR_DOTNET
         .get()
@@ -95,10 +85,8 @@ fn managed_editor_dotnet() -> Result<
 
 fn shared_managed_editor_host(
     runtime_config: &Path,
-) -> Result<
-    &'static acacia_script_cs::hosting::bridge::CoreClrHost,
-    acacia_script_cs::hosting::runtime::ScriptingError,
-> {
+) -> Result<&'static acacia_script_cs::hosting::bridge::CoreClrHost, acacia_script_cs::hosting::runtime::ScriptingError>
+{
     let dotnet = managed_editor_dotnet()?;
     let hostfxr = dotnet.hostfxr_path().map_err(|error| {
         acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
@@ -114,9 +102,7 @@ fn shared_managed_editor_host(
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManagedEditorLoadError {
-    #[error(
-        "managed editor dotnet directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle"
-    )]
+    #[error("managed editor dotnet directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle")]
     DotnetDirNotFound,
     #[error("managed editor file was not found: {0}")]
     MissingFile(String),
@@ -136,9 +122,7 @@ pub enum ManagedEditorLoadError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManagedEditorInvokeError {
-    #[error(
-        "managed editor dotnet directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle"
-    )]
+    #[error("managed editor dotnet directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle")]
     DotnetDirNotFound,
     #[error("managed editor file was not found: {0}")]
     MissingFile(String),
@@ -182,11 +166,7 @@ pub(crate) fn complete_window_close(
     invoke_startup_string("CompleteStartupWindowClose", &json)
 }
 
-pub(crate) fn window_asset_opened(
-    window_id: &str,
-    asset: &str,
-    path: &str,
-) -> Result<(), ManagedEditorInvokeError> {
+pub(crate) fn window_asset_opened(window_id: &str, asset: &str, path: &str) -> Result<(), ManagedEditorInvokeError> {
     let json = serde_json::json!({ "id": window_id, "asset": asset, "path": path }).to_string();
     invoke_startup_string("OpenStartupWindowAsset", &json)
 }
@@ -197,8 +177,7 @@ pub(crate) fn set_window_visibility(ids: &[String]) -> Result<(), ManagedEditorI
 }
 
 pub(crate) fn update_windows(now_millis: f64) -> Result<bool, ManagedEditorInvokeError> {
-    let json =
-        serde_json::to_string(&now_millis).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let json = serde_json::to_string(&now_millis).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     match invoke_startup_code("UpdateStartupWindows", &json)? {
         0 => Ok(false),
         1 => Ok(true),
@@ -209,10 +188,7 @@ pub(crate) fn update_windows(now_millis: f64) -> Result<bool, ManagedEditorInvok
     }
 }
 
-pub(crate) fn focus_window(
-    previous: Option<&str>,
-    current: Option<&str>,
-) -> Result<(), ManagedEditorInvokeError> {
+pub(crate) fn focus_window(previous: Option<&str>, current: Option<&str>) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string(
         "FocusStartupWindow",
         &serde_json::json!({ "previous": previous, "current": current }).to_string(),
@@ -222,21 +198,16 @@ pub(crate) fn focus_window(
 pub(crate) fn present_windows(
     canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
 ) -> Result<(), ManagedEditorInvokeError> {
-    let json =
-        serde_json::to_string(canvases).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let json = serde_json::to_string(canvases).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     invoke_startup_string("PresentStartupWindows", &json)
 }
 
 /// Bind each overlay's panel content to the canvas the shell mounted for it,
 /// by viewport and overlay id, and run its handlers for that canvas's actions.
 pub(crate) fn present_overlays(
-    canvases: &std::collections::BTreeMap<
-        String,
-        std::collections::BTreeMap<String, acacia_core::Entity>,
-    >,
+    canvases: &std::collections::BTreeMap<String, std::collections::BTreeMap<String, acacia_core::Entity>>,
 ) -> Result<(), ManagedEditorInvokeError> {
-    let json =
-        serde_json::to_string(canvases).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let json = serde_json::to_string(canvases).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     invoke_startup_string("PresentStartupOverlays", &json)
 }
 
@@ -284,11 +255,8 @@ pub fn disabled_commands() -> Result<Vec<String>, ManagedEditorInvokeError> {
     // SAFETY: `EditorPluginBootstrap.ReadStartupDisabledCommands` writes a
     // pinned UTF-8 result, the `StartupResultFn` signature.
     let read: StartupResultFn = unsafe {
-        host.runtime().get_function_pointer(
-            &editor_dll,
-            BOOTSTRAP_TYPE,
-            "ReadStartupDisabledCommands",
-        )
+        host.runtime()
+            .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "ReadStartupDisabledCommands")
     }?;
     let mut ptr: *mut u8 = std::ptr::null_mut();
     let mut len: i32 = 0;
@@ -306,9 +274,7 @@ pub fn run_build_processors(stage_json: &str) -> Result<Vec<String>, ManagedEdit
 /// Run the loaded editor code's asset postprocessors with the changes of
 /// one import, as `asset_changes_json` writes them, and return the ones
 /// that threw.
-pub fn run_asset_postprocessors(
-    changes_json: &str,
-) -> Result<Vec<String>, ManagedEditorInvokeError> {
+pub fn run_asset_postprocessors(changes_json: &str) -> Result<Vec<String>, ManagedEditorInvokeError> {
     invoke_startup_json("RunStartupAssetPostprocessors", changes_json)
 }
 
@@ -324,15 +290,12 @@ pub(crate) fn invoke_startup_json<T: serde::de::DeserializeOwned>(
     input: &str,
 ) -> Result<T, ManagedEditorInvokeError> {
     let bytes = input.as_bytes();
-    let bytes_len =
-        i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let bytes_len = i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let (host, editor_dll) = bound_editor_host()?;
     // SAFETY: every `entry` passed here is an `EditorPluginBootstrap` method
     // that takes a UTF-8 string and writes a pinned UTF-8 result.
-    let run: StartupStringResultFn = unsafe {
-        host.runtime()
-            .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, entry)
-    }?;
+    let run: StartupStringResultFn =
+        unsafe { host.runtime().get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, entry) }?;
     let mut ptr: *mut u8 = std::ptr::null_mut();
     let mut len: i32 = 0;
     // SAFETY: `bytes` is live for `bytes_len` bytes and both out-parameters
@@ -363,8 +326,7 @@ fn startup_json<T: serde::de::DeserializeOwned>(
     // SAFETY: the call succeeded and `ptr` is not null; the managed side
     // keeps its `len`-byte buffer pinned until its next call.
     let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
-    serde_json::from_slice(bytes)
-        .map_err(|error| ManagedEditorInvokeError::InvalidResult(error.to_string()))
+    serde_json::from_slice(bytes).map_err(|error| ManagedEditorInvokeError::InvalidResult(error.to_string()))
 }
 
 pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
@@ -372,8 +334,7 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
-    let runtime_config =
-        required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
+    let runtime_config = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
     let host = shared_managed_editor_host(&runtime_config)?;
     live_host::bind(host.runtime(), &editor_dll)?;
@@ -387,9 +348,7 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
         0 => Ok(()),
         code => Err(ManagedEditorInvokeError::BootstrapFailed {
             code,
-            detail:
-                "Managed session retirement failed; pending agentic tasks must settle before unload"
-                    .into(),
+            detail: "Managed session retirement failed; pending agentic tasks must settle before unload".into(),
         }),
     }
 }
@@ -406,15 +365,11 @@ fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorI
 
 fn invoke_startup_code(method: &str, value: &str) -> Result<i32, ManagedEditorInvokeError> {
     let bytes = value.as_bytes();
-    let bytes_len =
-        i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let bytes_len = i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let (host, editor_dll) = bound_editor_host()?;
     // SAFETY: every `method` passed here is an `EditorPluginBootstrap` method
     // that takes one UTF-8 string and returns `int`.
-    let invoke: StartupStringFn = unsafe {
-        host.runtime()
-            .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, method)
-    }?;
+    let invoke: StartupStringFn = unsafe { host.runtime().get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, method) }?;
     // SAFETY: `bytes` is live for `bytes_len` bytes.
     let rc = unsafe { invoke(bytes.as_ptr(), bytes_len) };
     if rc < 0 {
@@ -429,16 +384,10 @@ fn invoke_startup_code(method: &str, value: &str) -> Result<i32, ManagedEditorIn
 
 /// The shared editor runtime, with the live host bound, and the editor
 /// assembly its entry points are resolved from.
-fn bound_editor_host() -> Result<
-    (
-        &'static acacia_script_cs::hosting::bridge::CoreClrHost,
-        PathBuf,
-    ),
-    ManagedEditorInvokeError,
-> {
+fn bound_editor_host()
+-> Result<(&'static acacia_script_cs::hosting::bridge::CoreClrHost, PathBuf), ManagedEditorInvokeError> {
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
-    let runtime_config =
-        required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
+    let runtime_config = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
     let host = shared_managed_editor_host(&runtime_config)?;
     live_host::bind(host.runtime(), &editor_dll)?;
@@ -449,9 +398,7 @@ fn required_file(path: PathBuf) -> Result<PathBuf, ManagedEditorLoadError> {
     if path.is_file() {
         Ok(path)
     } else {
-        Err(ManagedEditorLoadError::MissingFile(
-            path.display().to_string(),
-        ))
+        Err(ManagedEditorLoadError::MissingFile(path.display().to_string()))
     }
 }
 
@@ -459,9 +406,7 @@ fn required_file_for_invoke(path: PathBuf) -> Result<PathBuf, ManagedEditorInvok
     if path.is_file() {
         Ok(path)
     } else {
-        Err(ManagedEditorInvokeError::MissingFile(
-            path.display().to_string(),
-        ))
+        Err(ManagedEditorInvokeError::MissingFile(path.display().to_string()))
     }
 }
 

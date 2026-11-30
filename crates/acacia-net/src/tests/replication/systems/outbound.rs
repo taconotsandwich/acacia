@@ -73,9 +73,7 @@ fn oversized_batch_splits_once_and_requeues_the_tail() {
 
     let conn = ConnectionId(7);
     let component = ComponentTypeId(9);
-    let keys: Vec<_> = (0..4)
-        .map(|index| (Entity::new(index, 1), component))
-        .collect();
+    let keys: Vec<_> = (0..4).map(|index| (Entity::new(index, 1), component)).collect();
     let mut state = ConnectionAckState::new();
     state.initialize_membership(keys.iter().copied());
     assert_eq!(state.take_dirty_keys(4), keys);
@@ -133,9 +131,7 @@ fn backpressure_after_split_requeues_the_whole_batch_in_order() {
 
     let conn = ConnectionId(7);
     let component = ComponentTypeId(9);
-    let keys: Vec<_> = (0..4)
-        .map(|index| (Entity::new(index, 1), component))
-        .collect();
+    let keys: Vec<_> = (0..4).map(|index| (Entity::new(index, 1), component)).collect();
     let mut state = ConnectionAckState::new();
     state.initialize_membership(keys.iter().copied());
     state.take_dirty_keys(4);
@@ -245,26 +241,16 @@ fn removal_backpressure_and_readd_keep_state_transactional() {
         entries: Vec::new(),
     };
 
-    let failed = send_outbound_with(
-        &mut state,
-        conn,
-        message.clone(),
-        Vec::new(),
-        |_conn, _message| Err(NetError::Backpressure),
-    );
+    let failed = send_outbound_with(&mut state, conn, message.clone(), Vec::new(), |_conn, _message| {
+        Err(NetError::Backpressure)
+    });
     assert!(matches!(failed, Err(NetError::Backpressure)));
-    assert_eq!(
-        state.component_removal_keys().collect::<Vec<_>>(),
-        vec![key]
-    );
+    assert_eq!(state.component_removal_keys().collect::<Vec<_>>(), vec![key]);
 
     state.cancel_component_removal(key);
     assert!(state.component_removal_keys().next().is_none());
     state.queue_component_removal(key);
-    assert_eq!(
-        state.component_removal_keys().collect::<Vec<_>>(),
-        vec![key]
-    );
+    assert_eq!(state.component_removal_keys().collect::<Vec<_>>(), vec![key]);
 
     send_outbound_with(&mut state, conn, message, Vec::new(), |_conn, _message| {
         Ok::<(), NetError>(())
@@ -315,23 +301,15 @@ fn heartbeat_backpressure_keeps_the_heartbeat_retryable() {
         entries: Vec::new(),
     };
 
-    let failed = send_outbound_with(
-        &mut state,
-        conn,
-        heartbeat.clone(),
-        Vec::new(),
-        |_conn, _message| Err(NetError::Backpressure),
-    );
+    let failed = send_outbound_with(&mut state, conn, heartbeat.clone(), Vec::new(), |_conn, _message| {
+        Err(NetError::Backpressure)
+    });
     assert!(matches!(failed, Err(NetError::Backpressure)));
     assert!(state.heartbeat_due());
 
-    send_outbound_with(
-        &mut state,
-        conn,
-        heartbeat,
-        Vec::new(),
-        |_conn, _message| Ok::<(), NetError>(()),
-    )
+    send_outbound_with(&mut state, conn, heartbeat, Vec::new(), |_conn, _message| {
+        Ok::<(), NetError>(())
+    })
     .unwrap();
     assert!(!state.heartbeat_due());
 }

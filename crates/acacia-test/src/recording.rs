@@ -35,11 +35,7 @@ impl InputRecording {
         Ok(())
     }
 
-    pub fn validate_clock(
-        &self,
-        frame_delta_secs: f32,
-        fixed_delta_secs: f32,
-    ) -> Result<(), String> {
+    pub fn validate_clock(&self, frame_delta_secs: f32, fixed_delta_secs: f32) -> Result<(), String> {
         self.validate()?;
         validate_clock(frame_delta_secs, fixed_delta_secs)?;
         if self.frame_delta_secs != frame_delta_secs || self.fixed_delta_secs != fixed_delta_secs {
@@ -66,7 +62,9 @@ pub(crate) fn validate_clock(frame_delta_secs: f32, fixed_delta_secs: f32) -> Re
         || !fixed_delta_secs.is_finite()
         || fixed_delta_secs <= 0.0
     {
-        return Err("input recording requires positive resolved frame/fixed clock deltas in a live engine frame".into());
+        return Err(
+            "input recording requires positive resolved frame/fixed clock deltas in a live engine frame".into(),
+        );
     }
     Ok(())
 }
@@ -74,18 +72,10 @@ pub(crate) fn validate_clock(frame_delta_secs: f32, fixed_delta_secs: f32) -> Re
 fn validate_input(command: &TestCommand) -> Result<(), String> {
     let valid = match command {
         TestCommand::Press { key, .. } | TestCommand::Release { key, .. } => !key.is_empty(),
-        TestCommand::PressMouse { button, .. } | TestCommand::ReleaseMouse { button, .. } => {
-            !button.is_empty()
-        }
-        TestCommand::MovePointer { x, y, .. } | TestCommand::Scroll { x, y, .. } => {
-            x.is_finite() && y.is_finite()
-        }
-        TestCommand::SetGamepadAxis { value, .. } => {
-            value.is_finite() && (-1.0..=1.0).contains(value)
-        }
-        TestCommand::TypeText { .. }
-        | TestCommand::SetGamepadButton { .. }
-        | TestCommand::ReleaseAll => true,
+        TestCommand::PressMouse { button, .. } | TestCommand::ReleaseMouse { button, .. } => !button.is_empty(),
+        TestCommand::MovePointer { x, y, .. } | TestCommand::Scroll { x, y, .. } => x.is_finite() && y.is_finite(),
+        TestCommand::SetGamepadAxis { value, .. } => value.is_finite() && (-1.0..=1.0).contains(value),
+        TestCommand::TypeText { .. } | TestCommand::SetGamepadButton { .. } | TestCommand::ReleaseAll => true,
         _ => false,
     };
     valid

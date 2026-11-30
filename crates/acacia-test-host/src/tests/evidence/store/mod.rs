@@ -16,14 +16,8 @@ fn portable_evidence_compares_reviewed_bytes_and_retains_source_clock_and_diff()
             line: 42,
         }),
     };
-    let mut baseline = Evidence::with_store(
-        "/update".into(),
-        Path::new("/project"),
-        "case",
-        true,
-        store.clone(),
-    )
-    .unwrap();
+    let mut baseline =
+        Evidence::with_store("/update".into(), Path::new("/project"), "case", true, store.clone()).unwrap();
     baseline.accept(command(10.into()), 1, 0).unwrap();
     assert!(baseline.validate().is_empty());
     let reviewed = store

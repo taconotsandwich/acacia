@@ -3,13 +3,8 @@ use crate::{Active, IncludeInactive};
 
 #[test]
 fn registered_tags_match_exactly_or_by_ancestor() {
-    let registry =
-        TagRegistry::new(["Actor.Enemy.Boss", "Actor.Enemyish", "Quest.Target"]).unwrap();
-    let tags = Tags::from_names(
-        &registry,
-        ["Actor.Enemy.Boss", "Quest.Target", "Quest.Target"],
-    )
-    .unwrap();
+    let registry = TagRegistry::new(["Actor.Enemy.Boss", "Actor.Enemyish", "Quest.Target"]).unwrap();
+    let tags = Tags::from_names(&registry, ["Actor.Enemy.Boss", "Quest.Target", "Quest.Target"]).unwrap();
     assert_eq!(tags.iter().count(), 2);
     let enemy = registry.resolve("Actor.Enemy").unwrap();
     assert!(!tags.has_tag(enemy));
@@ -21,9 +16,7 @@ fn registered_tags_match_exactly_or_by_ancestor() {
         (TagQueryMode::All, TagMatch::Descendants, true),
         (TagQueryMode::None, TagMatch::Exact, false),
     ] {
-        let query =
-            TagQuery::from_names(&registry, ["Actor.Enemy", "Quest.Target"], mode, matching)
-                .unwrap();
+        let query = TagQuery::from_names(&registry, ["Actor.Enemy", "Quest.Target"], mode, matching).unwrap();
         assert_eq!(query.matches(&tags, &registry), expected);
     }
     assert!(Tags::from_names(&registry, ["Typo"]).is_err());
@@ -55,16 +48,8 @@ fn tag_search_respects_activity_without_changing_membership() {
         TagMatch::Descendants,
     )
     .unwrap();
-    assert_eq!(
-        world.entities_with_tags(Active, &query).collect::<Vec<_>>(),
-        [entity]
-    );
-    assert!(!world.set_instance_enabled_by_id(
-        entity,
-        acacia_core::ComponentTypeId::of::<Tags>(),
-        0,
-        false
-    ));
+    assert_eq!(world.entities_with_tags(Active, &query).collect::<Vec<_>>(), [entity]);
+    assert!(!world.set_instance_enabled_by_id(entity, acacia_core::ComponentTypeId::of::<Tags>(), 0, false));
     assert_eq!(world.entities_with_tags(Active, &query).count(), 1);
     world.set_active(entity, false);
     assert_eq!(world.entities_with_tags(Active, &query).count(), 0);

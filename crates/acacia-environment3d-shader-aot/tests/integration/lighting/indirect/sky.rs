@@ -43,10 +43,7 @@ fn check_sky(gpu: &GpuDevice) {
         scene.world_mut().remove_resource::<EnvironmentLighting>();
         let removed = scene.render();
         assert!(
-            removed
-                .pixel(removed.width / 2, removed.height / 2)
-                .max_element()
-                < 0.0001,
+            removed.pixel(removed.width / 2, removed.height / 2).max_element() < 0.0001,
             "{config}: removing the sky must remove its irradiance"
         );
     }

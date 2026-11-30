@@ -16,18 +16,12 @@ pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> Ffi
         let rings = &user.intent_log;
         let val = rings.current_value(action_id);
         if val.as_bool() {
-            if user
-                .intent_log
-                .was_pressed_this_frame(action_id, input.frame)
-            {
+            if user.intent_log.was_pressed_this_frame(action_id, input.frame) {
                 FfiActionPhase::STARTED
             } else {
                 FfiActionPhase::PERFORMED
             }
-        } else if user
-            .intent_log
-            .was_released_this_frame(action_id, input.frame)
-        {
+        } else if user.intent_log.was_released_this_frame(action_id, input.frame) {
             FfiActionPhase::CANCELED
         } else {
             FfiActionPhase::WAITING
@@ -38,38 +32,24 @@ pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> Ffi
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_was_performed_within(
-    user_index: i32,
-    action_id: u64,
-    window_secs: f64,
-) -> FfiBool {
+pub extern "C" fn acacia_input_was_performed_within(user_index: i32, action_id: u64, window_secs: f64) -> FfiBool {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return FfiBool::FALSE;
     };
     read_user(user_index, |input, user| {
-        FfiBool::from(
-            user.intent_log
-                .was_performed_within(action_id, input.time, window_secs),
-        )
+        FfiBool::from(user.intent_log.was_performed_within(action_id, input.time, window_secs))
     })
     .unwrap_or(FfiBool::FALSE)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_was_released_within(
-    user_index: i32,
-    action_id: u64,
-    window_secs: f64,
-) -> FfiBool {
+pub extern "C" fn acacia_input_was_released_within(user_index: i32, action_id: u64, window_secs: f64) -> FfiBool {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return FfiBool::FALSE;
     };
     read_user(user_index, |input, user| {
-        FfiBool::from(
-            user.intent_log
-                .was_released_within(action_id, input.time, window_secs),
-        )
+        FfiBool::from(user.intent_log.was_released_within(action_id, input.time, window_secs))
     })
     .unwrap_or(FfiBool::FALSE)
 }
@@ -88,17 +68,12 @@ pub extern "C" fn acacia_input_phase_duration(user_index: i32, action_id: u64) -
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_press_count(
-    user_index: i32,
-    action_id: u64,
-    window_secs: f64,
-) -> u32 {
+pub extern "C" fn acacia_input_press_count(user_index: i32, action_id: u64, window_secs: f64) -> u32 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0;
     };
     read_user(user_index, |input, user| {
-        user.intent_log
-            .press_count(action_id, input.time, window_secs)
+        user.intent_log.press_count(action_id, input.time, window_secs)
     })
     .unwrap_or(0)
 }
@@ -130,9 +105,7 @@ pub unsafe extern "C" fn acacia_input_read_history(
         return 0;
     };
     read_user(user_index, |input, user| {
-        let history = user
-            .intent_log
-            .read_history(action_id, input.time, window_secs);
+        let history = user.intent_log.read_history(action_id, input.time, window_secs);
         for (slot, intent) in out.iter_mut().zip(&history) {
             slot.write(crate::conversions::intent_to_ffi_entry(intent));
         }
@@ -181,9 +154,7 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
         return 0;
     };
     read_user(user_index, |input, user| {
-        let history = user
-            .intent_log
-            .read_history(action_id, input.time, window_secs);
+        let history = user.intent_log.read_history(action_id, input.time, window_secs);
         copy_intents(&history, out, payload, out_payload_required)
     })
     .unwrap_or(0)
@@ -225,12 +196,7 @@ pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
         }
     };
     read_user(user_index, |_input, user| {
-        copy_intents(
-            &user.intent_log.read_trace(since),
-            out,
-            payload,
-            out_payload_required,
-        )
+        copy_intents(&user.intent_log.read_trace(since), out, payload, out_payload_required)
     })
     .unwrap_or(0)
 }
@@ -248,8 +214,7 @@ fn copy_intents(
     let mut payload_cursor = 0i32;
     for (slot, intent) in out.iter_mut().zip(history) {
         let mut entry = crate::conversions::intent_to_ffi_entry(intent);
-        let (payload_offset, payload_len) =
-            write_custom_payload(&intent.value, payload, &mut payload_cursor);
+        let (payload_offset, payload_len) = write_custom_payload(&intent.value, payload, &mut payload_cursor);
         entry.payload_offset = payload_offset;
         entry.payload_len = payload_len;
         slot.write(entry);

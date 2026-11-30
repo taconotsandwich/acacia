@@ -1,16 +1,15 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, RenderTexture,
-    RenderTextureRegistry, SamplerCache, TextureHandle, TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, RenderTexture, RenderTextureRegistry,
+    SamplerCache, TextureHandle, TexturePool, TextureStore,
 };
 
 mod execute;
 pub(crate) use execute::graph as execute_graph;
 
 use crate::camera::{
-    CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView,
-    RenderViewSpace,
+    CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
 };
 use crate::camera_source::CameraSourceKind;
 use crate::frame_passes::run_frame_passes;
@@ -160,8 +159,7 @@ impl RenderPipelineFrame<'_> {
                     RenderPipeline::once_per_frame_cover,
                 )?;
                 let viewport = output.viewport.pixel_rect(width.max(1), height.max(1));
-                let covers = cover == OncePerFrameCover::FrameTarget
-                    || viewport_covers_target(viewport, width, height);
+                let covers = cover == OncePerFrameCover::FrameTarget || viewport_covers_target(viewport, width, height);
                 Some((output, covers))
             })
             .collect();
@@ -201,11 +199,7 @@ impl RenderPipelineFrame<'_> {
         if let Err(errors) = with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
             pipeline.validate_for_output(self.frame_target.output_resource())
         }) {
-            let message = errors
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join("; ");
+            let message = errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ");
             self.frame_target
                 .record_render_failure(format!("render pipeline validation failed: {message}"));
             for error in errors {
@@ -227,20 +221,16 @@ impl RenderPipelineFrame<'_> {
         warmup::install_output_context(world, &output);
 
         self.graph.clear();
-        let viewport = output
-            .viewport
-            .pixel_rect(output_width.max(1), output_height.max(1));
+        let viewport = output.viewport.pixel_rect(output_width.max(1), output_height.max(1));
         let settings = output_target_settings(self.target_settings, output.capture);
         configure_graph_extents(self.graph, viewport, &settings);
-        self.graph
-            .set_sample_count(self.target_settings.sample_count());
+        self.graph.set_sample_count(self.target_settings.sample_count());
         // The camera clears its own view, but a viewport that leaves part of
         // the target to other cameras keeps the target's pixels, while the
         // textures the graph allocates for it still clear. A capture renders
         // all of its target. The solid clear colour is display-referred:
         // `hdr` takes it as authored, whatever the camera's exposure.
-        let covers =
-            output.capture || viewport_covers_target(viewport, output_width, output_height);
+        let covers = output.capture || viewport_covers_target(viewport, output_width, output_height);
         self.graph.color_start = match output.color_clear {
             Some(color) if covers => ColorStart::Clear(color),
             Some(color) => ColorStart::ClearAllocated(color),
@@ -268,9 +258,7 @@ impl RenderPipelineFrame<'_> {
         let (_, _, render_width, render_height) = self.graph.viewport_rect();
         // A capture is a still no later frame resolves, so it never jitters.
         let jitters = !output.capture
-            && with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
-                pipeline.jitters(world)
-            });
+            && with_output_pipeline(world, output.renderer, output.kind, |pipeline| pipeline.jitters(world));
         world.resource_mut::<CurrentRenderCameraOutput>().jitters = jitters;
         begin_view_history(
             world,
@@ -290,9 +278,7 @@ impl RenderPipelineFrame<'_> {
             && with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
                 pipeline.reads_motion(world)
             });
-        world
-            .resource_mut::<CurrentRenderCameraOutput>()
-            .motion_vectors = motion_vectors;
+        world.resource_mut::<CurrentRenderCameraOutput>().motion_vectors = motion_vectors;
 
         let preparers: Vec<PrepareRenderOutput> =
             with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
@@ -304,10 +290,7 @@ impl RenderPipelineFrame<'_> {
                             .iter()
                             .filter(|entry| {
                                 entry.features.is_empty()
-                                    || entry
-                                        .features
-                                        .iter()
-                                        .any(|id| pipeline.draws_feature(id, world))
+                                    || entry.features.iter().any(|id| pipeline.draws_feature(id, world))
                             })
                             .map(|entry| entry.prepare)
                             .collect()
@@ -335,8 +318,7 @@ impl RenderPipelineFrame<'_> {
         );
         if self.graph.pass_count() == 0 {
             let target = self.frame_target.output_resource();
-            let format =
-                crate::graph_output_format(self.graph, world).unwrap_or(self.frame_target.format);
+            let format = crate::graph_output_format(self.graph, world).unwrap_or(self.frame_target.format);
             self.graph.add_pass("clear_empty_output", |builder| {
                 builder.write_color(target, format);
             });
@@ -347,9 +329,7 @@ impl RenderPipelineFrame<'_> {
                 .resource_names
                 .get(self.frame_target.output_resource())
                 .is_some_and(|id| !self.graph.resources[id.0 as usize].writers.is_empty());
-        let capture_source = output
-            .capture
-            .then(|| crate::capture::keep_capture_source(self.graph));
+        let capture_source = output.capture.then(|| crate::capture::keep_capture_source(self.graph));
         if let Err(error) = pipeline.warm_built(world, self.graph, warm_plans) {
             tracing::warn!(%error, "render graph pipeline preparation failed");
         }
@@ -365,8 +345,7 @@ impl RenderPipelineFrame<'_> {
         }
         let kept = self.graph.take_kept_textures();
         let kept = if let Some(source) = capture_source {
-            let (kept, result) =
-                crate::capture::finish_capture(world, kept, output_texture, viewport, source);
+            let (kept, result) = crate::capture::finish_capture(world, kept, output_texture, viewport, source);
             if let Err(error) = result {
                 succeeded = false;
                 self.frame_target.record_render_failure(error.clone());
@@ -384,11 +363,7 @@ impl RenderPipelineFrame<'_> {
 /// Run `f` with the pipeline an output of `renderer` and `kind` draws with:
 /// the renderer's in [`CameraRenderers`], else the kind's there, else the live
 /// [`RenderPipeline`].
-fn selected_renderer(
-    world: &World,
-    renderer: Option<AssetId>,
-    kind: Option<CameraSourceKind>,
-) -> Option<AssetId> {
+fn selected_renderer(world: &World, renderer: Option<AssetId>, kind: Option<CameraSourceKind>) -> Option<AssetId> {
     let renderers = world.get_resource::<CameraRenderers>()?;
     let selected = match renderers.resolve(renderer, kind) {
         acacia_core::AssetReferenceResolution::Assigned(id)
@@ -430,23 +405,15 @@ fn output_target_settings(settings: &RenderTargetSettings, capture: bool) -> Ren
 
 /// The extent this actual output will render, through the same target and scale
 /// resolution used when its graph is configured. No view history is advanced.
-pub fn output_render_extent(
-    world: &mut World,
-    output: &RenderOutputDescriptor,
-) -> Option<(u32, u32)> {
-    let target = world
-        .get_resource::<FrameTarget>()
-        .map(|target| target.clone())?;
+pub fn output_render_extent(world: &mut World, output: &RenderOutputDescriptor) -> Option<(u32, u32)> {
+    let target = world.get_resource::<FrameTarget>().map(|target| target.clone())?;
     let (_, width, height) = resolve_output_target(world, &target, output.target_texture)?;
     let viewport = output.viewport.pixel_rect(width.max(1), height.max(1));
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
         .unwrap_or_default();
-    Some(
-        output_target_settings(&settings, output.capture)
-            .scaled_extent(viewport.width, viewport.height),
-    )
+    Some(output_target_settings(&settings, output.capture).scaled_extent(viewport.width, viewport.height))
 }
 
 pub(crate) fn configure_graph_extents(
@@ -455,8 +422,7 @@ pub(crate) fn configure_graph_extents(
     target_settings: &RenderTargetSettings,
 ) {
     graph.set_native_output_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-    let (render_width, render_height) =
-        target_settings.scaled_extent(viewport.width, viewport.height);
+    let (render_width, render_height) = target_settings.scaled_extent(viewport.width, viewport.height);
     graph.set_viewport_rect(viewport.x, viewport.y, render_width, render_height);
 }
 
@@ -465,19 +431,13 @@ pub fn drive_render_pipeline<P>(
     prepare: impl FnOnce(&mut World) -> Result<P, String>,
     render: impl FnOnce(&mut World, &mut RenderPipelineFrame<'_>, P),
 ) {
-    let Some(frame_target) = world
-        .get_resource::<FrameTarget>()
-        .map(|target| target.clone())
-    else {
+    let Some(frame_target) = world.get_resource::<FrameTarget>().map(|target| target.clone()) else {
         return;
     };
     for (name, missing) in [
         ("GpuDevice", world.get_resource::<GpuDevice>().is_none()),
         ("RenderGraph", world.get_resource::<RenderGraph>().is_none()),
-        (
-            "RenderPipeline",
-            world.get_resource::<RenderPipeline>().is_none(),
-        ),
+        ("RenderPipeline", world.get_resource::<RenderPipeline>().is_none()),
     ] {
         if missing {
             frame_target.record_render_failure(format!("rendering requires {name}"));
@@ -511,8 +471,7 @@ fn render_admitted_frame<P>(
     };
     let mut graph = world.remove_resource::<RenderGraph>().unwrap();
     {
-        let mut frame =
-            RenderPipelineFrame::begin(world, &mut graph, frame_target, target_settings);
+        let mut frame = RenderPipelineFrame::begin(world, &mut graph, frame_target, target_settings);
         render(world, &mut frame, plan);
     }
     world.insert_resource(graph);
@@ -547,20 +506,14 @@ fn resolve_output_target(
     target_texture: Option<u64>,
 ) -> Option<(TextureHandle, u32, u32)> {
     let Some(handle_bits) = target_texture else {
-        return Some((
-            frame_target.texture,
-            frame_target.width,
-            frame_target.height,
-        ));
+        return Some((frame_target.texture, frame_target.width, frame_target.height));
     };
 
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<RenderTextureRegistry>().is_none()
     {
-        tracing::error!(
-            "camera render target requires GpuDevice, TextureStore, and RenderTextureRegistry"
-        );
+        tracing::error!("camera render target requires GpuDevice, TextureStore, and RenderTextureRegistry");
         return None;
     }
 

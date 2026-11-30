@@ -55,10 +55,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
         );
         let baked = packed_probes(&mut scene, vec![solid(Vec3::Z * 16.0)], false);
         let control = center(&mut scene);
-        assert!(
-            control.z > 2.0,
-            "{config}: baked positive control: {control:?}"
-        );
+        assert!(control.z > 2.0, "{config}: baked positive control: {control:?}");
         scene.despawn(baked[0].entity);
         assert!(
             center(&mut scene).max_element() < 0.0001,
@@ -113,20 +110,12 @@ fn runtime_scene(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, config: Config) 
         ..Default::default()
     });
     scene.world_mut().insert_resource(sky(gpu, Vec3::ZERO));
-    scene
-        .world_mut()
-        .register_component::<RenderLayers>("RenderLayers");
+    scene.world_mut().register_component::<RenderLayers>("RenderLayers");
     scene.orient_receiver(Quat::IDENTITY, 1);
     scene
 }
 
-fn emitter(
-    scene: &mut LitScene,
-    position: Vec3,
-    rotation: Quat,
-    scale: Vec3,
-    color: Vec3,
-) -> MaterialId {
+fn emitter(scene: &mut LitScene, position: Vec3, rotation: Quat, scale: Vec3, color: Vec3) -> MaterialId {
     let material = MaterialId(AssetId::new());
     repaint(scene, material, color);
     let entity = scene.spawn(
@@ -224,10 +213,7 @@ fn check_policies(gpu: &GpuDevice) {
         unchanged(center(&mut scene), blue, "OnLoad keeps its complete image");
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
         let green = center(&mut scene);
-        assert!(
-            green.y > 1.0 && green.z < 0.01,
-            "{config}: explicit refresh{green:?}"
-        );
+        assert!(green.y > 1.0 && green.z < 0.01, "{config}: explicit refresh{green:?}");
         scene
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
@@ -235,10 +221,7 @@ fn check_policies(gpu: &GpuDevice) {
             .update = ReflectionProbeUpdate::EveryFrame;
         repaint(&mut scene, card, Vec3::X);
         let red = center(&mut scene);
-        assert!(
-            red.x > 1.0 && red.y < 0.01,
-            "{config}: EveryFrame refresh{red:?}"
-        );
+        assert!(red.x > 1.0 && red.y < 0.01, "{config}: EveryFrame refresh{red:?}");
         scene
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
@@ -248,10 +231,7 @@ fn check_policies(gpu: &GpuDevice) {
         unchanged(center(&mut scene), red, "OnDemand waits for request");
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
         let blue = center(&mut scene);
-        assert!(
-            blue.z > 1.0 && blue.x < 0.01,
-            "{config}: requested blue{blue:?}"
-        );
+        assert!(blue.z > 1.0 && blue.x < 0.01, "{config}: requested blue{blue:?}");
         scene
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
@@ -306,16 +286,8 @@ fn check_policies(gpu: &GpuDevice) {
         scene.set_exposure(0.0);
         repaint(&mut scene, card, Vec3::X);
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
-        unchanged(
-            center(&mut scene),
-            green,
-            "old image while requested cycle begins",
-        );
-        unchanged(
-            center(&mut scene),
-            green,
-            "old image while second face completes",
-        );
+        unchanged(center(&mut scene), green, "old image while requested cycle begins");
+        unchanged(center(&mut scene), green, "old image while second face completes");
         scene
             .world_mut()
             .get_component_mut::<ReflectionProbe>(entity)
@@ -342,25 +314,17 @@ fn check_policies(gpu: &GpuDevice) {
             assert!(center(&mut scene).max_element() < 0.0001);
         }
         let red = center(&mut scene);
-        assert!(
-            red.x > 1.0 && red.y < 0.01,
-            "{config}: restored capture mask{red:?}"
-        );
+        assert!(red.x > 1.0 && red.y < 0.01, "{config}: restored capture mask{red:?}");
         scene
             .world_mut()
             .set_component_enabled::<ReflectionProbe>(entity, false);
         assert!(center(&mut scene).max_element() < 0.0001);
         {
-            let p = scene
-                .world_mut()
-                .get_component_mut::<ReflectionProbe>(entity)
-                .unwrap();
+            let p = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
             p.update = ReflectionProbeUpdate::OnLoad;
             p.time_sliced = true;
         }
-        scene
-            .world_mut()
-            .set_component_enabled::<ReflectionProbe>(entity, true);
+        scene.world_mut().set_component_enabled::<ReflectionProbe>(entity, true);
         for _ in 1..6 {
             assert!(
                 center(&mut scene).max_element() < 0.0001,
@@ -378,10 +342,7 @@ fn check_policies(gpu: &GpuDevice) {
             "identity-free Baked cannot reuse a runtime image"
         );
         {
-            let p = scene
-                .world_mut()
-                .get_component_mut::<ReflectionProbe>(entity)
-                .unwrap();
+            let p = scene.world_mut().get_component_mut::<ReflectionProbe>(entity).unwrap();
             p.mode = ReflectionProbeMode::Realtime;
             p.time_sliced = false;
         }
@@ -405,13 +366,7 @@ fn check_orientations(gpu: &GpuDevice) {
         let mut scene = runtime_scene(gpu, &shaders, config);
         for (direction, up, color) in axes {
             let rotation = Quat::from_mat3(&Mat3::from_cols(up.cross(direction), up, direction));
-            emitter(
-                &mut scene,
-                direction * 6.0,
-                rotation,
-                Vec3::new(4.0, 4.0, 0.1),
-                color,
-            );
+            emitter(&mut scene, direction * 6.0, rotation, Vec3::new(4.0, 4.0, 0.1), color);
         }
         assert!(center(&mut scene).max_element() < 0.0001);
         let entity = probe(&mut scene, ReflectionProbeUpdate::OnLoad, false);

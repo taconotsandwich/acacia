@@ -57,10 +57,7 @@ fn a_missing_or_interrupted_bundle_is_not_set_up() {
     let bundle = home.path().join("kani-0.68.0");
     assert_eq!(
         check_bundle(&bundle),
-        Err(format!(
-            "Kani is not set up: {} is missing",
-            bundle.display()
-        ))
+        Err(format!("Kani is not set up: {} is missing", bundle.display()))
     );
     fs::create_dir(&bundle).unwrap();
     assert_eq!(check_bundle(&bundle), Ok(()));

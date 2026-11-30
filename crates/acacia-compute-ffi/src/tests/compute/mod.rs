@@ -37,21 +37,12 @@ fn compute_shader_uniform_setters_reject_non_finite_values() {
     let name = b"value";
 
     // SAFETY: `name` is `name.len()` readable bytes.
-    let status =
-        unsafe { acacia_compute_shader_set_float(123, name.as_ptr(), name.len() as i32, f32::NAN) };
+    let status = unsafe { acacia_compute_shader_set_float(123, name.as_ptr(), name.len() as i32, f32::NAN) };
     assert_eq!(status, StatusCode::InvalidArgument);
 
     // SAFETY: `name` is `name.len()` readable bytes.
     let status = unsafe {
-        acacia_compute_shader_set_vector(
-            123,
-            name.as_ptr(),
-            name.len() as i32,
-            0.0,
-            f32::INFINITY,
-            0.0,
-            1.0,
-        )
+        acacia_compute_shader_set_vector(123, name.as_ptr(), name.len() as i32, 0.0, f32::INFINITY, 0.0, 1.0)
     };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
@@ -77,9 +68,7 @@ fn compute_shader_names_are_checked_as_buffers() {
 
         let name = b"main";
         // SAFETY: `name` is `name.len()` readable bytes.
-        let status = unsafe {
-            acacia_compute_shader_find_kernel(123, name.as_ptr(), name.len() as i32, Out::null())
-        };
+        let status = unsafe { acacia_compute_shader_find_kernel(123, name.as_ptr(), name.len() as i32, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_index: null pointer");
     })

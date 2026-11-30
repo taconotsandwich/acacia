@@ -1,10 +1,9 @@
 use std::{collections::BTreeSet, fmt};
 
 use crate::{
-    CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
-    CapabilityProbeFacts, CapabilityProbeLease, RunnerCapability, ScenarioCapability,
-    ScenarioTeardownFailure, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
-    contract::runner_capability,
+    CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus, CapabilityProbeFacts,
+    CapabilityProbeLease, RunnerCapability, ScenarioCapability, ScenarioTeardownFailure, ScenarioTeardownPhaseReport,
+    ScenarioTeardownReport, contract::runner_capability,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -28,9 +27,7 @@ pub struct CapabilityDecisionEvidence {
 }
 
 impl CapabilityDecisionEvidence {
-    pub fn try_from_preflight(
-        outcome: &CapabilityPreflightOutcome,
-    ) -> Result<Self, CapabilityDecisionEvidenceError> {
+    pub fn try_from_preflight(outcome: &CapabilityPreflightOutcome) -> Result<Self, CapabilityDecisionEvidenceError> {
         let evidence = match outcome {
             CapabilityPreflightOutcome::Available { requirement, probe } => Self {
                 requirement: validate_available_probe(*requirement, probe)?,
@@ -39,30 +36,16 @@ impl CapabilityDecisionEvidence {
                     facts: probe.facts().clone(),
                 },
             },
-            CapabilityPreflightOutcome::Unavailable {
-                requirement,
-                reason,
-            } => Self {
+            CapabilityPreflightOutcome::Unavailable { requirement, reason } => Self {
                 requirement: validate_requirement(*requirement)?,
                 decision: CapabilityDecision::Unavailable {
-                    reason: validate_preflight_reason(
-                        *requirement,
-                        CapabilityPreflightStatus::Unavailable,
-                        reason,
-                    )?,
+                    reason: validate_preflight_reason(*requirement, CapabilityPreflightStatus::Unavailable, reason)?,
                 },
             },
-            CapabilityPreflightOutcome::Failed {
-                requirement,
-                reason,
-            } => Self {
+            CapabilityPreflightOutcome::Failed { requirement, reason } => Self {
                 requirement: validate_requirement(*requirement)?,
                 decision: CapabilityDecision::Failed {
-                    reason: validate_preflight_reason(
-                        *requirement,
-                        CapabilityPreflightStatus::Failed,
-                        reason,
-                    )?,
+                    reason: validate_preflight_reason(*requirement, CapabilityPreflightStatus::Failed, reason)?,
                 },
             },
         };
@@ -101,18 +84,10 @@ pub enum CapabilityDecisionEvidenceError {
 impl fmt::Display for CapabilityDecisionEvidenceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
-            Self::NonCanonicalRequirement => {
-                "capability requirement does not match the canonical runner mapping"
-            }
-            Self::RequirementProbeCapabilityMismatch => {
-                "available capability probe does not match its requirement"
-            }
-            Self::ReasonStatusMismatch => {
-                "capability preflight reason does not match its terminal status"
-            }
-            Self::DeclarationBindingMismatch => {
-                "capability declaration reason does not match its requirement"
-            }
+            Self::NonCanonicalRequirement => "capability requirement does not match the canonical runner mapping",
+            Self::RequirementProbeCapabilityMismatch => "available capability probe does not match its requirement",
+            Self::ReasonStatusMismatch => "capability preflight reason does not match its terminal status",
+            Self::DeclarationBindingMismatch => "capability declaration reason does not match its requirement",
             Self::EmptyProbeIssue => "capability probe issue ID and reason must not be empty",
         };
         formatter.write_str(message)
@@ -126,9 +101,7 @@ fn validate_available_probe(
     probe: &CapabilityProbeLease,
 ) -> Result<RunnerCapability, CapabilityDecisionEvidenceError> {
     let requirement = validate_requirement(requirement)?;
-    if probe.capability() != requirement.capability
-        || probe.facts().capability() != requirement.capability
-    {
+    if probe.capability() != requirement.capability || probe.facts().capability() != requirement.capability {
         return Err(CapabilityDecisionEvidenceError::RequirementProbeCapabilityMismatch);
     }
     if probe.probe_id().trim().is_empty() {
@@ -137,9 +110,7 @@ fn validate_available_probe(
     Ok(requirement)
 }
 
-fn validate_requirement(
-    requirement: RunnerCapability,
-) -> Result<RunnerCapability, CapabilityDecisionEvidenceError> {
+fn validate_requirement(requirement: RunnerCapability) -> Result<RunnerCapability, CapabilityDecisionEvidenceError> {
     if requirement != runner_capability(requirement.capability) {
         return Err(CapabilityDecisionEvidenceError::NonCanonicalRequirement);
     }
@@ -312,21 +283,17 @@ impl ScenarioTeardownEvidence {
     }
 
     pub fn failures(&self) -> impl Iterator<Item = &ScenarioTeardownFailure> {
-        self.completed_report()
-            .into_iter()
-            .flat_map(|report| report.failures())
+        self.completed_report().into_iter().flat_map(|report| report.failures())
     }
 
     #[must_use]
     pub fn phases(&self) -> &[ScenarioTeardownPhaseReport] {
-        self.completed_report()
-            .map_or(&[], ScenarioTeardownReport::phases)
+        self.completed_report().map_or(&[], ScenarioTeardownReport::phases)
     }
 
     #[must_use]
     pub fn is_success(&self) -> bool {
-        self.completed_report()
-            .is_some_and(ScenarioTeardownReport::is_success)
+        self.completed_report().is_some_and(ScenarioTeardownReport::is_success)
     }
 }
 
@@ -366,9 +333,9 @@ pub enum ScenarioTeardownEvidenceError {
 impl std::fmt::Display for ScenarioTeardownEvidenceError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::InvalidCapabilityTerminal => formatter.write_str(
-                "teardown terminal capability decisions do not match the requested outcome",
-            ),
+            Self::InvalidCapabilityTerminal => {
+                formatter.write_str("teardown terminal capability decisions do not match the requested outcome")
+            }
             Self::DuplicateCapability(capability) => write!(
                 formatter,
                 "teardown terminal repeats capability `{}`",
@@ -380,16 +347,12 @@ impl std::fmt::Display for ScenarioTeardownEvidenceError {
 
 impl std::error::Error for ScenarioTeardownEvidenceError {}
 
-fn validate_unique_capabilities(
-    decisions: &[CapabilityDecisionEvidence],
-) -> Result<(), ScenarioTeardownEvidenceError> {
+fn validate_unique_capabilities(decisions: &[CapabilityDecisionEvidence]) -> Result<(), ScenarioTeardownEvidenceError> {
     let mut capabilities = BTreeSet::new();
     for decision in decisions {
         let capability = decision.requirement().capability;
         if !capabilities.insert(capability) {
-            return Err(ScenarioTeardownEvidenceError::DuplicateCapability(
-                capability,
-            ));
+            return Err(ScenarioTeardownEvidenceError::DuplicateCapability(capability));
         }
     }
     Ok(())

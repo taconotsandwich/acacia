@@ -5,29 +5,17 @@ fn grab_requests_queue_for_backend_fallback_without_changing_applied_state() {
     let mut world = setup_world();
     world.insert_resource(PointerCapabilities::default());
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            acacia_window_set_cursor_visible_by_id(0, 0),
-            StatusCode::Unsupported
-        );
+        assert_eq!(acacia_window_set_cursor_visible_by_id(0, 0), StatusCode::Unsupported);
         for mode in [1, 2] {
-            assert_eq!(
-                acacia_window_set_cursor_lock_mode_by_id(0, mode),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_window_set_cursor_lock_mode_by_id(0, mode), StatusCode::Ok);
         }
         scope.with_mut(|world| assert_eq!(world.resource::<WindowCommands>().queue.len(), 2));
         scope.with_mut(|world| assert!(world.resource::<WindowState>().cursor_visible));
         scope.with_mut(|world| {
-            assert_eq!(
-                world.resource::<WindowState>().cursor_grab,
-                CursorLockMode::None
-            );
+            assert_eq!(world.resource::<WindowState>().cursor_grab, CursorLockMode::None);
         });
         assert_eq!(acacia_window_set_cursor_visible_by_id(0, 1), StatusCode::Ok);
-        assert_eq!(
-            acacia_window_set_cursor_lock_mode_by_id(0, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_window_set_cursor_lock_mode_by_id(0, 0), StatusCode::Ok);
         assert_eq!(
             acacia_window_set_cursor_lock_mode_by_id(999, 1),
             StatusCode::InvalidHandle
@@ -57,10 +45,7 @@ fn unsupported_creation_does_not_publish_a_window_id_or_command() {
         }
         descriptor.cursor_visible = 1;
         descriptor.cursor_lock_mode = 1;
-        assert_eq!(
-            create(b"Tool", &descriptor, Out::from(&mut id)),
-            StatusCode::Ok
-        );
+        assert_eq!(create(b"Tool", &descriptor, Out::from(&mut id)), StatusCode::Ok);
         assert_eq!(acacia_windows_count(), 2);
         assert_eq!(acacia_window_get_cursor_lock_mode_by_id(id), 0);
     })

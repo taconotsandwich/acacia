@@ -77,12 +77,7 @@ fn validators_refresh_disable_and_report_without_duplicating_command_declaration
         state["disabled"],
         json!(["menu:Tools/Conditional Rust", "menu:Tools/Panicking Rust"])
     );
-    assert!(
-        state["failures"][0]
-            .as_str()
-            .unwrap()
-            .contains("validator failed")
-    );
+    assert!(state["failures"][0].as_str().unwrap().contains("validator failed"));
     enabled.set(true);
     let state = session.call("disabledCommands", &json!(null)).unwrap();
     assert_eq!(state["disabled"], json!(["menu:Tools/Panicking Rust"]));
@@ -102,10 +97,7 @@ fn validators_refresh_disable_and_report_without_duplicating_command_declaration
             .unwrap(),
         true
     );
-    assert_eq!(
-        session.call("hasCommand", &json!("unregistered")).unwrap(),
-        false
-    );
+    assert_eq!(session.call("hasCommand", &json!("unregistered")).unwrap(), false);
     assert!(
         session
             .call("command", &json!("unregistered"))
@@ -133,9 +125,7 @@ fn declared_menu_and_shortcut_callbacks_execute_their_commands() {
             .push(arguments["command"].as_str().unwrap().to_owned());
         Ok(json!(null))
     });
-    session
-        .call("command", &json!("menu:Tools/Run Rust"))
-        .unwrap();
+    session.call("command", &json!("menu:Tools/Run Rust")).unwrap();
     session.call("command", &json!("fixture.next")).unwrap();
     assert_eq!(*calls.borrow(), ["menu", "shortcut"]);
 }
@@ -143,10 +133,7 @@ fn declared_menu_and_shortcut_callbacks_execute_their_commands() {
 fn relay_command() {
     let editor = EditorContext::current().unwrap();
     let commands = editor
-        .invoke(
-            "Acacia.Editor.Windows.EditorCommands.GetRegisteredCommands",
-            json!({}),
-        )
+        .invoke("Acacia.Editor.Windows.EditorCommands.GetRegisteredCommands", json!({}))
         .unwrap();
     assert!(
         commands
@@ -163,10 +150,7 @@ fn relay_command() {
         .unwrap();
     assert_eq!(found.as_array().unwrap().len(), 1);
     let menus = editor
-        .invoke(
-            "Acacia.Editor.Windows.EditorCommands.GetRegisteredMenuItems",
-            json!({}),
-        )
+        .invoke("Acacia.Editor.Windows.EditorCommands.GetRegisteredMenuItems", json!({}))
         .unwrap();
     assert!(
         menus
@@ -176,10 +160,7 @@ fn relay_command() {
             .any(|entry| entry["path"] == "Tools/Run Rust")
     );
     let shortcuts = editor
-        .invoke(
-            "Acacia.Editor.Windows.EditorCommands.GetRegisteredShortcuts",
-            json!({}),
-        )
+        .invoke("Acacia.Editor.Windows.EditorCommands.GetRegisteredShortcuts", json!({}))
         .unwrap();
     assert!(
         shortcuts

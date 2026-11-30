@@ -52,18 +52,12 @@ impl InputConfig {
                 // Parse bindings for this action.
                 let mut bindings: Vec<Binding> = Vec::new();
                 for toml_binding in &toml_action.bindings {
-                    let source = match (
-                        &toml_binding.path,
-                        &toml_binding.usage,
-                        &toml_binding.composite,
-                    ) {
+                    let source = match (&toml_binding.path, &toml_binding.usage, &toml_binding.composite) {
                         (Some(path), None, None) => BindingSource::Simple { path: path.clone() },
-                        (None, Some(usage), None) => BindingSource::Usage {
-                            usage: usage.clone(),
-                        },
-                        (None, None, Some(composite_name)) => BindingSource::Composite(
-                            parse_composite(composite_name, toml_binding.parts.as_ref())?,
-                        ),
+                        (None, Some(usage), None) => BindingSource::Usage { usage: usage.clone() },
+                        (None, None, Some(composite_name)) => {
+                            BindingSource::Composite(parse_composite(composite_name, toml_binding.parts.as_ref())?)
+                        }
                         (None, None, None) => return Err(InputConfigError::EmptyBinding),
                         _ => return Err(InputConfigError::AmbiguousBinding),
                     };
@@ -99,10 +93,8 @@ impl InputConfig {
             action_map_set.validate_schemes()?;
         }
 
-        let accessibility_config = crate::accessibility::resolve_authored_accessibility(
-            &self.authored_accessibility()?,
-            &action_map_set,
-        );
+        let accessibility_config =
+            crate::accessibility::resolve_authored_accessibility(&self.authored_accessibility()?, &action_map_set);
 
         Ok((action_map_set, accessibility_config, log_capacity))
     }
@@ -113,10 +105,7 @@ impl InputConfig {
         if let Some(accessibility) = &self.accessibility {
             for (map, actions) in &accessibility.overrides {
                 for (action, settings) in actions {
-                    result.insert(
-                        format!("{map}/{action}"),
-                        parse_accessibility_mode(&settings.mode)?,
-                    );
+                    result.insert(format!("{map}/{action}"), parse_accessibility_mode(&settings.mode)?);
                 }
             }
         }

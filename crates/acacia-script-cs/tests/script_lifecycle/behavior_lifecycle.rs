@@ -60,27 +60,15 @@ fn agent_brain_follows_the_execution_contract_through_the_script_lifecycle() {
     assert_eq!(brain.native_instances(), 1);
 
     // Disabling the component ends the execution, because it would stop receiving ticks.
-    assert_eq!(
-        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)), 0);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
     let disabled = brain.events();
-    assert_eq!(
-        shapes(&disabled),
-        ["task:Hold:Disabled:Running", "leave:Busy"]
-    );
+    assert_eq!(shapes(&disabled), ["task:Hold:Disabled:Running", "leave:Busy"]);
     assert_eq!(execution_of(&disabled, "task:Hold"), hold);
-    assert!(
-        brain.update().is_empty(),
-        "a disabled brain must not evaluate"
-    );
+    assert!(brain.update().is_empty(), "a disabled brain must not evaluate");
 
     // Enabling starts a new execution with new identities.
-    assert_eq!(
-        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 1)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 1)), 0);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
     assert!(brain.update().is_empty());
     let restarted = brain.update();
@@ -90,10 +78,7 @@ fn agent_brain_follows_the_execution_contract_through_the_script_lifecycle() {
     // The hierarchy path reaches the same contract.
     brain.world.set_active(brain.entity, false);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
-    assert_eq!(
-        shapes(&brain.events()),
-        ["task:Hold:Disabled:Running", "leave:Busy"]
-    );
+    assert_eq!(shapes(&brain.events()), ["task:Hold:Disabled:Running", "leave:Busy"]);
     brain.world.set_active(brain.entity, true);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
     assert!(brain.update().is_empty());
@@ -101,72 +86,39 @@ fn agent_brain_follows_the_execution_contract_through_the_script_lifecycle() {
     assert!(third_hold > second_hold);
 
     // A throwing exit callback surfaces after the teardown has finished.
-    assert_eq!(
-        brain.within_world(|brain| (brain.stop_throwing)(brain.gc_handle)),
-        1
-    );
-    assert_eq!(
-        shapes(&brain.events()),
-        ["task:Hold:Cancelled:Running", "leave:Busy"]
-    );
+    assert_eq!(brain.within_world(|brain| (brain.stop_throwing)(brain.gc_handle)), 1);
+    assert_eq!(shapes(&brain.events()), ["task:Hold:Cancelled:Running", "leave:Busy"]);
     assert!(
         brain.update().is_empty(),
         "a stopped execution stays stopped until it is restarted"
     );
 
-    assert_eq!(
-        brain.within_world(|brain| (brain.restart)(brain.gc_handle)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.restart)(brain.gc_handle)), 0);
     assert!(brain.update().is_empty());
     let fourth_hold = execution_of(&brain.update(), "hold");
     assert!(fourth_hold > third_hold);
 
     // Restarting a disabled brain waits for the enable, while an explicit stop outlives it.
-    assert_eq!(
-        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)), 0);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
-    assert_eq!(
-        shapes(&brain.events()),
-        ["task:Hold:Disabled:Running", "leave:Busy"]
-    );
+    assert_eq!(shapes(&brain.events()), ["task:Hold:Disabled:Running", "leave:Busy"]);
     const STOPPED: i32 = 1;
-    assert_eq!(
-        brain.within_world(|brain| (brain.restart)(brain.gc_handle)),
-        STOPPED
-    );
-    assert_eq!(
-        brain.within_world(|brain| (brain.stop_throwing)(brain.gc_handle)),
-        0
-    );
-    assert_eq!(
-        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 1)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.restart)(brain.gc_handle)), STOPPED);
+    assert_eq!(brain.within_world(|brain| (brain.stop_throwing)(brain.gc_handle)), 0);
+    assert_eq!(brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 1)), 0);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
     assert!(brain.update().is_empty());
     assert!(brain.update().is_empty());
-    assert_eq!(
-        brain.within_world(|brain| (brain.restart)(brain.gc_handle)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.restart)(brain.gc_handle)), 0);
     assert!(brain.update().is_empty());
     let fifth_hold = execution_of(&brain.update(), "hold");
     assert!(fifth_hold > fourth_hold);
 
     // Replacement tears the old graph down before the new one activates.
     assert_eq!(brain.within_world(|brain| (brain.swap)(brain.gc_handle)), 0);
-    assert_eq!(
-        shapes(&brain.update()),
-        ["task:Hold:Replaced:Running", "leave:Busy"]
-    );
+    assert_eq!(shapes(&brain.update()), ["task:Hold:Replaced:Running", "leave:Busy"]);
     let replaced = brain.update();
-    assert_eq!(
-        shapes(&replaced),
-        ["quick", "task:Quick:Completed:Success", "hold"]
-    );
+    assert_eq!(shapes(&replaced), ["quick", "task:Quick:Completed:Success", "hold"]);
     assert!(execution_of(&replaced, "hold") > fifth_hold);
 
     // Destroying the owner releases the native execution without any managed notification, even
@@ -182,12 +134,7 @@ fn agent_brain_follows_the_execution_contract_through_the_script_lifecycle() {
     );
     (brain.throw_on_exit)(0);
     assert_eq!(brain.native_instances(), 0);
-    assert!(
-        brain
-            .world
-            .get_component::<BehaviorRuntimeSet>(brain.entity)
-            .is_none()
-    );
+    assert!(brain.world.get_component::<BehaviorRuntimeSet>(brain.entity).is_none());
     assert!(brain.events().is_empty());
 }
 
@@ -225,10 +172,7 @@ fn agent_brain_owns_its_clock_and_feedback_through_the_script_lifecycle() {
     assert_eq!(brain.post(hold + 1000, 13), STALE);
     assert!(brain.events().is_empty(), "posting must not run the graph");
     let delivered = brain.update();
-    assert_eq!(
-        shapes(&delivered),
-        ["feedback:7:11", "feedback:7:12", "hold"]
-    );
+    assert_eq!(shapes(&delivered), ["feedback:7:11", "feedback:7:12", "hold"]);
     assert_eq!(execution_of(&delivered, "feedback"), hold);
 
     // A lower rate evaluates less often and its leaves see the time it skipped.
@@ -290,16 +234,10 @@ fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
     // The task's hook sees an outcome before the brain's event, and only its own execution gets one.
     assert_eq!(brain.post(held, 11), QUEUED);
     assert_eq!(brain.post(held + 1000, 12), STALE);
-    assert_eq!(
-        shapes(&brain.update()),
-        ["hook:7:11", "feedback:7:11", "tick:3"]
-    );
+    assert_eq!(shapes(&brain.update()), ["hook:7:11", "feedback:7:11", "tick:3"]);
 
     // Disabling exits the task once, ahead of the brain's event.
-    assert_eq!(
-        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 0)), 0);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
     let disabled = brain.events();
     assert_eq!(
@@ -310,10 +248,7 @@ fn agent_brain_runs_a_typed_task_through_the_script_lifecycle() {
     assert_eq!(brain.post(held, 13), STALE);
 
     // Enabling starts a new activation: a new execution, and a new instance with clean state.
-    assert_eq!(
-        brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 1)),
-        0
-    );
+    assert_eq!(brain.within_world(|brain| (brain.set_enabled)(brain.gc_handle, 1)), 0);
     acacia_script_cs::systems::script_active_transitions(&mut brain.world);
     let restarted = brain.update();
     assert_eq!(shapes(&restarted), ["enter:typed:2", "tick:1"]);
@@ -342,9 +277,6 @@ fn agent_brain_refuses_a_task_with_an_unresolved_asset_before_it_runs() {
 
     let mut brain = Brain::created_by(runtime, &assembly_dll, "CreateBehaviorUnboundTaskBrain");
     assert_eq!(brain.within_world(|brain| assign(brain.gc_handle)), 1);
-    assert!(
-        brain.update().is_empty(),
-        "a graph that does not bind must not run"
-    );
+    assert!(brain.update().is_empty(), "a graph that does not bind must not run");
     assert_eq!(brain.native_instances(), 0);
 }

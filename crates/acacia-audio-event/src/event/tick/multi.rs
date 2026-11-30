@@ -22,12 +22,9 @@ impl AudioEvents {
             self.update_one_voice(id, instance, tick, |this, instance, tick| {
                 if instance.pending_clip.is_none() {
                     let count = clips.len() + events.len();
-                    let state = this.selections.prepare(
-                        &instance.definition.name,
-                        selection,
-                        count,
-                        &this.memory,
-                    )?;
+                    let state = this
+                        .selections
+                        .prepare(&instance.definition.name, selection, count, &this.memory)?;
                     let entry = state.choose(selection, count, &mut this.random);
                     let Some(path) = clips.get(entry) else {
                         instance.nested.selection.wanted = Some(entry - clips.len());

@@ -1,8 +1,7 @@
 use acacia_api_desc::DescriptorKey;
 
 use crate::authoring::{
-    UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringMergeError, UiAuthoringObligation,
-    merge_authoring_fragments,
+    UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringMergeError, UiAuthoringObligation, merge_authoring_fragments,
 };
 
 fn key(text: &str) -> DescriptorKey {
@@ -55,16 +54,8 @@ fn an_entry_is_found_by_kind_and_name() {
             suite: "video_playback".to_owned(),
         }
     );
-    assert!(
-        manifest
-            .entry(UiAuthoringEntryKind::Attribute, "video")
-            .is_none()
-    );
-    assert!(
-        manifest
-            .entry(UiAuthoringEntryKind::Element, "canvas")
-            .is_none()
-    );
+    assert!(manifest.entry(UiAuthoringEntryKind::Attribute, "video").is_none());
+    assert!(manifest.entry(UiAuthoringEntryKind::Element, "canvas").is_none());
 }
 
 #[test]
@@ -77,16 +68,13 @@ fn a_package_record_carries_the_extension_a_runtime_must_register() {
         video.runtime_extension().map(DescriptorKey::as_str),
         Some("acacia-video.extension.video")
     );
-    let core = manifest
-        .package(&key("acacia-ui-core"))
-        .expect("core owner");
+    let core = manifest.package(&key("acacia-ui-core")).expect("core owner");
     assert_eq!(core.runtime_extension(), None);
 }
 
 #[test]
 fn selecting_a_different_set_of_packages_changes_the_digest() {
-    let with_video =
-        merge_authoring_fragments(&[core_fragment(), video_fragment()]).expect("merge");
+    let with_video = merge_authoring_fragments(&[core_fragment(), video_fragment()]).expect("merge");
     let without_video = merge_authoring_fragments(&[core_fragment()]).expect("merge");
 
     assert_ne!(with_video.digest(), without_video.digest());
@@ -201,10 +189,7 @@ fn two_owners_claiming_the_same_element_are_rejected() {
     assert_eq!(name, "video");
     let mut claimants = [first.as_str().to_owned(), second.as_str().to_owned()];
     claimants.sort();
-    assert_eq!(
-        claimants,
-        ["acacia-rival.element.video", "acacia-video.element.video"]
-    );
+    assert_eq!(claimants, ["acacia-rival.element.video", "acacia-video.element.video"]);
 }
 
 #[test]

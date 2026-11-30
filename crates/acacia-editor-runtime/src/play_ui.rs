@@ -25,10 +25,7 @@ pub(super) fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot
     Ok(snapshots)
 }
 
-pub(super) fn hydrate_documents(
-    world: &mut World,
-    project_root: &Path,
-) -> Result<usize, PlayError> {
+pub(super) fn hydrate_documents(world: &mut World, project_root: &Path) -> Result<usize, PlayError> {
     let mut loaded = 0;
     for provider in acacia_editor_protocol::editor_registry().entries::<PlayUiProvider>() {
         loaded += (provider.hydrate_documents)(world, project_root).map_err(|error| {

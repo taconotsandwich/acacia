@@ -4,8 +4,7 @@
 use std::cell::RefCell;
 
 use acacia_behavior::authoring::{
-    BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema, BehaviorTaskCatalog,
-    authored_revision,
+    BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema, BehaviorTaskCatalog, authored_revision,
 };
 use acacia_behavior::inspection::{BehaviorCommand, BehaviorRecord, ConditionRecord};
 use acacia_editor_rs::{Value, json};
@@ -61,9 +60,7 @@ fn routes(cell: &RefCell<Game>) -> impl Fn(&str, Value) -> Result<Value, String>
                 }
             }
             "Command" => {
-                let bytes = STANDARD
-                    .decode(arguments["command"].as_str().unwrap())
-                    .unwrap();
+                let bytes = STANDARD.decode(arguments["command"].as_str().unwrap()).unwrap();
                 let command: BehaviorCommand = serde_json::from_slice(&bytes).unwrap();
                 let BehaviorCommand::ForceCondition { value, .. } = &command;
                 if game.command_refusal.is_none() {
@@ -160,13 +157,8 @@ fn document() -> GraphDocument {
 fn edited(mut document: GraphDocument) -> GraphDocument {
     let state = descriptor(Keys::NODE_STATE).unwrap().key;
     let name = descriptor(Keys::PROPERTY_NAME).unwrap().key;
-    let node = document
-        .nodes
-        .iter_mut()
-        .find(|node| node.kind.key == state)
-        .unwrap();
-    node.properties
-        .insert(name, GraphValue::String("Renamed".to_owned()));
+    let node = document.nodes.iter_mut().find(|node| node.kind.key == state).unwrap();
+    node.properties.insert(name, GraphValue::String("Renamed".to_owned()));
     document
 }
 
@@ -200,18 +192,11 @@ fn an_answer_reads_as_rows_with_the_newest_history_first() {
     assert_eq!(inspection.status(), "Frame 12");
     assert_eq!(inspection.rows()[0].text, "Brain 5: running, active");
     assert_eq!(inspection.rows()[0].execution, None);
-    assert_eq!(
-        inspection.rows()[1].text,
-        "  Gameplay: Grounded (execution 9)"
-    );
+    assert_eq!(inspection.rows()[1].text, "  Gameplay: Grounded (execution 9)");
     assert_eq!(inspection.rows()[1].execution, Some(9));
     assert_eq!(inspection.rows()[1].source_node(), Some(NODE));
     assert_eq!(
-        inspection
-            .history()
-            .iter()
-            .map(InspectorLine::text)
-            .collect::<Vec<_>>(),
+        inspection.history().iter().map(InspectorLine::text).collect::<Vec<_>>(),
         [
             "2 brain 5: task_exited Strike failure completed (execution 9)",
             "1 brain 5: task_exited Strike failure completed (execution 9)",
@@ -259,10 +244,7 @@ fn selecting_a_row_shows_its_authored_node() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(
-        inspection.select(&row, &routes(&game)),
-        Ok(RowSelection::Shown)
-    );
+    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::Shown));
 
     assert_eq!(game.borrow().revealed, [(graph, NODE.to_owned())]);
     assert_eq!(inspection.notice(), "");
@@ -277,10 +259,7 @@ fn a_history_entry_navigates_as_a_row_does() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.history()[0].clone();
 
-    assert_eq!(
-        inspection.select(&row, &routes(&game)),
-        Ok(RowSelection::Shown)
-    );
+    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::Shown));
 
     assert_eq!(game.borrow().revealed, [(graph, NODE.to_owned())]);
 }
@@ -295,10 +274,7 @@ fn a_row_from_an_ended_session_moves_nothing() {
 
     game.borrow_mut().session = Some(NEXT_SESSION.to_owned());
 
-    assert_eq!(
-        inspection.select(&row, &routes(&game)),
-        Ok(RowSelection::OldSession)
-    );
+    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::OldSession));
     assert!(game.borrow().revealed.is_empty());
     assert!(inspection.notice().contains("has ended"));
 }
@@ -311,10 +287,7 @@ fn a_row_of_an_older_revision_moves_nothing() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(
-        inspection.select(&row, &routes(&game)),
-        Ok(RowSelection::OldRevision)
-    );
+    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::OldRevision));
     assert!(game.borrow().revealed.is_empty());
     assert!(inspection.notice().contains("older revision"));
 }
@@ -329,10 +302,7 @@ fn moving_a_node_keeps_the_revision_a_row_was_read_from() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(
-        inspection.select(&row, &routes(&game)),
-        Ok(RowSelection::Shown)
-    );
+    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::Shown));
 }
 
 #[test]
@@ -342,10 +312,7 @@ fn a_row_without_an_authored_node_moves_nothing() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[0].clone();
 
-    assert_eq!(
-        inspection.select(&row, &routes(&game)),
-        Ok(RowSelection::NoSource)
-    );
+    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::NoSource));
     assert!(game.borrow().revealed.is_empty());
 }
 
@@ -357,10 +324,7 @@ fn a_row_whose_document_is_gone_moves_nothing() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(
-        inspection.select(&row, &routes(&game)),
-        Ok(RowSelection::NoDocument)
-    );
+    assert_eq!(inspection.select(&row, &routes(&game)), Ok(RowSelection::NoDocument));
     assert!(game.borrow().revealed.is_empty());
 }
 
@@ -411,9 +375,7 @@ fn a_refused_force_says_why_and_changes_nothing() {
 #[test]
 fn more_than_the_document_holds_says_how_many_are_left_out() {
     let source = document();
-    let records = (0..5)
-        .map(|sequence| identified(&history(sequence), &source))
-        .collect();
+    let records = (0..5).map(|sequence| identified(&history(sequence), &source)).collect();
     let game = Game::playing(records, None);
     let mut inspection = BehaviorInspection::default();
     inspection.refresh(&routes(&game)).unwrap();

@@ -69,19 +69,12 @@ pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
 /// `acacia-light2d` writes its lit result in the ldr format only, so a lit 2D
 /// composition keeps its direct-to-frame shape until that feature can paint the
 /// hdr target.
-#[cfg(all(
-    feature = "acacia-post",
-    feature = "acacia-rendering2d",
-    not(feature = "server")
-))]
+#[cfg(all(feature = "acacia-post", feature = "acacia-rendering2d", not(feature = "server")))]
 fn add_2d_post_chain(app: &mut App, config: &RuntimeConfig) {
     if !config.is_2d_only() || config.has_package("acacia-lighting2d") {
         return;
     }
-    let Some(pipeline) = app
-        .world
-        .get_resource_mut::<acacia_render::RenderPipeline>()
-    else {
+    let Some(pipeline) = app.world.get_resource_mut::<acacia_render::RenderPipeline>() else {
         return;
     };
     pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));

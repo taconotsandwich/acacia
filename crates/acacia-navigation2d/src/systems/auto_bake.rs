@@ -2,9 +2,7 @@ use acacia_ecs::{Resource, World};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
 
-use crate::{
-    BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationConfig2D, NavigationWorld2D,
-};
+use crate::{BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationConfig2D, NavigationWorld2D};
 
 #[derive(PartialEq)]
 struct SceneSnapshot {

@@ -26,10 +26,7 @@ pub fn install(app: &mut App, socket: Option<ControlSocket>, project: &Path) -> 
 }
 
 fn open(app: &mut App, socket: Option<ControlSocket>, project: &Path) -> Result<(), String> {
-    let runtime_dir = || {
-        ensure_runtime_dir()
-            .map_err(|error| format!("prepare the editor control endpoint: {error}"))
-    };
+    let runtime_dir = || ensure_runtime_dir().map_err(|error| format!("prepare the editor control endpoint: {error}"));
     let path = match socket {
         None => runtime_dir()?.join(format!("acacia-editor-{}.sock", std::process::id())),
         Some(ControlSocket::At(path)) => path,

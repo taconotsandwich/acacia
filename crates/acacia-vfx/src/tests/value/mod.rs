@@ -4,8 +4,8 @@ use crate::curve::CurveKey;
 /// Parse `v = <source>` through the engine's binary value model, the path the
 /// asset loader takes.
 fn parse<T: DeserializeOwned>(source: &str) -> Result<T, String> {
-    let document = toml::from_str::<acacia_binary::Value>(&format!("v = {source}"))
-        .map_err(|error| error.to_string())?;
+    let document =
+        toml::from_str::<acacia_binary::Value>(&format!("v = {source}")).map_err(|error| error.to_string())?;
     let value = document.get("v").cloned().expect("the `v` key is present");
     acacia_binary::from_value(value).map_err(|error| error.to_string())
 }
@@ -22,10 +22,7 @@ fn bare_numbers_and_arrays_are_constants() {
         ParticleValue::Constant(2.5)
     );
     // Integers are accepted where a number is expected.
-    assert_eq!(
-        parse::<ParticleValue<f32>>("3").unwrap(),
-        ParticleValue::Constant(3.0)
-    );
+    assert_eq!(parse::<ParticleValue<f32>>("3").unwrap(), ParticleValue::Constant(3.0));
     assert_eq!(
         parse::<ParticleValue<Vec3>>("[0.0, -9.81, 0.0]").unwrap(),
         ParticleValue::Constant(Vec3::new(0.0, -9.81, 0.0))
@@ -73,18 +70,13 @@ fn curves_default_their_multiplier_to_one_and_sort_their_keys() {
         panic!("expected a curve, got {value:?}");
     };
     assert_eq!(multiplier, 1.0);
-    assert_eq!(
-        curve.keys(),
-        &[CurveKey::new(0.0, 2.0), CurveKey::new(1.0, 0.0)]
-    );
+    assert_eq!(curve.keys(), &[CurveKey::new(0.0, 2.0), CurveKey::new(1.0, 0.0)]);
 }
 
 #[test]
 fn unknown_modes_and_fields_are_rejected() {
     assert!(parse::<ParticleValue<f32>>(r#"{ mode = "Sometimes", value = 1.0 }"#).is_err());
-    let error =
-        parse::<ParticleValue<f32>>(r#"{ mode = "Range", min = 1.0, max = 2.0, maximum = 3.0 }"#)
-            .unwrap_err();
+    let error = parse::<ParticleValue<f32>>(r#"{ mode = "Range", min = 1.0, max = 2.0, maximum = 3.0 }"#).unwrap_err();
     assert!(error.contains("maximum"), "{error}");
     // A table without a mode is not a constant.
     assert!(parse::<ParticleValue<f32>>("{ value = 1.0 }").is_err());
@@ -101,10 +93,7 @@ fn constants_serialize_bare_and_other_modes_as_tagged_tables() {
     let constant = serde_json::to_value(ParticleValue::Constant(1.5f32)).unwrap();
     assert_eq!(constant, serde_json::json!(1.5));
     let range = serde_json::to_value(ParticleValue::range(1.0f32, 2.0)).unwrap();
-    assert_eq!(
-        range,
-        serde_json::json!({ "mode": "Range", "min": 1.0, "max": 2.0 })
-    );
+    assert_eq!(range, serde_json::json!({ "mode": "Range", "min": 1.0, "max": 2.0 }));
 }
 
 #[test]
@@ -166,8 +155,5 @@ fn authored_numbers_cover_every_key_and_multiplier() {
         multiplier: 5.0,
     };
     assert_eq!(value.authored_numbers(), vec![1.0, 2.0, 3.0, 4.0, 5.0]);
-    assert_eq!(
-        ParticleValue::<f32>::binding("x").authored_numbers(),
-        vec![1.0]
-    );
+    assert_eq!(ParticleValue::<f32>::binding("x").authored_numbers(), vec![1.0]);
 }

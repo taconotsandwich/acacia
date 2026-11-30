@@ -7,9 +7,9 @@ use std::io::Cursor;
 use acacia_editor_play::backend_contract::{ROOT_NODE_NAME, minimal_node, minimal_world};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    FrameDescriptor, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams,
-    PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionId, PlayViewport,
-    PlayWorldQuery, PlayWorldView, PresentTarget, ScriptReloadMode,
+    FrameDescriptor, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams, PlayError, PlayInput,
+    PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionId, PlayViewport, PlayWorldQuery, PlayWorldView,
+    PresentTarget, ScriptReloadMode,
 };
 
 use crate::serve;
@@ -27,8 +27,7 @@ fn drive(requests: Vec<Request>, backend: &mut dyn PlayModeBackend) -> Vec<Respo
         .into_iter()
         .enumerate()
         .map(|(index, request)| {
-            ipc::encode(&RequestEnvelope::call(index as u64 + 1, request))
-                .expect("a request must encode")
+            ipc::encode(&RequestEnvelope::call(index as u64 + 1, request)).expect("a request must encode")
         })
         .collect();
     drive_lines(&input, backend)
@@ -37,13 +36,8 @@ fn drive(requests: Vec<Request>, backend: &mut dyn PlayModeBackend) -> Vec<Respo
 /// Serve raw input, so a case can hand the loop something that is not a frame.
 fn drive_lines(input: &str, backend: &mut dyn PlayModeBackend) -> Vec<ResponseEnvelope> {
     let mut output = Vec::new();
-    serve::run(
-        Cursor::new(input.as_bytes().to_vec()),
-        &mut output,
-        backend,
-        None,
-    )
-    .expect("the service loop must not fail on in-memory pipes");
+    serve::run(Cursor::new(input.as_bytes().to_vec()), &mut output, backend, None)
+        .expect("the service loop must not fail on in-memory pipes");
     let output = String::from_utf8(output).expect("the loop must write utf-8 frames");
     output
         .lines()
@@ -212,11 +206,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
 
     let envelopes = drive(every_method(), &mut backend);
 
-    assert_eq!(
-        envelopes.len(),
-        27,
-        "one answer per request, shutdown included"
-    );
+    assert_eq!(envelopes.len(), 27, "one answer per request, shutdown included");
     for (index, envelope) in envelopes.iter().enumerate() {
         assert_eq!(
             envelope.id,
@@ -225,10 +215,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
         );
     }
 
-    let answers: Vec<Response> = envelopes
-        .into_iter()
-        .map(|envelope| envelope.response)
-        .collect();
+    let answers: Vec<Response> = envelopes.into_iter().map(|envelope| envelope.response).collect();
 
     expect_ack(&answers[0]);
     match &answers[1] {
@@ -409,17 +396,13 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         &mut backend,
     );
 
-    let answers: Vec<Response> = envelopes
-        .into_iter()
-        .map(|envelope| envelope.response)
-        .collect();
+    let answers: Vec<Response> = envelopes.into_iter().map(|envelope| envelope.response).collect();
 
     assert_eq!(answers.len(), 17, "every defaulted method must be answered");
     match &answers[0] {
-        Response::UiCanvasSnapshots(Ok(canvases)) => assert!(
-            canvases.is_empty(),
-            "the defaulted canvas list is empty, not an error"
-        ),
+        Response::UiCanvasSnapshots(Ok(canvases)) => {
+            assert!(canvases.is_empty(), "the defaulted canvas list is empty, not an error")
+        }
         other => panic!("expected an empty canvas list, got {other:?}"),
     }
     match &answers[11] {
@@ -510,12 +493,7 @@ fn one_way_input_is_never_answered_and_reaches_the_backend_in_order() {
     assert_eq!(ids, [Some(1), Some(2)], "only the calls may be answered");
     assert_eq!(
         backend.calls,
-        [
-            "send_input(A)",
-            "send_text(hi)",
-            "step(1)",
-            "send_pointer(1, 2, )"
-        ],
+        ["send_input(A)", "send_text(hi)", "step(1)", "send_pointer(1, 2, )"],
         "inputs must reach the backend in order, before the step behind them"
     );
 }

@@ -58,24 +58,13 @@ fn commands_execute_in_order() {
         let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.insert(e, Health { hp: 100 });
-        cmds.insert(
-            e,
-            Position {
-                x: 1.0,
-                y: 0.0,
-                z: 0.0,
-            },
-        );
+        cmds.insert(e, Position { x: 1.0, y: 0.0, z: 0.0 });
     }
     queue.apply(&mut world);
     assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 100 }));
     assert_eq!(
         world.get::<Position>(e).as_deref(),
-        Some(&Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0
-        })
+        Some(&Position { x: 1.0, y: 0.0, z: 0.0 })
     );
 }
 
@@ -92,10 +81,7 @@ fn spawn_then_insert_via_commands() {
     };
     queue.apply(&mut world);
     assert!(world.is_alive(entity));
-    assert_eq!(
-        world.get::<Health>(entity).as_deref(),
-        Some(&Health { hp: 75 })
-    );
+    assert_eq!(world.get::<Health>(entity).as_deref(), Some(&Health { hp: 75 }));
 }
 
 #[test]
@@ -119,11 +105,7 @@ fn apply_reuses_command_storage() {
     });
     queue.push(InsertCommand {
         entity: e,
-        value: Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        value: Position { x: 1.0, y: 0.0, z: 0.0 },
     });
     assert!(queue.apply(&mut world));
     assert!(queue.commands.is_empty());
@@ -137,11 +119,7 @@ fn apply_reuses_command_storage() {
     });
     queue.push(InsertCommand {
         entity: e,
-        value: Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
+        value: Velocity { x: 0.0, y: 1.0, z: 0.0 },
     });
     assert!(queue.apply(&mut world));
     assert!(queue.commands.is_empty());
@@ -151,19 +129,11 @@ fn apply_reuses_command_storage() {
     assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 2 }));
     assert_eq!(
         world.get::<Position>(e).as_deref(),
-        Some(&Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0
-        })
+        Some(&Position { x: 1.0, y: 0.0, z: 0.0 })
     );
     assert_eq!(
         world.get::<Velocity>(e).as_deref(),
-        Some(&Velocity {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0
-        })
+        Some(&Velocity { x: 0.0, y: 1.0, z: 0.0 })
     );
 }
 
@@ -174,21 +144,13 @@ fn bundle_single_component() {
     let entity = {
         let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
-        cmds.spawn((Velocity {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        },))
+        cmds.spawn((Velocity { x: 1.0, y: 2.0, z: 3.0 },))
     };
     queue.apply(&mut world);
     assert!(world.is_alive(entity));
     assert_eq!(
         world.get::<Velocity>(entity).as_deref(),
-        Some(&Velocity {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0
-        })
+        Some(&Velocity { x: 1.0, y: 2.0, z: 3.0 })
     );
 }
 
@@ -282,11 +244,7 @@ fn panic_guard_preserves_remaining_commands() {
     queue.push(PanicCommand);
     queue.push(InsertCommand {
         entity: e,
-        value: Position {
-            x: 9.0,
-            y: 0.0,
-            z: 0.0,
-        },
+        value: Position { x: 9.0, y: 0.0, z: 0.0 },
     });
 
     let result = panic::catch_unwind(panic::AssertUnwindSafe(|| {
@@ -300,10 +258,6 @@ fn panic_guard_preserves_remaining_commands() {
     queue.apply(&mut world);
     assert_eq!(
         world.get::<Position>(e).as_deref(),
-        Some(&Position {
-            x: 9.0,
-            y: 0.0,
-            z: 0.0
-        })
+        Some(&Position { x: 9.0, y: 0.0, z: 0.0 })
     );
 }

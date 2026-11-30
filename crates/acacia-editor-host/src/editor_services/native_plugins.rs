@@ -80,10 +80,7 @@ impl NativePlugins {
                 }
                 Err(error) => {
                     self.callbacks.forget(&plugin.key);
-                    failures.push(format!(
-                        "The native plugin '{}' did not load: {error}",
-                        plugin.key
-                    ));
+                    failures.push(format!("The native plugin '{}' did not load: {error}", plugin.key));
                 }
             }
         }
@@ -132,12 +129,9 @@ impl EditorServices {
     /// code is already running by now, so a clash cannot bring the old code back.
     pub(super) fn add_native_commands(&self, loaded: &mut LoadedEditorDeclarations) {
         for document in self.native_plugins.borrow().callbacks.command_documents() {
-            let native =
-                LoadedEditorDeclarations::from_provider(document, ExtensionProvider::Native);
+            let native = LoadedEditorDeclarations::from_provider(document, ExtensionProvider::Native);
             if let Err(error) = loaded.append(native, "editor extensions", "native plugins") {
-                self.report_native_plugin_failure(format!(
-                    "A native plugin's command was left out: {error}"
-                ));
+                self.report_native_plugin_failure(format!("A native plugin's command was left out: {error}"));
             }
         }
     }

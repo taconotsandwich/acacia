@@ -5,9 +5,7 @@ use acacia_gpu::api::{BindGroup, Texture, TextureViewDimension};
 use acacia_light3d::EnvironmentLighting;
 use acacia_render::{PassBuilder, RenderResources};
 
-use super::{
-    CLUSTER_BUFFERS, Environment, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
-};
+use super::{CLUSTER_BUFFERS, Environment, LightingGroup, LightingSources, LightingVariant, ShadowMaps};
 use crate::contact_shadows::CONTACT_SHADOW_MASK;
 use crate::light_buffer::LightBuffer3D;
 use crate::shadow_feature::ShadowDepthPipelineRes;
@@ -98,12 +96,7 @@ impl LightingInputs {
 
     /// The lighting group of `variant` for this frame, binding the lights,
     /// the inputs read and the scene's environment.
-    pub fn bind(
-        &self,
-        world: &World,
-        res: &RenderResources<'_>,
-        variant: LightingVariant,
-    ) -> Option<BindGroup> {
+    pub fn bind(&self, world: &World, res: &RenderResources<'_>, variant: LightingVariant) -> Option<BindGroup> {
         let Some(group) = world.get_resource::<LightingGroup>() else {
             tracing::warn!("lighting: LightingGroup missing");
             return None;
@@ -138,8 +131,7 @@ impl LightingInputs {
             let handle = res.allocations.texture_handle(id)?;
             res.textures.texture(handle).ok()
         };
-        let shadow_map =
-            |present: bool, name: &str| graph_texture(present && variant.shadowed(), name);
+        let shadow_map = |present: bool, name: &str| graph_texture(present && variant.shadowed(), name);
         let array_view = |texture: &Texture, dimension| {
             texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
                 label: Some("lighting_shadow_view"),
@@ -147,26 +139,21 @@ impl LightingInputs {
                 ..Default::default()
             })
         };
-        let atlas = shadow_map(self.atlas, "shadow_atlas")
-            .map(|texture| array_view(texture, TextureViewDimension::D2));
+        let atlas = shadow_map(self.atlas, "shadow_atlas").map(|texture| array_view(texture, TextureViewDimension::D2));
         let cascades = shadow_map(self.cascades, "shadow_cascades")
             .map(|texture| array_view(texture, TextureViewDimension::D2Array));
         let point_cubes = shadow_map(self.point_cubes, "shadow_point_cubes")
             .map(|texture| array_view(texture, TextureViewDimension::CubeArray));
         let spots = shadow_map(self.spots, "shadow_spot_array")
             .map(|texture| array_view(texture, TextureViewDimension::D2Array));
-        let occlusion = graph_texture(self.occlusion && variant.lit_by_environment(), OCCLUSION)
-            .map(|texture| {
-                texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-                    label: Some("lighting_occlusion_view"),
-                    ..Default::default()
-                })
-            });
-        let contact_mask = graph_texture(
-            self.contact_mask && variant.lit_by_environment(),
-            CONTACT_SHADOW_MASK,
-        )
-        .map(|texture| array_view(texture, TextureViewDimension::D2));
+        let occlusion = graph_texture(self.occlusion && variant.lit_by_environment(), OCCLUSION).map(|texture| {
+            texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
+                label: Some("lighting_occlusion_view"),
+                ..Default::default()
+            })
+        });
+        let contact_mask = graph_texture(self.contact_mask && variant.lit_by_environment(), CONTACT_SHADOW_MASK)
+            .map(|texture| array_view(texture, TextureViewDimension::D2));
         let uniforms = shadow_pipeline
             .as_deref()
             .filter(|_| atlas.is_some())
@@ -179,10 +166,7 @@ impl LightingInputs {
                 if !self.ssr_attempt.as_ref()?.result_ready(handle) {
                     return None;
                 }
-                Some(array_view(
-                    res.textures.texture(handle).ok()?,
-                    TextureViewDimension::D2,
-                ))
+                Some(array_view(res.textures.texture(handle).ok()?, TextureViewDimension::D2))
             })
             .flatten();
         let sky = world.get_resource::<EnvironmentLighting>();
@@ -192,20 +176,14 @@ impl LightingInputs {
         let reflections = world.get_resource::<crate::reflections::ReflectionLighting>();
         let reflections = reflections.as_deref().filter(|_| !capture);
         let sky_view = sky.as_deref().map(|sky| {
-            sky.cube
-                .texture
-                .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                    dimension: Some(TextureViewDimension::CubeArray),
-                    ..Default::default()
-                })
+            sky.cube.texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
+                dimension: Some(TextureViewDimension::CubeArray),
+                ..Default::default()
+            })
         });
         let prefiltered = reflections
             .map(|lighting| (&lighting.atlas.view, &lighting.atlas.sampler))
-            .or_else(|| {
-                sky_view
-                    .as_ref()
-                    .zip(sky.as_deref().map(|sky| &sky.cube.sampler))
-            });
+            .or_else(|| sky_view.as_ref().zip(sky.as_deref().map(|sky| &sky.cube.sampler)));
         let environment = (sky.is_some() || reflections.is_some()).then_some(Environment {
             prefiltered,
             irradiance: sky.as_deref().map(|sky| &sky.sh),

@@ -54,9 +54,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn with_codec_stack(
-    operation: impl FnOnce() -> Result<(), RunError> + Send + 'static,
-) -> Result<(), RunError> {
+fn with_codec_stack(operation: impl FnOnce() -> Result<(), RunError> + Send + 'static) -> Result<(), RunError> {
     // Native codec work exceeds the Windows executable's default 1 MiB stack.
     // Match the 2 MiB stack used by the generator's passing libtest fixtures.
     let worker = std::thread::Builder::new()
@@ -81,20 +79,18 @@ fn run() -> Result<(), RunError> {
     } else {
         ProfileSet::CheckedIn
     };
-    let output =
-        match (arguments.output, arguments.large) {
-            (Some(output), _) => output,
-            (None, true) => return Err(RunError::Failure(
-                "--large requires --output so large media cannot enter the repository by accident"
-                    .to_owned(),
-            )),
-            (None, false) => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../acacia-video/src/decode/fixtures"),
-        };
+    let output = match (arguments.output, arguments.large) {
+        (Some(output), _) => output,
+        (None, true) => {
+            return Err(RunError::Failure(
+                "--large requires --output so large media cannot enter the repository by accident".to_owned(),
+            ));
+        }
+        (None, false) => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../acacia-video/src/decode/fixtures"),
+    };
     match profile_set {
         ProfileSet::CheckedIn => {
-            ffmpeg_next::init()
-                .map_err(|error| RunError::Failure(format!("initialize FFmpeg: {error}")))?;
+            ffmpeg_next::init().map_err(|error| RunError::Failure(format!("initialize FFmpeg: {error}")))?;
         }
         ProfileSet::Large => {
             large_fixture_support().map_err(RunError::Unavailable)?;
@@ -115,12 +111,7 @@ fn run() -> Result<(), RunError> {
         .fixtures
         .iter()
         .map(|fixture| fixture.spec.file.to_owned())
-        .chain(
-            author_media
-                .fixtures
-                .iter()
-                .map(|fixture| fixture.spec.file.to_owned()),
-        )
+        .chain(author_media.fixtures.iter().map(|fixture| fixture.spec.file.to_owned()))
         .collect::<Vec<_>>();
     let declined_names = generated
         .absent
@@ -145,8 +136,7 @@ fn run() -> Result<(), RunError> {
 }
 
 fn large_fixture_support() -> Result<(), String> {
-    ffmpeg_next::init()
-        .map_err(|error| format!("FFmpeg initialization failed for --large: {error}"))?;
+    ffmpeg_next::init().map_err(|error| format!("FFmpeg initialization failed for --large: {error}"))?;
     if ffmpeg_next::encoder::find_by_name("libsvtav1").is_none() {
         return Err("the FFmpeg build has no libsvtav1 encoder required by --large".to_owned());
     }
@@ -160,9 +150,7 @@ struct Arguments {
     help: bool,
 }
 
-fn parse_arguments(
-    arguments: impl IntoIterator<Item = std::ffi::OsString>,
-) -> Result<Arguments, String> {
+fn parse_arguments(arguments: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Arguments, String> {
     let mut parsed = Arguments::default();
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {

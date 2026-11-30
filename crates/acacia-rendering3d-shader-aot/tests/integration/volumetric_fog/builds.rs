@@ -34,11 +34,7 @@ fn fog_builds_its_pipelines_on_the_first_frame_only() {
     );
     for frame in 2..=4 {
         let shown = run_frame(&gpu, &mut app, &pixels);
-        assert_eq!(
-            builds() - before,
-            first,
-            "frame {frame} builds a fog pipeline again"
-        );
+        assert_eq!(builds() - before, first, "frame {frame} builds a fog pipeline again");
         assert_sunlit(&shown, &format!("on frame {frame}"));
     }
 }

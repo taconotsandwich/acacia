@@ -14,10 +14,7 @@ fn linked_data_registers_without_any_script_types() {
     data.register_linked().unwrap();
     assert!(scripts.is_empty());
     assert_eq!(data.len(), 1);
-    assert_eq!(
-        data.iter().next().unwrap().name().as_str(),
-        "data_only::OnlyData"
-    );
+    assert_eq!(data.iter().next().unwrap().name().as_str(), "data_only::OnlyData");
 }
 
 #[test]
@@ -39,10 +36,7 @@ fn linked_and_explicit_data_registration_match() {
         assert_eq!(entry.align(), other.align());
         assert_eq!(entry.fields(), other.fields());
         assert!(core::ptr::fn_addr_eq(entry.construct(), other.construct()));
-        assert!(core::ptr::fn_addr_eq(
-            entry.deserialize(),
-            other.deserialize()
-        ));
+        assert!(core::ptr::fn_addr_eq(entry.deserialize(), other.deserialize()));
     }
     let error = linked.register_linked().unwrap_err();
     assert!(matches!(
@@ -66,8 +60,7 @@ fn linked_cross_kind_collision_leaves_both_registries_untouched() {
     let mut scripts = NativeScriptRegistry::new();
     scripts.register_records(&[record], None).unwrap();
     let mut data = NativeDataRegistry::new();
-    let error =
-        acacia_script_rs::register_linked_native(&mut scripts, &mut data, None).unwrap_err();
+    let error = acacia_script_rs::register_linked_native(&mut scripts, &mut data, None).unwrap_err();
     assert!(matches!(
         error,
         acacia_script_rs::RegistryError::CrossKindCollision { .. }

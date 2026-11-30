@@ -31,9 +31,7 @@ fn macos_bundle_cancellation_stops_before_reading_inputs() {
 #[test]
 fn a_configured_signing_identity_is_used_without_a_keychain_lookup() {
     // The lookup is canceled, so only a configured identity can succeed.
-    let identity = |configured| {
-        crate::bundle::desktop::macos::macos_signing_identity(configured, None, &|| true)
-    };
+    let identity = |configured| crate::bundle::desktop::macos::macos_signing_identity(configured, None, &|| true);
     assert_eq!(identity(Some(" Developer ID ")).unwrap(), "Developer ID");
     for unset in [None, Some(""), Some("  ")] {
         let Err(crate::BuildError::Process(error)) = identity(unset) else {
@@ -82,8 +80,7 @@ fn signing_control_child() {
         return;
     };
     // The parent owns this directory and put its tools folder first on PATH.
-    let directory =
-        std::path::PathBuf::from(std::env::var_os("ACACIA_SIGNING_CONTROL_DIR").unwrap());
+    let directory = std::path::PathBuf::from(std::env::var_os("ACACIA_SIGNING_CONTROL_DIR").unwrap());
     write_bundle_manifest(&directory, "");
     let executable = fake_linked_executable(&directory, "aarch64-apple-darwin", "TestGame");
     // Enough to enter the signing path; the isolated fake signer never parses it.
@@ -118,9 +115,7 @@ fn signing_control_child() {
             // The first exec of a new script can stall past the deadline under
             // load. Hold a due deadline until the tool has printed and started its
             // background child, so the deadline always stops a running tree.
-            while Instant::now() >= deadline
-                && !running.exists()
-                && Instant::now() < deadline + Duration::from_secs(10)
+            while Instant::now() >= deadline && !running.exists() && Instant::now() < deadline + Duration::from_secs(10)
             {
                 std::thread::sleep(Duration::from_millis(5));
             }
@@ -134,10 +129,7 @@ fn signing_control_child() {
     assert_eq!(error.kind, ProcessRunErrorKind::Deadline);
     assert!(error.cleanup_complete, "{error}");
     assert_eq!(error.stdout, b"tool entered");
-    assert_eq!(
-        std::fs::read_to_string(previous).unwrap(),
-        "last good bundle"
-    );
+    assert_eq!(std::fs::read_to_string(previous).unwrap(), "last good bundle");
     let entries = std::fs::read_dir(&output)
         .unwrap()
         .map(|entry| entry.unwrap().file_name())

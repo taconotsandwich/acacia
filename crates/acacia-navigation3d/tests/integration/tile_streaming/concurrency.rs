@@ -109,11 +109,7 @@ fn tick_streaming_reports_excess_in_range_when_budget_too_small() {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     });
-    assert!(
-        last_excess >= 1,
-        "expected excess_in_range >= 1, got {}",
-        last_excess
-    );
+    assert!(last_excess >= 1, "expected excess_in_range >= 1, got {}", last_excess);
 }
 
 #[test]
@@ -130,10 +126,7 @@ fn tick_streaming_reports_zero_excess_in_range_when_budget_fits() {
     let rt = build_runtime();
     rt.block_on(async {
         let r = tiled.tick_streaming(&tokio::runtime::Handle::current());
-        assert_eq!(
-            r.excess_in_range, 0,
-            "budget should accommodate the in-range set"
-        );
+        assert_eq!(r.excess_in_range, 0, "budget should accommodate the in-range set");
     });
 }
 
@@ -152,10 +145,7 @@ struct FlakySource {
 }
 
 impl TileSource for FlakySource {
-    fn load_tile_bytes(
-        &self,
-        coord: TileCoord,
-    ) -> acacia_navigation3d::tiled_streaming::TileLoadFuture {
+    fn load_tile_bytes(&self, coord: TileCoord) -> acacia_navigation3d::tiled_streaming::TileLoadFuture {
         let count = {
             let mut map = self.attempts.lock().unwrap();
             let entry = map.entry(coord).or_insert(0);
@@ -163,11 +153,7 @@ impl TileSource for FlakySource {
             *entry
         };
         if count <= self.fail_first_n {
-            Box::pin(async move {
-                Err(TileSourceError::Io(format!(
-                    "synthetic flaky failure #{count}"
-                )))
-            })
+            Box::pin(async move { Err(TileSourceError::Io(format!("synthetic flaky failure #{count}"))) })
         } else {
             self.fallback.load_tile_bytes(coord)
         }

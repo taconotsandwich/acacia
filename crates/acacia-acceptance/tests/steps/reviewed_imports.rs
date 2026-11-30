@@ -10,31 +10,23 @@ fn import_through_worker(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.execute_reviewed_supported_import());
 }
 
-#[cucumber::then(
-    "source and staged dependency paths and digests exactly match the hand-authored projection"
-)]
+#[cucumber::then("source and staged dependency paths and digests exactly match the hand-authored projection")]
 fn imported_paths_and_digests(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::SupportedDependencies),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::SupportedDependencies));
 }
 
 #[cucumber::then(
     "hierarchy, mesh fields, material binding, and texture key exactly match the hand-authored projection"
 )]
 fn imported_mesh_projection(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::SupportedScene),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::SupportedScene));
 }
 
 #[cucumber::then(
     "the registry dependency graph and every published object digest exactly match the hand-authored projection"
 )]
 fn imported_registry_projection(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::SupportedRegistry),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::SupportedRegistry));
 }
 
 #[cucumber::given(regex = r"^an isolated Unix editor project and the reviewed (.+) model input$")]
@@ -57,13 +49,9 @@ fn rejected_source_context(world: &mut AcceptanceWorld, context: String) {
     crate::steps::require_reviewed_step(world.record_reviewed_rejected_context(&context));
 }
 
-#[cucumber::then(
-    "no registry, manifest, object, imported source, dependency, or staging publication is created"
-)]
+#[cucumber::then("no registry, manifest, object, imported source, dependency, or staging publication is created")]
 fn no_import_publication(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::RejectedPublication),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::RejectedPublication));
 }
 
 #[cucumber::given("terrain is current after import with tile_world_size 1")]
@@ -78,30 +66,22 @@ fn change_terrain_settings(world: &mut AcceptanceWorld) {
 
 #[cucumber::then("the source asset ID remains unchanged")]
 fn terrain_asset_identity(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::ChangedTerrainIdentity),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::ChangedTerrainIdentity));
 }
 
 #[cucumber::then("the decoded terrain output reports tile_world_size 8")]
 fn terrain_output_setting(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::ChangedTerrainSetting),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::ChangedTerrainSetting));
 }
 
 #[cucumber::then("the action digest and object digest both change")]
 fn terrain_digests_change(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::ChangedTerrainDigests),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::ChangedTerrainDigests));
 }
 
 #[cucumber::then("the asset is absent from the stale set after publication")]
 fn terrain_not_stale(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::ChangedTerrainStaleSet),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::ChangedTerrainStaleSet));
 }
 
 #[cucumber::given(
@@ -118,37 +98,25 @@ fn unchanged_terrain_reimport(world: &mut AcceptanceWorld) {
 
 #[cucumber::then("the product import result is Skipped")]
 fn skipped_terrain_reimport(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::NoopResult),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::NoopResult));
 }
 
 #[cucumber::then("the generation SHA and project-import HEAD bytes remain exactly unchanged")]
 fn terrain_generation_unchanged(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::NoopGeneration),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::NoopGeneration));
 }
 
 #[cucumber::then("the changed asset ID set is empty")]
 fn no_changed_asset(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::NoopChangedAssets),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::NoopChangedAssets));
 }
 
-#[cucumber::then(
-    "every artifact identity, dependency, and object digest remains exactly unchanged"
-)]
+#[cucumber::then("every artifact identity, dependency, and object digest remains exactly unchanged")]
 fn terrain_artifacts_unchanged(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::NoopArtifacts),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::NoopArtifacts));
 }
 
 #[cucumber::then("the stale set remains empty")]
 fn stale_set_empty(world: &mut AcceptanceWorld) {
-    crate::steps::require_reviewed_step(
-        world.record_reviewed_import(ReviewedImportAssertion::NoopStaleSet),
-    );
+    crate::steps::require_reviewed_step(world.record_reviewed_import(ReviewedImportAssertion::NoopStaleSet));
 }

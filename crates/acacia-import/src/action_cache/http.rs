@@ -6,21 +6,17 @@ use std::str::FromStr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use acacia_asset::{
-    ImportActionIdentity, ImportManifest, ImportOutput, ImportRecord, ImportResult, Sha256Digest,
-};
+use acacia_asset::{ImportActionIdentity, ImportManifest, ImportOutput, ImportRecord, ImportResult, Sha256Digest};
 use sha2::{Digest, Sha256};
-use ureq::http::header::{
-    ACCEPT, ACCEPT_ENCODING, AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE, IF_NONE_MATCH,
-};
+use ureq::http::header::{ACCEPT, ACCEPT_ENCODING, AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE, IF_NONE_MATCH};
 use ureq::http::{HeaderValue, Uri};
 use ureq::unversioned::resolver::DefaultResolver;
 use ureq::unversioned::transport::{Connector, DefaultConnector};
 
 use super::schema::{
-    ActionDescriptor, DESCRIPTOR_SCHEMA, LocalObject, MAX_DESCRIPTOR_BYTES, MAX_OBJECT_BYTES,
-    ObjectDescriptor, canonical_descriptor_bytes, local_objects, require_output_directory,
-    validate_fetched_descriptor, validate_object_limit, validate_record_intrinsic,
+    ActionDescriptor, DESCRIPTOR_SCHEMA, LocalObject, MAX_DESCRIPTOR_BYTES, MAX_OBJECT_BYTES, ObjectDescriptor,
+    canonical_descriptor_bytes, local_objects, require_output_directory, validate_fetched_descriptor,
+    validate_object_limit, validate_record_intrinsic,
 };
 use super::{ActionCacheError, ActionCacheTransport, CachedImport};
 
@@ -45,22 +41,15 @@ pub(crate) struct HttpActionCacheTransport {
 }
 
 impl HttpActionCacheTransport {
-    pub(crate) fn new(
-        endpoint: &str,
-        bearer_token: Option<&str>,
-    ) -> Result<Self, ActionCacheError> {
-        let (endpoint, endpoint_is_https, endpoint_is_loopback) =
-            normalize_endpoint(endpoint.to_string())?;
+    pub(crate) fn new(endpoint: &str, bearer_token: Option<&str>) -> Result<Self, ActionCacheError> {
+        let (endpoint, endpoint_is_https, endpoint_is_loopback) = normalize_endpoint(endpoint.to_string())?;
         if bearer_token.is_some() && !endpoint_is_https {
             return Err(ActionCacheError::AuthenticatedEndpointRequiresHttps);
         }
         if bearer_token.is_none() && !endpoint_is_https && !endpoint_is_loopback {
             return Err(ActionCacheError::AnonymousHttpEndpointRequiresLoopback);
         }
-        let authorization = bearer_token
-            .map(str::to_string)
-            .map(authorization_header)
-            .transpose()?;
+        let authorization = bearer_token.map(str::to_string).map(authorization_header).transpose()?;
         // No send-body or receive-body timeout: ureq would measure either over
         // the whole body. The idle-timeout connector bounds each wait instead.
         let config = ureq::Agent::config_builder()
@@ -153,11 +142,7 @@ impl HttpActionCacheTransport {
         action_digest: &Sha256Digest,
         allow_miss: bool,
     ) -> Result<Option<Vec<u8>>, ActionCacheError> {
-        let mut response = self.get(
-            &self.action_url(action_digest),
-            "application/json",
-            "action fetch",
-        )?;
+        let mut response = self.get(&self.action_url(action_digest), "application/json", "action fetch")?;
         match response.status().as_u16() {
             200 => {
                 validate_response_headers(&response, "action fetch", "application/json")?;
@@ -213,11 +198,7 @@ impl HttpActionCacheTransport {
             operation: "open object for upload",
             source,
         })?;
-        let response = self.put_file(
-            &self.object_url(&object.descriptor.sha256),
-            file,
-            "object store",
-        )?;
+        let response = self.put_file(&self.object_url(&object.descriptor.sha256), file, "object store")?;
         if response.status().is_success() {
             return Ok(());
         }
@@ -238,11 +219,7 @@ impl HttpActionCacheTransport {
         })
     }
 
-    fn upload_descriptor(
-        &self,
-        action_digest: &Sha256Digest,
-        descriptor: &[u8],
-    ) -> Result<(), ActionCacheError> {
+    fn upload_descriptor(&self, action_digest: &Sha256Digest, descriptor: &[u8]) -> Result<(), ActionCacheError> {
         let response = self.put_bytes(
             &self.action_url(action_digest),
             "application/json",
@@ -293,20 +270,13 @@ impl ActionCacheTransport for HttpActionCacheTransport {
         }))
     }
 
-    fn store(
-        &self,
-        record: &ImportRecord,
-        output_paths: &[PathBuf],
-    ) -> Result<(), ActionCacheError> {
+    fn store(&self, record: &ImportRecord, output_paths: &[PathBuf]) -> Result<(), ActionCacheError> {
         validate_record_intrinsic(record)?;
         let objects = local_objects(record, output_paths)?;
         let descriptor = ActionDescriptor {
             schema: DESCRIPTOR_SCHEMA,
             record: record.clone(),
-            objects: objects
-                .values()
-                .map(|object| object.descriptor.clone())
-                .collect(),
+            objects: objects.values().map(|object| object.descriptor.clone()).collect(),
         };
         let bytes = canonical_descriptor_bytes(&descriptor)?;
         if bytes.len() as u64 > MAX_DESCRIPTOR_BYTES {
@@ -321,9 +291,7 @@ impl ActionCacheTransport for HttpActionCacheTransport {
     }
 }
 
-fn read_descriptor_body(
-    response: &mut ureq::http::Response<ureq::Body>,
-) -> Result<Vec<u8>, ActionCacheError> {
+fn read_descriptor_body(response: &mut ureq::http::Response<ureq::Body>) -> Result<Vec<u8>, ActionCacheError> {
     let mut bytes = Vec::new();
     response
         .body_mut()
@@ -383,23 +351,20 @@ fn stream_validated_object(
     let mut total = 0_u64;
     let mut chunk = [0_u8; IO_CHUNK_BYTES];
     loop {
-        let count = reader
-            .read(&mut chunk)
-            .map_err(|source| ActionCacheError::Io {
-                operation: "read cached object",
-                source,
-            })?;
+        let count = reader.read(&mut chunk).map_err(|source| ActionCacheError::Io {
+            operation: "read cached object",
+            source,
+        })?;
         if count == 0 {
             break;
         }
-        total =
-            total
-                .checked_add(count as u64)
-                .ok_or_else(|| ActionCacheError::ObjectTooLarge {
-                    sha256: object.sha256.clone(),
-                    size_bytes: u64::MAX,
-                    limit_bytes: MAX_OBJECT_BYTES,
-                })?;
+        total = total
+            .checked_add(count as u64)
+            .ok_or_else(|| ActionCacheError::ObjectTooLarge {
+                sha256: object.sha256.clone(),
+                size_bytes: u64::MAX,
+                limit_bytes: MAX_OBJECT_BYTES,
+            })?;
         if total > object.size_bytes || total > MAX_OBJECT_BYTES {
             return Err(ActionCacheError::ObjectSizeMismatch {
                 sha256: object.sha256.clone(),
@@ -454,11 +419,9 @@ fn materialize_result(
                 operation: "open downloaded object",
                 source,
             })?;
-            std::io::copy(&mut source, &mut destination).map_err(|source| {
-                ActionCacheError::Io {
-                    operation: "materialize cached output",
-                    source,
-                }
+            std::io::copy(&mut source, &mut destination).map_err(|source| ActionCacheError::Io {
+                operation: "materialize cached output",
+                source,
             })?;
             destination.flush().map_err(|source| ActionCacheError::Io {
                 operation: "flush cached output",
@@ -522,8 +485,8 @@ fn authorization_header(token: String) -> Result<HeaderValue, ActionCacheError> 
     {
         return Err(ActionCacheError::InvalidBearerToken);
     }
-    let mut value = HeaderValue::from_str(&format!("Bearer {token}"))
-        .map_err(|_| ActionCacheError::InvalidBearerToken)?;
+    let mut value =
+        HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| ActionCacheError::InvalidBearerToken)?;
     value.set_sensitive(true);
     Ok(value)
 }
@@ -536,10 +499,7 @@ impl CacheTempFile {
     fn create(directory: &Path) -> Result<(Self, File), ActionCacheError> {
         for _ in 0..64 {
             let sequence = NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed);
-            let path = directory.join(format!(
-                ".acacia-action-cache-{}-{sequence}.tmp",
-                std::process::id()
-            ));
+            let path = directory.join(format!(".acacia-action-cache-{}-{sequence}.tmp", std::process::id()));
             match OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(file) => {
                     return Ok((Self { path: Some(path) }, file));
@@ -578,10 +538,7 @@ impl CacheTempFile {
                 ),
             });
         }
-        let path = self
-            .path
-            .take()
-            .expect("live cache temporary file must have a path");
+        let path = self.path.take().expect("live cache temporary file must have a path");
         if let Err(source) = std::fs::rename(&path, destination) {
             self.path = Some(path);
             return Err(ActionCacheError::Io {

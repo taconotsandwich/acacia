@@ -4,12 +4,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_user_rumble(
-    user_index: i32,
-    low: f32,
-    high: f32,
-    duration: f64,
-) -> StatusCode {
+pub extern "C" fn acacia_input_user_rumble(user_index: i32, low: f32, high: f32, duration: f64) -> StatusCode {
     let Ok(duration) = std::time::Duration::try_from_secs_f64(duration) else {
         set_last_error("rumble duration must be finite and nonnegative");
         return StatusCode::InvalidArgument;

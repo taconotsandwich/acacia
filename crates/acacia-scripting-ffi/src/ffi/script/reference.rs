@@ -4,8 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_script_fields::field_map::FieldMapResource;
 use acacia_scripting_core::managed_dispatch::{
-    advance_reference_retirement_epoch, dispatch_reference_retirements,
-    has_managed_dispatch_callback,
+    advance_reference_retirement_epoch, dispatch_reference_retirements, has_managed_dispatch_callback,
 };
 use acacia_scripting_core::script_packet::RetirementIdentity;
 use {
@@ -50,9 +49,7 @@ fn collect_script_roots(
         for field in &layout.dynamic_fields {
             let value = dynamic_fields
                 .and_then(|fields| fields.get(layout.type_id, &field.name))
-                .or_else(|| {
-                    dynamic_fields.and_then(|fields| fields.get(script_type_id.0, &field.name))
-                });
+                .or_else(|| dynamic_fields.and_then(|fields| fields.get(script_type_id.0, &field.name)));
             let bytes = if let Some(value) = value {
                 value.bytes.clone()
             } else {
@@ -85,10 +82,7 @@ fn collect_script_roots(
         .collect()
 }
 
-pub fn collect_deferred_script_references_from_world(
-    world: &mut World,
-    entity: Entity,
-) -> Result<usize, String> {
+pub fn collect_deferred_script_references_from_world(world: &mut World, entity: Entity) -> Result<usize, String> {
     if !world.is_alive(entity) {
         return Err("entity is not alive during deferred reference collection".to_owned());
     }
@@ -106,10 +100,7 @@ pub fn collect_deferred_script_references_from_world(
     let mark = table
         .mark(&roots)
         .map_err(|error| format!("deferred reference collection failed: {error}"))?;
-    let required = table
-        .iter()
-        .filter(|(id, _)| !mark.is_reachable(*id))
-        .count();
+    let required = table.iter().filter(|(id, _)| !mark.is_reachable(*id)).count();
     if required == 0 {
         return Ok(0);
     }
@@ -119,12 +110,7 @@ pub fn collect_deferred_script_references_from_world(
     drop(table);
     let context_entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
     advance_reference_retirement_epoch(world).map_err(|error| {
-        super::report_packet_epoch_exhaustion(
-            context_entity_bits,
-            0,
-            "deferred reference collection",
-            error,
-        )
+        super::report_packet_epoch_exhaustion(context_entity_bits, 0, "deferred reference collection", error)
     })?;
     let collected = world
         .get_component_mut::<ScriptReferenceTable>(entity)

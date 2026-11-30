@@ -1,7 +1,6 @@
 use super::*;
 
-const APPLE_DEV: &str =
-    "  1) B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE \"Apple Development: SU HSIN YU (2SFXVAAG2Q)\"";
+const APPLE_DEV: &str = "  1) B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE \"Apple Development: SU HSIN YU (2SFXVAAG2Q)\"";
 
 #[test]
 fn parses_a_single_apple_development_identity() {
@@ -90,10 +89,7 @@ fn an_installed_app_is_signed_inside_out_with_the_dev_identifiers() {
     assert_eq!(
         dev_app_signing_plan(app),
         vec![
-            (
-                helper.join("Contents/MacOS/acacia-play-child"),
-                "dev.acacia.play-child"
-            ),
+            (helper.join("Contents/MacOS/acacia-play-child"), "dev.acacia.play-child"),
             (helper, "dev.acacia.editor"),
             (app.join("Contents/MacOS/acacia"), "dev.acacia.cli"),
             (

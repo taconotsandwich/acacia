@@ -152,10 +152,7 @@ fn debug_system_disabled_leaves_buffer_empty() {
     // Do not enable -- the config defaults to disabled.
     tick(&mut app);
     let buf = app.world.resource::<NavDebugDrawBuffer>();
-    assert!(
-        buf.is_empty(),
-        "disabled config must not produce primitives"
-    );
+    assert!(buf.is_empty(), "disabled config must not produce primitives");
 }
 
 #[test]

@@ -22,13 +22,9 @@ fn sample_registry_accounts_for_tables_while_deduplicating_shared_payloads() {
         16.0 / 48_000.0,
     );
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    let operations =
-        measure_memory_operations(|| memory.admit([&clip, &cloned, &encoded]).unwrap());
+    let operations = measure_memory_operations(|| memory.admit([&clip, &cloned, &encoded]).unwrap());
     let table = memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
-    let AudioClipData::Streaming {
-        path: encoded_path, ..
-    } = &encoded.data
-    else {
+    let AudioClipData::Streaming { path: encoded_path, .. } = &encoded.data else {
         unreachable!()
     };
     let path_bytes = path::storage_bytes(encoded_path).unwrap();
@@ -46,8 +42,7 @@ fn sample_registry_accounts_for_tables_while_deduplicating_shared_payloads() {
     let retained = memory.usage(None).reserved_bytes;
     assert_eq!(retained, 72 + table);
     memory.set_limit(None, retained).unwrap();
-    let operations =
-        measure_memory_operations(|| memory.admit([&encoded, &cloned, &clip]).unwrap());
+    let operations = measure_memory_operations(|| memory.admit([&encoded, &cloned, &clip]).unwrap());
     assert_eq!(operations, MemoryOperations::default());
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     drop(clip);
@@ -69,9 +64,7 @@ fn sample_registry_refuses_table_storage_and_releases_partial_batch_preparation(
     let second = pcm();
     let measured = AudioMemory::default();
     measured.admit([&clip]).unwrap();
-    let table = measured
-        .usage(Some(AudioMemoryCategory::Dsp))
-        .reserved_bytes;
+    let table = measured.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes;
     drop(measured);
     let memory = AudioMemory::default();
     memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
@@ -85,9 +78,7 @@ fn sample_registry_refuses_table_storage_and_releases_partial_batch_preparation(
         ));
     });
     assert_eq!(operations, MemoryOperations::default());
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), table)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), table).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             memory.admit([&clip, &second]),
@@ -101,15 +92,10 @@ fn sample_registry_refuses_table_storage_and_releases_partial_batch_preparation(
     assert_eq!(operations.allocated_bytes, operations.deallocated_bytes);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     assert_eq!(memory.samples().resident_bytes(), 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     memory.admit([&clip]).unwrap();
     assert_eq!(memory.samples().pcm_bytes, 64);
-    assert_eq!(
-        memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes,
-        table
-    );
+    assert_eq!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes, table);
     drop(clip);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
@@ -122,23 +108,16 @@ fn sample_registry_growth_failure_keeps_existing_residency_and_sample_quota() {
     let third = pcm();
     memory.admit([&first, &second]).unwrap();
     let retained = memory.usage(None).reserved_bytes;
-    let samples = memory
-        .usage(Some(AudioMemoryCategory::Samples))
-        .reserved_bytes;
+    let samples = memory.usage(Some(AudioMemoryCategory::Samples)).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     let operations = measure_memory_operations(|| {
-        assert!(matches!(
-            memory.admit([&third]),
-            Err(AudioError::MemoryBudget { .. })
-        ));
+        assert!(matches!(memory.admit([&third]), Err(AudioError::MemoryBudget { .. })));
     });
     assert_eq!(operations, MemoryOperations::default());
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     assert_eq!(memory.samples().pcm_bytes, 128);
     memory.set_limit(None, u64::MAX).unwrap();
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), samples)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Samples), samples).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             memory.admit([&first, &third]),
@@ -151,9 +130,7 @@ fn sample_registry_growth_failure_keeps_existing_residency_and_sample_quota() {
     assert!(operations.allocations > 0);
     assert_eq!(operations.allocated_bytes, operations.deallocated_bytes);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Samples), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Samples), u64::MAX).unwrap();
     let operations = measure_memory_operations(|| memory.admit([&third]).unwrap());
     assert_eq!(
         memory.usage(None).reserved_bytes - retained - 64 - third.metadata.storage_bytes().unwrap(),
@@ -178,9 +155,7 @@ fn prepared_sample_admission_releases_decode_headroom_when_registry_storage_is_r
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     assert_eq!(memory.samples().resident_bytes(), 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let clip = pcm();
     let prepared = memory.allocate_clip(64, None, || Ok(clip)).unwrap();
     assert_eq!(memory.samples().pcm_bytes, 64);

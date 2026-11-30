@@ -10,9 +10,8 @@
 // -----------------------------------------------------------------------
 
 use acacia_ui_api::{
-    UiBindingId, UiBindingUpdate, UiCollectionKey, UiCommandError, UiCommandId,
-    UiCommandResultValueData, UiElementId, UiFocusDirection, UiLengthPercentage, UiPosition2,
-    UiPropertyValue, UiPropertyValueData, UiValue, UiValueData,
+    UiBindingId, UiBindingUpdate, UiCollectionKey, UiCommandError, UiCommandId, UiCommandResultValueData, UiElementId,
+    UiFocusDirection, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData, UiValue, UiValueData,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -28,11 +27,9 @@ use {
     acacia_ui_input::ui_input_system, acacia_ui_mount::systems::UiFrameContext,
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
-    acacia_ui_mount::systems::layout::ui_layout_system,
-    acacia_ui_mount::systems::style::ui_style_resolution_system,
+    acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::ui_action_stream_begin_frame_system,
-    acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::ui_action_stream_begin_frame_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 include!("commands.rs");
@@ -109,9 +106,7 @@ fn bare_world(html: &str, sort_order: i32) -> (World, Entity) {
     world.register_event::<UiActionEvent>();
 
     let entity = world.spawn();
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(entity, state);
+    world.resource_mut::<UiDocumentStore>().insert(entity, state);
     (world, entity)
 }
 
@@ -139,9 +134,7 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i32) -> Entity {
         },
     );
     let entity = world.spawn();
-    world
-        .resource_mut::<UiDocumentStore>()
-        .insert(entity, state);
+    world.resource_mut::<UiDocumentStore>().insert(entity, state);
     entity
 }
 
@@ -190,10 +183,7 @@ fn snapshot(world: &World) -> acacia_ecs::Borrow<'_, UiPresentationSnapshot> {
 }
 
 /// What the frame published for one command.
-fn outcome(
-    world: &World,
-    command: UiCommandId,
-) -> (Option<UiCommandError>, UiCommandResultValueData) {
+fn outcome(world: &World, command: UiCommandId) -> (Option<UiCommandError>, UiCommandResultValueData) {
     let published = snapshot(world);
     let result = published
         .result(command)
@@ -227,9 +217,7 @@ fn refused(world: &World, command: UiCommandId) -> UiCommandError {
 fn served_value(world: &World, command: UiCommandId) -> UiValueData {
     let value = match served(world, command) {
         UiCommandResultValueData::Value(value) => value,
-        UiCommandResultValueData::Property(value) => {
-            value.to_value().expect("the property value is a scalar")
-        }
+        UiCommandResultValueData::Property(value) => value.to_value().expect("the property value is a scalar"),
         other => panic!("expected a value, got {other:?}"),
     };
     value.data().expect("a value decodes")

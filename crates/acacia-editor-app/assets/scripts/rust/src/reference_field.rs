@@ -57,11 +57,7 @@ pub(crate) struct OptionRow {
 }
 
 impl ReferenceField {
-    pub(crate) fn options(
-        &self,
-        snapshot: &EditorPanelSnapshot,
-        view: &TreeView,
-    ) -> Vec<OptionRow> {
+    pub(crate) fn options(&self, snapshot: &EditorPanelSnapshot, view: &TreeView) -> Vec<OptionRow> {
         let rows = match self.target.options(snapshot) {
             Some(rows) => {
                 let filter = view.filter.to_lowercase();
@@ -70,13 +66,7 @@ impl ReferenceField {
                     .filter(|row| matches(&row.label) || matches(&row.path))
                     .collect()
             }
-            None => options::reference_options(
-                snapshot,
-                &self.kind,
-                &self.filter,
-                &view.filter,
-                &view.collapsed,
-            ),
+            None => options::reference_options(snapshot, &self.kind, &self.filter, &view.filter, &view.collapsed),
         };
         rows.into_iter()
             .map(|option| {

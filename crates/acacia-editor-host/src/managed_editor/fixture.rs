@@ -55,12 +55,7 @@ pub fn managed_editor_dir() -> PathBuf {
             &workspace,
             &["-p:AcaciaEditor=true"],
         );
-        resolve_dotnet_dir().unwrap_or_else(|| {
-            panic!(
-                "a managed editor build must exist at {}",
-                editor_dir.display()
-            )
-        })
+        resolve_dotnet_dir().unwrap_or_else(|| panic!("a managed editor build must exist at {}", editor_dir.display()))
     })
     .clone()
 }
@@ -72,11 +67,7 @@ pub fn managed_editor_dir() -> PathBuf {
 /// editor's csproj: a fixture runs against the editor the host loads, and
 /// referencing what is already built keeps the fixture build to one small
 /// assembly with nothing to restore.
-pub fn build_fixture_assembly(
-    dotnet_dir: &Path,
-    directory: &Path,
-    sources: &[(&str, &str)],
-) -> PathBuf {
+pub fn build_fixture_assembly(dotnet_dir: &Path, directory: &Path, sources: &[(&str, &str)]) -> PathBuf {
     let project = directory.join("fixture.csproj");
     write(&project, &fixture_project(dotnet_dir));
     for (name, source) in sources {
@@ -146,7 +137,11 @@ fn source_generator_dll() -> PathBuf {
     DLL.get_or_init(|| {
         if let Some(path) = std::env::var_os("ACACIA_EDITOR_SOURCE_GENERATOR_PATH") {
             let dll = PathBuf::from(path);
-            assert!(dll.is_file(), "the staged source generator must exist: {}", dll.display());
+            assert!(
+                dll.is_file(),
+                "the staged source generator must exist: {}",
+                dll.display()
+            );
             return dll;
         }
         let workspace = workspace_root();
@@ -155,8 +150,8 @@ fn source_generator_dll() -> PathBuf {
             &workspace,
             &[],
         );
-        let dll = workspace
-            .join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll");
+        let dll =
+            workspace.join("target/dotnet/bin/Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll");
         assert!(
             dll.is_file(),
             "the source generator build must produce {}",
@@ -209,6 +204,5 @@ fn workspace_root() -> PathBuf {
 
 /// Write a fixture file, failing with its path.
 pub fn write(path: &Path, contents: &str) {
-    std::fs::write(path, contents)
-        .unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
+    std::fs::write(path, contents).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }

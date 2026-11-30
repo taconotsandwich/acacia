@@ -64,37 +64,24 @@ impl EditorState {
         self.expanded_nodes.iter().any(|node| node.id == id) || self.running_node_ids.contains(id)
     }
 
-    pub(super) fn apply_selection_state(
-        &mut self,
-        selection: &SelectionState,
-        viewport_status: &str,
-    ) {
+    pub(super) fn apply_selection_state(&mut self, selection: &SelectionState, viewport_status: &str) {
         if !selection.node_id.is_empty() && !self.holds_node(&selection.node_id) {
             self.selected_node_id.clear();
             self.selected_node_ids.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
-            self.console_entries.push(ConsoleEntry::warn(
-                "Selection target no longer exists.",
-                "history",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Selection target no longer exists.", "history"));
             return;
         }
 
-        if !selection.asset_id.is_empty()
-            && !self
-                .assets
-                .iter()
-                .any(|asset| asset.id == selection.asset_id)
-        {
+        if !selection.asset_id.is_empty() && !self.assets.iter().any(|asset| asset.id == selection.asset_id) {
             self.selected_node_id.clear();
             self.selected_node_ids.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
-            self.console_entries.push(ConsoleEntry::warn(
-                "Selection target no longer exists.",
-                "history",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Selection target no longer exists.", "history"));
             return;
         }
 
@@ -118,12 +105,7 @@ impl EditorState {
     }
 
     pub(super) fn clear_stale_asset_selection(&mut self) {
-        if !self.selected_asset_id.is_empty()
-            && !self
-                .assets
-                .iter()
-                .any(|asset| asset.id == self.selected_asset_id)
-        {
+        if !self.selected_asset_id.is_empty() && !self.assets.iter().any(|asset| asset.id == self.selected_asset_id) {
             self.selected_asset_id.clear();
             self.viewport_status = if self.selected_node_id.is_empty() {
                 "Asset selection cleared.".to_string()
@@ -152,10 +134,8 @@ impl EditorState {
 
     pub fn select_node(&mut self, id: &str) {
         let Some(node) = self.expanded_nodes.iter().find(|node| node.id == id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Node selection no longer exists.",
-                "editor",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Node selection no longer exists.", "editor"));
             return;
         };
 
@@ -214,11 +194,7 @@ impl EditorState {
     pub(crate) fn set_running_node_selection(&mut self, ids: &[String], running: &[Node]) {
         let authored = |id: &str| self.expanded_nodes.iter().any(|node| node.id == id);
         let held = |id: &str| running.iter().any(|node| node.id == id);
-        let valid: Vec<String> = ids
-            .iter()
-            .filter(|id| authored(id) || held(id))
-            .cloned()
-            .collect();
+        let valid: Vec<String> = ids.iter().filter(|id| authored(id) || held(id)).cloned().collect();
         self.running_node_ids
             .extend(valid.iter().filter(|id| !authored(id)).cloned());
         let active = valid.first().cloned().unwrap_or_default();
@@ -237,9 +213,11 @@ impl EditorState {
         } else {
             format!("Selected node: {name}")
         };
-        if self.inspector_locked_target.as_ref().is_some_and(|target| {
-            !target.node_id.is_empty() && !running.iter().any(|node| node.id == target.node_id)
-        }) {
+        if self
+            .inspector_locked_target
+            .as_ref()
+            .is_some_and(|target| !target.node_id.is_empty() && !running.iter().any(|node| node.id == target.node_id))
+        {
             self.inspector_locked_target = None;
         }
     }
@@ -319,18 +297,14 @@ impl EditorState {
         if self.selected_node_id.is_empty() {
             return None;
         }
-        self.expanded_nodes
-            .iter()
-            .find(|node| node.id == self.selected_node_id)
+        self.expanded_nodes.iter().find(|node| node.id == self.selected_node_id)
     }
 
     /// The one world node the Inspector shows: the node it is locked to, else
     /// the selection while it is a single node. `None` while it shows several
     /// nodes, an asset, the project settings or nothing.
     pub fn inspected_node(&self) -> Option<&Node> {
-        if self.project_settings_target
-            || (!self.inspector_locked() && self.selected_node_ids.len() > 1)
-        {
+        if self.project_settings_target || (!self.inspector_locked() && self.selected_node_ids.len() > 1) {
             return None;
         }
         let target = self.inspector_target();
@@ -375,17 +349,13 @@ impl EditorState {
         if self.selected_asset_id.is_empty() {
             return None;
         }
-        self.assets
-            .iter()
-            .find(|asset| asset.id == self.selected_asset_id)
+        self.assets.iter().find(|asset| asset.id == self.selected_asset_id)
     }
 
     pub fn select_asset(&mut self, id: &str) {
         let Some(asset) = self.assets.iter().find(|asset| asset.id == id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Asset selection no longer exists.",
-                "editor",
-            ));
+            self.console_entries
+                .push(ConsoleEntry::warn("Asset selection no longer exists.", "editor"));
             return;
         };
 
@@ -408,10 +378,7 @@ impl EditorState {
     /// Install the settings schemas the inspector renders when the
     /// project-settings target is active. Called once by the shell at
     /// construction; each category becomes one inspector section.
-    pub fn set_settings_categories(
-        &mut self,
-        categories: Vec<crate::settings_fields::SettingsCategory>,
-    ) {
+    pub fn set_settings_categories(&mut self, categories: Vec<crate::settings_fields::SettingsCategory>) {
         self.settings_categories = categories;
     }
 
@@ -466,9 +433,7 @@ impl EditorState {
         if let Some(target) = &tool.component_target
             && !self.selection_holds(target)
         {
-            return Err(self.refuse_tool(format!(
-                "Editor tool '{id}' needs a selected node with {target}"
-            )));
+            return Err(self.refuse_tool(format!("Editor tool '{id}' needs a selected node with {target}")));
         }
 
         if self.active_tool == tool.id {

@@ -16,14 +16,10 @@ fn cache_root_symlink_cannot_redirect_retired_journal_cleanup() {
     std::fs::create_dir(cache.parent().expect("cache parent")).expect("machine-local dir");
     symlink(outside.path(), &cache).expect("redirect package cache");
 
-    let error = recover_interrupted_package_refresh(project.path())
-        .expect_err("cache symlink must fail closed");
+    let error = recover_interrupted_package_refresh(project.path()).expect_err("cache symlink must fail closed");
 
     assert!(error.contains("not a regular directory"));
-    assert_eq!(
-        std::fs::read(&sentinel).expect("outside sentinel survives"),
-        b"outside"
-    );
+    assert_eq!(std::fs::read(&sentinel).expect("outside sentinel survives"), b"outside");
     assert!(retired.is_dir());
 }
 
@@ -41,8 +37,7 @@ fn journal_and_staging_symlinks_cannot_redirect_recovery_cleanup() {
         std::fs::write(&sentinel, entry.as_bytes()).expect("outside sentinel");
         symlink(outside.path(), cache.join(entry)).expect("redirect journal entry");
 
-        let error = recover_interrupted_package_refresh(project.path())
-            .expect_err("journal symlink must fail closed");
+        let error = recover_interrupted_package_refresh(project.path()).expect_err("journal symlink must fail closed");
 
         assert!(error.contains("not a directory"));
         assert_eq!(
@@ -55,11 +50,8 @@ fn journal_and_staging_symlinks_cannot_redirect_recovery_cleanup() {
 #[test]
 fn retired_journal_with_failed_fence_clear_retries_without_replaying_commit() {
     let project = tempfile::tempdir().expect("project");
-    std::fs::write(
-        project.path().join("acacia.toml"),
-        b"[project]\nname = \"original\"\n",
-    )
-    .expect("write original manifest");
+    std::fs::write(project.path().join("acacia.toml"), b"[project]\nname = \"original\"\n")
+        .expect("write original manifest");
     let mut original = ProjectImportStore::begin_write(project.path()).expect("original write");
     original
         .registry_mut()
@@ -67,10 +59,8 @@ fn retired_journal_with_failed_fence_clear_retries_without_replaying_commit() {
         .expect("register original asset");
     original.commit().expect("commit original generation");
 
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| {
-        Ok(b"[project]\nname = \"candidate\"\n".to_vec())
-    })
-    .expect("begin refresh");
+    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"candidate\"\n".to_vec()))
+        .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
     let mut write = refresh.begin_import_write().expect("candidate write");
     write
@@ -126,6 +116,5 @@ fn retired_journal_with_failed_fence_clear_retries_without_replaying_commit() {
             .generation_sha256(),
         Some(&candidate_head)
     );
-    ProjectImportStore::begin_write(project.path())
-        .expect("ordinary writer after fence clear retry");
+    ProjectImportStore::begin_write(project.path()).expect("ordinary writer after fence clear retry");
 }

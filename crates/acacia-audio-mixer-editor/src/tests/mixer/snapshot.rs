@@ -6,8 +6,8 @@ use acacia_audio::{ActiveSnapshot, Fade, SnapshotData, blend};
 use crate::mixer::console::MixSource;
 use crate::mixer::live_rack::{LiveRack, LiveTarget};
 use crate::mixer::snapshot_mix::{
-    BusChange, Layer, audition, audition_text, entries_text, plan_remove_bus_volume,
-    plan_remove_effect_value, plan_set_bus_volume, plan_set_effect_value,
+    BusChange, Layer, audition, audition_text, entries_text, plan_remove_bus_volume, plan_remove_effect_value,
+    plan_set_bus_volume, plan_set_effect_value,
 };
 
 use super::console::{AUDITION, BLOCK, Game};
@@ -52,10 +52,7 @@ fn change_on_music(changes: &[BusChange]) -> f32 {
 }
 
 fn close(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < 0.05,
-        "{actual} dB is not {expected} dB"
-    );
+    assert!((actual - expected).abs() < 0.05, "{actual} dB is not {expected} dB");
 }
 
 #[test]
@@ -68,10 +65,7 @@ fn entries_reach_the_file_and_leave_the_rest_of_it() {
         snapshot.bus_volumes,
         vec![("Music".to_string(), -6.0), ("Master".to_string(), -1.5)]
     );
-    assert_eq!(
-        snapshot.effect_params,
-        vec![("Music".to_string(), 0, 0, -12.0)]
-    );
+    assert_eq!(snapshot.effect_params, vec![("Music".to_string(), 0, 0, -12.0)]);
     assert_eq!(snapshot.fade_in_seconds, 0.25);
     assert!(text.contains("# ducks the band"));
     assert!(text.contains("future_key = \"kept\""));
@@ -91,10 +85,7 @@ fn entries_reach_the_file_and_leave_the_rest_of_it() {
     let again = plan_set_effect_value(&again, MIXER, "Music", 0, "gain_db", -9.0).unwrap();
     let snapshot = read(&again);
     assert_eq!(snapshot.bus_volumes[0], ("Music".to_string(), -3.0));
-    assert_eq!(
-        snapshot.effect_params,
-        vec![("Music".to_string(), 0, 0, -9.0)]
-    );
+    assert_eq!(snapshot.effect_params, vec![("Music".to_string(), 0, 0, -9.0)]);
 
     let fewer = plan_remove_bus_volume(&again, 0).unwrap();
     let fewer = plan_remove_effect_value(&fewer, 0).unwrap();
@@ -167,14 +158,8 @@ fn an_audition_is_the_runtime_blend_of_bus_volumes() {
     let changes = audition(DRY, &[layer(low.clone(), 1.0), layer(top.clone(), 0.25)]).unwrap();
     let heard = change_on_music(&changes);
     close(heard, -9.75);
-    close(
-        heard,
-        played(DRY, &[(low.clone(), 1.0), (top.clone(), 0.25)]),
-    );
-    assert_eq!(
-        audition_text(&changes[..1]),
-        format!("Music: {heard:+.2} dB")
-    );
+    close(heard, played(DRY, &[(low.clone(), 1.0), (top.clone(), 0.25)]));
+    assert_eq!(audition_text(&changes[..1]), format!("Music: {heard:+.2} dB"));
 
     // The runtime's mix shares what the top layer leaves over, and so does the
     // event crate's blend.
@@ -217,7 +202,8 @@ fn an_audition_goes_through_the_current_mixer() {
     let changes = audition(faded, &[layer(volumes("low", 1, -6.0), 1.0)]).unwrap();
     close(change_on_music(&changes), -6.0);
 
-    let silent = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = -200.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+    let silent =
+        "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = -200.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
     let changes = audition(silent, &[layer(volumes("low", 1, -6.0), 1.0)]).unwrap();
     assert_eq!(audition_text(&changes), "Music: nothing to measure");
 
@@ -241,10 +227,7 @@ fn an_effect_replaced_under_a_snapshot_gets_its_base_back_when_the_snapshot_ends
     {
         let mut audio = game.audio.borrow_mut();
         // -12.0412 dB is a quarter.
-        audio
-            .1
-            .register_snapshot(&gains("duck", 1, -12.0412))
-            .unwrap();
+        audio.1.register_snapshot(&gains("duck", 1, -12.0412)).unwrap();
         audio.1.activate_snapshot("duck", Fade::NONE).unwrap();
         audio.1.update_snapshots().unwrap();
     }

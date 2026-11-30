@@ -15,10 +15,8 @@ pub(super) fn validate_scoped_path(path: &Path, asset_root: &Path) -> Result<(),
         return Err("path is outside the asset root");
     }
     if path.is_absolute()
-        && let (Ok(canonical_root), Some(canonical_path)) = (
-            std::fs::canonicalize(asset_root),
-            resolve_from_existing_ancestor(path),
-        )
+        && let (Ok(canonical_root), Some(canonical_path)) =
+            (std::fs::canonicalize(asset_root), resolve_from_existing_ancestor(path))
     {
         return canonical_path
             .starts_with(canonical_root)

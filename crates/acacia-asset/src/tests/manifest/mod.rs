@@ -1,15 +1,10 @@
 use super::*;
 use crate::{
-    ImportActionIdentity, ImportPrimaryInput, ImportRole, ImporterActionIdentity,
-    ImporterImplementation, ImporterSettings, hash_bytes,
+    ImportActionIdentity, ImportPrimaryInput, ImportRole, ImporterActionIdentity, ImporterImplementation,
+    ImporterSettings, hash_bytes,
 };
 
-fn action(
-    source: &str,
-    asset_id: AssetId,
-    target: ImportTarget,
-    dependencies: Vec<AssetId>,
-) -> ImportActionIdentity {
+fn action(source: &str, asset_id: AssetId, target: ImportTarget, dependencies: Vec<AssetId>) -> ImportActionIdentity {
     ImportActionIdentity::new(
         ImportPrimaryInput::new(
             asset_id,
@@ -47,12 +42,7 @@ fn output(asset_id: AssetId, dependencies: Vec<AssetId>) -> ManifestOutput {
     }
 }
 
-fn record(
-    source: &str,
-    asset_id: AssetId,
-    target: ImportTarget,
-    dependencies: Vec<AssetId>,
-) -> ImportRecord {
+fn record(source: &str, asset_id: AssetId, target: ImportTarget, dependencies: Vec<AssetId>) -> ImportRecord {
     ImportRecord {
         action: action(source, asset_id, target, dependencies.clone()),
         outputs: vec![output(asset_id, dependencies)],
@@ -64,12 +54,7 @@ fn current_schema_round_trips_complete_action_record() {
     let target = ImportTarget::standard("linux", ImportRole::Client).unwrap();
     let asset_id = AssetId::new();
     let dependency_id = AssetId::new();
-    let mut source_record = record(
-        "textures/hero.png",
-        asset_id,
-        target.clone(),
-        vec![dependency_id],
-    );
+    let mut source_record = record("textures/hero.png", asset_id, target.clone(), vec![dependency_id]);
     let fragment = "sprite/idle";
     let subasset_id = AssetId::subasset(asset_id, fragment);
     source_record.outputs.push(ManifestOutput {
@@ -84,14 +69,15 @@ fn current_schema_round_trips_complete_action_record() {
     manifest.upsert(source_record.clone()).unwrap();
     let serialized = manifest.to_toml().unwrap();
     let reparsed = ImportManifest::from_toml(&serialized).unwrap();
-    let parsed = reparsed
-        .get(source_record.action.primary().source_key())
-        .unwrap();
+    let parsed = reparsed.get(source_record.action.primary().source_key()).unwrap();
 
     assert_eq!(parsed.action, source_record.action);
-    assert!(parsed.outputs.iter().any(|output| {
-        output.asset_id == subasset_id && output.subasset.as_deref() == Some(fragment)
-    }));
+    assert!(
+        parsed
+            .outputs
+            .iter()
+            .any(|output| { output.asset_id == subasset_id && output.subasset.as_deref() == Some(fragment) })
+    );
     assert_eq!(
         parsed
             .outputs
@@ -187,11 +173,7 @@ fn manifest_requires_exactly_one_fragmentless_primary_output() {
 
     let mut duplicate = record("duplicate.asset", primary_id, target.clone(), Vec::new());
     duplicate.outputs.push(output(primary_id, Vec::new()));
-    assert!(
-        ImportManifest::new(target.clone())
-            .upsert(duplicate)
-            .is_err()
-    );
+    assert!(ImportManifest::new(target.clone()).upsert(duplicate).is_err());
 
     let mut mislabeled = record("mislabeled.asset", primary_id, target.clone(), Vec::new());
     mislabeled.outputs[0].subasset = Some("sprite/idle".to_owned());
@@ -213,35 +195,15 @@ fn manifest_requires_canonical_subasset_fragment_and_derived_asset_id_pairs() {
     });
     ImportManifest::new(target.clone()).upsert(valid).unwrap();
 
-    let mut missing_fragment = record(
-        "missing-fragment.asset",
-        primary_id,
-        target.clone(),
-        Vec::new(),
-    );
-    missing_fragment
-        .outputs
-        .push(output(AssetId::new(), Vec::new()));
-    assert!(
-        ImportManifest::new(target.clone())
-            .upsert(missing_fragment)
-            .is_err()
-    );
+    let mut missing_fragment = record("missing-fragment.asset", primary_id, target.clone(), Vec::new());
+    missing_fragment.outputs.push(output(AssetId::new(), Vec::new()));
+    assert!(ImportManifest::new(target.clone()).upsert(missing_fragment).is_err());
 
-    let mut mismatched_id = record(
-        "mismatched-id.asset",
-        primary_id,
-        target.clone(),
-        Vec::new(),
-    );
+    let mut mismatched_id = record("mismatched-id.asset", primary_id, target.clone(), Vec::new());
     let mut mismatched_output = output(AssetId::new(), Vec::new());
     mismatched_output.subasset = Some(fragment.to_owned());
     mismatched_id.outputs.push(mismatched_output);
-    assert!(
-        ImportManifest::new(target.clone())
-            .upsert(mismatched_id)
-            .is_err()
-    );
+    assert!(ImportManifest::new(target.clone()).upsert(mismatched_id).is_err());
 
     let mut noncanonical = record("noncanonical.asset", primary_id, target.clone(), Vec::new());
     noncanonical.outputs.push(ManifestOutput {
@@ -262,12 +224,7 @@ fn output_and_reverse_dependency_queries_are_manifest_scoped() {
     let source_key = AssetKey::project("dependent.asset").unwrap();
     let mut manifest = ImportManifest::new(target.clone());
     manifest
-        .upsert(record(
-            "dependent.asset",
-            dependent,
-            target,
-            vec![dependency],
-        ))
+        .upsert(record("dependent.asset", dependent, target, vec![dependency]))
         .unwrap();
 
     assert_eq!(manifest.dependencies_of(dependent), vec![dependency]);
@@ -290,9 +247,7 @@ fn duplicate_output_ownership_is_rejected_but_objects_may_be_shared() {
     ));
 
     let mut shared_object = record("third.asset", AssetId::new(), target, Vec::new());
-    shared_object.outputs[0].object_sha256 = manifest.all_records().next().unwrap().outputs[0]
-        .object_sha256
-        .clone();
+    shared_object.outputs[0].object_sha256 = manifest.all_records().next().unwrap().outputs[0].object_sha256.clone();
     manifest.upsert(shared_object).unwrap();
 }
 
@@ -353,9 +308,7 @@ fn remove_source_uses_the_exact_primary_asset_key() {
     let id = AssetId::new();
     let source_key = AssetKey::project("asset.test").unwrap();
     let mut manifest = ImportManifest::new(target.clone());
-    manifest
-        .upsert(record("asset.test", id, target, Vec::new()))
-        .unwrap();
+    manifest.upsert(record("asset.test", id, target, Vec::new())).unwrap();
 
     let removed = manifest.remove_source(&source_key).unwrap();
     assert_eq!(removed.outputs[0].asset_id, id);
@@ -381,9 +334,7 @@ fn serialization_is_deterministic_by_primary_asset_key() {
 
 #[test]
 fn malformed_current_manifest_and_unknown_schema_are_rejected() {
-    let serialized = ImportManifest::new(ImportTarget::default())
-        .to_toml()
-        .unwrap();
+    let serialized = ImportManifest::new(ImportTarget::default()).to_toml().unwrap();
     let with_unknown = serialized.replace(
         &format!("schema = {IMPORT_MANIFEST_SCHEMA}"),
         &format!("schema = {IMPORT_MANIFEST_SCHEMA}\nunknown = true"),
@@ -401,9 +352,6 @@ fn malformed_current_manifest_and_unknown_schema_are_rejected() {
     ));
     assert_eq!(
         error.to_string(),
-        format!(
-            "import manifest: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("import manifest: unsupported version {}; expected 1", u32::MAX)
     );
 }

@@ -4,10 +4,7 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 fn close(actual: f32, db: f32) {
     let expected = 10.0_f32.powf(db / 20.0);
-    assert!(
-        (actual - expected).abs() < 1e-6,
-        "{actual} != {expected} ({db} dB)"
-    );
+    assert!((actual - expected).abs() < 1e-6, "{actual} != {expected} ({db} dB)");
 }
 
 #[test]
@@ -39,9 +36,7 @@ fn snapshot_priority_restores_the_current_lower_fade_at_the_exact_release_sample
     h.activate(high);
     h.mixer.update_snapshots().unwrap();
     h.render(100);
-    h.mixer
-        .deactivate_snapshot("high", Fade::linear(0.1))
-        .unwrap();
+    h.mixer.deactivate_snapshot("high", Fade::linear(0.1)).unwrap();
     h.mixer.update_snapshots().unwrap();
     // Both the upper release and the continuing lower fade cross this one
     // block without another game-thread snapshot update.
@@ -114,11 +109,7 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
             .enumerate()
             .map(|(index, layer)| {
                 acacia_audio_mixer::mixer::snapshot_ramp::SnapshotLayer::new(
-                    if index == 0 {
-                        f32::NAN
-                    } else {
-                        layer.volume_db
-                    },
+                    if index == 0 { f32::NAN } else { layer.volume_db },
                     layer.ramps.iter().cloned().map(Ok),
                     &memory,
                 )

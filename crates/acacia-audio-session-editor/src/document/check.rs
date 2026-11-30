@@ -85,9 +85,7 @@ macro_rules! document_check {
             check: $check,
         };
 
-        pub(crate) fn register_document_check(
-            registry: &mut acacia_editor_protocol::EditorRegistry,
-        ) {
+        pub(crate) fn register_document_check(registry: &mut acacia_editor_protocol::EditorRegistry) {
             registry.add(DOCUMENT_CHECK);
         }
     };
@@ -132,9 +130,7 @@ pub fn parse_valid<D: DeserializeOwned, E: fmt::Display>(
 /// An error for each reference the project cannot resolve. Each reference is
 /// an asset id or an asset key, the forms the importer resolves; a package or
 /// builtin key is left for the import to judge.
-pub fn asset_reference_diagnostics<'a>(
-    references: impl IntoIterator<Item = &'a str>,
-) -> Vec<Diagnostic> {
+pub fn asset_reference_diagnostics<'a>(references: impl IntoIterator<Item = &'a str>) -> Vec<Diagnostic> {
     let mut seen = HashSet::new();
     references
         .into_iter()
@@ -168,10 +164,7 @@ fn reference_exists(reference: &str) -> Result<bool, String> {
 
 /// A warning for each bus name the project's mixer does not declare. It is a
 /// warning because the event still imports, and only fails to route at play.
-pub fn bus_reference_diagnostics<'a>(
-    field: &str,
-    buses: impl IntoIterator<Item = &'a str>,
-) -> Vec<Diagnostic> {
+pub fn bus_reference_diagnostics<'a>(field: &str, buses: impl IntoIterator<Item = &'a str>) -> Vec<Diagnostic> {
     let Ok(known) = project_bus_names() else {
         return Vec::new();
     };

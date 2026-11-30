@@ -70,10 +70,7 @@ impl Drop for IoMeasure {
     }
 }
 
-pub fn measured<T>(
-    operation: impl FnOnce() -> io::Result<T>,
-    bytes: impl FnOnce(&T) -> u64,
-) -> io::Result<T> {
+pub fn measured<T>(operation: impl FnOnce() -> io::Result<T>, bytes: impl FnOnce(&T) -> u64) -> io::Result<T> {
     if CURRENT.get().is_none() {
         return operation();
     }

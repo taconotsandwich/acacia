@@ -5,9 +5,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioNotice, AudioState};
 use acacia_audio_event_model::Timeline;
-use acacia_audio_event_model::{
-    AudioEventDefinition, Instrument, Marker, SelectionMode, StealingMode,
-};
+use acacia_audio_event_model::{AudioEventDefinition, Instrument, Marker, SelectionMode, StealingMode};
 
 use acacia_audio_clock::Quantization;
 #[cfg(test)]
@@ -15,12 +13,11 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::automation::Automation,
-    event::automation::AutomationTarget, event::snapshot::SnapshotData,
+    command::AudioCommand, config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
+    event::snapshot::SnapshotData,
 };
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
-    event::parameter::ParameterKind,
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -194,9 +191,7 @@ fn definition(instrument: Instrument) -> AudioEventDefinition {
 fn completion_emits_markers_only_through_the_audible_end_and_releases() {
     let mut h = Harness::new(32);
     h.clip("tone", 480);
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.timeline.markers = vec![
         Marker {
             name: "start".into(),
@@ -255,9 +250,7 @@ fn quantized_event_waits_until_the_beat_sample() {
     h.engine.advance_clock(100);
     let id = h
         .events
-        .create(Arc::new(definition(Instrument::Single {
-            clip: "tone".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Single { clip: "tone".into() })))
         .unwrap();
     h.events.start(id, Quantization::NextBeat).unwrap();
     h.tick();
@@ -297,9 +290,7 @@ fn programmer_requests_once_then_plays_the_supplied_clip() {
 #[test]
 fn parameters_enforce_labels_readonly_globals_and_velocity() {
     let mut h = Harness::new(32);
-    let mut definition = definition(Instrument::Programmer {
-        name: "pending".into(),
-    });
+    let mut definition = definition(Instrument::Programmer { name: "pending".into() });
     definition.parameters = vec![
         ParameterDefinition {
             name: "speed".into(),
@@ -332,12 +323,8 @@ fn parameters_enforce_labels_readonly_globals_and_velocity() {
     let first = h.events.create(definition.clone()).unwrap();
     let second = h.events.create(definition).unwrap();
     h.events.set_parameter(first, "speed", 20.0).unwrap();
-    h.events
-        .set_parameter_velocity(first, "speed", 4.0)
-        .unwrap();
-    h.events
-        .set_parameter_label(first, "surface", "stone")
-        .unwrap();
+    h.events.set_parameter_velocity(first, "speed", 4.0).unwrap();
+    h.events.set_parameter_label(first, "surface", "stone").unwrap();
     assert_eq!(h.events.parameter_label(first, "surface"), Some("stone"));
     assert!(h.events.set_parameter(first, "engine", 2.0).is_err());
     assert!(h.events.set_parameter(first, "Distance", 1.0).is_err());
@@ -354,9 +341,7 @@ fn stopping_retries_after_command_backpressure() {
     h.clip("tone", 48_000);
     let id = h
         .events
-        .create(Arc::new(definition(Instrument::Single {
-            clip: "tone".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Single { clip: "tone".into() })))
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -420,22 +405,13 @@ fn missing_clip_reports_failure_and_does_not_leave_an_active_event() {
     let mut h = Harness::new(32);
     let id = h
         .events
-        .create(Arc::new(definition(Instrument::Single {
-            clip: "missing".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Single { clip: "missing".into() })))
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
-    assert!(
-        h.events
-            .instance(id)
-            .unwrap()
-            .error()
-            .unwrap()
-            .contains("missing")
-    );
+    assert!(h.events.instance(id).unwrap().error().unwrap().contains("missing"));
 }
 
 #[test]
@@ -444,9 +420,7 @@ fn pause_freezes_timeline_and_resume_continues_from_it() {
     h.clip("tone", 48_000);
     let id = h
         .events
-        .create(Arc::new(definition(Instrument::Single {
-            clip: "tone".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Single { clip: "tone".into() })))
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -469,9 +443,7 @@ fn pause_freezes_timeline_and_resume_continues_from_it() {
 fn quietest_stealing_stops_the_selected_instance() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.max_instances = 2;
     definition.stealing = StealingMode::Quietest;
     let definition = Arc::new(definition);
@@ -496,9 +468,7 @@ fn quietest_stealing_stops_the_selected_instance() {
 fn parameter_automation_changes_the_rendered_voice_gain() {
     let mut h = Harness::new(32);
     h.clip("tone", 480);
-    let mut definition = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.parameters.push(ParameterDefinition {
         name: "gain".into(),
         kind: ParameterKind::Continuous {
@@ -508,14 +478,9 @@ fn parameter_automation_changes_the_rendered_voice_gain() {
         },
         flags: ParameterFlags::empty(),
     });
-    definition.automation.push(
-        Automation::new(
-            "gain",
-            AutomationTarget::Volume,
-            vec![(0.0, 0.0), (1.0, 1.0)],
-        )
-        .unwrap(),
-    );
+    definition
+        .automation
+        .push(Automation::new("gain", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap());
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -533,15 +498,11 @@ fn attached_event_follows_a_transform_without_an_audio_source_component() {
     h.clip("tone", 48_000);
     let id = h
         .events
-        .create(Arc::new(definition(Instrument::Single {
-            clip: "tone".into(),
-        })))
+        .create(Arc::new(definition(Instrument::Single { clip: "tone".into() })))
         .unwrap();
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    h.events
-        .set_placement(id, Placement::Attached3D(entity))
-        .unwrap();
+    h.events.set_placement(id, Placement::Attached3D(entity)).unwrap();
     h.events.update_spatial(0.01, |_| Some(glam::Vec3::Z));
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -567,21 +528,15 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     h.audio
         .register_spatializer("unusable-default", |_| Err(AudioError::InvalidClipMetadata))
         .unwrap();
-    h.audio
-        .set_default_spatializer(Some("unusable-default"))
-        .unwrap();
+    h.audio.set_default_spatializer(Some("unusable-default")).unwrap();
     h.audio
         .register_spatializer("event-pan", |_| Ok(Box::new(PanningSpatializer::default())))
         .unwrap();
-    let mut event = definition(Instrument::Single {
-        clip: "tone".into(),
-    });
+    let mut event = definition(Instrument::Single { clip: "tone".into() });
     event.spatializer = Some("event-pan".into());
     let event = AudioEventDefinition::from_value(acacia_binary::to_value(&event).unwrap()).unwrap();
     let id = h.events.create(Arc::new(event)).unwrap();
-    h.events
-        .set_placement(id, Placement::At3D(glam::Vec3::NEG_X))
-        .unwrap();
+    h.events.set_placement(id, Placement::At3D(glam::Vec3::NEG_X)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     let output = h.render(4);

@@ -8,14 +8,12 @@ pub use texture::texture_copy_regions_overlap;
 /// so it is rejected rather than left to the driver.
 #[must_use]
 pub fn buffer_copy_ranges_overlap(source_offset: u64, destination_offset: u64, size: u64) -> bool {
-    source_offset < destination_offset.saturating_add(size)
-        && destination_offset < source_offset.saturating_add(size)
+    source_offset < destination_offset.saturating_add(size) && destination_offset < source_offset.saturating_add(size)
 }
 
 use crate::{
     BufferHandle, BufferUsages, COPY_BUFFER_ALIGNMENT, GraphicsCapabilities, GraphicsFeatures,
-    QUERY_RESOLVE_BUFFER_ALIGNMENT, QueryType, RhiResult, TextureCopySide, TextureUsages,
-    TransferCommand,
+    QUERY_RESOLVE_BUFFER_ALIGNMENT, QueryType, RhiResult, TextureCopySide, TextureUsages, TransferCommand,
 };
 
 use super::{
@@ -33,11 +31,7 @@ pub(super) fn validate_transfer(
     for (command_index, command) in commands.iter().enumerate() {
         let position = Some(command_index);
         match command {
-            TransferCommand::WriteBuffer {
-                buffer,
-                offset,
-                data,
-            } => {
+            TransferCommand::WriteBuffer { buffer, offset, data } => {
                 let length = data.len() as u64;
                 require_aligned(
                     operation,
@@ -46,13 +40,7 @@ pub(super) fn validate_transfer(
                     COPY_BUFFER_ALIGNMENT,
                     "buffer write offset",
                 )?;
-                require_aligned(
-                    operation,
-                    position,
-                    length,
-                    COPY_BUFFER_ALIGNMENT,
-                    "buffer write size",
-                )?;
+                require_aligned(operation, position, length, COPY_BUFFER_ALIGNMENT, "buffer write size")?;
                 let destination = resolve_buffer(
                     operation,
                     position,
@@ -118,16 +106,8 @@ pub(super) fn validate_transfer(
                     COPY_BUFFER_ALIGNMENT,
                     "copy destination offset",
                 )?;
-                require_aligned(
-                    operation,
-                    position,
-                    *size,
-                    COPY_BUFFER_ALIGNMENT,
-                    "buffer copy size",
-                )?;
-                if source == destination
-                    && buffer_copy_ranges_overlap(*source_offset, *destination_offset, *size)
-                {
+                require_aligned(operation, position, *size, COPY_BUFFER_ALIGNMENT, "buffer copy size")?;
+                if source == destination && buffer_copy_ranges_overlap(*source_offset, *destination_offset, *size) {
                     return Err(invalid(
                         operation,
                         position,
@@ -268,11 +248,7 @@ pub(super) fn validate_transfer(
                     *size,
                 )?;
             }
-            TransferCommand::ClearBuffer {
-                buffer,
-                offset,
-                size,
-            } => {
+            TransferCommand::ClearBuffer { buffer, offset, size } => {
                 let target = resolve_buffer(
                     operation,
                     position,
@@ -282,20 +258,8 @@ pub(super) fn validate_transfer(
                     "clear buffer",
                 )?;
                 let length = size.unwrap_or(target.descriptor.size.saturating_sub(*offset));
-                require_aligned(
-                    operation,
-                    position,
-                    *offset,
-                    COPY_BUFFER_ALIGNMENT,
-                    "clear offset",
-                )?;
-                require_aligned(
-                    operation,
-                    position,
-                    length,
-                    COPY_BUFFER_ALIGNMENT,
-                    "clear size",
-                )?;
+                require_aligned(operation, position, *offset, COPY_BUFFER_ALIGNMENT, "clear offset")?;
+                require_aligned(operation, position, length, COPY_BUFFER_ALIGNMENT, "clear size")?;
                 require_span(
                     operation,
                     position,
@@ -344,10 +308,7 @@ pub(super) fn validate_transfer(
                     "query resolve destination",
                 )?;
             }
-            TransferCommand::WriteTimestamp {
-                query_set,
-                query_index,
-            } => {
+            TransferCommand::WriteTimestamp { query_set, query_index } => {
                 require_feature(
                     operation,
                     position,
@@ -363,9 +324,7 @@ pub(super) fn validate_transfer(
                     "TIMESTAMP_QUERY_INSIDE_ENCODERS",
                 )?;
                 let query = resolver.resolve_query_set(*query_set)?;
-                if query.descriptor.ty != QueryType::Timestamp
-                    || *query_index >= query.descriptor.count
-                {
+                if query.descriptor.ty != QueryType::Timestamp || *query_index >= query.descriptor.count {
                     return Err(invalid(operation, position, "timestamp query is invalid"));
                 }
             }

@@ -65,10 +65,7 @@ fn slider_fraction_is_zero_for_degenerate_range() {
 
 #[test]
 fn slider_rejects_non_finite_numeric_attributes() {
-    let state = mounted(
-        "slider",
-        &[("min", "NaN"), ("max", "inf"), ("value", "-inf")],
-    );
+    let state = mounted("slider", &[("min", "NaN"), ("max", "inf"), ("value", "-inf")]);
 
     assert_eq!(control_range(state.view(), CONTROL), (0.0, 1.0));
     assert_eq!(control_value(state.view(), CONTROL), 0.0);
@@ -81,11 +78,7 @@ fn slider_math_stays_finite_when_f32_range_span_overflows() {
     let max = 3.4e38_f32;
     let state = mounted(
         "slider",
-        &[
-            ("min", &min.to_string()),
-            ("max", &max.to_string()),
-            ("value", "0"),
-        ],
+        &[("min", &min.to_string()), ("max", &max.to_string()), ("value", "0")],
     );
 
     assert!((slider_fraction(state.view(), CONTROL) - 0.5).abs() < 1e-6);
@@ -111,10 +104,7 @@ fn a_progress_bar_shows_the_fraction_of_the_range_its_value_stands_at() {
 
 #[test]
 fn a_progress_bar_written_indeterminate_shows_that_instead_of_its_value() {
-    let state = mounted(
-        "progress",
-        &[("max", "10"), ("value", "9"), ("indeterminate", "true")],
-    );
+    let state = mounted("progress", &[("max", "10"), ("value", "9"), ("indeterminate", "true")]);
     assert_eq!(
         progress::display(state.view(), CONTROL),
         Some(acacia_ui_controls::ProgressDisplay::Indeterminate)

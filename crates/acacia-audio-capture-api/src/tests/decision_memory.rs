@@ -12,10 +12,7 @@ fn replay_decision_storage_follows_the_last_trace_owner() {
     });
     let failure = failure.unwrap();
     let bytes = memory.usage(None).reserved_bytes;
-    assert_eq!(
-        bytes,
-        allocations.allocated_bytes - allocations.deallocated_bytes
-    );
+    assert_eq!(bytes, allocations.allocated_bytes - allocations.deallocated_bytes);
     let decision = RecordedDecision {
         queries: 2,
         first_true: Some(1),
@@ -29,15 +26,7 @@ fn replay_decision_storage_follows_the_last_trace_owner() {
         assert!(!first.query(|| panic!("replay cannot inspect a live producer")));
         assert!(first.query(|| panic!("replay cannot inspect a live producer")));
         assert!(!first.query(|| true));
-        assert!(
-            second
-                .replay
-                .as_ref()
-                .unwrap()
-                .failed
-                .value
-                .load(Ordering::Relaxed)
-        );
+        assert!(second.replay.as_ref().unwrap().failed.value.load(Ordering::Relaxed));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     drop(first);

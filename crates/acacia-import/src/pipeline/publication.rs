@@ -9,10 +9,7 @@ use super::resolution::{ResolvedImport, apply_record_to_registry};
 use super::{ArtifactChange, ArtifactChangeKind, ImportOutcome, ImportPipeline};
 
 impl ImportPipeline {
-    pub(super) fn publish_resolved_import(
-        &mut self,
-        resolved: ResolvedImport,
-    ) -> Result<ImportOutcome, ImportFailure> {
+    pub(super) fn publish_resolved_import(&mut self, resolved: ResolvedImport) -> Result<ImportOutcome, ImportFailure> {
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
         let result = self.publish_resolved_import_inner(resolved);
@@ -23,10 +20,7 @@ impl ImportPipeline {
         result
     }
 
-    fn publish_resolved_import_inner(
-        &mut self,
-        resolved: ResolvedImport,
-    ) -> Result<ImportOutcome, ImportFailure> {
+    fn publish_resolved_import_inner(&mut self, resolved: ResolvedImport) -> Result<ImportOutcome, ImportFailure> {
         let ResolvedImport {
             source_path,
             asset_id,
@@ -102,18 +96,13 @@ fn compare_artifacts(
         .flat_map(|record| record.outputs.iter())
         .map(|output| (output.asset_id, output))
         .collect();
-    let current_ids = current
-        .iter()
-        .map(|output| output.asset_id)
-        .collect::<HashSet<_>>();
+    let current_ids = current.iter().map(|output| output.asset_id).collect::<HashSet<_>>();
     let mut changes = current
         .iter()
         .map(|output| {
             let kind = match previous_by_id.get(&output.asset_id) {
                 None => ArtifactChangeKind::Added,
-                Some(previous) if artifact_contents_equal(previous, output) => {
-                    ArtifactChangeKind::Unchanged
-                }
+                Some(previous) if artifact_contents_equal(previous, output) => ArtifactChangeKind::Unchanged,
                 Some(_) => ArtifactChangeKind::Updated,
             };
             artifact_change(kind, output, write)

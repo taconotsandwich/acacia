@@ -10,8 +10,7 @@ use crate::value::invalid;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::{
-    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection,
+    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
 };
 
 const EMPTY: FfiAudioListener = FfiAudioListener {
@@ -51,10 +50,7 @@ pub fn selection(mask: u8, blend: u8) -> Result<ListenerSelection, AudioError> {
 /// Sets listener slot `index`; a null `listener` removes it.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_set_listener(
-    index: u32,
-    listener: In<'_, FfiAudioListener>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_set_listener(index: u32, listener: In<'_, FfiAudioListener>) -> StatusCode {
     with_audio_state_mut(|audio| {
         let listener = listener.copied().map(AudioListener::from_ffi).transpose()?;
         audio.set_listener(index as usize, listener)
@@ -133,11 +129,7 @@ pub extern "C" fn acacia_audio_voice_set_listeners(voice: u32, mask: u8, blend: 
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_listeners(
-    voice: u32,
-    mask: Out<'_, u8>,
-    blend: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_audio_voice_get_listeners(voice: u32, mask: Out<'_, u8>, blend: Out<'_, u8>) -> StatusCode {
     if mask.is_null() {
         return report("mask", ArgError::Null { len: None });
     }

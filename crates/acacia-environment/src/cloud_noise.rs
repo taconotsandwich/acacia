@@ -46,8 +46,7 @@ fn perlin(position: Vec3, frequency: i32) -> f32 {
     let position = position * frequency as f32;
     let cell = position.floor().as_ivec3();
     let local = position - position.floor();
-    let fade =
-        local * local * local * (local * (local * 6.0 - Vec3::splat(15.0)) + Vec3::splat(10.0));
+    let fade = local * local * local * (local * (local * 6.0 - Vec3::splat(15.0)) + Vec3::splat(10.0));
     let mut sum = 0.0;
     for z in 0..2 {
         for y in 0..2 {
@@ -58,8 +57,7 @@ fn perlin(position: Vec3, frequency: i32) -> f32 {
                     if y == 0 { 1.0 - fade.y } else { fade.y },
                     if z == 0 { 1.0 - fade.z } else { fade.z },
                 );
-                sum += gradient(hash(cell + offset, frequency, 0x5163_3e2d))
-                    .dot(local - offset.as_vec3())
+                sum += gradient(hash(cell + offset, frequency, 0x5163_3e2d)).dot(local - offset.as_vec3())
                     * weight.x
                     * weight.y
                     * weight.z;
@@ -95,21 +93,11 @@ fn worley(position: Vec3, frequency: i32) -> f32 {
 // detail packs higher-frequency cellular erosion bands for the march.
 pub(crate) fn sample(position: Vec3, detail: bool) -> [f32; 4] {
     if detail {
-        return [
-            worley(position, 2),
-            worley(position, 4),
-            worley(position, 8),
-            1.0,
-        ];
+        return [worley(position, 2), worley(position, 4), worley(position, 8), 1.0];
     }
-    let bands = [
-        worley(position, 4),
-        worley(position, 8),
-        worley(position, 16),
-    ];
+    let bands = [worley(position, 4), worley(position, 8), worley(position, 16)];
     let cellular = bands[0] * 0.625 + bands[1] * 0.25 + bands[2] * 0.125;
-    let gradient =
-        perlin(position, 4) * 0.625 + perlin(position, 8) * 0.25 + perlin(position, 16) * 0.125;
+    let gradient = perlin(position, 4) * 0.625 + perlin(position, 8) * 0.25 + perlin(position, 16) * 0.125;
     let envelope = ((gradient - (1.0 - cellular)) / cellular.max(0.001)).clamp(0.0, 1.0);
     [envelope, bands[0], bands[1], bands[2]]
 }

@@ -79,20 +79,11 @@ fn every_cell_center_round_trips_to_its_own_index() {
                 let coord = UVec3::new(ix, iy, iz);
                 let ((u, v), z) = froxel_cell_center(coord, grid, near, far);
                 let mapped = world_to_froxel((u, v), z, grid, near, far);
-                assert_eq!(
-                    mapped, coord,
-                    "cell ({ix}, {iy}, {iz}) round-tripped to {mapped:?}"
-                );
+                assert_eq!(mapped, coord, "cell ({ix}, {iy}, {iz}) round-tripped to {mapped:?}");
 
                 let idx = froxel_linear_index(mapped, grid) as usize;
-                assert!(
-                    idx < cells,
-                    "index {idx} out of bounds (grid has {cells} cells)"
-                );
-                assert!(
-                    !seen[idx],
-                    "froxel linear index {idx} collision (already seen)"
-                );
+                assert!(idx < cells, "index {idx} out of bounds (grid has {cells} cells)");
+                assert!(!seen[idx], "froxel linear index {idx} collision (already seen)");
                 seen[idx] = true;
             }
         }
@@ -167,20 +158,8 @@ fn frustum_corner_uv_maps_to_grid_xy_extent() {
 
     let eps = 1.0 / 4096.0;
     let corner_hi = world_to_froxel((1.0 - eps, 1.0 - eps), z, grid, near, far);
-    assert_eq!(
-        corner_hi.x,
-        grid.x - 1,
-        "got {} expected {}",
-        corner_hi.x,
-        grid.x - 1
-    );
-    assert_eq!(
-        corner_hi.y,
-        grid.y - 1,
-        "got {} expected {}",
-        corner_hi.y,
-        grid.y - 1
-    );
+    assert_eq!(corner_hi.x, grid.x - 1, "got {} expected {}", corner_hi.x, grid.x - 1);
+    assert_eq!(corner_hi.y, grid.y - 1, "got {} expected {}", corner_hi.y, grid.y - 1);
 }
 
 #[test]

@@ -1,17 +1,16 @@
 use crate::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendFactor, BufferBindingType,
-    ColorTargetState, ColorWrites, CompareFunction, DepthBiasState, DepthStencilState, Fact,
-    FragmentState, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, IndexFormat,
-    PrimitiveTopology, RenderPipelineDescriptor, RhiError, SamplerBindingType, ShaderEntryPointId,
-    ShaderHandle, ShaderStages, StencilFaceState, StencilOperation, StorageTextureAccess,
-    TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType,
-    TextureUsages, TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat,
-    VertexState, VertexStepMode,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendFactor, BufferBindingType, ColorTargetState,
+    ColorWrites, CompareFunction, DepthBiasState, DepthStencilState, Fact, FragmentState, GraphicsCapabilities,
+    GraphicsFeatures, GraphicsLimits, IndexFormat, PrimitiveTopology, RenderPipelineDescriptor, RhiError,
+    SamplerBindingType, ShaderEntryPointId, ShaderHandle, ShaderStages, StencilFaceState, StencilOperation,
+    StorageTextureAccess, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType,
+    TextureUsages, TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
+    VertexStepMode,
 };
 
 use super::{
-    add_attribute_count, validate_compute_workgroup, validate_dual_source_blending,
-    validate_multiview, validate_pipeline_layouts, validate_render_pipeline,
+    add_attribute_count, validate_compute_workgroup, validate_dual_source_blending, validate_multiview,
+    validate_pipeline_layouts, validate_render_pipeline,
 };
 
 mod color_bytes;
@@ -26,10 +25,7 @@ fn capabilities() -> GraphicsCapabilities {
 }
 
 fn layout(entries: Vec<BindGroupLayoutEntry>) -> BindGroupLayoutDescriptor {
-    BindGroupLayoutDescriptor {
-        label: None,
-        entries,
-    }
+    BindGroupLayoutDescriptor { label: None, entries }
 }
 
 fn entry(ty: BindingType, count: Option<u32>) -> BindGroupLayoutEntry {
@@ -207,12 +203,7 @@ fn sampler_array_element_per_stage_limit_is_portable_and_typed() {
         Some(1),
     )]);
     let error = validate_pipeline_layouts("pipeline", &[&layout], &capabilities).unwrap_err();
-    assert_limit(
-        error,
-        "max_binding_array_sampler_elements_per_shader_stage",
-        1,
-        0,
-    );
+    assert_limit(error, "max_binding_array_sampler_elements_per_shader_stage", 1, 0);
 }
 
 #[test]
@@ -313,10 +304,7 @@ fn vertex_attribute_offset_requires_portable_alignment() {
         }],
     ));
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
-    assert_invalid(
-        error,
-        "vertex attribute location, alignment, or extent is invalid",
-    );
+    assert_invalid(error, "vertex attribute location, alignment, or extent is invalid");
 }
 
 #[test]
@@ -333,10 +321,7 @@ fn strip_index_format_presence_matches_strip_topology() {
     descriptor.fragment = Some(color_target(TextureFormat::Rgba8Unorm));
     descriptor.primitive.topology = PrimitiveTopology::TriangleStrip;
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
-    assert_invalid(
-        error,
-        "strip index format must be present exactly for strip topologies",
-    );
+    assert_invalid(error, "strip index format must be present exactly for strip topologies");
     descriptor.primitive.strip_index_format = Some(IndexFormat::Uint16);
     assert!(validate_render_pipeline(&descriptor, &capabilities).is_ok());
 }
@@ -548,9 +533,7 @@ fn zero_multiview_mask_uses_descriptor_error() {
 fn multiview_requires_the_graphics_feature() {
     assert!(matches!(
         validate_multiview(Some(1), &capabilities()).unwrap_err(),
-        RhiError::RequiredFeatureMissing {
-            feature: "MULTIVIEW"
-        }
+        RhiError::RequiredFeatureMissing { feature: "MULTIVIEW" }
     ));
 }
 
@@ -597,7 +580,5 @@ fn dual_source_blending_regression_uses_graphics_feature_gate() {
             feature: "DUAL_SOURCE_BLENDING"
         }
     ));
-    assert!(
-        validate_dual_source_blending(Some(blend), GraphicsFeatures::DUAL_SOURCE_BLENDING).is_ok()
-    );
+    assert!(validate_dual_source_blending(Some(blend), GraphicsFeatures::DUAL_SOURCE_BLENDING).is_ok());
 }

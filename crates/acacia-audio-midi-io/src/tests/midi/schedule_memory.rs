@@ -21,9 +21,7 @@ fn scheduler_copy_admission_precedes_message_allocation() {
     assert_eq!(scheduler.status().pending, 0);
     memory.set_limit(None, retained + 3).unwrap();
     let allocations = measure_memory_operations(|| {
-        scheduler
-            .schedule_bytes(0.into(), &[0x90, 60, 127])
-            .unwrap();
+        scheduler.schedule_bytes(0.into(), &[0x90, 60, 127]).unwrap();
     });
     assert_eq!(allocations.allocated_bytes, 3);
     assert_eq!(memory.usage(None).reserved_bytes, retained + 3);
@@ -68,10 +66,7 @@ fn scheduler_budget_covers_slots_and_retained_dispatch_payloads() {
     assert_eq!(memory.usage(None).reserved_bytes, slots + 3);
     drop(scheduler);
     assert_eq!(memory.usage(None).reserved_bytes, baseline + 3);
-    assert_eq!(
-        dispatched.as_ref().unwrap().message.as_bytes(),
-        [0x90, 1, 100]
-    );
+    assert_eq!(dispatched.as_ref().unwrap().message.as_bytes(), [0x90, 1, 100]);
     drop(dispatched);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
 }
@@ -99,10 +94,7 @@ fn scheduler_budget_denial_preserves_queued_messages_and_releases_capacity_on_re
             scheduler.schedule(0, note(61)),
             Err(acacia_audio_core::AudioError::MemoryBudget { .. })
         ));
-        assert_eq!(
-            (scheduler.status().pending, scheduler.status().rejected),
-            (1, 1)
-        );
+        assert_eq!((scheduler.status().pending, scheduler.status().rejected), (1, 1));
         let event = scheduler.pop_due().unwrap().unwrap();
         assert_eq!(event.message.as_bytes(), [0x90, 60, 100]);
         assert!(matches!(

@@ -3,8 +3,7 @@ use std::ptr::null;
 use acacia_app::App;
 use acacia_audio::{AudioCommand, AudioConfig, AudioPlugin, AudioState, MidiSamplerOptions};
 use acacia_audio_ffi::ffi_types::{
-    FfiMidiInstrument, FfiMidiRegion, FfiMidiSampleOptions, FfiMidiSamplerOptions,
-    FfiMidiSamplerStatus,
+    FfiMidiInstrument, FfiMidiRegion, FfiMidiSampleOptions, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
 };
 use acacia_audio_ffi::*;
 use acacia_loader::AssetLoaderPlugin;
@@ -67,16 +66,7 @@ fn bank() -> Handle {
     let mut uuid = [0; 16];
     let sample = written(|out| {
         // SAFETY: `pcm` is a live slice of the length passed with it.
-        unsafe {
-            acacia_audio_clip_buffered(
-                pcm.as_ptr(),
-                pcm.len() as u32,
-                48_000,
-                1,
-                Out::from(&mut uuid),
-                out,
-            )
-        }
+        unsafe { acacia_audio_clip_buffered(pcm.as_ptr(), pcm.len() as u32, 48_000, 1, Out::from(&mut uuid), out) }
     })
     .unwrap();
     let instrument = FfiMidiInstrument {
@@ -119,8 +109,7 @@ fn bank() -> Handle {
 }
 
 fn timeline() -> Handle {
-    let bytes =
-        b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x0c\0\x90\x3c\x7f\x01\x80\x3c\0\x01\xff\x2f\0";
+    let bytes = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x0c\0\x90\x3c\x7f\x01\x80\x3c\0\x01\xff\x2f\0";
     let memory = independent_memory();
     let length = bytes.len() as i32;
     let file = written(|out| {
@@ -142,12 +131,7 @@ fn app() -> App {
 }
 
 /// Start `sampler` with default play options, no spatializer and no preset.
-fn start(
-    bank: u64,
-    timeline: u64,
-    sampler: In<'_, FfiMidiSamplerOptions>,
-    out: Out<'_, u32>,
-) -> StatusCode {
+fn start(bank: u64, timeline: u64, sampler: In<'_, FfiMidiSamplerOptions>, out: Out<'_, u32>) -> StatusCode {
     // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
     unsafe {
         acacia_audio_play_midi(
@@ -179,17 +163,13 @@ fn monitor(voice: u32) -> Handle {
 }
 
 fn status(monitor: &Handle) -> FfiMidiSamplerStatus {
-    let (code, status) = kept(NO_STATUS, |out| {
-        acacia_audio_midi_monitor_read(monitor.0, out)
-    });
+    let (code, status) = kept(NO_STATUS, |out| acacia_audio_midi_monitor_read(monitor.0, out));
     assert_eq!(code, StatusCode::Ok);
     status
 }
 
 fn sampler(voice: u32) -> FfiMidiSamplerOptions {
-    let (code, sampler) = kept(defaults(), |out| {
-        acacia_audio_voice_get_midi_sampler(voice, out)
-    });
+    let (code, sampler) = kept(defaults(), |out| acacia_audio_voice_get_midi_sampler(voice, out));
     assert_eq!(code, StatusCode::Ok);
     sampler
 }
@@ -222,22 +202,13 @@ fn midi_sampler_live_audio_owns_bank_and_monitor_survives_runtime() {
         assert!(render(scope, 64).iter().all(|v| *v == 0.0));
         assert_eq!(status(&monitor).pending_messages, 1);
         assert!(render(scope, 128).iter().any(|v| v.abs() > 0.001));
-        assert_eq!(
-            (status(&monitor).active_notes, status(&monitor).messages),
-            (1, 1)
-        );
+        assert_eq!((status(&monitor).active_notes, status(&monitor).messages), (1, 1));
         assert_eq!(send(voice, 0, 1000, &[0x90, 62, 127]), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_voice_clear_midi_messages(voice),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_clear_midi_messages(voice), StatusCode::Ok);
         assert_eq!(acacia_audio_voice_key_off(voice), StatusCode::Ok);
         render(scope, 1024);
         let ended = status(&monitor);
-        assert_eq!(
-            (ended.active_notes, ended.pending_messages, ended.messages),
-            (0, 0, 1)
-        );
+        assert_eq!((ended.active_notes, ended.pending_messages, ended.messages), (0, 0, 1));
         (monitor, ended)
     })
     .expect("no world is bound");
@@ -270,10 +241,7 @@ fn midi_sampler_file_transport_keeps_monitor_across_seek_and_handle_release() {
         let paused = status(&retained);
         assert!(render(scope, 600).iter().all(|v| *v == 0.0));
         assert_eq!(status(&retained), paused);
-        assert_eq!(
-            acacia_audio_voice_set_midi_looping(voice, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_set_midi_looping(voice, 0), StatusCode::Ok);
         assert_eq!(sampler(voice).looping, 0);
         assert_eq!(acacia_audio_voice_seek_midi(voice, 125), StatusCode::Ok);
         assert_eq!(acacia_audio_voice_resume(voice), StatusCode::Ok);
@@ -281,10 +249,7 @@ fn midi_sampler_file_transport_keeps_monitor_across_seek_and_handle_release() {
         let ended = status(&retained);
         assert_eq!(ended.active_notes, 0);
         assert!(ended.position_frames >= 500);
-        assert_eq!(
-            acacia_audio_voice_seek_midi(voice, 501),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_voice_seek_midi(voice, 501), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }
@@ -303,10 +268,7 @@ fn midi_sampler_musical_input_retimes_and_survives_schedule_release() {
         assert!(render(scope, 480).iter().all(|v| *v == 0.0));
         assert_eq!(status(&monitor).messages, 0);
         assert!(render(scope, 64).iter().any(|v| v.abs() > 0.001));
-        assert_eq!(
-            (status(&monitor).messages, status(&monitor).late_messages),
-            (1, 0)
-        );
+        assert_eq!((status(&monitor).messages, status(&monitor).late_messages), (1, 0));
     })
     .expect("no world is bound");
 }
@@ -319,22 +281,13 @@ fn midi_sampler_failed_controls_preserve_options_and_queue() {
         let (bank, timeline) = (bank(), timeline());
         let options = defaults();
         let voice = play(&bank, timeline.0, &options);
-        assert_eq!(
-            acacia_audio_voice_set_midi_looping(voice, 1),
-            StatusCode::PoolFull
-        );
+        assert_eq!(acacia_audio_voice_set_midi_looping(voice, 1), StatusCode::PoolFull);
         assert_eq!(acacia_audio_voice_seek_midi(voice, 0), StatusCode::PoolFull);
         assert_eq!(send(voice, 0, 0, &[0x90, 60, 127]), StatusCode::PoolFull);
-        assert_eq!(
-            acacia_audio_voice_clear_midi_messages(voice),
-            StatusCode::PoolFull
-        );
+        assert_eq!(acacia_audio_voice_clear_midi_messages(voice), StatusCode::PoolFull);
         assert_eq!(sampler(voice), options);
         assert!(matches!(rx.recv().unwrap(), AudioCommand::PlayMidi { .. }));
-        assert_eq!(
-            acacia_audio_voice_set_midi_looping(voice, 1),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_set_midi_looping(voice, 1), StatusCode::Ok);
         assert!(matches!(
             rx.recv().unwrap(),
             AudioCommand::SetMidiLooping { looping: true, .. }
@@ -375,14 +328,8 @@ fn midi_sampler_invalid_pointers_handles_and_limits_leave_voice_output_unchanged
                 device_id: 127,
                 ..options
             },
-            FfiMidiSamplerOptions {
-                looping: 2,
-                ..options
-            },
-            FfiMidiSamplerOptions {
-                reserved: 1,
-                ..options
-            },
+            FfiMidiSamplerOptions { looping: 2, ..options },
+            FfiMidiSamplerOptions { reserved: 1, ..options },
             FfiMidiSamplerOptions {
                 queue_capacity: 0,
                 ..options
@@ -420,19 +367,13 @@ fn midi_sampler_invalid_pointers_handles_and_limits_leave_voice_output_unchanged
             start(bank.0, 0, Some(&options), Out::null()),
             StatusCode::InvalidArgument
         );
-        let looping = FfiMidiSamplerOptions {
-            looping: 1,
-            ..options
-        };
+        let looping = FfiMidiSamplerOptions { looping: 1, ..options };
         assert_eq!(
             kept(99, |out| start(bank.0, 0, Some(&looping), out)),
             (StatusCode::InvalidArgument, 99)
         );
         let voice = play(&bank, 0, &options);
-        assert_eq!(
-            acacia_audio_voice_seek_midi(voice, 0),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_audio_voice_seek_midi(voice, 0), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_audio_voice_set_midi_looping(voice, 1),
             StatusCode::InvalidArgument
@@ -474,10 +415,7 @@ fn midi_sampler_budget_refusal_preserves_seek_and_existing_monitor() {
         assert_eq!(status(&monitor), before);
         assert_eq!(memory.usage(Some(dsp)).reserved_bytes, bytes);
         assert!(render(scope, 32).iter().any(|sample| sample.abs() > 0.001));
-        assert_eq!(
-            status(&monitor).position_frames,
-            before.position_frames + 32
-        );
+        assert_eq!(status(&monitor).position_frames, before.position_frames + 32);
         assert_eq!(
             acacia_audio_set_memory_limit(handle.0, dsp as i32, u64::MAX),
             StatusCode::Ok
@@ -522,10 +460,7 @@ fn midi_sampler_message_admission_holds_budget_after_dispatch_until_reclaim() {
         assert_eq!(status(&monitor).messages, 1);
         assert_eq!(status(&monitor).pending_messages, 0);
         assert_eq!(memory.usage(Some(category)).reserved_bytes, baseline + 3);
-        assert_eq!(
-            acacia_audio_voice_clear_midi_messages(voice),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_clear_midi_messages(voice), StatusCode::Ok);
         render(scope, 32);
         assert_eq!(memory.usage(Some(category)).reserved_bytes, baseline + 3);
         assert_eq!(send(voice, 0, 96, &[0x80, 60, 0]), StatusCode::PoolFull);

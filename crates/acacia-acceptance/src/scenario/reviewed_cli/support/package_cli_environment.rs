@@ -4,9 +4,7 @@ use std::{
     process::Command,
 };
 
-use super::git_process::{
-    apply_isolated_git_environment, create_isolated_git_config, validate_isolated_git_config,
-};
+use super::git_process::{apply_isolated_git_environment, create_isolated_git_config, validate_isolated_git_config};
 
 #[derive(Debug)]
 pub(in crate::scenario) struct ChildEnvironment {
@@ -39,8 +37,7 @@ impl ChildEnvironment {
             &environment.xdg_state,
             &environment.local_app_data,
         ] {
-            fs::create_dir_all(directory)
-                .map_err(|error| format!("create child-only user directory: {error}"))?;
+            fs::create_dir_all(directory).map_err(|error| format!("create child-only user directory: {error}"))?;
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt as _;

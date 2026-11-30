@@ -8,11 +8,7 @@ const FIRST_SLOT: usize = 3;
 impl<H: ControlHost> AudioMixer<H> {
     /// Subscribe to post-fader bus PCM at the output format. The master bus
     /// tap precedes the separate global master-volume control.
-    pub fn subscribe_pcm(
-        &mut self,
-        bus: BusId,
-        options: AudioPcmOptions,
-    ) -> Result<AudioPcmSubscription, AudioError> {
+    pub fn subscribe_pcm(&mut self, bus: BusId, options: AudioPcmOptions) -> Result<AudioPcmSubscription, AudioError> {
         let memory = self.memory.clone();
         self.attach_pcm(bus, |format, clock| {
             acacia_audio_pcm::subscribe(format, clock, options, Some(&memory))
@@ -44,11 +40,7 @@ impl<H: ControlHost> AudioMixer<H> {
         let slot = self.buses[index]
             .pcm
             .iter()
-            .position(|entry| {
-                entry
-                    .as_ref()
-                    .is_none_or(|shared| shared.closed() || shared.finished())
-            })
+            .position(|entry| entry.as_ref().is_none_or(|shared| shared.closed() || shared.finished()))
             .ok_or(AudioError::InvalidParameter {
                 name: "subscription",
                 reason: "the bus already has eight PCM subscribers",

@@ -101,11 +101,7 @@ fn invalid_documents_produce_diagnostics_and_leave_the_file(backend: Backend) {
     editor.click(SAVE);
     editor.settle_diagnostic("missing.wav");
     assert_eq!(editor.shown(STATUS), "Unsaved changes");
-    assert_eq!(
-        editor.disk(EVENT_PATH),
-        EVENT,
-        "a bad reference never lands"
-    );
+    assert_eq!(editor.disk(EVENT_PATH), EVENT, "a bad reference never lands");
 
     editor.type_into(SOURCE, "this = is = not a document");
     editor.click(SAVE);
@@ -150,11 +146,7 @@ fn edits_outside_the_editor_are_not_overwritten(backend: Backend) {
     editor.click(SAVE);
     editor.settle_status("Conflict");
     editor.settle_diagnostic("changed outside");
-    assert_eq!(
-        editor.disk(SNAPSHOT_PATH),
-        theirs,
-        "the outside edit stands"
-    );
+    assert_eq!(editor.disk(SNAPSHOT_PATH), theirs, "the outside edit stands");
     assert_eq!(editor.shown(SOURCE), mine, "the unsaved edit stands too");
 
     // A second try does not get through either.

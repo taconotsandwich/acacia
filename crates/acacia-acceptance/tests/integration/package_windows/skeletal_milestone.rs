@@ -24,9 +24,7 @@ use acacia_core::AssetId;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
 use acacia_editor_manifest::build_project_component_manifest;
 use acacia_graph::GraphElementId;
-use acacia_graph_editor::{
-    AnimationInspection, AnimationRow, BehaviorInspection, EntrySelection, RowSelection,
-};
+use acacia_graph_editor::{AnimationInspection, AnimationRow, BehaviorInspection, EntrySelection, RowSelection};
 use serde_json::Value;
 
 use super::animation_inspection::{play_child, routed, row as animation_row, short};
@@ -36,8 +34,7 @@ use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
 
 use authoring::{
-    BRAIN, author_behavior, author_locomotion, author_montage, author_world, import_character,
-    joint_height,
+    BRAIN, author_behavior, author_locomotion, author_montage, author_world, import_character, joint_height,
 };
 
 mod authoring;
@@ -76,9 +73,7 @@ struct Inspectors<'a> {
 impl Inspectors<'_> {
     fn refresh(&mut self) {
         let services = self.services;
-        let routes = |route: &str, arguments: Value| {
-            routed(route, arguments, &mut services.session().borrow_mut())
-        };
+        let routes = |route: &str, arguments: Value| routed(route, arguments, &mut services.session().borrow_mut());
         self.behavior.refresh(&routes).unwrap();
         self.animation.refresh(&routes).unwrap();
     }
@@ -89,50 +84,14 @@ impl Inspectors<'_> {
             "behavior {} {}:\n  {}\n  {}\nanimation {} {}:\n  {}\n  {}\n  {}\n  {}\nconsole: {:#?}",
             self.behavior.status(),
             self.behavior.notice(),
-            texts(
-                self.behavior
-                    .rows()
-                    .iter()
-                    .map(|r| r.text.as_str())
-                    .collect()
-            ),
-            texts(
-                self.behavior
-                    .history()
-                    .iter()
-                    .map(|r| r.text.as_str())
-                    .collect()
-            ),
+            texts(self.behavior.rows().iter().map(|r| r.text.as_str()).collect()),
+            texts(self.behavior.history().iter().map(|r| r.text.as_str()).collect()),
             self.animation.status(),
             self.animation.notice(),
-            texts(
-                self.animation
-                    .playback()
-                    .iter()
-                    .map(|r| r.text.as_str())
-                    .collect()
-            ),
-            texts(
-                self.animation
-                    .blending()
-                    .iter()
-                    .map(|r| r.text.as_str())
-                    .collect()
-            ),
-            texts(
-                self.animation
-                    .pose_graph()
-                    .iter()
-                    .map(|r| r.text.as_str())
-                    .collect()
-            ),
-            texts(
-                self.animation
-                    .history()
-                    .iter()
-                    .map(|r| r.text.as_str())
-                    .collect()
-            ),
+            texts(self.animation.playback().iter().map(|r| r.text.as_str()).collect()),
+            texts(self.animation.blending().iter().map(|r| r.text.as_str()).collect()),
+            texts(self.animation.pose_graph().iter().map(|r| r.text.as_str()).collect()),
+            texts(self.animation.history().iter().map(|r| r.text.as_str()).collect()),
             console(&self.services.session().borrow()),
         )
     }
@@ -145,16 +104,8 @@ impl Inspectors<'_> {
             if reached(self) {
                 return;
             }
-            assert!(
-                Instant::now() < deadline,
-                "never saw {what}:\n{}",
-                self.said()
-            );
-            self.services
-                .session()
-                .borrow_mut()
-                .step_play_mode(1)
-                .unwrap();
+            assert!(Instant::now() < deadline, "never saw {what}:\n{}", self.said());
+            self.services.session().borrow_mut().step_play_mode(1).unwrap();
         }
     }
 
@@ -176,14 +127,9 @@ impl Inspectors<'_> {
 
     fn select_animation(&mut self, holding: &str) {
         let services = self.services;
-        let routes = |route: &str, arguments: Value| {
-            routed(route, arguments, &mut services.session().borrow_mut())
-        };
+        let routes = |route: &str, arguments: Value| routed(route, arguments, &mut services.session().borrow_mut());
         let row = animation_row(self.animation.blending(), holding).clone();
-        assert_eq!(
-            self.animation.select(&row, &routes),
-            Ok(EntrySelection::Shown)
-        );
+        assert_eq!(self.animation.select(&row, &routes), Ok(EntrySelection::Shown));
     }
 }
 
@@ -303,18 +249,10 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
         );
 
         let behavior = author_behavior(&mut session);
-        author_world(
-            &mut session,
-            &character,
-            locomotion.graph,
-            &behavior,
-            [strike, flinch],
-        );
+        author_world(&mut session, &character, locomotion.graph, &behavior, [strike, flinch]);
 
         session
-            .install_play_backend(
-                IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).unwrap(),
-            )
+            .install_play_backend(IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).unwrap())
             .unwrap();
         let entered = session.enter_play_mode().unwrap();
         assert!(entered.is_success(), "{}", entered.message);
@@ -322,16 +260,9 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
         session.pause_play_mode().unwrap();
         (character, locomotion, behavior, strike, flinch)
     };
-    let routes = |route: &str, arguments: Value| {
-        routed(route, arguments, &mut services.session().borrow_mut())
-    };
+    let routes = |route: &str, arguments: Value| routed(route, arguments, &mut services.session().borrow_mut());
     let selection = || {
-        let snapshot = services
-            .session()
-            .borrow()
-            .graphs()
-            .graph_snapshot()
-            .unwrap();
+        let snapshot = services.session().borrow().graphs().graph_snapshot().unwrap();
         snapshot.view.selection
     };
     let selected_asset = || services.session().borrow().snapshot().selected_asset_id;
@@ -346,15 +277,11 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
     let walk_clip = short(character.walk);
     let strike_clip = short(character.strike);
     let full_idle = format!("clip {idle_clip}: weight 1.00");
-    inspectors.until(
-        "the idle clip at full weight and the walking leaf",
-        |seen| seen.blending_holds(&full_idle) && seen.behavior_holds("Walk running"),
-    );
+    inspectors.until("the idle clip at full weight and the walking leaf", |seen| {
+        seen.blending_holds(&full_idle) && seen.behavior_holds("Walk running")
+    });
     let walking = behavior_row(inspectors.behavior.rows(), "Walk running").clone();
-    assert_eq!(
-        walking.source_node(),
-        Some(behavior.walk.to_string().as_str())
-    );
+    assert_eq!(walking.source_node(), Some(behavior.walk.to_string().as_str()));
     animation_row(inspectors.animation.pose_graph(), "speed = 0.00");
     assert!(inspectors.animation.status().starts_with("Playing"));
 
@@ -369,13 +296,10 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
 
     // The pose rows lead to what was authored: the blend's node, and the clips it holds.
     let nodes: Vec<AnimationRow> = inspectors.animation.pose_graph().to_vec();
-    let leads_to_the_blend = nodes
-        .iter()
-        .filter(|row| row.text.contains(" node "))
-        .any(|row| {
-            inspectors.animation.select(row, &routes) == Ok(EntrySelection::Shown)
-                && selection() == BTreeSet::from([GraphElementId::Node(locomotion.blend)])
-        });
+    let leads_to_the_blend = nodes.iter().filter(|row| row.text.contains(" node ")).any(|row| {
+        inspectors.animation.select(row, &routes) == Ok(EntrySelection::Shown)
+            && selection() == BTreeSet::from([GraphElementId::Node(locomotion.blend)])
+    });
     assert!(leads_to_the_blend, "{}", inspectors.said());
     inspectors.select_animation(&half_walk);
     assert_eq!(selected_asset(), character.walk.to_string());
@@ -392,34 +316,18 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
     let held = animation_row(inspectors.animation.blending(), &holding).clone();
     let strike_handle = number_after(&held.text, "handle ") as u32;
     let attacking = behavior_row(inspectors.behavior.rows(), "Gameplay: Attacking").clone();
-    assert_eq!(
-        attacking.source_node(),
-        Some(behavior.attacking.to_string().as_str())
-    );
+    assert_eq!(attacking.source_node(), Some(behavior.attacking.to_string().as_str()));
     let striking = behavior_row(inspectors.behavior.rows(), "Strike running").clone();
-    assert_eq!(
-        striking.source_node(),
-        Some(behavior.strike.to_string().as_str())
-    );
-    behavior_row(
-        inspectors.behavior.history(),
-        "transition Gameplay: Idle -> Attacking",
-    );
+    assert_eq!(striking.source_node(), Some(behavior.strike.to_string().as_str()));
+    behavior_row(inspectors.behavior.history(), "transition Gameplay: Idle -> Attacking");
     animation_row(
         inspectors.animation.history(),
         &format!("started handle {strike_handle}, owner 0, {strike_montage}"),
     );
-    let playing = animation_row(
-        inspectors.animation.playback(),
-        &format!("handle {strike_handle},"),
-    );
+    let playing = animation_row(inspectors.animation.playback(), &format!("handle {strike_handle},"));
     assert!(playing.text.contains("Active"), "{}", playing.text);
     // A full-body slot at full weight covers what is beneath it.
-    near(
-        inspectors.clip_weight(character.strike),
-        1.0,
-        "the strike clip",
-    );
+    near(inspectors.clip_weight(character.strike), 1.0, "the strike clip");
     assert!(
         !inspectors.blending_holds(&format!("clip {idle_clip}:")),
         "{}",
@@ -440,58 +348,32 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
 
     // The behavior side of it.
     let flinching = behavior_row(inspectors.behavior.rows(), "Gameplay: Flinching").clone();
-    assert_eq!(
-        flinching.source_node(),
-        Some(behavior.flinching.to_string().as_str())
-    );
+    assert_eq!(flinching.source_node(), Some(behavior.flinching.to_string().as_str()));
     let replacing = behavior_row(inspectors.behavior.rows(), "Flinch running").clone();
-    assert_eq!(
-        replacing.source_node(),
-        Some(behavior.flinch.to_string().as_str())
-    );
+    assert_eq!(replacing.source_node(), Some(behavior.flinch.to_string().as_str()));
     behavior_row(
         inspectors.behavior.history(),
         "transition Gameplay: Attacking -> Flinching",
     );
-    let left = behavior_row(
-        inspectors.behavior.history(),
-        "task_exited StrikeTree: Strike",
-    )
-    .clone();
+    let left = behavior_row(inspectors.behavior.history(), "task_exited StrikeTree: Strike").clone();
     assert!(left.text.contains("Preempted"), "{}", left.text);
-    assert_eq!(
-        left.source_node(),
-        Some(behavior.strike.to_string().as_str())
-    );
+    assert_eq!(left.source_node(), Some(behavior.strike.to_string().as_str()));
     assert_eq!(
         behavior_row(inspectors.behavior.rows(), "Walk running").execution,
         walking.execution,
         "the other machine goes on undisturbed"
     );
-    assert_eq!(
-        inspectors.behavior.select(&left, &routes),
-        Ok(RowSelection::Shown)
-    );
-    assert_eq!(
-        selection(),
-        BTreeSet::from([GraphElementId::Node(behavior.strike)])
-    );
+    assert_eq!(inspectors.behavior.select(&left, &routes), Ok(RowSelection::Shown));
+    assert_eq!(selection(), BTreeSet::from([GraphElementId::Node(behavior.strike)]));
 
     // The animation side of it.
     animation_row(
         inspectors.animation.history(),
         &format!("ended handle {strike_handle}: Interrupted"),
     );
-    let fading = animation_row(
-        inspectors.animation.playback(),
-        &format!("handle {strike_handle},"),
-    );
+    let fading = animation_row(inspectors.animation.playback(), &format!("handle {strike_handle},"));
     assert!(fading.text.contains("BlendOut"), "{}", fading.text);
-    assert!(
-        fading.text.contains("Interrupted, outgoing"),
-        "{}",
-        fading.text
-    );
+    assert!(fading.text.contains("Interrupted, outgoing"), "{}", fading.text);
 
     // The blend is the one authored: its weights follow its durations, and the clips it leaves
     // showing are what lerping one montage over the other makes.
@@ -528,9 +410,7 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
     );
 
     // It ends when its duration says, and leaves the pose to the flinch alone.
-    inspectors.until("the strike faded out", |seen| {
-        !seen.blending_holds(&outgoing)
-    });
+    inspectors.until("the strike faded out", |seen| !seen.blending_holds(&outgoing));
     let seconds = number_after(
         &animation_row(inspectors.animation.blending(), &flinch_clip_row).text,
         " at ",
@@ -540,11 +420,7 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
         "the strike left after {seconds}s:\n{}",
         inspectors.said()
     );
-    near(
-        inspectors.clip_weight(character.flinch),
-        1.0,
-        "the flinch clip",
-    );
+    near(inspectors.clip_weight(character.flinch), 1.0, "the flinch clip");
     assert!(
         !inspectors.blending_holds(&format!("clip {strike_clip}:")),
         "{}",

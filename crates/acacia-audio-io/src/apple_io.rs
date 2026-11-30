@@ -111,14 +111,7 @@ impl Stream {
         let callback: Output = Arc::new(Mutex::new(Box::new(callback)));
         // Initialize the pthread mutex before the output callback first runs.
         drop(callback.try_lock());
-        Self::open(
-            session,
-            config,
-            Callback::Output(callback),
-            Box::new(failure),
-            None,
-        )
-        .map_err(error)
+        Self::open(session, config, Callback::Output(callback), Box::new(failure), None).map_err(error)
     }
     pub(crate) fn input(
         session: &Arc<Session>,
@@ -146,9 +139,7 @@ impl Stream {
         if config.sample_rate == 0
             || !(1..=acacia_audio_core::MAX_AUDIO_CHANNELS).contains(&usize::from(config.channels))
         {
-            return Err(device_error(
-                "Apple I/O requires a nonzero rate and 1..=64 channels",
-            ));
+            return Err(device_error("Apple I/O requires a nonzero rate and 1..=64 channels"));
         }
         session.ensure_platform()?;
         let controller = session
@@ -171,21 +162,17 @@ impl Stream {
     }
 
     pub(crate) fn play(&self) -> Result<(), AudioError> {
-        self.controller
-            .request(|reply| Request::Play(self.id, true, reply))
+        self.controller.request(|reply| Request::Play(self.id, true, reply))
     }
 
     pub(crate) fn pause(&self) -> Result<(), AudioError> {
-        self.controller
-            .request(|reply| Request::Play(self.id, false, reply))
+        self.controller.request(|reply| Request::Play(self.id, false, reply))
     }
 }
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        let _ = self
-            .controller
-            .request(|reply| Request::Remove(self.id, reply));
+        let _ = self.controller.request(|reply| Request::Remove(self.id, reply));
     }
 }
 
@@ -220,10 +207,7 @@ impl Driver {
         match request {
             Request::Add(mut port, reply) => {
                 port.id = self.next;
-                self.next = self
-                    .next
-                    .checked_add(1)
-                    .expect("Apple audio port identities exhausted");
+                self.next = self.next.checked_add(1).expect("Apple audio port identities exhausted");
                 let id = port.id;
                 self.ports.push(port);
                 let _ = reply.send(Ok(id));
@@ -283,11 +267,7 @@ impl Driver {
             .filter(|port| matches!(port.callback, Callback::Input(_)))
             .copied()
             .collect();
-        let desired: Vec<_> = output
-            .iter()
-            .chain(inputs.iter())
-            .map(|port| port.id)
-            .collect();
+        let desired: Vec<_> = output.iter().chain(inputs.iter()).map(|port| port.id).collect();
         let options: Vec<_> = inputs
             .iter()
             .map(|port| port.processing.as_ref().unwrap().options)
@@ -335,9 +315,7 @@ impl Driver {
         }
         let unit = result?;
         if session.suspended() || epoch != session.device_epoch() {
-            return Err(device_error(
-                "audio session changed while configuring shared I/O",
-            ));
+            return Err(device_error("audio session changed while configuring shared I/O"));
         }
         self.unit = Some(unit);
         self.installed = desired;
@@ -379,12 +357,7 @@ fn verify(inputs: &[&Port], status: AudioInputProcessingStatus) -> Result<(), Au
 
 fn publish(inputs: &[&Port], status: AudioInputProcessingStatus, remote: bool) {
     for input in inputs {
-        input
-            .processing
-            .as_ref()
-            .unwrap()
-            .shared
-            .set_processing(status, remote);
+        input.processing.as_ref().unwrap().shared.set_processing(status, remote);
     }
 }
 

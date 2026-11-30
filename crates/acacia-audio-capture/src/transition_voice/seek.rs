@@ -9,10 +9,7 @@ use acacia_audio_voice::voice::stream::StreamingVoiceSource;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum RecordedPendingSeek<
-    S = Vec<u8>,
-    M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>,
-> {
+pub enum RecordedPendingSeek<S = Vec<u8>, M = Box<acacia_audio_midi::sampler::recording::RecordedMidiSampler>> {
     Midi {
         sampler: M,
         at: u64,
@@ -34,18 +31,11 @@ pub enum RecordedPendingSeek<
     },
 }
 
-impl<'a>
-    RecordedPendingSeek<
-        BorrowedSnapshot<'a>,
-        acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>,
-    >
-{
+impl<'a> RecordedPendingSeek<BorrowedSnapshot<'a>, acacia_audio_midi::sampler::recording::BorrowedMidiSampler<'a>> {
     pub(super) fn capture(pending: &'a PendingSeek) -> Option<Self> {
         Some(match &pending.target {
             SeekTarget::Midi(sampler) => Self::Midi {
-                sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(
-                    sampler,
-                ),
+                sampler: acacia_audio_midi::sampler::recording::BorrowedMidiSampler::capture(sampler),
                 at: pending.at,
             },
             SeekTarget::Frame(frame) => Self::Frame {
@@ -59,12 +49,7 @@ impl<'a>
                     None => None,
                 },
                 source_snapshot: BorrowedSnapshot::stream(&next.stream).ok()?,
-                release_snapshot: next
-                    .release
-                    .as_ref()
-                    .map(BorrowedSnapshot::stream)
-                    .transpose()
-                    .ok()?,
+                release_snapshot: next.release.as_ref().map(BorrowedSnapshot::stream).transpose().ok()?,
                 start_frame: next.start_frame,
                 looping: next.looping,
                 loop_region: next.loop_region.clone(),
@@ -92,9 +77,7 @@ impl RecordedPendingSeek {
             for stream in std::iter::once(stream).chain(release.as_ref()) {
                 stream.validate()?;
                 if stream.claimed_cursor.is_none() {
-                    return Err(super::super::replay::invalid(
-                        "pending seek requires a claimed stream",
-                    ));
+                    return Err(super::super::replay::invalid("pending seek requires a claimed stream"));
                 }
             }
             if release.is_some() != release_snapshot.is_some()
@@ -105,8 +88,7 @@ impl RecordedPendingSeek {
                         || loop_region.is_none()
                 })
                 || loop_region.as_ref().is_some_and(|region| {
-                    region.start >= region.end
-                        || region.end > (usize::MAX / usize::from(stream.channels)) as u64
+                    region.start >= region.end || region.end > (usize::MAX / usize::from(stream.channels)) as u64
                 })
             {
                 return Err(super::super::replay::invalid("invalid pending stream seek"));
@@ -124,11 +106,7 @@ impl RecordedPendingSeek {
         let streams = &mut context.streams;
         Ok(match self {
             Self::Midi { sampler, at } => PendingSeek {
-                target: SeekTarget::Midi(sampler.prepare(
-                    rate,
-                    &mut context.schedule,
-                    &context.graphs.memory,
-                )?),
+                target: SeekTarget::Midi(sampler.prepare(rate, &mut context.schedule, &context.graphs.memory)?),
                 at,
             },
             Self::Frame { frame, at } => PendingSeek {

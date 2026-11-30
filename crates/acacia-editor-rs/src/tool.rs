@@ -72,8 +72,7 @@ impl ToolDrawContext {
             view_projection: [f32; 16],
             size: [f32; 2],
         }
-        let view =
-            View::deserialize(view).map_err(|error| format!("Invalid tool view: {error}"))?;
+        let view = View::deserialize(view).map_err(|error| format!("Invalid tool view: {error}"))?;
         Ok(Self {
             view_projection: glam::Mat4::from_cols_array(&view.view_projection),
             size: view.size,
@@ -81,13 +80,7 @@ impl ToolDrawContext {
         })
     }
 
-    pub fn line(
-        &mut self,
-        from: [f32; 3],
-        to: [f32; 3],
-        color: [f32; 4],
-        overlay: bool,
-    ) -> Result<(), String> {
+    pub fn line(&mut self, from: [f32; 3], to: [f32; 3], color: [f32; 4], overlay: bool) -> Result<(), String> {
         finite(from.iter().chain(&to).chain(&color))?;
         self.push(serde_json::json!({
             "kind": "line", "from": from, "to": to, "color": color, "overlay": overlay
@@ -109,13 +102,7 @@ impl ToolDrawContext {
     }
 
     /// The edges of the box `size` across around `center`.
-    pub fn wire_box(
-        &mut self,
-        center: [f32; 3],
-        size: [f32; 3],
-        color: [f32; 4],
-        overlay: bool,
-    ) -> Result<(), String> {
+    pub fn wire_box(&mut self, center: [f32; 3], size: [f32; 3], color: [f32; 4], overlay: bool) -> Result<(), String> {
         finite(center.iter().chain(&size).chain(&color))?;
         self.push(serde_json::json!({
             "kind": "wireBox", "center": center, "size": size, "color": color, "overlay": overlay
@@ -124,12 +111,7 @@ impl ToolDrawContext {
 
     /// The imported mesh `mesh`'s triangles placed by `world`, filled with
     /// `tint`.
-    pub fn mesh(
-        &mut self,
-        mesh: acacia_core::AssetId,
-        world: glam::Mat4,
-        tint: [f32; 4],
-    ) -> Result<(), String> {
+    pub fn mesh(&mut self, mesh: acacia_core::AssetId, world: glam::Mat4, tint: [f32; 4]) -> Result<(), String> {
         if mesh == acacia_core::AssetId::NIL {
             return Err("Tool meshes must name a mesh asset".into());
         }
@@ -139,12 +121,7 @@ impl ToolDrawContext {
     }
 
     /// A square `pixels` logical pixels across, centred on `at`, at any distance.
-    pub fn screen_square(
-        &mut self,
-        at: [f32; 3],
-        pixels: f32,
-        color: [f32; 4],
-    ) -> Result<(), String> {
+    pub fn screen_square(&mut self, at: [f32; 3], pixels: f32, color: [f32; 4]) -> Result<(), String> {
         screen_size(pixels)?;
         finite(at.iter().chain(&color))?;
         self.push(serde_json::json!({
@@ -153,12 +130,7 @@ impl ToolDrawContext {
     }
 
     /// A disc `pixels` logical pixels across, centred on `at`, at any distance.
-    pub fn screen_disc(
-        &mut self,
-        at: [f32; 3],
-        pixels: f32,
-        color: [f32; 4],
-    ) -> Result<(), String> {
+    pub fn screen_disc(&mut self, at: [f32; 3], pixels: f32, color: [f32; 4]) -> Result<(), String> {
         screen_size(pixels)?;
         finite(at.iter().chain(&color))?;
         self.push(serde_json::json!({

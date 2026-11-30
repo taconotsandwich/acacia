@@ -42,8 +42,7 @@ fn navigate_returns_after_the_load_event() {
             let navigation = scope.spawn(move || {
                 browser.navigate(&format!("http://127.0.0.1:{port}/{page}"));
                 let after_release = observed_release.load(Ordering::Acquire);
-                let state = browser
-                    .evaluate("[document.title, document.readyState, document.styleSheets.length]");
+                let state = browser.evaluate("[document.title, document.readyState, document.styleSheets.length]");
                 returned.send((after_release, state)).unwrap();
             });
             let (stylesheet, release) = server.requested.recv_timeout(WATCHDOG).unwrap();
@@ -52,10 +51,7 @@ fn navigate_returns_after_the_load_event() {
             released.store(true, Ordering::Release);
             release.send(()).unwrap();
             let (after_release, state) = completed.recv_timeout(WATCHDOG).unwrap();
-            assert!(
-                after_release,
-                "navigation returned before releasing {stylesheet}"
-            );
+            assert!(after_release, "navigation returned before releasing {stylesheet}");
             assert_eq!(state, json!([page, "complete", 1]));
             navigation.join().unwrap();
         });
@@ -135,9 +131,7 @@ fn respond(mut stream: TcpStream, requested: &Sender<HeldStylesheet>) {
     } else {
         (
             "text/html",
-            format!(
-                "<!doctype html><title>{name}</title><link rel=\"stylesheet\" href=\"{name}.css\">"
-            ),
+            format!("<!doctype html><title>{name}</title><link rel=\"stylesheet\" href=\"{name}.css\">"),
         )
     };
     let _ = write!(

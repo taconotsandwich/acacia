@@ -53,11 +53,7 @@ impl<'a> BorrowedClipNodes<'a> {
         }
         Some(result)
     }
-    fn capture(
-        &self,
-        id: u32,
-        clip: &'a dyn GraphClip,
-    ) -> Option<Option<RecordedGraphClipSource<&'a [f32]>>> {
+    fn capture(&self, id: u32, clip: &'a dyn GraphClip) -> Option<Option<RecordedGraphClipSource<&'a [f32]>>> {
         let name = self.renderer.recording_clip_name(id)?;
         let clip_asset = self.renderer.recording_clip(name)?;
         if !matches!(clip_asset.data, AudioClipData::Streaming { .. }) {

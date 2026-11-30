@@ -10,12 +10,9 @@ use acacia_editor::state::{BuiltinTool, NodeDimension, ToolId};
 
 use crate::editor_services::EditorServices;
 use crate::input_focus::InputContext;
-use crate::managed_editor::tests::declaration_differential::{
-    MANAGED_TEST_LOCK, managed_editor_dir, write,
-};
+use crate::managed_editor::tests::declaration_differential::{MANAGED_TEST_LOCK, managed_editor_dir, write};
 use crate::managed_editor::{
-    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
-    ToolModifiers,
+    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations, ToolModifiers,
 };
 use crate::test_support::managed_editor::build_fixture_assembly;
 use crate::viewport_contract::ToolShape;
@@ -34,10 +31,8 @@ impl Tools {
         crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
         let marker = directory.path().join("tools.txt");
-        let source = include_str!("tool_fixture.cs").replace(
-            "MARKER",
-            &serde_json::to_string(marker.to_str().unwrap()).unwrap(),
-        );
+        let source = include_str!("tool_fixture.cs")
+            .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
         let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), &source);
         let mut session = EditorSession::new();
         assert!(session.new_world(None).is_success());
@@ -67,11 +62,11 @@ impl Tools {
     }
 
     fn node(&self, name: &str, components: &[&str]) -> String {
-        let (result, id) = self
-            .services
-            .session()
-            .borrow_mut()
-            .create_node_with_preset(name, components, NodeDimension::D3);
+        let (result, id) =
+            self.services
+                .session()
+                .borrow_mut()
+                .create_node_with_preset(name, components, NodeDimension::D3);
         assert!(result.is_success(), "{}", result.message);
         id.unwrap()
     }
@@ -112,9 +107,7 @@ fn select_tool() -> ToolId {
 
 #[test]
 fn active_tool_property_refuses_unavailable_tools_without_deactivating_the_current_tool() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();
     assert!(tools.activate("fixture.tool.drag").is_success());
     assert!(tools.services.sync_active_tool());
@@ -127,20 +120,13 @@ fn active_tool_property_refuses_unavailable_tools_without_deactivating_the_curre
             asset_preview: None,
             game_view: None,
         },
-        &acacia_editor_protocol::EditorHostRequest::new(
-            "Acacia.Editor.Viewports.Viewport.ActiveTool",
-        )
-        .with_argument("id", "world".into())
-        .with_argument("value", "fixture.tool.unavailable".into()),
+        &acacia_editor_protocol::EditorHostRequest::new("Acacia.Editor.Viewports.Viewport.ActiveTool")
+            .with_argument("id", "world".into())
+            .with_argument("value", "fixture.tool.unavailable".into()),
     );
     assert!(!response.is_success(), "{response:?}");
     assert!(
-        response
-            .error
-            .as_ref()
-            .unwrap()
-            .message
-            .contains("is not available"),
+        response.error.as_ref().unwrap().message.contains("is not available"),
         "{response:?}"
     );
     assert_eq!(tools.active_tool().as_str(), "fixture.tool.drag");
@@ -150,9 +136,7 @@ fn active_tool_property_refuses_unavailable_tools_without_deactivating_the_curre
 
 #[test]
 fn extension_tool_drag_changes_world_in_the_routed_frame() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();
     let target = tools.node("Target", &[]);
     tools.select(&target);
@@ -167,24 +151,14 @@ fn extension_tool_drag_changes_world_in_the_routed_frame() {
     // The rename the tool routed is in the session before the frame the
     // move requested draws.
     assert_eq!(
-        tools
-            .services
-            .session()
-            .borrow()
-            .snapshot()
-            .selected_node_name,
+        tools.services.session().borrow().snapshot().selected_node_name,
         "dragged 1"
     );
     assert!(tools.services.render().viewport_frame_requested());
     assert!(tools.pointer(WorldPointerPhase::Up).is_none());
     assert_eq!(tools.drain(), "drag:Up\n");
     assert_eq!(
-        tools
-            .services
-            .session()
-            .borrow()
-            .snapshot()
-            .selected_node_ids,
+        tools.services.session().borrow().snapshot().selected_node_ids,
         vec![target],
         "a captured press must not reach selection"
     );
@@ -216,9 +190,7 @@ fn extension_tool_drag_changes_world_in_the_routed_frame() {
 
 #[test]
 fn escape_and_focus_loss_deactivate_the_extension_tool() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();
     assert!(tools.activate("fixture.tool.drag").is_success());
     assert!(tools.services.sync_active_tool());
@@ -229,9 +201,7 @@ fn escape_and_focus_loss_deactivate_the_extension_tool() {
     assert!(tools.services.sync_active_tool());
     assert_eq!(tools.drain(), "drag:key:Escape:True\ndrag:deactivated\n");
 
-    let claim = tools
-        .services
-        .claim_input(DockWindow::Main, InputContext::Viewport);
+    let claim = tools.services.claim_input(DockWindow::Main, InputContext::Viewport);
     assert!(tools.activate("fixture.tool.drag").is_success());
     assert!(tools.services.sync_active_tool());
     assert!(tools.pointer(WorldPointerPhase::Down).is_none());
@@ -248,9 +218,7 @@ fn escape_and_focus_loss_deactivate_the_extension_tool() {
 
 #[test]
 fn ignored_pointer_falls_through_to_selection() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();
     let target = tools.node("Target", &[]);
     tools.select(&target);
@@ -276,9 +244,7 @@ fn ignored_pointer_falls_through_to_selection() {
 
 #[test]
 fn component_tool_follows_selection() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();
     let plain = tools.node("Plain", &[]);
     let camera = tools.node("Camera", &["Camera3D"]);
@@ -318,9 +284,7 @@ fn component_tool_follows_selection() {
 
 #[test]
 fn captured_tool_retains_its_undo_scope_until_release() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();
     let target = tools.node("Original", &[]);
     tools.select(&target);
@@ -336,12 +300,7 @@ fn captured_tool_retains_its_undo_scope_until_release() {
     tools.pointer(WorldPointerPhase::Move);
     tools.pointer(WorldPointerPhase::Move);
     assert_eq!(
-        tools
-            .services
-            .session()
-            .borrow()
-            .snapshot()
-            .selected_node_name,
+        tools.services.session().borrow().snapshot().selected_node_name,
         "scoped 2"
     );
     tools.pointer(WorldPointerPhase::Up);
@@ -354,15 +313,11 @@ fn captured_tool_retains_its_undo_scope_until_release() {
 
 #[test]
 fn captured_tool_scope_ends_when_focus_is_lost() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();
     let target = tools.node("Original", &[]);
     tools.select(&target);
-    let claim = tools
-        .services
-        .claim_input(DockWindow::Main, InputContext::Viewport);
+    let claim = tools.services.claim_input(DockWindow::Main, InputContext::Viewport);
     assert!(tools.activate("fixture.tool.scope").is_success());
     tools.pointer(WorldPointerPhase::Down);
     tools.pointer(WorldPointerPhase::Move);
@@ -372,21 +327,14 @@ fn captured_tool_scope_ends_when_focus_is_lost() {
     assert_eq!(tools.services.session().borrow().operation_scope_depth(), 0);
     assert!(tools.services.session().borrow_mut().undo().is_success());
     assert_eq!(
-        tools
-            .services
-            .session()
-            .borrow()
-            .snapshot()
-            .selected_node_name,
+        tools.services.session().borrow().snapshot().selected_node_name,
         "Original"
     );
 }
 
 #[test]
 fn captured_tool_scope_ends_after_a_callback_failure() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();
     let target = tools.node("Original", &[]);
     tools.select(&target);
@@ -402,21 +350,14 @@ fn captured_tool_scope_ends_after_a_callback_failure() {
     assert_eq!(tools.services.session().borrow().operation_scope_depth(), 0);
     assert!(tools.services.session().borrow_mut().undo().is_success());
     assert_eq!(
-        tools
-            .services
-            .session()
-            .borrow()
-            .snapshot()
-            .selected_node_name,
+        tools.services.session().borrow().snapshot().selected_node_name,
         "Original"
     );
 }
 
 #[test]
 fn right_drag_keeps_capture_until_the_matching_button_is_released() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let tools = Tools::install();
     let target = tools.node("Original", &[]);
     tools.select(&target);
@@ -439,12 +380,7 @@ fn right_drag_keeps_capture_until_the_matching_button_is_released() {
     pointer(WorldPointerPhase::Move, "");
     assert_eq!(tools.drain(), "drag:Drag\n");
     assert_eq!(
-        tools
-            .services
-            .session()
-            .borrow()
-            .snapshot()
-            .selected_node_name,
+        tools.services.session().borrow().snapshot().selected_node_name,
         "dragged 2"
     );
     pointer(WorldPointerPhase::Up, "right");

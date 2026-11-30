@@ -91,9 +91,7 @@ fn project_fixture_packages(
         .clone();
     assert!(session.select_asset(&asset).is_success());
     assert!(session.graphs().graph_snapshot().is_some());
-    session
-        .graphs_mut()
-        .set_graph_viewport([-200.0, -200.0], 1.0);
+    session.graphs_mut().set_graph_viewport([-200.0, -200.0], 1.0);
     let (mut app, thread, entity) = service_fixture_with(session);
     asset_preview::show(&mut app, "viewport", "graph");
     run_until_idle(&mut app);
@@ -120,9 +118,7 @@ fn item(
 
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
-    let rect =
-        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element)
-            .unwrap();
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
@@ -133,8 +129,7 @@ fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_api::Ui
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let canvas = document.element_handle("graph-canvas").unwrap();
-        let rect =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, canvas).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, canvas).unwrap();
         (canvas, [rect.x + rect.width.get() - 30.0, rect.y + 35.0])
     };
     click_at(app, point);
@@ -145,13 +140,7 @@ fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_api::Ui
 fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
-    let source_node = item(
-        &app,
-        entity,
-        "graph-items",
-        &format!("node:{SOURCE}"),
-        "graph-node",
-    );
+    let source_node = item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
     let property = item(
         &app,
         entity,
@@ -166,13 +155,7 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
         "66666666-6666-4666-8666-666666666666",
         "graph-wire",
     );
-    let minimap = item(
-        &app,
-        entity,
-        "graph-minimap-nodes",
-        SOURCE,
-        "graph-minimap-node",
-    );
+    let minimap = item(&app, entity, "graph-minimap-nodes", SOURCE, "graph-minimap-node");
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -196,31 +179,21 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
             document.element_handle("graph-canvas").unwrap(),
         )
         .unwrap();
-        let node =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, source_node).unwrap();
-        assert!(
-            (node.x - canvas.x - 50.0).abs() < 2.0,
-            "{node:?}, {canvas:?}"
-        );
+        let node = acacia_ui_mount::presentation_element_rect(&app.world, document, source_node).unwrap();
+        assert!((node.x - canvas.x - 50.0).abs() < 2.0, "{node:?}, {canvas:?}");
         assert!((node.width.get() - 216.0).abs() < 2.0, "{node:?}");
-        let map =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, minimap).unwrap();
+        let map = acacia_ui_mount::presentation_element_rect(&app.world, document, minimap).unwrap();
         assert!(map.width.get() > 0.0 && map.width.get() < 160.0);
     }
     thread
         .handle()
-        .with_session(|session| {
-            session
-                .graphs_mut()
-                .set_graph_viewport([-200.0, -200.0], 0.5)
-        })
+        .with_session(|session| session.graphs_mut().set_graph_viewport([-200.0, -200.0], 0.5))
         .unwrap();
     run_until_idle(&mut app);
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        let node =
-            acacia_ui_mount::presentation_element_rect(&app.world, document, source_node).unwrap();
+        let node = acacia_ui_mount::presentation_element_rect(&app.world, document, source_node).unwrap();
         assert!((node.width.get() - 108.0).abs() < 2.0, "{node:?}");
     }
     assert_eq!(std::fs::read(&source).unwrap(), before);
@@ -232,12 +205,7 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
 fn graph_controls_rebind_after_document_reload() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
-    let handle = app
-        .world
-        .get_component::<UICanvas>(entity)
-        .unwrap()
-        .document
-        .clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -267,20 +235,10 @@ fn graph_queries_publish_only_origin_compensation_and_discard_stale_previews() {
     let (_temp, mut app, thread, _entity, source) = project_fixture();
     let handle = thread.handle();
     let version = handle.version();
-    let frame = handle
-        .graph_frame(None, None, None)
-        .unwrap()
-        .panel
-        .unwrap()
-        .unwrap();
+    let frame = handle.graph_frame(None, None, None).unwrap().panel.unwrap().unwrap();
     assert_eq!(handle.version(), version);
     handle
-        .command(|session| {
-            session
-                .graphs_mut()
-                .move_graph_node(SOURCE, -1000.0, -1000.0)
-                .0
-        })
+        .command(|session| session.graphs_mut().move_graph_node(SOURCE, -1000.0, -1000.0).0)
         .unwrap();
     let after = std::fs::read(&source).unwrap();
     let version = handle.version();

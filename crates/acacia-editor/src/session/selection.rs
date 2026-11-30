@@ -48,9 +48,7 @@ impl EditorSession {
     pub fn select_asset(&mut self, id: &str) -> EditorCommandResult {
         self.workspace.state.select_asset(id);
         self.reconcile_presentation_selection();
-        if let Some(failure) =
-            self.notify_session_lifecycle(crate::package::SessionEvent::AssetSelected(id))
-        {
+        if let Some(failure) = self.notify_session_lifecycle(crate::package::SessionEvent::AssetSelected(id)) {
             return failure;
         }
         EditorCommandResult::succeeded(
@@ -112,11 +110,8 @@ impl EditorSession {
 
     pub fn select_asset_structure_row(&mut self, id: &str) -> EditorCommandResult {
         let snapshot = self.snapshot();
-        let structure =
-            crate::presentation::asset_structure::AssetStructurePanel::from_snapshot(&snapshot);
-        if structure.asset_id.is_empty()
-            || (!id.is_empty() && !structure.rows.iter().any(|row| row.id == id))
-        {
+        let structure = crate::presentation::asset_structure::AssetStructurePanel::from_snapshot(&snapshot);
+        if structure.asset_id.is_empty() || (!id.is_empty() && !structure.rows.iter().any(|row| row.id == id)) {
             return EditorCommandResult::failed(
                 "Asset structure row no longer exists.",
                 "editor",
@@ -125,8 +120,7 @@ impl EditorSession {
             );
         }
         self.presentation.select_structure(&structure.asset_id, id);
-        self.presentation
-            .select_asset_element(&structure.asset_id, id);
+        self.presentation.select_asset_element(&structure.asset_id, id);
         EditorCommandResult::succeeded(
             "Asset structure selection updated.",
             "editor",
@@ -142,7 +136,6 @@ impl EditorSession {
     }
 
     pub(super) fn reconcile_presentation_selection(&mut self) {
-        self.presentation
-            .reconcile_selection(&self.workspace.state.snapshot());
+        self.presentation.reconcile_selection(&self.workspace.state.snapshot());
     }
 }

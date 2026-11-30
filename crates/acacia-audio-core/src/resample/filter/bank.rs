@@ -59,9 +59,7 @@ fn fill_kernel(kernel: &mut [f32], ratio: f64, phase: usize) {
 
 impl Bank {
     fn shared() -> Arc<Self> {
-        let mut shared = BANK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut shared = BANK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(bank) = shared.upgrade() {
             return bank;
         }
@@ -79,10 +77,7 @@ impl Bank {
             simd: std::is_x86_feature_detected!("avx") && std::is_x86_feature_detected!("fma"),
             #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
             simd: true,
-            #[cfg(not(any(
-                target_arch = "x86_64",
-                all(target_arch = "aarch64", target_feature = "neon")
-            )))]
+            #[cfg(not(any(target_arch = "x86_64", all(target_arch = "aarch64", target_feature = "neon"))))]
             simd: false,
         });
         *shared = Arc::downgrade(&bank);
@@ -92,9 +87,7 @@ impl Bank {
 
 impl Drop for Bank {
     fn drop(&mut self) {
-        let mut shared = BANK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut shared = BANK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         // Release the cache's weak allocation header too. Another control
         // thread may already have installed a replacement after upgrade failed.
         if std::ptr::eq(shared.as_ptr(), self) {
@@ -118,9 +111,7 @@ impl std::fmt::Debug for PreparedBank {
 
 impl PreparedBank {
     pub(crate) fn storage_bytes() -> u64 {
-        (RATES * STRIDE * size_of::<f32>()
-            + arc_storage_bytes::<Bank>()
-            + arc_storage_bytes::<Self>()) as u64
+        (RATES * STRIDE * size_of::<f32>() + arc_storage_bytes::<Bank>() + arc_storage_bytes::<Self>()) as u64
     }
 }
 
@@ -131,11 +122,7 @@ pub(crate) struct BankCache {
 
 impl BankCache {
     pub(crate) fn collect(&mut self) {
-        if self
-            .bank
-            .as_ref()
-            .is_some_and(|bank| Arc::strong_count(bank) == 1)
-        {
+        if self.bank.as_ref().is_some_and(|bank| Arc::strong_count(bank) == 1) {
             self.bank = None;
         }
     }
@@ -228,11 +215,7 @@ impl Scratch {
         }
         self.ready[phase] = true;
         if self.ratio > 16.0 {
-            fill_kernel(
-                &mut self.kernels[phase * TAPS..(phase + 1) * TAPS],
-                self.ratio,
-                phase,
-            );
+            fill_kernel(&mut self.kernels[phase * TAPS..(phase + 1) * TAPS], self.ratio, phase);
             return;
         }
         let bank = &self.bank.bank;

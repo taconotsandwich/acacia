@@ -2,9 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
-use acacia_model_import::{
-    ModelSourceDependency, canonical_model_source_input, canonical_model_texture_reference,
-};
+use acacia_model_import::{ModelSourceDependency, canonical_model_source_input, canonical_model_texture_reference};
 use base64::Engine;
 
 use crate::frontend::ResolvedImage;
@@ -21,10 +19,7 @@ struct ParsedGltf {
     source_path: PathBuf,
 }
 
-pub(crate) fn load_gltf_inputs(
-    source: &Path,
-    asset_root: &Path,
-) -> Result<LoadedGltf, AssetRegistryError> {
+pub(crate) fn load_gltf_inputs(source: &Path, asset_root: &Path) -> Result<LoadedGltf, AssetRegistryError> {
     let parsed = parse_gltf_source(source, asset_root)?;
     let document = parsed.document;
     let base = parsed.source_path.parent();
@@ -133,10 +128,7 @@ fn load_images(
                     ))
                 })?;
                 let end = view.offset().checked_add(view.length()).ok_or_else(|| {
-                    AssetRegistryError::Import(format!(
-                        "glTF image {} buffer view overflows",
-                        image.index()
-                    ))
+                    AssetRegistryError::Import(format!("glTF image {} buffer view overflows", image.index()))
                 })?;
                 let bytes = buffer.0.get(view.offset()..end).ok_or_else(|| {
                     AssetRegistryError::Import(format!(
@@ -157,40 +149,35 @@ fn load_images(
                     suggested_name: None,
                 }
             }
-            gltf::image::Source::Uri { uri, .. } => {
-                match load_uri(base, uri, "image", asset_root)? {
-                    LoadedUri::Data(bytes) => {
-                        if bytes.is_empty() {
-                            return Err(AssetRegistryError::Import(format!(
-                                "glTF image {} has no encoded bytes",
-                                image.index()
-                            )));
-                        }
-                        ResolvedImage {
-                            reference: String::new(),
-                            bytes,
-                            suggested_name: None,
-                        }
+            gltf::image::Source::Uri { uri, .. } => match load_uri(base, uri, "image", asset_root)? {
+                LoadedUri::Data(bytes) => {
+                    if bytes.is_empty() {
+                        return Err(AssetRegistryError::Import(format!(
+                            "glTF image {} has no encoded bytes",
+                            image.index()
+                        )));
                     }
-                    LoadedUri::File { path, bytes } => {
-                        if bytes.is_empty() {
-                            return Err(AssetRegistryError::Import(format!(
-                                "glTF image {} has no encoded bytes",
-                                image.index()
-                            )));
-                        }
-                        let suggested_name = path
-                            .file_name()
-                            .and_then(|name| name.to_str())
-                            .map(str::to_owned);
-                        ResolvedImage {
-                            reference: canonical_model_texture_reference(uri),
-                            bytes,
-                            suggested_name,
-                        }
+                    ResolvedImage {
+                        reference: String::new(),
+                        bytes,
+                        suggested_name: None,
                     }
                 }
-            }
+                LoadedUri::File { path, bytes } => {
+                    if bytes.is_empty() {
+                        return Err(AssetRegistryError::Import(format!(
+                            "glTF image {} has no encoded bytes",
+                            image.index()
+                        )));
+                    }
+                    let suggested_name = path.file_name().and_then(|name| name.to_str()).map(str::to_owned);
+                    ResolvedImage {
+                        reference: canonical_model_texture_reference(uri),
+                        bytes,
+                        suggested_name,
+                    }
+                }
+            },
         };
         images.push(resolved);
     }
@@ -228,22 +215,14 @@ fn resolve_external_uri_path(
     let candidate = if candidate.is_absolute() {
         candidate.to_path_buf()
     } else {
-        base.ok_or_else(|| {
-            AssetRegistryError::Import(format!("glTF {kind} URI has no source directory: {uri}"))
-        })?
-        .join(candidate)
+        base.ok_or_else(|| AssetRegistryError::Import(format!("glTF {kind} URI has no source directory: {uri}")))?
+            .join(candidate)
     };
-    let path =
-        canonical_model_source_input(&candidate, asset_root, &format!("glTF {kind} URI '{uri}'"))?;
+    let path = canonical_model_source_input(&candidate, asset_root, &format!("glTF {kind} URI '{uri}'"))?;
     Ok(Some(path))
 }
 
-fn load_uri(
-    base: Option<&Path>,
-    uri: &str,
-    kind: &str,
-    asset_root: &Path,
-) -> Result<LoadedUri, AssetRegistryError> {
+fn load_uri(base: Option<&Path>, uri: &str, kind: &str, asset_root: &Path) -> Result<LoadedUri, AssetRegistryError> {
     let Some(path) = resolve_external_uri_path(base, uri, kind, asset_root)? else {
         return Ok(LoadedUri::Data(decode_data_uri(uri)?));
     };
@@ -266,23 +245,20 @@ fn decode_data_uri(uri: &str) -> Result<Vec<u8>, AssetRegistryError> {
     let payload = uri
         .strip_prefix("data:")
         .ok_or_else(|| AssetRegistryError::Import(format!("invalid glTF data URI: {uri}")))?;
-    let (metadata, encoded) = payload.split_once(',').ok_or_else(|| {
-        AssetRegistryError::Import("glTF data URI is missing its payload separator".to_string())
-    })?;
+    let (metadata, encoded) = payload
+        .split_once(',')
+        .ok_or_else(|| AssetRegistryError::Import("glTF data URI is missing its payload separator".to_string()))?;
     if metadata.ends_with(";base64") {
         return base64::engine::general_purpose::STANDARD
             .decode(encoded)
-            .map_err(|error| {
-                AssetRegistryError::Import(format!("invalid base64 glTF data URI: {error}"))
-            });
+            .map_err(|error| AssetRegistryError::Import(format!("invalid base64 glTF data URI: {error}")));
     }
     percent_decode_bytes(encoded)
 }
 
 fn percent_decode_text(input: &str) -> Result<String, AssetRegistryError> {
-    String::from_utf8(percent_decode_bytes(input)?).map_err(|error| {
-        AssetRegistryError::Import(format!("glTF URI is not valid UTF-8: {error}"))
-    })
+    String::from_utf8(percent_decode_bytes(input)?)
+        .map_err(|error| AssetRegistryError::Import(format!("glTF URI is not valid UTF-8: {error}")))
 }
 
 fn percent_decode_bytes(input: &str) -> Result<Vec<u8>, AssetRegistryError> {
@@ -300,12 +276,10 @@ fn percent_decode_bytes(input: &str) -> Result<Vec<u8>, AssetRegistryError> {
                 "truncated percent escape in glTF URI: {input}"
             )));
         }
-        let high = hex_value(bytes[index + 1]).ok_or_else(|| {
-            AssetRegistryError::Import(format!("invalid percent escape in glTF URI: {input}"))
-        })?;
-        let low = hex_value(bytes[index + 2]).ok_or_else(|| {
-            AssetRegistryError::Import(format!("invalid percent escape in glTF URI: {input}"))
-        })?;
+        let high = hex_value(bytes[index + 1])
+            .ok_or_else(|| AssetRegistryError::Import(format!("invalid percent escape in glTF URI: {input}")))?;
+        let low = hex_value(bytes[index + 2])
+            .ok_or_else(|| AssetRegistryError::Import(format!("invalid percent escape in glTF URI: {input}")))?;
         decoded.push(high * 16 + low);
         index += 3;
     }

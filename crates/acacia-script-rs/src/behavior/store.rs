@@ -28,9 +28,7 @@ pub struct BehaviorHandle {
 }
 impl BehaviorHandle {
     pub fn cancel(&self) {
-        let _ = self
-            .state
-            .compare_exchange(0, 2, Ordering::AcqRel, Ordering::Acquire);
+        let _ = self.state.compare_exchange(0, 2, Ordering::AcqRel, Ordering::Acquire);
     }
     pub fn status(&self) -> BehaviorStatus {
         match self.state.load(Ordering::Acquire) {
@@ -58,9 +56,7 @@ impl BehaviorHandle {
         );
     }
     pub(super) fn complete(&self) {
-        let _ = self
-            .state
-            .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire);
+        let _ = self.state.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire);
     }
 }
 
@@ -190,9 +186,7 @@ impl Behaviors {
             .unwrap()
             .2 = Some(handle.clone());
         let sequence = store.next_sequence;
-        store.next_sequence = sequence
-            .checked_add(1)
-            .expect("behavior sequence exhausted");
+        store.next_sequence = sequence.checked_add(1).expect("behavior sequence exhausted");
         store.tasks.push(BehaviorTask {
             owner,
             sequence,
@@ -226,10 +220,7 @@ impl Behaviors {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the script lifecycle owns script enable state"
-    )]
+    #[expect(clippy::disallowed_methods, reason = "the script lifecycle owns script enable state")]
     pub(super) fn prepare(
         &self,
         world: WorldAccess<'_>,
@@ -242,10 +233,8 @@ impl Behaviors {
             if !world.has_component_by_id(entity, task.owner) {
                 task.handle.cancel();
             }
-            task.active = world.is_active_in_hierarchy(entity)
-                && world
-                    .world()
-                    .is_instance_enabled_by_id(entity, task.owner, 0);
+            task.active =
+                world.is_active_in_hierarchy(entity) && world.world().is_instance_enabled_by_id(entity, task.owner, 0);
             if task.active
                 && !task.handle.is_finished()
                 && let Some(wait) = &mut task.wait
@@ -262,9 +251,7 @@ impl Behaviors {
         }
         store
             .tasks
-            .extract_if(.., |task| {
-                task.handle.is_finished() || (task.active && task.ready)
-            })
+            .extract_if(.., |task| task.handle.is_finished() || (task.active && task.ready))
             .collect()
     }
     pub(super) fn restore(&self, task: BehaviorTask) {
@@ -272,12 +259,7 @@ impl Behaviors {
             self.store.lock().tasks.push(task);
         }
     }
-    pub(super) fn deliver(
-        &self,
-        owner: ComponentTypeId,
-        handle: &BehaviorHandle,
-        input: BehaviorInput,
-    ) {
+    pub(super) fn deliver(&self, owner: ComponentTypeId, handle: &BehaviorHandle, input: BehaviorInput) {
         if let Some(task) = self
             .store
             .lock()
@@ -291,16 +273,8 @@ impl Behaviors {
     }
     pub fn cancel_owner(&self, owner: ComponentTypeId) {
         let mut store = self.store.lock();
-        if let Some(index) = store
-            .attachments
-            .iter()
-            .position(|(cid, _, _)| *cid == owner)
-        {
-            store
-                .attachments
-                .remove(index)
-                .1
-                .store(false, Ordering::Release);
+        if let Some(index) = store.attachments.iter().position(|(cid, _, _)| *cid == owner) {
+            store.attachments.remove(index).1.store(false, Ordering::Release);
         }
         store.tasks.retain(|task| task.owner != owner);
     }

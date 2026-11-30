@@ -52,10 +52,7 @@ fn leaves_do_not_overlap_and_tile_the_axis() {
         Orientation::Horizontal,
         vec![
             DockNode::leaf("a"),
-            DockNode::split(
-                Orientation::Vertical,
-                vec![DockNode::leaf("b"), DockNode::leaf("c")],
-            ),
+            DockNode::split(Orientation::Vertical, vec![DockNode::leaf("b"), DockNode::leaf("c")]),
             DockNode::leaf("d"),
         ],
     ));
@@ -100,10 +97,7 @@ fn paths_resolve_back_to_the_right_panels() {
         // Every solved leaf path round-trips to a leaf node carrying the same tabs.
         match tree.node_at(&leaf.path) {
             Some(DockNode::Leaf { tabs, .. }) => assert_eq!(tabs, &leaf.tabs),
-            other => panic!(
-                "path {:?} did not resolve to its leaf: {other:?}",
-                leaf.path
-            ),
+            other => panic!("path {:?} did not resolve to its leaf: {other:?}", leaf.path),
         }
     }
 }

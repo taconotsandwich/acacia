@@ -11,9 +11,7 @@ impl Session {
     /// measured values or disabling absolute limits.
     pub(super) fn begin(attested: bool) -> Result<Self, String> {
         if !attested {
-            return Err(
-                "relative timing comparisons require --quiet confirming a reserved host".into(),
-            );
+            return Err("relative timing comparisons require --quiet confirming a reserved host".into());
         }
         #[cfg(target_os = "linux")]
         {
@@ -64,17 +62,8 @@ struct Snapshot {
 }
 
 #[cfg(any(target_os = "linux", test))]
-fn assess(
-    before: &Snapshot,
-    after: &Snapshot,
-    budget: Budget,
-    initial: bool,
-) -> Result<Option<String>, String> {
-    if !budget.allocated.is_finite()
-        || budget.allocated <= 0.0
-        || budget.clock_ticks == 0
-        || budget.host_cpus == 0
-    {
+fn assess(before: &Snapshot, after: &Snapshot, budget: Budget, initial: bool) -> Result<Option<String>, String> {
+    if !budget.allocated.is_finite() || budget.allocated <= 0.0 || budget.clock_ticks == 0 || budget.host_cpus == 0 {
         return Err("invalid CPU quota, count or CLK_TCK".into());
     }
     let elapsed = after
@@ -89,13 +78,9 @@ fn assess(
         let delta = after.cpu[index]
             .checked_sub(before.cpu[index])
             .ok_or("host CPU counters reset")?;
-        total_ticks = total_ticks
-            .checked_add(delta)
-            .ok_or("host CPU counter overflow")?;
+        total_ticks = total_ticks.checked_add(delta).ok_or("host CPU counter overflow")?;
         if index != 3 && index != 4 {
-            busy_ticks = busy_ticks
-                .checked_add(delta)
-                .ok_or("host CPU counter overflow")?;
+            busy_ticks = busy_ticks.checked_add(delta).ok_or("host CPU counter overflow")?;
         }
     }
     if total_ticks == 0 {
@@ -110,18 +95,13 @@ fn assess(
     let tolerance = (budget.allocated + 1.0) / budget.clock_ticks as f64
         + budget.allocated * (before.read_span + after.read_span).as_secs_f64();
     if busy > elapsed * budget.host_cpus as f64 + tolerance
-        || own
-            > elapsed * budget.allocated
-                + budget.allocated * budget.period.as_secs_f64()
-                + tolerance
+        || own > elapsed * budget.allocated + budget.allocated * budget.period.as_secs_f64() + tolerance
         || own > busy + tolerance
     {
         return Err("inconsistent host/cgroup CPU accounting".into());
     }
     if initial && own / elapsed > 0.10 {
-        return Ok(Some(
-            "reserved cgroup is not idle before measurement".into(),
-        ));
+        return Ok(Some("reserved cgroup is not idle before measurement".into()));
     }
     let external = (busy - own).max(0.0) / elapsed;
     if external > budget.allocated / 2.0 {
@@ -168,11 +148,7 @@ fn cpu_stat(text: &str) -> Result<u64, String> {
             if fields.len() != 2 || value.is_some() {
                 return Err("invalid cgroup CPU usage".into());
             }
-            value = Some(
-                fields[1]
-                    .parse::<u64>()
-                    .map_err(|_| "invalid cgroup CPU usage")?,
-            );
+            value = Some(fields[1].parse::<u64>().map_err(|_| "invalid cgroup CPU usage")?);
         }
     }
     value.ok_or_else(|| "cgroup CPU usage is missing".into())
@@ -200,9 +176,7 @@ fn host_stat(text: &str) -> Result<([u64; 8], usize), String> {
             }
             aggregate = Some(std::array::from_fn(|index| fields[index]));
         } else if let Some(id) = name.strip_prefix("cpu") {
-            let id = id
-                .parse::<usize>()
-                .map_err(|_| "invalid host CPU identity")?;
+            let id = id.parse::<usize>().map_err(|_| "invalid host CPU identity")?;
             if !cpus.insert(id) {
                 return Err("duplicate host CPU identity".into());
             }
@@ -211,10 +185,7 @@ fn host_stat(text: &str) -> Result<([u64; 8], usize), String> {
     if cpus.is_empty() {
         return Err("host CPU count is missing".into());
     }
-    Ok((
-        aggregate.ok_or("host CPU aggregate is missing")?,
-        cpus.len(),
-    ))
+    Ok((aggregate.ok_or("host CPU aggregate is missing")?, cpus.len()))
 }
 
 #[cfg(target_os = "linux")]
@@ -251,16 +222,12 @@ impl LinuxSession {
         let output = std::process::Command::new("getconf")
             .arg("CLK_TCK")
             .output()
-            .map_err(|error| {
-                format!("cannot verify quiet host: program getconf CLK_TCK: {error}")
-            })?;
+            .map_err(|error| format!("cannot verify quiet host: program getconf CLK_TCK: {error}"))?;
         if !output.status.success() {
             return Err("cannot read actual CLK_TCK".into());
         }
         let clock_ticks = String::from_utf8(output.stdout)
-            .map_err(|error| {
-                format!("cannot verify quiet host: decode program getconf CLK_TCK output: {error}")
-            })?
+            .map_err(|error| format!("cannot verify quiet host: decode program getconf CLK_TCK output: {error}"))?
             .trim()
             .parse::<u64>()
             .ok()
@@ -372,8 +339,7 @@ impl LinuxSession {
 #[cfg(target_os = "linux")]
 fn read(path: impl AsRef<std::path::Path>) -> Result<String, String> {
     let path = path.as_ref();
-    std::fs::read_to_string(path)
-        .map_err(|e| format!("cannot verify quiet host: read {}: {e}", path.display()))
+    std::fs::read_to_string(path).map_err(|e| format!("cannot verify quiet host: read {}: {e}", path.display()))
 }
 
 #[cfg(target_os = "linux")]
@@ -389,12 +355,9 @@ fn isolated(path: &std::path::Path) -> Result<(), String> {
     {
         return Err("CPU accounting cgroup does not contain this worker".into());
     }
-    for entry in std::fs::read_dir(path).map_err(|error| {
-        format!(
-            "cannot verify quiet host: list cgroup {}: {error}",
-            path.display()
-        )
-    })? {
+    for entry in std::fs::read_dir(path)
+        .map_err(|error| format!("cannot verify quiet host: list cgroup {}: {error}", path.display()))?
+    {
         let entry = entry.map_err(|error| {
             format!(
                 "cannot verify quiet host: read entry in cgroup {}: {error}",
@@ -411,19 +374,12 @@ fn isolated(path: &std::path::Path) -> Result<(), String> {
 #[cfg(target_os = "linux")]
 fn current_cgroup(membership: &str, mounts: &str) -> Result<std::path::PathBuf, String> {
     use std::path::{Component, Path};
-    let groups: Vec<_> = membership
-        .lines()
-        .filter_map(|line| line.strip_prefix("0::"))
-        .collect();
+    let groups: Vec<_> = membership.lines().filter_map(|line| line.strip_prefix("0::")).collect();
     let [group] = groups.as_slice() else {
         return Err("unified CPU cgroup membership is missing".into());
     };
     let group = Path::new(group);
-    if !group.is_absolute()
-        || group
-            .components()
-            .any(|part| matches!(part, Component::ParentDir))
-    {
+    if !group.is_absolute() || group.components().any(|part| matches!(part, Component::ParentDir)) {
         return Err("invalid CPU cgroup membership".into());
     }
     for line in mounts.lines() {
@@ -458,9 +414,8 @@ fn mount_path(text: &str) -> Result<std::path::PathBuf, String> {
                 .get(index + 1..index + 4)
                 .filter(|digits| digits.iter().all(|byte| (b'0'..=b'7').contains(byte)))
                 .ok_or("invalid cgroup mount escape")?;
-            let value = u16::from(digits[0] - b'0') * 64
-                + u16::from(digits[1] - b'0') * 8
-                + u16::from(digits[2] - b'0');
+            let value =
+                u16::from(digits[0] - b'0') * 64 + u16::from(digits[1] - b'0') * 8 + u16::from(digits[2] - b'0');
             decoded.push(u8::try_from(value).map_err(|_| "invalid cgroup mount escape")?);
             index += 4;
         } else {

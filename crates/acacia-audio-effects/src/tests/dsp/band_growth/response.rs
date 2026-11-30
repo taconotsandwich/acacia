@@ -7,16 +7,8 @@ fn peaking_db(frequency: f64, center: f64, q: f64, gain_db: f64, rate: f64) -> f
     let amplitude = 10f64.powf(gain_db / 40.0);
     let w0 = std::f64::consts::TAU * center / rate;
     let alpha = w0.sin() / (2.0 * q);
-    let b = [
-        1.0 + alpha * amplitude,
-        -2.0 * w0.cos(),
-        1.0 - alpha * amplitude,
-    ];
-    let a = [
-        1.0 + alpha / amplitude,
-        -2.0 * w0.cos(),
-        1.0 - alpha / amplitude,
-    ];
+    let b = [1.0 + alpha * amplitude, -2.0 * w0.cos(), 1.0 - alpha * amplitude];
+    let a = [1.0 + alpha / amplitude, -2.0 * w0.cos(), 1.0 - alpha / amplitude];
     let w = std::f64::consts::TAU * frequency / rate;
     let magnitude = |c: [f64; 3]| {
         let real = c[0] + c[1] * w.cos() + c[2] * (2.0 * w).cos();
@@ -85,9 +77,7 @@ fn each_eq_band_matches_its_peaking_response_alone_and_together() {
                 f64::from(gain),
                 f64::from(RATE),
             );
-            println!(
-                "eq {first} {frequency} Hz probe {probe}: {measured:.3} dB, expected {expected:.3}"
-            );
+            println!("eq {first} {frequency} Hz probe {probe}: {measured:.3} dB, expected {expected:.3}");
             assert!(
                 (measured - expected).abs() < 0.01,
                 "band at {frequency}, probe {probe}: {measured} against {expected}"
@@ -131,13 +121,7 @@ fn split_parts(frequency: f64, crossover: f64) -> (f64, f64) {
 }
 
 fn four_bands(gains: [f32; 4]) -> MultibandDynamics {
-    let mut effect = MultibandDynamics::new(
-        MAX_FRAMES,
-        2,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut effect = MultibandDynamics::new(MAX_FRAMES, 2, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     effect.set_param(MultibandDynamics::LOW_CROSSOVER_HZ, (250.0).into());
     effect.set_param(MultibandDynamics::HIGH_CROSSOVER_HZ, (2000.0).into());
     effect.set_param(MultibandDynamics::TOP_CROSSOVER_HZ, (9000.0).into());
@@ -154,18 +138,12 @@ fn four_band_db(frequency: f64, gains: [f32; 4]) -> f64 {
     let (mid, upper) = split_parts(frequency, 2000.0);
     let (high, top) = split_parts(frequency, 9000.0);
     let gain = |index: usize| 10f64.powf(f64::from(gains[index]) / 20.0);
-    20.0 * (gain(0) * low
-        + gain(1) * rest * mid
-        + gain(2) * rest * upper * high
-        + gain(3) * rest * upper * top)
-        .log10()
+    20.0 * (gain(0) * low + gain(1) * rest * mid + gain(2) * rest * upper * high + gain(3) * rest * upper * top).log10()
 }
 
 #[test]
 fn four_bands_sum_flat_and_follow_their_crossovers() {
-    const PROBES: [f64; 9] = [
-        60.0, 250.0, 700.0, 2000.0, 4000.0, 6500.0, 9000.0, 12000.0, 19000.0,
-    ];
+    const PROBES: [f64; 9] = [60.0, 250.0, 700.0, 2000.0, 4000.0, 6500.0, 9000.0, 12000.0, 19000.0];
     for gains in [
         [0.0, 0.0, 0.0, 0.0],
         [-12.0, 0.0, 0.0, 0.0],
@@ -222,9 +200,7 @@ fn fourth_band_compresses_and_expands_above_its_crossover_only() {
     let above = measure_db(&mut effect, ABOVE, level);
     let below = measure_db(&mut effect, BELOW, level);
     let expected = top_curve_db(ABOVE, input_db, |detected| (detected + 30.0) * -0.75);
-    println!(
-        "top band compressing: above {above:.3} dB, expected {expected:.3}, below {below:.3} dB"
-    );
+    println!("top band compressing: above {above:.3} dB, expected {expected:.3}, below {below:.3} dB");
     assert!((above - expected).abs() < 0.1, "{above} against {expected}");
     assert!(expected < -17.0, "{expected}");
     assert!(below.abs() < 0.05, "{below}");
@@ -235,9 +211,7 @@ fn fourth_band_compresses_and_expands_above_its_crossover_only() {
     let above = measure_db(&mut effect, ABOVE, level);
     let below = measure_db(&mut effect, BELOW, level);
     let expected = top_curve_db(ABOVE, input_db, |detected| detected + 20.0);
-    println!(
-        "top band expanding: above {above:.3} dB, expected {expected:.3}, below {below:.3} dB"
-    );
+    println!("top band expanding: above {above:.3} dB, expected {expected:.3}, below {below:.3} dB");
     assert!((above - expected).abs() < 0.1, "{above} against {expected}");
     assert!(expected < -17.0, "{expected}");
     assert!(below.abs() < 0.05, "{below}");
@@ -246,13 +220,7 @@ fn fourth_band_compresses_and_expands_above_its_crossover_only() {
 #[test]
 fn fourth_band_is_off_until_mixed_in_and_returns_to_the_three_band_layout() {
     let mut used = four_bands([0.0, 0.0, 0.0, -6.0]);
-    let mut fresh = MultibandDynamics::new(
-        MAX_FRAMES,
-        2,
-        RATE,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let mut fresh = MultibandDynamics::new(MAX_FRAMES, 2, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
     let mut samples = noise(0xACE1_2B47, FRAMES);
     let mut other = samples.clone();
     render(&mut used, &mut samples, None, 0..CHECKPOINT, RATE);
@@ -264,10 +232,7 @@ fn fourth_band_is_off_until_mixed_in_and_returns_to_the_three_band_layout() {
     render(&mut used, &mut samples, None, CHECKPOINT..FRAMES, RATE);
     render(&mut fresh, &mut other, None, CHECKPOINT..FRAMES, RATE);
     assert!(samples.iter().all(|sample| sample.is_finite()));
-    assert_eq!(
-        used.snapshot_size().unwrap(),
-        fresh.snapshot_size().unwrap()
-    );
+    assert_eq!(used.snapshot_size().unwrap(), fresh.snapshot_size().unwrap());
 }
 
 /// The expander question. A slow envelope reads the sine's peak, so each level
@@ -277,19 +242,11 @@ fn fourth_band_is_off_until_mixed_in_and_returns_to_the_three_band_layout() {
 fn lower_ratio_below_one_expands_by_measurement() {
     let threshold = -40.0f64;
     for ratio in [0.5f32, 0.25, 0.125] {
-        let mut effect = MultibandDynamics::new(
-            MAX_FRAMES,
-            2,
-            RATE,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap();
+        let mut effect =
+            MultibandDynamics::new(MAX_FRAMES, 2, RATE, &acacia_audio_core::AudioMemory::default()).unwrap();
         effect.set_param(MultibandDynamics::LOW_CROSSOVER_HZ, (8000.0).into());
         effect.set_param(MultibandDynamics::HIGH_CROSSOVER_HZ, (16000.0).into());
-        effect.set_param(
-            MultibandDynamics::LOW_LOWER_THRESHOLD_DB,
-            (threshold as f32).into(),
-        );
+        effect.set_param(MultibandDynamics::LOW_LOWER_THRESHOLD_DB, (threshold as f32).into());
         effect.set_param(MultibandDynamics::LOW_LOWER_RATIO, ratio.into());
         effect.set_param(MultibandDynamics::LOW_ATTACK_MS, (1.0).into());
         effect.set_param(MultibandDynamics::LOW_RELEASE_MS, (10_000.0).into());
@@ -298,9 +255,7 @@ fn lower_ratio_below_one_expands_by_measurement() {
             let output = input + gain;
             let slope = 1.0 / f64::from(ratio) - 1.0;
             let expected = input + ((input - threshold).min(0.0) * slope).max(-96.0);
-            println!(
-                "expander ratio {ratio} input {input} dB: output {output:.2} dB, expected {expected:.2}"
-            );
+            println!("expander ratio {ratio} input {input} dB: output {output:.2} dB, expected {expected:.2}");
             assert!(
                 (output - expected).abs() < 0.5,
                 "ratio {ratio} input {input}: {output} against {expected}"

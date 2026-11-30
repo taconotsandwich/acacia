@@ -24,14 +24,7 @@ impl ProcessGuard {
         variables: &[(&str, String)],
     ) -> Self {
         let command = Command::new(executable);
-        Self::spawn_command(
-            command,
-            executable,
-            working_dir,
-            log_dir,
-            log_name,
-            variables,
-        )
+        Self::spawn_command(command, executable, working_dir, log_dir, log_name, variables)
     }
 
     pub(super) fn spawn_with_args(
@@ -44,14 +37,7 @@ impl ProcessGuard {
     ) -> Self {
         let mut command = Command::new(executable);
         command.args(arguments);
-        Self::spawn_command(
-            command,
-            executable,
-            working_dir,
-            log_dir,
-            log_name,
-            variables,
-        )
+        Self::spawn_command(command, executable, working_dir, log_dir, log_name, variables)
     }
 
     pub(super) fn spawn_command(
@@ -64,10 +50,10 @@ impl ProcessGuard {
     ) -> Self {
         let stdout_path = log_dir.join(format!("{log_name}.stdout.log"));
         let stderr_path = log_dir.join(format!("{log_name}.stderr.log"));
-        let stdout = File::create(&stdout_path)
-            .unwrap_or_else(|error| panic!("create {}: {error}", stdout_path.display()));
-        let stderr = File::create(&stderr_path)
-            .unwrap_or_else(|error| panic!("create {}: {error}", stderr_path.display()));
+        let stdout =
+            File::create(&stdout_path).unwrap_or_else(|error| panic!("create {}: {error}", stdout_path.display()));
+        let stderr =
+            File::create(&stderr_path).unwrap_or_else(|error| panic!("create {}: {error}", stderr_path.display()));
         command
             .current_dir(working_dir)
             .stdout(Stdio::from(stdout))
@@ -158,11 +144,7 @@ impl ProcessGuard {
         let _ = self.kill_group();
         let _ = self.child.kill();
         let _ = self.child.wait();
-        panic!(
-            "process {} did not exit after SIGTERM\n{}",
-            self.pid(),
-            self.logs()
-        );
+        panic!("process {} did not exit after SIGTERM\n{}", self.pid(), self.logs());
     }
 
     fn terminate_group(&mut self) -> bool {
@@ -199,11 +181,7 @@ impl ProcessGuard {
 impl Drop for ProcessGuard {
     fn drop(&mut self) {
         if thread::panicking() {
-            eprintln!(
-                "process {} logs during test failure:\n{}",
-                self.pid(),
-                self.logs()
-            );
+            eprintln!("process {} logs during test failure:\n{}", self.pid(), self.logs());
         }
         let running = self.child.try_wait().ok().flatten().is_none();
         let _ = self.kill_group();

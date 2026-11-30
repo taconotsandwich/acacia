@@ -151,10 +151,7 @@ fn pending_transition_validates_processing_format_and_quality_before_mutating() 
     h.engine
         .apply_command(AudioCommand::SetVoiceTimeStretch {
             voice_id: next[0],
-            options: TimeStretchOptions {
-                tempo: 0.75,
-                ..options
-            },
+            options: TimeStretchOptions { tempo: 0.75, ..options },
             prepared: None,
         })
         .unwrap();

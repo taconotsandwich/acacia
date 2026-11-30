@@ -7,11 +7,7 @@ use std::{
 use super::retained_host_command::RetainedHostCommand;
 
 const PKG_CONFIG: &str = "pkg-config";
-const SEARCH_ENVIRONMENT: [&str; 3] = [
-    "PKG_CONFIG_PATH",
-    "PKG_CONFIG_LIBDIR",
-    "PKG_CONFIG_SYSROOT_DIR",
-];
+const SEARCH_ENVIRONMENT: [&str; 3] = ["PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR", "PKG_CONFIG_SYSROOT_DIR"];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct RetainedPkgConfig {
@@ -21,12 +17,10 @@ pub(super) struct RetainedPkgConfig {
 
 impl RetainedPkgConfig {
     pub(super) fn capture() -> Result<Self, String> {
-        let path = std::env::var_os("PATH").ok_or_else(|| {
-            "retained Cargo pkg-config unavailable: host PATH is unset".to_owned()
-        })?;
+        let path = std::env::var_os("PATH")
+            .ok_or_else(|| "retained Cargo pkg-config unavailable: host PATH is unset".to_owned())?;
         let command_path = RetainedHostCommand::find(PKG_CONFIG, &path)?.ok_or_else(|| {
-            "retained Cargo pkg-config unavailable: `pkg-config` was not found on host PATH"
-                .to_owned()
+            "retained Cargo pkg-config unavailable: `pkg-config` was not found on host PATH".to_owned()
         })?;
         let search_environment = SEARCH_ENVIRONMENT.map(std::env::var_os);
         Self::capture_with_environment(command_path, search_environment)
@@ -61,10 +55,7 @@ impl RetainedPkgConfig {
 
     pub(super) fn configure(&self, command: &mut Command) {
         command.env("PKG_CONFIG", self.command_path());
-        for (name, value) in SEARCH_ENVIRONMENT
-            .into_iter()
-            .zip(self.search_environment.iter())
-        {
+        for (name, value) in SEARCH_ENVIRONMENT.into_iter().zip(self.search_environment.iter()) {
             if let Some(value) = value {
                 command.env(name, value);
             }

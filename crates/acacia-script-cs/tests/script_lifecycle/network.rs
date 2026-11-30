@@ -6,9 +6,9 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_net::core::net::ConnectionId;
 use acacia_net::replication::script::discover_world_script_replication_catalog;
 use acacia_net::replication::{
-    EcsIrClientReplication, EcsIrMessage, EcsIrServerReplication, EcsIrSnapshotBatch,
-    NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeRole, ReplicationBridgeSession,
-    ScriptReplicationCatalog, decode_ecs_ir_message,
+    EcsIrClientReplication, EcsIrMessage, EcsIrServerReplication, EcsIrSnapshotBatch, NetworkEntityMappings,
+    NetworkEntityRegistry, ReplicationBridgeRole, ReplicationBridgeSession, ScriptReplicationCatalog,
+    decode_ecs_ir_message,
 };
 use acacia_node::{NodeAsset, NodeFile, NodeInstanceSource, NodeInstantiationOptions};
 use acacia_script_cs::ffi::world_ptr::enter_world;
@@ -44,45 +44,21 @@ impl Probe {
         // stays loaded.
         unsafe {
             Self {
-                send_input: runtime
-                    .get_function_pointer(assembly, name, "SendInput")
-                    .unwrap(),
-                verify_input: runtime
-                    .get_function_pointer(assembly, name, "VerifyInput")
-                    .unwrap(),
-                set_position: runtime
-                    .get_function_pointer(assembly, name, "SetPosition")
-                    .unwrap(),
-                verify_position: runtime
-                    .get_function_pointer(assembly, name, "VerifyPosition")
-                    .unwrap(),
+                send_input: runtime.get_function_pointer(assembly, name, "SendInput").unwrap(),
+                verify_input: runtime.get_function_pointer(assembly, name, "VerifyInput").unwrap(),
+                set_position: runtime.get_function_pointer(assembly, name, "SetPosition").unwrap(),
+                verify_position: runtime.get_function_pointer(assembly, name, "VerifyPosition").unwrap(),
                 register: runtime
                     .get_function_pointer(assembly, name, "RegisterNetworkActor")
                     .unwrap(),
-                clock: runtime
-                    .get_function_pointer(assembly, name, "VerifyClock")
-                    .unwrap(),
-                create: runtime
-                    .get_function_pointer(assembly, name, "Create")
-                    .unwrap(),
-                set: runtime
-                    .get_function_pointer(assembly, name, "SetState")
-                    .unwrap(),
-                verify: runtime
-                    .get_function_pointer(assembly, name, "Verify")
-                    .unwrap(),
-                send_show_target: runtime
-                    .get_function_pointer(assembly, name, "SendShowTarget")
-                    .unwrap(),
-                verify_target: runtime
-                    .get_function_pointer(assembly, name, "VerifyTarget")
-                    .unwrap(),
-                send_echo: runtime
-                    .get_function_pointer(assembly, orders, "SendEcho")
-                    .unwrap(),
-                verify_order: runtime
-                    .get_function_pointer(assembly, orders, "VerifyOrder")
-                    .unwrap(),
+                clock: runtime.get_function_pointer(assembly, name, "VerifyClock").unwrap(),
+                create: runtime.get_function_pointer(assembly, name, "Create").unwrap(),
+                set: runtime.get_function_pointer(assembly, name, "SetState").unwrap(),
+                verify: runtime.get_function_pointer(assembly, name, "Verify").unwrap(),
+                send_show_target: runtime.get_function_pointer(assembly, name, "SendShowTarget").unwrap(),
+                verify_target: runtime.get_function_pointer(assembly, name, "VerifyTarget").unwrap(),
+                send_echo: runtime.get_function_pointer(assembly, orders, "SendEcho").unwrap(),
+                verify_order: runtime.get_function_pointer(assembly, orders, "VerifyOrder").unwrap(),
             }
         }
     }
@@ -95,18 +71,13 @@ fn fixture(
     file: &NodeFile,
 ) -> (World, Handle<NodeAsset>, ScriptReplicationCatalog) {
     let mut world = World::new();
-    insert_dispatcher(
-        &mut world,
-        proxy_dispatcher(shared_host().runtime(), assembly),
-    );
+    insert_dispatcher(&mut world, proxy_dispatcher(shared_host().runtime(), assembly));
     world.insert_resource(ScriptTypeMap::new());
     world.insert_resource(ScriptMutationJournal::default());
     world.insert_resource(ScriptDispatchScope::new(
         acacia_scripting_ffi::systems::run_script_dispatch_scope_dyn,
     ));
-    let fields =
-        acacia_script_fields::field_map::load_named_field_map(&woven_metadata_dir(assembly))
-            .unwrap();
+    let fields = acacia_script_fields::field_map::load_named_field_map(&woven_metadata_dir(assembly)).unwrap();
     assert!(
         fields
             .get_by_name(ACTOR)
@@ -134,11 +105,7 @@ fn fixture(
     enter_world(&mut world, |scope| {
         let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
         assert_eq!(
-            (probe.register)(
-                type_id.0,
-                fingerprint,
-                CallbackMask::CB_AWAKE | CallbackMask::CB_UPDATE,
-            ),
+            (probe.register)(type_id.0, fingerprint, CallbackMask::CB_AWAKE | CallbackMask::CB_UPDATE,),
             0
         );
     })
@@ -178,9 +145,7 @@ fn emit(
         !mutations.is_empty(),
         "managed writes must reach the replication journal"
     );
-    let report = server
-        .emit(world, catalog, &[PEER], bridge, &mutations)
-        .unwrap();
+    let report = server.emit(world, catalog, &[PEER], bridge, &mutations).unwrap();
     assert!(report.terminal_failures().is_empty(), "{report:?}");
     let mut bytes = vec![0; bridge.next_outbound_len().unwrap().unwrap()];
     let lease = bridge.lease_outbound_into(&mut bytes).unwrap().unwrap();
@@ -200,24 +165,17 @@ fn verify(world: &mut World, probe: &Probe, handle: u64, health: i32, awake: i32
 }
 
 const SOURCE_DIRECTORY: &str = "ACACIA_CLR_NETWORK_FIXTURE_SOURCE";
-const TEST_NAME: &str =
-    "network::compiled_clr_asset_replication_preserves_initial_state_before_awake";
+const TEST_NAME: &str = "network::compiled_clr_asset_replication_preserves_initial_state_before_awake";
 
 fn source_process(directory: &Path) {
     let (assembly, _) = build_and_get_paths();
     let _serial = serial();
     let probe = Probe::load(shared_host().runtime(), &assembly);
-    let asset = AssetId::from_uuid(
-        uuid::Uuid::from_slice(&std::fs::read(directory.join("asset-id")).unwrap()).unwrap(),
-    );
-    let file = acacia_node::parse_node_file(
-        &std::fs::read_to_string(directory.join("actor.acacia")).unwrap(),
-    )
-    .unwrap();
+    let asset =
+        AssetId::from_uuid(uuid::Uuid::from_slice(&std::fs::read(directory.join("asset-id")).unwrap()).unwrap());
+    let file = acacia_node::parse_node_file(&std::fs::read_to_string(directory.join("actor.acacia")).unwrap()).unwrap();
     let (mut source, _source_asset, catalog) = fixture(&assembly, &probe, asset, &file);
-    let registry = source
-        .remove_resource::<acacia_node::NodeComponentRegistry>()
-        .unwrap();
+    let registry = source.remove_resource::<acacia_node::NodeComponentRegistry>().unwrap();
     let spawned = acacia_node::instantiate_node_file_with_sources(
         &mut source,
         &registry,
@@ -256,8 +214,7 @@ fn source_process(directory: &Path) {
             .expect("no world is bound");
         }
         let batch = emit(&mut source, &catalog, &mut server, &bridge);
-        let bytes =
-            acacia_net::replication::encode_ecs_ir_message(&EcsIrMessage::Snapshot(batch)).unwrap();
+        let bytes = acacia_net::replication::encode_ecs_ir_message(&EcsIrMessage::Snapshot(batch)).unwrap();
         std::fs::write(directory.join(name), bytes).unwrap();
     }
     {
@@ -338,9 +295,7 @@ dimension = "general"
         .unwrap()
         .entity;
     let mut client = EcsIrClientReplication::default();
-    client
-        .apply_snapshot(&mut target, PEER, &catalog, &initial)
-        .unwrap();
+    client.apply_snapshot(&mut target, PEER, &catalog, &initial).unwrap();
     let replica = target
         .resource::<NetworkEntityMappings>()
         .resolve_inbound(PEER, id)
@@ -348,10 +303,7 @@ dimension = "general"
         .unwrap();
     assert_eq!(target.alive_count(), 2);
     assert_eq!(
-        target
-            .get_component::<NodeInstanceSource>(replica)
-            .unwrap()
-            .asset_id,
+        target.get_component::<NodeInstanceSource>(replica).unwrap().asset_id,
         Some(asset)
     );
     assert_eq!(
@@ -365,9 +317,7 @@ dimension = "general"
     let handle = attach(&mut target, replica, &probe);
     verify(&mut target, &probe, handle, 120, 120);
     let update = read_batch(directory.path(), "update");
-    client
-        .apply_snapshot(&mut target, PEER, &catalog, &update)
-        .unwrap();
+    client.apply_snapshot(&mut target, PEER, &catalog, &update).unwrap();
     verify(&mut target, &probe, handle, 70, 120);
     assert_eq!(client.clear_peer(&mut target, PEER).unwrap(), 2);
     assert_eq!(target.alive_count(), 0);

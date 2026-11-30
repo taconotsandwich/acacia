@@ -3,8 +3,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 
 use super::bake;
 use crate::ffi::data_asset::{
-    acacia_data_evict, acacia_data_load, acacia_data_load_ref, acacia_data_register_type,
-    acacia_data_reload,
+    acacia_data_evict, acacia_data_load, acacia_data_load_ref, acacia_data_register_type, acacia_data_reload,
 };
 
 /// A null name with length 0 is the empty name, so registration reaches the
@@ -74,14 +73,7 @@ fn load_no_world_returns_internal_error() {
     let id = "test-id";
     let payload = bake("type = \"X\"\n");
     // SAFETY: `id` and `payload` are live for their whole lengths.
-    let status = unsafe {
-        acacia_data_load(
-            id.as_ptr(),
-            id.len() as i32,
-            payload.as_ptr(),
-            payload.len() as i32,
-        )
-    };
+    let status = unsafe { acacia_data_load(id.as_ptr(), id.len() as i32, payload.as_ptr(), payload.len() as i32) };
     assert_eq!(status, StatusCode::InternalError);
 }
 

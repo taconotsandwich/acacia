@@ -49,11 +49,7 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
             "assets/rendering/renderer.acaciadata",
             "AcaciaRendererAsset3D"
         ),
-        entry(
-            TONEMAP,
-            "assets/rendering/tonemap.acaciadata",
-            "AcaciaTonemapFeature"
-        ),
+        entry(TONEMAP, "assets/rendering/tonemap.acaciadata", "AcaciaTonemapFeature"),
         entry(
             GRADING,
             "assets/rendering/grading.acaciadata",
@@ -75,9 +71,7 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
     );
     write(
         "assets/rendering/grading.acaciadata",
-        format!(
-            "type = \"AcaciaColorGradingFeature\"\norder = 5\npost_exposure = {post_exposure:?}\n"
-        ),
+        format!("type = \"AcaciaColorGradingFeature\"\norder = 5\npost_exposure = {post_exposure:?}\n"),
     );
     write(
         "assets/rendering/renderer.acaciadata",
@@ -87,9 +81,7 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
     );
     write(
         "settings/project/render_pipeline.acaciadata",
-        format!(
-            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"{RENDERER}\"\n"
-        ),
+        format!("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"{RENDERER}\"\n"),
     );
 }
 
@@ -144,10 +136,7 @@ fn the_scene_view_draws_with_the_authored_renderer() {
         assert!(failures.is_empty(), "{failures:?}");
         // Without a renderer, both views keep the editor's deferred pipeline.
         let path = renderer.map_or(DEFERRED, |(path, _)| path);
-        for (view, name) in [
-            (&renderers.viewport, "scene view"),
-            (&renderers.game_view, "Game View"),
-        ] {
+        for (view, name) in [(&renderers.viewport, "scene view"), (&renderers.game_view, "Game View")] {
             assert_eq!(
                 feature_on(&**view, "acacia::gbuffer"),
                 path == DEFERRED,
@@ -175,12 +164,7 @@ fn the_scene_view_draws_with_the_authored_renderer() {
         let (pixels, _) = pixels.as_chunks::<4>();
         let sum: f64 = pixels
             .iter()
-            .map(|pixel| {
-                pixel[..3]
-                    .iter()
-                    .map(|&channel| f64::from(channel))
-                    .sum::<f64>()
-            })
+            .map(|pixel| pixel[..3].iter().map(|&channel| f64::from(channel)).sum::<f64>())
             .sum();
         sum / (3.0 * pixels.len() as f64)
     };
@@ -205,11 +189,7 @@ fn four_renderer_startup_reaches_first_frame() {
     let state = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
     write_render_project(project.path(), "\"acacia-rendering3d\"");
-    let frame = acacia_rendering_editor::startup_workload::reach_first_frame(
-        project.path(),
-        state.path(),
-        |_| {},
-    )
-    .expect("the initialized scene viewport reaches its first frame");
+    let frame = acacia_rendering_editor::startup_workload::reach_first_frame(project.path(), state.path(), |_| {})
+        .expect("the initialized scene viewport reaches its first frame");
     assert!(frame.bytes > 0);
 }

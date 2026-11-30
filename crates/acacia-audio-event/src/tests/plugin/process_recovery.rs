@@ -6,9 +6,7 @@ use cpal::traits::{DeviceTrait, HostTrait};
 use super::*;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_mixer::{
-    AudioOutputMode, backend::AudioBackend, command::AudioCommand, command::VoiceStart,
-};
+use acacia_audio_mixer::{AudioOutputMode, backend::AudioBackend, command::AudioCommand, command::VoiceStart};
 use acacia_audio_voice::{voice::monitor::PlaybackState, voice::source::VoiceSource};
 
 fn until(app: &mut App, mut predicate: impl FnMut(&AudioState) -> bool) {
@@ -75,10 +73,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     }
     acacia_audio_io::session::Session::for_clock(&clock).route_changed(false);
     until(&mut app, |state| {
-        state.output_format().is_none()
-            && state
-                .output_error()
-                .is_some_and(|error| error.contains("wasapi"))
+        state.output_format().is_none() && state.output_error().is_some_and(|error| error.contains("wasapi"))
     });
     app.update();
     assert!(
@@ -92,10 +87,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
         let process = PROCESS_AUDIO_RUNTIME.lock().unwrap();
         let output = &process.as_ref().unwrap().output;
         output.current_route();
-        assert!(
-            output.current_route().is_none(),
-            "failed output still owns a route"
-        );
+        assert!(output.current_route().is_none(), "failed output still owns a route");
     }
     assert_eq!(clock.current_samples(), paused);
     assert_eq!(monitor.read().state, PlaybackState::Playing);
@@ -120,10 +112,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     let state = app.world.resource::<AudioState>();
     assert!(state.output_error().is_none());
     assert_eq!(state.output_mode(), Some(AudioOutputMode::Realtime));
-    assert_eq!(
-        state.runtime_config().output_backend,
-        Some(AudioBackend::CoreAudio)
-    );
+    assert_eq!(state.runtime_config().output_backend, Some(AudioBackend::CoreAudio));
     assert!(Arc::ptr_eq(&state.clock_handle(), &clock));
     assert_eq!(control.current_generation(), generation);
     drop(state);
@@ -131,19 +120,14 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
         .resource_mut::<AudioState>()
         .set_output_fallback_backend(None)
         .unwrap();
-    assert_eq!(
-        app.world.resource::<AudioState>().output_fallback_backend(),
-        None
-    );
+    assert_eq!(app.world.resource::<AudioState>().output_fallback_backend(), None);
     retire_runtime(&control, generation);
     drop(app);
     let stopped = clock.current_samples();
 
-    crate::workloads::wait::wait_until(
-        "process output retained renderer access after retirement",
-        None,
-        || (control.output_access().is_none()).then_some(()),
-    );
+    crate::workloads::wait::wait_until("process output retained renderer access after retirement", None, || {
+        (control.output_access().is_none()).then_some(())
+    });
     assert!(PROCESS_AUDIO_RUNTIME.lock().unwrap().is_none());
     assert_eq!(clock.current_samples(), stopped);
     eprintln!(

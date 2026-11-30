@@ -32,23 +32,12 @@ impl TileData3D {
     /// `None` when the ray hits no cell within reach, when `direction` is
     /// zero or not finite, or when a `cell_size` component is not a positive
     /// finite number.
-    pub fn raycast(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        cell_size: Vec3,
-        max_distance: f32,
-    ) -> Option<CellHit> {
+    pub fn raycast(&self, origin: Vec3, direction: Vec3, cell_size: Vec3, max_distance: f32) -> Option<CellHit> {
         if !(cell_size.is_finite() && cell_size.cmpgt(Vec3::ZERO).all()) {
             return None;
         }
         let direction = direction.try_normalize()?;
-        walk(
-            self,
-            origin / cell_size,
-            direction / cell_size,
-            max_distance,
-        )
+        walk(self, origin / cell_size, direction / cell_size, max_distance)
     }
 }
 
@@ -87,8 +76,7 @@ impl Tilemap3D {
 /// The walk over unit cells: the ray is `origin + t * direction` in cell
 /// coordinates, and `t` is reported as the hit distance.
 fn walk(data: &TileData3D, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<CellHit> {
-    if max_distance.is_nan() || max_distance < 0.0 || !origin.is_finite() || !direction.is_finite()
-    {
+    if max_distance.is_nan() || max_distance < 0.0 || !origin.is_finite() || !direction.is_finite() {
         return None;
     }
     let bounds = data.cell_bounds();
@@ -96,11 +84,7 @@ fn walk(data: &TileData3D, origin: Vec3, direction: Vec3, max_distance: f32) -> 
         return None;
     }
     let (min, max) = (bounds.min(), bounds.max());
-    let step = IVec3::from_array(
-        direction
-            .to_array()
-            .map(|d| (d > 0.0) as i32 - (d < 0.0) as i32),
-    );
+    let step = IVec3::from_array(direction.to_array().map(|d| (d > 0.0) as i32 - (d < 0.0) as i32));
     if step == IVec3::ZERO {
         return None;
     }
@@ -117,11 +101,7 @@ fn walk(data: &TileData3D, origin: Vec3, direction: Vec3, max_distance: f32) -> 
             }
             continue;
         }
-        let (near, far) = if step[axis] > 0 {
-            (low, high)
-        } else {
-            (high, low)
-        };
+        let (near, far) = if step[axis] > 0 { (low, high) } else { (high, low) };
         let t_near = (near - origin[axis]) / direction[axis];
         let t_far = (far - origin[axis]) / direction[axis];
         if t_near > t {
@@ -138,11 +118,7 @@ fn walk(data: &TileData3D, origin: Vec3, direction: Vec3, max_distance: f32) -> 
     let mut cell = (origin + direction * t).floor().as_ivec3().clamp(min, last);
     let mut normal = IVec3::ZERO;
     if let Some(axis) = entry_axis {
-        cell[axis] = if step[axis] > 0 {
-            min[axis]
-        } else {
-            last[axis]
-        };
+        cell[axis] = if step[axis] > 0 { min[axis] } else { last[axis] };
         normal[axis] = -step[axis];
     }
     let delta = direction.abs().recip();

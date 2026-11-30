@@ -5,19 +5,16 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use acacia_editor_protocol::routes::{
-    ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, JobsRoute, LauncherRoute,
-    RouteSpec, UndoRoute, closest_routes_hint, registry_fingerprint, route_spec, route_specs,
+    ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, JobsRoute, LauncherRoute, RouteSpec, UndoRoute,
+    closest_routes_hint, registry_fingerprint, route_spec, route_specs,
 };
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use crate::host::{
-    console_command_value, console_entry_value, console_level_rank, job_value,
-    launcher_project_info_value, launcher_project_status_value, launcher_settings_value,
-    nullable_string_response, object, object_bool_field, object_field, object_string_field,
-    script_change_policy_label, script_reload_state_label, session_value, snapshot_value,
-    string_arg,
+    console_command_value, console_entry_value, console_level_rank, job_value, launcher_project_info_value,
+    launcher_project_status_value, launcher_settings_value, nullable_string_response, object, object_bool_field,
+    object_field, object_string_field, script_change_policy_label, script_reload_state_label, session_value,
+    snapshot_value, string_arg,
 };
 use crate::state::{EditorPanelSnapshot, console_entries_with_diagnostics};
 
@@ -44,10 +41,7 @@ pub(in crate::host) fn answer_application(
     }
 }
 
-pub(in crate::host) fn answer_build(
-    snapshot: &EditorPanelSnapshot,
-    route: BuildRoute,
-) -> Option<EditorHostResponse> {
+pub(in crate::host) fn answer_build(snapshot: &EditorPanelSnapshot, route: BuildRoute) -> Option<EditorHostResponse> {
     match route {
         BuildRoute::ScriptingScriptReloadState => Some(script_reload_state(snapshot)),
         _ => None,
@@ -60,18 +54,13 @@ pub(in crate::host) fn answer_diagnostics(
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     match route {
-        DiagnosticsRoute::DiagnosticsEditorConsoleGetEntries => {
-            Some(console_entries(snapshot, request))
-        }
+        DiagnosticsRoute::DiagnosticsEditorConsoleGetEntries => Some(console_entries(snapshot, request)),
         DiagnosticsRoute::DiagnosticsEditorConsoleGetCommands => Some(console_commands()),
         _ => None,
     }
 }
 
-pub(in crate::host) fn answer_jobs(
-    snapshot: &EditorPanelSnapshot,
-    route: JobsRoute,
-) -> Option<EditorHostResponse> {
+pub(in crate::host) fn answer_jobs(snapshot: &EditorPanelSnapshot, route: JobsRoute) -> Option<EditorHostResponse> {
     match route {
         JobsRoute::SessionJobsList => Some(session_jobs(snapshot)),
         _ => None,
@@ -91,10 +80,7 @@ pub(in crate::host) fn answer_launcher(
     }
 }
 
-pub(in crate::host) fn answer_undo(
-    snapshot: &EditorPanelSnapshot,
-    route: UndoRoute,
-) -> Option<EditorHostResponse> {
+pub(in crate::host) fn answer_undo(snapshot: &EditorPanelSnapshot, route: UndoRoute) -> Option<EditorHostResponse> {
     Some(match route {
         UndoRoute::UndoEditorUndoCanUndo => can_undo(snapshot),
         UndoRoute::UndoEditorUndoCanRedo => can_redo(snapshot),
@@ -126,10 +112,7 @@ pub(in crate::host) fn describe_route(request: &EditorHostRequest) -> EditorHost
 }
 
 pub(in crate::host) fn describe_routes() -> EditorHostResponse {
-    let descriptors = route_specs()
-        .copied()
-        .map(RouteSpec::descriptor)
-        .collect::<Vec<_>>();
+    let descriptors = route_specs().copied().map(RouteSpec::descriptor).collect::<Vec<_>>();
     EditorHostResponse::success(Some(object([
         ("fingerprint", registry_fingerprint().into()),
         ("routes", EditorHostValue::List(descriptors)),
@@ -144,13 +127,7 @@ pub(in crate::host) fn session_summary(snapshot: &EditorPanelSnapshot) -> Editor
 }
 
 pub(in crate::host) fn play_mode_state(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
-    EditorHostResponse::success(Some(
-        snapshot
-            .play_session_state
-            .editor_mode_name()
-            .to_string()
-            .into(),
-    ))
+    EditorHostResponse::success(Some(snapshot.play_session_state.editor_mode_name().to_string().into()))
 }
 
 /// The launcher's recent-project list, as the session last published it.
@@ -184,10 +161,7 @@ pub(in crate::host) fn validate_project_path(request: &EditorHostRequest) -> Edi
 
 pub(in crate::host) fn script_reload_state(snapshot: &EditorPanelSnapshot) -> EditorHostResponse {
     EditorHostResponse::success(Some(object([
-        (
-            "state",
-            script_reload_state_label(snapshot.script_reload_state).into(),
-        ),
+        ("state", script_reload_state_label(snapshot.script_reload_state).into()),
         (
             "policy",
             script_change_policy_label(snapshot.script_change_policy).into(),
@@ -224,12 +198,7 @@ pub(in crate::host) fn next_redo_label(snapshot: &EditorPanelSnapshot) -> Editor
 
 pub(in crate::host) fn console_commands() -> EditorHostResponse {
     EditorHostResponse::success(Some(EditorHostValue::List(vec![
-        console_command_value(
-            "help",
-            "Help",
-            "List available editor console commands.",
-            "help",
-        ),
+        console_command_value("help", "Help", "List available editor console commands.", "help"),
         console_command_value("clear", "Clear", "Clear editor console entries.", "clear"),
     ])))
 }
@@ -252,10 +221,7 @@ pub(in crate::host) fn console_entries(
     let include_collapsed = filter
         .and_then(|fields| object_bool_field(fields, "includeCollapsed"))
         .unwrap_or(false);
-    let since = request
-        .arguments
-        .get("since")
-        .and_then(EditorHostValue::as_u64);
+    let since = request.arguments.get("since").and_then(EditorHostValue::as_u64);
     // Logged entries come first and carry their sequence numbers; the
     // diagnostics after them are current state rather than history, so they
     // have none and a reader asking for what is new does not get them again.
@@ -268,33 +234,20 @@ pub(in crate::host) fn console_entries(
             let sequence = (index < logged).then(|| snapshot.console_first_sequence + index as u64);
             (sequence, entry)
         })
-        .filter(|(sequence, _)| {
-            since.is_none_or(|since| sequence.is_some_and(|sequence| sequence > since))
-        })
+        .filter(|(sequence, _)| since.is_none_or(|since| sequence.is_some_and(|sequence| sequence > since)))
         .filter(|(_, entry)| {
-            minimum_level.is_none_or(|minimum| {
-                console_level_rank(entry.level.label()).unwrap_or(1) >= minimum
-            })
+            minimum_level.is_none_or(|minimum| console_level_rank(entry.level.label()).unwrap_or(1) >= minimum)
         })
         .filter(|(_, entry)| {
             search.as_ref().is_none_or(|search| {
-                entry.message.to_lowercase().contains(search)
-                    || entry.source.to_lowercase().contains(search)
+                entry.message.to_lowercase().contains(search) || entry.source.to_lowercase().contains(search)
             })
         })
-        .filter(|(_, entry)| {
-            category
-                .as_ref()
-                .is_none_or(|category| &entry.source == category)
-        })
+        .filter(|(_, entry)| category.as_ref().is_none_or(|category| &entry.source == category))
         .filter(|(_, entry)| {
             !snapshot.console_collapse_enabled
                 || include_collapsed
-                || seen.insert((
-                    entry.level.label(),
-                    entry.source.clone(),
-                    entry.message.clone(),
-                ))
+                || seen.insert((entry.level.label(), entry.source.clone(), entry.message.clone()))
         })
         .map(|(sequence, entry)| {
             let mut value = console_entry_value(entry);

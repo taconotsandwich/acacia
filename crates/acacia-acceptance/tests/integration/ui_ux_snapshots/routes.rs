@@ -6,8 +6,7 @@ fn route_and_error_ux_contract_snapshot() {
     let project_dir = temp.path().join("ux-error-game");
     let mut host = test_host(temp.path());
     create_project(&mut host, &project_dir);
-    host.session
-        .set_component_manifest(ux_component_manifest(&project_dir));
+    host.session.set_component_manifest(ux_component_manifest(&project_dir));
 
     let general_id = dispatch_string(
         &mut host,
@@ -33,8 +32,7 @@ fn route_and_error_ux_contract_snapshot() {
     .map(|route| {
         dispatch_json(
             &mut host,
-            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute")
-                .with_argument("api", route.into()),
+            EditorHostRequest::new("Acacia.Editor.Headless.DescribeRoute").with_argument("api", route.into()),
         )
     })
     .collect();

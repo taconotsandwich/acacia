@@ -12,10 +12,7 @@ macro_rules! required_script {
         struct $ty;
 
         impl DeserializeFields for $ty {
-            fn acacia_deserialize_fields(
-                &mut self,
-                _fields: &AuthoredScriptFields,
-            ) -> Result<(), AuthoredFieldError> {
+            fn acacia_deserialize_fields(&mut self, _fields: &AuthoredScriptFields) -> Result<(), AuthoredFieldError> {
                 Ok(())
             }
         }
@@ -98,10 +95,7 @@ fn native_attach_adds_a_missing_required_script() {
     // A requirement already attached is not attached again.
     let other = world.spawn();
     stage(&mut world, other, &[("test_game::Stamina", b"", true)]);
-    assert_eq!(
-        attach_pending_native_scripts(&mut world, &registry).attached,
-        1
-    );
+    assert_eq!(attach_pending_native_scripts(&mut world, &registry).attached, 1);
     stage(&mut world, other, &[("test_game::Health", b"", true)]);
     let again = attach_pending_native_scripts(&mut world, &registry);
     assert_eq!((again.attached, again.failures), (1, Vec::new()));
@@ -139,12 +133,10 @@ fn native_attach_adds_a_missing_required_engine_component() {
     components.register_custom(acacia_node::NodeComponentDescriptor::new(
         "Listener",
         ComponentTypeId::of::<Listener>(),
-        Arc::new(
-            |world: &mut World, entity: Entity, _: &acacia_binary::Value| {
-                world.add_component(entity, Listener);
-                Ok(())
-            },
-        ),
+        Arc::new(|world: &mut World, entity: Entity, _: &acacia_binary::Value| {
+            world.add_component(entity, Listener);
+            Ok(())
+        }),
         Vec::new(),
     ));
     world.insert_resource(components);
@@ -186,19 +178,14 @@ fn native_attach_fails_what_requires_a_component_it_cannot_add() {
     let [(guard_name, guard_error), (shield_name, shield_error)] = failures[..] else {
         panic!("the script and what requires it both fail: {failures:?}");
     };
-    assert_eq!(
-        (guard_name, shield_name),
-        ("test_game::Guard", "test_game::Shield")
-    );
+    assert_eq!((guard_name, shield_name), ("test_game::Guard", "test_game::Shield"));
     assert!(
         matches!(guard_error, NativeAttachError::UnmetRequirement(detail) if detail.contains("requires 'Missing'")),
         "{guard_error:?}"
     );
     assert_eq!(
         *shield_error,
-        NativeAttachError::UnmetRequirement(
-            "requires test_game::Guard, which cannot attach".to_string()
-        )
+        NativeAttachError::UnmetRequirement("requires test_game::Guard, which cannot attach".to_string())
     );
     assert!(!world.has_component_by_id(entity, column(&registry, "test_game::Shield")));
     assert!(!world.has_component_by_id(entity, column(&registry, "test_game::Guard")));

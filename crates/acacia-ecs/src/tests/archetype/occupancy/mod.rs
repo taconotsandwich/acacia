@@ -20,8 +20,5 @@ fn active_ids_track_empty_boundary_and_threshold() {
 
     archetypes.push_empty_row(Entity::new(3, 1));
     assert_eq!(archetypes.active_ids(), &[ArchetypeId::EMPTY]);
-    assert_eq!(
-        archetypes.clone_deep().active_ids(),
-        archetypes.active_ids()
-    );
+    assert_eq!(archetypes.clone_deep().active_ids(), archetypes.active_ids());
 }

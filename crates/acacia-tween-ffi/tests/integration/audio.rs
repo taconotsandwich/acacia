@@ -18,13 +18,7 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
     use serde_json::json;
     let mut world = World::new();
     let (voice, _rx) = install(&mut world);
-    let named = TweenClip::to(
-        TweenTarget::<f32>::named("voice").unwrap(),
-        0.,
-        1.,
-        Default::default(),
-    )
-    .unwrap();
+    let named = TweenClip::to(TweenTarget::<f32>::named("voice").unwrap(), 0., 1., Default::default()).unwrap();
     let base: serde_json::Value = serde_json::from_slice(&named.serialize().unwrap()).unwrap();
     for (case, expected) in [
         (0, TweenError::TypeMismatch),
@@ -47,9 +41,7 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
         let mut id = acacia_tween_ffi::TweenIdFfi::default();
         let (status, error) = enter_world(&mut world, |_scope| {
             // SAFETY: the byte buffer and output storage remain valid for this call.
-            let status = unsafe {
-                acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id))
-            };
+            let status = unsafe { acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id)) };
             (status, acacia_tween_last_error())
         })
         .unwrap();

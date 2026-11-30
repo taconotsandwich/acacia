@@ -1,11 +1,11 @@
 use crate::{
-    BehaviorGraph, BehaviorVm, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind,
-    LeafResult, VmError, VmYield,
+    BehaviorGraph, BehaviorVm, BtNodeKind, ExecutionPhase, ExitCause, LayerStatus, LeafKind, LeafResult, VmError,
+    VmYield,
 };
 
 use super::driver::{
-    Driver, delayed_graph, finish_on_completion, guarded_graph, nested_graph, sequence_graph,
-    started_nested, terminal_state_graph, write_state, write_transition,
+    Driver, delayed_graph, finish_on_completion, guarded_graph, nested_graph, sequence_graph, started_nested,
+    terminal_state_graph, write_state, write_transition,
 };
 use super::{header, write_node, write_optional_string, write_string, write_u32};
 
@@ -61,12 +61,7 @@ fn immediate_success_exits_once_before_the_parent_continues() {
             "exited:Second:Completed",
         ]
     );
-    assert!(
-        driver
-            .exits
-            .iter()
-            .all(|exit| exit.status == LayerStatus::Success)
-    );
+    assert!(driver.exits.iter().all(|exit| exit.status == LayerStatus::Success));
     assert_ne!(driver.exits[0].execution, driver.exits[1].execution);
 }
 
@@ -96,10 +91,7 @@ fn a_failing_task_exits_once_and_fails_its_parent() {
     driver.failing_tasks = vec!["First"];
     assert_eq!(driver.tick(), LayerStatus::Failure);
 
-    assert_eq!(
-        driver.take_trace(),
-        ["task:First", "exited:First:Completed"]
-    );
+    assert_eq!(driver.take_trace(), ["task:First", "exited:First:Completed"]);
     assert_eq!(driver.exits.len(), 1);
     assert_eq!(driver.exits[0].status, LayerStatus::Failure);
 }
@@ -139,10 +131,7 @@ fn nested_cancellation_tears_down_children_before_parents() {
     );
     assert_eq!(driver.vm.phase(), ExecutionPhase::Stopped);
     assert_eq!(driver.vm.begin_tick(0.25), Err(VmError::NotActive));
-    assert_eq!(
-        driver.vm.begin_force_state("Root", "Idle"),
-        Err(VmError::NotActive)
-    );
+    assert_eq!(driver.vm.begin_force_state("Root", "Idle"), Err(VmError::NotActive));
 }
 
 /// A root tree whose `Run` nodes hold FSM `Hosted` open, in state `A` with one task.
@@ -184,10 +173,7 @@ fn force_state_reaches_a_region_a_run_node_holds_open() {
         driver.take_trace(),
         ["exited:AWork:Preempted", "exit:LeaveA", "state:1"]
     );
-    assert_eq!(
-        driver.vm.capture_snapshot().active_path(),
-        ["Root:bt", "Hosted:B"]
-    );
+    assert_eq!(driver.vm.capture_snapshot().active_path(), ["Root:bt", "Hosted:B"]);
 }
 
 #[test]
@@ -270,10 +256,7 @@ fn state_exit_runs_once_on_transition_and_reentry_gets_a_new_identity() {
 
     driver.true_conditions = vec!["ToAttack"];
     driver.tick();
-    let distinct = driver
-        .states
-        .iter()
-        .collect::<std::collections::HashSet<_>>();
+    let distinct = driver.states.iter().collect::<std::collections::HashSet<_>>();
     assert_eq!(driver.states.len(), 4);
     assert_eq!(distinct.len(), 4);
 }
@@ -308,9 +291,7 @@ fn state_leaves_carry_the_identity_of_their_state_activation() {
                     condition_execution = request.execution;
                     vm.submit(LeafResult::Condition(false)).expect("condition")
                 }
-                LeafKind::Task => vm
-                    .submit(LeafResult::Task(LayerStatus::Running))
-                    .expect("task"),
+                LeafKind::Task => vm.submit(LeafResult::Task(LayerStatus::Running)).expect("task"),
                 LeafKind::Action => vm.submit(LeafResult::Action).expect("action"),
             },
         };
@@ -502,14 +483,8 @@ fn pause_preserves_the_execution_and_freezes_its_time() {
 
     driver.vm.pause().expect("pause");
     assert!(driver.vm.is_paused());
-    assert_eq!(
-        driver.vm.begin_tick(10.0),
-        Ok(VmYield::Complete(LayerStatus::Running))
-    );
-    assert_eq!(
-        driver.vm.capture_snapshot().active_delays()[0].elapsed(),
-        elapsed
-    );
+    assert_eq!(driver.vm.begin_tick(10.0), Ok(VmYield::Complete(LayerStatus::Running)));
+    assert_eq!(driver.vm.capture_snapshot().active_delays()[0].elapsed(), elapsed);
 
     driver.vm.resume().expect("resume");
     driver.tick();
@@ -571,10 +546,7 @@ fn finish_policy_runs_exit_once_and_stops_evaluating() {
     let mut driver = Driver::new(finish_on_completion(terminal_state_graph()));
 
     assert_eq!(driver.tick(), LayerStatus::Success);
-    assert_eq!(
-        driver.take_trace(),
-        ["action:EnterDone", "state:0", "exit:ExitDone"]
-    );
+    assert_eq!(driver.take_trace(), ["action:EnterDone", "state:0", "exit:ExitDone"]);
     assert_eq!(driver.vm.phase(), ExecutionPhase::Finished);
     assert_eq!(driver.vm.status(), LayerStatus::Success);
 
@@ -584,10 +556,7 @@ fn finish_policy_runs_exit_once_and_stops_evaluating() {
     driver.reset();
     assert_eq!(driver.vm.phase(), ExecutionPhase::Active);
     assert_eq!(driver.tick(), LayerStatus::Success);
-    assert_eq!(
-        driver.take_trace(),
-        ["action:EnterDone", "state:0", "exit:ExitDone"]
-    );
+    assert_eq!(driver.take_trace(), ["action:EnterDone", "state:0", "exit:ExitDone"]);
 }
 
 #[test]

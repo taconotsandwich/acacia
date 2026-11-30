@@ -43,12 +43,9 @@ pub(crate) fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
     let _ = attach_pending_managed_scripts_report(world);
 }
 
-pub(crate) fn attach_pending_managed_scripts_report(
-    world: &mut acacia_ecs::World,
-) -> ManagedScriptAttachReport {
+pub(crate) fn attach_pending_managed_scripts_report(world: &mut acacia_ecs::World) -> ManagedScriptAttachReport {
     let requirement_failures = complete_pending_requirements(world);
-    let (entries, ordering_failures) =
-        collect_pending_managed_script_entries(world, &requirement_failures);
+    let (entries, ordering_failures) = collect_pending_managed_script_entries(world, &requirement_failures);
     if entries.is_empty() && ordering_failures.is_empty() && requirement_failures.is_empty() {
         return ManagedScriptAttachReport::default();
     }
@@ -56,17 +53,12 @@ pub(crate) fn attach_pending_managed_scripts_report(
         .iter()
         .map(|entry| entry.script_name.clone())
         .collect::<Vec<_>>();
-    attempted_names.extend(ordering_failures.iter().flat_map(|failure| {
-        failure
-            .entries
-            .iter()
-            .map(|entry| entry.script_name.clone())
-    }));
     attempted_names.extend(
-        requirement_failures
+        ordering_failures
             .iter()
-            .map(|failure| failure.script_name.clone()),
+            .flat_map(|failure| failure.entries.iter().map(|entry| entry.script_name.clone())),
     );
+    attempted_names.extend(requirement_failures.iter().map(|failure| failure.script_name.clone()));
     let mut failed_details = requirement_failures
         .iter()
         .map(|failure| {
@@ -108,11 +100,7 @@ pub(crate) fn attach_pending_managed_scripts_report(
     else {
         if !entries.is_empty() {
             report.failed += entries.len();
-            record_pending_script_attach_failures(
-                &mut report,
-                &entries,
-                "managed scripting runtime is unavailable",
-            );
+            record_pending_script_attach_failures(&mut report, &entries, "managed scripting runtime is unavailable");
             tracing::error!(
                 "cannot attach {} authored scripts because the managed scripting runtime is unavailable",
                 entries.len()
@@ -123,30 +111,22 @@ pub(crate) fn attach_pending_managed_scripts_report(
 
     let buffer = encode_pending_managed_script_entries(&entries);
     if buffer.len() > i32::MAX as usize {
-        tracing::error!(
-            "managed script attach buffer is too large: {} bytes",
-            buffer.len()
-        );
+        tracing::error!("managed script attach buffer is too large: {} bytes", buffer.len());
         report.failed += entries.len();
-        record_pending_script_attach_failures(
-            &mut report,
-            &entries,
-            "managed script attach buffer is too large",
-        );
+        record_pending_script_attach_failures(&mut report, &entries, "managed script attach buffer is too large");
         return report;
     }
 
     let mut scope_result = None;
-    let scope_status =
-        crate::managed_scripts::run_registered_script_dispatch_scope(world, |world| {
-            scope_result = Some(attach_pending_managed_scripts_in_scope(
-                world,
-                play,
-                &buffer,
-                &entries,
-                &mut report,
-            ));
-        });
+    let scope_status = crate::managed_scripts::run_registered_script_dispatch_scope(world, |world| {
+        scope_result = Some(attach_pending_managed_scripts_in_scope(
+            world,
+            play,
+            &buffer,
+            &entries,
+            &mut report,
+        ));
+    });
     if let Err(reason) = scope_status {
         tracing::error!(reason, "failed to scope managed script attachment");
         if entries.is_empty() {

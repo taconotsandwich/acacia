@@ -53,8 +53,8 @@ fn session(temp: &tempfile::TempDir) -> SessionThread {
 
 /// A world with the tiles mounted on one canvas, and that canvas.
 fn tiles_world(handle: SessionHandle) -> (World, Entity) {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
-        .expect("the engine's own authoring surface merges");
+    let manifest =
+        acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     let document = acacia_ui_compiler::compile_ui_document("tests/tiles.html", TILES, &manifest)
         .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"));
     let mut world = World::new();

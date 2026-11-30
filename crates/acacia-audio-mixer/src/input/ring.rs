@@ -1,9 +1,7 @@
 //! The capture ring between the device callback and the game thread.
 
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
-use acacia_audio_pcm::{
-    AudioPcmFormat, AudioPcmRead, AudioPcmReadInternal, CaptureBlock, CaptureTimestamp,
-};
+use acacia_audio_pcm::{AudioPcmFormat, AudioPcmRead, AudioPcmReadInternal, CaptureBlock, CaptureTimestamp};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -26,13 +24,11 @@ pub struct ClockStamp {
 impl ClockStamp {
     pub fn store(&self, captured: u64, dsp_sample: u64) {
         let sequence = self.sequence.load(Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(1), Ordering::Relaxed);
+        self.sequence.store(sequence.wrapping_add(1), Ordering::Relaxed);
         fence(Ordering::Release);
         self.captured.store(captured, Ordering::Relaxed);
         self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
-        self.sequence
-            .store(sequence.wrapping_add(2), Ordering::Release);
+        self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
     }
 
     pub fn load(&self) -> (u64, u64) {
@@ -102,18 +98,12 @@ impl CaptureShared {
 
     #[cfg(target_os = "ios")]
     pub fn set_processing(&self, status: super::AudioInputProcessingStatus, remote: bool) {
-        *self
-            .processing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = (status, remote);
+        *self.processing.lock().unwrap_or_else(PoisonError::into_inner) = (status, remote);
     }
 
     #[cfg(target_os = "ios")]
     pub fn processing_status(&self) -> (super::AudioInputProcessingStatus, bool) {
-        *self
-            .processing
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        *self.processing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
@@ -123,12 +113,7 @@ impl CaptureShared {
 
     #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "android"), test)))]
     pub fn set_device_route(&self, route: crate::backend::DeviceRoute) {
-        if let Some(device) = self
-            .device
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_mut()
-        {
+        if let Some(device) = self.device.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
             device.id = route.id;
             device.name = route.name;
             device.buffering = route.buffering;
@@ -136,12 +121,7 @@ impl CaptureShared {
     }
 
     pub fn apply_device_format(&self, format: &mut super::AudioInputFormat) {
-        if let Some(device) = self
-            .device
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_ref()
-        {
+        if let Some(device) = self.device.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
             format.device_id.clone_from(&device.id);
             format.device_name.clone_from(&device.name);
             format.device_sample_rate = device.sample_rate;
@@ -173,8 +153,7 @@ impl CaptureShared {
         create: impl FnOnce(
             AudioPcmFormat,
             Arc<DspClock>,
-        )
-            -> Result<(acacia_audio_pcm::Tap, T), acacia_audio_core::AudioError>,
+        ) -> Result<(acacia_audio_pcm::Tap, T), acacia_audio_core::AudioError>,
     ) -> Result<T, acacia_audio_core::AudioError> {
         self.subscriptions
             .as_ref()
@@ -188,18 +167,12 @@ impl CaptureShared {
     }
     pub fn drain_subscriptions(&self) {
         if let Some(control) = &self.subscriptions {
-            control
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .drain();
+            control.lock().unwrap_or_else(PoisonError::into_inner).drain();
         }
     }
     pub fn finish_subscriptions(&self) {
         if let Some(control) = &self.subscriptions {
-            control
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .finish();
+            control.lock().unwrap_or_else(PoisonError::into_inner).finish();
         }
     }
     pub fn monitor_drift(&self) -> Option<AudioInputDriftStatus> {
@@ -212,10 +185,7 @@ impl CaptureShared {
 
     /// Route every block from now on into `producer` as well. Returns the
     /// producer this one replaces.
-    pub fn install_monitor(
-        &self,
-        producer: StreamingVoiceProducer,
-    ) -> Option<StreamingVoiceProducer> {
+    pub fn install_monitor(&self, producer: StreamingVoiceProducer) -> Option<StreamingVoiceProducer> {
         let mut monitor = self.monitor.lock().unwrap_or_else(PoisonError::into_inner);
         let replaced = monitor.replace(producer);
         self.monitoring.store(true, Ordering::Release);
@@ -258,10 +228,7 @@ impl CaptureShared {
     }
 
     pub fn error(&self) -> Option<String> {
-        self.error
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.error.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
 
@@ -304,8 +271,7 @@ impl CaptureWriter {
         self.write_at(
             block,
             CaptureTimestamp {
-                host_time_nanos: (u128::from(self.device_frames) * 1_000_000_000
-                    / u128::from(self.sample_rate)) as u64,
+                host_time_nanos: (u128::from(self.device_frames) * 1_000_000_000 / u128::from(self.sample_rate)) as u64,
                 callback_delay_nanos: 0,
                 source: AudioTimestampSource::Estimated,
             },
@@ -319,9 +285,7 @@ impl CaptureWriter {
             return;
         }
         self.device_frames = self.device_frames.saturating_add(frames);
-        self.shared
-            .overflow_frames
-            .fetch_add(frames, Ordering::Relaxed);
+        self.shared.overflow_frames.fetch_add(frames, Ordering::Relaxed);
         self.shared.report_discontinuity(true);
     }
 
@@ -336,8 +300,7 @@ impl CaptureWriter {
             self.capture_epoch = epoch;
         }
         let dsp_sample_rate = self.clock.sample_rate();
-        let delay = (u128::from(time.callback_delay_nanos) * u128::from(dsp_sample_rate)
-            / 1_000_000_000)
+        let delay = (u128::from(time.callback_delay_nanos) * u128::from(dsp_sample_rate) / 1_000_000_000)
             .min(u128::from(u64::MAX)) as u64;
         self.write_stamped(
             block,
@@ -374,9 +337,7 @@ impl CaptureWriter {
             self.producer.slots() / self.channels
         };
         let pushed = accept(frames, frames.min(room)).min(frames).min(room);
-        let (_, remainder) = self
-            .producer
-            .push_partial_slice(&block[..pushed * self.channels]);
+        let (_, remainder) = self.producer.push_partial_slice(&block[..pushed * self.channels]);
         debug_assert!(remainder.is_empty());
         if pushed > 0 {
             self.last_source_frame = Some(timestamp.source_frame.saturating_add(pushed as u64));
@@ -394,16 +355,12 @@ impl CaptureWriter {
         }
         if pushed < frames {
             let dropped = (frames - pushed) as u64;
-            self.shared
-                .overflow_frames
-                .fetch_add(dropped, Ordering::Relaxed);
+            self.shared.overflow_frames.fetch_add(dropped, Ordering::Relaxed);
             self.shared.overflows.fetch_add(1, Ordering::Relaxed);
         }
         if self.shared.monitoring.load(Ordering::Acquire) {
             let queued = match self.shared.monitor.try_lock() {
-                Ok(mut monitor) => monitor
-                    .as_mut()
-                    .map_or(0, |producer| producer.write_interleaved(block)),
+                Ok(mut monitor) => monitor.as_mut().map_or(0, |producer| producer.write_interleaved(block)),
                 Err(_) => 0,
             };
             if queued < frames {
@@ -413,9 +370,7 @@ impl CaptureWriter {
             }
         }
         self.captured = self.captured.saturating_add(pushed as u64);
-        self.shared
-            .stamp
-            .store(self.captured, self.clock.current_samples());
+        self.shared.stamp.store(self.captured, self.clock.current_samples());
     }
 
     pub fn shared(&self) -> Arc<CaptureShared> {
@@ -453,9 +408,7 @@ impl CaptureReader {
             self.offset = 0;
         }
         let packet = self.pending?;
-        let mut timestamp = packet
-            .timestamp
-            .advance(self.offset as f64, self.sample_rate);
+        let mut timestamp = packet.timestamp.advance(self.offset as f64, self.sample_rate);
         let next_source_frame = self
             .next_source_frame
             .or_else(|| {
@@ -466,8 +419,8 @@ impl CaptureReader {
             })
             .unwrap_or(timestamp.source_frame);
         timestamp.dropped_frames = timestamp.source_frame.saturating_sub(next_source_frame);
-        timestamp.discontinuous = timestamp.source_frame != next_source_frame
-            || (self.offset == 0 && packet.timestamp.discontinuous);
+        timestamp.discontinuous =
+            timestamp.source_frame != next_source_frame || (self.offset == 0 && packet.timestamp.discontinuous);
         Some(timestamp)
     }
 

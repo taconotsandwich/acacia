@@ -48,10 +48,7 @@ fn malformed_payload_ranges_are_refused() {
         .expect("the artifact magic is present")
         .expect_err("the declared payload is incomplete")
         .to_string();
-    assert!(
-        truncated.contains("declared 5 bytes, found 4"),
-        "{truncated}"
-    );
+    assert!(truncated.contains("declared 5 bytes, found 4"), "{truncated}");
 
     let mut trailing = encoded;
     trailing.push(0);

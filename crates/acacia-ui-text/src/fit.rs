@@ -7,12 +7,7 @@
 /// A text never grows narrower as its size grows, so the sizes are bisected:
 /// `shape` runs about log2 of the number of steps times, not once a step. The
 /// largest size is tried first, since a text that fits there needs no search.
-pub fn fitted_size<T>(
-    min: f32,
-    max: f32,
-    fits: impl Fn(&T) -> bool,
-    mut shape: impl FnMut(f32) -> T,
-) -> (f32, T) {
+pub fn fitted_size<T>(min: f32, max: f32, fits: impl Fn(&T) -> bool, mut shape: impl FnMut(f32) -> T) -> (f32, T) {
     let largest = shape(max);
     if min >= max || fits(&largest) {
         return (max, largest);

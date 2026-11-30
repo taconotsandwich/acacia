@@ -19,10 +19,7 @@ struct Entry {
 }
 
 /// The saved windows of one Rust `provider` (`Rust` or `Linked`).
-pub(crate) fn read(
-    location: &EditorWindowStateLocation,
-    provider: &str,
-) -> Result<(Value, Vec<String>), String> {
+pub(crate) fn read(location: &EditorWindowStateLocation, provider: &str) -> Result<(Value, Vec<String>), String> {
     let mut windows = vec![];
     let mut failures = vec![];
     for entry in read_entries(location)?
@@ -41,8 +38,7 @@ pub(crate) fn read(
                 ));
             }
             let fields = reader.blob()?.to_vec();
-            let mut metadata: Value =
-                serde_json::from_slice(reader.blob()?).map_err(|error| error.to_string())?;
+            let mut metadata: Value = serde_json::from_slice(reader.blob()?).map_err(|error| error.to_string())?;
             reader.finish()?;
             if metadata["id"] != entry.id || metadata["declarationId"] != entry.declaration {
                 return Err("Rust window entry identity mismatch".into());
@@ -55,10 +51,7 @@ pub(crate) fn read(
         })();
         match result {
             Ok(window) => windows.push(window),
-            Err(error) => failures.push(format!(
-                "Rust window '{}' state was ignored: {error}",
-                entry.id
-            )),
+            Err(error) => failures.push(format!("Rust window '{}' state was ignored: {error}", entry.id)),
         }
     }
     Ok((json!({"windows": windows}), failures))
@@ -66,11 +59,7 @@ pub(crate) fn read(
 
 /// Replace the saved windows of one Rust `provider` with `capture`, keeping
 /// every other provider's.
-pub(crate) fn write(
-    location: &EditorWindowStateLocation,
-    provider: &str,
-    capture: &Value,
-) -> Result<(), String> {
+pub(crate) fn write(location: &EditorWindowStateLocation, provider: &str, capture: &Value) -> Result<(), String> {
     let previous = match std::fs::read(&location.file) {
         Ok(bytes) => decode_entries(location, &bytes).unwrap_or_default(),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => vec![],
@@ -80,16 +69,12 @@ pub(crate) fn write(
         .into_iter()
         .filter(|entry| entry.provider != provider)
         .collect();
-    for window in capture["windows"]
-        .as_array()
-        .ok_or("Invalid Rust window capture")?
-    {
+    for window in capture["windows"].as_array().ok_or("Invalid Rust window capture")? {
         let id = window["id"].as_str().ok_or("Missing Rust window id")?;
         let declaration = window["declarationId"]
             .as_str()
             .ok_or("Missing Rust window declaration")?;
-        let fields: Vec<u8> =
-            serde_json::from_value(window["fields"].clone()).map_err(|error| error.to_string())?;
+        let fields: Vec<u8> = serde_json::from_value(window["fields"].clone()).map_err(|error| error.to_string())?;
         let mut metadata = window.clone();
         metadata
             .as_object_mut()
@@ -120,10 +105,7 @@ fn read_entries(location: &EditorWindowStateLocation) -> Result<Vec<Entry>, Stri
     decode_entries(location, &bytes)
 }
 
-fn decode_entries(
-    location: &EditorWindowStateLocation,
-    bytes: &[u8],
-) -> Result<Vec<Entry>, String> {
+fn decode_entries(location: &EditorWindowStateLocation, bytes: &[u8]) -> Result<Vec<Entry>, String> {
     if !(44..=MAX_BYTES).contains(&bytes.len()) {
         return Err("Invalid window state file size".into());
     }
@@ -190,12 +172,7 @@ fn write_entries(location: &EditorWindowStateLocation, entries: &[Entry]) -> Res
         if !ids.insert((&entry.provider, &entry.id)) {
             return Err("Duplicate window state instance id".into());
         }
-        for value in [
-            &entry.provider,
-            &entry.id,
-            &entry.declaration,
-            &entry.type_name,
-        ] {
+        for value in [&entry.provider, &entry.id, &entry.declaration, &entry.type_name] {
             string(&mut body, value)?;
         }
         blob(&mut body, &entry.payload)?;
@@ -271,10 +248,7 @@ fn string(output: &mut Vec<u8>, value: &str) -> Result<(), String> {
 struct Reader<'a>(&'a [u8]);
 impl<'a> Reader<'a> {
     fn take(&mut self, count: usize) -> Result<&'a [u8], String> {
-        let (bytes, rest) = self
-            .0
-            .split_at_checked(count)
-            .ok_or("Truncated window state")?;
+        let (bytes, rest) = self.0.split_at_checked(count).ok_or("Truncated window state")?;
         self.0 = rest;
         Ok(bytes)
     }
@@ -298,8 +272,7 @@ impl<'a> Reader<'a> {
             }
             length |= ((byte & 127) as u32) << shift;
             if byte & 128 == 0 {
-                return String::from_utf8(self.take(length as usize)?.to_vec())
-                    .map_err(|error| error.to_string());
+                return String::from_utf8(self.take(length as usize)?.to_vec()).map_err(|error| error.to_string());
             }
         }
         Err("Invalid window state string length".into())

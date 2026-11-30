@@ -7,8 +7,8 @@ use acacia_tilemap::tilemap3d::Tilemap3D;
 use glam::IVec3;
 
 use crate::common::{
-    apply, bounds_out, bounds_status, check_growth, checked_bounds, observed_tile, tileset_cell,
-    with_tilemap, write_cells, write_tile,
+    apply, bounds_out, bounds_status, check_growth, checked_bounds, observed_tile, tileset_cell, with_tilemap,
+    write_cells, write_tile,
 };
 use crate::pending::{record_clear_all, record_fill, record_resize, record_tile};
 
@@ -46,10 +46,7 @@ fn edit<V: Copy + Send + Sync + 'static>(
 /// flush.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_get_cell_bounds(
-    entity: FfiEntity,
-    out_bounds: Out<'_, [i32; 6]>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_get_cell_bounds(entity: FfiEntity, out_bounds: Out<'_, [i32; 6]>) -> StatusCode {
     if out_bounds.is_null() {
         return report("out_bounds", ArgError::Null { len: None });
     }
@@ -216,10 +213,7 @@ pub extern "C" fn acacia_tilemap3d_clear_all_cells(entity: FfiEntity) -> StatusC
 /// the committed cells.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_get_used_cell_count(
-    entity: FfiEntity,
-    out_count: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_get_used_cell_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
     if out_count.is_null() {
         return report("out_count", ArgError::Null { len: None });
     }
@@ -261,11 +255,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells(
         Err(err) => return report("out_cells", err),
     };
     with_tilemap(entity, |_, _, tilemap| {
-        write_cells(
-            tilemap.used_cells().map(|(cell, _)| cell),
-            out_cells,
-            out_count,
-        )
+        write_cells(tilemap.used_cells().map(|(cell, _)| cell), out_cells, out_count)
     })
 }
 

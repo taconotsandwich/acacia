@@ -37,19 +37,12 @@ fn unique_temp_dir(name: &str) -> PathBuf {
     ))
 }
 
-fn packed_group_for(
-    id: AssetId,
-    payload: &[u8],
-    compression: Compression,
-) -> (Vec<u8>, GroupDescriptor, CatalogEntry) {
+fn packed_group_for(id: AssetId, payload: &[u8], compression: Compression) -> (Vec<u8>, GroupDescriptor, CatalogEntry) {
     let compressed = crate::compress::compress(payload, compression).expect("compress");
     let mut group = test_group();
     group.compression = compression;
-    let encoded = encode_asset_group_v1(
-        group_compression_v1(compression),
-        &[(id, compressed.as_slice())],
-    )
-    .expect("encode group");
+    let encoded =
+        encode_asset_group_v1(group_compression_v1(compression), &[(id, compressed.as_slice())]).expect("encode group");
     let record = &encoded.records()[0];
 
     let mut entry = test_entry(id);
@@ -148,10 +141,7 @@ async fn local_provider_async_fetch_returns_group_payload() {
     std::fs::write(root.join("test.bin"), body).unwrap();
 
     let provider = LocalProvider::new(&root);
-    let result = provider
-        .fetch_async(&group, &entry)
-        .await
-        .expect("should fetch");
+    let result = provider.fetch_async(&group, &entry).await.expect("should fetch");
     assert_eq!(result, b"payload");
 
     let _ = std::fs::remove_dir_all(&root);
@@ -244,10 +234,7 @@ fn http_provider_strips_trailing_slash() {
 fn http_provider_group_url() {
     let provider = HttpProvider::new("https://cdn.example.com/assets");
     let group = test_group();
-    assert_eq!(
-        provider.group_url(&group),
-        "https://cdn.example.com/assets/test.bin"
-    );
+    assert_eq!(provider.group_url(&group), "https://cdn.example.com/assets/test.bin");
 }
 
 #[cfg(feature = "http")]
@@ -302,10 +289,7 @@ async fn http_provider_async_fetch_returns_correct_slice() {
         .mount(&mock_server)
         .await;
     let provider = HttpProvider::new(mock_server.uri());
-    let result = provider
-        .fetch_async(&group, &entry)
-        .await
-        .expect("should fetch");
+    let result = provider.fetch_async(&group, &entry).await.expect("should fetch");
     assert_eq!(result, b"payload");
 }
 

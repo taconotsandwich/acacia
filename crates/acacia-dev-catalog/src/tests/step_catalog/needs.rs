@@ -9,10 +9,7 @@ fn needs_are_parsed_and_unknown_or_duplicate_names_are_rejected() {
         )
     };
     let steps = load_recipes(json!({"a": step("dotnet,env:ACACIA_VIDEO_SOAK_MEDIA")})).unwrap();
-    assert_eq!(
-        steps[0].needs,
-        owned(&["dotnet", "env:ACACIA_VIDEO_SOAK_MEDIA"])
-    );
+    assert_eq!(steps[0].needs, owned(&["dotnet", "env:ACACIA_VIDEO_SOAK_MEDIA"]));
     for (value, expected) in [
         ("unknown", "unknown need"),
         ("env:UNKNOWN", "unknown need"),
@@ -20,11 +17,7 @@ fn needs_are_parsed_and_unknown_or_duplicate_names_are_rejected() {
         ("dotnet,dotnet", "named twice"),
         ("", "unknown need"),
     ] {
-        assert!(
-            load_recipes(json!({"a": step(value)}))
-                .unwrap_err()
-                .contains(expected)
-        );
+        assert!(load_recipes(json!({"a": step(value)})).unwrap_err().contains(expected));
     }
 }
 
@@ -54,9 +47,7 @@ fn invoked_needs(step: &CatalogStep) -> BTreeSet<&'static str> {
             .iter()
             .chain(std::iter::once(&step.command))
             .flatten()
-            .any(|word| {
-                word == "chrome-for-testing" || word.contains("ACACIA_CHROME_FOR_TESTING_PATH")
-            })
+            .any(|word| word == "chrome-for-testing" || word.contains("ACACIA_CHROME_FOR_TESTING_PATH"))
     {
         needs.insert("chrome-for-testing");
     }

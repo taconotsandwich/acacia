@@ -36,10 +36,7 @@ fn asset_loading_holds_completion_and_later_snapshots_without_blocking_other_pee
     let file = node_assets::file();
     let sources = [file.nodes[0].id, file.nodes[1].id];
     let (asset, handle) = node_assets::install(&mut client.world, file, true);
-    let ids = [
-        NetworkEntityId::new(17).unwrap(),
-        NetworkEntityId::new(18).unwrap(),
-    ];
+    let ids = [NetworkEntityId::new(17).unwrap(), NetworkEntityId::new(18).unwrap()];
     let nodes = ids
         .iter()
         .enumerate()
@@ -71,15 +68,10 @@ fn asset_loading_holds_completion_and_later_snapshots_without_blocking_other_pee
         &client,
         peer,
         EcsIrMessage::Snapshot(
-            EcsIrSnapshotBatch::new(second, Default::default(), vec![], vec![], vec![], vec![])
-                .unwrap(),
+            EcsIrSnapshotBatch::new(second, Default::default(), vec![], vec![], vec![], vec![]).unwrap(),
         ),
     );
-    push(
-        &client,
-        peer,
-        EcsIrMessage::InitialStateComplete(Some(second)),
-    );
+    push(&client, peer, EcsIrMessage::InitialStateComplete(Some(second)));
     push(&client, other, EcsIrMessage::InitialStateComplete(None));
     ecs_ir_apply(&mut client.world);
     ecs_ir_emit(&mut client.world);
@@ -90,34 +82,20 @@ fn asset_loading_holds_completion_and_later_snapshots_without_blocking_other_pee
     assert_eq!(status.terminal_disconnects(), 0);
     drop(status);
     assert_eq!(
-        client
-            .world
-            .resource::<EcsIrClientReplication>()
-            .last_applied(peer),
+        client.world.resource::<EcsIrClientReplication>().last_applied(peer),
         None
     );
     assert_eq!(client.world.alive_count(), 0);
-    client
-        .world
-        .resource::<AssetServer>()
-        .process_dependencies();
+    client.world.resource::<AssetServer>().process_dependencies();
     ecs_ir_apply(&mut client.world);
     ecs_ir_emit(&mut client.world);
     assert_eq!(handle.state(), HandleState::Loaded);
     assert_eq!(client.world.alive_count(), 2);
     assert_eq!(
-        client
-            .world
-            .resource::<EcsIrClientReplication>()
-            .last_applied(peer),
+        client.world.resource::<EcsIrClientReplication>().last_applied(peer),
         Some(second)
     );
-    assert!(
-        client
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .peer_ready(peer)
-    );
+    assert!(client.world.resource::<EcsIrReplicationStatus>().peer_ready(peer));
     assert!(
         !client
             .world
@@ -131,12 +109,7 @@ fn asset_loading_holds_completion_and_later_snapshots_without_blocking_other_pee
         .disconnect_peer(peer);
     ecs_ir_apply(&mut client.world);
     assert_eq!(client.world.alive_count(), 0);
-    assert!(
-        client
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .peer_ready(other)
-    );
+    assert!(client.world.resource::<EcsIrReplicationStatus>().peer_ready(other));
 }
 
 fn waiting(peer: u64, payload: Vec<u8>) -> WaitingBatch {

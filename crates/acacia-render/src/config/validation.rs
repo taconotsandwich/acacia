@@ -9,9 +9,7 @@ const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRendererAsset2D";
 const ABSTRACT_RENDERER_ASSET_TYPE: &str = "AcaciaRendererAsset";
 
 fn short_asset_type(asset_type: &str) -> &str {
-    asset_type
-        .strip_prefix("Acacia.Engine.")
-        .unwrap_or(asset_type)
+    asset_type.strip_prefix("Acacia.Engine.").unwrap_or(asset_type)
 }
 
 pub fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), String> {
@@ -20,10 +18,9 @@ pub fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), Strin
     };
     match short_asset_type(asset_type) {
         RENDERER_3D_ASSET_TYPE | RENDERER_2D_ASSET_TYPE => Ok(()),
-        ABSTRACT_RENDERER_ASSET_TYPE => Err(
-            "AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D"
-                .to_string(),
-        ),
+        ABSTRACT_RENDERER_ASSET_TYPE => {
+            Err("AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D".to_string())
+        }
         other => Err(format!(
             "unsupported renderer asset type \"{other}\"; expected AcaciaRendererAsset3D or AcaciaRendererAsset2D"
         )),
@@ -124,11 +121,7 @@ pub fn validate_authored_pipeline_order(config: &PipelineConfig) -> Result<(), S
     Ok(())
 }
 
-fn require_feature_before(
-    config: &PipelineConfig,
-    before: &str,
-    after: &str,
-) -> Result<(), String> {
+fn require_feature_before(config: &PipelineConfig, before: &str, after: &str) -> Result<(), String> {
     let before_index = config
         .features
         .iter()
@@ -146,9 +139,7 @@ fn require_feature_before(
     Ok(())
 }
 
-pub fn render_target_settings_from_config(
-    config: &RenderTargetConfig,
-) -> Result<RenderTargetSettings, String> {
+pub fn render_target_settings_from_config(config: &RenderTargetConfig) -> Result<RenderTargetSettings, String> {
     let defaults = RenderTargetSettings::default();
     let render_scale = config.render_scale.unwrap_or(defaults.render_scale);
     if !render_scale.is_finite() || render_scale <= 0.0 {
@@ -173,9 +164,7 @@ pub fn render_target_settings_from_config(
             Some(value @ (1 | 2 | 4 | 8)) => value,
             None => 1,
             Some(value) => {
-                return Err(format!(
-                    "render_target.sample_count must be 1, 2, 4, or 8, got {value}"
-                ));
+                return Err(format!("render_target.sample_count must be 1, 2, 4, or 8, got {value}"));
             }
         },
     })
@@ -205,8 +194,6 @@ fn parse_depth_format(value: &str) -> Result<TextureFormat, String> {
         "depth32_float" => Ok(TextureFormat::Depth32Float),
         "depth24_plus" => Ok(TextureFormat::Depth24Plus),
         "depth24_plus_stencil8" => Ok(TextureFormat::Depth24PlusStencil8),
-        _ => Err(format!(
-            "unsupported render_target.depth_format: \"{value}\""
-        )),
+        _ => Err(format!("unsupported render_target.depth_format: \"{value}\"")),
     }
 }

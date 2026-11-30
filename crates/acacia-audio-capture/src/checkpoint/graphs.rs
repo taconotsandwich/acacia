@@ -54,11 +54,9 @@ pub(super) fn restore(state: &mut RecordedMixerState, mut bytes: &[u8]) -> bool 
         let RecordedSource::Graph { graph, replacement } = &mut saved.playback.source else {
             continue;
         };
-        for graph in std::iter::once(graph.as_mut()).chain(
-            replacement
-                .iter_mut()
-                .map(|replacement| replacement.graph.as_mut()),
-        ) {
+        for graph in
+            std::iter::once(graph.as_mut()).chain(replacement.iter_mut().map(|replacement| replacement.graph.as_mut()))
+        {
             let Some(history) = &mut graph.history else {
                 return false;
             };
@@ -66,9 +64,8 @@ pub(super) fn restore(state: &mut RecordedMixerState, mut bytes: &[u8]) -> bool 
                 return false;
             }
             let id = u64::from_le_bytes(bytes[..8].try_into().expect("checked header"));
-            let Ok(length) = usize::try_from(u64::from_le_bytes(
-                bytes[8..16].try_into().expect("checked header"),
-            )) else {
+            let Ok(length) = usize::try_from(u64::from_le_bytes(bytes[8..16].try_into().expect("checked header")))
+            else {
                 return false;
             };
             bytes = &bytes[16..];

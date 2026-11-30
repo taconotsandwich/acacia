@@ -44,24 +44,17 @@ fn changing_lookahead_and_processing_reuses_admitted_history() {
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX).unwrap();
     let mut effect = MultibandDynamics::new(512, 2, 48_000, &memory).unwrap();
     let bytes = memory.usage(None).reserved_bytes;
     assert!(bytes >= 481 * 2 * 3 * 4);
-    memory
-        .set_limit(Some(AudioMemoryCategory::Dsp), bytes)
-        .unwrap();
+    memory.set_limit(Some(AudioMemoryCategory::Dsp), bytes).unwrap();
     let mut output = [0.125; 64];
     let operations = measure_memory_operations(|| {
         for delay in [0.0, 1.0, 5.0, 10.0, 0.0] {
             assert!(effect.set_param(MultibandDynamics::LOOKAHEAD_MS, delay.into()));
             effect.process(&mut output, 32, 2, 48_000, None);
-            assert_eq!(
-                effect.latency_frames(),
-                super::super::frames_for_ms(delay, 48_000)
-            );
+            assert_eq!(effect.latency_frames(), super::super::frames_for_ms(delay, 48_000));
         }
         effect.reset();
     });
@@ -86,11 +79,7 @@ fn lookahead_snapshot_restores_pending_audio_and_rejects_damage_atomically() {
     assert_eq!(actual, expected);
     assert!(actual.iter().any(|value| value.abs() > 0.01));
     let before = save(&restored);
-    assert!(
-        restored
-            .restore_snapshot(&bytes[..bytes.len() - 1])
-            .is_err()
-    );
+    assert!(restored.restore_snapshot(&bytes[..bytes.len() - 1]).is_err());
     assert_eq!(save(&restored), before);
     let mut wrong_format = effect(1, 1000, 10.0);
     assert!(wrong_format.restore_snapshot(&bytes).is_err());
@@ -100,14 +89,9 @@ fn lookahead_snapshot_restores_pending_audio_and_rejects_damage_atomically() {
 fn authored_lookahead_uses_the_same_parameter_and_latency_contract() {
     let config: super::super::DspEffectConfig =
         toml::from_str("type = 'MultibandDynamics'\nlookahead_ms = 3.0").unwrap();
-    let effect = config
-        .build(64, 2, 48_000, &AudioMemory::default())
-        .unwrap();
+    let effect = config.build(64, 2, 48_000, &AudioMemory::default()).unwrap();
     assert_eq!(
-        effect
-            .param(MultibandDynamics::LOOKAHEAD_MS)
-            .unwrap()
-            .float(),
+        effect.param(MultibandDynamics::LOOKAHEAD_MS).unwrap().float(),
         Some(3.0)
     );
     assert_eq!(effect.latency_frames(), 144);
@@ -133,17 +117,10 @@ fn lookahead_reduces_the_attack_transient_before_the_program_reaches_the_output(
     let mut with_delay = signal;
     immediate.process(&mut without_delay, 1440, 1, rate, None);
     delayed.process(&mut with_delay, 1440, 1, rate, None);
-    let peak = |samples: &[f32]| {
-        samples
-            .iter()
-            .fold(0.0f32, |peak, sample| peak.max(sample.abs()))
-    };
+    let peak = |samples: &[f32]| samples.iter().fold(0.0f32, |peak, sample| peak.max(sample.abs()));
     let early = peak(&without_delay[..240]);
     let anticipated = peak(&with_delay[480..720]);
-    assert!(
-        early > 0.1,
-        "uncompressed attack must be observable: {early}"
-    );
+    assert!(early > 0.1, "uncompressed attack must be observable: {early}");
     assert!(
         anticipated < early * 0.8,
         "lookahead attack {anticipated}, immediate attack {early}"
@@ -168,11 +145,7 @@ fn fast_release_does_not_let_a_delayed_impulse_escape_compression() {
     let mut output = input;
     immediate.process(&mut input, 1440, 1, 48_000, None);
     delayed.process(&mut output, 1440, 1, 48_000, None);
-    let peak = |samples: &[f32]| {
-        samples
-            .iter()
-            .fold(0.0f32, |peak, sample| peak.max(sample.abs()))
-    };
+    let peak = |samples: &[f32]| samples.iter().fold(0.0f32, |peak, sample| peak.max(sample.abs()));
     assert!(peak(&input) < 0.3);
     assert!(
         peak(&output) <= peak(&input) * 1.1,

@@ -83,11 +83,7 @@ impl MountedUiInstance {
         let generation = if (node as usize) < self.authored_children.len() {
             self.generation
         } else if let Some((view, item)) = self.projected_item(node) {
-            self.collections
-                .projection(view)
-                .expect("projected view")
-                .items[item]
-                .generation
+            self.collections.projection(view).expect("projected view").items[item].generation
         } else {
             return UiElementId::NONE;
         };
@@ -103,9 +99,7 @@ impl MountedUiInstance {
         if u64::from(node) < self.slot_capacity {
             return Some(self.slot_base + u64::from(node));
         }
-        let at = self
-            .slot_extra
-            .partition_point(|segment| segment.first_node <= node);
+        let at = self.slot_extra.partition_point(|segment| segment.first_node <= node);
         let segment = self.slot_extra.get(at.checked_sub(1)?)?;
         (u64::from(node - segment.first_node) < segment.capacity)
             .then(|| segment.base + u64::from(node - segment.first_node))
@@ -130,9 +124,7 @@ impl MountedUiInstance {
         {
             return Some(offset as u32);
         }
-        let at = self
-            .slot_extra
-            .partition_point(|segment| segment.base <= id.slot);
+        let at = self.slot_extra.partition_point(|segment| segment.base <= id.slot);
         let segment = self.slot_extra.get(at.checked_sub(1)?)?;
         let offset = id.slot - segment.base;
         (offset < segment.capacity).then(|| segment.first_node + offset as u32)
@@ -165,12 +157,9 @@ impl MountedUiInstance {
         self.style_dirty_stack
             .reserve(node_count.saturating_sub(self.style_dirty_stack.len()));
         self.placements.reserve(node_count);
-        let covered = self
-            .slot_extra
-            .last()
-            .map_or(self.slot_capacity, |segment| {
-                u64::from(segment.first_node) + segment.capacity
-            });
+        let covered = self.slot_extra.last().map_or(self.slot_capacity, |segment| {
+            u64::from(segment.first_node) + segment.capacity
+        });
         let node_count = node_count as u64;
         if node_count <= covered {
             return;
@@ -198,8 +187,7 @@ impl MountedUiInstance {
     /// Identity of the element the document addresses as `authored_id`, by its
     /// `data-acacia-id` or its `id`.
     pub fn element_handle(&self, authored_id: &str) -> Option<UiElementId> {
-        self.find_authored_node(authored_id)
-            .map(|node| self.identify(node))
+        self.find_authored_node(authored_id).map(|node| self.identify(node))
     }
 
     /// Address a template-local element within one keyed record of a view.
@@ -210,19 +198,14 @@ impl MountedUiInstance {
         authored_id: &str,
     ) -> Option<UiElementId> {
         let element = self.resolve(view).ok()?;
-        let element =
-            crate::systems::controls::select::popup(self.view(), element).unwrap_or(element);
-        let index = self
-            .collection_views
-            .iter()
-            .position(|view| view.element == element)?;
+        let element = crate::systems::controls::select::popup(self.view(), element).unwrap_or(element);
+        let index = self.collection_views.iter().position(|view| view.element == element)?;
         let projection = self.collections.projection(index)?;
         let item = &projection.items[projection.item_of(key)?];
         (item.root..item.root + item.length)
             .find(|&node| {
                 let node = &self.dom.nodes[node as usize];
-                node.local_id.as_deref() == Some(authored_id)
-                    || node.id.as_deref() == Some(authored_id)
+                node.local_id.as_deref() == Some(authored_id) || node.id.as_deref() == Some(authored_id)
             })
             .map(|node| self.identify(node))
     }
@@ -231,10 +214,7 @@ impl MountedUiInstance {
     pub fn find_authored_node(&self, authored_id: &str) -> Option<u32> {
         self.dom.nodes[..self.authored_children.len()]
             .iter()
-            .position(|node| {
-                node.local_id.as_deref() == Some(authored_id)
-                    || node.id.as_deref() == Some(authored_id)
-            })
+            .position(|node| node.local_id.as_deref() == Some(authored_id) || node.id.as_deref() == Some(authored_id))
             .map(|index| index as u32)
     }
 
@@ -245,10 +225,7 @@ impl MountedUiInstance {
     /// exactly as a lookup finds it.
     pub fn authored_handles(&self) -> HashMap<String, UiElementId> {
         let mut handles = HashMap::new();
-        for (index, node) in self.dom.nodes[..self.authored_children.len()]
-            .iter()
-            .enumerate()
-        {
+        for (index, node) in self.dom.nodes[..self.authored_children.len()].iter().enumerate() {
             for name in [&node.local_id, &node.id].into_iter().flatten() {
                 if !handles.contains_key(name.as_str()) {
                     handles.insert(name.clone(), self.identify(index as u32));
@@ -263,8 +240,7 @@ impl MountedUiInstance {
             let item = &self.collections.projection(view)?.items[item];
             return (item.root..item.root + item.length).find(|&node| {
                 let node = &self.dom.nodes[node as usize];
-                node.local_id.as_deref() == Some(authored_id)
-                    || node.id.as_deref() == Some(authored_id)
+                node.local_id.as_deref() == Some(authored_id) || node.id.as_deref() == Some(authored_id)
             });
         }
         self.find_authored_node(authored_id)

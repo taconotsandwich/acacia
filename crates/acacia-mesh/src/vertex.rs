@@ -1,9 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use serde::{Deserialize, Serialize};
 
-use acacia_gpu::api::{
-    VertexAttribute, VertexBufferLayout, VertexFormat as GpuVertexFormat, VertexStepMode,
-};
+use acacia_gpu::api::{VertexAttribute, VertexBufferLayout, VertexFormat as GpuVertexFormat, VertexStepMode};
 
 use crate::Mesh;
 
@@ -137,11 +135,7 @@ impl Mesh {
                     position: positions[index],
                     normal: normals[index],
                     uv: uvs[index],
-                    color: self
-                        .colors
-                        .get(index)
-                        .copied()
-                        .unwrap_or([1.0, 1.0, 1.0, 1.0]),
+                    color: self.colors.get(index).copied().unwrap_or([1.0, 1.0, 1.0, 1.0]),
                     tangent: orthonormalize_tangent(normals[index], tangent),
                     lightmap_uv: self
                         .lightmap_uvs()
@@ -199,15 +193,8 @@ pub fn generate_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]
         .collect()
 }
 
-fn accumulate_face_normal(
-    accum: &mut [[f32; 3]],
-    positions: &[[f32; 3]],
-    i0: usize,
-    i1: usize,
-    i2: usize,
-) {
-    let (Some(p0), Some(p1), Some(p2)) = (positions.get(i0), positions.get(i1), positions.get(i2))
-    else {
+fn accumulate_face_normal(accum: &mut [[f32; 3]], positions: &[[f32; 3]], i0: usize, i1: usize, i2: usize) {
+    let (Some(p0), Some(p1), Some(p2)) = (positions.get(i0), positions.get(i1), positions.get(i2)) else {
         return;
     };
     let face = cross3(sub3(*p1, *p0), sub3(*p2, *p0));
@@ -230,15 +217,7 @@ pub fn generate_tangents(
     let mut bitangents = vec![[0.0_f32; 3]; positions.len()];
     if indices.is_empty() {
         for i0 in (0..positions.len().saturating_sub(2)).step_by(3) {
-            accumulate_tangent(
-                &mut tangents,
-                &mut bitangents,
-                positions,
-                uvs,
-                i0,
-                i0 + 1,
-                i0 + 2,
-            );
+            accumulate_tangent(&mut tangents, &mut bitangents, positions, uvs, i0, i0 + 1, i0 + 2);
         }
     } else {
         for triangle in indices.as_chunks::<3>().0 {

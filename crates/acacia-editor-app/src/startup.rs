@@ -28,25 +28,15 @@ pub fn install(app: &mut acacia_app::App, startup: EditorStartup) {
 }
 
 fn report_ready(world: &mut World) {
-    let mounted = world
-        .resource::<UiDocumentStore>()
-        .iter()
-        .any(|(entity, document)| {
-            world
-                .get_component::<UICanvas>(*entity)
-                .is_some_and(|canvas| {
-                    canvas.target_window == PRIMARY_WINDOW_ID
-                        && document
-                            .element_handle("status-context")
-                            .is_some_and(|title| {
-                                acacia_ui_mount::presentation_text(document, title)
-                                    .is_ok_and(|text| !text.is_empty())
-                            })
+    let mounted = world.resource::<UiDocumentStore>().iter().any(|(entity, document)| {
+        world.get_component::<UICanvas>(*entity).is_some_and(|canvas| {
+            canvas.target_window == PRIMARY_WINDOW_ID
+                && document.element_handle("status-context").is_some_and(|title| {
+                    acacia_ui_mount::presentation_text(document, title).is_ok_and(|text| !text.is_empty())
                 })
-        });
+        })
+    });
     if mounted {
-        world
-            .resource::<EditorStartup>()
-            .report(StartupStatus::Ready);
+        world.resource::<EditorStartup>().report(StartupStatus::Ready);
     }
 }

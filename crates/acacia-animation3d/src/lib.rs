@@ -73,23 +73,20 @@ pub mod node_descriptors;
 // Re-exports (only types that exist so far; expanded as batches complete)
 #[cfg(feature = "runtime")]
 pub use clip::{
-    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, ClipTrackStorage,
-    ClipTracks, LoopMode, RootMotionErrorBounds, TransformErrorBounds,
+    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, ClipTrackStorage, ClipTracks, LoopMode,
+    RootMotionErrorBounds, TransformErrorBounds,
 };
 #[cfg(feature = "runtime")]
 pub use clip_source::{
-    ClipSampleError, ClipSamplingScratch, ClipSource, ClipStreamingBudget, ClipStreamingStats,
-    LoadedClipSource,
+    ClipSampleError, ClipSamplingScratch, ClipSource, ClipStreamingBudget, ClipStreamingStats, LoadedClipSource,
 };
 #[cfg(feature = "runtime")]
-pub use components::{
-    AnimationStateError, Animator3D, AnimatorState, SkinRef, TransformAnimationTarget3D,
-};
+pub use components::{AnimationStateError, Animator3D, AnimatorState, SkinRef, TransformAnimationTarget3D};
 pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
 #[cfg(feature = "runtime")]
 pub use debug::{
-    AnimatorDebug3D, AnimatorDebugSnapshot, MotionCandidateDebug, MotionMatchDebug,
-    MotionQueryDebug, PlaybackChannelDebug, TransitionDebug,
+    AnimatorDebug3D, AnimatorDebugSnapshot, MotionCandidateDebug, MotionMatchDebug, MotionQueryDebug,
+    PlaybackChannelDebug, TransitionDebug,
 };
 #[cfg(feature = "runtime")]
 pub use graph::lod::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};
@@ -101,9 +98,8 @@ pub use lod_mode::AnimationLodMode;
 pub use montage::{MontagePlayOptions, MontageSectionError, SlotReplacement};
 #[cfg(feature = "runtime")]
 pub use morph::{
-    MorphTarget, MorphTargetData, MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights,
-    ScriptedMorphWeights, morph_binding_signature, parse_scoped_morph_target_name,
-    scoped_morph_target_name,
+    MorphTarget, MorphTargetData, MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights, ScriptedMorphWeights,
+    morph_binding_signature, parse_scoped_morph_target_name, scoped_morph_target_name,
 };
 #[cfg(feature = "runtime-render")]
 pub use plugin::AnimationPlugin3D;
@@ -111,9 +107,8 @@ pub use plugin::AnimationPlugin3D;
 pub use pose::{BoneMask, PoseArena, PoseBuffer};
 #[cfg(feature = "runtime")]
 pub use retarget::{
-    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError,
-    RetargetGoal, RetargetGoalSpace, RetargetMap, RetargetMapDescriptor, RetargetRootMotion,
-    RetargetTranslation, UnmappedBonePolicy,
+    BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError, RetargetGoal, RetargetGoalSpace,
+    RetargetMap, RetargetMapDescriptor, RetargetRootMotion, RetargetTranslation, UnmappedBonePolicy,
 };
 #[cfg(feature = "runtime")]
 pub use runtime_plugin::AnimationRuntimePlugin;

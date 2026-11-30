@@ -4,9 +4,8 @@ use std::sync::Arc;
 
 use acacia_ecs::Resource;
 use acacia_rhi::{
-    AdapterInfo, AdapterRequest, AdapterSelection, BackendId, DeviceClass, DeviceDescriptor,
-    DevicePreference, Fact, GraphicsRequirements, OpenedDevice, RhiBackendFactory,
-    SharedSurfaceTarget,
+    AdapterInfo, AdapterRequest, AdapterSelection, BackendId, DeviceClass, DeviceDescriptor, DevicePreference, Fact,
+    GraphicsRequirements, OpenedDevice, RhiBackendFactory, SharedSurfaceTarget,
 };
 
 use crate::GpuError;
@@ -33,11 +32,7 @@ impl Default for GraphicsBackendPreference {
     fn default() -> Self {
         if cfg!(any(
             feature = "wgpu",
-            not(any(
-                target_os = "macos",
-                target_os = "linux",
-                target_os = "windows"
-            ))
+            not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
         )) {
             Self::Wgpu
         } else {
@@ -106,10 +101,7 @@ impl std::fmt::Debug for BackendProvider {
 }
 
 impl BackendProvider {
-    pub(crate) fn new(
-        name: impl Into<String>,
-        factory: Arc<dyn RhiBackendFactory>,
-    ) -> Result<Self, GpuError> {
+    pub(crate) fn new(name: impl Into<String>, factory: Arc<dyn RhiBackendFactory>) -> Result<Self, GpuError> {
         let name = name.into();
         if name.is_empty()
             || !name
@@ -147,10 +139,7 @@ impl BackendProvider {
     fn native() -> Result<Self, GpuError> {
         #[cfg(target_os = "macos")]
         {
-            Self::new(
-                "metal",
-                Arc::new(acacia_rhi_metal::MetalBackendFactory::new()),
-            )
+            Self::new("metal", Arc::new(acacia_rhi_metal::MetalBackendFactory::new()))
         }
         #[cfg(any(target_os = "linux", target_os = "windows"))]
         {
@@ -273,11 +262,9 @@ impl fmt::Display for SelectionOutcome {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EnumerationFailed(reason) => write!(formatter, "enumeration failed: {reason}"),
-            Self::BackendIdentityMismatch { reported } => write!(
-                formatter,
-                "adapter reported backend ID {:#x}",
-                reported.get()
-            ),
+            Self::BackendIdentityMismatch { reported } => {
+                write!(formatter, "adapter reported backend ID {:#x}", reported.get())
+            }
             Self::RejectedBySoftwarePolicy => formatter.write_str("rejected by software policy"),
             Self::MissingRequirements => formatter.write_str("missing required capabilities"),
             Self::OpenFailed(reason) => write!(formatter, "device open failed: {reason}"),
@@ -314,11 +301,7 @@ impl fmt::Display for SelectionFailure {
             }
             write!(formatter, "{}", attempt.backend.name)?;
             if let Some(adapter) = &attempt.adapter {
-                write!(
-                    formatter,
-                    "[{}] '{}'",
-                    adapter.backend_adapter_index, adapter.name
-                )?;
+                write!(formatter, "[{}] '{}'", adapter.backend_adapter_index, adapter.name)?;
             }
             write!(formatter, ": {}", attempt.outcome)?;
         }
@@ -349,11 +332,7 @@ fn rejection_reason(
     None
 }
 
-fn compare_candidates(
-    left: &AdapterInfo,
-    right: &AdapterInfo,
-    selection: AdapterSelection,
-) -> Ordering {
+fn compare_candidates(left: &AdapterInfo, right: &AdapterInfo, selection: AdapterSelection) -> Ordering {
     candidate_rank(left, selection)
         .cmp(&candidate_rank(right, selection))
         .then_with(|| left.backend_adapter_index.cmp(&right.backend_adapter_index))
@@ -370,9 +349,7 @@ fn candidate_rank(adapter: &AdapterInfo, selection: AdapterSelection) -> (u8, u8
     };
     let class = match selection.preference {
         DevicePreference::Efficiency => efficiency_rank(adapter.device_class),
-        DevicePreference::Auto | DevicePreference::Performance => {
-            performance_rank(adapter.device_class)
-        }
+        DevicePreference::Auto | DevicePreference::Performance => performance_rank(adapter.device_class),
     };
     let fact_quality = match &adapter.address_space {
         Fact::Exact(_) => 0,

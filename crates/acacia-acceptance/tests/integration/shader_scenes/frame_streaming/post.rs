@@ -5,14 +5,13 @@ use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureHandle, TexturePool};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{
-    AntiAliasingFeature, BloomFeature, ColorGradingFeature, HiZBuildFeature, SsaoFeature,
-    SsrFeature, TonemapFeature, VolumetricFeature,
+    AntiAliasingFeature, BloomFeature, ColorGradingFeature, HiZBuildFeature, SsaoFeature, SsrFeature, TonemapFeature,
+    VolumetricFeature,
 };
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    CurrentViewHistory, FrameTargetKind, RenderTargetSettings, ViewHistoryStore, ViewKey,
-    ViewShape, ViewTarget,
+    CurrentViewHistory, FrameTargetKind, RenderTargetSettings, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
@@ -35,14 +34,8 @@ const NO_LIGHTS: [u8; 16] = [0; 16];
 fn post_world(gpu: &GpuDevice) -> World {
     let shaders = build_shader_library(
         &[
-            (
-                "acacia-post",
-                acacia_post::shader_registry::SHARED_VARIANT_SETS,
-            ),
-            (
-                "acacia-post/post3d",
-                acacia_post::shader_registry::POST3D_VARIANT_SETS,
-            ),
+            ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
+            ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
         ],
         &[shader_backend(gpu)],
     )
@@ -153,10 +146,6 @@ fn still_frames_write_no_post_parameters() {
     assert!(written[0].total().0 >= 14, "{written:?}");
     // From then on the parameters do not change, so only the scene writes.
     for (index, frame) in written.iter().enumerate().skip(STILL_FROM) {
-        assert_eq!(
-            frame.total(),
-            (1, NO_LIGHTS.len() as u64),
-            "frame {index}: {written:?}"
-        );
+        assert_eq!(frame.total(), (1, NO_LIGHTS.len() as u64), "frame {index}: {written:?}");
     }
 }

@@ -20,10 +20,7 @@ fn tilemap(bounds: RectInt) -> Tilemap2D {
 #[test]
 fn new_tilemap_starts_fully_invalidated() {
     let map = tilemap(rect(0, 0, 64, 64));
-    assert_eq!(
-        map.collision_invalidation_since(0),
-        TilemapCollisionInvalidation::All
-    );
+    assert_eq!(map.collision_invalidation_since(0), TilemapCollisionInvalidation::All);
 }
 
 #[test]
@@ -33,8 +30,7 @@ fn tile_mutations_mark_only_their_fixed_chunks() {
 
     map.set_tile(IVec2::new(63, 63), TileCell::new(1)).unwrap();
     map.set_tile(IVec2::new(64, 63), TileCell::new(1)).unwrap();
-    map.set_tile(IVec2::new(191, 127), TileCell::new(1))
-        .unwrap();
+    map.set_tile(IVec2::new(191, 127), TileCell::new(1)).unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),
@@ -73,12 +69,7 @@ fn projection_and_bulk_data_changes_invalidate_all() {
     map.apply_tile_data(
         &TileData::new(
             rect(0, 0, 2, 2),
-            vec![
-                TileCell::new(0),
-                TileCell::EMPTY,
-                TileCell::new(0),
-                TileCell::EMPTY,
-            ],
+            vec![TileCell::new(0), TileCell::EMPTY, TileCell::new(0), TileCell::EMPTY],
         )
         .unwrap(),
     );
@@ -120,8 +111,7 @@ fn chunks_count_from_the_bounds_min() {
     let mut map = tilemap(rect(-64, -64, 128, 128));
     let observed = map.revision();
 
-    map.set_tile(IVec2::new(-64, -64), TileCell::new(1))
-        .unwrap();
+    map.set_tile(IVec2::new(-64, -64), TileCell::new(1)).unwrap();
     map.set_tile(IVec2::new(0, 0), TileCell::new(1)).unwrap();
 
     assert_eq!(

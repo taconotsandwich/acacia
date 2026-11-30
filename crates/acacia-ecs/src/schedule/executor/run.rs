@@ -23,8 +23,7 @@ impl PhaseExecutor {
         }
 
         let graph = self.graph.as_ref().expect("phase executor not initialized");
-        let nested_single_worker =
-            rayon::current_thread_index().is_some() && rayon::current_num_threads() == 1;
+        let nested_single_worker = rayon::current_thread_index().is_some() && rayon::current_num_threads() == 1;
         if graph.is_serial() || nested_single_worker {
             return self.run_sequential_graph::<PROFILED>(world);
         }
@@ -73,10 +72,7 @@ fn current_thread() -> usize {
     }
 }
 
-pub(super) fn run_native_node<const PROFILED: bool>(
-    node: &ExecutionNode,
-    cell: WorldAccess<'_>,
-) -> Option<NodeTiming> {
+pub(super) fn run_native_node<const PROFILED: bool>(node: &ExecutionNode, cell: WorldAccess<'_>) -> Option<NodeTiming> {
     debug_assert_eq!(node.access_mode, AccessMode::Declared);
     let mut runner = lock_runner(node);
     let NodeRunner::Native(entry) = &mut *runner else {
@@ -94,10 +90,7 @@ pub(super) fn run_native_node<const PROFILED: bool>(
     })
 }
 
-pub(super) fn run_world_node<const PROFILED: bool>(
-    node: &ExecutionNode,
-    world: &mut World,
-) -> Option<NodeTiming> {
+pub(super) fn run_world_node<const PROFILED: bool>(node: &ExecutionNode, world: &mut World) -> Option<NodeTiming> {
     debug_assert_eq!(node.access_mode, AccessMode::WorldExclusive);
     let mut runner = lock_runner(node);
     let NodeRunner::World(name, system) = &mut *runner else {
@@ -113,12 +106,7 @@ pub(super) fn run_world_node<const PROFILED: bool>(
     })
 }
 
-pub(super) fn flush_commands_range(
-    nodes: &[ExecutionNode],
-    world: &mut World,
-    start: usize,
-    end: usize,
-) {
+pub(super) fn flush_commands_range(nodes: &[ExecutionNode], world: &mut World, start: usize, end: usize) {
     let mut flush_indices: Vec<usize> = (start..end)
         .filter(|&index| nodes[index].access_mode == AccessMode::Declared)
         .collect();

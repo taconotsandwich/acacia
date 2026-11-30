@@ -17,12 +17,7 @@ impl ViewportRenderer {
         self.scale_factor
     }
 
-    pub fn set_screen_camera_preview_target(
-        &mut self,
-        width: u32,
-        height: u32,
-        scale_factor: f64,
-    ) -> bool {
+    pub fn set_screen_camera_preview_target(&mut self, width: u32, height: u32, scale_factor: f64) -> bool {
         let target = ScreenCameraPreviewTarget::new(width, height, scale_factor);
         let changed = self.screen_camera_preview_target != Some(target);
         self.screen_camera_preview_target = Some(target);
@@ -75,9 +70,8 @@ impl ViewportRenderer {
         self.width = width;
         self.height = height;
         self.target = create_frame_target(&mut self.app.world, width, height);
-        self.last_frame =
-            contain_rgba_nearest(&previous, previous_width, previous_height, width, height)
-                .unwrap_or_else(|| opaque_black(width, height));
+        self.last_frame = contain_rgba_nearest(&previous, previous_width, previous_height, width, height)
+            .unwrap_or_else(|| opaque_black(width, height));
         self.pending_readback = None;
     }
 }

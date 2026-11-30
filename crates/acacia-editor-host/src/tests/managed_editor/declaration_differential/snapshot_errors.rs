@@ -2,9 +2,7 @@ use super::*;
 
 #[test]
 fn startup_snapshot_readers_preserve_the_managed_failure_code() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     managed_editor_dir();
     shutdown_startup_session().unwrap();
 

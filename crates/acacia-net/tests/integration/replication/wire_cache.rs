@@ -42,10 +42,7 @@ fn replication_wire_rejects_oversize_vec_header() {
     //
     // Sanity-check the original length header before tampering.
     const ENTRIES_LEN_OFFSET: usize = 5;
-    assert_eq!(
-        bytes[ENTRIES_LEN_OFFSET], 1,
-        "wire format moved; update this test"
-    );
+    assert_eq!(bytes[ENTRIES_LEN_OFFSET], 1, "wire format moved; update this test");
 
     // Overwrite the length header with a wildly oversized value. 1e6 entries
     // at ~32 bytes each would be ~32 MiB of pre-allocation, well past
@@ -66,8 +63,8 @@ fn replication_wire_rejects_oversize_vec_header() {
         "tampered buffer should still be tiny; got {}",
         bytes.len()
     );
-    let err = decode_bounded::<ReplicationMessage>(&bytes)
-        .expect_err("crafted oversize Vec header must fail to deserialize");
+    let err =
+        decode_bounded::<ReplicationMessage>(&bytes).expect_err("crafted oversize Vec header must fail to deserialize");
     // The error should surface as a Codec error. We do not pin the postcard
     // error string; the contract is that decoding fails instead of allocating
     // space for 1e6 entries.
@@ -99,20 +96,12 @@ fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
     // Establish the connection so the server-side delta build sees a
     // connection to ship to. Without a connection, `net_sync_server`
     // bails before reaching the cache path.
-    client
-        .world
-        .resource::<NetworkSession>()
-        .connect(addr(7300))
-        .unwrap();
+    client.world.resource::<NetworkSession>().connect(addr(7300)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s
-                .world
-                .resource::<NetworkSession>()
-                .connections()
-                .is_empty(),
+            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
             50,
         ),
         "server never observed client connection"

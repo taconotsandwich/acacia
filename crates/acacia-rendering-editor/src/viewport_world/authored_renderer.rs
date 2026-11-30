@@ -61,8 +61,8 @@ pub fn compile_project_renderer(project_root: &Path) -> Result<Option<PipelineCo
 /// without the 3D one. Mirrors acacia-build's `build_is_2d_only` so the editor's
 /// renderer selection matches the pipeline a player would assemble.
 fn project_is_2d_only(project_root: &Path) -> Result<bool, String> {
-    let manifest = ProjectManifest::load(project_root)
-        .map_err(|error| format!("failed to load project manifest: {error}"))?;
+    let manifest =
+        ProjectManifest::load(project_root).map_err(|error| format!("failed to load project manifest: {error}"))?;
     let packages = manifest
         .resolve_engine_packages()
         .map_err(|error| format!("failed to resolve project packages: {error}"))?;
@@ -71,11 +71,7 @@ fn project_is_2d_only(project_root: &Path) -> Result<bool, String> {
 
 /// Resolve an asset reference (an asset-id string) through the project registry
 /// to its `.acaciadata` file and parse it into a value table for the compiler.
-fn resolve_asset_table(
-    registry: &AssetRegistry,
-    project_root: &Path,
-    reference: &str,
-) -> Result<Table, String> {
+fn resolve_asset_table(registry: &AssetRegistry, project_root: &Path, reference: &str) -> Result<Table, String> {
     let id = reference
         .parse::<AssetId>()
         .map_err(|_| format!("renderer asset reference '{reference}' is not a valid asset id"))?;
@@ -86,7 +82,6 @@ fn resolve_asset_table(
 }
 
 fn read_data_table(path: &Path) -> Result<Table, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
+    let text = std::fs::read_to_string(path).map_err(|error| format!("failed to read {}: {error}", path.display()))?;
     toml::from_str(&text).map_err(|error| format!("failed to parse {}: {error}", path.display()))
 }

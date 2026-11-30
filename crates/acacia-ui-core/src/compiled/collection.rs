@@ -67,14 +67,8 @@ impl CompiledItemSource {
     pub fn supplies(self, target: CompiledBindingKind) -> bool {
         match self {
             Self::Field(_) => true,
-            Self::Key => matches!(
-                target,
-                CompiledBindingKind::CollectionKey | CompiledBindingKind::Text
-            ),
-            Self::Index => matches!(
-                target,
-                CompiledBindingKind::Integer | CompiledBindingKind::Text
-            ),
+            Self::Key => matches!(target, CompiledBindingKind::CollectionKey | CompiledBindingKind::Text),
+            Self::Index => matches!(target, CompiledBindingKind::Integer | CompiledBindingKind::Text),
         }
     }
 }

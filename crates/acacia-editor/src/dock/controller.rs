@@ -1,8 +1,6 @@
 use std::{collections::HashMap, path::PathBuf};
 
-use crate::panels::{
-    ASSET_PREVIEW, GAME_VIEW, PROFILER, PanelAvailability, PanelRole, VIEWPORT, WORLD_HIERARCHY,
-};
+use crate::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER, PanelAvailability, PanelRole, VIEWPORT, WORLD_HIERARCHY};
 use acacia_paths::AcaciaPaths;
 
 use super::model::DockTree;

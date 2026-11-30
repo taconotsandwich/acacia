@@ -11,9 +11,8 @@ mod scripted;
 use std::sync::Arc;
 
 use acacia_video::{
-    BackendId, BackendRegistry, DecodeBackend, DecodeOptions, DecodeRequest, FramePayload,
-    MemorySource, Unsupported, VideoAudioMetadata, VideoCodec, VideoContainer, VideoDecoder,
-    VideoError, VideoFrame, VideoSource, Yuv420Planes,
+    BackendId, BackendRegistry, DecodeBackend, DecodeOptions, DecodeRequest, FramePayload, MemorySource, Unsupported,
+    VideoAudioMetadata, VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame, VideoSource, Yuv420Planes,
 };
 
 use super::{ConformanceFixture, record_rav1d_reference};
@@ -105,10 +104,7 @@ fn hardware_registry(hardware: Script, software: Script) -> BackendRegistry {
 /// different rules.
 fn scripted_registry(id: BackendId, hardware: Script, software: Script) -> BackendRegistry {
     BackendRegistry::new(vec![
-        Arc::new(ScriptedBackend {
-            id,
-            script: hardware,
-        }) as Arc<dyn DecodeBackend>,
+        Arc::new(ScriptedBackend { id, script: hardware }) as Arc<dyn DecodeBackend>,
         terminal(software),
     ])
     .expect("the scripted two-backend registry is valid")

@@ -6,15 +6,9 @@ use crate::lighting::direct::scene::{Config, LitScene, shader_library};
 use crate::lighting::indirect::reflection_assets::{ProbeAsset, packed_probes, solid};
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D};
-use acacia_gpu::api::{
-    BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo,
-};
-use acacia_gpu::{
-    BufferUsages, Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect,
-};
-use acacia_material::{
-    DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature,
-};
+use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
+use acacia_gpu::{BufferUsages, Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect};
+use acacia_material::{DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsrConfig, SsrTemporalState};
 use acacia_render::{FrameTarget, RenderTargetSettings, RenderingPath, ViewHistoryStore};
@@ -200,11 +194,7 @@ impl HitScene {
         );
         let probes = packed_probes(&mut scene, vec![solid(Vec3::X * 4.0)], false);
         let frame = scene.render();
-        scene
-            .world_mut()
-            .resource::<FrameTarget>()
-            .render_result()
-            .unwrap();
+        scene.world_mut().resource::<FrameTarget>().render_result().unwrap();
         let fallback = physical_center(&frame);
         assert!(
             fallback.x > 0.2 && fallback.y < 0.01 && fallback.z < 0.01,
@@ -291,8 +281,7 @@ fn check_previous_color(gpu: &GpuDevice) {
         let (blue_frame, blue) = fixture.warm();
         single_weight_oracle(&mut fixture, gpu, &blue_frame, blue);
         fixture.repaint(Vec3::Y);
-        let (changed, still_blue) =
-            fixture.hit(2, "first changed-source frame reads previous blue");
+        let (changed, still_blue) = fixture.hit(2, "first changed-source frame reads previous blue");
         assert!(
             source_pixels(&changed, 1) >= 8,
             "current frame must already contain the green emitter"
@@ -307,10 +296,7 @@ fn check_previous_color(gpu: &GpuDevice) {
             "source mutation retains exactly one frame of scene colour latency",
         );
         let (green_frame, green) = fixture.hit(1, "next frame reads successfully retained green");
-        assert!(
-            green.z < 0.01,
-            "superseded blue source must retire: {green:?}"
-        );
+        assert!(green.z < 0.01, "superseded blue source must retire: {green:?}");
         fixture.scene.set_exposure(2.0);
         let (exposed, physical) = fixture.hit(1, "actual source pre-exposure is rescaled once");
         assert!(
@@ -541,10 +527,7 @@ fn check_failed_producers(gpu: &GpuDevice) {
         )
         .unwrap(),
     );
-    assert!(
-        filtered.len() < shaders.len(),
-        "omit the actual required SSS packages"
-    );
+    assert!(filtered.len() < shaders.len(), "omit the actual required SSS packages");
     let original = fixture
         .scene
         .world_mut()

@@ -7,13 +7,9 @@ pub(crate) fn check(needs: Vec<String>) -> Result<(), String> {
     let root = acacia_dev_support::workspace_root()?;
     let pins = ToolchainPins::load(&root)?;
     let mut failures = Vec::new();
-    for need in ["rustc", "just"]
-        .into_iter()
-        .chain(needs.iter().map(String::as_str))
-    {
+    for need in ["rustc", "just"].into_iter().chain(needs.iter().map(String::as_str)) {
         if let Err(reason) = check_need(&root, &pins, need) {
-            failures
-                .push(serde_json::json!({"need": need, "reason": reason, "fix": fix(need, &pins)}));
+            failures.push(serde_json::json!({"need": need, "reason": reason, "fix": fix(need, &pins)}));
         }
     }
     println!(
@@ -40,21 +36,9 @@ fn check_need(root: &Path, pins: &ToolchainPins, need: &str) -> Result<String, S
                 ),
             ),
         ),
-        "just" => check_cargo_executable(
-            "just",
-            &PINS.just,
-            probe(root, command("just", &["--version"])),
-        ),
-        "sccache" => check_cargo_executable(
-            need,
-            &PINS.sccache,
-            probe(root, command(need, &["--version"])),
-        ),
-        "mdbook" => check_cargo_executable(
-            need,
-            &PINS.mdbook,
-            probe(root, command(need, &["--version"])),
-        ),
+        "just" => check_cargo_executable("just", &PINS.just, probe(root, command("just", &["--version"]))),
+        "sccache" => check_cargo_executable(need, &PINS.sccache, probe(root, command(need, &["--version"]))),
+        "mdbook" => check_cargo_executable(need, &PINS.mdbook, probe(root, command(need, &["--version"]))),
         "dotnet" => check_dotnet(pins.dotnet, probe(root, command("dotnet", &["--version"]))),
         "cargo-deny" => check_tool(need, &PINS.cargo_deny, version("deny")),
         "cargo-hack" => check_tool(need, &PINS.cargo_hack, version("hack")),
@@ -64,8 +48,7 @@ fn check_need(root: &Path, pins: &ToolchainPins, need: &str) -> Result<String, S
         "cargo-nextest" => check_tool(need, &pins.nextest, version("nextest")),
         "kani" => check_kani(
             &PINS.kani_verifier,
-            acacia_dev_support::kani_setup::require_setup(root, &PINS.kani_verifier)
-                .and_then(|()| version("kani")),
+            acacia_dev_support::kani_setup::require_setup(root, &PINS.kani_verifier).and_then(|()| version("kani")),
         ),
         "miri" => check_miri(
             &PINS.miri_toolchain,
@@ -73,20 +56,12 @@ fn check_need(root: &Path, pins: &ToolchainPins, need: &str) -> Result<String, S
                 root,
                 command(
                     "rustup",
-                    &[
-                        "component",
-                        "list",
-                        "--installed",
-                        "--toolchain",
-                        &PINS.miri_toolchain,
-                    ],
+                    &["component", "list", "--installed", "--toolchain", &PINS.miri_toolchain],
                 ),
             ),
         ),
         "node" => check_node(probe(root, command("node", &["--version"]))),
-        "chrome-for-testing" => {
-            check_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing())
-        }
+        "chrome-for-testing" => check_chrome_for_testing(acacia_chrome_for_testing::chrome_for_testing()),
         _ => {
             let name = need
                 .strip_prefix("env:")
@@ -106,10 +81,7 @@ fn check_env(name: &str, path: bool, value: Option<OsString>) -> Result<String, 
         .filter(|value| !value.is_empty())
         .ok_or_else(|| format!("{name} is unset or empty"))?;
     if path && !Path::new(&value).exists() {
-        return Err(format!(
-            "{name} path does not exist: {}",
-            Path::new(&value).display()
-        ));
+        return Err(format!("{name} path does not exist: {}", Path::new(&value).display()));
     }
     Ok(name.to_owned())
 }

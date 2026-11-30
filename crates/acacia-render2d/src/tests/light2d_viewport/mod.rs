@@ -158,10 +158,8 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
             Vec2::new(500.0, 480.0),
         ] {
             let uv = Vec2::new((point.x - x) / width, (point.y - y) / height);
-            let lighting_world =
-                Vec2::new(cx + (uv.x * 2.0 - 1.0) * hw, cy + (1.0 - uv.y * 2.0) * hh);
-            let projected_world =
-                crate::screen_to_world(&camera, position, point, &screen, &PixelsPerUnit(100.0));
+            let lighting_world = Vec2::new(cx + (uv.x * 2.0 - 1.0) * hw, cy + (1.0 - uv.y * 2.0) * hh);
+            let projected_world = crate::screen_to_world(&camera, position, point, &screen, &PixelsPerUnit(100.0));
             assert!(
                 (lighting_world - projected_world).length() < 0.001,
                 "{rect:?} at {point}: {lighting_world} rather than {projected_world}"
@@ -275,10 +273,7 @@ fn output_preparation_uses_the_camera_being_rendered() {
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.insert_resource(LightActive2D);
     world.insert_resource(LightViewport2D::default());
-    world.insert_resource(ScreenSize {
-        width: 64,
-        height: 64,
-    });
+    world.insert_resource(ScreenSize { width: 64, height: 64 });
     world.insert_resource(PixelsPerUnit(1.0));
     let mut spawn = |priority, x| {
         let entity = world.spawn();

@@ -6,8 +6,7 @@ use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId
 use acacia_loader::handle::HandleState;
 use acacia_loader::server::{AssetEvent, AssetServer};
 use acacia_loader::{
-    BinaryCatalog, Bytes, BytesLoader, DevelopmentCatalog, DevelopmentProvider, LocalProvider,
-    Text, TextLoader,
+    BinaryCatalog, Bytes, BytesLoader, DevelopmentCatalog, DevelopmentProvider, LocalProvider, Text, TextLoader,
 };
 
 // ---------------------------------------------------------------------------
@@ -68,10 +67,7 @@ fn full_round_trip_pack_catalog_load() {
     // 3. Pack both assets into the runtime's compact V1 content group.
     let encoded_group = encode_asset_group_v1(
         AssetGroupCompressionV1::None,
-        &[
-            (binary_id, binary_bytes.as_slice()),
-            (text_id, text_bytes.as_slice()),
-        ],
+        &[(binary_id, binary_bytes.as_slice()), (text_id, text_bytes.as_slice())],
     )
     .expect("failed to encode group file");
     let group_data = encoded_group.into_bytes();
@@ -81,14 +77,8 @@ fn full_round_trip_pack_catalog_load() {
     let records = group_file.records();
     assert_eq!(records.len(), 2);
 
-    assert_eq!(
-        group_file.encoded_asset(binary_id),
-        Some(binary_bytes.as_slice())
-    );
-    assert_eq!(
-        group_file.encoded_asset(text_id),
-        Some(text_bytes.as_slice())
-    );
+    assert_eq!(group_file.encoded_asset(binary_id), Some(binary_bytes.as_slice()));
+    assert_eq!(group_file.encoded_asset(text_id), Some(text_bytes.as_slice()));
     // 5. Build catalog entries from the canonical V1 record metadata.
     let group_id = GroupId(1);
 
@@ -128,8 +118,7 @@ fn full_round_trip_pack_catalog_load() {
 
     // 6. Generate a BinaryCatalog and write it + the group file to disk
     let catalog_bytes = BinaryCatalog::encode(&entries, &groups).unwrap();
-    let catalog =
-        BinaryCatalog::from_bytes(&catalog_bytes).expect("failed to parse binary catalog");
+    let catalog = BinaryCatalog::from_bytes(&catalog_bytes).expect("failed to parse binary catalog");
 
     let tmp = temp_dir_unique("round-trip");
     let group_path = tmp.join("group_0.bin");
@@ -196,8 +185,7 @@ fn development_catalog_provider_flow() {
     let cache_dir = temp_dir_unique("editor-flow");
 
     // 1. Write raw asset bytes to individual files in the cache directory
-    std::fs::write(cache_dir.join("payload.bin"), BINARY_BYTES)
-        .expect("failed to write binary cache");
+    std::fs::write(cache_dir.join("payload.bin"), BINARY_BYTES).expect("failed to write binary cache");
     std::fs::write(cache_dir.join("message.txt"), TEXT_BYTES).expect("failed to write text cache");
 
     // 2. Create an DevelopmentCatalog, register each asset
@@ -211,12 +199,7 @@ fn development_catalog_provider_flow() {
         "payload.bin",
         Some("data/payload.bin"),
     );
-    development_catalog.register(
-        text_id,
-        "acacia.loader.text",
-        "message.txt",
-        Some("data/message.txt"),
-    );
+    development_catalog.register(text_id, "acacia.loader.text", "message.txt", Some("data/message.txt"));
 
     // 3. Create an DevelopmentProvider pointing at the cache dir
     let development_provider = DevelopmentProvider::new(&cache_dir);
@@ -342,11 +325,7 @@ fn toml_and_binary_catalog_agree() {
                 e.uncompressed_size,
             ));
             if !e.dependencies.is_empty() {
-                let deps: Vec<String> = e
-                    .dependencies
-                    .iter()
-                    .map(|d| format!("\"{}\"", d))
-                    .collect();
+                let deps: Vec<String> = e.dependencies.iter().map(|d| format!("\"{}\"", d)).collect();
                 s.push_str(&format!("dependencies = [{}]\n", deps.join(", ")));
             }
             if !e.keys.is_empty() {
@@ -366,12 +345,8 @@ fn toml_and_binary_catalog_agree() {
 
     // Verify resolve_id returns the same results
     for entry in &entries {
-        let b = binary
-            .resolve_id(entry.asset_id)
-            .expect("binary: id not found");
-        let t = toml_catalog
-            .resolve_id(entry.asset_id)
-            .expect("toml: id not found");
+        let b = binary.resolve_id(entry.asset_id).expect("binary: id not found");
+        let t = toml_catalog.resolve_id(entry.asset_id).expect("toml: id not found");
         assert_eq!(b.asset_id, t.asset_id);
         assert_eq!(b.type_name, t.type_name);
         assert_eq!(b.content_group, t.content_group);
@@ -399,12 +374,7 @@ fn toml_and_binary_catalog_agree() {
     for label in &["level_1", "level_2", "shared"] {
         let b_entries = binary.resolve_label(label);
         let t_entries = toml_catalog.resolve_label(label);
-        assert_eq!(
-            b_entries.len(),
-            t_entries.len(),
-            "label '{}' count mismatch",
-            label
-        );
+        assert_eq!(b_entries.len(), t_entries.len(), "label '{}' count mismatch", label);
 
         let mut b_ids: Vec<AssetId> = b_entries.iter().map(|e| e.asset_id).collect();
         let mut t_ids: Vec<AssetId> = t_entries.iter().map(|e| e.asset_id).collect();
@@ -415,12 +385,8 @@ fn toml_and_binary_catalog_agree() {
 
     // Verify group_descriptor returns the same results
     for group in &groups {
-        let b = binary
-            .group_descriptor(group.id)
-            .expect("binary: group not found");
-        let t = toml_catalog
-            .group_descriptor(group.id)
-            .expect("toml: group not found");
+        let b = binary.group_descriptor(group.id).expect("binary: group not found");
+        let t = toml_catalog.group_descriptor(group.id).expect("toml: group not found");
         assert_eq!(b.id, t.id);
         assert_eq!(b.file, t.file);
         assert_eq!(b.compression, t.compression);
@@ -502,9 +468,7 @@ fn app_integration_with_all_plugins() {
         TEXT_BYTES.len()
     ))
     .unwrap();
-    app.world
-        .resource_mut::<AssetServer>()
-        .add_catalog(text_catalog);
+    app.world.resource_mut::<AssetServer>().add_catalog(text_catalog);
     let text_handle = {
         let server = app.world.resource::<AssetServer>();
         server.load_from_bytes::<Text>(text_id, TEXT_BYTES)

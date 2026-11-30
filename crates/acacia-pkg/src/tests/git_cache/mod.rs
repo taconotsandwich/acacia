@@ -83,9 +83,7 @@ fn ensure_cloned_with_local_bare_repo() {
     let cache_dir = dir.path().join("cache");
     let cache = GitCache::with_dir(cache_dir.clone()).unwrap();
 
-    let repo_dir = cache
-        .ensure_cloned("test-pkg", bare.to_str().unwrap())
-        .unwrap();
+    let repo_dir = cache.ensure_cloned("test-pkg", bare.to_str().unwrap()).unwrap();
     assert!(repo_dir.exists());
     assert!(repo_dir.starts_with(&cache_dir));
 }
@@ -107,9 +105,7 @@ fn resolve_ref_returns_sha() {
     let bare = create_bare_fixture(dir.path());
     let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
 
-    let sha = cache
-        .resolve_ref("test-pkg", bare.to_str().unwrap(), "v1.0.0")
-        .unwrap();
+    let sha = cache.resolve_ref("test-pkg", bare.to_str().unwrap(), "v1.0.0").unwrap();
     assert_eq!(sha.len(), 40);
 }
 
@@ -119,9 +115,7 @@ fn read_file_at_commit() {
     let bare = create_bare_fixture(dir.path());
     let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
 
-    let sha = cache
-        .resolve_ref("test-pkg", bare.to_str().unwrap(), "v1.0.0")
-        .unwrap();
+    let sha = cache.resolve_ref("test-pkg", bare.to_str().unwrap(), "v1.0.0").unwrap();
     let content = cache
         .read_file_at_commit("test-pkg", bare.to_str().unwrap(), &sha, "package.toml")
         .unwrap();

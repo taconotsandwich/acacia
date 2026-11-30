@@ -13,11 +13,7 @@ struct CreateProject {
 }
 
 impl ScriptTest for CreateProject {
-    fn resume(
-        &mut self,
-        cx: &mut ScriptCtx<'_>,
-        test: &mut TestContext,
-    ) -> Result<TestStep, TestFailure> {
+    fn resume(&mut self, cx: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         let state = cx.resource::<LauncherState>().unwrap();
         let window = test.ui_window(0);
         match self.step {
@@ -33,9 +29,7 @@ impl ScriptTest for CreateProject {
                     .wizard()
                     .rows()
                     .into_iter()
-                    .find(|row| {
-                        !row.is_header && row.editable && !row.requested && !row.action.is_empty()
-                    })
+                    .find(|row| !row.is_header && row.editable && !row.requested && !row.action.is_empty())
                     .ok_or_else(|| TestFailure::assertion("no optional package available"))?
                     .id;
                 window.element("package-filter").click();
@@ -65,12 +59,7 @@ impl ScriptTest for CreateProject {
                 } else {
                     "ControlLeft"
                 };
-                for (key, down) in [
-                    (modifier, true),
-                    ("KeyA", true),
-                    ("KeyA", false),
-                    (modifier, false),
-                ] {
+                for (key, down) in [(modifier, true), ("KeyA", true), ("KeyA", false), (modifier, false)] {
                     field.key(key, down);
                 }
             }
@@ -106,12 +95,7 @@ impl ScriptTest for CreateProject {
             }
             15 => {
                 Expect::equal(1, state.controller.projects().len())?;
-                Expect::is_true(
-                    state.controller.projects()[0]
-                        .path
-                        .join("acacia.toml")
-                        .is_file(),
-                )?;
+                Expect::is_true(state.controller.projects()[0].path.join("acacia.toml").is_file())?;
                 test.observe("created-package", &self.package)?;
                 return Ok(TestStep::Complete);
             }

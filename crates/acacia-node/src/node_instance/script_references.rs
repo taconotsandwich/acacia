@@ -40,12 +40,7 @@ pub fn remap_expanded_script_references(
                 member.expanded_id,
             )?;
             for &(source_scope, source_node) in &member.reference_aliases {
-                insert_source_mapping(
-                    &mut source_to_expanded,
-                    source_scope,
-                    source_node,
-                    member.expanded_id,
-                )?;
+                insert_source_mapping(&mut source_to_expanded, source_scope, source_node, member.expanded_id)?;
             }
         }
 
@@ -81,10 +76,7 @@ pub fn remap_expanded_script_references(
     Ok(())
 }
 
-fn validate_script_owners(
-    node_file: &NodeFile,
-    references: &ScriptReferenceFieldRegistry,
-) -> Result<(), NodeError> {
+fn validate_script_owners(node_file: &NodeFile, references: &ScriptReferenceFieldRegistry) -> Result<(), NodeError> {
     for node in &node_file.nodes {
         for (script_name, fields) in &node.scripts {
             if !references.contains_script(script_name) {

@@ -28,11 +28,7 @@ pub struct AudioProfilerWindow {
     shown: Shown,
 }
 
-#[editor_window(
-    id = "acacia-audio.profiler",
-    title = "Audio Profiler",
-    category = "Audio"
-)]
+#[editor_window(id = "acacia-audio.profiler", title = "Audio Profiler", category = "Audio")]
 impl EditorWindow for AudioProfilerWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());

@@ -27,10 +27,7 @@ fn media_loss_invalidates_devices_and_reset_requires_explicit_resume() {
     let revision = session.begin_resume().unwrap().unwrap();
     session.complete_resume(revision, Err("activation rejected".into()));
     session.media_services_reset();
-    assert_eq!(
-        clock.session_error().as_deref(),
-        Some("activation rejected")
-    );
+    assert_eq!(clock.session_error().as_deref(), Some("activation rejected"));
     clock.set_paused(true);
     resume(session);
     assert_eq!(session.state(), AudioSessionState::Active);

@@ -41,20 +41,10 @@ fn granular_ffi_roundtrips_preserves_failed_updates_and_owns_source_pcm() {
     let options: FfiAudioGranularOptions = GranularOptions::default().into_ffi();
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_audio_clip_generated(
-                0,
-                440.0,
-                1.0,
-                48_000,
-                Out::from(&mut id),
-                Out::from(&mut handle)
-            ),
+            acacia_audio_clip_generated(0, 440.0, 1.0, 48_000, Out::from(&mut id), Out::from(&mut handle)),
             StatusCode::Ok
         );
-        assert_eq!(
-            play(handle, Some(&options), Out::from(&mut voice)),
-            StatusCode::Ok
-        );
+        assert_eq!(play(handle, Some(&options), Out::from(&mut voice)), StatusCode::Ok);
         release_asset_handle(handle).unwrap();
         let updated = FfiAudioGranularOptions {
             playback_rate: -1.0,
@@ -74,10 +64,7 @@ fn granular_ffi_roundtrips_preserves_failed_updates_and_owns_source_pcm() {
         assert_eq!(actual.playback_rate, 1.0);
         let start = rx.recv().unwrap();
         assert!(matches!(&start, AudioCommand::PlayGranular { .. }));
-        assert_eq!(
-            acacia_audio_voice_set_granular(voice, Some(&updated)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_set_granular(voice, Some(&updated)), StatusCode::Ok);
         let update = rx.recv().unwrap();
         assert_eq!(
             acacia_audio_voice_get_granular(voice, Out::from(&mut actual)),
@@ -87,16 +74,12 @@ fn granular_ffi_roundtrips_preserves_failed_updates_and_owns_source_pcm() {
             (actual.playback_rate, actual.pan_spread, actual.envelope),
             (-1.0, 0.5, 3)
         );
-        assert_eq!(
-            acacia_audio_voice_seek_granular(voice, 0.5, 0.0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_audio_voice_seek_granular(voice, 0.5, 0.0), StatusCode::Ok);
         let seek = rx.recv().unwrap();
         #[cfg(feature = "test-support")]
         {
-            let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(
-                &acacia_audio::AudioConfig::default(),
-            );
+            let mut mixer =
+                acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&acacia_audio::AudioConfig::default());
             for command in [start, update, seek] {
                 mixer.apply_command(command).unwrap();
             }
@@ -127,14 +110,8 @@ fn granular_ffi_roundtrips_preserves_failed_updates_and_owns_source_pcm() {
                 max_grains: 32,
                 ..options
             },
-            FfiAudioGranularOptions {
-                envelope: 4,
-                ..options
-            },
-            FfiAudioGranularOptions {
-                looping: 2,
-                ..options
-            },
+            FfiAudioGranularOptions { envelope: 4, ..options },
+            FfiAudioGranularOptions { looping: 2, ..options },
             FfiAudioGranularOptions {
                 grain_seconds: f32::NAN,
                 ..options

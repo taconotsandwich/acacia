@@ -1,9 +1,7 @@
 use acacia_ecs::World;
 
 use acacia_physics3d::{PhysicsDebugConfig3D, PhysicsDebugFlags3D};
-use acacia_physics3d_ffi::physics_debug::{
-    acacia_physics_debug_set_enabled, acacia_physics_debug_set_flags,
-};
+use acacia_physics3d_ffi::physics_debug::{acacia_physics_debug_set_enabled, acacia_physics_debug_set_flags};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -42,8 +40,7 @@ fn set_flags_with_resource() {
     let mut world = World::new();
     world.insert_resource(PhysicsDebugConfig3D::default());
     enter_world(&mut world, |scope| {
-        let flags_bits =
-            (PhysicsDebugFlags3D::COLLIDER_SHAPES | PhysicsDebugFlags3D::CONTACT_POINTS).bits();
+        let flags_bits = (PhysicsDebugFlags3D::COLLIDER_SHAPES | PhysicsDebugFlags3D::CONTACT_POINTS).bits();
         let status = acacia_physics_debug_set_flags(flags_bits);
         assert_eq!(status, StatusCode::Ok);
 

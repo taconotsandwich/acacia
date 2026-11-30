@@ -16,13 +16,8 @@ fn fixture_import_service(project: &Path) -> ProjectImportService {
     let worker = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
         .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
     let target = ImportTarget::default();
-    ProjectImportService::open_with_worker(
-        project,
-        HostPluginRole::Client,
-        &target,
-        Path::new(&worker),
-    )
-    .expect("start project fixture import worker")
+    ProjectImportService::open_with_worker(project, HostPluginRole::Client, &target, Path::new(&worker))
+        .expect("start project fixture import worker")
 }
 
 #[test]
@@ -43,8 +38,7 @@ fn stage_external_model_with_dependencies_copies_source_and_dependencies() {
         &source_dir.join("textures/albedo.png"),
     )];
 
-    let staged = stage_external_model_with_dependencies(project.path(), &source, &dependencies)
-        .expect("stage model");
+    let staged = stage_external_model_with_dependencies(project.path(), &source, &dependencies).expect("stage model");
 
     assert!(staged.staged_path.exists());
     assert!(
@@ -53,18 +47,12 @@ fn stage_external_model_with_dependencies_copies_source_and_dependencies() {
             .ends_with("assets/imported/Hero_Model/Hero Model.fbx")
     );
     assert_eq!(staged.staged_dependencies.len(), 1);
-    assert_eq!(
-        staged.staged_dependencies[0].reference,
-        "textures/albedo.png"
-    );
+    assert_eq!(staged.staged_dependencies[0].reference, "textures/albedo.png");
     assert_eq!(
         staged.staged_dependencies[0].source_relative_path,
         Path::new("textures/albedo.png")
     );
-    assert_eq!(
-        staged.staged_dependencies[0].kind,
-        StagedDependencyKind::Texture
-    );
+    assert_eq!(staged.staged_dependencies[0].kind, StagedDependencyKind::Texture);
     assert!(
         staged.staged_dependencies[0]
             .staged_path
@@ -86,16 +74,11 @@ fn staging_rejects_missing_unsafe_and_colliding_dependencies() {
     std::fs::write(&collision_source, b"image").expect("write collision dependency");
     let source = source.canonicalize().expect("source canonical");
 
-    let missing = vec![model_dependency(
-        "missing.png",
-        &external.path().join("missing.png"),
-    )];
+    let missing = vec![model_dependency("missing.png", &external.path().join("missing.png"))];
     assert!(stage_external_model_with_dependencies(project.path(), &source, &missing).is_err());
 
     let unsafe_reference = vec![model_dependency("../first.png", &first)];
-    assert!(
-        stage_external_model_with_dependencies(project.path(), &source, &unsafe_reference).is_err()
-    );
+    assert!(stage_external_model_with_dependencies(project.path(), &source, &unsafe_reference).is_err());
 
     let collision = vec![
         model_dependency("textures/image.png", &collision_source),
@@ -119,15 +102,11 @@ fn stage_external_model_rejects_unsupported_extension() {
     let source = external.path().join("image.png");
     std::fs::write(&source, b"png").expect("write source");
 
-    let error = stage_external_model(project.path(), &source)
-        .expect_err("a non-model extension must be rejected");
+    let error = stage_external_model(project.path(), &source).expect_err("a non-model extension must be rejected");
 
     assert_eq!(
         error.to_string(),
-        format!(
-            "expected a .fbx, .gltf, .glb, or .obj file: {}",
-            source.display()
-        )
+        format!("expected a .fbx, .gltf, .glb, or .obj file: {}", source.display())
     );
 }
 
@@ -144,10 +123,7 @@ fn model_import_settings_are_complete_and_include_texture_keys() {
     let settings = model_import_settings(&schema.defaults(), &textures).expect("model settings");
 
     schema.validate(&settings).expect("complete settings");
-    assert_eq!(
-        settings.get("generate_node"),
-        schema.defaults().get("generate_node")
-    );
+    assert_eq!(settings.get("generate_node"), schema.defaults().get("generate_node"));
     assert!(matches!(
         settings.get("textures"),
         Some(ImporterSettingValue::Table(values))
@@ -250,12 +226,10 @@ fn import_model_publishes_fragments_to_the_project_import_store() {
     std::fs::write(&source, triangle_glb()).expect("write glb");
 
     let import_service = fixture_import_service(project.path());
-    let report = cmd_import_model_with_service(project.path(), &source, &import_service)
-        .expect("import triangle glb");
+    let report = cmd_import_model_with_service(project.path(), &source, &import_service).expect("import triangle glb");
     assert!(report.staged_path.exists());
 
-    let store =
-        acacia_asset::ProjectImportStore::open(project.path()).expect("project import store opens");
+    let store = acacia_asset::ProjectImportStore::open(project.path()).expect("project import store opens");
     let node_entry = store
         .registry()
         .all_entries()
@@ -300,9 +274,5 @@ fn import_external_fbx_from_env_path() {
     let store = acacia_asset::ProjectImportStore::open(project.path())
         .expect("external import should publish the project store");
     assert!(store.generation_sha256().is_some());
-    assert!(
-        store
-            .manifest(&acacia_asset::ImportTarget::default())
-            .is_some()
-    );
+    assert!(store.manifest(&acacia_asset::ImportTarget::default()).is_some());
 }

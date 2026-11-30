@@ -9,13 +9,13 @@ pub mod sprite_renderer;
 pub use registration::register;
 
 use camera2d::{
-    acacia_camera2d_fit_zoom, acacia_camera2d_get, acacia_camera2d_screen_to_world,
-    acacia_camera2d_set, acacia_camera2d_world_to_screen,
+    acacia_camera2d_fit_zoom, acacia_camera2d_get, acacia_camera2d_screen_to_world, acacia_camera2d_set,
+    acacia_camera2d_world_to_screen,
 };
 use sprite::{
     acacia_render2d_atlas_id, acacia_render2d_pixels_per_unit, acacia_texture_atlas_image_id,
-    acacia_texture_atlas_sprite_count, acacia_texture_atlas_sprite_id_at,
-    acacia_texture_atlas_sprite_id_for_name, acacia_texture_atlas_sprite_name_at,
+    acacia_texture_atlas_sprite_count, acacia_texture_atlas_sprite_id_at, acacia_texture_atlas_sprite_id_for_name,
+    acacia_texture_atlas_sprite_name_at,
 };
 use sprite_renderer::{
     acacia_render2d_sprite_renderer_add, acacia_render2d_sprite_renderer_get_color,

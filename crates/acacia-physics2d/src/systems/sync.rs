@@ -7,9 +7,7 @@ use acacia_ecs::system::param::Query;
 use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D};
 use hashbrown::HashMap;
 
-use crate::components::{
-    Collider2D, ColliderProps2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
-};
+use crate::components::{Collider2D, ColliderProps2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
 use crate::resources::PhysicsWorlds2D;
 
 mod exclusive;
@@ -19,8 +17,8 @@ pub(crate) use exclusive::collect_world_ids;
 pub use exclusive::sync_2d_exclusive;
 #[cfg(test)]
 pub(crate) use exclusive::{
-    collect_child_collider_snapshots_into, collect_interpolation_toggles_into,
-    collect_parent_map_into, collect_rigidbody_snapshots_into,
+    collect_child_collider_snapshots_into, collect_interpolation_toggles_into, collect_parent_map_into,
+    collect_rigidbody_snapshots_into,
 };
 pub use scheduled::physics_sync_2d;
 
@@ -83,16 +81,8 @@ type SyncQuery<'w> = Query<
     Active,
 >;
 
-type ChangedColliderQuery<'w> = Query<
-    'w,
-    (
-        Entity,
-        &'static Collider2D,
-        Option<&'static ColliderProps2D>,
-    ),
-    Active,
-    Changed<Collider2D>,
->;
+type ChangedColliderQuery<'w> =
+    Query<'w, (Entity, &'static Collider2D, Option<&'static ColliderProps2D>), Active, Changed<Collider2D>>;
 
 /// Snapshot of a `Collider2D` (no `Rigidbody2D`) entity.
 type ChildColliderQuery2D<'w> = Query<
@@ -147,10 +137,7 @@ fn resolve_owning_body(
 /// For each entity in `routing`, if any world OTHER than `rb.world` is still
 /// holding a rapier handle for that entity, drop it. Bounded work because we
 /// iterate over rapier handle counts, not entity counts.
-fn populate_body_world_map_from_routing(
-    routing: &[RigidbodySnapshot2D],
-    out: &mut HashMap<Entity, WorldId2D>,
-) {
+fn populate_body_world_map_from_routing(routing: &[RigidbodySnapshot2D], out: &mut HashMap<Entity, WorldId2D>) {
     out.clear();
     out.extend(routing.iter().map(|(e, rb, _, _, _)| (*e, rb.world)));
 }

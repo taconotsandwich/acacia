@@ -1,7 +1,6 @@
 use super::*;
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest,
-    EditorJobStatus,
+    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus,
 };
 use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticToolKind};
 use std::{
@@ -27,9 +26,7 @@ const MAX_RESULT_BYTES: usize = MAX_MESSAGE_BYTES - 1024 * 1024 - MAX_BATCH * 25
 mod atomic;
 mod builtin;
 use atomic::{revision_conflict, run_atomic};
-pub(super) use builtin::{
-    artifact_descriptor, cancel_call, cancel_descriptor, read_only_refusal, status_descriptor,
-};
+pub(super) use builtin::{artifact_descriptor, cancel_call, cancel_descriptor, read_only_refusal, status_descriptor};
 
 #[derive(Default)]
 pub(crate) struct Jobs {
@@ -72,10 +69,7 @@ impl Run {
         self.status.is_terminal()
     }
     fn abandon_due(&self) -> bool {
-        self.abandon
-            || self
-                .cancelled_at
-                .is_some_and(|at| at.elapsed() >= CANCEL_GRACE)
+        self.abandon || self.cancelled_at.is_some_and(|at| at.elapsed() >= CANCEL_GRACE)
     }
     /// The run as it stands now, handing over its result: the board keeps it.
     fn posted(&mut self) -> AgenticJob {
@@ -126,18 +120,9 @@ impl Jobs {
     fn trim(&mut self, reserve: usize) -> Result<Vec<(EditorJobId, String)>, AgenticError> {
         let mut forgotten = Vec::new();
         while self.runs.len() + reserve > MAX_JOBS
-            || self
-                .runs
-                .values()
-                .map(|run| run.retained_bytes)
-                .sum::<usize>()
-                > MAX_RETAINED_BYTES
+            || self.runs.values().map(|run| run.retained_bytes).sum::<usize>() > MAX_RETAINED_BYTES
         {
-            let Some(key) = self
-                .runs
-                .iter()
-                .find_map(|(key, run)| run.terminal().then_some(*key))
-            else {
+            let Some(key) = self.runs.iter().find_map(|(key, run)| run.terminal().then_some(*key)) else {
                 return Err(AgenticError::new(
                     "busy",
                     "Too many pending invocations; observe or cancel existing jobs",
@@ -160,10 +145,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     }
     let max_bytes = args.max_bytes.unwrap_or(64 * 1024);
     if !(1024..=MAX_MESSAGE_BYTES / 2).contains(&max_bytes) {
-        return Err(AgenticError::new(
-            "invalid_arguments",
-            "maxBytes must be 1024–8388608",
-        ));
+        return Err(AgenticError::new("invalid_arguments", "maxBytes must be 1024–8388608"));
     }
     let atomic = args.atomic;
     let expect_revision = args.expect_revision;
@@ -179,10 +161,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
                 .iter()
                 .find(|(tool, _)| tool.name == call.operation)
                 .ok_or_else(|| {
-                    AgenticError::new(
-                        "missing_tool",
-                        format!("No operation '{}' is loaded", call.operation),
-                    )
+                    AgenticError::new("missing_tool", format!("No operation '{}' is loaded", call.operation))
                 })?;
             if read_only && tool.kind != AgenticToolKind::Query {
                 return Err(read_only_refusal(&call.operation));
@@ -203,8 +182,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     }
     if atomic
         && let Some(call) = calls.iter().find(|call| {
-            call.provider.is_none()
-                && !routes::route_spec(&call.call.operation).is_some_and(|spec| spec.rolls_back())
+            call.provider.is_none() && !routes::route_spec(&call.call.operation).is_some_and(|spec| spec.rolls_back())
         })
     {
         return Err(AgenticError::new(
@@ -217,9 +195,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     }
     let mut jobs = services.agentic_jobs.borrow_mut();
     if jobs.runs.values().filter(|run| !run.terminal()).count() >= MAX_PENDING
-        && !calls
-            .iter()
-            .all(|call| call.call.operation == "jobs.cancel")
+        && !calls.iter().all(|call| call.call.operation == "jobs.cancel")
     {
         return Err(AgenticError::new(
             "busy",
@@ -228,10 +204,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     }
     for (id, label) in jobs.trim(1)? {
         services.agentic_board.forget(&label);
-        services
-            .session()
-            .borrow_mut()
-            .forget_finished_job(id, &label);
+        services.session().borrow_mut().forget_finished_job(id, &label);
     }
     jobs.next += 1;
     let sequence = jobs.next;
@@ -293,10 +266,7 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
         let Some(mut run) = services.agentic_jobs.borrow_mut().runs.remove(&key) else {
             continue;
         };
-        services
-            .agentic_project
-            .borrow_mut()
-            .clone_from(&run.project);
+        services.agentic_project.borrow_mut().clone_from(&run.project);
         advance(services, metrics, &mut run);
         let posted = run.posted();
         services.agentic_board.post(posted, run.project.as_deref());
@@ -374,11 +344,9 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         let outcome = if call.provider.is_some() {
             poll_provider(services, run, &call, true)
         } else {
-            let result = services
-                .agentic_board
-                .timed(Some(&run.id), &call.call.operation, || {
-                    native_call(services, metrics, &call.call)
-                });
+            let result = services.agentic_board.timed(Some(&run.id), &call.call.operation, || {
+                native_call(services, metrics, &call.call)
+            });
             run.following = result
                 .as_ref()
                 .ok()
@@ -439,12 +407,8 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         json!({"jobId":run.id,"step":run.results.len(),"success":error.is_none()}),
     );
     if error.is_some() || run.calls.is_empty() || run.cancel {
-        let abandoned = error
-            .as_ref()
-            .is_some_and(|error| error.code == "abandoned");
-        let cancelled = error
-            .as_ref()
-            .is_some_and(|error| error.code == "cancelled")
+        let abandoned = error.as_ref().is_some_and(|error| error.code == "abandoned");
+        let cancelled = error.as_ref().is_some_and(|error| error.code == "cancelled")
             || (error.is_none() && run.cancel && !run.calls.is_empty());
         run.status = if abandoned {
             AgenticJobStatus::Abandoned
@@ -460,11 +424,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
                 json!({"results":std::mem::take(&mut run.results),"stoppedOnError":error.is_some()}),
                 run.max_bytes,
                 // Part 0 is the batch as a whole; its steps count from 1.
-                &mut |text| {
-                    services
-                        .agentic_board
-                        .spill(&run.id, 0, text, run.project.as_deref())
-                },
+                &mut |text| services.agentic_board.spill(&run.id, 0, text, run.project.as_deref()),
             )
         } else {
             run.results.pop().unwrap_or(Value::Null)
@@ -530,10 +490,7 @@ fn started_job(operation: &str, value: &Value) -> Option<EditorJobId> {
 fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Option<AgenticOutcome> {
     let Some(job) = services.session().borrow().job(id) else {
         return Some(AgenticOutcome::Failure {
-            error: AgenticError::new(
-                "job_lost",
-                "The session no longer holds the job this step started",
-            ),
+            error: AgenticError::new("job_lost", "The session no longer holds the job this step started"),
         });
     };
     match job.status {
@@ -595,11 +552,9 @@ fn poll_provider(
     } else {
         AgenticRequest::Poll { id }
     };
-    services
-        .agentic_board
-        .timed(Some(&run.id), &call.call.operation, || {
-            provider(services, owner).invoke(&request)
-        })
+    services.agentic_board.timed(Some(&run.id), &call.call.operation, || {
+        provider(services, owner).invoke(&request)
+    })
 }
 
 fn native_call(
@@ -615,25 +570,18 @@ fn native_call(
         );
     }
     if call.operation == "session.status" {
-        return Ok(services
-            .agentic_board
-            .status(&services.session().borrow().snapshot()));
+        return Ok(services.agentic_board.status(&services.session().borrow().snapshot()));
     }
     if call.operation == "jobs.artifact" {
-        return super::job_store::read_artifact(
-            services.project_root().as_deref(),
-            call.args.clone(),
-        );
+        return super::job_store::read_artifact(services.project_root().as_deref(), call.args.clone());
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())
         .map_err(|error| AgenticError::new("invalid_arguments", error))?;
     let response = services.dispatch(&acacia_editor::host::EditorHost, metrics, &request);
     match response.error {
-        Some(error) => Err(AgenticError::new(
-            format!("{:?}", error.kind),
-            error.message,
-        )),
-        None => serde_json::to_value(response.value)
-            .map_err(|error| AgenticError::new("invalid_result", error.to_string())),
+        Some(error) => Err(AgenticError::new(format!("{:?}", error.kind), error.message)),
+        None => {
+            serde_json::to_value(response.value).map_err(|error| AgenticError::new("invalid_result", error.to_string()))
+        }
     }
 }

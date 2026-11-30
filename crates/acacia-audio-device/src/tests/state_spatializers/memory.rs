@@ -37,8 +37,7 @@ fn rust_spatializer_registry_copies_names_and_boxes_only_after_admission() {
         assert!(audio.set_default_spatializer(Some("rust")).is_err());
         memory.set_limit(category, u64::MAX).unwrap();
     }
-    let operations =
-        measure_memory_operations(|| audio.register_spatializer("rust", factory).unwrap());
+    let operations = measure_memory_operations(|| audio.register_spatializer("rust", factory).unwrap());
     let retained = memory.usage(None).reserved_bytes;
     assert_eq!(retained - baseline, operations.allocated_bytes);
     assert_eq!(calls.load(Ordering::Relaxed), 0);

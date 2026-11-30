@@ -26,11 +26,7 @@ pub struct InputFocus {
 }
 
 impl InputFocus {
-    pub fn claim(
-        &mut self,
-        window: DockWindow,
-        context: InputContext,
-    ) -> (String, Option<InputContext>) {
+    pub fn claim(&mut self, window: DockWindow, context: InputContext) -> (String, Option<InputContext>) {
         self.generation = self
             .generation
             .checked_add(1)
@@ -56,11 +52,7 @@ impl InputFocus {
     }
 
     pub fn clear_window(&mut self, window: &DockWindow) -> Option<InputContext> {
-        if self
-            .owner
-            .as_ref()
-            .is_some_and(|owner| &owner.window == window)
-        {
+        if self.owner.as_ref().is_some_and(|owner| &owner.window == window) {
             return self.owner.take().map(|owner| owner.context);
         }
         None

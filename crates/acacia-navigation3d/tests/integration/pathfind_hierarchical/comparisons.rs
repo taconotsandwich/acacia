@@ -42,15 +42,9 @@ fn funnel_output_matches_flat_a_star_chain() {
         Vec3::new(2.0, 0.0, 0.0),
     ];
     let polys = vec![
-        make_triangle(
-            [0, 1, 2],
-            [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL],
-        ),
+        make_triangle([0, 1, 2], [NavMeshPolygon3D::SENTINEL, 1, NavMeshPolygon3D::SENTINEL]),
         make_triangle([1, 3, 2], [2, NavMeshPolygon3D::SENTINEL, 0]),
-        make_triangle(
-            [1, 4, 3],
-            [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1],
-        ),
+        make_triangle([1, 4, 3], [NavMeshPolygon3D::SENTINEL, NavMeshPolygon3D::SENTINEL, 1]),
     ];
     let bvh_funnel = acacia_navigation3d::NavBvh::build(&polys, &vertices);
     flat_mesh.set_for_test(
@@ -83,10 +77,7 @@ fn funnel_output_matches_flat_a_star_chain() {
         "waypoint counts differ: flat {flat_wps:?} hier {hier_wps:?}"
     );
     for (a, b) in flat_wps.iter().zip(hier_wps.iter()) {
-        assert!(
-            a.distance(*b) < 1e-3,
-            "waypoint mismatch: flat {a:?} hier {b:?}"
-        );
+        assert!(a.distance(*b) < 1e-3, "waypoint mismatch: flat {a:?} hier {b:?}");
     }
     assert!(
         (flat_path.total_length() - hier_path.total_length()).abs() < 1e-3,
@@ -124,14 +115,8 @@ fn hierarchical_equals_flat_on_baked_mesh_grid() {
     for (start, goal) in queries {
         let p_hier = q_hier.find_path(start, goal);
         let p_flat = q_flat.find_path(start, goal);
-        assert!(
-            !p_hier.is_empty(),
-            "hier path empty for {start:?} -> {goal:?}"
-        );
-        assert!(
-            !p_flat.is_empty(),
-            "flat path empty for {start:?} -> {goal:?}"
-        );
+        assert!(!p_hier.is_empty(), "hier path empty for {start:?} -> {goal:?}");
+        assert!(!p_flat.is_empty(), "flat path empty for {start:?} -> {goal:?}");
         let delta = (p_hier.total_length() - p_flat.total_length()).abs();
         max_delta = max_delta.max(delta);
     }
@@ -152,15 +137,8 @@ fn anav_roundtrip_preserves_clusters() {
     let decoded = read_navmesh(&bytes).expect("dumbbell blob decodes");
     assert_eq!(mesh.cluster_count(), decoded.cluster_count());
     assert_eq!(mesh.cluster_ids(), decoded.cluster_ids());
-    assert_eq!(
-        mesh.cluster_portals().len(),
-        decoded.cluster_portals().len()
-    );
-    for (a, b) in mesh
-        .cluster_portals()
-        .iter()
-        .zip(decoded.cluster_portals().iter())
-    {
+    assert_eq!(mesh.cluster_portals().len(), decoded.cluster_portals().len());
+    for (a, b) in mesh.cluster_portals().iter().zip(decoded.cluster_portals().iter()) {
         assert_eq!(a.from_cluster, b.from_cluster);
         assert_eq!(a.to_cluster, b.to_cluster);
         assert_eq!(a.from_polygon, b.from_polygon);

@@ -25,9 +25,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             transform: None,
             view_slot: 0,
         });
-        draw_list
-            .shadow_instances
-            .extend_from_slice(&paint_list.shadows);
+        draw_list.shadow_instances.extend_from_slice(&paint_list.shadows);
     }
 
     if !paint_list.rects.is_empty() {
@@ -41,9 +39,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UiPainter) -> UiDrawLis
             transform: None,
             view_slot: 0,
         });
-        draw_list
-            .rect_instances
-            .extend_from_slice(&paint_list.rects);
+        draw_list.rect_instances.extend_from_slice(&paint_list.rects);
     }
 
     if !paint_list.text.is_empty() {

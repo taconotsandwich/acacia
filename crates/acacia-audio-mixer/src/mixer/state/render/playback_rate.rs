@@ -29,11 +29,9 @@ pub(super) fn render_playback_rate_source(
             &scratch.sidechain_inputs,
             frame,
         );
-        let playback_rate = (modulated * f64::from(doppler))
-            .clamp(1.0 / 16.0, f64::from(shape.max_playback_rate))
-            as f32;
-        let rates =
-            [effective_source_rate(voice.clip_sample_rate, playback_rate) * f64::from(tape)];
+        let playback_rate =
+            (modulated * f64::from(doppler)).clamp(1.0 / 16.0, f64::from(shape.max_playback_rate)) as f32;
+        let rates = [effective_source_rate(voice.clip_sample_rate, playback_rate) * f64::from(tape)];
         let result = render_source(
             voice,
             RenderCallbackShape {
@@ -77,14 +75,9 @@ pub(super) fn render_playback_rate_source(
                 }
             }
         }
-        scratch
-            .playback_rate_source
-            .resize((frame + 1) * shape.channels, 0.0);
+        scratch.playback_rate_source.resize((frame + 1) * shape.channels, 0.0);
     }
-    std::mem::swap(
-        &mut scratch.playback_rate_source,
-        &mut scratch.channel_matched,
-    );
+    std::mem::swap(&mut scratch.playback_rate_source, &mut scratch.channel_matched);
     SourceRenderResult::Rendered {
         finished,
         underrun_frames: underruns,
@@ -112,26 +105,14 @@ fn render_playback_rate_block(
             &scratch.sidechain_inputs,
             frame,
         );
-        let playback_rate = (modulated * f64::from(doppler))
-            .clamp(1.0 / 16.0, f64::from(shape.max_playback_rate))
-            as f32;
+        let playback_rate =
+            (modulated * f64::from(doppler)).clamp(1.0 / 16.0, f64::from(shape.max_playback_rate)) as f32;
         let tape = voice.tape.advance();
         scratch.tape_gains.push(tape);
         rates.push(effective_source_rate(voice.clip_sample_rate, playback_rate) * f64::from(tape));
     }
-    let result = render_source(
-        voice,
-        shape,
-        listener,
-        speed_of_sound,
-        scratch,
-        Some(&rates),
-    );
-    for (frame, samples) in scratch
-        .channel_matched
-        .chunks_mut(shape.channels)
-        .enumerate()
-    {
+    let result = render_source(voice, shape, listener, speed_of_sound, scratch, Some(&rates));
+    for (frame, samples) in scratch.channel_matched.chunks_mut(shape.channels).enumerate() {
         let gain = scratch.tape_gains[frame];
         for sample in samples {
             *sample *= gain;

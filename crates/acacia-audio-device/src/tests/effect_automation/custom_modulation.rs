@@ -2,8 +2,8 @@ use super::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::ModulationTarget,
-    voice::modulation::ModulatorHandle, voice::preset::AudioPreset,
+    voice::modulation::LfoWaveform, voice::modulation::ModulationTarget, voice::modulation::ModulatorHandle,
+    voice::preset::AudioPreset,
 };
 
 use acacia_audio_mixer_control::test_effect::TypedEffect;
@@ -72,8 +72,7 @@ fn custom_modulation_uses_dynamic_bounds_clock_curves_and_preserves_base_values(
                 h.render(block);
             }
             for (frame, sample) in samples.into_iter().enumerate() {
-                let expected =
-                    0.1 * (0.25 + (frame.min(8) as f32 / 8.0) + 0.125 * (frame % 4) as f32);
+                let expected = 0.1 * (0.25 + (frame.min(8) as f32 / 8.0) + 0.125 * (frame % 4) as f32);
                 assert!(
                     (sample - expected).abs() < 1e-6,
                     "{bus} {chunk} {frame}: {sample} != {expected}"

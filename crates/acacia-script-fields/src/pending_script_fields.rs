@@ -48,12 +48,7 @@ impl PendingScriptFields {
         self.insert_authored_fields_with_enabled(name, bytes, true);
     }
 
-    pub fn insert_authored_fields_with_enabled(
-        &mut self,
-        name: String,
-        bytes: Vec<u8>,
-        enabled: bool,
-    ) {
+    pub fn insert_authored_fields_with_enabled(&mut self, name: String, bytes: Vec<u8>, enabled: bool) {
         #[cfg(feature = "managed-data")]
         {
             self.materialized_scripts.remove(&name);
@@ -69,12 +64,7 @@ impl PendingScriptFields {
     }
 
     #[cfg(feature = "managed-data")]
-    pub fn insert_materialized_with_enabled(
-        &mut self,
-        name: String,
-        bytes: Vec<u8>,
-        enabled: bool,
-    ) {
+    pub fn insert_materialized_with_enabled(&mut self, name: String, bytes: Vec<u8>, enabled: bool) {
         self.existing_native_scripts.remove(&name);
         self.materialized_scripts.insert(name.clone());
         self.set_enabled_state(&name, enabled);
@@ -152,9 +142,7 @@ impl PendingScriptFields {
     /// Every site that may register this component therefore routes through here
     /// so the glue is guaranteed regardless of which site runs first.
     pub fn register(world: &mut World) -> ComponentTypeId {
-        world.register_clonable_component::<PendingScriptFields>(
-            PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
-        )
+        world.register_clonable_component::<PendingScriptFields>(PENDING_SCRIPT_FIELDS_COMPONENT_NAME)
     }
 }
 

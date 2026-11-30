@@ -2,8 +2,8 @@ use super::outcomes::reported_outcome;
 use acacia_audio::{AudioClip, AudioCommand, AudioConfig, AudioState, Fade, PlayOptions, VoiceId};
 use acacia_ecs::World;
 use acacia_tween::{
-    TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview,
-    TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
+    TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
+    TweenTarget, TweenUpdatePhase, runtime,
 };
 
 fn install(world: &mut World) -> (VoiceId, crossbeam_channel::Receiver<AudioCommand>) {
@@ -18,11 +18,7 @@ fn clip(voice: VoiceId, to: f32) -> TweenClip {
     TweenClip::to(TweenTarget::audio_volume(voice), to, 1., Default::default()).unwrap()
 }
 fn volume(world: &World, voice: VoiceId) -> f32 {
-    world
-        .get_resource::<AudioState>()
-        .unwrap()
-        .voice_volume(voice)
-        .unwrap()
+    world.get_resource::<AudioState>().unwrap().voice_volume(voice).unwrap()
 }
 fn tick(world: &mut World, delta: f64) {
     runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
@@ -50,18 +46,12 @@ fn audio_easing_overshoot_stays_alive_and_returns_to_the_endpoint() {
     assert!(volume_handle.is_active(&world) && pitch.is_active(&world));
     assert_eq!(volume(&world, voice), 0.);
     assert_eq!(
-        world
-            .get_resource::<AudioState>()
-            .unwrap()
-            .voice_playback_rate(voice),
+        world.get_resource::<AudioState>().unwrap().voice_playback_rate(voice),
         Some(1. / 16.)
     );
     tick(&mut world, 0.5);
     for handle in [volume_handle, pitch] {
-        assert_eq!(
-            reported_outcome(&mut world, &handle),
-            TweenOutcome::Completed
-        );
+        assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Completed);
     }
 }
 
@@ -93,10 +83,7 @@ fn audio_sequence_captures_each_start_at_activation_and_delays_pitch() {
         }
         assert_eq!(volume(&world, voice), 0.5);
         assert_eq!(
-            world
-                .get_resource::<AudioState>()
-                .unwrap()
-                .voice_playback_rate(voice),
+            world.get_resource::<AudioState>().unwrap().voice_playback_rate(voice),
             Some(1.5)
         );
         assert!(handle.is_active(&world) && pitch.is_active(&world));
@@ -116,11 +103,7 @@ fn stopped_voices_retire_active_paused_and_delayed_tweens_and_forced_completion(
             if mode == 2 {
                 settings.delay = 100.;
             }
-            let handle = clip(voice, 0.)
-                .with(settings)
-                .unwrap()
-                .play(&mut world)
-                .unwrap();
+            let handle = clip(voice, 0.).with(settings).unwrap().play(&mut world).unwrap();
             if mode == 1 {
                 handle.pause(&mut world).unwrap();
             }
@@ -134,10 +117,7 @@ fn stopped_voices_retire_active_paused_and_delayed_tweens_and_forced_completion(
             } else {
                 tick(&mut world, 0.1);
             }
-            assert_eq!(
-                reported_outcome(&mut world, &handle),
-                TweenOutcome::TargetDestroyed
-            );
+            assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::TargetDestroyed);
             assert_eq!(volume(&world, voice), 1.);
         }
     }
@@ -152,10 +132,7 @@ fn replacement_of_the_audio_state_cannot_redirect_a_retained_voice_binding() {
     let (next, _next_rx) = install(&mut world);
     assert_eq!(voice, next);
     tick(&mut world, 0.25);
-    assert_eq!(
-        reported_outcome(&mut world, &handle),
-        TweenOutcome::TargetDestroyed
-    );
+    assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::TargetDestroyed);
     assert_eq!(volume(&world, next), 1.);
 }
 
@@ -182,13 +159,7 @@ fn audio_ownership_is_per_voice_and_property() {
 fn symbolic_audio_clips_replay_and_preview_restores_both_properties() {
     let mut world = World::new();
     let (voice, _rx) = install(&mut world);
-    let named = TweenClip::to(
-        TweenTarget::<f32>::named("volume").unwrap(),
-        0.,
-        1.,
-        Default::default(),
-    )
-    .unwrap();
+    let named = TweenClip::to(TweenTarget::<f32>::named("volume").unwrap(), 0., 1., Default::default()).unwrap();
     let named = TweenClip::deserialize(&named.serialize().unwrap()).unwrap();
     let mut bindings = TweenBindings::new();
     bindings
@@ -212,10 +183,7 @@ fn symbolic_audio_clips_replay_and_preview_restores_both_properties() {
     }
     assert_eq!(volume(&world, voice), 1.);
     assert_eq!(
-        world
-            .get_resource::<AudioState>()
-            .unwrap()
-            .voice_playback_rate(voice),
+        world.get_resource::<AudioState>().unwrap().voice_playback_rate(voice),
         Some(1.)
     );
     for _ in 0..2 {

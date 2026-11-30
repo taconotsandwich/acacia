@@ -4,12 +4,10 @@ use acacia_ui_api::{UiAuthoringEntryKind, UiPropertyId};
 use acacia_ui_compiler::{UiAuthoredElementRole, UiDocumentDescription, authored_element_role};
 
 use super::{
-    UiAuthoringControl, UiControlSubject, ui_element_controls, ui_element_slots,
-    ui_package_element_controls, ui_style_property_control,
+    UiAuthoringControl, UiControlSubject, ui_element_controls, ui_element_slots, ui_package_element_controls,
+    ui_style_property_control,
 };
-use crate::ui_document::{
-    UiElementTemplateRegistry, authoring_manifest, describe, edit_ui_element_field,
-};
+use crate::ui_document::{UiElementTemplateRegistry, authoring_manifest, describe, edit_ui_element_field};
 
 /// A component taking one optional and one required parameter, holding content
 /// in a default slot and a named one, used twice: once filling both places and
@@ -65,11 +63,7 @@ fn use_sites(description: &UiDocumentDescription) -> Vec<u32> {
 }
 
 /// The control driving `target` on `element`.
-fn binding(
-    description: &UiDocumentDescription,
-    element: u32,
-    target: UiPropertyId,
-) -> Option<UiAuthoringControl> {
+fn binding(description: &UiDocumentDescription, element: u32, target: UiPropertyId) -> Option<UiAuthoringControl> {
     ui_element_controls(description, element)
         .into_iter()
         .find(|control| control.subject == UiControlSubject::Binding(target))
@@ -98,20 +92,11 @@ fn a_use_site_offers_one_control_for_every_parameter_the_component_declares() {
         "the use site passes no caption, so the control shows nothing"
     );
     assert_eq!(params[0].default.as_deref(), Some("none"));
-    assert!(
-        !params[0].required,
-        "a parameter with a default is optional"
-    );
+    assert!(!params[0].required, "a parameter with a default is optional");
     assert_eq!(params[1].field, "attr:count");
-    assert!(matches!(
-        params[1].control,
-        UiAuthoringControl::Number { .. }
-    ));
+    assert!(matches!(params[1].control, UiAuthoringControl::Number { .. }));
     assert_eq!(params[1].value, "3");
-    assert!(
-        params[1].required,
-        "a parameter with no default is required"
-    );
+    assert!(params[1].required, "a parameter with no default is required");
 }
 
 #[test]
@@ -175,10 +160,7 @@ fn a_selection_offers_the_keyed_bindings_the_authored_mode_declares() {
         binding(&description, many, UiPropertyId::SELECTED_KEYS),
         Some(UiAuthoringControl::CollectionKeys)
     );
-    assert_eq!(
-        binding(&description, many, UiPropertyId::SELECTED_INDEX),
-        None
-    );
+    assert_eq!(binding(&description, many, UiPropertyId::SELECTED_INDEX), None);
     assert_eq!(
         binding(&description, plain, UiPropertyId::SELECTED_KEY),
         None,
@@ -248,13 +230,9 @@ fn an_element_that_uses_no_component_offers_no_parameters_and_no_slots() {
 #[test]
 fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
     let manifest = authoring_manifest().expect("this editor build authors UI documents");
-    let controls =
-        ui_package_element_controls(manifest, &UiElementTemplateRegistry::with_builtins());
+    let controls = ui_package_element_controls(manifest, &UiElementTemplateRegistry::with_builtins());
 
-    let offered = controls
-        .iter()
-        .map(|control| control.tag.as_str())
-        .collect::<Vec<_>>();
+    let offered = controls.iter().map(|control| control.tag.as_str()).collect::<Vec<_>>();
     let mountable = manifest
         .entries()
         .iter()
@@ -284,11 +262,7 @@ fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
             .find(|control| control.tag == tag)
             .map(|control| control.templated)
     };
-    assert_eq!(
-        templated("panel"),
-        Some(true),
-        "the registry dresses a panel"
-    );
+    assert_eq!(templated("panel"), Some(true), "the registry dresses a panel");
     assert_eq!(
         templated("section"),
         Some(false),
@@ -298,18 +272,9 @@ fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
 
 #[test]
 fn a_style_property_is_edited_with_the_control_its_registry_row_names() {
-    assert_eq!(
-        ui_style_property_control("width"),
-        Some(UiAuthoringControl::Length)
-    );
-    assert_eq!(
-        ui_style_property_control("color"),
-        Some(UiAuthoringControl::Color)
-    );
-    assert_eq!(
-        ui_style_property_control("font-family"),
-        Some(UiAuthoringControl::Text)
-    );
+    assert_eq!(ui_style_property_control("width"), Some(UiAuthoringControl::Length));
+    assert_eq!(ui_style_property_control("color"), Some(UiAuthoringControl::Color));
+    assert_eq!(ui_style_property_control("font-family"), Some(UiAuthoringControl::Text));
     assert_eq!(
         ui_style_property_control("opacity"),
         Some(UiAuthoringControl::Number { min: 0.0, max: 1.0 })

@@ -3,9 +3,9 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, Phase, RenderLayers, Resource, World};
 use acacia_gpu::{GpuDevice, TextureStore, api::RenderPass};
 use acacia_render2d::{
-    PixelsPerUnit, Rect2, RenderCamera2D, RenderDraw2D, RenderDrawContributor2D,
-    RenderDrawRegistry2D, RenderPassTarget2D, SpriteViewBuffer, active_render_camera2d,
-    camera2d_target_size, sort_key, viewport_rect_from_transform,
+    PixelsPerUnit, Rect2, RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,
+    RenderPassTarget2D, SpriteViewBuffer, active_render_camera2d, camera2d_target_size, sort_key,
+    viewport_rect_from_transform,
 };
 use acacia_shader::ShaderVariantCache;
 use glam::Vec2;
@@ -14,12 +14,9 @@ use super::render_resources::ShapeRenderResources;
 use super::render_upload::prepare_gpu_shapes;
 use super::{ShapeMeshCache, Terrain2D};
 
-pub const TERRAIN2D_DRAW_CONTRIBUTOR: RenderDrawContributor2D = RenderDrawContributor2D::new(
-    "acacia::terrain2d",
-    collect_terrain_draws,
-    submit_terrain_draw,
-)
-.with_prepare(prepare_terrain_camera);
+pub const TERRAIN2D_DRAW_CONTRIBUTOR: RenderDrawContributor2D =
+    RenderDrawContributor2D::new("acacia::terrain2d", collect_terrain_draws, submit_terrain_draw)
+        .with_prepare(prepare_terrain_camera);
 
 pub struct TerrainRenderPlugin2D;
 
@@ -97,12 +94,8 @@ fn world_bounds(bounds: Rect2, transform: &GlobalTransform2D) -> Rect2 {
     ]
     .map(|point| affine.transform_point2(point));
     Rect2::new(
-        corners
-            .into_iter()
-            .fold(Vec2::splat(f32::INFINITY), Vec2::min),
-        corners
-            .into_iter()
-            .fold(Vec2::splat(f32::NEG_INFINITY), Vec2::max),
+        corners.into_iter().fold(Vec2::splat(f32::INFINITY), Vec2::min),
+        corners.into_iter().fold(Vec2::splat(f32::NEG_INFINITY), Vec2::max),
     )
 }
 

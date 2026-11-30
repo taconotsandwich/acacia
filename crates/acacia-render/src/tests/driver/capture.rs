@@ -66,19 +66,9 @@ fn captures_keep_the_scene_at_native_size_without_post_or_its_dependants() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
     for (id, input, output, in_capture) in [
-        (
-            "scene",
-            Some("light_buffer"),
-            SCENE_COLOR_GRAPH_TEXTURE,
-            true,
-        ),
+        ("scene", Some("light_buffer"), SCENE_COLOR_GRAPH_TEXTURE, true),
         ("post", Some(SCENE_COLOR_GRAPH_TEXTURE), "ldr", false),
-        (
-            "dependent",
-            Some("ldr"),
-            crate::FRAME_TARGET_GRAPH_OUTPUT,
-            true,
-        ),
+        ("dependent", Some("ldr"), crate::FRAME_TARGET_GRAPH_OUTPUT, true),
     ] {
         pipeline.add_feature(Box::new(CaptureFeature {
             id,
@@ -136,10 +126,7 @@ fn a_capture_does_not_take_the_normal_outputs_once_per_frame_features() {
         capture: true,
         ..camera_output(2, CameraSourceKind::Camera3D, CameraViewport::FULL)
     };
-    assert_eq!(
-        draws_once(&mut world, &[normal, capture], true),
-        [true, false]
-    );
+    assert_eq!(draws_once(&mut world, &[normal, capture], true), [true, false]);
 }
 
 #[test]

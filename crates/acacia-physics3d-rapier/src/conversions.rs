@@ -39,10 +39,7 @@ pub(crate) fn isometry_to_rapier(pos: Vec3, rot: Quat) -> rapier3d::prelude::Pos
 /// Convert a Rapier Pose to glam (Vec3, Quat).
 #[inline]
 pub(crate) fn isometry_from_rapier(pose: &rapier3d::prelude::Pose) -> (Vec3, Quat) {
-    (
-        vec3_from_rapier(pose.translation),
-        quat_from_rapier(pose.rotation),
-    )
+    (vec3_from_rapier(pose.translation), quat_from_rapier(pose.rotation))
 }
 
 #[cfg(test)]

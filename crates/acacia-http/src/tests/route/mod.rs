@@ -9,18 +9,10 @@ fn resolve<'a>(table: &'a RouteTable, method: &Method, path: &str) -> Resolution
 fn literal_routes_precede_parameter_routes() {
     let mut table = RouteTable::default();
     let parameter = table
-        .register(
-            Method::GET,
-            "/players/{id}".to_owned(),
-            ExecutionKind::Service,
-        )
+        .register(Method::GET, "/players/{id}".to_owned(), ExecutionKind::Service)
         .unwrap();
     let literal = table
-        .register(
-            Method::GET,
-            "/players/current".to_owned(),
-            ExecutionKind::Service,
-        )
+        .register(Method::GET, "/players/current".to_owned(), ExecutionKind::Service)
         .unwrap();
 
     match resolve(&table, &Method::GET, "/players/current") {
@@ -37,18 +29,10 @@ fn literal_routes_precede_parameter_routes() {
 fn rejects_ambiguous_parameter_shapes() {
     let mut table = RouteTable::default();
     table
-        .register(
-            Method::GET,
-            "/players/{id}".to_owned(),
-            ExecutionKind::Service,
-        )
+        .register(Method::GET, "/players/{id}".to_owned(), ExecutionKind::Service)
         .unwrap();
     assert!(matches!(
-        table.register(
-            Method::GET,
-            "/players/{name}".to_owned(),
-            ExecutionKind::World,
-        ),
+        table.register(Method::GET, "/players/{name}".to_owned(), ExecutionKind::World,),
         Err(HttpError::DuplicateRoute)
     ));
 }
@@ -57,18 +41,10 @@ fn rejects_ambiguous_parameter_shapes() {
 fn exact_registration_is_idempotent_for_restart_wiring() {
     let mut table = RouteTable::default();
     let first = table
-        .register(
-            Method::POST,
-            "/sessions/{id}".to_owned(),
-            ExecutionKind::World,
-        )
+        .register(Method::POST, "/sessions/{id}".to_owned(), ExecutionKind::World)
         .unwrap();
     let second = table
-        .register(
-            Method::POST,
-            "/sessions/{id}".to_owned(),
-            ExecutionKind::World,
-        )
+        .register(Method::POST, "/sessions/{id}".to_owned(), ExecutionKind::World)
         .unwrap();
     assert_eq!(first, second);
     assert_eq!(table.routes.len(), 1);
@@ -78,11 +54,7 @@ fn exact_registration_is_idempotent_for_restart_wiring() {
 fn catch_all_captures_the_remaining_path() {
     let mut table = RouteTable::default();
     table
-        .register(
-            Method::GET,
-            "/assets/{*path}".to_owned(),
-            ExecutionKind::Service,
-        )
+        .register(Method::GET, "/assets/{*path}".to_owned(), ExecutionKind::Service)
         .unwrap();
     match resolve(&table, &Method::GET, "/assets/maps/arena.json") {
         Resolution::Match(_, params) => {
@@ -96,11 +68,7 @@ fn catch_all_captures_the_remaining_path() {
 fn unicode_literals_and_parameters_use_strict_percent_decoding() {
     let mut table = RouteTable::default();
     table
-        .register(
-            Method::GET,
-            "/café/{name}".to_owned(),
-            ExecutionKind::Service,
-        )
+        .register(Method::GET, "/café/{name}".to_owned(), ExecutionKind::Service)
         .unwrap();
     match resolve(&table, &Method::GET, "/caf%C3%A9/Jos%c3%a9") {
         Resolution::Match(_, params) => assert_eq!(params[0].value, "José"),
@@ -139,21 +107,15 @@ fn operational_routes_are_reserved_after_canonical_decoding() {
     }
 
     assert_eq!(
-        CanonicalPath::parse("/%68ealth/live")
-            .unwrap()
-            .operational_route(),
+        CanonicalPath::parse("/%68ealth/live").unwrap().operational_route(),
         Some(OperationalRoute::Live)
     );
     assert_eq!(
-        CanonicalPath::parse("/health/%72eady")
-            .unwrap()
-            .operational_route(),
+        CanonicalPath::parse("/health/%72eady").unwrap().operational_route(),
         Some(OperationalRoute::Ready)
     );
     assert_eq!(
-        CanonicalPath::parse("/%6detrics")
-            .unwrap()
-            .operational_route(),
+        CanonicalPath::parse("/%6detrics").unwrap().operational_route(),
         Some(OperationalRoute::Metrics)
     );
     assert!(CanonicalPath::parse("/health%2Flive").is_err());

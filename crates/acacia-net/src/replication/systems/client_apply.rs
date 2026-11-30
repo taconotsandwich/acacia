@@ -9,8 +9,8 @@ use crate::replication::entity::{
 };
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::wire::{
-    MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
-    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, ReplicatedTypeId, ReplicationMessage,
+    MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+    ReplicatedTypeId, ReplicationMessage,
 };
 
 #[derive(Clone)]
@@ -64,22 +64,14 @@ pub(super) fn prepare_message(
             ));
         }
         let wire_id = ReplicatedTypeId(removal.type_id);
-        let record = apply_table.get(&wire_id).ok_or_else(|| {
-            format!(
-                "component removal wire id 0x{:016x} is not registered",
-                removal.type_id
-            )
-        })?;
+        let record = apply_table
+            .get(&wire_id)
+            .ok_or_else(|| format!("component removal wire id 0x{:016x} is not registered", removal.type_id))?;
         require_active_removal_mapping(world, &mappings, peer, removal.entity)?;
         let entity = mappings
             .resolve_inbound(peer, removal.entity)
             .map_err(|error| error.to_string())?
-            .ok_or_else(|| {
-                format!(
-                    "component removal identity {:?} is not mapped",
-                    removal.entity
-                )
-            })?;
+            .ok_or_else(|| format!("component removal identity {:?} is not mapped", removal.entity))?;
         if !world.has_component_by_id(entity, record.rust_type_id) {
             return Err(format!(
                 "component removal identity {:?} does not hold type 0x{:016x}",
@@ -109,12 +101,9 @@ pub(super) fn prepare_message(
             ));
         }
         let wire_id = ReplicatedTypeId(entry.type_id);
-        let record = apply_table.get(&wire_id).ok_or_else(|| {
-            format!(
-                "component wire id 0x{:016x} is not registered",
-                entry.type_id
-            )
-        })?;
+        let record = apply_table
+            .get(&wire_id)
+            .ok_or_else(|| format!("component wire id 0x{:016x} is not registered", entry.type_id))?;
         if spawn_ids.contains(&entry.entity) {
             if !entry.full {
                 return Err(format!(
@@ -146,14 +135,9 @@ pub(super) fn prepare_message(
         });
     }
     if let Some(unhydrated) = spawn_ids.difference(&hydrated).next() {
-        return Err(format!(
-            "spawn identity {unhydrated:?} has no full component hydration"
-        ));
+        return Err(format!("spawn identity {unhydrated:?} has no full component hydration"));
     }
-    Ok(PreparedMessage {
-        removals,
-        components,
-    })
+    Ok(PreparedMessage { removals, components })
 }
 
 fn build_apply_table(world: &World) -> HashMap<ReplicatedTypeId, ApplyRecord> {
@@ -173,11 +157,7 @@ fn build_apply_table(world: &World) -> HashMap<ReplicatedTypeId, ApplyRecord> {
         .collect()
 }
 
-fn validate_structure(
-    world: &World,
-    peer: ConnectionId,
-    message: &ReplicationMessage,
-) -> Result<(), String> {
+fn validate_structure(world: &World, peer: ConnectionId, message: &ReplicationMessage) -> Result<(), String> {
     if message.entries.len() > MAX_REPLICATION_ENTRIES_PER_MESSAGE {
         return Err(format!(
             "component entry count {} exceeds {}",
@@ -239,9 +219,7 @@ fn validate_structure(
             return Err(format!("duplicate despawn identity {network_id:?}"));
         }
         if spawns.contains(network_id) {
-            return Err(format!(
-                "identity {network_id:?} is both spawned and despawned"
-            ));
+            return Err(format!("identity {network_id:?} is both spawned and despawned"));
         }
         match mappings
             .inbound_state(peer, *network_id, InboundEntityDomain::Components)
@@ -254,9 +232,7 @@ fn validate_structure(
                 ));
             }
             None => {
-                return Err(format!(
-                    "despawn identity {network_id:?} has no component-domain lease"
-                ));
+                return Err(format!("despawn identity {network_id:?} has no component-domain lease"));
             }
         }
         let entity = mappings
@@ -270,11 +246,7 @@ fn validate_structure(
         }
         removed_physical_count += usize::from(
             mappings
-                .inbound_release_removes_physical(
-                    peer,
-                    *network_id,
-                    InboundEntityDomain::Components,
-                )
+                .inbound_release_removes_physical(peer, *network_id, InboundEntityDomain::Components)
                 .map_err(|error| error.to_string())?,
         );
     }
@@ -336,9 +308,7 @@ fn require_active_removal_mapping(
     {
         Some(InboundEntityLeaseState::Active) => {}
         Some(InboundEntityLeaseState::Reserved) => {
-            return Err(format!(
-                "reserved identity {network_id:?} carries a component removal"
-            ));
+            return Err(format!("reserved identity {network_id:?} carries a component removal"));
         }
         None => {
             return Err(format!(
@@ -382,10 +352,7 @@ pub(super) fn apply_message(
         }
     }
 
-    let PreparedMessage {
-        removals,
-        components,
-    } = prepared;
+    let PreparedMessage { removals, components } = prepared;
     for removal in removals {
         world.remove_component_by_id(removal.entity, removal.rust_type_id)?;
         forget_interpolated_component(world, removal.entity, removal.wire_id);
@@ -449,12 +416,11 @@ fn acquire_spawn(
         || (world.spawn(), SpawnAcquisition::CreatedPhysical),
         |entity| (entity, SpawnAcquisition::AddedDomain),
     );
-    if let Err(error) = world.resource_mut::<NetworkEntityMappings>().insert(
-        peer,
-        network_id,
-        entity,
-        InboundEntityDomain::Components,
-    ) {
+    if let Err(error) =
+        world
+            .resource_mut::<NetworkEntityMappings>()
+            .insert(peer, network_id, entity, InboundEntityDomain::Components)
+    {
         if acquisition == SpawnAcquisition::CreatedPhysical {
             world.despawn(entity);
         }
@@ -463,17 +429,15 @@ fn acquire_spawn(
     Ok((entity, acquisition))
 }
 
-fn rollback_spawned_entities(
-    world: &mut World,
-    peer: ConnectionId,
-    spawned: &[SpawnedLocalEntity],
-) {
+fn rollback_spawned_entities(world: &mut World, peer: ConnectionId, spawned: &[SpawnedLocalEntity]) {
     for spawned in spawned {
         match spawned.acquisition {
             SpawnAcquisition::HydratedReservation => {
-                let restored = world
-                    .resource_mut::<NetworkEntityMappings>()
-                    .restore_reservation(peer, spawned.network_id, InboundEntityDomain::Components);
+                let restored = world.resource_mut::<NetworkEntityMappings>().restore_reservation(
+                    peer,
+                    spawned.network_id,
+                    InboundEntityDomain::Components,
+                );
                 debug_assert_eq!(restored, Ok(true));
             }
             SpawnAcquisition::AddedDomain | SpawnAcquisition::CreatedPhysical => {
@@ -502,18 +466,10 @@ enum SpawnAcquisition {
     CreatedPhysical,
 }
 
-pub(super) fn remove_component_domain_state(
-    world: &mut World,
-    entity: Entity,
-) -> Result<(), String> {
+pub(super) fn remove_component_domain_state(world: &mut World, entity: Entity) -> Result<(), String> {
     let component_ids = world
         .get_resource::<ReplicationRegistry>()
-        .map(|registry| {
-            registry
-                .iter()
-                .map(|record| record.rust_type_id)
-                .collect::<Vec<_>>()
-        })
+        .map(|registry| registry.iter().map(|record| record.rust_type_id).collect::<Vec<_>>())
         .unwrap_or_default();
     forget_interpolated_entity(world, entity);
     for component_id in component_ids {
@@ -526,12 +482,7 @@ pub(super) fn remove_component_domain_state(
 fn forget_interpolated_entity(world: &mut World, entity: Entity) {
     let forgetters: Vec<crate::interpolation::registry::ForgetEntityFn> = world
         .get_resource::<crate::interpolation::registry::InterpolationRegistry>()
-        .map(|registry| {
-            registry
-                .iter()
-                .map(|record| record.forget_entity.clone())
-                .collect()
-        })
+        .map(|registry| registry.iter().map(|record| record.forget_entity.clone()).collect())
         .unwrap_or_default();
     for forget in forgetters {
         forget(world, entity);
@@ -542,11 +493,7 @@ fn forget_interpolated_entity(world: &mut World, entity: Entity) {
 fn forget_interpolated_component(world: &mut World, entity: Entity, wire_id: ReplicatedTypeId) {
     let forget = world
         .get_resource::<crate::interpolation::registry::InterpolationRegistry>()
-        .and_then(|registry| {
-            registry
-                .by_wire(wire_id)
-                .map(|record| record.forget_snapshot.clone())
-        });
+        .and_then(|registry| registry.by_wire(wire_id).map(|record| record.forget_snapshot.clone()));
     if let Some(forget) = forget {
         forget(world, entity);
     }

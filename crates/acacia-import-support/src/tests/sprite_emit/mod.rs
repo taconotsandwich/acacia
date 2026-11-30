@@ -66,51 +66,24 @@ fn emitter_uses_the_explicit_atlas_fragment() {
         normal_map: None,
     };
 
-    let error = emit_sprite_outputs(
-        &ctx,
-        texture_id,
-        "atlas/page_0",
-        16,
-        16,
-        &emissions,
-        &common,
-    )
-    .expect_err("extensionless atlas fragment must be rejected");
+    let error = emit_sprite_outputs(&ctx, texture_id, "atlas/page_0", 16, 16, &emissions, &common)
+        .expect_err("extensionless atlas fragment must be rejected");
     assert!(error.to_string().contains("must end in .acaciadata"));
 
-    let outputs = emit_sprite_outputs(
-        &ctx,
-        texture_id,
-        "atlas/page_0.acaciadata",
-        16,
-        16,
-        &emissions,
-        &common,
-    )
-    .expect("emit sprite assets");
+    let outputs = emit_sprite_outputs(&ctx, texture_id, "atlas/page_0.acaciadata", 16, 16, &emissions, &common)
+        .expect("emit sprite assets");
 
     let atlas_id = ctx.subasset_id("atlas/page_0.acaciadata").unwrap();
     assert_eq!(outputs.len(), 2);
-    assert_eq!(
-        outputs[0].subasset.as_deref(),
-        Some("sprite/idle/0.acaciadata")
-    );
+    assert_eq!(outputs[0].subasset.as_deref(), Some("sprite/idle/0.acaciadata"));
     assert_eq!(outputs[0].dependencies, vec![atlas_id]);
     assert_eq!(outputs[1].asset_id, atlas_id);
-    assert_eq!(
-        outputs[1].subasset.as_deref(),
-        Some("atlas/page_0.acaciadata")
-    );
-    assert!(
-        outputs
-            .iter()
-            .all(|output| Path::new(&output.output_path).is_file())
-    );
+    assert_eq!(outputs[1].subasset.as_deref(), Some("atlas/page_0.acaciadata"));
+    assert!(outputs.iter().all(|output| Path::new(&output.output_path).is_file()));
     let atlas_bytes = fs::read(&outputs[1].output_path).expect("read atlas");
-    let stored: StoredTextureAtlas = acacia_binary::from_value(
-        acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas"),
-    )
-    .expect("deserialize atlas");
+    let stored: StoredTextureAtlas =
+        acacia_binary::from_value(acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas"))
+            .expect("deserialize atlas");
     assert_eq!(stored.filter_mode, FilterMode::Nearest);
     assert_eq!(stored.alpha_mode, AlphaMode::Premultiplied);
 }

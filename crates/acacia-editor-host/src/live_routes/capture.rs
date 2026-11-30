@@ -21,29 +21,22 @@ pub fn render_frame(
 ) -> EditorHostResponse {
     let captured = match surface {
         LiveSurface::Viewport => {
-            let (fallback_width, fallback_height) =
-                capture_size(width, height, render.viewport_size());
+            let (fallback_width, fallback_height) = capture_size(width, height, render.viewport_size());
             let fallback = Some(ViewportSurfaceMetrics {
                 device_width: fallback_width,
                 device_height: fallback_height,
             });
-            let preview = game_view_render_metrics_with_fallback(
-                game_surface,
-                fallback,
-                session.game_view_size(),
-                scale,
-            );
+            let preview =
+                game_view_render_metrics_with_fallback(game_surface, fallback, session.game_view_size(), scale);
             render.capture_viewport(width, height, preview)
         }
         LiveSurface::GameView => render.capture_session_game_view(session, width, height),
     };
     match captured {
-        Ok((bytes, width, height)) => {
-            match crate::frame_diagnostics::encode_frame(&bytes, width, height) {
-                Ok(frame) => live_success_response(frame),
-                Err(error) => live_error_response(&format!("render_frame encode failed: {error}")),
-            }
-        }
+        Ok((bytes, width, height)) => match crate::frame_diagnostics::encode_frame(&bytes, width, height) {
+            Ok(frame) => live_success_response(frame),
+            Err(error) => live_error_response(&format!("render_frame encode failed: {error}")),
+        },
         Err(error) => live_error_response(&error),
     }
 }

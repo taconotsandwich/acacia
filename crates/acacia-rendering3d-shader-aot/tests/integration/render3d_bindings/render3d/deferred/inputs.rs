@@ -34,10 +34,8 @@ pub(super) fn packed_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::Te
         )],
         groups: Vec::new(),
     };
-    let library = acacia_shader_test_support::shared_library(
-        &registry,
-        acacia_shader_test_support::shader_backend(gpu),
-    );
+    let library =
+        acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu));
     let shader = gpu
         .create_shader_module(&api::ShaderModuleDescriptor {
             label: Some("deferred_fixture_inputs"),

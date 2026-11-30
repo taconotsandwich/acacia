@@ -28,9 +28,8 @@ const FORMAT_VERSION: u16 = 1;
 /// [`crate::BinaryError::Length`] if `type_name` is longer than `u32::MAX` bytes.
 #[cfg(any(feature = "typed-payload-encoding", test))]
 pub fn encode<T: Serialize>(type_name: &str, value: &T) -> Result<Vec<u8>, crate::BinaryError> {
-    let payload = postcard::to_allocvec(value).map_err(|error| {
-        crate::BinaryError::Serialize(format!("typed payload: postcard encode failed: {error}"))
-    })?;
+    let payload = postcard::to_allocvec(value)
+        .map_err(|error| crate::BinaryError::Serialize(format!("typed payload: postcard encode failed: {error}")))?;
     let mut buf = Vec::with_capacity(10 + type_name.len() + payload.len());
     buf.extend_from_slice(&MAGIC);
     write_u16(&mut buf, FORMAT_VERSION);
@@ -43,10 +42,7 @@ pub fn encode<T: Serialize>(type_name: &str, value: &T) -> Result<Vec<u8>, crate
 ///
 /// Returns [`crate::BinaryError::Deserialize`] on a bad magic, an unsupported
 /// version, a type-name mismatch, malformed postcard data, or trailing bytes.
-pub fn decode<T: DeserializeOwned>(
-    expected_type_name: &str,
-    bytes: &[u8],
-) -> Result<T, crate::BinaryError> {
+pub fn decode<T: DeserializeOwned>(expected_type_name: &str, bytes: &[u8]) -> Result<T, crate::BinaryError> {
     let (value, remaining) = decode_prefix(expected_type_name, bytes)?;
     if !remaining.is_empty() {
         return Err(crate::BinaryError::Deserialize(format!(
@@ -65,9 +61,7 @@ pub fn decode_prefix<'a, T: DeserializeOwned>(
     bytes: &'a [u8],
 ) -> Result<(T, &'a [u8]), crate::BinaryError> {
     if bytes.len() < 4 || bytes[0..4] != MAGIC {
-        return Err(crate::BinaryError::Deserialize(
-            "typed payload: bad magic".to_string(),
-        ));
+        return Err(crate::BinaryError::Deserialize("typed payload: bad magic".to_string()));
     }
     let mut pos = 4;
 
@@ -85,9 +79,8 @@ pub fn decode_prefix<'a, T: DeserializeOwned>(
         )));
     }
 
-    postcard::take_from_bytes(&bytes[pos..]).map_err(|error| {
-        crate::BinaryError::Deserialize(format!("typed payload: postcard decode failed: {error}"))
-    })
+    postcard::take_from_bytes(&bytes[pos..])
+        .map_err(|error| crate::BinaryError::Deserialize(format!("typed payload: postcard decode failed: {error}")))
 }
 
 #[cfg(test)]

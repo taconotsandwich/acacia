@@ -493,8 +493,5 @@ pub(super) fn assert_no_stale_entries(actual: &[(String, String)]) {
                 .any(|(actual_path, actual_test)| actual_path == path && actual_test == test)
         })
         .collect();
-    assert!(
-        stale.is_empty(),
-        "remove retired source-text allowances: {stale:#?}"
-    );
+    assert!(stale.is_empty(), "remove retired source-text allowances: {stale:#?}");
 }

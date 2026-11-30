@@ -47,8 +47,7 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
         let mut audio = AudioState::new(sender, &config);
         let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let effect = if on_voice {
-            let clip =
-                AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
+            let clip = AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
             let voice = audio
                 .play(
                     &clip,
@@ -77,35 +76,24 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
 
 fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) {
     assert_eq!(acacia_audio_effect_get_param_count(effect), 4);
-    for (index, name) in ["gain", "steps", "enabled", "curve"]
-        .into_iter()
-        .enumerate()
-    {
+    for (index, name) in ["gain", "steps", "enabled", "curve"].into_iter().enumerate() {
         let (status, info) = kept(BLANK, |out| {
             acacia_audio_effect_get_param_info(effect, index as u32, out)
         });
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(info.kind, index as u32);
         match index {
-            0 => assert_eq!(
-                (info.float_min, info.float_max, info.float_default),
-                (0.0, 4.0, 1.0)
-            ),
+            0 => assert_eq!((info.float_min, info.float_max, info.float_default), (0.0, 4.0, 1.0)),
             1 => assert_eq!((info.int_min, info.int_max, info.int_default), (-4, 4, 1)),
             2 => assert_eq!(info.bool_default, 1),
             _ => assert_eq!(info.data_max_bytes, 16),
         }
         let mut bytes = [0; 32];
         // SAFETY: `bytes` is writable for the capacity passed with it.
-        let len = unsafe {
-            acacia_audio_effect_get_param_name(effect, index as u32, bytes.as_mut_ptr(), 32)
-        };
+        let len = unsafe { acacia_audio_effect_get_param_name(effect, index as u32, bytes.as_mut_ptr(), 32) };
         assert_eq!(&bytes[..len as usize], name.as_bytes());
     }
-    assert_eq!(
-        acacia_audio_effect_set_param_int(effect, 1, i32::MIN),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_audio_effect_set_param_int(effect, 1, i32::MIN), StatusCode::Ok);
     assert_eq!(
         kept(99, |out| acacia_audio_effect_get_param_int(effect, 1, out)),
         (StatusCode::Ok, -4)
@@ -123,10 +111,7 @@ fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) 
         StatusCode::InvalidArgument
     );
     assert!(acacia_audio_effect_get_param(effect, 1).is_nan());
-    assert_eq!(
-        acacia_audio_effect_set_param_bool(effect, 2, 0),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_audio_effect_set_param_bool(effect, 2, 0), StatusCode::Ok);
     assert_eq!(
         acacia_audio_effect_set_param_bool(effect, 2, 2),
         StatusCode::InvalidArgument
@@ -167,10 +152,7 @@ fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) 
     assert_eq!(bytes, [1, 4, 5]);
     let baseline = memory.usage(None).reserved_bytes;
     let owner = super::support::runtime_memory();
-    assert_eq!(
-        acacia_audio_set_memory_limit(owner.0, -1, baseline),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_audio_set_memory_limit(owner.0, -1, baseline), StatusCode::Ok);
     assert_eq!(
         // SAFETY: the array is readable for the length passed with it.
         unsafe { acacia_audio_effect_set_param_data(effect, 3, [7; 3].as_ptr(), 3) },
@@ -183,10 +165,7 @@ fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) 
         3
     );
     assert_eq!(bytes, [3, 4, 5]);
-    assert_eq!(
-        acacia_audio_set_memory_limit(owner.0, -1, u64::MAX),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_audio_set_memory_limit(owner.0, -1, u64::MAX), StatusCode::Ok);
     bytes[0] = 1;
     assert_eq!(
         // SAFETY: the array is readable for the length passed with it.

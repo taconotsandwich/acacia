@@ -6,10 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-pub(super) fn clip_handle(
-    world: &acacia_ecs::World,
-    id: AssetId,
-) -> acacia_loader::Handle<SpriteAnimationClip> {
+pub(super) fn clip_handle(world: &acacia_ecs::World, id: AssetId) -> acacia_loader::Handle<SpriteAnimationClip> {
     match world.get_resource::<AssetServer>() {
         Some(server) => server.load::<SpriteAnimationClip>(id),
         None => acacia_loader::Handle::<SpriteAnimationClip>::new(id),
@@ -44,10 +41,7 @@ pub(crate) fn write_speed(world: &mut acacia_ecs::World, entity: acacia_core::En
     }
 }
 
-fn defer_player_command(
-    entity: FfiEntity,
-    command: crate::commands::Animation2dCommand,
-) -> StatusCode {
+fn defer_player_command(entity: FfiEntity, command: crate::commands::Animation2dCommand) -> StatusCode {
     match acacia_scripting_core::ffi::access::read_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -89,12 +83,10 @@ pub extern "C" fn acacia_animator2d_play(entity: FfiEntity, asset_id_ptr: IdIn<'
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::Animation2dCommand::Play {
-                    entity: e,
-                    animation: id,
-                },
-            );
+            acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Animation2dCommand::Play {
+                entity: e,
+                animation: id,
+            });
             StatusCode::Ok
         }) {
             Some(status) => status,

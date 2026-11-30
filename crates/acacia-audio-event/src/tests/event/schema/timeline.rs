@@ -1,8 +1,6 @@
 use super::*;
 use acacia_audio_event_model::{schema::SegmentCues, schema::TimelineTempo};
-use acacia_audio_mixer::{
-    event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings,
-};
+use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
 
 fn tempo() -> TimelineTempo {
     TimelineTempo {
@@ -105,21 +103,14 @@ fn cues_reject_invalid_data() {
 #[test]
 fn stinger_tables_reject_invalid_data() {
     let cases: Edits<StingerTable, 5> = [
-        (
-            |table| table.entries[0].trigger.clear(),
-            "entries[0].trigger",
-        ),
+        (|table| table.entries[0].trigger.clear(), "entries[0].trigger"),
         (|table| table.entries[0].event.clear(), "entries[0].event"),
         (
             |table| table.entries[0].dont_repeat_seconds = -1.0,
             "entries[0].dont_repeat_seconds",
         ),
         (
-            |table| {
-                table.entries[0].sync = MusicSync::NextCue {
-                    name: String::new(),
-                }
-            },
+            |table| table.entries[0].sync = MusicSync::NextCue { name: String::new() },
             "entries[0].sync",
         ),
         (

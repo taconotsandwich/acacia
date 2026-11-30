@@ -17,11 +17,7 @@ pub fn validate_clip(clip: &AudioClip, output_sample_rate: u32) -> Result<(), Au
     Ok(())
 }
 
-pub fn validate_render_format(
-    sample_rate: u32,
-    channels: u16,
-    output_sample_rate: u32,
-) -> Result<(), AudioError> {
+pub fn validate_render_format(sample_rate: u32, channels: u16, output_sample_rate: u32) -> Result<(), AudioError> {
     if channels == 0 || sample_rate == 0 {
         return Err(AudioError::InvalidClipMetadata);
     }
@@ -61,12 +57,8 @@ pub fn unit_range(field: &str, value: f32) -> Result<(), AudioError> {
 
 pub fn nested_field(prefix: &str, result: Result<(), AudioError>) -> Result<(), AudioError> {
     result.map_err(|error| match error {
-        AudioError::InvalidEvent(message) => {
-            AudioError::InvalidEvent(format!("{prefix}.{message}"))
-        }
-        AudioError::InvalidParameter { name, reason } => {
-            AudioError::InvalidEvent(format!("{prefix}.{name}: {reason}"))
-        }
+        AudioError::InvalidEvent(message) => AudioError::InvalidEvent(format!("{prefix}.{message}")),
+        AudioError::InvalidParameter { name, reason } => AudioError::InvalidEvent(format!("{prefix}.{name}: {reason}")),
         other => other,
     })
 }

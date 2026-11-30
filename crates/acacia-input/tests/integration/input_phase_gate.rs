@@ -53,9 +53,7 @@ processors = ["Deadzone(0.15)", "Clamp(1.0)"]
     let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
     input.apply_prepared_asset_maps(prepared);
 
-    input
-        .set_scheme(input.primary_user(), "KeyboardMouse")
-        .unwrap();
+    input.set_scheme(input.primary_user(), "KeyboardMouse").unwrap();
 
     input
         .primary_mut()
@@ -99,20 +97,14 @@ fn spacebar_press_was_pressed_this_frame() {
     );
 
     assert!(
-        input
-            .primary()
-            .intent_log
-            .was_pressed_this_frame(jump_id, input.frame),
+        input.primary().intent_log.was_pressed_this_frame(jump_id, input.frame),
         "Jump should be pressed on the first frame after Keyboard/Space press"
     );
 
     tick(&mut input, vec![]);
 
     assert!(
-        !input
-            .primary()
-            .intent_log
-            .was_pressed_this_frame(jump_id, input.frame),
+        !input.primary().intent_log.was_pressed_this_frame(jump_id, input.frame),
         "Jump should not appear as newly pressed on the second frame"
     );
 }
@@ -146,10 +138,7 @@ fn hold_and_release() {
         "Jump should still be pressed after holding for 30 frames"
     );
 
-    let duration = input
-        .primary()
-        .intent_log
-        .phase_duration(jump_id, input.time);
+    let duration = input.primary().intent_log.phase_duration(jump_id, input.time);
     assert!(
         duration > 0.4 && duration < 0.6,
         "Expected hold duration ~0.5s, got {duration}"
@@ -166,10 +155,7 @@ fn hold_and_release() {
     );
 
     assert!(
-        input
-            .primary()
-            .intent_log
-            .was_released_this_frame(jump_id, input.frame),
+        input.primary().intent_log.was_released_this_frame(jump_id, input.frame),
         "Jump should register as released on the frame the key is released"
     );
     assert!(
@@ -210,10 +196,7 @@ fn modal_context_blocks_gameplay() {
     );
 
     assert!(
-        !input
-            .primary()
-            .intent_log
-            .was_pressed_this_frame(jump_id, input.frame),
+        !input.primary().intent_log.was_pressed_this_frame(jump_id, input.frame),
         "Gameplay Jump should be blocked by modal UI context"
     );
 
@@ -239,10 +222,7 @@ fn modal_context_blocks_gameplay() {
     );
 
     assert!(
-        input
-            .primary()
-            .intent_log
-            .was_pressed_this_frame(jump_id, input.frame),
+        input.primary().intent_log.was_pressed_this_frame(jump_id, input.frame),
         "Gameplay Jump should resume after modal context is popped"
     );
 }
@@ -324,10 +304,7 @@ fn intent_log_snapshot() {
     );
 
     let jump_id = input.action_maps.action_id("Gameplay/Jump").unwrap();
-    let history = input
-        .primary()
-        .intent_log
-        .read_history(jump_id, input.time, 10.0);
+    let history = input.primary().intent_log.read_history(jump_id, input.time, 10.0);
 
     // Replace the raw action_id integer (non-deterministic, depends on HashMap
     // iteration order during config build) with a stable placeholder so the
@@ -523,10 +500,7 @@ fn input_fifo_ordering() {
     );
     let frame_repress = input.frame;
 
-    let history = input
-        .primary()
-        .intent_log
-        .read_history(jump_id, input.time, 10.0);
+    let history = input.primary().intent_log.read_history(jump_id, input.time, 10.0);
 
     assert_eq!(
         history
@@ -562,14 +536,8 @@ fn independent_history_readers_each_observe_the_full_press() {
             value: ActionValue::Bool(true),
         }],
     );
-    let first = input
-        .primary()
-        .intent_log
-        .read_history(jump, input.time, 1.0);
-    let second = input
-        .primary()
-        .intent_log
-        .read_history(jump, input.time, 1.0);
+    let first = input.primary().intent_log.read_history(jump, input.time, 1.0);
+    let second = input.primary().intent_log.read_history(jump, input.time, 1.0);
     assert_eq!(first, second);
     assert_eq!(
         first.iter().map(|intent| intent.phase).collect::<Vec<_>>(),

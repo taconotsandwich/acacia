@@ -79,16 +79,11 @@ pub(super) fn parse_global_motion(
         if motion_type == 0 {
             continue;
         }
-        let reference =
-            primary_reference.map_or(IDENTITY_MATRIX, |global| global.params[reference_name]);
+        let reference = primary_reference.map_or(IDENTITY_MATRIX, |global| global.params[reference_name]);
         let matrix = &mut motion.params[reference_name];
         let (translation_bits, translation_shift) = if motion_type >= 2 {
-            matrix[2] = (1 << 16)
-                + 2 * bits.signed_subexp_with_ref(
-                    (reference[2] - (1 << 16)) >> 1,
-                    12,
-                    "gm_params[2]",
-                )?;
+            matrix[2] =
+                (1 << 16) + 2 * bits.signed_subexp_with_ref((reference[2] - (1 << 16)) >> 1, 12, "gm_params[2]")?;
             matrix[3] = 2 * bits.signed_subexp_with_ref(reference[3] >> 1, 12, "gm_params[3]")?;
             (12, 10)
         } else {
@@ -99,26 +94,16 @@ pub(super) fn parse_global_motion(
         };
         if motion_type == 3 {
             matrix[4] = 2 * bits.signed_subexp_with_ref(reference[4] >> 1, 12, "gm_params[4]")?;
-            matrix[5] = (1 << 16)
-                + 2 * bits.signed_subexp_with_ref(
-                    (reference[5] - (1 << 16)) >> 1,
-                    12,
-                    "gm_params[5]",
-                )?;
+            matrix[5] =
+                (1 << 16) + 2 * bits.signed_subexp_with_ref((reference[5] - (1 << 16)) >> 1, 12, "gm_params[5]")?;
         } else {
             matrix[4] = -matrix[3];
             matrix[5] = matrix[2];
         }
-        matrix[0] = bits.signed_subexp_with_ref(
-            reference[0] >> translation_shift,
-            translation_bits,
-            "gm_params[0]",
-        )? << translation_shift;
-        matrix[1] = bits.signed_subexp_with_ref(
-            reference[1] >> translation_shift,
-            translation_bits,
-            "gm_params[1]",
-        )? << translation_shift;
+        matrix[0] = bits.signed_subexp_with_ref(reference[0] >> translation_shift, translation_bits, "gm_params[0]")?
+            << translation_shift;
+        matrix[1] = bits.signed_subexp_with_ref(reference[1] >> translation_shift, translation_bits, "gm_params[1]")?
+            << translation_shift;
     }
     Ok(motion)
 }
@@ -133,10 +118,7 @@ pub(super) fn parse_film_grain(
     reference_indices: &[u8; 7],
     reference_grain: &[Option<FilmGrain>; 8],
 ) -> ParseResult<FilmGrain> {
-    if !sequence.film_grain_params_present
-        || (!show_frame && !showable_frame)
-        || !bits.bit("apply_grain")?
-    {
+    if !sequence.film_grain_params_present || (!show_frame && !showable_frame) || !bits.bit("apply_grain")? {
         return Ok(FilmGrain::default());
     }
     let grain_seed = bits.bits(16, "grain_seed")? as u16;
@@ -151,9 +133,7 @@ pub(super) fn parse_film_grain(
         }
         let mut grain = reference_grain[usize::from(reference_index)]
             .clone()
-            .ok_or(ParseError::UnfilledReferenceMetadata {
-                slot: reference_index,
-            })?;
+            .ok_or(ParseError::UnfilledReferenceMetadata { slot: reference_index })?;
         grain.apply_grain = true;
         grain.update_grain = false;
         grain.grain_seed = grain_seed;
@@ -189,14 +169,11 @@ fn parse_updated_film_grain(
         &mut grain.point_y_scaling,
         "point_y_value",
     )?;
-    grain.chroma_scaling_from_luma =
-        !sequence.color_config.mono_chrome && bits.bit("chroma_scaling_from_luma")?;
+    grain.chroma_scaling_from_luma = !sequence.color_config.mono_chrome && bits.bit("chroma_scaling_from_luma")?;
 
     let suppress_chroma_points = sequence.color_config.mono_chrome
         || grain.chroma_scaling_from_luma
-        || (sequence.color_config.subsampling_x
-            && sequence.color_config.subsampling_y
-            && grain.num_y_points == 0);
+        || (sequence.color_config.subsampling_x && sequence.color_config.subsampling_y && grain.num_y_points == 0);
     if !suppress_chroma_points {
         grain.num_cb_points = parse_chroma_points(
             bits,

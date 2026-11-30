@@ -144,30 +144,19 @@ impl Plugin for AuthorityPlugin {
             let max_speed = self.max_speed;
             let max_velocity = self.max_velocity;
             let max_health = self.max_health;
-            app.add_exclusive_system_to_set(
-                Phase::LateUpdate,
-                NET_VALIDATE_SET,
-                move |world: &mut World| {
-                    run_validation(world, dt, max_speed, max_velocity, max_health);
-                },
-            );
+            app.add_exclusive_system_to_set(Phase::LateUpdate, NET_VALIDATE_SET, move |world: &mut World| {
+                run_validation(world, dt, max_speed, max_velocity, max_health);
+            });
             // Per-connection cleanup on disconnect (W4.5 B2): when a client
             // disconnects, forget baselines for entities they owned. Without
             // this, `ValidationBaseline` retains entries indefinitely for
             // entities still carrying `NetworkOwner(stale_conn)`.
-            app.add_exclusive_system_to_set(
-                Phase::EarlyUpdate,
-                NET_VALIDATE_SET,
-                net_authority_handle_disconnect,
-            );
+            app.add_exclusive_system_to_set(Phase::EarlyUpdate, NET_VALIDATE_SET, net_authority_handle_disconnect);
             // Marker for spec-compliant ordering: `net_validate` runs before
             // `net_sync` in LateUpdate, and its disconnect cleanup runs after
             // `net_drain` in EarlyUpdate.
-            app.schedule.add_system_to_set(
-                Phase::LateUpdate,
-                NET_VALIDATE_SET,
-                net_validate_marker,
-            );
+            app.schedule
+                .add_system_to_set(Phase::LateUpdate, NET_VALIDATE_SET, net_validate_marker);
             app.schedule
                 .configure_set_order(Phase::EarlyUpdate, "net_drain", NET_VALIDATE_SET);
             app.schedule
@@ -228,10 +217,7 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
         passes: 1,
         ..ValidationStats::default()
     };
-    let mut scratch = world
-        .resources_mut()
-        .remove::<ValidationScratch>()
-        .unwrap_or_default();
+    let mut scratch = world.resources_mut().remove::<ValidationScratch>().unwrap_or_default();
 
     // Step 1: collect (entity, owner) tuples up front. We cannot iterate
     // components AND mutate them in the same borrow, so we snapshot
@@ -254,15 +240,13 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
     {
         let reg = world.resource::<ValidatorRegistry>();
         let mut seen = HashSet::new();
-        scratch
-            .runners
-            .extend(reg.runners.iter().filter_map(|(cid, runner)| {
-                if seen.insert(*cid) {
-                    Some((*cid, runner.clone()))
-                } else {
-                    None
-                }
-            }));
+        scratch.runners.extend(reg.runners.iter().filter_map(|(cid, runner)| {
+            if seen.insert(*cid) {
+                Some((*cid, runner.clone()))
+            } else {
+                None
+            }
+        }));
     }
     if scratch.runners.is_empty() {
         finish_validation_pass(world, scratch, pass_stats);
@@ -278,10 +262,7 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
     // validations, then put the original baseline back. (The `World`'s
     // resources are not `Sync` in a way that lets us hold both at once
     // through a borrow checker.)
-    let baseline = world
-        .resources_mut()
-        .remove::<ValidationBaseline>()
-        .unwrap_or_default();
+    let baseline = world.resources_mut().remove::<ValidationBaseline>().unwrap_or_default();
     for (entity, owner) in scratch.owned.iter().copied() {
         let ctx = ValidatorContext {
             dt,
@@ -306,11 +287,7 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
     finish_validation_pass(world, scratch, pass_stats);
 }
 
-fn finish_validation_pass(
-    world: &mut World,
-    scratch: ValidationScratch,
-    pass_stats: ValidationStats,
-) {
+fn finish_validation_pass(world: &mut World, scratch: ValidationScratch, pass_stats: ValidationStats) {
     world.resources_mut().insert(scratch);
     merge_validation_stats(world, pass_stats);
 }

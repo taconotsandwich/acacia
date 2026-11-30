@@ -39,11 +39,7 @@ impl<'a> Containers<'a> {
 
     /// The containers a just-finished layout pass measured, before they are
     /// written back to the nodes.
-    pub fn measured(
-        dom: &'a DomTree,
-        nodes: &'a [MountedNode],
-        measured: &'a [Option<ContainerBox>],
-    ) -> Self {
+    pub fn measured(dom: &'a DomTree, nodes: &'a [MountedNode], measured: &'a [Option<ContainerBox>]) -> Self {
         Self {
             dom,
             nodes,
@@ -67,10 +63,7 @@ impl QueryContainers for Containers<'_> {
         let mut current = self.dom.nodes[element as usize].parent;
         while let Some(node) = current {
             if let Some(container) = self.box_of(node) {
-                let named = self.nodes[node as usize]
-                    .computed_style
-                    .container_name
-                    .as_deref();
+                let named = self.nodes[node as usize].computed_style.container_name.as_deref();
                 if name.is_none() || named == name {
                     return Some(container);
                 }
@@ -95,11 +88,7 @@ fn measure(state: &MountedUiInstance) -> Vec<Option<ContainerBox>> {
             }
             let taffy = state.nodes[index].taffy_node?;
             let (width, height) = state.layout_tree.content_box(taffy);
-            Some(ContainerBox {
-                width,
-                height,
-                kind,
-            })
+            Some(ContainerBox { width, height, kind })
         })
         .collect()
 }

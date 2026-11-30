@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use acacia_audio_source_graph::authoring::{AudioGraphDescriptorKeys as Keys, AudioGraphSchema};
 use acacia_graph::{
-    EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphNode, GraphSchema, GraphSchemaProvider,
-    GraphValue, PortDirection, descriptor,
+    EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphNode, GraphSchema, GraphSchemaProvider, GraphValue,
+    PortDirection, descriptor,
 };
 
 use super::{AudioGraphEditorSchema, EMPTY_TEMPLATE, TONE_TEMPLATE};
@@ -110,9 +110,7 @@ fn program(graph: &GraphDocument) -> AuditionProgram {
 }
 
 fn peak(samples: &[f32]) -> f32 {
-    samples
-        .iter()
-        .fold(0.0, |peak, sample| sample.abs().max(peak))
+    samples.iter().fold(0.0, |peak, sample| sample.abs().max(peak))
 }
 
 fn manual_engine() -> AuditionEngine {
@@ -135,11 +133,7 @@ fn replacing_the_running_graph_changes_what_it_renders() {
     let mut engine = manual_engine();
     engine.submit(program(&template(EMPTY_TEMPLATE))).unwrap();
     assert_eq!(engine.status(), "Playing version 1.");
-    assert_eq!(
-        peak(&engine.render(FRAMES)),
-        0.0,
-        "an empty graph is silent"
-    );
+    assert_eq!(peak(&engine.render(FRAMES)), 0.0, "an empty graph is silent");
 
     engine.submit(program(&template(TONE_TEMPLATE))).unwrap();
     render_until(&mut engine, "Playing version 2.");
@@ -147,11 +141,7 @@ fn replacing_the_running_graph_changes_what_it_renders() {
 
     engine.submit(program(&template(EMPTY_TEMPLATE))).unwrap();
     render_until(&mut engine, "Playing version 3.");
-    assert_eq!(
-        peak(&engine.render(FRAMES)),
-        0.0,
-        "and silence took it back"
-    );
+    assert_eq!(peak(&engine.render(FRAMES)), 0.0, "and silence took it back");
 }
 
 #[test]
@@ -179,9 +169,7 @@ fn what_cannot_replace_the_running_graph_keeps_it_sounding() {
     // It does not compile.
     let mut broken = Built::new();
     broken.node("Output (Audio)");
-    let reason = compile_audition(&broken.graph, |_| unreachable!())
-        .err()
-        .unwrap();
+    let reason = compile_audition(&broken.graph, |_| unreachable!()).err().unwrap();
     assert!(reason.starts_with("audio.output_source:"), "{reason}");
     engine.keep(reason);
     assert!(
@@ -234,10 +222,7 @@ fn what_cannot_replace_the_running_graph_keeps_it_sounding() {
 fn a_first_version_that_cannot_play_says_there_is_nothing() {
     let mut engine = manual_engine();
     engine.keep("audio.source_graph: no outputs".to_owned());
-    assert_eq!(
-        engine.status(),
-        "Nothing to play: audio.source_graph: no outputs"
-    );
+    assert_eq!(engine.status(), "Nothing to play: audio.source_graph: no outputs");
     engine.submit(program(&template(EMPTY_TEMPLATE))).unwrap();
     assert_eq!(engine.status(), "Playing version 1.");
 }
@@ -259,9 +244,7 @@ fn the_wind_and_modal_sources_sound_from_their_defaults() {
     for (name, built) in [("wind", wind), ("modal", modal)] {
         let mut engine = manual_engine();
         engine.submit(program(&built.graph)).unwrap();
-        let loudest = (0..10).fold(0.0_f32, |loudest, _| {
-            loudest.max(peak(&engine.render(FRAMES)))
-        });
+        let loudest = (0..10).fold(0.0_f32, |loudest, _| loudest.max(peak(&engine.render(FRAMES))));
         assert!(loudest > 0.0, "{name} is silent");
     }
 }
@@ -288,9 +271,7 @@ fn a_clip_plays_from_the_file_its_asset_locates() {
 
     let mut engine = manual_engine();
     engine.submit(found).unwrap();
-    let loudest = (0..10).fold(0.0_f32, |loudest, _| {
-        loudest.max(peak(&engine.render(FRAMES)))
-    });
+    let loudest = (0..10).fold(0.0_f32, |loudest, _| loudest.max(peak(&engine.render(FRAMES))));
     assert!(loudest > 0.05, "the clip is silent");
 
     // A file the engine cannot read is its reason to refuse the version.
@@ -330,11 +311,9 @@ fn an_output_that_cannot_open_is_what_the_audition_says() {
     set_preview_output(PreviewOutput::Unavailable);
     let audition = Audition::start().unwrap();
 
-    acacia_benchmark_support::wait_until(
-        "audition did not report its output failure",
-        None,
-        || (audition.status().starts_with("No sound: ")).then_some(()),
-    );
+    acacia_benchmark_support::wait_until("audition did not report its output failure", None, || {
+        (audition.status().starts_with("No sound: ")).then_some(())
+    });
 }
 
 /// A 16-bit clip at 48 kHz, at a quarter of full scale.
@@ -365,20 +344,11 @@ fn the_editor_offers_the_palette_and_reports_the_compilers_diagnostics() {
     let domain = AudioGraphSchema.schema();
     let offered = AudioGraphEditorSchema.schema();
     assert!(offered.nodes.len() > domain.nodes.len());
-    assert!(
-        offered
-            .nodes
-            .iter()
-            .any(|entry| entry.title == "Select (Trigger)")
-    );
+    assert!(offered.nodes.iter().any(|entry| entry.title == "Select (Trigger)"));
 
     let mut diagnostics = acacia_graph::GraphDiagnostics::new();
     let mut broken = Built::new();
     broken.node("Output (Audio)");
     AudioGraphEditorSchema.validate(&broken.graph, &mut diagnostics);
-    assert!(
-        diagnostics
-            .iter()
-            .any(|found| found.code == "audio.output_source")
-    );
+    assert!(diagnostics.iter().any(|found| found.code == "audio.output_source"));
 }

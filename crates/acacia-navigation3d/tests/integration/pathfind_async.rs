@@ -19,8 +19,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
         }
     }
     let idx = |c: usize, r: usize| -> u32 { (r * cols + c) as u32 };
-    let triangle_idx =
-        |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
+    let triangle_idx = |c: usize, r: usize, kind: usize| -> u32 { ((r * width + c) * 2 + kind) as u32 };
 
     let mut polys: Vec<NavMeshPolygon3D> = Vec::with_capacity(width * depth * 2);
     let mut area_ids: Vec<u8> = Vec::with_capacity(width * depth * 2);
@@ -110,11 +109,7 @@ fn find_path_async_resolves_to_same_result_as_sync() {
         sync_path.waypoints().len(),
         "async/sync waypoint counts differ"
     );
-    for (sync_wp, async_wp) in sync_path
-        .waypoints()
-        .iter()
-        .zip(async_path.waypoints().iter())
-    {
+    for (sync_wp, async_wp) in sync_path.waypoints().iter().zip(async_path.waypoints().iter()) {
         assert!(
             sync_wp.distance(*async_wp) < 1e-4,
             "async waypoint {async_wp:?} differs from sync waypoint {sync_wp:?}"

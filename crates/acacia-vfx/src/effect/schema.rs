@@ -12,8 +12,8 @@ use acacia_binary::Value;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    EmissionConfig, EmitterShapeDesc, InitialValues, LifecycleConfig, ModifierDesc, ParticleEffect,
-    RenderConfig, ShapeOptions, SubEmitterDesc,
+    EmissionConfig, EmitterShapeDesc, InitialValues, LifecycleConfig, ModifierDesc, ParticleEffect, RenderConfig,
+    ShapeOptions, SubEmitterDesc,
 };
 use crate::budget::CullingConfig;
 use crate::events::{CollisionConfig, EventConfig};
@@ -50,10 +50,7 @@ impl fmt::Display for EffectDecodeError {
         match self {
             Self::NotATable => f.write_str("a particle effect document must be a table"),
             Self::InvalidSchema(found) => {
-                write!(
-                    f,
-                    "particle effect `schema` must be a whole number, found {found}"
-                )
+                write!(f, "particle effect `schema` must be a whole number, found {found}")
             }
             Self::UnsupportedSchema { found } => write!(
                 f,
@@ -86,11 +83,10 @@ pub fn decode_effect(value: Value) -> Result<ParticleEffect, EffectDecodeError> 
             });
         }
     }
-    let doc: EffectDoc =
-        acacia_binary::from_value(value).map_err(|error| EffectDecodeError::Malformed {
-            schema: CURRENT_SCHEMA,
-            message: error.to_string(),
-        })?;
+    let doc: EffectDoc = acacia_binary::from_value(value).map_err(|error| EffectDecodeError::Malformed {
+        schema: CURRENT_SCHEMA,
+        message: error.to_string(),
+    })?;
     Ok(doc.into())
 }
 

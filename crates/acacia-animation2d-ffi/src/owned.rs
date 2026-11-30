@@ -134,10 +134,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
 /// result. A sprite has nothing to fade, so there is no stop mode to choose.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_stop_playback(
-    entity: FfiEntity,
-    handle: FfiPlaybackHandle,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_stop_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     let handle = PlaybackHandle::from_raw(handle.id);
     if is_deferred() {
         push_domain_command(Animation2dCommand::StopPlayback {
@@ -172,9 +169,7 @@ pub extern "C" fn acacia_animator2d_query_playback(
         } else {
             world
                 .get_component::<Animator2D>(entity)
-                .map_or(PlaybackStatus::TARGET_LOST, |animator| {
-                    animator.playback_status(handle)
-                })
+                .map_or(PlaybackStatus::TARGET_LOST, |animator| animator.playback_status(handle))
         }
     });
     let Some(status) = status else {
@@ -191,10 +186,7 @@ pub extern "C" fn acacia_animator2d_query_playback(
 /// still running keeps playing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_release_playback(
-    entity: FfiEntity,
-    handle: FfiPlaybackHandle,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     let handle = PlaybackHandle::from_raw(handle.id);
     if is_deferred() {
         push_domain_command(Animation2dCommand::ReleasePlayback {
@@ -209,10 +201,7 @@ pub extern "C" fn acacia_animator2d_release_playback(
 /// An owner has exited: stop what it still plays and reclaim its results.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_animator2d_release_playback_owner(
-    entity: FfiEntity,
-    owner: u64,
-) -> StatusCode {
+pub extern "C" fn acacia_animator2d_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
     let owner = PlaybackOwner::from_raw(owner);
     if is_deferred() {
         push_domain_command(Animation2dCommand::ReleaseOwner {

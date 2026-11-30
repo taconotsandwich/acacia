@@ -5,8 +5,8 @@ use crate::document::{MaterialExt, MaterialSamplers, SamplerFilter, SamplerWrap,
 /// material the importer wrote as source text fails here, as it fails in
 /// the runtime.
 fn decode_artifact(bytes: &[u8]) -> acacia_binary::Table {
-    let value = acacia_binary::binary_value::decode(bytes)
-        .expect("the material artifact is a baked acacia_binary value");
+    let value =
+        acacia_binary::binary_value::decode(bytes).expect("the material artifact is a baked acacia_binary value");
     match value {
         acacia_binary::Value::Table(table) => table,
         other => panic!("a material envelope decodes to a table, got {other:?}"),
@@ -135,14 +135,8 @@ fn writes_extensions_only_when_set_and_samplers_inline() {
         .get("base_color_sampler")
         .and_then(|v| v.as_table())
         .expect("base_color_sampler inline table");
-    assert_eq!(
-        sampler.get("wrap_u").and_then(|v| v.as_str()),
-        Some("clamp")
-    );
-    assert_eq!(
-        sampler.get("wrap_v").and_then(|v| v.as_str()),
-        Some("mirror")
-    );
+    assert_eq!(sampler.get("wrap_u").and_then(|v| v.as_str()), Some("clamp"));
+    assert_eq!(sampler.get("wrap_v").and_then(|v| v.as_str()), Some("mirror"));
     assert_eq!(sampler.get("mag").and_then(|v| v.as_str()), Some("nearest"));
     assert_eq!(sampler.get("min").and_then(|v| v.as_str()), Some("linear"));
 
@@ -150,12 +144,6 @@ fn writes_extensions_only_when_set_and_samplers_inline() {
         .get("clearcoat_sampler")
         .and_then(|v| v.as_table())
         .expect("clearcoat_sampler inline table");
-    assert_eq!(
-        clearcoat_sampler.get("wrap_u").and_then(|v| v.as_str()),
-        Some("mirror")
-    );
-    assert_eq!(
-        clearcoat_sampler.get("min").and_then(|v| v.as_str()),
-        Some("nearest")
-    );
+    assert_eq!(clearcoat_sampler.get("wrap_u").and_then(|v| v.as_str()), Some("mirror"));
+    assert_eq!(clearcoat_sampler.get("min").and_then(|v| v.as_str()), Some("nearest"));
 }

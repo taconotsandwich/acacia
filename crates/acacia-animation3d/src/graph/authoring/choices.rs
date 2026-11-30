@@ -13,11 +13,7 @@ use crate::graph::descriptor::AnimationNodeDescriptor;
 /// What `source` offers in `graph`, narrowed by `filter`. Sources are
 /// `parameters`, filtered by kind (`float`, `bool`, `int`, `vector3`, `trigger`);
 /// `slots`; `tags`; `channels`; and `states`, filtered by channel id.
-pub fn graph_choices(
-    graph: &GraphDocument,
-    source: &str,
-    filter: Option<&str>,
-) -> Result<Vec<GraphChoice>, String> {
+pub fn graph_choices(graph: &GraphDocument, source: &str, filter: Option<&str>) -> Result<Vec<GraphChoice>, String> {
     match source {
         "parameters" => Ok(parameters(graph, filter)),
         "slots" => Ok(slots(graph)),
@@ -118,11 +114,7 @@ fn states(graph: &GraphDocument, channel: Option<&str>) -> Result<Vec<GraphChoic
         .nodes
         .iter()
         .filter_map(|node| match node {
-            AnimationNodeDescriptor::PlaybackChannel { id, states }
-                if id.0.to_string() == channel =>
-            {
-                Some(states)
-            }
+            AnimationNodeDescriptor::PlaybackChannel { id, states } if id.0.to_string() == channel => Some(states),
             _ => None,
         })
         .flatten()

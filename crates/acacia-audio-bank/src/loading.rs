@@ -1,9 +1,7 @@
 use super::*;
 #[cfg(feature = "wav")]
 use acacia_audio_codec::StreamSourceInternal;
-use acacia_audio_codec::stream::{
-    buffered, decoder::storage::PreparedDecoder, source::StreamSource,
-};
+use acacia_audio_codec::stream::{buffered, decoder::storage::PreparedDecoder, source::StreamSource};
 use acacia_audio_core::AudioClipMetadataInternal;
 #[cfg(feature = "wav")]
 use acacia_audio_core::WavMetadataInternal;
@@ -49,17 +47,10 @@ impl<H: ControlHost> AudioBanks<H> {
         validate_name(name)?;
         let mut registry = self.lock();
         registry.bank(id)?.can_insert(name)?;
-        let initial = registry.memory.reserve(
-            acacia_audio_core::AudioMemoryCategory::Samples,
-            bytes.len() as u64,
-        )?;
-        registry.load_clip(
-            id,
-            name,
-            StreamSource::Bytes(Arc::from(bytes)),
-            options,
-            Some(initial),
-        )
+        let initial = registry
+            .memory
+            .reserve(acacia_audio_core::AudioMemoryCategory::Samples, bytes.len() as u64)?;
+        registry.load_clip(id, name, StreamSource::Bytes(Arc::from(bytes)), options, Some(initial))
     }
 }
 
@@ -76,19 +67,13 @@ impl<H: ControlHost> Registry<H> {
         let registry = self;
         registry.bank(id)?.can_insert(name)?;
         if options.load_type == AudioClipLoadType::Buffer && options.max_frames == 0 {
-            return Err(invalid(
-                "buffered bank loads require a positive frame bound",
-            ));
+            return Err(invalid("buffered bank loads require a positive frame bound"));
         }
-        let mut decoder =
-            PreparedDecoder::new(options.codec, source.clone(), None, Some(&registry.memory))?
-                .open(acacia_audio_codec::stream::buffers::default_read_chunk_bytes())?;
+        let mut decoder = PreparedDecoder::new(options.codec, source.clone(), None, Some(&registry.memory))?
+            .open(acacia_audio_codec::stream::buffers::default_read_chunk_bytes())?;
         let rate = decoder.sample_rate();
         let channels = decoder.channels();
-        if rate == 0
-            || channels == 0
-            || usize::from(channels) > acacia_audio_core::MAX_AUDIO_CHANNELS
-        {
+        if rate == 0 || channels == 0 || usize::from(channels) > acacia_audio_core::MAX_AUDIO_CHANNELS {
             return Err(AudioError::InvalidClipMetadata);
         }
         let frames = decoder.total_frames();
@@ -115,9 +100,7 @@ impl<H: ControlHost> Registry<H> {
         let bound = match options.load_type {
             AudioClipLoadType::Streaming => {
                 if frames.is_none() && options.max_frames == 0 {
-                    return Err(invalid(
-                        "unknown stream length requires a positive scan bound",
-                    ));
+                    return Err(invalid("unknown stream length requires a positive scan bound"));
                 }
                 None
             }
@@ -159,10 +142,8 @@ impl<H: ControlHost> Registry<H> {
                 if options.codec == AudioCodec::Wav {
                     let bytes = source.reader_storage_bytes(true)
                         + acacia_audio_codec::stream::source::ReadLimit::storage_bytes();
-                    let _reader_memory = memory.reserve(
-                        acacia_audio_core::AudioMemoryCategory::Streams,
-                        bytes as u64,
-                    )?;
+                    let _reader_memory =
+                        memory.reserve(acacia_audio_core::AudioMemoryCategory::Streams, bytes as u64)?;
                     clip.metadata = acacia_audio_core::AudioClipMetadata::from_wav_reader(
                         &mut source.open()?,
                         clip.frames,
@@ -174,10 +155,6 @@ impl<H: ControlHost> Registry<H> {
             acacia_audio_core::validate_clip(&clip, rate)?;
             Ok(clip)
         })?;
-        registry.insert_asset(
-            id,
-            name,
-            AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)),
-        )
+        registry.insert_asset(id, name, AudioBankAsset::Clip(AssetId::new(), Arc::new(clip)))
     }
 }

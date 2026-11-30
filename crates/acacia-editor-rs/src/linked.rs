@@ -23,11 +23,8 @@ impl LinkedEditors for LinkedEditorSession {
 
     fn declarations(&self, plugins: &BTreeSet<String>) -> Result<Value, String> {
         let scope = PluginScope::only(plugins);
-        let json = acacia_script_rs::editor::document::declarations_json(
-            &scope.declaration_values(),
-            scope.level(),
-        )
-        .map_err(|error| error.to_string())?;
+        let json = acacia_script_rs::editor::document::declarations_json(&scope.declaration_values(), scope.level())
+            .map_err(|error| error.to_string())?;
         serde_json::from_str(&json).map_err(|error| error.to_string())
     }
 
@@ -61,11 +58,7 @@ impl LinkedEditors for LinkedEditorSession {
         session.call(operation, arguments)
     }
 
-    fn package_asset(
-        &self,
-        plugins: &BTreeSet<String>,
-        uri: &str,
-    ) -> Result<&'static [u8], String> {
+    fn package_asset(&self, plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], String> {
         crate::package_assets::find(&PluginScope::only(plugins), uri)
     }
 

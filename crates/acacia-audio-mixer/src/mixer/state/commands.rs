@@ -103,15 +103,11 @@ impl MixerEngine {
                 if let Some(voice) = self.voice_mut(&voice_id)
                     && let Some(ambisonic) = &mut voice.ambisonic
                 {
-                    ambisonic.options.rotation =
-                        acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)
-                            .expect("validated rotation");
+                    ambisonic.options.rotation = acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)
+                        .expect("validated rotation");
                 }
             }
-            AudioCommand::SetVoiceMixMatrix {
-                voice_id,
-                mut matrix,
-            } => {
+            AudioCommand::SetVoiceMixMatrix { voice_id, mut matrix } => {
                 if let Some(voice) = self.voice_mut(&voice_id) {
                     std::mem::swap(&mut voice.mix_matrix, &mut matrix);
                 }
@@ -122,9 +118,7 @@ impl MixerEngine {
             AudioCommand::UpdateMusicalDeadlines(update) => {
                 update.apply();
                 self.reclaimer
-                    .defer(Reclaim::Command(AudioCommand::UpdateMusicalDeadlines(
-                        update,
-                    )));
+                    .defer(Reclaim::Command(AudioCommand::UpdateMusicalDeadlines(update)));
             }
             AudioCommand::SetVoiceTimeStretch {
                 voice_id,
@@ -154,9 +148,7 @@ impl MixerEngine {
                 }
             }
             AudioCommand::SetBusGraph { graph } => {
-                let retired = if graph.limits == self.render_limits
-                    && graph.sample_rate == self.output_sample_rate
-                {
+                let retired = if graph.limits == self.render_limits && graph.sample_rate == self.output_sample_rate {
                     // The replacement shares the bus meters but brings new
                     // effects.
                     for bus in graph.buses.iter() {
@@ -235,12 +227,7 @@ impl MixerEngine {
                 let duration = fade.duration_samples(self.output_sample_rate);
                 if let Some(bus) = self.find_bus_mut(bus) {
                     bus.volume = sanitize_volume(volume);
-                    bus.fade = FadeState::new_transition(
-                        bus.fade.current,
-                        bus.volume,
-                        duration,
-                        fade.shape,
-                    );
+                    bus.fade = FadeState::new_transition(bus.fade.current, bus.volume, duration, fade.shape);
                 }
             }
             AudioCommand::SetBusSnapshot { bus, mut mix } => {
@@ -261,11 +248,7 @@ impl MixerEngine {
             | AudioCommand::SetEffectSidechain { .. }
             | AudioCommand::SetVoicePreset { .. }
             | AudioCommand::SetBusPreset { .. }) => self.apply_effect_command(command),
-            AudioCommand::SetBusAnalyzer {
-                bus,
-                slot,
-                analyzer,
-            } => {
+            AudioCommand::SetBusAnalyzer { bus, slot, analyzer } => {
                 if let Some(retired) = self.graph.set_analyzer(bus, slot, analyzer) {
                     retired.finish();
                     self.reclaimer.defer(Reclaim::Analyzer(retired));
@@ -276,10 +259,7 @@ impl MixerEngine {
                 slot,
                 analyzer,
             } => {
-                let retired = match self
-                    .voice_mut(&voice_id)
-                    .and_then(|voice| voice.pcm.get_mut(slot))
-                {
+                let retired = match self.voice_mut(&voice_id).and_then(|voice| voice.pcm.get_mut(slot)) {
                     Some(entry) => std::mem::replace(entry, analyzer),
                     None => analyzer,
                 };
@@ -305,8 +285,9 @@ impl MixerEngine {
             command @ (AudioCommand::SetBusMute { .. }
             | AudioCommand::SetBusSolo { .. }
             | AudioCommand::SetBusPause { .. }) => self.apply_bus_flag_command(command),
-            command @ (AudioCommand::SetListener { .. }
-            | AudioCommand::SetVoiceListeners { .. }) => self.apply_listener_command(command),
+            command @ (AudioCommand::SetListener { .. } | AudioCommand::SetVoiceListeners { .. }) => {
+                self.apply_listener_command(command)
+            }
             AudioCommand::SetMasterVolume { volume } => {
                 self.master_volume = sanitize_volume(volume);
             }
@@ -376,8 +357,7 @@ impl MixerEngine {
 fn rotate_attached_soundfield(voice: &mut ActiveVoice, source_rotation: Option<glam::Quat>) {
     if let (Some(soundfield), Some(rotation)) = (&mut voice.ambisonic, source_rotation) {
         soundfield.source_rotation =
-            acacia_audio_core::channels::ambisonics::normalize_rotation(rotation)
-                .expect("validated source rotation");
+            acacia_audio_core::channels::ambisonics::normalize_rotation(rotation).expect("validated source rotation");
     }
 }
 
@@ -390,17 +370,9 @@ fn clamp_playback_rate(playback_rate: f32, max_playback_rate: f32) -> f32 {
 }
 
 fn sanitize_volume(volume: f32) -> f32 {
-    if volume.is_finite() {
-        volume.max(0.0)
-    } else {
-        1.0
-    }
+    if volume.is_finite() { volume.max(0.0) } else { 1.0 }
 }
 
 fn sanitize_pan(pan: f32) -> f32 {
-    if pan.is_finite() {
-        pan.clamp(-1.0, 1.0)
-    } else {
-        0.0
-    }
+    if pan.is_finite() { pan.clamp(-1.0, 1.0) } else { 0.0 }
 }

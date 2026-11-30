@@ -1,10 +1,6 @@
 use crate::{
-    BufferHandle, CommandPacket, ComputePassPacket, FrameOperation, OrderedSubmission,
-    TransferCommand, TransferPacket,
-    access::{
-        AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite,
-        take_direct_writes,
-    },
+    BufferHandle, CommandPacket, ComputePassPacket, FrameOperation, OrderedSubmission, TransferCommand, TransferPacket,
+    access::{AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, take_direct_writes},
 };
 
 fn handle(index: u32) -> BufferHandle {
@@ -27,10 +23,7 @@ fn write(buffer: BufferHandle, offset: u64, data: Vec<u8>) -> TransferCommand<'s
 }
 
 fn transfer(commands: Vec<TransferCommand>) -> FrameOperation {
-    FrameOperation::Transfer(TransferPacket {
-        label: None,
-        commands,
-    })
+    FrameOperation::Transfer(TransferPacket { label: None, commands })
 }
 
 fn packet(operations: Vec<FrameOperation>) -> CommandPacket {

@@ -199,12 +199,7 @@ pub enum BrushShape {
 /// metres). A non-positive or non-finite radius produces `0.0` so a
 /// malformed brush cannot drive a divide-by-zero in the normalised
 /// distance.
-pub fn brush_intensity(
-    radius: f32,
-    falloff: &BrushFalloff,
-    shape: BrushShape,
-    offset_xz: Vec2,
-) -> f32 {
+pub fn brush_intensity(radius: f32, falloff: &BrushFalloff, shape: BrushShape, offset_xz: Vec2) -> f32 {
     if !radius.is_finite() || radius <= 0.0 {
         return 0.0;
     }

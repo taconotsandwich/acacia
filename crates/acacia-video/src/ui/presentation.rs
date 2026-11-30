@@ -21,12 +21,10 @@ pub(super) fn show(
     scratch: &mut VideoUiScratch,
 ) {
     let outcome = if showing == Showing::Picture && visible {
-        let attached = elements
-            .dynamic_image(element)
-            .and_then(|existing| match existing {
-                Some(source) => Ok(source),
-                None => elements.attach_dynamic_image(element, UiDynamicSourceFormat::Yuv420Planar),
-            });
+        let attached = elements.dynamic_image(element).and_then(|existing| match existing {
+            Some(source) => Ok(source),
+            None => elements.attach_dynamic_image(element, UiDynamicSourceFormat::Yuv420Planar),
+        });
         attached.and_then(|source| {
             // Media combines fit, crop and display geometry in the sample
             // transform. Paint keeps this quad's authored UVs.

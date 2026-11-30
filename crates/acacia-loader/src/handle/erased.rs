@@ -13,19 +13,11 @@ pub trait UntypedHandleInner: Send + Sync {
     fn remove_ref(&self);
     /// Type-erased hot-reload. `data` must be a `Box<T>` for the correct asset type.
     /// Returns `true` if the reload succeeded.
-    fn erased_reload_with(
-        &self,
-        data: Box<dyn Any + Send + Sync>,
-        footprint: crate::ResidentFootprint,
-    ) -> bool;
+    fn erased_reload_with(&self, data: Box<dyn Any + Send + Sync>, footprint: crate::ResidentFootprint) -> bool;
 
     /// Type-erased set_loaded. Transitions Loading -> Loaded with erased data.
     /// `data` must be a `Box<T>` for the correct asset type.
-    fn erased_set_loaded(
-        &self,
-        data: Box<dyn Any + Send + Sync>,
-        footprint: crate::ResidentFootprint,
-    ) -> bool;
+    fn erased_set_loaded(&self, data: Box<dyn Any + Send + Sync>, footprint: crate::ResidentFootprint) -> bool;
 
     /// Type-erased set_failed. Transitions Loading -> Failed.
     fn erased_set_failed(&self, error: Arc<crate::error::AssetError>) -> bool;
@@ -80,20 +72,14 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
     fn add_ref(&self) {
         let _ = self
             .ref_count
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                count.checked_add(1)
-            });
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_add(1));
     }
 
     fn remove_ref(&self) {
         decrement_ref_count(&self.ref_count);
     }
 
-    fn erased_reload_with(
-        &self,
-        data: Box<dyn Any + Send + Sync>,
-        footprint: crate::ResidentFootprint,
-    ) -> bool {
+    fn erased_reload_with(&self, data: Box<dyn Any + Send + Sync>, footprint: crate::ResidentFootprint) -> bool {
         let Ok(typed) = data.downcast::<T>() else {
             return false;
         };
@@ -112,16 +98,11 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
         }
         self.publish(*typed, footprint);
         *self.error.lock() = None;
-        self.state
-            .store(HandleState::Loaded as u8, Ordering::Release);
+        self.state.store(HandleState::Loaded as u8, Ordering::Release);
         true
     }
 
-    fn erased_set_loaded(
-        &self,
-        data: Box<dyn Any + Send + Sync>,
-        footprint: crate::ResidentFootprint,
-    ) -> bool {
+    fn erased_set_loaded(&self, data: Box<dyn Any + Send + Sync>, footprint: crate::ResidentFootprint) -> bool {
         let Ok(typed) = data.downcast::<T>() else {
             return false;
         };
@@ -166,8 +147,7 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
     }
 
     fn erased_set_missing(&self) {
-        self.state
-            .store(HandleState::Missing as u8, Ordering::Release);
+        self.state.store(HandleState::Missing as u8, Ordering::Release);
         // Clear data so readers see None.
         self.data.store(None);
         *self.error.lock() = None;
@@ -264,14 +244,12 @@ impl UntypedHandle {
     /// Type-erased hot-reload. `data` must be a `Box<T>` for the correct asset type.
     /// Returns `true` if the reload succeeded.
     pub fn erased_reload_with(&self, data: Box<dyn Any + Send + Sync>) -> bool {
-        self.inner
-            .erased_reload_with(data, crate::ResidentFootprint::Unknown)
+        self.inner.erased_reload_with(data, crate::ResidentFootprint::Unknown)
     }
 
     /// Type-erased set_loaded. See `UntypedHandleInner::erased_set_loaded`.
     pub fn erased_set_loaded(&self, data: Box<dyn Any + Send + Sync>) -> bool {
-        self.inner
-            .erased_set_loaded(data, crate::ResidentFootprint::Unknown)
+        self.inner.erased_set_loaded(data, crate::ResidentFootprint::Unknown)
     }
 
     /// Type-erased set_failed. See `UntypedHandleInner::erased_set_failed`.
@@ -290,12 +268,9 @@ impl UntypedHandle {
         let erased = Arc::clone(&self.erased);
         match erased.downcast::<HandleInner<T>>() {
             Ok(typed_arc) => {
-                let _ =
-                    typed_arc
-                        .ref_count
-                        .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
-                            count.checked_add(1)
-                        });
+                let _ = typed_arc
+                    .ref_count
+                    .try_update(Ordering::AcqRel, Ordering::Acquire, |count| count.checked_add(1));
                 Some(Handle { inner: typed_arc })
             }
             Err(_) => None,

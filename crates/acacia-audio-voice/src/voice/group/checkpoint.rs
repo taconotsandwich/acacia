@@ -22,8 +22,9 @@ impl GroupStart {
                 }
                 Some(render_frame)
             }
-            RecordedGroupGate::Cancelled { render_frame }
-            | RecordedGroupGate::Rejected { render_frame } => render_frame,
+            RecordedGroupGate::Cancelled { render_frame } | RecordedGroupGate::Rejected { render_frame } => {
+                render_frame
+            }
             RecordedGroupGate::Waiting => None,
         };
         if initial_frame.is_some_and(|at| at > frame) {
@@ -31,34 +32,20 @@ impl GroupStart {
         }
         let valid = match (initial, outcome) {
             (RecordedGroupGate::Waiting, RecordedGroupGate::Waiting) => true,
-            (RecordedGroupGate::Waiting, RecordedGroupGate::Started { render_frame, .. }) => {
-                render_frame >= frame
-            }
+            (RecordedGroupGate::Waiting, RecordedGroupGate::Started { render_frame, .. }) => render_frame >= frame,
             (
                 RecordedGroupGate::Waiting,
-                RecordedGroupGate::Cancelled { render_frame }
-                | RecordedGroupGate::Rejected { render_frame },
+                RecordedGroupGate::Cancelled { render_frame } | RecordedGroupGate::Rejected { render_frame },
             ) => render_frame.is_none_or(|at| at >= frame),
             (RecordedGroupGate::Started { .. }, _) => outcome == initial,
             (
-                RecordedGroupGate::Cancelled {
-                    render_frame: before,
-                },
-                RecordedGroupGate::Cancelled {
-                    render_frame: after,
-                },
+                RecordedGroupGate::Cancelled { render_frame: before },
+                RecordedGroupGate::Cancelled { render_frame: after },
             )
             | (
-                RecordedGroupGate::Rejected {
-                    render_frame: before,
-                },
-                RecordedGroupGate::Rejected {
-                    render_frame: after,
-                },
-            ) => before.map_or_else(
-                || after.is_none_or(|at| at >= frame),
-                |at| after == Some(at),
-            ),
+                RecordedGroupGate::Rejected { render_frame: before },
+                RecordedGroupGate::Rejected { render_frame: after },
+            ) => before.map_or_else(|| after.is_none_or(|at| at >= frame), |at| after == Some(at)),
             _ => false,
         };
         if !valid {
@@ -73,8 +60,7 @@ impl GroupStart {
                 result.sample.store(dsp_sample, Ordering::Relaxed);
                 result.started_frame.store(render_frame, Ordering::Relaxed);
             }
-            RecordedGroupGate::Cancelled { render_frame }
-            | RecordedGroupGate::Rejected { render_frame } => {
+            RecordedGroupGate::Cancelled { render_frame } | RecordedGroupGate::Rejected { render_frame } => {
                 result.sample.store(
                     if matches!(initial, RecordedGroupGate::Cancelled { .. }) {
                         CANCELLED

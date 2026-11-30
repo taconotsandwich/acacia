@@ -21,12 +21,7 @@ fn model_with_node_sibling_instantiates_the_fragment_path() {
     // its node file (read from the import cache by the resolver).
     let assets = vec![
         AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx"),
-        AssetEntry::new(
-            "node-1",
-            "hero",
-            "acacia.node.nodeasset",
-            "assets/hero.fbx#node.acacia",
-        ),
+        AssetEntry::new("node-1", "hero", "acacia.node.nodeasset", "assets/hero.fbx#node.acacia"),
     ];
     assert_eq!(
         classify_world_asset_drop(&assets, "model-1"),
@@ -58,12 +53,7 @@ fn mesh_and_model_kinds_dispatch_identically() {
     let with_sibling = |kind: &str| {
         vec![
             AssetEntry::new("m", "hero", kind, "assets/hero.fbx"),
-            AssetEntry::new(
-                "n",
-                "hero",
-                "acacia.node.nodeasset",
-                "assets/hero.fbx#node.acacia",
-            ),
+            AssetEntry::new("n", "hero", "acacia.node.nodeasset", "assets/hero.fbx#node.acacia"),
         ]
     };
     assert_eq!(
@@ -86,19 +76,13 @@ fn unknown_kind_is_unsupported() {
         "acacia.image.texture",
         "assets/albedo.png",
     )];
-    assert_eq!(
-        classify_world_asset_drop(&assets, "tex-1"),
-        WorldAssetDrop::Unsupported,
-    );
+    assert_eq!(classify_world_asset_drop(&assets, "tex-1"), WorldAssetDrop::Unsupported,);
 }
 
 #[test]
 fn missing_asset_is_unsupported() {
     let assets: Vec<AssetEntry> = Vec::new();
-    assert_eq!(
-        classify_world_asset_drop(&assets, "ghost"),
-        WorldAssetDrop::Unsupported,
-    );
+    assert_eq!(classify_world_asset_drop(&assets, "ghost"), WorldAssetDrop::Unsupported,);
 }
 
 #[test]
@@ -115,12 +99,7 @@ fn rejected_drop_keeps_document_and_selection() {
     let mut session = EditorSession::from_state(state);
     let before = session.snapshot();
     for asset in ["missing", "script"] {
-        let result = session.drop_asset_into_world(
-            asset,
-            WorldAssetTarget::Hierarchy {
-                parent: Some("root"),
-            },
-        );
+        let result = session.drop_asset_into_world(asset, WorldAssetTarget::Hierarchy { parent: Some("root") });
         assert!(!result.is_success());
         assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
         assert_eq!(session.snapshot().nodes, before.nodes);

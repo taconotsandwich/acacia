@@ -1,15 +1,14 @@
 use std::collections::BTreeMap;
 
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindingType, RhiError, RhiResult, SamplerBindingType, ShaderStage,
-    ShaderStages, TextureSampleType, validation::ShaderBindingRequirement,
+    BindGroupLayoutDescriptor, BindingType, RhiError, RhiResult, SamplerBindingType, ShaderStage, ShaderStages,
+    TextureSampleType, validation::ShaderBindingRequirement,
 };
 
 use crate::{
     pipeline_shader::PreparedShaderStage,
     shader_reflection::{
-        ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType, ShaderSamplingPair,
-        ShaderTextureClass,
+        ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType, ShaderSamplingPair, ShaderTextureClass,
     },
 };
 
@@ -37,9 +36,7 @@ pub(crate) fn validate_shader_bindings(
                     });
                 }
                 std::collections::btree_map::Entry::Occupied(mut entry) => {
-                    if entry.get().binding.array != binding.array
-                        || entry.get().binding.ty != binding.ty
-                    {
+                    if entry.get().binding.array != binding.array || entry.get().binding.ty != binding.ty {
                         return Err(invalid(
                             object,
                             format!(
@@ -55,10 +52,7 @@ pub(crate) fn validate_shader_bindings(
         sampling_pairs.extend(stage.interface.sampling_pairs.iter().copied());
     }
 
-    let expected_groups = expected
-        .keys()
-        .next_back()
-        .map_or(0, |key| key.group.saturating_add(1));
+    let expected_groups = expected.keys().next_back().map_or(0, |key| key.group.saturating_add(1));
     if usize::try_from(expected_groups).map_or(true, |required| required > layouts.len()) {
         return Err(invalid(
             object,
@@ -103,8 +97,7 @@ pub(crate) fn validate_shader_bindings(
                 ),
             ));
         }
-        let minimum_buffer_size =
-            validate_binding_type(object, *key, expected.binding.ty, entry.ty)?;
+        let minimum_buffer_size = validate_binding_type(object, *key, expected.binding.ty, entry.ty)?;
         requirements.push(ShaderBindingRequirement {
             group: key.group,
             binding: key.binding,
@@ -183,12 +176,7 @@ fn validate_binding_type(
                 format: layout_format,
                 view_dimension: layout_dimension,
             },
-        ) if access == layout_access
-            && format == layout_format
-            && view_dimension == layout_dimension =>
-        {
-            Ok(None)
-        }
+        ) if access == layout_access && format == layout_format && view_dimension == layout_dimension => Ok(None),
         _ => Err(mismatch()),
     }
 }
@@ -218,10 +206,7 @@ fn validate_sampling_pairs(
                 object,
                 format!(
                     "filtering sampler {}:{} is paired with an unfilterable texture {}:{}",
-                    pair.sampler.group,
-                    pair.sampler.binding,
-                    pair.texture.group,
-                    pair.texture.binding
+                    pair.sampler.group, pair.sampler.binding, pair.texture.group, pair.texture.binding
                 ),
             ));
         }

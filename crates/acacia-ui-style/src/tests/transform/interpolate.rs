@@ -22,8 +22,7 @@ fn assert_near(actual: Transform, expected: Transform, what: &str) {
 }
 
 fn between(from: Transform, to: Transform, progress: f32) -> Transform {
-    from.interpolate(to, progress)
-        .expect("neither end has collapsed")
+    from.interpolate(to, progress).expect("neither end has collapsed")
 }
 
 #[test]
@@ -81,11 +80,7 @@ fn half_a_turn_about_a_tilted_axis_follows_the_arc() {
     let axis = [0.0, 1.0, 0.0];
 
     assert_near(
-        between(
-            Transform::IDENTITY,
-            Transform::rotation_3d(axis, FRAC_PI_2),
-            0.5,
-        ),
+        between(Transform::IDENTITY, Transform::rotation_3d(axis, FRAC_PI_2), 0.5),
         Transform::rotation_3d(axis, FRAC_PI_4),
         "half way to a quarter turn about y",
     );
@@ -106,11 +101,7 @@ fn a_perspective_moves_by_its_matrix() {
     expected[11] = -(1.0 / 400.0 + 1.0 / 200.0) / 2.0;
 
     assert_near(
-        between(
-            Transform::perspective(400.0),
-            Transform::perspective(200.0),
-            0.5,
-        ),
+        between(Transform::perspective(400.0), Transform::perspective(200.0), 0.5),
         Transform::from_matrix(expected),
         "CSS blends a perspective's entries, not its distance",
     );

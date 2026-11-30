@@ -28,13 +28,8 @@ impl Drop for Resource {
     fn drop(&mut self) {
         let _ = with_activity(|env, _| {
             let _ = call(env, |env| {
-                env.call_method(
-                    self.0.as_obj(),
-                    jni::jni_str!("release"),
-                    jni::jni_sig!("()V"),
-                    &[],
-                )
-                .map(|_| ())
+                env.call_method(self.0.as_obj(), jni::jni_str!("release"), jni::jni_sig!("()V"), &[])
+                    .map(|_| ())
             });
             Ok(())
         });

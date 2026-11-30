@@ -30,11 +30,7 @@ pub(super) fn crumbs(panel: &GraphPanel) -> Vec<UiCollectionRow> {
 }
 
 impl Graph {
-    pub(super) fn handle_region(
-        &self,
-        event: &UiActionEvent,
-        session: &SessionHandle,
-    ) -> Option<Result<(), String>> {
+    pub(super) fn handle_region(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         if !matches!(event.payload(), Some(UiActionPayloadData::Command(_))) {
             return None;
         }
@@ -43,9 +39,7 @@ impl Graph {
                 let depth = event.item_text_key()?.parse().ok()?;
                 session.command(move |session| session.graphs_mut().navigate_graph_region(depth))?
             }
-            "graph-region-up" => {
-                session.command(|session| session.graphs_mut().leave_graph_region())?
-            }
+            "graph-region-up" => session.command(|session| session.graphs_mut().leave_graph_region())?,
             _ => return None,
         };
         Some(acacia_editor_ui::actions::result(result))
@@ -64,13 +58,11 @@ impl Graph {
             return Ok(());
         }
         let target = node.clone();
-        let holds =
-            session.with_session(move |session| session.graphs().graph_node_holds_region(&target));
+        let holds = session.with_session(move |session| session.graphs().graph_node_holds_region(&target));
         if holds != Some(true) {
             return Ok(());
         }
-        let entered =
-            session.command(move |session| session.graphs_mut().enter_graph_region(&node));
+        let entered = session.command(move |session| session.graphs_mut().enter_graph_region(&node));
         entered.map_or(Ok(()), acacia_editor_ui::actions::result)
     }
 }

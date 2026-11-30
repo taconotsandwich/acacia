@@ -76,22 +76,10 @@ fn cross_crate_exports_and_impl_targets_resolve_to_the_same_definition() {
         "#,
         ),
     ]);
-    let definition = crates
-        .resolve(&vec!["engine".into()], &["Shared".into()])
-        .unwrap();
-    let export = crates
-        .resolve(&vec!["particles".into()], &["Shared".into()])
-        .unwrap();
-    assert_eq!(
-        super::super::item_ptr(&definition),
-        super::super::item_ptr(&export)
-    );
+    let definition = crates.resolve(&vec!["engine".into()], &["Shared".into()]).unwrap();
+    let export = crates.resolve(&vec!["particles".into()], &["Shared".into()]).unwrap();
+    assert_eq!(super::super::item_ptr(&definition), super::super::item_ptr(&export));
     let rendered = super::super::render(&crates);
     assert_eq!(rendered.matches("pub struct Shared;").count(), 2);
-    assert_eq!(
-        rendered
-            .matches("impl PublicContract for engine::Shared")
-            .count(),
-        2
-    );
+    assert_eq!(rendered.matches("impl PublicContract for engine::Shared").count(), 2);
 }

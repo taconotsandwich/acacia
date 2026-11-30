@@ -108,10 +108,7 @@ impl ReplaySchedule {
 
     fn point(&mut self, record: RecordedDeadline) -> Result<Arc<Deadline>, AudioError> {
         record.validate()?;
-        let index = match self
-            .points
-            .binary_search_by_key(&record.id, |point| point.id)
-        {
+        let index = match self.points.binary_search_by_key(&record.id, |point| point.id) {
             Ok(index) => {
                 let point = &self.points[index];
                 if point.beat != record.beat {
@@ -143,20 +140,14 @@ impl ReplaySchedule {
         })
     }
 
-    pub fn update(
-        &mut self,
-        updates: Vec<RecordedDeadlineUpdate>,
-    ) -> Result<DeadlineUpdate, AudioError> {
+    pub fn update(&mut self, updates: Vec<RecordedDeadlineUpdate>) -> Result<DeadlineUpdate, AudioError> {
         if updates.len() > 4096 {
             return Err(invalid("too many musical updates in one command"));
         }
         let mut additions = Self::new(Arc::clone(&self.clock), &self.memory);
         for update in &updates {
             update.deadline.validate()?;
-            match self
-                .points
-                .binary_search_by_key(&update.deadline.id, |point| point.id)
-            {
+            match self.points.binary_search_by_key(&update.deadline.id, |point| point.id) {
                 Ok(index) => {
                     if self.points[index].beat != update.deadline.beat {
                         return Err(invalid("recorded boundary identity changes beat"));

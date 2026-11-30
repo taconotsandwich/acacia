@@ -58,12 +58,7 @@ impl CurveDomain for BlendDomain {
         crossfade_of("", points).map_or(0.0, |crossfade| f64::from(gain(&crossfade, x as f32)))
     }
 
-    fn set_interpolation(
-        &self,
-        points: &mut [CurvePoint<CurveShape>],
-        _selected: usize,
-        interpolation: CurveShape,
-    ) {
+    fn set_interpolation(&self, points: &mut [CurvePoint<CurveShape>], _selected: usize, interpolation: CurveShape) {
         for point in points {
             point.interpolation = interpolation;
         }
@@ -113,17 +108,13 @@ pub(super) fn points_of(crossfade: &LayerCrossfade) -> Vec<CurvePoint<CurveShape
 
 /// The crossfade `points` draw, in the runtime's values. The range is where the
 /// points begin and end, and the fades run to the first and last at full level.
-pub(super) fn crossfade_of(
-    parameter: &str,
-    points: &[CurvePoint<CurveShape>],
-) -> Result<LayerCrossfade, String> {
+pub(super) fn crossfade_of(parameter: &str, points: &[CurvePoint<CurveShape>]) -> Result<LayerCrossfade, String> {
     const SILENT: &str = "A layer with no point at full level never sounds; keep one at the top.";
     let at_top = |point: &&CurvePoint<CurveShape>| point.y >= 0.5;
     let (Some(first), Some(last)) = (points.first(), points.last()) else {
         return Err(SILENT.to_owned());
     };
-    let (Some(rise), Some(fall)) = (points.iter().find(at_top), points.iter().rev().find(at_top))
-    else {
+    let (Some(rise), Some(fall)) = (points.iter().find(at_top), points.iter().rev().find(at_top)) else {
         return Err(SILENT.to_owned());
     };
     let start = first.x as f32;

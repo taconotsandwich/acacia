@@ -6,16 +6,8 @@ use crate::{
 };
 
 impl EditorSession {
-    pub fn attach_component_to_node(
-        &mut self,
-        node_id: &str,
-        component: &str,
-    ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .attach_component_to_node(node_id, component)
-        {
+    pub fn attach_component_to_node(&mut self, node_id: &str, component: &str) -> EditorCommandResult {
+        match self.workspace.state.attach_component_to_node(node_id, component) {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Attached {component}."),
                 "inspector",
@@ -39,16 +31,8 @@ impl EditorSession {
         }
     }
 
-    pub fn remove_component_from_node(
-        &mut self,
-        node_id: &str,
-        component: &str,
-    ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .remove_component_from_node(node_id, component)
-        {
+    pub fn remove_component_from_node(&mut self, node_id: &str, component: &str) -> EditorCommandResult {
+        match self.workspace.state.remove_component_from_node(node_id, component) {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Removed {component}."),
                 "inspector",
@@ -72,22 +56,14 @@ impl EditorSession {
         }
     }
 
-    pub fn set_section_enabled_on_node(
-        &mut self,
-        node_id: &str,
-        section: &str,
-        enabled: bool,
-    ) -> EditorCommandResult {
+    pub fn set_section_enabled_on_node(&mut self, node_id: &str, section: &str, enabled: bool) -> EditorCommandResult {
         match self
             .workspace
             .state
             .set_section_enabled_on_node(node_id, section, enabled)
         {
             Ok(()) => EditorCommandResult::succeeded(
-                format!(
-                    "{} {section}.",
-                    if enabled { "Enabled" } else { "Disabled" }
-                ),
+                format!("{} {section}.", if enabled { "Enabled" } else { "Disabled" }),
                 "inspector",
                 vec![
                     EditorRefreshHint::World,
@@ -100,16 +76,8 @@ impl EditorSession {
         }
     }
 
-    pub fn reset_component_on_node(
-        &mut self,
-        node_id: &str,
-        component: &str,
-    ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .reset_component_on_node(node_id, component)
-        {
+    pub fn reset_component_on_node(&mut self, node_id: &str, component: &str) -> EditorCommandResult {
+        match self.workspace.state.reset_component_on_node(node_id, component) {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Reset {component}."),
                 "inspector",

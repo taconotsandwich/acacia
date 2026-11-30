@@ -4,8 +4,8 @@ use std::path::PathBuf;
 
 use crate::pose_preview::{PoseGraphPreview, PoseGraphPreviewView};
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-    PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent,
+    PreviewHooks, PreviewSubject,
 };
 use acacia_editor::state::EditorPanelSnapshot;
 
@@ -68,11 +68,7 @@ impl PosePreviewing for EditorSession {
             self.close_preview(owner);
         }
         let preview = PoseGraphPreview::open(asset_id, &root, &target);
-        self.open_preview(
-            "pose-graph",
-            PreviewSubject::Asset(asset_id),
-            Box::new(preview),
-        );
+        self.open_preview("pose-graph", PreviewSubject::Asset(asset_id), Box::new(preview));
         pose_preview_done("Opened pose preview.")
     }
 
@@ -123,10 +119,7 @@ fn with_pose_preview(
 
 pub(super) fn pose_preview_source(session: &EditorSession) -> Option<(PathBuf, ImportTarget)> {
     let service = session.project_import_service().ok()?;
-    Some((
-        PathBuf::from(session.project_path()),
-        service.target().clone(),
-    ))
+    Some((PathBuf::from(session.project_path()), service.target().clone()))
 }
 
 fn pose_preview_done(message: &str) -> EditorCommandResult {

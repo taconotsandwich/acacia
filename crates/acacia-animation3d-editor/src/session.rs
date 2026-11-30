@@ -5,9 +5,7 @@
 
 use acacia_editor::presentation::animation::AnimationSelection;
 use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError};
-use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
-};
+use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 
 use crate::project;
 
@@ -41,8 +39,8 @@ pub use clip_preview::ClipPreviewing;
 pub use ik::IkEditing;
 #[cfg(feature = "graph")]
 pub use inspection::{
-    AnimationInspecting, AnimationInspection, AnimationInspectionError, AnimationInspectionSource,
-    InspectedAnimator, InspectedSprite,
+    AnimationInspecting, AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
+    InspectedSprite,
 };
 pub use keys::AnimationKeys;
 pub use montage::MontageEditing;
@@ -77,17 +75,9 @@ pub trait AnimationEditing {
         sample_rate: f32,
     ) -> (EditorCommandResult, Option<String>);
 
-    fn sprite_animation_clip_set_sample_rate(
-        &mut self,
-        asset_id: &str,
-        sample_rate: &str,
-    ) -> EditorCommandResult;
+    fn sprite_animation_clip_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult;
 
-    fn animation_clip3d_set_sample_rate(
-        &mut self,
-        asset_id: &str,
-        sample_rate: &str,
-    ) -> EditorCommandResult;
+    fn animation_clip3d_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult;
 
     fn sprite_animation_clip_set_key_duration(
         &mut self,
@@ -118,8 +108,7 @@ impl AnimationEditing for EditorSession {
 
     fn edit_animation_sample_rate(&mut self, stamp: &str, value: &str) -> EditorCommandResult {
         let snapshot = self.snapshot();
-        if !snapshot.animation_selection.sample_rate_editable
-            || snapshot.animation_selection.sample_rate_stamp != stamp
+        if !snapshot.animation_selection.sample_rate_editable || snapshot.animation_selection.sample_rate_stamp != stamp
         {
             return animation_edit_rejected();
         }
@@ -130,24 +119,17 @@ impl AnimationEditing for EditorSession {
             "acacia.animation2d.spriteanimationclip" => {
                 self.sprite_animation_clip_set_sample_rate(&view.asset_id, value)
             }
-            "acacia.animation3d.animationclip3d" => {
-                self.animation_clip3d_set_sample_rate(&view.asset_id, value)
-            }
+            "acacia.animation3d.animationclip3d" => self.animation_clip3d_set_sample_rate(&view.asset_id, value),
             _ => animation_edit_rejected(),
         }
     }
 
     fn edit_animation_key_duration(&mut self, stamp: &str, value: &str) -> EditorCommandResult {
         let snapshot = self.snapshot();
-        if !snapshot.animation_selection.key_duration_editable
-            || snapshot.animation_selection.duration_stamp != stamp
-        {
+        if !snapshot.animation_selection.key_duration_editable || snapshot.animation_selection.duration_stamp != stamp {
             return animation_edit_rejected();
         }
-        let (Some(view), Some(key)) = (
-            snapshot.animation_panel,
-            snapshot.animation_selection.selected,
-        ) else {
+        let (Some(view), Some(key)) = (snapshot.animation_panel, snapshot.animation_selection.selected) else {
             return animation_edit_rejected();
         };
         self.sprite_animation_clip_set_key_duration(&view.asset_id, key.index, value)
@@ -179,25 +161,17 @@ impl AnimationEditing for EditorSession {
         }
     }
 
-    fn sprite_animation_clip_set_sample_rate(
-        &mut self,
-        asset_id: &str,
-        sample_rate: &str,
-    ) -> EditorCommandResult {
+    fn sprite_animation_clip_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult {
         let outcome = self.edit_context().project(|service, state| {
             project::sprite_animation_clip_set_sample_rate(service, state, asset_id, sample_rate)
         });
         commit_animation_edit(self, outcome, "Set animation sample rate failed")
     }
 
-    fn animation_clip3d_set_sample_rate(
-        &mut self,
-        asset_id: &str,
-        sample_rate: &str,
-    ) -> EditorCommandResult {
-        let outcome = self.edit_context().project(|service, state| {
-            project::animation_clip3d_set_sample_rate(service, state, asset_id, sample_rate)
-        });
+    fn animation_clip3d_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult {
+        let outcome = self
+            .edit_context()
+            .project(|service, state| project::animation_clip3d_set_sample_rate(service, state, asset_id, sample_rate));
         commit_animation_edit(self, outcome, "Set animation sample rate failed")
     }
 
@@ -208,9 +182,7 @@ impl AnimationEditing for EditorSession {
         duration: &str,
     ) -> EditorCommandResult {
         let outcome = self.edit_context().project(|service, state| {
-            project::sprite_animation_clip_set_key_duration(
-                service, state, asset_id, key_index, duration,
-            )
+            project::sprite_animation_clip_set_key_duration(service, state, asset_id, key_index, duration)
         });
         commit_animation_edit(self, outcome, "Set animation key duration failed")
     }
@@ -237,16 +209,10 @@ fn commit_animation_edit(
                 session.edit_context().record(operation);
                 EditorCommandResult::succeeded(format!("{label}."), "animation", refresh_hints)
             } else {
-                EditorCommandResult::no_op(
-                    format!("{label} had no effect."),
-                    "animation",
-                    refresh_hints,
-                )
+                EditorCommandResult::no_op(format!("{label} had no effect."), "animation", refresh_hints)
             }
         }
-        Err(err) => session
-            .edit_context()
-            .report(error_prefix, "animation", err),
+        Err(err) => session.edit_context().report(error_prefix, "animation", err),
     }
 }
 

@@ -57,20 +57,10 @@ pub(super) fn push_line_glyphs(
         // cluster it came from is selected: a cluster the selection ends
         // inside is one glyph and cannot be two colours.
         let color = match selected {
-            Some(run)
-                if glyph.source_start >= run.range.start && glyph.source_end <= run.range.end =>
-            {
-                run.color
-            }
+            Some(run) if glyph.source_start >= run.range.start && glyph.source_end <= run.range.end => run.color,
             _ => ink.of(glyph),
         };
-        push_quad(
-            geo,
-            origin,
-            glyph,
-            glyph.fill(),
-            linear_rgba(color, opacity),
-        );
+        push_quad(geo, origin, glyph, glyph.fill(), linear_rgba(color, opacity));
     }
     if style.text_stroke_width > 0.0 {
         // A stroke in `currentcolor` follows the colour of the glyph it
@@ -105,22 +95,13 @@ pub(super) fn push_line_shadow(
 /// One bitmap of `glyph`, drawn from its pen. The pen position is logical and
 /// the atlas bearing has already been converted back to logical pixels, so the
 /// quad stays the same size whatever scale it was rasterized at.
-fn push_quad(
-    geo: &mut NodeGeometry,
-    origin: LineOrigin,
-    glyph: &ShapedGlyph,
-    quad: GlyphQuad,
-    color: [f32; 4],
-) {
+fn push_quad(geo: &mut NodeGeometry, origin: LineOrigin, glyph: &ShapedGlyph, quad: GlyphQuad, color: [f32; 4]) {
     if quad.is_empty() {
         return;
     }
     geo.text_baselines.insert(geo.text.len(), origin.baseline);
     geo.text.push(UiTextInstance {
-        position: [
-            origin.x + glyph.x + quad.offset[0],
-            origin.y + glyph.y + quad.offset[1],
-        ],
+        position: [origin.x + glyph.x + quad.offset[0], origin.y + glyph.y + quad.offset[1]],
         size: quad.size,
         uv_min: quad.uv_min,
         uv_max: quad.uv_max,

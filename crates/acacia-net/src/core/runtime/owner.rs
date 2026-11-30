@@ -12,9 +12,7 @@ use crate::core::transport::EndpointFactory;
 use super::RawInboxBudget;
 #[cfg(feature = "tap")]
 use super::budgets::TypedWireBudget;
-use super::{
-    NetCommand, NetDriver, NetRuntimeHandle, RuntimeExecution, RuntimeOwner, RuntimeShared,
-};
+use super::{NetCommand, NetDriver, NetRuntimeHandle, RuntimeExecution, RuntimeOwner, RuntimeShared};
 
 // ---------------------------------------------------------------------------
 // Construction
@@ -33,22 +31,17 @@ impl RuntimeOwner {
 
     pub(crate) fn shutdown(&self) -> Result<(), String> {
         let result = self.shutdown_unobserved();
-        self.shutdown_failure_observed
-            .store(true, Ordering::Release);
+        self.shutdown_failure_observed.store(true, Ordering::Release);
         result
     }
 
     pub(crate) fn shutdown_unobserved(&self) -> Result<(), String> {
-        self.shutdown_result
-            .get_or_init(|| self.perform_shutdown())
-            .clone()
+        self.shutdown_result.get_or_init(|| self.perform_shutdown()).clone()
     }
 
     fn perform_shutdown(&self) -> Result<(), String> {
         let mut failures = Vec::new();
-        self.shared
-            .shutdown_requested
-            .store(true, Ordering::Release);
+        self.shared.shutdown_requested.store(true, Ordering::Release);
 
         match &self.execution {
             RuntimeExecution::Local(_) => {
@@ -146,14 +139,9 @@ pub(super) fn create_shared() -> (Arc<RuntimeShared>, Receiver<NetCommand>) {
     (shared, cmd_rx)
 }
 
-pub(crate) fn create(
-    factory: EndpointFactory,
-    same_thread: bool,
-) -> (NetRuntimeHandle, Arc<RuntimeOwner>) {
+pub(crate) fn create(factory: EndpointFactory, same_thread: bool) -> (NetRuntimeHandle, Arc<RuntimeOwner>) {
     let (shared, cmd_rx) = create_shared();
-    let handle = NetRuntimeHandle {
-        inner: shared.clone(),
-    };
+    let handle = NetRuntimeHandle { inner: shared.clone() };
 
     let driver_shared = shared.clone();
     let execution = if same_thread {

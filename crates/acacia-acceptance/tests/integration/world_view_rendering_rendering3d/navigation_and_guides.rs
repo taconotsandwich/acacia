@@ -46,14 +46,9 @@ fn pick_node_at_selects_the_cube_the_camera_frames() {
             lod_meshes: Vec::new(),
         },
     );
-    renderer
-        .entity_to_node
-        .insert(entity, "cube-node".to_string());
+    renderer.entity_to_node.insert(entity, "cube-node".to_string());
 
-    assert_eq!(
-        renderer.pick_node_at(128.0, 128.0).as_deref(),
-        Some("cube-node")
-    );
+    assert_eq!(renderer.pick_node_at(128.0, 128.0).as_deref(), Some("cube-node"));
 }
 
 #[test]
@@ -104,11 +99,7 @@ fn frame_node_bounds_frames_a_box_in_the_node_space() {
     assert!((renderer.camera().target() - Vec3::new(1.0, 0.0, -2.0)).length() < 1e-4);
     assert!((distance(&mut renderer) - 6.0 * 2.5).abs() < 1e-3);
 
-    assert!(renderer.frame_node_bounds(
-        "flat",
-        Vec3::new(1.0, 3.0, 9.0),
-        Vec3::new(3.0, 4.0, 100.0)
-    ));
+    assert!(renderer.frame_node_bounds("flat", Vec3::new(1.0, 3.0, 9.0), Vec3::new(3.0, 4.0, 100.0)));
     assert!((renderer.camera().target() - Vec3::new(7.0, 2.0, 0.0)).length() < 1e-4);
     assert!((distance(&mut renderer) - 52.0_f32.sqrt() * 2.5).abs() < 1e-3);
 
@@ -148,9 +139,7 @@ fn directional_light_guide_draws_a_marker_and_direction_indicator() {
     let mut r = ViewportRenderer::new(64, 64);
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, at(Vec3::ZERO));
-    r.app
-        .world
-        .add_component(entity, DirectionalLight3D::default());
+    r.app.world.add_component(entity, DirectionalLight3D::default());
 
     let frame = r.presentable_frame();
     assert!(

@@ -17,18 +17,13 @@ pub(super) fn intern(input: &mut InputResource, text: &str) -> u32 {
 
 pub(super) fn part(value: u8) -> Result<InputCompositePart, BindingError> {
     use InputCompositePart::*;
-    [
-        None, Up, Down, Left, Right, Negative, Positive, Modifier, Modifier2,
-    ]
-    .get(value as usize)
-    .copied()
-    .ok_or(BindingError::InvalidPart)
+    [None, Up, Down, Left, Right, Negative, Positive, Modifier, Modifier2]
+        .get(value as usize)
+        .copied()
+        .ok_or(BindingError::InvalidPart)
 }
 
-pub(super) fn resolve(
-    input: &InputResource,
-    key: &FfiInputBindingKey,
-) -> Result<InputBindingSlot, BindingError> {
+pub(super) fn resolve(input: &InputResource, key: &FfiInputBindingKey) -> Result<InputBindingSlot, BindingError> {
     let user = u32::try_from(key.user_index)
         .ok()
         .and_then(|id| input.user_at(id))
@@ -107,12 +102,7 @@ pub unsafe extern "C" fn acacia_input_binding_count(
     };
     read_resource::<InputResource, _>(|input| {
         let user = input.user_at(u32::try_from(user_index).ok()?)?;
-        i32::try_from(
-            input
-                .binding_count(user, ActionId(action_id), scheme)
-                .ok()?,
-        )
-        .ok()
+        i32::try_from(input.binding_count(user, ActionId(action_id), scheme).ok()?).ok()
     })
     .ok()
     .flatten()
@@ -149,8 +139,7 @@ pub unsafe extern "C" fn acacia_input_binding_resolve(
                 .ok()
                 .and_then(|id| input.user_at(id))
                 .ok_or(BindingError::InvalidSlot)?;
-            let slot =
-                input.binding_slot(user, ActionId(action_id), scheme, index, part(part_value)?)?;
+            let slot = input.binding_slot(user, ActionId(action_id), scheme, index, part(part_value)?)?;
             out_key.write(encode(input, &slot));
             Ok(())
         })())
@@ -207,10 +196,7 @@ pub extern "C" fn acacia_input_binding_get_state(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_binding_override(
-    key: In<'_, FfiInputBindingKey>,
-    path: u32,
-) -> StatusCode {
+pub extern "C" fn acacia_input_binding_override(key: In<'_, FfiInputBindingKey>, path: u32) -> StatusCode {
     let key = match required(key) {
         Ok(key) => key,
         Err(err) => return report("key", err),
@@ -247,10 +233,8 @@ pub extern "C" fn acacia_input_binding_reset(key: In<'_, FfiInputBindingKey>) ->
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_bindings_reset(user_index: i32) -> StatusCode {
-    super::user_access::write_user(user_index, |input, user| {
-        status(input.reset_all_bindings(user))
-    })
-    .unwrap_or_else(|status| status)
+    super::user_access::write_user(user_index, |input, user| status(input.reset_all_bindings(user)))
+        .unwrap_or_else(|status| status)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -272,9 +256,7 @@ pub extern "C" fn acacia_input_binding_conflict(
             let slot = resolve(input, key)?;
             let path = name(input, path).ok_or(BindingError::EmptyPath)?;
             let found = input.try_find_binding_conflict(&slot, path)?;
-            let key = found
-                .as_ref()
-                .map_or_else(empty_key, |slot| encode(input, slot));
+            let key = found.as_ref().map_or_else(empty_key, |slot| encode(input, slot));
             out_key.write(key);
             Ok(())
         })())

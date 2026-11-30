@@ -25,31 +25,16 @@ impl Evaluation<'_, '_, '_, '_> {
                 out,
             } => {
                 let speed = speed_param.map(|idx| params.float(idx)).unwrap_or(1.0);
-                let sample = sample_clip_pose_with_speed(
-                    *clip,
-                    *cursor_offset,
-                    speed,
-                    state,
-                    ctx,
-                    arena.slot_mut(*out),
-                );
+                let sample =
+                    sample_clip_pose_with_speed(*clip, *cursor_offset, speed, state, ctx, arena.slot_mut(*out));
                 set_slot_root_motion(slot_root_motion, *out, sample.delta);
-                set_slot_sampled_clips(
-                    slot_sampled_clips,
-                    *out,
-                    sample.range.into_iter().collect(),
-                );
+                set_slot_sampled_clips(slot_sampled_clips, *out, sample.range.into_iter().collect());
             }
 
             // -----------------------------------------------------------------
             // Blend
             // -----------------------------------------------------------------
-            GraphNode::Blend {
-                a,
-                b,
-                alpha_param,
-                out,
-            } => {
+            GraphNode::Blend { a, b, alpha_param, out } => {
                 let alpha = params.float(*alpha_param);
                 // blend::lerp_blend borrows a, b immutably and out mutably.
                 // We need to work around the borrow checker by copying inputs.
@@ -58,11 +43,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 blend::lerp_blend(&pose_a, &pose_b, alpha, arena.slot_mut(*out));
                 let delta_a = get_slot_root_motion(slot_root_motion, *a);
                 let delta_b = get_slot_root_motion(slot_root_motion, *b);
-                set_slot_root_motion(
-                    slot_root_motion,
-                    *out,
-                    blend_root_motion(delta_a, delta_b, alpha),
-                );
+                set_slot_root_motion(slot_root_motion, *out, blend_root_motion(delta_a, delta_b, alpha));
                 let samples = blend_slot_sampled_clips(slot_sampled_clips, *a, *b, alpha);
                 set_slot_sampled_clips(slot_sampled_clips, *out, samples);
             }
@@ -124,10 +105,7 @@ impl Evaluation<'_, '_, '_, '_> {
                 out,
             } => {
                 let input_pose = arena.slot(*input).clone();
-                arena
-                    .slot_mut(*out)
-                    .transforms
-                    .clone_from(&input_pose.transforms);
+                arena.slot_mut(*out).transforms.clone_from(&input_pose.transforms);
                 if let Some(runtime) = runtime.as_deref_mut() {
                     let entry = runtime
                         .inertializers
@@ -137,12 +115,9 @@ impl Evaluation<'_, '_, '_, '_> {
                     if let Some(previous_target) = &entry.previous_target
                         && should_start_inertialization(previous_target, &input_pose)
                     {
-                        entry.inertialization.onset(
-                            previous_target,
-                            &input_pose,
-                            duration.max(0.0),
-                            ctx.delta_time,
-                        );
+                        entry
+                            .inertialization
+                            .onset(previous_target, &input_pose, duration.max(0.0), ctx.delta_time);
                     }
                     entry.previous_target = Some(input_pose);
                     entry.inertialization.apply(arena.slot_mut(*out));

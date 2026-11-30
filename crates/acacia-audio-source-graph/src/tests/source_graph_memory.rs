@@ -59,9 +59,7 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     memory.set_limit(None, u64::MAX).unwrap();
-    let mut first = graph
-        .instantiate(&memory, |_, _, _, _| unreachable!())
-        .unwrap();
+    let mut first = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
     let bytes = (size_of_val(&*first.nodes)
         + size_of_val(&*first.order)
         + size_of_val(&*first.delays)
@@ -86,9 +84,7 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
         assert_eq!(memory.usage(None).reserved_bytes, bytes);
     }
     memory.set_limit(None, 2 * bytes).unwrap();
-    let mut second = graph
-        .instantiate(&memory, |_, _, _, _| unreachable!())
-        .unwrap();
+    let mut second = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, 2 * bytes);
     let operations = measure_memory_operations(|| {
         for sample in 0..128 {
@@ -106,9 +102,7 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
 fn captured_graph_assets_keep_their_budget_after_the_renderer_is_released() {
     let graph = program();
     let memory = AudioMemory::default();
-    let renderer = graph
-        .instantiate(&memory, |_, _, _, _| unreachable!())
-        .unwrap();
+    let renderer = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
     let denied = AudioMemory::default();
     denied.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
@@ -141,15 +135,11 @@ fn graph_voice_and_replacement_boxes_refuse_before_allocation_and_release_prepar
         (false, size_of::<GraphReplacement>() - 1),
         (
             false,
-            size_of::<GraphReplacement>()
-                + acacia_audio_core::memory::arc_storage_bytes::<ReplacementStatus>()
-                - 1,
+            size_of::<GraphReplacement>() + acacia_audio_core::memory::arc_storage_bytes::<ReplacementStatus>() - 1,
         ),
     ] {
         memory.set_limit(None, u64::MAX).unwrap();
-        let renderer = graph
-            .instantiate(&memory, |_, _, _, _| unreachable!())
-            .unwrap();
+        let renderer = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
         let retained = memory.usage(None).reserved_bytes;
         memory.set_limit(None, retained + extra as u64).unwrap();
         let operations = measure_memory_operations(|| {
@@ -169,9 +159,7 @@ fn graph_voice_and_replacement_boxes_refuse_before_allocation_and_release_prepar
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
     memory.set_limit(None, u64::MAX).unwrap();
-    let renderer = graph
-        .instantiate(&memory, |_, _, _, _| unreachable!())
-        .unwrap();
+    let renderer = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
     let retained = memory.usage(None).reserved_bytes;
     let voice = GraphVoice::new(renderer).unwrap();
     assert_eq!(
@@ -190,12 +178,9 @@ fn graph_replacement_status_budget_follows_the_final_control_or_playback_owner()
     let memory = AudioMemory::default();
     let status_bytes = acacia_audio_core::memory::arc_storage_bytes::<ReplacementStatus>() as u64;
     for drop_control_first in [false, true] {
-        let renderer = graph
-            .instantiate(&memory, |_, _, _, _| unreachable!())
-            .unwrap();
+        let renderer = graph.instantiate(&memory, |_, _, _, _| unreachable!()).unwrap();
         let retained = memory.usage(None).reserved_bytes;
-        let replacement =
-            GraphReplacement::new(renderer, 17, acacia_audio_clock::Fade::NONE).unwrap();
+        let replacement = GraphReplacement::new(renderer, 17, acacia_audio_clock::Fade::NONE).unwrap();
         assert_eq!(
             memory.usage(None).reserved_bytes,
             retained + size_of::<GraphReplacement>() as u64 + status_bytes

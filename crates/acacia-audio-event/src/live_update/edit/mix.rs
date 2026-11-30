@@ -42,10 +42,7 @@ pub enum MixLiveEdit {
 }
 
 impl MixLiveEdit {
-    pub(super) fn apply(
-        &self,
-        context: &mut AudioLiveContext<'_>,
-    ) -> Result<AudioLiveEditResult, AudioError> {
+    pub(super) fn apply(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         match self {
             Self::BusHdr { bus, config } => context.audio.set_bus_hdr(*bus, *config)?,
             #[cfg(feature = "analysis")]

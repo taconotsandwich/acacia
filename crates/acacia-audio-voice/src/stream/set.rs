@@ -131,11 +131,7 @@ impl OpenStream {
             DecodedStream::open(
                 release_decoder.expect("prepared release decoder"),
                 request.source_rate,
-                request
-                    .loop_region
-                    .as_ref()
-                    .expect("outro has a loop region")
-                    .end,
+                request.loop_region.as_ref().expect("outro has a loop region").end,
                 false,
                 None,
                 producer,
@@ -178,10 +174,7 @@ impl OpenStream {
 
     fn activity(&self) -> (u64, u64) {
         let (refills, decoded) = self.body.activity();
-        let (tail_refills, tail_decoded) = self
-            .release
-            .as_ref()
-            .map_or((0, 0), DecodedStream::activity);
+        let (tail_refills, tail_decoded) = self.release.as_ref().map_or((0, 0), DecodedStream::activity);
         (
             refills.saturating_add(tail_refills),
             decoded.saturating_add(tail_decoded),
@@ -229,11 +222,7 @@ pub struct StreamSet {
 }
 
 impl StreamSet {
-    pub fn new(
-        capacity: usize,
-        diagnostics: AudioDiagnostics,
-        memory: &AudioMemory,
-    ) -> Result<Self, AudioError> {
+    pub fn new(capacity: usize, diagnostics: AudioDiagnostics, memory: &AudioMemory) -> Result<Self, AudioError> {
         let capacity = capacity.max(1);
         let storage = reserve_entries::<Option<OpenStream>>(capacity, memory)?;
         Ok(Self {
@@ -281,12 +270,7 @@ impl StreamSet {
         buffers.validate()?;
         // Prepare every allocation first. A failure leaves the entire running
         // set and the caller's configured policy untouched.
-        let count = self
-            .slots
-            .iter()
-            .flatten()
-            .filter(|stream| !stream.released())
-            .count();
+        let count = self.slots.iter().flatten().filter(|stream| !stream.released()).count();
         let _storage = reserve_entries::<PreparedPolicies>(count, &self.memory)?;
         let mut prepared = Vec::with_capacity(count);
         for (index, stream) in self.slots.iter().enumerate().filter_map(|(index, slot)| {
@@ -339,9 +323,7 @@ impl StreamSet {
         }
     }
     pub fn pump(&mut self, budget_frames: usize, manual: bool) -> usize {
-        self.pump_with_clock(budget_frames, manual, Stopwatch::start, |timer| {
-            timer.elapsed()
-        })
+        self.pump_with_clock(budget_frames, manual, Stopwatch::start, |timer| timer.elapsed())
     }
 
     fn pump_with_clock<T>(
@@ -378,12 +360,8 @@ impl StreamSet {
                     }
                 }
                 let after = stream.activity();
-                self.refill_count = self
-                    .refill_count
-                    .saturating_add(after.0.saturating_sub(before.0));
-                self.decoded_frames = self
-                    .decoded_frames
-                    .saturating_add(after.1.saturating_sub(before.1));
+                self.refill_count = self.refill_count.saturating_add(after.0.saturating_sub(before.0));
+                self.decoded_frames = self.decoded_frames.saturating_add(after.1.saturating_sub(before.1));
             }
         }
         self.next = (self.next + 1) % self.slots.len();
@@ -393,8 +371,7 @@ impl StreamSet {
             let elapsed = opening.saturating_add(elapsed(stopwatch));
             let mut measured = std::mem::take(&mut self.pending_open_io);
             measured.add(io.finish());
-            self.diagnostics
-                .record_stream_cost(window, elapsed, measured);
+            self.diagnostics.record_stream_cost(window, elapsed, measured);
         }
         initial_budget - budget_frames
     }
@@ -402,12 +379,7 @@ impl StreamSet {
     /// Give each open stream one configured decode quantum, rotating the first
     /// stream each round. Replacement streams also receive their own budget.
     pub fn pump_round(&mut self, manual: bool) -> usize {
-        let budget = self
-            .slots
-            .iter()
-            .flatten()
-            .map(|stream| stream.decode_frames)
-            .sum();
+        let budget = self.slots.iter().flatten().map(|stream| stream.decode_frames).sum();
         self.pump(budget, manual)
     }
 

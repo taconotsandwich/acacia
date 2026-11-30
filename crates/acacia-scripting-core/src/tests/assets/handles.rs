@@ -10,18 +10,14 @@ use crate::assets::{
 fn loaded_text_handle(text: &str) -> u64 {
     let handle = Handle::<Text>::new(AssetId::new());
     handle.set_loading();
-    assert!(handle.set_loaded(Text {
-        text: text.to_string()
-    }));
+    assert!(handle.set_loaded(Text { text: text.to_string() }));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 
 fn loaded_bytes_handle(bytes: &[u8]) -> u64 {
     let handle = Handle::<Bytes>::new(AssetId::new());
     handle.set_loading();
-    assert!(handle.set_loaded(Bytes {
-        bytes: bytes.to_vec()
-    }));
+    assert!(handle.set_loaded(Bytes { bytes: bytes.to_vec() }));
     alloc_asset_handle(UntypedHandle::from_typed(&handle))
 }
 
@@ -38,27 +34,15 @@ fn a_handle_lives_until_its_last_script_reference_goes() {
     // The last release forgets it, and the handle stops resolving.
     release_asset_handle(handle).unwrap();
     assert!(!asset_handles().contains_key(&handle));
-    assert!(matches!(
-        release_asset_handle(handle),
-        Err(AssetOpError::InvalidHandle)
-    ));
-    assert!(matches!(
-        add_asset_ref(handle),
-        Err(AssetOpError::InvalidHandle)
-    ));
+    assert!(matches!(release_asset_handle(handle), Err(AssetOpError::InvalidHandle)));
+    assert!(matches!(add_asset_ref(handle), Err(AssetOpError::InvalidHandle)));
 }
 
 #[test]
 fn an_unknown_handle_answers_invalid_handle() {
     let handle = u64::MAX;
-    assert!(matches!(
-        handle_state(handle),
-        Err(AssetOpError::InvalidHandle)
-    ));
-    assert!(matches!(
-        handle_error_message(handle),
-        Err(AssetOpError::InvalidHandle)
-    ));
+    assert!(matches!(handle_state(handle), Err(AssetOpError::InvalidHandle)));
+    assert!(matches!(handle_error_message(handle), Err(AssetOpError::InvalidHandle)));
     assert!(matches!(
         handle_progress(handle),
         Err(AssetOpError::InvalidAssetOrGroupHandle)
@@ -99,18 +83,9 @@ fn a_payload_read_answers_only_for_its_own_asset_type() {
 
     // Reading a text asset as binary, or the other way round, is a refusal that
     // names the type the caller asked for.
-    assert!(matches!(
-        binary_asset(text),
-        Err(AssetOpError::NotLoaded("Bytes"))
-    ));
-    assert!(matches!(
-        binary_asset_len(text),
-        Err(AssetOpError::NotLoaded("Bytes"))
-    ));
-    assert!(matches!(
-        text_asset(binary),
-        Err(AssetOpError::NotLoaded("Text"))
-    ));
+    assert!(matches!(binary_asset(text), Err(AssetOpError::NotLoaded("Bytes"))));
+    assert!(matches!(binary_asset_len(text), Err(AssetOpError::NotLoaded("Bytes"))));
+    assert!(matches!(text_asset(binary), Err(AssetOpError::NotLoaded("Text"))));
 
     release_asset_handle(text).unwrap();
     release_asset_handle(binary).unwrap();

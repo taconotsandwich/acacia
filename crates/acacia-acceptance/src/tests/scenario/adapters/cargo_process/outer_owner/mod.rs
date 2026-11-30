@@ -66,8 +66,7 @@ fn namespace_boundary_requires_complete_outer_ownership() {
     let valid = OsStr::new("acacia-verify-41-2-3");
     for group in [73, 52] {
         assert_eq!(
-            validate_unix_observation(BOUNDARY, Some(valid), 73, group, namespace_parent_of)
-                .unwrap(),
+            validate_unix_observation(BOUNDARY, Some(valid), 73, group, namespace_parent_of).unwrap(),
             41
         );
     }
@@ -78,15 +77,9 @@ fn namespace_boundary_requires_complete_outer_ownership() {
         ("acacia-verify-41-2-3", 7),
     ] {
         assert!(
-            validate_unix_observation(
-                BOUNDARY,
-                Some(OsStr::new(marker)),
-                73,
-                group,
-                namespace_parent_of
-            )
-            .unwrap_err()
-            .contains("invalid parent PID 0")
+            validate_unix_observation(BOUNDARY, Some(OsStr::new(marker)), 73, group, namespace_parent_of)
+                .unwrap_err()
+                .contains("invalid parent PID 0")
         );
     }
     assert!(
@@ -102,11 +95,7 @@ fn namespace_boundary_does_not_hide_broken_ancestry() {
     for terminal in [73, 52, 7] {
         assert!(
             validate_unix_observation(BOUNDARY, Some(valid), 73, 52, |pid| {
-                if pid == 7 {
-                    Ok(terminal)
-                } else {
-                    parent_of(pid)
-                }
+                if pid == 7 { Ok(terminal) } else { parent_of(pid) }
             })
             .unwrap_err()
             .contains("invalid parent PID")

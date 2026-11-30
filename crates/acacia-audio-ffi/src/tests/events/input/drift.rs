@@ -14,10 +14,7 @@ fn ffi_reports_optional_drift_status_and_rejects_invalid_configuration() {
     let mut input = AudioInput::new();
     let id = input.retain_managed(session).0;
     let (sender, _commands) = crossbeam_channel::bounded(8);
-    let audio = acacia_audio_device::AudioState::new(
-        sender,
-        &acacia_audio_mixer::config::AudioConfig::default(),
-    );
+    let audio = acacia_audio_device::AudioState::new(sender, &acacia_audio_mixer::config::AudioConfig::default());
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(input);
     world.insert_resource(audio);
@@ -28,10 +25,7 @@ fn ffi_reports_optional_drift_status_and_rejects_invalid_configuration() {
             target_frames: 7,
             limited: 7,
         };
-        assert_eq!(
-            acacia_audio_input_get_monitor_drift(id, Out::from(&mut status)),
-            0
-        );
+        assert_eq!(acacia_audio_input_get_monitor_drift(id, Out::from(&mut status)), 0);
         assert_eq!(status.target_frames, 7);
         let mut voice = 0;
         let monitor = |max_ppm, response_seconds, voice: &mut u32| {
@@ -53,29 +47,17 @@ fn ffi_reports_optional_drift_status_and_rejects_invalid_configuration() {
             }
         };
         assert_eq!(monitor(500.0, 3.0, &mut voice), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_input_get_monitor_drift(id, Out::from(&mut status)),
-            1
-        );
+        assert_eq!(acacia_audio_input_get_monitor_drift(id, Out::from(&mut status)), 1);
         assert_eq!(status.target_frames, 960);
         assert_eq!(status.correction_ppm, 0.0);
         assert_eq!(status.limited, 0);
         assert_eq!(acacia_audio_input_get_monitor_drift(id, Out::null()), -1);
         let running = voice;
-        assert_eq!(
-            monitor(f32::NAN, 3.0, &mut voice),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(monitor(f32::NAN, 3.0, &mut voice), StatusCode::InvalidArgument);
         assert_eq!(voice, running);
-        assert_eq!(
-            acacia_audio_input_get_monitor_drift(id, Out::from(&mut status)),
-            1
-        );
+        assert_eq!(acacia_audio_input_get_monitor_drift(id, Out::from(&mut status)), 1);
         assert_eq!(monitor(0.0, 0.0, &mut voice), StatusCode::Ok);
-        assert_eq!(
-            acacia_audio_input_get_monitor_drift(id, Out::from(&mut status)),
-            0
-        );
+        assert_eq!(acacia_audio_input_get_monitor_drift(id, Out::from(&mut status)), 0);
     })
     .expect("no world is bound");
 }

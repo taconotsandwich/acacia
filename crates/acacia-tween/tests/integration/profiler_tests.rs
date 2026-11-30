@@ -1,8 +1,8 @@
 use crate::outcomes::reported_outcome;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat,
-    TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
+    TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat, TweenSettings,
+    TweenTarget, TweenUpdatePhase, runtime,
 };
 
 #[test]
@@ -11,13 +11,7 @@ fn native_timeline_profiles_numeric_counts_without_changing_lifecycle() {
     let mut world = World::new();
     TweenPlugin::initialize(&mut world, 4).unwrap();
     let handle = TweenClip::delay(1.0).unwrap().play(&mut world).unwrap();
-    runtime::advance(
-        &mut world,
-        1.0,
-        TweenClock::Scaled,
-        TweenUpdatePhase::Update,
-    )
-    .unwrap();
+    runtime::advance(&mut world, 1.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
     assert!(!handle.is_active(&world));
     let spans = acacia_profiler::scope::take_spans();
     assert!(spans.iter().any(|s| s.name == "tween_timeline"));
@@ -101,12 +95,7 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
             let result = if manual_convenience {
                 TweenPlugin::advance_manual(&mut world, delta)
             } else {
-                runtime::advance(
-                    &mut world,
-                    delta,
-                    TweenClock::Manual,
-                    TweenUpdatePhase::Update,
-                )
+                runtime::advance(&mut world, delta, TweenClock::Manual, TweenUpdatePhase::Update)
             };
             assert_eq!(
                 result,
@@ -124,25 +113,16 @@ fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
             }
             let spans = acacia_profiler::scope::take_spans();
             for name in ["tween_timeline", "tween_playbacks=1", "tween_retirements=3"] {
-                assert_eq!(
-                    spans.iter().filter(|span| span.name == name).count(),
-                    1,
-                    "{name}"
-                );
+                assert_eq!(spans.iter().filter(|span| span.name == name).count(), 1, "{name}");
             }
-            let total = spans
-                .iter()
-                .find(|span| span.name == "tween_timeline")
-                .unwrap();
+            let total = spans.iter().find(|span| span.name == "tween_timeline").unwrap();
             for name in ["tween_maintenance", "tween_preflight"] {
                 let stages: Vec<_> = spans.iter().filter(|span| span.name == name).collect();
                 assert!(!stages.is_empty(), "{name}");
                 for stage in stages {
                     assert!(stage.depth > total.depth);
                     assert!(stage.start_us >= total.start_us);
-                    assert!(
-                        stage.start_us + stage.duration_us <= total.start_us + total.duration_us
-                    );
+                    assert!(stage.start_us + stage.duration_us <= total.start_us + total.duration_us);
                 }
             }
         }

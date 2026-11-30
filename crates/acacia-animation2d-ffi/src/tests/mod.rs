@@ -133,18 +133,9 @@ fn methods_report_component_not_found_without_player() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_animator2d_pause(entity),
-            StatusCode::ComponentNotFound
-        );
-        assert_eq!(
-            acacia_animator2d_resume(entity),
-            StatusCode::ComponentNotFound
-        );
-        assert_eq!(
-            acacia_animator2d_set_speed(entity, 1.0),
-            StatusCode::ComponentNotFound
-        );
+        assert_eq!(acacia_animator2d_pause(entity), StatusCode::ComponentNotFound);
+        assert_eq!(acacia_animator2d_resume(entity), StatusCode::ComponentNotFound);
+        assert_eq!(acacia_animator2d_set_speed(entity, 1.0), StatusCode::ComponentNotFound);
 
         let mut frame = 0_i32;
         assert_eq!(
@@ -170,10 +161,7 @@ fn null_id_and_outs_report_the_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_animator2d_play(entity, None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_animator2d_play(entity, None), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
 
         let bytes = *AssetId::new().uuid().as_bytes();

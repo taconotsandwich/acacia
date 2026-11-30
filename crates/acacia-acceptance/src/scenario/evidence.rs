@@ -4,8 +4,8 @@ use std::{
 };
 
 use crate::{
-    CapabilityExecutionDecision, InstalledAdapterReport, NegativeControlEvidence,
-    ObservedObservation, ScenarioArtifact, ScenarioArtifactSet, ScenarioFailure, ScenarioSkip,
+    CapabilityExecutionDecision, InstalledAdapterReport, NegativeControlEvidence, ObservedObservation,
+    ScenarioArtifact, ScenarioArtifactSet, ScenarioFailure, ScenarioSkip,
 };
 
 #[derive(Debug)]
@@ -41,10 +41,7 @@ impl ScenarioEvidenceDraft {
         Ok(())
     }
 
-    pub(crate) fn record_negative_control(
-        &mut self,
-        evidence: NegativeControlEvidence,
-    ) -> Result<(), String> {
+    pub(crate) fn record_negative_control(&mut self, evidence: NegativeControlEvidence) -> Result<(), String> {
         if self.contains_negative_control(evidence.control_id()) {
             return Err(format!(
                 "negative control `{}` was recorded more than once",
@@ -55,10 +52,7 @@ impl ScenarioEvidenceDraft {
         Ok(())
     }
 
-    pub(crate) fn contains_negative_control(
-        &self,
-        control_id: &acacia_validation::NegativeControlId,
-    ) -> bool {
+    pub(crate) fn contains_negative_control(&self, control_id: &acacia_validation::NegativeControlId) -> bool {
         self.negative_controls
             .iter()
             .any(|recorded| recorded.control_id() == control_id)

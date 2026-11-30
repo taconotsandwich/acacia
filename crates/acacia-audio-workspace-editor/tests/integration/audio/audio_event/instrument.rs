@@ -28,10 +28,7 @@ fn the_instrument_panel_authors_a_multi_and_refuses_a_missing_clip() {
     editor.click(SAVE);
     editor.settle_status("Saved");
     let saved = editor.disk(EVENT_PATH);
-    assert!(
-        saved.starts_with("# Footsteps on every surface.\n"),
-        "{saved}"
-    );
+    assert!(saved.starts_with("# Footsteps on every surface.\n"), "{saved}");
     for part in [
         "type = \"multi\"",
         "selection = \"sequential\"",
@@ -64,9 +61,7 @@ fn the_instrument_panel_authors_a_multi_and_refuses_a_missing_clip() {
     editor.settle("the draft is dropped", |editor| editor.shown(CLIPS) == STEP);
     assert_eq!(editor.shown(DIAGNOSTICS), "");
     editor.click(UNDO);
-    editor.settle("undo takes the save back", |editor| {
-        editor.shown(KIND) == "single"
-    });
+    editor.settle("undo takes the save back", |editor| editor.shown(KIND) == "single");
     editor.settle("the file holds the event as it was", |editor| {
         !editor.disk(EVENT_PATH).contains("multi")
     });

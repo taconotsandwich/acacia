@@ -51,11 +51,7 @@ pub const BLEND_RANGE: f32 = 0.2;
 /// ```
 ///
 /// `out[i] = 0` for `i >= count` regardless.
-pub fn height_blend(
-    weights: &[f32; MAX_LAYERS],
-    heights: &[f32; MAX_LAYERS],
-    count: usize,
-) -> [f32; MAX_LAYERS] {
+pub fn height_blend(weights: &[f32; MAX_LAYERS], heights: &[f32; MAX_LAYERS], count: usize) -> [f32; MAX_LAYERS] {
     let mut result = [0.0f32; MAX_LAYERS];
     let count = count.min(MAX_LAYERS);
     if count == 0 {

@@ -52,18 +52,13 @@ impl Host {
 /// The wasm-bindgen the acceptance.fixture-wasm-bindgen recipe stages, which
 /// must be the version the fixture's Cargo.lock binds.
 pub(crate) fn locked_wasm_bindgen(root: &Path, fixture: &str) -> PathBuf {
-    let path = env::var_os(WASM_BINDGEN_PATH)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            panic!(
-                "{WASM_BINDGEN_PATH} is not set; the acceptance.fixture-wasm-bindgen recipe \
+    let path = env::var_os(WASM_BINDGEN_PATH).map(PathBuf::from).unwrap_or_else(|| {
+        panic!(
+            "{WASM_BINDGEN_PATH} is not set; the acceptance.fixture-wasm-bindgen recipe \
                  stages the locked wasm-bindgen it names"
-            )
-        });
-    let expected = format!(
-        "wasm-bindgen {}",
-        locked_version(root, fixture, "wasm-bindgen")
-    );
+        )
+    });
+    let expected = format!("wasm-bindgen {}", locked_version(root, fixture, "wasm-bindgen"));
     let output = Command::new(&path)
         .arg("--version")
         .output()
@@ -80,10 +75,9 @@ pub(crate) fn locked_wasm_bindgen(root: &Path, fixture: &str) -> PathBuf {
 
 fn locked_version(root: &Path, fixture: &str, package: &str) -> String {
     let path = root.join(fixture).join("Cargo.lock");
-    let lock = fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
-    let lock = toml::from_str::<toml::Value>(&lock)
-        .unwrap_or_else(|error| panic!("parsing {}: {error}", path.display()));
+    let lock = fs::read_to_string(&path).unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
+    let lock =
+        toml::from_str::<toml::Value>(&lock).unwrap_or_else(|error| panic!("parsing {}: {error}", path.display()));
     let versions: Vec<&str> = lock
         .get("package")
         .and_then(toml::Value::as_array)
@@ -94,10 +88,7 @@ fn locked_version(root: &Path, fixture: &str, package: &str) -> String {
         .collect();
     match versions.as_slice() {
         [version] => (*version).to_owned(),
-        _ => panic!(
-            "{} binds {package} at {versions:?}, not at one version",
-            path.display()
-        ),
+        _ => panic!("{} binds {package} at {versions:?}, not at one version", path.display()),
     }
 }
 
@@ -106,13 +97,7 @@ fn locked_version(root: &Path, fixture: &str, package: &str) -> String {
 /// The worklet shares the wasm memory with the page, so its build rebuilds
 /// std with atomics on the nightly the miri-toolchain pin names and adds the
 /// target flags acacia-build gives an AudioWorklet build.
-pub(crate) fn build(
-    root: &Path,
-    fixture: &str,
-    target_dir: &Path,
-    wasm: &str,
-    host: Host,
-) -> PathBuf {
+pub(crate) fn build(root: &Path, fixture: &str, target_dir: &Path, wasm: &str, host: Host) -> PathBuf {
     assert!(
         env::var_os("ACACIA_BENCH_RUN").is_none(),
         "browser fixture builds are forbidden during benchmark runs; run just bench build first"
@@ -143,8 +128,7 @@ pub(crate) fn build(
 
 pub(crate) fn pin(root: &Path, key: &str) -> String {
     let path = root.join(".config/dev-tools.toml");
-    let pins = fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
+    let pins = fs::read_to_string(&path).unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
     toml::from_str::<toml::Value>(&pins)
         .unwrap_or_else(|error| panic!("parsing {}: {error}", path.display()))
         .get(key)

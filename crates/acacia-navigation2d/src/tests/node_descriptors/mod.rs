@@ -11,18 +11,13 @@ fn surface_outline_is_a_vec2_array_and_roundtrips_through_the_component() {
         .iter()
         .find(|field| field.name == "outline")
         .unwrap();
-    assert!(
-        matches!(&outline.ty, desc::FieldType::Array { element } if matches!(**element, desc::FieldType::Vec2))
-    );
+    assert!(matches!(&outline.ty, desc::FieldType::Array { element } if matches!(**element, desc::FieldType::Vec2)));
     let surface = NavMeshSurface2D {
         outline: vec![glam::Vec2::ZERO, glam::Vec2::X, glam::Vec2::Y],
         ..Default::default()
     };
     let value = acacia_binary::to_value(&surface).unwrap();
-    assert_eq!(
-        acacia_binary::from_value::<NavMeshSurface2D>(value).unwrap(),
-        surface
-    );
+    assert_eq!(acacia_binary::from_value::<NavMeshSurface2D>(value).unwrap(), surface);
 }
 
 #[test]
@@ -42,8 +37,5 @@ fn obstacle_2d_descriptor_uses_navigation2d_shape_namespace() {
         panic!("shape should be a custom descriptor");
     };
 
-    assert_eq!(
-        descriptor.key.as_str(),
-        "acacia.navigation2d.ObstacleShape2D"
-    );
+    assert_eq!(descriptor.key.as_str(), "acacia.navigation2d.ObstacleShape2D");
 }

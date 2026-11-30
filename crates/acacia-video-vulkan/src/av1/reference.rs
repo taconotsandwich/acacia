@@ -56,10 +56,7 @@ impl Display for ReferenceSlotError {
                 "{reference_name} references unfilled AV1 DPB slot {av1_slot}"
             ),
             Self::UnfilledShowExisting { av1_slot } => {
-                write!(
-                    formatter,
-                    "show_existing_frame names unfilled AV1 DPB slot {av1_slot}"
-                )
+                write!(formatter, "show_existing_frame names unfilled AV1 DPB slot {av1_slot}")
             }
             Self::InvalidIndex { av1_slot } => {
                 write!(formatter, "AV1 DPB slot {av1_slot} is outside 0..=7")
@@ -85,10 +82,7 @@ impl<T> Default for ReferenceSlots<T> {
 }
 
 impl<T: Clone> ReferenceSlots<T> {
-    pub(crate) fn resolve_references(
-        &self,
-        reference_indices: &[u8; 7],
-    ) -> Result<[T; 7], ReferenceSlotError> {
+    pub(crate) fn resolve_references(&self, reference_indices: &[u8; 7]) -> Result<[T; 7], ReferenceSlotError> {
         Ok([
             self.resolve(ReferenceName::Last, reference_indices[0])?,
             self.resolve(ReferenceName::Last2, reference_indices[1])?,
@@ -192,10 +186,6 @@ impl ReferenceState {
     }
 
     pub(super) fn film_grain_by_slot(&self) -> [Option<FilmGrain>; 8] {
-        std::array::from_fn(|slot| {
-            self.slots[slot]
-                .as_ref()
-                .map(|metadata| metadata.film_grain.clone())
-        })
+        std::array::from_fn(|slot| self.slots[slot].as_ref().map(|metadata| metadata.film_grain.clone()))
     }
 }

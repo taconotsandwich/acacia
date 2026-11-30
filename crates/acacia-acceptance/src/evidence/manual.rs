@@ -2,10 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{EvidenceDigest, RunIdentity, RunProvenance};
 
-use crate::{
-    ExecutionTarget, FixtureIdentity, ReviewedFeatureCorpus, ScenarioExecutionId,
-    ScenarioReviewStatus,
-};
+use crate::{ExecutionTarget, FixtureIdentity, ReviewedFeatureCorpus, ScenarioExecutionId, ScenarioReviewStatus};
 
 mod authority;
 mod projection;
@@ -15,8 +12,7 @@ use authority::{validate_payload_inputs, validate_provenance_authority};
 pub(crate) use projection::{ManualQualificationProjection, ManualQualificationScenario};
 use wire::ManualWireDocument;
 
-pub const MANUAL_EVIDENCE_MEDIA_TYPE: &str =
-    "application/vnd.acacia.acceptance.manual-evidence+ndjson";
+pub const MANUAL_EVIDENCE_MEDIA_TYPE: &str = "application/vnd.acacia.acceptance.manual-evidence+ndjson";
 
 pub(crate) fn manual_subject_digest(
     target: ExecutionTarget,
@@ -70,10 +66,7 @@ pub struct ManualScenarioJudgment {
 impl ManualScenarioJudgment {
     #[must_use]
     pub const fn new(execution_id: ScenarioExecutionId, judgment: ManualJudgment) -> Self {
-        Self {
-            execution_id,
-            judgment,
-        }
+        Self { execution_id, judgment }
     }
 
     #[must_use]
@@ -323,12 +316,7 @@ impl ManualEvidenceSubmission {
         let judgments = projection
             .scenarios
             .iter()
-            .map(|scenario| {
-                ManualScenarioJudgment::new(
-                    scenario.metadata.execution_id.clone(),
-                    scenario.judgment,
-                )
-            })
+            .map(|scenario| ManualScenarioJudgment::new(scenario.metadata.execution_id.clone(), scenario.judgment))
             .collect();
         Ok(Self {
             document,
@@ -452,17 +440,12 @@ fn target_execution_ids(
         .flat_map(|metadata| metadata.execution_ids())
         .collect::<BTreeSet<_>>();
     if execution_ids.is_empty() {
-        return Err(format!(
-            "manual target `{target}` contains no reviewed executions"
-        ));
+        return Err(format!("manual target `{target}` contains no reviewed executions"));
     }
     Ok(execution_ids.into_iter().collect())
 }
 
-fn reject_disputed_target(
-    reviewed: &ReviewedFeatureCorpus,
-    target: ExecutionTarget,
-) -> Result<(), String> {
+fn reject_disputed_target(reviewed: &ReviewedFeatureCorpus, target: ExecutionTarget) -> Result<(), String> {
     let disputed = reviewed
         .metadata()
         .iter()

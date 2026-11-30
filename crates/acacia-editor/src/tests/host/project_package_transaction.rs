@@ -28,8 +28,7 @@ fn reject_live_recovery_reload(_project_root: &Path) -> Result<DescriptorManifes
 fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-marker-rollback");
-    let (mut session, _) =
-        EditorSession::create_project(&project_dir, None).expect("create project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
     session.set_component_manifest_resolver(package_aware_manifest);
     let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
@@ -47,10 +46,8 @@ fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
     let original_snapshot = host.session.snapshot();
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
     let error = response.error.expect("commit marker fault must fail");
@@ -72,10 +69,7 @@ fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
     );
     let after = host.session.snapshot();
     assert_eq!(after.assets, original_snapshot.assets);
-    assert_eq!(
-        after.component_descriptors,
-        original_snapshot.component_descriptors
-    );
+    assert_eq!(after.component_descriptors, original_snapshot.component_descriptors);
     assert_eq!(after.can_undo, original_snapshot.can_undo);
     assert_eq!(after.dirty_state, original_snapshot.dirty_state);
     assert!(
@@ -93,28 +87,21 @@ fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
 fn package_route_rejects_queued_and_running_asset_imports_without_disk_changes() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-import-preflight");
-    let (mut session, _) =
-        EditorSession::create_project(&project_dir, None).expect("create project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
     let import_job = session.enqueue_job(EditorJobKind::ImportAssets, "Import sentinel");
     let manifest_path = project_dir.join("acacia.toml");
     let original_manifest = std::fs::read(&manifest_path).expect("original manifest");
     let original_store = import_store_tree(&project_dir);
     let request = || {
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        )
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()]))
     };
 
     let mut host = EditorFixture::with_session(session);
     let queued = host.dispatch(request());
     let queued_error = queued.error.expect("queued import must reject refresh");
     assert_eq!(queued_error.kind, EditorHostErrorKind::State);
-    assert!(
-        queued_error
-            .message
-            .contains("asset imports are queued or running")
-    );
+    assert!(queued_error.message.contains("asset imports are queued or running"));
 
     assert_eq!(
         host.session.start_job(import_job).status,
@@ -123,11 +110,7 @@ fn package_route_rejects_queued_and_running_asset_imports_without_disk_changes()
     let running = host.dispatch(request());
     let running_error = running.error.expect("running import must reject refresh");
     assert_eq!(running_error.kind, EditorHostErrorKind::State);
-    assert!(
-        running_error
-            .message
-            .contains("asset imports are queued or running")
-    );
+    assert!(running_error.message.contains("asset imports are queued or running"));
 
     assert_eq!(
         std::fs::read(&manifest_path).expect("unchanged manifest"),
@@ -145,8 +128,7 @@ fn package_route_rejects_queued_and_running_asset_imports_without_disk_changes()
 fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-cleanup-retry");
-    let (mut session, _) =
-        EditorSession::create_project(&project_dir, None).expect("create project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
     session.set_component_manifest_resolver(package_aware_manifest);
     let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
@@ -155,16 +137,11 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
-    assert!(
-        response.is_success(),
-        "committed refresh failed: {response:?}"
-    );
+    assert!(response.is_success(), "committed refresh failed: {response:?}");
     assert!(host.session.package_refresh_recovery_pending());
     assert!(
         acacia_paths::project_cache_dir(&project_dir)
@@ -175,11 +152,7 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
         .session
         .project_import_service()
         .expect_err("pending cleanup must block import access");
-    assert!(
-        blocked
-            .to_string()
-            .contains("project import writes remain blocked")
-    );
+    assert!(blocked.to_string().contains("project import writes remain blocked"));
     for api in [
         "Acacia.Editor.EditorApplication.EnterPlayMode",
         "Acacia.Editor.Build.BuildScripts",
@@ -189,11 +162,7 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
             .error
             .expect("project operation must be blocked during recovery");
         assert_eq!(error.kind, EditorHostErrorKind::State);
-        assert!(
-            error
-                .message
-                .contains("until package refresh recovery succeeds")
-        );
+        assert!(error.message.contains("until package refresh recovery succeeds"));
     }
 
     let retry = host.dispatch(EditorHostRequest::new(
@@ -220,21 +189,15 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
 fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-job-recovery-gate");
-    let (mut session, _) =
-        EditorSession::create_project(&project_dir, None).expect("create project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
     session.set_component_manifest_resolver(package_aware_manifest);
     session.inject_package_refresh_retirement_fault();
     let mut host = EditorFixture::with_session(session);
     let refresh = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
-    assert!(
-        refresh.is_success(),
-        "committed refresh failed: {refresh:?}"
-    );
+    assert!(refresh.is_success(), "committed refresh failed: {refresh:?}");
     assert!(host.session.package_refresh_recovery_pending());
 
     let build_job = host.session.enqueue_job_request(
@@ -242,40 +205,30 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
             .with_operation(EditorJobOperation::BuildScripts),
     );
     let import_job = host.session.enqueue_job_request(
-        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import asset sentinel").with_operation(
-            EditorJobOperation::ImportAsset("assets/pending.txt".to_string()),
-        ),
+        EditorJobRequest::new(EditorJobKind::ImportAssets, "Import asset sentinel")
+            .with_operation(EditorJobOperation::ImportAsset("assets/pending.txt".to_string())),
     );
-    let manifest_before =
-        std::fs::read(project_dir.join("acacia.toml")).expect("committed manifest");
+    let manifest_before = std::fs::read(project_dir.join("acacia.toml")).expect("committed manifest");
     drop(assert_writer_lease_is_held(&project_dir));
     let head_path = project_dir.join("caches/imports/assets.registry");
     let head_before = std::fs::read(&head_path).expect("committed raw HEAD");
     let snapshot_before = host.session.snapshot();
 
     let list = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Jobs.List"));
-    assert!(
-        list.is_success(),
-        "read-only job listing was blocked: {list:?}"
-    );
+    assert!(list.is_success(), "read-only job listing was blocked: {list:?}");
     let EditorHostValue::List(listed_jobs) = list.value.expect("job list value") else {
         panic!("job listing must return a list");
     };
     assert_eq!(listed_jobs.len(), 2);
     for job_id in [build_job, import_job] {
         let blocked = host.dispatch(
-            EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run")
-                .with_argument("id", job_id.as_u64().into()),
+            EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.as_u64().into()),
         );
         let error = blocked
             .error
             .expect("mutating job execution must be blocked during recovery");
         assert_eq!(error.kind, EditorHostErrorKind::State);
-        assert!(
-            error
-                .message
-                .contains("until package refresh recovery succeeds")
-        );
+        assert!(error.message.contains("until package refresh recovery succeeds"));
     }
     let blocked_next = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Jobs.RunNext"));
     assert_eq!(
@@ -304,10 +257,7 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
         std::fs::read(project_dir.join("acacia.toml")).expect("unchanged manifest"),
         manifest_before
     );
-    assert_eq!(
-        std::fs::read(&head_path).expect("unchanged raw HEAD"),
-        head_before
-    );
+    assert_eq!(std::fs::read(&head_path).expect("unchanged raw HEAD"), head_before);
     assert_eq!(host.session.snapshot().assets, snapshot_before.assets);
 }
 
@@ -315,8 +265,7 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
 fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-combined-durability-fault");
-    let (mut session, _) =
-        EditorSession::create_project(&project_dir, None).expect("create project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
     session.set_component_manifest_resolver(package_aware_manifest);
     let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
@@ -326,10 +275,8 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
 
     let error = response
@@ -375,14 +322,11 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
 fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-live-static-recovery");
-    let (mut stale_session, _) =
-        EditorSession::create_project(&project_dir, None).expect("create project");
+    let (mut stale_session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
     stale_session.set_component_manifest_resolver(package_aware_manifest);
     let root_id = stale_session.snapshot().nodes[0].id.clone();
     assert_eq!(
-        stale_session
-            .rename_node(&root_id, "History Sentinel")
-            .status,
+        stale_session.rename_node(&root_id, "History Sentinel").status,
         EditorCommandStatus::Succeeded
     );
     let source = project_dir.join("assets/models/hero.obj");
@@ -397,21 +341,15 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
     );
     assert!(stale_session.snapshot().component_descriptors.is_empty());
 
-    let (mut writer_session, _) =
-        EditorSession::open_project(&project_dir).expect("open independent writer session");
+    let (mut writer_session, _) = EditorSession::open_project(&project_dir).expect("open independent writer session");
     writer_session.set_component_manifest_resolver(package_aware_manifest);
     writer_session.inject_package_refresh_retirement_fault();
     let mut writer_host = EditorFixture::with_session(writer_session);
     let refresh = writer_host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
-    assert!(
-        refresh.is_success(),
-        "committed refresh failed: {refresh:?}"
-    );
+    assert!(refresh.is_success(), "committed refresh failed: {refresh:?}");
     assert!(writer_host.session.package_refresh_recovery_pending());
     drop(assert_writer_lease_is_held(&project_dir));
     let head_path = project_dir.join("caches/imports/assets.registry");
@@ -440,24 +378,15 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
         "Acacia.Editor.Packages.EnginePackages.GetPackages",
     ));
 
-    assert!(
-        recovery.is_success(),
-        "live committed recovery failed: {recovery:?}"
-    );
+    assert!(recovery.is_success(), "live committed recovery failed: {recovery:?}");
     assert!(
         !acacia_paths::project_cache_dir(&project_dir)
             .join("package-refresh")
             .exists()
     );
-    let recovered_store =
-        acacia_asset::ProjectImportStore::open(&project_dir).expect("recovered import store");
-    let recovered_generation = recovered_store
-        .generation_sha256()
-        .expect("recovered generation");
-    assert_eq!(
-        std::fs::read(&head_path).expect("recovered raw HEAD"),
-        committed_head
-    );
+    let recovered_store = acacia_asset::ProjectImportStore::open(&project_dir).expect("recovered import store");
+    let recovered_generation = recovered_store.generation_sha256().expect("recovered generation");
+    assert_eq!(std::fs::read(&head_path).expect("recovered raw HEAD"), committed_head);
     assert!(
         std::str::from_utf8(&committed_head)
             .expect("committed HEAD is UTF-8")
@@ -492,29 +421,22 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
 fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-live-reload-retry");
-    let (mut stale_session, _) =
-        EditorSession::create_project(&project_dir, None).expect("create project");
+    let (mut stale_session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
     stale_session.set_component_manifest_resolver(package_aware_manifest);
     let stale_snapshot = stale_session.snapshot();
     let source = project_dir.join("assets/models/hero.obj");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
     std::fs::write(&source, b"package-owned-source").expect("write package source");
 
-    let (mut writer_session, _) =
-        EditorSession::open_project(&project_dir).expect("open independent writer session");
+    let (mut writer_session, _) = EditorSession::open_project(&project_dir).expect("open independent writer session");
     writer_session.set_component_manifest_resolver(package_aware_manifest);
     writer_session.inject_package_refresh_retirement_fault();
     let mut writer_host = EditorFixture::with_session(writer_session);
     let refresh = writer_host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-obj".into()]),
-        ),
+        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+            .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
-    assert!(
-        refresh.is_success(),
-        "committed refresh failed: {refresh:?}"
-    );
+    assert!(refresh.is_success(), "committed refresh failed: {refresh:?}");
     drop(writer_host);
     assert!(
         acacia_paths::project_cache_dir(&project_dir)
@@ -528,15 +450,9 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         "Acacia.Editor.Packages.EnginePackages.GetPackages",
     ));
 
-    let error = rejected
-        .error
-        .expect("rejected session reload must fail live recovery");
+    let error = rejected.error.expect("rejected session reload must fail live recovery");
     assert_eq!(error.kind, EditorHostErrorKind::State);
-    assert!(
-        error
-            .message
-            .contains("injected live package recovery reload failure")
-    );
+    assert!(error.message.contains("injected live package recovery reload failure"));
     assert!(stale_host.session.package_refresh_recovery_pending());
     assert!(
         !acacia_paths::project_cache_dir(&project_dir)
@@ -546,10 +462,7 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
     assert!(acacia_asset::ProjectImportStore::open(&project_dir).is_ok());
     let still_stale = stale_host.session.snapshot();
     assert_eq!(still_stale.assets, stale_snapshot.assets);
-    assert_eq!(
-        still_stale.component_descriptors,
-        stale_snapshot.component_descriptors
-    );
+    assert_eq!(still_stale.component_descriptors, stale_snapshot.component_descriptors);
     let blocked = stale_host.dispatch(EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"));
     assert_eq!(
         blocked
@@ -566,10 +479,7 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         "Acacia.Editor.Packages.EnginePackages.GetPackages",
     ));
 
-    assert!(
-        retry.is_success(),
-        "deferred session reload retry failed: {retry:?}"
-    );
+    assert!(retry.is_success(), "deferred session reload retry failed: {retry:?}");
     assert!(!stale_host.session.package_refresh_recovery_pending());
     assert!(
         !acacia_paths::project_cache_dir(&project_dir)

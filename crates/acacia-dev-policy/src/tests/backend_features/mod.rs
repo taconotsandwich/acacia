@@ -31,10 +31,7 @@ fn vulkan_video_leaves_acacia_gpu_on_the_native_backend() {
          {VULKAN_VIDEO}; reading it as absent means this test cannot see the feature:\n{forced}"
     );
 
-    assert!(
-        links_wgpu(&forced),
-        "the forced feature must link the portable backend"
-    );
+    assert!(links_wgpu(&forced), "the forced feature must link the portable backend");
 
     for target in [
         "x86_64-unknown-linux-gnu",
@@ -61,14 +58,7 @@ fn feature_tree(root: &Path, package: &str, target: &str, extra: &[&str]) -> Str
     let output = Command::new(&cargo)
         .current_dir(root)
         .args(["tree", "-p", package, "--target", target])
-        .args([
-            "-e",
-            "normal,build",
-            "--prefix",
-            "none",
-            "--format",
-            "{p}\t{f}",
-        ])
+        .args(["-e", "normal,build", "--prefix", "none", "--format", "{p}\t{f}"])
         .args(extra)
         .output()
         .unwrap_or_else(|err| panic!("{cargo} tree -p {package} should run: {err}"));
@@ -92,6 +82,5 @@ fn enables_wgpu(tree: &str) -> bool {
 }
 
 fn links_wgpu(tree: &str) -> bool {
-    tree.lines()
-        .any(|line| line.split_whitespace().next() == Some("wgpu"))
+    tree.lines().any(|line| line.split_whitespace().next() == Some("wgpu"))
 }

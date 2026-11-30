@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_ui_api::{
-    UiAuthoringEntryKind, UiAuthoringObligation, UiPropertyValue, UiPropertyValueData,
-};
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation, UiPropertyValue, UiPropertyValueData};
 
 use crate::authoring::{STYLE_AUTHORING_OWNER, style_authoring_fragment};
 use crate::property::registry::{longhands, shorthand_css_names};
@@ -20,10 +18,7 @@ fn every_registry_longhand_is_authorable() {
         .filter(|entry| entry.kind() == UiAuthoringEntryKind::Property)
         .map(|entry| entry.name())
         .collect();
-    let expected: Vec<&str> = longhands()
-        .iter()
-        .map(|descriptor| descriptor.name())
-        .collect();
+    let expected: Vec<&str> = longhands().iter().map(|descriptor| descriptor.name()).collect();
     assert_eq!(properties, expected);
 }
 
@@ -99,16 +94,8 @@ fn style_entries_are_engine_owned_and_keyed_by_the_style_crate() {
     assert_eq!(fragment.owner().as_str(), STYLE_AUTHORING_OWNER);
     assert_eq!(fragment.runtime_extension(), None);
     for entry in fragment.entries() {
-        assert!(matches!(
-            entry.obligation(),
-            UiAuthoringObligation::Core { .. }
-        ));
-        assert!(
-            entry
-                .key()
-                .as_str()
-                .starts_with(&format!("{STYLE_AUTHORING_OWNER}."))
-        );
+        assert!(matches!(entry.obligation(), UiAuthoringObligation::Core { .. }));
+        assert!(entry.key().as_str().starts_with(&format!("{STYLE_AUTHORING_OWNER}.")));
     }
 }
 
@@ -166,10 +153,7 @@ fn keyword_identifiers_are_derived_from_the_spelling_and_do_not_collide() {
             "`{spelling}` derives the same identifier every time"
         );
         if let Some(other) = seen.insert(id.get(), spelling) {
-            panic!(
-                "`{spelling}` and `{other}` derive the same identifier {}",
-                id.get()
-            );
+            panic!("`{spelling}` and `{other}` derive the same identifier {}", id.get());
         }
     }
 }
@@ -185,9 +169,9 @@ fn a_declared_keyword_reads_the_same_typed_as_it_does_parsed() {
             let parsed = row
                 .parse_value(spelling)
                 .unwrap_or_else(|error| panic!("`{}` parses `{spelling}`: {error}", row.name()));
-            let value = UiPropertyValue::new(UiPropertyValueData::Keyword(
-                crate::authoring::keyword_identity(spelling),
-            ));
+            let value = UiPropertyValue::new(UiPropertyValueData::Keyword(crate::authoring::keyword_identity(
+                spelling,
+            )));
             assert_eq!(
                 row.declaration_from_value(&value, &[]),
                 Ok(parsed),
@@ -211,12 +195,8 @@ fn a_keyword_one_property_accepts_is_not_a_value_for_another() {
         .iter()
         .find(|row| row.name() == "width")
         .expect("width is a longhand");
-    let flex = UiPropertyValue::new(UiPropertyValueData::Keyword(
-        crate::authoring::keyword_identity("flex"),
-    ));
-    let auto = UiPropertyValue::new(UiPropertyValueData::Keyword(
-        crate::authoring::keyword_identity("auto"),
-    ));
+    let flex = UiPropertyValue::new(UiPropertyValueData::Keyword(crate::authoring::keyword_identity("flex")));
+    let auto = UiPropertyValue::new(UiPropertyValueData::Keyword(crate::authoring::keyword_identity("auto")));
 
     assert!(display.declaration_from_value(&flex, &[]).is_ok());
     assert!(width.declaration_from_value(&auto, &[]).is_ok());

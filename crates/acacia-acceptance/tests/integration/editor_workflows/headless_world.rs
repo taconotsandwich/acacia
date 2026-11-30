@@ -55,10 +55,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
         .iter()
         .map(|child| string_object_field(child, "name"))
         .collect();
-    assert_eq!(
-        child_names,
-        ["Camera", "Directional Light", "Headless Child"]
-    );
+    assert_eq!(child_names, ["Camera", "Directional Light", "Headless Child"]);
 
     let transform = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetTransform3D")
@@ -90,13 +87,9 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     );
     assert!(deactivated.is_success());
     let child_node = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetNode")
-            .with_argument("node", child_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.World.WorldNodes.GetNode").with_argument("node", child_id.clone().into()),
     );
-    assert!(!bool_object_field(
-        child_node.value.as_ref().unwrap(),
-        "isActive"
-    ));
+    assert!(!bool_object_field(child_node.value.as_ref().unwrap(), "isActive"));
 
     let component_type = object_value([
         ("stableId", "acacia.test.HeadlessEmitter".into()),
@@ -115,10 +108,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
             .with_argument("path", "gain".into())
             .with_argument(
                 "value",
-                object_value([
-                    ("kind", "Double".into()),
-                    ("doubleValue", EditorHostValue::F64(0.5)),
-                ]),
+                object_value([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(0.5))]),
             ),
     );
     assert!(inspector_edit.is_success());
@@ -142,8 +132,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     assert!(project_dir.join("assets/headless").is_dir());
 
     let folders = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetFolders")
-            .with_argument("path", "".into()),
+        EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.GetFolders").with_argument("path", "".into()),
     );
     let EditorHostValue::List(folders) = folders.value.unwrap() else {
         panic!("expected folder list");
@@ -184,9 +173,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
             .with_argument("enabled", true.into()),
     );
     assert!(clear_on_play.is_success());
-    let enter_play = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.EnterPlayMode",
-    ));
+    let enter_play = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.EnterPlayMode"));
     let error = enter_play.error.expect("headless play requires a backend");
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert_eq!(error.message, "No play backend is installed.");
@@ -198,17 +185,11 @@ fn headless_host_world_asset_and_console_routes_workflow() {
         EditorHostValue::List(entries) if !entries.is_empty()
     ));
 
-    let saved = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.EditorApplication.SaveAll",
-    ));
+    let saved = host.dispatch(EditorHostRequest::new("Acacia.Editor.EditorApplication.SaveAll"));
     assert!(saved.is_success());
     let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
     let reopened_snapshot = reopened.snapshot();
-    let persisted = reopened_snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == child_id)
-        .unwrap();
+    let persisted = reopened_snapshot.nodes.iter().find(|node| node.id == child_id).unwrap();
     assert_eq!(persisted.name, "Headless Child");
     assert_eq!(persisted.position, [4.0, 5.0, 6.0]);
     assert!(!persisted.active);

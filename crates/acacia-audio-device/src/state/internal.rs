@@ -112,17 +112,12 @@ pub trait AudioStateInternal: Sized {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     fn set_voice_emitters(
         &mut self,
-        emitters: std::collections::HashMap<
-            VoiceId,
-            acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter,
-        >,
+        emitters: std::collections::HashMap<VoiceId, acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter>,
     );
 
     fn finish_output_mode(&mut self, mode: acacia_audio_mixer::AudioOutputMode, succeeded: bool);
 
-    fn output_access(
-        &self,
-    ) -> Result<std::sync::Arc<acacia_audio_io::output::OutputAccess>, AudioError>;
+    fn output_access(&self) -> Result<std::sync::Arc<acacia_audio_io::output::OutputAccess>, AudioError>;
 
     fn requested_output_mode(&self) -> Option<acacia_audio_mixer::AudioOutputMode>;
 
@@ -143,11 +138,7 @@ pub trait AudioStateInternal: Sized {
 
     fn bind_processors(&self, processors: &AudioProcessors) -> Result<(), AudioError>;
 
-    fn control_modulator(
-        &mut self,
-        handle: ModulatorHandle,
-        action: ModulatorAction,
-    ) -> Result<(), AudioError>;
+    fn control_modulator(&mut self, handle: ModulatorHandle, action: ModulatorAction) -> Result<(), AudioError>;
 
     fn install_modulator(
         &mut self,
@@ -165,8 +156,7 @@ pub trait AudioStateInternal: Sized {
         delta_seconds: f32,
         query: impl FnMut(
             super::geometry::GeometryRay,
-        )
-            -> Option<Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>>,
+        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>>,
     );
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -210,12 +200,7 @@ pub trait AudioStateInternal: Sized {
     /// emitter. With reflections off, no emitters, and nothing published no
     /// command leaves here, so this costs a scene nothing.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn update_room_reflections(
-        &mut self,
-        graph: &RoomGraph,
-        rooms: &[ReflectiveRoom],
-        issues: &mut Vec<String>,
-    );
+    fn update_room_reflections(&mut self, graph: &RoomGraph, rooms: &[ReflectiveRoom], issues: &mut Vec<String>);
 
     /// The order `AudioConfig::ambisonic_order` holds soundfields to. A process
     /// runtime keeps the config it first opened with, and the cap only shapes the
@@ -226,19 +211,10 @@ pub trait AudioStateInternal: Sized {
     /// preparation or submission restores all game-side voice allocations.
     fn play_event_group(
         &mut self,
-        layers: &[(
-            &AudioClip,
-            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
-        )],
+        layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<
-        (
-            DspVec<VoiceId>,
-            Arc<acacia_audio_voice::voice::group::GroupStart>,
-        ),
-        AudioError,
-    >;
+    ) -> Result<(DspVec<VoiceId>, Arc<acacia_audio_voice::voice::group::GroupStart>), AudioError>;
 
     fn cancel_event_group(
         &mut self,
@@ -251,10 +227,7 @@ pub trait AudioStateInternal: Sized {
     fn transition_event_group(
         &mut self,
         old: &[VoiceId],
-        layers: &[(
-            &AudioClip,
-            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
-        )],
+        layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
         fade: Fade,
@@ -403,10 +376,7 @@ impl AudioStateInternal for AudioState {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     fn set_voice_emitters(
         &mut self,
-        emitters: std::collections::HashMap<
-            VoiceId,
-            acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter,
-        >,
+        emitters: std::collections::HashMap<VoiceId, acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter>,
     ) {
         AudioState::set_voice_emitters(self, emitters)
     }
@@ -415,9 +385,7 @@ impl AudioStateInternal for AudioState {
         AudioState::finish_output_mode(self, mode, succeeded)
     }
 
-    fn output_access(
-        &self,
-    ) -> Result<std::sync::Arc<acacia_audio_io::output::OutputAccess>, AudioError> {
+    fn output_access(&self) -> Result<std::sync::Arc<acacia_audio_io::output::OutputAccess>, AudioError> {
         AudioState::output_access(self)
     }
 
@@ -453,11 +421,7 @@ impl AudioStateInternal for AudioState {
         AudioState::bind_processors(self, processors)
     }
 
-    fn control_modulator(
-        &mut self,
-        handle: ModulatorHandle,
-        action: ModulatorAction,
-    ) -> Result<(), AudioError> {
+    fn control_modulator(&mut self, handle: ModulatorHandle, action: ModulatorAction) -> Result<(), AudioError> {
         AudioState::control_modulator(self, handle, action)
     }
 
@@ -477,8 +441,7 @@ impl AudioStateInternal for AudioState {
         delta_seconds: f32,
         query: impl FnMut(
             super::geometry::GeometryRay,
-        )
-            -> Option<Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>>,
+        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>>,
     ) {
         AudioState::update_geometry_transmission(self, delta_seconds, query)
     }
@@ -533,12 +496,7 @@ impl AudioStateInternal for AudioState {
     }
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    fn update_room_reflections(
-        &mut self,
-        graph: &RoomGraph,
-        rooms: &[ReflectiveRoom],
-        issues: &mut Vec<String>,
-    ) {
+    fn update_room_reflections(&mut self, graph: &RoomGraph, rooms: &[ReflectiveRoom], issues: &mut Vec<String>) {
         AudioState::update_room_reflections(self, graph, rooms, issues)
     }
 
@@ -548,19 +506,10 @@ impl AudioStateInternal for AudioState {
 
     fn play_event_group(
         &mut self,
-        layers: &[(
-            &AudioClip,
-            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
-        )],
+        layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-    ) -> Result<
-        (
-            DspVec<VoiceId>,
-            Arc<acacia_audio_voice::voice::group::GroupStart>,
-        ),
-        AudioError,
-    > {
+    ) -> Result<(DspVec<VoiceId>, Arc<acacia_audio_voice::voice::group::GroupStart>), AudioError> {
         AudioState::play_event_group(self, layers, key_off, ducking)
     }
 
@@ -576,10 +525,7 @@ impl AudioStateInternal for AudioState {
     fn transition_event_group(
         &mut self,
         old: &[VoiceId],
-        layers: &[(
-            &AudioClip,
-            impl acacia_audio_mixer_control::preset::PlayPresetOptions,
-        )],
+        layers: &[(&AudioClip, impl acacia_audio_mixer_control::preset::PlayPresetOptions)],
         key_off: bool,
         paused: bool,
         fade: Fade,

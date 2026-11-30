@@ -80,11 +80,7 @@ pub fn step_number(state: &mut MountedUiInstance, control: u32, up: bool) -> Opt
         let policy = super::text_field_policy(state, control);
         let field = state.text_field_mut(control);
         field.apply(&text, policy, acacia_ui_text::TextFieldOp::SelectAll);
-        field.apply(
-            &text,
-            policy,
-            acacia_ui_text::TextFieldOp::Commit(&formatted),
-        );
+        field.apply(&text, policy, acacia_ui_text::TextFieldOp::Commit(&formatted));
     }
     super::set_control_value(state, control, next)
 }
@@ -98,9 +94,7 @@ pub fn search_clear_rect(
         || view.style(control).appearance == acacia_ui_style::Appearance::None
         || view.is_disabled(control)
         || matches!(view.value(control, "readonly"), Some(value) if value != "false")
-        || view
-            .direct_text_content(control)
-            .is_none_or(|text| text.is_empty())
+        || view.direct_text_content(control).is_none_or(|text| text.is_empty())
     {
         return None;
     }

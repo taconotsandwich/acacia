@@ -17,9 +17,9 @@ pub(super) fn open_confined_regular_file(
     name: &str,
     access: FileAccess,
 ) -> Result<File, AssetRegistryError> {
-    let parent = path.parent().ok_or_else(|| {
-        AssetRegistryError::Import(format!("{name} {} has no parent directory", path.display()))
-    })?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| AssetRegistryError::Import(format!("{name} {} has no parent directory", path.display())))?;
     require_confined_directory(project_root, parent)?;
     require_file(path, name)?;
     let file = open_no_follow(path, access)?;
@@ -48,9 +48,7 @@ pub(super) fn hash_confined_regular_file(
 fn open_no_follow(path: &Path, access: FileAccess) -> Result<File, std::io::Error> {
     let mut options = OpenOptions::new();
     // FlushFileBuffers requires write access, even when no bytes are changed.
-    options
-        .read(true)
-        .write(cfg!(windows) && access == FileAccess::Flush);
+    options.read(true).write(cfg!(windows) && access == FileAccess::Flush);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;

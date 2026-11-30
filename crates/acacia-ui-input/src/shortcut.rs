@@ -53,9 +53,7 @@ pub(super) fn answering_canvas(
     keyboard: &KeyboardFrame,
 ) -> Option<(acacia_core::Entity, u32, UiActionModifiers)> {
     canvases.iter().copied().find_map(|entity| {
-        let state = store
-            .get(entity)
-            .filter(|_| !focus::settle::covered(store, entity))?;
+        let state = store.get(entity).filter(|_| !focus::settle::covered(store, entity))?;
         let node = commanded(state, keyboard)?;
         let chord = state.view().value(node, SHORTCUT).and_then(parse)?;
         Some((entity, node, chord.modifiers))
@@ -107,13 +105,12 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> boo
                 || keyboard.history.is_some()
                 || keyboard.chords.iter().any(|key| {
                     key.key.eq_ignore_ascii_case("Enter")
-                        || (key.key.eq_ignore_ascii_case("Escape")
-                            && controls::field_variant::is_search(view, focused))
+                        || (key.key.eq_ignore_ascii_case("Escape") && controls::field_variant::is_search(view, focused))
                 })
         }
-        Some(
-            ControlKind::Slider | ControlKind::Radio | ControlKind::SplitView | ControlKind::Tab,
-        ) => keyboard.slider_step.is_some(),
+        Some(ControlKind::Slider | ControlKind::Radio | ControlKind::SplitView | ControlKind::Tab) => {
+            keyboard.slider_step.is_some()
+        }
         _ => false,
     }
 }
@@ -184,8 +181,5 @@ fn parse(spec: &str) -> Option<Chord<'_>> {
             key = Some(token);
         }
     }
-    Some(Chord {
-        modifiers,
-        key: key?,
-    })
+    Some(Chord { modifiers, key: key? })
 }

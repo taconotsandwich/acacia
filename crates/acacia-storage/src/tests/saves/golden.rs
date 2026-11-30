@@ -21,18 +21,15 @@ fn fixture_path() -> PathBuf {
 }
 
 fn payload_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/serialization/persistence/save.aval")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/serialization/persistence/save.aval")
 }
 
 fn master_save_v1_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/serialization/storage/master_save_v1.acsv")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/serialization/storage/master_save_v1.acsv")
 }
 
 fn master_save_v1_payload_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/serialization/persistence/master_save_v1.aval")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/serialization/persistence/master_save_v1.aval")
 }
 
 // Writes `actual` to `path` first when the update variable is set, then
@@ -42,12 +39,8 @@ fn assert_fixture(path: &Path, actual: &[u8]) -> Vec<u8> {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, actual).unwrap();
     }
-    let expected = fs::read(path).unwrap_or_else(|error| {
-        panic!(
-            "missing fixture {}: {error}; run with {UPDATE_ENV}=1",
-            path.display()
-        )
-    });
+    let expected = fs::read(path)
+        .unwrap_or_else(|error| panic!("missing fixture {}: {error}; run with {UPDATE_ENV}=1", path.display()));
     assert_eq!(expected, actual);
     expected
 }
@@ -102,10 +95,7 @@ fn golden_payload() -> Table {
         ),
         (
             "stats",
-            Value::Table(entries([
-                ("health", Value::Integer(80)),
-                ("xp", Value::Float(42.25)),
-            ])),
+            Value::Table(entries([("health", Value::Integer(80)), ("xp", Value::Float(42.25))])),
         ),
     ])
 }
@@ -119,10 +109,7 @@ fn save_payload_fixture_is_the_golden_tree() {
 
 #[test]
 fn save_document_encodes_to_its_fixture() {
-    let expected = assert_fixture(
-        &fixture_path(),
-        &encode_document(&golden_document()).unwrap(),
-    );
+    let expected = assert_fixture(&fixture_path(), &encode_document(&golden_document()).unwrap());
 
     // Magic, format 1, schema 1, then the i64 timestamp.
     assert_eq!(&expected[0..4], b"ACSV");

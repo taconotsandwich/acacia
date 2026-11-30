@@ -3,16 +3,15 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
 use acacia_light3d::{
-    AtmosphereLight, CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, DirectionalLight3D, DiscLight,
-    PointLight3D, RectLight, ShadowState, SpotLight3D, luminous_intensity,
+    AtmosphereLight, CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, DirectionalLight3D, DiscLight, PointLight3D, RectLight,
+    ShadowState, SpotLight3D, luminous_intensity,
 };
 use acacia_render::RenderPipeline;
 use glam::{Vec2, Vec3};
 
 use crate::gpu_driven_lit::{GpuDrivenLitConfig, LitGpuCullFeature, build_gpu_driven_lit_batches};
 use crate::light_buffer::{
-    GpuLight3D, LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS, LIGHT_PARAM_NONE,
-    LightBuffer3D, MAX_LIGHTS_3D,
+    GpuLight3D, LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS, LIGHT_PARAM_NONE, LightBuffer3D, MAX_LIGHTS_3D,
 };
 
 /// Lit rendering plugin. Registers the `prepare_lights` system that uploads
@@ -129,8 +128,7 @@ pub fn prepare_lights(
     shadows: Option<Res<ShadowState>>,
     cloud_sun: Option<Res<CloudShadowSun>>,
 ) {
-    let (Some(buffers), Some(mut uploads), Some(mut light_buf)) = (buffers, uploads, light_buf)
-    else {
+    let (Some(buffers), Some(mut uploads), Some(mut light_buf)) = (buffers, uploads, light_buf) else {
         return;
     };
 
@@ -138,10 +136,7 @@ pub fn prepare_lights(
         if record.params[0] & LIGHT_FLAG_CASTS_SHADOWS == 0 {
             return record.without_shadow();
         }
-        match shadows
-            .as_deref()
-            .and_then(|state| state.slots_of(light, light_index))
-        {
+        match shadows.as_deref().and_then(|state| state.slots_of(light, light_index)) {
             Some(slots) => record.with_shadow_slot(slots.start, slots.count),
             None => record.without_shadow(),
         }

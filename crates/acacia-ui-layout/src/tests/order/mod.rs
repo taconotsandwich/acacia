@@ -27,9 +27,7 @@ fn children_are_traversed_by_order_then_source_position() {
     let children: Vec<u32> = orders.iter().map(|(node, _)| *node).collect();
     let mut visual = VisualOrder::default();
 
-    assert!(visual.record(0, &flex_row(), &children, |child| {
-        orders[(child - 1) as usize].1
-    }));
+    assert!(visual.record(0, &flex_row(), &children, |child| { orders[(child - 1) as usize].1 }));
 
     assert_eq!(
         visual.children(0, &children),
@@ -102,8 +100,7 @@ fn taffy_lays_flex_items_out_in_the_recorded_order() {
     let taffy = [first, second, third];
     let mut visual = VisualOrder::default();
     let orders = [2i32, 1, 0];
-    assert!(visual.record(0, &flex_row(), &children, |child| orders
-        [(child - 1) as usize]));
+    assert!(visual.record(0, &flex_row(), &children, |child| orders[(child - 1) as usize]));
     let ordered: Vec<taffy::NodeId> = visual
         .children(0, &children)
         .iter()

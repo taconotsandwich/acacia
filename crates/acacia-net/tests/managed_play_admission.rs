@@ -102,11 +102,7 @@ fn managed_play_blocks_every_session_start_path() {
     let _test_gate = TEST_GATE.lock().unwrap_or_else(|error| error.into_inner());
     let fabric = LoopbackFabric::new();
     let mut app = App::new();
-    app.add_plugin(
-        NetPlugin::new()
-            .transport(loopback(&fabric, 7600))
-            .same_thread(),
-    );
+    app.add_plugin(NetPlugin::new().transport(loopback(&fabric, 7600)).same_thread());
     let blocked = ServiceStartBlock::enter();
     let net = app.world.resource::<NetworkSession>();
 
@@ -126,11 +122,7 @@ fn managed_play_blocks_every_session_start_path() {
     );
     assert_blocked(
         "start_server_with_and_wait",
-        net.start_server_with_and_wait(
-            addr(7600),
-            loopback(&fabric, 7600),
-            Duration::from_millis(1),
-        ),
+        net.start_server_with_and_wait(addr(7600), loopback(&fabric, 7600), Duration::from_millis(1)),
     );
     assert_blocked("start_host", net.start_host(addr(7600)));
     assert_blocked(
@@ -139,22 +131,12 @@ fn managed_play_blocks_every_session_start_path() {
     );
     assert_blocked(
         "start_host_with_and_wait",
-        net.start_host_with_and_wait(
-            addr(7600),
-            loopback(&fabric, 7600),
-            Duration::from_millis(1),
-        ),
+        net.start_host_with_and_wait(addr(7600), loopback(&fabric, 7600), Duration::from_millis(1)),
     );
     assert_blocked("listen", net.listen(addr(7600)));
-    assert_blocked(
-        "listen_with",
-        net.listen_with(addr(7600), loopback(&fabric, 7600)),
-    );
+    assert_blocked("listen_with", net.listen_with(addr(7600), loopback(&fabric, 7600)));
     assert_blocked("connect", net.connect(addr(7601)));
-    assert_blocked(
-        "connect_with",
-        net.connect_with(addr(7601), loopback(&fabric, 7600)),
-    );
+    assert_blocked("connect_with", net.connect_with(addr(7601), loopback(&fabric, 7600)));
 
     assert_eq!(net.status().state, SessionState::Stopped);
     drop(blocked);
@@ -174,8 +156,5 @@ fn managed_play_blocks_direct_quic_authority_ffi_before_parsing_credentials() {
     let host_status = call_blocked_authority(BlockedAuthority::Host, &mut validator_lease);
     assert_eq!(host_status, net_status::Conflict);
     assert_eq!(validator_lease, 0);
-    assert!(
-        acacia_scripting_core::error_buffer::peek_last_error()
-            .contains("network service starts are blocked")
-    );
+    assert!(acacia_scripting_core::error_buffer::peek_last_error().contains("network service starts are blocked"));
 }

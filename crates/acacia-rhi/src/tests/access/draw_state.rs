@@ -1,16 +1,11 @@
 use crate::{
-    BufferHandle, BufferSlice, BufferUsages, CommandPacket, ComputeCommand, IndexFormat,
-    OrderedSubmission, RenderCommand, VertexAttribute, VertexBufferLayout, VertexFormat,
-    VertexStepMode,
-    access::{
-        AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite,
-        collect_access_plan,
-    },
+    BufferHandle, BufferSlice, BufferUsages, CommandPacket, ComputeCommand, IndexFormat, OrderedSubmission,
+    RenderCommand, VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
+    access::{AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, collect_access_plan},
 };
 
 use super::support::{
-    FakeCatalog, compute, compute_pipeline, render, render_pass_descriptor, render_pipeline,
-    submission,
+    FakeCatalog, compute, compute_pipeline, render, render_pass_descriptor, render_pipeline, submission,
 };
 
 fn position(operation: usize, command: usize) -> CommandPosition {
@@ -45,10 +40,7 @@ fn draw() -> RenderCommand {
 
 fn render_plan(catalog: &FakeCatalog, commands: Vec<RenderCommand>) -> AccessPlan {
     collect_access_plan(
-        &submission(vec![render(
-            render_pass_descriptor(Vec::new(), None),
-            commands,
-        )]),
+        &submission(vec![render(render_pass_descriptor(Vec::new(), None), commands)]),
         catalog,
     )
     .unwrap()
@@ -221,13 +213,6 @@ fn compute_indirect_range_keeps_the_global_operation_index_across_packets() {
 
     assert_eq!(
         plan.buffers,
-        vec![access(
-            1,
-            1,
-            arguments,
-            20,
-            Some(12),
-            BufferUse::IndirectRead,
-        )]
+        vec![access(1, 1, arguments, 20, Some(12), BufferUse::IndirectRead,)]
     );
 }

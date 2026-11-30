@@ -40,10 +40,11 @@ fn attach_rejects_zero_gc_handle() {
             StatusCode::InvalidArgument
         );
         scope.with_mut(|world| {
-            assert!(!world.resource::<ManagedScriptStore>().contains(
-                acacia_core::Entity::from(entity),
-                ScriptTypeId::from(TYPE_ID)
-            ));
+            assert!(
+                !world
+                    .resource::<ManagedScriptStore>()
+                    .contains(acacia_core::Entity::from(entity), ScriptTypeId::from(TYPE_ID))
+            );
         });
     })
     .expect("no world is bound");
@@ -139,19 +140,14 @@ fn stale_attachment_identity_cannot_toggle_same_key_replacement() {
     enter_world(&mut world, |scope| {
         assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
         let entity = acacia_entity_create();
-        assert_eq!(
-            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-            StatusCode::Ok
-        );
-        let stale_identity =
-            scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
+        assert_eq!(acacia_script_attach(entity, TYPE_ID, GC_HANDLE), StatusCode::Ok);
+        let stale_identity = scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
         assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
         assert_eq!(
             acacia_script_attach(entity, TYPE_ID, FfiGCHandle(0xbeef)),
             StatusCode::Ok
         );
-        let replacement_identity =
-            scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
+        let replacement_identity = scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
         assert_ne!(replacement_identity, stale_identity);
 
         assert_eq!(

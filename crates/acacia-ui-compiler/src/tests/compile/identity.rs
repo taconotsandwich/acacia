@@ -61,14 +61,8 @@ fn each_expansion_scopes_the_identities_of_the_component_body() {
     let [two] = compiled.instance_path(second)[..] else {
         panic!("the second label stands in one instance");
     };
-    assert_eq!(
-        compiled.element_by_local_id_in(Some(one), "caption"),
-        Some(first)
-    );
-    assert_eq!(
-        compiled.element_by_local_id_in(Some(two), "caption"),
-        Some(second)
-    );
+    assert_eq!(compiled.element_by_local_id_in(Some(one), "caption"), Some(first));
+    assert_eq!(compiled.element_by_local_id_in(Some(two), "caption"), Some(second));
     assert_eq!(
         compiled.element_by_local_id("caption"),
         None,
@@ -172,9 +166,7 @@ fn text_projected_into_a_slot_is_what_a_text_binding_writes() {
     };
     assert_eq!(slot_text(&compiled, filled), Some("0"));
     assert!(
-        compiled
-            .text_slot(unfilled)
-            .is_some_and(|slot| slot.text.is_none()),
+        compiled.text_slot(unfilled).is_some_and(|slot| slot.text.is_none()),
         "a slot no one filled leaves nothing to lose"
     );
 }

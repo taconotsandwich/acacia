@@ -79,11 +79,7 @@ impl ScenePipelines {
         let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
             label: Some("water scene"),
             entries: &[
-                texture(
-                    0,
-                    ShaderStages::FRAGMENT,
-                    TextureSampleType::Float { filterable: true },
-                ),
+                texture(0, ShaderStages::FRAGMENT, TextureSampleType::Float { filterable: true }),
                 BindGroupLayoutEntry {
                     binding: 1,
                     visibility: ShaderStages::FRAGMENT,
@@ -133,11 +129,7 @@ impl ScenePipelines {
         })?;
         pass.set_pipeline(&self.copy);
         pass.set_bind_group(0, &group, &[]);
-        pass.dispatch_workgroups(
-            size.width.div_ceil(WORKGROUP),
-            size.height.div_ceil(WORKGROUP),
-            1,
-        );
+        pass.dispatch_workgroups(size.width.div_ceil(WORKGROUP), size.height.div_ceil(WORKGROUP), 1);
         Ok(())
     }
 

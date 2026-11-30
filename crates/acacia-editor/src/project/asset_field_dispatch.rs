@@ -4,8 +4,7 @@ use acacia_import::ProjectImportService;
 
 use super::asset_document::AssetDocument;
 use super::asset_field_edit::{
-    DataFieldEdit, data_type_schema, edit_data_document, not_editable_data_asset,
-    set_project_material_field_journaled,
+    DataFieldEdit, data_type_schema, edit_data_document, not_editable_data_asset, set_project_material_field_journaled,
 };
 use super::{AssetFilesystemOperation, EditorProjectError};
 use crate::package::{AssetKindClaim, asset_kinds};
@@ -36,9 +35,7 @@ pub fn set_project_asset_field_journaled(
     // A kind a package claims by field key takes those fields from any
     // source.
     if let Some(set_field) = kinds.iter().find_map(|kind| match kind.claim {
-        AssetKindClaim::FieldKey(prefix, set_field) if field_key.starts_with(prefix) => {
-            Some(set_field)
-        }
+        AssetKindClaim::FieldKey(prefix, set_field) if field_key.starts_with(prefix) => Some(set_field),
         _ => None,
     }) {
         return set_field(service, state, document, asset_id, field_key, value);
@@ -51,9 +48,7 @@ pub fn set_project_asset_field_journaled(
     // appropriate not-editable error.
     if let Some(type_header) = document.type_header() {
         if let Some(set_field) = kinds.iter().find_map(|kind| match kind.claim {
-            AssetKindClaim::TypeHeader(claims, set_field) if claims(&type_header) => {
-                Some(set_field)
-            }
+            AssetKindClaim::TypeHeader(claims, set_field) if claims(&type_header) => Some(set_field),
             _ => None,
         }) {
             return set_field(service, state, document, asset_id, field_key, value);
@@ -72,10 +67,7 @@ pub fn set_project_asset_field_journaled(
                 &schema,
                 None,
                 format!("Edit data {asset_id}.{field_key}"),
-                &[DataFieldEdit::Set {
-                    path: field_key,
-                    value,
-                }],
+                &[DataFieldEdit::Set { path: field_key, value }],
             );
         }
     }

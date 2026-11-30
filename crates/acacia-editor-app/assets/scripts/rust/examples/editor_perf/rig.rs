@@ -18,10 +18,7 @@ use crate::support;
 
 #[cfg_attr(test, allow(dead_code))]
 pub fn prepare(destination: &Path) -> Result<(), String> {
-    if std::env::var_os("ACACIA_BENCH_RUN").is_some()
-        || !destination.is_absolute()
-        || destination.exists()
-    {
+    if std::env::var_os("ACACIA_BENCH_RUN").is_some() || !destination.is_absolute() || destination.exists() {
         return Err("editor-perf preparation requires a fresh absolute directory".into());
     }
     std::fs::create_dir_all(destination).map_err(|error| error.to_string())?;
@@ -92,8 +89,7 @@ impl Rig {
     pub fn open(project: Option<&Path>, gpu: &GpuDevice) -> Self {
         crate::initialize_editor_registry();
         let recents = tempfile::tempdir().expect("a folder for the editor's recent projects");
-        let launcher =
-            LauncherService::with_recents_path(recents.path().join("recent-projects.toml"));
+        let launcher = LauncherService::with_recents_path(recents.path().join("recent-projects.toml"));
         let session = match project {
             Some(root) => project_session(root),
             None => fixture_session(),
@@ -101,8 +97,7 @@ impl Rig {
         .with_launcher(launcher);
         let thread = support::service_thread(session, DockState::new());
         let gpu = gpu.clone();
-        let (app, thread, canvas) =
-            support::fixture_with(thread, move |app| install_offscreen(app, gpu));
+        let (app, thread, canvas) = support::fixture_with(thread, move |app| install_offscreen(app, gpu));
         Self {
             app,
             thread,
@@ -128,10 +123,7 @@ impl Rig {
         let document = store.get(self.canvas).expect("the shell is mounted");
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .expect("a shell element has a box");
-        [
-            rect.x + rect.width.get() / 2.0,
-            rect.y + rect.height.get() / 2.0,
-        ]
+        [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     /// The center of the shell element `id`.
@@ -148,11 +140,7 @@ impl Rig {
 /// pipeline, and the UI overlay on the pipeline's output.
 fn install_offscreen(app: &mut App, gpu: GpuDevice) {
     acacia_gpu::GpuPlugin::insert_device(app, gpu.clone());
-    if app
-        .world
-        .get_resource::<acacia_loader::AssetServer>()
-        .is_none()
-    {
+    if app.world.get_resource::<acacia_loader::AssetServer>().is_none() {
         app.add_resource(acacia_loader::AssetServer::new());
     }
     app.add_plugin(acacia_shader::ShaderPlugin::new(
@@ -162,10 +150,7 @@ fn install_offscreen(app: &mut App, gpu: GpuDevice) {
     if app.world.get_resource::<RenderPipeline>().is_none() {
         app.add_resource(RenderPipeline::new());
     }
-    app.add_exclusive_system(
-        acacia_ecs::Phase::Render,
-        acacia_render::render_pipeline_system,
-    );
+    app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
     app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
         acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
     ));
@@ -181,17 +166,14 @@ fn fixture_session() -> EditorSession {
     crate::initialize_editor_registry();
     if std::env::var_os("ACACIA_BENCH_RUN").is_some() {
         let directory = std::path::PathBuf::from(
-            std::env::var_os("ACACIA_BENCH_FIXTURE")
-                .expect("the registry provides the prepared editor-perf fixture"),
+            std::env::var_os("ACACIA_BENCH_FIXTURE").expect("the registry provides the prepared editor-perf fixture"),
         );
         let manifest = serde_json::from_slice(
-            &std::fs::read(directory.join("manifest.json"))
-                .expect("read the prepared fixture component manifest"),
+            &std::fs::read(directory.join("manifest.json")).expect("read the prepared fixture component manifest"),
         )
         .expect("decode the prepared fixture component manifest");
         let world = acacia_node::binary::read_binary(
-            &std::fs::read(directory.join("world.acacianode"))
-                .expect("read the prepared fixture world"),
+            &std::fs::read(directory.join("world.acacianode")).expect("read the prepared fixture world"),
         )
         .expect("decode the prepared fixture world");
         let mut state = acacia_editor::state::EditorState::default();
@@ -199,12 +181,9 @@ fn fixture_session() -> EditorSession {
         state
             .load_world_document("assets/worlds/untitled.acacia", world)
             .expect("load the prepared fixture world");
-        let mut session = EditorSession::from_state(state).with_settings_categories(
-            acacia_editor_host::project_init::project_settings_categories(),
-        );
-        session.set_component_manifest_resolver(
-            acacia_editor_manifest::build_project_component_manifest,
-        );
+        let mut session = EditorSession::from_state(state)
+            .with_settings_categories(acacia_editor_host::project_init::project_settings_categories());
+        session.set_component_manifest_resolver(acacia_editor_manifest::build_project_component_manifest);
         let inspected = session
             .snapshot()
             .nodes
@@ -216,11 +195,8 @@ fn fixture_session() -> EditorSession {
         assert!(session.select_node(&inspected).is_success());
         return session;
     }
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
-    };
-    let (_, mut session) =
-        acacia_editor_host::project_init::empty_editor().expect("the editor starts empty");
+    use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
+    let (_, mut session) = acacia_editor_host::project_init::empty_editor().expect("the editor starts empty");
     let mut component = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("acacia.perf.Tuning").expect("a valid descriptor key"),
         "Tuning",
@@ -237,11 +213,9 @@ fn fixture_session() -> EditorSession {
             _ => FieldType::Vec2,
         };
         let key = format!("field_{index:02}");
-        component.fields.push(acacia_api_desc::field_descriptor!(
-            key.as_str(),
-            key.as_str(),
-            ty
-        ));
+        component
+            .fields
+            .push(acacia_api_desc::field_descriptor!(key.as_str(), key.as_str(), ty));
     }
     let mut manifest = session
         .component_manifest()
@@ -261,12 +235,7 @@ fn fixture_session() -> EditorSession {
 }
 
 fn create_node(session: &mut EditorSession, name: &str) -> String {
-    let (result, id) = session.create_node_with_options(
-        Some(name),
-        NewNodeParent::TopLevel,
-        None,
-        NodeDimension::D3,
-    );
+    let (result, id) = session.create_node_with_options(Some(name), NewNodeParent::TopLevel, None, NodeDimension::D3);
     assert!(result.is_success(), "{name}: {result:?}");
     id.expect("a created node has an id")
 }
@@ -274,8 +243,8 @@ fn create_node(session: &mut EditorSession, name: &str) -> String {
 /// An editor over the project at `root`, opened in place, with its first 3D
 /// node, or else its first node, selected for the Inspector to show.
 fn project_session(root: &Path) -> EditorSession {
-    let (_, mut session) = acacia_editor_host::project_init::open_project(root)
-        .unwrap_or_else(|error| panic!("{error}"));
+    let (_, mut session) =
+        acacia_editor_host::project_init::open_project(root).unwrap_or_else(|error| panic!("{error}"));
     let nodes = &session.snapshot().nodes;
     let first = nodes
         .iter()

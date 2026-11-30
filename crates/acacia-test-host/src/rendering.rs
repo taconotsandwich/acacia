@@ -19,15 +19,10 @@ pub fn install(world: &mut acacia_ecs::World, width: u32, height: u32) -> Result
     Ok(())
 }
 
-pub async fn capture(
-    world: &acacia_ecs::World,
-    frame: u64,
-) -> Result<image::RgbaImage, TestFailure> {
+pub async fn capture(world: &acacia_ecs::World, frame: u64) -> Result<image::RgbaImage, TestFailure> {
     let capability = failure;
     if frame == 0 {
-        return Err(TestFailure::assertion(
-            "wait for a rendered frame before capturing",
-        ));
+        return Err(TestFailure::assertion("wait for a rendered frame before capturing"));
     }
     let gpu = world
         .get_resource::<GpuDevice>()
@@ -42,12 +37,8 @@ pub async fn capture(
         .texture(target.texture)
         .map_err(|error| TestFailure::new(FailureKind::Infrastructure, error.to_string()))?;
     let pixels = read_texture_rgba8(&gpu, texture, target.width, target.height).await;
-    image::RgbaImage::from_raw(target.width, target.height, pixels).ok_or_else(|| {
-        TestFailure::new(
-            FailureKind::Infrastructure,
-            "live render readback size mismatch",
-        )
-    })
+    image::RgbaImage::from_raw(target.width, target.height, pixels)
+        .ok_or_else(|| TestFailure::new(FailureKind::Infrastructure, "live render readback size mismatch"))
 }
 fn failure(message: impl Into<String>) -> TestFailure {
     TestFailure::new(FailureKind::Capability, message)

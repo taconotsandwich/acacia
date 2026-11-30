@@ -49,22 +49,21 @@ fn graph_edges_fixture() -> GraphEdgeFixture {
         ports,
         extensions: Default::default(),
     };
-    let make_edge =
-        |from_node: NodeId, from_port: PortId, to_node: NodeId, to_port: PortId| GraphEdge {
-            id: EdgeId::new(),
-            kind: descriptor("test.editor.edge").unwrap(),
-            from: GraphEndpoint {
-                node: from_node,
-                port: Some(from_port),
-            },
-            to: GraphEndpoint {
-                node: to_node,
-                port: Some(to_port),
-            },
-            order: None,
-            properties: Default::default(),
-            extensions: Default::default(),
-        };
+    let make_edge = |from_node: NodeId, from_port: PortId, to_node: NodeId, to_port: PortId| GraphEdge {
+        id: EdgeId::new(),
+        kind: descriptor("test.editor.edge").unwrap(),
+        from: GraphEndpoint {
+            node: from_node,
+            port: Some(from_port),
+        },
+        to: GraphEndpoint {
+            node: to_node,
+            port: Some(to_port),
+        },
+        order: None,
+        properties: Default::default(),
+        extensions: Default::default(),
+    };
 
     let a_out1 = make_port(PortDirection::Output, 0);
     let a_out2 = make_port(PortDirection::Output, 1);
@@ -94,8 +93,7 @@ fn graph_edges_fixture() -> GraphEdgeFixture {
     let id_edge_b_c = edge_b_c.id;
     let id_edge_a_c = edge_a_c.id;
 
-    let mut document =
-        GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+    let mut document = GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
     document.nodes = vec![node_a, node_b, node_c];
     document.edges = vec![edge_a_b, edge_b_c, edge_a_c];
 
@@ -114,16 +112,7 @@ fn graph_edges_fixture() -> GraphEdgeFixture {
         .clone();
     let selected = service.select_asset(&asset_id);
     assert_eq!(selected.status, EditorCommandStatus::Succeeded);
-    assert_eq!(
-        service
-            .graphs()
-            .graph_snapshot()
-            .unwrap()
-            .document
-            .edges
-            .len(),
-        3
-    );
+    assert_eq!(service.graphs().graph_snapshot().unwrap().document.edges.len(), 3);
 
     GraphEdgeFixture {
         _temp: temp,
@@ -145,12 +134,7 @@ fn disconnect_graph_node_edges_removes_only_incident_edges_in_one_transaction() 
         .service
         .graphs_mut()
         .disconnect_graph_node_edges(&fixture.node_b.to_string());
-    assert_eq!(
-        result.status,
-        EditorCommandStatus::Succeeded,
-        "{}",
-        result.message
-    );
+    assert_eq!(result.status, EditorCommandStatus::Succeeded, "{}", result.message);
     assert!(outcome.is_some());
 
     // Both edges touching B are gone; the A->C edge that never touched B
@@ -182,12 +166,7 @@ fn disconnect_graph_port_edges_removes_only_that_ports_edges() {
         .service
         .graphs_mut()
         .disconnect_graph_port_edges(&fixture.port_b_in.to_string());
-    assert_eq!(
-        result.status,
-        EditorCommandStatus::Succeeded,
-        "{}",
-        result.message
-    );
+    assert_eq!(result.status, EditorCommandStatus::Succeeded, "{}", result.message);
     assert!(outcome.is_some());
 
     let snapshot = fixture.service.graphs().graph_snapshot().unwrap();
@@ -224,10 +203,7 @@ fn disconnect_graph_port_with_no_edges_is_a_noop_and_bad_ids_fail() {
 
     // A syntactically invalid id is a validation failure, mirroring
     // disconnect_graph_edge.
-    let (bad, outcome) = fixture
-        .service
-        .graphs_mut()
-        .disconnect_graph_node_edges("not-a-uuid");
+    let (bad, outcome) = fixture.service.graphs_mut().disconnect_graph_node_edges("not-a-uuid");
     assert_eq!(bad.status, EditorCommandStatus::Failed);
     assert!(outcome.is_none());
 

@@ -10,10 +10,7 @@ use super::*;
 fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     let defaults = WindOptions::default();
     let cases = [
-        WindOptions {
-            speed: 1.5,
-            ..defaults
-        },
+        WindOptions { speed: 1.5, ..defaults },
         WindOptions {
             intensity: f32::NAN,
             ..defaults
@@ -68,10 +65,6 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     );
     assert_eq!(
         names(kind.output_pins()),
-        [(
-            "audio".to_string(),
-            GraphSignal::Audio { channels: 1 },
-            false
-        )]
+        [("audio".to_string(), GraphSignal::Audio { channels: 1 }, false)]
     );
 }

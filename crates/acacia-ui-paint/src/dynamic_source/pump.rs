@@ -91,11 +91,7 @@ impl<'a> UiDynamicFrameSink<'a> {
     /// Offer `frame` for `id`. The pixels are borrowed, so nothing is copied
     /// beyond the device write itself, and a frame whose revision is already
     /// resident is taken as an accepted no-op.
-    pub fn submit(
-        &mut self,
-        id: UiDynamicSourceId,
-        frame: UiDynamicFrame<'_>,
-    ) -> Result<(), UiDynamicSourceRefusal> {
+    pub fn submit(&mut self, id: UiDynamicSourceId, frame: UiDynamicFrame<'_>) -> Result<(), UiDynamicSourceRefusal> {
         self.buffers
             .submit_dynamic_frame(self.gpu, self.pipeline_res, self.sources, id, frame)
     }

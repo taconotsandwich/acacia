@@ -18,10 +18,7 @@ pub(super) struct ScriptSnapshotFingerprint {
 }
 
 impl ScriptSnapshotFingerprint {
-    pub(super) fn with_input_ack(
-        self,
-        ack: Option<super::super::ecs_ir_wire::EcsIrInputAck>,
-    ) -> Self {
+    pub(super) fn with_input_ack(self, ack: Option<super::super::ecs_ir_wire::EcsIrInputAck>) -> Self {
         Self {
             input_ack: ack.map(|ack| (ack.owner(), ack.sequence())),
             ..self
@@ -96,9 +93,7 @@ pub(super) struct PeerBaseline {
 }
 
 impl PeerBaseline {
-    pub(super) fn sequence(
-        &mut self,
-    ) -> Result<(NonZeroU64, Option<NonZeroU64>), EcsIrServerError> {
+    pub(super) fn sequence(&mut self) -> Result<(NonZeroU64, Option<NonZeroU64>), EcsIrServerError> {
         let sequence = self.next_sequence.unwrap_or(NonZeroU64::MIN);
         let next = sequence.get().checked_add(1).and_then(NonZeroU64::new);
         if self.next_sequence.is_none() && self.last_retained_sequence.is_some() {
@@ -142,10 +137,7 @@ impl PeerBaseline {
         let removed_scripts = self
             .script_fingerprints
             .keys()
-            .filter(|key| {
-                despawned.contains(&key.entity())
-                    || batch.removed_scripts().binary_search(key).is_ok()
-            })
+            .filter(|key| despawned.contains(&key.entity()) || batch.removed_scripts().binary_search(key).is_ok())
             .count();
         let added_scripts = script_keys
             .iter()

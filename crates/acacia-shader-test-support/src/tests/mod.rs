@@ -27,9 +27,6 @@ fn selected_fixture_validates_and_bakes_both_backends() {
 
 #[test]
 fn fixture_emission_round_trips_every_artifact_and_reflection() {
-    let registries = GROUPS
-        .iter()
-        .map(|group| (group.name, group.sets))
-        .collect::<Vec<_>>();
+    let registries = GROUPS.iter().map(|group| (group.name, group.sets)).collect::<Vec<_>>();
     crate::assert_registries_emit!(acacia_shader_aot, &registries);
 }

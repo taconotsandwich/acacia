@@ -105,11 +105,7 @@ impl Case {
     }
     pub fn incident(self, point: DVec3, state: State) -> DVec3 {
         if self.light == Light::Directional {
-            if state == State::Front {
-                -DVec3::Z
-            } else {
-                DVec3::Z
-            }
+            if state == State::Front { -DVec3::Z } else { DVec3::Z }
         } else {
             (self.position(state) - point).normalize()
         }
@@ -144,12 +140,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     };
     camera.exposure.mode = Some(ExposureMode::Fixed);
     camera.exposure.ev100 = case.ev100;
-    let ids: Vec<_> = app
-        .world
-        .resource::<MaterialStore>()
-        .iter()
-        .map(|(id, _)| id)
-        .collect();
+    let ids: Vec<_> = app.world.resource::<MaterialStore>().iter().map(|(id, _)| id).collect();
     assert_eq!(ids.len(), 1);
     let store = app.world.resource_mut::<MaterialStore>();
     let material = store.get_mut::<PbrMaterial>(ids[0]).unwrap();
@@ -270,19 +261,12 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     }));
     pipeline.set_feature_enabled("acacia::anti_aliasing", false);
     pipeline.set_feature_enabled("acacia::bloom", false);
-    acacia_render::config::insert_feature_in_canonical_order(
-        pipeline,
-        Box::new(SubsurfaceFeature::new()),
-    );
+    acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
 }
 
 #[test]
 fn packed_fixture_controls_cross_finite_normal_boundary() {
-    assert_eq!(
-        Case::default().packed(),
-        [0xa0, 0x8b],
-        "original rendered-red payload"
-    );
+    assert_eq!(Case::default().packed(), [0xa0, 0x8b], "original rendered-red payload");
     for (mask, thickness, bits) in [
         (0.0, 0.0, 0x0400_u16),
         (239.0 / 255.0, 1.0, 0x7bff),

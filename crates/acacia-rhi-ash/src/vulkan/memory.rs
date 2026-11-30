@@ -87,8 +87,7 @@ fn select_memory_type_inner(
 ) -> Option<u32> {
     let required = required_memory_properties(resource);
     // The logical device enables neither protected memory nor AMD device-coherent memory.
-    let excluded =
-        vk::MemoryPropertyFlags::PROTECTED | vk::MemoryPropertyFlags::DEVICE_COHERENT_AMD;
+    let excluded = vk::MemoryPropertyFlags::PROTECTED | vk::MemoryPropertyFlags::DEVICE_COHERENT_AMD;
     let mut best = None;
 
     for (index, memory_type) in properties.memory_types_as_slice().iter().enumerate() {
@@ -163,19 +162,15 @@ fn preference_score(
         HostAccess::Read => u32::from(device_local),
         HostAccess::WriteOnce | HostAccess::WriteOften => {
             // Sequential host writes suit coherent, write-combined memory.
-            let in_place = 4 * has(vk::MemoryPropertyFlags::HOST_COHERENT)
-                + 2 * lacks(vk::MemoryPropertyFlags::HOST_CACHED);
+            let in_place =
+                4 * has(vk::MemoryPropertyFlags::HOST_COHERENT) + 2 * lacks(vk::MemoryPropertyFlags::HOST_CACHED);
             if host_visible && device_local && reaches_device_memory(properties, memory_type) {
                 // All of device memory is mapped: resizable BAR, or unified memory.
                 64 + in_place
             } else if device_local && !host_visible {
                 // Data written once is read many times; staging it into device memory
                 // beats every read crossing the bus. Data rewritten often is not.
-                if access == HostAccess::WriteOnce {
-                    32
-                } else {
-                    1
-                }
+                if access == HostAccess::WriteOnce { 32 } else { 1 }
             } else if host_visible && !device_local {
                 16 + in_place
             } else if host_visible {
@@ -190,10 +185,7 @@ fn preference_score(
 
 /// Whether a device-local type lives on the device's largest local heap, so
 /// that mapping it reaches device memory rather than a small window onto it.
-fn reaches_device_memory(
-    properties: &vk::PhysicalDeviceMemoryProperties,
-    memory_type: vk::MemoryType,
-) -> bool {
+fn reaches_device_memory(properties: &vk::PhysicalDeviceMemoryProperties, memory_type: vk::MemoryType) -> bool {
     let heaps = properties.memory_heaps_as_slice();
     let largest = heaps
         .iter()
@@ -202,9 +194,7 @@ fn reaches_device_memory(
         .max();
     heaps
         .get(memory_type.heap_index as usize)
-        .is_some_and(|heap| {
-            heap.flags.contains(vk::MemoryHeapFlags::DEVICE_LOCAL) && Some(heap.size) == largest
-        })
+        .is_some_and(|heap| heap.flags.contains(vk::MemoryHeapFlags::DEVICE_LOCAL) && Some(heap.size) == largest)
 }
 
 #[cfg(test)]

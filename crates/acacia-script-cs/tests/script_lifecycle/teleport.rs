@@ -5,9 +5,7 @@ use acacia_ecs::{Children, GlobalTransform3D, Parent, TransformMotionResets};
 fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
     let (assembly, _) = build_and_get_paths();
     let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly);
-    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(
-        &assembly,
-    )));
+    world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(&assembly)));
     let runtime = shared_host().runtime();
     let helper = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
     // SAFETY: `CreateTeleportProbe` is an `[UnmanagedCallersOnly]` method with
@@ -55,28 +53,15 @@ fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
         "actual C# callback saw refusal and retained cached local x0"
     );
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
         1.0,
         "ordinary relative write after refusal survives"
     );
     assert_eq!(
-        world
-            .get_component::<GlobalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<GlobalTransform3D>(entity).unwrap().position.x,
         0.0
     );
-    assert!(
-        world
-            .resource::<TransformMotionResets>()
-            .get(entity)
-            .is_none()
-    );
+    assert!(world.resource::<TransformMotionResets>().get(entity).is_none());
 
     world.end_transform_motion_frame();
     script_update(&mut world, 0.016);
@@ -86,30 +71,17 @@ fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
         "next callback accepted the retry and read its new cached pose"
     );
     assert_eq!(
-        world
-            .get_component::<LocalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
         11.0
     );
     world.propagate_transforms_3d();
     world.begin_transform_motion_frame();
     assert_eq!(
-        world
-            .resource::<TransformMotionResets>()
-            .get(entity)
-            .unwrap()
-            .w_axis
-            .x,
+        world.resource::<TransformMotionResets>().get(entity).unwrap().w_axis.x,
         10.0
     );
     assert_eq!(
-        world
-            .get_component::<GlobalTransform3D>(entity)
-            .unwrap()
-            .position
-            .x,
+        world.get_component::<GlobalTransform3D>(entity).unwrap().position.x,
         11.0
     );
 }

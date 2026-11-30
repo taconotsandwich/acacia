@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    AstcBlock, AstcChannel, GraphicsFeatures, TextureFormat, TextureFormatCapabilities,
-    TextureFormatFeatures, TextureUsages,
+    AstcBlock, AstcChannel, GraphicsFeatures, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
+    TextureUsages,
 };
 use ash::vk;
 
@@ -67,10 +67,7 @@ pub(crate) fn vulkan_format_candidates(format: TextureFormat) -> &'static [vk::F
         F::Stencil8 => &[vk::Format::S8_UINT],
         F::Depth16Unorm => &[vk::Format::D16_UNORM],
         F::Depth24Plus => &[vk::Format::X8_D24_UNORM_PACK32, vk::Format::D32_SFLOAT],
-        F::Depth24PlusStencil8 => &[
-            vk::Format::D24_UNORM_S8_UINT,
-            vk::Format::D32_SFLOAT_S8_UINT,
-        ],
+        F::Depth24PlusStencil8 => &[vk::Format::D24_UNORM_S8_UINT, vk::Format::D32_SFLOAT_S8_UINT],
         F::Depth32Float => &[vk::Format::D32_SFLOAT],
         F::Depth32FloatStencil8 => &[vk::Format::D32_SFLOAT_S8_UINT],
         F::Bc1RgbaUnorm => &[vk::Format::BC1_RGBA_UNORM_BLOCK],
@@ -167,10 +164,7 @@ pub(crate) fn pick_vulkan_format(
     format: TextureFormat,
     probed: &[(vk::Format, vk::FormatProperties)],
 ) -> Option<(vk::Format, vk::FormatProperties)> {
-    let requires_depth_attachment = matches!(
-        format,
-        TextureFormat::Depth24Plus | TextureFormat::Depth24PlusStencil8
-    );
+    let requires_depth_attachment = matches!(format, TextureFormat::Depth24Plus | TextureFormat::Depth24PlusStencil8);
     if requires_depth_attachment {
         probed.iter().copied().find(|(_, properties)| {
             properties
@@ -179,10 +173,7 @@ pub(crate) fn pick_vulkan_format(
         })
     } else {
         let primary = vulkan_format_candidates(format)[0];
-        probed
-            .iter()
-            .copied()
-            .find(|(candidate, _)| *candidate == primary)
+        probed.iter().copied().find(|(candidate, _)| *candidate == primary)
     }
 }
 
@@ -218,11 +209,7 @@ pub(crate) fn probe_format_capabilities(
             TextureFormat::Rg32Float,
             TextureFormat::Rgba32Float,
         ],
-        |capability| {
-            capability
-                .features
-                .contains(TextureFormatFeatures::FILTERABLE)
-        },
+        |capability| capability.features.contains(TextureFormatFeatures::FILTERABLE),
     );
     let texture_format_16bit_norm = formats_all_support(
         &capabilities,
@@ -234,11 +221,7 @@ pub(crate) fn probe_format_capabilities(
             TextureFormat::Rg16Snorm,
             TextureFormat::Rgba16Snorm,
         ],
-        |capability| {
-            capability
-                .allowed_usages
-                .contains(TextureUsages::TEXTURE_BINDING)
-        },
+        |capability| capability.allowed_usages.contains(TextureUsages::TEXTURE_BINDING),
     );
 
     FormatProbeResult {
@@ -273,9 +256,7 @@ fn format_capability(
     if native.contains(vk::FormatFeatureFlags::STORAGE_IMAGE_ATOMIC) {
         features |= TextureFormatFeatures::STORAGE_ATOMIC;
     }
-    if native.intersects(
-        vk::FormatFeatureFlags::COLOR_ATTACHMENT | vk::FormatFeatureFlags::DEPTH_STENCIL_ATTACHMENT,
-    ) {
+    if native.intersects(vk::FormatFeatureFlags::COLOR_ATTACHMENT | vk::FormatFeatureFlags::DEPTH_STENCIL_ATTACHMENT) {
         allowed_usages |= TextureUsages::RENDER_ATTACHMENT;
     }
     if native.contains(vk::FormatFeatureFlags::COLOR_ATTACHMENT_BLEND) {
@@ -313,10 +294,7 @@ fn format_capability(
     }
 }
 
-fn attachment_sample_counts(
-    format: TextureFormat,
-    limits: &vk::PhysicalDeviceLimits,
-) -> vk::SampleCountFlags {
+fn attachment_sample_counts(format: TextureFormat, limits: &vk::PhysicalDeviceLimits) -> vk::SampleCountFlags {
     let depth = format.has_depth_aspect();
     let stencil = format.has_stencil_aspect();
     let mut counts = if depth {
@@ -332,27 +310,12 @@ fn attachment_sample_counts(
     counts
 }
 
-fn add_multisample_features(
-    features: &mut TextureFormatFeatures,
-    sample_counts: vk::SampleCountFlags,
-) {
+fn add_multisample_features(features: &mut TextureFormatFeatures, sample_counts: vk::SampleCountFlags) {
     for (native, rhi) in [
-        (
-            vk::SampleCountFlags::TYPE_2,
-            TextureFormatFeatures::MULTISAMPLE_X2,
-        ),
-        (
-            vk::SampleCountFlags::TYPE_4,
-            TextureFormatFeatures::MULTISAMPLE_X4,
-        ),
-        (
-            vk::SampleCountFlags::TYPE_8,
-            TextureFormatFeatures::MULTISAMPLE_X8,
-        ),
-        (
-            vk::SampleCountFlags::TYPE_16,
-            TextureFormatFeatures::MULTISAMPLE_X16,
-        ),
+        (vk::SampleCountFlags::TYPE_2, TextureFormatFeatures::MULTISAMPLE_X2),
+        (vk::SampleCountFlags::TYPE_4, TextureFormatFeatures::MULTISAMPLE_X4),
+        (vk::SampleCountFlags::TYPE_8, TextureFormatFeatures::MULTISAMPLE_X8),
+        (vk::SampleCountFlags::TYPE_16, TextureFormatFeatures::MULTISAMPLE_X16),
     ] {
         if sample_counts.contains(native) {
             *features |= rhi;
@@ -470,8 +433,7 @@ const ASTC_BLOCKS: [AstcBlock; 14] = [
     AstcBlock::B12x12,
 ];
 
-const ASTC_CHANNELS: [AstcChannel; 3] =
-    [AstcChannel::Unorm, AstcChannel::UnormSrgb, AstcChannel::Hdr];
+const ASTC_CHANNELS: [AstcChannel; 3] = [AstcChannel::Unorm, AstcChannel::UnormSrgb, AstcChannel::Hdr];
 
 const NAMED_TEXTURE_FORMATS: [TextureFormat; 72] = [
     TextureFormat::R8Unorm,

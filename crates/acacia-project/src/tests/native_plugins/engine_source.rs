@@ -21,8 +21,7 @@ fn engine(root: &Path, commit: char, dirty: bool) -> EngineSource {
     )
     .unwrap();
     std::fs::write(root.join("Cargo.lock"), "version = 3\n").unwrap();
-    let identity =
-        EngineBuildIdentity::new("0.1.0".into(), commit.to_string().repeat(40), dirty).unwrap();
+    let identity = EngineBuildIdentity::new("0.1.0".into(), commit.to_string().repeat(40), dirty).unwrap();
     capture::write(&root.join("engine-build.json"), &identity).unwrap();
     EngineSource {
         root: root.canonicalize().unwrap(),
@@ -32,8 +31,7 @@ fn engine(root: &Path, commit: char, dirty: bool) -> EngineSource {
 
 fn plugin(root: &Path, rest: &str) -> ResolvedNativePlugin {
     package(root, "game", rest);
-    let cargo_manifest =
-        toml::from_str(&std::fs::read_to_string(root.join("Cargo.toml")).unwrap()).unwrap();
+    let cargo_manifest = toml::from_str(&std::fs::read_to_string(root.join("Cargo.toml")).unwrap()).unwrap();
     ResolvedNativePlugin {
         key: "game".into(),
         package_name: "game".into(),
@@ -77,9 +75,7 @@ fn source_identity_allows_matching_clean_trees_and_rejects_divergent_or_dirty_tr
     let temp = tempfile::tempdir().unwrap();
     let editor = engine(&temp.path().join("editor"), 'a', false);
     let matching = engine(&temp.path().join("matching"), 'a', false);
-    matching
-        .require_editor(&editor.root, &editor.identity)
-        .unwrap();
+    matching.require_editor(&editor.root, &editor.identity).unwrap();
     let incompatible = engine(&temp.path().join("incompatible"), 'b', false);
     assert!(
         incompatible
@@ -88,11 +84,7 @@ fn source_identity_allows_matching_clean_trees_and_rejects_divergent_or_dirty_tr
             .contains("pinned engine")
     );
     let dirty = engine(&temp.path().join("dirty"), 'a', true);
-    assert!(
-        dirty
-            .require_editor(&editor.root, &editor.identity)
-            .is_err()
-    );
+    assert!(dirty.require_editor(&editor.root, &editor.identity).is_err());
     dirty.require_editor(&dirty.root, &dirty.identity).unwrap();
     assert!(
         matching
@@ -139,16 +131,8 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
             tests,
         );
         assert_eq!(
-            select_root(&metadata, &editor.root)
-                .unwrap()
-                .canonicalize()
-                .unwrap(),
-            if server || tests {
-                &source.root
-            } else {
-                &editor.root
-            }
-            .to_path_buf()
+            select_root(&metadata, &editor.root).unwrap().canonicalize().unwrap(),
+            if server || tests { &source.root } else { &editor.root }.to_path_buf()
         );
     }
     let target_game = plugin(
@@ -162,19 +146,9 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
         ("aarch64-apple-darwin", &source.root),
         ("x86_64-unknown-linux-gnu", &editor.root),
     ] {
-        let metadata = graph(
-            &temp.path().join(target),
-            &editor,
-            &target_game,
-            target,
-            false,
-            false,
-        );
+        let metadata = graph(&temp.path().join(target), &editor, &target_game, target, false, false);
         assert_eq!(
-            &select_root(&metadata, &editor.root)
-                .unwrap()
-                .canonicalize()
-                .unwrap(),
+            &select_root(&metadata, &editor.root).unwrap().canonicalize().unwrap(),
             expected
         );
     }
@@ -189,13 +163,7 @@ fn mixed_engine_packages_are_rejected_before_host_generation() {
         &temp.path().join("game"),
         &format!(
             "[dependencies]\nacacia-script-rs = {{ path = {} }}\nacacia-ecs = {{ path = {} }}\n",
-            toml::Value::String(
-                first
-                    .root
-                    .join("crates/acacia-script-rs")
-                    .display()
-                    .to_string()
-            ),
+            toml::Value::String(first.root.join("crates/acacia-script-rs").display().to_string()),
             toml::Value::String(second.root.join("crates/acacia-ecs").display().to_string()),
         ),
     );
@@ -208,9 +176,7 @@ fn mixed_engine_packages_are_rejected_before_host_generation() {
         false,
     );
     let error = select_root(&metadata, &first.root).unwrap_err();
-    assert!(
-        error.contains("acacia-ecs") && error.contains("align the project's Cargo dependencies")
-    );
+    assert!(error.contains("acacia-ecs") && error.contains("align the project's Cargo dependencies"));
 }
 
 #[cfg(unix)]

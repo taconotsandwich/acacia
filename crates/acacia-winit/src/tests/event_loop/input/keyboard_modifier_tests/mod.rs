@@ -3,11 +3,7 @@ use super::*;
 #[test]
 fn plain_shifted_and_option_presses_type() {
     for altgr in [false, true] {
-        for modifiers in [
-            ModifiersState::empty(),
-            ModifiersState::SHIFT,
-            ModifiersState::ALT,
-        ] {
+        for modifiers in [ModifiersState::empty(), ModifiersState::SHIFT, ModifiersState::ALT] {
             assert!(!is_command_chord(modifiers, altgr), "{modifiers:?}");
         }
     }

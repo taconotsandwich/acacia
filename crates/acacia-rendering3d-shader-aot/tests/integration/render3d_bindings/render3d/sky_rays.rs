@@ -8,9 +8,7 @@ use acacia_render::RenderTargetSettings;
 use glam::{DVec2, DVec3, Vec3};
 
 use super::fixture::Fixture;
-use super::sky_fixture::{
-    FACE_COLORS, SOURCE_SIZE, VisibleTarget, camera_group, colored_cube, cube_face,
-};
+use super::sky_fixture::{FACE_COLORS, SOURCE_SIZE, VisibleTarget, camera_group, colored_cube, cube_face};
 
 /// Pixels whose ray meets a face within one texel of its edge, in the face's
 /// coordinates from -1 to 1, are left out: the sampler blends the
@@ -30,10 +28,7 @@ pub fn cubemap_sky_follows_each_pixel_ray(fixture: &Fixture) {
         array_layer_count: Some(6),
         ..Default::default()
     });
-    let camera_layout = fixture
-        .groups
-        .get_layout(fixture.init.camera_ub.layout)
-        .unwrap();
+    let camera_layout = fixture.groups.get_layout(fixture.init.camera_ub.layout).unwrap();
     let (azimuth, elevation) = (AZIMUTH.to_radians(), ELEVATION.to_radians());
     let forward = DVec3::new(
         elevation.cos() * azimuth.sin(),
@@ -50,16 +45,7 @@ pub fn cubemap_sky_follows_each_pixel_ray(fixture: &Fixture) {
                 ..Default::default()
             };
             let target = VisibleTarget::new(gpu, &settings);
-            let sky = SkyboxPipelineRes::new(
-                gpu,
-                &fixture.shaders,
-                camera_layout,
-                &cube,
-                1.0,
-                0.0,
-                &settings,
-            )
-            .unwrap();
+            let sky = SkyboxPipelineRes::new(gpu, &fixture.shaders, camera_layout, &cube, 1.0, 0.0, &settings).unwrap();
             target.render(gpu, &sky, &camera);
             let frame = target.frame(gpu);
             let context = format!("cubemap sky rays samples={samples}, scale={scale}");
@@ -151,18 +137,10 @@ impl VisibleTarget {
             },
         );
         let submission = gpu.submit(encoder.finish()).unwrap();
-        let bytes =
-            pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(submission)))
-                .unwrap();
+        let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(submission))).unwrap();
         bytes
             .chunks(row_bytes as usize)
-            .flat_map(|row| {
-                row[..(self.width * 4) as usize]
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .copied()
-            })
+            .flat_map(|row| row[..(self.width * 4) as usize].as_chunks::<4>().0.iter().copied())
             .collect()
     }
 }

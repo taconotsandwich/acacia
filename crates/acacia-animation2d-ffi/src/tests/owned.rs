@@ -56,11 +56,7 @@ fn scene() -> Scene {
         panic!("a world is already bound on this thread");
     };
     let clip = *AssetId::new().uuid().as_bytes();
-    Scene {
-        world,
-        entity,
-        clip,
-    }
+    Scene { world, entity, clip }
 }
 
 impl Scene {
@@ -84,29 +80,19 @@ impl Scene {
             result: u8::MAX,
             contribution: u8::MAX,
         };
-        let status =
-            acacia_animator2d_query_playback(self.entity.into(), handle, Out::from(&mut out));
+        let status = acacia_animator2d_query_playback(self.entity.into(), handle, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        (
-            decode_result(out.result),
-            decode_contribution(out.contribution),
-        )
+        (decode_result(out.result), decode_contribution(out.contribution))
     }
 
     /// Lend the world to host code, as the engine does between script calls.
     fn host<R>(&mut self, f: impl FnOnce(&mut World) -> R) -> R {
-        self.world
-            .with_owner(f)
-            .expect("the scene's world is installed")
+        self.world.with_owner(f).expect("the scene's world is installed")
     }
 
     fn animator<R>(&mut self, f: impl FnOnce(&mut Animator2D) -> R) -> R {
         let entity = self.entity;
-        self.host(|world| {
-            f(world
-                .get_component_mut::<Animator2D>(entity)
-                .expect("animator"))
-        })
+        self.host(|world| f(world.get_component_mut::<Animator2D>(entity).expect("animator")))
     }
 
     fn is_playing(&mut self) -> bool {
@@ -270,10 +256,7 @@ fn a_target_that_is_gone_reads_target_lost_and_cleanup_succeeds() {
         scene.query(playback),
         (PlaybackResult::TargetLost, PlaybackContribution::None)
     );
-    assert_eq!(
-        acacia_animator2d_stop_playback(entity.into(), playback),
-        StatusCode::Ok
-    );
+    assert_eq!(acacia_animator2d_stop_playback(entity.into(), playback), StatusCode::Ok);
     assert_eq!(
         acacia_animator2d_release_playback(entity.into(), playback),
         StatusCode::Ok
@@ -288,14 +271,8 @@ fn a_target_that_is_gone_reads_target_lost_and_cleanup_succeeds() {
 fn an_invalid_handle_reads_unknown() {
     crate::register();
     let scene = scene();
-    assert_eq!(
-        scene.query(FfiPlaybackHandle { id: 0 }).0,
-        PlaybackResult::Unknown
-    );
-    assert_eq!(
-        scene.query(FfiPlaybackHandle { id: 99 }).0,
-        PlaybackResult::Unknown
-    );
+    assert_eq!(scene.query(FfiPlaybackHandle { id: 0 }).0, PlaybackResult::Unknown);
+    assert_eq!(scene.query(FfiPlaybackHandle { id: 99 }).0, PlaybackResult::Unknown);
 }
 
 #[test]
@@ -314,10 +291,7 @@ fn an_owned_play_refuses_bad_arguments() {
     assert_eq!(play(id, 1.0, 9, Out::from(&mut out)), invalid);
     assert_eq!(play(None, 1.0, INTERRUPT, Out::from(&mut out)), invalid);
     assert_eq!(play(id, 1.0, INTERRUPT, Out::null()), invalid);
-    assert_eq!(
-        acacia_animator2d_query_playback(entity, out, Out::null()),
-        invalid
-    );
+    assert_eq!(acacia_animator2d_query_playback(entity, out, Out::null()), invalid);
     assert_eq!(out.id, 0);
     assert!(!scene.is_playing());
 }
@@ -330,16 +304,7 @@ fn an_owned_play_needs_an_animator_and_a_live_entity() {
     scene.host(|world| world.remove_component::<Animator2D>(entity));
     let mut out = FfiPlaybackHandle { id: 0 };
     let clip = scene.clip;
-    let mut play = || {
-        acacia_animator2d_play_owned(
-            entity.into(),
-            Some(&clip),
-            1.0,
-            0,
-            INTERRUPT,
-            Out::from(&mut out),
-        )
-    };
+    let mut play = || acacia_animator2d_play_owned(entity.into(), Some(&clip), 1.0, 0, INTERRUPT, Out::from(&mut out));
 
     assert_eq!(play(), StatusCode::ComponentNotFound);
     enter_deferred();

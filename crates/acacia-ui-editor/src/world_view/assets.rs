@@ -27,9 +27,7 @@ impl WorldViewExtension for UiDocumentAssets {
             ..Default::default()
         };
         match world.get_resource::<AssetServer>() {
-            Some(server) => {
-                status.count_handles::<acacia_ui_core::CompiledUiDocument>(&server, &documents)
-            }
+            Some(server) => status.count_handles::<acacia_ui_core::CompiledUiDocument>(&server, &documents),
             None => status.missing += documents.len(),
         }
         status

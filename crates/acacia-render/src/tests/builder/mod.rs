@@ -41,12 +41,7 @@ fn write_color_scaled_creates_resource() {
 fn write_color_fixed_creates_resource() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
-        builder.write_color_fixed(
-            "shadow",
-            acacia_gpu::TextureFormat::Depth32Float,
-            2048,
-            2048,
-        );
+        builder.write_color_fixed("shadow", acacia_gpu::TextureFormat::Depth32Float, 2048, 2048);
     });
     match &graph.resources[0].desc {
         VirtualResourceDesc::Texture { sizing, .. } => {
@@ -266,13 +261,7 @@ fn a_depth_array_layer_joins_the_writer_chain_without_reading() {
     let mut graph = test_graph();
     for layer in [0, 1] {
         graph.add_pass(&format!("layer_{layer}"), |builder| {
-            builder.write_depth_array_layer(
-                "spots",
-                acacia_gpu::TextureFormat::Depth32Float,
-                64,
-                2,
-                layer,
-            );
+            builder.write_depth_array_layer("spots", acacia_gpu::TextureFormat::Depth32Float, 64, 2, layer);
         });
     }
     assert_eq!(graph.resources[0].writers, vec![PassId(0), PassId(1)]);
@@ -294,23 +283,11 @@ fn whole_array_and_layer_depth_writers_preserve_their_distinct_read_contracts() 
         });
     }
     graph.add_pass("replace_layer", |builder| {
-        builder.write_depth_array_layer(
-            "shared",
-            acacia_gpu::TextureFormat::Depth32Float,
-            16,
-            2,
-            0,
-        );
+        builder.write_depth_array_layer("shared", acacia_gpu::TextureFormat::Depth32Float, 16, 2, 0);
     });
     graph.add_pass("contribute_layer", |builder| {
         builder.read_depth("shared");
-        builder.write_depth_array_layer(
-            "shared",
-            acacia_gpu::TextureFormat::Depth32Float,
-            16,
-            2,
-            1,
-        );
+        builder.write_depth_array_layer("shared", acacia_gpu::TextureFormat::Depth32Float, 16, 2, 1);
     });
     let resource = graph.resource_id("shared").unwrap();
     assert_eq!(
@@ -323,33 +300,15 @@ fn whole_array_and_layer_depth_writers_preserve_their_distinct_read_contracts() 
     assert_eq!(graph.passes[3].reads, vec![resource]);
     assert_eq!(graph.passes[2].depth_layer, Some(0));
     assert_eq!(graph.passes[3].depth_layer, Some(1));
-    assert_eq!(
-        graph.depth_load(PassId(0), resource),
-        acacia_gpu::LoadOp::Clear(1.0)
-    );
-    assert_eq!(
-        graph.depth_load(PassId(1), resource),
-        acacia_gpu::LoadOp::Load
-    );
-    assert_eq!(
-        graph.depth_load(PassId(2), resource),
-        acacia_gpu::LoadOp::Clear(1.0)
-    );
-    assert_eq!(
-        graph.depth_load(PassId(3), resource),
-        acacia_gpu::LoadOp::Load
-    );
+    assert_eq!(graph.depth_load(PassId(0), resource), acacia_gpu::LoadOp::Clear(1.0));
+    assert_eq!(graph.depth_load(PassId(1), resource), acacia_gpu::LoadOp::Load);
+    assert_eq!(graph.depth_load(PassId(2), resource), acacia_gpu::LoadOp::Clear(1.0));
+    assert_eq!(graph.depth_load(PassId(3), resource), acacia_gpu::LoadOp::Load);
     graph.passes[3].clear_depth = true;
-    assert_eq!(
-        graph.depth_load(PassId(3), resource),
-        acacia_gpu::LoadOp::Load
-    );
+    assert_eq!(graph.depth_load(PassId(3), resource), acacia_gpu::LoadOp::Load);
     graph.set_output("shared");
     let compiled = graph
         .compile()
         .expect("all four writers must remain in the same ordered chain");
-    assert_eq!(
-        compiled.pass_order,
-        vec![PassId(0), PassId(1), PassId(2), PassId(3)]
-    );
+    assert_eq!(compiled.pass_order, vec![PassId(0), PassId(1), PassId(2), PassId(3)]);
 }

@@ -19,10 +19,7 @@ impl Drop for DispatchGuard {
 fn animator_world() -> (World, Entity) {
     let mut world = World::new();
     let entity = world.spawn();
-    world.insert(
-        entity,
-        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
-    );
+    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
     (world, entity)
 }
 
@@ -36,14 +33,8 @@ unsafe fn read(entity: FfiEntity) -> (u8, u8) {
     let (mut mode, mut level) = (255, 255);
     // SAFETY: both outputs are live locals.
     unsafe {
-        assert_eq!(
-            acacia_animator3d_get_lod_mode(entity, &mut mode),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_animator3d_get_lod_level(entity, &mut level),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animator3d_get_lod_mode(entity, &mut mode), StatusCode::Ok);
+        assert_eq!(acacia_animator3d_get_lod_level(entity, &mut level), StatusCode::Ok);
     }
     (mode, level)
 }
@@ -57,21 +48,12 @@ fn lod_level_write_takes_the_level_from_the_view() {
     // SAFETY: `read` passes only its own live locals.
     enter_world(&mut world, |_| unsafe {
         assert_eq!(read(ffi_entity), (0, 0));
-        assert_eq!(
-            acacia_animator3d_set_lod_level(ffi_entity, 2),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animator3d_set_lod_level(ffi_entity, 2), StatusCode::Ok);
         assert_eq!(read(ffi_entity), (1, 2));
         // The view takes over from the level it was handed.
-        assert_eq!(
-            acacia_animator3d_set_lod_mode(ffi_entity, 0),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animator3d_set_lod_mode(ffi_entity, 0), StatusCode::Ok);
         assert_eq!(read(ffi_entity), (0, 2));
-        assert_eq!(
-            acacia_animator3d_set_lod_mode(ffi_entity, 1),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_animator3d_set_lod_mode(ffi_entity, 1), StatusCode::Ok);
         assert_eq!(read(ffi_entity), (1, 2));
         assert_eq!(
             acacia_animator3d_get_lod_mode(ffi_entity, std::ptr::null_mut()),
@@ -101,10 +83,7 @@ fn lod_mode_rejects_unknown_values_without_writing() {
                 unsafe { acacia_animator3d_set_lod_mode(entity.into(), 2) },
                 StatusCode::InvalidArgument
             );
-            assert_eq!(
-                peek_last_error(),
-                "animation LOD mode must be view (0) or manual (1)"
-            );
+            assert_eq!(peek_last_error(), "animation LOD mode must be view (0) or manual (1)");
         }
     })
     .expect("no world is bound");
@@ -113,11 +92,7 @@ fn lod_mode_rejects_unknown_values_without_writing() {
 }
 
 /// The writes `script` queued in deferred mode, with `world` bound.
-fn deferred(
-    world: &mut World,
-    entity: Entity,
-    script: impl FnOnce(FfiEntity),
-) -> Vec<DomainCommand> {
+fn deferred(world: &mut World, entity: Entity, script: impl FnOnce(FfiEntity)) -> Vec<DomainCommand> {
     enter_world(world, |_| {
         enter_deferred();
         script(entity.into());

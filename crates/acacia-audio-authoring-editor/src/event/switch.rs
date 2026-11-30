@@ -2,8 +2,8 @@
 
 use acacia_audio::{AudioEventDefinition, Fade, Instrument, ParameterKind};
 use acacia_audio_event_model::{
-    child_options::ChildOptions, music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
-    switch::SwitchCase, switch::SwitchContainer,
+    child_options::ChildOptions, music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, switch::SwitchCase,
+    switch::SwitchContainer,
 };
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
@@ -89,10 +89,7 @@ pub(crate) fn cases_text(cases: &[SwitchCase]) -> String {
         .join("\n")
 }
 
-pub(crate) fn labels_of<'a>(
-    event: &'a AudioEventDefinition,
-    parameter: &str,
-) -> Option<&'a [String]> {
+pub(crate) fn labels_of<'a>(event: &'a AudioEventDefinition, parameter: &str) -> Option<&'a [String]> {
     event
         .parameters
         .iter()
@@ -137,11 +134,7 @@ impl SwitchLabels for MusicSwitchContainer {
                 MusicRuleMatch::Case { label } => Some(label),
                 MusicRuleMatch::Any => None,
             });
-        self.cases
-            .iter_mut()
-            .map(|case| &mut case.label)
-            .chain(sides)
-            .collect()
+        self.cases.iter_mut().map(|case| &mut case.label).chain(sides).collect()
     }
 }
 
@@ -151,9 +144,7 @@ impl SwitchLabels for MusicSwitchContainer {
 /// they became, so it moves nothing, and the uncased report and the runtime name
 /// what is left over.
 pub fn relabel_cases<S: SwitchLabels>(switch: &mut S, old: &ParameterKind, new: &ParameterKind) {
-    let (ParameterKind::Labeled { labels: old, .. }, ParameterKind::Labeled { labels: new, .. }) =
-        (old, new)
-    else {
+    let (ParameterKind::Labeled { labels: old, .. }, ParameterKind::Labeled { labels: new, .. }) = (old, new) else {
         return;
     };
     if old.len() != new.len() {
@@ -170,20 +161,13 @@ pub fn relabel_cases<S: SwitchLabels>(switch: &mut S, old: &ParameterKind, new: 
 /// runtime would refuse to find apart: every case, and every rule of a music
 /// switch. Indices stay, so what sets the parameter by value, and its default,
 /// still mean the same label.
-pub fn rename_label(
-    event: &mut AudioEventDefinition,
-    old: &str,
-    new: &str,
-) -> Result<(), Diagnostic> {
+pub fn rename_label(event: &mut AudioEventDefinition, old: &str, new: &str) -> Result<(), Diagnostic> {
     let name = match &event.instrument {
         Instrument::Switch(switch) => &switch.parameter,
         Instrument::MusicSwitch(switch) => &switch.parameter,
         _ => return Err(not_a_switch()),
     };
-    let parameter = event
-        .parameters
-        .iter_mut()
-        .find(|definition| definition.name == *name);
+    let parameter = event.parameters.iter_mut().find(|definition| definition.name == *name);
     let Some(ParameterKind::Labeled { labels, .. }) = parameter.map(|found| &mut found.kind) else {
         return Err(error(
             "parameter",
@@ -216,11 +200,7 @@ fn not_a_switch() -> Diagnostic {
 }
 
 /// The text of a field.
-pub(super) fn apply_text(
-    event: &mut AudioEventDefinition,
-    id: &str,
-    text: &str,
-) -> Result<(), Diagnostic> {
+pub(super) fn apply_text(event: &mut AudioEventDefinition, id: &str, text: &str) -> Result<(), Diagnostic> {
     let Instrument::Switch(switch) = &mut event.instrument else {
         return Err(not_a_switch());
     };

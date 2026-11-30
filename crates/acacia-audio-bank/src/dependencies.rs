@@ -3,9 +3,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::Arc;
 
 use super::{AudioBankAsset, AudioBankLease, AudioBanks, Registry, invalid};
-use acacia_audio_core::memory::{
-    arc_storage_bytes, buffer::DspBuffer, table::Table, vector::DspVec,
-};
+use acacia_audio_core::memory::{arc_storage_bytes, buffer::DspBuffer, table::Table, vector::DspVec};
 use acacia_audio_core::{AudioError, AudioMemoryCategory};
 
 impl<H: ControlHost> AudioBankAsset<H> {
@@ -68,22 +66,12 @@ impl<H: ControlHost> AudioBanks<H> {
                 })
                 .ok_or_else(|| invalid("bank unload is pending"))?;
             if !banks.contains_key(&id) {
-                banks
-                    .prepare_insert(&id, &memory)?
-                    .commit(std::iter::once((id, ())));
+                banks.prepare_insert(&id, &memory)?.commit(std::iter::once((id, ())));
             }
             if !assets.contains_key(&key) {
-                assets
-                    .prepare_insert(&key, &memory)?
-                    .commit(std::iter::once((key, ())));
-                let language = resident
-                    .value
-                    .language_reference(registry.language.as_deref());
-                enqueue(
-                    registry,
-                    &mut pending,
-                    resident.value.references().chain(language),
-                )?;
+                assets.prepare_insert(&key, &memory)?.commit(std::iter::once((key, ())));
+                let language = resident.value.language_reference(registry.language.as_deref());
+                enqueue(registry, &mut pending, resident.value.references().chain(language))?;
             }
         }
         drop(pending);
@@ -124,11 +112,7 @@ impl<H: ControlHost> AudioBanks<H> {
                 Ok(Arc::clone(lease))
             } else {
                 let storage = charges[index].take().expect("admitted lease storage");
-                registry
-                    .banks
-                    .get_mut(&id)
-                    .expect("validated bank")
-                    .residency_leases += 1;
+                registry.banks.get_mut(&id).expect("validated bank").residency_leases += 1;
                 Ok(Arc::new(AudioBankLease {
                     banks: self.clone(),
                     id,

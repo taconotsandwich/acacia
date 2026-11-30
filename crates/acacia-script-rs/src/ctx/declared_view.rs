@@ -50,9 +50,7 @@ impl DeclaredView<'_> {
     /// [`invoke_callback_declared`](crate::invoke) exactly like any script panic.
     pub(super) fn violation(&self, op: Violation<'_>) -> ! {
         let script = self.script_name();
-        let callback = self
-            .callback
-            .map_or("behavior", |callback| callback.trait_name());
+        let callback = self.callback.map_or("behavior", |callback| callback.trait_name());
         let entity = self.entity;
         let (attempt, clause) = op.describe();
         panic!(
@@ -66,9 +64,7 @@ impl DeclaredView<'_> {
     /// that has no sound declared form, appending `guidance` on where to move it.
     pub(super) fn structural_violation(&self, op: &str, guidance: &str) -> ! {
         let script = self.script_name();
-        let callback = self
-            .callback
-            .map_or("behavior", |callback| callback.trait_name());
+        let callback = self.callback.map_or("behavior", |callback| callback.trait_name());
         let entity = self.entity;
         panic!(
             "declared Rust script `{script}` called `{op}` in {callback} on {entity:?}, which has \

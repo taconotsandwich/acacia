@@ -62,11 +62,7 @@ impl StoragePool {
         if count <= 1 {
             return Storage::default();
         }
-        let Some(index) = self
-            .spare
-            .iter()
-            .position(|storage| storage.nodes.capacity() >= count)
-        else {
+        let Some(index) = self.spare.iter().position(|storage| storage.nodes.capacity() >= count) else {
             return Storage::default();
         };
         self.remove(index)
@@ -150,14 +146,8 @@ impl StoragePool {
         self.update_measurements();
         #[cfg(feature = "profiler")]
         {
-            acacia_profiler::scope::counter(
-                "tween_spare_storage_bytes",
-                self.retained_bytes as u64,
-            );
-            acacia_profiler::scope::counter(
-                "tween_spare_storage_limit_bytes",
-                self.byte_limit as u64,
-            );
+            acacia_profiler::scope::counter("tween_spare_storage_bytes", self.retained_bytes as u64);
+            acacia_profiler::scope::counter("tween_spare_storage_limit_bytes", self.byte_limit as u64);
         }
     }
 }

@@ -6,10 +6,9 @@ use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType,
-    BufferDescriptor, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
+    BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType, BufferDescriptor, ComputePipeline,
+    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{BufferUsages, GpuDevice, ShaderStages, TextureSampleType, TextureViewDimension};
 use acacia_render::camera::CurrentRenderCameraOutput;
@@ -142,9 +141,7 @@ impl Readback {
         let module = gpu
             .create_shader_module(&ShaderModuleDescriptor {
                 label: Some(name),
-                package: shaders
-                    .package(&VariantKey::new(name, BTreeSet::new()))
-                    .unwrap(),
+                package: shaders.package(&VariantKey::new(name, BTreeSet::new())).unwrap(),
             })
             .unwrap();
         let pipeline = gpu
@@ -207,13 +204,7 @@ impl Probe {
             count: None,
         };
         Self {
-            pixels: Readback::new(
-                gpu,
-                shaders,
-                PIXEL_PROBE.name,
-                &[hdr, storage(1, false)],
-                PIXEL_BYTES,
-            ),
+            pixels: Readback::new(gpu, shaders, PIXEL_PROBE.name, &[hdr, storage(1, false)], PIXEL_BYTES),
             clusters: Readback::new(
                 gpu,
                 shaders,
@@ -407,10 +398,7 @@ impl RenderFeature for ClusterProbe {
             builder.set_compute_execute(move |context, resources| {
                 let params = resources
                     .allocations
-                    .buffer(
-                        resources.resource_names["light_cluster_params"],
-                        resources.buffers,
-                    )
+                    .buffer(resources.resource_names["light_cluster_params"], resources.buffers)
                     .unwrap();
                 let clusters = resources
                     .allocations
@@ -422,11 +410,7 @@ impl RenderFeature for ClusterProbe {
                     .create_bind_group(&BindGroupDescriptor {
                         label: Some("lighting_direct_cluster_probe"),
                         layout: &readback.layout,
-                        entries: &[
-                            whole(0, params),
-                            whole(1, clusters),
-                            whole(2, &readback.buffer),
-                        ],
+                        entries: &[whole(0, params), whole(1, clusters), whole(2, &readback.buffer)],
                     })
                     .unwrap();
                 let pass = context.pass();

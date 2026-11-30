@@ -51,10 +51,9 @@ impl ProjectedRecord {
     }
 
     fn boolean(&mut self, name: &str, value: bool) {
-        self.record.fields.push((
-            UiCollectionFieldId::from_name(name),
-            UiBindingValue::Boolean(value),
-        ));
+        self.record
+            .fields
+            .push((UiCollectionFieldId::from_name(name), UiBindingValue::Boolean(value)));
     }
 }
 
@@ -76,9 +75,7 @@ impl GraphViewUiProjection {
                 UiCollectionId::from_name(name),
                 records.iter().map(|record| record.record.clone()).collect(),
             )?;
-            let view = state
-                .element_handle(name)
-                .ok_or(UiCommandError::UnknownElement)?;
+            let view = state.element_handle(name).ok_or(UiCommandError::UnknownElement)?;
             for record in records {
                 let locals: &[&str] = if *name == "elements" {
                     &["item", "node", "port"]
@@ -102,28 +99,17 @@ impl GraphViewUiProjection {
                     let handle = state
                         .collection_item_handle(view, &record.record.key, change.local)
                         .ok_or(UiCommandError::UnknownElement)?;
-                    let property = acacia_ui_style::longhand_id(change.property)
-                        .ok_or(UiCommandError::PropertyNotWritable)?;
+                    let property =
+                        acacia_ui_style::longhand_id(change.property).ok_or(UiCommandError::PropertyNotWritable)?;
                     changed |= match &change.value {
-                        Some(value) => acacia_ui_mount::set_presentation_style(
-                            state,
-                            handle,
-                            property,
-                            value,
-                            &[],
-                        )?,
+                        Some(value) => acacia_ui_mount::set_presentation_style(state, handle, property, value, &[])?,
                         None => acacia_ui_mount::clear_presentation_style(state, handle, property)?,
                     };
                 }
             }
         }
-        for (name, value) in [
-            ("title", self.title.as_str()),
-            ("domain", self.domain.as_str()),
-        ] {
-            let handle = state
-                .element_handle(name)
-                .ok_or(UiCommandError::UnknownElement)?;
+        for (name, value) in [("title", self.title.as_str()), ("domain", self.domain.as_str())] {
+            let handle = state.element_handle(name).ok_or(UiCommandError::UnknownElement)?;
             changed |= acacia_ui_mount::set_presentation_text(state, handle, value)?;
         }
         let panel = state
@@ -137,10 +123,7 @@ impl GraphViewUiProjection {
         Ok(changed)
     }
 
-    pub(crate) fn identities(
-        &self,
-        state: &MountedUiInstance,
-    ) -> Vec<(UiElementId, GraphViewElementId)> {
+    pub(crate) fn identities(&self, state: &MountedUiInstance) -> Vec<(UiElementId, GraphViewElementId)> {
         self.collections
             .iter()
             .flat_map(|(name, records)| {
@@ -245,16 +228,7 @@ pub(crate) fn screen_point(point: [f32; 2], state: &GraphViewState) -> [f32; 2] 
     ]
 }
 
-pub(crate) fn screen_position_size(
-    position: [f32; 2],
-    size: [f32; 2],
-    state: &GraphViewState,
-) -> [f32; 4] {
+pub(crate) fn screen_position_size(position: [f32; 2], size: [f32; 2], state: &GraphViewState) -> [f32; 4] {
     let point = screen_point(position, state);
-    [
-        point[0],
-        point[1],
-        size[0] * state.zoom(),
-        size[1] * state.zoom(),
-    ]
+    [point[0], point[1], size[0] * state.zoom(), size[1] * state.zoom()]
 }

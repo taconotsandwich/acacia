@@ -8,14 +8,13 @@ use std::sync::{
 };
 
 use super::{
-    ScriptRpcContext, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase,
-    budget::RpcSendPermit,
+    ScriptRpcContext, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase, budget::RpcSendPermit,
 };
 use crate::core::net::ConnectionId;
 use crate::prediction::{InputBuffer, InputFrame, InputSeq};
 use crate::replication::{
-    EcsIrReplicationStatus, EcsIrScriptKey, EcsIrSnapshotBatch, NetworkEntityId,
-    ReplicationBridgeRole, ReplicationBridgeSession, network_identity, network_input_ack,
+    EcsIrReplicationStatus, EcsIrScriptKey, EcsIrSnapshotBatch, NetworkEntityId, ReplicationBridgeRole,
+    ReplicationBridgeSession, network_identity, network_input_ack,
 };
 
 use crate::replication::script_state::ScriptState;
@@ -54,11 +53,9 @@ impl Attachment {
             && world
                 .get_resource::<EcsIrReplicationStatus>()
                 .is_some_and(|status| status.current_peer_ready(&bridge, self.upstream))
-            && network_identity(world, self.entity).is_some_and(|identity| {
-                identity.network_id == self.network && identity.owner == Some(self.owner)
-            })
-            && super::dispatch::attachment_identity(world, self.entity, self.script)
-                == Some(self.attachment)
+            && network_identity(world, self.entity)
+                .is_some_and(|identity| identity.network_id == self.network && identity.owner == Some(self.owner))
+            && super::dispatch::attachment_identity(world, self.entity, self.script) == Some(self.attachment)
     }
 
     fn cancel(&self, world: &mut World, restore: bool) {
@@ -91,10 +88,7 @@ pub(crate) struct PredictionRequest {
     pub permit: Arc<RpcSendPermit>,
 }
 
-pub(crate) fn queue(
-    world: &mut World,
-    request: PredictionRequest,
-) -> Result<Arc<AtomicBool>, ScriptRpcError> {
+pub(crate) fn queue(world: &mut World, request: PredictionRequest) -> Result<Arc<AtomicBool>, ScriptRpcError> {
     let PredictionRequest {
         entity,
         method,
@@ -113,10 +107,9 @@ pub(crate) fn queue(
     if session.role != ReplicationBridgeRole::Client || identity.owner != Some(owner) {
         return Err(ScriptRpcError::NotOwner);
     }
-    let attachment = super::dispatch::attachment_identity(world, entity, method.script_type)
-        .ok_or(ScriptRpcError::UnknownEntity)?;
-    let fields = ScriptState::capture(world, entity, method.script_type)
-        .map_err(|_| ScriptRpcError::UnknownEntity)?;
+    let attachment =
+        super::dispatch::attachment_identity(world, entity, method.script_type).ok_or(ScriptRpcError::UnknownEntity)?;
+    let fields = ScriptState::capture(world, entity, method.script_type).map_err(|_| ScriptRpcError::UnknownEntity)?;
     if !fields.bounded() {
         return Err(ScriptRpcError::Capacity);
     }
@@ -136,27 +129,20 @@ pub(crate) fn queue(
         .get(&key)
         .is_some_and(|state| !state.valid(world))
     {
-        predictions
-            .attachments
-            .remove(&key)
-            .unwrap()
-            .cancel(world, true);
+        predictions.attachments.remove(&key).unwrap().cancel(world, true);
     }
-    let state = predictions
-        .attachments
-        .entry(key)
-        .or_insert_with(|| Attachment {
-            entity,
-            script: method.script_type,
-            attachment,
-            network: identity.network_id,
-            owner,
-            upstream,
-            generation: session.generation,
-            acknowledged,
-            authoritative: fields,
-            inputs: InputBuffer::with_capacity(super::budget::MAX_OUTBOUND_CALLS),
-        });
+    let state = predictions.attachments.entry(key).or_insert_with(|| Attachment {
+        entity,
+        script: method.script_type,
+        attachment,
+        network: identity.network_id,
+        owner,
+        upstream,
+        generation: session.generation,
+        acknowledged,
+        authoritative: fields,
+        inputs: InputBuffer::with_capacity(super::budget::MAX_OUTBOUND_CALLS),
+    });
     let seq = InputSeq(input_tick);
     let previous = state.inputs.last_seq().or(state.acknowledged);
     let result = if previous.is_some_and(|previous| !seq.after(previous)) {
@@ -203,11 +189,10 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
         if state.upstream != peer {
             return true;
         }
-        let key =
-            EcsIrScriptKey::new(state.network, state.script).expect("live prediction identity");
+        let key = EcsIrScriptKey::new(state.network, state.script).expect("live prediction identity");
         let replaced = batch.scripts().iter().any(|bytes| {
-            let snapshot = crate::replication::script::decode_script_snapshot(bytes)
-                .expect("committed snapshot was validated");
+            let snapshot =
+                crate::replication::script::decode_script_snapshot(bytes).expect("committed snapshot was validated");
             snapshot.entity() == state.network && snapshot.script_type_id() == state.script
         });
         let removed = batch.despawns().binary_search(&state.network).is_ok()
@@ -295,8 +280,7 @@ pub(crate) fn run(world: &mut World) {
 
 fn simulate(world: &mut World, input: &Input) -> Result<(), String> {
     let context = input.invocation.context;
-    let mut before =
-        ScriptState::capture(world, context.entity, input.invocation.method.script_type)?;
+    let mut before = ScriptState::capture(world, context.entity, input.invocation.method.script_type)?;
     let current_time = world.remove_resource::<TimeResource>();
     world.insert_resource(input.timing);
     let completed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -308,8 +292,7 @@ fn simulate(world: &mut World, input: &Input) -> Result<(), String> {
         world.insert_resource(time);
     }
     if matches!(completed, Ok(true)) {
-        let after =
-            ScriptState::capture(world, context.entity, input.invocation.method.script_type)?;
+        let after = ScriptState::capture(world, context.entity, input.invocation.method.script_type)?;
         if !after.bounded() {
             before.apply(world)?;
             return Err("predicted script state exceeds the storage limit".into());

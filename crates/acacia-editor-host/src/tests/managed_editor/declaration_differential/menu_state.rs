@@ -23,9 +23,7 @@ public static class BakeMenu {{
 
 #[test]
 fn menu_item_disabled_by_validator_and_refreshed_on_selection_change() {
-    let _lock = MANAGED_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
     let fixture = tempfile::tempdir().unwrap();
     let marker = fixture.path().join("bake.txt");
@@ -60,11 +58,7 @@ fn menu_item_disabled_by_validator_and_refreshed_on_selection_change() {
 
     assert!(
         handle
-            .with_services(|services| services
-                .session()
-                .borrow_mut()
-                .clear_selection()
-                .is_success())
+            .with_services(|services| services.session().borrow_mut().clear_selection().is_success())
             .unwrap()
     );
     assert_eq!(bake(), (false, shortcut), "the selection was cleared");

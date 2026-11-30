@@ -152,9 +152,7 @@ const RENDER_3D: &[&str] = &["acacia-rendering", "acacia-rendering3d"];
 
 fn graphics_config() -> acacia_gpu::GraphicsConfig {
     let mut config = acacia_gpu::test_helpers::gpu_test_graphics_config();
-    if let Some(backend) =
-        acacia_runtime::graphics_backend_override().expect("the launch backend is valid")
-    {
+    if let Some(backend) = acacia_runtime::graphics_backend_override().expect("the launch backend is valid") {
         config.backend = backend;
     }
     config
@@ -181,13 +179,12 @@ fn shares_textures(gpu: &acacia_gpu::GpuDevice) -> bool {
 /// A project manifest enabling `packages`, on the adapter the GPU tests run
 /// on.
 fn project_manifest(name: &str, packages: &[&str]) -> String {
-    let software_adapter = if acacia_gpu::test_helpers::gpu_test_adapter_policy()
-        == acacia_gpu::SoftwareAdapterPolicy::Require
-    {
-        "require"
-    } else {
-        "forbid"
-    };
+    let software_adapter =
+        if acacia_gpu::test_helpers::gpu_test_adapter_policy() == acacia_gpu::SoftwareAdapterPolicy::Require {
+            "require"
+        } else {
+            "forbid"
+        };
     let packages = packages
         .iter()
         .map(|package| format!("{package:?}"))
@@ -290,8 +287,8 @@ const HUD_MARKUP: &str = r##"
 /// compiled document the importer would have staged, because that is the only
 /// form a runtime mount reads.
 fn compiled_ui_document(markup: &str) -> Vec<u8> {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
-        .expect("the engine's own authoring surface merges");
+    let manifest =
+        acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", markup, &manifest)
         .unwrap_or_else(|errors| panic!("fixture markup must compile:\n{errors}"))
         .to_bytes()
@@ -307,8 +304,7 @@ fn render_ui_canvas_overlay_to_image() {
     std::fs::write(ui_dir.join("hud.html"), HUD_MARKUP).expect("write UI document");
     let asset_id = UI_DOCUMENT_ID.parse().expect("valid UI document id");
     let target = acacia_asset::ImportTarget::default();
-    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path())
-        .expect("begin project import write");
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).expect("begin project import write");
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"schema = 1
 
@@ -367,9 +363,7 @@ importer_id = "ui-document"
             }],
         })
         .expect("record UI import");
-    write
-        .publish_savepoint(prepared)
-        .expect("publish UI document");
+    write.publish_savepoint(prepared).expect("publish UI document");
     write.commit().expect("commit project import generation");
 
     let mut backend = RuntimePlayBackend::new(&[]);
@@ -388,30 +382,20 @@ importer_id = "ui-document"
 
     assert!(out.is_file(), "image file should be written");
     assert_eq!((frame.width, frame.height), (320, 180));
-    let image = image::open(&out)
-        .expect("open rendered UI image")
-        .to_rgba8();
+    let image = image::open(&out).expect("open rendered UI image").to_rgba8();
     let has_red = image
         .pixels()
         .any(|px| px[0] > 180 && px[1] < 80 && px[2] < 80 && px[3] == 255);
-    assert!(
-        has_red,
-        "expected rendered play UI overlay to produce red pixels"
-    );
+    assert!(has_red, "expected rendered play UI overlay to produce red pixels");
 }
 
 #[test]
 fn render_animated_scene_installs_project_engine_packages() {
     crate::initialize_editor_registry();
     let world: NodeFile = toml::from_str(ANIMATED_SCENE).expect("parse animated world");
-    let project = scratch_project(&[
-        "acacia-rendering",
-        "acacia-rendering3d",
-        "acacia-animation3d",
-    ]);
+    let project = scratch_project(&["acacia-rendering", "acacia-rendering3d", "acacia-animation3d"]);
 
-    let mut backend =
-        RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-animation3d"]);
+    let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-animation3d"]);
     let out = std::env::temp_dir().join("acacia-render-test-animated.png");
     let _ = std::fs::remove_file(&out);
 

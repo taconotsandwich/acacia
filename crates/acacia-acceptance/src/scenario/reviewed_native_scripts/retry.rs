@@ -5,16 +5,14 @@ use acacia_binary::{Table, binary_value::encode_table};
 use acacia_ecs::{Entity, Phase, Resource};
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{
-    NATIVE_SCRIPT_UPDATE_PHASE, NativeAttachError, NativeAttachReport, NativeScriptRegistry,
-    NativeStageReport, ScriptTypeId, attach_pending_native_scripts, register_script_components,
-    run_native_update,
+    NATIVE_SCRIPT_UPDATE_PHASE, NativeAttachError, NativeAttachReport, NativeScriptRegistry, NativeStageReport,
+    ScriptTypeId, attach_pending_native_scripts, register_script_components, run_native_update,
 };
 
 use super::fixture::{self, PROBE_SCRIPT_NAME, TRACE_ATTACH, TRACE_UPDATE_1};
 use crate::RuntimePlayAdapter;
 
-const REVIEWED_TRANSITION: &str =
-    "present after first failure, consumed only after second-attempt success";
+const REVIEWED_TRANSITION: &str = "present after first failure, consumed only after second-attempt success";
 
 #[derive(Debug, Default)]
 struct RetryScheduleEvidence {
@@ -97,17 +95,15 @@ fn configure_retry(app: &mut App) -> Result<RetrySetup, String> {
         .get(script_id)
         .ok_or_else(|| format!("linked script records did not carry `{PROBE_SCRIPT_NAME}`"))?;
     if entry.component_type_id().is_some() {
-        return Err(
-            "attachment-retry first frame requires native storage to begin unregistered".to_owned(),
-        );
+        return Err("attachment-retry first frame requires native storage to begin unregistered".to_owned());
     }
     let registry = Arc::new(Mutex::new(registry));
 
     PendingScriptFields::register(&mut app.world);
     app.world.insert_resource(RetryScheduleEvidence::default());
     let entity = app.world.spawn();
-    let authored_payload = encode_table(&Table::new())
-        .map_err(|error| format!("empty authored fields cannot be encoded: {error}"))?;
+    let authored_payload =
+        encode_table(&Table::new()).map_err(|error| format!("empty authored fields cannot be encoded: {error}"))?;
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(PROBE_SCRIPT_NAME.to_owned(), authored_payload.clone());
     app.world.add_component(entity, pending);
@@ -120,18 +116,12 @@ fn configure_retry(app: &mut App) -> Result<RetrySetup, String> {
     })
 }
 
-fn install_retry_schedule(
-    app: &mut App,
-    registry: &Arc<Mutex<NativeScriptRegistry>>,
-    entity: Entity,
-) {
+fn install_retry_schedule(app: &mut App, registry: &Arc<Mutex<NativeScriptRegistry>>, entity: Entity) {
     let attach_registry = Arc::clone(registry);
     app.add_exclusive_system(Phase::FixedUpdate, move |world| {
         let report = attach_pending_native_scripts(
             world,
-            &attach_registry
-                .lock()
-                .expect("native registry lock must remain usable"),
+            &attach_registry.lock().expect("native registry lock must remain usable"),
         );
         let evidence = world.resource_mut::<RetryScheduleEvidence>();
         evidence.fixed_frames += 1;
@@ -142,9 +132,7 @@ fn install_retry_schedule(
     app.add_exclusive_system(NATIVE_SCRIPT_UPDATE_PHASE, move |world| {
         let report = run_native_update(
             world,
-            &update_registry
-                .lock()
-                .expect("native registry lock must remain usable"),
+            &update_registry.lock().expect("native registry lock must remain usable"),
         );
         world
             .resource_mut::<RetryScheduleEvidence>()
@@ -190,9 +178,7 @@ fn project_retry(app: &App, setup: RetrySetup) -> Result<AttachmentRetryObservat
         .flat_map(|report| report.failures.iter())
         .collect::<Vec<_>>();
     let failure_kind = match failures.as_slice() {
-        [failure] if failure.error == NativeAttachError::ColumnNotRegistered => {
-            "ColumnNotRegistered".to_owned()
-        }
+        [failure] if failure.error == NativeAttachError::ColumnNotRegistered => "ColumnNotRegistered".to_owned(),
         other => format!("{other:?}"),
     };
     let attached_count = evidence
@@ -200,17 +186,12 @@ fn project_retry(app: &App, setup: RetrySetup) -> Result<AttachmentRetryObservat
         .get(1)
         .map_or(0, |report| report.attached as u64);
     let trace = fixture::trace()?;
-    let update_count = trace
-        .iter()
-        .filter(|event| **event == TRACE_UPDATE_1)
-        .count() as u64;
+    let update_count = trace.iter().filter(|event| **event == TRACE_UPDATE_1).count() as u64;
     let expected_prefix = trace.starts_with(&[TRACE_ATTACH, TRACE_UPDATE_1]);
     let pending_after_second_attempt = app
         .world
         .get_component::<PendingScriptFields>(setup.entity)
-        .is_some_and(|pending| {
-            pending.scripts.get(PROBE_SCRIPT_NAME) == Some(&setup.authored_payload)
-        });
+        .is_some_and(|pending| pending.scripts.get(PROBE_SCRIPT_NAME) == Some(&setup.authored_payload));
     let registry = setup
         .registry
         .lock()
@@ -218,8 +199,7 @@ fn project_retry(app: &App, setup: RetrySetup) -> Result<AttachmentRetryObservat
     let component_id = registry
         .get(ScriptTypeId::from_name(PROBE_SCRIPT_NAME))
         .and_then(|entry| entry.component_type_id());
-    let instance_is_live =
-        component_id.is_some_and(|id| app.world.has_component_by_id(setup.entity, id));
+    let instance_is_live = component_id.is_some_and(|id| app.world.has_component_by_id(setup.entity, id));
     drop(registry);
 
     Ok(AttachmentRetryObservation {

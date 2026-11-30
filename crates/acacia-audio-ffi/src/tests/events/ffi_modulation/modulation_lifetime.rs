@@ -70,9 +70,7 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
             let (status, current) = get();
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(current.id, 0);
-            let (status, out) = kept(modulator(255), |out| {
-                acacia_audio_modulator_get(Some(&handle), out)
-            });
+            let (status, out) = kept(modulator(255), |out| acacia_audio_modulator_get(Some(&handle), out));
             assert_eq!(status, StatusCode::InvalidArgument);
             assert_eq!(out.kind, 255);
             assert_eq!(

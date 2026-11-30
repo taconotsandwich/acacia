@@ -13,8 +13,7 @@ use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::exposure::ExposureSettings;
 
 use acacia_render::camera::{
-    CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
-    Renderer3DId,
+    CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace, Renderer3DId,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -56,9 +55,7 @@ fn default_iso() -> f32 {
 /// inspector lays a camera out: framing, the lens and shutter, exposure, the
 /// lens effects, then whether it draws and when, then what it clears to, then
 /// where it draws and what it sees, then the renderer it draws with.
-#[derive(
-    Debug, Clone, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
-)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render3d.Camera3D",
     icon = acacia_node::EditorIcons::CAMERA,
@@ -144,10 +141,7 @@ impl Resource for CameraOverlayStack {}
 
 impl CameraOverlayStack {
     pub fn overlays(&self, base: Entity) -> &[Entity] {
-        self.overlays_by_base
-            .get(&base)
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+        self.overlays_by_base.get(&base).map(Vec::as_slice).unwrap_or(&[])
     }
 
     pub fn set_overlays(&mut self, base: Entity, overlays: Vec<Entity>) {
@@ -287,9 +281,7 @@ impl Camera3D {
     /// to the frame interval when one is known, since a shutter cannot stay
     /// open longer than the frame it exposes.
     pub fn effective_shutter_time(&self, frame_interval: Option<f32>) -> f32 {
-        frame_interval.map_or(self.shutter_time, |interval| {
-            self.shutter_time.min(interval)
-        })
+        frame_interval.map_or(self.shutter_time, |interval| self.shutter_time.min(interval))
     }
 
     /// The exposure value the lens aperture, the shutter time cut to
@@ -359,9 +351,9 @@ impl Frustum {
     }
 
     pub fn contains_sphere(&self, center: Vec3, radius: f32) -> bool {
-        self.planes.iter().all(|plane| {
-            plane.x * center.x + plane.y * center.y + plane.z * center.z + plane.w >= -radius
-        })
+        self.planes
+            .iter()
+            .all(|plane| plane.x * center.x + plane.y * center.y + plane.z * center.z + plane.w >= -radius)
     }
 }
 

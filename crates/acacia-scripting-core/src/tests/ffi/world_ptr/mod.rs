@@ -75,9 +75,7 @@ fn shared_vs_mut_conflict_is_rejected() {
 fn nested_shared_borrows_are_allowed() {
     let mut world = World::new();
 
-    let nested = enter_world(&mut world, |_| {
-        with_world(|_| with_world(|w| w.alive_count()))
-    });
+    let nested = enter_world(&mut world, |_| with_world(|_| with_world(|w| w.alive_count())));
 
     assert_eq!(nested, Some(Some(Some(0))));
 }
@@ -97,14 +95,9 @@ fn other_threads_do_not_see_the_bound_world() {
     let mut world = World::new();
 
     let foreign = enter_world(&mut world, |_| {
-        thread::spawn(|| {
-            (
-                with_world(|_| ()).is_none(),
-                with_world_mut(|_| ()).is_none(),
-            )
-        })
-        .join()
-        .expect("worker thread must not panic")
+        thread::spawn(|| (with_world(|_| ()).is_none(), with_world_mut(|_| ()).is_none()))
+            .join()
+            .expect("worker thread must not panic")
     });
 
     assert_eq!(foreign, Some((true, true)));
@@ -115,12 +108,7 @@ fn host_lend_refuses_managed_access() {
     let mut world = World::new();
 
     let refused = enter_world(&mut world, |scope| {
-        scope.with_mut(|_| {
-            (
-                with_world(|_| ()).is_none(),
-                with_world_mut(|_| ()).is_none(),
-            )
-        })
+        scope.with_mut(|_| (with_world(|_| ()).is_none(), with_world_mut(|_| ()).is_none()))
     });
 
     assert_eq!(refused, Some((true, true)));

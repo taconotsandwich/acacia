@@ -16,9 +16,7 @@ fn typed_updates_render_without_allocation_and_reclaim_data_off_thread() {
     h.mixer.set_effect_param(effect, 0, 0.5).unwrap();
     h.mixer.set_effect_param(effect, 1, 99).unwrap();
     let mut bytes = [3, 7];
-    h.mixer
-        .set_effect_param(effect, 3, bytes.as_slice())
-        .unwrap();
+    h.mixer.set_effect_param(effect, 3, bytes.as_slice()).unwrap();
     bytes.fill(0);
     assert_eq!(h.mixer.effect_param(effect, 1), Some(DspValue::Integer(4)));
     assert_eq!(h.mixer.effect_param(effect, 3), Some((&[3, 7][..]).into()));
@@ -112,11 +110,7 @@ fn malformed_descriptors_and_mismatched_initial_values_fail_before_installation(
             3 => effect.values[1] = 1.0.into(),
             _ => effect.values[1] = 9.into(),
         }
-        assert!(
-            h.mixer
-                .add_custom_effect(MASTER, |_, _, _| Box::new(effect))
-                .is_err()
-        );
+        assert!(h.mixer.add_custom_effect(MASTER, |_, _, _| Box::new(effect)).is_err());
         assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 0);
         assert!(h.receiver.is_empty());
     }

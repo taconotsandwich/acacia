@@ -44,9 +44,7 @@ pub fn cmd_run(
         TargetPlatform::Android => run_android(project_dir, profile, smoke),
         TargetPlatform::IosSimulator => run_ios_simulator(project_dir, profile, smoke),
         TargetPlatform::Web => web::run_web(project_dir, profile, smoke, web_port, open_browser),
-        target if target.supports_server_build() => {
-            desktop::run_desktop(project_dir, profile, target, smoke)
-        }
+        target if target.supports_server_build() => desktop::run_desktop(project_dir, profile, target, smoke),
         other => Err(CliError::Other(format!(
             "`acacia run` does not support target `{}` (use a native desktop, Android, iOS Simulator, or Web target)",
             other.as_str()
@@ -82,8 +80,7 @@ pub fn cmd_run_server(
         overrides,
         ..Default::default()
     };
-    cmd_build_with_options(project_dir, profile, target, ImportRole::Server, options)
-        .map_err(CliError::from)?;
+    cmd_build_with_options(project_dir, profile, target, ImportRole::Server, options).map_err(CliError::from)?;
     let ctx = BuildContext::new_server(project_dir, profile, target)?;
     let executable = ctx.linked_executable_path().ok_or_else(|| {
         CliError::Other(format!(
@@ -115,9 +112,7 @@ pub fn cmd_run_server(
             ))
         })?;
     if !status.success() {
-        return Err(CliError::Other(format!(
-            "server exited with status {status}"
-        )));
+        return Err(CliError::Other(format!("server exited with status {status}")));
     }
     Ok(())
 }
@@ -130,9 +125,7 @@ fn smoke_duration(smoke_seconds: Option<u64>) -> Result<Option<Duration>, CliErr
     smoke_seconds
         .map(|seconds| {
             if seconds == 0 {
-                Err(CliError::Other(
-                    "--smoke-seconds must be at least 1".to_string(),
-                ))
+                Err(CliError::Other("--smoke-seconds must be at least 1".to_string()))
             } else {
                 Ok(Duration::from_secs(seconds))
             }

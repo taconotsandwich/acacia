@@ -62,9 +62,7 @@ fn one_chord_spelled_two_ways_conflicts_but_not_across_windows() {
     ])))
     .unwrap_err();
     assert!(
-        error
-            .to_string()
-            .contains("shortcut chord identity 'Ctrl+Shift+B'"),
+        error.to_string().contains("shortcut chord identity 'Ctrl+Shift+B'"),
         "{error}"
     );
 
@@ -73,10 +71,7 @@ fn one_chord_spelled_two_ways_conflicts_but_not_across_windows() {
         {"commandId": "right", "shortcut": "tab", "context": "acme.palette"},
     ])))
     .unwrap_err();
-    assert!(
-        error.to_string().contains("'Tab in acme.palette'"),
-        "{error}"
-    );
+    assert!(error.to_string().contains("'Tab in acme.palette'"), "{error}");
 
     let declarations = parse_declarations(&document(json!([
         {"commandId": "everywhere", "shortcut": "Tab"},
@@ -84,8 +79,5 @@ fn one_chord_spelled_two_ways_conflicts_but_not_across_windows() {
         {"commandId": "outliner", "shortcut": "Tab", "context": "acme.outliner"},
     ])))
     .unwrap();
-    assert_eq!(
-        declarations.shortcuts[1].context.as_deref(),
-        Some("acme.palette")
-    );
+    assert_eq!(declarations.shortcuts[1].context.as_deref(), Some("acme.palette"));
 }

@@ -10,8 +10,7 @@ const BINDING_COUNT_OFFSET: usize = FIRST_ENTRY_OFFSET + 40;
 const EMITTED_SYMBOL_LENGTH_OFFSET: usize = FIRST_ENTRY_OFFSET + 56;
 const FIRST_BINDING_OFFSET: usize = FIRST_ENTRY_OFFSET + 58 + 4;
 const FIRST_SIZED_BINDING_OFFSET: usize = FIRST_BINDING_OFFSET + (2 * BINDING_SIZE);
-const FIRST_BUFFER_BINDING_REQUIREMENT_OFFSET: usize =
-    FIRST_SIZED_BINDING_OFFSET + (2 * SIZED_BINDING_SIZE);
+const FIRST_BUFFER_BINDING_REQUIREMENT_OFFSET: usize = FIRST_SIZED_BINDING_OFFSET + (2 * SIZED_BINDING_SIZE);
 const FIRST_BAKED_CONSTANT_OFFSET: usize =
     FIRST_BUFFER_BINDING_REQUIREMENT_OFFSET + (2 * BUFFER_BINDING_REQUIREMENT_SIZE);
 
@@ -21,19 +20,17 @@ fn fixture() -> AshBackendAbi {
             payload_digest: [8; 32],
             entries: vec![crate::VulkanEntryReflection {
                 bindings: [(0, 0, 64), (3, 4, 128)]
-                    .map(
-                        |(descriptor_set, binding, minimum_size)| crate::ShaderBinding {
-                            key: crate::ShaderBindingKey {
-                                descriptor_set,
-                                binding,
-                            },
-                            array: crate::ShaderBindingArray::None,
-                            ty: crate::ShaderBindingType::Buffer {
-                                ty: acacia_rhi::BufferBindingType::Uniform,
-                                minimum_size,
-                            },
+                    .map(|(descriptor_set, binding, minimum_size)| crate::ShaderBinding {
+                        key: crate::ShaderBindingKey {
+                            descriptor_set,
+                            binding,
                         },
-                    )
+                        array: crate::ShaderBindingArray::None,
+                        ty: crate::ShaderBindingType::Buffer {
+                            ty: acacia_rhi::BufferBindingType::Uniform,
+                            minimum_size,
+                        },
+                    })
                     .to_vec(),
                 ..Default::default()
             }],
@@ -68,14 +65,8 @@ fn fixture() -> AshBackendAbi {
                         },
                     ],
                     sized_bindings: vec![
-                        VulkanSizedBinding {
-                            group: 0,
-                            binding: 0,
-                        },
-                        VulkanSizedBinding {
-                            group: 1,
-                            binding: 2,
-                        },
+                        VulkanSizedBinding { group: 0, binding: 0 },
+                        VulkanSizedBinding { group: 1, binding: 2 },
                     ],
                     buffer_binding_requirements: vec![
                         VulkanBufferBindingRequirement {
@@ -111,9 +102,7 @@ fn two_entry_fixture() -> AshBackendAbi {
     second.id = ShaderEntryPointId::new(1, 3).unwrap();
     second.emitted_symbol = "second".to_string();
     abi.shader.entry_points.push(second);
-    abi.reflection
-        .entries
-        .push(abi.reflection.entries[0].clone());
+    abi.reflection.entries.push(abi.reflection.entries[0].clone());
     abi
 }
 
@@ -155,8 +144,7 @@ fn codec_round_trips_canonical_abi() {
 fn codec_rejects_reflection_that_disagrees_with_the_shader_abi() {
     let valid = fixture();
     let encoded = encode_ash_backend_abi(&valid).unwrap();
-    let reflection_offset =
-        encoded.len() - postcard::to_stdvec(&valid.reflection).unwrap().len() - 4;
+    let reflection_offset = encoded.len() - postcard::to_stdvec(&valid.reflection).unwrap().len() - 4;
     let mut cases = Vec::new();
     let mut missing_digest = valid.clone();
     missing_digest.reflection.payload_digest = [0; 32];
@@ -169,8 +157,7 @@ fn codec_rejects_reflection_that_disagrees_with_the_shader_abi() {
     cases.push(wrong_binding);
     let mut wrong_size = valid;
     if let crate::ShaderBindingType::Buffer {
-        ref mut minimum_size,
-        ..
+        ref mut minimum_size, ..
     } = wrong_size.reflection.entries[0].bindings[0].ty
     {
         *minimum_size += 4;
@@ -233,10 +220,7 @@ fn decoder_rejects_unsupported_version() {
     encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
     assert_eq!(
         decode_ash_backend_abi(&encoded).unwrap_err().to_string(),
-        format!(
-            "Vulkan shader ABI: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("Vulkan shader ABI: unsupported version {}; expected 1", u32::MAX)
     );
 }
 
@@ -272,10 +256,7 @@ fn decoder_rejects_noncanonical_collection_ordering_and_duplicates() {
     for (offset, size) in [
         (FIRST_BINDING_OFFSET, BINDING_SIZE),
         (FIRST_SIZED_BINDING_OFFSET, SIZED_BINDING_SIZE),
-        (
-            FIRST_BUFFER_BINDING_REQUIREMENT_OFFSET,
-            BUFFER_BINDING_REQUIREMENT_SIZE,
-        ),
+        (FIRST_BUFFER_BINDING_REQUIREMENT_OFFSET, BUFFER_BINDING_REQUIREMENT_SIZE),
         (FIRST_BAKED_CONSTANT_OFFSET, BAKED_CONSTANT_SIZE),
     ] {
         let mut reversed = encoded.clone();
@@ -337,13 +318,11 @@ fn decoder_rejects_malformed_baked_constants() {
 fn decoder_bounds_corrupt_counts_and_lengths() {
     let encoded = encode_ash_backend_abi(&fixture()).unwrap();
     let mut entry_count = encoded.clone();
-    entry_count[ENTRY_COUNT_OFFSET..ENTRY_COUNT_OFFSET + 4]
-        .copy_from_slice(&u32::MAX.to_le_bytes());
+    entry_count[ENTRY_COUNT_OFFSET..ENTRY_COUNT_OFFSET + 4].copy_from_slice(&u32::MAX.to_le_bytes());
     assert_decoder_rejects(&entry_count);
 
     let mut binding_count = encoded.clone();
-    binding_count[BINDING_COUNT_OFFSET..BINDING_COUNT_OFFSET + 4]
-        .copy_from_slice(&u32::MAX.to_le_bytes());
+    binding_count[BINDING_COUNT_OFFSET..BINDING_COUNT_OFFSET + 4].copy_from_slice(&u32::MAX.to_le_bytes());
     assert_decoder_rejects(&binding_count);
 
     let mut symbol_length = encoded;
@@ -376,24 +355,15 @@ fn encoder_rejects_noncanonical_binding_maps() {
     assert_encoder_rejects(&duplicate);
 
     let mut descriptor_collision = fixture();
-    descriptor_collision.shader.entry_points[0]
-        .extension
-        .bindings[1]
-        .descriptor_set = 0;
-    descriptor_collision.shader.entry_points[0]
-        .extension
-        .bindings[1]
-        .descriptor_binding = 0;
+    descriptor_collision.shader.entry_points[0].extension.bindings[1].descriptor_set = 0;
+    descriptor_collision.shader.entry_points[0].extension.bindings[1].descriptor_binding = 0;
     assert_encoder_rejects(&descriptor_collision);
 }
 
 #[test]
 fn encoder_rejects_noncanonical_sized_bindings() {
     let mut reversed = fixture();
-    reversed.shader.entry_points[0]
-        .extension
-        .sized_bindings
-        .reverse();
+    reversed.shader.entry_points[0].extension.sized_bindings.reverse();
     assert_encoder_rejects(&reversed);
 
     let mut duplicate = fixture();
@@ -402,12 +372,8 @@ fn encoder_rejects_noncanonical_sized_bindings() {
     assert_encoder_rejects(&duplicate);
 
     let mut missing_requirement = fixture();
-    missing_requirement.shader.entry_points[0]
-        .extension
-        .sized_bindings[1] = VulkanSizedBinding {
-        group: 2,
-        binding: 0,
-    };
+    missing_requirement.shader.entry_points[0].extension.sized_bindings[1] =
+        VulkanSizedBinding { group: 2, binding: 0 };
     assert_encoder_rejects(&missing_requirement);
 }
 
@@ -421,44 +387,25 @@ fn encoder_rejects_noncanonical_buffer_binding_requirements() {
     assert_encoder_rejects(&reversed);
 
     let mut duplicate = fixture();
-    let first = duplicate.shader.entry_points[0]
-        .extension
-        .buffer_binding_requirements[0];
-    duplicate.shader.entry_points[0]
-        .extension
-        .buffer_binding_requirements[1] = first;
+    let first = duplicate.shader.entry_points[0].extension.buffer_binding_requirements[0];
+    duplicate.shader.entry_points[0].extension.buffer_binding_requirements[1] = first;
     assert_encoder_rejects(&duplicate);
 
     let mut zero_size = fixture();
-    zero_size.shader.entry_points[0]
-        .extension
-        .buffer_binding_requirements[0]
-        .minimum_size = 0;
+    zero_size.shader.entry_points[0].extension.buffer_binding_requirements[0].minimum_size = 0;
     assert_encoder_rejects(&zero_size);
 
     let mut unmapped = fixture();
-    unmapped.shader.entry_points[0].extension.sized_bindings[1] = VulkanSizedBinding {
-        group: 2,
-        binding: 0,
-    };
-    unmapped.shader.entry_points[0]
-        .extension
-        .buffer_binding_requirements[1]
-        .group = 2;
-    unmapped.shader.entry_points[0]
-        .extension
-        .buffer_binding_requirements[1]
-        .binding = 0;
+    unmapped.shader.entry_points[0].extension.sized_bindings[1] = VulkanSizedBinding { group: 2, binding: 0 };
+    unmapped.shader.entry_points[0].extension.buffer_binding_requirements[1].group = 2;
+    unmapped.shader.entry_points[0].extension.buffer_binding_requirements[1].binding = 0;
     assert_encoder_rejects(&unmapped);
 }
 
 #[test]
 fn encoder_rejects_noncanonical_baked_constants() {
     let mut reversed = fixture();
-    reversed.shader.entry_points[0]
-        .extension
-        .baked_constants
-        .reverse();
+    reversed.shader.entry_points[0].extension.baked_constants.reverse();
     assert_encoder_rejects(&reversed);
 
     let mut duplicate = fixture();
@@ -466,32 +413,22 @@ fn encoder_rejects_noncanonical_baked_constants() {
     assert_encoder_rejects(&duplicate);
 
     let mut nonfinite_f16 = fixture();
-    nonfinite_f16.shader.entry_points[0]
-        .extension
-        .baked_constants[1]
-        .value = PipelineConstantValue::F16(0x7c00);
+    nonfinite_f16.shader.entry_points[0].extension.baked_constants[1].value = PipelineConstantValue::F16(0x7c00);
     assert_encoder_rejects(&nonfinite_f16);
 
     let mut nonfinite_f32 = fixture();
-    nonfinite_f32.shader.entry_points[0]
-        .extension
-        .baked_constants[1]
-        .value = PipelineConstantValue::F32(f32::NAN);
+    nonfinite_f32.shader.entry_points[0].extension.baked_constants[1].value = PipelineConstantValue::F32(f32::NAN);
     assert_encoder_rejects(&nonfinite_f32);
 }
 
 #[test]
 fn encoder_rejects_invalid_stage_metadata() {
     let mut missing_workgroup = fixture();
-    missing_workgroup.shader.entry_points[0]
-        .extension
-        .workgroup_size = None;
+    missing_workgroup.shader.entry_points[0].extension.workgroup_size = None;
     assert_encoder_rejects(&missing_workgroup);
 
     let mut zero_dimension = fixture();
-    zero_dimension.shader.entry_points[0]
-        .extension
-        .workgroup_size = Some([8, 0, 1]);
+    zero_dimension.shader.entry_points[0].extension.workgroup_size = Some([8, 0, 1]);
     assert_encoder_rejects(&zero_dimension);
 
     let mut render_workgroup = fixture();
@@ -512,9 +449,7 @@ fn encoder_rejects_noncanonical_push_constant_sizes() {
     assert_encoder_rejects(&zero);
 
     let mut misaligned = fixture();
-    misaligned.shader.entry_points[0]
-        .extension
-        .push_constant_size = Some(2);
+    misaligned.shader.entry_points[0].extension.push_constant_size = Some(2);
     assert_encoder_rejects(&misaligned);
 }
 

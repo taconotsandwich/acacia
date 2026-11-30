@@ -3,17 +3,13 @@ use std::collections::BTreeMap;
 use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
 
-use crate::tiled_object::xml::{
-    parse_object, parse_object_empty, parse_properties, read_text_content, skip_element,
-};
+use crate::tiled_object::xml::{parse_object, parse_object_empty, parse_properties, read_text_content, skip_element};
 use crate::tiled_tileset::from_tsx_element;
 
-use super::common::{
-    decode_base64_tile_data, parse_orientation, parse_render_order, validate_v1_version,
-};
+use super::common::{decode_base64_tile_data, parse_orientation, parse_render_order, validate_v1_version};
 use super::{
-    Layer, ObjectLayer, Orientation, PropertyValue, RenderOrder, TileLayer, TiledMap, TiledObject,
-    TiledParseError, TilesetRef,
+    Layer, ObjectLayer, Orientation, PropertyValue, RenderOrder, TileLayer, TiledMap, TiledObject, TiledParseError,
+    TilesetRef,
 };
 
 // ─── TMX (XML) parser ─────────────────────────────────────────────────────────
@@ -71,15 +67,12 @@ fn parse_tmx_map_element(
             _ => {}
         }
     }
-    let version =
-        version.ok_or_else(|| TiledParseError::MissingField("map.version".to_string()))?;
+    let version = version.ok_or_else(|| TiledParseError::MissingField("map.version".to_string()))?;
     validate_v1_version("map.version", &version)?;
     let width = width.ok_or_else(|| TiledParseError::MissingField("map.width".to_string()))?;
     let height = height.ok_or_else(|| TiledParseError::MissingField("map.height".to_string()))?;
-    let tile_width =
-        tile_width.ok_or_else(|| TiledParseError::MissingField("map.tilewidth".to_string()))?;
-    let tile_height =
-        tile_height.ok_or_else(|| TiledParseError::MissingField("map.tileheight".to_string()))?;
+    let tile_width = tile_width.ok_or_else(|| TiledParseError::MissingField("map.tilewidth".to_string()))?;
+    let tile_height = tile_height.ok_or_else(|| TiledParseError::MissingField("map.tileheight".to_string()))?;
 
     let mut tilesets: Vec<TilesetRef> = Vec::new();
     let mut layers: Vec<Layer> = Vec::new();
@@ -126,9 +119,7 @@ fn parse_tmx_map_element(
     })
 }
 
-fn parse_tmx_tileset_ref_empty(
-    e: &quick_xml::events::BytesStart<'_>,
-) -> Result<TilesetRef, TiledParseError> {
+fn parse_tmx_tileset_ref_empty(e: &quick_xml::events::BytesStart<'_>) -> Result<TilesetRef, TiledParseError> {
     let mut first_gid = None;
     let mut source_opt: Option<String> = None;
 
@@ -144,8 +135,7 @@ fn parse_tmx_tileset_ref_empty(
         }
     }
 
-    let first_gid =
-        first_gid.ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
+    let first_gid = first_gid.ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
     if let Some(source) = source_opt {
         Ok(TilesetRef::External { first_gid, source })
     } else {
@@ -174,8 +164,7 @@ fn parse_tmx_tileset_ref(
         }
     }
 
-    let first_gid =
-        first_gid.ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
+    let first_gid = first_gid.ok_or_else(|| TiledParseError::MissingField("tileset.firstgid".to_string()))?;
     if let Some(source) = source {
         skip_element(reader)?;
         return Ok(TilesetRef::External { first_gid, source });
@@ -312,9 +301,7 @@ fn parse_tmx_data(
             gids = decode_base64_tile_data(content.trim(), "base64", &compression)?;
         }
         enc => {
-            return Err(TiledParseError::Unsupported(format!(
-                "data encoding: {enc}"
-            )));
+            return Err(TiledParseError::Unsupported(format!("data encoding: {enc}")));
         }
     }
 
@@ -370,9 +357,7 @@ fn parse_tmx_object_layer(
                 "properties" => properties = parse_properties(reader)?,
                 _ => skip_element(reader)?,
             },
-            Ok(Event::Empty(ref e)) if e.name().as_ref() == "object" => {
-                objects.push(parse_object_empty(e)?)
-            }
+            Ok(Event::Empty(ref e)) if e.name().as_ref() == "object" => objects.push(parse_object_empty(e)?),
             Ok(Event::End(ref e)) if e.name().as_ref() == "objectgroup" => break,
             Ok(Event::Eof) => break,
             Err(err) => return Err(TiledParseError::Xml(err.to_string())),

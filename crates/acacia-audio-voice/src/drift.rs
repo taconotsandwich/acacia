@@ -113,9 +113,7 @@ pub trait AudioInputDriftOptionsInternal: Sized {
 
 impl AudioInputDriftOptionsInternal for AudioInputDriftOptions {
     fn validate(self) -> Result<(), AudioError> {
-        if !self.max_correction_ppm.is_finite()
-            || !(1.0..=10_000.0).contains(&self.max_correction_ppm)
-        {
+        if !self.max_correction_ppm.is_finite() || !(1.0..=10_000.0).contains(&self.max_correction_ppm) {
             return Err(AudioError::InvalidParameter {
                 name: "max_correction_ppm",
                 reason: "must be finite and in 1..=10000",

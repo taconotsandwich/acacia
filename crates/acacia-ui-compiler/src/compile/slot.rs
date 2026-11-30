@@ -44,10 +44,7 @@ impl DocumentBuilder<'_> {
                 continue;
             };
             let Some(element) = child_node.element() else {
-                if child_node
-                    .text()
-                    .is_some_and(|text| !text.trim().is_empty())
-                {
+                if child_node.text().is_some_and(|text| !text.trim().is_empty()) {
                     default.push(*child);
                 }
                 continue;
@@ -61,8 +58,7 @@ impl DocumentBuilder<'_> {
                 continue;
             };
             let content = child_node.children.clone();
-            rejected |=
-                !self.record_fill(definition, slot, content, child_node.range(), &mut fills);
+            rejected |= !self.record_fill(definition, slot, content, child_node.range(), &mut fills);
         }
         if !default.is_empty() {
             rejected |= !self.record_fill(definition, None, default, range, &mut fills);
@@ -152,11 +148,7 @@ impl DocumentBuilder<'_> {
 
     /// The slot one `<ui-fill>` supplies, reporting a name that is no
     /// identity: a fill is read once per use site, so this is its only check.
-    fn filled_slot(
-        &mut self,
-        element: &UiSourceElement,
-        range: UiSourceRange,
-    ) -> Option<Option<String>> {
+    fn filled_slot(&mut self, element: &UiSourceElement, range: UiSourceRange) -> Option<Option<String>> {
         let named = slot_identity(element, SLOT_ATTRIBUTE, range, &mut self.pending);
         self.drain_pending();
         named

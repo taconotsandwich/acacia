@@ -40,12 +40,7 @@ impl Detector {
             && state.history_head < self.history.len()
             && state.held <= self.history.len()
             && (state.held == self.history.len() || state.history_head == state.held)
-            && state
-                .previous
-                .iter()
-                .chain(&state.history)
-                .copied()
-                .all(positive)
+            && state.previous.iter().chain(&state.history).copied().all(positive)
             && state.silence.is_finite()
             && state.silence > 0.0
             && state.silence <= 1.0
@@ -58,9 +53,7 @@ impl Detector {
                     && positive(candidate.threshold)
                     && positive(candidate.rms)
                     && candidate.center >= state.start
-                    && state
-                        .last_onset
-                        .is_none_or(|sample| sample <= candidate.center)
+                    && state.last_onset.is_none_or(|sample| sample <= candidate.center)
             })
     }
 

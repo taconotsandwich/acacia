@@ -25,8 +25,8 @@ pub(super) struct PublicationCounts {
 
 impl PublicationProjection {
     pub(in crate::scenario) fn capture(project: &Path) -> Result<Self, String> {
-        let store = ProjectImportStore::open(project)
-            .map_err(|error| format!("project import store projection: {error}"))?;
+        let store =
+            ProjectImportStore::open(project).map_err(|error| format!("project import store projection: {error}"))?;
         let manifest = store
             .manifest(&ImportTarget::default())
             .map(|manifest| manifest.to_toml())
@@ -61,10 +61,7 @@ impl PublicationCounts {
         let dependencies = manifest
             .into_iter()
             .flat_map(|manifest| manifest.all_records())
-            .map(|record| {
-                record.action.source_inputs().len() as u64
-                    + record.action.asset_dependencies().len() as u64
-            })
+            .map(|record| record.action.source_inputs().len() as u64 + record.action.asset_dependencies().len() as u64)
             .sum();
         Ok(Self {
             registry: store.registry().all_entries().len() as u64,
@@ -84,11 +81,7 @@ struct FilesystemEntry {
     digest_or_target: Option<String>,
 }
 
-fn project_tree(
-    project: &Path,
-    relative: &Path,
-    output: &mut Vec<FilesystemEntry>,
-) -> Result<(), String> {
+fn project_tree(project: &Path, relative: &Path, output: &mut Vec<FilesystemEntry>) -> Result<(), String> {
     let path = project.join(relative);
     let metadata = match fs::symlink_metadata(&path) {
         Ok(metadata) => metadata,
@@ -101,10 +94,7 @@ fn project_tree(
             return Ok(());
         }
         Err(error) => {
-            return Err(format!(
-                "inspect publication path {}: {error}",
-                path.display()
-            ));
+            return Err(format!("inspect publication path {}: {error}", path.display()));
         }
     };
     if metadata.file_type().is_symlink() {
@@ -112,8 +102,7 @@ fn project_tree(
             relative_path: path_text(relative),
             kind: "symlink",
             digest_or_target: Some(path_text(
-                &fs::read_link(&path)
-                    .map_err(|error| format!("read symlink {}: {error}", path.display()))?,
+                &fs::read_link(&path).map_err(|error| format!("read symlink {}: {error}", path.display()))?,
             )),
         });
         return Ok(());
@@ -176,9 +165,7 @@ fn regular_file_count(root: &Path) -> Result<u64, String> {
     let mut pending = vec![PathBuf::from(root)];
     let mut count = 0_u64;
     while let Some(directory) = pending.pop() {
-        for entry in fs::read_dir(&directory)
-            .map_err(|error| format!("read {}: {error}", directory.display()))?
-        {
+        for entry in fs::read_dir(&directory).map_err(|error| format!("read {}: {error}", directory.display()))? {
             let entry = entry.map_err(|error| error.to_string())?;
             let metadata = entry
                 .file_type()

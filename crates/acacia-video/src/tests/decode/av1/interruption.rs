@@ -35,10 +35,7 @@ fn interruption_between_hidden_frames_preserves_seek_and_visible_output() {
     let offset = boundary.expect("yield between coded frames inside one container packet");
     decoder.interrupt.interrupt();
     assert!(matches!(decoder.next_frame(), Err(VideoError::Interrupted)));
-    assert_eq!(
-        decoder.packet_offset, offset,
-        "interruption decoded more input"
-    );
+    assert_eq!(decoder.packet_offset, offset, "interruption decoded more input");
 
     decoder.seek(0.0).unwrap();
     assert!(decoder.packet.is_none(), "seek retained old packet bytes");

@@ -1,12 +1,11 @@
 use crate::{
-    BufferSlice, BufferUsages, ComputeCommand, GraphicsFeatures, IndexFormat, QueryType,
-    RenderCommand, TimestampWrites,
+    BufferSlice, BufferUsages, ComputeCommand, GraphicsFeatures, IndexFormat, QueryType, RenderCommand, TimestampWrites,
 };
 
 use super::{
     command_test_support::{
-        assert_invalid, assert_usage, capabilities, compute_pipeline, render_fixture,
-        render_pipeline, validate_compute, validate_render,
+        assert_invalid, assert_usage, capabilities, compute_pipeline, render_fixture, render_pipeline,
+        validate_compute, validate_render,
     },
     common::validate_buffer_slice,
     test_support::TestResolver,
@@ -83,34 +82,16 @@ fn buffer_slices_reject_active_readbacks_and_invalid_explicit_ranges() {
             size: Some(size),
         },
     };
-    validate_render(
-        descriptor.clone(),
-        vec![set(4, 12)],
-        &capabilities,
-        &resolver,
-    )
-    .unwrap();
+    validate_render(descriptor.clone(), vec![set(4, 12)], &capabilities, &resolver).unwrap();
     assert_invalid(
-        validate_render(
-            descriptor.clone(),
-            vec![set(0, 0)],
-            &capabilities,
-            &resolver,
-        ),
+        validate_render(descriptor.clone(), vec![set(0, 0)], &capabilities, &resolver),
         "buffer slice range is empty, overflowing, or out of bounds",
     );
     assert_invalid(
-        validate_render(
-            descriptor.clone(),
-            vec![set(12, 8)],
-            &capabilities,
-            &resolver,
-        ),
+        validate_render(descriptor.clone(), vec![set(12, 8)], &capabilities, &resolver),
         "buffer slice range is empty, overflowing, or out of bounds",
     );
-    assert!(
-        validate_render(descriptor, vec![set(u64::MAX, 4)], &capabilities, &resolver,).is_err()
-    );
+    assert!(validate_render(descriptor, vec![set(u64::MAX, 4)], &capabilities, &resolver,).is_err());
 }
 
 #[test]
@@ -162,13 +143,7 @@ fn index_buffer_ranges_must_be_aligned_to_the_index_format() {
         },
         format: IndexFormat::Uint16,
     };
-    validate_render(
-        descriptor.clone(),
-        vec![set(0, 4)],
-        &capabilities,
-        &resolver,
-    )
-    .unwrap();
+    validate_render(descriptor.clone(), vec![set(0, 4)], &capabilities, &resolver).unwrap();
     for command in [set(1, 4), set(0, 3)] {
         assert_invalid(
             validate_render(descriptor.clone(), vec![command], &capabilities, &resolver),
@@ -199,21 +174,11 @@ fn indirect_draw_buffers_require_alignment_usage_range_and_unmapped_state() {
         "buffer operation range is empty, overflowing, or out of bounds",
     );
     assert_usage(
-        validate_render(
-            descriptor.clone(),
-            draw(wrong_usage, 0),
-            &capabilities,
-            &resolver,
-        ),
+        validate_render(descriptor.clone(), draw(wrong_usage, 0), &capabilities, &resolver),
         "buffer operation lacks its required usage",
     );
     assert_invalid(
-        validate_render(
-            descriptor.clone(),
-            draw(mapped, 0),
-            &capabilities,
-            &resolver,
-        ),
+        validate_render(descriptor.clone(), draw(mapped, 0), &capabilities, &resolver),
         "submission references a buffer with an active readback",
     );
     assert_invalid(
@@ -340,29 +305,12 @@ fn multi_draw_counts_reject_zero_and_accept_one() {
     };
 
     // Old wgpu rejected a zero ordinary multi-draw count, while old Metal accepted it.
-    validate_render(
-        descriptor.clone(),
-        ordinary_draw(1),
-        &capabilities,
-        &resolver,
-    )
-    .unwrap();
+    validate_render(descriptor.clone(), ordinary_draw(1), &capabilities, &resolver).unwrap();
     assert_invalid(
-        validate_render(
-            descriptor.clone(),
-            ordinary_draw(0),
-            &capabilities,
-            &resolver,
-        ),
+        validate_render(descriptor.clone(), ordinary_draw(0), &capabilities, &resolver),
         "multi-draw count must be nonzero",
     );
-    validate_render(
-        descriptor.clone(),
-        counted_draw(1),
-        &capabilities,
-        &resolver,
-    )
-    .unwrap();
+    validate_render(descriptor.clone(), counted_draw(1), &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor, counted_draw(0), &capabilities, &resolver),
         "multi-draw count must be nonzero",
@@ -422,9 +370,7 @@ fn timestamps_require_feature_indices_type_bounds_and_distinct_queries() {
     validate_compute(Vec::new(), Some(valid), &capabilities, &resolver).unwrap();
 
     let mut no_feature = capabilities.clone();
-    no_feature
-        .features
-        .remove(GraphicsFeatures::TIMESTAMP_QUERY);
+    no_feature.features.remove(GraphicsFeatures::TIMESTAMP_QUERY);
     assert_invalid(
         validate_compute(Vec::new(), Some(valid), &no_feature, &resolver),
         "timestamp writes require TIMESTAMP_QUERY",
@@ -444,10 +390,7 @@ fn timestamps_require_feature_indices_type_bounds_and_distinct_queries() {
         validate_render(descriptor, Vec::new(), &capabilities, &resolver),
         "pass timestamps require a timestamp query set",
     );
-    for invalid in [
-        writes(timestamps, Some(2), None),
-        writes(timestamps, None, Some(2)),
-    ] {
+    for invalid in [writes(timestamps, Some(2), None), writes(timestamps, None, Some(2))] {
         assert_invalid(
             validate_compute(Vec::new(), Some(invalid), &capabilities, &resolver),
             "timestamp query index is out of bounds",

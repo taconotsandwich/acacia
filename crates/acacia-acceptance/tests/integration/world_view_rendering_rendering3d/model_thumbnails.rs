@@ -42,12 +42,7 @@ fn editor_renderer() -> Option<ViewportRenderer> {
     ))
 }
 
-fn write_fragment_manifest(
-    project_root: &std::path::Path,
-    source_id: AssetId,
-    asset_id: AssetId,
-    bytes: &[u8],
-) {
+fn write_fragment_manifest(project_root: &std::path::Path, source_id: AssetId, asset_id: AssetId, bytes: &[u8]) {
     write_manifest_output(
         project_root,
         "assets/hero.glb",
@@ -110,11 +105,7 @@ fn write_manifest_output(
             }]
         }
     };
-    acacia_editor_test_support::import_registry::register_outputs(
-        write.registry_mut(),
-        source_path,
-        &outputs,
-    );
+    acacia_editor_test_support::import_registry::register_outputs(write.registry_mut(), source_path, &outputs);
     write
         .manifest_mut(&target)
         .upsert(ImportRecord {
@@ -149,20 +140,14 @@ fn write_manifest_output(
 
 fn mesh_node(root_id: Uuid, mesh_id: AssetId, material_id: AssetId) -> NodeData {
     let mut mesh_fields = acacia_binary::Table::new();
-    mesh_fields.insert(
-        "Mesh".to_string(),
-        acacia_binary::Value::String(mesh_id.to_string()),
-    );
+    mesh_fields.insert("Mesh".to_string(), acacia_binary::Value::String(mesh_id.to_string()));
     let mut renderer_fields = acacia_binary::Table::new();
     renderer_fields.insert(
         "Material".to_string(),
         acacia_binary::Value::String(material_id.to_string()),
     );
     let mut components = acacia_binary::Table::new();
-    components.insert(
-        "MeshFilter3D".to_string(),
-        acacia_binary::Value::Table(mesh_fields),
-    );
+    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
     components.insert(
         "MeshRenderer3D".to_string(),
         acacia_binary::Value::Table(renderer_fields),
@@ -275,20 +260,14 @@ fn framed_model_thumbnail_renders_non_blank() {
 /// resolves to: a single root carrying the model's real mesh + material.
 fn imported_mesh_subasset(mesh_id: AssetId, material_id: AssetId) -> NodeFile {
     let mut mesh_fields = acacia_binary::Table::new();
-    mesh_fields.insert(
-        "Mesh".to_string(),
-        acacia_binary::Value::String(mesh_id.to_string()),
-    );
+    mesh_fields.insert("Mesh".to_string(), acacia_binary::Value::String(mesh_id.to_string()));
     let mut renderer_fields = acacia_binary::Table::new();
     renderer_fields.insert(
         "Material".to_string(),
         acacia_binary::Value::String(material_id.to_string()),
     );
     let mut components = acacia_binary::Table::new();
-    components.insert(
-        "MeshFilter3D".to_string(),
-        acacia_binary::Value::Table(mesh_fields),
-    );
+    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
     components.insert(
         "MeshRenderer3D".to_string(),
         acacia_binary::Value::Table(renderer_fields),
@@ -359,8 +338,7 @@ fn framed_fragment_instance_thumbnail_renders_non_blank() {
     // as the model import pipeline would.
     let source_id = AssetId::new();
     let subasset_id = AssetId::subasset(source_id, "node.acacia");
-    let fragment_bytes =
-        acacia_node::binary::write_binary(&imported_mesh_subasset(mesh_id, material_id)).unwrap();
+    let fragment_bytes = acacia_node::binary::write_binary(&imported_mesh_subasset(mesh_id, material_id)).unwrap();
     write_fragment_manifest(project.path(), source_id, subasset_id, &fragment_bytes);
     let fragment = "assets/hero.glb#node.acacia";
 

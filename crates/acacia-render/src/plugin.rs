@@ -6,9 +6,7 @@ use crate::camera::CameraViewportProviders;
 use crate::depth_resolve::prepare_depth_resolve_gpu;
 use crate::graph::RenderGraph;
 #[cfg(feature = "immediate")]
-use crate::immediate::{
-    ImmediateDrawQueue, clear_immediate_draw_queue, prepare_immediate_draw_gpu,
-};
+use crate::immediate::{ImmediateDrawQueue, clear_immediate_draw_queue, prepare_immediate_draw_gpu};
 use crate::screen_capture::install_screen_capture;
 use crate::settings::RenderPipelineSettings;
 use crate::target_settings::RenderTargetSettings;
@@ -46,17 +44,10 @@ impl Plugin for RenderCorePlugin {
             prepare_immediate_draw_gpu(&mut app.world);
             app.schedule
                 .add_exclusive_system(Phase::EarlyUpdate, prepare_immediate_draw_gpu);
-            app.schedule.add_system_to_set(
-                Phase::PostRender,
-                "ClearImmediateDrawQueue",
-                clear_immediate_draw_queue,
-            );
+            app.schedule
+                .add_system_to_set(Phase::PostRender, "ClearImmediateDrawQueue", clear_immediate_draw_queue);
         }
-        if app
-            .world
-            .get_resource::<CameraViewportProviders>()
-            .is_none()
-        {
+        if app.world.get_resource::<CameraViewportProviders>().is_none() {
             app.add_resource(CameraViewportProviders::new());
         }
         if app.world.get_resource::<RenderTargetSettings>().is_none() {

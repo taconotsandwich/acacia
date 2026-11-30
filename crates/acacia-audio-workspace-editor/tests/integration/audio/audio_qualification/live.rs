@@ -34,14 +34,8 @@ fn game_of(flow: &Flow) -> RefCell<Game> {
             load_type: AudioClipLoadType::Buffer,
             max_frames: u64::from(LONG),
         };
-        banks
-            .load_clip_bytes(bank, "tone", &flow.sound, options)
-            .unwrap();
-        let sound = banks
-            .asset::<AudioClip>(bank, "tone")
-            .unwrap()
-            .get()
-            .unwrap();
+        banks.load_clip_bytes(bank, "tone", &flow.sound, options).unwrap();
+        let sound = banks.asset::<AudioClip>(bank, "tone").unwrap().get().unwrap();
         let options = PlayOptions {
             bus,
             looping: true,
@@ -62,12 +56,7 @@ fn heard(game: &RefCell<Game>) -> f32 {
 
 /// The decibels of `Music at -11.2 dB: Apply writes it, ...`.
 fn fader_db(status: &str) -> Option<f32> {
-    status
-        .strip_prefix("Music at ")?
-        .split_once(" dB")?
-        .0
-        .parse()
-        .ok()
+    status.strip_prefix("Music at ")?.split_once(" dB")?.0.parse().ok()
 }
 
 /// Enter Play, slide Music's fader, hear the game follow it, and apply it to the
@@ -127,9 +116,7 @@ pub(super) fn edit_in_play(flow: &mut Flow) -> (RefCell<Game>, f32) {
 
 /// The linear number after `label` in a profiler row.
 fn reading(row: &str, label: &str) -> f32 {
-    let (_, value) = row
-        .split_once(label)
-        .unwrap_or_else(|| panic!("no {label} in {row:?}"));
+    let (_, value) = row.split_once(label).unwrap_or_else(|| panic!("no {label} in {row:?}"));
     value.split(',').next().unwrap().trim().parse().unwrap()
 }
 
@@ -152,14 +139,10 @@ pub(super) fn record_and_profile(flow: &mut Flow, game: &RefCell<Game>, gain: f3
     editor.click("recording-capture-stop");
     editor.settle("the capture is proven by its replay", |editor| {
         game.borrow_mut().frame();
-        editor
-            .shown("recording-verdict")
-            .contains(": exact replay.")
+        editor.shown("recording-verdict").contains(": exact replay.")
     });
     assert!(
-        editor
-            .shown("recording-detail")
-            .contains("Commands: 1 accepted"),
+        editor.shown("recording-detail").contains("Commands: 1 accepted"),
         "{}",
         editor.shown("recording-detail")
     );
@@ -167,15 +150,12 @@ pub(super) fn record_and_profile(flow: &mut Flow, game: &RefCell<Game>, gain: f3
 
     flow.visit(PROFILER_WINDOW, PROFILER_STATUS);
     let editor = &mut flow.editor;
-    editor.settle(
-        "the profiler reads the game's one voice on Music",
-        |editor| {
-            game.borrow_mut().frame();
-            editor.shown(PROFILER_STATUS).contains("Live.")
-                && editor.shown("profiler-voices").contains(" on Music")
-                && editor.shown("profiler-summary").starts_with("1 voices, ")
-        },
-    );
+    editor.settle("the profiler reads the game's one voice on Music", |editor| {
+        game.borrow_mut().frame();
+        editor.shown(PROFILER_STATUS).contains("Live.")
+            && editor.shown("profiler-voices").contains(" on Music")
+            && editor.shown("profiler-summary").starts_with("1 voices, ")
+    });
     let wanted = LEVEL * EFFECT * gain * FRAC_1_SQRT_2;
     editor.settle("the profiler reads the level the game renders", |editor| {
         game.borrow_mut().frame();
@@ -184,8 +164,7 @@ pub(super) fn record_and_profile(flow: &mut Flow, game: &RefCell<Game>, gain: f3
             .lines()
             .find(|row| row.contains("Music: peak"))
             .is_some_and(|row| {
-                (reading(row, "peak ") - wanted).abs() <= 0.002
-                    && (reading(row, "volume ") - gain).abs() <= 0.006
+                (reading(row, "peak ") - wanted).abs() <= 0.002 && (reading(row, "volume ") - gain).abs() <= 0.006
             })
     });
 

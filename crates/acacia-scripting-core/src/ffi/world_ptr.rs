@@ -120,9 +120,7 @@ impl Drop for Lend {
     fn drop(&mut self) {
         let _ = FRAMES.try_with(|frames| {
             let mut frames = frames.borrow_mut();
-            let frame = frames
-                .get_mut(self.depth)
-                .filter(|frame| frame.serial == self.serial);
+            let frame = frames.get_mut(self.depth).filter(|frame| frame.serial == self.serial);
             debug_assert!(frame.is_some(), "script world lend outlived its frame");
             if let Some(frame) = frame {
                 frame.borrow = match frame.borrow {
@@ -192,18 +190,14 @@ pub fn enter_world<R>(world: &mut World, f: impl FnOnce(&mut WorldScope) -> R) -
 pub fn cross_world<R>(world: &mut World, cross: impl FnOnce() -> R) -> R {
     let world = NonNull::from(world);
     let managed = FRAMES.with(|frames| {
-        frames
-            .borrow()
-            .last()
-            .filter(|top| top.world == world)
-            .map(|top| {
-                debug_assert_ne!(
-                    top.borrow,
-                    BorrowState::Unborrowed,
-                    "host code holds a world its frame did not lend"
-                );
-                top.managed && top.borrow == BorrowState::Host
-            })
+        frames.borrow().last().filter(|top| top.world == world).map(|top| {
+            debug_assert_ne!(
+                top.borrow,
+                BorrowState::Unborrowed,
+                "host code holds a world its frame did not lend"
+            );
+            top.managed && top.borrow == BorrowState::Host
+        })
     });
     let Some(managed) = managed else {
         return cross();
@@ -213,12 +207,7 @@ pub fn cross_world<R>(world: &mut World, cross: impl FnOnce() -> R) -> R {
 }
 
 pub fn current_world_address() -> Option<usize> {
-    FRAMES.with(|frames| {
-        frames
-            .borrow()
-            .last()
-            .map(|frame| frame.world.as_ptr() as usize)
-    })
+    FRAMES.with(|frames| frames.borrow().last().map(|frame| frame.world.as_ptr() as usize))
 }
 
 /// Execute a closure with shared access to the World.
@@ -253,9 +242,8 @@ pub fn with_world_mut<R>(f: impl FnOnce(&mut World) -> R) -> Option<R> {
 /// that may itself cross back into managed code. Unlike [`with_world_mut`],
 /// crossings inside `f` may re-enter the world.
 pub fn with_active_world<R>(f: impl FnOnce(&mut World) -> R) -> Option<R> {
-    let lend = Lend::top(|frame| {
-        (frame.managed && frame.borrow == BorrowState::Unborrowed).then_some(BorrowState::Host)
-    })?;
+    let lend =
+        Lend::top(|frame| (frame.managed && frame.borrow == BorrowState::Unborrowed).then_some(BorrowState::Host))?;
     // SAFETY: as in `with_world_mut`; the host lend admits managed access only
     // through nested frames that `cross_world` derives from this reference.
     Some(f(unsafe { &mut *lend.world.as_ptr() }))
@@ -273,9 +261,7 @@ pub fn with_world_access_blocked<R>(f: impl FnOnce() -> R) -> Option<R> {
     match top {
         None | Some(BorrowState::Host) => Some(f()),
         Some(BorrowState::Unborrowed) => {
-            let _lend = Lend::top(|frame| {
-                (frame.borrow == BorrowState::Unborrowed).then_some(BorrowState::Blocked)
-            })?;
+            let _lend = Lend::top(|frame| (frame.borrow == BorrowState::Unborrowed).then_some(BorrowState::Blocked))?;
             Some(f())
         }
         Some(_) => None,
@@ -331,8 +317,7 @@ impl<T> InstalledWorld<T> {
             return Some(f(unsafe { self.owner.as_mut() }));
         };
         let lend = Lend::top(|frame| {
-            (frame.serial == serial && frame.borrow == BorrowState::Unborrowed)
-                .then_some(BorrowState::Host)
+            (frame.serial == serial && frame.borrow == BorrowState::Unborrowed).then_some(BorrowState::Host)
         })?;
         let _rebind = Rebind {
             lend,
@@ -354,9 +339,9 @@ impl<T> InstalledWorld<T> {
         let removed = FRAMES
             .try_with(|frames| {
                 let mut frames = frames.borrow_mut();
-                let removable = frames.last().is_some_and(|top| {
-                    top.serial == serial && top.borrow == BorrowState::Unborrowed
-                });
+                let removable = frames
+                    .last()
+                    .is_some_and(|top| top.serial == serial && top.borrow == BorrowState::Unborrowed);
                 if removable {
                     frames.pop();
                 }
@@ -456,11 +441,7 @@ pub fn uninstall_owned_world(handle: u64) -> bool {
         let installed = slot
             .as_mut()
             .filter(|installed| installed.owner.as_ptr() as usize as u64 == handle)?;
-        if installed.try_uninstall() {
-            slot.take()
-        } else {
-            None
-        }
+        if installed.try_uninstall() { slot.take() } else { None }
     });
     let uninstalled = removed.is_some();
     drop(removed);
